@@ -10,6 +10,10 @@ covers every inode (`Fs.fsNoErrOn_of`, with the spec's `DirFits dir` and path co
 `Seek`, `w.locks[last]`, `Sum32`, `newFileEncoder`, the log line; the new handle at the new segment
 (`walPipeH_next`, `tailCrc_cut`, the out-record from `walCutQ`). The steps (S/wal.go:875-965)
 and what each needs:
+0. `w.encoder.flush()` (the fork's `cut` flushes before truncating, `7de60dd3c`; W1-E): `encoder.flush.specPNE`
+   over `wal.tailWriterWE` (`TailWriterWNE.lean`), the tail writer whose failure carries the witness
+   `¬ FsNoErrIno` or a stream end past `maxBytes`, both refuted under `walCov Sio` (the latter by the
+   spec's bound); the steps below run over the flushed handle (`out ++ pend`, nothing pending).
 1. `w.tail().Seek(0, SeekCurrent)`, `Truncate(off)`: the tail's whole `OsMeta`, half of which is
    `walInv`'s (`segRes`): a crash-aware truncate opening `walInv` around the step (W6's tail
    write, `wal-save2`; the stream stops at its end with or without the zeros after it).
@@ -70,6 +74,9 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CutRen
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CutAu
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CutFin
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TruncWalTail
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailWriterWNE
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__syncLemmas
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.encoder__flush
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.openWALFilesLemmas
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.LockFile
@@ -114,6 +121,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions] {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
     [FsStepSat (NoMapLockErr Sio)] (P : WalPbIn GF) (Mr : WalMarshal)
     (wp_tail : go_etcd_io.etcd.server.v3.storage.wal.WAL.tail.spec (GF := GF) (hG := hG))
+    (wp_flush : go_etcd_io.etcd.server.v3.storage.wal.encoder.flush.specPNE (GF := GF) (hG := hG))
     (wp_Truncate : os.File.Truncate.specAu (GF := GF) (hG := hG))
     (wp_syncCut : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specCut (Sio := Sio) (W := W) P Mr)
     (_wp_saveCrc : go_etcd_io.etcd.server.v3.storage.wal.WAL.saveCrc.specNE (GF := GF) (hG := hG))
@@ -159,6 +167,45 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   obtain ⟨ls, rfl⟩ := List.getLast?_eq_some_iff.1 Hlt
   rw [List.dropLast_concat]
   wp_auto
+  -- step 0: the encoder's flush (the fork's `cut` flushes before truncating, `7de60dd3c`): the tail
+  -- writer of `wal.tailWriterWE`, whose failure carries the file system's witness
+  icases ownEncoder_pend_le e (wal.fileWi f) (h.crc Mr) h.pend $$ Henc with ⟨%hpl, Henc⟩
+  have hokW : tailOkW Mr h.H h.md h.cuts h.o0 (h.out ++ h.pend) :=
+    ⟨by rw [(WalHS.split_rest0 hsplit hrest).1]; exact List.prefix_refl _,
+      by simp only [List.length_append]; omega⟩
+  ihave Htw := (show walTailW (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz h.out TailMetaW ⊢
+      walTailWS (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz h.out by
+    unfold walTailWS; rw [Nat.max_eq_left hoff]
+    iintro H; iframe H; ipureintro; exact Nat.le_trans hoff (Nat.le_max_left _ _)) $$ Htw
+  ihave Hws := wal.tailWriterWE Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz $$ Harea
+  wp_apply (wp_flush e (wal.fileWi f)
+      (walTailWS (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 h.sz) (tailWBE h.o0 f fd name h.ino)
+      (tailOkW Mr h.H h.md h.cuts h.o0) h.out h.pend (h.crc Mr)
+      (fun _ _ hp hy => tailOkW_prefix hp hy) hokW) $$ [Hws]
+      [Henc Htw] as %ferr ⟨Henc, Hres⟩
+  · iexact Hws
+  · iframe; iframe #
+  icases Hres with (⟨%Herr, Htw⟩ | ⟨%Herr, -, HB⟩)
+  rotate_left
+  · rcases ferr with ei | _
+    rotate_left
+    · exact absurd rfl Herr
+    unfold tailWBE
+    icases HB with ⟨-, %hw⟩
+    wp_auto
+    iapply HΦ
+    iright; ipureintro
+    refine ⟨Herr, fun hc => ?_⟩
+    rcases hw with hw | hw
+    · exact hrefIno hw hc
+    · have := hroom hc; simp only [List.length_append] at hw; omega
+  subst Herr
+  iunfold walTailWS at Htw
+  icases Htw with ⟨Htw, %hbx⟩
+  have hmb0 : maxBytes = 0xffffffff000 := rfl
+  have hbx' : h.o0 + (h.out ++ h.pend).length ≤ 0xffffffff000 := by
+    have := Nat.le_max_right h.sz (h.o0 + (h.out ++ h.pend).length); omega
+  wp_auto
   -- step 1: the tail's offset, its truncate
   wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
   · iframe
@@ -170,7 +217,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   (try wp_auto)
   iunfold walTailW at Htw
   icases Htw with ⟨Hf, Hfdo, Hoff, Htk, %m, %bs, Hm, Hbs, %hmb, Hv⟩
-  obtain ⟨ho1, ho2, ho3⟩ := cut_off_toInt h.o0 h.out.length (by omega)
+  obtain ⟨ho1, ho2, ho3⟩ := cut_off_toInt h.o0 (h.out ++ h.pend).length hbx'
   wp_apply (os.File.Seek.wp_cur f fd name (DFrac.own 1) _ hfd ho1 ho2) $$ [$Hf $Hoff] as ⟨Hf, Hoff⟩
   (try wp_auto)
   wp_apply (wp_tail w locks ls lt (DFrac.own 1) (DFrac.own 1)) $$ [Hlocks Hls] as ⟨Hlocks, Hls⟩
@@ -179,7 +226,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   wp_call
   (try wp_auto)
   wp_apply (os.File.Truncate.wp_specWalTail (W := W) Mr wp_Truncate R jr r f fd name dir h.γ h.ino h.H h.md
-    h.cuts h.o0 h.sz h.out hoff)
+    h.cuts h.o0 (max h.sz (h.o0 + (h.out ++ h.pend).length)) (h.out ++ h.pend) (Nat.le_max_right _ _))
     $$ [Hf Hfdo Hoff Htk Hm Hbs Hv] as %terr Htr
   · iframe Harea
     iunfold walTailW
@@ -198,23 +245,30 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     refine ⟨he, fun hc => ?_⟩
     rcases hw with hw | hw
     · exact hrefIno hw hc
-    · have := hroom hc; omega
+    · have := hroom hc; simp only [List.length_append] at hw this; omega
   subst he
   wp_auto
   -- step 2: sync
-  wp_apply (wp_syncCut R jr r w dir { h with sz := h.o0 + h.out.length } hrest rfl hroom)
+  have hsplit' : WalHS.Split Mr { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length } := by
+    obtain ⟨a, b, c⟩ := hsplit
+    refine ⟨?_, b, c⟩
+    show (recFrames walCodec (h.encRecs Mr)).take h.o0 ++ (h.out ++ h.pend) ++ [] =
+      recFrames walCodec (h.encRecs Mr)
+    rw [List.append_nil, ← List.append_assoc]; exact a
+  wp_apply (wp_syncCut R jr r w dir { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length } hrest rfl
+      (fun hc => by have := hroom hc; simp only [List.length_append, List.length_nil]; omega))
     $$ [Hlg Hdir Hdf Hdff Hmd Hsp Hdec Hrc Hns Henti Hsnapi He Henc Htw Hdh Hlocks Hls Hcap Hlks Hfp
       Hpipe Hopen] as %serr Hsy
   · iframe Harea
     iunfold walHandleIn
     iexists lg, df, sp, e, fp, lt, f, mds, locks, ls ++ [lt], fd, dfd, name, dnm, j, rc
-    rw [show WalHS.crc Mr { h with sz := h.o0 + h.out.length } = WalHS.crc Mr h from rfl]
+    rw [show WalHS.crc Mr { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length } = WalHS.crc Mr h from rfl]
     simp only
     rw [List.dropLast_concat]
     iframe Hlg Hzap Hdir Hdf Hdff Hmd Hmds Hsp Hst Hdec Hrc Hns Hmu Henti Hsnapi He Henc Htw Hdh
       Hlocks Hls Hcap Hlks Hltf Hfp Hpipe Henv Hcrc Hwpk Hopen
     ipureintro
-    exact ⟨Hen, by simp, hsplit, hfd, Nat.le_refl _, by omega, hidx, hidx1⟩
+    exact ⟨Hen, by simp, hsplit', hfd, Nat.le_refl _, hbx', hidx, hidx1⟩
   icases Hsy with (⟨%he, Hh, #Hsyn⟩ | %he)
   rotate_left
   · rcases serr with ei | _
@@ -226,23 +280,23 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
   subst he
   wp_auto
   -- the synced handle, a variable
-  have hh1e : (cutSynced { h with sz := h.o0 + h.out.length }).H = h.H ∧
-      (cutSynced { h with sz := h.o0 + h.out.length }).md = h.md ∧
-      (cutSynced { h with sz := h.o0 + h.out.length }).cuts = h.cuts ∧
-      (cutSynced { h with sz := h.o0 + h.out.length }).rest = h.rest ∧
-      (cutSynced { h with sz := h.o0 + h.out.length }).st = h.st ∧
-      (cutSynced { h with sz := h.o0 + h.out.length }).enti = h.enti ∧
-      (cutSynced { h with sz := h.o0 + h.out.length }).snapi = h.snapi ∧
-      (cutSynced { h with sz := h.o0 + h.out.length }).pc = h.pc ∧
-      (cutSynced { h with sz := h.o0 + h.out.length }).inc = h.inc ∧
-      (cutSynced { h with sz := h.o0 + h.out.length }).pend = [] ∧
-      (cutSynced { h with sz := h.o0 + h.out.length }).stNil = h.stNil ∧
-      (cutSynced { h with sz := h.o0 + h.out.length }).qp = h.qp ∧
-      (cutSynced { h with sz := h.o0 + h.out.length }).sz =
-        (cutSynced { h with sz := h.o0 + h.out.length }).o0 +
-          (cutSynced { h with sz := h.o0 + h.out.length }).out.length :=
-    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp [cutSynced]; omega⟩
-  generalize cutSynced { h with sz := h.o0 + h.out.length } = h1 at hh1e ⊢
+  have hh1e : (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).H = h.H ∧
+      (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).md = h.md ∧
+      (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).cuts = h.cuts ∧
+      (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).rest = h.rest ∧
+      (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).st = h.st ∧
+      (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).enti = h.enti ∧
+      (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).snapi = h.snapi ∧
+      (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).pc = h.pc ∧
+      (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).inc = h.inc ∧
+      (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).pend = [] ∧
+      (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).stNil = h.stNil ∧
+      (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).qp = h.qp ∧
+      (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).sz =
+        (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).o0 +
+          (cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length }).out.length :=
+    ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, by simp [cutSynced]⟩
+  generalize cutSynced { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length } = h1 at hh1e ⊢
   obtain ⟨h1H, h1md, h1cuts, h1rest, h1st, h1enti, h1snapi, h1pc, h1inc, h1pend, h1stNil, h1qp, h1sz⟩ := hh1e
   -- step 3: the name
   iunfold walHandleIn at Hh
