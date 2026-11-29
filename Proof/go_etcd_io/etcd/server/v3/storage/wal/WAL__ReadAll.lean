@@ -1543,6 +1543,28 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               have hoff := entOff_nat e.Index' s.1 hlt
               wp_if_destruct
               · -- `offset > len(ents)`: `ErrSliceOutOfRange`
+                cases dsc
+                case true =>
+                  -- `offset > len(ents) && discarded`: the entry is dropped (`w.enti = e.Index`, `continue`)
+                  have h2 : ¬ uint.nat e.Index' - uint.nat s.1 - 1 ≤ ents.length := by
+                    have h1 : uint.Z entsv.len < uint.Z (e.Index' - s.1 - W64 1) := Hif
+                    rw [← hoff]; word
+                  have hre : readEnt (uint.nat s.1) (ents, true) e = some (ents, true) := by
+                    simp only [readEnt, hle, h2, ↓reduceIte]
+                  have hstep := rdLoopP_flushStep hL.pendT hL.pendD hF.2.1 hF.2.2 hej hre
+                  (try wp_auto)
+                  wp_apply wp_EntIndex el e $$ Hel
+                  (try wp_auto)
+                  wp_for_post
+                  iframe
+                  iexists jf + 1, el, ents, entsv, esL, e.Index', true
+                  rw [show W64 (jf : Int) + W64 1 = W64 ((jf + 1 : Nat) : Int) by word]
+                  iframe
+                  ipureintro
+                  exact ⟨hjf, hstep.1, hstep.2⟩
+                (try wp_auto)
+                simp only [decide_eq_true Hif, ↓reduceIte]
+                (try wp_auto)
                 by_cases htry : st.matched = false ∧ fb ≠ null
                 case' pos =>
                   obtain ⟨hm, hfb⟩ := htry
@@ -1710,6 +1732,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                   have : sint.Z (W64 0) = 0 := rfl
                   refine ⟨by decide, ?_, by omega⟩
                   rw [this]; word
+                simp only [decide_eq_false Hif, ↓reduceIte]
+                (try wp_auto)
                 simp only [hb]
                 icases ownSlice_slice_with_cap (W64 0) (e.Index' - s.1 - W64 1) entsv esL
                     ⟨hb.1, hb.2.1, hsZ⟩ $$ [Hents Hecap] with ⟨-, Hents, Hecap⟩
@@ -1779,7 +1803,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
         have hmdd1 : ∀ dd, st1.md = some dd → dd = d0.metadata := by rw [hst1]; exact hmdd
         rw [show st.md = st1.md by rw [hst1], show st.hs = st1.hs by rw [hst1],
           show st.matched = st1.matched by rw [hst1], show ents = st1.ents by rw [hst1],
-          show ij = ix1.1 by rw [hix1], show ix.2 = ix1.2 by rw [hix1]]
+          show ij = ix1.1 by rw [hix1], show dsc = st1.disc by rw [hst1], show ix.2 = ix1.2 by rw [hix1]]
         wp_apply wp_GetType $$ Hr as Hr
         wp_if_destruct
         · -- StateType
@@ -2104,9 +2128,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               wp_join iprop(∃ (ev : GoSlice) (eL : List Loc), ents_ptr ↦ ev ∗ ev ↦* eL ∗
                   ownSliceCap Loc ev (DFrac.own 1) ∗
                   walEntsIn P eL (if uint.nat st1.hs.Commit' < uint.nat p.1 then [] else st1.ents) ∗
-                  HsO stp st1.hs ∗ state_ptr ↦ stp)
-                at next with [ents Hents Hecap Hein Hhs state]
-                as ⟨%ev, %eL, ents, Hents, Hecap, Hein, Hhs, state⟩
+                  HsO stp st1.hs ∗ state_ptr ↦ stp ∗
+                  discarded_ptr ↦ (if uint.nat st1.hs.Commit' < uint.nat p.1 then true else st1.disc))
+                at next with [ents Hents Hecap Hein Hhs state Hdisc]
+                as ⟨%ev, %eL, ents, Hents, Hecap, Hein, Hhs, state, Hdisc⟩
               · (try wp_auto)
                 wp_apply wp_SnapIndex snap_ptr p $$ Hsn
                 wp_apply hHs.getCommit stp st1.hs $$ Hhs as Hhs
@@ -2148,7 +2173,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                 simp only [hc, ↓reduceIte]
                 iframe
               have hst : raStep U s st1 (r.typ, r.data) =
-                  .ok { st1 with matched := true, ents := if uint.nat st1.hs.Commit' < uint.nat p.1 then [] else st1.ents } := by
+                  .ok { st1 with matched := true,
+                                 ents := if uint.nat st1.hs.Commit' < uint.nat p.1 then [] else st1.ents,
+                                 disc := if uint.nat st1.hs.Commit' < uint.nat p.1 then true else st1.disc } := by
                 simp [raStep, hT, hp, hps, hpt, snapshotType, entryType, stateType, metadataType, crcType]
               have hix : raIdx U s ix1 r = ((if uint.nat ix1.1 < uint.nat p.1 then p.1 else ix1.1),
                   if uint.nat ix1.2 < uint.nat p.1 then p.1 else ix1.2) := by
@@ -2166,7 +2193,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               · iframe Hdec Hdenv; unfold ownRecAny; iexists v; iexact Hl
               iframe
               iexists (accA ++ accP) ++ [r], [], [], fsD.drop k, kD + k, off', c',
-                { st1 with matched := true, ents := if uint.nat st1.hs.Commit' < uint.nat p.1 then [] else st1.ents },
+                { st1 with matched := true,
+                           ents := if uint.nat st1.hs.Commit' < uint.nat p.1 then [] else st1.ents,
+                           disc := if uint.nat st1.hs.Commit' < uint.nat p.1 then true else st1.disc },
                 ((if uint.nat ix1.1 < uint.nat p.1 then p.1 else ix1.1),
                   if uint.nat ix1.2 < uint.nat p.1 then p.1 else ix1.2), e', mdv, stp, ev, eL, _, [], pOff, pC
               rw [List.append_nil, hcnt]
