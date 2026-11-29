@@ -17,13 +17,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"runtime"
-	"sync"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/hashicorp/raft/examples/antithesis/check"
@@ -62,7 +62,7 @@ func readVerdicts(t *testing.T, path string, optional bool) []fixture {
 // extra is a line of extras*.txt: TLC's distinct states, maximum outdegree and notes.
 type extra struct {
 	distinct, outdeg, at string
-	notes            []string // "i:name"
+	notes                []string // "i:name"
 }
 
 func readExtras(t *testing.T, path string, into map[string]extra) {
