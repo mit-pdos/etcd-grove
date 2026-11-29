@@ -2466,3 +2466,32 @@ top-level statement, trusted text or Go change (rule #8).
      written: `/shared/tmp/k8-54/Reach.lean` (walks the constants of `Serve_dist.spec`, prints any path to
      `ifcErrOut`/`noRefusalFor`/`lessorAt`/`isEtcdConn`/`etcdInterceptorOk`); run it with `lake env lean` in a built
      tree (caveat: `@[no_expose]` bodies are not seen).
+
+
+## Handoff K8-56 (2026-11-29)
+
+Branch `k8s-dist-k8/2026-11-28` @ this handoff (K8-56's merge commit `80dd822a33` of `lean` @
+`e4cb379088`, antithesis-fwd RawNode specs and N3-3a; clean; Perennial pin unchanged `284d1037f`). No axiom, top-level
+statement, trusted text or Go change (rule #8).
+
+- **Merge**: clean; no branch file uses the changed RawNode specs or N3-3a's modules. `notes/nomode-n3/m1.sh` has
+  nothing to do here (K8-55's merge already carried N3 m1: "0 declarations with st₀", then `drop_st0.py` crashes on the
+  empty set); its rename step, rerun on the renamed tree, only corrupts two docstrings (`KVModelM.lean`, `ReqOn.lean`):
+  reverted. Do not rerun it on this branch.
+- **Targeted build RED** (fk-lean1, log `/home/ubuntu/eg/logs/k8s-dist-k8_2026-11-28-20261129-045021.log`, local copy
+  `/shared/tmp/k8-56/targets.log`; targets the four k8s ones of K8-52 plus `RawNodeApiLinked`, `ApplyCmpArmOn`,
+  `RestartLeasesOn`). Three modules fail, all from the reflect-ext merge (K8-55's `lean` @ `11b0f7c6ec`, never built
+  before now), not from today's merge:
+  1. `client/v3/kubernetes/KvLinked.lean:39,54,60`: failed to synthesize instance (most likely `[HasExt reflectExt]`,
+     which results take per theorem since reflect-ext: `etc/link_exts.py`).
+  2. `examples/k8s/dist/StoreWatch.lean:63-65,103-104`: the same instance failures, then `introN` fails.
+  3. `examples/k8s/etcd3/NewStoreOnly.lean:124`: `iapply` of `⌜o ≠ GoInterface.nil⌝` where the goal now wants
+     `⌜reflectM.notRType o⌝` (reflect-ext's `errReflOk`/notRType premise).
+  Not fixed (coordinator, K8-56 past its context stop). Next: fix these (proof text; add the `[HasExt reflectExt]`
+  binders as lean's own linking modules do; check none is an exported premise), rebuild the targets, then gates.
+- **Vocab diff** vs `lean` @ `e4cb379088` (source-only, `etc/theorem-tcb.py`, 52 theorems, scripts
+  `/shared/tmp/k8-56/{run-tcb.sh,cmp.py}`, output `/shared/tmp/k8-56/premdiff.txt`): identical to K8-53's — no premise
+  change in any statement; only `ifcErrOut` changed, in the axiom vocabulary of `etcd_kv_safe_nocrash` and
+  `putget_safe` (stronger; whether `Serve_dist`'s TCB really reaches it or it is the `lessorAt` name collision is
+  still unconfirmed: `/shared/tmp/k8-55/Reach.lean` not run).
+- **Queue draft**: not rewritten (build red); `/shared/tmp/k8-53/queue.md` remains K8-53's.
