@@ -226,11 +226,10 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
          ⌜ciKeys P ∧ metaIs D π.m0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
          backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
          backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-         □ ∀ (W : IProp GF) (b : Loc),
-           backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTM γB P)) b -∗
-           isMetaBackend (interface.mkOk (go.GoType.PointerType
-             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (⊤ \ ↑applyN)
-             (readView (γ.withPh π))) }}
+         ∀ (W : IProp GF) (b : Loc),
+           backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTM γB P)) b -∗ metaSlot γB P b -∗
+           applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) }}
       (App (App (Val (s @!! go.GoType.PointerType EtcdServer.ty @!! go!"applySnapshot")) (Val #ep))
         (Val #ap))
     {{ RET #(); snapWalkPost s ep sv γ ci E ρ γr d D A A' x ss (config.backendPathOf cfg.DataDir') hk γt γn t c rs idm lp al ast cl memI
@@ -320,7 +319,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases ghostVar_halves γmt0 _ $$ Hmt0 with ⟨Hmt0a, Hmt0b⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr0, Hwr0⟩
   imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
-  let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (sv.Metadata'.Index', tI), γmt0, γmt0⟩
+  let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (sv.Metadata'.Index', tI), γmt0, γmt0, γmt0⟩
   ihave Hcreate := snap_create γ π0 d.P D (mvcc.api.mvccW gx') hmeta hP.2.2.1 $$ HmetaB Hinv Hpd0 Hmt0a HlateW
   ihave #Hspkg : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage $$ []
   · iPkgInit
@@ -361,7 +360,9 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   · iunfold isServerM at Hsrv
     icases Hsrv with ⟨-, -, -, -, -, -, %h⟩
     ipureintro; exact h
-  imod backend.newPostK_pool Hrdb ⊤ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, HnTok⟩
+  -- (2026-11-29, the meta-read fix) the pool from `rdPoolN - 1` of them, one spare: the apply
+  -- thread's meta reader's slot of the new backend
+  imod backend.newPostK_poolM Hrdb ⊤ _ _ _ _ _ _ _ $$ Hnew with ⟨Hnew, HnTok, HnRX⟩
   -- (strict M1) the new backend's instance, compacting (the API's storage), at the old one's
   -- parameters
   obtain ⟨d', hγ', hbe', hgx', hP', hcm'⟩ : ∃ d' : mvcc.KBReal, d'.γB = γB ∧ d'.be = nb ∧
@@ -381,14 +382,14 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave #HhkAtN : backend.hooksAt d'.be (storage.hooksIface hk) $$ []
   · iexact HhkAt
   iunfold snapOpenK at HnK
-  icases HnK with ⟨HnCls, #HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
+  icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
   (try wp_auto)
   wp_apply hInfo $$ []
   · iexact Hlgz
   (try wp_auto)
   -- `s.consistIndex.SetBackend(newbe)`: the protocol moves to the snapshot's backend's names
   iunfold applyBackend at Hab
-  icases Hab with ⟨Hown, #Hmb⟩
+  icases Hab with ⟨Hown, Hmo⟩
   ihave #Hcipkg' : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex $$ []
   · iPkgInit
   let π' := futPhys π0 d'.γB
@@ -404,7 +405,7 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   ihave Hnop1 : backend.bOpen (GF := GF) d'.γB 1 $$ [Hnop HnCls]
   · iunfold backend.bOpen; iframe Hnop HnCls
   icases (backend.bOpen_one_pool d'.γB).1 $$ Hnop1 with ⟨HnOh, HnOp, HnOs⟩
-  ihave HnPl := backend.bkRPool_intro d'.γB d.P d'.be $$ [$HnPool $HnOp]
+  ihave ⟨HnPl, HnOX⟩ := backend.bkRPool_intro d'.γB d.P d'.be $$ [$HnPool $HnOp]
   -- (strict M1) the counted stock's open shares: the store's `rdStockN - 2`, and two for the
   -- server's long-lived readers (the apply thread's, the storage-version monitor's)
   icases (rdStock_split2 (backend.bOpen (GF := GF) d'.γB backend.rdOpen)).1 $$ HnOs
@@ -752,11 +753,16 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
     iunfold backend.wbTok; iexact Hwb1
   (try wp_auto)
   -- `s.consistIndex.ConsistentIndex()` (logged): read through the new backend's meta reads
-  ihave #HmB' := HmetaN $$ %(mvcc.api.mvccW d'.gx) %d'.be HnB
+  -- (2026-11-29, the meta-read fix) at the meta reader's slot: the pool's spare and the share
+  -- `bkRPool` no longer holds
+  ihave HslN : metaSlot (GF := GF) d'.γB d.P d'.be $$ [HnRX HnOX]
+  · iunfold metaSlot; iframe HnRX HnOX
+  ihave HmB' := HmetaN $$ %(mvcc.api.mvccW d'.gx) %d'.be HnB HslN
   ihave Hab' : applyBackend (GF := GF) (γ.withPh π') ci
       (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty)
-        #d'.be) $$ [Hown]
-  · iunfold applyBackend; iframe Hown HmB'
+        #d'.be) $$ [Hown HmB']
+  · iunfold applyBackend; iframe Hown
+    iapply (applyMeta_of_at (γ.withPh π') d'.γB d.P d'.be _ rfl rfl) $$ HmB'
   wp_apply (wp_ci_get hCIg (γ.withPh π') ci _ s' rfl) $$ [Hst Hab'] as ⟨Hst, Hab'⟩
   · iframe #; iframe Hst Hab'
     rw [show consInv (GF := GF) (γ.withPh π') = consInv γ from rfl]
@@ -927,8 +933,15 @@ theorem applySnapshot_walk [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Ass
   icases HoMon with ⟨-, HoS2⟩
   have hd2 : d2.γB = d.γB := congrArg Prod.fst Hd2
   rw [hd2, mvcc.api.etcdStorage_rest]
-  -- (the backend-auth-split stage) with the old backend's pool's shares
-  iunfold backend.bkRPool at HoPl
+  -- (the backend-auth-split stage) with the old backend's pool's shares; (2026-11-29, the meta-read
+  -- fix) and its meta reader's, from the old `applyMeta` (the protocol's names were the old backend's)
+  ihave ⟨%Bo, %HBo⟩ := isServerM_names _ _ _ _ _ _ _ _ $$ Hsrv
+  obtain ⟨hBo, hBo1, hBo2⟩ := HBo
+  have hBod : Bo = d := srvBkTie_inj Bo d (hBo.symm.trans hkb)
+  subst Bo
+  ihave HoMeta := applyMeta_share γ _ d.γB hBo1 hBo2 $$ Hmo
+  ihave HoPl := backend.bkRPool_shares d.γB d.P d.be $$ [HoPl HoMeta]
+  · iframe HoPl HoMeta
   icases HoPl with ⟨-, HoPs⟩
   ihave HoO1 : backend.bOpen (GF := GF) d.γB 1 $$ [HoOh HoPs HoRest HoS1 HoS2]
   · iapply (backend.bOpen_one_pool d.γB).2

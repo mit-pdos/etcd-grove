@@ -22,12 +22,14 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 
 /-- `ReadConsistentIndex(tx)`: `UnsafeReadConsistentIndex` between `tx.RLock()` and
-`tx.RUnlock()`. -/
+`tx.RUnlock()`, which take the reader's token `RT` and give it back (2026-11-29, the meta-read
+fix: until then none). -/
 abbrev schema.ReadConsistentIndex.spec : Prop :=
-  ∀ (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF),
+  ∀ (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF),
   ⊢ ∀ Φ : val → IProp GF,
-    (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗ metaReadTx rt E View) -∗
-    readCIAU E View (fun m => Φ (PairV #m.1 #m.2)) -∗
+    (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
+      metaReadTx rt E View RT ∗ RT) -∗
+    readCIAU E View (fun m => iprop(RT -∗ Φ (PairV #m.1 #m.2))) -∗
     WP (App (Val (@! schema.ReadConsistentIndex)) (Val #(GoInterface.ok rt))) {{ Φ }}
 
 end spec
