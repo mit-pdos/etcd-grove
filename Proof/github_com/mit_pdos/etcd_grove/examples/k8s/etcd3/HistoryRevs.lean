@@ -35,9 +35,13 @@ open github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 (Input Output Obj Revs)
 section pure
 variable [GooseExts]
 
+/-- `OpAnchors` asks the minimum resource version of a watch and of an operation not answered
+`tooLargeL` (G15, `notes/k8s-dist-k9.md`). -/
+def MinOk (x : Input) (y : Output) : Prop := x.Kind' = W64 5 ∨ y.Err' ≠ W64 6
+
 /-- `u` is a revision `OpAnchors` asks of `(x, y)` (see the file header). -/
 def OpReq (x : Input) (y : Output) (u : w64) : Prop :=
-  parseRVD x.MinRV' = some u ∨ (x.HasPreRV' = true ∧ parseRVD x.PreRV' = some u) ∨
+  (MinOk x y ∧ parseRVD x.MinRV' = some u) ∨ (x.HasPreRV' = true ∧ parseRVD x.PreRV' = some u) ∨
   (x.Kind' = W64 5 ∧ y.WFailed' = false ∧ ∃ evs, decWEventsL y.WEvents' = some evs ∧
     ∃ e ∈ evs, e.t < 4 ∧ e.o.ResourceVersion' = u) ∨
   (x.Kind' ≠ W64 5 ∧ (u = y.ErrRV' ∨ u = y.ListRV' ∨ (y.Err' = W64 0 ∧ u = y.RV') ∨
@@ -49,7 +53,7 @@ def OpReq (x : Input) (y : Output) (u : w64) : Prop :=
 theorem opAnchors_of (A : List Nat) (x : Input) (y : Output)
     (h : ∀ u, OpReq x y u → uint.nat u ∈ A) : k8s_dist.OpAnchors A x y := by
   unfold k8s_dist.OpAnchors
-  refine ⟨fun r hr => h r (Or.inl hr), fun r h1 h2 => h r (Or.inr (Or.inl ⟨h1, h2⟩)),
+  refine ⟨fun hc r hr => h r (Or.inl ⟨hc, hr⟩), fun r h1 h2 => h r (Or.inr (Or.inl ⟨h1, h2⟩)),
     fun hk hw evs hevs e he ht => h _ (Or.inr (Or.inr (Or.inl ⟨hk, hw, evs, hevs, e, he, ht, rfl⟩))),
     fun hk => ⟨h _ (Or.inr (Or.inr (Or.inr ⟨hk, Or.inl rfl⟩))),
       h _ (Or.inr (Or.inr (Or.inr ⟨hk, Or.inr (Or.inl rfl)⟩))),
@@ -123,8 +127,10 @@ theorem good_ite {P : w64 → Prop} {A : GMap w64 Bool} (v : w64) (h : Good P A)
 def insL (x : Input) (y : Output) : List w64 :=
   [(parseRVD x.MinRV').getD 0, (parseRVD x.PreRV').getD 0, x.Cached'.ResourceVersion', y.ErrRV',
     y.ListRV', y.RV', rvOfMsgL y.ErrMsg'] ++
-  ((decWEventsL y.WEvents').getD []).map (fun e => e.o.ResourceVersion') ++
-  ((decItemRVsL y.Items').getD []).map (fun o => o.ResourceVersion')
+  (if x.Kind' = W64 5 ∧ y.WFailed' = false then
+    ((decWEventsL y.WEvents').getD []).map (fun e => e.o.ResourceVersion') else []) ++
+  (if x.Kind' = W64 4 ∧ y.Err' = W64 0 then
+    ((decItemRVsL y.Items').getD []).map (fun o => o.ResourceVersion') else [])
 
 theorem keys_ite_sub {S : w64 → Prop} {m : GMap w64 Bool} {v : w64} (hv : S v)
     (h : ∀ k, (m !! k).isSome → S k) :
@@ -145,7 +151,8 @@ theorem keys_insert_sub {S : w64 → Prop} {m : GMap w64 Bool} {v : w64} (hv : S
   · exact h k hk
 
 theorem insL_length (x : Input) (y : Output) : (insL x y).length = opCost x y := by
-  simp [insL, opCost]; omega
+  unfold insL opCost
+  split <;> split <;> simp <;> omega
 
 theorem histCost_eq (xs : List (Input × Output)) :
     (xs.flatMap fun p => insL p.1 p.2).length = histCost xs := by
@@ -205,9 +212,9 @@ variable [sem : go.Semantics]
 variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
-/-- A `[]uint64` being built: its elements and its capacity owned. -/
+/-- A `[]uint64` being built: its elements, below `2^62` (`RevsLBelow`), and its capacity owned. -/
 def slOwn (s : GoSlice) : IProp GF :=
-  iprop(∃ L : List w64, s ↦* L ∗ ownSliceCap w64 s (DFrac.own 1))
+  iprop(∃ L : List w64, s ↦* L ∗ ownSliceCap w64 s (DFrac.own 1) ∗ ⌜∀ v ∈ L, uint.nat v < 2 ^ 62⌝)
 
 /-- A key's slice put back into the map being built. -/
 theorem withKey_fold (R0 : GMap GoString GoSlice) (k : GoString) (so : Option GoSlice)
@@ -226,7 +233,7 @@ theorem withKey_fold (R0 : GMap GoString GoSlice) (k : GoString) (so : Option Go
 theorem slOwn_choose (R : GMap GoString GoSlice) :
     ([∗map] _k ↦ s ∈ R, slOwn (GF := GF) s) ⊢
       |==> ∃ f : GoString → List w64, ⌜∀ k, R !! k = none → f k = []⌝ ∗
-        [∗map] k ↦ s ∈ R, s ↦*□ f k := by
+        ⌜∀ k, ∀ v ∈ f k, uint.nat v < 2 ^ 62⌝ ∗ [∗map] k ↦ s ∈ R, s ↦*□ f k := by
   induction R using LawfulFiniteMap.induction_on with
   | hemp =>
     iintro -
@@ -234,13 +241,15 @@ theorem slOwn_choose (R : GMap GoString GoSlice) :
     iexists fun _ => []
     isplitr
     · ipureintro; intro _ _; rfl
+    isplitr
+    · ipureintro; intro _ _ h; simp at h
     iapply BigSepM.bigSepM_empty.2; iempintro
   | hins k0 s0 R' h ih =>
     iintro H
     icases (BigSepM.bigSepM_insert h).1 $$ H with ⟨H0, HR⟩
-    imod ih $$ HR with ⟨%f, %Hf, HR⟩
+    imod ih $$ HR with ⟨%f, %Hf, %HfB, HR⟩
     unfold slOwn
-    icases H0 with ⟨%L, H0, -⟩
+    icases H0 with ⟨%L, H0, -, %HLB⟩
     imod ownSlice_persist _ _ _ $$ H0 with #H0
     imodintro
     iexists fun l => if l = k0 then L else f l
@@ -252,6 +261,12 @@ theorem slOwn_choose (R : GMap GoString GoSlice) :
       · rw [e, GMap.lookup_insert] at hk; cases hk
       · simp only [e, ↓reduceIte]
         exact Hf k (by rw [GMap.lookup_insert_ne _ _ (Ne.symm e)] at hk; exact hk)
+    isplitr
+    · ipureintro
+      intro k v hv
+      by_cases e : k = k0
+      · simp only [e, ↓reduceIte] at hv; exact HLB v hv
+      · simp only [e, ↓reduceIte] at hv; exact HfB k v hv
     iapply (BigSepM.bigSepM_insert h).2
     simp only [↓reduceIte]
     iframe H0
@@ -296,8 +311,8 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
     (wp_decodeItemRVs : decodeItemRVs.spec (GF := GF) (hG := hG))
     (wp_Sort : _root_.Perennial.slices.Sort.spec (GF := GF) (hG := hG)) :
     HistoryRevs.spec (GF := GF) (hG := hG) := by
-  intro sl ops xs dq Hops Hok Hcost
-  generalize hS : (fun v : w64 => v ∈ xs.flatMap fun p => insL p.1 p.2) = S
+  intro sl ops xs dq Hops Hok Hcost Hrec
+  generalize hS : (fun v : w64 => uint.nat v < 2 ^ 62 ∧ v ∈ xs.flatMap fun p => insL p.1 p.2) = S
   wp_start as Hs
   wp_auto
   wp_apply (wp_map_make1 (K := w64) (V := Bool)) as %am Ham
@@ -446,8 +461,9 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
         List.getElem?_eq_getElem h2]
       rfl
     have hok := Hok _ (List.getElem_mem h2)
+    have hrc := Hrec _ (List.getElem_mem h2)
     have hmem := List.getElem_mem h2
-    generalize xs[sint.nat j] = pj at hR hjx hok hmem
+    generalize xs[sint.nat j] = pj at hR hjx hok hmem hrc
     obtain ⟨x, y⟩ := pj
     simp only [Hb', _root_.and_self, ↓reduceIte]
     wp_apply wp_load_slice_index sl (sint.Z j) ops dq (ops[sint.nat j]) Hj.1 $$ [Hs] as Hs
@@ -461,7 +477,7 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
     (try wp_auto)
     generalize hPj : (fun u => ∃ p ∈ xs.take (sint.nat j), OpReq p.1 p.2 u) = Pj
     wp_join iprop(in_ptr ↦ x ∗ out_ptr ↦ y ∗ allSt S am bm (fun u => Pj u ∨
-        parseRVD x.MinRV' = some u)) at next with [Hst «in» out] as ⟨«in», out, Hst⟩
+        (MinOk x y ∧ parseRVD x.MinRV' = some u))) at next with [Hst «in» out] as ⟨«in», out, Hst⟩
     · wp_apply wp_parseRV as %n %err Hp
       rcases hd : parseRVD x.MinRV' with _ | m <;> isimp only [hd] at Hp
       · icases Hp with ⟨%hne, -, %h0⟩
@@ -475,21 +491,53 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
       · icases Hp with %h
         obtain ⟨rfl, rfl⟩ := h
         (try wp_auto)
-        wp_apply Hnum' $$ [Hst] as Hst
-        · iframe
-          ipureintro
-          refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
-          simp [insL, *]
-          (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
-          (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
-        (try wp_auto)
-        wp_join_done
-        (try iframe)
-        iapply (allSt_mono S am bm (P := fun u => Pj u ∨ u = n)
-          (fun u hu => by simpa [eq_comm] using hu))
-        iexact Hst
+        -- (G15) the MinRV is recorded unless the operation is not a watch and is answered tooLarge
+        by_cases hk5 : x.Kind' = W64 5
+        · simp only [hk5, _root_.decide_true]
+          (try wp_auto)
+          wp_apply Hnum' $$ [Hst] as Hst
+          · iframe
+            ipureintro
+            rw [← hS]; refine ⟨?_, List.mem_flatMap.2 ⟨_, hmem, ?_⟩⟩
+            · exact hrc.1 (.inl hk5) _ hd
+            simp [insL, *]
+            (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
+            (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
+          (try wp_auto)
+          wp_join_done
+          (try iframe)
+          iapply (allSt_mono S am bm (P := fun u => Pj u ∨ u = n)
+            (fun u hu => hu.imp id (fun h => (Option.some.inj h.2).symm)))
+          iexact Hst
+        · simp only [hk5, decide_false]
+          (try wp_auto)
+          by_cases h6 : y.Err' = W64 6
+          · simp only [h6, _root_.decide_true, Bool.not_true]
+            (try wp_auto)
+            have hnmo : ¬MinOk x y := fun h => h.elim hk5 (fun h' => h' h6)
+            wp_join_done
+            (try iframe)
+            iapply (allSt_mono S am bm (P := Pj)
+              (fun u hu => hu.elim id (fun h => absurd h.1 hnmo)))
+            iexact Hst
+          · simp only [h6, decide_false, Bool.not_false]
+            (try wp_auto)
+            wp_apply Hnum' $$ [Hst] as Hst
+            · iframe
+              ipureintro
+              rw [← hS]; refine ⟨?_, List.mem_flatMap.2 ⟨_, hmem, ?_⟩⟩
+              · exact hrc.1 (.inr h6) _ hd
+              simp [insL, *]
+              (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
+              (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
+            (try wp_auto)
+            wp_join_done
+            (try iframe)
+            iapply (allSt_mono S am bm (P := fun u => Pj u ∨ u = n)
+              (fun u hu => hu.imp id (fun h => (Option.some.inj h.2).symm)))
+            iexact Hst
     wp_join iprop(in_ptr ↦ x ∗ out_ptr ↦ y ∗ allSt S am bm (fun u => (Pj u ∨
-        parseRVD x.MinRV' = some u) ∨ (x.HasPreRV' = true ∧ parseRVD x.PreRV' = some u)))
+        (MinOk x y ∧ parseRVD x.MinRV' = some u)) ∨ (x.HasPreRV' = true ∧ parseRVD x.PreRV' = some u)))
         at next with [Hst «in» out] as ⟨«in», out, Hst⟩
     · (try wp_auto)
       wp_apply wp_parseRV as %n %err Hp
@@ -500,7 +548,7 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
         cases hb : x.HasPreRV' <;> (try wp_auto) <;> wp_join_done <;>
           (try iframe) <;>
           iapply (allSt_mono S am bm (P := fun u => Pj u ∨
-            parseRVD x.MinRV' = some u) (fun u hu => by simpa using hu)) <;> iexact Hst
+            (MinOk x y ∧ parseRVD x.MinRV' = some u)) (fun u hu => by simpa using hu)) <;> iexact Hst
       · icases Hp with %h
         obtain ⟨rfl, rfl⟩ := h
         (try wp_auto)
@@ -509,13 +557,14 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
           wp_join_done
           (try iframe)
           iapply (allSt_mono S am bm (P := fun u => Pj u ∨
-            parseRVD x.MinRV' = some u) (fun u hu => by simpa using hu))
+            (MinOk x y ∧ parseRVD x.MinRV' = some u)) (fun u hu => by simpa using hu))
           iexact Hst
         · (try wp_auto)
           wp_apply Hnum' $$ [Hst] as Hst
           · iframe
             ipureintro
-            refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
+            rw [← hS]; refine ⟨?_, List.mem_flatMap.2 ⟨_, hmem, ?_⟩⟩
+            · exact hrc.2.1 _ hb hd
             simp [insL, *]
             (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
             (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
@@ -523,9 +572,9 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
           wp_join_done
           (try iframe)
           iapply (allSt_mono S am bm (P := fun u => (Pj u ∨
-            parseRVD x.MinRV' = some u) ∨ u = n) (fun u hu => by simpa [eq_comm] using hu))
+            (MinOk x y ∧ parseRVD x.MinRV' = some u)) ∨ u = n) (fun u hu => by simpa [eq_comm] using hu))
           iexact Hst
-    generalize hP2 : (fun u => (Pj u ∨ parseRVD x.MinRV' = some u) ∨
+    generalize hP2 : (fun u => (Pj u ∨ (MinOk x y ∧ parseRVD x.MinRV' = some u)) ∨
       (x.HasPreRV' = true ∧ parseRVD x.PreRV' = some u)) = P2
     wp_join iprop(in_ptr ↦ x ∗ out_ptr ↦ y ∗ allSt S am bm P2)
         at next with [Hst «in» out] as ⟨«in», out, Hst⟩
@@ -537,7 +586,8 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
         wp_apply Hobj' $$ [Hst] as Hst
         · iframe
           ipureintro
-          refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
+          rw [← hS]; refine ⟨?_, List.mem_flatMap.2 ⟨_, hmem, ?_⟩⟩
+          · exact hrc.2.2.1 hc
           simp [insL, *]
           (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
           (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
@@ -618,10 +668,10 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
           · wp_apply Hnum' $$ [Hst] as Hst
             · iframe
               ipureintro
-              refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
+              rw [← hS]; refine ⟨?_, List.mem_flatMap.2 ⟨_, hmem, ?_⟩⟩
+              · exact hrc.2.2.2.1 hK hw _ hd (wevOf w) (List.mem_of_getElem? hl) (by simp [wevOf, Hif])
               simp [insL, *]
-              (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
-              (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
+              (iterate 7 right); exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩
             ihave Hst := allSt_mono S am bm (fun u hu => (hstep u hu).imp id (fun h => h.2)) $$ Hst
             wp_for_post
             iframe
@@ -634,10 +684,10 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
           · wp_apply Hobj' $$ [Hst] as Hst
             · iframe
               ipureintro
-              refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
+              rw [← hS]; refine ⟨?_, List.mem_flatMap.2 ⟨_, hmem, ?_⟩⟩
+              · exact hrc.2.2.2.1 hK hw _ hd (wevOf w) (List.mem_of_getElem? hl) (by simp only [wevOf]; intro h; rw [show w.Type' = W64 4 by word] at Hif; simp at Hif)
               simp [insL, *]
-              (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
-              (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
+              (iterate 7 right); exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩
             ihave Hst := allSt_mono S am bm (fun u hu => (hstep u hu).imp id (fun h => h.2)) $$ Hst
             wp_for_post
             iframe
@@ -690,7 +740,8 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
       wp_apply Hnum' $$ [Hst] as Hst
       · iframe
         ipureintro
-        refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
+        rw [← hS]; refine ⟨?_, List.mem_flatMap.2 ⟨_, hmem, ?_⟩⟩
+        · exact (hrc.2.2.2.2 hK).1
         simp [insL, *]
         (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
         (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
@@ -698,7 +749,8 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
       wp_apply Hnum' $$ [Hst] as Hst
       · iframe
         ipureintro
-        refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
+        rw [← hS]; refine ⟨?_, List.mem_flatMap.2 ⟨_, hmem, ?_⟩⟩
+        · exact (hrc.2.2.2.2 hK).2.1
         simp [insL, *]
         (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
         (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
@@ -720,7 +772,8 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
           wp_apply Hobj' $$ [Hst] as Hst
           · iframe
             ipureintro
-            refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
+            rw [← hS]; refine ⟨?_, List.mem_flatMap.2 ⟨_, hmem, ?_⟩⟩
+            · exact (hrc.2.2.2.2 hK).2.2.1
             simp [insL, *]
             (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
             (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
@@ -736,7 +789,8 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
           wp_apply Hobj' $$ [Hst] as Hst
           · iframe
             ipureintro
-            refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
+            rw [← hS]; refine ⟨?_, List.mem_flatMap.2 ⟨_, hmem, ?_⟩⟩
+            · exact (hrc.2.2.2.2 hK).2.2.2.1 Hif
             simp [insL, *]
             (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
             (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
@@ -869,10 +923,10 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
         wp_apply Hobj' $$ [Hst] as Hst
         · iframe
           ipureintro
-          refine hS ▸ List.mem_flatMap.2 ⟨_, hmem, ?_⟩
+          rw [← hS]; refine ⟨?_, List.mem_flatMap.2 ⟨_, hmem, ?_⟩⟩
+          · exact (hrc.2.2.2.2 hK).2.2.2.2 hK4 hE0 _ hd d (List.mem_of_getElem? hl)
           simp [insL, *]
-          (try (right; right; right; right; right; right; right; left; exact ⟨_, List.mem_of_getElem? Hw_lookup, rfl⟩))
-          (try (right; right; right; right; right; right; right; right; exact ⟨_, List.mem_of_getElem? hl, rfl⟩))
+          (iterate 7 right); exact ⟨_, List.mem_of_getElem? hl, rfl⟩
         ihave Hst := allSt_mono S am bm hstep $$ Hst
         wp_for_post
         iframe
@@ -902,7 +956,8 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
     rw [hfull] at HG
     ihave %Hrnn := typedPointsto_not_null $$ r
     iStructNamed r
-    have hSL : ∀ k, S k → k ∈ xs.flatMap fun p => insL p.1 p.2 := fun k hk => by rw [← hS] at hk; exact hk
+    have hSL : ∀ k, S k → k ∈ xs.flatMap fun p => insL p.1 p.2 := fun k hk => by rw [← hS] at hk; exact hk.2
+    have hSB : ∀ k, S k → uint.nat k < 2 ^ 62 := fun k hk => by rw [← hS] at hk; exact hk.1
     have hNA : GMap.size A ≤ 2 ^ 62 := by
       have h := size_le_of_keys A _ (fun k hk => hSL k (HG.2 k hk))
       rw [histCost_eq] at h; omega
@@ -1013,9 +1068,9 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
           ∃ (sb sf : Option GoSlice) (x : w64) (Lb Lf : List w64),
           "%Hi" ∷ ⌜0 ≤ i⌝ ∗ "v" ∷ v_ptr ↦ x ∗ "k" ∷ k_ptr ↦ key ∗
           "Hrb" ∷ rb ↦$ withKey RB key sb ∗ "Hb" ∷ sb.getD slice.nil ↦* Lb ∗
-          "Hbc" ∷ ownSliceCap w64 (sb.getD slice.nil) (DFrac.own 1) ∗ "%HLb" ∷ ⌜Lb.length ≤ i.toNat⌝ ∗
+          "Hbc" ∷ ownSliceCap w64 (sb.getD slice.nil) (DFrac.own 1) ∗ "%HLb" ∷ ⌜Lb.length ≤ i.toNat⌝ ∗ "%HLbS" ∷ ⌜∀ v ∈ Lb, uint.nat v < 2 ^ 62⌝ ∗
           "Hrf" ∷ rf ↦$ withKey RF key sf ∗ "Hf" ∷ sf.getD slice.nil ↦* Lf ∗
-          "Hfc" ∷ ownSliceCap w64 (sf.getD slice.nil) (DFrac.own 1) ∗ "%HLf" ∷ ⌜Lf.length ≤ i.toNat⌝ ∗
+          "Hfc" ∷ ownSliceCap w64 (sf.getD slice.nil) (DFrac.own 1) ∗ "%HLf" ∷ ⌜Lf.length ≤ i.toNat⌝ ∗ "%HLfS" ∷ ⌜∀ v ∈ Lf, uint.nat v < 2 ^ 62⌝ ∗
           "Hwm" ∷ wm ↦$ W ∗ "byKey" ∷ r_ptr.[Revs, go!"byKey"] ↦ rb ∗
           "fastByKey" ∷ r_ptr.[Revs, go!"fastByKey"] ↦ rf)) $$ Hmm
       iintro %iks ⟨%Hiset, %Hilen, %Hinodup⟩
@@ -1031,6 +1086,7 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
       · imodintro
         iintro %i %vk %bv ⟨%Hvk, %Hbv⟩ HP
         iNamed HP
+        have hvk : uint.nat vk < 2 ^ 62 := hSB vk (Hmmk vk ((Hiset vk).1 (List.mem_of_getElem? Hvk)))
         wp_auto
         wp_apply (wp_map_lookup1 go.string go.uint64.SliceType rb (withKey RB key sb) key
           (DFrac.own 1)) $$ Hrb as Hrb
@@ -1077,7 +1133,9 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
           simp only [named, Option.getD_some]
           iframe
           ipureintro
-          refine ⟨by omega, ?_, ?_⟩ <;> (try simp) <;> omega
+          refine ⟨by omega, by simp only [List.length_append, List.length_singleton]; omega, fun v hv => ?_, by simp only [List.length_append, List.length_singleton]; omega, fun v hv => ?_⟩ <;>
+            (simp only [List.mem_append, List.mem_singleton] at hv; rcases hv with h | rfl) <;>
+            first | exact HLbS _ h | exact HLfS _ h | exact hvk
         · (try wp_auto)
           unfold forMapPostcondition
           iright; ileft
@@ -1087,7 +1145,9 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
           simp only [named, Option.getD_some]
           iframe
           ipureintro
-          refine ⟨by omega, ?_, ?_⟩ <;> (try simp) <;> omega
+          refine ⟨by omega, by simp only [List.length_append, List.length_singleton]; omega, fun v hv => ?_, by omega, HLfS⟩ <;>
+            (simp only [List.mem_append, List.mem_singleton] at hv; rcases hv with h | rfl) <;>
+            first | exact HLbS _ h | exact HLfS _ h | exact hvk
       iintro HP Hmm
       iNamed HP
       wp_auto
@@ -1097,7 +1157,7 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
       (try wp_auto)
       wp_apply wp_Sort (fun (x y : w64) => uint.Z x < uint.Z y) (sb.getD slice.nil) Lb
           _root_.Perennial.slices.StrictWeakOrder_unsigned_lt $$ [Hb]
-        with %Lb' ⟨Hb, -, -⟩
+        with %Lb' ⟨Hb, %HpB, -⟩
       · iframe Hb; iframe #; ipureintro; omega
       (try wp_auto)
       wp_apply (wp_map_lookup1 go.string go.uint64.SliceType rf (withKey RF key sf) key
@@ -1106,7 +1166,7 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
       (try wp_auto)
       wp_apply wp_Sort (fun (x y : w64) => uint.Z x < uint.Z y) (sf.getD slice.nil) Lf
           _root_.Perennial.slices.StrictWeakOrder_unsigned_lt $$ [Hf]
-        with %Lf' ⟨Hf, -, -⟩
+        with %Lf' ⟨Hf, %HpF, -⟩
       · iframe Hf; iframe #; ipureintro; omega
       (try wp_auto)
       ihave HBs := HBclose $$ [Hmm]
@@ -1114,11 +1174,11 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
       ihave HRB := withKey_fold RB key sb hRBn $$ [HRB Hb Hbc]
       · isplitl [HRB]
         · iexact HRB
-        simp only [slOwn]; iexists Lb'; iframe
+        simp only [slOwn]; iexists Lb'; iframe; ipureintro; exact fun v hv => HLbS v (HpB.mem_iff.2 hv)
       ihave HRF := withKey_fold RF key sf hRFn $$ [HRF Hf Hfc]
       · isplitl [HRF]
         · iexact HRF
-        simp only [slOwn]; iexists Lf'; iframe
+        simp only [slOwn]; iexists Lf'; iframe; ipureintro; exact fun v hv => HLfS v (HpF.mem_iff.2 hv)
       unfold forMapPostcondition
       iright; ileft
       isplitr
@@ -1141,8 +1201,8 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
     · iapply typedPointsto_combine _ _ _ Hrnn
       simp only [TypedPointsto.typedPointstoDef, named]
       iframe
-    imod slOwn_choose RB $$ HRB with ⟨%fb, %Hfb, #HRB⟩
-    imod slOwn_choose RF $$ HRF with ⟨%ff, %Hff, #HRF⟩
+    imod slOwn_choose RB $$ HRB with ⟨%fb, %Hfb, %HfbB, #HRB⟩
+    imod slOwn_choose RF $$ HRF with ⟨%ff, %Hff, %HffB, #HRF⟩
     imod ownMap_persist $$ Hrb with #Hrb
     imod ownMap_persist $$ Hrf with #Hrf
     imod ownSlice_persist _ _ _ $$ Hsl with #Hsl
@@ -1172,7 +1232,8 @@ theorem HistoryRevs.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG))
       · iexists RF; iframe #; ipureintro; exact Hff
     · ipureintro
       exact ⟨fun a ha => HG.1.1 a ((hmem a).1 ha),
-        anchorsOk_of A ks' xs hmem (fun p hp u hu => HG.1.2 u ⟨p, hp, hu⟩)⟩
+        anchorsOk_of A ks' xs hmem (fun p hp u hu => HG.1.2 u ⟨p, hp, hu⟩),
+        fun a ha => hSB a (HG.2 a ((hmem a).1 ha)), HfbB, HffB⟩
 
 end proof
 

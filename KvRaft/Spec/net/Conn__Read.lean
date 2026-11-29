@@ -11,7 +11,7 @@ bytes copied into `b`. The update's result `Q r` is handed back with what the ca
 `Err` is the kind's (D14: `net.ErrClosed`, `poll.ErrDeadlineExceeded`'s value `ed`, or an
 `*os.SyscallError` of `"read"`), `b` unchanged. Proved in `Net/Proof/net/Conn__Read.lean`.
 
-(2026-11-24, Go-model overlays S6: decided overnight by the lead, for Upamanyu's review) It takes
+(2026-11-24, Go-model overlays S6: decided overnight by the lead, for the project lead's review) It takes
 `isPkgInit io` and `isPkgInit internal/poll`: Go's `conn.Read` wraps the error only `if err != nil
 && err != io.EOF`, which compares with `io.EOF`'s value (an `*errorString`, io's package fact) and
 needs the deadline's error (`*DeadlineExceededError`, poll's) to be neither nil nor `io.EOF`.

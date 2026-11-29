@@ -1,14 +1,17 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `RunLin2`: the clients of both groups and porcupine's check, then the
-linearization porcupine returned (`linInfoOk`), reordered by `orderByLinearization`
-(`isLinearization_order`). It is `RunLin`'s proof until 2026-11-08 (k8s 7f), with client `c`
-running `groupOps clients ops ops2 c` operations (`ClientsOk`'s per-client count).
+`RunLin2.wp_proofChk`: **the one proof of `RunLin2`** (`RunLin2.spec` follows from it, `RunLin2.spec_of_specChk`;
+until 2026-11-29 a second proof in `RunLin2.lean`). The clients of both groups and porcupine's check, on the checker's
+model `Sc`, then the linearization porcupine returned (`linInfoOk`), reordered by `orderByLinearization`
+(`isLinearization_order`: porcupine's order linearizes the history for `Sc`); client `c` runs `groupOps clients ops
+ops2 c` operations (`ClientsOk`'s per-client count). The clients' `S.ioOk` facts become `Sc`'s, the history's
+`S`-linearizability (`Hlin`) becomes `Sc`'s, and on `Ok` the history in porcupine's order is `S`-linearizable by
+reindexing `Hlin` (`isLinearization_reindex`: linearizability does not depend on the order the history is listed in).
 -/
 module
 
-public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin2
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin2Chk
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.groupOps
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.orderByLinearization
 public import Spec.github_com.anishathalye.porcupine.LinearizationInfo__PartialLinearizations
@@ -35,6 +38,79 @@ namespace lintest
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 open github_com.anishathalye.porcupine github_com.anishathalye.porcupine.Theory
 
+section pure
+variable [GooseExts]
+
+/-- **Linearizability does not depend on the order a history is listed in**: `π` linearizes `h`, and `ρ` lists
+`h`'s indices once each; then `h` listed in `ρ`'s order is linearized by `π` reindexed. -/
+theorem isLinearization_reindex {σ α : Type} {M : SeqModel σ α} {h : List (Op α)} {π ρ : List Nat}
+    (hπ : IsLinearization M h π) (hρn : ρ.Nodup) (hρm : ∀ k, k ∈ ρ ↔ k < h.length) :
+    IsLinearization M (ρ.filterMap (h[·]?)) (π.map ρ.idxOf) := by
+  obtain ⟨hnd, hmem, hrun, hpw⟩ := hπ
+  have hsome : ∀ k ∈ ρ, (h[k]?).isSome := fun k hk => by
+    simp [List.getElem?_eq_getElem ((hρm k).1 hk)]
+  have hlen := length_filterMap_all (h[·]?) ρ hsome
+  have hget := getElem?_filterMap_all (h[·]?) ρ hsome
+  have hπρ : ∀ k ∈ π, k ∈ ρ := fun k hk => (hρm k).2 ((hmem k).1 hk).1
+  have hidx : ∀ k ∈ ρ, ρ.idxOf k < ρ.length ∧ ρ[ρ.idxOf k]? = some k := fun k hk => by
+    have hl : ρ.idxOf k < ρ.length := List.idxOf_lt_length_iff.2 hk
+    exact ⟨hl, by rw [List.getElem?_eq_getElem hl, List.getElem_idxOf hl]⟩
+  have hkey : ∀ k ∈ π, (ρ.filterMap (h[·]?))[ρ.idxOf k]? = h[k]? := fun k hk => by
+    rw [hget, (hidx k (hπρ k hk)).2, Option.bind_some]
+  refine ⟨?_, fun k => ?_, ?_, ?_⟩
+  · refine List.pairwise_map.2 (hnd.imp_of_mem fun {x y} hx hy hne hxy => hne ?_)
+    have h1 := (hidx x (hπρ x hx)).2
+    rw [hxy, (hidx y (hπρ y hy)).2] at h1
+    exact (Option.some.inj h1).symm
+  · rw [hlen, List.mem_map]
+    constructor
+    · rintro ⟨j, hj, rfl⟩; exact ⟨(hidx j (hπρ j hj)).1, id⟩
+    · rintro ⟨hk, -⟩
+      have hj : ρ[k] ∈ ρ := List.getElem_mem hk
+      refine ⟨ρ[k], (hmem _).2 ⟨(hρm _).1 hj, id⟩, ?_⟩
+      have hl : ρ.idxOf ρ[k] < ρ.length := List.idxOf_lt_length_iff.2 hj
+      exact (hρn.getElem_inj (hi := hl) (hj := hk)).1 (List.getElem_idxOf hl)
+  · have hv : vals (ρ.filterMap (h[·]?)) (π.map ρ.idxOf) = vals h π := by
+      unfold vals
+      rw [List.filterMap_map]
+      have hc : ∀ l : List Nat, (∀ k ∈ l, k ∈ π) →
+          l.filterMap ((fun k => ((ρ.filterMap (h[·]?))[k]?).map Op.val) ∘ ρ.idxOf) =
+            l.filterMap fun k => (h[k]?).map Op.val := by
+        intro l
+        induction l with
+        | nil => intro _; rfl
+        | cons a l ih =>
+          intro hl
+          simp only [List.filterMap_cons, Function.comp_apply, hkey a (hl a List.mem_cons_self),
+            ih fun k hk => hl k (List.mem_cons_of_mem _ hk)]
+      exact hc π fun _ hk => hk
+    rw [hv]; exact hrun
+  · rw [List.pairwise_map]
+    refine hpw.imp_of_mem fun {a b} ha hb hn hp => hn ?_
+    unfold Prec at hp ⊢
+    rwa [hkey a ha, hkey b hb] at hp
+
+/-- `isLinearization_reindex` for a slice of `Operation`s in the order of the ids porcupine returns for another
+model `M'`. -/
+theorem linearizable_order {σ σ' : Type} {M : SeqModel σ OpV} {M' : SeqModel σ' OpV} {os : List Operation}
+    {xs : List w64}
+    (hl : IsLinearization M' (histOf os) (xs.map fun x => (sint.Z x).toNat))
+    (hlin : Linearizable M (histOf os)) :
+    Linearizable M (histOf (xs.filterMap (fun x => os[(sint.Z x).toNat]?))) := by
+  have hh : histOf (xs.filterMap (fun x => os[(sint.Z x).toNat]?)) =
+      (xs.map fun x => (sint.Z x).toNat).filterMap ((histOf os)[·]?) := by
+    unfold histOf
+    rw [List.filterMap_map, List.map_filterMap]
+    congr 1
+    funext x
+    simp [List.getElem?_map]
+  obtain ⟨π, hπ⟩ := hlin
+  rw [hh]
+  exact ⟨_, isLinearization_reindex hπ hl.1 fun k => by simpa using hl.2.1 k⟩
+
+
+end pure
+
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -42,16 +118,16 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions]
 
-theorem RunLin2.wp_proof
+theorem RunLin2.wp_proofChk
     (wp_runClient : runClient.spec (GF := GF) (hG := hG))
     (wp_CheckOperationsVerbose : porcupine.CheckOperationsVerbose.spec (GF := GF) (hG := hG))
     (wp_PartialLinearizations :
       porcupine.LinearizationInfo.PartialLinearizations.spec (GF := GF) (hG := hG))
     (wp_orderByLinearization : orderByLinearization.spec (GF := GF) (hG := hG))
     (wp_groupOps : groupOps.spec (GF := GF) (hG := hG)) :
-    RunLin2.spec (GF := GF) (hG := hG) :=
-    fun σ S m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops clients2 ops2 dur
-      HEapp HEclk Hc0 Hc20 Hc31 Hops Hops2 Hbound => by
+    RunLin2.specChk (GF := GF) (hG := hG) :=
+    fun σ S σc Sc m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops clients2 ops2 dur
+      HSc Hio_c HEapp HEclk Hc0 Hc20 Hc31 Hops Hops2 Hbound => by
   wp_start as ⟨#Hcc, #Hmodel, #Happly, #Hgen, #Hclock, Hlib, Hclk⟩
   wp_auto
   have HN : sint.Z (clients + clients2) = sint.Z clients + sint.Z clients2 := by word
@@ -129,8 +205,9 @@ theorem RunLin2.wp_proof
     wp_apply wp_fork_tok_body $$ [Hdone Hcell Htok]
     · iintro Htt
       wp_auto
+      ihave #HgenB := genSpecB_mono gen inOk _ ((sint.nat (clients + clients2) : Nat) : Int) (by word) $$ Hgen
       wp_apply wp_runClient σ S inOk libState clockVal Eapp Eclk (sint.nat (clients + clients2)) γ apply gen
-        clock k (if sint.Z k < sint.Z clients then ops else ops2) t0 HEapp HEclk Hk.1 $$ [Htok Htt] as %sl ⟨%hc, %Lc, %lr', Hsl, Htok, %Hok, #Hio, Htt⟩
+        clock k (if sint.Z k < sint.Z clients then ops else ops2) t0 HEapp HEclk Hk.1 (by word) $$ [Htok Htt] as %sl ⟨%hc, %Lc, %lr', Hsl, Htok, %Hok, #Hio, Htt⟩
       · iframe #
         iframe
       have Hb : 0 ≤ sint.Z k ∧ sint.Z k < sint.Z hsl.len := by
@@ -275,10 +352,14 @@ theorem RunLin2.wp_proof
         rw [h1, h2, h3, h4]
       have HhistOk := final_histOk Hj.2.2.2 (by rw [Hflen]; exact Hbound)
       imod ownSlice_persist osl _ _ $$ Hops with #Hops
-      wp_apply wp_CheckOperationsVerbose σ S m osl hs.flatten DFrac.discard dur $$ [$Hops]
+      ihave #Hioc : (opsIoOk Sc hs.flatten : IProp GF) $$ []
+      · unfold opsIoOk
+        iapply BigSepL.bigSepL_mono (fun {_ o} _ => Hio_c (Operation.Input' o) (Operation.Output' o))
+        iexact Hio
+      wp_apply wp_CheckOperationsVerbose σc Sc m osl hs.flatten DFrac.discard dur $$ [$Hops]
         as %r %info ⟨%Hr, Hli⟩
       · iframe #; ipureintro; exact HhistOk
-      have Hres := checkResult_complete Hr Hlin
+      have Hres := checkResult_complete Hr (HSc _ Hlin)
       have Hpost : r ≠ go!"Illegal" ∧ (sint.Z dur ≤ 0 → r = go!"Ok") := by
         rcases Hres with rfl | ⟨rfl, Hd⟩
         · exact ⟨by decide, fun _ => rfl⟩
@@ -323,15 +404,16 @@ theorem RunLin2.wp_proof
           iapply HΦ
           isplitr
           · ipureintro; exact Hpost
-          iintro -
           iexists []
           isplitr
           · iapply ownSlice_nil
           isplitr
           · unfold opsIoOk; iapply BigSepL.bigSepL_nil.2; iempintro
           ipureintro
-          refine ⟨?_, isLinearization_nil S.M, by simp [HistOk]⟩
-          rw [← Hflen, hh0]
+          have he : (([] : List Operation).length : Int) =
+              sint.Z clients * sint.Z ops + sint.Z clients2 * sint.Z ops2 := by
+            rw [← Hflen, hh0]
+          exact ⟨fun _ => ⟨he, isLinearization_nil Sc.M⟩, Int.le_of_eq he, ⟨_, isLinearization_nil S.M⟩, by simp [HistOk]⟩
         · obtain ⟨lsl0, lrest, rfl⟩ : ∃ a t, lsls = a :: t := by
             cases lsls with
             | nil => exfalso; apply Hif; have := Hll.1; simp at this; word
@@ -339,7 +421,8 @@ theorem RunLin2.wp_proof
           icases BigSepL.bigSepL_cons.1 $$ Hlins with ⟨Hlin0, -⟩
           iunfold linSlice at Hlin0
           icases Hlin0 with ⟨%xs, #Hxs, %Hxl⟩
-          obtain ⟨hval, hlen, hlin⟩ := isLinearization_order Hxl.1 Hxl.2
+          obtain ⟨hval, hlen, hlinc⟩ := isLinearization_order Hxl.1 Hxl.2
+          have hlin := linearizable_order Hxl.2 Hlin
           have hb1 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) < sint.Z psl.len := by
             have := Hll.1; have := Hll.2; simp at this ⊢; word
           simp only [hb0, _root_.and_self, ↓reduceIte]
@@ -356,7 +439,6 @@ theorem RunLin2.wp_proof
           iapply HΦ
           isplitr
           · ipureintro; exact Hpost
-          iintro -
           iexists _
           iframe Hr
           isplitr
@@ -365,15 +447,24 @@ theorem RunLin2.wp_proof
               exact List.mem_of_getElem? hx)
             iexact Hio
           ipureintro
-          refine ⟨?_, hlin, ⟨by rw [hlen]; exact HhistOk.1, fun o ho => HhistOk.2 o (by
+          refine ⟨fun _ => ⟨?_, hlinc⟩, Int.le_of_eq ?_, hlin, ⟨by rw [hlen]; exact HhistOk.1, fun o ho => HhistOk.2 o (by
             obtain ⟨x, -, hx⟩ := List.mem_filterMap.1 ho
             exact List.mem_of_getElem? hx)⟩⟩
-          rw [hlen, Hflen]
+          · rw [hlen, Hflen]
+          · rw [hlen, Hflen]
       · iapply HΦ
         isplitr
         · ipureintro; exact Hpost
-        iintro %Hk
-        exact absurd Hk Hif
+        -- not `Ok`: `RunLin2` returns `nil` (K8-43)
+        iexists []
+        isplitr
+        · iapply ownSlice_nil
+        isplitr
+        · unfold opsIoOk; iapply BigSepL.bigSepL_nil.2; iempintro
+        ipureintro
+        refine ⟨fun Hk => absurd Hk Hif, ?_, ⟨_, isLinearization_nil S.M⟩, by simp [HistOk]⟩
+        have := Int.add_nonneg (Int.mul_nonneg Hc0 Hops) (Int.mul_nonneg Hc20 Hops2)
+        simpa using this
 
 end proof
 

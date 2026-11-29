@@ -65,8 +65,8 @@ local macro "cd_refresh" : tactic => `(tactic| (
   · -- the cached state: the re-read is the first read
     imod (rwInv_alloc_at γc γt γp c key (stepHand c (delStep key (c.S.preF pr) validate)) W Φu ⊤) $$ [HW Hc] with #Hrw
     · iframe HW Hc
-    ihave Hmk := (rwInv_maker γc γt γp c key (delStep key (c.S.preF pr) validate) (stepHand c (delStep key (c.S.preF pr) validate))
-      (handOk_del c key (c.S.preF pr) validate) W Φu) $$ [Hp]
+    ihave Hmk := (rwInv_makerG γc γt γp c key (delStep key (c.S.preF pr) validate) (stepHand c (delStep key (c.S.preF pr) validate))
+      (handOk_del c key (c.S.preF pr) validate) W Φu U hU.1) $$ [Hp]
     · iframe Hrw Hp Hau
     wp_apply (wp_refresh Obj c st s _ f x' key false (rdQ γc γp c key (stepHand c (delStep key (c.S.preF pr) validate)))) $$ [Hlt Hos Hmk]
       as %st' %err' ⟨Hlt, Hr⟩
@@ -206,7 +206,7 @@ theorem store.conditionalDelete.wp_proof
     (wp_deleteOnce : store.deleteOnce.spec (GF := GF) (hG := hG))
     (wp_refresh : refreshOnError.spec (GF := GF) (hG := hG)) :
     store.conditionalDelete.spec (GF := GF) (hG := hG) := by
-  intro _ Obj _ E _ sp c ci cd key out o0 rv0 v p pp pr cx ca validate vf W _ Φu hk hkl
+  intro _ Obj _ E _ sp c ci cd key out o0 rv0 v p pp pr cx ca validate vf W _ Φu U _ hk hkl hU
   wp_start as ⟨Hlt, #Hst, #Hctx, #Hce, Hout, %Hv, #Hpre, Hca, HW, #Hau, #Hval⟩
   ihave Hst' := Hst
   iunfold isStore at Hst'
@@ -241,8 +241,8 @@ theorem store.conditionalDelete.wp_proof
     (try wp_auto)
     imod (rwInv_alloc_at γc γt γp c key (stepHand c (delStep key (c.S.preF pr) validate)) W Φu ⊤) $$ [HW Hc] with #Hrw
     · iframe HW Hc
-    ihave Hmk := (rwInv_maker γc γt γp c key (delStep key (c.S.preF pr) validate) (stepHand c (delStep key (c.S.preF pr) validate))
-      (handOk_del c key (c.S.preF pr) validate) W Φu) $$ [Hp]
+    ihave Hmk := (rwInv_makerG γc γt γp c key (delStep key (c.S.preF pr) validate) (stepHand c (delStep key (c.S.preF pr) validate))
+      (handOk_del c key (c.S.preF pr) validate) W Φu U hU.1) $$ [Hp]
     · iframe Hrw Hp Hau
     ihave #Hf' := Hf
     iunfold getStateOk at Hf'
@@ -414,7 +414,7 @@ theorem store.conditionalDelete.wp_proof
           · have hh := del_read_hand c σ key hk kv Hkv.1 s Hkv.2 (c.S.preF pr) validate hpre hvd
             isimp only [hh, Bool.false_eq_true, ↓reduceIte] at HT
             iexact HT
-        wp_apply (wp_deleteOnce Obj E sp c ci cd key out o0 rv0 st s v p (c.S.preF pr) validate W Φu hk hkl
+        wp_apply (wp_deleteOnce Obj E sp c ci cd key out o0 rv0 st s v p (c.S.preF pr) validate W Φu U hk hkl hU
             Hsr hpre hvd) $$ [$Hlt Hos Hout HW] as %st' %ok %derr ⟨Hlt, Hd⟩
         · iframe #
           iframe Hos Hout HW
@@ -572,7 +572,7 @@ theorem store.conditionalDelete.wp_proof
             · have hh := del_read_hand c σ key hk kv Hkv.1 s Hkv.2 (c.S.preF pr) validate hpre hvd
               isimp only [hh, Bool.false_eq_true, ↓reduceIte] at HT
               iexact HT
-          wp_apply (wp_deleteOnce Obj E sp c ci cd key out o0 rv0 st s v p (c.S.preF pr) validate W Φu hk hkl
+          wp_apply (wp_deleteOnce Obj E sp c ci cd key out o0 rv0 st s v p (c.S.preF pr) validate W Φu U hk hkl hU
               Hsr hpre hvd) $$ [$Hlt Hos Hout HW] as %st' %ok %derr ⟨Hlt, Hd⟩
           · iframe #
             iframe Hos Hout HW

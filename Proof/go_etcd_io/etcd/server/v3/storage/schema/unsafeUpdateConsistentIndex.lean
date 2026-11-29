@@ -59,7 +59,7 @@ theorem schema.unsafeUpdateConsistentIndex.wp_proof
       ileft
       iintro ⟨index, tx, HTM⟩
       wp_auto
-      wp_apply_core (hR tx ⊤ TM TM) $$ [] [HTM index tx «$res0» «$res1»]
+      wp_apply_core (hR tx ⊤ TM TM iprop(True)) $$ [] [HTM index tx «$res0» «$res1»]
       · iframe Hpkg Hrd
       unfold readCIAUA readAU
       imodintro
@@ -69,6 +69,7 @@ theorem schema.unsafeUpdateConsistentIndex.wp_proof
       imodintro
       by_cases h0 : m.1 = W64 0
       · simp only [h0, ↓reduceIte]
+        iintro -
         wp_auto
         wp_apply (wp_map_make1 (K := GoString) (V := GoInterface) go.string go.any) as %mref Hm
         wp_apply (wp_mapInsert (K := GoString) (V := GoInterface) go.string mref _ _ _) $$ [$Hm] as Hm
@@ -89,7 +90,7 @@ theorem schema.unsafeUpdateConsistentIndex.wp_proof
         iintro HTM
         imodintro
         iapply (acc_ite _ (TM m) _) $$ HTM
-        iintro HTM
+        iintro HTM -
         wp_auto
         wp_apply (wp_map_make1 (K := GoString) (V := GoInterface) go.string go.any) as %mref Hm
         wp_apply (wp_mapInsert (K := GoString) (V := GoInterface) go.string mref _ _ _) $$ [$Hm] as Hm

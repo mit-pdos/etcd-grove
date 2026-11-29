@@ -78,9 +78,22 @@ KITGEN = dict(
     name='craq',
     title='CRAQ',
     go_mains=False,
+    go_module_dir=os.path.join('examples', 'dsverify', 'craq'),
+    go_pkg_dir=os.path.join('examples', 'craqnet'),
+    go_import='github.com/despreston/go-craq/examples/craqnet',
+    go_pkg='craqnet',
+    # the kit's own Lean (Dsverify/{Proof,Spec}/<root>/): never exported (--export-challenge)
+    proof_roots=[CRAQ],
+    # the opening prompt's sentences about the system (etc/dsv/challenge-prompt.txt)
+    prompt=dict(system="a CRAQ deployment (go-craq's coordinator and chain nodes over net/rpc over HTTP) over Go's net",
+                check="whose driver runs a linearizability check of the clients' history"),
     lean_pkg=f'{CRAQ}.examples.craqnet',
-    roles=[dict(cmd='client{id}', ids=list(range(5))), dict(cmd='server{id}', ids=list(range(1, 7)))],
+    # the twelve machines, in `system`'s order (the statement's `Assumptions` binders)
+    roles=[dict(cmd='orch'), dict(cmd='client{id}', ids=list(range(5))),
+           dict(cmd='server{id}', ids=list(range(1, 7)))],
     boot=dict(
+        # the first-run boots: the eleven client and server commands (not the orchestrator)
+        cmds=[f'client{c}' for c in range(5)] + [f'server{s}' for s in range(1, 7)],
         # the table: server1's chain (etc/gen-init.py's cmd/server1/PkgTable.lean)
         table='server1',
         owned=[f'{CRAQ}.examples.craqnet', f'{CRAQ}.transport.netrpc', 'net.rpc', 'net.http'],
@@ -106,5 +119,107 @@ variable [Threads30 (GF := GF)]''',
         returns="returns the machine's net/rpc boot resources.",
         q='rpcBootRes',
         post='        isPkgInit (PROP := IProp GF) pkg_id.{pkg}.cmd.{n} ∗ rpcBootRes',
+    ),
+    # what a challenge (kitgen --export-challenge) gives of the kit's Lean: the statement, its
+    # definitions, the addresses, the package facts and gen-init's generated files; never the kit's
+    # specs (`Kit.lean`), the protocol's specs, invariants or proofs, nor the landed premise
+    # (`Craq/HttpRpc.lean`: the reference solution)
+    challenge_allow=['Dsverify.Spec.{pkg}.TopLevelRobustness', 'Dsverify.Proof.{pkg}.TopLevelDefs',
+                     'Dsverify.Proof.{pkg}.Addrs',
+                     f'Dsverify.Proof.{CRAQ}.*.Base', f'Dsverify.Proof.{CRAQ}.*.Init',
+                     f'Dsverify.Proof.{CRAQ}.*.*.Base', f'Dsverify.Proof.{CRAQ}.*.*.Init',
+                     'Dsverify.Proof.{pkg}.Base', 'Dsverify.Proof.{pkg}.Init',
+                     'Dsverify.Proof.{pkg}.cmd.*.Base', 'Dsverify.Proof.{pkg}.cmd.*.Init',
+                     'Dsverify.Proof.{pkg}.cmd.*.PkgTable'],
+    # the statement (etc/dsv/kitgen.py's `spec_file`): its text as landed (dsv-fix6); its imports in
+    # their landed order (`import_list`), `Robust`'s thread bound the constant `rpcThreadBound`
+    statement=dict(
+        theorem='craq_remote_robust',
+        doc='''**The craq kit, closed** (dsverify-lab's craq-bump-1 on examples/lib/remote; notes/dsv-craq.md):
+twelve machines, none of which crashes -- the orchestrator (chooses a configuration at random,
+sends it to the client and chain machines, then `remote.Check` of five clients' operations
+against the key-value map with pending puts, porcupine over kit.go's `Model()`), five client
+machines (each waits for the configuration, registers the codec, then `remote.ServeClient`; a put
+is the coordinator's `Write`, a get a chain node's `Read`), the coordinator's machine and five
+chain machines (go-craq's `coordinator` and `node` over net/rpc over HTTP) -- deployed at
+`craqKitAddrs` (`DistDeploy`). In every execution of fewer than `remoteStepBound` (`2 ^ 63`) steps along which every
+machine keeps fewer than `rpcThreadBound` (`2 ^ 30`) live threads, no thread of any machine is stuck and none has a
+top-level panic (`Robust`). Since the orchestrator panics unless porcupine accepts the history,
+this says porcupine accepts every history, under every fault the net extension allows.
+
+**The bounds**: `2 ^ 63` steps (remote's clock, `receiptBound ≤ 2 ^ 63`) and fewer than `2 ^ 30`
+live threads per machine: net/rpc's server (Net's `Server.ServeHTTP.spec`/`ServeCodec.spec`, run
+under `HandleHTTP`'s handler by the coordinator's and the chain machines) needs the machine's
+thread bound `threadBound ≤ 2 ^ 31` (its `sync.WaitGroup`'s counter is an `int32`), and net/http's
+first initialization (Net's `net.http.wp_init_first`) `threadBound ≤ 2 ^ 30` (the reader-slot pools
+of `DefaultServeMux`'s `RWMutex`), which the deployment bridge (dsv-epaxos's
+`robust_of_distProtoLisRBT`, here with no wildcard listener, over Perennial's
+`goose_dist_adequacy_below`) takes along the execution at hand, `Robust`'s `threads`.
+
+**Premise** (at the bundle `remoteGF`, for every machine's heap `heapAt G L` and the start's
+`NetProtoGS`):
+* `RpcHttpServe` (`Craq/HttpRpc.lean`): `http.ListenAndServe(a, nil)` serves `a`'s connections with
+  `DefaultServeMux`, over Net's `muxRpc` and models-rpc-http's `RpcWorld` and `rpcAddrP` (Net proves
+  `http.Serve` on a listener, not `ListenAndServe`).
+Not premises: `log.Default` and `*Logger`'s `Printf`/`Println` (trust-boundary axioms since dsv-fix6,
+`Craq/LogAx.lean`, on the operands craq logs), net/rpc's server side but `ListenAndServe` (`rpc.HandleHTTP`, `rpc.RegisterName` of a
+fresh name), net/rpc's client over HTTP (`rpc.DialHTTP`), each machine's boot (the codec registry,
+net/rpc's and net/http's package variables) and the allocation of the net/rpc world at the server
+addresses are proved, over `Net/`'s specs. The trust-boundary axioms the proof rests on are listed
+in `etc/tcb-collections/dsv-craq.txt`.
+Proved in `Dsverify/Proof/github_com/despreston/go_craq/examples/craqnet/TopLevelRobustness.lean`.''',
+        import_list=['public import Dsverify.Proof.Bounds',
+                     f'public import Dsverify.Proof.{CRAQ}.examples.craqnet.TopLevelDefs',
+                     f'public import Dsverify.Proof.{CRAQ}.Craq.HttpRpc',
+                     'public import Net.Statement.DistDeploy', 'public import Robustness.Statement',
+                     'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared'],
+        opens=[f'open {CRAQ}',
+               'open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)'],
+        # the extension list's instances, and the invariant ghost state's
+        instances=['attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet',
+                   '  GooseGlobalGS.gooseInvGS'],
+        heap_at='spec',
+        heap_at_doc="A machine's heap over `remoteGF` at the deployment's Go local context `lctx` (rabia's).",
+        addrs='craqKitAddrs', steps='remoteStepBound', threads='rpcThreadBound',
+        # the one premise, of raw form (its class under `∀ π : NetProtoGS`)
+        premises=[('hrpc', dict(raw='    (∀ G L, letI := heapAt G L; ∀ π : NetProtoGS, RpcHttpServe remoteGF) →',
+                                classes=[f'{CRAQ}.RpcHttpServe']))],
+    ),
+    # the deployment's address lists, in a module importing no kit spec (the statement's definitions
+    # then say only what runs where; the definitions' names, namespace and bodies as they were in
+    # Kit.lean)
+    addrs_module=dict(
+        doc='''The craq kit's addresses: the server machines' (`ServerAddrs()`), the client machines'
+(`ClientAddrs()`) and the configuration addresses (`ConfAddrs()`), the lists the statement's
+`craqKitAddrs` joins (`TopLevelDefs.lean`); the kit's specs (`Kit.lean`) import them.''',
+        defs=[(f'{CRAQ}.examples.craqnet', '''/-- The server machines' net/rpc addresses (`ServerAddrs()`): the coordinator's, then chain
+machines 2..6's. -/
+def serverAddrs : List GoString :=
+  [go!"127.0.0.1:7501", go!"127.0.0.1:7502", go!"127.0.0.1:7503", go!"127.0.0.1:7504",
+   go!"127.0.0.1:7505", go!"127.0.0.1:7506"]
+
+/-- The client machines' addresses (`ClientAddrs()`), for the orchestrator's calls. -/
+def clientAddrs : List GoString :=
+  [go!"127.0.0.1:7511", go!"127.0.0.1:7512", go!"127.0.0.1:7513", go!"127.0.0.1:7514",
+   go!"127.0.0.1:7515"]
+
+/-- The configuration addresses (`ConfAddrs()`): client machines 0..4's, then the coordinator's
+(unused) and chain machines 2..6's. -/
+def confAddrs : List GoString :=
+  [go!"127.0.0.1:7521", go!"127.0.0.1:7522", go!"127.0.0.1:7523", go!"127.0.0.1:7524",
+   go!"127.0.0.1:7525", go!"127.0.0.1:7530", go!"127.0.0.1:7531", go!"127.0.0.1:7532",
+   go!"127.0.0.1:7533", go!"127.0.0.1:7534", go!"127.0.0.1:7535"]''')],
+    ),
+    defs=dict(
+        doc='''The craq kit's deployment (notes/dsv-craq.md): its twelve machines' boot programs and addresses,
+the definitions its top-level statement (`Spec/github_com/despreston/go_craq/examples/craqnet/TopLevelRobustness.lean`)
+names (as paxos's `TopLevelDefs.lean`).''',
+        imports=[f'public import Dsverify.Proof.{CRAQ}.examples.craqnet.Addrs'],
+        options=[],
+        system_doc='''The system: the twelve machines, from the local states `σ i`: the orchestrator, client
+machines 0..4, server machines 1..6 (each a command of `examples/craqnet/cmd`).''',
+        addrs_def='''/-- The deployment's addresses: the server machines' net/rpc addresses (`ServerAddrs()`), the
+client machines' (`ClientAddrs()`), the configuration addresses (`ConfAddrs()`). -/
+def craqKitAddrs : List GoString := serverAddrs ++ clientAddrs ++ confAddrs''',
     ),
 )

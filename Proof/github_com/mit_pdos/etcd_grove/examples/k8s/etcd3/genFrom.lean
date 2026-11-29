@@ -33,6 +33,28 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
 set_option hygiene false in
+/-- `RevsFrom` of a returned record with no minimum resource version (create, delete, update). -/
+local macro "revs_fin" : tactic => `(tactic| (
+  refine revsFrom_lit f c _ _ rfl ?_ ?_
+  · intro hh q hq
+    first
+      | exact parseRVD_nil_le _ hq
+      | exact parseRVD_rvStr_le c hq
+      | (simp only [] at hh hq ⊢
+         first
+           | exact absurd hh (by decide)
+           | exact parseRVD_nil_le _ hq
+           | exact parseRVD_rvStr_le c hq
+           | (split at hq <;> first | exact parseRVD_nil_le _ hq | exact parseRVD_rvStr_le c hq))
+  · first
+      | exact rvStr_length _
+      | (simp only []
+         first
+           | exact rvStr_length _
+           | (split <;> first | exact rvStr_length _ | simp)
+           | (simp; done))))
+
+set_option hygiene false in
 /-- `L[I]` of the slice `sl ↦* L` (`Hs`), whose length is `hl`, as `v` (with `hm : v ∈ L`). -/
 local macro "load_elem " L:term:max sl:ident hl:ident I:term:max Hs:ident " as " v:ident hm:ident :
     tactic => `(tactic| (
@@ -127,7 +149,7 @@ theorem genFrom.wp_proof (wp_workloadKeys : workloadKeys.spec (GF := GF) (hG := 
     iapply HΦ; ipureintro
     refine ⟨⟨⟨hgk, by simp [uidOfL], wndD_len _ hnd, wapD_len _ hap, ⟨0, rfl, by decide⟩,
       by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, wvsD_len _ hv, by simp [CachedNoRV],
-      by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, floorOk_nil _ _ rfl⟩
+      by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, floorOk_nil _ _ rfl, by first | rfl | trivial, by revs_fin⟩
   wp_if_destruct
   · -- delete
     wp_apply wp_pick _ (W64 4) (by decide)
@@ -153,7 +175,7 @@ theorem genFrom.wp_proof (wp_workloadKeys : workloadKeys.spec (GF := GF) (hG := 
       refine ⟨⟨⟨hgk, by simp, by simp, by simp, ⟨0, rfl, by decide⟩,
         by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, by simp,
         by simp [CachedNoRV],
-      by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, floorOk_nil _ _ rfl⟩)
+      by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, floorOk_nil _ _ rfl, by first | rfl | trivial, by revs_fin⟩)
   wp_if_destruct
   · -- get
     wp_apply wp_pick _ (W64 2) (by decide)
@@ -166,11 +188,14 @@ theorem genFrom.wp_proof (wp_workloadKeys : workloadKeys.spec (GF := GF) (hG := 
     (try wp_auto)
     obtain ⟨k', hk1, hk2⟩ := minRVL_ok (n / W64 100 / W64 4 / W64 2 % W64 100)
       (n / W64 100 / W64 4 / W64 2 / W64 100 % W64 200 + W64 1) c hasC f (by word) hf
+    have hkb := minRVL_le _ _ c hasC f k' (by word) hk1
     iapply HΦ; ipureintro
     refine ⟨⟨⟨hgk, by simp, by simp, by simp, ⟨k', hk1, hk2⟩,
       by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, by simp,
       by simp [CachedNoRV],
-      by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, fun q hq => minRVL_floor _ _ c hasC f q (by simp only [] at hq; exact hq)⟩
+      by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, fun q hq => minRVL_floor _ _ c hasC f q (by simp only [] at hq; exact hq), by first | rfl | trivial,
+      fun q hq => by simp only [] at hq; rw [hk1] at hq; cases hq; exact hkb,
+      fun hh => by simp only [] at hh; exact absurd hh (by decide), by simp⟩
   wp_if_destruct
   · -- list
     wp_apply wp_genList _ _ c hasC f hf as %y %Hy
@@ -179,7 +204,8 @@ theorem genFrom.wp_proof (wp_workloadKeys : workloadKeys.spec (GF := GF) (hG := 
       | (simp only []; decide)
       | (ipureintro; first | exact hgk | (simp only []; decide))
       | (iapply HΦ; ipureintro
-         exact ⟨Hy.1, fun h => by rw [Hy.2.1] at h; simp at h, Hy.2.2⟩)
+         exact ⟨Hy.1, fun h => by rw [Hy.2.1] at h; simp at h, Hy.2.2.1, Hy.2.2.2.1, Hy.2.2.2.2.2.2,
+           fun hh => by rw [Hy.2.2.2.2.2.1] at hh; simp at hh, by rw [Hy.2.2.2.2.1]; simp⟩)
   -- update
   rw [hvl]
   wp_apply wp_pick _ (W64 3) (by decide)
@@ -227,7 +253,7 @@ theorem genFrom.wp_proof (wp_workloadKeys : workloadKeys.spec (GF := GF) (hG := 
     refine ⟨⟨⟨hgk, by simp, wndD_len _ hnd, wapD_len _ hap, ⟨0, rfl, by decide⟩,
       by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, wvsD_len _ hv,
       by simp [CachedNoRV],
-      by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, floorOk_nil _ _ rfl⟩)
+      by intro h; simp only [] at h; exact absurd h (by decide)⟩, by simp, floorOk_nil _ _ rfl, by first | rfl | trivial, by revs_fin⟩)
 
 end proof
 

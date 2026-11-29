@@ -11,7 +11,9 @@ Usage:
                                        write the KitLibs variant of a kit's statement file SPEC
                                        (`Dsverify/Spec/<pkg>/TopLevelRobustness.lean`) to OUT: its
                                        premises replaced by `KitLibs`, `kitLibs.premise` beside it
-                                       (what kitgen's export writes; tested on paxos and rabia)
+                                       (what kitgen's export writes; `variant_text` says what it keeps);
+                                       --gf GF, --no-heap-at as KITGEN's `kitlibs_check.gf` and
+                                       `statement.heap_at='defs'`
 
 CONF (written by `kitgen --export-challenge` as `etc/dsv/<kit>-kitlibs-check.conf`), `key=value` lines:
   statement_module=  the statement's module (built; imports the KitLibs module)
@@ -128,14 +130,20 @@ abbrev heapAt [lctx : GoLocalContext] (G : GooseGlobalGS HasLC.hasLC remoteGF)
 '''
 
 KEEP_IMPORTS = ('TopLevelDefs', 'Net.Statement.DistDeploy', 'Robustness.Statement',
-                'examples.lib.remote.counter.Shared')
+                'examples.lib.remote.counter.Shared', 'Dsverify.Proof.Bounds')
 
 
-def variant_text(t, src, kitlibs_module):
+def variant_text(t, src, kitlibs_module, gf='remoteGF', heap_at=True):
     """The KitLibs variant of statement file text `t` (written from `src`): its premises replaced by
     the one `KitLibs` premise, `kitLibs.premise` beside it. kitgen's export writes it (its first
-    line kitgen's header instead of this one)."""
-    pkg = re.search(r'^namespace (\S+)\n\n(?:open|attribute|/--|abbrev|def)', t, re.M)
+    line kitgen's header instead of this one). Kept from the statement as written: the imports of
+    `KEEP_IMPORTS` (in its order), its outer `open` line, its opens inside the kit's namespace, its
+    `attribute [local instance]` block (the extension list, with its continuation lines), the
+    instance binders after `[go.BasicIntoValInj]` (gryff's `[rpc_sem : net.rpc.Assumptions]`) and
+    its `σ` binders line (with `(threads : Nat)` only when the statement binds it: a kit with a fixed
+    bound, `rpcThreadBound`, has none). `gf` is the machines' ghost state (`KitLibs gf`;
+    swiftpaxos's `netDistGF`); `heap_at=False`: the statement's definitions declare `heapAt`, so the
+    variant does not (KITGEN `statement.heap_at='defs'`)."""
     pkg = re.findall(r'^namespace (\S+)$', t, re.M)
     pkg = [p for p in pkg if p != 'Perennial'][0]
     thm = re.search(r'^def (\S+)\.spec : Prop :=$', t, re.M).group(1)
@@ -151,15 +159,28 @@ def variant_text(t, src, kitlibs_module):
     rest = [line for line in lines[i:] if line.strip()]
     deploy = next(line for line in rest if 'DistDeploy ' in line)
     robust = next(line for line in rest if 'Robustness.Robust ' in line)
-    # the binder block's last line, without its trailer (`,` or the `(σ ...)` binders)
+    # the binder block's last line, without its trailer (`,` or the `(σ ...)` binders); the instance
+    # binders after `[go.BasicIntoValInj]` stay
     last = binders[-1]
-    last = last[:last.index('[go.BasicIntoValInj]') + len('[go.BasicIntoValInj]')]
+    sigma_inline = last[last.index('(σ'):] if '(σ' in last else None
+    if sigma_inline is not None:
+        last = last[:last.index('(σ')]
+    last = last.rstrip().rstrip(',').rstrip()
     binders = binders[:-1] + [last]
+    # the `σ` binders as the statement has them (after a `∀` in the variant, which has a premise)
+    sigma = sigma_inline or next(line for line in rest if '(σ : Nat → state)' in line)
+    sigma = sigma.strip()
+    sigma = '    ' + (sigma if sigma.startswith('∀') else '∀ ' + sigma)
     imports = [l for l in t.split('\n') if l.startswith('public import ')
                and any(k in l for k in KEEP_IMPORTS)]
     if not any('counter.Shared' in l for l in imports):
         imports.append('public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared')
     imports.append(f'public import {kitlibs_module}')
+    # the statement's opens (outer, and inside its namespace) and its instances
+    outer_open = re.search(r'^namespace Perennial\n\n(open [^\n]*)\n', t, re.M).group(1)
+    ns_body = t[t.index(f'namespace {pkg}\n'):t.index('/-- See the file header. -/')]
+    inner_opens = [l for l in ns_body.split('\n') if l.startswith('open ')]
+    inst = re.search(r'^attribute \[local instance\][^\n]*(?:\n  [^\n]*)*', t, re.M).group(0)
     doc = t[t.index('/-'):t.index('-/') + 2]
     head = doc.split('\n\n')[0].rstrip()
     if head.endswith('-/'):
@@ -175,30 +196,33 @@ def variant_text(t, src, kitlibs_module):
     o += [l + '\n' for l in imports]
     o.append('\n@[expose] public section\n\nnoncomputable section\n\n'
              'set_option linter.iris.style.nameCheck false\n\nnamespace Perennial\n\n'
-             'open Iris Iris.BI Net\n\n')
+             + outer_open + '\n\n')
     o.append(f'namespace {pkg}\n\n')
-    o.append('open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)\n\n')
-    o.append('attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet\n\n')
-    o.append(HEAP_AT + '\n')
+    counter = 'open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)'
+    o.append(''.join(l + '\n' for l in [counter] + [l for l in inner_opens if l != counter]) + '\n')
+    o.append(inst + '\n\n')
+    if heap_at:
+        o.append(HEAP_AT + '\n')
     o.append('/-- The libraries\' premise: `KitLibs` at every machine\'s heap (the non-vacuity instance\'s type). -/\n')
     o.append('def kitLibs.premise : Prop :=\n')
     o += [b + '\n' for b in binders[:-1]]
     o.append(binders[-1] + ',\n')
-    o.append('    ∀ G L, letI := heapAt G L; KitLibs remoteGF\n\n')
+    o.append(f'    ∀ G L, letI := heapAt G L; KitLibs {gf}\n\n')
     o.append('/-- See the file header. -/\n')
     o.append(f'def {thm}.spec : Prop :=\n')
     o += [b + '\n' for b in binders[:-1]]
     o.append(binders[-1] + ',\n')
-    o.append('    (∀ G L, letI := heapAt G L; KitLibs remoteGF) →\n')
-    o.append('    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
+    o.append(f'    (∀ G L, letI := heapAt G L; KitLibs {gf}) →\n')
+    o.append(sigma + '\n')
     o.append(deploy.rstrip() + '\n')
     o.append(robust.rstrip() + '\n\n')
     o.append(f'end {pkg}\nend Perennial\n')
     return ''.join(o), pkg, thm
 
 
-def variant(spec_path, out_path, kitlibs_module):
-    text, pkg, thm = variant_text(open(spec_path).read(), os.path.relpath(spec_path, ROOT), kitlibs_module)
+def variant(spec_path, out_path, kitlibs_module, gf='remoteGF', heap_at=True):
+    text, pkg, thm = variant_text(open(spec_path).read(), os.path.relpath(spec_path, ROOT), kitlibs_module,
+                                  gf=gf, heap_at=heap_at)
     os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
     open(out_path, 'w').write(text)
     print(f'kitlibs-check: wrote {out_path} ({pkg}.{thm}.spec over KitLibs)')
@@ -211,11 +235,14 @@ def main():
     ap.add_argument('--selftest', action='store_true')
     ap.add_argument('--variant', nargs=2, metavar=('SPEC', 'OUT'))
     ap.add_argument('--kitlibs-module')
+    ap.add_argument('--gf', default='remoteGF', help='--variant: the machines\' ghost state (`KitLibs GF`)')
+    ap.add_argument('--no-heap-at', action='store_true',
+                    help='--variant: the statement\'s definitions declare `heapAt` (the variant does not)')
     a = ap.parse_args()
     if a.variant:
         if not a.kitlibs_module:
             sys.exit('kitlibs-check: --variant needs --kitlibs-module')
-        variant(a.variant[0], a.variant[1], a.kitlibs_module)
+        variant(a.variant[0], a.variant[1], a.kitlibs_module, a.gf, not a.no_heap_at)
         return 0
     if a.selftest:
         return selftest(not a.no_build)

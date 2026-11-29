@@ -1,9 +1,10 @@
 /-
 The SwiftPaxos kit's deployment (notes/dsv-swiftpaxos.md; dsv-epaxos's `TopLevelDefs.lean` is the
-pattern): its thirteen machines' boot programs (`system`), the machines' heaps (`heapAt`), and the
-libraries' representation choice at the start's net protocol names (`libsAt`): the definitions
-its top-level statement names. The addresses and listeners are `Start.lean`'s (`swAddrs`,
-`swLas`).
+pattern): its thirteen machines' boot programs (`system`) and the machines' heaps (`heapAt`): the
+definitions its top-level statement names. The addresses are `Addrs.lean`'s (`swAddrs`), the
+extension list `netShaExts` and the ghost state `netDistGF` are `Exts.lean`'s, so that this module
+imports no kit spec (notes/dsv-kitgen.md, "The challenge's split"); the listeners and the libraries'
+representation choice at the start's net protocol names (`libsAt`) are `Start.lean`'s.
 -/
 module
 
@@ -22,7 +23,8 @@ public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swift
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.cmd.server4.Base
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.cmd.server5.Base
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.cmd.server6.Base
-public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Start
+public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.examples.swiftnet.Addrs
+public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.Exts
 
 @[expose] public section
 
@@ -69,11 +71,6 @@ ghost state `G` and the local `L`, its local context `lctx` (dsv-epaxos's). -/
 abbrev heapAt [lctx : GoLocalContext] (G : GooseGlobalGS HasLC.hasLC netDistGF)
     (L : GooseLocalGS netDistGF) : HeapGS HasLC.hasLC netDistGF :=
   ⟨G, { L with goose_go_local_context := lctx }⟩
-
-/-- The libraries' representation choice `l` (a premise of the statement) at the start's net
-protocol names `π` (which `SwiftLibs` extends): `l`'s fields with `π` in place of its own. -/
-abbrev libsAt (l : SwiftNetPkgState netDistGF) (π : NetProtoGS) : SwiftNetPkgState netDistGF :=
-  { toSwiftLibs := { l.toSwiftLibs with toNetProtoGS := π } }
 
 end system
 

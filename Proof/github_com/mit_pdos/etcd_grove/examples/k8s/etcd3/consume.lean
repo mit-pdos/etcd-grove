@@ -172,7 +172,9 @@ theorem consume.wp_proof
     isplitr
     · iunfold kSeen; ileft; ipureintro; rfl
     iframe
-    iexact HSO
+    isplitl [HSO]
+    · iexact HSO
+    · ipureintro; (try simp only [List.length_append, List.length_singleton, List.length_nil]); omega
   ihave HI : iprop(∃ (iD hD : Bool) (sl : GoSlice) (ws : List WEvent) (recv : List Event)
       (kes : List (KWEv DObj)) (rsl : GoSlice) (vs : List Event) (rs : List k8s_correctness.REv),
       "initialDone" ∷ initialDone_ptr ↦ iD ∗ "hiccupDone" ∷ hiccupDone_ptr ↦ hD ∗
@@ -180,7 +182,7 @@ theorem consume.wp_proof
       "raw" ∷ raw_ptr ↦ rsl ∗ "Hrsl" ∷ rsl ↦* vs ∗ "Hrcap" ∷ ownSliceCap Event rsl (DFrac.own 1) ∗
       "#Hvs" ∷ ([∗list] v;r ∈ vs;rs, k8s_correctness.evRep v r) ∗
       "%Hrel" ∷ ⌜List.Forall₂ kWEvRel kes (rs.map k8s_correctness.toWEvL) ∧ kes.length = recv.length ∧
-        ws.map wevOf = rs.map k8s_correctness.toWEvL⌝ ∗
+        ws.map wevOf = rs.map k8s_correctness.toWEvL⌝ ∗ "%Hlt" ∷ ⌜rs.length < 200⌝ ∗
       "#Hidx" ∷ ([∗list] j ↦ e ∈ kes, monoListIdxOwn γ.evs j e) ∗
       "Hseen" ∷ kSeen c sel emp inS m Q kes ∗
       "Hcons" ∷ spscConsumer γ.res recv ∗ "Hlive" ∷ kLive γ ∗ "Hdt" ∷ doneTok γd)
@@ -199,6 +201,8 @@ theorem consume.wp_proof
     · iapply BigSepL2.bigSepL2_nil.2; iempintro
     isplitr
     · ipureintro; exact ⟨List.Forall₂.nil, rfl, rfl⟩
+    isplitr
+    · ipureintro; simp
     isplitr
     · iapply BigSepL.bigSepL_nil.2; itrivial
     iunfold kSeen; ileft; ipureintro; rfl
@@ -276,7 +280,9 @@ theorem consume.wp_proof
     isplitr
     · ipureintro; exact Hrel.1
     iframe
-    iexact HSO
+    isplitl [HSO]
+    · iexact HSO
+    · ipureintro; (try simp only [List.length_append, List.length_singleton, List.length_nil]); omega
   wp_auto
   wp_apply (lc := 2) HRes
   wp_apply_core (wp_select_bag_spsc tch γt γ.res ch _ _ recv) $$ Htb Hsp [$Hlc1 $Hlc2] Hcons
@@ -298,7 +304,9 @@ theorem consume.wp_proof
     isplitr
     · ipureintro; exact Hrel.1
     iframe
-    iexact HSO
+    isplitl [HSO]
+    · iexact HSO
+    · ipureintro; (try simp only [List.length_append, List.length_singleton, List.length_nil]); omega
   iintro %v %ok
   cases ok
   · -- the channel closed: return
@@ -320,7 +328,9 @@ theorem consume.wp_proof
     isplitr
     · ipureintro; exact Hrel.1
     iframe
-    iexact HSO
+    isplitl [HSO]
+    · iexact HSO
+    · ipureintro; (try simp only [List.length_append, List.length_singleton, List.length_nil]); omega
   rw [ite_eq_left rfl]
   iintro ⟨Hel, Hcons⟩
   iunfold kResElem at Hel
@@ -384,15 +394,24 @@ theorem consume.wp_proof
     isplitr
     · ipureintro; exact Hrel'.1
     iframe
-    iexact HSO
+    isplitl [HSO]
+    · iexact HSO
+    · ipureintro; (try simp only [List.length_append, List.length_singleton, List.length_nil]); omega
   · -- again
     wp_for_post
+    ihave %Hsl1 := ownSlice_len $$ Hs1
     iframe
     iexists iD', hD', s1, ws ++ [we], recv ++ [v], kes ++ [e], rs1, vs ++ [v], rs ++ [r]
     iframe
     iframe #
     isplitr
     · ipureintro; exact Hrel'
+    isplitr
+    · ipureintro
+      have hw := congrArg List.length Hrel.2.2
+      simp only [List.length_map] at hw
+      simp only [List.length_append, List.length_singleton] at Hsl1 ⊢
+      word
     ihave ⟨-, #Hl⟩ := BigSepL.bigSepL_append.1 $$ Hidx'
     iexact Hl
 

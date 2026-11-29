@@ -63,6 +63,7 @@ theorem MainPartition.wp_proof
     (wp_NewClients : etcdstart.NewClients.spec (GF := GF) (hG := hG))
     (wp_Partitioner : cluster3.Partitioner.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
+    (wp_Watch : EtcdGrove.watcher.Watch.spec (GF := GF) (hG := hG))
     (wp_ready : ready.spec (GF := GF) (hG := hG))
     (wp_writer : writer.spec (GF := GF) (hG := hG))
     (wp_apiserver : apiserver.spec (GF := GF) (hG := hG)) :
@@ -266,7 +267,7 @@ theorem MainPartition.wp_proof
     ihave #Hcko : k8s.clientKvOk (GF := GF) cl sv0.γr.kv $$ []
     · iunfold k8s.clientKvOk; iexists capi, false; iframe #
     -- its watcher over the cluster's KV, from the members' watch registrations
-    ihave #Hcwo := k8s_etcd3N.clientWatchOk_of_regs wp_ErrAny hAs cl V ms ws γrc m0 sv0.γr.kv rfl
+    ihave #Hcwo := k8s_etcd3N.clientWatchOk_of_regs wp_ErrAny wp_Watch hAs cl V ms ws γrc m0 sv0.γr.kv rfl
       hnd hmsne hmem hsame hhs hlogc hrb $$ [Pcli Ppb Pctx Heo Hnc Hwregs Hau]
     · rw [Hsva]
       iframe #

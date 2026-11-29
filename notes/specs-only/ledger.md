@@ -34,6 +34,66 @@ One entry per defect, newest first, in this format:
 - **Decision.** `Spec/` applied (#64, approved by coordinator-E on #64 as the first stage, the `StorageHolds` text to
   Upamanyu in the #64 packet). The plan's laws: marked specs-only here, unchanged.
 
+## 2026-11-28: `RunLin2`'s spec -- one model for porcupine's checker and the ghost linearization (k8s-dist K8-28 finding (a))
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/lintest/RunLin2.lean`, `RunLin2.spec` (no SpecPlan
+  counterpart).
+- **Defect.** Too weak for a caller whose checker model is not the ghost model: one `ModelSpec S` serves both
+  `isModel S m` (porcupine's model) and `applySpec S` (the clients' linearization). The k8s dist store's run checks
+  with `AcceptAll` (every operation allowed), and `isModel S AcceptAll` forces `S.M` trivial (`stepSpec`: `ok =
+  (S.M.step s io).isSome` with `Step` always true; `equalSpec`: `Equal = true -> s = t`), so the spec gives no fact
+  of the ghost model `pMF` that `storeLin_shared` needs.
+- **Evidence.** `notes/k8s-dist-k8-scope.md`, "Handoff K8-28", finding (a); `etcd3/AcceptAll` (`Model.spec`'s
+  pieces at `acceptS`).
+- **Proposed change.** A second spec beside it, `RunLin2.specChk` (`Spec/.../lintest/RunLin2Chk.lean`, proof
+  `RunLin2.wp_proofChk`, linked as `RunLin2+Chk`): a checker `Sc` (`isModel Sc m`) apart from the ghost `S`
+  (`applySpec S`, `libState`), premises `forall h, Linearizable S.M h -> Linearizable Sc.M h` and `S.ioOk i o |-
+  Sc.ioOk i o`; post on `Ok`: `opsIoOk S lops`, the length, `Linearizable S.M (histOf lops)` (any order: `lops`
+  is in porcupine's order for `Sc`, which says nothing of `S`) and `HistOk lops`. `RunLin2.spec` is unchanged, so
+  its users neither change nor rebuild.
+- **Decision.** Approved, etcd-grove-03, 2026-11-28. Superseded by etcd-grove-03, 2026-11-29: twin collapsed (the
+  2026-11-29 entry "`RunLin2.specChk` -- a twin").
+
+## 2026-11-28: `storeDoOk` -- states `remote.Do` of the wrong last argument (k8s-dist K8-44)
+
+- **Spec.** `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStoreDefs.lean`, `storeDoOk` (the contract
+  `RunStore.spec` takes).
+- **Defect.** Wrong: its triple is of `remote.Do(a, in, cd, #StoreAttempt)`, but `StoreAttempt` is already a `val`
+  (`#(W64 30000000000)`, `Code/.../k8s/dist.lean`), and `#` on a `val` is `intoVal`, an opaque encoding, not the
+  identity: the triple was about a call the closure never makes, and could not be applied.
+- **Evidence.** `RunStore.wp_proof`'s `apply` closure (K8-44): `iapply Hdo` fails on `#StoreAttempt` vs
+  `StoreAttempt`; `#StoreAttempt = StoreAttempt` is not `rfl`.
+- **Change.** `(Val StoreAttempt)`, the code's. No discharger of `storeDoOk` exists yet; `RunStore` is its only user.
+- **Decision.** K8-44, a correction (the intended statement); for coordinator review.
+
+## 2026-11-28: `RunLin2.specChk`'s post -- says nothing of the slice when porcupine does not answer `Ok` (k8s-dist K8-43)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/lintest/RunLin2Chk.lean`, `RunLin2.specChk`.
+- **Defect.** Too weak: the post gives the operations slice only under `r = Ok`. `RunLin2` returns `nil` on any other
+  result (`lintest.go:120`), and the k8s dist store's `RunStore` ignores `r` (`_, lops := lintest.RunLin2(...)`,
+  timeout `CheckTimeout = 5m > 0`) and passes `lops` to `HistoryRevs`/`CheckShared` whatever porcupine said, so
+  its proof needs `lsl ↦* lops` with `lops`' facts in every case.
+- **Evidence.** `RunStore.wp_proof` after `RunLin2` (K8-43); `RunLin2.wp_proofChk`'s non-`Ok` branch returns
+  `slice.nil`.
+- **Change.** The post is `∃ lops, lsl ↦* lops ∗ opsIoOk S lops ∗ ⌜(r = Ok → |lops| = clients·ops + clients2·ops2)
+  ∧ |lops| ≤ clients·ops + clients2·ops2 ∧ Linearizable S.M (histOf lops) ∧ HistOk lops⌝` (the non-`Ok` case:
+  `lops = []`). Only `RunStore` uses `specChk`.
+- **Decision.** K8-43, a completion of the approved `specChk` (post only strengthened); for coordinator review.
+
+## 2026-11-28: `realCheck`'s spec -- asks the history linearized in its own order (k8s-dist K8-28 finding (b))
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/realCheck.lean`, `realCheck.spec` (no
+  SpecPlan counterpart).
+- **Defect.** A premise stronger than needed, which the dist store cannot meet: `IsLinearization (pM (kSpec g0)
+  decOp) (histOf lops) (List.range lops.length)`. With `RunLin2.specChk` the history `lops` is in the checker's
+  (`AcceptAll`'s) order, and only `Linearizable` of the ghost model holds of it.
+- **Evidence.** `notes/k8s-dist-k8-scope.md`, "Handoff K8-28", finding (b): `realCheck_pure` uses the premise only
+  through `kM_lin` (`isLinearization_map`, generic in the order) and `realReplay_ok` (which takes any order).
+- **Proposed change.** The premise becomes `Linearizable (pM (kSpec g0) decOp) (histOf lops)`. A weaker premise,
+  so a stronger spec; the single-process caller (`Check`) passes `<List.range _, h>`. `Seeded.RealCheck.spec`
+  (`realCheck`'s at the seeded store, K8-28, no users yet) takes the same premise. `kM_lin` (`RealGlue`) becomes
+  generic in the order.
+- **Decision.** Approved, etcd-grove-03, 2026-11-28.
 ## 2026-11-29: `raft.hasUnappliedConfChanges` -- the code changed: two conf entries past `applied` also block a campaign (#63)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raft__hasUnappliedConfChanges.lean` and its plan,
@@ -54,6 +114,80 @@ One entry per defect, newest first, in this format:
   `unappliedConf` takes the same second disjunct over `range (applied + 1) (lastIndex + 1)`.
 - **Decision.** Applied with the fix (#63, raft-stalecc/2026-11-29). Untrusted; no axiom, `sorry` or statement of a
   top-level result changes.
+## 2026-11-29: the consistent index's meta reads -- `ReadTx` reads, `RLock`/`RUnlock` with no token, reads after `Close` (trusted bootstrap posts)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCindex.lean`: `metaRangeSpec`, `metaReader`,
+  `metaReadTx`, `isMetaBackend`; `InvServer.lean`: `applyBackend` (through the new `metaSlot`, `applyMetaAt`,
+  `applyMeta`); `schema.UnsafeReadConsistentIndex.spec`, `schema.ReadConsistentIndex.spec`,
+  `consistentIndex.ConsistentIndex.spec`, `consistentIndex.UnsafeConsistentIndex.spec`. Also the rows of
+  `bootOk`/`bootOkR` that the four trusted axioms `bootstrap.wp_proofOne`/`wp_proofRestart`/`wp_proofUnserved`/
+  `wp_proof_dist` assert, `#Hmeta` and `#HmetaSnap`. The same text appears in `bootBackendRows`, in
+  `BootBackendLaws`' `bootstrapBackend.metaSnap.law` (an open hypothesis of the server's link), in
+  `srvMetaSnap`, `snapOpenK`, and the `applyAll`/`applySnapshot` premises. SpecPlan's
+  `Schema.ReadConsistentIndex.spec` (`rdSect`, the caller's tokens) already had the shape the fix takes.
+- **Defect.** Two holes in `lean`'s text before the fix, both false of the real `*backend` and asserted in
+  the posts of four axioms:
+  1. **The fatal unpaired `RUnlock`.** `metaReadTx` gave persistent `{{True}} RLock {{True}}` and
+     `{{True}} RUnlock {{True}}`, and `metaReader`'s reads were callable with no token. `be.ReadTx().RUnlock()`
+     without `RLock` is Go's `fatal error: sync: RUnlock of unlocked RWMutex` (measured on the pinned fork).
+     2^30 held `RLock`s, a commit's `Lock` and one `RUnlock` are fatal as well (`rUnlockSlow`). An unlocked
+     `UnsafeRange` of `readTx` races the batch lock holder's write-back into `readTx.buf`.
+  2. **The use-after-`Close` nil-pointer panic.** Nothing tied the meta reads to the backend being open.
+     `bootOk`'s `Hnew`/`bootLeft` meet `Close`'s precondition and `Close` left `#Hmeta` in place, so
+     `ci.ConsistentIndex()` or `ci.UnsafeConsistentIndex()` was derivable after `be.Close()`. In Go both
+     panic: the stop commit's `readTx.reset()` sets `rt.tx = nil`, and `UnsafeRange` then calls `Bucket` on a
+     nil `*bolt.Tx` (`TestLockedReadAfterClose`, `TestUnlockedReadAfterClose`, review of 2026-11-29). With
+     `BL = token γ.pend` alone (the first form of this fix) the unlocked path stayed open, since `Close`'s
+     `bStopView` returns the lock's resource.
+- **Evidence.** The adversarial review of 2026-11-29 and its Go tests (`rev-meta/cx/cx_test.go`). Also the
+  real readTx's contract: mvcc's `metaReadTx rt RT` and its bridge (`BackendBridge.lean`, `readTx.RLock` from
+  `bkRTx`).
+- **Change (applied).**
+  - **Reads take tokens.** `metaRangeSpec … Acc Tok` lends `Tok` and gives it back; the value is readable
+    under `Acc m ∗ Tok`.
+  - `metaReadTx rt E View RT := □ {{RT}} RLock {{∃ Tok, Tok ∗ metaReader … Tok ∗ □ {{Tok}} RUnlock {{RT}}}}`.
+  - `isMetaBackend b E View RT BL`: `ReadTx()` (token-free; it returns `b.readTx`) gives
+    `metaReadTx … RT ∗ metaReader … BL`.
+  - **RT is a concrete reader slot.** `metaSlot γB P bl := rdTok γB P bl ∗ bOpen γB rdOpen` (`mvcc.bkRTx` by
+    definition). `applyMetaAt γ γB P bl b` owns the slot, with `isMetaBackend` at `RT := metaSlot …` and
+    `BL := token γ.pend ∗ metaSlot …`. `applyMeta γ b := ∃ γB P bl, ⌜γB.opn = γ.ph.bopn ∧ γB.cls = γ.ph.bcls⌝ ∗
+    applyMetaAt …`, and `applyBackend := ciOwner ∗ applyMeta` (its text in `Results.lean` is unchanged).
+  - **Where the slots come from.** The boot backend's meta slot is the second counted slot the store's open
+    gives back (`boot_storage`/`boot_storageR`, until then dropped). A snapshot backend's is its pool's spare
+    (`newPostK_poolM`: the pool from `rdPoolN − 1`, within the existing `threadBound ≤ rdPoolN`). The open
+    share comes from `bkRPool`, which now holds `rdPoolN + authRdN − 1` shares (`bkRPool_intro` returns the
+    freed one; `bkRPool_shares` takes it back for `Close`).
+  - **Every `Close` returns the slot's share** (`applyMeta_share`): `StopShutdown`'s, `applySnapshot`'s
+    close of the old backend (`SnapApplyWalk`), and `NewServer`/`NewServerR`'s error paths (the slot is not
+    yet paid there).
+  - `rdStockN − 2` and the mvcc API are untouched.
+  - `ReadConsistentIndex`/`ConsistentIndex` take `RT` and give it back; `UnsafeReadConsistentIndex` takes
+    `Tok`; `UnsafeConsistentIndex` takes `BL` (the post-lock hook's `token γ.pend`, with the slot from
+    `applyMeta`).
+  - `metaWriter` reads at `True` (its reads take `TM`, which only the lock holder owns).
+  - **Trusted rows.** `bootOk`/`bootOkR`/`bootBackendRows`: `"#Hmeta" ∷ isMetaBackend bk.be' (⊤ \ ↑applyN)
+    (readView γA)` becomes `"HmetaB" ∷ (metaSlot d.γB d.P d.be -∗ applyMeta γA bk.be')`. `#HmetaSnap`'s inner
+    `□ ∀ W b, isBackend … b -∗ isMetaBackend …` becomes `∀ W b, isBackend … b -∗ metaSlot γB P b -∗
+    applyMetaAt (γA.withPh π) γB P b …`: a wand that consumes a slot, with no box that duplicates slots.
+  - `ApplyPhys` gains the field `bcls` (the backend's `cls` name), set by `futPhys π0 γB` beside
+    `bwb`/`bopn`. The applier invariant `srvBeHooked` carries `γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls`
+    beside the `E.Pk` link.
+- **The trusted additions** (approved: coordinator-E, #34 7253865189):
+  1. **`bootOk`/`bootOkR` gain the pure row `"%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls⌝`.**
+     Justification: `bootstrap` builds `γA = γ0.withPh (futPhys π0 γB)` (`bootstrapBackend.lean`, `π' :=
+     futPhys π0 γB`), and `futPhys` sets `bopn`/`bcls` from `γB`. `bootstrapBackend.wp_proof` proves the row
+     by `rfl` in `bootBackendRows`.
+  2. The approved second addition, `π.bnm = γB` in `#HmetaSnap`'s pure premise, **was not needed and not
+     added.** The inner wand returns `applyMetaAt` at the slot's own names `γB P b`. The snapshot path's
+     `π' = futPhys π0 d'.γB` gives the names' equality by `rfl` when `SnapApplyWalk` packs it into `applyMeta`.
+  3. **Departures from the approved form, forced by the Lean.**
+     - The field is `bcls : GName`, not `bnm : backend.BNames`: `ApplyPhys` must stay `Pos.Countable`, and
+       `BNames` is not. Only `opn`/`cls` are needed: `bOpen` reads only them, and `Close` drops the slot's
+       `rdTok` as it does every reader's.
+     - So the row is `γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls`, not `γA.ph.bnm = d.γB`.
+     - `#HmetaSnap`'s output is `applyMetaAt` at explicit names, not `applyMeta`.
+- **Decision.** Accepted and applied (coordinator-E, 2026-11-29), uncommitted on branch
+  `lean-metaread-fix/2026-11-29`. No axiom, `sorry`, exported or top-level statement text changed.
 
 ## 2026-11-27: the interval tree's specs -- the tree's shape hidden, `visit` under a query premise (nomode X-a2)
 
@@ -116,6 +250,80 @@ One entry per defect, newest first, in this format:
 
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
+
+## 2026-11-29: `Client.*.specKv` -- twins of `Client.*.spec`; one spec per method `Client.*.specV` over a client view (k8s-dist K8-60)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/v3/kubernetes/Client__{Get,List,OptimisticPut,OptimisticDelete}Kv.lean`
+  (K8-24), beside the in-process `Client__*.lean` (on lean): the same Go methods, the same post, only the client
+  handle, the KV names of the update and the error-soundness premise differ.
+- **Defect.** Two proofs of each method (in process vs single-KV, ~same text), against "One spec per function".
+- **Change** (the design `/shared/tmp/k8-59/client-design.md`, approved by the user 2026-11-29 via etcd-grove-03).
+  `ClientView` (`Proof/.../kubernetes/View.lean`: `kvs`, `live`, `handle`, `kvAt`, `txnAt`) with laws `kvField`,
+  `rangeLaw` (`kvGetFuture.law` with `[γ]` generalised to `kvs`, its error clause under `live`; the context-error
+  disjunct of `client_range_any`'s outcome is folded in `inProc_rangeLaw`: that error has no `Is` and is no
+  `EtcdError`) and `txnLaws` (K8-61: `K8sEtcd.Laws`' `kvTxn`/`txnIf`/`txnThen`/`txnElse` over the view, and
+  `commit`: linkvtxn's `txn_Commit_st.law` with `txnAt` for the members' builder, registrations and `txnWriteOnce`;
+  `inProc_txnLaws` at the view with `clientWriteOnce`, `kv_txnLaws` from `txnCommitKv_of`); the write specs take
+  `□ W.handle` (the proof reads the `KV` field and then starts the transaction from the handle; both handles are
+  persistent); `Client.*.specV` the one spec per method, with the laws as premises;
+  `Client.*.wp_proofV` the one proof (from the `wp_proofKv`); `Client.*.spec` its instance at `inProcView`,
+  textually unchanged (the Link's `Client.wp_*` keep their statements; callee lists change: `Client__Get:
+  Client__Get+V =client.client_range_any_law_holds`); the dist `K`'s laws from `specV` at its single-KV view
+  (`kv_rangeLaw` from `kvGetFuture.law`); `specKv`, their proofs and `KvLinked.lean` deleted. Untrusted; no axiom,
+  sorry, exported or top-level statement changes.
+- **Decision.** Approved by the user, 2026-11-29, via etcd-grove-03. Done: `Get` (K8-60); `List`, `OptimisticPut`,
+  `OptimisticDelete` and the dist side (K8-61: `distEtcd_laws` from the four `specV` at `K8sEtcd.view (distEtcd …)`,
+  its `kvField`/`kvTxn`/`txnIf`/`txnThen`/`txnElse` from the view's laws; `kvClientIs` deleted with the `specKv`;
+  `kvGetFuture_law_holds` now in `EtcdClientDistLinked.lean`) (`notes/k8s-dist-k8-scope.md`, "Handoff K8-61").
+
+## 2026-11-29: `callD.spec` -- a twin of `call.spec`; one general spec `call.specG`, proved once (k8s-dist K8-59)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/callD.lean`, `callD.spec` (K8-17), beside
+  `call.lean`'s `call.spec`: the same Go function `call` (`k8setcd3.go`; there is no Go `callD`), the same premises
+  and post, only the write updates differ (`callPreD`'s dist families `k8sAu1D`/`k8sAuRWD` for `callPre`'s
+  `k8sAu1`/`k8sAuRW`).
+- **Defect.** Two proofs of one function (`call.wp_proof` 1071 lines, `callD.wp_proof` 1086, identical up to the
+  families and their laws), against "One spec per function".
+- **Change.** New `call.specG` (`Spec/.../etcd3/callG.lean`, as the `store.*G` specs): the write updates abstract
+  families `UC` (one-shot), `UD`, `UU` (persistent) in `callPreG` (`Calls.lean`), given the laws the store's
+  generic writes need (`store.CreateG.spec`'s at the driver's key and object, `RWLaws` at its delete and update
+  steps); premises and post otherwise `call.spec`'s. `call.wp_proofG` (`Proof/.../callG.lean`, the former
+  `callD.lean` proof with the families abstract) is the one proof; `call.wp_proof` (in process: `callPre_eq`,
+  `k8sAu1_kvAu1`, `k8sAuRW_laws`) and `callD.wp_proof` (`k8s_dist.callPreD_eq`, `k8sAu1D_optPut`, `k8sAuRWD_laws`)
+  are its instances, each taking `call.specG` as its one callee. `call.spec` and `callD.spec` unchanged
+  (textually); `Link` (`etc/gen-link.py --k8setcd3`): `wp_call := call.wp_proof wp_callG`, `wp_callD := callD.wp_proof
+  wp_callG`. Net about -1000 lines.
+- **Decision.** The user (2026-11-29, via etcd-grove-03): the K8 branch's twins collapse before it lands.
+
+## 2026-11-29: `kv.Get.specO` -- a twin of `kv.Get.spec`; collapsed to one proof (k8s-dist K8-58)
+
+- **Spec.** `Spec/go_etcd_io/etcd/client/v3/kv__GetO.lean`, `kv.Get.specO` (K8-25), beside `kv__Get.lean`'s
+  `kv.Get.spec`.
+- **Defect.** A second proof `kv.Get.wp_proofO` (`Proof/.../kv__GetO.lean`) beside `kv.Get.wp_proof`, against "One
+  spec per function". `specO` is the stronger (the reply owned, `rangeRespMsgO`; `spec` persists it).
+- **Change.** No statement changes. `kv.Get.wp_proofO` (moved into `Proof/.../kv__Get.lean`) is the one proof;
+  `kv.Get.wp_proof` is `kv.Get.spec_of_specO (kv.Get.wp_proofO ...)`, the corollary (`Spec/.../kv__GetO.lean`:
+  `rangeRespMsgO_persist` under `wp_fupd`), same callees, so `Link`s are unchanged; `Proof/.../kv__GetO.lean` deleted.
+- **Decision.** K8-58 on the coordinator's instruction (twin audit).
+
+## 2026-11-29: `RunLin2.specChk` -- a twin of `RunLin2.spec`; collapsed to one proof (k8s-dist K8-58)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/lib/lintest/RunLin2Chk.lean`, `RunLin2.specChk`, and
+  `RunLin2.lean`, `RunLin2.spec` (no SpecPlan counterpart).
+- **Defect.** Against the rule "One spec per function; special cases are instances" (`.claude/skills/spec/
+  PRINCIPLES.md`): the 2026-11-28 entry (K8-28 finding (a)) added `specChk` with a second proof
+  `RunLin2.wp_proofChk` beside `RunLin2.wp_proof` (two copies of the clients' and porcupine's proof). And
+  `specChk`'s post, at `Sc := S`, did not give `RunLin2.spec`'s: it said only `Linearizable S.M (histOf lops)`,
+  losing that porcupine's order linearizes the history (`IsLinearization S.M (histOf lops) (List.range _)`).
+- **Evidence.** `RunLin2.wp_proofChk` dropped `isLinearization_order`'s third conjunct (porcupine's order, for `Sc`).
+- **Change.** `specChk`'s post on `Ok` also gives `IsLinearization Sc.M (histOf lops) (List.range lops.length)`
+  (a stronger post; `RunStore`, its only direct user, reads the other conjuncts only). `RunLin2.wp_proofChk` is the
+  one proof; `RunLin2.spec` is unchanged and is its corollary at `Sc := S`, `RunLin2.spec_of_specChk` (in
+  `RunLin2Chk.lean`); the old `RunLin2.wp_proof` (`Proof/.../lintest/RunLin2.lean`) is deleted. `RunLin.wp_proof`
+  and `k8s_etcd3.Check.wp_proof` take `RunLin2.specChk` and apply the corollary (their statements unchanged); the
+  Links link `RunLin2+Chk` only (`etc/link-lean-first-{lintest,k8setcd3}.txt`).
+- **Decision.** Supersedes the 2026-11-28 decision on `RunLin2.specChk` (superseded by etcd-grove-03, 2026-11-29:
+  twin collapsed); done by K8-58 on the coordinator's instruction.
 
 ## 2026-11-29: the examples' server configurations' token provider, the simple one only with auth (nomode N3, milestone 2)
 
@@ -10416,6 +10624,85 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   its `pwSure` (a workload fact `EtcdServer.UserAdd` discharges) and only gains `nob` in its step.
 - **Decision.** The lead (dsverify-net), follow-up (a) decided by the coordinator for Upamanyu
   (2026-11-28); the bcrypt narrowing is trusted text, for an independent axiom review before landing.
+
+## 2026-11-28: `HistoryRevs` / `CheckShared`: `RevsLBelow` (k8s-dist K8-45)
+
+- **Spec.** `k8s_etcd3.HistoryRevs.spec` (post) and `k8s_dist.CheckShared.spec` (premise `RevsLBelow R`,
+  passed on to `Seeded.SharedModel.spec`).
+- **Defect.** `RunStore` calls `CheckShared(seeded, HistoryRevs(lops), …)`, but `HistoryRevs.spec`'s post says
+  nothing of `R.byKey`/`R.fastByKey` and only `AnchorsOk` (anchors ⊇ the revisions shown) of `R.anchors`, so
+  `RevsLBelow R` (every revision of `R` below `2^62`) is unprovable at the call. Not a Go bug: Go's
+  `HistoryRevs` records only revisions the operations name.
+- **Evidence.** `RunStore.wp_proof` (K8-45 WIP, `sorry` right after the `HistoryRevs` call).
+- **Proposed change.** (1) `HistoryRevs.spec`'s post adds "every revision of `R` is one `HistoryRevs` records
+  for some operation" (an exact `recL x y` of what export.go:219-264 records, beside `insL`, the coarser
+  "may record" list the proof's `allSt` already tracks for the map sizes); the proof adds the contents to the
+  final map-to-slice loops. (2) `RunStore` bounds `recL` below `2^62` per operation: the inputs' from
+  `inOkD`'s `∀ y, InRevsBelow` and `Gen`'s cached-object bound, the outputs' from `OutRevsBelow`, except
+  `rvOfMsg(out.ErrMsg)` for an error message not of `preMsgL` form, which no spec bounds: either
+  `storeDoOk` (undischarged) adds "`rvOfMsgL y.ErrMsg' < storeRevBound`" (`OutRevsBelow`), or `distS`'s
+  `ioOk` carries it. Needs the coordinator's decision before Lean.
+- **Decision.** Coordinator (etcd-grove-03), 2026-11-28: **strengthen `HistoryRevs.spec`'s post with `RevsLBelow R`**
+  (on `lean` since K9, an internal spec: in place, re-proved), the vocab diff of `k8s_robust_single_process` and
+  `k8s_authz_robust` against `/shared/tmp/k8-27/tcb-after/` to stay empty. **The `rvOfMsg(out.ErrMsg)` bound goes into
+  `storeDoOk`'s `OutRevsBelow`** (a revision an error message names is an output revision like the others, same
+  discharger: `Serve` + K10's store bound), not `distS`'s `ioOk`. As drafted (K8-46, not yet built): premise
+  `∀ p ∈ xs, RecBelow (2^62) p.1 p.2` (`HistRevsDefs`: exactly what export.go records, under its conditions) and post
+  `RevsLBelow R`; `OutRevsBelow` (Kind ≠ 5) gains `rvOfMsgL y.ErrMsg' < B` **and** the list's items as
+  `decItemRVsL` decodes them (`HistoryRevs` records the decoded items; the existing clause is over `encItemsL os`
+  and `decItemRVsL` is not injective, so it does not give them) — the latter is the same kind of change and the
+  same discharger (the store's answer is `encItemsL` of its objects, `decItemRVsL_encItemsL`), **for coordinator
+  confirmation**.
+- **Decision (K8-47, coordinator etcd-grove-03, 2026-11-28).** **Confirmed:** `OutRevsBelow` bounds a list's items as
+  `decItemRVsL` decodes them; discharger `Serve` + K10's store bound, as for the error message. **`HistoryRevs.spec`'s
+  new premise `RecBelow` is accepted** (an internal spec; `RunStore` supplies it from `storeDoOk`'s outputs and `Gen`'s
+  inputs). Done in K8-47: `RunStore` gets `RecBelow` from `recBelow_of` (`RunStoreDefs`: `OutRevsBelow` + `InRevsBelow`
+  + the cached-object bound), carried by `inOkD` and `distS`'s `ioOk`/`DistOpOk`.
+
+## 2026-11-28: `k8s_etcd3.Gen.spec`: the cached object's bound (k8s-dist K8-47)
+
+- **Spec.** `k8s_etcd3.Gen.spec` (post).
+- **Defect.** `RecBelow` (above) needs, for an input that uses its cached object, `x.Cached'.ResourceVersion' < 2^62`;
+  `Gen.spec`'s post gives `InRevsBelow` (which bounds the input's `MinRV`/`PreRV` from the cached object's bound) but not
+  the bound itself, so `RunStore` cannot state it.
+- **Evidence.** `RunStore.wp_proof`'s `inOkD` (K8-47); `Gen.wp_proof` has the bound (`Hok`, from `get`'s cache bound `B`).
+- **Change.** Post adds `x.UseCached' = true → uint.nat x.Cached'.ResourceVersion' < B` (a strengthening of an internal
+  spec, proved in place; its other caller, `Check`, discards the conjunct). Per the decision above ("`Gen`'s inputs").
+
+## 2026-11-28: `k8s_etcd3.Seeded.NoForeign.spec`: premise `RecBelow` (k8s-dist K8-47)
+
+- **Spec.** `k8s_etcd3.Seeded.NoForeign.spec` (premises).
+- **Defect.** Its premises are `HistoryRevs`' (it calls it); `HistoryRevs.spec` gained `∀ p ∈ xs, RecBelow (2^62) p.1 p.2`
+  (entry "`HistoryRevs` / `CheckShared`: `RevsLBelow`"), so `NoForeign.wp_proof` no longer meets it.
+- **Evidence.** The build of `Seeded__NoForeign.lean` (K8-47).
+- **Change.** The same premise added (no caller yet; `RunStore` will pass `DistOpOk`'s `RecBelow`, as for `HistoryRevs`).
+
+## 2026-11-28: `k8s_dist.CheckShared.spec`: the mode's range (k8s-dist K8-47)
+
+- **Spec.** `k8s_dist.CheckShared.spec` (post).
+- **Defect.** `RunStore` (store.go:57-58) indexes `[]string{"lazy", "eager", "full"}[mode]` with `CheckShared`'s `mode`
+  before testing the result; the post bounds `mode` only when the result is `Illegal` (`mode = 2`), so the index's
+  bounds check is unprovable at the call. Not a Go bug: `CheckShared`'s loop (store.go:206-210) returns at
+  `mode == Full` at the latest, so `mode ∈ {0, 1, 2}`.
+- **Evidence.** `RunStore.wp_proof` (K8-47, reading the call site; not yet in Lean).
+- **Proposed change.** Post adds `0 ≤ sint.Z mode ∧ sint.Z mode ≤ 2` (the loop's invariant `mode ≤ Full`); for the
+  coordinator's decision before Lean.
+- **Decision** (coordinator etcd-grove-03, K8-48): **approved**; an internal spec (K9's), strengthened in place: the
+  post gives `0 ≤ sint.Z mode ∧ sint.Z mode ≤ 2` in every case, the `Illegal` case under it. `CheckShared.wp_proof`
+  re-proved (the loop invariant's `Hm`).
+
+## 2026-11-28: `k8s_etcd3.realCheck.spec`, `Seeded.RealCheck.spec`: the history slice at any fraction (k8s-dist K8-48)
+
+- **Spec.** `k8s_etcd3.realCheck.spec`, `k8s_etcd3.Seeded.RealCheck.spec` (pre).
+- **Defect.** Both took `sl ↦* lops` (the whole slice), though `realCheck` only reads `ops` (realcheck.go:174, a
+  `range`). `RunStore` (k8s/dist store.go) calls `seeded.RealCheck(lops, …)` after `HistoryRevs` and `CheckShared`,
+  whose specs take the slice read-only (`CheckShared`: `sl ↦*□ ops`), so it holds only a discarded fraction there.
+- **Evidence.** `RunStore.wp_proof` (K8-48), at the `RealCheck` call.
+- **Change.** A new binder `(dq : DFrac)` after `dur`, pre `sl ↦*{dq} lops`; `realCheck.wp_proof`'s loop invariant
+  keeps `sl ↦*{dq} lops`; `Check` passes `DFrac.own 1`. A weaker premise only: no caller loses anything.
+- **Decision.** Made in K8-48 (an internal spec's read-only premise; routine).
+
+**Decision (2026-11-28, coordinator etcd-grove-03)**: accepted: a weaker pre on an internal spec (recorded by K8-49).
 ## 2026-11-28: hashicorp/raft's specs re-stated over the crash state (hraft_robust R2–R5, L2)
 
 - **Spec.** Beyond the L0 entry above: the store contracts (R3: atomic updates at `⊤ ∖ ↑storeN`; per-store window
@@ -10597,6 +10884,26 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** The hraft append lead (zeldovich's approval for hraft; the porcupine premise is a strengthening for every
   instance and is proved by the checker).
 
+## 2026-11-28: `ifcErrOut` gated on `noRefusalFor`; `kvWriteNR` carries `Range`; `kvGetFuture.law` at `dup = false` (k8s-dist K8-51)
+
+- **Specs.** `client.ifcErrOut` (`InvKVConn.lean`, the retry interceptor's error outcome in `etcdInterceptorOk`,
+  `retryKVClient.Range.spec`, `kVClient.Range.spec`, `kv.Do.specG`, `kv.Get.specG`); `client.kvWriteNR` (in `isKv`'s
+  `kvDupNR`); the dist `etcd_dist.kvViewAt`; `kubernetes.kvGetFuture.law` (`KvDefs.lean`); `k8s.distEtcd_laws.law`.
+- **Defect.** The dist client could not get the server's error description from a `Range` (GAP-1's future arm): the
+  interceptor's error outcome was gated on refusal-free endpoints (`∀ a, noRefusalAt a`), which only in-process members
+  give; across machines the client knows only the table's no-refusal flags (`isGrpcRpcsNR`), and `isKv` had none for
+  `Range`. So `kvGetFuture.law` stayed a hypothesis of the dist client's laws.
+- **Change.** `ifcErrOut`'s gate is `⌜kvMethod method⌝ -∗ noRefusalFor method addr` (refusal-free endpoints, or the
+  method flagged never-refusing at every endpoint): weaker for its users, which supply the pure arm as before
+  (`rangeErrΨ_of_ifc`); the interceptor's proof gets it from the invoker's `isGrpcRpcsNR` clause (`grpcInvokerOk`, no
+  change). `kvWriteNR`'s flagged arm also flags `Range` (`kvWriteNR_range`); `kvViewAt` gives it (`etcdKvSvc`'s Range
+  entry is flagged `nr = true`). `kvGetFuture.law` is over `isKv … false` (its only users, the `…Kv` specs, use
+  `kvClientIs`, `false`), proved by `kvGetFuture.law_of_specG` (`KvGetFuture.lean`) and linked
+  (`kvGetFuture_law_holds`); `distEtcd_laws.law` drops it as a premise; `Client.wp_GetKv`/`wp_ListKv` take no hypothesis.
+- **Evidence.** The proofs (`Client__unaryClientInterceptor`, `KVService`, `KVClientDist`, `KvGetFuture`, `KvLinked`,
+  `EtcdClientDistLinked`); no axiom, trusted text or Serve_dist table changed; vocab diff of `k8s_robust_single_process`
+  and `k8s_authz_robust` against `/shared/tmp/k8-27/tcb-after/` (handoff K8-51).
+- **Decision.** Internal specs (rule #8 allows; the brief, coordinator etcd-grove-03).
 ## 2026-11-29: the `RawNode` API without `md.forwarding = false`; `Ready.form` hands out the proposals' tickets; `stTks_persist` (#44 joint step, raft part 1)
 
 - **Spec.** `Proof/go_etcd_io/raft/v3/RawNodeAbsSpecs.lean` (the seven absSpecs' scope premise: `Step`, `Tick`,

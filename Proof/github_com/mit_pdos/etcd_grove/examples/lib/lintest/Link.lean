@@ -11,7 +11,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.CounterClock
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Run
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin
-public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin2
+public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin2Chk
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.groupOps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.orderByLinearization
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.runClient
@@ -63,13 +63,13 @@ theorem wp_runClient :
     EtcdGrove.lintest.runClient.spec (GF := GF) (hG := hG) :=
   EtcdGrove.lintest.runClient.wp_proof
 
-theorem wp_RunLin2 :
-    EtcdGrove.lintest.RunLin2.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lintest.RunLin2.wp_proof wp_runClient porcupine.wp_CheckOperationsVerbose porcupine.LinearizationInfo.wp_PartialLinearizations wp_orderByLinearization wp_groupOps
+theorem wp_RunLin2Chk :
+    EtcdGrove.lintest.RunLin2.specChk (GF := GF) (hG := hG) :=
+  EtcdGrove.lintest.RunLin2.wp_proofChk wp_runClient porcupine.wp_CheckOperationsVerbose porcupine.LinearizationInfo.wp_PartialLinearizations wp_orderByLinearization wp_groupOps
 
 theorem wp_RunLin :
     EtcdGrove.lintest.RunLin.spec (GF := GF) (hG := hG) :=
-  EtcdGrove.lintest.RunLin.wp_proof wp_RunLin2
+  EtcdGrove.lintest.RunLin.wp_proof wp_RunLin2Chk
 
 theorem wp_Run :
     EtcdGrove.lintest.Run.spec (GF := GF) (hG := hG) :=

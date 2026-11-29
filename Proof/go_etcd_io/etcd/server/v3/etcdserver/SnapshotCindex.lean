@@ -30,10 +30,10 @@ private theorem snapshot_meta_range
       isPkgInit pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗ snapAt sp γ tx γd ⊢
     metaRangeSpec ⟨go.GoType.PointerType snapshot.ty, #sp⟩ keyName sel ⊤
       (fun m => iprop(⌜metaIs D m⌝ ∗ txLive tx γd q (bbolt.TxView.ro D)))
-      (fun _ => txLive tx γd q (bbolt.TxView.ro D)) := by
+      (fun _ => txLive tx γd q (bbolt.TxView.ro D)) iprop(True) := by
   iintro ⟨#Hbe, #Hsch, #Hsp⟩
   unfold metaRangeSpec
-  iintro %bk %key %Φ #HM #Hkey HAU
+  iintro %bk %key %Φ #HM #Hkey - HAU
   unfold readAU
   imod HAU with ⟨%m, ⟨%hm, Hl⟩, Hclose⟩
   ihave #Hb := mvcc.meta_isBucket hID hName hSafe bk $$ [$Hsch $HM]
@@ -70,6 +70,9 @@ private theorem snapshot_meta_range
   · dsimp only; iframe Hl; ipureintro; exact hm
   imodintro
   iapply Hret
+  isplitr
+  rotate_left
+  · itrivial
   unfold metaValsA metaRdVals
   by_cases hz : sel m = W64 0
   · simp only [hz, ↓reduceIte]
@@ -78,8 +81,16 @@ private theorem snapshot_meta_range
     icases Hkv' with ⟨%v, #Hvs, #Hv⟩
     iexists v
     iframe Hvs
-    iintro !> Ha
-    iapply rdB_acc γd tx v (u64Be (sel m)) q (bbolt.TxView.ro D) $$ [$Hv $Ha]
+    iintro !> ⟨Ha, -⟩
+    ihave Hc := rdB_acc γd tx v (u64Be (sel m)) q (bbolt.TxView.ro D) $$ [$Hv $Ha]
+    icases Hc with ⟨%dq, Hs, Hcl⟩
+    iexists dq
+    iframe Hs
+    iintro Hs
+    ihave Ha := Hcl $$ Hs
+    isplitl
+    · iexact Ha
+    · itrivial
 
 /-- Both reads return metadata from the frozen transaction, including the
 zero term returned for a pre-3.5 backend with no term key. -/
@@ -101,8 +112,11 @@ theorem snapshot_read_cindex
   iintro %Φ ⟨#Hbe, #Hsch, #Hsp, Hl⟩ HΦ
   let live := txLive (GF := GF) tx γd q (bbolt.TxView.ro D)
   let view := fun n : MetaCI => iprop(⌜metaIs D n⌝ ∗ live)
-  iapply hRead ⟨go.GoType.PointerType snapshot.ty, #sp⟩ ⊤ view (fun _ => live) $$ %Φ []
+  iapply hRead ⟨go.GoType.PointerType snapshot.ty, #sp⟩ ⊤ view (fun _ => live) iprop(True) $$ %Φ []
   · iframe Hsch
+    isplitr
+    rotate_left
+    · itrivial
     unfold metaReader
     isplitr <;> iintro !>
     · iapply snapshot_meta_range hUR hID hName hSafe sp tx γ γd D q _ _ (fun _ h => h.1) $$ [$Hbe $Hsch $Hsp]
@@ -116,6 +130,7 @@ theorem snapshot_read_cindex
   imodintro
   by_cases hi : m.1 = W64 0
   · simp only [hi, ↓reduceIte]
+    iintro -
     iapply HΦ $$ Hl
   · simp only [hi, ↓reduceIte]
     iframe Hl
@@ -128,10 +143,11 @@ theorem snapshot_read_cindex
     imodintro
     by_cases ht : m.2 = W64 0
     · simp only [ht, ↓reduceIte]
+      iintro -
       iapply HΦ $$ Hl
     · simp only [ht, ↓reduceIte]
       iframe Hl
-      iintro Hl
+      iintro Hl -
       iapply HΦ $$ Hl
 
 /-- Reading the frozen image leaves the snapshot share available to the streaming reader. -/

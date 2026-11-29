@@ -33,6 +33,7 @@ The client side of the cross-package interface:
 module
 
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.Interface.Net
+public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Addrs
 
 @[expose] public section
 
@@ -431,16 +432,6 @@ theorem escrow_claim (γ : EpNames) (E : CoPset) (cid : Nat) (i : KvI) (Φ : KvO
 end ghost
 
 /-! ## The protocols of a replica's peer/client address -/
-
-/-- The servers' addresses (`ServerAddrs()`, `examples/epaxosnet/kit.go`): server id `1 + j` at
-`j`; the master is server 1. -/
-def serverAddrs : List GoString :=
-  [go!"127.0.0.1:7501", go!"127.0.0.1:7502", go!"127.0.0.1:7503", go!"127.0.0.1:7504",
-   go!"127.0.0.1:7505", go!"127.0.0.1:7506"]
-
-/-- The replica peer/client addresses: servers 2..6 (`Op` dials `ServerAddrs()[1 + c mod
-NReplicas]` for client `c`). -/
-def replicaAddrs : List GoString := serverAddrs.drop 1
 
 section protos
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [GoGlobalContext]

@@ -97,7 +97,7 @@ theorem watchEvents.wp_proof
   wp_auto
   wp_apply (wp_consume c wi γ _ γd (selD x) (predEmptyL x) (kScopeOf c k x.Recursive')
       (kModeOf (sieOfL x) x.Bookmarks' n) Q x hS rfl) $$ [$Hw $Hdt]
-    as %sl %rsl ⟨%rs, %kes, Hsl, #Hrs, %Hrel, Hseen, #HSO, Hlive, Hdt⟩
+    as %sl %rsl ⟨%rs, %kes, Hsl, #Hrs, %Hrel, Hseen, #HSO, Hlive, Hdt, %Hlen200⟩
   iunfold kStopOk at HSO
   icases HSO with ⟨%wo, %Hwo, #HStop⟩
   subst Hwo

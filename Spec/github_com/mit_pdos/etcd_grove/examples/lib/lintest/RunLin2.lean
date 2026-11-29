@@ -13,6 +13,9 @@ reports `Ok`; and on `Ok` the second result holds all `clients * ops + clients2 
 operations of the trace in an order that linearizes them (as `RunLin`'s), each called no later than
 it returns (`HistOk`, porcupine's premise: k8s 7g, for a second check of the trace). `RunLin` is
 `RunLin2` with an empty second group.
+
+It is a corollary of `RunLin2`'s one spec, `RunLin2.specChk` (`RunLin2Chk.lean`), at one model (`Sc := S`):
+`RunLin2.spec_of_specChk`. Callers take `RunLin2.specChk` and apply the corollary.
 -/
 module
 

@@ -12,6 +12,7 @@ from a start point tied to a state the read update `Q` fired at, read at another
 -/
 module
 
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.ListDefsP
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.WRun
 
 @[expose] public section
@@ -40,7 +41,7 @@ abbrev watchEvents.spec : Prop :=
     (sp : Loc) (c : StoreCfg GF DObj) (γk : KVNames) (x : Input) (k : GoString) (n : w64)
     (Q : Nat → KVState → IProp GF),
   c.S = driverSpec →
-  (∀ lb σ, Q lb σ ⊢ ⌜lb ≤ σ.rev ∧ kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShort σ ∧ kvWritesDec c σ ∧
+  (∀ lb σ, Q lb σ ⊢ ⌜lb ≤ σ.rev ∧ kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP c.pfx σ ∧ kvWritesDec c σ ∧
     kvRevFits σ.rev⌝) →
   (∀ lb lb' σ σ', Q lb σ ∗ Q lb' σ' ⊢ ⌜kvSameHist σ σ'⌝) →
   c.K.live → threadBound GF ≤ 2 ^ 30 - 1 →

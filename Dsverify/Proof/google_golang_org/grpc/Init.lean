@@ -14,7 +14,7 @@ premise: its `axiom`-skill review refuted it as an axiom
 `grpc/binlog/v1/binarylog.proto` before grpc's initializer runs panics in it ("already registered"),
 which nothing in the model excludes. QuePaxa's own programs do not. The fix (a `GodebugFips140Off`
 premise for its `crypto/tls`, a ghost state of protobuf-go's registry, or a gate running the kit's
-initializers) is Upamanyu's decision.
+initializers) is the project lead's decision.
 -/
 module
 

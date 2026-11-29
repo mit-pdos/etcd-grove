@@ -20,10 +20,14 @@ unchanged and canonical). Its outcomes:
 
 No TTL (D30d); `ignoreNotFound` `ign`, the conflict's reading of an absent key the zero state
 with it.
+
+The caller's updates are any persistent family `U` meeting `RWLaws` (k8s-dist K8-20: in process
+`k8sAuRW`, `k8sAuRW_laws`; on the shared KV `k8s_dist.k8sAuRWD`).
 -/
 module
 
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.Steps
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.RWLaws
 
 @[expose] public section
 
@@ -51,8 +55,9 @@ abbrev store.updateOnce.spec : Prop :=
     (o0 : Obj) (rv0 : GoString) (st : Loc) (s : OState Obj) (x : GoInterface) (dsl : GoSlice)
     (v : _root_.Perennial.reflect.Value) (p : Loc) (ign : Bool)
     (pre : KPreF Obj) (f : Obj → Nat → Except E Obj) (o' : Obj) (W : IProp GF)
-    (Φ : KVState → IProp GF),
+    (Φ : KVState → IProp GF) (U : KVNames → IProp GF) [∀ γv, Persistent (U γv)],
   c.pfx <+: key → key.length ≤ opKeyMax →
+  RWLaws c key (updStep key ign c.S.zero pre f) W Φ U →
   pre s.o (uint.nat s.rev) = true →
   f s.o (uint.nat s.rev) = .ok o' → c.S.storedSizeOk o' →
   (!s.stale && decide (c.S.encode o' = s.data)) = false →
@@ -60,7 +65,7 @@ abbrev store.updateOnce.spec : Prop :=
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ ⌜span ≠ null⌝ ∗ ownStateX c st s x ∗ stFrom c key s ∗
       ⌜s.rev = W64 0 → ign = true⌝ ∗
       dsl ↦*□ c.S.encode o' ∗ c.S.objAt dest o0 rv0 ∗ ⌜reflectM.reflElem v c.S.objTy p⌝ ∗ W ∗
-      ([∗list] γv ∈ c.K.kvs, k8sAuRW γv c (updStep key ign c.S.zero pre f) W Φ)) }}
+      ([∗list] γv ∈ c.K.kvs, U γv)) }}
     (App (App (App (App (App (App (App (App (App (Val (sp @!! go.GoType.PointerType
       k8s_io.apiserver.pkg.storage.etcd3.store.ty @!! go!"updateOnce")) (Val #(GoInterface.ok ci)))
       (Val #span)) (Val #key)) (Val #dest)) (Val #st)) (Val #dsl)) (Val #(W64 0))) (Val #v))

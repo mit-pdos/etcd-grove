@@ -33,6 +33,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : _root_.Perennial.github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.server5.Assumptions]
+variable [_root_.Perennial.github_com.tangledbytes.go_vsr.examples.vsrwire.SetFrameDecoderHyp (GF := GF)]
 
 namespace github_com.tangledbytes.go_vsr.examples.vsrnet.cmd.server5
 

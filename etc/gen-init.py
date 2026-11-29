@@ -39,6 +39,12 @@ translation, and `Closures.lean`, the func literals its package fact names (`DAG
   etc/gen-init.py            regenerate every file
   etc/gen-init.py --check    exit 1 if a file differs from what would be generated
   etc/gen-init.py PKG...     regenerate these packages (Lean names, `go_etcd_io.etcd.pkg.v3.wait`)
+  etc/gen-init.py --list     print the paths of every file it generates (writes nothing)
+
+In an exported proving challenge (`etc/dsv/kitgen.py --export-challenge`), the generated files the
+export leaves out (the other kits' linking modules, `InitLinked.lean`: their proofs), which its
+`CHALLENGE.txt` lists as `left-gen-init: PATH`, are neither written nor checked while absent; every
+other generated file is, as here.
 """
 import glob, json, os, re, sys, types
 
@@ -6862,6 +6868,20 @@ def dsv_hyp_fix(path, txt, need):
     return txt
 
 
+def dsv_class_hyps(path, txt, classes):
+    """(#47, 2026-11-29) A kit's `INIT_CLASS_HYPS` (package -> a class, a `Prop` over the section's
+    variables): the `Init.lean` (and `InitLinked.lean`) of the package and of every package whose
+    closure holds it take the class as an instance (a section variable after `package_sem`), so
+    that the initializer's proof names only the statement of a kit function it runs (vr's
+    `SetFrameDecoder`), whose proof (the class's instance) a challenge does not give."""
+    if not classes or not path.endswith(('/Init.lean', '/InitLinked.lean')):
+        return txt
+    add = ''.join(f'\nvariable [{c}]' for c in classes)
+    txt, n = re.subn(r'(?m)^(variable \[package_sem : .*)$', lambda m: m.group(1) + add, txt)
+    assert n, path
+    return txt
+
+
 def dsv_special():
     """The kits' `special(g)` configurations, added to `SPECIAL` (a package configured twice is
     an error)."""
@@ -6954,7 +6974,9 @@ def dsv_kit_raw(k, base):
         gen_pkgs = [p for p in dict.fromkeys(gen_pkgs) if p not in hyp and p not in netax]
         need = {dirof(p): [q for q in hyp if q in closure(p)] for p in pkgs + main_gen if p in inv}
         inst.update(dsv_inst)
-        raw = [(f'{DSV_ROOT}/{path}', txt) for p in gen_pkgs
+        chyp = getattr(k, 'INIT_CLASS_HYPS', {})
+        raw = [(f'{DSV_ROOT}/{path}', dsv_class_hyps(path, txt, [c for q, c in chyp.items() if q in closure(p)]))
+               for p in gen_pkgs
                for path, txt in gen(p, DSV_OWN_CFG[(k.KIT, p)] if (k.KIT, p) in DSV_OWN_CFG
                                     else None if p in own and DSV_CFG.get(p) != k.KIT
                                     else SPECIAL.get(p))]
@@ -7055,6 +7077,14 @@ def main(argv):
             for path, txt in outs]
     outs += [part_copy(path, txt, root) for root, (inits, _) in PARTS.items()
              for path, txt in outs if path in part_paths(inits)]
+    if '--list' in argv:
+        for path, _ in outs:
+            print(path)
+        return
+    # an exported challenge's left-out generated files (the module docstring): skipped while absent
+    if os.path.exists('CHALLENGE.txt'):
+        left = set(re.findall(r'(?m)^left-gen-init: (\S+)$', open('CHALLENGE.txt').read()))
+        outs = [(path, txt) for path, txt in outs if not (path in left and not os.path.exists(path))]
     # the files of the parts' that are now the main tree's (`shared_inits`), and the parts' former
     # copies of `PkgInitExt` (L1, 2026-11-24): stale, to delete
     if full:

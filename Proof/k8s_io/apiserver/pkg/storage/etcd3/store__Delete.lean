@@ -1,25 +1,18 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of `(*store).Delete`: the prepared key, `conversion.EnforcePtr(out)` (the object is a
-non-nil pointer of the store's type), the feature gate (whatever it answers, the caller's option
-is `false`), then `conditionalDelete`.
+The proof of `(*store).Delete`: `store.DeleteG.spec` (the proof, `store__DeleteG.lean`) with the caller's
+updates `k8sAuRW` at the members, which meet its laws (`k8sAuRW_laws`).
 -/
 module
 
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.store__Delete
-public import Spec.k8s_io.apiserver.pkg.storage.etcd3.store__prepareKey
-public import Spec.k8s_io.apiserver.pkg.storage.etcd3.store__conditionalDelete
-public import Spec.k8s_io.apimachinery.pkg.conversion.EnforcePtr
-public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Spec.k8s_io.apiserver.pkg.storage.etcd3.store__DeleteG
 
 @[expose] public section
 
 set_option linter.iris.style.nameCheck false
 set_option linter.unusedSectionVars false
-set_option synthInstance.maxSize 4096
-set_option synthInstance.maxHeartbeats 400000
-set_option maxRecDepth 16384
 
 noncomputable section
 
@@ -39,59 +32,11 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : k8s_io.apiserver.pkg.storage.etcd3.Assumptions]
 
 theorem store.Delete.wp_proof
-    (wp_prepareKey : store.prepareKey.spec (GF := GF) (hG := hG))
-    (wp_EnforcePtr : conversion.EnforcePtr.spec (GF := GF) (hG := hG))
-    (wp_condDelete : store.conditionalDelete.spec (GF := GF) (hG := hG)) :
+    (wp_DeleteG : store.DeleteG.spec (GF := GF) (hG := hG)) :
     store.Delete.spec (GF := GF) (hG := hG) := by
   intro _ Obj _ E _ sp c ci cd key out o0 rv0 pp pr cx ca opts validate vf W _ Φu k
-  wp_start as ⟨Hlt, #Hst, %Hpre, #Hctx, #Hce, Hout, #Hpp, Hca, HW, #Hau, #Hval⟩
-  obtain ⟨hk, hkl, hopt⟩ := Hpre
-  ihave Hst' := Hst
-  iunfold isStore at Hst'
-  icases Hst' with ⟨%Hsp, #Fcl, #Fcodec, #Fvi, #Fti, #Fdi, #Fpp, #Frp, #Fgr, #Fmt, #Flt, %Hlt, #Hkc, #Hkcl, #Hcon, -⟩
-  iunfold contractOk at Hcon
-  icases Hcon with ⟨%Hty, -⟩
-  ihave #Pcv : isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apimachinery.pkg.conversion $$ []
-  · iPkgInit
-  ihave #Pft : isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.features $$ []
-  · iPkgInit
-  -- (sweep repairs 1, B5) the default gate's specs, `features`' fact
-  ihave #Hft : (k8s_io.apiserver.pkg.storage.etcd3.featuresInit : IProp GF) $$ []
-  · iapply isPkgInit_access $$ Pft
-  icases Hft with ⟨%g, #Hg, #Hgate⟩
-  iunfold EtcdGrove.k8sfeature.featureGateOk at Hgate
-  icases Hgate with ⟨#Hen, -⟩
-  ihave %Hptr := c.S.objAt_ptr out o0 rv0 $$ Hout
-  obtain ⟨p, hp, rfl⟩ := Hptr
-  (try wp_auto)
-  wp_apply wp_prepareKey sp c.resourcePrefix c.pathPrefix key false $$ [] as %pk %perr %Hpk
-  · iframe #
-  rw [hk] at Hpk
-  obtain ⟨rfl, rfl⟩ := Hpk
-  (try wp_auto)
-  wp_apply wp_EnforcePtr c.S.objTy p $$ [] as %v %eerr %Hen'
-  · iframe #
-    ipureintro; exact hp
-  obtain ⟨rfl, Hv⟩ := Hen'
-  (try wp_auto)
-  try wp_pure
-  (try wp_auto)
-  have hpfx : c.pfx <+: c.pathPrefix ++ k := prepareKeyM_prefix _ _ _ _ _ hk
-  wp_apply Hen as %b -
-  · ipureintro; decide
-  cases b <;>
-  · (try wp_auto)
-    (try rw [hopt])
-    (try wp_auto)
-    wp_apply (wp_condDelete Obj E sp c ci cd (c.pathPrefix ++ k)
-        (interface.mkOk (go.GoType.PointerType c.S.objTy) #p) o0 rv0 v p pp pr cx ca validate vf W
-        Φu hpfx hkl) $$ [$Hlt $Hout $Hca $HW] as %err ⟨Hlt, Hres⟩
-    · iframe #
-      ipureintro; exact Hv
-    (try wp_auto)
-    iapply HΦ
-    iframe Hlt
-    iexact Hres
+  exact wp_DeleteG Obj E sp c ci cd key out o0 rv0 pp pr cx ca opts validate vf W Φu k
+    (fun x => k8sAuRW x c (delStep (c.pathPrefix ++ k) (c.S.preF pr) validate) W Φu) (k8sAuRW_laws c _ _ W Φu)
 
 end proof
 

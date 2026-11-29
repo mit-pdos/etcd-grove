@@ -76,8 +76,7 @@ theorem CheckShared.wp_proof
     · wp_for_post
       iapply HΦ
       ipureintro
-      intro _
-      refine ⟨rfl, ?_⟩
+      refine ⟨by word, by word, fun _ => ⟨rfl, ?_⟩⟩
       rcases Hres with ⟨h, -⟩ | ⟨-, hnL⟩ | ⟨h, -⟩
       · rw [hI] at h; cases h
       · exact hnL
@@ -95,7 +94,7 @@ theorem CheckShared.wp_proof
     wp_for_post
     iapply HΦ
     ipureintro
-    intro h; exact absurd h hI
+    exact ⟨Hm.1, Hm.2, fun h => absurd h hI⟩
 
 end proof
 
