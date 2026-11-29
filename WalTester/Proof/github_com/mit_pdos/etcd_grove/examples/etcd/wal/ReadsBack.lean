@@ -991,6 +991,87 @@ theorem tSim_commitLe {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI 
     obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hA hI
     exact tBody_commitLe hinv hhs (tBody_imgT hD h0 hl hI') hr
 
+/-- The fixed-base fold's start (`walReadAt`'s first state). -/
+def tG0 (I : WalHist) (k : Nat) (s : w64 × w64) : StorContents :=
+  ⟨walLastHS (I.take k), none, entryID.mk s.2 s.1, []⟩
+
+/-- **Lemma A (R3-26's form; R3-22's item 1 corrected)**: where the read's fold succeeds on the records
+before `k`, it stands against the fixed-base fold's start as `walPairSt` (C2's starting relation,
+`walReadFrom_eq`): same hard state, base at most `s.1`, and synced, or the fixed fold empty with a
+`Save` with entries ahead. R3-22's `walLastIdx (I.take k) + 1 ≤ s.1` is false in general (an entry
+truncated by a lower one between `k` and the name bound's witness); this is the true form. -/
+theorem tLemmaA {I : WalHist} {k : Nat} {s : w64 × w64} (hk : k ≤ walOpenPos I s.1)
+    (hmax : ¬ walHasMaxIdx I) {τ : StorContents} {d : Bool}
+    (h0D : walFoldChkD walFresh ((I.take k).filter (walKeep (uint.nat (walLastHS I).Commit'))) false =
+      some (τ, d)) :
+    (tG0 I k s).hs = τ.hs ∧ τ.b ≤ uint.nat s.1 ∧ walPairSt (uint.nat s.1) τ (tG0 I k s)
+      ((I.drop k).filter (walKeep (uint.nat (walLastHS I).Commit'))) d false := by
+  have h0 : walFoldChkFrom walFresh ((I.take k).filter (walKeep (uint.nat (walLastHS I).Commit'))) =
+      some τ := walFoldChkD_from h0D
+  have hhs : walLastHS (I.take k) = τ.hs := by
+    rw [walFoldChkFrom_hs h0, walHsStep_filter, walLastHS_eq]; rfl
+  by_cases hk0 : k = 0
+  · subst hk0
+    simp only [List.take_zero, List.filter_nil, walFoldChkD, Option.some.injEq, Prod.mk.injEq] at h0D
+    obtain ⟨rfl, rfl⟩ := h0D
+    refine ⟨hhs, by simp [walFresh, StorContents.b], Or.inl ?_, rfl, fun _ => rfl⟩
+    simp [tG0, walFresh]
+  have hk' : k ≤ walNameBound I (uint.nat s.1) false := Nat.le_trans hk (Nat.min_le_right _ _)
+  obtain ⟨b0, hkb0, hb0, hidx⟩ := walNameBound_witness (by omega) hk' hmax
+  have hsnap0 : ∀ m al, WalOpG.snap m al ∈ I.take b0 → uint.nat m.Index' + 1 ≤ uint.nat s.1 := by
+    intro m al hm
+    have := walMaxSnap_mem _ 0 m al hm
+    rw [walLastIdx_eq] at hidx
+    omega
+  have htake : I.take b0 = I.take k ++ (I.drop k).take (b0 - k) := by
+    rw [← List.take_add]; congr 1; omega
+  have hsnapk : ∀ m al, WalOpG.snap m al ∈ I.take k → uint.nat m.Index' + 1 ≤ uint.nat s.1 :=
+    fun m al hm => hsnap0 m al (by rw [htake]; exact List.mem_append_left _ hm)
+  have hb0' : τ.b + 1 ≤ uint.nat s.1 := by
+    have := walFoldChkFrom_b_le (B := uint.nat s.1 - 1)
+      (fun m al hm => by have := hsnapk m al (List.mem_filter.1 hm).1; omega)
+      (by simp [walFresh, StorContents.b]) h0
+    have : 1 ≤ uint.nat s.1 := by omega
+    omega
+  refine ⟨hhs, by omega, ?_, rfl, fun hbM => absurd hbM (by omega)⟩
+  by_cases hne : ∃ hs es, WalOpG.save hs es ∈ (I.drop k).take (b0 - k) ∧ es ≠ []
+  · right; right
+    refine ⟨rfl, ?_⟩
+    obtain ⟨hs, es, hmem, hes⟩ := hne
+    have hdrop : I.drop k = (I.drop k).take (b0 - k) ++ I.drop b0 := by
+      conv => lhs; rw [← List.take_append_drop (b0 - k) (I.drop k)]
+      rw [List.drop_drop]; congr 2; omega
+    have hmemF : WalOpG.save hs es ∈ ((I.drop k).take (b0 - k)).filter
+        (walKeep (uint.nat (walLastHS I).Commit')) := List.mem_filter.2 ⟨hmem, rfl⟩
+    obtain ⟨A, B, hAB⟩ := List.append_of_mem hmemF
+    refine ⟨A, hs, es, B ++ (I.drop b0).filter (walKeep (uint.nat (walLastHS I).Commit')), ?_, hes, ?_⟩
+    · rw [hdrop, List.filter_append, hAB]; simp
+    · intro m al hm
+      have hmX : WalOpG.snap m al ∈ (I.drop k).take (b0 - k) := by
+        have : WalOpG.snap m al ∈ ((I.drop k).take (b0 - k)).filter
+            (walKeep (uint.nat (walLastHS I).Commit')) := by rw [hAB]; exact List.mem_append_left _ hm
+        exact (List.mem_filter.1 this).1
+      have := hsnap0 m al (by rw [htake]; exact List.mem_append_right _ hmX)
+      omega
+  · left
+    have hnoNE : ∀ hs es, WalOpG.save hs es ∈ (I.drop k).take (b0 - k) → es = [] := by
+      intro hs es hm
+      exact Classical.byContradiction fun hes => hne ⟨hs, es, hm, hes⟩
+    have hidxk : walLastIdx (I.take k) + 1 ≤ uint.nat s.1 := by
+      rw [htake, walLastIdx_eq, List.foldl_append, List.foldl_append,
+        walLastEnt_noNE _ _ hnoNE] at hidx
+      rw [walLastIdx_eq]
+      have := walMaxSnap_ge ((I.drop k).take (b0 - k)) ((I.take k).foldl walMaxSnapF 0)
+      omega
+    have hlast := (walFoldChkFrom_last (x := 0) (y := 0)
+      (by simp [walFresh, StorContents.b]) (by simp [walFresh, StorContents.last, StorContents.b]) h0).2
+    have hle := walLastIdx_filter_le (uint.nat (walLastHS I).Commit') (I.take k)
+    rw [← walLastIdx_eq] at hlast
+    show [] = τ.ents.drop (uint.nat s.1 - τ.b)
+    symm; apply List.drop_eq_nil_of_le
+    simp only [StorContents.last] at hlast
+    omega
+
 /-- **N2 (R3-21): an image at the mark `ReadAll` succeeds on has a read.** Open: where the read's fold
 fails, so does every `walReadAt` (the flagged generalization of the old `readAll_bad`; packet "R3-21"). -/
 theorem tSim_readOk {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
