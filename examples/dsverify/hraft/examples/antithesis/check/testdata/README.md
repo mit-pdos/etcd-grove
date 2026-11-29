@@ -22,8 +22,8 @@ state graph's maximum outdegree, its last requested event, its error, every Trac
 `self-mutate.py [--no-targeted]` flips one guard of the transcription at a time and reruns the
 test (needs only `go`).
 
-The streams and the tools that made them are antithesishq/hashicorp-raft-formalized's (Apache
-License 2.0, `third_party/hashicorp-raft-formalized/`).
+The streams and the tools that made them are antithesishq/hashicorp-raft-formalized's (Mozilla
+Public License 2.0, `third_party/hashicorp-raft-formalized/LICENSE`).
 
 ## Results (2026-11-29)
 

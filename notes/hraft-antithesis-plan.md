@@ -65,4 +65,41 @@ lands.
 
 ## H0 (2026-11-29)
 
-(Filled in below as H0 lands.)
+Go only, on the fork **without** the held patches; no Goose translation yet (deferred to H1: the packages
+are not in `etc/dsv/hraft.py`'s list, so `etc/goose.py --check` is unchanged).
+
+- **Vendored** `third_party/hashicorp-raft-formalized/` (README: sha256 of every file and of their 7
+  recorded streams).
+- **Checker** `examples/dsverify/hraft/examples/antithesis/check/` (Go transcription of M + B with TLC's
+  semantics; `ndjson/`, `cmd/hcheck`; etcd's Goose subset outside `verdict.go`, `cmd/`). Differential test
+  `diff_test.go` (no Java; fixtures in `check/testdata/`, README there): **556 of 556 agree with TLC** (7
+  recorded traces all ACCEPTED with their notes; their 31 `mutate.py` cases; 500 perturbations; 18
+  targeted streams), on kind, event, violated names, distinct-state count and notes. B is
+  deterministic (maximum outdegree 1 on every fixture). Self-mutation: 41 of 58 guard flips killed; of
+  the 17 survivors 10 argued equivalent, 7 on snapshot-install paths no faulty stream reaches (targeted
+  install streams: follow-up for H1).
+- **A finding in their binding** (not ours, not raft's): a repeated `snap.store take` (no step, B 540-543)
+  with a moved commit and nothing pending makes `CommitRec` read `pending[n][1]` of `<<>>` (B 666); TLC
+  stops with an evaluation error (targeted stream `repeat-take-after-restart`). Whether real raft can
+  produce it is unchecked; none of our 200 streams does.
+- **Harness** `antithesis/{tracer,collector,machine}/`, `server.go`, `orch.go`, `deployment.go`, runner
+  `examples/dsverify/hraftantithesis/` (`ANT_RUN=1`): the design's Option B as processes in network
+  namespaces (`examples/lib/robust`), crash-kill only, network faults from the start, collector outside
+  the faults. Reported node names `raftN` for kit server N (the cfgs' `Server` sets). Differences from the
+  design: (i) the store wrappers cannot "never block" before `attach`: `NewRaft` writes (`CurrentTerm`
+  written back, a recovery `DeleteRange`) and starts goroutines before the observer is registered, so
+  before attach only those two writes pass and every other write waits; (ii) timings are slower than
+  the kit's (300 ms heartbeat/election, 50 ms commit timeout) to keep streams within TLC's reach;
+  (iii) the configure handshake is gone (n0 = n fixed); (iv) heartbeats reach the consumer by the kit's
+  transport already when no handler is set, so the wrapper's `SetHeartbeatHandler` does nothing.
+- **Runs:** 160 runs with the stub checker (3/5 servers, pre-vote on/off, 40 per cfg; 5,275 kills, 976
+  partitions, 467 link faults; 2.29M events): 159 passed porcupine, 1 hit its deadline (a liveness stall
+  after 828 kills; still committing). Then 40 runs with the Go checker live in the collector (874 kills,
+  164 partitions, 81 link faults, 646k events, 14k snapshot stores of which 546 installs): all passed.
+  **TLC accepts all 200 streams**, and on the 160 Go's `hcheck` printed the identical verdict line
+  (`check/testdata/verdicts-harness.txt`). So no false rejection of our raft by B, including the
+  commit-index regression and R4 (f), which the binding tolerates.
+- **Not done in H0:** the negative controls per fix (the harness over the fork with a fix reverted,
+  design §5.2 item 5) and the Lean-side diff (H1); the generation filter never fired in a run (0 stale, 0
+  duplicate reports: a killed process's unacked report never arrives), so it is covered only by
+  `collector_test.go`.
