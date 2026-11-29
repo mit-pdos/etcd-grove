@@ -477,6 +477,25 @@ theorem readyImgs_shape (M : StorFile) (so : Option SnapshotM) (ch : Bool) (h : 
           · cases h1
     · simp at h1; subst h1; exact ⟨Hsa, Or.inr rfl⟩
 
+/-- **The images of a `Ready` with a snapshot, planned** from the batch's first write point (always
+written). -/
+theorem plan_snap (st st' : NodeDriverState) (M : StorFile) (sv : SnapshotM) (ch : Bool) (h : HardStateM)
+    (k : Nat) (es : List EntryM) (split : Bool) (Is : List StorFile)
+    (HR : ReadyImgs M (some sv) ch h k es true split Is)
+    (hA : KdFileOk (saveAfter M (some sv) ch h k es) ∧
+      StorageHolds st'.durable (kdContents (some (saveAfter M (some sv) ch h k es))))
+    (Hsp : split = true → ∀ cs, ChunkCuts es.length cs →
+      PlanFrom st st' (.at WritePt.init)
+        (splitPre M (some sv) ch (saveAfter M (some sv) ch h k es) k es cs ++
+          [saveAfter M (some sv) ch h k es])) :
+    PlanFrom st st' (.at WritePt.init) Is := by
+  unfold ReadyImgs at HR
+  simp only [↓reduceIte] at HR
+  obtain ⟨cs, Hcs, rfl⟩ := HR
+  cases split
+  · exact plan_live st st' _ _ hA.1 hA.2
+  · simp only [↓reduceIte]; exact Hsp rfl cs Hcs
+
 end pure
 
 end kvraft
