@@ -1,0 +1,127 @@
+/- Lean-first (no Rocq counterpart).
+
+# `k8s/dist`: the dispatch's shares (K12 step S4, `notes/k8s-dist-k12-scope.md` §3.2)
+
+What the machines' entry points (`Orchestrator`, `MainDeployment`, `MainReady`, `NodeDeployment`,
+`NodeMain`) hand to the workloads' code:
+
+- `wlPureK w`: the workload's bounds, as `WellFormed` gives them (`Workload.StoreOk`/`CompactorOk` by kind).
+- `orchMachinePureK`: the orchestrator machine's pure facts (`RunStore.spec`'s: a watch environment, the
+  thread and receipt bounds, `EtcdError` an `errors.As` target), which its boot discharges.
+- `clusterShare Γ epsL`: the cluster seen at the members' endpoints `epsL`, at an auth-off view `Γ`, with a
+  persistent read update (`kvReadAu`, `kv.Get.spec`'s), for `AwaitCluster`'s read.
+- `storeOrchShare Γ epsL addrsL`: **the store orchestrator's share, `RunStore.spec`'s precondition** (its
+  resources and the premises the dispatch does not discharge), at some store configuration, seed posts and
+  mask: K10's start must give it (the API servers' contract `storeDoOk`, the revision law).
+- The compactor orchestrator's share and the client machines' shares are **parameters** (`cO`, `sN`, `cN`):
+  they are K10's and K11's protocol shapes (the S1 start design), not designed yet. `RunCompactor.spec`,
+  `StoreNode.spec` and `CompactorNode.spec` are drafts over the same parameters.
+- `wlShareK cO w epsL addrsL`: a workload orchestrator's (the cluster, then its kind's arm); `orchShareK cO d j`
+  workload `j`'s of the deployment `d`; `nodeArmK sN cN w c addrsL epsL` client machine `c`'s of `w`;
+  `nodeShareK sN cN d n` the deployment's `n`-th client machine's (`Deployment.nodeOf`, Go's `Node`).
+-/
+module
+
+public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.dist.RunStore
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.DeploymentDefs
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace k8s_dist
+
+open Iris Iris.BI Net k8s client etcd_dist k8s_etcd3
+open github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 (Input Output)
+
+section pure
+variable [GooseExts]
+
+/-- **The workload's bounds** (`WellFormed`'s, by kind). -/
+def wlPureK (w : Workload) : Prop :=
+  (w.kind = storeKind → w.StoreOk) ∧ (w.kind = compactorKind → w.CompactorOk)
+
+/-- The members' client endpoints of a deployment (etcd-dist's `Deployment.Endpoints`). -/
+def Deployment.eps (d : Deployment) : List GoString := d.cluster.members.map etcd_dist.Member.client
+
+/-- **Go's `d.Node(n)`** (`deploy.go`): the `n`-th client machine's workload index and index in it. -/
+def Deployment.nodeOf (d : Deployment) (n : w64) : Option (w64 × w64) :=
+  if sint.Z n < 0 then none
+  else if sint.Z n < sint.Z (distNodeCount d.storeW.val) then some (W64 0, n)
+  else if sint.Z (n - distNodeCount d.storeW.val) < sint.Z (distNodeCount d.compW.val) then
+    some (W64 1, n - distNodeCount d.storeW.val)
+  else none
+
+end pure
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [reg : EtcdGrove.k8s.CompactorRegistry]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
+variable [π : NetProtoGS]
+
+/-- **The orchestrator machine's pure facts** (see the file header). -/
+abbrev orchMachinePureK : Prop :=
+  Nonempty (WEnv GF) ∧ threadBound GF ≤ 2 ^ 30 ∧ receiptBound GF ≤ 2 ^ 63 ∧
+    errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty
+
+/-- **The cluster at the endpoints `epsL`** (see the file header). -/
+def clusterShare (Γ : DistView) (epsL : List GoString) : IProp GF :=
+  iprop(⌜Γ.auth = false⌝ ∗ membersAt (Gg := hG.goose_globalGS) epsL Γ ∗
+    kvReadAu (Gg := hG.goose_globalGS) Γ.kv (fun _ => iprop(True)))
+
+/-- **The store orchestrator's share**: `RunStore.spec`'s precondition at `Γ` (see the file header). -/
+def storeOrchShare (Γ : DistView) (epsL addrsL : List GoString) : IProp GF :=
+  iprop(∃ (c : StoreCfg GF DObj) (Q : GoString → KVState → IProp GF) (E : CoPset),
+    ⌜(↑lintest.lintestN : CoPset) ⊆ ⊤ \ E⌝ ∗
+    ([∗list] a ∈ addrsL, ∃ P Q, addrProto (Gg := hG.goose_globalGS) a P Q) ∗
+    ([∗list] k ∈ [kA, kB], AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+      <{ etcdKV Γ.kv (kvOpStep (seedOp k) σ) ∗ ⌜kvRoom σ⌝, COMM Q k σ }>) ∗
+    (∀ (r1 r2 : w64) (σ1 σ2 : KVState), Q kA σ1 -∗ Q kB σ2 -∗
+      ⌜uint.nat r1 = σ1.rev + 1 ∧ uint.nat r2 = σ2.rev + 1 ∧ 1 < uint.nat r1 ∧ uint.nat r1 < uint.nat r2⌝ ={⊤}=∗
+      ⌜uint.nat r2 < storeRevBound⌝ ∗ ∃ libState : linkv.PSet HSt Input → IProp GF,
+        libState (pMF (seedSharedL r1 r2) decOp).init ∗
+        {{ True }} (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreCodec)) (Val #()))
+        {{ (cd : github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec), RET #cd;
+            storeDoOk c (seedSharedL r1 r2) libState E addrsL cd }}))
+
+/-- **A workload orchestrator's share** (see the file header); `cO` is the compactor's (K11's). -/
+def wlShareK (cO : List GoString → IProp GF) (w : Workload) (epsL addrsL : List GoString) : IProp GF :=
+  iprop(∃ Γ, clusterShare Γ epsL ∗
+    (if w.kind = storeKind then storeOrchShare Γ epsL addrsL
+     else if w.kind = compactorKind then cO addrsL else True))
+
+/-- **Workload `j`'s orchestrator share** of the deployment `d` (Go's `d.Workload(j)`). -/
+def orchShareK (cO : List GoString → IProp GF) (d : Deployment) (j : w64) : IProp GF :=
+  if j = W64 0 then wlShareK cO d.storeW d.eps d.storeAddrs
+  else if j = W64 1 then wlShareK cO d.compW d.eps d.compAddrs else iprop(True)
+
+/-- **Client machine `c` of `w`'s share**: the store's API server machine's `sN` (K10's), the compactor's
+machine's `cN` (K11's). -/
+def nodeArmK (sN : Workload → w64 → List GoString → List GoString → IProp GF)
+    (cN : w64 → List GoString → List GoString → IProp GF)
+    (w : Workload) (c : w64) (addrsL epsL : List GoString) : IProp GF :=
+  if w.kind = storeKind then sN w c addrsL epsL
+  else if w.kind = compactorKind then cN c addrsL epsL else iprop(True)
+
+/-- **The deployment's `n`-th client machine's share** (`Deployment.nodeOf`). -/
+def nodeShareK (sN : Workload → w64 → List GoString → List GoString → IProp GF)
+    (cN : w64 → List GoString → List GoString → IProp GF) (d : Deployment) (n : w64) : IProp GF :=
+  match d.nodeOf n with
+  | some (j, c) =>
+    if j = W64 0 then nodeArmK sN cN d.storeW c d.storeAddrs d.eps
+    else nodeArmK sN cN d.compW c d.compAddrs d.eps
+  | none => iprop(True)
+
+end defs
+
+end k8s_dist
+end EtcdGrove
+end Perennial
