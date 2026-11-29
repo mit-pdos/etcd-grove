@@ -257,6 +257,7 @@ theorem bootstrapBackend.wp_proof
     iexact Hcreate
   (try wp_auto)
   iunfold backend.newPostK at Hnew
+  iunfold backend.newPostKM at Hnew
   icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
   iunfold snapOpenK at HnK
   icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
@@ -381,6 +382,7 @@ theorem bootstrapBackend.wp_proof
   isplitl [HnV HnH HnRB HnRd HnDl HnFk HnSr HnTok HwbL HoAB]
   · iunfold bootBackendNew
     iunfold backend.newPostK
+    iunfold backend.newPostKM
     -- `rw`, not `simp only`: `bootKB_P_eq` is `rfl`, so `simp` would rewrite without a proof and
     -- leave the kernel a definitional check under `[∗list] _ ∈ List.replicate rdSlotsN ()`, which it
     -- did by unfolding the `2 ^ 30`-element list (2026-11-24: a timeout, then 175 GB at no bound)

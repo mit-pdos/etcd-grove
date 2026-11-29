@@ -163,19 +163,6 @@ def hooksAt (b : Loc) (h : GoInterface) : IProp GF := iprop(bF go!"hooks" b ↦�
 instance hooksAt_persistent (b : Loc) (h : GoInterface) : Persistent (hooksAt (GF := GF) b h) := by
   unfold hooksAt; infer_instance
 
-/-- **What the constructor gives, the fresh backend's payment rights traded** (D22 receiver epochs,
-S8a, 2026-10-24): `newPost` with the creator's batch-lock step having taken `bFresh γ` (every
-write-back token and the clients' whole open token) and given `K γ` in its place. A creator that
-keeps them takes `K := bFresh` (`newPost_of_K`); `applySnapshot` deposits them with the apply
-protocol until the new backend becomes current, so that no hook can run on it before
-(`hook_fresh_false`). -/
-def newPostK (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
-    IProp GF :=
-  iprop(isBackend γ P (W γ) (Pk γ) b ∗ isStopChans γ P (W γ) (Pk γ) b ∗ K γ ∗
-    bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
-    rbOwn γ (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
-    dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True))
-
 /-- (G1 (β)) **`newPostK` at the backend's mode tag `t`**: its stop channels at `t` (`isStopChansM`). The
 plain constructor's `newPostK` is the tag `none`'s (`newPostK_eq`); the crash-mode one's is `some i0`. -/
 def newPostKM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
@@ -184,6 +171,18 @@ def newPostKM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Lo
     bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
     rbOwn γ (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
     dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True))
+
+/-- **What the constructor gives, the fresh backend's payment rights traded** (D22 receiver epochs,
+S8a, 2026-10-24): `newPost` with the creator's batch-lock step having taken `bFresh γ` (every
+write-back token and the clients' whole open token) and given `K γ` in its place. A creator that
+keeps them takes `K := bFresh` (`newPost_of_K`); `applySnapshot` deposits them with the apply
+protocol until the new backend becomes current, so that no hook can run on it before
+(`hook_fresh_false`).
+(The bounds gate, 2026-11-29: it is `newPostKM` at the tag `none`, `isStopChansM … none` being
+`isStopChans`, so the body and its stock of `rdSlotsN` reader slots are written once.) -/
+def newPostK (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
+    IProp GF :=
+  newPostKM γ P W Pk K b D none
 
 theorem newPostK_eq (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
     newPostK (GF := GF) γ P W Pk K b D = newPostKM γ P W Pk K b D none := rfl
@@ -212,7 +211,7 @@ def newOutM (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (Qc : IProp
 /-- The constructor's post with the payment rights kept is `newPost`. -/
 theorem newPost_of_K (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (b : Loc) (D : Data) :
     newPostK (GF := GF) γ P W Pk bFresh b D ⊢ newPost γ P W Pk b D := by
-  unfold newPostK bFresh
+  unfold newPostK newPostKM bFresh
   iintro ⟨Hb, Hs, ⟨Ht, Ho⟩, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, -⟩
   unfold newPost
   iframe Hb Hs Ho Hv Hh Ht Hr Hrd Hdl Hfk Hsr

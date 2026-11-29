@@ -228,6 +228,7 @@ theorem bootstrap.wp_proof
     wp_auto
     iunfold bootBackendNew at Hnew
     iunfold backend.newPostK at Hnew
+    iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
@@ -269,6 +270,7 @@ theorem bootstrap.wp_proof
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
     iunfold backend.newPostK at Hnew
+    iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
