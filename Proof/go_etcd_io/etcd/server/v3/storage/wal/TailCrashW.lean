@@ -11,8 +11,8 @@ resize's zero, the stream's byte stamped by a write). Here the decoding over suc
 
 * `TailShape`: what the decoding needs of the candidates (in place of `TailCands`' exact form): below
   `so` the durable intended byte; from `so` on, each candidate the intended byte or (past `max so z0`)
-  a zero, those stamped 0 the byte under the stream, one stamped 0 below `z0`, those of a write (a
-  positive stamp no resize's) the intended byte. `TailCands.shape` (exact tails), `tailShape_win`
+  a zero, those stamped 0 the byte under the stream, one stamped 0 below `z0`, those positive-stamped
+  the intended byte (a resize's zero only where the intended byte is zero). `TailCands.shape` (exact tails), `tailShape_win`
   (from `ByteOk` below `wr` and `WinShape` from `wr` on).
 * `TailShape.vals`/`TailShape.asOf`: the image's values and W1 (`AsOfW`, the resize amendment's: a
   frame as of a change is as of a write) as `tail_decodeV` reads them.
@@ -43,7 +43,7 @@ structure TailShape (X : Nat → w8) (so z0 : Nat) (rz : List Nat) (cs : Nat →
   val : ∀ b (q : w8 × Nat), so ≤ b → q ∈ cs b → q.1 = X b ∨ (max so z0 ≤ b ∧ q.1 = 0)
   zero : ∀ b (q : w8 × Nat), so ≤ b → q ∈ cs b → q.2 = 0 → q.1 = if b < z0 then X b else 0
   head : ∀ b, so ≤ b → b < z0 → ∃ q ∈ cs b, q.2 = 0
-  pos : ∀ b (q : w8 × Nat), so ≤ b → q ∈ cs b → 0 < q.2 → q.2 ∉ rz → q.1 = X b
+  pos : ∀ b (q : w8 × Nat), so ≤ b → q ∈ cs b → 0 < q.2 → q.1 = X b
 
 variable {X : Nat → w8} {so z0 : Nat} {rz : List Nat} {cs : Nat → Cands}
 
@@ -93,13 +93,13 @@ theorem TailShape.asOf (h : TailShape X so z0 rz cs) {img : List w8} {o len : Na
         · rw [if_neg (by omega)]
   · right
     intro b h1 h2
-    obtain ⟨p, hp, hv, hp0, hpr⟩ := ha b h1 h2
+    obtain ⟨p, hp, hv, hp0, -⟩ := ha b h1 h2
     obtain ⟨hpm, -⟩ := latestAt_mem hp
     dsimp only at hv
     rw [hv]
     by_cases hbs : b < so
     · rw [h.synced b hbs, List.mem_singleton] at hpm; subst hpm; simp at hp0
-    · exact h.pos b p (by omega) hpm hp0 hpr
+    · exact h.pos b p (by omega) hpm hp0
 
 /-- An exact tail's candidates (`TailCands`) have the shape, for any resizes known. -/
 theorem TailCands.shape {Y : Nat → w8} (h : TailCands X Y cs so z0) (rz : List Nat) :
@@ -118,7 +118,7 @@ theorem TailCands.shape {Y : Nat → w8} (h : TailCands X Y cs so z0) (rz : List
   head := fun b hb _ => by
     obtain ⟨ex, he, -⟩ := h.unsynced b hb
     exact ⟨_, by rw [he]; exact List.mem_cons_self .., rfl⟩
-  pos := fun b q hb hq hq0 _ => by
+  pos := fun b q hb hq hq0 => by
     obtain ⟨ex, he, hex⟩ := h.unsynced b hb
     rw [he] at hq
     rcases List.mem_cons.1 hq with rfl | hq
@@ -157,7 +157,7 @@ theorem tailShape_win {S old : List w8} {wr : Nat} (hso : so ≤ wr) (hz0 : z0 �
     obtain ⟨ex, he, hex, -⟩ := hy
     exact ⟨ex, by rw [hc, he], hex⟩
   refine ⟨fun b hb => ?_, fun b q hb hq => ?_, fun b q hb hq hq0 => ?_, fun b hb hbz => ?_,
-    fun b q hb hq hq0 hqr => ?_⟩
+    fun b q hb hq hq0 => ?_⟩
   · obtain ⟨y, a, w, hc, hy⟩ := hlow b (by omega)
     rw [show decide (b < so) = true by simp; omega] at hy
     simp only [ByteOk, ite_true] at hy
@@ -194,9 +194,9 @@ theorem tailShape_win {S old : List w8} {wr : Nat} (hso : so ≤ wr) (hz0 : z0 �
       rcases List.mem_cons.1 hq with rfl | hq
       · simp at hq0
       · exact (hex q hq).1
-    · rcases hhi b q (by omega) hq with rfl | ⟨-, h1, -⟩ | ⟨-, h1, -⟩
+    · rcases hhi b q (by omega) hq with rfl | ⟨h1, -, h2⟩ | ⟨-, h1, -⟩
       · simp at hq0
-      · exact absurd h1 hqr
+      · exact h1.trans h2.symm
       · exact h1
 
 end shape
