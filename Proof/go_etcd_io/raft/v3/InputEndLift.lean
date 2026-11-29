@@ -742,8 +742,6 @@ theorem ie_toPState_proposed (id : w64) (s : NState) (ents : List EntryM) :
 
 theorem ie_handle_prop {c : CfgM} {id : w64} {t : NState} {m : MessageM} {ents : List EntryM}
     {ctx : List w8} {s' : NState} (hsc : FnScope c id t) (hty : m.Type' = MsgProp)
-    -- (2026-11-28, #44) a local proposal (unset or the node's `From`), which a forward stamps `id`
-    (hfr : m.From' = W64 0 ∨ m.From' = id)
     (hns : NoSnapSent (toPState t) (toPState s')) (H : StepFnEnd c id t m ents ctx s') :
     ProposeEnd c id (toPState t) (absMsg .propose m ents ctx) (toPState s') := by
   obtain ⟨hf, hc, hl⟩ := H
@@ -765,9 +763,7 @@ theorem ie_handle_prop {c : CfgM} {id : w64} {t : NState} {m : MessageM} {ents :
     · rw [if_neg (show ¬ t.lead = 0#64 from hl0)] at hres
       obtain ⟨-, hs⟩ := hres
       rw [if_pos ⟨hpr, by rw [hlead]; exact hl0⟩, hs, toPState_sendMsgs, hlead]
-      have hsrc : (if m.From' = W64 0 then id else m.From') = id := by
-        rcases hfr with h | h <;> simp [h]
-      simp only [propForward, hsrc]
+      simp only [propForward]
       try rfl
   | candidate =>
     obtain ⟨scfg, sv, d, c', hres⟩ := hc (.inl hr)
@@ -1519,28 +1515,28 @@ theorem cqEnd_of_stepEnd {c : CfgM} {id : w64} {m : MessageM} {ents : List Entry
       rw [toPState_prvals_nl _ _ (by simp [becomeFollower]), toPState_becomeFollower]
       rfl
 
-/-- **`MsgProp`** (term `0`: `RawNode.Propose`'s, or a forwarded one; (2026-11-28, #44) from no sender
-or the node itself, as `ProposeEnd`'s forward says), as `ProposeEnd`. (antithesis
+/-- **`MsgProp`** (term `0`: `RawNode.Propose`'s, or a forwarded one; any sender: a forward keeps
+it, `ProposeEnd`'s forward arm), as `ProposeEnd`. (antithesis
 parity B1, step C3) At the step function's scope `FnScope` (`LiftScope.fn`, `LiftScopeK.fn`): a
 pre-candidate drops it. -/
 theorem proposeEnd_of_stepEnd {c : CfgM} {id : w64} {m : MessageM} {ents : List EntryM}
     {ctx : List w8} {s s' : NState} (hsc : FnScope c id s) (hty : m.Type' = MsgProp)
-    (h0 : m.Term' = W64 0) (hfr : m.From' = W64 0 ∨ m.From' = id)
+    (h0 : m.Term' = W64 0)
     (hns : NoSnapSent (toPState s) (toPState s'))
     (h : StepEnd c id m ents ctx s s') :
     ProposeEnd c id (toPState s) (absMsg .propose m ents ctx) (toPState s') :=
-  ie_handle_prop hsc hty hfr hns
+  ie_handle_prop hsc hty hns
     (ie_fn_local (by unfold StepEndTy; ie_tyclose hty) (by rw [hty]; ie_tyclose MsgHup)
       (by rw [hty]; ie_tyclose MsgVote) h0 h)
 
 /-- **`MsgProp`** as a received message (`RecvEnd`'s local arm). -/
 theorem recvEnd_of_stepEnd_prop {c : CfgM} {id : w64} {m : MessageM} {ents : List EntryM}
     {ctx : List w8} {s s' : NState} (hsc : FnScope c id s) (hty : m.Type' = MsgProp)
-    (h0 : m.Term' = W64 0) (hfr : m.From' = W64 0 ∨ m.From' = id)
+    (h0 : m.Term' = W64 0)
     (hns : NoSnapSent (toPState s) (toPState s'))
     (h : StepEnd c id m ents ctx s s') :
     RecvEnd k c id (toPState s) (absMsg .propose m ents ctx) (toPState s') :=
-  Or.inl ⟨h0, proposeEnd_of_stepEnd hsc hty h0 hfr hns h⟩
+  Or.inl ⟨h0, proposeEnd_of_stepEnd hsc hty h0 hns h⟩
 
 /-- **A tick's `MsgHup`** (`tickElection`): nothing, or a campaign at the next term (pre-vote
 off), or a pre-campaign (pre-vote on); the node's flag `k.prevote` the state's. -/

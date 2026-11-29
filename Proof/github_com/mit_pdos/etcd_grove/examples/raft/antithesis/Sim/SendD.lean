@@ -179,7 +179,7 @@ theorem sendD_step {R : RunCfg} {dec : CCDec} {S1 : State} {net : List Msg} {G :
     obtain ⟨h1, h2⟩ := hcase
     have hterm : S1.currentTerm[n.val]! = uint.Z q.term := by rw [hct, h2]
     exact ⟨_, _, send_hbresp_eq n q _ hc hsrv hne' hty h1 (by omega),
-      SendOk.plain hsh hb (hlcm := fun h _ _ => h.elim (fun h => nomatch hty.symm.trans h) (fun h => nomatch hty.symm.trans h)) (hhb := fun h => nomatch hty.symm.trans h) (.inr (.inr (.inr (.inr (.inr (.inl hty)))))) ⟨h1, by omega⟩ ⟨j, hj⟩
+      SendOk.plain hsh hb (hlcm := fun h _ _ => h.elim (fun h => nomatch hty.symm.trans h) (fun h => nomatch hty.symm.trans h)) (hhb := fun h => nomatch hty.symm.trans h) (.inr (.inr (.inr (.inr (.inr hty))))) ⟨h1, by omega⟩ ⟨j, hj⟩
         (fun h => h.elim (fun h => nomatch hty.symm.trans h) (fun h => nomatch hty.symm.trans h))
         (fun h => nomatch hty.symm.trans h)
         (fun h => nomatch hty.symm.trans h.1) (fun h => nomatch hty.symm.trans h.1)⟩
@@ -187,11 +187,7 @@ theorem sendD_step {R : RunCfg} {dec : CCDec} {S1 : State} {net : List Msg} {G :
     obtain ⟨h1, h2⟩ := hcase
     have h0 : 0 ≤ uint.Z v.ps.term := by word
     have hz : uint.Z q.term = 0 := by rw [h2]; rfl
-    exact ⟨_, _, send_prop_eq n q _ hc hsrv hne' hty,
-      SendOk.plain hsh hb (hlcm := fun h _ _ => h.elim (fun h => nomatch hty.symm.trans h) (fun h => nomatch hty.symm.trans h)) (hhb := fun h => nomatch hty.symm.trans h) (.inr (.inr (.inr (.inr (.inr (.inr hty)))))) ⟨h1, by omega⟩ ⟨j, hj⟩
-        (fun h => h.elim (fun h => nomatch hty.symm.trans h) (fun h => nomatch hty.symm.trans h))
-        (fun h => nomatch hty.symm.trans h)
-        (fun h => nomatch hty.symm.trans h.1) (fun h => nomatch hty.symm.trans h.1)⟩
+    exact ⟨_, _, send_prop_eq n q _ hc hsrv hne' hty, SendOk.prop hsh hb hty h2 h1 ⟨j, hj⟩⟩
   case appResp =>
     obtain ⟨h1, hby, hcase⟩ := hcase
     have hreq : (q.ty = .app ∨ q.ty = .heartbeat) →
@@ -363,8 +359,9 @@ structure SendOkD (R : RunCfg) (S : State) (n : Fin R.N) (q : Msg) (M : List Fac
   ty : q.ty = .vote ∨ q.ty = .voteResp ∨ q.ty = .app ∨ q.ty = .appResp ∨ q.ty = .heartbeat ∨
     q.ty = .heartbeatResp ∨ q.ty = .propose ∨ q.ty = .preVote ∨ q.ty = .preVoteResp ∨
     q.ty = .readIndex ∨ q.ty = .readIndexResp
-  src : q.ty ≠ .readIndex → q.src = nodeId n ∧ (PreTermKeep q ∨ uint.Z q.term ≤ S.currentTerm[n.val]!)
-  fwd : q.ty = .readIndex → q.term = W64 0 ∧ ∃ i : Fin R.N, q.src = nodeId i
+  src : q.ty ≠ .readIndex → q.ty ≠ .propose → q.src = nodeId n ∧
+    (PreTermKeep q ∨ uint.Z q.term ≤ S.currentTerm[n.val]!)
+  fwd : (q.ty = .readIndex ∨ q.ty = .propose) → q.term = W64 0 ∧ ∃ i : Fin R.N, q.src = nodeId i
   pvo : PreVoterOk R q
   dst : ∃ j : Fin R.N, q.dst = nodeId j
   req : (q.ty = .app ∨ q.ty = .heartbeat) → (toAppendFact (msgOf q q.dst) >>= S.sendable) = .ok true
@@ -597,16 +594,16 @@ theorem SendOkD.netOkD {R : RunCfg} {dec : CCDec} {S : State} {V : Fin R.N → N
         rw [(hno i).1.1]; word
       refine ⟨by rcases hok.ty with h | h | h | h | h | h | h | h | h | h | h <;> simp [h], ?_, j, hj,
         fun _ => ⟨hok.req, hok.vote, hok.grant, fun ht i hi => ?_⟩⟩
-      · by_cases hri : m.ty = .readIndex
+      · by_cases hri : m.ty = .readIndex ∨ m.ty = .propose
         · obtain ⟨h0, i, hi⟩ := hok.fwd hri
           have hz0 : uint.Z m.term = 0 := by rw [h0]; rfl
           refine ⟨i, hi, .inr ⟨n, ?_⟩, fun _ => .inr ?_⟩
           · rw [effTerm_sendS_self hn, hz0]; exact hz n
           · change uint.Z m.term ≤ S.currentTerm[i.val]!
             rw [hz0]; exact hz i
-        · obtain ⟨hs1, hs2⟩ := hok.src hri
+        · obtain ⟨hs1, hs2⟩ := hok.src (fun h => hri (.inl h)) (fun h => hri (.inr h))
           exact ⟨n, hs1, hs2.imp id (fun h => ⟨n, by rw [effTerm_sendS_self hn]; exact h⟩), fun _ => hs2⟩
-      · have hin : i = n := nodeId_inj (hi.symm.trans (hok.src (by rw [ht.1]; decide)).1)
+      · have hin : i = n := nodeId_inj (hi.symm.trans (hok.src (by rw [ht.1]; decide) (by rw [ht.1]; decide)).1)
         subst hin
         obtain ⟨a, ha, h1, h2, h3, h4, h5⟩ := hok.ack ht
         exact ⟨a, ha, h1, by rw [h2, hi], h3, h4, h5, AckOut.sendS hn (fun h => absurd rfl h)⟩
@@ -643,7 +640,8 @@ theorem SendOkD.netOkD {R : RunCfg} {dec : CCDec} {S : State} {V : Fin R.N → N
     · exact hnet.2.2.2.1 m hm hty i hsrc hro hct
     · rw [List.mem_singleton] at hm
       subst hm
-      have hi : i = n := nodeId_inj (hsrc.symm.trans (hok.src (by rcases hty with h | h <;> rw [h] <;> decide)).1)
+      have hi : i = n := nodeId_inj (hsrc.symm.trans (hok.src (by rcases hty with h | h <;> rw [h] <;> decide)
+        (by rcases hty with h | h <;> rw [h] <;> decide)).1)
       subst hi
       exact hok.lcm hty hro hct
   · rcases List.mem_append.mp hm with hm | hm
@@ -660,13 +658,13 @@ theorem SendOkD.netOkD {R : RunCfg} {dec : CCDec} {S : State} {V : Fin R.N → N
     · exact hnet.2.2.2.2.2.2.2 m hm i u hsrc hu' hmu
     · rw [List.mem_singleton] at hm
       subst hm
-      by_cases hri : m.ty = .readIndex
+      by_cases hri : m.ty = .readIndex ∨ m.ty = .propose
       · right
         obtain ⟨h0, -⟩ := hok.fwd hri
         have hz0 : uint.Z m.term = 0 := by rw [h0]; rfl
         obtain ⟨-, ⟨d, -, hpt, -⟩⟩ := (hno i).2.2.2.1.2 u hu'
         rw [hz0, hpt]; word
-      · exact absurd (nodeId_inj (hsrc.symm.trans (hok.src hri).1)) (fun e => hin (by rw [e]))
+      · exact absurd (nodeId_inj (hsrc.symm.trans (hok.src (fun h => hri (.inl h)) (fun h => hri (.inr h))).1)) (fun e => hin (by rw [e]))
 
 /-- **The relation after a `send`, B2** (`send_rel` over `AntSimD`). -/
 theorem send_relD {R : RunCfg} {dec : CCDec} {S : State} {V : Fin R.N → NodeView} {net : List Msg}
@@ -785,8 +783,8 @@ theorem SendOkD.ofReq {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q : 
   conf := hb.2.2.2.2.1 n
   acks := hb.2.2.2.2.2.1 n
   ty := by rcases hty with h | h <;> simp [h]
-  src := fun _ => ⟨hsrc.1, .inr hsrc.2⟩
-  fwd := fun h => by rcases hty with h' | h' <;> rw [h'] at h <;> cases h
+  src := fun _ _ => ⟨hsrc.1, .inr hsrc.2⟩
+  fwd := fun h => by rcases h with h | h <;> rcases hty with h' | h' <;> rw [h'] at h <;> cases h
   pvo := fun _ => by rcases hty with h | h <;> simp [h]
   dst := hdst
   req := fun _ => hreq

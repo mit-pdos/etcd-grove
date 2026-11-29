@@ -298,7 +298,7 @@ theorem RdKeep.not_rep {v : NodeView} {ps : PState} (hk : RdKeep v.ps ps)
 /-- What the classification needs of a message delivered to the node (C4: a type in scope and
 `MsgShape`). -/
 def InMsg (m : Msg) : Prop :=
-  RdTy m.ty ∧ (m.ty = .app → AppPayloadOk m) ∧ (m.ty ≠ .readIndex → m.src ≠ m.dst) ∧
+  RdTy m.ty ∧ (m.ty = .app → AppPayloadOk m) ∧ (m.ty ≠ .readIndex → m.ty ≠ .propose → m.src ≠ m.dst) ∧
     ((m.ty = .propose ∨ m.ty = .readIndex) → m.term = W64 0)
 
 /-- The types `ReachP.recv` steps, in `HandleEnd`'s order. -/
@@ -1153,7 +1153,7 @@ and the messages sent (`InMsg` for the S4 types; none to its sender). -/
 theorem selfOut_reach {id : w64} {net : List Msg} {xnet : List XMsg} {v : NodeView} {ps₁ : PState}
     (hr : ReachP kk cf id net xnet v ps₁) (hX : v.ps.outbox = [])
     (hlo : v.ps.role ≠ .leader → v.ps.lead ≠ id) (hin : ∀ m ∈ net, RdTy m.ty → InMsg m)
-    (hsd : ∀ m ∈ net, m.ty ≠ .readIndex → m.src ≠ m.dst)
+    (hsd : ∀ m ∈ net, m.ty ≠ .readIndex → m.ty ≠ .propose → m.src ≠ m.dst)
     (hqs : ∀ q ∈ v.qs, q.ty ≠ .preVoteResp → SelfMsg id v.ps.term q) : SelfOut cf kk id ps₁ := by
   cases hr with
   | stay _ _ => exact selfOut_nil hX
@@ -1164,7 +1164,7 @@ theorem selfOut_reach {id : w64} {net : List Msg} {xnet : List XMsg} {v : NodeVi
       · unfold HandleEnd at hh; rw [hri] at hh; simp only at hh
         exact selfOut_out hX ((readIdx_keep hh).2 hlo)
       all_goals exact absurd (hprop (.inr hri)) h0
-    have hne : m.src ≠ id := hmd ▸ hsd' hri
+    have hne : m.src ≠ id := hmd ▸ hsd' hri fun hp => hm0 hri (hprop (.inl hp))
     have hm0' := hm0 hri
     have hsc' : m.ty = .vote ∨ m.ty = .voteResp ∨ m.ty = .app ∨ m.ty = .appResp ∨
         m.ty = .heartbeat ∨ m.ty = .heartbeatResp ∨ m.ty = .readIndexResp := by
@@ -1187,6 +1187,7 @@ theorem selfOut_reach {id : w64} {net : List Msg} {xnet : List XMsg} {v : NodeVi
     · exact selfOut_handle ((preEnd_facts (not_preTy hsc) hpre).1.trans hX) hne hsc' hh
   | recvP m _ _ _ _ hmn hmd _ hpt _ hs =>
     have hne : m.src ≠ id := hmd ▸ hsd m hmn (by rcases hpt with h1 | h1 <;> rw [h1] <;> decide)
+      (by rcases hpt with h1 | h1 <;> rw [h1] <;> decide)
     exact selfOut_recvP hX hne hpt hs
   | read d _ _ _ hs => exact selfOut_out hX ((readIdx_keep hs).2 hlo)
   | tick _ _ _ hs =>

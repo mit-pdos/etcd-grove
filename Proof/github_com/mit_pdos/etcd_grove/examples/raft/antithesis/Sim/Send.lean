@@ -252,7 +252,7 @@ omit hc hsrv hne in
 theorem SendOk.plainP {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q : Msg} (hsh : Shape R S)
     (hb : BindingOkW R dec S)
     (hty : q.ty = .vote ∨ q.ty = .voteResp ∨ q.ty = .app ∨ q.ty = .appResp ∨ q.ty = .heartbeat ∨
-      q.ty = .heartbeatResp ∨ q.ty = .propose ∨ q.ty = .preVote ∨ q.ty = .preVoteResp ∨
+      q.ty = .heartbeatResp ∨ q.ty = .preVote ∨ q.ty = .preVoteResp ∨
       q.ty = .readIndexResp)
     (hsrc : q.src = nodeId n ∧ (PreTermKeep q ∨ uint.Z q.term ≤ S.currentTerm[n.val]!))
     (hpvo : PreVoterOk R q) (hdst : ∃ j : Fin R.N, q.dst = nodeId j)
@@ -272,10 +272,11 @@ theorem SendOk.plainP {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q : 
   cother := fun _ _ => rfl
   conf := hb.2.2.2.2.1 n
   acks := hb.2.2.2.2.2.1 n
-  ty := by rcases hty with h | h | h | h | h | h | h | h | h | h <;> simp [h]
-  src := fun _ => hsrc
+  ty := by rcases hty with h | h | h | h | h | h | h | h | h <;> simp [h]
+  src := fun _ _ => hsrc
   fwd := fun h => by
-    rcases hty with h' | h' | h' | h' | h' | h' | h' | h' | h' | h' <;> rw [h'] at h <;> cases h
+    rcases h with h | h <;>
+    rcases hty with h' | h' | h' | h' | h' | h' | h' | h' | h' <;> rw [h'] at h <;> cases h
   pvo := hpvo
   dst := hdst
   req := hreq
@@ -293,7 +294,7 @@ omit hc hsrv hne in
 theorem SendOk.plain {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q : Msg} (hsh : Shape R S)
     (hb : BindingOkW R dec S)
     (hty : q.ty = .vote ∨ q.ty = .voteResp ∨ q.ty = .app ∨ q.ty = .appResp ∨ q.ty = .heartbeat ∨
-      q.ty = .heartbeatResp ∨ q.ty = .propose)
+      q.ty = .heartbeatResp)
     (hsrc : q.src = nodeId n ∧ uint.Z q.term ≤ S.currentTerm[n.val]!) (hdst : ∃ j : Fin R.N, q.dst = nodeId j)
     (hreq : (q.ty = .app ∨ q.ty = .heartbeat) → (toAppendFact (msgOf q q.dst) >>= S.sendable) = .ok true)
     (hvote : q.ty = .vote → ∃ f, voteFact (msgOf q q.dst) = .ok f ∧ f ∈ S.msgs)
@@ -305,8 +306,8 @@ theorem SendOk.plain {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q : M
     (hlcm : (q.ty = .app ∨ q.ty = .heartbeat) → S.role[n.val]! ≠ follower →
       S.currentTerm[n.val]! = uint.Z q.term → uint.Z q.commit ≤ S.commitIndex[n.val]!) :
     SendOk R S n q S.msgs S.confirmed :=
-  SendOk.plainP hsh hb (by rcases hty with h | h | h | h | h | h | h <;> simp [h]) ⟨hsrc.1, .inr hsrc.2⟩
-    (fun _ => by rcases hty with h | h | h | h | h | h | h <;> simp [h]) hdst hreq hvote hgrant hack hhb hlcm
+  SendOk.plainP hsh hb (by rcases hty with h | h | h | h | h | h <;> simp [h]) ⟨hsrc.1, .inr hsrc.2⟩
+    (fun _ => by rcases hty with h | h | h | h | h | h <;> simp [h]) hdst hreq hvote hgrant hack hhb hlcm
 
 omit hc hsrv hne in
 /-- `SendOk` of a forwarded read request (any source, a node; term `0`; unmodelled). -/
@@ -322,6 +323,34 @@ theorem SendOk.readIdx {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q :
   acks := hb.2.2.2.2.2.1 n
   ty := by simp [hty]
   src := fun h => absurd hty h
+  fwd := fun _ => ⟨h0, hsrc⟩
+  pvo := fun _ => ⟨fun h => (nomatch hty.symm.trans h), fun h => (nomatch hty.symm.trans h)⟩
+  dst := hdst
+  req := fun h => h.elim (fun h => nomatch hty.symm.trans h) (fun h => nomatch hty.symm.trans h)
+  vote := fun h => nomatch hty.symm.trans h
+  grant := fun h => nomatch hty.symm.trans h.1
+  ack := fun h => nomatch hty.symm.trans h.1
+  ackt := fun _ h h' => absurd h h'
+  cmono := .inl rfl
+  hb := fun h => nomatch hty.symm.trans h
+  lcm := fun h => h.elim (fun h => nomatch hty.symm.trans h) (fun h => nomatch hty.symm.trans h)
+  grantV := fun _ h h' => absurd h h'
+
+omit hc hsrv hne in
+/-- (#44, antithesis forwarding) `SendOk` of a forwarded proposal (any source, a node; term `0`;
+unmodelled), as `SendOk.readIdx`. -/
+theorem SendOk.prop {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q : Msg} (hsh : Shape R S)
+    (hb : BindingOkW R dec S) (hty : q.ty = .propose) (h0 : q.term = W64 0)
+    (hsrc : ∃ i : Fin R.N, q.src = nodeId i) (hdst : ∃ j : Fin R.N, q.dst = nodeId j) :
+    SendOk R S n q S.msgs S.confirmed where
+  sub := fun _ h => h
+  new := fun _ h h' => absurd h h'
+  clen := hsh.2.2.2.2.2.2.2.2.2.2.1
+  cother := fun _ _ => rfl
+  conf := hb.2.2.2.2.1 n
+  acks := hb.2.2.2.2.2.1 n
+  ty := by simp [hty]
+  src := fun _ h => absurd hty h
   fwd := fun _ => ⟨h0, hsrc⟩
   pvo := fun _ => ⟨fun h => (nomatch hty.symm.trans h), fun h => (nomatch hty.symm.trans h)⟩
   dst := hdst
@@ -539,8 +568,8 @@ theorem SendOk.ofGrant {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q :
     · exact hb.2.2.2.2.2.1 n a h ht hs hte
     · subst h; exact absurd ht grant_ne_ack
   ty := .inr (.inl hty)
-  fwd := fun h => by rw [hty] at h; cases h
-  src := fun _ => ⟨hsrc, .inr hterm⟩
+  fwd := fun h => by rcases h with h | h <;> rw [hty] at h <;> cases h
+  src := fun _ _ => ⟨hsrc, .inr hterm⟩
   pvo := fun _ => by simp [hty]
   dst := ⟨j, hj⟩
   req := fun h => by rcases h with h | h <;> rw [hty] at h <;> cases h
@@ -580,8 +609,8 @@ theorem SendOk.ofStale {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {q m
     · exact hb.2.2.2.2.2.1 n a h ht hs hte
     · subst h; exact .inr (Int.le_refl _)
   ty := .inr (.inr (.inr (.inl hty)))
-  fwd := fun h => by rw [hty] at h; cases h
-  src := fun _ => ⟨hsrc, .inr hterm⟩
+  fwd := fun h => by rcases h with h | h <;> rw [hty] at h <;> cases h
+  src := fun _ _ => ⟨hsrc, .inr hterm⟩
   pvo := fun _ => by simp [hty]
   dst := ⟨j, hj⟩
   req := fun h => by rcases h with h | h <;> rw [hty] at h <;> cases h
@@ -625,8 +654,8 @@ theorem SendOk.ofAck {R : RunCfg} {dec : CCDec} {S : State} {net : List Msg} {G 
      conf := ?_
      acks := ?_
      ty := .inr (.inr (.inr (.inl hty)))
-     fwd := fun h => by rw [hty] at h; cases h
-     src := fun _ => ⟨hsrc, .inr (by omega)⟩
+     fwd := fun h => by rcases h with h | h <;> rw [hty] at h <;> cases h
+     src := fun _ _ => ⟨hsrc, .inr (by omega)⟩
      pvo := fun _ => by simp [hty]
      dst := ⟨j, hj⟩
      req := fun h => by rcases h with h | h <;> rw [hty] at h <;> cases h
@@ -730,20 +759,20 @@ theorem pendOk_shape {N : Nat} {id : w64} {v : NodeView} {q : Msg} (h : PendOk N
       q.ty = .heartbeatResp ∨ q.ty = .propose ∨ q.ty = .preVote ∨ q.ty = .preVoteResp ∨
       q.ty = .readIndex ∨ q.ty = .readIndexResp) : MsgShape q := by
   obtain ⟨hne, -, hc⟩ := h
-  have key : (q.ty ≠ .readIndex → q.src = id) ∧ (q.ty = .app → AppPayloadOk q) ∧
+  have key : (q.ty ≠ .readIndex → q.ty ≠ .propose → q.src = id) ∧ (q.ty = .app → AppPayloadOk q) ∧
       ((q.ty = .propose ∨ q.ty = .readIndex) → q.term = W64 0) := by
     cases hq : q.ty <;> simp only [hq] at hc
     case app =>
       obtain ⟨-, -, hs, -, -, -, -, -, -, hp⟩ := hc
-      exact ⟨fun _ => hs, fun _ => hp, by simp⟩
+      exact ⟨fun _ _ => hs, fun _ => hp, by simp⟩
     case heartbeat =>
       obtain ⟨-, ⟨-, hs, -⟩, -⟩ := hc
-      exact ⟨fun _ => hs, by simp, by simp⟩
-    case propose => exact ⟨fun _ => hc.1, by simp, fun _ => hc.2⟩
+      exact ⟨fun _ _ => hs, by simp, by simp⟩
+    case propose => exact ⟨fun _ h => absurd rfl h, by simp, fun _ => hc.2⟩
     case readIndex => exact ⟨fun h => absurd rfl h, by simp, fun _ => hc.1⟩
     case snap => exfalso; rw [hq] at hty; simp at hty
-    all_goals exact ⟨fun _ => hc.1, by simp, by simp⟩
-  exact ⟨key.2.1, fun hr e => hne (e.symm.trans (key.1 hr)), key.2.2⟩
+    all_goals exact ⟨fun _ _ => hc.1, by simp, by simp⟩
+  exact ⟨key.2.1, fun hr hp e => hne (e.symm.trans (key.1 hr hp)), key.2.2⟩
 
 end main
 

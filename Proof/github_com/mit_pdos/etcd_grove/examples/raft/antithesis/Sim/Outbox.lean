@@ -69,7 +69,7 @@ theorem pendOk_heartbeatResp {id : w64} {w : NodeView} {q : Msg} (hne : q.dst �
   unfold PendOk; rw [hty]; exact ⟨hne, hd, hs, ht⟩
 
 theorem pendOk_propose {id : w64} {w : NodeView} {q : Msg} (hne : q.dst ≠ id)
-    (hd : ∃ j : Fin N, q.dst = nodeId j) (hty : q.ty = .propose) (hs : q.src = id)
+    (hd : ∃ j : Fin N, q.dst = nodeId j) (hty : q.ty = .propose) (hs : ∃ j : Fin N, q.src = nodeId j)
     (ht : q.term = W64 0) : PendOk N id w q := by
   unfold PendOk; rw [hty]; exact ⟨hne, hd, hs, ht⟩
 
@@ -329,6 +329,7 @@ theorem outOk_win {id : w64} {w : NodeView} {X s' : PState} (hX : X.outbox = [])
   · exact hms x hx
 
 theorem outOk_propose {id : w64} {w : NodeView} {X s' : PState} {m : Msg} (hX : X.outbox = [])
+    (hid : ∃ j : Fin N, id = nodeId j) (hsrc : m.src = W64 0 ∨ ∃ j : Fin N, m.src = nodeId j)
     (h : ProposeEnd cf id X m s') : OutOk N id w s' := by
   unfold ProposeEnd at h
   split at h
@@ -343,7 +344,11 @@ theorem outOk_propose {id : w64} {w : NodeView} {X s' : PState} {m : Msg} (hX : 
     · subst h
       intro q hq hne hd
       rw [List.mem_singleton.mp (mem_psend hX hq)] at hne hd ⊢
-      exact pendOk_propose hne hd rfl rfl rfl
+      refine pendOk_propose hne hd rfl ?_ rfl
+      show ∃ j : Fin N, (if m.src = W64 0 then id else m.src) = nodeId j
+      by_cases hz : m.src = W64 0
+      · rw [if_pos hz]; exact hid
+      · rw [if_neg hz]; exact hsrc.resolve_left hz
     · subst h; exact outOk_nil hX
 
 /-- What the preamble keeps (`PreEnd`, a message whose term it reads: not `PreTermKeep`): the
@@ -466,7 +471,7 @@ theorem outOk_handle {c : CfgM} {id : w64} {w : NodeView} {s1 s' : PState} {m : 
       · exact outOk_sends hX hr hs
       · exact outOk_readAck (outOk_sends hX hr hs) ha
     · subst h; exact outOk_nil hX
-  · exact outOk_propose hX h
+  · exact outOk_propose hX hid hsrc h
 
 /-- A received message's step (`RecvEnd`, a type `RdTy`), its term not `0` but a forwarded read
 request's (`RawNode.Step`'s `NetMsgOk`; `send` stamps no term on a `MsgReadIndex`): the stale
@@ -753,7 +758,7 @@ theorem outOk_reachP {c : CfgM} {id : w64} {net : List Msg} {xnet : List XMsg} {
     exact outOk_recv hX hb hm0 hbe hca (hpay m hmn) hty hid (.inr (hsn m hmn)) h
   | recvP m _ _ _ hca _ _ _ hpt _ h => exact outOk_recvP hX hca hpt h
   | tick _ _ _ h => exact outOk_tick hX hc h
-  | propose d _ _ _ h => exact outOk_propose hX h
+  | propose d _ _ _ h => exact outOk_propose hX hid (.inr (hid.imp fun _ hj => hj)) h
   | read d _ _ _ h => exact outOk_readIdx hX hid (.inl rfl) h
   | advance _ _ _ _ hno h => exact outOk_advance hX (fun q hq => hqs q hq (hno q hq)) h
   | advP _ _ _ _ _ _ _ h =>
@@ -944,17 +949,22 @@ servers; `Advance` steps the node's own acknowledgements and vote responses, or 
 self pre-votes (nothing or the campaign). -/
 theorem leadHint_reachP {c : CfgM} {id : w64} {net : List Msg} {xnet : List XMsg} {v : NodeView} {ps₁ : PState}
     (h : LeadHint N id v.ps) (hid : id ≠ W64 0) (hin : ∃ j : Fin N, id = nodeId j)
-    (hsd : ∀ m ∈ net, m.ty ≠ .readIndex → m.src ≠ m.dst)
+    (hsd : ∀ m ∈ net, m.ty ≠ .readIndex → m.ty ≠ .propose → m.src ≠ m.dst)
+    -- (#44, antithesis forwarding) a proposal on the network unstamped (`MsgShape`)
+    (hpt : ∀ m ∈ net, m.ty = .propose → m.term = W64 0)
     (hsn : ∀ m ∈ net, ∃ j : Fin N, m.src = nodeId j)
     (hqs : ∀ q ∈ v.qs, q.ty ≠ .preVoteResp → (q.ty = .appResp ∨ q.ty = .voteResp) ∧ q.src = id)
     (hr : ReachP kk c id net xnet v ps₁) : LeadHint N id ps₁ := by
   cases hr with
   | stay _ => exact h
-  | recv m _ _ _ _ hmn hmd _ hty hO =>
+  | recv m _ _ _ _ hmn hmd hm0 hty hO =>
     refine leadHint_recv h hid hin hty ?_ (hsn m hmn) hO
     by_cases hri : m.ty = .readIndex
     · exact .inr (.inr (.inr hri))
-    · exact .inl (hmd ▸ hsd m hmn hri)
+    · by_cases hp : m.ty = .propose
+      · -- received only stamped (`Reach`), so none is a proposal
+        exact absurd (hpt m hmn hp) (hm0 hri)
+      · exact .inl (hmd ▸ hsd m hmn hri hp)
   | recvP m _ _ _ _ _ _ _ hpt _ hP => exact leadHint_recvP h hid hpt hP
   | tick _ _ _ ht => exact leadHint_tick h hid ht
   | propose d _ _ _ hh => exact leadHint_propose h hh
@@ -977,6 +987,7 @@ theorem reach_leadOk {msk : SimMask} (hmsk : msk ≤ mskB1) {R : RunCfg} {dec : 
     (hnet : NetOk R S net) (hv : NodeOk R dec S net n v)
     (hr : ReachIn msk R dec Adm net xnet n v r₁) : LeadHint R.N (nodeId n) r₁.p := by
   refine leadHint_reachP hv.leadOk (nodeId_ne_zero n) ⟨n, rfl⟩ (fun m hmn => (hnet.2.2.1 m hmn).2.1)
+    (fun m hmn hp => (hnet.2.2.1 m hmn).2.2 (.inl hp))
     (fun m hmn => by obtain ⟨i, hi, -⟩ := (hnet.1 m hmn).2.1; exact ⟨i, hi⟩) (fun q hq hne => ?_)
     (ReachIn.toP hmsk hin hnet hv hr)
   obtain ⟨h1, -, -, -, h5⟩ := (hv.qs q hq).notPre hne

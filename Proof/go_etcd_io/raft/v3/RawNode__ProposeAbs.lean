@@ -126,7 +126,7 @@ local macro "prop_tail" : tactic => `(tactic| (
         ProposeEnd cf id (toPState s)
           (absMsg .propose ({ (zero_val MessageM) with Type' := W32 2, From' := id } : MessageM)
             [propEntryM data] []) (toPState s') ∧ LogGrow s.logst s'.logst ∧ BkStep s s' := fun md h =>
-      ⟨proposeEnd_of_stepEnd (Hlift md h).1.fn rfl rfl (.inr rfl) (noSnapSent_of_noSnapL (Hx md h).2) (Hx md h).1,
+      ⟨proposeEnd_of_stepEnd (Hlift md h).1.fn rfl rfl (noSnapSent_of_noSnapL (Hx md h).2) (Hx md h).1,
         logGrow_of_stepEnd_prop rfl rfl (Hx md h).1,
         bk_of_stepEnd_prop rfl rfl hnc (Hx md h).1⟩
     icases ownRaftPhysC_sdr cf rnv.raft' id s' $$ Hphys with ⟨#Hsd1, Hphys⟩

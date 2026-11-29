@@ -75,9 +75,11 @@ structure SendOk (R : RunCfg) (S : State) (n : Fin R.N) (q : Msg) (M : List Fact
   ty : q.ty = .vote ∨ q.ty = .voteResp ∨ q.ty = .app ∨ q.ty = .appResp ∨ q.ty = .heartbeat ∨
     q.ty = .heartbeatResp ∨ q.ty = .propose ∨ q.ty = .preVote ∨ q.ty = .preVoteResp ∨
     q.ty = .readIndex ∨ q.ty = .readIndexResp
-  src : q.ty ≠ .readIndex → q.src = nodeId n ∧ (PreTermKeep q ∨ uint.Z q.term ≤ S.currentTerm[n.val]!)
-  /-- a forwarded read request: at term `0`, from its source, a node -/
-  fwd : q.ty = .readIndex → q.term = W64 0 ∧ ∃ i : Fin R.N, q.src = nodeId i
+  src : q.ty ≠ .readIndex → q.ty ≠ .propose → q.src = nodeId n ∧
+    (PreTermKeep q ∨ uint.Z q.term ≤ S.currentTerm[n.val]!)
+  /-- a forwarded read request or (#44, antithesis forwarding) proposal: at term `0`, from its source, a
+  node -/
+  fwd : (q.ty = .readIndex ∨ q.ty = .propose) → q.term = W64 0 ∧ ∃ i : Fin R.N, q.src = nodeId i
   pvo : PreVoterOk R q
   dst : ∃ j : Fin R.N, q.dst = nodeId j
   req : (q.ty = .app ∨ q.ty = .heartbeat) → (toAppendFact (msgOf q q.dst) >>= S.sendable) = .ok true

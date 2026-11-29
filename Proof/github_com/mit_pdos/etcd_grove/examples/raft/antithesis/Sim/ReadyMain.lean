@@ -559,7 +559,8 @@ theorem ready_main {V : Fin R.N → NodeView} {net : List Msg}
     obtain ⟨-, ⟨i, hi, hti⟩, -⟩ := hnet.1 m hm.2.2.1
     refine ⟨i, fun h => ?_, hi, hti.resolve_left hnp⟩
     subst h
-    exact (hnet.2.2.1 m hm.2.2.1).2.1 hri (by rw [hi, hm.2.2.2.1])
+    exact (hnet.2.2.1 m hm.2.2.1).2.1 hri
+      (fun hp => hm.2.2.2.2 hri ((hnet.2.2.1 m hm.2.2.1).2.2 (.inl hp))) (by rw [hi, hm.2.2.2.1])
   unfold ReadyGoal
   cases hx.hk with
   | follow hpr hpt hpv hpl hpc hen =>
@@ -942,7 +943,7 @@ theorem ready_storeB {V : Fin R.N → NodeView} {net : List Msg}
     obtain ⟨-, ⟨i, hi, hti⟩, -⟩ := hnet.1 m hm.2.2.1
     refine ⟨i, fun h => ?_, hi, hti.resolve_left (notPre_ty hty (by decide) (by decide))⟩
     subst h
-    exact (hnet.2.2.1 m hm.2.2.1).2.1 (by rw [hty]; decide) (by rw [hi, hm.2.2.2.1])
+    exact (hnet.2.2.1 m hm.2.2.1).2.1 (by rw [hty]; decide) (by rw [hty]; decide) (by rw [hi, hm.2.2.2.1])
   have hpay : AppPayloadOk m := (hnet.2.2.1 m hm.2.2.1).1 hty
   have hle : S1.currentTerm[n.val]! ≤ uint.Z m.term := by
     rw [d1]; rcases hft with ⟨h, -⟩ | ⟨h, -, -⟩

@@ -10530,3 +10530,35 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   raft helper's report); `RawNode.Ready.asyncForm` keeps dropping the tickets (async is B2.5's).
 - **Decision.** coordinator-E, 2026-11-29 (#44 7248665426; untrusted); implemented for the Antithesis lead
   (zeldovich-proving-3, track b2), 2026-11-29.
+
+## 2026-11-29: `RawNode.Step` admits a forwarded `MsgProp` (`NetPropOk`); `ProposeEnd` forwards with the sender kept; the Sim's per-message `src = id` clauses exempt a proposal (#44 joint step, raft part 2)
+
+- **Spec.** `Proof/go_etcd_io/raft/v3/Protocol/InputEnd.lean` (`ProposeEnd`'s forward arm), `InputEndLift.lean` (the three
+  lifts), `NetMsgOk.lean` (new `NetPropOk`), `RawNodeAbsSpecs.lean` (`RawNode.Step.form`). The Sim's statements:
+  `Sim/Rel.lean` (`PendOk`'s `.propose` arm, `MsgShape`), `Sim/MsgShape.lean` (`MShape`), `Sim/MsgShapeStmt.lean`
+  (`ReadyMsgShape`), `Sim/ReadyKind.lean` (`InMsg`), `Sim/SendRel.lean` (`SendOk.src`/`fwd`), `Sim/SendD.lean`
+  (`SendOkD.src`/`fwd`).
+- **Defect.** `ProposeEnd` forwarded a proposal with `From = id`, but Go's `send` stamps only an unset `From`
+  (raft.go:515-517), so a follower's forward of another node's proposal keeps the proposer's; the lifts took
+  `From ∈ {0, id}` for it. `RawNode.Step.form` took no proposal from the network, so a harness run with `Mode.Forward`
+  had no spec for its leader's `Step` of a forwarded `MsgProp`. With the forward fixed, the Sim's clauses saying every
+  queued message but a read request is from the node (`PendOk`, `MShape`, `ReadyMsgShape`, `InMsg`, `SendOk`,
+  `SendOkD`) and to another node (`MsgShape`) are false of a forwarded proposal (X→F→X: `From = To = X`, design §1.3).
+- **Evidence.** `notes/antithesis-forwarding-design.md` §1.1-§1.3; Go runs there (§2).
+- **Change.** `ProposeEnd`: `Msg.mkV .propose (if m.src = W64 0 then id else m.src) s.lead …`; `ie_handle_prop`,
+  `proposeEnd_of_stepEnd`, `recvEnd_of_stepEnd_prop` without `From ∈ {0, id}`. `NetPropOk st := Type = MsgProp ∧ Term = 0 ∧
+  ents ≠ [] ∧ length < 2^61 ∧ normal entries ∧ resps = []`. `RawNode.Step.form`: first premise
+  `NetMsgOk id st ∨ (NetPropOk st ∧ ∃ md, S md ∧ md.forwarding = true)`; `"Hm"` at
+  `if st.msg.Type' = MsgProp then DFrac.own 1 else DFrac.discard`; new `"Htks" ∷ stTks γ st` (its proof: a `MsgProp` branch
+  in `RawNode__StepAbs`, `RawNode.Propose`'s step at the message). Sim: `PendOk .propose =>
+  (∃ j : Fin N, q.src = nodeId j) ∧ q.term = W64 0` (the design's body clauses not added: they need a `NetOk` body clause,
+  next round); `MShape`, `ReadyMsgShape`, `InMsg`: `q.ty ≠ .readIndex → q.ty ≠ .propose → q.src = id`; `MsgShape`:
+  `m.ty ≠ .readIndex → m.ty ≠ .propose → m.src ≠ m.dst`; `SendOk`/`SendOkD`: `src : q.ty ≠ .readIndex → q.ty ≠ .propose → …`,
+  `fwd : (q.ty = .readIndex ∨ q.ty = .propose) → q.term = W64 0 ∧ ∃ i, q.src = nodeId i` (new `SendOk.prop`, as
+  `SendOk.readIdx`; `SendOk.plain`/`plainP` no longer take `.propose`). Lemma premises adapted alike (`outOk_propose`,
+  `leadHint_reachP`, `selfPre_reachP`, `selfOut_reach`, `matchLe_reachP`, `selfMatchLe_ready`): a received proposal is
+  excluded by `MsgShape`'s term `0` against `Reach`'s stamped receive. Clients: `RawNode.Step.spec_of_abs`, the harness's
+  `node.step` (`.inl`, no tickets), `DrainB1Send`.
+- **Decision.** coordinator-E, 2026-11-29 (#44 7248665426: raft); the Antithesis lead (zeldovich-proving-3, track b2),
+  2026-11-29 (the Sim's `PendOk`/`MShape`/`MsgShape`/`ReadyMsgShape` cascade, then `SendOk`, and the same-kind exemptions
+  `InMsg`, `SendOkD`). Untrusted; no axiom or sorry.

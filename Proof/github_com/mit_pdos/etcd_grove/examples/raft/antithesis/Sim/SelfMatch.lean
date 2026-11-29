@@ -259,7 +259,7 @@ theorem advM_run {L0 : Int} {T : w64} {s s' : PState} {qs : List Msg}
 from another node (`MsgShape`), the queued self-messages but pre-votes are `SelfMsg`s at the view's
 term, its acknowledgements of indices within the view's log. -/
 theorem matchLe_reachP {net : List Msg} {xnet : List XMsg} {v : NodeView} {ps₁ : PState}
-    (hM : MatchLe id v.ps) (hsd : ∀ m ∈ net, m.ty ≠ .readIndex → m.src ≠ m.dst)
+    (hM : MatchLe id v.ps) (hsd : ∀ m ∈ net, m.ty ≠ .readIndex → m.ty ≠ .propose → m.src ≠ m.dst)
     (hqs : ∀ q ∈ v.qs, q.ty ≠ .preVoteResp → SelfMsg id v.ps.term q)
     (hidx : ∀ q ∈ v.qs, q.ty = .appResp → uint.Z q.index ≤ plogLastIndexZ v.ps.base v.ps.log)
     (hr : ReachP kk c id net xnet v ps₁) : MatchLe id ps₁ := by
@@ -267,7 +267,7 @@ theorem matchLe_reachP {net : List Msg} {xnet : List XMsg} {v : NodeView} {ps₁
   | stay _ _ => exact hM
   | recv m _ _ _ _ hmn hmd _ _ hO =>
     refine matchLe_recv (fun ht => ?_) hO hM
-    have := hsd m hmn (by rw [ht]; decide)
+    have := hsd m hmn (by rw [ht]; decide) (by rw [ht]; decide)
     rw [hmd] at this; exact this
   | recvP m _ _ _ _ _ _ _ hpt _ hO =>
     refine matchLe_recv (fun ht => ?_) hO hM
@@ -305,7 +305,8 @@ theorem selfMatchLe_ready {R : RunCfg} {n : Fin R.N} {net : List Msg} {xnet : Li
     (hsm : SelfMatchLe (nodeId n) v.ps v.qs) (hql : ∀ q ∈ v.qs, q.ty = .appResp → v.ps.role = .leader)
     (hr : ReachP kk c (nodeId n) net xnet v r₁.p) (hro : ReadyOutP R n v r₁ rd)
     (hX : v.ps.outbox = []) (hlo : v.ps.role ≠ .leader → v.ps.lead ≠ nodeId n)
-    (hin : ∀ m ∈ net, RdTy m.ty → InMsg m) (hsd : ∀ m ∈ net, m.ty ≠ .readIndex → m.src ≠ m.dst)
+    (hin : ∀ m ∈ net, RdTy m.ty → InMsg m)
+    (hsd : ∀ m ∈ net, m.ty ≠ .readIndex → m.ty ≠ .propose → m.src ≠ m.dst)
     (hqs : ∀ q ∈ v.qs, q.ty ≠ .preVoteResp → SelfMsg (nodeId n) v.ps.term q) :
     SelfMatchLe (nodeId n) (accepted r₁).p rd.qs := by
   have hM : MatchLe (nodeId n) r₁.p :=

@@ -118,11 +118,17 @@ theorem node.step.wp_proofB2
     have hle2 : uint.Z st.msg.Term' ≤ uint.Z tb := by split at Hle <;> omega
     ihave Hraw := h_raise γ.R.md hs hcc hasR _ _ _ _ _ _ _ tb hle1 $$ Hraw
     imod rdCred_of_receipt (GF := GF) γ.toAntNames st $$ Hrdm Hr3 with Hcr
-    ihave Hm' : (∃ c : MsgC, msgPtsCC ml (DFrac.own 1) DFrac.discard (needsCap st.msg) c ∗
+    -- (#44, antithesis forwarding: `RawNode.Step`'s `"Hm"` owns a proposal's entries, `"Htks"` its
+    -- tickets; this message is no proposal)
+    have hnP : st.msg.Type' ≠ MsgProp := hnp
+    ihave Hm' : (∃ c : MsgC, msgPtsCC ml (DFrac.own 1)
+        (if st.msg.Type' = MsgProp then DFrac.own 1 else DFrac.discard) (needsCap st.msg) c ∗
         ⌜c.model = st ∧ c.csUfNil ∧ (∀ b, γ.raft.raftNames.maxData = some b →
           st.msg.Type' ≠ MsgSnap → msgSizeOk c)⌝) $$ [Hm]
-    · iexists cm; iframe Hm; ipureintro
+    · rw [if_neg hnP]; iexists cm; iframe Hm; ipureintro
       exact ⟨hmod, hcs, fun b hb => by rw [Hst.2.2] at hb; cases hb⟩
+    ihave Htks : stTks (GF := GF) γ.raft.raftNames st $$ []
+    · unfold stTks; rw [if_neg hnP]; iempintro
     ihave #Hxfer : □ (⌜st.msg.Type' = MsgTransferLeader ∧ st.msg.Term' ≠ W64 0⌝ -∗
         isLeader γ.raft.raftNames (AntSim.nodeId j) st.msg.Term') $$ []
     · imodintro; iintro %h; iexfalso; ipureintro; exact netFacts_ne_transfer Hnf hs hfw h.1
@@ -132,7 +138,7 @@ theorem node.step.wp_proofB2
       rw [huniq ty hty', hm0]; iexact Hism
     have hnok : NetMsgOk (AntSim.nodeId j) st := hto ▸ Hnf.1
     wp_apply +noauto wp_Step γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j)
-        { rs with tc := tb } v.r [] v.r.p.log.length ml st hnok
+        { rs with tc := tb } v.r [] v.r.p.log.length ml st (.inl hnok)
         (fun md' hmd => by
           subst hmd
           refine ⟨netTypes_sub_stepTypes Hnf.2.1, fun hr h => Hnf.2.2.1 hr (.inr h), fun hnv => ?_,
@@ -141,7 +147,7 @@ theorem node.step.wp_proofB2
           rw [Hst.2.1, ← hsrc, hi]
           exact nodeId_mem_voters0 Hmode.1 Hmode.2 hnv i)
         hle2 (fun h => absurd h hnt) hrv.2.2.2.2.2.1 Hst.1
-        $$ [$Hrpkg $Hraw $Hm' $Hxfer $Hmsg Hcr] as %err %t %r' %ip' ⟨Hraw, %Ht, %Hend⟩
+        $$ [$Hrpkg $Hraw $Hm' $Htks $Hxfer $Hmsg Hcr] as %err %t %r' %ip' ⟨Hraw, %Ht, %Hend⟩
     · isplitr
       · imodintro; iintro %h; iexfalso; ipureintro; exact hns h
       · iexact Hcr
@@ -248,11 +254,17 @@ theorem node.step.wp_proofB2
       rw [if_pos h] at Hle; simp only; omega
     ihave Hraw := h_raise γ.R.md hs hcc hasR _ _ _ _ _ _ _ tb hle1 $$ Hraw
     imod rdCred_of_receipt (GF := GF) γ.toAntNames st $$ Hrdm Hr3 with Hcr
-    ihave Hm' : (∃ c : MsgC, msgPtsCC ml (DFrac.own 1) DFrac.discard (needsCap st.msg) c ∗
+    -- (#44, antithesis forwarding: `RawNode.Step`'s `"Hm"` owns a proposal's entries, `"Htks"` its
+    -- tickets; this message is no proposal)
+    have hnP : st.msg.Type' ≠ MsgProp := hnp
+    ihave Hm' : (∃ c : MsgC, msgPtsCC ml (DFrac.own 1)
+        (if st.msg.Type' = MsgProp then DFrac.own 1 else DFrac.discard) (needsCap st.msg) c ∗
         ⌜c.model = st ∧ c.csUfNil ∧ (∀ b, γ.raft.raftNames.maxData = some b →
           st.msg.Type' ≠ MsgSnap → msgSizeOk c)⌝) $$ [Hm]
-    · iexists cm; iframe Hm; ipureintro
+    · rw [if_neg hnP]; iexists cm; iframe Hm; ipureintro
       exact ⟨hmod, hcs, fun b hb => by rw [Hst.2.2] at hb; cases hb⟩
+    ihave Htks : stTks (GF := GF) γ.raft.raftNames st $$ []
+    · unfold stTks; rw [if_neg hnP]; iempintro
     ihave #Hxfer : □ (⌜st.msg.Type' = MsgTransferLeader ∧ st.msg.Term' ≠ W64 0⌝ -∗
         isLeader γ.raft.raftNames (AntSim.nodeId j) st.msg.Term') $$ []
     · imodintro; iintro %h; rw [← hto]; iapply Hldr; ipureintro; exact h
@@ -263,7 +275,7 @@ theorem node.step.wp_proofB2
     have hnok : NetMsgOk (AntSim.nodeId j) st := hto ▸ Hxf.2.1
     obtain ⟨hstt, hnhb⟩ := xnetFacts_stepTypes Hxf
     wp_apply +noauto wp_Step γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j)
-        { rs with tc := tb } v.r [] v.r.p.log.length ml st hnok
+        { rs with tc := tb } v.r [] v.r.p.log.length ml st (.inl hnok)
         (fun md' hmd => by
           subst hmd
           refine ⟨hstt, fun _ h => absurd h hnhb, fun hnv => ?_, fun _ => ?_⟩
@@ -273,7 +285,7 @@ theorem node.step.wp_proofB2
             rw [← hsrc, his]
             exact Hnames.2.2.1 is)
         hle2 htn' hrv.2.2.2.2.2.1 Hst.1
-        $$ [$Hrpkg $Hraw $Hm' $Hxfer $Hmsg Hcr] as %err %t %r' %ip' ⟨Hraw, %Ht, %Hend⟩
+        $$ [$Hrpkg $Hraw $Hm' $Htks $Hxfer $Hmsg Hcr] as %err %t %r' %ip' ⟨Hraw, %Ht, %Hend⟩
     · isplitr
       · imodintro; iintro %h; iexfalso; ipureintro; exact hns h
       · iexact Hcr

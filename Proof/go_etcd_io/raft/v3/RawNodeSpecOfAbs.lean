@@ -73,8 +73,14 @@ theorem RawNode.Step.spec_of_abs : RawNode.Step.spec_of_abs.law (GF := GF) (hG :
   wp_start_folded as H
   iNamed H
   icases ownRawNode_at γ rn id rs $$ Hrn with ⟨%ps, %qs, %ip, Hrn⟩
-  wp_apply Habs none (fun _ h => by cases h) γ rn id rs ps qs ip ml st H1 (fun _ h => by cases h) H2 H3 H4 H5
-    $$ [$Hrn $Hm $Hxfer $Hmsg $Hsnap $Hcred] as %err %t %ps' %ip' H
+  -- (#44, antithesis forwarding) a network message is no proposal: its entries read-only, no tickets
+  have HnP : st.msg.Type' ≠ MsgProp := netStepTypes_ne_prop H1.1
+  have HA := Habs none (fun _ h => by cases h) γ rn id rs ps qs ip ml st (.inl H1)
+    (fun _ h => by cases h) H2 H3 H4 H5
+  rw [if_neg HnP] at HA
+  ihave Htks : stTks (GF := GF) γ st $$ []
+  · unfold stTks; rw [if_neg HnP]; iempintro
+  wp_apply HA $$ [$Hrn $Hm $Htks $Hxfer $Hmsg $Hsnap $Hcred] as %err %t %ps' %ip' H
   iNamed H
   ihave Hrn := ownRawNodeAt_ownRawNode _ _ _ _ _ _ _ none rfl $$ Hrn
   iapply HΦ $$ %err %t
