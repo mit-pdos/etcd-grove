@@ -76,7 +76,7 @@ theorem entsSplit.wp_proof (wp_holds : holds.spec (GF := GF) (hG := hG))
   · iunfold ownImage
     iexists hsp, sp, es'
     iframe # ∗
-    ipureintro; exact Hwf
+    ipureintro; exact ⟨Hwf, Hnn⟩
   wp_if_destruct
   · rw [ite_eq_left Hpos]
     wp_apply wp_load_slice_index sl (sint.Z (W64 0)) ls dq l Hpos.1 $$ [Hls] as Hls

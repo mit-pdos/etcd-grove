@@ -50,7 +50,7 @@ theorem snapSplit.wp_proof (wp_holds : holds.spec (GF := GF) (hG := hG))
   · iunfold ownImage
     iexists hsp, sp', es
     iframe # ∗
-    ipureintro; exact Hwf
+    ipureintro; exact ⟨Hwf, Hnn⟩
   wp_if_destruct
   · wp_apply wp_GetIndex pm dq sv.Metadata' $$ [$Hpb $Hsm] as Hsm
     wp_apply wp_GetTerm pm dq sv.Metadata' $$ [$Hpb $Hsm] as Hsm

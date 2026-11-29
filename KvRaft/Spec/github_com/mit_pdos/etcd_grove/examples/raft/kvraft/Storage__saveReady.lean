@@ -38,7 +38,7 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions] [KdStor GF]
 abbrev Storage.saveReady.spec : Prop :=
   ∀ (s ms : Loc) (γs : MemStorNames) (ip : Loc) (M : StorFile) (hm : HardStateM)
     (snap : Bool) (sp : Loc) (dq : DFrac) (sv : SnapshotM) (ch : Bool) (hsp : Loc) (h : HardStateM)
-    (sl : GoSlice) (dqe : DFrac) (k : Nat) (es : List EntryM) (write split : Bool) (sts : Loc)
+    (sl : GoSlice) (k : Nat) (es : List EntryM) (write split : Bool) (sts : Loc)
     (eood : GoInterface) (R0 R1 R2 : IProp GF),
   (snap = true → ¬ imgSnapStale M sv) →
   (∀ (j : Nat) (e : EntryM), es[j]? = some e → uint.nat e.Index' = k + j) →
@@ -50,11 +50,11 @@ abbrev Storage.saveReady.spec : Prop :=
   (snap = true →
     {{ R0 }} (App (Val (ms @!! go.GoType.PointerType MemoryStorage.ty @!! go!"ApplySnapshot")) (Val #sp))
     {{ RET #interface.nil; ownSnapM sp dq sv ∗ R1 }}) →
-  {{ (if snap then R1 else R0) ∗ entsPts sl dqe es }}
+  {{ (if snap then R1 else R0) ∗ entsRO sl es }}
     (App (Val (ms @!! go.GoType.PointerType MemoryStorage.ty @!! go!"Append")) (Val #sl))
-  {{ RET #interface.nil; entsPts sl dqe es ∗ R2 }} →
+  {{ RET #interface.nil; entsRO sl es ∗ R2 }} →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvraft ∗ kdStorRec s ms γs ∗ s.[KStorage, go!"img"] ↦□ ip ∗
-      ownImage ip M ∗ memStorMeta ms γs hm ∗ hsOpt hsp h ∗ entsPts sl dqe es ∗ isStats sts ∗
+      ownImage ip M ∗ memStorMeta ms γs hm ∗ hsOpt hsp h ∗ entsRO sl es ∗ isStats sts ∗
       globalAddr ErrSnapOutOfDate ↦□ eood ∗ R0 }}
     (App (App (App (App (App (App (App (App (Val (s @!! go.GoType.PointerType kStorageTy @!! go!"saveReady"))
       (Val #snap)) (Val #sp)) (Val #ch)) (Val #hsp)) (Val #sl)) (Val #write)) (Val #split)) (Val #sts))
@@ -62,7 +62,7 @@ abbrev Storage.saveReady.spec : Prop :=
       imgs ↦* bl ∗ ([∗list] b;I ∈ bl;Is, b ↦* encStor I) ∗
       ⌜ReadyImgs M (if snap then some sv else none) ch h k es write split Is⌝ ∗
       ownImage ip (saveAfter M (if snap then some sv else none) ch h k es) ∗
-      memStorMeta ms γs (if ch then h else hm) ∗ entsPts sl dqe es ∗
+      memStorMeta ms γs (if ch then h else hm) ∗ entsRO sl es ∗
       (if snap then ownSnapM sp dq sv ∗ R2 else R2) }}
 
 end spec

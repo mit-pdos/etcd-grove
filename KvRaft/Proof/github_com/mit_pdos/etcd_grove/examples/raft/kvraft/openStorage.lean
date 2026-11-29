@@ -493,6 +493,7 @@ theorem openStorage.wp_proof
     wp_apply wp_SetHardState ms γs _ «$r0_ptr» f.hs $$ [$Hmeta $HhsO] as Hmeta
     -- the image
     rename_i hsp
+    ihave %HnnI := typedPointsto_not_null $$ «$r0»
     iStructNamedPrefix «$r0» "I"
     imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Simg with #Simg
     imodintro
@@ -509,7 +510,7 @@ theorem openStorage.wp_proof
       iexists hsp, sp, sv
       simp only [named]
       iframe Ihs Isnap Iprev IprevTerm Ients HhsO HsM HentsO
-      ipureintro; omega
+      ipureintro; exact ⟨by omega, HnnI⟩
     ipureintro; exact He0t
 
 end proof

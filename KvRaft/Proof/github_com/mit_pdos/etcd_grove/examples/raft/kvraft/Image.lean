@@ -138,7 +138,53 @@ def ownImage (p : Loc) (I : StorFile) : IProp GF :=
     "Hprev" ∷ p.[KImage, go!"prev"] ↦ I.prev ∗
     "HprevTerm" ∷ p.[KImage, go!"prevTerm"] ↦ I.prevTerm ∗
     "Hents" ∷ p.[KImage, go!"ents"] ↦ es ∗ "#HentsO" ∷ entsRO es I.ents ∗
-    "%Hwf" ∷ ⌜uint.nat I.prev + I.ents.length < 2 ^ 64⌝)
+    "%Hwf" ∷ ⌜uint.nat I.prev + I.ents.length < 2 ^ 64⌝ ∗
+    -- (2026-11-29, #66) not `nil`: a split `Ready`'s images are copies, loaded whole (`*m`)
+    "%Hnn" ∷ ⌜p ≠ null⌝)
+
+/-- (2026-11-29, #66) **An image struct's value `v` holds `I`** (persistent): what `ownImage` says of
+its fields' contents. -/
+def imgValOk (v : KImage) (I : StorFile) : IProp GF :=
+  iprop(hsOpt v.hs' I.hs ∗ ownSnapM v.snap' DFrac.discard I.snap ∗ entsRO v.ents' I.ents ∗
+    ⌜v.prev' = I.prev ∧ v.prevTerm' = I.prevTerm ∧ uint.nat I.prev + I.ents.length < 2 ^ 64⌝)
+
+instance (v : KImage) (I : StorFile) : Iris.BI.Persistent (imgValOk (GF := GF) v I) := by
+  unfold imgValOk; infer_instance
+
+open Iris.ProofMode in
+/-- (2026-11-29, #66) **The image as a struct points-to** (what `*m` loads). -/
+theorem ownImage_to_pt (p : Loc) (I : StorFile) :
+    ownImage (GF := GF) p I ⊢ ∃ v : KImage, p ↦ v ∗ imgValOk v I := by
+  iintro H
+  iunfold ownImage at H
+  icases H with ⟨%hsp, %sp, %es, H⟩
+  iNamed H
+  iexists (⟨hsp, sp, I.prev, I.prevTerm, es⟩ : KImage)
+  isplitl [Hhs Hsnap Hprev HprevTerm Hents]
+  · iapply typedPointsto_combine _ _ _ Hnn
+    simp only [TypedPointsto.typedPointstoDef]
+    iframe Hhs Hsnap Hprev HprevTerm Hents
+  iunfold imgValOk
+  iframe HhsO HsnapO HentsO
+  ipureintro; exact ⟨rfl, rfl, Hwf⟩
+
+open Iris.ProofMode in
+/-- (2026-11-29, #66) **A struct points-to holding an image's value is the image** (`m := *base`). -/
+theorem ownImage_of_pt (p : Loc) (v : KImage) (I : StorFile) :
+    (p ↦ v ∗ imgValOk v I : IProp GF) ⊢ ownImage p I := by
+  iintro ⟨Hp, #Hv⟩
+  ihave %Hnn := typedPointsto_not_null $$ Hp
+  icases typedPointsto_split _ _ _ $$ Hp with Hp
+  simp only [TypedPointsto.typedPointstoDef]
+  icases Hp with ⟨Hhs, Hsnap, Hprev, HprevTerm, Hents, -⟩
+  iunfold imgValOk at Hv
+  icases Hv with ⟨#HhsO, #HsnapO, #HentsO, %Hf⟩
+  obtain ⟨h1, h2, h3⟩ := Hf
+  iunfold ownImage
+  iexists v.hs', v.snap', v.ents'
+  rw [← h1, ← h2]
+  iframe Hhs HhsO Hsnap HsnapO Hprev HprevTerm Hents HentsO
+  ipureintro; rw [h1]; exact ⟨h3, Hnn⟩
 
 end ghost
 

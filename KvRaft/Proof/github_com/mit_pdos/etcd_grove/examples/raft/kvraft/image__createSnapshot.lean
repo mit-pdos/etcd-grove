@@ -137,7 +137,7 @@ theorem image.createSnapshot.wp_proof
     iunfold ownImage
     iexists hsp, sp, es
     iframe # ∗
-    ipureintro; exact Hwf
+    ipureintro; exact ⟨Hwf, Hnn⟩
   have Hst : ¬ imgCreateStale I i := by unfold imgCreateStale; word
   obtain ⟨Hlo, Hhi⟩ := Hok.resolve_left Hst
   have Hsum : uint.Z (I.prev + es.len) = uint.Z I.prev + I.ents.length := by word
@@ -221,7 +221,7 @@ theorem image.createSnapshot.wp_proof
       iexists hsp, «$r0_ptr», es
       simp only [imgCreateSnapshot]
       iframe # ∗
-      ipureintro; exact Hwf
+      ipureintro; exact ⟨Hwf, Hnn⟩
 
 end proof
 

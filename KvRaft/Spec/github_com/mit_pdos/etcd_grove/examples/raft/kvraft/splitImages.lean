@@ -34,7 +34,7 @@ variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 /-- See the file header. -/
 abbrev splitImages.spec : Prop :=
   ∀ (bp ap : Loc) (M A : StorFile) (sp : Loc) (dq : DFrac) (so : Option SnapshotM)
-    (sl : GoSlice) (dqe : DFrac) (k : Nat) (es : List EntryM) (ch : Bool) (sts : Loc) (eood : GoInterface),
+    (sl : GoSlice) (k : Nat) (es : List EntryM) (ch : Bool) (sts : Loc) (eood : GoInterface),
   (∀ sv, so = some sv → ¬ imgSnapStale M sv) →
   (∀ (j : Nat) (e : EntryM), es[j]? = some e → uint.nat e.Index' = k + j) →
   (es ≠ [] → k ≤ uint.nat M.prev + 1 + M.ents.length) →
@@ -42,13 +42,13 @@ abbrev splitImages.spec : Prop :=
   uint.nat M.prev + 1 + M.ents.length + es.length < 2 ^ 63 →
   (∀ sv, so = some sv → uint.nat sv.Metadata'.Index' + 1 + es.length < 2 ^ 63) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvraft ∗ ownImage bp M ∗ ownImage ap A ∗
-      snapOpt sp dq so ∗ entsPts sl dqe es ∗ isStats sts ∗ globalAddr ErrSnapOutOfDate ↦□ eood }}
+      snapOpt sp dq so ∗ entsRO sl es ∗ isStats sts ∗ globalAddr ErrSnapOutOfDate ↦□ eood }}
     (App (App (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.raft.kvraft.splitImages)) (Val #bp)) (Val #ap)) (Val #sp)) (Val #sl))
       (Val #ch)) (Val #sts))
   {{ (imgs : GoSlice), RET #imgs; ∃ (bl : List GoSlice) (cs : List Nat),
       imgs ↦* bl ∗ ([∗list] b;I ∈ bl;splitPre M so ch A k es cs, b ↦* encStor I) ∗
       ⌜ChunkCuts es.length cs⌝ ∗
-      ownImage bp M ∗ ownImage ap A ∗ snapOpt sp dq so ∗ entsPts sl dqe es }}
+      ownImage bp M ∗ ownImage ap A ∗ snapOpt sp dq so ∗ entsRO sl es }}
 
 end spec
 

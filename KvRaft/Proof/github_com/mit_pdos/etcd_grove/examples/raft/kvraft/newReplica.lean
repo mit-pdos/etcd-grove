@@ -85,7 +85,7 @@ theorem newReplica.wp_proof (wp_run : Replica.run.spec (GF := GF) (hG := hG))
   -- the image's hard state, `run`'s argument
   iunfold ownImage at Himage
   icases Himage with ⟨%hsp, %sp, %es, Hhs, #HhsO, Hsnap, #HsnapO, Hprev, HprevTerm, Hents, #HentsO,
-    %Hwf⟩
+    %Hwf, %Hnn⟩
   try wp_auto
   -- the channels
   wp_apply chan.wp_make1 (V := Unit) as %sc %γsc ⟨#Hsc, %_, Hsoc⟩
@@ -173,7 +173,7 @@ theorem newReplica.wp_proof (wp_run : Replica.run.spec (GF := GF) (hG := hG))
       simp only [named]
       iframe
       iframe HhsO HsnapO HentsO
-      ipureintro; exact Hwf
+      ipureintro; exact ⟨Hwf, Hnn⟩
     isplitl [Hmeta]
     · rw [HMhs]; iexact Hmeta
     isplitr

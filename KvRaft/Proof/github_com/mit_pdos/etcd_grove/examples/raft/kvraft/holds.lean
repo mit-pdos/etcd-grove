@@ -61,7 +61,7 @@ theorem holds.wp_proof (wp_GetTerm : raftpb.Entry.GetTerm.spec (GF := GF) (hG :=
       iunfold ownImage
       iexists hsp, sp, es
       iframe # ∗
-      ipureintro; exact Hwf
+      ipureintro; exact ⟨Hwf, Hnn⟩
     · try wp_auto
       iapply HΦ
       isplitr
@@ -71,7 +71,7 @@ theorem holds.wp_proof (wp_GetTerm : raftpb.Entry.GetTerm.spec (GF := GF) (hG :=
       iunfold ownImage
       iexists hsp, sp, es
       iframe # ∗
-      ipureintro; exact Hwf
+      ipureintro; exact ⟨Hwf, Hnn⟩
   · try wp_auto
     iapply HΦ
     isplitr
@@ -81,7 +81,7 @@ theorem holds.wp_proof (wp_GetTerm : raftpb.Entry.GetTerm.spec (GF := GF) (hG :=
     iunfold ownImage
     iexists hsp, sp, es
     iframe # ∗
-    ipureintro; exact Hwf
+    ipureintro; exact ⟨Hwf, Hnn⟩
 
 end proof
 

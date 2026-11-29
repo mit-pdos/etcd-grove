@@ -152,7 +152,7 @@ theorem encodeWith.wp_proof
     iunfold ownImage
     iexists hsp, sp, es
     iframe # ∗
-    ipureintro; exact Hwf
+    ipureintro; exact ⟨Hwf, Hnn⟩
 
 end proof
 
