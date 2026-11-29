@@ -1300,3 +1300,37 @@ base), so `LB`'s `Save`s start from a junk-free σA. A junk-moded G inside `A`, 
 Also for whichever design: the drop step needs the dropped `es` contiguous among themselves (e.g. `es` folds from
 `(e₁ - 1, [])` with every index above `e₁ - 1`): then a related `R` either applies the `Save` (`R.last + 1 ≥ e₁`)
 or meets the drop condition itself (lemma on paper: the invariant `R.b + |R.ents| ≥ b₀ + |g|` through the fold).
+
+## R3-21 (2026-11-29): design (e), `tSimAt` from `walRead`
+
+**Statement.** `Reach A σA` (inductive): `nil : Reach [] walFresh`; `restart`: `Reach A σA`, `A.length ≤ n`,
+`TDisc σA B σ` (or `B ++ [.snap m al]` with `σ.last < m`), `walImg (A ++ B…) n I`, `walReadsBack I`,
+`walRead I = some σI` give `Reach I σI`. `tSimAt H n σ := ∃ A B σA, H = A ++ B ∧ A.length ≤ n ∧ Reach A σA ∧
+TDisc σA B σ`; `tSim` as before. No guide in `tSimAt`; `TDisc`, `GoodImg`, `TopLevelDefs`, the statement unchanged.
+**What the chain needs from `tSim`** (`tSim_readsBack`, `tSim_restart`, `tSim_restartRead`, `MemberSim`'s
+`tSimAt_commitLe`/`_last_lt`): (N1) every image `I` at the mark with `walRead I = some` has `walCommitLe I`;
+(N2) every image the model's `ReadAll` succeeds on has `walRead I ≠ none` (`walReadAllOk_read0` takes
+`walReadsBack` as a premise; `readAllFold_zero_dev`: ReadAll's success alone does not give it); (N3) the restart
+state is `walRead I` with `commit ≤ last` and the index bound. Under (e) N3 and the steps are immediate (`Reach`
+carries `walRead`/`walReadsBack`; `commit ≤ last` is `walCommitLe` at the full prefix); `tSim_restart`'s new
+`tSimAt` is `⟨I, [], σI, …, .restart …, .nil⟩`. N1, N2 are the core (two lemmas, `tSim_commitLe`, `tSim_readOk`).
+**The three histories** (`walRead` computed with the flag, `c` = the image's commit):
+- R3-16: `I = L ++ [snap 10, save(0,[11])]`, `c = 3`: `walRead I = some ⟨c3, base 3, [4,5]⟩`, commit ≤ last at every
+  prefix (3 ≤ 3, 5); N1, N2 hold, `Reach I` with that σ. (The guide's failure there is gone with the guide.)
+- R3-19 (R3-18's example, `G.last = 5`, junk record 10 + `[11,12]`, `B` receives 11): no guide to check `gSnapOk 11`;
+  the read at `c ≥ 11` applies 10 (base 10, `[11,12]`), 11 (inside the log, above the commit: base 11, `[]`, flag
+  on), then `B`'s `Save` (entries from 12): succeeds, commit ≤ last at every prefix. Holds.
+- R3-20: `walRead I = some ⟨c10, base 10, []⟩` (computed there), prefixes 0≤0.., 5≤7, 5≤10, 5≤12, 10≤10. Holds;
+  `Reach I` at that σ, which is junk-free (`c ≥` every applied record).
+**What is still open (why N1/N2 are not one-liners).** The images of round `k+1` are `A ++ B'` where `I`'s commit
+`c ≥ c_A` keeps records of `A` that `walRead A` filtered, so `walRead I`'s fold over `A` is not `σA`'s. The proof is
+an induction over `Reach` with a statement about the folds of `A` at every commit `c ≥ c_A`: `Dom R σA :=
+R.hs = σA.hs ∧ σA.b ≤ R.b ∧ σA.last ≤ R.last` at the end of `A` (then a `TDisc` `Save` contiguous for `σA` is never
+past `R`'s end: N1 by `R.commit = G.commit ≤ G.last ≤ R.last`, checked on paper for `Save`s; records kept by both
+or by `R` only keep `Dom` since `walSaveSnap` above the commit clears to base `m`), and N2's failure side: where
+`R`'s fold fails, so does every `walReadAt I k s`. The risky case found on paper: `R`'s flag cleared by an entry
+in `(σA.b, R.b]` while `σA`'s stays on, then a torn received `Save` past the end: `R` fails. Example:
+`[snap5, save(c5,[6,7]), snap10, save(0,[11,12])] ++ [save(c10,[8,9,10]), snap20, save(0,[21])]`, `c = 10`:
+`walRead = none`, and every `walReadAt` (from 0 at base 10, from snap 10) fails the same way, so N2 holds there.
+N2 in general needs "fold fails from fresh ⇒ fails from base `s` at `k`" for these histories (the generalized
+`readAll_bad`), not yet proved.

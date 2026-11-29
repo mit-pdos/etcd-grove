@@ -14,15 +14,15 @@ keeps:
   commit not going down, every entry above the old commit (`tDSave`); an own snapshot at or below the
   commit; a received one above the last index immediately followed by its `Save` (commit at least the
   record's index, entries above it).
-* **`tSimAt H n σ`**: the history is `A ++ B`, `A` (at most the mark `n` long) the image the last restart
-  read, whose restart read (its guide re-marked by its own commit, `SimFold.gFold`) is `σA`, and `B` is
-  disciplined from `σA` to `σ` (`σ`: the member's raft-like fields' view). **`tSim H n`**: that, or such a
-  history followed by a received snapshot's record whose `Save` has not come yet.
+* **`tSimAt H n σ`** (design (e), R3-21): the history is `A ++ B`, `A` (at most the mark `n` long) a
+  restart the tester reached (`Reach A σA`: an image of an earlier such history that reads back, with
+  its read `σA = walRead A`), and `B` disciplined from `σA` to `σ` (the member's raft-like fields' view).
+  **`tSim H n`**: that, or such a history followed by a received snapshot's record whose `Save` has not
+  come yet.
 
-Results: `tSim_readsBack` (every image at the mark: `ReadAll`'s success gives `walReadsBack`, through
-`SimFold.gFold_remask` and `gFold_readsBack`, the torn `Save` after a received record failing `ReadAll`,
-`SimFold.readAll_bad`), `tSim_restart` (an image `ReadAll` succeeds on starts a new `tSimAt` at its own
-length, at its `walRead`), and the steps (`tSimAt_save`, `_own`, `_recv`, `tSim_snapT`, `_mark`).
+Results: `tSim_readsBack`, `tSim_restart`, `tSim_restartRead` (a restart from an image starts a new
+`tSimAt` at its `walRead`), from the two open lemmas `tSim_commitLe` (N1) and `tSim_readOk` (N2); and
+the steps (`tSimAt_save`, `_own`, `_recv`, `tSim_snapT`, `_mark`).
 -/
 module
 
@@ -65,9 +65,32 @@ inductive TDisc : StorContents → WalHist → StorContents → Prop
 def tRestartG (A : WalHist) : List (WalOp × Bool) :=
   remask (uint.nat (walLastHS A).Commit') (A.map (fun o => (o, true)))
 
-/-- **The history since the last restart is disciplined**, ending at `σ` (see the file header). -/
+/-- **The restart states the tester reaches** (design (e), packet "R3-21"): the empty history, or an
+image, at the mark, of a disciplined history since a reached restart (`B`, or `B` and a received
+snapshot's record whose `Save` has not come), which reads back, with its read. -/
+inductive Reach : WalHist → StorContents → Prop
+  | nil : Reach [] walFresh
+  | restart {A B I : WalHist} {σA σ σI : StorContents} {n : Nat} :
+      Reach A σA → A.length ≤ n → TDisc σA B σ → walImg (A ++ B) n I → walReadsBack I →
+      walRead I = some σI → Reach I σI
+  | restartT {A B I : WalHist} {σA σ σI : StorContents} {n : Nat} {m : SnapshotMetadataM} {al : Bool} :
+      Reach A σA → A.length ≤ n → TDisc σA B σ → σ.last < uint.nat m.Index' →
+      walImg (A ++ B ++ [.snap m al]) n I → walReadsBack I → walRead I = some σI → Reach I σI
+
+theorem Reach.read {A : WalHist} {σA : StorContents} (h : Reach A σA) :
+    walReadsBack A ∧ walRead A = some σA := by
+  cases h with
+  | nil =>
+    refine ⟨⟨fun k τ' hk => ?_, walFresh, rfl⟩, rfl⟩
+    simp only [List.filter_nil, List.take_nil, walFoldChkFrom, Option.some.injEq] at hk
+    subst hk; simp [walFresh, StorContents.commit, StorContents.last]
+  | restart _ _ _ _ hb hr => exact ⟨hb, hr⟩
+  | restartT _ _ _ _ _ hb hr => exact ⟨hb, hr⟩
+
+/-- **The history since the last restart is disciplined**, ending at `σ`: a reached restart `A` (at
+most the mark long) with its read `σA`, then `B` disciplined from `σA` (see the file header). -/
 def tSimAt (H : WalHist) (n : Nat) (σ : StorContents) : Prop :=
-  ∃ A B σA, H = A ++ B ∧ A.length ≤ n ∧ gFold walFresh (tRestartG A) = some σA ∧ TDisc σA B σ
+  ∃ A B σA, H = A ++ B ∧ A.length ≤ n ∧ Reach A σA ∧ TDisc σA B σ
 
 /-- **`tSimAt`, or such a history followed by a received snapshot's record** whose `Save` has not come. -/
 def tSim (H : WalHist) (n : Nat) : Prop :=
@@ -114,7 +137,7 @@ theorem tSim_mark {H : WalHist} {n n' : Nat} (hn : n ≤ n') (hs : tSim H n) : t
 
 /-- The empty history (`Create`'s), at any mark. -/
 theorem tSimAt_nil (n : Nat) : tSimAt [] n walFresh :=
-  ⟨[], [], walFresh, rfl, Nat.zero_le _, rfl, .nil _⟩
+  ⟨[], [], walFresh, rfl, Nat.zero_le _, .nil, .nil _⟩
 
 /-! ## The discipline as a guide -/
 
@@ -332,37 +355,6 @@ theorem remask_congr (c : Nat) {L L' : List (WalOp × Bool)} (h : L.map Prod.fst
       simp only [List.map_cons, List.cons.injEq] at h ⊢
       exact ⟨by rw [h.1], ih h.2⟩
 
-/-- **The torn `Save` after a received snapshot's record fails the restart's read too.** -/
-theorem walRead_bad {L : List (WalOp × Bool)} {σ1 : StorContents} (hL : gFold walFresh L = some σ1)
-    (hk : gKept σ1.commit L) {m : SnapshotMetadataM} {al : Bool} (hc : σ1.commit < uint.nat m.Index')
-    (hl : σ1.last < uint.nat m.Index') {es : List EntryM} (hne : es ≠ [])
-    (hes : ∀ e ∈ es, uint.nat m.Index' < uint.nat e.Index') :
-    walRead (L.map Prod.fst ++ [WalOpG.snap m al, WalOpG.save ⟨W64 0, W64 0, W64 0⟩ es]) = none := by
-  -- R3-16: FALSE under the fixed reader (see `SimFold.readAll_bad`; packet "R3-16"). The pre-fix proof:
-  /-
-  have hhs : walLastHS (L.map Prod.fst ++ [WalOpG.snap m al, WalOpG.save ⟨W64 0, W64 0, W64 0⟩ es]) =
-      σ1.hs := by
-    rw [walLastHS_bad, walLastHS_eq, gFold_hs L hL]; rfl
-  have hcI : uint.nat (walLastHS (L.map Prod.fst ++
-      [WalOpG.snap m al, WalOpG.save ⟨W64 0, W64 0, W64 0⟩ es])).Commit' = σ1.commit := by rw [hhs]; rfl
-  unfold walRead
-  rw [hcI, List.filter_append]
-  have hnc : ¬ uint.nat m.Index' ≤ σ1.commit := by omega
-  simp only [List.filter_cons, walKeep, hnc, decide_false, Bool.false_eq_true, ↓reduceIte, decide_true,
-    List.filter_nil]
-  obtain ⟨R1, hR1, hrel⟩ := gFold_remask σ1.commit L hL (SRel_refl _) hk
-  rw [remask_congr _ (L' := (L.map Prod.fst).map (fun o => (o, true))) (by simp [Function.comp_def])] at hR1
-  obtain ⟨hf, -⟩ := gFold_remask_filter σ1.commit (L.map Prod.fst)
-    (by simp [walFresh, StorContents.commit, StorContents.last]) hR1
-  rw [walFoldChkFrom_append, hf, Option.bind_some]
-  have hb : R1.b ≤ σ1.commit := by
-    refine walFoldChkFrom_b_le (fun m' al' hm' => ?_) (by simp [walFresh, StorContents.b]) hf
-    have := (List.mem_filter.1 hm').2
-    simpa [walKeep] using this
-  have hRl := SRel_last hrel
-  exact save_fail (by omega) _ hne hes
-  -/
-  sorry
 
 /-- **A good image: its restart's guide succeeds** (re-marked by its own commit). -/
 theorem good_restart {L : List (WalOp × Bool)} {σ : StorContents} (hg : gFold walFresh L = some σ)
@@ -374,82 +366,44 @@ theorem good_restart {L : List (WalOp × Bool)} {σ : StorContents} (hg : gFold 
   rw [gFold_fresh_commit hg, remask_congr _ (L' := L) (by simp [Function.comp_def])]
   exact hR1
 
-/-- **Every image at the mark: `ReadAll` fails on it, or its restart's guide succeeds.** -/
-theorem tSim_img {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I) :
-    ((∀ cut s σ', ¬ walReadAllOk I cut s σ') ∧ walRead I = none) ∨
-      ∃ σR, gFold walFresh (tRestartG I) = some σR := by
-  -- the part since the restart: the image of a disciplined history, or of one with a trailing record
-  have key : ∀ (A B : WalHist) σA, A.length ≤ n → gFold walFresh (tRestartG A) = some σA →
-      (∀ I', walImg B 0 I' → GoodImg σA I') → walImg (A ++ B) n I →
-      ((∀ cut s σ', ¬ walReadAllOk I cut s σ') ∧ walRead I = none) ∨
-        ∃ σR, gFold walFresh (tRestartG I) = some σR := by
-    intro A B σA hA hgA himg hI
-    obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hA hI
-    have hcA := gFold_fresh_commit hgA
-    rw [tRestartG_fst] at hcA
-    have hkA : gKept σA.commit (tRestartG A) := by
-      intro m al hm
-      unfold tRestartG remask at hm
-      obtain ⟨⟨o, b⟩, -, he⟩ := List.mem_map.1 hm
-      simp only [Prod.mk.injEq] at he
-      obtain ⟨rfl, hk⟩ := he
-      simp only [walKeep, decide_eq_true_eq] at hk
-      omega
-    rcases himg I' hI' with ⟨L, σ'', hm, hg, hk, hc⟩ |
-      ⟨L0, σ1, m, al, es, rfl, hg, hk0, hc0, hc, hl, hne, hes⟩
-    · right
-      have hg' : gFold walFresh (tRestartG A ++ L) = some σ'' := by rw [gFold_append, hgA]; exact hg
-      have hk' : gKept σ''.commit (tRestartG A ++ L) := gKept_append (gKept_mono hkA hc) hk
-      have := good_restart hg' hk'
-      rwa [List.map_append, tRestartG_fst, hm] at this
-    · left
-      have hg' : gFold walFresh (tRestartG A ++ L0) = some σ1 := by rw [gFold_append, hgA]; exact hg
-      have hk' : gKept σ1.commit (tRestartG A ++ L0) := gKept_append (gKept_mono hkA hc0) hk0
-      have h1 := readAll_bad (al := al) hg' hc hl hne hes
-      have h2 := walRead_bad (al := al) hg' hk' hc hl hne hes
-      rw [List.map_append, tRestartG_fst, List.append_assoc] at h1 h2
-      exact ⟨h1, h2⟩
-  rcases hs with ⟨σ, A, B, σA, rfl, hA, hgA, hD⟩ | ⟨H0, σ, m, al, rfl, ⟨A, B, σA, rfl, hA, hgA, hD⟩, hl⟩
-  · exact key A B σA hA hgA (fun I' h => hD.img (gFold_commitLe _ (by simp [walFresh,
-      StorContents.commit, StorContents.last]) hgA) h) hI
-  · refine key A (B ++ [.snap m al]) σA hA hgA ?_ (by rwa [List.append_assoc] at hI)
-    intro I' hI'
-    have hσA := gFold_commitLe _ (by simp [walFresh, StorContents.commit, StorContents.last]) hgA
-    rcases walImg_snoc_cases hI' with hI' | rfl | ⟨_, _, _, ho, _, _⟩
-    · exact hD.img hσA hI'
-    · obtain ⟨LB, hm, hg, hk, hc⟩ := hD.guide
-      have hok : gSnapOk m σ = true := by simp only [gSnapOk, decide_eq_true_eq]; omega
-      exact Or.inl ⟨LB ++ [(.snap m al, false)], σ, by simp [hm], gFold_snoc _ _ _ hg (gStep_snap hok false),
-        gKept_append hk (gKept_false m al), hc⟩
-    · cases ho
+/-- **N1 (R3-21): an image at the mark whose read succeeds has `walCommitLe`.** Open: the induction over
+`Reach` with `Dom` over the folds of `A` at every commit `≥` its own (packet "R3-21"). -/
+theorem tSim_commitLe {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
+    {σ : StorContents} (hr : walRead I = some σ) : walCommitLe I := by
+  sorry -- R3-21: open (N1), see the packet
+
+/-- **N2 (R3-21): an image at the mark `ReadAll` succeeds on has a read.** Open: where the read's fold
+fails, so does every `walReadAt` (the flagged generalization of the old `readAll_bad`; packet "R3-21"). -/
+theorem tSim_readOk {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
+    {cut : Nat} {s : w64 × w64} {σ' : StorContents} (hok : walReadAllOk I cut s σ') :
+    ∃ σ, walRead I = some σ := by
+  sorry -- R3-21: open (N2), see the packet
+
+/-- **A restart from an image whose restart read succeeds** starts the discipline again from that read,
+at the image's length. -/
+theorem tSim_restartRead {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
+    {σ : StorContents} (hr : walRead I = some σ) : walReadsBack I ∧ tSimAt I I.length σ := by
+  have hb : walReadsBack I := ⟨tSim_commitLe hs hI hr, σ, hr⟩
+  refine ⟨hb, I, [], σ, by simp, Nat.le_refl _, ?_, .nil _⟩
+  rcases hs with ⟨σ0, A, B, σA, rfl, hA, hR, hD⟩ | ⟨H0, σ0, m, al, rfl, ⟨A, B, σA, rfl, hA, hR, hD⟩, hl⟩
+  · exact .restart hR hA hD hI hb hr
+  · exact .restartT hR hA hD hl hI hb hr
 
 /-- **`tReadsBackOk` of every image at the mark.** -/
 theorem tSim_readsBack {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I) :
     ∀ cut s σ', walReadAllOk I cut s σ' → walReadsBack I := by
   intro cut s σ' hok
-  rcases tSim_img hs hI with ⟨hbad, -⟩ | ⟨σR, hR⟩
-  · exact absurd hok (hbad cut s σ')
-  · exact (gFold_readsBack hR).1
+  obtain ⟨σ, hr⟩ := tSim_readOk hs hI hok
+  exact (tSim_restartRead hs hI hr).1
 
 /-- **A restart from an image `ReadAll` succeeds on** starts the discipline again from the image's read,
 at the image's length. -/
 theorem tSim_restart {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
     {cut : Nat} {s : w64 × w64} {σ' : StorContents} (hok : walReadAllOk I cut s σ') :
     ∃ σR, walRead I = some σR ∧ walReadsBack I ∧ tSimAt I I.length σR := by
-  rcases tSim_img hs hI with ⟨hbad, -⟩ | ⟨σR, hR⟩
-  · exact absurd hok (hbad cut s σ')
-  · obtain ⟨h1, h2⟩ := gFold_readsBack hR
-    exact ⟨σR, h2, h1, I, [], σR, by simp, Nat.le_refl _, hR, .nil _⟩
-
-/-- **A restart from an image whose restart read succeeds** starts the discipline again from that read,
-at the image's length. -/
-theorem tSim_restartRead {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
-    {σ : StorContents} (hr : walRead I = some σ) : walReadsBack I ∧ tSimAt I I.length σ := by
-  rcases tSim_img hs hI with ⟨-, hbad⟩ | ⟨σR, hR⟩
-  · rw [hbad] at hr; cases hr
-  · obtain ⟨h1, h2⟩ := gFold_readsBack hR
-    rw [h2] at hr; cases hr
-    exact ⟨h1, I, [], σ, by simp, Nat.le_refl _, hR, .nil _⟩
+  obtain ⟨σ, hr⟩ := tSim_readOk hs hI hok
+  obtain ⟨h1, h2⟩ := tSim_restartRead hs hI hr
+  exact ⟨σ, hr, h1, h2⟩
 
 end pure
 
