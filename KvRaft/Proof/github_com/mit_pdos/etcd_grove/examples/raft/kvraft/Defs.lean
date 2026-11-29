@@ -161,9 +161,12 @@ def KdHsLe (h c : HardStateM) : Prop :=
   h.Term' = c.Term' ∧ h.Vote' = c.Vote' ∧ uint.nat h.Commit' ≤ uint.nat c.Commit'
 
 /-- (2026-11-29, #66) **The image `M` at the driver's hard state `c`** (`kdDmuInv`'s `cm`): its hard
-state below `c` (`KdHsLe`), its log's start at most `c`'s commit index. -/
+state below `c` (`KdHsLe`), its log's start at most `c`'s commit index, which is at most the larger of
+the image's start and commit index (the restart commit, `StorContents.rcommit`, where raft restarts
+from the image's file). -/
 def KdImgC (M : StorFile) (c : HardStateM) : Prop :=
-  KdHsLe M.hs c ∧ uint.nat M.prev ≤ uint.nat c.Commit'
+  KdHsLe M.hs c ∧ uint.nat M.prev ≤ uint.nat c.Commit' ∧
+    uint.nat c.Commit' ≤ max (uint.nat M.prev) (uint.nat M.hs.Commit')
 
 /-- The file's bytes (`durable.Write(file, string(encode()))`). -/
 def kdFileVal (o : Option StorFile) : Option GoString := o.map encStor

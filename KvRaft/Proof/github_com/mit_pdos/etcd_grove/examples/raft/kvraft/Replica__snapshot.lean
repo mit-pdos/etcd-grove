@@ -200,7 +200,7 @@ theorem Replica.snapshot.wp_proof
             ⌜KdImgC (imgCreateSnapshot M q.index' (some cc) bs) c⌝) $$ [Hcm]
         · icases Hcm with ⟨%c, Hcm, %Hc⟩
           iexists c; iframe Hcm; ipureintro
-          exact kdImgC_transport M _ c Hc rfl (Or.inl (Nat.le_refl _))
+          exact kdImgC_transport M _ c Hc rfl (Or.inl (Nat.le_refl _)) (Nat.le_refl _)
         iexists ip, imgCreateSnapshot M q.index' (some cc) bs, fz
         rw [show (imgCreateSnapshot M q.index' (some cc) bs).hs = M.hs from rfl,
           show (imgCreateSnapshot M q.index' (some cc) bs).prev = M.prev from rfl,
@@ -344,7 +344,7 @@ theorem Replica.snapshot.wp_proof
               ⌜KdImgC (imgCompact M (fi + rb)) c⌝) $$ [Hcm]
           · icases Hcm with ⟨%c, Hcm, %Hc⟩
             iexists c; iframe Hcm; ipureintro
-            exact kdImgC_transport M _ c Hc rfl (Or.inr Hxc)
+            exact kdImgC_transport M _ c Hc rfl (Or.inr Hxc) (by simp only [imgCompact]; word)
           iexists ip, imgCompact M (fi + rb), fz
           rw [show (imgCompact M (fi + rb)).hs = M.hs from rfl,
             show (imgCompact M (fi + rb)).snap = M.snap from rfl,

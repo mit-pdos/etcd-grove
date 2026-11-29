@@ -140,20 +140,22 @@ snapshot is at most the driver's commit index. -/
 theorem img_snap_le_c (M : StorFile) (c : HardStateM) (Hok : KdFileOk M) (Hc : KdImgC M c) :
     uint.nat M.snap.Metadata'.Index' ≤ uint.nat c.Commit' := by
   have H7 := Hok.2.2.2.2.2.2.1
-  obtain ⟨⟨-, -, h1⟩, h2⟩ := Hc
+  obtain ⟨⟨-, -, h1⟩, h2, -⟩ := Hc
   omega
 
 /-- (2026-11-29, #66) The image's record of the driver's hard state over a change of the image that
 keeps its hard state and does not raise its log's start past its commit index. -/
 theorem kdImgC_transport (M M' : StorFile) (c : HardStateM) (Hc : KdImgC M c) (hh : M'.hs = M.hs)
-    (hp : uint.nat M'.prev ≤ uint.nat M.prev ∨ uint.nat M'.prev ≤ uint.nat M.hs.Commit') :
+    (hp : uint.nat M'.prev ≤ uint.nat M.prev ∨ uint.nat M'.prev ≤ uint.nat M.hs.Commit')
+    (hm : uint.nat M.prev ≤ uint.nat M'.prev) :
     KdImgC M' c := by
-  obtain ⟨⟨h1, h2, h3⟩, h4⟩ := Hc
-  refine ⟨⟨?_, ?_, ?_⟩, ?_⟩
+  obtain ⟨⟨h1, h2, h3⟩, h4, h5⟩ := Hc
+  refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
   · rw [hh]; exact h1
   · rw [hh]; exact h2
   · rw [hh]; exact h3
   · omega
+  · rw [hh]; omega
 
 end pure
 
