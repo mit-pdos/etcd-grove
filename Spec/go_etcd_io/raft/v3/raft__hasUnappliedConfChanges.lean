@@ -24,16 +24,26 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- `r.hasUnappliedConfChanges()`: whether a committed entry not applied yet (at
-`(applied, committed]`, `unappliedEnts`) is a configuration change (`IsConfEnt`).
+`(applied, committed]`, `unappliedEnts`) is a configuration change (`IsConfEnt`), or two entries
+past `applied` (`unappliedLogEnts`) are (`UnappliedConf`).
+
+(2026-11-29, the upstream raft fix for campaigning in a stale configuration after losing the
+commit index) The body scans `(applied, lastIndex]` (`r.raftLog.lastIndex()`), counting the conf
+entries and recording the first one's index, stops at the second (`errBreak`), and answers
+`count > 1 || count == 1 && first <= committed`. A leader appends a conf entry only after applying
+every earlier one, so of two conf entries the first is committed even when this node's `committed`
+is behind (lost in a crash), and campaigning in the configuration before it could elect a second
+leader. With `DisableConfChangeValidation` it scans only to `committed` (the old answer); the field
+is `false` (`ownRaftPhysCV`'s `HnoCCV`), so that branch is dead here. Until then the answer was
+`∃ e ∈ unappliedEnts, IsConfEnt e`, the first disjunct of `UnappliedConf`.
 
 (Until 2026-10-13: always `false`, from `ownRaftLog`'s `HnoConfChange`, the scope
 assumption that no configuration change is ever requested. Reconfiguration stage D lets
 conf-change entries into the log, and this is the real answer.)
 
-The generated body opens with `if r.raftLog.applied >= r.raftLog.committed { return
-false }` (the range is then empty); otherwise it `scan`s the range, its callback setting
-`found` and stopping the scan with `errBreak` at the first conf-change entry, and
-`Panicf`s on any other error (dead: `scan`'s only errors are the callback's).
+The generated body returns `false` at once on an empty range (`lo >= hi`); otherwise it `scan`s
+it, and `Panicf`s on an error other than `errBreak` (dead: `scan`'s only errors are the
+callback's).
 
 **Owns the receiver.** The method has a pointer receiver and reads `r.raftLog` through
 it four times before anything else, so the triple takes `ownRaftPhys` (until 2026-09-19
@@ -56,7 +66,7 @@ abbrev raft.hasUnappliedConfChanges.spec : Prop :=
     (App (Val (r @!! go.GoType.PointerType raft.ty @!! go!"hasUnappliedConfChanges"))
       (Val #()))
   {{ (b : Bool), RET #b; ownRaftPhysCV c c.voters r id s ∗
-      ⌜b = true ↔ ∃ e ∈ unappliedEnts s.logst, IsConfEnt e⌝ }}
+      ⌜b = true ↔ UnappliedConf s.logst⌝ }}
 
 end spec
 
