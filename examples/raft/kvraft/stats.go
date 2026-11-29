@@ -46,6 +46,9 @@ const (
 	StUDPAcksSent            // acknowledgments sent (of snapshots completed, again or not)
 	StUDPAcksReceived        // acknowledgments received matching a snapshot waiting for one
 	StUDPReceivedDropped     // messages received but dropped, their sender's step queue full
+	StSnapshotsWrittenApart  // Readys' snapshots written alone (split.go, write 1)
+	StEntryChunksWritten     // Readys' entries written cut part way (split.go, write 2)
+	StEntriesWrittenApart    // Readys' entries written apart from their hard state (split.go, write 3)
 	NumStats
 )
 
@@ -62,7 +65,8 @@ var StatNames = [NumStats]string{
 	"udp fragments reordered", "udp messages reordered", "udp multi-fragment messages",
 	"udp reassemblies evicted", "udp bad datagrams", "udp write errors", "udp snapshots acked",
 	"udp snapshot resends", "udp snapshots failed", "udp acks sent", "udp acks received",
-	"udp received dropped",
+	"udp received dropped", "snapshots written apart", "entry chunks written",
+	"entries written apart",
 }
 
 // Stats counts what an incarnation exercised, for the tests' coverage report (the driver reads
