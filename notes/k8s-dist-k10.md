@@ -137,3 +137,53 @@ The pure lemmas L1-L4 (DESIGN-K10-0 §1) were not started: step 2's before/after
   receipt, the pending entry's `⧗ 1`) can apply (A) with its ledger entry, and K11-1 waits for it.
 - The pure lemmas L1-L4 over `pMF` with `Rel P` (DESIGN-K10-0 §1.2) are independent of (A) and can start at once, in a
   new defs module under `Proof/.../examples/k8s/dist/`.
+
+## K10-2 (2026-11-29)
+
+### 1. `casOk` takes one time receipt (applied)
+
+The user approved K10-1's option (A) on 2026-11-29 (via etcd-grove-03). Ledger entry first
+(`notes/specs-only/ledger.md`, "2026-11-29 · `k8s.casOk`"), then commit `9cc8193cf8`:
+
+- `CompactorDefs.lean`: `casOk`'s body `… -∗ revOk γk rev -∗ ⧗ 1 -∗ [∧list] …`, docstring and file header as drafted.
+- `Compact.lean` (proof): `wp_take_receipt as Hr` replaces the `wp_auto` after the put slice literal (`ipersist Hsl2`):
+  that `wp_auto` resolves every function and method of the transaction chain at once (`Version`, `Compare`, `Txn`,
+  `If`/`Then`/`Else`, and `Commit` only after `Else` returns, as a `methods` value already), so the receipt is taken
+  at the first of those resolutions and kept to `Hcas' $$ %ev %rev Hev Hrev Hr`. Imports `Proof.ReceiptTactics`.
+- `Aus.lean` (`casOk_of_cinv`): `iintro !> %ev %rev #Hev #Hrev _`.
+- No `Spec/` text changed; no `TopLevelRobustness`/`TopLevelDefs` file changed (`git diff 87618078d5 --stat`).
+
+### 2. L1-L4 (`PendRel.lean`): written, NOT compiling, NOT committed
+
+`Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/PendRel.lean` is left **untracked** in the worktree (the
+coordinator's hard stop came before its fix). Content (defs tier, pure, no trusted text): `liftP P c`, `FRel P Sf Sl`
+(DESIGN-K10-0 §1.2's `Rel`, with the `NoWrap` guard); L0 (`SSilent.lift`, `SReach.lift`, `PStep.lift`,
+`SReach.noWrap_src`, `pstep_read_keep`, `isObs_of_write`), L1 (`fpost_lift`, `FRel.fpost`, `FRel.pSeqF_step`,
+`FRel.pMF_step`), L2 (`fpost_read_sub`, `FRel.read_far`, `_step`), L3 (`fpost_land`, `FRel.land`, `_step`), L4
+(`FRel.commitW`, `FRel.commitR`, `pstep_errR_all`, and `_step` forms with the premise `∃ c, Sf c ∧ NoWrap c`).
+No lemma was found false; the errors (`etc/lean-check.py -a`, 2026-11-29) are all of three mechanical kinds:
+
+- `cases h with | ok _ _ ho` etc.: the constructors' index arguments (`c`, `i`, ...) are not named in `cases`
+  alternatives; name only the non-index fields (`| ok ho`, `| errW hw ho`, `| errR hw ho`, `| obs o hob ho`,
+  `| apply i hi`, `| perm p hp`, `| foreign hw`).
+- Inside `theorem FRel.xxx`, the bare `fpost` resolves to `FRel.fpost`: write `k8s_dist.fpost` (or rename the
+  theorem `FRel.fpost` to `FRel.fpost_both`).
+- `hs.lift P` with `hs : linkv.PStep …`: dot notation looks in `linkv.PStep`; call `PStep.lift P hs` (or rename
+  to `pstep_lift`).
+
+Next: fix those three, `-a` check, commit.
+
+### 3. T1 option (ii) (drafted, not applied)
+
+`/shared/tmp/k10/encstoreout-nodeepequal.patch` and its note `/shared/tmp/k10/encstoreout-nodeepequal.md`
+(structural `rawEq` instead of `reflect.DeepEqual`; one deviation for review: a `StorageError`'s inner error
+compared by message).
+
+### Build and next
+
+- Build of record for `9cc8193cf8` (casOk): fk-lean1, `fklean1-check.sh` on the 13 leaves of `etc/importers.py
+  --leaves` over the three edited files (k8s `all.TopLevelRobustness`, `compactor.Results`, `etcd3.Results`, the
+  apiserver `etcd3.Results`, k8s/dist's linking modules): `Build completed successfully (13020 jobs)`, exit 0,
+  772 s (log `/shared/tmp/k10/k10-2-build1.log`).
+- Next: (1) fix and commit `PendRel.lean` (§2); (2) T1 waits for Upamanyu (patch drafted, §3); (3) K10-6 (R-a
+  threading) can now rely on `casOk`'s `⧗ 1`; K11's `casOk_of_cinvD` passes it to `kvPfxP_au1H`.
