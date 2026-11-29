@@ -170,8 +170,8 @@ theorem dbCrash [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.f
     (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocalGS GF)
     [sem : @go.Semantics _ L.goose_go_local_context _] (γ : DBNames)
     (i0 : Fs.Ino) (Dl Dn : Data)
-    (hQ : ∀ st st', Q st st' → BoltCrashWhole (· = i0) st st')
-    (Dx : List Fs.Ino) (hi : i0 ∉ Dx) (V' : Fs.Hist) (hN : Fs.Named V'.now i0) (E : CoPset)
+    (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
+    (Dx : List Fs.Ino) (hi : i0 ∉ Dx) (V' : Fs.Hist) (hN : bbolt.DbNamed V'.now i0) (E : CoPset)
     (hE : (↑(bbolt.crashN γ.ns) : CoPset) ⊆ E := by simp) :
     ⊢ dbCrashKeep (hG := ⟨G, L⟩) γ i0 Dl Dn -∗ crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx false V' ={E}=∗

@@ -34,11 +34,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Robustness
 
-/-- `etcdFsSem`'s crash premise, by name: none (`fun _ _ => True`, `FsExts.lean`). The proofs that need a crash to
-leave no torn WAL frame the reader accepts (the WAL's `W1`, `walInv_crash`'s `hQ`) take it as a premise at
-`etcdCQ`, which nothing discharges here; making `etcdCQ` `W1 walCodec` (D6 Q2, pending the owner's review) is
-branch `etcd-safe-crash-w1/2026-11-27`. -/
-abbrev etcdCQ : Fs.OsState → Fs.OsState → Prop := fun _ _ => True
+-- `etcdFsSem`'s crash premise `etcdCQ` (C★: `bbolt.BoltCrashDb`) and `etcdCQ_exists` are in `FsExts.lean`.
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdFsSem
   etcdNetExts_hasIdIssue etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemOk GooseGlobalGS.gooseInvGS

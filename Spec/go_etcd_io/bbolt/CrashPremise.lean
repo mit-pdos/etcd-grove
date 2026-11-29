@@ -35,7 +35,13 @@ the first 56 meta bytes in bytes 56 to 64), its first 56 meta bytes are the slot
     rebuilt meta's txid is the older one), but it is outside the premise.
 
   Justifying the exclusion up to an accidental FNV-64a coincidence needs torn residue not to survive a
-  reopen: an open decision (option C★: `Open` poisons an invalid slot), pending.
+  reopen: **decided, option C★** (2026-11-28/29): a writable, syncing `Open` poisons an invalid slot beside a
+  valid one before its early sync (the fork's `c7bf5a9`, `DB.poisonInvalidMeta`, its checksum set to the
+  complement of its fields' FNV-64a, verified in both modes: `Open.wp_proofG`, and in crash mode the poison phase
+  of `BDur`, whose every crash image is good: no per-byte mix of the slot and its poisoned page validates,
+  `poison_mix_invalid`). So a torn slot's residue never survives a reopen as such: a later torn write over it
+  mixes the new meta with the poisoned page, whose every checksum byte differs from the one its fields need, and
+  validates only by an FNV-64a coincidence among bytes bbolt computed (`notes/axiom-review/cstar-independent.md`).
 - So in a crash image of a meta slot, a byte at a higher offset is as of the same change as one at a
   lower offset, or an older one: the 56 field bytes as of `n` (for a validating slot, by FNV-64a the
   fields and the checksum cannot come from two different metas but by a 2^-64 collision, the
@@ -99,12 +105,27 @@ def BoltCrashWhole (I : Fs.Ino → Prop) (st st' : Fs.OsState) : Prop :=
         ∀ k, 56 ≤ k → k < 64 →
           ∃ m ≤ n, f'.cache (4096 * j + 16 + k) = Fs.valAt (f.cand (4096 * j + 16 + k)) m
 
-/-- **`BoltCrashWhole` is never vacuous at a crash**: from every reachable state (`CacheOk`) with a
-machine crash, the crash that leaves every named file as of its last sync (`Tests.durCrash`) is a
-crash satisfying it (every byte its candidate of stamp 0). -/
-theorem boltCrashWhole_exists (I : Fs.Ino → Prop) {st st' : Fs.OsState} (hok : Fs.Tests.CacheOk st)
-    (hc : Fs.MachineCrash st st') : ∃ st'', Fs.OsCrash st st'' ∧ BoltCrashWhole I st st'' := by
-  refine ⟨Fs.Tests.durCrash st st', Fs.Tests.durCrash_machine hok hc, ?_⟩
+/-- (C★, 2026-11-29) **The inode `i` is named `db`** in the tree `m`, in some directory. -/
+def DbNamed (m : Fs.Tree) (i : Fs.Ino) : Prop := ∃ j : Fs.Ino, m.entry j go!"db" = some (.file i)
+
+/-- (C★, 2026-11-29) **bbolt's crash premise for the files named `db`**: `BoltCrashWhole` for the inodes the
+crash's durable tree names `db` (`DbNamed`). **Trusted, and a property of the program** (F1 of
+`notes/axiom-review/cstar-independent.md`): it holds of etcd's programs, where the only file named `db` is the
+member's `member/snap/db` (`storage/datadir`), written only by bbolt opened writable and syncing, or renamed onto
+`db` only after all its bytes were synced (the snapshot install's `<idx>.snap.db`, defrag's `db.tmp.*`), so that
+every candidate of its bytes is stamped 0 and the premise holds trivially; it is false of a generic program that
+names a file `db` and writes its own bytes there. -/
+def BoltCrashDb (st st' : Fs.OsState) : Prop := BoltCrashWhole (DbNamed st'.fs.treeDur) st st'
+
+/-- `BoltCrashWhole` is antitone in the files it is about. -/
+theorem boltCrashWhole_anti {I J : Fs.Ino → Prop} (h : ∀ i, J i → I i) {st st' : Fs.OsState}
+    (H : BoltCrashWhole I st st') : BoltCrashWhole J st st' :=
+  fun i f f' hJ => H i f f' (h i hJ)
+
+/-- **The crash that leaves every named file as of its last sync satisfies `BoltCrashWhole` for any files**
+(every byte its candidate of stamp 0; C★'s F3: the files may depend on that crash's own tree). -/
+theorem boltCrashWhole_durCrash (I : Fs.Ino → Prop) {st st' : Fs.OsState} :
+    BoltCrashWhole I st (Fs.Tests.durCrash st st') := by
   intro i f f' _ hf hf' _ _ _ j _ hsz _
   have key : ∀ k < 64, f'.cache (4096 * j + 16 + k) = Fs.valAt (f.cand (4096 * j + 16 + k)) 0 := by
     intro k _
@@ -118,6 +139,19 @@ theorem boltCrashWhole_exists (I : Fs.Ino → Prop) {st st' : Fs.OsState} (hok :
       omega
     · cases hf'
   exact ⟨0, fun k hk => key k (by omega), fun k _ hk => ⟨0, Nat.le_refl 0, key k hk⟩⟩
+
+/-- **`BoltCrashWhole` is never vacuous at a crash**: from every reachable state (`CacheOk`) with a
+machine crash, the crash that leaves every named file as of its last sync (`Tests.durCrash`) is a
+crash satisfying it (every byte its candidate of stamp 0). -/
+theorem boltCrashWhole_exists (I : Fs.Ino → Prop) {st st' : Fs.OsState} (hok : Fs.Tests.CacheOk st)
+    (hc : Fs.MachineCrash st st') : ∃ st'', Fs.OsCrash st st'' ∧ BoltCrashWhole I st st'' :=
+  ⟨Fs.Tests.durCrash st st', Fs.Tests.durCrash_machine hok hc, boltCrashWhole_durCrash I⟩
+
+/-- **`BoltCrashDb` is never vacuous at a crash** (C★'s F3): from every reachable state with a machine crash,
+`Tests.durCrash` is a crash satisfying it. -/
+theorem boltCrashDb_exists {st st' : Fs.OsState} (hok : Fs.Tests.CacheOk st) (hc : Fs.MachineCrash st st') :
+    ∃ st'', Fs.OsCrash st st'' ∧ BoltCrashDb st st'' :=
+  ⟨Fs.Tests.durCrash st st', Fs.Tests.durCrash_machine hok hc, boltCrashWhole_durCrash _⟩
 
 end bbolt
 end EtcdGrove
