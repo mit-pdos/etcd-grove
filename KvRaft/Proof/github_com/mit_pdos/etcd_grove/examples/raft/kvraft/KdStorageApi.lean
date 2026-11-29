@@ -304,6 +304,8 @@ theorem kdContents_some_last (f : StorFile) :
     (kdContents (some f)).last = uint.nat f.prev + f.ents.length := rfl
 theorem kdContents_some_commit (f : StorFile) :
     (kdContents (some f)).commit = uint.nat f.hs.Commit' := rfl
+theorem kdContents_some_rcommit (f : StorFile) :
+    (kdContents (some f)).rcommit = max (uint.nat f.prev) (uint.nat f.hs.Commit') := rfl
 theorem kdContents_some_base_term (f : StorFile) :
     (kdContents (some f)).base.term' = f.prevTerm := rfl
 
@@ -325,7 +327,7 @@ theorem kd_restartStorage
     (hns : ¬ clusterNoSnap γ)
     (Hok : KdFileOk f) (He0 : e0.Term' = f.prevTerm)
     (Hbf : uint.nat f.prev ≤ uint.nat f.snap.Metadata'.Index')
-    (Hsc : uint.nat f.snap.Metadata'.Index' ≤ uint.nat f.hs.Commit') :
+    (Hsc : uint.nat f.snap.Metadata'.Index' ≤ max (uint.nat f.prev) (uint.nat f.hs.Commit')) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvraft -∗
       kdStorRec s ms γs -∗ kdStorBoot s bp boot -∗
       memStorLock ms γs -∗ memStorFresh ms γs (uint.nat f.prev) (kdFreshSnap f) -∗
@@ -349,7 +351,7 @@ theorem kd_restartStorage
   icases Hrec' with ⟨#Hf, -⟩
   unfold restartStorage storHolds
   simp only [kdContents_some_hs, kdContents_some_b, kdContents_some_ents, kdContents_some_last,
-    kdContents_some_commit, kdContents_some_base_term]
+    kdContents_some_commit, kdContents_some_base_term, kdContents_some_rcommit]
   iexists (interface.mk (go.GoType.PointerType kStorageTy) #s)
   iexists iprop(memStorFresh ms γs (uint.nat f.prev) (kdFreshSnap f) ∗ memStorMeta ms γs f.hs ∗
     memLog γs (uint.nat f.snap.Metadata'.Index' + 1) (DFrac.own 1)

@@ -169,6 +169,23 @@ theorem ownImage_to_pt (p : Loc) (I : StorFile) :
   ipureintro; exact ⟨rfl, rfl, Hwf⟩
 
 open Iris.ProofMode in
+/-- (2026-11-29, #66) The image's hard state field (what `m.hs` reads). -/
+theorem ownImage_hs (p : Loc) (I : StorFile) :
+    ownImage (GF := GF) p I ⊢ ∃ hsp : Loc, p.[KImage, go!"hs"] ↦ hsp ∗ hsOpt hsp I.hs ∗
+      (p.[KImage, go!"hs"] ↦ hsp -∗ ownImage p I) := by
+  iintro H
+  iunfold ownImage at H
+  icases H with ⟨%hsp, %sp, %es, H⟩
+  iNamed H
+  iexists hsp
+  iframe Hhs HhsO
+  iintro Hhs
+  iunfold ownImage
+  iexists hsp, sp, es
+  iframe # ∗
+  ipureintro; exact ⟨Hwf, Hnn⟩
+
+open Iris.ProofMode in
 /-- (2026-11-29, #66) **A struct points-to holding an image's value is the image** (`m := *base`). -/
 theorem ownImage_of_pt (p : Loc) (v : KImage) (I : StorFile) :
     (p ↦ v ∗ imgValOk v I : IProp GF) ⊢ ownImage p I := by
