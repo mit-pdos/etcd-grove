@@ -216,8 +216,8 @@ theorem Replica.snapshot.wp_proof
         isplitr
         · simp only [imgCreateSnapshot, Option.getD_some, Hti]; iexact Hcert
         isplitr
-        · ipureintro; intro f hf; obtain ⟨h1, h2, h3⟩ := Hfb f hf
-          refine ⟨h1, h2, ?_⟩; try simp only [imgCreateSnapshot, memSnapMade]
+        · ipureintro; intro f hf; obtain ⟨h0, h1, h2, h3⟩ := Hfb f hf
+          refine ⟨h0, h1, h2, ?_⟩; try simp only [imgCreateSnapshot, memSnapMade]
           word
         iapply kdPhaseInv_transport γ id n ρ.ph.ph S M _ pz Hok'.2 $$ Hph
     imod Hblk with ⟨%Herr, HI, #Hilb⟩
@@ -362,8 +362,8 @@ theorem Replica.snapshot.wp_proof
           isplitr
           · ipureintro; exact Hok'.1
           isplitr
-          · ipureintro; intro f hf; obtain ⟨h1, h2, h3⟩ := Hfb f hf
-            refine ⟨h1, ?_, h3⟩; try simp only [imgCompact]
+          · ipureintro; intro f hf; obtain ⟨h0, h1, h3, h2⟩ := Hfb f hf
+            refine ⟨h0, h1, ?_, h2⟩; try simp only [imgCompact]
             word
           iapply kdPhaseInv_transport γ id n ρ.ph.ph S M _ pz Hok'.2 $$ Hph
       wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked $HI]
