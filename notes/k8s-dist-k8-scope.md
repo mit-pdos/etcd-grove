@@ -2587,4 +2587,7 @@ START HERE:
   `kvGetFuture_law_holds` is in `EtcdClientDistLinked.lean` (namespace `kubernetes`).
 - Lists: `etc/link-lean-first-k8s.txt` `Client__*+V` entries; Link regenerated (`etc/gen-link.py --k8s > Link.lean`).
 - Checked: every changed file `lean-check -a` on fk-lean1, 0 errors. Net since K8-59's head: -610 lines.
-- Builds: see the K8-61 report (leaves on fk-lean1, then gates).
+- Built: the six leaves on fk-lean1 (log `/home/ubuntu/eg/logs/k8s-dist-k8_2026-11-28-20261129-141420.log`, exit 0);
+  gates green at 31d8f8f3af (`.../k8s-dist-k8_2026-11-28-gates-20261129-142029.log`; tcb 355 axioms, 0 sorries) after one
+  fix: `etc/bounds-allow.txt` allows `callG`'s `threadBound` premise (K8-59's one spec of `call`, as `call`/`callD`).
+- Left: nothing of the collapse; a twin check of `examples/etcd/dist/client`'s `*.wp_proofKv` is a separate item.
