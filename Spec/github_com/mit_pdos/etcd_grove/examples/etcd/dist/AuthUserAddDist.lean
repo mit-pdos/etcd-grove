@@ -21,7 +21,7 @@ namespace authd
 open Iris Iris.BI Net client go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver
 
 section spec
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt] [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -51,7 +51,7 @@ abbrev Auth_UserAdd_dist.spec : Prop :=
       -- (`issues/etcd-auth-useradd-long-name-fatal.md`)
       ⌜strsSizeOk [name, pw] ∧ name.length ≤ backend.maxKeySize⌝ ∗
       □ (∀ um : apply.UserAddModel, ⌜um.name = name ∧ um.noPassword = false⌝ →
-        histAu γR Γ.kv srvAuthSt0 (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
+        histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
           (irrUserAdd um) Q) }}
     (App (App (App (Val (ap @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!!
         go!"UserAdd")) (Val #(GoInterface.ok ctx))) (Val #name)) (Val #pw))

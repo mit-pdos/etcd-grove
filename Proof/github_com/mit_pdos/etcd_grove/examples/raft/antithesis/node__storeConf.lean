@@ -8,7 +8,9 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.StoreJust
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessPersist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__storeConf
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 public import Spec.go_etcd_io.raft.v3.MemoryStorage__Snapshot
 public import Spec.go_etcd_io.raft.v3.raftpb.Snapshot__GetMetadata
 public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndex
@@ -34,19 +36,19 @@ variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.ch
 
 variable [raft_sem : go_etcd_io.raft.v3.Assumptions]
 
-theorem node.storeConf.wp_proof (wp_Snapshot : MemoryStorage.Snapshot.spec (GF := GF) (hG := hG))
+/-- **Under B2** (B1's proof over `antClusterB2`). -/
+theorem node.storeConf.wp_proofB2 (wp_Snapshot : MemoryStorage.Snapshot.spec (GF := GF) (hG := hG))
     (wp_GetMetadata : raftpb.Snapshot.GetMetadata.spec (GF := GF) (hG := hG))
     (wp_MdGetIndex : raftpb.SnapshotMetadata.GetIndex.spec (GF := GF) (hG := hG)) :
-    node.storeConf.spec (GF := GF) (hG := hG) := by
+    node.storeConf.specB2 (GF := GF) (hG := hG) := by
   intro c γ n j ms γs h sv hsv
   wp_start as ⟨#Hc, #Hn, Hst, #Hlock, Hmeta, Hfresh⟩
   ihave #Hc' := Hc
-  iunfold antCluster at Hc'
-  icases Hc' with ⟨%cfg, %r, %ns, %stop, #Hcfg, %Hcok, %Hmode, #Hr, #Hrec, #Hro, #Hnodes, #Hstop, #Hbc,
-    #Hnj, #Hmu, #Hinv, %Hfits, #Hpm⟩
+  iunfold antClusterB2 at Hc'
+  icases Hc' with ⟨%cfg, %r, %ns, %stop, -, -, %Hmode, -, -, #Hro, -⟩
   iunfold clusterRO at Hro
   icases Hro with ⟨%nsl, %ivl, #Hns, #Hnsl, %HN, #Hmd, #Hiv, #Hivs⟩
-  iunfold nodeRO at Hn
+  iunfold nodeROB2 at Hn
   icases Hn with ⟨%ch, %d, #Hnc, #Hid, #Hname, #Hin, #Hbag, #Hd, #Hlog⟩
   ihave #Hraft : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 $$ []
   · iPkgInit

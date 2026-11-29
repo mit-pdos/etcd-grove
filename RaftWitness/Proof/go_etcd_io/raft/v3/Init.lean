@@ -61,7 +61,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-theorem google_golang_org.protobuf.proto.wp_initialize'
+theorem google_golang_org.protobuf.proto.wp_initialize' [HasExt reflectExt]
     [google_golang_org.protobuf.proto.Assumptions] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.google_golang_org.protobuf.proto get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
@@ -89,7 +89,7 @@ theorem google_golang_org.protobuf.proto.wp_initialize'
   iframe Hown
   is_pkg_init_finish
 
-theorem go_etcd_io.raft.v3.raftpb.wp_initialize'
+theorem go_etcd_io.raft.v3.raftpb.wp_initialize' [HasExt reflectExt]
     [go_etcd_io.raft.v3.raftpb.Assumptions] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.raft.v3.raftpb get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
@@ -182,7 +182,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
-theorem go_etcd_io.raft.v3.quorum.wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem go_etcd_io.raft.v3.quorum.wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.raft.v3.quorum get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val go_etcd_io.raft.v3.quorum.initialize') (Val #()))
@@ -203,7 +203,7 @@ theorem go_etcd_io.raft.v3.quorum.wp_initialize' (get_is_pkg_init : GoString →
   iframe Hown
   is_pkg_init_finish
 
-theorem go_etcd_io.raft.v3.tracker.wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem go_etcd_io.raft.v3.tracker.wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.raft.v3.tracker get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val go_etcd_io.raft.v3.tracker.initialize') (Val #()))
@@ -225,7 +225,7 @@ theorem go_etcd_io.raft.v3.tracker.wp_initialize' (get_is_pkg_init : GoString �
   iframe Hown
   is_pkg_init_finish
 
-theorem go_etcd_io.raft.v3.confchange.wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem go_etcd_io.raft.v3.confchange.wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.raft.v3.confchange get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val go_etcd_io.raft.v3.confchange.initialize') (Val #()))
@@ -276,7 +276,7 @@ theorem io_isPkgInit_Discard :
       ∃ w : GoInterface, typedPointsto (globalAddr io.Discard) w DFrac.discard := by
   with_unfolding_all exact (isPkgInit_access (PROP := IProp GF) pkg_id.io).trans sep_elim_left
 
-theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.raft.v3 get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))

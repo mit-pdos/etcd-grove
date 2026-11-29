@@ -296,9 +296,9 @@ theorem putget_safe.premisesSat :
     premise_sat% putget_safe.spec without [Haf, Hbuq, Hrf, Hdbo, Hfips, HEnv] := by
   intros
   refine ⟨peerA, clientA, pgId, [pgCtx], pgBoot, pgBootCore, pgBootGo,
-    freshState ((∅ : IdIssueState), fsRoots memberRoots, (default : Net.NetLocal), ()),
-    freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ()),
-    ⟨((), (), (default : Net.NetGlobal), ()), ∅⟩,
+    freshState ((∅ : IdIssueState), fsRoots memberRoots, (default : Net.NetLocal), ((), ())),
+    freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"tmp"), (default : Net.NetLocal), ((), ())),
+    ⟨((), (), (default : Net.NetGlobal), ((), ())), ∅⟩,
     ⟨memberRoots_init, memberRoots_walAreas⟩, fsInit_fsOneRoot _ tmp_rootForm,
     by unfold peerA; decide +kernel, by unfold clientA; decide +kernel, ?_, by exts_init, ?_⟩
   · intro m hm
@@ -308,9 +308,9 @@ theorem putget_safe.premisesSat :
     simp only [system, List.nil_append, List.mem_cons, List.not_mem_nil, or_false] at hm
     -- (etcd_safe crash line, D4a) `etcdFsSem`'s `initLocal` is `FsInit`: given explicitly
     rcases hm with rfl | rfl
-    · exact ⟨trivial, memberRoots_init, by first | trivial | rfl | (simp <;> trivial), trivial⟩
+    · exact ⟨trivial, memberRoots_init, by first | trivial | rfl | (simp <;> trivial), (by first | trivial | exact ⟨trivial, trivial⟩ | (constructor <;> trivial))⟩
     · exact ⟨trivial, fsInit_fsOneRoot _ tmp_rootForm, by first | trivial | rfl | (simp <;> trivial),
-        trivial⟩
+        (by first | trivial | exact ⟨trivial, trivial⟩ | (constructor <;> trivial))⟩
 
 end etcd_putget_dist
 end EtcdGrove

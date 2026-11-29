@@ -28,15 +28,15 @@ variable [GooseExts]
 
 /-- A monitor's request is a plain non-write request of a good shape (`srvMonitorPermitM_of`'s). -/
 theorem monitorReq_prop (lid : w64) (rq : apply.IRRModel) (h : monitorReq lid rq) :
-    plainReq rq ∧ ¬ writeKind (apply.dispatchKind rq) ∧ irrNoZeroEnd rq ∧ rqShape .none rq := by
+    plainReq rq ∧ ¬ writeKind (apply.dispatchKind rq) ∧ rqShape .none rq := by
   have hs := rqShape_of_monitorReq lid rq h
-  obtain ⟨⟨hz, hna, hns, hk⟩, -⟩ := h
+  obtain ⟨⟨hna, hns, hk⟩, -⟩ := h
   have hk' : apply.dispatchKind rq = .clusterMemberAttrSet ∨
       apply.dispatchKind rq = .clusterVersionSet := by
     rcases hk with hk | ⟨hk, -⟩
     · exact Or.inl hk
     · exact Or.inr hk
-  refine ⟨?_, ?_, hz, hs⟩
+  refine ⟨?_, ?_, hs⟩
   · refine ⟨?_, putgetKind_cluster rq hk'⟩
     unfold plainCover; rcases hk' with hk' | hk' <;> rw [hk'] <;> exact ⟨hns, hna⟩
   · unfold writeKind; rcases hk' with hk' | hk' <;> rw [hk'] <;> decide
@@ -49,7 +49,7 @@ theorem monitorReq_withHeader (lid : w64) (rq : apply.IRRModel) (hm : apply.Head
 theorem attrIdOk_of_monitorReq (S : GSet w64) (lid : w64) (rq : apply.IRRModel)
     (h : monitorReq lid rq) (hl : lid ∈ S) : attrIdOk S rq := by
   intro _
-  exact ⟨h.1.1, fun a ha => by rw [h.2.1 a ha]; exact hl⟩
+  exact fun a ha => by rw [h.2.1 a ha]; exact hl
 
 end pure
 
@@ -89,8 +89,8 @@ theorem srvMonitorPermitM_of (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
     iunfold reqPropOkW
     ileft
     ipureintro
-    obtain ⟨h1, h2, h3, h4⟩ := monitorReq_prop lid rq hrq
-    exact ⟨h1, h2, h3, rqShape_mono _ _ h4, rfl⟩
+    obtain ⟨h1, h2, h4⟩ := monitorReq_prop lid rq hrq
+    exact ⟨h1, h2, rqShape_mono _ _ h4, rfl⟩
   · iunfold reqPropOkM
     isplitl
     rotate_left
@@ -99,9 +99,9 @@ theorem srvMonitorPermitM_of (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
     iunfold reqPropOkOn
     ileft
     ipureintro
-    obtain ⟨h1, h2, h3, h4⟩ := monitorReq_prop lid (apply.withHeader rq hm)
+    obtain ⟨h1, h2, h4⟩ := monitorReq_prop lid (apply.withHeader rq hm)
       ((monitorReq_withHeader lid rq hm).2 hrq)
-    exact ⟨h1, h2, h3, h4, rfl⟩
+    exact ⟨h1, h2, h4, rfl⟩
 
 end defs
 

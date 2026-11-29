@@ -286,10 +286,10 @@ def readRes (r : Option TContents) (v : contents) (ok : Bool) : IProp GF :=
   | some c => iprop(⌜ok = true⌝ ∗ contentsRep v c)
   | none => iprop(⌜ok = false⌝)
 
-/-- An entry step's result: the entries `x` (read-only) and `true`, or `false` (`none`). -/
-def entsRes (r : Option (List TEnt)) (s : GoSlice) (ok : Bool) : IProp GF :=
+/-- An entry step's result: the entries `x.1` (read-only), the flag `x.2` and `true`, or `false` (`none`). -/
+def entsRes (r : Option (List TEnt × Bool)) (s : GoSlice) (d ok : Bool) : IProp GF :=
   match r with
-  | some x => iprop(⌜ok = true⌝ ∗ s ↦*□ x)
+  | some x => iprop(⌜ok = true ∧ d = x.2⌝ ∗ s ↦*□ x.1)
   | none => iprop(⌜ok = false⌝)
 
 /-- **The Go oracle `v` is `o`**: the candidates owned, `since` read-only with its capacity, the

@@ -324,11 +324,11 @@ theorem kv.Do.wp_members
     · iright
       iright
       isplitl []
-      · ipureintro; exact Hd.1
+      · ipureintro; exact Hd
       isplitl []
       · iapply (isGrpcRpcs_md _ _ _).1; iapply (kvRegs_rpcDelete ms) $$ Hregs
       iapply (kvReqPre_wand api (ms.map SrvAt.addr) (floorsAt ms F) _ _
-        ((deleteSpec_of ms F (deleteWireOf o) Q Hd.2).trans
+        ((deleteSpec_of ms F (deleteWireOf o) Q).trans
           (attemptPre_md conn om (kvDeleteSpec ms) _ _)))
       iframe HF Hu
   inext
@@ -392,12 +392,12 @@ theorem kv.Do.wp_proof
     · iright
       iright
       isplitl []
-      · ipureintro; exact Hd.1
+      · ipureintro; exact Hd
       isplitl []
       · iapply (kvRegsV_rpcDelete addrs γ) $$ Hregs
       ihave Hu := writeAu_upd dup γ _ Q $$ Hu
       iapply (kvReqPre_of_upd api addrs dup _ _
-        (delPre_V conn om γ (deleteWireOf o) Q Hd.2))
+        (delPre_V conn om γ (deleteWireOf o) Q))
       isplitl []
       · iexact Hnr
       · iexact Hu

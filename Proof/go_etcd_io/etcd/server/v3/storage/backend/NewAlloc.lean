@@ -413,22 +413,22 @@ theorem batchFree_init (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t db wtx
   ipureintro
   exact st0_freeOk P D wtx hP
 
-/-- The stop protocol of a new backend. -/
+/-- The stop protocol of a new backend (G1 (β): at its mode tag `t`). -/
 theorem stop_init (γ : BNames) (P : BParams) (W Pk : IProp GF) (sc dc : GoChan) (γsc γdc : ChanNames)
-    (b : Loc) :
+    (b : Loc) (t : Option Fs.Ino) :
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
-    dghostVar γ.sdn (DFrac.own 1) false ∗ savedPropOwn γ.rq (DFrac.own 1) iprop(True) ⊢
-    |={⊤}=> isStopChansAt (GF := GF) γ P W Pk b sc dc γsc γdc ∗
-      ownBroadcastChan dc γdc (bDoneEsc γ P W Pk) .Pending := by
-  iintro ⟨#Hsc, #Hdc, #Hscc, Hsco, #Hdcc, Hdco, Hsdn, Hrq⟩
+    dghostVar γ.sdn (DFrac.own 1) false ∗ savedPropOwn γ.rq (DFrac.own 1) iprop(True) ∗ bModeTag γ t ⊢
+    |={⊤}=> isStopChansAtM (GF := GF) γ P W Pk b sc dc γsc γdc t ∗
+      ownBroadcastChan dc γdc (bDoneEscM γ P W Pk t) .Pending := by
+  iintro ⟨#Hsc, #Hdc, #Hscc, Hsco, #Hdcc, Hdco, Hsdn, Hrq, #Htag⟩
   ihave ⟨Hrq1, Hrq2⟩ : iprop(savedPropOwn (GF := GF) γ.rq (DFrac.own (1 : Qp).half) iprop(True) ∗
       savedPropOwn γ.rq (DFrac.own (1 : Qp).half) iprop(True)) $$ [Hrq]
   · iapply ((saved_prop_fractional γ.rq iprop(True)).fractional (1 : Qp).half (1 : Qp).half).1
     rw [Qp.half_add_half]; iexact Hrq
   imod alloc_broadcast_chan (E := ⊤) (stopQ γ) γsc sc $$ Hscc Hsco with Hsb
   icases bchan_dup_unknown _ _ _ _ $$ Hsb with ⟨Hsb, #Hsbu⟩
-  imod alloc_broadcast_chan (E := ⊤) (bDoneEsc γ P W Pk) γdc dc $$ Hdcc Hdco with Hdb
+  imod alloc_broadcast_chan (E := ⊤) (bDoneEscM γ P W Pk t) γdc dc $$ Hdcc Hdco with Hdb
   icases bchan_dup_unknown _ _ _ _ $$ Hdb with ⟨Hdb, #Hdbu⟩
   imod inv_alloc (bN.@"stop") ⊤
     iprop((ownBroadcastChan sc γsc (stopQ γ) .Pending ∗ dghostVar γ.sdn (DFrac.own 1) false ∗
@@ -440,7 +440,7 @@ theorem stop_init (γ : BNames) (P : BParams) (W Pk : IProp GF) (sc dc : GoChan)
   · inext; ileft; iframe
   imodintro
   iframe Hdb
-  unfold isStopChansAt stopInv
+  unfold isStopChansAtM stopInv
   iframe #
 
 /-- A guard from a list of reader slots. -/
@@ -513,6 +513,91 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
+/-- (G1 (β), the crash-mode `New`) **A fresh commit invariant's parts**, which the constructor allocates and
+its mode's commit invariant takes: the registry's names (`cmtNames`) with an empty registry and a zero commit
+counter, the readers' lower bound of the compaction keys' flag at `D`, and the crash record's token (`recTok`;
+the plain mode drops it). -/
+def cmtFresh (γ : BNames) (P : BParams) (D : Data) : IProp GF :=
+  iprop(∃ gm gc : GName, cmtNames γ gm gc ∗ ghostMapAuth gm 1 (∅ : GMap Nat (GName × GName × Nat)) ∗
+    monoNatAuthOwn gc 1 0 ∗ fkRd γ P (rv0 D) ∗ recTok γ)
+
+/-- (G1 (β)) **The plain commit invariant** from the committed data's other half and the fresh parts. -/
+theorem cmt_alloc_plain (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) :
+    dbHalf γ.db D ∗ cmtFresh γ P D ⊢ |={⊤}=> cmtInvM γ P W Pk (BMode.plain : BMode HasLC.hasLC GF) := by
+  iintro ⟨Hhalf, Hf⟩
+  iunfold cmtFresh at Hf
+  icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, -⟩
+  unfold cmtInvM cmtInv
+  iapply inv_alloc cmtN ⊤ (cmtBody γ P W Pk)
+  inext
+  unfold cmtBody cmtRegs
+  ileft
+  iexists D
+  iframe Hhalf
+  isplitr
+  · rw [show ((D, (⟨∅, W64 0⟩ : RBuf)) : RView) = rv0 D from rfl]
+    iexact Hfkr
+  iexists gm, gc, 0, ∅
+  iframe Hregc Hregm
+  isplitr
+  · iexact Hn
+  iapply BigSepM.bigSepM_empty.2
+  iempintro
+
+/-- (G1 (β), the crash-mode `New`) **The record's handoff** from bbolt's `Open` to the backend's commit
+invariant: bbolt's crash record of the new database `γd`, file `i0`, at `(D, D)`, with the client's payload,
+from `Open`'s commit point (where its update allocates this invariant, inside `Open.specC`'s `COMM`) until
+`New` moves both into its commit invariant (`cmt_alloc_crash`); then the handoff's token `gh`, which `New`
+holds until that move. So the record is never in a local frame. -/
+def recInv (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF) (gh : GName) : IProp GF :=
+  inv (bN.@"rec") iprop((dbCrashKeep γd i0 D D ∗ KB D D) ∨ ghostVar gh 1 ())
+
+instance recInv_persistent (γd : DBNames) (i0 : Fs.Ino) (D : Data) (KB : Data → Data → IProp GF)
+    (gh : GName) : Persistent (recInv (GF := GF) γd i0 D KB gh) := by
+  unfold recInv; infer_instance
+
+/-- (G1 (β)) **The crash-mode commit invariant** from the record's handoff (with its token) and the fresh
+parts, in one ghost step: the record and the payload move from `recInv` (the token in their place) into
+`cmtInvK`'s running branch, at the committed data `D` with the fallback `D`. -/
+theorem cmt_alloc_crash (γ : BNames) (P : BParams) (W Pk : IProp GF) (D : Data) (i0 : Fs.Ino)
+    (KB : Data → Data → IProp GF) (hKBt : ∀ Dl Dn, Timeless (KB Dl Dn)) (hKB : kbStepK KB) (gh : GName) :
+    (recInv γ.db i0 D KB gh ∗ ghostVar gh 1 ()) ∗ cmtFresh γ P D ⊢
+      |={⊤}=> cmtInvM γ P W Pk (BMode.crash i0 KB rfl hKBt hKB : BMode HasLC.hasLC GF) := by
+  iintro ⟨⟨#Hri, Htok⟩, Hf⟩
+  iunfold cmtFresh at Hf
+  icases Hf with ⟨%gm, %gc, #Hn, Hregm, Hregc, #Hfkr, Hrt⟩
+  iunfold recInv at Hri
+  iinv Hri with Hb Hclose
+  icases Hb with (Hb | >Htok')
+  rotate_left
+  · ihave %Hv := ghostVar_valid_2 gh () 1 () 1 $$ Htok Htok'
+    exfalso
+    have : ((1 : Qp) : Rat) + 1 ≤ 1 := Hv.1
+    have : (0 : Rat) < (1 : Qp) := (1 : Qp).2
+    grind
+  imod Hclose $$ [Htok] with -
+  · inext; iright; iexact Htok
+  unfold cmtInvM cmtInvK
+  iapply inv_alloc cmtN ⊤ (cmtBodyK γ P W Pk i0 KB)
+  inext
+  icases Hb with ⟨Hrec, HK⟩
+  unfold cmtBodyK
+  ileft
+  iexists D, D
+  iframe Hrec HK
+  isplitr
+  · rw [show ((D, (⟨∅, W64 0⟩ : RBuf)) : RView) = rv0 D from rfl]
+    iexact Hfkr
+  isplitl [Hregm Hregc]
+  · unfold cmtRegs
+    iexists gm, gc, 0, ∅
+    iframe Hregc Hregm
+    isplitr
+    · iexact Hn
+    iapply BigSepM.bigSepM_empty.2
+    iempintro
+  iexact Hrt
+
 set_option maxHeartbeats 0 in
 set_option maxRecDepth 100000 in
 /-- **The backend's invariants and tokens**, allocated by `newBackend` once `newBatchTxBuffered`
@@ -521,11 +606,14 @@ fields are set: the backend (`isBackend`, its hooks' contract from `hooksOk`), i
 the clients' shares (`newPost`) and the `run` goroutine's (its spec's premises). The batch lock's
 resources are the creator's, made from the client's half of the hook's own keys (`Hmk`) and (D22
 receiver epochs, S8a, 2026-10-24) the fresh backend's payment rights (`bFresh`), traded for `K γ`. -/
-theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
+theorem backend_initG (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterface)
     (b t rt tm wg db lg wtx rtx : Loc) (m cm : GoMap) (γd : DBNames) (path : GoString)
     (γrw : sync.rwmutex.RWMutexNames) (D : Data) (sc dc : GoChan) (γsc γdc : ChanNames)
-    (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60) :
-    ⌜EtcdVerifyOff⌝ ∗ hooksOk P W Pk h ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗
+    (hP : P.Wf) (hrb : receiptBound GF ≤ 2 ^ 60)
+    -- (G1 (β)) the backend's mode, and its commit invariant from `Cs` and the fresh parts
+    (md : BMode HasLC.hasLC GF) (Cs : IProp GF)
+    (hmk : ∀ γ : BNames, γ.db = γd → Cs ∗ cmtFresh γ P D ⊢ |={⊤}=> cmtInvM γ P (W γ) (Pk γ) md) :
+    tagIno γd md.tagOf ∗ ⌜EtcdVerifyOff⌝ ∗ hooksOk P W Pk h ∗ (∀ γ : BNames, hkOwn γ (hkData P D) ∗ bFresh γ ={⊤}=∗ W γ ∗ Pk γ ∗ K γ) ∗
     bF go!"batchTx" b ↦□ t ∗ bF go!"readTx" b ↦□ rt ∗ bF go!"batchLimit" b ↦□ P.limit ∗
     bF go!"lg" b ↦□ lg ∗ zapLoggerOk lg ∗ bF go!"hooks" b ↦□ h ∗ beOf t ↦□ b ∗ rtmuOf (baseOf rt) ↦□ tm ∗
     bF go!"stopc" b ↦□ sc ∗ bF go!"donec" b ↦□ dc ∗ metricsInv b ∗
@@ -536,7 +624,7 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
     dbFile db γd path ∗
     muOf t ↦ (zero_val sync.Mutex) ∗ txFOf t ↦ wtx ∗ pendOf t ↦ (W64 0) ∗ delOf t ↦ (W64 0) ∗
     ownWB (wbOf t) ⟨∅, ∅⟩ ∗ bF go!"txPostLockInsideApplyHook" b ↦ func.nil ∗
-    ownDB db γd D ∗ dbHalf γd D ∗ ownWTx wtx γd D D ∗ txDB wtx γd db ∗
+    ownDB db γd D ∗ Cs ∗ ownWTx wtx γd D D ∗ txDB wtx γd db ∗
     sync.rwmutex.isRWMutex (rmuOf (baseOf rt)) γrw (nroot.@"rw") ∗
     sync.rwmutex.ownRWMutex γrw (rwmutex.RLocked 0) ∗
     ([∗list] _x ∈ List.replicate (Int.toNat sync.rwmutex.actualMaxReaders) (),
@@ -552,11 +640,13 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
     cmuOf b ↦ (zero_val sync.Mutex) ∗ cbufOf b ↦ Loc.null ∗ cverOf b ↦ (W64 0) ∗
     isChan sc γsc Unit ∗ ownChan γsc Unit .Idle ∗ isChan dc γdc Unit ∗ ownChan γdc Unit .Idle ∗
     srSlot b ⊢
-    |={⊤}=> ∃ γ : BNames, ⌜γ.db = γd⌝ ∗ bFile γ path ∗ newPostK γ P W Pk K b D ∗
-      isStopChansAt γ P (W γ) (Pk γ) b sc dc γsc γdc ∗ ownBroadcastChan dc γdc (bDoneEsc γ P (W γ) (Pk γ)) .Pending ∗ runTok γ ∗
-      dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.used (1 : Qp).half 0 := by
-  iintro ⟨#Hvoff, #Hhk, Hmk, #Ht, #Hrt, #Hlim, #Hlg, #Hzl, #Hh, #Hbe, #Htm, #Hsc, #Hdc, #Hmi, #Hmug, Hmus, Hbmus,
-    #Hdb, #Hdbfile, Hmx, Htxf, Hpend, Hdel, Hwb, Hphk, Hown, Hhalf, Hwtx, #Hwdb, #Hrw, Hst, Hrtoks, Hrtx, Hlive,
+    |={⊤}=> ∃ γ : BNames, ⌜γ.db = γd⌝ ∗ bFile γ path ∗ newPostKM γ P W Pk K b D md.tagOf ∗
+      isStopChansAtM γ P (W γ) (Pk γ) b sc dc γsc γdc md.tagOf ∗
+      ownBroadcastChan dc γdc (bDoneEscM γ P (W γ) (Pk γ) md.tagOf) .Pending ∗ runTok γ ∗
+      dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ ghostVar γ.used (1 : Qp).half 0 ∗
+      bModeTag γ md.tagOf ∗ cmtInvM γ P (W γ) (Pk γ) md := by
+  iintro ⟨#Hti, #Hvoff, #Hhk, Hmk, #Ht, #Hrt, #Hlim, #Hlg, #Hzl, #Hh, #Hbe, #Htm, #Hsc, #Hdc, #Hmi, #Hmug, Hmus, Hbmus,
+    #Hdb, #Hdbfile, Hmx, Htxf, Hpend, Hdel, Hwb, Hphk, Hown, Hcs, Hwtx, #Hwdb, #Hrw, Hst, Hrtoks, Hrtx, Hlive,
     Hrwg, Hwg, Hrb1, Hrb2, Hm, Hcm, Hcmm, Htmz, Hcmu, Hcbuf, Hcver, #Hscc, Hsco,
     #Hdcc, Hdco, Hsr⟩
   -- the ghost names
@@ -578,8 +668,12 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
   -- (backend-snapshot B2) the registry's map and commit counter, their names on `γ.txb`
   imod ghost_map_alloc_empty (K := Nat) (V := GName × GName × Nat) with ⟨%gregm, Hregm⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%gregc, Hregc, -⟩
-  imod dghostVar_alloc ((gregm, gregc) : GName × GName) with ⟨%gtxb, Hgtxb⟩
-  imod dghostVar_persist gtxb 1 ((gregm, gregc) : GName × GName) $$ Hgtxb with #Hgtxb
+  -- (G1 (β)) the mode tag, with the crash record's token's name
+  imod ghostVar_alloc (GF := GF) () with ⟨%gkt, Hgkt⟩
+  imod dghostVar_alloc ((md.tagOf, gkt) : Option Fs.Ino × GName) with ⟨%gtag, Hgtag⟩
+  imod dghostVar_persist gtag 1 ((md.tagOf, gkt) : Option Fs.Ino × GName) $$ Hgtag with #Hgtag
+  imod dghostVar_alloc ((gregm, gregc, gtag) : GName × GName × GName) with ⟨%gtxb, Hgtxb⟩
+  imod dghostVar_persist gtxb 1 ((gregm, gregc, gtag) : GName × GName × GName) $$ Hgtxb with #Hgtxb
   imod ghostVar_alloc ((rv0 D, false) : RView × Bool) with ⟨%grvs, Hrvs⟩
   imod ghostVar_alloc () with ⟨%gcvw, Hcvw⟩
   imod mono_nat_own_alloc (GF := GF) 0 with ⟨%gwbc, Hwbc, -⟩
@@ -620,6 +714,10 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
     gdbf, grq, rbDomOf P D, gfkd, gdls, grbr, grbc⟩
   icases gv_halves gfkd _ $$ Hfkd with ⟨Hfkdb, Hfkdc⟩
   icases gv_halves gdls _ $$ Hdls with ⟨Hdlsb, Hdlsc⟩
+  ihave #HbT : bModeTag γ md.tagOf $$ []
+  · unfold bModeTag
+    iexists gregm, gregc, gtag, gkt
+    iframe Hgtxb Hgtag Hti
   ihave #Hdbat : bDBAt γ db path $$ []
   · unfold bDBAt; iexact Hdbf
   ihave #Hbdb : bDB γ db $$ []
@@ -784,31 +882,27 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
     rw [sync.rwmutex.actualMaxReaders_unseal]; omega
   icases rep_guard _ hn (rmuOf (baseOf rt)) (rtRes γ P rt) $$ Hrmus with ⟨Hrmus, #Hrg⟩
   icases rep_guard _ hn tm (fun q => tmTok γ q) $$ Htms with ⟨Htms, #Htg⟩
-  -- (backend-snapshot B1) the commit invariant, with the committed data's other half
-  imod inv_alloc cmtN ⊤ (cmtBody γ P (W γ) (Pk γ)) $$ [Hhalf Hregm Hregc] with #Hcmt
-  · inext
-    unfold cmtBody cmtRegs
-    ileft
-    iexists D
-    iframe Hhalf
+  -- (backend-snapshot B1; G1 (β)) the commit invariant in the mode `md`, from `Cs` and the fresh parts
+  imod (hmk γ rfl) $$ [Hcs Hregm Hregc Hgkt] with #Hcmt
+  · iframe Hcs
+    unfold cmtFresh
+    iexists gregm, gregc
+    iframe Hregm Hregc
     isplitr
-    · rw [show ((D, (⟨∅, W64 0⟩ : RBuf)) : RView) = rv0 D from rfl]
-      iexact Hfkr
-    iexists gregm, gregc, 0, ∅
-    iframe Hregc Hregm
+    · unfold cmtNames; iexists gtag; iexact Hgtxb
     isplitr
-    · unfold cmtNames; iexact Hgtxb
-    iapply BigSepM.bigSepM_empty.2
-    iempintro
+    · iexact Hfkr
+    unfold recTok
+    iexists gregm, gregc, gtag, md.tagOf, gkt
+    iframe Hgtxb Hgtag Hgkt
   -- the backend
   ihave #Hnh : isBackendNH γ P (W γ) (Pk γ) b h $$ []
   · unfold isBackendNH
     iintro !>
     iexists t, rt, tm, db, lg
+    -- (G1 (β)) with the mode `md`, its commit invariant and its tag (framed by `iframe #`)
     iframe #
-    isplitr
-    · ipureintro; exact hP
-    unfold cmtInv; iexact Hcmt
+    ipureintro; exact hP
   ihave #Hb : isBackend γ P (W γ) (Pk γ) b $$ []
   · iapply isBackend_of_hooks γ P (W γ) (Pk γ) b h
     iframe #
@@ -816,7 +910,7 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
     iunfold hooksOk at Hhk
     iapply Hhk $$ Hb' Ht'
   -- the stop protocol
-  imod stop_init γ P (W γ) (Pk γ) sc dc γsc γdc b $$ [Hsco Hdco Hsdn Hrq] with ⟨#Hstop, Hdcp⟩
+  imod stop_init γ P (W γ) (Pk γ) sc dc γsc γdc b md.tagOf $$ [Hsco Hdco Hsdn Hrq] with ⟨#Hstop, Hdcp⟩
   · iframe
     iframe #
   -- the readers' tokens (backend-snapshot B3: `rdSlotsN` of them, each with a slot of `b.mu`)
@@ -843,11 +937,11 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
   isplitr
   · iunfold bFile; iexists db; iexact Hdbat
   isplitl [HK Hviewc Hcvwc Hclnc Hhookc Hrbkc Hrds Hdlg Hdlb Hfkc Hfkdc Hdlsc Hsr Htoks]
-  · unfold newPostK
+  · unfold newPostKM
     isplitr
     · iexact Hb
     isplitr
-    · unfold isStopChans
+    · unfold isStopChansM
       iexists sc, dc, γsc, γdc
       iexact Hstop
     isplitl [HK]
@@ -876,7 +970,7 @@ theorem backend_init (P : BParams) (W Pk K : BNames → IProp GF) (h : GoInterfa
         iexact Hdlsc
     iframe Hsr Htoks
   unfold runTok
-  iframe Hstop Hdcp Hstk Hopnr Husedr
+  iframe Hstop Hdcp Hstk Hopnr Husedr HbT Hcmt
 
 end alloc2
 

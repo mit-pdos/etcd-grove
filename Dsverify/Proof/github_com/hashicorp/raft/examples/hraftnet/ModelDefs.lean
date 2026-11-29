@@ -1,13 +1,15 @@
 /-
-`Model()` (kit.go) against the register's porcupine model spec `regS`, and `Gen`'s spec (notes/dsv-hraft.md,
-S5e), as craq's `craqnet/ModelDefs.lean`: the state's helpers `pushPend`, `findPend`, `erasePend` over
-read-only slices of values, `step` (`wp_step`: `goStep` of the decoded answer, `ModelSet.lean`), `regDec`
-on boxed values (`regDec_box`), `Model.spec`, `Gen.spec`; and the store's decoding facts remote's `Check`
-needs (`regS_pendDec`, `regR_encOut_inj`). `KitProof.lean` proves `Model.wp_proof` and `Gen.wp_proof`.
+`Model()` (kit.go) against the list of appends' porcupine model spec `regS`, and `newGen`'s spec
+(notes/dsv-hraft.md, S5e, "Appends"), as craq's `craqnet/ModelDefs.lean`: `step` (`wp_step`: `goStep` of
+the decoded answer, `ModelStep.lean`) over read-only slices of the state's values, `regDec` on boxed values
+(`regDec_box`), `Model.spec`, `newGen.spec`; and the store's decoding facts remote's `Check` needs
+(`regS_pendDec`, `regR_encOut_inj`). `KitProof.lean` proves `Model.wp_proof` and `newGen.wp_proof`.
+The helpers' WPs (`pushLog`, `pushPend`, `findPend`, `erasePend`, `split8`, `match`) are `ModelGo.lean`'s.
 -/
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.ModelSet
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.ModelGo
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.KitCodecDefs
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Pend
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Defs
@@ -34,13 +36,13 @@ section model
 variable [GooseExts] [GoGlobalContext]
 
 /-- An answer `Out{u, f, w}`, decoded: unknown is an error, else the output `(f, w)`. -/
-def decAns (u f : Bool) (w : Str8) : Ans HOut := if u then .err else .ok ⟨(f, w.1), w.2⟩
+def decAns (u f : Bool) (w : StrB) : Ans HOut := if u then .err else .ok ⟨(f, w.1), w.2⟩
 
 open Classical in
 /-- porcupine's operations as the store's: a boxed input and a boxed bounded `Out`; anything else
 decodes to nothing. -/
 def regDec (io : OpV) : Option (HIn × Ans HOut) :=
-  if h : ∃ (i : HIn) (u f : Bool) (w : Str8), io = (inV i.1, outVal u f w.1) then
+  if h : ∃ (i : HIn) (u f : Bool) (w : StrB), io = (inV i.1, outVal u f w.1) then
     let i := Classical.choose h
     let u := Classical.choose (Classical.choose_spec h)
     let f := Classical.choose (Classical.choose_spec (Classical.choose_spec h))
@@ -48,12 +50,12 @@ def regDec (io : OpV) : Option (HIn × Ans HOut) :=
     some (i, decAns u f w)
   else none
 
-/-- **The register's porcupine model**, as the pending library's invariant sees it (its sequential
+/-- **The list's porcupine model**, as the pending library's invariant sees it (its sequential
 model only). -/
 def regS0 {GF : BundledGFunctors} : ModelSpec GF (PSet service.Reg HIn) where
   M := pM regB regDec
   rep _ _ _ := iprop(True)
-  ioOk i o := iprop(⌜(∃ x : HIn, i = inV x.1) ∧ ∃ (u f : Bool) (w : Str8), o = outVal u f w.1⌝)
+  ioOk i o := iprop(⌜(∃ x : HIn, i = inV x.1) ∧ ∃ (u f : Bool) (w : StrB), o = outVal u f w.1⌝)
   ioOk_pers _ _ := by infer_instance
 
 end model
@@ -63,19 +65,15 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- kit.go's `State` of the register `a` and the pending slice `sl`. -/
-def stOf (a : service.Reg) (sl : GoSlice) : State := State.mk a.isSome (a.getD []) sl
-
-/-- A model value: the boxed `State{Present, V, Pend}` of the register `a` and a read-only slice of
-the values of the writes `P`; `(a, P)` brackets the set `s` (`Sim`); `P` has at most `k` entries (a
-step adds at most one). -/
+/-- A model value: the boxed `State{Log, Pend}` of read-only slices of the list `L` and of the pending
+appends `P`; `(L, P)` brackets the set `s` (`Sim`) and keeps the Go state's invariant after `k` steps
+(`GoInv`). -/
 def regRep (k : Nat) (v : GoInterface) (s : PSet service.Reg HIn) : IProp GF :=
-  iprop(∃ (sl : GoSlice) (a : service.Reg) (P : List HIn),
-    ⌜v = interface.mkOk State.ty #(stOf a sl) ∧ Sim a P s ∧ RegOk a ∧
-      (∀ i ∈ P, i.1.1 = true) ∧ P.length ≤ k⌝ ∗
-    sl ↦*□ P.map pendV)
+  iprop(∃ (lsl psl : GoSlice) (L : List GoString) (P : List PendA),
+    ⌜v = interface.mkOk State.ty #(State.mk lsl psl) ∧ Sim L P s ∧ GoInv k L P⌝ ∗
+    lsl ↦*□ L ∗ psl ↦*□ P.map pendG)
 
-/-- **The register's porcupine model**: `pM regB regDec`, over `Model()`'s values. -/
+/-- **The list's porcupine model**: `pM regB regDec`, over `Model()`'s values. -/
 def regS : ModelSpec GF (PSet service.Reg HIn) where
   M := (regS0 (GF := GF)).M
   rep k v s := regRep k v s
@@ -84,7 +82,7 @@ def regS : ModelSpec GF (PSet service.Reg HIn) where
 
 end spec
 
-/-! ## The helpers -/
+/-! ## `step` -/
 
 section proof
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -97,389 +95,121 @@ local notation "kpkg" => pkg_id.github_com.hashicorp.raft.examples.hraftnet
 
 set_option goose.wp.extras true
 
-/-- `pushPend(p, v)`: a new slice, `p`'s values with `v` appended. -/
-theorem wp_pushPend (p : GoSlice) (P : List GoString) (v : GoString) (hP : P.length < 2 ^ 60) :
-    {{ (p ↦*□ P : IProp GF) }}
-      (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.pushPend)) (Val #p)) (Val #v))
-    {{ (q : GoSlice), RET #q; q ↦* (P ++ [v]) }} := by
-  wp_start as #Hp
-  ihave %Hl := ownSlice_len _ _ _ $$ Hp
-  wp_auto
-  wp_apply wp_slice_make2 (V := GoString) $$ [] as %q ⟨Hq, -⟩
-  · ipureintro; word
-  wp_apply wp_slice_copy $$ [$Hq $Hp] as %n ⟨-, Hq, -⟩
-  have hn : sint.nat (p.len + W64 1) = P.length + 1 := by rw [Hl.1]; word
-  rw [hn, List.take_of_length_le (by simp), List.drop_replicate,
-    show P.length + 1 - P.length = 1 by omega, List.replicate_one]
-  ihave %Hql := ownSlice_len _ _ _ $$ Hq
-  have hb : 0 ≤ sint.Z p.len ∧ sint.Z p.len < sint.Z q.len := by
-    have := Hql.1; simp only [List.length_append, List.length_singleton] at this; word
-  rw [ite_eq_left hb]
-  wp_apply wp_store_slice_index q (sint.Z p.len) _ v $$ [Hq] as Hq
-  · iframe Hq; ipureintro; simp only [List.length_append, List.length_singleton]; word
-  rw [show (sint.Z p.len).toNat = P.length by rw [Hl.1],
-    List.set_append_right _ _ (by omega), Nat.sub_self, List.set_cons_zero]
-  wp_auto
-  iapply HΦ
-  iexact Hq
-
-/-- `findPend(p, v)`: the first index of `v` in `p`, if any. -/
-theorem wp_findPend (p : GoSlice) (P : List GoString) (v : GoString) :
-    {{ (p ↦*□ P : IProp GF) }}
-      (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.findPend)) (Val #p)) (Val #v))
-    {{ (i : w64) (ok : Bool), RET (PairV #i #ok);
-        ⌜(∀ j < (if ok then sint.nat i else P.length), P[j]? ≠ some v) ∧
-          (ok = true → 0 ≤ sint.Z i ∧ P[sint.nat i]? = some v)⌝ }} := by
-  wp_start as #Hp
-  ihave %Hl := ownSlice_len _ _ _ $$ Hp
-  wp_auto
-  ihave HI : (∃ (i : w64), "i" ∷ i_ptr ↦ i ∗
-      "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z p.len ∧ ∀ j < sint.nat i, P[j]? ≠ some v⌝ :
-        IProp GF) $$ [i]
-  · iexists W64 0
-    iframe
-    ipureintro
-    exact ⟨by decide, Hl.2, fun j hj => by rw [show sint.nat (W64 0) = 0 from rfl] at hj; omega⟩
-  wp_for HI
-  wp_if_destruct
-  · have hi : sint.Z i < sint.Z p.len := by
-      first | exact Hif | exact of_decide_eq_true (go.intoVal_inj Hif)
-    list_elem P (sint.nat i) as e
-    rw [ite_eq_left ⟨Hi.1, hi⟩]
-    wp_apply wp_load_slice_index p (sint.Z i) P DFrac.discard e Hi.1 $$ [$Hp] with -
-    · ipureintro; exact He_lookup
-    (try wp_auto)
-    by_cases hv : e = v
-    · rw [decide_eq_true hv]
-      wp_auto
-      rw [forPostcondition_unseal]; unfold forPostconditionDef
-      iright; iright; iright; ileft
-      iexists #()
-      isplitr
-      · ipureintro; rfl
-      dsimp only
-      wp_auto
-      iapply HΦ
-      ipureintro
-      subst hv
-      exact ⟨fun j hj => Hi.2.2 j (by simpa using hj), fun _ => ⟨Hi.1, He_lookup⟩⟩
-    · rw [decide_eq_false hv]
-      wp_auto
-      wp_for_post
-      iframe
-      iexists i + W64 1
-      iframe
-      ipureintro
-      refine ⟨by word, by word, fun j hj => ?_⟩
-      rw [show sint.nat (i + W64 1) = sint.nat i + 1 by word] at hj
-      rcases Nat.lt_succ_iff_lt_or_eq.1 hj with hj | rfl
-      · exact Hi.2.2 j hj
-      · rw [He_lookup]; intro h; exact hv (Option.some.inj h)
-  · have hn : sint.nat i = P.length := by
-      have : ¬ sint.Z i < sint.Z p.len := by
-        first | exact Hif | exact fun h => Hif (by rw [decide_eq_true h])
-      rw [Hl.1]; word
-    (try wp_auto)
-    iapply HΦ
-    ipureintro
-    exact ⟨fun j hj => Hi.2.2 j (by simpa [hn] using hj), fun h => by cases h⟩
-
-theorem eraseIdx_take_succ {α : Type} (P : List α) (i j : Nat) (x : α) (hx : P[j]? = some x)
-    (hij : j ≠ i) : (P.take (j + 1)).eraseIdx i = (P.take j).eraseIdx i ++ [x] := by
-  rw [List.take_add_one, hx, Option.toList_some]
-  have hj : j < P.length := (List.getElem?_eq_some_iff.1 hx).1
-  have hl : (P.take j).length = j := by simp; omega
-  rcases Nat.lt_or_gt_of_ne hij with h | h
-  · rw [List.eraseIdx_of_length_le (by simp; omega), List.eraseIdx_of_length_le (by omega)]
-  · rw [List.eraseIdx_append_of_lt_length (by omega)]
-
-theorem eraseIdx_take_self {α : Type} (P : List α) (i : Nat) :
-    (P.take (i + 1)).eraseIdx i = (P.take i).eraseIdx i := by
-  rw [List.eraseIdx_of_length_le (l := P.take i) (by simp [Nat.min_le_left])]
-  rcases Nat.lt_or_ge i P.length with h | h
-  · rw [List.take_add_one, List.getElem?_eq_getElem h, Option.toList_some,
-      List.eraseIdx_append_of_length_le (by simp; omega)]
-    simp only [List.length_take, Nat.min_eq_left (Nat.le_of_lt h), Nat.sub_self,
-      List.eraseIdx_cons_zero, List.append_nil]
-  · rw [List.take_of_length_le (by omega), List.take_of_length_le (by omega),
-      List.eraseIdx_of_length_le (by omega)]
-
-/-- `erasePend(p, i)`: a fresh slice, `p` without its element `i`. -/
-theorem wp_erasePend (p : GoSlice) (P : List GoString) (i : w64) (hi : 0 ≤ sint.Z i) :
-    {{ (p ↦*□ P : IProp GF) }}
-      (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.erasePend)) (Val #p))
-        (Val #i))
-    {{ (q : GoSlice), RET #q; q ↦* P.eraseIdx (sint.nat i) }} := by
-  wp_start as #Hp
-  ihave %Hl := ownSlice_len _ _ _ $$ Hp
-  wp_auto
-  wp_apply wp_slice_make3 (V := GoString) (W64 0) p.len ⟨by decide, Hl.2⟩ as %q ⟨Hq, Hqc, -⟩
-  (try wp_auto)
-  ihave HI : (∃ (j : w64) (qq : GoSlice), "j" ∷ j_ptr ↦ j ∗ "q" ∷ q_ptr ↦ qq ∗
-      "Hq" ∷ qq ↦* (P.take (sint.nat j)).eraseIdx (sint.nat i) ∗
-      "Hqc" ∷ ownSliceCap GoString qq (DFrac.own 1) ∗
-      "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z p.len⌝ : IProp GF) $$ [j q Hq Hqc]
-  · iexists W64 0, q
-    simp only [show sint.nat (W64 0) = 0 from rfl, List.take_zero, List.eraseIdx_nil,
-      List.replicate_zero]
-    iframe
-    ipureintro; exact ⟨by decide, Hl.2⟩
-  wp_for HI
-  wp_if_destruct
-  · have hj : sint.Z j < sint.Z p.len := by
-      first | exact Hif | exact of_decide_eq_true (go.intoVal_inj Hif)
-    by_cases hji : j = i
-    · subst hji
-      simp only [decide_true, Bool.not_true]
-      wp_auto
-      wp_for_post
-      iframe
-      iexists j + W64 1, qq
-      rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word, eraseIdx_take_self]
-      iframe
-      ipureintro; exact ⟨by word, by word⟩
-    · rw [decide_eq_false hji]
-      simp only [Bool.not_false]
-      wp_auto
-      list_elem P (sint.nat j) as e
-      rw [ite_eq_left ⟨Hj.1, hj⟩]
-      wp_apply wp_load_slice_index p (sint.Z j) P DFrac.discard e Hj.1 $$ [$Hp] with -
-      · ipureintro; exact He_lookup
-      (try wp_auto)
-      wp_apply wp_slice_literal (V := GoString) [e]
-      isplitr
-      · ipureintro; rfl
-      iintro %sl1 ⟨Hsl1, -⟩
-      wp_apply wp_slice_append $$ [$Hq $Hqc $Hsl1] as %qq' ⟨Hq, Hqc, -⟩
-      wp_for_post
-      iframe
-      iexists j + W64 1, qq'
-      have hne : sint.nat j ≠ sint.nat i := fun h => hji (by word)
-      rw [show sint.nat (j + W64 1) = sint.nat j + 1 by word,
-        eraseIdx_take_succ P _ _ e He_lookup hne]
-      iframe
-      ipureintro; exact ⟨by word, by word⟩
-  · have hn : sint.nat j = P.length := by
-      have : ¬ sint.Z j < sint.Z p.len := by
-        first | exact Hif | exact fun h => Hif (by rw [decide_eq_true h])
-      rw [Hl.1]; word
-    (try wp_auto)
-    iapply HΦ
-    rw [hn, List.take_length]
-    iframe
-
-theorem map_eraseIdx' {α β : Type} (g : α → β) (l : List α) (j : Nat) :
-    (l.eraseIdx j).map g = (l.map g).eraseIdx j := by
-  induction l generalizing j with
-  | nil => simp
-  | cons x l ih => cases j <;> simp_all [List.eraseIdx]
-
-theorem erase_first {α : Type} [BEq α] [LawfulBEq α] (l : List α) (x : α) (j : Nat)
-    (hj : l[j]? = some x) (hlt : ∀ i < j, l[i]? ≠ some x) : l.erase x = l.eraseIdx j := by
-  induction l generalizing j with
-  | nil => simp at hj
-  | cons y l ih =>
-    cases j with
-    | zero =>
-      simp only [List.getElem?_cons_zero, Option.some.injEq] at hj
-      subst hj; simp
-    | succ j =>
-      have hy : y ≠ x := fun h => hlt 0 (by omega) (by simp [h])
-      rw [List.erase_cons_tail (by simpa using hy), List.eraseIdx_cons_succ,
-        ih j (by simpa using hj) (fun i hi => by simpa using hlt (i + 1) (by omega))]
-
-/-- `findPend`'s index on the values of `P`: `P`'s first write of that value, which `goStep` erases. -/
-theorem find_idx (P : List HIn) (w : GoString) (idx : Nat)
-    (h1 : ∀ j < idx, (P.map pendV)[j]? ≠ some w) (h2 : (P.map pendV)[idx]? = some w) :
-    ∃ j, P.find? (fun j => decide (pendV j = w)) = some j ∧
-      (P.erase j).map pendV = (P.map pendV).eraseIdx idx := by
-  rw [List.getElem?_map] at h2
-  obtain ⟨y, hy, hpy⟩ := Option.map_eq_some_iff.1 h2
-  have hlt : ∀ k < idx, P[k]? ≠ some y := by
-    intro k hk he
-    exact h1 k hk (by rw [List.getElem?_map, he]; simp [hpy])
-  refine ⟨y, ?_, ?_⟩
-  · have hidx : idx < P.length := (List.getElem?_eq_some_iff.1 hy).1
-    rw [List.find?_eq_some_iff_getElem]
-    refine ⟨by simpa using hpy, idx, hidx, (List.getElem?_eq_some_iff.1 hy).2, fun k hk => ?_⟩
-    have := h1 k hk
-    rw [List.getElem?_map, List.getElem?_eq_getElem (by omega)] at this
-    simpa using this
-  · rw [erase_first P y idx hy hlt, map_eraseIdx']
-
-theorem find_none' (P : List HIn) (w : GoString)
-    (h1 : ∀ j < (P.map pendV).length, (P.map pendV)[j]? ≠ some w) :
-    P.find? (fun j => decide (pendV j = w)) = none := by
-  rw [List.find?_eq_none]
-  intro x hx hv
-  obtain ⟨j, hj, he⟩ := List.getElem_of_mem hx
-  exact h1 j (by simpa using hj)
-    (by rw [List.getElem?_map, List.getElem?_eq_getElem hj, he]; simpa using hv)
-
 /-- kit.go's `In` of an input. -/
 def inOf (i : HIn) : In := In.mk i.1.1 i.1.2.1 i.1.2.2
 
 /-- What `step` returns: the verdict of `goStep` on the decoded answer, and when it allows the
 step, a state holding `goStep`'s next state. -/
-def goStepPost (a : service.Reg) (P : List HIn) (i : HIn) (u f : Bool) (w : Str8) (ok : Bool)
+def goStepPost (L : List GoString) (P : List PendA) (i : HIn) (u f : Bool) (w : StrB) (ok : Bool)
     (s' : State) : IProp GF :=
-  iprop(⌜ok = (goStep a P i (decAns u f w)).isSome⌝ ∗
-    if ok then ∃ (sl' : GoSlice) (a' : service.Reg) (P' : List HIn),
-      ⌜s' = stOf a' sl' ∧ goStep a P i (decAns u f w) = some (a', P')⌝ ∗
-      sl' ↦*□ P'.map pendV
+  iprop(⌜ok = (goStep L P i (decAns u f w)).isSome⌝ ∗
+    if ok then ∃ (lsl' psl' : GoSlice) (L' : List GoString) (P' : List PendA),
+      ⌜s' = State.mk lsl' psl' ∧ goStep L P i (decAns u f w) = some (L', P')⌝ ∗
+      lsl' ↦*□ L' ∗ psl' ↦*□ P'.map pendG
     else True)
 
-theorem wp_step (sl : GoSlice) (a : service.Reg) (P : List HIn)
-    (hlen : P.length < 2 ^ 60) (i : HIn) (u f : Bool) (w : Str8) :
-    {{ isPkgInit (PROP := IProp GF) kpkg ∗ sl ↦*□ P.map pendV }}
+/-- **`step`** computes `goStep` (the Go state within `int`s: at most `2 ^ 60` elements and
+pending appends, each `At` within the list). -/
+theorem wp_step (lsl psl : GoSlice) (L : List GoString) (P : List PendA)
+    (hb : L.length + P.length < 2 ^ 60) (hAt : ∀ x ∈ P, x.2 ≤ L.length) (i : HIn) (u f : Bool)
+    (w : StrB) :
+    {{ isPkgInit (PROP := IProp GF) kpkg ∗ lsl ↦*□ L ∗ psl ↦*□ P.map pendG }}
       (App (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.step))
-        (Val #(State.mk a.isSome (a.getD []) sl))) (Val #(inOf i))) (Val #(Out.mk u f w.1)))
-    {{ (ok : Bool) (s' : State), RET (PairV #ok #s'); goStepPost a P i u f w ok s' }} := by
-  wp_start as #Hsl
-  have hpm : (P.map pendV).length < 2 ^ 60 := by simpa using hlen
+        (Val #(State.mk lsl psl))) (Val #(inOf i))) (Val #(Out.mk u f w.1)))
+    {{ (ok : Bool) (s' : State), RET (PairV #ok #s'); goStepPost L P i u f w ok s' }} := by
+  wp_start as ⟨#Hl, #Hp⟩
+  ihave %HlL := ownSlice_len _ _ _ $$ Hl
+  have hA : ∀ x ∈ P, x.2 < 2 ^ 62 := fun x hx => by have := hAt x hx; omega
   obtain ⟨⟨p, wy, v⟩, hi⟩ := i
   simp only [inOf]
   cases u <;> cases p
   · -- a read, its answer known
-    cases a <;> cases f
-    all_goals simp only [Option.isSome_none, Option.getD_none, Option.isSome_some,
-      Option.getD_some]
-    all_goals wp_auto
-    · -- nothing held, nothing found
+    wp_auto
+    have hw63 : w.1.length < 2 ^ 63 := by have := w.2; simp only [outBound] at this; omega
+    wp_apply +noauto wp_split8 w.1 hw63 as %rsl %ok ⟨%Hok, Hsp⟩
+    cases f
+    · wp_auto
+      iapply HΦ
+      unfold goStepPost
+      isplitr
+      · ipureintro; simp [goStep, decAns]
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      itrivial
+    · cases ok
+      · wp_auto
+        iapply HΦ
+        unfold goStepPost
+        have hn : split8P w.1 = none := by
+          cases h : split8P w.1 with
+          | none => rfl
+          | some _ => rw [h] at Hok; cases Hok
+        isplitr
+        · ipureintro; simp [goStep, decAns, hn]
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        itrivial
+      · simp only [↓reduceIte]
+        icases Hsp with ⟨%rs, %Hrs, Hrs⟩
+        have hrs : rs.length < 2 ^ 62 := by
+          unfold split8P at Hrs
+          split at Hrs
+          · cases Hrs; simp only [List.length_map, List.length_range, elemLen]; omega
+          · cases Hrs
+        iapply fupd_wp
+        imod ownSlice_persist _ _ _ $$ Hrs with #Hrs
+        imodintro
+        wp_auto
+        wp_apply +noauto wp_match lsl psl rsl L P rs (by omega) hA hrs $$ [$Hl $Hp $Hrs]
+          as %ok2 %s2 ⟨%Hok2, Hm⟩
+        have hg : goStep L P ⟨(false, wy, v), hi⟩ (decAns false true w) = goMatch L P rs := by
+          simp [goStep, decAns, Hrs]
+        cases ok2
+        · wp_auto
+          iapply HΦ
+          unfold goStepPost
+          isplitr
+          · ipureintro; rw [hg, Hok2]
+          simp only [Bool.false_eq_true, ↓reduceIte]
+          itrivial
+        · simp only [↓reduceIte]
+          icases Hm with ⟨%psl', %P', ⟨%Hs2, %HgM⟩, Hq⟩
+          iapply fupd_wp
+          imod ownSlice_persist _ _ _ $$ Hq with #Hq
+          imodintro
+          subst Hs2
+          wp_auto
+          iapply HΦ
+          unfold goStepPost
+          isplitr
+          · ipureintro; rw [hg, HgM]; rfl
+          simp only [↓reduceIte]
+          iexists rsl, psl', rs, P'
+          isplitr
+          · ipureintro; exact ⟨rfl, by rw [hg, HgM]⟩
+          isplitr
+          · iexact Hrs
+          · iexact Hq
+  · -- an append, its answer known
+    cases f
+    · wp_auto
       by_cases hw : w.1 = []
       · simp only [hw, _root_.decide_true, Bool.not_true]
         wp_auto
-        iapply HΦ
-        unfold goStepPost
-        isplitr
-        · ipureintro; simp [goStep, decAns, hw]
-        simp only [Bool.not_false, ↓reduceIte]
-        iexists sl, none, P
-        isplitr
-        · ipureintro; exact ⟨rfl, by simp [goStep, decAns, hw]⟩
-        iexact Hsl
-      · simp only [hw, _root_.decide_false, Bool.not_false]
-        wp_auto
-        iapply HΦ
-        unfold goStepPost
-        isplitr
-        · ipureintro; simp [goStep, decAns, hw]
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        itrivial
-    · -- nothing held, a value found: a pending write's?
-      wp_apply wp_findPend sl (P.map pendV) w.1 $$ [$Hsl] as %idx %ok %Hf
-      cases ok
-      · have hnf := find_none' P w.1 (by simpa using Hf.1)
-        wp_auto
-        iapply HΦ
-        unfold goStepPost
-        isplitr
-        · ipureintro; simp [goStep, decAns, hnf]
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        itrivial
-      · obtain ⟨hidx0, hidx⟩ := Hf.2 rfl
-        obtain ⟨j, hfd, herase⟩ := find_idx P w.1 (sint.nat idx) (by simpa using Hf.1) hidx
-        wp_auto
-        wp_apply +noauto wp_erasePend sl (P.map pendV) idx hidx0 $$ [$Hsl] as %q Hq
+        wp_apply +noauto wp_pushLog lsl L v (by omega) $$ [$Hl] as %q Hq
         iapply fupd_wp
         imod ownSlice_persist _ _ _ $$ Hq with #Hq
         imodintro
         wp_auto
         iapply HΦ
         unfold goStepPost
-        have hg : goStep none P ⟨(false, wy, v), hi⟩ (decAns false true w) =
-            some (some w.1, P.erase j) := by
-          simp [goStep, decAns, hfd]
-        rw [hg]
-        isplitr
-        · ipureintro; rfl
-        simp only [Option.isSome_some, ↓reduceIte]
-        iexists q, some w.1, P.erase j
-        isplitr
-        · ipureintro; exact ⟨rfl, rfl⟩
-        rw [herase]
-        iexact Hq
-    · -- a value held, nothing found
-      by_cases hw : w.1 = []
-      · simp only [hw, _root_.decide_true, Bool.not_true]
-        wp_auto
-        iapply HΦ
-        unfold goStepPost
-        isplitr
-        · ipureintro; simp [goStep, decAns, hw]
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        itrivial
-      · simp only [hw, _root_.decide_false, Bool.not_false]
-        wp_auto
-        iapply HΦ
-        unfold goStepPost
-        isplitr
-        · ipureintro; simp [goStep, decAns, hw]
-        simp only [Bool.false_eq_true, ↓reduceIte]
-        itrivial
-    · -- a value held, a value found: the register's, or a pending write's?
-      rename_i x
-      by_cases hxw : x = w.1
-      · rw [decide_eq_true hxw]
-        wp_auto
-        iapply HΦ
-        unfold goStepPost
-        isplitr
-        · ipureintro; simp [goStep, decAns, hxw]
-        simp only [↓reduceIte]
-        iexists sl, some x, P
-        isplitr
-        · ipureintro; exact ⟨rfl, by simp [goStep, decAns, hxw]⟩
-        iexact Hsl
-      · rw [decide_eq_false hxw]
-        wp_auto
-        wp_apply wp_findPend sl (P.map pendV) w.1 $$ [$Hsl] as %idx %ok %Hf
-        cases ok
-        · have hnf := find_none' P w.1 (by simpa using Hf.1)
-          wp_auto
-          iapply HΦ
-          unfold goStepPost
-          isplitr
-          · ipureintro; simp [goStep, decAns, hnf, hxw]
-          simp only [Bool.false_eq_true, ↓reduceIte]
-          itrivial
-        · obtain ⟨hidx0, hidx⟩ := Hf.2 rfl
-          obtain ⟨j, hfd, herase⟩ := find_idx P w.1 (sint.nat idx) (by simpa using Hf.1) hidx
-          wp_auto
-          wp_apply +noauto wp_erasePend sl (P.map pendV) idx hidx0 $$ [$Hsl] as %q Hq
-          iapply fupd_wp
-          imod ownSlice_persist _ _ _ $$ Hq with #Hq
-          imodintro
-          wp_auto
-          iapply HΦ
-          unfold goStepPost
-          have hg : goStep (some x) P ⟨(false, wy, v), hi⟩ (decAns false true w) =
-              some (some w.1, P.erase j) := by
-            simp [goStep, decAns, hfd, hxw]
-          rw [hg]
-          isplitr
-          · ipureintro; rfl
-          simp only [Option.isSome_some, ↓reduceIte]
-          iexists q, some w.1, P.erase j
-          isplitr
-          · ipureintro; exact ⟨rfl, rfl⟩
-          rw [herase]
-          iexact Hq
-  · -- a write, its answer known
-    cases f
-    · wp_auto
-      by_cases hw : w.1 = []
-      · simp only [hw, _root_.decide_true, Bool.not_true]
-        wp_auto
-        iapply HΦ
-        unfold goStepPost
         isplitr
         · ipureintro; simp [goStep, decAns, hw]
         simp only [↓reduceIte]
-        iexists sl, some v, P
+        iexists q, psl, L ++ [v], P
         isplitr
         · ipureintro; exact ⟨rfl, by simp [goStep, decAns, hw, pendV]⟩
-        iexact Hsl
+        isplitr
+        · iexact Hq
+        · iexact Hp
       · simp only [hw, _root_.decide_false, Bool.not_false]
         wp_auto
         iapply HΦ
@@ -502,13 +232,17 @@ theorem wp_step (sl : GoSlice) (a : service.Reg) (P : List HIn)
     isplitr
     · ipureintro; simp [goStep, decAns]
     simp only [↓reduceIte]
-    iexists sl, a, P
+    iexists lsl, psl, L, P
     isplitr
     · ipureintro; exact ⟨rfl, by simp [goStep, decAns]⟩
-    iexact Hsl
-  · -- a write, unknown: pending
+    isplitr
+    · iexact Hl
+    · iexact Hp
+  · -- an append, unknown: pending
     wp_auto
-    wp_apply +noauto wp_pushPend sl (P.map pendV) v hpm $$ [$Hsl] as %q Hq
+    have hlw : (W64 (L.length : Int) : w64) = lsl.len := by rw [HlL.1]; word
+    wp_apply +noauto wp_pushPend psl (P.map pendG) (pend.mk v lsl.len) (by simp; omega) $$ [$Hp]
+      as %q Hq
     iapply fupd_wp
     imod ownSlice_persist _ _ _ $$ Hq with #Hq
     imodintro
@@ -518,11 +252,14 @@ theorem wp_step (sl : GoSlice) (a : service.Reg) (P : List HIn)
     isplitr
     · ipureintro; simp [goStep, decAns]
     simp only [↓reduceIte]
-    iexists q, a, P ++ [⟨(true, wy, v), hi⟩]
+    iexists lsl, q, L, P ++ [(⟨(true, wy, v), hi⟩, L.length)]
     isplitr
     · ipureintro; exact ⟨rfl, by simp [goStep, decAns]⟩
-    simp only [List.map_append, List.map_cons, List.map_nil, pendV]
-    iexact Hq
+    isplitr
+    · iexact Hl
+    · rw [List.map_append, List.map_singleton, show pendG (⟨(true, wy, v), hi⟩, L.length) =
+        pend.mk v lsl.len by simp [pendG, pendV, hlw]]
+      iexact Hq
 
 end proof
 
@@ -567,7 +304,7 @@ theorem inV_inj {x y : InF} (h : inV x = inV y) : x = y := by
   exact Prod.ext h1 (Prod.ext h2 h3)
 
 /-- `regDec` on a boxed input and a boxed bounded `Out`. -/
-theorem regDec_box (x : HIn) (u f : Bool) (w : Str8) :
+theorem regDec_box (x : HIn) (u f : Bool) (w : StrB) :
     regDec (inV x.1, outVal u f w.1) = some (x, decAns u f w) := by
   unfold regDec
   split
@@ -625,22 +362,25 @@ theorem regR_encOut_inj (g : GName) (o o' : HOut)
   simp only [regR, outV] at h
   rw [encOutV_outVal _ _ _ hv, encOutV_outVal _ _ _ hv'] at h
   simp only [encOutB, List.cons.injEq] at h
-  obtain ⟨-, h2, -, rfl⟩ := h
+  obtain ⟨-, h2, h3⟩ := h
+  obtain ⟨-, rfl⟩ := List.append_inj h3 (by simp [u64Le_length])
   cases f <;> cases f' <;> first | rfl | exact absurd h2 (by decide)
 
-/-- `Model()`: porcupine's model of the register with pending writes (`regS`). -/
+/-- `Model()`: porcupine's model of the list of appends with pending appends (`regS`). -/
 abbrev Model.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) kpkg }}
     (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.Model)) (Val #()))
   {{ (m : github_com.anishathalye.porcupine.Model), RET #m; isModel (regS (GF := GF)) m }}
 
-/-- `Gen`: a client's next input, a boxed input of the kit (`HIn`: a way below 3, a value shorter
-than 256 bytes). Under the package's initialization (`Gen` calls `strconv.Itoa`, which needs
-`strconv`'s; `lintest.genSpec`'s triple has no package premise). -/
-abbrev Gen.spec : Prop :=
-  isPkgInit (PROP := IProp GF) kpkg ⊢ EtcdGrove.lintest.genSpec (GF := GF)
-      (functions github_com.hashicorp.raft.examples.hraftnet.Gen [])
-      (fun x => iprop(∃ i : HIn, ⌜x = inV i.1⌝))
+/-- `newGen(nc)` (`0 < nc < 2 ^ 32`: `make` takes an `int` length; the kit passes `NC`): a generator
+whose every call is a boxed input of the kit (`HIn`: a way below 3; a put's value an 8-byte element, its
+way 0). Under the package's initialization. -/
+abbrev newGen.spec : Prop :=
+  ∀ nc : w64, 0 < uint.Z nc → uint.Z nc < 2 ^ 32 →
+  {{ isPkgInit (PROP := IProp GF) kpkg }}
+    (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.newGen)) (Val #nc))
+  {{ (f : GoFunc), RET #f; EtcdGrove.lintest.genSpec (GF := GF) f
+      (fun x => iprop(∃ i : HIn, ⌜x = inV i.1⌝)) }}
 
 end proof
 

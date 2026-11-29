@@ -1,11 +1,11 @@
 /-
-Lean-first (no Rocq counterpart). #33 parity B1, specs first (`notes/antithesis-parity-design.md` §3;
-the vocabulary is `HarnessRun.lean`'s).
-`(*node).saveDisk(hs, ents)`: a node not dead writes its disk (`disk.save`).
+Lean-first (no Rocq counterpart). #33 parity B2 (`notes/antithesis-parity-design.md` §3.5, §4; the
+vocabulary is `HarnessDur.lean`'s): the spec of `(*node).saveDisk(hs, ents)`, `node.saveDisk.specB2`.
+(Until 2026-11-28 it was in `SpecsB2.lean`, beside B1's spec of this file, removed with B1's proofs.)
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessDur
 
 @[expose] public section
 
@@ -28,15 +28,16 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- See the file header. -/
-abbrev node.saveDisk.spec : Prop :=
-  ∀ (c : Loc) (γ : AntNames) (n : Loc) (j : Fin γ.R.N) (d : Loc) (w : AntSim.DurW) (hp : Loc)
-    (oh : Option HardStateM) (sl : GoSlice) (els : List Loc) (es : List EntryM), SaveOk w es →
+/-- **`(*node).saveDisk(hs, ents)` under B2**: the write when alive; nothing when dead. -/
+abbrev node.saveDisk.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N) (d : Loc) (w : AntSim.DurW) (hp : Loc)
+    (oh : Option HardStateM) (sl : GoSlice) (els : List Loc) (es : List EntryM) (dead : Bool) (fuse : w64),
+    SaveOk w es →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antCluster c γ ∗ nodeRO c γ n j ∗ n.[H.node, go!"disk"] ↦□ d ∗ emitOk n ∗ diskOwn d w ∗ hsOptRO hp oh ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ n.[H.node, go!"disk"] ↦□ d ∗ killOwn n dead fuse ∗ diskOwn d w ∗ hsOptRO hp oh ∗
       sl ↦*□ els ∗ [∗list] p;e ∈ els;es, entRO p e }}
     (App (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"saveDisk")) (Val #hp)) (Val #sl))
-  {{ RET #(); emitOk n ∗ diskOwn d (saveW w oh es) }}
+  {{ RET #(); killOwn n dead fuse ∗ diskOwn d (if dead then w else saveW w oh es) }}
 
 end spec
 

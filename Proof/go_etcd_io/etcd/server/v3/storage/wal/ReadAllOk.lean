@@ -125,7 +125,7 @@ theorem walReadAt_of_from {I : WalHist} {k : Nat} {s : w64 × w64} {σ : StorCon
     subst hnew
     obtain ⟨σ', hf, e1, e2, -⟩ := walFoldChkFrom_congr _
       ⟨walLastHS (I.take k), some (SnapshotM.mk [] m), entryID.mk m.Term' m.Index', []⟩
-      ⟨walLastHS (I.take k), none, entryID.mk m.Term' m.Index', []⟩ σ rfl rfl rfl h
+      ⟨walLastHS (I.take k), none, entryID.mk m.Term' m.Index', []⟩ σ false rfl rfl rfl h
     exact ⟨σ', hf, e1, e2⟩
 
 theorem cut_le_length {I : WalHist} {b : Nat} (h : walCutPos I b) : b ≤ I.length := by

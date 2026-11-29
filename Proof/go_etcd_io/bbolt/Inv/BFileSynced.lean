@@ -67,7 +67,8 @@ theorem bMeta_syncedB (B : BNs) (N : Namespace) (db : Loc) (p : BFile) (C : Comm
         show (match a.phase with
           | .idle => IdleOk a.cur a.xcur _
           | .committing => CommitOk a.cur a.cur a.xcur a.xcur _
-          | .init => InitOk _)
+          | .init => InitOk _
+          | .poison => PoisonOk a.cur a.xcur a.xcur _)
         rw [hph] at hI ⊢; exact hI)
       (syncedE c.cg C.txid) $$ Hci Hown [] with ⟨Hown, #Hsy⟩
     · iintro HR

@@ -232,9 +232,9 @@ theorem Main.wp_proof
   icases etcdstart.memberFreshRes_client _ _ _ _ rfl $$ Hfr₃ with ⟨Hac₃, Hfr₃⟩
   obtain ⟨hvs, hrule, hboot, hγn1, hγn2, hc0₁, hlog₁, hs₂, hs₃⟩ := Hal
   -- the history invariant over member 1's KV names, at the boot state
-  have hσ₀ : etcd_auth.stateHistOk (kvStateOf (kvModelOn ρ₁.rd.kv srvAuthSt0
+  have hσ₀ : etcd_auth.stateHistOk (kvStateOf (kvModel ρ₁.rd.kv
       (bootEntries (LogEntry.toEntries boot 0)))) :=
-    etcd_auth.stateHistOk_boot ρ₁.rd.kv srvAuthSt0 ps _
+    etcd_auth.stateHistOk_boot ρ₁.rd.kv ps _
       (srvBootLogOk_of_BootLog _ _ _ Hbf.boot) hlog₁
   imod (etcd_auth.akHist_alloc ρ₁.rd.kv _ hσ₀) $$ Hetcd with #Hhist
   obtain ⟨hn12, hn13, hn23⟩ := etcdstart.id_ne id₁ id₂ id₃ Hbf.idLow Hbf.idLow0

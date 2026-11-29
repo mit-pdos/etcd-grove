@@ -21,7 +21,7 @@ namespace authd
 open Iris Iris.BI Net client go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver
 
 section spec
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt] [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -46,7 +46,12 @@ caller until N1b-1 (2026-11-28), which dropped it from the in-process contracts 
 axiom's shape premise goes at N5 (the etcd_safe lead's). Without it
 the axiom claimed a success for requests no proof covers, and its update applied a delete Go refuses with auth
 on (empty or inverted ranges). Callers lose nothing real: etcd refuses an empty key before auth
-(`ErrGRPCEmptyKey`), and an inverted range deletes nothing. -/
+(`ErrGRPCEmptyKey`), and an inverted range deletes nothing.
+
+**2026-11-28, N5 item 1: the shape premises dropped** (a strengthening; `notes/axiom-review/n5-item1.md`): no
+`auth.reqShape`, no `kvShapeAll`, as the in-process `etcdDeleteSpecOnW`/`MW` and `client.client_delete_on` since
+N1b-1. `writeAuD`'s update and `writeCheckedD`'s grant are over the auth model's `auth.coversX`, Go's exact verdict
+for every range (empty and inverted included), so a request Go refuses with auth on is refused by the model too. -/
 abbrev KV_DeleteOn_dist.spec : Prop :=
   ∀ [NetProtoGS] (cl api : Loc) (eps : List GoString) (V : WEnv GF) (Γ : DistView)
     (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames) (L₀ : List EntryModel)
@@ -57,9 +62,7 @@ abbrev KV_DeleteOn_dist.spec : Prop :=
       userClientAt cl api eps V Γ cfg ∗ metadata.outMD ctx om ∗ srvReqLogLb γR L₀ ∗
       ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗ optsAt opts_sl opts ∗
       ⌜¬ opDeletePanics key opts ∧ (opDeleteModel key opts).t = W64 3 ∧
-        (deleteWireOf (opDeleteModel key opts)).base.rangeEnd ≠ [W8 0] ∧
-        auth.reqShape key (deleteWireOf (opDeleteModel key opts)).base.rangeEnd ∧
-        kvShapeAll (irrDeleteRange (deleteWireOf (opDeleteModel key opts)))⌝ ∗
+        (deleteWireOf (opDeleteModel key opts)).base.rangeEnd ≠ [W8 0]⌝ ∗
       writeAuD Γ.kv (principalOf cfg) (.deleteRange (deleteWireOf (opDeleteModel key opts))) L₀ Q ∗
       ⌜opSizeOk (opDeleteModel key opts)⌝ }}
     (App (App (App (Val (api @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty @!!

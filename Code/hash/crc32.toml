@@ -16,7 +16,9 @@ translate = ["!*", "New", "digest.Write", "digest.Sum32", "Update", "update", "M
   "IEEETable", "simpleMakeTable", "simplePopulateTable", "simpleUpdate", "slicingMakeTable",
   "slicingUpdate", "slicing8Cutoff", "castagnoliInitOnce", "ieeeInitOnce", "castagnoliTable",
   "castagnoliTable8", "updateCastagnoli", "haveCastagnoli", "ieeeTable8", "updateIEEE", "IEEE",
-  "Castagnoli"]
+  "Castagnoli",
+  # the declarations the model replaces (its Go, translated)
+  "archAvailableCastagnoli", "archInitCastagnoli", "archUpdateCastagnoli"]
 imports = ["!*", "sync", "sync/atomic", "hash", "internal/byteorder", "internal/gomodel"]
 
 # translate the definitions of all type declarations goose supports

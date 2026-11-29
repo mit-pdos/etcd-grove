@@ -275,7 +275,7 @@ theorem logRead_main_k (s : SState) (q : Qp) (cm k : Nat) (hk : cm < k) (Ψ : Lo
   iapply Hw $$ [] Hv Ha
   ipureintro
   rw [← hs.1]
-  refine ⟨Hp.1.1, fun hkl => Hp.1.2 k (by have := Hp.2.1; have := hc; omega) hkl⟩
+  refine ⟨Hp.1.1, fun hkl => Hp.1.2.1 k (by have := Hp.2.1; have := hc; omega) hkl⟩
 
 theorem compHalves (n : Nat) :
     (monoNatAuthOwn (GF := GF) rc.dur.comp 1 n : IProp GF) ⊣⊢

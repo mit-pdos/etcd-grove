@@ -140,10 +140,18 @@ snapshotter to the storage, `isWalStorage_ss_agree`, as `rnStorageOf` did until 
       {{ (err : GoInterface), RET #err; storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗ Q ∗
           ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }}) ∗
-    □ (∀ (sized : Bool) (σ : StorContents) (id cid : w64),
-      {{ storage.walOpen h 1 ∗ walRecs h σ sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜σ.b ≤ σ.commit⌝ }}
+    □ (∀ (sized : Bool) (σ : StorContents) (id cid : w64) (Hs : WalHist),
+      {{ storage.walOpen h 1 ∗ walHistH h Hs sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
+          ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ σ.b ≤ σ.commit⌝ }}
         (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFiles h.toWalA id cid σ sized }}))
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }}) ∗
+    -- (etcd_safe P5, 2026-11-26) the crash-aware `Close`: the records stay where the caller keeps them
+    □ (∀ (Q : IProp GF),
+      {{ storage.walOpen h 1 ∗ walPurgeRight h ∗
+          AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+            <{ walHistH h Hs s, COMM Q }> }}
+        (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q }}))
 
 instance isWalStorage_persistent (st : GoInterface) (h : WalH GF) (ss : Loc) :
     Persistent (isWalStorage (GF := GF) st h ss) := by
@@ -206,10 +214,17 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
       {{ (err : GoInterface), RET #err; storage.walOpen h q ∗ walStorRd st h ∗
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ smOpt mp dq' md ∗ Q ∗
           ⌜err = GoInterface.nil ∨ ¬ snap.dirReadOk ss⌝ }})
-    (hClose : ∀ (sized : Bool) (σ : StorContents) (id cid : w64), R ⊢
-      {{ storage.walOpen h 1 ∗ walRecs h σ sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜σ.b ≤ σ.commit⌝ }}
+    (hClose : ∀ (sized : Bool) (σ : StorContents) (id cid : w64) (Hs : WalHist), R ⊢
+      {{ storage.walOpen h 1 ∗ walHistH h Hs sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
+          ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ σ.b ≤ σ.commit⌝ }}
         (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFiles h.toWalA id cid σ sized }}) :
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }})
+    (hCloseK : ∀ (Q : IProp GF), R ⊢
+      {{ storage.walOpen h 1 ∗ walPurgeRight h ∗
+          AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+            <{ walHistH h Hs s, COMM Q }> }}
+        (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q }}) :
     R ⊢ isWalStorage st h ss := by
   unfold isWalStorage
   iintro #HR
@@ -241,9 +256,14 @@ theorem isWalStorage_intro (R : IProp GF) [Persistent R] (st : GoInterface) (h :
     iintro %q %sn %mp %dq %dq' %md %sd %γd %img %Rm %i %m %Q
     iapply (hRel q sn mp dq dq' md sd γd img Rm i m Q)
     iexact HR
+  isplitr
+  · iintro !>
+    iintro %sized %σ %id %cid %Hs
+    iapply (hClose sized σ id cid Hs)
+    iexact HR
   iintro !>
-  iintro %sized %σ %id %cid
-  iapply (hClose sized σ id cid)
+  iintro %Q
+  iapply (hCloseK Q)
   iexact HR
 
 /-- The storage is an interface value (spec review 2: what the laws' `si` is). -/
@@ -557,18 +577,38 @@ theorem walRelease_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInte
   iapply HR
   ipureintro; exact hm
 
-/-- **`Close`** (the contract's law): the WAL's files hold its records and metadata. -/
+/-- **`Close`** (the contract's law): the WAL's files hold its records and metadata, at the history closed
+(item 2, 2026-11-28: the history named, `walHistH`/`walFilesAt`). -/
 theorem walClose_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInterfaceOk)
-    (hst : st = GoInterface.ok si) (σ : StorContents) (id cid : w64) (sized : Bool := false) :
+    (hst : st = GoInterface.ok si) (σ : StorContents) (id cid : w64) (Hs : WalHist) (sized : Bool := false) :
     isWalStorage (GF := GF) st h ss ⊢
-      {{ storage.walOpen h 1 ∗ walRecs h σ sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜σ.b ≤ σ.commit⌝ }}
+      {{ storage.walOpen h 1 ∗ walHistH h Hs sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
+          ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ σ.b ≤ σ.commit⌝ }}
         (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFiles h.toWalA id cid σ sized }} := by
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }} := by
   unfold isWalStorage
-  iintro ⟨-, %si', %Heq, -, -, -, -, #HC⟩
+  iintro ⟨-, %si', %Heq, -, -, -, -, #HC, -⟩
   rw [hst] at Heq; cases Heq
-  ispecialize HC $$ %sized %σ %id %cid
+  ispecialize HC $$ %sized %σ %id %cid %Hs
   iexact HC
+
+/-- (etcd_safe P5, 2026-11-26; `notes/etcd-dist-p5s.md` §2.3) **The crash-aware `Close`** (the contract's law):
+`Close` reads the WAL's durable state and leaves it unchanged, through an identity update over the records with
+their history, which the caller keeps in its invariant (the crash-aware durability `rnDurInvK`'s live body), so
+that a crash during or after the stop still finds them there. No error arm (`h.cov`). -/
+theorem walCloseK_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInterfaceOk)
+    (hst : st = GoInterface.ok si) (Q : IProp GF) :
+    isWalStorage (GF := GF) st h ss ⊢
+      {{ storage.walOpen h 1 ∗ walPurgeRight h ∗
+          AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+            <{ walHistH h Hs s, COMM Q }> }}
+        (App (Val #(methods si.ty go!"Close" si.v)) (Val #()))
+      {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ Q }} := by
+  unfold isWalStorage
+  iintro ⟨-, %si', %Heq, -, -, -, -, -, #HK⟩
+  rw [hst] at Heq; cases Heq
+  ispecialize HK $$ %Q
+  iexact HK
 
 /-- **`serverstorage.NewStorage(lg, w, ss)`** (translated, wal-link L2): over the open WAL `h` at `w = h.w`
 (the WAL `bootstrap` opened and read: `wal.bootOk`'s, `wal.restartOk`'s) and the snapshotter `ss`, the storage
@@ -761,8 +801,9 @@ def walReadFacts (σ : StorContents) : Prop :=
 convention, `notes/spec-first-plan.md`, "The slot convention": the WAL's facts move into their slot
 as the WAL next changes the hub, which the certificate does). Sealed; `wal.stopImage_intro` builds
 it. The WAL's records `σ` hold the node's durable state `S` (`StorageHolds`, what `RestartNode`'s
-update checks); their snapshot is at or below the backend's consistent index `i` and `i` at or below
-their commit (etcd's order: a snapshot is of the applied state; and the raft loop, which hands a
+update checks); (R3-34, 2026-11-29: until then also their snapshot at or below the backend's consistent
+index `i`, now the image's snapshot row, `snapRowB2`: a revived dangling record can be above it) `i` at or
+below their commit (etcd's order: a snapshot is of the applied state; and the raft loop, which hands a
 batch to the apply thread before it saves the batch's `HardState` (`r.applyc <- ap`,
 `server/etcdserver/raft.go:240`, before `r.storage.Save(rd.HardState, …)`, `:264`, at the pin
 `673da07c8`), finishes that `Save` before it can observe `stopped`; `r.stop()` waits for the loop to
@@ -776,7 +817,7 @@ the restarted storage applies it, so it certifies the restarted storage's snapsh
 two conf states agree: in a static cluster (HS2's caveat (ii), `notes/restart-plan.md`). -/
 @[no_expose] def wal.stopImage (cl : Cluster) (S : RaftState) (σ : StorContents) (i : w64) :
     IProp GF :=
-  iprop(⌜StorageHolds S σ ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit⌝ ∗
+  iprop(⌜StorageHolds S σ ∧ uint.nat i ≤ σ.commit⌝ ∗
     -- (2026-11-27, the restart axiom's review R2) the records' read facts I1-I4, which the restart's
     -- `bootstrap` contract now takes as a premise
     ⌜walReadFacts σ⌝ ∗ walSnapCert cl σ ∗
@@ -786,14 +827,14 @@ two conf states agree: in a static cluster (HS2's caveat (ii), `notes/restart-pl
 
 /-- `wal.stopImage`'s intro, from the stop's facts. -/
 theorem wal.stopImage_intro (cl : Cluster) (S : RaftState) (σ : StorContents) (i : w64)
-    (hS : StorageHolds S σ) (hb : σ.b ≤ uint.nat i) (hc : uint.nat i ≤ σ.commit)
+    (hS : StorageHolds S σ) (hc : uint.nat i ≤ σ.commit)
     (hr : walReadFacts σ) :
     walSnapCert (GF := GF) cl σ ∗
         (∃ l', isCommittedLogLb cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝) ⊢
       wal.stopImage cl S σ i := by
   unfold wal.stopImage; iintro ⟨H, Hl⟩; iframe H Hl
   isplitr
-  · ipureintro; exact ⟨hS, hb, hc⟩
+  · ipureintro; exact ⟨hS, hc⟩
   · ipureintro; exact hr
 
 /-- `wal.stopImage`'s elimination: the stop's facts, the snapshot certificate (the Freeze 1
@@ -801,7 +842,7 @@ review's F5, for its R2d' consumer, the restart's `bootstrap`) and the committed
 state agrees with (restart S6). -/
 theorem wal.stopImage_elim (cl : Cluster) (S : RaftState) (σ : StorContents) (i : w64) :
     wal.stopImage (GF := GF) cl S σ i ⊢
-      ⌜StorageHolds S σ ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit⌝ ∗ walSnapCert cl σ ∗
+      ⌜StorageHolds S σ ∧ uint.nat i ≤ σ.commit⌝ ∗ walSnapCert cl σ ∗
         (∃ l', isCommittedLogLb cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝) := by
   unfold wal.stopImage; iintro ⟨H, -, Hc⟩; iframe H Hc
 
@@ -845,69 +886,28 @@ configuration's WAL directory, read (`walReady`), its records exactly `σ`, size
 process's graceful stop). C6 replaces it by the crash model's (`ReadAll`'s post, `walCrashKeeps` and
 the server's history invariant) and re-proves the two laws. -/
 @[no_expose] def wal.restartOk (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
-    (w : Loc) (σ : StorContents) : IProp GF :=
-  iprop((∃ (h : WalH GF) (Hs : WalHist), ⌜h.w = w⌝ ∗
-      walOpenedH h cfg.DedicatedWALDir' id cid σ Hs true ∗ walPurgeRight h ∗
-      -- (P5, 2026-11-25, approved by coordinator-E on #50) `ReadAll`'s history facts: every record
-      -- synced, the indices within raft's room, and each prefix's (eager) fold with its commit at or
-      -- below its last index (`walCommitLeFrom walFresh`, which gives the reader's `walCommitLe`)
-      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ∗
-      ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLeFrom walFresh Hs⌝) ∗
+    (w : Loc) (σ : StorContents) (Hs : WalHist) : IProp GF :=
+  -- (row 3, 2026-11-28, approved by coordinator-E on #50 with F1; `notes/axiom-review/row3-reader-packet.md`)
+  -- the files' history `Hs` (the contract's pre, `srvFilesCH`), passed through: the reader's records
+  -- (`walRead Hs = some σ`, what `ReadAll` computes; until then the eager fold `walOpenedH`'s), every
+  -- record synced; the index bound and commit-le no longer asserted (the caller's, of `Hs`)
+  iprop((∃ (h : WalH GF), ⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ walHistH h Hs true ∗ ⌜walRead Hs = some σ⌝ ∗
+      walMetaIs h id cid ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
+      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length)) ∗
     ⌜walReadFacts σ⌝)
 
 /-- **The read's pure facts** (I1-I4; the slot kept). -/
 theorem wal.restartOk_facts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
-    (w : Loc) (σ : StorContents) :
-    wal.restartOk (GF := GF) cfg id cid w σ ⊢ wal.restartOk cfg id cid w σ ∗ ⌜walReadFacts σ⌝ := by
+    (w : Loc) (σ : StorContents) (Hs : WalHist) :
+    wal.restartOk (GF := GF) cfg id cid w σ Hs ⊢ wal.restartOk cfg id cid w σ Hs ∗ ⌜walReadFacts σ⌝ := by
   unfold wal.restartOk
   iintro ⟨Hw, %Hf⟩
   iframe Hw
   ipureintro; exact ⟨Hf, Hf⟩
 
-/-- **What the restarted server takes from `wal.restartOk`** (`wal.bootOk_start`'s restart form):
-the open WAL `h` at `w`, the WAL's durability allocated at the restart's view `⟨S, σ.hs, none, l₀⟩`, for the
-durable state `S` the stopped member's image holds (`wal.stopImage`: `StorageHolds S σ`, the records'
-certificate, a committed log the durable log agrees with) and a committed log `l₀` reaching the records'
-base (`rnDur_alloc_view`, `viewOk_restart`; `DurAgrees S l₀` by prefix); the image's WAL slot given back;
-and what `NewStorage` and `Close` take, as at a first start. -/
-theorem wal.restartOk_start (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
-    (w : Loc) (σ : StorContents) (cl : Cluster) (S : RaftState) (i : w64) (l₀ : List LogEntry)
-    (hl : l₀.length = σ.b) :
-    wal.restartOk (GF := GF) cfg id cid w σ ∗ wal.stopImage cl S σ i ∗ isCommittedLogLb cl l₀ ⊢
-      |={⊤}=> ∃ (h : WalH GF) (ν : WalNames GF), ⌜h.w = w⌝ ∗ rnDurInv cl ν h ∗
-        ghostVar ν.view (1 : Qp).half (⟨S, σ.hs, none, l₀⟩ : WalView) ∗
-        token ν.ok ∗ token ν.stop ∗ token ν.app ∗ walCommitLb ν l₀ ∗
-        wal.stopImage cl S σ i ∗
-        storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
-        ⌜h.dir = cfg.DedicatedWALDir'⌝ := by
-  unfold wal.restartOk
-  iintro ⟨⟨⟨%h, %Hs0, %Hw, Hwo, Hp, -, %Hcl⟩, %Hf⟩, Hsi, #Hl0⟩
-  ihave Hwo := walOpenedH_walOpened _ _ _ _ _ _ _ Hcl.2 $$ Hwo
-  icases wal.stopImage_readFacts cl S σ i $$ Hsi with ⟨Hsi, %Hrf⟩
-  icases wal.stopImage_elim cl S σ i $$ Hsi with ⟨%Hs, #Hcert, ⟨%l', #Hl', %Hl'b, %Hag⟩⟩
-  icases isCommittedLogLb_agree cl l₀ l' $$ [$Hl0 $Hl'] with %Hpre
-  have hpre : l₀ <+: l' := by
-    rcases Hpre with h | h
-    · exact h
-    · have := h.length_le
-      have heq : l' = l₀ := h.eq_of_length (by omega)
-      rw [heq]; exact List.prefix_refl _
-  have hag0 : DurAgrees S l₀ := durAgrees_prefix S l₀ l' hpre Hag
-  have hv : ViewOk ⟨S, σ.hs, none, l₀⟩ σ :=
-    viewOk_restart S σ l₀ Hs.1 (by omega) (by rw [hl]; exact Hf.2.2.1) hag0
-  icases walOpened_elim _ _ _ _ _ _ $$ Hwo with ⟨Ho, Hr, Hm, %Hd⟩
-  imod rnDur_alloc_view cl h σ _ hv rfl $$ [Hr Hcert] with ⟨%ν, #Hinv, Hv, Hok, Hst, Hap, #Hlb⟩
-  · iframe Hr Hcert
-  ihave Hsi2 := wal.stopImage_intro cl S σ i Hs.1 Hs.2.1 Hs.2.2 Hrf $$ [Hcert Hl']
-  · iframe Hcert
-    iexists l'
-    iframe Hl'
-    ipureintro; exact ⟨Hl'b, Hag⟩
-  imodintro
-  iexists h, ν
-  iframe Hinv Hv Hok Hst Hap Hlb Hsi2 Ho Hm Hp
-  ipureintro; exact ⟨Hw, Hd⟩
-
+-- (Row 3, 2026-11-28) `wal.restartOk_start` (the restart's allocation of the non-crash durability over
+-- `walRecs`, from the eager fold) is deleted: the slot no longer gives the eager fold, and nothing used it
+-- (the restart allocates the crash-aware durability, `wal.restartOk_startRK`).
 
 /-- (P5, 2026-11-25) **What a first start's crash-aware durability takes from `wal.bootOk`**: the open WAL
 `h` at `w`, its (empty) history (`rnDurK_alloc`'s), the empty prefix synced, and what `NewStorage` and
@@ -926,22 +926,21 @@ theorem wal.bootOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) 
   ipureintro; exact ⟨Hw, Hd⟩
 
 /-- (P5, 2026-11-25) **What a restart's crash-aware durability takes from `wal.restartOk`**: the open WAL
-`h` at `w`, its history `Hs` (whose eager fold is the records `σ`), the whole history synced, its index
-and commit bounds, the read's facts, and what `NewStorage` and `Close` take. -/
+`h` at `w`, its history `Hs` (row 3, 2026-11-28: the files' history, passed through; the reader's records
+`walRead Hs = some σ`, no longer the eager fold, the index bound or the commit-le), the whole history
+synced, the read's facts, and what `NewStorage` and `Close` take. -/
 theorem wal.restartOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
-    (w : Loc) (σ : StorContents) :
-    wal.restartOk (GF := GF) cfg id cid w σ ⊢
-      ∃ (h : WalH GF) (Hs : WalHist), ⌜h.w = w⌝ ∗ walHistH h Hs true ∗
+    (w : Loc) (σ : StorContents) (Hs : WalHist) :
+    wal.restartOk (GF := GF) cfg id cid w σ Hs ⊢
+      ∃ h : WalH GF, ⌜h.w = w⌝ ∗ walHistH h Hs true ∗
         (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ∗
-        ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLeFrom walFresh Hs ∧
-          walFoldChkFrom walFresh Hs = some σ ∧ walReadFacts σ⌝ ∗
+        ⌜walRead Hs = some σ ∧ walReadFacts σ⌝ ∗
         storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ := by
   unfold wal.restartOk
-  iintro ⟨⟨%h, %Hs, %Hw, Hwo, Hp, #Hsy, %Hb⟩, %Hf⟩
-  icases walOpenedH_elim _ _ _ _ _ _ _ $$ Hwo with ⟨Ho, Hr, %Hfo, Hm, %Hd⟩
-  iexists h, Hs
+  iintro ⟨⟨%h, %Hw, Ho, Hr, %Hrd, Hm, %Hd, Hp, #Hsy⟩, %Hf⟩
+  iexists h
   iframe Hr Hsy Ho Hm Hp
-  ipureintro; exact ⟨Hw, ⟨Hb.1, Hb.2, Hfo, Hf⟩, Hd⟩
+  ipureintro; exact ⟨Hw, ⟨Hrd, Hf⟩, Hd⟩
 
 end defs
 

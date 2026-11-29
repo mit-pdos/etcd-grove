@@ -65,12 +65,12 @@ abbrev EtcdServer.raftRequest.spec : Prop :=
   {{ (resp err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel)
           (L : List EntryModel),
-          ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ srvRLogLb ρ.raft L ∗
+          ⌜rq' = apply.withHeader rq hm⌝ ∗ srvRLogLb ρ.raft L ∗
           appliedOkM E.authOn E ρ rq' F resp L ∗ pubAfterM E.authOn E ρ rq' L ∗ □ Qh hm L ∗
           hdrBoundM E.authOn s E tok hm) ∨
        (⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
-            ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ appliedErrM E.authOn E ρ rq' F err ∗
+            ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErrM E.authOn E ρ rq' F err ∗
             hdrBoundM E.authOn s E tok hm) ∨
           srvMaybeDeposited ρ rq))) }}
 

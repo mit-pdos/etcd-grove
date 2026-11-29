@@ -11,7 +11,8 @@ and must exist before the storage is opened (the open takes the supply), when ev
 slot of the backend (`rdStock`) is still the opener's: the token's slot is one of the pool's
 `rdPoolN` (`backend.rdPool` made from `rdPoolN - 1`, enough for `threadBound GF ≤ rdPoolN`) and its
 open share one of the stock's; the open gives two counted slots back, one the apply thread's, the
-other dropped.
+other (2026-11-29, the meta-read fix; until then dropped) the apply thread's meta reader's, with
+the pool's share `bkRPool` no longer holds.
 -/
 module
 
@@ -76,7 +77,9 @@ storage at the empty history (`mvccStorageFor`), and the client's rest: the back
 channels, its hook at `nil`, the tracked buckets' half, the reader pool with its shares, the auth
 store's share of the slots, the constructors' half of the open token, the apply thread's read token
 (a counted slot the open gave back, with its share), and five write-back tokens for the
-construction's own writes. -/
+construction's own writes; (2026-11-29, the meta-read fix) and the apply thread's meta reader's
+slot: the second counted slot the open gives back (until then dropped) with the pool's share that
+`bkRPool` no longer holds. -/
 theorem boot_storage
     (hfresh : mvcc.api.mvccImage_fresh.law (GF := GF))
     (hopen : mvcc.api.etcdStorage_open.law (GF := GF))
@@ -99,9 +102,10 @@ theorem boot_storage
       backend.plHook bk.γB func.nil ∗ backend.rbOwn bk.γB (backend.rbData bk.P D) ∗
       backend.bkRPool bk.γB bk.P bk.be ∗
       (backend.rdAuth bk.γB bk.P bk.be ∗ backend.rbClaimToks bk.γB bk.P (fun _ => True)) ∗
-      backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 := by
+      backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk := by
   iintro ⟨Hnew, Hreg, #Hsz, Hq⟩
   iunfold backend.newPostK at Hnew
+  iunfold backend.newPostKM at Hnew
   icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
   iunfold bootLeft at HK
   icases HK with ⟨HnWb, Ho⟩
@@ -142,12 +146,12 @@ theorem boot_storage
     iframe HnB HnSC HnV HnH HnRB HnPool HnRA HnRT HnDl HnFk HnSr
   imod (hopen d0 Pk (fun _ => iprop(True)) D mvcc.api.mvccStart.log mvcc.api.mvccStart.crev false
       hbp hlp hcm) $$ [Hsz Him HPKP Hreg Hwa Hwb Hsup Hos]
-    with ⟨Hsto, Hrest, HrtA, -⟩
+    with ⟨Hsto, Hrest, HrtA, HrtX⟩
   · iframe Hsz Him HPKP Hreg Hsup Hos
     unfold backend.wbTok
     iframe Hwa Hwb
   ihave ⟨-, -, HnH, HnRB, #HnPool, HnRA⟩ := hrest d0.γB d0.P _ d0.be D $$ Hrest
-  ihave HbkP := backend.bkRPool_intro d0.γB d0.P d0.be $$ [$HnPool $Hop]
+  ihave ⟨HbkP, HoX⟩ := backend.bkRPool_intro d0.γB d0.P d0.be $$ [$HnPool $Hop]
   imodintro
   iexists γp
   iframe Hat0 Hrg Hstock Hsto HnB HnSC HnH HnRB HbkP HnRA HnTok Ho Hw5
@@ -155,7 +159,7 @@ theorem boot_storage
   · iintro !> %E %hE
     rw [srvWTPool_congr E E₂ γp hE]
     iexact Hpool
-  iunfold apply.bkRT; iframe HrtA HoA
+  iunfold apply.bkRT; iframe HrtA HoA HrtX HoX
 
 /-- **The boot's storage and write budget at a restart** (restart S6, 2026-11-13; probe P2): as
 `boot_storage`, over the stopped member's image instead of fresh data: the image's store part
@@ -183,9 +187,10 @@ theorem boot_storageR
       backend.plHook bk.γB func.nil ∗ backend.rbOwn bk.γB (backend.rbData bk.P D) ∗
       backend.bkRPool bk.γB bk.P bk.be ∗
       (backend.rdAuth bk.γB bk.P bk.be ∗ backend.rbClaimToks bk.γB bk.P (fun _ => True)) ∗
-      backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 := by
+      backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk := by
   iintro ⟨Him, Hnew, Hreg, #Hsz, Hq⟩
   iunfold backend.newPostK at Hnew
+  iunfold backend.newPostKM at Hnew
   icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
   iunfold bootLeft at HK
   icases HK with ⟨HnWb, Ho⟩
@@ -225,12 +230,12 @@ theorem boot_storageR
     iframe HnB HnSC HnV HnH HnRB HnPool HnRA HnRT HnDl HnFk HnSr
   imod (hopen d0 Pk (fun _ => iprop(True)) D L c u
       hbp hlp hcm) $$ [Hsz Him HPKP Hreg Hwa Hwb Hsup Hos]
-    with ⟨Hsto, Hrest, HrtA, -⟩
+    with ⟨Hsto, Hrest, HrtA, HrtX⟩
   · iframe Hsz Him HPKP Hreg Hsup Hos
     unfold backend.wbTok
     iframe Hwa Hwb
   ihave ⟨-, -, HnH, HnRB, #HnPool, HnRA⟩ := hrest d0.γB d0.P _ d0.be D $$ Hrest
-  ihave HbkP := backend.bkRPool_intro d0.γB d0.P d0.be $$ [$HnPool $Hop]
+  ihave ⟨HbkP, HoX⟩ := backend.bkRPool_intro d0.γB d0.P d0.be $$ [$HnPool $Hop]
   imodintro
   iexists γp
   iframe Hat0 Hrg Hstock Hsto HnB HnSC HnH HnRB HbkP HnRA HnTok Ho Hw5
@@ -238,7 +243,7 @@ theorem boot_storageR
   · iintro !> %E %hE
     rw [srvWTPool_congr E E₂ γp hE]
     iexact Hpool
-  iunfold apply.bkRT; iframe HrtA HoA
+  iunfold apply.bkRT; iframe HrtA HoA HrtX HoX
 
 /-- **The monitor's read token back from a write budget no one used** (the construction's error
 paths after the budget is made, `NewServer`'s, which close the backend and need every share of its

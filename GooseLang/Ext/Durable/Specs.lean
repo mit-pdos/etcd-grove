@@ -27,6 +27,7 @@ Notes:
 -/
 module
 
+public import Perennial.GooseLang.Ext.Reflect.Specs
 public import Perennial.GooseLang.Lifting
 public import Perennial.Ghost.GhostVar
 public import Perennial.Golang.Defn.PostLang
@@ -458,14 +459,15 @@ end lifting
 
 section closed
 
-/-- A program whose only extension is the durable state. -/
-@[reducible] def durableExts : GooseExts := ⟨[durableExt]⟩
+/-- A program whose only extension is the durable state. Last, Go's reflection (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls), as for every Go program. -/
+@[reducible] def durableExts : GooseExts := ⟨[durableExt, reflectExt]⟩
 
 attribute [local instance] durableExts
 
-@[reducible] def durableExtsSemantics : GooseSemantics := ⟨(durable_semantics, ⟨⟩)⟩
+@[reducible] def durableExtsSemantics : GooseSemantics := ⟨(durable_semantics, reflect_semantics, ⟨⟩)⟩
 
-@[reducible] def durableExtsInterp : GooseInterp := ⟨(durable_interp, ⟨⟩)⟩
+@[reducible] def durableExtsInterp : GooseInterp := ⟨(durable_interp, reflect_interp, ⟨⟩)⟩
 
 attribute [local instance] durableExtsSemantics durableExtsInterp
 
@@ -473,6 +475,13 @@ attribute [local instance] durableExtsSemantics durableExtsInterp
 extension named `durableExt.name`, with its semantics and ghost state. Not an instance (it holds
 only under `durableExts`): a closed theorem makes it a local one. -/
 theorem durableExts_hasExt : HasExt durableExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
+theorem durableExts_hasReflect : HasExt reflectExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl

@@ -311,7 +311,7 @@ theorem walSrvHist_take {H0 H : List (WalOpG WalEnt)} (hp : H0 <+: H) :
 theorem walFold_prefix_b {H0 H : List (WalOpG WalEnt)} {σ0 σ : StorContents} (hp : H0 <+: H)
     (h0 : walFoldChkFrom walFresh (walSrvHist H0) = some σ0)
     (h : walFoldChkFrom walFresh (walSrvHist H) = some σ) : σ0.b ≤ σ.b := by
-  obtain ⟨τ', hτ, hd⟩ := walFoldChkFrom_prefix H0.length h
+  obtain ⟨τ', hτ, _, hd⟩ := walFoldChkFrom_prefix H0.length h
   rw [walSrvHist_take hp, h0] at hτ
   cases hτ
   exact walFoldChkFrom_b_ge hd
@@ -620,6 +620,17 @@ theorem walRecs_closeAU (h : WalH GF) (σ : StorContents) (sized : Bool) (id cid
 /-- **What a restart reads from closed files is consecutive from its base, and its snapshot record is
 at its base** (2026-11-27, the restart axiom's review R2: the WAL interface's I1 and I4 of `walReadFacts`,
 proved of `walRead`; I2 and I3 are not facts of the read, `walRead` checks neither). -/
+theorem walRead_readShape {Hs : WalHist} {σ : StorContents} (hr : walRead Hs = some σ) :
+    walEntsWf σ ∧ ((σ.snap = none ∧ σ.base = entryID.mk (W64 0) (W64 0)) ∨
+      ∃ m, σ.snap = some (SnapshotM.mk [] m) ∧ σ.base = entryID.mk m.Term' m.Index') := by
+  refine ⟨walReadCut_wf (k := 0) (by rw [walReadCut_zero]; exact hr), ?_⟩
+  unfold walRead at hr
+  exact walFoldChkFrom_snapInv
+    (fun sn b => (sn = none ∧ b = entryID.mk (W64 0) (W64 0)) ∨
+      ∃ m, sn = some (SnapshotM.mk [] m) ∧ b = entryID.mk m.Term' m.Index')
+    (fun m => Or.inr ⟨m, rfl, rfl⟩) (Or.inl ⟨rfl, rfl⟩) hr
+
+/-- `walFiles`' form of `walRead_readShape`. -/
 theorem walFiles_readShape (a : WalA GF) (id cid : w64) (σ : StorContents) (sized : Bool) :
     walFiles (GF := GF) a id cid σ sized ⊢ walFiles a id cid σ sized ∗
       ⌜walEntsWf σ ∧ ((σ.snap = none ∧ σ.base = entryID.mk (W64 0) (W64 0)) ∨
@@ -631,13 +642,7 @@ theorem walFiles_readShape (a : WalA GF) (id cid : w64) (σ : StorContents) (siz
   · iexists inc, d
     iframe H1 H2 H3 H4 H5
     ipureintro; exact hp
-  · ipureintro
-    refine ⟨walReadCut_wf (k := 0) (by rw [walReadCut_zero]; exact hr), ?_⟩
-    unfold walRead at hr
-    exact walFoldChkFrom_snapInv
-      (fun sn b => (sn = none ∧ b = entryID.mk (W64 0) (W64 0)) ∨
-        ∃ m, sn = some (SnapshotM.mk [] m) ∧ b = entryID.mk m.Term' m.Index')
-      (fun m => Or.inr ⟨m, rfl, rfl⟩) (Or.inl ⟨rfl, rfl⟩) hr
+  · ipureintro; exact walRead_readShape hr
 
 end defs
 

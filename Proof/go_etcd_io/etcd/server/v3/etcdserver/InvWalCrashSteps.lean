@@ -47,45 +47,47 @@ theorem walHistCerts_snoc (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) 
 
 /-- (P5-RESTART, option (B)) **A record that keeps or raises the last saved commit extends the body's
 certificates**, given its own (`walOpCert`). -/
-theorem walHistCertsK_snoc (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat) (o : WalOp)
+theorem walHistCertsK_snoc (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat) (o : WalOp)
     (hle : uint.nat (walLastHS Hs).Commit' ≤ uint.nat (walLastHS (Hs ++ [o])).Commit') :
-    walHistCertsK (GF := GF) cl sd Hs n ∗ walOpCert cl sd o ⊢ walHistCertsK cl sd (Hs ++ [o]) n := by
+    walHistCertsK (GF := GF) cl sl sd Hs n ∗ walOpCert cl sd o ⊢ walHistCertsK cl sl sd (Hs ++ [o]) n := by
   iintro ⟨#Hk, #Ho⟩
   iunfold walHistCertsK at Hk
-  icases Hk with ⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc⟩
+  icases Hk with ⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc, #Hdk⟩
   obtain ⟨hkn, hb⟩ := Hb
   have hk : k ≤ Hs.length := hb.1
   ihave #Hc' := walHistCerts_snoc cl sd (Hs.drop k) o $$ [Hc Ho]
   · iframe Hc Ho
   iunfold walHistCertsK
   iexists σ0, k
-  rw [List.drop_append_of_le_length hk]
-  iframe Hc0 Hd0 Hc'
+  rw [List.drop_append_of_le_length hk, List.take_append_of_le_length hk]
+  iframe Hc0 Hd0 Hc' Hdk
   ipureintro
   exact ⟨hkn, certBaseK_snoc o hb hle⟩
 
 /-- (P5-RESTART, option (B)) The body's certificates at a higher synced lower bound. -/
-theorem walHistCertsK_mono (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) (n n' : Nat)
-    (hn : n ≤ n') : walHistCertsK (GF := GF) cl sd Hs n ⊢ walHistCertsK cl sd Hs n' := by
+theorem walHistCertsK_mono (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist) (n n' : Nat)
+    (hn : n ≤ n') : walHistCertsK (GF := GF) cl sl sd Hs n ⊢ walHistCertsK cl sl sd Hs n' := by
   iintro #Hk
   iunfold walHistCertsK at Hk
-  icases Hk with ⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc⟩
+  icases Hk with ⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc, #Hdk⟩
   iunfold walHistCertsK
   iexists σ0, k
-  iframe Hc0 Hd0 Hc
+  iframe Hc0 Hd0 Hc Hdk
   ipureintro
   exact ⟨Nat.le_trans Hb.1 hn, Hb.2⟩
 
 /-- (P5-RESTART, option (B)) **The body's certificates at an allocation**: from the records `σ` the whole
 history reads as (`HistReads`), certified, the base at the history's end (no record after it). -/
-theorem walHistCertsK_alloc (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) (σ : StorContents)
+theorem walHistCertsK_alloc (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist)
+    (σ : StorContents)
     (hr : HistReads σ Hs) :
-    walSnapCert (GF := GF) cl σ ∗ walSnapDur sd σ ⊢ walHistCertsK cl sd Hs Hs.length := by
-  iintro ⟨#Hc0, #Hd0⟩
+    walSnapCert (GF := GF) cl σ ∗ walSnapDur sd σ ∗ walDanglingValid cl sl Hs ⊢
+      walHistCertsK cl sl sd Hs Hs.length := by
+  iintro ⟨#Hc0, #Hd0, #Hdg⟩
   iunfold walHistCertsK
   iexists σ, Hs.length
-  rw [List.drop_length]
-  iframe Hc0 Hd0
+  rw [List.drop_length, List.take_length]
+  iframe Hc0 Hd0 Hdg
   isplitr
   · ipureintro; exact ⟨Nat.le_refl _, certBaseK_restart hr⟩
   iunfold walHistCerts; iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; itrivial
@@ -93,17 +95,16 @@ theorem walHistCertsK_alloc (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist
 /-- (P5-RESTART, option (B)) **A restart's records have the snapshot of no data, or none** (their read's,
 `walRead_snapSrc`): so with a trivial durability (`bootstrappedRaft.newRaftNode`'s `sd`) their snapshot is
 durable. -/
-theorem rnRestartWal_snapDurTriv (h : WalH GF) (σ : StorContents) :
-    rnRestartWal h σ ⊢ rnRestartWal h σ ∗ walSnapDur (fun _ => iprop(True)) σ := by
+theorem rnRestartWal_snapDurTriv (cl : Cluster) (sl : Option GName) (h : WalH GF) (σ : StorContents) :
+    rnRestartWal cl sl h σ ⊢ rnRestartWal cl sl h σ ∗ walSnapDur (fun _ => iprop(True)) σ := by
   iintro Hw
   iunfold rnRestartWal at Hw
-  icases Hw with ⟨%Hs, Hr, #Hsy, %Hp⟩
-  have hrd : walRead Hs = some σ := by
-    rw [walRead_eq_at]; exact (Hp.2 _ (Nat.le_refl _)).1
+  icases Hw with ⟨%Hs, Hr, #Hsy, %Hp, #Hdg⟩
+  have hrd : walRead Hs = some σ := Hp.2.1
   isplitl [Hr]
   · iunfold rnRestartWal
     iexists Hs
-    iframe Hr Hsy
+    iframe Hr Hsy Hdg
     ipureintro; exact Hp
   iunfold walSnapDur
   rcases walRead_snapSrc hrd with ⟨-, hn⟩ | ⟨m, -, -, hsn, -⟩
@@ -172,7 +173,7 @@ theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
       histOk_save Hho hrd' hcle' ⟨Hh', Hview'.2.2.1⟩ Hidx (by rw [hlast]; exact Hcmono)
     imod Hclose $$ [Hv0 Hcm Htn Hr Hraft Hrec] with -
     · inext; ileft; iunfold rnDurBodyK
-      ihave #Hhc' := walHistCertsK_snoc γn.cl νk.sd Hs n (WalOpG.save hs es)
+      ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.save hs es)
           (by rw [walLastHS_snoc_saveP, hlast]; exact Hcmono) $$ [Hhc]
       · iframe Hhc; simp only [walOpCert]; itrivial
       iexists vk', walSave (recsOf v σ) hs es, Hs ++ [WalOpG.save hs es], n
@@ -346,7 +347,7 @@ theorem rnDurK_saveSnap_law_holds : rnDurK_saveSnap.law (GF := GF) := by
     have Hrk' : HistReadsK v2 σ (Hs ++ [WalOpG.snap m al]) := histReads_snapAbove Hrk Hpn
     imod Hclose $$ [Hv0 Hcm Htn Hr Hraft] with -
     · inext; ileft; iunfold rnDurBodyK
-      ihave #Hhc' := walHistCertsK_snoc γn.cl νk.sd Hs n (WalOpG.snap m al)
+      ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.snap m al)
           (by rw [walLastHS_snoc_snapP]; exact Nat.le_refl _) $$ [Hhc]
       · iframe Hhc; simp only [walOpCert]; iframe Hsv Hsd
       ihave #Hsc' := walSnapCert_saveSnap γn.cl σ m $$ [Hsc]
@@ -453,7 +454,7 @@ theorem rnDurK_ownSnap_law_holds : rnDurK_ownSnap.law (GF := GF) := by
       histReads_ownSnap Hrk Hview hc
     imod Hclose $$ [Hv0 Hcm Htn Hr Hraft] with -
     · inext; ileft; iunfold rnDurBodyK
-      ihave #Hhc' := walHistCertsK_snoc γn.cl νk.sd Hs n (WalOpG.snap md al)
+      ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.snap md al)
           (by rw [walLastHS_snoc_snapP]; exact Nat.le_refl _) $$ [Hhc]
       · iframe Hhc; simp only [walOpCert]; iframe Hsv Hsd
       ihave #Hsc' := walSnapCert_saveSnap γn.cl _ md $$ [Hsc]
@@ -515,7 +516,7 @@ theorem rnDurK_enter_law_holds : rnDurK_enter.law (GF := GF) := by
   imod (ghostVar_update_halves ((v', none) : WalViewK) νk.ν.view _ _) $$ Hv Hv0 with ⟨Hv, Hv0⟩
   icases Hsync with (#Hsy' | %Himp)
   · have Hho' : HistOkK (v', none) Hs (max n (pos + 1)) := histOk_enter Hho hlast (Or.inl rfl)
-    ihave #Hhc' := walHistCertsK_mono γn.cl νk.sd Hs n (max n (pos + 1)) (Nat.le_max_left _ _) $$ Hhc
+    ihave #Hhc' := walHistCertsK_mono γn.cl (γn.snapLoc id) νk.sd Hs n (max n (pos + 1)) (Nat.le_max_left _ _) $$ Hhc
     imod Hclose $$ [Hv0 Hcm Htn Hr HrS] with -
     · inext; ileft; iunfold rnDurBodyK
       iexists (v', none), σ, Hs, max n (pos + 1)
@@ -568,11 +569,13 @@ theorem rnDurK_take_law_holds : rnDurK_take.law (GF := GF) := by
   rotate_left
   · iexfalso; iapply token_exclusive $$ Hst Hst'
   iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, Hv0, -, Htn, Hr, #Hsc, -, -, -, %Hp, Hraft⟩
+  icases Hb with ⟨%vk, %σ, %Hs, %n, Hv0, -, Htn, Hr, #Hsc, -, #Hhc, -, %Hp, Hraft⟩
   icombine Hv Hv0 gives %Hag
   have Hvv : (v, none) = vk := Hag.2
   subst Hvv
-  obtain ⟨Hview, -, -, Hrk⟩ := Hp
+  obtain ⟨Hview, -, Hhok, Hrk⟩ := Hp
+  -- (item 3, 2026-11-28) the history's dangling snapshot records valid, for the stop image
+  ihave #Hdg := walHistCertsK_dangling_all γn.cl (γn.snapLoc id) νk.sd Hs n Hhok.1 $$ Hhc
   icases Hraft with (⟨HrS, -⟩ | ⟨Hcr, -⟩)
   try dsimp only [durOf]
   rotate_left
@@ -586,12 +589,15 @@ theorem rnDurK_take_law_holds : rnDurK_take.law (GF := GF) := by
   iframe Hnc HrS
   isplitr
   · iunfold rnTakenK; iexact Htn
-  iexists σ
+  iexists σ, Hs
   rw [hr]
-  iframe Hsc
-  isplitl [Hr]
-  · iapply walHistH_walRecs h σ Hs true
-    iframe Hr; ipureintro; exact ⟨histReadsK_fold Hrk Hpn, histReadsK_commitLe Hrk⟩
+  iframe Hsc Hr Hdg
+  isplitr
+  · ipureintro
+    refine ⟨histReadsK_fold Hrk Hpn, histReadsK_commitLe Hrk, Hhok.2.2.2.1.1, ?_⟩
+    -- (R3-31) the reader's commit-le of the whole history: `HistReadOk` at `j = |Hs|`
+    have h := Hhok.2.2.2.1.2 Hs.length Hhok.1 (Nat.le_refl _)
+    rwa [List.take_length] at h
   ipureintro
   obtain ⟨Hh, Hhs, Hb, Hc, Hag, -⟩ := Hview
   exact ⟨Hh, Hb, Hc, Hhs, Hag⟩
@@ -653,10 +659,12 @@ theorem rnDurK_alloc_fresh (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64
   iintro Hr HrS
   icases walHistH_synced0 h _ _ $$ Hr with ⟨Hr, #Hsy⟩
   ihave #Hc := walSnapCert_fresh (GF := GF) γn.cl
-  ihave #Hhc : walHistCertsK γn.cl sd [] 0 $$ []
-  · iapply walHistCertsK_alloc γn.cl sd [] walFresh histReads_fresh
+  ihave #Hhc : walHistCertsK γn.cl (γn.snapLoc id) sd [] 0 $$ []
+  · iapply walHistCertsK_alloc γn.cl (γn.snapLoc id) sd [] walFresh histReads_fresh
     iframe Hc
-    iunfold walSnapDur; ileft; ipureintro; rfl
+    isplitl
+    · iunfold walSnapDur; ileft; ipureintro; rfl
+    · iapply walDanglingValid_nil γn.cl (γn.snapLoc id)
   ihave #Hl := isCommittedLogLb_nil (GF := GF) γn.cl
   imod rnDurK_alloc_law_holds γn id x sd h walFresh [] 0 walView0 hv rfl hv.2.2.2.2.1 hok histReads_fresh
     $$ Hr Hc Hsy Hhc Hl HrS with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, -⟩
@@ -675,16 +683,20 @@ view `⟨S, σ.hs, none, l₀⟩` (`viewOk_restart`: `l₀` committed, reaching 
 log of the stop image agreeing with it), the image's WAL slot given back, and what `NewStorage` and
 `Close` take. -/
 theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
-    (w : Loc) (σ : StorContents) (cl : Cluster) (S : RaftState) (i : w64) (l₀ : List LogEntry)
-    (hl : l₀.length = σ.b) :
-    wal.restartOk (GF := GF) cfg id cid w σ ∗ wal.stopImage cl S σ i ∗ isCommittedLogLb cl l₀ ⊢
-      ∃ h : WalH GF, ⌜h.w = w⌝ ∗ rnRestartWal h σ ∗ ⌜ViewOk ⟨S, σ.hs, none, l₀⟩ σ⌝ ∗
+    (w : Loc) (σ : StorContents) (Hs : WalHist) (cl : Cluster) (sl : Option GName) (S : RaftState) (i : w64)
+    (l₀ : List LogEntry) (hl : l₀.length = σ.b) (hidx : walIdxLe (2 ^ 61 - 1) Hs)
+    (hcle : walCommitLe Hs) :
+    wal.restartOk (GF := GF) cfg id cid w σ Hs ∗ wal.stopImage cl S σ i ∗ isCommittedLogLb cl l₀ ∗
+      walDanglingValid cl sl Hs ⊢
+      ∃ h : WalH GF, ⌜h.w = w⌝ ∗ rnRestartWal cl sl h σ ∗ ⌜ViewOk ⟨S, σ.hs, none, l₀⟩ σ⌝ ∗
         wal.stopImage cl S σ i ∗ storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
         ⌜h.dir = cfg.DedicatedWALDir'⌝ := by
-  iintro ⟨Hro, Hsi, #Hl0⟩
-  icases wal.restartOk_startK cfg id cid w σ $$ Hro with ⟨%h, %Hs, %Hw, Hr, #Hsy, %Hp, Ho, Hm, Hpg, %Hd⟩
-  obtain ⟨hidx, heag, hf, hrf⟩ := Hp
-  have hrd : HistReads σ Hs := histReads_of_fold hf hrf.2.2.1 heag
+  iintro ⟨Hro, Hsi, #Hl0, #Hdg⟩
+  icases wal.restartOk_startK cfg id cid w σ Hs $$ Hro with ⟨%h, %Hw, Hr, #Hsy, %Hp, Ho, Hm, Hpg, %Hd⟩
+  obtain ⟨hrd, hrf⟩ := Hp
+  -- (item 2, 2026-11-28) the index bound `hidx` is the image's files' (`walFilesC`), passed by the caller;
+  -- (row 3, 2026-11-29) so is the commit-le `hcle`. The reads above the last saved commit (`HistReads`)
+  -- are the allocation's (`rnRestartAllocK_law_holds`), no longer the handover's.
   icases wal.stopImage_elim cl S σ i $$ Hsi with ⟨%HsI, #Hcert, ⟨%l', #Hl', %Hl'b, %Hag⟩⟩
   icases isCommittedLogLb_agree cl l₀ l' $$ [$Hl0 $Hl'] with %Hpre
   have hpre : l₀ <+: l' := by
@@ -696,7 +708,7 @@ theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
   have hag0 : DurAgrees S l₀ := durAgrees_prefix S l₀ l' hpre Hag
   have hv : ViewOk ⟨S, σ.hs, none, l₀⟩ σ :=
     viewOk_restart S σ l₀ HsI.1 (by omega) (by rw [hl]; exact hrf.2.2.1) hag0
-  ihave Hsi2 := wal.stopImage_intro cl S σ i HsI.1 HsI.2.1 HsI.2.2 hrf $$ [Hcert Hl']
+  ihave Hsi2 := wal.stopImage_intro cl S σ i HsI.1 HsI.2 hrf $$ [Hcert Hl']
   · iframe Hcert
     iexists l'
     iframe Hl'
@@ -707,12 +719,41 @@ theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
   isplitl [Hr]
   · iunfold rnRestartWal
     iexists Hs
-    iframe Hr Hsy
-    ipureintro; exact ⟨hidx, hrd⟩
+    iframe Hr Hsy Hdg
+    ipureintro; exact ⟨hidx, hrd, hcle⟩
   isplitr
   · ipureintro; exact hv
   iframe Hsi2 Ho Hm Hpg
   ipureintro; exact Hd
+
+/-- (Row 3, 2026-11-29) **OPEN (row 3, item 3): the restart's allocation with a dangling snapshot record**
+(`rnRestartAllocK.law`'s case of a history `Hs` holding a snapshot record above its last saved commit
+`c0`, reachable: etcd's `SaveSnap` of a received snapshot precedes the `Save` of its commit, and a crash
+between leaves the record). The only `sorry` of the restart. Its case without a dangling record is proved
+(`rnRestartAllocK_law_holds`, by `histReads_of_noDangling`).
+
+Why it is open: the invariant's reads (`HistReadsK`, through `rnDurK_alloc_law_holds`) and its certificates'
+base (`CertBaseK`, through `walHistCertsK_alloc`) are stated over `HistReads σ Hs` (every read at `c ≥ c0`
+is `σ`), which is **false** here: the read at `c = m.Index'` revives the record `m` (base `m.Index'`, while
+`σ`'s base is at most `c0`), as real Go does after a later commit-raising `Save`
+(`examples/axiomcx/row3reader`, `TestDanglingSnapRevived`). So the statement below is not provable from
+the current invariant (`rnDurInvK`), and no fact of the restart can make it so.
+
+What item 3 must do (`notes/axiom-review/row3-reader-packet.md`, "Item 3 design", R3-10): generalize
+`recsAt`/`HistReadsK`/`CertBaseK` to the history's dangling records (the read at `c` revives the dangling
+records at or below `c`; their certificates are `walDanglingValid`, given here), then prove this lemma
+with `rnDurK_alloc_law_holds` and `walHistCertsK_alloc` at the generalized reads, and delete it. -/
+theorem rnRestartAllocK_dangling (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF)
+    (h : WalH GF) (σ : StorContents) (S : RaftState) (l₀ : List LogEntry) (Hs : WalHist)
+    (_hv : ViewOk ⟨S, σ.hs, none, l₀⟩ σ) (_hidx : walIdxLe (2 ^ 61 - 1) Hs)
+    (_hrd : walRead Hs = some σ) (_hcl : walCommitLe Hs) (_hdg : ¬ walNoDangling Hs) :
+    ⊢ walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) -∗
+      walDanglingValid γn.cl (γn.snapLoc id) Hs -∗ walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
+      raftState γn.cl id S ={⊤}=∗
+      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
+        rnWalViewK νk (⟨S, σ.hs, none, l₀⟩, none) ∗
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ :=
+  sorry
 
 /-- (P5) **`rnRestartAllocK.law`** (the isolated restart step): `rnDurK_alloc.law` at the restart's
 records, with `histOk_restart`. (P5-RESTART, option (B), 2026-11-26: until then a `sorry` for the
@@ -723,12 +764,18 @@ theorem rnRestartAllocK_law_holds : rnRestartAllocK.law (GF := GF) := by
   intro γn id x sd h σ S l₀ hv
   iintro Hw #Hc #Hd #Hl HrS
   iunfold rnRestartWal at Hw
-  icases Hw with ⟨%Hs, Hr, #Hsy, %Hp⟩
-  obtain ⟨hidx, hrd⟩ := Hp
+  icases Hw with ⟨%Hs, Hr, #Hsy, %Hp, #Hdg⟩
+  obtain ⟨hidx, hrd0, hcl⟩ := Hp
+  -- (row 3, 2026-11-29) a dangling snapshot record: the open case (item 3)
+  by_cases hnd : walNoDangling Hs
+  case neg =>
+    ihave Hx := rnRestartAllocK_dangling γn id x sd h σ S l₀ Hs hv hidx hrd0 hcl hnd $$ Hr Hsy Hdg Hc Hd Hl HrS
+    iexact Hx
+  have hrd : HistReads σ Hs := histReads_of_noDangling hrd0 hcl hnd
   have hok : HistOkK ((⟨S, σ.hs, none, l₀⟩ : WalView), none) Hs Hs.length :=
-    histOk_restart hrd hidx ⟨hv.1, hv.2.2.1⟩
-  ihave #Hhc := walHistCertsK_alloc γn.cl sd Hs σ hrd $$ [Hc Hd]
-  · iframe Hc Hd
+    histOk_restart hrd0 hcl hidx ⟨hv.1, hv.2.2.1⟩
+  ihave #Hhc := walHistCertsK_alloc γn.cl (γn.snapLoc id) sd Hs σ hrd $$ [Hc Hd Hdg]
+  · iframe Hc Hd Hdg
   imod rnDurK_alloc_law_holds γn id x sd h σ Hs Hs.length ⟨S, σ.hs, none, l₀⟩ hv rfl hv.2.2.2.2.1 hok hrd
     $$ Hr Hc Hsy Hhc Hl HrS with ⟨%νk, %Hx, #Hinv, Hv, Hst, Hap, #Hlb, -⟩
   ihave #Hinv' := Hinv

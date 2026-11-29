@@ -195,8 +195,6 @@ theorem EtcdServer.LeaseGrant.wp_proof
     intro g hg'
     simp only [rq, irrLeaseGrant, Option.some.injEq] at hg'
     subst hg'; exact hid
-  have HnzW : irrNoZeroEnd rq := by
-    refine ⟨?_, ?_, ?_⟩ <;> intro _ h <;> simp [rq, irrLeaseGrant, apply.irrEmpty] at h
   have Hgp : grantPropOk ρ.kv.lm rq := ⟨KVNames.lm_of_lg_true hlg, Hgk⟩
   have Hshape : rqShape ρ.kv.lm rq := rqShape_grant _ _ Hgp
   -- (the lease-expiry plan's E3 (b)) in the revocable mode, the generated id's claim right
@@ -246,19 +244,19 @@ theorem EtcdServer.LeaseGrant.wp_proof
         · iunfold reqPropOk
           iright; iright
           isplitr
-          · ipureintro; exact ⟨Or.inl Hgp, Hshape, HnzW, rfl⟩
+          · ipureintro; exact ⟨Or.inl Hgp, Hshape, rfl⟩
           iexact Hgo
         ipureintro; rfl
       iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, -⟩)
     · subst Herr
-      have Hrq : rq' = apply.withHeader rq hm := Hwire.2.2.2 HnzW
+      have Hrq : rq' = apply.withHeader rq hm := Hwire
       subst Hrq
       iunfold appliedOkM at Hok
       icases Hok with ⟨%x, %x', %o, %skip, -, -, -, -, -, -, -, -, -, Hans, -⟩
       have Hk' : apply.dispatchKind (apply.withHeader rq hm) = .leaseGrant := by
-        rw [← Hk]; exact Hwire.2.2.1.trans rfl
+        rw [← Hk]; rw [Hwire]; rfl
       iunfold grantAnsM at Hans
       rw [if_pos Hk']
       have hlg' : (apply.withHeader rq hm).leaseGrant = some ⟨i, ttl⟩ := rfl
@@ -337,12 +335,12 @@ theorem EtcdServer.LeaseGrant.wp_proof
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, -⟩)
     · subst Herr
-      have Hrq : rq' = apply.withHeader rq hm := Hwire.2.2.2 HnzW
+      have Hrq : rq' = apply.withHeader rq hm := Hwire
       subst Hrq
       iunfold appliedOkM at Hok
       icases Hok with ⟨%x, %x', %o, %skip, -, -, -, -, -, -, -, -, -, Hans, -⟩
       have Hk' : apply.dispatchKind (apply.withHeader rq hm) = .leaseGrant := by
-        rw [← Hk]; exact Hwire.2.2.1.trans rfl
+        rw [← Hk]; rw [Hwire]; rfl
       iunfold grantAnsM at Hans
       rw [if_pos Hk']
       have hlg' : (apply.withHeader rq hm).leaseGrant = some ⟨i, ttl⟩ := rfl
@@ -363,7 +361,7 @@ theorem EtcdServer.LeaseGrant.wp_proof
       iunfold grantedRes at HQq
       icases HQq with (⟨-, #HQr⟩ | %Hng)
       rotate_left
-      · exact absurd (grantedAt_grant _ _ _ _ Hk') Hng
+      · exact absurd (grantedAt_grant _ _ _ Hk') Hng
       imod kvRes_take γc (Q i) _ ⊤ CoPset.subseteq_top $$ HQr Htok Hlc1 with HQ
       (try wp_auto)
       wp_apply HEnd

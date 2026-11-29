@@ -40,12 +40,37 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 set_option goose.wp.extras true
 
+private theorem succ_mod_bounds (j l : w64) (n : Nat) (hl : uint.Z l = n) (hn : 1 ≤ n)
+    (hn2 : n ≤ 255) : 1 ≤ uint.nat (W64 1 + j % l) ∧ uint.nat (W64 1 + j % l) ≤ n := by
+  have hm : uint.Z (j % l) < n := by
+    have h : (j % l).toNat = j.toNat % l.toNat := BitVec.toNat_umod
+    have hl' : (l.toNat : Int) = n := hl
+    show ((j % l).toNat : Int) < n
+    rw [h]
+    have := Nat.mod_lt j.toNat (show 0 < l.toNat by omega)
+    omega
+  generalize j % l = x at hm ⊢
+  constructor <;> word
+
 theorem Sys.op.wp_proof
     (wp_try : Sys.try.spec (GF := GF) (hG := hG))
     (wp_command : command.spec (GF := GF)) :
     Sys.op.spec (GF := GF) (hG := hG) := by
   intro K s sv i Ψ hc hseq hj1 hj6
   wp_start as ⟨#Henv, Hs, #Hconns, #Hid, Hseq, Hupd⟩
+  ihave #Hconns' := Hconns
+  iunfold sysConns at Hconns'
+  icases Hconns' with ⟨%ps, #Hps, %Hpl, -⟩
+  ihave %Hlen := ownSlice_len _ _ _ $$ Hps
+  have hns2 : K.D.ns ≤ 255 := K.hD.ns_le
+  have hns1 := K.hD.ns_pos
+  have hul : uint.Z sv.conns'.len = K.D.ns := by
+    have h3 : ((sint.nat sv.conns'.len : Nat) : Int) = sint.Z sv.conns'.len :=
+      Int.toNat_of_nonneg Hlen.2
+    have h4 : ps.length = sint.nat sv.conns'.len := Hlen.1
+    have : 0 ≤ sint.Z sv.conns'.len := Hlen.2
+    have : sint.Z sv.conns'.len = K.D.ns := by omega
+    word
   wp_auto
   obtain ⟨⟨put, way, v⟩, hok⟩ := i
   have hx : inS ⟨(put, way, v), hok⟩ = In.mk put way v := rfl
@@ -68,7 +93,7 @@ theorem Sys.op.wp_proof
     unfold cmdB; split <;> simp [opIDB_length] <;> simp only at hv <;> omega
   ihave HI : (∃ (t : w64) (sv' : Sys), "t" ∷ t_ptr ↦ t ∗ "Hs" ∷ s ↦ sv' ∗
       "%Hsv" ∷ ⌜sv'.c' = sv.c' ∧ sv'.conns' = sv.conns' ∧ sv'.seq' = sv.seq' + W64 1 ∧
-        1 ≤ uint.nat sv'.j' ∧ uint.nat sv'.j' ≤ 6⌝ ∗
+        1 ≤ uint.nat sv'.j' ∧ uint.nat sv'.j' ≤ K.D.ns⌝ ∗
       "Hst" ∷ opSt K (cmdB sv.c' (sv.seq' + W64 1) put v) ⟨(put, way, v), hok⟩ Ψ : IProp GF)
       $$ [t Hs Hst]
   · iexists W64 0, _
@@ -86,13 +111,18 @@ theorem Sys.op.wp_proof
     cases fin
     · simp only [Bool.false_eq_true, ↓reduceIte]
       (try wp_auto)
+      have hz : ¬ uint.Z sv'.conns'.len = 0 := by rw [hcn', hul]; omega
+      rw [if_neg hz]
+      (try wp_auto)
       wp_apply time.wp_Sleep
       wp_for_post
       iframe
-      iexists t + W64 1, { sv' with j' := W64 1 + sv'.j' % W64 6 }
+      iexists t + W64 1, { sv' with j' := W64 1 + sv'.j' % sv'.conns'.len }
       iframe
       ipureintro
-      refine ⟨hc', hcn', hsq', ?_, ?_⟩ <;> simp only <;> word
+      have hul' : uint.Z sv'.conns'.len = K.D.ns := by rw [hcn']; exact hul
+      have hb := succ_mod_bounds sv'.j' sv'.conns'.len K.D.ns hul' hns1 hns2
+      exact ⟨hc', hcn', hsq', hb.1, hb.2⟩
     · simp only [↓reduceIte]
       (try wp_auto)
       wp_for_post

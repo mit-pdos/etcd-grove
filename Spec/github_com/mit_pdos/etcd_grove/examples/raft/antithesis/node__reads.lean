@@ -1,13 +1,11 @@
 /-
-Lean-first (no Rocq counterpart). #33 parity B1, specs first (`notes/antithesis-parity-design.md` §3;
-the vocabulary is `HarnessRun.lean`'s).
-`(*node).reads(rd)`: each read state of the `Ready` reported (`read`), the handled message's
-`recv` first if pending. (#33 parity B1, lead-approved 11-27) Each `read` report's receipts are the
-callee's (`readsAfter`): the caller cannot hold receipts for an unbounded number of read states.
+Lean-first (no Rocq counterpart). #33 parity B2 (`notes/antithesis-parity-design.md` §3.5, §4; the
+vocabulary is `HarnessDur.lean`'s): the spec of `(*node).reads(rd)`, `node.reads.specB2`.
+(Until 2026-11-28 it was in `SpecsB2.lean`, beside B1's spec of this file, removed with B1's proofs.)
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessDur
 
 @[expose] public section
 
@@ -30,24 +28,43 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- **The `read` reports of the read states `rss`, then `Q`**, each once its receipts are in hand
-(`reads`' loop supplies them: its iteration's `reportCause` and `emit` steps). -/
-def readsAfter (γr : GName) (nm : AntCheck.Str) : List ReadStateM → IProp GF → IProp GF
-  | [], Q => Q
-  | r :: rs, Q => iprop(⧗ 2 -∗ reports γr [atNode nm (readEvM r)] (readsAfter γr nm rs Q))
+/-- **The `read` reports of the read states `rss` under B2, kill-aware** (`readsAfter`'s): at the kill
+fields `dead fuse` before the next `emit`, each report's update asked for only when that `emit` records
+(`emitStep`), its continuation the rest; where an `emit` does not record, the caller's state `Q rss`
+with `rss` the read states left unreported (`Q []`: all reported). -/
+def readsAfterB2 (γr : GName) (nm : AntCheck.Str) (Q : List ReadStateM → IProp GF) :
+    Bool → w64 → List ReadStateM → IProp GF
+  | _, _, [] => Q []
+  | d, f, r :: rs =>
+    if (emitStep d f).1 then
+      iprop(⧗ 2 -∗ reports γr [atNode nm (readEvM r)]
+        (readsAfterB2 γr nm Q (emitStep d f).2.1 (emitStep d f).2.2 rs))
+    else Q (r :: rs)
 
-/-- See the file header. -/
-abbrev node.reads.spec : Prop :=
-  ∀ (c : Loc) (γ : AntNames) (n : Loc) (j : Fin γ.R.N) (rd : go_etcd_io.raft.v3.Ready) (rss : List ReadStateM)
-    (cl : Loc) (o : Option AntCheck.Event) (Q : IProp GF),
+/-- **`(*node).reads(rd)` under B2**: per read state, `reportCause` (the handled message's `recv`, the
+first time) and `emit(read)`, each of which may kill (`causeStep`, `emitStep`): the updates asked for
+only where they record (`readsAfterB2`), the caller's state given back at the first that does not
+(`Q (rss.drop k)`, `k` the read states reported), all of them while alive. -/
+abbrev node.reads.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N) (rd : go_etcd_io.raft.v3.Ready)
+    (rss : List ReadStateM) (cl : Loc) (o : Option AntCheck.Event) (Q : List ReadStateM → IProp GF)
+    (dead : Bool) (fuse : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antCluster c γ ∗ nodeRO c γ n j ∗ emitOk n ∗ readStatesPts rd.ReadStates' rss ∗ n.[H.node, go!"cause"] ↦ cl ∗
-      pendingCause cl o ∗
-      reports γ.strm ((if rss = [] then [] else o.toList).map (atNode (AntSim.nameOf (AntSim.nodeId j))))
-        (readsAfter γ.strm (AntSim.nameOf (AntSim.nodeId j)) rss Q) }}
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ killOwn n dead fuse ∗ readStatesPts rd.ReadStates' rss ∗
+      n.[H.node, go!"cause"] ↦ cl ∗ pendingCause cl o ∗
+      (if rss = [] then Q [] else
+        if (causeStep o dead fuse).1 then
+          reports γ.strm (o.toList.map (atNode (AntSim.nameOf (AntSim.nodeId j))))
+            (readsAfterB2 γ.strm (AntSim.nameOf (AntSim.nodeId j)) Q (causeStep o dead fuse).2.1
+              (causeStep o dead fuse).2.2 rss)
+        else Q rss) }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"reads")) (Val #rd))
-  {{ RET #(); emitOk n ∗ readStatesPts rd.ReadStates' rss ∗
-      (if rss = [] then n.[H.node, go!"cause"] ↦ cl ∗ pendingCause cl o else n.[H.node, go!"cause"] ↦ null) ∗ Q }}
+  {{ (dead' : Bool) (fuse' : w64) (k : Nat), RET #(); killOwn n dead' fuse' ∗
+      readStatesPts rd.ReadStates' rss ∗
+      (if rss = [] then n.[H.node, go!"cause"] ↦ cl ∗ pendingCause cl o else n.[H.node, go!"cause"] ↦ null) ∗
+      Q (rss.drop k) ∗
+      ⌜(dead' = false → k = rss.length) ∧ (dead = true → dead' = true) ∧
+        (uint.Z fuse = 0 → dead' = dead ∧ fuse' = fuse)⌝ }}
 
 end spec
 

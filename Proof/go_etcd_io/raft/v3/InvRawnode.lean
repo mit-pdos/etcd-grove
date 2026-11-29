@@ -818,7 +818,8 @@ theorem NetMsgOk.raftStep {γ : RaftNames} {id : w64} {rs : RNState} {s : NState
         m.From' ≠ id) →
       (m.Type' = MsgSnap → m.To' = id ∧ m.Term' ≠ W64 0 ∧ m.From' ≠ W64 0 ∧ m.From' ≠ id) →
       (m.Type' = MsgBeat ∨ m.Type' = MsgCheckQuorum → m.Term' = W64 0) →
-      (m.Type' = MsgProp → m.Term' = W64 0 ∧ (m.From' = W64 0 ∨ m.From' = id)) →
+      -- (2026-11-28, #44, `raft.Step.spec`'s; until then also `From = 0 ∨ From = id`)
+      (m.Type' = MsgProp → m.Term' = W64 0) →
       (m.Type' = MsgStorageAppendResp →
         (∀ sv, sn = some sv →
           snapHit s.logst.snap sv.Metadata'.Index' = s.logst.sat ∧

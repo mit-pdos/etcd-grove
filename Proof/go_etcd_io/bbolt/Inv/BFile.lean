@@ -43,8 +43,9 @@ open Iris Iris.BI
 
 instance BPhase.countable : Pos.Countable BPhase :=
   countableOfLeftInverse
-    (fun p => match p with | .idle => (0 : Nat) | .committing => 1 | .init => 2)
-    (fun n => if n = 0 then .idle else if n = 1 then .committing else .init)
+    (fun p => match p with | .idle => (0 : Nat) | .committing => 1 | .init => 2 | .poison => 3)
+    (fun n => if n = 0 then .idle else if n = 1 then .committing else if n = 2 then .init
+      else .poison)
     (fun p => by cases p <;> rfl)
 
 instance BAbs.countable : Pos.Countable BAbs :=

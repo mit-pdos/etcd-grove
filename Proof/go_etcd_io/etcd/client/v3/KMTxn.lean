@@ -303,7 +303,7 @@ def kmCovered (t : TxnModel) : Prop :=
 
 /-- **`Commit()` on a builder of a client of etcd's KV, at the adapter's model** (a covered
 transaction, `kmCovered`): `txnCommitResultTok` from `etcdReached lo`, its error a client error. -/
-theorem kv_txn_commit_km (api tp : Loc) (addr : List GoString) (γ : KMNames) [KMWritable γ] (ci : GoInterfaceOk)
+theorem kv_txn_commit_km [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) [KMWritable γ] (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (b : TxnBuild) (lo : w64) (pfx : GoString)
     (hp : TxnModel.plain b.model) (hu : b.model.Under pfx) (hx : b.model.exactGets)
     (hk : kmCovered b.model) (hsz : txnSizeOk b.model) :
@@ -386,7 +386,7 @@ theorem kv_txn_commit_km (api tp : Loc) (addr : List GoString) (γ : KMNames) [K
       simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
       iright; iright
       isplitl []
-      · ipureintro; exact ⟨hro, txnPlain_wire _ hp hx hl, txnNoZeroEnd_wire _ hp hx hro⟩
+      · ipureintro; exact ⟨hro, txnPlain_wire _ hp hx hl⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iexact Hau
@@ -428,7 +428,7 @@ theorem kv_txn_commit_km (api tp : Loc) (addr : List GoString) (γ : KMNames) [K
 
 /-- **`Commit()` on a builder of a client of etcd's KV, any result** (`txnAnyResult`): a
 read-only transaction with no update, a covered writing one with a write's update. -/
-theorem kv_txn_commit_any_km (api tp : Loc) (addr : List GoString) (γ : KMNames) [KMWritable γ]
+theorem kv_txn_commit_any_km [HasExt reflectExt] (api tp : Loc) (addr : List GoString) (γ : KMNames) [KMWritable γ]
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (hp : TxnModel.plain b.model) (hx : b.model.exactGets)
     (hk : txn.txnReadonly (txnWireOf b.model) = true ∨ TxnModel.kmFree b.model)
@@ -445,8 +445,7 @@ theorem kv_txn_commit_any_km (api tp : Loc) (addr : List GoString) (γ : KMNames
           txn.txnSerializable (txnWireOf b.model) = false⌝ ∗
           □ AU <{ ∃∃ (σ : KVState), etcdKV γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ.kv σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
-        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model) ∧
-          txnNoZeroEnd (txnWireOf b.model)⌝ ∗
+        (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
           AU <{ ∃∃ (σ : KVState), etcdKV γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
             <{ etcdKV γ.kv (kvOpStep (.txn (txnWireOf b.model)) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>)) $$ []
   · cases hro : txn.txnReadonly (txnWireOf b.model)
@@ -459,7 +458,7 @@ theorem kv_txn_commit_any_km (api tp : Loc) (addr : List GoString) (γ : KMNames
       iright; iright
       isplitl []
       · ipureintro
-        exact ⟨rfl, txnPlain_wire _ hp hx (kmFree_leaseFree _ hf), txnNoZeroEnd_wire _ hp hx hro⟩
+        exact ⟨rfl, txnPlain_wire _ hp hx (kmFree_leaseFree _ hf)⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iexact Hau
@@ -519,7 +518,7 @@ adapter's model (see the file header). Premises: that `errors.As` can take
 `*rpctypes.EtcdError` (`hAs`), that the client's errors are client errors as `errors.Is` sees
 them (`clientErrsIs`), a state of revision `1` seen (`kmReachedAt γ (W64 1)`), and the uncovered
 transactions' commits (`kmTxnUncoveredTodo`). -/
-theorem isEtcdTxnKVTodo_of_km (api : Loc) (γ : KMNames) [KMWritable γ] (pfx : GoString)
+theorem isEtcdTxnKVTodo_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames) [KMWritable γ] (pfx : GoString)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗
         kmInv γ ∗ kmReachedAt γ (W64 1) ∗ clientErrsIs ∗ kmTxnUncoveredTodo api γ ⊢

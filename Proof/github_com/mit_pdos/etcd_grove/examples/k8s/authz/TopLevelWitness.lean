@@ -26,7 +26,7 @@ open Robustness
 
 theorem k8s_authz_robust.premisesSat : premise_sat% k8s_authz_robust.spec := by
   intros
-  exact ⟨freshState ((∅ : IdIssueState), ()), ⟨((), ()), ∅⟩, 0,
+  exact ⟨freshState ((∅ : IdIssueState), ((), ())), ⟨((), ((), ())), ∅⟩, 0,
     (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 end k8s_authz

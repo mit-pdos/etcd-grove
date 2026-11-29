@@ -40,7 +40,7 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 
 /-- `cli.Get(ctx, listFrom, WithRange(listTo))` by `New`'s client of the members `ms`, with a read
 update or none (see the file header). -/
-theorem client_List_st (cl : Loc)
+theorem client_List_st [HasExt reflectExt] (cl : Loc)
     (ms : List (client.SrvAt GF)) (V : client.WEnv GF) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (sl : GoSlice) (Q : KVState → IProp GF)
     (hsz : opSizeOk (opGetModel listFrom [withRangeM listTo])) :
@@ -107,12 +107,12 @@ theorem client_List_st (cl : Loc)
     iright
     ipureintro; exact Herr.1
 
-theorem client_List_st_law_holds : client_List_st.law (GF := GF) (hG := hG) :=
+theorem client_List_st_law_holds [HasExt reflectExt] : client_List_st.law (GF := GF) (hG := hG) :=
   client_List_st
 
 /-- **`Commit()` of the model's transaction** through a client of the members `ms` (see the file
 header): its update by its kind, one per member. -/
-theorem txn_Commit_st (tp : Loc)
+theorem txn_Commit_st [HasExt reflectExt] (tp : Loc)
     (ms : List (client.SrvAt GF)) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (b : TxnBuild) (Q : KVState → IProp GF) (cs : List (linkv.MCmp GoString GoString))
     (t e : List (linkv.MOp GoString GoString)) (hb : b.model = clientTxn cs t e)
@@ -210,7 +210,7 @@ theorem txn_Commit_st (tp : Loc)
         isplitr
         · ipureintro
           rw [hw]
-          exact ⟨hro, linkv.txnPlain_txnOf cs t e, txnNoZeroEnd_txnOf cs t e⟩
+          exact ⟨hro, linkv.txnPlain_txnOf cs t e⟩
         rw [hw]
         iExactEq H; rfl
     ihave Hau' := (BigAndL.bigAndL_mono hm) $$ Hau
@@ -233,7 +233,7 @@ theorem txn_Commit_st (tp : Loc)
       simp only [hro, Bool.false_eq_true, ↓reduceIte]
       icases Hr with ⟨%tw, %hm, %rq', %t', %y, %y', %l, %skip, %Hp, -, -, -, %Hlk, ⟨%ltq, -, HQ⟩⟩
       obtain ⟨Htw, -, -, Hz, hap, hrev, -, -, -, hlen, hb4, hok, hrel, hsk⟩ := Hp
-      have ht : t' = linkv.txnOf cs t e := Hz (irrNoZeroEnd_txnOf cs t e tw Htw)
+      have ht : t' = linkv.txnOf cs t e := Hz
       subst ht hsk
       have hr : ((kvStateOf y.log ltq).rev + 1 : Nat) = y.log.length := client.kvStateOf_rev_succ _ hlen
       have hs : (kvStateOf y.log ltq).kvs = mvcc.stateAfter y.log := kvStateOf_kvs _
@@ -251,7 +251,7 @@ theorem txn_Commit_st (tp : Loc)
       · ipureintro; first | exact Herr | exact Herr.1
       · iexact Hke
 
-theorem txn_Commit_st_law_holds : txn_Commit_st.law (GF := GF) (hG := hG) :=
+theorem txn_Commit_st_law_holds [HasExt reflectExt] : txn_Commit_st.law (GF := GF) (hG := hG) :=
   txn_Commit_st
 
 end proofs

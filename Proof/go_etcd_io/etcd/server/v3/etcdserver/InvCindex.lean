@@ -39,8 +39,10 @@ on the apply path (the apply loop, the entry applier's deferred update, the auth
 **The backend's meta keys** are an abstract view `View : MetaCI → IProp`, chosen by the
 client: `metaReader r E View` is the contract of an `UnsafeReader` whose `UnsafeRange` on the
 two keys is a linearizable read of the view (a fancy update at mask `E`), `metaReadTx` that
-of a `ReadTx` (`RLock`/`RUnlock` too), `isMetaBackend b E View` that of a `Backend` whose
-`ReadTx()` returns one; `metaWriter tx TM` is the contract of the batch transaction (an
+of a `ReadTx` (`RLock`/`RUnlock` too), `isMetaBackend b E View RT BL` that of a `Backend` whose
+`ReadTx()` returns one; (2026-11-29, the meta-read fix) every read holds a token: a `ReadTx`'s
+locked reads the one its `RLock` gives for the reader's token `RT` (back at `RUnlock`), its unlocked
+reads (`UnsafeConsistentIndex`'s, made under the backend's batch lock) `BL`, the lock holder's; `metaWriter tx TM` is the contract of the batch transaction (an
 `UnsafeReadWriter`) the lock holder writes through, whose meta keys are `TM m`, owned. These
 are definitions: a client supplies the triples with its backend, as raft's clients do with
 `Storage`. A stored value is the 8-byte big-endian encoding of a non-zero `uint64`; an absent
@@ -212,46 +214,60 @@ def readAU (E : CoPset) (View : MetaCI → IProp GF) (Ψ : MetaCI → IProp GF) 
   iprop(|={⊤,E}=> ∃ m : MetaCI, View m ∗ (View m ={E,⊤}=∗ Ψ m))
 
 /-- `UnsafeRange` of the reader `r` on a meta key (bucket `Meta`, the key's name, no end key,
-no limit) reads `sel m` of the view, its value readable with `Acc m`. -/
+no limit), holding the reader's token `Tok` (lent, given back with the result), reads `sel m` of
+the view, its value readable with `Acc m` and `Tok` (2026-11-29, the meta-read fix: until then no
+token, so that a `ReadTx`'s reads were callable without its `RLock` or the batch lock, which the
+real `readTx` cannot meet: its read buffer is written by the batch lock holder's write-back). -/
 def metaRangeSpec (r : GoInterfaceOk) (keyName : GoString) (sel : MetaCI → w64) (E : CoPset)
-    (View : MetaCI → IProp GF) (Acc : MetaCI → IProp GF) : IProp GF :=
+    (View : MetaCI → IProp GF) (Acc : MetaCI → IProp GF) (Tok : IProp GF) : IProp GF :=
   iprop(∀ (b : GoInterface) (key : GoSlice) (Φ : val → IProp GF),
-    globalAddr schema.Meta ↦□ b -∗ key ↦*□ keyName -∗
-    readAU E View (fun m => iprop(∀ (ks vs : GoSlice), metaValsA (Acc m) vs (sel m) -∗
-      Φ (PairV #ks #vs))) -∗
+    globalAddr schema.Meta ↦□ b -∗ key ↦*□ keyName -∗ Tok -∗
+    readAU E View (fun m => iprop(∀ (ks vs : GoSlice),
+      metaValsA iprop(Acc m ∗ Tok) vs (sel m) ∗ Tok -∗ Φ (PairV #ks #vs))) -∗
     WP (App (App (App (App (Val #(methods r.ty go!"UnsafeRange" r.v)) (Val #b)) (Val #key))
           (Val #(slice.nil))) (Val #(W64 0))) {{ Φ }})
 
-/-- `r` is an `UnsafeReader` whose meta keys are a linearizable view `View`, its values readable
-with `Acc` (persistent). -/
+/-- `r` is an `UnsafeReader` whose meta keys are a linearizable view `View`, read holding the
+token `Tok`, its values readable with `Acc` and `Tok` (persistent). -/
 def metaReader (r : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF)
-    (Acc : MetaCI → IProp GF) : IProp GF :=
-  iprop(□ metaRangeSpec r schema.ciKeyBytes Prod.fst E View Acc ∗
-    □ metaRangeSpec r schema.termKeyBytes Prod.snd E View Acc)
+    (Acc : MetaCI → IProp GF) (Tok : IProp GF) : IProp GF :=
+  iprop(□ metaRangeSpec r schema.ciKeyBytes Prod.fst E View Acc Tok ∗
+    □ metaRangeSpec r schema.termKeyBytes Prod.snd E View Acc Tok)
 
 instance metaReader_persistent (r : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF)
-    (Acc : MetaCI → IProp GF) : Persistent (metaReader r E View Acc) := by
+    (Acc : MetaCI → IProp GF) (Tok : IProp GF) : Persistent (metaReader r E View Acc Tok) := by
   unfold metaReader; infer_instance
 
-/-- `rt` is a `ReadTx` whose meta keys are the view `View`: `RLock`/`RUnlock` return, and its
-reads are `metaReader`'s (with nothing to hold for the values). -/
-def metaReadTx (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) : IProp GF :=
-  iprop(□ ({{ True }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #())) {{ RET #(); True }}) ∗
-    □ ({{ True }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); True }}) ∗
-    metaReader rt E View (fun _ => iprop(True)))
+/-- `rt` is a `ReadTx` whose meta keys are the view `View`, for the reader's budget token `RT`
+(as mvcc's `metaReadTx`, `InvStore.lean`): `RLock` takes `RT` and gives a token `Tok` of the locked
+read, under which its reads are `metaReader`'s (the values readable while `Tok` is held), and
+`RUnlock` takes `Tok` back for `RT`. (2026-11-29, the meta-read fix: until then `RLock` and
+`RUnlock` at `True` and the reads at no token, false of the real `readTx`: an `RUnlock` without
+`RLock` is Go's fatal `sync: RUnlock of unlocked RWMutex`, and an unlocked read races the
+write-back.) -/
+def metaReadTx (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) (RT : IProp GF) :
+    IProp GF :=
+  iprop(□ ({{ RT }} (App (Val #(methods rt.ty go!"RLock" rt.v)) (Val #()))
+    {{ RET #(); ∃ Tok : IProp GF, Tok ∗ metaReader rt E View (fun _ => iprop(True)) Tok ∗
+        □ ({{ Tok }} (App (Val #(methods rt.ty go!"RUnlock" rt.v)) (Val #())) {{ RET #(); RT }}) }}))
 
-instance metaReadTx_persistent (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF) :
-    Persistent (metaReadTx rt E View) := by
+instance metaReadTx_persistent (rt : GoInterfaceOk) (E : CoPset) (View : MetaCI → IProp GF)
+    (RT : IProp GF) : Persistent (metaReadTx rt E View RT) := by
   unfold metaReadTx; infer_instance
 
-/-- `b` is a `Backend` whose `ReadTx()` returns a `metaReadTx` of the view `View`. -/
-def isMetaBackend (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF) : IProp GF :=
+/-- `b` is a `Backend` whose `ReadTx()` returns a `metaReadTx` of the view `View` for the reader's
+token `RT`, whose reads without `RLock` (`schema.UnsafeReadConsistentIndex(be.ReadTx())`, by the
+holder of the backend's batch lock: `UnsafeConsistentIndex`) hold `BL`, the batch lock holder's
+resource (2026-11-29, the meta-read fix: until then none). -/
+def isMetaBackend (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF) (RT BL : IProp GF) :
+    IProp GF :=
   iprop(∃ bi : GoInterfaceOk, ⌜b = GoInterface.ok bi⌝ ∗
     □ ({{ True }} (App (Val #(methods bi.ty go!"ReadTx" bi.v)) (Val #()))
-       {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt); metaReadTx rt E View }}))
+       {{ (rt : GoInterfaceOk), RET #(GoInterface.ok rt);
+          metaReadTx rt E View RT ∗ metaReader rt E View (fun _ => iprop(True)) BL }}))
 
-instance isMetaBackend_persistent (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF) :
-    Persistent (isMetaBackend b E View) := by
+instance isMetaBackend_persistent (b : GoInterface) (E : CoPset) (View : MetaCI → IProp GF)
+    (RT BL : IProp GF) : Persistent (isMetaBackend b E View RT BL) := by
   unfold isMetaBackend; infer_instance
 
 /-- `UnsafePut` of the batch transaction `tx` on a meta key: the key's stored value becomes the
@@ -265,10 +281,11 @@ def metaPutSpec (tx : GoInterfaceOk) (keyName : GoString) (upd : MetaCI → w64 
     {{ RET #(); TM (upd m x) }})
 
 /-- `tx` is a batch transaction (`UnsafeReadWriter`) whose meta keys are `TM m`, owned by the
-holder of its lock: it reads them (`metaReader` at mask `⊤`, the values readable while `TM m` is
-held) and writes them (the index's put spends `PTi`, the term's `PTt`). -/
+holder of its lock: it reads them (`metaReader` at mask `⊤`, at no token: the reads take `TM`,
+which only the lock holder owns, so no other thread reads or writes the transaction's buffer then;
+the values readable while `TM m` is held) and writes them (the index's put spends `PTi`, the term's `PTt`). -/
 def metaWriter (tx : GoInterfaceOk) (TM : MetaCI → IProp GF) (PTi PTt : IProp GF) : IProp GF :=
-  iprop(metaReader tx ⊤ TM TM ∗
+  iprop(metaReader tx ⊤ TM TM iprop(True) ∗
     □ metaPutSpec tx schema.ciKeyBytes (fun m x => (x, m.2)) TM PTi ∗
     □ metaPutSpec tx schema.termKeyBytes (fun m x => (m.1, x)) TM PTt)
 

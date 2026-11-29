@@ -151,15 +151,15 @@ def walOpenPos (H : WalHist) (a : w64) : Nat :=
 /-! The empty `Save` (S/wal.go:1079: an empty state and no entries write nothing; the model appends
 `save hsZero []`): no reader sees it. -/
 
-theorem walFoldChkFrom_phantom (σ : StorContents) (H₁ H₂ : WalHist) :
-    walFoldChkFrom σ (H₁ ++ WalOpG.save hsZero [] :: H₂) = walFoldChkFrom σ (H₁ ++ H₂) := by
-  induction H₁ generalizing σ with
+theorem walFoldChkFrom_phantom (σ : StorContents) (H₁ H₂ : WalHist) (d : Bool := false) :
+    walFoldChkFrom σ (H₁ ++ WalOpG.save hsZero [] :: H₂) d = walFoldChkFrom σ (H₁ ++ H₂) d := by
+  induction H₁ generalizing σ d with
   | nil =>
     simp only [List.nil_append, walFoldChkFrom, List.foldlM_nil, phsNext_empty _ hsZero ⟨rfl, rfl, rfl⟩]
     rfl
   | cons o H ih =>
     cases o with
-    | snap m al => simp only [List.cons_append, walFoldChkFrom]; exact ih _
+    | snap m al => simp only [List.cons_append, walFoldChkFrom]; exact ih _ _
     | save h es => simp only [List.cons_append, walFoldChkFrom, ih]
 
 theorem walLastHS_phantom (H₁ H₂ : WalHist) :

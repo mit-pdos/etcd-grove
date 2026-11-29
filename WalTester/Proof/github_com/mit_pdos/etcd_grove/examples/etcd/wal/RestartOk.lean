@@ -127,8 +127,12 @@ def tReadsBackOk (I : WalHist) : Prop :=
 /-- **The WAL state a candidate accounts for reads back where `ReadAll` succeeds**: it is an image of
 the candidate's history at its mark, which is disciplined (`tSim`, `ReadsBack.tSim_readsBack`). -/
 theorem tCandOk_readsBack {o : TOracle} {c : TCand} {d : WalDur} (hc : tCandOk o c d) :
-    tReadsBackOk (d.H.map WalOpG.toM) :=
-  tSim_readsBack hc.2.2.2.2.2.2 hc.1
+    tReadsBackOk (d.H.map WalOpG.toM) := by
+  obtain ⟨himg, -, -, -, -, hwf, hs⟩ := hc
+  obtain ⟨img, himgm, hI⟩ := tImgs_complete himg
+  have hmax : ¬ walHasMaxIdx (d.H.map WalOpG.toM) := by
+    rw [hI]; exact tHistWf_noMax (tHistWf_of_mem_tImgs hwf himgm)
+  exact tSim_readsBack hs himg hmax
 
 /-- **The restart's read is an image's** (`tCheckNext_of_read`'s core): the image `img` of the
 candidate's history whose model is the WAL's reads `c` from the purged prefix 0. -/
@@ -375,13 +379,13 @@ def tHsStep (p : THs) (o : TOp) : THs := if o.snap then p else tPhsNext p o.hs
 theorem tSaveSnap_hs (s : TContents) (idx term : w64) : (tSaveSnap s idx term).hs = s.hs := by
   unfold tSaveSnap; split <;> rfl
 
-theorem tFoldChkFrom_hs : ∀ (L : List TOp) (s s' : TContents), tFoldChkFrom s L = some s' →
+theorem tFoldChkFrom_hs : ∀ (L : List TOp) (s s' : TContents) {d : Bool}, tFoldChkFrom s L d = some s' →
     s'.hs = L.foldl tHsStep s.hs := by
   intro L
   induction L with
-  | nil => intro s s' h; simp [tFoldChkFrom] at h; subst h; rfl
+  | nil => intro s s' d h; simp [tFoldChkFrom] at h; subst h; rfl
   | cons o L ih =>
-    intro s s' h
+    intro s s' d h
     unfold tFoldChkFrom at h
     simp only [List.foldl_cons]
     split at h

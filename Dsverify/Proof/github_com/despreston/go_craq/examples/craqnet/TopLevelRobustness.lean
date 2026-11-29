@@ -45,6 +45,7 @@ public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.server5.Init
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.server6.PkgTable
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.server6.Init
+public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.cmd.orch.InitLinked
 
 @[expose] public section
 
@@ -63,7 +64,7 @@ namespace github_com.despreston.go_craq.examples.craqnet
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote github_com.despreston.go_craq
 open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
   GooseGlobalGS.gooseInvGS
 
 section boot

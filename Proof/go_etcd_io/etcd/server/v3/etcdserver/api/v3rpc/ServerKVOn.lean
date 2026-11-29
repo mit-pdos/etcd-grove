@@ -69,7 +69,7 @@ def kvDepPreL (lr : Prop) (d : KVDep GF) : KVReq → Prop
   | .deleteRange o => kvDepPre d (.deleteRange o)
   | .txn cs ts es => ∀ t, txnModelOf cs ts es = some t →
       (txn.txnReadonly t = true ∧ ∀ Q, d = .read Q → txn.txnSerializable t = false) ∨
-      ((∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (lr ∧ txnPlainL t)) ∧ txnNoZeroEnd t ∧
+      ((∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (lr ∧ txnPlainL t)) ∧
         ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
         txn.OpsNoCut t.elseOps)
 
@@ -190,7 +190,7 @@ the caller's, and `L` with the entry committed. -/
 def writeGrantOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq0 : apply.IRRModel) : IProp GF :=
   iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel),
-    ⌜grantedAt ρ.kv srvAuthSt0 (apply.withHeader rq0 hm) L⌝ ∗ hdrBoundT T E.authMode tok hm ∗
+    ⌜grantedAt ρ.kv (apply.withHeader rq0 hm) L⌝ ∗ hdrBoundT T E.authMode tok hm ∗
     pubAfterM true E ρ (apply.withHeader rq0 hm) L)
 
 instance writeGrantOn_persistent (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
@@ -231,15 +231,15 @@ the requested log. (Auth-lease S4, Freeze C1) A lease grant's and revocation's l
 `irrLeaseRevoke`: the grant `leaseGrantPermitM`/`leaseRevokePermitM` hand the server). -/
 def opGrantT (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString) :
     KVOp → List EntryModel → KVState → IProp GF
-  | .put o, L₀ => writeGrantG ρ.kv srvAuthSt0 (hdrBoundT T E.authMode tok) (irrPut o) L₀
+  | .put o, L₀ => writeGrantG ρ.kv (hdrBoundT T E.authMode tok) (irrPut o) L₀
   | .deleteRange o, L₀ =>
-    writeGrantG ρ.kv srvAuthSt0 (hdrBoundT T E.authMode tok) (irrDeleteRange o) L₀
+    writeGrantG ρ.kv (hdrBoundT T E.authMode tok) (irrDeleteRange o) L₀
   | .txn t, L₀ => fun σ => iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
-      writeGrantG ρ.kv srvAuthSt0 (hdrBoundT T E.authMode tok) (irrTxn tw) L₀ σ)
+      writeGrantG ρ.kv (hdrBoundT T E.authMode tok) (irrTxn tw) L₀ σ)
   | .leaseGrant id ttl, L₀ =>
-    writeGrantG ρ.kv srvAuthSt0 (hdrBoundT T E.authMode tok) (irrLeaseGrant id ttl) L₀
+    writeGrantG ρ.kv (hdrBoundT T E.authMode tok) (irrLeaseGrant id ttl) L₀
   | .leaseRevoke id, L₀ =>
-    writeGrantG ρ.kv srvAuthSt0 (hdrBoundT T E.authMode tok) (irrLeaseRevoke id) L₀
+    writeGrantG ρ.kv (hdrBoundT T E.authMode tok) (irrLeaseRevoke id) L₀
   | _, _ => fun _ => iprop(True)
 
 /-- **A write's update with auth on, at the token `tok`** (the auth-mode merge's 5a, 2026-10-29):
@@ -504,7 +504,7 @@ theorem deletePermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
     kvDepOwnM on s E ρ γr tok d ⊢ deletePermitM on ρ.raft ρ.kv Gb o (opDepQ d) := by
   have hd1 := hd
   simp only [kvDepPreML, kvDepPreL, kvDepPre] at hd1
-  obtain ⟨⟨Q, rfl⟩, hz⟩ := hd1
+  obtain ⟨Q, rfl⟩ := hd1
   cases on with
   | false =>
     iintro H
@@ -518,8 +518,6 @@ theorem deletePermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : Req
     iapply deletePermitOn_mono ρ.raft ρ.kv (hdrBoundT (srvTLSId s) E.authMode tok) Gb o _ (hGb rfl)
     simp only [kvDepOwnOn, kvOpAuOn, opDepQ, opGrantT]
     iunfold deletePermitOn
-    isplitr
-    · ipureintro; exact hz
     iexact H
 
 /-- A writing transaction's permit in the mode `on` (`txnPermitM`) from its deposit and its shape, at a
@@ -527,15 +525,15 @@ binding `Gb` as `putPermitM_of_dep`'s. -/
 theorem txnPermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (tok : Option GoString) (d : KVDep GF) (t : TxnModel) (Gb : apply.HeaderModel → IProp GF)
     (hGb : on = true → ∀ hm, Gb hm ⊢ hdrBoundT (srvTLSId s) E.authMode tok hm)
-    (hd : (∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (on = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)) ∧
-      txnNoZeroEnd t) (hs : txn.txnShape t ∧ txn.txnKeysNodup t) :
+    (hd : (∃ Q, d = .op1 (.txn t) Q) ∧ (txn.txnPlain t ∨ (on = true ∧ ρ.kv.lm = .revocable ∧ txnPlainL t)))
+    (hs : txn.txnShape t ∧ txn.txnKeysNodup t) :
     kvDepOwnM on s E ρ γr tok d ⊢ txnPermitM on ρ.raft ρ.kv Gb t (opDepQ d) := by
-  obtain ⟨⟨Q, rfl⟩, hp, hz⟩ := hd
+  obtain ⟨⟨Q, rfl⟩, hp⟩ := hd
   simp only [kvDepOwnM, kvOpAuM, opDepQ, opGrantT]
   iintro ⟨%L₀, #HL₀, Hau⟩
   iunfold txnPermitM
   isplitr
-  · ipureintro; exact ⟨hp, hz, hs⟩
+  · ipureintro; exact ⟨hp, hs⟩
   iexists L₀
   iframe HL₀
   iapply (kvAu1G_mono ρ.kv _ _ _ Q (fun σ => by
@@ -544,7 +542,7 @@ theorem txnPermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
     iexists tw
     isplitr
     · ipureintro; exact htw
-    iapply writeGrantG_mono ρ.kv srvAuthSt0 (hdrBoundT (srvTLSId s) E.authMode tok) Gb _ L₀ σ (hGb h) $$ Hg))
+    iapply writeGrantG_mono ρ.kv (hdrBoundT (srvTLSId s) E.authMode tok) Gb _ L₀ σ (hGb h) $$ Hg))
     $$ Hau
 
 end defs
@@ -654,15 +652,8 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
   iunfold kvDeleteOk
   iintro %ctx %r %o !> %Φ ⟨Hcall, #Hr, %Hok⟩ HΦ
   have hd : kvDepPreML E.authOn ρ.kv.lm d (.deleteRange o) := Hok.2.2
-  have Hnz0 : o.base.rangeEnd ≠ [W8 0] := by
-    have h1 := hd; simp only [kvDepPreML, kvDepPreL, kvDepPre] at h1; exact h1.2
   simp only [srvKVAnsM]
   icases Hcall with ⟨Hcall, Hrc, Hdep, #HF, -, #HtokK⟩
-  have HnzW : irrNoZeroEnd (irrDeleteRange o) := by
-    refine ⟨?_, ?_, ?_⟩
-    · intro _ h; simp [irrDeleteRange, apply.irrEmpty] at h
-    · intro o' h; simp only [irrDeleteRange, Option.some.injEq] at h; subst h; exact Hnz0
-    · intro _ h; simp [irrDeleteRange, apply.irrEmpty] at h
   iunfold srvCall at Hcall
   icases Hcall with ⟨%ci, %cd, %Hci, #Hctx, #Hlib, #Hspan, #Hst, -, Hcred, Hrd⟩
   subst Hci
@@ -678,7 +669,7 @@ theorem kvDeleteOk_of_serverM (hDel : EtcdServer.DeleteRange.spec (GF := GF) (hG
   icases Hres with (⟨%Herr, %hm, %rq', %op', %x, %x', %oc, %skip, %Hst, Hpo, Hhdr, #Hcert, HMint, #Hwit,
     Hcok, Hrcpt, %Hwf, HQv, #Hhb, #Hgate⟩ | ⟨%Hre, #HaE, Hfail⟩)
   · obtain ⟨Hwire, Hop', Hnz, Hstep, ⟨l, rfl⟩, HFx⟩ := Hst
-    have Hrq : rq' = apply.withHeader (irrDeleteRange o) hm := Hwire.2.2.2 HnzW
+    have Hrq : rq' = apply.withHeader (irrDeleteRange o) hm := Hwire
     subst Herr
     simp only [apply.deleteOutcomeIs, apply.noSpaceErrIs, Bool.false_eq_true, ↓reduceIte]
     icases Hpo with ⟨#Hresp, -⟩
@@ -1342,24 +1333,24 @@ theorem kvTxnOk_of_serverM (hTxn : EtcdServer.Txn.spec (GF := GF) (hG := hG))
   cases hro : txn.txnReadonly t
   · -- a writing transaction: through raft, as `Put`
     have hdp' : (∃ Q, d = .op1 (.txn t) Q) ∧
-        (txn.txnPlain t ∨ ((E.authOn = true ∧ ρ.kv.lm = .revocable) ∧ txnPlainL t)) ∧ txnNoZeroEnd t ∧
+        (txn.txnPlain t ∨ ((E.authOn = true ∧ ρ.kv.lm = .revocable) ∧ txnPlainL t)) ∧
         ReqOp.siblingSafeL ts ∧ ReqOp.siblingSafeL es ∧ txn.OpsNoCut t.thenOps ∧
         txn.OpsNoCut t.elseOps := by
       rcases Hro t hm with ⟨h, -⟩ | h
       · rw [hro] at h; cases h
       · exact h
-    obtain ⟨hq, hpl, hz, hsT, hsE, hnT, hnE⟩ := hdp'
+    obtain ⟨hq, hpl, hsT, hsE, hnT, hnE⟩ := hdp'
     have hsh : txn.txnShape t := by
       subst ht
-      exact txnShape_of_check n' cs ts es ts' es' hts hes Hck HivT HivE ⟨hz.2.1, hz.2.2⟩
+      exact txnShape_of_check n' cs ts es ts' es' hts hes Hck HivT HivE
         ⟨hsT, hsE⟩ (hpl.elim (txn.txnLeased_of_plain _) (fun h => h.2)) ⟨hnT, hnE⟩
     have hkn : txn.txnKeysNodup t := by
       subst ht
-      exact txnKeysNodup_of_check n' cs ts es ts' es' hts hes Hck HivT HivE ⟨hz.2.1, hz.2.2⟩ ⟨hsT, hsE⟩
+      exact txnKeysNodup_of_check n' cs ts es ts' es' hts hes Hck HivT HivE ⟨hsT, hsE⟩
     ihave Hdep := txnPermitM_of_dep E.authOn s E ρ γr tok d t
       (hdrBoundM E.authOn s E tok)
       (fun h hm => by rw [h]; exact hdrBoundM_tok s E _ hm)
-      ⟨hq, hpl.imp id (fun h => ⟨h.1.1, h.1.2, h.2⟩), hz⟩ ⟨hsh, hkn⟩ $$ Hdep
+      ⟨hq, hpl.imp id (fun h => ⟨h.1.1, h.1.2, h.2⟩)⟩ ⟨hsh, hkn⟩ $$ Hdep
     simp only [hro, Bool.false_eq_true, ↓reduceIte] at hT
     wp_apply hT $$ [Hlt Hcred Hrc Hdep] as %resp %err ⟨Hlt, Hrc, Hres⟩
     · iframe #; iframe Hlt Hcred Hrc Hdep
@@ -1862,17 +1853,17 @@ theorem opGrantT_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (to
   have hb : ∀ hm, iprop(□ (T1 -∗ T2)) ∗ hdrBoundT T1 E.authMode tok hm ⊢ hdrBoundT T2 E.authMode tok hm :=
     fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm
   cases op with
-  | put o => exact writeGrantG_mono_with _ _ _ _ _ _ σ _ hb
-  | deleteRange o => exact writeGrantG_mono_with _ _ _ _ _ _ σ _ hb
-  | leaseGrant id ttl => exact writeGrantG_mono_with _ _ _ _ _ _ σ _ hb
-  | leaseRevoke id => exact writeGrantG_mono_with _ _ _ _ _ _ σ _ hb
+  | put o => exact writeGrantG_mono_with _ _ _ _ _ σ _ hb
+  | deleteRange o => exact writeGrantG_mono_with _ _ _ _ _ σ _ hb
+  | leaseGrant id ttl => exact writeGrantG_mono_with _ _ _ _ _ σ _ hb
+  | leaseRevoke id => exact writeGrantG_mono_with _ _ _ _ _ σ _ hb
   | txn t =>
     simp only [opGrantT]
     iintro ⟨#HT, %tw, %h, H⟩
     iexists tw
     isplitr
     · ipureintro; exact h
-    iapply writeGrantG_mono_with _ _ _ _ _ _ σ _ hb
+    iapply writeGrantG_mono_with _ _ _ _ _ σ _ hb
     iframe HT H
   | _ => simp only [opGrantT]; iintro -; itrivial
 

@@ -26,8 +26,9 @@ ten newest dated entries: add yours at the front and move the oldest to the list
 `notes/status-history.md`. In a merge conflict on that line, keep one copy of each entry (never
 both sides' lines whole: merges that did grew the header to 1.1 MB). `etc/setup-merge-drivers.sh` (once per clone) configures
 merge drivers (`etc/merge-status.py`, named in `.gitattributes`) that do both merges this way (where git
-runs no history driver, the entries beyond ten stay on the line, for the next update to move); a clone
-without them merges the two files as git always does.
+runs no history driver, the entries beyond ten stay on the line, for the next update to move; the history
+merge is lean's side's text whole plus the other side's new lines, so a diff against lean only adds lines,
+as the land queue requires); a clone without them merges the two files as git always does.
 
 ## Branches
 
@@ -437,12 +438,17 @@ generated: never edit the `.lean` files by hand.
 
 - `{Code,GeneratedProof}/go_etcd_io/raft/`: raft v3.7.0 (etcd-io/raft `b867cf13`, the raft
   etcd's `go.mod` pins; protobuf-go v2 raftpb: messages, entries and snapshots are pointers
-  read through getters) plus three fixes, the single-voter read-index shortcut
+  read through getters) plus four fixes, the single-voter read-index shortcut
   (`issues/raft-readindex-singleton-stale.md`), the probe-to-replicate shortcut only at
-  `pr.Next == pr.Match+1` (`issues/raft-stale-term-appresp-index-zero-ack.md`), and the
+  `pr.Next == pr.Match+1` (`issues/raft-stale-term-appresp-index-zero-ack.md`), the
   configuration switched to a snapshot's when it is applied, not restored
-  (`issues/raft-snapshot-during-apply-stale-confchange.md`): branch `raft37-goose-lean-a2` of the
-  fork `upamanyus/etcd` (commit `565c2bd`, on `raft37-goose-lean-a1`), project `raft` of
+  (`issues/raft-snapshot-during-apply-stale-confchange.md`), and the upstream fix for campaigning
+  in a stale configuration after losing the commit index, cherry-picked (no campaign with two conf
+  changes past `applied`, or one at or below the commit index:
+  `issues/raft-commit-lost-with-entries-kept.md`), with `ConfState.Equivalent` comparing
+  configurations (`nonissues/raft-confstate-unknown-fields-panic.md`): branch
+  `raft37-goose-lean-a2-stalecc` of the fork `upamanyus/etcd` (commit `fab00c062`, on
+  `raft37-goose-lean-a2`, `d2c16c5`), project `raft` of
   `etc/goose.py`; the same packages
   as before (`.`, `confchange`, `quorum`, `raftpb`, `tracker`), raftpb all but its protobuf
   plumbing (`ProtoReflect`, `Descriptor`, the file descriptor, ...); modules

@@ -298,7 +298,7 @@ end gen
 
 @[reducible] def osFsExtsCrashInterpQT (Q : OsState → OsState → Prop) :
     @GooseCrashInterp osFsExts (osFsExtsSemanticsWith Q) osFsExtsInterp :=
-  @GooseCrashInterp.mk osFsExts (osFsExtsSemanticsWith Q) osFsExtsInterp (os_crash_interpQT Q, ⟨⟩)
+  @GooseCrashInterp.mk osFsExts (osFsExtsSemanticsWith Q) osFsExtsInterp (os_crash_interpQT Q, reflect_crash_interp, ⟨⟩)
 
 section adequacy
 attribute [local instance] osFsExts osFsExtsSemantics osFsExtsInterp osFsExts_hasOsFs
@@ -340,7 +340,7 @@ theorem osFsQ_crash_adequacyT (Q : OsState → OsState → Prop) [hPre : GooseGp
       (∀ e2, e2 ∈ t2 → @RealNotStuck osFsExts (osFsExtsSemanticsWith Q) _ e2 σ2) ∧
       (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine @goose_crash_adequacy osFsExts osFsExtsInterp (osFsExtsSemanticsWith Q) _
-    (osFsExtsCrashInterpQT Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial⟩ ⟨Hinit, trivial⟩ P
+    (osFsExtsCrashInterpQT Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx
     iintro _ Hs Hgs

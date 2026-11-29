@@ -662,7 +662,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 open go_etcd_io.etcd.api.v3
 
 /-- **`range_linearizable`** (see the section header). -/
-theorem range_linearizable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem range_linearizable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (c : w64) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (o : OpFull)
     (ot : Option Loc) (te : Bool) (F : mvcc.Log)
     (hlin : o.base.serializable = false) :
@@ -728,7 +728,7 @@ theorem range_linearizable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
 /-- **`range_serializable`** (see the section header): in the client model's terms, for a
 request whose sort is not cut early (a serializable one's whole answer: it takes no read index;
 a linearizable one's adds `range_linearizable`'s `readIndexOk`). -/
-theorem range_serializable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem range_serializable [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (c : w64) (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (o : OpFull)
     (ot : Option Loc) (te : Bool) (F : mvcc.Log)
     (hcut : ¬ txn.cutEarly o) :
@@ -792,7 +792,7 @@ theorem range_serializable (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
     ipureintro; exact Hn
 
 /-- **`txn_readonly`** (see the section header). -/
-theorem txn_readonly (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
+theorem txn_readonly [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (t : TxnModel)
     (ot : Option Loc) (te : Bool) (F : mvcc.Log)
     (hro : txn.txnReadonly t = true) :
@@ -841,7 +841,7 @@ theorem txn_readonly (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNa
   · iright; iframe HE; ipureintro; exact Hne
 
 /-- **`txn_applied`** (see the section header). -/
-theorem txn_applied (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
+theorem txn_applied [HasExt reflectExt] (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (c : w64)
     (ctx : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (r : Loc) (t : TxnModel)
     (Q : KVState → IProp GF) (ot : Option Loc) (te : Bool) (F : mvcc.Log)
     (hw : txn.txnReadonly t = false) (hd : apply.txnDepthOk t) :
@@ -1908,8 +1908,8 @@ end kvLatest
 `KVOutcomeOn.lean`): the dispatched verdict at the latest state (`kvOutL`, `apply_apply_kv_latest`)
 gives E2t's `outcomeOn`, for a KV request of the auth-on log at the start chain with auth on and no alarm
 (auth-lease S3a2: a leased put or transaction too, at the widest lease mode, its outcome lease-exact at the
-model's table), without `"\x00"` range ends (a transaction's verdict on its own permissions a theorem since
-E3e, `txnVerdictOwn_of`). -/
+model's table) (a transaction's verdict on its own permissions a theorem since E3e, `txnVerdictOwn_of`;
+since N1b-4 for every range end). -/
 theorem kv_outcome_on_latest [GooseExts] (c₀ : w64) (s : OnState)
     (m : EntryModel) (rq : EtcdGrove.apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : EtcdGrove.apply.irrDecode m.data = some rq) (hv : uint.Z c₀ < uint.Z m.index)
@@ -1917,12 +1917,12 @@ theorem kv_outcome_on_latest [GooseExts] (c₀ : w64) (s : OnState)
     (hk : EtcdGrove.apply.isKVKind (EtcdGrove.apply.dispatchKind rq) = true)
     (hp : plainReqL .revocable rq)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some s.1)
-    (hz : noZeroEnds rq) (oc : EtcdGrove.apply.Outcome)
+    (oc : EtcdGrove.apply.Outcome)
     (h : EtcdGrove.apply.kvOutL (.on γa) hs (auth.authInfoM (EtcdGrove.apply.principalOf rq))
       (.quota .backend) rq s.2.1 oc)
     (hex : plainCover rq ∨ EtcdGrove.apply.leaseExactL s.2.2.ids rq s.2.1 oc) :
     outcomeOn c₀ (EtcdGrove.apply.alarmChain true false false) s m (s.1, oc.logAfter s.2.1, s.2.2) :=
-  outcomeOn_of_kvOutLL .revocable c₀ s m rq ht hd hdec hv hna hk hp γa hs hl hz oc h hex
+  outcomeOn_of_kvOutLL .revocable c₀ s m rq ht hd hdec hv hna hk hp γa hs hl oc h hex
 
 #print axioms Perennial.EtcdGrove.auth_user_add_tie_sure
 #print axioms Perennial.EtcdGrove.apply_applier_kv_latest
@@ -2331,7 +2331,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **A new cluster's resources with auth on** (the auth plan's E2z, `NewServerAllocOn.lean`):
-`srvClusterBoot_alloc`'s, with the mode-`on` KV invariant `kvInvOn _ _ srvAuthSt0` (and, 5b, the client's
+`srvClusterBoot_alloc`'s, with the mode-`on` KV invariant `kvInvOn _ _` (and, 5b, the client's
 view of the auth history, `authHistView`) at the start
 chain with auth on; with `server_member_alloc_on`, what `server_new_auth_on`'s caller allocates.
 (2026-11-09, raft-entsize [r3a]/[r3a']: the boot premises as one `BootCore`, which adds the bound
@@ -2358,8 +2358,8 @@ theorem server_cluster_alloc_on (ps : List w64) (ctxs : List (List w8)) (boot : 
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
-        kvInvOn ⟨γ, [], W64 0⟩ γk srvAuthSt0 ∗
-        etcdKV γk (kvStateOf (kvModelOn γk srvAuthSt0 (bootEntries γ.boot))) ∗
+        kvInvOn ⟨γ, [], W64 0⟩ γk ∗
+        etcdKV γk (kvStateOf (kvModel γk (bootEntries γ.boot))) ∗
         -- (5b) the client's view of the auth history, at the start
         authHistView γk [srvAuthSt0] ∗
         idClusterInv issued cnt wn fs gen srvFloorFacts ∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) ∗
@@ -2382,7 +2382,7 @@ its names, as `NewServer.specM true`'s `kvInvM true`. -/
 theorem server_member_alloc_on (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id : w64)
     (cok : GName)
     (hpfx : γk.lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk) :
-    ⊢ kvInvOn (GF := GF) ⟨γ, [], W64 0⟩ γk srvAuthSt0 -∗
+    ⊢ kvInvOn (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
       (idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) -∗
       idWaitTokAt γk.ids.wn (idPfxOf (W16 (uint.Z id)), 0) ==∗
       ∃ ρ : ReqNames,
@@ -2394,7 +2394,7 @@ theorem server_member_alloc_on (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id 
           ρ.ids.wn = γk.ids.wn ∧ ρ.ids.fs = γk.ids.fs ∧ ρ.ids.inc = 0 ∧ ρ.ids.gen = γk.ids.gen ∧
           -- (F7 S2, 2026-11-26) the read names' KV names `kvCongr` to the cluster's (`srvMemberBoot_alloc`'s)
           kvCongr ρ.rd.kv γk⌝ ∗
-        kvInvM true ⟨γ, [], W64 0⟩ ρ.rd.kv srvAuthSt0 ∗ idShare ρ.ids ∗
+        kvInvM true ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗
         srvReadNamesFreshNK ρ.rd ∗ idWaitTok ρ.ids :=
   srvMemberBootOn_alloc γ cnt γk id cok hpfx hpo
 
@@ -2574,23 +2574,22 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- **Before `apply.Apply` on a KV entry with auth on** (the auth plan's E3f, `ApplyEntryOn.lean`):
 the model's state after the entry certified, and the certificates the latest-state triple asks. -/
-theorem apply_kv_entry_pre_on (E : EtcdGrove.apply.AEnv GF) (γr : ReadNames) (st₀ : auth.AuthState)
+theorem apply_kv_entry_pre_on (E : EtcdGrove.apply.AEnv GF) (γr : ReadNames)
     (A : List EntryModel) (m : EntryModel) (x : EtcdGrove.apply.ApplyKV) (st : auth.AuthState)
     (rq : EtcdGrove.apply.IRRModel) (ht : m.typ = W32 0) (hd : m.data ≠ [])
     (hdec : EtcdGrove.apply.irrDecode m.data = some rq) (hv : uint.Z γr.kv.c0 < uint.Z m.index)
     (hk : EtcdGrove.apply.isKVKind (EtcdGrove.apply.dispatchKind rq) = true)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some st)
-    (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeasesOn γr.kv st₀ A) m).2.1.length < 2 ^ 63) :
-    ⊢ srvKVInvsOn (GF := GF) E γr st₀ -∗ kvAppliedOn γr.raft γr.kv st₀ A x st (kvLeasesOn γr.kv st₀ A) -∗
+    (hlen : (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m).2.1.length < 2 ^ 63) :
+    ⊢ srvKVInvsOn (GF := GF) E γr -∗ kvAppliedOn γr.raft γr.kv A x st (kvLeases γr.kv A) -∗
       srvRLogLb γr.raft (A ++ [m]) ={⊤}=∗
       ⌜plainReqL γr.kv.lm rq ∧ EtcdGrove.apply.needAdminPermission rq = false ∧
-        entryDetOn γr.kv.c0 (st, x.log, kvLeasesOn γr.kv st₀ A) m ∧ x.chain = EtcdGrove.apply.alarmChain true false false ∧
-        noZeroEnds rq⌝ ∗
+        entryDetOn γr.kv.c0 (st, x.log, kvLeases γr.kv A) m ∧ x.chain = EtcdGrove.apply.alarmChain true false false⌝ ∗
       EtcdGrove.apply.certPreVW true E x.chain rq x.log
         (EtcdGrove.apply.kvOutLT (.on γa) E.lg hs (auth.authInfoM (EtcdGrove.apply.principalOf rq))
-          (.quota .backend) rq x.log (kvLeasesOn γr.kv st₀ A).ids) ∗
-      kvAppliedLOn γr.raft γr.kv st₀ (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeasesOn γr.kv st₀ A) m) :=
-  kv_entry_pre_on E γr st₀ A m x st rq ht hd hdec hv hk γa hs hl hlen
+          (.quota .backend) rq x.log (kvLeases γr.kv A).ids) ∗
+      kvAppliedLOn γr.raft γr.kv (A ++ [m]) (kvEntryOn γr.kv.c0 x.chain (st, x.log, kvLeases γr.kv A) m) :=
+  kv_entry_pre_on E γr A m x st rq ht hd hdec hv hk γa hs hl hlen
 
 /-- **After `apply.Apply` on a KV entry with auth on** (E3f): the apply thread's state is the
 model's (`kvOn_after_kv`). -/
@@ -2602,7 +2601,6 @@ theorem apply_kv_after_on (c₀ : w64) (st : auth.AuthState) (lt : LeaseTable)
     (hk : EtcdGrove.apply.isKVKind (EtcdGrove.apply.dispatchKind rq) = true)
     (hp : plainReqL .revocable rq)
     (γa : auth.AuthNames) (hs : List auth.AuthState) (hl : hs.getLast? = some st)
-    (hz : noZeroEnds rq)
     (hdet : entryDetOn c₀ (st, x.log, lt) m)
     (hch : x.chain = EtcdGrove.apply.alarmChain true false false)
     (hstep : EtcdGrove.apply.applyStep rq true x x' out)
@@ -2610,7 +2608,7 @@ theorem apply_kv_after_on (c₀ : w64) (st : auth.AuthState) (lt : LeaseTable)
       EtcdGrove.apply.kvOutL (.on γa) hs (auth.authInfoM (EtcdGrove.apply.principalOf rq))
         (.quota .backend) rq x.log o ∧ (plainCover rq ∨ EtcdGrove.apply.leaseExactL lt.ids rq x.log o)) :
     x'.chain = x.chain ∧ (st, x'.log, lt) = kvEntryOn c₀ x.chain (st, x.log, lt) m :=
-  kvOn_after_kv .revocable c₀ st lt x x' m rq out ht hd hdec hv hna hk hp γa hs hl hz hdet hch hstep hout
+  kvOn_after_kv .revocable c₀ st lt x x' m rq out ht hd hdec hv hna hk hp γa hs hl hdet hch hstep hout
 
 end applyEntryOn
 

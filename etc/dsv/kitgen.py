@@ -79,7 +79,7 @@ class Machine:
 
 def machines(kg):
     out, i = [], 0
-    for role in kg['roles']:
+    for role in kg.get('roles', []):
         for k, ident in enumerate(role.get('ids', [None])):
             out.append(Machine(role, ident, i, k, kg['lean_pkg']))
             i += 1
@@ -419,7 +419,7 @@ def proof_file(kit, kg):
              'open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Robustness\n\n')
     o.append(f'namespace {pkg}\n\n')
     o.append(lines(pr.get('opens')) + '\n')
-    o.append(INSTANCES + '  GooseGlobalGS.gooseInvGS\n\n')
+    o.append(INSTANCES.rstrip('\n') + ' netExts_hasReflect\n' + '  GooseGlobalGS.gooseInvGS\n\n')
     o.append(boot_section(pr) + '\n')
     # the theorem
     head = pr.get('head', f'/-- **The {kg.get("title", kit)} kit, closed** (see the statement\'s file). -/\n'
@@ -527,7 +527,10 @@ def boot_chain(kg, b=None):
     """The table command's package chain: [(package, [children])] in order, the commands left
     out (read from gen-init's `cmd/<table>/PkgTable.lean`)."""
     b = b or kg['boot']
-    path = os.path.join(ROOT, 'Dsverify', 'Proof', pkg_path(kg), 'cmd', b['table'], 'PkgTable.lean')
+    # (`table_file`: a package table of the kit's own, gen-init's PROGRAMS entry for a package whose
+    # functions the machines call directly, with no per-machine commands)
+    path = os.path.join(ROOT, b['table_file']) if 'table_file' in b else \
+        os.path.join(ROOT, 'Dsverify', 'Proof', pkg_path(kg), 'cmd', b['table'], 'PkgTable.lean')
     txt = open(path).read()
     blocks = re.findall(r'  have (h\d+) : GetIsPkgInitProp pkg_id\.(\S+) \(getIsPkgInit \(GF := GF\)\) := by\n'
                         r'    refine And\.intro \?_ \?_\n    · rfl\n    exact (.*)\n', txt)
@@ -652,7 +655,7 @@ theorem kitG : {tp}KitG (getIsPkgInit (GF := {GF})) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `{n}`'s boot**: its initialization from the machine's empty package state, through
 `{short}`'s first one, {returns} -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{{{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}}}
       (App (Val initialize') (Val #()))
     {{{{ RET #(); ownInitializing (getIsPkgInit (GF := {GF})) ∗
@@ -915,12 +918,15 @@ def generated(kit, kg):
         out[os.path.join('Dsverify', 'Proof', pp, 'Mains.lean')] = mains_file(kit, kg)
     if 'boot' in kg:
         out[os.path.join('Dsverify', 'Proof', pp, 'BootTable.lean')] = boot_table_file(kit, kg)
-        out[os.path.join('Dsverify', 'Proof', pp, 'BootCmdsLinked.lean')] = boot_cmds_file(kit, kg)
+        # (no per-machine commands, `cmds_file: None`: no command boots)
+        if kg['boot'].get('cmds_file', 'BootCmdsLinked.lean'):
+            out[os.path.join('Dsverify', 'Proof', pp, 'BootCmdsLinked.lean')] = boot_cmds_file(kit, kg)
     for b in kg.get('boots', []):
         # an extra boot (commands of another package of the kit, with a table of their own)
         out[os.path.join('Dsverify', 'Proof', b['table_pkg'].replace('.', '/'), 'BootTable.lean')] = \
             boot_table_file(kit, kg, b)
-        out[os.path.join('Dsverify', 'Proof', pp, b['cmds_file'])] = boot_cmds_file(kit, kg, b)
+        if b.get('cmds_file'):
+            out[os.path.join('Dsverify', 'Proof', pp, b['cmds_file'])] = boot_cmds_file(kit, kg, b)
     return out
 
 

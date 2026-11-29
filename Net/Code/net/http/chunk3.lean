@@ -695,12 +695,42 @@ class transportRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalCon
   isUnderlying : go.IsUnderlying transportRequest.underlying transportRequest.underlying
   method_set : go.MethodSetIs transportRequest.ty [(go!"AddCookie", (some (go.signature.Signature [(go.GoType.PointerType Cookie.ty)] false []))), (go!"BasicAuth", (some (go.signature.Signature [] false [go.string, go.string, go.bool]))), (go!"Clone", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType Request.ty)]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Cookie", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType Cookie.ty), go.error]))), (go!"Cookies", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Cookie.ty))]))), (go!"CookiesNamed", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType (go.GoType.PointerType Cookie.ty))]))), (go!"FormFile", (some (go.signature.Signature [go.string] false [_root_.Perennial.mime.multipart.File.ty, (go.GoType.PointerType _root_.Perennial.mime.multipart.FileHeader.ty), go.error]))), (go!"FormValue", (some (go.signature.Signature [go.string] false [go.string]))), (go!"MultipartReader", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.mime.multipart.Reader.ty), go.error]))), (go!"ParseForm", (some (go.signature.Signature [] false [go.error]))), (go!"ParseMultipartForm", (some (go.signature.Signature [go.int64] false [go.error]))), (go!"PathValue", (some (go.signature.Signature [go.string] false [go.string]))), (go!"PostFormValue", (some (go.signature.Signature [go.string] false [go.string]))), (go!"ProtoAtLeast", (some (go.signature.Signature [go.int, go.int] false [go.bool]))), (go!"Referer", (some (go.signature.Signature [] false [go.string]))), (go!"SetBasicAuth", (some (go.signature.Signature [go.string, go.string] false []))), (go!"SetPathValue", (some (go.signature.Signature [go.string, go.string] false []))), (go!"UserAgent", (some (go.signature.Signature [] false [go.string]))), (go!"WithContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType Request.ty)]))), (go!"Write", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"WriteProxy", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"net/http.closeBody", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.expectsContinue", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.isH2Upgrade", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.isReplayable", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.multipartReader", (some (go.signature.Signature [go.bool] false [(go.GoType.PointerType _root_.Perennial.mime.multipart.Reader.ty), go.error]))), (go!"net/http.outgoingLength", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.patIndex", (some (go.signature.Signature [go.string] false [go.int]))), (go!"net/http.requiresHTTP1", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.wantsClose", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.wantsHttp10KeepAlive", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.write", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.bool, Header.ty, (go.GoType.FunctionType (go.signature.Signature [] false [go.bool]))] false [go.error])))]
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType transportRequest.ty) [(go!"AddCookie", (some (go.signature.Signature [(go.GoType.PointerType Cookie.ty)] false []))), (go!"BasicAuth", (some (go.signature.Signature [] false [go.string, go.string, go.bool]))), (go!"Clone", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType Request.ty)]))), (go!"Context", (some (go.signature.Signature [] false [_root_.Perennial.context.Context.ty]))), (go!"Cookie", (some (go.signature.Signature [go.string] false [(go.GoType.PointerType Cookie.ty), go.error]))), (go!"Cookies", (some (go.signature.Signature [] false [(go.GoType.SliceType (go.GoType.PointerType Cookie.ty))]))), (go!"CookiesNamed", (some (go.signature.Signature [go.string] false [(go.GoType.SliceType (go.GoType.PointerType Cookie.ty))]))), (go!"FormFile", (some (go.signature.Signature [go.string] false [_root_.Perennial.mime.multipart.File.ty, (go.GoType.PointerType _root_.Perennial.mime.multipart.FileHeader.ty), go.error]))), (go!"FormValue", (some (go.signature.Signature [go.string] false [go.string]))), (go!"MultipartReader", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.mime.multipart.Reader.ty), go.error]))), (go!"ParseForm", (some (go.signature.Signature [] false [go.error]))), (go!"ParseMultipartForm", (some (go.signature.Signature [go.int64] false [go.error]))), (go!"PathValue", (some (go.signature.Signature [go.string] false [go.string]))), (go!"PostFormValue", (some (go.signature.Signature [go.string] false [go.string]))), (go!"ProtoAtLeast", (some (go.signature.Signature [go.int, go.int] false [go.bool]))), (go!"Referer", (some (go.signature.Signature [] false [go.string]))), (go!"SetBasicAuth", (some (go.signature.Signature [go.string, go.string] false []))), (go!"SetPathValue", (some (go.signature.Signature [go.string, go.string] false []))), (go!"UserAgent", (some (go.signature.Signature [] false [go.string]))), (go!"WithContext", (some (go.signature.Signature [_root_.Perennial.context.Context.ty] false [(go.GoType.PointerType Request.ty)]))), (go!"Write", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"WriteProxy", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty] false [go.error]))), (go!"net/http.closeBody", (some (go.signature.Signature [] false [go.error]))), (go!"net/http.expectsContinue", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.extraHeaders", (some (go.signature.Signature [] false [Header.ty]))), (go!"net/http.isH2Upgrade", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.isReplayable", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.logf", (some (go.signature.Signature [go.string, (go.GoType.SliceType go.any)] true []))), (go!"net/http.multipartReader", (some (go.signature.Signature [go.bool] false [(go.GoType.PointerType _root_.Perennial.mime.multipart.Reader.ty), go.error]))), (go!"net/http.outgoingLength", (some (go.signature.Signature [] false [go.int64]))), (go!"net/http.patIndex", (some (go.signature.Signature [go.string] false [go.int]))), (go!"net/http.requiresHTTP1", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.setError", (some (go.signature.Signature [go.error] false []))), (go!"net/http.wantsClose", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.wantsHttp10KeepAlive", (some (go.signature.Signature [] false [go.bool]))), (go!"net/http.write", (some (go.signature.Signature [_root_.Perennial.io.Writer.ty, go.bool, Header.ty, (go.GoType.FunctionType (go.signature.Signature [] false [go.bool]))] false [go.error])))]
+  ProtoAtLeast_unfold : MethodUnfold transportRequest.ty go!"ProtoAtLeast" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"ProtoAtLeast"))) (App (Val (GoInstruction (StructFieldGet transportRequest.ty go!"Request"))) (Var "$r"))))
+  expectsContinue_unfold : MethodUnfold transportRequest.ty go!"expectsContinue" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"expectsContinue"))) (App (Val (GoInstruction (StructFieldGet transportRequest.ty go!"Request"))) (Var "$r"))))
+  isH2Upgrade_unfold : MethodUnfold transportRequest.ty go!"isH2Upgrade" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"isH2Upgrade"))) (App (Val (GoInstruction (StructFieldGet transportRequest.ty go!"Request"))) (Var "$r"))))
+  wantsClose_unfold : MethodUnfold transportRequest.ty go!"wantsClose" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"wantsClose"))) (App (Val (GoInstruction (StructFieldGet transportRequest.ty go!"Request"))) (Var "$r"))))
+  wantsHttp10KeepAlive_unfold : MethodUnfold transportRequest.ty go!"wantsHttp10KeepAlive" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"wantsHttp10KeepAlive"))) (App (Val (GoInstruction (StructFieldGet transportRequest.ty go!"Request"))) (Var "$r"))))
+  ptr_ProtoAtLeast_unfold : MethodUnfold (go.GoType.PointerType transportRequest.ty) go!"ProtoAtLeast" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"ProtoAtLeast"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (App (Val (GoInstruction (StructFieldRef transportRequest.ty go!"Request"))) (Var "$r")))))
+  ptr_expectsContinue_unfold : MethodUnfold (go.GoType.PointerType transportRequest.ty) go!"expectsContinue" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"expectsContinue"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (App (Val (GoInstruction (StructFieldRef transportRequest.ty go!"Request"))) (Var "$r")))))
+  ptr_isH2Upgrade_unfold : MethodUnfold (go.GoType.PointerType transportRequest.ty) go!"isH2Upgrade" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"isH2Upgrade"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (App (Val (GoInstruction (StructFieldRef transportRequest.ty go!"Request"))) (Var "$r")))))
+  ptr_wantsClose_unfold : MethodUnfold (go.GoType.PointerType transportRequest.ty) go!"wantsClose" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"wantsClose"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (App (Val (GoInstruction (StructFieldRef transportRequest.ty go!"Request"))) (Var "$r")))))
+  ptr_wantsHttp10KeepAlive_unfold : MethodUnfold (go.GoType.PointerType transportRequest.ty) go!"wantsHttp10KeepAlive" (LamV "$r"
+(App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Request.ty) go!"wantsHttp10KeepAlive"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Request.ty)))) (App (Val (GoInstruction (StructFieldRef transportRequest.ty go!"Request"))) (Var "$r")))))
 
 attribute [instance] transportRequest.TypeAssumptions.type_repr
   transportRequest.TypeAssumptions.underlying
   transportRequest.TypeAssumptions.isUnderlying
   transportRequest.TypeAssumptions.method_set
   transportRequest.TypeAssumptions.ptr_method_set
+  transportRequest.TypeAssumptions.ProtoAtLeast_unfold
+  transportRequest.TypeAssumptions.expectsContinue_unfold
+  transportRequest.TypeAssumptions.isH2Upgrade_unfold
+  transportRequest.TypeAssumptions.wantsClose_unfold
+  transportRequest.TypeAssumptions.wantsHttp10KeepAlive_unfold
+  transportRequest.TypeAssumptions.ptr_ProtoAtLeast_unfold
+  transportRequest.TypeAssumptions.ptr_expectsContinue_unfold
+  transportRequest.TypeAssumptions.ptr_isH2Upgrade_unfold
+  transportRequest.TypeAssumptions.ptr_wantsClose_unfold
+  transportRequest.TypeAssumptions.ptr_wantsHttp10KeepAlive_unfold
 
 class readTrackingBody.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
   type_repr : go.TypeReprUnderlying readTrackingBody.underlying readTrackingBody
@@ -1114,29 +1144,6 @@ attribute [instance] requestAndChan.TypeAssumptions.type_repr
   requestAndChan.TypeAssumptions.set_callerGone
   requestAndChan.TypeAssumptions.method_set
   requestAndChan.TypeAssumptions.ptr_method_set
-
-class writeRequest.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions] : Prop where
-  type_repr : go.TypeReprUnderlying writeRequest.underlying writeRequest
-  underlying : go.UnderlyingDirectedEq writeRequest.ty writeRequest.underlying
-  get_req : ∀ (x : writeRequest), go.IsGoStepPureDetTagged under (StructFieldGet writeRequest.underlying go!"req") #x (Val #(x.req'))
-  set_req : ∀ (x : writeRequest) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet writeRequest.underlying go!"req") (PairV #x #y) (Val #(({ x with req' := y } : writeRequest)))
-  get_ch : ∀ (x : writeRequest), go.IsGoStepPureDetTagged under (StructFieldGet writeRequest.underlying go!"ch") #x (Val #(x.ch'))
-  set_ch : ∀ (x : writeRequest) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet writeRequest.underlying go!"ch") (PairV #x #y) (Val #(({ x with ch' := y } : writeRequest)))
-  get_continueCh : ∀ (x : writeRequest), go.IsGoStepPureDetTagged under (StructFieldGet writeRequest.underlying go!"continueCh") #x (Val #(x.continueCh'))
-  set_continueCh : ∀ (x : writeRequest) (y : GoChan), go.IsGoStepPureDetTagged under (StructFieldSet writeRequest.underlying go!"continueCh") (PairV #x #y) (Val #(({ x with continueCh' := y } : writeRequest)))
-  method_set : go.MethodSetIs writeRequest.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType writeRequest.ty) []
-
-attribute [instance] writeRequest.TypeAssumptions.type_repr
-  writeRequest.TypeAssumptions.underlying
-  writeRequest.TypeAssumptions.get_req
-  writeRequest.TypeAssumptions.set_req
-  writeRequest.TypeAssumptions.get_ch
-  writeRequest.TypeAssumptions.set_ch
-  writeRequest.TypeAssumptions.get_continueCh
-  writeRequest.TypeAssumptions.set_continueCh
-  writeRequest.TypeAssumptions.method_set
-  writeRequest.TypeAssumptions.ptr_method_set
 
 end net.http
 

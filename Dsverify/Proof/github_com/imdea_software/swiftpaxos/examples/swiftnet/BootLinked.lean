@@ -35,6 +35,8 @@ public import Perennial.Proof.bytes.Link
 public import Perennial.Proof.crypto.sha256.Link
 public import Perennial.Proof.encoding.binary.Link
 public import Perennial.Proof.errors.NewVar
+public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.master.InitLinked
+public import Net.Proof.net.rpc.InitLinked
 
 @[expose] public section
 
@@ -46,7 +48,7 @@ namespace Perennial.github_com.imdea_software.swiftpaxos.examples.swiftnet
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Net Dsv
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasReflect
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 local notation "swiftnetPkg" => pkg_id.github_com.imdea_software.swiftpaxos.examples.swiftnet

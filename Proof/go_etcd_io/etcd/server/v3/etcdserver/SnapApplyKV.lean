@@ -29,7 +29,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- **Step 4: the applier state at the snapshot's environment** `E'` and the image's committed log
 `A'` (strict M1, 2026-11-06: the store restored in place by `KV.Restore.contract`): the apply
-thread's halves at the model's `(kvModelM on A', crevOf A')`, the store's open token and its
+thread's halves at the model's `(kvModel A', crevOf A')`, the store's open token and its
 backend's whole share at the new backend `d'` (with its hook frozen at `g`, `hookIs`), the new
 backend's facts, pool and reader token (`srvBeOwn`), the revisions' authority at a log no shorter
 (`hxl`); with the new applier at `E'` (P6.2, 2026-11-03: `NewUberApplier`'s `uberIs`, until then the
@@ -46,19 +46,19 @@ theorem snap_applyKV (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) 
     (γr : ReadNames) (π0 : ApplyPhys) (P : backend.BParams) (d' : mvcc.KBReal) (g : GoFunc)
     (up' : Loc) (opts' : apply.ApplierOptions) (w0 : GoInterface) (RD0 : IProp GF)
     (al ast lp cl : Loc) (x : apply.ApplyKV) (A' : List EntryModel) (L : List w64) (on : Bool)
-    (st : auth.AuthState) (hxl : x.log.length ≤ (kvModelM on γr.kv A').length)
+    (st : auth.AuthState) (hxl : x.log.length ≤ (kvModel γr.kv A').length)
     (hnl : ∀ (k : GoString) (id : w64),
-      mvcc.leaseItemsOf (mvcc.stateAfter (kvModelM on γr.kv A')) !! ⟨k⟩ = some id → id ∈ L)
+      mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id → id ∈ L)
     (hEw : E.win = none ∧ E.stq = (1 : Qp).half.half) :
     apply.uberIs (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be) up' opts' ∗
       apply.uberOwn (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be) up' (apply.alarmChain (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be).authOn false false) ∗
       srvUberApplyAddr s ↦ (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface) ∗
-      srvApi.wStQ E.γs E.stq (kvModelM on γr.kv A') (crevOf γr.kv A') ∗ srvApi.crOwn E.γs (crevOf γr.kv A') ∗
+      srvApi.wStQ E.γs E.stq (kvModel γr.kv A') (crevOf γr.kv A') ∗ srvApi.crOwn E.γs (crevOf γr.kv A') ∗
       E.Wt none ∗
       mvcc.api.mvccOpen E.γ ∗
       mvcc.api.mvccBackend E.γ 1 d' (batchLockInv (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P)) ∗
       backend.plHookRO d'.γB g ∗
-      lease.leaseOwn (mvcc.api.mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter (kvModelM on γr.kv A'))) ∗
+      lease.leaseOwn (mvcc.api.mvccLeases E.γ) L (mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))) ∗
       lease.lessorRdOf (mvcc.api.mvccLeases E.γ) ∗
       lease.leaseRevokers (mvcc.api.mvccLeases E.γ) L ∗ apply.ltHalf E L ∗
       (∃ rd : GoFunc, lease.rdOwn (mvcc.api.mvccLeases E.γ) rd ∗ mvcc.api.mvccDeleter rd E.γ) ∗ E.RD ∗
@@ -71,14 +71,14 @@ theorem snap_applyKV (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) 
       waitOk w0 RD0 (fun ot id => waitRegdOpt ρ.wait id ot) (fun ot id => waitGoneOpt ρ.wait id ot) ∗
       RD0 ⊢
     |={⊤}=> ∃ x' : apply.ApplyKV,
-      ⌜x'.log = kvModelM on γr.kv A' ∧ x'.chain = apply.alarmChain E.authOn false false ∧
+      ⌜x'.log = kvModel γr.kv A' ∧ x'.chain = apply.alarmChain E.authOn false false ∧
         x'.crev = crevOf γr.kv A'⌝ ∗
       srvApplyKVM on s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be) ρ.wait x' st := by
   iintro ⟨#Hub, Huo, Hua, HwSt, HcrO, HWtn, HmO, HmB, #Hhk, Hlo, Hlr, Hrv, HLt, Hrdat, HRD, Hbe, Hγbe, #Hro,
     Hpl, Hrt, Hra, Hauar, #Hw, #Hwok, HRD0⟩
   ihave #Hlk := leasesKnown_of_items (GF := GF) L _ hnl
   imodintro
-  iexists ⟨kvModelM on γr.kv A', apply.alarmChain E.authOn false false, crevOf γr.kv A'⟩
+  iexists ⟨kvModel γr.kv A', apply.alarmChain E.authOn false false, crevOf γr.kv A'⟩
   isplitr
   · ipureintro; exact ⟨rfl, rfl, rfl⟩
   iapply (srvApplyKVM_open _ _ _ _ _ _).2
@@ -165,7 +165,7 @@ theorem kvAuthM_snap (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) 
       snapAuthRowM E.authMode s E ua ast γr A' d' (batchLockInv (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P)) g ⊢
     kvAuthM E.authOn s (snapE E (snapγ γ π0 d'.γB) (metaTMR γr.raft.raft.cl (futPhys π0 d'.γB) d'.γB P) ci d' g d'.γB al ast lp cl d'.be)
       (interface.mkOk apply.uberApplier.ty.PointerType #up' : GoInterface)
-      (srvAuthAtLog γr.kv srvAuthSt0 A') := by
+      (kvAuth γr.kv A') := by
   iintro ⟨#Hub, #Hauf, #Hlef, Hrow⟩
   cases hM : E.authMode with
   | any => exact absurd hM hany

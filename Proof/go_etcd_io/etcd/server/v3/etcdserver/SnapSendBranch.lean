@@ -256,6 +256,7 @@ theorem isBackendNH_of_hooksAt (γ : backend.BNames) (P : backend.BParams) (W Pk
       backend.isBackendNH γ P W Pk b h := by
   iintro ⟨#Hb, #Hh⟩
   iunfold backend.isBackend at Hb
+  iunfold backend.isBackendX at Hb
   iunfold backend.hooksAt at Hh
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h', #Ht, #Hrt, #Hlim, #Hlg, #Hlg0, #Hh', #Hbe, #Htm, -,
     #Hmu, #Hrmu, #Htmu, #Hcmu, #Hci, #Hmet, #Hdbmu, #Hdb, %Hwf, #Hdbf⟩
@@ -624,7 +625,7 @@ theorem mergedCreate_window_replay
   icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh⟩
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%B, %bh, %lgh, %gx, %Hd, -, #Hbhk, #HhkAt, #HB⟩
-  obtain ⟨hBT, hcK, hhP, hPk⟩ := Hd
+  obtain ⟨hBT, hcK, hhP, hPk, -⟩ := Hd
   obtain ⟨-, -, -, γB, H, hRO, -, B', al, stl, lp, hBT', hγB, -⟩ := Henv
   have hBB' : B' = B := srvBkTie_inj B' B (hBT'.symm.trans hBT)
   subst B γB

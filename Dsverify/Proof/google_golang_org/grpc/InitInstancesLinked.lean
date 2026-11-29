@@ -101,7 +101,7 @@ variable [package_sem : _root_.Perennial.google_golang_org.grpc.Assumptions]
 
 namespace google_golang_org.grpc
 
-theorem local_wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
+theorem local_wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.google_golang_org.grpc get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -162,7 +162,7 @@ theorem local_wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   is_pkg_init_finish
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem local_wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem local_wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.google_golang_org.grpc get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))
@@ -172,7 +172,7 @@ theorem local_wp_initialize' (get_is_pkg_init : GoString → IProp GF)
 
 
 /-- **The instance** (a theorem, not an `instance`: etc/dsv/README.md): `google_golang_org.grpc`'s `InitHyp`. -/
-theorem initHyp_holds : InitHyp GF := ⟨local_wp_initialize'⟩
+theorem initHyp_holds [HasExt reflectExt] : InitHyp GF := ⟨local_wp_initialize'⟩
 
 end google_golang_org.grpc
 

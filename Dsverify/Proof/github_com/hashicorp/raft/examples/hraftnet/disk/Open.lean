@@ -34,9 +34,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.Open.wp_proof
     (wp_decode : github_com.hashicorp.raft.examples.hraftnet.disk.Disk.decode.spec (GF := GF) (hG := hG))
     (wp_Read : github_com.mit_pdos.etcd_grove.examples.lib.durable.Read.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.disk.Open.spec (GF := GF) (hG := hG) := by
-  intro γd f R qc dir Wl Ws Wf v D hf hname hv
-  obtain ⟨I, hok, rfl, habs⟩ := hv
-  iintro %Φ #Hpkg #Hos #Hsh #Hdi Hds Hdh Hcp HΦ
+  intro g qc dir Wl Ws Wf I hf hname hok
+  iintro %Φ #Hpkg #Hos #Hsh #Hdi #Hinv Hrec Hdh Hcp HΦ
   ihave #Hdur : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.durable $$ []
   · iPkgInit
   wp_func_call
@@ -45,22 +44,76 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.Open.wp_proof
   wp_apply wp_raftFile
   rw [← hname]
   wp_bind (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.durable.Read)) _)
-  iapply (wp_wand_r (Φ := fun w => iprop(⌜w = DurFs.readRes (some (encImg I))⌝ ∗
-    DurFs.durSt γd ⟨some (encImg I), none⟩ ∗ DurFs.durHandle γd f R ∗ Fs.osCallPerm (Fs.callKey R f.d) qc)))
-  isplitl [Hds Hdh Hcp]
-  · iapply (wp_Read γd f R qc hf) $$ Hdur Hos Hsh Hdi Hdh Hcp
+  -- the read, through the invariant: the file holds the record's image, unless the generation crashed
+  iapply (wp_wand_r (Φ := fun w => iprop(∃ s : DurFs.DurSt, ⌜w = DurFs.readRes s.cur⌝ ∗
+    (⌜s.cur = some (encImg I)⌝ ∨ crashed) ∗ DurFs.durHandle g.γd g.f g.R ∗
+    Fs.osCallPerm (Fs.callKey g.R g.f.d) qc ∗ ghostVar g.γw (1 : Qp).half ((I, W64 0, DiskWin.idle) : DiskRec))))
+  isplitl [Hrec Hdh Hcp]
+  · iapply (wp_Read g.γd g.f g.R qc hf) $$ Hdur Hos Hsh Hdi Hdh Hcp
     iauintro
     unfold atomic_acc
-    iapply fupd_mask_intro (show (∅ : CoPset) ⊆ DurFs.durAuMask from Std.LawfulSet.empty_subset)
-    iintro Hclose
+    iunfold diskInv at Hinv
+    imod inv_acc (E := DurFs.durAuMask) diskN_sub_durAu $$ Hinv with ⟨Hi, Hclose⟩
+    iunfold diskBody at Hi
+    imod later_exists_except0 $$ Hi with ⟨%I0, Hi⟩
+    imod later_exists_except0 $$ Hi with ⟨%stg0, Hi⟩
+    imod later_exists_except0 $$ Hi with ⟨%w0, Hi⟩
+    imod later_exists_except0 $$ Hi with ⟨%s0, Hi⟩
+    icases Hi with ⟨Hds, Hrec0, Hb⟩
+    imod Hds
+    imod Hrec0
+    ihave %Hag := ghostVar_agree _ _ _ _ _ $$ Hrec Hrec0
+    simp only [Prod.mk.injEq] at Hag
+    obtain ⟨rfl, rfl, rfl⟩ := Hag
+    ihave Hb2 : iprop(◇ ((⌜s0.cur = some (encImg I)⌝ ∨ crashed) ∗
+        ▷ ((ghostVar g.γl (1 : Qp).half (I.absL (W64 0)) ∗ ghostVar g.γs (1 : Qp).half I.absS ∗ ⌜I.Ok⌝ ∗
+          diskWinRes Wl Ws Wf I (W64 0) s0 DiskWin.idle) ∨ crashed ∗ token g.γk))) $$ [Hb]
+    · icases later_or.1 $$ Hb with (Hb | Hb)
+      · icases Hb with ⟨Hl, Hs, Hok, Hw⟩
+        simp only [diskWinRes]
+        imod Hw with %Hw
+        imodintro
+        isplitr
+        · ileft; ipureintro; rw [Hw]
+        · inext; ileft; iframe; ipureintro; exact Hw
+      · icases Hb with ⟨Hc, Htk⟩
+        imod Hc with #Hc
+        imodintro
+        isplitr
+        · iright; iexact Hc
+        · inext; iright; iframe; iframe #
+    imod Hb2 with ⟨#Hfact, Hb⟩
+    iapply fupd_mask_intro (show (∅ : CoPset) ⊆ DurFs.durAuMask \ ↑diskN from Std.LawfulSet.empty_subset)
+    iintro Hclose2
     isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-    iexists ⟨some (encImg I), none⟩
+    iexists s0
     iframe Hds
     isplit
-    · iintro Hds; imod Hclose with -; imodintro; iframe
-    · iintro Hds; imod Hclose with -; imodintro; iintro Hdh Hcp; iframe; ipureintro; rfl
-  iintro %w ⟨%Hw, Hds, Hdh, Hcp⟩
+    · iintro Hds
+      imod Hclose2 with -
+      imod Hclose $$ [Hds Hrec0 Hb] with -
+      · inext; iunfold diskBody; iexists I, W64 0, DiskWin.idle, s0; iframe
+      imodintro
+      iframe
+    · iintro Hds
+      imod Hclose2 with -
+      imod Hclose $$ [Hds Hrec0 Hb] with -
+      · inext; iunfold diskBody; iexists I, W64 0, DiskWin.idle, s0; iframe
+      imodintro
+      iintro Hdh Hcp
+      iexists s0
+      iframe; iframe #
+      ipureintro; rfl
+  iintro %w ⟨%s, %Hw, #Hfact, Hdh, Hcp, Hrec⟩
   subst Hw
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  icases Hfact with (%Hs | #Hc)
+  rotate_left
+  · iexfalso; iapply notCrashed_crashed $$ Hnc Hc
+  imodintro
+  iframe Hnc
+  rw [Hs]
   try wp_auto
   simp only [Option.isSome_some, Bool.not_true]
   try wp_auto
@@ -73,9 +126,6 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.Open.wp_proof
   iapply wp_fupd
   wp_apply (wp_decode «$r0_ptr» b I hok) $$ [ents keys vals ikeys ivals staged commit] as Hmem
   · iunfold diskMem0; iframe; iframe #
-  imod (disk_boot γd f R Wl Ws Wf I hok ⊤) $$ Hds with ⟨%g, %Hg, #Hinv, Htk, Hl, Hs, Hrec⟩
-  obtain ⟨hgd, hgf, hgR⟩ := Hg
-  subst hgd hgf hgR
   imod sync.init_Mutex (diskLockInv g «$r0_ptr») ⊤ «$v0_ptr» $$ [«$v0»] [Hmem Hrec Hdh Hcp] with #Hmu
   · iexact «$v0»
   · inext; iunfold diskLockInv; iexists I, W64 0, qc; iframe; ipureintro; exact hok
@@ -83,11 +133,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.disk.Open.wp_proof
   ipersist file
   try wp_auto
   imodintro
-  iapply HΦ $$ %g %«$r0_ptr» [] [] Htk [Hl] [Hs]
-  · ipureintro; exact ⟨rfl, rfl, rfl⟩
-  · iunfold isDisk; iexists «$v0_ptr»; iframe #; ipureintro; exact hf
-  · rw [← habs, show (absImg I).L = I.absL (W64 0) from rfl]; iexact Hl
-  · rw [← habs, show (absImg I).S = I.absS from rfl]; iexact Hs
+  iapply HΦ $$ %«$r0_ptr» []
+  iunfold isDisk; iexists «$v0_ptr»; iframe #; ipureintro; exact hf
 
 end sec
 

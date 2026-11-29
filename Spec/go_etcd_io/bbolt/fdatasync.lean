@@ -7,6 +7,7 @@ module
 
 public import Proof.go_etcd_io.bbolt.Inv.Ctx
 public import Proof.go_etcd_io.bbolt.Inv.BFileCommit
+public import Proof.go_etcd_io.bbolt.Inv.BFilePoison
 public import Spec.fmt.ErrorOk
 
 @[expose] public section
@@ -57,6 +58,24 @@ abbrev fdatasync.specC : Prop :=
   {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
       osFd fd dq (dbFd p.ino) ∗ ⌜err = interface.nil⌝ ∗
       ∃ (m' : OsMeta) (ys' : List ByteG), bMeta p C' [] m' ∗ bBytes p o (DFrac.own 1) ys' ∗
+        ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ ys'.map Prod.fst = ys.map Prod.fst⌝ }}
+
+/-- **`fdatasync(db)`, `Open`'s sync after it poisoned a meta slot, in crash mode** (T1b, bbolt
+`c7bf5a9`'s `poisonInvalidMeta`): the poisoned page's bytes (slot `pzSlot C`, the page `pg`) the only
+ones written since the last sync (`bMetaPz`); it succeeds (crash mode records `FsNoErr`), the crash
+invariant's value idle at `C.setSlot (pzSlot C) pg` (the same data and txid). -/
+abbrev fdatasync.specPz : Prop :=
+  ∀ (db f : Loc) (fd : w64) (p : BFile) (c : CsN) (C : CommitSt) (pg : List w8) (m : OsMeta)
+    (o : Nat) (ys : List ByteG) (dqf dq : DFrac),
+  p.cs = some c → bNsOk p → o = 4096 * pzSlot C → ys.map Prod.fst = pg →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.bbolt ∗ osInv (GF := GF) ∗ bCsInv p ∗
+      db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗ osFd fd dq (dbFd p.ino) ∗
+      bMetaPz p C pg [(o, 4096)] m ∗ bBytes p o (DFrac.own 1) ys }}
+    (App (Val #(functions fdatasync [])) (Val #db))
+  {{ (err : GoInterface), RET #err; db.[DB, go!"file"] ↦{dqf} f ∗ fileOwn f fd p.path dq ∗
+      osFd fd dq (dbFd p.ino) ∗ ⌜err = interface.nil⌝ ∗
+      ∃ (m' : OsMeta) (ys' : List ByteG), bMeta p (C.setSlot (pzSlot C) pg) [] m' ∗
+        bBytes p o (DFrac.own 1) ys' ∗
         ⌜m'.size = m.size ∧ m'.maps = m.maps ∧ ys'.map Prod.fst = ys.map Prod.fst⌝ }}
 
 /-- **`fdatasync(db)` of what was written since the last sync** (W1, `Tx.write`): the ranges `L`

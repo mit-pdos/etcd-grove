@@ -42,24 +42,24 @@ so its auth state is `Lset`'s; the principal `P` binds the header's user to one 
 theorem akGrantedL_of_writeGrantGD (γk : KVNames) (γz : GName) (hs : List auth.AuthState)
     (Lset L₀ : List EntryModel) (r : Nat) (P : Option GoString) (who : GoString) (rq : apply.IRRModel)
     (σ : KVState) (Em : CoPset) (hE : ↑authHistN ⊆ Em) (hpre : Lset <+: L₀)
-    (hadm : admStates γk srvAuthSt0 Lset = hs) (hst : srvAuthAtLog γk srvAuthSt0 Lset = etcd_auth.setupSt r)
+    (hadm : admStates γk Lset = hs) (hst : kvAuth γk Lset = etcd_auth.setupSt r)
     (hPw : ∀ u, userOk P u → etcd_auth.akUser who u) :
     authHistFrozen (GF := GF) γk γz hs ⊢
-      writeGrantG γk srvAuthSt0 (fun hm => iprop(⌜userOk P hm.username⌝)) rq L₀ σ ={Em}=∗
+      writeGrantG γk (fun hm => iprop(⌜userOk P hm.username⌝)) rq L₀ σ ={Em}=∗
         ⌜akGrantedL who σ rq⌝ := by
   iintro #Hz Hw
-  ihave Hw := writeGrantG_granted γk srvAuthSt0 _ rq L₀ σ $$ Hw
+  ihave Hw := writeGrantG_granted γk _ rq L₀ σ $$ Hw
   icases Hw with ⟨%hm, %L, %Hu, #Hlb, %Hp⟩
   obtain ⟨hL, hgr⟩ := Hp
   imod (authHistFrozen_prefix γk γz hs _ Em hE) $$ Hz Hlb with %Hpf
   imodintro
   ipureintro
-  have h1 := admStates_prefix γk srvAuthSt0 _ _ (hpre.trans hL)
+  have h1 := admStates_prefix γk _ _ (hpre.trans hL)
   rw [hadm] at h1
-  have heq : hs = admStates γk srvAuthSt0 L :=
+  have heq : hs = admStates γk L :=
     h1.eq_of_length (Nat.le_antisymm h1.length_le Hpf.length_le)
-  have hr : srvAuthAtLog γk srvAuthSt0 L = etcd_auth.setupSt r :=
-    (srvAuthAtLog_of_admStates γk srvAuthSt0 Lset L (hadm.trans heq)).symm.trans hst
+  have hr : kvAuth γk L = etcd_auth.setupSt r :=
+    (srvAuthAtLog_of_admStates γk Lset L (hadm.trans heq)).symm.trans hst
   exact ⟨r, hm, by rw [← hr]; exact hgr, hPw _ Hu⟩
 
 /-- u's and v's principals bind to themselves or the empty user. -/
@@ -87,7 +87,7 @@ def opChecksLeaseD (γk : KVNames) (P : Option GoString) (op : KVOp) (L : w64) :
     ∃ rq : apply.IRRModel, ⌜∀ r (hm : apply.HeaderModel),
         leaseGrantedM (etcd_auth.setupSt r) (mvcc.leaseItemsOf σ.kvs) (apply.withHeader rq hm) →
           leaseOk (etcd_auth.setupSt r) ⟨hm.username, hm.authRevision⟩ (mvcc.leaseItemsOf σ.kvs) L⌝ ∗
-      writeGrantG γk srvAuthSt0 (fun hm => iprop(⌜userOk P hm.username⌝)) rq L₀ σ
+      writeGrantG γk (fun hm => iprop(⌜userOk P hm.username⌝)) rq L₀ σ
 
 theorem opChecksLeaseD_put (γk : KVNames) (P : Option GoString) (o : OpFull) :
     opChecksLeaseD (GF := GF) γk P (.put o) o.leaseID := by
@@ -125,8 +125,8 @@ checks the lease `L`, held on `k` at those states, which `who` may not write. -/
 theorem refused_updateD (γk : KVNames) (γc : CellNames) (γz : GName) (hs : List auth.AuthState)
     (Lset L₀ : List EntryModel) (r : Nat) (P : Option GoString) (who : GoString) (op : KVOp) (k : GoString)
     (L : w64) (pre : List w64) (ps0 : List Nat) (Q : KVState → IProp GF)
-    (hpre : Lset <+: L₀) (hadm : admStates γk srvAuthSt0 Lset = hs)
-    (hst : srvAuthAtLog γk srvAuthSt0 Lset = etcd_auth.setupSt r)
+    (hpre : Lset <+: L₀) (hadm : admStates γk Lset = hs)
+    (hst : kvAuth γk Lset = etcd_auth.setupSt r)
     (hop : opChecksLeaseD (GF := GF) γk P op L) (hPw : ∀ u, userOk P u → etcd_auth.akUser who u)
     (hcell : ∀ σ ids ps gs d, CellOk σ ids ps gs d → pre <+: ids → ps0.length ≤ ps.length →
       leaseOf k σ.kvs = some L ∧ L ≠ W64 0)
@@ -157,8 +157,8 @@ theorem refused_updateD (γk : KVNames) (γc : CellNames) (γz : GName) (hs : Li
 theorem revokeLu_updateD (γk : KVNames) (γc : CellNames) (γz : GName) (hs : List auth.AuthState)
     (Lset L₀ : List EntryModel) (r : Nat) (P : Option GoString) (who : GoString) (Lz Lu : w64)
     (ps0 : List Nat) (h3 : 3 ≤ ps0.length)
-    (hLu : Lu ≠ W64 0) (hpre : Lset <+: L₀) (hadm : admStates γk srvAuthSt0 Lset = hs)
-    (hst : srvAuthAtLog γk srvAuthSt0 Lset = etcd_auth.setupSt r)
+    (hLu : Lu ≠ W64 0) (hpre : Lset <+: L₀) (hadm : admStates γk Lset = hs)
+    (hst : kvAuth γk Lset = etcd_auth.setupSt r)
     (hPw : ∀ u, userOk P u → etcd_auth.akUser who u)
     (hwho : who = go!"anon" ∨ who = go!"bad" ∨ who = go!"v") :
     cellInv γk γc ∗ monoListLbOwn γc.ids [Lz, Lu] ∗ monoListLbOwn γc.ps ps0 ∗ authHistFrozen γk γz hs ⊢

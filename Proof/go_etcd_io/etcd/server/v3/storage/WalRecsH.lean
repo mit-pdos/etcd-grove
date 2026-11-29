@@ -22,6 +22,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecs
 public import Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
 import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecs
+import all Proof.go_etcd_io.etcd.server.v3.storage.WalRecsCrash
 
 @[expose] public section
 
@@ -107,6 +108,47 @@ theorem walHistH_synced0 (h : WalH GF) (Hs : WalHist) (sized : Bool) :
     · exact Or.inl ⟨hi, d', hd, Nat.zero_le _⟩
     · exact Or.inr hlt
 
+/-- **`Close`'s read of the history** (`walRecs_closeAU` with the history named, item 2): committing with
+what makes the WAL's files at the history `Hs` (`walFilesAt`) once the history is synced and the lock and
+call permission are back. -/
+theorem walHistH_closeAU (h : WalH GF) (σ : StorContents) (Hs : WalHist) (sized : Bool) (id cid : w64)
+    (hfold : walFoldChkFrom walFresh Hs = some σ) (hcl : walCommitLeFrom walFresh Hs) (hb : σ.b ≤ σ.commit) :
+    letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
+    walHistH h Hs sized ∗ walMetaIs h id cid ⊢
+      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d,
+          COMM (WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc d.H.length ∗ WalFs.walUnlockedTok (W := h.W) ∗
+              Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half -∗ walFilesAt h.toWalA id cid σ Hs sized) }> := by
+  letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
+  iintro ⟨Hr, Hm⟩
+  iunfold walMetaIs at Hm
+  icases Hm with %hm
+  unfold walHistH
+  icases Hr with ⟨%d, Hd, Ha, #Hn, %hf⟩
+  obtain ⟨hmd, hsz, hes, hH⟩ := hf
+  iauintro
+  unfold atomic_acc
+  iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+  iintro Hclose
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists d
+  iframe Hd
+  isplit
+  · iintro Hd
+    imod Hclose with -
+    imodintro
+    iframe Hd Ha
+  · iintro Hd
+    imod Hclose with -
+    imodintro
+    iintro ⟨#Hs, Hu, Hp⟩
+    unfold walFilesAt
+    iexists h.γ.inc, d
+    iframe Hd Hs Hn Hu Hp
+    ipureintro
+    subst hH
+    exact ⟨rfl, walRead_of_fold hfold hb, hmd.trans hm, hsz, hes, hcl⟩
+
 /-- **The history across a crash** (P8, 2026-11-25; T5's `walFilesC_crash` on the history): from the crash
 view (`walCrashWal`, whole operations since P8), the history `Hs` (given back), its synced mark `n`, the new
 generation's lock token and the WAL directory's call permission's half, a crash prefix `j` (`n ≤ j ≤ |Hs|`)
@@ -118,8 +160,9 @@ theorem walHistH_crash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n : N
     WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n ∗
       WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
       walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
-        ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ'⌝ -∗
-          walFilesC { h.toWalA with W := W' } id cid σ' true := by
+        ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ' ∧ walCommitLe (Hs.take j) ∧
+            walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
+          walFilesC { h.toWalA with W := W' } id cid σ' (Hs.take j) true := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walHistH
   iintro ⟨Hcs, ⟨%d, Hd, Ha, #Hn, %hf⟩, #Hs, Hu, Hc⟩
@@ -135,6 +178,7 @@ theorem walHistH_crash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n : N
   isplitr
   · ipureintro; rw [← hH]; simpa [walSrvHist] using hj
   iintro %σ' %hr
+  rw [← hH]
   iapply Hf
   ipureintro; rw [← hH] at hr; exact hr
 
@@ -342,6 +386,44 @@ theorem walHistH_releaseAU (h : WalH GF) (i : Nat) (m : SnapshotMetadataM) (Q : 
     isimp only [tforall_nil, Std.Tele.app] at Hcommit
     iapply Hcommit
     iexists { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) m.Index') }
+    iframe Hd Ha Hn
+    ipureintro; exact hf
+
+/-- (etcd_safe P5s, 2026-11-28; was `walRecsH_closeAU` on `etcd-safe-crash-p5s`, ported to `walHistH`) **An
+identity update over the history turned into `Close`'s** (layer 1's update over the WAL's durable state, which
+`Close` reads and leaves unchanged): what the crash-aware `Close` (`walCloseK`, the WAL contract) fires inside the
+caller's invariant, so that the history stays there. -/
+theorem walHistH_closeAUK (h : WalH GF) (Q : IProp GF) :
+    (AU <{ ∃∃ (Hs : WalHist) (s : Bool), walHistH h Hs s }> @ WalFs.walAuMask, ∅
+      <{ walHistH h Hs s, COMM Q }>) ⊢
+      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d, COMM Q }> := by
+  iintro Hau
+  iauintro
+  unfold atomic_acc
+  ihave Hacc := aupd_aacc $$ Hau
+  unfold atomic_acc
+  imod Hacc with Hacc
+  isimp only [texist_cons, texist_nil, Std.Tele.app, ULift.down] at Hacc
+  icases Hacc with ⟨%Hs, %s, Hr, Hcl⟩
+  unfold walHistH
+  icases Hr with ⟨%d, Hd, Ha, #Hn, %hf⟩
+  imodintro
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists d
+  iframe Hd
+  isplit
+  · iintro Hd
+    icases Hcl with ⟨Habort, -⟩
+    iapply Habort
+    iexists d
+    iframe Hd Ha Hn
+    ipureintro; exact hf
+  · iintro Hd
+    icases Hcl with ⟨-, Hcommit⟩
+    isimp only [tforall_nil, Std.Tele.app] at Hcommit
+    iapply Hcommit
+    iexists d
     iframe Hd Ha Hn
     ipureintro; exact hf
 

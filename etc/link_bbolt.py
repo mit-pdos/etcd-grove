@@ -77,6 +77,10 @@ PREMISES = [
     # and a hypothesis of `links_pending`)
     (r"PidSetDeleteUnfold \(GF := GF\)", "_root_.Perennial.EtcdGrove.bbolt.pidSetDelete_holds",
      "PidSetDeleteUnfold", "Proof.go_etcd_io.bbolt.internal.freelist.Lemmas.HashDelete"),
+    # T1b's crash side: no per-byte mix of an invalid meta page and its poisoned image validates
+    # (`Open/PoisonC.lean`), from the plain side's `poison_mix_invalid` (`Open/PoisonMix.lean`)
+    (r"^pzMixInvalid$", "_root_.Perennial.EtcdGrove.bbolt.pzMixInvalid_holds", None,
+     "Proof.go_etcd_io.bbolt.Open.PoisonMix"),
     # the freelist implementations' contracts, from the callees they rest on (`FLCallees`)
     (r"∀ \(I : FLImpl \(GF := GF\)\) a, I\.IsImpl a → I\.FreeCountSpec",
      "(fun I a h => (_root_.Perennial.EtcdGrove.bbolt.internal.freelist.impl_contract {fc} I a h).freeCount)",
@@ -103,6 +107,8 @@ FL_CALLEES = [
     "PidSetDeleteUnfold",
 ]
 FL_CALLEES_PREMISE = {"PidSetDeleteUnfold": "Perennial.EtcdGrove.bbolt.PidSetDeleteUnfold (GF := GF)"}
+# A pending premise's type when it is not `<name> (GF := GF)`.
+PREMISE_TYPES = {"pzMixInvalid": "Perennial.EtcdGrove.bbolt.pzMixInvalid"}
 # The shared trust boundaries of this repository whose Links other Links import (`@` callees).
 SHARED_LINKS = ["Proof.fmt.Link", "Proof.context.Link"]
 # The project directories of `Spec/` and `Proof/` not scanned for a callee's spec (the
@@ -389,9 +395,9 @@ def main(root, perennial, argv0, results_file=False):
             if c in FL_CALLEES_PREMISE and not prem_term.get(c) and c not in pending_premises:
                 pending_premises.append(c)
     hyps = [(hyp_name(s), f"_root_.{s} (GF := GF) (hG := hG)") for s in pending] + \
-        [("h_" + p, "_root_." + FL_CALLEES_PREMISE.get(p, next(
+        [("h_" + p, "_root_." + FL_CALLEES_PREMISE.get(p, PREMISE_TYPES.get(p, next(
             "Perennial.EtcdGrove.bbolt." + p + " (GF := GF)" for pat, t, hn, _ in PREMISES
-            if hn == p))) for p in sorted(pending_premises)]
+            if hn == p)))) for p in sorted(pending_premises)]
     hyp_names = [n for n, _ in hyps]
 
     # blocked: the results reaching a pending hypothesis; each takes those it reaches (2026-11-17,
@@ -605,7 +611,9 @@ set_option pp.fullNames true
 """)
         print("\n".join(f"#print axioms {NS}.{short(s)}" for s in sorted(pub, key=short)))
         return
-    print("\n".join(out))
+    # the extensions the imported results need (`etc/link_exts.py`)
+    import link_exts  # noqa: E402
+    print(link_exts.add_ext_binders("\n".join(out), root, perennial))
     unlinked = sorted(s for s in specs if s.startswith(NS + ".") and s not in proofs
                       and not re.search(r"_kv[rw]?\.spec$", s)
                       and specs[s]["mod"].startswith(("Spec.go_etcd_io.bbolt", "Proof.go_etcd_io.bbolt")))

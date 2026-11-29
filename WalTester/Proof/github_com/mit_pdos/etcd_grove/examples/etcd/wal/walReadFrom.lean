@@ -6,6 +6,7 @@ public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.wa
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.walSaveSnap
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.phsNext
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.readEnt
+public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.walSnapDisc
 public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.RefLemmas
 
 @[expose] public section
@@ -44,7 +45,8 @@ theorem tNewest_snoc (F : List TOp) (o : TOp) :
 
 theorem walReadFrom.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG))
     (wp_walSaveSnap : walSaveSnap.spec (GF := GF) (hG := hG))
-    (wp_phsNext : phsNext.spec (GF := GF) (hG := hG)) (wp_readEnt : readEnt.spec (GF := GF) (hG := hG)) :
+    (wp_phsNext : phsNext.spec (GF := GF) (hG := hG)) (wp_readEnt : readEnt.spec (GF := GF) (hG := hG))
+    (wp_walSnapDisc : walSnapDisc.spec (GF := GF) (hG := hG)) :
     walReadFrom.spec (GF := GF) (hG := hG) := by
   intro s h k hw hk0 hk
   wp_start as #Hr
@@ -292,11 +294,11 @@ theorem walReadFrom.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG
         rw [hFF] at ho; exact hw o (List.mem_of_mem_drop (List.mem_filter.1 ho).1)
       ihave %Hflen := ownSlice_len $$ Hf
       ihave %Hfe_len := opsElems_length $$ Hfe
-      ihave HI2 : (∃ (i : w64) (sv : contents) (cur : TContents),
-          "i" ∷ i_ptr ↦ i ∗ "st" ∷ st_ptr ↦ sv ∗ "f" ∷ f_ptr ↦ fs ∗ "Hc" ∷ contentsRep sv cur ∗
-          "%Hfold" ∷ ⌜tFoldChkFrom base0 (FF.take (sint.nat i)) = some cur⌝ ∗
-          "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z fs.len⌝ : IProp GF) $$ [i st f]
-      · iexists W64 0, _, base0
+      ihave HI2 : (∃ (i : w64) (sv : contents) (cur : TContents) (dv : Bool),
+          "i" ∷ i_ptr ↦ i ∗ "st" ∷ st_ptr ↦ sv ∗ "f" ∷ f_ptr ↦ fs ∗ "d" ∷ d_ptr ↦ dv ∗ "Hc" ∷ contentsRep sv cur ∗
+          "%Hfold" ∷ ⌜tFoldChkD base0 (FF.take (sint.nat i)) false = some (cur, dv)⌝ ∗
+          "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z fs.len⌝ : IProp GF) $$ [i st f d]
+      · iexists W64 0, _, base0, false
         iframe
         simp only [show sint.nat (W64 0) = 0 from rfl, List.take_zero, contentsRep]
         isplitl []
@@ -326,26 +328,26 @@ theorem walReadFrom.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG
         obtain ⟨hsn, hhs, hix, htm⟩ := Hopf
         have hwo := hwF op (List.mem_of_getElem? Hop)
         have hi1 : sint.nat (i + W64 1) = sint.nat i + 1 := by word
-        have hstep := tFoldChkFrom_take_succ base0 FF (sint.nat i) op Hop
+        have hstep := tFoldChkD_take_succ base0 false FF (sint.nat i) op Hop
         rw [Hfold, Option.bind_some] at hstep
         rw [hsn]
         cases hos : op.snap
         · -- a Save
-          rw [tFoldChkFrom_save cur op hos] at hstep
+          rw [tFoldChkD_save cur dv op hos] at hstep
           wp_auto
           iunfold contentsRep at Hc
           icases Hc with ⟨%Hcf, #Hce⟩
           obtain ⟨hchs, hcbi, hcbt⟩ := Hcf
           wp_apply wp_phsNext
           ihave %Hoel := ownSlice_len $$ Hoe
-          ihave HJ : (∃ (jj : w64) (es_s : GoSlice) (x : List TEnt),
-              "j" ∷ j_ptr ↦ jj ∗
+          ihave HJ : (∃ (jj : w64) (es_s : GoSlice) (x : List TEnt) (dd : Bool),
+              "j" ∷ j_ptr ↦ jj ∗ "d" ∷ d_ptr ↦ dd ∗
               "st" ∷ st_ptr ↦ contents.mk (tPhsNext sv.hs' v.hs') sv.baseIdx' sv.baseTerm' es_s ∗
               "Hxs" ∷ es_s ↦*□ x ∗
-              "%Hx" ∷ ⌜(op.ents.take (sint.nat jj)).foldlM (fun ents e => tReadEnt cur.baseIdx ents e) cur.ents =
-                some x⌝ ∗
-              "%Hj" ∷ ⌜0 ≤ sint.Z jj ∧ sint.Z jj ≤ sint.Z v.ents'.len⌝ : IProp GF) $$ [j st]
-          · iexists W64 0, sv.ents', cur.ents
+              "%Hx" ∷ ⌜(op.ents.take (sint.nat jj)).foldlM (tReadEnt cur.baseIdx) (cur.ents, dv) =
+                some (x, dd)⌝ ∗
+              "%Hj" ∷ ⌜0 ≤ sint.Z jj ∧ sint.Z jj ≤ sint.Z v.ents'.len⌝ : IProp GF) $$ [j st d]
+          · iexists W64 0, sv.ents', cur.ents, dv
             iframe
             isplitl []
             · iexact Hce
@@ -368,13 +370,13 @@ theorem walReadFrom.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG
               ipureintro
               simpa [sint.nat] using He
             have hwe := hwo.2.1 hos e (List.mem_of_getElem? He)
-            wp_apply wp_readEnt sv.baseIdx' es_s x e hwe.2.2.1 as %r %ok Hres
+            wp_apply wp_readEnt sv.baseIdx' es_s x dd e hwe.2.2.1 as %r %d' %ok Hres
             · iexact Hxs
             have hj1 : sint.nat (jj + W64 1) = sint.nat jj + 1 := by word
-            have hxs := tReadEnts_take_succ cur.baseIdx op.ents (sint.nat jj) e He cur.ents
+            have hxs := tReadEnts_take_succ cur.baseIdx op.ents (sint.nat jj) e He (cur.ents, dv)
             rw [Hx, Option.bind_some] at hxs
             rw [hcbi]
-            cases hre : tReadEnt cur.baseIdx x e with
+            cases hre : tReadEnt cur.baseIdx (x, dd) e with
             | none =>
               simp only [hre, entsRes]
               icases Hres with %hok
@@ -383,19 +385,19 @@ theorem walReadFrom.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG
               wp_for_post
               wp_for_post
               iapply HΦ
-              have hall := tReadEnts_prefix_none cur.baseIdx op.ents (sint.nat jj + 1) cur.ents (by rw [hxs, hre])
+              have hall := tReadEnts_prefix_none cur.baseIdx op.ents (sint.nat jj + 1) (cur.ents, dv) (by rw [hxs, hre])
               rw [hall] at hstep
               simp only [Option.map_none] at hstep
-              simp only [hRF, tFoldChkFrom_prefix_none base0 FF (sint.nat i + 1) hstep, readRes]
+              simp only [hRF, tFoldChkD_prefix_none base0 false FF (sint.nat i + 1) hstep, readRes]
               itrivial
             | some y =>
               simp only [hre, entsRes]
               icases Hres with ⟨%hok, #Hr⟩
-              subst hok
+              obtain ⟨rfl, rfl⟩ := hok
               wp_auto
               wp_for_post
               iframe
-              iexists jj + W64 1, r, y
+              iexists jj + W64 1, r, y.1, y.2
               iframe
               isplitl []
               · iexact Hr
@@ -409,7 +411,7 @@ theorem walReadFrom.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG
             rw [Hx, Option.map_some] at hstep
             wp_for_post
             iframe
-            iexists i + W64 1, _, { cur with hs := tPhsNext cur.hs op.hs, ents := x }
+            iexists i + W64 1, _, { cur with hs := tPhsNext cur.hs op.hs, ents := x }, dd
             iframe
             iunfold contentsRep
             isplitl []
@@ -420,12 +422,14 @@ theorem walReadFrom.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG
             · ipureintro; rw [hi1, hstep]
             · ipureintro; constructor <;> word
         · -- a snapshot record
-          rw [tFoldChkFrom_snap cur op hos] at hstep
+          rw [tFoldChkD_snap cur dv op hos] at hstep
           wp_auto
+          icases Hc with #Hc
+          wp_apply (wp_walSnapDisc sv cur) $$ [$Hc]
           wp_apply wp_walSaveSnap $$ [$Hc] as %sv' Hc
           wp_for_post
           iframe
-          iexists i + W64 1, sv', _
+          iexists i + W64 1, sv', _, _
           iframe
           rw [hi1, hstep, hix, htm]
           ipureintro; exact ⟨rfl, by word, by word⟩
@@ -434,7 +438,7 @@ theorem walReadFrom.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG
           omega
         rw [hin, List.take_length] at Hfold
         wp_end
-        simp only [hRF, Hfold, readRes]
+        simp only [hRF, tFoldChkFrom_eq_D, Hfold, Option.map_some, readRes]
         iframe
 
 end proof

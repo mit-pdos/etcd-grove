@@ -49,7 +49,7 @@ variable [GooseExts]
 /-- **The boot state in the mode `on` changes nothing**: the bootstrap log's entries are conf changes
 (`kvRaftOfOn_conf`), so the model is the start's log `[[], []]`, whose one later revision has no change. -/
 theorem bootStOn_model (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64) (bl : List EntryM)
-    (hb : srvBootLogOk ps bl) : kvModelOn γk srvAuthSt0 (bootEntries bl) = [[], []] := by
+    (hb : srvBootLogOk ps bl) : kvModel γk (bootEntries bl) = [[], []] := by
   obtain ⟨-, -, he⟩ := hb
   have hconf : ∀ m ∈ bootEntries bl, m.typ ≠ W32 0 := by
     intro m hm
@@ -58,14 +58,14 @@ theorem bootStOn_model (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w
     obtain ⟨k, hk, rfl⟩ := List.getElem_of_mem hm'
     simp only [EntryModel.ofM]
     rw [(he k _ (List.getElem?_eq_getElem hk)).2.2.1]; decide
-  unfold kvModelOn
+  unfold kvModel kvFold
   rw [kvRaftOfOn_conf _ _ _ _ hconf]
   exact hlog
 
 /-- See `bootStOn_model`. -/
 theorem bootStOn_changes (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64) (bl : List EntryM)
     (hb : srvBootLogOk ps bl) :
-    ∀ cs ∈ (kvStateOf (kvModelOn γk srvAuthSt0 (bootEntries bl))).changes, cs = [] := by
+    ∀ cs ∈ (kvStateOf (kvModel γk (bootEntries bl))).changes, cs = [] := by
   intro cs hcs
   rw [bootStOn_model γk hlog ps bl hb] at hcs
   simpa [kvStateOf] using hcs
@@ -73,7 +73,7 @@ theorem bootStOn_changes (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List
 /-- **The boot state in the mode `on` holds no key** (`bootStOn_model`): `authLeaseShare`'s `a/x` absent. -/
 theorem bootStOn_absent (γk : KVNames) (hlog : γk.log0 = [[], []]) (ps : List w64) (bl : List EntryM)
     (hb : srvBootLogOk ps bl) (k : GoString) :
-    mvcc.findKey k (kvStateOf (kvModelOn γk srvAuthSt0 (bootEntries bl))).kvs = none := by
+    mvcc.findKey k (kvStateOf (kvModel γk (bootEntries bl))).kvs = none := by
   rw [bootStOn_model γk hlog ps bl hb, kvStateOf_kvs]
   rfl
 
@@ -91,7 +91,7 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **The cluster's facts give its KV invariant** with auth on (`kvInvM true` is `kvInvOn`): `authShare`'s. -/
 theorem kvInvOn_of_clusterFacts (c : ClusterNames) :
-    clusterFactsOf (G := Gg) c true ⊢ kvInvOn (GF := GF) ⟨c.γ, [], W64 0⟩ c.γk srvAuthSt0 := by
+    clusterFactsOf (G := Gg) c true ⊢ kvInvOn (GF := GF) ⟨c.γ, [], W64 0⟩ c.γk := by
   unfold clusterFactsOf etcdstart.clusterFacts
   rw [kvInvM_true]
   iintro ⟨-, -, -, -, -, H⟩
@@ -164,7 +164,7 @@ theorem etcd_startAuth (d : Deployment) (Hd : d.WellFormed) (h5 : d.workloads.ma
     simp only [Nat.add_zero] at he ⊢
     rw [he, wlShare_auth hk]
     iunfold authShare
-    iexists Γ, γR, kvStateOf (kvModelOn c.γk srvAuthSt0 (bootEntries (LogEntry.toEntries boot 0)))
+    iexists Γ, γR, kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))
     isplitr
     · ipureintro; exact ⟨rfl, hrl.symm, hinj.2, hch⟩
     isplitr
@@ -256,7 +256,7 @@ theorem etcd_startAuthLease (d : Deployment) (Hd : d.WellFormed) (h6 : d.workloa
     simp only [Nat.add_zero] at he ⊢
     rw [he, wlShare_authLease hk]
     iunfold authLeaseShare
-    iexists Γ, γR, kvStateOf (kvModelOn c.γk srvAuthSt0 (bootEntries (LogEntry.toEntries boot 0)))
+    iexists Γ, γR, kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))
     isplitr
     · ipureintro
       exact ⟨rfl, show c.γk.lm = _ by rw [hlm, hlmr], hrl.symm, hinj.2, hinj.1, hax⟩

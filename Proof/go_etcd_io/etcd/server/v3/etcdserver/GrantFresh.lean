@@ -168,8 +168,8 @@ theorem histLeasesIn_kvRaftOfOn (c₀ : w64) (ch : apply.Chain) :
     exact h2
 
 /-- The start: a log attaching no key to a lease, the empty table. -/
-theorem histLeasesIn_start (st₀ : auth.AuthState) (log₀ : mvcc.Log) (h : mvcc.LogNoLease log₀) :
-    histLeasesIn [] (st₀, log₀, []) := by
+theorem histLeasesIn_start (log₀ : mvcc.Log) (h : mvcc.LogNoLease log₀) :
+    histLeasesIn [] (srvAuthSt0, log₀, []) := by
   refine ⟨fun i hi => by simp [LeaseTable.ids] at hi, fun kv hkv => Or.inl
     (mvcc.stateAfter_leaseZero log₀ h kv hkv), fun r _ kv hkv => Or.inl ?_⟩
   refine mvcc.stateAfter_leaseZero (log₀.take (r + 1)) (fun cs hcs => h cs (List.mem_of_mem_take hcs))
@@ -177,12 +177,12 @@ theorem histLeasesIn_start (st₀ : auth.AuthState) (log₀ : mvcc.Log) (h : mvc
 
 /-- **Every lease attached at any revision of the mode-`on` model of `A` is one of `A`'s
 revocable-mode grant ids** (from a start whose log attaches no key to a lease). -/
-theorem kvRaftOfOn_hist_leases (c₀ : w64) (ch : apply.Chain) (st₀ : auth.AuthState) (log₀ : mvcc.Log)
+theorem kvRaftOfOn_hist_leases (c₀ : w64) (ch : apply.Chain) (log₀ : mvcc.Log)
     (A : List EntryModel) (h : mvcc.LogNoLease log₀) (r : Nat)
-    (hr : r < (kvRaftOfOn c₀ ch (st₀, log₀, []) A).2.1.length)
-    (kv : EtcdKv) (hkv : kv ∈ mvcc.stateAt (kvRaftOfOn c₀ ch (st₀, log₀, []) A).2.1 r)
+    (hr : r < (kvRaftOfOn c₀ ch (srvAuthSt0, log₀, []) A).2.1.length)
+    (kv : EtcdKv) (hkv : kv ∈ mvcc.stateAt (kvRaftOfOn c₀ ch (srvAuthSt0, log₀, []) A).2.1 r)
     (h0 : kv.lease ≠ W64 0) : kv.lease ∈ logRevGrantIds .revocable A := by
-  have H := histLeasesIn_kvRaftOfOn c₀ ch A [] _ (histLeasesIn_start st₀ log₀ h)
+  have H := histLeasesIn_kvRaftOfOn c₀ ch A [] _ (histLeasesIn_start log₀ h)
   rw [List.nil_append] at H
   rcases H.2.2 r hr kv hkv with h' | h'
   · exact absurd h' h0
@@ -191,20 +191,20 @@ theorem kvRaftOfOn_hist_leases (c₀ : w64) (ch : apply.Chain) (st₀ : auth.Aut
 /-- **A grant's id is fresh in the history of the state before its entry**: at the revocable mode,
 a grant id `g` not among the committed log `L`'s grant ids is the lease of no key at any revision of
 `L`'s state (`kvStateOf` of the mode-`on` model). -/
-theorem kvStateOf_grant_fresh (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel)
+theorem kvStateOf_grant_fresh (γk : KVNames) (L : List EntryModel)
     (h0 : mvcc.LogNoLease γk.log0) (hne : γk.log0 ≠ []) (hrev : γk.lm = .revocable) (g : w64)
     (hg : g ∉ logRevGrantIds γk.lm L) :
-    ∀ r ≤ (kvStateOf (kvModelOn γk st₀ L) (kvLeasesOn γk st₀ L)).rev,
-      ∀ kv ∈ ((kvStateOf (kvModelOn γk st₀ L) (kvLeasesOn γk st₀ L)).at r).kvs,
+    ∀ r ≤ (kvStateOf (kvModel γk L) (kvLeases γk L)).rev,
+      ∀ kv ∈ ((kvStateOf (kvModel γk L) (kvLeases γk L)).at r).kvs,
         kv.lease ≠ W64 0 → kv.lease ≠ g := by
   intro r hr kv hkv hk0 he
   rw [kvStateOf_rev] at hr
-  have hlen : 0 < (kvModelOn γk st₀ L).length := by
-    have h1 := (kvRaftOfOn_extends γk.c0 γk.ch0 (st₀, γk.log0, []) L).length_le
+  have hlen : 0 < (kvModel γk L).length := by
+    have h1 := (kvRaftOfOn_extends γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).length_le
     have h2 := List.length_pos_iff.2 hne
-    unfold kvModelOn; simp only at h1; omega
+    unfold kvModel kvFold; simp only at h1; omega
   rw [kvStateOf_at_kvs _ r hr] at hkv
-  have := kvRaftOfOn_hist_leases γk.c0 γk.ch0 st₀ γk.log0 L h0 r (by unfold kvModelOn at hr hlen; omega)
+  have := kvRaftOfOn_hist_leases γk.c0 γk.ch0 γk.log0 L h0 r (by unfold kvModel kvFold at hr hlen; omega)
     kv hkv hk0
   rw [hrev] at hg
   exact hg (he ▸ this)

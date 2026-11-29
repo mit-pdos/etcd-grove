@@ -123,15 +123,6 @@ theorem txnNoZeroEnd_txnOf (cs : List (linkv.MCmp GoString GoString))
   obtain ⟨c', -, rfl⟩ := hc
   cases c' <;> simp [linkv.cmpOf]
 
-theorem irrNoZeroEnd_txnOf (cs : List (linkv.MCmp GoString GoString))
-    (t e : List (linkv.MOp GoString GoString)) (tw : txn.TxnModelW)
-    (htw : tw.toModel = linkv.txnOf cs t e) : irrNoZeroEnd (irrTxn tw) := by
-  refine ⟨fun o h => by simp [irrTxn, apply.irrEmpty] at h,
-    fun o h => by simp [irrTxn, apply.irrEmpty] at h, fun t' h => ?_⟩
-  simp only [irrTxn_txn, Option.some.injEq] at h
-  subst h
-  rw [htw]
-  exact txnNoZeroEnd_txnOf cs t e
 
 theorem txnReadonly_txnOf (cs : List (linkv.MCmp GoString GoString))
     (t e : List (linkv.MOp GoString GoString)) :

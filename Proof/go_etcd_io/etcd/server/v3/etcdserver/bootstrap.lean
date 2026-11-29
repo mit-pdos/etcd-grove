@@ -228,6 +228,7 @@ theorem bootstrap.wp_proof
     wp_auto
     iunfold bootBackendNew at Hnew
     iunfold backend.newPostK at Hnew
+    iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
@@ -269,6 +270,7 @@ theorem bootstrap.wp_proof
       | ok fi => exact ⟨fi, rfl⟩
     wp_auto
     iunfold backend.newPostK at Hnew
+    iunfold backend.newPostKM at Hnew
     icases Hnew with ⟨#HB, #HSC, Hleft, -⟩
     iunfold bootLeft at Hleft
     icases Hleft with ⟨-, Hopen⟩
@@ -330,10 +332,10 @@ theorem bootstrap.wp_proof
   isplitl [Hvcn HclBe Hmem]
   · iunfold bootClusterDone
     iframe Hvcn HclBe Hmem Hcl Hrc Hcid Hclg Hmembers Hisc
-  isplitl [Hthr Happ Hown Hrt Hlate Hpath]
+  isplitl [Hthr Happ Hown Hrt HmetaB Hlate Hpath]
   · iunfold bootBackendRows
-    iframe Hthr Happ Hown Hrt Hlate Hpath HisCI Hcons Hbh Hmeta HmetaSnap HhkAt Hbfile
-    ipureintro; exact ⟨Hci, Hbe⟩
+    iframe Hthr Happ Hown Hrt HmetaB Hlate Hpath HisCI Hcons Hbh HmetaSnap HhkAt Hbfile
+    ipureintro; exact ⟨Hci, HγB, Hbe⟩
   · iunfold bootBackendNew
     iexact Hnew
 

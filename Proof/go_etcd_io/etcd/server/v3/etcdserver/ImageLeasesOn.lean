@@ -2,7 +2,7 @@
 **The auth-on lease table along the committed log** (auth-lease S3a, Draft rev 5 §5: the snapshot
 path carries the leases). Lean-first (no Rocq counterpart).
 
-The mode-`on` model's table (`kvLeasesOn`, `appliedTableM true`) steps as the off table does
+The mode-`on` model's table (`kvLeases`, `appliedTableM true`) steps as the off table does
 (`kvTable`) or not at all (an admin entry above `c₀`, a request the auth layer refuses), so the off
 table's facts along a prefix (`ImageLeases.lean`: `kvTableOf_mem`, `kvTableOf_nodup`,
 `kvTableOf_mono`) hold of it, and with them the two mode facts a snapshot's `Recover` takes
@@ -100,7 +100,7 @@ theorem kvRaftOfOn_table_mono (c0 : w64) (ch : apply.Chain) :
         · rw [hb]; exact hp
         · rw [hb]; exact List.mem_append_left _ hp
         · exfalso
-          rcases hpl m List.mem_cons_self ht hd rq hdec with ((⟨h1, -⟩ | h | h) | h)
+          rcases hpl m List.mem_cons_self ht hd rq hdec with ((h1 | h | h) | h)
           · have := (plainReqL_facts _ rq h1).2.2; rw [hk] at this; simp [putgetKind] at this
           · rw [h.2.1] at hk; cases hk
           · cases h.1
@@ -112,14 +112,14 @@ theorem appliedTableM_true_append (γr : ReadNames) (A B : List EntryModel) :
     appliedTableM true γr (A ++ B) =
       (kvRaftOfOn γr.kv.c0 γr.kv.ch0
         (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (γr.raft.pre ++ A)) B).2.2 := by
-  rw [appliedTableM_true]; unfold kvLeasesOn
+  rw [appliedTableM_true]; unfold kvLeases kvFold
   rw [← List.append_assoc, kvRaftOfOn_append]
 
 theorem appliedTableM_nodup (on : Bool) (γr : ReadNames) (A : List EntryModel) :
     (appliedTableM on γr A).ids.Nodup := by
   cases on
   · rw [appliedTableM_false]; exact appliedTable_nodup γr A
-  · rw [appliedTableM_true]; unfold kvLeasesOn
+  · rw [appliedTableM_true]; unfold kvLeases kvFold
     exact kvRaftOfOn_table_nodup _ _ _ _ List.nodup_nil
 
 /-- **A lease of the snapshot's table (either mode) is granted in its log** (an empty prefix). -/
@@ -192,9 +192,9 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 open Iris.ProofMode in
 /-- **The applied log's grant ids have no repeat**, auth on (`kv_grantLog_nodup`'s, from `kvInvOn`'s
 `kvGrantIds`). -/
-theorem kv_grantLog_nodup_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem kv_grantLog_nodup_on (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) :
-    ⊢ kvInvOn (GF := GF) γ γk st₀ -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
+    ⊢ kvInvOn (GF := GF) γ γk -∗ srvRaftLogInv γ -∗ srvRLogLb γ A ={⊤}=∗
       ⌜γk.lm = .revocable → (srvGrantLog A).Nodup⌝ := by
   iintro #Hinv #Hr #HB
   iunfold kvInvOn at Hinv

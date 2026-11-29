@@ -37,7 +37,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.read.wp_proof
   wp_apply wp_with_defer as %defer Hdefer
   wp_apply wp_Mutex_Lock $$ [$Hlock] as ⟨Hlocked, Hinv⟩
   unfold storeInv
-  icases Hinv with ⟨%es, #Hpre, #Hflb, Halb2, Hpres, Hval, Hidx, %Hes⟩
+  icases Hinv with ⟨%es, #Hpre, #Hflb, Halb2, Hlog, Hidx, %Hes⟩
   ihave %Hle : ⌜k0 ≤ es.length⌝ $$ [Halb2]
   · icases Hk0 with (%h0 | #Hlb)
     · ipureintro; omega
@@ -45,7 +45,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.read.wp_proof
       ihave %h := monoNatLbOwn_valid _ _ _ _ $$ Halb2 Hlb
       ipureintro; exact h.2
   wp_auto
-  wp_apply wp_Mutex_Unlock $$ [$Hlock $Hlocked Halb2 Hpres Hval Hidx]
+  wp_apply wp_Mutex_Unlock $$ [$Hlock $Hlocked Halb2 Hlog Hidx]
   · inext; iexists es; iframe; iframe #; ipureintro; exact Hes
   try wp_auto
   iapply HΦ

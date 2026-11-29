@@ -19,17 +19,17 @@ namespace Fs
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode
 
-attribute [local instance] fsExts fsExtsInterp
+attribute [local instance] fsExts fsExtsInterp fsExts_hasReflect
 
 /-! ## Crash adequacy under premises on steps and crashes -/
 
 /-- The semantics of a program with Linux files, steps restricted by `SQ` and crashes by `Q`. -/
 @[reducible] def fsExtsSemanticsWithS (SQ : StepPrem) (Q : OsState → OsState → Prop) :
-    @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemWithS SQ Q, ⟨⟩)
+    @GooseSemantics fsExts := @GooseSemantics.mk fsExts (fsSemWithS SQ Q, reflect_semantics, ⟨⟩)
 
 @[reducible] def fsExtsCrashInterpWithS (SQ : StepPrem) (Q : OsState → OsState → Prop) :
     @GooseCrashInterp fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp :=
-  @GooseCrashInterp.mk fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp (fs_crash_interpS SQ Q, ⟨⟩)
+  @GooseCrashInterp.mk fsExts (fsExtsSemanticsWithS SQ Q) fsExtsInterp (fs_crash_interpS SQ Q, reflect_crash_interp, ⟨⟩)
 
 set_option linter.defProp false in
 /-- The program's extension is the file extension, with the restricted semantics: the specs, stated
@@ -37,6 +37,13 @@ over a semantics with `FsSemOk` (`fsSemWithS_ok`), apply to it. -/
 @[reducible] def fsExtsWithS_hasFs (SQ : StepPrem) (Q : OsState → OsState → Prop) :
     letI := fsExtsSemanticsWithS SQ Q; letI := fsSemWithS SQ Q; HasExt fsExt :=
   letI := fsExtsSemanticsWithS SQ Q; letI := fsSemWithS SQ Q
+  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
+
+set_option linter.defProp false in
+/-- The program has Go's reflection extension, with the restricted semantics (by computation). -/
+@[reducible] def fsExtsWithS_hasReflect (SQ : StepPrem) (Q : OsState → OsState → Prop) :
+    letI := fsExtsSemanticsWithS SQ Q; HasExt reflectExt :=
+  letI := fsExtsSemanticsWithS SQ Q
   { registered := rfl, sem_eq := rfl, interp_eq := rfl }
 
 section adequacySQ
@@ -121,7 +128,7 @@ theorem fsSQ_crash_adequacy (SQ : StepPrem) (Q : OsState → OsState → Prop) (
   haveI : FsSemOk := fsSemWithS_ok SQ Q hk
   intro N T e σ g φ hφ Hinit P Hstart Hwp n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   refine @goose_crash_adequacy fsExts fsExtsInterp (fsExtsSemanticsWithS SQ Q) _
-    (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial⟩ ⟨Hinit, trivial⟩ P
+    (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads Hlive
   · intro hG HN HT Hlctx
     iintro _ Hs Hgs
@@ -186,7 +193,7 @@ theorem fsSQ_crash_adequacy_below (SQ : StepPrem) (Q : OsState → OsState → P
   haveI : FsSemOk := fsSemWithS_ok SQ Q hk
   intro N T e σ g φ hφ Hinit P Hstart Hwp n κs t2 σ2 b Hsteps Hbound Hthreads
   refine @goose_crash_adequacy_below fsExts fsExtsInterp (fsExtsSemanticsWithS SQ Q) _
-    (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial⟩ ⟨Hinit, trivial⟩ P
+    (fsExtsCrashInterpWithS SQ Q) GF hPre N T e σ g φ hφ ⟨trivial, trivial, trivial⟩ ⟨Hinit, trivial, trivial⟩ P
     ?_ ?_ n κs t2 σ2 b Hsteps Hbound Hthreads
   · intro hG HN HT Hlctx
     iintro _ Hs Hgs

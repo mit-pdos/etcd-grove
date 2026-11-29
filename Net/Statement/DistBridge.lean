@@ -79,7 +79,7 @@ theorem robust_of_distBoot [lctx : GoLocalContext] (addrs : List GoString)
           ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWp m.1 (Ps i)⌝ ∗
           [∗list] i ↦ _m ∈ nodes, Ps i) :
     DistDeploy addrs nodes g → Robust [] nodes g threads bound :=
-  robust_of_distBootE (GF := netGF) ⟨net_init_compat, trivial⟩ addrs nodes g threads bound
+  robust_of_distBootE (GF := netGF) ⟨net_init_compat, reflect_init_compat, trivial⟩ addrs nodes g threads bound
     (fun _ => Hstart)
 
 /-- `robust_of_distBoot` with the library's ghost state made first (`netProto_alloc`): the
@@ -132,7 +132,7 @@ theorem robust_of_distBootRB [lctx : GoLocalContext] (addrs : List GoString)
           ⌜∀ (i : Nat) (m : Expr × state), nodes[i]? = some m → DistBootWpG m.1 (Ps i)⌝ ∗
           [∗list] i ↦ _m ∈ nodes, Ps i) :
     DistDeploy addrs nodes g → Robust [] nodes g threads bound :=
-  robust_of_distBootE (GF := GF) ⟨net_init_compat, trivial⟩ addrs nodes g threads bound Hstart
+  robust_of_distBootE (GF := GF) ⟨net_init_compat, reflect_init_compat, trivial⟩ addrs nodes g threads bound Hstart
 
 /-- `robust_of_distProto` over the bundle `GF`, the obligation given `receiptBound GF ≤ bound`. -/
 theorem robust_of_distProtoRB [lctx : GoLocalContext] (addrs : List GoString)

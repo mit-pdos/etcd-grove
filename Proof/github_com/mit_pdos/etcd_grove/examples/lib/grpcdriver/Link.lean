@@ -125,9 +125,9 @@ theorem wp_take : counter.take.spec (GF := GF) (hG := hG) := counter.take.wp_pro
 theorem wp_freshValue : freshValue.spec (GF := GF) (hG := hG) :=
   freshValue.wp_proof wp_take wp_randomWord _root_.Perennial.strconv.wp_FormatUint
 
-theorem wp_errOk : errOk.spec (GF := GF) (hG := hG) := errOk.wp_proof status.FromError.wp_proofNE
+theorem wp_errOk [HasExt reflectExt] : errOk.spec (GF := GF) (hG := hG) := errOk.wp_proof status.FromError.wp_proofNE
 
-theorem wp_checkErr : checkErr.spec (GF := GF) (hG := hG) := checkErr.wp_proof wp_errOk
+theorem wp_checkErr [HasExt reflectExt] : checkErr.spec (GF := GF) (hG := hG) := checkErr.wp_proof wp_errOk
 
 theorem wp_unary : svc.driverClient.unary.spec (GF := GF) (hG := hG) :=
   svc.driverClient.unary.wp_proof grpc.StaticMethod.wp_proof grpc.ClientConn.Invoke.wp_proof
@@ -162,38 +162,38 @@ theorem wp_BidiStub : svc.driverClient.Bidi.spec (GF := GF) (hG := hG) :=
     grpc.GenericClientStream.Send.wp_proof grpc.GenericClientStream.Recv.wp_proof
     grpc.GenericClientStream.CloseSend.wp_proof grpc.GenericClientStream.Context.wp_proof
 
-theorem wp_echo : echo.spec (GF := GF) (hG := hG) :=
+theorem wp_echo [HasExt reflectExt] : echo.spec (GF := GF) (hG := hG) :=
   echo.wp_proof wp_freshValue wp_checkErr wp_EchoStub wp_String _root_.Perennial.context.wp_Background
 
-theorem wp_fail : fail.spec (GF := GF) (hG := hG) :=
+theorem wp_fail [HasExt reflectExt] : fail.spec (GF := GF) (hG := hG) :=
   fail.wp_proof wp_freshValue wp_below wp_checkErr wp_FailStub wp_String
     _root_.Perennial.context.wp_Background
 
-theorem wp_meta : «meta».spec (GF := GF) (hG := hG) :=
+theorem wp_meta [HasExt reflectExt] : «meta».spec (GF := GF) (hG := hG) :=
   «meta».wp_proof wp_below wp_randomWord wp_checkErr wp_MetaStub wp_String
     _root_.Perennial.context.wp_Background context.WithCancelBackground.wp_proof_canceled
     metadata.AppendToOutgoingContext.wp_proof _root_.Perennial.strings.wp_Join
 
-theorem wp_canceled : canceled.spec (GF := GF) (hG := hG) :=
+theorem wp_canceled [HasExt reflectExt] : canceled.spec (GF := GF) (hG := hG) :=
   canceled.wp_proof wp_freshValue wp_EchoStub_done wp_String _root_.Perennial.context.wp_Background
     context.WithCancelBackground.wp_proof_canceled (status.Code.wp_proofNE status.FromError.wp_proofNE)
 
-theorem wp_serverStream : serverStream.spec (GF := GF) (hG := hG) :=
+theorem wp_serverStream [HasExt reflectExt] : serverStream.spec (GF := GF) (hG := hG) :=
   serverStream.wp_proof wp_randomWord wp_checkErr wp_ServerStreamStub wp_String
     _root_.Perennial.context.wp_Background _root_.Perennial.strings.wp_HasPrefix
 
-theorem wp_clientStream : clientStream.spec (GF := GF) (hG := hG) :=
+theorem wp_clientStream [HasExt reflectExt] : clientStream.spec (GF := GF) (hG := hG) :=
   clientStream.wp_proof wp_randomWord wp_checkErr wp_ClientStreamStub wp_String
     _root_.Perennial.context.wp_Background
 
-theorem wp_bidi : bidi.spec (GF := GF) (hG := hG) :=
+theorem wp_bidi [HasExt reflectExt] : bidi.spec (GF := GF) (hG := hG) :=
   bidi.wp_proof wp_randomWord wp_checkErr wp_BidiStub wp_String
     _root_.Perennial.context.wp_Background _root_.Perennial.strings.wp_HasPrefix
 
-theorem wp_work : work.spec (GF := GF) (hG := hG) :=
+theorem wp_work [HasExt reflectExt] : work.spec (GF := GF) (hG := hG) :=
   work.wp_proof wp_below wp_echo wp_fail wp_meta wp_canceled wp_serverStream wp_clientStream wp_bidi
 
-theorem wp_Client : Client.spec (GF := GF) (hG := hG) :=
+theorem wp_Client [HasExt reflectExt] : Client.spec (GF := GF) (hG := hG) :=
   Client.wp_proof github_com.goose_lang.primitive.wp_RandomUint64 wp_below wp_work wp_freshValue
     wp_EchoStub_done svc.NewDriverClient.wp_proof wp_String _root_.Perennial.context.wp_Background
     insecure.NewCredentials.wp_proof grpc.WithTransportCredentials.wp_proof grpc.NewClient.wp_proof

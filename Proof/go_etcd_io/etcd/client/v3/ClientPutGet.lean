@@ -66,7 +66,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 /-- **`cli.Put(ctx, key, val)` by `New`'s client `cl`** (`client_put_end_to_end` at `putAu_of_putGetInv`, through the
 `KV` field):
 `nil`, the reply and the put's flag; or an error. -/
-theorem client_Put_own (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEnv GF)
+theorem client_Put_own [HasExt reflectExt] (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEnv GF)
     (γr : ReadNames) (γf : GName) (cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice) (F : mvcc.Log)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -116,7 +116,7 @@ theorem client_Put_own (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEnv 
 /-- **`cli.Put(ctx, key', val')` of another key by `New`'s client `cl`** (2026-11-02, the restart
 plan's R2: `client_put_end_to_end` at `putOtherAu_of_putGetInv`, `key' ≠ key`): `nil`, or an error;
 `putGetInv`'s `key` keeps its value. -/
-theorem client_Put_other (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEnv GF)
+theorem client_Put_other [HasExt reflectExt] (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEnv GF)
     (γr : ReadNames) (γf : GName) (cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val key' val' : GoString) (hne : key' ≠ key)
     (sl : GoSlice) (F : mvcc.Log) (hsz : opSizeOk (opPutModel key' val' [])) :
@@ -149,7 +149,7 @@ theorem client_Put_other (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEn
 
 /-- **`cli.Get(ctx, key)` by `New`'s client `cl`, after its put fired** (`client_get_end_to_end`
 at `getAu_of_putGetInv`, then `client_get_value`, through the `KV` field): `nil` and a reply whose first key-value's value is `val`; or an error. -/
-theorem client_Get_own (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEnv GF)
+theorem client_Get_own [HasExt reflectExt] (cl : Loc) (ep : GoString) (V : WEnv GF) (E : apply.AEnv GF)
     (γr : ReadNames) (γf : GName) (c cid mid : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice) (F : mvcc.Log)
     (hsz : opSizeOk (opGetModel key [])) :
@@ -246,7 +246,7 @@ theorem rangeReply_state_bnd (E : apply.AEnv GF) (γr : ReadNames) (c cid mid : 
 
 /-- `cli.Get(ctx, key)` by `New`'s client of the members `ms`, with a read update or none (see
 the file header). -/
-theorem client_Get_st (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+theorem client_Get_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opGetModel key [])) :
@@ -314,16 +314,16 @@ theorem client_Get_st (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoIn
     · ipureintro; exact Herr.1
     · iexact Hke
 
-theorem client_Get_st_law_holds : client_Get_st.law (GF := GF) (hG := hG) :=
+theorem client_Get_st_law_holds [HasExt reflectExt] : client_Get_st.law (GF := GF) (hG := hG) :=
   client_Get_st
 
-theorem client_range_any_law_holds : client_range_any.law (GF := GF) (hG := hG) :=
+theorem client_range_any_law_holds [HasExt reflectExt] : client_range_any.law (GF := GF) (hG := hG) :=
   client_range_any
 
 /-- `cli.Put(ctx, key, val)` by `New`'s client of the members `ms` that sends a write at most
 once, with an update fired at most once, one per member (see the file header): `nil`, the reply's
 message and some member's `putReplied`; or an error. -/
-theorem client_Put_rep (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+theorem client_Put_rep [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -370,7 +370,7 @@ per member (the auth plan's E2h): the put may be delivered several times, so nei
 write-once premise nor refusal-free members are needed (the persistent case of
 `client_put_any`, E2d); `nil`, the reply's message and some member's `putReplied`; or an
 error. -/
-theorem client_Put_any (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+theorem client_Put_any [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -410,7 +410,7 @@ theorem client_Put_any (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoI
 /-- `cli.Put(ctx, key, val)` by `New`'s client of the members `ms` that sends a write at most
 once, with an update fired at most once, one per member (see the file header): `nil`, `Q σ` and
 the reply's header revision, the put's at `σ`; or an error. -/
-theorem client_Put_st (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+theorem client_Put_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -449,12 +449,12 @@ theorem client_Put_st (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoIn
     · ipureintro; exact Herr
     · iexact Hke
 
-theorem client_Put_st_law_holds : client_Put_st.law (GF := GF) (hG := hG) :=
+theorem client_Put_st_law_holds [HasExt reflectExt] : client_Put_st.law (GF := GF) (hG := hG) :=
   client_Put_st
 
 /-- `cli.Delete(ctx, key)` by `New`'s client of the members `ms` that sends a write at most once,
 with an update fired at most once, one per member (see the file header). -/
-theorem client_Delete_st (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
+theorem client_Delete_st [HasExt reflectExt] (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opDeleteModel key [])) :
@@ -495,13 +495,7 @@ theorem client_Delete_st (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : G
     iunfold deleteReplied at Hr
     icases Hr with ⟨%hm, %rq', %op', %y, %y', %l, %skip, %Hp, -, -, -, -, HQ⟩
     obtain ⟨-, -, Hz, -, hrev, -, -, hdel, -, -, hlen, hb⟩ := Hp
-    have hnz : irrNoZeroEnd (irrDeleteRange (txn.deleteOpOf key [] false)) := by
-      refine ⟨fun o' h => by simp [irrDeleteRange, apply.irrEmpty] at h, fun o' h => ?_,
-        fun t h => by simp [irrDeleteRange, apply.irrEmpty] at h⟩
-      simp only [irrDeleteRange, Option.some.injEq] at h
-      subst h
-      simp [txn.deleteOpOf, op_simps]
-    have hop : op' = txn.deleteOpOf key [] false := Hz hnz
+    have hop : op' = txn.deleteOpOf key [] false := Hz
     subst hop
     icases HQ with ⟨%ltq, -, HQ⟩
     iexists m, kvStateOf y.log ltq
@@ -517,7 +511,7 @@ theorem client_Delete_st (cl : Loc) (ms : List (SrvAt GF)) (V : WEnv GF) (ci : G
     · ipureintro; exact Herr.1
     · iexact Hke
 
-theorem client_Delete_st_law_holds : client_Delete_st.law (GF := GF) (hG := hG) :=
+theorem client_Delete_st_law_holds [HasExt reflectExt] : client_Delete_st.law (GF := GF) (hG := hG) :=
   client_Delete_st
 
 /-- `cli.Txn(ctx)` by `New`'s client of the members `ms`: the builder, empty, made from the
@@ -571,7 +565,7 @@ variable [client_sem : go_etcd_io.etcd.client.v3.Assumptions]
 (`isKv`): `kv.Put.spec` (linked, `v3.kv.wp_Put`) through the field, with no options: the
 caller's update of `γ`'s state by the put (persistent if `dup`), and the reply as the state the
 update fired at says. -/
-theorem client_Put_kv (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
+theorem client_Put_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opPutModel key val [])) :
@@ -618,7 +612,7 @@ theorem client_Put_kv (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfa
     · ipureintro; exact Herr.1
     · iexact Hke
 
-theorem client_Put_kv_law_holds : client_Put_kv.law (GF := GF) (hG := hG) :=
+theorem client_Put_kv_law_holds [HasExt reflectExt] : client_Put_kv.law (GF := GF) (hG := hG) :=
   client_Put_kv
 
 /-- **`cli.Compact(ctx, rev)` by `New`'s client `cl`** (the client's `kv.Compact`, 2026-11-01;
@@ -626,7 +620,7 @@ theorem client_Put_kv_law_holds : client_Put_kv.law (GF := GF) (hG := hG) :=
 past `0` at least the cluster's retention behind a revision the KV has reached (`kvRevLbZ`; at
 retention `0` a `Put`'s reply's `kvRevLb`), no options: `nil` and the reply's
 message, or a client error. -/
-theorem client_Compact_kv (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
+theorem client_Compact_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (rev : w64) (hr : 1 ≤ sint.Z rev) (hc : γ.cmp = true) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
         structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□ GoInterface.ok (kvIfaceOf api) ∗
@@ -647,7 +641,7 @@ theorem client_Compact_kv (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInt
   iframe Hlt
   iexact Hout
 
-theorem client_Compact_kv_law_holds : client_Compact_kv.law (GF := GF) (hG := hG) :=
+theorem client_Compact_kv_law_holds [HasExt reflectExt] : client_Compact_kv.law (GF := GF) (hG := hG) :=
   client_Compact_kv
 
 /-- **`cli.Get(ctx, key, WithRev(rev))` by a client whose `KV` field is a `*kv` of etcd's KV `γ`**
@@ -655,7 +649,7 @@ theorem client_Compact_kv_law_holds : client_Compact_kv.law (GF := GF) (hG := hG
 reply's message `m` with the state `σ` the update fired at, `rev` at most its revision, `m`'s
 key-values the key's in `σ`'s store at the revision read (`readRev`: `rev`, or the current if
 `rev ≤ 0`); or a client error (a compacted revision's `ErrCompacted` among them). -/
-theorem client_Get_kv (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
+theorem client_Get_kv [HasExt reflectExt] (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (rev : w64) (sl : GoSlice)
     (Q : KVState → IProp GF)
     (hsz : opSizeOk (opGetModel key [withRevM rev])) :
@@ -713,7 +707,7 @@ theorem client_Get_kv (cl api : Loc) (γ : KVNames) (dup : Bool) (ci : GoInterfa
     iframe Hke
     ipureintro; exact Herr
 
-theorem client_Get_kv_law_holds : client_Get_kv.law (GF := GF) (hG := hG) :=
+theorem client_Get_kv_law_holds [HasExt reflectExt] : client_Get_kv.law (GF := GF) (hG := hG) :=
   client_Get_kv
 
 end kv_api

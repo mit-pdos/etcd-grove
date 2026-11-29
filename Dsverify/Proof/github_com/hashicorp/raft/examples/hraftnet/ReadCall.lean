@@ -119,7 +119,7 @@ theorem readCall_law_holds (wp_Call : rpctransport.Conn.Call.spec (GF := GF) (hG
     readCall.law (GF := GF) (hG := hG) := by
   intro K p k i Φ args reply d hw hway hk
   iintro %Θ ⟨#Hpkr, #Hc, %Hss, #Hcod, #Hdi, Hlc1, Hlc2, Hargs, Hrep, #Hlin⟩ HΘ
-  wp_apply (wp_Call p K.W (serverAddrs.getD k go!"") go!"API.Read" go!"API" go!"Read"
+  wp_apply (wp_Call p K.W (K.D.srvA.getD k go!"") go!"API.Read" go!"API" go!"Read"
       (apiSvcK K) (ptrI service.ReadArgs.ty args) (ptrI service.ReadReply.ty reply)
       (okAns (readOk Φ)) iprop(True)
       iprop(reply ↦ (Perennial.zero_val service.ReadReply))

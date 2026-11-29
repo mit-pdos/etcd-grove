@@ -1,12 +1,11 @@
 /-
-Lean-first (no Rocq counterpart). #33 parity B1, specs first (`notes/antithesis-parity-design.md` §3;
-the vocabulary is `HarnessRun.lean`'s).
-`(*node).parts(hs, ents)` without split writes (`Mode.Split = 0`): the one write of the `Ready`:
-the hard state if it changed (`nil` otherwise), the entries, the hard state after.
+Lean-first (no Rocq counterpart). #33 parity B2 (`notes/antithesis-parity-design.md` §3.5, §4; the
+vocabulary is `HarnessDur.lean`'s): the spec of `(*node).parts(hs, ents)`, `node.parts.specB2`.
+(Until 2026-11-28 it was in `SpecsB2.lean`, beside B1's spec of this file, removed with B1's proofs.)
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessDur
 
 @[expose] public section
 
@@ -29,14 +28,22 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- See the file header. -/
-abbrev node.parts.spec : Prop :=
-  ∀ (c : Loc) (γ : AntNames) (n : Loc) (j : Fin γ.R.N) (hp hp0 : Loc) (sl : GoSlice),
+/-- **`(*node).parts(hs, ents)` under B2**: one write (`Split = 0`, B1's), or `splitTermEntriesCommit`'s
+up to three: the term and vote with the old commit, the entries, the commit (each part's `after` the
+hard state on disk after it). -/
+abbrev node.parts.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N) (hp hp0 : Loc) (sl : GoSlice) (h h0 : HardStateM),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antCluster c γ ∗ nodeRO c γ n j ∗ n.[H.node, go!"hs"] ↦ hp0 ∗ ⌜γ.mode.Split' = W64 0⌝ }}
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ n.[H.node, go!"hs"] ↦ hp0 ∗ hsRO hp h ∗ hsRO hp0 h0 ∗
+      ⌜γ.mode.Split' = W64 0 ∨ γ.mode.Split' = W64 1⌝ }}
     (App (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"parts")) (Val #hp)) (Val #sl))
-  {{ (out : GoSlice), RET #out; n.[H.node, go!"hs"] ↦ hp0 ∗
-      out ↦* [({ hs' := if hp = hp0 then null else hp, ents' := sl, after' := hp } : H.part)] }}
+  {{ (out : GoSlice) (ps : List H.part), RET #out; n.[H.node, go!"hs"] ↦ hp0 ∗ out ↦* ps ∗
+      ⌜γ.mode.Split' = W64 0 → ps = [({ hs' := if hp = hp0 then null else hp, ents' := sl, after' := hp } : H.part)]⌝ ∗
+      ⌜γ.mode.Split' = W64 1 → ps.length ≤ 3 ∧ ∀ p ∈ ps, p.ents' = sl ∨ p.ents' = slice.nil⌝ ∗
+      [∗list] p ∈ ps, ∃ (ha : HardStateM) (oh : Option HardStateM),
+        hsRO p.after' ha ∗ hsOptRO p.hs' oh ∗
+        ⌜ha = h ∨ ha = h0 ∨ (ha.Term' = h.Term' ∧ ha.Vote' = h.Vote' ∧ ha.Commit' = h0.Commit')⌝ ∗
+        ⌜∀ h', oh = some h' → h' = ha⌝ }}
 
 end spec
 

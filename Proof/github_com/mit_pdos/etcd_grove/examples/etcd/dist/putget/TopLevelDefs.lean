@@ -62,7 +62,7 @@ instance putgetGF_gooseGpreS : GooseGpreS putgetGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨putgetGF_allG⟩, ⟨putgetGF_allG⟩, ⟨putgetGF_allG⟩, PUnit.unit)
+  goosePreGExts := (⟨putgetGF_allG⟩, ⟨putgetGF_allG⟩, ⟨putgetGF_allG⟩, (), PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := putgetGF_allG
 

@@ -63,7 +63,7 @@ theorem tConsec_get {lo : Nat} {es : List TEnt} (h : tConsec lo es) {k : Nat} {x
 theorem tSimAt_commitLe {H : WalHist} {n : Nat} {σ : StorContents} (h : tSimAt H n σ) :
     σ.commit ≤ σ.last := by
   obtain ⟨A, B, σA, -, -, hg, hD⟩ := h
-  have h0 := gFold_commitLe _ (by simp [walFresh, StorContents.commit, StorContents.last]) hg
+  have h0 := hg.inv.2.1
   clear hg
   induction hD with
   | nil => exact h0
@@ -95,9 +95,9 @@ theorem tMemSim_baseLe {o : TOracle} {c : TCand} {bs l cm : w64} (h : tMemSim o 
 
 /-! ## A `Save` of consecutive entries -/
 
-theorem readEnts_consec (b : Nat) : ∀ (es : List EntryM) (lo : Nat) (ents : List EntryM), es ≠ [] →
+theorem readEnts_consec (b : Nat) (d : Bool) : ∀ (es : List EntryM) (lo : Nat) (ents : List EntryM), es ≠ [] →
     es.map (fun e => uint.nat e.Index') = List.range' lo es.length → b < lo → lo - b - 1 ≤ ents.length →
-    es.foldlM (fun ents e => readEnt b ents e) ents = some (ents.take (lo - b - 1) ++ es) := by
+    es.foldlM (readEnt b) (ents, d) = some (ents.take (lo - b - 1) ++ es, d) := by
   intro es
   induction es with
   | nil => intro _ _ h; exact absurd rfl h
@@ -105,8 +105,9 @@ theorem readEnts_consec (b : Nat) : ∀ (es : List EntryM) (lo : Nat) (ents : Li
     intro lo ents _ hc hb hl
     simp only [List.map_cons, List.length_cons, List.range'_succ, List.cons.injEq] at hc
     obtain ⟨he, hc⟩ := hc
-    have hr : readEnt b ents e = some (ents.take (lo - b - 1) ++ [e]) := by
-      unfold readEnt; rw [if_neg (by omega), if_pos (by omega), he]
+    have hr : readEnt b (ents, d) e = some (ents.take (lo - b - 1) ++ [e], d) := by
+      unfold readEnt
+      simp only [he, show ¬ lo ≤ b by omega, show lo - b - 1 ≤ ents.length by omega, ite_true, ite_false]
     simp only [List.foldlM_cons, hr, Option.bind_eq_bind, Option.bind_some]
     cases es with
     | nil => simp
@@ -150,7 +151,7 @@ theorem tDSave_consec {σ : StorContents} {h : THs} {es : List TEnt} {lo : Nat}
     have hl'e : l' = lo + es.length - 1 := by simp [l', hne]
     have hcs' : (es.map absEnt).map (fun e => uint.nat e.Index') = List.range' lo (es.map absEnt).length := by
       rw [List.map_map, List.length_map]; exact hcs
-    have hr := readEnts_consec σ.b (es.map absEnt) lo σ.ents (by simpa using hne) hcs' hb
+    have hr := readEnts_consec σ.b false (es.map absEnt) lo σ.ents (by simpa using hne) hcs' hb
       (by simp only [StorContents.last] at hlo; omega)
     refine ⟨{ σ with hs := phsNext σ.hs (absHs h), ents := σ.ents.take (lo - σ.b - 1) ++ es.map absEnt },
       ⟨?_, ?_, ?_, ?_⟩, rfl, ?_, ?_⟩
@@ -323,9 +324,9 @@ def walIdxLt (B : Nat) (H : WalHist) : Prop :=
     | .save _ es => ∀ e ∈ es, uint.nat e.Index' < B
     | .snap m _ => uint.nat m.Index' < B
 
-theorem save_last_lt {B : Nat} {σ σ' : StorContents} {h : HardStateM} {es : List EntryM}
+theorem save_last_lt {B : Nat} {σ σ' : StorContents} {h : HardStateM} {es : List EntryM} {d : Bool}
     (hl : σ.last < B) (hes : ∀ e ∈ es, uint.nat e.Index' < B)
-    (hf : walFoldChkFrom σ [.save h es] = some σ') : σ'.last < B := by
+    (hf : walFoldChkFrom σ [.save h es] d = some σ') : σ'.last < B := by
   rw [walFoldChkFrom_save1] at hf
   obtain ⟨x, hx, rfl⟩ := Option.map_eq_some_iff.1 hf
   simp only [StorContents.last, StorContents.b] at hl ⊢
@@ -390,11 +391,33 @@ theorem TDisc.last_lt {B : Nat} {σ σ' : StorContents} {H : WalHist} (hD : TDis
     exact save_last_lt (snap_last_lt (ih (fun o ho => hb o (by simp [ho]))) (hb (.snap m al) (by simp)))
       (hb (.save h es) (by simp)) hd.1
 
+/-- The reader's fold stays below `B`. -/
+theorem walFoldChkFrom_last_lt {B : Nat} : ∀ (H : WalHist) {σ σ' : StorContents} {d : Bool}, σ.last < B →
+    walIdxLt B H → walFoldChkFrom σ H d = some σ' → σ'.last < B := by
+  intro H
+  induction H with
+  | nil => intro σ σ' d hl _ h; cases h; exact hl
+  | cons o H ih =>
+    intro σ σ' d hl hb h
+    have hb' : walIdxLt B H := fun o' ho' => hb o' (by simp [ho'])
+    have ho := hb o (by simp)
+    cases o with
+    | snap m al =>
+      simp only [walFoldChkFrom] at h
+      exact ih (snap_last_lt hl ho) hb' h
+    | save hs es =>
+      simp only [walFoldChkFrom, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
+      obtain ⟨st, hst, h⟩ := h
+      refine ih ?_ hb' h
+      exact save_last_lt (d := d) hl ho (by rw [walFoldChkFrom_save1, hst]; rfl)
+
 theorem tSimAt_last_lt {B : Nat} {H : WalHist} {n : Nat} {σ : StorContents} (hs : tSimAt H n σ)
     (hb : walIdxLt B H) (hB : 0 < B) : σ.last < B := by
   obtain ⟨A, B0, σA, rfl, -, hg, hD⟩ := hs
-  have hA : σA.last < B := gFold_last_lt _ (by simp [walFresh, StorContents.last, StorContents.b]; omega)
-    (by rw [tRestartG_fst]; exact fun o ho => hb o (List.mem_append_left _ ho)) hg
+  have hr := hg.read.2
+  unfold walRead at hr
+  have hA : σA.last < B := walFoldChkFrom_last_lt _ (by simp [walFresh, StorContents.last, StorContents.b]; omega)
+    (fun o ho => hb o (List.mem_append_left _ (List.mem_filter.1 ho).1)) hr
   exact hD.last_lt hA (fun o ho => hb o (List.mem_append_right _ ho))
 
 theorem tHistWf_idxLt {h : List TOp} (hw : tHistWf h) : walIdxLt (2 ^ 63) (h.map absOp) := by

@@ -47,6 +47,8 @@ theorem CreateRevision.wp_proof : CreateRevision.spec (GF := GF) (hG := hG) := b
   iframe #
   isplitl []
   · iapply ownSlice_nil
+  isplitr
+  · ipureintro; rfl
   ileft; ipureintro; simp
 
 end proof

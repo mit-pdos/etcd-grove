@@ -136,20 +136,28 @@ def tSaveSnap (s : TContents) (idx term : w64) : TContents :=
     ents := if uint.nat idx ≤ uint.nat s.hs.commit' then s.ents.drop (uint.nat (idx - s.baseIdx))
       else [] }
 
-/-- `readEnt` (`none` for its `false`). -/
-def tReadEnt (b : w64) (ents : List TEnt) (e : TEnt) : Option (List TEnt) :=
-  if uint.nat e.index' ≤ uint.nat b then some []
-  else if ents.length < uint.nat (e.index' - b - W64 1) then none
-  else some (ents.take (uint.nat (e.index' - b - W64 1)) ++ [e])
+/-- `readEnt` (`none` for its `false`), with ReadAll's flag `discarded` (`readEnt`, `WalHist.lean`):
+past the end, the entry is dropped while the flag is set. -/
+def tReadEnt (b : w64) (st : List TEnt × Bool) (e : TEnt) : Option (List TEnt × Bool) :=
+  if uint.nat e.index' ≤ uint.nat b then some ([], false)
+  else if st.1.length < uint.nat (e.index' - b - W64 1) then (if st.2 then some st else none)
+  else some (st.1.take (uint.nat (e.index' - b - W64 1)) ++ [e], st.2)
 
-/-- The fold of `walFoldChk`, from `s`. -/
-def tFoldChkFrom (s : TContents) : List TOp → Option TContents
+/-- `walSnapDisc`: the flag after a snapshot record of index `idx`, from the contents before it. -/
+def tSnapDisc (s : TContents) (d : Bool) (idx : w64) : Bool :=
+  if uint.nat idx < uint.nat s.baseIdx then d
+  else decide (uint.nat s.hs.commit' < uint.nat idx) || (decide (idx = s.baseIdx) && d)
+
+/-- The fold of `walFoldChk`, from `s` with the flag `d` (`false`, `ReadAll`'s initial value, by
+default). -/
+def tFoldChkFrom (s : TContents) (h : List TOp) (d : Bool := false) : Option TContents :=
+  match h with
   | [] => some s
   | o :: h =>
-    if o.snap then tFoldChkFrom (tSaveSnap s o.idx o.term) h
+    if o.snap then tFoldChkFrom (tSaveSnap s o.idx o.term) h (tSnapDisc s d o.idx)
     else do
-      let ents ← o.ents.foldlM (fun ents e => tReadEnt s.baseIdx ents e) s.ents
-      tFoldChkFrom { s with hs := tPhsNext s.hs o.hs, ents := ents } h
+      let st ← o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d)
+      tFoldChkFrom { s with hs := tPhsNext s.hs o.hs, ents := st.1 } h st.2
 
 /-- The zero `contents`. -/
 def tC0 : TContents := ⟨tHs0, W64 0, W64 0, []⟩

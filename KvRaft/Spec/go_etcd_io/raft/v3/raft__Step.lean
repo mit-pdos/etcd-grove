@@ -601,15 +601,15 @@ abbrev raft.Step.spec : Prop :=
   (m.Type' = MsgSnap →
      m.To' = id ∧ m.Term' ≠ W64 0 ∧
      m.From' ≠ W64 0 ∧ m.From' ≠ id) →
-  -- `MsgBeat` and `MsgProp` are local (`Term = 0`); a proposal is not yet stamped
-  -- with a sender (`From = 0`), or is stamped with the node's own id
-  -- (`RawNode.Propose` sets `From: r.id`; since 2026-10-06). The proposal's batch is
+  -- `MsgBeat` and `MsgProp` are local (`Term = 0`). The proposal's batch is
   -- constrained in `Hm` below, where its list is named.
+  -- (2026-11-28, #44; from 2026-10-06 until then also `From = 0` or `From = id`, a proposal not
+  -- yet stamped or `RawNode.Propose`'s `From: r.id`) any sender: a proposal a follower forwarded
+  -- over the network keeps the proposer's `From` (`send` stamps only an unset one,
+  -- raft.go:515-517), and a follower forwards it on as it is.
   -- (2026-10-17, `CheckQuorum` on) so is the quorum check `tickHeartbeat` steps
   (m.Type' = MsgBeat ∨ m.Type' = MsgCheckQuorum → m.Term' = W64 0) →
-  (m.Type' = MsgProp →
-     m.Term' = W64 0 ∧
-     (m.From' = W64 0 ∨ m.From' = id)) →
+  (m.Type' = MsgProp → m.Term' = W64 0) →
   -- The two local acknowledgements `RawNode.Advance` steps (2026-10-05), as
   -- `acceptReady` builds them (`InvRawnode.lean`, `appendAckMsg`, `applyAckMsg`). A
   -- `MsgStorageAppendResp` (until D22 S-d2 carrying no snapshot) is not from a later term (it would make the node

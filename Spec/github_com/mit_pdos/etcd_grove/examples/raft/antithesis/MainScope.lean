@@ -1,11 +1,12 @@
 /-
 Lean-first (no Rocq counterpart). #33 parity B1, specs first (`notes/antithesis-parity-design.md` §3;
-the vocabulary is `HarnessBase.lean`'s).
-`MainScope()`: the scope of `main.go`'s constants (`mainScope`).
+the vocabulary is `HarnessDur.lean`'s).
+`MainScope()`: the scope of `driver.go`'s constants, batch B2's (`b2Scope`: B1's and restarts and
+parallel writes; batching, AsyncStorageWrites and split writes staged to B2.5).
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessBase
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessDur
 
 @[expose] public section
 
@@ -31,7 +32,7 @@ variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.ch
 abbrev MainScope.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.raft.antithesis.MainScope)) (Val #()))
-  {{ RET #mainScope; True }}
+  {{ RET #b2Scope; True }}
 
 end spec
 

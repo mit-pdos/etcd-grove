@@ -21,7 +21,7 @@ namespace authd
 open Iris Iris.BI Net client go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver
 
 section spec
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt] [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -45,7 +45,7 @@ abbrev Auth_RoleAdd_dist.spec : Prop :=
       authClientAt cl ap eps V Γ cfg ∗ metadata.outMD ctx om ∗
       ctxOk ctx ctx_desc ∗ ctxErrClient ctx ctx_desc ∗
       ⌜strsSizeOk [name] ∧ name.length ≤ backend.maxKeySize⌝ ∗
-      histAu γR Γ.kv srvAuthSt0 (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
+      histAu γR Γ.kv (fun hm => iprop(⌜userOk (principalOf cfg) hm.username⌝))
         (irrRoleAdd name) Q }}
     (App (App (Val (ap @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.authClient.ty @!!
         go!"RoleAdd")) (Val #(GoInterface.ok ctx))) (Val #name))

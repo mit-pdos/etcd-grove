@@ -1,12 +1,11 @@
 /-
-Lean-first (no Rocq counterpart). #33 parity B1, specs first (`notes/antithesis-parity-design.md` §3;
-the vocabulary is `HarnessRun.lean`'s).
-`(*Cluster).reader()`, a behaviour's goroutine: `ReadIndex` with the contexts `"r1"`, `"r2"`, … (each handed out once: `readerOwn`,
-`readOk`) on random nodes, until the run stops; spawned only with reads on.
+Lean-first (no Rocq counterpart). #33 parity B2 (`notes/antithesis-parity-design.md` §3.5, §4; the
+vocabulary is `HarnessDur.lean`'s): the spec of `(*Cluster).reader()`, `Cluster.reader.specB2`.
+(Until 2026-11-28 it was in `SpecsB2.lean`, beside B1's spec of this file, removed with B1's proofs.)
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessDur
 
 @[expose] public section
 
@@ -29,11 +28,12 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- See the file header. -/
-abbrev Cluster.reader.spec : Prop :=
-  ∀ (c : Loc) (γ : AntNames),
+/-- **`(*Cluster).reader()` under B2** (`Cluster.reader.spec`'s text over the B2 vocabulary: its read contexts `readerOwn` over B1's names; #33
+parity B2, harness round 32). -/
+abbrev Cluster.reader.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antCluster c γ ∗ threadTok ∗ readerOwn γ (W64 1) ∗ ⌜γ.mode.Reads' = true⌝ }}
+      antClusterB2 c γ ∗ threadTok ∗ readerOwn γ.toAntNames (W64 1) ∗ ⌜γ.mode.Reads' = true⌝ }}
     (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster.ty @!! go!"reader")) (Val #()))
   {{ RET #(); threadTok }}
 

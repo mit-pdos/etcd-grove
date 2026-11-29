@@ -8,7 +8,7 @@ proof (CLAUDE.md, "Import tiers").
 -/
 module
 
-public import Robustness.NoExts
+public import Robustness.GoExts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.logkvappend.PkgTable
 public import Proof.runtime.Threads
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.StepBound
@@ -32,7 +32,7 @@ namespace logkvappend
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
-attribute [local instance] Robustness.noExts Robustness.noExtsSemantics Robustness.noExtsInterp
+attribute [local instance] Robustness.goExts Robustness.goExtsSemantics Robustness.goExtsInterp
 
 section adequacy
 

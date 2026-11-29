@@ -231,29 +231,6 @@ theorem reach_ce {R : AntSim.RunCfg} {dec : CCDec} {Adm : List EntryM → CCStat
   | .input _ _ _ hI _ _ _ _ _ _ => hI.2.2.2.1
   | .advance _ _ _ _ hce _ _ _ _ => hce
 
-/-- **A loop head's `Reach` is a `ReachIn mskB1`** over any later sent lists: an input of the
-driver's drains (`ByOk`: none of the B2/B3 inputs, `snapStatus`, `applyConf`, `storeAck`), and no
-conf change proposed in a run without conf changes. -/
-theorem reachIn_b1 {R : AntSim.RunCfg} {dec : CCDec} {Adm : List EntryM → CCState → Prop}
-    {net₀ net : List Msg} {xnet₀ xnet : List XMsg} {n : Fin R.N} {v : AntSim.NodeView}
-    {r₁ : RState}
-    (hcc : R.md.confChanges = false) (hby : ByOk v.byE)
-    (h : AntSim.Reach R dec Adm net₀ xnet₀ n v r₁) (hn : net₀ <+: net) (hx : xnet₀ <+: xnet) :
-    AntSim.ReachIn AntSim.mskB1 R dec Adm net xnet n v r₁ := by
-  match AntSim.Reach.mono hn hx h with
-  | .stay _ hI hb => exact .stay _ hI hb
-  | .advance _ _ h1 h2 h3 h4 h5 h6 h7 => exact .advance _ _ h1 h2 h3 h4 h5 h6 h7
-  | .input _ inp _ hI hby' hc hxc hm hxm hst =>
-    refine .input _ inp _ ?_ hI hby' hc hxc hm hxm hst
-    rw [hby'] at hby
-    cases inp with
-    | proposeConf ty d =>
-      simp only [AntSim.InputStep] at hst; rw [hcc] at hst; exact absurd hst.1 (by simp)
-    | snapStatus to ok => simp [ByOk, AntSim.Input.byE] at hby
-    | applyConf k => simp only [AntSim.InputStep] at hst
-    | storeAck resp => simp [ByOk, AntSim.Input.byE] at hby
-    | _ => simp [AntSim.Input.InMask, AntSim.mskB1]
-
 /-! ## Transfer messages -/
 
 /-- **A `Ready`'s transfer message is pending at the node** (`XPendOk`): raft's `XReadyOk` (not

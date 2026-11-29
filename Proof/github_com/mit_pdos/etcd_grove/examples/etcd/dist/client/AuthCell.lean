@@ -48,10 +48,10 @@ theorem cell_grantAuD (γk : KVNames) (γc : CellNames) (P : Option GoString) (t
   · isplitl []
     · iexact Hinv
     iintro !> %σ %ids %ps %gs %d %HS Hids Ha HG
-    ihave HG : writeGrantG γk srvAuthSt0 (fun hm => iprop(⌜userOk P hm.username⌝))
+    ihave HG : writeGrantG γk (fun hm => iprop(⌜userOk P hm.username⌝))
         (irrLeaseGrant id ttl) L₀ σ $$ [HG]
     · iunfold opGrantD at HG; iexact HG
-    ihave %Hf := writeGrantG_grant_fresh γk srvAuthSt0 (fun hm => iprop(⌜userOk P hm.username⌝))
+    ihave %Hf := writeGrantG_grant_fresh γk (fun hm => iprop(⌜userOk P hm.username⌝))
       id ttl L₀ σ hrev $$ HG
     iunfold cellAuth at Ha
     icases Ha with ⟨Hp, Hg, Hd, Hdo⟩

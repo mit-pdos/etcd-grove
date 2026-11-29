@@ -121,27 +121,29 @@ theorem tCandOk_open {o : TOracle} {c : TCand} {d : WalDur} (a : w64) (hc : tCan
 
 /-! ## The read's entries are the history's -/
 
-theorem tReadEnt_sub {P : TEnt → Prop} {b : w64} {ents : List TEnt} {e : TEnt} {r : List TEnt}
-    (h : tReadEnt b ents e = some r) (hents : ∀ x ∈ ents, P x) (he : P e) : ∀ x ∈ r, P x := by
+theorem tReadEnt_sub {P : TEnt → Prop} {b : w64} {st : List TEnt × Bool} {e : TEnt} {r : List TEnt × Bool}
+    (h : tReadEnt b st e = some r) (hents : ∀ x ∈ st.1, P x) (he : P e) : ∀ x ∈ r.1, P x := by
   unfold tReadEnt at h
   split at h
   · cases h; intro x hx; cases hx
   · split at h
-    · cases h
+    · split at h
+      · cases h; exact hents
+      · cases h
     · cases h
       intro x hx
       rcases List.mem_append.1 hx with hx | hx
       · exact hents x (List.mem_of_mem_take hx)
       · rw [List.mem_singleton] at hx; subst hx; exact he
 
-theorem tReadEnts_sub {P : TEnt → Prop} (b : w64) : ∀ (es ents r : List TEnt),
-    es.foldlM (fun ents e => tReadEnt b ents e) ents = some r →
-    (∀ x ∈ ents, P x) → (∀ x ∈ es, P x) → ∀ x ∈ r, P x := by
+theorem tReadEnts_sub {P : TEnt → Prop} (b : w64) : ∀ (es : List TEnt) (st r : List TEnt × Bool),
+    es.foldlM (tReadEnt b) st = some r →
+    (∀ x ∈ st.1, P x) → (∀ x ∈ es, P x) → ∀ x ∈ r.1, P x := by
   intro es
   induction es with
-  | nil => intro ents r h hents _; simp at h; subst h; exact hents
+  | nil => intro st r h hents _; simp at h; subst h; exact hents
   | cons e es ih =>
-    intro ents r h hents hes
+    intro st r h hents hes
     simp only [List.foldlM_cons, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
     obtain ⟨r1, h1, h2⟩ := h
     exact ih r1 r h2 (tReadEnt_sub h1 hents (hes e (List.mem_cons_self ..)))
@@ -157,21 +159,21 @@ theorem tSaveSnap_ents_sub {P : TEnt → Prop} (s : TContents) (idx term : w64) 
     · intro x hx; exact hs x (List.mem_of_mem_drop hx)
     · intro x hx; cases hx
 
-theorem tFoldChkFrom_ents_sub {P : TEnt → Prop} : ∀ (L : List TOp) (s s' : TContents),
-    tFoldChkFrom s L = some s' → (∀ x ∈ s.ents, P x) →
+theorem tFoldChkFrom_ents_sub {P : TEnt → Prop} : ∀ (L : List TOp) (s s' : TContents) {d : Bool},
+    tFoldChkFrom s L d = some s' → (∀ x ∈ s.ents, P x) →
     (∀ o ∈ L, o.snap = false → ∀ x ∈ o.ents, P x) → ∀ x ∈ s'.ents, P x := by
   intro L
   induction L with
-  | nil => intro s s' h hs _; simp [tFoldChkFrom] at h; subst h; exact hs
+  | nil => intro s s' d h hs _; simp [tFoldChkFrom] at h; subst h; exact hs
   | cons o L ih =>
-    intro s s' h hs hL
+    intro s s' d h hs hL
     unfold tFoldChkFrom at h
     split at h
     · exact ih _ s' h (tSaveSnap_ents_sub s o.idx o.term hs) (fun o' ho' => hL o' (List.mem_cons_of_mem _ ho'))
     · rename_i hsn
       simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨ents, he, h⟩ := h
-      exact ih _ s' h (tReadEnts_sub s.baseIdx o.ents s.ents ents he hs
+      exact ih _ s' h (tReadEnts_sub s.baseIdx o.ents (s.ents, d) ents he hs
         (hL o (List.mem_cons_self ..) (by simpa using hsn)))
         (fun o' ho' => hL o' (List.mem_cons_of_mem _ ho'))
 

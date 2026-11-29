@@ -23,12 +23,12 @@ variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.service.Assu
 open github_com.hashicorp.raft.examples.hraftnet.service github_com.hashicorp.raft
   github_com.hashicorp.raft.proto github_com.hashicorp.raft.gprot
 
-/-- `encodeState(present, value)`: `"1"` and the value, or `"0"`. -/
+/-- `encodeState(log)`: `"L"` and the list. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.service.encodeState.spec : Prop :=
-  ∀ (present : Bool) (value : GoString),
+  ∀ (log : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.service }}
-    (App (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.service.encodeState)) (Val #present)) (Val #value))
-  {{ RET #(if present then go!"1" ++ value else go!"0"); True }}
+    (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.service.encodeState)) (Val #log))
+  {{ RET #(go!"L" ++ log); True }}
 
 end spec
 

@@ -41,10 +41,10 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
 /-- See the file header: u's check at `z/lease`, v's at `a/lease`, from the frozen floor of member `mid`. -/
 theorem foreign_refutesD (Γ : DistView) (γR : ServerRaftNames) (mid : w64) (Lset : List EntryModel) (m : Nat)
-    (γz : GName) (hs : List auth.AuthState) (r : Nat) (hadm : admStates Γ.kv srvAuthSt0 Lset = hs)
-    (hst : srvAuthAtLog Γ.kv srvAuthSt0 Lset = etcd_auth.setupSt r) (P : Option GoString) (k : GoString)
+    (γz : GName) (hs : List auth.AuthState) (r : Nat) (hadm : admStates Γ.kv Lset = hs)
+    (hst : kvAuth Γ.kv Lset = etcd_auth.setupSt r) (P : Option GoString) (k : GoString)
     (hP : (P = some go!"u" ∧ k = zK) ∨ (P = some go!"v" ∧ k = aK)) :
-    ⊢ kvInvOn (GF := GF) γR Γ.kv srvAuthSt0 -∗ authHistFrozen Γ.kv γz hs -∗ authFloorD Γ γR mid Lset m -∗
+    ⊢ kvInvOn (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗ authFloorD Γ γR mid Lset m -∗
       □ (∀ n : Nat, ⌜m ≤ n⌝ -∗
           leaseCheckD (Γ.au mid) P n
             (fun info => auth.permVerdictFrom (.on (Γ.au mid)) n info k [] .read GoInterface.nil) ={⊤}=∗

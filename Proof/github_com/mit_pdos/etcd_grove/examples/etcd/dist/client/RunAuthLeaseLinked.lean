@@ -68,7 +68,7 @@ theorem wp_reqCtxD : reqCtx.spec (GF := GF) (hG := hG) :=
     etcd_auth.metadata.wp_AppendToOutgoingContext
 
 /-- **The authLease workload's orchestrator, linked** (see the file header). -/
-theorem wp_RunAuthLease : RunAuthLease.spec (GF := GF) (hG := hG) :=
+theorem wp_RunAuthLease [HasExt reflectExt] : RunAuthLease.spec (GF := GF) (hG := hG) :=
   RunAuthLease.wp_proof wp_newClientA wp_SetUpDist wp_barriersA wp_newUserClient
     (grantPut.wp_proof context.WithTimeoutBackgroundMd.wp_proof context.wp_ErrAny WithLease.wp_proof
       etcd_dist.authd.Lease_GrantOn_dist.wp_proof etcd_dist.authd.KV_PutOn_dist.wp_proof)

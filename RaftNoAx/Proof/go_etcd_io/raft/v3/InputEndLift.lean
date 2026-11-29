@@ -764,7 +764,8 @@ theorem ie_handle_prop {c : CfgM} {id : w64} {t : NState} {m : MessageM} {ents :
     · rw [if_neg (show ¬ t.lead = 0#64 from hl0)] at hres
       obtain ⟨-, hs⟩ := hres
       rw [if_pos ⟨hpr, by rw [hlead]; exact hl0⟩, hs, toPState_sendMsgs, hlead]
-      rfl
+      simp only [propForward]
+      try rfl
   | candidate =>
     obtain ⟨scfg, sv, d, c', hres⟩ := hc (.inl hr)
     unfold CandidateStepResultC at hres
@@ -1515,12 +1516,14 @@ theorem cqEnd_of_stepEnd {c : CfgM} {id : w64} {m : MessageM} {ents : List Entry
       rw [toPState_prvals_nl _ _ (by simp [becomeFollower]), toPState_becomeFollower]
       rfl
 
-/-- **`MsgProp`** (term `0`: `RawNode.Propose`'s, or a forwarded one), as `ProposeEnd`. (antithesis
+/-- **`MsgProp`** (term `0`: `RawNode.Propose`'s, or a forwarded one; any sender: a forward keeps
+it, `ProposeEnd`'s forward arm), as `ProposeEnd`. (antithesis
 parity B1, step C3) At the step function's scope `FnScope` (`LiftScope.fn`, `LiftScopeK.fn`): a
 pre-candidate drops it. -/
 theorem proposeEnd_of_stepEnd {c : CfgM} {id : w64} {m : MessageM} {ents : List EntryM}
     {ctx : List w8} {s s' : NState} (hsc : FnScope c id s) (hty : m.Type' = MsgProp)
-    (h0 : m.Term' = W64 0) (hns : NoSnapSent (toPState s) (toPState s'))
+    (h0 : m.Term' = W64 0)
+    (hns : NoSnapSent (toPState s) (toPState s'))
     (h : StepEnd c id m ents ctx s s') :
     ProposeEnd c id (toPState s) (absMsg .propose m ents ctx) (toPState s') :=
   ie_handle_prop hsc hty hns
@@ -1530,7 +1533,8 @@ theorem proposeEnd_of_stepEnd {c : CfgM} {id : w64} {m : MessageM} {ents : List 
 /-- **`MsgProp`** as a received message (`RecvEnd`'s local arm). -/
 theorem recvEnd_of_stepEnd_prop {c : CfgM} {id : w64} {m : MessageM} {ents : List EntryM}
     {ctx : List w8} {s s' : NState} (hsc : FnScope c id s) (hty : m.Type' = MsgProp)
-    (h0 : m.Term' = W64 0) (hns : NoSnapSent (toPState s) (toPState s'))
+    (h0 : m.Term' = W64 0)
+    (hns : NoSnapSent (toPState s) (toPState s'))
     (h : StepEnd c id m ents ctx s s') :
     RecvEnd k c id (toPState s) (absMsg .propose m ents ctx) (toPState s') :=
   Or.inl ⟨h0, proposeEnd_of_stepEnd hsc hty h0 hns h⟩

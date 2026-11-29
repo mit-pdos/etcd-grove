@@ -63,27 +63,99 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 its metadata the member `id` of the cluster `cid`** (exclusive, timeless): `walFiles` without the
 synced mark (see the file header): the durable state `d`, its name durable, the generation's lock
 free, the call permission's half of the directory, what a restart reads from it `σ` (`walRead`), its
-metadata, `sized` as `walFiles`'. -/
-@[no_expose] def walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (sized : Bool := false) :
-    IProp GF :=
+metadata, `sized` as `walFiles`'.
+
+(Row 3, 2026-11-28, approved by coordinator-E on #50 with F1, `notes/axiom-review/row3-reader-packet.md`)
+The files' history is named, `Hs` (`walSrvHist d.H = Hs`), so that `bootstrap`'s restart contract passes it
+through to its post (`wal.restartOk`); and (F1) every prefix of the reader's fold (the kept records, folded
+from the start) has its commit at or below its last index (`walCommitLe Hs`, raft's `committed ≤ lastIndex`):
+without it the reader and Go's `ReadAll` part ways (the review's history `Save(hs{T1,C1}, 1..6);
+SaveSnapshot(3); Save(hs{T1,C4}, []); SaveSnapshot(4)`, `examples/axiomcx/row3reader/`: `walRead` gives no
+entries, `bootstrap` entries `[5 6]`, where `walCommitLe` fails after `Save(C4)`: commit 4, last index 3).
+(R3-31, 2026-11-29, approved by coordinator-E on #50) Until then the eager fold's `walCommitLeFrom walFresh Hs`,
+which a dangling snapshot record above the final commit satisfies on that history (`SaveSnapshot(20@2)` inserted
+before `Save(C4)` lifts the eager fold's last index to 20) while the reader and `ReadAll` still part ways:
+`/shared/tmp/r3-review/review.md` F1, Go test `TestR3EagerCommitLe`. (Lean's `walFiles` asks the eager fold and
+the reader to give the same `σ`, which makes the two conditions coincide; this text dropped that and kept the
+eager condition.) The invariant proves the reader's form of every crash prefix (`HistReadOk`).
+(Item 2, coordinator 2026-11-28) Every index of the history within raft's room (`walIdxLe (2 ^ 61 - 1) Hs`):
+a restart hands the history to the durability invariant, which keeps it (`HistReadOk`); the stop gets it
+from the invariant at `Close` (`walFilesAt`, `rnWalClosedW`), a crash from the invariant's prefix.
+
+The files do not constrain the purge position (`d.pur`, which `walFilesC_crash` takes from the old state):
+`bootstrap` reads the files from the start snapshot's record on, and nothing purges a WAL file etcd still
+needs only while `MaxWALFiles = 0` (the deployment's configuration, `srvMonitorsOff`, `InvMonitors.lean`: no
+`purgeFile` of the WAL directory runs). A purge would drop files whose records `walRead Hs` still folds. -/
+@[no_expose] def walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
+    (sized : Bool := false) : IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walRead (walSrvHist d.H) = some σ ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
-      (sized = true → walEntsSized d.H)⌝)
+    ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walIdxLe (2 ^ 61 - 1) Hs ∧
+      d.metadata = walMetaEnc id cid ∧ d.sized = true ∧ (sized = true → walEntsSized d.H)⌝)
 
-instance walFilesC_timeless (a : WalA GF) (id cid : w64) (σ : StorContents) (sized : Bool) :
-    Timeless (walFilesC (GF := GF) a id cid σ sized) := by
+instance walFilesC_timeless (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
+    (sized : Bool) : Timeless (walFilesC (GF := GF) a id cid σ Hs sized) := by
   unfold walFilesC; infer_instance
 
-/-- **A closed WAL's files are files a crash may leave** (the synced mark forgotten). -/
-theorem walFiles_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (sized : Bool) :
-    walFiles (GF := GF) a id cid σ sized ⊢ walFilesC a id cid σ sized := by
-  unfold walFiles walFilesC
+/-- **A closed WAL's files at the history `Hs`** (internal): `walFiles` with its history named, what
+`Close` leaves from the history it closed at (`walHistH_closeAU`). -/
+@[no_expose] def walFilesAt (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
+    (sized : Bool := false) : IProp GF :=
+  letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
+  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walSyncedLb a.dir i d.H.length ∗
+    WalFs.walNamed a.dir i ∗
+    WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
+    ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
+      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh Hs⌝)
+
+/-- **What a restart reads from closed files** (`walRead_readShape`). -/
+theorem walFilesAt_readShape (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (sized : Bool) :
+    walFilesAt (GF := GF) a id cid σ Hs sized ⊢ walFilesAt a id cid σ Hs sized ∗
+      ⌜walEntsWf σ ∧ ((σ.snap = none ∧ σ.base = entryID.mk (W64 0) (W64 0)) ∨
+        ∃ m, σ.snap = some (SnapshotM.mk [] m) ∧ σ.base = entryID.mk m.Term' m.Index')⌝ := by
+  unfold walFilesAt
+  iintro ⟨%inc, %d, H1, H2, H3, H4, H5, %hp⟩
+  isplitl [H1 H2 H3 H4 H5]
+  · iexists inc, d
+    iframe H1 H2 H3 H4 H5
+    ipureintro; exact hp
+  · ipureintro; exact walRead_readShape hp.2.1
+
+/-- **A closed WAL's files are files a crash may leave** (the synced mark forgotten), given the history's
+indices within raft's room (item 2) and its reader's fold's commit-le (R3-31, `walCommitLe`). -/
+theorem walFilesAt_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (sized : Bool)
+    (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hcl : walCommitLe Hs) :
+    walFilesAt (GF := GF) a id cid σ Hs sized ⊢ walFilesC a id cid σ Hs sized := by
+  unfold walFilesAt walFilesC
   iintro ⟨%i, %d, Hd, -, Hn, Hu, Hc, %hf⟩
   iexists i, d
   iframe Hd Hn Hu Hc
-  ipureintro; exact ⟨hf.1, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1⟩
+  ipureintro
+  exact ⟨hf.1, hf.2.1, hcl, hidx, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1⟩
+
+/-- **The files' history's indices are within raft's room** (item 2). -/
+theorem walFilesC_idxLe (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (sized : Bool) :
+    walFilesC (GF := GF) a id cid σ Hs sized ⊢ walFilesC a id cid σ Hs sized ∗ ⌜walIdxLe (2 ^ 61 - 1) Hs⌝ := by
+  unfold walFilesC
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf⟩
+  isplitl [Hd Hn Hu Hc]
+  · iexists i, d
+    iframe Hd Hn Hu Hc
+    ipureintro; exact hf
+  · ipureintro; exact hf.2.2.2.1
+
+/-- **The files' history's read has its commit within its last index** (`walCommitLe`, R3-31; for the
+restart's handover, `wal.restartOk_startRK`). -/
+theorem walFilesC_commitLe (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (sized : Bool) :
+    walFilesC (GF := GF) a id cid σ Hs sized ⊢ walFilesC a id cid σ Hs sized ∗ ⌜walCommitLe Hs⌝ := by
+  unfold walFilesC
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf⟩
+  isplitl [Hd Hn Hu Hc]
+  · iexists i, d
+    iframe Hd Hn Hu Hc
+    ipureintro; exact hf
+  · ipureintro; exact hf.2.2.1
 
 /-- **The WAL's files after a crash** (see the file header): the area `a` of the old generation's WAL
 names `a.W`, the new generation's `W'`; the old state `d` given back. -/
@@ -94,8 +166,9 @@ theorem walFilesC_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDu
       WalFs.walSyncedLb (W := a.W) a.dir i n ∗ WalFs.walNamed (W := a.W) a.dir i ∗
       WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ⊢
       WalFs.walDiskAtI (W := a.W) a.dir i d ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ d.H.length⌝ ∗
-        ∀ σ : StorContents, ⌜walRead ((walSrvHist d.H).take j) = some σ⌝ -∗
-          walFilesC { a with W := W' } id cid σ true := by
+        ∀ σ : StorContents, ⌜walRead ((walSrvHist d.H).take j) = some σ ∧
+            walCommitLe ((walSrvHist d.H).take j) ∧ walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j)⌝ -∗
+          walFilesC { a with W := W' } id cid σ ((walSrvHist d.H).take j) true := by
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro ⟨Hcs, Hd, #Hs, #Hn, Hu, Hc⟩
   icases WalFs.walDiskAt_crash_keepS a.W W' a.dir i d n $$ Hcs Hd Hs Hn with
@@ -105,14 +178,12 @@ theorem walFilesC_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDu
   iexists j
   isplitr
   · ipureintro; exact ⟨hj1, hj2⟩
-  iintro %σ %hr
+  iintro %σ ⟨%hr, %hcl, %hidx⟩
   unfold walFilesC
   iexists 0, { d with H := d.H.take j, cut := k, unl := min d.unl (d.H.take j).length, pur := min d.pur (d.H.take j).length }
   iframe Hd' Hn' Hu Hc
   ipureintro
-  refine ⟨?_, hmd, hsz, fun _ => walEntsSized_take hes j⟩
-  show walRead (walSrvHist (d.H.take j)) = some σ
-  rw [walSrvHist_take_eq]; exact hr
+  refine ⟨walSrvHist_take_eq d.H j, hr, hcl, hidx, hmd, hsz, fun _ => walEntsSized_take hes j⟩
 
 end defs
 

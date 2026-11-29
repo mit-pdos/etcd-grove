@@ -1,13 +1,11 @@
 /-
-Lean-first (no Rocq counterpart). #33 parity B1, specs first (`notes/antithesis-parity-design.md` §3;
-the vocabulary is `HarnessRun.lean`'s).
-`(*Cluster).handle(n, inp)`: the input's client call and its drain (`step`, `propose`,
-`readIndex`, `transferLeader`, `campaign`, `unreachable`; the B2/B3 kinds are not delivered,
-`inputOk`), from and back to between inputs.
+Lean-first (no Rocq counterpart). #33 parity B2 (`notes/antithesis-parity-design.md` §3.5, §4; the
+vocabulary is `HarnessDur.lean`'s): the spec of `(*Cluster).handle(n, inp)`, `Cluster.handle.specB2`.
+(Until 2026-11-28 it was in `SpecsB2.lean`, beside B1's spec of this file, removed with B1's proofs.)
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessDur
 
 @[expose] public section
 
@@ -30,15 +28,16 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- See the file header. -/
-abbrev Cluster.handle.spec : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNames) (n : Loc) (j : Fin γ.R.N)
+/-- **`(*Cluster).handle(n, inp)` under B2**: B1's kinds, and `inFlush` (`flush`), `inWork` (`work`),
+`inKill` (dead now, or a fuse of 1 to 6 reports). -/
+abbrev Cluster.handle.specB2 : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N)
     (v : AntSim.NodeView) (inp : H.input) (q : Qp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antCluster c γ ∗ nodeRO c γ n j ∗ nodeOwn c γ j n v .idle ∗ inputOk γ j inp ∗ netAdder c γ q ∗ threadTok ∗
-      ⌜DrainB1 γ.scope γ.mode⌝ }}
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ nodeOwnB2HD c γ j n v .idle none false ∗ inputOkB2 γ j inp ∗ nodeExitB2 c γ q ∗ threadTok ∗
+      ⌜DrainB2 γ.scope γ.mode⌝ }}
     (App (App (Val (c @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster.ty @!! go!"handle")) (Val #n)) (Val #inp))
-  {{ (v' : AntSim.NodeView), RET #(); nodeOwn c γ j n v' .idle ∗ netAdder c γ q ∗ threadTok }}
+  {{ (v' : AntSim.NodeView), RET #(); nodeOwnB2 c γ j n v' .idle ∗ nodeExitB2 c γ q ∗ threadTok }}
 
 end spec
 

@@ -253,7 +253,7 @@ model: `kv.Put(context.TODO(), ...)` returns `putResult` (`putResult_of_km`), a 
 that needs no previous key-value by `kv.Put.spec` with the adapter's write update (fired at most
 once: `isKv api γ.kv false`), any other by the premise `kmPutRestTodo`; `errors.As` can take
 `*rpctypes.EtcdError` (`hAs`, `todo_ctx`). -/
-theorem isEtcdPutKVTodo_of_km (api : Loc) (γ : KMNames) [KMWritable γ] (pfx : GoString)
+theorem isEtcdPutKVTodo_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames) [KMWritable γ] (pfx : GoString)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗
         kmInv γ ∗ kmPutRestTodo api γ pfx ⊢
@@ -308,7 +308,7 @@ by `kv.Delete.spec` with the adapter's write update (fired at most once: `isKv a
 given that etcd has reached revision `1` (`kmReachedAt γ (W64 1)`: a delete that deletes nothing
 answers the state's revision, which the contract has positive; etcd's store starts at revision
 `1`) and that `errors.As` can take `*rpctypes.EtcdError` (`hAs`). -/
-theorem isEtcdDeleteKVTodo_of_km (api : Loc) (γ : KMNames) [KMWritable γ] (pfx : GoString)
+theorem isEtcdDeleteKVTodo_of_km [HasExt reflectExt] (api : Loc) (γ : KMNames) [KMWritable γ] (pfx : GoString)
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isKv api γ.kv false ∗
         kmInv γ ∗ kmReachedAt γ (W64 1) ⊢
@@ -316,7 +316,7 @@ theorem isEtcdDeleteKVTodo_of_km (api : Loc) (γ : KMNames) [KMWritable γ] (pfx
   iintro ⟨#Pc, #Hkv, #Hinv, #H1⟩
   unfold isEtcdDeleteKVTodo
   iintro !> %key %sl %gs %lo %Φ !> ⟨Hlt, #Hopts, #Hlo, %Hp⟩ HΦ
-  obtain ⟨hpan, hu, hz, ht, hsz⟩ := Hp
+  obtain ⟨hpan, hu, -, ht, hsz⟩ := Hp
   imod (todo_ctx (GF := GF) hAs) with ⟨%cd, #Hctx, #Hce⟩
   imod km_reached_lb γ lo $$ Hlo with ⟨%l0, #Hl0, %Hll⟩
   -- the longer of the floor and the first revision's changes
@@ -339,7 +339,7 @@ theorem isEtcdDeleteKVTodo_of_km (api : Loc) (γ : KMNames) [KMWritable γ] (pfx
   · (try iframe Hlt)
     iframe #
     isplitl []
-    · ipureintro; exact ⟨hpan, ht, by simpa [deleteWireOf, txn.deleteOpOf] using hz⟩
+    · ipureintro; exact ⟨hpan, ht⟩
     isplitl [Hau]
     · iexact Hau
     ipureintro; exact hsz

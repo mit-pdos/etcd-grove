@@ -94,12 +94,14 @@ theorem walRead_snoc_snap (I : WalHist) (m : SnapshotMetadataM) (al : Bool) :
     have hF : [WalOpG.snap m al].filter (walKeep (uint.nat (walLastHS I).Commit')) =
         [WalOpG.snap m al] := by simp [List.filter_cons, walKeep, hk]
     rw [hF]
-    cases walFoldChkFrom walFresh (I.filter (walKeep (uint.nat (walLastHS I).Commit'))) <;> rfl
+    rw [walFoldChkFrom_eq_D _ walFresh false]
+    cases walFoldChkD walFresh (I.filter (walKeep (uint.nat (walLastHS I).Commit'))) false <;> rfl
   · next hk =>
     have hF : [WalOpG.snap m al].filter (walKeep (uint.nat (walLastHS I).Commit')) = [] := by
       simp [List.filter_cons, walKeep, hk]
     rw [hF]
-    cases walFoldChkFrom walFresh (I.filter (walKeep (uint.nat (walLastHS I).Commit'))) <;> rfl
+    rw [walFoldChkFrom_eq_D _ walFresh false]
+    cases walFoldChkD walFresh (I.filter (walKeep (uint.nat (walLastHS I).Commit'))) false <;> rfl
 
 /-- **`walCommitLe` across a snapshot record** (any index), given the read before it succeeds. -/
 theorem walCommitLe_snoc_snap {I : WalHist} (m : SnapshotMetadataM) (al : Bool) (hcl : walCommitLe I)
@@ -121,7 +123,7 @@ theorem walCommitLe_snoc_snap {I : WalHist} (m : SnapshotMetadataM) (al : Bool) 
     by_cases hn : n ≤ L.length
     · rw [List.take_append_of_le_length hn] at hτ
       exact hcl n τ' hτ
-    · rw [List.take_of_length_le (by simp; omega), walFoldChkFrom_append, hr, Option.bind_some] at hτ
+    · rw [List.take_of_length_le (by simp; omega), walFoldChkFrom_append, (walFoldChkD_of_from hr).choose_spec, Option.bind_some] at hτ
       simp only [walFoldChkFrom, Option.some.injEq] at hτ
       subst hτ
       exact walSaveSnap_commitLeP m hlast
@@ -186,12 +188,72 @@ theorem walKeep_save (c : Nat) (hs : HardStateM) (es : List EntryM) :
     [WalOpG.save hs es].filter (walKeep c) = [WalOpG.save hs es] := by
   simp [List.filter_cons, walKeep]
 
-/-- **A `Save` appended: the read at `c`** is the read before it, then the `Save`'s step. -/
-theorem walReadAt_snoc_save (I : WalHist) (c : Nat) (hs : HardStateM) (es : List EntryM) :
-    walReadAt (I ++ [WalOpG.save hs es]) c =
-      (walReadAt I c).bind (fun τ => walFoldChkFrom τ [WalOpG.save hs es]) := by
-  unfold walReadAt
+/-- `readEnt` is monotone in the flag `discarded`: the step that succeeds with the flag off
+succeeds with it on, with the same entries. -/
+theorem readEnt_mono {b : Nat} {ents : List EntryM} {e : EntryM} {d₁ d₂ : Bool} (hd : d₁ → d₂)
+    {x : List EntryM × Bool} (h : readEnt b (ents, d₁) e = some x) :
+    ∃ d', readEnt b (ents, d₂) e = some (x.1, d') ∧ (x.2 → d') := by
+  unfold readEnt at h ⊢
+  by_cases h1 : uint.nat e.Index' ≤ b
+  · simp only [h1, ↓reduceIte, Option.some.injEq] at h ⊢; subst h; exact ⟨false, rfl, id⟩
+  · by_cases h2 : uint.nat e.Index' - b - 1 ≤ ents.length
+    · simp only [h1, h2, ↓reduceIte, Option.some.injEq] at h ⊢; subst h; exact ⟨d₂, rfl, hd⟩
+    · cases d₁
+      · simp [h1, h2] at h
+      · simp only [h1, h2, hd rfl, ↓reduceIte, Option.some.injEq] at h ⊢; subst h; exact ⟨true, rfl, id⟩
+
+theorem readEnts_mono : ∀ (es : List EntryM) {b : Nat} {ents : List EntryM} {d₁ d₂ : Bool} (_ : d₁ → d₂)
+    {x : List EntryM × Bool}, es.foldlM (readEnt b) (ents, d₁) = some x →
+      ∃ d', es.foldlM (readEnt b) (ents, d₂) = some (x.1, d') ∧ (x.2 → d') := by
+  intro es
+  induction es with
+  | nil =>
+    intro b ents d₁ d₂ hd x h
+    obtain rfl : (ents, d₁) = x := Option.some.inj h
+    exact ⟨d₂, rfl, hd⟩
+  | cons e es ih =>
+    intro b ents d₁ d₂ hd x h
+    simp only [List.foldlM_cons] at h ⊢
+    obtain ⟨⟨y1, y2⟩, hy, hrest⟩ := Option.bind_eq_some_iff.1 h
+    obtain ⟨d', hy', hd'⟩ := readEnt_mono hd hy
+    rw [hy']
+    exact ih hd' hrest
+
+theorem walSnapDisc_mono {σ : StorContents} {m : SnapshotMetadataM} {d₁ d₂ : Bool} (hd : d₁ → d₂) :
+    walSnapDisc σ d₁ m → walSnapDisc σ d₂ m := by
+  cases d₁ <;> cases d₂ <;> simp_all [walSnapDisc]
+
+/-- The fold is monotone in the flag: a fold that succeeds from the flag off succeeds from it on,
+with the same contents. -/
+theorem walFoldChkFrom_mono : ∀ (H : WalHist) (τ : StorContents) {d₁ d₂ : Bool} (_ : d₁ → d₂)
+    {σ : StorContents}, walFoldChkFrom τ H d₁ = some σ → walFoldChkFrom τ H d₂ = some σ := by
+  intro H
+  induction H with
+  | nil => intro τ d₁ d₂ _ σ h; simpa [walFoldChkFrom] using h
+  | cons o H ih =>
+    intro τ d₁ d₂ hd σ h
+    cases o with
+    | snap m al =>
+      simp only [walFoldChkFrom] at h ⊢
+      exact ih _ (walSnapDisc_mono hd) h
+    | save hs es =>
+      simp only [walFoldChkFrom] at h ⊢
+      obtain ⟨⟨y1, y2⟩, hy, hrest⟩ := Option.bind_eq_some_iff.1 h
+      obtain ⟨d', hy', hd'⟩ := readEnts_mono es hd hy
+      rw [hy']
+      exact ih _ hd' hrest
+
+/-- **A `Save` appended: the read at `c`**: the read before it, then the `Save`'s step (from the
+flag off; the read's own final flag only widens what the step accepts, `walFoldChkFrom_mono`). -/
+theorem walReadAt_snoc_save {I : WalHist} {c : Nat} {hs : HardStateM} {es : List EntryM}
+    {τ σ : StorContents} (h1 : walReadAt I c = some τ)
+    (h2 : walFoldChkFrom τ [WalOpG.save hs es] = some σ) :
+    walReadAt (I ++ [WalOpG.save hs es]) c = some σ := by
+  unfold walReadAt at h1 ⊢
   rw [List.filter_append, walKeep_save, walFoldChkFrom_append]
+  obtain ⟨d, hd⟩ := walFoldChkD_of_from h1
+  rw [hd, Option.bind_some]
+  exact walFoldChkFrom_mono _ _ (fun h => absurd h (by decide)) h2
 
 /-- **A snapshot record appended: the read at `c`**, by whether `c` keeps it. -/
 theorem walReadAt_snoc_snap (I : WalHist) (c : Nat) (m : SnapshotMetadataM) (al : Bool) :
@@ -204,12 +266,14 @@ theorem walReadAt_snoc_snap (I : WalHist) (c : Nat) (m : SnapshotMetadataM) (al 
     have hF : [WalOpG.snap m al].filter (walKeep c) = [WalOpG.snap m al] := by
       simp [List.filter_cons, walKeep, hk]
     rw [hF]
-    cases walFoldChkFrom walFresh (I.filter (walKeep c)) <;> rfl
+    rw [walFoldChkFrom_eq_D _ walFresh false]
+    cases walFoldChkD walFresh (I.filter (walKeep c)) false <;> rfl
   · next hk =>
     have hF : [WalOpG.snap m al].filter (walKeep c) = [] := by
       simp [List.filter_cons, walKeep, hk]
     rw [hF]
-    cases walFoldChkFrom walFresh (I.filter (walKeep c)) <;> rfl
+    rw [walFoldChkFrom_eq_D _ walFresh false]
+    cases walFoldChkD walFresh (I.filter (walKeep c)) false <;> rfl
 
 /-- `walCommitLeAt` across a `Save` whose read has its commit within its last index. -/
 theorem walCommitLeAt_snoc_save {I : WalHist} {c : Nat} {hs : HardStateM} {es : List EntryM}
@@ -309,6 +373,26 @@ theorem walKeep_all_exists (c0 : Nat) : ∀ (Hs : WalHist), ∃ c, c0 ≤ c ∧ 
       · simp only [walKeep, decide_eq_true_eq]; omega
       · exact walKeep_mono (by omega) o' (hall o' ho')
 
+/-- (Row 3, 2026-11-29) **Without a dangling snapshot record, the reads at every commit from the last saved
+one on are the read at it** (`HistReads` from `walRead` and `walCommitLe`): every record is kept at the last
+saved commit `c0` (`walNoDangling`), so at every `c ≥ c0` too, and the filter at `c` is the filter at `c0`. -/
+theorem histReads_of_noDangling {σ : StorContents} {Hs : WalHist} (hrd : walRead Hs = some σ)
+    (hcl : walCommitLe Hs) (hnd : walNoDangling Hs) : HistReads σ Hs := by
+  intro c hc
+  have hf : Hs.filter (walKeep c) = Hs.filter (walKeep (uint.nat (walLastHS Hs).Commit')) := by
+    apply List.filter_congr
+    intro o ho
+    cases o with
+    | save _ _ => rfl
+    | snap m al =>
+      have := hnd m al ho
+      simp only [walKeep, decide_eq_true_eq]
+      have h1 : uint.nat m.Index' ≤ c := by omega
+      simp [h1, this]
+  refine ⟨?_, ?_⟩
+  · unfold walReadAt; rw [hf]; exact hrd
+  · unfold walCommitLeAt; rw [hf]; exact hcl
+
 /-- **With nothing pending, the reads give the eager fold** (at a commit keeping every record). -/
 theorem histReadsK_fold {v : WalView} {σ : StorContents} {Hs : WalHist} (h : HistReadsK v σ Hs)
     (hp : v.pend = none) : walFoldChkFrom walFresh Hs = some σ := by
@@ -339,7 +423,7 @@ theorem histReads_of_fold {Hs : WalHist} {σ : StorContents} (hf : walFoldChkFro
   intro n τ' hn
   obtain ⟨m, hm⟩ := filter_take_exists (walKeep c) Hs n
   rw [hm] at hn
-  obtain ⟨τm, hτm, hrest⟩ := walFoldChkFrom_prefix m hf
+  obtain ⟨τm, hτm, _, hrest⟩ := walFoldChkFrom_prefix m hf
   have hle : τm.b ≤ c := Nat.le_trans (walFoldChkFrom_b_ge hrest) hbc
   rw [walFoldChkFrom_filter_keep hτm hle] at hn
   simp only [Option.some.injEq] at hn; subst hn
@@ -482,10 +566,9 @@ theorem histReads_save {v v' : WalView} {σ : StorContents} {Hs : WalHist} {hs :
       rw [if_pos (by omega)]
   obtain ⟨h1, h2⟩ := h c (by rw [walLastHS_snoc_saveP] at hc'; omega)
   have hr : walReadAt (Hs ++ [WalOpG.save hs es]) c = some (walSave (recsOf v σ) hs es) := by
-    rw [walReadAt_snoc_save, h1, hrec, Option.bind_some]
     have := walFoldChkFrom_snoc_save (τ := recsOf v σ) (H := []) (h := hs) rfl hok
     rw [List.nil_append] at this
-    exact this
+    exact walReadAt_snoc_save (by rw [h1, hrec]) this
   refine ⟨?_, walCommitLeAt_snoc_save h2 hr hcl⟩
   rw [hr]; unfold recsAt; rw [hpn']
 
@@ -668,22 +751,22 @@ theorem histOk_enter {Hs : WalHist} {n : Nat} {v v' : WalView} {γb : Iris.GName
 
 /-- **The history's facts at an allocation** (a restart's read, `rnRestartWal`; a first start's empty
 history, `histOk_fresh`): the synced mark at the history's end, whose only crash prefix is the whole
-history, read as `σ` (`HistReads` at its last commit). -/
-theorem histOk_restart {Hs : WalHist} {σ : StorContents} {v : WalView} (hr : HistReads σ Hs)
-    (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hok : ImgOk v.S v.l σ) :
+history, read as `σ` (`walRead`, with `walCommitLe`: row 3, 2026-11-29, until then `HistReads`, of which
+only its last commit's case was used). -/
+theorem histOk_restart {Hs : WalHist} {σ : StorContents} {v : WalView} (hrd : walRead Hs = some σ)
+    (hcl : walCommitLe Hs) (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hok : ImgOk v.S v.l σ) :
     HistOkK (v, none) Hs Hs.length := by
-  obtain ⟨hrd, hcl⟩ := hr _ (Nat.le_refl _)
   unfold HistOkK PosOkK HistReadOk
   refine ⟨Nat.le_refl _, fun _ _ _ hp => by simp at hp, ?_, ⟨hidx, ?_⟩, ?_⟩
   · intro j hnj hj
     have hj' : j = Hs.length := by omega
     subst hj'
-    refine ⟨σ, by rw [List.take_length, walRead_eq_at]; exact hrd, ?_⟩
+    refine ⟨σ, by rw [List.take_length]; exact hrd, ?_⟩
     simp only [crashOk]; exact hok
   · intro j hnj hj
     have hj' : j = Hs.length := by omega
     subst hj'
-    rw [List.take_length, walCommitLe_eq_at]; exact hcl
+    rw [List.take_length]; exact hcl
   · intro j hnj hj
     have hj' : j = Hs.length := by omega
     subst hj'
@@ -691,7 +774,8 @@ theorem histOk_restart {Hs : WalHist} {σ : StorContents} {v : WalView} (hr : Hi
 
 /-- **A first start's history** (`wal.Create`'s: empty). -/
 theorem histOk_fresh {v : WalView} (hok : ImgOk v.S v.l walFresh) : HistOkK (v, none) [] 0 :=
-  histOk_restart (Hs := []) histReads_fresh
+  histOk_restart (Hs := []) (by rw [walRead_eq_at]; exact (histReads_fresh _ (Nat.le_refl _)).1)
+    (by rw [walCommitLe_eq_at]; exact (histReads_fresh _ (Nat.le_refl _)).2)
     (by unfold walIdxLe; exact ⟨fun _ _ _ h => by simp at h, fun _ _ h => by simp at h⟩) hok
 
 /-- (P5, 2026-11-25) **A commit-only batch keeps the crash images it does not sync** (`rnDurK_enter.law`'s
@@ -726,13 +810,13 @@ theorem imgOk_commitOnly {S : RaftState} {p h : HardStateM} {l l' : List LogEntr
 
 /-- The fold keeps a snapshot from the base `σ0` or from `X`, over operations of `X`. -/
 theorem walFold_snapFrom (σ0 : StorContents) (X : WalHist) :
-    ∀ (H : WalHist) (τ σ : StorContents), (∀ o ∈ H, o ∈ X) → SnapFrom σ0 X τ →
-      walFoldChkFrom τ H = some σ → SnapFrom σ0 X σ := by
+    ∀ (H : WalHist) (τ σ : StorContents) {d : Bool}, (∀ o ∈ H, o ∈ X) → SnapFrom σ0 X τ →
+      walFoldChkFrom τ H d = some σ → SnapFrom σ0 X σ := by
   intro H
   induction H with
-  | nil => intro τ σ _ hτ h; simp only [walFoldChkFrom, Option.some.injEq] at h; subst h; exact hτ
+  | nil => intro τ σ d _ hτ h; simp only [walFoldChkFrom, Option.some.injEq] at h; subst h; exact hτ
   | cons o H ih =>
-    intro τ σ hA hτ h
+    intro τ σ d hA hτ h
     have hA' : ∀ o' ∈ H, o' ∈ X := fun o' ho' => hA o' (List.mem_cons_of_mem _ ho')
     cases o with
     | snap m al =>
@@ -766,7 +850,7 @@ theorem walRead_ext_snapFrom {σ0 τ : StorContents} {H0 X : WalHist} (hr : Hist
   obtain ⟨h0, -⟩ := hr _ hc
   unfold walReadAt at h0
   unfold walRead at h
-  rw [List.filter_append, walFoldChkFrom_append, h0, Option.bind_some] at h
+  rw [List.filter_append, walFoldChkFrom_append, (walFoldChkD_of_from h0).choose_spec, Option.bind_some] at h
   exact walFold_snapFrom σ0 X _ σ0 τ (fun o ho => (List.mem_filter.1 ho).1) (Or.inl ⟨rfl, rfl⟩) h
 
 /-- **Every read past the base has its snapshot from the base or from a record after it.** -/

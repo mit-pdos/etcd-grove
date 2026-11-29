@@ -29,7 +29,7 @@ open Robustness
 
 theorem raft_tracecheck_robust.premisesSat : premise_sat% raft_tracecheck_robust.spec := by
   intros
-  exact ⟨freshState ((∅ : IdIssueState), ()), ⟨((), ()), ∅⟩,
+  exact ⟨freshState ((∅ : IdIssueState), ((), ())), ⟨((), ((), ())), ∅⟩,
     (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 end EtcdGrove

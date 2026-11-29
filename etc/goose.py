@@ -9,7 +9,7 @@ usage: etc/goose.py [--check] [--project NAME]... [--src NAME=DIR]... [--perenni
                produces from the pinned Go source.  Also exit 1 if the examples'
                go.mod files replace etcd or raft by another revision than the
                projects' pins (GO_MOD_PINS; without --check, only a warning).
-  --project    only this project (raft, bbolt, etcd, kvreconf, durable, prophkv, bboltfs, crashlog, walfs, durablekv, putget, putget-dist, putgetk-dist, putgetc, putget3, putgetN, leaseN, txnlinfaultsN, restartN, authN, authlease, auth3, etcd-wal,
+  --project    only this project (raft, bbolt, etcd, kvreconf, durable, prophkv, specreq-reflect, bboltfs, crashlog, walfs, durablekv, putget, putget-dist, putgetk-dist, putgetc, putget3, putgetN, leaseN, txnlinfaultsN, restartN, authN, authlease, auth3, etcd-wal,
                linkvtxn, porcupine, bridge, lintest, raft-witness, kvwitness, raft-noax, kvraft, raft-tla, tracecheck, antithesis, k8s-apiserver,
                k8s-daemonset, k8s-compactor, k8s-all, k8s-dist, etcd-all, k8s-authz, k8s-authz-driver, bbolt-bank, bbolttest or remote; repeatable; default: all).
   --src        translate project NAME from the local checkout DIR instead of
@@ -80,11 +80,14 @@ GO_TOOLCHAIN = "go1.27.3"
 BUILD_TAGS = ["netgo"]
 
 # Project raft's pin (projects raft and raft-tla translate two builds of it).
-RAFT_REV = "d2c16c558247d0a07b96986fc348a003dad80f6e"
+RAFT_REV = "fab00c062c52d63cfd8ef1caf920136db6c14b19"
 
 # The part RaftNoAx (raft without hand-written axioms, notes/raft-noax-part.md): project raft-noax's
-# pin (the fork's branch raft37-goose-lean-noax-wire-core, notes/raft-noax.md).
-RAFT_NOAX_REV = "e98d795867e6d626df1cc4e71faa00c1c1f42764"
+# pin (the fork's branch raft37-goose-lean-noax-wire-core, notes/raft-noax.md, plus, 2026-11-29, #63,
+# the upstream raft fix for campaigning in a stale configuration after losing the commit index,
+# cherry-picked as on project raft's branch: branch raft37-goose-lean-noax-wire-core-stalecc,
+# 8f8a8e6f3 on e98d79586).
+RAFT_NOAX_REV = "8f8a8e6f3b82cab08c033256389fef2a38ddd95e"
 
 
 @dataclass
@@ -190,7 +193,11 @@ PROJECTS = [
         # branch raft37-goose-lean-a2, 565c2bd on a1; and (2026-11-10, premise fixes 2) a fourth,
         # `ConfState.Equivalent` comparing the configurations, not the messages (`proto.Equal`
         # compared unknown fields: nonissues/raft-confstate-unknown-fields-panic.md), d2c16c5 on
-        # a2. (The raft proof was ported to it in a parallel tree, the module root Raft37,
+        # a2; and (2026-11-29, #63) a fifth, the upstream raft fix for campaigning in a stale
+        # configuration after losing the commit index (its test and fix cherry-picked from
+        # upstream: `hasUnappliedConfChanges` scans to the end of the log): branch
+        # raft37-goose-lean-a2-stalecc, fab00c062 on d2c16c5.
+        # (The raft proof was ported to it in a parallel tree, the module root Raft37,
         # stages R0-R5 of notes/raft-retarget-plan.md; stage R6 made it the raft tree, 2026-10-16.)
         # Modules Code.go_etcd_io.raft.v3*, GeneratedProof.go_etcd_io.raft.v3*.
         repo="https://github.com/upamanyus/etcd",
@@ -249,7 +256,15 @@ PROJECTS = [
         # unless it is that whole image (the etcd fork's 19e0771; issues/bbolt-init-not-crash-safe.md).
         # Then (P13b) 2f6fcff (branch `goose-lean-open-sync-early`): `Open`'s `fdatasync` (c5a6065) runs before
         # the file is mapped, right after `init` or `getPageSize`, so the file is whole and synced at one point.
-        rev="2f6fcfff7e4bdafc900114428d7657bacbfa41b4",
+        # Then (W5) 1710e5c (branch `goose-lean-close-sync`): `DB.Close` `fdatasync`s a writable, syncing
+        # database before `close` unmaps and closes it (a commit failed at `maxBytes` can leave unsynced pages).
+        # Then (W6) 2c660ee (branch `goose-lean-needsinit-valid`): `needsInit` keeps a file a valid meta of
+        # which names pages in it with their flags (`validMetaOverPages`); a #567 file
+        # (data pages lost) still re-initializes.
+        # Then (T1b / C★, 2026-11-28) c7bf5a9 (branch `goose-lean-poison-meta`): a writable, syncing `Open`
+        # whose file has exactly one valid meta poisons the other (its checksum set to `^sum`, written
+        # before Open's early `fdatasync`), so that a crash can never revive a stale meta slot.
+        rev="c7bf5a98691519fc5860c1e46ca9473ecc1763b5",
         lean_roots=["go.etcd.io/bbolt=", "golang.org/x/sys=", "syscall=", "hash/fnv=",
                     "encoding/hex=", "os=", "io/fs="],
         packages=[
@@ -468,7 +483,7 @@ PROJECTS = [
         # and keepfix's (251a430ce..b1512efdd) cherry-picked onto it.
         # Rebased onto lean's 18ab647b0 (keepfix (c) integration, 2026-11-28, agreed on #50): be2e2542f,
         # branch `goose-lean-crashsync2/2026-11-28`: 780d689f6's commits on 18ab647b0 (permsort).
-        rev="be2e2542fe8916ac89c33b9fff051d70ee9de390",
+        rev="fff4e9f0605621bf4e02c53e2c9ae66107c46ace",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
@@ -949,6 +964,22 @@ PROJECTS = [
         lean_roots=["github.com/mit-pdos/etcd-grove="],
         packages=["."],
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "goose", "prophkv")],
+    ),
+    Project(
+        name="specreq-reflect",
+        # The reflection requirement snippets (`examples/specreq/reflect`, its doc.go): every way
+        # the verified code uses `reflect`, minimized, for a reflection semantics to be proved
+        # against. Translated so that the semantics' proofs have the snippets' Goose terms; no
+        # spec or proof yet, and nothing imports the translation. `reflect` is Perennial's
+        # names-only translation, so each reflect call is a `FuncResolve`/`MethodResolve` by
+        # name. A package of the examples' Go module (examples/go.mod); its `net/http` is the
+        # main tree's (`Code/net/http.lean`).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "specreq", "reflect"),
+        lean_roots=["github.com/mit-pdos/etcd-grove=", "net/http="],
+        packages=["."],
+        owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "specreq", "reflect")],
     ),
     Project(
         name="bboltfs",

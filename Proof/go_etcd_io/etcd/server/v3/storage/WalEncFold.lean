@@ -66,16 +66,17 @@ inductive ReadAllErr where
   /-- `ErrSnapshotNotFound` (:640-643, :665-669): no record of the start snapshot. -/
   | snapshotNotFound
 
-/-- The loop's variables: `metadata` (`none` while nil), `state`, `ents`, `match`. (`w.enti` and
-`w.snapi` are only written.) -/
+/-- The loop's variables: `metadata` (`none` while nil), `state`, `ents`, `match`, `discarded`.
+(`w.enti` and `w.snapi` are only written.) -/
 structure RAState where
   md : Option (List w8)
   hs : HardStateM
   ents : List EntryM
   matched : Bool
+  disc : Bool
 
 /-- The variables before the loop (:506, :517). -/
-def raInit : RAState := ⟨none, hsZero, [], false⟩
+def raInit : RAState := ⟨none, hsZero, [], false, false⟩
 
 /-- **One iteration of the loop** on a record `(type, data)` with the start snapshot `s = (index,
 term)` (`w.start`). An entry (:524-542): `readEnt` is exactly the code (an index at or below the
@@ -90,9 +91,9 @@ def raStep (U : WalUnmarshal) (s : w64 × w64) (st : RAState) (r : w64 × List w
     match U.decEntry r.2 with
     | none => .error .panic
     | some e =>
-      match readEnt (uint.nat s.1) st.ents e with
+      match readEnt (uint.nat s.1) (st.ents, st.disc) e with
       | none => .error .sliceOutOfRange
-      | some ents => .ok { st with ents := ents }
+      | some r => .ok { st with ents := r.1, disc := r.2 }
   else if r.1 = stateType then
     match U.decState r.2 with
     | none => .error .panic
@@ -109,7 +110,8 @@ def raStep (U : WalUnmarshal) (s : w64 × w64) (st : RAState) (r : w64 × List w
       if p.1 = s.1 then
         if p.2 = s.2 then
           .ok { st with matched := true,
-                        ents := if uint.nat st.hs.Commit' < uint.nat p.1 then [] else st.ents }
+                        ents := if uint.nat st.hs.Commit' < uint.nat p.1 then [] else st.ents,
+                        disc := if uint.nat st.hs.Commit' < uint.nat p.1 then true else st.disc }
         else .error .snapshotMismatch
       else .ok st
   else .error .unexpectedType
@@ -143,14 +145,15 @@ def snapAt (i : w64) : WalOp → Bool
 /-- **The loop over one operation's records** (`opDs`), as one step (`raStep_opDs`). -/
 def goOp (s : w64 × w64) (st : RAState) : WalOp → Except ReadAllErr RAState
   | .save h es =>
-    match es.foldlM (fun ents e => readEnt (uint.nat s.1) ents e) st.ents with
+    match es.foldlM (readEnt (uint.nat s.1)) (st.ents, st.disc) with
     | none => .error .sliceOutOfRange
-    | some ents => .ok { st with ents := ents, hs := phsNext st.hs h }
+    | some r => .ok { st with ents := r.1, disc := r.2, hs := phsNext st.hs h }
   | .snap m _ =>
     if m.Index' = s.1 then
       if m.Term' = s.2 then
         .ok { st with matched := true,
-                      ents := if uint.nat st.hs.Commit' < uint.nat m.Index' then [] else st.ents }
+                      ents := if uint.nat st.hs.Commit' < uint.nat m.Index' then [] else st.ents,
+                      disc := if uint.nat st.hs.Commit' < uint.nat m.Index' then true else st.disc }
       else .error .snapshotMismatch
     else .ok st
 
@@ -166,9 +169,9 @@ theorem hsEmptyP_eq {h : HardStateM} (he : hsEmptyP h) : h = hsZero := by
 theorem raStep_entries (U : WalUnmarshal) (M : WalMarshal) (hU : U.Ok M) (s : w64 × w64) :
     ∀ (es : List EntryM) (st : RAState),
     (es.map (fun e => (entryType, M.encEntry e))).foldlM (raStep U s) st =
-      match es.foldlM (fun ents e => readEnt (uint.nat s.1) ents e) st.ents with
+      match es.foldlM (readEnt (uint.nat s.1)) (st.ents, st.disc) with
       | none => .error .sliceOutOfRange
-      | some ents => .ok { st with ents := ents } := by
+      | some r => .ok { st with ents := r.1, disc := r.2 } := by
   intro es
   induction es with
   | nil => intro st; rfl
@@ -176,15 +179,16 @@ theorem raStep_entries (U : WalUnmarshal) (M : WalMarshal) (hU : U.Ok M) (s : w6
     intro st
     simp only [List.map_cons, List.foldlM_cons]
     have : raStep U s st (entryType, M.encEntry e) =
-        match readEnt (uint.nat s.1) st.ents e with
+        match readEnt (uint.nat s.1) (st.ents, st.disc) e with
         | none => .error .sliceOutOfRange
-        | some ents => .ok { st with ents := ents } := by
+        | some r => .ok { st with ents := r.1, disc := r.2 } := by
       simp [raStep, hU.entry]
     rw [this]
-    cases readEnt (uint.nat s.1) st.ents e with
+    cases readEnt (uint.nat s.1) (st.ents, st.disc) e with
     | none => rfl
-    | some ents =>
-      show (es.map _).foldlM (raStep U s) { st with ents := ents } = _
+    | some r =>
+      obtain ⟨ents, d⟩ := r
+      show (es.map _).foldlM (raStep U s) { st with ents := ents, disc := d } = _
       rw [ih]
       simp only [Option.bind_eq_bind, Option.bind_some]
 
@@ -195,9 +199,9 @@ theorem raStep_opDs (U : WalUnmarshal) (M : WalMarshal) (hU : U.Ok M) (s : w64 �
   cases o with
   | save h es =>
     simp only [opDs, List.foldlM_append, raStep_entries U M hU, goOp]
-    cases es.foldlM (fun ents e => readEnt (uint.nat s.1) ents e) st.ents with
+    cases es.foldlM (readEnt (uint.nat s.1)) (st.ents, st.disc) with
     | none => rfl
-    | some ents =>
+    | some r =>
       show (if es = [] ∧ hsEmptyP h then [] else [(stateType, M.encState h)]).foldlM (raStep U s) _ = _
       by_cases he : es = [] ∧ hsEmptyP h
       · have hp : phsNext st.hs h = st.hs := phsNext_empty _ _ he.2
@@ -273,7 +277,8 @@ entries exactly where the loop does. -/
 theorem walSaveSnap_at {s : w64 × w64} {st : RAState} {σ : StorContents} {m : SnapshotMetadataM}
     (hr : RARel s st σ) (hm : m.Index' = s.1) :
     RARel s { st with matched := true,
-                         ents := if uint.nat st.hs.Commit' < uint.nat m.Index' then [] else st.ents }
+                         ents := if uint.nat st.hs.Commit' < uint.nat m.Index' then [] else st.ents,
+                         disc := if uint.nat st.hs.Commit' < uint.nat m.Index' then true else st.disc }
       (walSaveSnap σ m) := by
   obtain ⟨h1, h2, h3⟩ := hr
   have hb : ¬ uint.nat m.Index' < σ.b := by rw [h3, hm]; omega
@@ -285,13 +290,31 @@ theorem walSaveSnap_at {s : w64 × w64} {st : RAState} {σ : StorContents} {m : 
   show _ = if uint.nat m.Index' ≤ σ.commit then σ.ents.drop (uint.nat m.Index' - σ.b) else []
   rw [hcm, hbs, Nat.sub_self, List.drop_zero, ← h2]
   by_cases hc : uint.nat st.hs.Commit' < uint.nat m.Index'
-  · rw [if_pos hc, if_neg (by omega)]
-  · rw [if_neg hc, if_pos (by omega)]
+  · simp only [if_pos hc, if_neg (show ¬ uint.nat m.Index' ≤ uint.nat st.hs.Commit' by omega)]
+  · simp only [if_neg hc, if_pos (show uint.nat m.Index' ≤ uint.nat st.hs.Commit' by omega)]
 
 /-- A snapshot record below the start's index changes nothing. -/
 theorem walSaveSnap_below {s : w64 × w64} {st : RAState} {σ : StorContents} {m : SnapshotMetadataM}
     (hr : RARel s st σ) (hm : uint.nat m.Index' < uint.nat s.1) : walSaveSnap σ m = σ := by
   unfold walSaveSnap
+  rw [if_pos (by rw [hr.2.2]; exact hm)]
+
+/-- `discarded` at a record of the start's index: `ReadAll`'s. -/
+theorem walSnapDisc_at {s : w64 × w64} {st : RAState} {σ : StorContents} {m : SnapshotMetadataM}
+    (hr : RARel s st σ) (hm : m.Index' = s.1) (d : Bool) :
+    walSnapDisc σ d m = if uint.nat st.hs.Commit' < uint.nat m.Index' then true else d := by
+  obtain ⟨h1, -, h3⟩ := hr
+  have hb : ¬ uint.nat m.Index' < σ.b := by rw [h3, hm]; omega
+  have he : uint.nat m.Index' = σ.b := by rw [h3, hm]
+  unfold walSnapDisc
+  rw [if_neg hb, h1]
+  by_cases hc : uint.nat σ.hs.Commit' < uint.nat m.Index' <;>
+    simp [hc, he, StorContents.commit]
+
+/-- … and below it, unchanged. -/
+theorem walSnapDisc_below {s : w64 × w64} {st : RAState} {σ : StorContents} {m : SnapshotMetadataM}
+    (hr : RARel s st σ) (hm : uint.nat m.Index' < uint.nat s.1) (d : Bool) : walSnapDisc σ d m = d := by
+  unfold walSnapDisc
   rw [if_pos (by rw [hr.2.2]; exact hm)]
 
 /-- **The loop succeeds only with the fold's result** at the base `s`, over the operations `L` whose
@@ -301,7 +324,7 @@ theorem goOp_sim_ok (s : w64 × w64) (c : Nat) (hc : uint.nat s.1 ≤ c) :
     RARel s st σ →
     (∀ m al, WalOpG.snap m al ∈ L → uint.nat m.Index' ≤ c → uint.nat m.Index' ≤ uint.nat s.1) →
     L.foldlM (goOp s) st = .ok st' →
-    ∃ σ', walFoldChkFrom σ (L.filter (walKeep c)) = some σ' ∧ RARel s st' σ' ∧ st'.md = st.md ∧
+    ∃ σ', walFoldChkD σ (L.filter (walKeep c)) st.disc = some (σ', st'.disc) ∧ RARel s st' σ' ∧ st'.md = st.md ∧
       st'.matched = (st.matched || L.any (snapAt s.1)) := by
   intro L
   induction L with
@@ -319,19 +342,19 @@ theorem goOp_sim_ok (s : w64 × w64) (c : Nat) (hc : uint.nat s.1 ≤ c) :
     cases o with
     | save hs es =>
       simp only [goOp] at h1
-      have hrd : es.foldlM (fun ents e => readEnt (uint.nat s.1) ents e) st.ents =
-          es.foldlM (fun ents e => readEnt σ.b ents e) σ.ents := by rw [hr.2.1, hr.2.2]
+      have hrd : es.foldlM (readEnt (uint.nat s.1)) (st.ents, st.disc) =
+          es.foldlM (readEnt σ.b) (σ.ents, st.disc) := by rw [hr.2.1, hr.2.2]
       rw [hrd] at h1
-      cases hf : es.foldlM (fun ents e => readEnt σ.b ents e) σ.ents with
+      cases hf : es.foldlM (readEnt σ.b) (σ.ents, st.disc) with
       | none => rw [hf] at h1; cases h1
-      | some ents =>
+      | some r =>
         rw [hf] at h1
         simp only [Except.ok.injEq] at h1
         subst h1
-        obtain ⟨σ', h2, h3, h4, h5⟩ := ih _ st' { σ with hs := phsNext σ.hs hs, ents := ents }
+        obtain ⟨σ', h2, h3, h4, h5⟩ := ih _ st' { σ with hs := phsNext σ.hs hs, ents := r.1 }
           ⟨by rw [hr.1], rfl, hr.2.2⟩ hle' h
         refine ⟨σ', ?_, h3, h4, ?_⟩
-        · simp only [List.filter_cons, walKeep, ite_true, walFoldChkFrom, hf, Option.bind_eq_bind,
+        · simp only [List.filter_cons, walKeep, ite_true, walFoldChkD, hf, Option.bind_eq_bind,
             Option.bind_some]
           exact h2
         · rw [h5]; simp [snapAt]
@@ -347,7 +370,8 @@ theorem goOp_sim_ok (s : w64 × w64) (c : Nat) (hc : uint.nat s.1 ≤ c) :
           refine ⟨σ', ?_, h3, h4, ?_⟩
           · have hk : walKeep c (WalOpG.snap m al) = true := by
               simp only [walKeep, decide_eq_true_eq]; rw [hmi]; exact hc
-            simp only [List.filter_cons, hk, ite_true, walFoldChkFrom]
+            simp only [List.filter_cons, hk, ite_true, walFoldChkD]
+            rw [walSnapDisc_at hr hmi]
             exact h2
           · rw [h5]; simp [snapAt, hmi]
         · rw [if_neg hmt] at h1; cases h1
@@ -362,7 +386,8 @@ theorem goOp_sim_ok (s : w64 × w64) (c : Nat) (hc : uint.nat s.1 ≤ c) :
               have := hle m al List.mem_cons_self hkc
               have := w64_nat_ne hmi
               omega
-            simp only [List.filter_cons, hk, ite_true, walFoldChkFrom, walSaveSnap_below hr hlt]
+            simp only [List.filter_cons, hk, ite_true, walFoldChkD, walSaveSnap_below hr hlt,
+              walSnapDisc_below hr hlt]
             exact h2
           · simp only [List.filter_cons, hk, Bool.false_eq_true, ite_false]
             exact h2
@@ -371,22 +396,22 @@ theorem goOp_sim_ok (s : w64 × w64) (c : Nat) (hc : uint.nat s.1 ≤ c) :
 /-- **… and the loop succeeds whenever the fold does**, no record of the start's index with another
 term. -/
 theorem goOp_sim_complete (s : w64 × w64) (c : Nat) (hc : uint.nat s.1 ≤ c) :
-    ∀ (L : WalHist) (st : RAState) (σ σ' : StorContents),
+    ∀ (L : WalHist) (st : RAState) (σ σ' : StorContents) (d' : Bool),
     RARel s st σ →
     (∀ m al, WalOpG.snap m al ∈ L → uint.nat m.Index' ≤ c → uint.nat m.Index' ≤ uint.nat s.1) →
     (∀ m al, WalOpG.snap m al ∈ L → m.Index' = s.1 → m.Term' = s.2) →
-    walFoldChkFrom σ (L.filter (walKeep c)) = some σ' →
-    L.foldlM (goOp s) st = .ok ⟨st.md, σ'.hs, σ'.ents, st.matched || L.any (snapAt s.1)⟩ := by
+    walFoldChkD σ (L.filter (walKeep c)) st.disc = some (σ', d') →
+    L.foldlM (goOp s) st = .ok ⟨st.md, σ'.hs, σ'.ents, st.matched || L.any (snapAt s.1), d'⟩ := by
   intro L
   induction L with
   | nil =>
-    intro st σ σ' hr _ _ h
-    simp only [List.filter_nil, walFoldChkFrom, Option.some.injEq] at h
-    subst h
+    intro st σ σ' d' hr _ _ h
+    simp only [List.filter_nil, walFoldChkD, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, rfl⟩ := h
     simp only [List.foldlM_nil, List.any_nil, Bool.or_false, ← hr.1, ← hr.2.1]
     rfl
   | cons o L ih =>
-    intro st σ σ' hr hle hterm h
+    intro st σ σ' d' hr hle hterm h
     have hle' : ∀ m al, WalOpG.snap m al ∈ L → uint.nat m.Index' ≤ c → uint.nat m.Index' ≤ uint.nat s.1 :=
       fun m al hm => hle m al (List.mem_cons_of_mem _ hm)
     have hterm' : ∀ m al, WalOpG.snap m al ∈ L → m.Index' = s.1 → m.Term' = s.2 :=
@@ -394,37 +419,42 @@ theorem goOp_sim_complete (s : w64 × w64) (c : Nat) (hc : uint.nat s.1 ≤ c) :
     rw [List.foldlM_cons]
     cases o with
     | save hs es =>
-      simp only [List.filter_cons, walKeep, ite_true, walFoldChkFrom, Option.bind_eq_bind,
+      simp only [List.filter_cons, walKeep, ite_true, walFoldChkD, Option.bind_eq_bind,
         Option.bind_eq_some_iff] at h
-      obtain ⟨ents, hf, h⟩ := h
-      have hrd : es.foldlM (fun ents e => readEnt (uint.nat s.1) ents e) st.ents = some ents := by
+      obtain ⟨r, hf, h⟩ := h
+      have hrd : es.foldlM (readEnt (uint.nat s.1)) (st.ents, st.disc) = some r := by
         rw [hr.2.1, ← hr.2.2]; exact hf
+      have hd' := ih { st with ents := r.1, disc := r.2, hs := phsNext st.hs hs }
+        { σ with hs := phsNext σ.hs hs, ents := r.1 } σ' d' ⟨by simp only [hr.1], rfl, hr.2.2⟩ hle' hterm' h
       simp only [goOp, hrd]
       show List.foldlM (goOp s) _ L = _
-      rw [ih _ { σ with hs := phsNext σ.hs hs, ents := ents } σ' ⟨by rw [hr.1], rfl, hr.2.2⟩ hle' hterm' h]
+      rw [hd']
       simp [snapAt]
     | snap m al =>
       by_cases hmi : m.Index' = s.1
       · have hk : walKeep c (WalOpG.snap m al) = true := by
           simp only [walKeep, decide_eq_true_eq]; rw [hmi]; exact hc
-        simp only [List.filter_cons, hk, ite_true, walFoldChkFrom] at h
+        simp only [List.filter_cons, hk, ite_true, walFoldChkD] at h
+        rw [walSnapDisc_at hr hmi] at h
+        have hd' := ih _ _ σ' d' (walSaveSnap_at hr hmi) hle' hterm' h
         simp only [goOp, if_pos hmi, if_pos (hterm m al List.mem_cons_self hmi)]
         show List.foldlM (goOp s) _ L = _
-        rw [ih _ _ σ' (walSaveSnap_at hr hmi) hle' hterm' h]
+        rw [hd']
         simp [snapAt, hmi]
-      · simp only [goOp, if_neg hmi]
-        show List.foldlM (goOp s) _ L = _
-        have h' : walFoldChkFrom σ (L.filter (walKeep c)) = some σ' := by
+      · have h' : walFoldChkD σ (L.filter (walKeep c)) st.disc = some (σ', d') := by
           by_cases hk : walKeep c (WalOpG.snap m al) = true
           · have hkc : uint.nat m.Index' ≤ c := by simpa [walKeep] using hk
             have hlt : uint.nat m.Index' < uint.nat s.1 := by
               have := hle m al List.mem_cons_self hkc
               have := w64_nat_ne hmi
               omega
-            simpa only [List.filter_cons, hk, ite_true, walFoldChkFrom, walSaveSnap_below hr hlt]
-              using h
+            simpa only [List.filter_cons, hk, ite_true, walFoldChkD, walSaveSnap_below hr hlt,
+              walSnapDisc_below hr hlt] using h
           · simpa only [List.filter_cons, hk, Bool.false_eq_true, ite_false] using h
-        rw [ih _ _ σ' hr hle' hterm' h']
+        have hd' := ih _ _ σ' d' hr hle' hterm' h'
+        simp only [goOp, if_neg hmi]
+        show List.foldlM (goOp s) _ L = _
+        rw [hd']
         simp [snapAt, hmi]
 
 /-! ## The headers and the segments -/
@@ -487,8 +517,8 @@ theorem raStep_hdr (U : WalUnmarshal) (M : WalMarshal) (hU : U.Ok M) (s : w64 ×
     (md : List w8) :
     (hdrDs M md).foldlM (raStep U s) raInit =
       if s.1 = W64 0 then
-        (if s.2 = W64 0 then .ok ⟨some md, hsZero, [], true⟩ else .error .snapshotMismatch)
-      else .ok ⟨some md, hsZero, [], false⟩ := by
+        (if s.2 = W64 0 then .ok ⟨some md, hsZero, [], true, false⟩ else .error .snapshotMismatch)
+      else .ok ⟨some md, hsZero, [], false, false⟩ := by
   simp only [hdrDs, List.foldlM_cons, List.foldlM_nil, raStep_crc, except_ok_bind,
     raStep_meta U s raInit md (Or.inl rfl), raStep_snap0 U M hU]
   by_cases h1 : s.1 = W64 0
@@ -504,8 +534,8 @@ theorem raStep_hdr (U : WalUnmarshal) (M : WalMarshal) (hU : U.Ok M) (s : w64 ×
 
 
 /-- The hard state of the fold after `S`, from `walLastHS P`. -/
-theorem walFoldChkFrom_lastHS {c : Nat} {σ σ' : StorContents} {P S : WalHist}
-    (hσ : σ.hs = walLastHS P) (h : walFoldChkFrom σ (S.filter (walKeep c)) = some σ') :
+theorem walFoldChkFrom_lastHS {c : Nat} {σ σ' : StorContents} {P S : WalHist} {d : Bool}
+    (hσ : σ.hs = walLastHS P) (h : walFoldChkFrom σ (S.filter (walKeep c)) d = some σ') :
     σ'.hs = walLastHS (P ++ S) := by
   rw [walFoldChkFrom_hs h, walHsStep_filter, hσ, walLastHS_eq, walLastHS_eq, List.foldl_append]
 
@@ -519,7 +549,7 @@ theorem raStep_segs_ok (U : WalUnmarshal) (M : WalMarshal) (hU : U.Ok M) (s : w6
     (∀ m al, WalOpG.snap m al ∈ Ss.flatten → uint.nat m.Index' ≤ c → uint.nat m.Index' ≤ uint.nat s.1) →
     normFrom (walLastHS P) Ss.flatten = Ss.flatten →
     (segsDs M md false P Ss).flatten.foldlM (raStep U s) st = .ok st' →
-    ∃ σ', walFoldChkFrom σ (Ss.flatten.filter (walKeep c)) = some σ' ∧ st'.ents = σ'.ents ∧
+    ∃ σ', walFoldChkD σ (Ss.flatten.filter (walKeep c)) st.disc = some (σ', st'.disc) ∧ st'.ents = σ'.ents ∧
       ((Ss = [] ∧ st' = st ∧ σ' = σ) ∨ (st'.hs = σ'.hs ∧ st'.md = some md)) ∧
       st'.matched = (st.matched || Ss.flatten.any (snapAt s.1)) := by
   intro Ss
@@ -567,12 +597,12 @@ theorem raStep_segs_ok (U : WalUnmarshal) (M : WalMarshal) (hU : U.Ok M) (s : w6
       · rw [if_neg hE]
     obtain ⟨σ1, hf1, hr2, hmd2, hm2⟩ := goOp_sim_ok s c hc S _ st2 σ hr1 hle1 h2
     simp only at hmd2 hm2
-    have hσ1 : σ1.hs = walLastHS (P ++ S) := walFoldChkFrom_lastHS hσ hf1
+    have hσ1 : σ1.hs = walLastHS (P ++ S) := walFoldChkFrom_lastHS hσ (walFoldChkD_from hf1)
     obtain ⟨σ', hf, he', hcase, hm'⟩ := ih (P ++ S) st2 st' σ1 hr2.2.1 hr2.2.2 hσ1
       (Or.inl (hr2.1.trans hσ1)) (Or.inr hmd2) hle2
       (by rw [walLastHS_eq_foldl, List.foldl_append, ← walLastHS_eq_foldl]; exact hNSs) h
     refine ⟨σ', ?_, he', ?_, ?_⟩
-    · rw [List.flatten_cons, List.filter_append, walFoldChkFrom_append, hf1, Option.bind_some]
+    · rw [List.flatten_cons, List.filter_append, walFoldChkD_append, hf1, Option.bind_some]
       exact hf
     · right
       rcases hcase with ⟨-, rfl, rfl⟩ | hcase
@@ -583,30 +613,30 @@ theorem raStep_segs_ok (U : WalUnmarshal) (M : WalMarshal) (hU : U.Ok M) (s : w6
 /-- **… and it succeeds whenever the fold does**, no record of the start's index with another term. -/
 theorem raStep_segs_complete (U : WalUnmarshal) (M : WalMarshal) (hU : U.Ok M) (s : w64 × w64)
     (md : List w8) (c : Nat) (hc : uint.nat s.1 ≤ c) :
-    ∀ (Ss : List WalHist) (P : WalHist) (st : RAState) (σ σ' : StorContents),
+    ∀ (Ss : List WalHist) (P : WalHist) (st : RAState) (σ σ' : StorContents) (d' : Bool),
     st.ents = σ.ents → σ.b = uint.nat s.1 → σ.hs = walLastHS P →
     (st.hs = walLastHS P ∨ st.hs = hsZero) → (st.md = none ∨ st.md = some md) →
     (∀ m al, WalOpG.snap m al ∈ Ss.flatten → uint.nat m.Index' ≤ c → uint.nat m.Index' ≤ uint.nat s.1) →
     (∀ m al, WalOpG.snap m al ∈ Ss.flatten → m.Index' = s.1 → m.Term' = s.2) →
     normFrom (walLastHS P) Ss.flatten = Ss.flatten →
-    walFoldChkFrom σ (Ss.flatten.filter (walKeep c)) = some σ' →
+    walFoldChkD σ (Ss.flatten.filter (walKeep c)) st.disc = some (σ', d') →
     ∃ st', (segsDs M md false P Ss).flatten.foldlM (raStep U s) st = .ok st' ∧ st'.ents = σ'.ents ∧
       ((Ss = [] ∧ st' = st ∧ σ' = σ) ∨ (st'.hs = σ'.hs ∧ st'.md = some md)) ∧
       st'.matched = (st.matched || Ss.flatten.any (snapAt s.1)) := by
   intro Ss
   induction Ss with
   | nil =>
-    intro P st σ σ' he _ _ _ _ _ _ _ h
-    simp only [List.flatten_nil, List.filter_nil, walFoldChkFrom, Option.some.injEq] at h
-    subst h
+    intro P st σ σ' d' he _ _ _ _ _ _ _ h
+    simp only [List.flatten_nil, List.filter_nil, walFoldChkD, Option.some.injEq, Prod.mk.injEq] at h
+    obtain ⟨rfl, -⟩ := h
     exact ⟨st, rfl, he, Or.inl ⟨rfl, rfl, rfl⟩, by simp⟩
   | cons S Ss ih =>
-    intro P st σ σ' he hb hσ hst hmd hle hterm hN h
+    intro P st σ σ' d' he hb hσ hst hmd hle hterm hN h
     have hN' := hN
     rw [List.flatten_cons] at hN'
     obtain ⟨hNS, hNSs⟩ := normFrom_append_fix hN'
-    rw [List.flatten_cons, List.filter_append, walFoldChkFrom_append, Option.bind_eq_some_iff] at h
-    obtain ⟨σ1, hf1, h⟩ := h
+    rw [List.flatten_cons, List.filter_append, walFoldChkD_append, Option.bind_eq_some_iff] at h
+    obtain ⟨⟨σ1, d1⟩, hf1, h⟩ := h
     have hle1 : ∀ m al, WalOpG.snap m al ∈ S → uint.nat m.Index' ≤ c → uint.nat m.Index' ≤ uint.nat s.1 :=
       fun m al hm => hle m al (List.mem_append_left _ hm)
     have hle2 : ∀ m al, WalOpG.snap m al ∈ Ss.flatten → uint.nat m.Index' ≤ c →
@@ -627,14 +657,14 @@ theorem raStep_segs_complete (U : WalUnmarshal) (M : WalMarshal) (hU : U.Ok M) (
         · exact h0
         · rw [h0, hsEmptyP_eq hE]
       · rw [if_neg hE]
-    have h2 := goOp_sim_complete s c hc S _ σ σ1 hr1 hle1 ht1 hf1
-    have hσ1 : σ1.hs = walLastHS (P ++ S) := walFoldChkFrom_lastHS hσ hf1
+    have h2 := goOp_sim_complete s c hc S _ σ σ1 d1 hr1 hle1 ht1 hf1
+    have hσ1 : σ1.hs = walLastHS (P ++ S) := walFoldChkFrom_lastHS hσ (walFoldChkD_from hf1)
     have hb1 : σ1.b = uint.nat s.1 := by
       obtain ⟨σ'', hf'', hr'', -⟩ := goOp_sim_ok s c hc S _ _ σ hr1 hle1 h2
-      rw [hf1, Option.some.injEq] at hf''
-      subst hf''; exact hr''.2.2
+      rw [hf1, Option.some.injEq, Prod.mk.injEq] at hf''
+      rw [hf''.1]; exact hr''.2.2
     obtain ⟨st', hfold, he', hcase, hm'⟩ := ih (P ++ S)
-      ⟨some md, σ1.hs, σ1.ents, _⟩ σ1 σ' rfl hb1 hσ1
+      ⟨some md, σ1.hs, σ1.ents, _, d1⟩ σ1 σ' d' rfl hb1 hσ1
       (Or.inl hσ1) (Or.inr rfl) hle2 ht2
       (by rw [walLastHS_eq_foldl, List.foldl_append, ← walLastHS_eq_foldl]; exact hNSs) h
     refine ⟨st', ?_, he', ?_, ?_⟩
@@ -773,7 +803,7 @@ theorem readAllFold_from {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU 
     obtain ⟨σ', hf, he, hcase, -⟩ := raStep_segs_ok U M hU _ md _ hc Ss Spre.flatten raInit st
       ⟨walLastHS Spre.flatten, some (SnapshotM.mk [] m), entryID.mk m.Term' m.Index', []⟩
       rfl rfl rfl (Or.inr rfl) (Or.inl rfl) hle (normFrom_suffix_fix (by rw [List.flatten_append] at hNo; exact hNo)) hfold
-    refine ⟨σ', hf, ?_⟩
+    refine ⟨σ', walFoldChkD_from hf, ?_⟩
     rcases hcase with ⟨-, rfl, -⟩ | ⟨hh, hmd⟩
     · simp [raInit] at hm
     · rw [hmd, hh, he]; rfl
@@ -805,8 +835,9 @@ theorem readAllFold_from_complete {C : WalCodec} {M : WalMarshal} {U : WalUnmars
     rw [hN] at h
     rw [hN, Option.map_some, Option.some.injEq] at hnew
     subst hnew
+    obtain ⟨dF, hD⟩ := walFoldChkD_of_from h
     obtain ⟨st, hfold, he, hcase, hm'⟩ := raStep_segs_complete U M hU _ md _ hc Ss Spre.flatten
-      raInit _ σ rfl rfl rfl (Or.inr rfl) (Or.inl rfl) hle hterm (normFrom_suffix_fix (by rw [List.flatten_append] at hNo; exact hNo)) h
+      raInit _ σ dF rfl rfl rfl (Or.inr rfl) (Or.inl rfl) hle hterm (normFrom_suffix_fix (by rw [List.flatten_append] at hNo; exact hNo)) hD
     obtain ⟨m', al, hm'mem, hidx⟩ := walNewest_mem hN
     have hmatch : st.matched = true := by
       rw [hm']
@@ -842,12 +873,12 @@ theorem readAllFold_zero {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU 
     rw [List.foldlM_append, except_bind_ok] at h2
     obtain ⟨st1, h1, h2⟩ := h2
     rw [raStep_hdr U M hU] at h1
-    have hst1 : st1.md = some md ∧ st1.hs = hsZero ∧ st1.ents = [] := by
+    have hst1 : st1.md = some md ∧ st1.hs = hsZero ∧ st1.ents = [] ∧ st1.disc = false := by
       split at h1
       · split at h1
-        · simp only [Except.ok.injEq] at h1; subst h1; exact ⟨rfl, rfl, rfl⟩
+        · simp only [Except.ok.injEq] at h1; subst h1; exact ⟨rfl, rfl, rfl, rfl⟩
         · cases h1
-      · simp only [Except.ok.injEq] at h1; subst h1; exact ⟨rfl, rfl, rfl⟩
+      · simp only [Except.ok.injEq] at h1; subst h1; exact ⟨rfl, rfl, rfl, rfl⟩
     rw [List.flatten_cons] at hNo
     obtain ⟨hNS, hNSs⟩ := normFrom_append_fix hNo
     rw [raStep_flatMap U M hU s S st1 (by rw [hst1.2.1]; exact hNS)] at h2
@@ -859,9 +890,9 @@ theorem readAllFold_zero {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU 
         uint.nat m.Index' ≤ uint.nat s.1 :=
       fun m al hm => hle m al (List.mem_append_right _ hm)
     obtain ⟨σ1, hf1, hr2, hmd2, -⟩ := goOp_sim_ok s _ hc S st1 st2
-      ⟨hsZero, none, entryID.mk s.2 s.1, []⟩ ⟨hst1.2.1, hst1.2.2, rfl⟩ hle1 h2
+      ⟨hsZero, none, entryID.mk s.2 s.1, []⟩ ⟨hst1.2.1, hst1.2.2.1, rfl⟩ hle1 h2
     have hσ1 : σ1.hs = walLastHS S := by
-      have := walFoldChkFrom_lastHS (P := []) rfl hf1
+      have := walFoldChkFrom_lastHS (P := []) rfl (walFoldChkD_from hf1)
       simpa using this
     obtain ⟨σ', hf, he, hcase, -⟩ := raStep_segs_ok U M hU s md _ hc Ss S st2 st σ1 hr2.2.1 hr2.2.2 hσ1
       (Or.inl (hr2.1.trans hσ1)) (Or.inr (hmd2.trans hst1.1)) hle2
@@ -870,25 +901,26 @@ theorem readAllFold_zero {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU 
     · rw [List.flatten_cons] at hf1 hf
       unfold walReadAt
       rw [List.take_zero, List.drop_zero, List.flatten_cons, List.filter_append, walFoldChkFrom_append]
+      rw [hst1.2.2.2] at hf1
       rw [show walLastHS [] = hsZero from rfl, hf1, Option.bind_some]
-      exact hf
+      exact walFoldChkD_from hf
     · rcases hcase with ⟨-, rfl, rfl⟩ | ⟨hh, hmd⟩
       · rw [hmd2, hst1.1, hr2.1, hr2.2.1]; rfl
       · rw [hmd, hh, he]; rfl
 
 /-- Two folds over operations without a snapshot record, from states of the same hard state,
 entries and base index, end in the same hard state and entries. -/
-theorem walFoldChkFrom_nosnap : ∀ (L : WalHist) (τ τ' σ σ' : StorContents),
+theorem walFoldChkFrom_nosnap : ∀ (L : WalHist) (τ τ' σ σ' : StorContents) (d : Bool),
     (∀ m al, WalOpG.snap m al ∉ L) → τ.hs = τ'.hs → τ.ents = τ'.ents → τ.b = τ'.b →
-    walFoldChkFrom τ L = some σ → walFoldChkFrom τ' L = some σ' → σ.hs = σ'.hs ∧ σ.ents = σ'.ents := by
+    walFoldChkFrom τ L d = some σ → walFoldChkFrom τ' L d = some σ' → σ.hs = σ'.hs ∧ σ.ents = σ'.ents := by
   intro L
   induction L with
   | nil =>
-    intro τ τ' σ σ' _ h1 h2 _ h h'
+    intro τ τ' σ σ' d _ h1 h2 _ h h'
     simp only [walFoldChkFrom, Option.some.injEq] at h h'
     subst h h'; exact ⟨h1, h2⟩
   | cons o L ih =>
-    intro τ τ' σ σ' hns h1 h2 h3 h h'
+    intro τ τ' σ σ' d hns h1 h2 h3 h h'
     cases o with
     | snap m al => exact absurd List.mem_cons_self (hns m al)
     | save hs es =>
@@ -898,8 +930,9 @@ theorem walFoldChkFrom_nosnap : ∀ (L : WalHist) (τ τ' σ σ' : StorContents)
       obtain ⟨ents', hf', h'⟩ := h'
       rw [h2, h3, hf'] at hf
       simp only [Option.some.injEq] at hf
-      exact ih { τ with hs := phsNext τ.hs hs, ents := ents } { τ' with hs := phsNext τ'.hs hs, ents := ents' }
-        σ σ' hns' (by simp only; rw [h1]) (by simp only; exact hf.symm) h3 h h'
+      subst hf
+      exact ih { τ with hs := phsNext τ.hs hs, ents := ents'.1 } { τ' with hs := phsNext τ'.hs hs, ents := ents'.1 }
+        σ σ' ents'.2 hns' (by simp only; rw [h1]) rfl h3 h h'
 
 /-- **The fixed-base read from the first file is `walRead`'s when that succeeds** (`walCommitLe`:
 W4b's C2 premise): the same hard state and entries. -/
@@ -920,9 +953,9 @@ theorem walReadAt_zero_eq {I : WalHist} {s : w64 × w64} {σ σ' : StorContents}
     obtain ⟨hm1, hm2⟩ := List.mem_filter.1 hm
     exact hle m al hm1 (by simpa [walKeep] using hm2)
   by_cases hex : ∃ m al, WalOpG.snap m al ∈ L ∧ uint.nat m.Index' = uint.nat s.1
-  · have := walFoldChk_sim (uint.nat s.1) L walFresh ⟨hsZero, none, entryID.mk s.2 s.1, []⟩ σ σ'
+  · have := walFoldChk_sim (uint.nat s.1) L walFresh ⟨hsZero, none, entryID.mk s.2 s.1, []⟩ σ σ' false false
       hleL hex rfl rfl (by simp [walFresh, StorContents.b])
-      (Or.inl (by simp [walFresh])) hcl h h'
+      ⟨Or.inl (by simp [walFresh]), rfl, fun _ => rfl⟩ hcl h h'
     subst this; exact ⟨rfl, rfl⟩
   · -- the start is `Create`'s `(0, 0)`, and no record is kept
     have hs0 : uint.nat s.1 = 0 := by
@@ -947,7 +980,7 @@ theorem walReadAt_zero_eq {I : WalHist} {s : w64 × w64} {σ σ' : StorContents}
       intro m al hm
       have := hleL m al hm
       exact hex ⟨m, al, hm, by omega⟩
-    obtain ⟨e1, e2⟩ := walFoldChkFrom_nosnap L walFresh ⟨hsZero, none, entryID.mk s.2 s.1, []⟩ σ σ'
+    obtain ⟨e1, e2⟩ := walFoldChkFrom_nosnap L walFresh ⟨hsZero, none, entryID.mk s.2 s.1, []⟩ σ σ' false
       hns rfl rfl
       (by simp [walFresh, StorContents.b, hs0]) h h'
     exact ⟨e1.symm, e2.symm⟩
@@ -1001,7 +1034,7 @@ theorem readAllFold_zero_dev {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} 
     rw [hkeep]
     simp [I, walFoldChkFrom, readEnt, walFresh, e, StorContents.b]
   · have hfold : ((recsOfSegs C M md [I]).map (fun r => (r.typ, r.data))).foldlM
-        (raStep U (W64 5, W64 1)) raInit = .ok ⟨some md, h, [e], true⟩ := by
+        (raStep U (W64 5, W64 1)) raInit = .ok ⟨some md, h, [e], true, false⟩ := by
       rw [recsOfSegs_map]
       simp only [segsDs, segHdrDs, ite_true, List.flatten_cons, List.flatten_nil, List.append_nil,
         List.foldlM_append, raStep_hdr U M hU]

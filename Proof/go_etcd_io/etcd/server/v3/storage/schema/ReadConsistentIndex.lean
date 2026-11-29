@@ -28,21 +28,20 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.schema.Assumptions]
 theorem schema.ReadConsistentIndex.wp_proof
     (hR : schema.UnsafeReadConsistentIndex.spec (GF := GF) (hG := hG)) :
     schema.ReadConsistentIndex.spec (GF := GF) (hG := hG) := by
-  intro rt E View
-  wp_start as #Hrt
+  intro rt E View RT
+  wp_start as ⟨#Hrt, HRT⟩
   unfold metaReadTx
-  icases Hrt with ⟨#HRLock, #HRUnlock, #Hrd⟩
   wp_auto
   wp_apply wp_with_defer as %defer defer
-  wp_apply HRLock
-  wp_apply_core (hR rt E View (fun _ => iprop(True))) $$ [] [HΦ defer «$res0» «$res1»]
-  · iframe Hpkg Hrd
+  wp_apply Hrt $$ [$HRT] as ⟨%Tok, HTok, #Hrd, #HRUnlock⟩
+  wp_apply_core (hR rt E View (fun _ => iprop(True)) Tok) $$ [HTok] [HΦ defer «$res0» «$res1»]
+  · iframe Hpkg Hrd HTok
   iapply readCIAU_A
   iapply readCIAU_wand $$ HΦ
-  iintro %m Hm
+  iintro %m Hm HTok
   wp_auto
-  wp_apply HRUnlock
-  iexact Hm
+  wp_apply HRUnlock $$ [$HTok] as HRT
+  iapply Hm $$ HRT
 
 end proof
 
