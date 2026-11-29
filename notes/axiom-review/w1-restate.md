@@ -232,3 +232,42 @@ this is checked (`TailCrash*`/`WinCrash`/`RzW1`/`RepairTruncate`). If one needs 
 write's, stop.
 
 Host: fk-lean2's worktree is at `5c6bd62003` (bundle-synced).
+
+## 7. W1-F (2026-11-29): the risk check stops at step 1; START HERE for the next agent
+
+**Nothing changed in Lean** (hard stop before any workaround). Reading the `rz` consumers before editing
+`W1.lean` found that two of them cannot be repaired by putting "synced" in place of `rz` **under the
+current invariants**, although the fork's Go code never produces the state they would have to exclude.
+
+**The two proofs that use `p.2 ∉ rz` to exclude something:**
+- `TailShape.pos` (`TailCrashW.lean:46`, used by `TailShape.asOf`): every positive-stamped candidate from
+  `so` on that is not a resize's equals the intended byte `X b`. Without `rz`, a positive resize zero must
+  equal `X b`, which holds only past the stream (`X b = 0`).
+- `AsOfW.drop_rz` (`RzW1.lean:83`, used by `WinCrash`/`WinCrashW` through `W1G.drop_rz`): W1 over the
+  window's candidates (a resize's zero `(0, n)` appended) gives W1 over the exact tail's. Without `rz`, a
+  frame as of a moment `k ≥ n` reads that zero, and over the old candidates the same bytes are as of no
+  moment (the old candidate is stamped 0, or differs). False as a pure lemma.
+
+**What the invariants admit (the exact ghost case).** `WinShape` (`Abs.lean:273`) lets a byte from `wr` on
+hold a known resize's zero `(0, s)`, `s ∈ rz`, at any `b`, and `WinShape.snoc` keeps it when the stream
+grows over `b`; `PastZ` (`Handle.lean:255`) lets the candidates past `hi` be resize zeros, and the writer
+past the size grows the stream over them (`TailStepW.lean:335`, `hPZ.winShape`). So the invariant allows a
+tail whose stream byte `S[b] ≠ 0` lies over an unsynced resize zero; a crash image as of a moment between
+the resize and the write reads `0` at `b` and the intended bytes before it, a torn frame that
+W1-without-`rz` admits (only the CRC rejects it) and that the old W1 excluded through `rz`.
+
+**No Go history in the fork** (`7de60dd3c`): every resize is followed by a sync of that file before any
+write to it: `cut` flushes, truncates at the stream's end, then `w.sync()` (its flush writes nothing, the
+buffer is empty); `ZeroToEnd` (truncate at the found frames' end, `fallocate` back) then F-Z's
+`Fdatasync`; `Repair` truncates at `wr` then fsyncs; the pipeline's `N.tmp` is written over unsynced
+`fallocate` zeros but synced before it is renamed `.wal` (W1 reads only `.wal` names). In the upstream
+code the case was real: `cut`'s flush after its truncate wrote a frame's rest over the truncate's zeros
+(the window `TailStepW`'s "writes in a resize window" still models).
+
+**So §3's claim holds for the code, but the proof must be taught it** (an invariant change, not the
+resize/write distinction): (i) the tail the writer writes to carries "past `hi`, only `(0, 0)`" (a
+`PastZ` without the resize disjunct), established by the sync after each resize; (ii) `WinShape`'s resize
+case only past the stream (`S.length ≤ b`), with `snoc` getting the new bytes' shape from (i); (iii)
+`WinCrash`/`WinCrashW` decode the window directly (`crashTo_tailW` with `tailShape_win`, `pos` from (ii)
+and `X b = 0` past the stream: to check) instead of `drop_rz` to the exact layout; (iv) the window-write
+lemmas for `cut`'s old flush-after-truncate go. Then step 1 proper (W1 without `rz`) as §6 says.
