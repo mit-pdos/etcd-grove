@@ -48,6 +48,63 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
   [W : WalGS GF]
 
+/-- An idle segment's invariant half agrees with a held `OsMeta` part of its inode (W1-J: the commit's
+`g0.om = m`). -/
+theorem segResF_meta (F : GMap Ino SegFl) (g : SegG) (i : Ino) (dq : DFrac) (m : OsMeta) :
+    segResF (L := L) F g ∗ osMeta (L := L) i dq m ⊢
+      ⌜F !! g.ino = none → g.ino = i → g.om = m⌝ ∗ segResF (L := L) F g ∗ osMeta (L := L) i dq m := by
+  by_cases hf : F !! g.ino = none
+  · by_cases e : g.ino = i
+    · subst e
+      have eq : segResF (L := L) F g = segRes (L := L) g := by simp only [segResF, hf]
+      rw [eq]
+      unfold segRes
+      iintro ⟨⟨Hg, Hb⟩, Hm⟩
+      icases parked_osMeta_agree (L := L) g.ino _ _ g.om m $$ Hg Hm with %h
+      iframe Hg Hb Hm
+      ipureintro; exact fun _ _ => h
+    · iintro ⟨Hg, Hm⟩
+      iframe Hg Hm
+      ipureintro; exact fun _ h => absurd h e
+  · iintro ⟨Hg, Hm⟩
+    iframe Hg Hm
+    ipureintro; exact fun h => absurd h hf
+
+/-- The list version of `segResF_meta`. -/
+theorem segsResF_meta (F : GMap Ino SegFl) (S : List SegG) (i : Ino) (dq : DFrac) (m : OsMeta) :
+    ([∗list] g ∈ S, segResF (L := L) F g) ∗ osMeta (L := L) i dq m ⊢
+      ⌜∀ g ∈ S, F !! g.ino = none → g.ino = i → g.om = m⌝ ∗ ([∗list] g ∈ S, segResF (L := L) F g) ∗
+        osMeta (L := L) i dq m := by
+  induction S with
+  | nil =>
+    iintro ⟨H, Hm⟩
+    iframe H Hm
+    ipureintro; simp
+  | cons g S ih =>
+    iintro ⟨H, Hm⟩
+    icases (BigSepL.bigSepL_cons (PROP := IProp GF)).1 $$ H with ⟨Hg, H⟩
+    icases segResF_meta F g i dq m $$ [Hg Hm] with ⟨%h1, Hg, Hm⟩
+    · iframe Hg Hm
+    icases ih $$ [H Hm] with ⟨%h2, H, Hm⟩
+    · iframe H Hm
+    iframe Hm
+    isplitr
+    · ipureintro
+      intro x hx
+      rcases List.mem_cons.1 hx with rfl | hx
+      · exact h1
+      · exact h2 x hx
+    iapply (BigSepL.bigSepL_cons (PROP := IProp GF)).2
+    iframe Hg H
+
+/-- `segsResF_meta` over the layouts' segments. -/
+theorem laysResF_meta (F : GMap Ino SegFl) (Ls : GMap GoString WalLay) (i : Ino) (dq : DFrac)
+    (m : OsMeta) :
+    laysResF (L := L) F Ls ∗ osMeta (L := L) i dq m ⊢
+      ⌜∀ g ∈ segsAll Ls, F !! g.ino = none → g.ino = i → g.om = m⌝ ∗ laysResF (L := L) F Ls ∗
+        osMeta (L := L) i dq m := by
+  unfold laysResF; exact segsResF_meta F (segsAll Ls) i dq m
+
 /-- **The tail record of `dir` after its append of `o`** (see the file header). -/
 theorem walTailsRes_append (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState)
     (Ls : GMap GoString WalLay) (F : GMap Ino SegFl) (dir : GoString) (γ : GName) (tg : TailG)
@@ -117,18 +174,19 @@ theorem walInvBody_append (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino
     (hfit : (∀ b ∈ tg.2.2.1, b ≤ tg.1.length) →
       RecsFit C (recsOfSegs C Mr tg.2.1 (segsOf (histN tg.1) tg.2.2.1)) →
       RecsFit C (recsOfSegs C Mr tg.2.1 (segsOf (histN (tg.1 ++ [o])) tg.2.2.1)))
-    (hox : ¬ walHasMaxIdx [o.toM]) :
+    (hox : ¬ walHasMaxIdx [o.toM]) (i : Ino) (m : OsMeta) (hi : tg.2.2.2.2.1 = i)
+    (hn : tg.2.2.2.2.2 = none) (hrz : m.rz = []) :
     ⊢ walInvBody (L := L) (W := W) C Mr R jr r s -∗ walTailKey (W := W) dir γ -∗
       tailVar (W := W) γ tg -∗ walCutFrag (W := W) none -∗ walOwn (W := W) M -∗ walIncQ (W := W) I -∗
-      ⧖ (tg.1.length + 1) ==∗
+      osMeta (L := L) i (DFrac.own (1 : Qp).half) m -∗ ⧖ (tg.1.length + 1) ==∗
       ∃ d : WalDur, ⌜s.wal !! dir = some d ∧ walMapLe M s.wal ∧ d.H = tg.1 ∧
           (∀ b ∈ tg.2.2.1, walCutPos (tg.1.map WalOpG.toM) b) ∧ tg.2.2.1.Pairwise (· < ·)⌝ ∗
         walInvBody (L := L) (W := W) C Mr R jr r (walAppS s dir d o) ∗ walTailKey (W := W) dir γ ∗
         tailVar (W := W) γ (tg.1 ++ [o], tg.2) ∗ walCutFrag (W := W) none ∗
         walOwn (W := W) (walAppS s dir d o).wal ∗ walIncQ (W := W) I ∗
-        walPastI (W := W) (walAppS s dir d o, I) := by
+        walPastI (W := W) (walAppS s dir d o, I) ∗ osMeta (L := L) i (DFrac.own (1 : Qp).half) m := by
   letI := walAllG (W := W)
-  iintro Hb Hk Hv Hcf HM HI #Hst
+  iintro Hb Hk Hv Hcf HM HI Hom #Hst
   unfold walInvBody
   icases Hb with ⟨%Ls, %cl, %n, %F, Hg, %Har, Hcl, Hn, Hlays, %HW, %HWC, HCR, Htl, %Hab, %HNm, Hpk,
     ⟨%K, %cp, Hdk, Hcp, %Hdko⟩, %HAt, Hnms, %Hbd⟩
@@ -144,6 +202,13 @@ theorem walInvBody_append (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino
   have hok : CrashOk C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) cl n :=
     (crashOkA_none_iff _ _ _ _ _ _).1 (Hdko.2.1 dir d lay hd hl (by simp))
   subst htg
+  simp only [tailG] at hi hn
+  icases laysResF_meta F Ls i _ m $$ [Hlays Hom] with ⟨%hagr, Hlays, Hom⟩
+  · iframe Hlays Hom
+  have hrz' : ∀ g, lay.segs.getLast? = some g → g.om.rz = [] := by
+    intro g hg'
+    rw [hg] at hg'; cases hg'
+    rw [hagr g0 (mem_segsAll hl (List.mem_of_getLast? hg)) hn hi]; exact hrz
   have hfit' : RecsFit C (recsOfSegs C Mr d.metadata
       (segsOf (histM { d with H := d.H ++ [o] }) lay.cuts)) := hfit hcuts habs.fit
   icases walGhost_inc s I $$ Hg HI with ⟨Hg, HI⟩
@@ -159,13 +224,13 @@ theorem walInvBody_append (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino
   isplitr
   · ipureintro
     exact ⟨hd, HMs, rfl, fun b hb => (walCutPos_normH _ b).1 (habs.cuts.1 b hb), habs.cuts.2.1⟩
-  iframe Hk Hv Hcf HM HI Hp
+  iframe Hk Hv Hcf HM HI Hp Hom
   iexists Ls, cl, n, F
   iframe Hg Hcl Hn Hlays HCR Hpk
   isplitr
   · ipureintro; exact Har
   isplitr
-  · ipureintro; exact walsOk_append o HW hd hl hZ hfit' hok
+  · ipureintro; exact walsOk_append o HW hd hl hZ hfit' hok hrz'
   isplitr
   · ipureintro; exact HWC
   isplitl [Htlc]
@@ -189,16 +254,19 @@ theorem walTail_append (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
     (hfit : (∀ b ∈ tg.2.2.1, b ≤ tg.1.length) →
       RecsFit C (recsOfSegs C Mr tg.2.1 (segsOf (histN tg.1) tg.2.2.1)) →
       RecsFit C (recsOfSegs C Mr tg.2.1 (segsOf (histN (tg.1 ++ [o])) tg.2.2.1)))
-    (hox : ¬ walHasMaxIdx [o.toM]) :
+    (hox : ¬ walHasMaxIdx [o.toM]) (ino : Ino) (m : OsMeta) (hino : tg.2.2.2.2.1 = ino)
+    (hn : tg.2.2.2.2.2 = none) (hrz : m.rz = []) :
     ⊢ walInv (L := L) (W := W) C Mr R jr r -∗ notCrashed (hC := L.goose_crashGS) -∗
       walTailKey (W := W) dir γ -∗ tailVar (W := W) γ tg -∗ walOpenWI (W := W) w dir i -∗
+      osMeta (L := L) ino (DFrac.own (1 : Qp).half) m -∗
       (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir i d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
         <{ walDiskAtI (W := W) dir i { d with H := d.H ++ [o] }, COMM Q d }>) -∗ ⧖ (tg.1.length + 1) -∗
       |={⊤}=> notCrashed (hC := L.goose_crashGS) ∗ walTailKey (W := W) dir γ ∗
         tailVar (W := W) γ (tg.1 ++ [o], tg.2) ∗ walOpenWI (W := W) w dir i ∗
         walLenLb (W := W) w dir i (tg.1.length + 1) ∗ (∃ d : WalDur, Q d ∗ ⌜d.H = tg.1⌝) ∗
-        ⌜(∀ b ∈ tg.2.2.1, walCutPos (tg.1.map WalOpG.toM) b) ∧ tg.2.2.1.Pairwise (· < ·)⌝ := by
-  iintro #Hinv Hnc Hk Hv Hw Hau #Hst
+        ⌜(∀ b ∈ tg.2.2.1, walCutPos (tg.1.map WalOpG.toM) b) ∧ tg.2.2.1.Pairwise (· < ·)⌝ ∗
+        osMeta (L := L) ino (DFrac.own (1 : Qp).half) m := by
+  iintro #Hinv Hnc Hk Hv Hw Hom Hau #Hst
   imod walInv_open C Mr R jr r ⊤ CoPset.subseteq_top $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
   icases (walOpenWI_cut (W := W) w dir i).1 $$ Hw with ⟨Hwc, Hpf, Hcf⟩
   ihave Hau := atomic_update_mask_weaken walAuMask_sub_top $$ Hau
@@ -209,8 +277,8 @@ theorem walTail_append (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
   icases Hacc with ⟨%dc, ⟨Hdc, %hsz⟩, Hucl⟩
   unfold walDiskAtI walDirIsI
   icases Hdc with ⟨%M, %I, HM, HI, %HMd, %hi⟩
-  imod walInvBody_append C Mr R jr r s dir γ tg o M I hfit hox $$ Hb Hk Hv Hcf HM HI Hst
-    with ⟨%d, %hp, Hb, Hk, Hv, Hcf, HM, HI, #Hp⟩
+  imod walInvBody_append C Mr R jr r s dir γ tg o M I hfit hox ino m hino hn hrz
+    $$ Hb Hk Hv Hcf HM HI Hom Hst with ⟨%d, %hp, Hb, Hk, Hv, Hcf, HM, HI, #Hp, Hom⟩
   obtain ⟨hd, HMs, hH, hcp, hpw⟩ := hp
   -- the client's copy is below the real WAL
   obtain ⟨d0, hM0, hle0⟩ := (walOptLe_some_iff _ _).1 HMd
@@ -233,7 +301,7 @@ theorem walTail_append (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (
   icases walOpenWI_lenLb (W := W) w dir i (walAppS s dir d o) I { d with H := d.H ++ [o] }
     (tg.1.length + 1) hi (walAppS_lookup s dir d o) (by simp [hH]) $$ Hw Hp with ⟨Hw, Hlb⟩
   imodintro
-  iframe Hnc Hk Hv Hw Hlb
+  iframe Hnc Hk Hv Hw Hlb Hom
   isplitl [HQ]
   · iexists dc; iframe HQ; ipureintro; rw [hle.1, hH]
   ipureintro; exact ⟨hcp, hpw⟩

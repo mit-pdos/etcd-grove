@@ -351,6 +351,19 @@ theorem NoRzW.synced (m : Fs.OsMeta) : NoRzW m.synced := rfl
 theorem NoRzW.pwPost {m : Fs.OsMeta} (h : NoRzW m) (off n k : Nat) : NoRzW (Fs.pwPost m off n k) := by
   unfold NoRzW at *; simpa [Fs.pwPost] using h
 
+/-- **The strict `PastZ`** (W1-J; `notes/axiom-review/w1-restate.md` §8 step (2)): with no resize since
+the last sync (`NoRzW`), the candidates past `hi` are only the zero stamped 0. What the written tail
+(`TailMeta`/`TailMetaW`) knows past its `hi`; `TailMetaT` (`cut`'s truncate window) has only `PastZ`. -/
+theorem PastZ.strict {m : Fs.OsMeta} (h : PastZ m) (hr : NoRzW m) :
+    ∀ b c, m.hi ≤ b → m.pc b = some c → ∀ q ∈ c, q = (0, 0) := by
+  intro b c hb hc q hq
+  obtain ⟨h1, h2⟩ := h b c hb hc q hq
+  unfold NoRzW at hr
+  rw [hr] at h2
+  rcases h2 with h2 | h2
+  · exact Prod.ext h1 h2
+  · simp at h2
+
 /-- **What the program knows of the tail's `OsMeta` `m` and bytes `bs`** (`walTailW`): all its bytes,
 no mappings, the candidates past its size (`TailZ`: zeros known past it, `MetaOk.zf`, a fact of the
 state, which the WAL invariant does not keep and a step's crash condition needs, `crashOkA_tail`'s
@@ -387,6 +400,11 @@ theorem TailMetaW.winT {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMetaW m bs)
 
 theorem TailMetaW.noRz {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMetaW m bs) : NoRzW m :=
   h.2.2.2.2.2.2
+
+/-- The written tail's strict `PastZ` (`PastZ.strict`). -/
+theorem TailMetaW.pastZ0 {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMetaW m bs) :
+    ∀ b c, m.hi ≤ b → m.pc b = some c → ∀ q ∈ c, q = (0, 0) :=
+  h.2.2.2.2.2.1.strict h.2.2.2.2.2.2
 
 theorem TailMeta.pastZ {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMeta m bs) : PastZ m :=
   h.2.2.2.2.2.1

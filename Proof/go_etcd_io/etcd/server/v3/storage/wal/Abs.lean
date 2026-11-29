@@ -301,8 +301,12 @@ def WinCands (S old : List w8) (wr : Nat) (g : SegG) : Prop :=
   ∀ b, wr ≤ b → b < (segBytesX g).length →
     ∀ q ∈ ((segBytesX g).getD b (0, [])).2, WinShape S old g.om.rz b q
 
-theorem WinCands.snoc {S X old : List w8} {wr : Nat} {g : SegG} (h : WinCands S old wr g) :
-    WinCands (S ++ X) old wr g :=
+/-- The stream grows (`Save`'s commit) over a tail with no resize since the last sync (`g.om.rz = []`,
+the handle's `NoRzW` at the commit: `walTail_append`). The premise is not used yet: it is what
+`WinShape`'s resize case, once restricted to past the stream (`notes/axiom-review/w1-restate.md` §8
+step (4), §11), needs here. -/
+theorem WinCands.snoc {S X old : List w8} {wr : Nat} {g : SegG} (h : WinCands S old wr g)
+    (_hrz : g.om.rz = []) : WinCands (S ++ X) old wr g :=
   ⟨h.1, fun b hb1 hb2 q hq => (h.2 b hb1 hb2 q hq).snoc⟩
 
 /-- **The last segment `g` in a resize window** (I3b; `WalAbsD.last`): `TailLast`'s `ByteOk` below the
