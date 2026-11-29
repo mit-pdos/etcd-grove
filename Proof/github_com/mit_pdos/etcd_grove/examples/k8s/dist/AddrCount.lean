@@ -38,12 +38,12 @@ theorem AddrCount.wp_proof
   · simp only [h0, decide_true, ↓reduceIte]
     wp_auto
     wp_apply hStore
-    wp_auto
+    try wp_auto
     wp_end
   simp only [h0, decide_false, ↓reduceIte]
   wp_auto
   wp_apply hNode
-  wp_auto
+  try wp_auto
   wp_end
 
 end proof

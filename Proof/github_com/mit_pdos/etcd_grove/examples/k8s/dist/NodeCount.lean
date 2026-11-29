@@ -32,15 +32,14 @@ theorem NodeCount.wp_proof :
   wp_auto
   unfold distNodeCount
   by_cases h0 : w.Kind' = W64 0
-  · simp only [h0, decide_true, ↓reduceIte]
-    wp_auto
+  · rw [if_pos h0]
+    repeat (simp only [h0, decide_true, ↓reduceIte]; try wp_auto)
     wp_end
   by_cases h1 : w.Kind' = W64 1
-  · simp only [h0, h1, decide_true, decide_false, ↓reduceIte]
-    wp_auto
+  · rw [if_neg h0, if_pos h1]
+    repeat (simp only [h0, h1, decide_true, decide_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
     wp_end
-  simp only [h0, h1, decide_false, ↓reduceIte]
-  wp_auto
+  repeat (simp only [h0, h1, decide_false, Bool.false_eq_true, ↓reduceIte]; try wp_auto)
   wp_end
 
 end proof

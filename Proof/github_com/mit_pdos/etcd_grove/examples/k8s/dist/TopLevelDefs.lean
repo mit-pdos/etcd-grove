@@ -97,7 +97,7 @@ def deploymentLit (d : Deployment) : Expr :=
      fld go!"Ops" go.int (Val #w.ops), fld go!"Watchers" go.int (Val #w.watchers),
      fld go!"WOps" go.int (Val #w.wops), fld go!"Apiservers" go.int (Val #w.apiservers),
      fld go!"Rounds" go.int (Val #w.rounds)]
-  let addrsE (as : List GoString) := lit (go.GoType.SliceType go.string) (as.map (fun a => KeyedElement none (str a)))
+  let addrsE (addrs : List GoString) := lit (go.GoType.SliceType go.string) (addrs.map (fun a => KeyedElement none (str a)))
   lit dist.Deployment.ty
     [fld go!"Cluster" github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Deployment.ty
        (etcd_dist.deploymentLit d.cluster),

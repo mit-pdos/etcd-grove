@@ -39,27 +39,36 @@ theorem wp_deploymentLit {s : Stuckness} {E : CoPset} (d : Deployment) (Φ : val
       WP (deploymentLit d) @ s; E {{ Φ }} := by
   iintro HΦ
   simp only [deploymentLit]
+  wp_pures
   wp_bind (etcd_dist.deploymentLit d.cluster)
   iapply (etcd_dist.wp_deploymentLit d.cluster)
   iintro %cv #Hc
   wp_pures
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string))))
     (Val (LiteralValueV _)))
-  iapply (etcd_dist.wp_nodesLitE d.storeAddrs)
-  iintro %ssl Hs
+  iapply (wp_sliceLit_exprs (V := GoString) (t := go.string) (fun n => Val #n)
+    (fun n v => iprop(⌜v = id n⌝)) (fun n Ψ' => by iintro H'; wp_pures; iapply H'; ipureintro; rfl) d.storeAddrs)
+  iintro %ssl %vs Hs Hvs
+  ihave %Hvs := bigSepL2_eq_map id d.storeAddrs vs $$ Hvs
+  rw [List.map_id] at Hvs
+  subst Hvs
   imod (ownSlice_persist _ _ _) $$ Hs with Hs
   wp_pures
   wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.string))))
     (Val (LiteralValueV _)))
-  iapply (etcd_dist.wp_nodesLitE d.compAddrs)
-  iintro %csl Hcs
+  iapply (wp_sliceLit_exprs (V := GoString) (t := go.string) (fun n => Val #n)
+    (fun n v => iprop(⌜v = id n⌝)) (fun n Ψ' => by iintro H'; wp_pures; iapply H'; ipureintro; rfl) d.compAddrs)
+  iintro %csl %vs Hcs Hvs
+  ihave %Hvs := bigSepL2_eq_map id d.compAddrs vs $$ Hvs
+  rw [List.map_id] at Hvs
+  subst Hvs
   imod (ownSlice_persist _ _ _) $$ Hcs with Hcs
   wp_pures
   iapply HΦ
   iunfold deploymentRepr
+  simp only [Workload.val]
   iframe
-  ipureintro
-  exact ⟨rfl, rfl⟩
+  iexact Hc
 
 end lit
 
