@@ -131,10 +131,11 @@ KEEP_IMPORTS = ('TopLevelDefs', 'Net.Statement.DistDeploy', 'Robustness.Statemen
                 'examples.lib.remote.counter.Shared')
 
 
-def variant_text(t, src, kitlibs_module):
+def variant_text(t, src, kitlibs_module, heap_at=True):
     """The KitLibs variant of statement file text `t` (written from `src`): its premises replaced by
     the one `KitLibs` premise, `kitLibs.premise` beside it. kitgen's export writes it (its first
-    line kitgen's header instead of this one)."""
+    line kitgen's header instead of this one). `heap_at`: declare `heapAt` (False when the statement's
+    `TopLevelDefs` declares it)."""
     pkg = re.search(r'^namespace (\S+)\n\n(?:open|attribute|/--|abbrev|def)', t, re.M)
     pkg = re.findall(r'^namespace (\S+)$', t, re.M)
     pkg = [p for p in pkg if p != 'Perennial'][0]
@@ -151,6 +152,9 @@ def variant_text(t, src, kitlibs_module):
     rest = [line for line in lines[i:] if line.strip()]
     deploy = next(line for line in rest if 'DistDeploy ' in line)
     robust = next(line for line in rest if 'Robustness.Robust ' in line)
+    # the `σ`/`g` binders as the statement has them (with `threads`, or without when it names a bound)
+    sg = next(line for line in rest if '(σ : Nat → state)' in line).strip()
+    sg = sg[2:] if sg.startswith('∀ ') else sg
     # the binder block's last line, without its trailer (`,` or the `(σ ...)` binders)
     last = binders[-1]
     last = last[:last.index('[go.BasicIntoValInj]') + len('[go.BasicIntoValInj]')]
@@ -179,7 +183,8 @@ def variant_text(t, src, kitlibs_module):
     o.append(f'namespace {pkg}\n\n')
     o.append('open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)\n\n')
     o.append('attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet\n\n')
-    o.append(HEAP_AT + '\n')
+    if heap_at:
+        o.append(HEAP_AT + '\n')
     o.append('/-- The libraries\' premise: `KitLibs` at every machine\'s heap (the non-vacuity instance\'s type). -/\n')
     o.append('def kitLibs.premise : Prop :=\n')
     o += [b + '\n' for b in binders[:-1]]
@@ -190,7 +195,7 @@ def variant_text(t, src, kitlibs_module):
     o += [b + '\n' for b in binders[:-1]]
     o.append(binders[-1] + ',\n')
     o.append('    (∀ G L, letI := heapAt G L; KitLibs remoteGF) →\n')
-    o.append('    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
+    o.append(f'    ∀ {sg}\n')
     o.append(deploy.rstrip() + '\n')
     o.append(robust.rstrip() + '\n\n')
     o.append(f'end {pkg}\nend Perennial\n')

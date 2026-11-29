@@ -234,9 +234,13 @@ def spec_file(kit, kg):
     st, pkg = kg['statement'], kg['lean_pkg']
     ms = machines(kg)
     o = [lean_header(kit), doc(st['doc']), 'module\n\n']
-    o.append(f'public import Dsverify.Proof.{pkg}.TopLevelDefs\n')
-    o.append('public import Dsverify.Proof.Bounds\n')  # remoteStepBound (fix 5a)
-    o.append(lines(st.get('imports')))
+    if 'import_list' in st:
+        # every import, in the kit's order (instead of TopLevelDefs, Bounds, then `imports`)
+        o.append(lines(st['import_list']))
+    else:
+        o.append(f'public import Dsverify.Proof.{pkg}.TopLevelDefs\n')
+        o.append('public import Dsverify.Proof.Bounds\n')  # remoteStepBound (fix 5a)
+        o.append(lines(st.get('imports')))
     o.append('\n@[expose] public section\n\nnoncomputable section\n\n'
              'set_option linter.iris.style.nameCheck false\n\nnamespace Perennial\n\n'
              'open Iris Iris.BI Net\n\n')
@@ -251,7 +255,11 @@ def spec_file(kit, kg):
     for m in ms:
         o.append(f'    [{m.n}_sem : cmd.{m.n}.Assumptions]\n')
     ps = premises(st)
-    if ps:
+    if 'binders' in st:
+        # the binders after the machines' (`[go.BasicIntoValInj]` to the `σ`/`g` line), as written;
+        # its premises then are in it (`premises` gives only their classes)
+        o.append(lines(st['binders']))
+    elif ps:
         o.append('    [go.BasicIntoValInj],\n')
         o.extend(t for _, t, _ in ps)
         o.append('    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
@@ -259,7 +267,8 @@ def spec_file(kit, kg):
         o.append('    [go.BasicIntoValInj]\n')
         o.append('    (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
     o.append(f'    DistDeploy {st["addrs"]} (system σ) g →\n')
-    o.append(f'    Robustness.Robust [] (system σ) g threads {st["steps"]}\n\n')
+    # `threads`: a bound the statement names (no `threads` binder), else the `threads` binder
+    o.append(f'    Robustness.Robust [] (system σ) g {st.get("threads", "threads")} {st["steps"]}\n\n')
     o.append(f'end {pkg}\nend Perennial\n')
     return ''.join(o)
 
@@ -785,7 +794,9 @@ def kitlibs_spec_file(kit, kg):
     """The challenge's statement: the landed statement (`spec_file`, from KITGEN) with its premises
     replaced by the one `KitLibs` premise, `kitLibs.premise` beside it: etc/kitlibs-check.py
     --variant's text, kitgen's header as its first line."""
-    text, _, _ = _kitlibs_check().variant_text(spec_file(kit, kg), f'etc/dsv/{kit}.py', kitlibs_module(kg))
+    # (heapAt declared in TopLevelDefs, `heap_at='defs'`: the variant does not declare it again)
+    text, _, _ = _kitlibs_check().variant_text(spec_file(kit, kg), f'etc/dsv/{kit}.py', kitlibs_module(kg),
+                                               heap_at=kg['statement'].get('heap_at') != 'defs')
     return lean_header(kit).rstrip('\n') + ' (the challenge\'s KitLibs variant of the statement)\n' + \
         text.split('\n', 1)[1]
 
@@ -1099,7 +1110,8 @@ def challenge_plan(kit, kg):
     gen_all = set()
     for k, m in kits.items():
         gen_all |= {g for g in gen_outputs(m) if g in imports}
-    missing = sorted(g for g in gen_outputs(kits[kit]) if g in imports and g not in allow)
+    # (only those in the kit's trees: the others, a library's of the kit's project, gods', are exported)
+    missing = sorted(g for g in gen_outputs(kits[kit]) if g in imports and in_roots(g, roots) and g not in allow)
     if missing:
         sys.exit('kitgen: gen-init\'s generated files of the kit are not on challenge_allow:\n  ' + '\n  '.join(missing))
     # other kits' trees: what this kit's landed proof uses of them, and every kit's generated
