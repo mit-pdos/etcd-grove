@@ -1,0 +1,1 @@
+{"src": "traces/five.ndjson.gz", "a": 4152, "mid": ["{\"boot\":\"1794758367322394939\",\"commit\":124,\"e\":\"fsm.apply\",\"entry\":{\"term\":3,\"type\":\"command\",\"value\":\"000000000000006cfffffffffffffef1\"},\"index\":124,\"k\":4152,\"node\":\"raft4\",\"seq\":604}"], "b": 4152, "c": 4451, "n": 4153, "op": "dup"}

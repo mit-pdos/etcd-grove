@@ -1,0 +1,1 @@
+{"src": "traces/five.ndjson.gz", "a": 5246, "mid": ["{\"boot\":\"1794758367288849576\",\"e\":\"log.store\",\"entries\":[{\"term\":5,\"type\":\"command\",\"value\":\"000000000000008cfffffffffffffeec\"}],\"first\":155,\"k\":5247,\"node\":\"raft5\",\"seq\":755}"], "b": 5247, "c": 5546, "n": 5247, "op": "perturb"}

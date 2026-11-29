@@ -1,0 +1,1 @@
+{"src": "traces/cuts.ndjson.gz", "a": 5098, "mid": ["{\"boot\":\"1794758439296636447\",\"e\":\"rpc.recv\",\"k\":5099,\"kind\":\"append\",\"node\":\"raft3\",\"req\":{\"commit\":264,\"entries\":[{\"term\":11,\"type\":\"barrier\",\"value\":\"\"}],\"prevLogIndex\":264,\"prevLogTerm\":11,\"term\":11},\"seq\":1267,\"src\":\"raft2\"}"], "b": 5099, "c": 5398, "n": 5103, "op": "perturb"}

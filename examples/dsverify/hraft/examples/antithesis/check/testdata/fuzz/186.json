@@ -1,0 +1,1 @@
+{"src": "traces/chaos.ndjson.gz", "a": 871, "mid": ["{\"boot\":\"1794544441440942173\",\"e\":\"rpc.return\",\"k\":872,\"kind\":\"heartbeat\",\"node\":\"raft1\",\"peer\":\"raft3\",\"req\":{\"lastLogIndex\":48,\"lastLogTerm\":2,\"term\":3},\"resp\":{\"granted\":true,\"term\":3},\"seq\":14}"], "b": 872, "c": 1171, "n": 1171, "op": "perturb"}

@@ -1,0 +1,1 @@
+{"src": "traces/prevote.ndjson.gz", "a": 4296, "mid": ["{\"boot\":\"1794618824499146992\",\"e\":\"rpc.recv\",\"k\":4297,\"kind\":\"append\",\"node\":\"raft3\",\"req\":{\"commit\":0,\"entries\":[],\"prevLogIndex\":0,\"prevLogTerm\":1,\"term\":11},\"seq\":1235,\"src\":\"raft2\"}"], "b": 4297, "c": 4596, "n": 4596, "op": "perturb"}

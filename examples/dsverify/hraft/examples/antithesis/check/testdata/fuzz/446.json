@@ -1,0 +1,1 @@
+{"src": "traces/cuts.ndjson.gz", "a": 1617, "mid": ["{\"boot\":\"1794758439334464893\",\"e\":\"rpc.send\",\"k\":1618,\"kind\":\"append\",\"node\":\"raft1\",\"peer\":\"raft2\",\"req\":{\"commit\":84,\"entries\":[{\"term\":5,\"type\":\"barrier\",\"value\":\"\"}],\"prevLogIndex\":86,\"prevLogTerm\":5,\"term\":5},\"seq\":677}"], "b": 1618, "c": 1917, "n": 1618, "op": "perturb"}

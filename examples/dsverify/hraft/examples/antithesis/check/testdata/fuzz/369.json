@@ -1,0 +1,1 @@
+{"src": "traces/prevote.ndjson.gz", "a": 4397, "mid": ["{\"boot\":\"1794618824575697317\",\"commit\":237,\"e\":\"fsm.apply\",\"entry\":{\"term\":11,\"type\":\"command\",\"value\":\"00000000000000d000000000000001a0\"},\"index\":238,\"k\":4398,\"node\":\"raft1\",\"seq\":1631}"], "b": 4398, "c": 4697, "n": 4398, "op": "perturb"}
