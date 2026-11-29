@@ -295,7 +295,31 @@ reachable from it is added and named in the header.
 
 ### K12a-1 (2026-11-29)
 
-START HERE (next agent; K12a-4's handoff, 2026-11-29):
+START HERE (next agent; K12a-5's handoff, 2026-11-29):
+- Merged lean d200d69940 (K8 landed, raft-ready-durcommit): `e59d555e46`, no conflicts, no generated file
+  touched (pin unchanged). Build of record at `e59d555e46` (fk-lean1, `fklean1-check.sh`, the K12a targets
+  of K12a-4's record plus `TopLevelWitness`, `WellFormed`, `DeploymentLit`, `NodeCount`, `AddrCount`,
+  `InitLinked`, `PkgTable`, Spec `TopLevelRobustness`): **Build completed successfully (5945 jobs), exit 0,
+  0 errors**; log /shared/tmp/k12a/build-e59d555e46.log. fk-lean1 61 GB free after it.
+- Uncommitted, UNCHECKED drafts (stopped at the context limit): /shared/tmp/k12a/k12a5-drafts.patch
+  (`git apply` it): moves NodeMain's pure lemmas (`sum_nowrap`, `addrCount_store`, `len_of`, `ne_nil_of`,
+  `w1_ne_w0`) into `DispatchDefs` (section `pureLemmas`; a proof module cannot import NodeMain's proof),
+  adds `eps_plain` (d.WellFormed -> plainEndpoints d.eps, from etcd-dist's `members_plain`; imports
+  `etcd.dist.AddrPlain`), and opens `MainReady`, `MainDeployment`, `Orchestrator`, `NodeDeployment` proofs
+  (headers, callee hypotheses, first steps, then `sorry`). MainReady: `threadTok_level0` gives `levelTok 0`;
+  `clusterShare`'s `membersAt`/`kvReadAu` are persistent (AwaitCluster and RunStore both use them);
+  `ended.spec`/`RunStore.spec` elaborate from `[dist.Assumptions]` (its `import_etcd3_Assumption`
+  instance); `orchMachinePureK` destructs to RunStore's premises; the share's `if` is rewritten on the
+  goal (`rw [show (if ..) = .. by rw [if_pos hk]]`), as NodeMain does. MainDeployment/NodeDeployment:
+  `etcd_dist.Deployment.Endpoints.spec` on `v.Cluster'` (its post `sl ↦*`: `ipersist` it for MainReady's
+  `↦*□`); `d.Workload(j)`/`d.Node(n)` by `wp_method_call; wp_call` (zero `Workload{}` literal on the
+  not-ok path: see DeploymentLit's notes on `LiteralValue`).
+- Q9 probe written, not run: /shared/tmp/k12a/K12aQ9.lean (copy into the worktree as an untracked
+  `Scratch/` file, lean-check it, delete).
+- Next (unchanged): the four proofs, S5 (`AwaitCluster`: newClient, defer Close, 60-try loop of
+  WithTimeout/Get/cancel/Sleep; `ConnectRetry` spec+proof), Q9 confirmation (STOP if it fails).
+
+Previous handoff (K12a-4):
 - Done (fk-lean1, `lc.sh -a`, 0 errors): `7d8c470996` S4's specs. `Proof/.../k8s/dist/DispatchDefs.lean`
   (`wlPureK`, `orchMachinePureK`, `clusterShare Γ epsL` = auth-off `membersAt` + persistent `kvReadAu` for
   `AwaitCluster`, `storeOrchShare` = **`RunStore.spec`'s precondition** (∃ c Q E), `wlShareK`, `orchShareK cO d j`,
