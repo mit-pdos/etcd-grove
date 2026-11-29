@@ -300,6 +300,9 @@ def swAddrs : List GoString := swStartAddrs ++ clientAddrs''')],
                      'Dsverify.Proof.{pkg}.Base',
                      'Dsverify.Proof.{pkg}.cmd.*.Base', 'Dsverify.Proof.{pkg}.cmd.*.Init',
                      'Dsverify.Proof.{pkg}.cmd.*.PkgTable'],
+    # the challenge's opening prompt (etc/dsv/challenge-prompt.txt)
+    prompt=dict(system="a SwiftPaxos deployment (a master and five replicas, net/rpc over HTTP and TCP) over Go's net",
+                check="whose driver runs a linearizability check of the clients' history"),
     roles=[dict(cmd='orch'), dict(cmd='client{id}', ids=list(range(6))),
            dict(cmd='server{id}', ids=list(range(1, 7)))],
     boot=dict(
