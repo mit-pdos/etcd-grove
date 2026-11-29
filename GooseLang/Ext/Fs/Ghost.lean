@@ -86,10 +86,10 @@ structure OsMeta where
   none of them is written). A sync of a file whose last page is known zero past the size makes the
   zeros known from the size on (`OsMeta.synced`). -/
   cz : Nat := 0
-  /-- Stamps of resizes of the file known to the client (each among the file's `OsFile.rzs`,
-  `MetaOk.rz`): a resize that landed with its cut-off candidates known (`rsPostK true`) adds its
-  stamp; nothing else changes it. Ghost only: what a client (the WAL, at a crash) needs to tell a
-  resize's zero candidates from a `pwrite`'s (W1, `notes/wal-fsext-plan.md` §2.5). -/
+  /-- Stamps of resizes of the file known to the client: a resize that landed with its cut-off
+  candidates known (`rsPostK true`) adds its stamp; nothing else changes it. Ghost only, tied to no
+  field of the file (the semantics records no resize stamps): a client's own bookkeeping of which
+  candidates it learned from a resize's post (the WAL's `NoRzW`, `TcFrom`). -/
   rz : List Nat := []
   /-- **The sizes a crash may leave the file at**, if known (`some l`): each of `OsFile.CrashSz`
   (`OsFile.crashSizes`) is in `l` (`MetaOk.xs`), where
@@ -352,8 +352,6 @@ structure MetaOk (i : Ino) (m : OsMeta) (f : OsFile) : Prop where
   zf : ∀ z, m.zf = some z → f.size ≤ z ∧ ∀ b, z ≤ b → f.cand b = [(0, 0)]
   tail : ∀ b c, f.size ≤ b → m.tc !! b = some c → f.cand b = c
   cz : ∀ b, f.size ≤ b → b < m.cz → f.cache b = 0
-  /-- The resize stamps `m` knows are the file's. -/
-  rz : ∀ s ∈ m.rz, s ∈ f.rzs
   /-- The page cache is zero from the zeros known on (no step writes the page cache past every
   change's announced range; a sync zeroes it past the size's last page). What lets a write that
   lands up to the zeros known raise `cz` (`pwPost`). -/
@@ -390,9 +388,6 @@ structure OsCoh (Γb : GMap (Ino × Nat) ByteG) (Γm : GMap Ino OsMeta)
     ∀ b, inRange ti.lo ti.hi b = true → ∃ c0, f.cand b = c0 ++ [(ti.val b, ti.n)] ∧
       (∀ z, ti.m0.zf = some z → z ≤ b → c0 = [(0, 0)]) ∧
       ∀ c, ti.m0.size ≤ b → ti.m0.tc !! b = some c → c0 = c
-  /-- A resize in flight has its stamp among its file's resize stamps (its first step recorded it). -/
-  tok_rz : ∀ t ti, Γt !! t = some ti → ti.kind.isResize = true → ∃ f, st.file ti.ino = some f ∧
-    ti.n ∈ f.rzs
   /-- A cut is at most the last change's number. -/
   cut_le : ∀ i m c, Γm !! i = some m → m.cut = some c → c ≤ st.fs.stamp
 
@@ -1402,7 +1397,7 @@ theorem metaOk_ofDisk {st : OsState} {i : Ino} (img : Nat → w8) (sz : Nat)
     MetaOk st i (initMeta (OsFile.ofDisk img sz)) (OsFile.ofDisk img sz) := by
   refine ⟨rfl, by simp [initMeta, OsFile.ofDisk], by simp [initMeta, OsFile.ofDisk], ?_, ?_, ?_, ?_,
     fun b c _ h => tailMap_cand _ b c h, fun b _ h => absurd h (by simp [initMeta]),
-    fun s h => by simp [initMeta] at h, ?_, fun b hb => diskByte_past hb, ?_⟩
+    ?_, fun b hb => diskByte_past hb, ?_⟩
   · intro b len
     simp only [initMeta]
     constructor
@@ -1427,7 +1422,7 @@ theorem osInit_wf_coh {st : OsState} (h : FsInit st) :
   obtain ⟨hproc, -, -, -, -, -, hdisk, -, -⟩ := h
   have hdisk' : ∀ i f, st.file i = some f → ∃ img sz, f = OsFile.ofDisk img sz :=
     fun i f hf => let ⟨img, sz, _, h⟩ := (hdisk i f hf).2; ⟨img, sz, h⟩
-  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩, ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩⟩
   · intro fd d h; simp [hproc, ProcState.empty] at h
   · intro b m h; simp [hproc, ProcState.empty] at h
   · intro b1 m1 _ _ h; simp [hproc, ProcState.empty] at h
@@ -1467,7 +1462,6 @@ theorem osInit_wf_coh {st : OsState} (h : FsInit st) :
   · simp [hproc, ProcState.empty]
   · intro t; simp [hproc, ProcState.empty]
   · intro t ti c h; simp at h
-  · intro t ti h; simp at h
   · intro t ti h; simp at h
   · intro t ti h; simp at h
   · intro t ti h; simp at h

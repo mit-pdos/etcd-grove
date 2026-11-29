@@ -332,7 +332,7 @@ theorem crashRestAt_take_tok (hL : OsGS GF) (Q : OsState → OsState → Prop) (
       ([∗list] r ∈ rs, bytesG hL ti.ino r.1 r.2.1 r.2.2) -∗
       ⌜FileCrashAt st st' V' ti.ino ti.meta ((ti.lo, DFrac.own 1, ti.saved) :: rs) ∧
         TokPast ti (st'.fs.files !! ti.ino) ∧
-        ∃ f, st.fs.files !! ti.ino = some f ∧ (ti.kind.isResize = true → ti.n ∈ f.rzs) ∧
+        ∃ f, st.fs.files !! ti.ino = some f ∧
           ∀ b c, inRange ti.lo ti.hi b = true → ti.m0.size ≤ b → ti.m0.pc b = some c →
             f.cand b = c ++ [(ti.val b, ti.n)]⌝ ∗
         (if tk then fileStartO hL' ti.ino (st'.fs.files !! ti.ino) else emp) ∗
@@ -363,12 +363,9 @@ theorem crashRestAt_take_tok (hL : OsGS GF) (Q : OsState → OsState → Prop) (
   isplitr
   · ipureintro
     obtain ⟨f, hf, hmok⟩ := hcoh.meta_some ti.ino ti.meta hmo
-    refine ⟨⟨crashSeen_crashed hseen, fun hn => hnamed _ hn, ?_⟩, hpast, f, hf, fun hrs => ?_,
+    refine ⟨⟨crashSeen_crashed hseen, fun hn => hnamed _ hn, ?_⟩, hpast, f, hf,
       fun b c hin hb hc => ?_⟩
     rotate_left
-    · obtain ⟨f1, hf1, hn1⟩ := hcoh.tok_rz t ti hti hrs
-      simp only [OsState.file, hf, Option.some.injEq] at hf1
-      subst hf1; exact hn1
     · obtain ⟨f1, hf1, hc1⟩ := hcoh.tok_cand t ti hti
       simp only [OsState.file, hf, Option.some.injEq] at hf1
       subst hf1
@@ -377,7 +374,7 @@ theorem crashRestAt_take_tok (hL : OsGS GF) (Q : OsState → OsState → Prop) (
       rcases OsMeta.pc_some hc with ht | ⟨z, hz0, hzb, rfl⟩
       · rw [htc c hb ht]
       · rw [hz z hz0 hzb]
-    refine ⟨f, hf, fun hcut r hr k hk => ?_, hmok.rz,
+    refine ⟨f, hf, fun hcut r hr k hk => ?_,
       fun b c hb hc => hmok.pc_cand b c (by rw [← hmok.size]; exact hb) hc⟩
     obtain ⟨f1, hf1, -, -, -, hrel⟩ := hcoh.bytes ti.ino _ _ (hxs r hr k hk)
     simp only [OsState.file, hf, Option.some.injEq] at hf1
@@ -429,7 +426,7 @@ def SegCrashAt (st st' : OsState) (V' : Hist) (g : SegG) : Prop :=
   FileCrashedR g.om [(0, DFrac.own (1 : Qp).half, g.bs)] (st'.fs.files !! g.ino) ∧
     (Named V'.now g.ino → (st'.fs.files !! g.ino).isSome) ∧
     ∃ f, st.fs.files !! g.ino = some f ∧ (∀ b (y : ByteG), g.bs[b]? = some y → f.cand b = y.2) ∧
-      (∀ s ∈ g.om.rz, s ∈ f.rzs) ∧ ∀ b c, g.om.size ≤ b → g.om.pc b = some c → f.cand b = c
+      ∀ b c, g.om.size ≤ b → g.om.pc b = some c → f.cand b = c
 
 theorem ifStart_eq (L' : GooseLocalGS GF) (tk : Bool) (i : Ino) (fo : Option OsFile) :
     (if tk then fileStartO (gooseOsGS (L := L')) i fo else emp) ⊢
@@ -463,8 +460,8 @@ theorem crashRestAt_take_seg (Q : OsState → OsState → Prop) (L L' : GooseLoc
     iframe Hr Hm Hb
     isplitr
     · ipureintro
-      obtain ⟨h1, h2, f, hf, h3, h4, h5⟩ := hfc
-      exact ⟨h1, h2, f, hf, cands_cover (runsCover_one _ _) (h3 hcut), h4, h5⟩
+      obtain ⟨h1, h2, f, hf, h3, h5⟩ := hfc
+      exact ⟨h1, h2, f, hf, cands_cover (runsCover_one _ _) (h3 hcut), h5⟩
     iapply ifStart_eq L' tk g.ino _ $$ Hf
   | some fl =>
     simp only []
@@ -484,7 +481,7 @@ theorem crashRestAt_take_seg (Q : OsState → OsState → Prop) (L L' : GooseLoc
         iapply BigSepL.bigSepL_singleton.2; iexact Hb2
       icases BigSepL.bigSepL_cons.1 $$ Hbs with ⟨Hb1, Hbs⟩
       icases BigSepL.bigSepL_singleton.1 $$ Hbs with Hb2
-      obtain ⟨⟨h1, h2, f, hf, h3, h4, h5⟩, hpast, f1, hf1, -, htc⟩ := hfc
+      obtain ⟨⟨h1, h2, f, hf, h3, h5⟩, hpast, f1, hf1, htc⟩ := hfc
       rw [hf] at hf1; cases hf1
       have hcov := runsCover_fl hok
       have hmeta : g.om = wrMeta fl.m fl.off fl.data fl.n := hok.2.2.2.2.1
@@ -492,12 +489,10 @@ theorem crashRestAt_take_seg (Q : OsState → OsState → Prop) (L L' : GooseLoc
       iframe Hr Hb1 Hb2
       isplitr
       · ipureintro
-        refine ⟨?_, h2, f, hf, cands_cover hcov (h3 ?_), fun s hs => h4 s ?_, ?_⟩
+        refine ⟨?_, h2, f, hf, cands_cover hcov (h3 ?_), ?_⟩
         · rw [hmeta]; exact fileCrashedR_wrMeta hoff (fileCrashedR_cover _ hcov h1) hpast
         · show (cfMeta fl.m fl.off fl.data.length).cut = none
           simp [cfMeta, OsMeta.announce, hcut0]
-        · rw [hmeta, wrMeta_rz] at hs
-          simpa [cfMeta, TokInfo.meta, TokInfo.lo, TokInfo.hi, TokInfo.target] using hs
         · rw [hmeta]
           refine wrMeta_pc_cand hoff (fun b c hb hc => h5 b c (by simp only [TokInfo.meta, announce_size]; exact hb) hc)
             (fun b c hin hb hc => ?_)
@@ -519,21 +514,16 @@ theorem crashRestAt_take_seg (Q : OsState → OsState → Prop) (L L' : GooseLoc
         $$ Hr Ht [Hb1] with ⟨%hfc, Hf, Hr, Ht, Hbs⟩
       · iapply BigSepL.bigSepL_singleton.2; iexact Hb1
       icases BigSepL.bigSepL_singleton.1 $$ Hbs with Hb1
-      obtain ⟨⟨h1, h2, f, hf, h3, h4, h5⟩, hpast, f1, hf1, htrz, htc⟩ := hfc
+      obtain ⟨⟨h1, h2, f, hf, h3, h5⟩, hpast, f1, hf1, htc⟩ := hfc
       rw [hf] at hf1; cases hf1
       simp only [rsKind_lo] at h1 h3
       have hcov := runsCover_rz hok
       iframe Hr Hb1
       isplitr
       · ipureintro
-        refine ⟨?_, h2, f, hf, cands_cover hcov (h3 ?_), fun s hs => ?_, ?_⟩
+        refine ⟨?_, h2, f, hf, cands_cover hcov (h3 ?_), ?_⟩
         · rw [hok.2.2.1]; exact fileCrashedR_rzMeta (fileCrashedR_cover _ hcov h1) hpast
         · rw [rsKind_meta]; simp [hcut0]
-        · rw [hok.2.2.1] at hs
-          simp only [rzMeta, List.mem_cons] at hs
-          rcases hs with rfl | hs
-          · exact htrz (by cases tr <;> rfl)
-          · exact h4 s (by rw [rsKind_meta]; simpa using hs)
         · rw [hok.2.2.1]
           refine rzMeta_pc_cand (fun b c hb hc => h5 b c ?_ ?_) (fun b c hin hb hc => ?_)
           · rw [rsKind_meta]; simpa using hb

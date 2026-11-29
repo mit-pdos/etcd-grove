@@ -35,7 +35,7 @@ theorem osWf_fds {st : OsState} (hwf : OsWf st) (X : GMap w64 OsFd)
 
 theorem MetaOk.fds {st : OsState} {p : Ino} {m : OsMeta} {f : OsFile} (X : GMap w64 OsFd)
     (h : MetaOk st p m f) : MetaOk (st.setProc { st.proc with fds := X }) p m f :=
-  ⟨h.size, h.lo, h.hi, h.maps, h.targets, h.dur, h.zf, h.tail, h.cz, h.rz, h.zc, h.ce, h.xs⟩
+  ⟨h.size, h.lo, h.hi, h.maps, h.targets, h.dur, h.zf, h.tail, h.cz, h.zc, h.ce, h.xs⟩
 
 theorem osCoh_fds {st : OsState} {Γb Γm Γf Γt} (hcoh : OsCoh st Γb Γm Γf Γt) (X : GMap w64 OsFd) :
     OsCoh (st.setProc { st.proc with fds := X }) Γb Γm X Γt :=
@@ -59,7 +59,7 @@ theorem osWf_closeFd {st : OsState} (hwf : OsWf st) (fd : w64) (d : OsFd) : OsWf
 
 theorem MetaOk.closeFd {st : OsState} {p : Ino} {m : OsMeta} {f : OsFile} (fd : w64) (d : OsFd)
     (h : MetaOk st p m f) : MetaOk (st.closeFd fd d) p m f :=
-  ⟨h.size, h.lo, h.hi, h.maps, h.targets, h.dur, h.zf, h.tail, h.cz, h.rz, h.zc, h.ce, h.xs⟩
+  ⟨h.size, h.lo, h.hi, h.maps, h.targets, h.dur, h.zf, h.tail, h.cz, h.zc, h.ce, h.xs⟩
 
 theorem osCoh_closeFd {st : OsState} {Γb Γm Γf Γt} (hcoh : OsCoh st Γb Γm Γf Γt) (fd : w64) (d : OsFd) :
     OsCoh (st.closeFd fd d) Γb Γm (GMap.delete fd st.proc.fds) Γt :=
@@ -638,7 +638,7 @@ theorem wp_osFsync2 (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (lo : Nat) (
       · refine ⟨by simp [OsMeta.synced, hmo.size, f', synced_size],
           by simp [OsMeta.synced, f', OsFile.synced, hmo.size],
           by simp [OsMeta.synced, f', OsFile.synced, hmo.size], hmo.maps,
-          fun t c ht hc => absurd hc (hni t c ht), ?_, ?_, ?_, ?_, fun _ h => by simp [OsMeta.synced] at h,
+          fun t c ht hc => absurd hc (hni t c ht), ?_, ?_, ?_, ?_,
           ?_,
           fun b hb => by
             simp only [f', synced_size] at hb
@@ -895,7 +895,7 @@ theorem wp_osFsyncB (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (hE : ↑osN
           fun s hs => by
             simp only [OsMeta.bsynced, f', OsFile.synced] at hs ⊢; subst hs
             have := hmo.hi _ hszf.1; have := hmo.size; omega, hmo.maps,
-          fun t c ht hc => absurd hc (hni t c ht), ?_, ?_, ?_, ?_, hmo.rz, ?_,
+          fun t c ht hc => absurd hc (hni t c ht), ?_, ?_, ?_, ?_, ?_,
           fun b hb => by
             simp only [f', synced_size] at hb
             simp only [f', OsFile.synced, if_neg (hnoI b)]
