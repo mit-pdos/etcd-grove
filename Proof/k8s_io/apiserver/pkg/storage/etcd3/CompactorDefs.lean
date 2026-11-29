@@ -11,8 +11,8 @@ deleted once written, always a revision the cluster reached: else the compactor 
 `nonissues/k8s-apiserver-compactor-missing-key-panic.md`, or compacts at a future revision), and the
 client's KV state is the workload's (its invariant owns `etcdKV`). So the compactor takes a contract
 from its caller, `casOk`, as etcd's own compactor takes the server's `compactableOk`: for a round's
-transaction, the caller's atomic update at each member, whose result gives the round's facts. The
-caller's ghost state: `Seen` (persistent: the key was written) and `recorded c` (persistent: a
+transaction, given one time receipt, the caller's atomic update at each member, whose result gives
+the round's facts. The caller's ghost state: `Seen` (persistent: the key was written) and `recorded c` (persistent: a
 compactor put `FormatInt c`).
 
 The watch loop (`runWatchLoop`, Q1 (b) of the plan, the user's approval of D2 2026-11-04) reads
@@ -116,11 +116,13 @@ def casPost (γk : KVNames) (Seen : IProp GF) (recorded : w64 → IProp GF) (ev 
        revOk γk c))
 
 /-- **The compactor's contract** (persistent; the caller's, see the file header): given `ev = 0` or
-`Seen`, and a revision `rev` it may write (`revOk`), the round's transaction's atomic update at each
-of the client's KVs `ks`, fired at most once, whose result gives `casPost`. -/
+`Seen`, a revision `rev` it may write (`revOk`) and one time receipt (`⧗ 1`, the round's: a write's
+revision is paid for by a step, so that the cluster's revision stays below the receipt bound), the
+round's transaction's atomic update at each of the client's KVs `ks`, fired at most once, whose
+result gives `casPost`. -/
 def casOk (ks : List KVNames) (γk : KVNames) (Seen : IProp GF)
     (recorded : w64 → IProp GF) : IProp GF :=
-  iprop(□ ∀ (ev rev : w64), (⌜ev = W64 0⌝ ∨ Seen) -∗ revOk γk rev -∗
+  iprop(□ ∀ (ev rev : w64), (⌜ev = W64 0⌝ ∨ Seen) -∗ revOk γk rev -∗ ⧗ 1 -∗
       [∧list] γ ∈ ks, kvOpAu1 γ (.txn (casTxn ev rev)) (casPost γk Seen recorded ev rev))
 
 instance casOk_persistent (ks : List KVNames) (γk : KVNames) (Seen : IProp GF)

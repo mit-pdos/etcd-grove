@@ -10935,3 +10935,16 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** coordinator-E, 2026-11-29 (#44 7248665426: raft); the Antithesis lead (zeldovich-proving-3, track b2),
   2026-11-29 (the Sim's `PendOk`/`MShape`/`MsgShape`/`ReadyMsgShape` cascade, then `SendOk`, and the same-kind exemptions
   `InMsg`, `SendOkD`). Untrusted; no axiom or sorry.
+
+### 2026-11-29 · `k8s.casOk` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/CompactorDefs.lean`)
+
+- **Defect.** On the shared cluster (K12, revision bound R-a), every write's update must pay one time receipt into
+  `KVPfxHist`'s shared invariant; `casOk`'s persistent body gets none, and the library fires it once per round, without
+  limit, so the caller cannot build it.
+- **Evidence.** K10-0 §5 (`/shared/tmp/k10/DESIGN-K10-0.md`), K11-0 §4.4, K10-1 (`notes/k8s-dist-k10.md`, §1-§2: time
+  receipts are global, alternatives B-F).
+- **Proposed change.** `casOk`'s body takes `⧗ 1 -∗` after `revOk γk rev` (before the `[∧list]`), its docstring says
+  "and one time receipt"; `Compact`'s proof mints it (`wp_take_receipt`) before the `Txn` call; `casOk_of_cinv` (the
+  in-process caller) drops it. No statement text of `Compact.spec` or its callers changes.
+- **Decision.** Approved by the user, 2026-11-29, via etcd-grove-03 (option (A) of K10-1, exactly as drafted).
+  Untrusted; no axiom or sorry; no `TopLevelRobustness` statement reaches `casOk`.
