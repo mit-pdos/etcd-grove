@@ -227,6 +227,31 @@ carries `∀ s ∈ g.om.rz, s ∈ f.rzs`, now unused: it goes with `OsFile.rzs` 
 `examples/osfs/semantics/data_resize_stamps.go`'s comment ("the client premise that reads it: W1") is stale until
 that step removes the example.
 
+**W1 step 3 (W1-R, 2026-11-29): `OsFile.rzs` and `OsChangeKind.isResize` out of the semantics** (Upamanyu's
+decision, #50 05:59Z). Trusted text, `GooseLang/Ext/Fs/Impl.lean` (W1-D's patch, applied as drafted):
+- `OsFile`, **before:** `… crashSizes : Nat → Prop` then `rzs : List Nat := []` with its docstring
+  ("**Bookkeeping only** … No step reads it …"); **after:** the field and docstring gone (`crashSizes` last).
+- `OsChangeKind.isResize` (`write ↦ false`, `truncate`/`falloc ↦ true`): **deleted** (its users were `announce`'s
+  update and the ghost `OsCoh.tok_rz`).
+- `OsFile.announce`, **before:** `{ f with cand := fun b => if inRange c.lo c.hi b then f.cand b ++ [(c.val b, n)]
+  else f.cand b, rzs := if c.kind.isResize then n :: f.rzs else f.rzs }`, docstring ending "a resize's stamp is
+  recorded (`OsFile.rzs`, bookkeeping only)"; **after:** `{ f with cand := … }` (same `cand`), docstring ending
+  "stamped `n`.".
+- The header paragraph: the two sentences "A file also records the stamps of its resizes (`OsFile.rzs`), which no
+  step reads: … (**pending the user's review**)." deleted.
+- `examples/osfs/semantics/data_resize_stamps.go` deleted, its `doc.go` index line dropped (`go vet` clean).
+No step, crash rule or stuck case read the field, so no behaviour changes. **Form decided (W1-R):** the trusted
+field went by cutting the two ghost facts tied to it, `MetaOk.rz` (`∀ s ∈ m.rz, s ∈ f.rzs`) and `OsCoh.tok_rz`
+(a resize in flight's stamp is in `f.rzs`), and every proof of them (Fs `Ghost`, `Write` (`metaOk_announce` loses
+`hrz`), `Truncate` (`metaOk_rsUnMeta` loses `hn`), `Facts`, `Specs`, `ClearCut`, `World`, `TreeStepLemmas`,
+`CrashTakeFiles` (`FileCrashAt`'s conjunct); WAL `CrashTakeSeg` (`SegCrashAt`'s conjunct,
+`crashRestAt_take_tok`'s `isResize` fact), `CrashPure` (`crashGood_exists`/its caller's unused `hfiles`
+conjunct), `Inv` (a docstring)). No fact was ever derived from `s ∈ f.rzs` (nothing read the field), so nothing
+else changed. The ghost `OsMeta.rz` **stays**, now tied to no field of the file: the client's own record of the
+stamps whose candidates a resize's post told it (`rsPostK true`), used by the WAL's `NoRzW`/`TcFrom`/`withTc`/
+`WinShape`. Removing it too (§6's steps (1)-(3), §9's restatement of `NoRzW` over the invariant's `wr`) is an
+internal cleanup, no longer needed for the trusted text: not done here.
+
 ## 6. W1-E (2026-11-29): `cut`'s proof done; START HERE for the next agent
 
 **Done:** `5c6bd62003`: `WAL.cut.wp_proof` for the fork's flush-before-truncate. Step 0 is
@@ -691,3 +716,24 @@ per-byte claim badly; (a) is provable but changes two internal posts and `ReadAl
 `Y` to their 9 users (`ReadAllSegment`, `ReadAllLoop` ×2 (fine: `RecDec`/`RecMd` are vacuous at `Type` 0),
 `UnsavedDefs` ×2, `ReadAllPure` (fold success ⇒ `Y = []`), `ReadAllWFPure`, `VsePure`, `ReadAllLoopP`,
 `WAL__ReadAll:609`).
+
+## 19. W1-R (2026-11-29): step 3, `OsFile.rzs`/`isResize` out of the semantics; START HERE for the next agent
+
+**State:** see §5, "W1 step 3 (W1-R)": the trusted removal is done in one change (Impl.lean per W1-D's patch,
+`data_resize_stamps.go` and its `doc.go` line deleted), by cutting the two ghost facts tied to `f.rzs`
+(`MetaOk.rz`, `OsCoh.tok_rz`) and their proofs (Fs: Ghost, Write, Truncate, Facts, Specs, ClearCut, World,
+TreeStepLemmas, CrashTakeFiles; WAL: CrashTakeSeg, CrashPure, Inv docstring). Trusted text touched: only
+Impl.lean's `rzs` field, `isResize`, `announce`'s update and the docstrings (no behaviour change). No axiom,
+sorry or opaque. The whole change is `/shared/tmp/w1-r/step3.patch` (`git apply` on `1c4819c5d0`); it is
+**NOT committed: it does not build yet.** Build `~/eg/logs/w1r-1.log` (WAL `Link` + WalTester
+`TopLevelRobustness`/`TopLevelWitness`) fails first in `GooseLang/Ext/Fs/Ghost.lean` at 1398-1468 (anonymous
+constructors `⟨…⟩` of `MetaOk`/`OsCoh` in Ghost itself that still carry the removed `rz`/`tok_rz` slots: "Invalid
+`⟨...⟩` notation", "no additional binders", "No goals"); nothing above Ghost was checked (session stopped at its
+context limit). This commit holds only these notes; the Lean edits are the patch, and are left applied,
+uncommitted, in fk-lean2's worktree.
+**Order deviation (form decided):** W1-E's §6 order removed the WAL's rz bookkeeping first; the trusted field
+needed none of it, so the ghost `OsMeta.rz` (and `NoRzW`, `TcFrom`/`withTc`/`rsPostK`, `rzOf`, `TailMetaT`,
+`touch_rz`/`announce_rz`) **stays**, as ghost-only client bookkeeping. Left: (1) apply the patch, fix Ghost.lean:1398-1468 and the
+next constructor sites the build finds (lean-check each Fs file: `w1lc.sh`), build the three targets, commit; (2) the other Fs importers (`etc/importers.py --count` on `Ghost.lean`: 10233 modules, effectively
+a full build): bbolt's Fs leaves, os/syscall/fileutil links, RaftNoAx/KvNet copies — not built; (3) optional:
+remove ghost `OsMeta.rz` per §6 (1)-(3) with §9's `NoRzW` over `wr`.
