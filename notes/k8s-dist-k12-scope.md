@@ -295,7 +295,28 @@ reachable from it is added and named in the header.
 
 ### K12a-1 (2026-11-29)
 
-START HERE (next agent; K12a-6's handoff, 2026-11-29):
+START HERE (next agent; K12a-7's handoff, 2026-11-29):
+- S5 done, sorry-free, no axiom (lc.sh -a, 0 errors each): `fba4d411eb` `AwaitCluster.wp_proof`
+  (`Proof/.../etcd/dist/client/AwaitCluster.lean`; over newClient, WithTimeoutBackground, ErrAny, kv.Get, Client.Close,
+  time.Sleep; existing spec unchanged); `517f4f09dc` NEW `ConnectRetry` spec+proof (`Spec/.../etcd/dist/client/
+  ConnectRetry.lean`: newClient's success case, `isNewClient cl addrs V ∗ clientNoProxy ∗` anonymous cfg; over
+  newClient, time.Sleep).
+- Forms decided: the read is `kv.Get.spec` directly (at `isKv_of_kvClientAt`, many endpoints) with its trivial `Q`
+  (left disjunct), not `wp_pgGet` (putget-invariant-specific, one endpoint). So AwaitCluster.spec's `kvReadAu`
+  premise is unused (could be dropped from the spec and from `clusterShare` later: a weakening, not done, it is
+  another package's statement). `errors.AsTarget rpctypes.EtcdError` inline (`Or.inr (by go_type_set)`), not via
+  `rpctypes.Init` (a 1503-module cone).
+- Build of record at `517f4f09dc` (fk-lean1, `fklean1-check.sh`, targets the two new Proof modules, Spec ConnectRetry in
+  their cone): **Build completed successfully (5266 jobs), exit 0**, no sorry; log /shared/tmp/k12a/build-517f4f09dc.log.
+- S8 Link list (to add to the k8s-dist Link, or a hand Link): `Deployment.Node.wp_proof` (K12a-6),
+  `etcd_dist_client.AwaitCluster.wp_proof`, `etcd_dist_client.ConnectRetry.wp_proof` (both in etcd/dist/client:
+  either gen-link's etcd-dist client list or k8s-dist's hand Link), with the dispatch proofs of S4.
+- What remains before S8: S1 start design (two protocols under one RemoteGS, `mapCtx_alloc` per-address budget,
+  `k8s_start` step 4 statement; needs K10/K11 shapes); S6 `StoreNode` proof (waits for K10); S7 `CompactorNode` +
+  `RunCompactor` proofs (wait for K11; `ConnectRetry.spec` is ready for them). MainReady/NodeMain take
+  StoreNode/CompactorNode/RunCompactor specs as hypotheses (`sN`/`cN`/`cO` parameters, S1 shapes).
+
+Previous handoff (K12a-6's, 2026-11-29):
 - Q9 CONFIRMED in Lean (fk-lean1, lean-check): `example [k8s.dist.Assumptions] : v3rpc.Assumptions :=
   inferInstance` and the same for `cache.v3.Assumptions` both elaborate (control without the binder fails).
   No binder to add; the statement stands. Probe deleted.
