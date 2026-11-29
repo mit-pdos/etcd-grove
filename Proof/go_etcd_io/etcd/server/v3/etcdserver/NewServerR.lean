@@ -840,8 +840,7 @@ theorem NewServer.wp_proofRG
     rw [restartNames_kvModel HrN, restartNames_crevOf HrN]; exact Hist.1
   imod kvInv_keysA ρ.rd A $$ HkvI Hsrl HAr with %hkA
   have h0A : ([[], []] : mvcc.Log) <+: kvModel ρ.rd.kv A := by
-    have := srvApi.kvModelM_prefix false ρ.rd.kv [] A (List.nil_prefix)
-    rw [kvModelM_false, kvModelM_false] at this
+    have := kvModel_prefix ρ.rd.kv [] A (List.nil_prefix)
     rwa [show kvModel ρ.rd.kv [] = ρ.rd.kv.log0 from rfl, Hlog0] at this
   have hNew := fun c r0 => h26 cfg.Logger' (lease.lessorIface lp) c
     (mvcc.api.etcdStorage ({ d with cm := true } : mvcc.KBReal)) (batchLockInv γA (metaTM d.γB d.P))

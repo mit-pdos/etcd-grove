@@ -50,25 +50,6 @@ theorem ready_step {R : RunCfg} {S : State} {n : Fin R.N} (hc : S.cfg = R.cfg) {
       .ok (some (readyS S n.val t1 vo L1 c1 ro cf M Vs ld ll p ch tl vi r)) := by
   rw [step_evReady n hc, h]; rfl
 
-/-- **The last step of each kind**: `Ready` evaluated at `S1` (after `GC`) to `rdS (odS …) r`, its
-side conditions met: the next prefix, the relation and `GlobalOk` at the new state. -/
-theorem ready_finish {R : RunCfg} {dec : CCDec} {xnet : List XMsg} {S S1 : State}
-    {V : Fin R.N → NodeView} {net : List Msg} {evs : List Event}
-    {G : RaftFacts} {n : Fin R.N} {w : NodeView} {b rr : Str} {t v c : w64}
-    {es : List EntryM} {t1 : Int} {vo : Option Str} {L1 : List Entry} {c1 : Int} {ro : List Str}
-    {cf : Confirmed} {M : List Fact} {Vs : List VoteRec} {ld : List LeaderRec}
-    {ll : TermFn (List Entry)} {p : Pre} {ch : List Entry} {tl : TermFn Int} {vi : SSet}
-    {r : MemResult}
-    (hp : Prefix R.cfg evs S) (hgc : gcLoop (gcFuel S) S = .ok (S1, none))
-    (hs1 : AntSim R dec S1 V net xnet) (hgo1 : GlobalOk R S1 net G) (hl : RaftLaws G)
-    (h : S1.ready n.val (evReady (nodeId n) b rr t v c es) =
-      .ok (some (rdS (odS S1 n.val t1 vo L1 c1 ro cf M Vs ld ll p ch tl vi) r)))
-    (hok : ReadyOk R dec S1 V net G n w t1 vo L1 c1 ro cf M Vs ld ll p ch tl vi r)
-    (hq : ∀ k : Fin R.N, S1.queue[k.val]! = []) :
-    SimStep R dec evs G (evReady (nodeId n) b rr t v c es) (setV V n w) net xnet := by
-  obtain ⟨h1, h2, h3⟩ := ready_rel hs1 hgo1 hl hok hq
-  exact ⟨_, Prefix.snoc hp hgc (ready_step hs1.1.1 h) h3, h1, h2⟩
-
 /-! ## The view after a `Ready` -/
 
 /-- **The kind-independent fields of `ReadyOk`** for the view `w` after a `Ready` at node `n`: the
@@ -152,15 +133,6 @@ theorem afterOk_loc {msk : SimMask} (hmsk : msk ≤ mskB1) {R : RunCfg} {dec : C
   have hqo : q ∈ r₁.p.outbox := (List.mem_filter.mp ((hmsg.mem_iff).mp hq)).1
   exact ⟨fun _ => h3', fun _ => hnosnap q hqo, h2', mshape_ctx hnet (fun m hm => (hv.cause m hm).1) hmq, hmq.2.2.2.2.2⟩
 
-/-- `afterOk_loc` from the whole relation. -/
-theorem afterOk_of {msk : SimMask} (hmsk : msk ≤ mskB1) {R : RunCfg} {dec : CCDec}
-    {Adm : List EntryM → CCState → Prop} {S : State} {V : Fin R.N → NodeView} {net : List Msg}
-    {xnet : List XMsg} {n : Fin R.N} {r₁ : RState} {rd : ReadyD}
-    (hin : InMask msk R net xnet) (hs : AntSim R dec S V net xnet)
-    (hr : ReachIn msk R dec Adm net xnet n (V n) r₁) (hro : ReadyOutP R n (V n) r₁ rd) :
-    AfterOk R dec V n ((V n).afterReady r₁ rd) :=
-  afterOk_loc hmsk hin hs.2.2.1 (hs.2.2.2.2 n) hr hro
-
 /-! ## The drain's `by` and the campaign -/
 
 theorem reach_byE {id : w64} {net : List Msg} {xnet : List XMsg} {v : NodeView} {ps₁ : PState}
@@ -235,7 +207,6 @@ theorem roleOf_candidate_iff (r : Role) : roleOf r = candidate ↔ r = .candidat
 
 /-! ## The context of a reported `Ready` below `mskB1` -/
 
-
 /-! ## The terms' recorded commits (C3's `TermLenOk`, C4's `LeadCommitMsgOk`) -/
 
 theorem tlOld_cons (q : Int × Int) (qs : TermFn Int) (t : Int) :
@@ -275,7 +246,6 @@ theorem sendable_led {S : State} {f : AppendFact} (h : S.sendable f = .ok true) 
     simp only [h1, Bool.not_false, Bool.not_true, ite_true, Bool.false_eq_true, ite_false] at h
   · cases h
   · rfl
-
 
 /-! ## A commit's `chain` and `termLen` -/
 
@@ -386,7 +356,6 @@ theorem tlOld_cases (tl : TermFn Int) (t : Int) :
 theorem logOf_take_len (l : List EntryM) (k : Nat) : (logOf (l.take k)).length = min k l.length := by
   rw [logOf_length, List.length_take]
 
-
 theorem plog_take_append {l ents : List EntryM} {j : Nat} (hj : j ≤ l.length) {k : w64}
     (hk1 : 1 ≤ uint.Z k) :
     plogTermAt base0 (l.take j ++ ents) k =
@@ -403,7 +372,6 @@ theorem plog_take_append {l ents : List EntryM} {j : Nat} (hj : j ≤ l.length) 
     rw [List.getElem?_append_right (by rw [List.length_take]; omega), List.length_take,
       Nat.min_eq_left hj]
     congr 2; omega
-
 
 /-! ## `readyS`'s fields -/
 
@@ -424,7 +392,6 @@ theorem plog_pos {l : List EntryM} {k : w64} (hk1 : 1 ≤ uint.Z k) :
   unfold plogTermAt
   rw [hb, if_neg (by omega), if_neg (by omega)]
   congr 2
-
 
 /-! ## A commit -/
 
@@ -529,7 +496,6 @@ theorem nat_commit_le {G : RaftFacts} {id : w64} {r : RState} (hrf : ReadyFacts 
   rw [List.length_take, List.length_take] at h2
   have : uint.nat r.p.commit ≤ r.full.length := by omega
   word
-
 
 end ready
 

@@ -60,21 +60,6 @@ theorem liftC_nil {S : AntCheck.State} {i : Nat} (hq : S.queue[i]! = []) :
   · have h' : ¬ i < (liftC S).commitIndex.length := by simpa [liftC] using h
     rw [getElem!_neg S.commitIndex i h, getElem!_neg _ i h']
 
-/-- With no `mem` queued anywhere, `liftC` is the state itself. -/
-theorem liftC_self {S : AntCheck.State} (hq : ∀ i < S.commitIndex.length, S.queue[i]! = []) :
-    liftC S = S := by
-  have e : S.commitIndex.mapIdx (fun i x =>
-      match S.memCommit i with
-      | .ok c => max x c
-      | .error _ => x) = S.commitIndex := by
-    apply List.ext_getElem (by simp)
-    intro i h1 h2
-    rw [List.getElem_mapIdx]
-    have hc := memCommit_nil (hq i h2)
-    rw [getElem!_pos S.commitIndex i h2] at hc
-    rw [hc]; simp
-  unfold liftC; rw [e]
-
 end AntSim
 end EtcdGrove
 end Perennial

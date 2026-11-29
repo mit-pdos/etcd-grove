@@ -153,7 +153,7 @@ theorem srvKVCoreM_someNx (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
     · inext; iexists C, hi, Lb; iframe HC Hhi' HLb; ipureintro; exact Hok
     imod (kvInv_keysA γr Lb) $$ HkI HrI HLb with %Hk
     imodintro
-    iexists kvModelM false γr.kv Lb
+    iexists kvModel γr.kv Lb
     iunfold srvApi.kvNx
     iexists Lb
     iframe HLb
@@ -168,7 +168,7 @@ theorem srvKVCoreM_someNx (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
     · inext; iexists C, hi, Lb; iframe HC Hhi' HLb; ipureintro; exact Hok
     imod (kvInvOn_keysA γr srvAuthSt0 Lb) $$ HkI HrI HLb with %Hk
     imodintro
-    iexists kvModelM true γr.kv Lb
+    iexists kvModel γr.kv Lb
     iunfold srvApi.kvNx
     iexists Lb
     iframe HLb

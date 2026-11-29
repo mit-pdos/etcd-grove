@@ -18,7 +18,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Drai
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.KillSteps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.ApplyD
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.CarryD
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__applyCommitted
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__reads
 
 @[expose] public section
 

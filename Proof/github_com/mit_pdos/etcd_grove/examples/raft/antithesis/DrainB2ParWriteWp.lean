@@ -11,6 +11,9 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2ParReqWp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.ParallelEvents
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__storeSave
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__announce
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__saveDisk
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__stateEv
 
 @[expose] public section
 

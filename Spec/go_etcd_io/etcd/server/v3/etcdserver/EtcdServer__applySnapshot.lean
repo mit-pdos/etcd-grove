@@ -55,7 +55,7 @@ the apply thread's (`apply.kvBk`). Until then the store's internals: the restore
 R`, its key image at the records `r` (`keyImageM`), `restoreLogOk`, the receipt `restoreRcptM`, the
 permits `crevPermAt`, the store's certificate `certOk`, the KV's closer `srvKVCloserW` and the
 watchable store `isWatchableStore`, the store's backend `E.γ.kb = some d` and watch flag. (The
-mvcc merge, 2026-11-06: the KV's model by the auth mode, `kvModelM E.authOn`.)
+mvcc merge, 2026-11-06: the KV's model, `kvModel`.)
 `OpenSnapshotBackend` opens the new backend, `ci.SetBackend` swaps the consistent index's (the
 protocol's names move to `futPhys π0 γB`), the KV, the lessor, the alarm and auth stores and the
 cluster recover from it, `s.be` is swapped under `bemu`, the old backend is closed in a goroutine
@@ -116,8 +116,8 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     -- applied `A`'s model (`kvApplied`'s; the mvcc merge: by the mode), the image's state reachable
     -- and short (`dbImage`'s `imageStOk`), recording an unfinished compaction iff `u`
     (A' : List EntryModel) (u : Bool)
-    (hxA : x.log = kvModelM E.authOn γr.kv A ∧ x.crev = crevOf γr.kv A)
-    (hst : imageStOk (kvModelM E.authOn γr.kv A') (crevOf γr.kv A'))
+    (hxA : x.log = kvModel γr.kv A ∧ x.crev = crevOf γr.kv A)
+    (hst : imageStOk (kvModel γr.kv A') (crevOf γr.kv A'))
     -- (strict M1's, kept by R4, 2026-11-07) the image's history attaches no lease to a key (the
     -- server's KV model's, `kvRaftOf_restorable`: leases are granted and revoked, `hlease` and
     -- `lessor.Recover` restore their records, but no put carries one), so `KV.Restore.contract` has
@@ -125,8 +125,8 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
     -- (auth-lease S3a, Draft rev 5 §5, frozen) With auth on, a key the image's history attaches
     -- to a lease attaches it to a live one of the mode's table (`keysLeasesLive`): every pending
     -- item's lease is in `Recover`'s live set (`store.Restore.spec`'s premise)
-    (hnl : if E.authOn then ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModelM true γr.kv A')) !! ⟨k⟩ = some id →
-      id ∈ (appliedTableM true γr A').ids else mvcc.LogNoLease (kvModelM false γr.kv A'))
+    (hnl : if E.authOn then ∀ k id, mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A')) !! ⟨k⟩ = some id →
+      id ∈ (appliedTableM true γr A').ids else mvcc.LogNoLease (kvModel γr.kv A'))
     (hbr : mvcc.bridgeParams d.P)
     -- (the lease-revoke plan, 2026-10-31) the `Lease` bucket in the table, tracked, no hook keys
     -- (the boot backend's, `bootOk`; the new backend's parameters are the old one's)
@@ -222,7 +222,7 @@ abbrev EtcdServer.applySnapshot.specSnapM : Prop :=
        -- over the API, the apply thread's `mvccOpen E.γ`), the watchable store, `certOk`, the
        -- restored log's receipt and the compaction permits at the records.
        srvKVAddr s ↦□ E.kv ∗
-       mvccImage D (kvModelM E.authOn γr.kv A') (crevOf γr.kv A') u ∗ E.Cp (crevOf γr.kv A') ∗
+       mvccImage D (kvModel γr.kv A') (crevOf γr.kv A') u ∗ E.Cp (crevOf γr.kv A') ∗
        □ (∀ (γB : backend.BNames) (b : Loc), mvcc.keySized γB d.P b) ∗ srvWTPool E γp ∗
        rnStorageAddr (srvRAddr s) ↦□ (interface.mkOk (go.GoType.PointerType
          go_etcd_io.etcd.server.v3.storage.storage.ty) #stp : GoInterface) ∗

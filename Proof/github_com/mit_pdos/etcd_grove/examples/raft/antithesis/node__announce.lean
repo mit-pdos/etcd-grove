@@ -4,10 +4,10 @@ Lean-first (no Rocq counterpart). #33 parity B1: the proof of
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessPersist
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__announce
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__emit
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessPersist
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.below
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 
@@ -48,20 +48,6 @@ variable [AntStor GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
-
-theorem node.announce.wp_proof (wp_emit : node.emit.spec (GF := GF) (hG := hG)) :
-    node.announce.spec (GF := GF) (hG := hG) := by
-  intro c γ n j p ev Q
-  wp_start as ⟨#Hc, #Hn, Hok, Hev, Hrep⟩
-  wp_auto
-  wp_apply wp_emit c γ n j p ev Q $$ [$Hpkg $Hc $Hn $Hok $Hev $Hrep] as ⟨Hok, HQ⟩
-  iunfold emitOk at Hok
-  icases Hok with ⟨Hdead, Hfuse⟩
-  try wp_auto
-  iapply HΦ
-  iframe
-  iunfold emitOk
-  iframe
 
 /-- **`node.announce.specB2`** (#33 parity B2; staged beside B1's `wp_proof`): `emit`, then, recorded
 with a fuse of `1` left, a kill when `below(2)` draws `0`. -/

@@ -540,7 +540,6 @@ def NodeOk (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (net : List Msg) (n :
   (∀ x, v.xcause = some x → x.dst = nodeId n ∧ v.cause = none) ∧
   LeadOk n v ∧ VoteSelf n v
 
-
 /-! The conjuncts of `NodeOk` and `NodeFacts` by name. -/
 
 theorem NodeOk.disk {R : RunCfg} {dec : CCDec} {S : AntCheck.State} {net : List Msg} {n : Fin R.N} {v : NodeView}
@@ -557,21 +556,6 @@ theorem NodeOk.sync {R : RunCfg} {dec : CCDec} {S : AntCheck.State} {net : List 
     (h : NodeOk R dec S net n v) :
     SyncDisk R v :=
   h.2.2.1
-
-theorem NodeOk.undo {R : RunCfg} {dec : CCDec} {S : AntCheck.State} {net : List Msg} {n : Fin R.N} {v : NodeView}
-    (h : NodeOk R dec S net n v) :
-    UndoIs S n v :=
-  h.2.2.2.1
-
-theorem NodeOk.queue {R : RunCfg} {dec : CCDec} {S : AntCheck.State} {net : List Msg} {n : Fin R.N} {v : NodeView}
-    (h : NodeOk R dec S net n v) :
-    QueueIs S n v :=
-  h.2.2.2.2.1
-
-theorem NodeOk.reads {R : RunCfg} {dec : CCDec} {S : AntCheck.State} {net : List Msg} {n : Fin R.N} {v : NodeView}
-    (h : NodeOk R dec S net n v) :
-    ReadsIs S n v :=
-  h.2.2.2.2.2.1
 
 theorem NodeOk.confLag {R : RunCfg} {dec : CCDec} {S : AntCheck.State} {net : List Msg} {n : Fin R.N} {v : NodeView}
     (h : NodeOk R dec S net n v) :
@@ -597,11 +581,6 @@ theorem NodeOk.pend {R : RunCfg} {dec : CCDec} {S : AntCheck.State} {net : List 
     (h : NodeOk R dec S net n v) :
     ∀ q ∈ v.pend, PendOk R.N (nodeId n) v q :=
   h.2.2.2.2.2.2.2.2.2.2.1
-
-theorem NodeOk.xpend {R : RunCfg} {dec : CCDec} {S : AntCheck.State} {net : List Msg} {n : Fin R.N} {v : NodeView}
-    (h : NodeOk R dec S net n v) :
-    ∀ x ∈ v.xpend, XPendOk R.N (nodeId n) v.ps x :=
-  h.2.2.2.2.2.2.2.2.2.2.2.1
 
 theorem NodeOk.qs {R : RunCfg} {dec : CCDec} {S : AntCheck.State} {net : List Msg} {n : Fin R.N} {v : NodeView}
     (h : NodeOk R dec S net n v) :
@@ -654,26 +633,6 @@ theorem NodeFacts.logIdx {R : RunCfg} {n : Fin R.N} {v : NodeView}
     (h : NodeFacts R n v) :
     LogIdx v.dur.log :=
   h.2.2.2.1
-
-theorem NodeFacts.prefix {R : RunCfg} {n : Fin R.N} {v : NodeView}
-    (h : NodeFacts R n v) :
-    v.delivered ++ v.ce <+: v.dur.log :=
-  h.2.2.2.2.1
-
-theorem NodeFacts.len {R : RunCfg} {n : Fin R.N} {v : NodeView}
-    (h : NodeFacts R n v) :
-    (v.delivered ++ v.ce).length ≤ uint.nat v.dur.commit :=
-  h.2.2.2.2.2.1
-
-theorem NodeFacts.pendMask {R : RunCfg} {n : Fin R.N} {v : NodeView}
-    (h : NodeFacts R n v) :
-    ∀ q ∈ v.pend, MsgMask R q :=
-  h.2.2.2.2.2.2.1
-
-theorem NodeFacts.durTerm {R : RunCfg} {n : Fin R.N} {v : NodeView}
-    (h : NodeFacts R n v) :
-    uint.Z v.dur.term ≤ uint.Z v.ps.term :=
-  h.2.2.2.2.2.2.2.1
 
 theorem NodeFacts.preRole {R : RunCfg} {n : Fin R.N} {v : NodeView}
     (h : NodeFacts R n v) :

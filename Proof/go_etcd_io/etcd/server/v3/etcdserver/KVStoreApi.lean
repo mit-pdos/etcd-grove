@@ -61,7 +61,7 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 (`kvLogAt`'s, without the index). Today's `kvCert`/`certOk` role. No receipt: the apply thread
 needs the witness of a target log before the update that gives the receipt fires. -/
 def kvNx (γr : ReadNames) (on : Bool) (log : mvcc.Log) : IProp GF :=
-  iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜kvModelM on γr.kv A = log ∧
+  iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜kvModel γr.kv A = log ∧
     mvcc.LogPutsLe etcdKeyMax log⌝)
 
 /-- **The compaction revision is permitted** (persistent): never compacted, or a cluster permit;
@@ -247,7 +247,7 @@ commits `⌜σ = stAt log c⌝ ∗ wSt γs log c`. The model tie is outside the 
 `kvApplied` at `A` says `log = kvModel A`, `c = crevOf A` (pure), so `Φ` needs only the halves. §3c
 composes them (`senderImage.law`). (M1, 2026-11-05: the draft's scope, a cluster that never
 compacts, is lifted with the law's `σ.crev = -1`: the backend's `Snapshot` axiom now sees the
-compaction keys' values. Not to confuse with `on`, the auth mode, `kvModelM on`: the send is at
+compaction keys' values. Not to confuse with `on`, the auth mode, `kvModel`: the send is at
 `on = false`, `#7-on` deferred.) -/
 
 /-! ## 3c. The image certificate over `mvccImage` (`InvImage.lean:148`'s `dbImage`) -/
@@ -368,7 +368,7 @@ increasing and at most the current revision; today's `IdxWf (kvModel γk A) []` 
 abbrev kvModel_reachable.law : Prop :=
   ∀ (γr : ReadNames) (on : Bool) (A : List EntryModel),
   kvInv (GF := GF) γr.raft γr.kv ∗ srvRLogLb γr.raft A ={⊤}=∗
-    ⌜MvccReachable (stAt (kvModelM on γr.kv A) (crevOf γr.kv A))⌝
+    ⌜MvccReachable (stAt (kvModel γr.kv A) (crevOf γr.kv A))⌝
 
 end image
 
@@ -413,8 +413,8 @@ abbrev restoreArgs.law : Prop :=
   ∀ (kv : GoInterface) (γ : MvccName) (γr : ReadNames) (on : Bool) (γs : KVSNames)
     (log : mvcc.Log) (c : Int) (A A' : List EntryModel) (B B' : mvcc.KBReal) (Pk Pk' : IProp GF)
     (u : Bool) (Ls : List w64) (dq : DFrac) (f : GoFunc) (Pre Q' Post : IProp GF),
-  let σ' := stAt (kvModelM on γr.kv A') (crevOf γr.kv A')
-  log = kvModelM on γr.kv A → c = crevOf γr.kv A → A <+: A' → MvccReachable σ' →
+  let σ' := stAt (kvModel γr.kv A') (crevOf γr.kv A')
+  log = kvModel γr.kv A → c = crevOf γr.kv A → A <+: A' → MvccReachable σ' →
   mvcc.LogPutsLe etcdKeyMax σ'.log →
   (∀ it lid, (mvcc.pendItems σ'.log []).lookup it = some lid →
     lid ∈ Ls ∧ (it.Key'.length : Int) < 2 ^ 63 - 1) →
@@ -487,7 +487,7 @@ abbrev histLb_model.law : Prop :=
   srvKVInvsA on E γr wsl ⊢ □ ∀ L : mvcc.Log, histLb γr on E.γs L ={⊤}=∗
     ⌜mvcc.LogWf' L ∧ L.length < 2 ^ 63 ∧ txn.LogSmall L ∧ mvcc.LogPutsLe etcdKeyMax L⌝ ∗
     □ (∀ r : w64, ⌜sint.Z r < L.length⌝ -∗
-        ∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜sint.Z r < (kvModelM on γr.kv A).length⌝)
+        ∃ A : List EntryModel, srvRLogLb γr.raft A ∗ ⌜sint.Z r < (kvModel γr.kv A).length⌝)
 
 end server
 
@@ -522,7 +522,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
 at `mvccStart` (its receipt `⧖ 0`, `preceipt_zero`). -/
 abbrev bootStore.law : Prop :=
   ∀ (kv : GoInterface) (γ : MvccName) (γr : ReadNames) (on : Bool) (γs : KVSNames),
-  kvModelM on γr.kv [] = [[], []] →
+  kvModel γr.kv [] = [[], []] →
   isMvcc (GF := GF) kv γ ∗ mvccState γ mvccStart ∗ newServerStoreFreshA γs ∗ srvRLogLb γr.raft [] ={⊤}=∗
     kvStoreInv kv γ γr on γs ∗ wSt γs [[], []] (-1) ∗ crOwn γs (-1)
 

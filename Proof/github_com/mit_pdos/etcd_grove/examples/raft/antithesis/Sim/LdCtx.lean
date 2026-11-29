@@ -31,26 +31,6 @@ open GMap go_etcd_io.raft.v3 AntCheck
 section ldctx
 variable [GooseExts]
 
-/-- **Election safety in the binding**: a leader `k` at its term, and a leader record of `n` at that
-term, are the same node (`GlobalOk`'s leaders are raft's, `RaftLaws`' election safety). -/
-theorem lead_unique {R : RunCfg} {dec : CCDec} {S : State} {V : Fin R.N → NodeView} {net : List Msg}
-    {xnet : List XMsg} {G : RaftFacts} {n k : Fin R.N}
-    (hs : AntSim R dec S V net xnet) (hgo : GlobalOk R S net G) (hl : RaftLaws G)
-    (hdk : ∀ k : Fin R.N, (V k).dur = durOf (V k).r)
-    (hk : S.role[k.val]! = leader)
-    (hn : S.leaders.contains { server := nameOf (nodeId n), term := S.currentTerm[k.val]! } = true) :
-    k = n := by
-  have hv := hs.2.2.2.2 k
-  have hvk : (V k).ps.role = .leader := by
-    have h := hv.mem.1
-    rw [hk] at h
-    exact (roleOf_leader_iff _).mp h.symm
-  have hkm := List.contains_iff_mem.mp (hv.leader hvk).1
-  have hnm := List.contains_iff_mem.mp hn
-  have hct : S.currentTerm[k.val]! = uint.Z (V k).ps.term := by rw [hv.disk.1, hdk k]; rfl
-  have h := hgo.leader_server hl hnm hkm hct
-  exact name_inj h.symm
-
 /-- `commit_recorded` over `BindingOkM` (the conjuncts it reads are `BindingOk`'s). -/
 theorem commit_recordedM {R : RunCfg} {dec : CCDec} {S : State} {n : Fin R.N} {lg : List EntryM} {c : Nat}
     (hb : BindingOkM R dec S)
@@ -181,105 +161,6 @@ theorem RdCtx.finish {R : RunCfg} {dec : CCDec} {V : Fin R.N → NodeView} {net 
     subst hf
     show S1.ready n.val (evReady (nodeId n) b go!"precandidate" t v c es) = _
     rw [ready_pre_eq]; exact h
-
-/-- **`RdCtx` from `antSim_ready`'s premises** below `mskB1`: `GC` to `S1`, the relation and
-`GlobalOk` there, no `mem` queued, and the context. -/
-theorem rdCtx_of {msk : SimMask} (hmsk : msk ≤ mskB1) {R : RunCfg} {dec : CCDec} {S : State}
-    {V : Fin R.N → NodeView} {net : List Msg} {xnet : List XMsg} {evs : List Event} {G : RaftFacts}
-    {n : Fin R.N} {r₁ : RState} {rd : ReadyD} {Adm : List EntryM → CCState → Prop}
-    (hin : InMask msk R net xnet) (hpre : SimPre R dec S V net xnet evs G)
-    (hr : ReachIn msk R dec Adm net xnet n (V n) r₁) (hro : ReadyOutP R n (V n) r₁ rd)
-    (hrep : Reported (V n) rd) (htold : Told (V n)) (hrf : ReadyFacts G (nodeId n) r₁)
-    (htb : TermRoom (V n)) :
-    ∃ S1, Prefix R.cfg evs S ∧ gcLoop (gcFuel S) S = .ok (S1, none) ∧ AntSim R dec S1 V net xnet ∧
-      GlobalOk R S1 net G ∧ RaftLaws G ∧ (∀ k : Fin R.N, S1.queue[k.val]! = []) ∧
-      RdCtx R dec V net xnet G n r₁ rd S1 := by
-  obtain ⟨hp, hs, hl, hgo⟩ := hpre
-  obtain ⟨hmd, hbt, hpar, hspl, -, hty⟩ := hin.b1 hmsk
-  have ha := afterOk_of hmsk hin hs hr hro
-  have hfp : r₁.fp = [] := ha.hfp
-  obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gc R dec S V net xnet G hs hl hgo
-  have hv := hs1.2.2.2.2 n
-  have hnet := hs1.2.2.1
-  have hsh := hs1.1
-  have hsy := hv.sync (by rw [hmd]) hbt hspl hpar
-  have hsn0 := hv.facts.snap0 (by rw [hmd])
-  have hfp0 : (V n).r.fp = [] := hsn0.2.1
-  have hdur : (V n).dur = durOf (V n).r := hsy.2.1
-  have hdk : ∀ k : Fin R.N, (V k).dur = durOf (V k).r := fun k =>
-    ((hs1.2.2.2.2 k).sync (by rw [hmd]) hbt hspl hpar).2.1
-  have hqa : ∀ k : Fin R.N, S1.queue[k.val]! = [] := fun k => by
-    rw [(hs1.2.2.2.2 k).queue, ((hs1.2.2.2.2 k).sync (by rw [hmd]) hbt hspl hpar).1]; rfl
-  have hL : liftC S1 = S1 := liftC_self fun i hi => by
-    rw [hsh.2.2.2.2.2.1] at hi
-    exact hqa ⟨i, hi⟩
-  have hdl : (V n).dur.log = (V n).ps.log := by
-    rw [hdur]; show (V n).r.fp ++ (V n).r.p.log = _; rw [hfp0]; rfl
-  have hfl : r₁.full = r₁.p.log := by unfold RState.full; rw [hfp]; rfl
-  have hro' := hro
-  obtain ⟨hR, hpre', -, -, -, -, -, -, -, -, -, -, -, -, hsnapC, -, -⟩ := hro'
-  have hpf : rd.pre = true → rd.role = .follower := fun h => (hpre' h).1
-  have hsnr : rd.snap = none := (hsnapC (by rw [hmd])).2.1
-  have hcf : (V n).r.cfg.cfg = CfgM.simple R.voters0 ∅ := (hv.facts.conf0 (by rw [hmd])).1
-  have hrP := ReachIn.toP hmsk hin hnet hv hr
-  rw [hcf] at hrP
-  obtain ⟨e1, e2, e3, e4⟩ := hv.disk
-  obtain ⟨m1, -, m3, -⟩ := hv.mem
-  have hcv : (V n).conf = (V n).r.cfg := by
-    rcases hv.confLag with h | ⟨h, -⟩
-    · exact h.1
-    · rw [hsn0.2.2] at h; cases h
-  have d7 : (V n).ps.outbox = [] := hv.facts.outbox
-  have d8 : (V n).ps.base = base0 := hsn0.1
-  have hin' : ∀ m ∈ net, RdTy m.ty → InMsg m := fun m hm h4 => ⟨h4, hnet.2.2.1 m hm⟩
-  have hqs : ∀ q ∈ (V n).qs, q.ty ≠ .preVoteResp → SelfMsg (nodeId n) (V n).ps.term q :=
-    fun q hq hne => (hv.qs q hq).self hne
-  have hqc : (V n).ps.role = .candidate → ∀ q ∈ (V n).qs, q.ty ≠ .preVoteResp → q.ty = .voteResp :=
-    fun hc q hq hne => by
-      rcases ((hv.qs q hq).notPre hne).2.2.2.2 with ⟨-, hl, -⟩ | ⟨h, -⟩
-      · rw [hc] at hl; cases hl
-      · exact h
-  have hkd : ReadyKind (CfgM.simple R.voters0 ∅) (nodeId n) net xnet (V n) r₁.p rd := by
-    by_cases hch : Changed (V n) r₁.p
-    · exact ready_kind hrP hro hfl hdl hsnr hch d8 (nodeId_ne_zero n) hv.voteSelf hin' hqs hqc d7
-    · exact kind_preFlag hro hfl hdl hch hrep hdur hsnr hv.facts.preRole
-  refine ⟨S1, hp, hgc, hs1, hgo1, hl, hqa, {
-    hl := hl, hgo1 := hgo1, hsh := hsh, hb := bindingOkM_of_B1 hqa hs1.2.1
-    hnet := by rw [hL]; exact hnet
-    hv := hv, hdn := hdur
-    hlu := fun k hk hn => lead_unique hs1 hgo1 hl hdk hk hn
-    hc := hsh.1
-    hn3 := by rw [hsh.2.2.2.2.2.2.1]; exact n.isLt
-    hct3 := by rw [hsh.2.1]; exact n.isLt
-    hlg3 := by rw [hsh.2.2.2.2.1]; exact n.isLt
-    d1 := by rw [e1, hdur]; rfl
-    d2 := by rw [e2, hdur]; rfl
-    d3 := by rw [e3, hdl]
-    d4 := by rw [e4, hdur]; rfl
-    d5 := m1
-    d7 := d7, d8 := d8
-    d9 := hdl ▸ hv.facts.logIdx
-    hconf := by rw [m3, hcv]
-    hcf := hcf
-    hcc := by rw [hmd]
-    hsnf := by rw [hmd]
-    hq0 := hqa n
-    hpre := fun h => hR.symm.trans (hpf h)
-    hsn := hsnr, hfl := hfl, hrf := hrf, hr := hrP, hro := hro
-    htold := htold, htb := htb, hin := hin', hqs := hqs, hqc := hqc
-    hso := selfOut_reach hrP d7 hv.leadOk.1 hin' (fun m hm => (hnet.2.2.1 m hm).2.1) hqs
-    hvs := hv.voteSelf
-    hvs1 := voteSelf_kind hkd hv.voteSelf
-    hk := hkd
-    ha := ha
-    hlk := fun k hk => by
-      have hvk' := hs1.2.2.2.2 k
-      have hvk : (V k).ps.role = .leader := (roleOf_leader_iff _).mp (by rw [← hvk'.mem.1]; exact hk)
-      have hct : S1.currentTerm[k.val]! = uint.Z (V k).ps.term := by rw [hvk'.disk.1, hdk k]; rfl
-      rw [hct]; exact (hvk'.leader hvk).1
-    hlc := fun m hm hty i hi hro hct =>
-      ⟨_, memCommit_nil (hqa i), hnet.2.2.2.1 m hm hty i hi hro hct⟩
-    hxn := hs1.2.2.2.1 }⟩
 
 /-- The `Ready`'s state keeps the base `base0` (`ReadyOutP`, snapshots off). -/
 theorem LdCtx.base1 {R : RunCfg} {dec : CCDec} {V : Fin R.N → NodeView} {net : List Msg}

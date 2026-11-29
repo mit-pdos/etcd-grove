@@ -13,7 +13,9 @@ kind proofs (`ready_nonleader` with `ready_win`, `ready_prop`, `ready_cmt`: `Rea
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.ReadyRelD
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.ReadyAll
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.ReadyMain
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.ReadyWin
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.Stmts
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.CandLt
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.KindVote
 

@@ -13,7 +13,12 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2Common
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.RangeRo
 public import Proof.ReceiptTactics
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.SpecsB2
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__announce
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__emit
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__parts
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__reportCause
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__saveDisk
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__stateEv
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__storeSave
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.withByRole
 

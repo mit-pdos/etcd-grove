@@ -290,22 +290,7 @@ def FreshView (R : RunCfg) (v : NodeView) : Prop :=
   v.conf = R.c0 ∧ v.confAt = 0 ∧ v.pre = false ∧ v.reads = [] ∧ v.alive = false ∧ v.Idle ∧
   v.told = false ∧ v.cause = none ∧ v.xcause = none
 
-/-- **The initial state** (`Init0`, B 755-764): before any report, at the run's fresh nodes, the
-checker is at a state related to them, with nothing sent; its facts are certified by any `G` with
-the run's boot facts. -/
-abbrev antSim_init.stmt : Prop :=
-  ∀ (R : RunCfg) (dec : CCDec) (V : Fin R.N → NodeView), (∀ n, FreshView R (V n)) →
-    ∃ S, Prefix R.cfg [] S ∧ AntSim R dec S V [] [] ∧
-      ∀ G : RaftFacts, BootFacts R G → GlobalOk R S [] G
-
 /-! ## The statements: the reports -/
-
-/-- **`boot`, fresh** (`node.start`, B 162-194): a fresh node's `boot` report (`evBoot`); it runs. -/
-abbrev antSim_boot.stmt : Prop :=
-  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
-    (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N),
-    SimPre R dec S V net xnet evs G → FreshView R (V n) →
-    SimStep R dec evs G (evBoot R (nodeId n)) (setV V n { V n with alive := true }) net xnet
 
 /-- Restart (parity B2, `restartAtSpec`'s post): the state raft restarts at from the disk `d` with
 `a` entries applied, at the configuration `cs` they make (no snapshot: B3 adds the stored one), with
@@ -485,15 +470,6 @@ abbrev antSim_snap.stmt : Prop :=
     SimStep R dec evs G (evSnap (nodeId n) k e.Term') V net xnet
 
 /-! ## `GC` -/
-
-/-- **`GC`** (B 713-723, taken while due before each event, `Checker.next`'s `gcLoop`): the steps
-end within `gcFuel` with no violation, and the relation holds after them. -/
-abbrev antSim_gc.stmt : Prop :=
-  ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
-    (xnet : List XMsg) (G : RaftFacts),
-    AntSim R dec S V net xnet → RaftLaws G → GlobalOk R S net G →
-    ∃ S', AntCheck.gcLoop (AntCheck.gcFuel S) S = .ok (S', none) ∧ AntSim R dec S' V net xnet ∧
-      GlobalOk R S' net G
 
 end stmts
 

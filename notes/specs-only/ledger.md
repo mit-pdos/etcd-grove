@@ -130,6 +130,28 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+## 2026-11-29: `kvModelM` -- the auth mode's KV model, two names for one model since N1b-2 (nomode N2)
+
+- **Spec.** `kvModelM` (`KVModelM.lean`) and the definitions written in it: `kvLogsOkM` (`ServerOnDefs.lean`), `kvLogAtM`,
+  `kvNx` and the store laws (`KVStoreApi.lean`), the read side (`rangeReadOkM`, `txnReadOkM`, `rangeErrAt`,
+  `rangeReadOkA`, `srvRevLbA`, `rangeAnsOkM`, `txnReadAnsM`), the snapshot path (`snapWalkPost`, `srvSnapAppliedG`,
+  `SnapImageFactsOn`, `EtcdServer.applySnapshot.specSnapM`). No SpecPlan counterpart names the mode's model.
+- **Defect.** A mode-indexed twin with no content: `kvModelM on γk L` is `kvModel γk L` at `false` and
+  `kvModelOn γk srvAuthSt0 L` at `true`, which N1b-2 made `kvModel γk L` by definition.
+- **Evidence.** `kvModelM_merged` (both cases `rfl`, kept in `KVModelM.lean`). Trusted reach: `kvModelM`/`kvLogsOkM`
+  are reached by six axioms, `EtcdServer.monitorClusterVersions.wp_proof`, `EtcdServer.monitorStorageVersion.wp_proof`,
+  `EtcdServer.rangeStream.wp_proof`, `EtcdServer.leaseTimeToLive.wp_proof`, `etcd_noOtherRefusal`,
+  `etcd_dist.Serve_dist.wp_proof`: each claims the same (the definitions are equal at every mode).
+- **Change.** `kvModelM` deleted; every use names `kvModel` (`kvLogsOkM`: `L = kvModel γr.kv A`). No
+  `Results`/`*Linked`/`TopLevel*` statement changed but the client's `readQ_of_ansM`, where `kvModelM on` appeared
+  literally (`notes/nomode-n2.md`).
+- **Decision.** coordinator-E (2026-11-29, #24): N2 is this item alone. Deferred by the same decision: the 193 renames
+  and dropping `st₀` from the auth-on stack ((a)-2: equivalent, but reached by the same axioms, `Serve_dist` among
+  them) and the one lease table over the fold (`appliedTableM`/`srvRest*M`/`imageLeasesAtM`, item 5: equal only on
+  logs with no `AuthEnable`; eleven `etcdserver` Results reach it) to N3; `kvStM` (item 3: auth off has no lease
+  table; `isServerReadM` and the client's `readQ_of_ansM`) and `logShapeM` (item 4: auth off excludes admin entries)
+  to N3/N4.
+
 ## 2026-11-28: a comparison's unused operand and a request permission's unknown fields left free by the heap predicates (nomode N1b-4, axiom review)
 
 - **Spec.** `compareUnionAt` (`Proof/go_etcd_io/etcd/client/v3/InvCmp.lean`, in `compareAt`/`cmpAt` and the

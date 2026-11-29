@@ -8,6 +8,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node_
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2Common
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.b2i
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.withByRole
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__stateEv
 
 @[expose] public section
 

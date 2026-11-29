@@ -102,16 +102,6 @@ def antNetN : Namespace := nroot.@"antithesis_net"
 /-- The nodes' logger cells' namespace (`nodeRO`). -/
 def antLogN : Namespace := nroot.@"antithesis_log"
 
-/-- **What the run's invariant knows of the stream so far** (pure; S4's `AntRun` at `R`): the
-checker took it at `R.cfg`, rejected nothing, and is at `S` (`Prefix`); `S` is related to the views
-and the sent messages (`AntSim R dec`); the stream is within `check.Run`'s bounds
-(`Stream.Bounded`, `Stream.ConfBounded`) and no report carries an entry that changes a name
-(`Event.ChgOk 0`). -/
-def AntRun (R : AntSim.RunCfg) (dec : CCDec) (evs : List AntCheck.Event) (S : AntCheck.State)
-    (V : Fin R.N → AntSim.NodeView) (net : List Msg) (xnet : List XMsg) : Prop :=
-  AntSim.Prefix R.cfg evs S ∧ AntSim.AntSim R dec S V net xnet ∧ AntCheck.Stream.Bounded evs ∧
-    AntCheck.Stream.ConfBounded R.cfg evs ∧ ∀ ev ∈ evs, ev.ChgOk 0
-
 /-- **The protocol message types the driver's network carries in a run of mask `md`** (what a
 node's `RawNode.Step` is handed from the network): S4's (`antStepTypes`), the pre-vote pair with
 pre-vote, the read-index pair with reads, `MsgSnap` with snapshots (B3), a forwarded `MsgProp` with
@@ -158,20 +148,6 @@ def ViewNormal (v : AntSim.NodeView) : Prop :=
 def ByOk (b : AntCheck.Str) : Prop :=
   b = go!"boot" ∨ b = go!"recv" ∨ b = go!"tick" ∨ b = go!"propose" ∨ b = go!"read" ∨
   b = go!"campaign" ∨ b = go!"transfer"
-
-/-- **The masked-off bits a node's input paths test** (`node.go`), off in a run of B1's mask: no
-batching (`flush`, `note`), synchronous storage (`drainAsync`), no parallel or split writes
-(`parallel`, `parts`), no snapshots and no snapshot reports (`drain`'s snapshot branch, `sent`), no
-conf changes, no restarts (`emit`'s fuse); the scope without forwarding and async storage (the RawNode
-apiSpecs' premises at `γ.R.md = scopeMd γ.scope γ.mode`). -/
-def DrainB1 (scope : H.Scope) (mode : H.Mode) : Prop :=
-  mode.Batch' = false ∧ mode.Async' = false ∧ mode.Parallel' = false ∧ mode.Split' = W64 0 ∧
-  mode.SnapStatus' = false ∧ mode.Restarts' = false ∧ scope.Snapshots' = false ∧
-  scope.ConfChanges' = false ∧ scope.Forwarding' = false ∧ scope.Async' = false
-
-/-- `InScope b1Scope` gives every bit `DrainB1` tests. -/
-abbrev drainB1_of_inScope.law : Prop :=
-  ∀ (m : H.Mode), InScope b1Scope m → DrainB1 b1Scope m
 
 /-- The phases of a node goroutine (see the file header): before `start` (the node's memory not
 built: a fresh node, or, B2, a killed one); between inputs; at a drain's loop head, the node at
@@ -246,24 +222,6 @@ instance raftFactsOwn_persistent (γ : RaftNames) (G : AntSim.RaftFacts) :
   unfold raftFactsOwn; infer_instance
 
 /-! ## The invariant -/
-
-/-- **The run's invariant, open**: the stream (the invariant's half of `rec`), the `N` views (their
-invariant halves), the sent lists (their authorities), the run's pure facts at `R` (`AntRun`,
-`RaftLaws`, `GlobalOk`, each view's full log certified), and raft's facts. -/
-def antOpen (γ : AntNames) : IProp GF :=
-  iprop(∃ (evs : List AntCheck.Event) (S : AntCheck.State) (V : Fin γ.R.N → AntSim.NodeView)
-      (net : List Msg) (xnet : List XMsg) (G : AntSim.RaftFacts),
-    ghostVar γ.strm (1 : Qp).half evs ∗
-    ([∗list] j ∈ List.finRange γ.R.N, ghostVar (γ.view j) (1 : Qp).half (V j)) ∗
-    monoListAuthOwn γ.sent 1 net ∗ monoListAuthOwn γ.xsent 1 xnet ∗
-    ⌜AntRun γ.R γ.dec evs S V net xnet ∧ AntSim.RaftLaws G ∧ AntSim.GlobalOk γ.R S net G ∧
-      ∀ j : Fin γ.R.N, (V j).r.full ∈ G.logs⌝ ∗
-    raftFactsOwn γ.raft.raftNames G)
-
-/-- **The run's invariant** (`antN`): open, or over (every node's `live` token given up:
-`RunCluster` took the stream out). -/
-def antInv (γ : AntNames) : IProp GF :=
-  iprop(antOpen γ ∨ [∗list] j ∈ List.finRange γ.R.N, nodeLive γ j)
 
 /-! ## The network -/
 
@@ -363,47 +321,6 @@ def inputOk (γ : AntNames) (j : Fin γ.R.N) (inp : H.input) : IProp GF :=
     ⌜inp.kind' = W64 5⌝ ∨ ⌜inp.kind' = W64 7⌝)
 
 /-! ## The cluster -/
-
-/-- **Node `j`'s read-only record** (persistent): `n` is the node of id `j + 1` of the cluster
-`c`, its name, its input channel (a bag of `inputOk` inputs), its disk's pointer, and its logger's
-cell `autoLeft` (in an invariant: raft calls the node's logger, `nodeLogger.Infof`, which counts
-automatic leavings of a joint configuration there, from inside its own calls). -/
-def nodeRO (c : Loc) (γ : AntNames) (n : Loc) (j : Fin γ.R.N) : IProp GF :=
-  iprop(∃ (ch d : Loc), n.[H.node, go!"c"] ↦□ c ∗ n.[H.node, go!"id"] ↦□ AntSim.nodeId j ∗
-    n.[H.node, go!"name"] ↦□ AntSim.nameOf (AntSim.nodeId j) ∗ n.[H.node, go!"in"] ↦□ ch ∗
-    isChanBag (γ.inCh j) ch (inputOk γ j) ∗ n.[H.node, go!"disk"] ↦□ d ∗
-    inv antLogN (∃ k : w64, n.[H.node, go!"autoLeft"] ↦ k))
-
-/-- The `down` lock's invariant (`Cluster.mu`): which node goroutines have stopped (B2's
-restarter reads it; in a run without restarts nothing is ever down). -/
-def downInv (c : Loc) (γ : AntNames) : IProp GF :=
-  iprop(∃ (dsl : GoSlice) (ds : List Bool), c.[H.Cluster, go!"down"] ↦ dsl ∗ dsl ↦* ds ∗
-    ⌜ds.length = γ.R.N ∧ (γ.mode.Restarts' = false → ∀ b ∈ ds, b = false)⌝)
-
-/-- **The cluster `c` of the run `γ`** (persistent): its pacing (`CfgOk`), the run's scope, mode
-and configuration related (`InScope`, `ModeRun`), its recorder, its `N` nodes (`clusterRO`, each
-`nodeRO`), its stop channel (broadcast), the network's join, the `down` lock, the run's invariant,
-the receipts' fit, the proposer's minting, raft's ghost names' static facts as `nodeRaft`
-needs them, the storage registry's invariant (`antStorInv`, at the run's `AntStor` name: `node.start`
-registers its `bootStorage` there), and (antithesis parity B1, group E) raft's acknowledgement and win
-maps named for the run's servers only (an `isAcked`'s or `isLeader`'s node, a transfer message's
-destination, is one of the `N` nodes), and (transfer source) every server named in the former. -/
-def antCluster [AntStor GF] (c : Loc) (γ : AntNames) : IProp GF :=
-  iprop(∃ (cfg : H.Config) (r : Loc) (ns : List Loc) (stop : Loc),
-    c.[H.Cluster, go!"cfg"] ↦□ cfg ∗ ⌜CfgOk cfg⌝ ∗
-    ⌜InScope γ.scope γ.mode ∧ ModeRun γ.scope γ.mode γ.R⌝ ∗
-    c.[H.Cluster, go!"rec"] ↦□ r ∗ isRecorder γ.strm r ∗
-    clusterRO c ns γ.mode ∗
-    ([∗list] j ∈ List.finRange γ.R.N, nodeRO c γ ns[j.val]! j) ∗
-    c.[H.Cluster, go!"stop"] ↦□ stop ∗ ownBroadcastChan stop γ.stopCh iprop(True) .Unknown ∗
-    isNetJoin antNetN (c.[H.Cluster, go!"netWg"]) γ.net ∗
-    sync.isMutex (c.[H.Cluster, go!"mu"]) (downInv c γ) ∗
-    inv antN (antInv γ) ∗ ⌜antRunFits GF⌝ ∗ propMinter γ ∗ rdMinter γ ∗ antStorInv ∗
-    ⌜(∀ a : w64, (γ.raft.raftNames.reAcks !! a).isSome → ∃ j : Fin γ.R.N, a = AntSim.nodeId j) ∧
-      (∀ a : w64, (γ.raft.raftNames.reWins !! a).isSome → ∃ j : Fin γ.R.N, a = AntSim.nodeId j) ∧
-      -- (antithesis parity B1, transfer source, lead-approved 11-27) and every server acknowledges
-      -- (`domSet reAcks` the run's ids): a transfer request's sender, a server, one raft's scope names
-      (∀ j : Fin γ.R.N, (γ.raft.raftNames.reAcks !! AntSim.nodeId j).isSome)⌝)
 
 /-- **A share `q` of the right to add network goroutines** (`netWg`). -/
 def netAdder (c : Loc) (γ : AntNames) (q : Qp) : IProp GF :=
@@ -547,68 +464,7 @@ instance readsOwn_persistent (γ : AntNames) (v : AntSim.NodeView) :
     Persistent (readsOwn (GF := GF) γ v) := by
   unfold readsOwn; infer_instance
 
-/-- **Node `j`'s goroutine's state** at `n`, its view `v`, the phase `ph` (see the file header):
-always its disk at `v.dur`, its B2/B3 bookkeeping, the view fragment and the right to report, its
-entries normal; and, once started (any phase but `down`), the `RawNode` and its raft ghost state, its pending reads' raft requests (`readsOwn`),
-its `MemoryStorage` (`nodeStor`: at the disk's hard state, in the `bootStorage` raft reads, with the
-run's initial voters), the Go fields agreeing with the view (`role` the last reported role, `hs` the
-disk's hard state, `conf` the initial voters' configuration (no conf change in B1's mask), `applied` the delivered prefix), the
-`RawNode`'s node constant the run's node flags (`rs.k = γ.R.k j`: the ends `RawNode` gives are at `rs.k`, the Sim's
-inputs at `R.k j`), the
-cause cell; and the phase's facts (S4's, over `RState`):
-- `down`: the run's fresh view (`FreshView`: not running, nothing of a `Ready` left, the disk the
-  node's state's), its next drain `start`'s (`byE = "boot"`), an empty disk, its raft resources
-  (`nodeDownRaft`);
-- `idle`: running, nothing of a `Ready` left, the node at the view's state, idle (`PIdle`), its
-  in-progress boundary at the log's end, the cause cell `nil`;
-- `loop net₀ xnet₀ r₁ xs₁`: the node at `r₁`, reached from the view, nothing queued, the boundary at the
-  common prefix of the view's log and `r₁`'s, the drain's `by` one of the driver's;
-- `drained`: as `idle`, but the cause cell as `causeOwn`. -/
-def nodeOwn (c : Loc) (γ : AntNames) (j : Fin γ.R.N) (n : Loc) (v : AntSim.NodeView) (ph : Phase) :
-    IProp GF :=
-  iprop(∃ (d rn ms hsl cl csl : Loc) (role : GoString) (applied : w64),
-    n.[H.node, go!"disk"] ↦□ d ∗ nodeMemB1 n ∗
-    n.[H.node, go!"rn"] ↦ rn ∗ n.[H.node, go!"store"] ↦ ms ∗ n.[H.node, go!"role"] ↦ role ∗
-    n.[H.node, go!"hs"] ↦ hsl ∗ n.[H.node, go!"cause"] ↦ cl ∗ n.[H.node, go!"applied"] ↦ applied ∗
-    n.[H.node, go!"conf"] ↦ csl ∗
-    viewFrag γ j v ∗ nodeLive γ j ∗ ⌜ViewNormal v⌝ ∗
-    match ph with
-    | .down => iprop(⌜AntSim.FreshView γ.R v ∧ v.byE = go!"boot"⌝ ∗
-        diskOwn d ⟨W64 0, W64 0, W64 0, []⟩ ∗ nodeDownRaft γ j)
-    | _ => iprop(diskOwn d v.dur ∗ ∃ (si : Loc) (rs : RNState) (qs : List Msg) (ip : Nat) (r : RState),
-      nodeStor si ms ((List.range γ.R.K).map fun (i : Nat) => W64 ((i : Int) + 1))
-        (HardStateM.mk v.dur.term v.dur.vote v.dur.commit) ∗
-      ⌜rs.storage = interface.ok ⟨go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.bootStorage.ty, #si⟩⌝ ∗
-      rawNode γ.raft.raftNames γ.R.md rn (AntSim.nodeId j) rs r qs ip ∗ nodeRaft γ j rs ∗
-      ⌜RsView rs v ∧ v.alive = true ∧ role = AntSim.roleS v ∧ uint.nat applied = v.delivered.length ∧
-        rs.k = γ.R.k j⌝ ∗
-      hsRO hsl (HardStateM.mk v.dur.term v.dur.vote v.dur.commit) ∗
-      csPts csl DFrac.discard
-        (ConfStateM.mk ((List.range γ.R.K).map fun (i : Nat) => W64 ((i : Int) + 1)) [] [] [] false) false ∗
-      readsOwn γ v ∗
-      ⌜v.conf = γ.R.c0⌝ ∗
-      match ph with
-      | .down => iprop(False)
-      | .idle => iprop(⌜v.Idle ∧ r = v.r ∧ qs = [] ∧ ip = v.r.p.log.length ∧ PIdle rs r.p ∧
-          cl = null⌝)
-      | .loop net₀ xnet₀ r₁ xs₁ => iprop(⌜r = r₁ ∧
-          AntSim.Reach γ.R γ.dec (AdmFold γ.dec γ.R.c0) net₀ xnet₀ j v r₁ ∧ qs = [] ∧
-          ip = lcpLen v.r.p.log r₁.p.log ∧ ByOk v.byE⌝ ∗ sentLb γ net₀ ∗ xsentLb γ xnet₀ ∗
-          causeOwn γ j v cl)
-      | .drained => iprop(⌜v.Idle ∧ r = v.r ∧ qs = [] ∧ ip = v.r.p.log.length ∧ PIdle rs r.p⌝ ∗
-          causeOwn γ j v cl)))
-
-/-- **What a node goroutine gives back at its end** (`nodesWg.Done()`): its right to report and
-its share of the network's adders. -/
-def nodeExit (c : Loc) (γ : AntNames) (j : Fin γ.R.N) (q : Qp) : IProp GF :=
-  iprop(nodeLive γ j ∗ netAdder c γ q)
-
 /-! ## Laws of the node's tokens and views (statements; proved with the invariant, B1 phase 2) -/
-
-/-- The run is not over while a node goroutine holds its `live` token. -/
-abbrev nodeLive_over.law : Prop :=
-  ∀ (γ : AntNames) (j : Fin γ.R.N),
-    nodeLive (GF := GF) γ j ∗ ([∗list] k ∈ List.finRange γ.R.N, nodeLive γ k) ⊢ False
 
 /-- **Node `j`'s view updated**: the goroutine's half and the invariant's agree, and both move. -/
 abbrev view_update.law : Prop :=

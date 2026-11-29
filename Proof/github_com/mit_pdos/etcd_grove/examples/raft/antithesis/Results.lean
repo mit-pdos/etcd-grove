@@ -6,8 +6,8 @@ checker's results (`check/Link.lean`), raft's and Perennial's; every driver func
 
 The top-level result is `TopLevelRobustness.lean`'s `raft_antithesis_robust_durable` (parity B2:
 restarts and parallel writes), from `Adequacy.lean`'s `antithesis_adequate_of` and `wp_MainB2`, with
-no hypothesis; its `#print axioms` is last. B1's results (`wp_RunCluster`, `Cluster.wp_run`, ...) stay
-linked beside B2's (`wp_<M>B2`).
+no hypothesis; its `#print axioms` is last. B1's results, superseded by B2's (`wp_<M>B2`), were removed
+on 2026-11-28 (git history has them).
 -/
 module
 
@@ -24,54 +24,30 @@ namespace EtcdGrove
 #print axioms AntHarness.Cluster.wp_CheckConfig
 #print axioms AntHarness.Recorder.wp_Events
 #print axioms AntHarness.Cluster.wp_Events
-#print axioms AntHarness.Cluster.wp_running
 #print axioms AntHarness.wp_below
-#print axioms AntHarness.Cluster.wp_pick
-#print axioms AntHarness.Cluster.wp_deliver
-#print axioms AntHarness.Cluster.wp_campaigner
 #print axioms AntHarness.Cluster.wp_runningB2
 #print axioms AntHarness.Cluster.wp_pickB2
 #print axioms AntHarness.Cluster.wp_deliverB2
 #print axioms AntHarness.Cluster.wp_campaignerB2
 #print axioms AntHarness.wp_roleOf
 #print axioms AntHarness.Recorder.wp_record
-#print axioms AntHarness.node.wp_emit
-#print axioms AntHarness.node.wp_reportCause
-#print axioms AntHarness.node.wp_parts
-#print axioms AntHarness.node.wp_announce
 #print axioms AntHarness.wp_bootData
 #print axioms AntHarness.wp_entryOf
 #print axioms AntHarness.wp_entriesOf
 #print axioms AntHarness.node.wp_entries
 #print axioms AntHarness.wp_firstIndex
-#print axioms AntHarness.node.wp_stateEv
 #print axioms AntHarness.wp_withByRole
 #print axioms AntHarness.wp_u64p
 #print axioms AntHarness.wp_copyHardState
 #print axioms AntHarness.disk.wp_base
 #print axioms AntHarness.disk.wp_save
-#print axioms AntHarness.node.wp_saveDisk
 #print axioms AntHarness.node.wp_storeSave
 #print axioms AntHarness.wp_msgType
 #print axioms AntHarness.wp_msgOf
 #print axioms AntHarness.node.wp_msg
-#print axioms AntHarness.node.wp_sendEv
 #print axioms AntHarness.Cluster.wp_node
-#print axioms AntHarness.Cluster.wp_send
-#print axioms AntHarness.node.wp_sendMsg
 #print axioms AntHarness.node.wp_switchConf
-#print axioms AntHarness.node.wp_applyCommitted
-#print axioms AntHarness.node.wp_reads
 #print axioms AntHarness.node.wp_sent
-#print axioms AntHarness.node.wp_drain
-#print axioms AntHarness.node.wp_input
-#print axioms AntHarness.node.wp_step
-#print axioms AntHarness.node.wp_propose
-#print axioms AntHarness.node.wp_readIndex
-#print axioms AntHarness.node.wp_transferLeader
-#print axioms AntHarness.node.wp_campaign
-#print axioms AntHarness.node.wp_unreachable
-#print axioms AntHarness.Cluster.wp_handle
 #print axioms AntHarness.node.wp_drainAsync
 #print axioms AntHarness.node.wp_emitB2
 #print axioms AntHarness.node.wp_reportCauseB2
@@ -97,9 +73,7 @@ namespace EtcdGrove
 #print axioms AntHarness.node.wp_unreachableB2
 #print axioms AntHarness.wp_coin
 #print axioms AntHarness.Cluster.wp_handleB2
-#print axioms AntHarness.Cluster.wp_proposer
 #print axioms AntHarness.Cluster.wp_proposerB2
-#print axioms AntHarness.Cluster.wp_reader
 #print axioms AntHarness.Cluster.wp_readerB2
 #print axioms AntHarness.wp_memoryOf
 #print axioms AntHarness.node.wp_storeBase
@@ -121,14 +95,7 @@ namespace EtcdGrove
 #print axioms AntHarness.Cluster.wp_runB2
 #print axioms AntHarness.Cluster.wp_restart
 #print axioms AntHarness.Cluster.wp_restarter
-#print axioms AntHarness.node.wp_storeConf
-#print axioms AntHarness.node.wp_alone
-#print axioms AntHarness.node.wp_start
-#print axioms AntHarness.node.wp_tick
-#print axioms AntHarness.Cluster.wp_run
-#print axioms AntHarness.Cluster.wp_spawn
 #print axioms AntHarness.Cluster.wp_spawnB2
-#print axioms AntHarness.Cluster.wp_transferer
 #print axioms AntHarness.Cluster.wp_transfererB2
 #print axioms AntHarness.wp_DefaultConfig
 #print axioms AntHarness.wp_may
@@ -136,7 +103,6 @@ namespace EtcdGrove
 #print axioms AntHarness.wp_MainScope
 #print axioms AntHarness.wp_RunClusterB2
 #print axioms AntHarness.wp_MainB2
-#print axioms AntHarness.wp_RunCluster
 #print axioms AntHarness.quietLogger.wp_Infof
 #print axioms raft_antithesis_robust_durable
 

@@ -4,10 +4,10 @@
 proposer's view of the server (`srvReqFieldsAt`, `isServerReq`) and the proposal's permission
 (`reqPropOk`) name the mode-off KV model (`kvModel`, `kvInv`); E2z found that the mode-`on` server
 needs each over the mode-`on` model (`kvModelOn`, `kvInvOn`, E2q). Here are their mode-indexed
-counterparts, each today's at `on = false` by definition (`kvModelM_false`, `resultΨM_false`, ...:
+counterparts, each today's at `on = false` by definition (`resultΨM_false`, ...:
 the match reduces), so nothing mode-off changes:
 
-- `kvModelM`: `kvModel` off, `kvModelOn … srvAuthSt0` on.
+- (`kvModelM`, `kvModel` off and `kvModelOn … srvAuthSt0` on, merged into `kvModel` in N2, 2026-11-29.)
 - `resultΨM`: the result the proposer expects, `resultΨ` off, `resultΨOn` on: the result with the
   auth state `st` and the log `lb` the entry met (`entryWitOn`: the mode-`on` model of the raft
   prefix before it is `(st, lb)`) and **the auth layer's verdict the model's** (`authTie`: a KV
