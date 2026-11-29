@@ -140,42 +140,60 @@ func walSaveSnap(s contents, idx uint64, term uint64) contents {
 	return contents{hs: s.hs, baseIdx: idx, baseTerm: term, ents: ents}
 }
 
-// readEnt is ReadAll's step on an entry e: at or below the base, nothing; else at e.index-b-1,
-// truncating what follows; past the end, a failure (ErrSliceOutOfRange).
-func readEnt(b uint64, ents []entry, e entry) ([]entry, bool) {
+// readEnt is ReadAll's step on an entry e, with ReadAll's flag `discarded` d (readEnt, WalHist.lean):
+// at or below the base, the entries cleared and the flag reset; else at e.index-b-1, truncating what
+// follows; past the end, dropped while the flag is set (ReadAll: `w.enti = e.Index`, `continue`),
+// else a failure (ErrSliceOutOfRange).
+func readEnt(b uint64, ents []entry, d bool, e entry) ([]entry, bool, bool) {
 	if e.index <= b {
 		// an entry at or below the base truncates the log there (ReadAll: ents[:0]; W3 fix of
 		// the W1.5 transliteration, which kept the entries; walref.ReadEnt had it right)
-		return make([]entry, 0), true
+		return make([]entry, 0), false, true
 	}
 	off := e.index - b - 1
 	if off > uint64(len(ents)) {
-		return ents, false
+		if d {
+			return ents, d, true
+		}
+		return ents, d, false
 	}
 	out := make([]entry, 0, off+1)
 	for i := uint64(0); i < off; i++ {
 		out = append(out, ents[i])
 	}
-	return append(out, e), true
+	return append(out, e), d, true
+}
+
+// walSnapDisc is walSnapDisc (WalHist.lean): the flag after a snapshot record of index idx, from the
+// contents s before it. Below the base, unchanged; else set if idx is above the commit read so far
+// (ReadAll: `discarded = true` with `ents = ents[:0]`), kept at the base's index, else cleared.
+func walSnapDisc(s contents, d bool, idx uint64) bool {
+	if idx < s.baseIdx {
+		return d
+	}
+	return s.hs.commit < idx || (idx == s.baseIdx && d)
 }
 
 // walFoldChk folds the history, entry by entry through readEnt; false once one fails.
 func walFoldChk(h []walOp) (contents, bool) {
 	var s contents
 	s.ents = make([]entry, 0)
+	d := false
 	for i := 0; i < len(h); i++ {
 		o := h[i]
 		if o.snap {
+			d = walSnapDisc(s, d, o.idx)
 			s = walSaveSnap(s, o.idx, o.term)
 			continue
 		}
 		s.hs = phsNext(s.hs, o.hs)
 		for j := 0; j < len(o.ents); j++ {
-			ents, ok := readEnt(s.baseIdx, s.ents, o.ents[j])
+			ents, d2, ok := readEnt(s.baseIdx, s.ents, d, o.ents[j])
 			if !ok {
 				return s, false
 			}
 			s.ents = ents
+			d = d2
 		}
 	}
 	return s, true
@@ -298,19 +316,22 @@ func walReadFrom(h []walOp, k int) (contents, bool) {
 		return base, false
 	}
 	st := base
+	d := false
 	for i := 0; i < len(f); i++ {
 		o := f[i]
 		if o.snap {
+			d = walSnapDisc(st, d, o.idx)
 			st = walSaveSnap(st, o.idx, o.term)
 			continue
 		}
 		st.hs = phsNext(st.hs, o.hs)
 		for j := 0; j < len(o.ents); j++ {
-			ents, ok := readEnt(st.baseIdx, st.ents, o.ents[j])
+			ents, d2, ok := readEnt(st.baseIdx, st.ents, d, o.ents[j])
 			if !ok {
 				return st, false
 			}
 			st.ents = ents
+			d = d2
 		}
 	}
 	return st, true

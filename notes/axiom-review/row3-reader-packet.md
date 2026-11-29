@@ -999,3 +999,32 @@ Then the snapshot arm (set `disc` with `ents`), the rest of the file, and the re
 files `readEnt`/`walFoldChk` are WalTester's ref model: its `readEnt` must take the pair state, a `ref.go` change).
 Edit loop as before (`r13lc.sh FILE -q -a --fast`, `SYNC=` for changed imports).
 
+
+## R3-15 (2026-11-29): `WAL__ReadAll` done; etcdserver importers; the tester's reference
+
+Commits `f84a0661ad`, `1c8b625317` and the WIP after them (pushed). No axiom, no trusted text beyond the approved
+reader text; no `sorry` added.
+
+**Done (`etc/lean-check.py -a` on fk-lean2).**
+- `WAL__ReadAll` (`-a`, kernel included, 0 errors): the drop branch (`offset > len(ents) && discarded`, Go
+  `wal.go:594-597`): `cases dsc`, at `true` `readEnt` gives `some (ents, true)` and the loop goes on with `w.enti`
+  set; at `false` the old `ErrSliceOutOfRange` proof, after the now-separate second `offset > len` test (reduced
+  with `Hif` in both branches). The snapshot arm (`:673-675`): the `wp_join` carries `discarded_ptr ↦ (if commit <
+  M then true else st1.disc)`, `raStep`'s fact and the next state set `disc` the same way. After the flush loop
+  `dsc` is rewritten to `st1.disc`.
+- `WalCrashRead`, `ReadAllIdx`, `ReadAllWFPure` (`-a --fast`): clean.
+- etcdserver (`-a --fast`, all 7 clean): `InvWalCrashPure`: new `readEnt_mono`, `readEnts_mono`,
+  `walSnapDisc_mono`, `walFoldChkFrom_mono` (a fold that succeeds from the flag off succeeds from it on, same
+  contents); `walReadAt_snoc_save` restated as an implication (`walReadAt I c = some τ → walFoldChkFrom τ [save] =
+  some σ → walReadAt (I ++ [save]) c = some σ`; the old equation is false when the prefix ends with the flag on),
+  its one caller adjusted; `walRead_snoc_snap`, `walReadAt_snoc_snap`, `walRead_ext_snapFrom` through
+  `walFoldChkFrom_eq_D`/`walFoldChkD_of_from`; `walFold_snapFrom` and `InvWalCrashLaws`' `walFold_snapSrc`
+  over an implicit flag `{d}`.
+- **`ref.go` needed the change** (its `readEnt` failed on every entry past the end): `readEnt(b, ents, d, e)
+  (ents, d, ok)` and a new `walSnapDisc(s, d, idx)`, the approved Lean text point for point (`≤ b`: cleared,
+  flag off; past the end: kept with the flag while it is set, else `false`; `walSnapDisc` below the base keeps the
+  flag, else `commit < idx || (idx == base && d)`); `walFoldChk` and `walReadFrom` thread `d` from `false`, with
+  `walSnapDisc` computed from the contents before `walSaveSnap`. Retranslated (`etc/goose.py --project etcd-wal`
+  on fk-lean2: `WalTester/Code/.../examples/etcd/wal.lean` only). The tester's Lean model
+  (`WalTester/.../wal/Defs.lean`: `tReadEnt` over the pair, `tSnapDisc`, `tFoldChkFrom … (d := false)`) changed the
+  same way, NOT yet checked (it imports `SimFold`, which does not build).
