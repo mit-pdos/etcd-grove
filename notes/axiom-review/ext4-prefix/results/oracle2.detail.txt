@@ -1,0 +1,2 @@
+replay loops: work /dev/loop4 cow /dev/loop5
+detached /dev/loop4 /dev/loop5

@@ -438,12 +438,17 @@ generated: never edit the `.lean` files by hand.
 
 - `{Code,GeneratedProof}/go_etcd_io/raft/`: raft v3.7.0 (etcd-io/raft `b867cf13`, the raft
   etcd's `go.mod` pins; protobuf-go v2 raftpb: messages, entries and snapshots are pointers
-  read through getters) plus three fixes, the single-voter read-index shortcut
+  read through getters) plus four fixes, the single-voter read-index shortcut
   (`issues/raft-readindex-singleton-stale.md`), the probe-to-replicate shortcut only at
-  `pr.Next == pr.Match+1` (`issues/raft-stale-term-appresp-index-zero-ack.md`), and the
+  `pr.Next == pr.Match+1` (`issues/raft-stale-term-appresp-index-zero-ack.md`), the
   configuration switched to a snapshot's when it is applied, not restored
-  (`issues/raft-snapshot-during-apply-stale-confchange.md`): branch `raft37-goose-lean-a2` of the
-  fork `upamanyus/etcd` (commit `565c2bd`, on `raft37-goose-lean-a1`), project `raft` of
+  (`issues/raft-snapshot-during-apply-stale-confchange.md`), and the upstream fix for campaigning
+  in a stale configuration after losing the commit index, cherry-picked (no campaign with two conf
+  changes past `applied`, or one at or below the commit index:
+  `issues/raft-commit-lost-with-entries-kept.md`), with `ConfState.Equivalent` comparing
+  configurations (`nonissues/raft-confstate-unknown-fields-panic.md`): branch
+  `raft37-goose-lean-a2-stalecc` of the fork `upamanyus/etcd` (commit `fab00c062`, on
+  `raft37-goose-lean-a2`, `d2c16c5`), project `raft` of
   `etc/goose.py`; the same packages
   as before (`.`, `confchange`, `quorum`, `raftpb`, `tracker`), raftpb all but its protobuf
   plumbing (`ProtoReflect`, `Descriptor`, the file descriptor, ...); modules

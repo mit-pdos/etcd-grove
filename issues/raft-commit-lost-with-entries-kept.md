@@ -85,6 +85,13 @@ or make raft's guard independent of the stored commit index (refuse to campaign 
 change above the applied index is in the log, at the cost of a node holding an uncommitted conf
 change not campaigning until it learns the commit index).
 
+(2026-11-29, #63) A fix of the second kind is open upstream (the raft fix for campaigning in a
+stale config after losing the commit index): `hasUnappliedConfChanges` scans to the end of the log
+and refuses a campaign on two conf changes there, or on one at or below the commit index. It is
+cherry-picked onto both of this repository's raft forks (`RAFT_REV` fab00c062, `RAFT_NOAX_REV`
+8f8a8e6f3), with its test `TestCampaignWithUnappliedConfChangesAboveCommit`, and verified:
+`raft.hasUnappliedConfChanges.spec`'s answer is `ConfUnapplied`.
+
 ## Notes
 
 Found first as an abstract model's execution (`notes/raft-conf-lag-model/`, `python3 model.py 4 3

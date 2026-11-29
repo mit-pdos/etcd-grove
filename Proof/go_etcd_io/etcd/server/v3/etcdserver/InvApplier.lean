@@ -685,12 +685,15 @@ its hooks the server's `BackendHooks` `bh`, `s.beHooks` (`backend.hooksAt`) over
 epoch's backend `B` of the tie, opened at mvcc's write invariant `mvccW gx`). What the merged
 snapshot's window needs to freeze the stored index (`commitReq_freeze`; strict M1, 2026-11-06: with
 the epoch's batch-lock invariant `E.Pk B` that one, which the window's commit request and snapshot
-observation name). Made where the backend is:
+observation name); (2026-11-29, the meta-read fix) the protocol's physical names carry `B`'s
+open token's names, so that `B`'s `Close` takes the meta reader's open share back
+(`applyMeta_share`). Made where the backend is:
 `NewServer` (`bootOk`'s), `applySnapshot` (`OpenSnapshotBackend`'s). -/
 def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) : IProp GF :=
   iprop(∃ (B : mvcc.KBReal) (bh lgh : Loc) (gx : GName),
     ⌜E.BkTie = srvBkTie B ∧ ciKeys B.P ∧ storage.hooksParams B.P ∧
-      E.Pk B = batchLockInv γ (metaTM B.γB B.P)⌝ ∗
+      E.Pk B = batchLockInv γ (metaTM B.γB B.P) ∧
+      γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ ∗
     structFieldRef EtcdServer go!"beHooks" s ↦□ bh ∗
     storage.isBackendHooks bh
       ⟨go.GoType.PointerType go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex.ty, #ci⟩
@@ -701,6 +704,18 @@ def srvBeHooked (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) : IPr
 instance srvBeHooked_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) :
     Persistent (srvBeHooked (GF := GF) s γ ci E) := by
   unfold srvBeHooked; infer_instance
+
+/-- **The current backend's open-token names are the protocol's** (2026-11-29, the meta-read fix):
+what a `Close` of the backend needs to take the meta reader's share back (`applyMeta_share`). -/
+theorem srvBeHooked_names (s : Loc) (γ : ApplyNames) (ci : Loc) (E : apply.AEnv GF) :
+    srvBeHooked (GF := GF) s γ ci E ⊢ ∃ B : mvcc.KBReal,
+      ⌜E.BkTie = srvBkTie B ∧ γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls⌝ := by
+  iintro #H
+  iunfold srvBeHooked at H
+  icases H with ⟨%B, %bh, %lgh, %gx, %Hp, -⟩
+  iexists B
+  ipureintro
+  exact ⟨Hp.1, Hp.2.2.2.2.1, Hp.2.2.2.2.2⟩
 
 /-- The server `s`'s fields hold `v`, with their contracts; the apply environment `E`'s batch
 lock has the protocol's invariant `batchLockInv γ TM` and runs the post-lock hook `v.hook`; its

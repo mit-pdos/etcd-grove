@@ -245,12 +245,17 @@ structure CoreOpen where
   randomizedElectionTimeout : w64
   votes : GMap w64 Bool
 
-/-- (internal) `hasUnappliedConfChanges()`: a conf entry committed and not applied. -/
+/-- (internal) `hasUnappliedConfChanges()`: a conf entry committed and not applied, or two conf
+entries past `applied` (ledger 2026-11-29: the upstream raft fix for campaigning in a stale
+configuration after losing the commit index; the first of two is committed, whatever `committed`
+says). -/
 def CoreOpen.unappliedConf (o : CoreOpen) : Prop :=
-  ∃ e ∈ o.log.range (o.log.applied + 1) (o.log.committed + 1), e.isConfChange
+  (∃ e ∈ o.log.range (o.log.applied + 1) (o.log.committed + 1), e.isConfChange) ∨
+  2 ≤ (o.log.range (o.log.applied + 1) (o.log.lastIndex + 1)).countP (fun e => decide e.isConfChange)
 
 /-- (internal) **`hup`'s guard**: the node `id` has a progress, is no learner, has no snapshot
-pending, and no committed conf entry is unapplied. What `campaign` and `become(Pre)Candidate` take. -/
+pending, and no committed conf entry is unapplied (nor two conf entries past `applied`,
+`unappliedConf`). What `campaign` and `become(Pre)Candidate` take. -/
 def CampaignGuard (id : w64) (o : CoreOpen) : Prop :=
   (o.view.prs !! id).isSome ∧ o.isLearner = false ∧ o.log.us.snap = none ∧ ¬ o.unappliedConf
 

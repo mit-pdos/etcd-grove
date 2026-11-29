@@ -68,6 +68,100 @@ One entry per defect, newest first, in this format:
   (`realCheck`'s at the seeded store, K8-28, no users yet) takes the same premise. `kM_lin` (`RealGlue`) becomes
   generic in the order.
 - **Decision.** Approved, etcd-grove-03, 2026-11-28.
+## 2026-11-29: `raft.hasUnappliedConfChanges` -- the code changed: two conf entries past `applied` also block a campaign (#63)
+
+- **Spec.** `Spec/go_etcd_io/raft/v3/raft__hasUnappliedConfChanges.lean` and its plan,
+  `SpecPlan/Spec/go_etcd_io/raft/v3/raft__hasUnappliedConfChanges.lean` (`CoreOpen.unappliedConf`, `ApiCore.lean`);
+  `hup`'s guard `HupCampaigns` (`SpecResults.lean`) and the plan's `CampaignGuard` follow.
+- **Defect.** Not a spec defect: the verified code changed. The upstream raft fix for campaigning in a stale
+  configuration after losing the commit index (cherry-picked onto both raft forks, #63) makes `hasUnappliedConfChanges`
+  scan `(applied, lastIndex]` rather than `(applied, committed]` and answer `count > 1 || count == 1 && first <=
+  committed`: a leader appends a conf entry only after applying the earlier ones, so of two conf entries the first is
+  committed even when the node's `committed` was set back by a crash. The old post, `b ↔ ∃ e ∈ unappliedEnts, IsConfEnt
+  e`, is false of the new code.
+- **Evidence.** The fork's new Go test `TestCampaignWithUnappliedConfChangesAboveCommit` (fails before the fix);
+  the retranslated body.
+- **Proposed change.** The post is `b ↔ ConfUnapplied s.logst`: the old answer, or `2 ≤` the count of conf entries in
+  `unappliedLogEnts` (the log from `applied + 1` to its end); the `DisableConfChangeValidation` branch is dead
+  (`ownRaftPhysCV`'s `HnoCCV`). `HupCampaigns`' last conjunct is `¬ ConfUnapplied`, stronger than before, so the
+  model's campaign guard (`NoConfIn` at `[applied, committed)`) still follows (`HupCampaigns.noUnapplied`). The plan's
+  `unappliedConf` takes the same second disjunct over `range (applied + 1) (lastIndex + 1)`.
+- **Decision.** Applied with the fix (#63, raft-stalecc/2026-11-29). Untrusted; no axiom, `sorry` or statement of a
+  top-level result changes.
+## 2026-11-29: the consistent index's meta reads -- `ReadTx` reads, `RLock`/`RUnlock` with no token, reads after `Close` (trusted bootstrap posts)
+
+- **Spec.** `Proof/go_etcd_io/etcd/server/v3/etcdserver/InvCindex.lean`: `metaRangeSpec`, `metaReader`,
+  `metaReadTx`, `isMetaBackend`; `InvServer.lean`: `applyBackend` (through the new `metaSlot`, `applyMetaAt`,
+  `applyMeta`); `schema.UnsafeReadConsistentIndex.spec`, `schema.ReadConsistentIndex.spec`,
+  `consistentIndex.ConsistentIndex.spec`, `consistentIndex.UnsafeConsistentIndex.spec`. Also the rows of
+  `bootOk`/`bootOkR` that the four trusted axioms `bootstrap.wp_proofOne`/`wp_proofRestart`/`wp_proofUnserved`/
+  `wp_proof_dist` assert, `#Hmeta` and `#HmetaSnap`. The same text appears in `bootBackendRows`, in
+  `BootBackendLaws`' `bootstrapBackend.metaSnap.law` (an open hypothesis of the server's link), in
+  `srvMetaSnap`, `snapOpenK`, and the `applyAll`/`applySnapshot` premises. SpecPlan's
+  `Schema.ReadConsistentIndex.spec` (`rdSect`, the caller's tokens) already had the shape the fix takes.
+- **Defect.** Two holes in `lean`'s text before the fix, both false of the real `*backend` and asserted in
+  the posts of four axioms:
+  1. **The fatal unpaired `RUnlock`.** `metaReadTx` gave persistent `{{True}} RLock {{True}}` and
+     `{{True}} RUnlock {{True}}`, and `metaReader`'s reads were callable with no token. `be.ReadTx().RUnlock()`
+     without `RLock` is Go's `fatal error: sync: RUnlock of unlocked RWMutex` (measured on the pinned fork).
+     2^30 held `RLock`s, a commit's `Lock` and one `RUnlock` are fatal as well (`rUnlockSlow`). An unlocked
+     `UnsafeRange` of `readTx` races the batch lock holder's write-back into `readTx.buf`.
+  2. **The use-after-`Close` nil-pointer panic.** Nothing tied the meta reads to the backend being open.
+     `bootOk`'s `Hnew`/`bootLeft` meet `Close`'s precondition and `Close` left `#Hmeta` in place, so
+     `ci.ConsistentIndex()` or `ci.UnsafeConsistentIndex()` was derivable after `be.Close()`. In Go both
+     panic: the stop commit's `readTx.reset()` sets `rt.tx = nil`, and `UnsafeRange` then calls `Bucket` on a
+     nil `*bolt.Tx` (`TestLockedReadAfterClose`, `TestUnlockedReadAfterClose`, review of 2026-11-29). With
+     `BL = token γ.pend` alone (the first form of this fix) the unlocked path stayed open, since `Close`'s
+     `bStopView` returns the lock's resource.
+- **Evidence.** The adversarial review of 2026-11-29 and its Go tests (`rev-meta/cx/cx_test.go`). Also the
+  real readTx's contract: mvcc's `metaReadTx rt RT` and its bridge (`BackendBridge.lean`, `readTx.RLock` from
+  `bkRTx`).
+- **Change (applied).**
+  - **Reads take tokens.** `metaRangeSpec … Acc Tok` lends `Tok` and gives it back; the value is readable
+    under `Acc m ∗ Tok`.
+  - `metaReadTx rt E View RT := □ {{RT}} RLock {{∃ Tok, Tok ∗ metaReader … Tok ∗ □ {{Tok}} RUnlock {{RT}}}}`.
+  - `isMetaBackend b E View RT BL`: `ReadTx()` (token-free; it returns `b.readTx`) gives
+    `metaReadTx … RT ∗ metaReader … BL`.
+  - **RT is a concrete reader slot.** `metaSlot γB P bl := rdTok γB P bl ∗ bOpen γB rdOpen` (`mvcc.bkRTx` by
+    definition). `applyMetaAt γ γB P bl b` owns the slot, with `isMetaBackend` at `RT := metaSlot …` and
+    `BL := token γ.pend ∗ metaSlot …`. `applyMeta γ b := ∃ γB P bl, ⌜γB.opn = γ.ph.bopn ∧ γB.cls = γ.ph.bcls⌝ ∗
+    applyMetaAt …`, and `applyBackend := ciOwner ∗ applyMeta` (its text in `Results.lean` is unchanged).
+  - **Where the slots come from.** The boot backend's meta slot is the second counted slot the store's open
+    gives back (`boot_storage`/`boot_storageR`, until then dropped). A snapshot backend's is its pool's spare
+    (`newPostK_poolM`: the pool from `rdPoolN − 1`, within the existing `threadBound ≤ rdPoolN`). The open
+    share comes from `bkRPool`, which now holds `rdPoolN + authRdN − 1` shares (`bkRPool_intro` returns the
+    freed one; `bkRPool_shares` takes it back for `Close`).
+  - **Every `Close` returns the slot's share** (`applyMeta_share`): `StopShutdown`'s, `applySnapshot`'s
+    close of the old backend (`SnapApplyWalk`), and `NewServer`/`NewServerR`'s error paths (the slot is not
+    yet paid there).
+  - `rdStockN − 2` and the mvcc API are untouched.
+  - `ReadConsistentIndex`/`ConsistentIndex` take `RT` and give it back; `UnsafeReadConsistentIndex` takes
+    `Tok`; `UnsafeConsistentIndex` takes `BL` (the post-lock hook's `token γ.pend`, with the slot from
+    `applyMeta`).
+  - `metaWriter` reads at `True` (its reads take `TM`, which only the lock holder owns).
+  - **Trusted rows.** `bootOk`/`bootOkR`/`bootBackendRows`: `"#Hmeta" ∷ isMetaBackend bk.be' (⊤ \ ↑applyN)
+    (readView γA)` becomes `"HmetaB" ∷ (metaSlot d.γB d.P d.be -∗ applyMeta γA bk.be')`. `#HmetaSnap`'s inner
+    `□ ∀ W b, isBackend … b -∗ isMetaBackend …` becomes `∀ W b, isBackend … b -∗ metaSlot γB P b -∗
+    applyMetaAt (γA.withPh π) γB P b …`: a wand that consumes a slot, with no box that duplicates slots.
+  - `ApplyPhys` gains the field `bcls` (the backend's `cls` name), set by `futPhys π0 γB` beside
+    `bwb`/`bopn`. The applier invariant `srvBeHooked` carries `γ.ph.bopn = B.γB.opn ∧ γ.ph.bcls = B.γB.cls`
+    beside the `E.Pk` link.
+- **The trusted additions** (approved: coordinator-E, #34 7253865189):
+  1. **`bootOk`/`bootOkR` gain the pure row `"%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls⌝`.**
+     Justification: `bootstrap` builds `γA = γ0.withPh (futPhys π0 γB)` (`bootstrapBackend.lean`, `π' :=
+     futPhys π0 γB`), and `futPhys` sets `bopn`/`bcls` from `γB`. `bootstrapBackend.wp_proof` proves the row
+     by `rfl` in `bootBackendRows`.
+  2. The approved second addition, `π.bnm = γB` in `#HmetaSnap`'s pure premise, **was not needed and not
+     added.** The inner wand returns `applyMetaAt` at the slot's own names `γB P b`. The snapshot path's
+     `π' = futPhys π0 d'.γB` gives the names' equality by `rfl` when `SnapApplyWalk` packs it into `applyMeta`.
+  3. **Departures from the approved form, forced by the Lean.**
+     - The field is `bcls : GName`, not `bnm : backend.BNames`: `ApplyPhys` must stay `Pos.Countable`, and
+       `BNames` is not. Only `opn`/`cls` are needed: `bOpen` reads only them, and `Close` drops the slot's
+       `rdTok` as it does every reader's.
+     - So the row is `γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls`, not `γA.ph.bnm = d.γB`.
+     - `#HmetaSnap`'s output is `applyMetaAt` at explicit names, not `applyMeta`.
+- **Decision.** Accepted and applied (coordinator-E, 2026-11-29), uncommitted on branch
+  `lean-metaread-fix/2026-11-29`. No axiom, `sorry`, exported or top-level statement text changed.
 
 ## 2026-11-27: the interval tree's specs -- the tree's shape hidden, `visit` under a query premise (nomode X-a2)
 
@@ -7169,7 +7263,7 @@ One entry for the frozen, exported and hub texts S3c changes (Draft §10's table
      heartbeat arm says `x.ctx = hbCtx s.rd.ro` (was `[]`; equal when the read-only queue is empty,
      the basic scope). New definitions (no proof uses them yet): `CampaignEnd`, `PreCampaignEnd`,
      `ctxTransfer`, and the `RState` forms `KeepCfg`, `PciNext`, `FpNext`, `RecvEndR`, `TickEndR`,
-     `AckEndR` (arms 1-3; `AutoLeaveEnd` with B3), `AdvanceEndR`, `UnappliedConf`, `CampaignEndR`,
+     `AckEndR` (arms 1-3; `AutoLeaveEnd` with B3), `AdvanceEndR`, `ConfUnapplied`, `CampaignEndR`,
      `TransferEndR`, `TimeoutNowEndR` (the preamble written out), `SnapStatusEndR` (not in the design's
      text: `r' = r`, or a leader's probe), `ApplyConfEndR`, `StoreAckEndR`.
 - **Decision.** Applied (the lead's brief, B1 stages 1-2; stage 1 reviewed). No new axiom or

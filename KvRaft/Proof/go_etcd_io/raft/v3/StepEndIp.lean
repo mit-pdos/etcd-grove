@@ -642,7 +642,7 @@ theorem campaignEndR_of_stepEnd_hup {c : CfgM} {id : w64} {m : MessageM} {ents :
       by simp only [toRState_snap, hsn, Option.isSome_none], ?_⟩
     · rintro ⟨kk, e, h1, h2, h3, h4⟩
       exact noConfIn_of_unapplied s.logst [] (by simp [hprev])
-        (by rw [hprev]; exact uint_Z_nonneg _) hac hnw hno kk e h1 h2 h3 h4
+        (by rw [hprev]; exact uint_Z_nonneg _) hac hnw (fun h => hno (.inl h)) kk e h1 h2 h3 h4
     · rw [hupType_pre_iff, hupType_ctx, toRState_p, toRState_p, toRState_cfg, hc, hk]
       cases hpv : s.prevote
       · refine Or.inl ⟨rfl, hv, peers, hperm, ?_⟩
