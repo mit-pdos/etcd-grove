@@ -417,6 +417,174 @@ theorem tJ_readEnts {Rb σb : Nat} (es : List EntryM) {Rents σents : List Entry
     obtain ⟨hf', R2, hR2, hj2⟩ := ih (dR := R1d) h2 hj1
     exact ⟨hf', R2, by rw [hR1]; exact hR2, hj2⟩
 
+/-! ## `T` on whole states, per operation, through `TDisc` (packet "R3-24", step 1) -/
+
+/-- **`T(R, σ)`**: the same hard state, and `tJ` on bases and lasts. -/
+def tT (R σ : StorContents) : Prop := R.hs = σ.hs ∧ tJ R.b R.last σ.b σ.last
+
+theorem tT_refl (σ : StorContents) : tT σ σ := ⟨rfl, Nat.le_refl _, Nat.le_refl _, Or.inl rfl⟩
+
+theorem tT_commit {R σ : StorContents} (h : tT R σ) : R.commit = σ.commit := by
+  simp only [StorContents.commit, h.1]
+
+theorem tT_commitLe {R σ : StorContents} (h : tT R σ) (hσ : σ.commit ≤ σ.last) : R.commit ≤ R.last := by
+  have := tT_commit h; have := h.2.2.1; omega
+
+theorem walFoldChkD_save1 (σ : StorContents) (h : HardStateM) (es : List EntryM) (d : Bool) :
+    walFoldChkD σ [.save h es] d = (es.foldlM (readEnt σ.b) (σ.ents, d)).map
+      (fun st => ({ σ with hs := phsNext σ.hs h, ents := st.1 }, st.2)) := by
+  simp only [walFoldChkD, Option.bind_eq_bind]
+  cases es.foldlM (readEnt σ.b) (σ.ents, d) <;> rfl
+
+theorem walFoldChkD_snap1 (σ : StorContents) (m : SnapshotMetadataM) (al : Bool) (d : Bool) :
+    walFoldChkD σ [.snap m al] d = some (walSaveSnap σ m, walSnapDisc σ d m) := rfl
+
+/-- **A `Save` `σ` folds with the flag off keeps `T`**, and never fails on `R`. -/
+theorem tT_save {R σ1 σ2 : StorContents} {h : HardStateM} {es : List EntryM}
+    (hσ : walFoldChkFrom σ1 [.save h es] = some σ2) (hT : tT R σ1) (d : Bool) :
+    ∃ R' d', walFoldChkD R [.save h es] d = some (R', d') ∧ tT R' σ2 := by
+  obtain ⟨hh, hj⟩ := hT
+  rw [walFoldChkFrom_save1] at hσ
+  obtain ⟨st, hst, rfl⟩ := Option.map_eq_some_iff.1 hσ
+  obtain ⟨-, Rst, hR, hj'⟩ := tJ_readEnts (dR := d) es hst hj
+  exact ⟨_, Rst.2, by rw [walFoldChkD_save1, hR]; rfl, by simp only [hh], hj'⟩
+
+/-- **An own record** (at or below the commit) keeps `T`. -/
+theorem tT_own {R σ : StorContents} {m : SnapshotMetadataM} (hT : tT R σ) (hm : uint.nat m.Index' ≤ σ.commit)
+    (hσ : σ.commit ≤ σ.last) : tT (walSaveSnap R m) (walSaveSnap σ m) := by
+  have hc := tT_commit hT
+  obtain ⟨hh, hb, hl, hj⟩ := hT
+  refine ⟨by simp only [walSaveSnap_hs, hh], ?_⟩
+  simp only [tJ, StorContents.last] at hb hl hj hσ ⊢
+  by_cases h1 : uint.nat m.Index' < σ.b <;> by_cases h2 : uint.nat m.Index' < R.b
+  · rw [walSaveSnap_noop h1, walSaveSnap_noop h2]; omega
+  · omega
+  · rw [walSaveSnap_b h1, walSaveSnap_ents h1, walSaveSnap_noop h2]
+    simp only [hm, ↓reduceIte]
+    simp only [List.length_drop]; omega
+  · rw [walSaveSnap_b h1, walSaveSnap_ents h1, walSaveSnap_b h2, walSaveSnap_ents h2]
+    simp only [hm, show uint.nat m.Index' ≤ R.commit by omega, ↓reduceIte, List.length_drop]; omega
+
+/-- **A record above `σ`'s last** (a received one, or a junk tail): `R` ends with its base past `σ`'s
+last, and `T` against `σ`'s record. -/
+theorem tT_hi {R σ : StorContents} {m : SnapshotMetadataM} (hT : tT R σ) (hm : σ.last < uint.nat m.Index')
+    (hσ : σ.commit ≤ σ.last) :
+    (walSaveSnap R m).hs = σ.hs ∧ σ.last < (walSaveSnap R m).b ∧ tT (walSaveSnap R m) (walSaveSnap σ m) := by
+  have hc := tT_commit hT
+  obtain ⟨hh, hb, hl, hj⟩ := hT
+  have h1 : ¬ uint.nat m.Index' < σ.b := by simp only [StorContents.last] at hm; omega
+  have hσm : (walSaveSnap σ m).b = uint.nat m.Index' ∧ (walSaveSnap σ m).last = uint.nat m.Index' := by
+    have e := walSaveSnap_ents h1
+    simp only [show ¬ (uint.nat m.Index' ≤ σ.commit) by omega, ↓reduceIte] at e
+    simp only [StorContents.last, walSaveSnap_b h1, e, List.length_nil, Nat.add_zero, and_self]
+  have hR : σ.last < (walSaveSnap R m).b ∧ (walSaveSnap R m).b ≤ (walSaveSnap R m).last ∧
+      ((walSaveSnap R m).b = uint.nat m.Index' ∧ (walSaveSnap R m).last = uint.nat m.Index' ∨
+        uint.nat m.Index' < (walSaveSnap R m).b) := by
+    by_cases h2 : uint.nat m.Index' < R.b
+    · rw [walSaveSnap_noop h2]; simp only [StorContents.last] at hm ⊢; omega
+    · have e := walSaveSnap_ents h2
+      simp only [show ¬ (uint.nat m.Index' ≤ R.commit) by omega, ↓reduceIte] at e
+      simp only [StorContents.last, walSaveSnap_b h2, e, List.length_nil, Nat.add_zero]
+      simp only [StorContents.last] at hm
+      exact ⟨hm, Nat.le_refl _, Or.inl ⟨trivial, trivial⟩⟩
+  refine ⟨by simp only [walSaveSnap_hs, hh], hR.1, by simp only [walSaveSnap_hs, hh], ?_⟩
+  obtain ⟨e1, e2⟩ := hσm
+  obtain ⟨r1, r2, r3⟩ := hR
+  simp only [tJ, e1, e2]; omega
+
+theorem walCommitLeFrom_snocD {τ σ : StorContents} {H : WalHist} {d d1 : Bool} {o : WalOp}
+    (hc : walCommitLeFrom τ H d) (hH : walFoldChkD τ H d = some (σ, d1))
+    (ho : ∀ σ', walFoldChkFrom σ [o] d1 = some σ' → σ'.commit ≤ σ'.last) :
+    walCommitLeFrom τ (H ++ [o]) d := by
+  intro n τ' hn
+  by_cases hle : n ≤ H.length
+  · rw [List.take_append_of_le_length hle] at hn; exact hc n τ' hn
+  · rw [List.take_of_length_le (by simp; omega), walFoldChkFrom_append, hH, Option.bind_some] at hn
+    exact ho τ' hn
+
+theorem walCommitLeFrom_appendI {τ τ1 : StorContents} {A B : WalHist} {d d1 : Bool}
+    (hA : walCommitLeFrom τ A d) (hD : walFoldChkD τ A d = some (τ1, d1)) (hB : walCommitLeFrom τ1 B d1) :
+    walCommitLeFrom τ (A ++ B) d := by
+  intro n τ' hn
+  by_cases hle : n ≤ A.length
+  · rw [List.take_append_of_le_length hle] at hn; exact hA n τ' hn
+  · rw [List.take_append, List.take_of_length_le (by omega), walFoldChkFrom_append, hD,
+      Option.bind_some] at hn
+    exact hB _ τ' hn
+
+theorem walCommitLeFrom_appendN {τ : StorContents} {A B : WalHist} {d : Bool}
+    (hA : walCommitLeFrom τ A d) (hD : walFoldChkFrom τ A d = none) : walCommitLeFrom τ (A ++ B) d := by
+  intro n τ' hn
+  by_cases hle : n ≤ A.length
+  · rw [List.take_append_of_le_length hle] at hn; exact hA n τ' hn
+  · rw [walFoldChkFrom_eq_D] at hD
+    rw [List.take_append, List.take_of_length_le (by omega), walFoldChkFrom_append] at hn
+    cases hA' : walFoldChkD τ A d with
+    | none => rw [hA'] at hn; cases hn
+    | some p => rw [hA'] at hD; cases hD
+
+theorem walCommitLeFrom_nilD (τ : StorContents) (d : Bool) (hτ : τ.commit ≤ τ.last) :
+    walCommitLeFrom τ [] d := by
+  intro n τ' hn
+  simp only [List.take_nil, walFoldChkFrom, Option.some.injEq] at hn; subst hn; exact hτ
+
+/-- **`T` through a disciplined history**: from any `R` with `T` against the start, the fold (any
+flag) succeeds, ends with `T` against the end, and has commit ≤ last on every prefix; every record is
+at or below the end's commit. -/
+theorem tT_disc {σ0 σ : StorContents} {B : WalHist} (hD : TDisc σ0 B σ) (h0 : σ0.commit ≤ σ0.last) :
+    σ.commit ≤ σ.last ∧ σ0.commit ≤ σ.commit ∧
+    (∀ m al, WalOpG.snap m al ∈ B → uint.nat m.Index' ≤ σ.commit) ∧
+    ∀ R d, tT R σ0 → ∃ R' d', walFoldChkD R B d = some (R', d') ∧ tT R' σ ∧ walCommitLeFrom R B d := by
+  induction hD with
+  | nil =>
+    refine ⟨h0, Nat.le_refl _, fun m al hm => by simp at hm, fun R d hT => ⟨R, d, rfl, hT, ?_⟩⟩
+    exact walCommitLeFrom_nilD R d (tT_commitLe hT h0)
+  | @save σ1 σ2 B h es _ hd ih =>
+    obtain ⟨c1, c2, ck, ih⟩ := ih
+    obtain ⟨h1, h2, h3, -⟩ := hd
+    refine ⟨h2, by omega, fun m al hm => ?_, fun R d hT => ?_⟩
+    · rcases List.mem_append.1 hm with hm | hm
+      · exact Nat.le_trans (ck m al hm) h3
+      · simp at hm
+    · obtain ⟨R1, d1, hR1, hT1, hcl⟩ := ih R d hT
+      obtain ⟨R2, d2, hR2, hT2⟩ := tT_save h1 hT1 d1
+      refine ⟨R2, d2, by rw [walFoldChkD_append, hR1, Option.bind_some]; exact hR2, hT2,
+        walCommitLeFrom_snocD hcl hR1 fun σ' h' => ?_⟩
+      rw [walFoldChkD_from hR2] at h'; cases h'; exact tT_commitLe hT2 h2
+  | @own σ1 B m al _ hm' ih =>
+    obtain ⟨c1, c2, ck, ih⟩ := ih
+    refine ⟨walSaveSnap_commitLe m c1, by rw [walSaveSnap_commit]; exact c2, fun m' al' hm => ?_,
+      fun R d hT => ?_⟩
+    · rw [walSaveSnap_commit]
+      rcases List.mem_append.1 hm with hm | hm
+      · exact ck m' al' hm
+      · simp only [List.mem_singleton, WalOpG.snap.injEq] at hm; obtain ⟨rfl, -⟩ := hm; exact hm'
+    · obtain ⟨R1, d1, hR1, hT1, hcl⟩ := ih R d hT
+      have hT2 := tT_own hT1 hm' c1
+      refine ⟨_, _, by rw [walFoldChkD_append, hR1, Option.bind_some]; exact walFoldChkD_snap1 _ m al d1, hT2,
+        walCommitLeFrom_snocD hcl hR1 fun σ' h' => ?_⟩
+      cases h'; exact tT_commitLe hT2 (walSaveSnap_commitLe m c1)
+  | @recv σ1 σ2 B m al h es _ hl hd hmc _ ih =>
+    obtain ⟨c1, c2, ck, ih⟩ := ih
+    obtain ⟨h1, h2, h3, -⟩ := hd
+    rw [walSaveSnap_commit] at h3
+    refine ⟨h2, by omega, fun m' al' hm => ?_, fun R d hT => ?_⟩
+    · rcases List.mem_append.1 hm with hm | hm
+      · exact Nat.le_trans (ck m' al' hm) h3
+      · simp only [List.mem_cons, WalOpG.snap.injEq, List.not_mem_nil, or_false, reduceCtorEq] at hm
+        obtain ⟨rfl, -⟩ := hm; exact hmc
+    · obtain ⟨R1, d1, hR1, hT1, hcl⟩ := ih R d hT
+      obtain ⟨-, -, hTm⟩ := tT_hi hT1 hl c1
+      obtain ⟨R2, d2, hR2, hT2⟩ := tT_save h1 hTm (walSnapDisc R1 d1 m)
+      have hRm : walFoldChkD R (B ++ [.snap m al]) d = some (walSaveSnap R1 m, walSnapDisc R1 d1 m) := by
+        rw [walFoldChkD_append, hR1, Option.bind_some]; rfl
+      have e : B ++ [WalOpG.snap m al, WalOpG.save h es] = (B ++ [.snap m al]) ++ [.save h es] := by simp
+      refine ⟨R2, d2, by rw [e, walFoldChkD_append, hRm, Option.bind_some]; exact hR2, hT2, ?_⟩
+      rw [e]
+      refine walCommitLeFrom_snocD (walCommitLeFrom_snocD hcl hR1 fun σ' h' => ?_) hRm fun σ' h' => ?_
+      · cases h'; exact tT_commitLe hTm (walSaveSnap_commitLe m c1)
+      · rw [walFoldChkD_from hR2] at h'; cases h'; exact tT_commitLe hT2 h2
+
 /-- **N1 (R3-21): an image at the mark whose read succeeds has `walCommitLe`.** Open: the induction over
 `Reach` with `Dom` over the folds of `A` at every commit `≥` its own (packet "R3-21"). -/
 theorem tSim_commitLe {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
