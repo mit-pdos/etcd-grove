@@ -311,7 +311,7 @@ theorem walSrvHist_take {H0 H : List (WalOpG WalEnt)} (hp : H0 <+: H) :
 theorem walFold_prefix_b {H0 H : List (WalOpG WalEnt)} {σ0 σ : StorContents} (hp : H0 <+: H)
     (h0 : walFoldChkFrom walFresh (walSrvHist H0) = some σ0)
     (h : walFoldChkFrom walFresh (walSrvHist H) = some σ) : σ0.b ≤ σ.b := by
-  obtain ⟨τ', hτ, hd⟩ := walFoldChkFrom_prefix H0.length h
+  obtain ⟨τ', hτ, _, hd⟩ := walFoldChkFrom_prefix H0.length h
   rw [walSrvHist_take hp, h0] at hτ
   cases hτ
   exact walFoldChkFrom_b_ge hd

@@ -339,7 +339,7 @@ theorem histReads_of_fold {Hs : WalHist} {σ : StorContents} (hf : walFoldChkFro
   intro n τ' hn
   obtain ⟨m, hm⟩ := filter_take_exists (walKeep c) Hs n
   rw [hm] at hn
-  obtain ⟨τm, hτm, hrest⟩ := walFoldChkFrom_prefix m hf
+  obtain ⟨τm, hτm, _, hrest⟩ := walFoldChkFrom_prefix m hf
   have hle : τm.b ≤ c := Nat.le_trans (walFoldChkFrom_b_ge hrest) hbc
   rw [walFoldChkFrom_filter_keep hτm hle] at hn
   simp only [Option.some.injEq] at hn; subst hn

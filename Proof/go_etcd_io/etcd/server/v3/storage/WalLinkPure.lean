@@ -34,9 +34,9 @@ variable [GooseExts]
 
 /-! ## The base only grows along a fold -/
 
-theorem walFoldChkFrom_b_ge {τ σ : StorContents} {H : WalHist} (h : walFoldChkFrom τ H = some σ) :
-    τ.b ≤ σ.b := by
-  induction H generalizing τ with
+theorem walFoldChkFrom_b_ge {τ σ : StorContents} {H : WalHist} {d : Bool}
+    (h : walFoldChkFrom τ H d = some σ) : τ.b ≤ σ.b := by
+  induction H generalizing τ d with
   | nil => simp only [walFoldChkFrom, Option.some.injEq] at h; subst h; exact Nat.le_refl _
   | cons o H ih =>
     cases o with
@@ -46,26 +46,29 @@ theorem walFoldChkFrom_b_ge {τ σ : StorContents} {H : WalHist} (h : walFoldChk
     | save hs es =>
       simp only [walFoldChkFrom, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨ents, -, h⟩ := h
-      exact ih (τ := { τ with hs := phsNext τ.hs hs, ents := ents }) h
+      exact ih (τ := { τ with hs := phsNext τ.hs hs, ents := ents.1 }) h
 
 /-- A prefix of a successful fold succeeds. -/
-theorem walFoldChkFrom_prefix {τ σ : StorContents} {H : WalHist} (n : Nat)
-    (h : walFoldChkFrom τ H = some σ) : ∃ τ', walFoldChkFrom τ (H.take n) = some τ' ∧
-      walFoldChkFrom τ' (H.drop n) = some σ := by
+theorem walFoldChkFrom_prefix {τ σ : StorContents} {H : WalHist} {d : Bool} (n : Nat)
+    (h : walFoldChkFrom τ H d = some σ) : ∃ τ', walFoldChkFrom τ (H.take n) d = some τ' ∧
+      ∃ d', walFoldChkFrom τ' (H.drop n) d' = some σ := by
   have h' := h
   rw [← List.take_append_drop n H, walFoldChkFrom_append] at h'
-  cases hA : walFoldChkFrom τ (H.take n) with
+  cases hA : walFoldChkD τ (H.take n) d with
   | none => rw [hA] at h'; cases h'
-  | some τ' => rw [hA] at h'; exact ⟨τ', rfl, h'⟩
+  | some p =>
+    obtain ⟨τ', d'⟩ := p
+    rw [hA] at h'
+    exact ⟨τ', walFoldChkD_from hA, d', h'⟩
 
 /-! ## The read bridge -/
 
 /-- Dropping the snapshot records above `c` changes nothing when the fold ends with its base at or
 below `c`. -/
-theorem walFoldChkFrom_filter_keep {c : Nat} {τ σ : StorContents} {H : WalHist}
-    (h : walFoldChkFrom τ H = some σ) (hc : σ.b ≤ c) :
-    walFoldChkFrom τ (H.filter (walKeep c)) = some σ := by
-  induction H generalizing τ with
+theorem walFoldChkFrom_filter_keep {c : Nat} {τ σ : StorContents} {H : WalHist} {d : Bool}
+    (h : walFoldChkFrom τ H d = some σ) (hc : σ.b ≤ c) :
+    walFoldChkFrom τ (H.filter (walKeep c)) d = some σ := by
+  induction H generalizing τ d with
   | nil => exact h
   | cons o H ih =>
     cases o with
@@ -76,11 +79,13 @@ theorem walFoldChkFrom_filter_keep {c : Nat} {τ σ : StorContents} {H : WalHist
         exact ih h
       · simp only [List.filter_cons, walKeep, hm, decide_false, Bool.false_eq_true, ite_false]
         have hge := walFoldChkFrom_b_ge h
-        rcases walSaveSnap_cases τ m with he | ⟨-, hb⟩
-        · rw [he] at h; exact ih h
+        by_cases hmb : uint.nat m.Index' < τ.b
+        · have e1 : walSaveSnap τ m = τ := by unfold walSaveSnap; rw [if_pos hmb]
+          have e2 : walSnapDisc τ d m = d := by unfold walSnapDisc; rw [if_pos hmb]
+          rw [e1, e2] at h; exact ih h
         · exfalso
-          simp only [StorContents.b, hb] at hge
-          simp only [StorContents.b] at hc
+          have : (walSaveSnap τ m).b = uint.nat m.Index' := by
+            unfold walSaveSnap; rw [if_neg hmb]; rfl
           omega
     | save hs es =>
       simp only [List.filter_cons, walKeep, ite_true, walFoldChkFrom, Option.bind_eq_bind,
@@ -111,21 +116,21 @@ def WalSaveOkC (σ : StorContents) (es : List EntryM) : Prop :=
 
 /-- The reader's fold over consecutive entries from index `i > b`, the stored entries ending just below
 `i`: the batch appended. -/
-theorem readEnts_consec_full {b : Nat} : ∀ {es : List EntryM} {i : Nat} {ents : List EntryM},
+theorem readEnts_consec_full {b : Nat} {d : Bool} : ∀ {es : List EntryM} {i : Nat} {ents : List EntryM},
     b < i → ents.length = i - b - 1 →
     (∀ (j : Nat) (e : EntryM), es[j]? = some e → uint.nat e.Index' = i + j) →
-    es.foldlM (fun ents e => readEnt b ents e) ents = some (ents ++ es) := by
+    es.foldlM (readEnt b) (ents, d) = some (ents ++ es, d) := by
   intro es
   induction es with
   | nil => intro i ents _ _ _; simp
   | cons e es ih =>
     intro i ents hb hl hc
     have he : uint.nat e.Index' = i := by have := hc 0 e (by simp); omega
-    have hr : readEnt b ents e = some (ents ++ [e]) := by
+    have hr : readEnt b (ents, d) e = some (ents ++ [e], d) := by
       unfold readEnt
-      rw [ite_eq_right_of_eq_false _ _ (by simp only [eq_iff_iff, iff_false]; omega),
-        ite_eq_left_of_eq_true _ _ (by simp only [eq_iff_iff, iff_true]; omega), he,
-        List.take_of_length_le (by omega)]
+      simp only [show ¬ uint.nat e.Index' ≤ b by omega, show uint.nat e.Index' - b - 1 ≤ ents.length by omega,
+        ite_true, ite_false, Option.some.injEq, Prod.mk.injEq, and_true]
+      rw [List.take_of_length_le (by omega)]
     simp only [List.foldlM_cons, Option.bind_eq_bind, hr, Option.bind_some]
     rw [ih (i := i + 1) (by omega) (by simp; omega)
       (fun j x hx => by have := hc (j + 1) x (by simpa using hx); omega)]
@@ -133,16 +138,17 @@ theorem readEnts_consec_full {b : Nat} : ∀ {es : List EntryM} {i : Nat} {ents 
 
 /-- The reader's fold over a nonempty batch of consecutive entries from index `i > b`: the stored
 entries cut below `i`, then the batch. -/
-theorem readEnts_consec {b : Nat} {e : EntryM} {es : List EntryM} {i : Nat} {ents : List EntryM}
+theorem readEnts_consec {b : Nat} {d : Bool} {e : EntryM} {es : List EntryM} {i : Nat} {ents : List EntryM}
     (hb : b < i) (hl : i - b - 1 ≤ ents.length)
     (hc : ∀ (j : Nat) (x : EntryM), (e :: es)[j]? = some x → uint.nat x.Index' = i + j) :
-    (e :: es).foldlM (fun ents e => readEnt b ents e) ents =
-      some (ents.take (i - b - 1) ++ (e :: es)) := by
+    (e :: es).foldlM (readEnt b) (ents, d) =
+      some (ents.take (i - b - 1) ++ (e :: es), d) := by
   have he : uint.nat e.Index' = i := by have := hc 0 e (by simp); omega
-  have hr : readEnt b ents e = some (ents.take (i - b - 1) ++ [e]) := by
+  have hr : readEnt b (ents, d) e = some (ents.take (i - b - 1) ++ [e], d) := by
     unfold readEnt
-    rw [ite_eq_right_of_eq_false _ _ (by simp only [eq_iff_iff, iff_false]; omega),
-      ite_eq_left_of_eq_true _ _ (by simp only [eq_iff_iff, iff_true]; omega), he]
+    simp only [show ¬ uint.nat e.Index' ≤ b by omega, show uint.nat e.Index' - b - 1 ≤ ents.length by omega,
+      ite_true, ite_false, Option.some.injEq, Prod.mk.injEq, and_true]
+    rw [he]
   simp only [List.foldlM_cons, Option.bind_eq_bind, hr, Option.bind_some]
   rw [readEnts_consec_full (i := i + 1) (by omega) (by simp; omega)
     (fun j x hx => by have := hc (j + 1) x (by simpa using hx); omega)]
@@ -171,9 +177,9 @@ theorem appendEnts_consec {σ : StorContents} {es : List EntryM} {e0 : EntryM} (
 /-- **The eager `Save` step**: in `WalSaveOk`'s case the fold of a `save` record is `walSave`'s update
 (`{σ with hs := phsNext σ.hs h, ents := appendEnts σ.base σ.ents es}`). -/
 theorem walFoldChkFrom_save_cons {τ : StorContents} {h : HardStateM} {es : List EntryM} {H : WalHist}
-    (hok : WalSaveOkC τ es) :
-    walFoldChkFrom τ (.save h es :: H) =
-      walFoldChkFrom { τ with hs := phsNext τ.hs h, ents := appendEnts τ.base τ.ents es } H := by
+    {d : Bool} (hok : WalSaveOkC τ es) :
+    walFoldChkFrom τ (.save h es :: H) d =
+      walFoldChkFrom { τ with hs := phsNext τ.hs h, ents := appendEnts τ.base τ.ents es } H d := by
   simp only [walFoldChkFrom, Option.bind_eq_bind]
   cases hes : es.head? with
   | none =>
@@ -192,12 +198,15 @@ theorem walFoldChkFrom_snoc_save {τ σ : StorContents} {H : WalHist} {h : HardS
     {es : List EntryM} (hH : walFoldChkFrom τ H = some σ) (hok : WalSaveOkC σ es) :
     walFoldChkFrom τ (H ++ [.save h es]) =
       some { σ with hs := phsNext σ.hs h, ents := appendEnts σ.base σ.ents es } := by
-  rw [walFoldChkFrom_append, hH, Option.bind_some, walFoldChkFrom_save_cons hok]; rfl
+  obtain ⟨d1, hD⟩ := walFoldChkD_of_from hH
+  rw [walFoldChkFrom_append, hD, Option.bind_some]
+  exact (walFoldChkFrom_save_cons hok).trans rfl
 
 theorem walFoldChkFrom_snoc_snap {τ σ : StorContents} {H : WalHist} {m : SnapshotMetadataM} {al : Bool}
     (hH : walFoldChkFrom τ H = some σ) :
     walFoldChkFrom τ (H ++ [.snap m al]) = some (walSaveSnap σ m) := by
-  rw [walFoldChkFrom_append, hH, Option.bind_some]; rfl
+  obtain ⟨d1, hD⟩ := walFoldChkD_of_from hH
+  rw [walFoldChkFrom_append, hD, Option.bind_some]; rfl
 
 /-! ## The read's side conditions -/
 
@@ -268,7 +277,7 @@ theorem walCommitLe_of_fold {σ : StorContents} {H : WalHist}
   intro n τ' hn
   obtain ⟨m, hm⟩ := filter_take_exists (walKeep (uint.nat σ.hs.Commit')) H n
   rw [hm] at hn
-  obtain ⟨τm, hτm, hrest⟩ := walFoldChkFrom_prefix m h
+  obtain ⟨τm, hτm, _, hrest⟩ := walFoldChkFrom_prefix m h
   have hle : τm.b ≤ uint.nat σ.hs.Commit' := Nat.le_trans (walFoldChkFrom_b_ge hrest) hb
   rw [walFoldChkFrom_filter_keep hτm hle] at hn
   simp only [Option.some.injEq] at hn; subst hn
@@ -317,27 +326,27 @@ def storMapE (f : EntryM → EntryM) (σ : StorContents) : StorContents := { σ 
 theorem storMapE_b (f : EntryM → EntryM) (σ : StorContents) : (storMapE f σ).b = σ.b := rfl
 
 theorem readEnt_map (f : EntryM → EntryM) (hf : ∀ e, (f e).Index' = e.Index') (b : Nat)
-    (ents : List EntryM) (e : EntryM) :
-    readEnt b (ents.map f) (f e) = (readEnt b ents e).map (List.map f) := by
+    (ents : List EntryM) (d : Bool) (e : EntryM) :
+    readEnt b (ents.map f, d) (f e) = (readEnt b (ents, d) e).map (Prod.map (List.map f) id) := by
   unfold readEnt
   rw [hf e]
   by_cases h1 : uint.nat e.Index' ≤ b
   · simp [h1]
   · by_cases h2 : uint.nat e.Index' - b - 1 ≤ ents.length
     · simp [h1, h2, List.map_take]
-    · simp [h1, h2]
+    · cases d <;> simp [h1, h2]
 
 theorem foldlM_readEnt_map (f : EntryM → EntryM) (hf : ∀ e, (f e).Index' = e.Index') (b : Nat)
-    (es ents : List EntryM) :
-    (es.map f).foldlM (fun ents e => readEnt b ents e) (ents.map f) =
-      (es.foldlM (fun ents e => readEnt b ents e) ents).map (List.map f) := by
-  induction es generalizing ents with
+    (es ents : List EntryM) (d : Bool) :
+    (es.map f).foldlM (readEnt b) (ents.map f, d) =
+      (es.foldlM (readEnt b) (ents, d)).map (Prod.map (List.map f) id) := by
+  induction es generalizing ents d with
   | nil => rfl
   | cons e es ih =>
     simp only [List.map_cons, List.foldlM_cons, readEnt_map f hf]
-    cases readEnt b ents e with
+    cases readEnt b (ents, d) e with
     | none => rfl
-    | some x => exact ih x
+    | some x => obtain ⟨xe, xd⟩ := x; exact ih xe xd
 
 theorem walSaveSnap_map (f : EntryM → EntryM) (σ : StorContents) (m : SnapshotMetadataM) :
     walSaveSnap (storMapE f σ) m = storMapE f (walSaveSnap σ m) := by
@@ -348,21 +357,22 @@ theorem walSaveSnap_map (f : EntryM → EntryM) (σ : StorContents) (m : Snapsho
 
 /-- **The checked fold of a mapped history is the mapped fold.** -/
 theorem walFoldChkFrom_map (f : EntryM → EntryM) (hf : ∀ e, (f e).Index' = e.Index') :
-    ∀ (σ : StorContents) (H : WalHist),
-      walFoldChkFrom (storMapE f σ) (H.map (walOpMapE f)) = (walFoldChkFrom σ H).map (storMapE f)
-  | σ, [] => rfl
-  | σ, .snap m _ :: H => by
+    ∀ (σ : StorContents) (H : WalHist) (d : Bool),
+      walFoldChkFrom (storMapE f σ) (H.map (walOpMapE f)) d = (walFoldChkFrom σ H d).map (storMapE f)
+  | σ, [], _ => rfl
+  | σ, .snap m _ :: H, d => by
     simp only [List.map_cons, walOpMapE, walFoldChkFrom]
-    rw [walSaveSnap_map, walFoldChkFrom_map f hf _ H]
-  | σ, .save h es :: H => by
+    rw [walSaveSnap_map, show walSnapDisc (storMapE f σ) d m = walSnapDisc σ d m from rfl,
+      walFoldChkFrom_map f hf _ H]
+  | σ, .save h es :: H, d => by
     simp only [List.map_cons, walOpMapE, walFoldChkFrom]
     rw [show (storMapE f σ).ents = σ.ents.map f from rfl, storMapE_b,
       foldlM_readEnt_map f hf]
-    cases es.foldlM (fun ents e => readEnt σ.b ents e) σ.ents with
+    cases es.foldlM (readEnt σ.b) (σ.ents, d) with
     | none => rfl
     | some x =>
       simp only [Option.map_some, Option.bind_some]
-      exact walFoldChkFrom_map f hf { σ with hs := phsNext σ.hs h, ents := x } H
+      exact walFoldChkFrom_map f hf { σ with hs := phsNext σ.hs h, ents := x.1 } H x.2
 
 theorem walLastHS_map (f : EntryM → EntryM) (H : WalHist) :
     walLastHS (H.map (walOpMapE f)) = walLastHS H := by
@@ -381,7 +391,7 @@ theorem walRead_map (f : EntryM → EntryM) (hf : ∀ e, (f e).Index' = e.Index'
       walKeep (uint.nat (walLastHS H).Commit') := by
     funext o; cases o <;> rfl
   rw [List.filter_map, hk]
-  exact walFoldChkFrom_map f hf walFresh _
+  exact walFoldChkFrom_map f hf walFresh _ false
 
 end link
 

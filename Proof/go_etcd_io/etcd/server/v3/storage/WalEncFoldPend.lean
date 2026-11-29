@@ -30,8 +30,9 @@ section pend
 variable [GooseExts]
 
 /-- The pending entries applied (the old entry arm on each, in order). -/
-def flushP (s : w64 × w64) (ents pend : List EntryM) : Except ReadAllErr (List EntryM) :=
-  match pend.foldlM (fun ents e => readEnt (uint.nat s.1) ents e) ents with
+def flushP (s : w64 × w64) (st : List EntryM × Bool) (pend : List EntryM) :
+    Except ReadAllErr (List EntryM × Bool) :=
+  match pend.foldlM (readEnt (uint.nat s.1)) st with
   | none => .error .sliceOutOfRange
   | some x => .ok x
 
@@ -45,10 +46,10 @@ def raStepP (U : WalUnmarshal) (s : w64 × w64) (sp : RAState × List EntryM) (r
     | none => .error .panic
     | some e => .ok (sp.1, sp.2 ++ [e])
   else
-    match flushP s sp.1.ents sp.2 with
+    match flushP s (sp.1.ents, sp.1.disc) sp.2 with
     | .error x => .error x
-    | .ok ents =>
-      match raStep U s { sp.1 with ents := ents } r with
+    | .ok es =>
+      match raStep U s { sp.1 with ents := es.1, disc := es.2 } r with
       | .error x => .error x
       | .ok st => .ok (st, [])
 
@@ -64,20 +65,20 @@ def readAllFoldP (U : WalUnmarshal) (s : w64 × w64) (write : Bool) (recs : List
 /-- The entry arm of `raStep` is `readEnt` after the decode. -/
 theorem raStep_entry_eq {U : WalUnmarshal} {s : w64 × w64} {st : RAState} {d : List w8} {e : EntryM}
     (he : U.decEntry d = some e) :
-    raStep U s st (entryType, d) = match readEnt (uint.nat s.1) st.ents e with
+    raStep U s st (entryType, d) = match readEnt (uint.nat s.1) (st.ents, st.disc) e with
       | none => .error .sliceOutOfRange
-      | some ents => .ok { st with ents := ents } := by
+      | some x => .ok { st with ents := x.1, disc := x.2 } := by
   simp [raStep, he]; rfl
 
 /-- Applying the pending entries one more. -/
-theorem flushP_snoc (s : w64 × w64) (ents pend : List EntryM) (e : EntryM) :
+theorem flushP_snoc (s : w64 × w64) (ents : List EntryM × Bool) (pend : List EntryM) (e : EntryM) :
     flushP s ents (pend ++ [e]) = (flushP s ents pend >>= fun x =>
       match readEnt (uint.nat s.1) x e with
       | none => .error .sliceOutOfRange
       | some y => .ok y) := by
   unfold flushP
   rw [List.foldlM_append]
-  cases h : pend.foldlM (fun ents e => readEnt (uint.nat s.1) ents e) ents with
+  cases h : pend.foldlM (readEnt (uint.nat s.1)) ents with
   | none => rfl
   | some x =>
     cases hr : readEnt (uint.nat s.1) x e <;>
@@ -93,7 +94,7 @@ theorem foldlM_raStepP_eq (U : WalUnmarshal) (s : w64 × w64) :
     ∀ (ds : List (w64 × List w8)) (st : RAState) (pend : List EntryM),
     EntsDecode U ds → (∀ r ∈ ds.getLast?, r.1 ≠ entryType) → (ds = [] → pend = []) →
     ds.foldlM (raStepP U s) (st, pend) =
-      ((flushP s st.ents pend >>= fun ents => ds.foldlM (raStep U s) { st with ents := ents }) >>=
+      ((flushP s (st.ents, st.disc) pend >>= fun x => ds.foldlM (raStep U s) { st with ents := x.1, disc := x.2 }) >>=
         fun st' => .ok (st', [])) := by
   intro ds
   induction ds with
@@ -117,33 +118,34 @@ theorem foldlM_raStepP_eq (U : WalUnmarshal) (s : w64 × w64) :
       rw [List.foldlM_cons, hstep]
       show List.foldlM (raStepP U s) (st, pend ++ [e]) ds = _
       rw [ih st (pend ++ [e]) hdec' hlast' (fun h => absurd h hne), flushP_snoc]
-      have hraw : ∀ ents, raStep U s { st with ents := ents } r = match readEnt (uint.nat s.1) ents e with
+      have hraw : ∀ (x : List EntryM × Bool), raStep U s { st with ents := x.1, disc := x.2 } r =
+          match readEnt (uint.nat s.1) x e with
           | none => .error .sliceOutOfRange
-          | some y => .ok { st with ents := y } := by
-        intro ents
+          | some y => .ok { st with ents := y.1, disc := y.2 } := by
+        intro x
         obtain ⟨t, d⟩ := r
         simp only at hr he; subst hr
         exact raStep_entry_eq he
-      cases hf : flushP s st.ents pend with
+      cases hf : flushP s (st.ents, st.disc) pend with
       | error x => rfl
       | ok ents =>
         simp only [except_ok_bind, List.foldlM_cons, hraw]
         cases readEnt (uint.nat s.1) ents e <;> rfl
     · have hstep : raStepP U s (st, pend) r =
-          ((flushP s st.ents pend >>= fun ents => raStep U s { st with ents := ents } r) >>=
+          ((flushP s (st.ents, st.disc) pend >>= fun x => raStep U s { st with ents := x.1, disc := x.2 } r) >>=
             fun st' => .ok (st', [])) := by
         simp only [raStepP, hr, ↓reduceIte]
-        cases flushP s st.ents pend with
+        cases flushP s (st.ents, st.disc) pend with
         | error x => rfl
         | ok ents =>
           simp only [except_ok_bind]
-          cases raStep U s { st with ents := ents } r <;> rfl
+          cases raStep U s { st with ents := ents.1, disc := ents.2 } r <;> rfl
       rw [List.foldlM_cons, hstep]
-      cases hf : flushP s st.ents pend with
+      cases hf : flushP s (st.ents, st.disc) pend with
       | error x => rfl
       | ok ents =>
         simp only [except_ok_bind, List.foldlM_cons]
-        cases hs : raStep U s { st with ents := ents } r with
+        cases hs : raStep U s { st with ents := ents.1, disc := ents.2 } r with
         | error x => rfl
         | ok st1 =>
           simp only [except_ok_bind]
@@ -196,10 +198,10 @@ theorem readAllFoldP_append (U : WalUnmarshal) (s : w64 × w64) (write : Bool) (
     obtain ⟨r, hr, rfl⟩ := hx
     exact hlast r hr
   rw [foldlM_raStepP_eq U s _ raInit [] hd1 hl (fun _ => rfl)]
-  have hf0 : flushP s raInit.ents [] = .ok raInit.ents := by simp [flushP]
+  have hf0 : flushP s (raInit.ents, raInit.disc) [] = .ok (raInit.ents, raInit.disc) := by simp [flushP]
   rw [hf0]
   simp only [except_ok_bind]
-  have hri : ({ raInit with ents := raInit.ents } : RAState) = raInit := rfl
+  have hri : ({ raInit with ents := raInit.ents, disc := raInit.disc } : RAState) = raInit := rfl
   rw [hri]
   cases (recs.map (fun r => (r.typ, r.data))).foldlM (raStep U s) raInit with
   | error x => rfl
