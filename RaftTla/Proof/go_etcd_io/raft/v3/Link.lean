@@ -1517,7 +1517,7 @@ theorem raftLog.wp_scan [StorageModel GF] :
 
 theorem raft.wp_hasUnappliedConfChanges [StorageModel GF] :
     raft.hasUnappliedConfChanges.spec (GF := GF) (hG := hG) :=
-  raft.hasUnappliedConfChanges.wp_proof raftLog.wp_scan raftpb.Entry.wp_GetType
+  raft.hasUnappliedConfChanges.wp_proof raftLog.wp_scan raftLog.wp_lastIndex raftpb.Entry.wp_GetType raftpb.Entry.wp_GetIndex
 
 theorem raft.wp_hup [StorageModel GF] :
     raft.hup.spec (GF := GF) (hG := hG) :=
