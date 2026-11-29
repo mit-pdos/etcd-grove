@@ -90,7 +90,7 @@ stale config after losing the commit index): `hasUnappliedConfChanges` scans to 
 and refuses a campaign on two conf changes there, or on one at or below the commit index. It is
 cherry-picked onto both of this repository's raft forks (`RAFT_REV` fab00c062, `RAFT_NOAX_REV`
 8f8a8e6f3), with its test `TestCampaignWithUnappliedConfChangesAboveCommit`, and verified:
-`raft.hasUnappliedConfChanges.spec`'s answer is `UnappliedConf`.
+`raft.hasUnappliedConfChanges.spec`'s answer is `ConfUnapplied`.
 
 ## Notes
 

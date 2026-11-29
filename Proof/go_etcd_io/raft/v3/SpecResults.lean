@@ -57,7 +57,7 @@ def unappliedLogEnts (ls : LogState) : List EntryM :=
 /-- (2026-11-29) `hasUnappliedConfChanges`' answer since the upstream fix (`unappliedLogEnts`): a
 conf entry committed but not applied (`unappliedEnts`, the answer until then), or two conf entries
 past `applied` (the first of them is committed, whatever `committed` says). -/
-def UnappliedConf (ls : LogState) : Prop :=
+def ConfUnapplied (ls : LogState) : Prop :=
   (∃ e ∈ unappliedEnts ls, IsConfEnt e) ∨
   2 ≤ (unappliedLogEnts ls).countP (fun e => decide (IsConfEnt e))
 
@@ -73,10 +73,10 @@ model's `StepR.campaign` guard): nothing done, or a campaign (`campaignState`) b
 voter of either half, with no snapshot pending (`promotable`) and no conf-change entry committed
 but not applied (`hasUnappliedConfChanges`), asking every other voter. `HupCampaigns` is the
 campaign's conditions (2026-11-10, slice 19a). (2026-11-29) `hasUnappliedConfChanges`' answer is
-`UnappliedConf` since the upstream fix for a stale-configuration campaign: also no two conf entries
+`ConfUnapplied` since the upstream fix for a stale-configuration campaign: also no two conf entries
 past `applied`; `HupCampaigns.noUnapplied` is the old conjunct, which the model's guard needs. -/
 def HupCampaigns (c : CfgM) (id : w64) (s : NState) : Prop :=
-  s.role ≠ .leader ∧ id ∈ c.voters ∧ s.logst.snap = none ∧ ¬ UnappliedConf s.logst
+  s.role ≠ .leader ∧ id ∈ c.voters ∧ s.logst.snap = none ∧ ¬ ConfUnapplied s.logst
 
 /-- (2026-11-29) A campaign's guard has no conf entry committed but not applied (`HupCampaigns`'
 last conjunct until the upstream fix for a stale-configuration campaign). -/

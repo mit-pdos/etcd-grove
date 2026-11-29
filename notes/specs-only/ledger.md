@@ -21,9 +21,9 @@ One entry per defect, newest first, in this format:
   e`, is false of the new code.
 - **Evidence.** The fork's new Go test `TestCampaignWithUnappliedConfChangesAboveCommit` (fails before the fix);
   the retranslated body.
-- **Proposed change.** The post is `b ↔ UnappliedConf s.logst`: the old answer, or `2 ≤` the count of conf entries in
+- **Proposed change.** The post is `b ↔ ConfUnapplied s.logst`: the old answer, or `2 ≤` the count of conf entries in
   `unappliedLogEnts` (the log from `applied + 1` to its end); the `DisableConfChangeValidation` branch is dead
-  (`ownRaftPhysCV`'s `HnoCCV`). `HupCampaigns`' last conjunct is `¬ UnappliedConf`, stronger than before, so the
+  (`ownRaftPhysCV`'s `HnoCCV`). `HupCampaigns`' last conjunct is `¬ ConfUnapplied`, stronger than before, so the
   model's campaign guard (`NoConfIn` at `[applied, committed)`) still follows (`HupCampaigns.noUnapplied`). The plan's
   `unappliedConf` takes the same second disjunct over `range (applied + 1) (lastIndex + 1)`.
 - **Decision.** Applied with the fix (#63, raft-stalecc/2026-11-29). Untrusted; no axiom, `sorry` or statement of a
@@ -7055,7 +7055,7 @@ One entry for the frozen, exported and hub texts S3c changes (Draft §10's table
      heartbeat arm says `x.ctx = hbCtx s.rd.ro` (was `[]`; equal when the read-only queue is empty,
      the basic scope). New definitions (no proof uses them yet): `CampaignEnd`, `PreCampaignEnd`,
      `ctxTransfer`, and the `RState` forms `KeepCfg`, `PciNext`, `FpNext`, `RecvEndR`, `TickEndR`,
-     `AckEndR` (arms 1-3; `AutoLeaveEnd` with B3), `AdvanceEndR`, `UnappliedConf`, `CampaignEndR`,
+     `AckEndR` (arms 1-3; `AutoLeaveEnd` with B3), `AdvanceEndR`, `ConfUnapplied`, `CampaignEndR`,
      `TransferEndR`, `TimeoutNowEndR` (the preamble written out), `SnapStatusEndR` (not in the design's
      text: `r' = r`, or a leader's probe), `ApplyConfEndR`, `StoreAckEndR`.
 - **Decision.** Applied (the lead's brief, B1 stages 1-2; stage 1 reviewed). No new axiom or

@@ -25,7 +25,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 
 /-- `r.hasUnappliedConfChanges()`: whether a committed entry not applied yet (at
 `(applied, committed]`, `unappliedEnts`) is a configuration change (`IsConfEnt`), or two entries
-past `applied` (`unappliedLogEnts`) are (`UnappliedConf`).
+past `applied` (`unappliedLogEnts`) are (`ConfUnapplied`).
 
 (2026-11-29, the upstream raft fix for campaigning in a stale configuration after losing the
 commit index) The body scans `(applied, lastIndex]` (`r.raftLog.lastIndex()`), counting the conf
@@ -35,7 +35,7 @@ every earlier one, so of two conf entries the first is committed even when this 
 is behind (lost in a crash), and campaigning in the configuration before it could elect a second
 leader. With `DisableConfChangeValidation` it scans only to `committed` (the old answer); the field
 is `false` (`ownRaftPhysCV`'s `HnoCCV`), so that branch is dead here. Until then the answer was
-`∃ e ∈ unappliedEnts, IsConfEnt e`, the first disjunct of `UnappliedConf`.
+`∃ e ∈ unappliedEnts, IsConfEnt e`, the first disjunct of `ConfUnapplied`.
 
 (Until 2026-10-13: always `false`, from `ownRaftLog`'s `HnoConfChange`, the scope
 assumption that no configuration change is ever requested. Reconfiguration stage D lets
@@ -66,7 +66,7 @@ abbrev raft.hasUnappliedConfChanges.spec : Prop :=
     (App (Val (r @!! go.GoType.PointerType raft.ty @!! go!"hasUnappliedConfChanges"))
       (Val #()))
   {{ (b : Bool), RET #b; ownRaftPhysCV c c.voters r id s ∗
-      ⌜b = true ↔ UnappliedConf s.logst⌝ }}
+      ⌜b = true ↔ ConfUnapplied s.logst⌝ }}
 
 end spec
 

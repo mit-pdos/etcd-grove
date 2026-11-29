@@ -563,7 +563,7 @@ theorem HupGuard.roleUp [GoGlobalContext] [GoSemanticsFunctions] {c : CfgM} {id 
     · exact absurd (hr.trans h2) h1
     · exact absurd hr h1
   · rw [hb] at Hsn Hno
-    exact ⟨hty, hl.trans hb, Hsn, Hno, hlogf.1 Hsn, hlogf.2.1, hlogf.2.2⟩
+    exact ⟨hty, hl.trans hb, Hsn, fun h => Hno (.inl h), hlogf.1 Hsn, hlogf.2.1, hlogf.2.2⟩
 
 end u0
 
