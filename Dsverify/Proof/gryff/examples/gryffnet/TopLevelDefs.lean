@@ -20,7 +20,7 @@ public import Dsverify.Proof.gryff.examples.gryffnet.cmd.server1.Base
 public import Dsverify.Proof.gryff.examples.gryffnet.cmd.server2.Base
 public import Dsverify.Proof.gryff.examples.gryffnet.cmd.server3.Base
 public import Dsverify.Proof.gryff.examples.gryffnet.cmd.server4.Base
-public import Dsverify.Proof.gryff.examples.gryffnet.KitSpecs
+public import Dsverify.Proof.gryff.examples.gryffnet.Addrs
 public import Net.Statement.DistDeploy
 public import Robustness.Statement
 
