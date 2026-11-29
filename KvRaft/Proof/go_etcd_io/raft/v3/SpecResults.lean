@@ -47,6 +47,21 @@ def scanRange (ls : LogState) (lo hi : w64) : List EntryM :=
 def unappliedEnts (ls : LogState) : List EntryM :=
   scanRange ls (ls.applied + W64 1) (ls.committed + W64 1)
 
+/-- (2026-11-29) The log's entries past `applied`, to its end, which `hasUnappliedConfChanges`
+scans since the upstream raft fix for campaigning in a stale configuration after losing the commit
+index: a leader appends a conf entry only after applying every earlier one (`pendingConfIndex`), so
+every conf entry of the log but the last is committed, even past this node's `committed` (which a
+crash may have set back). -/
+def unappliedLogEnts (ls : LogState) : List EntryM :=
+  plogFrom ls.prev (ls.sents ++ ls.uents) (ls.applied + W64 1)
+
+/-- (2026-11-29) `hasUnappliedConfChanges`' answer since the upstream fix (`unappliedLogEnts`): a
+conf entry committed but not applied (`unappliedEnts`, the answer until then), or two conf entries
+past `applied` (the first of them is committed, whatever `committed` says). -/
+def UnappliedConf (ls : LogState) : Prop :=
+  (∃ e ∈ unappliedEnts ls, IsConfEnt e) ∨
+  2 ≤ (unappliedLogEnts ls).countP (fun e => decide (IsConfEnt e))
+
 end scan
 
 /-! ## `hup`'s results (`Spec/go_etcd_io/raft/v3/raft__hup.lean`) -/
@@ -58,10 +73,17 @@ variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
 model's `StepR.campaign` guard): nothing done, or a campaign (`campaignState`) by a non-leader
 voter of either half, with no snapshot pending (`promotable`) and no conf-change entry committed
 but not applied (`hasUnappliedConfChanges`), asking every other voter. `HupCampaigns` is the
-campaign's conditions (2026-11-10, slice 19a). -/
+campaign's conditions (2026-11-10, slice 19a). (2026-11-29) `hasUnappliedConfChanges`' answer is
+`UnappliedConf` since the upstream fix for a stale-configuration campaign: also no two conf entries
+past `applied`; `HupCampaigns.noUnapplied` is the old conjunct, which the model's guard needs. -/
 def HupCampaigns (c : CfgM) (id : w64) (s : NState) : Prop :=
-  s.role ≠ .leader ∧ id ∈ c.voters ∧ s.logst.snap = none ∧
-  (¬ ∃ e ∈ unappliedEnts s.logst, IsConfEnt e)
+  s.role ≠ .leader ∧ id ∈ c.voters ∧ s.logst.snap = none ∧ ¬ UnappliedConf s.logst
+
+/-- (2026-11-29) A campaign's guard has no conf entry committed but not applied (`HupCampaigns`'
+last conjunct until the upstream fix for a stale-configuration campaign). -/
+theorem HupCampaigns.noUnapplied {c : CfgM} {id : w64} {s : NState} (h : HupCampaigns c id s) :
+    ¬ ∃ e ∈ unappliedEnts s.logst, IsConfEnt e :=
+  fun h' => h.2.2.2 (.inl h')
 
 /-- See `HupCampaigns`. (2026-11-10, trace-check Q8 stage 1 slice 19a) **Exclusive**: nothing done
 exactly when the campaign's conditions fail (until then `s' = s ∨ …`, which let a caller not tell a
