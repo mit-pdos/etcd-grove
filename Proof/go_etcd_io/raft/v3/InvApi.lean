@@ -4036,7 +4036,7 @@ theorem pendBatch_committed (γ : RaftNames) (id : w64) (g : Nat) (S' : RaftStat
       isCommitted γ ((fp ++ S'.ents).take (uint.nat S'.commit)) := by
   refine (persistent_entails_left ?_).trans .rfl
   unfold pendBatch pendBatchAt batchOk
-  iintro ⟨%n, ⟨%γs, %E, -, -, %π, -, -, Hd, -⟩, -, -⟩
+  iintro ⟨%n, ⟨%γs, %E, -, -, %π, -, -, Hd⟩, -, -⟩
   iunfold durPers at Hd
   icases Hd with ⟨%kd, %fp, %hf, -, -, -, -, -, -, -, -, #Hcommit, -⟩
   obtain ⟨-, -, -, -, hfull, -, -, -, hmax⟩ := hf
