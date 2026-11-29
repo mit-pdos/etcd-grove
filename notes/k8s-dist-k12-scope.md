@@ -295,7 +295,32 @@ reachable from it is added and named in the header.
 
 ### K12a-1 (2026-11-29)
 
-START HERE (next agent; K12a-5's handoff, 2026-11-29):
+START HERE (next agent; K12a-6's handoff, 2026-11-29):
+- Q9 CONFIRMED in Lean (fk-lean1, lean-check): `example [k8s.dist.Assumptions] : v3rpc.Assumptions :=
+  inferInstance` and the same for `cache.v3.Assumptions` both elaborate (control without the binder fails).
+  No binder to add; the statement stands. Probe deleted.
+- Done, sorry-free, no axiom (lc.sh -a, 0 errors each): `c51275a3d7` K12a-5's patch (NodeMain's pure lemmas
+  in `DispatchDefs`, `eps_plain`); `4b3cbff213` `Orchestrator` (over `MainDeployment.spec`; the observer
+  literal needs `wp_func_lits` after `wp_auto`); `838539b06d` NEW `Deployment.Node` spec+proof
+  (`Spec/.../k8s/dist/Deployment__Node.lean`: result = `Deployment.nodeOf`; over `NodeCount.spec`);
+  `e1ad51597f` `NodeDeployment` (over WellFormed, Endpoints, Deployment.Node, NodeMain specs; `d.Workload(j)`
+  inlined) + `wlPureK_store`/`wlPureK_comp` in DispatchDefs; `a66a07351f` `MainDeployment` (over WellFormed,
+  Endpoints, ended, MainReady); `deb623c874` `MainReady` (over AddrCount, storeClients, ended,
+  `etcd_dist_client.AwaitCluster.spec`, RunStore, RunCompactor).
+- Forms decided: `d.Node(n)` gets its own spec (one triple per Go function) rather than inlining (4 exits);
+  `d.Workload(j)` stays inlined. Link: `Deployment.Node.wp_proof` must be added to the k8s-dist Link list at S8.
+- Build of record at `deb623c874` (fk-lean1, `fklean1-check.sh`; targets: the seven touched Proof modules +
+  Spec CompactorNode/StoreNode/RunCompactor): **Build completed successfully (5551 jobs), exit 0**, no sorry
+  in k8s/dist; log /shared/tmp/k12a/build-deb623c874.log.
+- Patterns: after `wp_if_destruct` on a `!=`, the continue path comes FIRST (`<;> try end_exit`); `wp_if_destruct`
+  substitutes `j = W64 0` itself; a pointer-receiver call is `wp_method_call; wp_call; wp_auto` to reach the
+  value method (`#(methods T "M" #v)`), a second round inlines it; rewrite an Iris hyp's `if` by
+  `irevert H; simp only [...]; iintro H`; `wp_auto` errors escape `try` (delete it when the goal is `Φ _`).
+- Next: S5 `AwaitCluster` proof (newClient, defer Close, 60-try loop of WithTimeout/Get/cancel/Sleep; the read
+  as `wp_pgGet` in putget/ClientCalls.lean with `kvReadAu`), then `ConnectRetry` spec+proof; then the
+  remaining hypotheses (RunCompactor, StoreNode, CompactorNode proofs) and S8 linking.
+
+Previous handoff (K12a-5's, 2026-11-29):
 - Merged lean d200d69940 (K8 landed, raft-ready-durcommit): `e59d555e46`, no conflicts, no generated file
   touched (pin unchanged). Build of record at `e59d555e46` (fk-lean1, `fklean1-check.sh`, the K12a targets
   of K12a-4's record plus `TopLevelWitness`, `WellFormed`, `DeploymentLit`, `NodeCount`, `AddrCount`,
