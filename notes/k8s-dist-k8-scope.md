@@ -2495,3 +2495,23 @@ statement, trusted text or Go change (rule #8).
   `putget_safe` (stronger; whether `Serve_dist`'s TCB really reaches it or it is the `lessorAt` name collision is
   still unconfirmed: `/shared/tmp/k8-55/Reach.lean` not run).
 - **Queue draft**: not rewritten (build red); `/shared/tmp/k8-53/queue.md` remains K8-53's.
+
+## Handoff K8-57 (2026-11-29)
+
+Branch `k8s-dist-k8/2026-11-28` @ this handoff (repairs in `8ea4c6306b`, on K8-56's `b15d5e6d3a`). No axiom,
+top-level statement, trusted text or Go change (rule #8).
+
+- **Repairs** (proof text, lean's own reflect-ext pattern):
+  1. `client/v3/kubernetes/KvLinked.lean`: `[HasExt reflectExt]` per theorem on `kvGetFuture_law_holds` and the four
+     `Client.wp_*Kv` (as lean's `kubernetes/Link.lean` `Client.wp_Get`/`wp_List`/`wp_Optimistic*`).
+  2. `k8s/dist/EtcdClientDistLinked.lean`: the same on `distEtcd_laws_law_holds` (a leaf; nothing imports it).
+  3. `k8s/dist/StoreWatch.lean`: `variable [sem : go.Semantics]` in `section pure` (`StoreCfg` takes it since
+     `8a85ae2aab4`; internal lemmas only).
+  4. `k8s/etcd3/NewStoreOnly.lean:124`: `reflectM.notRType o` from `objAtD_ptr` + `reflectM.notRType_ptr`, as lean's
+     `newStore.lean`.
+- **Targeted build RED** (fk-lean1, K8-56's seven targets; log `/home/ubuntu/eg/logs/k8s-dist-k8_2026-11-28-20261129-051125.log`,
+  local `/shared/tmp/k8-57/targets.log`): the four repaired modules build, `k8s.all.TopLevelRobustness` builds; one new
+  failure, previously masked: `k8s/etcd3/SeedSharedLinked.lean:41` (`wp_SeedShared`): `HasExt reflectExt` not
+  synthesized (from `client.v3.kv.wp_Put`). Not fixed (coordinator stop at 80k). Next: `theorem wp_SeedShared
+  [HasExt reflectExt] :` (same pattern; check its users take it), rebuild the targets (`RunStoreLinked`,
+  `etcd3.Results` not yet built), then gates, then `/shared/tmp/k8-57/queue.md` from `/shared/tmp/k8-53/queue.md`.
