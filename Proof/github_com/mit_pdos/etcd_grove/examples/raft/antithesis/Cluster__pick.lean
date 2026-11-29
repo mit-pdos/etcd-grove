@@ -4,9 +4,11 @@ Lean-first (no Rocq counterpart). #33 parity B1: the proof of
 -/
 module
 
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__pick
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.below
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessPersist
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__pick
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 
 @[expose] public section
 
@@ -27,14 +29,14 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-theorem Cluster.pick.wp_proof (wp_below : below.spec (GF := GF) (hG := hG)) :
-    Cluster.pick.spec (GF := GF) (hG := hG) := by
+/-- **B2**: one of the run's nodes, with its record, over `antClusterB2`. -/
+theorem Cluster.pick.wp_proofB2 (wp_below : below.spec (GF := GF) (hG := hG)) :
+    Cluster.pick.specB2 (GF := GF) (hG := hG) := by
   intro c γ
   wp_start as #Hc
   ihave #Hc' := Hc
-  iunfold antCluster at Hc'
-  icases Hc' with ⟨%cfg, %r, %ns, %stop, #Hcfg, %Hcok, %Hmode, #Hr, #Hrec, #Hro, #Hnodes, #Hstop, #Hbc,
-    #Hnj, #Hmu, #Hinv, %Hfits, #Hpm⟩
+  iunfold antClusterB2 at Hc'
+  icases Hc' with ⟨%cfg, %r, %ns, %stop, #Hcfg, %Hcok, %Hmode, #Hr, #Hrec, #Hro, #Hnodes, -⟩
   iunfold clusterRO at Hro
   icases Hro with ⟨%nsl, %ivl, #Hn, #Hns, %HN, #Hm, #Hiv, #Hivs⟩
   ihave %Hl := ownSlice_len $$ Hns
@@ -57,7 +59,7 @@ theorem Cluster.pick.wp_proof (wp_below : below.spec (GF := GF) (hG := hG)) :
   try wp_auto
   iapply HΦ
   iexists ⟨uint.nat k, hkN⟩
-  ihave H := nodeRO_lookup c γ ns ⟨uint.nat k, hkN⟩ $$ Hnodes
+  ihave H := nodeROB2_lookup c γ ns ⟨uint.nat k, hkN⟩ $$ Hnodes
   rw [show ns[uint.nat k]! = z by simp [List.getElem!_eq_getElem?_getD, hz]] at *
   iexact H
 

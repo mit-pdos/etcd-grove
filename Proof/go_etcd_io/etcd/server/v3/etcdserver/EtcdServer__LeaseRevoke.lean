@@ -152,8 +152,6 @@ theorem EtcdServer.LeaseRevoke.wp_proof
   have Hrk : apply.revokeKindOk rq :=
     ⟨Hk, by simp [rq, irrLeaseRevoke, apply.needAdminPermission, apply.irrEmpty],
       by simp [rq, irrLeaseRevoke, apply.noSideEffect, apply.irrEmpty]⟩
-  have HnzW : irrNoZeroEnd rq := by
-    refine ⟨?_, ?_, ?_⟩ <;> intro _ h <;> simp [rq, irrLeaseRevoke, apply.irrEmpty] at h
   have Hshape : rqShape ρ.kv.lm rq := by
     refine ⟨fun on => ⟨by rw [Hk]; decide, by rw [Hk]; intro h; cases h⟩, fun log hs => ?_⟩
     have hput : apply.putOk log ∧ (mvcc.stateAfter log).length ≤ 2 ^ 62 := by
@@ -193,19 +191,19 @@ theorem EtcdServer.LeaseRevoke.wp_proof
         · iunfold reqPropOk
           iright; iright
           isplitr
-          · ipureintro; exact ⟨Or.inr ⟨hlm, Hrk⟩, Hshape, HnzW, rfl⟩
+          · ipureintro; exact ⟨Or.inr ⟨hlm, Hrk⟩, Hshape, rfl⟩
           iapply grantIdOwn_nonGrant ρ.kv rq (by rw [Hk]; intro hk; cases hk)
         ipureintro; rfl
       iexists _; iexact Header
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, -⟩)
     · subst Herr
-      have Hrq : rq' = apply.withHeader rq hm := Hwire.2.2.2 HnzW
+      have Hrq : rq' = apply.withHeader rq hm := Hwire
       subst Hrq
       iunfold appliedOkM at Hok
       icases Hok with ⟨%x, %x', %o, %skip, -, -, -, -, -, -, -, -, -, -, Hans⟩
       have Hk' : apply.dispatchKind (apply.withHeader rq hm) = .leaseRevoke := by
-        rw [← Hk]; exact Hwire.2.2.1.trans rfl
+        rw [← Hk]; rw [Hwire]; rfl
       iunfold revokeAnsM at Hans
       rw [if_pos Hk']
       have hlr' : (apply.withHeader rq hm).leaseRevoke = some id := rfl
@@ -275,12 +273,12 @@ theorem EtcdServer.LeaseRevoke.wp_proof
     (try wp_auto)
     icases Hres with (⟨%Herr, %hm, %rq', %Lq, %Hwire, -, Hok, #HpAf, #HQq, #Hhb⟩ | ⟨%Hre, #HaE, -⟩)
     · subst Herr
-      have Hrq : rq' = apply.withHeader rq hm := Hwire.2.2.2 HnzW
+      have Hrq : rq' = apply.withHeader rq hm := Hwire
       subst Hrq
       iunfold appliedOkM at Hok
       icases Hok with ⟨%x, %x', %o, %skip, %Hstep0, Hda, -, -, -, -, -, -, -, -, Hans⟩
       have Hk' : apply.dispatchKind (apply.withHeader rq hm) = .leaseRevoke := by
-        rw [← Hk]; exact Hwire.2.2.1.trans rfl
+        rw [← Hk]; rw [Hwire]; rfl
       obtain ⟨-, -, -, Hmo, -⟩ := Hstep0
       -- (auth-lease S3b) a success is not the auth layer's refusal (whose answer is its error), so
       -- the revocation was granted (`authTie`)

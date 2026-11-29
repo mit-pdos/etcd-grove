@@ -38,7 +38,7 @@ theorem dispatchKind_irrAuthenticate (name pre : GoString) (hm : apply.HeaderMod
 
 /-- **The request is admitted**, for a prefix the provider makes. -/
 theorem adminPropOk_authenticate (name pre : GoString) (h : auth.tokPrefixOk pre) :
-    adminPropOk srvAuthSt0 (irrAuthenticate ⟨name, [], pre⟩) :=
+    adminPropOk (irrAuthenticate ⟨name, [], pre⟩) :=
   ⟨by simp only [apply.adminKindOk]
       simp only [apply.dispatchKind, irrAuthenticate, apply.irrEmpty]
       simp only [Option.isSome_none, Option.isSome_some, Bool.false_eq_true, ↓reduceIte]
@@ -62,7 +62,7 @@ step's determinacy at the commit (`adminPropRes`). -/
 theorem reqPropOkM_true_authn (γ : ServerRaftNames) (γk : KVNames)
     (Gb : apply.HeaderModel → IProp GF) (name pre : GoString) (h : auth.tokPrefixOk pre) :
     ⊢ reqPropOkM (GF := GF) true γ γk Gb (irrAuthenticate ⟨name, [], pre⟩)
-        (fun hm => adminPropRes γk srvAuthSt0 (apply.withHeader (irrAuthenticate ⟨name, [], pre⟩) hm)) := by
+        (fun hm => adminPropRes γk (apply.withHeader (irrAuthenticate ⟨name, [], pre⟩) hm)) := by
   iunfold reqPropOkM
   isplitl
   rotate_left
@@ -74,8 +74,7 @@ theorem reqPropOkM_true_authn (γ : ServerRaftNames) (γk : KVNames)
   iright
   ileft
   ipureintro
-  exact ⟨adminPropOk_authenticate name pre h,
-    irrNoZeroEnd_admin _ rfl rfl rfl, by simp [apply.needAdminPermission, apply.withHeader,
+  exact ⟨adminPropOk_authenticate name pre h, by simp [apply.needAdminPermission, apply.withHeader,
       irrAuthenticate, apply.irrEmpty], rfl⟩
 
 /-- **An `Authenticate`'s answer, read out of `raftRequest`'s success** (with auth on at `γa`):
@@ -136,7 +135,7 @@ theorem authnRaft_on (hRR : EtcdServer.raftRequest.spec (GF := GF) (hG := hG))
   · iframe; iframe #
   icases Hres with (⟨%Herr, %hm, %rq', %L, %Hwire, -, Hok, -, -, -⟩ | ⟨%Hre, #HaE, -⟩)
   · subst Herr
-    have hrq := irrWireOf_eq _ rq' hm Hwire (irrNoZeroEnd_admin _ rfl rfl rfl)
+    have hrq := Hwire
     have hk : apply.dispatchKind rq' = .authenticate := by
       rw [hrq]; exact dispatchKind_irrAuthenticate name pre hm
     ihave ⟨%am, %rp, %v, %Hp, Hrp, %Hvu, #Ht⟩ := appliedOkM_authn E ρ γa hγa rq' F resp L hk $$ Hok

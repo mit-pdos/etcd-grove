@@ -417,7 +417,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   | off => ?_
   unfold applyResStopR
   icases Hres with ⟨%B, %st, %ai0g, %at', %a, %t, %cs, %x, %sa, %ai, %hB, #Hsrv, -, -, -, -, -, Hst,
-    -, -, -, Hbr, -, Hrdk, HKV, Hao, #Hlog, Hkr, HRs, #HlbA0, #Hkv, -, -, Hso, %hp⟩
+    Hab, -, -, Hbr, -, Hrdk, HKV, Hao, #Hlog, Hkr, HRs, #HlbA0, #Hkv, -, -, Hso, %hp⟩
   have hoffR : srvRestRM (GF := GF) AuthC.off.isOn B.E C.γr rp A = srvRestR B.E C.γr rp A :=
     srvRestRM_false _ _ _ _
   ihave HRs : srvRestR B.E C.γr rp A $$ [HRs]
@@ -467,7 +467,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh⟩
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%d, %bh, %lgh, %gx, %Hd, -, #Hbhk, #HhkAt, -⟩
-  obtain ⟨hBT, hcK, hhP, hPk⟩ := Hd
+  obtain ⟨hBT, hcK, hhP, hPk, hbo, hbc⟩ := Hd
   obtain ⟨-, -, -, γB, HH, hRO, -, d', _al, _stl, _lp, hBT', hγB, -⟩ := Henv
   have hdd' : d' = d := srvBkTie_inj d' d (hBT'.symm.trans hBT)
   subst d' γB
@@ -530,7 +530,12 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt⟩
   have hd3' : d3 = d := srvBkTie_inj d3 d (hd3.symm.trans hBT)
   subst d3
-  iunfold backend.bkRPool at HbPl
+  -- (2026-11-29, the meta-read fix) with the apply thread's meta reader's share (`applyMeta`)
+  iunfold applyBackend at Hab
+  icases Hab with ⟨-, Hmo⟩
+  ihave HoMeta := applyMeta_share B.γ B.b d.γB hbo hbc $$ Hmo
+  ihave HbPl := backend.bkRPool_shares _ _ _ $$ [HbPl HoMeta]
+  · iframe HbPl HoMeta
   icases HbPl with ⟨-, HoPs⟩
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨-, HoA⟩

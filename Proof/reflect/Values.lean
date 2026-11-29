@@ -1,31 +1,31 @@
 /-
 Lean-first (no Rocq counterpart).
 
-# `reflect.Value`: the trust boundary of its uses (2026-10-22, `notes/k8s-etcd3-plan.md`)
+# `reflect.Value`: the predicates of its specs (2026-10-22, `notes/k8s-etcd3-plan.md`; reflect S0
+2026-11-24)
 
-Perennial translates `reflect.Value` as the struct it is (`typ_ *abi.Type`, `ptr`, `flag`;
-Perennial `3eae9cd1f`, PR #672), with the generated instances that let a program keep a
-`reflect.Value` in a variable (`GeneratedProof/reflect.lean`: `Value_typed_pointsto`,
-`Value_into_val_typed`); `reflect.Type`, an interface type, is translated too (its values are
-`GoInterface`s; Perennial `090fdac23`). `reflect`'s functions are not: Go's implementation works on
-the runtime's representation (`Interface()` builds an `any` from two words with `unsafe`), outside
-Perennial's semantics. Until a trusted model of the subset used is in Perennial (stage R1 of
-etcd-grove #40), this repository states the reasoning principles as axioms, here and in the specs
-of `Spec/reflect/{New,Value__Addr,Value__Type,Value__Interface}.lean` and
-`Spec/k8s_io/apimachinery/pkg/conversion/EnforcePtr.lean`:
+Perennial models `reflect` (`goose/model/overlay/reflect`, reflect S0): `TypeOf`, `ValueOf` and
+`Value.{Kind, Type, IsNil, Elem, Interface}`, `Type.{Kind, Elem}` are translated with their bodies; the
+rest of the package is names only. Its `Value` is `{typ_ any; ptr any; flag}`, `typ_` the token of the
+value's type. The predicates the specs here are stated in:
 
-- `reflElem v T p`: `v` is the addressable `reflect.Value` of the `T` at `p` (what
-  `conversion.EnforcePtr` of a `*T` gives); `reflPtr w T p`: `w` is the `Value` of the pointer
-  `p : *T`; `reflType rt T`: `rt` is the `reflect.Type` of `T`. Opaque: the specs say what they
-  give, nothing else;
-- `reflSliceV w T s`: `w` is the (non-addressable) `Value` of the slice `s : []T`;
-- `reflNew T p` (an opaque resource): the zeroed `T` that `reflect.New` allocated at `p`;
-  `reflNew_pointsto` turns it into `p ↦ zero_val V` for a Lean type `V` that represents `T`.
+- `reflElem v T p`, `reflPtr w T p`, `reflType rt T`, `reflNew T p` (abbreviations of Perennial's
+  `Perennial/Proof/reflect/Values.lean`, over the model's `Value`): `v` is the addressable `reflect.Value` of the `T` at `p`
+  (what `Elem()` of a non-nil `*T` gives), `w` the `Value` of the pointer `p : *T`, `rt` the
+  `reflect.Type` of `T`, and `reflNew T p` the zeroed `T` at `p` (`reflNew_pointsto` turns it into
+  `p ↦ zero_val V` for a Lean type `V` that represents `T`);
+- `reflZero z T`, `reflSliceV w T s` (opaque, for the names-only `Zero`, `MakeSlice` and `Append`):
+  `z` is the zero `Value` of `T`, `w` the (non-addressable) `Value` of the slice `s : []T`. The
+  specs say what they give, nothing else.
+
+The specs of the translated functions (`Spec/reflect/{ValueOf,Value__Kind,Value__IsNil,Value__Type,
+Value__Interface,Type__Elem}.lean`) are proved; those of the names-only ones (`New`, `Zero`,
+`Value.{Set, Addr, Len, Cap}`, `MakeSlice`, `Append`, `Copy`, `DeepEqual`, and `TypeOf`'s `String`) are
+trust-boundary axioms.
 -/
 module
 
-public import Perennial.Proof.ProofPrelude
-public import Perennial.GeneratedProof.reflect
+public import Perennial.Proof.reflect.Values
 
 @[expose] public section
 
@@ -37,20 +37,57 @@ namespace reflectM
 
 open Iris Iris.BI
 
+section vocab
+variable [GooseExts] [go_gctx : GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
+
+/-- `v` is the addressable `reflect.Value` of the `T` at `p` (`Elem()` of the `Value` of a non-nil
+`*T`): Perennial's `reflect.reflElem`. -/
+abbrev reflElem (v : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc) : Prop :=
+  _root_.Perennial.reflect.reflElem v T p
+
+/-- `w` is the `reflect.Value` of the pointer `p : *T` (`reflect.ValueOf(any(p))`): Perennial's
+`reflect.reflPtr`. -/
+abbrev reflPtr (w : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc) : Prop :=
+  _root_.Perennial.reflect.reflPtr w T p
+
+/-- `rt` is the `reflect.Type` of `T`: Perennial's `reflect.reflType`. -/
+abbrev reflType (rt : _root_.Perennial.reflect.Type') (T : go.GoType) : Prop :=
+  _root_.Perennial.reflect.reflType rt T
+
+/-- `x` is a non-nil interface whose dynamic type is not the model's `reflect.rtype`: the values
+`reflect.TypeOf` of the model is defined at (it is stuck on the values of reflect's own `Type`). -/
+def notRType (x : GoInterface) : Prop :=
+  ∃ (t : go.GoType) (v : val), x = interface.mkOk t v ∧ t ≠ _root_.Perennial.reflect.rtype.ty
+
+/-- A pointer is not an `rtype`. -/
+theorem notRType_ptr (T : go.GoType) (v : val) : notRType (interface.mkOk (go.PointerType T) v) :=
+  ⟨_, v, rfl, by simp [_root_.Perennial.reflect.rtype.ty]⟩
+
+/-- A kind is below 27. -/
+theorem kindOf_lt {u : go.GoType} {k : Nat} (h : go.kindOf u = some k) : k < 27 := by
+  unfold go.kindOf at h
+  split at h <;> try (cases h; omega)
+  simp only [List.find?] at h
+  repeat (first | (split at h <;> try (cases h; omega)) | (simp at h; omega))
+  all_goals simp_all
+
+/-- The flag bits of a `reflElem` of kind `k`: its kind bits, non-zero, not a method value; and
+`Elem()` of a `reflPtr` builds it. -/
+theorem elemFlag_bits (k : Nat) (hk : k < 27) :
+    (W64 k ||| W64 128 ||| W64 256) &&& W64 31 = W64 k ∧
+    (W64 k ||| W64 128 ||| W64 256) ≠ W64 0 ∧
+    (W64 k ||| W64 128 ||| W64 256) &&& W64 512 = W64 0 ∧
+    W64 22 &&& W64 96 ||| W64 128 ||| W64 256 ||| W64 k = W64 k ||| W64 128 ||| W64 256 := by
+  revert k
+  decide
+
+end vocab
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
-
-/-- `v` is the addressable `reflect.Value` of the `T` at `p`. -/
-opaque reflElem (v : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc) : Prop
-
-/-- `w` is the `reflect.Value` of the pointer `p : *T`. -/
-opaque reflPtr (w : _root_.Perennial.reflect.Value) (T : go.GoType) (p : Loc) : Prop
-
-/-- `rt` is the `reflect.Type` of `T`. -/
-opaque reflType (rt : _root_.Perennial.reflect.Type') (T : go.GoType) : Prop
 
 /-- `z` is the (non-addressable) zero `reflect.Value` of `T` (what `reflect.Zero` gives). -/
 opaque reflZero (z : _root_.Perennial.reflect.Value) (T : go.GoType) : Prop
@@ -59,14 +96,16 @@ opaque reflZero (z : _root_.Perennial.reflect.Value) (T : go.GoType) : Prop
 `reflect.Append` return; stage 7e-2). -/
 opaque reflSliceV (w : _root_.Perennial.reflect.Value) (T : go.GoType) (s : GoSlice) : Prop
 
-/-- The zeroed `T` that `reflect.New` allocated at `p` (opaque). -/
-opaque reflNew (T : go.GoType) (p : Loc) : IProp GF
+/-- The zeroed `T` that `reflect.New` allocated at `p`: Perennial's `reflect.reflNew`, its typed
+points-to at each Lean type `V` that represents `T`. -/
+abbrev reflNew (T : go.GoType) (p : Loc) : IProp GF :=
+  _root_.Perennial.reflect.reflNew (GF := GF) T p
 
-/-- **`reflect.New`'s allocation is a zero value** of any Lean type representing `T` (the trust
-boundary). -/
-axiom reflNew_pointsto (T : go.GoType) (p : Loc) {V : Type} [ZeroVal V]
+/-- **`reflect.New`'s allocation is a zero value** of any Lean type representing `T`. -/
+theorem reflNew_pointsto (T : go.GoType) (p : Loc) {V : Type} [ZeroVal V]
     [TypedPointsto (GF := GF) V] [IntoValTyped (GF := GF) V T] :
-    reflNew (GF := GF) T p ⊢ p ↦ (zero_val V)
+    reflNew (GF := GF) T p ⊢ p ↦ (zero_val V) :=
+  _root_.Perennial.reflect.reflNew_pointsto T p
 
 end defs
 

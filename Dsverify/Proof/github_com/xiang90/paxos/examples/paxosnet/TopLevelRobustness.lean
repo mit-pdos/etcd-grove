@@ -50,7 +50,7 @@ namespace github_com.xiang90.paxos.examples.paxosnet
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote github_com.xiang90.paxos
 open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
   GooseGlobalGS.gooseInvGS
 
 section boot

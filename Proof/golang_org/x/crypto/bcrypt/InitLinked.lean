@@ -37,7 +37,7 @@ variable [package_sem : _root_.Perennial.golang_org.x.crypto.bcrypt.Assumptions]
 
 namespace golang_org.x.crypto.bcrypt
 
-theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.golang_org.x.crypto.bcrypt get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -84,7 +84,7 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   is_pkg_init_finish
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.golang_org.x.crypto.bcrypt get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))

@@ -49,7 +49,7 @@ theorem electionServer.wp_session :
     EtcdGrove.v3election.electionServer.session.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3election.electionServer.session.wp_proof concurrency.wp_NewSession concurrency.wp_WithLease concurrency.wp_WithContext concurrency.Session.wp_Orphan
 
-theorem electionServer.wp_Campaign :
+theorem electionServer.wp_Campaign [HasExt reflectExt] :
     EtcdGrove.v3election.electionServer.Campaign.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3election.electionServer.Campaign.wp_proof electionServer.wp_session concurrency.wp_NewElection concurrency.Election.wp_Campaign concurrency.Election.wp_Header concurrency.Election.wp_Key concurrency.Election.wp_Rev concurrency.Session.wp_Lease
 

@@ -76,8 +76,8 @@ def barrierPre (b : BArgs GF) : IProp GF :=
     isGrpcRpc b.addr authnMethod (etcdAuthenticateSpec b.γa) ∗
     akKVOn b.addr b.s b.E b.ρ b.cid b.mid ∗ isServerReadM b.E.authOn b.s b.E b.ρ.rd ∗
     authHistFrozen b.ρ.kv b.γz b.hs ∗ srvReqLogLb b.ρ.raft b.Lset ∗
-    ⌜admStates b.ρ.kv srvAuthSt0 b.Lset = b.hs ∧ srvAuthAtLog b.ρ.kv srvAuthSt0 b.Lset = setupSt b.r⌝ ∗
-    srvRLogLb b.ρ.raft b.Lc ∗ ⌜srvAuthAtLog b.ρ.kv srvAuthSt0 b.Lc = setupSt b.r⌝ ∗
+    ⌜admStates b.ρ.kv b.Lset = b.hs ∧ kvAuth b.ρ.kv b.Lset = setupSt b.r⌝ ∗
+    srvRLogLb b.ρ.raft b.Lc ∗ ⌜kvAuth b.ρ.kv b.Lc = setupSt b.r⌝ ∗
     □ (⌜b.Q = fun _ => iprop(True)⌝ ∨ kvReadAu b.ρ.rd.kv b.Q))
 
 instance barrierPre_persistent (b : BArgs GF) : Persistent (barrierPre b) := by

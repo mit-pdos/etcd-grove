@@ -157,7 +157,7 @@ theorem wp_Permitted :
     EtcdGrove.etcd_auth.Permitted.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.Permitted.wp_proof wp_InRange
 
-theorem wp_CheckHistory :
+theorem wp_CheckHistory [HasExt reflectExt] :
     EtcdGrove.etcd_auth.CheckHistory.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.CheckHistory.wp_proof wp_SetupWrite wp_Writer wp_Permitted
 
@@ -200,7 +200,7 @@ theorem context.wp_WithTimeoutBackgroundMd :
     EtcdGrove.context.WithTimeoutBackgroundMd.spec (GF := GF) (hG := hG) :=
   EtcdGrove.context.WithTimeoutBackgroundMd.wp_proof
 
-theorem wp_SetUp :
+theorem wp_SetUp [HasExt reflectExt] :
     EtcdGrove.etcd_auth.SetUp.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.SetUp.wp_proof context.wp_WithTimeoutBackgroundMd context.wp_ErrAny wp_Principals wp_keyOf client.v3.authClient.wp_UserAdd client.v3.authClient.wp_UserGrantRole client.v3.authClient.wp_RoleAdd client.v3.authClient.wp_RoleGrantPermission client.v3.authClient.wp_AuthEnable client_Put_on_law_holds
 
@@ -216,7 +216,7 @@ theorem wp_checkTxnReads :
     EtcdGrove.etcd_auth.checkTxnReads.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.checkTxnReads.wp_proof wp_checkKVs
 
-theorem wp_Work :
+theorem wp_Work [HasExt reflectExt] :
     EtcdGrove.etcd_auth.Work.spec (GF := GF) (hG := hG) :=
   EtcdGrove.etcd_auth.Work.wp_proof wp_keyOf wp_reqCtx wp_refused wp_checkKVs wp_checkTxnReads wp_Permitted context.wp_WithTimeoutBackgroundMd context.wp_ErrAny metadata.wp_AppendToOutgoingContext v3.wp_OpPut v3.wp_OpGet v3.wp_OpTxn v3.wp_Compare v3.wp_Value v3.wp_WithRange v3.wp_WithPrefix v3.wp_WithRev client.v3.watcher.wp_Watch client_Txn_on_law_holds client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else work_put_law_holds work_delete_law_holds work_get_law_holds work_commit_law_holds then_commit_nested_refused_law_holds
 

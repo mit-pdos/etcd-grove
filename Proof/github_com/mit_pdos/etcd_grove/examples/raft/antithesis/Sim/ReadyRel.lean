@@ -15,6 +15,7 @@ module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.SendRel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.ReadyOD
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.LiftC
 
 @[expose] public section
 
@@ -277,6 +278,17 @@ structure ReadyOk (R : RunCfg) (dec : CCDec) (S : State) (V : Fin R.N → NodeVi
   hmem : r.config = S.config ∧ r.confAt = S.confAt
   hviol : vi = []
   pre : PreOk S n.val L1 p
+  pconf : p.confirmed = S.confirmed[n.val]!
+  pmsgs : ∀ a, a ∈ p.msgs ↔ a ∈ M ∧ a ∉ S.msgs
+  /-- the announced write's votes are the new ones (`OnDisk`'s `pre`; #33 parity B2, Sim round 27) -/
+  pvotes : ∀ y, y ∈ p.votes ↔ y ∈ Vs ∧ y ∉ S.votes
+  /-- a new vote request is the node's, above its old term (`elect`, B 312, 409) -/
+  mvote : ∀ f ∈ M, f ∉ S.msgs → f.type = go!"vote" → f.src = nameOf (nodeId n) ∧ S.currentTerm[n.val]! < f.term
+  /-- a new leader record is at the node's old term (`OnDisk`, B 300; a win keeps the term) -/
+  lterm : ∀ l ∈ ld, l ∉ S.leaders → t1 = S.currentTerm[n.val]!
+  /-- a new vote for another node answers its vote request (`OnDisk`'s `voted`, B 318-326) -/
+  vcause : ∀ y ∈ Vs, y ∉ S.votes → y.voter ≠ y.cand →
+    ∃ m ∈ net, m.ty = .vote ∧ nameOf m.src = y.cand ∧ uint.Z m.term = y.term
   -- facts, votes, leaders
   msub : ∀ f ∈ S.msgs, f ∈ M
   mnew : ∀ f ∈ M, f ∉ S.msgs → (f.type = go!"vote" ∧ S.bootTerm < f.term) ∨
@@ -284,7 +296,7 @@ structure ReadyOk (R : RunCfg) (dec : CCDec) (S : State) (V : Fin R.N → NodeVi
       f.term = t1 ∧ ((cf.term = f.term ∧ f.index ≤ cf.index) ∨ f.index ≤ c))
   vsub : ∀ y ∈ S.votes, y ∈ Vs
   vnew : ∀ y ∈ Vs, y ∉ S.votes →
-    y = { voter := nameOf (nodeId n), term := t1, cand := nameOf w.ps.vote } ∧
+    y = { voter := nameOf (nodeId n), term := t1, cand := nameOf w.ps.vote } ∧ w.ps.vote ≠ W64 0 ∧
       (nodeId n, w.ps.term, w.ps.vote) ∈ G.votes
   vin : vo ≠ none → { voter := nameOf (nodeId n), term := t1, cand := nameOf w.ps.vote } ∈ Vs
   lsub : ∀ l ∈ S.leaders, l ∈ ld
@@ -326,7 +338,7 @@ structure ReadyOk (R : RunCfg) (dec : CCDec) (S : State) (V : Fin R.N → NodeVi
   tlMono : ∀ T, tlOld S.termLen T ≤ tlOld tl T
   tlNew : ∀ T, tlOld S.termLen T < tlOld tl T → T = t1 ∧ (∃ l ∈ ld, l.term = t1) ∧
     ∀ k : Fin R.N, k ≠ n → S.role[k.val]! = leader → S.currentTerm[k.val]! = t1 →
-      tlOld tl t1 ≤ S.commitIndex[k.val]!
+      ∃ c0, S.memCommit k.val = .ok c0 ∧ tlOld tl t1 ≤ c0
   tlSelf : ro[n.val]! = leader → (termAt L1 c = t1 → c ≤ tlOld tl t1) ∧ tlOld tl t1 ≤ c
   -- C3's leader configurations
   lconf : ∀ T, ll.has T = true → ∃ (l : List EntryM) (a : Nat) (cs : CCState),
@@ -334,7 +346,6 @@ structure ReadyOk (R : RunCfg) (dec : CCDec) (S : State) (V : Fin R.N → NodeVi
     r.ledConf.get T = .ok (confView R.N cs) ∧ (R.md.confChanges = false → EntsNormal l)
   -- C3's `termLen` sorted
   tlSort : tl.Pairwise (fun a b => a.1 < b.1)
-
 
 /-! ## The new state, piece by piece -/
 
@@ -359,63 +370,6 @@ def VoteAt (S S2 : State) (n : Fin R.N) (w : NodeView) (t1 : Int) (Vs : List Vot
     (S2.vote n.val ≠ [] → { voter := nameOf (nodeId n), term := t1, cand := S2.vote n.val } ∈ Vs) ∧
     (∀ k : Fin R.N, k ≠ n → S2.vote k.val = S.vote k.val) ∧
     S2.voteTerm[n.val]! ≤ t1 ∧ (∀ k : Fin R.N, k ≠ n → S2.voteTerm[k.val]! = S.voteTerm[k.val]!)
-
-theorem rr_vote_some {x : Str} (hs : AntSim R dec S V net xnet)
-    (hok : ReadyOk R dec S V net G n w t1 (some x) L1 c ro cf M Vs ld ll p ch tl vi r) :
-    VoteAt S (S₂[some x]) n w t1 Vs := by
-  obtain ⟨⟨sh0, sh1, sh2, sh3, -⟩, -, -, -, -⟩ := hs
-  have hct : (S₂[some x]).currentTerm[n.val]! = t1 := by
-    show (S.currentTerm.set n.val t1)[n.val]! = t1; rw [get!_set_self _ (by omega)]
-  have hcto : ∀ k : Fin R.N, k ≠ n → (S₂[some x]).currentTerm[k.val]! = S.currentTerm[k.val]! := fun k hk => by
-    show (S.currentTerm.set n.val t1)[k.val]! = _; rw [get!_set_ne _ _ (fun e => hk (Fin.ext e))]
-  have hvo : ∀ k : Fin R.N, (S₂[some x]).vote k.val =
-      S.voteOf ((S₂[some x]).voteTerm[k.val]!) ((S₂[some x]).voteFor[k.val]!)
-        ((S₂[some x]).currentTerm[k.val]!) := fun k => rfl
-  obtain ⟨hx, ht0⟩ := hok.hvote
-  have hvt : (S₂[some x]).voteTerm[n.val]! = t1 := by
-    show (S.voteTerm.set n.val t1)[n.val]! = t1; rw [get!_set_self _ (by omega)]
-  have hvf : (S₂[some x]).voteFor[n.val]! = x := by
-    show (S.voteFor.set n.val x)[n.val]! = x; rw [get!_set_self _ (by omega)]
-  have hvn : (S₂[some x]).vote n.val = x := by
-    rw [hvo, hvt, hvf, hct]; unfold State.voteOf; simp [ht0]
-  refine ⟨hvn.trans hx, fun _ => by rw [hvn, hx]; exact hok.vin (by simp), fun k hk => ?_, by rw [hvt]; exact Int.le_refl _,
-    fun k hk => ?_⟩
-  · rw [hvo, hcto k hk]
-    show S.voteOf ((S.voteTerm.set n.val t1)[k.val]!) ((S.voteFor.set n.val x)[k.val]!) _ = _
-    rw [get!_set_ne _ _ (fun e => hk (Fin.ext e)), get!_set_ne _ _ (fun e => hk (Fin.ext e))]; rfl
-  · show (S.voteTerm.set n.val t1)[k.val]! = _; rw [get!_set_ne _ _ (fun e => hk (Fin.ext e))]
-
-theorem rr_vote_none (hs : AntSim R dec S V net xnet)
-    (hok : ReadyOk R dec S V net G n w t1 none L1 c ro cf M Vs ld ll p ch tl vi r) :
-    VoteAt S (S₂[none]) n w t1 Vs := by
-  obtain ⟨⟨sh0, sh1, sh2, sh3, -⟩, ⟨-, -, -, -, -, -, -, -, -, -, hb11, -, hb13, -⟩, -, -, -⟩ := hs
-  have hct : (S₂[none]).currentTerm[n.val]! = t1 := by
-    show (S.currentTerm.set n.val t1)[n.val]! = t1; rw [get!_set_self _ (by omega)]
-  have hcto : ∀ k : Fin R.N, k ≠ n → (S₂[none]).currentTerm[k.val]! = S.currentTerm[k.val]! := fun k hk => by
-    show (S.currentTerm.set n.val t1)[k.val]! = _; rw [get!_set_ne _ _ (fun e => hk (Fin.ext e))]
-  have hvo : ∀ k : Fin R.N, (S₂[none]).vote k.val =
-      S.voteOf (S.voteTerm[k.val]!) (S.voteFor[k.val]!) ((S₂[none]).currentTerm[k.val]!) := fun k => rfl
-  have htge := hok.tge
-  have hvo2 : ∀ k : Fin R.N, k ≠ n → (S₂[none]).vote k.val = S.vote k.val := fun k hk => by
-    rw [hvo, hcto k hk]; rfl
-  have hvt := hb13 n
-  rcases hok.hvote with ⟨h1, h2⟩ | ⟨h1, h2⟩
-  · have hvn : (S₂[none]).vote n.val = S.vote n.val := by rw [hvo, hct, h1]; rfl
-    refine ⟨hvn.trans h2, fun hne => ?_, hvo2, ?_, fun k _ => rfl⟩
-    · rw [hvn] at hne ⊢; rw [h1]; exact hok.vsub _ (hb11 n hne)
-    · show S.voteTerm[n.val]! ≤ t1; omega
-  · have hvn : (S₂[none]).vote n.val = [] := by
-      rw [hvo, hct]; unfold State.voteOf
-      have : (S.voteTerm[n.val]! == t1) = false := by simp only [beq_eq_false_iff_ne]; omega
-      rw [this]; rfl
-    refine ⟨by rw [hvn, h2, rr_nameOf_zero], fun hne => absurd hvn hne, hvo2, ?_, fun k _ => rfl⟩
-    show S.voteTerm[n.val]! ≤ t1; omega
-
-theorem rr_vote (hs : AntSim R dec S V net xnet) (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) :
-    VoteAt S (S₂) n w t1 Vs := by
-  cases vo with
-  | some x => exact rr_vote_some hs hok
-  | none => exact rr_vote_none hs hok
 
 /-- The leader logs only grow. -/
 theorem rr_ll (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) :
@@ -444,392 +398,10 @@ theorem rr_cm_o {k : Fin R.N} (hk : k ≠ n) : (S₂).commitIndex[k.val]! = S.co
 theorem rr_cf_n (h : S.confirmed.length = R.N) : (S₂).confirmed[n.val]! = cf := get!_set_self _ (by omega)
 theorem rr_cf_o {k : Fin R.N} (hk : k ≠ n) : (S₂).confirmed[k.val]! = S.confirmed[k.val]! :=
   get!_set_ne _ _ (fun e => hk (Fin.ext e))
-theorem rr_ct_ge (hs : AntSim R dec S V net xnet) (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r)
-    (k : Fin R.N) : S.currentTerm[k.val]! ≤ (S₂).currentTerm[k.val]! := by
-  by_cases hk : k = n
-  · rw [hk, rr_ct_n hs.1.2.1]; exact hok.tge
-  · rw [rr_ct_o hk]; exact Int.le_refl _
 
 theorem rr_vote_ne_ack : (go!"vote" : Str) ≠ go!"ack" := by decide
 
-/-- C3 at the new state. -/
-theorem rr_binding (hs : AntSim R dec S V net xnet) (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) :
-    BindingOk R dec (S₂) := by
-  have hv := rr_vote hs hok
-  have hge := rr_ct_ge hs hok
-  have hllm := rr_ll hok
-  obtain ⟨⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, sh11, sh12, sh13, sh14⟩, hb, -, -, -⟩ := hs
-  obtain ⟨hb1, hb2, hb3, hb4, hb5, hb6, hb7, hb8, hb9, hb10, hb11, hb12, hb13, hb14, hb15, hb16, hb17⟩ := hb
-  refine ⟨hok.hviol, hok.tlLen, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hok.tlSort, ?_⟩
-  · -- commits within chain
-    intro k
-    by_cases hk : k = n
-    · rw [hk, rr_cm_n sh5, rr_log_n sh4]; exact hok.chainC
-    · rw [rr_cm_o hk, rr_log_o hk]
-      obtain ⟨h1, h2⟩ := hb3 k
-      have hl := hok.hchain.length_le
-      refine ⟨show S.commitIndex[k.val]! ≤ (ch.length : Int) by omega, ?_⟩
-      show ch.take _ = _
-      rw [rr_take_prefix hok.hchain (by omega), h2]
-  · -- commits recorded
-    intro k
-    by_cases hk : k = n
-    · rw [hk, rr_cm_n sh5, rr_ct_n sh1]; exact hok.tlC
-    · rw [rr_cm_o hk, rr_ct_o hk]
-      rcases hb4 k with h | ⟨q, hq, h1, h2⟩
-      · exact .inl h
-      · obtain ⟨q', hq', e1, e2⟩ := hok.tlDom q hq
-        exact .inr ⟨q', hq', by omega, by omega⟩
-  · -- confirmations prefixes of leader logs
-    intro k l hlg
-    by_cases hk : k = n
-    · rw [hk] at hlg ⊢; rw [rr_cf_n sh10] at hlg ⊢; rw [rr_log_n sh4]; exact hok.hconf l hlg
-    · rw [rr_cf_o hk] at hlg ⊢; rw [rr_log_o hk]
-      change ll.get (S.confirmed[k.val]!).term = .ok l at hlg
-      rcases hok.hll with heq | ⟨heq, -, ht1, hpre, -⟩
-      · rw [heq] at hlg; exact hb5 k l hlg
-      · by_cases hT : (S.confirmed[k.val]!).term = t1
-        · rw [heq, hT, rr_get_with_self] at hlg
-          obtain rfl := Except.ok.inj hlg
-          rcases (hb14 k).1 with h0 | hhas | hall
-          · rw [h0]; simp
-          · obtain ⟨l0, hl0⟩ := rr_get_of_has hhas
-            have hp0 := hpre l0 (hT ▸ hl0)
-            obtain ⟨o1, o2, o3⟩ := hb5 k l0 hl0
-            have hlen := hp0.length_le
-            exact ⟨o1, by omega, by rw [o3, rr_take_prefix hp0 (by omega)]⟩
-          · have := hall n; omega
-        · rw [heq, rr_get_with_ne _ _ hT] at hlg; exact hb5 k l hlg
-  · -- acks within confirmation or commit
-    intro k a ha hty hsrc hterm
-    change a ∈ M at ha
-    by_cases hm : a ∈ S.msgs
-    · by_cases hk : k = n
-      · rw [hk] at hsrc hterm ⊢
-        rw [rr_ct_n sh1] at hterm; rw [rr_cf_n sh10, rr_cm_n sh5]
-        have hle := hb12 n a hm hty hsrc
-        have htg := hok.tge
-        have old := hb6 n a hm hty hsrc (by omega)
-        rcases hok.cmono with e | ⟨e1, -, e3⟩
-        · rw [e]; exact old.imp id (fun h => Int.le_trans h hok.cge)
-        · rcases old with ⟨o1, o2⟩ | o
-          · exact .inl ⟨e1.trans hterm.symm, Int.le_trans o2 (e3 (o1.trans hterm))⟩
-          · exact .inr (Int.le_trans o hok.cge)
-      · rw [rr_ct_o hk] at hterm; rw [rr_cf_o hk, rr_cm_o hk]; exact hb6 k a hm hty hsrc hterm
-    · rcases hok.mnew a ha hm with ⟨hvt, -⟩ | ⟨-, hsrc', -, ht', hcov⟩
-      · rw [hvt] at hty; exact absurd hty rr_vote_ne_ack
-      · have hkn : k = n := name_inj (hsrc.symm.trans hsrc')
-        rw [hkn, rr_cf_n sh10, rr_cm_n sh5]; exact hcov
-  · -- leader logs' terms led
-    intro q hq
-    change q ∈ ll at hq
-    rcases hok.hll with heq | ⟨heq, -, -, -, hin, -⟩
-    · rw [heq] at hq; obtain ⟨l, hl, e⟩ := hb7 q hq; exact ⟨l, hok.lsub l hl, e⟩
-    · rw [heq] at hq
-      rcases rr_mem_with hq with hq | rfl
-      · obtain ⟨l, hl, e⟩ := hb7 q hq; exact ⟨l, hok.lsub l hl, e⟩
-      · exact ⟨_, hin, rfl⟩
-  · -- leaders at their current term
-    intro k l hl hsv
-    change l ∈ ld at hl
-    by_cases hm : l ∈ S.leaders
-    · have old := hb8 k l hm hsv
-      by_cases hk : k = n
-      · rw [hk] at old ⊢; rw [rr_ct_n sh1]
-        show _ ∨ (_ ∧ ro[n.val]! ≠ candidate)
-        have htg := hok.tge
-        rcases old with h | ⟨h1, h2⟩
-        · exact .inl (by omega)
-        · by_cases he : t1 = S.currentTerm[n.val]!
-          · exact .inr ⟨by omega, fun hc => h2 (hok.rstay hc he)⟩
-          · exact .inl (by omega)
-      · rw [rr_ct_o hk]
-        show _ ∨ (_ ∧ ro[k.val]! ≠ candidate)
-        rw [hok.rother k hk]; exact old
-    · obtain ⟨rfl, hro, -⟩ := hok.lnew l hl hm
-      have hkn : k = n := name_inj hsv.symm
-      rw [hkn, rr_ct_n sh1]; exact .inr ⟨rfl, by show ro[n.val]! ≠ candidate; rw [hro]; decide⟩
-  · -- facts' servers
-    intro f hf hty
-    change f ∈ M at hf
-    by_cases hm : f ∈ S.msgs
-    · exact hb9 f hm hty
-    · rcases hok.mnew f hf hm with ⟨h, -⟩ | ⟨-, h1, h2, -⟩
-      · exact absurd h hty
-      · exact ⟨⟨n, h1⟩, h2⟩
-  · -- votes' voters
-    intro y hy
-    change y ∈ Vs at hy
-    by_cases hm : y ∈ S.votes
-    · exact hb10 y hm
-    · exact ⟨n, by rw [(hok.vnew y hy hm).1]⟩
-  · -- a node's vote recorded
-    intro k hne
-    by_cases hk : k = n
-    · rw [hk] at hne ⊢; rw [rr_ct_n sh1]; exact hv.2.1 hne
-    · rw [hv.2.2.1 k hk] at hne ⊢; rw [rr_ct_o hk]; exact hok.vsub _ (hb11 k hne)
-  · -- AckTermsOk
-    intro k a ha hty hsrc
-    change a ∈ M at ha
-    by_cases hm : a ∈ S.msgs
-    · exact Int.le_trans (hb12 k a hm hty hsrc) (hge k)
-    · rcases hok.mnew a ha hm with ⟨hvt, -⟩ | ⟨-, hsrc', -, ht', -⟩
-      · rw [hvt] at hty; exact absurd hty rr_vote_ne_ack
-      · have hkn : k = n := name_inj (hsrc.symm.trans hsrc')
-        rw [hkn, rr_ct_n sh1, ht']; exact Int.le_refl _
-  · -- VoteTermOk
-    intro k
-    by_cases hk : k = n
-    · rw [hk, rr_ct_n sh1]; exact hv.2.2.2.1
-    · rw [rr_ct_o hk, hv.2.2.2.2 k hk]; exact hb13 k
-  · -- ConfirmedOk
-    intro j
-    have hold : ∀ C : Confirmed, ((C.index = 0 ∨ S.ledLog.has C.term = true ∨
-        ∀ i : Fin R.N, C.term < S.currentTerm[i.val]!)) →
-        (C.index = 0 ∨ ll.has C.term = true ∨ ∀ i : Fin R.N, C.term < (S₂).currentTerm[i.val]!) :=
-      fun C h => h.imp id (Or.imp (hllm.2 _) (fun h i => Int.lt_of_lt_of_le (h i) (hge i)))
-    by_cases hj : j = n
-    · rw [hj, rr_cf_n sh10, rr_ct_n sh1]
-      rcases hok.cmono with e | ⟨e1, e2, -⟩
-      · rw [e]; exact ⟨hold _ (hb14 n).1, Int.le_trans (hb14 n).2 hok.tge⟩
-      · exact ⟨.inr (.inl (e1 ▸ e2)), Int.le_of_eq e1⟩
-    · rw [rr_cf_o hj, rr_ct_o hj]; exact ⟨hold _ (hb14 j).1, (hb14 j).2⟩
-  · -- TermLenOk
-    refine ⟨fun T hT => ?_, fun k hk => ?_⟩
-    · change 0 < tlOld tl T at hT
-      by_cases hlt : tlOld S.termLen T < tlOld tl T
-      · obtain ⟨e1, ⟨l, hl, hlt'⟩, -⟩ := hok.tlNew T hlt
-        exact .inl ⟨l, hl, hlt'.trans e1.symm⟩
-      · rcases hb15.1 T (by omega) with ⟨l, hl, hlt'⟩ | h
-        · exact .inl ⟨l, hok.lsub l hl, hlt'⟩
-        · exact .inr fun i => Int.lt_of_lt_of_le (h i) (hge i)
-    · change ro[k.val]! = leader at hk
-      change (AntCheck.termAt ((S₂).log[k.val]!) ((S₂).commitIndex[k.val]!) = (S₂).currentTerm[k.val]! →
-          (S₂).commitIndex[k.val]! ≤ tlOld tl ((S₂).currentTerm[k.val]!)) ∧
-        tlOld tl ((S₂).currentTerm[k.val]!) ≤ (S₂).commitIndex[k.val]!
-      by_cases hkn : k = n
-      · subst hkn
-        rw [rr_ct_n sh1, rr_cm_n sh5, rr_log_n sh4]; exact hok.tlSelf hk
-      · rw [rr_ct_o hkn, rr_cm_o hkn, rr_log_o hkn]
-        have hk' : S.role[k.val]! = leader := by rw [← hok.rother k hkn]; exact hk
-        obtain ⟨o1, o2⟩ := hb15.2 k hk'
-        refine ⟨fun h => Int.le_trans (o1 h) (hok.tlMono _), ?_⟩
-        by_cases hlt : tlOld S.termLen (S.currentTerm[k.val]!) < tlOld tl (S.currentTerm[k.val]!)
-        · obtain ⟨e1, -, e3⟩ := hok.tlNew _ hlt
-          rw [e1]; exact e3 k hkn hk' e1
-        · omega
-  · -- LedConfOk
-    exact hok.lconf
-  · -- BootTermOk
-    refine ⟨fun k => Int.le_trans (hb17.2.1 k) (hge k), fun f hf hty => ?_⟩
-    change f ∈ M at hf
-    by_cases hm : f ∈ S.msgs
-    · exact hb17.2.2 f hm hty
-    · rcases hok.mnew f hf hm with ⟨-, h⟩ | ⟨h, -⟩
-      · exact h
-      · rw [h] at hty; exact absurd hty.symm rr_vote_ne_ack
-
-/-- C4 at the new state. -/
-theorem rr_net (hs : AntSim R dec S V net xnet) (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) :
-    NetOk R (S₂) net := by
-  have hge := rr_ct_ge hs hok
-  have hllm := rr_ll hok
-  obtain ⟨⟨sh0, sh1, -, -, -, sh5, -, -, -, -, sh10, -⟩, hb, hn, -, -⟩ := hs
-  obtain ⟨-, -, -, -, -, -, -, -, -, -, -, -, -, hb16, -⟩ := hb
-  obtain ⟨hn1, hn2, hn3, hn4, hn5⟩ := hn
-  have hsend : ∀ f, S.sendable f = .ok true → (S₂).sendable f = .ok true := fun f h =>
-    rr_sendableIn_mono hok.lsub hllm.1 hok.hchain hok.tlDom h
-  refine ⟨fun m hm => ?_, ?_, hn3, fun m hm hty i hsrc hro hct => ?_, hn5⟩
-  rotate_left 2
-  · change ro[i.val]! ≠ follower at hro
-    by_cases hin : i = n
-    · subst hin
-      rw [rr_ct_n sh1] at hct; rw [rr_cm_n sh5]
-      obtain ⟨-, ⟨i', hsrc', hti⟩, -⟩ := hn1 m hm
-      have hii : i' = i := nodeId_inj (hsrc'.symm.trans hsrc)
-      subst hii
-      replace hti : uint.Z m.term ≤ S.currentTerm[i'.val]! := hti.resolve_left (fun h => by
-        rcases h with h | ⟨h, -⟩ <;> rcases hty with h' | h' <;> rw [h'] at h <;> cases h)
-      have ht1 : t1 = S.currentTerm[i'.val]! := by have := hok.tge; omega
-      exact Int.le_trans (hn4 m hm hty i' hsrc (hok.rnf hro ht1) (ht1 ▸ hct)) hok.cge
-    · rw [rr_ct_o hin] at hct; rw [rr_cm_o hin]
-      rw [hok.rother i hin] at hro
-      exact hn4 m hm hty i hsrc hro hct
-  · obtain ⟨hty, ⟨i, hsrc, hti⟩, j, hdst, hj⟩ := hn1 m hm
-    refine ⟨hty, ⟨i, hsrc, hti.imp id (fun hti => Int.le_trans hti (hge i))⟩, j, hdst, fun hle => ?_⟩
-    obtain ⟨h1, h2, h3, h4⟩ := hj (Int.le_trans (hge j) hle)
-    refine ⟨fun ht => ?_, fun ht => ?_, fun ht => hok.msub _ (h3 ht), fun ht => AckIn.mono hok.msub (h4 ht)⟩
-    · have := h1 ht
-      cases hf : AntCheck.toAppendFact (msgOf m m.dst) with
-      | error e => rw [hf] at this; cases this
-      | ok f => rw [hf] at this; exact hsend f this
-    · obtain ⟨f, hf, hfm⟩ := h2 ht; exact ⟨f, hf, hok.msub f hfm⟩
-  · intro m hm hty j hdst hle
-    have old := hn2 m hm hty j hdst (Int.le_trans (hge j) hle)
-    by_cases hj : j = n
-    · rw [hj] at hle old ⊢; rw [rr_ct_n sh1] at hle; rw [rr_cf_n sh10, rr_cm_n sh5]
-      rcases hok.cmono with e | ⟨e1, -, e3⟩
-      · rw [e]; exact old.imp id (fun h => Int.le_trans h hok.cge)
-      · rcases old with ⟨o1, o2⟩ | o
-        · have hc := (hb16 n).2
-          have htg := hok.tge
-          have ht : (S.confirmed[n.val]!).term = t1 := by omega
-          exact .inl ⟨by omega, Int.le_trans o2 (e3 ht)⟩
-        · exact .inr (Int.le_trans o hok.cge)
-    · rw [rr_cf_o hj, rr_cm_o hj]; exact old
-
-/-- Another node's facts at the new state. -/
-theorem rr_node_other (hs : AntSim R dec S V net xnet) (hgo : GlobalOk R S net G) (hl : RaftLaws G)
-    (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) {k : Fin R.N} (hk : k ≠ n) :
-    NodeOk R dec (S₂) net k (V k) := by
-  have hv := rr_vote hs hok
-  obtain ⟨d1, d2, d3, d4, d5, d6, d7, d8, hL, hC, d11, d12, hQ, d14, d15, d16, d17, d18⟩ := hs.2.2.2.2 k
-  have hne : k.val ≠ n.val := fun e => hk (Fin.ext e)
-  have hu : (S₂).undo[k.val]! = S.undo[k.val]! := get!_set_ne _ _ hne
-  refine ⟨⟨by rw [rr_ct_o hk]; exact d1.1, by rw [hv.2.2.1 k hk]; exact d1.2.1,
-    by rw [rr_log_o hk]; exact d1.2.2.1, by rw [rr_cm_o hk]; exact d1.2.2.2⟩,
-    ⟨by show ro[k.val]! = _; rw [hok.rother k hk]; exact d2.1, d2.2.1,
-      by show r.config[k.val]! = _; rw [hok.hmem.1]; exact d2.2.2.1,
-      by show r.confAt[k.val]! = _; rw [hok.hmem.2]; exact d2.2.2.2⟩, d3,
-    by unfold UndoIs at d4 ⊢; rw [hu, rr_log_o hk]; exact d4, d5, d6, d7, d8, ?_, ?_, d11, d12, ?_, d14,
-    d15, d16, d17, d18⟩
-  · intro hlk
-    obtain ⟨l1, l2, l3, l4, l5⟩ := hL hlk
-    refine ⟨List.contains_iff_mem.mpr (hok.lsub _ (List.contains_iff_mem.mp l1)), ?_,
-      fun j x h1 h2 => AckIn.mono hok.msub (l3 j x h1 h2), fun j hj => (l4 j hj).imp id (AckIn.mono hok.msub),
-      by unfold LeaderConfOk; rw [rr_cf_o hk]; exact l5⟩
-    change ll.get _ = _
-    rcases hok.hll with heq | ⟨heq, hro, -, -, -, -⟩
-    · rw [heq]; exact l2
-    · rw [heq]
-      by_cases hT : uint.Z (V k).ps.term = t1
-      · exfalso
-        have hgn := hok.glead hro
-        rcases hgo.1 _ (List.contains_iff_mem.mp l1) with ⟨hbt, -, h1⟩ | ⟨j, t, hjt, hsv, htt⟩
-        · have h2 := hgo.2.2.2.2.2.2.2.2 hbt _ _ hgn
-          have h3 := hok.hterm
-          simp only at h1; omega
-        have htw : t = w.ps.term := uint_Z_inj.mp (by rw [← htt]; exact hT.trans hok.hterm)
-        have hj := hl.1 _ hjt _ hgn htw
-        exact hk (nodeId_inj ((nameOf_inj hsv).trans hj))
-      · rw [rr_get_with_ne _ _ hT]; exact l2
-  · intro hck
-    obtain ⟨c1, c2⟩ := hC hck
-    refine ⟨fun j hj => rr_granted_mono (s1 := S₂) (s := S) k.val rfl (rr_ct_o hk) hok.msub hok.vsub (c1 j hj), ?_⟩
-    rw [rr_ct_o hk]
-    have hvr : (S₂).voteRequest k.val (S.currentTerm[k.val]!) = S.voteRequest k.val (S.currentTerm[k.val]!) := by
-      unfold State.voteRequest State.lastTerm; rw [rr_log_o hk]; rfl
-    rw [hvr]; exact hok.msub _ c2
-  · intro q hq
-    obtain ⟨a1, a2, a3, ⟨a4, a5⟩ | a6⟩ := hQ q hq
-    · exact ⟨a1, a2, a3, .inl ⟨a4, a5.imp (fun h => ⟨h.1, h.2.1, AckIn.mono hok.msub h.2.2⟩)
-        (fun h => ⟨h.1, hok.vsub _ h.2⟩)⟩⟩
-    · exact ⟨a1, a2, a3, .inr a6⟩
-
-/-- The node's facts at the new state. -/
-theorem rr_node_self (hs : AntSim R dec S V net xnet) (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) :
-    NodeOk R dec (S₂) net n w := by
-  have hv := rr_vote hs hok
-  have sh := hs.1
-  obtain ⟨d1, d2, d3, -, d5, d6, -, -, -, -, -, -, -, d14, d15, d16, -, -⟩ := hs.2.2.2.2 n
-  have hfull : w.r.full = w.ps.log := by unfold RState.full; rw [hok.hfp]; rfl
-  have hu : (S₂).undo[n.val]! = some p := get!_set_self _ (by rw [sh.2.2.2.2.2.2.2.2.2.2.2.1]; exact n.isLt)
-  refine ⟨⟨by rw [rr_ct_n sh.2.1, hok.hterm, hok.hdur]; rfl, by rw [hv.1, hok.hdur]; rfl,
-      by rw [rr_log_n sh.2.2.2.2.1, hok.hlog, hok.hdur]; show logOf w.ps.log = logOf w.r.full; rw [hfull],
-      by rw [rr_cm_n sh.2.2.2.2.2.1, hok.hcommit, hok.hdur]; rfl⟩,
-    ⟨hok.hrole, by rw [hok.hdel]; exact d2.2.1,
-      by show r.config[n.val]! = _; rw [hok.hmem.1, hok.hcfg.1]; exact d2.2.2.1,
-      by show r.confAt[n.val]! = _; rw [hok.hmem.2, hok.hcfg.2]; exact d2.2.2.2⟩,
-    fun a b c e => ⟨by rw [hok.hmems]; exact (d3 a b c e).1, hok.hdur, fun _ => hok.hmade⟩,
-    ⟨by rw [hu, hok.hundo]; simp, fun q hq => ?_⟩,
-    by unfold QueueIs; rw [hok.hmems]; exact d5, by unfold ReadsIs; rw [hok.hreads]; exact d6,
-    hok.confLag, hok.facts, hok.lpart, hok.cpart, hok.hpend, hok.hxpend, hok.hqs, ?_, ?_, ?_,
-    hok.hlead, hok.hvself⟩
-  · rw [hu] at hq
-    obtain rfl := Option.some.inj hq
-    obtain ⟨pm, pt, pvt, pvf, pc, plog⟩ := hok.pre
-    refine ⟨pm.trans hok.hmade.symm, (V n).dur, hok.hundo, by rw [pt]; exact d1.1, ?_,
-      by rw [pc]; exact d1.2.2.2, ?_⟩
-    · rw [pt, pvt, pvf]; exact d1.2.1
-    · rw [rr_log_n sh.2.2.2.2.1]; exact plog.trans d1.2.2.1
-  · intro ht
-    rw [hok.drain.1] at ht
-    rw [hok.drain.2.1, hok.drain.2.2]
-    exact d14 ht
-  · intro m hm
-    rw [hok.drain.2.1] at hm
-    exact d15 m hm
-  · intro x hx
-    rw [hok.drain.2.2] at hx
-    rw [hok.drain.2.1]
-    exact d16 x hx
-
-/-- C5 at the new state. -/
-theorem rr_global (hs : AntSim R dec S V net xnet) (hgo : GlobalOk R S net G)
-    (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) :
-    GlobalOk R (S₂) net G := by
-  have sh4 := hs.1.2.2.2.2.1
-  obtain ⟨g1, g2, g3, g4, g5, g6, g7, g8⟩ := hgo
-  refine ⟨fun l hl => ?_, fun y hy => ?_, fun k => ?_, fun q hq => ?_, hok.chainG, hok.tlG, g7, g8⟩
-  · change l ∈ ld at hl
-    by_cases hm : l ∈ S.leaders
-    · exact g1 l hm
-    · obtain ⟨rfl, -, hg⟩ := hok.lnew l hl hm
-      exact .inr ⟨nodeId n, w.ps.term, hg, rfl, hok.hterm⟩
-  · change y ∈ Vs at hy
-    by_cases hm : y ∈ S.votes
-    · exact g2 y hm
-    · obtain ⟨rfl, hg⟩ := hok.vnew y hy hm
-      exact ⟨nodeId n, w.ps.term, w.ps.vote, hg, rfl, hok.hterm, rfl⟩
-  · by_cases hk : k = n
-    · rw [hk, rr_log_n sh4]; exact ⟨w.ps.log, hok.logG, hok.hlog⟩
-    · rw [rr_log_o hk]; exact g3 k
-  · change q ∈ ll at hq
-    rcases hok.hll with heq | ⟨heq, -, -, -, -, hcamp⟩
-    · rw [heq] at hq; exact g4 q hq
-    · rw [heq] at hq
-      rcases rr_mem_with hq with hq | rfl
-      · exact g4 q hq
-      · exact .inr ⟨w.ps.log, hok.logG, hok.hlog, hcamp⟩
-
-/-- The binding's lists at the new state. -/
-theorem rr_shape (hs : AntSim R dec S V net xnet) (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) :
-    Shape R (S₂) := by
-  obtain ⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, sh11, sh12, sh13, sh14⟩ := hs.1
-  refine ⟨sh0, by show (S.currentTerm.set _ _).length = R.N; rw [List.length_set]; exact sh1, ?_, ?_,
-    by show (S.log.set _ _).length = R.N; rw [List.length_set]; exact sh4,
-    by show (S.commitIndex.set _ _).length = R.N; rw [List.length_set]; exact sh5, hok.rlen, sh7,
-    by show r.config.length = R.N; rw [hok.hmem.1]; exact sh8,
-    by show r.confAt.length = R.N; rw [hok.hmem.2]; exact sh9,
-    by show (S.confirmed.set _ _).length = R.N; rw [List.length_set]; exact sh10,
-    by show (S.undo.set _ _).length = R.N; rw [List.length_set]; exact sh11, sh12, sh13, sh14⟩
-  · show (match vo with | some _ => S.voteTerm.set n.val t1 | none => S.voteTerm).length = R.N
-    cases vo <;> simp only [List.length_set, sh2]
-  · show (match vo with | some x => S.voteFor.set n.val x | none => S.voteFor).length = R.N
-    cases vo <;> simp only [List.length_set, sh3]
-
 end main
-
-/-- **The relation after a `ready`**, and no violation. -/
-theorem ready_rel {R : RunCfg} {dec : CCDec} {xnet : List XMsg} {S : State} {V : Fin R.N → NodeView} {net : List Msg} {G : RaftFacts} {n : Fin R.N}
-    {w : NodeView} {t1 : Int} {vo : Option Str} {L1 : List Entry} {c : Int} {ro : List Str}
-    {cf : Confirmed} {M : List Fact} {Vs : List VoteRec} {ld : List LeaderRec}
-    {ll : TermFn (List Entry)} {p : Pre} {ch : List Entry} {tl : TermFn Int} {vi : SSet}
-    {r : MemResult}
-    (hs : AntSim R dec S V net xnet) (hgo : GlobalOk R S net G) (hl : RaftLaws G)
-    (hok : ReadyOk R dec S V net G n w t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) :
-    AntSim R dec (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) (setV V n w) net xnet ∧
-      GlobalOk R (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) net G ∧
-      violated (readyS S n.val t1 vo L1 c ro cf M Vs ld ll p ch tl vi r) = [] := by
-  have hg := rr_global hs hgo hok
-  have hge := rr_ct_ge hs hok
-  refine ⟨⟨rr_shape hs hok, rr_binding hs hok, rr_net hs hok, fun x hx => ?_, fun k => ?_⟩, hg,
-    violated_nil hok.hviol hl hg⟩
-  · obtain ⟨i, h2⟩ := hs.2.2.2.1 x hx
-    exact ⟨i, Int.le_trans h2 (hge i)⟩
-  by_cases hk : k = n
-  · simp only [setV, hk, ite_true]; exact rr_node_self hs hok
-  · simp only [setV, hk, ite_false]; exact rr_node_other hs hgo hl hok hk
 
 end rel
 

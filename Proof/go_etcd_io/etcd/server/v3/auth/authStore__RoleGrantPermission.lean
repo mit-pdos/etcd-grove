@@ -137,7 +137,7 @@ theorem auth.wp_permW_rangeEnd (p : Loc) (w : PermW) :
     {{ (k : GoSlice), RET #k; k ↦*□ w.rangeEnd }} := by
   wp_start as #Hp
   iunfold ownPermW at Hp
-  icases Hp with ⟨%Hpn, %k, %re, %uf, %ub, -, -, #RangeEnd, -, -, -, -, #Hre⟩
+  icases Hp with ⟨%Hpn, %k, %re, %uf, %ub, -, -, #RangeEnd, -, -, -, -, #Hre, -⟩
   wp_apply (IntoValTyped.wp_load (t := go.GoType.SliceType go.byte) _ _ _) $$ RangeEnd as -
   iapply HΦ
   iexact Hre
@@ -233,7 +233,7 @@ theorem auth.authStore.RoleGrantPermission.wp_tieB
   | some w =>
     ihave #Hw' := Hw
     iunfold ownPermW at Hw'
-    icases Hw' with ⟨%Hwp, %wk, %wre, %wuf, %wub, #PermType, #Key, #RangeEnd, -, -, -, #Hwk, #Hwre⟩
+    icases Hw' with ⟨%Hwp, %wk, %wre, %wuf, %wub, #PermType, #Key, #RangeEnd, -, -, -, #Hwk, #Hwre, -⟩
     have hpp : pp ≠ null := Hwp.1
     simp only [hpp, decide_false]
     (try wp_auto)

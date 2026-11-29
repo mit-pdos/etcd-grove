@@ -176,6 +176,10 @@ github.com/upamanyus/etcd/server/v3 v3.0.0-20261128235034-fff4e9f06056 h1:v46tcY
 github.com/upamanyus/etcd/server/v3 v3.0.0-20261128235034-fff4e9f06056/go.mod h1:MsGbq+f+4mPxOUcV4eLwG9tt6+p97xJcqy9XHyDBcOE=
 github.com/upamanyus/etcd/v3 v3.0.0-20261110053807-d2c16c558247 h1:DQsOyOQIsFoJjySa9HJFLx4a9+edxNn+2IOuBjT78Gc=
 github.com/upamanyus/etcd/v3 v3.0.0-20261110053807-d2c16c558247/go.mod h1:6gX6T2X907DjnjsFLODnTxba77stjs84W9gTTI0GUNA=
+github.com/upamanyus/etcd/server/v3 v3.0.0-20261127200926-18ab647b0277 h1:xheFrSOgtCbeRssga4VXE+/c3FKaT2OKjeBEutyFKsg=
+github.com/upamanyus/etcd/server/v3 v3.0.0-20261127200926-18ab647b0277/go.mod h1:+ZmNAS82E95ZeF+wdM0nIqP5uEArFJuQlUU/54jH1bs=
+github.com/upamanyus/etcd/v3 v3.0.0-20261129083448-fab00c062c52 h1:6/DSl4fhvEvTOeTDCgpxLXCwKlGdLrZ9rdMVkugJdTo=
+github.com/upamanyus/etcd/v3 v3.0.0-20261129083448-fab00c062c52/go.mod h1:6gX6T2X907DjnjsFLODnTxba77stjs84W9gTTI0GUNA=
 github.com/upamanyus/kubernetes/staging/src/k8s.io/apimachinery v0.0.0-20261124053658-ef23adaea1b3 h1:wTFdocX1VfspZ9bwzOmkNDr2Nf9oWpl7LC1GoB8K9mo=
 github.com/upamanyus/kubernetes/staging/src/k8s.io/apimachinery v0.0.0-20261124053658-ef23adaea1b3/go.mod h1:8Swk04FT3w+MMuMDJvUSHHAAQPBUDercCPMrqdQYjWs=
 github.com/upamanyus/kubernetes/staging/src/k8s.io/apiserver v0.0.0-20261124053658-ef23adaea1b3 h1:h4p3ZSGOVcXkpsXG1Vgm9SXU/2T5iauSat6p4vAUyZQ=

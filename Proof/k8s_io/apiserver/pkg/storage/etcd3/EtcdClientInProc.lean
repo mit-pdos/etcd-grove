@@ -108,7 +108,7 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
       isplitr
       · ipureintro
         rw [hw]
-        exact ⟨hro, linkv.txnPlain_txnOf _ _ _, txnNoZeroEnd_txnOf _ _ _⟩
+        exact ⟨hro, linkv.txnPlain_txnOf _ _ _⟩
       rw [hw]
       iexact H
   ihave Hau' := (BigAndL.bigAndL_mono hm) $$ Hau
@@ -148,7 +148,7 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     simp only [hro, Bool.false_eq_true, ↓reduceIte]
     icases Hr with ⟨%tw, %hmd, %rq', %t', %y, %y', %l, %skip, %Hp, -, -, -, -, ⟨%ltq, -, HQ⟩⟩
     obtain ⟨Htw, -, -, Hz, hap, hrev, -, -, -, hlen, hb4, hok, hrel, hsk⟩ := Hp
-    have ht : t' = casTxn ev rev := Hz (irrNoZeroEnd_txnOf _ _ _ tw Htw)
+    have ht : t' = casTxn ev rev := Hz
     subst ht hsk
     have hr : ((kvStateOf y.log ltq).rev + 1 : Nat) = y.log.length := client.kvStateOf_rev_succ _ hlen
     have hs : (kvStateOf y.log ltq).kvs = mvcc.stateAfter y.log := kvStateOf_kvs _

@@ -45,7 +45,7 @@ def authShare (eps ns : List GoString) : IProp GF :=
   iprop(∃ (Γ : DistView) (γR : ServerRaftNames) (σ₀ : KVState),
     ⌜Γ.auth = true ∧ γR.raft.log = Γ.kv.rlog ∧ (∀ a b : w64, Γ.au a = Γ.au b → a = b) ∧
       (∀ cs ∈ σ₀.changes, cs = [])⌝ ∗
-    ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ∗ kvInvOn γR Γ.kv srvAuthSt0 ∗ srvReqLogLb γR [] ∗
+    ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ∗ kvInvOn γR Γ.kv ∗ srvReqLogLb γR [] ∗
     etcdKV Γ.kv σ₀ ∗ authHistView Γ.kv [srvAuthSt0] ∗ principalsShare (Gg := Gg) Γ γR eps ns)
 
 /-- **The authLease workload's orchestrator share** (`wlShare`'s kind-6 arm, given by `dist/StartAuth.lean`'s
@@ -57,7 +57,7 @@ def authLeaseShare (eps : List GoString) : IProp GF :=
   iprop(∃ (Γ : DistView) (γR : ServerRaftNames) (σ₀ : KVState),
     ⌜Γ.auth = true ∧ Γ.kv.lm = .revocable ∧ γR.raft.log = Γ.kv.rlog ∧ (∀ a b : w64, Γ.au a = Γ.au b → a = b) ∧
       (∀ a b : w64, Γ.ls a = Γ.ls b → a = b) ∧ mvcc.findKey go!"a/x" σ₀.kvs = none⌝ ∗
-    ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ∗ kvInvOn γR Γ.kv srvAuthSt0 ∗ srvReqLogLb γR [] ∗
+    ([∗list] a ∈ eps, leaseMember (Gg := Gg) Γ a) ∗ kvInvOn γR Γ.kv ∗ srvReqLogLb γR [] ∗
     etcdKV Γ.kv σ₀ ∗ authHistView Γ.kv [srvAuthSt0])
 
 /-- **A principal machine's share** (see the file header). -/

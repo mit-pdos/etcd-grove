@@ -53,7 +53,7 @@ of a type the network carries, or a (forwarded) proposal; without reads, a heart
 response with no context; its entries the harness's. (A read request passed on to the leader keeps
 its source's `From`.) -/
 def ReadyMsgShape (md : RnMode) (id : w64) (q : Msg) : Prop :=
-  (q.ty ≠ .readIndex → q.src = id) ∧ (NetTy md q.ty ∨ q.ty = .propose) ∧
+  (q.ty ≠ .readIndex → q.ty ≠ .propose → q.src = id) ∧ (NetTy md q.ty ∨ q.ty = .propose) ∧
   (md.reads = false → (q.ty = .heartbeat ∨ q.ty = .heartbeatResp) → q.ctx = []) ∧
   EntsHarness q.entries
 

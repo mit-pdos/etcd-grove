@@ -117,8 +117,8 @@ def akCallEnvD [NetProtoGS] (cl api : Loc) (a : GoString) (V : WEnv GF) (Γ : Di
     (cfg : go_etcd_io.etcd.client.v3.Config) (γR : ServerRaftNames) (who : GoString) (γz : GName)
     (hs : List auth.AuthState) (Lset : List EntryModel) (r : Nat) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ etcd_dist.authd.userClientAt cl api [a] V Γ cfg ∗
-    kvInvOn γR Γ.kv srvAuthSt0 ∗ akHistInv Γ.kv ∗ authHistFrozen Γ.kv γz hs ∗ srvReqLogLb γR Lset ∗
-    ⌜admStates Γ.kv srvAuthSt0 Lset = hs ∧ srvAuthAtLog Γ.kv srvAuthSt0 Lset = setupSt r ∧
+    kvInvOn γR Γ.kv ∗ akHistInv Γ.kv ∗ authHistFrozen Γ.kv γz hs ∗ srvReqLogLb γR Lset ∗
+    ⌜admStates Γ.kv Lset = hs ∧ kvAuth Γ.kv Lset = setupSt r ∧
       γR.raft.log = Γ.kv.rlog ∧ Γ.auth = true ∧ (∀ x y : w64, Γ.au x = Γ.au y → x = y) ∧
       akPrin who (principalOf cfg)⌝)
 
@@ -151,10 +151,10 @@ theorem akCallEnvD_of [NetProtoGS] (cl api : Loc) (a : GoString) (addrs : List G
 of the range to a user of `who`'s. -/
 theorem readCheckedD_granted [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (who : GoString) (P : Option GoString) (Lset : List EntryModel) (γz : GName) (hs : List auth.AuthState)
-    (r : Nat) (o : OpFull) (hadm : admStates Γ.kv srvAuthSt0 Lset = hs)
-    (hst : srvAuthAtLog Γ.kv srvAuthSt0 Lset = setupSt r) (hPw : ∀ u, userOk P u → akUser who u)
+    (r : Nat) (o : OpFull) (hadm : admStates Γ.kv Lset = hs)
+    (hst : kvAuth Γ.kv Lset = setupSt r) (hPw : ∀ u, userOk P u → akUser who u)
     (E : CoPset) (hE1 : ↑kvN ⊆ E) (hE2 : ↑authHistN ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γR Γ.kv srvAuthSt0 -∗ authHistFrozen Γ.kv γz hs -∗
+    ⊢ kvInvOn (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗
       readCheckedD eps Γ γR P Lset o ={E}=∗
       ⌜∃ (r' : Nat) (user : GoString) (rv : Nat) (e : GoString), akUser who user ∧
         apply.authEndOf o.base.rangeEnd e ∧ auth.granted (setupSt r') ⟨user, rv⟩ o.key e .read⌝ := by
@@ -162,7 +162,7 @@ theorem readCheckedD_granted [NetProtoGS] (eps : List GoString) (Γ : DistView) 
   iunfold readCheckedD at Hc
   icases Hc with ⟨%mid, %info, %m, %L, -, %Hp, #HL, -, -⟩
   obtain ⟨-, user, e, rv, hu, hpre, he, hperm⟩ := Hp
-  imod authHistLb_of_reqLogLb γR Γ.kv srvAuthSt0 L E hE1 $$ Hinv HL with #Hlb
+  imod authHistLb_of_reqLogLb γR Γ.kv L E hE1 $$ Hinv HL with #Hlb
   imod authHistFrozen_prefix Γ.kv γz hs _ E hE2 $$ Hfz Hlb with %hp
   imodintro
   ipureintro
@@ -274,15 +274,9 @@ theorem work_deleteD (wp_Delete : KV_DeleteOn_dist.spec (GF := GF) (hG := hG)) [
     iframe #
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl, ?_, ?_, ?_⟩
+      refine ⟨?_, rfl, ?_⟩
       · simp [op_simps, opDeletePanics, opGetPanics, OpFull.deletePanics]
       · simp [op_simps, deleteWireOf, txn.deleteOpOf]
-      · rw [deleteWire_nil]; exact ⟨hk, Or.inl rfl⟩
-      · rw [deleteWire_nil]
-        intro x hx
-        simp [reqPerms, irrDeleteRange, apply.dispatchKind, apply.irrEmpty, txn.deleteOpOf] at hx
-        subst hx
-        exact ⟨hk, Or.inl rfl⟩
     isplitl []
     · rw [deleteWire_nil]
       iexact Hw
@@ -379,7 +373,6 @@ theorem work_commitD (wp_Commit : Txn_CommitOn_dist.spec (GF := GF) (hG := hG)) 
     (hsz : txnSizeOk (txnWireOf b.model))
     (hro : txn.txnReadonly (txnWireOf b.model) = false)
     (hpl : txn.txnPlain (txnWireOf b.model) ∧ txnNoZeroEnd (txnWireOf b.model))
-    (hsh : ∀ tw : txn.TxnModelW, tw.toModel = txnWireOf b.model → kvShapeAll (irrTxn tw))
     (hop : akOpGranted who (.txn (txnWireOf b.model)) → opHistOk (.txn (txnWireOf b.model))) :
     {{ levelTok 0 ∗ akCallEnvD cl api a V Γ cfg γR who γz hs Lset r ∗ txnObjAt tp [a] ci cd b ∗
           metadata.outMD ci (akOut who) ∗ txnKvIs tp api }}
@@ -409,7 +402,7 @@ theorem work_commitD (wp_Commit : Txn_CommitOn_dist.spec (GF := GF) (hG := hG)) 
     isplitl []
     · iright
       ipureintro
-      exact ⟨hro, Or.inl hpl.1, hpl.2, txnNestOk_of_plain _ (txnWireOf_plain _ hp0) hin, hsh⟩
+      exact ⟨hro, Or.inl hpl.1, hpl.2, txnNestOk_of_plain _ (txnWireOf_plain _ hp0) hin⟩
     ipureintro; exact hsz
   iapply HΦ
   iframe Hlt
@@ -521,8 +514,7 @@ theorem then_commit_nested_refusedD (wp_Then : EtcdGrove.txn.Then.spec (GF := GF
     · ipureintro; exact hin
     isplitl []
     · iright
-      ipureintro; exact ⟨hro, Or.inl hupd.1, hupd.2.1, hupd.2.2,
-        fun tw h => t4M_shape _ _ (keyOfK_ne_nil _ _ _ (by decide)) tw (h.trans hw)⟩
+      ipureintro; exact ⟨hro, Or.inl hupd.1, hupd.2.1, hupd.2.2⟩
     ipureintro; exact hsz
   icases Hout with (⟨%Herr, %m, %σ, #Hm, HQ, %Hs', -⟩ | %Herr)
   · isimp only [hro, Bool.false_eq_true, ↓reduceIte] at HQ

@@ -47,6 +47,13 @@ public import Dsverify.Proof.gryff.examples.gryffnet.cmd.server1.Boot
 public import Dsverify.Proof.gryff.examples.gryffnet.cmd.server2.Boot
 public import Dsverify.Proof.gryff.examples.gryffnet.cmd.server3.Boot
 public import Dsverify.Proof.gryff.examples.gryffnet.cmd.server4.Boot
+public import Dsverify.Proof.gryff.examples.gryffnet.cmd.client0.InitLinked
+public import Dsverify.Proof.gryff.examples.gryffnet.cmd.client1.InitLinked
+public import Dsverify.Proof.gryff.examples.gryffnet.cmd.client2.InitLinked
+public import Dsverify.Proof.gryff.examples.gryffnet.cmd.client3.InitLinked
+public import Dsverify.Proof.gryff.examples.gryffnet.cmd.client4.InitLinked
+public import Dsverify.Proof.gryff.examples.gryffnet.cmd.client5.InitLinked
+public import Dsverify.Proof.gryff.examples.gryffnet.cmd.orch.InitLinked
 
 @[expose] public section
 
@@ -66,7 +73,7 @@ namespace gryff.examples.gryffnet
 open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote Perennial.gryff
 open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)
 
-attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet
+attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet netExts_hasReflect
   GooseGlobalGS.gooseInvGS
 
 section boot

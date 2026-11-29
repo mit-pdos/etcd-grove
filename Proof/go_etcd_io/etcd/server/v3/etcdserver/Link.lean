@@ -2570,19 +2570,19 @@ theorem ioutil.wp_NewLimitedBufferReader :
     ioutil.NewLimitedBufferReader.spec (GF := GF) (hG := hG) :=
   ioutil.NewLimitedBufferReader.wp_proof
 
-theorem errors.wp_AsNoMatch :
+theorem errors.wp_AsNoMatch [HasExt reflectExt] :
     errors.AsNoMatch.spec (GF := GF) (hG := hG) :=
   errors.AsNoMatch.wp_proof
 
-theorem errors.wp_AsLeafTy :
+theorem errors.wp_AsLeafTy [HasExt reflectExt] :
     errors.AsLeafTy.spec (GF := GF) (hG := hG) :=
   errors.AsLeafTy.wp_proof errors.wp_AsNoMatch
 
-theorem errors.wp_AsLeaf :
+theorem errors.wp_AsLeaf [HasExt reflectExt] :
     errors.AsLeaf.spec (GF := GF) (hG := hG) :=
   errors.AsLeaf.wp_proof errors.wp_AsLeafTy
 
-theorem rafthttp.pipelineHandler.wp_ServeHTTP :
+theorem rafthttp.pipelineHandler.wp_ServeHTTP [HasExt reflectExt] :
     rafthttp.pipelineHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
   rafthttp.pipelineHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWriteHeader_ok http.Flush_ok http.bodyRead_ok http.ReadAll_ok rafthttp.wp_checkClusterCompatibilityFromHeader ioutil.wp_NewLimitedBufferReader proto.wp_UnmarshalPb errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.wp_String zap.wp_Error types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues raftpb.Message.wp_GetFrom rafthttp_writerToResponse_asTarget
 
@@ -2658,7 +2658,7 @@ theorem snap.Snapshotter.wp_SaveDBFrom :
     snap.Snapshotter.SaveDBFrom.spec (GF := GF) (hG := hG) :=
   snap.Snapshotter.SaveDBFrom.wp_proof
 
-theorem rafthttp.snapshotHandler.wp_ServeHTTP :
+theorem rafthttp.snapshotHandler.wp_ServeHTTP [HasExt reflectExt] :
     rafthttp.snapshotHandler.ServeHTTP.spec (GF := GF) (hG := hG) :=
   rafthttp.snapshotHandler.ServeHTTP.wp_proof http.RespHeader_ok http.HeaderSet_ok http.Error_ok http.respWriteHeader_ok http.bodyStreamRead_ok http.ReadFull_stream_ok rafthttp.wp_checkClusterCompatibilityFromHeader rafthttp.messageDecoder.wp_decodeLimit snap.Snapshotter.wp_SaveDBFrom proto.wp_SizeMessage fmt.wp_SprintfArgs errors.wp_AsLeaf context.wp_TODO zap.Logger.wp_Warn zap.Logger.wp_Info zap.wp_String zap.wp_Error zap.wp_Uint64 zap.wp_Int' zap.wp_Int64 types.ID.wp_String types.ID.wp_String_ptr prometheus.CounterVec.wp_WithLabelValues prometheus.GaugeVec.wp_WithLabelValues prometheus.HistogramVec.wp_WithLabelValues go_humanize.wp_Bytes raftpb.Message.wp_GetFrom raftpb.Message.wp_GetType raftpb.SnapshotMetadata.wp_GetIndex _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_Since time.Duration.wp_String_ptr time.Duration.wp_Seconds rafthttp_writerToResponse_asTarget
 
@@ -2746,11 +2746,11 @@ theorem rafthttp.wp_startRemote :
     rafthttp.startRemote.spec (GF := GF) (hG := hG) :=
   rafthttp.startRemote.wp_proof rafthttp.wp_newPeerStatus rafthttp.wp_newURLPicker rafthttp.pipeline.wp_start
 
-theorem rafthttp.Transport.wp_Handler :
+theorem rafthttp.Transport.wp_Handler [HasExt reflectExt] :
     rafthttp.Transport.Handler.spec (GF := GF) (hG := hG) :=
   rafthttp.Transport.Handler.wp_proof rafthttp.wp_newPipelineHandler rafthttp.wp_newStreamHandler rafthttp.wp_newSnapshotHandler probing.wp_NewHandler rafthttp.Transport.wp_Get rafthttp.pipelineHandler.wp_ServeHTTP rafthttp.streamHandler.wp_ServeHTTP rafthttp.snapshotHandler.wp_ServeHTTP rafthttp.wp_addRemoteFromRequest types.wp_NewURLs rafthttp.wp_startRemote types.ID.wp_String_ptr zap.Logger.wp_Info zap.wp_String zap.wp_Strings
 
-theorem EtcdServer.wp_RaftHandler :
+theorem EtcdServer.wp_RaftHandler [HasExt reflectExt] :
     EtcdServer.RaftHandler.spec (GF := GF) (hG := hG) :=
   EtcdServer.RaftHandler.wp_proof rafthttp.Transport.wp_Handler
 
@@ -2758,7 +2758,7 @@ theorem EtcdServer.wp_doSerialize :
     EtcdServer.doSerialize.spec (GF := GF) (hG := hG) :=
   EtcdServer.doSerialize.wp_proof traceutil.wp_Get EtcdServer.wp_AuthInfoFromCtx traceutil.Trace.wp_Step
 
-theorem EtcdServer.wp_Range :
+theorem EtcdServer.wp_Range [HasExt reflectExt] :
     EtcdServer.Range.spec (GF := GF) (hG := hG) :=
   EtcdServer.Range.wp_proof traceutil.Tracer.wp_Start trace.wp_WithAttributes «attribute».wp_String «attribute».wp_Int64 «attribute».wp_Bool RangeRequest.wp_GetKey RangeRequest.wp_GetRangeEnd RangeRequest.wp_GetRevision RangeRequest.wp_GetLimit RangeRequest.wp_GetCountOnly RangeRequest.wp_GetKeysOnly EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_WarnOfExpensiveReadOnlyRangeRequest traceutil.Trace.wp_AddField traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues traceutil.Trace.wp_Step EtcdServer.wp_KV txn.wp_Range mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize RangeRequest.wp_String proto.wp_Size
 
@@ -3334,7 +3334,7 @@ theorem wp_firstOpLease :
     firstOpLease.spec (GF := GF) (hG := hG) :=
   firstOpLease.wp_proof RequestOp.wp_GetRequest PutRequest.wp_GetLease
 
-theorem EtcdServer.wp_Txn :
+theorem EtcdServer.wp_Txn [HasExt reflectExt] :
     EtcdServer.Txn.spec (GF := GF) (hG := hG) :=
   EtcdServer.Txn.wp_proof txn.wp_IsTxnReadonly traceutil.Tracer.wp_Start trace.wp_WithAttributes TxnRequest.wp_GetCompare wp_firstCompareKey «attribute».wp_String TxnRequest.wp_GetSuccess wp_firstOpKey wp_firstOpType wp_firstOpLease «attribute».wp_Int64 «attribute».wp_Int TxnRequest.wp_GetFailure «attribute».wp_Bool EtcdServer.wp_Logger traceutil.wp_EnsureTrace txn.wp_IsTxnSerializable traceutil.Trace.wp_Step apply.wp_CheckTxnAuth txn.wp_WarnOfExpensiveReadOnlyTxnRequest traceutil.Trace.wp_LogIfLong strconv.wp_FormatBool time.Duration.wp_Seconds prometheus.HistogramVec.wp_WithLabelValues EtcdServer.wp_KV txn.wp_Txn mvcc.api.mvccApi_persistent_law_holds mvcc.api.mvccApi_mvccState_reachable_law_holds EtcdServer.wp_doSerialize context.wp_WithValue EtcdServer.wp_raftRequest proto.wp_Size apply.CheckTxnAuth.wp_lbW_linked
 

@@ -87,7 +87,7 @@ theorem barrier_release : Barrier.Release.spec (GF := GF) (hG := hG) := Barrier.
 /-- **`b.Wait()` returns `nil` only once released**: the key was absent at some revision at or
 after the one the caller knew etcd had reached
 (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/Barrier__Wait.lean`). -/
-theorem barrier_wait_release : Barrier.Wait.spec (GF := GF) (hG := hG) := Barrier.wp_Wait
+theorem barrier_wait_release [HasExt reflectExt] : Barrier.Wait.spec (GF := GF) (hG := hG) := Barrier.wp_Wait
 
 /-- `NewQueue(client, keyPrefix)` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/NewQueue.lean`). -/
 theorem queue_NewQueue : NewQueue.spec (GF := GF) (hG := hG) := wp_NewQueue
@@ -96,7 +96,7 @@ theorem queue_NewQueue : NewQueue.spec (GF := GF) (hG := hG) := wp_NewQueue
 theorem queue_Enqueue : Queue.Enqueue.spec (GF := GF) (hG := hG) := Queue.wp_Enqueue
 
 /-- `q.Dequeue()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/Queue__Dequeue.lean`). -/
-theorem queue_Dequeue : Queue.Dequeue.spec (GF := GF) (hG := hG) := Queue.wp_Dequeue
+theorem queue_Dequeue [HasExt reflectExt] : Queue.Dequeue.spec (GF := GF) (hG := hG) := Queue.wp_Dequeue
 
 /-- `NewPriorityQueue(client, key)`
 (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/NewPriorityQueue.lean`). -/
@@ -109,7 +109,7 @@ theorem pqueue_Enqueue : PriorityQueue.Enqueue.spec (GF := GF) (hG := hG) :=
   PriorityQueue.wp_Enqueue
 
 /-- `q.Dequeue()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/PriorityQueue__Dequeue.lean`). -/
-theorem pqueue_Dequeue : PriorityQueue.Dequeue.spec (GF := GF) (hG := hG) :=
+theorem pqueue_Dequeue [HasExt reflectExt] : PriorityQueue.Dequeue.spec (GF := GF) (hG := hG) :=
   PriorityQueue.wp_Dequeue
 
 /-- **Dequeued at most once.** Two dequeues from the queue on `kp` (what `Queue.Dequeue` returns
@@ -275,10 +275,10 @@ variable [package_sem : go_etcd_io.etcd.client.v3.experimental.recipes.Assumptio
 theorem rwmutex_NewRWMutex : NewRWMutex.spec (GF := GF) (hG := hG) := wp_NewRWMutex
 
 /-- `rwm.RLock()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/RWMutex__RLock.lean`). -/
-theorem rwmutex_RLock : RWMutex.RLock.spec (GF := GF) (hG := hG) := RWMutex.wp_RLock
+theorem rwmutex_RLock [HasExt reflectExt] : RWMutex.RLock.spec (GF := GF) (hG := hG) := RWMutex.wp_RLock
 
 /-- `rwm.Lock()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/RWMutex__Lock.lean`). -/
-theorem rwmutex_Lock : RWMutex.Lock.spec (GF := GF) (hG := hG) := RWMutex.wp_Lock
+theorem rwmutex_Lock [HasExt reflectExt] : RWMutex.Lock.spec (GF := GF) (hG := hG) := RWMutex.wp_Lock
 
 /-- `rwm.RUnlock()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/RWMutex__RUnlock.lean`). -/
 theorem rwmutex_RUnlock : RWMutex.RUnlock.spec (GF := GF) (hG := hG) := RWMutex.wp_RUnlock
@@ -328,11 +328,11 @@ theorem double_barrier_NewDoubleBarrier : NewDoubleBarrier.spec (GF := GF) (hG :
   wp_NewDoubleBarrier
 
 /-- `b.Enter()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/DoubleBarrier__Enter.lean`). -/
-theorem double_barrier_Enter : DoubleBarrier.Enter.spec (GF := GF) (hG := hG) :=
+theorem double_barrier_Enter [HasExt reflectExt] : DoubleBarrier.Enter.spec (GF := GF) (hG := hG) :=
   DoubleBarrier.wp_Enter
 
 /-- `b.Leave()` (`Spec/go_etcd_io/etcd/client/v3/experimental/recipes/DoubleBarrier__Leave.lean`). -/
-theorem double_barrier_Leave : DoubleBarrier.Leave.spec (GF := GF) (hG := hG) :=
+theorem double_barrier_Leave [HasExt reflectExt] : DoubleBarrier.Leave.spec (GF := GF) (hG := hG) :=
   DoubleBarrier.wp_Leave
 
 /-- **What a successful `Enter` saw** (no premise): `nil` means a fresh key under `key/waiters/`,
@@ -599,7 +599,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- A client of etcd's KV meets the recipes' `KV` contracts at the clients' model over the KV
 state (`isRecipesKV_of_km`). -/
-theorem recipes_kv_of_km (api : Loc) (γ : client.KMNames) [client.KMWritable γ] (pfx : GoString) (hpfx : pfx ≠ [])
+theorem recipes_kv_of_km [HasExt reflectExt] (api : Loc) (γ : client.KMNames) [client.KMWritable γ] (pfx : GoString) (hpfx : pfx ≠ [])
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
         client.isKv api γ.kv false ∗ client.kmInv γ ∗ sortNamesOk ∗
@@ -609,7 +609,7 @@ theorem recipes_kv_of_km (api : Loc) (γ : client.KMNames) [client.KMWritable γ
 
 /-- A client over a client of etcd's KV meets the recipes' client contract at the adapter's model
 (`isEtcdRecipesClient_of_km`; its watcher contract a premise). -/
-theorem recipes_client_of_km (cl : Loc) (w : GoInterfaceOk) (api : Loc) (γ : client.KMNames) [client.KMWritable γ]
+theorem recipes_client_of_km [HasExt reflectExt] (cl : Loc) (w : GoInterfaceOk) (api : Loc) (γ : client.KMNames) [client.KMWritable γ]
     (pfx : GoString) (hpfx : pfx ≠ [])
     (hAs : errors.AsTarget go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗

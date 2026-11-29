@@ -156,11 +156,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.kubernetes.Assumptions]
 
-theorem Client.wp_Get :
+theorem Client.wp_Get [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.Get.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.Get.wp_proof v3.wp_WithRev v3.wp_WithLimit client.client_range_any_law_holds
 
-theorem Client.wp_List :
+theorem Client.wp_List [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.List.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.List.wp_proof v3.wp_WithRev v3.wp_WithLimit v3.wp_WithRange v3.wp_GetPrefixRangeEnd client.client_range_any_law_holds
 
@@ -168,15 +168,15 @@ theorem wp_kvFromTxnResponse :
     EtcdGrove.kubernetes.kvFromTxnResponse.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.kvFromTxnResponse.wp_proof ResponseOp.wp_GetResponseRange
 
-theorem Client.wp_OptimisticDelete :
+theorem Client.wp_OptimisticDelete [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.OptimisticDelete.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.OptimisticDelete.wp_proof v3.wp_OpDelete v3.wp_OpGet v3.wp_ModRevision v3.wp_Compare wp_kvFromTxnResponse client.v3.kv.wp_Txn client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else etcd_txnlin.txn_Commit_st_law_holds
 
-theorem Client.wp_OptimisticPut :
+theorem Client.wp_OptimisticPut [HasExt reflectExt] :
     EtcdGrove.kubernetes.Client.OptimisticPut.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.Client.OptimisticPut.wp_proof v3.wp_WithLease v3.wp_OpPut v3.wp_OpGet v3.wp_ModRevision v3.wp_Compare wp_kvFromTxnResponse client.v3.kv.wp_Txn client.v3.txn.wp_If client.v3.txn.wp_Then client.v3.txn.wp_Else etcd_txnlin.txn_Commit_st_law_holds
 
-theorem wp_New [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
+theorem wp_New [HasExt reflectExt] [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] :
     EtcdGrove.kubernetes.New.spec (GF := GF) (hG := hG) :=
   EtcdGrove.kubernetes.New.wp_proof client.v3.clientv3.wp_New
 

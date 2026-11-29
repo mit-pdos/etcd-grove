@@ -630,7 +630,7 @@ theorem NewServer.wp_proofRG
       (crevOf ρ.rd.kv A) u)
     $$ [Hnew Hlate HγbW]
     with ⟨%γp, #HWBp, #HWA0, HWreg, #Hstock, HstoF, #HB, #HSC, Hhook, Hrbo, HbkP, HrdA, Hopen, HrtA,
-      Hwb⟩
+      Hwb, HrtX⟩
   · iframe Hmvi'
     isplitl [Hnew]
     · iExactEq Hnew; rfl
@@ -759,7 +759,11 @@ theorem NewServer.wp_proofRG
     -- the pool's shares and the stock's (R8, 2026-11-07: the storage's, which no store took,
     -- `mvccStorageFor_rest.law`; the apply thread's read token's; the write budget's, no one
     -- registered, `srvWTPool_reclaim`)
-    iunfold backend.bkRPool at HbkP
+    -- (2026-11-29, the meta-read fix) with the meta reader's share, its slot not yet paid
+    iunfold apply.bkRT at HrtX
+    icases HrtX with ⟨-, HoX⟩
+    ihave HbkP := backend.bkRPool_shares _ _ _ $$ [HbkP HoX]
+    · iframe HbkP HoX
     icases HbkP with ⟨-, HoPs⟩
     imod hSR _ _ _ _ _ $$ HstoF with Hst
     ihave Hst : iprop([∗list] _x ∈ List.replicate (backend.rdStockN - 2) (),
@@ -850,8 +854,7 @@ theorem NewServer.wp_proofRG
     rw [restartNames_kvModel HrN, restartNames_crevOf HrN]; exact Hist.1
   imod kvInv_keysA ρ.rd A $$ HkvI Hsrl HAr with %hkA
   have h0A : ([[], []] : mvcc.Log) <+: kvModel ρ.rd.kv A := by
-    have := srvApi.kvModelM_prefix false ρ.rd.kv [] A (List.nil_prefix)
-    rw [kvModelM_false, kvModelM_false] at this
+    have := kvModel_prefix ρ.rd.kv [] A (List.nil_prefix)
     rwa [show kvModel ρ.rd.kv [] = ρ.rd.kv.log0 from rfl, Hlog0] at this
   have hNew := fun c r0 => h26 cfg.Logger' (lease.lessorIface lp) c
     (mvcc.api.etcdStorage ({ d with cm := true } : mvcc.KBReal)) (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P))
@@ -1288,7 +1291,11 @@ theorem NewServer.wp_proofRG
     imod HAb $$ %(auth.bump auth.bootState) HRDa HAres with HAo
     ihave Hhalf := authOpenM_join M d $$ [Hopen HAo]
     · iframe Hopen HAo
-    iunfold backend.bkRPool at HbkP
+    -- (2026-11-29, the meta-read fix) with the meta reader's share, its slot not yet paid
+    iunfold apply.bkRT at HrtX
+    icases HrtX with ⟨-, HoX⟩
+    ihave HbkP := backend.bkRPool_shares _ _ _ $$ [HbkP HoX]
+    · iframe HbkP HoX
     icases HbkP with ⟨-, HoPs⟩
     ihave Hcen := stop_census_open hCR γm ({ d with cm := true } : mvcc.KBReal) 1
       (batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P)) $$ [HoA HoW Hhalf HoPs]
@@ -2147,7 +2154,7 @@ theorem NewServer.wp_proofRG
     iexists ({ d with cm := true } : mvcc.KBReal), bk.beHooks', lgh0, d.gx
     iframe Hbh0 HhkAt beHooks
     isplitr
-    · ipureintro; exact ⟨rfl, Hci0, HhP, rfl⟩
+    · ipureintro; exact ⟨rfl, Hci0, HhP, rfl, HγB.1, HγB.2⟩
     iExactEq HB; rfl
   -- (auth-schema-fix S1 option A) the right to fire the readiness, at the mode's auth names
   ihave Htpp' : srvTpPend s M $$ [Htpp]
@@ -2333,9 +2340,14 @@ theorem NewServer.wp_proofRG
         rw [hci, Hm0.2.1]
         word
       · exact Hiz
-    isplitl [Hown]
+    isplitl [Hown HmetaB HrtX]
     · unfold applyBackend
-      iframe Hown Hmeta
+      iframe Hown
+      -- (2026-11-29, the meta-read fix) the meta reads at the slot `boot_storage` gave
+      iapply HmetaB
+      iunfold apply.bkRT at HrtX
+      iunfold metaSlot
+      iExactEq HrtX; rfl
     isplitl [Hbmr]
     · unfold srvBemuReaderAt; iexact Hbmr
     isplitl [beA HγbA HbkP HrtA]

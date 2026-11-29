@@ -6,8 +6,10 @@ the stop channel (a broadcast) drops it.
 -/
 module
 
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__deliver
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessPersist
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__deliver
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 
 @[expose] public section
 
@@ -28,13 +30,14 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-theorem Cluster.deliver.wp_proof : Cluster.deliver.spec (GF := GF) (hG := hG) := by
+/-- **Under B2** (B1's proof over `antClusterB2`/`nodeROB2`: the bag's predicate `inputOkB2`). -/
+theorem Cluster.deliver.wp_proofB2 : Cluster.deliver.specB2 (GF := GF) (hG := hG) := by
   intro c γ n j inp
   wp_start as ⟨#Hc, #Hn, Hinp⟩
-  iunfold antCluster at Hc
+  iunfold antClusterB2 at Hc
   icases Hc with ⟨%cfg, %r, %ns, %stop, #Hcfg, %Hcok, %Hmode, #Hr, #Hrec, #Hro, #Hnodes, #Hstop, #Hbc,
     #Hnj, #Hmu, #Hinv, %Hfits, #Hpm⟩
-  iunfold nodeRO at Hn
+  iunfold nodeROB2 at Hn
   icases Hn with ⟨%ch, %d, #Hnc, #Hid, #Hname, #Hin, #Hbag, #Hd, #Hlog⟩
   ihave #Hsch := ownBroadcastChan_is_chan _ _ _ _ $$ Hbc
   wp_auto_lc 2

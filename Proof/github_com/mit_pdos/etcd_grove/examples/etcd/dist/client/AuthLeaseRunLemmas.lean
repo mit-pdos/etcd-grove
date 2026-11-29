@@ -50,9 +50,9 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 fixes the member's auth states from an index `i ≤ m` on at `setupSt r`, where `leaseCheckD_none_frozen`
 refutes an anonymous check. -/
 theorem noAuth_refutesD (Γ : DistView) (γR : ServerRaftNames) (mid : w64) (Lset : List EntryModel) (m : Nat)
-    (γz : GName) (hs : List auth.AuthState) (r : Nat) (hadm : admStates Γ.kv srvAuthSt0 Lset = hs)
-    (hst : srvAuthAtLog Γ.kv srvAuthSt0 Lset = etcd_auth.setupSt r) :
-    ⊢ kvInvOn (GF := GF) γR Γ.kv srvAuthSt0 -∗ authHistFrozen Γ.kv γz hs -∗ authFloorD Γ γR mid Lset m -∗
+    (γz : GName) (hs : List auth.AuthState) (r : Nat) (hadm : admStates Γ.kv Lset = hs)
+    (hst : kvAuth Γ.kv Lset = etcd_auth.setupSt r) :
+    ⊢ kvInvOn (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗ authFloorD Γ γR mid Lset m -∗
       □ (∀ (n : Nat) (K : go_etcd_io.etcd.server.v3.auth.AuthInfo → IProp GF), ⌜m ≤ n⌝ -∗
           leaseCheckD (Γ.au mid) none n K ={⊤}=∗ False) := by
   iintro #Hk #Hz #Hf
@@ -68,7 +68,7 @@ theorem noAuth_refutesD (Γ : DistView) (γR : ServerRaftNames) (mid : w64) (Lse
 `Lz` is a grant at `setupSt` (`akGrantedL_of_writeGrantGD`) of a request checking `Lz`, which u may not
 use (`not_akGrantedL_lease`: `z/lease` is outside u's range). -/
 theorem uPutA_neqD (γk : KVNames) (γz : GName) (hs : List auth.AuthState) (Lset : List EntryModel) (r : Nat)
-    (hadm : admStates γk srvAuthSt0 Lset = hs) (hst : srvAuthAtLog γk srvAuthSt0 Lset = etcd_auth.setupSt r)
+    (hadm : admStates γk Lset = hs) (hst : kvAuth γk Lset = etcd_auth.setupSt r)
     (Lz id : w64) (hLz : Lz ≠ W64 0) :
     authHistFrozen (GF := GF) γk γz hs ⊢
       □ (∀ σ : KVState, ⌜leaseOf zK σ.kvs = some Lz⌝ -∗
@@ -120,7 +120,7 @@ theorem fixZD (γk : KVNames) (γc : CellNames) (P : Option GoString) (L₀ : Li
 the id recorded second (`cell_fix`), the put's update recording the second attachment (`cell_putAAu`), its
 premise `Lu ≠ Lz` from `uPutA_neqD`. -/
 theorem fixAD (γk : KVNames) (γc : CellNames) (γz : GName) (hs : List auth.AuthState) (Lset : List EntryModel)
-    (r : Nat) (hadm : admStates γk srvAuthSt0 Lset = hs) (hst : srvAuthAtLog γk srvAuthSt0 Lset = etcd_auth.setupSt r)
+    (r : Nat) (hadm : admStates γk Lset = hs) (hst : kvAuth γk Lset = etcd_auth.setupSt r)
     (Lz : w64) (hLz : Lz ≠ W64 0) (ps1 : List Nat) (h1 : 1 ≤ ps1.length) :
     cellInv (GF := GF) γk γc ∗ monoListLbOwn γc.ps ps1 ∗ authHistFrozen γk γz hs ⊢
       ∀ id : w64, ⌜id ≠ W64 0⌝ -∗ (∃ σ, gsHas γc id σ) -∗ monoListAuthOwn γc.ids (1 : Qp).half [Lz]

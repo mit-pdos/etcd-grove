@@ -163,10 +163,11 @@ theorem apply_done (K : HK GF) (d : List w8) (i : HIn) (Φ : HOut → IProp GF) 
 /-- An input as the Go `In` value. -/
 abbrev inS (i : HIn) : In := In.mk i.1.1 i.1.2.1 i.1.2.2
 
-/-- The client's connections to the servers' APIs (`serverConns()`): one per server, at its address. -/
+/-- The client's connections to the servers' APIs (`serverConns(d)`): one per server of the
+deployment, at its address. -/
 def sysConns (K : HK GF) (sl : GoSlice) : IProp GF :=
-  iprop(∃ ps : List Loc, sl ↦*□ ps ∗ ⌜ps.length = 6⌝ ∗
-    [∗list] k ↦ p ∈ ps, isConn p K.W (serverAddrs.getD k go!""))
+  iprop(∃ ps : List Loc, sl ↦*□ ps ∗ ⌜ps.length = K.D.ns⌝ ∗
+    [∗list] k ↦ p ∈ ps, isConn p K.W (K.D.srvA.getD k go!""))
 
 instance sysConns_persistent (K : HK GF) (sl : GoSlice) : Persistent (sysConns K sl) := by
   unfold sysConns; infer_instance
@@ -221,9 +222,9 @@ invariant and two later credits, for the server's registration of the read, `kit
 `reply.Ok`, an output with `Φ` of it whose fields are the reply's. -/
 abbrev readCall.law : Prop :=
   ∀ (K : HK GF) (p : Loc) (k : Nat) (i : HIn) (Φ : HOut → IProp GF) (args reply : Loc) (d : w64),
-    i.1.1 = false → i.1.2.1 ≠ W64 0 → k < 6 →
+    i.1.1 = false → i.1.2.1 ≠ W64 0 → k < K.D.ns →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗
-        isConn p K.W (serverAddrs.getD k go!"") ∗ ⌜kitSS K⌝ ∗ net.rpc.codecSet hraftCodec ∗
+        isConn p K.W (K.D.srvA.getD k go!"") ∗ ⌜kitSS K⌝ ∗ net.rpc.codecSet hraftCodec ∗
         drawInv K ∗ £ 1 ∗ £ 1 ∗
         args ↦ service.ReadArgs.mk i.1.2.1 ∗ reply ↦ (zero_val service.ReadReply) ∗
         □ lin (Gg := hG.goose_globalGS) (regR K.g.st) i Φ }}

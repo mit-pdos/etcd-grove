@@ -190,21 +190,21 @@ theorem chainStep_quota_not_auth (rq : apply.IRRModel) (log : mvcc.Log) (o : app
 
 /-- **The auth layer's verdict is the model's** (`authTie`, for the waiter): a request of a kind the
 auth layer checks (`authKVKind`: a KV request or a revocation), dispatched to an outcome decided at the
-latest state `st` of `hs` (`kvOutL`, `apply.Apply.kvSpecL`'s post), on its own permissions
-(`noZeroEnds`): the auth layer's rejection exactly when `st` does not grant it at the log's lease items
+latest state `st` of `hs` (`kvOutL`, `apply.Apply.kvSpecL`'s post), on its own permissions: the
+auth layer's rejection exactly when `st` does not grant it at the log's lease items
 (`kvGrantedL`; auth-lease S3a2 §4a (b): no `plainCover`); (auth-lease S3b) and the outcome lease-exact
 at the model's table `lt`, or the request without a lease part (`hex`: the KV arm's `kvOn_after_kv`
 premise, a revocation's by `leaseExactL`'s `True`). -/
 theorem authTie_of_kvOutL (γa : auth.AuthNames) (hs : List auth.AuthState) (st : auth.AuthState)
     (hl : hs.getLast? = some st) (rq : apply.IRRModel) (log : mvcc.Log) (lt : LeaseTable)
-    (out : apply.ApplyOut) (hz : noZeroEnds rq)
+    (out : apply.ApplyOut)
     (h : ∀ o b, out = .dispatched o b →
       apply.kvOutL (.on γa) hs (auth.authInfoM (apply.principalOf rq)) (.quota .backend) rq log o)
     (hex : ∀ o b, out = .dispatched o b → plainCover rq ∨ apply.leaseExactL lt.ids rq log o) :
     authTie st log lt rq out := by
   intro _ o skip hout
   refine ⟨?_, hex o skip hout⟩
-  rcases kvGrantedL_of_kvOutL γa hs st hl _ rq log o hz (h o skip hout) with ⟨rfl, hr⟩ | ⟨hc, hg⟩
+  rcases kvGrantedL_of_kvOutL γa hs st hl _ rq log o (h o skip hout) with ⟨rfl, hr⟩ | ⟨hc, hg⟩
   · exact ⟨fun _ => hr, fun _ => rfl⟩
   · exact ⟨fun hr => absurd hr (chainStep_quota_not_auth rq log o hc), fun hn => absurd hg hn⟩
 
@@ -418,13 +418,13 @@ the start's), and the applied log the mode-`on` model of the committed raft log 
 theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel)
     (x' : apply.ApplyKV) (st' : auth.AuthState) (lt' : LeaseTable) (i : w64)
     (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length + 1) (hc : x'.chain = γr.kv.ch0) :
-    kvAppliedLOn (GF := GF) γr.raft γr.kv srvAuthSt0 (A ++ [m]) (st', x'.log, lt') ⊢
-      kvAppliedOn γr.raft γr.kv srvAuthSt0 (A ++ [m]) x' st' (kvLeasesOn γr.kv srvAuthSt0 (A ++ [m])) ∗ kvLogAtM true γr i x'.log := by
+    kvAppliedLOn (GF := GF) γr.raft γr.kv (A ++ [m]) (st', x'.log, lt') ⊢
+      kvAppliedOn γr.raft γr.kv (A ++ [m]) x' st' (kvLeases γr.kv (A ++ [m])) ∗ kvLogAtM true γr i x'.log := by
   iintro H
   ihave ⟨#HB, %Hl⟩ : iprop(srvRLogLb γr.raft (A ++ [m]) ∗
       ⌜(st', x'.log, lt') = kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) (A ++ [m])⌝) $$ [H]
   · iunfold kvAppliedLOn at H; icases H with ⟨#HB, -, -, %Hl⟩; iframe HB; ipureintro; exact Hl
-  have hlt : kvLeasesOn γr.kv srvAuthSt0 (A ++ [m]) = lt' := by unfold kvLeasesOn; rw [← Hl]
+  have hlt : kvLeases γr.kv (A ++ [m]) = lt' := by unfold kvLeases kvFold; rw [← Hl]
   rw [hlt]
   isplitl [H]
   · iunfold kvAppliedOn
@@ -438,8 +438,7 @@ theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel
   · simp only [List.length_append, List.length_singleton]
     push_cast
     omega
-  · rw [kvModelM_true]
-    unfold kvModelOn
+  · unfold kvModel kvFold
     rw [← Hl]
 
 /-- **The certificates `apply.Apply` asks of a request that writes nothing** (a cluster request,
@@ -447,10 +446,10 @@ theorem kvApplied_nextOn (γr : ReadNames) (A : List EntryModel) (m : EntryModel
 2026-11-06: `kvNxOn`, which `srvKVInvsOn` ties `E.Nx` to; until then `kvCert` and mvcc's
 `certOk`). -/
 theorem kv_certPre_keep (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVNames)
-    (st₀ : auth.AuthState) (hNx : E.Nx = kvNxOn γ γk st₀)
+    (hNx : E.Nx = kvNxOn γ γk)
     (c : apply.Chain) (rq : apply.IRRModel) (log : mvcc.Log) (hp : plainCover rq)
     (hw : ¬ writeKind (apply.dispatchKind rq)) :
-    kvNxOn (GF := GF) γ γk st₀ log ⊢ apply.certPre E c rq log := by
+    kvNxOn (GF := GF) γ γk log ⊢ apply.certPre E c rq log := by
   iintro #Hc
   unfold apply.certPre
   imodintro
@@ -463,10 +462,10 @@ theorem kv_certPre_keep (E : apply.AEnv GF) (γ : ServerRaftNames) (γk : KVName
   iexact Hc
 
 /-- `kvAppliedLOn`'s certificate and model equation. -/
-theorem kvAppliedLOn_cert (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem kvAppliedLOn_cert (γ : ServerRaftNames) (γk : KVNames)
     (A : List EntryModel) (s : OnState) :
-    kvAppliedLOn (GF := GF) γ γk st₀ A s ⊢ kvAppliedLOn γ γk st₀ A s ∗ kvCert γk s.2.1 ∗
-      ⌜s = kvRaftOfOn γk.c0 γk.ch0 (st₀, γk.log0, []) A⌝ := by
+    kvAppliedLOn (GF := GF) γ γk A s ⊢ kvAppliedLOn γ γk A s ∗ kvCert γk s.2.1 ∗
+      ⌜s = kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A⌝ := by
   iintro H
   iunfold kvAppliedLOn at H
   icases H with ⟨#HB, Hhi, #Hc, %Hl⟩
@@ -621,8 +620,8 @@ the log through `i` published (`appliedPubM true`, what `setAppliedIndex.spec` t
 theorem srvApplyKVOn_appliedPub (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : apply.ApplyKV)
     (sa : auth.AuthState) (γa : auth.AuthNames) (hM : E.authMode = .on γa) (γr : ReadNames)
     (A : List EntryModel) (i : w64) (hi : uint.Z i = uint.Z γr.raft.ai0 + A.length) :
-    srvApplyKVOn (GF := GF) s E γw x sa ⊢ kvAppliedOn γr.raft γr.kv srvAuthSt0 A x sa (kvLeasesOn γr.kv srvAuthSt0 A) ={⊤}=∗
-      srvApplyKVOn s E γw x sa ∗ kvAppliedOn γr.raft γr.kv srvAuthSt0 A x sa (kvLeasesOn γr.kv srvAuthSt0 A) ∗
+    srvApplyKVOn (GF := GF) s E γw x sa ⊢ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ={⊤}=∗
+      srvApplyKVOn s E γw x sa ∗ kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗
       appliedPubM true E γr i := by
   iintro HKV Hka
   iunfold srvApplyKVOn at HKV
@@ -630,7 +629,7 @@ theorem srvApplyKVOn_appliedPub (s : Loc) (E : apply.AEnv GF) (γw : GName) (x :
   imod srvAuthApplyResB_publish s ua E γa sa hM $$ Hb HAR with ⟨HAR, #Hpa⟩
   iunfold kvAppliedOn at Hka
   icases Hka with ⟨Hka, %Hch⟩
-  ihave ⟨Hka, -, %Hst⟩ := kvAppliedLOn_cert _ _ _ _ _ $$ Hka
+  ihave ⟨Hka, -, %Hst⟩ := kvAppliedLOn_cert _ _ _ _ $$ Hka
   iunfold kvAppliedLOn at Hka
   icases Hka with ⟨#HA, Hhi, #Hkc, %Hst'⟩
   imodintro
@@ -739,9 +738,9 @@ theorem srvApplyKVOn_authOn (s : Loc) (E : apply.AEnv GF) (γw : GName) (x : app
 /-- **The apply thread's writer facts, with auth on** (`srvApplyKV_writer`'s, at `srvKVInvsOn`). -/
 theorem srvApplyKVOn_writer [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
-    (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (st₀ : auth.AuthState) (γw : GName)
+    (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvKVInvsOn E γr st₀ ⊢ srvApplyKVOn s E γw x st ={⊤}=∗ srvApplyKVOn s E γw x st ∗
+    srvKVInvsOn E γr ⊢ srvApplyKVOn s E γw x st ={⊤}=∗ srvApplyKVOn s E γw x st ∗
       srvApi.kvLogLb E.γs x.log ∗ E.Nx x.log ∗ ⧖ (mvcc.logCh x.log) ∗
       ⌜∃ c, MvccReachable (srvApi.stAt x.log c) ∧ x.log.length + 3 ≤ 2 ^ 63⌝ := by
   iintro #Hk H
@@ -770,9 +769,9 @@ theorem srvApplyKVOn_writer [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.As
 /-- **The apply thread's compaction revision, with auth on, is `-1`** (R6, 2026-11-07): its
 compaction right's quarter (`cmpOwn`'s `crOwn`) agrees with the store invariant's, whose permit
 `kvCpOk` is `-1` in a cluster that never compacts, `srvKVInvsOn`'s `γr.kv.cmp = false`. -/
-theorem srvApplyKVOn_crev (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (st₀ : auth.AuthState)
+theorem srvApplyKVOn_crev (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (γw : GName) (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvKVInvsOn E γr st₀ ⊢ srvApplyKVOn s E γw x st ={⊤}=∗ srvApplyKVOn s E γw x st ∗
+    srvKVInvsOn E γr ⊢ srvApplyKVOn s E γw x st ={⊤}=∗ srvApplyKVOn s E γw x st ∗
       ⌜x.crev = -1⌝ := by
   iintro #Hk H
   iunfold srvKVInvsOn at Hk
@@ -887,13 +886,13 @@ theorem srvWT_bkWTFor (E : apply.AEnv GF) : srvWT (GF := GF) E ⊢ apply.bkWTFor
 theorem srvApplyKVOn_small [mvccSem : go_etcd_io.etcd.server.v3.storage.mvcc.Assumptions]
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
     (hrb : receiptBound GF ≤ 2 ^ 48)
-    (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (st₀ : auth.AuthState) (γw : GName)
+    (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γw : GName)
     (x : apply.ApplyKV) (st : auth.AuthState) :
-    srvKVInvsOn E γr st₀ ⊢ srvApplyKVOn s E γw x st ={⊤}=∗
+    srvKVInvsOn E γr ⊢ srvApplyKVOn s E γw x st ={⊤}=∗
       ⌜x.log.length ≤ mvcc.logCh x.log + 2 ∧ mvcc.logCh x.log < 2 ^ 48⌝ ∗
         srvApplyKVOn s E γw x st := by
   iintro #Hk H
-  imod srvApplyKVOn_writer Hp Hr s E γr st₀ γw x st $$ Hk H with ⟨H, -, -, #Hrc, %Hre⟩
+  imod srvApplyKVOn_writer Hp Hr s E γr γw x st $$ Hk H with ⟨H, -, -, #Hrc, %Hre⟩
   ihave %Hlt := preceipt_lt _ $$ Hrc
   iframe H
   imodintro

@@ -110,7 +110,7 @@ abbrev EtcdServer.Txn.spec : Prop :=
       else
         iprop((⌜err = GoInterface.nil ∧ resp ≠ null⌝ ∗ txnAppliedOk E ρ.rd F t Q resp ∗
             □ (⌜E.authOn = true⌝ → ∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (L : List EntryModel),
-              ⌜tw.toModel = t ∧ grantedAt ρ.kv srvAuthSt0 (apply.withHeader (irrTxn tw) hm) L⌝ ∗
+              ⌜tw.toModel = t ∧ grantedAt ρ.kv (apply.withHeader (irrTxn tw) hm) L⌝ ∗
               hdrBoundM E.authOn s E tok hm ∗
               pubAfterM E.authOn E ρ (apply.withHeader (irrTxn tw) hm) L)) ∨
           (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗

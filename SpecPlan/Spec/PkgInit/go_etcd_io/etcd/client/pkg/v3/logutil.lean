@@ -3,6 +3,9 @@ module
 
 public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.logutil
 public import SpecPlan.Spec.PkgInit.Base
+public import SpecPlan.Spec.PkgInit.go_uber_org.zap.zapcore
+public import Perennial.Proof.time.Base
+public import SpecPlan.Spec.PkgInit.go_uber_org.zap
 
 @[expose] public section
 noncomputable section

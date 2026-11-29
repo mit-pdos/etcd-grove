@@ -11,8 +11,7 @@ unreachable to the sender (`inputOk`'s arm 7). A node of the cluster is one of `
 -/
 module
 
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__send
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__deliver
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__node
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.below
 public import Spec.go_etcd_io.raft.v3.raftpb.Message__GetType
@@ -22,6 +21,9 @@ public import Perennial.Spec.sync.WaitGroup__Add
 public import Perennial.Spec.sync.WaitGroup__Done
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.CloneMsgLaw
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessPersist
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__deliver
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__send
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 
 @[expose] public section
 
@@ -122,8 +124,9 @@ theorem inputOk_of_clone (h_tlb : rnTermLB_persistent.law (GF := GF)) (γ : AntN
     iframe Hn
     ipureintro; rw [hf.2.2.2.2.1, hj]
 
-theorem Cluster.send.wp_proof
-    (wp_deliver : Cluster.deliver.spec (GF := GF) (hG := hG))
+/-- **Under B2** (B1's proof over `antClusterB2`/`nodeROB2`; the inputs `inputOk`'s arms of `inputOkB2`). -/
+theorem Cluster.send.wp_proofB2
+    (wp_deliver : Cluster.deliver.specB2 (GF := GF) (hG := hG))
     (wp_node : Cluster.node.spec (GF := GF) (hG := hG))
     (wp_below : below.spec (GF := GF) (hG := hG))
     (wp_GetType : raftpb.Message.GetType.spec (GF := GF) (hG := hG))
@@ -133,13 +136,13 @@ theorem Cluster.send.wp_proof
     (wp_Done : sync.WaitGroup.Done.spec (GF := GF) (hG := hG))
     (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
     (h_tlb : rnTermLB_persistent.law (GF := GF)) :
-    Cluster.send.spec (GF := GF) (hG := hG) := by
+    Cluster.send.specB2 (GF := GF) (hG := hG) := by
   intro _ c γ ml st q
   haveI := h_tlb
-  haveI : Persistent (sendFacts (GF := GF) γ st) := by unfold sendFacts; infer_instance
+  haveI : Persistent (sendFacts (GF := GF) γ.toAntNames st) := by unfold sendFacts; infer_instance
   wp_start as ⟨#Hc, Had, Htok, Hm, %Hss⟩
   ihave #Hc' := Hc
-  iunfold antCluster at Hc'
+  iunfold antClusterB2 at Hc'
   icases Hc' with ⟨%cfg, %r, %ns, %stop, #Hcfg, %Hcok, %Hmode, #Hr, #Hrec, #Hro, #Hnodes, #Hstop, #Hbc,
     #Hnj, #Hmu, #Hinv, %Hfits, #Hpm⟩
   ihave #Hro' := Hro
@@ -197,8 +200,8 @@ theorem Cluster.send.wp_proof
       · -- `dst` a node: `k` clones delivered
         have hdn : nodeOf ns st.msg.To' ≠ null := by simpa using Hif
         obtain ⟨jd, hjd, hid⟩ := nodeOf_some ns γ.R.N hN.symm _ hdn
-        ihave #Hnd : nodeRO c γ (nodeOf ns st.msg.To') jd $$ []
-        · rw [hjd]; iapply nodeRO_lookup; iexact Hnodes
+        ihave #Hnd : nodeROB2 c γ (nodeOf ns st.msg.To') jd $$ []
+        · rw [hjd]; iapply nodeROB2_lookup; iexact Hnodes
         ihave IH : iprop(∃ jv : w64, "j" ∷ j_ptr ↦ jv ∗ "c" ∷ c_ptr ↦ c ∗ "m" ∷ m_ptr ↦ ml ∗
             "k" ∷ k_ptr ↦ k ∗ "dst" ∷ dst_ptr ↦ nodeOf ns st.msg.To') $$ [j c m k dst]
         · iexists _; iframe
@@ -206,9 +209,11 @@ theorem Cluster.send.wp_proof
         wp_if_destruct
         · wp_apply (cloneMsg_law_of wp_Clone) ml cm hcr $$ [$Hproto $Hm] as %l' Hl'
           try wp_auto
-          imod inputOk_of_clone h_tlb γ jd st cm
+          imod inputOk_of_clone h_tlb γ.toAntNames jd st cm
             ({ kind' := W64 0, msg' := l', data' := slice.nil, to' := 0, ok' := false } : H.input)
             rfl Hcm hid $$ [$Hf $Hl'] with Hinp
+          ihave Hinp : inputOkB2 γ jd _ $$ [Hinp]
+          · iunfold inputOkB2; ileft; iexact Hinp
           wp_apply wp_deliver c γ _ jd _ $$ [$Hpkg $Hc $Hnd $Hinp]
           try wp_auto
           wp_for_post
@@ -228,12 +233,12 @@ theorem Cluster.send.wp_proof
       · rw [decide_eq_false hsrc]
         wp_auto
         obtain ⟨js, hjs, -⟩ := nodeOf_some ns γ.R.N hN.symm _ hsrc
-        ihave #Hns' : nodeRO c γ (nodeOf ns st.msg.From') js $$ []
-        · rw [hjs]; iapply nodeRO_lookup; iexact Hnodes
+        ihave #Hns' : nodeROB2 c γ (nodeOf ns st.msg.From') js $$ []
+        · rw [hjs]; iapply nodeROB2_lookup; iexact Hnodes
         wp_join with [c m k src]
         · wp_apply wp_GetTo.1 ml _ _ _ st $$ [$Hpb $HmC] as -
           wp_apply wp_deliver c γ _ js _ $$ [$Hpkg $Hc $Hns']
-          · iunfold inputOk
+          · iunfold inputOkB2; ileft; iunfold inputOk
             iright; iright; iright; iright; iright
             ipureintro; rfl
           try wp_auto

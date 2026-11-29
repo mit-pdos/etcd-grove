@@ -166,13 +166,24 @@ theorem errorsNewOk_of
   isplitr
   rotate_left
   · ipureintro; exact ⟨⟨ErrorStringLeaf.noFormat, EtcdGrove.errorString_errorSig⟩,
-      stTypedErr_ptr _ (errorString_leaf x).1⟩
+      stTypedErr_ptr _ (errorString_leaf x).1, errReflOk_of_ptr _ (errorString_leaf x).1⟩
   unfold grpcErrMethodsOk
   isplitl
   · iintro %h
     exact absurd h ErrorStringNoGRPCStatus.noGRPCStatus
   · iintro %h
     exact absurd h ErrorStringLeaf.noIs
+
+/-- A client error's dynamic type (one of `clientErrTys`) is `errReflOk` (reflect-ext). -/
+theorem errReflOk_of_clientErrTy (e : GoInterfaceOk) (hT : e.ty ∈ clientErrTys) :
+    errReflOk (GF := GF) e := by
+  obtain ⟨ty, v⟩ := e
+  simp only [clientErrTys, List.mem_cons, List.not_mem_nil, or_false] at hT
+  rcases hT with ht | ht | ht | ht <;> (try simp only at ht) <;> subst ht
+  · exact errReflOk_ptr _ _
+  · exact errReflOk_etcdError _
+  · exact errReflOk_ptr _ _
+  · exact errReflOk_deadline _
 
 /-- **A leaf error of a type other than `rpctypes.EtcdError`, without `Is` or `GRPCStatus`,
 whose `Error()` returns, is a client error grpc's `status` accepts.** -/
@@ -208,7 +219,7 @@ theorem clientErr_statusErrOk_of_leaf (e : GoInterfaceOk) (hl : errors.isLeafErr
   · ipureintro; exact hl
   isplitr
   rotate_left
-  · ipureintro; exact ⟨⟨hF, hE⟩, hst⟩
+  · ipureintro; exact ⟨⟨hF, hE⟩, hst, errReflOk_of_clientErrTy e hT⟩
   unfold grpcErrMethodsOk
   isplitl
   · iintro %h

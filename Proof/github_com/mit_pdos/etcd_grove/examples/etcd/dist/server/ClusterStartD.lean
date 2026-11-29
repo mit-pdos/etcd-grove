@@ -493,7 +493,7 @@ theorem clusterStartDC (d : Deployment) (Hd : d.WellFormed) (boot : List LogEntr
         -- the start (`clusterAllocN`'s auth arm)
         (if d.cfg.auth then
           iprop(⌜c.γk.rlog = c.γ.log⌝ ∗
-            etcdKV c.γk (kvStateOf (kvModelOn c.γk srvAuthSt0 (bootEntries (LogEntry.toEntries boot 0)))) ∗
+            etcdKV c.γk (kvStateOf (kvModel c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗
             authHistView c.γk [srvAuthSt0])
         else if decide (lm ≠ .none) then iprop(True) else
           etcdKV c.γk (kvModelSt c.γk (bootEntries (LogEntry.toEntries boot 0)))) ∗

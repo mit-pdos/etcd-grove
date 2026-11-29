@@ -63,7 +63,7 @@ header). -/
 def adminReplied (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
   iprop(∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel) (L : List EntryModel),
-    ⌜irrWireOf (apply.withHeader rq hm) rq' ∧ adminDoneM true ρ.kv rq' L⌝ ∗
+    ⌜rq' = apply.withHeader rq hm ∧ adminDoneM true ρ.kv rq' L⌝ ∗
     srvRLogLb ρ.raft L ∗ pubAfterM true E ρ rq' L ∗ adminQh ρ.kv rq Q hm L ∗
     hdrBoundT T E.authMode tok hm)
 
@@ -88,7 +88,7 @@ instance userAddReplied_persistent (T : IProp GF) [Persistent T] (E : apply.AEnv
 `histAu` with the header bound to `tok` (`hdrBoundT`). -/
 def authHistAuT (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) : IProp GF :=
-  histAu ρ.raft ρ.kv srvAuthSt0 (hdrBoundT T E.authMode tok) rq Q
+  histAu ρ.raft ρ.kv (hdrBoundT T E.authMode tok) rq Q
 
 instance authHistAuT_persistent (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
     (tok : Option GoString) (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
@@ -287,7 +287,7 @@ theorem adminHistAu_of_tok (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : 
     authHistAuT (GF := GF) (srvTLSId s) E ρ tok rq Q ⊢
       adminHistAu s E ρ tok rq Q := by
   unfold authHistAuT adminHistAu
-  exact histAu_mono _ _ _ _ _ _ _ (fun hm => hdrBoundM_tok s E _ hm)
+  exact histAu_mono _ _ _ _ _ _ (fun hm => hdrBoundM_tok s E _ hm)
 
 /-- **An admin answer gives the run's slot back and, on success, the reply** (`adminOutOn`'s
 success: `appliedOkM true`'s `adminDoneM`, the log's bound, the publication, the step's
@@ -347,7 +347,7 @@ theorem adminOutOn_nn (s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Optio
   icases H with (⟨-, %hm, %rq', %L, %Hw, -, Hap, -⟩ | ⟨%He, -⟩)
   · iunfold appliedOkM at Hap
     icases Hap with ⟨%x, %x', %o, %skip, -, Hans, -⟩
-    have hT' : adminRespTy (apply.dispatchKind rq') = some T := by rw [Hw.2.2.1]; exact hT
+    have hT' : adminRespTy (apply.dispatchKind rq') = some T := by rw [Hw]; exact hT
     iapply (dispatchAnswer_admin_nn rq' x.log skip null o T l hT') $$ Hans
   · exact absurd rfl He
 
@@ -406,7 +406,7 @@ theorem authHistAuT_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) 
     (rq : apply.IRRModel) (Q : List auth.AuthState → IProp GF) :
     iprop(□ (T1 -∗ T2)) ∗ authHistAuT T2 E ρ tok rq Q ⊢ authHistAuT T1 E ρ tok rq Q := by
   unfold authHistAuT
-  exact histAu_mono_with _ _ _ _ _ _ _ _ (fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm)
+  exact histAu_mono_with _ _ _ _ _ _ _ (fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm)
 
 open Iris.ProofMode in
 /-- (O2) **`Auth.UserAdd`'s spec is antitone in the TLS fact**: a registration at `T1` serves a

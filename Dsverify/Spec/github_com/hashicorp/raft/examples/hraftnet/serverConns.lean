@@ -3,7 +3,7 @@
 -/
 module
 
-public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Addrs
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.DeployDefs
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Base
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn
 
@@ -25,15 +25,18 @@ variable [π : Net.NetProtoGS]
 
 open github_com.hashicorp.raft.examples.hraftnet
 
-/-- `serverConns()`: a connection to every server's address (`ServerAddrs()`, index `id - 1`). -/
+/-- `serverConns(d)`: a connection to every server's net/rpc address in the deployment `D` (`D.srvA`,
+index `id - 1`). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.serverConns.spec : Prop :=
-  ∀ (W : net.rpc.RpcWorld GF),
+  ∀ (W : net.rpc.RpcWorld GF) (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment)
+    (D : hraft_dist.Deployment),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗
-      ([∗list] a ∈ serverAddrs, net.rpc.rpcAddr (Gg := hG.goose_globalGS) W a) ∗
+      hraft_dist.deployRepr dv D ∗
+      ([∗list] a ∈ D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) W a) ∗
       ⌜receiptBound GF ≤ 2 ^ 64⌝ }}
-    (App (Val (@! serverConns)) (Val #()))
-  {{ (sl : GoSlice), RET #sl; ∃ ps : List Loc, sl ↦* ps ∗ ⌜ps.length = 6⌝ ∗
-      [∗list] k ↦ p ∈ ps, rpctransport.isConn p W (serverAddrs.getD k go!"") }}
+    (App (Val (@! serverConns)) (Val #dv))
+  {{ (sl : GoSlice), RET #sl; ∃ ps : List Loc, sl ↦* ps ∗ ⌜ps.length = D.ns⌝ ∗
+      [∗list] k ↦ p ∈ ps, rpctransport.isConn p W (D.srvA.getD k go!"") }}
 
 end spec
 

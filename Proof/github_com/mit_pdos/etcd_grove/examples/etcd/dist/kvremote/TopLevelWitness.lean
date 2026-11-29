@@ -58,7 +58,7 @@ theorem etcd_kv_safe_nocrash.premisesSat :
   intros
   refine ⟨kvDeployment, kvDeployment_scope, etcd_putget_dist.pgBoot, bootFacts_witness kvDeployment rfl rfl,
     [witnessMemberσ], [witnessClientσ], [witnessClientσ],
-    ⟨((), (), (default : Net.NetGlobal), ()), ∅⟩,
+    ⟨((), (), (default : Net.NetGlobal), ((), ())), ∅⟩,
     ⟨rfl, fun p hp => ?_⟩, ⟨rfl, fun σ hσ => ?_⟩,
     ⟨rfl, fun σ hσ => ?_⟩, ?_, by exts_init, ?_⟩
   · simp only [kvDeployment, List.zip_cons_cons, List.zip_nil_right, List.mem_cons,
@@ -78,8 +78,8 @@ theorem etcd_kv_safe_nocrash.premisesSat :
     simp [machines, servers, clients, nodeMachines] at hm
     -- (etcd_safe crash line, D4a) `etcdFsSem`'s `initLocal` is `FsInit`: given explicitly
     rcases hm with rfl | rfl | rfl
-    · exact ⟨trivial, serverStart_witness.1, by first | trivial | rfl | (simp <;> trivial), trivial⟩
-    all_goals exact ⟨trivial, clientStart_witness, by first | trivial | rfl | (simp <;> trivial), trivial⟩
+    · exact ⟨trivial, serverStart_witness.1, by first | trivial | rfl | (simp <;> trivial), by first | trivial | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
+    all_goals exact ⟨trivial, clientStart_witness, by first | trivial | rfl | (simp <;> trivial), by first | trivial | exact ⟨trivial, trivial⟩ | (constructor <;> trivial)⟩
 
 end etcd_dist
 end EtcdGrove

@@ -53,8 +53,10 @@ theorem admin.wp_proof (wp_serverConns : serverConns.spec (GF := GF) (hG := hG))
     (wp_apiTimeout : apiTimeout.spec (GF := GF))
     (wp_Call : rpctransport.Conn.Call.spec (GF := GF) (hG := hG)) :
     admin.spec (GF := GF) := by
-  intro K
-  wp_start as ⟨#Hcod, #Hac, %Hrb⟩
+  intro K v
+  wp_start as ⟨#Hcod, #Hd, #Hac, %Hrb⟩
+  have hns1 := K.hD.ns_pos
+  have hns2 : K.D.ns ≤ 255 := K.hD.ns_le
   ihave #Hac' := Hac
   iunfold adminCtx at Hac'
   icases Hac' with ⟨%Hss, #Hra, -⟩
@@ -62,7 +64,7 @@ theorem admin.wp_proof (wp_serverConns : serverConns.spec (GF := GF) (hG := hG))
       pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport $$ []
   · iPkgInit
   (try wp_auto)
-  wp_apply (wp_serverConns K.W) as %csl ⟨%ps, Hcsl, %Hpl, #Hcs⟩
+  wp_apply (wp_serverConns K.W v K.D) as %csl ⟨%ps, Hcsl, %Hpl, #Hcs⟩
   · iframe #; ipureintro; exact Hrb
   iapply fupd_wp
   imod ownSlice_persist _ _ _ $$ Hcsl with #Hcsl
@@ -75,6 +77,8 @@ theorem admin.wp_proof (wp_serverConns : serverConns.spec (GF := GF) (hG := hG))
   imodintro
   ihave %Hmlen := ownSlice_len _ _ _ $$ Hms
   ihave %Hclen := ownSlice_len _ _ _ $$ Hcsl
+  have hsl : sint.Z csl.len = K.D.ns := by have h1 := Hclen.1; rw [Hpl] at h1; word
+  have hn : uint.Z csl.len = K.D.ns := by word
   (try wp_auto)
   wp_for
   wp_apply (wp_rnd (W64 50) (by decide)) as %t0 -
@@ -88,17 +92,17 @@ theorem admin.wp_proof (wp_serverConns : serverConns.spec (GF := GF) (hG := hG))
   wp_apply (wp_rnd msl.len (by word)) as %k %Hk
   have hk6 : uint.Z k < 6 := by have : uint.Z msl.len = 6 := by word
                                 rw [this] at Hk; exact Hk
-  wp_apply (wp_rnd (W64 6) (by decide)) as %x %Hx
-  have hx : uint.Z x < 6 := Hx
+  wp_apply (wp_rnd csl.len (by rw [hn]; omega)) as %x %Hx
+  have hx : uint.Z x < K.D.ns := by rw [← hn]; exact Hx
   wp_apply wp_serverID
   wp_apply wp_serverAddr
-  have hs1 : 1 ≤ uint.nat (W64 1 + x) ∧ uint.nat (W64 1 + x) ≤ 6 := by constructor <;> word
+  have hs1 : 1 ≤ uint.nat (W64 1 + x) ∧ uint.nat (W64 1 + x) ≤ K.D.ns := by constructor <;> word
   have hsx : W64 (((uint.nat (W64 1 + x) : Nat)) : Int) = W64 1 + x := by word
   ipersist «$r0»
   wp_bind (If _ _ _)
   iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ (ap : Loc) (v' : AdminArgsV) (dq : DFrac),
       args_ptr ↦ ap ∗ ap ↦{dq} AdminArgs.mk v'.id v'.addr ∗
-      ⌜adminReq (uint.nat k) (uint.nat (W64 1 + x)) v'⌝)))
+      ⌜adminReq K.D.ns (uint.nat k) (uint.nat (W64 1 + x)) v'⌝)))
     $$ [args] [-]
   · wp_if_destruct
     · wp_apply (wp_rnd (W64 2) (by decide)) as %y -
@@ -107,18 +111,18 @@ theorem admin.wp_proof (wp_serverConns : serverConns.spec (GF := GF) (hG := hG))
         iexists «$r0_ptr», ⟨[], []⟩, _
         iframe args «$r0»
         ipureintro
-        exact ⟨hs1.1, hs1.2, Or.inr ⟨by decide, rfl⟩⟩
+        exact ⟨hs1.1, hs1.2, hns2, Or.inr ⟨by decide, rfl⟩⟩
       · isplitr; · itrivial
         iexists «$r0_ptr», ⟨sidOf (W64 1 + x), sidOf (W64 1 + x)⟩, _
         iframe args «$r0»
         ipureintro
-        exact ⟨hs1.1, hs1.2, Or.inl (by rw [hsx])⟩
+        exact ⟨hs1.1, hs1.2, hns2, Or.inl (by rw [hsx])⟩
     · (try wp_auto)
       isplitr; · itrivial
       iexists «$r0_ptr», ⟨sidOf (W64 1 + x), sidOf (W64 1 + x)⟩, _
       iframe args «$r0»
       ipureintro
-      exact ⟨hs1.1, hs1.2, Or.inl (by rw [hsx])⟩
+      exact ⟨hs1.1, hs1.2, hns2, Or.inl (by rw [hsx])⟩
   iintro %v ⟨%hv, %ap, %v', %dq, args, Hap, %Hreq⟩
   subst hv
   ipersist Hap
@@ -135,11 +139,11 @@ theorem admin.wp_proof (wp_serverConns : serverConns.spec (GF := GF) (hG := hG))
   wp_alloc rp as Hrp
   (try wp_auto)
   wp_apply wp_apiTimeout as %dd -
-  have hjn : uint.nat j - 1 < 6 := by word
+  have hjn : uint.nat j - 1 < K.D.ns := by word
   obtain ⟨p, hp⟩ : ∃ p, ps[uint.nat j - 1]? = some p :=
     ⟨_, List.getElem?_eq_getElem (by rw [Hpl]; exact hjn)⟩
   have hs : 0 ≤ sint.Z (j - W64 1) ∧ sint.Z (j - W64 1) < sint.Z csl.len := by
-    have h1 := Hclen.1; rw [Hpl] at h1; constructor <;> word
+    constructor <;> word
   rw [ite_eq_left hs]
   have hidx : (sint.Z (j - W64 1)).toNat = uint.nat j - 1 := by word
   wp_apply wp_load_slice_index csl (sint.Z (j - W64 1)) _ DfracDiscarded p hs.1 $$ [Hcsl] as -
@@ -147,7 +151,7 @@ theorem admin.wp_proof (wp_serverConns : serverConns.spec (GF := GF) (hG := hG))
   ihave #Hc := BigSepL.bigSepL_lookup hp $$ Hcs
   ihave ⟨%M, %HM, #Hdep⟩ := admin_dep K (uint.nat k) (uint.nat (W64 1 + x)) hkn v' Hreq $$ Hac
   rw [hgd] at HM
-  wp_apply (wp_Call p K.W (serverAddrs.getD (uint.nat j - 1) go!"") sm go!"API" M (apiSvcK K)
+  wp_apply (wp_Call p K.W (K.D.srvA.getD (uint.nat j - 1) go!"") sm go!"API" M (apiSvcK K)
       (ptrI AdminArgs.ty ap) (ptrI AdminReply.ty rp) adminAns iprop(True)
       iprop(rp ↦ (Perennial.zero_val AdminReply)) (fun _ _ => iprop(True))
       hraftCodec dd iprop(True))
@@ -169,7 +173,7 @@ theorem admin.wp_proof (wp_serverConns : serverConns.spec (GF := GF) (hG := hG))
       · unfold adminArgsOwn; ipureintro; exact ⟨rfl, rfl⟩
       iintro - -
       isplitr
-      · ipureintro; exact adminReq_length _ _ v' Hreq
+      · ipureintro; exact adminReq_length _ _ _ v' Hreq
       isplitl
       · iexact Hdep
       itrivial

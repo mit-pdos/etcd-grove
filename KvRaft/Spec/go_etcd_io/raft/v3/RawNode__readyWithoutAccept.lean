@@ -83,7 +83,7 @@ last `Ready` (`rs.psnap = false`) none, as until then.) -/
 abbrev RawNode.readyWithoutAccept.spec : Prop :=
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat)
     (sc : Option RnMode),
-  (∀ md, sc = some md → md.snapshots = false ∧ md.confChanges = false ∧ md.forwarding = false ∧
+  (∀ md, sc = some md → md.snapshots = false ∧ md.confChanges = false ∧
     md.async = false) →
   rs.steps = [] →
   rs.unpersisted = [] →

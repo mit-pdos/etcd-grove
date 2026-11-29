@@ -423,7 +423,7 @@ abbrev apply.authApplierV3.Range.specL : Prop :=
     (App (Val (p @!! go.GoType.PointerType authApplierV3.ty @!! go!"Range")) (Val #r))
   {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
       apply.rangePostL E (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info rq o log resp err
-        (fun oc => ∃ e, apply.authEndOf o.base.rangeEnd e ∧
+        (fun oc => ∃ e, e = o.base.rangeEnd ∧
           apply.authOutL E.authMode hs (auth.authInfoM info) c rq log [(o.key, e, .read)] oc) ∗
       L hs ∗ apply.traceRes trace ∗ apply.applyTok E }}
 
@@ -438,7 +438,7 @@ abbrev apply.authApplierV3.DeleteRange.specL : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.apply ∗
       apply.authIs E p inner ∗ apply.authIsL E p L ∗ apply.applierSpec E c inner ∗
       apply.deletePreW E (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info r rq o log Pre Q Post
-        (fun oc => ∃ e, apply.authEndOf o.base.rangeEnd e ∧
+        (fun oc => ∃ e, e = o.base.rangeEnd ∧
           apply.authOutL E.authMode hs (auth.authInfoM info) c rq log
             ((o.key, e, .write) :: if o.base.prevKV then [(o.key, e, .read)] else []) oc) ∗
       srvApi.kvLogLb E.γs F ∗ L hs ∗ apply.applyTok E }}
@@ -446,7 +446,7 @@ abbrev apply.authApplierV3.DeleteRange.specL : Prop :=
   {{ (resp trace : Loc) (err : GoInterface), RET (PairV (PairV #resp #trace) #err);
       apply.kvPostFL E (.auth E.authOn c) (interface.mkOk (go.GoType.PointerType authApplierV3.ty) #p) info rq log F
         (apply.deleteAnswerIs log o resp err) Pre Post
-        (fun oc => ∃ e, apply.authEndOf o.base.rangeEnd e ∧
+        (fun oc => ∃ e, e = o.base.rangeEnd ∧
           apply.authOutL E.authMode hs (auth.authInfoM info) c rq log
             ((o.key, e, .write) :: if o.base.prevKV then [(o.key, e, .read)] else []) oc) ∗
       L hs ∗ apply.traceRes trace ∗ apply.applyTok E }}
@@ -479,11 +479,11 @@ theorem apply.authApplierV3.Range.wp_latest :
   ihave #Hr' := Hr
   iunfold txn.rangeRequestIs at Hr'
   icases Hr' with ⟨%Hrn, %ksl, %esl, %k, %e, %x1, %x2, %x3, %x4, %x5, %x6, %x7, %x8, %x9, %x10,
-    %x11, #HK, #Hk, #HE, #He, -, -, -, -, -, -, -, -, -, -, -, %Ho, %Hkb⟩
+    %x11, #HK, #Hk, #HE, #He, -, -, -, -, -, -, -, -, -, -, -, %Ho, %Hkb, %Hend⟩
   ihave %Hel := ownSlice_len _ _ _ $$ He
   have hkey : o.key = k := by rw [Ho]; simp only [txn.rangeOpOf.proj_key]
   have hre : o.base.rangeEnd = txn.rangeEndOf esl e := by rw [Ho]; simp only [txn.rangeOpOf.proj_base]
-  have hend : apply.authEndOf o.base.rangeEnd e := by rw [hre]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+  have hend : e = o.base.rangeEnd := by rw [hre]; exact apply.authEnd_eq esl e Hel.1 Hend
   subst Hsti
   ihave #Hin := Hinner
   iunfold apply.applierSpec at Hin
@@ -528,7 +528,7 @@ theorem apply.authApplierV3.Range.wp_latest :
   wp_auto
   ihave #Hrc' : apply.rangeClass (GF := GF) E.authMode info o $$ []
   · rw [← hkey]
-    iapply (apply.rangeClass_of_verdict E.authMode info o esl e Hel.1 hre) $$ Hpv
+    iapply (apply.rangeClass_of_verdict E.authMode info o esl e Hel.1 Hend hre) $$ Hpv
   ihave #Hrc := apply.reqClass_range E.authMode info rq o Hk.1 Hk.2.1 $$ Hrc'
   iunfold apply.chainResAny at Hres
   icases Hres with ⟨%info', Hres⟩
@@ -582,12 +582,12 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
   iunfold apply.permCheck3L at HDel
   ihave #Hr' := Hr
   iunfold txn.deleteRangeRequestIs at Hr'
-  icases Hr' with ⟨%Hrn, %ksl, %esl, %k, %e, %pk, #HK, #Hk, #HE, #He, #HPK, %Ho, %Hkb⟩
+  icases Hr' with ⟨%Hrn, %ksl, %esl, %k, %e, %pk, #HK, #Hk, #HE, #He, #HPK, %Ho, %Hkb, %Hend⟩
   ihave %Hel := ownSlice_len _ _ _ $$ He
   have hkey : o.key = k := by rw [Ho]; simp only [txn.deleteOpOf.proj_key]
   have hre : o.base.rangeEnd = txn.rangeEndOf esl e := by rw [Ho]; simp only [txn.deleteOpOf.proj_base]
   have hpk : o.base.prevKV = pk := by rw [Ho]; simp only [txn.deleteOpOf.proj_base]
-  have hend : apply.authEndOf o.base.rangeEnd e := by rw [hre]; exact apply.authEndOf_rangeEndOf esl e Hel.1
+  have hend : e = o.base.rangeEnd := by rw [hre]; exact apply.authEnd_eq esl e Hel.1 Hend
   subst Hsti
   ihave #Hin := Hinner
   iunfold apply.applierSpec at Hin
@@ -612,7 +612,7 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
     rotate_left
     · iapply apply.traceRes_null
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
-    have hX : (fun oc => ∃ e, apply.authEndOf o.base.rangeEnd e ∧
+    have hX : (fun oc => ∃ e, e = o.base.rangeEnd ∧
         apply.authOutL E.authMode hs (auth.authInfoM info) c rq log
           ((o.key, e, .write) :: if o.base.prevKV then [(o.key, e, .read)] else []) oc)
         (.rejected .auth) := by
@@ -633,11 +633,11 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
   · wp_auto
     ihave #Hdc : apply.deleteClass (GF := GF) E.authMode info o $$ []
     · rw [← hkey]
-      iapply (apply.deleteClass_of_verdicts E.authMode info o esl e Hel.1 hre)
+      iapply (apply.deleteClass_of_verdicts E.authMode info o esl e Hel.1 Hend hre)
       iframe Hpw
       iintro %h; rw [hpk] at h; cases h
     ihave #Hrc := apply.reqClass_deleteRange E.authMode info rq o Hk.1 Hk.2.1 $$ Hdc
-    have hXp : ∀ oc, apply.chainStep apply.backendStep c rq log oc → ∃ e, apply.authEndOf o.base.rangeEnd e ∧
+    have hXp : ∀ oc, apply.chainStep apply.backendStep c rq log oc → ∃ e, e = o.base.rangeEnd ∧
         apply.authOutL E.authMode hs (auth.authInfoM info) c rq log
           ((o.key, e, .write) :: if o.base.prevKV then [(o.key, e, .read)] else []) oc := fun oc hoc => by
       refine ⟨e, hend, Or.inr ⟨hoc, ?_⟩⟩
@@ -688,7 +688,7 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
     rotate_left
     · iapply apply.traceRes_null
     icases apply.mPreRest_reject_cs _ _ _ _ _ $$ Hkv with ⟨Hkv, %B, Hcs⟩
-    have hX : (fun oc => ∃ e, apply.authEndOf o.base.rangeEnd e ∧
+    have hX : (fun oc => ∃ e, e = o.base.rangeEnd ∧
         apply.authOutL E.authMode hs (auth.authInfoM info) c rq log
           ((o.key, e, .write) :: if o.base.prevKV then [(o.key, e, .read)] else []) oc)
         (.rejected .auth) := by
@@ -709,11 +709,11 @@ theorem apply.authApplierV3.DeleteRange.wp_latest :
   wp_auto
   ihave #Hdc : apply.deleteClass (GF := GF) E.authMode info o $$ []
   · rw [← hkey]
-    iapply (apply.deleteClass_of_verdicts E.authMode info o esl e Hel.1 hre)
+    iapply (apply.deleteClass_of_verdicts E.authMode info o esl e Hel.1 Hend hre)
     iframe Hpw
     iintro %_; iexact Hpr
   ihave #Hrc := apply.reqClass_deleteRange E.authMode info rq o Hk.1 Hk.2.1 $$ Hdc
-  have hXp : ∀ oc, apply.chainStep apply.backendStep c rq log oc → ∃ e, apply.authEndOf o.base.rangeEnd e ∧
+  have hXp : ∀ oc, apply.chainStep apply.backendStep c rq log oc → ∃ e, e = o.base.rangeEnd ∧
       apply.authOutL E.authMode hs (auth.authInfoM info) c rq log
         ((o.key, e, .write) :: if o.base.prevKV then [(o.key, e, .read)] else []) oc := fun oc hoc => by
     refine ⟨e, hend, Or.inr ⟨hoc, ?_⟩⟩

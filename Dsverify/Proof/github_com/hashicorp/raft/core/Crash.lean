@@ -72,13 +72,13 @@ def durCore (X : SrvDur) : IProp GF :=
     termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
     ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗ ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ∗
     ghostVar rc.dur.tv (1 : Qp).half X.s.term ∗ ghostVar rc.dur.cv (1 : Qp).half X.s.cidx ∗
-    ⌜logOk X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+    ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1 ∧ (((∀ d, X.dp = some d → X.lo ≤ d.x) ∧
       (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨ (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1) ∧
       ((∀ d, X.dp = some d → X.c < d.x) ∧ ((X.tp = none ∨ X.dp = none) ∧
         (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st))))⌝ ∗
     monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗ ghostVar rc.dur.pend (1 : Qp).half X.pend ∗
-    tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ monoNatAuthOwn rc.dur.lat 1 (latIdxD X.lat) ∗
+    tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ latLoAuth rc X.lat X.lo ∗
     bootPinF rc X.lat X.pend X.dp)
 
 /-- (R2) **The rest of `durBody`**: the stores' client authorities and what raft keeps about the
@@ -136,6 +136,48 @@ instance crash_latApplF_timeless (rc : RCtx GF) (lat : SnapLatest) (pend : Optio
 instance crash_bootPinF_timeless (rc : RCtx GF) (lat : SnapLatest) (pend : Option (Nat × Nat × GoString))
     (dp : Option DiscPend) : Timeless (bootPinF rc lat pend dp) := by
   unfold bootPinF; infer_instance
+
+instance crash_latLoAuth_timeless (rc : RCtx GF) (lat : SnapLatest) (lo : Nat) :
+    Timeless (latLoAuth rc lat lo) := by
+  unfold latLoAuth; infer_instance
+
+/-- (hraft_robust lo) Raising the latest snapshot's index in `latLoAuth`. -/
+theorem latLoAuth_update (rc : RCtx GF) {lat : SnapLatest} {lo : Nat} (lat' : SnapLatest)
+    (h : latIdxD lat ≤ latIdxD lat') :
+    ⊢ latLoAuth rc lat lo ==∗ latLoAuth rc lat' lo ∗ monoNatLbOwn rc.dur.lat (latIdxD lat') := by
+  iintro H
+  iunfold latLoAuth at H
+  icases H with ⟨Hl, Hlo⟩
+  imod mono_nat_own_update (latIdxD lat') h $$ Hl with ⟨Hl, #Hlb⟩
+  imodintro
+  iunfold latLoAuth
+  iframe; iframe #
+
+/-- (hraft_robust lo) The latest snapshot's index's lower bound, from `latLoAuth`. -/
+theorem latLoAuth_get (rc : RCtx GF) {lat : SnapLatest} {lo : Nat} :
+    ⊢ latLoAuth rc lat lo -∗ monoNatLbOwn rc.dur.lat (latIdxD lat) := by
+  iintro H
+  iunfold latLoAuth at H
+  icases H with ⟨Hl, -⟩
+  iapply monoNatLbOwn_get $$ Hl
+
+/-- (hraft_robust dsc) The log store's lower bound's lower bound (`latLoAuth`). -/
+theorem latLoAuth_getLo (rc : RCtx GF) {lat : SnapLatest} {lo : Nat} :
+    ⊢ latLoAuth rc lat lo -∗ loLb rc lo := by
+  iintro H
+  iunfold latLoAuth at H
+  icases H with ⟨-, Hl⟩
+  unfold loLb
+  iapply monoNatLbOwn_get $$ Hl
+
+/-- (hraft_robust lo) The latest snapshot's index's lower bounds are below it (`latLoAuth`). -/
+theorem latLoAuth_valid (rc : RCtx GF) {lat : SnapLatest} {lo : Nat} (x : Nat) :
+    ⊢ latLoAuth rc lat lo -∗ monoNatLbOwn rc.dur.lat x -∗ ⌜x ≤ latIdxD lat⌝ := by
+  iintro H Hb
+  iunfold latLoAuth at H
+  icases H with ⟨Hl, -⟩
+  ihave %h := monoNatLbOwn_valid _ _ _ _ $$ Hl Hb
+  ipureintro; exact h.2
 
 instance durCore_timeless (X : SrvDur) : Timeless (durCore γ rc i X) := by
   unfold durCore; infer_instance
@@ -278,7 +320,7 @@ def srvVacant (X : SrvDur) : IProp GF :=
   iprop(srvOwn γ i X.s ∗ durView γ i (1 : Qp).half X.s.dur.1 ∗ logCouple γ i X.s.log ∗
     termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
     rc.ownL X.A ∗ rc.ownS X.D ∗ rc.ownSS X.lat ∗
-    ⌜logOk X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+    ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1 ∧ uint.nat X.A.staged ≤ X.s.dur.1 ∧ X.pend = none ∧
       (((∀ d, X.dp = some d → X.lo ≤ d.x) ∧
         (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨ (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1) ∧
@@ -286,6 +328,19 @@ def srvVacant (X : SrvDur) : IProp GF :=
         (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st))))⌝ ∗
     latestDurV γ rc i X.lat X.dp ∗
     tpRes γ X.tp ∗ dpRes γ i X.s X.dp)
+
+/-- (hraft_robust R6) **A generation's crash-state names, allocated and unused** (`durNames_alloc`): every ghost
+resource of `DurNames` whole, at some value (the monotone counters at `0`). The stores' window families name
+`rc.dur` (`logWin`, `stWin`), so the names are allocated before the stores are booted, and armed later
+(`raft_arm_at`). -/
+def durNamesOwn (dn : DurNames) : IProp GF :=
+  iprop((∃ v : SState × Option TermPend × Option DiscPend, ghostVar dn.sv 1 v) ∗
+    (∃ v : StableAbs × w64, ghostVar dn.st 1 v) ∗ (∃ t : Nat, ghostVar dn.tv 1 t) ∗
+    (∃ c : Nat, ghostVar dn.cv 1 c) ∗ monoNatAuthOwn dn.applied 1 0 ∗ monoNatAuthOwn dn.comp 1 0 ∗
+    ghostVar dn.pend 1 (none : Option (Nat × Nat × GoString)) ∗ ghostVar dn.tok 1 () ∗
+    ghostVar dn.pw 1 (none : Option Pend) ∗
+    (∃ b : Option (LogAbs × SnapLatest), dghostVar dn.boot (DFrac.own 1) b) ∗ monoNatAuthOwn dn.lat 1 0 ∗
+    monoNatAuthOwn dn.lo 1 0)
 
 theorem latestOk_snapP (rc0 rc1 : RCtx GF) (lat : SnapLatest) (h : rc1.snapP = rc0.snapP) :
     latestOk γ rc1 lat = latestOk γ rc0 lat := by
@@ -297,15 +352,34 @@ theorem latestOk_dur (rc0 : RCtx GF) (dn : DurNames) (lat : SnapLatest) :
     latestOk γ { rc0 with dur := dn } lat = latestOk γ rc0 lat := by
   rcases lat with _ | ⟨m, b⟩ <;> rfl
 
-/-- (R2) **Arming a generation** (at boot, before its WP): fresh crash-state names, the crash
-invariant (for the context `rc` with those names and the generation's store handles), the crash
-token for the crash wand, and the generation's initial resources: the main goroutine's views, the
-atomics' views, the `lastApplied` authority (at `0`, both halves), the compaction frontier's
-authority (at `X.c`), the main goroutine's half of the pending-install record (none) and its
-pending-write record (`pw`, none).
-(R2: a fancy update, for the invariant's allocation; was `|==>`.) -/
-theorem raft_arm {E : CoPset} (rc0 : RCtx GF) (X : SrvDur) :
-    srvVacant γ rc0 i X ⊢ |={E}=> ∃ dn : DurNames,
+/-- (hraft_robust R6) **Allocating a generation's crash-state names** (`durNamesOwn`), before its stores are
+booted (their window families name them). -/
+theorem durNames_alloc : ⊢ |==> ∃ dn : DurNames, durNamesOwn (GF := GF) dn := by
+  imod (ghostVar_alloc ((⟨0, [], 0, [], (0, 0), 0⟩ : SState), (none : Option TermPend), (none : Option DiscPend))) with ⟨%gsv, Hsv⟩
+  imod (ghostVar_alloc ((⟨∅, ∅⟩ : StableAbs), (W64 0))) with ⟨%gst, Hst⟩
+  imod (ghostVar_alloc (0 : Nat)) with ⟨%gtv, Htv⟩
+  imod (ghostVar_alloc (0 : Nat)) with ⟨%gcv, Hcv⟩
+  imod (mono_nat_own_alloc 0) with ⟨%gap, Hap, -⟩
+  imod (mono_nat_own_alloc 0) with ⟨%gcomp, Hcomp, -⟩
+  imod (ghostVar_alloc (none : Option (Nat × Nat × GoString))) with ⟨%gpend, Hpend⟩
+  imod (ghostVar_alloc ()) with ⟨%gtok, Htok⟩
+  imod (ghostVar_alloc (none : Option Pend)) with ⟨%gpw, Hpw⟩
+  imod (dghostVar_alloc (none : Option (LogAbs × SnapLatest))) with ⟨%gboot, Hboot⟩
+  imod (mono_nat_own_alloc 0) with ⟨%glat, Hla, -⟩
+  imod (mono_nat_own_alloc 0) with ⟨%glo, Hlo, -⟩
+  imodintro
+  iexists ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat, glo⟩
+  unfold durNamesOwn
+  dsimp only
+  iframe
+
+/-- (R2; hraft_robust R6: at names allocated before, `durNames_alloc`) **Arming a generation** (at boot, before
+its WP): the crash invariant (for the context `rc0` with the names `dn` and the generation's store handles), the
+crash token for the crash wand, and the generation's initial resources: the main goroutine's views, the atomics'
+views, the `lastApplied` authority (at `0`, both halves), the compaction frontier's authority (at `X.c`), the main
+goroutine's half of the pending-install record (none) and its pending-write record (`pw`, none). -/
+theorem raft_arm_at {E : CoPset} (rc0 : RCtx GF) (dn : DurNames) (X : SrvDur) :
+    srvVacant γ rc0 i X ∗ durNamesOwn dn ⊢ |={E}=>
       srvDurInvRaw γ { rc0 with dur := dn } i ∗ srvCrashTok { rc0 with dur := dn } ∗
       srvVP { rc0 with dur := dn } X.s X.tp X.dp ∗ stVS { rc0 with dur := dn } X.D X.A.staged ∗
       termV { rc0 with dur := dn } X.s.term ∗ cidxV { rc0 with dur := dn } X.s.cidx ∗
@@ -315,38 +389,37 @@ theorem raft_arm {E : CoPset} (rc0 : RCtx GF) (X : SrvDur) :
       ghostVar dn.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
       ghostVar dn.pw 1 (none : Option Pend) ∗
       dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) := by
-  iintro Hv
+  iintro ⟨Hv, Hdn⟩
   unfold srvVacant
   icases Hv with ⟨Ho, Hdv, Hlc, Htc, Hcc, HL, HS, HSS, %Hp, Hlat, Htp, Hdp⟩
   obtain ⟨hlo, hlc, hvm, htd, hci, hstg, hpend, hdpl⟩ := Hp
-  imod (ghostVar_alloc (X.s, X.tp, X.dp)) with ⟨%gsv, Hsv⟩
-  imod (ghostVar_alloc (X.D, X.A.staged)) with ⟨%gst, Hst⟩
-  imod (ghostVar_alloc X.s.term) with ⟨%gtv, Htv⟩
-  imod (ghostVar_alloc X.s.cidx) with ⟨%gcv, Hcv⟩
-  imod (mono_nat_own_alloc 0) with ⟨%gap, Hap, -⟩
-  imod (mono_nat_own_alloc X.c) with ⟨%gcomp, Hcomp, -⟩
-  imod (ghostVar_alloc (none : Option (Nat × Nat × GoString))) with ⟨%gpend, Hpend⟩
-  imod (ghostVar_alloc ()) with ⟨%gtok, Htok⟩
-  imod (ghostVar_alloc (none : Option Pend)) with ⟨%gpw, Hpw⟩
-  imod (dghostVar_alloc (some (X.A, X.lat))) with ⟨%gboot, Hboot⟩
-  imod (mono_nat_own_alloc (latIdxD X.lat)) with ⟨%glat, Hla, -⟩
-  ihave ⟨Hsv1, Hsv2⟩ := (ghostVar_split_half gsv 1 (X.s, X.tp, X.dp)).1 $$ Hsv
-  ihave ⟨Hcomp1, Hcomp2⟩ := ((monoNatAuthOwn_fractional (GF := GF) gcomp X.c).fractional (1 : Qp).half (1 : Qp).half).1 $$ [Hcomp]
+  unfold durNamesOwn
+  icases Hdn with ⟨⟨%v1, Hsv⟩, ⟨%v2, Hst⟩, ⟨%v3, Htv⟩, ⟨%v4, Hcv⟩, Hap, Hcomp, Hpend, Htok, Hpw, ⟨%v5, Hboot⟩, Hla, Hlo0⟩
+  imod (ghostVar_update (X.s, X.tp, X.dp) dn.sv v1) $$ Hsv with Hsv
+  imod (ghostVar_update (X.D, X.A.staged) dn.st v2) $$ Hst with Hst
+  imod (ghostVar_update X.s.term dn.tv v3) $$ Htv with Htv
+  imod (ghostVar_update X.s.cidx dn.cv v4) $$ Hcv with Hcv
+  imod (mono_nat_own_update (γ := dn.comp) X.c (Nat.zero_le _)) $$ Hcomp with ⟨Hcomp, -⟩
+  imod (dghostVar_update (some (X.A, X.lat)) dn.boot v5) $$ Hboot with Hboot
+  imod (mono_nat_own_update (γ := dn.lat) (latIdxD X.lat) (Nat.zero_le _)) $$ Hla with ⟨Hla, -⟩
+  imod (mono_nat_own_update (γ := dn.lo) X.lo (Nat.zero_le _)) $$ Hlo0 with ⟨Hlo0, -⟩
+  ihave ⟨Hsv1, Hsv2⟩ := (ghostVar_split_half dn.sv 1 (X.s, X.tp, X.dp)).1 $$ Hsv
+  ihave ⟨Hcomp1, Hcomp2⟩ := ((monoNatAuthOwn_fractional (GF := GF) dn.comp X.c).fractional (1 : Qp).half (1 : Qp).half).1 $$ [Hcomp]
   · rw [Qp.half_add_half]; iexact Hcomp
-  ihave ⟨Hst1, Hst2⟩ := (ghostVar_split_half gst 1 (X.D, X.A.staged)).1 $$ Hst
-  ihave ⟨Htv1, Htv2⟩ := (ghostVar_split_half gtv 1 X.s.term).1 $$ Htv
-  ihave ⟨Hcv1, Hcv2⟩ := (ghostVar_split_half gcv 1 X.s.cidx).1 $$ Hcv
-  ihave ⟨Hpend1, Hpend2⟩ := (ghostVar_split_half gpend 1 (none : Option (Nat × Nat × GoString))).1 $$ Hpend
+  ihave ⟨Hst1, Hst2⟩ := (ghostVar_split_half dn.st 1 (X.D, X.A.staged)).1 $$ Hst
+  ihave ⟨Htv1, Htv2⟩ := (ghostVar_split_half dn.tv 1 X.s.term).1 $$ Htv
+  ihave ⟨Hcv1, Hcv2⟩ := (ghostVar_split_half dn.cv 1 X.s.cidx).1 $$ Hcv
+  ihave ⟨Hpend1, Hpend2⟩ := (ghostVar_split_half dn.pend 1 (none : Option (Nat × Nat × GoString))).1 $$ Hpend
   icases dghostVar_split _ _ (.own (1 : Qp).half) (.own (1 : Qp).half) $$ [Hboot] with ⟨Hb1, Hb2⟩
   · rw [DFrac.op_own, Qp.half_add_half]; iexact Hboot
-  ihave ⟨Hap1, Hap2⟩ := ((monoNatAuthOwn_fractional (GF := GF) gap 0).fractional (1 : Qp).half (1 : Qp).half).1 $$ [Hap]
+  ihave ⟨Hap1, Hap2⟩ := ((monoNatAuthOwn_fractional (GF := GF) dn.applied 0).fractional (1 : Qp).half (1 : Qp).half).1 $$ [Hap]
   · rw [Qp.half_add_half]; iexact Hap
-  ihave ⟨Hlat, Hap2⟩ : latestDur γ { rc0 with dur := ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩ } i
-      X.lat none X.dp ∗ (monoNatAuthOwn gap (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) $$ [Hlat Hap2]
+  ihave ⟨Hlat, Hap2⟩ : latestDur γ { rc0 with dur := dn } i
+      X.lat none X.dp ∗ (monoNatAuthOwn dn.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) $$ [Hlat Hap2]
   · unfold latestDurV latestDur
     icases Hlat with ⟨Hlok, Hbr⟩
-    ihave Hlok : latestOk γ { rc0 with dur := ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩ } X.lat $$ [Hlok]
-    · rw [latestOk_snapP γ rc0 { rc0 with dur := ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩ } X.lat rfl]; iexact Hlok
+    ihave Hlok : latestOk γ { rc0 with dur := dn } X.lat $$ [Hlok]
+    · rw [latestOk_snapP γ rc0 { rc0 with dur := dn } X.lat rfl]; iexact Hlok
     dsimp only
     iframe Hlok
     icases Hbr with (%hn | ⟨%m, %b, %hl, (⟨#Hdl, %hdn⟩ | ⟨#Hsf, %hdpd⟩)⟩)
@@ -362,15 +435,15 @@ theorem raft_arm {E : CoPset} (rc0 : RCtx GF) (X : SrvDur) :
         iright; iframe Hsf; isplitl []; · ipureintro; exact hdpd
         iexists 0; iframe Hap2; ipureintro; omega
       iright; ipureintro; obtain ⟨ℓ, h⟩ := hdpd; exact ⟨_, h⟩
-  imod (inv_alloc durN E iprop((∃ X' : SrvDur, durBody γ { rc0 with dur := ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩ } i X') ∨
-      crashed ∗ srvCrashTok { rc0 with dur := ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩ }))
-    $$ [Ho Hdv Hlc Htc Hcc HL HS HSS Hlat Htp Hdp Hsv1 Hst1 Htv1 Hcv1 Hpend1 Hb1 Hcomp1 Hla] with #Hinv
+  imod (inv_alloc durN E iprop((∃ X' : SrvDur, durBody γ { rc0 with dur := dn } i X') ∨
+      crashed ∗ srvCrashTok { rc0 with dur := dn }))
+    $$ [Ho Hdv Hlc Htc Hcc HL HS HSS Hlat Htp Hdp Hsv1 Hst1 Htv1 Hcv1 Hpend1 Hb1 Hcomp1 Hla Hlo0] with #Hinv
   · inext
     ileft
     iexists X
     iunfold durBody
     rw [hpend]
-    unfold bootPin
+    unfold bootPin latLoAuth
     dsimp only
     iframe
     iframe #
@@ -381,18 +454,38 @@ theorem raft_arm {E : CoPset} (rc0 : RCtx GF) (X : SrvDur) :
     try (isplitl [Hb1]; · ileft; iexact Hb1)
     ipureintro; exact hdpl.2
   imodintro
-  iexists ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat⟩
   unfold srvDurInvRaw srvCrashTok srvVP stVS termV cidxV
   dsimp only
   iframe
   iexact Hinv
+
+/-- (R2) **Arming a generation** (at boot, before its WP): fresh crash-state names (`durNames_alloc`), then
+`raft_arm_at`. (R2: a fancy update, for the invariant's allocation; was `|==>`.) -/
+theorem raft_arm {E : CoPset} (rc0 : RCtx GF) (X : SrvDur) :
+    srvVacant γ rc0 i X ⊢ |={E}=> ∃ dn : DurNames,
+      srvDurInvRaw γ { rc0 with dur := dn } i ∗ srvCrashTok { rc0 with dur := dn } ∗
+      srvVP { rc0 with dur := dn } X.s X.tp X.dp ∗ stVS { rc0 with dur := dn } X.D X.A.staged ∗
+      termV { rc0 with dur := dn } X.s.term ∗ cidxV { rc0 with dur := dn } X.s.cidx ∗
+      monoNatAuthOwn dn.applied (1 : Qp).half 0 ∗
+      (monoNatAuthOwn dn.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
+      monoNatAuthOwn dn.comp (1 : Qp).half X.c ∗
+      ghostVar dn.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
+      ghostVar dn.pw 1 (none : Option Pend) ∗
+      dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) := by
+  iintro Hv
+  imod durNames_alloc with ⟨%dn, Hdn⟩
+  imod (raft_arm_at γ i rc0 dn X) $$ [Hv Hdn] with H
+  · iframe
+  imodintro
+  iexists dn
+  iexact H
 
 /-- (R2) **The dead generation's crash state, without the stores' authorities**: gprot's halves, the
 couplings (with the dead stores' states `X.A`, `X.D`), `latestDur`, the pending steps' premises. -/
 def deadCore (X : SrvDur) : IProp GF :=
   iprop(srvOwn γ i X.s ∗ durView γ i (1 : Qp).half X.s.dur.1 ∗ logCouple γ i X.s.log ∗
     termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
-    ⌜logOk X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+    ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1 ∧ (((∀ d, X.dp = some d → X.lo ≤ d.x) ∧
       (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨ (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1) ∧
       ((∀ d, X.dp = some d → X.c < d.x) ∧ ((X.tp = none ∨ X.dp = none) ∧
@@ -400,10 +493,11 @@ def deadCore (X : SrvDur) : IProp GF :=
     latestDur γ rc i X.lat X.pend X.dp ∗ tpRes γ X.tp ∗ dpRes γ i X.s X.dp)
 
 /-- (R2) What `raft_crash` leaves: `deadCore` and `durBody`'s halves of the main goroutine's state
-and stable-store views (for a surviving window's agreement, `dead_fire`). -/
+and stable-store views (for a surviving window's agreement, `dead_fire`), and the log store's lower bound's
+authority (hraft_robust dsc: a surviving discard's `loLb`, `dead_discard_empty`). -/
 def srvDead (X : SrvDur) : IProp GF :=
   iprop(deadCore γ rc i X ∗ ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗
-    ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged))
+    ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ∗ monoNatAuthOwn rc.dur.lo 1 X.lo)
 
 /-- (R2, R1 §1.3) **The crash of a generation**: with `crashed`, the generation's crash token and a
 later credit (`durBody`'s stores are not timeless), the crash state is taken out of the invariant
@@ -425,7 +519,35 @@ theorem raft_crash {E : CoPset} (hE : ↑durN ⊆ E) :
     imodintro
     iexists X
     iunfold durBody at Hb
-    icases Hb with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HL, HS, HSS, %Hp, %Hq, -, Hcomp, %Hr, %Hs5, -, Hlat, Hpend, Htp, Hdp⟩
+    icases Hb with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HL, HS, HSS, %Hp, %Hq, -, Hcomp, %Hr, %Hs5, Hlaa, Hlat, Hpend, Htp, Hdp⟩
+    iunfold latLoAuth at Hlaa
+    icases Hlaa with ⟨-, Hloa⟩
+    unfold srvDead deadCore
+    iframe
+    ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2, Hq, Hr, Hs5⟩
+  · unfold srvCrashTok
+    icombine Htok Htok' gives %H
+    exact absurd H.1 (Qp_one_add_not_le _)
+
+/-- (hraft_robust R6) `raft_crash` with the dead generation's compaction frontier's half authority and the latest
+index's authority (a surviving compaction's window, `logWin`'s second disjunct, is bounded by them: `dead_compact`). -/
+theorem raft_crash_auth {E : CoPset} (hE : ↑durN ⊆ E) :
+    crashed -∗ srvCrashTok rc -∗ srvDurInvRaw γ rc i -∗ £ 1 ={E}=∗
+      ∃ X : SrvDur, srvDead γ rc i X ∗ rc.ownL X.A ∗ rc.ownS X.D ∗ rc.ownSS X.lat ∗
+        monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗ monoNatAuthOwn rc.dur.lat 1 (latIdxD X.lat) := by
+  iintro #Hcr Htok #Hd Hlc
+  unfold srvDurInvRaw
+  imod (inv_acc hE) $$ Hd with ⟨Hb, Hclose⟩
+  imod lc_fupd_elim_later $$ Hlc Hb with Hb
+  icases Hb with (⟨%X, Hb⟩ | ⟨-, Htok'⟩)
+  · imod Hclose $$ [Htok] with -
+    · inext; iright; iframe Htok; iexact Hcr
+    imodintro
+    iexists X
+    iunfold durBody at Hb
+    icases Hb with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HL, HS, HSS, %Hp, %Hq, -, Hcomp, %Hr, %Hs5, Hlaa, Hlat, Hpend, Htp, Hdp⟩
+    iunfold latLoAuth at Hlaa
+    icases Hlaa with ⟨Hlaa, Hloa⟩
     unfold srvDead deadCore
     iframe
     ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2, Hq, Hr, Hs5⟩

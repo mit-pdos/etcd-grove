@@ -1,0 +1,12 @@
+// window B: fs method return (handle already stopped) -> d_delete/d_move, on the B thread
+kretprobe:ext4_unlink, kretprobe:ext4_rmdir, kretprobe:ext4_rename2 /comm == "pfxB"/ { @s[tid] = nsecs; }
+kprobe:jbd2_journal_stop /comm == "pfxB"/ { @j[tid] = nsecs; }
+// W: d_delete/d_move time, gap from the fs method's return; J: gap from B's last jbd2_journal_stop
+kprobe:d_delete, kprobe:d_move /comm == "pfxB" && @s[tid]/ { printf("W %lld %lld %lld\n", nsecs, nsecs - @s[tid], nsecs - @j[tid]); @win_ret_us = hist((nsecs - @s[tid]) / 1000); @win_stop_us = hist((nsecs - @j[tid]) / 1000); delete(@s[tid]); }
+tracepoint:jbd2:jbd2_handle_start /comm == "pfxB" || comm == "pfxA"/ { printf("H %d %lld %u %u\n", tid, nsecs, args.tid, args.line_no); }
+tracepoint:jbd2:jbd2_commit_flushing { printf("F %lld %u\n", nsecs, args.transaction); }
+tracepoint:jbd2:jbd2_end_commit { printf("E %lld %u\n", nsecs, args.transaction); }
+// does the A thread's fdatasync(rec) force a journal commit?
+kprobe:ext4_sync_file /comm == "pfxA"/ { @sync = count(); @in[tid] = 1; }
+kretprobe:ext4_sync_file /comm == "pfxA"/ { delete(@in[tid]); }
+kprobe:jbd2_log_start_commit, kprobe:__jbd2_log_start_commit, kprobe:jbd2_log_wait_commit, kprobe:jbd2_complete_transaction, kprobe:jbd2_journal_force_commit /comm == "pfxA" && @in[tid]/ { @commit_from_fdatasync[probe] = count(); }

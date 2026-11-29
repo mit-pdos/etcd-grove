@@ -31,13 +31,13 @@ operation's update `slotUpd` (and its call's counter `seqOwn` at `s.seq + 1`) fo
 it or the unknown output; the count moved by one, the server tried first still a server. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.Sys.op.spec : Prop :=
   ∀ (K : HK GF) (s : Loc) (sv : Sys) (i : HIn) (Φ : HOut → IProp GF),
-    uint.nat sv.c' < 256 → uint.nat sv.seq' + 1 < 2 ^ 56 → 1 ≤ uint.nat sv.j' → uint.nat sv.j' ≤ 6 →
+    uint.nat sv.c' < 256 → uint.nat sv.seq' + 1 < 2 ^ 56 → 1 ≤ uint.nat sv.j' → uint.nat sv.j' ≤ K.D.ns →
     {{ cliEnv K ∗ s ↦ sv ∗ sysConns K sv.conns' ∗ idInv K.g ∗
         seqOwn K.g (uint.nat sv.c') (uint.nat sv.seq' + 1) ∗
         github_com.mit_pdos.etcd_grove.examples.lib.remote.slotUpd (Gg := hG.goose_globalGS) (regR K.g.st) i Φ }}
       (App (Val (s @!! go.GoType.PointerType Sys.ty @!! go!"op")) (Val #(inS i)))
     {{ (o : Out), RET #o; (∃ sv' : Sys, s ↦ sv' ∗ ⌜sv'.c' = sv.c' ∧ sv'.conns' = sv.conns' ∧
-          sv'.seq' = sv.seq' + W64 1 ∧ 1 ≤ uint.nat sv'.j' ∧ uint.nat sv'.j' ≤ 6⌝) ∗
+          sv'.seq' = sv.seq' + W64 1 ∧ 1 ≤ uint.nat sv'.j' ∧ uint.nat sv'.j' ≤ K.D.ns⌝) ∗
         seqOwn K.g (uint.nat sv.c') (uint.nat sv.seq' + 2) ∗ outRes Φ o }}
 
 end spec

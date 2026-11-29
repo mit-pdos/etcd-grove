@@ -319,7 +319,8 @@ inductive StepR : RState → List Msg → RState → Prop where
       r.p.lead ≠ W64 0 →
       StepR r [m] { r with
         p := psendMsgs r.p
-          [Msg.mkV .propose id r.p.lead (W64 0) m.reject m.index m.logterm m.commit
+          -- (2026-11-28, #44; until then from `id`) from the proposer, `id` if unset (`send`)
+          [Msg.mkV .propose (if m.src = W64 0 then id else m.src) r.p.lead (W64 0) m.reject m.index m.logterm m.commit
              m.rejecthint m.entries [] m.ctx] }
   | snapRestore (m : Msg) (r : RState) (fp' : List EntryM) (cs' : CCState) :
       m.ty = .snap →

@@ -24,6 +24,7 @@ about the runs in which no file system call that can succeed fails. The specs ho
 -/
 module
 
+public import Perennial.GooseLang.Ext.Reflect.Specs
 public import GooseLang.Ext.IdIssue.Specs
 public import GooseLang.Ext.Fs.Ghost
 public import GooseLang.Ext.Fs.SemOk
@@ -43,8 +44,9 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 /-- **The etcd examples' extensions**: the request ids' issue record (`idutil`'s `Generator.Next`)
-and the Linux file extension (`fileutil`'s package initializer). -/
-@[reducible] def etcdFsExts : GooseExts := ⟨[idIssueExt, Fs.fsExt]⟩
+and the Linux file extension (`fileutil`'s package initializer). Last, Go's reflection (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls), as for every Go program. -/
+@[reducible] def etcdFsExts : GooseExts := ⟨[idIssueExt, Fs.fsExt, reflectExt]⟩
 
 attribute [local instance] etcdFsExts
 
@@ -81,7 +83,7 @@ theorem etcdCQ_exists {st st' : Fs.OsState} (hok : Fs.Tests.CacheOk st) (hc : Fs
 /-- Their semantics: the request ids' issue record's, and the file extension's under `etcdSQ`
 (`etcdFsSem`; until S3e `Fs.fs_semantics`, every step of the model, with no premise on the
 environment). -/
-@[reducible] def etcdFsExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, etcdFsSem, ⟨⟩)⟩
+@[reducible] def etcdFsExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, etcdFsSem, reflect_semantics, ⟨⟩)⟩
 
 /-- The model's facts hold of the restricted semantics (`etcdSQ` keeps steps). -/
 theorem etcdFsSemOk : letI := etcdFsSem; Fs.FsSemOk :=
@@ -96,7 +98,7 @@ theorem etcdFsNoErr : letI := etcdFsSem; backend.FsNoErrAll := by
     Fs.fsStepSat_and_right (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)⟩⟩
 
 /-- Their ghost state: each extension's own. -/
-@[reducible] def etcdFsExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, ⟨⟩)⟩
+@[reducible] def etcdFsExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, reflect_interp, ⟨⟩)⟩
 
 attribute [local instance] etcdFsExtsSemantics etcdFsExtsInterp etcdFsSem
 
@@ -109,6 +111,13 @@ theorem etcdFsExts_hasIdIssue : HasExt idIssueExt where
 /-- The programs have the Linux file extension (by computation; a local instance of a closed
 theorem). -/
 theorem etcdFsExts_hasFs : letI := etcdFsSem; HasExt Fs.fsExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
+theorem etcdFsExts_hasReflect : HasExt reflectExt where
   registered := rfl
   sem_eq := rfl
   interp_eq := rfl
@@ -127,7 +136,7 @@ theorem etcdFsExts_satL : Fs.FsStepSat (Fs.NoMapLockErr allIo) (S := etcdFsSem) 
   haveI : Fs.FsStepSat etcdSQ := Fs.fsSemWithS_sat etcdSQ etcdCQ
   Fs.fsStepSat_and_right (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)
 
-attribute [local instance] etcdFsExts_hasFs etcdFsSemOk
+attribute [local instance] etcdFsExts_hasFs etcdFsSemOk etcdFsExts_hasReflect
 
 section start
 variable [GoGlobalContext] {GF : BundledGFunctors}

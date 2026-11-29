@@ -102,7 +102,7 @@ resources and the rest buckets at the snapshot's backend. The names `γ'`, `TM'`
 the lemmas `snap_isServer`, `snap_backendOptsOk`, `snap_applyKV`, `snap_srvRest`; step 7 (the rest
 of the post) is framed here. (R4, 2026-11-07: over mvcc's API, the store restored in place by
 `KV.Restore.contract`, its handle `E.kv` and name `E.γ` kept, the KV at the image's model by the
-mode, `kvModelM E.authOn γr.kv A'`; until then the watchable store's sole writer at the restored
+mode, `kvModel γr.kv A'`; until then the watchable store's sole writer at the restored
 physical names, the restored log `[[], []] ++ R`, its records `r`, the KV's closer
 (`snap_kvCloserW`, `SnapApplyCloser.lean`, deleted with the closer).) -/
 theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
@@ -136,8 +136,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
     -- (strict M1) the KV at the applied `A`'s model, the image's committed log extending it, its
     -- history attaching a key only to a lease of the snapshot's table (`specSnapM`'s `hxA`, `hAA'`,
     -- `hnl`; auth-lease S3a §5: the mode's table, `appliedTableM E.authOn`)
-    (hxA : x.log = kvModelM E.authOn γr.kv A) (hAA' : A <+: A')
-    (hnl : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModelM E.authOn γr.kv A'))
+    (hxA : x.log = kvModel γr.kv A) (hAA' : A <+: A')
+    (hnl : ∀ (k : GoString) (id : w64), mvcc.leaseItemsOf (mvcc.stateAfter (kvModel γr.kv A'))
       !! ⟨k⟩ = some id → id ∈ srvIds E (appliedTableM E.authOn γr A').ids)
     -- (P6.2, 2026-11-03, F9) the rest model's members the image's
     (hmem : (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem = memI)
@@ -172,7 +172,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   subst hLr
   iunfold snapWalkPost at Hw
   icases Hw with ⟨%d', %π0, %g, %up', %opts', %L, %spc, %jf, %γcf, %w0, %RD0, %up, %lg, %ua,
-    %Hpure, #HB, #HhkAt', #HbhF', #HSC, -, -, -, #HCI', #HhkS, -, -, #Hro', #Hwa, #Hlga, Hwok,
+    %Hpure, #HB, #HhkAt', #HbhF', #HSC, -, -, #HCI', #HhkS, -, -, #Hro', #Hwa, #Hlga, Hwok,
     #HplRO, Hat, Hab, Hgv, Hbmr, Hbea, Hγt, Haub, Hclb, Hleb, Hlo, Hlrd, Hlrv, HLt1, HLt2, HEv,
     #HRqs, Hrdat, #Haus, Hrt, Hrb, Hrn, Hcm, Hbo, Hpl', HmO, HmB, HwSt, HcrO, HWtn, Htl, Hlgr, Hai, Hatt,
     Hds, Hms, Hcsa, Hcso, Hpath, #Hbf, Halb, HRD2, Hube, Hua, Hra, Hauar, HRD0, -⟩
@@ -205,8 +205,8 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   ihave Hauar := kvAuthM_snap s γ ci E π0 d.P d' g up' opts' al ast lp cl ua γr A' hany
     ⟨ho4, ho5⟩ $$ [Hauar]
   · iframe #; iframe Hauar
-  have hxl : x.log.length ≤ (kvModelM E.authOn γr.kv A').length := by
-    rw [hxA]; exact (srvApi.kvModelM_prefix E.authOn γr.kv A A' hAA').length_le
+  have hxl : x.log.length ≤ (kvModel γr.kv A').length := by
+    rw [hxA]; exact (kvModel_prefix γr.kv A A' hAA').length_le
   -- (auth-lease S4 item 7b) no lessor window, the default window token (`srvEnvOk`)
   ihave #HsrvW := Hsrv
   iunfold isServerM at HsrvW
@@ -214,7 +214,7 @@ theorem srvSnapApplied_of_walk [bkSem : go_etcd_io.etcd.server.v3.storage.backen
   iunfold srvFieldsAtM at HfW
   icases HfW with ⟨-, -, -, -, -, %HenvW, -⟩
   ihave HKV' := snap_applyKV s γ ci E ρ γr π0 d.P d' g up' opts' w0 RD0 al ast lp cl x A'
-      (srvIds E (appliedTableM E.authOn γr A').ids) E.authOn (srvAuthAtLog γr.kv srvAuthSt0 A') hxl hnl
+      (srvIds E (appliedTableM E.authOn γr A').ids) E.authOn (kvAuth γr.kv A') hxl hnl
       HenvW.2.2.1 $$
       [Huo' Hua HwSt HcrO HWtn HmO HmB Hlo Hlrd Hlrv HLt1 Hrdat HRD2 Hbea Hgv Hpl' Hrt Hra Hauar
         Hwok HRD0]

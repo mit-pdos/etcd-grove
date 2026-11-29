@@ -110,7 +110,7 @@ theorem errStr_statusErrOk [_root_.Perennial.errors.Assumptions] (x : Loc) (msg 
   isplitr
   rotate_left
   · ipureintro; exact ⟨⟨EtcdGrove.ErrorStringLeaf.noFormat, EtcdGrove.errorString_errorSig⟩,
-      go_etcd_io.etcd.cache.v3.stTypedErr_ptr _ hp⟩
+      go_etcd_io.etcd.cache.v3.stTypedErr_ptr _ hp, go_etcd_io.etcd.cache.v3.errReflOk_of_ptr _ hp⟩
   unfold go_etcd_io.etcd.cache.v3.grpcErrMethodsOk
   isplitl
   · iintro %h

@@ -18,7 +18,7 @@ shares each one in a non-atomic invariant (`Shared.lean`), not the model.
 
 `rep k v s` is indexed by the number `k` of steps that made `v` from `Init`'s value (`Init`
 gives index `0`, a step from index `k` gives `k + 1`), and `Step` need only work from an index
-below `2^60`: the checker steps a value only along its stack of linearized operations, distinct
+`k` with `k + 1 < 2^60`: the checker steps a value only along its stack of linearized operations, distinct
 operations of a history of fewer than `2^60` (`HistOk`). A model whose values grow with each step
 (a Go slice per pending operation, as `examples/linkv`'s) can bound their sizes by the index; a
 model whose values do not ignores it.
@@ -106,11 +106,12 @@ def initSpec (S : ModelSpec GF σ) (f : GoFunc) : IProp GF :=
     (App (Val #f) (Val #()))
   {{ (v : GoInterface), RET #v; S.rep 0 v S.M.init }})
 
-/-- `Step(state, input, output)`, on a value of index below `2^60`, steps as the model does, and
-gives the state value back. -/
+/-- `Step(state, input, output)`, on a value of index `k` with `k + 1 < 2^60` (the checker steps the
+value at its stack's depth, below the history's length: the step's index `k + 1` is below `2^60` too),
+steps as the model does, and gives the state value back. -/
 def stepSpec (S : ModelSpec GF σ) (f : GoFunc) : IProp GF :=
   iprop(∀ (k : Nat) (v : GoInterface) (s : σ) (i o : GoInterface),
-    {{ ⌜k < 2 ^ 60⌝ ∗ S.rep k v s ∗ S.ioOk i o }}
+    {{ ⌜k + 1 < 2 ^ 60⌝ ∗ S.rep k v s ∗ S.ioOk i o }}
       (App (App (App (Val #f) (Val #v)) (Val #i)) (Val #o))
     {{ (ok : Bool) (v' : GoInterface), RET (PairV #ok #v');
         S.rep k v s ∗ ⌜ok = (S.M.step s (i, o)).isSome⌝ ∗ stepPost S k s (i, o) v' }})
@@ -226,13 +227,13 @@ variable [package_sem : github_com.anishathalye.porcupine.Assumptions]
 variable {σ : Type}
 
 /-- `StepContext(ctx, state, input, output)`, on a context `ctx` (`isContext c cs`) and a value
-of index below `2^60`, steps as the model does, or refuses the operation once the context is done (`□ cs.PDone`, what
+of index `k` with `k + 1 < 2^60`, steps as the model does, or refuses the operation once the context is done (`□ cs.PDone`, what
 `isContext`'s `Err()` gives for a non-`nil` error): etcd's robustness model returns
 `(false, nil)` whenever `ctx.Err() != nil`. It gives the state value back in both cases. -/
 def stepCtxSpec (S : ModelSpec GF σ) (f : GoFunc) : IProp GF :=
   iprop(∀ (c : GoInterfaceOk) (cs : context.ContextDesc (IProp GF)) (k : Nat) (v : GoInterface)
       (s : σ) (i o : GoInterface),
-    {{ context.isContext c cs ∗ ⌜k < 2 ^ 60⌝ ∗ S.rep k v s ∗ S.ioOk i o }}
+    {{ context.isContext c cs ∗ ⌜k + 1 < 2 ^ 60⌝ ∗ S.rep k v s ∗ S.ioOk i o }}
       (App (App (App (App (Val #f) (Val #(GoInterface.ok c))) (Val #v)) (Val #i)) (Val #o))
     {{ (ok : Bool) (v' : GoInterface), RET (PairV #ok #v');
         S.rep k v s ∗

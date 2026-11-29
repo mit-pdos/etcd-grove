@@ -2,10 +2,11 @@
 
 # `raft/antithesis`: the top-level robustness result, proved
 
-`raft_antithesis_robust_msgs.spec`, stated in
+`raft_antithesis_robust_durable.spec` (parity batch B2), stated in
 `Spec/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/TopLevelRobustness.lean`, from
-`antithesis_adequate_of` (`Adequacy.lean`) and the linked `Main` (`Link.lean`'s `AntHarness.wp_Main`,
-at a storage model `Main.spec` does not mention: `memStorageModel`), with no hypothesis.
+`antithesis_adequate_of` (`Adequacy.lean`) and the linked `Main` at B2's scope (`Link.lean`'s
+`AntHarness.wp_MainB2`, over `RunCluster.wp_proofB2` and every callee's B2 proof, at a storage model
+`Main.specB2` does not mention: `memStorageModel`), with no hypothesis.
 -/
 module
 
@@ -34,17 +35,17 @@ attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp tr
 
 variable [go_gctx : GoGlobalContext]
 
-/-- `raft_antithesis_robust_msgs.spec`
+/-- `raft_antithesis_robust_durable.spec`
 (`Spec/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/TopLevelRobustness.lean`). -/
-theorem raft_antithesis_robust_msgs :
-    raft_antithesis_robust_msgs.spec := by
+theorem raft_antithesis_robust_durable :
+    raft_antithesis_robust_durable.spec := by
   intro lctx sem package_sem hLog σ g
   have wp_Main : antMainSpec := by
     intro hG _ _
     letI : MemStorReg antGF := ⟨default⟩
     letI : StorageModel antGF := memStorageModel
     intro _
-    exact AntHarness.wp_Main (GF := antGF) (hG := hG)
+    exact AntHarness.wp_MainB2 (GF := antGF) (hG := hG)
   exact
     Robustness.Robust.of_single_below fun hf n κs t2 σ2 hn Hsteps =>
       (antithesis_adequate_of wp_Main σ g hf.1 hf.2.1 hf.2.2 n hn κs t2 σ2 Hsteps).2

@@ -17,6 +17,38 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `reflectExt` has no crash interpretation (2026-11-28, reflect-ext, branch `reflect-ext/2026-11-27`)
+
+- **Limitation.** Perennial's reflection extension (`GooseLang/Ext/Reflect/{Impl,Specs}.lean`, on its
+  branch `reflect-ext/2026-11-27`) gives `reflect_semantics`, `reflect_interp` and
+  `reflect_init_compat`, but no `ExtCrashInterp reflectExt`, which every closed list of extensions run
+  with crashes needs (`GooseCrashInterp`'s tuple).
+- **Who needs it.** Every crash-adequacy list here (`fsExts`, `osFsExts`, `netExts`, `kvraftExts`,
+  `kvraftUdpExts` and their `...With Q` variants), now that each has `reflectExt`.
+- **Workaround here.** `GooseLang/Ext/Reflect/CrashInterp.lean`'s `reflect_crash_interp`: `crashStart`
+  is `emp`, the ghost state (none) stays none. Untrusted.
+- **Proposed change.** The same instance in Perennial's `Ext/Reflect/Specs.lean` (or beside
+  `CrashAdequacy.lean`), on the reflect-ext branch; then this module goes.
+- **Status.** Done (2026-11-29): Perennial `284d1037f` (mit-pdos/perennial#717) has it, in
+  `Perennial/GooseLang/Ext/Reflect/CrashInterp.lean` (not `Specs.lean`, which is in `CrashAdequacy`'s
+  import closure); the local module is gone.
+
+### Thread ids separate from thread tokens (2026-11-28, Antithesis parity B2; mit-pdos/perennial#716)
+
+- **Limitation.** `sync.tokJoin` bounds a WaitGroup's `int32` counter by the thread tokens in its slots. A goroutine
+  that keeps a whole `threadTok` of its own (it forks) runs on a lent slot, and the `Add` law (`lendLawCtr`) bounds
+  `n` deposited tokens plus `b` receipts knowing only `n < threadBound`: a client with K lent slots needs
+  `threadBound + K ≤ 2^31`, although in Go the counter is at most the live threads (each running lent-slot goroutine
+  is charged twice, its token and its slot). No sound `tokJoin`-only fix: tokens and receipts are both created at
+  every fork; `tokJoinL` halves the bound for clients that fork further.
+- **Who needs it.** `raft_antithesis_robust_durable` (etcd-grove#33, B2): `antThreadBound = 2^31 - 5` for the
+  harness's (at most 5) node goroutines on lent `nodesWg` slots (`RunClusterLendB2.lean`, `slotLendLaw`).
+- **Workaround here.** The lowered bound, stated in the theorem's docstring (approved by Upamanyu 2026-11-28).
+- **Proposed fix.** A `threadId` per thread, separate from its token: minted at `fork` from a stock of
+  `threadBound - 1`, returned at exit (`threadIds b ⊢ b < threadBound`); a join variant whose slots hold ids (the
+  adder swaps its id for the child's at `go`). Core program logic (fork/exit rules, thread fuel, adequacy; proved,
+  not trusted); the old rules as corollaries. Upamanyu's call; nobody on it.
+
 ### `context.WithCancel`'s `cancel` does not say `Err()` returns `Canceled` (2026-11-24, grpc-trusted-T, T4)
 
 - **Limitation.** Perennial's `context.WithCancel.spec` gives the cancel function's post `ContextClosed γ'`
@@ -619,7 +651,10 @@ trusted-model change, for the user). Proposed: `time.Until.spec` beside `Since`'
 - **Workaround here.** The axioms above.
 - **Proposed.** Not designed. A semantics of unsafe and reflect is adequate for etcd only if
   every snippet is provably panic-free from it.
-- **Status.** Requirements only.
+- **Status.** Requirements only. (2026-11-24, branch `specreq-reflect-cov/2026-11-24`) The reflect
+  snippets now cover every reflection use pattern of the verified code and the libraries it reaches
+  (22 files, `examples/specreq/reflect/doc.go`'s table; the unsafe-dependent ones in `unsafedep.go`),
+  translated by goose project `specreq-reflect`, for the reflection semantics being designed.
 
 ### Adequacy's thread bound is about every execution, so it caps the step count: landed, in the pin since `c44b74871` (2026-11-19, the closed theorems' step bounds; the distributed form since `1b144292b`, 2026-11-20)
 
@@ -4908,6 +4943,24 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `internal.strconv.parseInt_fmtInt10_0`. Here `Atoi_dec` is proved from it (`Proof/strconv/Atoi_dec.lean`), once
   the pin includes it.
 
+## A struct of comparable fields is not a safe map key without a hand proof (2026-11-28, K9-10)
+
+- **Limitation.** `SafeMapKey key_type k` (`Perennial/Golang/Theory/Map.lean`) has one generic
+  instance, `safeMapKey_of_go_eq`, which needs `⟦GoOp GoEquals key_type, (#k, #k')⟧ ⤳ #(decide (k = k'))`
+  as one step. A struct's `==` is `go_eq_struct` (`Defn/PostLang.lean`), a chain of `if`s over its
+  fields, so no struct key gets the instance: each proof here steps the fields by hand
+  (`ikey_safeMapKey`, `ckey_safeMapKey` in `etcd3/SharedDefs.lean`, 3 and 4 fields). K9's `stepIdx` keys
+  its memo by `wkey`, whose `Input` has 33 fields, one an `Obj` of 8.
+- **Workaround.** `split_field_eq` (`Proof/.../k8s/etcd3/WMemo.lean`): a tactic that splits on the
+  first field comparison `decide (a = b)` left in the goal and rewrites it; `wkey_safeMapKey` is
+  `wp_pures; repeat' (split_field_eq <;> try wp_pures)`, closed by the structures' `ext` lemmas.
+  No axiom, no trusted text.
+- **Proposed change.** A generic instance in `Theory/Map.lean`: for a struct type whose Lean record
+  has a `TypeRepr`, every field strictly comparable (`IsStrictlyComparable`, or recursively a struct
+  of such fields), `GoEquals` on it is a `PureWp` to `#(decide (k = k'))` (induction over
+  `fds_unsealed` with the field getters), so that `safeMapKey_of_go_eq` (or a `PureWp` variant of it)
+  applies to every such key, generated structs included. Independent of this proof; to be designed and
+  reviewed in Perennial.
 ## 2026-11-28: `sync/atomic`'s Load/Store atomic updates as crash-token updates (hraft_robust, #48)
 
 - **Limitation.** `sync.atomic`'s `LoadUint64`/`StoreUint64` specs take a plain atomic update (`|={⊤,∅}=>`), so a
@@ -4918,4 +4971,26 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   impls with `wp_atomic_nc` (no axiom).
 - **Proposed change.** The atomic specs' atomic updates become `ncfupd`s, as the channel specs' already are
   (`ChanAuBase`): a plain update is one (`ncfupd_of_fupd`), so existing clients are unaffected.
+- **Status.** Not yet proposed.
+
+## Slice literals of expressions (2026-11-28, hraft deployment value, helper A)
+
+- **Limitation.** Perennial's `pure_wp_array_lit` and `wp_slice_literal`/`wp_slice_literal_nonnull` step a
+  slice literal only when its elements are values, or a list of values fixed before it runs. A literal
+  whose elements are expressions (struct literals, inner slice literals: a deployment's
+  `[]Member{{RPC: …, Conf: …}, …}`) needs its elements chosen as it evaluates.
+- **Who needs it.** The deployment literals of the examples' top-level theorems: etcd/dist's
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/DeploymentLit.lean`) and the hraft kit's
+  (`Dsverify/Proof/github_com/hashicorp/raft/examples/hraftnet/DeploymentLit.lean`).
+- **Workaround.** `Proof/SliceLit.lean` (imports only Perennial; moved unchanged out of etcd/dist's
+  `DeploymentLit.lean`): `arrayLitKEe`, `arrayLiteralSize_unkeyed`, `wp_arrayLit_exprs_set_val`,
+  `wp_arrayLit_exprs_set`, `wp_arrayLit_exprs_fold`, `wp_slice_literal_exprs_ex` (etcd/dist's
+  `wp_slice_literal_ex`, renamed: the tcb report loads the Dsverify part's roots together, and raxos's
+  copy declares `Perennial.wp_slice_literal_ex`), `wp_sliceLit_exprs`, and the
+  helpers `bigSepL2_ownSlice_persist`, `bigSepL2_eq_map`. No axiom. Similar local copies:
+  `Dsverify/Proof/raxos/Proxy/SliceLit.lean`, `Proof/.../mvccfull/SliceLiteralEx.lean` and raft's
+  `LemmasEnts.lean` each prove a `wp_slice_literal_ex`.
+- **Proposed change.** These lemmas in Perennial's `Golang/Theory/ArrayLit.lean`/`Slice.lean` (one
+  `wp_slice_literal_ex`, the copies here retired onto it), `bigSepL2_eq_map`/`bigSepL2_ownSlice_persist` with
+  the big-op and slice lemmas. Facts about GooseLang only; no model change.
 - **Status.** Not yet proposed.

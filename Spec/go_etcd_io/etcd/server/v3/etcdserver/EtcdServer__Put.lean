@@ -66,7 +66,7 @@ abbrev EtcdServer.Put.spec : Prop :=
           (∃ lt, ⌜(E.authOn = false ∨ ρ.kv.lm = .none → lt = []) ∧
               ¬ (kvStateOf x.log lt).leaseMissing op.leaseID⌝ ∗ Q (kvStateOf x.log lt)) ∗
           hdrBoundM E.authOn s E tok hm ∗
-          □ (⌜E.authOn = true⌝ → ∃ L, ⌜grantedAt ρ.kv srvAuthSt0 (apply.withHeader (irrPut op) hm) L⌝ ∗
+          □ (⌜E.authOn = true⌝ → ∃ L, ⌜grantedAt ρ.kv (apply.withHeader (irrPut op) hm) L⌝ ∗
             pubAfterM true E ρ (apply.withHeader (irrPut op) hm) L)) ∨
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ hm : apply.HeaderModel, appliedErr E (apply.withHeader (irrPut op) hm) F err ∗

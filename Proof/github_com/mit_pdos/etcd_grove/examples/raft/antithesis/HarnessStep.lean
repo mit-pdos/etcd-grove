@@ -33,16 +33,6 @@ theorem lcpLen_self : ∀ (l : List EntryM), lcpLen l l = l.length
     unfold lcpLen
     simp only [List.length_cons, lcpLen_self l, ite_true]
 
-/-- **The run's mode without B1's off features** (`ModeRun`: `γ.R.md = scopeMd γ.scope`; `DrainB1`'s
-scope bits): no snapshots, no conf changes, no forwarding, no async storage. -/
-theorem rMd_flags {s : H.Scope} {m : H.Mode} {R : AntSim.RunCfg} (hmr : ModeRun s m R)
-    (hb1 : DrainB1 s m) :
-    R.md.snapshots = false ∧ R.md.confChanges = false ∧ R.md.forwarding = false ∧
-      R.md.async = false := by
-  rw [hmr.2.2.2.2.1]
-  obtain ⟨-, -, -, -, -, -, h1, h2, h3, h4⟩ := hb1
-  exact ⟨h1, h2, h3, h4⟩
-
 /-- A transfer request keeps the log (`TransferEndR`: kept, or a leader's sends). -/
 theorem transferEndR_log {id to : w64} {r r' : RState} (h : TransferEndR id r to r') :
     r'.p.log = r.p.log := by
@@ -70,11 +60,11 @@ theorem netTypes_sub_stepTypes {md : RnMode} {t : w32} (h : t ∈ netTypes md) :
   unfold stepTypes
   simp only [List.mem_append] at h ⊢
   rcases h with (((h | h) | h) | h) | h
-  · exact .inl (.inl (.inl (.inl (.inl (.inl h)))))
-  · exact .inl (.inl (.inl (.inl (.inl (.inr h)))))
+  · exact .inl (.inl (.inl (.inl (.inl h))))
   · exact .inl (.inl (.inl (.inl (.inr h))))
+  · exact .inl (.inl (.inl (.inr h)))
+  · exact .inr h
   · exact .inl (.inr h)
-  · exact .inl (.inl (.inr h))
 
 /-- **An in-flight protocol message read at its type** (`absMsgOf`, no snapshot): `absMsg`. -/
 theorem netFacts_absMsg {R : AntSim.RunCfg} {st : MsgSt} {m : Msg} (h : NetFacts R st m)
@@ -288,7 +278,6 @@ theorem nodeId_mem_voters0 {s : H.Scope} {m : H.Mode} {R : AntSim.RunCfg} (hin :
       rw [hnv] at h; cases h
   exact (AntSim.mem_voters0 R i.isLt).mpr (by have := i.isLt; omega)
 
-
 end pure
 
 section laws
@@ -297,30 +286,6 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [StorageModel GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
-
-/-- **After a drain, the cause cell reset** (`n.cause = nil`, `node.step`'s last line): node `j` is
-between inputs again. -/
-theorem nodeOwn_drained_reset (c : Loc) (γ : AntNames) (j : Fin γ.R.N) (n : Loc) (v : AntSim.NodeView) :
-    nodeOwn (GF := GF) c γ j n v .drained ⊢
-      ∃ cl : Loc, n.[H.node, go!"cause"] ↦ cl ∗
-        (n.[H.node, go!"cause"] ↦ (null : Loc) -∗ nodeOwn c γ j n v .idle) := by
-  unfold nodeOwn
-  iintro ⟨%d, %rn, %ms, %hsl, %cl, %csl, %role, %applied, #Hd, Hmem, Hrn, Hms, Hrole, Hhs, Hcause,
-    Happ, Hconf, Hv, Hl, %HN, Hdisk, %si, %rs, %qs, %ip, %r, Hstor, %Hsto, Hraw, Hnr, %Hrv, #Hhsro,
-    #Hcs, #Hrq, %Hc0, %Hph, -⟩
-  iexists cl
-  iframe Hcause
-  iintro Hcause
-  iexists d, rn, ms, hsl, null, csl, role, applied
-  iframe Hd Hmem Hrn Hms Hrole Hhs Hcause Happ Hconf Hv Hl
-  isplitr
-  · ipureintro; exact HN
-  dsimp only
-  iframe Hdisk
-  iexists si, rs, qs, ip, r
-  iframe Hstor Hraw Hnr Hhsro Hcs Hrq
-  ipureintro
-  exact ⟨Hsto, Hrv, Hc0, Hph.1, Hph.2.1, Hph.2.2.1, Hph.2.2.2.1, Hph.2.2.2.2, rfl⟩
 
 /-- **The cause cell after a protocol message's input** (`n.cause = &cause`, `cause := msgOf(m,
 n.id)`): the report of the message, sent, with its receipts (`msgOf`'s, one per entry, and two more). -/
@@ -380,41 +345,6 @@ theorem causeOwn_recvX (γ : AntNames) (j : Fin γ.R.N) (v : AntSim.NodeView) (c
     ipureintro; exact ⟨hcl, rfl⟩
   iapply (receipt_add (GF := GF) 1 1).2
   iframe Hr1 Hr2
-
-/-- **A `MsgTimeoutNow`'s acknowledgement against the receiver's disk** (what `node.step` uses for a
-received `MsgTimeoutNow`): an acknowledgement past index `0` of node `j` is at a term at most its
-disk's. `isAcked_term_le` on `nodeRaft`'s `ownDurGhost γ id rs.dur`, whose term is the disk's by
-`RsView`'s last conjunct. -/
-theorem nodeOwn_acked (c : Loc) (γ : AntNames) (j : Fin γ.R.N) (n : Loc) (v : AntSim.NodeView)
-    (t i : w64) :
-    nodeOwn (GF := GF) c γ j n v .idle ∗ isAcked γ.raft.raftNames (AntSim.nodeId j) t i ⊢
-      ⌜uint.Z i ≠ 0 → uint.Z t ≤ uint.Z v.dur.term⌝ ∗ nodeOwn c γ j n v .idle := by
-  unfold nodeOwn
-  iintro ⟨⟨%d, %rn, %ms, %hsl, %cl, %csl, %role, %applied, #Hd, Hmem, Hrn, Hms, Hrole, Hhs, Hcause,
-    Happ, Hconf, Hv, Hl, %HN, Hdisk, %si, %rs, %qs, %ip, %r, Hstor, %Hsto, Hraw, Hnr, %Hrv, #Hhsro,
-    #Hcs, #Hrq, %Hc0, %Hph⟩, Ha⟩
-  iunfold nodeRaft at Hnr
-  icases Hnr with ⟨%x, %g, Hgv, Hsf, Hdg, Htc, Hb, %Hst⟩
-  icases isAcked_term_le (GF := GF) γ.raft.raftNames (AntSim.nodeId j) t i rs.dur $$ Hdg Ha with
-    ⟨%hle, Hdg⟩
-  isplitr
-  · ipureintro; intro hi; rw [← Hrv.1.2.2.2.2.2.2.2]; exact hle hi
-  iexists d, rn, ms, hsl, cl, csl, role, applied
-  iframe Hd Hmem Hrn Hms Hrole Hhs Hcause Happ Hconf Hv Hl
-  isplitr
-  · ipureintro; exact HN
-  dsimp only
-  iframe Hdisk
-  iexists si, rs, qs, ip, r
-  iframe Hstor Hraw Hhsro Hcs Hrq
-  isplitr
-  · ipureintro; exact Hsto
-  isplitl [Hgv Hsf Hdg Htc Hb]
-  · iunfold nodeRaft
-    iexists x, g
-    iframe Hgv Hsf Hdg Htc Hb
-    ipureintro; exact Hst
-  ipureintro; exact ⟨Hrv, Hc0, Hph⟩
 
 /-- A receipt for a premise that may be off (`rnBudget_step`'s `⧗ (if P then 1 else 0)`). -/
 theorem receipt_ite (P : Prop) [Decidable P] :

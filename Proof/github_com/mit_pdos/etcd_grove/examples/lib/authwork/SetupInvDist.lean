@@ -117,7 +117,7 @@ theorem setupD_histAu (γR : ServerRaftNames) (γk : KVNames) (γz : GName) (j :
     (rq₀ : apply.IRRModel) (hj : setupReqAtD j rq₀) (hj7 : j < 7) (P : Option GoString)
     (hP : P = none) :
     ⊢ authHistCell (GF := GF) γk γz -∗ setupInv γz -∗
-      histAu γR γk srvAuthSt0 (fun hm => iprop(⌜etcd_dist.authd.userOk P hm.username⌝)) rq₀
+      histAu γR γk (fun hm => iprop(⌜etcd_dist.authd.userOk P hm.username⌝)) rq₀
         (fun _ => effLb γk j) := by
   subst hP
   iintro #Hc #Hn
@@ -189,7 +189,7 @@ at the view): appended to the open history at `setupSt`, and the cell frozen the
 theorem setupD_histAu_enable (γR : ServerRaftNames) (γk : KVNames) (γz : GName) (P : Option GoString)
     (hP : P = none) :
     ⊢ authHistCell (GF := GF) γk γz -∗ setupInv γz -∗ (□ ∀ i, ⌜i < 7⌝ -∗ effLb γk i) -∗
-      histAu γR γk srvAuthSt0 (fun hm => iprop(⌜etcd_dist.authd.userOk P hm.username⌝))
+      histAu γR γk (fun hm => iprop(⌜etcd_dist.authd.userOk P hm.username⌝))
         irrAuthEnable (setupDone γR γk γz) := by
   subst hP
   iintro #Hc #Hn #Hall
@@ -282,7 +282,7 @@ theorem setupD_histAu_enable (γR : ServerRaftNames) (γk : KVNames) (γz : GNam
       iframe HLe Hm
       ipureintro
       refine ⟨hL', ?_, hlast, heff, rfl⟩
-      rw [← admStates_getLastD γk srvAuthSt0 _ srvAuthSt0, hL']
+      rw [← admStates_getLastD γk _ srvAuthSt0, hL']
       simp [List.getLastD_eq_getLast?]
     · obtain ⟨r, hs₀, rfl, -⟩ := Hok
       simp [List.getLastD_eq_getLast?, setupSt] at hen
@@ -312,18 +312,18 @@ theorem setupD_reply [NetProtoGS] (eps : List GoString) (Γ : etcd_dist.DistView
   have hok := Hw.2.1 hna
   have Hu := userOk_none _ Hw.2.2
   have hen := adminOk_anon _ rq₀ hm Hu hok.1
-  have hmem : srvAuthAtLog Γ.kv srvAuthSt0 L ∈ admStates Γ.kv srvAuthSt0 L := by
-    rw [← admStates_getLastD Γ.kv srvAuthSt0 L srvAuthSt0]
-    exact getLastD_mem _ _ (admStates_ne_nil _ _ _)
+  have hmem : kvAuth Γ.kv L ∈ admStates Γ.kv L := by
+    rw [← admStates_getLastD Γ.kv L srvAuthSt0]
+    exact getLastD_mem _ _ (admStates_ne_nil _ _)
   imod (setup_lb_like Γ.kv γz _ _ Ek h1 h2 hmem hen) $$ Hc Hn Hlb with Hl
   icases Hl with %hl
-  have hsame : adminNext (apply.withHeader rq₀ hm) (srvAuthAtLog Γ.kv srvAuthSt0 L) =
-      srvAuthAtLog Γ.kv srvAuthSt0 L := by
+  have hsame : adminNext (apply.withHeader rq₀ hm) (kvAuth Γ.kv L) =
+      kvAuth Γ.kv L := by
     exact _root_.Classical.byContradiction fun hne => Hnadm ⟨hok.1, hne⟩
   obtain ⟨-, he⟩ := setup_notRec_eff j rq₀ hj hm _ hl hok hsame
   imodintro
   iunfold effLb
-  iexists _, srvAuthAtLog Γ.kv srvAuthSt0 L
+  iexists _, kvAuth Γ.kv L
   iframe Hlb
   ipureintro
   exact ⟨hmem, he⟩
@@ -337,7 +337,7 @@ theorem setupD_reply_enable [NetProtoGS] (eps : List GoString) (Γ : etcd_dist.D
       etcd_dist.authd.adminRepliedD eps Γ γR P irrAuthEnable (setupDone γR Γ.kv γz) ={Ek}=∗
       ∃ (hs : List AuthState) (Lset : List EntryModel) (r : Nat),
         authHistFrozen Γ.kv γz hs ∗ srvReqLogLb γR Lset ∗
-        ⌜admStates Γ.kv srvAuthSt0 Lset = hs ∧ srvAuthAtLog Γ.kv srvAuthSt0 Lset = setupSt r⌝ := by
+        ⌜admStates Γ.kv Lset = hs ∧ kvAuth Γ.kv Lset = setupSt r⌝ := by
   subst hP
   iintro #Hc #Hn Hr
   iunfold etcd_dist.authd.adminRepliedD at Hr
@@ -361,13 +361,13 @@ theorem setupD_reply_enable [NetProtoGS] (eps : List GoString) (Γ : etcd_dist.D
   have hok := Hw.2.1 hna
   have Hu := userOk_none _ Hw.2.2
   have hen := adminOk_anon _ irrAuthEnable hm Hu hok.1
-  have hmem : srvAuthAtLog Γ.kv srvAuthSt0 L ∈ admStates Γ.kv srvAuthSt0 L := by
-    rw [← admStates_getLastD Γ.kv srvAuthSt0 L srvAuthSt0]
-    exact getLastD_mem _ _ (admStates_ne_nil _ _ _)
+  have hmem : kvAuth Γ.kv L ∈ admStates Γ.kv L := by
+    rw [← admStates_getLastD Γ.kv L srvAuthSt0]
+    exact getLastD_mem _ _ (admStates_ne_nil _ _)
   imod (setup_lb_like Γ.kv γz _ _ Ek h1 h2 hmem hen) $$ Hc Hn Hlb with Hl
   icases Hl with %hl
-  have hsame : adminNext (apply.withHeader irrAuthEnable hm) (srvAuthAtLog Γ.kv srvAuthSt0 L) =
-      srvAuthAtLog Γ.kv srvAuthSt0 L := by
+  have hsame : adminNext (apply.withHeader irrAuthEnable hm) (kvAuth Γ.kv L) =
+      kvAuth Γ.kv L := by
     exact _root_.Classical.byContradiction fun hne => Hnadm ⟨hok.1, hne⟩
   obtain ⟨h7, -⟩ := setup_notRec_eff 7 irrAuthEnable rfl hm _ hl hok hsame
   omega

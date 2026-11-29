@@ -33,11 +33,15 @@ open Robustness Fs
 theorem mvccfull_robust.premisesSat : premise_sat% mvccfull_robust.spec without [HEnv] := by
   intros
   have hr : RootForm (slashB :: go!"w") := rootForm_one _ (by decide)
-  exact ⟨slashB :: go!"w", freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ()),
-    ⟨((), (), ()), ∅⟩, fsInit_fsOneRoot _ hr, 0, List.mem_singleton.2 rfl,
-    (robustStart_one (σ := freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ()))
-      (g := ⟨((), (), ()), ∅⟩) (fresh_freshState _) (by exts_init)
-      (by exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial⟩)).1⟩
+  exact ⟨slashB :: go!"w", freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ((), ())),
+    ⟨((), (), ((), ())), ∅⟩, fsInit_fsOneRoot _ hr, 0, List.mem_singleton.2 rfl,
+    (robustStart_one (σ := freshState ((∅ : IdIssueState), fsOneRoot (slashB :: go!"w"), ((), ())))
+      (g := ⟨((), (), ((), ())), ∅⟩) (fresh_freshState _) (by exts_init)
+      (by first
+        | exts_init
+        | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial, trivial⟩
+        | exact ⟨trivial, fsInit_fsOneRoot _ hr, ⟨trivial, trivial⟩⟩
+        | exact ⟨trivial, fsInit_fsOneRoot _ hr, trivial⟩)).1⟩
 
 end EtcdGrove
 end Perennial

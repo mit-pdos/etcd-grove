@@ -42,7 +42,7 @@ variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3lock.Assumptions]
 variable [EM : EtcdModel GF]
 
-theorem lockServer.wp_Lock :
+theorem lockServer.wp_Lock [HasExt reflectExt] :
     EtcdGrove.v3lock.lockServer.Lock.spec (GF := GF) (hG := hG) :=
   EtcdGrove.v3lock.lockServer.Lock.wp_proof concurrency.wp_NewSession concurrency.wp_WithLease concurrency.wp_WithContext concurrency.Session.wp_Orphan concurrency.wp_NewMutex concurrency.Mutex.wp_Lock concurrency.Mutex.wp_Header concurrency.Mutex.wp_Key
 

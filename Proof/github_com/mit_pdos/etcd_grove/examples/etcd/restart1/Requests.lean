@@ -65,7 +65,7 @@ theorem putRequestIs_alloc (r : Loc) (v : etcdserverpb.PutRequest) (k val : GoSt
 
 /-- **An allocated `*pb.RangeRequest` denotes its range** (see the file header). -/
 theorem rangeRequestIs_alloc (r : Loc) (v : etcdserverpb.RangeRequest) (k e : GoString)
-    (hk : sint.Z v.Key'.len < 2 ^ 63 - 1) :
+    (hk : sint.Z v.Key'.len < 2 ^ 63 - 1) (he : v.RangeEnd' = slice.nil ∨ e ≠ []) :
     (r ↦ v : IProp GF) ∗ v.Key' ↦*□ k ∗ v.RangeEnd' ↦*□ e ⊢
       |={⊤}=> txn.rangeRequestIs r
         (txn.rangeOpOf k (txn.rangeEndOf v.RangeEnd' e) v.Revision' v.Limit' v.SortOrder'
@@ -94,7 +94,7 @@ theorem rangeRequestIs_alloc (r : Loc) (v : etcdserverpb.RangeRequest) (k e : Go
     v.Serializable', v.KeysOnly', v.CountOnly', v.MinModRevision', v.MaxModRevision',
     v.MinCreateRevision', v.MaxCreateRevision'
   iframe #
-  ipureintro; exact ⟨rfl, hk⟩
+  ipureintro; exact ⟨rfl, hk, he⟩
 
 end laws
 

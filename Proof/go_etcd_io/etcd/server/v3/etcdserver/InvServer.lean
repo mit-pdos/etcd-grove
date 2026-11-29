@@ -95,10 +95,74 @@ instance isServerCI_persistent (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Clus
 `InvApply.lean`); a caller at the trivial row passes nothing. -/
 variable {Rw : TRow GF}
 
+section metaRd
+variable [bk_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
+
+/-- **A reader slot of the backend `bl`** at the names `γB`, `P` (2026-11-29, the meta-read fix): a
+slot of its read transaction's lock and a share of its open token, what the real `readTx.RLock`
+takes (`mvcc.bkRTx γB P bl`, mvcc's reader token, is this by definition). -/
+def metaSlot (γB : backend.BNames) (P : backend.BParams) (bl : Loc) : IProp GF :=
+  iprop(backend.rdTok γB P bl ∗ backend.bOpen γB backend.rdOpen)
+
+/-- **The apply thread's meta reads of the backend `bl`, at its names** (2026-11-29, the meta-read
+fix): `b` is `bl`, the apply thread owns one of its reader slots (`metaSlot γB P bl`), and its
+`ReadTx` reads the meta keys at the read view `readView γ` (`isMetaBackend`) with that slot as the
+reader's token `RT` (its `RLock` takes it, its `RUnlock` gives it back) and, for the reads without
+`RLock` (`UnsafeConsistentIndex`'s, which the post-lock hook makes), the batch lock's token
+`γ.pend` with that slot. The slot holds a share of the open token, so no read is possible once a
+`Close` has taken the whole token: the slot must be given back to it. -/
+def applyMetaAt (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc)
+    (b : GoInterface) : IProp GF :=
+  iprop(⌜b = interface.mkOk (go.GoType.PointerType
+      go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #bl⌝ ∗
+    metaSlot γB P bl ∗
+    isMetaBackend b (⊤ \ ↑applyN) (readView γ) (metaSlot γB P bl)
+      iprop(token γ.pend ∗ metaSlot γB P bl))
+
+/-- **The apply thread's meta reads of the backend `b`** (2026-11-29, the meta-read fix):
+`applyMetaAt` at some names whose open token's names are the protocol's physical ones
+(`γ.ph.bopn`, `γ.ph.bcls`), so that the backend's `Close` can take the slot's open share back
+(`applyMeta_share`). Until then `isMetaBackend b (⊤ \ ↑applyN) (readView γ)`, persistent, with no
+token for its reads, `RLock` or `RUnlock`. -/
+def applyMeta (γ : ApplyNames) (b : GoInterface) : IProp GF :=
+  iprop(∃ (γB : backend.BNames) (P : backend.BParams) (bl : Loc),
+    ⌜γB.opn = γ.ph.bopn ∧ γB.cls = γ.ph.bcls⌝ ∗ applyMetaAt γ γB P bl b)
+
+/-- The open token depends only on its two names. -/
+theorem bOpen_congr (γ1 γ2 : backend.BNames) (q : Qp) (h1 : γ1.opn = γ2.opn)
+    (h2 : γ1.cls = γ2.cls) : backend.bOpen (GF := GF) γ1 q = backend.bOpen γ2 q := by
+  unfold backend.bOpen; rw [h1, h2]
+
+/-- **The meta reader's open share, for a `Close`** of the backend at the names `γB'` (those of
+the protocol's physical names). -/
+theorem applyMeta_share (γ : ApplyNames) (b : GoInterface) (γB' : backend.BNames)
+    (h1 : γ.ph.bopn = γB'.opn) (h2 : γ.ph.bcls = γB'.cls) :
+    applyMeta (GF := GF) γ b ⊢ backend.bOpen γB' backend.rdOpen := by
+  iintro Hm
+  iunfold applyMeta at Hm
+  icases Hm with ⟨%γB, %P, %bl, %Hn, Hat⟩
+  iunfold applyMetaAt at Hat
+  icases Hat with ⟨-, Hslot, -⟩
+  iunfold metaSlot at Hslot
+  icases Hslot with ⟨-, Ho⟩
+  rw [bOpen_congr γB γB' backend.rdOpen (Hn.1.trans h1) (Hn.2.trans h2)] at *
+  iexact Ho
+
+/-- `applyMetaAt` is an `applyMeta` at names agreeing with the protocol's. -/
+theorem applyMeta_of_at (γ : ApplyNames) (γB : backend.BNames) (P : backend.BParams) (bl : Loc)
+    (b : GoInterface) (h1 : γB.opn = γ.ph.bopn) (h2 : γB.cls = γ.ph.bcls) :
+    applyMetaAt (GF := GF) γ γB P bl b ⊢ applyMeta γ b := by
+  iintro Hat
+  iunfold applyMeta
+  iexists γB, P, bl
+  iframe Hat
+  ipureintro; exact ⟨h1, h2⟩
+
 /-- The apply thread's backend: its half of `ci.be`, the backend `b`, whose read view is the
-protocol's. -/
+protocol's, with its reader's slot (`applyMeta`; 2026-11-29, the meta-read fix: until then
+`isMetaBackend b (⊤ \ ↑applyN) (readView γ)`, no token). -/
 def applyBackend (γ : ApplyNames) (ci : Loc) (b : GoInterface) : IProp GF :=
-  iprop(ciOwner ci b ∗ isMetaBackend b (⊤ \ ↑applyN) (readView γ))
+  iprop(ciOwner ci b ∗ applyMeta γ b)
 
 /-- The batch lock's resources but its token: what the post-lock hook leaves, the entry's
 writes in flight. -/
@@ -227,28 +291,76 @@ index's specs give it to the caller inside their atomic updates, where no step s
 section derived
 variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.cindex.Assumptions]
 
-/-- `ci.UnsafeConsistentIndex()` by the apply thread: `ciEff`, loading `ci` if it was 0. -/
+/-- `ci.ConsistentIndex()` by the apply thread at its meta reader's names: `ciEff`, loading `ci` if
+it was 0 (the load's `RLock` takes the slot, its `RUnlock` gives it back). -/
+theorem wp_ci_getAt (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
+    (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci : Loc) (γB : backend.BNames)
+    (Pb : backend.BParams) (bl : Loc) (b : GoInterface) (rt : w64) (st : ApplyState)
+    (hp : st.pending = false) :
+    ⊢ ∀ Φ : val → IProp GF,
+      (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
+      isCI ci γ.ci P ∗ inv applyN (consInv γ Rw) ∗ applyThread γ st ∗ ciOwner ci b ∗
+      applyMetaAt γ γB Pb bl b ∗
+      ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt)) -∗
+      (applyThread γ (stLoaded γ st) ∗ ciOwner ci b ∗ applyMetaAt γ γB Pb bl b ∗
+        ciRaftTerm γ.ci rt -∗ Φ #(ciEff γ st.k)) -∗
+      WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
+        (Val #())) {{ Φ }} := by
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hown, Hat, Hrt, #HP0⟩ HΦ
+  iunfold applyMetaAt at Hat
+  icases Hat with ⟨%Hb, Hslot, #Hmb⟩
+  iapply (hC ci γ.ci P b rt (⊤ \ ↑applyN) (readView γ) (metaSlot γB Pb bl)
+      iprop(token γ.pend ∗ metaSlot γB Pb bl)) $$ [Hown Hrt Hslot] [HΦ Hst]
+  · iframe Hpkg Hci Hown Hmb Hrt Hslot
+  iapply ci_get_au P γ ci b rt st hp (fun v => iprop(metaSlot γB Pb bl -∗ Φ v)) $$ Hinv HP0 Hst
+  iintro Hst Hown Hrt Hslot
+  iapply HΦ
+  iframe Hst Hown Hrt
+  iunfold applyMetaAt
+  isplitr
+  · ipureintro; exact Hb
+  iframe Hslot Hmb
+
+/-- `ci.UnsafeConsistentIndex()` by the apply thread, holding the batch lock's token `γ.pend`
+(its unlocked reads hold it with the meta reader's slot: `applyMetaAt`): `ciEff`, loading `ci` if
+it was 0. -/
 theorem wp_ci_unsafeGet (hU : consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG))
     (P : w64 → w64 → w64 → IProp GF) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (rt : w64)
     (st : ApplyState) (hp : st.pending = false) :
     ⊢ ∀ Φ : val → IProp GF,
       (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗
       isCI ci γ.ci P ∗ inv applyN (consInv γ Rw) ∗ applyThread γ st ∗ applyBackend γ ci b ∗
-      ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt)) -∗
-      (applyThread γ (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt -∗ Φ #(ciEff γ st.k)) -∗
+      ciRaftTerm γ.ci rt ∗ (⌜st.k = W64 0 → γ.m0.1 = W64 0⌝ ∨ □ P γ.m0.1 γ.m0.2 rt) ∗
+      token γ.pend) -∗
+      (applyThread γ (stLoaded γ st) ∗ applyBackend γ ci b ∗ ciRaftTerm γ.ci rt ∗ token γ.pend -∗
+        Φ #(ciEff γ st.k)) -∗
       WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"UnsafeConsistentIndex"))
         (Val #())) {{ Φ }} := by
-  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hbe, Hrt, #HP0⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hbe, Hrt, #HP0, Htok⟩ HΦ
   iunfold applyBackend at Hbe
-  icases Hbe with ⟨Hown, #Hmb⟩
-  iapply (hU ci γ.ci P b rt (⊤ \ ↑applyN) (readView γ)) $$ [Hown Hrt] [HΦ Hst]
-  · iframe Hpkg Hci Hown Hmb Hrt
-  iapply ci_get_au P γ ci b rt st hp $$ Hinv HP0 Hst
-  iintro Hst Hown Hrt
+  icases Hbe with ⟨Hown, Hmb⟩
+  iunfold applyMeta at Hmb
+  icases Hmb with ⟨%γB, %Pb, %bl, %Hn, Hat⟩
+  iunfold applyMetaAt at Hat
+  icases Hat with ⟨%Hb, Hslot, #Hmb⟩
+  iapply (hU ci γ.ci P b rt (⊤ \ ↑applyN) (readView γ) (metaSlot γB Pb bl)
+      iprop(token γ.pend ∗ metaSlot γB Pb bl)) $$ [Hown Hrt Htok Hslot] [HΦ Hst]
+  · iframe Hpkg Hci Hown Hmb Hrt Htok Hslot
+  iapply ci_get_au P γ ci b rt st hp
+    (fun v => iprop((token γ.pend ∗ metaSlot γB Pb bl) -∗ Φ v)) $$ Hinv HP0 Hst
+  iintro Hst Hown Hrt ⟨Htok, Hslot⟩
   iapply HΦ
-  iframe Hst Hrt
+  iframe Hst Hrt Htok
   iunfold applyBackend
-  iframe Hown Hmb
+  iframe Hown
+  iunfold applyMeta
+  iexists γB, Pb, bl
+  isplitr
+  · ipureintro; exact Hn
+  iunfold applyMetaAt
+  isplitr
+  · ipureintro; exact Hb
+  iframe Hslot Hmb
 
 /-- `ci.ConsistentIndex()` by the apply thread: `ciEff`, loading `ci` if it was 0. -/
 theorem wp_ci_get (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG))
@@ -263,15 +375,20 @@ theorem wp_ci_get (hC : consistentIndex.ConsistentIndex.spec (GF := GF) (hG := h
         (Val #())) {{ Φ }} := by
   iintro %Φ ⟨#Hpkg, #Hci, #Hinv, Hst, Hbe, Hrt, #HP0⟩ HΦ
   iunfold applyBackend at Hbe
-  icases Hbe with ⟨Hown, #Hmb⟩
-  iapply (hC ci γ.ci P b rt (⊤ \ ↑applyN) (readView γ)) $$ [Hown Hrt] [HΦ Hst]
-  · iframe Hpkg Hci Hown Hmb Hrt
-  iapply ci_get_au P γ ci b rt st hp $$ Hinv HP0 Hst
-  iintro Hst Hown Hrt
+  icases Hbe with ⟨Hown, Hmb⟩
+  iunfold applyMeta at Hmb
+  icases Hmb with ⟨%γB, %Pb, %bl, %Hn, Hat⟩
+  iapply (wp_ci_getAt hC P γ ci γB Pb bl b rt st hp) $$ [Hst Hown Hat Hrt] [HΦ]
+  · iframe Hpkg Hci Hinv Hst Hown Hat Hrt HP0
+  iintro ⟨Hst, Hown, Hat, Hrt⟩
   iapply HΦ
   iframe Hst Hrt
   iunfold applyBackend
-  iframe Hown Hmb
+  iframe Hown
+  iunfold applyMeta
+  iexists γB, Pb, bl
+  iframe Hat
+  ipureintro; exact Hn
 
 /-- The post-lock hook's `ci.SetConsistentIndex(i, t)`, holding the batch lock's token, for
 the entry `i = p + 1`: its writes are now in flight. -/
@@ -340,6 +457,8 @@ theorem wp_ci_setRaftTerm (hR : consistentIndex.SetRaftTerm.spec (GF := GF) (hG 
   ipureintro; exact rtMax_ne0 (Or.inl Hne)
 
 end derived
+
+end metaRd
 
 end defs
 

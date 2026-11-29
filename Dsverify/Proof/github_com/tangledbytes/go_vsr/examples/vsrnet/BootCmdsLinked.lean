@@ -47,7 +47,7 @@ theorem kitG : KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `orch`'s boot**: its initialization from the machine's empty package state, through
 `vsrnet`'s first one, returns encoding/json's fresh registry (`codecFresh`). -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -89,7 +89,7 @@ theorem kitG : KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `client0`'s boot**: its initialization from the machine's empty package state, through
 `vsrnet`'s first one, returns encoding/json's fresh registry (`codecFresh`). -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -131,7 +131,7 @@ theorem kitG : KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `client1`'s boot**: its initialization from the machine's empty package state, through
 `vsrnet`'s first one, returns encoding/json's fresh registry (`codecFresh`). -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -173,7 +173,7 @@ theorem kitG : KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `client2`'s boot**: its initialization from the machine's empty package state, through
 `vsrnet`'s first one, returns encoding/json's fresh registry (`codecFresh`). -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -215,7 +215,7 @@ theorem kitG : KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `client3`'s boot**: its initialization from the machine's empty package state, through
 `vsrnet`'s first one, returns encoding/json's fresh registry (`codecFresh`). -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -257,7 +257,7 @@ theorem kitG : KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `client4`'s boot**: its initialization from the machine's empty package state, through
 `vsrnet`'s first one, returns encoding/json's fresh registry (`codecFresh`). -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -299,7 +299,7 @@ theorem kitG : KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `client5`'s boot**: its initialization from the machine's empty package state, through
 `vsrnet`'s first one, returns encoding/json's fresh registry (`codecFresh`). -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -341,7 +341,7 @@ theorem kitG : KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `server1`'s boot**: its initialization from the machine's empty package state, through
 `vsrnet`'s first one, returns encoding/json's fresh registry (`codecFresh`). -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -383,7 +383,7 @@ theorem kitG : KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `server2`'s boot**: its initialization from the machine's empty package state, through
 `vsrnet`'s first one, returns encoding/json's fresh registry (`codecFresh`). -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -425,7 +425,7 @@ theorem kitG : KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `server3`'s boot**: its initialization from the machine's empty package state, through
 `vsrnet`'s first one, returns encoding/json's fresh registry (`codecFresh`). -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -467,7 +467,7 @@ theorem kitG : KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `server4`'s boot**: its initialization from the machine's empty package state, through
 `vsrnet`'s first one, returns encoding/json's fresh registry (`codecFresh`). -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -509,7 +509,7 @@ theorem kitG : KitG (getIsPkgInit (GF := GF)) := by
 set_option maxHeartbeats 4000000 in
 /-- **Command `server5`'s boot**: its initialization from the machine's empty package state, through
 `vsrnet`'s first one, returns encoding/json's fresh registry (`codecFresh`). -/
-theorem wp_boot :
+theorem wp_boot [HasExt reflectExt] :
     {{ ownGoState (hG := hG.goose_localGS.goose_go_stateGS) ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗

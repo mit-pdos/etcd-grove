@@ -186,13 +186,13 @@ theorem adminNext_ord (rq : apply.IRRModel) (st : auth.AuthState) (hne : adminNe
 /-- **The history the log `L` records** (H5): the store's boot state, then `admStates` from the
 start's state `bump bootState` (the store's history at the start is `[bootState, bump bootState]`). -/
 def srvHist (γk : KVNames) (L : List EntryModel) : List auth.AuthState :=
-  auth.bootState :: admStates γk (auth.bump auth.bootState) L
+  auth.bootState :: admStates γk L
 
 theorem srvHist_nil (γk : KVNames) :
     srvHist γk [] = [auth.bootState, auth.bump auth.bootState] := rfl
 
 theorem srvHist_last (γk : KVNames) (L : List EntryModel) :
-    (srvHist γk L).getLast? = some (srvAuthAtLog γk (auth.bump auth.bootState) L) := by
+    (srvHist γk L).getLast? = some (kvAuth γk L) := by
   unfold srvHist
   rw [List.getLast?_cons, admStates_last]
   rfl
@@ -229,51 +229,51 @@ theorem srvHist_pairwise (γk : KVNames) (L : List EntryModel) :
     simp [authOrd, auth.bump, auth.bootState]
   | cons m R ih =>
     rw [List.reverse_cons]
-    by_cases ha : admEntry γk.c0 (srvAuthAtLog γk (auth.bump auth.bootState) R.reverse) m
+    by_cases ha : admEntry γk.c0 (kvAuth γk R.reverse) m
     · unfold srvHist at ih ⊢
-      rw [admStates_snoc_adm _ _ _ _ ha, ← List.cons_append]
+      rw [admStates_snoc_adm _ _ _ ha, ← List.cons_append]
       apply pairwise_ord_snoc _ _ _ ih
       · rw [List.getLast?_cons, admStates_last]
       · obtain ⟨ht, hd, rq, hdec, hv, hna, -, hne⟩ := ha
-        rw [srvAuthAtLog_snoc_adm _ _ _ _ rq ht hd hdec hv hna]
+        rw [srvAuthAtLog_snoc_adm _ _ _ rq ht hd hdec hv hna]
         exact adminNext_ord rq _ hne
     · unfold srvHist at ih ⊢
-      rw [admStates_snoc_other _ _ _ _ ha]
+      rw [admStates_snoc_other _ _ _ ha]
       exact ih
 
 /-- **The model's admin steps never lower the auth state's order** (from the start's state). -/
-theorem srvAuthAtLog_ord (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel) :
-    authOrd st₀ ≤ authOrd (srvAuthAtLog γk st₀ L) := by
-  suffices h : ∀ R : List EntryModel, authOrd st₀ ≤ authOrd (srvAuthAtLog γk st₀ R.reverse) by
+theorem srvAuthAtLog_ord (γk : KVNames) (L : List EntryModel) :
+    authOrd srvAuthSt0 ≤ authOrd (kvAuth γk L) := by
+  suffices h : ∀ R : List EntryModel, authOrd srvAuthSt0 ≤ authOrd (kvAuth γk R.reverse) by
     simpa using h L.reverse
   intro R
   induction R with
   | nil =>
-    have h := admStates_last γk st₀ []
-    rw [admStates_conf γk st₀ [] (by simp)] at h
+    have h := admStates_last γk []
+    rw [admStates_conf γk [] (by simp)] at h
     simp only [List.getLast?_singleton, Option.some.injEq] at h
     simp only [List.reverse_nil]
     rw [← h]; exact Nat.le_refl _
   | cons m R ih =>
     rw [List.reverse_cons]
-    by_cases ha : admEntry γk.c0 (srvAuthAtLog γk st₀ R.reverse) m
+    by_cases ha : admEntry γk.c0 (kvAuth γk R.reverse) m
     · obtain ⟨ht, hd, rq, hdec, hv, hna, -, hne⟩ := ha
-      rw [srvAuthAtLog_snoc_adm _ _ _ _ rq ht hd hdec hv hna]
+      rw [srvAuthAtLog_snoc_adm _ _ _ rq ht hd hdec hv hna]
       exact Nat.le_trans ih (Nat.le_of_lt (adminNext_ord rq _ hne))
-    · have h := admStates_last γk st₀ (R.reverse ++ [m])
-      rw [admStates_snoc_other _ _ _ _ ha, admStates_last] at h
+    · have h := admStates_last γk (R.reverse ++ [m])
+      rw [admStates_snoc_other _ _ _ ha, admStates_last] at h
       simp only [Option.some.injEq] at h
       rw [← h]; exact ih
 
 /-- **The applied auth state's revision is at least 1** (auth-schema-srv A6's L-rev: what the lend
 `authBkLend` takes): the start's state `bump bootState` has order 2, which no step lowers. -/
 theorem srvAuthAtLog_rev_pos (γk : KVNames) (L : List EntryModel) :
-    1 ≤ (srvAuthAtLog γk (auth.bump auth.bootState) L).revision := by
-  have h := srvAuthAtLog_ord γk (auth.bump auth.bootState) L
+    1 ≤ (kvAuth γk L).revision := by
+  have h := srvAuthAtLog_ord γk L
   unfold authOrd at h
-  have hb : (if (srvAuthAtLog γk (auth.bump auth.bootState) L).enabled = true then 1 else 0) ≤ 1 := by
+  have hb : (if (kvAuth γk L).enabled = true then 1 else 0) ≤ 1 := by
     split <;> omega
-  simp only [auth.bump, auth.bootState, Bool.false_eq_true, ↓reduceIte, Nat.zero_add] at h hb ⊢
+  simp only [srvAuthSt0, auth.bump, auth.bootState, Bool.false_eq_true, ↓reduceIte, Nat.zero_add] at h hb ⊢
   omega
 
 theorem srvHist_nodup (γk : KVNames) (L : List EntryModel) : (srvHist γk L).Nodup :=
@@ -315,7 +315,7 @@ theorem prefix_eq_of_last {α : Type} (l h1 h2 : List α) (hn : l.Nodup) (p1 : h
 
 theorem srvHist_prefix (γk : KVNames) (A B : List EntryModel) (h : A <+: B) :
     srvHist γk A <+: srvHist γk B := by
-  obtain ⟨t, ht⟩ := admStates_prefix γk (auth.bump auth.bootState) A B h
+  obtain ⟨t, ht⟩ := admStates_prefix γk A B h
   exact ⟨t, by simp [srvHist, ← ht]⟩
 
 /-- **The step an appending admin request's cap permission is for** (H5): its step relation
@@ -557,7 +557,7 @@ theorem adminExtraG_of_capLb (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.A
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv : uint.Z γr.kv.c0 < uint.Z m.index) (hna : apply.needAdminPermission rq = true)
     (hk : apply.dispatchKind rq ≠ .authenticate)
-    (hsa : srvAuthAtLog γr.kv (auth.bump auth.bootState) A = sa) (hdet : authDet rq sa)
+    (hsa : kvAuth γr.kv A = sa) (hdet : authDet rq sa)
     (hl : hs.getLast? = some sa) (hseq : hs = srvHist γr.kv A) :
     auth.capLb γa (srvHist γr.kv (A ++ [m])) ⊢ apply.adminExtraG E γa rq hs Pre := by
   unfold apply.adminExtraG
@@ -584,11 +584,11 @@ theorem adminExtraG_of_capLb (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.A
     have hnext : adminNext rq st = st' := adminNext_of_det rq st st' hdet hR'
     have hne : adminNext rq st ≠ st := by
       rw [hnext]; intro h; rw [h] at hord; exact Nat.lt_irrefl _ hord
-    have hadm : admEntry γr.kv.c0 (srvAuthAtLog γr.kv (auth.bump auth.bootState) A) m := by
+    have hadm : admEntry γr.kv.c0 (kvAuth γr.kv A) m := by
       rw [hsa]; exact ⟨ht, hd, rq, hdec, hv, adminDispatchKind_of_adminReqOf rq ad had hk, hok, hne⟩
     have hH : srvHist γr.kv (A ++ [m]) = hs ++ [st'] := by
       unfold srvHist
-      rw [admStates_snoc_adm _ _ _ _ hadm, srvAuthAtLog_snoc_adm _ _ _ _ rq ht hd hdec hv
+      rw [admStates_snoc_adm _ _ _ hadm, srvAuthAtLog_snoc_adm _ _ _ rq ht hd hdec hv
         (adminDispatchKind_of_adminReqOf rq ad had hk), hsa,
         hnext, hseq]
       rfl
@@ -606,9 +606,9 @@ theorem authHistTie_raise (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.Auth
     (ht : m.typ = W32 0) (hd : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq)
     (hv : uint.Z γr.kv.c0 < uint.Z m.index) (hna : apply.needAdminPermission rq = true)
     (hk : apply.dispatchKind rq ≠ .authenticate)
-    (hsa : srvAuthAtLog γr.kv (auth.bump auth.bootState) A = sa) (hdet : authDet rq sa)
+    (hsa : kvAuth γr.kv A = sa) (hdet : authDet rq sa)
     (hl : hs.getLast? = some sa) (hE1 : ↑authTieN ⊆ E') (hE2 : ↑(nroot.@"authRev") ⊆ E') :
-    authHistTie E γr (auth.bump auth.bootState) ∗ srvRLogLb γr.raft (A ++ [m]) ∗
+    authHistTie E γr ∗ srvRLogLb γr.raft (A ++ [m]) ∗
         auth.authOwn (.on γa) hs ={E'}=∗
       auth.authOwn (.on γa) hs ∗ apply.adminExtraG E γa rq hs Pre := by
   have hfin := adminExtraG_of_capLb (Pre := Pre) E γr γa A m rq hs sa hM ht hd hdec hv hna hk hsa

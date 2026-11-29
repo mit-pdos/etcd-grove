@@ -213,11 +213,11 @@ theorem bootstrapBackend.wp_proof
   icases ghostVar_halves γmt0 _ $$ Hmt0 with ⟨Hmt0a, Hmt0b⟩
   imod (dghostVar_alloc (GF := GF) false) with ⟨%γwr0, Hwr0⟩
   imod (token_alloc (GF := GF)) with ⟨%γpd0, Hpd0⟩
-  imod consInv_alloc (GF := GF) γci (W64 0, W64 0) γmt0 γmt0 ⊤ $$ Hidx
+  imod consInv_alloc (GF := GF) γci (W64 0, W64 0) γmt0 γmt0 γmt0 ⊤ $$ Hidx
     with ⟨%γ0, %Hγ0, #Hinv, Hst, -, -, -⟩
   obtain ⟨hγci, hγm0⟩ := Hγ0
   -- (keepfix (c)) a fresh backend: no raft-term key (`consInv_alloc`'s default `rk0 := none`)
-  let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (W64 0, W64 0), γmt0, γmt0, none⟩
+  let π0 : ApplyPhys := ⟨γmt0, γwr0, γpd0, (W64 0, W64 0), γmt0, γmt0, γmt0, none⟩
   imod hWA with ⟨%gx, HwReg, HlateW⟩
   have hlim0 := hcfg.2.1
   have hlim1 := hcfg.2.2.1
@@ -259,7 +259,7 @@ theorem bootstrapBackend.wp_proof
   iunfold backend.newPostK at Hnew
   icases Hnew with ⟨#HnB, #HnSC, HnK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
   iunfold snapOpenK at HnK
-  icases HnK with ⟨HnCls, #HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
+  icases HnK with ⟨HnCls, HmetaN, %jf, %γcf, Htcf, #Hidxf⟩
   -- `ci.SetBackend(be)`: the protocol moves to the boot backend's names
   let π' := futPhys π0 γB
   wp_apply (wp_ci_swap hSB γ0 cil ⟨W64 0, W64 0, W64 0, false⟩ ⟨W64 0, W64 0, W64 0, false⟩ π' jf γcf
@@ -294,14 +294,22 @@ theorem bootstrapBackend.wp_proof
   · exact absurd hdf Hif
   -- `cfg.Logger.Info("restore consistentIndex", zap.Uint64("index", ci.ConsistentIndex()))`: the
   -- index loaded from the fresh backend's meta reads, `0`
-  ihave #HmB := HmetaN $$ HnB
-  ihave Hab : applyBackend (GF := GF) (γ0.withPh π') cil (interface.mkOk (go.GoType.PointerType
-      go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) $$ [Hown]
-  · iunfold applyBackend; iframe Hown HmB
-  wp_apply (wp_ci_get (Rw := TRow.triv) hCIg (srvCITriple0 cl) (γ0.withPh π') cil _ (W64 0)
-      ⟨W64 0, W64 0, W64 0, false⟩ rfl)
-    $$ [Hst Hab Hrt0] as ⟨Hst, Hab, Hrt⟩
-  · iframe Hst Hab Hrt0; isplitr; · iexact HisCI0
+  -- (2026-11-29, the meta-read fix) the load's reader slot, borrowed for the call and given back: a
+  -- slot of the constructor's and a share of the stock's (the open token whole, then split)
+  ihave HoAB := (backend.bOpen_add (GF := GF) γB (1 : Qp).half (1 : Qp).half).2 $$ [HoA HoB]
+  · iframe HoA HoB
+  rw [Qp.half_add_half]
+  icases (backend.bOpen_one_pool γB).1 $$ HoAB with ⟨Hoh, Hop, Hos⟩
+  have hstk : 1 ≤ backend.rdStockN := by have := backend.rdStockN_val; omega
+  icases (backend.bigSepL_replicate_pred _ _ hstk).1 $$ Hos with ⟨Hos, HoM⟩
+  icases (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).1 $$ HnRd with ⟨HnRd, HrdM⟩
+  ihave Hsl : metaSlot (GF := GF) γB (bootP (storage.openLimit cfg)) b $$ [HrdM HoM]
+  · iunfold metaSlot; iframe HrdM HoM
+  ihave HmB := HmetaN $$ HnB Hsl
+  wp_apply (wp_ci_getAt (Rw := TRow.triv) hCIg (srvCITriple0 cl) (γ0.withPh π') cil γB
+      (bootP (storage.openLimit cfg)) b _ (W64 0) ⟨W64 0, W64 0, W64 0, false⟩ rfl)
+    $$ [Hst Hown HmB Hrt0] as ⟨Hst, Hown, HmB, Hrt⟩
+  · iframe Hst Hown HmB Hrt0; isplitr; · iexact HisCI0
     isplitr
     · rw [show consInv (GF := GF) (γ0.withPh π') = consInv γ0 from rfl]; iexact Hinv
     -- (keepfix-d) the fresh backend's index is 0
@@ -322,11 +330,17 @@ theorem bootstrapBackend.wp_proof
       ⟨(γ0.withPh π').m0.1, (γ0.withPh π').m0.1, W64 0, false⟩ := by
     simp [stLoaded, π', π0]
   rw [hsl]
-  iunfold applyBackend at Hab
-  icases Hab with ⟨Hown, -⟩
-  ihave HoAB := (backend.bOpen_add (GF := GF) γB (1 : Qp).half (1 : Qp).half).2 $$ [HoA HoB]
-  · iframe HoA HoB
-  rw [Qp.half_add_half]
+  -- the borrowed slot back, the meta reads kept (persistent)
+  iunfold applyMetaAt at HmB
+  icases HmB with ⟨%Hbq, Hsl, #Hmeta⟩
+  iunfold metaSlot at Hsl
+  icases Hsl with ⟨HrdM, HoM⟩
+  ihave HnRd := (backend.bigSepL_replicate_pred _ _ backend.rdSlotsN_pos).2 $$ [HnRd HrdM]
+  · iframe HnRd HrdM
+  ihave Hos := (backend.bigSepL_replicate_pred _ _ hstk).2 $$ [Hos HoM]
+  · iframe Hos HoM
+  ihave HoAB := (backend.bOpen_one_pool γB).2 $$ [Hoh Hop Hos]
+  · iframe Hoh Hop Hos
   obtain ⟨hbr', hciK', hhP', hWf', -, hlpP', halP', hauP', hauuP', haurP', hmbP', hmrP', hclP'⟩ :=
     bootKB_P γB b gx (storage.openLimit cfg) hlim0 hlim1
   iapply HΦ
@@ -339,13 +353,26 @@ theorem bootstrapBackend.wp_proof
     refine ⟨rfl, ⟨rfl, rfl⟩, rfl, mvcc.keyView_of_dget hbr' (fun _ => rfl), fun _ _ => rfl, rfl⟩
   isplitl [Hst Happ Hown Hrt HwReg Hpath]
   · iunfold bootBackendRows
-    iframe Hst Happ Hown Hrt HwReg Hpath HisCI0 HhkAt Hbfile HmB
+    iframe Hst Happ Hown Hrt HwReg Hpath HisCI0 HhkAt Hbfile
     isplitr
     · ipureintro; rfl
     isplitr
     · rw [show consInv (GF := GF) (γ0.withPh π') = consInv γ0 from rfl]; iexact Hinv
     isplitr
     · iexists cfg.Logger'; iexact Hbh
+    -- (2026-11-29, the meta-read fix) the meta reads at a slot the caller pays, from the open's
+    -- `isMetaBackend` (persistent) at the boot backend's names, which the protocol's carry
+    isplitr
+    · iintro Hsl
+      iapply (applyMeta_of_at (γ0.withPh π') γB (bootP (storage.openLimit cfg)) b _ rfl rfl)
+      iunfold applyMetaAt
+      isplitr
+      · ipureintro; exact Hbq
+      isplitl [Hsl]
+      · iExactEq Hsl; rfl
+      iexact Hmeta
+    isplitr
+    · ipureintro; exact ⟨rfl, rfl⟩
     isplitr
     · iexact HmS
     ipureintro

@@ -189,14 +189,14 @@ instance bemuP_fractional (s : Loc) (γbe : GName) : Fractional (bemuP (GF := GF
 /-- **The auth history's tie to the log, allocated** (H5): the auth store's cap at its two boot
 states, and the log's empty lower bound, give the tie at the empty log (`srvHist []`). -/
 theorem authHistTie_alloc (E : apply.AEnv GF) (γr : ReadNames) (stl : Loc) (Eu : CoPset) :
-    ⊢ authCapM E.authMode stl -∗ srvRLogLb γr.raft [] ={Eu}=∗ authHistTie E γr srvAuthSt0 := by
+    ⊢ authCapM E.authMode stl -∗ srvRLogLb γr.raft [] ={Eu}=∗ authHistTie E γr := by
   unfold authCapM authHistTie
   generalize E.authMode = M
   cases M with
   | on γa =>
     iintro ⟨Hcap, %R, #Hinv⟩ #Hlb
     imod inv_alloc authTieN Eu (iprop(∃ A : List EntryModel, srvRLogLb γr.raft A ∗
-      auth.capAuth γa (auth.bootState :: admStates γr.kv srvAuthSt0 A))) $$ [Hcap] with #Ht
+      auth.capAuth γa (auth.bootState :: admStates γr.kv A))) $$ [Hcap] with #Ht
     · inext; iexists []; iframe Hlb; rw [admStates_nil]; simp only [srvAuthSt0]; iexact Hcap
     imodintro
     isplitl []

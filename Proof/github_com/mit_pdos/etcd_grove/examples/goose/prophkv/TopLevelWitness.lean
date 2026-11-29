@@ -27,7 +27,7 @@ open Robustness
 
 theorem goose_prophkv_robust.premisesSat : premise_sat% goose_prophkv_robust.spec := by
   intros
-  exact ⟨freshState ((∅ : IdIssueState), ()), ⟨((), ()), ∅⟩, 0,
+  exact ⟨freshState ((∅ : IdIssueState), ((), ())), ⟨((), ((), ())), ∅⟩, 0,
     (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 end goose_prophkv

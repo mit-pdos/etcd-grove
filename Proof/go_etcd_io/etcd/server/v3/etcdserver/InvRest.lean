@@ -539,7 +539,7 @@ theorem restReqOk_of_attr (γs : ServerRaftNames) (c0 : w64) (A : List EntryMode
     (ht : m.typ = W32 0) (hne : m.data ≠ []) (hdec : apply.irrDecode m.data = some rq) :
     apply.restReqOk rq (restModel c0 γs.raft.boot (γs.pre ++ A)) := by
   intro hk a ha'
-  exact hmc _ ((ha ht hne rq hdec hk).2 a ha')
+  exact hmc _ ((ha ht hne rq hdec hk) a ha')
 
 end present
 

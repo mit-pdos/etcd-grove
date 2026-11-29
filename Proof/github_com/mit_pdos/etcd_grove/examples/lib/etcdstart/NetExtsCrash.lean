@@ -18,6 +18,7 @@ D4b's `idIssue_crash_interp` (`etcdNetExtsCrashInterpD4b`), whose crash rest is 
 -/
 module
 
+public import Perennial.GooseLang.Ext.Reflect.CrashInterp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NetExts
 public import Net.Statement.DistCrashAdequacy
 public import GooseLang.Ext.Fs.FilteredSem
@@ -43,7 +44,7 @@ attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp et
 the file extension's at `etcdFsSem`, the net extension's. -/
 @[reducible] def etcdNetExtsCrashInterp
     (C : @ExtCrashInterp idIssueExt idIssue_semantics idIssue_interp) : GooseCrashInterp :=
-  ⟨(C, Fs.fs_crash_interpS etcdSQ etcdCQ, Net.net_crash_interp, ⟨⟩)⟩
+  ⟨(C, Fs.fs_crash_interpS etcdSQ etcdCQ, Net.net_crash_interp, reflect_crash_interp, ⟨⟩)⟩
 
 /-- The issue record's crash resources of the generations `L` and `L'`, under `C`. -/
 def etcdIdCrashRest (C : @ExtCrashInterp idIssueExt idIssue_semantics idIssue_interp)
@@ -63,7 +64,7 @@ theorem etcdNet_crashStart_split (C : @ExtCrashInterp idIssueExt idIssue_semanti
     letI := etcdNetExtsCrashInterp C
     show iprop(etcdIdCrashRest C L L' ∗
       (Fs.osCrashStart etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗
-        (iprop(emp) ∗ iprop(emp)))) ⊢ _
+        (iprop(emp) ∗ (iprop(emp) ∗ iprop(emp))))) ⊢ _
     iintro ⟨Hi, Hf, -⟩
     isplitl [Hf]
     · iexact Hf

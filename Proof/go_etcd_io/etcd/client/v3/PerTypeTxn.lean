@@ -60,7 +60,7 @@ shorter than `2 ^ 32`, at every depth. -/
 def OpOk : TxnOp → Prop
   | .get o => GetOk o ∧ o.key.length < 2 ^ 32
   | .delete o => DelOk o ∧ o.key.length < 2 ^ 32
-  | .txn cs ts es => (∀ c ∈ cs, c.key.length < 2 ^ 32) ∧ OpsOk ts ∧ OpsOk es
+  | .txn cs ts es => (∀ c ∈ cs, c.key.length < 2 ^ 32 ∧ c.wireNorm) ∧ OpsOk ts ∧ OpsOk es
   | op => (putKey op).length < 2 ^ 32
 /-- Each operation's `OpOk`. -/
 def OpsOk : List TxnOp → Prop
@@ -124,6 +124,24 @@ theorem sum_map_lt {α : Type} (f : α → Nat) {l : List α} {a : α} (h : a �
     f a < 2 ^ 32 :=
   Nat.lt_of_le_of_lt (sum_lt_of_mem (List.mem_map_of_mem h)) hs
 
+/-- **The sender's comparisons pin their unused operands** (`compareUnionAt_wireNorm`). -/
+theorem comparesAt_wireNorm (ps : List Loc) (ms : List CmpModel) :
+    comparesAt (GF := GF) ps ms ⊢ ⌜∀ c ∈ ms, c.wireNorm⌝ := by
+  unfold comparesAt
+  iintro ⟨%hl, #H⟩
+  iapply BI.pure_forall.2
+  iintro %c
+  by_cases hc : c ∈ ms
+  · obtain ⟨i, hi, hci⟩ := List.mem_iff_getElem.1 hc
+    have hp : i < ps.length := by omega
+    ihave ⟨-, Hc⟩ := H $$ %i %(ps[i]) %c %(List.getElem?_eq_getElem hp)
+      %(by rw [List.getElem?_eq_getElem hi, hci])
+    unfold compareAt
+    icases Hc with ⟨%ksl, %esl, %u, -, -, -, -, -, -, -, Hu⟩
+    ihave %h := compareUnionAt_wireNorm u c $$ Hu
+    ipureintro; intro _; exact h
+  · ipureintro; intro h; exact absurd h hc
+
 mutual
 /-- **The sender's operation is one the store can build**, given the request's bound. -/
 theorem reqOpAt_ok : ∀ (p : Loc) (op : TxnOp),
@@ -155,13 +173,14 @@ theorem reqOpAt_ok : ∀ (p : Loc) (op : TxnOp),
     simp only [OpOk, putKey]; simp only [TxnOp.wireLen] at hw; omega
   | p, .txn cs ts es => by
     unfold reqOpAt
-    iintro ⟨-, %w, %r, %csl, %ssl, %fsl, %cps, %sps, %fps, -, -, -, -, -, -, -, -, #Hs, -, -, #Hf⟩
+    iintro ⟨-, %w, %r, %csl, %ssl, %fsl, %cps, %sps, %fps, -, -, -, -, -, #Hc, -, -, #Hs, -, -, #Hf⟩
+    ihave %Hn := comparesAt_wireNorm cps cs $$ Hc
     ihave %H1 := reqOpsAt_ok sps ts $$ Hs
     ihave %H2 := reqOpsAt_ok fps es $$ Hf
     ipureintro; intro hw
     simp only [TxnOp.wireLen] at hw
     simp only [OpOk]
-    refine ⟨fun c hc => ?_, H1 (by omega), H2 (by omega)⟩
+    refine ⟨fun c hc => ⟨?_, Hn c hc⟩, H1 (by omega), H2 (by omega)⟩
     have := sum_map_lt cmpWireLen hc (by omega)
     simp only [cmpWireLen] at this; omega
 theorem reqOpsAt_ok : ∀ (ps : List Loc) (ops : List TxnOp),
@@ -257,7 +276,15 @@ theorem bytes_freeze (sl : GoSlice) (e : GoString) (hnil : e = [] → sl = slice
   ipureintro
   exact ⟨(rangeEndOf_stored sl e hnil Hl.1).1, (rangeEndOf_stored sl e hnil Hl.1).2, Hl.1, Hl.2⟩
 
-theorem treeWp_union (c : CmpModel) (Φ : val → IProp GF) :
+/-- A stored range end (`treeWp_bytes`: `nil` if empty) is `nil` or not empty (the request
+predicates' last conjunct, `txn.rangeEndOf_ok`). -/
+theorem endOk_of_nil (sl : GoSlice) (e : GoString) (hnil : e = [] → sl = slice.nil) :
+    sl = slice.nil ∨ e ≠ [] := by
+  by_cases h : e = []
+  · exact Or.inl (hnil h)
+  · exact Or.inr h
+
+theorem treeWp_union (c : CmpModel) (hn : c.wireNorm) (Φ : val → IProp GF) :
     (∀ w : Loc, ⌜w ≠ null⌝ -∗ compareUnionAt (interface.mkOk (unionTy c.target) #w) c -∗ Φ #w) ⊢
       treeWp (unionTree c) Φ := by
   iintro H
@@ -287,6 +314,8 @@ theorem treeWp_union (c : CmpModel) (Φ : val → IProp GF) :
     imodintro
     iapply H $$ %w %Hnn
     unfold compareUnionAt
+    isplitr
+    · ipureintro; exact hn
     iright
     iexists w, vsl
     iframe HV Hvs
@@ -310,6 +339,8 @@ theorem treeWp_union (c : CmpModel) (Φ : val → IProp GF) :
     imodintro
     iapply H $$ %w %Hnn
     unfold compareUnionAt
+    isplitr
+    · ipureintro; exact hn
     iright
     iexists w
     iframe HV
@@ -333,6 +364,8 @@ theorem treeWp_union (c : CmpModel) (Φ : val → IProp GF) :
     imodintro
     iapply H $$ %w %Hnn
     unfold compareUnionAt
+    isplitr
+    · ipureintro; exact hn
     iright
     iexists w
     iframe HV
@@ -356,6 +389,8 @@ theorem treeWp_union (c : CmpModel) (Φ : val → IProp GF) :
     imodintro
     iapply H $$ %w %Hnn
     unfold compareUnionAt
+    isplitr
+    · ipureintro; exact hn
     iright
     iexists w
     iframe HV
@@ -379,12 +414,14 @@ theorem treeWp_union (c : CmpModel) (Φ : val → IProp GF) :
     imodintro
     iapply H $$ %w %Hnn
     unfold compareUnionAt
+    isplitr
+    · ipureintro; exact hn
     iright
     iexists w
     iframe HV
     ipureintro; rfl
 
-theorem treeWp_cmp (c : CmpModel) (hk : c.key.length < 2 ^ 32) (Φ : val → IProp GF) :
+theorem treeWp_cmp (c : CmpModel) (hk : c.key.length < 2 ^ 32 ∧ c.wireNorm) (Φ : val → IProp GF) :
     (∀ p : Loc, txn.compareIs p c -∗ Φ #p) ⊢ treeWp (cmpTree c) Φ := by
   iintro H
   unfold cmpTree
@@ -395,7 +432,7 @@ theorem treeWp_cmp (c : CmpModel) (hk : c.key.length < 2 ^ 32) (Φ : val → IPr
   iintro %ksl %Hk Hks -
   isplitr
   · ipureintro; exact isPanic_intoVal ksl
-  iapply treeWp_union
+  iapply (treeWp_union c hk.2)
   iintro %w %Hw Hu
   isplitr
   · ipureintro; exact isPanic_intoVal w
@@ -440,7 +477,7 @@ theorem treeWp_cmp (c : CmpModel) (hk : c.key.length < 2 ^ 32) (Φ : val → IPr
       obtain ⟨-, h2⟩ := h
       cases go.IntoValInj.intoVal_inj (V := Loc) h2
       exact Hw
-    · ipureintro; exact len_bound ksl c.key hk Hk'.2.2.1
+    · ipureintro; exact ⟨len_bound ksl c.key hk.1 Hk'.2.2.1, endOk_of_nil esl c.rangeEnd He.2⟩
 
 /-- **A get's request, stored.** -/
 theorem treeWp_get (o : OpFull) (hg : GetOk o) (hk : o.key.length < 2 ^ 32) (Φ : val → IProp GF) :
@@ -493,7 +530,7 @@ theorem treeWp_get (o : OpFull) (hg : GetOk o) (hk : o.key.length < 2 ^ 32) (Φ 
   iframe HK Hks HE Hes HL HR HSO HST HS HKO HCO H1 H2 H3 H4
   isplitr
   · ipureintro; rw [He'.1]; refine (getOk_eq hg).trans ?_; simp
-  · ipureintro; exact len_bound ksl o.key hk Hk'.2.2.1
+  · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd He.2⟩
 
 /-- **A delete's request, stored**, with its range end as decoded (`nil` or not empty) through any
 points-to of the field. -/
@@ -538,7 +575,7 @@ theorem treeWp_del (o : OpFull) (hd : DelOk o) (hk : o.key.length < 2 ^ 32) (Φ 
     iframe HK Hks HE Hes HP
     isplitr
     · ipureintro; rw [He'.1]; refine (delOk_eq hd).trans ?_; simp
-    · ipureintro; exact len_bound ksl o.key hk Hk'.2.2.1
+    · ipureintro; exact ⟨len_bound ksl o.key hk Hk'.2.2.1, endOk_of_nil esl o.base.rangeEnd He.2⟩
   · imodintro
     iintro %esl' HE'
     ihave %Hag := typedPointsto_agree_wand _ _ _ _ _ $$ HE HE'
@@ -916,7 +953,7 @@ def BranchWp (ops : List TxnOp) (bt : VTree) : Prop :=
 
 /-- **A transaction request's fields, stored.** -/
 theorem treeWp_txnStrct (cs : List CmpModel) (ts es : List TxnOp) (tsT esT : VTree)
-    (hcs : ∀ c ∈ cs, c.key.length < 2 ^ 32) (hT : BranchWp (GF := GF) ts tsT)
+    (hcs : ∀ c ∈ cs, c.key.length < 2 ^ 32 ∧ c.wireNorm) (hT : BranchWp (GF := GF) ts tsT)
     (hE : BranchWp (GF := GF) es esT) (Φ : val → IProp GF) :
     (∀ x : etcdserverpb.TxnRequest, (∀ p : Loc, p ↦ x ={⊤}=∗ txnQ p cs ts es) -∗ Φ #x) ⊢
       treeWp (txnStrct cs tsT esT) Φ := by
@@ -1215,14 +1252,15 @@ theorem pbTxnRequestT_reqSat : (pbTxnRequestT (GF := GF)).ReqSat := by
   simp only [txnWireLen, grpcMsgMax] at Hw
   ihave Hat' := Hat
   unfold txnReqAt
-  icases Hat' with ⟨%cps, %sps, %fps, -, -, -, #Hs, -, #Hf⟩
+  icases Hat' with ⟨%cps, %sps, %fps, -, #Hc, -, #Hs, -, #Hf⟩
+  ihave %Hn := comparesAt_wireNorm cps m.cmps $$ Hc
   ihave %H1 := reqOpsAt_ok sps m.thenOps $$ Hs
   ihave %H2 := reqOpsAt_ok fps m.elseOps $$ Hf
   have hts : OpsOk m.thenOps := H1 (by omega)
   have hes : OpsOk m.elseOps := H2 (by omega)
-  have hcs : ∀ c ∈ m.cmps, c.key.length < 2 ^ 32 := fun c hc => by
+  have hcs : ∀ c ∈ m.cmps, c.key.length < 2 ^ 32 ∧ c.wireNorm := fun c hc => ⟨by
     have := sum_lt_of_mem (List.mem_map_of_mem (f := cmpWireLen) hc)
-    simp only [cmpWireLen] at this; omega
+    simp only [cmpWireLen] at this; omega, Hn c hc⟩
   have hd1 := delCountT_le m.thenOps
   have hd2 := delCountT_le m.elseOps
   iapply wp_fupd

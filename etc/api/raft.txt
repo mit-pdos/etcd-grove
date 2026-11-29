@@ -250,6 +250,7 @@ importable Spec.go_etcd_io.raft.v3.raft__handleHeartbeat
 importable Spec.go_etcd_io.raft.v3.raft__restore
 importable Proof.go_etcd_io.raft.v3.RawNodeAt
 importable Spec.go_etcd_io.raft.v3.RawNode__Advance
+importable Spec.go_etcd_io.raft.v3.RawNode__BasicStatus
 importable Spec.go_etcd_io.raft.v3.RawNode__HasReady
 importable Spec.go_etcd_io.raft.v3.RawNode__Propose
 importable Spec.go_etcd_io.raft.v3.RawNode__Ready
