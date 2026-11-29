@@ -3,7 +3,7 @@
 2026-11-29): what `kubernetes.Client`'s four methods (`Get`, `List`, `OptimisticPut`, `OptimisticDelete`)
 need of the client they are called on, so that each has one spec (`Client.*.specV`) and one proof, of
 which the in-process `Client.*.spec` (the members of `New`'s client) and the single-KV client of the dist
-cluster (`kvClientIs`) are instances. The data are the k8s client interface's (`K8sEtcd`,
+cluster (`K8sEtcd.view` of `distEtcd`) are instances. The data are the k8s client interface's (`K8sEtcd`,
 `EtcdClient.lean`: the KV names `kvs`, the error-soundness premise `live`, the method's `handle`, what the
 client's `*kv` needs `kvAt`, what a transaction builder needs `txnAt`); the laws are Props over a view:
 

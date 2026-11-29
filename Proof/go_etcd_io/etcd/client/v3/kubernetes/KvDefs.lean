@@ -3,13 +3,10 @@ Lean-first (no Rocq counterpart).
 
 # The Kubernetes client over a client of one KV (k8s-dist K8-24)
 
-The in-process specs of `kubernetes.Client`'s calls (`Client__Get.lean`, ...) take `New`'s client of
-the in-process members (`isNewClient` with the members' registrations, `kvRegsAt`). A client of a
-cluster view across machines is only a client of the view's KV: its `KV` field's `*kv` is a client of
-one KV `γ` sending a write at most once (`client.isKv api γ false`, from `isKv_of_kvClientAt`, stage
-B′). `kvClientIs cl γ` is that handle; the `…Kv` specs (`Client__GetKv.lean`, ...) state the four
-calls over it, as the dist `K`'s laws will take them (`K8sEtcd.Laws`, `EtcdClient.lean`, at
-`K.kvs = [γ]`).
+A client of a cluster view across machines is only a client of the view's KV: its `KV` field's `*kv` is
+a client of one KV `γ` sending a write at most once (`client.isKv api γ false`, from
+`isKv_of_kvClientAt`, stage B′). The four calls' one specs (`Client.*.specV`, K8-61) are over a client
+view (`View.lean`); a single-KV view's range law comes from GAP-1's hypothesis below (`kv_rangeLaw`).
 
 **GAP-1's hypothesis** (`kvGetFuture.law`): `kv.Get.spec` over `isKv` says of an error only `kvErr`; the
 `get`/`list` laws owe, for a non-empty key, that a future-revision error comes with a linearized read at
@@ -19,7 +16,7 @@ across machines the view's Range registration (`etcdSvcRest`'s `etcdRangeSpecV`)
 its error arm and the reply's key-value slice owned (`rangeRespMsgO`, as `kv.Do.spec` gives it and
 `K8sEtcd.Laws.list`/`kvGet` need it; `kv.Get.spec` makes it persistent), for a checked linearizable range; the `Get`/`List` proofs over `isKv` take it as a
 hypothesis; since K8-51 it is proved (`kvGetFuture.law_of_specG`, `KvGetFuture.lean`, from the view's
-`Range` spec's future arm, `etcdRangeSpecV`), and linked (`kvGetFuture_law_holds`, `KvLinked.lean`).
+`Range` spec's future arm, `etcdRangeSpecV`), and linked (`kvGetFuture_law_holds`, `EtcdClientDistLinked.lean`).
 -/
 module
 
@@ -64,13 +61,6 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 
-/-- **The client `cl`'s `KV` is a client of the KV `γ` sending a write at most once** (persistent;
-see the file header). -/
-def kvClientIs (cl : Loc) (γ : KVNames) : IProp GF :=
-  iprop(∃ api : Loc, EtcdGrove.clientF cl go!"KV" ↦□
-      interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kv.ty) #api ∗
-    client.isKv api γ false)
-
 /-- (moved from `Client__List.lean`, for the import tiers) -/
 theorem sepL2_of_kvsIs (ps : List Loc) (kvs : List EtcdKv) :
     txn.kvsIs (GF := GF) ps kvs ⊢ [∗list] q;kv ∈ ps;kvs, txn.kvIs q kv := by
@@ -82,9 +72,6 @@ theorem sepL2_of_kvsIs (ps : List Loc) (kvs : List EtcdKv) :
   imodintro
   iintro %k %p %v %Hp %Hv
   iapply H $$ %k %p %v %Hp %Hv
-
-instance kvClientIs_persistent (cl : Loc) (γ : KVNames) : Persistent (kvClientIs (GF := GF) cl γ) := by
-  unfold kvClientIs; infer_instance
 
 /-- **GAP-1's hypothesis** (see the file header): `kv.Get.spec` with the reply owned, whose error, for a range the server's
 check passes (`v3rpc.rangeCheck`) and that is linearizable, is sound for the future revision

@@ -9,9 +9,11 @@ view `Γ` (`etcd_dist.kvClientAt`), with its update at the cluster's KV `Γ.kv` 
 once (`client.isKv`, `etcd_dist.isKv_of_kvClientAt`); a transaction is a builder over such a `*kv`.
 
 `distEtcd_laws`: its laws, from the client's own specs over `isKv` (hypotheses, which a linking module
-passes): the four `kubernetes.Client` calls' `specKv`, whose `Get`/`List` rest on GAP-1's
-`kvGetFuture.law`; `kv.Get.specO`; `kv.Txn`, the builder's `If`/`Then`/`Else` and `txn.Commit.spec`;
-`Client.Endpoints`. No axiom. `k8sClient_dist`: the client from `kvClientAt`.
+passes): the four `kubernetes.Client` calls' one specs (`Client.*.specV`, K8-61) at the client's view
+(`K8sEtcd.view`), whose laws are `distEtcd_kvField`, `kv_rangeLaw` (from GAP-1's `kvGetFuture.law`) and
+`kv_txnLaws` (from `kv.Txn`, the builder's `If`/`Then`/`Else` and `txn.Commit.spec`, which also give the
+`kvTxn`/`txnIf`/`txnThen`/`txnElse` laws); `kv.Get.specO`; `Client.Endpoints`. No axiom.
+`k8sClient_dist`: the client from `kvClientAt`.
 -/
 module
 
@@ -20,16 +22,15 @@ public import Proof.k8s_io.apiserver.pkg.storage.etcd3.EtcdClientInProc
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVClientDist
 public import Proof.go_etcd_io.etcd.client.v3.InvOpLemmas
 public import Proof.go_etcd_io.etcd.client.v3.TxnPlainSpec
-public import Proof.go_etcd_io.etcd.client.v3.kubernetes.KvDefs
 public import Spec.go_etcd_io.etcd.client.v3.Client__Endpoints
 public import Spec.go_etcd_io.etcd.client.v3.kv__Txn
 public import Spec.go_etcd_io.etcd.client.v3.txn__If
 public import Spec.go_etcd_io.etcd.client.v3.txn__Commit
 public import Spec.go_etcd_io.etcd.client.v3.kv__GetO
-public import Spec.go_etcd_io.etcd.client.v3.kubernetes.Client__GetKv
-public import Spec.go_etcd_io.etcd.client.v3.kubernetes.Client__ListKv
-public import Spec.go_etcd_io.etcd.client.v3.kubernetes.Client__OptimisticPutKv
-public import Spec.go_etcd_io.etcd.client.v3.kubernetes.Client__OptimisticDeleteKv
+public import Spec.go_etcd_io.etcd.client.v3.kubernetes.Client__GetV
+public import Spec.go_etcd_io.etcd.client.v3.kubernetes.Client__ListV
+public import Spec.go_etcd_io.etcd.client.v3.kubernetes.Client__OptimisticPutV
+public import Spec.go_etcd_io.etcd.client.v3.kubernetes.Client__OptimisticDeleteV
 
 @[expose] public section
 
@@ -64,29 +65,44 @@ def distEtcd [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] [π : 
   txnAt tp ci cd b := iprop(∃ (addrs : List GoString) (api : Loc),
     txnObjAt tp addrs ci cd b ∗ txnKvIs tp api ∗ client.isKv api Γ.kv false)
 
-/-- The client's `KV` field is a client of `Γ.kv` (`kvClientIs`). -/
-theorem kvClientIs_of_dist [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
-    [π : NetProtoGS] (cl api : Loc) (eps : List GoString) (V : client.WEnv GF)
-    (Γ : etcd_dist.DistView) (hauth : Γ.auth = false) :
-    etcd_dist.kvClientAt cl api eps V Γ ⊢ kvClientIs cl Γ.kv := by
-  iintro #H
-  ihave #Hkv := etcd_dist.isKv_of_kvClientAt cl api eps V Γ hauth $$ H
-  iunfold etcd_dist.kvClientAt at H
-  icases H with ⟨-, -, #Hkf, -⟩
-  unfold kvClientIs
+/-- **A client's view** (`ClientView`, the `kubernetes` client's): its data without the endpoints. -/
+def K8sEtcd.view (K : K8sEtcd GF) : ClientView GF := ⟨K.kvs, K.live, K.handle, K.kvAt, K.txnAt⟩
+
+/-- The dist client's handle gives its `KV` field, a client of `Γ.kv` (`ClientView.kvField`). -/
+theorem distEtcd_kvField [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+    [π : NetProtoGS] (eps : List GoString) (V : client.WEnv GF) (Γ : etcd_dist.DistView) :
+    (distEtcd eps V Γ).view.kvField := by
+  intro cl
+  simp only [K8sEtcd.view, distEtcd]
+  iintro ⟨⟨%api, #Hkc⟩, %Hauth⟩
+  ihave #Hkv := etcd_dist.isKv_of_kvClientAt cl api eps V Γ Hauth $$ Hkc
+  iunfold etcd_dist.kvClientAt at Hkc
+  icases Hkc with ⟨-, -, #Hkf, -⟩
   iexists api
   iframe #
 
+/-- The dist client's transaction laws (`kv_txnLaws` at its view). -/
+theorem distEtcd_txnLaws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] [π : NetProtoGS]
+    (wp_Txn : EtcdGrove.kv.Txn.spec (GF := GF) (hG := hG))
+    (wp_If : EtcdGrove.txn.If.spec (GF := GF) (hG := hG))
+    (wp_Then : EtcdGrove.txn.Then.spec (GF := GF) (hG := hG))
+    (wp_Else : EtcdGrove.txn.Else.spec (GF := GF) (hG := hG))
+    (wp_Commit : EtcdGrove.txn.Commit.spec (GF := GF) (hG := hG))
+    (eps : List GoString) (V : client.WEnv GF) (Γ : etcd_dist.DistView) :
+    (distEtcd eps V Γ).view.txnLaws :=
+  kv_txnLaws wp_Txn wp_If wp_Then wp_Else wp_Commit _ Γ.kv rfl (fun _ => rfl) (fun _ _ _ _ => rfl)
+
 /-- **The dist client's laws** (see the file header). -/
 theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions] [π : NetProtoGS]
-    (wp_GetKv : ∀ [go_etcd_io.etcd.client.v3.kubernetes.Assumptions],
-      kubernetes.Client.Get.specKv (GF := GF) (hG := hG))
-    (wp_ListKv : ∀ [go_etcd_io.etcd.client.v3.kubernetes.Assumptions],
-      kubernetes.Client.List.specKv (GF := GF) (hG := hG))
-    (wp_OptimisticPutKv : ∀ [go_etcd_io.etcd.client.v3.kubernetes.Assumptions],
-      kubernetes.Client.OptimisticPut.specKv (GF := GF) (hG := hG))
-    (wp_OptimisticDeleteKv : ∀ [go_etcd_io.etcd.client.v3.kubernetes.Assumptions],
-      kubernetes.Client.OptimisticDelete.specKv (GF := GF) (hG := hG))
+    (wp_GetV : ∀ [go_etcd_io.etcd.client.v3.kubernetes.Assumptions],
+      kubernetes.Client.Get.specV (GF := GF) (hG := hG))
+    (wp_ListV : ∀ [go_etcd_io.etcd.client.v3.kubernetes.Assumptions],
+      kubernetes.Client.List.specV (GF := GF) (hG := hG))
+    (wp_OptimisticPutV : ∀ [go_etcd_io.etcd.client.v3.kubernetes.Assumptions],
+      kubernetes.Client.OptimisticPut.specV (GF := GF) (hG := hG))
+    (wp_OptimisticDeleteV : ∀ [go_etcd_io.etcd.client.v3.kubernetes.Assumptions],
+      kubernetes.Client.OptimisticDelete.specV (GF := GF) (hG := hG))
+    (h_get : kvGetFuture.law (GF := GF) (hG := hG))
     (wp_GetO : EtcdGrove.kv.Get.specO (GF := GF) (hG := hG))
     (wp_Endpoints : EtcdGrove.Client.Endpoints.spec (GF := GF) (hG := hG))
     (wp_Txn : EtcdGrove.kv.Txn.spec (GF := GF) (hG := hG))
@@ -98,80 +114,36 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
     (distEtcd eps V Γ).Laws where
   get := by
     intro _ _ kc ci cd key opts Q h1 h2
-    simp only [distEtcd]
-    iintro %Φ ⟨#P1, #P2, Hlt, ⟨⟨%api, #Hkc⟩, %Hauth⟩, #Hctx, #Hce, Hau⟩ HΦ
-    ihave #Hki := kvClientIs_of_dist kc.Client' api eps V Γ Hauth $$ Hkc
-    iapply (wp_GetKv kc Γ.kv ci cd key opts Q h1 h2) $$ [Hlt Hau] [HΦ]
-    · iframe Hlt
-      iframe #
-      iintro %R %m
-      imod Hau $$ %R %m with #Hau
-      imodintro
-      imodintro
-      iapply (BigAndL.bigAndL_singleton).1 $$ Hau
-    inext
-    iintro %resp %err ⟨Hlt, Hout⟩
-    iapply HΦ
-    iframe Hlt
-    icases Hout with (Hok | ⟨%Herr, %Hce', #Hse, #Hcl, Hs⟩)
-    · ileft; iexact Hok
-    iright
-    iframe #
-    isplitr
-    · ipureintro; exact Herr
-    isplitr
-    · ipureintro; exact Hce'
-    iintro %Hk
-    iapply Hs
-    ipureintro; exact Hk.1
+    exact wp_GetV kc (distEtcd eps V Γ).view ci cd key opts Q (distEtcd_kvField eps V Γ)
+      (kv_rangeLaw h_get _ Γ.kv rfl (fun _ => rfl)) h1 h2
   list := by
     intro _ _ kc ci cd pfx opts Q h1 h2 h3 h4 h5
-    simp only [distEtcd]
-    iintro %Φ ⟨#P1, #P2, Hlt, ⟨⟨%api, #Hkc⟩, %Hauth⟩, #Hctx, #Hce, Hau⟩ HΦ
-    ihave #Hki := kvClientIs_of_dist kc.Client' api eps V Γ Hauth $$ Hkc
-    iapply (wp_ListKv kc Γ.kv ci cd pfx opts Q h1 h2 h3 h4 h5) $$ [Hlt Hau] [HΦ]
-    · iframe Hlt
-      iframe #
-      iintro %R
-      imod Hau $$ %R with #Hau
-      imodintro
-      imodintro
-      iapply (BigAndL.bigAndL_singleton).1 $$ Hau
-    inext
-    iintro %resp %err ⟨Hlt, Hout⟩
-    iapply HΦ
-    iframe Hlt
-    icases Hout with (Hok | ⟨%Herr, %Hce', #Hse, #Hcl, Hs⟩)
-    · ileft; iexact Hok
-    iright
-    iframe #
-    isplitr
-    · ipureintro; exact Herr
-    isplitr
-    · ipureintro; exact Hce'
-    iintro %Hk
-    iapply Hs
-    ipureintro; exact Hk.1
+    exact wp_ListV kc (distEtcd eps V Γ).view ci cd pfx opts Q (distEtcd_kvField eps V Γ)
+      (kv_rangeLaw h_get _ Γ.kv rfl (fun _ => rfl)) h1 h2 h3 h4 h5
   optimisticPut := by
     intro _ _ kc ci cd key vsl val rev opts Q h1 h2 h3
-    simp only [distEtcd]
+    have h := wp_OptimisticPutV kc (distEtcd eps V Γ).view ci cd key vsl val rev opts Q
+      (distEtcd_kvField eps V Γ) (distEtcd_txnLaws wp_Txn wp_If wp_Then wp_Else wp_Commit eps V Γ) h1 h2 h3
+    simp only [K8sEtcd.view, distEtcd] at h ⊢
     iintro %Φ ⟨#P1, #P2, Hlt, ⟨⟨%api, #Hkc⟩, %Hauth⟩, #Hctx, #Hce, #Hv, Hau⟩ HΦ
-    ihave #Hki := kvClientIs_of_dist kc.Client' api eps V Γ Hauth $$ Hkc
-    iapply (wp_OptimisticPutKv kc Γ.kv ci cd key vsl val rev opts Q h1 h2 h3) $$ [Hlt Hau] [HΦ]
-    · iframe Hlt
-      iframe #
-      iapply (BigAndL.bigAndL_singleton).1 $$ Hau
-    · iexact HΦ
+    iapply h $$ [Hlt Hau] HΦ
+    iframe P1 P2 Hlt Hau Hctx Hce Hv
+    imodintro
+    isplitr
+    · iexists api; iexact Hkc
+    ipureintro; exact Hauth
   optimisticDelete := by
     intro _ _ kc ci cd key rev opts Q h1
-    simp only [distEtcd]
+    have h := wp_OptimisticDeleteV kc (distEtcd eps V Γ).view ci cd key rev opts Q
+      (distEtcd_kvField eps V Γ) (distEtcd_txnLaws wp_Txn wp_If wp_Then wp_Else wp_Commit eps V Γ) h1
+    simp only [K8sEtcd.view, distEtcd] at h ⊢
     iintro %Φ ⟨#P1, #P2, Hlt, ⟨⟨%api, #Hkc⟩, %Hauth⟩, #Hctx, #Hce, Hau⟩ HΦ
-    ihave #Hki := kvClientIs_of_dist kc.Client' api eps V Γ Hauth $$ Hkc
-    iapply (wp_OptimisticDeleteKv kc Γ.kv ci cd key rev opts Q h1) $$ [Hlt Hau] [HΦ]
-    · iframe Hlt
-      iframe #
-      iapply (BigAndL.bigAndL_singleton).1 $$ Hau
-    · iexact HΦ
+    iapply h $$ [Hlt Hau] HΦ
+    iframe P1 P2 Hlt Hau Hctx Hce
+    imodintro
+    isplitr
+    · iexists api; iexact Hkc
+    ipureintro; exact Hauth
   ctxFields := by
     intro cl
     simp only [distEtcd]
@@ -179,15 +151,7 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
     iunfold etcd_dist.kvClientAt at Hkc
     icases Hkc with ⟨#Hnc, -⟩
     iapply EtcdGrove.isNewClient_ctxOk $$ Hnc
-  kvField := by
-    intro cl
-    simp only [distEtcd]
-    iintro ⟨⟨%api, #Hkc⟩, %Hauth⟩
-    ihave #Hkv := etcd_dist.isKv_of_kvClientAt cl api eps V Γ Hauth $$ Hkc
-    iunfold etcd_dist.kvClientAt at Hkc
-    icases Hkc with ⟨-, -, #Hkf, -⟩
-    iexists api
-    iframe #
+  kvField := distEtcd_kvField eps V Γ
   kvGet := by
     intro _ api ctx cdw pk osl gs Qr hsz hg hser hss
     simp only [distEtcd]
@@ -251,58 +215,10 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
     subst Heq'
     iapply HΦ
     iframe
-  kvTxn := by
-    intro cl api ci cd
-    simp only [distEtcd]
-    iintro %Φ ⟨#Pc, -, #Hkvf, #Hkv, #Hctx, #Hce⟩ HΦ
-    ihave #Hkv' := Hkv
-    iunfold client.isKv at Hkv'
-    icases Hkv' with ⟨%addrs, #Hobj, -⟩
-    wp_apply (wp_Txn api addrs ci cd) as %t ⟨%tp, %Ht, Hto, #Hkt⟩
-    · iframe #
-    iapply HΦ
-    iexists tp
-    isplitr
-    · ipureintro; exact Ht
-    iexists addrs, api
-    iframe Hto
-    iframe #
-  txnIf := by
-    intro tp ci cd b sl cs
-    simp only [distEtcd]
-    iintro %Φ ⟨#Pc, ⟨%addrs, %api, Hobj, #Hkt, #Hkv⟩, #Hcs, %Hb⟩ HΦ
-    wp_apply (wp_If tp addrs ci cd b sl cs) $$ [Hobj] as Hobj
-    · iframe #
-      iframe Hobj
-      ipureintro; exact Hb
-    iapply HΦ
-    iexists addrs, api
-    iframe Hobj
-    iframe #
-  txnThen := by
-    intro tp ci cd b sl os ops
-    simp only [distEtcd]
-    iintro %Φ ⟨#Pc, ⟨%addrs, %api, Hobj, #Hkt, #Hkv⟩, #Hos, %Hb⟩ HΦ
-    wp_apply ((EtcdGrove.txn.Then.spec_plain wp_Then) tp addrs ci cd b sl os ops) $$ [Hobj] as Hobj
-    · iframe #
-      iframe Hobj
-      ipureintro; exact Hb
-    iapply HΦ
-    iexists addrs, api
-    iframe Hobj
-    iframe #
-  txnElse := by
-    intro tp ci cd b sl os ops
-    simp only [distEtcd]
-    iintro %Φ ⟨#Pc, ⟨%addrs, %api, Hobj, #Hkt, #Hkv⟩, #Hos, %Hb⟩ HΦ
-    wp_apply ((EtcdGrove.txn.Else.spec_plain wp_Else) tp addrs ci cd b sl os ops) $$ [Hobj] as Hobj
-    · iframe #
-      iframe Hobj
-      ipureintro; exact Hb
-    iapply HΦ
-    iexists addrs, api
-    iframe Hobj
-    iframe #
+  kvTxn := (distEtcd_txnLaws wp_Txn wp_If wp_Then wp_Else wp_Commit eps V Γ).kvTxn
+  txnIf := (distEtcd_txnLaws wp_Txn wp_If wp_Then wp_Else wp_Commit eps V Γ).txnIf
+  txnThen := (distEtcd_txnLaws wp_Txn wp_If wp_Then wp_Else wp_Commit eps V Γ).txnThen
+  txnElse := (distEtcd_txnLaws wp_Txn wp_If wp_Then wp_Else wp_Commit eps V Γ).txnElse
   casCommit := by
     intro tp γk hsame ci cd b ev rev Q hb
     have hs : kvSame Γ.kv γk := hsame Γ.kv (by simp [distEtcd])

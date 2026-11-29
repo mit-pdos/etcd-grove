@@ -6,7 +6,7 @@ Lean-first (no Rocq counterpart).
 `futureΨ` (the arm's content: a state below the revision asked, of the read's update), read back through the
 retry interceptor's error outcome (`ifcErrOut`), which a client whose endpoints refuse no `Range`
 (`kvWriteNR_range`) gets at the server's description. A defs-tier lemma over the spec; the linking module
-applies it to the linked `kv.Get.specG` (`kvGetFuture_law_holds`, `KvLinked.lean`).
+applies it to the linked `kv.Get.specG` (`kvGetFuture_law_holds`, `EtcdClientDistLinked.lean`).
 -/
 module
 

@@ -5,8 +5,8 @@ Lean-first (no Rocq counterpart).
 `txn_Commit_st.law` with the transaction's `*kv` a client of the KV `γ` sending a write at most once
 (`client.isKv api γ false`) in place of the members' registrations and `txnWriteOnce`, and the update at
 `γ` only; from `txn.Commit.spec` (as kvremote's `txn_Commit_dist_law_holds`, which also keeps
-`kvErr` and the state's short values, `kvLogOk_vals`). The optimistic calls over `kvClientIs`
-(`Client__OptimisticPutKv.lean`, ...) commit through it.
+`kvErr` and the state's short values, `kvLogOk_vals`). A single-KV client view's
+`Commit` law is it (`kv_txnLaws`, `View.lean`).
 -/
 module
 
