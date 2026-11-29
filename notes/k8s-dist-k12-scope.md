@@ -587,3 +587,17 @@ Approved by Upamanyu via coordinator-E (#50, 20:38Z); ledger "2026-11-29 · D2" 
    `storeIoOk`) unchanged; `realCheck_of_shared` takes `opsIoOk (k8setcd3S g0)` itself: unaffected.
 4. `k8s_robust_nocrash.spec`: Lean text and docstring unchanged (D1 already left the panic list without any `Raw`
    or wire mention: porcupine on `SharedModel` and the compacted check; the compactor's `CheckLog`).
+5. Build of record (fk-lean1, `fklean1-check.sh`, at 31a88382eb): the 19 leaves of `etc/importers.py --leaves --git
+   206dd6c4a9` (`k8s.all.TopLevelRobustness`, `k8s.dist.{RunStoreLinked,Results,InitLinked,PkgTable,TopLevelWitness,
+   MainDeployment,...}`, `k8s.etcd3.Results`, the SpecPlan PkgInit), "Build completed successfully (13285 jobs)"
+   (`RunStore`, `Results`, `k8s.all.TopLevelRobustness` rebuilt), no new `sorry`; log
+   `/shared/tmp/k12a/build-31a88382eb.log`. `etc/tier-check.py --check` ok (207 known); `etc/bounds-check.py --check`
+   ok (383, baseline 383).
+
+### START HERE (K12a-9 handoff, 2026-11-29): D2 done, awaiting coordinator-E's re-review of `storeDoOk`
+
+D1, D2, D3 are committed on k12a/2026-11-29 (D2: 775925c78c Go, 31a88382eb Lean; build of record above). For
+review: `storeDoOk`'s before/after (K12a-9 item 3) and the Go diff `git diff 206dd6c4a9 775925c78c --
+examples/k8s/dist/storecodec.go` (the trusted program shrinks by about 280 lines). Next: whatever coordinator-E and
+etcd-grove-03 decide (K10 step 3, `StoreCodec` ⇒ `storeDoOk`, now has no `Raw` to carry; `storeIoOk_of_k8s` turns
+`Serve`'s `k8setcd3S.ioOk` into `storeIoOk`). Not merged with lean (still Perennial 284d1037f).
