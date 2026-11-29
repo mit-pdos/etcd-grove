@@ -440,6 +440,47 @@ theorem logStore_ok (hs : s.Within b) {ev : Event} (he : ev.NumsOk) (n : Str) :
          ((witnesses_P (P := fun w => w.Within b) hx
            (fun m _ w hw => a2_storeEntries_ok hs (some w) hw w rfl)).mono (by omega)))
 
+/-! ## `LogDelete` -/
+
+theorem a2_preDel_ok {k : Nat} {fr : Int} {x : List Entry} (hs : s.Within b)
+    (hk : fr ≤ (s.log[k]!).length) (hx : subSeq (s.log[k]!) fr (s.log[k]!).length = .ok x)
+    (hfr : numOk fr) : PreOk (b + 1) { s.pre k with keep := fr - 1, suffix := x } := by
+  obtain ⟨h1, h2, -, h4, h5, h6, -, h8, -⟩ := pre_ok hs k
+  have hl := log_in hs k
+  have hsub := logWithin_subSeq hl hx
+  have hlen := subSeq_length_le hx
+  have hsl := (subSeq_sub hx).1
+  rw [Int.max_eq_right (by omega)] at hlen
+  refine ⟨h1.mono (by omega), h2.mono (by omega), ?_, h4.mono (by omega), h5.mono (by omega),
+    h6.mono (by omega), hsub.mono (by omega), h8.mono (by omega), ?_⟩
+  · dsimp only; unfold numOk at hfr; unfold numIn; push_cast; omega
+  · dsimp only; have := hl.1; omega
+
+theorem a2_del_succ {B k : Nat} {ev : Event} {w : State} {x : List Entry} {what : String}
+    {ok : Fact → EvalM Bool} (hs : s.Within b) (he : ev.NumsOk) (hB : b + 1 ≤ B)
+    (hwit : s.witnesses k what ok (fun m => s.deleteSuffix k m (ev.frm - m.prevLogIndex)) = .ok (some w))
+    (hx : subSeq (s.log[k]!) ev.frm (s.log[k]!).length = .ok x) :
+    SuccIn B (some (s.remember w k { s.pre k with keep := ev.frm - 1, suffix := x })) := by
+  have hwit' := witnesses_P (P := fun w => w.Within b ∧ ev.frm ≤ (s.log[k]!).length) hwit
+    (fun m _ w hw => by
+      have := a2_deleteSuffix_ok hs (some w) hw w rfl
+      exact ⟨this.1, by have := this.2; omega⟩)
+  exact SuccIn.some (remember_within hs (hwit'.1.mono (by omega)) (by omega)
+    ((a2_preDel_ok hs hwit'.2 hx he.2.2.2.2.2.2.2.2.2.2.1).mono (by omega)))
+
+theorem logDelete_ok (hs : s.Within b) {ev : Event} (he : ev.NumsOk) (n : Str) :
+    OkP (s.logDelete n ev) (SuccIn (b + ev.weight)) := by
+  have hw : b + 1 ≤ b + ev.weight := by unfold Event.weight; omega
+  unfold State.logDelete
+  okp2
+  all_goals first
+    | (guard_target =ₛ SuccIn (b + ev.weight) none; exact SuccIn.none _)
+    | (guard_target =ₛ SuccIn (b + ev.weight) (some s); exact SuccIn.some (hs.mono (by omega)))
+    | exact absurd ‹nondet _ = Except.ok _› (nondet_ne_ok _ _)
+    | exact remember_succ (B := b + ev.weight) hs (by omega)
+        ((compactLog_within hs ‹s.compactLog _ _ = some _›).mono (by omega))
+    | exact a2_del_succ hs he hw ‹_› ‹_›
+
 end WOps
 end HraftCheck
 end EtcdGrove
