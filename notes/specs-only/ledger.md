@@ -8,6 +8,32 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-29: raft's restart contract -- the stored commit may lag below `wcommit`; the WAL crash law's term/vote lag is specs-only (#64)
+
+- **Spec.** `Spec/`: `StorageHolds` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`, the premise of `RestartNode.spec`'s
+  AU) and `StorageHolds_durContents.law` (`RawNodeStartApi.lean`). Plan: `SpecPlan/Spec/go_etcd_io/raft/v3/Model.lean`
+  (`Durable.wcommit`, `StorageHolds`'s bound `D.wcommit ≤ σ.hs.commit`), `SpecPlan/Spec/go_etcd_io/raft/v3/Api.lean`
+  (`Durable.crashOk`), `SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/wal/Api.lean` (`Recs.crashedMid`).
+- **Defect.** `StorageHolds` bounded the stored commit below by `S.wcommit`, the commit of the last batch that wrote
+  the log, because a restart rebuilt raft's I1 at its commit from it. Raft's README (step 1) allows a client to keep a
+  `Ready`'s entries and lose its hard state, so a client that writes them separately cannot meet the bound (kvraft's
+  contract driver, #64). Since the campaign guard of the upstream stale-configuration fix (#63: no two conf entries
+  past `applied`) the proof needs no I1 at a follower, so the bound is not needed.
+- **Evidence.** The Spec/Proof change of #64 (branch `kvraft-contract/2026-11-29`): `RInv` without `i1`, the
+  candidate's guard conjunct, `durI1` and `wcommit`'s reads gone; raft and its clients build.
+- **Proposed change.** `Spec/`: drop the conjunct `uint.nat S.wcommit ≤ σ.commit` (done). The plan's `StorageHolds`
+  and `Durable.crashOk` can drop their `wcommit` lower bounds alike (a weaker premise, converging on `Spec/`); left to
+  the plan's next pass. **Specs-only, not proved:** the plan's crash laws still claim more than `Spec/`/`Proof/` prove.
+  `Durable.crashOk`'s first case and `Recs.crashedMid` let a crash keep **a prefix of a batch's entries with the old
+  state record**, i.e. the old term and vote while entries of the batch survive (raft's second tier: a `Ready` that
+  raises the term torn from its entries; and torn entry prefixes). `Spec/`'s `StorageHolds` keeps `σ.hs.Term' = S.term ∧
+  σ.hs.Vote' = S.vote`, so the term/vote lag and partial batches are proved nowhere. They stay specs-only until the
+  second tier is done; no `Spec/` statement may cite these laws for that case meanwhile. (A Go test shows the tier-2
+  case can make raft panic: a first `Ready` raising the term 0 to 1 with entry 1@1, torn, then a rejected `MsgPreVote`;
+  `notes/kvraft-contract-gotest/discipline_test.go` on `kvraft-contract-design/2026-11-29`.)
+- **Decision.** `Spec/` applied (#64, approved by coordinator-E on #64 as the first stage, the `StorageHolds` text to
+  Upamanyu in the #64 packet). The plan's laws: marked specs-only here, unchanged.
+
 ## 2026-11-29: `raft.hasUnappliedConfChanges` -- the code changed: two conf entries past `applied` also block a campaign (#63)
 
 - **Spec.** `Spec/go_etcd_io/raft/v3/raft__hasUnappliedConfChanges.lean` and its plan,

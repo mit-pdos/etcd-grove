@@ -247,6 +247,19 @@ replica and its proofs are shared, and `kvraft_robust`'s program keeps its behav
 always the image). Workload, cluster configuration, kvcheck and porcupine are unchanged. Retranslate
 project `kvraft` (`etc/goose.py --project kvraft`).
 
+**Superseded in implementation (2026-11-29, M4/M5): one file, two writes.** The two-file scheme below
+(an image plus a sequence-stamped `.hs` file, combined at recovery) is replaced by writing **the same
+image file twice**, each with `durable.Write`. The first write holds the entries with the previous
+commit (`hsE`: the current term and vote, the commit `max(prevCommit, the image's snapshot index, its
+prev)`). The second write holds the current hard state, which is the existing `persist`. A crash between
+them keeps the entries without the `Ready`'s commit, which is the case the README allows and Tier 1
+covers. Recovery, the snapshotter and the file invariant's shape are then the existing ones:
+no new decoder, no `seq`, no combine. The proof is two consecutive persists of the one file, the first
+entering the batch at a lagging commit (Tier 1's `StorageHolds`), the second moving no durable state.
+The two-file draft also had a bug: an image written with the last durable hard state could carry a
+snapshot or compaction point above that hard state's commit, which `openStorage` refuses. `hsE`'s
+`max` excludes it.
+
 **Files** (per replica, in `dir`, both written with `durable.Write`, which is atomic and durable on
 return, proved over `fsExt`):
 
@@ -280,6 +293,15 @@ send(rd.Messages)                          // after both (the leader may still s
 in two for commit-only changes (`oneIn`). A commit-only Ready in contract mode therefore goes to the
 hard-state file or the image, or is skipped. The snapshotter's `persist` writes the image with the
 current hard state and a new `seq`.
+
+**The first-stage driver cannot reach the tier-2 term-0 PreVote panic** (found by the discipline
+test, `notes/kvraft-contract-gotest/discipline_test.go` on the design branch,
+`TestDisciplineTier2TermZeroPanic`: a first `Ready` raising the term from 0 to 1 with entry 1@1, torn
+so the entry survives and the term stays 0; a later rejected `MsgPreVote` panics with "term should
+be set when sending MsgPreVoteResp", on the fixed raft too). `RunNodeContract` splits a `Ready` only
+when its term and vote are the last durable hard state's and it has no snapshot; every other `Ready`
+takes the atomic image, the one marked fallback branch. A torn `Ready` therefore never carries a term
+bump. `contract_test.go` runs the scenario as a regression check that the fallback takes it.
 
 **README step 2.** Messages are sent after both writes return. The leader's send-first optimization
 stays as it is (`readyLeaderMsgs`). So no message leaves before this Ready's HardState and all earlier

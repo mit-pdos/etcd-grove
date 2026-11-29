@@ -27320,6 +27320,8 @@ be discharged from `memberUpOn`; G2's reviews checked only the auth-off callers.
 
 ## The restart's lowest commit: `wcommit` (2026-11-02 · durability stage II (p); the coordinator's decision (b))
 
+*Superseded 2026-11-29 (#64) by "A restart at any commit: the campaign guard instead of `wcommit`" below: the counterexample is real, but the upstream stale-configuration fix (#63) refuses that campaign (two conf entries past `applied`), so the restart needs no lower bound.*
+
 **The problem** (stage II (o)'s report). A restarted node is in the cluster's dynamic mode, whose
 invariant has I1 at its commit (`RInv.i1`: of two conf-change entries of the log, the first is
 below the commit). Its commit is the stored one, which `StorageHolds` allowed anywhere from the base
@@ -42788,3 +42790,24 @@ with the list). The Go fact is true; the Lean statement was wrong.
 ## kvraft's UDP version is a program of package kvraft, not a package (2026-11-25 · the coordinator and Upamanyu · branch `kvraft-rename/2026-11-25`)
 
 The UDP version (`cmd/kvraft-udp`, `kvraft_udp_robust`) is a program variant of package kvraft (`examples/raft/kvraft`, renamed from kvnet with its part `KvRaft/`), not a package of its own, because its UDP transport shares package kvraft's replica, storage and client code and their proofs (a separate package would need kvraft's internals exported).
+
+## A restart at any commit: the campaign guard instead of `wcommit` (2026-11-29 · #64, coordinator-E's approval of the first stage)
+
+Supersedes "The restart's lowest commit: `wcommit`". Raft's README lets a client keep a `Ready`'s entries and
+lose its hard state, so the stored commit can lag below the commit of the last batch that wrote the log. Requiring
+`S.wcommit ≤ σ.commit` in `StorageHolds` excluded every client that writes entries and hard state separately (kvraft's
+contract driver). With the upstream fix of #63, `hasUnappliedConfChanges` also refuses a campaign with two conf entries
+past `applied`, and that is exactly the case the `wcommit` entry's counterexample needed.
+
+**Decision.** I1 is no longer an invariant of every node (`RInv.i1` gone). Only a candidate and a leader read it: a
+leader has it from I3, and a candidate from a new conjunct of `RInv.cand`, `confCount (full.drop applied) ≤ 1`. That
+conjunct is `StepR.campaign`'s new premise, the fix's guard, which `stepCD_hup` takes from `ConfUnapplied`
+(`confCount_of_unappliedLogEnts`). `PreGuard` carries it across a pre-vote, because Go campaigns after a won pre-vote
+without re-checking. `dynEnv`'s I1 is guarded by `role ≠ follower`, and the campaign takes I1 from the guard instead
+(`campI1`). `durI1` and `raft_restart`'s I1 output go. `StorageHolds` loses the lower bound, and
+`StorageHolds_durContents.law` loses its `wcommit` premise. `RaftState.wcommit` is now unread (removed in #64's cleanup).
+The design and the safety argument are in `notes/kvraft-contract-design.md`, section 2.
+
+**Not covered** (the second tier, Upamanyu's call): a `Ready` that changes the term or vote, torn from its entries;
+and torn entry prefixes. `StorageHolds` keeps `σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote`. A Go test shows the
+term-0 case can make raft panic (`notes/specs-only/ledger.md`, 2026-11-29, #64).

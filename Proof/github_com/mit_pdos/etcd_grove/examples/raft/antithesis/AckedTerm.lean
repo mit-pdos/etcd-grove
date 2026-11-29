@@ -42,7 +42,7 @@ theorem isAcked_term_le (γ : RaftNames) (id t i : w64) (S : RaftState) :
     ipureintro
     intro h; exact absurd H0 h
   · unfold ownDurGhost
-    icases Hd with ⟨%E, Hsh, #Hp, Hsl, Hi1⟩
+    icases Hd with ⟨%E, Hsh, #Hp, Hsl⟩
     unfold durShares
     icases Hsh with ⟨%γv, %γa', %γc, %γl, %γe, %Hn, Hv, Hac, Hc, Hl, He⟩
     have hγ : γa' = γa := by
@@ -59,7 +59,7 @@ theorem isAcked_term_le (γ : RaftNames) (id t i : w64) (S : RaftState) :
     · ipureintro
       intro _; exact Hpu.2.1 (t, i) Hk
     · iexists E
-      iframe Hsl Hi1
+      iframe Hsl
       isplitl [Hv Hac Hc Hl He]
       · iexists γv, γa', γc, γl, γe
         iframe Hv Hac Hc Hl He
