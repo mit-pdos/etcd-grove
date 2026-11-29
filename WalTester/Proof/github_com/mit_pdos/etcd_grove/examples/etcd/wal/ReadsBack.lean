@@ -1072,6 +1072,273 @@ theorem tLemmaA {I : WalHist} {k : Nat} {s : w64 × w64} (hk : k ≤ walOpenPos 
     simp only [StorContents.last] at hlast
     omega
 
+/-! ## N2: the read's fold against the fixed-base fold (packet "R3-27", `tGRel`) -/
+
+/-- **`R` against `G`, non-risky** (bases and entries): merged (same base, entries and flag), or `G`
+at base `M` with its flag off, `R`'s base at most `M`, and `G`'s last at most `max M R.last`. -/
+def tGEn (M Rb : Nat) (Rents : List EntryM) (dR : Bool) (Gb : Nat) (Gents : List EntryM) (dG : Bool) : Prop :=
+  (Rb = Gb ∧ Rents = Gents ∧ dR = dG) ∨
+    (dG = false ∧ Rb ≤ M ∧ Gb = M ∧ Gb + Gents.length ≤ max M (Rb + Rents.length))
+
+/-- **`R` against `G`** (packet "R3-27"): `tGEn`, or risky: `R` empty at a base below `M` with its flag
+on, at or above the discipline's last `σl`, and `G` at base `M` with its flag off. -/
+def tGE (M σl Rb : Nat) (Rents : List EntryM) (dR : Bool) (Gb : Nat) (Gents : List EntryM) (dG : Bool) : Prop :=
+  tGEn M Rb Rents dR Gb Gents dG ∨
+    (dG = false ∧ Rb ≤ M ∧ Gb = M ∧ dR = true ∧ Rents = [] ∧ Rb < M ∧ σl ≤ Rb)
+
+/-- **`tGRel M σ R G dR dG`**: the same hard state and `tGE` against the discipline state `σ`. -/
+def tGRel (M : Nat) (σ R G : StorContents) (dR dG : Bool) : Prop :=
+  R.hs = G.hs ∧ tGE M σ.last R.b R.ents dR G.b G.ents dG
+
+theorem tGE_of_n {M σl Rb Gb : Nat} {Rents Gents : List EntryM} {dR dG : Bool}
+    (h : tGEn M Rb Rents dR Gb Gents dG) : tGE M σl Rb Rents dR Gb Gents dG := Or.inl h
+
+/-- **One entry `σ` takes with its flag off**: where `R` and `G` take it, they end non-risky. -/
+theorem tGE_readEnt {M σb Rb Gb : Nat} {σents Rents Gents : List EntryM} {dR dG : Bool} {e : EntryM}
+    {σst Rst Gst : List EntryM × Bool} (hσ : readEnt σb (σents, false) e = some σst)
+    (hj : tJ Rb (Rb + Rents.length) σb (σb + σents.length))
+    (hg : tGE M (σb + σents.length) Rb Rents dR Gb Gents dG)
+    (hR : readEnt Rb (Rents, dR) e = some Rst) (hG : readEnt Gb (Gents, dG) e = some Gst) :
+    tGEn M Rb Rst.1 Rst.2 Gb Gst.1 Gst.2 := by
+  obtain ⟨hb, hl, -⟩ := hj
+  rcases hg with (⟨rfl, rfl, rfl⟩ | ⟨rfl, hRb, rfl, hGl⟩) | ⟨rfl, hRb, rfl, rfl, rfl, hRM, hσl⟩
+  · rw [hR] at hG; cases hG; exact Or.inl ⟨rfl, rfl, rfl⟩
+  all_goals
+    unfold readEnt at hσ hR hG
+    simp only [Bool.false_eq_true, ↓reduceIte] at hσ hR hG
+    right
+    repeat' (first | split at hσ | split at hR | split at hG)
+    all_goals
+      simp only [Option.some.injEq, reduceCtorEq] at hσ hR hG <;>
+      (try subst hσ) <;> (try subst hR) <;> (try subst hG) <;>
+      (try simp only [List.length_nil, List.length_append, List.length_take, List.length_singleton]) <;>
+      (refine ⟨?_, ?_, ?_, ?_⟩ <;> first | trivial | rfl | omega)
+
+/-- **The entries of a `Save` `σ` folds with its flag off**: where `R` and `G` take them all, `tGE`
+holds against `σ`'s new last (`R` always does: `tJ_readEnts`). -/
+theorem tGE_readEnts {M σb Rb Gb : Nat} (es : List EntryM) {σents Rents Gents : List EntryM} {dR dG : Bool}
+    {σst Rst Gst : List EntryM × Bool} (hσ : es.foldlM (readEnt σb) (σents, false) = some σst)
+    (hj : tJ Rb (Rb + Rents.length) σb (σb + σents.length))
+    (hg : tGE M (σb + σents.length) Rb Rents dR Gb Gents dG)
+    (hR : es.foldlM (readEnt Rb) (Rents, dR) = some Rst) (hG : es.foldlM (readEnt Gb) (Gents, dG) = some Gst) :
+    tGE M (σb + σst.1.length) Rb Rst.1 Rst.2 Gb Gst.1 Gst.2 := by
+  induction es generalizing Rents σents Gents dR dG with
+  | nil =>
+    simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at hσ hR hG
+    subst hσ hR hG; exact hg
+  | cons e es ih =>
+    simp only [List.foldlM_cons, Option.bind_eq_bind] at hσ hR hG
+    obtain ⟨σ1, h1, h2⟩ := Option.bind_eq_some_iff.1 hσ
+    obtain ⟨R1, hR1, hR2⟩ := Option.bind_eq_some_iff.1 hR
+    obtain ⟨G1, hG1, hG2⟩ := Option.bind_eq_some_iff.1 hG
+    obtain ⟨hf, R1', hR1', hj1⟩ := tJ_readEnt (dR := dR) h1 hj
+    rw [hR1] at hR1'; cases hR1'
+    obtain ⟨σ1e, σ1d⟩ := σ1
+    simp only at hf; subst hf
+    exact ih h2 hj1 (tGE_of_n (tGE_readEnt h1 ⟨hj.1, hj.2.1, hj.2.2⟩ hg hR1 hG1)) hR2 hG2
+
+/-- **A `Save` `σ` folds with its flag off keeps `tGRel`** (where `R` and `G` take it). -/
+theorem tGRel_save {M : Nat} {R G σ1 σ2 R' G' : StorContents} {dR dG dR' dG' : Bool} {h : HardStateM}
+    {es : List EntryM} (hσ : walFoldChkFrom σ1 [.save h es] = some σ2) (hT : tT R σ1)
+    (hg : tGRel M σ1 R G dR dG) (hR : walFoldChkD R [.save h es] dR = some (R', dR'))
+    (hG : walFoldChkD G [.save h es] dG = some (G', dG')) : tGRel M σ2 R' G' dR' dG' := by
+  rw [walFoldChkFrom_save1] at hσ
+  obtain ⟨st, hst, rfl⟩ := Option.map_eq_some_iff.1 hσ
+  rw [walFoldChkD_save1] at hR hG
+  obtain ⟨Rst, hRst, hR⟩ := Option.map_eq_some_iff.1 hR
+  obtain ⟨Gst, hGst, hG⟩ := Option.map_eq_some_iff.1 hG
+  simp only [Prod.mk.injEq] at hR hG
+  obtain ⟨rfl, rfl⟩ := hR
+  obtain ⟨rfl, rfl⟩ := hG
+  exact ⟨by simp only [hg.1], tGE_readEnts es hst hT.2 hg.2 hRst hGst⟩
+
+theorem walSaveSnap_congr {X Y : StorContents} {m : SnapshotMetadataM} (d : Bool) (hh : X.hs = Y.hs)
+    (hb : X.b = Y.b) (he : X.ents = Y.ents) :
+    (walSaveSnap X m).b = (walSaveSnap Y m).b ∧ (walSaveSnap X m).ents = (walSaveSnap Y m).ents ∧
+      walSnapDisc X d m = walSnapDisc Y d m := by
+  have hc : X.commit = Y.commit := by simp only [StorContents.commit, hh]
+  by_cases h : uint.nat m.Index' < X.b
+  · have h' : uint.nat m.Index' < Y.b := hb ▸ h
+    rw [walSaveSnap_noop h, walSaveSnap_noop h']
+    simp only [walSnapDisc, h, h', ↓reduceIte]; exact ⟨hb, he, trivial⟩
+  · have h' : ¬ uint.nat m.Index' < Y.b := hb ▸ h
+    rw [walSaveSnap_b h, walSaveSnap_b h', walSaveSnap_ents h, walSaveSnap_ents h']
+    simp only [walSnapDisc, h, h', ↓reduceIte, hc, he, hb]; exact ⟨trivial, trivial, trivial⟩
+
+/-- A record at or below the base and within the commit changes nothing the relation reads. -/
+theorem walSaveSnap_atBase {X : StorContents} {m : SnapshotMetadataM} (d : Bool) (hm : uint.nat m.Index' ≤ X.b)
+    (hc : uint.nat m.Index' ≤ X.commit) :
+    (walSaveSnap X m).b = X.b ∧ (walSaveSnap X m).ents = X.ents ∧ walSnapDisc X d m = d := by
+  by_cases h : uint.nat m.Index' < X.b
+  · rw [walSaveSnap_noop h]; simp only [walSnapDisc, h, ↓reduceIte]; exact ⟨trivial, trivial, trivial⟩
+  · have he : uint.nat m.Index' = X.b := by omega
+    have hcb : ¬ X.commit < X.b := by omega
+    rw [walSaveSnap_b h, walSaveSnap_ents h, if_pos hc, he, Nat.sub_self, List.drop_zero]
+    refine ⟨rfl, rfl, ?_⟩
+    simp only [walSnapDisc, h, ↓reduceIte, he, hcb, decide_false, decide_true, Bool.true_and, Bool.false_or, ite_self]
+
+/-- A record above the commit, at or above the base: the records start empty at it, the flag on. -/
+theorem walSaveSnap_hi {X : StorContents} {m : SnapshotMetadataM} (d : Bool) (hc : X.commit < uint.nat m.Index')
+    (hb : X.b ≤ uint.nat m.Index') :
+    (walSaveSnap X m).b = uint.nat m.Index' ∧ (walSaveSnap X m).ents = [] ∧ walSnapDisc X d m = true := by
+  have h : ¬ uint.nat m.Index' < X.b := by omega
+  rw [walSaveSnap_b h, walSaveSnap_ents h]
+  simp only [walSnapDisc, h, show ¬ uint.nat m.Index' ≤ X.commit by omega, ↓reduceIte, hc, decide_true,
+    Bool.true_or]
+  exact ⟨trivial, trivial, trivial⟩
+
+theorem walSnapDisc_noop {X : StorContents} {m : SnapshotMetadataM} (d : Bool) (h : uint.nat m.Index' < X.b) :
+    walSnapDisc X d m = d := by simp only [walSnapDisc, h, ↓reduceIte]
+
+/-- The merged case of `tGE` survives any record. -/
+theorem tGE_snap_merged {M σl : Nat} {R G : StorContents} {dR : Bool} {m : SnapshotMetadataM}
+    (hh : R.hs = G.hs) (hb : R.b = G.b) (he : R.ents = G.ents) :
+    tGE M σl (walSaveSnap R m).b (walSaveSnap R m).ents (walSnapDisc R dR m)
+      (walSaveSnap G m).b (walSaveSnap G m).ents (walSnapDisc G dR m) := by
+  obtain ⟨h1, h2, h3⟩ := walSaveSnap_congr (m := m) dR hh hb he
+  exact Or.inl (Or.inl ⟨h1, h2, h3⟩)
+
+/-- **An own record** (at or below the discipline's commit, at most `M`) keeps `tGRel`. -/
+theorem tGRel_own {M : Nat} {R G σ : StorContents} {dR dG : Bool} {m : SnapshotMetadataM} (hT : tT R σ)
+    (hσ : σ.commit ≤ σ.last) (hm : uint.nat m.Index' ≤ σ.commit) (hmM : uint.nat m.Index' ≤ M)
+    (hg : tGRel M σ R G dR dG) :
+    tGRel M (walSaveSnap σ m) (walSaveSnap R m) (walSaveSnap G m) (walSnapDisc R dR m) (walSnapDisc G dG m) := by
+  have hc := tT_commit hT
+  have hRl := tT_commitLe hT hσ
+  obtain ⟨hh, hg⟩ := hg
+  have hcG : G.commit = R.commit := by simp only [StorContents.commit, hh]
+  refine ⟨by simp only [walSaveSnap_hs, hh], ?_⟩
+  have hσl : (walSaveSnap σ m).last = σ.last := by
+    by_cases h : uint.nat m.Index' < σ.b
+    · rw [walSaveSnap_noop h]
+    · simp only [StorContents.last, walSaveSnap_b h, walSaveSnap_ents h, hm, ↓reduceIte, List.length_drop]
+      simp only [StorContents.last, StorContents.commit] at hσ hm h ⊢; omega
+  rw [hσl]
+  obtain ⟨-, hlR, -⟩ := hT.2
+  rcases hg with (⟨hb, he, rfl⟩ | ⟨rfl, hRb, hGb, hGl⟩) | ⟨rfl, hRb, hGb, rfl, hRe, hRM, hσlR⟩
+  · exact tGE_snap_merged hh hb he
+  · obtain ⟨hG1, hG2, hG3⟩ := walSaveSnap_atBase (X := G) (m := m) false (by omega) (by omega)
+    rw [hG1, hG2, hG3]
+    refine Or.inl (Or.inr ⟨rfl, ?_, hGb, ?_⟩)
+    all_goals
+      by_cases h : uint.nat m.Index' < R.b
+      · rw [walSaveSnap_noop h]; omega
+      · simp only [StorContents.last, walSaveSnap_b h, walSaveSnap_ents h,
+          show uint.nat m.Index' ≤ R.commit by omega, ↓reduceIte, List.length_drop] at hGl ⊢
+        simp only [StorContents.last, StorContents.commit] at hRl hGl hlR hσ hm hc h ⊢; omega
+  · obtain ⟨hG1, hG2, hG3⟩ := walSaveSnap_atBase (X := G) (m := m) false (by omega) (by omega)
+    obtain ⟨hR1, hR2, hR3⟩ := walSaveSnap_atBase (X := R) (m := m) true
+      (by simp only [StorContents.last] at hσlR hσ; omega) (by omega)
+    rw [hG1, hG2, hG3, hR1, hR2, hR3]
+    exact Or.inr ⟨rfl, hRb, hGb, rfl, hRe, hRM, hσlR⟩
+
+/-- **A received record** (above the discipline's last, at most `M`) keeps `tGRel` (Fact S at `M`:
+both start empty at it, flag on). -/
+theorem tGRel_recv {M : Nat} {R G σ : StorContents} {dR dG : Bool} {m : SnapshotMetadataM} (hT : tT R σ)
+    (hσ : σ.commit ≤ σ.last) (hl : σ.last < uint.nat m.Index') (hmM : uint.nat m.Index' ≤ M)
+    (hg : tGRel M σ R G dR dG) :
+    tGRel M (walSaveSnap σ m) (walSaveSnap R m) (walSaveSnap G m) (walSnapDisc R dR m) (walSnapDisc G dG m) := by
+  have hc := tT_commit hT
+  obtain ⟨hh, hg⟩ := hg
+  have hcG : G.commit = R.commit := by simp only [StorContents.commit, hh]
+  refine ⟨by simp only [walSaveSnap_hs, hh], ?_⟩
+  have hσb : σ.b ≤ σ.last := by simp only [StorContents.last]; omega
+  have hσl : (walSaveSnap σ m).last = uint.nat m.Index' := by
+    obtain ⟨h1, h2, -⟩ := walSaveSnap_hi (X := σ) (m := m) false (by omega) (by omega)
+    simp only [StorContents.last, h1, h2, List.length_nil, Nat.add_zero]
+  rw [hσl]
+  rcases hg with (⟨hb, he, rfl⟩ | ⟨rfl, hRb, hGb, hGl⟩) | ⟨rfl, hRb, hGb, hdR, hRe, hRM, hσlR⟩
+  · exact tGE_snap_merged hh hb he
+  all_goals
+    by_cases hmG : uint.nat m.Index' < M
+    · rw [walSaveSnap_noop (show uint.nat m.Index' < G.b by omega), walSnapDisc_noop _ (show uint.nat m.Index' < G.b by omega)]
+      by_cases hmR : uint.nat m.Index' < R.b
+      · rw [walSaveSnap_noop hmR, walSnapDisc_noop _ hmR]
+        first
+        | exact Or.inl (Or.inr ⟨rfl, hRb, hGb, hGl⟩)
+        | exact Or.inr ⟨rfl, hRb, hGb, hdR, hRe, hRM, by omega⟩
+      · obtain ⟨hR1, hR2, hR3⟩ := walSaveSnap_hi (X := R) (m := m) dR (by omega) (by omega)
+        rw [hR1, hR2, hR3]
+        exact Or.inr ⟨rfl, by omega, hGb, rfl, rfl, hmG, Nat.le_refl _⟩
+    · obtain ⟨hG1, hG2, hG3⟩ := walSaveSnap_hi (X := G) (m := m) false (by omega) (by omega)
+      obtain ⟨hR1, hR2, hR3⟩ := walSaveSnap_hi (X := R) (m := m) dR (by omega) (by omega)
+      rw [hG1, hG2, hG3, hR1, hR2, hR3]
+      exact Or.inl (Or.inl ⟨rfl, rfl, rfl⟩)
+
+/-- **An entry above `M + 1` and above `σ`'s next index** (a filtered tail record's torn entries): where `G`
+takes it, `R` does too, and `tGE` holds against the same `σl`. -/
+theorem tGE_readEntHi {M σl Rb Gb : Nat} {Rents Gents : List EntryM} {dR dG : Bool} {e : EntryM}
+    {Gst : List EntryM × Bool} (heM : M + 1 < uint.nat e.Index') (heσ : σl + 1 < uint.nat e.Index')
+    (hj : tJ Rb (Rb + Rents.length) 0 σl) (hg : tGE M σl Rb Rents dR Gb Gents dG)
+    (hG : readEnt Gb (Gents, dG) e = some Gst) :
+    ∃ Rst, readEnt Rb (Rents, dR) e = some Rst ∧ tGE M σl Rb Rst.1 Rst.2 Gb Gst.1 Gst.2 := by
+  obtain ⟨-, hl, -⟩ := hj
+  rcases hg with (⟨rfl, rfl, rfl⟩ | ⟨rfl, hRb, rfl, hGl⟩) | ⟨rfl, hRb, rfl, rfl, rfl, hRM, hσl⟩
+  · exact ⟨Gst, hG, Or.inl (Or.inl ⟨rfl, rfl, rfl⟩)⟩
+  · unfold readEnt at hG ⊢
+    simp only [Bool.false_eq_true, ↓reduceIte] at hG ⊢
+    have h1 : ¬ uint.nat e.Index' ≤ Rb := by omega
+    have h1' : ¬ uint.nat e.Index' ≤ Gb := by omega
+    simp only [h1, h1', ↓reduceIte] at hG ⊢
+    by_cases h2 : uint.nat e.Index' - Rb - 1 ≤ Rents.length
+    · simp only [h2, ↓reduceIte]
+      refine ⟨_, rfl, Or.inl (Or.inr ⟨?_, hRb, rfl, ?_⟩)⟩ <;>
+        (split at hG <;> simp only [Option.some.injEq, reduceCtorEq] at hG) <;> subst hG
+      all_goals first | rfl | (simp only [List.length_append, List.length_take, List.length_singleton]; omega)
+    · exfalso
+      split at hG
+      · omega
+      · simp only [reduceCtorEq] at hG
+  · refine ⟨([], true), ?_, ?_⟩
+    · unfold readEnt
+      simp only [List.length_nil, show ¬ uint.nat e.Index' ≤ Rb by omega,
+        show ¬ uint.nat e.Index' - Rb - 1 ≤ 0 by omega, ↓reduceIte]
+    · have hf : Gst.2 = false := by
+        unfold readEnt at hG; simp only [Bool.false_eq_true, ↓reduceIte] at hG
+        repeat' (first | split at hG)
+        all_goals simp only [Option.some.injEq, reduceCtorEq] at hG
+        all_goals subst hG; rfl
+      exact Or.inr ⟨hf, hRb, rfl, rfl, rfl, hRM, hσl⟩
+
+/-- **Torn entries above `M` and `σ`'s next index**: where `G` takes them all, `R` does, and `tGE` holds. -/
+theorem tGE_readEntsHi {M σl Rb Gb : Nat} : ∀ (es : List EntryM) {Rents Gents : List EntryM} {dR dG : Bool}
+    {Gst : List EntryM × Bool}, (∀ e ∈ es, M + 1 < uint.nat e.Index' ∧ σl + 1 < uint.nat e.Index') →
+    tJ Rb (Rb + Rents.length) 0 σl → tGE M σl Rb Rents dR Gb Gents dG →
+    es.foldlM (readEnt Gb) (Gents, dG) = some Gst →
+    ∃ Rst, es.foldlM (readEnt Rb) (Rents, dR) = some Rst ∧ tJ Rb (Rb + Rst.1.length) 0 σl ∧
+      tGE M σl Rb Rst.1 Rst.2 Gb Gst.1 Gst.2
+  | [], _, _, _, _, _, _, hj, hg, hG => by
+    simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at hG ⊢; subst hG
+    exact ⟨_, rfl, hj, hg⟩
+  | e :: es, Rents, Gents, dR, dG, Gst, he, hj, hg, hG => by
+    simp only [List.foldlM_cons, Option.bind_eq_bind] at hG ⊢
+    obtain ⟨⟨G1e, G1d⟩, hG1, hG2⟩ := Option.bind_eq_some_iff.1 hG
+    have he0 := he e (List.mem_cons.2 (Or.inl rfl))
+    obtain ⟨⟨R1e, R1d⟩, hR1, hg1⟩ := tGE_readEntHi he0.1 he0.2 hj hg hG1
+    have hj1 := tJ_readEntHi hR1 he0.2 hj
+    obtain ⟨R2, hR2, hj2, hg2⟩ :=
+      tGE_readEntsHi es (fun x hx => he x (List.mem_cons_of_mem _ hx)) hj1 hg1 hG2
+    exact ⟨R2, by rw [hR1, Option.bind_some]; exact hR2, hj2, hg2⟩
+
+/-- **A torn `Save` (no state) of entries above `M` and `σ`'s next index**: where `G` folds it, `R`
+does, with `T` and `tGRel` against the same `σ`. -/
+theorem tGRel_tornHi {M : Nat} {R G σ G' : StorContents} {dR dG dG' : Bool} {es : List EntryM}
+    (hT : tT R σ) (hg : tGRel M σ R G dR dG)
+    (he : ∀ e ∈ es, M + 1 < uint.nat e.Index' ∧ σ.last + 1 < uint.nat e.Index')
+    (hG : walFoldChkD G [.save ⟨W64 0, W64 0, W64 0⟩ es] dG = some (G', dG')) :
+    ∃ R' dR', walFoldChkD R [.save ⟨W64 0, W64 0, W64 0⟩ es] dR = some (R', dR') ∧ tT R' σ ∧
+      tGRel M σ R' G' dR' dG' := by
+  rw [walFoldChkD_save1] at hG
+  obtain ⟨Gst, hGst, hG⟩ := Option.map_eq_some_iff.1 hG
+  simp only [Prod.mk.injEq] at hG
+  obtain ⟨rfl, rfl⟩ := hG
+  obtain ⟨hh, hb, hl, hj⟩ := hT
+  obtain ⟨Rst, hRst, hj', hg'⟩ := tGE_readEntsHi es he ⟨Nat.zero_le _, hl, hj⟩ hg.2 hGst
+  refine ⟨{ R with hs := phsNext R.hs ⟨W64 0, W64 0, W64 0⟩, ents := Rst.1 }, Rst.2,
+    by rw [walFoldChkD_save1, hRst]; rfl,
+    ⟨by simp only [phsNext_zero, hh], tJ_readEntsHi (σb := σ.b) es hRst (fun e he' => (he e he').2) ⟨hb, hl, hj⟩⟩,
+    by simp only [phsNext_zero, hg.1], hg'⟩
+
 /-- **N2 (R3-21): an image at the mark `ReadAll` succeeds on has a read.** Open: where the read's fold
 fails, so does every `walReadAt` (the flagged generalization of the old `readAll_bad`; packet "R3-21"). -/
 theorem tSim_readOk {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
