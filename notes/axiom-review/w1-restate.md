@@ -111,3 +111,75 @@ zeros across a page boundary).
 Nothing changed yet. When a P is chosen: `W1`/`AsOfW`/`AsOfOne` (W1.lean), `OsFile.rzs` and
 `OsFile.announce` (Impl.lean:263-270, 526-531), the header paragraph Impl.lean:167-168, and
 `data_resize_stamps.go`, each with its before/after here.
+
+## 5. W1-D (2026-11-29): P2 under way; START HERE for the next agent
+
+Approved: P2 (coordinator-E, #50 13:55Z), the text "After a power loss, every frame a fresh WAL reader
+accepts has its length word, CRC field and `Data` as of one moment: the last sync, or one change since it
+by which each of those bytes had been changed." Landing waits for Upamanyu's English OK.
+
+**Done (branch `w1-restate/2026-11-29`):**
+- `be2f9b6043`: merge of row 3's line (`row3-dangling-i3/2026-11-29` @ `7799238623`). One conflict,
+  `Spec/go_etcd_io/bbolt/CrashPremise.lean`: row 3's text with crashSizes' premise
+  (`∀ s, f.crashSizes s → s = f.size`). The merge also moves the Perennial pin to `284d1037f`.
+- `a7321636b7`: etcd pin `fff4e9f06` -> `7de60dd3c` (`goose-lean-cut-flush/2026-11-29`); retranslated with
+  `etc/goose.py --project etcd --src etcd=/shared/tmp/w1-c/etcd --perennial <284d1037f clone>` (no GitHub from
+  the shared machine: the local checkout is at the pin, which `--check` verifies). Only `WAL.cut.impl`
+  changed (the flush and its error return before `Seek`/`Truncate`), plus `go:` line numbers. `--check`
+  passes over every project. `examples/**/go.{mod,sum}` moved to the pseudo-version
+  `v3.0.0-20261129140128-7de60dd3c109` (hashes from proxy.golang.org, `GONOSUMDB` for the fork: the sum
+  database did not have it yet; only the 7 fork modules' lines change).
+
+**Host setup (fk-lean2, `~/eg/wt/w1-restate/2026-11-29`):** synced by `git bundle` (bundle
+`1d7d144ff9..w1-restate/2026-11-29`, `git fetch <bundle> w1-restate/2026-11-29:refs/w1d/head`, `git merge
+--ff-only refs/w1d/head`); the next agent does the same for its commits. Perennial `284d1037f` copied built
+from fk-lean1 to `~/eg/perennial-284d1037f` (its `.git` names fk-lean1's worktree; Lean does not care);
+`.lake/package-overrides.json` points at it (the old one: `~/eg/tmp/w1d-overrides-e2e.json`).
+Build log: `~/eg/logs/w1d-1.log` (target `Proof.go_etcd_io.etcd.server.v3.storage.wal.Link`).
+
+**Next, in order:**
+1. **`WAL__cut.lean`** (broken by the retranslation): a step 0 before `Seek`: `encoder.flush` over the tail
+   writer, as `WAL.sync.wp_core` does (`WAL__sync.lean:242`, `wp_flush … (wal.fileWi f)`), which takes the
+   handle to the flushed one (`o0 + out.length`, `out = []`); then steps 1-8 unchanged over that handle
+   (`Truncate.wp_specWalTail` with nothing buffered, `specCut` with nothing pending). A new callee
+   (`encoder.flush.specP`) goes through `etc/gen-link.py --walfs`.
+2. The trusted texts, all in one commit with their users repaired:
+   - `GooseLang/Ext/Fs/Impl.lean`: the patch `/shared/tmp/w1-d/impl-rzs-removal.patch` (drafted, not applied):
+     drops the header's `rzs` sentences, the field `OsFile.rzs`, `OsChangeKind.isResize` (used only by
+     `rzs` and the ghost `tok_rz`) and `announce`'s `rzs` update (below).
+   - `W1.lean`: `AsOfW cs v B` without `rz`, over the covered bytes `B` (below); `AsOfOne f f'` reads
+     `f.cand`/`f'.cache` only; `not_rz_window` goes (or becomes "excluded: between a split frame's two
+     `pwrite`s", the stamp-0 case); the header rewritten to the approved text.
+   - `examples/osfs/semantics/data_resize_stamps.go` removed, its `doc.go:63` line dropped.
+3. The users of `rz`/`rzs`/`isResize`: Fs `Ghost` (`OsMeta.rz`, `touch_rz`, `announce_rz`, the countable
+   instance's tuple, `MetaOk.rz`, `OsCoh.tok_rz`), `Truncate` (`rsPostK`/`rsUnMeta`'s `rz`, 137-150,
+   325-337, 778-784, 1126-1148, 1321), `Write` (87-94, 541, 619, 909, 960, 1451), `CrashTakeFiles` (49, 118),
+   and, beyond the brief's list, `Facts` (147, 237, 320), `ClearCut` (50), `Specs` (38, 62, 531, 898),
+   `World` (719), `TreeStepLemmas` (591); WAL: `RzW1`, `WinCrash`, `TailCrashW`, `CrashTakeSeg` (335),
+   `CrashPure`, `Abs.rzOf`, and also `RzStepPure`, `TailCrash`, `TailCrashPure`, `TailCrashRep`,
+   `CutCrash`, `PurgeW1` (all mention `AsOfW`/`rz`).
+4. The wire lemma (bytes 8-9 intended or 0 ⇒ the intended record, `Type` 0, or a decode failure) and its
+   use where an accepted frame becomes the intended record (§3).
+
+**Proposed W1 (Lean), the after text:**
+```lean
+/-- The bytes W1 is about in the frame core `[o, o + len)`: all but bytes 8-9 (in every frame etcd
+writes, types 1-5, the record's `Type` field: its tag and one-byte varint). -/
+def W1Bytes (o len b : Nat) : Prop := o ≤ b ∧ b < o + len ∧ b ≠ o + 8 ∧ b ≠ o + 9
+
+/-- The values `v` of the bytes `B` are those of the candidates `cs` **as of one moment**: the last
+sync (each its candidate stamped 0), or one change `n > 0` since it by which each had been changed
+(the candidate `valAt (cs b) n` reads is stamped in `(0, n]`). -/
+def AsOfW (cs : Nat → Cands) (v : Nat → w8) (B : Nat → Prop) : Prop :=
+  (∀ b, B b → v b = valAt (cs b) 0) ∨
+  ∃ n, 0 < n ∧ ∀ b, B b → ∃ p, latestAt (cs b) n = some p ∧ v b = p.1 ∧ 0 < p.2
+
+def AsOfOne (f f' : OsFile) (o len : Nat) : Prop := AsOfW f.cand f'.cache (W1Bytes o len)
+```
+`W1` itself unchanged (it applies `AsOfOne` to each accepted frame's core).
+**Before:** `AsOfW cs rz v o len` with the conjunct `p.2 ∉ rz` (`rz = f.rzs`) over all of `[o, o + len)`
+(saved: `/shared/tmp/w1-d/before/W1.lean`, `/shared/tmp/w1-d/before/Impl.lean`).
+
+**`OsFile.announce`, before:** `{ f with cand := …, rzs := if c.kind.isResize then n :: f.rzs else f.rzs }`;
+**after:** `{ f with cand := … }`. **The pin, before:** `fff4e9f06`; **after:** `7de60dd3c` (diff: `cut` calls
+`w.encoder.flush()` before `Seek(0, Current)`; `cut_flush_test.go` added).
