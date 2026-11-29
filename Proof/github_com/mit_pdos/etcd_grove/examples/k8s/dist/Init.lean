@@ -10,8 +10,8 @@ variable).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.Base
+public import Perennial.Proof.errors.Link
 public import Perennial.Proof.fmt.Link
-public import Perennial.Proof.reflect.Link
 public import Perennial.Proof.strconv.Link
 public import Perennial.Proof.sync.Link
 public import Perennial.Proof.sync.atomic.Link
