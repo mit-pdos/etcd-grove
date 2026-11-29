@@ -1120,11 +1120,13 @@ outcome.''',
 # error variables
 _WAL_NEW_ERRS = [('errBadWALName', 'BW'), ('ErrMetadataConflict', 'MC'), ('ErrFileNotFound', 'FN'),
                  ('ErrSnapshotMismatch', 'SM'), ('ErrSnapshotNotFound', 'SN'),
-                 ('ErrSliceOutOfRange', 'SO'), ('ErrDecoderNotFound', 'DN'), ('ErrSaveBatchTooLarge', 'BL')]
+                 ('ErrSliceOutOfRange', 'SO'), ('ErrDecoderNotFound', 'DN'), ('ErrSaveBatchTooLarge', 'BL'),
+                 # (R3-38, 2026-11-29) the snapshot-drop marker's bad-magic error (wal.go:996)
+                 ('errSnapDropData', 'SD')]
 _WAL_METRICS = ['walFsyncSec', 'walWriteSec', 'walWriteBytes']
 _WAL_ERRS = ['errBadWALName', 'ErrMetadataConflict', 'ErrFileNotFound', 'ErrCRCMismatch',
              'ErrSnapshotMismatch', 'ErrSnapshotNotFound', 'ErrSliceOutOfRange', 'ErrDecoderNotFound',
-             'ErrSaveBatchTooLarge']
+             'ErrSaveBatchTooLarge', 'errSnapDropData']
 
 
 def _walErrVar(x, tag):

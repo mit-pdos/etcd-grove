@@ -33,6 +33,7 @@ func entEq(a entry, b entry) bool {
 // walOp is one WAL operation of the history: Save(hs, ents) or SaveSnapshot(idx, term).
 type walOp struct {
 	snap bool
+	drop bool // SnapDropType: a restart's record, hs the hard state it read (snapdrop draft)
 	hs   hardState
 	ents []entry
 	idx  uint64
@@ -77,7 +78,7 @@ func copyOps(h []walOp) []walOp {
 }
 
 func opEq(a walOp, b walOp) bool {
-	if a.snap != b.snap || a.idx != b.idx || a.term != b.term || !hsEq(a.hs, b.hs) || len(a.ents) != len(b.ents) {
+	if a.snap != b.snap || a.drop != b.drop || a.idx != b.idx || a.term != b.term || !hsEq(a.hs, b.hs) || len(a.ents) != len(b.ents) {
 		return false
 	}
 	for i := 0; i < len(a.ents); i++ {
@@ -112,7 +113,7 @@ func phsNext(p hardState, h hardState) hardState {
 func walLastHS(h []walOp) hardState {
 	var p hardState
 	for i := 0; i < len(h); i++ {
-		if !h[i].snap {
+		if !h[i].snap && !h[i].drop {
 			p = phsNext(p, h[i].hs)
 		}
 	}
@@ -181,6 +182,9 @@ func walFoldChk(h []walOp) (contents, bool) {
 	d := false
 	for i := 0; i < len(h); i++ {
 		o := h[i]
+		if o.drop {
+			continue
+		}
 		if o.snap {
 			d = walSnapDisc(s, d, o.idx)
 			s = walSaveSnap(s, o.idx, o.term)
@@ -205,7 +209,7 @@ func walRead(h []walOp) (contents, bool) {
 	c := walLastHS(h).commit
 	f := make([]walOp, 0, len(h))
 	for i := 0; i < len(h); i++ {
-		if h[i].snap && h[i].idx > c {
+		if h[i].snap && (h[i].idx > c || dropped(h, i)) {
 			continue
 		}
 		f = append(f, h[i])
@@ -223,7 +227,7 @@ func walImgs(h []walOp, n int) [][]walOp {
 	// T-10: the counters stop at len(h) and len(h[j].ents) (a `<=` loop would wrap at MaxInt).
 	for j := n; ; j++ {
 		out = append(out, copyOps(h[:j]))
-		if j < len(h) && !h[j].snap {
+		if j < len(h) && !h[j].snap && !h[j].drop {
 			for k := 0; ; k++ {
 				if k == len(h[j].ents) && hsEmpty(h[j].hs) {
 					break
@@ -302,7 +306,10 @@ func walReadFrom(h []walOp, k int) (contents, bool) {
 	base.hs = walLastHS(h[:k])
 	f := make([]walOp, 0, len(s))
 	for i := 0; i < len(s); i++ {
-		if s[i].snap && s[i].idx > c {
+		if s[i].snap && (s[i].idx > c || dropped(h, k+i)) {
+			continue
+		}
+		if s[i].drop {
 			continue
 		}
 		if s[i].snap && (!found || s[i].idx >= base.baseIdx) {
@@ -335,6 +342,29 @@ func walReadFrom(h []walOp, k int) (contents, bool) {
 		}
 	}
 	return st, true
+}
+
+// dropped: the snapshot record at position i is dropped by a later drop record (its index above the
+// drop's commit).
+func dropped(h []walOp, i int) bool {
+	for j := i + 1; j < len(h); j++ {
+		if h[j].drop && h[i].idx > h[j].hs.commit {
+			return true
+		}
+	}
+	return false
+}
+
+// needsDrop: a restart's read writes a drop record (a snapshot record after the last drop record is
+// above the last commit).
+func needsDrop(h []walOp) bool {
+	c := walLastHS(h).commit
+	for i := len(h) - 1; i >= 0 && !h[i].drop; i-- {
+		if h[i].snap && h[i].idx > c {
+			return true
+		}
+	}
+	return false
 }
 
 // walReadCut is the spec's relaxed reader (WalHist.lean): the whole history (k = 0), or the read

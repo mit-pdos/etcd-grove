@@ -475,6 +475,7 @@ noncomputable instance walOp_typed_pointsto :
     TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp where
   typedPointstoDef l v dq := iprop(
     "snap" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp go!"snap" l) v.snap' dq ∗
+    "drop" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp go!"drop" l) v.drop' dq ∗
     "hs" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp go!"hs" l) v.hs' dq ∗
     "ents" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp go!"ents" l) v.ents' dq ∗
     "idx" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp go!"idx" l) v.idx' dq ∗
@@ -501,6 +502,22 @@ noncomputable instance walOp_access_store_snap (l : Loc) (v : github_com.mit_pdo
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp go!"snap" l) v.snap' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp go!"snap" l) snap' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with snap' := snap' } : github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance walOp_access_load_drop (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp go!"drop" l) v.drop' dq)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp go!"drop" l) v.drop' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance walOp_access_store_drop (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp) (drop' : Bool) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp go!"drop" l) v.drop' (DFrac.own 1))
+      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp go!"drop" l) drop' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with drop' := drop' } : github_com.mit_pdos.etcd_grove.examples.etcd.wal.walOp) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 
