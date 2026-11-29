@@ -271,7 +271,7 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
     · inext; iright; iframe Hs Ha Ho Htn
     imodintro; iright; iunfold rnTakenK; iexact Htn
   iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, Hv, Hcm, Htn, Hr, #Hsc, #Hsy, #Hhc, #Hlb, %Hp, Hraft⟩
+  icases Hb with ⟨%vk, %σ, %Hs, %n, Hv, Hcm, Htn, Hr, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
   obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
   have Hho0 := Hho
   obtain ⟨-, -, Hcrh, Hhr, -⟩ := Hho0
@@ -296,7 +296,7 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   imod Hclose $$ [Hv Hcm Htn Hr Htk] with -
   · inext; ileft; iunfold rnDurBodyK
     iexists vk, σ, Hs, n
-    iframe Hv Hcm Htn Hr Hsc Hsy Hhc Hlb
+    iframe Hv Hcm Htn Hr Hsc Hsy Hhc Hlb Hbr
     isplitr
     · ipureintro; exact ⟨Hview, Hpo, Hho, Hrk⟩
     iright; iframe Hcr Htk

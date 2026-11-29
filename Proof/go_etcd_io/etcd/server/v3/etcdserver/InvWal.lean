@@ -414,11 +414,16 @@ def recsOf (v : WalView) (σ : StorContents) : StorContents :=
 
 /-- (2026-11-03, R2b-1 stage 4) **The records `σ` (before a pending snapshot) describe the view `v`**
 (pure; `walAsViewed`'s): they hold its durable state, with its hard state, the handed log ending
-between their base and their commit and the durable log agreeing with it, below a pending
-snapshot. -/
+between the durable state's base and the records' commit and the durable log agreeing with it, below a
+pending snapshot. (R3-37, 2026-11-29: the handed log no longer above the records' base, which a revived
+dangling snapshot record can be above; `ViewOkB` adds it back for the allocations.) -/
 def ViewOk (v : WalView) (σ : StorContents) : Prop :=
-  StorageHolds v.S σ ∧ σ.hs = v.hs ∧ σ.b ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧
+  StorageHolds v.S σ ∧ σ.hs = v.hs ∧ uint.nat v.S.base.index' ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧
     DurAgrees v.S v.l ∧ (∀ m, v.pend = some m → σ.commit < uint.nat m.Index')
+
+/-- (R3-37, 2026-11-29) **`ViewOk` with the records' base within the handed log**: what a start or
+restart allocates at (the body then keeps the base row, `rnBaseRowK`, in place of the bound). -/
+def ViewOkB (v : WalView) (σ : StorContents) : Prop := ViewOk v σ ∧ σ.b ≤ v.l.length
 
 /-- (R2d, Q14 (a), 2026-11-06; DRAFT) **The records' snapshot certificate** (persistent): the
 records `σ` start at index `0`, or their snapshot is the snapshot of no data at their base
@@ -507,8 +512,9 @@ ending between their base and their commit that the durable log agrees with, the
 state, nothing pending. -/
 theorem viewOk_restart (S : RaftState) (σ : StorContents) (l : List LogEntry)
     (hS : StorageHolds S σ) (hb : σ.b ≤ l.length) (hc : l.length ≤ σ.commit) (ha : DurAgrees S l) :
-    ViewOk ⟨S, σ.hs, none, l⟩ σ :=
-  ⟨hS, rfl, hb, hc, ha, fun _ h => by cases h⟩
+    ViewOkB ⟨S, σ.hs, none, l⟩ σ :=
+  ⟨⟨hS, rfl, by have := hS.1; simp only [StorContents.b] at hb; dsimp only; word, hc, ha,
+    fun _ h => by cases h⟩, hb⟩
 
 /-- (restart S3 item 4, 2026-11-11; generalizing `rnDur_alloc`) **The durability's ghost state
 allocated over records `σ` at a view `v` they describe** (`ViewOk`, nothing pending): the invariant
@@ -674,12 +680,11 @@ theorem walSaveStep_ready (st : NodeDriverState) (ce : List LogEntry) (es : List
   have hσb : σ.b = uint.nat σ.base.index' := rfl
   have hCb : uint.nat (phsNext st.hardState h).Commit' < 2 ^ 64 := by word
   -- the durable base below the records' base, at most the handed log's length, below the commit
-  have hBn : uint.nat st.durable.base.index' ≤ st.delivered.length := by
-    simp only [StorContents.b] at Hb; word
+  have hBn : uint.nat st.durable.base.index' ≤ st.delivered.length := Hb
   have hLc : st.delivered.length ≤ uint.nat st.hardState.Commit' := by rw [← Hcσ]; exact Hc
   refine ⟨Hsok, Hscl, Hh', ?_, ?_, ?_, ?_, ?_⟩
   · simp only [walSave, Hhs]
-  · simp only [walSave, StorContents.b, List.length_append] at Hb ⊢; omega
+  · simp only [readyDurable, RaftState.next, Option.map_none, List.length_append]; omega
   · simp only [walSave, StorContents.commit, Hhs] at R4 ⊢; exact R4
   · -- the handed log's terms: the old part below the batch's first index, the committed entries
     -- the durable log's
@@ -778,7 +783,7 @@ theorem walSnapSteps_ready (st : NodeDriverState) (ce : List LogEntry) (es : Lis
       unfold walSaveSnap; simp only [hnlt, hnle, ↓reduceIte]
     refine ⟨Hsok, Hscl, Hh', ?_, ?_, ?_, ?_, ?_⟩
     · simp only [walSave, hσ1, Hhs]
-    · simp only [walSave, hσ1, StorContents.b]; omega
+    · simp only [readyDurable, RaftState.next, Option.map_some]; omega
     · simp only [walSave, hσ1, StorContents.commit, Hhs]; omega
     · intro i e Hbase Hget
       simp only [readyDurable, RaftState.next, Option.map_some] at Hbase ⊢
@@ -908,9 +913,7 @@ theorem walOwnSnapStep (v : WalView) (σ : StorContents) (md : SnapshotMetadataM
       exact Option.some.inj h2
     · refine ⟨walOwnSnap_holds v.S σ md Hh hmc Hterm, ?_, ?_, ?_, Hda, ?_⟩
       · unfold walSaveSnap; split <;> exact Hhs
-      · unfold walSaveSnap; split
-        · exact Hb
-        · simp only [StorContents.b]; omega
+      · exact Hb
       · unfold walSaveSnap; split
         · exact Hc
         · simpa only [StorContents.commit] using Hc
@@ -1061,7 +1064,7 @@ theorem rnDur_take (cl : Cluster) (ν : WalNames GF) (w : WalH GF) (v : WalView)
     rnDurInv (GF := GF) cl ν w -∗ token ν.stop -∗ token ν.app -∗
       ghostVar ν.view (1 : Qp).half v -∗ token ν.ok ={⊤}=∗
       ∃ σ : StorContents, walRecs w σ true ∗
-        ⌜StorageHolds v.S σ ∧ σ.b ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧
+        ⌜StorageHolds v.S σ ∧ uint.nat v.S.base.index' ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧
           -- (S1) the records' hard state the view's, and the durable log agreeing with the handed log
           σ.hs = v.hs ∧ DurAgrees v.S v.l⌝ ∗
         -- (R2d, Q14 (a), DRAFT) the records' snapshot certificate

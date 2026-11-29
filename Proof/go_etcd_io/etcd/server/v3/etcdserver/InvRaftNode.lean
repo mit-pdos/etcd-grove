@@ -2424,9 +2424,12 @@ def rnStopImage (γ : RNNames GF) : IProp GF :=
     ∃ (S : RaftState) (σ : StorContents) (sent : List toApply) (L : List EntryModel),
       raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
       sspscProducer γ.ap sent ∗ monoListIdxOwn γ.cum sent.length L ∗
-      ⌜StorageHolds S σ ∧ σ.b ≤ (γ.pre ++ L).length ∧ (γ.pre ++ L).length ≤ σ.commit ∧
+      ⌜StorageHolds S σ ∧ (γ.pre ++ L).length ≤ σ.commit ∧
         -- (S1) the restart point's backend log at or below the records' commit (`rnRestartOk_a0_le`)
         γ.a0.length ≤ σ.commit⌝ ∗
+      -- (R3-37, 2026-11-29) the records' base within the handed log or its `.snap.db` saved
+      -- (`rnDurK_take.law`'s `walBaseIn`)
+      walBaseIn (γ.node.snapLoc γ.id) σ (γ.pre ++ L).length ∗
       -- (R2d, Q14 (a), DRAFT) the records' snapshot certificate (`rnDur_take`'s)
       walSnapCert γ.node.cl σ ∗
       -- (S1, r2db §4.1) a committed log reaching the records' base, which their durable state's log
@@ -2526,9 +2529,8 @@ theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryMo
     ⊢ isRNApplyc E γ c -∗ rnDoneEsc γ -∗ rnStopClaim γ -∗ rnApplyTok γ A -∗ £ 1 -∗ £ 1 ={⊤}=∗
       (∃ x, nodeVacantA γ.node.cl γ.id x) ∗ ∃ (S : RaftState) (σ : StorContents),
         raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
-        ⌜StorageHolds S σ ∧ σ.b ≤ (γ.pre ++ A).length ∧ (γ.pre ++ A).length ≤ σ.commit ∧
-          γ.a0.length ≤ σ.commit⌝ ∗
-        walSnapCert γ.node.cl σ ∗
+        ⌜StorageHolds S σ ∧ (γ.pre ++ A).length ≤ σ.commit ∧ γ.a0.length ≤ σ.commit⌝ ∗
+        walBaseIn (γ.node.snapLoc γ.id) σ (γ.pre ++ A).length ∗ walSnapCert γ.node.cl σ ∗
         (∃ l', isCommittedLogLb γ.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝) := by
   iintro #Hapc #Hesc Hsc Happ Hlc1 Hlc2
   iunfold rnStopClaim at Hsc
@@ -2541,7 +2543,7 @@ theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryMo
   imod Hclose $$ [Hsc] with -
   · inext; iright; iexact Hsc
   iunfold rnStopImage at Himg
-  icases Himg with ⟨Hvac, %S, %σ, %sent, %L, HrS, Hcl, Hprod, #Hidx, %Hord, #Hσc, #Hl'⟩
+  icases Himg with ⟨Hvac, %S, %σ, %sent, %L, HrS, Hcl, Hprod, #Hidx, %Hord, #Hbi, #Hσc, #Hl'⟩
   iunfold rnApplyTok at Happ
   icases Happ with ⟨%rcv, Hcons, #HidxA⟩
   iunfold isRNApplyc at Hapc
@@ -2552,7 +2554,7 @@ theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryMo
   imodintro
   iframe Hvac
   iexists S, σ
-  iframe HrS Hcl Hσc Hl'
+  iframe HrS Hcl Hbi Hσc Hl'
   ipureintro; exact Hord
 
 end defs

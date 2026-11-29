@@ -560,7 +560,7 @@ theorem histReads_save {v v' : WalView} {σ : StorContents} {Hs : WalHist} {hs :
         have : (walSave (recsOf v σ) hs es).b = (recsOf v σ).b := by
           simp only [StorContents.b, walSave_base]
         rw [this]; simp only [recsOf, hm]; exact hbm
-      have hb' := hv'.2.2.1
+      have hb' := hv'.1.2.2.2.2.2.1
       have hl' := hv'.2.2.2.1
       simp only [recsAt, recsOf, hm]
       rw [if_pos (by omega)]

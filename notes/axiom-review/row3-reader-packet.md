@@ -2170,3 +2170,36 @@ gives `isCluster`). With the row in place, `ViewOk` can drop the conjunct, becau
 - `histReads_save`, only for `M ≤ commit'`. `StorageHolds`'s `σ'.b ≤ σ'.commit` gives this.
 
 **Then R3-33 (a)–(d)** as planned (R3-33, "What remains"). (a)'s raft fact `readyRest_durCommitted` is on this line.
+
+## R3-37 (2026-11-29): task 1 done: the body's base row; `ViewOk` over raft's base
+
+**Done (green on the VM).** No trusted text, axiom or `sorry` changed; `rnRestartAllocK_dangling` is still the line's
+one `sorry`.
+
+- **The base row** (`InvWalCrash.lean`): `snapSavedAt sl i` (`□ ∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd i`),
+  `walBaseIn sl σ k` (`□ (⌜σ.b ≤ k⌝ ∨ snapSavedAt sl σ.base.index')`) and `rnBaseRowK sl v σ` (`walBaseIn sl σ |v.l|`
+  and the pending received snapshot's `snapSavedAt`), a new persistent conjunct of `rnDurBodyK` after `rnLogLbsK`.
+  Kept by every step through four lemmas: `rnBaseRowK_none` (allocation), `_save` (the base is `σ`'s or the
+  pending snapshot's; the handed log grows), `_saveSnap` (the law's `snapSaved` premise), `_ownSnap` (an own
+  snapshot's index lies in a handed log `l ≤ v.l`); *enter* keeps `vk.1`.
+- **The stop chain** carries `walBaseIn (snapLoc id) σ |pre ++ A|` in place of `σ.b ≤ |pre ++ A|`:
+  `rnDurK_take.law` → `rnStopImage` → `rn_esc_take` → `raftNode.stop.spec` → `EtcdServer.run` →
+  `stopCleanupImage.spec` (ledger entry 2026-11-29, "the stop's records' base ..."). `StopShutdown` splits: the first
+  case as before; otherwise, if `σ.b ≤ i` still `snapRowB2`'s first case, else its second (`j := σ.base.index'`,
+  `snapSaved` from the row, `c ≤ i + 1 ≤ σ.b`). `rnStopImage`'s `∃ l'` row now comes from `raftState_commitLog` at the
+  stop (`isCluster` from `rnEnvOk`'s `srvRaftLogInv`'s `srvClusterOk`).
+- **`ViewOk`**: its third conjunct is now `uint.nat v.S.base.index' ≤ |v.l|` (raft's durable base, not the records':
+  same position, so no projection moved). `walSaveStep_ready` uses it directly (`hBn`), and every WAL step keeps it
+  (`readyDurable`'s base: unchanged without a snapshot, the snapshot's index `= |l'|` with one). `histReads_save`
+  takes `M ≤ commit'` from `StorageHolds`. `ViewOkB v σ := ViewOk v σ ∧ σ.b ≤ |v.l|` is what the allocations take:
+  `viewOk_restart` returns it, `rnDurK_alloc.law` takes `σ.b ≤ |v.l|` as a separate premise, and
+  `rnRestartAllocK.law`, `rnRestartAllocK_dangling`, `wal.restartOk_startRK`, `NodeStart`'s `Hwvok` and
+  `InvNodeStart`'s restart row are over `ViewOkB`. No `TopLevel*` file names any of these.
+
+**Next: R3-33 (a)–(d)**, as in R3-33 "What remains", with the row in place:
+(a) `rnReadyData`'s `WalSaveStep` row joined by raft's `readyRest_durCommitted` (`InvNode.lean:1314`: `∃ fp, FullOk
+base' fp ∧ commit' ≤ |fp ++ ents'|` and `isCommittedLogLb cl (strip ((fp ++ ents').take commit'))` of the batch's durable
+state), supplied at both `WalSaveStep` producers (`InvRaftNode.lean`, the callers of `walSaveStep_ready` and
+`walSnapSteps_ready`) and taken by `rnDurK_save.law` as a premise; (b) `HistReadsK` per commit with the reader's flag
+clause; (c) `CertBaseK` over the dangling records (a revived record's `snapSaved`, for the row, from
+`walDanglingValid`/`walRecvSaved`); (d) `rnRestartAllocK_dangling` from (b), (c), with `σ.b ≤ |l₀|` from `ViewOkB`.

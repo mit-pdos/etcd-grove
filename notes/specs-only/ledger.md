@@ -11935,3 +11935,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
 - **Decision.** coordinator-E, 2026-11-29 (#44 7248665426: raft); the Antithesis lead (zeldovich-proving-3, track b2),
   2026-11-29 (the Sim's `PendOk`/`MShape`/`MsgShape`/`ReadyMsgShape` cascade, then `SendOk`, and the same-kind exemptions
   `InMsg`, `SendOkD`). Untrusted; no axiom or sorry.
+
+## 2026-11-29: the stop's records' base within the handed log, or its `.snap.db` saved (row 3, R3-37)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/raftNode__stop.lean` (`raftNode.stop.spec`'s post),
+  `Proof/.../etcdserver/StopShutdown.lean` (`stopCleanupImage.spec`'s precondition), and the internal chain to them
+  (`rnDurK_take.law`, `rnStopImage`, `rn_esc_take`).
+- **Defect.** The posts said `σ.b ≤ |pre ++ A|`: the records' base within the handed log. After a crash between a
+  received snapshot's `SaveSnap` and its `Save`, a later `Save` whose commit covers the dangling snapshot record revives
+  it (R3-33 item 1), and the records' base is then the snapshot's index, which can be above the handed log. The bound
+  is false of a restarted generation with a dangling record, so `rnRestartAllocK_dangling` (the restart's last `sorry`)
+  cannot be proved while the invariant keeps it.
+- **Evidence.** `notes/axiom-review/row3-reader-packet.md`, R3-33, R3-34, R3-36.
+- **Change.** The bound becomes `walBaseIn sl σ |pre ++ A|`: `σ.b ≤ |pre ++ A|`, or the base's `.snap.db` saved in
+  the member's snapshot directory (`snapSaved`). The only consumer, `StopShutdown`, builds `snapRowB2`'s first case
+  from the first, its second case from the second. The image's committed log (`∃ l'`) comes from raft's durable log
+  through its commit (`raftState_commitLog`), not the handed log. `srvDiskImage` and every top-level statement unchanged.
+- **Decision.** coordinator-E, 2026-11-29 (the row-3 brief, R3-36's proposed fix). Untrusted; no axiom or `sorry`.

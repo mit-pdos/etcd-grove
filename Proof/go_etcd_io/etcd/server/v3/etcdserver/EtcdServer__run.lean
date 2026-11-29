@@ -1707,22 +1707,22 @@ theorem EtcdServer.run.wp_proofG
     rw [← hST]
     (try wp_auto)
     wp_apply hRStop Er γn (srvRAddr s) A $$ [$Hpkg $Hrn $HST $Hrunh $Hwta $Hsc $Happly]
-      as ⟨Hvac, %S, %σ, HrS, Hwc, %Hsh, #Hwcert, #Hdag⟩
+      as ⟨Hvac, %S, %σ, HrS, Hwc, %Hsh, #Hbi, #Hwcert, #Hdag⟩
     -- the records' commit at least the ghost log: `|A₀|` and `|A|` from `raftNode.stop` (S1: until
     -- then `|A₀|` from the restart data's false row 3, `rnRestartOk_commit`)
     ihave Hrst : iprop(∃ (S : RaftState) (σ : StorContents), raftState γn.node.cl γn.id S ∗
         rnWalClosed γn (srvRAddr s) σ ∗
-        ⌜StorageHolds S σ ∧ σ.b ≤ (γn.pre ++ A).length ∧
-          (γn.pre ++ ghostOf ⟨P.length, A₀⟩ A).length ≤ σ.commit⌝ ∗
+        ⌜StorageHolds S σ ∧ (γn.pre ++ ghostOf ⟨P.length, A₀⟩ A).length ≤ σ.commit⌝ ∗
+        walBaseIn (γn.node.snapLoc γn.id) σ (γn.pre ++ A).length ∗
         walSnapCert γn.node.cl σ ∗
         (∃ l', isCommittedLogLb γn.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝)) $$ [HrS Hwc]
     · iexists S, σ
-      iframe HrS Hwc Hwcert Hdag
+      iframe HrS Hwc Hbi Hwcert Hdag
       ipureintro
       have hp0 : γn.pre = [] := Hc0a.2.1
-      have hc1 := Hsh.2.2.1
-      have hc2 : A₀.length ≤ σ.commit := by rw [← Ha0]; exact Hsh.2.2.2
-      refine ⟨Hsh.1, Hsh.2.1, ?_⟩
+      have hc1 := Hsh.2.1
+      have hc2 : A₀.length ≤ σ.commit := by rw [← Ha0]; exact Hsh.2.2
+      refine ⟨Hsh.1, ?_⟩
       simp only [ghostOf, hp0, List.nil_append, List.length_append, List.length_drop] at hc1 ⊢
       omega
     -- `s.Cleanup()`: the backend closed, the image at the ghost log; (restart S6a) the member id the

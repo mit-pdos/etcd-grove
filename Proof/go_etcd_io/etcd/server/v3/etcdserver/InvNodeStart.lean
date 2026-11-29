@@ -357,7 +357,7 @@ view's handed log committed. -/
 def rnBootWal (γr : SrvRaft) (id : w64) (h : WalH GF) : RNBoot → IProp GF
   | .fresh => walHistH h [] true
   | .restart σ _ S _ _ A₀ =>
-    iprop(rnRestartWal γr.cl (γr.snapLoc id) h σ ∗ ⌜ViewOk ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
+    iprop(rnRestartWal γr.cl (γr.snapLoc id) h σ ∗ ⌜ViewOkB ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
       walSnapCert γr.cl σ ∗ isCommittedLogLb γr.cl (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)))
 
 end defs

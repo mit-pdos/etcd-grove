@@ -361,8 +361,9 @@ abbrev stopCleanupImage.spec : Prop :=
         (∃ x, nodeVacantA C.rn.node.cl C.rn.id x) ∗
         (∃ (S : RaftState) (σ : StorContents), raftState C.rn.node.cl C.rn.id S ∗
           rnWalClosed C.rn (srvRAddr C.s) σ ∗
-          ⌜StorageHolds S σ ∧ σ.b ≤ (C.rn.pre ++ A).length ∧
-            (C.rn.pre ++ ghostOf rp A).length ≤ σ.commit⌝ ∗
+          ⌜StorageHolds S σ ∧ (C.rn.pre ++ ghostOf rp A).length ≤ σ.commit⌝ ∗
+          -- (R3-37, 2026-11-29) the records' base within the handed log, or its `.snap.db` saved
+          walBaseIn (C.rn.node.snapLoc C.rn.id) σ (C.rn.pre ++ A).length ∗
           -- (R2d, Q14 (a), DRAFT) the records' snapshot certificate (`raftNode.stop`'s)
           walSnapCert C.rn.node.cl σ ∗
           -- (restart S6) the committed log the durable state agrees with (`raftNode.stop`'s)
@@ -408,7 +409,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     stopCleanupImage.spec (GF := GF) (hG := hG) := by
   intro K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk hcmp
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hclp, Hcsp, Himp, #Hdd, Hrds, #Hba, Hvac,
-    ⟨%S, %σ, Hrst, Hwc, %hσ, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
+    ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- auth off
   cases K with
   | on γa =>
@@ -741,9 +742,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   rw [hρ] at *
   rw [← hγ]
   have h1 := hp.2.2.2.2.2.1
-  have h2 := hσ.2.1
-  have h3 := hσ.2.2
-  rw [hpre] at h2 h3
+  have h3 := hσ.2
+  rw [hpre] at h3
   ihave Hσc := wal.stopImage_intro _ S σ ai hσ.1 (by simp at h3; omega) hwrf
     $$ [Hσc Hdag]
   · iframe Hσc Hdag
@@ -769,9 +769,27 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iexists γdo, γm, cm
   isplitr
   · ipureintro; exact hloc
-  -- (R3-34) the snapshot row's first case: the WAL's snapshot at or below the backend's index
+  -- (R3-34) the snapshot row's first case: the WAL's snapshot at or below the backend's index;
+  -- (R3-37) or, its base above the backend's index, the second: its `.snap.db` saved (`walBaseIn`)
   isplitr
-  · iunfold snapRowB2; ileft; ipureintro; exact ⟨by simp at h2; omega, by omega⟩
+  · iunfold snapRowB2
+    iunfold walBaseIn at Hbi
+    icases Hbi with (%hb | #Hss)
+    · ileft; ipureintro
+      try rw [hpre] at hb
+      exact ⟨by simp at hb; omega, by omega⟩
+    · by_cases hbi : σ.b ≤ uint.nat ai
+      · ileft; ipureintro; exact ⟨hbi, by omega⟩
+      · iright
+        iunfold snapSavedAt at Hss
+        have hlocA : C.γr.raft.raft.snapLoc C.rn.id = some γdo := by
+          first | exact hloc | (rw [hγ]; exact hloc) | (rw [← hγ]; exact hloc) | simpa [hγ] using hloc
+        ihave #Hsv := Hss $$ %γdo %hlocA
+        iexists σ.base.index'
+        isplitr
+        · ipureintro; exact ⟨rfl, by omega⟩
+        iframe Hsv
+        ileft; ipureintro; omega
   isplitr
   · rw [show (fun j : w64 => monoNatLbOwn (GF := GF) γm (uint.nat j + 1)) = snapRmM γm from rfl]
     first | (rw [hddo]; iexact Hsdinv) | (rw [← hddo]; iexact Hsdinv)
