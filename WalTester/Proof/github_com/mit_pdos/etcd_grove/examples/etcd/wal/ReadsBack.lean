@@ -366,6 +366,57 @@ theorem good_restart {L : List (WalOp × Bool)} {σ : StorContents} (hg : gFold 
   rw [gFold_fresh_commit hg, remask_congr _ (L' := L) (by simp [Function.comp_def])]
   exact hR1
 
+/-! ## The body invariant `T` (packet "R3-24"): strong `J` plus the junk bound, per entry -/
+
+/-- **`T` on bases and lasts**: `σ`'s base and last at most `R`'s, and `R`'s junk beyond `σ`'s last only
+above a base past it. -/
+def tJ (Rb Rl σb σl : Nat) : Prop := σb ≤ Rb ∧ σl ≤ Rl ∧ (Rl = σl ∨ σl < Rb)
+
+/-- **An entry `σ` takes with the flag off keeps `T`**, and never fails on `R` (whatever its flag). -/
+theorem tJ_readEnt {Rb σb : Nat} {Rents σents : List EntryM} {dR : Bool} {e : EntryM}
+    {σst : List EntryM × Bool} (hσ : readEnt σb (σents, false) e = some σst)
+    (hj : tJ Rb (Rb + Rents.length) σb (σb + σents.length)) :
+    σst.2 = false ∧ ∃ Rst, readEnt Rb (Rents, dR) e = some Rst ∧
+      tJ Rb (Rb + Rst.1.length) σb (σb + σst.1.length) := by
+  obtain ⟨hb, hl, hj⟩ := hj
+  unfold readEnt at hσ ⊢
+  simp only at hσ ⊢
+  by_cases h1 : uint.nat e.Index' ≤ σb
+  · simp only [h1, ↓reduceIte, Option.some.injEq] at hσ
+    subst hσ
+    refine ⟨rfl, _, by simp only [show uint.nat e.Index' ≤ Rb by omega, ↓reduceIte]; rfl, ?_⟩
+    simp only [tJ, List.length_nil]; omega
+  · by_cases h2 : uint.nat e.Index' - σb - 1 ≤ σents.length
+    · simp only [h1, h2, ↓reduceIte, Option.some.injEq] at hσ
+      subst hσ
+      refine ⟨rfl, ?_⟩
+      by_cases h3 : uint.nat e.Index' ≤ Rb
+      · refine ⟨_, by simp only [h3, ↓reduceIte]; rfl, ?_⟩
+        simp only [tJ, List.length_nil, List.length_append, List.length_take, List.length_singleton]; omega
+      · refine ⟨_, by simp only [h3, show uint.nat e.Index' - Rb - 1 ≤ Rents.length by omega, ↓reduceIte]; rfl, ?_⟩
+        simp only [tJ, List.length_append, List.length_take, List.length_singleton]; omega
+    · simp only [h1, h2, ↓reduceIte, Bool.false_eq_true, reduceCtorEq] at hσ
+
+/-- **`T` through a `Save`'s entries** that `σ` folds with the flag off. -/
+theorem tJ_readEnts {Rb σb : Nat} (es : List EntryM) {Rents σents : List EntryM} {dR : Bool}
+    {σst : List EntryM × Bool} (hσ : es.foldlM (readEnt σb) (σents, false) = some σst)
+    (hj : tJ Rb (Rb + Rents.length) σb (σb + σents.length)) :
+    σst.2 = false ∧ ∃ Rst, es.foldlM (readEnt Rb) (Rents, dR) = some Rst ∧
+      tJ Rb (Rb + Rst.1.length) σb (σb + σst.1.length) := by
+  induction es generalizing Rents σents dR with
+  | nil =>
+    simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at hσ
+    subst hσ; exact ⟨rfl, _, rfl, hj⟩
+  | cons e es ih =>
+    simp only [List.foldlM_cons, Option.bind_eq_bind] at hσ ⊢
+    obtain ⟨σ1, h1, h2⟩ := Option.bind_eq_some_iff.1 hσ
+    obtain ⟨hf, R1, hR1, hj1⟩ := tJ_readEnt (dR := dR) h1 hj
+    obtain ⟨σ1e, σ1d⟩ := σ1
+    obtain ⟨R1e, R1d⟩ := R1
+    simp only at hf; subst hf
+    obtain ⟨hf', R2, hR2, hj2⟩ := ih (dR := R1d) h2 hj1
+    exact ⟨hf', R2, by rw [hR1]; exact hR2, hj2⟩
+
 /-- **N1 (R3-21): an image at the mark whose read succeeds has `walCommitLe`.** Open: the induction over
 `Reach` with `Dom` over the folds of `A` at every commit `≥` its own (packet "R3-21"). -/
 theorem tSim_commitLe {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)

@@ -1530,5 +1530,5 @@ the same operations, so they are equal (state and flag) or fail together.
 Base: `Inv([], walFresh)` (`F_c([]) = walFresh`).
 **What this gives.** N1 = CL at `c_I` for every image (step 1-3 do not need `I` reached). N2: R3-22's `H` argument with
 strong `J` against the discipline in place of `J*` (the risky own-record step needed `R` in drop mode, which `T` never
-uses) plus Lemma A and Fact S. **Not yet checked by the tools:** `T` per op along the body (only its strong-`J` part,
-R3-23's JSW/JSS, and JB at round ends).
+uses) plus Lemma A and Fact S. `T` per op along the body checked too (`/shared/tmp/r3-24/searchT.py`, R3-23's search with JB added to
+the JSW check: MAXI 5, 2 rounds, 3 steps, non-contiguous `Save`s, 400 round-2 starts, 75.7M images: 0).
