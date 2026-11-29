@@ -1921,3 +1921,59 @@ Design `rsk/proposal.md`, option A and its split. **No trusted text changed** (n
   allocation at a dangling history, **the only `sorry` left of row 3**. It states the allocation (not `HistReads`,
   which is false there), so item 3 proves it once `HistReadsK`/`CertBaseK` generalize to the dangling records, and
   deletes it. The C1 caveat of the R3-31 review now concerns only histories with a dangling record.
+
+## R3-33 (2026-11-29): item 3 (`rnRestartAllocK_dangling`) stopped before Lean: it needs more than `HistReadsK`/`CertBaseK`
+
+Brief: generalize `HistReadsK` and `CertBaseK` to histories with dangling snapshot records and delete
+`rnRestartAllocK_dangling`'s `sorry`, changing no trusted text. Not done. **No Lean changed; the `sorry` stays.** Generalizing the
+two predicates is not enough: no `rnDurInvK` that the allocation can establish is kept by the loop's `Save`
+(`rnDurK_save_law_holds`) under the `Save` law's current premises. Reasons, each checked against the code at `6a8d74e095`:
+
+1. **The crash image after a commit-raising `Save` must hold raft's new state with the record revived.** Take a
+   dangling record `m` (index `M > c0`) and a later `Save` whose commit `c'` is `≥ M`. That `Save`'s prefix reads with `m`
+   revived (base `M`, `walKeep`), and `HistOkK`'s `CrashReadsHold` needs `crashOk`, that is `ImgOk v'.S v'.l` of that
+   read (`histOk_save`'s `hr'`/`hok`). `StorageHolds v'.S` at base `M` needs `plogTermAt v'.S.base v'.S.ents M =
+   some m.Term'`: raft's durable log after the batch must have the committed term at `M`. The `Save` law gets raft's facts only as
+   `WalSaveStep v v' hs es` (`InvWal.lean:576`), which quantifies over records with `ViewOk v σ`. A revived read is not
+   `ViewOk v`: its base `M` is above its commit `c0`, and `v.S` need not have `m`'s term at `M`, because the restarted
+   log is the one raft had before it received `m`. So the term fact has to come from somewhere else:
+   - from `raftState`: `raftState_logView` (`DurableLogView.lean:201`) gives `isCommittedLogLb` of the durable log
+     through its commit, which with `m`'s `snapshotValid` (its committed log of length `M`, last term `m.Term'`) gives the
+     term. But at the `Save`'s atomic update the invariant holds `raftState (durOf vk) = v.S` (the old state, until
+     *enter*), not `v'.S`. On the crashed side it holds no `raftState` at all, and the pure rows must still be
+     kept there, because the WAL's updates fire without `notCrashed` (file header of `InvWalCrash.lean`);
+   - from raft's `Ready`: `ReadyRestFacts` (`NodeApiVocab.lean:178`) ties the batch's durable log to the committed
+     log only on `delivered ++ ce`, whose length can stay below the new commit (`MaxCommittedSizePerReady`), so
+     it does not reach `M ≤ c'`.
+   So the `Save` law needs a new premise, for example "the batch's durable log through `phsNext … .Commit'` is committed"
+   (`isCommittedLogLb` of `(fp ++ v'.S.ents).take c'`, as `raftState_logView` states it of a `raftState`). Raft's loop
+   would supply it (`InvRaftNode.lean:522/872`, `rnReadyData`'s `WalSaveStep` row), which needs a fact of raft's
+   `Ready` that raft's node API does not export today. That is a change to raft's API, a cross-package spec change and not
+   trusted text, but outside "invariant work".
+2. **Every read above the last commit must stay readable, which needs the reader's `discarded` flag in the
+   invariant.** `HistReadsK` must keep `∃ τ, walReadAt Hs c = some τ` for every `c ≥` the last commit. After `m` is revived,
+   `walFoldChkD` leaves `discarded = true` (`walSnapDisc`), and an entry `≤ M` resets it to `false` (`readEnt`). After
+   that, a later entry past the end fails the read (`none`). It does not fail in raft, because raft's next entries start at
+   most one past its log's last index. Keeping that needs a clause per commit relating the read's final flag to raft's
+   log, roughly "`¬ disc → v.S.last ≤ τ.last`" (`walFoldChkD`, not `walReadAt`). That clause must be kept by
+   `Save`, by both `SaveSnap`s and by *enter*.
+3. **The revived read's entries are raft's once the term matches.** A conditional `RdOk`, as in R3-10, follows from 1 and 2
+   plus a `readyDurable` lemma: if the batch's first entry is above `M`, the term at `M` is unchanged. So the
+   term flips to `m.Term'` only through a batch whose entries start at or below `M`, and that batch resets the revived
+   read's entries (`readEnt`'s `≤ b` case), so everything above `M` is from it. This is pure, and provable once 1 and 2 are
+   in place.
+4. **`CertBaseK` is the easy part.** `certBaseK_read`'s `SnapFrom` needs a third source, "a dangling record of
+   `Hs.take k`". `walHistCertsK` already carries `walDanglingValid cl (Hs.take k)` (`snapshotValid`). The read's
+   `walSnapDur sd` also needs `□ sd M` for such a record. `rnRestartAllocK.law` is universal in `sd`, but its only caller
+   (`bootstrappedRaft__newRaftNode.lean:224`) passes `fun _ => True`, so the law can take `sd` trivial, or a
+   `□ sd` premise for the dangling records. That is an internal change.
+
+**What remains (the plan, in order).** (a) A raft API fact for the `Save`'s premise (item 1), proved in raft's `Ready`
+proof, and its row in `rnReadyData` and both `WalSaveStep` producers. (b) `HistReadsK` restated per commit
+as `∃ τ d, walFoldChkD … = some (τ, d) ∧ walCommitLeAt … ∧ (¬ d → S.last ≤ τ.last) ∧ (MatchDangling S Hs c →
+RdOk …)`, with `recsAt` kept for the live pending snapshot. Then `histReads_save`/`_snapAbove`/`_ownSnap`/`histOk_save`
+re-proved, and `histReadsK_read`/`_fold`/`_commitLe` re-derived. (c) `CertBaseK` per item 4.
+(d) `rnRestartAllocK_dangling` proved from (b) and (c) at the restart (pure: the fold of `Hs` at each `c`, the flag
+clause from `ViewOk`'s `StorageHolds`, `S.last = σ.last`), and `rnRestartAllocK_law_holds` without the split. R3-9
+estimated (b)-(d) at 1–2 sessions. (a) is new and as large again, and it changes raft's node API (`etc/api/raft.txt`),
+so it needs a decision from the raft owner.
