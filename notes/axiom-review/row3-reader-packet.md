@@ -1349,3 +1349,65 @@ prefix of `walCommitLe`), `tSimAt_last_lt` needs a flagged `walFoldChkFrom` vers
 R3-17's list (`walFoldChk`/`walReadFrom` proofs, `RefLemmas`, Restart files, `walFold`, `walSaveSnap`),
 `etc/gen-link.py --durable`, the leaves build. Not done this session: (2), gen-link, the build (the port is not
 complete, the leaves cannot build).
+
+## R3-22 (2026-11-29): N2 on paper, reduced to one junk lemma; no Lean
+
+No Lean edited, no counterexample found. Notation: `c` the image's commit, `F` the records `walRead I` folds,
+`R` its fold from `walFresh` (flag `dR`), `(k, s)` from `walReadAllOk` (`cut ≤ k ≤ walOpenPos I s.1`, `s` the
+newest valid pair from `k`), `G` the fold of `walReadAt I k s` (base `s.1` from position `k`, flag `dG`), `σ` the
+discipline's state (`TDisc` from the round's read `σA`). N2 = "`G` succeeds ⇒ `R` succeeds".
+
+**Proved on paper.**
+1. *(Lemma A, from `walOpenPos`, needs `¬ walHasMaxIdx I`.)* `k ≤ walNameBound I s.1 false`, so
+   `walLastIdx (I.take k) + 1 ≤ s.1`: every snapshot record before `k` has index `< s.1 ≤ c` (kept), the last
+   entry before `k` is `< s.1`, so `R.last < s.1 = G.b` at `k`; every record filtered at `c` is at or after `k`.
+   `¬ walHasMaxIdx` is available (`RefLemmas.tHistWf_noMax`); it becomes an internal premise of `tSim_readOk`/
+   `tSim_readsBack`, discharged by their callers (check `tCandOk_readsBack` has `tHistWf`). Without it N2 is
+   false in principle (`walOpenPos = |I|`, `k` past a failure).
+2. *(Fact S.)* At a kept record of index `s.1` above the then-commit, `R` and `G` become equal (base `s.1`, `[]`,
+   flag on, same hard state: `hs` agree from `k` on since the filter drops only records); afterwards every kept
+   record has index `≤ s.1` (no-ops for both): failures coincide. This is how R3-21's example works.
+3. *(J\*, `R` against the discipline.)* `J* R dR σ := R.hs = σ.hs ∧ σ.b ≤ R.b ∧ (σ.last ≤ R.last ∨ dR)`. From
+   `J*`: a `tDSave` entry (σ in range or at/below its base, flag off) never fails on `R`, and keeps `J*` (cases
+   `e ≤ R.b`; `e > R.b` with `σ.last ≤ R.last`: in range; `dR`: append or drop); a kept own record (`≤ σ.commit`)
+   and a kept received record keep it, **except** one step: `R` in drop mode (`dR`, `R.last < σ.last`) meets an own
+   record `R.b < m ≤ commit`, which turns `dR` off with `R.last = m < σ.last` (next disciplined entry fails on `R`).
+   With strong `J` (`σ.last ≤ R.last`) at the round's start, drop mode never arises inside the round (disciplined
+   entries are contiguous for `σ`), so: `R` fails only on a torn received `Save` after a record filtered at `c`
+   (`m > c`; a full `Save` after it would have commit `≥ m`). Also `P'` ("`fold_c A` succeeds for every
+   `c ≥ c_A`") is FALSE: `A = [snap5, save(c5,[6,7]), snap10, save(0,[11,12]), save(c8,[8]), snap20,
+   save(0,[21])]` is `Reach` (σA base 5 `[6,7,8]` c8) and fails at `c = 10` on 21; the induction must allow
+   "fails after a record filtered at `c`" (then `R`'s failure is at or after `k`, Lemma A).
+4. *(H, `R` against `G` from `k`.)* `H := hs equal ∧ R.b ≤ G.b ∧ (R.last ≥ G.b → G.ents = R.ents.drop (G.b-R.b))
+   ∧ (R.last < G.b → G.ents = []) ∧ ¬dG` (or `R = G`, Fact S). Holds at `k` (Lemma A). Preserved by entries `R`
+   takes in range, by `R` dropping on a torn received `Save` (then `G` is past its end too, flag off: `G` fails, N2
+   vacuous), by kept records `< s.1` at or below the commit; a kept record `< s.1` above the commit puts `R` in
+   on-mode (`dR`, ents unrelated), harmless until an entry `≤ R.b` restores `H` — **except** the same step as in 3:
+   an own record `R.b < m ≤ commit` while in on-mode turns `dR` off with unrelated ents. At `R`'s failure under
+   `H` (first torn entry `≥ m+1 ≥ s.1+2`, `R.last ≥ G.last`), `G` is past its end with `dG` off: fails. So N2
+   holds wherever that step never occurs.
+
+**The one open lemma (junk).** "An own record `m ≤ commit` is never above `R.b` while `R` is in drop/on mode",
+and strong `J` at a round start (`σA.last ≤ (fold_c A).last` for `c ≥ c_A`). Argument sketch: drop/on mode starts at
+a kept record `j` above the commit; raising the commit to `≥ m > j` needs a full `Save` with commit `≥ m`, so the
+discipline's last `≥ m`; it got there by entries contiguous from `σ.last + 1`; if `σ.last < j` one of them is `≤ j`
+and clears `dR` (and restores `J`/`H`). The gap: `σ.last ≥ j` at the mode's start, i.e. the round's read `σA`
+holding entries at or above a record it filtered (junk in the read itself). Needs "a read's entries never exceed a
+later fold's" (no junk survives into `σA` beyond `fold_c A`), by induction over `Reach`; not done.
+
+### R3-22 handoff
+
+**State.** HEAD = this commit, on `2695dd2a84`. Lean unchanged since R3-21 (two marked `sorry`s, N1 `tSim_commitLe`,
+N2 `tSim_readOk`, `ReadsBack.lean`). No build, no lean-check server left.
+**Next, in order.**
+1. Before more paper: a brute-force search for an N2 (and N1) counterexample. Write a small enumerator (Python or
+   Go over `ref.go`'s `walRead`/`walReadFrom`) of `Reach` histories: 2-3 rounds, indices ≤ ~12, ops = `tDSave`,
+   own record, received record + `Save`, torn images; check `walReadAt I k s` for every `k ≤ walOpenPos`, valid `s`
+   against `walRead I`, and `walCommitLe`. The junk lemma above is the target; a hit is a hard stop (report it).
+2. If none: prove the junk lemma on paper (induction over `Reach`, generalizing to `fold_c A` for `c ≥ c_A` with
+   "succeeds with strong J, or fails after a record filtered at `c`"), then Lean in this order: Lemma A
+   (`walOpenPos`/`walNameBound` ⇒ prefix facts), Fact S, `J*` step lemmas, `H` step lemmas, N2. Add
+   `¬ walHasMaxIdx I` as an internal premise of `tSim_readOk`/`tSim_readsBack` (callers: `RestartOk`).
+3. N1 by the same induction (`J` gives `R.commit = σ.commit ≤ σ.last ≤ R.last` on every prefix outside drop mode;
+   in drop mode `R.last` can be `< commit`: the junk lemma again).
+4. Then R3-21's list: `MemberSim`, R3-17's remaining files, `gen-link --durable`, leaves build on fk-lean2.
