@@ -10948,3 +10948,24 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   in-process caller) drops it. No statement text of `Compact.spec` or its callers changes.
 - **Decision.** Approved by the user, 2026-11-29, via etcd-grove-03 (option (A) of K10-1, exactly as drafted).
   Untrusted; no axiom or sorry; no `TopLevelRobustness` statement reaches `casOk`.
+
+### 2026-11-29 · `distS` (`Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStore.lean`; C1 of K10)
+
+- **Defect.** `distS g0`'s `ioOk` (the clients' model spec of `RunStore`) asks of every answer `k8setcd3S g0`'s `ioOk`,
+  whose raw half (`rawOk`/`wrawOk`) holds of the client's decoded `Raw` only when the wire carried it (`RawOK = true`).
+  For an answer with `RawOK = false` (`encRaw`'s lossy arms, or a decode not `DeepEqual` to the original) no deep view
+  of the client's `Raw` matches the plain fields, so once `storeDoOk`'s post stops giving the raw half for those answers
+  (K10 step 3), `RunStore`'s proof cannot build `distS`'s `ioOk`. `ioOk` sees only `(i, o)`, not `StoreOut.RawOK`, so it
+  cannot be gated on it directly.
+- **Evidence.** `examples/k8s/dist/store.go`: `RunStore` does not filter the history; it sets `rawLost` when any answer
+  lacks `RawOK` and then skips `Seeded.RealCheck` entirely. `RunStore.lean` ignored `rawLost`'s value. K10-0 design §6
+  (amended), K10-5 (`notes/k8s-dist-k10.md`, "C1 finding").
+- **Proposed change.** A ghost tracker for `rawLost`: `distS g0 γr` takes a ghost name; its `ioOk` is the plain part of
+  `k8setcd3S`'s (`∃ x y, ⌜i = boxIn x ∧ o = boxOut y ∧ (Kind 5 → …) ∧ GenInA x ∧ FloorOk …⌝`) ∗
+  (`k8setcd3S.ioOk i o` ∨ `rawSet γr`) ∗ the existing facts; `rawSet γr` (`0 ↪[γr]□ 0`) is a persistent witness. The
+  `rawLost` invariant is `∃ v M, ownBool v ∗ ghostMapAuth γr 1 M ∗ ⌜v = false → M = ∅⌝ ∗ (⌜M = ∅⌝ ∨ rawSet γr)` (the
+  last conjunct lets a second `Store(true)` hand out a witness again). The three `RawOK = false` arms mint the witness
+  at their `Store(true)`; at the `Load`, the `false` case refutes every witness held, giving `opsIoOk k8setcd3S` for
+  `RealCheck` (`distS_opsIoOk_k8s` takes the auth at `∅`). Internal to `RunStore.lean`: `RunStore.spec`, `storeDoOk`
+  and every exported or trusted text unchanged.
+- **Decision.** Decided by etcd-grove-03, 2026-11-29 (K10-5's proposed tracker). Untrusted; no axiom or sorry.
