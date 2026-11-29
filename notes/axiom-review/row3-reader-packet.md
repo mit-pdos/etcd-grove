@@ -1411,3 +1411,81 @@ N2 `tSim_readOk`, `ReadsBack.lean`). No build, no lean-check server left.
 3. N1 by the same induction (`J` gives `R.commit = σ.commit ≤ σ.last ≤ R.last` on every prefix outside drop mode;
    in drop mode `R.last` can be `< commit`: the junk lemma again).
 4. Then R3-21's list: `MemberSim`, R3-17's remaining files, `gen-link --durable`, leaves build on fk-lean2.
+
+## R3-23 (2026-11-29): the brute-force search is clean; no Lean
+
+**Coordinator decisions on R3-22's asks** (decided by etcd-grove-03, 2026-11-29).
+1. The internal premise `¬ walHasMaxIdx I` on `tSim_readOk`/`tSim_readsBack` is accepted, provided every caller
+   in this branch discharges it from `RefLemmas.tHistWf_noMax`. Checked: the only caller outside `ReadsBack.lean`
+   is `RestartOk.tCandOk_readsBack` (`tSim_readsBack hc.2.2.2.2.2.2 hc.1`), and `tCandOk` holds `tHistWf
+   (tCandHist o c)` (`hc.2.2.2.2.2.1`); the image's `¬ walHasMaxIdx` follows as `tRead_of_readAll` already does
+   (RestartOk.lean:144-146: `tImgs_complete`, `tHistWf_of_mem_tImgs`, `tHistWf_noMax`). `tSim_restart` has no
+   caller outside the file. Condition met; the premise is not added yet (no Lean this session).
+2. Search before more paper: done (below).
+
+**The model** (`/shared/tmp/r3-23/walmodel.py`, every definition cited to its Lean file:line in the header; not
+committed): `readEnt`, `walSnapDisc`, `walFoldChkFrom`, `walKeep`, `walRead`, `walLastHS`, `walSaveSnap`,
+`walCommitLe`, `walValidSnaps`, `walNewestPair`, `walLastSnapPos`, `walLastIdx`, `walCutPos`, `walRelGuard`,
+`walGuardPos`, `walNameBound`, `walOpenPos`, `walReadAt`, `walReadAllOk` (at `cut = 0`, the weakest), `walImg`;
+the enumerator (`search.py`) builds `TDisc` (`tDSave`, `own`, `recv`) from each reached `σA`, `tSim`'s trailing
+received record, every image at mark `|A|` (all `j`, all torn prefixes), and `Reach` (images with `walReadsBack` and
+`walRead = some`). Abstractions: an entry is its index; a hard state is the zero record or a nonzero one by its
+commit; a snapshot's term is its index; no index is `2^64-1`. Entry lists of a `Save`: contiguous, length ≤ 3.
+**Validated** on the packet's histories (`validate.py`): R3-16 `walRead = ⟨c3, base 3, [4,5]⟩`, `walCommitLe`;
+R3-20 `I1`, `A` base 5 `[6,7]`, `I` `⟨c10, base 10, []⟩`; R3-21's risky example `walRead = none` and no
+`walReadAllOk`; R3-22's `A` `σA = ⟨c8, base 5, [6,7,8]⟩`, fold at `c = 10` fails. All as computed by hand there.
+Chains (`targeted.py`, MAXI 9): R3-20's and R3-22's histories (compressed to indices ≤ 7: `[snap2, save(c2,[3,4]),
+snap5, save(0,[6,7])]` then `snap6, save(0,[7])`, resp. `save(c4,[5]), snap6, save(0,[7])`) are reached by the
+enumerator round by round, and a round from each is clean. **Mutation check** (`mutant.py`): with `walRead`'s flag
+forced off (the pre-fix reader), N2 fires (115 of 7890 round-1 images); the check can fail.
+
+**Coverage and result.** N1 (`walRead I = some ⇒ walCommitLe I`), N2 (some `walReadAllOk I 0 s σ'` ⇒ `walRead I ≠
+none`), and the junk lemma's checkable parts, at every image of every enumerated history:
+- MAXI 4, 2 rounds, 2 `TDisc` steps per round: 1.44M images (1,395,639 reached states); 0 violations.
+- MAXI 7, 2 rounds (exhaustive), 2 steps per round, `Save`s of ≤ 3 entries: 7,742 round-1 restarts, 32.0M
+  histories, 33.6M images, of which 382k with `walRead = none` (the N2 cases): **N1 0, N2 0**.
+- MAXI 9, 3 rounds, 2 steps per round, rounds 2 and 3 each from a random sample of 3000 restarts (of 16,057 and of
+  8,987 collected, at most 3 per start): 34.7M histories, 36.4M images (359k with `walRead = none`): **N1 0, N2 0**.
+The junk lemma, as checked: (JL1, "strong J at a round start") for every image of `A ++ B'` at commit `c`, the fold
+of `A` at `c` either succeeds with `R.commit = σA.commit ∧ σA.b ≤ R.b ∧ σA.last ≤ R.last`, or fails after a record of
+`A` kept at `c` and filtered at `c_A`: 0 violations; also for every `c` in `[c_A, MAXI]` on all 1.4M reached states
+of the MAXI 4 run (`invcheck.py`, 4.5M pairs). (JS) along this round's complete disciplined operations, the fold of
+the image at `c` keeps that strong `J` against the discipline's `σ` (never needs the flag), and never fails: 0
+violations. So R3-22's risky step (an own record turning `dR` off with `R.last < σ.last`) never occurs. My first
+literal reading of the junk lemma ("a kept record `R.b < m ≤ R.commit` while the flag is on") is violated, but
+harmlessly: the flag stays on after a received record while `R` appends in range (`[snap1, save(c2,[2,3]),
+snap2]`); it is not the lemma R3-22 meant.
+
+**What the search says about the proof's invariant.** Round start: `Inv(A, σA)` := for every `c ≥ c_A`, (i) every
+succeeding prefix of the fold of `A` at `c` has commit ≤ last (CL), and (ii) the fold of `A` at `c` satisfies strong
+`J` against `σA`, or fails after a record in `(c_A, c]`. Both hold on every reached state checked (`invcheck.py`,
+`invcheck2.py`: CL 4.5M pairs, 0). Inside a round strong `J` against `σ` is preserved by `tDSave`, `own`, `recv`
+(checked on paper this session: entries `e ≤ σ.last + 1 ≤ R.last + 1`; `own` `m ≤ commit` moves both bases or only
+`σ`'s below `R.b`; `recv` `m > σ.last ≥ commit` clears both or only `σ` below `R.b`), and gives N1 inside `B`
+(`R.commit = σ.commit ≤ σ.last ≤ R.last`; the torn tail's entries are `> commit`). **The induction step's gap**: to
+get `Inv(I, σI)` one needs the fold of `I` at `c` against the fold at `c_I` (`σI`), and both are only related to the
+discipline's `σ`. The *pairwise* strong form ("for `c_A ≤ c1 ≤ c`, fold at `c` strong-`J` against fold at `c1`") is
+**false** (34 hits at MAXI 4: `A = [snap1, save(c1,[]), snap2, save(0,[3,4]), snap3]`, `c1 = 2`: base 2 `[3,4]`; `c = 3`:
+base 3 `[]`); its weak form `J*` (`R1.last ≤ R.last ∨ dR`) holds on all 10.6M pairs. So the induction should carry
+`J*` pairwise and recover strong `J` at `c1 = c_A` (where the read is junk-free).
+
+### R3-23 handoff
+
+**State.** HEAD = this commit, on `7b583c89d3`. No Lean edited this session (the two marked `sorry`s, N1
+`tSim_commitLe` and N2 `tSim_readOk`, unchanged in `ReadsBack.lean`); no build, no lean-check server started.
+The search tools live in `/shared/tmp/r3-23/` (`walmodel.py` with file:line citations, `search.py MAXI ROUNDS
+BSTEPS ESLEN NONCONTIG FCAP RSAMP`, `validate.py`, `targeted.py`, `mutant.py`, `invcheck.py`, `invcheck2.py`; the
+runs' logs `run-7-2-2.log`, `run-9-3-2.log`). Not covered by the search: `Save`s with non-contiguous entries
+(`NONCONTIG=1` exists, not run), more than 2 `TDisc` steps per round, indices above 9.
+**Next, in order.**
+1. The paper proof of the round-start invariant by induction over `Reach`: `Inv(A, σA)` := for every `c ≥ c_A`,
+   CL (every succeeding prefix of the fold of `A` at `c` has commit ≤ last) and, for `c_A ≤ c1 ≤ c`, the fold at `c`
+   is `J*` against the fold at `c1` (`commit` equal, `b ≤`, `last ≤` or the flag on) or fails after a record in
+   `(c1, c]`; strong `J` (no flag) at `c1 = c_A`. The search supports each clause (above); the pairwise strong form
+   is false (example above). The step: strong `J` against the discipline's `σ` through `B` (on paper above), the
+   torn tail, then from `J*` at `c_I` and at `c` to the new pair. Recover strong `J` at `c_I` from `σI` being
+   junk-free (`c_I ≥` every applied record).
+2. Then the Lean as R3-22's handoff item 2 (Lemma A from `walOpenPos`/`walNameBound`; Fact S; the `J*` step
+   lemmas; `H`; N2), with `¬ walHasMaxIdx I` added to `tSim_readOk`/`tSim_readsBack` and discharged in
+   `tCandOk_readsBack` as `tRead_of_readAll` does (decision 1); then N1 from CL and strong `J` along `B`.
+3. Then R3-21's list: `MemberSim`, R3-17's remaining files, `gen-link --durable`, the leaves build on fk-lean2.
