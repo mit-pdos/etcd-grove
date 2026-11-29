@@ -1977,3 +1977,53 @@ re-proved, and `histReadsK_read`/`_fold`/`_commitLe` re-derived. (c) `CertBaseK`
 clause from `ViewOk`'s `StorageHolds`, `S.last = σ.last`), and `rnRestartAllocK_law_holds` without the split. R3-9
 estimated (b)-(d) at 1–2 sessions. (a) is new and as large again, and it changes raft's node API (`etc/api/raft.txt`),
 so it needs a decision from the raft owner.
+
+## R3-34 (2026-11-29): option (B) stopped at trusted text: the graceful image cannot hold a revived record
+
+Brief (coordinator-E, #50 7257718570): option (B). Finish (a) from `readyRest_durCommitted` (merged at `975ee7d040`),
+then (b)–(d) of R3-33, with no trusted text. Stopped before any Lean. The rule says to stop and report when trusted
+text has to change, and it does: some reachable states of the generalized invariant have no graceful stop image.
+
+**The state.** It is R3-10's history with a lagging handed log. (1) F saves `save(C5, 1..12@t1)`, then the received
+`SaveSnap(10@t2)` (its `.snap` and `.snap.db` saved first), and crashes before the `Save` of its commit. (2) F restarts
+at commit 5 with record 10 dangling: raft's log is `1..12@t1`, the backend index is `≤ 5`. (3) The t2 leader overwrites
+from `j ≤ 10`. The `Ready` has `hs.Commit = 15` and `es = j..15`, but its committed entries stop at 6
+(`MaxCommittedSizePerReady`; the model allows it, since `ReadyRestFacts` only gives `|delivered ++ ce| ≤ commit`).
+F's loop saves `Save(C15, j..15)`, and the apply thread applies 6. (4) F stops gracefully. The WAL now reads with record
+10 revived (`walRead`: base 10, entries `11..15`, commit 15), and the backend index is `i = 6`.
+
+Go handles this restart. `ValidSnapshotEntries` keeps 10 (`≤ 15`), the snapshotter loads `.snap` 10, and since
+`10 > 6` the bootstrap opens `.snap.db` 10 (`RecoverSnapshotBackend`). The model's graceful image does not allow it:
+- `wal.stopImage` (`WalApi.lean:819`) requires `σ.b ≤ uint.nat i`, that is `10 ≤ 6`;
+- `rnStopImage` (`InvRaftNode.lean:2427`) and the take law (`rnDurK_take.law`) require `σ.b ≤ |handed log|`, and
+  `StopShutdown` turns them into `srvDiskImageAt` (`InvRestart.lean:260`, inside `NewServer.specR`'s pre and the
+  `etcdstart` statements).
+
+So no invariant that admits revived records lets `onStop` produce `srvDiskImageAt`. Today the `sorry`'d allocation
+claims a `ViewOk` (`σ.b ≤ v.l.length`) that this state violates.
+
+**Trusted text needed (before → after), for a decision:**
+1. `wal.stopImage`: `⌜StorageHolds S σ ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit⌝` →
+   `⌜StorageHolds S σ ∧ uint.nat i ≤ σ.commit⌝`. And `srvDiskImageAt`'s directory row
+   `⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝` → `⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c`, which is
+   `srvCrashImageAt`'s (`InvCrashImage.lean`): the WAL snapshot at or below `i`, or above it with its `.snap.db` saved.
+   The graceful restart contract (`bootstrapRestartContract`, axiom `bootstrap.wp_proofRestart`) must then take the
+   `.snap.db` case, as `bootstrapCrashContract` already does. Equivalently, retire `specR` for `specC`, as the header of
+   `Spec/.../NewServerCrash.lean` proposes (`srvDiskImageAt ⊢ srvCrashImageAt`).
+2. To produce that row's second case at the next stop or crash, the image has to carry the `.snap.db` of each dangling
+   record. `walDanglingValid cl Hs` gives only `snapshotValid`, and at a restart `sd` is trivial (`newRaftNode` passes
+   `fun _ => True`). Proposed: `walDanglingValid` gains `snapSaved γd m.Index'` (and the directory name `γd`). Go:
+   etcd saves the `.snap.db` before raft sees `MsgSnap` and the `.snap` before the WAL record, and the fork's purge
+   keeps an unopened `.snap.db` (`nonissues/etcd-purge-snapdb-unopened.md`). I have not checked whether the crash
+   path (`snapRowB2` after a restarted generation's crash) needs this independently; I expect it does, for the same
+   state with a crash in place of the stop.
+3. Alternative, a Go change in the fork: the dangling record cannot survive if the received snapshot's `SaveSnap`
+   record and its hard state's `Save` go out in one synced write. Then (a)–(d) are moot and so are 1–2, at the price
+   of a fork change, its model and its Go example.
+
+**Internal changes, none trusted, that any of 1–2 still needs:** `ViewOk`'s `σ.b ≤ v.l.length`, `ImgOk`'s and the take
+law's handed log. The crash law can take its committed log from `raftState_logView`, which covers `σ.b ≤ σ.commit ≤
+S.commit`, in place of the handed log. Then (a)–(d) of R3-33.
+
+State: no Lean changed, nothing built. Branch `row3-dangling-i3/2026-11-29` at the coordinator's merge `975ee7d040`
+plus this section. The `sorry` stays.
