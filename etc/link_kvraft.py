@@ -91,13 +91,6 @@ INST = {
     "Perennial.EtcdGrove.kvraft.Node.accept.wp_proof": (_STORE_B, _STORE_4),
     "Perennial.EtcdGrove.kvraft.Run.wp_proof": (_STORE_B, _STORE_3 + " (kvNodeStart γ vs dir)"),
     "Perennial.EtcdGrove.kvraft.RunNode.wp_proof": (_STORE_B, _STORE_3 + " (kvNodeStart γ vs dir)"),
-    # (2026-11-29, #64 M5) the contract mode's copies, linked as the originals
-    "Perennial.EtcdGrove.kvraft.ContractNode.handle.wp_proof": (_STORE_B, _STORE_4),
-    "Perennial.EtcdGrove.kvraft.ContractNode.serveClient.wp_proof": (_STORE_B, _STORE_4),
-    "Perennial.EtcdGrove.kvraft.ContractNode.serve.wp_proof": (_STORE_B, _STORE_4),
-    "Perennial.EtcdGrove.kvraft.ContractNode.accept.wp_proof": (_STORE_B, _STORE_4),
-    "Perennial.EtcdGrove.kvraft.RunContract.wp_proof": (_STORE_B, _STORE_3 + " (kvNodeStart γ vs dir)"),
-    "Perennial.EtcdGrove.kvraft.RunNodeContract.wp_proof": (_STORE_B, _STORE_3 + " (kvNodeStart γ vs dir)"),
 }
 SEC_VARS = """variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
 variable [ExtSemantics Fs.fsExt] [Fs.FsSemOk] [HasExt Fs.fsExt]

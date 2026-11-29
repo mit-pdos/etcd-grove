@@ -8,6 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-29: `kvraft_robust` -- its program now writes a `Ready` split; the contract driver and its theorem retired (#64)
+
+- **Spec.** `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/TopLevelRobustness.lean`,
+  `kvraft_robust.spec` (no SpecPlan counterpart), through `kvraftReplicaProgram` (`RunNode`, `Replica.run`); and the
+  retired `kvraft_contract_robust.spec` (`.../kvraft/cmd/kvraft_contract/TopLevelRobustness.lean`, with
+  `RunNodeContract`).
+- **Defect.** Two drivers and two theorems for one store: `kvraft_robust`'s program wrote every `Ready` atomically,
+  and the contract driver chose at random, per eligible `Ready`, between the atomic image and the split. The choice
+  added no behaviour: per `Ready` the split's crash states ({before, after, the entries with the old HardState})
+  contain the atomic image's ({before, after}).
+- **Evidence.** The project lead's decision relayed on #64 (two posts, 2026-11-29); `Replica.run`'s proof
+  (`KvRaft/Proof/.../kvraft/Replica__run.lean`) proves both writes of the split, as `runContract`'s did.
+- **Proposed change.** `RunNode` (`Replica.run`) takes the split for every `Ready` with no snapshot whose term and
+  vote are unchanged (its entries with the previous HardState, then the new HardState: two durable writes), and
+  writes a term/vote change or a snapshot atomically; the commit-only "one time in two" and the skip of the first
+  write without entries unchanged. `RunNodeContract`, `runContract`, `cmd/kvraft_contract`, `kvraft_contract_robust`
+  and `etc/tcb-collections/kvraft-contract.txt` deleted. `kvraft_robust`'s statement text unchanged (the program
+  changes, not the text): it now verifies the split-write program, and **the always-atomic program is no longer
+  separately verified** (accepted by the project lead). `kvraft_udp_robust` (`RunNodeUDP`, the same `Replica.run`)
+  likewise. Not covered, as before: torn entry prefixes, a term/vote change torn from its entries, a snapshot apart
+  from its HardState (the entry below).
+- **Decision.** Applied (#64, the project lead's decision, 2026-11-29).
+
 ## 2026-11-29: raft's restart contract -- the stored commit may lag below `wcommit`; the WAL crash law's term/vote lag is specs-only (#64)
 
 - **Spec.** `Spec/`: `StorageHolds` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`, the premise of `RestartNode.spec`'s

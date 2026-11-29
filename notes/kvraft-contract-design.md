@@ -6,6 +6,20 @@ raft forks, `raft37-goose-lean-a2-stalecc` @`fab00c062c52` and `raft37-goose-lea
 `UnappliedConf` while the model's `StepR.campaign` guard is still the old `NoConfIn`). Line numbers are
 `origin/lean` at `2a0f34df41`.
 
+**Final shape (2026-11-29, the project lead's decision before landing; supersedes §4's second entry
+point and §5's second theorem).** There is one driver and one theorem. `RunNode` (`Replica.run`'s write,
+`examples/raft/kvraft/split.go`) takes the split for every Ready with no snapshot whose term and vote
+are unchanged: the two durable writes in README order (the entries with the previous HardState, then
+the new HardState), every time, with no random choice (per Ready the split's crash states, {before,
+after, entries with the old HardState}, contain the atomic image's, {before, after}, so the coin flip
+added nothing). Only a term/vote change or a snapshot is written atomically. A commit-only change is
+still written one time in two, and the first write is skipped when the Ready has no entries.
+`RunNodeContract`, `runContract`, `cmd/kvraft_contract`, `kvraft_contract_robust` and
+`etc/tcb-collections/kvraft-contract.txt` are gone; `kvraft_robust`, its statement text unchanged, now
+verifies the split-write program, and the always-atomic program is no longer separately verified.
+Not covered: a torn entry prefix, a term/vote change torn from its entries, a snapshot apart from its
+HardState.
+
 ## 0. Summary and the decision to review
 
 * **Tier 1 (proposed for #64).** Drop `S.wcommit ≤ σ.commit` from `StorageHolds`. A restart may then
@@ -15,8 +29,8 @@ raft forks, `raft37-goose-lean-a2-stalecc` @`fab00c062c52` and `raft37-goose-lea
   `durI1` and `RaftState.wcommit` go.
   The new driver writes a Ready as two durable writes, the log (entries) first and then the HardState,
   when the Ready leaves the term and vote alone and has no snapshot. It writes the atomic image
-  otherwise, or when its random choice picks the image. A commit-only change stays unsynced one time
-  in two, as today.
+  otherwise (until the final shape above, also when a random choice picked the image). A commit-only
+  change stays unsynced one time in two, as today.
 * **Tier 2 (not proposed for #64; estimated separately).** Under the README, a Ready that raises the
   term *and* carries entries may also be torn: the entries survive and the term and vote do not. A
   restart then sees log terms above its term. That breaks raft's `TermsLe` (`ownRaftGhost_terms_le`,
@@ -248,9 +262,11 @@ always the image). Workload, cluster configuration, kvcheck and porcupine are un
 project `kvraft` (`etc/goose.py --project kvraft`).
 
 **Superseded in implementation (2026-11-29, M4/M5; accepted by coordinator-E): one file, two writes.**
-Precisely: per Ready, either one atomic image, or two durable writes in README order (first the
-entries with the previous HardState, then the new HardState), each written as a whole image; a crash
-between them keeps the entries and loses the HardState. This storage cannot produce a torn entry
+Precisely (with the final shape, at the top: the split is taken for every Ready with no snapshot
+whose term and vote are unchanged, in `RunNode` itself): per Ready, either one atomic image, or two
+durable writes in README order (first the entries with the previous HardState, then the new
+HardState), each written as a whole image; a crash between them keeps the entries and loses the
+HardState. This storage cannot produce a torn entry
 prefix or a term/vote lag; both are specs-only (`notes/specs-only/ledger.md`, 2026-11-29, #64). A
 driver with a WAL-like log file would be a follow-up on the same proof. The two-file scheme below
 (an image plus a sequence-stamped `.hs` file, combined at recovery) is replaced by writing **the same
@@ -333,7 +349,7 @@ premise. There is no gap to report. The gap that a WAL-style single file would h
 between the two writes. It shows no split with the fixed raft and a split at the unfixed
 `e98d795`-style pin.
 
-## 5. The top-level theorem (draft)
+## 5. The top-level theorem (draft; superseded: no second theorem, `kvraft_robust` covers the split)
 
 In `KvRaft/Spec/.../kvraft/TopLevelRobustness.lean`, beside `kvraft_robust`. `kvraftContractReplicaProgram`
 goes in `TopLevelDefs.lean`: `kvraftReplicaProgram` with `RunNodeContract` in place of `RunNode`.

@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`splitAllowed(snap, hs, prev)` (`examples/raft/kvraft/nodecontract.go`, #64): tier 1's condition for
+`splitAllowed(snap, hs, prev)` (`examples/raft/kvraft/split.go`, #64): tier 1's condition for
 writing a `Ready` as two writes, its entries then its hard state: no snapshot, and the hard state after
 it with the term and the vote of the one before it.
 -/

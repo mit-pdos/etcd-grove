@@ -14,6 +14,12 @@ durable state's commit index, which the file may lag); a batch raft needs durabl
 `nodeRunning`) before its messages are sent (`readyMsgs`), except at role leader
 (`readyLeaderMsgs`), applied, or advanced. Nothing is promised of its end: the loop's results are the
 store invariant's.
+
+The write (2026-11-29, #64): a `Ready` that must be written and installs no snapshot and keeps the term
+and the vote (`splitAllowed`) is always written in two, in raft's README order: its entries with the
+commit before it (`persistEntries`, skipped if it has none; its `durable.Write` enters a pending batch
+and leaves it `fired`), then the image with its hard state (`persist`); any other is the atomic image
+(`persist`). The spec does not change: both orders keep the store invariant.
 -/
 module
 

@@ -1,4 +1,4 @@
-# #64 packet for Upamanyu: the relaxed `StorageHolds` and `kvraft_contract_robust`
+# #64 packet for Upamanyu: the relaxed `StorageHolds` and `kvraft_robust` over the split write
 
 Branch `kvraft-contract/2026-11-29` (mit-pdos/etcd-grove). Approved as the first stage by coordinator-E on #64.
 
@@ -33,48 +33,36 @@ first entry. Spec texts that changed: `raft.Step` (`HupFact`'s check is `ConfUna
 carries the guard's second conjunct) and, through `PreGuard`, `raft.tickElection`. No top-level
 statement, axiom, TrustedCode or Results premise changed. The trust base is unchanged.
 
-## 2. The new top-level theorem `kvraft_contract_robust`
+## 2. `kvraft_robust` now verifies the split-write program
 
-In `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/cmd/kvraft_contract/TopLevelRobustness.lean`
-(the program `kvraftContractReplicaProgram`, i.e. kvraft's initialization then `RunNodeContract`, is in
-`KvRaft/Proof/.../kvraft/cmd/kvraft_contract/TopLevelDefs.lean`). It is `kvraft_robust.spec`'s text with
-`kvraftContractReplicaProgram` for `kvraftReplicaProgram`:
-
-```lean
-def kvraft_contract_robust.spec : Prop :=
-  ∀ [lctx : GoLocalContext] [sem : go.Semantics]
-    [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions]
-    [log_sem : log.NewModel],
-  ∀ (cl : ClusterConfig) (dir : GoString) (replicas : List (GoString × state)) (σc : state)
-    (g : GlobalState),
-    (∀ a σ, (a, σ) ∈ replicas →
-      dir ∈ (fsOf σ).fs.roots.map (·.1) ∧                 -- dir is an empty root
-      ∀ c, (fsOf σ).lookup (joinPath dir [c]) = none) →
-    let addrs := List.intercalate go!"," (replicas.map (·.1))
-    Robustness.Robust
-      (replicas.mapIdx fun i p => (kvraftContractReplicaProgram cl addrs dir (W64 ((i : Int) + 1)), p.2))
-      [(kvcheckProgram cl addrs, σc)]
-      g (threads := 2 ^ 61 + 1) (bound := 2 ^ 61)
-```
-
+No new theorem. `kvraft_robust` (`KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/TopLevelRobustness.lean`)
+keeps its name and its statement text, byte for byte; what changed is the program it is about,
+`kvraftReplicaProgram` (kvraft's initialization, then `RunNode`), through `Replica.run`'s write
+(`examples/raft/kvraft/replica.go`, helpers in `split.go`).
 
 **Today.** `kvraft_robust`'s replicas write each `Ready` as one atomic image.
 
-**With this change.** A second program, `RunNodeContract`. Per Ready, either one atomic image, or
-two durable writes in README order (first the entries with the previous HardState, then the new
-HardState), each written as a whole image; a crash between them keeps the entries and loses the
-HardState. The split is chosen at random, only for a `Ready` with no snapshot whose term and vote
-are unchanged; a commit-only change is still left unsynced one time in two. `kvraft_robust` is
-textually unchanged.
+**With this change.** The split is taken for every Ready with no snapshot whose term and vote are
+unchanged: two durable writes of the replica's file in README order, first the entries with the
+previous HardState (`persistEntries`; skipped when the Ready has no entries), then the new HardState
+(`persist`), each a whole image; a crash between them keeps the entries without the commit that
+covered them. A Ready that changes the term or the vote, or installs a snapshot, is written
+atomically (one image). There is no random choice between the two (per Ready the split's crash
+states contain the atomic image's, so a choice adds nothing). A commit-only change is still written
+one time in two. `kvraft_robust` now verifies the split-write program; the always-atomic program is
+no longer separately verified. `RunNodeContract`, `kvraft_contract_robust` and its collection are
+gone: one driver, one theorem.
 
 **Not covered** (specs-only per `notes/specs-only/ledger.md`, 2026-11-29): a torn entry prefix; a
-term/vote lag, i.e. a term or vote change torn from its entries (raft's second tier). The latter can
-make raft panic: a Go test with a first Ready raising the term 0→1 with entry 1@1, torn, then a
-rejected MsgPreVote. The driver always writes such a `Ready` atomically. Also not covered: the
-snapshot written apart from the HardState.
+term/vote change torn from its entries (raft's second tier), which can make raft panic: a Go test
+(`contract_test.go`, `TestContractTier2TermZero`) with a first Ready raising the term 0→1 with entry
+1@1, torn, then a rejected MsgPreVote. The driver always writes such a `Ready` atomically. Also not
+covered: a snapshot written apart from its HardState.
 
 **Why.** "Verified raft" covered only batch-atomic storage. This exercises the README's ordering
-contract as far as tier 1 goes.
+contract as far as tier 1 goes, in the one verified driver.
 
-**Risk.** The trust base equals `kvraft_robust`'s (no new axiom). The coverage is narrower than the
-README's (above). A WAL-like log-file driver would be a follow-up on the same proof.
+**Risk.** The trust base is unchanged (no new axiom; `kvraft.txt` 0 axioms, 0 sorries). The coverage
+is narrower than the README's (above). The same program change reaches `kvraft_udp_robust`
+(`RunNodeUDP` runs the same `Replica.run`), whose text is unchanged too. A WAL-like log-file driver
+would be a follow-up on the same proof.

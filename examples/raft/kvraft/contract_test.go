@@ -5,7 +5,6 @@ import (
 	"math/rand"
 	"strconv"
 	"testing"
-	"time"
 
 	"github.com/mit-pdos/etcd-grove/examples/lib/durable"
 	"go.etcd.io/raft/v3"
@@ -54,7 +53,7 @@ func TestEntriesHardState(t *testing.T) {
 	}
 }
 
-// member is a replica driven by hand: a RawNode on a storage, persisted in contract mode by the
+// member is a replica driven by hand: a RawNode on a storage, persisted as Replica.run does by the
 // driver's own functions (splitAllowed, entriesHardState, persistEntries, persist) to its file in
 // dir, and restarted from it as start does (openStorage).
 type member struct {
@@ -66,7 +65,7 @@ type member struct {
 	rn   *raft.RawNode
 	// split: whether the last Ready was written split
 	split bool
-	// commitWrite: whether a commit-only Ready is written (nil: one time in two, as runContract)
+	// commitWrite: whether a commit-only Ready is written (nil: one time in two, as Replica.run)
 	commitWrite func() bool
 }
 
@@ -82,7 +81,7 @@ func newMember(t *testing.T, dir string, id uint64, boot *pb.ConfState) *member 
 	return m
 }
 
-// recover restarts the member from its file, as startContract does.
+// recover restarts the member from its file, as start does.
 func (m *member) recover() {
 	st := newStorage(m.boot)
 	if data, ok := durable.Read(m.r.file); ok {
@@ -101,11 +100,11 @@ func (m *member) recover() {
 	m.rn = rn
 }
 
-// ready handles one Ready as runContract does (split chooses between the split and the image when
-// splitAllowed; forceSplit splits regardless, to show what tier 1 prevents), crashing after
+// ready handles one Ready as Replica.run does (split when splitAllowed, the atomic image otherwise;
+// forceSplit splits regardless, to show what tier 1 prevents), crashing after
 // crashAfter writes (0, 1 or 2; -1 never) and then restarting from the files. It returns the
 // Ready's messages if they were sent (no crash before the end) and its committed entries.
-func (m *member) ready(split func() bool, forceSplit bool, crashAfter int) ([]*pb.Message, []*pb.Entry) {
+func (m *member) ready(forceSplit bool, crashAfter int) ([]*pb.Message, []*pb.Entry) {
 	rd := m.rn.Ready()
 	snap := !raft.IsEmptySnap(rd.Snapshot)
 	changed := !raft.IsEmptyHardState(rd.HardState)
@@ -131,7 +130,7 @@ func (m *member) ready(split func() bool, forceSplit bool, crashAfter int) ([]*p
 	var steps []func()
 	m.split = false
 	if write {
-		if !allowed || !split() {
+		if !allowed {
 			steps = append(steps, func() { m.r.persist() })
 		} else {
 			m.split = true
@@ -175,9 +174,8 @@ func TestContractTier2TermZero(t *testing.T) {
 				ms[id] = newMember(t, dir, id, boot)
 			}
 			var net []*pb.Message
-			never := func() bool { return false }
 			ready := func(id uint64) {
-				msgs, _ := ms[id].ready(never, false, -1)
+				msgs, _ := ms[id].ready(false, -1)
 				net = append(net, msgs...)
 			}
 			deliver := func(keep func(*pb.Message) bool) {
@@ -213,7 +211,7 @@ func TestContractTier2TermZero(t *testing.T) {
 			if !ms[3].rn.HasReady() {
 				t.Fatal("replica 3 has no Ready")
 			}
-			ms[3].ready(func() bool { return true }, force, 1)
+			ms[3].ready(force, 1)
 			if !force && ms[3].split {
 				t.Fatal("a term change split")
 			}
@@ -243,7 +241,7 @@ func TestContractTier2TermZero(t *testing.T) {
 	}
 }
 
-// TestContractCrashes runs three replicas in contract mode, driven by hand with random message loss
+// TestContractCrashes runs three replicas persisted as Replica.run does, driven by hand with random message loss
 // and reordering, proposals, elections and crashes at every point of a Ready's writes (before
 // them, between the split's two, after them), each followed by a restart from the files; it checks
 // that no replica panics and that the replicas never apply different entries at an index.
@@ -264,7 +262,6 @@ func TestContractCrashes(t *testing.T) {
 		applied := map[uint64][]byte{}
 		var net []*pb.Message
 		splits, crashes, between := 0, 0, 0
-		split := func() bool { return rnd.Intn(2) == 0 }
 		for i := 0; i < steps; i++ {
 			m := ms[uint64(1+rnd.Intn(3))]
 			switch k := rnd.Intn(10); {
@@ -290,7 +287,7 @@ func TestContractCrashes(t *testing.T) {
 					crash = []int{0, 1, 1, 2}[rnd.Intn(4)]
 					crashes++
 				}
-				msgs, ents := m.ready(split, false, crash)
+				msgs, ents := m.ready(false, crash)
 				if m.split {
 					splits++
 					if crash == 1 {
@@ -320,44 +317,6 @@ func TestContractCrashes(t *testing.T) {
 	}
 }
 
-// TestContractRestartInProcess is TestRestartInProcess in contract mode (StartNodeContract, its
-// restarts ContractNode.restart's).
-func TestContractRestartInProcess(t *testing.T) {
-	cfg := NodeConfig{ID: 1, Dir: t.TempDir(), Addrs: map[uint64]string{1: "127.0.0.1:1"},
-		Opts: Options{Voters: 1, MaxSizePerMsg: 4 << 10, MaxCommittedSizePerReady: 4 << 10, MaxInflightMsgs: 4}}
-	c := StartNodeContract(cfg)
-	const rounds = 20
-	for i := uint64(0); i < rounds; i++ {
-		key := "k" + itoa(i)
-		put := false
-		for try := 0; try < 15 && !put; try++ {
-			_, put = c.handle(ReqPropose, EncodeOp(100+i, OpPut, key, "v"+itoa(i)), 2*time.Second)
-		}
-		if !put {
-			t.Fatalf("round %d: Put not answered", i)
-		}
-		if _, ok := c.handle(ReqDisrupt, EncodeDisrupt(3, 0), time.Second); !ok {
-			t.Fatalf("round %d: restart not answered", i)
-		}
-		for j := uint64(0); j <= i; j++ {
-			var v []byte
-			ok := false
-			for try := uint64(0); try < 60 && !ok; try++ {
-				v, ok = c.handle(ReqRead, EncodeRead(100000*(i+1)+100*j+try, "k"+itoa(j)), time.Second)
-			}
-			if !ok || string(v) != "v"+itoa(j) {
-				t.Fatalf("round %d: Read k%d after restart = %q, %v", i, j, v, ok)
-			}
-		}
-	}
-	s := c.n.stats.Snapshot()
-	if s[StRestartsInProcess] != rounds {
-		t.Fatalf("restarts in process %d, want %d", s[StRestartsInProcess], rounds)
-	}
-	c.n.current().stop()
-	t.Logf("%s", FormatStats(s))
-}
-
 // TestContractSplitAfterCompaction: a commit-only Ready left unwritten (the durable commit stays
 // below the in-memory one), then a snapshot and a compaction at the applied index, above the durable
 // commit, whose own write is skipped (as the snapshotter does one time in two), then a split Ready
@@ -367,15 +326,14 @@ func TestContractSplitAfterCompaction(t *testing.T) {
 	boot := &pb.ConfState{Voters: []uint64{1}}
 	m := newMember(t, t.TempDir(), 1, boot)
 	never := func() bool { return false }
-	always := func() bool { return true }
 	m.commitWrite = never
 	m.rn.Campaign()
 	for m.rn.HasReady() {
-		m.ready(never, false, -1)
+		m.ready(false, -1)
 	}
 	m.rn.Propose([]byte("a"))
 	for m.rn.HasReady() {
-		m.ready(never, false, -1)
+		m.ready(false, -1)
 	}
 	applied := m.hs.GetCommit()
 	data, _ := durable.Read(m.r.file)
@@ -397,7 +355,7 @@ func TestContractSplitAfterCompaction(t *testing.T) {
 	var panicked any
 	func() {
 		defer func() { panicked = recover() }()
-		m.ready(always, false, 1)
+		m.ready(false, 1)
 	}()
 	if panicked != nil {
 		t.Fatalf("restart after the split's first write: %v", panicked)

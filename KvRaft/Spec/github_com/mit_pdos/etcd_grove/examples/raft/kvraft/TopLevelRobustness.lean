@@ -22,6 +22,18 @@ traced with a counter clock and checked by porcupine with no timeout; it **panic
 answers `Ok`**. So "no thread of any machine has a top-level panic" includes: the client's history
 is linearizable against kvraft's model.
 
+**How the replicas write their files** (2026-11-29, #64: the program changed, not this text). Each
+replica keeps its durable state in one file, written whole (`durable.Write`) per write. A `Ready` raft
+needs written is written as `Replica.run` says (`examples/raft/kvraft/split.go`): one with no
+snapshot whose term and vote are unchanged is always **split**, in the order raft's README gives:
+first its entries with the previous HardState, then the new HardState, two durable writes, so a crash
+between them keeps the entries without the commit that covered them; one that changes the term or
+the vote, or installs a snapshot, is written **atomically** (one write); a commit-only change is
+still written one time in two. Not covered: a torn prefix of a `Ready`'s entries, a term or vote
+change torn from its entries (which can make raft panic after a restart), a snapshot written apart
+from its HardState. Until 2026-11-29 every `Ready` was written atomically; that program is no longer
+verified separately.
+
 **The configuration is checked by the programs, not by premises** (2026-11-24). Both programs return
 at once, doing nothing, on a configuration they cannot run: `Check` unless the addresses (`addrs`
 split at its commas, as the programs see them) are distinct, each canonical `a.b.c.d:p` (IPv4
@@ -79,7 +91,9 @@ attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExts_hasNet kvra
 variable [go_gctx : GoGlobalContext]
 
 /-- **kvraft is robust** (see the file header). Replica `i + 1` listens at `replicas[i].1` and runs on
-the machine `replicas[i].2`; the client runs on the machine `σc`. -/
+the machine `replicas[i].2`; the client runs on the machine `σc`. The replicas write each `Ready` with
+no snapshot whose term and vote are unchanged split (its entries with the previous HardState, then
+the new HardState), and every other one atomically (see the file header for what is not covered). -/
 def kvraft_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]
     [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.kvcheck.Assumptions]

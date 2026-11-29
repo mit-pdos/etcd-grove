@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`entriesHardState(m, prevCommit)` (`examples/raft/kvraft/nodecontract.go`, #64): a new, read-only hard
+`entriesHardState(m, prevCommit)` (`examples/raft/kvraft/split.go`, #64): a new, read-only hard
 state (`hsRO`) holding `entriesHS M prevCommit` (`ContractLemmas.lean`), on the image `m` holding `M`:
 `M`'s term and vote, and `prevCommit` raised to `M`'s snapshot index and log start, capped at `M`'s
 commit. The image is only read.

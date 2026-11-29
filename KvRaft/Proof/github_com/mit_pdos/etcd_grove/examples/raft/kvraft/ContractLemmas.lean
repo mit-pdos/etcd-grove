@@ -1,7 +1,7 @@
 /-
 Lean-first (no Rocq counterpart).
 
-# The contract mode's first write of a split `Ready` (#64, `examples/raft/kvraft/nodecontract.go`)
+# The first write of a split `Ready` (#64, `examples/raft/kvraft/split.go`)
 
 `entriesHS M prevCommit` is `entriesHardState(m, prevCommit)`'s result on the image `M`: `M`'s term and
 vote, and the commit `prevCommit` raised to `M`'s snapshot index and log start and capped at `M`'s own

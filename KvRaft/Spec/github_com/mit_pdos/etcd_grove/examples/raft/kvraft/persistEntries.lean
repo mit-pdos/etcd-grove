@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`persistEntries(r, prevCommit)` (`examples/raft/kvraft/nodecontract.go`, #64): `persist` with the hard
+`persistEntries(r, prevCommit)` (`examples/raft/kvraft/split.go`, #64): `persist` with the hard
 state `entriesHardState(img, prevCommit)` in place of the image's (the image's term and vote, a commit
 between the image's snapshot index and log start and the image's own commit), computed under the same
 hold of `dmu` as the write: a split `Ready`'s first write, its entries without its commit. As

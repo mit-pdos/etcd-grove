@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`encodeWith(s, hs)` (`examples/raft/kvraft/nodecontract.go`, #64): `s.encode()` (`Storage.encode.spec`)
+`encodeWith(s, hs)` (`examples/raft/kvraft/split.go`, #64): `s.encode()` (`Storage.encode.spec`)
 with the hard state `hs` in place of the image's: the bytes of the image `M` with `hs` as its hard state
 (`encStor (imgSetHardState M hs)`). The caller holds the replica's `dmu`, which holds the image.
 -/
