@@ -2203,3 +2203,62 @@ state), supplied at both `WalSaveStep` producers (`InvRaftNode.lean`, the caller
 `walSnapSteps_ready`) and taken by `rnDurK_save.law` as a premise; (b) `HistReadsK` per commit with the reader's flag
 clause; (c) `CertBaseK` over the dangling records (a revived record's `snapSaved`, for the row, from
 `walDanglingValid`/`walRecvSaved`); (d) `rnRestartAllocK_dangling` from (b), (c), with `σ.b ≤ |l₀|` from `ViewOkB`.
+
+## R3-38 (2026-11-29): (a) done; (b)–(d) stopped: the generalized invariant is false in a reachable state
+
+Brief (coordinator): R3-33 (a)–(d). **(a) done (green, `62899be4bc`)**; (b)–(d) not started in Lean. They cannot be
+done as planned, because the state below is reachable and fails the invariant they need. `rnRestartAllocK_dangling` is
+still the line's one `sorry`. No trusted text, axiom or `sorry` changed.
+
+**(a).** `durCommitted cl S` (`InvWalCrash.lean`): `∃ fp, ⌜FullOk S.base fp ∧ S.commit ≤ |fp ++ S.ents|⌝ ∗
+isCommittedLogLb cl (strip ((fp ++ S.ents).take S.commit))`, which is raft's `readyRest_durCommitted` at the batch's
+durable state. It is a row of `rnReadyData` and `rnReadySnap` (at `S'`), supplied by `rn_ready_recv` from `readyRest`'s
+last conjunct. `rnDurK_save.law` takes `durCommitted γn.cl v'.S` as a premise, and both `raftNode.start` call sites pass
+it. Its proof does not use the premise yet.
+
+**The finding: a dangling record whose term the restarted log already has.** R3-33 item 3 assumed that at the restart
+raft's log *mismatches* the dangling record `m` at `M` (R3-10's `t1` vs `t2`), so the term flips to `m.Term'` only
+through a batch that starts at or below `M`, which resets the revived read. It can also *match* from the start:
+1. F's durable log is `1..12@t1`, commit 5. A leader of term `t_x` overwrites F's *unstable* log at or below 10.
+   Before the `Ready` carrying those entries is handed out (raft steps messages while etcd processes the previous
+   `Ready`), a leader `t_s > t_x` sends the snapshot `(10, t1)`. Raft lets `M@t1` be committed by `t_s` while `t_x`'s
+   overwrite reached only a minority. `raft.restore` checks `matchTerm` over the unstable log (`t_x`'s term at 10), so it
+   restores, and the unstable entries never reach the WAL.
+2. etcd runs `SaveSnap(10@t1)` and crashes before the `Save`. The restart drops the record (10 > 5): raft is at
+   `1..12@t1`, commit 5, and **its term at 10 is `m`'s**.
+3. The leader's log agrees through 12, and it commits 11 with no new entry (a commit-only `Save(C11)`).
+4. The next restart keeps the record (10 ≤ 11). `ReadAll` clears the entries at the start record (the fork's clearing:
+   10 > the commit 5 saved before it). The result is base 10, commit 11, no entries. Raft's `loadState` panics
+   ("state.commit 11 is out of range [10, 10]"). Upstream's `ReadAll` does not clear, and reads `11, 12`.
+
+Evidence: `examples/axiomcx/row3reader`, `TestDanglingSnapMatchRevived` (new, passes at the pin). A real crash between
+the snapshot's `SaveSnap` and the commit-only `Save` gives `ReadAll` = base 10, commit 11, `[]`. Steps 1–2 (raft
+restoring while its durable log matches) are argued from raft's code (`restore`'s `matchTerm`, `unstable.truncateAndAppend`,
+the node stepping between `Ready`s), not tested. The model agrees: `walRead` of that history is base 10, commit 11,
+no entries, so `walCommitLe` fails at the crash prefix after step 3.
+
+**Consequence.** No invariant that the allocation at step 2 can establish is kept by `rnDurK_save.law` at step 3. The
+new prefix's crash read must meet `walCommitLe` and `ImgOk` (`HistOkK`), and it meets neither. So R3-33 (b)'s
+"`MatchDangling → RdOk`" is false at the restart itself, where the revived read's entries above `M` are `[]` and raft's
+are `11, 12`. The `sorry` therefore hides a reachable failure of the modelled fork, not just a proof gap. This is the
+fork's clearing (`wal.go` `ReadAll`, `snap.Index > state.Commit`) meeting a restart that dropped the record. It is a
+bug in this project's fork fix, not upstream's, and needs a decision before any more Lean:
+- (i) R3-34's option 3: make the received snapshot's `SaveSnap` and the `Save` of its hard state one synced write, so
+  that no record dangles. Then (b)–(d) and the dangling machinery are moot.
+- (ii) Change the fork's clearing so that the read agrees with the restarted raft. No condition local to the record
+  separates step 4 from the case the clearing exists for: a `Save(C10)` right after the `SaveSnap` in the same
+  generation, with stale `11@t1, 12@t1` before the record. Both have commit 5 below 10 at the record. So (ii) needs
+  the WAL to mark a restart, or bootstrap to drop a record that an earlier restart dropped.
+- (iii) Bootstrap refuses (an exit, not a panic) to restart from a read whose commit exceeds its last index. That
+  turns the panic into a safe exit, but the Lean invariant would still need a "the read may fail at a revived record"
+  case, and the member does not come back.
+
+**Also found (for whoever does (b)):** the take law (`rnDurK_take.law`) and `Close`'s contract (`isWalStorage`'s
+`Close`, `walClose_law`, `walHistH_closeAU`) take the *eager* fold (`walFoldChkFrom walFresh Hs = some σ`). With a
+record still dangling at the stop (restart, then stop before any commit reaches it), the eager fold revives it and is
+not `σ`. `walHistH_closeAU` uses the eager fold only to get `walRead Hs = some σ` (`walRead_of_fold`), so `Close`'s
+precondition can take `walRead` directly. This is internal, not trusted.
+
+**Next step:** a decision on (i)–(iii) (coordinator-E / the fork's owner). If (i): a fork change with its Go example,
+retranslation, and then `rnRestartAllocK_dangling` becomes vacuous once the restart contract excludes dangling records.
+That last part is trusted text, so it needs its own before/after.
