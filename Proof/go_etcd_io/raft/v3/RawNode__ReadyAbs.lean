@@ -284,7 +284,7 @@ theorem RawNode.Ready.wp_absProof
   iintro Hnc
   imod ownRawNodeReady_handout_at ⊤ γ rn id rs rd ce es ms L x q g h s CoPset.subseteq_top
     CoPset.subseteq_top $$ HhardO Hnc Hlive Hfree Hrn
-    with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, -, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml,
+    with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, Htks, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml,
       #Hmss, #Hsrcs, -⟩
   imodintro
   iframe Hnc
@@ -307,7 +307,7 @@ theorem RawNode.Ready.wp_absProof
   iapply HΦ $$ %rd %ce %es %ms %sts %h %steps %L %ss1 %W
     %({ toRState rs fp2 s with
         p := { toPState s with outbox := [], rd := { (toPState s).rd with states := [] } } }) %qs' %ip'
-  iframe Hss Hce Hcommitted Hents Hmsgs Hmsgs_cap Hmsgs_own Hcr Happ Hrs Hrs_ok Hhard Hhsw
+  iframe Hss Hce Hcommitted Hents Hmsgs Hmsgs_cap Hmsgs_own Hcr Htks Happ Hrs Hrs_ok Hhard Hhsw
     Hsnapz Hfrz Hdk Hlive
   isplitl [Hrn]
   · iExactEq Hrn; rfl

@@ -922,7 +922,7 @@ theorem drainAdvanceB2
       rintro md rfl hpv q hq
       exact noPreVoteResp_of_nodeOkD hok0 (hkp hpv) q (by rw [hvqs]; exact hq)
     obtain ⟨-, hk, hbyok, -, hout, hip, -, -, -, -, -, hnums, hidx, hdb⟩ := hok
-    ihave ⟨%Hwf, Hraw⟩ := h_wf γ.R.md hs hcc hfw hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₂
+    ihave ⟨%Hwf, Hraw⟩ := h_wf γ.R.md hs hcc hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₂
       (rAccepted I.r) I.qs I.ip $$ Hraw
     have hlidx : AntSim.LogIdx I.r.p.log := logIdx_of_wf Hwf.1
     have hpre : I.rs.delivered ++ I.ce <+: I.r.p.log := hout.2.2.2.2.2.2.1
@@ -965,7 +965,7 @@ theorem drainAdvanceB2
       exact noConf_of_normal (fun e he => hlogN e (hpre.subset he)) _ _
     ihave Hdf : durFrags (GF := GF) γ.raft.raftNames (AntSim.nodeId j) I.rs₂.bw $$ [Hdf]
     · rw [show I.rs₂.bw = I.W from rfl]; iexact Hdf
-    wp_apply wp_Advance γ.R.md hs hcc hfw hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₂
+    wp_apply wp_Advance γ.R.md hs hcc hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₂
         (rAccepted I.r) I.qs I.ip I.rd (fun _ => rfl) rfl (fun h => absurd htr h) hnpv
         $$ [$Hrpkg $Hraw $Hret $HA1 $Hdf] as %t %ca %r' %ip' ⟨Hraw, -, -, -, -, %Hend⟩
     obtain ⟨hadvF, hipF⟩ := Hend γ.R.md rfl htr
@@ -1061,7 +1061,7 @@ theorem drainAdvanceB2
       exact noConf_of_normal (fun e he => hlogN e (hpre.subset he)) _ _
     ihave Hdf : durFrags (GF := GF) γ.raft.raftNames (AntSim.nodeId j) I.rs₂.bw $$ [Hdf]
     · rw [show I.rs₂.bw = I.W from rfl]; iexact Hdf
-    wp_apply wp_Advance γ.R.md hs hcc hfw hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₂
+    wp_apply wp_Advance γ.R.md hs hcc hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₂
         (rAccepted I.r) I.qs I.ip I.rd (fun _ => rfl) rfl (fun h => absurd htr h) hnpv
         $$ [$Hrpkg $Hraw $Hret $HA1 $Hdf] as %t %ca %r' %ip' ⟨Hraw, -, -, -, -, %Hend⟩
     obtain ⟨hadvF, hipF⟩ := Hend γ.R.md rfl htr

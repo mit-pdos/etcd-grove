@@ -57,12 +57,12 @@ theorem node.campaign.wp_proofB2
     ⟨%rn, %rs, Hrnf, Hraw, Htc, #Hb, Hcause, Hv, %Hpr, Hclose⟩
   obtain ⟨hrv, hI, hP, hN, hk, hm, hparts⟩ := Hpr
   obtain ⟨hs, hcc, hfw, hasR⟩ := rMd_flags_b2s Hmode.2 Hdr has
-  icases h_wf γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Hwf, Hraw⟩
-  icases h_tc γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Htcle, Hraw⟩
+  icases h_wf γ.R.md hs hcc hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Hwf, Hraw⟩
+  icases h_tc γ.R.md hs hcc hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Htcle, Hraw⟩
   wp_take_receipt as Hrc
   imod h_spend γ.raft rs.tc ⊤ (by solve_ndisj) $$ Hb Hrc Htc with ⟨%Hbd, Htc⟩
-  ihave Hraw := h_raise γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ (rs.tc + W64 1) (by word) $$ Hraw
-  wp_apply wp_Campaign γ.R.md hs hcc hfw hasR γ.raft.raftNames rn (AntSim.nodeId j) { rs with tc := rs.tc + W64 1 } v.r []
+  ihave Hraw := h_raise γ.R.md hs hcc hasR _ _ _ _ _ _ _ (rs.tc + W64 1) (by word) $$ Hraw
+  wp_apply wp_Campaign γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j) { rs with tc := rs.tc + W64 1 } v.r []
       v.r.p.log.length (by simp only; rw [← Hwf.2.2]; word) hrv.2.2.2.2.2.1
       hTr $$ [$Hrpkg $Hraw] as %err %t %r' %ip' ⟨Hraw, %Ht, %Herr, %Hend⟩
   obtain ⟨hTE, hip⟩ := Hend γ.R.md rfl

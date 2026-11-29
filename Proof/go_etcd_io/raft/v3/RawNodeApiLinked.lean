@@ -99,7 +99,7 @@ theorem logRecs_entData (γ : RaftNames) (b : entryID) (es : List EntryM) (Hwf :
   iapply isEntryR_data γ e pt $$ He
 
 theorem rawNode_wf : rawNode_wf.law (GF := GF) := by
-  intro md hsn _ _ _ γ rn id rs r qs ip
+  intro md hsn _ _ γ rn id rs r qs ip
   refine entails_wand (rawNode_ghost md hsn γ rn id rs r qs ip _ fun s md Hps Hsc Htrm _ => ?_)
   have Hb := rnScope_base Hps Hsc
   iintro Hg
@@ -113,7 +113,7 @@ theorem rawNode_wf : rawNode_wf.law (GF := GF) := by
   rw [Htrm, ← Hps]; rfl
 
 theorem rawNode_noSnap : rawNode_noSnap.law (GF := GF) := by
-  intro md hsn _ _ _ γ rn id rs r qs ip
+  intro md hsn _ _ γ rn id rs r qs ip
   refine entails_wand (rawNode_ghost md hsn γ rn id rs r qs ip _ fun s md Hps Hsc _ _ => ?_)
   iintro -
   ipureintro
@@ -122,7 +122,7 @@ theorem rawNode_noSnap : rawNode_noSnap.law (GF := GF) := by
   exact ⟨Hprev, Hsl, Hout⟩
 
 theorem rawNode_logTerms : rawNode_logTerms.law (GF := GF) := by
-  intro md hsn _ _ _ γ rn id rs r qs ip
+  intro md hsn _ _ γ rn id rs r qs ip
   refine entails_wand (rawNode_ghost md hsn γ rn id rs r qs ip _ fun s md Hps Hsc _ _ => ?_)
   iintro Hg
   icases ownRaftGhost_terms_le γ id r.p $$ Hg with ⟨%Ht, Hg⟩
@@ -134,7 +134,7 @@ theorem rawNode_logTerms : rawNode_logTerms.law (GF := GF) := by
   exact Ht e.Index' e.Term' (plogTermAt_lookup r.p.base r.p.log e.Index' k e hk' (Hw k e hk'))
 
 theorem rawNode_scope : rawNode_scope.law (GF := GF) := by
-  intro md _ hcc _ _ γ rn id rs r qs ip
+  intro md _ hcc _ γ rn id rs r qs ip
   refine entails_wand (persistent_entails_right ?_)
   unfold rawNode ownRawNodeAt
   iintro H
@@ -145,7 +145,7 @@ theorem rawNode_scope : rawNode_scope.law (GF := GF) := by
   exact ⟨Hc.1, Hc.2.2.1, fun h => ⟨(Hc.2.1 hcc).1 h, Hs.1 hcc h⟩⟩
 
 theorem rawNode_phsTerm : rawNode_phsTerm.law (GF := GF) := by
-  intro md hsn _ _ _ γ rn id rs r qs ip
+  intro md hsn _ _ γ rn id rs r qs ip
   refine entails_wand (persistent_entails_right ?_)
   unfold rawNode ownRawNodeAt
   iintro H
@@ -155,7 +155,7 @@ theorem rawNode_phsTerm : rawNode_phsTerm.law (GF := GF) := by
   exact Hphs.1.1
 
 theorem rawNode_logRecs : rawNode_logRecs.law (GF := GF) := by
-  intro md hsn _ _ _ γ rn id rs r qs ip
+  intro md hsn _ _ γ rn id rs r qs ip
   refine entails_wand (rawNode_ghost md hsn γ rn id rs r qs ip _ fun s md Hps Hsc _ _ => ?_)
   have Hb := rnScope_base Hps Hsc
   rw [← Hb]
@@ -164,7 +164,7 @@ theorem rawNode_logRecs : rawNode_logRecs.law (GF := GF) := by
   iexact Hr
 
 theorem rawNode_leader : rawNode_leader.law (GF := GF) := by
-  intro md hsn _ _ _ γ rn id rs r qs ip
+  intro md hsn _ _ γ rn id rs r qs ip
   refine entails_wand (rawNode_ghost md hsn γ rn id rs r qs ip _ fun s md Hps Hsc _ _ => ?_)
   have Hb := rnScope_base Hps Hsc
   by_cases hr : r.p.role = .leader
@@ -237,7 +237,7 @@ theorem rawNode_vote : rawNode_vote.law (GF := GF) := by
   iframe Hsh Hp Hslot HI1
 
 theorem rawNode_tally : rawNode_tally.law (GF := GF) := by
-  intro md hsn _ _ _ γ rn id rs r qs ip
+  intro md hsn _ _ γ rn id rs r qs ip
   refine entails_wand (rawNode_ghost md hsn γ rn id rs r qs ip _ fun s md Hps Hsc _ _ => ?_)
   iintro Hg
   iunfold ownRaftGhost at Hg
@@ -246,7 +246,7 @@ theorem rawNode_tally : rawNode_tally.law (GF := GF) := by
   iexact Htally
 
 theorem rawNode_commit : rawNode_commit.law (GF := GF) := by
-  intro md hsn _ _ _ γ rn id rs r qs ip
+  intro md hsn _ _ γ rn id rs r qs ip
   refine entails_wand (rawNode_ghost md hsn γ rn id rs r qs ip _ fun s md Hps Hsc _ _ => ?_)
   have Hb := rnScope_base Hps Hsc
   iintro Hg
@@ -260,7 +260,7 @@ theorem rawNode_commit : rawNode_commit.law (GF := GF) := by
   rw [List.nil_append]
 
 theorem rawNode_committed : rawNode_committed.law (GF := GF) := by
-  intro md hsn _ _ _ γ rn id rs r qs ip
+  intro md hsn _ _ γ rn id rs r qs ip
   iintro H
   icases rawNode_ghost md hsn γ rn id rs r qs ip (isCommitted γ (r.p.log.take (uint.nat r.p.commit)))
     (fun s md Hps Hsc _ _ => by
@@ -275,19 +275,19 @@ theorem rawNode_committed : rawNode_committed.law (GF := GF) := by
   iframe Hc H
 
 theorem rawNode_commitInv : rawNode_commitInv.law (GF := GF) := by
-  intro md hsn _ _ _ γ rn id rs r qs ip
+  intro md hsn _ _ γ rn id rs r qs ip
   refine entails_wand (rawNode_ghost md hsn γ rn id rs r qs ip _ fun s md Hps Hsc _ _ => ?_)
   exact wand_entails (ownRaftGhost_inv_md (md := md) γ id r.p)
 
 theorem rawNode_entries : rawNode_entries.law (GF := GF) := by
-  intro md hsn _ _ _ γ rn id rs r qs ip
+  intro md hsn _ _ γ rn id rs r qs ip
   refine entails_wand (rawNode_ghost md hsn γ rn id rs r qs ip _ fun s md Hps Hsc _ _ => ?_)
   iintro Hg
   icases ownRaftGhost_logRecs γ id r.p md $$ Hg with ⟨%Hw, #Hr⟩
   iapply logRecs_entData γ r.p.base r.p.log Hw $$ Hr
 
 theorem rawNode_term_tc : rawNode_term_tc.law (GF := GF) := by
-  intro md hsn _ _ _ γ rn id rs r qs ip
+  intro md hsn _ _ γ rn id rs r qs ip
   refine entails_wand (rawNode_ghost md hsn γ rn id rs r qs ip _ fun s md Hps Hsc Htrm Htc => ?_)
   iintro -
   ipureintro
@@ -323,7 +323,7 @@ theorem ownRawNodeAt_raise_tc (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSta
       rfl rfl $$ Hrntr
 
 theorem rawNode_raise_tc : rawNode_raise_tc.law (GF := GF) := by
-  intro md _ _ _ _ γ rn id rs r qs ip tc Hle
+  intro md _ _ _ γ rn id rs r qs ip tc Hle
   unfold rawNode
   exact ownRawNodeAt_raise_tc γ rn id rs r qs ip (some md) tc Hle
 
@@ -368,7 +368,7 @@ theorem ownRawNodeAt_appended (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSta
       (s' := { s with logst := { s.logst with unpersisted := [] } }) rfl rfl rfl rfl rfl $$ Hrntr
 
 theorem rawNode_appended : rawNode_appended.law (GF := GF) := by
-  intro md _ _ _ _ γ rn id rs r qs ip a Hsl Ha
+  intro md _ _ _ γ rn id rs r qs ip a Hsl Ha
   unfold rawNode
   exact ownRawNodeAt_appended γ rn id rs r qs ip (some md) Hsl a Ha
 
@@ -442,61 +442,61 @@ private theorem some_eq_some_md (md : RnMode) :
 
 theorem RawNode.Step.apiSpec_of_abs (H : RawNode.Step.absSpec (GF := GF) (hG := hG)) :
     RawNode.Step.apiSpec (GF := GF) (hG := hG) := by
-  intro md h1 h2 h3 h4
-  have h := H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h3, h4⟩)
+  intro md h1 h2 h4
+  have h := H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h4⟩)
   rw [some_eq_some_md] at h; exact h
 
 theorem RawNode.Tick.apiSpec_of_abs (H : RawNode.Tick.absSpec (GF := GF) (hG := hG)) :
     RawNode.Tick.apiSpec (GF := GF) (hG := hG) := by
-  intro md h1 h2 h3 h4
-  have h := H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h3, h4⟩)
+  intro md h1 h2 h4
+  have h := H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h4⟩)
   rw [some_eq_some_md] at h; exact h
 
 theorem RawNode.Campaign.apiSpec_of_abs (H : RawNode.Campaign.absSpec (GF := GF) (hG := hG)) :
     RawNode.Campaign.apiSpec (GF := GF) (hG := hG) := by
-  intro md h1 h2 h3 h4
-  have h := H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h3, h4⟩)
+  intro md h1 h2 h4
+  have h := H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h4⟩)
   rw [some_eq_some_md] at h; exact h
 
 theorem RawNode.Propose.apiSpec_of_abs (H : RawNode.Propose.absSpec (GF := GF) (hG := hG)) :
     RawNode.Propose.apiSpec (GF := GF) (hG := hG) := by
-  intro md h1 h2 h3 h4
-  have h := H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h3, h4⟩)
+  intro md h1 h2 h4
+  have h := H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h4⟩)
   rw [some_eq_some_md] at h; exact h
 
 theorem RawNode.Ready.apiSpec_of_abs (H : RawNode.Ready.absSpec (GF := GF) (hG := hG)) :
     RawNode.Ready.apiSpec (GF := GF) (hG := hG) := by
-  intro md h1 h2 h3 h4
-  have h := H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h3, h4⟩)
+  intro md h1 h2 h4
+  have h := H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h4⟩)
   rw [some_eq_some_md] at h; exact h
 
 theorem RawNode.Advance.apiSpec_of_abs (H : RawNode.Advance.absSpec (GF := GF) (hG := hG)) :
     RawNode.Advance.apiSpec (GF := GF) (hG := hG) := by
-  intro md h1 h2 h3 h4
-  have h := H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h3, h4⟩)
+  intro md h1 h2 h4
+  have h := H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h4⟩)
   rw [some_eq_some_md] at h; exact h
 
 theorem RawNode.ReportUnreachable.apiSpec_of_abs
     (H : RawNode.ReportUnreachable.absSpec (GF := GF) (hG := hG)) :
     RawNode.ReportUnreachable.apiSpec (GF := GF) (hG := hG) := by
-  intro md h1 h2 _ _; exact H md h1 h2
+  intro md h1 h2 _; exact H md h1 h2
 
 theorem RawNode.ReadIndex.apiSpec_of_abs (H : RawNode.ReadIndex.absSpec (GF := GF) (hG := hG)) :
     RawNode.ReadIndex.apiSpec (GF := GF) (hG := hG) := by
-  intro md h1 h2 _ _; exact H md h1 h2
+  intro md h1 h2 _; exact H md h1 h2
 
 theorem RawNode.TransferLeader.apiSpec_of_abs
     (H : RawNode.TransferLeader.absSpec (GF := GF) (hG := hG)) :
     RawNode.TransferLeader.apiSpec (GF := GF) (hG := hG) := by
-  intro md h1 h2 _ _; exact H md h1 h2
+  intro md h1 h2 _; exact H md h1 h2
 
 theorem RawNode.HasReady.apiSpec_of_abs (H : RawNode.HasReady.absSpec (GF := GF) (hG := hG)) :
     RawNode.HasReady.apiSpec (GF := GF) (hG := hG) := by
-  intro md h1 h2 h3 h4 γ rn id rs r qs ip
+  intro md h1 h2 h4 γ rn id rs r qs ip
   wp_start_folded as H'
   iNamed H'
   iunfold rawNode at Hrn
-  wp_apply H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h3, h4⟩) γ rn id rs r qs ip
+  wp_apply H (some md) (fun md' e => by cases e; exact ⟨h1, h2, h4⟩) γ rn id rs r qs ip
     $$ [$Hrn] as %b Hb
   iapply HΦ
   icases Hb with (⟨%Hb, Hrn⟩ | ⟨%Hb, %Hid, ⟨-, Hrn⟩⟩)

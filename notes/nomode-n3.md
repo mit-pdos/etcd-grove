@@ -169,12 +169,123 @@ over the dist group); `newServerMode`'s spec and proof are unchanged (the litera
 premise of `NewServer.specM false`, whose token provider premise is generic: `auth.NewTokenProvider.spec`). The etcdstart
 translation's `newServerMode.impl` and the dist `serverConfig.impl` are the regenerated `Code/`.
 
+## Milestone 3a: the overlap-free halves of 3a and 3d (lemmas only)
+
+The sequencing decision (coordinator-E and kaashoek on #50, 2026-11-29): the etcd_safe integration branches
+(`row3-item3-wip`, `etcd-safe-crashrestart-held`) are days away, so N3 goes file by file; this milestone touches
+none of their files (each file re-checked against their `git diff --name-only origin/lean...` sets). Two new
+modules, both defs tier (`etc/tier-check.py --tier`), nothing imports them yet; no definition, statement, spec,
+axiom or trusted text changes (only new theorems; the TCB baseline unchanged). Branch `nomode-n3-3a/2026-11-29`.
+
+**3a-i, the compaction arm over the auth-on model** (`etcdserver/ApplyCmpArmOn.lean`; the counterpart of the
+auth-off arm `ApplyCmpArm.lean`): a compaction entry keeps the auth-on model's state (`kvEntryOn_cmp`: it needs no
+admin permission and writes nothing), so it leaves the fold (`kvFold_snoc_cmp`, and `kvModel_snoc_cmp`,
+`kvLeases_snoc_cmp`, `kvAuth_snoc_cmp`) and the auth history (`not_admEntry_cmp`, `admStates_snoc_cmp`); its raft
+entry's step keeps the chain and the applied log at any chain (`batchStep_cmp`, the auth-off `batchStep_plainM`'s
+compaction branch without its chain premise); at the auth-on start's chain `alarmChain true false false` it is
+applied (`dispatchStep_startOn_cmp`: the auth layer does not check a compaction) with a result that is not
+`ErrNoSpace`'s (`applyResultIs_notNoSpace_cmpOn`). Left for 3a-ii/3b (overlapping files, and the trusted
+`kvInvOn` change): the compaction's claim from the invariant (`kv_entry_claim`'s counterpart needs `cmpLogOk` in
+`kvInvOn`), and the wiring into `apply.wp_proofOn` and `applyEntryNormal`'s auth-on proof.
+
+**3d-i, the leased restore's image and lessor facts at the fold's table** (`etcdserver/RestartLeasesOn.lean`): the
+auth-on image's lease bucket is the leased image at its table (`imageLeasesAtT_of_bkRestAtNAL`: the lease bucket is
+no auth bucket, `lease_not_authBkt`), whose records are one per lease of the fold's table, each with remaining TTL
+`0` and a TTL at least its grant's request (`imageLeasesOn_recs`: `imageLeasesAt_recs` with `tableReq_le_recs`, what
+`NewServerR.lean:668-678` takes of the auth-off image for the lessor's `Recover`); the fold's table has no id twice
+(`kvLeases_nodup`), and the fold's keys are attached only to its leases (`kvFold_keysLeasesLive`). Left for 3d-ii
+(`NewServerR`, `InvRestart`: overlapping): the restart proof's switch from `appliedTable`/`imageLeasesAt` to these.
+
+## Draft (no Lean): milestone 4's third holder, the trusted packet
+
+Decided (coordinator-E, 2026-11-28): option (B), the uniform half with a trivial-invariant third holder. Today
+(`InvRequest.lean`) the KV invariant holds `kvStQ γk` of the KV state's ghost variable `γk.st`: the whole of it in
+a cluster that grants leases (`γk.lg`), so that the server's own revocation of an expired lease (no client update)
+can step it (`kv_prop_au_grant`), else the other half beside the clients'. With one invariant (milestone 5) the
+fraction must be one: the half.
+
+Proposed vocabulary (new, `Proof/.../etcdserver/KVShare.lean` or beside `kvInv`):
+
+```lean
+/-- The other half of the KV state in a cluster no client shares (a lease-granting cluster today: no client
+holds `etcdKV` there): an invariant that owns it and says nothing else. -/
+def kvShareInv (γk : KVNames) : IProp GF := inv kvShN iprop(∃ σ : KVState, ghostVar γk.st (1 : Qp).half σ)
+```
+
+and a step lemma for the server's commit of a revocation or grant it proposed (`kv_prop_au_grant`'s replacement):
+open `kvInv` and `kvShareInv`, combine the halves (`ghostVar_agree`: the shared half equals the invariant's, the
+model of the committed log `L`), update both to the model of `L ++ [m]`, close both.
+
+Before / after of the trusted texts it touches (direction for each):
+
+- `kvInv`/`kvInvOn`'s fraction (reached by 32 axioms: milestone 1's list). Before: `ghostVar γk.st (kvStQ γk) …`
+  (whole with `γk.lg`). After: `ghostVar γk.st (1 : Qp).half …`, always. Alone, claims less of a lease-granting
+  cluster (the invariant no longer holds the whole state); with `kvShareInv` allocated at the start, the same
+  resources exist. Reviewer's check (coordinator-E's condition): `kvShareInv`'s half can be updated only together with
+  `kvInv`'s half, whose body ties it to the model of the committed log; so a persistent update right derived from
+  it (the `kvAu1G` the server's revoke path uses) can only move the state to the model of a log with one more
+  committed entry, the server's own revoke (or grant) that the store applies; it fires no KV change Go does not make.
+- `EtcdServer.revokeExpiredLeases.spec`. Before: the pre's `⌜ρ.rd.kv.lm = .revocable ∧ srvRevokeLevels ∧ E.authOn =
+  false⌝`. After: without `E.authOn = false` (one stack), and `kvShareInv ρ.rd.kv` in `srvRevokeCtx` (below).
+  Direction: the pre without the auth conjunct claims more (the spec covers an auth-enabled cluster's expiry);
+  needs the revocation's proof with auth possibly enabled (`WithRoot`'s root token: `kvGranted` at the root user).
+  Open point for the review: keep `lease.bootCfg`'s auth-on no-expiry conjunct instead (below), so the spec claims the
+  same.
+- `srvRevokeCtx` (sealed, `RevokeCtx.lean`). Before: `□ (⌜E.authOn = false⌝ → isServerReq s E ρ ∗ isServerRead s E
+  γr)`. After: `isServerReq s E ρ ∗ isServerRead s E γr` (unconditional: one stack) `∗ kvShareInv ρ.rd.kv` (when
+  `ρ.rd.kv.lg`). A conjunct of `isServerRunC`, so of `Serve_dist`'s view: stronger there (claims more), backed by the
+  start's allocation.
+- `lease.bootCfg lm m on` (`LeaseApi.lean`, sealed; in `NewServer.spec`/`specR`/`specG_dist`). Before: `lm = m ∧
+  (on = true → m = .revocable → leasesNoExpiry) ∧ (m = .mono → leasesNoExpiry) ∧ (m = .revocable → srvRevokeLevels ∧
+  srvRevokeOpen)`. After (mode-free), two options for the review: (i) `lm = m ∧ (m = .mono → leasesNoExpiry) ∧
+  (m = .revocable → srvRevokeLevels ∧ srvRevokeOpen)` (claims more: expiry with auth enabled, the proof above), or
+  (ii) the auth conjunct kept as `(γk-auth may be enabled → m = .revocable → leasesNoExpiry)` over the fold (the same
+  claim; a premise every auth-off example meets as today).
+- The dist start (`ClusterStartD.lean`'s allocation, `NewServer_dist`'s pre): allocates `kvShareInv Γ.kv` from the
+  half the start's `kvInv` allocation no longer takes. `NewServer_dist`'s pre gains it (claims less), its post is
+  unchanged.
+
+## Draft (no Lean): milestone 5c, `memberUpL`/`memberUpOnL` merged, Condition C restated
+
+For the etcd_safe owner's review (D1). Premise: after milestone 5a every server's auth slot is `.on γa` (the
+history-tracked contract; with auth disabled every verdict passes, and the store's state is the fold's,
+`kvAuth`), so the auth-off forms become unsatisfiable (`E.authOn = false`) and merge into the auth-on ones.
+
+- `etcdstart.memberUpL` / `memberUpOnL` (`MemberLessor.lean`). Before: `memberUpL s ρ E₀ lg γn id m γl` (`E.authOn =
+  false`, `isServerReq`/`isServerRead`, `srvStopRight`) and `memberUpOnL s ρ E₀ lg γn id γa m γl` (`E.authMode = .on γa`,
+  the views at `(AuthC.on γa).isOn`, `srvAuthLb`, `□ (srvTLSId s -∗ False)`, `srvAuthStoreOn s E.RD`). After: one
+  `memberUpL s ρ E₀ lg γn id γa m γl` with `memberUpOnL`'s body (views mode-free) and `memberUpL`'s `srvStopRight`.
+  Direction: for an auth-off member, more (the auth names, the store's contract, no TLS identity): what `Serve_dist`
+  takes of it is stronger (claims less), and the start must give it (below).
+- `etcdstart.memberBuiltL` (`NewServer.specGAt`'s post, through `Start`). Before: `E.authOn = false`. After:
+  `E.authMode = .on γa` (a parameter `γa`) and the auth-on built resources. Post stronger (claims more): true of Go
+  (`NewServer` always builds the auth store, `NewAuthStore` on an empty backend: disabled, revision 1).
+- `Serve_dist.spec` (`ServeDist.lean`). Before: `(if Γ.auth then memberUpOnL … (Γ.au mid) Γ.kv.lm (Γ.ls mid) else
+  memberUpL … Γ.kv.lm (Γ.ls mid))`, `(Γ.auth = false ∨ ρ.rd.kv.hist = Γ.kv.hist)`, and the distinct auth names under
+  `Γ.auth = true →`. After: `memberUpL … (Γ.au mid) Γ.kv.lm (Γ.ls mid)`, `ρ.rd.kv.hist = Γ.kv.hist`, the distinct auth
+  names unconditionally. Direction: the pre stronger for auth-off views (claims less); `DistView.auth` stays (N5's,
+  read by `etcdSvc`), no longer read by `Serve_dist`. Top-level check before landing: the auth-off dist statements
+  (`etcd_robust`, `etcd_robust_nocrash`, `putget_safe`, `putgetK_safe`, `etcd_kv_safe_nocrash`) discharge the new
+  conjuncts from `NewServer_dist`'s post; no top-level text gains a premise (D2's condition), else stop.
+- `NewServer_dist.spec` (`NewServerDist.lean`). Before: a parameter `on`, `(on = true → cfg.AuthToken' = go!"simple" ∧
+  0 < TTL ∧ …)`, `(if on then authNamesFreshD γa else True)`, the post's `E.authOn = on ∧ (on = true → E.authMode = .on
+  γa)` and `□ (⌜on = true⌝ → srvAuthStoreOn srv E.RD)`. After: no `on`; the token premise unconditional (milestone 2
+  made every example configuration meet it), `authNamesFreshD γa` always, the post's `E.authMode = .on γa` and
+  `srvAuthStoreOn srv E.RD` unconditional. Direction: pre stronger (the dist start allocates auth names for every
+  member: `ClusterStartD`), post stronger (claims more; true of Go as above).
+- **Condition C**, restated. Before: "the auth-on drafts that read `Γ.au mid` are sound only while every route that
+  serves `etcdSvc Γ mid` for an auth-on `Γ` requires `memberUpOn(L) … (Γ.au mid) …`". After: "… only while every route
+  that serves `etcdSvc Γ mid` requires `memberUpL … (Γ.au mid) …`": for every view, not only auth-on ones (the tie is
+  now unconditional, so the condition is simpler and no weaker).
+- `StartMemberDist.spec`'s post (`memberUpL s ρ E₀ lg γn id lm γl`): gains `γa` (the member's auth names, allocated
+  with the start). `specG_dist_proposed`: the same as `NewServer_dist`.
+
 ## The remaining milestones (plan, 2026-11-29)
 
 Each its own branch off `lean`; the stop points are coordinator-E's conditions (#24, 2026-11-29).
 
 2. (Done: milestone 2 above.)
-3. **The auth-on apply stack takes the auth-off logs**: the compaction arm ported into `apply.wp_proofOn` /
+3. (3a-i and 3d-i done: milestone 3a above; 3a-ii, 3b, 3c, 3d-ii remain, in overlapping files.) **The auth-on apply stack takes the auth-off logs**: the compaction arm ported into `apply.wp_proofOn` /
    `applyEntryNormal.wp_proofOn` (the off proof's only unique content, ~350 lines; compaction with auth never proved),
    `plainLogOn` the union (admin and compaction entries), the ~10 sites of `noAuthEnable_of_plainLogM` given
    granted-or-disabled arguments; the leased restore (`wp_proofRG`/`specR`, decided (ii)). `kvInvOn`'s meaning

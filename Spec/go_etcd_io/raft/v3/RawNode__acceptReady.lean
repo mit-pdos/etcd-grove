@@ -64,7 +64,7 @@ abbrev RawNode.acceptReady.spec : Prop :=
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (rd : Ready)
     (ce es : List EntryM) (ms : List QMsg) (h : HardStateM) (L : Option SnapLoan) (s : NState)
     (sc : Option RnMode),
-  (∀ md, sc = some md → md.snapshots = false ∧ md.confChanges = false ∧ md.forwarding = false ∧
+  (∀ md, sc = some md → md.snapshots = false ∧ md.confChanges = false ∧
     md.async = false) →
   -- (2026-11-11, trace-check Q8 stage 1 slice 28n; from 2026-11-09, Q8 stage 0, until then the
   -- premise `γ.reTrace = none`) one spec for both modes: at a traced cluster the `Ready` line's

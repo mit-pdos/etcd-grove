@@ -71,7 +71,7 @@ theorem node.propose.wp_proofB2
   iunfold propOk at Hprop
   icases Hprop with ⟨#Hpd, Htk, %Hmd⟩
   wp_auto
-  wp_apply wp_Propose γ.R.md hs hcc hfw hasR γ.raft.raftNames rn (AntSim.nodeId j) rs v.r [] v.r.p.log.length sl data
+  wp_apply wp_Propose γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j) rs v.r [] v.r.p.log.length sl data
       hTr $$ [$Hrpkg $Hraw $Hdata $Hpd $Htk] as %err %r' %ip' ⟨Hraw, Herr, %Hend⟩
   · ipureintro; exact Hmd
   obtain ⟨hPE, hip⟩ := Hend γ.R.md rfl

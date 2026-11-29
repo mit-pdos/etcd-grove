@@ -231,7 +231,7 @@ theorem node.readIndex.wp_proofB2
   wp_take_receipt as Hr2
   iunfold rdMinter at Hrdm
   imod Hrdm $$ Hr2 with Hcred
-  wp_apply wp_ReadIndex γ.R.md hs hcc hfw hasR γ.raft.raftNames rn (AntSim.nodeId j) rs v.r []
+  wp_apply wp_ReadIndex γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j) rs v.r []
       v.r.p.log.length ds ctx (fun _ => iprop(True)) G.committed (fun md h => by rw [h]; exact hrd)
       hTr $$ [$Hrpkg $Hraw $Hds $Hfr $Hau $HL0 $Hcred] as %r' ⟨Hraw, #Hrqr, %Hend⟩
   · ipureintro; intro b hb; rw [Hγ.2.2.2.2.2.2] at hb; cases hb

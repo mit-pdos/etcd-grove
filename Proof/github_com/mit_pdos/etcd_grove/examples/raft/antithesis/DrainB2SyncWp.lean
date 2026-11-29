@@ -158,12 +158,12 @@ theorem readyExtNV (h_wf : rawNode_wf.law (GF := GF) (hG := hG))
         ownDurGhost γ.raft.raftNames (AntSim.nodeId j) S := by
   iintro ⟨Hrn, HD⟩
   iapply fupd_mask_mono (E1 := ↑(raftN γ.raft.raftNames)) CoPset.subseteq_top
-  ihave ⟨%Hwf, Hrn⟩ := h_wf md hsn hcc hfw has _ rn _ rs r qs ip $$ Hrn
-  ihave ⟨#HrL, Hrn⟩ := h_recs md hsn hcc hfw has _ rn _ rs r qs ip $$ Hrn
-  ihave ⟨#Hld, Hrn⟩ := h_ld md hsn hcc hfw has _ rn _ rs r qs ip $$ Hrn
-  ihave ⟨#Hcm, Hrn⟩ := h_cm md hsn hcc hfw has _ rn _ rs r qs ip $$ Hrn
-  ihave ⟨#Hinv, Hrn⟩ := h_inv md hsn hcc hfw has _ rn _ rs r qs ip $$ Hrn
-  imod h_cmd md hsn hcc hfw has _ rn _ rs r qs ip $$ Hrn with ⟨#Hcd, Hrn⟩
+  ihave ⟨%Hwf, Hrn⟩ := h_wf md hsn hcc has _ rn _ rs r qs ip $$ Hrn
+  ihave ⟨#HrL, Hrn⟩ := h_recs md hsn hcc has _ rn _ rs r qs ip $$ Hrn
+  ihave ⟨#Hld, Hrn⟩ := h_ld md hsn hcc has _ rn _ rs r qs ip $$ Hrn
+  ihave ⟨#Hcm, Hrn⟩ := h_cm md hsn hcc has _ rn _ rs r qs ip $$ Hrn
+  ihave ⟨#Hinv, Hrn⟩ := h_inv md hsn hcc has _ rn _ rs r qs ip $$ Hrn
+  imod h_cmd md hsn hcc has _ rn _ rs r qs ip $$ Hrn with ⟨#Hcd, Hrn⟩
   imod h_vote _ _ S $$ HD with ⟨#Hv, HD⟩
   obtain ⟨hwf, hcle, -⟩ := Hwf
   have hcle' : uint.Z r.p.commit ≤ (r.p.log.length : Int) := by
@@ -337,8 +337,8 @@ theorem drainSyncB2
   imod readyExtNV h_wf h_recs h_ld h_vote h_cm h_cmd h_inv γ.toAntNames j γ.R.md hs hcc hfw hasR I.rn
     I.rs₁ (rAccepted I.r) I.qs I.ip I.rs.dur I.v.dur hfp hS Hγ.2.2.2.1 Hγ.2.2.2.2.1 $$ [$Hraw $Hdur]
     with ⟨#Hext, Hraw, Hdur⟩
-  icases h_ttc γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Httc, Hraw⟩
-  icases h_lt γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Hlt, Hraw⟩
+  icases h_ttc γ.R.md hs hcc hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Httc, Hraw⟩
+  icases h_lt γ.R.md hs hcc hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Hlt, Hraw⟩
   have hlt : AntSim.LogTermsLe I.r.p := Hlt
   ihave #Hents' := entsROz_entsRO _ _ _ $$ Hents
   ihave %Heslen := entsPts_len _ _ _ $$ Hents'
@@ -442,7 +442,7 @@ theorem drainSyncB2
       ⟨Hnc, Hdur, Hgv, Hfree, Hdf, #Hmok⟩
     ihave Hrcpt : appendReceipt (GF := GF) I.rs₁.storage I.rs₁.unpersisted [] $$ []
     · iunfold appendReceipt; ileft; ipureintro; exact hes
-    imod h_app γ.R.md hs hcc hfw hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₁ (rAccepted I.r) I.qs
+    imod h_app γ.R.md hs hcc hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₁ (rAccepted I.r) I.qs
       I.ip [] rfl (fun hh => absurd rfl hh) $$ Hraw Hrcpt with Hraw
     imod view_silentB2 h_vu AntSim.mskB2 mskB2_refl c γ j q I.v I.r rdD net₀ xnet₀ hinm hasR hbtR
       Hmems0 hparts0 hreach hRO hnpR hrdT.2.2.2.2 hnr ht0 hv0 $$ [$Hc $Hlb $Hxlb $Hext' $Hv $Hl]
@@ -623,7 +623,7 @@ theorem drainSyncB2
           ⟨Hnc, Hdur, Hgv, Hfree, Hdf, #Hmok⟩
         ihave Hrcpt : appendReceipt (GF := GF) I.rs₁.storage I.rs₁.unpersisted [] $$ []
         · iunfold appendReceipt; ileft; ipureintro; exact hes
-        imod h_app γ.R.md hs hcc hfw hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₁ (rAccepted I.r)
+        imod h_app γ.R.md hs hcc hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₁ (rAccepted I.r)
           I.qs I.ip [] rfl (fun hh => absurd rfl hh) $$ Hraw Hrcpt with Hraw
         imodintro
         iframe Hnc
@@ -711,7 +711,7 @@ theorem drainSyncB2
           ⟨Hnc, Hdur, Hgv, Hfree, Hdf, #Hmok⟩
         ihave Hrcpt : appendReceipt (GF := GF) I.rs₁.storage I.rs₁.unpersisted [] $$ []
         · iunfold appendReceipt; ileft; ipureintro; exact hes
-        imod h_app γ.R.md hs hcc hfw hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₁ (rAccepted I.r)
+        imod h_app γ.R.md hs hcc hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₁ (rAccepted I.r)
           I.qs I.ip [] rfl (fun hh => absurd rfl hh) $$ Hraw Hrcpt with Hraw
         imodintro
         iframe Hnc
@@ -964,7 +964,7 @@ theorem drainSyncB2
           ihave Hrcpt := append_postB1 I.rs.storage γs I.es k Hk $$ [$Hbridge' $Hpost]
           ihave Hrcpt : appendReceipt (GF := GF) I.rs₁.storage I.rs₁.unpersisted [] $$ [Hrcpt]
           · iExactEq Hrcpt; rfl
-          imod h_app γ.R.md hs hcc hfw hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₁ (rAccepted I.r)
+          imod h_app γ.R.md hs hcc hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₁ (rAccepted I.r)
             I.qs I.ip [] rfl (fun hh => absurd rfl hh) $$ Hraw Hrcpt with Hraw
           imodintro
           iframe Hnc

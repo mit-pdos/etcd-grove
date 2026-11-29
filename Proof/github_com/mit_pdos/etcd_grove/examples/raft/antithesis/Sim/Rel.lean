@@ -471,7 +471,9 @@ def PendOk (N : Nat) (id : w64) (v : NodeView) (q : Msg) : Prop :=
         uint.Z m.term < uint.Z v.ps.term ∧
         q = Msg.mk .appResp id m.src v.ps.term false (W64 0) (W64 0) (W64 0) (W64 0) []))
   | .heartbeatResp => q.src = id ∧ q.term = v.ps.term
-  | .propose => q.src = id ∧ q.term = W64 0
+  -- (#44, antithesis forwarding) from some node: a forward keeps the proposer's `From` (`send` stamps only
+  -- an unset one), as a read request's
+  | .propose => (∃ j : Fin N, q.src = nodeId j) ∧ q.term = W64 0
   | .preVote => q.src = id ∧ id ∈ v.r.cfg.cfg.voters
   | .preVoteResp => q.src = id ∧ (q.reject = false → ∃ m, v.cause = some m ∧ m.ty = .preVote ∧ q.dst = m.src) ∧
       (q.reject = true → q.term = v.ps.term)
@@ -834,7 +836,7 @@ leader: raft answers it locally, `preadRespond`), and a forwarded proposal or re
 (`AppOk`'s `AppPayloadOk` and `dst ≠ id`); with `Reach.input`'s `m.term ≠ 0`, a received message is
 never a proposal. -/
 def MsgShape (m : Msg) : Prop :=
-  (m.ty = .app → AppPayloadOk m) ∧ (m.ty ≠ .readIndex → m.src ≠ m.dst) ∧
+  (m.ty = .app → AppPayloadOk m) ∧ (m.ty ≠ .readIndex → m.ty ≠ .propose → m.src ≠ m.dst) ∧
     ((m.ty = .propose ∨ m.ty = .readIndex) → m.term = W64 0)
 
 /-- Every message sent has `MsgShape`. -/

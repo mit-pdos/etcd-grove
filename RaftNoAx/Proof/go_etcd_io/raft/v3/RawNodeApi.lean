@@ -60,72 +60,60 @@ absSpecs' scope, the lead's decision 1); the laws and `NewRawNode.emptyStartApiS
 /-! ### The specs, over `rawNode` -/
 
 abbrev RawNode.Step.apiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
     RawNode.Step.form (fun γ => rawNode (GF := GF) γ md) (fun md' => md' = md)
 abbrev RawNode.Tick.apiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
     RawNode.Tick.form (fun γ => rawNode (GF := GF) γ md) (fun md' => md' = md)
 abbrev RawNode.Campaign.apiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
     RawNode.Campaign.form (fun γ => rawNode (GF := GF) γ md) (fun md' => md' = md)
 abbrev RawNode.Propose.apiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
     RawNode.Propose.form (fun γ => rawNode (GF := GF) γ md) (fun md' => md' = md)
 abbrev RawNode.Ready.apiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
     RawNode.Ready.form (fun γ => rawNode (GF := GF) γ md) (fun md' => md' = md)
 abbrev RawNode.Advance.apiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
     RawNode.Advance.form (fun γ => rawNode (GF := GF) γ md) (fun md' => md' = md)
 abbrev RawNode.ReportUnreachable.apiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
     RawNode.ReportUnreachable.form (fun γ => rawNode (GF := GF) γ md)
 
 /-- (antithesis parity B1, step D) `rn.ReadIndex(rctx)` at a mode with reads (the form's premise). -/
 abbrev RawNode.ReadIndex.apiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
     RawNode.ReadIndex.form (fun γ => rawNode (GF := GF) γ md) (fun md' => md' = md)
 
 /-- (antithesis parity B1, step D) `rn.TransferLeader(to)` at a mode with transfer (the form's premise). -/
 abbrev RawNode.TransferLeader.apiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
     RawNode.TransferLeader.form (fun γ => rawNode (GF := GF) γ md) (fun md' => md' = md)
 
 /-- (antithesis parity B2, design §4) `rn.Ready()` with async storage writes, at a mode with `async`
 (`RawNode.Ready.asyncForm`). (The storage acknowledgements are not `stepTypes`': they are
 `RawNode.StoreAck`'s.) -/
 abbrev RawNode.Ready.asyncApiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = true →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = true →
     RawNode.Ready.asyncForm (fun γ => rawNode (GF := GF) γ md) (fun md' => md' = md)
 
 /-- (antithesis parity B2, design §1.3; a statement, proved in round 2) `rn.Step(m)` of a storage
 acknowledgement an async `Ready` carried, at a mode with `async` (`RawNode.StoreAck.form`). -/
 abbrev RawNode.StoreAck.apiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = true →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = true →
     RawNode.StoreAck.form (fun γ => rawNode (GF := GF) γ md) (fun md' => md' = md)
 
 /-- (antithesis parity B2 round 2; a statement, not yet proved) `rn.BasicStatus()` at the protocol
 reading (`RawNode.BasicStatus.form`). -/
 abbrev RawNode.BasicStatus.apiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false →
     RawNode.BasicStatus.form (fun γ => rawNode (GF := GF) γ md)
 
 /-- `rn.HasReady()`, read-only; on `false` the protocol-level idle fact `PIdle`, the in-progress
 boundary at the log's end, (antithesis parity B1) no read state. -/
 abbrev RawNode.HasReady.apiSpec : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hrn" ∷ rawNode γ md rn id rs r qs ip }}
@@ -141,8 +129,7 @@ abbrev NewRawNode.emptyStartApiSpec : Prop := NewRawNode.emptyStartForm (fun γ 
 
 /-- The log well formed from `base0`, the commit index within it, the term the client's. -/
 abbrev rawNode_wf.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗
     ⌜PlogWf base0 r.p.log ∧ uint.Z r.p.commit ≤ plogLastIndexZ base0 r.p.log ∧ r.p.term = rs.term⌝ ∗
@@ -150,8 +137,7 @@ abbrev rawNode_wf.law : Prop :=
 
 /-- No snapshot: the log's boundary `base0`, none lent, no `MsgSnap` queued (§2.5). -/
 abbrev rawNode_noSnap.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗
     ⌜r.p.base = base0 ∧ rs.slent = none ∧ ∀ m ∈ r.p.outbox, m.ty ≠ .snap⌝ ∗
@@ -159,8 +145,7 @@ abbrev rawNode_noSnap.law : Prop :=
 
 /-- (#33 S4, drain) The log's terms at most the node's term (raft's ghost `TermsLe`). -/
 abbrev rawNode_logTerms.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗
     ⌜∀ e ∈ r.p.log, uint.Z e.Term' ≤ uint.Z r.p.term⌝ ∗ rawNode γ md rn id rs r qs ip
@@ -168,8 +153,7 @@ abbrev rawNode_logTerms.law : Prop :=
 /-- (#33 S4, drain) The last hard state handed out (`prevHardSt`'s record) at a term at most the
 node's (`PhsOk`'s `HsLe`: terms never decrease). -/
 abbrev rawNode_phsTerm.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗
     ⌜uint.Z rs.phs.Term' ≤ uint.Z r.p.term⌝ ∗ rawNode γ md rn id rs r qs ip
@@ -178,8 +162,7 @@ abbrev rawNode_phsTerm.law : Prop :=
 the static mode only): the node one of the names' voters, the cluster untraced, and in the dynamic
 mode the node's configuration simple over the names' voters. -/
 abbrev rawNode_scope.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗
     ⌜(md.nonVoters = false → id ∈ γ.reCfg) ∧ γ.reTrace = none ∧
@@ -188,15 +171,13 @@ abbrev rawNode_scope.law : Prop :=
 
 /-- The log's records (`ownLogGhost`'s `Hrecs`): each entry created by its term's leader. -/
 abbrev rawNode_logRecs.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗ logRecs γ base0 r.p.log ∗ rawNode γ md rn id rs r qs ip
 
 /-- A leader's witness (`leaderWit`) and its campaign log, a prefix of its log (`leadLogOwn`). -/
 abbrev rawNode_leader.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗
     □ (⌜r.p.role = .leader⌝ -∗
@@ -216,16 +197,14 @@ abbrev rawNode_vote.law : Prop :=
 
 /-- The tally's grants, each a vote for the node at its term (`Htally`). -/
 abbrev rawNode_tally.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗
     ([∗map] v ↦ _u ∈ toMap (granted r.p.votes), isVote γ v r.p.term id) ∗ rawNode γ md rn id rs r qs ip
 
 /-- The commit index's witness as known in the node's term (`ownLogGhost`'s `Hcommit`). -/
 abbrev rawNode_commit.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗
     commitIn γ r.p.log r.p.commit r.p.term ∗ rawNode γ md rn id rs r qs ip
@@ -234,40 +213,35 @@ abbrev rawNode_commit.law : Prop :=
 (`commitIn`'s quorum `cq` is within the committed log, `committedJust`, and agrees with the log by
 the records), so under an update at raft's namespace. -/
 abbrev rawNode_committed.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip ={↑(raftN γ)}=∗
     isCommitted γ (r.p.log.take (uint.nat r.p.commit)) ∗ rawNode γ md rn id rs r qs ip
 
 /-- The cluster's commit invariant (what `commitIn_camp` opens). -/
 abbrev rawNode_commitInv.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗ raftCommitInv γ ∗ rawNode γ md rn id rs r qs ip
 
 /-- (review S6) Every entry of the log is a filler or a proposal a client deposited (`entData`:
 its key `deposited`, its bytes decoding as its type says). -/
 abbrev rawNode_entries.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗
     ([∗list] e ∈ r.p.log, entData γ e) ∗ rawNode γ md rn id rs r qs ip
 
 /-- The term within the ceiling (`ownRawNode_term_tc`). -/
 abbrev rawNode_term_tc.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat),
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗
     ⌜uint.Z r.p.term ≤ uint.Z rs.tc⌝ ∗ rawNode γ md rn id rs r qs ip
 
 /-- The ceiling raised (`ownRawNode_raise_tc`): a ghost step, the protocol state unchanged. -/
 abbrev rawNode_raise_tc.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat) (tc : w64),
   uint.Z rs.tc ≤ uint.Z tc →
   ⊢ rawNode (GF := GF) γ md rn id rs r qs ip -∗ rawNode γ md rn id { rs with tc := tc } r qs ip
@@ -277,8 +251,7 @@ the last `Ready` handed out (`rs.unpersisted`; `appendReceipt`, for the node's s
 afterwards nothing is unpersisted. A ghost step: the protocol state, the queue and the in-progress
 boundary unchanged. `a`, the batch's frozen prefix, within the committed log handed out. -/
 abbrev rawNode_appended.law : Prop :=
-  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.forwarding = false →
-    md.async = false →
+  ∀ md : RnMode, md.snapshots = false → md.confChanges = false → md.async = false →
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg) (ip : Nat)
     (a : List EntryM), rs.slent = none →
   (a ≠ [] → ∀ e0, rs.unpersisted.head? = some e0 →

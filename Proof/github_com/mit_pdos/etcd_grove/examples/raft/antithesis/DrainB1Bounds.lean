@@ -73,11 +73,11 @@ theorem rawNode_stateNums_b1 (h_wf : rawNode_wf.law (GF := GF) (hG := hG))
   haveI := h_tlp γ rs.tc
   ihave #Hb := Hb
   ihave #Htl := Htl
-  icases h_wf md hs hcc hfw has _ _ _ _ _ _ _ $$ Hr with ⟨%Hwf, Hr⟩
-  icases h_ns md hs hcc hfw has _ _ _ _ _ _ _ $$ Hr with ⟨%Hns, Hr⟩
-  icases h_lt md hs hcc hfw has _ _ _ _ _ _ _ $$ Hr with ⟨%Hlt, Hr⟩
-  icases h_ttc md hs hcc hfw has _ _ _ _ _ _ _ $$ Hr with ⟨%Httc, Hr⟩
-  icases h_recs md hs hcc hfw has _ _ _ _ _ _ _ $$ Hr with ⟨#Hrecs, Hr⟩
+  icases h_wf md hs hcc has _ _ _ _ _ _ _ $$ Hr with ⟨%Hwf, Hr⟩
+  icases h_ns md hs hcc has _ _ _ _ _ _ _ $$ Hr with ⟨%Hns, Hr⟩
+  icases h_lt md hs hcc has _ _ _ _ _ _ _ $$ Hr with ⟨%Hlt, Hr⟩
+  icases h_ttc md hs hcc has _ _ _ _ _ _ _ $$ Hr with ⟨%Httc, Hr⟩
+  icases h_recs md hs hcc has _ _ _ _ _ _ _ $$ Hr with ⟨#Hrecs, Hr⟩
   imod h_rb γ rs.tc ⊤ (by solve_ndisj) $$ Hb Htl with %Hrb
   obtain ⟨hwf, hcl, -⟩ := Hwf
   unfold antRunFits at hfit

@@ -448,7 +448,7 @@ mode without snapshots, conf changes, forwarding or async writes: a queued pre-v
 pre-candidate's self answer) is stepped as any self-addressed response (`advStep_pure`); the scope's
 pre-candidate facts are kept by the storage acknowledgements (`AckEnd`'s leader and tally). -/
 theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
-    (md : RnMode) (hmd : md.snapshots = false ∧ md.confChanges = false ∧ md.forwarding = false ∧
+    (md : RnMode) (hmd : md.snapshots = false ∧ md.confChanges = false ∧
       md.async = false) :
     RawNode.Advance.form (GF := GF) (hG := hG)
       (fun γ rn id rs ps qs ip => ownRawNodeAt (GF := GF) γ rn id rs ps qs ip (some md))
@@ -512,7 +512,7 @@ theorem RawNode.Advance.absProofIn (wp_raft_Step : raft.Step.spec (GF := GF) (hG
   icases Hpend with ⟨%sts, %Hpa, Hpend⟩
   iclear Hret
   wp_auto
-  rw [Hasync, show scAsync (some md) = false from hmd.2.2.2]
+  rw [Hasync, show scAsync (some md) = false from hmd.2.2]
   wp_auto
   ihave %Hlen0 := BigSepL2.bigSepL2_length $$ Hpend
   have Hlen : steps.length = rs.steps.length := by

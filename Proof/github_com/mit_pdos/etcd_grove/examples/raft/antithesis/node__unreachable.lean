@@ -53,7 +53,7 @@ theorem node.unreachable.wp_proofB2
   obtain ⟨hrv, hI, hP, hN, hk, hm, hparts⟩ := Hpr
   obtain ⟨hs, hcc, hfw, hasR⟩ := rMd_flags_b2s Hmode.2 Hdr has
   try wp_auto
-  wp_apply wp_RU γ.R.md hs hcc hfw hasR γ.raft.raftNames rn (AntSim.nodeId j) rs v.r [] v.r.p.log.length id
+  wp_apply wp_RU γ.R.md hs hcc hasR γ.raft.raftNames rn (AntSim.nodeId j) rs v.r [] v.r.p.log.length id
       hTr $$ [$Hrpkg $Hraw] as Hraw
   ihave #Hsw : □ (∀ m, ⌜((.unreachable id) : AntSim.Input) = .recv m⌝ -∗ sentW (GF := GF) γ.toAntNames m) $$ []
   · imodintro; iintro %m %h; cases h

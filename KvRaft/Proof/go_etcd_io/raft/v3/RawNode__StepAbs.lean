@@ -93,6 +93,13 @@ theorem antStep_xmsg_none {st : MsgSt} (h : st.msg.Type' ∈ antStepTypes) : xms
 
 -- (antithesis parity) `handleEnd_rd_pend`, `recvEnd_rd_pend`: `RawNodeAtScope.lean`'s
 
+/-- (#44, antithesis forwarding) A normal entry is no conf change. -/
+theorem noConfEnt_of_normal {e : EntryM} (h : e.Type' = EntryNormal) : ¬ IsConfEnt e := by
+  have h' : ¬ (W32 0 = W32 1 ∨ W32 0 = W32 2) := by decide
+  unfold IsConfEnt
+  rw [h]
+  exact h'
+
 end pure
 
 section ghost
@@ -561,6 +568,14 @@ local macro "step_tail" : tactic => `(tactic| (
       subst Hps
       exact .inr ⟨(Hlifted md hmd).1, HX md hmd, (Hlifted md hmd).2.1⟩))
 
+set_option hygiene false in
+/-- A premise of `raft.Step` about another message type, at a proposal (`Hty : m.Type' = MsgProp`). -/
+local macro "prop_ne" : tactic => `(tactic| (intro Hc; rw [Hty] at Hc; simp [MsgProp, MsgHup, MsgVote,
+  MsgVoteResp, MsgPreVote, MsgPreVoteResp, MsgApp, MsgHeartbeat, MsgAppResp, MsgHeartbeatResp,
+  MsgCheckQuorum, MsgSnap, MsgBeat, MsgStorageAppendResp, MsgStorageApplyResp, MsgReadIndex,
+  MsgReadIndexResp, MsgForgetLeader, MsgUnreachable, MsgSnapStatus, MsgTimeoutNow,
+  MsgTransferLeader] at Hc))
+
 set_option maxHeartbeats 1000000 in
 /-- **`RawNode.Step`, strengthened** (`RawNode.Step.absSpec`). -/
 theorem RawNode.Step.wp_absProof
@@ -573,15 +588,248 @@ theorem RawNode.Step.wp_absProof
     RawNode.Step.absSpec (GF := GF) (hG := hG) := by
   have wp_raft_StepNs := raft.Step.untracedNs wp_raft_Step
   have wp_raft_Step := raft.Step.untraced wp_raft_Step
-  intro sc hsc0 γ rn id rs ps qs ip ml st Hok Hscp0 Hmtc Htn Hflw HtrG
+  intro sc hsc0 γ rn id rs ps qs ip ml st Hok1 Hscp0 Hmtc Htn Hflw HtrG
   rcases st with ⟨m, ents, sn, ctx, rsp⟩
-  simp only at Hok Hscp0 Hmtc Htn ⊢
+  simp only at Hok1 Hscp0 Hmtc Htn ⊢
+  rcases Hok1 with Hok | ⟨Hpp, Hfw⟩
+  -- (#44, antithesis forwarding) a forwarded proposal (`RawNode.Step.wp_absProp`'s script)
+  case inr =>
+    obtain ⟨Hty, Ht0, Hne, Hlen, Hnorm, Hnors⟩ := Hpp
+    simp only at Hty Ht0 Hne Hlen Hnorm Hnors
+    obtain ⟨md1, hmd1, -⟩ := Hfw
+    have HnS : m.Type' ≠ MsgSnap := by prop_ne
+    have HnRI : m.Type' ≠ MsgReadIndex := by prop_ne
+    have Hty0 : 0 ≤ sint.Z m.Type' := by rw [Hty]; decide
+    have Hps' : (rs.psnap || decide (m.Type' = MsgSnap)) = false → rs.psnap = false :=
+      fun h => (Bool.or_eq_false_iff.1 h).1
+    have hnc : ∀ e ∈ ents, ¬ IsConfEnt e := fun e he => noConfEnt_of_normal (Hnorm e he)
+    rw [if_pos Hty, if_neg HnRI,
+      show stTks (GF := GF) γ ⟨m, ents, sn, ctx, rsp⟩ = iprop([∗list] e ∈ ents, entTk γ e) from by
+        unfold stTks; exact if_pos Hty]
+    wp_start as H
+    iNamed H
+    icases Hm with ⟨%cm, Hm, %Hcm⟩
+    obtain ⟨Hcmod, Hccs, Hcsz⟩ := Hcm
+    icases msgPtsCC_read (GF := GF) ml (needsCap m) cm Hccs $$ Hm with ⟨Hm, Hmb⟩
+    rw [Hcmod]
+    iNamed Hrn
+    ihave #HI := isInitialized_access $$ Hpkg
+    iNamed HI
+    icases rnScopeAt_pureOpt sc rs s $$ Hsc with ⟨%Hscope, Hsc⟩
+    icases ownRaftPhysC_precand cf rnv.raft' id s $$ Hphys with ⟨%Hpre0, Hphys⟩
+    icases ownRaftPhysC_ipFacts cf rnv.raft' id s $$ Hphys with ⟨%Hipf, Hphys⟩
+    icases ownRaftPhysC_trkDoms cf rnv.raft' id s $$ Hphys with ⟨%Hdom, Hphys⟩
+    icases ownRaftPhysC_ackScope cf rnv.raft' id s $$ Hphys with ⟨%Hal0, Hphys⟩
+    icases ownRaftPhysC_cq cf rnv.raft' id s $$ Hphys with ⟨#Hcq0, Hphys⟩
+    icases ownRaftPhysC_sdr cf rnv.raft' id s $$ Hphys with ⟨#Hsd0, Hphys⟩
+    icases ownStepGhost_followerVotes γ _ cf id s $$ Hghost with ⟨%Hfv, Hghost⟩
+    icases ownStepGhost_cfgScope γ rs fp _ cf id s $$ Hghost with ⟨%Hcfm, Hghost⟩
+    have HCf : ∀ md, sc = some md → CfgScope γ cf ∧ cf.learners = ∅ ∧ rs.cfg.cfg = cf :=
+      fun md h => cfgScope_ofMd (hsc0 md h).2.1 (Hscope md h).1 (Hscope md h).2.1 Hcfm
+    have Hlift : ∀ md, sc = some md → LiftScopeK rs.k cf id s ∧ AckScope cf := fun md h => by
+      obtain ⟨Hs, Hc, Hk, -⟩ := Hscope md h
+      obtain ⟨HC, -, -⟩ := HCf md h
+      exact ⟨liftScopeK_of (hsc0 md h).2.1 Hs Hc Hk HC Hpre0 Hfv Hdom.1 Hdom.2, Hal0 HC.2.1⟩
+    have Hp0 : ∀ md, sc = some md → uint.Z s.logst.prev.index' = 0 := fun md h => by
+      rw [((Hscope md h).1.2.2.2.2.1 (hsc0 md h).1).2.1]; rfl
+    wp_auto_lc 1
+    -- `IsLocalMsg(m.Type) && !IsLocalMsgTarget(m.From)`: a proposal is not local
+    wp_apply wp_GetType.1 ml _ _ _ _ $$ [$Hm] as Hm
+    wp_apply wp_IsLocalMsg _ Hty0 as %b1 %Hb1
+    wp_if_destruct
+    all_goals try (exfalso; rw [Hty] at Hb1; revert Hb1; decide)
+    -- `IsResponseMsg(m.Type) && !IsLocalMsgTarget(m.From) && trk.Progress[m.From] == nil`
+    wp_apply wp_GetType.1 ml _ _ _ _ $$ [$Hm] as Hm
+    wp_apply wp_IsResponseMsg _ Hty0 as %b2 _
+    wp_if_destruct
+    all_goals try (wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
+                   wp_apply wp_IsLocalMsgTarget m.From'; wp_if_destruct)
+    all_goals try (
+      icases ownRaftPhysC_tracker_same cf rnv.raft' id s $$ Hphys with ⟨%tv, Htrkf, Htrk, Hback⟩
+      icases ownTrackerC_progress_map cf tv _ $$ Htrk with ⟨#Hprs, %Hdom', Htrk⟩
+      try wp_auto
+      wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
+      wp_apply wp_map_lookup1 go.uint64 (go.GoType.PointerType tracker.Progress.ty) _ _ m.From' _
+        $$ Hprs with -
+      ihave Hphys := Hback $$ %tv Htrkf Htrk
+      wp_if_destruct)
+    all_goals try early_return errStepPeer
+    -- `rn.raft.Step(m)`, in the scope at the no-snapshot flag
+    all_goals (
+      try wp_auto
+      icases ownRaftPhysC_preFacts cf rnv.raft' id s (Hpvoff.guard rs.capplied rs.cfg (ds := ds)) $$ Hphys with ⟨%Hpf, Hphys⟩
+      icases ownRaftPhysC_sn cf rnv.raft' id s $$ Hphys with ⟨%Hns0, Hphys⟩
+      icases ownStepGhost_certLink γ _ cf id s $$ Hghost with ⟨#Hlink, Hghost⟩
+      iunfold certLink at Hlink
+      icases Hlink with ⟨-, -, %Hszl, -⟩
+      icases rnScopeAt_capOpt hmd1 (hsc0 md1 hmd1).1 rs s $$ Hsc with ⟨#Hcap, Hsc⟩
+      wp_apply wp_raft_StepNs cf _ γ _ id s ml m ents ctx sn rsp
+        (by unfold StepMsg stepMsgTypes; rw [Hty]; simp)
+        (by prop_ne) (by prop_ne)
+        (by prop_ne) (by prop_ne)
+        (by prop_ne) (by prop_ne)
+        (by prop_ne) (by prop_ne)
+        (by prop_ne) (by prop_ne)
+        (by prop_ne)
+        (fun _ => Ht0) (by prop_ne) (by prop_ne) (by prop_ne) (by prop_ne)
+        (RestMsgOk.of_ne ⟨by prop_ne, by prop_ne, by prop_ne, by prop_ne, by prop_ne⟩) Hwf
+        (GMode.Pre.of_facts Hpf (by prop_ne) (by prop_ne)) (fun h => absurd h (by prop_ne))
+        (by tr_none) (Hlift md1 hmd1).2 $$ [$Hphys $Hghost $Hlc1 Hm Hmb Htks Hcred]
+      · simp only [named, if_pos Hty, if_neg HnRI]
+        isplitr
+        · iexact Hxfer
+        isplitl [Hm Hmb Htks]
+        · isplitl [Hm Hmb]
+          · ihave Hm := Hmb $$ Hm
+            unfold msgInC
+            iexists cm
+            iframe Hm
+            ipureintro
+            refine ⟨Hcmod, Hccs, fun hs ht => ?_⟩
+            have hs' : s.gh.sn.sz = true := by simp only [Bool.and_eq_true] at hs; exact hs.1
+            rw [Hszl] at hs'
+            obtain ⟨b, hb⟩ := Option.isSome_iff_exists.1 hs'
+            exact Hcsz b hb ht
+          isplitl [Htks]
+          · isplitr
+            · iexists (ents.map fun _ => none)
+              iapply ccEntsOk_normal ents Hnorm
+            iexact Htks
+          isplitr
+          · ipureintro; intro _; exact ⟨Hne, Hlen⟩
+          isplitr
+          · ipureintro; intro _; exact Hnors
+          isplitr
+          · ipureintro; prop_ne
+          imodintro
+          iintro %ty %Hty' %Hne'
+          iapply Hmsg $$ %ty %Hty' %Hne'
+        isplitl [Hcred]
+        · iexact Hcred
+        isplitr
+        · imodintro
+          iintro %h
+          exact absurd h HnS
+        isplitr
+        · iexact Hcap
+        isplitr
+        · ipureintro; exact Hp0 md1 hmd1
+        · ipureintro; exact ((Hscope md1 hmd1).1.2.2.2.2.1 (hsc0 md1 hmd1).1).2.2.2
+      iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Href, %Hc', %Hloc, %_, %_, %Htm, %_, -, -, -,
+        %Hend, -, %Hns', -⟩
+      have Hx : ∀ md, sc = some md → StepEnd cf id m ents ctx s s' ∧ NoSnapL s'.outbox :=
+        fun _ _ => ⟨Hend, Hns'⟩
+      have Hc := Href.commit_mono
+      have e1 := Href.keep (by prop_ne) (by prop_ne) (fun h => absurd h (by prop_ne)); subst e1
+      have e2 := Hc' (by prop_ne); subst c'
+      wp_auto
+      obtain ⟨Hfr, Hap, -⟩ := Hloc.1 (fun h => absurd h (by prop_ne)) (.inl Hty)
+      icases ownRaftPhysC_sn cf rnv.raft' id s' $$ Hphys with ⟨%Hsn1, Hphys⟩
+      icases ownRaftPhysC_inprogress_pos cf rnv.raft' id s' $$ Hphys with ⟨%Hip1, Hphys⟩
+      icases ownRaftPhysC_cq cf rnv.raft' id s' $$ Hphys with ⟨#Hcq1, Hphys⟩
+      icombine Hcq0 Hcq1 gives %Hcqe
+      have Hcq' : s'.cq = s.cq := by first | exact Hcqe.symm | exact Hcqe
+      have Hap' := Hap (fun Hc => absurd Hc (by prop_ne))
+      ihave #Hstr' := ackInv_keep (rs' := rs) γ rfl Hstok (by rw [Hfr.1]; exact Int.le_refl _)
+        Hfr.2.2.2.2.1 Hfr.2.2.2.1 (logStoreRec_stored Hfr.2.2.2.2.2.1) Hfr.2.1 $$ Hstrecs
+      -- the proposal's exact effect, the log only appended to
+      have Hlifted : ∀ md, sc = some md →
+          ProposeEnd cf id (toPState s) (absMsg .propose m ents ctx) (toPState s') ∧
+            LogGrow s.logst s'.logst ∧ BkStep s s' := fun md h =>
+        ⟨proposeEnd_of_stepEnd (Hlift md h).1.fn Hty Ht0 (noSnapSent_of_noSnapL (Hx md h).2) (Hx md h).1,
+          logGrow_of_stepEnd_prop Hty Ht0 (Hx md h).1,
+          bk_of_stepEnd_prop Hty Ht0 hnc (Hx md h).1⟩
+      icases ownRaftPhysC_sdr cf rnv.raft' id s' $$ Hphys with ⟨#Hsd1, Hphys⟩
+      icombine Hsd0 Hsd1 gives %Hsde
+      have Hsdr' : s'.sdr = s.sdr := by first | exact Hsde.symm | exact Hsde
+      icases ownRaftPhysC_trkDoms cf rnv.raft' id s' $$ Hphys with ⟨%Hdom1, Hphys⟩
+      have Hrole' : s'.role = s.role := Hfr.2.2.2.2.2.2.2.2.2.1
+      ihave Hsc := rnScopeAt_keepOpt sc rs rs s s'
+        (fun md h Hs0 => by
+          have hrd : s'.rd.pend = s.rd.pend := by
+            rw [← toPState_rd_pend s', ← toPState_rd_pend s, proposeEnd_rd (Hlifted md h).1]
+          exact RnScope.stepG (hsc0 md h).2.1 Hs0 (Hscope md h).2.1 (HCf md h).1 (HCf md h).2.1
+            (HCf md h).2.2 ⟨rfl, rfl, rfl⟩ Hfr.2.2.2.2.2.2.2.1 Hcq'
+            (fun _ => ⟨hrd, fun h0 => by rw [proposeEnd_rd (Hlifted md h).1]; exact h0⟩)
+            (fun _ => ⟨Hfr.2.2.2.2.1, Hfr.2.2.2.1, (Hx md h).2⟩)
+            (fun _ => by rw [Hfr.2.2.2.2.2.2.2.2.1])
+            (fun hr => by
+              have hr0 : s.role = .preCandidate := Hrole'.symm.trans hr
+              rw [preCand_of_stepEnd_prop Hty Ht0 hr0 (Hx md h).1]
+              exact .inl ⟨hr0, rfl, .inl rfl⟩)
+            (fun h1 h2 => absurd (Hrole'.trans h1) h2) Hdom Hdom1)
+        Hfr.2.2.2.2.2.2.1 (hfl := ⟨Hfr.2.2.2.2.2.2.2.1, Hcq', Hsdr'⟩)
+        (hx := fun md h _ HX0 => XScopeOk.keep HX0
+          ⟨proposeEnd_lead (Hlifted md h).1, by rw [Hfr.2.2.2.2.2.2.2.2.1], Hfr.1⟩
+          (by rw [Hfr.2.2.2.2.2.2.2.2.1])) $$ Hsc
+      ihave Hrntr := rnTrace_none (GF := GF) γ rnv.raft' id cf rs.delivered s'
+        (by rw [LocalFrame.ns Hfr]; exact Hgtr.trans HtrG)
+      have Hrs : ({ rs with term := s'.term, psnap := rs.psnap || decide (m.Type' = MsgSnap) } : RNState) =
+          rs := by
+        rw [Hfr.1, ← Htrm, decide_eq_false HnS, Bool.or_false]
+      iapply HΦ $$ %err %s'.term %(toRState rs fp s') %(uint.nat s'.logst.inprogress - 1)
+      rw [Hrs]
+      simp only [named]
+      isplitl [Hrn Hphys Hghost Hsteps Hsteps_cap Hpend Hledger Hrntr Hsc]
+      ihave #Hhist' := restoredSnapHistory_keep γ id Hfr.2.2.2.2.2.1 $$ Hhist
+      ihave Hledger' := restoreLedger_keep γ id rs.sn (s := s) (s' := s')
+        (by first | exact Href.voteLe.1 | exact Hcv.1.voteLe.1 | exact Hvr.1 | omega)
+        (logStoreRec_ksn Hfr.2.2.2.2.2.1) (by first | exact Href.commit_mono | exact Hcv.commit | exact Hc) (by first | exact Href.snapQueue | exact Hcv.queue | exact Hcv.1.snapQueue) $$ Hledger
+      ihave #Hsloc' := snapLocOk_keep γ id (.inl Hfr.2.2.2.1) $$ Hsloc
+      · iapply ownRawNodeAt_intro γ rn id rs (toRState rs fp s') qs (uint.nat s'.logst.inprogress - 1) sc
+          s' cf fp rnv sv hprev steps Hwf' Hin Hasync
+          (by rw [Hap']; exact Hdlen) (by rw [Hfr.2.2.1]; exact Hunp)
+          (by rw [Hfr.2.2.2.1]; exact Hsnap)
+          (stepsOk_mono s s' _ Hfr.1 ⟨Hfr.2.2.2.2.1, (logStoreRec_stored Hfr.2.2.2.2.2.1)⟩ Hc Hap'
+            (tc_le_of_gh Hfr.2.2.2.2.2.2.2.2.1) Hstok)
+          (by rw [Hfr.1]; exact Htrm) (by rw [Hfr.2.2.2.2.2.2.1]; exact ⟨Hstor.1, by rw [Hsn1.2, Hfr.2.2.2.2.2.2.2.2.1, ← Hns0.2]; exact Hstor.2⟩)
+          (Hpvoff.keep rfl rfl Hfr.2.2.2.2.2.2.2.1 Hfr.2.2.2.2.2.2.2.2.1 Hfr.1 Hfr.2.2.2.2.2.2.2.2.2.1 Hfr.2.2.2.1
+            (PreGuardF.step (Htm (by prop_ne))))
+          (by rw [Hfr.2.2.2.2.2.2.2.2.1]; exact Hrs_out) (by rw [Hfr.2.2.2.2.2.2.2.2.1]; exact Hrs_unst)
+          (Int.le_trans Hrs_clb Hc)
+          (RNFl.keep Hrnfl Hfr.2.2.2.2.2.2.2.2.2.2.1 Hfr.2.2.2.2.2.2.2.2.2.2.2 Hap')
+          (Hloan.keep Hfr.2.2.2.2.2.2.2.2.1 Hfr.2.2.2.1 Hfr.2.2.2.2.2.2.2.2.2.2.1 (logStoreRec_stored Hfr.2.2.2.2.2.1) Hfr.2.2.1 Hap' Hc)
+          (Hsdt.ofRec Hfr.2.2.2.1 Hfr.2.2.2.2.2.1) Hrole
+          (Hphs.keep rfl rfl rfl (HsLe.of_step Href.voteLe Hc) Hfr.2.2.2.1 (.inl Hfr.2.1)) rfl (by omega)
+          (by rw [LocalFrame.ns Hfr]; exact Hgtr) (by rw [LocalFrame.ns Hfr]; exact Hglq)
+          $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc
+        · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hfr.2.2.2.1 Hfr.2.2.2.2.1 (logStoreRec_stored Hfr.2.2.2.2.2.1) $$ Hdur
+      isplitr
+      · ipureintro
+        rw [Hfr.1, ← Htrm]
+        refine ⟨Int.le_refl _, by rw [Htrm, Hpvoff.2.1]; exact Hpvoff.2.2.1, fun _ => ?_⟩
+        split <;> omega
+      ipureintro
+      intro md hmd
+      right
+      refine ⟨fun ty hty Adm => ?_, fun x hx => ?_, ?_⟩
+      · have hty' : ty = .propose := by
+          rw [Hty, show mtypeOf MsgProp = some .propose from rfl] at hty
+          exact (Option.some.inj hty).symm
+        subst hty'
+        rw [← Hps]
+        exact recvEndR_of_prop (by simp [absMsg, absMsgFrom, Msg.mkV])
+          (by simp [absMsg, absMsgFrom, Msg.mkV, Ht0])
+          (by rw [(HCf md hmd).2.2]; exact (Hlifted md hmd).1) (Hlifted md hmd).2.2 Hfr.2.2.2.1
+          Hfr.2.2.2.2.1 ⟨rfl, rfl⟩ (by simpa [absMsg, absMsgFrom, Msg.mkV] using hnc)
+      · unfold xmsgOf at hx
+        rw [if_neg (by prop_ne), if_neg (by prop_ne)] at hx
+        cases hx
+      · have Hg := (Hlifted md hmd).2.1
+        have := ip_of_logGrow Hg (by
+          have := Hipf.1.2; rw [Hp0 md hmd] at this; rw [List.length_append]; push_cast; omega)
+        rw [Hip, Nat.add_sub_cancel] at this
+        rw [← Hps]
+        exact this)
+  -- a message of the network (`NetMsgOk`): no proposal, its entries read-only and no tickets
+  have HnP0 : m.Type' ≠ MsgProp := netStepTypes_ne_prop Hok.1
+  rw [if_neg HnP0]
   have Hscp : ∀ md, sc = some md → m.Type' ∈ netTypesK ∧ m.Type' ∈ stepTypes md ∧
       (md.nonVoters = false → m.From' ∈ γ.reCfg) ∧
       (m.Type' = MsgTransferLeader → (γ.reAcks !! m.From').isSome) := fun md h => by
     obtain ⟨h1, -, h3, h4⟩ := Hscp0 md h
-    obtain ⟨hs, -, hf, -⟩ := hsc0 md h
-    exact ⟨stepTypes_sub hs hf h1, h1, h3, h4⟩
+    obtain ⟨hs, -, -⟩ := hsc0 md h
+    exact ⟨stepTypes_sub hs HnP0 h1, h1, h3, h4⟩
   have Hok0 := Hok
   obtain ⟨Hty, -⟩ := Hok0
   have Hty0 : 0 ≤ sint.Z m.Type' := netStepTypes_nonneg Hty
@@ -589,6 +837,7 @@ theorem RawNode.Step.wp_absProof
     fun h => (Bool.or_eq_false_iff.1 h).1
   wp_start as H
   iNamed H
+  iclear Htks
   icases Hm with ⟨%cm, Hm, %Hcm⟩
   obtain ⟨Hcmod, Hccs, Hcsz⟩ := Hcm
   have hrd := msgPtsCC_readE (GF := GF) ml (needsCap m) cm Hccs DFrac.discard DFrac.discard

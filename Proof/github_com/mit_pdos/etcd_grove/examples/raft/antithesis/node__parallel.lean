@@ -104,7 +104,7 @@ theorem node.parallel.wp_proof
   imod readyExt_b1 h_wf h_recs h_ld h_vote h_cm h_cmd h_inv γ.toAntNames j γ.R.md hs hcc hfw hasR I.rn
     I.rs₁ (rAccepted I.r) I.qs I.ip I.rs.dur hfp hS Hγ.2.2.2.1 Hγ.2.2.2.2.1 $$ [$Hraw $Hdur]
     with ⟨#Hext, Hraw, Hdur⟩
-  icases h_ttc γ.R.md hs hcc hfw hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Httc, Hraw⟩
+  icases h_ttc γ.R.md hs hcc hasR _ _ _ _ _ _ _ $$ Hraw with ⟨%Httc, Hraw⟩
   ihave #Hents' := entsROz_entsRO _ _ _ $$ Hents
   ihave %Heslen := entsPts_len _ _ _ $$ Hents'
   obtain ⟨rdD, hrdD⟩ : ∃ y, y = readyDOf I.r (roleAfter I.rs.role I.ss) I.es I.ce I.ms I.qs I.sts :=
@@ -579,7 +579,7 @@ theorem node.parallel.wp_proof
       ihave Hrcpt := append_postB1 I.rs.storage γs I.es k Hk $$ [$Hbridge' $Hlog]
       ihave Hrcpt : appendReceipt (GF := GF) I.rs₁.storage I.rs₁.unpersisted [] $$ [Hrcpt]
       · iExactEq Hrcpt; rfl
-      imod h_app γ.R.md hs hcc hfw hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₁ (rAccepted I.r) I.qs
+      imod h_app γ.R.md hs hcc hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₁ (rAccepted I.r) I.qs
         I.ip [] rfl (fun hh => absurd rfl hh) $$ Hraw Hrcpt with Hraw
       imodintro
       iframe Hnc
@@ -752,7 +752,7 @@ theorem node.parallel.wp_proof
       ⟨Hnc, Hdur, Hgv, Hfree, Hdf, -⟩
     ihave Hrcpt : appendReceipt (GF := GF) I.rs₁.storage I.rs₁.unpersisted [] $$ []
     · iunfold appendReceipt; ileft; ipureintro; exact hes
-    imod h_app γ.R.md hs hcc hfw hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₁ (rAccepted I.r) I.qs
+    imod h_app γ.R.md hs hcc hasR γ.raft.raftNames I.rn (AntSim.nodeId j) I.rs₁ (rAccepted I.r) I.qs
       I.ip [] rfl (fun hh => absurd rfl hh) $$ Hraw Hrcpt with Hraw
     imodintro
     iframe Hnc
