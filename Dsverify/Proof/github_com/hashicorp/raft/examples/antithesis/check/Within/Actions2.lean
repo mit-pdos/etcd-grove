@@ -1,0 +1,360 @@
+/-
+Lean-first (no Rocq counterpart). #68 H1 P3 (2026-11-29): the binding's writing actions within
+budget (`Send`, `LogStore`, `LogDelete`, `Boot`, `SnapStore`), as `Within/Actions.lean`'s.
+-/
+module
+
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Within.Actions
+
+@[expose] public section
+
+set_option autoImplicit false
+set_option linter.unusedSimpArgs false
+set_option maxRecDepth 8000
+
+namespace Perennial
+namespace EtcdGrove
+namespace HraftCheck
+namespace WOps
+
+variable {b : Nat} {s : State}
+
+/-! ## Facts from requests -/
+
+theorem a2_appendFact_eq {src dst : Str} {r : Req} {f : Fact} (h : appendFact src dst r = .ok f) :
+    f = { type := go!"append", src, dst, term := r.term, prevLogIndex := r.prevLogIndex,
+          prevLogTerm := r.prevLogTerm, entries := r.entries, commit := r.commit } := by
+  unfold appendFact at h
+  obtain ⟨t, ht, h⟩ := bind_ok h
+  obtain ⟨p, hp, h⟩ := bind_ok h
+  obtain ⟨pt, hpt, h⟩ := bind_ok h
+  obtain ⟨es, hes, h⟩ := bind_ok h
+  obtain ⟨c, hc, h⟩ := bind_ok h
+  cases h
+  rw [Req.term__eq ht, Req.prevLogIndex__eq hp, Req.prevLogTerm__eq hpt, Req.entries__eq hes,
+    Req.commit__eq hc]
+
+/-! ## Accessors bound in a `do` block: their field (no variable) -/
+
+theorem a2_bind_ev_e {ev : Event} {β : Type} {f : Str → EvalM β} {P : β → Prop} (h : OkP (f ev.e) P) :
+    OkP ((ev.e_ : EvalM Str) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.e__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_node {ev : Event} {β : Type} {f : Str → EvalM β} {P : β → Prop} (h : OkP (f ev.node) P) :
+    OkP ((ev.node_ : EvalM Str) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.node__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_term {ev : Event} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f ev.term) P) :
+    OkP ((ev.term_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.term__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_voteTerm {ev : Event} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f ev.voteTerm) P) :
+    OkP ((ev.voteTerm_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.voteTerm__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_voteFor {ev : Event} {β : Type} {f : Str → EvalM β} {P : β → Prop} (h : OkP (f ev.voteFor) P) :
+    OkP ((ev.voteFor_ : EvalM Str) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.voteFor__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_lastIndex {ev : Event} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f ev.lastIndex) P) :
+    OkP ((ev.lastIndex_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.lastIndex__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_lastTerm {ev : Event} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f ev.lastTerm) P) :
+    OkP ((ev.lastTerm_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.lastTerm__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_snapIndex {ev : Event} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f ev.snapIndex) P) :
+    OkP ((ev.snapIndex_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.snapIndex__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_snapTerm {ev : Event} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f ev.snapTerm) P) :
+    OkP ((ev.snapTerm_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.snapTerm__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_firstIndex {ev : Event} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f ev.firstIndex) P) :
+    OkP ((ev.firstIndex_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.firstIndex__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_key {ev : Event} {β : Type} {f : Str → EvalM β} {P : β → Prop} (h : OkP (f ev.key) P) :
+    OkP ((ev.key_ : EvalM Str) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.key__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_value {ev : Event} {β : Type} {f : Scalar → EvalM β} {P : β → Prop} (h : OkP (f ev.value) P) :
+    OkP ((ev.value_ : EvalM Scalar) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.value__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_first {ev : Event} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f ev.first) P) :
+    OkP ((ev.first_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.first__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_entries {ev : Event} {β : Type} {f : List Entry → EvalM β} {P : β → Prop} (h : OkP (f ev.entries) P) :
+    OkP ((ev.entries_ : EvalM (List Entry)) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.entries__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_from {ev : Event} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f ev.frm) P) :
+    OkP ((ev.from_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.from__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_to {ev : Event} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f ev.to) P) :
+    OkP ((ev.to_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.to__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_role {ev : Event} {β : Type} {f : Str → EvalM β} {P : β → Prop} (h : OkP (f ev.role) P) :
+    OkP ((ev.role_ : EvalM Str) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.role__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_kind {ev : Event} {β : Type} {f : Str → EvalM β} {P : β → Prop} (h : OkP (f ev.kind) P) :
+    OkP ((ev.kind_ : EvalM Str) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.kind__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_peer {ev : Event} {β : Type} {f : Str → EvalM β} {P : β → Prop} (h : OkP (f ev.peer) P) :
+    OkP ((ev.peer_ : EvalM Str) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.peer__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_src {ev : Event} {β : Type} {f : Str → EvalM β} {P : β → Prop} (h : OkP (f ev.src) P) :
+    OkP ((ev.src_ : EvalM Str) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.src__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_req {ev : Event} {β : Type} {f : Req → EvalM β} {P : β → Prop} (h : OkP (f ev.req) P) :
+    OkP ((ev.req_ : EvalM Req) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.req__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_resp {ev : Event} {β : Type} {f : Resp → EvalM β} {P : β → Prop} (h : OkP (f ev.resp) P) :
+    OkP ((ev.resp_ : EvalM Resp) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.resp__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_commit {ev : Event} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f ev.commit) P) :
+    OkP ((ev.commit_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.commit__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_index {ev : Event} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f ev.index) P) :
+    OkP ((ev.index_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.index__eq hy] at hx; exact h x hx
+
+theorem a2_bind_ev_entry {ev : Event} {β : Type} {f : Entry → EvalM β} {P : β → Prop} (h : OkP (f ev.entry) P) :
+    OkP ((ev.entry_ : EvalM Entry) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Event.entry__eq hy] at hx; exact h x hx
+
+theorem a2_bind_req_term {r : Req} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f r.term) P) :
+    OkP ((r.term_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Req.term__eq hy] at hx; exact h x hx
+
+theorem a2_bind_req_lastLogIndex {r : Req} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f r.lastLogIndex) P) :
+    OkP ((r.lastLogIndex_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Req.lastLogIndex__eq hy] at hx; exact h x hx
+
+theorem a2_bind_req_lastLogTerm {r : Req} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f r.lastLogTerm) P) :
+    OkP ((r.lastLogTerm_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Req.lastLogTerm__eq hy] at hx; exact h x hx
+
+theorem a2_bind_req_prevLogIndex {r : Req} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f r.prevLogIndex) P) :
+    OkP ((r.prevLogIndex_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Req.prevLogIndex__eq hy] at hx; exact h x hx
+
+theorem a2_bind_req_prevLogTerm {r : Req} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f r.prevLogTerm) P) :
+    OkP ((r.prevLogTerm_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Req.prevLogTerm__eq hy] at hx; exact h x hx
+
+theorem a2_bind_req_entries {r : Req} {β : Type} {f : List Entry → EvalM β} {P : β → Prop} (h : OkP (f r.entries) P) :
+    OkP ((r.entries_ : EvalM (List Entry)) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Req.entries__eq hy] at hx; exact h x hx
+
+theorem a2_bind_req_commit {r : Req} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f r.commit) P) :
+    OkP ((r.commit_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Req.commit__eq hy] at hx; exact h x hx
+
+theorem a2_bind_req_index {r : Req} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f r.index) P) :
+    OkP ((r.index_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Req.index__eq hy] at hx; exact h x hx
+
+theorem a2_bind_req_lastTerm {r : Req} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f r.lastTerm) P) :
+    OkP ((r.lastTerm_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Req.lastTerm__eq hy] at hx; exact h x hx
+
+theorem a2_bind_resp_granted {r : Resp} {β : Type} {f : Bool → EvalM β} {P : β → Prop} (h : OkP (f r.granted) P) :
+    OkP ((r.granted_ : EvalM Bool) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Resp.granted__eq hy] at hx; exact h x hx
+
+theorem a2_bind_resp_success {r : Resp} {β : Type} {f : Bool → EvalM β} {P : β → Prop} (h : OkP (f r.success) P) :
+    OkP ((r.success_ : EvalM Bool) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Resp.success__eq hy] at hx; exact h x hx
+
+theorem a2_bind_resp_term {r : Resp} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f r.term) P) :
+    OkP ((r.term_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Resp.term__eq hy] at hx; exact h x hx
+
+theorem a2_bind_int {v : Scalar} {β : Type} {f : Int → EvalM β} {P : β → Prop} (h : OkP (f v.int) P) :
+    OkP ((v.int_ : EvalM Int) >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; rw [Scalar.int__eq hy] at hx; exact h x hx
+
+theorem a2_bind_appendFact {src dst : Str} {r : Req} {β : Type} {f : Fact → EvalM β} {P : β → Prop}
+    (h : ∀ m : Fact, m = ⟨go!"append", src, dst, r.term, 0, 0, r.prevLogIndex, r.prevLogTerm,
+          r.entries, r.commit, 0⟩ → OkP (f m) P) :
+    OkP (appendFact src dst r >>= f) P := fun x hx => by
+  obtain ⟨y, hy, hx⟩ := bind_ok hx; exact h y (a2_appendFact_eq hy) x hx
+
+theorem a2_bind_ite {α β : Type} {c : Prop} [Decidable c] {a d : EvalM α} {f : α → EvalM β}
+    {P : β → Prop} (h : OkP (if c then a >>= f else d >>= f) P) :
+    OkP ((if c then a else d) >>= f) P := by
+  split <;> simp_all only [ite_true, ite_false]
+
+theorem a2_bind_pure {α β : Type} {x : α} {f : α → EvalM β} {P : β → Prop} (h : OkP (f x) P) :
+    OkP ((Pure.pure x : EvalM α) >>= f) P := h
+
+theorem a2_ite {α : Type} {c : Prop} [Decidable c] {a d : EvalM α} {P : α → Prop}
+    (h1 : c → OkP a P) (h2 : ¬c → OkP d P) : OkP (if c then a else d) P := by
+  by_cases hc : c
+  · rw [ite_eq_left hc]; exact h1 hc
+  · rw [ite_eq_right hc]; exact h2 hc
+
+/-- `okp_step`, an accessor's bind taken as its field first. -/
+macro "okp2_step" : tactic => `(tactic| first
+  | (with_reducible apply a2_ite <;> intro _)
+  | (with_reducible apply a2_bind_ite)
+  | (with_reducible apply a2_bind_pure)
+  | (with_reducible apply a2_bind_ev_e)
+  | (with_reducible apply a2_bind_ev_node)
+  | (with_reducible apply a2_bind_ev_term)
+  | (with_reducible apply a2_bind_ev_voteTerm)
+  | (with_reducible apply a2_bind_ev_voteFor)
+  | (with_reducible apply a2_bind_ev_lastIndex)
+  | (with_reducible apply a2_bind_ev_lastTerm)
+  | (with_reducible apply a2_bind_ev_snapIndex)
+  | (with_reducible apply a2_bind_ev_snapTerm)
+  | (with_reducible apply a2_bind_ev_firstIndex)
+  | (with_reducible apply a2_bind_ev_key)
+  | (with_reducible apply a2_bind_ev_value)
+  | (with_reducible apply a2_bind_ev_first)
+  | (with_reducible apply a2_bind_ev_entries)
+  | (with_reducible apply a2_bind_ev_from)
+  | (with_reducible apply a2_bind_ev_to)
+  | (with_reducible apply a2_bind_ev_role)
+  | (with_reducible apply a2_bind_ev_kind)
+  | (with_reducible apply a2_bind_ev_peer)
+  | (with_reducible apply a2_bind_ev_src)
+  | (with_reducible apply a2_bind_ev_req)
+  | (with_reducible apply a2_bind_ev_resp)
+  | (with_reducible apply a2_bind_ev_commit)
+  | (with_reducible apply a2_bind_ev_index)
+  | (with_reducible apply a2_bind_ev_entry)
+  | (with_reducible apply a2_bind_req_term)
+  | (with_reducible apply a2_bind_req_lastLogIndex)
+  | (with_reducible apply a2_bind_req_lastLogTerm)
+  | (with_reducible apply a2_bind_req_prevLogIndex)
+  | (with_reducible apply a2_bind_req_prevLogTerm)
+  | (with_reducible apply a2_bind_req_entries)
+  | (with_reducible apply a2_bind_req_commit)
+  | (with_reducible apply a2_bind_req_index)
+  | (with_reducible apply a2_bind_req_lastTerm)
+  | (with_reducible apply a2_bind_resp_granted)
+  | (with_reducible apply a2_bind_resp_success)
+  | (with_reducible apply a2_bind_resp_term)
+  | (with_reducible apply a2_bind_int)
+  | (with_reducible apply a2_bind_appendFact; intro _ _)
+  | okp_step)
+
+macro "okp2" : tactic => `(tactic| repeat' okp2_step)
+
+/-! ## `FromLed`: the request is a prefix of a leader log -/
+
+theorem a2_fromLed_ok {n : Str} {ev : Event} {r : Req} :
+    OkP (s.fromLed n ev r) (fun x => x = true →
+      ∃ l, s.ledLog.get r.term = .ok l ∧ r.prevLogIndex + r.entries.length ≤ l.length) := by
+  unfold State.fromLed
+  okp2
+  all_goals (try (intro h; cases h; done))
+  all_goals (intro _; refine ⟨_, ‹s.ledLog.get _ = Except.ok _›, ?_⟩)
+  all_goals (simpa using ‹¬ (!decide (_ ≤ _)) = true›)
+
+/-- A request's numbers and entries within budget `B` (the report's, `SnapReq`'s). -/
+def A2ReqIn (B : Nat) (r : Req) : Prop :=
+  numIn B r.term ∧ numIn B r.prevLogIndex ∧ numIn B r.prevLogTerm ∧ logWithin B r.entries ∧
+  numIn B r.commit ∧ numIn B r.index ∧ numIn B r.lastTerm
+
+theorem a2_evReqIn {ev : Event} (he : ev.NumsOk) : A2ReqIn (b + ev.weight) ev.req := by
+  have hq := he.2.2.2.2.2.2.2.2.2.2.2.2.1
+  exact ⟨numOk_in hq.1, numOk_in hq.2.2.2.1, numOk_in hq.2.2.2.2.1,
+    ev_req_entries_in he (by omega), numOk_in hq.2.2.2.2.2.2.1, numOk_in hq.2.2.2.2.2.2.2.1,
+    numOk_in hq.2.2.2.2.2.2.2.2⟩
+
+/-- The append fact of a request that `FromLed` passed. -/
+theorem a2_appendFact_within {B : Nat} {src dst : Str} {r : Req} (hr : A2ReqIn B r)
+    (hl : r.prevLogIndex + r.entries.length ≤ B) :
+    (⟨go!"append", src, dst, r.term, 0, 0, r.prevLogIndex, r.prevLogTerm, r.entries, r.commit, 0⟩ :
+      Fact).Within B :=
+  ⟨⟨hr.1, numIn_zero _, numIn_zero _, hr.2.1, hr.2.2.1, hr.2.2.2.1, hr.2.2.2.2.1, numIn_zero _⟩, hl⟩
+
+theorem a2_sawc_ok {B : Nat} {n j : Str} {r : Req} (hs : s.Within b) (hB : b + 1 ≤ B)
+    (hr : A2ReqIn B r) (hl : r.prevLogIndex + r.entries.length ≤ b) :
+    OkP (s.sendAppendWithCommit n j r) (fun ns => ns.Within B) := by
+  unfold State.sendAppendWithCommit
+  okp2
+  all_goals (rename_i hm; subst hm)
+  all_goals (within_parts (hs.mono (show b ≤ B by omega)))
+  all_goals first
+    | exact msgs_add_len' hs hB _
+    | exact msgs_add_within' hs hB (a2_appendFact_within hr (by omega))
+    | (refine setAt_P (fun y hy => (hs.commitIndex y hy).mono (by omega)) ?_
+       unfold imax; split
+       · exact (ci_in hs _).mono (by omega)
+       · exact hr.2.2.2.2.1)
+
+theorem a2_ledLog_get_in {t : Int} {l : List Entry} (hs : s.Within b) (h : s.ledLog.get t = .ok l) :
+    logWithin b l := by
+  obtain ⟨p, hp, rfl⟩ := TermFn.get_mem h
+  exact (hs.ledLog p hp).2
+
+theorem a2_snapReq_ok {B : Nat} {q : Req} (hs : s.Within b) (hB : b ≤ B) (hq : A2ReqIn B q) :
+    OkP (s.snapReq q) (fun r => A2ReqIn B r ∧ r.prevLogIndex + r.entries.length ≤ b) := by
+  unfold State.snapReq
+  okp2
+  all_goals first
+    | (refine ⟨⟨hq.1, numIn_zero _, numIn_zero _, logWithin_nil _, hq.2.2.2.2.2.1, numIn_zero _,
+        numIn_zero _⟩, ?_⟩; simp)
+    | (have hl := logWithin_subSeq (a2_ledLog_get_in hs ‹s.ledLog.get _ = Except.ok _›) ‹subSeq _ _ _ = Except.ok _›
+       exact ⟨⟨hq.1, numIn_zero _, numIn_zero _, hl.mono hB, hq.2.2.2.2.2.1, numIn_zero _,
+        numIn_zero _⟩, by have := hl.1; simp; omega⟩)
+
+theorem a2_bind_fromLed {n : Str} {ev : Event} {r : Req} {β : Type} {f : Bool → EvalM β}
+    {P : β → Prop}
+    (h : ∀ x, (x = true → ∃ l, s.ledLog.get r.term = .ok l ∧ r.prevLogIndex + r.entries.length ≤ l.length) →
+      OkP (f x) P) :
+    OkP (s.fromLed n ev r >>= f) P :=
+  OkP.bind fun x hx => h x (a2_fromLed_ok x hx)
+
+theorem a2_bind_snapReq {B : Nat} {q : Req} {β : Type} {f : Req → EvalM β} {P : β → Prop}
+    (hs : s.Within b) (hB : b ≤ B) (hq : A2ReqIn B q)
+    (h : ∀ r, A2ReqIn B r ∧ r.prevLogIndex + r.entries.length ≤ b → OkP (f r) P) :
+    OkP (s.snapReq q >>= f) P :=
+  OkP.bind fun x hx => h x (a2_snapReq_ok hs hB hq x hx)
+
+theorem a2_sawc_succ {B : Nat} {n j : Str} {r : Req} {x : State} (hs : s.Within b) (hB : b + 1 ≤ B)
+    (hr : A2ReqIn B r) (hfl : ∃ l, s.ledLog.get r.term = .ok l ∧ r.prevLogIndex + r.entries.length ≤ l.length)
+    (hx : s.sendAppendWithCommit n j r = .ok x) : SuccIn B (some x) := by
+  obtain ⟨l, hl, hle⟩ := hfl
+  have := (a2_ledLog_get_in hs hl).1
+  exact SuccIn.some ((a2_sawc_ok hs hB hr (by omega)).of hx)
+
+theorem send_ok (hs : s.Within b) {ev : Event} (he : ev.NumsOk) (n : Str) :
+    OkP (s.send n ev) (SuccIn (b + ev.weight)) := by
+  have hw : b + 1 ≤ b + ev.weight := by unfold Event.weight; omega
+  unfold State.send
+  okp2
+  all_goals first
+    | (guard_target =ₛ SuccIn (b + ev.weight) none; exact SuccIn.none _)
+    | (guard_target =ₛ SuccIn (b + ev.weight) (some s); exact SuccIn.some (hs.mono (by omega)))
+    | with_reducible exact fun s' h => (sendPreVote_within hs h).mono hw
+    | with_reducible exact fun s' h => (sendTimeoutNow_within hs h).mono hw
+    | (rename_i fl hfl hnfl x hx
+       have hfl' := a2_fromLed_ok fl hfl (by simpa using hnfl)
+       first
+        | exact a2_sawc_succ hs hw (a2_evReqIn he) hfl' hx
+        | (have hr := a2_snapReq_ok (B := b + ev.weight) hs (by omega) (a2_evReqIn he) _
+              ‹s.snapReq _ = Except.ok _›
+           exact a2_sawc_succ hs hw hr.1 hfl' hx))
+
+end WOps
+end HraftCheck
+end EtcdGrove
+end Perennial
