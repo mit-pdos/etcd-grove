@@ -11,6 +11,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashPure
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReplaySeed
 
 @[expose] public section
 
@@ -229,6 +230,31 @@ theorem rnLogLbsK_some (cl : Cluster) (v v0 : WalView) (γb : GName) (pos : Nat)
 theorem rnLogLbsK_none (cl : Cluster) (v : WalView) :
     rnLogLbsK (GF := GF) cl (v, none) = iprop(isCommittedLogLb cl v.l ∗ True) := rfl
 
+/-- (R3-36, 2026-11-29) **A committed log reaching the records' base, from raft's durable log**: records
+`σ` holding raft's durable state `S` have their base at or below their commit, at or below `S`'s; raft's
+durable log through `S`'s commit is committed (`raftState_logViewE`) and agrees with `S` (`replayDurAgrees`).
+What the crash law's image takes (`wal.crashImage`'s committed-log row), in place of the handed log, which
+a revived dangling snapshot record can be above (R3-34). -/
+theorem raftState_commitLog [StorageModel GF] (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
+    (N : Namespace) (Em : CoPset) (hEm : ↑N ⊆ Em) (hS : StorageHolds S σ) :
+    isCluster (GF := GF) cl N ∗ raftState cl id S ⊢ |={Em}=>
+      raftState cl id S ∗ ∃ l : List LogEntry, isCommittedLogLb cl l ∗ ⌜σ.b ≤ l.length ∧ DurAgrees S l⌝ := by
+  iintro ⟨#Hcl, HrS⟩
+  imod raftState_logViewE cl id S N Em hEm $$ [Hcl HrS] with ⟨HrS, %fp, %hf, -, #Hc⟩
+  · iframe Hcl HrS
+  imodintro
+  iframe HrS
+  iexists strip ((fp ++ S.ents).take (uint.nat S.commit))
+  iframe Hc
+  ipureintro
+  have hlen : (strip ((fp ++ S.ents).take (uint.nat S.commit))).length = uint.nat S.commit := by
+    simp only [strip, List.length_map, List.length_take, Nat.min_eq_left hf.2.2]
+  refine ⟨?_, replayDurAgrees S fp _ hf.1 hf.2.1 (List.prefix_refl _)⟩
+  rw [hlen]
+  have h1 := hS.2.2.2.2.2.1
+  have h2 := hS.2.2.2.2.2.2.2.1
+  omega
+
 /-- **The crash** (`rnDurK_crash.law`; see its statement). -/
 theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   intro γn id νk h E Φ hE hE2
@@ -280,18 +306,15 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   | none =>
     dsimp only [durOf]
     imod nodeCrash γn.cl srvClusterN id νk.x E hN $$ Hcl Hcr Hct with Hvac
+    have hS : ImgOk v.S v.l σ'' := hok
+    imod raftState_commitLog γn.cl id v.S σ'' srvClusterN E hN hS $$ [Hcl HrS] with ⟨HrS, %l, #Hl, %Hla⟩
+    · iframe Hcl HrS
     imodintro
     ileft
-    have hS : ImgOk v.S v.l σ'' := hok
-    iexists v.S, σ'', v.l, Hs.take j
-    iframe HΦ Hvac Hcert Hsdur Hdg
-    rw [rnLogLbsK_none]
-    icases Hlb with ⟨Hl, -⟩
-    iframe Hl
-    isplitl [HrS]
-    · iexact HrS
+    iexists v.S, σ'', l, Hs.take j
+    iframe HΦ Hvac Hcert Hsdur Hdg Hl HrS
     ipureintro
-    exact ⟨hS.1, hS.2, Hview.2.2.2.2.1, hrf, hrd⟩
+    exact ⟨hS, Hla.1, Hla.2, hrf, hrd⟩
   | some p =>
     obtain ⟨v0, γb, pos⟩ := p
     dsimp only [durOf]
@@ -311,25 +334,27 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
       · rw [Hst1]; iexact HrS
       imod readyCrashEnter nd γn.cl srvClusterN id st st' ms νk.x q E hN $$ Hcr Hct Harm Hrun Hent HrS
         with ⟨HrS, Hvac⟩
+      ihave HrS : raftState γn.cl id v.S $$ [HrS]
+      · rw [← Hst2]; iexact HrS
+      imod raftState_commitLog γn.cl id v.S σ'' srvClusterN E hN hok $$ [Hcl HrS] with ⟨HrS, %l, #Hl', %Hla⟩
+      · iframe Hcl HrS
       imodintro
       ileft
-      iexists v.S, σ'', v.l, Hs.take j
-      iframe HΦ Hvac Hcert Hsdur Hdg Hl
-      isplitl [HrS]
-      · rw [← Hst2]; iexact HrS
+      iexists v.S, σ'', l, Hs.take j
+      iframe HΦ Hvac Hcert Hsdur Hdg Hl' HrS
       ipureintro
-      exact ⟨hok.1, hok.2, Hview.2.2.2.2.1, hrf, hrd⟩
+      exact ⟨hok, Hla.1, Hla.2, hrf, hrd⟩
     · -- the image holds the state before it: a crash drops it
       rw [if_pos hjp] at hok
       imod nodeCrash γn.cl srvClusterN id νk.x E hN $$ Hcl Hcr Hct with Hvac
+      imod raftState_commitLog γn.cl id v0.S σ'' srvClusterN E hN hok $$ [Hcl HrS] with ⟨HrS, %l, #Hl', %Hla⟩
+      · iframe Hcl HrS
       imodintro
       ileft
-      iexists v0.S, σ'', v0.l, Hs.take j
-      iframe HΦ Hvac Hcert Hsdur Hdg Hl0
-      isplitl [HrS]
-      · iexact HrS
+      iexists v0.S, σ'', l, Hs.take j
+      iframe HΦ Hvac Hcert Hsdur Hdg Hl' HrS
       ipureintro
-      exact ⟨hok.1, hok.2, Hpo v0 γb pos rfl, hrf, hrd⟩
+      exact ⟨hok, Hla.1, Hla.2, hrf, hrd⟩
 
 end defs
 

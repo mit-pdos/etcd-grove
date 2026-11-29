@@ -91,10 +91,13 @@ def durOf (vk : WalViewK) : RaftState :=
   | none => vk.1.S
   | some (v0, _, _) => v0.S
 
-/-- **Records `σ` a restart may start node of durable state `S` from, with the handed log `l`**: they
-hold `S` (`StorageHolds`) and their base is within `l` (`wal.crashImage`'s committed-log row). -/
-def ImgOk (S : RaftState) (l : List LogEntry) (σ : StorContents) : Prop :=
-  StorageHolds S σ ∧ σ.b ≤ l.length
+/-- **Records `σ` a restart may start node of durable state `S` from**: they hold `S` (`StorageHolds`).
+(R3-36, 2026-11-29: until then also "their base within the handed log `l`", false once a restart's dangling
+snapshot record is revived above the handed log (R3-34); the crash law takes the committed log
+`wal.crashImage` needs from raft's durable log, `raftState_commitLog`. The handed log `l` stays an
+argument, for the laws' statements, and constrains nothing.) -/
+def ImgOk (S : RaftState) (_l : List LogEntry) (σ : StorContents) : Prop :=
+  StorageHolds S σ
 
 /-- **What the crash image of prefix `j` holds at the view `vk`**: the view's durable state within its
 handed log; while a batch whose `Save` is record `pos` is pending, the state before it for the

@@ -2134,3 +2134,39 @@ names (`dbImage_kv_congr`); the configuration point by `stop_imageConf`; `A <+: 
 `bootstrapAtR`'s second case. New law `storage.snapHeld_restart` (the take's token opened for `bootstrap`; untrusted).
 The `sorry` is gone; no trusted text changed.
 
+
+## R3-36 (2026-11-29): task 1 started: `ImgOk` without the handed log; the crash law's log from raft's
+
+Brief (coordinator-E): drop the handed-log condition from `ViewOk`/`ImgOk`/the take law, then do R3-33 (a)–(d).
+**Done (green):** `ImgOk S l σ` is now `StorageHolds S σ`. `l` stays as an argument and constrains nothing. The
+crash law's committed log is now raft's durable log through its commit, not the handed log
+(`raftState_commitLog`, `InvWalCrashLaws.lean`: `raftState_logViewE` at the crash's mask, then `replayDurAgrees`;
+`σ.b ≤ σ.commit ≤ S.commit`). `imgOk_ownSnap`, `imgOk_commitOnly`, `histOk_save` and `histOk_restart` are adjusted
+to match. No statement outside the invariant's internals changed. The `sorry` stays.
+
+**Not done: `ViewOk`'s `σ.b ≤ v.l.length` and the take law's.** Dropping them is not local. Only one consumer
+needs a fact in their place: the stop. `StopShutdown` builds `snapRowB2`'s first case from `σ.b ≤ |pre ++ A| ≤ i`.
+That fact reaches it through `rnDurK_take.law` → `rnStopImage` → `rn_esc_take` → `raftNode.stop.spec` →
+`EtcdServer.run` → `stopCleanupImage.spec`. Without it, the stop needs `snapRowB2`'s second case, which needs
+`snapSaved γd σ.b` whenever `σ.b` is above the handed log. The certificates alone do not give that: the history
+does not mark which snapshot records are own snapshots, and an own snapshot's index is known to be below the
+handed log only at the time it was saved.
+
+Proposed fix (internal, not trusted): a persistent row of the body,
+`(⌜σ.b ≤ v.l.length⌝ ∨ snapSavedAt sl σ.b) ∗ □ (∀ m, ⌜v.pend = some m⌝ -∗ snapSavedAt sl m.Index')`.
+Every step keeps it, and no producer changes:
+- a `Save` keeps the base of `recsOf v σ`: either the pending snapshot's base, whose `snapSaved` is a premise of
+  `rnDurK_saveSnap.law`, or `σ`'s base, with `v.l <+: v'.l`;
+- an own snapshot's index lies in a handed log `l ≤ v.l` (`walCommitLb`);
+- the allocation takes `σ.b ≤ |l₀|`, which holds because the restart's `l₀.length = σ.b`;
+- a revived record (R3-33 (b)) gets `snapSaved` from `walDanglingValid`.
+
+The take law, `rnStopImage` and the chain above then carry the disjunction in place of `σ.b ≤ |pre ++ A|`.
+`StopShutdown` splits on it: the first case as now; otherwise `snapRowB2`'s second case (`i < σ.b`,
+`c ≤ i + 1 ≤ σ.b`). `rnStopImage`'s `∃ l'` row then comes from `raftState_commitLog` at the stop (`srvClusterOk`
+gives `isCluster`). With the row in place, `ViewOk` can drop the conjunct, because only two proofs use it:
+- `walSaveStep_ready`, only for `S.base ≤ |delivered|`. This has to be re-derived, from `ReadyRestFacts` or from
+  `DurAgrees`'s premise.
+- `histReads_save`, only for `M ≤ commit'`. `StorageHolds`'s `σ'.b ≤ σ'.commit` gives this.
+
+**Then R3-33 (a)–(d)** as planned (R3-33, "What remains"). (a)'s raft fact `readyRest_durCommitted` is on this line.

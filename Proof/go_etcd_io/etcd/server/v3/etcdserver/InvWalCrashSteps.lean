@@ -222,7 +222,7 @@ theorem rnDurK_save_law_holds : rnDurK_save.law (GF := GF) := by
     have Hrk' := histReads_save Hrk Hview Hpn Hsok Hview' hcl' (by rw [hlast]; exact Hcmono)
     obtain ⟨hrd', hcle'⟩ := histReadsK_read Hrk' Hview'
     have Hho' : HistOkK vk' (Hs ++ [WalOpG.save hs es]) n :=
-      histOk_save Hho hrd' hcle' ⟨Hh', Hview'.2.2.1⟩ Hidx (by rw [hlast]; exact Hcmono)
+      histOk_save Hho hrd' hcle' Hh' Hidx (by rw [hlast]; exact Hcmono)
     imod Hclose $$ [Hv0 Hcm Htn Hr Hraft Hrec] with -
     · inext; ileft; iunfold rnDurBodyK
       ihave #Hhc' := walHistCertsK_snoc γn.cl (γn.snapLoc id) νk.sd Hs n (WalOpG.save hs es)
@@ -716,7 +716,7 @@ theorem rnDurK_alloc_fresh (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64
   have hv : ViewOk walView0 walFresh :=
     ⟨walFresh_holds, rfl, Nat.le_refl _, Nat.zero_le _, fun i e _ he => by simp at he,
       fun m hm => by simp at hm⟩
-  have hok : HistOkK (walView0, none) [] 0 := histOk_fresh ⟨hv.1, Nat.le_refl _⟩
+  have hok : HistOkK (walView0, none) [] 0 := histOk_fresh hv.1
   iintro Hr HrS
   icases walHistH_synced0 h _ _ $$ Hr with ⟨Hr, #Hsy⟩
   ihave #Hc := walSnapCert_fresh (GF := GF) γn.cl
@@ -834,7 +834,7 @@ theorem rnRestartAllocK_law_holds : rnRestartAllocK.law (GF := GF) := by
     iexact Hx
   have hrd : HistReads σ Hs := histReads_of_noDangling hrd0 hcl hnd
   have hok : HistOkK ((⟨S, σ.hs, none, l₀⟩ : WalView), none) Hs Hs.length :=
-    histOk_restart hrd0 hcl hidx ⟨hv.1, hv.2.2.1⟩
+    histOk_restart hrd0 hcl hidx hv.1
   ihave #Hhc := walHistCertsK_alloc γn.cl (γn.snapLoc id) sd Hs σ hrd $$ [Hc Hd Hdg]
   · iframe Hc Hd Hdg
   imod rnDurK_alloc_law_holds γn id x sd h σ Hs Hs.length ⟨S, σ.hs, none, l₀⟩ hv rfl hv.2.2.2.2.1 hok hrd
