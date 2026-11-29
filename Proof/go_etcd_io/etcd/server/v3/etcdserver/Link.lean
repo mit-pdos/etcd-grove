@@ -250,6 +250,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaftFromCluste
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapStorage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedBackend__Close
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__databaseFileMissing
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedRaft__newRaftNode
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedServer__Close
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedStorage__Close
@@ -3519,6 +3520,10 @@ theorem schema.membershipBackend.wp_MustCreateBackendBucketsFresh :
 theorem membership.RaftCluster.wp_SetBackendFresh :
     membership.RaftCluster.SetBackend.specFresh (GF := GF) (hG := hG) :=
   membership.RaftCluster.SetBackend.wp_proofFresh schema.membershipBackend.wp_MustCreateBackendBucketsFresh
+
+theorem bootstrappedCluster.wp_databaseFileMissing :
+    bootstrappedCluster.databaseFileMissing.spec (GF := GF) (hG := hG) :=
+  bootstrappedCluster.databaseFileMissing.wp_proof semver.wp_New semver.Version.wp_LessThan
 
 theorem contention.wp_NewTimeoutDetector :
     contention.NewTimeoutDetector.spec (GF := GF) (hG := hG) :=

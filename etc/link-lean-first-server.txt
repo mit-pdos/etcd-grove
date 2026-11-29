@@ -970,6 +970,7 @@ bootstrapNewWAL: pbutil_MustMarshalMessage+Meta membership_RaftCluster__ID+Frac 
 bootstrapStorage: bootstrapNewWAL
 # (bootstrap restart S1, 2026-11-29) the haveWAL branch's leaves
 newestSnapshotEntry: =go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.wp_proof
+bootstrappedCluster__databaseFileMissing: semver_v3_New v3_Version__LessThan
 zap_Logger__Named: ?
 raftConfig: zap_Logger__Named NewRaftLoggerZap
 membership_RaftCluster__MemberIDs+Mem: ?
