@@ -294,20 +294,21 @@ theorem backend.newBackend.wp_proof
   ipersist batchTx
   ipersist hooks
   -- the backend's invariants
-  imod backend_init P W Pk K cfg.Hooks' «$r0_ptr» t «$v5_ptr» «$v3_ptr» «$v2_ptr» db lg wtx rtx m cm γd
+  imod backend_initG P W Pk K cfg.Hooks' «$r0_ptr» t «$v5_ptr» «$v3_ptr» «$v2_ptr» db lg wtx rtx m cm γd
     cfg.Path'
-    γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
+    γrw D sc dc γsc γdc HP.1 (ReceiptBoundLe.le (2 ^ 60)) .plain (dbHalf γd D)
+    (fun γ hγ => by rw [← hγ]; exact cmt_alloc_plain γ P (W γ) (Pk γ) D) $$ [Hmk Hmu1 Hbmus Hmx Htxf Hpend Hdel Hwb txPostLockInsideApplyHook Hown
       Hhalf Hwtx Hst Hrtoks rtx Hlive rtxWg «$v2» btxBuffer bbufVersion Hm rbuckets Hcm «$v3» cmu
       cbuf cbufVersion Hsco Hdco Hsr1]
     with ⟨%γ, %Hγd, #Hbfile, Hpost, #Hstop, Hdcp, Hrtok, Hopnr, Husedr, #Htag0⟩
   · rw [HP.2.1]
     iframe
     iframe #
+    unfold tagIno BMode.tagOf
+    itrivial
   -- (G1 (β)) a plain backend: `run` at the tag `none`
-  ihave #HstopM := isStopChansAtM_none γ P (W γ) (Pk γ) «$r0_ptr» sc dc γsc γdc $$ [Hstop Htag0]
-  · iframe Hstop Htag0
-  ihave Hdcp := ownDonePending_none γ P (W γ) (Pk γ) dc γdc $$ Hdcp
-  iunfold newPostK at Hpost
+  simp only [BMode.tagOf]
+  iunfold newPostKM at Hpost
   icases Hpost with ⟨#Hb, Hpost⟩
   -- `go b.run()`
   -- (2026-11-06, `notes/begin-tok-plan.md`) the fork's fresh token comes back to the creator; `run`
@@ -325,7 +326,8 @@ theorem backend.newBackend.wp_proof
   isplitr
   · ipureintro; rfl
   isplitl [Hpost]
-  · unfold newPostK
+  · rw [newPostK_eq]
+    unfold newPostKM
     iframe Hb
     iexact Hpost
   iframe Hbfile Htok

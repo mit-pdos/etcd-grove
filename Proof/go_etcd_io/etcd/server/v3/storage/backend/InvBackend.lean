@@ -1750,11 +1750,11 @@ instance cmtNames_persistent (γ : BNames) (gm gc : GName) :
 /-- (G1 (β)) **What the tag says of the database's file**: nothing (plain), or that the crash record's file
 `i0` is the database's inode (`boltIno`), so `Close` hands bbolt's `DB.Close.specC` the record at the inode it
 holds. -/
-def tagIno (γ : BNames) : Option Fs.Ino → IProp GF
+def tagIno (γd : DBNames) : Option Fs.Ino → IProp GF
   | none => iprop(True)
-  | some i0 => onFs iprop(bbolt.boltIno γ.db i0)
+  | some i0 => onFs iprop(bbolt.boltIno γd i0)
 
-instance tagIno_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (tagIno (GF := GF) γ t) := by
+instance tagIno_persistent (γd : DBNames) (t : Option Fs.Ino) : Persistent (tagIno (GF := GF) γd t) := by
   cases t <;> unfold tagIno
   · infer_instance
   · rcases hfs : theFs GF with _ | ⟨S, ok, has, ne⟩
@@ -1767,7 +1767,7 @@ over the file `i0`; read-only under the name `γ.txb` names, beside the name `gk
 tags of one backend agree (`bModeTag_agree`). -/
 def bModeTag (γ : BNames) (t : Option Fs.Ino) : IProp GF :=
   iprop(∃ gm gc gt gk : GName, dghostVar γ.txb DFrac.discard ((gm, gc, gt) : GName × GName × GName) ∗
-    dghostVar gt DFrac.discard ((t, gk) : Option Fs.Ino × GName) ∗ tagIno γ t)
+    dghostVar gt DFrac.discard ((t, gk) : Option Fs.Ino × GName) ∗ tagIno γ.db t)
 
 instance bModeTag_persistent (γ : BNames) (t : Option Fs.Ino) : Persistent (bModeTag (GF := GF) γ t) := by
   unfold bModeTag; infer_instance
