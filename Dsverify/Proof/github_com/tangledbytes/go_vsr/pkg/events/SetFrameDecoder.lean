@@ -2,11 +2,13 @@
 `events.SetFrameDecoder(kitFrameDecoder)` (the lab's `Proof/events/SetFrameDecoder.lean`, D11;
 notes/dsv-vr.md): under the hook's lock (`hookKnownFull`, events' package fact) it stores
 `decodeFrame` if the hook is unset; either way the hook is set for good (`frameDecoderSet`). What
-`vsrwire`'s `init` calls (its generated `Init.lean`).
+`vsrwire`'s `init` calls: its generated `Init.lean` takes the statement as the class
+`examples.vsrwire.SetFrameDecoderHyp` (`vsrwire/Base.lean`), whose instance this is.
 -/
 module
 
 public import Dsverify.Proof.github_com.tangledbytes.go_vsr.pkg.events.Init
+public import Dsverify.Proof.github_com.tangledbytes.go_vsr.examples.vsrwire.Base
 public import Perennial.Spec.sync.Mutex__Lock
 public import Perennial.Spec.sync.Mutex__Unlock
 public import Perennial.Proof.sync.Link
@@ -93,6 +95,11 @@ theorem wp_SetFrameDecoder [examples.vsrwire.Assumptions] :
     iframe Hlb
     iexists mu
     iframe Hmu Hlock
+
+/-- The hypothesis of `vsrwire`'s generated initializers, from the proof. -/
+instance setFrameDecoderHyp_inst [examples.vsrwire.Assumptions] :
+    examples.vsrwire.SetFrameDecoderHyp (GF := GF) :=
+  ⟨wp_SetFrameDecoder⟩
 
 end proof
 

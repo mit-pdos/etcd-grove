@@ -6868,6 +6868,20 @@ def dsv_hyp_fix(path, txt, need):
     return txt
 
 
+def dsv_class_hyps(path, txt, classes):
+    """(#47, 2026-11-29) A kit's `INIT_CLASS_HYPS` (package -> a class, a `Prop` over the section's
+    variables): the `Init.lean` (and `InitLinked.lean`) of the package and of every package whose
+    closure holds it take the class as an instance (a section variable after `package_sem`), so
+    that the initializer's proof names only the statement of a kit function it runs (vr's
+    `SetFrameDecoder`), whose proof (the class's instance) a challenge does not give."""
+    if not classes or not path.endswith(('/Init.lean', '/InitLinked.lean')):
+        return txt
+    add = ''.join(f'\nvariable [{c}]' for c in classes)
+    txt, n = re.subn(r'(?m)^(variable \[package_sem : .*)$', lambda m: m.group(1) + add, txt)
+    assert n, path
+    return txt
+
+
 def dsv_special():
     """The kits' `special(g)` configurations, added to `SPECIAL` (a package configured twice is
     an error)."""
@@ -6960,7 +6974,9 @@ def dsv_kit_raw(k, base):
         gen_pkgs = [p for p in dict.fromkeys(gen_pkgs) if p not in hyp and p not in netax]
         need = {dirof(p): [q for q in hyp if q in closure(p)] for p in pkgs + main_gen if p in inv}
         inst.update(dsv_inst)
-        raw = [(f'{DSV_ROOT}/{path}', txt) for p in gen_pkgs
+        chyp = getattr(k, 'INIT_CLASS_HYPS', {})
+        raw = [(f'{DSV_ROOT}/{path}', dsv_class_hyps(path, txt, [c for q, c in chyp.items() if q in closure(p)]))
+               for p in gen_pkgs
                for path, txt in gen(p, DSV_OWN_CFG[(k.KIT, p)] if (k.KIT, p) in DSV_OWN_CFG
                                     else None if p in own and DSV_CFG.get(p) != k.KIT
                                     else SPECIAL.get(p))]

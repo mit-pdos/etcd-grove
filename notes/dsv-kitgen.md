@@ -359,10 +359,9 @@ version, same checks): a planted `KitProof.lean` fails (1) and (4); a `sorry` ad
   `TopLevelDefs` declares one (vr's; the variant's would be a duplicate declaration).
   `challenge_allow` (64 modules): the statement, `TopLevelDefs`, `Wire.Addrs` (the address lists,
   importing only `Perennial.Golang.Defn`: no address move needed), the package facts (`Base`) and
-  gen-init's `Init`/`PkgTable` of every vr package and command, and **`pkg.events.SetFrameDecoder`**
-  (100 lines, the hook's `wp_SetFrameDecoder`): vsrwire's generated `Init.lean` runs its `init()`
-  through it, so the shipped initializers need it (a decision for the reviewer: it is a proof of a
-  kit function, given as initializer plumbing). The statement's closure: 165 modules, sorry-free but
+  gen-init's `Init`/`PkgTable` of every vr package and command (until 2026-11-29 also
+  `pkg.events.SetFrameDecoder`, the hook's 100-line `wp_SetFrameDecoder`, which vsrwire's generated
+  `Init.lean` ran its `init()` through: superseded, below, "No kit proof in a challenge"). The statement's closure: 165 modules, sorry-free but
   Goose's 140 axiomatized-type instances; `BootTable`/`BootCmdsLinked` omitted (the kit's proofs).
   Export test (VM, this branch with `dsv-export-fixes/2026-11-29` merged in a test copy): the export
   exits 0, leak check ok (6 handle warnings); in the tree goose `--check --project dsv-vr`, gen-init
@@ -394,6 +393,32 @@ version, same checks): a planted `KitProof.lean` fails (1) and (4); a `sorry` ad
   `table='server1'`, `owned=[vsrnet, pkg.replica, pkg.network, 'encoding.json']`,
   `opens` its three lines, `variables` (generic `GF`), `q='encoding.json.codecFresh (GF := GF)'`,
   `q_sep='\n    '`, `post` its two lines, `returns` its sentence, the two docs.
+
+### No kit proof in a challenge (2026-11-29; the user's decision on #47)
+
+A challenge gives the statement, its definitions and the generated plumbing, and **no part of the
+kit's own proofs**. vr's was the one exception (branch `dsv-vr-noproof/2026-11-29`): `vsrwire`'s
+`init()` calls `events.SetFrameDecoder(decodeFrame)`, and its generated `Init.lean` applied the kit's
+proof `wp_SetFrameDecoder`, so `challenge_allow` gave that proof. Now the generated `Init.lean` of
+`vsrwire`, and of every package above it (`vsrnet`, the twelve commands), take that call's spec as a
+class, `examples.vsrwire.SetFrameDecoderHyp` (`examples/vsrwire/Base.lean`, a `Prop` class whose one
+field is `events.SetFrameDecoder.spec`'s triple), as a section variable. The kit's proof is the
+class's instance (`setFrameDecoderHyp_inst`, `pkg/events/SetFrameDecoder.lean`), which `BootLinked`
+imports; a challenger proves the instance. This goes through gen-init, as a kit's
+`INIT_CLASS_HYPS` (package -> class; `etc/gen-init.py`'s `dsv_class_hyps` adds the variable after
+`package_sem` in the `Init.lean`/`InitLinked.lean` of every package whose closure holds the
+package). `challenge_allow` no longer names `pkg.events.SetFrameDecoder`. No statement text,
+axiom or `sorry` changed; the landed theorem's proof only names the instance.
+(The `Init.lean`/`InitLinked.lean` split was not an option: `InitLinked` is linking, so the challenge
+could not give it, and the split would propagate to `vsrnet` and every command, leaving their
+initializers to the challenger.)
+
+The other kits (paxos, craq, epaxos, gryff, swiftpaxos), checked on the same branch: every module
+their `challenge_allow` gives is a statement, `TopLevelDefs`, `Addrs`, a package fact (`Base`), a
+generated `Init`/`PkgTable`, or swiftpaxos's `Exts` (two lemmas about the sha extension's
+instances), and their generated initializers apply only Perennial's and the framework's lemmas
+(`errors.wp_New_errorString`, `wp_GlobalAlloc`, `wp_map_make1`, gryff's `wp_NewProph` and
+`wp_slice_make3`): no kit proof shipped, nothing to change.
 
 ### Builds and axioms
 

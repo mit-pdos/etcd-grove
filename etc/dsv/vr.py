@@ -57,6 +57,13 @@ PROGRAMS = {f'{VR}.examples.vsrnet.cmd.{n}':
 MAIN = ['encoding.json']
 MAIN_GEN = ['encoding.json']
 HYP_INITS = []
+# (#47, 2026-11-29) `vsrwire`'s `init()` calls `events.SetFrameDecoder`: its generated `Init.lean`,
+# and those of the packages above it, take that call's spec as the class `SetFrameDecoderHyp`
+# (`examples/vsrwire/Base.lean`; etc/gen-init.py's `dsv_class_hyps`), not its proof
+# (`pkg/events/SetFrameDecoder.lean`, the class's instance), so that a challenge's initializers
+# need no kit proof
+INIT_CLASS_HYPS = {f'{VR}.examples.vsrwire':
+                   f'_root_.Perennial.{VR}.examples.vsrwire.SetFrameDecoderHyp (GF := GF)'}
 
 
 def special(g):
@@ -81,9 +88,9 @@ initializes its imports.''',
     SPECIAL[f'{DSV_VR}.examples.vsrwire'] = dict(
         doc='''Its fact (`events.frameDecoderSet`, `Base.lean`): the hook set for good. Its
 initializer initializes its imports and runs its `init()`, which sets `events`' frame-decoder hook
-to `decodeFrame` (`events.wp_SetFrameDecoder`).''',
-        imports=[f'Dsverify.Proof.{DSV_VR}.pkg.events.SetFrameDecoder'],
-        after={'init.«0»': [f'wp_apply _root_.Perennial.{DSV_VR}.pkg.events.wp_SetFrameDecoder as #Hset',
+to `decodeFrame`: the class `SetFrameDecoderHyp` (`Base.lean`; `INIT_CLASS_HYPS`), the call's
+spec, whose instance is the kit's proof (`pkg/events/SetFrameDecoder.lean`).''',
+        after={'init.«0»': [f'wp_apply (_root_.Perennial.{DSV_VR}.examples.vsrwire.SetFrameDecoderHyp.wp (GF := GF)) as #Hset',
                             'try wp_auto']},
         finish=FIN_PRE[:6],
     )
@@ -180,10 +187,9 @@ Proved in `Dsverify/Proof/github_com/tangledbytes/go_vsr/examples/vsrnet/TopLeve
                      f'Dsverify.Proof.{VR}.pkg.*.Base', f'Dsverify.Proof.{VR}.pkg.*.Init',
                      f'Dsverify.Proof.{VR}.examples.*.Base', f'Dsverify.Proof.{VR}.examples.*.Init',
                      'Dsverify.Proof.{pkg}.cmd.*.Base', 'Dsverify.Proof.{pkg}.cmd.*.Init',
-                     'Dsverify.Proof.{pkg}.cmd.*.PkgTable',
-                     # vsrwire's generated `Init.lean` runs its `init()` through this proof (the hook's
-                     # `SetFrameDecoder`): package-initializer plumbing, given with the initializers
-                     f'Dsverify.Proof.{VR}.pkg.events.SetFrameDecoder'],
+                     'Dsverify.Proof.{pkg}.cmd.*.PkgTable'],
+    # (no kit proof: vsrwire's generated `Init.lean` takes `SetFrameDecoder`'s spec as the class
+    # `SetFrameDecoderHyp`, `INIT_CLASS_HYPS`; its instance, the proof, is the challenger's to give)
     boot=dict(
         # the table: server1's chain (etc/gen-init.py's cmd/server1/PkgTable.lean)
         table='server1',
