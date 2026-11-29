@@ -208,9 +208,14 @@ theorem Compact.wp_proof
   iunfold casPost at HQ
   icases HQ with ⟨#HSeen, HQ⟩
   ihave #Hcr : revOk γk m.hdr.revision $$ []
-  · unfold revOk; iright
+  · unfold revOk
+    by_cases h0 : m.hdr.revision = W64 0
+    · ileft; ipureintro; exact h0
+    iright
     isplitr
-    · ipureintro; exact hpos
+    · ipureintro
+      have h1 : sint.Z m.hdr.revision ≠ 0 := fun h => h0 (by word)
+      omega
     iunfold kvRevLb at Hrvl; iexact Hrvl
   wp_auto
   cases hs : m.succeeded

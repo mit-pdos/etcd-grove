@@ -4,12 +4,14 @@
 and (with 0) name every revision each operation shows (`AnchorsOk`), for operations whose inputs and
 outputs are boxed `Input`s and `Output`s and meet `HistOpOk` (a precondition string shorter than
 `rvOfMsg`'s pattern, a successful list's items that decode), and at most `2^62` revisions to record
-(`histCost`: `slices.Sort` takes slices no longer than that). The keys' revisions (`byKey`,
-`fastByKey`) are whatever Go computed: `settle` only adds configurations with them.
+(`histCost`: `slices.Sort` takes slices no longer than that). Given every revision it records below
+`2^62` (`RecBelow`), all of `R`'s are (`RevsLBelow`: `byKey` and `fastByKey` included, which are otherwise
+whatever Go computed; ledger 2026-11-28, "`HistoryRevs` / `CheckShared`: `RevsLBelow`").
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.HistRevsDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.SharedModelDefs
 
 @[expose] public section
 
@@ -37,11 +39,13 @@ abbrev HistoryRevs.spec : Prop :=
   List.Forall₂ (fun o p => o.Input' = boxIn p.1 ∧ o.Output' = boxOut p.2) ops xs →
   (∀ p ∈ xs, HistOpOk p.1 p.2) →
   histCost xs ≤ 2 ^ 62 →
+  (∀ p ∈ xs, RecBelow (2 ^ 62) p.1 p.2) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗
       sl ↦*{dq} ops }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.HistoryRevs)) (Val #sl))
   {{ (r : Revs), RET #r; sl ↦*{dq} ops ∗ ∃ R : RevsL, revsOwn r R ∗
-      ⌜(∀ a ∈ R.anchors, a ≠ 0) ∧ k8s_dist.AnchorsOk (0 :: R.anchors.map uint.nat) xs⌝ }}
+      ⌜(∀ a ∈ R.anchors, a ≠ 0) ∧ k8s_dist.AnchorsOk (0 :: R.anchors.map uint.nat) xs ∧
+      RevsLBelow R⌝ }}
 
 end spec
 

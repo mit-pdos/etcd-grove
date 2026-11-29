@@ -62,8 +62,8 @@ theorem store.updateOnce.wp_proof
     (wp_V : klog.V.spec (GF := GF) (hG := hG))
     (wp_Infof : klog.Verbose.Infof.spec (GF := GF) (hG := hG)) :
     store.updateOnce.spec (GF := GF) (hG := hG) := by
-  intro _ Obj _ E _ sp c ci cd span key dest o0 rv0 st s x dsl v p ign pre f o' W Φu
-    hk hkl hpre hok hosz hw
+  intro _ Obj _ E _ sp c ci cd span key dest o0 rv0 st s x dsl v p ign pre f o' W Φu U _
+    hk hkl hU hpre hok hosz hw
   wp_start as ⟨Hlt, #Hst, #Hctx, #Hce, %Hspn, Hos, #Hfrom, %Hign, #Hdsl, Hout, %Hv, HW, #Hau⟩
   ihave Hst' := Hst
   iunfold isStore at Hst'
@@ -115,17 +115,17 @@ theorem store.updateOnce.wp_proof
     (try wp_auto)
     wp_apply _root_.Perennial.time.wp_Now as %t0 -
     (try wp_auto)
-    ihave Hau' := (k8sAusRW_kvAu1 c.K.kvs c (updStep key ign c.S.zero pre f) W Φu
-      (.txn (kubernetes.optPutTxn key val s.rev true)) trivial
+    ihave Hau' := (rwLaws_kvAus c key (updStep key ign c.S.zero pre f) W Φu U hU
+      (.txn (kubernetes.optPutTxn key val s.rev true)) (Or.inr ⟨_, _, rfl⟩)
       (fun σ => (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs
         (kubernetes.optPutTxn key val s.rev true)).1)
       (stepHand c (updStep key ign c.S.zero pre f))
       (fun σ => kvWf c σ → stItem c key s σ)
-      (fun σ hw0 hb hA => ⟨(updStepOk_item c key hk s ign c.S.zero hz pre hpre f o' hok hw val hdv σ hw0 hb hA).1,
+      ⟨(fun σ hw0 hb hA => ⟨(updStepOk_item c key hk s ign c.S.zero hz pre hpre f o' hok hw val hdv σ hw0 hb hA).1,
         fun hf => ⟨(updStepOk_item c key hk s ign c.S.zero hz pre hpre f o' hok hw val hdv σ hw0 hb hA).2 hf,
-          fun hh => by simpa [stepHand] using hh⟩⟩)
-      (fun σ hw => keysIn_optPut _ _ _ _ _ hk σ hw.1)
-      (fun σ _ => kvOne_optPut _ _ _ _ σ)) $$ [HW Hau]
+          fun hh => by simpa [stepHand] using hh⟩⟩),
+      (fun σ hw => keysIn_optPut _ _ _ _ _ hk σ hw.1),
+      (fun σ _ => kvOne_optPut _ _ _ _ σ)⟩) $$ [HW Hau]
     · iframe HW HA Hau
     rw [method_unfold (t := go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
       (m := go!"OptimisticPut")]

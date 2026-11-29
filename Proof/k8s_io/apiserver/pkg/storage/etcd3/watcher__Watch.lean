@@ -55,6 +55,11 @@ theorem watcher.Watch.wp_proof
     watcher.Watch.spec (GF := GF) (hG := hG) := by
   intro _ Obj _ _ wp sp c W γk ci cd kp n opts sie sel emp Q HQok Hhist Hnr Hpfx Hkp Hklen Hsuf Hn
     Hpn Hrt
+  -- the watch's own prefix, under the store's
+  have HQokP : ∀ lb σ, Q lb σ ⊢ ⌜lb ≤ σ.rev ∧ kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP kp σ ∧
+      kvWritesDec c σ ∧ kvRevFits σ.rev⌝ := fun lb σ =>
+    (HQok lb σ).trans (BI.pure_mono fun h =>
+      ⟨h.1, h.2.1, h.2.2.1, kvKeysShortP_mono Hpfx h.2.2.2.1, h.2.2.2.2⟩)
   wp_start as ⟨Hlt, #Hst, #Hsw, #Hwp, #Hsie, #Hsel, #Hwl, #Hrs, #Hctx, #Hmd, #Hce, #Hsig, %Htb, #Hra,
     #Hre⟩
   ihave #Hsw' := Hsw
@@ -192,7 +197,7 @@ theorem watcher.Watch.wp_proof
           (kModeOf sie opts.Predicate'.AllowWatchBookmarks' n).forceInit from rfl]
       wp_apply (wp_run Obj wc sp c W γk γ cd sel emp _
         (kModeOf sie opts.Predicate'.AllowWatchBookmarks' n) Q procd alive ctx' kp _ r0
-        HQok Hhist Hnr Hbm hrpl) $$ [Hir Hsp Hps Hpe Hproc Htok] as Htok
+        HQokP Hhist Hnr Hbm hrpl) $$ [Hir Hsp Hps Hpe Hproc Htok] as Htok
       · iframe #
         iframe
         ipureintro; exact Htb
@@ -348,7 +353,7 @@ theorem watcher.Watch.wp_proof
           (kModeOf sie opts.Predicate'.AllowWatchBookmarks' n).forceInit from rfl]
       wp_apply (wp_run Obj wc sp c W γk γ cd sel emp _
         (kModeOf sie opts.Predicate'.AllowWatchBookmarks' n) Q procd alive ctx' kp _ r0
-        HQok Hhist Hnr Hbm hrpl) $$ [Hir Hsp Hps Hpe Hproc Htok] as Htok
+        HQokP Hhist Hnr Hbm hrpl) $$ [Hir Hsp Hps Hpe Hproc Htok] as Htok
       · iframe #
         iframe
         ipureintro; exact Htb

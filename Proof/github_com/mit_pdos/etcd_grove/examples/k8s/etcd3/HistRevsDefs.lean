@@ -159,6 +159,44 @@ theorem decItemRVsL_encItemsL (os : List Obj) (hl : (encItemsL os).length < 2 ^ 
       refine ⟨{ d with ResourceVersion' := o.ResourceVersion' } :: ds, by simp [hds], ?_⟩
       simp [hmap]
 
+/-- **(K8-42) A list's items whose fields fit decode** (`decItemRVsL_encItemsL`'s premise). -/
+theorem decItemRVsL_encItemsL_isSome (os : List Obj) (hl : (encItemsL os).length < 2 ^ 64)
+    (hf : ∀ o ∈ os, fitsD o) : (decItemRVsL (encItemsL os)).isSome := by
+  induction os with
+  | nil => simp [encItemsL, decItemRVsL]
+  | cons o os ih =>
+    have he : encItemsL (o :: os) = encItemL o ++ encItemsL os := by
+      simp [encItemsL_eq]
+    rw [he] at hl ⊢
+    have hl' : (encItemsL os).length < 2 ^ 64 := by simp at hl; omega
+    obtain ⟨e, he'⟩ : ∃ e, e = encodeWith tagV1 o := ⟨_, rfl⟩
+    have hel : e.length < 2 ^ 64 := by simp [encItemL, ← he', rvBytes_length] at hl; omega
+    have hn : (bytesBE (rvBytes (W64 (e.length : Int)))).toNat = e.length := by
+      rw [bytesBE_rvBytes]; simp only [W64, BitVec.toNat_ofInt]; omega
+    have hne : encItemL o ++ encItemsL os ≠ [] := by simp [encItemL, rvBytes]
+    have hdrop : (encItemL o ++ encItemsL os).drop 16 = e ++ encItemsL os := by
+      simp [encItemL, ← he', rvBytes]
+    have h8 : ((encItemL o ++ encItemsL os).drop 8).take 8 = rvBytes (W64 (e.length : Int)) := by
+      simp [encItemL, ← he', rvBytes]
+    have h0 : (encItemL o ++ encItemsL os).take 8 = rvBytes o.ResourceVersion' := by
+      simp [encItemL, ← he', rvBytes]
+    have hlen16 : ¬ (encItemL o ++ encItemsL os).length < 16 := by
+      simp [encItemL, rvBytes]
+    have hunf : decItemRVsL (encItemL o ++ encItemsL os) =
+        match decodeD e with
+        | none => none
+        | some d => (decItemRVsL (encItemsL os)).map fun rest =>
+            { d with ResourceVersion' := o.ResourceVersion' } :: rest := by
+      rw [decItemRVsL]
+      simp only [hne, hlen16, dite_false, ite_false]
+      simp only [hdrop, h8, h0, hn]
+      simp only [bytesBE_rvBytes, List.length_append, List.take_left', List.drop_left']
+      simp only [Nat.not_lt.mpr (Nat.le_add_right _ _), ite_false]
+      rfl
+    rw [hunf, he', decodeD_encode tagV1 (Or.inl rfl) o (hf o List.mem_cons_self)]
+    simp only [Option.isSome_map]
+    exact ih hl' (fun o' ho' => hf o' (List.mem_cons_of_mem _ ho'))
+
 /-- **What `HistoryRevs` needs of one operation** (see the file header): the precondition's string is
 shorter than `rvOfMsg`'s pattern, and a successful list's items decode, their encoding shorter than
 `2^64`. -/
@@ -168,12 +206,31 @@ def HistOpOk (x : Input) (y : Output) : Prop :=
 
 /-- **How many revisions `HistoryRevs` may record for one operation**: at most seven (`MinRV`,
 `PreRV`, the cached object's, `ErrRV`, `ListRV`, `RV`, the error message's) plus one per decoded
-watch event and one per decoded list item. -/
+watch event of an unfailed watch and one per decoded item of a successful list: only those
+`HistoryRevs` decodes (an error's `Items'` is bound by nothing; K8-40, coordinator decision (4)). -/
 def opCost (x : Input) (y : Output) : Nat :=
-  7 + ((decWEventsL y.WEvents').getD []).length + ((decItemRVsL y.Items').getD []).length
+  7 + (if x.Kind' = W64 5 ∧ y.WFailed' = false then ((decWEventsL y.WEvents').getD []).length else 0) +
+    (if x.Kind' = W64 4 ∧ y.Err' = W64 0 then ((decItemRVsL y.Items').getD []).length else 0)
 
 /-- `opCost` summed over a history: a bound on the sizes of the maps `HistoryRevs` builds. -/
 def histCost (xs : List (Input × Output)) : Nat := (xs.map fun p => opCost p.1 p.2).sum
+
+/-- **Every revision `HistoryRevs` records for one operation is below `B`** (export.go:219-264, the
+conditions under which it records each): the `MinRV` (G15), a precondition's `PreRV`, a used cached
+object's, a watch's decoded events but errors (`e.t ≠ 4`: bookmarks and types below `WError`), and, not
+for a watch, `ErrRV`, `ListRV`, the error message's (`rvOfMsg`), a success's `RV` and a successful list's
+decoded items. `RunStore` gives it from `inOkD`'s `InRevsBelow`, `Gen`'s cached-object bound and
+`storeDoOk`'s `OutRevsBelow` (ledger 2026-11-28, "`HistoryRevs` / `CheckShared`: `RevsLBelow`"). -/
+def RecBelow (B : Nat) (x : Input) (y : Output) : Prop :=
+  ((x.Kind' = W64 5 ∨ y.Err' ≠ W64 6) → ∀ r, parseRVD x.MinRV' = some r → uint.nat r < B) ∧
+  (∀ r, x.HasPreRV' = true → parseRVD x.PreRV' = some r → uint.nat r < B) ∧
+  (x.UseCached' = true → uint.nat x.Cached'.ResourceVersion' < B) ∧
+  (x.Kind' = W64 5 → y.WFailed' = false → ∀ evs, decWEventsL y.WEvents' = some evs → ∀ e ∈ evs,
+    e.t ≠ 4 → uint.nat e.o.ResourceVersion' < B) ∧
+  (x.Kind' ≠ W64 5 → uint.nat y.ErrRV' < B ∧ uint.nat y.ListRV' < B ∧
+    uint.nat (rvOfMsgL y.ErrMsg') < B ∧ (y.Err' = W64 0 → uint.nat y.RV' < B) ∧
+    (x.Kind' = W64 4 → y.Err' = W64 0 → ∀ os, decItemRVsL y.Items' = some os → ∀ o ∈ os,
+      uint.nat o.ResourceVersion' < B))
 
 end pure
 

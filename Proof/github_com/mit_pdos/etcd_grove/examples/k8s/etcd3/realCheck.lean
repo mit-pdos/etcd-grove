@@ -205,7 +205,7 @@ theorem realCheck.wp_proof
     (wp_NewWatchValidator : k8s_correctness.NewWatchValidator.spec (GF := GF) (hG := hG))
     (wp_ValidateWatch : k8s_correctness.WatchValidator.ValidateWatch.spec (GF := GF) (hG := hG)) :
     realCheck.spec (GF := GF) (hG := hG) := by
-  intro s0 g0 sl lops dur hlin hhist hok hrun0 hn hitems
+  intro s0 g0 sl lops dur dq hlin hhist hok hrun0 hn hitems
   have hszI : GMap.size (absR g0.st).items ≤ g0.st.items.length := by
     have := size_ofList_le (g0.st.items.map fun it => (storeKeyL it.key', it.obj'))
     rw [List.length_map] at this
@@ -219,7 +219,7 @@ theorem realCheck.wp_proof
       (ps : List github_com.anishathalye.porcupine.Operation)
       (ws : List github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.WatchOperation),
       "i" ∷ i_ptr ↦ j ∗ "op" ∷ op_ptr ↦ opv ∗ "operations" ∷ operations_ptr ↦ osl ∗
-      "pOps" ∷ pOps_ptr ↦ psl ∗ "watches" ∷ watches_ptr ↦ wsl ∗ "Hsl" ∷ sl ↦* lops ∗
+      "pOps" ∷ pOps_ptr ↦ psl ∗ "watches" ∷ watches_ptr ↦ wsl ∗ "Hsl" ∷ sl ↦*{dq} lops ∗
       "Hos" ∷ osl ↦* os ∗
       "Hosc" ∷ ownSliceCap github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.Operation osl (DFrac.own 1) ∗
       "Hps" ∷ psl ↦* ps ∗

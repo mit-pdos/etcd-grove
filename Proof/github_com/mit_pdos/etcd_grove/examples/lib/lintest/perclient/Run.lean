@@ -1,7 +1,7 @@
 /-
 Lean-first (no Rocq counterpart).
 
-The proof of perclient's `Run`: lintest's `RunLin2` proof (`lintest/RunLin2.lean`) with one group
+The proof of perclient's `Run`: lintest's `RunLin2` proof (`lintest/RunLin2Chk.lean`) with one group
 of clients, each running `ops` operations (`ClientsOk`'s per-client count `fun _ => ops`), and
 without the linearization: the clients, under lintest's invariant (`linInv`), then porcupine's
 check of the concatenated traces (`final_linearizable`, `final_histOk`). Client `id` is given

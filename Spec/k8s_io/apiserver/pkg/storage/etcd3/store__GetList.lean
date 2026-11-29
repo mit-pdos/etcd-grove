@@ -12,7 +12,7 @@ client never learned). Proved (stage 7e-2, `notes/k8s-7e-2-draft.md` §2 with it
 -/
 module
 
-public import Proof.k8s_io.apiserver.pkg.storage.etcd3.ListDefs
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.ListDefsP
 public import Proof.k8s_io.apiserver.pkg.storage.SelDefs
 
 public import Proof.k8s_io.apiserver.pkg.audit.CtxKeys
@@ -44,7 +44,7 @@ abbrev store.GetList.spec : Prop :=
     (rv0 : w64) (cont0 : GoString) (rem0 : Option w64)
     (k : GoString) (n : w64) (sel : Obj → Bool) (emp : Bool)
     (Q : w64 → KVState → IProp GF) (P : KVState → KVState → IProp GF),
-  (∀ R σ, Q R σ ⊢ ⌜kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShort σ⌝) →
+  (∀ R σ, Q R σ ⊢ ⌜kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP (c.pathPrefix ++ k) σ⌝) →
   (∀ R σ σ', Q R σ ∗ P σ σ' ⊢ ⌜kvSameHist σ σ' ∧ σ.rev ≤ σ'.rev⌝) →
   c.K.live →
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗ isStore sp c ∗

@@ -143,10 +143,9 @@ theorem gOk_facts (s0 : w64) (o : github_com.anishathalye.porcupine.Operation) (
 include sem package_sem in
 /-- **The driver's linearization, on recorded operations.** -/
 theorem kM_lin (g0 : HSt) (lops : List github_com.anishathalye.porcupine.Operation) (vs : List GOp)
-    (hvs : GOks g0.st.rv lops vs)
-    (hlin : IsLinearization (linkv.pM (kSpec g0) decOp) (github_com.anishathalye.porcupine.histOf lops)
-      (List.range lops.length)) :
-    IsLinearization (kM g0) (histR lops vs) (List.range lops.length) := by
+    {π : List Nat} (hvs : GOks g0.st.rv lops vs)
+    (hlin : IsLinearization (linkv.pM (kSpec g0) decOp) (github_com.anishathalye.porcupine.histOf lops) π) :
+    IsLinearization (kM g0) (histR lops vs) π := by
   refine isLinearization_map (linkv.pM (kSpec g0) decOp) (kM g0) _ _ _ ?_ ?_ rfl hlin
   · unfold github_com.anishathalye.porcupine.histOf; rw [List.length_map, histR_length lops vs hvs.1]
   · intro k o o' ho ho'
@@ -245,8 +244,7 @@ linearization of them, B4's replay (every operation validating, with `Replay.Val
 acceptance of every watch that ran (with `ValidateWatch`'s input premise). -/
 theorem realCheck_pure (g0 : HSt) (lops : List github_com.anishathalye.porcupine.Operation) (vs : List GOp)
     (hvs : GOks g0.st.rv lops vs)
-    (hlin : IsLinearization (linkv.pM (kSpec g0) decOp) (github_com.anishathalye.porcupine.histOf lops)
-      (List.range lops.length))
+    (hlin : Linearizable (linkv.pM (kSpec g0) decOp) (github_com.anishathalye.porcupine.histOf lops))
     (hrun0 : RunOk g0) (hn : uint.nat g0.st.rv + lops.length < 2 ^ 63) :
     (∃ π2, IsLinearization (realS (absR g0.st)) (fmapH unaryOf (histR lops vs)) π2) ∧
     itemsFitL (absR g0.st) ∧
@@ -258,6 +256,7 @@ theorem realCheck_pure (g0 : HSt) (lops : List github_com.anishathalye.porcupine
         ∀ (k : Nat) (v : GOp), vs[k]? = some v → v.1.Kind' = W64 5 → v.1.Skip' = false →
           wInPre v.1 ∧ validateWatchL R v.1 (realEventsL v.1 v.2.2.2) = true := by
   have hlen := histR_length lops vs hvs.1
+  obtain ⟨π, hlin⟩ := hlin
   have hkM := kM_lin (sem := sem) (package_sem := package_sem) g0 lops vs hvs hlin
   -- every recorded operation's facts
   have hfacts : ∀ o ∈ histR lops vs, ∃ (k : Nat) (op : github_com.anishathalye.porcupine.Operation) (v : GOp),
@@ -297,7 +296,7 @@ theorem realCheck_pure (g0 : HSt) (lops : List github_com.anishathalye.porcupine
   have hfit := itemsFitL_absR g0.st hrun0.1.1 hrun0.1.2.1
   refine ⟨⟨_, realS_isLinearization g0 (histR lops vs) _ RunOk hkM hops (fun h hr => hr.1) hrun0
     hpres hn'⟩, hfit, fun op hop => (hstep op hop).1, fun lin2 h2 => ?_⟩
-  obtain ⟨R, hR, hval, hw⟩ := realReplay_ok g0 (histR lops vs) (List.range lops.length) hkM hops hrun0 hpres hfl hn' lin2 h2
+  obtain ⟨R, hR, hval, hw⟩ := realReplay_ok g0 (histR lops vs) π hkM hops hrun0 hpres hfl hn' lin2 h2
   refine ⟨R, hR, fun op hop => ?_, fun k v hv h5 hsk => ?_⟩
   · have hmem : op ∈ (fmapH unaryOf (histR lops vs)).map Op.val := by
       obtain ⟨u, hu, rfl⟩ := mem_vals _ _ op hop
