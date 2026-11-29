@@ -288,3 +288,35 @@ workload: `storage.InternalError` (value type, unexported inner; transform/decod
 a non-`errors.New` inner, `storage.InvalidError`, `ErrResourceVersionSetOnCreate`, `fmt.Errorf`s, foreign objects
 (`timedWatchEvent` needs `RecordTimestamps`). `EncStoreOut` panics on a typed-nil `*StorageError` (`encErr`) and on a
 typed-nil `*StatusError`/`*metav1.Status` (`compacted`); never returned.
+
+## K10-8 (2026-11-29): T1 applied (RawOK, the self-check and the skip deleted)
+
+Upamanyu's decision via coordinator-E (#50, 19:23Z); ledger "2026-11-29 · T1" (commit d8265afc09) supersedes K10-6's
+`distS` entry.
+
+1. Go (commit 78c8ef7141): `StoreOut.RawOK`, `EncStoreOut`'s re-decode (and `reflect`), `RunStore`'s `rawLost` and
+   its "model only: a raw answer did not cross the wire" skip deleted. The encoder carries typed-nil `*Obj`,
+   `*ObjList`, `*metav1.Status`, `*StorageError`, `*StatusError` exactly (tags `rawNil*`; `compacted` returns false on
+   the typed-nil errors, which `IsResourceExpired` would dereference). Every error it does not carry (the client's own,
+   `storage.InternalError`, a `NewCorruptObjError` with an inner error, anything else) goes as `rawOther`, decoded as
+   `errOtherWire()` (a fresh `errors.New`); an object of another type as `rawOther`, decoded as nil. Each such error is
+   the driver's `EOther` (`errOut`), whose `k8setcd3S.ioOk` raw half is already `plainOut y = otherL` (no claim on
+   `Raw`), and `FailureFree` keeps it from Kubernetes' checker. A `StorageError`'s inner error is carried (as
+   `errors.New` of its message) unless its code is `ErrCodeCorruptObj`: every other constructor sets an
+   `errors.New` inner or none. Tests: `TestRawShapes*` kept (no `RawOK`; constructed verdicts: typed-nil cases now
+   round-trip, CorruptObj with an `errors.New` inner now does not (EOther); each non-carried error checked to decode
+   as `errOtherWire` and to be the driver's EOther, `driverEOther`); `TestStoreCodec` covers the new cases;
+   `TestNonVacuity`'s (K12-NV's) first log column is now the round trip itself. `go vet`, `go test ./` pass (logs
+   `/shared/tmp/k10/k10-8/{tests,pkgtests}.log`).
+2. Lean (commit c80fd9995b): `etc/goose.py --project k8s-dist` (on fk-lean1, Perennial 284d1037f), `etc/gen-init.py`
+   and `etc/gen-specs-pkginit.py` (the package imports `errors` instead of `reflect`). `RunStore.lean`: K10-6's
+   tracker removed; `distS`, `distS_opsIoOk_pure`, `distS_opsIoOk_k8s` back to their K8-48 text; no RawOK split.
+   `RunStore.spec`, `storeDoOk`, every exported or trusted text unchanged. No codec proofs exist yet, so the
+   "other error" ↔ `EOther` tie has no Lean obligation beyond `k8setcd3S.ioOk`'s `otherL` disjunct (for K10 step 3).
+3. Build of record (fk-lean1, `fklean1-check.sh`, at c80fd9995b): the 18 leaves of `etc/importers.py --leaves --git
+   78c8ef7141` (`RunStoreLinked`, `k8s.dist.{InitLinked,PkgTable,TopLevelWitness,MainDeployment,...}`,
+   `k8s.all.TopLevelRobustness`, `k8s.etcd3.Results`, the SpecPlan PkgInit), "Build completed successfully (13284
+   jobs)", no `sorryAx`, log `/shared/tmp/k10/k10-8/build.log`. `etc/goose.py --check --project k8s-dist` up to date;
+   `etc/gen-specs-pkginit.py --check` clean after regeneration; `etc/tier-check.py --check` ok. (`etc/bounds-check.py
+   --check` fails on `examples/etcd/dist/client` spec-thread 2 vs 0, files this branch's K10-8 does not touch.)
+4. Next: K10 step 3 (`storeDoOk`'s post via the store's wire), now without a raw disjunct.
