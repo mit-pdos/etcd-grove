@@ -1562,3 +1562,50 @@ case does not arise (`T` never uses the flag). Each clause checked by the tools 
    item 4 with `T` for `J*`), the premise `¬ walHasMaxIdx I` on `tSim_readOk`/`tSim_readsBack`, discharged in
    `RestartOk.tCandOk_readsBack` as `tRead_of_readAll` does (RestartOk.lean:144-146).
 5. R3-21's list (`MemberSim`, R3-17's files, `gen-link --durable`, leaves build).
+
+## R3-25 (2026-11-29): N1 proved in Lean; the decided premise added; N2 not started
+
+**Lean** (all in `ReadsBack.lean`, above the two theorems; `etc/lean-check.py -a`, kernel included, on fk-lean2:
+0 errors, one `sorry` left, the marked N2 `tSim_readOk`). The plan of "R3-24" as written, with two simplifications:
+- `tT R σ` := `R.hs = σ.hs ∧ tJ …` (`T` on states). Per operation: `tT_save` (any `R` flag, from `tJ_readEnts`),
+  `tT_own`, `tT_hi` (a record above `σ.last`: `R`'s base ends past `σ.last`, and `T` against `σ`'s record); through
+  `TDisc`: `tT_disc` (fold succeeds, `T` at the end, commit ≤ last on every prefix, every record ≤ the end's commit).
+- `tBody σ0 I'` (steps 1-3 for an image `I'` of the round's body): a discipline state `σ'` (commit ≤ last, its commit
+  the image's, `≥ σ0`'s) such that from any `R` with `tT R σ0`, at every `c ≥ σ'.commit`, the kept records have
+  commit ≤ last on every prefix and, **where the fold succeeds**, end with `tT _ σ'`. Cases `tBody_full`,
+  `tBody_torn` (`tDSave_torn`), `tBody_tail` (a record above `σ1.last`, kept or not, then nothing or torn entries
+  above it: `tT_tornHi`, entries `> σ1.last + 1`); `tBody_img` (induction on `TDisc`), `tBody_imgT` (`restartT`).
+  Simplification 1: step 3's "filtered tail" case needs no G2 inside the body: the body only claims `T` where the
+  fold succeeds, and the step handles failure separately.
+- G1 `walFold_b_le_c`, `walFold_b_mono` (from `walFoldChkFrom_b_rec`/`_b_cases`); G2 `filterKeep_congr` (whole list).
+- `tInv A σA` (simplification 2): the failure disjunct is "the fold at `c` fails and `A` has a record in `(c_A, c]`"
+  (no position). Enough for the step: if `I` has no record in `(c_I, c]`, G2 on all of `I` gives `F_c(I) = σI`;
+  otherwise `I`'s failure disjunct is immediate. `tInv_step`, `Reach.inv` (`tInv`, commit ≤ last, `σA.hs = walLastHS A`).
+- **N1 `tSim_commitLe` proved** (`tBody_commitLe`: `tBody_at` gives the prefix through `A` with `tT` against `σA`).
+- Decided premise added: `¬ walHasMaxIdx I` on `tSim_readOk`, `tSim_readsBack`, `tSim_restart`; discharged in
+  `RestartOk.tCandOk_readsBack` as `tRead_of_readAll` does (`tImgs_complete`, `tHistWf_of_mem_tImgs`, `tHistWf_noMax`).
+- `RestartOk.lean` is **not checked**: building it (fk-lean2, `lake build …RestartOk`, flock + 55G cap) fails at
+  `RefLemmas.lean:96` (`List TEnt` vs `List EntryM`), a pre-existing port gap (R3-17's list), unrelated to this change
+  (`RefLemmas` names no `tSim`). The edit is the three lines `tRead_of_readAll` already uses.
+
+### R3-25 handoff
+
+**State.** HEAD = this commit. `ReadsBack.lean`: N1 proved; one marked `sorry`, N2 `tSim_readOk` (now with
+`hmax : ¬ walHasMaxIdx I`). No `TDisc`, `TopLevelDefs`, top-level statement, axiom or trusted change; no new
+`sorry`. `RestartOk.tCandOk_readsBack` discharges `hmax` (unchecked: `RefLemmas` does not build yet). No lean-check
+server left on fk-lean2.
+**What N2 can use now.** `Reach.inv` (for `A`): at `c = c_I`, `tBody_at` gives `R1 = F_{c_I}(A)` with `tT R1 σA` and
+the rest of the fold; `tBody_img`/`tBody_imgT` give, for the body, `tT` against the discipline's `σ'` wherever the
+fold succeeds, and every prefix commit ≤ last. Strong `J` = `tT` (R3-22's `J*` is not needed: `T` never uses the
+flag). N2 = "`walReadAt I k s` succeeds ⇒ `F_{c_I}(I)` succeeds".
+**Next, in order.**
+1. Lemma A (R3-22 item 1): from `k ≤ walOpenPos I s.1` and `¬ walHasMaxIdx I`, `k ≤ walNameBound I s.1 false`, so
+   every record before `k` is `< s.1 ≤ c_I`, the last entry before `k` is `< s.1`, and `F_{c_I}(I.take k).last < s.1`.
+   Look first at `WalReadAllPost.walReadAllOk_walRead`/`walReadAllOk_read0` (they use the same `walOpenPos` facts).
+2. Fact S (item 2) and `H` (item 4) as step lemmas on one operation, `R` (from fresh, at `c_I`) against `G` (from
+   base `s.1` at `k`): entries, kept records `< s.1` at/below or above the commit, the record `= s.1` (Fact S).
+   The risky own-record step of item 4 needs `R` in on-mode with `R.b < m ≤ commit`: rule it out with `tT` (the
+   on-mode starts at a record above the commit; `tT` against the discipline bounds `R.last` below).
+3. N2 from 1-2 along `I.drop k` (`walReadAt`'s fold) with `tSim`'s cases as in `tSim_commitLe`.
+4. R3-21's list: `RefLemmas` (blocks checking `RestartOk`), `MemberSim`, R3-17's files, `gen-link --durable`,
+   the leaves build.

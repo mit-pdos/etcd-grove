@@ -994,7 +994,7 @@ theorem tSim_commitLe {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI 
 /-- **N2 (R3-21): an image at the mark `ReadAll` succeeds on has a read.** Open: where the read's fold
 fails, so does every `walReadAt` (the flagged generalization of the old `readAll_bad`; packet "R3-21"). -/
 theorem tSim_readOk {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
-    {cut : Nat} {s : w64 × w64} {σ' : StorContents} (hok : walReadAllOk I cut s σ') :
+    (hmax : ¬ walHasMaxIdx I) {cut : Nat} {s : w64 × w64} {σ' : StorContents} (hok : walReadAllOk I cut s σ') :
     ∃ σ, walRead I = some σ := by
   sorry -- R3-21: open (N2), see the packet
 
@@ -1009,18 +1009,19 @@ theorem tSim_restartRead {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (
   · exact .restartT hR hA hD hl hI hb hr
 
 /-- **`tReadsBackOk` of every image at the mark.** -/
-theorem tSim_readsBack {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I) :
+theorem tSim_readsBack {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
+    (hmax : ¬ walHasMaxIdx I) :
     ∀ cut s σ', walReadAllOk I cut s σ' → walReadsBack I := by
   intro cut s σ' hok
-  obtain ⟨σ, hr⟩ := tSim_readOk hs hI hok
+  obtain ⟨σ, hr⟩ := tSim_readOk hs hI hmax hok
   exact (tSim_restartRead hs hI hr).1
 
 /-- **A restart from an image `ReadAll` succeeds on** starts the discipline again from the image's read,
 at the image's length. -/
 theorem tSim_restart {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
-    {cut : Nat} {s : w64 × w64} {σ' : StorContents} (hok : walReadAllOk I cut s σ') :
+    (hmax : ¬ walHasMaxIdx I) {cut : Nat} {s : w64 × w64} {σ' : StorContents} (hok : walReadAllOk I cut s σ') :
     ∃ σR, walRead I = some σR ∧ walReadsBack I ∧ tSimAt I I.length σR := by
-  obtain ⟨σ, hr⟩ := tSim_readOk hs hI hok
+  obtain ⟨σ, hr⟩ := tSim_readOk hs hI hmax hok
   obtain ⟨h1, h2⟩ := tSim_restartRead hs hI hr
   exact ⟨σ, hr, h1, h2⟩
 

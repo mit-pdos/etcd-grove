@@ -127,8 +127,12 @@ def tReadsBackOk (I : WalHist) : Prop :=
 /-- **The WAL state a candidate accounts for reads back where `ReadAll` succeeds**: it is an image of
 the candidate's history at its mark, which is disciplined (`tSim`, `ReadsBack.tSim_readsBack`). -/
 theorem tCandOk_readsBack {o : TOracle} {c : TCand} {d : WalDur} (hc : tCandOk o c d) :
-    tReadsBackOk (d.H.map WalOpG.toM) :=
-  tSim_readsBack hc.2.2.2.2.2.2 hc.1
+    tReadsBackOk (d.H.map WalOpG.toM) := by
+  obtain ⟨himg, -, -, -, -, hwf, hs⟩ := hc
+  obtain ⟨img, himgm, hI⟩ := tImgs_complete himg
+  have hmax : ¬ walHasMaxIdx (d.H.map WalOpG.toM) := by
+    rw [hI]; exact tHistWf_noMax (tHistWf_of_mem_tImgs hwf himgm)
+  exact tSim_readsBack hs himg hmax
 
 /-- **The restart's read is an image's** (`tCheckNext_of_read`'s core): the image `img` of the
 candidate's history whose model is the WAL's reads `c` from the purged prefix 0. -/
