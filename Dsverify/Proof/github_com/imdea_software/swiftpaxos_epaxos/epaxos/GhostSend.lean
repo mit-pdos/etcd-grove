@@ -116,7 +116,6 @@ theorem ep_sendUpdB (γ : EpNames) (N : Namespace) (i to : Nat) (m : Msg) (rest 
     isplitr; · ipureintro; exact hS'
     isplitr; · ipureintro; exact InvX_rep_eq hX rfl rfl
     iframe
-    rw [show S'.kv = S.kv from rfl]; iexact Hkv
   imodintro
   iframe Hh
   simp [S']
