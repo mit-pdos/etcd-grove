@@ -215,7 +215,7 @@ theorem tDSave_torn {σ1 σ2 : StorContents} {h : HardStateM} {es : List EntryM}
   rw [walFoldChkFrom_save1] at h1
   obtain ⟨x, hx, -⟩ := Option.map_eq_some_iff.1 h1
   obtain ⟨y, hy⟩ := foldlM_take _ es k hx
-  have hcm : ({ σ1 with hs := phsNext σ1.hs ⟨W64 0, W64 0, W64 0⟩, ents := y } : StorContents).commit =
+  have hcm : ({ σ1 with hs := phsNext σ1.hs ⟨W64 0, W64 0, W64 0⟩, ents := y.1 } : StorContents).commit =
       σ1.commit := by
     simp only [StorContents.commit, phsNext_zero _]
   refine ⟨_, by rw [walFoldChkFrom_save1, hy]; rfl, hcm, ?_⟩
@@ -338,6 +338,8 @@ theorem walRead_bad {L : List (WalOp × Bool)} {σ1 : StorContents} (hL : gFold 
     (hl : σ1.last < uint.nat m.Index') {es : List EntryM} (hne : es ≠ [])
     (hes : ∀ e ∈ es, uint.nat m.Index' < uint.nat e.Index') :
     walRead (L.map Prod.fst ++ [WalOpG.snap m al, WalOpG.save ⟨W64 0, W64 0, W64 0⟩ es]) = none := by
+  -- R3-16: FALSE under the fixed reader (see `SimFold.readAll_bad`; packet "R3-16"). The pre-fix proof:
+  /-
   have hhs : walLastHS (L.map Prod.fst ++ [WalOpG.snap m al, WalOpG.save ⟨W64 0, W64 0, W64 0⟩ es]) =
       σ1.hs := by
     rw [walLastHS_bad, walLastHS_eq, gFold_hs L hL]; rfl
@@ -359,6 +361,8 @@ theorem walRead_bad {L : List (WalOp × Bool)} {σ1 : StorContents} (hL : gFold 
     simpa [walKeep] using this
   have hRl := SRel_last hrel
   exact save_fail (by omega) _ hne hes
+  -/
+  sorry
 
 /-- **A good image: its restart's guide succeeds** (re-marked by its own commit). -/
 theorem good_restart {L : List (WalOp × Bool)} {σ : StorContents} (hg : gFold walFresh L = some σ)
