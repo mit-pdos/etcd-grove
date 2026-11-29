@@ -12,6 +12,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.BuildLemmas
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.NewConsistentIndex
 public import Spec.go_etcd_io.etcd.server.v3.storage.NewBackendHooks
 public import Spec.go_etcd_io.etcd.server.v3.storage.OpenBackend
+public import Proof.go_etcd_io.etcd.server.v3.storage.OpenBackendPlain
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.backend__BatchTx
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafePut
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.batchTxBuffered__UnsafeRange
@@ -242,7 +243,7 @@ theorem bootstrapBackend.wp_proof
     $$ [$Hspkg $Hbpkg $Hschpkg $Hcipkg $Hbh $HisCI0 $Htp $Hinv]
   -- `storage.OpenBackend(cfg, beHooks)`: the fresh file
   ihave Hfile := fileHolds_of_fileFree _ $$ Hfree
-  wp_apply (hOB cfg (storage.hooksIface bh) (bootP (storage.openLimit cfg)) ∅
+  wp_apply (storage.OpenBackend.spec_plain hOB cfg (storage.hooksIface bh) (bootP (storage.openLimit cfg)) ∅
       (fun _ => mvcc.api.mvccW gx)
       (fun γB => batchLockInv (γ0.withPh (futPhys π0 γB))
         (metaTMR cl (futPhys π0 γB) γB (bootP (storage.openLimit cfg))))

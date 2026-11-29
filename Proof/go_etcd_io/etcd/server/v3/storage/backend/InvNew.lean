@@ -188,6 +188,27 @@ def newPostKM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Lo
 theorem newPostK_eq (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
     newPostK (GF := GF) γ P W Pk K b D = newPostKM γ P W Pk K b D none := rfl
 
+/-- (G1 (β), 2026-11-29) **The file a constructor in the mode `md` takes**, at the path `path`:
+- plain: the file at `path` holding `D` (`fileHolds`);
+- crash mode (`crash i0 KB …`): the database syncing (`noFsync = false`, bbolt's `Open.specC` needs it); the
+  claim on the name `path` naming the file `i0` (`nameAtF`); the file itself, held in the caller's own invariant
+  as bbolt's settled durable file of `D`, reached through the caller's atomic update, whose commit gives `Qc`
+  (bbolt's `Open` takes the file at its commit point); and the client's crash payload at `(D, D)`, which goes
+  beside bbolt's crash record in the backend's commit invariant. -/
+def newFileM (path : GoString) (noFsync : Bool) (D : Data) (Qc : IProp GF) :
+    BMode HasLC.hasLC GF → IProp GF
+  | .plain => fileHolds path D
+  | .crash i0 KB _ _ _ => iprop(⌜noFsync = false⌝ ∗ onFs (nameAtF path i0) ∗
+      AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ ⊤ \ ↑(dbNs path), ∅ <{ ⌜True⌝, COMM Qc }> ∗ KB D D)
+
+/-- (G1 (β)) **What a constructor in the mode `md` gives beyond `newPostKM`**: nothing (plain); in crash mode the
+commit invariant holding bbolt's crash record and the payload (`cmtInvK`, for the opener's keep), and the caller's
+`Qc`. -/
+def newOutM (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (Qc : IProp GF) :
+    BMode HasLC.hasLC GF → IProp GF
+  | .plain => iprop(True)
+  | .crash i0 KB _ _ _ => iprop(cmtInvK γ P (W γ) (Pk γ) i0 KB ∗ Qc)
+
 /-- The constructor's post with the payment rights kept is `newPost`. -/
 theorem newPost_of_K (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (b : Loc) (D : Data) :
     newPostK (GF := GF) γ P W Pk bFresh b D ⊢ newPost γ P W Pk b D := by
