@@ -72,21 +72,35 @@ cut, `:1073`, syncs too: the margin). -/
 def walMustSync (H : WalHist) (h : HardStateM) (es : List EntryM) : Prop :=
   es ≠ [] ∨ (¬ hsEmptyP h ∧ (h.Vote' ≠ (walLastHS H).Vote' ∨ h.Term' ≠ (walLastHS H).Term'))
 
-/-- `ReadAll`'s step on an entry `e` against the start index `b` and the entries so far
-(wal.go:498-517): at or below the start, empty; above, at `index - b - 1`, or `none` past the end
-(`ErrSliceOutOfRange`). -/
-def readEnt (b : Nat) (ents : List EntryM) (e : EntryM) : Option (List EntryM) :=
-  if uint.nat e.Index' ≤ b then some []
-  else if uint.nat e.Index' - b - 1 ≤ ents.length then some (ents.take (uint.nat e.Index' - b - 1) ++ [e])
+/-- `ReadAll`'s step on an entry `e` against the start index `b`, with the entries so far and the flag
+`discarded` (wal.go:498-517, with the fork's fix `fff4e9f06`): at or below the start, empty, and
+`discarded` off; above, at `index - b - 1`; past the end, dropped while `discarded`, else `none`
+(`ErrSliceOutOfRange`). [trusted meaning] -/
+def readEnt (b : Nat) (st : List EntryM × Bool) (e : EntryM) : Option (List EntryM × Bool) :=
+  if uint.nat e.Index' ≤ b then some ([], false)
+  else if uint.nat e.Index' - b - 1 ≤ st.1.length then
+    some (st.1.take (uint.nat e.Index' - b - 1) ++ [e], st.2)
+  else if st.2 then some st
   else none
 
-/-- The fold from `σ`, checked (`walSaveSnap` as today's, WalRecs.lean). -/
-def walFoldChkFrom (σ : StorContents) : WalHist → Option StorContents
+/-- **`discarded` after the snapshot record `m`** (`ReadAll`'s `discarded = true` where it clears the
+entries at the start record, `snap.Index > state.Commit`): set where `walSaveSnap` clears the entries;
+kept by a record at the base (`ReadAll`'s other records of the start's index); off where the base moves
+up without clearing (the entries above the new base are the old ones'); kept by a record below the
+base (which changes nothing). [trusted meaning] -/
+def walSnapDisc (σ : StorContents) (d : Bool) (m : SnapshotMetadataM) : Bool :=
+  if uint.nat m.Index' < σ.b then d
+  else decide (σ.commit < uint.nat m.Index') || (decide (uint.nat m.Index' = σ.b) && d)
+
+/-- The fold from `σ` with `discarded` = `d`, checked (`walSaveSnap` as today's, WalRecs.lean).
+[trusted meaning] -/
+def walFoldChkFrom (σ : StorContents) (H : WalHist) (d : Bool := false) : Option StorContents :=
+  match H with
   | [] => some σ
-  | .snap m _ :: H => walFoldChkFrom (walSaveSnap σ m) H
+  | .snap m _ :: H => walFoldChkFrom (walSaveSnap σ m) H (walSnapDisc σ d m)
   | .save h es :: H => do
-      let ents ← es.foldlM (fun ents e => readEnt σ.b ents e) σ.ents
-      walFoldChkFrom { σ with hs := phsNext σ.hs h, ents := ents } H
+      let st ← es.foldlM (readEnt σ.b) (σ.ents, d)
+      walFoldChkFrom { σ with hs := phsNext σ.hs h, ents := st.1 } H st.2
 
 /-- Whether a restart keeps the operation: a snapshot record only at or below the commit `c`. -/
 def walKeep (c : Nat) : WalOp → Bool
