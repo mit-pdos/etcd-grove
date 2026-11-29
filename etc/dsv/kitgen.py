@@ -234,8 +234,9 @@ def spec_file(kit, kg):
     st, pkg = kg['statement'], kg['lean_pkg']
     ms = machines(kg)
     o = [lean_header(kit), doc(st['doc']), 'module\n\n']
-    o.append(f'public import Dsverify.Proof.{pkg}.TopLevelDefs\n')
-    o.append('public import Dsverify.Proof.Bounds\n')  # remoteStepBound (fix 5a)
+    imps = [f'public import Dsverify.Proof.{pkg}.TopLevelDefs\n',
+            'public import Dsverify.Proof.Bounds\n']  # remoteStepBound (fix 5a)
+    o.extend(reversed(imps) if st.get('bounds_first') else imps)  # (vr's landed order)
     o.append(lines(st.get('imports')))
     o.append('\n@[expose] public section\n\nnoncomputable section\n\n'
              'set_option linter.iris.style.nameCheck false\n\nnamespace Perennial\n\n'
@@ -251,7 +252,8 @@ def spec_file(kit, kg):
     for m in ms:
         o.append(f'    [{m.n}_sem : cmd.{m.n}.Assumptions]\n')
     ps = premises(st)
-    if ps:
+    # `forall_binders`: the `σ g threads` binders after a `∀`, as with premises, even with none (vr's)
+    if ps or st.get('forall_binders'):
         o.append('    [go.BasicIntoValInj],\n')
         o.extend(t for _, t, _ in ps)
         o.append('    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
@@ -785,7 +787,11 @@ def kitlibs_spec_file(kit, kg):
     """The challenge's statement: the landed statement (`spec_file`, from KITGEN) with its premises
     replaced by the one `KitLibs` premise, `kitLibs.premise` beside it: etc/kitlibs-check.py
     --variant's text, kitgen's header as its first line."""
-    text, _, _ = _kitlibs_check().variant_text(spec_file(kit, kg), f'etc/dsv/{kit}.py', kitlibs_module(kg))
+    # (a kit whose TopLevelDefs already declares `heapAt`, vr's, gets none in the variant)
+    defs = os.path.join(ROOT, 'Dsverify', 'Proof', pkg_path(kg), 'TopLevelDefs.lean')
+    has = os.path.exists(defs) and re.search(r'(?m)^abbrev heapAt ', open(defs).read())
+    text, _, _ = _kitlibs_check().variant_text(spec_file(kit, kg), f'etc/dsv/{kit}.py', kitlibs_module(kg),
+                                               heap_at=not has)
     return lean_header(kit).rstrip('\n') + ' (the challenge\'s KitLibs variant of the statement)\n' + \
         text.split('\n', 1)[1]
 
@@ -1099,7 +1105,8 @@ def challenge_plan(kit, kg):
     gen_all = set()
     for k, m in kits.items():
         gen_all |= {g for g in gen_outputs(m) if g in imports}
-    missing = sorted(g for g in gen_outputs(kits[kit]) if g in imports and g not in allow)
+    # (a generated file outside the kit's trees, vr's `log.slog` model's, is shared Lean, kept as such)
+    missing = sorted(g for g in gen_outputs(kits[kit]) if g in imports and in_roots(g, roots) and g not in allow)
     if missing:
         sys.exit('kitgen: gen-init\'s generated files of the kit are not on challenge_allow:\n  ' + '\n  '.join(missing))
     # other kits' trees: what this kit's landed proof uses of them, and every kit's generated

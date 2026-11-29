@@ -131,10 +131,11 @@ KEEP_IMPORTS = ('TopLevelDefs', 'Net.Statement.DistDeploy', 'Robustness.Statemen
                 'examples.lib.remote.counter.Shared')
 
 
-def variant_text(t, src, kitlibs_module):
+def variant_text(t, src, kitlibs_module, heap_at=True):
     """The KitLibs variant of statement file text `t` (written from `src`): its premises replaced by
     the one `KitLibs` premise, `kitLibs.premise` beside it. kitgen's export writes it (its first
-    line kitgen's header instead of this one)."""
+    line kitgen's header instead of this one). `heap_at=False`: no `heapAt` (the statement's
+    definitions declare it)."""
     pkg = re.search(r'^namespace (\S+)\n\n(?:open|attribute|/--|abbrev|def)', t, re.M)
     pkg = re.findall(r'^namespace (\S+)$', t, re.M)
     pkg = [p for p in pkg if p != 'Perennial'][0]
@@ -179,7 +180,8 @@ def variant_text(t, src, kitlibs_module):
     o.append(f'namespace {pkg}\n\n')
     o.append('open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)\n\n')
     o.append('attribute [local instance] netExts netExtsSemantics netExtsInterp netExts_hasNet\n\n')
-    o.append(HEAP_AT + '\n')
+    if heap_at:
+        o.append(HEAP_AT + '\n')
     o.append('/-- The libraries\' premise: `KitLibs` at every machine\'s heap (the non-vacuity instance\'s type). -/\n')
     o.append('def kitLibs.premise : Prop :=\n')
     o += [b + '\n' for b in binders[:-1]]
