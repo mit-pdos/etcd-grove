@@ -32,12 +32,13 @@ by more than a substitution (paxos's servers 1..3 are acceptors, 4..5 learners).
 | key | meaning |
 |---|---|
 | `name`, `title` | the kit's name and the name its prose uses (`paxos`, `EPaxos`) |
+| `header` | `False`: the generated Lean files carry no header line (a retrofit keeping its landed files byte-identical: gryff's) |
 | `go_module_dir`, `go_pkg_dir`, `go_import`, `go_pkg` | the kit's Go module (`examples/dsverify/paxos`), its kit package directory in it, import path and package name |
 | `lean_pkg` | the kit package's Lean namespace (`github_com.xiang90.paxos.examples.paxosnet`) |
 | `roles` | the machines, in `system` order: per role its command name (`orch`, `client{id}`), ids, Go call (`Client({id})`), Go doc, and the Lean templates below |
 | `go_consts` | optional `kit_gen.go`: constants (name, type, value, doc) and address functions (`ClientAddrs()`: a scheme host + base port + count, or a list). Not used by the landed kits (their addresses are in `kit.go`, translated; moving them would change the translation) |
 | `codecs` | the codec generators to call: `('rpc'|'json'|'pb', toml, outdir, pkg, extra flags)`; `models/net/rpc/rpcgen.py`, `models/json/jsongen.py`, `models/protobuf/pbgen.py`, never re-implemented |
-| `statement` | the top-level statement: theorem name, doc, extra imports and opens, the premises (a class name gives `(∀ G L, letI := heapAt G L; <class> remoteGF) →`; a raw string is copied), the addresses (`DistDeploy`'s list), the step bound (`2 ^ 63`), and where `heapAt` is defined |
+| `statement` | the top-level statement: theorem name, doc, extra imports and opens, the premises (a class name gives `(∀ G L, letI := heapAt G L; <class> remoteGF) →`; a raw string is copied), the addresses (`DistDeploy`'s list), the step bound (`2 ^ 63`), and where `heapAt` is defined; for the landed variants: `bounds_first` (`Bounds` imported before `TopLevelDefs`), `binders` (instance binders after `[go.BasicIntoValInj]`), `forall` (the `∀ (σ ...)` form with no premise), `threads` (a fixed thread bound, `rpcThreadBound`, in place of the bound `threads`) |
 | `defs` | `TopLevelDefs.lean`: doc, extra imports, `system`'s doc and layout, the addresses' definition |
 | `proof` | `TopLevelRobustness.lean` (the proof): doc, imports, opens, the boot lemma's variant (`plain`: paxos's `wp_boot`; `gostate`: rabia's, handing `main` the package state), the theorem's head and tail, the bridge (`robust_of_distProtoRB` ...), the start (a call of a hand-written `kit_start` lemma, or, for the retrofits, the kit's lines verbatim), and per role: its share, intro pattern, `wp_main` term, framed hypotheses, the final split's hypotheses and extra steps |
 | `mains` | `Mains.lean`: doc, imports, opens, the section's variables, per role its `wp_main` text |
@@ -221,6 +222,11 @@ version, same checks): a planted `KitProof.lean` fails (1) and (4); a `sorry` ad
   models.lab/rpcdesc and is replaced but not required`): its `go.mod` lacks the `models.lab`
   requirement swiftpaxos's has. So epaxos's KITGEN cannot list its codec yet; the gates have never
   checked it (their codec loops list pbgen's and jsongen's inputs only).
+- **The KitLibs variant dropped instance binders after `[go.BasicIntoValInj]` and always bound an
+  unused `threads`** (`etc/kitlibs-check.py`'s `variant_text`): gryff's `[rpc_sem : net.rpc.Assumptions]`
+  was lost from the challenge's statement, and a kit with a fixed bound (`rpcThreadBound`: craq,
+  swiftpaxos, epaxos, gryff) got `(threads : Nat)` bound and unused. Fixed: the binders stay, `threads`
+  is bound only when the conclusion names it (paxos's, rabia's, quepaxa's, vr's variants unchanged).
 - The generic boot section reproduces dsv-vr's `_vr_boot.py` output byte for byte as well (tested in
   a scratch root against `origin/dsv-vr` 7d6581b114's `BootTable.lean` and `BootCmdsLinked.lean`,
   header aside); the VR section to adopt is in "Migration" below.
@@ -254,6 +260,16 @@ version, same checks): a planted `KitProof.lean` fails (1) and (4); a `sorry` ad
 
 ### Migration, next
 
+- gryff (branch `dsv-kitgen-gryff/2026-11-29`): done for the statement, `TopLevelDefs`, `Addrs`, `Mains`,
+  `challenge_allow`, `prompt` (KITGEN in `etc/dsv/gryff.py`; `header=False`, so all four files are
+  byte-identical to the landed ones but for the address move: `clientAddrs`, name, namespace and body
+  unchanged, from `KitSpecs.lean` into the generated `Addrs.lean`, which `TopLevelDefs` imports
+  instead of `KitSpecs`, as paxos's). Left hand-written: the Go mains (`go_mains=False`: the servers'
+  doc, `(package gryffnet; 1: the master, else a replica)`, is not `GO_MAIN`'s, and the landed mains
+  have no trailer line), the top-level proof (its owned server boots and `robust_of_distProtoLisRBTT`
+  bridge are not the `plain`/`gostate` variants), the server boots (`_gryff_boot.py` kept: its
+  `wp_gryff_own` allocations and three excluded-set chains are not the generic `boot` section's), and
+  the net/rpc codec (not listed under `codecs`).
 - rabia, quepaxa, epaxos: the paxos parts (statement premises as `statement.premises`: rabia's are all
   heap premises; quepaxa's include raw ones; epaxos's `heapAt` is in `TopLevelDefs`, `defs.heap_at`
   is not implemented yet), Mains and the proof's `have` lines (`proof.have`).
