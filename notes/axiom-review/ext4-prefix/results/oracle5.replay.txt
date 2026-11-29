@@ -1,0 +1,13 @@
+ops: 600 B, 9640 A creates, 3621 observed edges A->B (A visible, B not yet)
+trace: 600 B handle-start events matched, 0 edges with tid(A) > tid(B) (online inversion), in 0 rounds []
+trace: B window (last jbd2_journal_stop on B -> d_delete/d_move), n=600: median 2.1 us, p90 2.6 us, p99 10.4 us, max 1014.8 us; >100us: 2, >1ms: 2
+  ... 500 crash points, 308 distinct, 0 bad
+  ... 1000 crash points, 594 distinct, 0 bad
+  ... 1500 crash points, 889 distinct, 0 bad
+  ... 2000 crash points, 1169 distinct, 0 bad
+  ... 2500 crash points, 1445 distinct, 0 bad
+  ... 3000 crash points, 1723 distinct, 0 bad
+  ... 3500 crash points, 1997 distinct, 0 bad
+  ... 4000 crash points, 2283 distinct, 0 bad
+  ... 4500 crash points, 2560 distinct, 0 bad
+oracle: 4646 crash points (flush/FUA), 2637 distinct images, 0 points with violations; counts {}
