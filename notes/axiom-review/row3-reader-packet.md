@@ -1334,3 +1334,18 @@ in `(σA.b, R.b]` while `σA`'s stays on, then a torn received `Save` past the e
 `walRead = none`, and every `walReadAt` (from 0 at base 10, from snap 10) fails the same way, so N2 holds there.
 N2 in general needs "fold fails from fresh ⇒ fails from base `s` at `k`" for these histories (the generalized
 `readAll_bad`), not yet proved.
+
+### R3-21 handoff
+
+**Done** (`735e2fd5ca`): (e) in `ReadsBack.lean` (`etc/lean-check.py --fast -a` on fk-lean2: 0 errors): `Reach`,
+`Reach.read`, the new `tSimAt`, `tSimAt_nil`; `tSim_restartRead`/`tSim_restart`/`tSim_readsBack` proved from two
+marked `sorry`s, `tSim_commitLe` (N1) and `tSim_readOk` (N2), which replace the two false ones; `readAll_bad`
+(`SimFold`), `walRead_bad`, the old `tSim_img`/`good_restart` uses removed (`GoodImg`, `TDisc.img`, `gFold_*` kept for
+the N1/N2 proof). No `TDisc`, `TopLevelDefs`, statement, axiom or trusted-text change. fk-lean2 has the two files.
+**Next.** (1) N1 and N2 on paper, then Lean: the induction over `Reach`, generalized to the folds of `A` at every
+commit `≥` its own with `Dom` (above); N2's failure side (fold fails from fresh ⇒ every `walReadAt` fails) is the
+riskier one: check the flag-divergence case first. (2) `MemberSim`: `tSimAt_commitLe` from `Reach.read` (the full
+prefix of `walCommitLe`), `tSimAt_last_lt` needs a flagged `walFoldChkFrom` version of `gFold_last_lt`; then
+R3-17's list (`walFoldChk`/`walReadFrom` proofs, `RefLemmas`, Restart files, `walFold`, `walSaveSnap`),
+`etc/gen-link.py --durable`, the leaves build. Not done this session: (2), gen-link, the build (the port is not
+complete, the leaves cannot build).
