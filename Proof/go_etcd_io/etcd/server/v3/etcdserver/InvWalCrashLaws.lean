@@ -32,13 +32,13 @@ def SnapSrc (A : WalHist) (σ : StorContents) : Prop :=
   (σ.b = 0 ∧ σ.snap = none) ∨ ∃ m al, WalOpG.snap m al ∈ A ∧ σ.snap = some (SnapshotM.mk [] m) ∧ uint.nat m.Index' = σ.b
 
 theorem walFold_snapSrc (A : WalHist) :
-    ∀ (H : WalHist) (τ σ : StorContents), (∀ o ∈ H, o ∈ A) → SnapSrc A τ →
-      walFoldChkFrom τ H = some σ → SnapSrc A σ := by
+    ∀ (H : WalHist) (τ σ : StorContents) {d : Bool}, (∀ o ∈ H, o ∈ A) → SnapSrc A τ →
+      walFoldChkFrom τ H d = some σ → SnapSrc A σ := by
   intro H
   induction H with
-  | nil => intro τ σ _ hτ h; simp only [walFoldChkFrom, Option.some.injEq] at h; subst h; exact hτ
+  | nil => intro τ σ d _ hτ h; simp only [walFoldChkFrom, Option.some.injEq] at h; subst h; exact hτ
   | cons o H ih =>
-    intro τ σ hA hτ h
+    intro τ σ d hA hτ h
     have hA' : ∀ o' ∈ H, o' ∈ A := fun o' ho' => hA o' (List.mem_cons_of_mem _ ho')
     cases o with
     | snap m al =>
