@@ -234,7 +234,7 @@ theorem wp_osFsyncC (fd : w64) (dq : DFrac) (d : OsFd) (m : OsMeta) (xs : List B
       · refine ⟨by simp [OsMeta.synced, hmo.size, f', synced_size],
           by simp [OsMeta.synced, f', OsFile.synced, hmo.size],
           by simp [OsMeta.synced, f', OsFile.synced, hmo.size], hmo.maps,
-          fun t c ht hc => absurd hc (hni t c ht), ?_, ?_, ?_, ?_, fun _ h => by simp [OsMeta.synced] at h,
+          fun t c ht hc => absurd hc (hni t c ht), ?_, ?_, ?_, ?_,
           ?_,
           fun b hb => by
             simp only [f', synced_size] at hb
