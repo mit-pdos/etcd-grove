@@ -353,7 +353,7 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
       have hxd := Hxd rfl
       subst hxd
       wp_auto
-      wp_apply HIsUnkU $$ %i %xd %Hu
+      wp_apply HIsUnkU $$ %i %xd %(S.unkAns_out _ _ Hu)
       wp_apply (EtcdGrove.linkv.wp_ptr_ResolveU64_typed wp_ResolveU64 p_ptr _ p xs _) $$ [p Hp]
         as %xs' ⟨%Hxs, -, -⟩
       · iframe
@@ -364,7 +364,7 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
         simp only [Bool.false_eq_true, ↓reduceIte]
         iframe HX
         ileft
-        ipureintro; exact Hu
+        ipureintro; exact S.unkAns_out _ _ Hu
       · exfalso
         have h := hkn rfl
         rw [Hxs] at h; simp at h

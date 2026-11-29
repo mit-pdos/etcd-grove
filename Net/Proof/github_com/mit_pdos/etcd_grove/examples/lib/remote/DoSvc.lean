@@ -30,11 +30,14 @@ section base
 variable [GooseExts]
 
 /-- **`Do`'s service**: a service (`RSvc`), which inputs are writes (`isWrite`: the codec's `IsRead` returns
-its negation) and which outputs are unknown ones (`isUnk`: the codec's `IsUnknown` of a value describing
-the output). -/
+its negation), which outputs are unknown ones (`isUnk`: the codec's `IsUnknown` of a value describing
+the output), and the values the codec's `Unknown` returns for an input (`unkOut`: on the dialer's side;
+every answer that is not an output, `unkAns`, is one, by default the only ones: K10-9). -/
 structure DoSvc (GF : BundledGFunctors) (I O : Type) extends RSvc GF I O where
   isWrite : I → Bool
   isUnk : O → Bool := fun _ => false
+  unkOut : I → GoInterface → Prop := unkAns
+  unkAns_out : ∀ i v, unkAns i v → unkOut i v := by intros; assumption
 
 end base
 
@@ -46,7 +49,11 @@ variable {St J I O : Type} [Pos.Countable I] [Pos.Countable O] (R : RBase GF St 
 
 /-- **A store's `Do` service**: its service (`RBase.svc`), its base store's writes, no unknown output. -/
 abbrev RBase.doSvc : DoSvc GF I O :=
-  { RBase.svc (Gg := Gg) R with isWrite := fun i => R.B.isWrite (R.mi i), isUnk := fun _ => false }
+  { RBase.svc (Gg := Gg) R with
+    isWrite := fun i => R.B.isWrite (R.mi i)
+    isUnk := fun _ => false
+    unkOut := (RBase.svc (Gg := Gg) R).unkAns
+    unkAns_out := fun _ _ h => h }
 
 end defs
 
@@ -59,18 +66,18 @@ variable {St J I O : Type} [Pos.Countable I] [Pos.Countable O] (R : RBase GF St 
   (S : DoSvc GF I O)
 
 /-- `cd`'s functions compute `S`'s encodings and decodings (`wireOk`), which inputs are reads (`IsRead` of
-a value describing `i` is `!S.isWrite i`), an input's unknown output (`Unknown`), and which answers are
-unknown ones (`IsUnknown` of a value describing an output `o` is `S.isUnk o`; of an answer that is not an
-output, `true`) (persistent). -/
+a value describing `i` is `!S.isWrite i`), an input's unknown output (`Unknown`: one of `S.unkOut i`), and
+which answers are unknown ones (`IsUnknown` of a value the dialer's `DecOut` returns for an output `o`,
+`S.ovRcv`, is `S.isUnk o`; of an unknown output, `true`) (persistent). -/
 def doCodecOk (cd : remote.Codec) : IProp GF :=
   iprop(wireOk S.toRSvc cd ∗
     (∀ (x : GoInterface) (i : I), {{ S.ivAt x i }} (App (Val #cd.IsRead') (Val #x))
       {{ RET #(!S.isWrite i); True }}) ∗
     (∀ (x : GoInterface) (i : I), {{ S.ivAt x i }} (App (Val #cd.Unknown') (Val #x))
-      {{ (v : GoInterface), RET #v; ⌜S.unkAns i v⌝ }}) ∗
-    (∀ (v : GoInterface) (o : O), {{ S.ovAt v o }} (App (Val #cd.IsUnknown') (Val #v))
+      {{ (v : GoInterface), RET #v; ⌜S.unkOut i v⌝ }}) ∗
+    (∀ (v : GoInterface) (o : O), {{ S.ovRcv v o }} (App (Val #cd.IsUnknown') (Val #v))
       {{ RET #(S.isUnk o); True }}) ∗
-    (∀ (i : I) (v : GoInterface), ⌜S.unkAns i v⌝ -∗ {{ True }} (App (Val #cd.IsUnknown') (Val #v))
+    (∀ (i : I) (v : GoInterface), ⌜S.unkOut i v⌝ -∗ {{ True }} (App (Val #cd.IsUnknown') (Val #v))
       {{ RET #true; True }}))
 
 instance doCodecOk_persistent (cd : remote.Codec) : Persistent (doCodecOk (hG := hG) S cd) := by
