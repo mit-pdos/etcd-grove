@@ -10,12 +10,13 @@
 * **porcupine's model** `kvS0`/`kvS`: `pM kvB kvDec` (porcupine's operations decoded as the
   store's), with `Model()`'s state `State{M, Pend}` standing for a set it brackets (`kvRep`,
   `ModelSet.lean`'s `Sim`).
-* **The deployment's addresses** (kit.go's `ServerAddrs`, `ClientAddrs`, `ConfAddrs`).
+* **The deployment's addresses** (kit.go's `ServerAddrs`, `ClientAddrs`, `ConfAddrs`): `Addrs.lean`.
 -/
 module
 
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.ModelSet
 public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.Base
+public import Dsverify.Proof.github_com.despreston.go_craq.examples.craqnet.Addrs
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Pend
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.lintest.Defs
 
@@ -240,26 +241,6 @@ def kvS : ModelSpec GF (linkv.PSet St KIn) where
   ioOk_pers := (kvS0 (GF := GF)).ioOk_pers
 
 end spec
-
-/-! ## The deployment -/
-
-/-- The server machines' net/rpc addresses (`ServerAddrs()`): the coordinator's, then chain
-machines 2..6's. -/
-def serverAddrs : List GoString :=
-  [go!"127.0.0.1:7501", go!"127.0.0.1:7502", go!"127.0.0.1:7503", go!"127.0.0.1:7504",
-   go!"127.0.0.1:7505", go!"127.0.0.1:7506"]
-
-/-- The client machines' addresses (`ClientAddrs()`), for the orchestrator's calls. -/
-def clientAddrs : List GoString :=
-  [go!"127.0.0.1:7511", go!"127.0.0.1:7512", go!"127.0.0.1:7513", go!"127.0.0.1:7514",
-   go!"127.0.0.1:7515"]
-
-/-- The configuration addresses (`ConfAddrs()`): client machines 0..4's, then the coordinator's
-(unused) and chain machines 2..6's. -/
-def confAddrs : List GoString :=
-  [go!"127.0.0.1:7521", go!"127.0.0.1:7522", go!"127.0.0.1:7523", go!"127.0.0.1:7524",
-   go!"127.0.0.1:7525", go!"127.0.0.1:7530", go!"127.0.0.1:7531", go!"127.0.0.1:7532",
-   go!"127.0.0.1:7533", go!"127.0.0.1:7534", go!"127.0.0.1:7535"]
 
 /-! ## The kit's specs (KitProof.lean proves them) -/
 

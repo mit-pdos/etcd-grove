@@ -234,8 +234,10 @@ def spec_file(kit, kg):
     st, pkg = kg['statement'], kg['lean_pkg']
     ms = machines(kg)
     o = [lean_header(kit), doc(st['doc']), 'module\n\n']
-    o.append(f'public import Dsverify.Proof.{pkg}.TopLevelDefs\n')
-    o.append('public import Dsverify.Proof.Bounds\n')  # remoteStepBound (fix 5a)
+    # `default_imports: False`: the statement's `imports` are all its imports, in that order
+    if st.get('default_imports', True):
+        o.append(f'public import Dsverify.Proof.{pkg}.TopLevelDefs\n')
+        o.append('public import Dsverify.Proof.Bounds\n')  # remoteStepBound (fix 5a)
     o.append(lines(st.get('imports')))
     o.append('\n@[expose] public section\n\nnoncomputable section\n\n'
              'set_option linter.iris.style.nameCheck false\n\nnamespace Perennial\n\n'
@@ -243,7 +245,8 @@ def spec_file(kit, kg):
     o.append(f'namespace {pkg}\n\n')
     if st.get('opens'):
         o.append(lines(st['opens']) + '\n')
-    o.append(INSTANCES + '\n')
+    # `instances_more`: further local instances, each on a line of its own after the net ones
+    o.append(INSTANCES.rstrip('\n') + ''.join(f'\n  {x}' for x in st.get('instances_more', [])) + '\n\n')
     if st.get('heap_at') == 'spec':
         o.append(heap_at(st['heap_at_doc']) + '\n')
     o.append(f'/-- See the file header. -/\ndef {st["theorem"]}.spec : Prop :=\n')
@@ -251,15 +254,18 @@ def spec_file(kit, kg):
     for m in ms:
         o.append(f'    [{m.n}_sem : cmd.{m.n}.Assumptions]\n')
     ps = premises(st)
+    # `threads`: `Robust`'s thread bound, a constant (`rpcThreadBound`); by default any (a binder)
+    th = st.get('threads')
+    qs = '(σ : Nat → state) (g : GlobalState)' + ('' if th else ' (threads : Nat)')
     if ps:
         o.append('    [go.BasicIntoValInj],\n')
         o.extend(t for _, t, _ in ps)
-        o.append('    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
+        o.append(f'    ∀ {qs},\n')
     else:
         o.append('    [go.BasicIntoValInj]\n')
-        o.append('    (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
+        o.append(f'    {qs},\n')
     o.append(f'    DistDeploy {st["addrs"]} (system σ) g →\n')
-    o.append(f'    Robustness.Robust [] (system σ) g threads {st["steps"]}\n\n')
+    o.append(f'    Robustness.Robust [] (system σ) g {th or "threads"} {st["steps"]}\n\n')
     o.append(f'end {pkg}\nend Perennial\n')
     return ''.join(o)
 

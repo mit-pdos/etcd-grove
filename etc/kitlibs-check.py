@@ -127,7 +127,7 @@ abbrev heapAt [lctx : GoLocalContext] (G : GooseGlobalGS HasLC.hasLC remoteGF)
   ⟨G, { L with goose_go_local_context := lctx }⟩
 '''
 
-KEEP_IMPORTS = ('TopLevelDefs', 'Net.Statement.DistDeploy', 'Robustness.Statement',
+KEEP_IMPORTS = ('TopLevelDefs', 'Dsverify.Proof.Bounds', 'Net.Statement.DistDeploy', 'Robustness.Statement',
                 'examples.lib.remote.counter.Shared')
 
 
@@ -149,6 +149,10 @@ def variant_text(t, src, kitlibs_module):
         if '[go.BasicIntoValInj]' in line:
             break
     rest = [line for line in lines[i:] if line.strip()]
+    # the conclusion's binders as the statement has them (`(threads : Nat)` only when `Robust`'s thread
+    # bound is one: craq's is the constant `rpcThreadBound`)
+    quant = next(line for line in rest if '(σ : Nat → state)' in line).strip()
+    quant = quant[2:] if quant.startswith('∀ ') else quant
     deploy = next(line for line in rest if 'DistDeploy ' in line)
     robust = next(line for line in rest if 'Robustness.Robust ' in line)
     # the binder block's last line, without its trailer (`,` or the `(σ ...)` binders)
@@ -190,7 +194,7 @@ def variant_text(t, src, kitlibs_module):
     o += [b + '\n' for b in binders[:-1]]
     o.append(binders[-1] + ',\n')
     o.append('    (∀ G L, letI := heapAt G L; KitLibs remoteGF) →\n')
-    o.append('    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
+    o.append(f'    ∀ {quant}\n')
     o.append(deploy.rstrip() + '\n')
     o.append(robust.rstrip() + '\n\n')
     o.append(f'end {pkg}\nend Perennial\n')
