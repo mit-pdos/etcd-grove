@@ -233,23 +233,24 @@ theorem memberCfg_on (c : server.Config) (lg cluster : Loc) (pu cu : GoSlice) (f
   subst h
   rfl
 
-/-- **`serverConfig`'s token provider with auth on** (`NewServer_dist`'s auth premise): the simple provider, with a
-TTL (300 s) positive and below `2 ^ 32`. -/
+/-- **`serverConfig`'s token provider** (`NewServer_dist`'s auth premise): the simple provider, with a TTL (300 s)
+positive and below `2 ^ 32` (with auth on or off since no-mode N3's milestone 2; the auth-on premise `_h` kept for
+the callers). -/
 theorem memberCfg_tokenOk (c : server.Config) (lg cluster : Loc) (pu cu : GoSlice) (fg : GoInterface)
-    (h : c.Auth' = true) :
+    (_h : c.Auth' = true) :
     (memberCfg c lg cluster pu cu fg).AuthToken' = go!"simple" ∧
       0 < uint.Z (memberCfg c lg cluster pu cu fg).TokenTTL' ∧
       uint.Z (memberCfg c lg cluster pu cu fg).TokenTTL' < 2 ^ 32 := by
   unfold memberCfg
-  simp only [h, ↓reduceIte]
+  simp only
   refine ⟨?_, ?_, ?_⟩ <;> trivial
 
 /-- **The WAL's slot of `serverConfig`'s configuration** (`wal.bootRes`): its data directory is the member's and
 its dedicated WAL directory that directory's (`srvWalDirOf_lit`). -/
 theorem memberCfg_bootRes (c : server.Config) (lg cluster : Loc) (pu cu : GoSlice) (fg : GoInterface) :
     memberAreasFresh (GF := GF) (memberDataDir c.Name') ⊢ wal.bootRes (memberCfg c lg cluster pu cu fg) :=
-  wal.bootRes_intro _ _ (by unfold memberCfg; cases c.Auth' <;> rfl)
-    (by unfold memberCfg; cases c.Auth' <;> exact srvWalDirOf_lit _)
+  wal.bootRes_intro _ _ (by unfold memberCfg; rfl)
+    (by unfold memberCfg; exact srvWalDirOf_lit _)
 
 theorem memberPeerServeRes_false (γn : NetNames GF) (τ : SrvTr GF) :
     memberPeerServeRes γn τ false ⊢
