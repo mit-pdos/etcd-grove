@@ -68,6 +68,50 @@ theorem SuccIn.none (B : Nat) : SuccIn B none := fun _ h => by cases h
 theorem SuccIn.some {B : Nat} {s : State} (h : s.Within B) : SuccIn B (some s) := fun _ h' => by
   cases h'; exact h
 
+/-! ## A report's accessors evaluated: the field -/
+
+theorem Event.e__eq {ev : Event} {x : Str} (h : ev.e_ = .ok x) : x = ev.e := (need_pure_ok h).2
+theorem Event.node__eq {ev : Event} {x : Str} (h : ev.node_ = .ok x) : x = ev.node := (need_pure_ok h).2
+theorem Event.term__eq {ev : Event} {x : Int} (h : ev.term_ = .ok x) : x = ev.term := (need_pure_ok h).2
+theorem Event.voteTerm__eq {ev : Event} {x : Int} (h : ev.voteTerm_ = .ok x) : x = ev.voteTerm := (need_pure_ok h).2
+theorem Event.voteFor__eq {ev : Event} {x : Str} (h : ev.voteFor_ = .ok x) : x = ev.voteFor := (need_pure_ok h).2
+theorem Event.lastIndex__eq {ev : Event} {x : Int} (h : ev.lastIndex_ = .ok x) : x = ev.lastIndex := (need_pure_ok h).2
+theorem Event.lastTerm__eq {ev : Event} {x : Int} (h : ev.lastTerm_ = .ok x) : x = ev.lastTerm := (need_pure_ok h).2
+theorem Event.snapIndex__eq {ev : Event} {x : Int} (h : ev.snapIndex_ = .ok x) : x = ev.snapIndex := (need_pure_ok h).2
+theorem Event.snapTerm__eq {ev : Event} {x : Int} (h : ev.snapTerm_ = .ok x) : x = ev.snapTerm := (need_pure_ok h).2
+theorem Event.firstIndex__eq {ev : Event} {x : Int} (h : ev.firstIndex_ = .ok x) : x = ev.firstIndex := (need_pure_ok h).2
+theorem Event.key__eq {ev : Event} {x : Str} (h : ev.key_ = .ok x) : x = ev.key := (need_pure_ok h).2
+theorem Event.value__eq {ev : Event} {x : Scalar} (h : ev.value_ = .ok x) : x = ev.value := (need_pure_ok h).2
+theorem Event.first__eq {ev : Event} {x : Int} (h : ev.first_ = .ok x) : x = ev.first := (need_pure_ok h).2
+theorem Event.entries__eq {ev : Event} {x : List Entry} (h : ev.entries_ = .ok x) : x = ev.entries := (need_pure_ok h).2
+theorem Event.to__eq {ev : Event} {x : Int} (h : ev.to_ = .ok x) : x = ev.to := (need_pure_ok h).2
+theorem Event.role__eq {ev : Event} {x : Str} (h : ev.role_ = .ok x) : x = ev.role := (need_pure_ok h).2
+theorem Event.kind__eq {ev : Event} {x : Str} (h : ev.kind_ = .ok x) : x = ev.kind := (need_pure_ok h).2
+theorem Event.peer__eq {ev : Event} {x : Str} (h : ev.peer_ = .ok x) : x = ev.peer := (need_pure_ok h).2
+theorem Event.src__eq {ev : Event} {x : Str} (h : ev.src_ = .ok x) : x = ev.src := (need_pure_ok h).2
+theorem Event.req__eq {ev : Event} {x : Req} (h : ev.req_ = .ok x) : x = ev.req := (need_pure_ok h).2
+theorem Event.resp__eq {ev : Event} {x : Resp} (h : ev.resp_ = .ok x) : x = ev.resp := (need_pure_ok h).2
+theorem Event.commit__eq {ev : Event} {x : Int} (h : ev.commit_ = .ok x) : x = ev.commit := (need_pure_ok h).2
+theorem Event.index__eq {ev : Event} {x : Int} (h : ev.index_ = .ok x) : x = ev.index := (need_pure_ok h).2
+theorem Event.entry__eq {ev : Event} {x : Entry} (h : ev.entry_ = .ok x) : x = ev.entry := (need_pure_ok h).2
+theorem Event.from__eq {ev : Event} {x : Int} (h : ev.from_ = .ok x) : x = ev.frm := (need_pure_ok h).2
+theorem Req.term__eq {r : Req} {x : Int} (h : r.term_ = .ok x) : x = r.term := (need_pure_ok h).2
+theorem Req.lastLogIndex__eq {r : Req} {x : Int} (h : r.lastLogIndex_ = .ok x) : x = r.lastLogIndex := (need_pure_ok h).2
+theorem Req.lastLogTerm__eq {r : Req} {x : Int} (h : r.lastLogTerm_ = .ok x) : x = r.lastLogTerm := (need_pure_ok h).2
+theorem Req.prevLogIndex__eq {r : Req} {x : Int} (h : r.prevLogIndex_ = .ok x) : x = r.prevLogIndex := (need_pure_ok h).2
+theorem Req.prevLogTerm__eq {r : Req} {x : Int} (h : r.prevLogTerm_ = .ok x) : x = r.prevLogTerm := (need_pure_ok h).2
+theorem Req.entries__eq {r : Req} {x : List Entry} (h : r.entries_ = .ok x) : x = r.entries := (need_pure_ok h).2
+theorem Req.commit__eq {r : Req} {x : Int} (h : r.commit_ = .ok x) : x = r.commit := (need_pure_ok h).2
+theorem Req.index__eq {r : Req} {x : Int} (h : r.index_ = .ok x) : x = r.index := (need_pure_ok h).2
+theorem Req.lastTerm__eq {r : Req} {x : Int} (h : r.lastTerm_ = .ok x) : x = r.lastTerm := (need_pure_ok h).2
+theorem Resp.granted__eq {r : Resp} {x : Bool} (h : r.granted_ = .ok x) : x = r.granted := (need_pure_ok h).2
+theorem Resp.success__eq {r : Resp} {x : Bool} (h : r.success_ = .ok x) : x = r.success := (need_pure_ok h).2
+theorem Resp.term__eq {r : Resp} {x : Int} (h : r.term_ = .ok x) : x = r.term := (need_pure_ok h).2
+theorem Scalar.int__eq {v : Scalar} {x : Int} (h : v.int_ = .ok x) : x = v.int := by
+  unfold Scalar.int_ at h; split at h
+  · exact absurd h (evalError_ne_ok _ _)
+  · cases h; rfl
+
 /-- One step of taking a `do` block apart from the goal `OkP m P`. -/
 macro "okp_step" : tactic => `(tactic| first
   | (with_reducible_and_instances apply OkP.pure)
