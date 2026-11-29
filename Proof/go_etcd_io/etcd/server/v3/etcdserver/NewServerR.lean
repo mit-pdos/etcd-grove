@@ -270,6 +270,15 @@ theorem NewServer.wp_proofRG
   iunfold srvDiskImageAt at Himg
   icases Himg with ⟨Hvac, HrS, %Himr, #HA, %Himp, ⟨%u, #Hmvi⟩, #Hpair, %Hbl, #Hconf, %Hcsm, Hwsi, Hrauth,
     Hfiles, Hsdimg⟩
+  -- (R3-34, 2026-11-29) the image's snapshot row (`snapRowB2`): the WAL's snapshot at or below the backend's
+  -- index (`Hsb`), or above it with its `.snap.db` saved (the `.snap.db` recovery)
+  icases Hsdimg with ⟨%γd, %γt, %ct, %Hsloc, Hrow, #Hsdir, Hγt⟩
+  iunfold snapRowB2 at Hrow
+  icases Hrow with (%Hrow | Hrow)
+  rotate_left
+  · -- (R3-34 WIP) the `.snap.db` restart: `bootstrap`'s second case, at the snapshot file's index
+    sorry
+  obtain ⟨Hsb, Hct⟩ := Hrow
   -- (bkarea, 2026-11-22) the data directory shorter than `2^60` bytes (`srvSnapRO`'s)
   -- (row 3, 2026-11-28) the files' history, which the restart contract passes through; (item 3) its
   -- dangling snapshot records valid (`walDanglingValid`), for the restart's invariant
@@ -313,10 +322,10 @@ theorem NewServer.wp_proofRG
       · exact Or.inl hi
       · right
         obtain ⟨-, -, -, hT, -, -, -, hSc, -⟩ := Hsw.1
-        have hic := Hsw.2.2
+        have hic := Hsw.2
         have h1 := Htp (by word)
         rw [hT]; intro h0; rw [h0] at h1; revert h1; word
-    exact ⟨Hsw.2.1, Hsw.2.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm⟩
+    exact ⟨Hsb, Hsw.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm⟩
   · iexists ρo.rd.kv, A, u
     iframe Hmvi
     ipureintro; exact ⟨Himr.2, Himg, Hist⟩
@@ -361,7 +370,7 @@ theorem NewServer.wp_proofRG
   ihave #Hsz := mvcc.keySized_at (GF := GF) d.P
   -- the restart's indices (probe P6): `σ.b ≤ |A| ≤ σ.commit`, `bootLen ≤ σ.commit`
   obtain ⟨Hba, Hac, Hblc⟩ := restart_idx σ i (W64 0) A γ.cl.bootLen (by simp at Hiz ⊢; word) rfl
-    Hsw.2.1 Hsw.2.2 Hbl
+    Hsb Hsw.2 Hbl
   -- the WAL: its read facts, and its durability at the restart's view (`wal.restartOk_start`) over
   -- the committed log up to the records' base
   icases wal.restartOk_facts _ _ _ _ _ _ $$ Hwal with ⟨Hwal, %Hwrf⟩
@@ -374,14 +383,14 @@ theorem NewServer.wp_proofRG
     iapply isCommittedLogLb_mono _ _ _ ?_ $$ H
     simp only [srvLE, List.nil_append, List.map_take]
     exact List.take_prefix _ _
-  ihave Hwsi := wal.stopImage_intro γ.cl S σ i Hsw.1 Hsw.2.1 Hsw.2.2 Hwrf $$ [Hcert Hl']
+  ihave Hwsi := wal.stopImage_intro γ.cl S σ i Hsw.1 Hsw.2 Hwrf $$ [Hcert Hl']
   · iframe Hcert
     iexists l'
     iframe Hl'
     ipureintro; exact ⟨Hl'b, Hag⟩
   -- (P5, 2026-11-25: until then the durability allocated here, `wal.restartOk_start`) the restart's
   -- handover of the WAL, for the crash-aware durability `bootstrappedRaft.newRaftNode` allocates
-  icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl S i _ Hl0len Hidx Hcle $$ [Hwal Hwsi Hl0] with
+  icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl (γ.snapLoc id) S i _ Hl0len Hidx Hcle $$ [Hwal Hwsi Hl0] with
     ⟨%hw, %Hhw, Hwrec, %Hwvok, Hwsi, Hwalo, Hwmeta, Hwpurge, %HwDir⟩
   · iframe Hwal Hwsi Hl0 Hdang
   iStructNamed Hbc
@@ -461,6 +470,8 @@ theorem NewServer.wp_proofRG
   · rw [Hrid]; iexact Hvac
   ihave HrS : raftState γ.cl cv.ID' S $$ [HrS]
   · rw [Hrid]; iexact HrS
+  ihave Hwrec : rnRestartWal γ.cl (γ.snapLoc cv.ID') hw σ $$ [Hwrec]
+  · rw [Hrid]; iexact Hwrec
   ihave #Hctx : peersCtx pv ([] : List (List w8)) $$ []
   · rw [Hrcfg.peersNil]; iunfold peersCtx; iapply BigSepL2.bigSepL2_nil.2; itrivial
   wp_apply (hNS γ (srvErM false ρ E₀ (W64 0) (W64 0) (restartKV ρ.rd.kv A) id (srvTrKey γn γk)
@@ -1213,8 +1224,6 @@ theorem NewServer.wp_proofRG
   -- invariant over the directory string, which the snapshotter's `isSnapshotter` names; until then
   -- reused through the paths, `snapDirInv_ss_congr` and `Hssp`), and the member's removal counter, at
   -- most one past the image's index (in place of `snapDir_init` and a fresh counter at `0`)
-  icases Hsdimg with ⟨%γd, %γt, %ct, %Hsd, #Hsdir, Hγt⟩
-  obtain ⟨Hsloc, Hct⟩ := Hsd
   ihave #Hsdir : snapDirInvH (config.snapDirOf cfg.DataDir') γd γn.N.img (snapRmM γt) $$ []
   · rw [Hγn.1]; iExactEq Hsdir; rfl
   ihave #Hprocok : srvProcOk γn s id γd $$ []

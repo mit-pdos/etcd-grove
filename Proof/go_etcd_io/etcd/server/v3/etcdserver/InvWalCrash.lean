@@ -257,14 +257,16 @@ instance walHistCerts_persistent (cl : Cluster) (sd : w64 → IProp GF) (Hs : Wa
 -- review) The records above the last saved commit are those a restart's read drops now (`walRead`'s
 -- `walKeep`) and a later commit's read revives; `snapshotValid` of the snapshot of no data is `walOpCert`'s.
 -- The graceful and the crash images carry it at their files' history (`srvDiskImageAt`, `srvCrashImageAt`).
+-- (R3-34, 2026-11-29, approved by coordinator-E on #50 7258317491) and its `.snap.db` saved in the member's
+-- snapshot directory `sl` (`γ.snapLoc id`): a restart that revives the record opens it (`snapRowB2`).
 /-- every snapshot record above the last saved commit is a valid snapshot of the cluster -/
-def walDanglingValid (cl : Cluster) (Hs : WalHist) : IProp GF :=
+def walDanglingValid (cl : Cluster) (sl : Option GName) (Hs : WalHist) : IProp GF :=
   iprop(□ ∀ (m : SnapshotMetadataM) (al : Bool),
     ⌜WalOpG.snap m al ∈ Hs ∧ uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
-      snapshotValid cl (SnapshotM.mk [] m))
+      snapshotValid cl (SnapshotM.mk [] m) ∗ (∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd m.Index'))
 
-instance walDanglingValid_persistent (cl : Cluster) (Hs : WalHist) :
-    Persistent (walDanglingValid (GF := GF) cl Hs) := by
+instance walDanglingValid_persistent (cl : Cluster) (sl : Option GName) (Hs : WalHist) :
+    Persistent (walDanglingValid (GF := GF) cl sl Hs) := by
   unfold walDanglingValid; infer_instance
 
 /-- **The pending batch's *enter*, as the loop received it** (kvnet's `kdBatchRec`): node `n` of the
@@ -304,12 +306,13 @@ the restarted history's length and `σ0` what it reads as (`rnRestartAllocK.law`
 restart needs no certificate of the records it restarted from. (Item 3, 2026-11-28) And the dangling
 snapshot records of the base's history `Hs.take k` valid (`walDanglingValid`: a restart's, from its image),
 so that every prefix's dangling records are (`walHistCertsK_dangling`). -/
-def walHistCertsK (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat) : IProp GF :=
+def walHistCertsK (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat) :
+    IProp GF :=
   iprop(∃ (σ0 : StorContents) (k : Nat), ⌜k ≤ n ∧ CertBaseK σ0 k Hs⌝ ∗ walSnapCert cl σ0 ∗
-    walSnapDur sd σ0 ∗ walHistCerts cl sd (Hs.drop k) ∗ walDanglingValid cl (Hs.take k))
+    walSnapDur sd σ0 ∗ walHistCerts cl sd (Hs.drop k) ∗ walDanglingValid cl sl (Hs.take k))
 
-instance walHistCertsK_persistent (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat) :
-    Persistent (walHistCertsK (GF := GF) cl sd Hs n) := by
+instance walHistCertsK_persistent (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist)
+    (n : Nat) : Persistent (walHistCertsK (GF := GF) cl sl sd Hs n) := by
   unfold walHistCertsK; infer_instance
 
 /-- The handed logs a crash image may be within, committed: the view's, and the pending batch's
@@ -347,7 +350,7 @@ def rnDurBodyK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : I
   iprop(∃ (vk : WalViewK) (σ : StorContents) (Hs : WalHist) (n : Nat),
     ghostVar νk.ν.view (1 : Qp).half vk ∗ monoListAuthOwn νk.ν.cm 1 vk.1.l ∗
     dghostVar νk.tkn (DFrac.own 1) () ∗ walHistH h Hs true ∗ walSnapCert γn.cl (recsOf vk.1 σ) ∗
-    (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ∗ walHistCertsK γn.cl νk.sd Hs n ∗ rnLogLbsK γn.cl vk ∗
+    (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ∗ walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n ∗ rnLogLbsK γn.cl vk ∗
     ⌜ViewOk vk.1 σ ∧ PendOkK vk ∧ HistOkK vk Hs n ∧ HistReadsK vk.1 σ Hs⌝ ∗
     ((raftState γn.cl id (durOf vk) ∗ rnPendK γn id νk.x vk) ∨ (crashed ∗ token νk.tk)))
 
@@ -437,7 +440,7 @@ abbrev rnDurK_alloc.law : Prop :=
     ViewOk v σ → v.pend = none → DurAgrees v.S v.l →
     HistOkK (v, none) Hs n → HistReads σ Hs →
     ⊢ walHistH h Hs true -∗ walSnapCert γn.cl σ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) -∗
-      walHistCertsK γn.cl sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S ={⊤}=∗
+      walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd⌝ ∗ rnDurInvK γn id νk h ∗ rnWalViewK νk (v, none) ∗
         token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν v.l ∗ token νk.tk
 
@@ -532,7 +535,7 @@ abbrev rnDurK_take.law : Prop :=
         ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ walIdxLe (2 ^ 61 - 1) Hs ∧
           walCommitLe Hs⌝ ∗
         ⌜StorageHolds v.S σ ∧ σ.b ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧ σ.hs = v.hs ∧
-          DurAgrees v.S v.l⌝ ∗ walSnapCert γn.cl σ ∗ walDanglingValid γn.cl Hs
+          DurAgrees v.S v.l⌝ ∗ walSnapCert γn.cl σ ∗ walDanglingValid γn.cl (γn.snapLoc id) Hs
 
 /-- (P5) **The restart's handover of the WAL** (`wal.restartOk_startK`'s, for the crash-aware
 durability's allocation at a restart): the open WAL's history `Hs`, the whole history synced, its indices
@@ -542,9 +545,9 @@ its last index (`walCommitLe`). (Row 3, 2026-11-29: until then at every commit f
 `HistReads`, which is false with a dangling snapshot record; the allocation derives it when there is none,
 `histReads_of_noDangling`.) (Item 3, 2026-11-28) Its dangling snapshot records valid in the cluster `cl`
 (`walDanglingValid`, the image's). -/
-def rnRestartWal (cl : Cluster) (h : WalH GF) (σ : StorContents) : IProp GF :=
+def rnRestartWal (cl : Cluster) (sl : Option GName) (h : WalH GF) (σ : StorContents) : IProp GF :=
   iprop(∃ Hs : WalHist, walHistH h Hs true ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ∗
-    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs⌝ ∗ walDanglingValid cl Hs)
+    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs⌝ ∗ walDanglingValid cl sl Hs)
 
 /-- (P5) **The crash-aware durability's allocation at a restart** (the isolated restart step, pending
 the restart slot's decision on #50: `wal.restartOk` over the reader's fold): from the restart's handover
@@ -558,7 +561,7 @@ abbrev rnRestartAllocK.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (S : RaftState) (l₀ : List LogEntry),
     ViewOk ⟨S, σ.hs, none, l₀⟩ σ →
-    ⊢ rnRestartWal γn.cl h σ -∗ walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
+    ⊢ rnRestartWal γn.cl (γn.snapLoc id) h σ -∗ walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
       raftState γn.cl id S ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
         rnWalViewK νk (⟨S, σ.hs, none, l₀⟩, none) ∗
@@ -601,7 +604,7 @@ abbrev rnDurK_crash.law : Prop :=
       (∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist), Φ Hc σ ∗
         raftState γn.cl id S ∗ nodeVacant γn.cl id ∗
         ⌜StorageHolds S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ ∧ walRead Hc = some σ⌝ ∗
-        walSnapCert γn.cl σ ∗ walSnapDur νk.sd σ ∗ walDanglingValid γn.cl Hc ∗
+        walSnapCert γn.cl σ ∗ walSnapDur νk.sd σ ∗ walDanglingValid γn.cl (γn.snapLoc id) Hc ∗
         isCommittedLogLb γn.cl l) ∨
       rnTakenK νk)
 

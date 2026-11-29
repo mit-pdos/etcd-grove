@@ -354,10 +354,10 @@ allocation once the node is started (raft's durable state only then the wrapper'
 history (`wal.bootOk_startK`; it reads as `walFresh`); at a restart, the restart's handover
 (`rnRestartWal`) with the records describing the boot's view (`ViewOk`), their certificate and the
 view's handed log committed. -/
-def rnBootWal (γr : SrvRaft) (h : WalH GF) : RNBoot → IProp GF
+def rnBootWal (γr : SrvRaft) (id : w64) (h : WalH GF) : RNBoot → IProp GF
   | .fresh => walHistH h [] true
   | .restart σ _ S _ _ A₀ =>
-    iprop(rnRestartWal γr.cl h σ ∗ ⌜ViewOk ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
+    iprop(rnRestartWal γr.cl (γr.snapLoc id) h σ ∗ ⌜ViewOk ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
       walSnapCert γr.cl σ ∗ isCommittedLogLb γr.cl (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)))
 
 end defs

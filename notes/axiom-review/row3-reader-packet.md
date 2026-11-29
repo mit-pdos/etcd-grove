@@ -2046,3 +2046,60 @@ cheaper. `NewServer.wp_proofC` still has its `sorry` on exactly the `.snap.db` c
 `i < bootLen`, and `bootstrapCrashContract` is an interim `.law` (`CrashInterim.lean`), not an axiom. Retiring
 therefore costs the patch's `.snap.db` restart proof, plus the other two crash cases, plus rewiring `etcdstart`'s
 restart users. Proposed: patch now, and record the retirement as a follow-up.
+
+## R3-35 (2026-11-29): the four texts implemented (step 1 of option (B)); two labelled `sorry`s, the rest open
+
+Approved by coordinator-E (#50 7258317491). The independent review (`rev-12`) found the texts SOUND WITH FIXES, and
+the fixes are applied. `specR` is patched; retiring it in favour of `specC` is a **recorded follow-up**.
+
+**Trusted text (exactly the four):**
+1. `wal.stopImage` (`WalApi.lean`) drops `σ.b ≤ uint.nat i`. `_intro` loses its `hb`, and `_elim` gives
+   `StorageHolds ∧ i ≤ σ.commit`.
+2. `snapRowB2` moves from `InvCrashImage.lean` to `InvRestart.lean`, name and statement unchanged.
+   `srvDiskImageAt`'s directory row is now `⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗ snapDirInvH …`.
+3. `bootstrapRestartContract` is `iprop((□ ∀ case 1) ∗ (□ ∀ case 2))`, with case 2 copied from
+   `bootstrapCrashContract`'s second conjunct (`InvCrashImage.lean` 214-241 at `ad02b36fbb`), byte for byte. A
+   comment line precedes it.
+4. `walDanglingValid (cl) (sl : Option GName) (Hs)` gains `∗ (∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd m.Index')`
+   inside its `□ ∀ m al`. Both images pass `(γ.snapLoc id)`.
+
+**Internal plumbing (not trusted):**
+- `walHistCertsK` and `rnRestartWal` take `sl`, and the invariant and its laws use `γn.snapLoc id`.
+- `rnBootWal` takes the member id; `newRaftNode`'s spec passes `cv.ID'`, and `NodeStart` passes
+  `γr.snapLoc cv.ID'`.
+- `wal.restartOk_startRK` takes `sl`.
+- `rnWalClosedW` uses `γ.node.snapLoc γ.id`.
+- The stop (`StopShutdown`) builds `snapRowB2`'s first case from its old facts.
+- `srvCrashImageAt_disk` rebuilds the row's first case.
+- `NewServerR` splits the row: the first case goes through as before; the second case is a labelled `sorry`.
+
+**Labelled `sorry`s added (the next steps):**
+- (S1) `walHistCertsK_dangling` (`InvWalCrashLaws.lean`): the `snapSaved` of a record saved after the base, which
+  is a received snapshot (own snapshots are at or below the commit). To discharge it, the certificates must carry
+  `snapSaved` for records saved above the commit, wired from the transport through `rnReadySnap` (`γ.walK.sd`, today
+  pinned to `True`).
+- (S2) `NewServerR`, the `.snap.db` restart: `bootstrap`'s second case at `(σ, j = σ.b, Ls, Ds)`. **Its post cannot
+  be `specR`'s as stated.** `NewServer.specR` fixes the restarted apply state to the pre's `restartKV ρ.rd.kv A` and
+  the lease records to `D`'s, but after the `.snap.db` recovery they are the snapshot file's `A'`, `Ds`. Needed (an
+  internal spec, not trusted; `etcdstart`'s `memberBuiltR` already quantifies `∃ A`): `specR`'s post becomes
+  `∃ (A' : List EntryModel) (D' : backend.Data), ⌜(A', D') = (A, D) ∨ (A.length < A'.length ∧ …)⌝ ∗ srvBuiltR … (restartKV
+  ρ.rd.kv A') … ∗ (∃ recs ls mt, ⌜backend.bktEnts ((D'.lookup go!"lease").getD ∅) = …⌝ ∗ …)`, and its callers
+  (`etcdstart`'s `Restart`, `StartStop`, `newServerMode`, `NewServerRFacts`, `LeaseApi`, `RestartLeasesOn`) follow.
+
+**Review corrections, recorded:**
+- The fork writes and loads **no `.snap` file**: `SaveSnap` writes only the WAL record, and `bootstrap` builds the
+  snapshot from it. (R3-34's "loads `.snap` 10" is wrong; the `.snap.db` part stands.)
+- **`catchUpWithBackend` caveat.** `bootstrap.go:805-811` writes `SaveSnapshot(ci)` before its `Save`. A crash in
+  between leaves a dangling record with no `.snap.db`. That path is outside both contracts, which require
+  `i ≤ σ.commit`. When it is covered, `walDanglingValid`'s `snapSaved` must be weakened for such records, as the
+  review describes.
+- **Trust moves.** `bootstrapCrashContract.law`'s second conjunct becomes derivable from the axiom
+  `bootstrap.wp_proofRestart`.
+- `nonissues/etcd-purge-snapdb-unopened.md` is updated: the fork's `purgeFile` purges WAL files only, and
+  `ReleaseSnapDBs(k)` runs only after a durable record with an index and commit `≥ k`.
+
+**Still open, in order:**
+- (S1) and (S2).
+- Drop the handed-log condition from `ViewOk`/`ImgOk`/the take law; the crash law takes its log from
+  `raftState_logView`.
+- R3-33 (a)–(d).

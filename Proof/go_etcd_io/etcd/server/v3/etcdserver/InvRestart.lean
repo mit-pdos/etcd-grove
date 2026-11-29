@@ -212,6 +212,31 @@ def v3ConfStateIs (D : backend.Data) (cs : ConfStateM) : Prop :=
     cs.Learners' ≡ₚ (ms.filter (·.isLearner)).map (·.id) ∧
     cs.VotersOutgoing' = [] ∧ cs.LearnersNext' = [] ∧ cs.AutoLeave' = false
 
+/-- (R3-34, 2026-11-29: moved here from `InvCrashImage.lean`, text unchanged, for `srvDiskImageAt` too) **The snapshot row of a crash image** (T10, 2026-11-25, B2: the received-snapshot window): the WAL's
+snapshot is at or below the backend's index `i`, with the removal counter `c` at most one past it; or it
+is above it (index `j`), its `.snap.db` was saved (durably) in the member's snapshot directory
+(`snapSaved`), and either the install has not taken it (`c ≤ j`: the directory's invariant still holds
+it) or the install took it and the crash undid the rename (`c = j + 1`; the rename onto `db` and its
+directory sync not durable): the file, back under its name, is an image at `j` (`fileAt`, with its
+certificate). (The fork syncs the directory before it opens the new backend, so nothing has committed
+to the snapshot's file in that window.)
+
+The `.snap.db` case of `bootstrapCrashContract` needs, beside this row (review
+`notes/axiom-review/c-i2-snapdb.md`, the caller's obligations): (1) in the `c ≤ σ.b` branch, the file itself,
+which the directory's invariant (`snapDirKeep`'s body `snapDirBody`) still holds: `j` is saved (`E`) and its
+removal fact `Rm j = monoNatLbOwn γm (j + 1)` is refuted by the counter's authority at `c ≤ j`, so `j ∈ M`, a file
+with its image; the restart takes it out (`snapDir_take`) as `fileAt`. Nothing removes it in between: the
+fork's `purgeFile` no longer purges `.snap.db` files (`a4d2bb172`, in the pin's history;
+`nonissues/etcd-purge-snapdb-unopened.md`), `ReleaseSnapDBs` removes only below the released index (and then
+gives `Rm`). (2) The file's stored index is `j` exactly: the image certificate `srvImageM … j Ds` (the
+invariant's `img`, and this row's `□ srvImageM`) has `imageRestAt … j …`, the receiver's save gives it. -/
+def snapRowB2 (γ : SrvRaft) (dd : GoString) (σ : StorContents) (i : w64) (γd : GName) (c : Nat) :
+    IProp GF :=
+  iprop(⌜σ.b ≤ uint.nat i ∧ c ≤ uint.nat i + 1⌝ ∨
+    ∃ j : w64, ⌜uint.nat j = σ.b ∧ uint.nat i < σ.b⌝ ∗ snapSaved γd j ∗
+      (⌜c ≤ σ.b⌝ ∨ ⌜c = σ.b + 1⌝ ∗ ∃ Ds : backend.Data,
+        backend.fileAt (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM γ.authOn γ j Ds))
+
 /-- **Member `id`'s data directory as its last stop left it, at that incarnation's request names
 `ρ`** (DRAFT, R2c; see the file header and `notes/restart-plan.md`, "R2c: the image's content"):
 - raft's part (the WAL): the id vacant (`node.Stop`'s `nodeVacant`), the node's durable state
@@ -277,14 +302,14 @@ def srvDiskImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S 
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
     -- (item 3, 2026-11-28, approved by coordinator-E on #50 22:57:17Z) the files at their history `Hs`,
     -- and its dangling snapshot records valid snapshots of the cluster (`walDanglingValid`)
-    (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl Hs) ∗
+    (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
     -- (restart S6a, (b′)) the member's snapshot directory: the invariant its first start allocated
     -- (at raft's names for the member, its images' certificate the cluster's auth mode's), and the
     -- member's removal counter, at most one past the image's index; (S6a-2) the invariant's
     -- snapshotter's paths the data directory `dd`'s, which a restarted snapshotter's are (`bootOkR`)
     -- (wal-link, 2026-11-19: the invariant of the directory `config.snapDirOf dd` itself)
     (∃ (γd γm : GName) (c : Nat),
-      ⌜γ.snapLoc id = some γd ∧ c ≤ uint.nat i + 1⌝ ∗
+      ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
       snapDirInvH (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
         (fun j => monoNatLbOwn γm (uint.nat j + 1)) ∗
       monoNatAuthOwn γm 1 c))
@@ -843,7 +868,7 @@ would send Go to the first-start branch (`wal.Unsaved`, `Discard`): `γ.cl.bootL
 it, the bootstrap log being non-empty (`bootPremiseR`'s members, `ps ≠ []`). -/
 def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U : BootURLs)
     (γ : SrvRaft) (id : w64) (N : Nat) (dir : w64 → List GoString) : IProp GF :=
-  iprop(□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
+  iprop((□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (L : List EntryModel) (D : backend.Data)
       (M : GMap Loc MemStorNamesRec),
     ⌜σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i ∧
       bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
@@ -885,7 +910,37 @@ def bootstrapRestartContract (cfg : go_etcd_io.etcd.server.v3.config.ServerConfi
         srvFilesCH cfg.DataDir' id σ Hs D }}
       (App (Val (@! bootstrap)) (Val #cfg))
     {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
-        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }})
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs i L D M b }}) ∗
+  -- (R3-34, 2026-11-29, approved by coordinator-E on #50 7258317491) the `.snap.db` recovery, `bootstrapCrashContract`'s
+  -- second case verbatim: the WAL's snapshot (a revived dangling record) above the backend's index `i`
+  (□ ∀ (σ : StorContents) (Hs : WalHist) (i : w64) (D : backend.Data) (j : w64) (Ls : List EntryModel)
+      (Ds : backend.Data) (M : GMap Loc MemStorNamesRec),
+    ⌜uint.nat i < σ.b ∧ uint.nat j = σ.b ∧
+      backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
+      walReadFacts σ ∧ γ.cl.bootLen ≤ σ.commit ∧
+      bootCfgOk cfg ∧ cfg.ForceNewCluster' = false ∧ cfg.DedicatedWALDir' = srvWalDirOf cfg.DataDir' ∧
+      storage.dbOpensOk ∧
+      N + 7 + bootWB ≤ backend.wbInit ∧
+      (∀ f, ((restModel (W64 0) γ.boot Ls).mem.lookup f).map apply.MemberM.peerURLs =
+        ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+      clusterVerLogOk Ls ∧
+      -- (A-1, 2026-11-28) as case 1's, at the snapshot file's index `j` (`bootOkR`'s)
+      (uint.nat j = 0 ∨ σ.hs.Term' ≠ W64 0)⌝ -∗
+    (∃ (γk : KVNames) (A : List EntryModel) (u : Bool),
+      ⌜γk.c0 = W64 0 ∧ imageRestAt γk γ.boot j Ls Ds ∧ imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+      mvcc.api.mvccImage Ds (kvModel γk A) (crevOf γk A) u) -∗
+    -- (keepfix-d) the snapshot file's stored term is the committed term of its index (its image
+    -- certificate's row, `srvImage`)
+    (⌜j = W64 0⌝ ∨ srvCIPair γ.cl j (metaTermOf Ds)) -∗
+    {{ zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff⌝ ∗
+        bootCfgRO cfg U ∗ memStorRegAuth M ∗
+        srvFilesCH cfg.DataDir' id σ Hs D ∗
+        backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds }}
+      (App (Val (@! bootstrap)) (Val #cfg))
+    {{ (b : Loc) (err : GoInterface), RET (PairV #b #err);
+        ⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗ bootOkR cfg γ id N dir σ Hs j Ls Ds M b }}))
 
 end boot
 

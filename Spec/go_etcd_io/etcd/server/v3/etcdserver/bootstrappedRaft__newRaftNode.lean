@@ -89,7 +89,7 @@ abbrev bootstrappedRaft.newRaftNode.spec : Prop :=
       -- (P5, 2026-11-25: until then the caller's `rnDurInv` at the WAL names `ν`) the open WAL's records as
       -- the boot hands them over (`rnBootWal`): the crash-aware durability is allocated here, once the
       -- node is started (raft's durable state, which it holds, is the wrapper's only then)
-      "Hwal" ∷ rnBootWal γr h bt ∗
+      "Hwal" ∷ rnBootWal γr cv.ID' h bt ∗
       -- (wal-link L3) the snapshotter (`NewStorage`'s precondition)
       "#Hssi" ∷ snap.isSnapshotter ss sd ∗
       -- (premise-fixes-6) the wrapper's logger a zap logger (`newRaftNode`'s, which it logs through)

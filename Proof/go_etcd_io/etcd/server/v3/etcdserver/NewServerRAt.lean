@@ -93,7 +93,7 @@ theorem bootstrapAtR_of_restart (cfg : go_etcd_io.etcd.server.v3.config.ServerCo
     (L : List EntryModel) (D : backend.Data) (M : GMap Loc MemStorNamesRec) :
     bootstrapRestartContract (GF := GF) cfg U γ id N dir ⊢ bootstrapAtR cfg U γ id N dir σ i L D M := by
   unfold bootstrapRestartContract bootstrapAtR
-  iintro #H
+  iintro ⟨#H, -⟩
   imodintro
   iintro %Hs %Hp Hst Hpr
   ihave Hc := H $$ %σ %Hs %i %L %D %M [] [Hst]
@@ -176,7 +176,7 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
   · iexfalso; ipureintro; omega
   icases snapDirKeep_handle _ _ _ _ $$ Hsdi with ⟨#Hsdh, Hsdi⟩
   imod nodeVacant_arm γ.cl id E $$ Hvac with ⟨%x, Hvac, Hct⟩
-  ihave Hws := wal.stopImage_intro γ.cl S σ i Hw.1 hb hc Hw.2 $$ [Hcert Hl]
+  ihave Hws := wal.stopImage_intro γ.cl S σ i Hw.1 hc Hw.2 $$ [Hcert Hl]
   · iframe Hcert Hl
   imodintro
   ileft
@@ -192,7 +192,9 @@ theorem srvCrashImageAt_disk (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoS
     · ipureintro; exact hcs
     iexists γd, γm, c
     iframe Hsdh Hmn
-    ipureintro; exact ⟨Hsl, Hrow.2⟩
+    isplitr
+    · ipureintro; exact Hsl
+    ileft; ipureintro; exact Hrow
   isplitr
   · ipureintro; exact Hw.2
   isplitl [Hct]

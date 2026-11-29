@@ -728,7 +728,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · iframe Hpath Hcd
   -- (row 3, 2026-11-28) the files at their history
   -- (item 3, 2026-11-28) with the history's dangling snapshot records valid (`rnWalClosedW`'s)
-  ihave Hfc : iprop(∃ Hs : WalHist, srvFilesCH dd C.rn.id σ Hs D ∗ walDanglingValid C.rn.node.cl Hs)
+  ihave Hfc : iprop(∃ Hs : WalHist, srvFilesCH dd C.rn.id σ Hs D ∗
+    walDanglingValid C.rn.node.cl (C.rn.node.snapLoc C.rn.id) Hs)
     $$ [Hw Hfh]
   · iexists Hsw; iframe Hdang; iunfold srvFilesCH; iframe Hw Hfh
   -- the image
@@ -743,7 +744,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   have h2 := hσ.2.1
   have h3 := hσ.2.2
   rw [hpre] at h2 h3
-  ihave Hσc := wal.stopImage_intro _ S σ ai hσ.1 (by simp at h2; omega) (by simp at h3; omega) hwrf
+  ihave Hσc := wal.stopImage_intro _ S σ ai hσ.1 (by simp at h3; omega) hwrf
     $$ [Hσc Hdag]
   · iframe Hσc Hdag
   iframe Hvac Hrst HA HM Hfc Hconf Hσc
@@ -767,7 +768,10 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icombine Hdd1 Hddo gives %hddo
   iexists γdo, γm, cm
   isplitr
-  · ipureintro; exact ⟨hloc, by omega⟩
+  · ipureintro; exact hloc
+  -- (R3-34) the snapshot row's first case: the WAL's snapshot at or below the backend's index
+  isplitr
+  · iunfold snapRowB2; ileft; ipureintro; exact ⟨by simp at h2; omega, by omega⟩
   isplitr
   · rw [show (fun j : w64 => monoNatLbOwn (GF := GF) γm (uint.nat j + 1)) = snapRmM γm from rfl]
     first | (rw [hddo]; iexact Hsdinv) | (rw [← hddo]; iexact Hsdinv)

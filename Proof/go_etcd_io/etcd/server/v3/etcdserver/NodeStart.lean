@@ -910,7 +910,7 @@ abbrev NodeStartSpecR : Prop :=
         -- restart's view) the restart's handover of the WAL (`rnRestartWal`), the records within the
         -- restart's view `⟨S, σ.hs, none, P⟩` and `P` committed: the crash-aware durability is
         -- allocated in `bootstrappedRaft.newRaftNode` (the isolated restart step, `rnRestartAllocK.law`)
-        "Hwrec" ∷ rnRestartWal γr.cl hw σ ∗
+        "Hwrec" ∷ rnRestartWal γr.cl (γr.snapLoc cv.ID') hw σ ∗
         "%Hwvok" ∷ ⌜ViewOk ⟨S, σ.hs, none, srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)⟩ σ⌝ ∗
         "#HP" ∷ isCommittedLogLb γr.cl (srvLE ⟨γr, [], W64 0⟩ (A₀.take σ.b)) }}
       (App (App (App (Val (b @!! go.GoType.PointerType bootstrappedRaft.ty @!! go!"newRaftNode"))

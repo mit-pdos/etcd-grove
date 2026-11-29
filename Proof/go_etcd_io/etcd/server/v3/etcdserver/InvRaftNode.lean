@@ -2407,7 +2407,7 @@ invariant's `HistReadOk`, at `Close`), and (R3-31, 2026-11-29) its reader's fold
 dangling snapshot records valid snapshots of the cluster (`walDanglingValid`, the stop image's). -/
 def rnWalClosedW (γ : RNNames GF) (σ : StorContents) : IProp GF :=
   iprop(∃ (cid : w64) (Hs : WalHist), walFilesAt γ.wal.h.toWalA γ.id cid σ Hs true ∗
-    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs⌝ ∗ walDanglingValid γ.node.cl Hs)
+    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs⌝ ∗ walDanglingValid γ.node.cl (γ.node.snapLoc γ.id) Hs)
 
 /-- **The wrapper `r`'s WAL, closed, its records `σ`** (`raftNode.stop.spec`'s): `rnWalClosedW` at
 the WAL of `r`'s storage. -/
