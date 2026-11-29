@@ -55,7 +55,7 @@ func main() {
 		}
 		go func() {
 			for {
-				time.Sleep(5 * time.Second)
+				time.Sleep(time.Second)
 				fmt.Println("collector: " + collector.Stats(s))
 			}
 		}()

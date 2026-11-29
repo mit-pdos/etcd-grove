@@ -222,13 +222,21 @@ func round(t *testing.T, i int, bin string) {
 	os.MkdirAll(outDir, 0o755)
 	lines, gzErr := gzipTo(stream, filepath.Join(outDir, name+".ndjson.gz"))
 	os.WriteFile(filepath.Join(outDir, name+".config"), []byte(configName(n, pv)+"\n"), 0o644)
+	collStats := ""
+	if b, err := os.ReadFile(r.LogPath("collector")); err == nil {
+		for _, l := range strings.Split(string(b), "\n") {
+			if strings.HasPrefix(l, "collector: ") {
+				collStats = strings.TrimPrefix(l, "collector: ")
+			}
+		}
+	}
 	outcome := "ok"
 	if runErr != nil {
 		outcome = "FAIL: " + strings.SplitN(runErr.Error(), "\n", 2)[0]
 	}
 	appendLine(filepath.Join(outDir, "INDEX.tsv"), strings.Join([]string{name, configName(n, pv), strconv.Itoa(lines),
 		dur.String(), fmt.Sprintf("kills=%d restarts=%d", r.Stats.Kills.Load(), r.Stats.Restarts.Load()),
-		r.NetStats(), outcome}, "\t"))
+		r.NetStats(), collStats, outcome}, "\t"))
 	t.Logf("round %d (%s, %s): %v, %d lines; crashes: %s; network: %s", i, name, configName(n, pv), dur, lines,
 		r.Stats.String(), r.NetStats())
 	if gzErr != nil {
