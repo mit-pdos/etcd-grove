@@ -328,7 +328,7 @@ theorem distEtcd_laws [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumption
         iright; iright
         isplitr
         · ipureintro
-          exact ⟨hro, linkv.txnPlain_txnOf _ _ _, etcd_txnlin.txnNoZeroEnd_txnOf _ _ _⟩
+          exact ⟨hro, (linkv.txnPlain_txnOf _ _ _).1, (linkv.txnPlain_txnOf _ _ _).2⟩
         iunfold kvOpAu1 at Hau1
         iunfold kvAu1 at Hau1
         iexact Hau1

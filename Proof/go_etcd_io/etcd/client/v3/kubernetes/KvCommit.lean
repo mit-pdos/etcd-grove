@@ -94,7 +94,7 @@ theorem txnCommitKv_of (hCommit : txn.Commit.spec (GF := GF) (hG := hG)) :
       simp only [↓reduceIte]
       iright; iright
       isplitl []
-      · ipureintro; exact ⟨hro, linkv.txnPlain_txnOf cs t e, txnNoZeroEnd_txnOf cs t e⟩
+      · ipureintro; exact ⟨hro, (linkv.txnPlain_txnOf cs t e).1, (linkv.txnPlain_txnOf cs t e).2⟩
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       iExactEq Hau; rfl
