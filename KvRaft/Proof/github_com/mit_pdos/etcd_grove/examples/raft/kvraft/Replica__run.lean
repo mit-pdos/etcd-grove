@@ -31,16 +31,13 @@ raft's facts on a `Ready` are its `readyRest` laws (G4, G7-G10, G14, G17, G20, G
 state's commit index, the image's: `img_snap_fresh_hs`). (G23: `MemoryStorage.ApplySnapshot`'s
 `memSnapLb γs 0` is `isReplicaR`'s `#HsnLb`.)
 
-`run`'s write (2026-11-29, #64): when `split := splitAllowed(snap, hs, prev)` (computed under `dmu`,
-after `Append`; `prev := hs` before `dmu` is the driver's hard state `hd`, `runInv`'s `hsOpt hsp hd`),
-a `Ready` that must be written is written in two: `persistEntries(r, prev.GetCommit())` if it has
-entries, as `persist.spec` (no claim: a batch pending in `dmu` is entered and left `fired`, `run`'s half
-of the phase untouched), with `run`'s half of `nodeRunning`; then `persist`, as for the atomic image
-(`persist.specRun`, which takes the results back from `fired`, for a cut batch; `persist.spec` for a
-commit-only one). In a `Ready` without a snapshot both branches are proved whatever `split` is; in one
-with a snapshot `split` is `false` (`splitAllowed.spec` gives it exactly), so the write is the atomic
-image. (Until 2026-11-29 this was `runContract`'s proof, the contract driver's copy of this one, whose
-split was also chosen at random.)
+`run`'s write (2026-11-29, #66): after the `Ready`'s hard-state, `write`, `split` and `first`
+decisions, one hold of `dmu`: the batch entered at once if commit-only (`kd_enter_now`), `saveReady`
+(its images, `ReadyImgs`, planned by `plan_none`/`plan_snap`: each a cut or the enter or no move,
+`PlanFrom`), the images written in order (`wp_kd_write`, three credits each), then `dmu` closed at the
+image after the `Ready` with the driver's new hard state (`KdImgC`). Then the snapshot installed, the
+messages sent (if not first), and the rest as before. `run`'s own `hs` is below the driver's
+(`KdHsLe`: after a restart raft's commit is raised to the log's start).
 -/
 module
 

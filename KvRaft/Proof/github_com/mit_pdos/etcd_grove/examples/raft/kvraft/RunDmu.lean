@@ -1,19 +1,14 @@
 /-
 Lean-first (no Rocq counterpart).
 
-# The end of `run`'s `dmu` section (2026-11-01, stage II (j))
+# `run`'s `dmu` section's lemmas (2026-11-01, stage II (j); 2026-11-29, #66)
 
-After a `Ready`'s storage changes, `dmu`'s invariant at the new image `M'`: the frozen bound raised to
-`fz'` (with its record, which the caller builds), the snapshot index's bound raised, the image's hard
-state's halves moved to the `Ready`'s, and the batch either recorded (`KdPhase.waiting`: a cut batch,
-which `persist` enters when it writes) or entered at once (a commit-only batch: the file's durable
-state moves without a write, the file lagging at most in its commit index; the writer is `dmu`'s
-also after a crash, the retired state refuted by `run`'s claim).
-
-kvraft (2026-11-22, decision C; drafted with no `.lake`, unchecked): no crashed flag; `dmu` also keeps
-the file's handle and call permission (`kdDmuRest`); a commit-only batch is entered through the file's
-invariant `kdFileInvK` (outside a write's window: the file keeps its contents, which hold the new
-durable state, its commit only moved).
+`kd_claim_idle`: `run`'s claim finds the phase idle. `kd_enter_now`: a commit-only batch entered at once,
+through the file's invariant (outside a write's window: the file keeps its contents, which hold the new
+durable state, `contents_commit_only`: its commit only moved, the file an earlier image, below the
+driver's commit index). `frozen_extend`: the frozen record raised to the delivered log. (Until
+2026-11-29 also the section's two ends, `dmu_close_cut`, recording a cut batch for `persist`, and
+`dmu_close_enter`; `run` now closes `dmu` itself after its writes.)
 -/
 module
 

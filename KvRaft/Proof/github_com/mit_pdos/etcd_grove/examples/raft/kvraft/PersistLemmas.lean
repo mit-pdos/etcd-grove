@@ -86,7 +86,7 @@ def kdRunKeep (γ : KdNames) (n : NodeH) (q : Qp) : Option (GName × RaftState �
   | none => nodeRunning n γ.r.cluster kdRaftN q
   | some _ => iprop(emp)
 
-/-- **What a write leaves of the pending batch**: its results, saved at `γb` (`dmu`'s `fired`). -/
+/-- **What a write leaves of the pending batch**: its results, saved at `γb` (the writer takes them back, `kd_pend_prep`). -/
 def kdPendOut : Option (GName × RaftState × Qp) → IProp GF
   | none => iprop(emp)
   | some (γb, _, _) => iprop(∃ R : IProp GF, savedPropOwn γb DFrac.discard R ∗ R)
