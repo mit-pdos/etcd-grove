@@ -764,10 +764,120 @@ theorem Replica.run.wp_proof
         rcases HIh with h' | h'
         · rw [h']; exact HMA
         · rw [h']; exact Nat.le_refl _
-      · -- the writes done: the batch entered
-        try wp_auto
-        trace_state
-        sorry
+      -- the writes done: the batch entered
+      obtain ⟨Hj0, Hjle, Hpl, Hfo⟩ := Hj
+      have Hjn : sint.nat j = Is.length := by rw [← Hbl, Hill.1]; word
+      rw [Hjn, List.drop_length] at Hpl
+      have Hwd : w = KdWst.done := Hpl
+      subst Hwd
+      iunfold kdWstR at Hw
+      try wp_auto
+      -- the frozen bound raised to the delivered log; the receipt
+      imod append_none_post st ρ.ms ρ.γs c D ce es k Hsi.2.2.1 Hin Hidx Hk
+        $$ Hrec HfzD Hcef Hb with ⟨#HfzD', Hrcpt⟩
+      have HcL : uint.nat M.hs.Commit' ≤ uint.nat M.prev + M.ents.length := HMok.2.2.2.2.2.2.2.1
+      have Hfz0c : max fz (uint.nat M.prev) ≤ uint.nat hd.Commit' := by
+        rcases Hfzc with h' | h' <;> omega
+      have Hfz0l : max fz (uint.nat M.prev) ≤ uint.nat M.prev + M.ents.length := by
+        rcases Hfzc with h' | h' <;> omega
+      have Htk := imgAppend_take (imgSetHardState M (if ch then h else M.hs)) k es
+        (max fz (uint.nat M.prev) - uint.nat M.prev)
+        (fun hne => by have := G17' hne; simp only [imgSetHardState]; omega)
+        (by simp only [imgSetHardState]; omega)
+      rw [← HsA] at Htk
+      have HbS : uint.nat S.base.index' ≤ uint.nat M.prev := by
+        have := HSM.1; simp only [kdContents] at this; word
+      have Hent := img_frozen_facts AI (readyDurable S (phsNext hd h) none es) (D ++ ce) (uint.nat M.prev)
+        (max fz (uint.nat M.prev)) (max fz (uint.nat M.prev)) (by rw [← Hd0']; exact HAok.2)
+        (by rw [HAprev]) (Nat.le_refl _) (by omega) (by
+          intro i hi1 hi2
+          have hj : i - D.length - 1 < ce.length := by simp only [List.length_append] at hi2; omega
+          obtain ⟨x, hx⟩ : ∃ x, ce[i - D.length - 1]? = some x := ⟨_, List.getElem?_eq_getElem hj⟩
+          refine ⟨x, ?_, ?_⟩
+          · rw [List.getElem?_append_right (by omega), show i - 1 - D.length = i - D.length - 1 by omega]
+            exact hx
+          · have Hg := G14 (i - D.length - 1) x hx (by rw [readyDurable_base_none]; omega)
+            rw [readyDurable_base_none] at Hg ⊢
+            rw [show ((D.length : Int) + 1 + ((i - D.length - 1 : Nat) : Int)) = (i : Int) by omega,
+              show D.length + (i - D.length - 1) - uint.nat S.base.index' =
+                i - 1 - uint.nat S.base.index' by omega] at Hg
+            exact Hg)
+      ihave #Hfzo : memLog ρ.γs (uint.nat M.prev + 1) DFrac.discard
+          (M.ents.take (max fz (uint.nat M.prev) - uint.nat M.prev)) $$ []
+      · rw [show max fz (uint.nat M.prev) - uint.nat M.prev = fz - uint.nat M.prev by omega]
+        iexact Hfz
+      ihave #Hfz3 := frozen_extend ρ.γs (uint.nat M.prev) M.ents AI.ents c (max fz (uint.nat M.prev))
+        (D ++ ce) (by omega) (by omega) Htk Hent $$ [Hfzo HfzD']
+      · iframe Hfzo HfzD'
+      have Hfzc3 : max (max fz (uint.nat M.prev)) (D ++ ce).length ≤ uint.nat AI.hs.Commit' ∨
+          max (max fz (uint.nat M.prev)) (D ++ ce).length ≤ uint.nat AI.prev := by
+        rw [HAhs, HAprev]
+        have G10' := G10
+        cases ch
+        · rw [Hph0 rfl] at G10'
+          simp only [Bool.false_eq_true, ↓reduceIte]
+          omega
+        · simp only [↓reduceIte]
+          have := Hph1 rfl
+          left; rw [← this]; omega
+      have HAc : KdImgC AI (phsNext hd h) := by
+        refine ⟨⟨?_, ?_, ?_⟩, ?_, ?_⟩
+        · rw [HAhs]; cases ch
+          · rw [Hph0 rfl]; exact HmT
+          · rw [Hph1 rfl]; rfl
+        · rw [HAhs]; cases ch
+          · rw [Hph0 rfl]; exact HmV
+          · rw [Hph1 rfl]; rfl
+        · rw [HAhs]; cases ch
+          · rw [Hph0 rfl]; exact HmC
+          · rw [Hph1 rfl]; exact Nat.le_refl _
+        · rw [HAprev]; omega
+        · rw [HAprev, HAhs]; cases ch
+          · rw [Hph0 rfl]; simpa using HmR
+          · rw [Hph1 rfl]; simp only [↓reduceIte]; omega
+      -- `dmu` closed: the image after the `Ready`, the file written (or kept), the phase idle
+      imod ghostVar_update_halves ((none : Option GName), st0'.durable) ρ.ph.ph _ _ $$ Hph Hclaim
+        with ⟨Hph, Hclaim⟩
+      ihave Hcm : ghostVar ρ.ph.cm (1 : Qp).half hd $$ [Hcm]
+      · rw [← Hcmeq]; iexact Hcm
+      imod ghostVar_update_halves (phsNext hd h) ρ.ph.cm _ _ $$ Hcm Hcmh with ⟨Hcm, Hcmh⟩
+      imod mono_nat_own_update (max (max fz (uint.nat M.prev)) (D ++ ce).length) (by omega) $$ Hic
+        with ⟨Hic, #Hicl'⟩
+      ihave Hmeta : memStorMeta ρ.ms ρ.γs AI.hs $$ [Hmeta]
+      · rw [HAhs]; iexact Hmeta
+      ihave #Hfz3' : memLog ρ.γs (uint.nat AI.prev + 1) DFrac.discard
+          (AI.ents.take (max (max fz (uint.nat M.prev)) (D ++ ce).length - uint.nat AI.prev)) $$ []
+      · rw [HAprev]; iexact Hfz3
+      ihave His : monoNatAuthOwn ρ.ph.is 1 (uint.nat AI.snap.Metadata'.Index') $$ [His]
+      · rw [HAsnap]; iexact His
+      ihave #HcertA : kdSnapCert γ AI.snap $$ []
+      · rw [HAsnap]; iexact Hcert
+      ihave Hwr : kdWriter ρ.ph.fl st0'.durable o' $$ [Hwr]
+      · simp only [KdWst.S]; iexact Hwr
+      wp_apply sync.Mutex.wp_Unlock _ _ $$ [$Hdmu $Hlocked Himage Hmeta Hic His Hcm Hdh Hcpm Hwr Hph]
+      · inext
+        iunfold kdDmuInv
+        iexists ip, AI, max (max fz (uint.nat M.prev)) (D ++ ce).length
+        iframe Himg Himage Hmeta Hic Hfz3' His Hdh
+        isplitr
+        · ipureintro; exact Hfzc3
+        isplitl [Hcm]
+        · iexists phsNext hd h; iframe Hcm; ipureintro; exact HAc
+        isplitl [Hcpm]
+        · iexists qc; iexact Hcpm
+        iexists st0'.durable, o', KdPhase.idle
+        iframe Hwr HcertA
+        isplitr
+        · ipureintro; exact HAok.1
+        isplitr
+        · ipureintro; exact Hfo
+        simp only [kdPhaseInv]
+        iframe Hph
+        ipureintro; exact HAok.2
+      try wp_auto
+      subst Hst0 Hst0'
+      iunfold kdBatchRes at Hw
+      icases Hw with ⟨Hdrv, #Hmsgs⟩
       -- sent after the write
       wp_join iprop(r_ptr ↦ r ∗ rd_ptr ↦ rdv ∗ send_ptr ↦ f) at next with [Hmq r rd send]
         as ⟨r, rd, send⟩
@@ -1053,12 +1163,12 @@ theorem Replica.run.wp_proof
         iframe
         unfold runInv
         iexists D ++ ce, phsNext hd h, readyDurable S (phsNext hd h) none es, roleAfter role ss, ap', csp',
-          mA, m', A', ret, rf, c, rest, ps', lead', hsp'
+          mA, m', A', ret, rf, c, rest, ps', lead', hsp', hl'
         iframe
         iframe Hcp HfzD' HhsO' Hps2 Hicl2
         ipureintro
         obtain ⟨Ht, Hv, -⟩ := readyDurable_tv S (phsNext hd h) none es
-        refine ⟨⟨Ht, Hv⟩, Hlead', ?_, by omega, by omega, ?_⟩
+        refine ⟨⟨Ht, Hv⟩, Hhl', Hlead', ?_, by omega, by omega, ?_⟩
         · rcases Hsv1 with h' | ⟨h', h''⟩
           · rw [h']; exact Hc1
           · rw [h']; word
