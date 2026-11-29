@@ -585,6 +585,180 @@ theorem tT_disc {σ0 σ : StorContents} {B : WalHist} (hD : TDisc σ0 B σ) (h0 
       · cases h'; exact tT_commitLe hTm (walSaveSnap_commitLe m c1)
       · rw [walFoldChkD_from hR2] at h'; cases h'; exact tT_commitLe hT2 h2
 
+/-! ## The body over an image (packet "R3-24", steps 1-3) -/
+
+theorem tDisc_hs {σ0 σ : StorContents} {B : WalHist} (hD : TDisc σ0 B σ) (h0 : σ0.commit ≤ σ0.last) :
+    B.foldl walHsStep σ0.hs = σ.hs := by
+  obtain ⟨-, -, -, hf⟩ := tT_disc hD h0
+  obtain ⟨R', d', h, hT, -⟩ := hf σ0 false (tT_refl _)
+  exact (walFoldChkFrom_hs (walFoldChkD_from h)).symm.trans hT.1
+
+theorem tDisc_filter {σ0 σ : StorContents} {B : WalHist} (hD : TDisc σ0 B σ) (h0 : σ0.commit ≤ σ0.last)
+    {c : Nat} (hc : σ.commit ≤ c) : B.filter (walKeep c) = B := by
+  obtain ⟨-, -, ck, -⟩ := tT_disc hD h0
+  refine List.filter_eq_self.2 fun o ho => ?_
+  cases o with
+  | save _ _ => rfl
+  | snap m al => simp only [walKeep, decide_eq_true_eq]; exact Nat.le_trans (ck m al ho) hc
+
+theorem walCommitLeFrom_one {τ : StorContents} {o : WalOp} {d : Bool} (hτ : τ.commit ≤ τ.last)
+    (ho : ∀ σ', walFoldChkFrom τ [o] d = some σ' → σ'.commit ≤ σ'.last) : walCommitLeFrom τ [o] d :=
+  walCommitLeFrom_snocD (H := []) (walCommitLeFrom_nilD τ d hτ) rfl ho
+
+theorem tJ_readEntHi {Rb σb σl : Nat} {Rents : List EntryM} {d : Bool} {e : EntryM} {st : List EntryM × Bool}
+    (h : readEnt Rb (Rents, d) e = some st) (he : σl + 1 < uint.nat e.Index')
+    (hj : tJ Rb (Rb + Rents.length) σb σl) : tJ Rb (Rb + st.1.length) σb σl := by
+  obtain ⟨hb, hl, hj⟩ := hj
+  unfold readEnt at h
+  simp only at h
+  by_cases h1 : uint.nat e.Index' ≤ Rb
+  · simp only [h1, ↓reduceIte, Option.some.injEq] at h; subst h; simp only [tJ, List.length_nil]; omega
+  · by_cases h2 : uint.nat e.Index' - Rb - 1 ≤ Rents.length
+    · simp only [h1, h2, ↓reduceIte, Option.some.injEq] at h; subst h
+      simp only [tJ, List.length_append, List.length_take, List.length_singleton]; omega
+    · cases d
+      · simp only [h1, h2, ↓reduceIte, Bool.false_eq_true, reduceCtorEq] at h
+      · simp only [h1, h2, ↓reduceIte, Option.some.injEq] at h; subst h; exact ⟨hb, hl, hj⟩
+
+theorem tJ_readEntsHi {Rb σb σl : Nat} : ∀ (es : List EntryM) {Rents : List EntryM} {d : Bool}
+    {st : List EntryM × Bool}, es.foldlM (readEnt Rb) (Rents, d) = some st →
+    (∀ e ∈ es, σl + 1 < uint.nat e.Index') → tJ Rb (Rb + Rents.length) σb σl → tJ Rb (Rb + st.1.length) σb σl
+  | [], _, _, _, h, _, hj => by
+    simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at h; subst h; exact hj
+  | e :: es, Rents, d, st, h, he, hj => by
+    simp only [List.foldlM_cons, Option.bind_eq_bind] at h
+    obtain ⟨⟨R1e, R1d⟩, h1, h2⟩ := Option.bind_eq_some_iff.1 h
+    exact tJ_readEntsHi es h2 (fun x hx => he x (List.mem_cons_of_mem _ hx))
+      (tJ_readEntHi h1 (he e (List.mem_cons.2 (Or.inl rfl))) hj)
+
+/-- **Torn entries above `σ`'s next index** keep `T` against `σ` (or fail). -/
+theorem tT_tornHi {X σ X' : StorContents} {es : List EntryM} {d d' : Bool} (hT : tT X σ)
+    (he : ∀ e ∈ es, σ.last + 1 < uint.nat e.Index')
+    (h : walFoldChkD X [.save ⟨W64 0, W64 0, W64 0⟩ es] d = some (X', d')) : tT X' σ := by
+  rw [walFoldChkD_save1] at h
+  obtain ⟨st, hst, hX⟩ := Option.map_eq_some_iff.1 h
+  simp only [Prod.mk.injEq] at hX
+  obtain ⟨rfl, rfl⟩ := hX
+  exact ⟨by simp only [phsNext_zero]; exact hT.1, tJ_readEntsHi es hst he hT.2⟩
+
+/-- **What the body of an image gives** (packet "R3-24", steps 1-3): a discipline state `σ'` with
+commit ≤ last such that, from any `R` with `T` against the round's start, at every commit `c` at least
+the image's, the fold of the kept records has commit ≤ last on every prefix and, where it succeeds,
+ends with `T` against `σ'`. -/
+def tBody (σ0 : StorContents) (I' : WalHist) : Prop :=
+  ∃ σ', σ'.commit ≤ σ'.last ∧ uint.nat (I'.foldl walHsStep σ0.hs).Commit' = σ'.commit ∧
+    σ0.commit ≤ σ'.commit ∧ ∀ R d, tT R σ0 → ∀ c, σ'.commit ≤ c →
+    walCommitLeFrom R (I'.filter (walKeep c)) d ∧
+    ∀ R' d', walFoldChkD R (I'.filter (walKeep c)) d = some (R', d') → tT R' σ'
+
+theorem tBody_full {σ0 σ : StorContents} {B : WalHist} (hD : TDisc σ0 B σ) (h0 : σ0.commit ≤ σ0.last) :
+    tBody σ0 B := by
+  obtain ⟨c1, c0, -, hf⟩ := tT_disc hD h0
+  refine ⟨σ, c1, by rw [tDisc_hs hD h0]; rfl, c0, fun R d hT c hc => ?_⟩
+  rw [tDisc_filter hD h0 hc]
+  obtain ⟨R1, d1, hR1, hT1, hcl⟩ := hf R d hT
+  refine ⟨hcl, fun R' d' h => ?_⟩
+  rw [hR1] at h; cases h; exact hT1
+
+/-- The tail shapes after a high record `m`: nothing, or a torn `Save` (no state) of entries above `m`. -/
+def tTailOk (m : SnapshotMetadataM) (T : WalHist) : Prop :=
+  T = [] ∨ ∃ es, T = [.save ⟨W64 0, W64 0, W64 0⟩ es] ∧ ∀ e ∈ es, uint.nat m.Index' < uint.nat e.Index'
+
+theorem tBody_torn {σ0 σ1 σ2 : StorContents} {B : WalHist} {h : HardStateM} {es : List EntryM}
+    (hD : TDisc σ0 B σ1) (h0 : σ0.commit ≤ σ0.last) (hd : tDSave σ1 h es σ2) (k : Nat) :
+    tBody σ0 (B ++ [.save ⟨W64 0, W64 0, W64 0⟩ (es.take k)]) := by
+  obtain ⟨c1, c0, -, hf⟩ := tT_disc hD h0
+  obtain ⟨τ, hτ, hτc, hτl⟩ := tDSave_torn hd c1 k
+  refine ⟨τ, hτl, ?_, by omega, fun R d hT c hc => ?_⟩
+  · simp only [List.foldl_append, List.foldl_cons, List.foldl_nil, walHsStep, phsNext_zero,
+      tDisc_hs hD h0]; exact hτc.symm
+  rw [hτc] at hc
+  rw [List.filter_append, tDisc_filter hD h0 hc]
+  simp only [List.filter_cons, walKeep, ↓reduceIte, List.filter_nil]
+  obtain ⟨R1, d1, hR1, hT1, hcl⟩ := hf R d hT
+  obtain ⟨R2, d2, hR2, hT2⟩ := tT_save hτ hT1 d1
+  refine ⟨walCommitLeFrom_snocD hcl hR1 fun σ' h' => ?_, fun R' d' h' => ?_⟩
+  · rw [walFoldChkD_from hR2] at h'; cases h'; exact tT_commitLe hT2 hτl
+  · rw [walFoldChkD_append, hR1, Option.bind_some, hR2] at h'; cases h'; exact hT2
+
+theorem tBody_tail {σ0 σ1 : StorContents} {B T : WalHist} {m : SnapshotMetadataM} {al : Bool}
+    (hD : TDisc σ0 B σ1) (h0 : σ0.commit ≤ σ0.last) (hl : σ1.last < uint.nat m.Index') (hT : tTailOk m T) :
+    tBody σ0 (B ++ .snap m al :: T) := by
+  obtain ⟨c1, c0, -, hf⟩ := tT_disc hD h0
+  have hTf : T.foldl walHsStep σ1.hs = σ1.hs ∧ ∀ c, T.filter (walKeep c) = T := by
+    rcases hT with rfl | ⟨es, rfl, -⟩
+    · exact ⟨rfl, fun _ => rfl⟩
+    · simp only [List.foldl_cons, List.foldl_nil, walHsStep, phsNext_zero, List.filter_cons, walKeep,
+        ↓reduceIte, List.filter_nil, implies_true, and_self]
+  refine ⟨σ1, c1, ?_, c0, fun R d hR c hc => ?_⟩
+  · simp only [List.foldl_append, List.foldl_cons, walHsStep, tDisc_hs hD h0, hTf.1]; rfl
+  rw [List.filter_append, tDisc_filter hD h0 hc, List.filter_cons, hTf.2]
+  obtain ⟨R1, d1, hR1, hT1, hcl⟩ := hf R d hR
+  have hX : ∃ X dX L1, (if walKeep c (.snap m al) = true then WalOpG.snap m al :: T else T) = L1 ++ T ∧
+      walFoldChkD R1 L1 d1 = some (X, dX) ∧ tT X σ1 ∧ walCommitLeFrom R1 L1 d1 := by
+    by_cases hmc : walKeep c (.snap m al) = true
+    · refine ⟨walSaveSnap R1 m, walSnapDisc R1 d1 m, [.snap m al], by simp [hmc], rfl, ?_, ?_⟩
+      · obtain ⟨hh, hlt, -⟩ := tT_hi hT1 hl c1
+        refine ⟨hh, ?_⟩; simp only [tJ, StorContents.last] at hlt ⊢; omega
+      · exact walCommitLeFrom_one (tT_commitLe hT1 c1) fun σ' h' => by
+          cases h'; exact walSaveSnap_commitLe m (tT_commitLe hT1 c1)
+    · exact ⟨R1, d1, [], by simp [hmc], rfl, hT1, walCommitLeFrom_nilD _ _ (tT_commitLe hT1 c1)⟩
+  obtain ⟨X, dX, L1, hL, hX1, hXT, hXcl⟩ := hX
+  rw [hL, ← List.append_assoc]
+  have hRX : walFoldChkD R (B ++ L1) d = some (X, dX) := by
+    rw [walFoldChkD_append, hR1, Option.bind_some, hX1]
+  have hcl1 : walCommitLeFrom R (B ++ L1) d := walCommitLeFrom_appendI hcl hR1 hXcl
+  rcases hT with rfl | ⟨es, rfl, hes⟩
+  · rw [List.append_nil]; refine ⟨hcl1, fun R' d' h => ?_⟩; rw [hRX] at h; cases h; exact hXT
+  · have he : ∀ e ∈ es, σ1.last + 1 < uint.nat e.Index' := fun e he => by have := hes e he; omega
+    refine ⟨walCommitLeFrom_snocD hcl1 hRX fun σ' h' => ?_, fun R' d' h => ?_⟩
+    · obtain ⟨d'', h''⟩ := walFoldChkD_of_from h'
+      exact tT_commitLe (tT_tornHi hXT he h'') c1
+    · rw [walFoldChkD_append, hRX, Option.bind_some] at h; exact tT_tornHi hXT he h
+
+/-- **Every image of a disciplined history has a body** (`tBody`). -/
+theorem tBody_img {σ0 σ : StorContents} {B : WalHist} (hD : TDisc σ0 B σ) (h0 : σ0.commit ≤ σ0.last)
+    {I' : WalHist} (hI : walImg B 0 I') : tBody σ0 I' := by
+  induction hD generalizing I' with
+  | nil => rw [walImg_nil0 hI]; exact tBody_full (.nil _) h0
+  | @save σ1 σ2 B h es hB hd ih =>
+    rcases walImg_snoc_cases hI with hI | rfl | ⟨h', es', k, ho, hk, rfl⟩
+    · exact ih hI
+    · exact tBody_full (.save hB hd) h0
+    · cases ho; exact tBody_torn hB h0 hd k
+  | @own σ1 B m al hB hm' ih =>
+    rcases walImg_snoc_cases hI with hI | rfl | ⟨h', es', k, ho, hk, rfl⟩
+    · exact ih hI
+    · exact tBody_full (.own hB hm') h0
+    · cases ho
+  | @recv σ1 σ2 B m al h es hB hl hd hmc hes ih =>
+    rcases walImg_append_cases hI with hI | ⟨i, hi, hI | ⟨h', es', k, ho, hk', hI⟩⟩
+    · exact ih hI
+    · have hi2 : i = 0 ∨ i = 1 := by simp at hi; omega
+      rcases hi2 with rfl | rfl
+      · simp only [Nat.zero_add, List.take_succ_cons, List.take_zero] at hI; subst hI
+        exact tBody_tail hB h0 hl (Or.inl rfl)
+      · simp only [Nat.reduceAdd, List.take_succ_cons, List.take_zero] at hI; subst hI
+        exact tBody_full (.recv hB hl hd hmc hes) h0
+    · have hi2 : i = 0 ∨ i = 1 := by simp at hi; omega
+      rcases hi2 with rfl | rfl
+      · simp at ho
+      · simp only [List.getElem?_cons_succ, List.getElem?_cons_zero, Option.some.injEq,
+          WalOpG.save.injEq] at ho
+        obtain ⟨rfl, rfl⟩ := ho
+        simp only [List.take_succ_cons, List.take_zero, List.append_assoc, List.singleton_append] at hI
+        subst hI
+        exact tBody_tail hB h0 hl (Or.inr ⟨_, rfl, fun e he => hes e (List.mem_of_mem_take he)⟩)
+
+/-- The images of a disciplined history then a received snapshot's record (`Reach.restartT`). -/
+theorem tBody_imgT {σ0 σ : StorContents} {B : WalHist} {m : SnapshotMetadataM} {al : Bool}
+    (hD : TDisc σ0 B σ) (h0 : σ0.commit ≤ σ0.last) (hl : σ.last < uint.nat m.Index') {I' : WalHist}
+    (hI : walImg (B ++ [.snap m al]) 0 I') : tBody σ0 I' := by
+  rcases walImg_snoc_cases hI with hI | rfl | ⟨h', es', k, ho, hk, rfl⟩
+  · exact tBody_img hD h0 hI
+  · exact tBody_tail hD h0 hl (Or.inl rfl)
+  · cases ho
+
 /-- **N1 (R3-21): an image at the mark whose read succeeds has `walCommitLe`.** Open: the induction over
 `Reach` with `Dom` over the folds of `A` at every commit `≥` its own (packet "R3-21"). -/
 theorem tSim_commitLe {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
