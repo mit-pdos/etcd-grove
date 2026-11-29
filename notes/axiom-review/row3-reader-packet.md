@@ -1899,6 +1899,11 @@ opaque; no top-level change. No lean-check server left on fk-lean2.
 
 ## R3-32 (2026-11-29): `walCommitLe` to the restart (option A); the `sorry` only in the dangling case
 
+(Option B, considered and not taken: put `walCommitLe Hs` into `wal.restartOk`'s body, `⌜walRead Hs = some σ
+∧ walCommitLe Hs⌝`, a strengthening of `bootstrap.wp_proofRestart`'s post. Not needed: the restart contract binds
+one `Hs` for its pre and post, and the pre's `walFilesC` already carries `walCommitLe Hs` since R3-31, so option
+A extracts it on the proof side with no trusted-text change; approved by the etcd_safe lead, #50, 2026-11-29.)
+
 Design `rsk/proposal.md`, option A and its split. **No trusted text changed** (no axiom, `walFilesC`, `bootOkR`,
 `wal.restartOk`, `srvFilesCH`).
 - `walFilesC_commitLe` (`WalRecsCrash.lean`), `srvFilesCH_commitLe` (`InvRestart.lean`): the pre's `walCommitLe Hs`,
