@@ -161,6 +161,21 @@ theorem srvFilesCH_idxLe (dd : GoString) (id : w64) (σ : StorContents) (Hs : Wa
     iexact Hw
   · ipureintro; exact hidx
 
+/-- (Row 3, 2026-11-29) **The files' history's read has its commit within its last index**
+(`walFilesC`'s `walCommitLe`, for the restart's handover). -/
+theorem srvFilesCH_commitLe (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data) :
+    srvFilesCH (GF := GF) dd id σ Hs D ⊢ srvFilesCH dd id σ Hs D ∗ ⌜walCommitLe Hs⌝ := by
+  unfold srvFilesCH
+  iintro ⟨⟨%a, %cid, %ha, Hw⟩, Hb⟩
+  icases walFilesC_commitLe _ _ _ _ _ _ $$ Hw with ⟨Hw, %hcl⟩
+  isplitl [Hw Hb]
+  · iframe Hb
+    iexists a, cid
+    isplitr
+    · ipureintro; exact ha
+    iexact Hw
+  · ipureintro; exact hcl
+
 /-- **The data directory of a crashed member's files is shorter than `2^60` bytes**
 (`srvFiles_dataDir_len`'s; item 3, 2026-11-28: at the files' history). -/
 theorem srvFilesCH_dataDir_len (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist)

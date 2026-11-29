@@ -184,6 +184,12 @@ at or above the last saved one the history reads as `σ`. -/
 def HistReads (σ : StorContents) (Hs : WalHist) : Prop :=
   ∀ c, uint.nat (walLastHS Hs).Commit' ≤ c → walReadAt Hs c = some σ ∧ walCommitLeAt Hs c
 
+/-- (Row 3, 2026-11-29) **The history has no dangling snapshot record**: none above its last saved commit
+(the records a restart's read drops and a later commit's read revives, `walDanglingValid`). -/
+def walNoDangling (Hs : WalHist) : Prop :=
+  ∀ (m : SnapshotMetadataM) (al : Bool), WalOpG.snap m al ∈ Hs →
+    uint.nat m.Index' ≤ uint.nat (walLastHS Hs).Commit'
+
 /-- (P5-RESTART, option (B), 2026-11-26) **A read's snapshot comes from the base `σ0` or from `X`**: the
 read `τ` has `σ0`'s base and snapshot, or its snapshot is (the metadata of) a snapshot record of `X` at its
 base (`SnapSrc`'s second case). -/
@@ -531,12 +537,14 @@ abbrev rnDurK_take.law : Prop :=
 /-- (P5) **The restart's handover of the WAL** (`wal.restartOk_startK`'s, for the crash-aware
 durability's allocation at a restart): the open WAL's history `Hs`, the whole history synced, its indices
 within raft's room, and (P5 (b), 2026-11-26: until then the records with their history, `walRecsH`, and
-the eager fold's facts) what it reads as at every commit from its last saved one on: the records `σ`
-(`HistReads`). (Item 3, 2026-11-28) Its dangling snapshot records valid in the cluster `cl`
+the eager fold's facts) what it reads as: the records `σ` (`walRead`), along a fold with its commit within
+its last index (`walCommitLe`). (Row 3, 2026-11-29: until then at every commit from its last saved one on,
+`HistReads`, which is false with a dangling snapshot record; the allocation derives it when there is none,
+`histReads_of_noDangling`.) (Item 3, 2026-11-28) Its dangling snapshot records valid in the cluster `cl`
 (`walDanglingValid`, the image's). -/
 def rnRestartWal (cl : Cluster) (h : WalH GF) (σ : StorContents) : IProp GF :=
   iprop(∃ Hs : WalHist, walHistH h Hs true ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ∗
-    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ HistReads σ Hs⌝ ∗ walDanglingValid cl Hs)
+    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs⌝ ∗ walDanglingValid cl Hs)
 
 /-- (P5) **The crash-aware durability's allocation at a restart** (the isolated restart step, pending
 the restart slot's decision on #50: `wal.restartOk` over the reader's fold): from the restart's handover

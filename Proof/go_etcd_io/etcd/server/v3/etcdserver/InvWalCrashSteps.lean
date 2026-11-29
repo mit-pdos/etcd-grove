@@ -99,8 +99,7 @@ theorem rnRestartWal_snapDurTriv (cl : Cluster) (h : WalH GF) (σ : StorContents
   iintro Hw
   iunfold rnRestartWal at Hw
   icases Hw with ⟨%Hs, Hr, #Hsy, %Hp, #Hdg⟩
-  have hrd : walRead Hs = some σ := by
-    rw [walRead_eq_at]; exact (Hp.2 _ (Nat.le_refl _)).1
+  have hrd : walRead Hs = some σ := Hp.2.1
   isplitl [Hr]
   · iunfold rnRestartWal
     iexists Hs
@@ -684,7 +683,8 @@ log of the stop image agreeing with it), the image's WAL slot given back, and wh
 `Close` take. -/
 theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
     (w : Loc) (σ : StorContents) (Hs : WalHist) (cl : Cluster) (S : RaftState) (i : w64)
-    (l₀ : List LogEntry) (hl : l₀.length = σ.b) (hidx : walIdxLe (2 ^ 61 - 1) Hs) :
+    (l₀ : List LogEntry) (hl : l₀.length = σ.b) (hidx : walIdxLe (2 ^ 61 - 1) Hs)
+    (hcle : walCommitLe Hs) :
     wal.restartOk (GF := GF) cfg id cid w σ Hs ∗ wal.stopImage cl S σ i ∗ isCommittedLogLb cl l₀ ∗
       walDanglingValid cl Hs ⊢
       ∃ h : WalH GF, ⌜h.w = w⌝ ∗ rnRestartWal cl h σ ∗ ⌜ViewOk ⟨S, σ.hs, none, l₀⟩ σ⌝ ∗
@@ -692,11 +692,10 @@ theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
         ⌜h.dir = cfg.DedicatedWALDir'⌝ := by
   iintro ⟨Hro, Hsi, #Hl0, #Hdg⟩
   icases wal.restartOk_startK cfg id cid w σ Hs $$ Hro with ⟨%h, %Hw, Hr, #Hsy, %Hp, Ho, Hm, Hpg, %Hd⟩
-  obtain ⟨-, hrf⟩ := Hp
-  -- (item 2, 2026-11-28) the index bound `hidx` is the image's files' (`walFilesC`), passed by the caller.
-  -- WIP (row 3, item 3): `HistReads σ Hs` is false with a dangling snapshot record and becomes the
-  -- invariant's generalization (packet, "Item 3 design").
-  have hrd : HistReads σ Hs := sorry
+  obtain ⟨hrd, hrf⟩ := Hp
+  -- (item 2, 2026-11-28) the index bound `hidx` is the image's files' (`walFilesC`), passed by the caller;
+  -- (row 3, 2026-11-29) so is the commit-le `hcle`. The reads above the last saved commit (`HistReads`)
+  -- are the allocation's (`rnRestartAllocK_law_holds`), no longer the handover's.
   icases wal.stopImage_elim cl S σ i $$ Hsi with ⟨%HsI, #Hcert, ⟨%l', #Hl', %Hl'b, %Hag⟩⟩
   icases isCommittedLogLb_agree cl l₀ l' $$ [$Hl0 $Hl'] with %Hpre
   have hpre : l₀ <+: l' := by
@@ -720,11 +719,40 @@ theorem wal.restartOk_startRK (cfg : go_etcd_io.etcd.server.v3.config.ServerConf
   · iunfold rnRestartWal
     iexists Hs
     iframe Hr Hsy Hdg
-    ipureintro; exact ⟨hidx, hrd⟩
+    ipureintro; exact ⟨hidx, hrd, hcle⟩
   isplitr
   · ipureintro; exact hv
   iframe Hsi2 Ho Hm Hpg
   ipureintro; exact Hd
+
+/-- (Row 3, 2026-11-29) **OPEN (row 3, item 3): the restart's allocation with a dangling snapshot record**
+(`rnRestartAllocK.law`'s case of a history `Hs` holding a snapshot record above its last saved commit
+`c0`, reachable: etcd's `SaveSnap` of a received snapshot precedes the `Save` of its commit, and a crash
+between leaves the record). The only `sorry` of the restart. Its case without a dangling record is proved
+(`rnRestartAllocK_law_holds`, by `histReads_of_noDangling`).
+
+Why it is open: the invariant's reads (`HistReadsK`, through `rnDurK_alloc_law_holds`) and its certificates'
+base (`CertBaseK`, through `walHistCertsK_alloc`) are stated over `HistReads σ Hs` (every read at `c ≥ c0`
+is `σ`), which is **false** here: the read at `c = m.Index'` revives the record `m` (base `m.Index'`, while
+`σ`'s base is at most `c0`), as real Go does after a later commit-raising `Save`
+(`examples/axiomcx/row3reader`, `TestDanglingSnapRevived`). So the statement below is not provable from
+the current invariant (`rnDurInvK`), and no fact of the restart can make it so.
+
+What item 3 must do (`notes/axiom-review/row3-reader-packet.md`, "Item 3 design", R3-10): generalize
+`recsAt`/`HistReadsK`/`CertBaseK` to the history's dangling records (the read at `c` revives the dangling
+records at or below `c`; their certificates are `walDanglingValid`, given here), then prove this lemma
+with `rnDurK_alloc_law_holds` and `walHistCertsK_alloc` at the generalized reads, and delete it. -/
+theorem rnRestartAllocK_dangling (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF)
+    (h : WalH GF) (σ : StorContents) (S : RaftState) (l₀ : List LogEntry) (Hs : WalHist)
+    (_hv : ViewOk ⟨S, σ.hs, none, l₀⟩ σ) (_hidx : walIdxLe (2 ^ 61 - 1) Hs)
+    (_hrd : walRead Hs = some σ) (_hcl : walCommitLe Hs) (_hdg : ¬ walNoDangling Hs) :
+    ⊢ walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) -∗
+      walDanglingValid γn.cl Hs -∗ walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
+      raftState γn.cl id S ={⊤}=∗
+      ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗
+        rnWalViewK νk (⟨S, σ.hs, none, l₀⟩, none) ∗
+        token νk.ν.stop ∗ token νk.ν.app ∗ walCommitLb νk.ν l₀ :=
+  sorry
 
 /-- (P5) **`rnRestartAllocK.law`** (the isolated restart step): `rnDurK_alloc.law` at the restart's
 records, with `histOk_restart`. (P5-RESTART, option (B), 2026-11-26: until then a `sorry` for the
@@ -736,9 +764,15 @@ theorem rnRestartAllocK_law_holds : rnRestartAllocK.law (GF := GF) := by
   iintro Hw #Hc #Hd #Hl HrS
   iunfold rnRestartWal at Hw
   icases Hw with ⟨%Hs, Hr, #Hsy, %Hp, #Hdg⟩
-  obtain ⟨hidx, hrd⟩ := Hp
+  obtain ⟨hidx, hrd0, hcl⟩ := Hp
+  -- (row 3, 2026-11-29) a dangling snapshot record: the open case (item 3)
+  by_cases hnd : walNoDangling Hs
+  case neg =>
+    ihave Hx := rnRestartAllocK_dangling γn id x sd h σ S l₀ Hs hv hidx hrd0 hcl hnd $$ Hr Hsy Hdg Hc Hd Hl HrS
+    iexact Hx
+  have hrd : HistReads σ Hs := histReads_of_noDangling hrd0 hcl hnd
   have hok : HistOkK ((⟨S, σ.hs, none, l₀⟩ : WalView), none) Hs Hs.length :=
-    histOk_restart hrd hidx ⟨hv.1, hv.2.2.1⟩
+    histOk_restart hrd0 hcl hidx ⟨hv.1, hv.2.2.1⟩
   ihave #Hhc := walHistCertsK_alloc γn.cl sd Hs σ hrd $$ [Hc Hd Hdg]
   · iframe Hc Hd Hdg
   imod rnDurK_alloc_law_holds γn id x sd h σ Hs Hs.length ⟨S, σ.hs, none, l₀⟩ hv rfl hv.2.2.2.2.1 hok hrd

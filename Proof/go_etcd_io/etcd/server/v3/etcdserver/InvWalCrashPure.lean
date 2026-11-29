@@ -373,6 +373,26 @@ theorem walKeep_all_exists (c0 : Nat) : ∀ (Hs : WalHist), ∃ c, c0 ≤ c ∧ 
       · simp only [walKeep, decide_eq_true_eq]; omega
       · exact walKeep_mono (by omega) o' (hall o' ho')
 
+/-- (Row 3, 2026-11-29) **Without a dangling snapshot record, the reads at every commit from the last saved
+one on are the read at it** (`HistReads` from `walRead` and `walCommitLe`): every record is kept at the last
+saved commit `c0` (`walNoDangling`), so at every `c ≥ c0` too, and the filter at `c` is the filter at `c0`. -/
+theorem histReads_of_noDangling {σ : StorContents} {Hs : WalHist} (hrd : walRead Hs = some σ)
+    (hcl : walCommitLe Hs) (hnd : walNoDangling Hs) : HistReads σ Hs := by
+  intro c hc
+  have hf : Hs.filter (walKeep c) = Hs.filter (walKeep (uint.nat (walLastHS Hs).Commit')) := by
+    apply List.filter_congr
+    intro o ho
+    cases o with
+    | save _ _ => rfl
+    | snap m al =>
+      have := hnd m al ho
+      simp only [walKeep, decide_eq_true_eq]
+      have h1 : uint.nat m.Index' ≤ c := by omega
+      simp [h1, this]
+  refine ⟨?_, ?_⟩
+  · unfold walReadAt; rw [hf]; exact hrd
+  · unfold walCommitLeAt; rw [hf]; exact hcl
+
 /-- **With nothing pending, the reads give the eager fold** (at a commit keeping every record). -/
 theorem histReadsK_fold {v : WalView} {σ : StorContents} {Hs : WalHist} (h : HistReadsK v σ Hs)
     (hp : v.pend = none) : walFoldChkFrom walFresh Hs = some σ := by
@@ -731,22 +751,22 @@ theorem histOk_enter {Hs : WalHist} {n : Nat} {v v' : WalView} {γb : Iris.GName
 
 /-- **The history's facts at an allocation** (a restart's read, `rnRestartWal`; a first start's empty
 history, `histOk_fresh`): the synced mark at the history's end, whose only crash prefix is the whole
-history, read as `σ` (`HistReads` at its last commit). -/
-theorem histOk_restart {Hs : WalHist} {σ : StorContents} {v : WalView} (hr : HistReads σ Hs)
-    (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hok : ImgOk v.S v.l σ) :
+history, read as `σ` (`walRead`, with `walCommitLe`: row 3, 2026-11-29, until then `HistReads`, of which
+only its last commit's case was used). -/
+theorem histOk_restart {Hs : WalHist} {σ : StorContents} {v : WalView} (hrd : walRead Hs = some σ)
+    (hcl : walCommitLe Hs) (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hok : ImgOk v.S v.l σ) :
     HistOkK (v, none) Hs Hs.length := by
-  obtain ⟨hrd, hcl⟩ := hr _ (Nat.le_refl _)
   unfold HistOkK PosOkK HistReadOk
   refine ⟨Nat.le_refl _, fun _ _ _ hp => by simp at hp, ?_, ⟨hidx, ?_⟩, ?_⟩
   · intro j hnj hj
     have hj' : j = Hs.length := by omega
     subst hj'
-    refine ⟨σ, by rw [List.take_length, walRead_eq_at]; exact hrd, ?_⟩
+    refine ⟨σ, by rw [List.take_length]; exact hrd, ?_⟩
     simp only [crashOk]; exact hok
   · intro j hnj hj
     have hj' : j = Hs.length := by omega
     subst hj'
-    rw [List.take_length, walCommitLe_eq_at]; exact hcl
+    rw [List.take_length]; exact hcl
   · intro j hnj hj
     have hj' : j = Hs.length := by omega
     subst hj'
@@ -754,7 +774,8 @@ theorem histOk_restart {Hs : WalHist} {σ : StorContents} {v : WalView} (hr : Hi
 
 /-- **A first start's history** (`wal.Create`'s: empty). -/
 theorem histOk_fresh {v : WalView} (hok : ImgOk v.S v.l walFresh) : HistOkK (v, none) [] 0 :=
-  histOk_restart (Hs := []) histReads_fresh
+  histOk_restart (Hs := []) (by rw [walRead_eq_at]; exact (histReads_fresh _ (Nat.le_refl _)).1)
+    (by rw [walCommitLe_eq_at]; exact (histReads_fresh _ (Nat.le_refl _)).2)
     (by unfold walIdxLe; exact ⟨fun _ _ _ h => by simp at h, fun _ _ h => by simp at h⟩) hok
 
 /-- (P5, 2026-11-25) **A commit-only batch keeps the crash images it does not sync** (`rnDurK_enter.law`'s

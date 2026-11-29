@@ -1896,3 +1896,23 @@ opaque; no top-level change. No lean-check server left on fk-lean2.
 2. Possible: `wal.restartOk_startRK`'s `HistReads σ Hs` sorry might use `walCommitLe Hs`, if the axiom's post passed it
    on (it does not today; a trusted-text change, not done).
 3. Cleanup (optional): `walFilesAt`'s eager conjunct, and `Close`'s eager premise with it, now feed nothing.
+
+## R3-32 (2026-11-29): `walCommitLe` to the restart (option A); the `sorry` only in the dangling case
+
+Design `rsk/proposal.md`, option A and its split. **No trusted text changed** (no axiom, `walFilesC`, `bootOkR`,
+`wal.restartOk`, `srvFilesCH`).
+- `walFilesC_commitLe` (`WalRecsCrash.lean`), `srvFilesCH_commitLe` (`InvRestart.lean`): the pre's `walCommitLe Hs`,
+  beside the `_idxLe` twins; `NewServerR` extracts it (`Hcle`) and passes it to `wal.restartOk_startRK` (new argument
+  `hcle : walCommitLe Hs`, after `hidx`).
+- `rnRestartWal` (defs, `InvWalCrash.lean`; in no axiom: its users are `newRaftNode`'s proved spec and the
+  allocation) carries `walIdxLe … Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs` in place of `walIdxLe … ∧ HistReads σ Hs`.
+  `wal.restartOk_startRK` is now sorry-free.
+- `histOk_restart` takes `walRead Hs = some σ` and `walCommitLe Hs` (the `c0` facts, all it used) for `HistReads`.
+- `walNoDangling Hs` (defs): every snapshot record at or below the last saved commit. `histReads_of_noDangling`
+  (`InvWalCrashPure.lean`): `walRead`, `walCommitLe`, `walNoDangling` give `HistReads` (the filters agree at every
+  `c ≥ c0`).
+- `rnRestartAllocK_law_holds` splits on `walNoDangling Hs`: without a dangling record, proved as before (through
+  `histReads_of_noDangling`); with one, `rnRestartAllocK_dangling` (`InvWalCrashSteps.lean`), the restart's
+  allocation at a dangling history, **the only `sorry` left of row 3**. It states the allocation (not `HistReads`,
+  which is false there), so item 3 proves it once `HistReadsK`/`CertBaseK` generalize to the dangling records, and
+  deletes it. The C1 caveat of the R3-31 review now concerns only histories with a dangling record.
