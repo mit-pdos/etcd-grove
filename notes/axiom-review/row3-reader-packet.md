@@ -1489,3 +1489,46 @@ runs' logs `run-7-2-2.log`, `run-9-3-2.log`). Not covered by the search: `Save`s
    lemmas; `H`; N2), with `¬ walHasMaxIdx I` added to `tSim_readOk`/`tSim_readsBack` and discharged in
    `tCandOk_readsBack` as `tRead_of_readAll` does (decision 1); then N1 from CL and strong `J` along `B`.
 3. Then R3-21's list: `MemberSim`, R3-17's remaining files, `gen-link --durable`, the leaves build on fk-lean2.
+
+## R3-24 (2026-11-29): the round-start invariant on paper (one-sided, no pairwise clause)
+
+Notation as R3-22/R3-23: `F_c(H)` = the fold of `walFoldChkFrom walFresh` over `H` filtered at `c`; `c_H` =
+`walLastHS H`'s commit; "seen in `(a, c]`" = a snapshot record of index in `(a, c]` occurs (kept at `c`) before the
+point considered. `σ` the discipline's state (`TDisc`).
+
+**The invariant** (replaces R3-23's pairwise `J*`): `Inv(A, σA)` := for every `c ≥ c_A`, either `F_c(A)` fails
+after a record seen in `(c_A, c]`, or `F_c(A) = R` with
+`R.hs = σA.hs ∧ σA.b ≤ R.b ∧ σA.last ≤ R.last ∧ (R.last = σA.last ∨ σA.last < R.b)` (strong `J` plus the
+**junk bound JB**: junk beyond `σA`'s end only above a base past it); and CL (every succeeding prefix of `F_c(A)` has
+commit ≤ last). Checked on reached states (`/shared/tmp/r3-24/jb.py`, MAXI 4: 4.5M pairs, JB 0 violations; the
+rest is R3-23's JL1/CL). JB implies the strong pairwise form for `c1 ≤ σA.last` (`invcheck3.py`, 10.6M pairs,
+0): `F_{c1}(A).b ≤ c1 ≤ σA.last` rules out JB's second disjunct.
+
+**Two generic facts.** (G1) `R.b` is the largest applied record index (or 0), so `F_c(H).b ≤ c`, and `F_c ⊇ F_{c1}`'s
+records for `c1 ≤ c`: `F_{c1}.b ≤ F_c.b`. (G2) Up to the first record seen in `(c1, c]`, `F_c` and `F_{c1}` apply
+the same operations, so they are equal (state and flag) or fail together.
+
+**Step** (`I` an image at the mark of `A ++ B` or `A ++ B ++ [snap m]`, `I = A ++ B'`, `c ≥ c_I ≥ c_A`):
+1. *Body (`T`, per disciplined op, `R = F_c` at the op's start, all body records kept: own `m ≤ σ.commit ≤ c_I`,
+   received `m ≤` the next `Save`'s commit `≤ c_I`).* `T(R, σ)` := strong `J` ∧ (`R.last = σ.last ∨ σ.last < R.b`).
+   Entry `e` (`σ.commit < e ≤ σ.last + 1`): `R` takes it in range or clears (`e ≤ R.b`); cases `e ≤ σ.b`,
+   `σ.b < e ≤ R.b`, `e > R.b` give `T` again (if `R.b = e` the first disjunct, if `R.b > e` the second). Hard state:
+   both. Own record (`m ≤ σ.commit ≤ σ.last ≤ R.last`): lasts unchanged, bases `max`; JB's second disjunct makes it a
+   no-op on `R`. Received record (`m > σ.last`): `m ≥ R.b` resets `R` to `σm`'s shape (base `m`, `[]`); `m < R.b`
+   leaves `R` with `R.b > m = σm.last`. `R` never fails (entries in range or `≤ R.b`); the flag is never used.
+2. *Torn tail, record kept or none:* the same steps from the torn state (`tDSave_torn`).
+3. *Tail record `m > c` (filtered at `c` and at `c_I`) then torn entries from `m + 1`:* by (G2), if nothing is seen in
+   `(c_I, c]`, `F_c(I)` = `F_{c_I}(I)` = `σI`. Otherwise `R1 = F_{c_I}`'s pre-tail state has `R1.last = σ.last < m`
+   (step 4's argument) so `σI = R1` (its flag ignores the entries); `R` keeps `R.last ≥ σ.last` and either is
+   unchanged with `R.last = σ.last` or ends with `R.b > σ.last`: `Inv`'s disjuncts against `σI`. A failure of `R` here
+   is after a seen record.
+4. *Conclusion at `c_I`:* `T(σI, σ')` and `σI.b ≤ c_I ≤ σ'.last` (G1, discipline `commit ≤ last`; torn: entries
+   `> commit`) force `σI.last = σ'.last`. Then for `c ≥ c_I`: `σI.b ≤ R.b` (G1), `σI.last = σ'.last ≤ R.last`, and
+   `T(R, σ')`'s disjuncts are JB against `σI`. A failure of `F_c(A)` after a record seen in `(c_A, c]` but none in
+   `(c_I, c]` would fail `F_{c_I}(A)` too (G2), contradicting `σI`. CL: along `B'`, `R.commit = σ.commit ≤ σ.last ≤
+   R.last`; in `A`, `Inv(A)`'s CL.
+Base: `Inv([], walFresh)` (`F_c([]) = walFresh`).
+**What this gives.** N1 = CL at `c_I` for every image (step 1-3 do not need `I` reached). N2: R3-22's `H` argument with
+strong `J` against the discipline in place of `J*` (the risky own-record step needed `R` in drop mode, which `T` never
+uses) plus Lemma A and Fact S. **Not yet checked by the tools:** `T` per op along the body (only its strong-`J` part,
+R3-23's JSW/JSS, and JB at round ends).
