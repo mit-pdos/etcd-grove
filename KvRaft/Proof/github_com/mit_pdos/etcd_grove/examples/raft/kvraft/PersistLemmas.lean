@@ -20,6 +20,7 @@ module
 
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.DefsLaws
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.SplitPlan
+public import KvRaft.Spec.github_com.mit_pdos.etcd_grove.examples.lib.durable.Write
 
 @[expose] public section
 
@@ -410,6 +411,41 @@ theorem kd_pend_prep (γ : KdNames) (id : w64) (n : NodeH) (st st' : NodeDriverS
       cases mv with
       | live => cases Hstep; iunfold kdWstR; iunfold kdMoveRes at HA; iexact HA
       | cut wp' => obtain ⟨-, -, rfl⟩ := Hstep; iunfold kdWstR; iunfold kdMoveRes at HA; iexact HA
+
+/-- (2026-11-29, #66) **One of `run`'s writes**: `durable.Write` of the image `I`, from `run`'s state `w`
+to `w'` by a move the plan allows (`KdStepOk`; `I` holds the state at `w'`), with three later credits. -/
+theorem wp_kd_write (wp_Write : github_com.mit_pdos.etcd_grove.examples.lib.durable.Write.spec (GF := GF) (hG := hG))
+    (γ : KdNames) (id : w64) (n : NodeH) (ph : KdDmuNames) (st st' : NodeDriverState) (ms : List QMsg)
+    (w w' : KdWst) (mv : Option KdMove) (q qc : Qp) (I : StorFile) (o : Option StorFile)
+    (Hstep : KdStepOk st st' w mv w') (hI : KdFileOk I)
+    (hS : StorageHolds (w'.S st st') (kdContents (some I)))
+    (Hdf : ph.fl.df.Ok) (Hdl : (encStor I).length < 2 ^ 63) :
+    ⊢ ∀ Φ : val → IProp GF,
+      isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.durable -∗
+      Fs.osInv -∗ Fs.osSharedInv ph.fl.fR -∗ DurFs.durInv ph.fl.γd ph.fl.df -∗
+      DurFs.durHandle ph.fl.γd ph.fl.df ph.fl.fR -∗ Fs.osCallPerm (Fs.callKey ph.fl.fR ph.fl.df.d) qc -∗
+      kdFileInvK γ id ph.fl -∗ nodeArm n γ.r.cluster ph.fl.x -∗ kdWriter ph.fl (w.S st st') o -∗
+      £ 1 -∗ £ 1 -∗ £ 1 -∗ nodeRunning n γ.r.cluster kdRaftN q -∗ kdSnapCert γ I.snap -∗
+      kdWstR γ id n st st' ms w -∗
+      (DurFs.durHandle ph.fl.γd ph.fl.df ph.fl.fR -∗ Fs.osCallPerm (Fs.callKey ph.fl.fR ph.fl.df.d) qc -∗
+        kdWriter ph.fl (w'.S st st') (some I) -∗ nodeRunning n γ.r.cluster kdRaftN q -∗
+        kdWstR γ id n st st' ms w' -∗ Φ #()) -∗
+      WP (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.durable.Write)) (Val #ph.fl.df.name))
+        (Val #(encStor I))) {{ Φ }} := by
+  iintro %Φ #Hdur #Hos #HosS #Hdi Hdh Hcpm #HfInv #Harm Hwr Hlc1 Hlc2 Hlc3 Hrun #Hcert Hw HΦ
+  imod kd_pend_prep γ id n st st' ms w w' mv q ⊤ Hstep $$ Hw Hrun
+    with ⟨%pb, Hkeep, %Hpb, Hpend, Hpost⟩
+  obtain ⟨HpbQ, HpbT⟩ := Hpb
+  iapply wp_fupd
+  iapply (wp_Write ph.fl.γd ph.fl.df ph.fl.fR qc (encStor I) Hdf Hdl)
+    $$ %(fun v => iprop(|={⊤}=> Φ v)) Hdur Hos HosS Hdi Hdh Hcpm
+  iapply kd_writeAU γ id n ph q (w.S st st') o I pb _ hI (by rw [HpbT]; exact hS)
+    $$ HfInv Harm Hwr Hlc1 Hlc2 Hkeep Hcert Hpend
+  iintro Hwr Hrun Hout Hdh Hcpm
+  rw [HpbQ, HpbT]
+  imod Hpost $$ Hout Hlc3 with Hw
+  imodintro
+  iapply HΦ $$ Hdh Hcpm Hwr Hrun Hw
 
 end lemmas
 

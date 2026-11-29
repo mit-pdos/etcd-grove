@@ -365,6 +365,75 @@ theorem split_plan_snap (st st' : NodeDriverState) (M A : StorFile) (ch : Bool) 
     simp only [Bool.false_eq_true, ↓reduceIte, List.nil_append]
     exact Htail 0 false
 
+/-- **The images of a `Ready` without a snapshot, planned** from `w0`: the batch's write point (a cut
+batch, written), or past its enter (a commit-only batch, entered at once; no entries). -/
+theorem plan_none (st st' : NodeDriverState) (M : StorFile) (ch : Bool) (h : HardStateM) (k : Nat)
+    (es : List EntryM) (write split : Bool) (Is : List StorFile) (w0 : KdWst)
+    (HR : ReadyImgs M none ch h k es write split Is)
+    (Hw0 : w0 = .done ∧ es = [] ∨ w0 = .at WritePt.init ∧ write = true)
+    (hA : KdFileOk (saveAfter M none ch h k es) ∧
+      StorageHolds st'.durable (kdContents (some (saveAfter M none ch h k es))))
+    (Hsp : split = true → w0 = .at WritePt.init → ∀ cs, ChunkCuts es.length cs →
+      PlanFrom st st' (.at WritePt.init)
+        (splitPre M none ch (saveAfter M none ch h k es) k es cs ++ [saveAfter M none ch h k es])) :
+    PlanFrom st st' w0 Is := by
+  unfold ReadyImgs at HR
+  cases write
+  · simp only [Bool.false_eq_true, ↓reduceIte] at HR
+    subst HR
+    rcases Hw0 with ⟨rfl, -⟩ | ⟨-, h⟩
+    · rfl
+    · cases h
+  · simp only [↓reduceIte] at HR
+    obtain ⟨cs, Hcs, rfl⟩ := HR
+    rcases Hw0 with ⟨rfl, rfl⟩ | ⟨rfl, -⟩
+    · -- no entries: no split image
+      have hp : splitPre M none ch (saveAfter M none ch h k []) k [] cs = [] := by
+        have h0 : decide (EntsSplitP M ([] : List EntryM)) = false := rfl
+        simp [splitPre, snapSplitB, chunksB, write3B, h0]
+      cases split
+      · exact plan_done st st' _ hA.1 hA.2
+      · simp only [↓reduceIte, hp, List.nil_append]; exact plan_done st st' _ hA.1 hA.2
+    · cases split
+      · exact plan_live st st' _ _ hA.1 hA.2
+      · simp only [↓reduceIte]; exact Hsp rfl rfl cs Hcs
+
+/-- The images' snapshots: the image's before the `Ready`, or the `Ready`'s. -/
+theorem readyImgs_snap (M : StorFile) (so : Option SnapshotM) (ch : Bool) (h : HardStateM) (k : Nat)
+    (es : List EntryM) (write split : Bool) (Is : List StorFile)
+    (HR : ReadyImgs M so ch h k es write split Is) :
+    ∀ I ∈ Is, I.snap = (snapImg M so).snap := by
+  have Hsa : (saveAfter M so ch h k es).snap = (snapImg M so).snap := by
+    unfold saveAfter; rw [imgAppend_snap]; cases ch <;> rfl
+  unfold ReadyImgs at HR
+  cases write
+  · simp only [Bool.false_eq_true, ↓reduceIte] at HR; subst HR; intro I h; cases h
+  · simp only [↓reduceIte] at HR
+    obtain ⟨cs, -, rfl⟩ := HR
+    intro I hI
+    rcases List.mem_append.1 hI with h1 | h1
+    · cases split
+      · cases h1
+      · simp only [↓reduceIte, splitPre, List.mem_append] at h1
+        rcases h1 with (h1 | h1) | h1
+        · split at h1
+          · simp at h1; subst h1; rfl
+          · cases h1
+        · split at h1
+          · simp only [List.mem_map] at h1
+            obtain ⟨c, -, rfl⟩ := h1
+            rw [imgAppend_snap]
+            unfold chunkBase; split
+            · rfl
+            · cases so with
+              | none => rfl
+              | some sv => simp_all [chunksB]
+          · cases h1
+        · split at h1
+          · simp at h1; subst h1; exact Hsa
+          · cases h1
+    · simp at h1; subst h1; exact Hsa
+
 end pure
 
 end kvraft
