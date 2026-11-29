@@ -320,3 +320,57 @@ Upamanyu's decision via coordinator-E (#50, 19:23Z); ledger "2026-11-29 · T1" (
    `etc/gen-specs-pkginit.py --check` clean after regeneration; `etc/tier-check.py --check` ok. (`etc/bounds-check.py
    --check` fails on `examples/etcd/dist/client` spec-thread 2 vs 0, files this branch's K10-8 does not touch.)
 4. Next: K10 step 3 (`storeDoOk`'s post via the store's wire), now without a raw disjunct.
+
+## K10-9 (2026-11-29): K10 step 3, the chain to `storeDoOk`'s post; HARD STOP (a design step false in Lean)
+
+### The chain (DESIGN-K10-0 §2-§3 after D2)
+
+For `a`, `x` with `addrsL[x.Client] = a`, `storeDoOk`'s atomic triple at `E = drvED ∪ pendDN` is `Do a (mkOk Input #x)
+StoreCodec() StoreAttempt` under:
+
+1. `Do.spec_svc` (exists, K10-3) at `S := storeSvc γo : DoSvc Input SOut` (new, K10-7's), `i := x`, `Fu := factsOf x`.
+   Its premises: `isPkgInit remote`, `mapCtx`, `svcAddr` (K10-7's `sN`), `budUnits = True` (`mapCtx_alloc ⊤ []`),
+   `ivAt (mkOk Input #x) x` (`storeSvc.ivAt x i := ⌜x = mkOk Input #i⌝`), a read's `□ upd` (`storeUpdD_read`, exists),
+   the choice (`pendD_choice`, exists, fed lintest's AU as `linAUD` and `£ 1`), and **`doCodecOk storeSvc
+   StoreCodec()`** (new: `storeCodec_ok`, below). `threadTok` is framed around `Do`.
+2. `SOut` (new): the 18 plain fields of `Output` (no `Raw`, D2) and `compacted`; `encOut o` = `encOutput`'s bytes.
+3. The codec (new, one `Spec`/`Proof` pair per Go function, kvremote's `EncInput`/`DecOutput` as template, mechanical):
+   `encObj`, `decObj`, `EncInput`, `DecInput`, `encOutput`, `DecOutput` (over `enc`'s specs; byte functions
+   `inputBytesK`, `objBytes`, `outBytes` with their injectivity from `enc`'s `*_append_inj`); `EncStoreOut` and
+   `compacted` (server half, K10-7's `storeOp_svcOp` side: `compacted`'s triple is the server form of `ovAt`'s premise
+   or a real spec over `IsResourceExpired.spec`); the closures `IsRead` (`isWrite.spec`, exists), `Unknown`,
+   `IsUnknown`.
+4. The post (new: `storeDo_post_known`, `storeDo_post_unk`): known, `ovRcv v o` (client form: `v = mkOk StoreOut #so`,
+   `so`'s plain fields and `Compacted` are `o`'s) and `Φb o = ∃ o_c, srvOk x o_c o ∗ K o_c`: the step equality
+   transfers by `o`'s plain fields; `storeIoOk g0 x so.Out'` from `srvOk`'s `k8setcd3S.ioOk` by `storeIoOk_of_k8s`
+   (exists; `storeIoOk` reads only `x` and `y.Err'`); `OutRevsBelow`, the 200 cap, the `Compacted` provenance,
+   `cachedObjOk` from `srvOk` (K10-4's strengthened `Serve` post: still parameters `srvOk`/`factsOf` of
+   `storeUpdD`). Unknown: `Ψ := K (unkOut x)` committed by `pendD_choice`; `Unknown`'s values (`Err = EOther` or
+   `WFailed`, `Compacted = false`) satisfy every fact; a decoded `IsUnknown` answer gets them from `Fu = factsOf x`.
+
+### HARD STOP: `doCodecOk storeSvc StoreCodec()` (and `wireOk storeSvc StoreCodec()`) is unprovable
+
+The store's wire is asymmetric (the far side encodes a `k8s.Output`, the client decodes a `StoreOut`), but
+`RSvc`/`wireOk` have ONE `ovAt` for both the value `EncOut` takes and the value `DecOut` returns, and ONE `unkAns` for
+both a non-output the far side may answer (encoded by `EncOut`) and `Unknown(in)`'s value:
+
+- `wireOk`'s `EncOut` clause `∀ v o, {{ ovAt v o }} EncOut v` and its `DecOut` clause `{{ b ↦* encOut o }} DecOut b
+  {{ ok → ovAt x o }}`: `DecOut` returns a `StoreOut`, so `ovAt` must hold of a `StoreOut`, and then `EncOut`
+  (`EncStoreOut(out.(k8s.Output))`) panics on it.
+- `doCodecOk`'s `Unknown` clause gives `unkAns i v` of a `StoreOut`, and `wireOk`'s `∀ i v, unkAns i v → {{ True }}
+  EncOut v` then panics too; `doCodecOk`'s `IsUnknown` clause on every `ovAt v o` panics on the server form
+  (`out.(StoreOut)` of a `k8s.Output`).
+
+`Do` itself never calls `EncOut`/`DecIn`, and `Serve` never encodes `Unknown`'s value nor calls `IsUnknown`: only the
+statements conflate the two sides. Proposed fix (Net/ only, no trust; kvremote, counter, etcd-dist, K11's compactor
+unchanged in meaning):
+- `RWire` gains `ovRcv : GoInterface → O → IProp GF := ovAt` (persistent; default for every existing instance): what
+  `DecOut` returns. `wireOk`'s `DecOut` clause concludes `S.ovRcv x o`; `Report.spec`'s post `S.ovAt v o` becomes
+  `S.ovRcv v o` (equal by default for every caller).
+- `DoSvc` gains `unkOut : I → GoInterface → Prop` (`Unknown`'s values) with `unkAns_out : ∀ i v, unkAns i v → unkOut i
+  v`; `RBase.doSvc` sets `unkOut := unkAns`. `doCodecOk`'s `Unknown`/`IsUnknown` clauses use `unkOut` and `ovRcv`.
+- `Do.spec_svc`'s post: `(∃ o, S.ovRcv v o ∗ ⌜S.isUnk o = false⌝ ∗ Φ o) ∨ (Ψ ∗ (⌜S.unkOut i v⌝ ∨ ∃ o, S.ovRcv v o ∗
+  ⌜S.isUnk o = true⌝ ∗ Fu o))` (was `ovAt`/`unkAns`). `Do.spec` (RBase) text unchanged.
+- The store then sets `unkAns := False` (`k8s.Serve` always answers an `Output`), `ovAt` = the server form
+  (`Output` with plain fields `o`'s and `compacted`'s result `o.compacted`), `ovRcv` = the client form.
+Estimate: ~0.5 session (Defs/DoSvc/Do/Report/serveConn proofs; builds of remote's importers).
