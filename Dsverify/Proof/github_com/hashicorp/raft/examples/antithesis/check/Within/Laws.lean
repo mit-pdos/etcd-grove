@@ -43,7 +43,7 @@ theorem Undo.Within.mono {b b' : Nat} (hb : b ≤ b') {u : Undo} (h : u.Within b
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13⟩ := h
   have hb' : (b : Int) ≤ b' := by exact_mod_cast hb
   exact ⟨h1.mono hb, h2.mono hb, h3.mono hb, h4.mono hb, h5.mono hb, h6.mono hb, h7.mono hb,
-    h8.mono hb, by omega, by omega, fun f hf => (h11 f hf).mono hb, by omega,
+    h8.mono hb, Nat.le_trans h9 hb, by omega, fun f hf => (h11 f hf).mono hb, by omega,
     fun v hv => (h13 v hv).mono hb⟩
 
 /-- **A state within a budget is within any larger one** (an action's successor, within
