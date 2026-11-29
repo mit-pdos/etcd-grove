@@ -453,3 +453,31 @@ Internal only: no trusted text, no axiom/sorry/opaque, no top-level statement.
 **Next:** §10's steps (3)-(5): `TailShape.pos` without `∉ rz`, `WinCrash`/`WinCrashW` by direct decoding
 (`crashTo_tailW` + `tailShape_win`), `drop_rz` and `RzW1`'s window lemmas and `TailStepW`'s resize-window
 write lemmas deleted; then W1 step 1 (§6). Build `Link` and the WAL tester's leaves at the end.
+
+## 13. W1-L (2026-11-29): §10 (3)+(4) done; START HERE for the next agent
+
+**Done (two commits; each builds `…storage.wal.Link` on fk-lean2, 4167 jobs: `~/eg/logs/w1l-1.log`, `w1l-2.log`).**
+Internal only: no trusted text, no axiom/sorry/opaque, no top-level statement.
+- `3615c4e51b`: `TailShape.pos` without `q.2 ∉ rz` (`tailShape_win`: the resize case is `q.1 = 0 = S.getD b 0`).
+- `e0b92717fa`: the resize first steps' crash steps decode over the new layout's own candidates.
+  `rzStart_pure` (TruncSupPure) via `tailCrashStep_rzStart` = `tailCrashStep_any` with the new
+  `WalAbsD` (`walAbsD_full_tail`, as `rzStart_pureR`); `rzGrow_pure` via the new `tailCrashStep_rzGrow`
+  (F-Z: `tailCrashStep_any`; `RepOld`: `crashOkA_tailRep` with `repOld_rzGrow`), and takes `C.Ok`,
+  `TailZeros ∨ RepOld`, `TailBound` (GrowSup passes `walCodec_ok`, its `TailZK`, its `TailBound`).
+  Deleted: `AsOfW.drop_rz`, `W1G.drop_rz`, `latestAt_append_lt`, `valAt_append_pos`, `crashOkA_win`,
+  `crashOkA_rz`, `crashOkA_rzStart`, `crashOkA_rzGrow`, `fileCrashedR_rzMeta_win`/`_grow`. Landings keep
+  `crashOkA_same`, whose W1 step is `W1G.prefix` (same candidates, shorter bytes). Moved: `tailCrashStep_any`
+  (TailWriterW to RzWals, which now imports TailCrashW), `rzSeg_zf` (TruncSupPend to RzWals),
+  `repOld_rzGrow` (GrowSup to RzGrow, which now imports TailCrashRep).
+- **`TailStepW`'s "resize-window write lemmas": none to delete.** `walAbsD_announceW` is one lemma for
+  every window write (after a write past the size too); its truncate-window case is already void
+  (`NoRzW`, W1-K). No separate lemma models `cut`'s old flush-after-truncate.
+
+**Not done:** (c) W1 step 1 and (d) the WAL tester's leaves (session at its context stop).
+**Next:** (c) per §5/§6: `AsOfW cs v o len` without `rz` (drop `∧ p.2 ∉ rz`; `AsOfOne f f' o len :=
+AsOfW f.cand f'.cache o len`; `AsOfOneG`, `W1G` drop `rzOf`), `AsOfW.not_rz_window` deleted, `of_last`/
+`split_zero` lose their `∉ rz` premises, the header rewritten to the approved English; repair users
+(`grep -rn "AsOfW\|AsOfOneG\|W1G\|segRzOf\|mono_rz" Proof WalTester`). Record before/after in §5.
+Then (d): `etc/importers.py --leaves` on the changed files (WalTester/ ones) and build them with `Link`.
+Host: fk-lean2's worktree has both commits' files (rsync); bundle-sync its HEAD to `e0b92717fa` first
+(as at the start of W1-L: `git fetch <bundle>`, `git reset refs/…`, the working tree already matches).
