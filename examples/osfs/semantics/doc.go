@@ -38,7 +38,16 @@
 //	data_torn_source_page.go      a write torn at a source page (A)  CrashFile (measured)
 //	data_mixed_writeback.go       a rewrite during writeback (B)     CrashFile (measured)
 //	data_failed_fsync.go          a failed fsync changes nothing     Fsync
-//	data_sizes_since_sync.go      any size a pwrite passed through   OsFile.crashSizes, CrashFile
+//	data_sizes_since_sync.go      crash sizes since the last sync:   OsFile.crashSizes (ofDisk, synced,
+//	                              the synced size, each ftruncate's  land), CrashFile
+//	                              target, any size a pwrite or
+//	                              fallocate passed through
+//	data_inflight_pwrite_size.go  a pwrite in flight: a size between CrashFile (in-flight, not isTrunc),
+//	                              a crash size and its target        OsChange.ofWrite, PWriteStart/Finish
+//	                              (measured, 2026-11-29)
+//	data_inflight_truncate_size.go  an ftruncate in flight, crash    CrashFile (in-flight, isTrunc),
+//	                              before it lands: a crash size or   OsChange.ofResize, FtruncateStart/Finish
+//	                              its target exactly (measured)
 //	data_resize_chunks.go         partial fallocate (F5)             CrashFile (targets), FallocFinish
 //	data_truncate_size_exact.go   an ftruncate's size is exact       OsFile.crashSizes, OsChangeKind.isTrunc, CrashFile
 //	                              (pending review)

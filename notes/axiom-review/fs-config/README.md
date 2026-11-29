@@ -8,7 +8,7 @@ checked against (the flip-flops of rounds 1-4: `fs-v2-r4.md`).
 
 | | C |
 |---|---|
-| Kernel | Linux 7.0 (7.0.0-38-generic, Ubuntu), x86-64, 4 KiB pages, no swap |
+| Kernel | Linux 7.0 (any 7.0.* build, as `check.sh` checks), x86-64, 4 KiB pages, no swap. Builds measured: 7.0.0-38-generic (Ubuntu; the first rounds) and 7.0.0-1017-aws (Ubuntu's AWS build, the hosts fk-lean1/2: the crash-size runs of 2026-11-28/29, `fs-szcrash-evidence.md`, and the link runs, `fs-link/results.md`); each experiment names the build it ran on |
 | Filesystem | one local ext4, `mkfs.ext4` defaults (e2fsprogs 1.47: 4 KiB blocks, extents, `has_journal`, `metadata_csum`, `orphan_file`; no `bigalloc`, `fast_commit`, `casefold`, `inline_data`) |
 | Mount | ext4's default options: `data=ordered`, `delalloc`, `dioread_nolock`, barriers; any `commit=` interval; not `journal_async_commit`, `nobarrier`, `data=journal`/`writeback`, `nodelalloc`, `dioread_lock`, read-only |
 | Process | `RLIMIT_FSIZE` unlimited; Go 1.27.3 (the pinned toolchain); every page of a `pwrite`'s source can be faulted in (no memory-cgroup OOM failing a kernel-mode fault: it gives `EFAULT` after progress, mid-page) and no allocation fails in the write path (an `ENOMEM` in `write_begin` after a short copy stops mid-page): both assumed, from the kernel source, for the page-cut rule (`GooseLang/Ext/Fs/Impl.lean`'s header) |

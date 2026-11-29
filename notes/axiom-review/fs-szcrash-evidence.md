@@ -115,6 +115,7 @@ bbolt's crash proof needs it (`XsAl`: whole-page sizes between `DB.grow`'s `Trun
   trusted text in `Impl.lean` already scopes every rule to C (its header); a sentence naming these
   four in `OsFile.szCrash`'s docstring is left to the semantics' owner (this note is read-only on Lean).
 
-Configuration caveat: the runs used fk-lean1's AWS kernel (`7.0.0-1017-aws`); C's table names
-`7.0.0-38-generic`. `check.sh` accepts any `7.0.*` (and passed: ext4 defaults, 4 KiB blocks,
+Configuration caveat: the runs used fk-lean1's AWS kernel (`7.0.0-1017-aws`); C's table named
+`7.0.0-38-generic` (since 2026-11-29, S7e: C's kernel row reads "any 7.0.* build, as `check.sh`
+checks" and names both builds measured, `fs-config/README.md`). `check.sh` accepts any `7.0.*` (and passed: ext4 defaults, 4 KiB blocks,
 `data=ordered`, `delalloc`). This machine (`systemd-nspawn`, no loop devices) cannot run them.

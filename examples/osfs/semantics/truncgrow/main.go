@@ -16,6 +16,26 @@
 //	                       (down), ftruncate 16384 (down). The sizes the model allows at a crash (crashSizes):
 //	                       16384, [16384, 22384], 20007, 40961, [40961, 45961],
 //	                       18000; before 37a88a324f any size in [16384, 45961]
+//	truncgrow szcx FILE    S7r's workload (2026-11-29; /shared/tmp/s7r/szcx/main.go's
+//	                       loop): the file synced at 16384 by fdatasync, then forever,
+//	                       10 ms apart: append 6000 bytes at 16384, ftruncate 40961
+//	                       (up, while the on-disk size lags), pwrite 100 bytes at 0,
+//	                       ftruncate 20007 (down), pwrite 100 bytes at 30000 (past the
+//	                       end after a truncate), ftruncate 16384, fdatasync. The
+//	                       model's crash sizes: [16384, 30100] and 40961
+//	truncgrow pwinfl FILE  a pwrite in flight (data_inflight_pwrite_size.go): the file
+//	                       synced at 16384, then forever: one pwrite of 32 MiB at
+//	                       16384 (one system call), while another goroutine calls
+//	                       syncfs(2) every 2 ms, so that writeback moves the on-disk
+//	                       size while the pwrite runs (as memory pressure may); then
+//	                       ftruncate 16384, fdatasync. The model's crash sizes:
+//	                       [16384, 16384+32 MiB]
+//	truncgrow trinfl FILE  an ftruncate in flight (data_inflight_truncate_size.go): the
+//	                       file written to S = 32 MiB+1234 and synced, then forever:
+//	                       ftruncate 20007 (down: frees 8193 blocks, a long call),
+//	                       ftruncate S (up), pwrite of S bytes at 0 (in place: the size
+//	                       does not move), fdatasync. The model's crash sizes: S and
+//	                       20007, nothing between
 //	truncgrow bolt FILE    bbolt itself (NoSync = NoGrowSync = false, etcd's
 //	                       options but InitialMmapSize): commits of 3000-byte
 //	                       values forever, so DB.grow truncates the file up and
@@ -29,7 +49,11 @@ package main
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
+	"syscall"
+
+	"golang.org/x/sys/unix"
 	"time"
 
 	bolt "go.etcd.io/bbolt"
@@ -88,6 +112,86 @@ func mixed(path string) {
 		pause()
 		must(f.Truncate(16384))
 		pause()
+	}
+}
+
+func szcx(path string) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
+	must(err)
+	must(f.Truncate(16384))
+	must(f.Sync())
+	buf := make([]byte, 6000)
+	for i := range buf {
+		buf[i] = byte(i) | 1
+	}
+	pause := func() { time.Sleep(10 * time.Millisecond) }
+	for {
+		_, err = f.WriteAt(buf, 16384)
+		must(err)
+		pause()
+		must(f.Truncate(40961))
+		pause()
+		_, err = f.WriteAt(buf[:100], 0)
+		must(err)
+		pause()
+		must(f.Truncate(20007))
+		pause()
+		_, err = f.WriteAt(buf[:100], 30000)
+		must(err)
+		pause()
+		must(f.Truncate(16384))
+		must(syscall.Fdatasync(int(f.Fd())))
+		pause()
+	}
+}
+
+// pwInflightLen is pwinfl's write: 32 MiB in one pwrite.
+const pwInflightLen = 32 << 20
+
+func pwInflight(path string) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
+	must(err)
+	must(f.Truncate(16384))
+	must(f.Sync())
+	dir, err := os.Open(filepath.Dir(path))
+	must(err)
+	go func() {
+		for {
+			unix.Syncfs(int(dir.Fd()))
+			time.Sleep(2 * time.Millisecond)
+		}
+	}()
+	buf := make([]byte, pwInflightLen)
+	for i := range buf {
+		buf[i] = byte(i) | 1
+	}
+	for {
+		_, err = f.WriteAt(buf, 16384)
+		must(err)
+		must(f.Truncate(16384))
+		must(syscall.Fdatasync(int(f.Fd())))
+	}
+}
+
+// trInflightSize is trinfl's large size S, not page-aligned.
+const trInflightSize = 32<<20 + 1234
+
+func trInflight(path string) {
+	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE, 0o644)
+	must(err)
+	buf := make([]byte, trInflightSize)
+	for i := range buf {
+		buf[i] = byte(i) | 1
+	}
+	_, err = f.WriteAt(buf, 0)
+	must(err)
+	must(syscall.Fdatasync(int(f.Fd())))
+	for {
+		must(f.Truncate(20007))
+		must(f.Truncate(trInflightSize))
+		_, err = f.WriteAt(buf, 0)
+		must(err)
+		must(syscall.Fdatasync(int(f.Fd())))
 	}
 }
 
@@ -152,7 +256,7 @@ func check(path string, withBolt bool) {
 
 func main() {
 	if len(os.Args) < 3 {
-		fmt.Fprintln(os.Stderr, "usage: truncgrow grow|bolt|check [-bolt] FILE")
+		fmt.Fprintln(os.Stderr, "usage: truncgrow grow|mixed|szcx|pwinfl|trinfl|bolt|check [-bolt] FILE")
 		os.Exit(2)
 	}
 	switch os.Args[1] {
@@ -160,6 +264,12 @@ func main() {
 		grow(os.Args[2])
 	case "mixed":
 		mixed(os.Args[2])
+	case "szcx":
+		szcx(os.Args[2])
+	case "pwinfl":
+		pwInflight(os.Args[2])
+	case "trinfl":
+		trInflight(os.Args[2])
 	case "bolt":
 		boltLoop(os.Args[2])
 	case "check":

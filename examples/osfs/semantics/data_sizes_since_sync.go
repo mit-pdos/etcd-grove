@@ -6,8 +6,10 @@ import (
 	"os"
 )
 
-// Crash sizes: any size a pwrite passed through since the last sync (model
-// decision).
+// Crash sizes: the sizes a file had since its last sync: the synced size, each
+// ftruncate's target exactly, and every size a pwrite or fallocate passed
+// through (model decision; with a change in flight,
+// data_inflight_pwrite_size.go and data_inflight_truncate_size.go).
 //
 // Decision: a file records the sizes a crash may leave it at since its last
 // successful sync (OsFile.crashSizes; until 2026-11-28 the smallest and

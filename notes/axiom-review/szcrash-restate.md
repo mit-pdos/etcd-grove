@@ -4,7 +4,7 @@ Request: Upamanyu via coordinator-E (`/shared/tmp/coord-03/szcrash-ask.md`): rep
 `sizeHi` and `szCrash` by one field, the set of sizes a crash may leave the file at. Branch
 `fs-szcrash-evidence/2026-11-28` (based on `feaf2f0790`). Rides with `row3-integ`.
 
-**Status: full build passes, TCB baseline unchanged (handoff at the end); (3) pending.**
+**Status: full build passes, TCB baseline unchanged; (3) reviewed (S7r: sound, with concerns; S7e section).**
 
 ## (1) The trusted text, before and after
 
@@ -106,8 +106,47 @@ Statement-vocabulary changes outside the extension (to report in the vocab diff)
 
 ## (3) Fresh review
 
-_Placeholder: a short re-review of the restated text by a fresh reviewer (the 700-crash evidence and
-the joint review's kernel reading carry over)._
+Done by S7r (fresh), 2026-11-29: `/shared/tmp/s7r/review.md`. What came of it: "S7e" below.
+
+### Evidence added 2026-11-29 (S7e; fk-lean2, Linux `7.0.0-1017-aws`, `check.sh` passed, `commit=1`)
+
+`notes/axiom-review/fs-config/trunc-grow.sh`, new modes (workload `examples/osfs/semantics/truncgrow`),
+raw output `fs-config/out/trunc-grow-<mode>-2026-11-29.txt`. **Every recovered size is in the model's
+set; no counterexample.**
+
+| mode | workload | crashes | sizes seen | model's set |
+|---|---|---|---|---|
+| `szcx` | S7r's (append, truncate up while the size lags, truncates down, write past the end, `fdatasync`) | 200 | 16384 ×200 | `[16384, 30100] ∪ {40961}` |
+| `pwinfl` | a 32 MiB `pwrite` at 16384, `syncfs` every 2 ms forcing writeback while it runs | 150 | 16384 ×20, 4194304 ×3, 6291456 ×6, 8388608 ×55, 10485760 ×54, 12582912 ×11, 16777216 ×1 | `[16384, 33570816]` |
+| `trinfl` | a synced 32 MiB+1234 file truncated to 20007 (frees 8193 blocks), back up, rewritten in place, `fdatasync` | 150 | 33555666 ×150 | `{33555666, 20007}` |
+
+Limits: `szcx` and `trinfl` caught only the synced size (their unsynced windows are short against
+`commit=1`), so they show no excluded size appears, not that the other allowed ones do; `pwinfl` caught
+six intermediate sizes, all page-aligned stops of writeback within the write. A freeze cannot tell
+whether a call was in flight.
+
+## S7e (2026-11-29): the review's concerns
+
+**Verdict (S7r): SOUND, with concerns** of precision and documentation, not soundness; on reachable
+states the restatement admits exactly what the old rule did (`Equiv.lean`).
+
+- **C1 (precision): the in-flight rule takes any crash size as the lower end**, not the current size:
+  after `Truncate(16384); Sync(); Truncate(40960)` and an in-place `pwrite` in flight, the model allows
+  `[16384, 40960]`, ext4 only 16384 or 40960. Inherited from the old rule (`admI_iff`); no client needs
+  better. **Not done: a proposal for the user**: with a change `c` in flight, admit a crash size of
+  `(f.land c c.hi c.target)` ("as if the change in flight had landed whole"), tighter and sound by the
+  review's invariant `[i_disksize, i_size] ⊆ crashSizes`. Recorded in `data_inflight_pwrite_size.go`'s
+  note.
+- **C2 (examples): done.** New `examples/osfs/semantics/data_inflight_pwrite_size.go` (a crash size to
+  the target, `CrashFile`'s non-`isTrunc` in-flight branch) and `data_inflight_truncate_size.go` (an
+  `ftruncate` in flight, crash before it lands: a crash size or the target exactly), each with decision,
+  Lean names, outcomes, evidence (kernel source and the runs above); `data_sizes_since_sync.go`'s
+  headline and its `doc.go` row now state the whole rule (synced size, truncate targets, pwrite and
+  fallocate ranges); `doc.go` rows for the two new files.
+- **C3 (kernel of the evidence): done.** `fs-config/README.md`'s C kernel row read `7.0.0-38-generic`;
+  it now reads "Linux 7.0, any 7.0.* build, as `check.sh` checks" and names both builds measured
+  (`7.0.0-38-generic`, `7.0.0-1017-aws`); `fs-szcrash-evidence.md`'s caveat points to it. The examples
+  citing the 2026-11-28/29 runs already name `7.0.0-1017-aws`.
 
 ## Handoff (S7b, 2026-11-28, stopped at the context limit)
 

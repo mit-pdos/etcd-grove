@@ -17,14 +17,21 @@
 #              size (truncgrow's doc comment). Exits 1 unless every recovered size is in the set
 #              the model allows (szCrash): 16384, [16384, 22384], 20007, 40961, [40961, 45961],
 #              18000; before 37a88a324f, any size in [16384, 45961].
+#   MODE szcx: S7r's workload (2026-11-29, truncgrow's doc comment): appends, a truncate up while
+#              the on-disk size lags, a write past the end after a truncate down, fdatasync. Exits
+#              1 unless every recovered size is in [16384, 30100] or 40961.
+#   MODE pwinfl: a 32 MiB pwrite in flight while syncfs(2) forces writeback
+#              (data_inflight_pwrite_size.go). Exits 1 unless every size is in [16384, 33570816].
+#   MODE trinfl: an ftruncate of a synced 32 MiB+1234 file down to 20007 in flight
+#              (data_inflight_truncate_size.go). Exits 1 unless every size is 33555666 or 20007.
 #   MODE bolt: bbolt itself, commits growing the file (DB.grow: ftruncate, fsync). Exits 1 if a
 #              size is unaligned or bbolt fails to open or read the file.
 #
-# Usage: TRUNCGROW=/path/to/truncgrow trunc-grow.sh WORKDIR grow|mixed|bolt [N]   (N crashes, default 100)
+# Usage: TRUNCGROW=/path/to/truncgrow trunc-grow.sh WORKDIR grow|mixed|szcx|pwinfl|trinfl|bolt [N]   (N crashes, default 100)
 set -u
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/mkfs-mount.sh"
-D=${1:?workdir}; MODE=${2:?grow|mixed|bolt}; N=${3:-100}
+D=${1:?workdir}; MODE=${2:?grow|mixed|szcx|pwinfl|trinfl|bolt}; N=${3:-100}
 TG=${TRUNCGROW:?path to the truncgrow binary}
 mkdir -p "$D"; IMG=$D/c.img
 sudo umount "$D/mnt" 2>/dev/null; sudo dmsetup remove ctgrow 2>/dev/null
@@ -54,8 +61,8 @@ for k in $(seq 1 "$N"); do
   sudo umount "$D/rmnt"; sudo losetup -d "$L2"; sudo rm -f "$D/crash$k.img"
   echo "crash $k: $R" | tee -a "$OUT"
   case "$R" in *FAILED*) bad=1 ;; esac
-  # grow and bolt: every size whole pages; mixed's targets are unaligned on purpose
-  if [ "$MODE" != mixed ]; then case "$R" in *UNALIGNED*) bad=1 ;; esac; fi
+  # grow and bolt: every size whole pages; the other modes' targets are unaligned on purpose
+  if [ "$MODE" = grow ] || [ "$MODE" = bolt ]; then case "$R" in *UNALIGNED*) bad=1 ;; esac; fi
   if [ "$MODE" = grow ]; then
     SZ=$(echo "$R" | awk '{print $2}')
     if [ $(( (SZ - 16384) % 4096 )) -ne 0 ] || [ "$SZ" -lt 16384 ] || [ "$SZ" -gt $((16384 + 4096*64)) ]; then
@@ -69,6 +76,12 @@ for k in $(seq 1 "$N"); do
       echo "crash $k: size $SZ: NOT in the model's set"; bad=1
     fi
   fi
+  SZ=$(echo "$R" | awk '{print $2}')
+  case "$MODE" in
+    szcx) { [ "$SZ" -ge 16384 ] && [ "$SZ" -le 30100 ]; } || [ "$SZ" = 40961 ] || { echo "crash $k: size $SZ: NOT in the model's set"; bad=1; } ;;
+    pwinfl) { [ "$SZ" -ge 16384 ] && [ "$SZ" -le 33570816 ]; } || { echo "crash $k: size $SZ: NOT in the model's set"; bad=1; } ;;
+    trinfl) [ "$SZ" = 33555666 ] || [ "$SZ" = 20007 ] || { echo "crash $k: size $SZ: NOT in the model's set"; bad=1; } ;;
+  esac
 done
 echo "sizes (count size):"; awk '{print $4}' "$OUT" | sort -n | uniq -c
 echo "unaligned (expected in mixed): $(grep -c UNALIGNED "$OUT"); failed: $(grep -c FAILED "$OUT"); absent: $(grep -c absent "$OUT")"
