@@ -150,6 +150,15 @@ theorem with_i (h : s.Within b) {v : Int} (h_i_pos : 1 ≤ v) (h_i_le : v ≤ b)
 
 end State.Within
 
+/-- `within_parts h`: for a goal `s'.Within b` with `s'` a record update of a state `s` and
+`h : s.Within b`, splits the goal into `State.Within`'s 29 parts, reduces each (`dsimp only`), and
+closes every part `h` gives (the fields the update keeps); the parts left are the updated fields',
+in `Rep.lean`'s order. -/
+macro "within_parts " h:term : tactic =>
+  `(tactic| (refine State.Within.intro ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+             all_goals (try dsimp only)
+             all_goals (try first | (with_reducible exact ($h).cfg) | (with_reducible exact ($h).i_pos) | (with_reducible exact ($h).i_le) | (with_reducible exact ($h).currentTerm) | (with_reducible exact ($h).voteTerm) | (with_reducible exact ($h).base) | (with_reducible exact ($h).commitIndex) | (with_reducible exact ($h).lastApplied) | (with_reducible exact ($h).confirmed) | (with_reducible exact ($h).log) | (with_reducible exact ($h).snap) | (with_reducible exact ($h).msgs_len) | (with_reducible exact ($h).msgs) | (with_reducible exact ($h).votes_len) | (with_reducible exact ($h).votes) | (with_reducible exact ($h).leaders_len) | (with_reducible exact ($h).leaders) | (with_reducible exact ($h).ledLog_len) | (with_reducible exact ($h).ledLog) | (with_reducible exact ($h).ready_len) | (with_reducible exact ($h).undo) | (with_reducible exact ($h).done) | (with_reducible exact ($h).pending) | (with_reducible exact ($h).chain) | (with_reducible exact ($h).termLen) | (with_reducible exact ($h).srvLen) | (with_reducible exact ($h).viol) | (with_reducible exact ($h).tn) | (with_reducible exact ($h).junk))))
+
 end HraftCheck
 end EtcdGrove
 end Perennial
