@@ -295,7 +295,27 @@ reachable from it is added and named in the header.
 
 ### K12a-1 (2026-11-29)
 
-START HERE (next agent; K12a-2's handoff, 2026-11-29):
+START HERE (next agent; K12a-3's handoff, 2026-11-29):
+- Done (fk-lean1): `933b0e88a8` `WellFormed`'s proof, sorry-free (`lc.sh -a`, kernel on, 0 errors):
+  `storeOk_of` (Go's wrapping `+`/`*` harmless under the checks), `seenOk` (the `seen` map: members'
+  addresses ++ checked, nodup; members' nodup from `etcd_dist.Deployment.WellFormed.addrs`), the nested
+  address loop over the 2-element literal (`as` is a keyword: Iris name `Has`). Patterns that cost time:
+  `wp_if_destruct` puts the decide's TRUE case first (not the `if`'s), so `wp_if_destruct <;> (try err_exit)`;
+  `repeat' wp_if_destruct` re-splits repeated decides (close with `all_goals (try contradiction)`); `word` on
+  a big context times out: state index facts as small lemmas (`idx_lt_of`, `idx_ge_of`, `idx2`).
+- `6254dc2c02` gen-init for `k8s.dist` (`Init`, `InitLinked`, `PkgTable`; run on fk-lean1, `--check` ok,
+  no axiom). Built? See the build record line below.
+- Build record: `fklean1-check.sh ... k12a/2026-11-29` of the K12a modules (Spec `TopLevelRobustness`,
+  `TopLevelWitness`, `WellFormed`, `DeploymentLit`, `NodeCount`, `AddrCount`, `Init`, `InitLinked`,
+  `PkgTable`) at `6254dc2c02`: log /shared/tmp/k12a/build-6254dc2c02.log (result in K12a-3's report).
+- Next: S4 (dispatch specs, §3.2), from etcd-dist's `Spec/.../etcd/dist/client/{MainDeployment,
+  Orchestrator,MainReady,NodeDeployment,NodeMain}.lean` and their proofs; the shares `orchShareK`/
+  `nodeShareK` depend on the S1 start design (K10/K11 shapes): take them as parameters/abstract
+  predicates in the drafts. Then S5, Q9, S1 design.
+- Host worktree sync (lc.sh syncs only uncommitted files): push the branch to fk-lean1's bare repo and
+  `git checkout -f --detach k12a/2026-11-29` in ~/eg/wt/k12a/2026-11-29 (not while a build runs there).
+
+Previous handoff (K12a-2):
 - Built (etc/lean-check.py -a on fk-lean1, 0 errors, at `c61886d2cb`): the Spec `TopLevelRobustness`
   (statement text unchanged; the only first-build error was TopLevelDefs' local binder `as`, a keyword,
   renamed `addrs`), `TopLevelDefs`, `TopLevelWitness` (premisesSat), `DeploymentDefs`, `WellFormed`'s
