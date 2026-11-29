@@ -643,63 +643,6 @@ noncomputable instance Status_access_store_Stats (l : Loc) (v : github_com.mit_p
 end def_
 end Status
 
-namespace durHS
-section def_
-
-variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
-variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
-variable [sem : go.Semantics]
-variable [package_sem' : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Assumptions]
-
-noncomputable instance durHS_typed_pointsto :
-    TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS where
-  typedPointstoDef l v dq := iprop(
-    "hs" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS go!"hs" l) v.hs' dq ∗
-    "seq" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS go!"seq" l) v.seq' dq ∗
-    "_" ∷ True)
-  typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
-  typedPointstoDef_timeless := by solve_typed_pointsto_timeless
-  typedPointsto_agree := by solve_typed_pointsto_agree
-
-noncomputable instance durHS_into_val_typed :
-    IntoValTypedUnderlying (GF := GF) github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS.underlying := by
-  solve_into_val_typed_struct
-
-noncomputable instance durHS_access_load_hs (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS go!"hs" l) v.hs' dq)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS go!"hs" l) v.hs' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance durHS_access_store_hs (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS) (hs' : Loc) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS go!"hs" l) v.hs' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS go!"hs" l) hs' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with hs' := hs' } : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance durHS_access_load_seq (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS go!"seq" l) v.seq' dq)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS go!"seq" l) v.seq' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance durHS_access_store_seq (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS) (seq' : w64) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS go!"seq" l) v.seq' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS go!"seq" l) seq' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with seq' := seq' } : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.durHS) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-end def_
-end durHS
-
 namespace ContractNode
 section def_
 

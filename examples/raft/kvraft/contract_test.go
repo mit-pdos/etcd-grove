@@ -16,75 +16,6 @@ func hsOf(term, vote, commit uint64) *pb.HardState {
 	return &pb.HardState{Term: new(term), Vote: new(vote), Commit: new(commit)}
 }
 
-// contractStorage is a storage of the bootstrap configuration {1, 2, 3} with entries 1..3 at term 2
-// and the hard state hs.
-func contractStorage(hs *pb.HardState) *Storage {
-	s := newStorage(&pb.ConfState{Voters: []uint64{1, 2, 3}})
-	var ents []*pb.Entry
-	for i := uint64(1); i <= 3; i++ {
-		ents = append(ents, &pb.Entry{Term: new(uint64(2)), Index: new(i), Data: []byte("e" + itoa(i))})
-	}
-	s.Append(ents)
-	s.SetHardState(hs)
-	return s
-}
-
-// TestOpenStorageContract checks recovery from the image and the hard-state file: the hard state of
-// the file with the greater seq (the hard-state file's on a tie), the log the image's, the greatest
-// seq read, and openStorage's checks on the combination.
-func TestOpenStorageContract(t *testing.T) {
-	boot := &pb.ConfState{Voters: []uint64{1, 2, 3}}
-	hsA := hsOf(2, 1, 1)
-	hsB := hsOf(2, 1, 3)
-	img := encodeWith(contractStorage(hsA), hsA, 5)
-	cases := []struct {
-		name       string
-		hsb        []byte
-		hsOK       bool
-		wantCommit uint64
-		wantSeq    uint64
-	}{
-		{"no .hs", nil, false, 1, 5},
-		{"older .hs", putHardStateFile(hsB, 3), true, 1, 5},
-		{"equal .hs", putHardStateFile(hsB, 5), true, 3, 5},
-		{"newer .hs", putHardStateFile(hsB, 7), true, 3, 7},
-	}
-	for _, c := range cases {
-		s, seq, good := openStorageContract(boot, img, true, c.hsb, c.hsOK)
-		if !good {
-			t.Fatalf("%s: refused", c.name)
-		}
-		hs, _, _ := s.InitialState()
-		last, _ := s.LastIndex()
-		if hs.GetCommit() != c.wantCommit || hs.GetTerm() != 2 || hs.GetVote() != 1 || seq != c.wantSeq || last != 3 ||
-			s.img.hs.GetCommit() != c.wantCommit || len(s.img.ents) != 3 {
-			t.Fatalf("%s: hs %v seq %d last %d, want commit %d seq %d", c.name, hs, seq, last, c.wantCommit, c.wantSeq)
-		}
-	}
-	// a newer hard state committing past the image's log: openStorage's check refuses it
-	if _, _, good := openStorageContract(boot, img, true, putHardStateFile(hsOf(2, 1, 4), 9), true); good {
-		t.Fatal("a commit past the log accepted")
-	}
-	// a hard-state file that does not decode, an image without its seq
-	if _, _, good := openStorageContract(boot, img, true, []byte("short"), true); good {
-		t.Fatal("a bad hard-state file accepted")
-	}
-	if _, _, good := openStorageContract(boot, []byte{1, 2}, true, nil, false); good {
-		t.Fatal("a bad image accepted")
-	}
-	// neither file: the empty storage at seq 0; only the hard-state file: on the empty log
-	if s, seq, good := openStorageContract(boot, nil, false, nil, false); !good || seq != 0 || s.img.hs != nil {
-		t.Fatal("no files: not the empty storage")
-	}
-	s, seq, good := openStorageContract(boot, nil, false, putHardStateFile(hsOf(4, 2, 0), 2), true)
-	if !good || seq != 2 || s.img.hs.GetTerm() != 4 || len(s.img.ents) != 0 {
-		t.Fatal("only the hard-state file: wrong storage")
-	}
-	if _, _, good := openStorageContract(boot, nil, false, putHardStateFile(hsOf(4, 2, 1), 2), true); good {
-		t.Fatal("only the hard-state file, committing past the empty log: accepted")
-	}
-}
-
 // TestSplitAllowed checks tier 1's condition: a Ready that installs a snapshot or changes the term
 // or the vote from the durable hard state is never split.
 func TestSplitAllowed(t *testing.T) {
@@ -111,19 +42,32 @@ func TestSplitAllowed(t *testing.T) {
 	}
 }
 
+// TestEntriesHardState checks the split's first hard state: the image's term and vote, the commit
+// before the Ready raised to the image's snapshot index and log start, capped at the image's commit.
+func TestEntriesHardState(t *testing.T) {
+	m := &image{hs: hsOf(3, 2, 9), snap: &pb.Snapshot{Metadata: &pb.SnapshotMetadata{Index: new(uint64(5))}}, prev: 6}
+	for _, c := range []struct{ prevCommit, want uint64 }{{0, 6}, {5, 6}, {7, 7}, {12, 9}} {
+		hs := entriesHardState(m, c.prevCommit)
+		if hs.GetTerm() != 3 || hs.GetVote() != 2 || hs.GetCommit() != c.want {
+			t.Fatalf("entriesHardState(%d) = %v, want commit %d", c.prevCommit, hs, c.want)
+		}
+	}
+}
+
 // member is a replica driven by hand: a RawNode on a storage, persisted in contract mode by the
-// driver's own functions (splitAllowed, persistImageContract, persistEntries, persistHardState) to
-// files in dir, and restarted from them (readContract).
+// driver's own functions (splitAllowed, entriesHardState, persistEntries, persist) to its file in
+// dir, and restarted from it as start does (openStorage).
 type member struct {
 	t    *testing.T
 	id   uint64
 	boot *pb.ConfState
 	r    *Replica
-	d    *durHS
 	hs   *pb.HardState
 	rn   *raft.RawNode
 	// split: whether the last Ready was written split
 	split bool
+	// commitWrite: whether a commit-only Ready is written (nil: one time in two, as runContract)
+	commitWrite func() bool
 }
 
 func memberConfig(id uint64, s *Storage) *raft.Config {
@@ -138,11 +82,17 @@ func newMember(t *testing.T, dir string, id uint64, boot *pb.ConfState) *member 
 	return m
 }
 
-// recover restarts the member from its files, as startContract does.
+// recover restarts the member from its file, as startContract does.
 func (m *member) recover() {
-	st, seq := readContract(m.boot, m.r.file)
+	st := newStorage(m.boot)
+	if data, ok := durable.Read(m.r.file); ok {
+		s, good := openStorage(m.boot, []byte(data))
+		if !good {
+			panic("kvraft: a file this package did not write")
+		}
+		st = s
+	}
 	m.r.storage = st
-	m.d = &durHS{hs: st.img.hs, seq: seq}
 	m.hs = st.img.hs
 	rn, err := raft.NewRawNode(memberConfig(m.id, st))
 	if err != nil {
@@ -160,6 +110,7 @@ func (m *member) ready(split func() bool, forceSplit bool, crashAfter int) ([]*p
 	snap := !raft.IsEmptySnap(rd.Snapshot)
 	changed := !raft.IsEmptyHardState(rd.HardState)
 	sync := snap || len(rd.Entries) != 0 || (changed && raft.MustSync(rd.HardState, m.hs, 0))
+	prev := m.hs
 	if snap {
 		m.r.storage.ApplySnapshot(rd.Snapshot)
 	}
@@ -168,19 +119,29 @@ func (m *member) ready(split func() bool, forceSplit bool, crashAfter int) ([]*p
 		m.hs = rd.HardState
 	}
 	m.r.storage.Append(rd.Entries)
-	allowed := splitAllowed(snap, m.hs, m.d.hs) || forceSplit
-	write := sync || (changed && oneIn(2))
+	allowed := splitAllowed(snap, m.hs, prev) || forceSplit
+	write := sync
+	if !sync && changed {
+		if m.commitWrite != nil {
+			write = m.commitWrite()
+		} else {
+			write = oneIn(2)
+		}
+	}
 	var steps []func()
 	m.split = false
 	if write {
 		if !allowed || !split() {
-			steps = append(steps, func() { persistImageContract(m.r, m.d) })
+			steps = append(steps, func() { m.r.persist() })
 		} else {
 			m.split = true
-			if len(rd.Entries) != 0 {
-				steps = append(steps, func() { persistEntries(m.r, m.d) })
+			if len(rd.Entries) != 0 && !forceSplit {
+				steps = append(steps, func() { persistEntries(m.r, prev.GetCommit()) })
+			} else if len(rd.Entries) != 0 {
+				// the torn write tier 1 excludes: the entries with the hard state before the Ready
+				steps = append(steps, func() { durable.Write(m.r.file, string(encodeWith(m.r.storage, prev))) })
 			}
-			steps = append(steps, func() { persistHardState(m.r, m.d) })
+			steps = append(steps, func() { m.r.persist() })
 		}
 	}
 	for i, f := range steps {
@@ -360,7 +321,7 @@ func TestContractCrashes(t *testing.T) {
 }
 
 // TestContractRestartInProcess is TestRestartInProcess in contract mode (StartNodeContract, its
-// restarts ContractNode.restart's), and checks that both files are there at the end.
+// restarts ContractNode.restart's).
 func TestContractRestartInProcess(t *testing.T) {
 	cfg := NodeConfig{ID: 1, Dir: t.TempDir(), Addrs: map[uint64]string{1: "127.0.0.1:1"},
 		Opts: Options{Voters: 1, MaxSizePerMsg: 4 << 10, MaxCommittedSizePerReady: 4 << 10, MaxInflightMsgs: 4}}
@@ -394,11 +355,58 @@ func TestContractRestartInProcess(t *testing.T) {
 		t.Fatalf("restarts in process %d, want %d", s[StRestartsInProcess], rounds)
 	}
 	c.n.current().stop()
-	file := FileOf(cfg.Dir, cfg.ID)
-	_, imgOK := durable.Read(file)
-	_, hsOK := durable.Read(HSFileOf(file))
-	if !imgOK {
-		t.Fatal("no image")
+	t.Logf("%s", FormatStats(s))
+}
+
+// TestContractSplitAfterCompaction: a commit-only Ready left unwritten (the durable commit stays
+// below the in-memory one), then a snapshot and a compaction at the applied index, above the durable
+// commit, whose own write is skipped (as the snapshotter does one time in two), then a split Ready
+// with entries, crashed after its first write. That write must hold a commit at least its log's
+// start and its snapshot's index (entriesHardState), or the restart refuses the file.
+func TestContractSplitAfterCompaction(t *testing.T) {
+	boot := &pb.ConfState{Voters: []uint64{1}}
+	m := newMember(t, t.TempDir(), 1, boot)
+	never := func() bool { return false }
+	always := func() bool { return true }
+	m.commitWrite = never
+	m.rn.Campaign()
+	for m.rn.HasReady() {
+		m.ready(never, false, -1)
 	}
-	t.Logf("hard-state file written: %v; %s", hsOK, FormatStats(s))
+	m.rn.Propose([]byte("a"))
+	for m.rn.HasReady() {
+		m.ready(never, false, -1)
+	}
+	applied := m.hs.GetCommit()
+	data, _ := durable.Read(m.r.file)
+	durableCommit, _, _ := getUint64([]byte(data)[16:])
+	if applied < 2 || durableCommit >= applied {
+		t.Fatalf("in-memory commit %d, durable commit %d: want the durable one below", applied, durableCommit)
+	}
+	// the snapshotter: a snapshot and a compaction at the applied index, not written
+	m.r.dmu.Lock()
+	if err := m.r.storage.CreateSnapshot(applied, boot, []byte("s")); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.r.storage.Compact(applied); err != nil {
+		t.Fatal(err)
+	}
+	m.r.dmu.Unlock()
+	// a split Ready with an entry, crashed after the image
+	m.rn.Propose([]byte("b"))
+	var panicked any
+	func() {
+		defer func() { panicked = recover() }()
+		m.ready(always, false, 1)
+	}()
+	if panicked != nil {
+		t.Fatalf("restart after the split's first write: %v", panicked)
+	}
+	if !m.split {
+		t.Fatal("the Ready was not split")
+	}
+	first, _ := m.r.storage.FirstIndex()
+	if first != applied+1 || m.hs.GetCommit() < applied {
+		t.Fatalf("restarted at first index %d, commit %d; want %d, at least %d", first, m.hs.GetCommit(), applied+1, applied)
+	}
 }
