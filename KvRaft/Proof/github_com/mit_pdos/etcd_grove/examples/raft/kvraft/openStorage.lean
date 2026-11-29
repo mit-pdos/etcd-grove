@@ -197,8 +197,6 @@ theorem openStorage.wp_proof
     try wp_auto
     rw [decide_eq_false (by rw [Hlast]; word)]
     try wp_auto
-    rw [decide_eq_false (by omega)]
-    try wp_auto
     rw [decide_eq_false (by rw [Hlast]; word)]
     try wp_auto
     wp_apply wp_GetMetadata.1 sp DFrac.discard f.snap $$ [$HsM] as %pm2 ⟨#Hpm2, -⟩

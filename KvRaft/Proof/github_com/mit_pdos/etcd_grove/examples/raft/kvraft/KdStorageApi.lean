@@ -306,6 +306,16 @@ theorem kdContents_some_commit (f : StorFile) :
     (kdContents (some f)).commit = uint.nat f.hs.Commit' := rfl
 theorem kdContents_some_rcommit (f : StorFile) :
     (kdContents (some f)).rcommit = max (uint.nat f.prev) (uint.nat f.hs.Commit') := rfl
+/-- (2026-11-29, #66) The image of a file is below the hard state raft restarts it at
+(`StorContents.rhs`: the stored commit raised to the log's start). -/
+theorem kdImgC_rhs (f : StorFile) : KdImgC f (kdContents (some f)).rhs := by
+  have h1 := (kdContents (some f)).rhs_commit_nat
+  simp only [kdContents_some_rcommit] at h1
+  refine ⟨⟨rfl, rfl, ?_⟩, ?_, ?_⟩
+  · rw [h1]; show uint.nat f.hs.Commit' ≤ _; omega
+  · rw [h1]; omega
+  · rw [h1]; exact Nat.le_refl _
+
 theorem kdContents_some_base_term (f : StorFile) :
     (kdContents (some f)).base.term' = f.prevTerm := rfl
 
