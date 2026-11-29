@@ -1233,3 +1233,31 @@ only the trusted `walImg` the tester quantifies over, and `ref.go`, see the torn
 
 **Not done.** All of step 1 in Lean and step 2 (no Lean edited this session; fk-lean2's host worktree is at R3-17's
 files, unchanged).
+
+## R3-19 (2026-11-29): R3-18's gap decided on paper: neither (a) nor (b) works; a third option, stopped for a decision
+
+No Lean edited. Checked against `SimFold.lean` (`gStep`, `snap_rel_right`, `gFold_remask`) and `ReadsBack.lean`
+(`TDisc`, `tSimAt`, `tSim_restart`, `good_restart`).
+- **(b) fails.** The read never needs `gSnapOk`, but `tSimAt` starts the next round from the restart's *guide*
+  (`gFold walFresh (tRestartG I) = some σR`; `tSim_restart`/`tSim_restartRead`, and every later restart builds on it
+  by `gFold_append`). In R3-18's example that guide itself is `none` (its own `gSnapOk 11 R` check), so relating the
+  read by `walFoldChkFrom` does not give `tSimAt`; making `tSimAt` start from `walRead` is a redesign of `tSim`.
+- **(a) as stated fails.** `gSnapOk`'s third disjunct is load-bearing in `snap_rel_right` (a record unmarked in `G`,
+  marked in `R`, above the commit: `R` clears to base `m`, and `G`'s next disciplined `Save` (flag off in the guide)
+  is contiguous for `R` only if `G.last ≤ m`). So it cannot be dropped for unmarked records.
+- **What does hold.** (i) Marked records need no check: under R3-18's junk `SRel`, `snap_rel_both` goes through for
+  any `m` (above the commit both clear to `m`, or `R.b > m` and `G'.last = m ≤ R.b`, the left disjunct). In R3-18's
+  example, `B`'s record 11 is marked whenever the image's commit `c ≥ 10` (the junk exists only then):
+  `TDisc.recv`'s `Save` carries commit `≥ 11`, and a commit `≥ 10` before it needs `B` entries up to `≥ 10`, which
+  exit the junk first. (ii) The left case, an unmarked record `R.b ≤ c < m'' < R.last` in the junk, is unreachable by
+  that argument, but the argument is global (`TDisc`'s commit monotonicity and `recv`'s `m ≤ σ2.commit`), not local to
+  `gFold_remask`; and if reached, the next round loses an acknowledged entry under `ref.go` (`R` as guide, last 12;
+  the member appends 13; a restart with commit `≥ 11` applies 11 above the commit, sets the flag, drops 13).
+- **Third option (c), proposed:** `gStep (.snap m _, true) := some (walSaveSnap G m)` (no check on marked records);
+  keep `gSnapOk` on unmarked ones; give `gFold_remask` a hypothesis `hJ`: no record of `L` above `c` occurs while some
+  earlier `Save` of `L` has not yet raised the commit to its index (stated over `L`, discharged in `tSim_img`'s `key`
+  from `TDisc` by a new lemma over `TDisc.recv`/`tDSave`'s commit monotonicity), and add `R.commit < R.b` to the junk
+  disjunct. Estimated: `SRel`+5 lemmas in `SimFold`, one new `TDisc` lemma (~80 lines) in `ReadsBack`, `gStep_snap`'s
+  callers (3) adjusted. Needs a decision (it changes the guide's definition and adds a `TDisc` obligation) before Lean.
+
+**Next (R3-20):** decide (c) or a variant; then R3-17's "Not done" list from item (1).
