@@ -67,6 +67,45 @@ def RaftState.next (S : RaftState) (term vote commit : w64) (snap : Option Snaps
     term := term, vote := vote, commit := commit, ents := appendEnts S1.base S1.ents es }
 
 
+/-- (2026-11-29, #66 landing point A) **A batch cut part way, its term and vote not written**: `S`
+with the batch's snapshot `snap` (if any) installed and its first `k` entries `es.take k` appended
+(as `MemoryStorage.Append` puts them), the term and vote `S`'s. The commit index: the snapshot's
+index after a snapshot (every entry to it is committed: raft's restart raises its commit there, the
+fork's fix 2), else `S`'s, capped below the first new entry (an entry the batch overwrites is not
+committed). With no snapshot and `k = 0`, `S` itself. What a durable client's storage holds when it
+writes a `Ready` as several durable writes (snapshot, then entries, then the hard state) and crashes
+between them, for a batch that keeps the term and the vote (`CutOk`). -/
+def RaftState.cutAt (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    RaftState :=
+  match snap with
+  | some sn =>
+    { S with base := entryID.mk sn.Metadata'.Term' sn.Metadata'.Index',
+             ents := appendEnts (entryID.mk sn.Metadata'.Term' sn.Metadata'.Index') [] (es.take k),
+             commit := sn.Metadata'.Index' }
+  | none =>
+    if k = 0 then S else
+    { S with ents := appendEnts S.base S.ents (es.take k),
+             commit := match es.head? with
+               | some e0 => if uint.Z S.commit < uint.Z e0.Index' then S.commit
+                            else e0.Index' - W64 1
+               | none => S.commit }
+
+/-- (2026-11-29, #66 landing point A) **Where a batch may be cut** (`RaftState.cutAt S snap es k`):
+part way through its entries (`k < es.length`, or none of them); without a snapshot, the first new
+entry above the base, at most one past the log, and not already in it (raft appends a `Ready`'s
+entries at the log's end or at a conflict); with one, its index above the base and not in the log
+with its term (raft restores a snapshot only when the log does not hold it). The cut states' durable
+invariants (`durPers_cut`) rest on these: an entry the batch keeps of the stored log, or the
+conflict below every position the cut drops. -/
+def CutOk (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) : Prop :=
+  (k = 0 ∨ k < es.length) ∧
+  match snap with
+  | none => k ≠ 0 → ∀ e0, es.head? = some e0 →
+      uint.Z S.base.index' < uint.Z e0.Index' ∧ uint.nat e0.Index' ≤ S.last + 1 ∧
+      plogTermAt S.base S.ents e0.Index' ≠ some e0.Term'
+  | some sn => uint.Z S.base.index' < uint.Z sn.Metadata'.Index' ∧
+      plogTermAt S.base S.ents sn.Metadata'.Index' ≠ some sn.Metadata'.Term'
+
 /-- The stored entries above `b` (a base at or above `S.base`): what a storage restarted from
 `S` at the base `b` holds. -/
 def RaftState.entsFrom (S : RaftState) (b : entryID) : List EntryM :=
