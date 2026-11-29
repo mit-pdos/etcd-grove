@@ -17,7 +17,7 @@ noncomputable section
 namespace Perennial
 namespace EtcdGrove
 
-open Iris Iris.BI GMap go_etcd_io.raft.v3
+open Iris Iris.BI go_etcd_io.raft.v3
 
 section cutLaws
 variable [GooseExts]
@@ -56,6 +56,7 @@ theorem raft_cut_core (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState
       R ∗ ownDurGhost γ id (S0.cutAt snap es k) ∗ pendBatchAtE γ id g n S' W E0 ∗
         durPers γ id S0 E0 := by
   intro HS' Hcut
+  subst HS'
   iintro HR Hdur Hpend #Hhd Hbase
   unfold ownDurGhost
   icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv⟩
@@ -71,7 +72,7 @@ theorem raft_cut_core (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState
   imod Hag γs g0 Hγs $$ HR Hg0 with ⟨HR, Hg0, %Hgg⟩
   subst Hgg
   icombine Hq Hpf gives %HMq
-  have HMq' : Mq !! (g, n) = some (SlotEnt.queued ((S', W, E0) : RaftBatch)) := HMq
+  have HMq' : Mq !! (g, n) = some (SlotEnt.queued ((S0.next S0.term S0.vote c snap es, W, E0) : RaftBatch)) := HMq
   icases slotHeadW_lookup γ id γs g n Mq Hγs $$ Hq Hhd with ⟨Hq, %Hh⟩
   obtain ⟨Hok1, Hch⟩ := Hok
   obtain ⟨Hnh, Q', HQ⟩ := Hok1.queued_head HMq' Hh
@@ -89,13 +90,12 @@ theorem raft_cut_core (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState
   ihave #Hbo2 := Hbo
   iunfold batchOk at Hbo2
   icases Hbo2 with ⟨%π, -, -, #Hdp'⟩
-  rw [HS'] at Hdp'
   imod durPers_cut (E \ ↑(slotN γ id)) γ id S0 E0 c snap es k W HlE Hcut HLe $$ Hd0 Hdp' Hfr0
     with #Hdc
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
     unfold slotBody
-    iexists γs, E0, g, n, (((S', W, E0) : RaftBatch) :: Q'), Mq
+    iexists γs, E0, g, hd, (((S0.next S0.term S0.vote c snap es, W, E0) : RaftBatch) :: Q'), Mq
     iframe Hsh0 Hfr0 Hai0 Hav Hv0 Hg0 Hq
     ipureintro
     exact ⟨Hγs, Hok1, Hch⟩
