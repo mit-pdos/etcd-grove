@@ -235,7 +235,7 @@ theorem wp_tailPWriteStartW (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoStri
   have hoff1 : 0 < off.toNat := by have h1 := walAbsD_so_pos habs; omega
   have habs' : ∀ ents', WalAbsD walCodec Mr dw lay ents' →
       WalAbsD walCodec Mr dw (tailLay lay pre g' lay.wr) ents' := fun ents' h =>
-    walAbsD_announceW h hs hso hin hpre' hn hZ (fun b hb => hm.2.2.1.pc_isSome hb) hm.2.2.2.2.2
+    walAbsD_announceW h hs hso hin hpre' hn hZ (fun b hb => hm.2.2.1.pc_isSome hb) hm.2.2.2.2.2.1
   have hzf0 : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z := fun z hz => by
     rw [hlen]; exact hm.2.2.1.ge z hz
   have hzf' : ∀ z, g'.om.zf = some z → g'.bs.length ≤ z := by

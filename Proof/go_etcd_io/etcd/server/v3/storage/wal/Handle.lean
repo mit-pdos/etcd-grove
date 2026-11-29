@@ -336,30 +336,65 @@ theorem PastZ.winShape {m : Fs.OsMeta} (h : PastZ m) {S old : List w8} (hold : o
     rw [e, ← h1, ← h2]
   · exact .inr (.inl ⟨h1, h2⟩)
 
+/-- **No resize since the last sync** (W1-H, mechanism A of `notes/axiom-review/w1-restate.md` §8): the
+client knows of no resize's zeros on the tail. True of a handle's tail but between `cut`'s truncate and its
+fdatasync (`TailMetaT`): a sync forgets the resize stamps (`OsMeta.synced`), a write keeps them
+(`announce_rz`), and only a resize that lands with its cut-off candidates known adds one. So no candidate
+of the tail is a resize's zero (`WinShape`'s resize case is void for it): what the commit
+(`walTail_append`) needs to grow the stream over the tail's bytes. Stated with `rz` (the stamp-agnostic
+form needs the write position, which `walTailW`'s meta predicate does not see: §9); restated when `rz` goes. -/
+def NoRzW (m : Fs.OsMeta) : Prop := m.rz = []
+
+theorem NoRzW.synced (m : Fs.OsMeta) : NoRzW m.synced := rfl
+
+/-- **A write keeps `NoRzW`** (`announce_rz`). -/
+theorem NoRzW.pwPost {m : Fs.OsMeta} (h : NoRzW m) (off n k : Nat) : NoRzW (Fs.pwPost m off n k) := by
+  unfold NoRzW at *; simpa [Fs.pwPost] using h
+
 /-- **What the program knows of the tail's `OsMeta` `m` and bytes `bs`** (`walTailW`): all its bytes,
 no mappings, the candidates past its size (`TailZ`: zeros known past it, `MetaOk.zf`, a fact of the
 state, which the WAL invariant does not keep and a step's crash condition needs, `crashOkA_tail`'s
 `hzf`), no resize window open on it (`SegExact`: a crash leaves it with its size; the invariant's
 static relation does not say so of the last segment, I3b), and nothing but zeros known past it (`PastZ`;
-W6 log, twenty-second session). -/
+W6 log, twenty-second session), and no resize since the last sync (`NoRzW`, W1-I). -/
 def TailMeta (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
-  bs.length = m.size ∧ m.maps = ∅ ∧ TailZ m ∧ m.lo = m.size ∧ m.hi = m.size ∧ PastZ m
+  bs.length = m.size ∧ m.maps = ∅ ∧ TailZ m ∧ m.lo = m.size ∧ m.hi = m.size ∧ PastZ m ∧ NoRzW m
 
-/-- **`TailMeta` with a resize window open** (I3b, `wal-tc3`): from `cut`'s truncate of the tail at its
-write position until `cut`'s fdatasync (`os.File.Truncate.specWalTail`'s post, `WAL.sync.specCut`'s
-pre). The truncate lands its size (`rsPost true m tg tg`: `lo = size = tg`, `hi` the old size), the
-flush's writes past it raise the size; a crash may leave any size in `[lo, hi]` (`SegExact` fails).
-Otherwise as `TailMeta`. -/
+/-- **`TailMeta` with a resize window open** (I3b, `wal-tc3`): a write past the preallocated size (`Save`
+writes past it, then cuts); its size lands at the write's end, a crash may leave any size in
+`[lo, hi]` (`SegExact` fails). Otherwise as `TailMeta`, with no resize since the last sync (`NoRzW`):
+the window of `cut`'s truncate is `TailMetaT`'s. -/
 def TailMetaW (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
+  bs.length = m.size ∧ m.maps = ∅ ∧ TailZ m ∧ m.lo ≤ m.size ∧ m.size ≤ m.hi ∧ PastZ m ∧ NoRzW m
+
+/-- **The tail in `cut`'s truncate window** (I3b, `wal-tc3`; W1-H): from `cut`'s truncate of the tail at
+its write position until `cut`'s fdatasync (`os.File.Truncate.specWalTail`'s post, `WAL.sync.specCut`'s
+pre). The truncate lands its size (`rsPost true m tg tg`: `lo = size = tg`, `hi` the old size) and
+announces its zeros, a known resize's (`OsMeta.rz`); a crash may leave any size in `[lo, hi]`. As
+`TailMetaW` without `NoRzW`. -/
+def TailMetaT (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
   bs.length = m.size ∧ m.maps = ∅ ∧ TailZ m ∧ m.lo ≤ m.size ∧ m.size ≤ m.hi ∧ PastZ m
 
 theorem TailMeta.win {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMeta m bs) : TailMetaW m bs :=
-  ⟨h.1, h.2.1, h.2.2.1, Nat.le_of_eq h.2.2.2.1, Nat.le_of_eq h.2.2.2.2.1.symm, h.2.2.2.2.2⟩
+  ⟨h.1, h.2.1, h.2.2.1, Nat.le_of_eq h.2.2.2.1, Nat.le_of_eq h.2.2.2.2.1.symm, h.2.2.2.2.2.1,
+    h.2.2.2.2.2.2⟩
+
+theorem TailMeta.noRz {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMeta m bs) : NoRzW m :=
+  h.2.2.2.2.2.2
+
+theorem TailMetaW.winT {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMetaW m bs) : TailMetaT m bs :=
+  ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1⟩
+
+theorem TailMetaW.noRz {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMetaW m bs) : NoRzW m :=
+  h.2.2.2.2.2.2
 
 theorem TailMeta.pastZ {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMeta m bs) : PastZ m :=
-  h.2.2.2.2.2
+  h.2.2.2.2.2.1
 
 theorem TailMetaW.pastZ {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMetaW m bs) : PastZ m :=
+  h.2.2.2.2.2.1
+
+theorem TailMetaT.pastZ {m : Fs.OsMeta} {bs : List Fs.ByteG} (h : TailMetaT m bs) : PastZ m :=
   h.2.2.2.2.2
 
 /-- **No resize window open on the tail, or its least crash size at most the write position `wr`**

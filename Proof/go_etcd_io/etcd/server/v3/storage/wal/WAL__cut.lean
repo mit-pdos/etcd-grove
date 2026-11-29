@@ -255,7 +255,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof
     show (recFrames walCodec (h.encRecs Mr)).take h.o0 ++ (h.out ++ h.pend) ++ [] =
       recFrames walCodec (h.encRecs Mr)
     rw [List.append_nil, ← List.append_assoc]; exact a
-  wp_apply (wp_syncCut R jr r w dir { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length } hrest rfl
+  wp_apply (wp_syncCut R jr r w dir { h with out := h.out ++ h.pend, pend := [], sz := h.o0 + (h.out ++ h.pend).length } hrest rfl rfl
       (fun hc => by have := hroom hc; simp only [List.length_append, List.length_nil]; omega))
     $$ [Hlg Hdir Hdf Hdff Hmd Hsp Hdec Hrc Hns Henti Hsnapi He Henc Htw Hdh Hlocks Hls Hcap Hlks Hfp
       Hpipe Hopen] as %serr Hsy

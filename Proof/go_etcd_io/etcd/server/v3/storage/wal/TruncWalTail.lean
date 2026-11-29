@@ -98,7 +98,7 @@ theorem os.File.Truncate.wp_specWalTail (Mr : WalMarshal)
   iintro %Φ ⟨#Harea, Hw⟩ HΦ
   unfold walTailW
   icases Hw with ⟨Hof, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, Hoff, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩
-  obtain ⟨hmsz, ⟨hlen, hmaps, hZ, hlo, hhi, hpz⟩, hsz62, hfd, hlw⟩ := hp
+  obtain ⟨hmsz, ⟨hlen, hmaps, hZ, hlo, hhi, hpz, -⟩, hsz62, hfd, hlw⟩ := hp
   have hwr : o0 + out.length ≤ m.size := by omega
   have hT : (W64 ((o0 : Int) + (out.length : Int))).toNat = o0 + out.length := by word
   have hI : 0 ≤ (W64 ((o0 : Int) + (out.length : Int))).toInt := by word

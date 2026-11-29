@@ -5,14 +5,14 @@ seventh session), hypotheses of `WAL.cut.wp_proof` until proved:
   position: `os.File.Truncate.specAu` with the supply of updates built from `walInv` (the in-flight
   `SegFl` of `walTailsRes`, `CrashOk` across the resize; branch `wal-zte`). The tail's size becomes
   its write position (`walTailW` at `sz := o0 + |out|`), its resize window open until `cut`'s fdatasync
-  (`TailMetaW`: a crash may leave the old size; `wal-tc3`). The tail may be in a window before too (a
-  `Save`'s writes past the preallocated size, W6 log, thirteenth session). An error only when the file
+  (`TailMetaT`: a crash may leave the old size, `wal-tc3`; and the truncate's zeros are a known resize's,
+  `OsMeta.rz`, so `NoRzW` fails until the fdatasync, W1-I). The tail may be in a window before too (a
+  `Save`'s writes past the preallocated size, W6 log, thirteenth session: `TailMetaW`). An error only when the file
   system can fail on an inode or the position is past `maxBytes` (`specAu`'s witness, wal-fsfix2).
 * `WAL.sync.specCut`: `w.sync()` of a handle whose tail was so truncated (its window open,
-  `walHandleIn … TailMetaW`; the post's handle exact again: the fdatasync closes it), the page writer's pending
-  bytes written past its size: the tail sized to its stream, synced. `WAL.sync.spec` at a handle
-  with `sz = o0 + |out|` but for the size after the flush (`sz := |tailStream|`): its writer accepts
-  the pending bytes past the size. Parameterised by the files with no I/O error (`Sio`, as
+  `walHandleIn … TailMetaT`; the post's handle exact again: the fdatasync closes it), nothing pending
+  (`cut` flushes before it truncates): the tail sized to its stream, synced. `WAL.sync.spec` at a handle
+  with `sz = o0 + |out|`, over `TailMetaT` (W1-I: its own route, `WAL__syncCut.lean`). Parameterised by the files with no I/O error (`Sio`, as
   `cut.spec`): an error only when `Sio` misses an inode (`¬ walCov Sio`); when it covers every inode,
   the pending bytes end at most at `maxBytes`.
 *Error*: the handle lost (as `sync.spec`'s). Lean-first.
@@ -57,16 +57,16 @@ abbrev os.File.Truncate.specWalTail (Mr : WalMarshal) : Prop :=
       (Val #(W64 (o0 + out.length))))
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗ walTailW f fd name dir γ i H md cuts o0 (o0 + out.length) out
-          TailMetaW) ∨
+          TailMetaT) ∨
       ⌜err ≠ GoInterface.nil ∧ (¬ FsNoErrIno ∨ maxBytes < o0 + out.length)⌝ }}
 
 /-- **`w.sync()` after `cut`'s truncate** (see the file header). -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specCut (P : WalPbIn GF) (Mr : WalMarshal) :
     Prop :=
   ∀ (R : Roots) (jr : Ino) (r : GoString) (w : Loc) (dir : GoString) (h : WalHS),
-  h.rest = 0 → h.sz = h.o0 + h.out.length →
+  h.rest = 0 → h.sz = h.o0 + h.out.length → h.pend = [] →
   (walCov Sio → h.o0 + h.out.length + h.pend.length ≤ maxBytes) →
-  {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleIn P Mr w dir h TailMetaW }}
+  {{ WalFs.walAreaOk walCodec Mr R jr r ∗ walHandleIn P Mr w dir h TailMetaT }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"sync")) (Val #()))
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗

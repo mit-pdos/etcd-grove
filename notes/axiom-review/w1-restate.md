@@ -369,3 +369,26 @@ so `⟨…, hpz⟩` patterns bind `PastZ ∧ NoRzW`: use `hpz.1`); `TailMetaT` =
 and `WAL.sync.specCut`'s pre (`Spec/…/WAL__cutTail.lean:55-69`, its proof `WAL__sync.lean:468`, which goes
 through `sync.spec` today: give it its own route, `TailMetaW.synced` needs only `TailMetaT`'s conjuncts) to
 `TailMetaT`; `cut`'s own pre stays `TailMetaW` (`Save` cuts in a write window).
+
+## 10. W1-I (2026-11-29): §9's steps (1)+(2) done; START HERE for the next agent
+
+**Done (one commit: (1) alone does not build, the truncate's post loses `NoRzW`).** Decided by etcd-grove-03:
+`NoRzW m := m.rz = []` (`Handle.lean`; goes with `rz`, §6 step 3). Internal only, no trusted text, no axiom/sorry.
+- `TailMeta` and `TailMetaW` gain `NoRzW` as 7th conjunct (`⟨…, hpz⟩` patterns now bind `PastZ ∧ NoRzW`);
+  `TailMetaT` = the old `TailMetaW`; lemmas `NoRzW.synced`/`.pwPost`/`.pwK`, `TailMeta.noRz`, `TailMetaW.noRz`/`.winT`,
+  `TailMetaT.pastZ`/`.synced`/`.syncedS`; `TailMetaL` (between a `WriteAt`'s attempts) gains `NoRzW` too.
+- Producers all have `rz = []` (no stop): synced ones (`CreateHandle`, `CloseHandle`, `CutFin`, `FdatasyncPend`,
+  `TailFdatasync`) by `NoRzW.synced`; writes (`TailWriter`, `TailMetaPw`) by `.pwPost`/`.pwK`. The ReadAll tail,
+  `SaveHandle`/`HandleAppend` and bbolt's `TailPub` needed nothing (generic in `tm`, or through `.synced`).
+- `os.File.Truncate.specWalTail`'s post is `TailMetaT` (pre stays `TailMetaW`); `WAL.sync.specCut`'s pre is
+  `TailMetaT` plus a new premise `h.pend = []` (`cut` passes `rfl`: it flushes before truncating). Its own route,
+  new file `WAL__syncCut.lean`: `wp_coreCut`/`wp_coreCutNE` (copies of `wp_core`/`wp_coreNE` whose flush is
+  `encoder.flush.specPNE` over `walTailWT_writer`, a writer that takes no byte), `wp_proofCut` from the callees
+  (Link regenerated: `LAKE_OPTS=--packages=.lake/package-overrides.json etc/gen-link.py --walfs`; without
+  `LAKE_OPTS` the generator silently drops Perennial's results).
+- The window fdatasync lemmas (`wp_tailFsync`, `syscall/fileutil.Fdatasync.wp_tail{W,NE,WNE}`) take `TailMetaT`;
+  `wp_core`/`wp_coreNE` weaken their tail to it (`walTailW_mono … hm.winT`) before the fdatasync.
+
+**Next:** §8's steps (2)-(6) (strict `PastZ`; `WinShape`'s resize case past the stream, `snoc` from `g.om.rz = []`
+via the handle at the commit, `HandleAppend`/`WAL__SaveSnapshot`'s `walTail_append`; `WinCrash`/`WinCrashW`; delete
+the old-order lemmas), then W1 step 1. Build `…storage.wal.Link` and the WAL tester's leaves at the end.
