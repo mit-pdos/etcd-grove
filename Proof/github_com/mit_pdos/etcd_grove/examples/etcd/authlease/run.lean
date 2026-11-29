@@ -183,9 +183,9 @@ theorem barrierPre_all (x0 : GMember × MemberG GF) (w0 : Wit GF) (γz : GName) 
     (Lset Lc : List EntryModel) (r : Nat) (Q : KVState → IProp GF)
     (l : List ((Loc × (GMember × MemberG GF)) × Wit GF))
     (hl : ∀ q ∈ l, etcdstart.sameCluster x0.2.ρ q.1.2.2.ρ ∧ plainEndpoint q.1.2.1.Client')
-    (hadm : admStates { x0.2.ρ with wait := w0.γw }.kv srvAuthSt0 Lset = hs ∧
-      srvAuthAtLog { x0.2.ρ with wait := w0.γw }.kv srvAuthSt0 Lset = setupSt r)
-    (hlc : srvAuthAtLog { x0.2.ρ with wait := w0.γw }.kv srvAuthSt0 Lc = setupSt r) :
+    (hadm : admStates { x0.2.ρ with wait := w0.γw }.kv Lset = hs ∧
+      kvAuth { x0.2.ρ with wait := w0.γw }.kv Lset = setupSt r)
+    (hlc : kvAuth { x0.2.ρ with wait := w0.γw }.kv Lc = setupSt r) :
     ([∗list] q ∈ l, srvdWL q.1.1 q.1.2 q.2) ∗
       authHistFrozen { x0.2.ρ with wait := w0.γw }.kv γz hs ∗
       srvReqLogLb { x0.2.ρ with wait := w0.γw }.raft Lset ∗

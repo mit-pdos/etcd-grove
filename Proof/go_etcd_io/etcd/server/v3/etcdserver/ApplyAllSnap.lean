@@ -594,7 +594,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   obtain ⟨⟨hw1, hw2, hw3, hw4⟩, -⟩ := Hkvp
   have Hcmf := Hcmlg.1
   -- the cluster runs auth on, the member's KV invariant says
-  imod (kvInvOn_authOn γr.raft γr.kv srvAuthSt0) $$ HkI0 with %hao
+  imod (kvInvOn_authOn γr.raft γr.kv) $$ HkI0 with %hao
   -- the applied auth state is the applied log's
   icases kvAppliedOn_sa γr A x sa $$ Hka with ⟨Hka, %hsa⟩
   subst hsa
@@ -649,15 +649,15 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   icases Hka with ⟨HkaL0, %Hch0⟩
   iunfold kvAppliedLOn at HkaL0
   icases HkaL0 with ⟨#HA0, Hhi0, #Hc0, %He0⟩
-  ihave Hka : kvAppliedOn γr.raft γr.kv srvAuthSt0 A x (srvAuthAtLog γr.kv srvAuthSt0 A)
-      (kvLeasesOn γr.kv srvAuthSt0 A) $$ [Hhi0]
+  ihave Hka : kvAppliedOn γr.raft γr.kv A x (kvAuth γr.kv A)
+      (kvLeases γr.kv A) $$ [Hhi0]
   · iunfold kvAppliedOn; iunfold kvAppliedLOn; iframe HA0 Hhi0 Hc0
     ipureintro; exact ⟨He0, Hch0⟩
-  imod kv_log_plainOn γr.raft γr.kv srvAuthSt0 A $$ HkI0 Hrli HA0 with %HplA
-  imod srvApplyKVOn_crev s E γr srvAuthSt0 ρ.wait x _ $$ Hkvi HKV with ⟨HKV, %Hxc⟩
-  have HxA : x.log = kvModelOn γr.kv srvAuthSt0 A ∧ x.crev = crevOf γr.kv A := by
+  imod kv_log_plainOn γr.raft γr.kv A $$ HkI0 Hrli HA0 with %HplA
+  imod srvApplyKVOn_crev s E γr ρ.wait x _ $$ Hkvi HKV with ⟨HKV, %Hxc⟩
+  have HxA : x.log = kvModel γr.kv A ∧ x.crev = crevOf γr.kv A := by
     refine ⟨?_, by rw [Hxc, crevOf_plainOn γr.kv A HplA]⟩
-    unfold kvModelOn; rw [← He0]
+    unfold kvModel kvFold; rw [← He0]
   -- the KV's ghost state jumps to the image's log
   imod snapRecv_kv_jumpOn E γr A A' x _ Hif.pre (by have := Hif.hst.2; omega) $$ Hkvi Hka HA'
     with ⟨%Hxch, HkaL⟩
@@ -711,7 +711,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
         by have := Hif.len; omega⟩)
       γnc γn q hns
   rw [hon] at hS
-  simp only [srvApplyKVM_true, ← kvModelOn_srv] at hS
+  simp only [srvApplyKVM_true] at hS
   wp_apply hS
     $$ [Hsnv Hnr0 Hai Hat Hsd0 Hlr Hbr Hfile Hpath Hst Hbe HKV HRS Htlive Hsm0 Hcs HbootField Hstopc
       Hbo HthT HwalT]
@@ -734,7 +734,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
     iexact Hrdk
   have hM' : E'.authMode = auth.AuthMode.on γa := by
     obtain ⟨-, _, _, _, _, _, _, hE⟩ := hbs; rw [hE]; exact hM
-  ihave HKV : srvApplyKVOn s E' ρ.wait x' (srvAuthAtLog γr.kv srvAuthSt0 A') $$ [HKV]
+  ihave HKV : srvApplyKVOn s E' ρ.wait x' (kvAuth γr.kv A') $$ [HKV]
   · rw [← srvApplyKVM_true]; iexact HKV
   -- `s.applyEntries(ep, apply)`: no entries
   wp_apply hAE s ep ap es $$ []
@@ -763,15 +763,15 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   iunfold srvAtomicsM at Hatm1
   icases Hatm1 with ⟨#Hainv1, -, #HkiM1⟩
   ihave #Hkvi1 := srvKVInvsM_true s E' γr $$ HkiM1
-  imod srvApplyKVOn_writer hPers hReach s E' γr srvAuthSt0 ρ.wait x' _ $$ Hkvi1 HKV
+  imod srvApplyKVOn_writer hPers hReach s E' γr ρ.wait x' _ $$ Hkvi1 HKV
     with ⟨HKV, #Hic, -, -, -⟩
   have hiL : uint.Z sv.Metadata'.Index' = uint.Z γr.raft.ai0 + A'.length := by
     rw [hraft]; have := Hif.len; word
-  have hxm : x'.log = kvModelOn γr.kv srvAuthSt0 A' := by rw [hxl]; rfl
+  have hxm : x'.log = kvModel γr.kv A' := by rw [hxl] <;> rfl
   ihave #HkL : kvLogAtM true γr sv.Metadata'.Index' x'.log $$ []
   · iunfold kvLogAtM; iexists A'; iframe HA'; ipureintro; exact ⟨hiL, hxm⟩
-  ihave Hka : kvAppliedOn γr.raft γr.kv srvAuthSt0 A' x' (srvAuthAtLog γr.kv srvAuthSt0 A')
-      (kvLeasesOn γr.kv srvAuthSt0 A')
+  ihave Hka : kvAppliedOn γr.raft γr.kv A' x' (kvAuth γr.kv A')
+      (kvLeases γr.kv A')
     $$ [HkaL]
   · iunfold kvAppliedOn
     isplitl
@@ -780,7 +780,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   imod srvApplyKVOn_appliedPub s E' ρ.wait x' _ γa hM' γr A' sv.Metadata'.Index' hiL $$ HKV Hka
     with ⟨HKV, Hka, #Hpub⟩
   imod applied_jumpM true s E' γr ag sv.Metadata'.Index' x.log x'.log hgi
-      (by rw [hxm, HxA.1]; exact kvModelOn_prefix γr.kv srvAuthSt0 Hif.pre)
+      (by rw [hxm, HxA.1]; exact kvModelOn_prefix γr.kv Hif.pre)
     $$ Hainv1 Hao Hlog HkL Hic Hpub with ⟨Hao, #Hlb, #Hlog1⟩
   iunfold isWaitTime at Hwt
   icases Hwt with ⟨%wi, %Hwi, -, #HTrig⟩
@@ -806,7 +806,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
   have hlenP : (γr.raft.pre ++ A').length = uint.nat sv.Metadata'.Index' := by
     rw [hraft]; simp only [List.nil_append]
     have := Hif.len; have := uint_nat_eq sv.Metadata'.Index'; omega
-  imod kv_log_ccOkOn γr.raft γr.kv srvAuthSt0 A' $$ HkI0 Hrli HA' with %Hcc
+  imod kv_log_ccOkOn γr.raft γr.kv A' $$ HkI0 Hrli HA' with %Hcc
   have hmo : srvMemOk γr.raft γr.kv.c0 A' := by
     obtain ⟨B, hB⟩ := Hif.pre
     rw [← hB]
@@ -852,9 +852,9 @@ theorem EtcdServer.applyAll.wp_proofSnapM
       epConfStateAddr ep ↦ cs' -∗ srvSnapState s ep mst γs sv.Metadata'.Index' (W64 0) -∗
       applyThread γ' stF -∗ applyBackend γ' ci b' -∗ ciApplying ci a t -∗ srvLgReader s -∗
       srvGoRes s -∗ mvcc.api.mvccReaders E'.γ 1 -∗
-      srvApplyKVOn s E' ρ.wait x' (srvAuthAtLog γr.kv srvAuthSt0 A') -∗
-      kvAppliedOn γr.raft γr.kv srvAuthSt0 A' x' (srvAuthAtLog γr.kv srvAuthSt0 A')
-      (kvLeasesOn γr.kv srvAuthSt0 A') -∗
+      srvApplyKVOn s E' ρ.wait x' (kvAuth γr.kv A') -∗
+      kvAppliedOn γr.raft γr.kv A' x' (kvAuth γr.kv A')
+      (kvLeases γr.kv A') -∗
       srvRestM true E' γr A' -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ (null : Loc) -∗ srvAppliedOwn γr sv.Metadata'.Index' -∗ Φ #()) $$ [HΦ Hbr HAR' HWA HwalT Hso']
   · iintro %stF %HF Hai Hat Hcs Hss Hst Hbe Happ Hlr Hgr Hrdk HKV Hka HRS Hcursor HbootField Hao
     ihave Hcs : epConfState ep cs' $$ [Hcs]
@@ -996,7 +996,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
             iexact HW
           icases srvApplyKVOn_coreA s E' ρ.wait x' _ $$ HKV with ⟨%ua, HKVc, HAr, HKVk⟩
           -- (#7-on) the auth row lends the auth buckets to the window
-          ihave HL := srvAuthApplyResB_lend s E' (srvAuthAtLog γr.kv srvAuthSt0 A') γa hM' (srvAuthAtLog_rev_pos γr.kv A') $$ HAr
+          ihave HL := srvAuthApplyResB_lend s E' (kvAuth γr.kv A') γa hM' (srvAuthAtLog_rev_pos γr.kv A') $$ HAr
           -- the apply goroutine's tokens (`apply.applyTok`), lent to the commit
           ihave HthT : apply.applyTok (GF := GF) E' $$ [Hrdk]
           · iunfold apply.applyTok; iexact Hrdk
@@ -1006,8 +1006,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           · rw [HE'on]; iexact HRS
           imod mergedCreate_window hsh hPers hReach hImg hSnap hOn hSave hPut hUR hID hName hSafe true
               s γ' ci TM' E' ρ γr b' st' sv.Metadata'.Index' a t A' x' ρ.wait γp ua kv' hlo'
-              auth.authBkts (authBucketsAt (srvAuthAtLog γr.kv srvAuthSt0 A'))
-              (srvAuthApplyResB s E' (srvAuthAtLog γr.kv srvAuthSt0 A')) authBkts_rest
+              auth.authBkts (authBucketsAt (kvAuth γr.kv A'))
+              (srvAuthApplyResB s E' (kvAuth γr.kv A')) authBkts_rest
             $$ [Hst Hbe Happ HKVc HRS Hr1 Hl1 HthT HL]
             with ⟨%be, %dq, %RC, %RC', %RS, %RS', %Qd, Hkc, HRC, Hbeo, Hbs, HRCS, Hback⟩
           · iframe Hpkg Hsrv1 Hkvf' Hkvi' HW' Hr1 Hl1 HthT Hst Hbe Happ HKVc HRS HL
@@ -1035,7 +1035,7 @@ theorem EtcdServer.applyAll.wp_proofSnapM
           iunfold apply.applyTok at HthT
           irename HthT => Hrdk
           -- the apply thread's compaction revision `-1` (the image's log's, a mode-on one)
-          imod kv_log_plainOn γr.raft γr.kv srvAuthSt0 A' $$ HkI0 Hrli HA' with %HplA'
+          imod kv_log_plainOn γr.raft γr.kv A' $$ HkI0 Hrli HA' with %HplA'
           have hcr : x'.crev = -1 := by rw [hxcr]; exact crevOf_plainOn γr.kv A' HplA'
           -- the merged message sent: of a term committed through the applied index (the batch's
           -- term, `rnRtOk`; not `0`, a `MsgSnap`'s term), certified at the voters' conf state
@@ -1058,8 +1058,8 @@ theorem EtcdServer.applyAll.wp_proofSnapM
             $$ [Hrli HA' Hsm Hct] with #Hsm'
           · iframe Hrli HA' Hsm Hct
           -- (#7-on's `merged_imageOn`) the image's certificate: the auth buckets the lent part's
-          ihave Hmi : |={⊤}=> kvAppliedOn γr.raft γr.kv srvAuthSt0 A' x'
-                (srvAuthAtLog γr.kv srvAuthSt0 A') (kvLeasesOn γr.kv srvAuthSt0 A') ∗
+          ihave Hmi : |={⊤}=> kvAppliedOn γr.raft γr.kv A' x'
+                (kvAuth γr.kv A') (kvLeases γr.kv A') ∗
               □ (srvNet (GF := GF) γr.raft.raft).img sv.Metadata'.Index' Dm $$ [Hka]
           · iapply (merged_imageOn s γ' ci TM' E' ρ γr γa sv.Metadata'.Index' A' x' _ Dm hM'
               hlenZ ⟨hc0, hlog0⟩ hcr)

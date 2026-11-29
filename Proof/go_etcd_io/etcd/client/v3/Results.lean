@@ -842,7 +842,7 @@ theorem readQ_of_ansM (on : Bool) (γr : ReadNames) (d : v3rpc.KVDep GF) (Q : KV
     (h : (d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q) :
     (if ser then iprop(True) else
       ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
-        ⌜on = true → γr.kv.lm = .none → kvLeasesOn γr.kv srvAuthSt0 L = []⌝ ∗
+        ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗
         □ v3rpc.rangeDepQM on γr.kv d L : IProp GF) ⊢
       (if ser then iprop(True) else
         ∃ lt, ⌜on = false ∨ γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt)) := by
@@ -863,14 +863,14 @@ theorem readQ_of_ansM (on : Bool) (γr : ReadNames) (d : v3rpc.KVDep GF) (Q : KV
         rw [hst, HL]
         iintro !>
         iexact HQ
-      · iexists kvLeasesOn γr.kv srvAuthSt0 L
+      · iexists kvLeases γr.kv L
         isplitl []
         · ipureintro
           rintro (h | h)
           · cases h
           · exact Hg rfl h
         have hst : kvStM true γr.kv L =
-            kvStateOf (kvModel γr.kv L) (kvLeasesOn γr.kv srvAuthSt0 L) := rfl
+            kvStateOf (kvModel γr.kv L) (kvLeases γr.kv L) := rfl
         simp only [v3rpc.rangeDepQM]
         rw [hst, HL]
         iintro !>

@@ -35,7 +35,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver go_etcd_io
 
 /-- **Two members' names of one cluster** (auth3 A2, 2026-11-14): the KV names' state, start and
 auth-history fields and the raft names' committed log, requested log, prefix and start index are
-the same (what the cluster's predicates read: `etcdKV`, `admStates`, `srvAuthAtLog`,
+the same (what the cluster's predicates read: `etcdKV`, `admStates`, `kvAuth`,
 `authHistFrozen`, `srvRLogLb`, `srvReqLogLb`); the members differ in their storage registries,
 request ids and certificates. -/
 def sameCluster [GooseExts] (ρ ρ' : ReqNames) : Prop :=
@@ -54,8 +54,8 @@ variable [v3rpc_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions
 
 /-- The mode-`on` KV invariant does not read the storage registry's name (`kvInv_reg`'s). -/
 theorem kvInvOn_reg (γ : SrvRaft) (r : GName) (γk : KVNames) :
-    kvInvOn (GF := GF) (⟨γ, [], W64 0⟩ : ServerRaftNames) γk srvAuthSt0 ⊢
-      kvInvOn ⟨{ γ with reg := r }, [], W64 0⟩ γk srvAuthSt0 := BI.entails_refl
+    kvInvOn (GF := GF) (⟨γ, [], W64 0⟩ : ServerRaftNames) γk ⊢
+      kvInvOn ⟨{ γ with reg := r }, [], W64 0⟩ γk := BI.entails_refl
 
 /-- **`memberBootOn` from the allocations, at the lease mode `lm`**, for one member (`memberBoot_of`'s,
 with auth on; authkv's `ak_alloc`'s framing; auth-lease S4, 2026-11-16: at any lease mode, until then
@@ -79,7 +79,7 @@ theorem memberBootOn_ofMC (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8))
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInvOn ⟨γ, [], W64 0⟩ γk srvAuthSt0 -∗
+      kvInvOn ⟨γ, [], W64 0⟩ γk -∗
       ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
         idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -155,7 +155,7 @@ theorem memberBootOn_ofM (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) 
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInvOn ⟨γ, [], W64 0⟩ γk srvAuthSt0 -∗
+      kvInvOn ⟨γ, [], W64 0⟩ γk -∗
       ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
         idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -196,7 +196,7 @@ theorem memberBootOn_of (γ : SrvRaft) (ps : List w64) (ctxs : List (List w8)) (
     ⊢ srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) -∗
       idClusterInv issued cnt wn fs gen srvFloorFacts -∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) -∗
       srvPropMint ⟨γ, [], W64 0⟩ γk.ids -∗ srvRdCtxInv ⟨γ, [], W64 0⟩ issued -∗
-      kvInvOn ⟨γ, [], W64 0⟩ γk srvAuthSt0 -∗
+      kvInvOn ⟨γ, [], W64 0⟩ γk -∗
       ((idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) ∗
         idKeyFactAt fs (idPfxOf (W16 (uint.Z id)), 0) x ∗
         (nodeBoot γ.cl srvClusterN ps ctxs id ∗ raftState γ.cl id RaftState.init ∗
@@ -244,7 +244,7 @@ private theorem alloc3OnHttp (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id
       (netHttpOk γn id₂ ∗ (http.httpAddrFree a₂ ∗ http.httpProtoOwn a₂ (raftProto (netRh γn)))) ∗
       memberBootOn { γ with reg := reg₃ } ctxs ρ₃ E₃ Φs id₃ ∗
       (netHttpOk γn id₃ ∗ (http.httpAddrFree a₃ ∗ http.httpProtoOwn a₃ (raftProto (netRh γn)))) ∗
-      etcdKV ρ₁.rd.kv (kvStateOf (kvModelOn ρ₁.rd.kv srvAuthSt0
+      etcdKV ρ₁.rd.kv (kvStateOf (kvModel ρ₁.rd.kv
         (bootEntries (LogEntry.toEntries boot 0)))) ∗
       authHistView ρ₁.rd.kv [srvAuthSt0] := by
   have Hlow : ([id₁, id₂, id₃].map (fun id => uint.Z id % 2 ^ 16)).Nodup :=
@@ -331,8 +331,8 @@ private theorem alloc3OnHttp (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id
       hsame ρ₂ reg₂ Hρ₂, hsame ρ₃ reg₃ Hρ₃⟩
   rw [← hboot]
   rw [etcdKV_congr ρ₁.rd.kv γk hst₁,
-    show kvModelOn ρ₁.rd.kv srvAuthSt0 (bootEntries γ.boot) = kvModelOn γk srvAuthSt0 (bootEntries γ.boot) by
-      unfold kvModelOn; rw [hc0₁, hch₁, hlog₁]]
+    show kvModel ρ₁.rd.kv (bootEntries γ.boot) = kvModel γk (bootEntries γ.boot) by
+      unfold kvModel kvFold; rw [hc0₁, hch₁, hlog₁]]
   iframe Hetcd
   unfold authHistView
   rw [hhist₁]
@@ -366,7 +366,7 @@ theorem alloc3On (hne : mvcc.api.names_nonempty.law) (id₁ id₂ id₃ : w64) (
       (netHttpOk γn id₂ ∗ memberFreshRes n₂ ⟨some a₂, c₂⟩ γn) ∗
       memberBootOn { γ with reg := reg₃ } ctxs ρ₃ E₃ Φs id₃ ∗
       (netHttpOk γn id₃ ∗ memberFreshRes n₃ ⟨some a₃, c₃⟩ γn) ∗
-      etcdKV ρ₁.rd.kv (kvStateOf (kvModelOn ρ₁.rd.kv srvAuthSt0
+      etcdKV ρ₁.rd.kv (kvStateOf (kvModel ρ₁.rd.kv
         (bootEntries (LogEntry.toEntries boot 0)))) ∗
       authHistView ρ₁.rd.kv [srvAuthSt0] := by
   simp only [memberStartRes, memberFreshRes]

@@ -34,13 +34,13 @@ variable [GooseExts]
 
 /-- A committed prefix extending `Lset` whose admin states are a prefix of `Lset`'s has `Lset`'s auth state. -/
 theorem srvAuthAtLog_frozen (γk : KVNames) (Lset L₀ L' : List EntryModel) (hs : List auth.AuthState)
-    (h1 : Lset <+: L₀) (h2 : L₀ <+: L') (hadm : admStates γk srvAuthSt0 Lset = hs)
-    (hp : admStates γk srvAuthSt0 L' <+: hs) :
-    srvAuthAtLog γk srvAuthSt0 L' = srvAuthAtLog γk srvAuthSt0 Lset := by
-  have hq : hs <+: admStates γk srvAuthSt0 L' := hadm ▸ admStates_prefix γk srvAuthSt0 Lset L' (h1.trans h2)
-  have heq : admStates γk srvAuthSt0 L' = hs :=
+    (h1 : Lset <+: L₀) (h2 : L₀ <+: L') (hadm : admStates γk Lset = hs)
+    (hp : admStates γk L' <+: hs) :
+    kvAuth γk L' = kvAuth γk Lset := by
+  have hq : hs <+: admStates γk L' := hadm ▸ admStates_prefix γk Lset L' (h1.trans h2)
+  have heq : admStates γk L' = hs :=
     hp.eq_of_length (Nat.le_antisymm hp.length_le hq.length_le)
-  rw [← admStates_getLastD γk srvAuthSt0 L' srvAuthSt0, heq, ← hadm, admStates_getLastD]
+  rw [← admStates_getLastD γk L' srvAuthSt0, heq, ← hadm, admStates_getLastD]
 
 end pure
 
@@ -55,10 +55,10 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 `setupSt r`. -/
 theorem authFloorD_frozen (Γ : DistView) (γR : ServerRaftNames) (mid : w64) (L₀ Lset : List EntryModel)
     (m : Nat) (γz : GName) (hs : List auth.AuthState) (r : Nat) (hLs : Lset <+: L₀)
-    (hadm : admStates Γ.kv srvAuthSt0 Lset = hs)
-    (hst : srvAuthAtLog Γ.kv srvAuthSt0 Lset = etcd_auth.setupSt r)
+    (hadm : admStates Γ.kv Lset = hs)
+    (hst : kvAuth Γ.kv Lset = etcd_auth.setupSt r)
     (E : CoPset) (hE : authTieReadMask ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γR Γ.kv srvAuthSt0 -∗ authHistFrozen Γ.kv γz hs -∗ authFloorD Γ γR mid L₀ m -∗
+    ⊢ kvInvOn (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗ authFloorD Γ γR mid L₀ m -∗
       ∃ i : Nat, ⌜i ≤ m⌝ ∗ □ (∀ (j : Nat) (st : auth.AuthState), ⌜i ≤ j⌝ -∗
         auth.authStateAt (Γ.au mid) j st ={E}=∗ ⌜st = etcd_auth.setupSt r⌝) := by
   obtain ⟨-, hE1, hE2, -, -⟩ := authTieReadMask_sub E hE
@@ -73,7 +73,7 @@ theorem authFloorD_frozen (Γ : DistView) (γR : ServerRaftNames) (mid : w64) (L
   ispecialize Hall $$ %E %j %st
   ihave Hupd := Hall $$ %(⟨hE, Hj⟩) Hst
   imod Hupd with ⟨%L', %HL', #HL'lb⟩
-  imod authHistLb_of_reqLogLb γR Γ.kv srvAuthSt0 L' E hE1 $$ Hinv HL'lb with #Hlb
+  imod authHistLb_of_reqLogLb γR Γ.kv L' E hE1 $$ Hinv HL'lb with #Hlb
   imod authHistFrozen_prefix Γ.kv γz hs _ E hE2 $$ Hfz Hlb with %hp
   imodintro
   ipureintro

@@ -190,7 +190,7 @@ the caller's, and `L` with the entry committed. -/
 def writeGrantOn (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (rq0 : apply.IRRModel) : IProp GF :=
   iprop(∃ (hm : apply.HeaderModel) (L : List EntryModel),
-    ⌜grantedAt ρ.kv srvAuthSt0 (apply.withHeader rq0 hm) L⌝ ∗ hdrBoundT T E.authMode tok hm ∗
+    ⌜grantedAt ρ.kv (apply.withHeader rq0 hm) L⌝ ∗ hdrBoundT T E.authMode tok hm ∗
     pubAfterM true E ρ (apply.withHeader rq0 hm) L)
 
 instance writeGrantOn_persistent (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (ρ : ReqNames)
@@ -231,15 +231,15 @@ the requested log. (Auth-lease S4, Freeze C1) A lease grant's and revocation's l
 `irrLeaseRevoke`: the grant `leaseGrantPermitM`/`leaseRevokePermitM` hand the server). -/
 def opGrantT (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString) :
     KVOp → List EntryModel → KVState → IProp GF
-  | .put o, L₀ => writeGrantG ρ.kv srvAuthSt0 (hdrBoundT T E.authMode tok) (irrPut o) L₀
+  | .put o, L₀ => writeGrantG ρ.kv (hdrBoundT T E.authMode tok) (irrPut o) L₀
   | .deleteRange o, L₀ =>
-    writeGrantG ρ.kv srvAuthSt0 (hdrBoundT T E.authMode tok) (irrDeleteRange o) L₀
+    writeGrantG ρ.kv (hdrBoundT T E.authMode tok) (irrDeleteRange o) L₀
   | .txn t, L₀ => fun σ => iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
-      writeGrantG ρ.kv srvAuthSt0 (hdrBoundT T E.authMode tok) (irrTxn tw) L₀ σ)
+      writeGrantG ρ.kv (hdrBoundT T E.authMode tok) (irrTxn tw) L₀ σ)
   | .leaseGrant id ttl, L₀ =>
-    writeGrantG ρ.kv srvAuthSt0 (hdrBoundT T E.authMode tok) (irrLeaseGrant id ttl) L₀
+    writeGrantG ρ.kv (hdrBoundT T E.authMode tok) (irrLeaseGrant id ttl) L₀
   | .leaseRevoke id, L₀ =>
-    writeGrantG ρ.kv srvAuthSt0 (hdrBoundT T E.authMode tok) (irrLeaseRevoke id) L₀
+    writeGrantG ρ.kv (hdrBoundT T E.authMode tok) (irrLeaseRevoke id) L₀
   | _, _ => fun _ => iprop(True)
 
 /-- **A write's update with auth on, at the token `tok`** (the auth-mode merge's 5a, 2026-10-29):
@@ -542,7 +542,7 @@ theorem txnPermitM_of_dep (on : Bool) (s : Loc) (E : apply.AEnv GF) (ρ : ReqNam
     iexists tw
     isplitr
     · ipureintro; exact htw
-    iapply writeGrantG_mono ρ.kv srvAuthSt0 (hdrBoundT (srvTLSId s) E.authMode tok) Gb _ L₀ σ (hGb h) $$ Hg))
+    iapply writeGrantG_mono ρ.kv (hdrBoundT (srvTLSId s) E.authMode tok) Gb _ L₀ σ (hGb h) $$ Hg))
     $$ Hau
 
 end defs
@@ -1853,17 +1853,17 @@ theorem opGrantT_mono (T1 T2 : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (to
   have hb : ∀ hm, iprop(□ (T1 -∗ T2)) ∗ hdrBoundT T1 E.authMode tok hm ⊢ hdrBoundT T2 E.authMode tok hm :=
     fun hm => hdrBoundT_mono T1 T2 E.authMode tok hm
   cases op with
-  | put o => exact writeGrantG_mono_with _ _ _ _ _ _ σ _ hb
-  | deleteRange o => exact writeGrantG_mono_with _ _ _ _ _ _ σ _ hb
-  | leaseGrant id ttl => exact writeGrantG_mono_with _ _ _ _ _ _ σ _ hb
-  | leaseRevoke id => exact writeGrantG_mono_with _ _ _ _ _ _ σ _ hb
+  | put o => exact writeGrantG_mono_with _ _ _ _ _ σ _ hb
+  | deleteRange o => exact writeGrantG_mono_with _ _ _ _ _ σ _ hb
+  | leaseGrant id ttl => exact writeGrantG_mono_with _ _ _ _ _ σ _ hb
+  | leaseRevoke id => exact writeGrantG_mono_with _ _ _ _ _ σ _ hb
   | txn t =>
     simp only [opGrantT]
     iintro ⟨#HT, %tw, %h, H⟩
     iexists tw
     isplitr
     · ipureintro; exact h
-    iapply writeGrantG_mono_with _ _ _ _ _ _ σ _ hb
+    iapply writeGrantG_mono_with _ _ _ _ _ σ _ hb
     iframe HT H
   | _ => simp only [opGrantT]; iintro -; itrivial
 

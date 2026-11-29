@@ -57,16 +57,16 @@ def leaseGrantResT (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames
     (ttl id : w64) (Q : w64 → KVState → IProp GF) : IProp GF :=
   iprop(⌜on = true⌝ → ∃ (hm : apply.HeaderModel) (L : List EntryModel), hdrBoundT T E.authMode tok hm ∗
       pubAfterM on E ρ (apply.withHeader (irrLeaseGrant id ttl) hm) L ∗
-      Q id (kvStateOf (kvModelOn ρ.kv srvAuthSt0 L) (kvLeasesOn ρ.kv srvAuthSt0 L)))
+      Q id (kvStateOf (kvModel ρ.kv L) (kvLeases ρ.kv L)))
 
 /-- **A revocation's client result at a token** (`leaseRevokeResM` at `true`): `leaseGrantResT`'s,
 with the revocation granted at `L` (`grantedAt`). `True` off. -/
 def leaseRevokeResT (on : Bool) (T : IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (tok : Option GoString)
     (id : w64) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜on = true⌝ → ∃ (hm : apply.HeaderModel) (L : List EntryModel), hdrBoundT T E.authMode tok hm ∗
-      ⌜grantedAt ρ.kv srvAuthSt0 (apply.withHeader (irrLeaseRevoke id) hm) L⌝ ∗
+      ⌜grantedAt ρ.kv (apply.withHeader (irrLeaseRevoke id) hm) L⌝ ∗
       pubAfterM on E ρ (apply.withHeader (irrLeaseRevoke id) hm) L ∗
-      Q (kvStateOf (kvModelOn ρ.kv srvAuthSt0 L) (kvLeasesOn ρ.kv srvAuthSt0 L)))
+      Q (kvStateOf (kvModel ρ.kv L) (kvLeases ρ.kv L)))
 
 end defsHF
 
