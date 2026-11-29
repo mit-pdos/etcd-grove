@@ -2430,3 +2430,39 @@ Branch `k8s-dist-k8/2026-11-28` @ this handoff; build of record `e2cea1ee28` (fk
   k8s statements reach.
 - **Next**: land (`etc/land.sh`), per the coordinator.
 
+
+## Handoff K8-54 (2026-11-29)
+
+Branch `k8s-dist-k8/2026-11-28` @ this handoff (fixes in `9ce40c2394`, on K8-53's `36209779dc`). Fixes for K8-53's
+gates failures (fk-lean1 log `/home/ubuntu/eg/logs/k8s-dist-k8_2026-11-28-gates-20261129-005403.log`). No axiom,
+top-level statement, trusted text or Go change (rule #8).
+
+- **Build of record for the fixes**: fk-lean1, `9ce40c2394`, the five `--leaves` of `store__CreateG`'s importers
+  (`k8s.{all.TopLevelRobustness, compactor.Results, dist.RunStoreLinked, etcd3.Results}`,
+  `k8s_io.apiserver.pkg.storage.etcd3.Results`): exit 0 (47s incremental), no error.
+- **Collections** `k8s.txt` (5 axioms), `k8s-compactor.txt` (5 axioms, 5 opaques): shrunk by hand to exactly the
+  gates' "gone" list (what `--check --update` writes). Reason: since K8-25 the store's watcher is a contract
+  (`kvWatcherK`, `clientWatchOk`, `KvWatcherDefs.lean`); `watchChan.startWatching` and `compactor.runWatchLoop` no
+  longer take `client.v3.watcher.wp_Watch` (Link diff), so the client's watch stream (`newWatcherGRPCStream`:
+  `NewStream`, `streamKeyFromCtx`, `WithCancelValCtx`, the `pbWatch*` registrations) and, for the compactor, the
+  server-model opaques its spec named, are no longer reached. To confirm in the next gates run.
+- **Bounds** (391 → 383, baseline rewritten 384 → 383; nothing raised):
+  - `spec-rev` `store__CreateG.lean`: the law's post states the store's facts as `rdFacts c σ` (the same text, as
+    `deleteOnce`/`updateOnce` do); `store__Create.lean` unfolds `rdFacts` (proof only).
+  - `spec-thread` `examples/k8s/etcd3/{callD,runWatchD,Serve,newStore,NewStoreOnly}` (5): allowed
+    (`etc/bounds-allow.txt`), the dist copies of the already-allowed `call`/`runWatch`/store `New`, passing the
+    store's list-path bound on (the existing follow-up: move it into `isStore`).
+  - `spec-thread`, `spec-receipt` `examples/k8s/dist/RunStore`: allowed, the dist deployment's driver (owner of the
+    bounds, as `etcd3`'s `Main`).
+- **Left**:
+  1. `gen-specs-pkginit` NOT done: the script reads Perennial at the pin (`$PERENNIAL_DIR`; no `.lake/packages`
+     here) — run it after the merge with `PERENNIAL_DIR` at the new pin, commit.
+  2. Merge `lean` (https; head was `7c82026654`, contains `7a84fbe021`): NOT started. The Perennial pin moves
+     `4b18a8f4b` → `284d1037f` (build it on fk-lean1 first); fix N3's renames on this branch as proof text.
+  3. Rerun `etc/gates.sh` on fk-lean1; vocab diff vs the new lean (`etc/theorem-tcb.py`, `/shared/tmp/k8-54/`);
+     update `/shared/tmp/k8-53/queue.md` (head, base, gates, tcb, shrink reason, bounds, statement/axiom lists).
+  4. `ifcErrOut` question unresolved. Two `lessorAt`s exist (client `client/v3/InvLessor.lean:234`, server
+     `lease/InvLessor.lean:664`); `Serve_dist.spec`'s text names neither directly. A real-constant check is
+     written: `/shared/tmp/k8-54/Reach.lean` (walks the constants of `Serve_dist.spec`, prints any path to
+     `ifcErrOut`/`noRefusalFor`/`lessorAt`/`isEtcdConn`/`etcdInterceptorOk`); run it with `lake env lean` in a built
+     tree (caveat: `@[no_expose]` bodies are not seen).
