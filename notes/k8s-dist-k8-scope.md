@@ -2597,9 +2597,9 @@ START HERE:
 - `579472ed63`: merged `lean` @ `8800f38d91` (isMetaBackend soundness fix, #63 raft stale-config fix); no code conflict
   (only STATUS/ledger/status-history, by the merge drivers; two STATUS entries beyond ten moved to status-history by hand).
   Perennial pin unchanged (`284d1037f`).
-- Gates at `579472ed63`: running at K8-62's stop (fk-lean1, `/shared/tmp/k8-62/gates.log`, remote
-  `/home/ubuntu/eg/logs/k8s-dist-k8_2026-11-28-gates-20261129-143205.log`); no fix attempted.
-- Land request draft: `/shared/tmp/k8-62/queue.md` (gates result and vocab diff to fill in). Vocab diff at the new head:
-  not finished (scripts `/shared/tmp/k8-62/run-part.sh`, `cmp.py`; exports `head-src`, `lean-src`; head part 1-18 done).
+- Gates at `579472ed63`: all passed (fk-lean1, 4636s, 31540 jobs; tcb 355/0/86; 70 collections match; bounds 383;
+  `/home/ubuntu/eg/logs/k8s-dist-k8_2026-11-28-gates-20261129-143205.log`).
+- Land request draft: `/shared/tmp/k8-62/queue.md`. Vocab diff at `579472ed63` vs lean: no premise changed in the 52
+  statements; only `ifcErrOut` in two theorems' axiom vocabulary, as at K8-56 (`/shared/tmp/k8-62/premdiff.txt`).
 - Open: `ifcErrOut` reaching `Serve_dist`'s TCB still unconfirmed (client `InvLessor.lessorAt` vs server
   `lease.InvLessor.lessorAt`: same short name, theorem-tcb's closure is by name); `examples/etcd/dist/client` `*.wp_proofKv` twin check.
