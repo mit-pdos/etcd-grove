@@ -225,6 +225,27 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+
+## 2026-11-29: `RunStore` without Kubernetes' checker; `realCheck_of_shared` (k8s-dist K12a-8, D1/D3 of `/shared/tmp/k12/CHECKER-GAP.md`)
+
+- **Spec.** `RunStore.spec` (`Spec/.../k8s/dist/RunStore.lean`), `RunStore.wp_proof`'s callee hypotheses, the header of
+  `k8s_robust_nocrash.spec` (`Spec/.../k8s/dist/TopLevelRobustness.lean`, comment only).
+- **Defect.** Not a defect of a triple: the program's last check, Kubernetes' checker (`Seeded.RealCheck`) on a
+  failure-free, foreign-free history without a compacted error, is dead code (its `Illegal` was provably unreachable
+  after `CheckShared`, `RunStore.lean`'s `storeLin_real` step) and almost always skipped on one shared cluster (K12-NV:
+  0/30 seeds at TestDist's sizes).
+- **Evidence.** CHECKER-GAP.md §§1-2: every property of Kubernetes' checker is checked, equal or stricter, by porcupine on
+  `SharedModel` and the compacted-error check (density of revisions excepted, false on a shared cluster).
+- **Change.** Go: `RunStore`'s branch running Kubernetes' checker removed (`examples/k8s/dist/store.go`), retranslated.
+  Lean: `RunStore.wp_proof` loses `wp_FailureFree`, `wp_NoForeign`, `wp_RealCheck` and the arms using them;
+  `RunStore.spec`'s triple unchanged (post `True`), its docstring now names two panics; `k8s_robust_nocrash.spec`'s Lean text
+  unchanged, its "What panics" header without the checker. The implication kept as an exported theorem,
+  `k8s_dist.realCheck_of_shared` (`Proof/.../k8s/dist/Results.lean`): on a history the store's semantic model accepts,
+  failure-free and foreign-free, `Seeded.RealCheck` never answers `Illegal`. No axiom or `sorry` added or removed.
+  Supersedes K8-8's second half (`notes/k8s-dist-k8-scope.md`) and the Raw rationale of T1 for the checker (D2,
+  the wire without `Raw`, awaits Upamanyu).
+- **Decision.** The user, 2026-11-29 (drop Kubernetes' checker, rely on our own), via etcd-grove-03. The Go change is
+  trusted text (the program): for coordinator-E's re-review for Upamanyu.
 ## 2026-11-29: `Client.*.specKv` -- twins of `Client.*.spec`; one spec per method `Client.*.specV` over a client view (k8s-dist K8-60)
 
 - **Spec.** `Spec/go_etcd_io/etcd/client/v3/kubernetes/Client__{Get,List,OptimisticPut,OptimisticDelete}Kv.lean`

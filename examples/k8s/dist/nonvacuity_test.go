@@ -9,9 +9,8 @@ package dist
 //     watch), and the foreign revisions it shows (above the seeds, not written by the store);
 //   - porcupine on SharedModel (CheckShared): its verdict, the operations it checked;
 //   - the compacted-error check: the answers it inspected (every answer), the compacted ones;
-//   - Kubernetes' checker: whether it ran, and if not each reason it is skipped for (a compacted
-//     error, a failed call, a raw answer that did not cross the wire (RawOK false), foreign
-//     revisions), not only the first that RunStore's result line names;
+//   - the raw answers that did not cross the wire (RawOK false; informational: Kubernetes' checker,
+//     their only user, is no longer run by RunStore);
 //   - the compactor's CheckLog: the logs checked.
 //
 // The orchestrators are the program's (MainDeployment, the store's history given to an Observer
@@ -162,28 +161,7 @@ type nvRound struct {
 	Answers, RawLost    int // the API servers' answers (every one the compacted check inspects), RawOK false
 	Compacted           int
 	PorcupineOK         bool
-	RealRan             bool
 	Logs                int
-}
-
-func (r nvRound) realSkips() string {
-	var s []string
-	if r.Compacted > 0 {
-		s = append(s, "compacted")
-	}
-	if !r.H.FailureFree {
-		s = append(s, "failed-call")
-	}
-	if r.RawLost > 0 {
-		s = append(s, "rawlost")
-	}
-	if !r.H.NoForeign {
-		s = append(s, "foreign")
-	}
-	if len(s) == 0 {
-		return "-"
-	}
-	return strings.Join(s, ",")
 }
 
 // nvDeploy runs one deployment as deployRound does (no crash; network faults if faults), every k8s
@@ -271,7 +249,6 @@ func nvDeploy(t *testing.T, round int, netns bool, faults bool, sz Sizes, deadli
 		}
 	}
 	res.PorcupineOK = strings.HasPrefix(res.Store, "checked")
-	res.RealRan = strings.Contains(res.Store, "model and Kubernetes' checker")
 	if i := strings.Index(res.Comp, " of "); strings.HasPrefix(res.Comp, "checked (") && i > 0 {
 		res.Logs, _ = strconv.Atoi(res.Comp[len("checked ("):i])
 	}
@@ -330,38 +307,29 @@ func TestNonVacuity(t *testing.T) {
 	faults := os.Getenv("DIST_NV_FAULTS") != "none"
 	t.Logf("netns %v, network faults %v, sizes %+v", netns, faults && netns, sz)
 	var total nvRound
-	realRounds, rawOnly := 0, 0
 	for i := 1; i <= rounds; i++ {
 		r, err := nvDeploy(t, i, netns, faults, sz, deadline)
 		if err != nil {
 			t.Errorf("round %d: %v", i, err)
 			continue
 		}
-		porc, real := 0, 0
+		porc := 0
 		if r.PorcupineOK && r.HistOK {
 			porc = r.H.Ops
 		}
-		if r.RealRan {
-			real = r.H.Ops
-			realRounds++
-		}
-		if r.RawLost > 0 && r.Compacted == 0 && r.H.FailureFree {
-			rawOnly++
-		}
 		t.Logf("NV round %d: %s\n  store: %s\n  compactor: %s", i, r.Deploy, r.Store, r.Comp)
-		t.Logf("NV row %d: ops %d (unary %d, watch %d) failed %d foreign %d | porcupine %d | answers %d compacted %d rawlost %d | k8s-checker %d (skipped for: %s) | checklog %d",
+		t.Logf("NV row %d: ops %d (unary %d, watch %d) failed %d foreign %d | porcupine %d | answers %d compacted %d rawlost %d | checklog %d",
 			i, r.H.Ops, r.H.Unary, r.H.Watches, r.H.Failed, r.H.Foreign, porc, r.Answers, r.Compacted, r.RawLost,
-			real, r.realSkips(), r.Logs)
+			r.Logs)
 		total.H.Ops += porc
 		total.Answers += r.Answers
 		total.Compacted += r.Compacted
 		total.RawLost += r.RawLost
 		total.Logs += r.Logs
-		total.H.Unary += real
 	}
 	t.Logf("NV total over %d rounds: porcupine checked %d ops; compacted check inspected %d answers (%d compacted); "+
-		"Kubernetes' checker ran in %d rounds on %d ops; RawOK false on %d answers (the only skip reason in %d rounds); CheckLog %d logs",
-		rounds, total.H.Ops, total.Answers, total.Compacted, realRounds, total.H.Unary, total.RawLost, rawOnly, total.Logs)
+		"RawOK false on %d answers; CheckLog %d logs",
+		rounds, total.H.Ops, total.Answers, total.Compacted, total.RawLost, total.Logs)
 	if total.H.Ops == 0 {
 		t.Error("porcupine checked no operation")
 	}
@@ -370,8 +338,5 @@ func TestNonVacuity(t *testing.T) {
 	}
 	if total.Logs == 0 {
 		t.Error("CheckLog checked no log")
-	}
-	if realRounds == 0 {
-		t.Error("Kubernetes' checker checked nothing")
 	}
 }

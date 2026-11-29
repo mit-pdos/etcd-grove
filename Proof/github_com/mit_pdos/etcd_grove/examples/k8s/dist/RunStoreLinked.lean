@@ -5,7 +5,8 @@ Lean-first (no Rocq counterpart).
 
 `wp_RunStore`: `RunStore.wp_proof` over its callees' linked proofs: the k8s etcd3 driver's (`k8s/etcd3/Link.lean`:
 `SetFeatures`'s callees, `NewCache`, `Gen`, `Record`, `PastRead`, `PinnedRead`, `AcceptAll`, `HistoryRevs`,
-`FailureFree`, `NoForeign`, `RealCheck`, `CheckShared`), `SeedShared` (`SeedSharedLinked.lean`), etcdstart's
+`CheckShared`; `FailureFree`, `NoForeign` and `RealCheck` no longer since Kubernetes' checker left `RunStore`,
+2026-11-29: `Results.lean`'s `realCheck_of_shared` instead), `SeedShared` (`SeedSharedLinked.lean`), etcdstart's
 `NewClients`, the client's `Close`, `etcd/dist/client`'s `AwaitAccept` (over `net.DialTimeout`, `Conn.Close`,
 `time.Sleep`; K8-49), lintest's `CounterClock` and `RunLin2` (checked), and this package's `ended`
 and `itoa`. Here, not in a generated `Link.lean`: `RunStore`'s spec is over the net extension (as
@@ -63,8 +64,7 @@ theorem wp_RunStore [HasExt reflectExt] :
     k8s_etcd3.zap.wp_NewNop etcdstart.wp_NewClients client.v3.Client.wp_Close k8s_etcd3.wp_SeedShared wp_AwaitAccept
     k8s_etcd3.Seeded.wp_NewCache k8s_etcd3.wp_Gen k8s_etcd3.wp_Record k8s_etcd3.wp_PastRead k8s_etcd3.wp_PinnedRead
     k8s_etcd3.wp_AcceptAll lintest.wp_CounterClock lintest.wp_RunLin2Chk k8s_etcd3.wp_HistoryRevs ended.wp_proof
-    (itoa.wp_proof strconv.Itoa.wp_proof) k8s_etcd3.k8s_dist.wp_CheckShared k8s_etcd3.wp_FailureFree
-    k8s_etcd3.Seeded.wp_NoForeign k8s_etcd3.Seeded.wp_RealCheck
+    (itoa.wp_proof strconv.Itoa.wp_proof) k8s_etcd3.k8s_dist.wp_CheckShared
 
 end linked
 

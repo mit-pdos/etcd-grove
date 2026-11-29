@@ -1365,7 +1365,7 @@ noncomputable def NodeDeployment.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #()))))
 
-/-- go: dist.go:47:15 -/
+/-- go: dist.go:46:15 -/
 noncomputable def Kind.String.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "k"
   (Lam BAnon
@@ -1400,7 +1400,7 @@ noncomputable def Kind.String.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.string))) (Var "$res0"))))))
 
-/-- go: dist.go:78:6 -/
+/-- go: dist.go:77:6 -/
 noncomputable def ended.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "why"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc Result.ty))) (App (Val (GoInstruction (GoZeroVal Result.ty))) (Val #())))
@@ -1415,7 +1415,7 @@ noncomputable def ended.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad Result.ty))) (Var "$res0")))))
 
-/-- go: dist.go:80:17 -/
+/-- go: dist.go:79:17 -/
 noncomputable def Result.String.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -1442,7 +1442,7 @@ noncomputable def Result.String.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- NodeCount is how many client machines a workload has.
 
-    go: dist.go:88:6 -/
+    go: dist.go:87:6 -/
 noncomputable def NodeCount.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -1478,7 +1478,7 @@ noncomputable def NodeCount.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- AddrCount is how many addresses a workload's client machines serve at.
 
-    go: dist.go:99:6 -/
+    go: dist.go:98:6 -/
 noncomputable def AddrCount.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -1506,7 +1506,7 @@ noncomputable def AddrCount.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- holdForever never returns.
 
-    go: dist.go:107:6 -/
+    go: dist.go:106:6 -/
 noncomputable def holdForever.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val exceptionDo)
@@ -1519,7 +1519,7 @@ noncomputable def holdForever.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (Val #())))
 
-/-- go: dist.go:113:6 -/
+/-- go: dist.go:112:6 -/
 noncomputable def itoa.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -1538,7 +1538,7 @@ noncomputable def itoa.impl [GooseExts] [GoGlobalContext] : val :=
     machines at addrs: it clears the proxy variables, waits for the cluster's first read, and runs
     the workload, observed by obs.
 
-    go: dist.go:127:6 -/
+    go: dist.go:126:6 -/
 noncomputable def MainReady.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "eps"
@@ -1636,7 +1636,7 @@ noncomputable def MainReady.impl [GooseExts] [GoGlobalContext] : val :=
 /-- NodeMain is workload w's client machine c: it clears the proxy variables and serves (store.go,
     compactor.go). It never returns but on a bad configuration.
 
-    go: dist.go:151:6 -/
+    go: dist.go:150:6 -/
 noncomputable def NodeMain.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "c"
@@ -1677,7 +1677,7 @@ noncomputable def NodeMain.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- storeClients are the store workload's clients: its unary clients, then its watchers.
 
-    go: store.go:47:6 -/
+    go: store.go:48:6 -/
 noncomputable def storeClients.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
@@ -1696,7 +1696,7 @@ noncomputable def storeClients.impl [GooseExts] [GoGlobalContext] : val :=
     etcdstart.NewClients and etcd-dist's clients: every connection goes to an endpoint of eps),
     trying until it succeeds.
 
-    go: store.go:55:6 -/
+    go: store.go:56:6 -/
 noncomputable def newKubeClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "eps"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.kubernetes.Client.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.client.v3.kubernetes.Client.ty)))) (Val #())))
@@ -1749,7 +1749,7 @@ noncomputable def newKubeClient.impl [GooseExts] [GoGlobalContext] : val :=
     made (NewStoreOnly fails: a feature not set, or etcd3.New's error), it returns, as k8s_all does when
     newStore fails, and its clients' calls fail at the orchestrator (remote.Do's error, handled).
 
-    go: store.go:78:6 -/
+    go: store.go:79:6 -/
 noncomputable def StoreNode.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "a"
@@ -1841,9 +1841,8 @@ noncomputable def StoreNode.impl [GooseExts] [GoGlobalContext] : val :=
     clients, its check left to here) with the operations made at the API servers (remote.Do at
     addrs[c] for client c), the per-client cache kept here (etcd3.Record, Apply's bookkeeping),
     and checks the history: porcupine against the driver's Model with foreign revisions
-    (etcd3.SharedModel: the compactor workload writes the same cluster), then Kubernetes' checker
-    where it applies. It panics if porcupine finds the history not linearizable, if Kubernetes'
-    checker rejects a history it applies to, or on an etcd "compacted" error from an operation that
+    (etcd3.SharedModel: the compactor workload writes the same cluster). It panics if porcupine
+    finds the history not linearizable, or on an etcd "compacted" error from an operation that
     reads at no old revision.
 
     A "compacted" error (the compactor workload compacts the cluster while the store serves) is
@@ -1854,10 +1853,9 @@ noncomputable def StoreNode.impl [GooseExts] [GoGlobalContext] : val :=
     resumes from its last revision), and nowhere else (a Get, a write, a List of one page: each
     reads at the latest revision, which compaction never passes). Its outcome tells nothing: a List's is the driver's failed read (EOther, which
     constrains nothing), a watch's Error event is dropped as Model drops every Error event (the
-    events before it are checked as always). Kubernetes' checker is defined on histories without a
-    failed call, and is skipped in a run with a "compacted" error.
+    events before it are checked as always).
 
-    go: store.go:116:6 -/
+    go: store.go:115:6 -/
 noncomputable def RunStore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "w"
   (Lam "eps"
@@ -2024,78 +2022,14 @@ noncomputable def RunStore.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "lops"))
-  (Let "$a1" (Val CheckTimeout)
-  (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded.ty) go!"RealCheck"))) (Var "seeded")) (Var "$a0")) (Var "$a1"))))
-  (Let "rr" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (Val #true)
-  (Let "$v1" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"model and Kubernetes' checker")) (App (Val (GoInstruction (GoLoad go.string))) (Var "full"))))
+  (Let "$v1" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"model")) (App (Val (GoInstruction (GoLoad go.string))) (Var "full")))) (App (Val (GoInstruction (GoLoad go.string))) (Var "comp"))))
   (App (Val (GoInstruction (CompositeLiteral Result.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Checked")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"Why")) (ElementExpression go.string (Var "$v1")))]))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Var "rr")) (Val #(go!"Ok"))))))
-  (Let "$r0" (Let "$v0" (Val #true)
-  (Let "$v1" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"model only: Kubernetes' checker timed out")) (App (Val (GoInstruction (GoLoad go.string))) (Var "full"))))
-  (App (Val (GoInstruction (CompositeLiteral Result.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Checked")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"Why")) (ElementExpression go.string (Var "$v1")))]))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Var "rr")) (Val #(go!"Illegal")))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert go.string (go.GoType.InterfaceType [])))) (Val #(go!"k8sdist: Kubernetes' checker rejected the store's history")))
-  (App (App (Val (GoInstruction (FuncResolve go.panic []))) (Val #())) (Var "$a0"))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Pair (Var "rr") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "lops"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seeded.ty) go!"NoForeign"))) (Var "seeded")) (Var "$a0"))))
-  (Let "$r0" (Let "$v0" (Val #true)
-  (Let "$v1" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"model only: Kubernetes' checker skipped, foreign revisions (its model numbers the revisions itself)")) (App (Val (GoInstruction (GoLoad go.string))) (Var "full"))))
-  (App (Val (GoInstruction (CompositeLiteral Result.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Checked")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"Why")) (ElementExpression go.string (Var "$v1")))]))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType _root_.Perennial.github_com.anishathalye.porcupine.Operation.ty)))) (Var "lops"))
-  (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.FailureFree []))) (Val #())) (Var "$a0"))))
-  (Let "$r0" (Let "$v0" (Val #true)
-  (Let "$v1" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"model only: a call failed")) (App (Val (GoInstruction (GoLoad go.string))) (Var "full"))))
-  (App (Val (GoInstruction (CompositeLiteral Result.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Checked")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"Why")) (ElementExpression go.string (Var "$v1")))]))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.int64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.int64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int64.ty) go!"Load"))) (Var "past")) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.atomic.Int64.ty) go!"Load"))) (Var "pinned")) (Val #())))) (Val #(W64 0)))))
-  (Let "$r0" (Let "$v0" (Val #true)
-  (Let "$v1" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"model only: Kubernetes' checker skipped, a compacted error")) (App (Val (GoInstruction (GoLoad go.string))) (Var "full")))) (App (Val (GoInstruction (GoLoad go.string))) (Var "comp"))))
-  (App (Val (GoInstruction (CompositeLiteral Result.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Checked")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"Why")) (ElementExpression go.string (Var "$v1")))]))))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doReturn)
-  (Val #()))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore Result.ty))) (Pair (Var "$res0") (Var "$r0"))))))
-  (App (Val doExecute)
-  (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Pair (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.anishathalye.porcupine.CheckResult.ty))) (Var "r")) (Val #(go!"Ok"))))))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (Val #(go!"porcupine timed out")) (App (Val (GoInstruction (GoLoad go.string))) (Var "full")))) (App (Val (GoInstruction (GoLoad go.string))) (Var "comp"))))
   (App (App (Val (GoInstruction (FuncResolve ended []))) (Val #())) (Var "$a0")))
@@ -2224,7 +2158,7 @@ noncomputable def RunStore.impl [GooseExts] [GoGlobalContext] : val :=
     (each mode complete where the one before is not); each with the timeout timeout. It returns the
     verdict and the mode that gave it.
 
-    go: store.go:200:6 -/
+    go: store.go:183:6 -/
 noncomputable def CheckShared.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "seeded"
   (Lam "revs"

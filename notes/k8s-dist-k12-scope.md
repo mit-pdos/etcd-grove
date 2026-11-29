@@ -28,7 +28,7 @@ protocol bound after the seeds. My estimate is **8-11 sessions**. About 4 of the
 | Machines (`Robust`'s stable list; none crashes) | Program | What panics |
 |---|---|---|
 | member `i < k` (`k = d.Cluster.Members.length`, any `k ≥ 1`) | etcd-dist's `server.MainDeployment(d.Cluster, i)`, unchanged: `etcd_dist.serverProg d.cluster i` | nothing of its own (etcd_safe's server) |
-| orchestrator 0 (store) | `dist.initialize'; dist.Orchestrator(d, 0)` → `MainDeployment(d, 0, Observer{Ready: no-op})` → `WellFormed`, `MainReady` → `AwaitCluster`, `RunStore` | `RunStore`: a compacted error outside `PastRead ∨ PinnedRead`; porcupine `Illegal` on `SharedModel` (full mode) via `CheckShared`; Kubernetes' checker rejecting a history it applies to (`FailureFree`, no compacted error, every Raw kept, `NoForeign`) |
+| orchestrator 0 (store) | `dist.initialize'; dist.Orchestrator(d, 0)` → `MainDeployment(d, 0, Observer{Ready: no-op})` → `WellFormed`, `MainReady` → `AwaitCluster`, `RunStore` | `RunStore`: a compacted error outside `PastRead ∨ PinnedRead`; porcupine `Illegal` on `SharedModel` (full mode) via `CheckShared`; ~~Kubernetes' checker rejecting a history it applies to~~ (superseded: checker dropped, the user, 2026-11-29; K12a-8) |
 | orchestrator 1 (compactor) | `dist.Orchestrator(d, 1)` → `RunCompactor` | `comp.CheckLog`: an API server's compactor revision decreased or ran ahead of the cluster |
 | client machine `n < Apiservers` | `dist.NodeDeployment(d, n)` → `NodeMain` → `StoreNode` (its store, then `remote.Serve` of `k8s.Serve` per client `c ≡ n mod A`) | "the API server's store could not be made" (`NewStoreOnly` false; see Q3) |
 | client machine `Apiservers + m`, `m < CompactorMachines` (= 1 + `comp.Servers` + 1) | `NodeDeployment` → `CompactorNode` (writer / own compactor / shared compactor, one `remote.Serve`) | nothing of its own |
@@ -154,7 +154,7 @@ Rule #8 applies to both.
 | # | Change | Why | Approval |
 |---|---|---|---|
 | G-K12a | `StoreNode`: on `!ok`, `return` (or hold) instead of `panic` | `NewStoreOnly.spec` allows `ok = false` (featuregate `Set` may fail per its trust boundary; `etcd3.New` may err). As written, the panic cannot be proved unreachable. k8s_all's `newStore` failing is a return too. See Q3 | coordinator (program change) |
-| G-K12b | (optional, D4) a Go non-vacuity test showing Kubernetes' checker reached on one cluster | coordinator-E asked for it with K1. Check whether it was added (`TestRealCheckShifted` is pure, not a deployment run) | test only |
+| G-K12b | (superseded: checker dropped, the user, 2026-11-29) (optional, D4) a Go non-vacuity test showing Kubernetes' checker reached on one cluster | coordinator-E asked for it with K1. Check whether it was added (`TestRealCheckShifted` is pure, not a deployment run) | test only |
 | — | `etc/featuregate-check.py`, `etc/exit-check.py`: add the dist programs' closures | the featuregate environment assumption (`Proof/k8s_io/apiserver/pkg/util/feature/Gate.lean`) must be claimed of `NodeDeployment`/`Orchestrator` too | script config |
 
 ### 3.2 Lean, in order (riskiest first), with sizes (1 session ≈ 150k context)
@@ -193,7 +193,7 @@ Rule #8 applies to both.
 **Q1. Crashes (what the theorem means).** Recommend no-crash first, then members crashing (`k8s_safe`) once `etcd_safe`'s idIssue
 crash interpretation (D4b) lands. Client machines never crash, as in etcd_safe.
 
-**Q2. Kubernetes' checker is mostly vacuous on one cluster (D4).** It applies only without foreign revisions, so the claim that
+**Q2. Kubernetes' checker is mostly vacuous on one cluster (D4).** (Superseded: checker dropped, the user, 2026-11-29; K12a-8.) It applies only without foreign revisions, so the claim that
 always runs is porcupine on `SharedModel`. Recommend keeping the header caveat and adding the Go non-vacuity run. This is the
 user's/Upamanyu's call on meaning, already queued with K1.
 
@@ -508,3 +508,18 @@ history counted by an Observer); store API servers are `nvStoreNode` (StoreNode 
 
 - A deployment that passes etcd-dist's `deployment.WellFormed` but fails the k8s conditions (`dist.WellFormed`'s `StoreOk`/`CompactorOk`) leaves the members running alone: the orchestrators and client machines return at once (`MainDeployment`'s `ended("the deployment is not well formed")`, `NodeDeployment`'s early return). The statement claims that case too, so the proof must cover it: the members' arm alone, with the k8s machines' programs returning.
 - The Spec file's header nits are applied (no DRAFT/status/plan text in the trusted file; the observer difference stated).
+
+### K12a-8 (2026-11-29): D1, D3 of CHECKER-GAP.md; the bounds-check failure
+
+- D1: `RunStore` without Kubernetes' checker (Go, tests, retranslation; `RunStore.wp_proof` without `wp_FailureFree`,
+  `wp_NoForeign`, `wp_RealCheck`; `RunStoreLinked` by hand, as before; headers). `k8s_robust_nocrash.spec`'s Lean text unchanged.
+  Ledger entry 2026-11-29 (`notes/specs-only/ledger.md`).
+- D3: `k8s_dist.realCheck_of_shared` (`Proof/.../k8s/dist/Results.lean`, a new root): on a history the store's semantic
+  model accepts (`IsLinearization (pMF g0 decOp)`), failure-free and foreign-free, `Seeded.RealCheck`'s triple with post
+  `r ≠ Illegal`. Note: `CheckShared`'s spec says nothing of a non-`Illegal` verdict (porcupine's `Ok` is not proved sound),
+  so the theorem's premise is the semantic model's acceptance (what lintest's run gives), not `CheckShared`'s answer.
+  Axioms (`#print axioms`): the five of `realCheck`'s linked proof, all already in `etc/tcb-baseline.txt` and the
+  single-process collection; none new.
+- D2 (the wire without `Raw`) not done: awaits Upamanyu.
+- Bounds: `etc/bounds-allow.txt` entry for `ConnectRetry`/`AwaitCluster` (`newClient`'s `threadBound ≤ 2^30`, passed on,
+  as the other client-machine helpers); `etc/bounds-check.py --check` ok.
