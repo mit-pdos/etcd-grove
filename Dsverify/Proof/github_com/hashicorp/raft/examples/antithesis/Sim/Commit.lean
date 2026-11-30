@@ -226,7 +226,7 @@ failure reply never carries: the handler answers before it sets a commit). -/
 abbrev sim_replyAppendFail.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
     (T prev pt : Nat) (ents : RLog) (lci rt cm k : Nat),
-    Sim cfg S σ V → SimC S σ V → PInv σ → i ∈ σ.srvs → S.cfg.server[k]? = some (nameOf i) →
+    Sim cfg S σ V → SimC S σ V → PInv σ → i ∈ σ.srvs → nameOf i ∈ S.ready → S.cfg.server[k]? = some (nameOf i) →
     rt ≤ (V i).cur.term → (cm : Int) ≤ S.commitIndex[k]! →
     ∃ S', Takes S (atNode (nameOf i) (evReply go!"append" (nameOf src) (aeReqOf T prev pt ents lci)
         (aeRespOf rt false) cm)) S' ∧
@@ -243,8 +243,8 @@ condition). -/
 abbrev sim_replyPrevote.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i c : SID) (T li lt rt cm k : Nat)
     (g : Bool),
-    Sim cfg S σ V → SimC S σ V → PInv σ → i ∈ σ.srvs → c ∈ σ.srvs → S.cfg.server[k]? = some (nameOf i) →
-    (cm : Int) ≤ S.commitIndex[k]! →
+    Sim cfg S σ V → SimC S σ V → PInv σ → i ∈ σ.srvs → nameOf i ∈ S.ready → c ∈ σ.srvs →
+    S.cfg.server[k]? = some (nameOf i) → (cm : Int) ≤ S.commitIndex[k]! →
     (g = true → c ≠ i ∧ (V i).cur.term ≤ T ∧ upToDate li lt (V i).cur.log) →
     ∃ S', Takes S (atNode (nameOf i) (evReply go!"prevote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) S' ∧
       Sim cfg S' σ V ∧ SimC S' σ V ∧
@@ -260,7 +260,7 @@ theorem updFlight_dur (V : SID → NodeV) (i : SID) (f : Option Fact) (j : SID) 
   · rw [upd_neq _ _ _ _ hj]; exact ⟨rfl, rfl, rfl⟩
 
 theorem sim_replyAppendFail : sim_replyAppendFail.law := by
-  intro cfg S σ V i src T prev pt ents lci rt cm k0 hS hC hP hi hk00 hrt hcm
+  intro cfg S σ V i src T prev pt ents lci rt cm k0 hS hC hP hi hready hk00 hrt hcm
   refine takes_of_step (fun S' => Sim cfg S' σ (upd V i { V i with flight := none }) ∧
     SimC S' σ (upd V i { V i with flight := none })) hS hP ?_
   intro S₁ hstar _
@@ -288,7 +288,7 @@ theorem sim_replyAppendFail : sim_replyAppendFail.law := by
   have hrc : (aeReqOf T prev pt ents lci).commit_ = .ok (lci : Int) := Req.commit_of _ rfl (by bits)
   have hsu : (aeRespOf rt false).success_ = .ok false := Resp.success_of _ rfl (by bits)
   have hrsT : (aeRespOf rt false).term_ = .ok (rt : Int) := Resp.term_of _ rfl (by bits)
-  have hrd := readyHas hnode
+  have hrd := readyHas hS hP hstar hready
   have hpos : S₁.pos (nameOf i) = k := pos_of_getElem? (server_nodup hS1) hk0
   have hmv : decide ((cm : Int) > S₁.commitIndex[k]!) = false := decide_eq_false (Int.not_lt.mpr hcm1)
   have hct := getElem!_of_simNode_ct hnode
@@ -377,7 +377,7 @@ theorem PvTok.gcStar {S S₁ : State} {c : SID} {T li lt : Nat} (h : PvTok S c T
   | step S S₁ S₂ hgc _ ih => intro h; exact ih (h.gc hgc)
 
 theorem sim_replyPrevote : sim_replyPrevote.law := by
-  intro cfg S σ V i c T li lt rt cm k0 g hS hC hP hi hc hk00 hcm hg
+  intro cfg S σ V i c T li lt rt cm k0 g hS hC hP hi hready hc hk00 hcm hg
   refine takes_of_step (fun S' => Sim cfg S' σ V ∧ SimC S' σ V ∧
     (g = true → (pvFactOf c T li lt ∈ S.msgs ∨ (T : Int) ≤ S.currentTerm[posN S (nameOf c)]!) →
       TokOk S' (.fact (preGrantFactOf i c T)))) hS hP ?_
@@ -409,7 +409,7 @@ theorem sim_replyPrevote : sim_replyPrevote.law := by
   have hrli : (rvReqOf T li lt).lastLogIndex_ = .ok (li : Int) := Req.lastLogIndex_of _ rfl (by bits)
   have hrlt : (rvReqOf T li lt).lastLogTerm_ = .ok (lt : Int) := Req.lastLogTerm_of _ rfl (by bits)
   have hgr : (rvRespOf rt g).granted_ = .ok g := Resp.granted_of _ rfl (by bits)
-  have hrd := readyHas hnode
+  have hrd := readyHas hS hP hstar hready
   have hmv : decide ((cm : Int) > S₁.commitIndex[k]!) = false := decide_eq_false (Int.not_lt.mpr hcm1)
   have hpv : preVoteFact (nameOf c) (rvReqOf T li lt) = .ok (pvFactOf c T li lt) := by
     simp only [preVoteFact, hrt, hrli, hrlt, ev_ok_bind, ev_pure]; rfl
@@ -985,7 +985,14 @@ theorem commit_post {cfg : Config} {S X : State} {σ : PState} {V V' : SID → N
         rw [hll]
         intro p hp
         obtain ⟨ℓ, T, h1, h2, h3⟩ := hS.ledLog p hp
-        exact ⟨ℓ, T, h1, h2, by rw [(hV ℓ).2.1]; exact h3⟩
+        refine ⟨ℓ, T, h1, h2, ?_⟩
+        rcases h3 with h3 | ⟨f, es, a1, a2, a3, a4⟩
+        · exact Or.inl h3
+        · exact Or.inr ⟨f, es, by rw [(hV ℓ).2.1]; exact a1, a2.congr (hV ℓ).2.1 (hV ℓ).1,
+            by rw [(hV ℓ).1]; exact a3, a4⟩
+      logs := hS.logs.keep (fun j => (hV j).1) (fun j => (hV j).2.1)
+        (fun j h => Or.inl (by rw [← (hV j).2.2]; exact h)) (fun p hp => Or.inl (by rw [← hll]; exact hp))
+        (by rw [hll]; exact hS.logs.ledSorted)
       chain := by rw [hch]; exact ⟨L', hL', hpre'⟩
       termLen := by
         rw [htl, hch, hlen]
@@ -1124,7 +1131,7 @@ theorem ledLog_get {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} 
   obtain ⟨ℓ, T', h1, _, h3⟩ := hS.ledLog _ hm
   have hT : T' = T := by simp at h1; omega
   subst hT
-  rcases h3 with h3 | ⟨_, es, _, h3⟩
+  rcases h3 with h3 | ⟨_, es, _, _, _, h3⟩
   · exact ⟨_, h3, List.prefix_refl _⟩
   · exact ⟨_, h3, List.prefix_append _ _⟩
 
