@@ -506,7 +506,8 @@ theorem obsArg_other {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (d
   ipureintro; exact h2
 
 theorem obsArg_leader {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
-    obsArg (GF := GF) γ hk i s leaderObs ⊣⊢ leaderIs γ s.term i ∗ voteQuorum γ hk i s.term ∗ (voteIs γ i s.term i ∨ ⌜∃ L : RLog, i ∉ cfgOfC γ.cv L⌝) := by
+    obsArg (GF := GF) γ hk i s leaderObs ⊣⊢ leaderIs γ s.term i ∗ voteQuorum γ hk i s.term ∗ (voteIs γ i s.term i ∨ ⌜∃ L : RLog, i ∉ cfgOfC γ.cv L⌝) ∗
+      hk.elect.ran i s.term := by
   unfold obsArg
   rw [if_pos rfl]
   exact ⟨.rfl, .rfl⟩

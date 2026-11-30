@@ -105,7 +105,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
   have ht : uint.nat (W64 (s.term : Int) + W64 1) = s.term + 1 := by
     have := Hsf.2.2.2.2.2.1; word
   wp_apply (wp_setCurrentTerm r γ rc i s sst g (W64 (s.term : Int) + W64 1) .elect) $$ [Hsrv Hpw HownS Hrc Hst]
-    with ⟨Hsrv, Hpw, Hst, #Hlb, HownS, #Hcand, Hpub, Hcc1, Hcc2, #Hetm, #Hevt⟩
+    with ⟨Hsrv, Hpw, Hst, #Hlb, HownS, #Hcand, Hpub, Hcc1, Hcc2, #Hetm, #Hevt, #Hran⟩
   · iframe #; iframe Hsrv Hpw HownS Hst
     isplitl [Hrc]
     · simp only [tpRes]; iexact Hrc

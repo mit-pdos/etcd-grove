@@ -97,7 +97,7 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
         subst hl
         have hl := (obsArg_leader (GF := GF) (hk := rc.hk) γ i s).1
         unfold leaderObs at hl
-        ihave ⟨#Hl, -, #Hv⟩ := hl $$ Harg
+        ihave ⟨#Hl, #Hq, #Hv, #Hran⟩ := hl $$ Harg
         rw [hs, htp]
         isplitl []; · ipureintro; rfl
         iframe #

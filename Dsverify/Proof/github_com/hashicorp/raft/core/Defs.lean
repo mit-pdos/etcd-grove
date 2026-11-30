@@ -1307,13 +1307,41 @@ def imgDur (γ : GNames) (i : SID) (D : StableAbs) : IProp GF :=
 instance imgDur_timeless γ i D : Timeless (imgDur (GF := GF) γ i D) := by
   unfold imgDur; infer_instance
 
-/-- (#68 H2b, helper lc) **What a leader's role says of the crash state**: as `Leader`, no term step is pending
-and the server leads its term `t`, having voted for itself in it. -/
-def ldrFacts (γ : GNames) (i : SID) (t : Nat) (tp : Option TermPend) (st : w32) : IProp GF := by
-  classical
-  exact if st = stLeader then iprop(⌜tp = none⌝ ∗ leaderIs γ t i ∗ (voteIs γ i t i ∨ ⌜∃ L : RLog, i ∉ cfgOfC γ.cv L⌝)) else iprop(True)
+/-- (#68 H2 R3) **`j`'s vote for candidate `i` in `T`, as reported**: the candidate's own vote, or a granted
+vote response carrying its voter's annotation (`respAnn`, hook R2; persistent). -/
+def voteAnn (hk : RaftHooks GF) (i : SID) (T : Nat) (j : SID) : IProp GF :=
+  iprop(⌜j = i⌝ ∨ ∃ li lt rt : Nat, respAnn hk j (.rv i T li lt) true rt)
 
-instance ldrFacts_timeless γ i t tp st : Timeless (ldrFacts (GF := GF) γ i t tp st) := by
+instance voteAnn_persistent hk i T j : Persistent (voteAnn (GF := GF) hk i T j) := by
+  unfold voteAnn; infer_instance
+
+/-- (#68 H2 R3) **The election `i` won in `T`, as reported** (persistent): the voters `G` of the configuration of
+some log `L` (the election log) are a quorum of it, each voted for `i` in `T` (`voteIs`) and reported it
+(`voteAnn`). What the observers of `setState(Leader)` get (`obsArg`). -/
+def voteQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
+  iprop(∃ (L : RLog) (G : List SID), ⌜isQuorumOf (cfgOfC γ.cv L) G⌝ ∗
+    [∗list] j ∈ G, voteIs γ j T i ∗ voteAnn hk i T j)
+
+instance voteQuorum_persistent γ hk i T : Persistent (voteQuorum (GF := GF) γ hk i T) := by
+  unfold voteQuorum; infer_instance
+
+instance voteAnn_timeless hk i T j : Timeless (voteAnn (GF := GF) hk i T j) := by
+  unfold voteAnn respAnn; infer_instance
+
+instance voteQuorum_timeless γ hk i T : Timeless (voteQuorum (GF := GF) γ hk i T) := by
+  unfold voteQuorum
+  have : ∀ j, Timeless (voteIs (GF := GF) γ j T i) := by intro j; unfold voteIs; infer_instance
+  infer_instance
+
+/-- (#68 H2b, helper lc) **What a leader's role says of the crash state**: as `Leader`, no term step is pending
+and the server leads its term `t`, having voted for itself in it; (#68 H2b, helper lcc) with the election it won,
+as reported (`voteQuorum`), and its election write of `t` made, as the client saw it (`hk.elect.ran`). -/
+def ldrFacts (γ : GNames) (hk : RaftHooks GF) (i : SID) (t : Nat) (tp : Option TermPend) (st : w32) : IProp GF := by
+  classical
+  exact if st = stLeader then iprop(⌜tp = none⌝ ∗ leaderIs γ t i ∗ (voteIs γ i t i ∨ ⌜∃ L : RLog, i ∉ cfgOfC γ.cv L⌝) ∗
+    voteQuorum γ hk i t ∗ hk.elect.ran i t) else iprop(True)
+
+instance ldrFacts_timeless γ hk i t tp st : Timeless (ldrFacts (GF := GF) γ hk i t tp st) := by
   unfold ldrFacts; split
   · have : Timeless (leaderIs (GF := GF) γ t i) := by unfold leaderIs; infer_instance
     have : Timeless (voteIs (GF := GF) γ i t i) := by unfold voteIs; infer_instance
@@ -1327,7 +1355,7 @@ change, the cell's peek) reads, opening the crash state, the leader's term, vote
 (`tp := some`) needs a role other than `Leader` (its window's quarter). -/
 def tvOwn (γ : GNames) (rc : RCtx GF) (i : SID) (t : Nat) (tp : Option TermPend) : IProp GF :=
   iprop(ghostVar rc.dur.tv (1 : Qp).half t ∗
-    ∃ st : w32, ghostVar rc.dur.role (1 : Qp).half.half st ∗ ldrFacts γ i t tp st)
+    ∃ st : w32, ghostVar rc.dur.role (1 : Qp).half.half st ∗ ldrFacts γ rc.hk i t tp st)
 
 instance tvOwn_timeless γ rc i t tp : Timeless (tvOwn (GF := GF) γ rc i t tp) := by
   unfold tvOwn; infer_instance
@@ -1714,24 +1742,6 @@ def userSnapP (f : Loc) : IProp GF :=
 
 /-! ## Observers -/
 
-/-- (#68 H2 R3) **`j`'s vote for candidate `i` in `T`, as reported**: the candidate's own vote, or a granted
-vote response carrying its voter's annotation (`respAnn`, hook R2; persistent). -/
-def voteAnn (hk : RaftHooks GF) (i : SID) (T : Nat) (j : SID) : IProp GF :=
-  iprop(⌜j = i⌝ ∨ ∃ li lt rt : Nat, respAnn hk j (.rv i T li lt) true rt)
-
-instance voteAnn_persistent hk i T j : Persistent (voteAnn (GF := GF) hk i T j) := by
-  unfold voteAnn; infer_instance
-
-/-- (#68 H2 R3) **The election `i` won in `T`, as reported** (persistent): the voters `G` of the configuration of
-some log `L` (the election log) are a quorum of it, each voted for `i` in `T` (`voteIs`) and reported it
-(`voteAnn`). What the observers of `setState(Leader)` get (`obsArg`). -/
-def voteQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
-  iprop(∃ (L : RLog) (G : List SID), ⌜isQuorumOf (cfgOfC γ.cv L) G⌝ ∗
-    [∗list] j ∈ G, voteIs γ j T i ∗ voteAnn hk i T j)
-
-instance voteQuorum_persistent γ hk i T : Persistent (voteQuorum (GF := GF) γ hk i T) := by
-  unfold voteQuorum; infer_instance
-
 /-- (#68 H2b, helper lc) **An observer is registered** (persistent; `RegisterObserver`'s post): the observers map
 is not empty (`observersP`), so `Raft.observe` calls a filter. -/
 def obsRegW (rc : RCtx GF) : IProp GF := monoNatLbOwn rc.dur.reg 1
@@ -1757,7 +1767,8 @@ it is `Follower` or `Candidate` (`setState` stores only a role, `stateCell`; no 
 so no observation of `Shutdown`: the tracer's observer reports only roles the checker knows). -/
 def obsArg (γ : GNames) (hk : RaftHooks GF) (i : SID) (s : SState) (d : GoInterface) : IProp GF := by
   classical
-  exact if d = leaderObs then iprop(leaderIs γ s.term i ∗ voteQuorum γ hk i s.term ∗ (voteIs γ i s.term i ∨ ⌜∃ L : RLog, i ∉ cfgOfC γ.cv L⌝))
+  exact if d = leaderObs then iprop(leaderIs γ s.term i ∗ voteQuorum γ hk i s.term ∗ (voteIs γ i s.term i ∨ ⌜∃ L : RLog, i ∉ cfgOfC γ.cv L⌝) ∗
+      hk.elect.ran i s.term)
     else iprop(⌜∀ v, d = interface.mkOk RaftState.ty v →
       ∃ st : w32, v = #st ∧ (st = stFollower ∨ st = stCandidate)⌝)
 
@@ -1938,7 +1949,8 @@ an election's term write (`.term .elect`), the client's term and vote tokens of 
 state's last entry (the store wrapper's report minted them: `hk.net.term`, `hk.net.vote`); `electSelf` passes them
 to its own vote (`pendAnn`) and to its vote requests (`isTransport`'s `RequestVote`). Nothing for the other steps. -/
 def winPost (hk : RaftHooks GF) (i : SID) (s : SState) : Pend → IProp GF
-  | .term .elect => iprop(hk.net.term i (s.term + 1) ∗ hk.net.vote i (s.term + 1) s.log.length (lastTerm s.log))
+  | .term .elect => iprop(hk.net.term i (s.term + 1) ∗ hk.net.vote i (s.term + 1) s.log.length (lastTerm s.log) ∗
+      hk.elect.ran i (s.term + 1))
   | _ => iprop(True)
 
 instance winPost_persistent (hk : RaftHooks GF) i s p : Persistent (winPost (GF := GF) hk i s p) := by
@@ -1947,7 +1959,8 @@ instance winPost_persistent (hk : RaftHooks GF) i s p : Persistent (winPost (GF 
 /-- (helper ev) Under the trivial hooks (the kits) a window carries nothing back. -/
 theorem winPost_triv (i : SID) (s : SState) (p : Pend) : ⊢ winPost (GF := GF) RaftHooks.trivial i s p := by
   rcases p with _ | _ | _ | _ | _ | _ | (_ | _) <;> simp only [winPost, RaftHooks.trivial, NetHooks.trivial] <;>
-    first | (iintro; itrivial) | (iintro; isplitr <;> itrivial)
+    first | (iintro; itrivial) | (iintro; isplitr <;> itrivial) |
+      (iintro; isplitr <;> first | itrivial | (isplitr <;> itrivial))
 
 /-- (#68 H2b, helper ev) **Raft's window family for its stable store, as given back** (`isStableStoreH`'s `Wb`):
 `stWin`, its first disjunct with the step's `winPost`. -/
