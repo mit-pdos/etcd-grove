@@ -2133,6 +2133,12 @@ func (r *Raft) preElectSelf() <-chan *preVoteResult {
 // already given in this term; upstream's order left the new term with the older vote's candidate,
 // which requestVote granted again without the log check.
 func (r *Raft) persistVote(term uint64, candidate []byte) error {
+	// The candidate is written before the term. If only the first write
+	// happens, the record pairs an older term with the new candidate, and no
+	// request can match it: a request for an older term is rejected before
+	// the record is read. Written the other way round, the record would pair
+	// the new term with an older candidate, whose request for the new term
+	// would then be granted without comparing logs.
 	if err := r.stable.Set(keyLastVoteCand, candidate); err != nil {
 		return err
 	}
