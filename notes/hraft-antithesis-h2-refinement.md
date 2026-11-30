@@ -313,3 +313,36 @@ did not exist yet.
 and `violated`), from `gc_frame` (GC changes only `ledLog`, `msgs`, `done`), `violated_gc`, `gc_keeps`,
 `gc_ledLog_sub`, `gc_msgs_sub`, `gc_keeps_timeoutnow` (via `foldlM_filter_mem`,
 `isGarbage_timeoutnow`). Built on the VM (`lake build` of the module, no warning); tier defs.
+
+## 8. The laws proved (helper sa, 2026-11-30)
+
+`Sim/Eval.lean` (generic: names and positions, GC under `Sim` with every token, `Checker.next` taken
+apart, `step_write`, `track_noCommit'`, `Sim.frameG`, quorum lemmas; the names sb's `Sim/Step.lean`
+also has are prefixed `ev_`), `Sim/Stores.lean`, `Sim/Role.lean` (defs tier, built, no sorry):
+`sim_stableSetAdopt`, `sim_stableSetSame` (new: `NewRaft`'s write-back of the stored term),
+`sim_stableSetElect`, `sim_stableSetVoteCand`, `sim_stableSetVoteTerm`, `sim_roleOther`,
+`sim_roleLeader` (with `LeaderCompleteness`'s check of the election won: `termLen` + `ICommits` + `ILC`).
+`sim_noStep` is sb's.
+
+**Premise changes** (all the laws take `PInv σ`, available at Report):
+- `sim_stableSetAdopt`: `(V i).role = follower` (was `role ≠ candidate ∨ t ≠ term + 1`): `AdoptTerm` makes
+  the checker's role follower, which `SimNode` needs the view's to be. True of raft (it steps down before
+  every adopting `setCurrentTerm`, and the tracer reports the role first), **but raft's window does not
+  give it**: `winRole` is `∃ st, roleW rc st`; the hook must add `st = Follower` for a `.term (.set t)` with
+  `t > s.term`.
+- `sim_replyVote` (sb's): granted needs raft's own vote `σ.votes i T = some (c, _, _)` (R5's `voteIs`), to
+  rule out the vote being only announced.
+
+**`Sim` changes** (each where a law needed it): `FactOk`'s vote request is from a server (was `σ.cand`:
+`StartElection` adds the fact before raft's `recordCand`); a vote of `votes` may be the node's announced
+`LastVoteTerm` write (`SetVoteTerm` is taken at the report, raft's vote at the commit); new fields
+`termLen` (I5), `leaderOk` (I3), `srvLen` (I4), `voteRec` (I6), statements in `Sim/Defs.lean`.
+
+**Left** (not proved): `sim_logStoreLeader`, `sim_logStoreFollower`, `sim_logDelete` (their `Track` tests
+`LogMatching` against every other node's checker log, and `CommittedEntriesPreserved`: `Sim` needs a
+log-matching invariant over the checker's logs, e.g. every node's `cur.log` is `LMok` for `σ`'s leader logs
+extended by the leader's announced append; I4 + `IDur` give `CommittedEntriesPreserved`, a truncation being
+past the durable prefix), `sim_made` (needs the step's facts as premises: for `.vterm T` the vote
+`σ'.votes i T = some (vcand, _, _)`, for a leader's `.store` `σ'.llog T = σ.llog T ++ es`, and no other
+term's leader log moved), and the boot law (before its boot a node is not `ready`, which `SimNode`
+requires: `Sim` needs a variant with unbooted nodes; not stated).
