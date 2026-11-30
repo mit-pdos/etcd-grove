@@ -583,3 +583,47 @@ state (their lemmas read no ghost state); `IgnResp.not_xtRec`.
    ghost `sendApps`/`win` steps take `akW γ s` from `ownStepGhost` (`xfW`'s third part) and build `msgF3` into `isMessage
    .app`/`.snap`. Then `isMessage_msgF3`.
 4. Drop `MsgCarries`, `witE`'s fourth case and `cutWitV_cut`'s `□ ∀ m` hypothesis.
+
+**Stage 2, step 2: the design corrected (2026-11-30, eighth session).** The step-1 list above ("F2 as a pure conjunct of
+`ownRaftPhys`, a sibling of `PrvalsOk` ... per tracked peer `v ≠ id`") does not work as written, for three reasons found
+before any code:
+
+1. *A sibling conjunct cannot be given back by `switchToConfig`.* Its spec's `"Hback"` (Spec text, written by the caller,
+   `applyConfChange`) takes `⌜PrvalsOk { s with progress := prs', prvals := pvs' }⌝` for **any** `pvs'` and returns
+   `ownRaftPhysCV`. A sibling F2 over `prvals` cannot be proved there. So F2 must be part of `PrvalsOk` itself (its text in
+   `Hback` unchanged, its meaning stronger, as `bootInit` in step 2b), and `switchToConfig` needs F2 of its input `pvs`.
+2. *`PrvalsOk s` has no `id`, and F2 is false for the leader's own `Progress`.* The leader's own response (`Advance`'s, not
+   recorded: step 1's `m.From' ≠ id`) runs `MaybeUpdate(n)` and, in `StateProbe`, `BecomeReplicate` (`Next := n + 1`), which
+   may lower `Next` below old-term entries: reachable after a leader removed without `StepDownOnRemoval` is re-added
+   (`initProgress`: `Match = 0`, `Next = max(lastIndex, 1)`, `StateProbe`). So F2 must exempt the node itself, which
+   `PrvalsOk` (no `id`, and its text is in `Hback`) can only name through the state: `v = s.lead`.
+3. *F2 is false at a leader inside `becomeFollower`.* `becomeFollower` runs `reset` with the role still `StateLeader`, and
+   `reset` stores the new term first: F2 (entries of `s.term`) fails at the new term, and the old `Progress` values are
+   not yet reset. What marks this window is `r.step`: `becomeFollower` stores `stepFollower` before `reset`.
+
+*The design (no Spec text beyond two premises of the allowed kind):*
+- `TermFrom s x := ∀ j t, x ≤ uint.Z j → plogTermAt s.logst.prev (sents ++ uents) j = some t → t = s.term`;
+  `PrAk s v p := (s.gh.ak !! (v, s.term)).isSome ∨ (TermFrom s (uint.Z p.next) ∧ (p.state = .snapshot → TermFrom s 0) ∧
+  (p.state = .replicate → TermFrom s (uint.Z p.matched + 1)))`.
+- `PrvalsOk s := s.role = .leader → ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p ∧
+  (s.stepfn = stepFuncOf .leader → v ≠ s.lead → PrAk s v p)`.
+- A new pure conjunct of `ownRaftPhysG`, `HldOk id s := s.role = .leader → s.stepfn = stepFuncOf .leader → s.lead = id`
+  (it reads no `prvals`, so `switchToConfig`'s caller gives it back from the old state). With it the exemption `v = s.lead`
+  is exactly the node itself outside the window, and the window (`stepfn ≠ stepLeader`) exempts everything.
+- Store lemmas: `wp_store_leadC`/`_stateC`/`_stepC`/`_TermC` take `HldOk`/F2 of the new state (every caller in raft:
+  `becomeLeader` stores `lead := id` before the role, `becomeFollower` stores `stepFollower` first).
+- **Premise 1 (internal spec, `raft.reset.spec`):** `s.role = .leader → s.stepfn ≠ stepFuncOf .leader`. Callers:
+  `becomeFollower` (after its `stepFollower` store), `becomeCandidate`/`becomePreCandidate`/`becomeLeader` (not a leader).
+- **Premise 2 (internal spec, `raft.switchToConfig.spec`):** F2 of `pvs`: `s.role = .leader → ∀ v p, pvs !! v = some p →
+  s.stepfn = stepFuncOf .leader → v ≠ s.lead → PrAk s v p`. Its caller `applyConfChange` proves it: kept peers from
+  `PrvalsOk`, new peers (`initProgress`, `Next = max(lastIndex, 1)`, `StateProbe`) from the leader's last entry being of
+  its term, which `applyConfChange.spec` then takes (**premise 3**: `s.role = .leader → s.stepfn = stepFuncOf .leader →
+  (plogLast s.logst.prev (sents ++ uents)).term' = s.term`), from its callers' ghost state (`RawNode.ApplyConfChange`,
+  `node.run`; a `Bootstrap` node is a follower).
+- `ownRaftPhysC_log_at` (and `_snp`, `W`): the leader's premise `logLast ≤ logLast'` becomes `LogExtT s.term ls ls'`
+  (`logLast ≤`, and every term the new log has at an index is the old one's there or `s.term`): appends of the term,
+  stabilisation, commit and compaction keep it.
+- F3 (step 3) on `ReplSends`: `s.stepfn = stepFuncOf .leader → m.dst ≠ s.lead → F3fact s m` (`.app`: entries of
+  `m.term` or `(m.dst, m.term) ∈ ak`; `.snap`: `m.logterm = m.term` or the same). `raft.Step` discharges both guards
+  (`NStateWf`, `HldOk` through an accessor, `AppOk`'s `m.dst ≠ id`) before the ghost dispatch, which builds `msgF3` from
+  `akW`.
