@@ -1542,6 +1542,9 @@ Helper ev: ~~`RvSendH`~~ (raft carries the election's tokens: the window given b
 and own-vote windows proved (`ant_stElect`, pre-vote off or a pre-election won); `stWinRest` is now only the
 leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight design) ("Helper ev").
 
+- (helper lc, 2026-11-30) `lead`: the raft side is built (§8 "Helper lc"); the client's `LeadAcc` is open (plan
+  `/shared/tmp/i68h2/lc/PROGRESS.md`; the registration window relies on the first boot, H4 must revisit).
+
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
 Branch `hraft-antithesis-h2b-sf/2026-11-30` (`290c3c0c00`, `20b4012b26`); `Sim/Mono.lean` new; `Sim/Defs`, `Step`, `Eval`,
@@ -2031,6 +2034,10 @@ premise of a top-level statement, no `TopLevel*` statement text changed (the Spe
 - Fixed on the way (the lead's merge of origin/lean broke it): `server.lean`'s `noSnapshots_isSnapStore` gives `isSnapStore ∗
   snapNone` since helper rb; `BootstrapCluster` takes the first, `NewRaft` both (`snapNone … T.hk.noSnap`, by cases).
 
+Helper fm: C2'/C3'' raft side built (`respLaw γ rc i` with the image, the channel token `NetHooks.chan` and the
+kept `pw` half; the wand after `Respond`), the compaction disjunct's `noSnap = false`; left: the client's flight
+invariant, `rx`, the follower windows, `aeFol` ("Helper fm").
+
 ### Helper lw (2026-11-30): `antSrvLaws.law` from the proved laws; the open laws `antOpenLaws`
 
 Branch `hraft-antithesis-h2b-lw/2026-11-30` (shared changes: `/shared/tmp/i68h2/lw/SHARED.md`). New
@@ -2464,3 +2471,64 @@ only the TimeoutNow's `rpc.recv` report (`tnIn`) and the following `role candida
 raft's `candidateFromLeadershipTransfer` to the stint the view is in: the receive's reports (`rxLaws`, helper fl's
 flight design). For lc: the election's acceptance (`ant_stElect`'s `hC`) is where a client record of the last
 election write could be set.
+
+### Helper fm (2026-11-30): C2'/C3'' raft side built, the compaction's `noSnap`; the client's flight invariant not started
+
+Branch `hraft-antithesis-h2b-fm/2026-11-30` (`a1f0086708`; shared changes `/shared/tmp/i68h2/fm/SHARED.md`, packet
+`/shared/tmp/i68h2/fm/PACKET.md`). No axiom, premise of a top-level statement, `sorry` or `TopLevel*` text change;
+`hraft_robust`, `hraft_nocrash_robust`, `hraft_antithesis_robust_nocrash_of'` print `propext, Classical.choice,
+Quot.sound, net.http.wp_initialize'`. ~0.5k lines (501 inserted, 169 deleted). VM-built: raft `Link`, hraftnet
+`TopLevelRobustness`/`TopLevelWitness`, snapstore `Link`, antithesis `Link`/`SrvLawsLinked`/`TopLevelRobustness`;
+`etc/tier-check.py --check` ok.
+
+**A gap in fl's statement, closed (hook class).** The wand `∀ r, spscProducer γc [r] ={⊤}=∗ pw ½ none` is over
+raft's spsc names `γc`, which `rpcP` hides under `∃`, apart from the flight token: the client could not know they
+are the names of the channel it made (two `isSpsc` on one location do not agree). Now `NetHooks.chan j m γc`
+(default `True`) and `ChanAnn.ch m γc` (`raftAnn`'s is `hk.net.chan j`) end each kind of `rpcP`, under the same
+`γc` as `respCh`; the handlers take it and pass it to `respLaw`; the rx laws take `γc` (deliverOne passes its `in`
+channel's names) and return the token. The kit transport is generic in its wire's annotations, so `isTrans` keeps
+`⊢ (wa i).ch m γc` and `rpctransport.New` takes it (hraftnet `raftAnn_trivial_ch`; antithesis `LawCh.wa_ch`,
+`antWa_ch`, `antSrvShare`'s last conjunct).
+
+**Built.**
+- `respFreshImg m ok rt im` (`respFreshS` over the image: `ub`, `log`, `vterm`, `sc`); `respLaw γ rc i` lends the
+  image quarter, the channel token and `pw ½ none`, returns the wand (statement in SHARED.md). `respFire` peeks the
+  image (`imgQ_peek` on durCore's `imgDur`); `respFire_pw`/`respFire_any_pw` split main's `pw`, `respSent_pw` gives it
+  back from `respSent`. The 12 `Respond` sites (appendEntries 4, requestVote 3, requestPreVote 1, timeoutNow 1 with
+  `mainOwnAt_split_pw`, installSnapshot 3). A pre-vote grant's up-to-date check is not in `respFreshImg` (`NetMsg.pv`
+  has no last entry).
+- `logWin`'s compaction disjunct states `⌜rc.hk.noSnap = false⌝` (`latLb_noSnap`: a snapshot index `≥ 1` against
+  `snapNone`), proved in `compactLogsWithTrailing`.
+
+**Left.** The client: the flight invariant per server (phases idle / in flight `(m, γc)` / answered (keeps `pw ½
+none`, records the image) / sent (keeps the producer token)), the deployment's `chan`/`flight`/`done`/`req`/`flightR`
+in `antCh`, the writers' deposit of their window's `pw` half at `beforeWrite`'s flush, `flushReply`'s not-ready case,
+then `rx` (`rxLaws tc (antWa γ)`) with mx's commit machinery; the follower windows and `aeFol`. Interface proposed in
+SHARED.md. The TimeoutNow reply's `tnIn → candidate` (ev's `stWinRest`) is about the role reported, which this
+interface does not give (a role peek at `Respond` would be a further `respLaw` field).
+
+### Helper lc (2026-11-30): `LeadAcc`'s raft side built (route B as a role quarter in the crash state, the observer guarantee); the client not done
+
+Branch `hraft-antithesis-h2b-lc/2026-11-30` (commits 02f078b430, 690e4b6394, becd985b35; lead 8e84368636 merged).
+Packet: `/shared/tmp/i68h2/lc/PACKET.md`; shared changes `/shared/tmp/i68h2/lc/SHARED.md`; successor's plan
+`/shared/tmp/i68h2/lc/PROGRESS.md`. No axiom, premise of a top-level statement, `TopLevel*` text change or `sorry`;
+kits mechanical (`ready_trivial`); `hraft_robust`/`hraft_nocrash_robust` print the same axioms. ~0.8k lines.
+
+- **Route B, simplified**: no `lt` ghost. The role ghost is split main ½, `state` cell ¼, crash state ¼: `durCore`'s
+  term view is `tvOwn γ rc i X.s.term X.tp` (the term ghost's half and a role quarter at `st` with `ldrFacts`: at
+  `Leader`, `tp = none`, `leaderIs t i`, own vote or non-voter). `setState` moves the crash state's quarter with the
+  cell's (NC store); a leader's `setState` lends `srvV` (`ldrArg`, which also says `Leader` is entered from
+  `Candidate`); a term step is recorded only by a role ≠ `Leader` (`setCurrentTerm`'s `.set` premise gains
+  `st ≠ stLeader`). The term-commit law needs no access to the cell (la's design did). `electSelf` gives the own
+  vote (`voteAgain_R`), `candPhase` carries it.
+- **The observer guarantee**: hooks `ready`/`due`; `roleLaw` = cell law (consumes `ready`, mints `due st k`, `k = 1`
+  only with `obsRegW`) ∧ obsBack; `cellObs` in the cell sequences role changes; `observe` turns `false` into `true`
+  through the registration counter `DurNames.reg` (`obsRegW` ⇒ the map is not empty ⇒ a filter ran);
+  `RegisterObserver` posts `obsRegW`.
+- **The registration window** (lc's finding, the lead's go-ahead): from `RegisterObserver` to the first sync a leader
+  report by the observer can follow an unreported `Candidate` (program order excludes it: the election write waits
+  for `Attach` and syncs). Closed client-side by the first boot (no write reported since boot, so view = boot view
+  with `vterm = 0 < term`, against the leader's facts `vterm = term`). Relies on this deployment's first boot: H4's
+  crash/restart must revisit it.
+- **Left**: the client (`LeadAcc`), plan in PROGRESS.md: real hooks (mirror/pending ghosts in `roleSI`), the
+  role-equality invariant, the boot-view refutation, reading the crash state at the leader report; then drop `lead`.

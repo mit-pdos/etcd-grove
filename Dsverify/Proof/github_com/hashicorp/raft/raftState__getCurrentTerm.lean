@@ -57,7 +57,8 @@ theorem github_com.hashicorp.raft.raftState.getCurrentTerm.wp_proof :
     unfold srvV termV
     icombine Hsv Hs gives %hs
     icases Hrest with ⟨Hst, Htv, Hrest⟩
-    icombine Htv Hc gives %ht
+    ihave ⟨Htv, Hc, %ht⟩ := tvOwn_combine γ rc i _ _ _ _ $$ [Htv Hc]
+    · iframe
     imod Hclose2 $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hrest] HXs with -
     · iframe
     imod Hclose $$ [Hpt Hc] with -
@@ -91,7 +92,8 @@ theorem github_com.hashicorp.raft.raftState.getCurrentTerm.wp_proof :
     unfold durCore
     icases HX with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hrest⟩
     unfold termV
-    icombine Htv Hc gives %ht
+    ihave ⟨Htv, Hc, %ht⟩ := tvOwn_combine γ rc i _ _ _ _ $$ [Htv Hc]
+    · iframe
     ihave %hle := termCouple_lb γ i _ t0 $$ [Htc Hlb]
     · iframe; iframe #
     ihave ⟨Htc, #Hlb'⟩ := termCouple_get_lb γ i _ $$ Htc

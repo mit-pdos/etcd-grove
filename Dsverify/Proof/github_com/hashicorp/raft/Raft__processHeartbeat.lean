@@ -78,7 +78,8 @@ theorem github_com.hashicorp.raft.wp_getCurrentTerm_wit (r : Loc) (γ : GNames) 
   unfold durCore
   icases HX with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hrest⟩
   unfold termV
-  icombine Htv Hc gives %ht
+  ihave ⟨Htv, Hc, %ht⟩ := tvOwn_combine γ rc i _ _ _ _ $$ [Htv Hc]
+  · iframe
   imod termCouple_now γ _ gprotN_diff_termN_durN i _ s0 $$ [$HInv $Hv $Htc $Hs0]
     with ⟨Htc, %s', #Hs', %Hs'⟩
   ihave ⟨Htc, #Hlb⟩ := termCouple_get_lb γ i _ $$ Htc

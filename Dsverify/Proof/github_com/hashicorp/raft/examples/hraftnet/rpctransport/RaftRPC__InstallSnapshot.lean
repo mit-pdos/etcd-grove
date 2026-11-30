@@ -39,6 +39,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
   wp_start as ⟨#Hr, Hargs, Hown, Hreq, Hwr, Hrep⟩
   iunfold isRcv at Hr
   icases Hr with ⟨%t, #Hs, #Ht⟩
+  ihave %Hwch : ⌜∀ m γc, ⊢ (wa i).ch m γc⌝ $$ [Ht]
+  · unfold isTrans; iNamed Ht; ipureintro; exact Hwch
   unfold snapReqOwn hdrOwn
   icases Hown with ⟨%Hw, ⟨%Hpv, Hid, Had⟩, Hld, Hpe, Hcf, Hda⟩
   wp_auto
@@ -74,7 +76,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
       iright
       unfold github_com.hashicorp.raft.isRpcP
       iexists p, _, snd, T, s0, st, v.data, ⟨go.GoType.PointerType github_com.hashicorp.raft.examples.snapstore.Reader.ty, #rd⟩, γc
-      iframe Hp Hbag Hwr
+      ihave Hwc := Hwch (.is snd T s0 st) γc
+      iframe Hp Hbag Hwr Hwc
       isplitr
       · ipureintro; exact ⟨rfl, rfl⟩
       isplitr [HR HsP]

@@ -41,20 +41,25 @@ theorem github_com.hashicorp.raft.Raft.RegisterObserver.wp_proof :
   wp_apply (sync.RWMutex.wp_Lock_guard _ (observersP γ rc i r)) $$ [] as ⟨Hlk, HP⟩
   · iframe #
   iunfold observersP at HP
-  icases HP with ⟨%m, %mv, Hm, Hmv, Hobs⟩
+  icases HP with ⟨%m, %mv, Hm, Hmv, Hobs, Hreg⟩
   wp_auto
   wp_apply (wp_mapInsert go.uint64 m mv id o) $$ [$Hmv] as Hmv
-  wp_apply (sync.RWMutex.wp_Unlock_guard _ (observersP γ rc i r)) $$ [Hlk Hm Hmv Hobs]
+  -- (#68 H2b, helper lc) the map is not empty: the registration counter at `1`
+  imod (mono_nat_own_update (γ := rc.dur.reg) (regN (<[id := o]> mv)) (by rw [regN_insert]; exact regN_le mv)) $$ Hreg
+    with ⟨Hreg, #Hlb⟩
+  wp_apply (sync.RWMutex.wp_Unlock_guard _ (observersP γ rc i r)) $$ [Hlk Hm Hmv Hobs Hreg]
   · iframe Hlk
     inext
     iunfold observersP
     iexists m, _
-    iframe Hm Hmv
+    iframe Hm Hmv Hreg
     iapply (BigSepM.bigSepM_insert_elim) $$ [] [Hobs]
     · unfold obsOk; iexact Ho
     · iexact Hobs
   iapply HΦ
-  itrivial
+  unfold obsRegW
+  iapply (monoNatLbOwn_le (γ := rc.dur.reg) (n := regN (<[id := o]> mv)) 1 (by simp [regN_insert]))
+  iexact Hlb
 
 end proof
 

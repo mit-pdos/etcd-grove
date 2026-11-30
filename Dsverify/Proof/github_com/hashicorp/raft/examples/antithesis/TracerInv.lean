@@ -491,8 +491,8 @@ theorem roleRN_stateN : (↑roleRN : CoPset) ⊆ ⊤ \ ↑github_com.hashicorp.r
 
 /-- A quarter of raft's role agrees with the `state` cell's half. -/
 theorem roleW_agree_half (rc : RCtx GF) (a b : w32) :
-    roleW rc a ∗ ghostVar rc.dur.role (1 : Qp).half b ⊢
-      ⌜a = b⌝ ∗ roleW rc a ∗ ghostVar rc.dur.role (1 : Qp).half b := by
+    roleW rc a ∗ ghostVar rc.dur.role (1 : Qp).half.half b ⊢
+      ⌜a = b⌝ ∗ roleW rc a ∗ ghostVar rc.dur.role (1 : Qp).half.half b := by
   unfold roleW
   iintro ⟨H1, H2⟩
   icombine H1 H2 gives %h
@@ -586,8 +586,8 @@ theorem roleSI_set (γr : SID → GName) (γo γd : GName) (rc : RCtx GF) (i : S
 /-- **A sync's read** (at the peek, the `state` cell's half of raft's role at `st` lent): the sync record, with
 `roleMu`'s half, is closed if no deposit is open, and otherwise open at the role read. -/
 theorem roleSI_peek (γr : SID → GName) (γo γd : GName) (rc : RCtx GF) (i : SID) (x : Bool × w32) (st : w32) :
-    inv roleRN (roleSI γr γo γd rc i) ∗ ghostVar γo (1 : Qp).half x ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢
-      |={⊤ \ ↑github_com.hashicorp.raft.stateN}=> ghostVar rc.dur.role (1 : Qp).half st ∗
+    inv roleRN (roleSI γr γo γd rc i) ∗ ghostVar γo (1 : Qp).half x ∗ ghostVar rc.dur.role (1 : Qp).half.half st ⊢
+      |={⊤ \ ↑github_com.hashicorp.raft.stateN}=> ghostVar rc.dur.role (1 : Qp).half.half st ∗
         ∃ (opn : Bool) (pin : w32), ghostVar γo (1 : Qp).half (opn, pin) ∗ ⌜opn = true → pin = st⌝ := by
   iintro ⟨#Hsi, Hx, Hc⟩
   imod inv_acc_timeless roleRN_stateN $$ Hsi with ⟨HS, Hclose⟩
@@ -743,21 +743,35 @@ instance antMirror_persistent LF i st : Persistent (antMirror (GF := GF) LF i st
 leader's observation facts give `LF`. -/
 theorem ant_roleLaw (γ : gprot.GNames) (rc : RCtx GF) (i : SID) (LF : SID → IProp GF)
     (hrole : rc.hk.elect.role = antMirror LF)
+    (hready : rc.hk.elect.ready = fun _ => iprop(True)) (hdue : rc.hk.elect.due = fun _ _ _ => iprop(True))
     (hLF : ∀ s : SState, obsArg γ rc.hk i s (interface.mkOk RaftState.ty #stLeader) ⊢ LF i) :
     roleLaw γ rc i := by
-  intro st0 st s hst
-  rw [hrole]
-  iintro ⟨#Harg, -⟩
-  imodintro
-  unfold antMirror
-  isplitr
-  · ipureintro
-    rcases hst with h | h | h <;> subst h
-    all_goals first | (unfold stFollower; word) | (unfold stCandidate; word) | (unfold stLeader; word)
-  iintro !> %hl
-  subst hl
-  iapply hLF s
-  iexact Harg
+  refine ⟨?_, ?_⟩
+  · intro st0 st s hst _
+    rw [hrole, hready, hdue]
+    iintro ⟨#Harg, -, -⟩
+    imodintro
+    unfold antMirror
+    isplitl []
+    · isplitr
+      · ipureintro
+        rcases hst with h | h | h <;> subst h
+        all_goals first | (unfold stFollower; word) | (unfold stCandidate; word) | (unfold stLeader; word)
+      iintro !> %hl
+      subst hl
+      iapply hLF s
+      iexact Harg
+    iexists 0
+    isplitr; · itrivial
+    unfold obsDueOk
+    isplitr
+    · iintro %h; exact absurd h (by decide)
+    ipureintro; intro _ h; exact absurd h (by decide)
+  · intro st k _
+    rw [hdue, hready]
+    iintro -
+    imodintro
+    itrivial
 
 
 /-- **The leader report's acceptance** (what `ant_syncLaw`/`ant_obsLaw` take): from the leader's facts `LF` (the
@@ -880,8 +894,8 @@ theorem ant_syncGen (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     (LF : SID → IProp GF) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
     (hrR : tc.roleR = antRoleR γr γo i) (hmir : tc.rc.hk.elect.role = antMirror LF) (hi : tc.i = i)
     (hsz : AntSizes ac) (hLead : LeadAcc ac γr γo γd tc.rc i LF) (Pre Q : IProp GF) (Pre' : w32 → IProp GF)
-    (hpk : ∀ st : w32, Pre ∗ ghostVar tc.rc.dur.role (1 : Qp).half st ⊢
-      Pre' st ∗ ghostVar tc.rc.dur.role (1 : Qp).half st)
+    (hpk : ∀ st : w32, Pre ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st ⊢
+      Pre' st ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st)
     (hfin : ∀ (st : w32) (opn : Bool) (pin : w32) (role : Str), (opn = true → pin = st) →
       role = roleNameV (uint.nat st) →
       inv roleRN (roleSI γr γo γd tc.rc i) ∗ Pre' st ∗ roleQ γr i role ∗ ghostVar γo (1 : Qp).half (opn, pin) ⊢
@@ -1035,18 +1049,22 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
     (hLF : ∀ s : SState, obsArg ac.γg tc.rc.hk i s (interface.mkOk RaftState.ty #stLeader) ⊢ LF i)
     (hfit : ∀ (role : Str) (r : Nat), (role = follower ∨ role = candidate ∨ role = leader) →
       repFits (repOf (antSCV ac γa γr k i) (r + 1) (evRoleV role)))
-    (hLead : LeadAcc ac γr γo γd tc.rc i LF) :
+    (hLead : LeadAcc ac γr γo γd tc.rc i LF) (hdue : tc.rc.hk.elect.due = fun _ _ _ => iprop(True)) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI γr γo γd tc.rc i) ⊢
       obsLaw tc := by
   iintro #⟨Hinv, Hg, Hrd, Hsi⟩
   unfold obsLaw roleStep
   rw [hsc, hrR, hi, hγ]
-  iintro !> %s %st #Harg Hro %old Hold
+  iintro !> %s %st %kd #Harg Hro - - %old Hold
+  ihave Hk0 : (∃ k' : Nat, tc.rc.hk.elect.due i st k' ∗ ⌜k' ≠ 1⌝) $$ []
+  · iexists 0; rw [hdue]; isplitr
+    · itrivial
+    ipureintro; decide
   ihave %hst := obsArg_role ac.γg i s st $$ Harg
   isplit
   · iintro %_
     imodintro
-    iframe Hold Hro Harg
+    iframe Hold Hro Harg Hk0
   iintro %hne %r
   unfold antRoleR
   icases Hold with ⟨Hq, %x, Hx⟩
@@ -1061,7 +1079,7 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
     iframe Hinv Hg Hrd Hsi Hq Hro
     iintro %r' HR Hq Hro
     imodintro
-    iframe HR Hq Hro Harg
+    iframe HR Hq Hro Harg Hk0
     iexists _; iexact Hx
   · subst h
     have hn : uint.nat stCandidate = 1 := by unfold stCandidate; word
@@ -1072,7 +1090,7 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
     iframe Hinv Hg Hrd Hsi Hq Hro
     iintro %r' HR Hq Hro
     imodintro
-    iframe HR Hq Hro Harg
+    iframe HR Hq Hro Harg Hk0
     iexists _; iexact Hx
   · subst h
     have hn : uint.nat stLeader = 2 := by unfold stLeader; word
@@ -1086,7 +1104,7 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
     iframe Hinv Hg HL Hq Hro Hrd Hsi
     iintro %r' HR ⟨Hq, Hro⟩
     imodintro
-    iframe HR Hq Hro Harg
+    iframe HR Hq Hro Harg Hk0
     iexists _; iexact Hx
 
 /-! ## A write's role (helper rl)
