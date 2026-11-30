@@ -2834,7 +2834,7 @@ decoding of a deposit's argument bytes (`S "Report" args Φ`, which say the byte
 a report fitting its Go types, `encOfW`) is `CodecReport.lean`'s `dec_Report`; the call obligation:
 `NewReply()`, then `Call`, which calls `Collector.Report` (its spec a hypothesis, `collMeth.spec`,
 parametric in the method spec: the report protocol's), whose reply encodes (`enc_Ack`) into the
-deposit's success answer.
+deposit's success answer, or whose error (a refusal) is the deposit's error answer.
 
 The server's receivers' obligations are the kit's (`raftRcvLaws_of_kit`, `apiRcvLaws_of_kit`: the
 same methods, the same encodings), so the kit's proofs of them (`raftRcv_raftSvc`, `apiRcv_apiSvc`'s
@@ -2877,7 +2877,8 @@ set_option goose.wp.extras true
 
 /-- What the receiver needs of a `Collector` method `M` of `s`, for the method spec `Sm` (with `P`,
 the receiver's persistent facts): `rpcMeth.spec`, on a `*collector.Collector`, for a request fitting
-its Go types (`wf`). -/
+its Go types (`wf`), but the method may also return an error, with a message (`errMsg`, not empty) the
+deposit accepts (`Collector.Report`'s refusal). -/
 abbrev collMeth.spec {A R AV RV : Type} [TypedPointsto (GF := GF) A] [TypedPointsto (GF := GF) R]
     [ZeroVal R] (P : IProp GF) (s : Loc) (M : GoString) (aOwn : A → DFrac → AV → IProp GF)
     (encA : AV → List w8) (wf : AV → Prop) (rOwn : R → DFrac → RV → IProp GF) (encR : RV → List w8)
@@ -2886,7 +2887,9 @@ abbrev collMeth.spec {A R AV RV : Type} [TypedPointsto (GF := GF) A] [TypedPoint
     {{ P ∗ ⌜(encA va).length < 2 ^ 63 ∧ wf va⌝ ∗ Sm (encA va) Φ ∗ ap ↦ wa ∗ aOwn wa (DFrac.own 1) va ∗
         rp ↦ (zero_val R) }}
       (App (App (Val (s @!! go.GoType.PointerType collector.Collector.ty @!! M)) (Val #ap)) (Val #rp))
-    {{ RET #interface.nil; ∃ (wr : R) (vr : RV), rp ↦ wr ∗ rOwn wr (DFrac.own 1) vr ∗ Φ (encR vr) [] }}
+    {{ (e : GoInterface), RET #e;
+        (⌜e = interface.nil⌝ ∗ ∃ (wr : R) (vr : RV), rp ↦ wr ∗ rOwn wr (DFrac.own 1) vr ∗ Φ (encR vr) []) ∨
+        (∃ msg : GoString, ⌜msg ≠ []⌝ ∗ net.rpc.errMsg e msg ∗ Φ [] msg) }}
 
 /-- The method spec `Sm`'s deposits are of encodings (`encA`'s) of values fitting their Go types
 (`wf`). -/
@@ -2952,7 +2955,7 @@ theorem newArg_Report (P : IProp GF) [Persistent P] (s : Loc) (Sm : net.rpc.MSpe
   wp_func_call
   wp_call
   wp_auto
-  wp_apply (HM p «$r0_ptr» w va Φ) $$ [HD Hp Hown «$r0»] as ⟨%wr, %vr, Hr, Hrown, HΦ⟩
+  wp_apply (HM p «$r0_ptr» w va Φ) $$ [HD Hp Hown «$r0»] as %e He
   · iframe HD Hp Hown «$r0»
     isplitr
     · iexact HP
@@ -2962,13 +2965,19 @@ theorem newArg_Report (P : IProp GF) [Persistent P] (s : Loc) (Sm : net.rpc.MSpe
   isplitr
   · ipureintro; rfl
   unfold net.rpc.callRet
-  ileft
-  isplitr
-  · ipureintro; rfl
-  iapply enc_Ack
-  iframe Hr Hrown
-  iintro _ _
-  iexact HΦ
+  icases He with (⟨%He, %wr, %vr, Hr, Hrown, HΦ⟩ | ⟨%msg, %Hmsg, #Hem, HΦ⟩)
+  · ileft
+    isplitr
+    · ipureintro; exact He
+    iapply enc_Ack
+    iframe Hr Hrown
+    iintro _ _
+    iexact HΦ
+  · iright; ileft
+    iexists msg
+    iframe Hem
+    rw [if_neg Hmsg]
+    iexact HΦ
 
 /-- **The collector's `*collector.Collector` `s` is a net/rpc receiver of the service spec `S`**
 (`Register`'s premise), from its method's obligations. -/

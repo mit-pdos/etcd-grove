@@ -33,10 +33,10 @@ open github_com.hashicorp.raft.examples.hraftnet
 set_option goose.wp.extras true
 
 theorem AdminTarget.wp_proof (wp_adminTarget : adminTarget.spec (GF := GF)) : AdminTarget.spec (GF := GF) := by
-  intro K sl ps
+  intro C K sl ps hEnc hDec
   wp_start as Hpre
   wp_auto
-  wp_apply (wp_adminTarget K sl ps) $$ [Hpre] as %j %Hj
+  wp_apply (wp_adminTarget C K sl ps hEnc hDec) $$ [Hpre] as %j %Hj
   · iframe Hpre
   try wp_auto
   iapply HΦ; ipureintro; exact Hj

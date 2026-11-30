@@ -22,11 +22,11 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.collector.
 
 open EtcdGrove.HraftCheck EtcdGrove.HraftTrace github_com.hashicorp.raft.examples.antithesis.collector EtcdGrove.HraftCollect
 
-/-- `errRefused()`: a new `errors.New` error (not nil). -/
+/-- `errRefused()`: a new `errors.New` error, its message `refusedMsg` (`newErr`). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.collector.errRefused.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.collector }}
     (App (Val (@! github_com.hashicorp.raft.examples.antithesis.collector.errRefused)) (Val #()))
-  {{ (x : Loc), RET #(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x); True }}
+  {{ (err : GoInterface), RET #err; newErr err refusedMsg }}
 
 end spec
 

@@ -128,6 +128,20 @@ def collectorOwn (p : Loc) (cl : CollPtrs) (cs : CollState) : IProp GF :=
     p.[github_com.hashicorp.raft.examples.antithesis.collector.Collector, go!"full"] ↦ cs.full ∗
     cl.nodes ↦* cs.nodes.map nodeV ∗ checkerOwn cl.c cs.chk)
 
+/-- The collector's refusal's message (`errRefused`'s `errors.New`). -/
+def refusedMsg : GoString := go!"collector: report refused"
+
+/-- **`err` is `errors.New(msg)`** (persistent): a `*errors.errorString` whose `Error()` is `msg` (what
+net/rpc's server sends back as the call's error, `net.rpc.errMsg`). -/
+def newErr (err : GoInterface) (msg : GoString) : IProp GF :=
+  iprop(∃ x : Loc, ⌜err = interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x⌝ ∗
+    □ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
+      WP (App (Val #(methods (go.GoType.PointerType errors.errorString.ty) go!"Error" #x)) (Val #()))
+        {{ Φ }})
+
+instance newErr_persistent (err : GoInterface) (msg : GoString) : Persistent (newErr (GF := GF) err msg) := by
+  unfold newErr; infer_instance
+
 end defs
 
 end HraftCollect

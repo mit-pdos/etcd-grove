@@ -283,8 +283,16 @@ node has one report in flight; its previous write is made). By the binding's tex
     - a pure law `cp_step.law`: other steps keep `done[n]` for `m`, or the term passed.
 
     Not built.
-  - **Still open:** the raft side of the link (above); `sim_madeH` and `sim_sync` (statements only); the
-    `NodeV.cidx`/`xfer` view; the copy count; ip's (3) is answered by sc's `sim_init`.
+  - **Still open:** the raft side of the link (above); the copy count's Iris part; the own-state view
+    fields `NodeV.xfer`/`tnIn` and the `cidx`/`rec` tokens; `tok_stable.law` (see §8, helper se). Done (helper
+    se): `sim_madeH`, `sim_sync`; the copy count's pure part (`Sim.com.flightOk`, `sim_recvAppend`'s premise);
+    ip's (3) is answered by sc's `sim_init`.
+  - **Correction (helper se): `S.commitIndex[k]` can be a token.** Every binding step that moves a commit index
+    raises it (`SendAppendWithCommit`'s `Max`, `LateCommit` and `SeeCommit` only above the old value), but
+    `Restart` (B 119), which `tok_stable.law` excludes; so `Tok.cidx n c` (`commitIndex[pos n] ≥ c`) is stable
+    like the term token. `transfer` and `tn`'s membership are lowered by the node's own steps (`BecomeFollower`,
+    `StartElection`, `AdoptTerm`, `BecomeLeader` clear `transfer`; the role and reply reports remove `n` from
+    `tn`): they stay view fields.
 
 ## 5. Raft-side changes (the hooks), with estimates
 
@@ -512,3 +520,202 @@ The Iris side must keep (for `sim_made`) the vote/leader-log frame of a write co
 `Sim`'s stability under the non-write ghost steps between reports (`becomeLeader`, `ack`, `commit`, ...): `LogInv`
 and `ledLog` read `σ.llog` of led terms, which only the leader's own append moves, and `LeadApp`/`ledAnn` hold
 vacuously for a term without a leader.
+
+### Helper sd (2026-11-30): the committing laws
+
+`Sim/Commit.lean` (defs tier, VM-built, no sorry, no axiom; imports `Sim/Logs`, `Sim/Rpc`, `Sim/Role`). Proved:
+`sim_sendAppend` (append and heartbeat; term over, no commit, `RecordedIn`, `LedCommit`), `sim_replyAppendOk`
+(ack; commit not moved, `FollowerCommit`, `LateCommit`), `sim_fsmApply` (`SeeCommit`'s three arms, with
+`StateMachineSafety`), `sim_replyVoteMoved` (vote or pre-vote, granted or not, `LateCommit`), `sim_replyPrevote`
+(commit not moved), `sim_replyAppendFail`. The four committing statements are `HraftSim.C.sim_<kind>.law` and
+supersede `Sim/Defs.lean`'s `sim_sendAppend/fsmApply/replyVoteMoved/replyAppendOk.law` (delete those). Generic:
+`track_commit` (`Track` with `CommitRec.c > 0`: `chain'`, `termLen'`, `srvLen'`, no violation from each property's
+condition), `track_apply0`, `commit_post`/`nocommit_post` (`Sim` and `SimC` after the step), `lc_ok`
+(LeaderCompleteness from `I3` + `ILC`), `cep_ok` (CommittedEntriesPreserved from `I4` + `IDur`), `ledCommit_true`,
+`recordedIn_eval`, `ledCommit_mono` (across `GC`), `sms_ok`.
+
+**`SimC`** (a separate structure, beside `Sim`; every other law keeps it with `SimC.keep`, `GC` with `SimC.gc`/`gcStar`):
+`commitOk` (a checker commit index is within `chain` and the node's durable prefix `dur.1`), `curDur` (an announced
+write keeps `dur.1`: sc's stores at `|log|+1`, `tr_gt_dur` for deletes; `sim_made` trivially), `leadAnn` (implied by
+sc's `LogInv.annLead`; can be derived and dropped), `ledHas` (a recorded leadership not over has its leader log:
+`BecomeLeader` adds both, `GC` drops only terms over), `confLen` (`confirmed` covers the servers). `sim_init` must
+give it (commit indexes 0, the lists of `Server`'s length).
+
+**Premises (what raft gives)**: `c ≤ (σ.srv i).dur.1` for every commit reported (raft's `durLb γ i c`: the
+`commitIndex` cell's value is `≤ dur.1` by `IDur`, but `cidxProv`/`CommitIndex()`/`setupAppendEntries` do not export
+it: **add `durLb` to what they return**, a small R4 addendum). A leader commit is `LedOk` (R4's leader `cidxProv`:
+leadership reported, `σ.leader`, past `len0`, `σ.commits`, `AckQuorum` from the `resp` annotations); a commit
+already recorded is `RecOk S T c` (the token the send that carried `c` returns: `sim_sendAppend`'s output; R5's
+`fseen` of the flight must carry it); a follower commit is the flight's (`c ≤ lci`, `c ≤ prev + |ents|`).
+
+**Findings** (no case of the binding rejecting a step raft makes was found; three proof obligations for raft/the
+Report proof):
+1. **`ackFollower` after the commit.** `Raft__appendEntries`'s proof fires the follower's ack ghost step
+   (`ackFollower_R`, after `processLogs`) after `setCommitIndex`; the FSM goroutine can apply the new commit before
+   it, and the binding's `SeeCommit` third arm then adds the ack fact, whose `FactOk` needs `σ.acked`. Fix
+   (proof-internal): fire `ackFollower` right after the store, before `setCommitIndex`. `sim_fsmApply` takes
+   `σ.acked i T (prev+|ents|)`.
+2. **Reply with an own leader commit `c ≤ lci` beyond the request's last index.** The binding takes
+   `FollowerCommit` whenever `commit ≤ m.commit`, and `CommitBeyondConfirmed` then needs `c ≤` the confirmed index.
+   A follower whose `c` is its own earlier leader commit (unreported) with `last < c ≤ lci` would be flagged.
+   Unreachable in hashicorp raft (a leader's first success to a follower has `prev ≥` the follower's matching
+   prefix, which holds `c`), but not given by raft's contracts: `sim_replyAppendOk` takes `lci < c` for the leader
+   disjunct; the Report proof must exclude the gap (or raft must export `c ≤ prev + |ents|` when `c ≤ lci`).
+3. **`fsm.apply` of a follower commit when the binding's `LedCommit` also holds.** The binding then records the
+   commit with the entry's term (`ledRec`), and `LeaderCompleteness` for it needs "committed by an ack quorum of all
+   servers in that term ⇒ every later leader holds it": `ILC` gives it for `committed` with an admissible
+   configuration, which needs H2's fixed configuration (all servers voters, no configuration entry) as a `σ`
+   invariant. `sim_fsmApply`'s flight disjunct takes `S.ledCommit k c = .ok false`; adding the configuration
+   invariant (or a `PInv` lemma) removes it.
+4. `sim_replyVoteMoved` takes a leader commit only: a follower commit moved at a vote reply is excluded by
+   `flushReply` (the flight's reply, with its commit, is reported before any later reply): the Report proof.
+
+VM builds: `lake build …Sim.Commit` (1515 jobs, clean), `etc/tier-check.py --check` ok (Commit: defs).
+
+### Helper tw (2026-11-30): the tracer's sender, sink and basics
+
+Proved (no axiom, no `sorry`; `antithesis/Link.lean` regenerated and built), in `tracer/`:
+- **Vocabulary** (`SinkDefs.lean`, defs): `isSender x P` (an interface value delivering reports of an abstract
+  `ReportProto` `P`: `p ↦□ w`, `reportOwn w □ va`, `P.sent`, `repFits va` ⊢ returns `sendOk P va` = `taken ∨ stale`);
+  `isRPCSender s P` (connection to an address serving `collSvc P`, `antCodec` installed); `SinkCtx` (`P`, node `id`,
+  `name`, `gen`, report state `R : Nat → IProp`); `isTraceSink s sc` (lock holds `seq = r` and `R r`); `sinkHeld s r`;
+  **`emitStep sc ev r Q`**: `R r ={⊤}=∗ ⌜r+1 < 2^64 ∧ repFits (repOf sc (r+1) ev)⌝ ∗ P.sent … (atNode name ev) ∗
+  (sendOk ={⊤}=∗ Q (r+1))` — the caller registers (`ant_register_sync`) and claims (`ant_claim`) inside it; the sink
+  only numbers, orders and delivers. `SenderLaws.isSender_rpc`: an `*RPCSender` is a `Sender`.
+- **Specs/proofs**: `NewRPCSender`, `RPCSender.Send` (loops until `CallOK`; the report read-only so a resend reuses
+  it), `NewSink`, `Sink.emit`/`Emit`/`Begin`/`End`.
+- **Tracer basics** (`TracerDefs.lean`: `TracerCtx` = sink, raft's `γ rc i`, ghost contents `roleR` of `lastRole`
+  and `flightR` of `flight`; `isTracer t tc γa` with `attached` a broadcast channel publishing `t.r ↦□ r ∗ isRaft r`;
+  `attachTok`; `roleStep tc role Q`): `New`, `await`, `raftOrNil`, `commitIndex` (`cidxProv`; `0` before Attach),
+  `reportRole`, `syncRole` (with the caller's `roleW rc st`: `Raft.State`'s strong spec).
+
+Hypotheses left to the callers (not yet dischargeable here): `repFits` of every report (frame ≤ `maxFrameN`,
+weight < 2^64: a report of a large `log.store` can exceed net/rpc's 1 GiB frame, which `Send` does not check; bounded by
+the deployment's command sizes, to be shown), and `r + 1 < 2^64` (the sink's lifetime counter: a receipt bound,
+`notes/bounds-plan.md`); both are outputs of the caller's `emitStep`. `syncRole` asks the caller for a quarter of the
+role (`roleW`): where that quarter comes from at each report point is R6's accounting, not settled here.
+
+Not done: `observe`, `Attach` (needs `filterOk` of the closure, hence `observe`/`flushReply`), `flushReply`,
+`reportReply`, `Boot`, the traced transport (`tracedTransport.*`, `deliver`/`deliverOne`, `Transport`, `beforeSend`) and
+the traced FSM (`Apply`, `Snapshot`, `Restore`).
+
+### Helper se (2026-11-30): consolidation
+
+Branch `hraft-antithesis-h2b-se/2026-11-30`; `Sim/Sync.lean`, `Sim/Laws.lean`, `Proto/Laws.lean` new; `Sim/Defs.lean`,
+`Commit`, `Logs`, `Stores`, `Role`, `Rpc`, `Step`, `Eval`, `Proto/Defs.lean` changed. Defs tier, VM-built (with the
+antithesis `Link`), no axiom, no `sorry`; `etc/tier-check.py --check` ok.
+
+**The statements, final.** `Sim/Defs.lean` holds every law: the superseded `sim_made.law` (over `Grows`) and the
+first statements of `sim_sendAppend`, `sim_fsmApply`, `sim_replyVoteMoved`, `sim_replyAppendOk` are deleted; the
+committing laws are sd's (`Sim/Commit.lean`'s `C.sim_<kind>`, now internal) without the separate `SimC`, with
+sd's `sim_replyAppendFail` and `sim_replyPrevote`; `NodeKeeps`, `MadeOk`, `sim_madeH.law`, `sim_sync.law` moved
+there from `Proto/Defs.lean`. `SimLaws` (`Proto/Defs.lean`) is a structure, one field per law naming its theorem;
+`Proto/Laws.lean`: **`simLaws (hT : tok_stable.law) : SimLaws`**.
+
+**`SimC` folded into `Sim`** (field `com`), sd's `leadAnn` dropped (`Sim.leadAnn`: `LogInv.annLead` with the cut).
+Its fields: `commitOk`, `ledHas`, `confLen` (sd's), and two changed or new:
+- `annCut` (`AnnCut`) in place of sd's `curDur` ("the announced write keeps `(σ.srv j).dur.1`"), which is not
+  stable under `σ`'s growth (a durable prefix grows between syncs). `AnnCut` is: a store appends at the end; a
+  delete is a truncation whose precondition (`truncatePre`, at the stores' term) holds; a `LastVoteTerm` write is
+  of a term above the stored vote term. It survives `GrowsH` + `NodeKeeps` (`AnnCut.growsH`: the term is pinned
+  between `GrowsH`'s lower bound and `NodeKeeps`' upper one), and gives `curDur` in every state with `PInv`
+  (`SimC.curDur'`, by `tr_gt_dur`). The vote-term clause is what `sim_sync` needs for `Sim.votes`' second disjunct:
+  a vote only announced stays unrecorded, since a recorded vote of `T` needs `T ≤` the vote term (`IVotes`), which
+  `NodeKeeps` keeps below `T`.
+- `flightOk` (gl's copy-count plan, its pure part): a node's request in flight is an append to it, and a fact or
+  of a term the node left. `GC` never removes a pending request (`gc_keeps_pending`; `sim_gc` moved to
+  `Sim/Step.lean` for it). So the four laws that took "the request is still a fact" (`replyAppendOk`, `fsmApply`'s
+  follower arm, `logStoreFollower`, `logDelete`) no longer do (`Sim.flight_msgs`), and **`sim_recvAppend` takes
+  instead: the request is a fact with a copy in flight (`0 < Count(done[pos n], m)`), or of a term the node left**
+  (`GC` keeps such a request until it is pending, `gc_keeps_counted`). That premise is the copy count's to give
+  (§4: the invariant's `#copies(n, m) ≤ Count(done[n], m) ∨ currentTerm[n] > m.term`, and "a counted request is a
+  fact or of a term left", both whole-step facts of the checker like `tok_stable`); `accOk_recvAppend` takes it as
+  `hcp`.
+
+**Proved.** `sim_sync` and `sim_madeH` (`Sim/Sync.lean`; madeH is sc's `sim_made` over `GrowsH`, `MadeOk`,
+`NodeKeeps`: exactly gl's statement), `sim_init` with `com`, every other law with `com` kept (the frame lemmas
+`SimC.keep`/`congr`/`terms`/`ann`/`flight_keep`/`flight_sub`).
+
+**What `simLaws` and the laws still need** (none is an axiom; each is named where it is taken):
+1. `tok_stable.law` (hypothesis of `simLaws`): not proved. It is a property of every non-`boot` step of the
+   checker (facts removed only by `GC`'s `Garbage`, leaders, votes and `ready` only grow, terms only rise), over
+   the binding's whole step function (`check/Tla/Binding.lean`, 1.1k lines); the same monotonicity lemma would
+   give the copy count's step law and the `cidx` token's stability. Estimate 1-2k lines.
+2. Law premises about the checker's state that are no token yet (the tracer cannot state them):
+   `c ≤ S.commitIndex[k]!` (`replyVote`, `replyAppendFail`, `replyPrevote`, `replyAppendOk`, `fsmApply`): a token
+   `Tok.cidx` (above), minted by the laws that move a commit index (their conclusions need it added);
+   `RecOk S T lci` (`sendAppend`): a token `Tok.rec T c` (`RecOk ∨ Over(T)`, stable: `chain` and `termLen` only
+   grow), minted by `sendAppend`'s conclusion; `S.transfer[k]!` (`stableSetElect`) and `nameOf i ∈ S.tn`
+   (`replyTimeoutNow`): view fields `NodeV.xfer`, `NodeV.tnIn` tied in `Sim.com`, set by the laws of the reports
+   that change them (`roleOther`, `roleLeader`, `stableSetAdopt`, `stableSetElect`, `noStep`'s `rpc.recv
+   timeoutnow`, `replyTimeoutNow`, `boot`); not done (every one of those laws' view update changes, and
+   `Proto`'s `accOk_*` with them). `replyVoteMoved`'s `S.commitIndex[k]! < cm` needs no token: the accept proof
+   splits on it (`sim_replyVote` below it). `fsmApply`'s follower arm's `S.ledCommit k c = .ok false` (sd's finding
+   3) does: the fixed-configuration invariant on `σ` removes it (sd's proof of that arm, reworked).
+3. Raft-side premises (law premises the Report proof discharges from raft's facts, R4/R5): `c ≤ (σ.srv i).dur.1`
+   for every reported commit (`durLb`, the R4 addendum: `sendAppend`, `replyAppendOk`, `fsmApply`,
+   `replyVoteMoved`); `σ.acked i T (prev + |ents|)` at a follower commit (`replyAppendOk`, `fsmApply`), which needs
+   `ackFollower` fired before `setCommitIndex` (sd's finding 1); `lci < c` for a leader commit at an append reply
+   (sd's finding 2); `LedOk` (R4's leader `cidxProv`).
+
+VM builds: `lake build …Proto.Laws …Proto.Hooks …Sim.Laws …Link` (5089 jobs, clean).
+
+### Helper tx (2026-11-30): the tracer's FSM, outgoing transport, observer, boot and replies
+
+Proved (no axiom, no `sorry`; `antithesis/Link.lean` regenerated and built, with `tracer/FsmIface.lean` and
+`tracer/TransportIface.lean`), in `tracer/`:
+- **The caller's steps** (`TxDefs.lean`, defs; persistent laws in tw's `emitStep` style, hypotheses of the specs):
+  `syncLaw tc` (a report point off raft's main goroutine borrows a quarter of raft's role, `roleW`, and reports
+  that role), `applyLaw tc fsmOwn` (`fsm.apply` from `isFSM`'s premises and `cidxProv` of the commit read),
+  `obsLaw tc` (a role change raft announces, from `obsArg` and the lent `roleW`), `bootLaw tc ownL ownS` (the boot
+  report from the owned stores; `bootLastTerm`), and per outgoing kind `aeLaw`/`rvLaw`/`pvLaw`/`tnLaw` (`rpc.send`
+  gives the wire's request annotation `(wa j).req m` from raft's request facts; `rpc.return` gives raft's
+  `respAnn` from the responder's facts and `(wa j).resp`; `rpc.fail` nothing), bundled as `txLaws tc wa`.
+  `TracerDefs.lean` gains `replyStep tc rpc resp Q` (what `reportReply` may do with raft's answer: nothing for an
+  error, `rpc.reply` for an append/vote/pre-vote/TimeoutNow answer, the request read-only `p ↦□ rq`, the response
+  struct owned) and `flightCell tc f` (`replyMu`'s invariant is now `t.flight ↦ f ∗ flightCell tc f`: none with
+  `flightR null`, or an `*inFlight` with its `in`/`out` bags and the step `Pin resp ={⊤}=∗ replyStep … (Pout resp ∗
+  flightR null)`); `New` re-proved. `bag_nb_recv_au_alt` (the `Alt` non-blocking bag receive; raft's
+  `ChanLemmas.bag_nonblocking_recv_au` is the `Inner` one; both belong in Perennial's `Bag.lean`).
+- **FSM**: `Tracer.FSM`, `tracedFSM.Apply` (await, role, `evApply` with `Raft.CommitIndex()`, the store's `Apply`),
+  `Snapshot`, `Restore` (over the store's `isFSM`); `tfsm_isFSM` (raft's `isFSM` of the traced FSM over the store's)
+  and `tfsm_types` (neither `BatchingFSM` nor `ConfigurationStore`).
+- **Outgoing transport**: `beforeSend`, `tracedTransport.{AppendEntries, RequestVote, RequestPreVote, TimeoutNow,
+  InstallSnapshot (refused, errRefused), AppendEntriesPipeline (raft's ErrPipelineReplicationNotSupported),
+  Consumer, LocalAddr, EncodePeer, DecodePeer, SetHeartbeatHandler (ignored)}`, `errRefused`; `tt_isTransport`:
+  `isTT tt … wa W C ch ∗ txLaws tc wa ⊢ isTransport ⟨*tracedTransport, tt⟩ tc.γ tc.rc.hk snapP tc.i ch` (`isTT`:
+  the inner kit transport `isTrans … wa …` and the traced consumer `isRpcChan … (raftAnn tc.rc.hk tc.i)`).
+- **Tracer**: `observe` (filter: `flushReply`, then the role, `obsLaw`; gives back `obsArg`/`obsRole`), `Attach`
+  (`NewObserver` with the closure's `filterOk`, `RegisterObserver`, `t.r`, `attached` closed with `attP`, `syncRole`),
+  `Boot` (the stores' atomic reads from owned contents), `reportReply`, `flushReply` (non-blocking receive on the
+  flight's `in`, report, forward on `out`).
+
+**Hypotheses left** (all through the laws above, persistent, the deployment's to prove): `syncLaw` is **not
+dischargeable as raft stands** (raft lends `roleW` only to its main goroutine's windows and observers; the sending,
+delivering and FSM goroutines hold none: R6's accounting must give them a way to read the role with its report, or
+the role report must move); the report laws (`applyLaw`, `obsLaw`, `bootLaw`, `aeLaw`…`tnLaw`, the flight's
+`replyStep`) carry the report protocol (`ant_register_sync`/`ant_claim`, the tokens, `repFits`, `r + 1 < 2^64`), which
+needs the σ link (im) and se's laws; `flightCell`'s step is the delivering goroutine's to build.
+
+**Not done, blocked by raft's contracts** (not by the tracer):
+1. **The receive path** (`deliver`, `deliverOne`, `Tracer.Transport`): raft's `rpcP` hands the request `p ↦ rq` to
+   raft whole, and raft's handlers never give it back, but `reportReply` reads it after raft's `Respond`. Fix
+   (raft-side, proof-internal): requests read-only in `rpcP`/`aeRpcP`/`isRpcP` (`p ↦□ rq`; the handlers only read
+   them; the kit's `rpctransport` decodes a fresh struct it can persist). `replyStep` already asks `p ↦□ rq`.
+2. **The traced server's `NewRaft`**: `NewRaft` asks `fsmNotBatching fsm`, whose stage-4 conjunct (REPL4-1) is
+   `ConfigurationStore = true` (`Raft__runFSM` rules out a configuration entry left unapplied); the traced FSM is no
+   `ConfigurationStore` (`tfsm_types`, deliberate: W's). Fix (raft-side): `runFSM`'s proof covers a
+   non-`ConfigurationStore` FSM (a configuration entry is then skipped), `fsmNotBatching` loses the conjunct.
+
+## 9. Open items (lead, 2026-11-30), for whoever continues
+
+Raft side (proof-internal, the approved hook class; no statement text change):
+- hook R9 call sites (helper im2, branch `hraft-antithesis-h2b-im/2026-11-30`: raft does not build there until done);
+- requests read-only in `rpcP`/`aeRpcP`/`isRpcP` (`p ↦□ rq`): `reportReply` reads the request after `Respond` (tx);
+- `runFSM`'s non-`ConfigurationStore` branch: `fsmNotBatching` requires `ConfigurationStore`, which the traced FSM hides (tx);
+- the role readable at any report point (tx's `syncLaw`): the tracer reads `State()` from the sender, delivery and FSM goroutines, but `roleW` is lent only to the main goroutine and observers; a role law fired at `setState` (as R5's `respLaw`), updating the client's mirror atomically, is the likely shape;
+- `durLb` (`c ≤ dur.1`) on every reported commit, in `cidxProv` (sd);
+- the follower's ack fired before `setCommitIndex` (sd finding 1); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2).
+Pure/protocol: `tok_stable.law` with the corrected ack meaning, `Tok.cidx`/`Tok.rec`, `NodeV.xfer`/`tnIn`, the copy count's Iris part, the fixed-configuration invariant (helper sf, in progress).
+Tracer: `deliver`/`deliverOne`/`Transport` (blocked on the read-only requests), the store wrappers and `beforeWrite` (after R9), the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
+Then: the server program (`Server`/`server`), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`), `Proof/.../antithesis/TopLevelRobustness.lean`.

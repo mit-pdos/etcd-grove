@@ -146,6 +146,16 @@ theorem sim_roleOther : sim_roleOther.law := by
       · by_cases hj : j = i
         · subst hj; rw [upd_self] at hj'; exact absurd hj' hrl
         · rw [upd_ne _ _ hj] at hj'; exact Or.inl hj'
+    · refine hS1.com.congr rfl rfl rfl rfl rfl rfl rfl (fun j => ?_) (fun j => ?_) (fun _ h => h) (fun j => ?_)
+      · by_cases hj : j = i
+        · subst hj; rw [upd_self]
+        · rw [upd_ne _ _ hj]
+      · by_cases hj : j = i
+        · subst hj; rw [upd_self]
+        · rw [upd_ne _ _ hj]
+      · by_cases hj : j = i
+        · subst hj; rw [upd_self]
+        · rw [upd_ne _ _ hj]
 
 
 theorem take_eq_of_take_eq {α : Type} {A B : List α} {k n : Nat} (h : A.take k = B.take k) (hn : n ≤ k) :
@@ -386,6 +396,23 @@ theorem sim_roleLeader : sim_roleLeader.law := by
           subst this; exact hann
         · exact Or.inl h
       · exact termFn_with_sorted _ _ _ hS1.logs.ledSorted
+    · refine hS1.com.keep rfl rfl rfl ?_ ?_ rfl (hS1.com.flight_keep (fun _ h => h) (fun j => ?_) (fun j _ => ?_))
+      · intro l hl ho
+        show (S1.ledLog.with S1.currentTerm[k]! S1.log[k]!).has l.term = true
+        apply termFn_has_with
+        rcases hleadMem l hl with h | rfl
+        · right; exact hS1.com.ledHas l h ho
+        · left; rw [hct]
+      · intro j hj
+        by_cases hji : j = i
+        · subst hji; rw [upd_self]; exact (hS1.com.annCut j hj).congr rfl rfl
+        · rw [upd_ne _ _ hji]; exact hS1.com.annCut j hj
+      · by_cases hji : j = i
+        · subst hji; rw [upd_self]
+        · rw [upd_ne _ _ hji]
+      · by_cases hji : j = i
+        · subst hji; rw [upd_self]; exact Nat.le_refl _
+        · rw [upd_ne _ _ hji]; exact Nat.le_refl _
   exact ⟨_, _, hst, hSim.violated, hSim⟩
 
 end HraftSim

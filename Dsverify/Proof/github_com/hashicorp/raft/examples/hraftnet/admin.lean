@@ -84,7 +84,7 @@ theorem admin.wp_proof (wp_serverConns : serverConns.spec (GF := GF) (hG := hG))
   wp_apply (wp_rnd (W64 50) (by decide)) as %t0 -
   wp_apply time.wp_Sleep
   (try wp_auto)
-  wp_apply (wp_adminTarget K csl ps) as %j %Hj
+  wp_apply (wp_adminTarget hraftCodec K csl ps enc_AdminArgs dec_StatusReply) as %j %Hj
   · iframe #; ipureintro; exact Hpl
   (try wp_auto)
   have hml : sint.Z msl.len = 6 := by

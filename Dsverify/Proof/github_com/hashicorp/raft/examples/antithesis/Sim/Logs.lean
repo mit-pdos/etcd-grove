@@ -5,7 +5,8 @@ Lean-first (no Rocq counterpart).
 
 `sim_logStoreLeader` (log.store by a leader, B 178 `LeaderAppend`), `sim_logStoreFollower` (log.store by a
 follower, B 179 `StoreEntries` through `Storing`), `sim_logDelete` (log.delete, B 201 `DeleteSuffix`
-through `Deleting`), `sim_made` (the announced write made: raft's ghost step at the store's commit), and
+through `Deleting`), the lemmas of the announced write made (`leadApp_made`, `madeV_*`; the law is
+`Sim/Sync.lean`'s `sim_madeH`), and
 `sim_boot` (the boot report, B 133 `Boot`'s first arm) with `sim_init` (`Sim` at the checker's
 `init0` and raft's bootstrapped state). Defs tier (pure lemmas); `notes/hraft-antithesis-h2-refinement.md`
 §2, §8.
@@ -497,7 +498,10 @@ theorem sim_logWrite {cfg : Config} {S X : State} {σ : PState} {V : SID → Nod
     (hll : ∀ p ∈ X.ledLog, p ∈ S.ledLog ∨ ∃ (ℓ : SID) (T : Nat), p.1 = T ∧ σ.leader T = some ℓ ∧
       (p.2 = logOf (σ.llog T) ∨ ∃ first es, (annV V i w ℓ).ann = some (.store first es) ∧
         LeadApp σ ℓ (annV V i w ℓ) ∧ (annV V i w ℓ).dur.term = T ∧ p.2 = logOf (σ.llog T ++ es)))
-    (hLI : LogInv X σ (annV V i w)) : Sim cfg X σ (annV V i w) := by
+    (hLI : LogInv X σ (annV V i w)) (hci : X.commitIndex = S.commitIndex)
+    (hcf : X.confirmed.length = S.confirmed.length)
+    (hhas : ∀ t, S.ledLog.has t = true → X.ledLog.has t = true)
+    (hcut : i ∈ σ.srvs → AnnCut σ i { V i with ann := some w }) : Sim cfg X σ (annV V i w) := by
   have hcur := NodeV.cur_none hann
   have hc' := annV_cur V i w
   apply Sim.frameG hS hX.cfg
@@ -562,6 +566,41 @@ theorem sim_logWrite {cfg : Config} {S X : State} {σ : PState} {V : SID → Nod
       exact h6
     · rw [annV_ne _ _ hji, hX.votes]; exact hS.voteRec j hj
   · exact hLI
+  · refine hS.com.keep hX.cfg hci hX.chain ?_ ?_ hcf
+      (hS.com.flight_keep (fun m hm => by rw [hX.msgs]; exact hm) (fun j => ?_) (fun j _ => ?_))
+    · intro l hl ho
+      rw [hX.leaders] at hl
+      rw [over_congr hX.currentTerm] at ho
+      exact hhas _ (hS.com.ledHas l hl ho)
+    · intro j hj
+      by_cases e : j = i
+      · subst e; rw [annV_self]; exact hcut hj
+      · rw [annV_ne _ _ e]; exact hS.com.annCut j hj
+    · by_cases e : j = i
+      · subst e; rw [annV_self]
+      · rw [annV_ne _ _ e]
+    · by_cases e : j = i
+      · subst e; rw [annV_cur, (hw _).1, hcur]; exact Nat.le_refl _
+      · rw [annV_ne _ _ e]; exact Nat.le_refl _
+
+/-- The cut of an append at the end of the stores' log. -/
+theorem annCut_store {σ : PState} {i : SID} {v : NodeV} {f : Nat} {es : RLog} (hf : f = v.dur.log.length + 1) :
+    AnnCut σ i { v with ann := some (.store f es) } := by
+  refine ⟨fun f' es' h => ?_, fun mn mx h => ?_, fun T h => ?_⟩
+  · have h' := Write.store.inj (Option.some.inj h)
+    rw [← h'.1]; exact hf
+  · cases Option.some.inj h
+  · cases Option.some.inj h
+
+/-- The cut of a follower's truncation (its precondition, at the stores' term). -/
+theorem annCut_del {σ : PState} {i : SID} {v : NodeV} {prev pt : Nat} {ents : RLog} {lci j mx : Nat}
+    (ht : σ.term i = v.dur.term) (htp : truncatePre σ i prev pt ents lci j) :
+    AnnCut σ i { v with ann := some (.del (prev + 1 + j) mx) } := by
+  refine ⟨fun f es' h => ?_, fun mn mx' h => ?_, fun T h => ?_⟩
+  · cases Option.some.inj h
+  · have h' := Write.del.inj (Option.some.inj h)
+    exact ⟨ht, prev, pt, ents, lci, j, h'.1.symm, htp⟩
+  · cases Option.some.inj h
 
 /-- **`LogInv` after node `i` announces a write `w`** (from nothing announced): its checker log is
 log-matching or its leader append, a reported leader announces only its append, its append is in
@@ -732,6 +771,10 @@ theorem sim_logStoreLeader : sim_logStoreLeader.law := by
         · exact Or.inr ⟨rfl, hlead⟩
         · exact Or.inl h
       · rw [hledLog]; exact termFn_with_sorted _ _ _ hS1.logs.ledSorted
+    · rfl
+    · rfl
+    · intro t ht; rw [hledLog]; exact termFn_has_with _ _ _ _ (Or.inr ht)
+    · intro _; exact annCut_store rfl
   exact ⟨_, _, hst, hSim.violated, hSim⟩
 
 /-! ## A follower's append and truncation -/
@@ -791,7 +834,9 @@ theorem fstore_not_leader {σ : PState} (hP : PInv σ) {i : SID} (hi : i ∈ σ.
 
 /-- **`sim_logStoreFollower.law` holds.** -/
 theorem sim_logStoreFollower : sim_logStoreFollower.law := by
-  intro cfg S σ V i src prev pt ents lci j hS hP hi hrdy hann hrole hterm hfl hmem hae hpm hmu hj hlenj
+  intro cfg S σ V i src prev pt ents lci j hS hP hi hrdy hann hrole hterm hfl hae hpm hmu hj hlenj
+  have hmem : aeFact src i (V i).dur.term prev pt ents lci ∈ S.msgs :=
+    hS.flight_msgs hi hfl (by rw [NodeV.cur_none hann]; exact Int.le_refl _)
   refine takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.store (prev + j + 1) (ents.drop j)))) hS hP ?_
   intro S1 hstar _
   obtain ⟨k0, hN0, hidx0, _, _⟩ := hS.node hi
@@ -956,6 +1001,11 @@ theorem sim_logStoreFollower : sim_logStoreFollower.law := by
         exact (fstore_not_leader hP hi (by rw [hterm]; exact hae) (by rw [hσlog]; exact hlenj) hj hl).elim
       · intro p hp; exact Or.inl hp
       · exact hS1.logs.ledSorted
+    · rfl
+    · show (setConfirmed S1.confirmed (k : Int) _).length = S1.confirmed.length
+      unfold setConfirmed; rw [setAt_nat]; exact List.length_set ..
+    · intro t ht; exact ht
+    · intro _; exact annCut_store (by rw [hlenj])
   exact ⟨_, _, hst, hSim.violated, hSim⟩
 
 theorem deleteSuffix_some (s : State) (k : Nat) (m : Fact) (frm : Int) (hp : 0 ≤ m.prevLogIndex)
@@ -1164,11 +1214,18 @@ theorem sim_logDelete_core {cfg : Config} {S : State} {σ : PState} {V : SID →
       · intro f es h; cases h
       · intro p hp; exact Or.inl hp
       · exact hS1.logs.ledSorted
+    · rfl
+    · show (setConfirmed S1.confirmed (k : Int) _).length = S1.confirmed.length
+      unfold setConfirmed; rw [setAt_nat]; exact List.length_set ..
+    · intro t ht; exact ht
+    · intro _; exact annCut_del hterm htp
   exact ⟨_, _, hst, hSim.violated, hSim⟩
 
 /-- **`sim_logDelete.law` holds.** -/
 theorem sim_logDelete : sim_logDelete.law := by
-  intro cfg S σ V i src prev pt ents lci j commit hS hP hi hrdy hann hterm hfl hmem hae hpm hmu hj hle hconf
+  intro cfg S σ V i src prev pt ents lci j commit hS hP hi hrdy hann hterm hfl hae hpm hmu hj hle hconf
+  have hmem : aeFact src i (V i).dur.term prev pt ents lci ∈ S.msgs :=
+    hS.flight_msgs hi hfl (by rw [NodeV.cur_none hann]; exact Int.le_refl _)
   cases commit with
   | none =>
     have hh : (atNode (nameOf i) (evLogDelete (prev + 1 + j) (V i).dur.log.length 1)).has =
@@ -1185,22 +1242,6 @@ theorem sim_logDelete : sim_logDelete.law := by
       hae hpm hmu hj hle hconf
 
 /-! ## The write made -/
-
-/-- A fact true of the protocol stays true as its history grows. -/
-theorem FactOk_grows {σ σ' : PState} (hG : Grows σ σ') {m : Fact} (h : FactOk σ m) : FactOk σ' m := by
-  have hG' := hG
-  obtain ⟨hsrv, -, hlead, -, -, hvote, hack, -⟩ := hG'
-  rcases h with ⟨src, dst, T, prev, pt, ents, lci, rfl, hl, hd, hae⟩ | ⟨c, T, li, lt, rfl, hc⟩ |
-    ⟨j, c, T, rfl, L, b, hv⟩ | ⟨j, ℓ, T, k, rfl, hl, ha⟩ | ⟨i, j, rfl, hj, T, hl⟩ | ⟨c, T, li, lt, rfl, hc⟩ |
-    ⟨j, c, T, rfl, hj, hc⟩
-  · exact Or.inl ⟨src, dst, T, prev, pt, ents, lci, rfl, hlead _ _ hl, hsrv ▸ hd,
-      AEok_grows σ σ' T prev pt ents lci hG hae⟩
-  · exact Or.inr (Or.inl ⟨c, T, li, lt, rfl, hsrv ▸ hc⟩)
-  · exact Or.inr (Or.inr (Or.inl ⟨j, c, T, rfl, L, b, hvote _ _ _ hv⟩))
-  · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨j, ℓ, T, k, rfl, hlead _ _ hl, hack _ _ _ ha⟩)))
-  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨i, j, rfl, hsrv ▸ hj, T, hlead _ _ hl⟩))))
-  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨c, T, li, lt, rfl, hsrv ▸ hc⟩)))))
-  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨j, c, T, rfl, hsrv ▸ hj, hsrv ▸ hc⟩)))))
 
 /-- **A leader's announced append, made**: its term's leader log is its new log (raft's
 `leaderAppend`; the step cannot have left the leader log as it was, `σ'`'s logs being log-matching). -/
@@ -1248,195 +1289,6 @@ theorem madeV_role (V : SID → NodeV) (i j : SID) : (madeV V i j).role = (V j).
   by_cases h : j = i
   · subst h; rw [madeV_self]
   · rw [madeV_ne _ h]
-
-/-- **`sim_made.law` holds.** -/
-theorem sim_made : sim_made.law := by
-  intro cfg S σ σ' V i w hS hP' hi hann hG hlog' hoth hterm' hvterm' hllog hvotes' hvt
-  have hG' := hG
-  obtain ⟨hsrv, -, hlead, hllg, -, hvote, -, hcom, hC, -, hdurg, -, -, -, -⟩ := hG'
-  have hi' : i ∈ σ'.srvs := hsrv ▸ hi
-  have hcurw : (V i).cur = w.apply (V i).dur := by unfold NodeV.cur Dur.after; rw [hann]
-  have hll_other : ∀ T ℓ, σ.leader T = some ℓ → ℓ ≠ i → σ'.llog T = σ.llog T := by
-    intro T ℓ hl hne
-    rcases hllog T with h | ⟨h1, _⟩
-    · exact h
-    · rw [hl] at h1; exact absurd (Option.some.inj h1) hne
-  have hLA : ∀ j, j ≠ i → LeadApp σ j (V j) → LeadApp σ' j (V j) := by
-    intro j hj ⟨es, ha, hes, hl, hd, hest⟩
-    exact ⟨es, ha, hes, hlead _ _ hl, by rw [hd, hll_other _ _ hl hj], hest⟩
-  have hLAi : LeadApp σ i (V i) → σ'.llog (V i).dur.term = (w.apply (V i).dur).log := by
-    intro hl
-    apply leadApp_made hP' hi' hl hann hlog'
-    rcases hllog (V i).dur.term with h | ⟨_, _, f, es, he, h⟩
-    · exact Or.inl h
-    · exact Or.inr ⟨f, es, he, h⟩
-  have hvsub : ∀ T, σ.llog T <+: σ'.llog T := fun T => (hllg T).1
-  refine {
-    cfg := by rw [hsrv]; exact hS.cfg
-    nodes := ?_
-    log := ?_
-    term := ?_
-    facts := fun m hm => FactOk_grows hG (hS.facts m hm)
-    leaders := ?_
-    votes := ?_
-    ledLog := ?_
-    chain := ?_
-    termLen := ?_
-    viol := hS.viol
-    leaderOk := ?_
-    srvLen := ?_
-    voteRec := ?_
-    tn := hS.tn
-    logs := ?_ }
-  · intro j hj
-    rw [hsrv] at hj
-    obtain ⟨k, hN⟩ := hS.nodes j hj
-    refine ⟨k, ?_⟩
-    by_cases hji : j = i
-    · subst hji
-      obtain ⟨a1, _, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩ := hN
-      rw [madeV_self]
-      exact ⟨a1, Or.inr rfl, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩
-    · rw [madeV_ne _ hji]; exact hN
-  · intro j hj
-    rw [hsrv] at hj
-    by_cases hji : j = i
-    · subst hji; rw [madeV_self, hlog', hcurw]
-    · rw [madeV_ne _ hji]
-      show (σ'.srv j).log = _
-      rw [hoth j hji]; exact hS.log j hj
-  · intro j hj
-    rw [hsrv] at hj
-    by_cases hji : j = i
-    · subst hji; rw [madeV_self, hcurw]; exact ⟨hterm', hvterm'⟩
-    · rw [madeV_ne _ hji]
-      show (σ'.srv j).term ≤ _ ∧ _
-      rw [hoth j hji]; exact hS.term j hj
-  · intro l hl
-    obtain ⟨ℓ, T, h1, h2⟩ := hS.leaders l hl
-    exact ⟨ℓ, T, h1, hlead _ _ h2⟩
-  · intro v hv
-    obtain ⟨j, c, T, h1, h2⟩ := hS.votes v hv
-    refine ⟨j, c, T, h1, ?_⟩
-    rcases h2 with ⟨L, b, h⟩ | ⟨ha, hc, hn⟩
-    · exact Or.inl ⟨L, b, hvote _ _ _ h⟩
-    · by_cases hji : j = i
-      · subst hji
-        rw [hann] at ha
-        cases ha
-        obtain ⟨L, b, h⟩ := hvt T rfl
-        rw [hc] at h
-        exact Or.inl ⟨L, b, h⟩
-      · rw [madeV_ne _ hji]
-        exact Or.inr ⟨ha, hc, hvotes' j T hji hn⟩
-  · intro p hp
-    obtain ⟨ℓ, T, h1, h2, h3⟩ := hS.ledLog p hp
-    refine ⟨ℓ, T, h1, hlead _ _ h2, ?_⟩
-    by_cases hli : ℓ = i
-    · subst hli
-      left
-      rcases h3 with h3 | ⟨f, es, ha, hla, ht, he⟩
-      · rcases hllog T with h | ⟨_, hT, f, es, hw, h⟩
-        · rw [h]; exact h3
-        · subst hT
-          rw [hw] at hann
-          have := hS.logs.ledAnn ℓ hi f es hann h2 p hp h1
-          rw [h, this]
-      · rw [← ht, hLAi hla, he, ← ht]
-        obtain ⟨es', ha', _, _, hd, _⟩ := hla
-        rw [ha] at ha'
-        simp only [Option.some.injEq, Write.store.injEq] at ha'
-        obtain ⟨rfl, rfl⟩ := ha'
-        rw [hann] at ha
-        simp only [Option.some.injEq] at ha
-        subst ha
-        simp only [Write.apply, Nat.add_sub_cancel, List.take_length, hd]
-    · rw [madeV_ne _ hli, hll_other _ _ h2 hli]
-      rcases h3 with h3 | ⟨f, es, ha, hla, ht, he⟩
-      · exact Or.inl h3
-      · exact Or.inr ⟨f, es, ha, hLA ℓ hli hla, ht, he⟩
-  · obtain ⟨L, h1, h2⟩ := hS.chain
-    exact ⟨L, h1, h2.trans hC⟩
-  · intro x hx
-    obtain ⟨h1, T0, k', p, h2, h3, h4⟩ := hS.termLen x hx
-    exact ⟨h1, T0, k', p, h2, h3, hcom _ _ _ h4⟩
-  · intro j hj hrole
-    rw [hsrv] at hj
-    rw [madeV_role] at hrole
-    obtain ⟨h1, h2, h3⟩ := hS.leaderOk j hj hrole
-    rw [madeV_cur]
-    refine ⟨h1, hlead _ _ h2, ?_⟩
-    by_cases hji : j = i
-    · subst hji
-      rw [madeV_self]
-      show (V j).cur.log = _
-      rw [hcurw]
-      rw [hcurw] at h2 h3
-      obtain ⟨hdel, hst⟩ := hS.logs.annLead j hj hrole w hann
-      cases w with
-      | store f es => exact (hLAi (hst f es rfl)).symm
-      | del mn mx => exact absurd rfl (hdel mn mx)
-      | term t =>
-        show (V j).dur.log = σ'.llog t
-        rcases hllog t with h | ⟨_, _, f, es, hw, _⟩
-        · rw [h]; exact h3
-        · cases hw
-      | vterm t =>
-        show (V j).dur.log = σ'.llog (V j).dur.term
-        rcases hllog (V j).dur.term with h | ⟨_, _, f, es, hw, _⟩
-        · rw [h]; exact h3
-        · cases hw
-      | vcand c =>
-        show (V j).dur.log = σ'.llog (V j).dur.term
-        rcases hllog (V j).dur.term with h | ⟨_, _, f, es, hw, _⟩
-        · rw [h]; exact h3
-        · cases hw
-    · rw [madeV_ne _ hji, hll_other _ _ h2 hji]; exact h3
-  · intro j hj k hk
-    rw [hsrv] at hj
-    obtain ⟨n, h1, h2, h3⟩ := hS.srvLen j hj k hk
-    exact ⟨n, h1, h2, Nat.le_trans h3 (hdurg j)⟩
-  · intro j hj
-    rw [hsrv] at hj
-    rw [madeV_cur]; exact hS.voteRec j hj
-  · exact {
-      lm := by
-        intro j hj
-        by_cases hji : j = i
-        · subst hji
-          left
-          rw [madeV_cur, hcurw, ← hlog']
-          exact (hP'.2.2.1.1 j hj).1
-        · rw [hsrv] at hj
-          rw [madeV_ne _ hji]
-          rcases hS.logs.lm j hj with h | h
-          · exact Or.inl (LMok_mono hvsub h)
-          · exact Or.inr (hLA j hji h)
-      annLead := by
-        intro j hj hrole w' hw'
-        rw [hsrv] at hj
-        by_cases hji : j = i
-        · subst hji; rw [madeV_self] at hw'; cases hw'
-        · rw [madeV_ne _ hji] at hrole hw' ⊢
-          obtain ⟨a, b⟩ := hS.logs.annLead j hj hrole w' hw'
-          exact ⟨a, fun f es e => hLA j hji (b f es e)⟩
-      ledAnn := by
-        intro ℓ hℓ f es hw' hl p hp hp1
-        rw [hsrv] at hℓ
-        by_cases hli : ℓ = i
-        · subst hli; rw [madeV_self] at hw'; cases hw'
-        · rw [madeV_ne _ hli] at hw' hl hp1 ⊢
-          obtain ⟨ℓ', T, e1, e2, _⟩ := hS.ledLog p hp
-          rw [hp1] at e1
-          have eT : (V ℓ).dur.term = T := by exact_mod_cast e1
-          rw [eT] at hl ⊢
-          rw [hlead _ _ e2] at hl
-          have := Option.some.inj hl
-          subst this
-          rw [hll_other _ _ e2 hli]
-          rw [← eT] at e2 ⊢
-          exact hS.logs.ledAnn ℓ' hℓ f es hw' e2 p hp hp1
-      ledSorted := hS.logs.ledSorted }
 
 /-! ## The boot -/
 
@@ -1631,6 +1483,7 @@ theorem sim_boot' (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (
     · exact hS1.srvLen
     · exact hS1.voteRec
     · exact hS1.logs.ledLog_sub (List.Sublist.refl _)
+    · exact hS1.com.congr rfl rfl rfl rfl rfl rfl rfl (fun _ => rfl) (fun _ => rfl) (fun _ h => h) (fun _ => rfl)
   exact ⟨_, _, hst, violated_keep hS1.violated rfl rfl rfl, hSim, hrd⟩
 
 /-- **`sim_boot.law` holds.** -/
@@ -1679,7 +1532,17 @@ theorem sim_init (cfg : Config) (srvs : List SID) (g : PEntry) (cv : List w8 →
     srvLen := ?_
     voteRec := by intro j _; exact ⟨show (0 : Nat) ≤ 1 by decide, fun h => absurd h (show ¬ ((0 : Nat) < 0) by decide)⟩
     tn := by intro n hn; cases hn
-    logs := ?_ }
+    logs := ?_
+    com := {
+      commitOk := by
+        intro j _ k hk
+        have hkl : k < cfg.server.length := getElem?_lt hk
+        refine ⟨0, ?_, Nat.zero_le _, Nat.zero_le _⟩
+        simp [init0, List.getElem?_replicate, hkl]
+      annCut := fun j _ => AnnCut.none rfl
+      ledHas := by intro l hl; cases hl
+      confLen := by simp [init0]
+      flightOk := by intro j _ m h; cases h } }
   · intro i hi
     have hm : nameOf i ∈ cfg.server := by rw [hcfg, mem_setOf]; exact List.mem_map_of_mem hi
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hm
