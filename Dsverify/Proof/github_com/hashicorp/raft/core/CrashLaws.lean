@@ -206,12 +206,12 @@ theorem imgStep_trunc (m : Img) (L : RLog) (n mx : Nat) (hl : m.log = L) :
   simp
 
 /-- (crash) **The image's stored values set** (`imgSet_upd`), the client's quarter from `imgFree`. -/
-theorem img_resync {E : CoPset} (hEN : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N) (s : SState) (m : Img)
+theorem img_resync {E : CoPset} (N : Namespace) (hEN : ↑N ⊆ E ∧ ↑gprotN ⊆ E \ ↑N) (s : SState) (m : Img)
     (u : Nat) (c : List w8) (hu : s.term ≤ u) :
-    Inv (GF := GF) γ ∗ imgFree γ rc.hk.img.N i ∗ srvOwn γ i s ∗ imgQ γ i m ⊢ |={E}=>
+    Inv (GF := GF) γ ∗ imgFree γ N i ∗ srvOwn γ i s ∗ imgQ γ i m ⊢ |={E}=>
       srvOwn γ i s ∗ imgQ γ i { m with ub := u, sc := c } := by
   iintro ⟨#HI, #HF, Ho, Hq⟩
-  imod (imgFree_open γ rc.hk.img.N i E hEN.1) $$ HF with ⟨%mc, Hqc, Hcl⟩
+  imod (imgFree_open γ N i E hEN.1) $$ HF with ⟨%mc, Hqc, Hcl⟩
   imod (gprot.imgSet_upd γ _ hEN.2 i s m mc u c hu) $$ [HI Ho Hq Hqc] with ⟨Ho, Hq, Hqc, -⟩
   · iframe #; iframe
   imod Hcl $$ %_ Hqc with -
@@ -2890,10 +2890,10 @@ def pendStoreOk (p : Pend) (s : SState) (X : SrvDur) (A' : LogAbs) (D' : StableA
 state's (`s = X.s`), and its step is fired with gprot's law on `deadCore`'s halves, the couplings
 re-established against the surviving image `A'`, `D'` (`pendStoreOk`). A term write's step is only
 recorded (`tp`), fired by `dead_vacant`. -/
-theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E) (hEN : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N)
+theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E) (N : Namespace) (hEN : ↑N ⊆ E ∧ ↑gprotN ⊆ E \ ↑N)
     (p : Pend) (s : SState) (X : SrvDur) (A' : LogAbs) (D' : StableAbs)
     (hst : pendStoreOk p s X A' D') :
-    Inv γ ∗ imgFree γ rc.hk.img.N i ∗ srvDead γ rc i X ∗ winRes γ rc i s p ⊢ |={E}=> ∃ X' : SrvDur, deadCore γ rc i X' ∗
+    Inv γ ∗ imgFree γ N i ∗ srvDead γ rc i X ∗ winRes γ rc i s p ⊢ |={E}=> ∃ X' : SrvDur, deadCore γ rc i X' ∗
       ⌜X'.A.m = A'.m ∧ X'.A.ci = A'.ci ∧ X'.D = D' ∧ X'.lat = X.lat⌝ := by
   unfold srvDead
   iintro ⟨#HI, #HF, ⟨Hc, Hsv, Hst, -⟩, HW⟩
@@ -2918,7 +2918,7 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E) (hEN : ↑rc.hk.img.N ⊆ 
   have hlL : X.dp = none → rc.fx = true → X.lo ≤ s.log.length + 1 := fun h _ => by
     have := hlod h; have := hf0.2.1; omega
   -- (#68 H2b, hook R9) the client's quarter, for the step
-  imod (imgFree_open γ rc.hk.img.N i E hEN.1) $$ HF with ⟨%mc, Hqc, Hicl⟩
+  imod (imgFree_open γ N i E hEN.1) $$ HF with ⟨%mc, Hqc, Hicl⟩
   cases p with
   | app es =>
     simp only [pendDp] at hdp
@@ -3124,7 +3124,7 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E) (hEN : ↑rc.hk.img.N ⊆ 
       · exact crash_matched_store s.log prev pt ents j hpm hmu hlen (by omega)
       · subst hj; rw [List.drop_length, List.append_nil]; exact ⟨hpm, hmu⟩
     obtain ⟨hpm', hmu'⟩ := hpmm
-    ihave Hol : |={E \ ↑rc.hk.img.N}=> (srvOwn γ i { s with log := s.log ++ ents.drop j } ∗
+    ihave Hol : |={E \ ↑N}=> (srvOwn γ i { s with log := s.log ++ ents.drop j } ∗
         logCouple γ i (s.log ++ ents.drop j)) ∗ (∃ m1 : Img, imgQ γ i m1) ∗ (∃ m2 : Img, imgQ γ i m2) $$ [Ho Hlc Hq Hqc]
     · rcases hcase with ⟨hjl, hlen⟩ | ⟨hj, hlen⟩
       · imod (gprot.followerStore_upd γ _ hEN.2 i s prev pt ents lci j ⟨hpm, hmu, hjl, hlen⟩ mi mc)
@@ -3382,11 +3382,11 @@ index; the staged index durable, `0` after a reopen): the pending term step fire
 (`setTerm_upd`/`electTerm_upd` from `tpRes`), the pending install record dropped (its `snapFollow`
 kept), and the commit index reset (`setCidx_upd … 0`, the atomic being volatile). A pending discard
 is kept (`dp`, for `NewRaft`'s fix 2), unless the term step changed the term (then dropped). -/
-theorem dead_vacant {E : CoPset} (hE : ↑gprotN ⊆ E) (hEN : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N)
+theorem dead_vacant {E : CoPset} (hE : ↑gprotN ⊆ E) (N : Namespace) (hEN : ↑N ⊆ E ∧ ↑gprotN ⊆ E \ ↑N)
     (rc' : RCtx GF) (X : SrvDur) (A' : LogAbs) (D' : StableAbs) (lat' : SnapLatest)
     (h : A'.m = X.A.m ∧ A'.ci = X.A.ci ∧ uint.nat A'.staged ≤ X.s.dur.1 ∧ D' = X.D ∧
       lat' = X.lat ∧ rc'.snapP = rc.snapP) (hfx : rc'.fx = rc.fx) :
-    Inv γ ∗ imgFree γ rc.hk.img.N i ∗ deadCore γ rc i X ∗ rc'.ownL A' ∗ rc'.ownS D' ∗ rc'.ownSS lat' ⊢ |={E}=>
+    Inv γ ∗ imgFree γ N i ∗ deadCore γ rc i X ∗ rc'.ownL A' ∗ rc'.ownS D' ∗ rc'.ownSS lat' ⊢ |={E}=>
       ∃ X' : SrvDur, srvVacant γ rc' i X' ∗
         ⌜X'.s.cidx = 0 ∧ X'.tp = none ∧ X'.A = A' ∧ X'.D = D' ∧ X'.lat = lat' ∧
           X'.s.log = X.s.log ∧ X'.s.dur = X.s.dur ∧ X'.dp = X.dp⌝ := by
@@ -3398,7 +3398,7 @@ theorem dead_vacant {E : CoPset} (hE : ↑gprotN ⊆ E) (hEN : ↑rc.hk.img.N �
   -- (#68 H2b, hook R9) the image's stored term set to the store's
   imod (gprot.srvOwn_durLb γ _ hE i X.s) $$ [HI Ho] with ⟨Ho, #Hdd⟩
   · iframe #; try iframe
-  imod (img_resync γ rc i hEN X.s m (curTermD X.D) m.sc (termDurOk_le _ _ _ htd)) $$ [HI HF Ho Hq] with ⟨Ho, Hq⟩
+  imod (img_resync γ i N hEN X.s m (curTermD X.D) m.sc (termDurOk_le _ _ _ htd)) $$ [HI HF Ho Hq] with ⟨Ho, Hq⟩
   · iframe #; iframe
   -- the pending term step
   ihave Hs1 : |={E}=> ∃ s1 : SState, srvOwn γ i s1 ∗ termCouple γ i s1.term ∗

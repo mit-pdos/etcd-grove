@@ -14,7 +14,7 @@ client that watches nothing keeps its quarters in an invariant of its own (`imgL
 -/
 module
 
-public import Dsverify.Proof.github_com.hashicorp.raft.iface.Stores
+public import Dsverify.Proof.github_com.hashicorp.raft.iface.StoresH
 public import Dsverify.Proof.github_com.hashicorp.raft.iface.Hooks
 
 @[expose] public section
@@ -187,6 +187,20 @@ theorem imgLaw_alloc_free (E : CoPset) (γ : GNames) (ownSS : SnapLatest → IPr
   isplitl
   · iapply imgLaw_inv γ ownSS i $$ Hinv
   · iapply imgFree_inv γ i $$ Hinv
+
+/-- (#68 H2b, hook R9) **A log store, for raft with the trivial hooks** (the kits). -/
+theorem isLogStore_triv [sem : go.Semantics] [package_sem : github_com.hashicorp.raft.Assumptions]
+    (x : GoInterfaceOk) (own : LogAbs → IProp GF) (Wl : LogOp → IProp GF) (i : SID) :
+    isLogStore x own Wl ⊢ isLogStoreH x own Wl (fun op => (RaftHooks.trivial (GF := GF)).img.ar i op.w)
+      (fun op => (RaftHooks.trivial (GF := GF)).img.cl i op.w) :=
+  isLogStore_H x own Wl _
+
+/-- (#68 H2b, hook R9) **A stable store, for raft with the trivial hooks** (the kits). -/
+theorem isStableStore_triv [sem : go.Semantics] [package_sem : github_com.hashicorp.raft.Assumptions]
+    (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws : StableOp → IProp GF) (i : SID) :
+    isStableStore x own Ws ⊢ isStableStoreH x own Ws (fun op => (RaftHooks.trivial (GF := GF)).img.ar i op.w)
+      (fun op => (RaftHooks.trivial (GF := GF)).img.cl i op.w) :=
+  isStableStore_H x own Ws _
 
 end law
 

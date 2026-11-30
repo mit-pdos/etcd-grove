@@ -94,7 +94,8 @@ def deadCoreH (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicorp.raft.
       (∀ x st id, X.pend = some (x, st, id) → (∃ ℓ, X.dp = some ⟨x, st, ℓ⟩) ∨ (prevMatch X.s.log x st ∧ x ≤ X.s.dur.1)) ∧ X.lo ≤ latIdxD X.lat + 1) ∧
       ((∀ d, X.dp = some d → X.c < d.x) ∧ ((X.tp = none ∨ X.dp = none) ∧
         (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st))))⌝ ∗
-    latestDurH γ i rc X.lat svs X.pend X.dp ∗ tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ ⌜recPre X⌝)
+    latestDurH γ i rc X.lat svs X.pend X.dp ∗ tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ ⌜recPre X⌝ ∗
+    ∃ m : Img, imgQ γ i m)
 
 /-- **The dead state's `RecOk` prefix clause** (`recPre`, kept by `deadCoreH`): the premise `hcont` of
 `rst_vacant`. -/
@@ -103,7 +104,7 @@ theorem deadCoreH_hcont (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashi
       ∃ e', X.A.m.lookup (latIdx X.lat) = some e'⌝ ∗ deadCoreH γ i rc X svs := by
   iintro Hc
   unfold deadCoreH
-  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, Hlat, Htp, Hdp, %Hr⟩
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, Hlat, Htp, Hdp, %Hr, Him⟩
   iframe
   isplitl []
   · ipureintro; exact Hr
@@ -136,7 +137,7 @@ theorem deadCore_toH (rc : RCtx GF) (X : SrvDur) (svs : List github_com.hashicor
     deadCore γ rc i X ∗ latSrvs X.lat svs ⊢ deadCoreH γ i rc X svs := by
   iintro ⟨Hc, #Hl⟩
   unfold deadCore deadCoreH latestDur latestDurH
-  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, ⟨Hok, Hbr⟩, Htp, Hdp⟩
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, ⟨Hok, Hbr⟩, Htp, Hdp, Him⟩
   ihave Hok := latestOk_toH γ rc X.lat svs $$ [Hok Hl]
   · iframe Hok Hl
   iframe
@@ -197,9 +198,9 @@ theorem deadCoreH_lat (rc : RCtx GF) (X : SrvDur) (lat' : SnapLatest)
   rcases lat with _ | ⟨m, b⟩ <;> rcases lat' with _ | ⟨m', b'⟩
   · iintro ⟨Hc, -⟩
     unfold deadCoreH deadCore latestDurH latestDur
-    icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, ⟨-, Hbr⟩, Htp, Hdp, -⟩
+    icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, ⟨-, Hbr⟩, Htp, Hdp, -, Him⟩
     dsimp only at Hp ⊢
-    iframe Ho Hdv Hlc Htc Hcc Htp Hdp Hbr
+    iframe Ho Hdv Hlc Htc Hcc Htp Hdp Hbr Him
     isplitl []
     · ipureintro; exact ⟨logOk_of_true Hp.1, Hp.2⟩
     unfold latestOk; itrivial
@@ -212,10 +213,10 @@ theorem deadCoreH_lat (rc : RCtx GF) (X : SrvDur) (lat' : SnapLatest)
     icases He with ⟨%hq, -⟩
     obtain ⟨rfl, hv, hid, hidx, hterm, hpeers, hci', hsize⟩ := hq
     unfold deadCoreH deadCore latestDurH latestDur
-    icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, ⟨Hok, Hbr⟩, Htp, Hdp, -⟩
+    icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, ⟨Hok, Hbr⟩, Htp, Hdp, -, Him⟩
     ihave Hok := Hok' $$ Hok
     dsimp only at Hp ⊢
-    iframe Ho Hdv Hlc Htc Hcc Htp Hdp Hok
+    iframe Ho Hdv Hlc Htc Hcc Htp Hdp Hok Him
     obtain ⟨hlo, hlc, hvm, htd, hci, ⟨⟨hdl, hpd, hll⟩, hcd, hq5a, hq5b⟩⟩ := Hp
     isplitl []
     · ipureintro

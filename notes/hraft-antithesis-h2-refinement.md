@@ -381,22 +381,45 @@ node has one report in flight; its previous write is made). By the binding's tex
     - *Raft's hooks.* Today: `RaftHooks` with `net`, `elect`, `commit`. With: `img` (`N`, `ar`, `cl`) and
       `NewRaft`'s premise `imgLaw` (to do). Why: raft must step the client's quarter. Risk: medium, as the next
       item says.
-  - **Left: the raft call sites** (not started; the branch's raft proofs do not build against the new `gprot`
-    signatures):
-    - `durBody`/`durCore`/`deadCore` gain raft's quarter, coupled `ub = stored CurrentTerm` and
-      `sc = stored LastVoteCand` (a trailing conjunct).
-    - The window laws (`core/CrashLaws`: `storeLogs_*_win`, `deleteRange_*_win`, `setUint64_*_win`,
-      `set_voteCand_win`) take `Ar`, call `imgLaw` and return `Cl`. So do `logWrite_au*`, `stableWrite_au` and
-      the compaction (as `wsnap`).
-    - `dead_fire` (crash) calls `imgLaw` too.
-    - Pass the quarter at `setTerm`/`electTerm`.
-    - `becomeLeader` calls `imgLaw` with `lead` in `runCandidate` (2 sites).
-    - `raftIfaces` takes `isLogStoreH`/`isStableStoreH` with `rc.hk.img`'s families.
-    - `NewRaft`/`isRaft` take `imgLaw`.
-    - Kits: `isLogStore_H` and `imgLaw_alloc` at their gprot allocation (`hraftnet/OrchDefs`) and `NewRaft`
-      sites.
-    - Estimate 1.5–2.2k lines. So far 1.9k (gprot 0.8k, iface 0.4k, client 0.7k). Total 3.4–4.1k, within the
-      approved 4.3k.
+  - **Built: the raft call sites (helper im2, 2026-11-30).** Everything below is proved; no axiom, premise or `sorry`.
+    - *Crash state.* `durBody`/`durCore`/`durCoreB` end in `imgDur γ i X.D`: raft's quarter, with `ub = curTermD D`
+      (stored `CurrentTerm`) and `sc = candD D` (stored `LastVoteCand`). `deadCore`, `deadCoreH`, `srvVacant` end
+      in an uncoupled `∃ m, imgQ γ i m`. `raft_arm(_at)` resyncs it: it takes `Inv` and the client's quarter, and
+      calls `imgSet_upd` to `(curTermD D, candD D)`. The client's quarter is returned.
+    - *`srvDurInv`* gains `imgLaw γ rc.hk rc.ownSS i` (third conjunct), so every window law finds it
+      (`srvDurInv_img`). `ImgHooks.N_disj` (a field, default `solve_ndisj`) keeps `N` apart from `raftN`,
+      `gprotN` and `storeN` (`img_masks`).
+    - *Store writes.* `logWrite_auH`, `logDelete_auH` and `stableWrite_auH` are the H forms. All seven window laws
+      take `Ar`, open the law at the write's `ImgEv.w`, peek (`gprot.imgQ_peek`, new) and step both quarters with
+      the gprot law, and return `Cl`. `setUint64_term_win` and `set_voteCand_win` now take `Inv`. The fstore window
+      takes `j < ents.length` (an empty `StoreLogs` is not an image step; its caller has it).
+    - *Writes under a snapshot.* The install's discard (`deleteRange_discard_win`, `bootDiscard_win`) and the
+      compaction (`logCell_compact`, image unchanged) use `ImgEv.wsnap` with `lat ≠ none`. For the compaction this
+      needs `1 ≤ x`: a new premise of `compactLogs`/`compactLogsWithTrailing` (both callers have it).
+    - *New event `ImgEv.snap lat`* (no store's evidence). The boot fires a discard pending from before a crash at
+      `FirstIndex`, a read (`bootRead_L_discard`). `ant_imgLaw` refutes it like `wsnap`.
+    - *Term steps.* `setTerm_R`/`electTerm_R` read `ub` from `imgDur` (`t ≤ ub` by `termDurOk`).
+      `becomeLeader_upd_R` (`runCandidate`) opens the law at `ImgEv.lead` (new premise `N ⊆ E`). The boot's
+      idempotent `CurrentTerm` rewrite (`bootRewrite_S`, now `kb = CurrentTerm`) is an image step at the same
+      value. `bootEnd` takes `imgLaw`.
+    - *Crash.* `dead_fire` and `dead_vacant` take `imgFree γ N i`, a new client accessor (any step, under any
+      namespace `N`; `iface/Img.lean`), and fire with both quarters. A no-op `fstore` fires nothing. Kits have it
+      from their invariant (`imgFree_inv`).
+    - *Contracts.* `raftIfaces`, `NewRaft.spec` and `wp_getLog_repl` take `isLogStoreH`/`isStableStoreH` at
+      `fun op => rc.hk.img.ar/cl i op.w`. `NewRaft.spec` takes `imgLaw γ rc.hk rc.ownSS i`.
+    - *Kits.* `srvBundle` holds raft's quarter and the kit's invariant `inv hraftimg (∃ m, imgQ)` (`imgInvs_alloc`
+      at `kit_draw`). rserver's `srvPkgP` keeps the invariant. The stores convert by `isLogStore_triv` and
+      `isStableStore_triv`. `imgLaw_inv` gives `NewRaft`'s premise, and `imgFree_inv` gives the arm and crash
+      laws' accessor.
+    - *Deleted (unused):* `handlers/Base`'s and `InstallBase`'s `setTerm_step`, and `runCandidate`'s `setTerm_cb`.
+  - **Contracts re-proved, for the packet (im2)** (Today / With / Why / Risk):
+    - *`NewRaft.spec`.* Today: the stores' `isLogStore`/`isStableStore`. With: the H contracts at raft's hooks, and
+      `imgLaw`. Why: raft steps the client's image at its writes. Risk: low (kits discharge it trivially).
+    - *`compactLogs(WithTrailing).spec`.* Today: `x < 2^62`. With: also `1 ≤ x`. Why: the compaction is an image
+      step under a snapshot, which needs `lat ≠ none`. Risk: low (both callers knew it).
+    - *`srvDurInv`, the window laws, `raft_arm`, `dead_fire`/`dead_vacant`, `bootRewrite_S`.* Each change is
+      described above. They are raft-internal, and every caller was re-proved. Risk: low.
+    - *`ImgHooks`.* With: `N_disj`. *`ImgEv`.* With: `snap`. Why: the masks, and the boot's discard. Risk: low.
   - **Noted for later** (sd's request): reported commits need raft's `durLb` (`c ≤ dur.1`) from
     `cidxProv`/`CommitIndex()`/`setupAppendEntries`. Not added: it touches R4's `cidxProv`, not the image.
 

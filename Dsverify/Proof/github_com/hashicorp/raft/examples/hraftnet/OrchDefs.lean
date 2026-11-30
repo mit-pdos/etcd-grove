@@ -163,6 +163,16 @@ theorem cfgValid_boot (ns n : Nat) (hn : N0Ok ns n) (hns : ns < 2 ^ 32) :
     obtain ⟨k, hk, rfl⟩ := hj
     exact sidOf_mem_sidsUpTo (k + 1) ns ⟨by omega, by omega⟩
 
+/-- (#68 H2b, hook R9) A server's share with its image's quarter and the kit's invariant. -/
+theorem srvBundle_of (γ : GNames) (i : SID) :
+    (imgQ (GF := GF) γ i (img0 γ.cv γ.g i) ∗ inv (nroot .@ "hraftimg") iprop(∃ m : Img, imgQ γ i m)) ∗
+      (isSrv γ i ∗ srvOwn γ i (initSrv γ.cv γ.g i) ∗ durView γ i (1 : Qp).half 0 ∗
+        termCouple γ i (initSrv γ.cv γ.g i).term ∗ logCouple γ i (initSrv γ.cv γ.g i).log ∗ cidxCouple γ i 0) ⊢
+      srvBundle γ i := by
+  unfold srvBundle
+  iintro ⟨⟨H7, H8⟩, H1, H2, H3, H4, H5, H6⟩
+  iframe
+
 /-- **The draw**: with the draw's token, the protocols before their receipts, two receipts and a
 credit, the orchestrator draws `n` for good and hands every server its package of the drawn
 protocol (the draw's invariant's drawn branch); it keeps the drawn protocol's servers. -/
@@ -183,8 +193,11 @@ theorem kit_draw [hRB : ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (n : Nat) (hn : 
   have hgk : (K.γs n).g.kind = kConfig := by rw [hg]; rfl
   have hcvv : cfgValid (K.γs n).srvs ((K.γs n).cv (K.γs n).g.data) := by
     rw [hs, hcv, hg]; exact cfgValid_boot K.D.ns n hn (by omega)
-  imod alloc_init (K.γs n) ⊤ hnd hne hg1 hgk hcvv $$ [Hap Hr] with ⟨#HI, Hsrvs⟩
+  imod alloc_init (K.γs n) ⊤ hnd hne hg1 hgk hcvv $$ [Hap Hr] with ⟨#HI, Hsrvs, Himgs⟩
   · iframe Hap Hr
+  imod imgInvs_alloc (K.γs n) ⊤ (K.γs n).srvs $$ Himgs with Himgs
+  ihave Hsrvs := BigSepL.bigSepL_sep_eqv.2 $$ [Hsrvs Himgs]
+  · iframe
   imod frInv_init (K.γs n) K.g K.fr $$ [HI Hops Hkp Hfr] with #Hfi0
   · iframe HI Hops Hkp Hfr
   ihave #Hfi : service.frInv (K.γs n) (K.fcs n) $$ [Hfi0]
@@ -193,7 +206,13 @@ theorem kit_draw [hRB : ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (n : Nat) (hn : 
   ihave #Hls : service.linStep (K.γs n) (K.fcs n) $$ [Hls0]
   · unfold HK.fcs; iexact Hls0
   ihave ⟨Hb, #Hsv⟩ := bundles_split K.D.ns (K.γs n) hs $$ [Hsrvs]
-  · unfold srvBundle; iexact Hsrvs
+  · iapply (BigSepL.bigSepL_mono (l := (K.γs n).srvs) (Φ := fun _ i => iprop((imgQ (K.γs n) i (img0 (K.γs n).cv (K.γs n).g i) ∗
+          inv (nroot .@ "hraftimg") iprop(∃ m : Img, imgQ (K.γs n) i m)) ∗ (isSrv (K.γs n) i ∗
+        srvOwn (K.γs n) i (initSrv (K.γs n).cv (K.γs n).g i) ∗ durView (K.γs n) i (1 : Qp).half 0 ∗
+        termCouple (K.γs n) i (initSrv (K.γs n).cv (K.γs n).g i).term ∗
+        logCouple (K.γs n) i (initSrv (K.γs n).cv (K.γs n).g i).log ∗ cidxCouple (K.γs n) i 0)))
+      (Ψ := fun _ i => srvBundle (K.γs n) i) (fun {_ i} _ => srvBundle_of (K.γs n) i))
+    iexact Hsrvs
   unfold drawInv
   iinv Hinv with ⟨%m, >Ha, Hcase⟩ Hclose
   imod lc_fupd_elim_later $$ Hlc Hcase with Hcase
