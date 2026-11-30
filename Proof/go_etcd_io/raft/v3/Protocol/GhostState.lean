@@ -3744,6 +3744,74 @@ def raftCrashTok (γ : RaftNames) (id : w64) (x : CrashNames) : IProp GF :=
   iprop(dghostVar x.tok (DFrac.own 1) () ∗ nodeCrashInv γ id x ∗ slotInv γ id ∗ raftCommitInv γ ∗
     rdCredInv γ ∗ ⌜id ≠ W64 0⌝)
 
+/-! ### The volatile divergence clause (2026-11-30, #66 tier 2, T2 stage 1b: F4)
+
+A node's volatile half knows, of every position of its log that the last cut's durable state `D0`
+does not hold (`DNew`), a **witness**: the log of a leader `L'` not below `D0`'s term that holds the
+entry, which either is of `L'`'s own term (or `L'` is `D0`'s term), or follows an acknowledgement the
+node entered at `L'` (F1/F3), or (until stage 2's F2/F3, `msgF3`) the message that carried it. The
+cut (`cutWitV_cut`, `Protocol/CutWitV.lean`) turns the witness of a batch's first new position into
+`cutWitM`, what the lag cut laws take (`/shared/tmp/i66/tier2-plan.md` 2.4; the packet's "T2"). -/
+
+/-- (2026-11-30, #66 tier 2, T2) **An acknowledgement of node `v` minted** (entered): its fragment in
+`v`'s acknowledgement map, `(t, i)` included even at `i = 0` (where `isAcked` is trivial). What a
+rejection carries (F1: a rejecting `MsgAppResp` at term `t` is sent once its batch, which mints the
+trivial acknowledgement `(t, 0)`, is entered) and what a leader that sends a truncating message of
+its term to `v` knows (F3). -/
+def ackFrag (γ : RaftNames) (v t i : w64) : IProp GF :=
+  iprop(∃ γa, ⌜γ.reAcks !! v = some γa⌝ ∗ (t, i) ↪[γa]□ ())
+
+instance ackFrag_persistent (γ : RaftNames) (v t i : w64) :
+    Persistent (ackFrag (GF := GF) γ v t i) := by
+  unfold ackFrag; infer_instance
+
+/-- (2026-11-30, #66 tier 2, T2) **A position `f` new to the durable state `D0`**: above its base,
+and not in its log with `f`'s term. -/
+def DNew (D0 : RaftState) (f : entryID) : Prop :=
+  uint.Z D0.base.index' < uint.Z f.index' ∧ plogTermAt D0.base D0.ents f.index' ≠ some f.term'
+
+/-- (2026-11-30, #66 tier 2, T2; interim until stage 2) **Message `m` to `id` carried position `f`
+at the term `L'`**: an append request with `f` among its entries, or a snapshot message of `f`. -/
+def MsgCarries (id L' : w64) (f : entryID) (m : Msg) : Prop :=
+  m.term = L' ∧ m.dst = id ∧
+  ((m.ty = .app ∧ ∃ e ∈ m.entries, entId e = f) ∨
+   (m.ty = .snap ∧ f = entryID.mk m.logterm m.index))
+
+/-- (2026-11-30, #66 tier 2, T2) **F3, the message fact** (stage 2 proves it of every message,
+`isMessage_msgF3`; until then a hypothesis of `cutWitV_cut`): an append request is all of its term,
+a snapshot message's snapshot is of its term, or the receiver has an acknowledgement of the term
+entered. `True` for every other message. -/
+def msgF3 (γ : RaftNames) (m : Msg) : IProp GF :=
+  match m.ty with
+  | .app => iprop(⌜∀ e ∈ m.entries, e.Term' = m.term⌝ ∨ ∃ i, ackFrag γ m.dst m.term i)
+  | .snap => iprop(⌜m.logterm = m.term⌝ ∨ ∃ i, ackFrag γ m.dst m.term i)
+  | _ => iprop(True)
+
+instance msgF3_persistent (γ : RaftNames) (m : Msg) : Persistent (msgF3 (GF := GF) γ m) := by
+  unfold msgF3; split <;> infer_instance
+
+/-- (2026-11-30, #66 tier 2, T2) **The witness of a position `f` new to `D0`** (`cutWitM`'s body for
+one position): a leader's full log `X` of a term `L'` not below `D0`'s holding `f`; `L'` is `D0`'s
+term or not above `f`'s term, or node `id` has an acknowledgement of `L'` entered, or (interim, until
+stage 2) a message of `L'` to `id` carried `f`; for the base (`b`), the leader's commit at `f`. -/
+def witE (γ : RaftNames) (id : w64) (D0 : RaftState) (f : entryID) (b : Bool) : IProp GF :=
+  iprop(∃ (L' : w64) (X : List EntryM), leadFull γ L' X ∗
+    ⌜uint.Z D0.term ≤ uint.Z L' ∧ plogTermAt base0 X f.index' = some f.term'⌝ ∗
+    (⌜L' = D0.term ∨ uint.Z L' ≤ uint.Z f.term'⌝ ∨ (∃ i, ackFrag γ id L' i) ∨
+      ∃ m, isMessage γ m ∗ ⌜MsgCarries id L' f m⌝) ∗
+    (⌜b = false⌝ ∨ commitIn γ X f.index' L'))
+
+/-- (2026-11-30, #66 tier 2, T2) **The volatile divergence clause** of a log `(b, l)` against the
+last cut's durable state `D0`: the base, if new to `D0`, has a witness with the leader's commit at
+it (A); every entry of the log new to `D0` has a witness (B). -/
+def cutWitV (γ : RaftNames) (id : w64) (D0 : RaftState) (b : entryID) (l : List EntryM) : IProp GF :=
+  iprop(□ ((⌜DNew D0 b⌝ -∗ witE γ id D0 b true) ∗
+    ∀ e, ⌜e ∈ l ∧ DNew D0 (entId e)⌝ -∗ witE γ id D0 (entId e) false))
+
+instance cutWitV_persistent (γ : RaftNames) (id : w64) (D0 : RaftState) (b : entryID)
+    (l : List EntryM) : Persistent (cutWitV (GF := GF) γ id D0 b l) := by
+  unfold cutWitV; infer_instance
+
 def ownLogGhost (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps) :
     IProp GF :=
   iprop(∃ γm, ∃ (terms : GMap w64 TermRec),

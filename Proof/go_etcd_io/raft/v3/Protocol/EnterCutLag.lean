@@ -762,18 +762,6 @@ section cutLagLaws
 variable [GooseExts]
 variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
 
-/-- (2026-11-30, #66 tier 2, T2) **An acknowledgement of node `v` minted** (entered): its fragment in
-`v`'s acknowledgement map, `(t, i)` included even at `i = 0` (where `isAcked` is trivial). What a
-rejection carries (F1: a rejecting `MsgAppResp` at term `t` is sent once its batch, which mints the
-trivial acknowledgement `(t, 0)`, is entered) and what a leader that sends a truncating message of
-its term to `v` knows (F3). -/
-def ackFrag (γ : RaftNames) (v t i : w64) : IProp GF :=
-  iprop(∃ γa, ⌜γ.reAcks !! v = some γa⌝ ∗ (t, i) ↪[γa]□ ())
-
-instance ackFrag_persistent (γ : RaftNames) (v t i : w64) :
-    Persistent (ackFrag (GF := GF) γ v t i) := by
-  unfold ackFrag; infer_instance
-
 /-- An entered acknowledgement's fragment is in the entered maps. -/
 theorem durShares_ackFrag (γ : RaftNames) (id t i : w64) (q : Qp) (E : DurMaps) :
     ⊢ durShares (GF := GF) γ id q E -∗ ackFrag γ id t i -∗
