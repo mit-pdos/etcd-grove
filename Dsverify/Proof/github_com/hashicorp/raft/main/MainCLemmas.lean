@@ -423,13 +423,16 @@ def voteP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (V : List SID) (
     (⌜uint.nat rp.Term' = T ∧ (rp.Granted' = false ∨ j = i)⌝ ∨
       ∃ li lt : Nat, respAnn hk j (.rv i T li lt) rp.Granted' (uint.nat rp.Term')))
 
-/-- A `*preVoteResult` on the pre-vote channel of a pre-election of term `T`: its response
-(owned), whose term is `T` or an existing one (#68 H2b, hook R2: then with its responder's
-annotation, `respAnn`, of candidate `i`'s pre-vote request, unless it is the candidate's own pre-vote
-or a failed call's: term `T`, not granted). -/
-def pvP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (p : Loc) : IProp GF :=
+/-- A `*preVoteResult` on the pre-vote channel of candidate `i`'s pre-election of term `T` (tokens `γp`):
+its response (owned), (#68 H2 R3) the voter's exclusive token of this pre-election and the voter one of
+the candidate's configuration's voters `V` (`preElectSelf` asks only those), whose term is `T` or an
+existing one (#68 H2b, hook R2: then with its responder's annotation, `respAnn`, of candidate `i`'s
+pre-vote request, unless it is the candidate's own pre-vote or a failed call's: term `T`, not
+granted). -/
+def pvP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (V : List SID) (γp : GName) (p : Loc) :
+    IProp GF :=
   iprop(∃ (rp : RequestPreVoteResponse) (j : SID),
-    p.[preVoteResult, go!"RequestPreVoteResponse"] ↦ rp ∗
+    p.[preVoteResult, go!"RequestPreVoteResponse"] ↦ rp ∗ (j ↪[γp] () : IProp GF) ∗ ⌜j ∈ V⌝ ∗
     (⌜uint.nat rp.Term' = T⌝ ∨ termOk γ (uint.nat rp.Term')) ∗
     (⌜uint.nat rp.Term' = T ∧ (rp.Granted' = false ∨ j = i)⌝ ∨
       respAnn hk j (.pv i T) rp.Granted' (uint.nat rp.Term')))
@@ -479,6 +482,50 @@ theorem voteTally_votes (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (�
   isplitl
   · iapply BigSepL.bigSepL_mono (fun _ => sep_elim_right) $$ HG
   ipureintro; exact hG
+
+/-- (#68 H2 R3) The granted pre-votes counted so far by candidate `i` in its pre-election of `T`: distinct
+voters (their tokens), each with its report (`pgAnn`: the candidate's own pre-vote, or the voter's
+response annotation). -/
+def pvTally (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (G : List SID) : IProp GF :=
+  iprop(([∗list] j ∈ G, (j ↪[γp] () : IProp GF) ∗ pgAnn hk i T j) ∗ ⌜G.Nodup⌝)
+
+theorem pvTally_nil (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) :
+    ⊢ pvTally (GF := GF) γ hk i T γp [] := by
+  unfold pvTally
+  isplitl
+  · iapply BigSepL.bigSepL_nil.2; iempintro
+  ipureintro; exact List.nodup_nil
+
+theorem pvTally_add (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (G : List SID) (j : SID) :
+    pvTally (GF := GF) γ hk i T γp G ∗ (j ↪[γp] () : IProp GF) ∗ pgAnn hk i T j ⊢
+      pvTally γ hk i T γp (j :: G) ∗ ⌜(j :: G).Nodup⌝ := by
+  unfold pvTally
+  iintro ⟨⟨HG, %hG⟩, Hj, #Ha⟩
+  ihave %hnot : ⌜j ∉ G⌝ $$ [HG Hj]
+  · iintro %hmem
+    obtain ⟨k, hk⟩ := List.getElem?_of_mem hmem
+    icases BigSepL.bigSepL_lookup_acc hk $$ HG with ⟨⟨Hk, -⟩, -⟩
+    ihave %hne := ghostMapElem_ne γp j j (DFrac.own 1) () () $$ Hj Hk
+    exact absurd rfl hne
+  isplitl
+  · isplitl
+    · iapply BigSepL.bigSepL_cons.2
+      iframe
+      iframe #
+    ipureintro; exact List.nodup_cons.2 ⟨hnot, hG⟩
+  ipureintro; exact List.nodup_cons.2 ⟨hnot, hG⟩
+
+/-- (#68 H2 R3) A pre-election tally that is a quorum of the voters of `L`'s configuration: the
+pre-election won, as reported. -/
+theorem pvTally_quorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (G : List SID)
+    (L : RLog) (hQ : (∀ j ∈ G, j ∈ cfgOfC γ.cv L) ∧ (cfgOfC γ.cv L).length < 2 * G.length) :
+    pvTally (GF := GF) γ hk i T γp G ⊢ pvQuorum γ hk i T := by
+  unfold pvTally pvQuorum
+  iintro ⟨HG, %hnd⟩
+  iexists L, G
+  isplitr
+  · ipureintro; exact ⟨hnd, hQ.1, hQ.2⟩
+  iapply BigSepL.bigSepL_mono (fun _ => sep_elim_right) $$ HG
 
 end election
 

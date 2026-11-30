@@ -1267,17 +1267,12 @@ def pvQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
 instance pvQuorum_persistent γ hk i T : Persistent (pvQuorum (GF := GF) γ hk i T) := by
   unfold pvQuorum; infer_instance
 
-/-- (#68 H2 R3) INTERIM placeholder of `electWhy`'s last disjunct (see there). -/
-def pvTallyPending : Prop := True
-
 /-- (#68 H2 R3) **Why the main goroutine starts an election of `T`** (the window of its term write, `.term .elect`;
 B's `MayStartElection`): pre-vote is disabled in its configuration (`rc.pvd`), or it is the candidate of a
 leadership transfer (the TimeoutNow token the client gave with the request, `rc.hk.net.tn i`), or it won a
-pre-election, as reported (`pvQuorum`). INTERIM: the last disjunct, `⌜pvTallyPending⌝`, stands for a pre-election
-won while `runCandidate` does not yet carry its tally (voter tokens on `pvP`, `pvTally`); it goes when the tally
-gives `pvQuorum`. -/
+pre-election, as reported (`pvQuorum`: `runCandidate`'s pre-vote tally, `pvTally`). -/
 def electWhy (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) : IProp GF :=
-  iprop(⌜rc.pvd = true⌝ ∨ rc.hk.net.tn i ∨ pvQuorum γ rc.hk i T ∨ ⌜pvTallyPending⌝)
+  iprop(⌜rc.pvd = true⌝ ∨ rc.hk.net.tn i ∨ pvQuorum γ rc.hk i T)
 
 instance electWhy_persistent γ rc i T : Persistent (electWhy (GF := GF) γ rc i T) := by
   unfold electWhy; infer_instance
