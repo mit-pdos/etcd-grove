@@ -232,7 +232,7 @@ theorem srvs_ne_nil (E : CoPset) (hE : ↑gprotN ⊆ E) :
   isplitl [Hh Hs Hr]
   · iframe; ipureintro; exact hg
   ipureintro
-  exact hg.2.2.2.2.2
+  exact hg.2.2.2.2.2.1
 
 /-- (stage 4, FOLLOW-12) A recorded candidacy is of a term `≥ 1` (`IVotes`; `electTerm_upd` records
 `s.term + 1`). -/
@@ -446,15 +446,77 @@ theorem srvOwn_vcand (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) 
 
 /-! ## Update laws, one per protocol step -/
 
+/-- (#68 H2b, helper fx) **A leader's own acknowledgement before its term step**: if `i` leads its current
+term, its log is the leader log (`ICurrent`), so it acknowledges the whole of it (`ack`, as `ackLeader`), and
+the state reached is `SelfAcked` (what `GX`'s `LeaderSelfAck` needs of a term step of `i`). -/
+theorem InvBody_selfAck (σ : PState) (i : SID) (s : SState) :
+    InvBody (GF := GF) γ σ ∗ srvOwn γ i s ⊢ |==> ∃ σ1 : PState, ⌜SelfAcked σ1 i⌝ ∗ InvBody γ σ1 ∗ srvOwn γ i s := by
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ho⟩
+  by_cases hl : σ.leader (σ.term i) = some i
+  · ihave ⟨Hh, Hi, Hcl, Ho, %hh⟩ := srvOwn_peek γ σ hg i s $$ [Hh Hs Ho]
+    · iframe
+    obtain ⟨hi, hs⟩ := hh
+    subst hs
+    ihave Hs := Hcl $$ Hi
+    have hi' : i ∈ σ.srvs := by rw [hg.2.1]; exact hi
+    have hLL : σ.log i = σ.llog (σ.term i) := leader_log σ i hg.1 hi' hl
+    have hag : agree (σ.log i) (σ.llog (σ.term i)) (σ.log i).length := by
+      rw [← hLL]; exact ⟨Nat.le_refl _, Nat.le_refl _, rfl⟩
+    obtain ⟨hP', hGr⟩ := ack_inv σ i (σ.log i).length hg.1 ⟨hi', by rw [hl]; simp, hag⟩
+    have oA : ∀ p, p ∉ [(i, σ.term i, (σ.log i).length)] →
+        acksF (ack σ i (σ.term i) (σ.log i).length) p = acksF σ p := by
+      intro p hp
+      apply acksF_of_iff
+      obtain ⟨a, b, d⟩ := p
+      simp only [ack]
+      constructor
+      · intro h
+        rcases h with h | h
+        · exact h
+        · exfalso; apply hp; rw [h.1, h.2.1, h.2.2]; simp
+      · exact Or.inl
+    imod HistG_grow γ σ _ hg.1 hGr (fun T k e h _ => ⟨T, h⟩) [] (fun _ _ => rfl) [] (fun _ _ => rfl)
+      [] (fun _ _ => rfl) [] (fun _ _ => rfl) [] (fun _ _ => rfl)
+      [(i, σ.term i, (σ.log i).length)] oA [] (fun _ _ => rfl) $$ Hh with Hh
+    imodintro
+    iexists ack σ i (σ.term i) (σ.log i).length
+    isplitr
+    · ipureintro
+      intro _
+      exact Or.inr ⟨rfl, rfl, congrArg List.length hLL.symm⟩
+    isplitl [Hh Hs Hr Hcc]
+    · isplitr
+      · ipureintro
+        exact GInv_step hg hP' hGr hg.2.2.2.2.1 (GX_frame hg hGr rfl rfl rfl (fun _ => rfl))
+      isplitl [Hh]; · iexact Hh
+      rw [show (ack σ i (σ.term i) (σ.log i).length).srv = σ.srv from rfl,
+        show (ack σ i (σ.term i) (σ.log i).length).maxT = σ.maxT from rfl,
+        show (ack σ i (σ.term i) (σ.log i).length).maxI = σ.maxI from rfl]
+      isplitl [Hs]; · iexact Hs
+      isplitl [Hr]; · iexact Hr
+      iapply CcfgG_congr γ σ (ack σ i (σ.term i) (σ.log i).length) rfl rfl rfl
+        (ImgPres_of (fun _ => ⟨rfl, rfl, rfl⟩) rfl rfl rfl) $$ Hcc
+    iexact Ho
+  · imodintro
+    iexists σ
+    isplitr
+    · ipureintro; intro h; exact absurd h hl
+    iframe
+    ipureintro; exact hg
+
 /-- **setTerm** at the `currentTerm` atomic store: adopt an existing term `t ≥ s.term`. -/
 theorem setTerm_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) (t : Nat)
     (ht : s.term ≤ t) (m : Img) (hub : t ≤ m.ub) :
     Inv (GF := GF) γ ∗ srvOwn γ i s ∗ termCouple γ i s.term ∗ termOk γ t ∗ imgQ γ i m ⊢ |={E}=>
       srvOwn γ i { s with term := t } ∗ termCouple γ i t ∗ termLb γ i t ∗ imgQ γ i m := by
   apply Inv_upd γ E hE
-  intro σ
-  unfold InvBody
-  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ho, Htc, #Hok, Hq⟩
+  intro σ0
+  iintro ⟨Hb, Ho, Htc, #Hok, Hq⟩
+  imod InvBody_selfAck γ σ0 i s $$ [Hb Ho] with ⟨%σ, %hsa, Hb, Ho⟩
+  · iframe
+  iunfold InvBody at Hb
+  icases Hb with ⟨%hg, Hh, Hs, Hr, Hcc⟩
   ihave ⟨Hh, Hs, %htm⟩ := H_termOk γ σ hg t $$ [Hh Hs Hok]
   · iframe; iexact Hok
   ihave ⟨Hh, Hi, Hcl, Ho, %hh⟩ := srvOwn_open γ σ hg i s $$ [Hh Hs Ho]
@@ -491,7 +553,7 @@ theorem setTerm_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) (
     [] (fun _ _ => rfl) $$ Hh with Hh
   imodintro
   isplitl [Hh Hs Hr Hcc]
-  · iapply InvInner_close γ (setTerm σ i t) (upd σ.srv i { σ.srv i with term := t }) (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1)
+  · iapply InvInner_close γ (setTerm σ i t) (upd σ.srv i { σ.srv i with term := t }) (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1 (GX_term hg hGr i hsa rfl rfl rfl (fun x hx => upd_ne_term σ i _ x hx)))
     iframe
   isplitl [Ho]; · iexact Ho
   isplitl [Htc]; · iexact Htc
@@ -511,9 +573,12 @@ theorem electTerm_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (c : SID) (s : SState)
       pubOwn γ c (s.term + 1) 0 ∗ ccfgOwn γ c (s.term + 1) 0 ∗ ccfgOwn γ c (s.term + 1) 0 ∗
       imgQ γ c m := by
   apply Inv_upd γ E hE
-  intro σ
-  unfold InvBody
-  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ho, Htc, Hr1, Hq⟩
+  intro σ0
+  iintro ⟨Hb, Ho, Htc, Hr1, Hq⟩
+  imod InvBody_selfAck γ σ0 c s $$ [Hb Ho] with ⟨%σ, %hsa, Hb, Ho⟩
+  · iframe
+  iunfold InvBody at Hb
+  icases Hb with ⟨%hg, Hh, Hs, Hr, Hcc⟩
   ihave ⟨Hh, Hi, Hcl, Ho, %hh⟩ := srvOwn_open γ σ hg c s $$ [Hh Hs Ho]
   · iframe
   obtain ⟨hi, hs⟩ := hh
@@ -616,7 +681,7 @@ theorem electTerm_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (c : SID) (s : SState)
   · unfold CcfgG; iframe
   imodintro
   isplitl [Hh Hs Hr Hcc]
-  · iapply InvInner_close γ (recordCand (newTerm σ c) c) (upd σ.srv c { σ.srv c with term := (σ.srv c).term + 1 }) (σ.maxT + σ.maxI + 1) rfl (hrc) (GInv_step hg hP2 hGr hg.2.2.2.2.1)
+  · iapply InvInner_close γ (recordCand (newTerm σ c) c) (upd σ.srv c { σ.srv c with term := (σ.srv c).term + 1 }) (σ.maxT + σ.maxI + 1) rfl (hrc) (GInv_step hg hP2 hGr hg.2.2.2.2.1 (GX_term hg hGr c hsa rfl rfl rfl (fun x hx => upd_ne_term σ c _ x hx)))
     iframe
   isplitl [Ho]; · iexact Ho
   isplitl [Htc]; · iexact Htc
@@ -701,7 +766,7 @@ theorem grantVote_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (j c : SID) (s : SStat
     iexact Him
   imodintro
   isplitl [Hh Hs Hr Hcc]
-  · iapply InvInner_close γ (grantVote σ j c) (upd σ.srv j { σ.srv j with vterm := (σ.srv j).term, vcand := c }) (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1)
+  · iapply InvInner_close γ (grantVote σ j c) (upd σ.srv j { σ.srv j with vterm := (σ.srv j).term, vcand := c }) (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1 (GX_frame hg hGr rfl rfl rfl (fun x => term_upd_keep σ j _ (by rfl) x)))
     iframe
   isplitl [Ho]; · iexact Ho
   iframe; isplitr; · iexact Hvote
@@ -897,7 +962,7 @@ theorem becomeLeader_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (c : SID) (s : SSta
   imodintro
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (becomeLeader σ c) σ.srv (σ.maxT + σ.maxI) hsrv (Nat.le_of_eq hmax)
-      (GInv_step hg hP' hGr (becomeLeader_kinds σ c hP hpre hg.2.2.2.2.1))
+      (GInv_step hg hP' hGr (becomeLeader_kinds σ c hP hpre hg.2.2.2.2.1) (GX_becomeLeader hg c hi'))
     iframe
   isplitl [Ho]; · iexact Ho
   isplitr; · iexact Hlead
@@ -996,7 +1061,7 @@ theorem leaderAppend_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SSta
   · iframe
   imodintro
   isplitl [Hh Hs Hr Hcc]
-  · iapply InvInner_close γ (leaderAppend σ i es) (upd σ.srv i { σ.srv i with log := (σ.srv i).log ++ es }) (σ.maxT + σ.maxI + es.length) rfl (hrc) (GInv_step hg hP' hGr (leaderAppend_kinds σ i es hP hpreA hg.2.2.2.2.1))
+  · iapply InvInner_close γ (leaderAppend σ i es) (upd σ.srv i { σ.srv i with log := (σ.srv i).log ++ es }) (σ.maxT + σ.maxI + es.length) rfl (hrc) (GInv_step hg hP' hGr (leaderAppend_kinds σ i es hP hpreA hg.2.2.2.2.1) (GX_leaderAppend hg i es hi' hl (fun e he => by rcases (hes e he).2 with h | h <;> rw [h] <;> decide)))
     iframe
   isplitl [Ho]; · iexact Ho
   isplitl [Hlc]; · iframe; iexact Hv
@@ -1082,7 +1147,7 @@ theorem truncate_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState)
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ { σ with srv := upd σ.srv i { σ.srv i with log := (σ.srv i).log.take (prev + j) } }
       (upd σ.srv i { σ.srv i with log := (σ.srv i).log.take (prev + j) })
-      (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1)
+      (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1 (GX_frame hg hGr rfl rfl rfl (fun x => term_upd_keep σ i _ (by rfl) x)))
     iframe
   isplitl [Ho]; · iexact Ho
   isplitl [Hlc]; · iframe; iexact Hv
@@ -1158,7 +1223,7 @@ theorem followerStore_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SSt
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (followerStore σ i (ents.drop j))
       (upd σ.srv i { σ.srv i with log := (σ.srv i).log ++ ents.drop j })
-      (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1)
+      (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1 (GX_frame hg hGr rfl rfl rfl (fun x => term_upd_keep σ i _ (by rfl) x)))
     iframe
   isplitl [Ho]; · iexact Ho
   iframe; isplitr; · iexact Hv
@@ -1203,7 +1268,7 @@ theorem ackFollower (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState)
     (prev + ents.length) (Or.inr ⟨rfl, rfl, rfl⟩) $$ Hh
   imodintro
   isplitl [Hh Hs Hr Hcc]
-  · iapply InvInner_close γ (ack σ i (σ.term i) (prev + ents.length)) σ.srv (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1)
+  · iapply InvInner_close γ (ack σ i (σ.term i) (prev + ents.length)) σ.srv (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1 (GX_frame hg hGr rfl rfl rfl (fun _ => rfl)))
     iframe
     iapply CcfgG_congr γ σ (ack σ i (σ.term i) (prev + ents.length)) rfl rfl rfl (ImgPres_of (fun _ => ⟨rfl, rfl, rfl⟩) rfl rfl rfl) $$ Hcc
   isplitl [Ho]; · iexact Ho
@@ -1249,7 +1314,7 @@ theorem ackLeader (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) :
     (σ.srv i).log.length (Or.inr ⟨rfl, rfl, rfl⟩) $$ Hh
   imodintro
   isplitl [Hh Hs Hr Hcc]
-  · iapply InvInner_close γ (ack σ i (σ.term i) (σ.log i).length) σ.srv (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1)
+  · iapply InvInner_close γ (ack σ i (σ.term i) (σ.log i).length) σ.srv (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1 (GX_frame hg hGr rfl rfl rfl (fun _ => rfl)))
     iframe
     iapply CcfgG_congr γ σ (ack σ i (σ.term i) (σ.log i).length) rfl rfl rfl (ImgPres_of (fun _ => ⟨rfl, rfl, rfl⟩) rfl rfl rfl) $$ Hcc
   isplitl [Ho]; · iexact Ho
@@ -1313,7 +1378,7 @@ theorem commit_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (T k n p : Nat) (ℓ : SI
   ihave ⟨Hh, #Hc⟩ := H_commit_get γ (commit σ T k) T k p (Or.inr ⟨rfl, rfl, hp.symm⟩) $$ Hh
   imodintro
   isplitl [Hh Hs Hr Hcc]
-  · iapply InvInner_close γ (commit σ T k) σ.srv (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1)
+  · iapply InvInner_close γ (commit σ T k) σ.srv (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1 (GX_frame hg hGr rfl rfl rfl (fun _ => rfl)))
     iframe
     iapply CcfgG_congr γ σ (commit σ T k) rfl rfl rfl (ImgPres_of (fun _ => ⟨rfl, rfl, rfl⟩) rfl rfl rfl) $$ Hcc
   isplitl [Hk]; · iexact Hk
@@ -1368,7 +1433,7 @@ theorem learnCommitFollower (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : S
   imodintro
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (learnCommit σ i (Min.min lci v) T') (upd σ.srv i { σ.srv i with dur := d }) (σ.maxT + σ.maxI) hsrv
-      (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1)
+      (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1 (GX_frame hg hGr rfl rfl rfl (fun x => term_upd_keep σ i _ (by rfl) x)))
     iframe
     iapply CcfgG_congr γ σ (learnCommit σ i (Min.min lci v) T') rfl rfl rfl (ImgPres_of (upd_keeps _ _ _ ⟨rfl, rfl, rfl⟩) rfl rfl rfl) $$ Hcc
   iexists d
@@ -1478,7 +1543,7 @@ theorem learnCommitLeader (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SSt
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (learnCommit (publish σ (σ.term i) k) i k (σ.term i))
       (upd σ.srv i { σ.srv i with dur := d }) (σ.maxT + σ.maxI) hsrv
-      (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1)
+      (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1 (GX_frame hg hGr rfl rfl rfl (fun x => term_upd_keep σ i _ (by rfl) x)))
     iframe
     iapply CcfgG_congr γ σ (learnCommit (publish σ (σ.term i) k) i k (σ.term i)) rfl rfl rfl (ImgPres_of (upd_keeps _ _ _ ⟨rfl, rfl, rfl⟩) rfl rfl rfl) $$ Hcc
   iexists d
@@ -1518,7 +1583,7 @@ theorem setCidx_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) (
   imodintro
   isplitl [Hh Hs Hr Hcg]
   · iapply InvInner_close γ (setCidx σ i c) (upd σ.srv i { σ.srv i with cidx := c }) (σ.maxT + σ.maxI) rfl
-      (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1)
+      (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1 (GX_frame hg hGr rfl rfl rfl (fun x => term_upd_keep σ i _ (by rfl) x)))
     iframe
     iapply CcfgG_congr γ σ (setCidx σ i c) rfl rfl rfl (ImgPres_of (upd_keeps _ _ _ ⟨rfl, rfl, rfl⟩) rfl rfl rfl) $$ Hcg
   isplitl [Ho]; · iexact Ho
@@ -1916,8 +1981,9 @@ def allocPre (γ : GNames) : IProp GF :=
 (so a deployment's start can allocate it before the genesis is used: the hraft kit allocates one per
 first-configuration size and runs `alloc_core` for the one its orchestrator draws). -/
 theorem alloc_names (E : CoPset) (srvs : List SID) (g : Entry) (cv : List w8 → List SID)
-    (hnd : srvs.Nodup) (hgk : g.kind = kConfig) :
-    ⊢ |={E}=> ∃ γ : GNames, ⌜γ.srvs = srvs ∧ γ.g = g ∧ γ.cv = cv⌝ ∗ opsAuth (GF := GF) γ ∅ ∗ allocPre γ := by
+    (hnd : srvs.Nodup) (hgk : g.kind = kConfig) (fx : Bool := false) :
+    ⊢ |={E}=> ∃ γ : GNames, ⌜γ.srvs = srvs ∧ γ.g = g ∧ γ.cv = cv ∧ γ.cfgFixed = fx⌝ ∗ opsAuth (GF := GF) γ ∅ ∗
+      allocPre γ := by
   have oLl : ∀ p, p ∉ [((1 : Nat), (1 : Nat))] → llogF (init srvs g cv) p = none := by
     intro ⟨T, k⟩ hp
     simp only [llogF, init]
@@ -1976,8 +2042,8 @@ theorem alloc_names (E : CoPset) (srvs : List SID) (g : Entry) (cv : List w8 →
   imodintro
   iexists (GNames.mk srvs cv g γL γLl γL0 γC γV γA γCm γCC γVs (fun i => (N i).1)
     (fun i => (N i).2.1) (fun i => (N i).2.2.1) (fun i => (N i).2.2.2.1) (fun i => (N i).2.2.2.2)
-    γops γP γPM γH γCF NI)
-  isplitr; · ipureintro; exact ⟨rfl, rfl, rfl⟩
+    γops γP γPM γH γCF NI fx)
+  isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
   have hinit : ∀ T k e, ent ((init srvs g cv).llog T) k = some e → e = g := by
     intro T k e he
     have he' : ent (if T = 1 then [g] else []) k = some e := he
@@ -1994,7 +2060,7 @@ theorem alloc_names (E : CoPset) (srvs : List SID) (g : Entry) (cv : List w8 →
     intro T k e he hk; rw [hinit T k e he, hgk] at hk; cases hk
   ihave HCF := CcfgM_init (GNames.mk srvs cv g γL γLl γL0 γC γV γA γCm γCC γVs (fun i => (N i).1)
     (fun i => (N i).2.1) (fun i => (N i).2.2.1) (fun i => (N i).2.2.2.1) (fun i => (N i).2.2.2.2)
-    γops γP γPM γH γCF NI) srvs g cv $$ HCF
+    γops γP γPM γH γCF NI fx) srvs g cv $$ HCF
   isplitl [Hops]; · unfold opsAuth; iexact Hops
   unfold allocPre
   isplitr [HN HCF HNI]
@@ -2028,7 +2094,8 @@ theorem alloc_names (E : CoPset) (srvs : List SID) (g : Entry) (cv : List w8 →
 /-- The second part of `alloc` (`alloc_core`, from `alloc_names`'s state and two receipts,
 `maxT = maxI = 1`): the invariant and every server's share. -/
 theorem alloc_init (E : CoPset) (hnd : γ.srvs.Nodup) (hne : ∀ j ∈ γ.srvs, j ≠ [])
-    (hg1 : γ.g.term = 1) (hgk : γ.g.kind = kConfig) (hcv : cfgValid γ.srvs (γ.cv γ.g.data)) :
+    (hg1 : γ.g.term = 1) (hgk : γ.g.kind = kConfig) (hcv : cfgValid γ.srvs (γ.cv γ.g.data))
+    (hfx : γ.cfgFixed = true → ∀ j ∈ γ.srvs, j ∈ γ.cv γ.g.data) :
     allocPre (GF := GF) γ ∗ receipt 2 ⊢ |={E}=> Inv γ ∗
       ([∗list] i ∈ γ.srvs, isSrv γ i ∗
         srvOwn γ i (initSrv γ.cv γ.g i) ∗ durView γ i (1 : Qp).half 0 ∗
@@ -2038,7 +2105,7 @@ theorem alloc_init (E : CoPset) (hnd : γ.srvs.Nodup) (hne : ∀ j ∈ γ.srvs, 
   iintro ⟨Hpre, Hr⟩
   unfold allocPre
   icases Hpre with ⟨Hh, HN, Hcc, HI⟩
-  iapply alloc_core γ E hnd hne hg1 hgk hcv $$ [Hh HN Hr Hcc HI]
+  iapply alloc_core γ E hnd hne hg1 hgk hcv hfx $$ [Hh HN Hr Hcc HI]
   iframe
 
 /-- The bootstrapped protocol (stage 4): the servers `srvs`; the bootstrap voters `cv g.data` (a
@@ -2046,8 +2113,9 @@ valid configuration over `srvs`) with log `[g]`, term 1; the other servers with 
 term 0 (`proto.initSrv`). Needs two receipts (`maxT = maxI = 1`). -/
 theorem alloc (E : CoPset) (srvs : List SID) (g : Entry) (cv : List w8 → List SID)
     (hnd : srvs.Nodup) (hg1 : g.term = 1) (hgk : g.kind = kConfig)
-    (hcv : cfgValid srvs (cv g.data)) (hne : ∀ j ∈ srvs, j ≠ []) :
-    receipt (GF := GF) 2 ⊢ |={E}=> ∃ γ : GNames, ⌜γ.srvs = srvs ∧ γ.g = g ∧ γ.cv = cv⌝ ∗ Inv γ ∗
+    (hcv : cfgValid srvs (cv g.data)) (hne : ∀ j ∈ srvs, j ≠ []) (fx : Bool := false)
+    (hfx : fx = true → ∀ j ∈ srvs, j ∈ cv g.data := by intro h; cases h) :
+    receipt (GF := GF) 2 ⊢ |={E}=> ∃ γ : GNames, ⌜γ.srvs = srvs ∧ γ.g = g ∧ γ.cv = cv ∧ γ.cfgFixed = fx⌝ ∗ Inv γ ∗
       opsAuth γ ∅ ∗
       ([∗list] i ∈ srvs, isSrv γ i ∗
         srvOwn γ i (initSrv cv g i) ∗ durView γ i (1 : Qp).half 0 ∗
@@ -2055,14 +2123,14 @@ theorem alloc (E : CoPset) (srvs : List SID) (g : Entry) (cv : List w8 → List 
         cidxCouple γ i 0) ∗
       ([∗list] i ∈ srvs, imgQ γ i (img0 cv g i) ∗ imgQ γ i (img0 cv g i)) := by
   iintro Hr
-  imod alloc_names E srvs g cv hnd hgk with ⟨%γ, %hγ, Hops, Hpre⟩
-  obtain ⟨hs, hg, hc⟩ := hγ
-  subst hs hg hc
-  imod alloc_init γ E hnd hne hg1 hgk hcv $$ [Hpre Hr] with ⟨Hinv, Hl, HQ⟩
+  imod alloc_names E srvs g cv hnd hgk fx with ⟨%γ, %hγ, Hops, Hpre⟩
+  obtain ⟨hs, hg, hc, hf⟩ := hγ
+  subst hs hg hc hf
+  imod alloc_init γ E hnd hne hg1 hgk hcv hfx $$ [Hpre Hr] with ⟨Hinv, Hl, HQ⟩
   · iframe
   imodintro
   iexists γ
-  isplitr; · ipureintro; exact ⟨rfl, rfl, rfl⟩
+  isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
   iframe
 
 end laws

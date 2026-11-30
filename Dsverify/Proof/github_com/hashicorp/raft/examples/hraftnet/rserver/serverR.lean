@@ -381,7 +381,7 @@ theorem serverR.wp_proof
   subst hv
   wp_auto
   have hn6 : n ≤ K.D.ns := by unfold N0Ok at hn; omega
-  obtain ⟨hsrvs, hg, hcv⟩ := hγ n hn
+  obtain ⟨hsrvs, hg, hcv, -⟩ := hγ n hn
   -- the transport, over the wrapped world
   wp_apply (wp_serverAddr (W64 (j : Int)))
   wp_apply (wp_peers dv K.D) as %pm Hpm

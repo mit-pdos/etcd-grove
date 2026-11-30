@@ -236,7 +236,7 @@ theorem server.wp_proof
   iunfold confOk at HP
   icases HP with ⟨%n, %Hn, #Hc⟩
   obtain ⟨rfl, hn⟩ := Hn
-  obtain ⟨hsrvs, hg, hcv⟩ := hγ n hn
+  obtain ⟨hsrvs, hg, hcv, -⟩ := hγ n hn
   -- the server's package of the drawn protocol
   iapply fupd_wp
   imod claim_pkg K n j ⟨hj1, hj2⟩ $$ [Hlc1 Hstok] with Hpkg

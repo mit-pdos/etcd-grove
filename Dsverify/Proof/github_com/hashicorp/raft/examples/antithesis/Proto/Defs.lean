@@ -75,12 +75,12 @@ theorem AStableT.aStable {i : SID} {v : NodeV} {A : PState → Prop} (h : AStabl
   fun σ σ' hA hg hk => h σ σ' hA hg hk.2.2.1 hk.2.2.2.1
 
 /-- **A report's acceptance** (node `i`, at view `v`, event `ev`): in every checker state `S` related by
-`Sim` (with the protocol at `σ`, `A σ`, and the views `V` with `V i = v`) in which its token premises
+`Sim` (with the protocol at `σ`, `PInv σ` and, helper fx, `RunInv σ`, `A σ`, and the views `V` with `V i = v`) in which its token premises
 `toks` hold, the checker takes `ev`, to a state related with `i`'s view `v'`, where the tokens `nt` hold.
 What a `sim_<kind>.law` gives for each event kind (`accOk_*` below). -/
 def AccOk (cfg : Config) (i : SID) (v : NodeV) (ev : Event) (v' : NodeV) (toks nt : List Tok)
     (A : PState → Prop) : Prop :=
-  ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim cfg S σ V → PInv σ → i ∈ σ.srvs → V i = v →
+  ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim cfg S σ V → PInv σ → RunInv σ → i ∈ σ.srvs → V i = v →
     (∀ t ∈ toks, TokOk S t) → A σ →
     ∃ S', Takes S ev S' ∧ Sim cfg S' σ (upd V i v') ∧ ∀ t ∈ nt, TokOk S' t
 
@@ -173,14 +173,14 @@ ticket `cin` is in it: what a receive's acceptance needs, `Proto/Laws.lean`'s `a
 def AccOkC (cfg : Config) (i : SID) (v : NodeV) (ev : Event) (v' : NodeV) (toks nt : List Tok)
     (A : PState → Prop) (cin : Option CpT) : Prop :=
   ∀ (S : State) (σ : PState) (V : SID → NodeV) (Cm : GMap CpT Unit), Sim cfg S σ V → PInv σ →
-    i ∈ σ.srvs → V i = v → (∀ t ∈ toks, TokOk S t) → A σ → CopyOk S Cm →
+    RunInv σ → i ∈ σ.srvs → V i = v → (∀ t ∈ toks, TokOk S t) → A σ → CopyOk S Cm →
     (∀ x, cin = some x → Cm.lookup x = some ()) →
     ∃ S', Takes S ev S' ∧ Sim cfg S' σ (upd V i v') ∧ ∀ t ∈ nt, TokOk S' t
 
 theorem AccOk.c {cfg : Config} {i : SID} {v : NodeV} {ev : Event} {v' : NodeV} {toks nt : List Tok}
     {A : PState → Prop} (h : AccOk cfg i v ev v' toks nt A) (cin : Option CpT) :
     AccOkC cfg i v ev v' toks nt A cin :=
-  fun S σ V _ hS hP hi hV ht hA _ _ => h S σ V hS hP hi hV ht hA
+  fun S σ V _ hS hP hR hi hV ht hA _ _ => h S σ V hS hP hR hi hV ht hA
 
 /-! ### Counting tickets -/
 
@@ -418,7 +418,7 @@ theorem accOk_roleOther (h : sim_roleOther.law) (cfg : Config) (i : SID) (v : No
     (hr : r = follower ∨ r = candidate) :
     AccOk cfg i v (atNode (nameOf i) (evRole r)) (roleV v r) [.ready (nameOf i)] []
       (fun _ => True) := by
-  intro S σ V hS hP hi hV htok _
+  intro S σ V hS hP hR hi hV htok _
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i r hS hP hi (htok _ List.mem_cons_self) hr
   subst hV
   exact ⟨S', hT, hS', by simp⟩
@@ -429,7 +429,7 @@ theorem accOk_stableSetAdopt (h : sim_stableSetAdopt.law) (cfg : Config) (i j : 
     (t : Nat) (hann : v.ann = none) (ht : v.dur.term < t) (hji : j ≠ i) (hrole : v.role = follower) :
     AccOk cfg i v (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t))
       { v with ann := some (.term t), xfer := false } [.ready (nameOf i), .term (nameOf j) t] [] (fun σ => j ∈ σ.srvs) := by
-  intro S σ V hS hP hi hV htok hj
+  intro S σ V hS hP hR hi hV htok hj
   subst hV
   obtain ⟨S', hT, hS'⟩ :=
     h cfg S σ V i j t hS hP hi (htok _ List.mem_cons_self) hann ht hji hj
@@ -444,7 +444,7 @@ theorem accOk_stableSetVoteCand (h : sim_stableSetVoteCand.law) (cfg : Config) (
     AccOk cfg i v (atNode (nameOf i) (evStableSetS go!"LastVoteCand" (nameOf c)))
       { v with ann := some (.vcand c) } [.ready (nameOf i), .fact (voteFactOf c v.dur.term li lt)] []
       (fun _ => True) := by
-  intro S σ V hS hP hi hV htok _
+  intro S σ V hS hP hR hi hV htok _
   subst hV
   obtain ⟨S', hT, hS'⟩ :=
     h cfg S σ V i c li lt hS hP hi (htok _ List.mem_cons_self) hann hvt
@@ -459,7 +459,7 @@ theorem accOk_stableSetVoteTerm (h : sim_stableSetVoteTerm.law) (cfg : Config) (
     AccOk cfg i v (atNode (nameOf i) (evStableSetU go!"LastVoteTerm" v.dur.term))
       { v with ann := some (.vterm v.dur.term) } [.ready (nameOf i), .fact (voteFactOf c v.dur.term li lt)]
       [.vote (nameOf i) v.dur.term (nameOf c)] (fun _ => True) := by
-  intro S σ V hS hP hi hV htok _
+  intro S σ V hS hP hR hi hV htok _
   subst hV
   obtain ⟨S', hT, hS'⟩ :=
     h cfg S σ V i c li lt hS hP hi (htok _ List.mem_cons_self) hann hvt hc hc0
@@ -488,7 +488,7 @@ theorem accOk_logStoreLeader (h : sim_logStoreLeader.law) (cfg : Config) (i : SI
     AccOk cfg i v (atNode (nameOf i) (evLogStore (v.dur.log.length + 1) es))
       { v with ann := some (.store (v.dur.log.length + 1) es) } [.ready (nameOf i)] []
       (fun σ => σ.leader v.dur.term = some i ∧ σ.term i = v.dur.term ∧ i ∈ σ.srvs) := by
-  intro S σ V hS hP hi hV htok hA
+  intro S σ V hS hP hR hi hV htok hA
   subst hV
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i es hS hP hi (htok _ List.mem_cons_self) hann hrole hA.1 hA.2.1 hes hterm
   exact ⟨S', hT, hS', by simp⟩
@@ -509,7 +509,7 @@ its election's report). -/
 theorem accOk_sendVote (h : sim_sendVote.law) (cfg : Config) (i j : SID) (v : NodeV) (T li lt : Nat) :
     AccOk cfg i v (atNode (nameOf i) (evSend go!"vote" (nameOf j) (rvReqOf T li lt))) v
       [.ready (nameOf i), .fact (voteFactOf i T li lt)] [] (fun _ => True) := by
-  intro S σ V hS hP hi hV htok _
+  intro S σ V hS hP hR hi hV htok _
   subst hV
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i j T li lt hS hP hi (htok _ List.mem_cons_self)
     (htok _ (List.mem_cons_of_mem _ (List.mem_singleton.mpr rfl)))
@@ -520,7 +520,7 @@ theorem accOk_sendPrevote (h : sim_sendPrevote.law) (cfg : Config) (i j : SID) (
     (T li lt : Nat) (hpv : cfg.preVote = true) :
     AccOk cfg i v (atNode (nameOf i) (evSend go!"prevote" (nameOf j) (rvReqOf T li lt))) v
       [.ready (nameOf i)] [] (fun _ => True) := by
-  intro S σ V hS hP hi hV htok _
+  intro S σ V hS hP hR hi hV htok _
   subst hV
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i j T li lt hS hP hi (htok _ List.mem_cons_self) hpv
   exact ⟨S', hT, by rw [upd_self]; exact hS', by simp⟩
@@ -531,7 +531,7 @@ theorem accOk_returnVote (h : sim_returnVote.law) (cfg : Config) (i j : SID) (v 
     (T li lt rt : Nat) :
     AccOk cfg i v (atNode (nameOf i) (evReturn go!"vote" (nameOf j) (rvReqOf T li lt) (rvRespOf rt true)))
       v [.fact (grantFactOf j i T)] [] (fun σ => j ∈ σ.srvs) := by
-  intro S σ V hS hP hi hV htok hj
+  intro S σ V hS hP hR hi hV htok hj
   subst hV
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i j T li lt rt hS hP hi hj (htok _ (List.mem_singleton.mpr rfl))
   exact ⟨S', hT, by rw [upd_self]; exact hS', by simp⟩
@@ -546,7 +546,7 @@ theorem accOk_recvAppend (h : sim_recvAppend.law) (cfg : Config) (i src : SID) (
       0 < count (S.done[posN S (nameOf i)]!) (aeFact src i T prev pt ents lci))) :
     AccOk cfg i v (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci)))
       { v with flight := some (aeFact src i T prev pt ents lci) } [] [] (fun _ => True) := by
-  intro S σ V hS hP hi hV _ _
+  intro S σ V hS hP hR hi hV _ _
   subst hV
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i src T prev pt ents lci hS hP hi (hcp S)
   exact ⟨S', hT, hS', by simp⟩
@@ -555,7 +555,7 @@ theorem accOk_recvAppend (h : sim_recvAppend.law) (cfg : Config) (i src : SID) (
 theorem accOk_fail (h : sim_noStep.law) (cfg : Config) (i : SID) (v : NodeV) (ev : Event)
     (he : ev.e = go!"rpc.fail") (hE : ev.has &&& fE ≠ 0) (hb : ev.bad = 0) (hK : ev.has &&& fKind ≠ 0) :
     AccOk cfg i v (atNode (nameOf i) ev) v [] [] (fun _ => True) := by
-  intro S σ V hS hP hi hV _ _
+  intro S σ V hS hP hR hi hV _ _
   subst hV
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i ev hS hP hi (Or.inl he) hE hb hK
   rw [if_neg (by rw [he]; decide)] at hS'
@@ -572,7 +572,7 @@ theorem accOk_roleLeader (h : sim_roleLeader.law) (cfg : Config) (i : SID) (v : 
       [.leader (nameOf i) v.dur.term]
       (fun σ => σ.leader v.dur.term = some i ∧ σ.llog v.dur.term = v.dur.log ∧
         (∀ j ∈ Q, j ∈ σ.srvs) ∧ σ.srvs.length < 2 * (Q.length + 1)) := by
-  intro S σ V hS hP hi hV htok hA
+  intro S σ V hS hP hR hi hV htok hA
   subst hV
   obtain ⟨hl, hll, hQs, hlen⟩ := hA
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i hS hP hi (htok _ List.mem_cons_self) hann hrole hl hll
@@ -605,7 +605,7 @@ theorem accOk_sendTimeoutNow (h : sim_sendTimeoutNow.law) (cfg : Config) (i j : 
     AccOk cfg i v (atNode (nameOf i) (evSend go!"timeoutnow" (nameOf j) {})) v
       [.ready (nameOf i), .leader (nameOf i) T]
       [.fact { type := go!"timeoutnow", src := nameOf i, dst := nameOf j }] (fun σ => j ∈ σ.srvs) := by
-  intro S σ V hS hP hi hV htok hj
+  intro S σ V hS hP hR hi hV htok hj
   subst hV
   obtain ⟨S', hT, hS', ht⟩ := h cfg S σ V i j T hS hP hi (htok _ List.mem_cons_self) hj hji
     (htok _ (List.mem_cons_of_mem _ (List.mem_singleton.mpr rfl)))
@@ -621,7 +621,7 @@ theorem accOk_returnAppend (h : sim_returnAppend.law) (cfg : Config) (i j : SID)
     (T prev pt : Nat) (ents : RLog) (lci rt : Nat) (hk : kind = go!"append" ∨ kind = go!"heartbeat") :
     AccOk cfg i v (atNode (nameOf i) (evReturn kind (nameOf j) (aeReqOf T prev pt ents lci) (aeRespOf rt true)))
       v [.fact (ackFactOf j i T (prev + ents.length)), .leader (nameOf i) T] [] (fun σ => j ∈ σ.srvs) := by
-  intro S σ V hS hP hi hV htok hj
+  intro S σ V hS hP hR hi hV htok hj
   subst hV
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i j kind T prev pt ents lci rt hS hP hi hj hk
     (htok _ List.mem_cons_self) (htok _ (List.mem_cons_of_mem _ List.mem_cons_self))
@@ -659,6 +659,9 @@ structure AntCtx (GF : BundledGFunctors) where
   fired : SID → Write → IProp GF
   /-- the mask the link's laws need (`gprot`'s and the link's own invariants), disjoint from `antN` -/
   linkMask : CoPset
+  /-- (helper fx) the run fixes the configuration (the orchestrator and the clients never change
+  membership): `gprot`'s invariant keeps `RunInv` (`gprot.GX`), so every synced copy has it. -/
+  fixed : γg.cfgFixed = true
 
 /-- The invariant's namespace: outside the stores' (`storeN`), raft's crash state's (`durN`) and `gprot`'s,
 so that raft's image law (`iface/Img.lean`, hook R9), which raft opens inside a store's atomic update with
@@ -765,7 +768,13 @@ def nodeAt (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) : IProp GF :=
 /-- The pure part of the invariant at `X`. -/
 def antPure (ac : AntCtx GF) (X : AntSt) : Prop :=
   Sim ac.cfg X.S X.σ X.V ∧ PInv X.σ ∧ X.σ.srvs = ac.ids ∧ ac.ids.Nodup ∧
-    X.nodes.length = ac.ids.length ∧ (∀ t u, X.Tm.lookup t = some u → TokOk X.S t) ∧ CopyOk X.S X.Cm
+    X.nodes.length = ac.ids.length ∧ (∀ t u, X.Tm.lookup t = some u → TokOk X.S t) ∧ CopyOk X.S X.Cm ∧
+    RunInv X.σ
+
+/-- (helper fx) A state of `gprot`'s invariant has `RunInv` (the run fixes the configuration). -/
+theorem runInv_of_ginv (ac : AntCtx GF) {σ : PState} (h : github_com.hashicorp.raft.gprot.GInv ac.γg σ) :
+    RunInv σ :=
+  ⟨h.2.2.2.2.2.2.1 ac.fixed, h.2.2.2.2.2.2.2⟩
 
 /-- The stores' contents of the views. -/
 def durs (V : SID → NodeV) : SID → Dur := fun j => (V j).dur
@@ -1237,7 +1246,7 @@ tickets it carries), the tokens are minted, the copy count kept (`cp_step.law`),
 `s`. -/
 theorem node_take (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (i : SID) (x : w64 × w64)
     (σ : PState) (S : State) (V : SID → NodeV) (Tm : GMap Tok Unit) (Cm : GMap CpT Unit) (s : w64)
-    (x0 : RegV) (hsim : Sim ac.cfg S σ V) (hP : PInv σ) (hi : i ∈ σ.srvs)
+    (x0 : RegV) (hsim : Sim ac.cfg S σ V) (hP : PInv σ) (hR : RunInv σ) (hi : i ∈ σ.srvs)
     (htm : ∀ t u, Tm.lookup t = some u → TokOk S t) (hcm : CopyOk S Cm) (hseq : inSeq x (W64 1) s) :
     nodeInv (GF := GF) ac i x (V i) σ ∗ regF ac.γ i (uint.nat s) x0 ∗ ghostMapAuth ac.γ.tok 1 Tm ∗
       tokAll ac.γ Tm ∗ ghostMapAuth ac.γ.cp 1 Cm ⊢
@@ -1266,7 +1275,7 @@ theorem node_take (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (i :
     ihave ⟨Hcp, Hcin, %hin⟩ := cpTkO_lookup ac.γ Cm c.1 $$ [Hcp Hcin]
     · iframe Hcp Hcin
     obtain ⟨S', hT, hsim', hnt⟩ :=
-      hacc S σ V Cm hsim hP hi rfl (fun t ht => htm t () (htoks t ht)) hA hcm hin
+      hacc S σ V Cm hsim hP hR hi rfl (fun t ht => htm t () (htoks t ht)) hA hcm hin
     imod cp_take ac.γ Cm ev' c hcpok hin $$ [Hcp Hcin] with ⟨%Cm', Hcp, Hout, %hcnt⟩
     · iframe Hcp Hcin
     imod ghostVar_update_halves v' _ _ _ $$ Hview Hview' with ⟨Hview, Hview'⟩
@@ -1308,7 +1317,7 @@ theorem take_step (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (X :
   iintro ⟨HX, #Hreg, Hc⟩
   ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
   ihave %he := ghostVar_agree _ _ _ _ _ $$ Hc Hcoll
-  obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm⟩ := hp
+  obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩ := hp
   simp only [Prod.mk.injEq] at he
   obtain ⟨hn, hS⟩ := he
   subst hn
@@ -1317,7 +1326,7 @@ theorem take_step (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (X :
   rw [hx] at hx'
   cases hx'
   have hi : i ∈ X.σ.srvs := by rw [hsrvs]; exact List.mem_of_getElem? hik
-  imod node_take ac hL hC i x X.σ X.S X.V X.Tm X.Cm s x0 hsim hP hi htm hcm hseq $$ [Hk Hreg Htok Hall Hcp]
+  imod node_take ac hL hC i x X.σ X.S X.V X.Tm X.Cm s x0 hsim hP hR hi htm hcm hseq $$ [Hk Hreg Htok Hall Hcp]
     with ⟨%S', %v', %Tm', %Cm', %hq, Hk, Htok, #Hall', Hcp, #Hlb⟩
   · iframe Hk Hreg Htok Hall Hcp
   obtain ⟨hT, hsim', htm', hvd, hcm'⟩ := hq
@@ -1343,7 +1352,7 @@ theorem take_step (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (X :
   isplitl [Hcoll Htok Hcp Hall' Hlk Hl]
   · iexists ⟨X.nodes.set k (W64 1, s), S', X.σ, upd X.V i v', Tm', Cm'⟩
     iapply antAt_intro ac ⟨X.nodes.set k (W64 1, s), S', X.σ, upd X.V i v', Tm', Cm'⟩
-      ⟨hsim', hP, hsrvs, hnd, by simp [hlen], htm', hcm'⟩
+      ⟨hsim', hP, hsrvs, hnd, by simp [hlen], htm', hcm', hR⟩
     iframe Hcoll Htok Hcp Hall' Hlk Hl
   · iexists c'
     rw [hst']
@@ -1485,7 +1494,7 @@ theorem register_step (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) (r : Nat)
     |==> ((∃ X', antAt ac X') ∗ (slotH ac.γ i (r + 1) true ∗ regF ac.γ i (r + 1) (ev, v', nt, c))) := by
   iintro ⟨HX, Hidle, #Hts, Hcin⟩
   ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
-  obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
+  obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩ := hp
   ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
   ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
   imod node_register ac i x (X.V i) X.σ r v ev v' toks nt A c hacc hst
@@ -1498,7 +1507,7 @@ theorem register_step (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) (r : Nat)
   imodintro
   iframe Hslot Hreg
   iexists X
-  iapply antAt_intro ac X ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩
+  iapply antAt_intro ac X ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩
   iframe Hcoll Htok Hcp Hall Hlk Hl
 
 /-- **Registering a report with its tickets** (`c`: the ticket deposited, kept or spent, and the one to
@@ -1683,7 +1692,7 @@ theorem made_step (ac : AntCtx GF) (hm : sim_madeH.law) (hL : LinkMade ac) (X : 
       |={E}=> ((∃ X', antAt ac X') ∗ idleTok ac i r (madeOf v)) := by
   iintro ⟨HX, Hidle, Hfd, #Hg⟩
   ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
-  obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
+  obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩ := hp
   have hi : i ∈ X.σ.srvs := by rw [hsrvs]; exact List.mem_of_getElem? hik
   ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
   ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
@@ -1732,7 +1741,7 @@ theorem made_step (ac : AntCtx GF) (hm : sim_madeH.law) (hL : LinkMade ac) (X : 
     isplitl [Hcoll Htok Hcp Hall Hlk Hl]
     · iexists ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm, X.Cm⟩
       iapply antAt_intro ac ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm, X.Cm⟩
-        ⟨by rw [← hmadeV]; exact hsim', hgi.1, hsrvs', hnd, hlen, htm⟩
+        ⟨by rw [← hmadeV]; exact hsim', hgi.1, hsrvs', hnd, hlen, htm, hcm, runInv_of_ginv ac hgi⟩
       iframe Hcoll Htok Hcp Hall Hlk Hl
     · iframe Hslot' Hview'
   · simp at hw
@@ -1757,7 +1766,7 @@ theorem sync_step (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (X : A
         antAt ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩ := by
   iintro ⟨HX, #Hg, #H1⟩
   ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
-  obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
+  obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩ := hp
   unfold antLk
   icases Hlk with ⟨#Hlb, Hl⟩
   imod hL E X.σ σ1 (durs X.V) hE $$ [Hg Hlb H1 Hl] with ⟨%σ', %hσ', #Hlb', Hl'⟩
@@ -1779,7 +1788,8 @@ theorem sync_step (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (X : A
   iexists σ'
   isplitr
   · ipureintro; exact ⟨hg, hg1, hkp⟩
-  iapply antAt_intro ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩ ⟨hsim', hgi.1, by rw [hg.1, hsrvs], hnd, hlen, htm⟩
+  iapply antAt_intro ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩
+    ⟨hsim', hgi.1, by rw [hg.1, hsrvs], hnd, hlen, htm, hcm, runInv_of_ginv ac hgi⟩
   unfold antLk
   iframe Hcoll Htok Hcp Hall Hlb' Hl' Hn
 
@@ -1821,7 +1831,7 @@ theorem ant_register_syncC (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync a
       · iframe HX Hgs
       obtain ⟨hg, hg1, hkp⟩ := hσ'
       ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩ $$ HX
-      obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
+      obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩ := hp
       ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl
         (Φ := nodeAt (GF := GF) ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩) hik $$ Hnodes
       ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩ k i $$ Hk
@@ -1839,7 +1849,7 @@ theorem ant_register_syncC (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync a
       imodintro
       iframe Hslot Hreg
       iexists ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩
-      iapply antAt_intro ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩ ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩
+      iapply antAt_intro ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩ ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩
       iframe Hcoll Htok Hcp Hall Hlk Hl) $$ [Hinv Hidle Hcin Hgs] with ⟨Hslot, #Hreg⟩
   · iframe Hinv Hidle Hts Hcin Hgs
   imodintro

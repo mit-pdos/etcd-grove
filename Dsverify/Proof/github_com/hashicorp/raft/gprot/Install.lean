@@ -261,7 +261,7 @@ theorem installDiscard_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SS
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (installDiscard σ i x T')
       (upd σ.srv i { σ.srv i with log := (σ.llog (σ.term i)).take x, dur := (x, T') })
-      (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1)
+      (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1 (GX_frame hg hGr rfl rfl rfl (fun x => term_upd_keep σ i _ (by rfl) x)))
     iframe
   iexists ((σ.llog (σ.term i)).take x), (x, T')
   isplitl [Ho]; · iexact Ho

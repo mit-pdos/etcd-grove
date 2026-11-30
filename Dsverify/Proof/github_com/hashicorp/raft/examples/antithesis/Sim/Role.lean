@@ -295,7 +295,7 @@ theorem sim_roleLeader : sim_roleLeader.law := by
     by_cases hlt : x.1 < ((V i).dur.term : Int)
     · obtain ⟨hlen, T0, k', p, hT0, hk', hcom⟩ := hS1.termLen x hx
       obtain ⟨L, hch, hpre⟩ := hS1.chain
-      obtain ⟨hcomm, hadm, hagC⟩ := hP.2.2.2.2.2.2.2.2.1.1 T0 k' p hcom
+      obtain ⟨hcomm, hadm, hagC⟩ := hcom
       have hT0 : T0 < (V i).dur.term := by omega
       have hnl := hP.2.2.2.2.2.2.2.1 T0 k' p hcomm hadm (V i).dur.term hT0 (by rw [hlead]; simp)
       have hnl' : k' ≤ σ.len0 (V i).dur.term ∧ agree (σ.llog (V i).dur.term) (σ.llog T0) k' := by

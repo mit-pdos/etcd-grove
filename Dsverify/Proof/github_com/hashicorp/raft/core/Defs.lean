@@ -665,12 +665,15 @@ def cfgChangeQ (err : GoInterface) : IProp GF :=
 `AddNonvoter`, `DemoteVoter` or `RemoveServer` (no `Promote`: no staging servers) of one of the
 servers `γ.srvs`, added with its own ID as its address; any `prevIndex`; (hub LH1) the ID non-empty and
 shorter than `2^63`, fewer than `2^32` servers (what `nextConfiguration` needs to keep a valid
-configuration when it adds the server). -/
+configuration when it adds the server); (#68 H2b, helper fx) the run does not fix the configuration
+(`GNames.cfgFixed = false`: the caller's permission to change membership, which the deployment that
+never does holds not). -/
 def cfgReqOk (γ : GNames) (rq : configurationChangeRequest) : Prop :=
   (rq.command' = W8 0 ∨ rq.command' = W8 1 ∨ rq.command' = W8 2 ∨ rq.command' = W8 3) ∧
   (rq.serverID' : List w8) ∈ γ.srvs ∧
   ((rq.command' = W8 0 ∨ rq.command' = W8 1) → rq.serverAddress' = rq.serverID') ∧
-  ((rq.serverID' : List w8) ≠ [] ∧ rq.serverID'.length < 2 ^ 63 ∧ γ.srvs.length < 2 ^ 32)
+  ((rq.serverID' : List w8) ≠ [] ∧ rq.serverID'.length < 2 ^ 63 ∧ γ.srvs.length < 2 ^ 32) ∧
+  γ.cfgFixed = false
 
 /-- (stage 4) **A configuration change future** as `requestConfigChange` sends it on
 `configurationChangeCh`: its request (in scope, `cfgReqOk`), its `logFuture`'s fields (the leader's
@@ -1274,7 +1277,7 @@ instance pend_countable : Pos.Countable Pend :=
 def pendPre (γ : GNames) (i : SID) (s : SState) : Pend → Prop
   | .app es => ∀ e ∈ es, e.term = s.term ∧ (e.kind = kCommand ∨ e.kind = kNoop ∨ e.kind = kBarrier)
   | .cfg e k _ => e.term = s.term ∧ e.kind = kConfig ∧ cfgValid γ.srvs (γ.cv e.data) ∧
-      adjV (cfgOfC γ.cv s.log) (γ.cv e.data) ∧ lastCfgIdx s.log ≤ k
+      adjV (cfgOfC γ.cv s.log) (γ.cv e.data) ∧ lastCfgIdx s.log ≤ k ∧ γ.cfgFixed = false
   | .trunc prev pt ents _ j _ => prevMatch s.log prev pt ∧ matchedUpTo s.log prev ents j ∧
       j < ents.length ∧ prev + 1 + j ≤ s.log.length ∧ termAt s.log (prev + 1 + j) ≠ termAt ents (j + 1)
   | .fstore prev pt ents lci j lc _ => prevMatch s.log prev pt ∧ matchedUpTo s.log prev ents j ∧

@@ -410,7 +410,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     unfold antBody
     icases HX with ⟨%X, HX⟩
     ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
-    obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
+    obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩ := hp
     unfold lkC
     icases Hl with ⟨⟨%M, Hq, %hM⟩, Harm⟩
     ihave ⟨Hqi, Hqcl⟩ := sids_acc ac.ids hnd i hi (fun j => imgQ (GF := GF) ac.γg j (M j)) $$ Hq
@@ -453,7 +453,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
       iapply (antAt_lk ac γa hlk _).2
       iframe Hcoll Htok Hcp Hall Hlb' Hn
       isplitr
-      · ipureintro; exact ⟨hsim', hgi.1, by rw [hg.1, hsrvs], hnd, hlen, htm⟩
+      · ipureintro; exact ⟨hsim', hgi.1, by rw [hg.1, hsrvs], hnd, hlen, htm, hcm, runInv_of_ginv ac hgi⟩
       unfold lkC
       iframe Harm
       iexists M'; iframe Hq
@@ -478,7 +478,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     unfold antBody
     icases HX with ⟨%X, HX⟩
     ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
-    obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
+    obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩ := hp
     unfold lkC
     icases Hl with ⟨⟨%M, Hq, %hM⟩, Harm⟩
     ihave ⟨Hqi, Hqcl⟩ := sids_acc ac.ids hnd i hi (fun j => imgQ (GF := GF) ac.γg j (M j)) $$ Hq
@@ -560,7 +560,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
       iframe Hcoll Htok Hcp Hall Hlb' Hn
       isplitr
       · ipureintro
-        exact ⟨by show Sim ac.cfg X.S σ' (upd X.V i (madeOf v)); rw [← hmadeV]; exact hsim', hgi.1, hsrvs', hnd, hlen, htm⟩
+        exact ⟨by show Sim ac.cfg X.S σ' (upd X.V i (madeOf v)); rw [← hmadeV]; exact hsim', hgi.1, hsrvs', hnd, hlen, htm, hcm, runInv_of_ginv ac hgi⟩
       unfold lkC
       iframe Harm
       iexists M'; iframe Hq
