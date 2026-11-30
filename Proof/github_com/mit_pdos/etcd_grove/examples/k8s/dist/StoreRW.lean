@@ -206,30 +206,57 @@ theorem rwD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γ
     (hone : ∀ σ, kvWf c σ → KvOne σ (kvOpStep op σ)) :
     etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
       rwCallD γ g0 γt x Φ ∗ □ (∀ σ, kvSeen c.γh σ -∗ ⌜A σ⌝) ⊢
-    □ (dghostVar γt (DFrac.own 1) () -∗
+    □ (dghostVar γt (DFrac.own 1) () ∗ ⧗ 1 -∗
       kvOpAu1RW γk op (fun σ => iprop(
         (if ok σ || hand σ then
           contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2
-        else dghostVar γt (DFrac.own 1) ()) ∗ rdFacts c σ ∗ ⌜A σ⌝))) := by
+        else dghostVar γt (DFrac.own 1) () ∗ ⧗ 1) ∗ rdFacts c σ ∗ ⌜A σ⌝))) := by
   unfold kInvD drvDInvN kInvDBody kvOpAu1RW
   iintro ⟨#Hpfx, #Hinv, #Hl0, #Hc, #HA⟩
-  iintro !> Htok
+  iintro !> ⟨Htok, Hr1⟩
   iapply (kvPfxP_au1HRW γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
-    (kvOpStep op) hloc hokS)
+    (kvOpStep op) hloc hokS (etcd_authlease.kvOpStep_rev_le_succ op))
   isplitl []
   · iexact Hpfx
   isplitl []
   · iexact Hinv
   isplitl []
   · iexact Hl0
-  iintro %σ %Hpre Ha HW
+  isplitl [Hr1]
+  · iexact Hr1
+  iintro %σ %Hpre Hsur Ha HW
+  obtain ⟨hl0, he, hpc, hroom, -⟩ := Hpre
+  have hpre4 : l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ :=
+    ⟨hl0, he, hpc, hroom⟩
   ihave Hcb := (rwD_cb γ c hc g0 γsh okS σ₀ l0 eD eU x hx hval hk γt Φ ok hand A (kvOpStep op) h hkeys
     (fun σ hw => kvNext_step op σ hop (hone σ hw))) $$ [Hc HA]
   · isplitl []
     · iexact Hc
     · imodintro
       iexact HA
-  iapply Hcb $$ %σ %Hpre Ha HW Htok
+  imod Hcb $$ %σ %hpre4 Ha HW Htok with ⟨Ha, HW, HQ, #Hrd, %HAσ⟩
+  by_cases hb : (ok σ || hand σ) = true
+  · -- the firing moved etcd (or linearized at the state read): the surplus receipt goes
+    isimp only [hb, ↓reduceIte] at HQ
+    simp only [hb, ↓reduceIte]
+    imodintro
+    iframe Ha HW HQ Hrd
+    ipureintro; exact HAσ
+  · -- a plain read: etcd's state does not move, the token and the receipt come back
+    have hb' : (ok σ || hand σ) = false := by simpa using hb
+    have hokσ : ok σ = false := by simp only [Bool.or_eq_false_iff] at hb'; exact hb'.1
+    iunfold rdFacts at Hrd
+    icases Hrd with ⟨%Hwf, #Hseen⟩
+    have hid : kvOpStep op σ = σ := ((h σ Hwf.1 Hwf.2 HAσ).2 hokσ).1
+    have h1 : σ.rev + 1 - (kvOpStep op σ).rev = 1 := by rw [hid]; omega
+    rw [h1]
+    isimp only [hb', Bool.false_eq_true, ↓reduceIte] at HQ
+    simp only [hb', Bool.false_eq_true, ↓reduceIte]
+    imodintro
+    iframe Ha HW HQ Hsur
+    unfold rdFacts
+    iframe Hseen
+    ipureintro; exact ⟨Hwf, HAσ⟩
 
 /-- **`pendD_rw`'s step, at any next state `f`** (K8-21; see `rwD_cb`). -/
 theorem pendD_cb (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
@@ -330,26 +357,53 @@ theorem pendD_rw (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (
     (hone : ∀ σ, kvWf c σ → KvOne σ (kvOpStep op σ)) :
     etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
       □ (∀ σ, kvSeen c.γh σ -∗ ⌜A σ⌝) ⊢
-    □ (pendTok γ n x -∗
+    □ (pendTok γ n x ∗ ⧗ 1 -∗
       kvOpAu1RW γk op (fun σ => iprop(
-        (if ok σ || hand σ then iprop(True) else pendTok γ n x) ∗ rdFacts c σ ∗ ⌜A σ⌝))) := by
+        (if ok σ || hand σ then iprop(True) else pendTok γ n x ∗ ⧗ 1) ∗ rdFacts c σ ∗ ⌜A σ⌝))) := by
   unfold kInvD drvDInvN kInvDBody kvOpAu1RW
   iintro ⟨#Hpfx, #Hinv, #Hl0, #HA⟩
-  iintro !> Htok
+  iintro !> ⟨Htok, Hr1⟩
   iapply (kvPfxP_au1HRW γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
-    (kvOpStep op) hloc hokS)
+    (kvOpStep op) hloc hokS (etcd_authlease.kvOpStep_rev_le_succ op))
   isplitl []
   · iexact Hpfx
   isplitl []
   · iexact Hinv
   isplitl []
   · iexact Hl0
-  iintro %σ %Hpre Ha HW
+  isplitl [Hr1]
+  · iexact Hr1
+  iintro %σ %Hpre Hsur Ha HW
+  obtain ⟨hl0, he, hpc, hroom, -⟩ := Hpre
+  have hpre4 : l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ :=
+    ⟨hl0, he, hpc, hroom⟩
   ihave Hcb := (pendD_cb γ c hc g0 γsh okS σ₀ l0 eD eU n x ok hand A (kvOpStep op) h hkeys
     (fun σ hw => kvNext_step op σ hop (hone σ hw))) $$ [HA]
   · imodintro
     iexact HA
-  iapply Hcb $$ %σ %Hpre Ha HW Htok
+  imod Hcb $$ %σ %hpre4 Ha HW Htok with ⟨Ha, HW, HQ, #Hrd, %HAσ⟩
+  by_cases hb : (ok σ || hand σ) = true
+  · -- the firing moved etcd (or linearized at the state read): the surplus receipt goes
+    isimp only [hb, ↓reduceIte] at HQ
+    simp only [hb, ↓reduceIte]
+    imodintro
+    iframe Ha HW HQ Hrd
+    ipureintro; exact HAσ
+  · -- a plain read: etcd's state does not move, the token and the receipt come back
+    have hb' : (ok σ || hand σ) = false := by simpa using hb
+    have hokσ : ok σ = false := by simp only [Bool.or_eq_false_iff] at hb'; exact hb'.1
+    iunfold rdFacts at Hrd
+    icases Hrd with ⟨%Hwf, #Hseen⟩
+    have hid : kvOpStep op σ = σ := ((h σ Hwf.1 Hwf.2 HAσ).2 hokσ).1
+    have h1 : σ.rev + 1 - (kvOpStep op σ).rev = 1 := by rw [hid]; omega
+    rw [h1]
+    isimp only [hb', Bool.false_eq_true, ↓reduceIte] at HQ
+    simp only [hb', Bool.false_eq_true, ↓reduceIte]
+    imodintro
+    iframe Ha HW HQ Hsur
+    unfold rdFacts
+    iframe Hseen
+    ipureintro; exact ⟨Hwf, HAσ⟩
 
 end defs
 

@@ -128,16 +128,18 @@ theorem kvPfxP_au1HRW (γk : KVNames) (p : GoString) (γ' : GName) (okp : mvcc.C
     (W : etcd_dist.PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
     (f : KVState → KVState) (hf : etcd_dist.PfxLocal p f)
     (hok : ∀ σ new, (f σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ c ∈ cs, okp c)
+    (h1 : ∀ σ, (f σ).rev ≤ σ.rev + 1)
     (Q : KVState → IProp GF) :
     etcd_dist.kvPfxHP γk p γ' okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ' (1 : Qp).half v ∗ W v) ∗
-      monoListLbOwn γh l0 ∗
-      (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+      monoListLbOwn γh l0 ∗ ⧗ 1 ∗
+      (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+          σ.rev - σ₀.rev + 1 < receiptBound GF⌝ -∗ ⧗ (σ.rev + 1 - (f σ).rev) -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (etcd_dist.pfxVH p σ) -∗ |={kvPfxCbRW}=>
           (monoListAuthOwn γh 1 (f σ).changes ∗ W (etcd_dist.pfxVH p (f σ)) ∗ Q σ)) ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ rwMask, ∅
       <{ etcdKV γk (f σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }> :=
-  etcd_dist.kvPfxP_au1HE rwMask rwMask_client γk p γ' okp γh σ₀ s hs W l0 f hf hok Q
+  etcd_dist.kvPfxP_au1HE rwMask rwMask_client γk p γ' okp γh σ₀ s hs W l0 f hf hok h1 Q
 
 /-- **`kvPfxP_readAuHG` at `rwMask`** (`etcd_dist.kvPfxP_readAuHE`). -/
 theorem kvPfxP_readAuHRW (γk : KVNames) (p : GoString) (γ' : GName) (okp : mvcc.Change → Prop) (γh : GName)

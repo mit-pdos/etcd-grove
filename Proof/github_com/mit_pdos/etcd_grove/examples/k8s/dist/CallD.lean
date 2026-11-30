@@ -137,7 +137,7 @@ theorem createD_k8sAu1D (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 :
     (γs γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
     (eD eU : GoInterface) (x : Input) (hx : InOk x) (hval : x.Val'.length ≤ 2 ^ 20) (hk : x.Kind' = W64 0)
     (Φ : val → IProp GF) :
-    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
+    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗ ⧗ 1 ∗
       linUD γ g0 (boxIn x) Φ ⊢
     k8sAu1D γk c okS (createStep x) (fun σ =>
       iprop(contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2)) := by
@@ -153,7 +153,7 @@ theorem createD_k8sAu1D (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 :
 theorem pendD_k8sAu1D (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γk : KVNames)
     (γs γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
     (eD eU : GoInterface) (n : Nat) (x : Input) (hk : x.Kind' = W64 0) :
-    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
+    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗ ⧗ 1 ∗
       pendTok γ n x ⊢
     k8sAu1D γk c okS (createStep x) (fun _ => iprop(True)) := by
   iintro H
@@ -345,7 +345,7 @@ theorem rwD_k8sAuRWD (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
     (hstep : ∀ ks, step ks = (kStep eD eU x ks).1) (γt : GName) (Φ : val → IProp GF) :
     □ (etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
       rwCallD γ g0 γt x Φ) ⊢
-    k8sAuRWD γk c okS step (dghostVar γt (DFrac.own 1) ()) (fun σ =>
+    k8sAuRWD γk c okS step iprop(dghostVar γt (DFrac.own 1) () ∗ ⧗ 1) (fun σ =>
       iprop(contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2)) := by
   iintro #H
   iunfold k8sAuRWD
@@ -372,8 +372,9 @@ theorem rwD_k8sAuRWD (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
     · iexact H2
     isplitl []
     · iexact H3
-    iapply (rwD_handCb γ c hc g0 γsh okS σ₀ l0 eD eU x hx hval hk step hstep γt Φ)
-    iexact H4
+    ihave #Hcb := (rwD_handCb γ c hc g0 γsh okS σ₀ l0 eD eU x hx hval hk step hstep γt Φ) $$ H4
+    iintro !> %σ %Hpre Ha HW ⟨Htok, -⟩ %Hid
+    iapply Hcb $$ %σ %Hpre Ha HW Htok %Hid
 
 /-- **A pending write's late firing is the family's** (`pendD_rw`). -/
 theorem pendD_k8sAuRWD (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γk : KVNames)
@@ -381,7 +382,7 @@ theorem pendD_k8sAuRWD (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : 
     (eD eU : GoInterface) (n : Nat) (x : Input) (step : KSt DObj → KSt DObj)
     (hstep : ∀ ks, step ks = (kStep eD eU x ks).1) :
     □ (etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0) ⊢
-    k8sAuRWD γk c okS step (pendTok γ n x) (fun _ => iprop(True)) := by
+    k8sAuRWD γk c okS step iprop(pendTok γ n x ∗ ⧗ 1) (fun _ => iprop(True)) := by
   iintro #H
   iunfold k8sAuRWD
   isplit
@@ -407,7 +408,9 @@ theorem pendD_k8sAuRWD (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : 
     · iexact H2
     isplitl []
     · iexact H3
-    iapply (pendD_handCb γ c hc g0 γsh okS σ₀ l0 eD eU n x step hstep)
+    iintro !> %σ %Hpre Ha HW ⟨Htok, -⟩ %Hid
+    ihave Hcb := (pendD_handCb γ c hc g0 γsh okS σ₀ l0 eD eU n x step hstep)
+    iapply Hcb $$ %σ %Hpre Ha HW Htok %Hid
 
 /-- **`k8sAuRWD` meets the store's laws** (K8-21, `RWLaws`), for a key under `/registry/` and a share admitting
 every change (`hokS`, as `k8sAu1D_optPut`): the read law is its second clause; the store's conditional

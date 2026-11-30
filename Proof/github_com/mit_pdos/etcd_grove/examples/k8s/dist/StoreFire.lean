@@ -192,16 +192,18 @@ theorem kvPfxP_au1HG (γk : KVNames) (p : GoString) (γ' : GName) (okp : mvcc.Ch
     (W : etcd_dist.PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
     (f : KVState → KVState) (hf : etcd_dist.PfxLocal p f)
     (hok : ∀ σ new, (f σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ c ∈ cs, okp c)
+    (h1 : ∀ σ, (f σ).rev ≤ σ.rev + 1)
     (Q : KVState → IProp GF) :
     etcd_dist.kvPfxHP γk p γ' okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ' (1 : Qp).half v ∗ W v) ∗
-      monoListLbOwn γh l0 ∗
-      (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+      monoListLbOwn γh l0 ∗ ⧗ 1 ∗
+      (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+          σ.rev - σ₀.rev + 1 < receiptBound GF⌝ -∗ ⧗ (σ.rev + 1 - (f σ).rev) -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (etcd_dist.pfxVH p σ) -∗ |={etcd_dist.kvPfxCbE}=>
           (monoListAuthOwn γh 1 (f σ).changes ∗ W (etcd_dist.pfxVH p (f σ)) ∗ Q σ)) ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
       <{ etcdKV γk (f σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }> :=
-  etcd_dist.kvPfxP_au1H γk p γ' okp γh σ₀ s hs W l0 f hf hok Q
+  etcd_dist.kvPfxP_au1H γk p γ' okp γh σ₀ s hs W l0 f hf hok h1 Q
 
 instance kInvDV_timeless (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γsh : GName) (σ₀ : KVState)
     (v : etcd_dist.PfxV) : Timeless (kInvDV (GF := GF) γ c g0 γsh σ₀ v) := by
@@ -224,24 +226,26 @@ theorem createD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
     (hkeys : ∀ σ, kvWf c σ → KeysIn c.pfx σ (kvOpStep op σ))
     (hone : ∀ σ, kvWf c σ → KvOne σ (kvOpStep op σ))
     (Φ : val → IProp GF) :
-    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
+    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗ ⧗ 1 ∗
       linUD γ g0 (boxIn x) Φ ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
       <{ etcdKV γk (kvOpStep op σ) ∗ ⌜kvRoom σ⌝,
         COMM iprop((contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2) ∗
           ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ) }> := by
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0, HU⟩
+  iintro ⟨#Hpfx, #Hinv, #Hl0, Hr1, HU⟩
   iapply (kvPfxP_au1HG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
-    (kvOpStep op) hloc hokS)
+    (kvOpStep op) hloc hokS (etcd_authlease.kvOpStep_rev_le_succ op))
   isplitl []
   · iexact Hpfx
   isplitl []
   · iexact Hinv
   isplitl []
   · iexact Hl0
-  iintro %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom⟩ := Hpre
+  isplitl [Hr1]
+  · iexact Hr1
+  iintro %σ %Hpre - Ha HW
+  obtain ⟨-, he, -, hroom, -⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -341,23 +345,25 @@ theorem pendD_au1 (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) 
     (hstep : StepOk c op (fun s => (s.create (E := Empty) (mkeyL x.Key') (mkObj x) 0).1))
     (hkeys : ∀ σ, kvWf c σ → KeysIn c.pfx σ (kvOpStep op σ))
     (hone : ∀ σ, kvWf c σ → KvOne σ (kvOpStep op σ)) :
-    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
+    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗ ⧗ 1 ∗
       pendTok γ n x ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
       <{ etcdKV γk (kvOpStep op σ) ∗ ⌜kvRoom σ⌝,
         COMM iprop(True ∗ ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ) }> := by
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0, Htok⟩
+  iintro ⟨#Hpfx, #Hinv, #Hl0, Hr1, Htok⟩
   iapply (kvPfxP_au1HG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
-    (kvOpStep op) hloc hokS)
+    (kvOpStep op) hloc hokS (etcd_authlease.kvOpStep_rev_le_succ op))
   isplitl []
   · iexact Hpfx
   isplitl []
   · iexact Hinv
   isplitl []
   · iexact Hl0
-  iintro %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom⟩ := Hpre
+  isplitl [Hr1]
+  · iexact Hr1
+  iintro %σ %Hpre - Ha HW
+  obtain ⟨-, he, -, hroom, -⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
