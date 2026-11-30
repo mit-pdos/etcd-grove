@@ -1480,3 +1480,43 @@ Then the far op takes `o := SOut.ofOut y b`, `ovAt`'s triple from `compacted.spe
    (posts of `Serve.spec`, `call.specG`/`call.spec`/`callD.spec`, `runWatchD.spec`; `compacted.spec` new; no premise),
    or another way to fix `b` at the op's return (e.g. a Go change making the op return `StoreOut`: a fork change).
 3. After the decision: sub-tasks 1, 4, 2, 3 above in that order, then `compacted.spec`, `Serve.spec`, `srvAnsOk_of_serve`.
+
+## K10-35 (2026-11-30): the decided view form started; sub-task 1's lemmas done; posts not yet changed (context)
+
+Decided by etcd-grove-03 (2026-11-30): K10-34's view form (ledger, "2026-11-30: `compacted.spec` returns the flag
+`Serve.spec`'s post fixes"). **Commit `627ef2c844`** (`etcd3/Calls.lean`, defs; new declarations only):
+- `clientErr_plain`, `kClientErr_plain`, `unkErr_plain` (`c.S = driverSpec`): the client's / driver's unknown-outcome
+  errors have the `.plain` view (so, by `apiErrAt_plain_agree`, no `.status` view: `IsResourceExpired` answers false).
+- `expiredV w` (`IsResourceExpired.spec`'s answer on a view), `errCompOk err b := ⌜err = nil ∧ b = false⌝ ∨ ∃ w,
+  apiErrAt err w ∗ ⌜b = expiredV w⌝` (persistent; `rawCompOk`'s error half), `errCompOk_plain`.
+
+Findings (for the next agent):
+- **`respIs_call` never gives `otherL`**: `outOf` maps only `.err .rvSetOnCreate` to `otherL`, which `NoOddErr` excludes.
+  So the unary arms' `otherL` comes only from `unkErr` (`.plain` by `unkErr_plain`); `respIs`'s errors are in the
+  `rawOk` disjunct (sub-task 2: views of `RawRel`'s error kinds).
+- **The list arm's `compRead` at `R0 = 0` cannot be closed in `callG`**: `call.specG`'s `QL` hypothesis gives `kvWf …`,
+  not `σ.rev < 2^63` (`kvRoom` is in `dist/CallD.lean`'s `QL`). Plan (no premise): `call.specG`'s post carries, in the
+  list error arm, `b = true → past ∨ pinned` OR `∃ R σ, □ QL R σ ∗ ⌜2^63 ≤ σ.rev⌝` (from `compRead (W64 0)`:
+  `rangeRev (W64 σ.rev) 0 = W64 σ.rev` and `sint.Z (W64 σ.rev) < crev ≤ σ.rev`), and `callD` closes it with its
+  `kvRoom`. (Alternative: an internal premise `∀ R σ, QL R σ ⊢ ⌜σ.rev < 2^63⌝` on `call.specG`, discharged by
+  `callD` and `call`; only if `call.lean`'s `QL` gives it.) `R0 ≠ 0`: `R0 = n`; Exact → `pastReadL x n`
+  (`pastReadPubL`'s list arm, `n` the parsed `MinRV`, `n ≠ 0`); legacy → `0 < Limit` → `pinnedReadL`. `0 < Limit` arm →
+  `pinnedReadL`. `kClientErr` → `kClientErr_plain` → `b = false`. The 410 view of `listErr` gives `b = true`.
+- `compacted`'s type switch needs: a `.status` view's pointer is non-null (`l ↦□`); a typed-nil `*StorageError`/
+  `*StatusError` with a `.plain` view returns `false = expiredV .plain` (no contradiction needed).
+
+Build of record: fk-lean1 at `627ef2c844`, the 11 leaves of `Calls.lean` (`/shared/tmp/k10/k10-35-leaves.txt`: incl.
+`k8s.all.TopLevelRobustness`, `k8s.etcd3.Results`, `k8s.dist.RunStoreLinked`, `k8s.dist.StoreDoOk`): see
+`/shared/tmp/k10/build-k10-35-a.log`: exit 0, 13079 jobs, 106 s.
+
+### Handoff K10-35 (START HERE)
+
+1. Branch `k12a/2026-11-29` at `627ef2c844` + notes. Lean not merged. Posts unchanged so far.
+2. Next, in order: (a) `call.specG`'s post gains a conjunct `∃ b, errCompOk y.Raw'.Err' b ∗ (⌜b = true → past ∨
+   pinned⌝ ∨ [list only] ∃ R σ, □ QL R σ ∗ ⌜2^63 ≤ σ.rev⌝)` (and `x.Kind' ≠ 5 → Events = nil` is already there):
+   unary `otherL` arms (`callG.lean` ~771/848/986/1050: `unkErr_plain` before `unkErr_errIs`, `errCompOk_plain`); list
+   arm (~656: keep `listErrSrc` from `Hres`); `rawOk` arms (sub-task 2: lemma `rawOk x y ⊢ errCompOk y.Raw'.Err' false`
+   per `RawRel` kind: `respRep`'s `.deep (.storageErr …)` → `.plain` view of a `*StorageError` (check `storageErrTyOk`:
+   it has `Unwrap`, second `.plain` disjunct), `tooLargeE` → `.status` with reason `Timeout`, sentinels → plain leaf,
+   `Err = nil`). (b) `callD.spec` resolves the list disjunct with `kvRoom`. (c) watch: `runWatchD.spec`'s Error events
+   (sub-task 3). (d) `rawCompOk`, `compacted.spec`, `Serve.spec`, `srvAnsOk_of_serve`.

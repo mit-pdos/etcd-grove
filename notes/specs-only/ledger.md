@@ -11169,3 +11169,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `PRun`/`pRun_run`, `FailureFreeL`, and K8-1..K8-3's unused `seedAt`/`runOk_seedShared`); docstrings of
   `TopLevelRobustness`/`RunStore` (spec) and `RunStoreLinked` reworded (comments only; no statement changed).
   Kubernetes' own checker is no longer related to the dist history by any theorem.
+
+## 2026-11-30: `compacted.spec` returns the flag `Serve.spec`'s post fixes (`rawCompOk`), superseding K10-14/K10-17's bound-only form (k8s-dist K10-34/K10-35)
+
+- **Spec.** `compacted.spec` (planned, `examples/k8s/dist`), `Serve.spec`'s post, `call.specG`/`call.spec`/`callD.spec`'s
+  and `runWatchD.spec`'s posts, `srvAnsOk_of_serve` (`dist/StoreDo.lean`).
+- **Defect.** K10-14/K10-17 planned `compacted.spec` as `{{ rawCompOk x r }} compacted #r {{ b, RET #b; ⌜b = true →
+  past ∨ pinned⌝ }}`: a bound on the answer. `remote`'s op contract fixes the model answer, with its `Compacted` flag, at
+  the op's return (`Serve`), before `EncStoreOut` runs `compacted`; a triple that bounds `b` gives no pure fact about it
+  without running it, so neither `srvAnsOk_of_serve` (its `hcp`) nor the far op (K12b, `o.Compacted`) can use it.
+- **Evidence.** `Net/Proof/.../lib/remote/Defs.lean` 890, 976 (the encoder's and the op's contracts);
+  `examples/k8s/dist/store.go` 86, `storecodec.go` 36-59, 209; `notes/k8s-dist-k10.md`, "K10-34".
+- **Proposed change.** `Serve.spec`'s post gains `∃ b, rawCompOk x y.Raw' b`, a persistent view of the `Raw` fixing
+  `compacted`'s answer to `b` in `IsResourceExpired.spec`'s form (the error's `apiErrAt` view: `errCompOk`, `expiredV`;
+  a watch's Error events), with the provenance `b = true → pastReadPubL x ∨ pinnedReadL x`; `compacted.spec : {{ rawCompOk
+  x r b }} compacted #r {{ RET #b; True }}`; `srvAnsOk_of_serve` takes `rawCompOk x y.Raw' o.Compacted` for `hcp`; the
+  far op takes `o := SOut.ofOut y b`. Posts only; no new premise on an exported spec.
+- **Decision.** Approved, etcd-grove-03, 2026-11-30 (brief of K10-35). In progress: `notes/k8s-dist-k10.md`, "K10-35".
