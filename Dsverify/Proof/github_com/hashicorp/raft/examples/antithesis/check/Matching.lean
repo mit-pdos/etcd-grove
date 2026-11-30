@@ -104,7 +104,7 @@ theorem Matching.wp_proof (wp_Min : Min.spec (GF := GF) (hG := hG)) :
     try wp_auto
     rw [ite_eq_left_of_eq_true _ _ (eq_true hB)]
     try wp_auto
-    have hiff := entryRel_eq_iff hx hy
+    have hiff := entryRel_fields_iff hx hy
     wp_if_destruct
     · -- equal terms
       have hT : x.term = y.term := by rw [← hx.1, ← hy.1, Hif]
