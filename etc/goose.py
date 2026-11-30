@@ -467,7 +467,7 @@ PROJECTS = [
         # issues/etcd-lease-timetolive-keys-toctou.md).
         # The two combined (etcd-safe-integ, 2026-11-26): 30df685e4, branch
         # `goose-lean-discardfix-ttlkeys`, d26dd5da6 cherry-picked onto 251a430ce.
-        # Then (the keep guard's replacement, 2026-11-27, mit-pdos/etcd-grove#50; Upamanyu's decision:
+        # Then (the keep guard's replacement, 2026-11-27, mit-pdos/etcd-grove#50; the project lead's decision:
         # a boot-only fix) branch `keepfix-d-term/2026-11-27` (b1512efdd, on 251a430ce): 47d6cdeeb
         # reverted; cindex saves the consistent index with its own term (one mutex for the pair:
         # nonissues/etcd-cindex-torn-index-term.md); at restart, when the backend's consistent index
@@ -475,7 +475,7 @@ PROJECTS = [
         # raised to ci, or a snapshot record at ci and then that hard state), so raft starts with its
         # commit at ci and refuses every snapshot at or below it
         # (~/coordinator-notes/plans/keepfix-d-design.md).
-        # Then (fix (c), 2026-11-27, approved by Upamanyu) b1512efdd, branch
+        # Then (fix (c), 2026-11-27, approved by the project lead) b1512efdd, branch
         # `keepfix-d-term/2026-11-27` (on 01b0497d0): the backend saves the member's raft term with
         # the consistent index (meta key `consistentIndexRaftTerm`, 16 bytes: index, raft term;
         # `applyAll` sets it from the batch's `raftTerm`, `bootstrap` seeds it with the hard state's
