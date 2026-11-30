@@ -13,7 +13,8 @@ Helper lemmas of `k8s_start` (`Start.lean`), each one allocation step of the sha
 - `svcs_alloc`: a service's addresses at the start (a fresh slot map, no call budget, `addr_set_proto` per
   address), once for the store's (`storeSvcLate`) and once for the compactor's (`compSvcG`);
 - `eps_claim`: every endpoint's `epOf` from the registry's authority `regAuth ∅` (`epOf_alloc`);
-- `nodes_dist`: the client machines' shares (`nodeShareK`) from the persistent `sN`, `cN` of every index.
+- `nodes_dist`: the client machines' shares (`nodeShareK`) from the persistent `sN`, `cN` of every index;
+- `writer_readAu`: `clusterShare`'s `kvReadAu` (read update, no change) from the writer's share.
 -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.CmpInv
@@ -108,6 +109,25 @@ theorem cmpShares_alloc (γk : KVNames) (γh γw γc : GName) (σ₀ : KVState) 
     iunfold cmpShare
     iframe Hc Hci Hlb
     ipureintro; exact hrev
+
+/-- **The cluster's persistent read update** (`clusterShare`'s `kvReadAu`), from the writer's share: its owner
+invariant `winvD` keeps nothing, so a read commits with no change (`kvPfxP_readAuH` at `cwP`). -/
+theorem writer_readAu (γk : KVNames) (γ : WNamesD) :
+    writerShare (GF := GF) γk γ ⊢ kvReadAu γk (fun _ => iprop(True)) := by
+  have hs : cwS ≠ "share" := by decide
+  iintro #H
+  iunfold writerShare at H
+  icases H with ⟨Hp, Hi, Hlb⟩
+  iunfold winvD at Hi
+  iapply (kvPfxP_readAuH γk cwP γ.γw okW γ.γh γ.σ₀ cwS hs (fun _ => iprop(True)) γ.σ₀.changes
+    (fun _ => iprop(True)))
+  iframe Hp Hi Hlb
+  imodintro
+  iintro %σ %_ HA HW
+  imodintro
+  iframe HA HW
+  imodintro
+  itrivial
 
 end parts
 
