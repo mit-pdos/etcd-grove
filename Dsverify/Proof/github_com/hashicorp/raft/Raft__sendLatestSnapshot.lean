@@ -11,6 +11,7 @@ public import Perennial.Spec.fmt.Errorf
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__getRPCHeader
 public import Dsverify.Spec.github_com.hashicorp.raft.EncodeConfiguration
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getCurrentTerm
+public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getState
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__handleStaleTerm
 public import Dsverify.Spec.github_com.hashicorp.raft.followerReplication__setLastContact
 public import Dsverify.Spec.github_com.hashicorp.raft.commitment__match
@@ -41,6 +42,7 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
     (wp_StoreUint64 : sync.atomic.StoreUint64.spec (GF := GF) (hG := hG))
     (wp_getRPCHeader : github_com.hashicorp.raft.Raft.getRPCHeader.spec (GF := GF) (hG := hG))
     (wp_EncodeConfiguration : github_com.hashicorp.raft.EncodeConfiguration.spec (GF := GF) (hG := hG))
+    (wp_getState : github_com.hashicorp.raft.raftState.getState.spec (GF := GF) (hG := hG))
     (wp_getCurrentTerm : github_com.hashicorp.raft.raftState.getCurrentTerm.spec (GF := GF) (hG := hG))
     (wp_handleStaleTerm : github_com.hashicorp.raft.Raft.handleStaleTerm.spec (GF := GF) (hG := hG))
     (wp_setLastContact : github_com.hashicorp.raft.followerReplication.setLastContact.spec (GF := GF) (hG := hG))
@@ -155,6 +157,17 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
   iapply wp_ncmod _ _ rfl (termLb_bound r γ rc i T)
   isplitr; · iframe #
   iintro %hT
+  -- (patch R4 (e)) the node must still lead: `getState() != Leader` stops
+  ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
+  wp_apply wp_getState.2 $$ [$Hsc] as %st %Hst
+  wp_if_destruct
+  rotate_left
+  · -- not the leader: stop
+    wp_bind (App (Val #(methods rd.ty _ rd.v)) _)
+    iapply HClose
+    wp_auto
+    iapply HΦ
+    iframe
   imod snap_valid γ i T (uint.nat m.Index') (uint.nat m.Term') e He.2 $$ [] with (#Hae | #Hstale)
   · iframe #; ipureintro; exact He.1
   rotate_left

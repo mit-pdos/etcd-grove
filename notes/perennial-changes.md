@@ -17,6 +17,16 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `bag_nonblocking_recv_au`: a bag channel's non-blocking receive (2026-11-30, #68, Antithesis's patch R3)
+
+- **Limitation.** `Chan/Idioms/Bag.lean` has the blocking `bag_recv_au` and the non-blocking send
+  (`bag_nb_send_au`), not a non-blocking receive. hashicorp raft's `processLogs` checks its shutdown channel with a
+  `select { case <-shutdownCh: ... default: }` since Antithesis's patch R3.
+- **Workaround.** `Dsverify/Proof/github_com/hashicorp/raft/ChanLemmas.lean`: a copy of xiang90/paxos's
+  `NetProof.bag_nonblocking_recv_au` (two copies here now).
+- **Proposed change.** Add `bag_nonblocking_recv_au` to `Bag.lean`; drop both copies.
+- **Status.** Open.
+
 ### `convert_underlying` lifted conversions to interface types (2026-11-29, #638 item 2b; etcd-grove#65)
 
 - **Limitation.** `CoreSemantics.convert_underlying` lifted any `under`-tagged `Convert` step at the underlying

@@ -10,6 +10,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.Raft__replicateTo
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__setupAppendEntries
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__sendLatestSnapshot
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getCurrentTerm
+public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getState
 public import Dsverify.Spec.github_com.hashicorp.raft.appendStats
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__handleStaleTerm
 public import Dsverify.Spec.github_com.hashicorp.raft.followerReplication__setLastContact
@@ -49,6 +50,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
     (wp_After : time.After.spec (GF := GF) (hG := hG))
     (wp_setupAppendEntries : github_com.hashicorp.raft.Raft.setupAppendEntries.spec (GF := GF) (hG := hG))
     (wp_sendLatestSnapshot : github_com.hashicorp.raft.Raft.sendLatestSnapshot.spec (GF := GF) (hG := hG))
+    (wp_getState : github_com.hashicorp.raft.raftState.getState.spec (GF := GF) (hG := hG))
     (wp_getCurrentTerm : github_com.hashicorp.raft.raftState.getCurrentTerm.spec (GF := GF) (hG := hG))
     (wp_appendStats : github_com.hashicorp.raft.appendStats.spec (GF := GF) (hG := hG))
     (wp_handleStaleTerm : github_com.hashicorp.raft.Raft.handleStaleTerm.spec (GF := GF) (hG := hG))
@@ -188,6 +190,16 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   wp_auto
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
+  -- (patch R1) the node must still lead: `getState() != Leader` stops
+  ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
+  wp_apply wp_getState.2 $$ [$Hsc] as %st %Hst
+  wp_if_destruct
+  rotate_left
+  · -- not the leader: stop
+    wp_for_post
+    iapply HΦ
+    iframe Htok
+    iapply replFields_intro; iframe
   icases Hvalid with (#Hvalid | #Hstale)
   rotate_left
   · wp_apply wp_getCurrentTerm.2 $$ [$Htc $Hdur $Hstale] as %t ⟨#Hlbt, %Ht⟩
