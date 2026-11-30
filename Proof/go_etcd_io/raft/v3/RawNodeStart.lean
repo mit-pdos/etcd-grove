@@ -957,13 +957,16 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
       show HardStateM.mk s.term s.vote s.logst.committed = hprev
       rw [Hhz, Ht, Hv, Hcm]
     refine ⟨by show HsLe hprev (hsOf s1); rw [Hh]; exact HsLe.refl _, HsLe.zero _, fun _ => ?_,
-      fun sid hs _ => by change s.logst.snap = some sid at hs; rw [Hsn0] at hs; cases hs⟩
-    show uint.Z hprev.Commit' < uint.Z s.logst.inprogress
-    rw [Hhz]
-    show uint.Z (committedAfter σ.base σ.hs) < _
-    rw [Hca, Hsvr.2]
-    simp only [σv]
-    omega
+      fun sid hs _ => (by change s.logst.snap = some sid at hs; rw [Hsn0] at hs; cases hs), ?_⟩
+    · show uint.Z hprev.Commit' < uint.Z s.logst.inprogress
+      rw [Hhz]
+      show uint.Z (committedAfter σ.base σ.hs) < _
+      rw [Hca, Hsvr.2]
+      simp only [σv]
+      omega
+    · -- (2026-11-30, S0) the durable state the node starts from: its term and vote the node's
+      show DurTVLe S s.term s.vote
+      rw [Ht, Hv, HsT, HsV]; exact DurTVLe.refl S
   -- (2026-11-02, stage II (u)) the configuration point within the stored commit, no snapshot
   have HcapR : CapOk rs0 s1 := by
     refine ⟨?_, fun l (h : (none : Option SnapLoan) = some l) => by simp at h, fun _ p hp => ?_⟩
