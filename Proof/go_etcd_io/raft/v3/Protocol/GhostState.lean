@@ -3812,6 +3812,18 @@ instance cutWitV_persistent (γ : RaftNames) (id : w64) (D0 : RaftState) (b : en
     (l : List EntryM) : Persistent (cutWitV (GF := GF) γ id D0 b l) := by
   unfold cutWitV; infer_instance
 
+/-- (2026-11-30, #66 tier 2, T2 stage 1b) **The volatile divergence clause of a node at `s`**: against
+some durable state `D0` not above its term, `s`'s log's (`cutWitV`). Stage 1b's second step makes
+`D0` the last cut's state, bound by a per-generation ghost variable (`CrashNames.d`), half here and
+half in the `RawNode` at `rs.dur` (the packet's "T2"); until then `D0` is free and the clause is
+persistent. Not yet a conjunct of `ownRaftGhost`. -/
+def durWit (γ : RaftNames) (id : w64) (s : PState) : IProp GF :=
+  iprop(∃ D0 : RaftState, cutWitV γ id D0 s.base s.log ∗ ⌜uint.Z D0.term ≤ uint.Z s.term⌝)
+
+instance durWit_persistent (γ : RaftNames) (id : w64) (s : PState) :
+    Persistent (durWit (GF := GF) γ id s) := by
+  unfold durWit; infer_instance
+
 def ownLogGhost (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps) :
     IProp GF :=
   iprop(∃ γm, ∃ (terms : GMap w64 TermRec),

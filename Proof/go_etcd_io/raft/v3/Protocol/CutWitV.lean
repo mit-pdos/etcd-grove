@@ -383,7 +383,89 @@ theorem cutWitV_cut (γ : RaftNames) (id : w64) (D0 : RaftState) (b : entryID) (
       · iright; iexact H
     ipureintro; trivial
 
+/-! #### At a node's state (`durWit`): what each step of `ownRaftGhost`'s will use -/
+
+/-- (2026-11-30, T2 stage 1b) **A step that keeps the log and its base**, not lowering the term. -/
+theorem durWit_congr (γ : RaftNames) (id : w64) (s s' : PState) :
+    s'.base = s.base → s'.log = s.log → uint.Z s.term ≤ uint.Z s'.term →
+    ⊢ durWit (GF := GF) γ id s -∗ durWit γ id s' := by
+  intro Hb Hl Ht
+  iintro #H
+  iunfold durWit at H
+  icases H with ⟨%D0, #Hw, %Hle⟩
+  unfold durWit
+  iexists D0
+  rw [Hb, Hl]
+  isplitr; · iexact Hw
+  ipureintro; omega
+
+/-- (2026-11-30, T2 stage 1b) **The reset at a cut** (or a boot): against the cut state `S`, whose
+full log is the node's. -/
+theorem durWit_reset (γ : RaftNames) (id : w64) (s : PState) (S : RaftState) (fp : List EntryM) :
+    DurFull S (fp ++ s.log) → FullOk s.base fp → PlogWf s.base s.log →
+    uint.Z S.term ≤ uint.Z s.term →
+    ⊢ durWit (GF := GF) γ id s := by
+  intro HD Hfp Hwf Ht
+  unfold durWit
+  iexists S
+  isplitr
+  · iapply cutWitV_reset γ id S s.base fp s.log HD Hfp Hwf
+  ipureintro; exact Ht
+
+/-- (2026-11-30, T2 stage 1b) **A leader's append** (`propose`, `win`): entries of its new term in
+its full log `X`. -/
+theorem durWit_append_self (γ : RaftNames) (id : w64) (s s' : PState) (es X : List EntryM) :
+    s'.base = s.base → s'.log = s.log ++ es → uint.Z s.term ≤ uint.Z s'.term →
+    (∀ e ∈ es, e.Term' = s'.term ∧ plogTermAt base0 X e.Index' = some e.Term') →
+    ⊢ durWit (GF := GF) γ id s -∗ leadFull γ s'.term X -∗ durWit γ id s' := by
+  intro Hb Hl Ht Hes
+  iintro #H #HX
+  iunfold durWit at H
+  icases H with ⟨%D0, #Hw, %Hle⟩
+  unfold durWit
+  iexists D0
+  rw [Hb, Hl]
+  isplitr
+  · iapply cutWitV_append_self γ id D0 s.base s.log es s'.term X (by omega) Hes $$ Hw HX
+  ipureintro; omega
+
+/-- (2026-11-30, T2 stage 1b) **An accepted `MsgApp`** (`app_accept`; `plogMaybeAppend_mem` gives
+the new log's membership premise). -/
+theorem durWit_accept (γ : RaftNames) (id : w64) (s s' : PState) (m : Msg) :
+    m.ty = .app → m.dst = id → m.term = s.term → s'.base = s.base → s'.term = s.term →
+    (∀ e ∈ s'.log, e ∈ s.log ∨ e ∈ m.entries) →
+    ⊢ durWit (GF := GF) γ id s -∗ isMessage γ m -∗ durWit γ id s' := by
+  intro Hty Hdst Hmt Hb Ht Hsub
+  iintro #H #Hm
+  iunfold durWit at H
+  icases H with ⟨%D0, #Hw, %Hle⟩
+  unfold durWit
+  iexists D0
+  rw [Hb, Ht]
+  isplitr
+  · iapply cutWitV_accept γ id D0 s.base s.log s'.log m Hty Hdst (by rw [Hmt]; exact Hle) Hsub
+      $$ Hw Hm
+  ipureintro; exact Hle
+
+/-- (2026-11-30, T2 stage 1b) **A restored `MsgSnap`** (`snap_restore`): the snapshot the base, the
+log empty. -/
+theorem durWit_restore (γ : RaftNames) (id : w64) (s s' : PState) (m : Msg) :
+    m.ty = .snap → m.dst = id → m.term = s.term → s'.base = entryID.mk m.logterm m.index →
+    s'.log = [] → s'.term = s.term →
+    ⊢ durWit (GF := GF) γ id s -∗ isMessage γ m -∗ durWit γ id s' := by
+  intro Hty Hdst Hmt Hb Hl Ht
+  iintro #H #Hm
+  iunfold durWit at H
+  icases H with ⟨%D0, -, %Hle⟩
+  unfold durWit
+  iexists D0
+  rw [Hb, Hl, Ht]
+  isplitr
+  · iapply cutWitV_restore γ id D0 m Hty Hdst (by rw [Hmt]; exact Hle) $$ Hm
+  ipureintro; exact Hle
+
 end laws
+
 
 end EtcdGrove
 end Perennial
