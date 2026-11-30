@@ -225,6 +225,20 @@ client; the kit instantiates it trivially (`True`), so the existing theorems onl
   the log holding `F`). *Why:* the commit the tracer reports (`fsm.apply`'s, a reply's, a request's
   `LeaderCommitIndex`) must be one the binding can explain from reported facts. ~1-2k: the replicator,
   `commitment`, `leaderLoop`'s commit case, `appendEntries`' commit update.
+  **Done 2026-11-30 (helper rc, over Antithesis's patches R1-R5):** `core/Defs`: `matchJ γ rc i j T m` (a
+  match index's justification: `i`'s own ack; `j`'s `ackIs` with `rc.hk.net.resp j (.ae i T prev pt ents lci)
+  true rt`, `m = prev + |ents|`; or a valid install's `lciOk` with `rc.hk.net.resp j (.is i T m st) true rt`),
+  `ledCommit γ rc i T c` (the binding's `LedCommit`: a quorum `Q` of the voters of a configuration entry of
+  `llog T`, each `∃ m ≥ c, matchJ`), `cidxProv γ rc i c` (`0`; a leader commit of `i` in `T` past `len0`,
+  recorded, with `ledCommit`; a follower commit `c ≤ min(lci, prev + |ents|)` of a valid `aeValid T …` with
+  `termLb i T`; or `rc.hk.commit.boot c`). `commitInv`/`isCommitment` take `rc` and keep `ledCommit`;
+  `commitment.getCommitIndex` returns it. `cidxCell` keeps `cidxProv` of its value: `setCommitIndex` takes it,
+  `raftState.getCommitIndex` returns it (replicator form; a third form over `cidxCell` only), the new
+  `Raft.CommitIndex()` spec (any goroutine) returns it, `setupAppendEntries` returns it for its
+  `LeaderCommitIndex`. `CommitHooks.boot` (default `True`): `NewRaft`/`restoreFromCommittedLogs` take
+  `⌜RestoreCommittedLogs = false⌝ ∨ □ ∀ k, rc.hk.commit.boot k` (kits: `boot_trivial`). `isTransport`'s
+  InstallSnapshot success carries `respAnn`; `isPipeline`/`pipeFut` take the sender (`isPipeline x γ hk i j T`;
+  kit `isPip p γ i j T`, `futQ γ i T`). No axiom, premise or `sorry`.
 - **R5 Flight token and freshness.** *Today:* a handler's writes and its `Respond` carry no link to the
   request being handled, nor any statement about the responder's state when it answers. *With:* the RPC
   handed to raft carries an exclusive flight token (from the tracer's `deliverOne`); raft lends it in the
