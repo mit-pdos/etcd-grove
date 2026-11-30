@@ -1114,6 +1114,33 @@ theorem evsRO_comp (sl : GoSlice) (rs : List k8s_correctness.REv) :
   iexists vs, bs
   iframe Hsl Hbs
   ipureintro; rfl
+
+/-- An error whose dynamic type is `*storage.StorageError` holds a pointer (K10-40): `compacted`'s type switch
+compares the asserted value with `nil`. `errCompOk`'s `.plain` view does not say it (its wrapper disjunct admits a
+`*StorageError` with any value); `errIs` does (`storageErrIs`), and `ErrOther` excludes the type. -/
+def errPtrVal (err : GoInterface) : Prop :=
+  ∀ ii : GoInterfaceOk, err = .ok ii → ii.ty = seTy → ∃ l : Loc, ii.v = #l
+
+/-- **`compacted`'s answer on a store's `Raw` is `b`** (K10-39; persistent): no error and the events' answer
+(`evsComp`, a watch's), or the error's answer (`errCompOk`, with `errPtrVal`) and no events (a unary call's).
+`compacted` returns before the events on an error, so the halves agree with it apart. -/
+def rawComp (r : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Raw) (b : Bool) : IProp GF :=
+  iprop((⌜r.Err' = GoInterface.nil⌝ ∗ evsComp r.Events' b) ∨
+    (errCompOk r.Err' b ∗ ⌜errPtrVal r.Err' ∧ r.Events' = slice.nil⌝))
+
+instance rawComp_persistent (r : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Raw) (b : Bool) :
+    Persistent (rawComp (GF := GF) r b) := by
+  unfold rawComp; infer_instance
+
+/-- **`compacted`'s answer on a call's `Raw`, with its provenance** (K10-39; persistent): `compacted` answers `b`
+(`rawComp`), and `b` is `true` only on a read at an explicit old revision (`pastReadPubL`) or a pinned one
+(`pinnedReadL`). -/
+def rawCompOk (x : Input) (r : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Raw) (b : Bool) : IProp GF :=
+  iprop(⌜b = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝ ∗ rawComp r b)
+
+instance rawCompOk_persistent (x : Input) (r : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Raw) (b : Bool) :
+    Persistent (rawCompOk (GF := GF) x r b) := by
+  unfold rawCompOk; infer_instance
 end defs
 
 end k8s_etcd3
