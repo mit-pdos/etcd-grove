@@ -29,10 +29,11 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.collector.
 
 set_option goose.wp.extras true
 
-theorem New.wp_proof (wp_NewChecker : NewChecker.spec (GF := GF) (hG := hG)) : New.spec (GF := GF) := by
-  intro n cp cfg dump
-  wp_start as ⟨#Hc, %Hb⟩
-  obtain ⟨hcfg, hn⟩ := Hb
+theorem New.wp_proof (wp_NewChecker : NewChecker.spec (GF := GF) (hG := hG)) (init0_within : Init0Within) :
+    New.spec (GF := GF) := by
+  intro P n cp cfg dump
+  wp_start as ⟨#Hc, HG, %Hb⟩
+  obtain ⟨hcfg, hn, hdump⟩ := Hb
   ihave #Hck : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check $$ []
   · iPkgInit
   iapply wp_fupd
@@ -48,16 +49,25 @@ theorem New.wp_proof (wp_NewChecker : NewChecker.spec (GF := GF) (hG := hG)) : N
   ipersist nodes
   ipersist c
   ipersist dump
-  imodintro
-  iapply HΦ
-  iexists ⟨«$v0_ptr», sl, c, dump⟩
   have hnodes : (CollState.init (uint.nat n) cfg).nodes.map nodeV = List.replicate (sint.nat n) (zero_val node) := by
     simp only [CollState.init, List.map_replicate]
     rw [show uint.nat n = sint.nat n by word]
     rfl
-  iunfold collectorOwn
-  rw [hnodes]
-  dsimp only [CollState.init]
+  ihave Hinv : collLockInv P «$r0_ptr» ⟨«$v0_ptr», sl, c, dump⟩ $$ [k weight full Hsl Hchk HG]
+  · iunfold collLockInv
+    iexists CollState.init (uint.nat n) cfg
+    iunfold collectorOwn
+    rw [hnodes]
+    dsimp only [CollState.init]
+    iframe
+    ipureintro
+    exact ⟨rfl, by simpa using init0_within cfg hcfg, by decide⟩
+  imod sync.init_Mutex (collLockInv P «$r0_ptr» ⟨«$v0_ptr», sl, c, dump⟩) ⊤ «$v0_ptr» $$ «$v0» [Hinv] with #Hlk
+  · inext; iexact Hinv
+  imodintro
+  iapply HΦ
+  iunfold isCollector
+  iexists ⟨«$v0_ptr», sl, c, dump⟩
   isplitr
   · iunfold collectorRO
     isplitr
@@ -68,8 +78,8 @@ theorem New.wp_proof (wp_NewChecker : NewChecker.spec (GF := GF) (hG := hG)) : N
     · iexact c
     iexact dump
   isplitr
-  · ipureintro; rfl
-  iframe
+  · ipureintro; exact hdump
+  iexact Hlk
 
 end proof
 
