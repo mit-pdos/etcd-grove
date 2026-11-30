@@ -200,10 +200,54 @@ theorem ccfg_entry {σ : PState} (hP : PInv σ) {T : Nat} {ℓ : SID} (hl : σ.l
 /-! ## Facts about `σ` from `GInv`/`PInv` -/
 
 theorem GInv_step {γ : GNames} {σ σ' : PState} (h : GInv γ σ) (hP : PInv σ') (hG : Grows σ σ')
-    (hK : IKinds σ') : GInv γ σ' := by
-  obtain ⟨_, hv, hg, hc, _, hn⟩ := h
+    (hK : IKinds σ') (hX : GX γ σ') : GInv γ σ' := by
+  obtain ⟨_, hv, hg, hc, _, hn, _⟩ := h
   obtain ⟨gV, ⟨gG, gC⟩, _⟩ := hG
-  exact ⟨hP, by rw [gV, hv], by rw [gG, hg], by rw [gC, hc], hK, hn⟩
+  exact ⟨hP, by rw [gV, hv], by rw [gG, hg], by rw [gC, hc], hK, hn, hX⟩
+
+/-! ### `GX` along a step (#68 H2b, helper fx) -/
+
+theorem GInv.gx {γ : GNames} {σ : PState} (h : GInv γ σ) : GX γ σ := h.2.2.2.2.2.2
+
+/-- A server's term is kept by an update of its state that keeps its term. -/
+theorem term_upd_keep (σ : PState) (i : SID) (s : SState) (h : s.term = (σ.srv i).term) (j : SID) :
+    (upd σ.srv i s j).term = (σ.srv j).term := by
+  unfold upd; split
+  · rename_i he; subst he; exact h
+  · rfl
+
+/-- Another server's term is kept by an update of `i`'s state. -/
+theorem upd_ne_term (σ : PState) (i : SID) (s : SState) (j : SID) (hj : j ≠ i) :
+    (upd σ.srv i s j).term = (σ.srv j).term := by
+  unfold upd; rw [if_neg hj]
+
+/-- A step that moves no leader, leader log, election length or term. -/
+theorem GX_frame {γ : GNames} {σ σ' : PState} (h : GInv γ σ) (hG : Grows σ σ')
+    (hl : σ'.leader = σ.leader) (hll : σ'.llog = σ.llog) (hl0 : σ'.len0 = σ.len0)
+    (ht : ∀ j, σ'.term j = σ.term j) : GX γ σ' := by
+  obtain ⟨gV, ⟨gG, gC⟩, _, _, _, _, gA, _⟩ := hG
+  exact ⟨fun hf => fixed_frame (h.gx.1 hf) gV gG gC hll, lsa_frame h.gx.2 hl hll hl0 ht gA⟩
+
+/-- A term step of `i`, `i` self-acked. -/
+theorem GX_term {γ : GNames} {σ σ' : PState} (h : GInv γ σ) (hG : Grows σ σ') (i : SID)
+    (hsa : SelfAcked σ i) (hl : σ'.leader = σ.leader) (hll : σ'.llog = σ.llog) (hl0 : σ'.len0 = σ.len0)
+    (ht : ∀ j, j ≠ i → σ'.term j = σ.term j) : GX γ σ' := by
+  obtain ⟨gV, ⟨gG, gC⟩, _, _, _, _, gA, _⟩ := hG
+  exact ⟨fun hf => fixed_frame (h.gx.1 hf) gV gG gC hll, lsa_term h.1 h.gx.2 i hsa hl hll hl0 ht gA⟩
+
+theorem GX_becomeLeader {γ : GNames} {σ : PState} (h : GInv γ σ) (c : SID) (hc : c ∈ σ.srvs) :
+    GX γ (becomeLeader σ c) :=
+  ⟨fun hf => fixed_becomeLeader h.1 (h.gx.1 hf) c hc, lsa_becomeLeader h.gx.2 c⟩
+
+/-- A leader's append of entries that are not configurations. -/
+theorem GX_leaderAppend {γ : GNames} {σ : PState} (h : GInv γ σ) (i : SID) (es : RLog) (hi : i ∈ σ.srvs)
+    (hl : σ.leader (σ.term i) = some i) (hes : ∀ e ∈ es, e.kind ≠ kConfig) : GX γ (leaderAppend σ i es) :=
+  ⟨fun hf => fixed_leaderAppend h.1 (h.gx.1 hf) i es hi hl hes, lsa_leaderAppend h.gx.2 i es hl⟩
+
+/-- A leader's append of a configuration entry, in a run that does not fix the configuration. -/
+theorem GX_leaderAppendCfg {γ : GNames} {σ : PState} (h : GInv γ σ) (i : SID) (e : Entry)
+    (hl : σ.leader (σ.term i) = some i) (hfx : γ.cfgFixed = false) : GX γ (leaderAppendCfg σ i e) :=
+  ⟨fun hf => (by rw [hfx] at hf; cases hf), lsa_leaderAppend h.gx.2 i [e] hl⟩
 
 /-- The operation-token facts survive a step whose new leader-log commands are copies (at the
 same index) of existing ones, and whose committed log only grows. -/
@@ -1727,7 +1771,8 @@ theorem H_voters_all (σ : PState) :
   iexact Hl
 
 theorem alloc_core (E : CoPset) (hnd : γ.srvs.Nodup) (hne : ∀ j ∈ γ.srvs, j ≠ [])
-    (hg1 : γ.g.term = 1) (hgk : γ.g.kind = kConfig) (hcv : cfgValid γ.srvs (γ.cv γ.g.data)) :
+    (hg1 : γ.g.term = 1) (hgk : γ.g.kind = kConfig) (hcv : cfgValid γ.srvs (γ.cv γ.g.data))
+    (hfx : γ.cfgFixed = true → ∀ j ∈ γ.srvs, j ∈ γ.cv γ.g.data) :
     HistG (GF := GF) γ (init γ.srvs γ.g γ.cv) ∗
       ([∗list] i ∈ γ.srvs, fullG (initSrv γ.cv γ.g i)
         (γ.term i, γ.dur i, γ.srv i, γ.slog i, γ.cidx i)) ∗
@@ -1753,7 +1798,8 @@ theorem alloc_core (E : CoPset) (hnd : γ.srvs.Nodup) (hne : ∀ j ∈ γ.srvs, 
   · inext
     iapply InvInner_close γ (init γ.srvs γ.g γ.cv) (initSrv γ.cv γ.g) 2 rfl
       (by simp [init]) ⟨init_inv γ.srvs γ.g γ.cv hnd hg1 hgk hcv, rfl, rfl, rfl,
-        init_kinds γ.srvs γ.g γ.cv hgk, hne⟩
+        init_kinds γ.srvs γ.g γ.cv hgk, hne,
+        fun hf => fixed_init γ.srvs γ.g γ.cv (hfx hf), lsa_init γ.srvs γ.g γ.cv⟩
     iframe
   imodintro
   isplitl [Hinv]

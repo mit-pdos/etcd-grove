@@ -43,13 +43,16 @@ variable [sem : go.Semantics]
 /-- An `ApplyReply` as its record. -/
 abbrev applyRepOf (r : ApplyReplyV) : ApplyReply := ApplyReply.mk r.status r.found r.v
 
-/-- A request naming a protocol server to add, at its address (`AddVoter`, `AddNonvoter`). -/
+/-- A request naming a protocol server to add, at its address (`AddVoter`, `AddNonvoter`), in a protocol
+whose configuration may change (`cfgFixed = false`: raft's permission, #68 H2b). -/
 def addReqW (γ : GNames) (v : AdminArgsV) : Prop :=
-  v.id ∈ γ.srvs ∧ v.addr = v.id ∧ (v.id ≠ [] ∧ v.id.length < 2 ^ 63 ∧ γ.srvs.length < 2 ^ 32)
+  v.id ∈ γ.srvs ∧ v.addr = v.id ∧ (v.id ≠ [] ∧ v.id.length < 2 ^ 63 ∧ γ.srvs.length < 2 ^ 32) ∧
+    γ.cfgFixed = false
 
-/-- A request naming a protocol server (`DemoteVoter`, `RemoveServer`). -/
+/-- A request naming a protocol server (`DemoteVoter`, `RemoveServer`), in a protocol whose configuration
+may change. -/
 def srvReqW (γ : GNames) (v : AdminArgsV) : Prop :=
-  v.id ∈ γ.srvs ∧ (v.id ≠ [] ∧ v.id.length < 2 ^ 63 ∧ γ.srvs.length < 2 ^ 32)
+  v.id ∈ γ.srvs ∧ (v.id ≠ [] ∧ v.id.length < 2 ^ 63 ∧ γ.srvs.length < 2 ^ 32) ∧ γ.cfgFixed = false
 
 /-- A leadership transfer's request: to the server raft picks (an empty ID), or to a protocol
 server at its address. -/

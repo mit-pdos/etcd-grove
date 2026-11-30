@@ -428,7 +428,7 @@ theorem leaderAppendCmd_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : S
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (leaderAppend σ i es)
       (upd σ.srv i { σ.srv i with log := (σ.srv i).log ++ es }) (σ.maxT + σ.maxI + es.length) rfl
-      hrc (GInv_step hg hP' hGr (leaderAppend_kinds σ i es hP hpreA hg.2.2.2.2.1))
+      hrc (GInv_step hg hP' hGr (leaderAppend_kinds σ i es hP hpreA hg.2.2.2.2.1) (GX_leaderAppend hg i es hpreA.1 hpreA.2.1 (fun e he => by rcases (hpreA.2.2 e he).2 with h | h | h <;> rw [h] <;> decide)))
     iframe
   isplitl [Ho]; · iexact Ho
   isplitl [Hlc]; · iframe; iexact Hv

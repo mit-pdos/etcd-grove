@@ -282,8 +282,8 @@ node has one report in flight; its previous write is made). By the binding's tex
     - the pure invariant `#copies(n, m) ≤ count(done[pos n], m) ∨ currentTerm[n] > m.term`;
     - a pure law `cp_step.law`: other steps keep `done[n]` for `m`, or the term passed.
 
-    Not built.
-  - **Still open:** the raft side of the link (above); the copy count's Iris part; the own-state view
+    Built (helper cp, 2026-11-30: §8).
+  - **Still open:** the raft side of the link (above); the own-state view
     fields `NodeV.xfer`/`tnIn` and the `cidx`/`rec` tokens; `tok_stable.law` (see §8, helper se). Done (helper
     se): `sim_madeH`, `sim_sync`; the copy count's pure part (`Sim.com.flightOk`, `sim_recvAppend`'s premise);
     ip's (3) is answered by sc's `sim_init`.
@@ -938,7 +938,7 @@ Raft side (proof-internal, the approved hook class; no statement text change):
 Pure/protocol: `tok_stable.law` with the corrected ack meaning, `Tok.cidx`/`Tok.rec`, `NodeV.xfer`/`tnIn`, the copy count's Iris part, the fixed-configuration invariant (helper sf, in progress).
 
 - ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved.
-Pure/protocol: ~~`tok_stable.law`, `Tok.cidx`/`Tok.recd`~~ (helper sf); ~~`Tok.cidx` minted, the committing `accOk`s, `NodeV.xfer`/`tnIn`~~ (helper sg); left: the copy count's Iris part and its step law `cp_step.law` (helper sg: pure interface only), the fixed-configuration invariant and the leader's self-ack as raft-side invariants on `σ` (helper sg: `FixedCfg`, `LeaderSelfAck` stated; `Sim.termLen` must then admit `committed ∧ cfgAdm`), sd's finding 2 (rx's 5b).
+Pure/protocol: ~~`tok_stable.law`, `Tok.cidx`/`Tok.recd`~~ (helper sf); ~~`Tok.cidx` minted, the committing `accOk`s, `NodeV.xfer`/`tnIn`~~ (helper sg); left: the copy count's Iris part and its step law `cp_step.law` (helper sg: pure interface only), ~~the fixed-configuration invariant and the leader's self-ack as raft-side invariants on `σ`~~ done (helper fx: `gprot.GX`, `AccOk`'s `RunInv`; the deployment's start must allocate with `cfgFixed = true` and give `AntCtx.fixed`), sd's finding 2 (rx's 5b).
 Tracer: `deliver`/`deliverOne`/`Transport` (unblocked: requests are read-only, helper rx), the store wrappers and `beforeWrite` (after R9), the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
 
 Tracer: ~~`deliver`/`deliverOne`/`Transport`~~, ~~the store wrappers and `beforeWrite`~~ done (helper ty) but the log store's `DeleteRange` (two `isLogStoreH` gaps, "Helper ty"); the laws `rxLaws`/`stWriteLaw`/`logWriteLaw`, the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
@@ -1090,3 +1090,93 @@ Closing this needs a new shared coupling: 500-900 lines.
 **Size**: A ≈ 3.3-4.2k over ~35 files. B (rn's `noSnap` hook, with `lcW`) ≈ 1.3-1.6k: no snapshot means `lo ≤ 1`, so
 gap 2 disappears, and `List` is empty, so gap 1 disappears. Recommendation: B for H2; gaps 1-2 when snapshots enter (H4).
 
+### Helper cp (2026-11-30): the copy count, proved
+
+Branch `hraft-antithesis-h2b-cp/2026-11-30`; `Sim/Copy.lean` new; `Sim/Mono.lean`, `Proto/Defs`, `Laws`, `Hooks`, `Link`
+changed. Defs tier, VM-built with the antithesis `Link`, no axiom, no `sorry`; `etc/tier-check.py --check` ok.
+
+**`cp_step.law` is proved** (`Proto/Laws.lean`'s `cp_step_holds`, now `SimLaws.cpStep`).
+- `BMono` (sf's monotonicity of a binding step but `boot`) now also says the step leaves `done`: it `extends`
+  `BMonoW` (the old fields, which `StepMono` keeps, since `Replied` writes `done`) with `done : ns.done = s.done`.
+  No binding operation writes `done`; only `Replied` and `GC` do.
+- `Sim/Copy.lean`: `Track` leaves `done`; `Replied`'s `done'` on a report that is no snapshot's (`repliedDone_reply`:
+  the reply's decrement; `repliedDone_send`: the send's bump; `repliedDone_other`: nothing else); `Count` after
+  `Bump` (`count_bump`) and after `GC`'s filter; `send_adds` (a send's fact is added, unless its term is over: the
+  binding's `Send` adds nothing then, while `Replied` still bumps the count).
+- `CopyOk` changed from sg's statement: (1) over every request, not only the ticketed ones, because a send's
+  ticket needs its count nonnegative (the count can be any integer otherwise); (2) the ticketed request is an
+  append to `j` (`GC`'s `isGarbage` reads its type and receiver); (3) a disjunct for a name that is no server,
+  and the lengths of `done` and `currentTerm` (a server's position is within both). `copy_hcp` and
+  `accOkC_recvAppend` are as before.
+- `gc_copyOk`: a request `GC` drops is past its receiver's term or has no count (sd/se's `gc_keeps_counted`); the
+  filter keeps every other count. `step_copyOk`: per server and request, the count moves by the send's `+1` and
+  the reply's `-1` (`count_step`), which the tickets follow by the law's premise.
+
+**The Iris part** (`Proto/Defs.lean`):
+- `antInv` holds the ticket map (`AntNames.cp`, `AntSt.Cm`, exclusive `cpTk γ (j, m, id)`) and `CopyOk S Cm`.
+- A registered report carries its tickets `c : CpIO` (deposited ticket, kept or spent, ticket to mint), with
+  `CpOk ev c` (no snapshot; a ticket minted exactly for the send's request; a reply spends its request's). The
+  acceptance is `AccOkC`, `AccOk` with the copy count and the deposited ticket in the map (every `AccOk` is one).
+- A take (`node_take`, `cp_take`): the deposited ticket is looked up (its acceptance needs it), spent unless kept,
+  the send's ticket minted fresh (`cp_fresh`), the answer carries `cpOut` (the kept and the minted ticket);
+  `cp_count` gives `cp_step.law`'s premises, and `CopyOk` holds after. `take_step`/`antProto_accept`/
+  `antProto_laws` take `cp_step.law`.
+- Tracer side: `ant_registerC`, `ant_register_syncC`, `ant_claimC`, `waitTokC`; the old `ant_register(_sync)`,
+  `ant_claim`, `waitTok` are their ticket-free cases, with one new premise `CpOk ev cpNone` (`cpOk_none`).
+- `Proto/Laws.lean`: `accOkC_recvAppendDep` (the receive's acceptance with its ticket, no `hcp`), `cpOk_recv`,
+  `cpOk_reply`, `cpOk_send`, `sendsAE_send`, `repliesAE_reply`, `appendFact_aeReq`.
+
+**The ticket does not go in raft's `req` hook** (the plan said it would). Raft's handler consumes `reqAnn` and no
+law gives it back, so the receiver's tracer, which must spend the ticket at its `rpc.reply` report, would lose it.
+The route instead (`Proto/Hooks.lean`'s `cpAnn`, `/shared/tmp/i68h2/cp/SHARED.md`): the send's answer gives
+`cpAnn γ j msg`, which travels in the kit transport's request annotation `(wa j).req` (tx's `aeLaw`). The
+receiver deposits it at `rpc.recv` and gets it back. It keeps it with its request in flight, beside the
+`inFlight` record (or routes it through raft's `flight`/`done`, R5), and spends it at `rpc.reply`.
+`tracerHooks`' `req` stays a parameter. An alternative that frees the tracer from keeping it: spend it at the
+receive and count the receiver's `pending` request in `CopyOk` (`cpN + [pending[j] = m] ≤ Count`). A reply
+then needs the view's `flight = m` (which the reply laws already take) instead of a ticket. Not built.
+
+**Not done:** the tracer's use (ty/tx): the ticket in `(wa j).req` and in the in-flight record; the boot report is
+outside `cp_step.law` (as `tok_stable.law`), and H2's one boot per node leaves `done`, `msgs` and the terms.
+
+
+### Helper fx (2026-11-30): `FixedCfg` and `LeaderSelfAck` as raft invariants; `accOk_fsmApply` without `hLC`
+
+Branch `hraft-antithesis-h2b-fx/2026-11-30`. No axiom, premise of a top-level statement or `sorry`;
+`hraft_robust`/`hraft_nocrash_robust`'s printed axioms unchanged; no `TopLevel*` text changed.
+
+**Raft side** (`proto/RunInv.lean` new, `gprot/`):
+- `proto.FixedCfg`, `proto.LeaderSelfAck` (sg's statements, moved down from `Sim/Defs.lean`), `SelfAcked σ i`,
+  and their preservation (`lsa_frame`/`_term`/`_becomeLeader`/`_leaderAppend`, `fixed_frame`/`_becomeLeader`
+  (log matching of the candidate's log)/`_leaderAppend`, `_init`).
+- `GNames.cfgFixed : Bool` (a pure parameter of the run, chosen at `alloc_names`, default `false`);
+  `GInv` gains `GX γ σ := (γ.cfgFixed = true → FixedCfg σ) ∧ LeaderSelfAck σ`; `GInv_step` takes it, each
+  law gives it (`GX_frame`, `GX_term`, `GX_becomeLeader`, `GX_leaderAppend`, `GX_leaderAppendCfg`).
+- **`LeaderSelfAck` is a ghost choice, not a code invariant**: `setTerm_upd` and `electTerm_upd` first take the
+  leader's own `ack` of its whole log when it leads its current term (`InvBody_selfAck`; `ackPre` holds: the
+  leader's log is the leader log, `ICurrent`). No caller changes. (A code-level invariant would have been false
+  with crashes: a leader can crash between its store and `ackLeader`, then move on to a later term.)
+- **The capability**: `leaderAppendCfg_upd`'s premise and `core.pendPre (.cfg …)` gain `γ.cfgFixed = false`,
+  which comes from `core.cfgReqOk` (one more conjunct), carried to the leader loop by `ccfP`. `Raft.AddVoter`/
+  `AddNonvoter`/`DemoteVoter`/`RemoveServer`'s pure premise gains `∧ γ.cfgFixed = false` (the caller's
+  permission); `requestConfigChange`'s spec text is unchanged (`cfgReqOk`). `alloc_init`/`alloc_core` take
+  `γ.cfgFixed = true → ∀ j ∈ γ.srvs, j ∈ γ.cv γ.g.data`; `alloc_names` takes `fx` (default `false`) and says
+  `γ.cfgFixed = fx`.
+- Kits (mechanical): `γsOk` gains `(K.γs n).cfgFixed = false` (from `alloc_family`), `addReqW`/`srvReqW` and the
+  `API.*` admin specs gain the conjunct (passed through), `kit_draw` gives `alloc_init` its premise, three
+  destructurings of `γsOk` take four components.
+
+**Antithesis side**: `Sim/Defs`: `RunInv σ := FixedCfg σ ∧ LeaderSelfAck σ`; `CommitW σ T k p := committed ∧
+cfgAdm ∧ agree C (llog T) k` (`CommitW.of_commits`, `.growsH`); `Sim.termLen`, `commit_post`'s `hcom`, `lc_ok`
+(`commitW_later`) take `CommitW`. `sim_fsmApply.law` takes `RunInv σ` and its follower arm no longer has
+`S.ledCommit k c = .ok false`: when `LedCommit` holds the step is the binding's leader arm, and `ledCommitW`
+(`Sim/Commit.lean`) gives `CommitW σ te c 1` for the entry's term `te`: the binding's `Acked` quorum is a quorum
+of the bootstrap configuration (`FixedCfg`, `quorum_srvs`), its acks raft's (`ack_fact_acked`), the node's own
+by `LeaderSelfAck` (`te < σ.term i`) or the flight's ack (`te` = the request's term), admissible at index 1
+(`lastCfgIdx_fixed`). `Proto`: `AccOk` takes `RunInv σ`; `antPure` holds `RunInv X.σ`, given at each sync/made
+by `runInv_of_ginv` from `GInv` and the new `AntCtx.fixed : γg.cfgFixed = true`; `node_take` passes it;
+`accOk_fsmApply`'s `hLC` is gone.
+
+**For the deployment's start**: allocate the traced protocol with `alloc_names … (fx := true)` and give
+`alloc_init` "every server a bootstrap voter"; the kits' `HK`/`γsOk` say `cfgFixed = false`, so the traced
+deployment cannot reuse `alloc_family`/`γsOk` as they stand (a variant with `fx := true`).

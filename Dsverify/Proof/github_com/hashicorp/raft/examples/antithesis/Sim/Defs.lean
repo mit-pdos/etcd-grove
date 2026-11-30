@@ -24,6 +24,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Model
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Invariant
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.GrowsH
+public import Dsverify.Proof.github_com.hashicorp.raft.proto.RunInv
 
 @[expose] public section
 
@@ -269,6 +270,37 @@ def AnnCut (σ : PState) (j : SID) (v : NodeV) : Prop :=
     ∃ prev pt ents lci k, mn = prev + 1 + k ∧ truncatePre σ j prev pt ents lci k) ∧
   (∀ T, v.ann = some (.vterm T) → v.dur.vterm < T)
 
+/-- (helper fx, 2026-11-30) **`llog T [1..k]` is committed** by the configuration entry at `p`, admissible,
+and in `C`: what `ICommits` gives of a recorded commit (`CommitW.of_commits`), and what `ILC` needs. -/
+def CommitW (σ : PState) (T k p : Nat) : Prop :=
+  committed σ T k p ∧ cfgAdm σ T k p ∧ agree σ.C (σ.llog T) k
+
+theorem CommitW.of_commits {σ : PState} (hP : PInv σ) {T k p : Nat} (h : σ.commits T k p) : CommitW σ T k p :=
+  hP.2.2.2.2.2.2.2.2.1.1 T k p h
+
+theorem agree_grow {A A' B B' : RLog} {k : Nat} (h : agree A B k) (hA : A <+: A') (hB : B <+: B') :
+    agree A' B' k := by
+  obtain ⟨h1, h2, h3⟩ := h
+  obtain ⟨tA, rfl⟩ := hA
+  obtain ⟨tB, rfl⟩ := hB
+  refine ⟨by simp; omega, by simp; omega, ?_⟩
+  rw [List.take_append_of_le_length h1, List.take_append_of_le_length h2, h3]
+
+theorem CommitW.growsH {σ σ' : PState} (hG : GrowsH σ σ') {T k p : Nat} (h : CommitW σ T k p) :
+    CommitW σ' T k p := by
+  obtain ⟨hc, ha, hag⟩ := h
+  obtain ⟨g1, ⟨_, g2'⟩, g3, g4, -, -, g7, -, g9, -⟩ := hG
+  have hg : HG σ σ' := ⟨g1, g3, fun T => (g4 T).1, fun T hT => (g4 T).2 (Or.inl hT), g2'⟩
+  exact ⟨committed_grow hg g7 hc, cfgAdm_grow hg hc.1 ha, agree_grow hag g9 (g4 T).1⟩
+
+/-- (helper fx, 2026-11-30; sd's finding 3, helper sg's statements) **What the run keeps of `σ` besides
+`PInv`** (`proto.FixedCfg`, `proto.LeaderSelfAck`; `gprot.GX` keeps both in raft's invariant, the first in a
+run that fixes the configuration, `GNames.cfgFixed = true`, as the traced deployment's): every server a
+bootstrap voter and no configuration entry past index 1 (so every quorum of the binding's `Server` is a
+quorum of the configuration a commitment counts), and a leader that left its term acknowledged its whole
+leader log (the binding's `Acked` counts the node itself). `sim_fsmApply.law`'s follower arm needs them. -/
+def RunInv (σ : PState) : Prop := FixedCfg σ ∧ LeaderSelfAck σ
+
 /-- (2026-11-30, helper sf) **A commit `c` recorded at a term `≤ t`**: within `chain`, and covered by a
 commit summary (`termLen`) of a term `≤ t` (`RecOk` with integer arguments; `c ≤ 0` is recorded). Stable:
 `chain` and `termLen` only grow, and it is monotone in `t` and antitone in `c`. -/
@@ -414,9 +446,11 @@ structure Sim (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) : Pro
       (V ℓ).dur.term = T ∧ p.2 = logOf (σ.llog T ++ es))
   chain : ∃ L, S.chain = logOf L ∧ L <+: σ.C
   /-- (2026-11-30, helper sa) every commit summary `termLen[x] = len` is within `chain` and covered by
-  a recorded commit of a term `≤ x` (`BecomeLeader`'s `LeaderCompleteness` check reads it). -/
+  a commit of a term `≤ x` (`BecomeLeader`'s `LeaderCompleteness` check reads it); (helper fx) a commit
+  `committed` by an admissible configuration and in `C` (`CommitW`: a recorded one, or the binding's
+  `LedCommit` of a follower). -/
   termLen : ∀ x ∈ S.termLen, x.2 ≤ (S.chain.length : Int) ∧
-    ∃ (T0 k' p : Nat), (T0 : Int) ≤ x.1 ∧ x.2 ≤ (k' : Int) ∧ σ.commits T0 k' p
+    ∃ (T0 k' p : Nat), (T0 : Int) ≤ x.1 ∧ x.2 ≤ (k' : Int) ∧ CommitW σ T0 k' p
   viol : S.viol = []
   /-- (I3, 2026-11-30, helper sa) a node reported as leader is a recorded leader of its term, raft's,
   and its stores hold that term's leader log (its announced append, if any, not yet made). -/
@@ -1149,45 +1183,23 @@ command after the last one applied (raft's `isFSM.Apply`: `k0 < k`, `noCmdBetwee
 commit `c` the tracer reads (`CommitIndex()`, within the durable prefix: `durLb`): `c` is not above the
 node's reported commit (`SeeCommit`'s first arm), or a leader commit of a term `≤` the node's (R4's leader
 `cidxProv`; `LedCommit`), or a follower commit within the pending request (R4's follower `cidxProv`, R5's
-`fseen` of the flight; `SeeCommit`'s third arm, the binding's `LedCommit` not holding: see the note, §8),
-which the node has acknowledged (raft's `ackFollower`, which must fire before `setCommitIndex`: the note's
-finding). -/
+`fseen` of the flight; `SeeCommit`'s third arm, or its second if the binding's `LedCommit` holds: then the
+commit is `committed` and admissible in the entry's term, by `RunInv`, helper fx), which the node has
+acknowledged (raft's `ackFollower`, which must fire before `setCommitIndex`: the note's finding). -/
 abbrev sim_fsmApply.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (idx c k : Nat) (e : PEntry),
-    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → nameOf i ∈ S.ready → S.cfg.server[k]? = some (nameOf i) →
+    Sim cfg S σ V → PInv σ → RunInv σ → i ∈ σ.srvs → nameOf i ∈ S.ready → S.cfg.server[k]? = some (nameOf i) →
     (V i).applied < idx → idx ≤ c → ent (V i).cur.log idx = some e → e.kind = kCommand →
     (∀ q, (V i).applied < q → q < idx → ∀ e', ent (V i).cur.log q = some e' → e'.kind ≠ kCommand) →
     c ≤ (σ.srv i).dur.1 →
     ((c : Int) ≤ S.commitIndex[k]! ∨ (∃ T', T' ≤ (V i).cur.term ∧ LedOk S σ i T' c) ∨
-      (S.ledCommit k c = .ok false ∧ ∃ src prev pt ents lci,
+      (∃ src prev pt ents lci,
         (V i).flight = some (aeFact src i (V i).cur.term prev pt ents lci) ∧ c ≤ lci ∧ c ≤ prev + ents.length ∧
         σ.leader (V i).cur.term = some src ∧ σ.acked i (V i).cur.term (prev + ents.length) ∧
         AEok σ (V i).cur.term prev pt ents lci ∧
         agree (V i).cur.log (σ.llog (V i).cur.term) (prev + ents.length))) →
     ∃ S', Takes S (atNode (nameOf i) (evApply idx e c)) S' ∧
       Sim cfg S' σ (upd V i { V i with applied := idx }) ∧ TokOk S' (.cidx (nameOf i) c)
-
-/-- **H2's fixed configuration** (helper sg, 2026-11-30; sd's finding 3, what `sim_fsmApply.law`'s follower arm
-needs in place of its premise `S.ledCommit k c = .ok false`): every server is a voter of the bootstrap
-configuration, and no leader log holds a configuration entry past index 1 (the orchestrator never changes
-membership, and a leader appends commands, no-ops and barriers only). With it, the configuration a
-commitment of any term counts is the bootstrap one at index 1 (`cfgAdm σ T k 1` for `k ≤ |llog T|`), and
-every quorum of the binding's `Server` is one of it. **Not a consequence of `PInv`/`IKinds`**: the model
-allows `leaderAppendCfg`; it is an invariant of the deployment, which raft's ghost state must carry (no
-`leaderAppendCfg` step fires: raft's `appendConfigurationEntry` is never called). -/
-def FixedCfg (σ : PState) : Prop :=
-  (∀ j ∈ σ.srvs, j ∈ σ.cv σ.g.data) ∧ ∀ T k e, ent (σ.llog T) k = some e → e.kind = kConfig → k = 1
-
-/-- **A leader that left its term acknowledged its whole leader log** (helper sg, 2026-11-30; the other half
-of sd's finding 3). The binding's `LedCommit(n, c)` counts the node itself (`Acked` starts with `[n]`), but
-`committed σ T c p` needs an acknowledgement (`σ.acked`) from every member of the quorum, the leader
-included. Raft's leader acknowledges its own log after each store (`ackLeader`, `dispatchLogs`), on its main
-goroutine, so it has acknowledged all of `llog T` by the time it leaves `T` (a term step of the same
-goroutine). **Not a consequence of `PInv`**: the model allows `setTerm` between `leaderAppend` and the
-leader's `ack`; an invariant of raft's code (a raft-side ghost fact). -/
-def LeaderSelfAck (σ : PState) : Prop :=
-  ∀ T ℓ, σ.leader T = some ℓ → T < σ.term ℓ → σ.len0 T < (σ.llog T).length →
-    σ.acked ℓ T (σ.llog T).length
 
 /-- **rpc.reply, a vote or pre-vote whose commit moved** (B 349-368, `LateCommit` at B 353): as the unmoved
 laws (`sim_replyVote`, `sim_replyPrevote`), the reported commit `cm` above the node's, within its durable
