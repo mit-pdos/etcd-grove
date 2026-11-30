@@ -68,6 +68,26 @@ theorem State.restart_cfg (s : State) (k : Nat) : (s.restart k).cfg = s.cfg := r
 theorem State.restartAs_cfg (s : State) (k : Nat) (u : Undo) (l : List Entry) : (s.restartAs k u l).cfg = s.cfg := by
   unfold State.restartAs; split <;> rfl
 
+/-! ## `Matching` -/
+
+/-- `Matching`'s predicate at position `i` (0-based, Go's `k = i + 1`). -/
+def matchP (a b : List Entry) (i : Nat) : Bool :=
+  if (a[i]!).term == (b[i]!).term then
+    a[i]! == b[i]! && !(i > 0 && (a[i - 1]!).term != (b[i - 1]!).term)
+  else true
+
+theorem matching_eq (a b : List Entry) : matching a b = (List.range (min a.length b.length)).all (matchP a b) := rfl
+
+theorem range_all_succ (f : Nat → Bool) (i : Nat) :
+    (List.range (i + 1)).all f = ((List.range i).all f && f i) := by
+  rw [List.range_succ, List.all_append]; simp
+
+theorem matching_false {a b : List Entry} {i : Nat} (hi : i < min a.length b.length) (h : matchP a b i = false) :
+    matching a b = false := by
+  rw [matching_eq, Bool.eq_false_iff]; intro hall
+  rw [List.all_eq_true] at hall
+  have := hall i (List.mem_range.2 hi); rw [h] at this; cases this
+
 end HraftCheck
 end EtcdGrove
 end Perennial
