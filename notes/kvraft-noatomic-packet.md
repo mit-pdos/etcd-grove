@@ -647,3 +647,46 @@ kind the brief allows; building it.
   state after `becomeFollower`); `stepFollower.untracedTriple` restates it.
 - *Tactic fact:* a store lemma's premise that mentions the state must be given as a `by` block (`(Hhl := by intro h hf; exact
   …)`), not a `fun`: the `fun` is elaborated before `wp_apply` unifies the state and pins it to the wrong one.
+
+**Step 2b: in progress, not built (2026-11-30, eighth session).** Work saved on the local and pushed branch
+`raft-tier2-t2-wip/2026-11-30` (commit `263c5a2505`, on top of step 2a; does not build). Rebase it onto this branch and
+continue. What it holds:
+- `Defs.lean` (section `prvals_ok`, now with `[GoGlobalContext] [GoSemanticsFunctions]`; the rest in `prvals_ok2`):
+  `TermFromL ls T x` (`.mono`, `.past` (needs `LogNoWrap`), `.kept`, `.zero`), `TermsKept T ls ls'` (`.of_eq`, `.app` for an
+  append of `T`-entries), `PrAk s v p` (`.next_ge`, `.fields`, `.sentEntries`, `.becomeSnapshot`), `PrAkOk s`,
+  `PrvalsOk s := (bound) ∧ PrAkOk s` with `.of_fields` (defaulted `ht hf hd`, and `hak` conditional on a leader stepping as
+  one), `.insert` (new `Ha`), `.mono_log` (new `Hk`), `.lookupAk`, `.ak_grow`; `ResetPr.prAk` (section `prvals_ok3`).
+- `InvRaftPhys.lean`: `wp_store_leadC`/`_stepC` premises now `… → False` (not a leader stepping as one), `wp_store_TermC`
+  (and `raft.wp_store_Term`) take the same `Hpt`, `wp_store_stateC` takes `Hpa` (F2 at the new role); the log accessors
+  (`_log_at`, `_snp`, `_atW`, `CVW_log_at(Q)`, `ownRaftPhys_log_at`) take `⌜s.role = .leader → s.stepfn = stepFuncOf .leader →
+  TermsKept s.term s.logst ls'⌝` after the `logLast` one; `ownRaftPhysC_view` takes it with `g.ak = s.gh.ak`; `pr_upd` returns
+  and takes `PrAk` of `to` (pattern `⟨%Hok, %Hak, %Hnw, …⟩`); `ak_record` by `ak_grow`. InvRaftPhys checks (lean-check).
+- Patched: `reset` (window), `becomeLeader` (`ResetPr.prAk`; self insert exempt), `appendEntry` (main and RaftNoAx's own:
+  `TermsKept.app`), `maybeSendAppend` (`sentEntries_ak`, SentCommit), `sendHeartbeat`, the same-log give-backs
+  (`TermsKept.of_eq`: Bootstrap, RawNodeApiLinked, appliedTo, handleHeartbeat, InvRawnode ×2, loadState, restore, maybeCommit).
+- **Spec premise (internal, no caller):** `raft.loadState.spec` gains `s.role ≠ .leader` (its term store; only `Link` uses the
+  spec, `newRaft` proves `loadState` inline). Ledger entry still to write.
+
+*Left for step 2b (from the last full build's errors, main tree; RaftTla/RaftNoAx/KvRaft follow):*
+1. **`maybeSendSnapshot` needs a premise, and the snapshot conjunct must change.** `BecomeSnapshot(i)` keeps F2 only if the
+   snapshot's index `i ≥ Next - 1`, which the spec does not say. Two callers in `maybeSendAppend`: (a) `term(Next-1)` failed:
+   `Next - 1 < prev.index ≤ i`; (b) `entries(Next)` returned `ErrCompacted` (D19i: the *storage* compacted past `Next`; `Next`
+   may be above `prev.index`), so `i ≥ Next` comes from the storage's snapshot. So replace `PrAk`'s snapshot clause
+   `TermFromL … 0` by `TermFromL … (uint.Z p.pendingSnapshot + 1)` (`BecomeProbe` from `StateSnapshot` sets `Next = max(Match,
+   Pending) + 1 ≥ Pending + 1`), drop `TermFromL.zero`/the current `PrAk.becomeSnapshot`, and give `maybeSendSnapshot.spec` a
+   premise that its snapshot is at or past `Next` (the vocabulary `raftLog.snapshot`'s post and `storPast` offer; F3's `.snap`
+   needs `i ≥ Next` too, for the snapshot's term).
+2. `stepLeader/Rest.lean` (the `Progress` helper at line ~116 over `pr_upd`, and every arm: `MaybeUpdate`/`BecomeReplicate`
+   (recorded, or the probe shortcut at `Next = Match + 1`), `MaybeDecrTo` (recorded), `BecomeProbe` (from replicate:
+   `TermFromL (Match + 1)`; from snapshot: the clause of item 1), `MsgSnapStatus`, `MsgUnreachable`, `MsgHeartbeatResp`), and
+   RaftNoAx's own `stepLeader.lean`/`stepLeader/MsgProp.lean`.
+3. `switchToConfig` (premise: F2 of `pvs`) and `applyConfChange` (premise: the leader's last entry of its term, for
+   `initProgress`'s `Next = max(lastIndex, 1)`), and their callers (`RawNode.ApplyConfChange`, `node.run`(`_gated`),
+   `Bootstrap`, the traced ones), which derive it from the ghost state.
+4. The log give-backs not yet patched: `handleAppendEntries` (228, 245: a follower, `fun h => absurd …`),
+   `appliedSnap` (141, `CVW_log_at`), `MsgStorageAppendResp` (4 sites), `TracedRaftStep`, `TracedRawNodeAdvance` (`_snp`).
+5. Then regenerate the copies, full build, the ledger entries (`loadState`, `maybeSendSnapshot`, `switchToConfig`,
+   `applyConfChange`), commit.
+
+*Steps 3 and 4 unchanged from the plan above* (F3 on `ReplSends` under the two guards, discharged in `raft.Step` by `NStateWf`,
+`HldOk` and `AppOk`'s `m.dst ≠ id`; `msgF3` in `isMessage .app/.snap`; then the elimination).
