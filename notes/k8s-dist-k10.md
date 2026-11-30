@@ -1311,3 +1311,41 @@ Before → after, `Serve.spec`'s post: `… ∗ ⌜x.Kind' = 5 → y.WFailed' = 
 3. Next: the far op (`storeOp_svcOp`, K12b): `srvOk := srvAnsOk c g0`, `factsOf x o := ∃ oc, srvAnsOk c g0 x oc o`
    (`Hsrv` = refl, `Hunk` = `srvAnsOk_unk`), from `Serve.spec` with `srvAnsOk_of_serve`; then K10-17's `Compacted`
    provenance once `gap1-compacted` lands.
+
+## K10-31 (2026-11-30): lean merged (902ce08945 + hraft H1 = 81ad9d4273); the provenance's bottom drafted, not checked
+
+**Merge.** `git merge refs/remotes/gh/lean` (81ad9d4273) committed clean as `1d2ddc52af`: no conflicts; the merge
+drivers kept ten entries on STATUS's line and appended the older ones to `status-history.md` (only additions vs
+lean, 20167 lines ≥ both sides). Build of the leaves (fk-lean1): see "Builds" below.
+
+**Packet §7.9** gains coordinator-E's decision (02:49Z): F1's wrap-free premise is an optional cleanup, not pending.
+
+**The provenance, drafted (uncommitted, never checked: context stop):** patch `/shared/tmp/k10/k10-31-provenance-wip.patch`
+(`git apply`). The bottom of K10-17's chain, posts only:
+- `k8s.rangeErrSound` (`client/v3/kubernetes/Defs.lean`) gains the compacted half
+  `□ (⌜d = compactedDesc⌝ -∗ ⌜Is-cond⌝ -∗ ∃ R σ crev, □ Q R σ ∗ ⌜crev ≤ σ.rev ∧ sint.Z o ≤ σ.rev ∧
+  sint.Z (rangeRev (W64 σ.rev) o) < crev⌝)` (C1's premise verbatim) and a lemma `rangeErrSound_mono` (move to `Q'`).
+- `futureΨ` (`KvGetFuture.lean`) gains the compacted conjunct; `rangePre_VF` discharges C1's compacted arm with it;
+  `kvGetFuture.law_of_specG` gives the new half (`compactedDesc ∈ handlerDescs`). `kvGetFuture.law`'s text is
+  unchanged (it names `rangeErrSound`).
+- In process: `View.lean` from `rangeErrReply_compactedV … (Or.inr hs)`. Transports: `Client__ListV`, `Client__GetV`,
+  `store__getList` (via `rangeErrSound_mono`; its `readErrIs` keeps the future half: `icases … -`).
+
+**Plan (next), up K10-16's (a) chain:** check the patch (lc.sh on Defs, KvGetFuture, View, Client__ListV/GetV,
+store__getList; then `etc/importers.py --uses rangeErrSound`); then `readErrIs` + `listReadError` + `GetList`'s
+`listErr` arm carry the C1 fact at the read's revision (raw, `∃ R σ crev, □ Q R σ ∗ …`); "revision ≠ 0" needs
+`σ.rev < 2^63` (F1), available where `Q` is concrete: the dist store's read updates carry `kvRoom σ` (`CallD.lean`
+172-243, `RevBoundD`), so derive it in `call.specG`'s `EOther` arm as `rawCompOk x y.Raw'`; then `compacted.spec`,
+`Serve.spec`'s conjunct, and `srvAnsOk_of_serve` without `hcp`.
+
+### Builds
+
+Build of record: fk-lean1 at `1d2ddc52af`, targets (`Proof.github_com.mit_pdos.etcd_grove.examples.` +) `k8s.all.TopLevelRobustness`,
+`k8s.etcd3.Results`, `k8s.dist.RunStoreLinked`, `k8s.dist.CompactorLinked`, `k8s.compactor.DistLinked`,
+`etcd.dist.TopLevelRobustness`, `k8s.dist.StoreDoOk`, `k8s.dist.TopLevelWitness`, `k8s.dist.EtcdClientDistLinked`: exit 0,
+13945 jobs, 2298 s, no breaks to fix; log `/shared/tmp/k10/build-k10-31-merge.log`.
+
+### Handoff K10-31 (START HERE)
+
+1. Branch `k12a/2026-11-29`: merge `1d2ddc52af`, notes commit after it. Lean unchanged since the merge.
+2. Next: the plan above, starting with `/shared/tmp/k10/k10-31-provenance-wip.patch`.

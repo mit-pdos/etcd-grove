@@ -394,3 +394,10 @@ error has header `≤ ask`), as C1's `o.rev < σ.rev` (the reviewer's fix 3).
 Run (60 s, 3-member cluster, 27 partitions, 25 restarts, 1324 compactions; log `/shared/tmp/gap1c/compacted-stress.log`):
 PASS; revision 0: 231,399 linearizable and 116,133 serializable ok, 0 compacted; just above the committed
 revision: 3 compacted, 0 refuted under the strict check; positive control 32,381 compacted.
+
+**F1's wrap-free premise: a later cleanup, not a pending item** (coordinator-E, 2026-11-30 02:49Z). The reviewer's
+alternative premise (`0 < o.rev < crev ≤ σ.rev`, or C1 plus `σ.rev < 2^63`) is an optional clarity follow-up for a
+later cleanup pass of the trusted text, not an open item of GAP-1: the arm as landed is sound (F1 is in the safe
+direction), and in the theorems over it the fired state's revision stays below `2^63` anyway, since the `2^48` step
+bound of the executions keeps `σ.rev < 2^63`. A consumer that needs "never at revision 0" takes the bound from its
+update `Q` (e.g. `kvRoom σ`) or from that step bound.
