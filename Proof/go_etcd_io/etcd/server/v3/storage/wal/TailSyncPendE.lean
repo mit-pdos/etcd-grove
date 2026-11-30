@@ -98,7 +98,7 @@ theorem walLentRes_relend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
 with `walLentRes_relend`: the new layout F-Z or `TailPend`). -/
 theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
     (F : GMap Ino SegFl) (dir : GoString) (γ : GName) (k : Nat) (p : Bool) (tg : TailG)
-    (hnt : ¬ tornIn C Mr s Ls dir) :
+    (hnt : p = true → ¬ tornIn C Mr s Ls dir) :
     ⊢ walTailsRes (W := W) C Mr s Ls F -∗ walLentTokB (W := W) dir γ k p -∗ tailVar (W := W) γ tg -∗
       ∃ (d : WalDur) (lay : WalLay) (g0 : SegG),
         ⌜s.wal !! dir = some d ∧ Ls !! dir = some lay ∧ lay.segs.getLast? = some g0 ∧
@@ -136,8 +136,14 @@ theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
   isplit
   · iintro %lay' %g %F' %hp'
     obtain ⟨hg', hZ, hB', hF, hFo, he⟩ := hp'
-    ihave HL := walLentRes_tt (W := W) (fun d => d ≠ dir ∧ tornIn C Mr s Ls d)
-      (fun d h => ⟨fun e => hnt (e ▸ h), h⟩) $$ HL
+    -- `dir` is not torn: by the kind-`false` token (`TornReg`), or (`p = true`, Repair) by `hnt`
+    ihave ⟨Hk, HL⟩ : walLentTokB (W := W) dir γ k p ∗
+        walLentRes (W := W) T Ls (fun d => d ≠ dir ∧ tornIn C Mr s Ls d) $$ [Hk HL]
+    · cases p
+      · iapply walLentRes_tt_lent (W := W) dir γ k (by rw [HT]; simp) _ (fun d h1 h2 => ⟨h1, h2⟩) $$ Hk HL
+      · iframe Hk
+        iapply walLentRes_tt (W := W) (fun d => d ≠ dir ∧ tornIn C Mr s Ls d)
+          (fun d h => ⟨fun e => hnt rfl (e ▸ h), h⟩) $$ HL
     imod walLentRes_relend T Ls dir γ k p lay' hZ $$ Hk HL with ⟨Hk, HL⟩
     ihave HL := walLentRes_tt (W := W) _ (tornIn_off (Ls' := <[dir := lay']> Ls) (fun _ _ => rfl)
       (fun k hk => GMap.lookup_insert_ne _ _ (Ne.symm hk))) $$ HL
@@ -217,7 +223,7 @@ theorem walInvBody_syncPE (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Root
     ⟨%K, %cp, Hdk, Hcp, %Hdko⟩, %HAt, Hnms, %Hbd⟩
   icases walCut_agree cp none $$ Hcp Hcf with %Hcpe
   subst Hcpe
-  icases walTailsRes_cutPE C Mr s Ls F dir γ k p tg (HW.not_tornIn hC dir) $$ Htl Hk Hv with
+  icases walTailsRes_cutPE C Mr s Ls F dir γ k p tg (fun _ => HW.not_tornIn hC dir) $$ Htl Hk Hv with
     ⟨%d, %lay, %g0, %hp, Hv, Htlc⟩
   obtain ⟨hd, hl, hg, htg, hZP⟩ := hp
   obtain ⟨pre, hs⟩ := List.getLast?_eq_some_iff.1 hg
