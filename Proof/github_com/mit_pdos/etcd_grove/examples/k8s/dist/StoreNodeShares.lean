@@ -14,7 +14,7 @@ bound `monoListLbOwn γsh l0` of its changes; and, for each client `c` the machi
 API server count), the store service at `addrsL[c]` (`svcAddr`, `remote.Serve`'s) whose slot update is
 `storeUpdD` at the orchestrator's `c0` (`inOk := storeInOk c0 g0`, `srvOk := srvAnsOk c0 g0`, `factsOf` the
 answers' facts: what `storeServe_op` runs). Pure: `threadBound GF ≤ 2 ^ 30 - 1` (`Serve.spec`'s and
-`NewStoreOnly.spec`'s) and `g0`'s floor below its history (`Serve.spec`'s).
+`NewStoreOnly.spec`'s) and `g0`'s floor below its history (`Serve.spec`'s), and fewer than `2 ^ 32` endpoints (`client.Rotate`'s premise; K12b-13, as `cN`'s).
 -/
 module
 
@@ -57,7 +57,7 @@ def sN (w : Workload) (a : w64) (addrsL epsL : List GoString) : IProp GF :=
       (kc0 cl0 : Loc) (K0 : K8sEtcd GF) (mt0 lt0 : Loc) (γh γs γsh : GName) (σ₀ : KVState)
       (l0 : List (List mvcc.Change)),
       ⌜Γ.auth = false ∧ plainEndpoints epsL ∧ threadBound GF ≤ 2 ^ 30 - 1 ∧
-        uint.nat g0.st.rv ≤ g0.hist.length⌝ ∗
+        uint.nat g0.st.rv ≤ g0.hist.length ∧ epsL.length < 2 ^ 32⌝ ∗
       etcd_dist.membersAt (Gg := hG.goose_globalGS) epsL Γ ∗
       kInvD γ (storeCfgK kc0 cl0 K0 mt0 lt0 γh) g0 γs γsh σ₀ ∗
       etcd_dist.kvPfxHP Γ.kv regP γs (fun _ => True) γsh σ₀ ∗ monoListLbOwn γsh l0 ∗

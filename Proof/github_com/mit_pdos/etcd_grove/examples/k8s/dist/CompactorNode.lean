@@ -75,15 +75,6 @@ theorem cwP_writeKeyShared : cwP <+: go!"/k8sdist-compactor/w" :=
     unfold cwP
     rfl⟩
 
-/-- The members' address facts at a rotation of their addresses. -/
-theorem membersAt_rotateL [NetProtoGS] (Γ : etcd_dist.DistView) (eps : List GoString) (i : Nat) :
-    etcd_dist.membersAt (Gg := hG.goose_globalGS) eps Γ ⊢
-      etcd_dist.membersAt (Gg := hG.goose_globalGS) (etcd_dist.rotateL eps i) Γ := by
-  unfold etcd_dist.membersAt
-  refine intuitionistically_of_intuitionistic.2.trans (BigSepL.bigSepL_intro fun k x hx => ?_)
-  obtain ⟨j, hj⟩ := List.getElem?_of_mem (etcd_dist.mem_rotateL (List.mem_of_getElem? hx))
-  exact intuitionistically_elim.trans (BigSepL.bigSepL_lookup hj)
-
 set_option maxHeartbeats 3200000 in
 theorem CompactorNode.wp_proof
     (hV : Nonempty (client.WEnv GF))

@@ -16,6 +16,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.CmpInv
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.EtcdClientDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.WatchClientDistK
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Shares
 
 @[expose] public section
 
@@ -83,6 +84,15 @@ theorem cmpClient_of_new [_root_.Perennial.context.Assumptions]
   ihave #HW := clientWatchOk_of_dist wp_Watch wp_ErrAny hAs cl w eps V Γ $$ [P1 P2 P3 Hwc]
   · iframe #
   iframe #
+
+/-- The members' address facts at a rotation of their addresses. -/
+theorem membersAt_rotateL [NetProtoGS] (Γ : etcd_dist.DistView) (eps : List GoString) (i : Nat) :
+    etcd_dist.membersAt (Gg := hG.goose_globalGS) eps Γ ⊢
+      etcd_dist.membersAt (Gg := hG.goose_globalGS) (etcd_dist.rotateL eps i) Γ := by
+  unfold etcd_dist.membersAt
+  refine intuitionistically_of_intuitionistic.2.trans (BigSepL.bigSepL_intro fun k x hx => ?_)
+  obtain ⟨j, hj⟩ := List.getElem?_of_mem (etcd_dist.mem_rotateL (List.mem_of_getElem? hx))
+  exact intuitionistically_elim.trans (BigSepL.bigSepL_lookup hj)
 
 end arms
 
