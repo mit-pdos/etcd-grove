@@ -288,7 +288,7 @@ compaction, the cut, the boot) re-establish the clause. F1: `isAcked` at index `
 acknowledgements as `isAcked`, so the rejection's `isMessage` must carry `ackFrag` itself. F2/F3 as planned (the leader's
 per-peer `Next` companion of `PrvalsOk`; `msgF3` a conjunct `True` but for `.app`/`.snap`).
 
-**Stage 1b design, refined (2026-11-30, approved by the lead; not started).** The volatile clause is per entry, with no
+**Stage 1b design, refined (2026-11-30, approved by the lead; started: see "Stage 1b, built" below).** The volatile clause is per entry, with no
 quantification over full prefixes or batch decompositions. Let `new D0 f := uint.Z D0.base.index' < uint.Z f.index' ∧
 plogTermAt D0.base D0.ents f.index' ≠ some f.term'`. `cutWitV γ id D0 b l` is persistent and says two things:
 - (A) `new D0 b → witE γ id D0 b true`;
@@ -311,3 +311,59 @@ and `snap.isSome ∨ 0 < k`, under two facts the `RawNode` discharges at its `Re
 without F2, `witE`'s disjunct gets a fourth case, the received message itself (`∃ m, isMessage γ m ∗ ⌜m.term = L' ∧
 m.dst = id ∧ …⌝`), removed in stage 2 by `isMessage_msgF3`. `app_accept` may then need a hypothesis `m.dst = id` from its Go
 callers (to check).
+
+**Stage 1b, built (2026-11-30, second session; commits `a0fd9fecda`, `c4cd6ac379`).** No spec, top-level text,
+axiom, `sorry` or trusted code changed; nothing below is wired into `ownRaftGhost` yet.
+
+- `GhostState.lean` (before `ownLogGhost`): `ackFrag` (moved from `EnterCutLag`), `DNew D0 f`, `MsgCarries id L' f m`
+  (the interim fourth case: `m.term = L'`, `m.dst = id`, `f` an entry of an `.app` or the id of a `.snap`), `msgF3 γ m`
+  (F3's planned shape, with `ackFrag`; `True` but for `.app`/`.snap`), `witE γ id D0 f b` (the last conjunct
+  `⌜b = false⌝ ∨ commitIn γ X f.index' L'`), `cutWitV γ id D0 b l` (`□ ((⌜DNew D0 b⌝ -∗ witE … b true) ∗ ∀ e, ⌜e ∈ l ∧
+  DNew D0 (entId e)⌝ -∗ witE … (entId e) false)`), and `durWit γ id s := ∃ D0, cutWitV γ id D0 s.base s.log ∗
+  ⌜D0.term ≤ s.term⌝` (persistent; the ghost variable binds `D0` in 1b's second half).
+- `Protocol/CutWitV.lean` (new): `cutWitV_reset` (against the cut state `S`, given `DurFull S (fp ++ l)`, `FullOk b fp`,
+  `PlogWf b l`), `cutWitV_ext`, `witE_self`/`cutWitV_append_self` (a leader's append, from `leadFull γ T X`),
+  `witE_app`/`cutWitV_accept` (from the message; `plogMaybeAppend_mem` gives the membership premise),
+  `cutWitV_restore`, `witDis_elim` (F3 removes the interim case), and **the cut-side lemma `cutWitV_cut`**: `CutOk D0
+  snap es k → (snap.isSome ∨ 0 < k) → (H1: ∀ sn, snap = some sn → snapId = b) → (H2: snap = none → ∀ e0, es.head? =
+  some e0 → e0 ∈ l) → □ (∀ m, isMessage γ m -∗ msgF3 γ m) -∗ cutWitV γ id D0 b l -∗ cutWitM γ id D0 snap es`. H2 is
+  stated as membership (the unstable entries are a suffix of the log, `log = sents ++ uents`), not through `DurFull`.
+  At the state level: `durWit_congr`, `durWit_reset`, `durWit_append_self`, `durWit_accept` (premises `m.ty = .app`,
+  `m.dst = id`, `m.term = s.term`, base and term kept, membership), `durWit_restore`.
+- `app_accept`'s `m.dst = id`: available. `StepC.appAccept`/`StepR.appAccept` (and `snapRestore`) carry it; the
+  dispatchers (`Refinement.lean:5776`, `RefinementDyn.lean:856`) drop it today (`_`, `h2`): add it to
+  `ownRaftGhost_step_app_accept`'s and `_snap_restore`'s hypotheses and pass it.
+
+**Remaining work of stage 1b (exact).**
+
+1. *The conjunct, without the ghost variable (step 2a; builds on its own).* `ownRaftGhost` gains `"#Hdw" ∷ durWit γ id
+   s` last; `ownRaftGhost_intro` gains the premise `durWit γ id s` last. Measured (scratch test, 2026-11-30): iris-lean's
+   `iapply … $$ specs` leaves an unspecified trailing premise as the **last** goal, after the bullets; `iexact` does
+   **not** see through `psendMsgs`/`padoptLeader` (`cutWitV … s.base` against `… (psendMsgs {s with …} []).base` fails),
+   so every rebuild needs `durWit_congr γ id s _ (by rfl) (by rfl) (…)` (`rfl` works). Sites: the 35
+   `ownRaftGhost_intro` calls of `Refinement.lean` (each: one more goal at the end, `iapply durWit_congr … $$ Hdw`, or
+   the step's law), the other intro calls (`Enter.lean` cut/restart/boot, `Facts.lean` alloc ×5, `GhostState.lean`,
+   `LemmasXt.lean` ×2, `StepGhostMode.lean`), and the ~95 unfold-and-rebuild sites (`iframe …` lists gain `Hdw`;
+   `grep -rn 'unfold ownRaftGhost\|iunfold ownRaftGhost'`). Per step: higherTerm/campaign raise the term
+   (`durWit_congr`, term `≤`); `propose`/`win`: `durWit_append_self` with the leader's `leadFull γ s.term (fp ++ log)`
+   from the new state's `ownLogGhost_lead_full` (and `PlogWf` lookups for the appended entries); `app_accept`:
+   `durWit_accept` (`plogMaybeAppend_mem … Happ`); `snap_restore`: `durWit_restore`; the cut (`ownRaftGhost_cutQ`):
+   output the old `durWit γ id s` (for stage 3's `cutWitV_cut`), rebuild with `durWit_reset S'` (its `DurFull` premise
+   is the cut's); boot/restart/alloc: `durWit_reset` against the started state (`raft_restart` already proves the
+   `DurFull`; alloc/boot from the bootstrap log, `RaftState.init`'s or the boot state's). The traced paths
+   (`Traced*.lean`, which rebuild `ownRaftGhost` themselves: RecvHb, RecvApp, RecvAppAcc, RecvLeadAccGates, RecvUTHb,
+   RecvUTResp, PropBundle, StartNode, NodeRun) need the same per-step reasoning as their untraced step.
+2. *The binding (step 2b).* `CrashNames.d : GName` (toList/toList_inj to eight names), allocated in `raft_arm`;
+   `durWit` becomes `∃ D0, cview γ id CrashNames.d (1 : Qp).half D0 ∗ cutWitV … ∗ ⌜…⌝` (spatial); `ownRawNode`/
+   `ownRawNodeAt` gain `cview γ id CrashNames.d (1 : Qp).half rs.dur` (a new last conjunct and `ownRawNode_intro_tr`
+   premise: ~50 constructions, most passing it through). `raftArmed` holds `∃ D, ghostVar x.d 1 D`; `raft_stop` takes
+   the RawNode's half too: `ownRawNode_ghost` (`InvNodeRun.lean:1925`) returns it with `ownRaftGhost`, so `run`'s
+   `stopAns` and `node__Stop` carry it, and `rawNode_vacate_holds` takes it from the unfolded node. `raft_restart`/
+   `raft_start_boot`/alloc set it to the started state and return the RawNode's half (its builders,
+   `RestartNode`/`RawNodeStart`/`TracedStartNode`/`NewRawNode`, put `rs.dur` at that state). The cut
+   (`ownRaftGhost_cutQ`) takes the RawNode's half, agrees `D0 = rs.dur` (`nodeCrashInv_agree` on the two `cview`s and
+   `genView`'s arm), and sets both to `S'`; its caller (`InvRawnodeReady`'s handout) passes the half and gets it back
+   at `S'` = the new `rs.dur`.
+3. Stage 3 (as planned): at the `Ready`, discharge H1/H2 and apply `cutWitV_cut` to the handed-out old clause; stage 2
+   proves `isMessage_msgF3`.
+
