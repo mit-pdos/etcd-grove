@@ -833,7 +833,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     iunfold ownRaftGhostR at Hown
     icases Hown with ⟨Hg, %HI, #Hfr⟩
     ihave #Hm := recv_one γ _ $$ Hrecv
-    imod ownRaftGhost_step_snap_restore γ id r.p m h1 h3 h4 h5 h6 h7 $$ Hnc Hm Hg with ⟨Hnc, Hg⟩
+    imod ownRaftGhost_step_snap_restore γ id r.p m h1 h2 h3 h4 h5 h6 h7 $$ Hnc Hm Hg with ⟨Hnc, Hg⟩
     ihave #Hfr' := HS $$ %fp' %h10.2
     imodintro
     iframe Hnc
@@ -854,7 +854,7 @@ theorem ownRaftGhostR_stepR_in (γ : RaftNames) (decB : CCDec) (M : DecMap) (c0 
     ihave #HrR : logRecs γ base0 r.full $$ []
     · unfold RState.full; iapply logRecs_full γ r.p.base r.fp r.p.log HI.full $$ Hfr HrL
     icases appKnow_of_msg γ r m h1 (reDyn_of HD) (full_wf _ _ _ HI.full HwL) $$ Hm HrR with %HK
-    imod ownRaftGhost_step_app_accept γ id r.p m lastnewi es' h1 h3 h4 h5 h6 h7 $$ Hnc Hm Hg with ⟨Hnc, Hg⟩
+    imod ownRaftGhost_step_app_accept γ id r.p m lastnewi es' h1 h2 h3 h4 h5 h6 h7 $$ Hnc Hm Hg with ⟨Hnc, Hg⟩
     imodintro
     iframe Hnc
     iunfold ownRaftGhostR

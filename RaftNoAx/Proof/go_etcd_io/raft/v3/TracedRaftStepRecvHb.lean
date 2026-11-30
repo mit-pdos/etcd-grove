@@ -121,7 +121,7 @@ theorem ownRaftGhost_hbFacts (γ : RaftNames) (id : w64) (s : PState) (m : Msg) 
       isplitl [Hvirt Hlg Hlcm Hrd]
       · iunfold ownRaftGhost
         iexists γs, V, πc, kl
-        iframe Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd
+        iframe Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd Hdw
         ipureintro; exact ⟨Hsname, Hfresh, Hidnz, Hhist, Hlead_ok, Hfollower_votes, Hrole_ok, Hmode⟩
       isplitr; · ipureintro; exact Hbt.1 Htr
       iframe Hrecs
@@ -140,7 +140,7 @@ theorem ownRaftGhost_hbFacts (γ : RaftNames) (id : w64) (s : PState) (m : Msg) 
       isplitl [Hvirt Hlg Hlcm Hrd]
       · iunfold ownRaftGhost
         iexists γs, V, πc, kl
-        iframe Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd
+        iframe Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd Hdw
         ipureintro; exact ⟨Hsname, Hfresh, Hidnz, Hhist, Hlead_ok, Hfollower_votes, Hrole_ok, Hmode⟩
       isplitr; · ipureintro; exact Hbt.1 Htr
       iframe Hrecs
@@ -155,7 +155,7 @@ theorem ownRaftGhost_hbFacts (γ : RaftNames) (id : w64) (s : PState) (m : Msg) 
     isplitl [Hvirt Hlg Hlcm Hrd]
     · iunfold ownRaftGhost
       iexists γs, V, πc, kl
-      iframe Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd
+      iframe Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd Hdw
       ipureintro; exact ⟨Hsname, Hfresh, Hidnz, Hhist, Hlead_ok, Hfollower_votes, Hrole_ok, Hmode⟩
     isplitr; · ipureintro; exact Hbt.1 Htr
     iframe Hrecs

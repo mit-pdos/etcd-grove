@@ -423,6 +423,141 @@ theorem isMessage_app_inv (γ : RaftNames) (m : Msg) :
   unfold isMessage; rw [Hty]
   iintro H; iexact H
 
+/-! #### The volatile divergence clause at a received message (2026-11-30, T2 stage 1b; moved from
+`CutWitV.lean` for step 2a) -/
+
+variable [CrashGS GF] in
+/-- A snapshot message's leader log, with its commit at the snapshot. -/
+private theorem isMessage_snap_lead (γ : RaftNames) (m : Msg) :
+    m.ty = .snap →
+    ⊢ isMessage (GF := GF) γ m -∗ ∃ bL l fp, leadPrefix γ m.src m.term bL l ∗
+      ⌜plogTermAt bL l m.index = some m.logterm⌝ ∗ lpfull γ m.src m.term bL l fp ∗
+      commitIn γ (fp ++ l) m.index m.term := by
+  intro Hty
+  unfold isMessage; rw [Hty]
+  iintro ⟨-, -, ⟨%bL, %l, %fp, #H1, %H2, #H3, #H4, -⟩, -⟩
+  iexists bL, l, fp
+  isplitr; · iexact H1
+  isplitr; · ipureintro; exact H2
+  isplitr; · iexact H3
+  iexact H4
+
+variable [CrashGS GF] in
+/-- (2026-11-30, T2) **An append request's entry has a witness** (interim: the message itself, to
+`id`): its leader's full log of the message's term. -/
+theorem witE_app (γ : RaftNames) (id : w64) (D0 : RaftState) (m : Msg) (e : EntryM) :
+    m.ty = .app → m.dst = id → uint.Z D0.term ≤ uint.Z m.term → e ∈ m.entries →
+    ⊢ isMessage (GF := GF) γ m -∗ witE γ id D0 (entId e) false := by
+  intro Hty Hdst Hle He
+  iintro #Hm
+  icases isMessage_app_inv γ m Hty $$ Hm with
+    ⟨%Hpay, -, ⟨%bL, %l, %fp, #Hlp, %Hpure, #Hfull, -⟩, -⟩
+  icases lpfull_fp γ m.src m.term bL l fp $$ Hfull with ⟨-, %Hfp⟩
+  unfold witE
+  iexists m.term, fp ++ l
+  isplitr; · iapply leadFull_intro γ m.src m.term bL l fp $$ Hlp Hfull
+  isplitr
+  · ipureintro
+    refine ⟨Hle, ?_⟩
+    obtain ⟨Hwf, Hnw⟩ := Hpay
+    obtain ⟨k, Hk⟩ := List.getElem?_of_mem He
+    have Hki := Hwf k e Hk
+    have Hkl : k < m.entries.length := (List.getElem?_eq_some_iff.1 Hk).1
+    have Hb := plog_prefix_batch bL l (entryID.mk m.logterm m.index) m.entries Hnw Hpure.1 Hpure.2
+      e.Index' (by simp only at Hki ⊢; push_cast at Hki; omega)
+      (by simp only at Hki ⊢; push_cast at Hki; omega)
+    have Hr := (plogTermAt_some_range _ _ _ _ Hpure.1).1
+    show plogTermAt base0 (fp ++ l) e.Index' = some e.Term'
+    rw [full_term_at bL fp l _ Hfp.1 (by simp only at Hki Hr; push_cast at Hki; omega), Hb]
+    exact plogTermAt_lookup _ _ _ k e Hk (by simp only at Hki ⊢; exact Hki)
+  isplitr
+  · iright; iright; iexists m
+    isplitr; · iexact Hm
+    ipureintro; exact ⟨rfl, Hdst, Or.inl ⟨Hty, e, He, rfl⟩⟩
+  ileft; ipureintro; rfl
+
+variable [CrashGS GF] in
+/-- (2026-11-30, T2) **An accepted `MsgApp`** (`app_accept`): the new log's entries are the old
+log's or the message's (`plogMaybeAppend_mem`), which the message's leader witnesses. -/
+theorem cutWitV_accept (γ : RaftNames) (id : w64) (D0 : RaftState) (b : entryID) (l l' : List EntryM)
+    (m : Msg) :
+    m.ty = .app → m.dst = id → uint.Z D0.term ≤ uint.Z m.term →
+    (∀ e ∈ l', e ∈ l ∨ e ∈ m.entries) →
+    ⊢ cutWitV (GF := GF) γ id D0 b l -∗ isMessage γ m -∗ cutWitV γ id D0 b l' := by
+  intro Hty Hdst Hle Hsub
+  iintro #Hw #Hm
+  iapply cutWitV_ext γ id D0 b l l' (· ∈ m.entries) Hsub $$ Hw
+  imodintro
+  iintro %e %He
+  iapply witE_app γ id D0 m e Hty Hdst Hle He.1 $$ Hm
+
+variable [CrashGS GF] in
+/-- (2026-11-30, T2) **A restored `MsgSnap`** (`snap_restore`): the new base, the snapshot, has its
+leader's log with the leader's commit at it (interim: the message itself, to `id`); the log is
+empty. -/
+theorem cutWitV_restore (γ : RaftNames) (id : w64) (D0 : RaftState) (m : Msg) :
+    m.ty = .snap → m.dst = id → uint.Z D0.term ≤ uint.Z m.term →
+    ⊢ isMessage (GF := GF) γ m -∗ cutWitV γ id D0 (entryID.mk m.logterm m.index) [] := by
+  intro Hty Hdst Hle
+  iintro #Hm
+  icases isMessage_snap_lead γ m Hty $$ Hm with ⟨%bL, %l, %fp, #Hlp, %Hidx, #Hfull, #Hcm⟩
+  icases lpfull_fp γ m.src m.term bL l fp $$ Hfull with ⟨-, %Hfp⟩
+  have Hr := (plogTermAt_some_range _ _ _ _ Hidx).1
+  have HX : plogTermAt base0 (fp ++ l) m.index = some m.logterm := by
+    rw [full_term_at bL fp l _ Hfp.1 Hr]; exact Hidx
+  unfold cutWitV
+  imodintro
+  isplitr
+  · iintro %_
+    unfold witE
+    iexists m.term, fp ++ l
+    isplitr; · iapply leadFull_intro γ m.src m.term bL l fp $$ Hlp Hfull
+    isplitr; · ipureintro; exact ⟨Hle, HX⟩
+    isplitr
+    · iright; iright; iexists m
+      isplitr; · iexact Hm
+      ipureintro; exact ⟨rfl, Hdst, Or.inr ⟨Hty, rfl⟩⟩
+    iright; iexact Hcm
+  · iintro %e %He
+    exact absurd He.1 (by simp)
+
+variable [CrashGS GF] in
+/-- (2026-11-30, T2 stage 1b) **An accepted `MsgApp`** (`app_accept`; `plogMaybeAppend_mem` gives
+the new log's membership premise). -/
+theorem durWit_accept (γ : RaftNames) (id : w64) (s s' : PState) (m : Msg) :
+    m.ty = .app → m.dst = id → m.term = s.term → s'.base = s.base → s'.term = s.term →
+    (∀ e ∈ s'.log, e ∈ s.log ∨ e ∈ m.entries) →
+    ⊢ durWit (GF := GF) γ id s -∗ isMessage γ m -∗ durWit γ id s' := by
+  intro Hty Hdst Hmt Hb Ht Hsub
+  iintro #H #Hm
+  iunfold durWit at H
+  icases H with ⟨%D0, #Hw, %Hle⟩
+  unfold durWit
+  iexists D0
+  rw [Hb, Ht]
+  isplitr
+  · iapply cutWitV_accept γ id D0 s.base s.log s'.log m Hty Hdst (by rw [Hmt]; exact Hle) Hsub
+      $$ Hw Hm
+  ipureintro; exact Hle
+
+variable [CrashGS GF] in
+/-- (2026-11-30, T2 stage 1b) **A restored `MsgSnap`** (`snap_restore`): the snapshot the base, the
+log empty. -/
+theorem durWit_restore (γ : RaftNames) (id : w64) (s s' : PState) (m : Msg) :
+    m.ty = .snap → m.dst = id → m.term = s.term → s'.base = entryID.mk m.logterm m.index →
+    s'.log = [] → s'.term = s.term →
+    ⊢ durWit (GF := GF) γ id s -∗ isMessage γ m -∗ durWit γ id s' := by
+  intro Hty Hdst Hmt Hb Hl Ht
+  iintro #H #Hm
+  iunfold durWit at H
+  icases H with ⟨%D0, -, %Hle⟩
+  unfold durWit
+  iexists D0
+  rw [Hb, Hl, Ht]
+  isplitr
+  · iapply cutWitV_restore γ id D0 m Hty Hdst (by rw [Hmt]; exact Hle) $$ Hm
+  ipureintro; exact Hle
+
 private theorem isMessage_heartbeat_inv (γ : RaftNames) (m : Msg) :
     m.ty = .heartbeat →
     ⊢ isMessage (GF := GF) γ m -∗
@@ -729,6 +864,8 @@ private theorem ownRaftGhost_step_stale (γ : RaftNames) (id : w64) (s : PState)
   · ipureintro; exact ⟨fun h => absurd rfl h, fun h => by cases h⟩
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 private theorem matchedOk_nonleader (γ : RaftNames) (id : w64) (s : PState) (fp : List EntryM) :
     s.role ≠ .leader → ⊢ matchedOk (GF := GF) γ id s fp := by
@@ -1534,6 +1671,18 @@ theorem ownRaftGhost_step_win_reg (γ : RaftNames) (c : CfgM) (id : w64) (s : PS
       rw [Hs2role] at h'; cases h'
   · lcm_mono
   · iexact Hrd
+  · have Hes : ∀ e' ∈ [e], e'.Term' = s2.term ∧
+        plogTermAt base0 (fp ++ s2.log) e'.Index' = some e'.Term' := by
+      intro e' he'
+      rw [List.mem_singleton.1 he']
+      refine ⟨by rw [Hs2term, Heterm], ?_⟩
+      rw [HF2, plogTermAt_app_r _ _ _ _ (by rw [HLF, Heidx]; omega)]
+      have h0 : (uint.Z e.Index' - plogLastIndexZ base0 (fp ++ s.log) - 1).toNat = 0 := by
+        rw [HLF, Heidx]; omega
+      rw [h0]
+      simp
+    iapply durWit_append_self γ id s _ [e] (fp ++ s2.log) s2.term ?_ ?_ ?_ ?_ Hes $$ Hdw Hfull2
+    all_goals first | exact Hs2base | exact Hs2log | rfl | (rw [Hs2term]; exact Int.le_refl _)
 
 variable [CrashGS GF] in
 /-- (2026-11-11, trace-check Q8 stage 1 slice 25b) **The last phase of a win, taken**: `winPend`'s
@@ -1668,6 +1817,8 @@ theorem ownRaftGhost_step_beat (γ : RaftNames) (id : w64) (s : PState) (ms : Li
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- `Step.sendApps`: as `Step.win`'s broadcast. -/
@@ -1728,6 +1879,8 @@ theorem ownRaftGhost_step_send_apps (γ : RaftNames) (c : CfgM) (id : w64) (s : 
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- `Step.propForward`: the forwarded proposal carries the received one's entries, and
@@ -1772,6 +1925,8 @@ theorem ownRaftGhost_step_prop_forward (γ : RaftNames) (id : w64) (s : PState) 
     unfold msgTks
     simp only [Msg.mkV, Hty, ↓reduceIte]
     iexact Htk
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- `Step.appResp`: the new `Match` is the old one or the acknowledgement the message
@@ -1821,6 +1976,8 @@ theorem ownRaftGhost_step_app_resp (γ : RaftNames) (id : w64) (s : PState) (m :
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- `Step.reMatch` (2026-10-13): each new `Match` is `0` (acknowledged for free) or the
@@ -1860,6 +2017,8 @@ theorem ownRaftGhost_step_rematch (γ : RaftNames) (id : w64) (s : PState) (mt :
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- `Step.commit`: a quorum of `Match`es at least `n` is a commit fact `cq`, which extends
@@ -2028,6 +2187,8 @@ theorem ownRaftGhost_step_commit (γ : RaftNames) (c : CfgM) (id : w64)
   · ipureintro; exact Hrole_ok
   · iexact Hlcm
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- `Step.appStale`: back to follower of `m.src` in the same term, and acknowledge the
@@ -2181,6 +2342,8 @@ theorem ownRaftGhost_step_app_reject (γ : RaftNames) (id : w64) (s : PState) (m
   · ipureintro; exact ⟨fun h => absurd rfl h, fun h => by cases h⟩
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 /-! ### An acknowledged index is within a leader's log (2026-10-16, stage R8a) -/
 
@@ -2217,6 +2380,8 @@ theorem ownRaftGhost_ackIn_le (γ : RaftNames) (id : w64) (s : PState) (i : w64)
   · ipureintro; exact Hlead_ok
   · ipureintro; exact Hfollower_votes
   · ipureintro; exact Hrole_ok
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- (2026-10-19, D21 M3) A node's term at index `1`, if its log has one, is the bootstrap log's
@@ -2272,6 +2437,8 @@ theorem ownRaftGhost_term1 (γ : RaftNames) (id : w64) (s : PState) :
   · ipureintro; exact Hlead_ok
   · ipureintro; exact Hfollower_votes
   · ipureintro; exact Hrole_ok
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- (2026-10-19, D21 M3) With a non-empty bootstrap log a leader's last index is at least `2`:
@@ -2326,6 +2493,8 @@ theorem ownRaftGhost_leader_last (γ : RaftNames) (id : w64) (s : PState) :
   · ipureintro; exact Hlead_ok
   · ipureintro; exact Hfollower_votes
   · ipureintro; exact Hrole_ok
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- (stage II helper) The event history only grows with the pending list. -/
@@ -2619,6 +2788,8 @@ theorem ownRaftGhost_step_heartbeat (γ : RaftNames) (id : w64) (s : PState) (m 
   · ipureintro; exact ⟨fun h => absurd rfl h, fun h => by cases h⟩
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 variable [CrashGS GF] in
@@ -2633,6 +2804,7 @@ the batch itself. -/
 theorem ownRaftGhost_step_app_accept (γ : RaftNames) (id : w64) (s : PState) (m : Msg)
     (lastnewi : w64) (es' : List EntryM) :
     m.ty = .app →
+    m.dst = id →
     m.src ≠ id →
     m.term = s.term →
     s.role ≠ .leader →
@@ -2651,7 +2823,7 @@ theorem ownRaftGhost_step_app_accept (γ : RaftNames) (id : w64) (s : PState) (m
                             then m.commit else lastnewi) }
            [Msg.mk .appResp id m.src s.term false lastnewi
               (W64 0) (W64 0) (W64 0) []]) md := by
-  intro Hty Hfid Hterm Hrole Hcidx Happ
+  intro Hty Hdst Hfid Hterm Hrole Hcidx Happ
   iintro Hnc #Hm Hown
   iunfold ownRaftGhost at Hown
   icases Hown with ⟨%γs, %V, %πc, %kl, H⟩
@@ -3051,6 +3223,8 @@ theorem ownRaftGhost_step_app_accept (γ : RaftNames) (id : w64) (s : PState) (m
   · ipureintro; exact ⟨fun h => absurd rfl h, fun h => by cases h⟩
   · lcm_mono
   · rd_mono
+  · iapply durWit_accept γ id s _ m Hty Hdst Hterm ?_ ?_ ?_ $$ Hdw Hm
+    all_goals first | rfl | exact fun e he => plogMaybeAppend_mem _ _ _ _ _ _ Happ e he
 
 /-- Freezing a batch of stamped entries into the leader's term log: their indices are
 past everything in it (`leadLogOwn`'s bound) and do not wrap. Each is frozen with the
@@ -3589,6 +3763,16 @@ theorem ownRaftGhost_step_propose (γ : RaftNames) (id : w64) (s : PState)
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · rd_mono
+  · icases lpfull_fp $$ Hpf' with ⟨-, %Hfp'⟩
+    have Hes : ∀ e ∈ nw, e.Term' = (pappend s nw).term ∧
+        plogTermAt base0 (fp' ++ (pappend s nw).log) e.Index' = some e.Term' := by
+      intro e he
+      obtain ⟨k, Hk⟩ := List.getElem?_of_mem he
+      exact ⟨(Hnwk k e Hk).2, plogTermAt_full_mem s.base fp' (s.log ++ nw) e Hfp'.1 Hwl'
+        (List.mem_append_right _ he)⟩
+    iapply durWit_append_self γ id s _ nw (fp' ++ (pappend s nw).log) (pappend s nw).term ?_ ?_ ?_ ?_
+      Hes $$ Hdw HLf
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- `Step.snapStale`: back to follower of `m.src`, acknowledging the commit index --
@@ -3722,6 +3906,8 @@ theorem ownRaftGhost_step_snap_fastfwd (γ : RaftNames) (id : w64) (s : PState) 
   · ipureintro; exact ⟨fun h => absurd rfl h, fun h => by cases h⟩
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- A snapshot message shows its prefix (2026-10-14, reconfiguration stage B8): some prefix of
@@ -3758,6 +3944,7 @@ not have it. Histories move to the leader's log (`hist_replace`), which disagree
 the old log at the snapshot's index. -/
 theorem ownRaftGhost_step_snap_restore (γ : RaftNames) (id : w64) (s : PState) (m : Msg) :
     m.ty = .snap →
+    m.dst = id →
     m.src ≠ id →
     m.term = s.term →
     s.role ≠ .leader →
@@ -3774,7 +3961,7 @@ theorem ownRaftGhost_step_snap_restore (γ : RaftNames) (id : w64) (s : PState) 
                commit := m.index }
            [Msg.mk .appResp id m.src s.term false m.index
               (W64 0) (W64 0) (W64 0) []]) md := by
-  intro Hty Hfid Hterm Hrole Hlt Hnm
+  intro Hty Hdst Hfid Hterm Hrole Hlt Hnm
   iintro Hnc #Hm Hown
   iunfold ownRaftGhost at Hown
   icases Hown with ⟨%γs, %V, %πc, %kl, H⟩
@@ -3950,6 +4137,8 @@ theorem ownRaftGhost_step_snap_restore (γ : RaftNames) (id : w64) (s : PState) 
   · ipureintro; exact ⟨fun h => absurd rfl h, fun h => by cases h⟩
   · lcm_mono
   · rd_mono
+  · iapply durWit_restore γ id s _ m Hty Hdst Hterm ?_ ?_ ?_ $$ Hdw Hm
+    all_goals rfl
 
 /-! ### The refinement obligation -/
 
@@ -3990,6 +4179,8 @@ theorem ownRaftGhost_drain (γ : RaftNames) (id : w64) (s : PState) (o' out : Li
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · iexact Hrd
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- A step that changes only the outbox (growing by `ms`) and the read state: the read
@@ -4026,6 +4217,8 @@ theorem ownRaftGhost_rd (γ : RaftNames) (id : w64) (s s' : PState) (ms : List M
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · iexact Hrd
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- (2026-11-21) With the generation running (`notCrashed`, for an update that reads
@@ -4064,6 +4257,8 @@ theorem ownRaftGhost_rdN (γ : RaftNames) (id : w64) (s s' : PState) (ms : List 
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · iexact Hrd
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 theorem isMessage_readIndex_tr (γ : RaftNames) (m m' : Msg) :
@@ -4282,6 +4477,8 @@ theorem ownRaftGhost_rdR (γ : RaftNames) (id : w64) (s s' : PState) (ms : List 
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · iexact Hrd
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- (2026-11-21) With the generation running (`notCrashed`, for an update that reads
@@ -4320,6 +4517,8 @@ theorem ownRaftGhost_rdRN (γ : RaftNames) (id : w64) (s s' : PState) (ms : List
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · iexact Hrd
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- A request with its facts and credit arriving at the leader whose commit index is at an
@@ -5007,6 +5206,8 @@ theorem ownRaftGhost_step_higherTerm (γ : RaftNames) (id : w64) (m : Msg) (s : 
   · ipureintro; exact ⟨fun h => absurd rfl h, fun h => by cases h⟩
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_of_lt Hlt
 
 variable [CrashGS GF] in
 theorem ownRaftGhost_step_grantVote (γ : RaftNames) (id : w64) (m : Msg) (s : PState)
@@ -5069,6 +5270,8 @@ theorem ownRaftGhost_step_grantVote (γ : RaftNames) (id : w64) (m : Msg) (s : P
       rw [← Hsame]; exact Hrole_ok.1 Hr
     · lcm_mono
     · rd_mono
+    · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+      all_goals first | rfl | exact Int.le_refl _
   · -- a first vote: a pending promise, with its justification
     have Hfree : (virt V πc).voted !! s.term = none := by
       rw [Hhist.2]; simp only [Hnovote, ↓reduceIte]
@@ -5140,6 +5343,8 @@ theorem ownRaftGhost_step_grantVote (γ : RaftNames) (id : w64) (m : Msg) (s : P
       exfalso; apply Hidnz; rw [← Hnovote]; exact (Hrole_ok.1 Hr).symm
     · lcm_mono
     · rd_mono
+    · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+      all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 theorem ownRaftGhost_step_rejectVote (γ : RaftNames) (id : w64) (m : Msg) (s : PState) (Hty : m.ty = .vote) (Hto : m.dst = id) :
@@ -5165,6 +5370,8 @@ theorem ownRaftGhost_step_rejectVote (γ : RaftNames) (id : w64) (m : Msg) (s : 
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 theorem ownRaftGhost_step_recordVote (γ : RaftNames) (id : w64) (m : Msg) (s : PState)
@@ -5201,6 +5408,8 @@ theorem ownRaftGhost_step_recordVote (γ : RaftNames) (id : w64) (m : Msg) (s : 
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 theorem ownRaftGhost_step_lose (γ : RaftNames) (c : CfgM) (id : w64) (s : PState) (Hrole : s.role = .candidate) (Hnq : JLost c s.votes) :
@@ -5226,6 +5435,8 @@ theorem ownRaftGhost_step_lose (γ : RaftNames) (c : CfgM) (id : w64) (s : PStat
   · ipureintro; exact ⟨fun h => absurd rfl h, fun h => by cases h⟩
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- `StepR.stepDown` (2026-10-14, stage B5): a leader becomes a follower at its term. Its
@@ -5257,6 +5468,8 @@ theorem ownRaftGhost_step_stepDown (γ : RaftNames) (id : w64) (s : PState)
       (fun h => by cases h) $$ Hlcm
   · iapply rdOwn_mono' γ id s (pbecomeFollower s s.term (W64 0)) (fun h => by cases h) (fun _ => Or.inl rfl) (Int.le_refl _) rfl rfl
       (Nat.le_refl _) (List.Subperm.refl _) (fun h => by cases h) $$ Hrd
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 theorem ownRaftGhost_step_drain (γ : RaftNames) (id : w64) (s : PState) (o' : List Msg) (Hsub : o'.Subperm s.outbox) :
@@ -5286,6 +5499,8 @@ theorem ownRaftGhost_step_drain (γ : RaftNames) (id : w64) (s : PState) (o' : L
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 theorem ownRaftGhost_step_takeReads {E : CoPset} (γ : RaftNames) (id : w64) (s : PState) :
@@ -5309,6 +5524,8 @@ theorem ownRaftGhost_step_takeReads {E : CoPset} (γ : RaftNames) (id : w64) (s 
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · iexact Hrd
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 theorem ownRaftGhost_step_sendFree (γ : RaftNames) (id : w64) (s : PState) (m : Msg)
@@ -5340,6 +5557,8 @@ theorem ownRaftGhost_step_sendFree (γ : RaftNames) (id : w64) (s : PState) (m :
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 theorem ownRaftGhost_step_abandon (γ : RaftNames) (id : w64) (s : PState) (Hrole : s.role ≠ .leader) :
@@ -5364,6 +5583,8 @@ theorem ownRaftGhost_step_abandon (γ : RaftNames) (id : w64) (s : PState) (Hrol
   · ipureintro; exact ⟨fun h => absurd rfl h, fun h => by cases h⟩
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 theorem ownRaftGhost_step_zeroAck (γ : RaftNames) (id : w64) (s : PState) (dst : w64) :
@@ -5392,6 +5613,8 @@ theorem ownRaftGhost_step_zeroAck (γ : RaftNames) (id : w64) (s : PState) (dst 
   · ipureintro; exact Hrole_ok
   · lcm_mono
   · rd_mono
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 /-- `Step.campaign` (extracted from `ownRaftGhost_stepC` on 2026-10-14, stage B5, with the step's
@@ -5562,6 +5785,8 @@ theorem ownRaftGhost_step_campaign (γ : RaftNames) (c : CfgM) (id : w64) (s : P
         | (simp [psendMsgs, pbecomeCandidate]; omega)
         | (dsimp only [psendMsgs, pbecomeCandidate]; word)
         | rfl
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | (dsimp only [psendMsgs, pbecomeCandidate]; word)
 
 /-- A ghost step with the commit invariant's registry half open (2026-10-14, stage R): its
 contents `regsOwn` are threaded through, for the commits (`ownRaftGhost_step_commit`). -/
@@ -5773,10 +5998,10 @@ theorem ownRaftGhost_stepC_in (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) 
     exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_lose γ c id s Hrole Hnq))))
   | drain s o' Hsub =>
     exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_drain γ id s o' Hsub))))
-  | appAccept m s lastnewi es' Hty _ Hfid Hterm Hrole Hcm Happ _ =>
+  | appAccept m s lastnewi es' Hty Hdst Hfid Hterm Hrole Hcm Happ _ =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
     ihave #Hm := recv_one $$ Hrecv
-    imod ownRaftGhost_step_app_accept γ id s m lastnewi es' Hty Hfid Hterm Hrole Hcm Happ $$ Hnc Hm Hown with ⟨Hnc, Hown⟩
+    imod ownRaftGhost_step_app_accept γ id s m lastnewi es' Hty Hdst Hfid Hterm Hrole Hcm Happ $$ Hnc Hm Hown with ⟨Hnc, Hown⟩
     imodintro; iframe Hnc Hregs Hown
   | appStale m s Hty _ Hfid Hterm Hrole _ =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
@@ -5844,10 +6069,10 @@ theorem ownRaftGhost_stepC_in (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) 
     ihave Htk := (msgsTks_singleton γ m).1 $$ Htk
     imod ownRaftGhost_step_prop_forward γ id s m Hty $$ Hm Htk Hown with Hown
     imodintro; iframe Hnc Hregs Hown
-  | snapRestore m s Hty _ Hfid Hterm Hrole Hlt Hnm =>
+  | snapRestore m s Hty Hdst Hfid Hterm Hrole Hlt Hnm =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown
     ihave #Hm := recv_one $$ Hrecv
-    imod ownRaftGhost_step_snap_restore γ id s m Hty Hfid Hterm Hrole Hlt Hnm $$ Hnc Hm Hown with ⟨Hnc, Hown⟩
+    imod ownRaftGhost_step_snap_restore γ id s m Hty Hdst Hfid Hterm Hrole Hlt Hnm $$ Hnc Hm Hown with ⟨Hnc, Hown⟩
     imodintro; iframe Hnc Hregs Hown
   | snapFastfwd m s Hty _ Hfid Hterm Hrole Hlt Hmt =>
     iintro Hnc #Hrc Hregs Hrecv - - Hown

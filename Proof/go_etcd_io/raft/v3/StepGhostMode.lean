@@ -879,6 +879,8 @@ private theorem ownRaftGhost_leadInfo (γ : RaftNames) (id : w64) (ps : PState) 
   · ipureintro; exact Hlead_ok
   · ipureintro; exact Hfollower_votes
   · ipureintro; exact Hrole_ok
+  · iapply durWit_congr γ id ps _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
 private theorem leaderWit_isLeader' (γ : RaftNames) (id : w64) (ps : PState)

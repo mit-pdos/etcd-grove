@@ -816,6 +816,12 @@ theorem ownRaftGhost_cutQ (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) 
     ipureintro; exact ⟨rfl, Hfresh'⟩
   isplitl [Htl]
   · unfold slotTail; iexists γs; iframe Htl; ipureintro; exact Hsname
+  -- (2026-11-30, T2 step 2a) the volatile divergence clause, reset against the cut state
+  icases persistent_entails_right (wand_entails (ownLogGhost_cmt (GF := GF) γ id s kl _)) $$ Hlg
+    with ⟨⟨%fpc, %Hfpc, #Hfrc, -⟩, Hlg⟩
+  icases persistent_entails_right (wand_entails (ownLogGhost_wf (GF := GF) γ id s kl _)) $$ Hlg
+    with ⟨%Hwfc, Hlg⟩
+  ihave %HDc := Hdf $$ %fpc %Hfpc Hfrc
   iapply ownRaftGhost_intro γ id _ γs (virt (virtL E0 Q) (cutClose (virtL E0 Q) πc s.term)) [] kl
     Hsname Hidnz Hmode (PromsFresh_nil _)
     $$ Hslot Hvirt [] [] [] [] [] [Hlg] [] [] [] [Hlcm] [Hrd]
@@ -835,6 +841,8 @@ theorem ownRaftGhost_cutQ (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) 
   · rw [show lcmOwn (GF := GF) γ id { s with outbox := o' } = lcmOwn γ id s from rfl]
     iexact Hlcm
   · iexact Hrd
+  · iapply durWit_reset γ id { s with outbox := o' } S' fpc HDc Hfpc Hwfc
+      (by rw [Ht]; exact Int.le_refl _)
 
 variable [CrashGS GF] in
 /-- **The cut**, in a free generation (the synchronous client's): `ownRaftGhost_cutQ` with the
@@ -1951,7 +1959,10 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     · rw [show (restartP S b c).rd.pend.length + rdCount (restartP S b c).outbox = 0 from rfl]
       iexact Hcr0
     rw [show (restartP S b c).outbox = [] from rfl]; iapply msgsTks_nil
-  ipureintro; exact Hmd
+  isplitr; · ipureintro; exact Hmd
+  -- (2026-11-30, T2 step 2a) the volatile divergence clause, reset against the restored state
+  ihave %HD := HI1r $$ %fp %HfB Hfp
+  iapply durWit_reset γ id (restartP S b c) S fp HD HfB Hwfb (by rw [Hterm]; exact Int.le_refl _)
 
 /-- (stage II helper) Every entry of the bootstrap log is of term `1`: the commit invariant's boot
 arm records it, and a commit fact's log starts with the boot log, whose records say so. -/
@@ -2337,7 +2348,9 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
         from rfl]
       iexact Hcr0
     rw [show (bootPState γ.reBoot).outbox = [] from rfl]; iapply msgsTks_nil
-  ipureintro; exact Hmd
+  isplitr; · ipureintro; exact Hmd
+  -- (2026-11-30, T2 step 2a) the volatile divergence clause, against the boot's log
+  iapply durWit_boot γ id (bootPState γ.reBoot) Hbase (by rw [Hlog]; exact Hwfb)
 
 variable [CrashGS GF] in
 /-- **The slot moved to the next generation** (a stop's and a crash's): the virtual maps reset to
@@ -2403,7 +2416,7 @@ theorem raft_stop (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {md : Bo
   iintro Hnc ⟨#Hinv, Hgv⟩ Hg
   unfold ownRaftGhost
   icases Hg with ⟨%γs, %V, %πc, %kl, %Hsname, #Hslot, Hvirt, -, -, %Hidnz, -, -, -, -, Hlg, -, -, -,
-    Hlcm, Hrd, -⟩
+    Hlcm, Hrd, -, -⟩
   unfold ownLogGhost
   icases Hlg with ⟨%γm, %terms, %fp, %γw, %wins, %Htname, Hterms, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, %Hwname, Hwins, -, -, -, -, #Hcinv, -⟩
