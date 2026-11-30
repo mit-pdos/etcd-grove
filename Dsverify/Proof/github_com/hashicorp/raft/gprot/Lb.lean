@@ -304,6 +304,58 @@ theorem psLb_now (E : CoPset) (hE : ↑gprotN ⊆ E) (γ : GNames) (σ0 : PState
   · iframe Hb; ipureintro; exact hg
   · iexists σ; iframe Hlb; ipureintro; exact ⟨hg, hgr⟩
 
+/-! ## (#68 H2b, hook R9) Reading the servers' images -/
+
+theorem ImgG_peeks (γ : GNames) (σ : PState) (hnd : γ.srvs.Nodup) (M : SID → Img) :
+    ∀ (L : List SID), (∀ j ∈ L, j ∈ γ.srvs) →
+      ImgG (GF := GF) γ σ ∗ ([∗list] j ∈ L, imgQ γ j (M j)) ⊢
+        ImgG γ σ ∗ ([∗list] j ∈ L, imgQ γ j (M j)) ∗ ⌜∀ j ∈ L, ImgOk σ j (M j)⌝
+  | [], _ => by
+    iintro ⟨H, Hl⟩; iframe; ipureintro; intro j hj; cases hj
+  | a :: L, hL => by
+    iintro ⟨H, Hl⟩
+    ihave ⟨Ha, Hl⟩ := BigSepL.bigSepL_cons.1 $$ Hl
+    ihave ⟨H, Ha, %ha⟩ := ImgG_peek γ σ hnd a (hL a List.mem_cons_self) (M a) $$ [H Ha]
+    · iframe
+    ihave ⟨H, Hl, %hl⟩ := ImgG_peeks γ σ hnd M L (fun j hj => hL j (List.mem_cons_of_mem a hj)) $$ [H Hl]
+    · iframe
+    isplitl [H]; · iexact H
+    isplitl [Ha Hl]
+    · iapply BigSepL.bigSepL_cons.2; iframe
+    ipureintro
+    intro j hj
+    rcases List.mem_cons.1 hj with rfl | hj
+    · exact ha
+    · exact hl j hj
+
+/-- **Now, from a lower bound, with the images of the servers `L`**: the current state is later than
+`σ0` and each quarter `imgQ j (M j)` is `j`'s image there (`ImgOk`). -/
+theorem psLb_img (E : CoPset) (hE : ↑gprotN ⊆ E) (γ : GNames) (σ0 : PState) (L : List SID)
+    (hL : ∀ j ∈ L, j ∈ γ.srvs) (M : SID → Img) :
+    Inv (GF := GF) γ ∗ psLb γ σ0 ∗ ([∗list] j ∈ L, imgQ γ j (M j)) ⊢ |={E}=>
+      ∃ σ, ⌜GInv γ σ ∧ GrowsH σ0 σ ∧ ∀ j ∈ L, ImgOk σ j (M j)⌝ ∗ psLb γ σ ∗
+        [∗list] j ∈ L, imgQ γ j (M j) := by
+  iintro ⟨#Hinv, #H0, Hl⟩
+  iapply Inv_read γ E hE iprop(psLb γ σ0 ∗ [∗list] j ∈ L, imgQ γ j (M j))
+    iprop(∃ σ, ⌜GInv γ σ ∧ GrowsH σ0 σ ∧ ∀ j ∈ L, ImgOk σ j (M j)⌝ ∗ psLb γ σ ∗
+      [∗list] j ∈ L, imgQ γ j (M j))
+  · intro σ
+    iintro ⟨Hb, #H0, Hl⟩
+    ihave ⟨Hb, %hgr⟩ := InvBody_psLb_le γ σ0 σ $$ [Hb H0]
+    · iframe Hb H0
+    ihave ⟨Hb, #Hlb⟩ := InvBody_psLb γ σ $$ Hb
+    unfold InvBody CcfgG
+    icases Hb with ⟨%hg, Hh, Hs, Hr, Hm, Him⟩
+    ihave ⟨Him, Hl, %himg⟩ := ImgG_peeks γ σ (GInv_nodup γ hg) M L hL $$ [Him Hl]
+    · iframe
+    isplitl [Hh Hs Hr Hm Him]
+    · iframe; ipureintro; exact hg
+    · iexists σ
+      isplitr; · ipureintro; exact ⟨hg, hgr, himg⟩
+      isplitr; · iexact Hlb
+      iexact Hl
+  iframe; iframe #
+
 end lb
 
 end gprot
