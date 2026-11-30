@@ -481,6 +481,91 @@ theorem logDelete_ok (hs : s.Within b) {ev : Event} (he : ev.NumsOk) (n : Str) :
         ((compactLog_within hs ‹s.compactLog _ _ = some _›).mono (by omega))
     | exact a2_del_succ hs he hw ‹_› ‹_›
 
+/-! ## `Boot` -/
+
+theorem a2_undo_in {k : Nat} {u : Undo} (hs : s.Within b) (h : s.undo[k]! = some u) : u.Within b := by
+  by_cases hk : k < s.undo.length
+  · exact hs.undo _ (getElem!_mem hk) u h
+  · rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_none (by omega)] at h; cases h
+
+theorem a2_restartAs_within {k : Nat} {u : Undo} {l : List Entry} (hs : s.Within b) (hu : u.Within b)
+    (hl : logWithin b l) : (s.restartAs k u l).Within (b + 1) := by
+  obtain ⟨h1, h2, -, h4, h5, h6, -, h8, -, -, -, -, -⟩ := hu
+  have hs1 := hs.mono (Nat.le_succ b)
+  have hns : ({ s with
+    currentTerm := setInt s.currentTerm k u.term, voteTerm := setInt s.voteTerm k u.voteTerm,
+    voteFor := setStr s.voteFor k u.voteFor, log := setLog s.log k (effLog l u.snap u.base),
+    snap := setLog s.snap k u.snap, base := setInt s.base k u.base,
+    confirmed := setConfirmed s.confirmed k u.confirmed, role := setStr s.role k follower,
+    commitIndex := setInt s.commitIndex k 0, lastApplied := setInt s.lastApplied k u.snap.length,
+    transfer := setBool s.transfer k false, msgs := factsMinus s.msgs u.msgs,
+    votes := votesMinus s.votes u.votes } : State).Within (b + 1) := by
+    within_parts hs1
+    · exact setAt_P hs1.currentTerm (h1.mono (by omega))
+    · exact setAt_P hs1.voteTerm (h2.mono (by omega))
+    · exact setAt_P hs1.base (h6.mono (by omega))
+    · exact setAt_P hs1.commitIndex (numIn_zero _)
+    · exact setAt_P hs1.lastApplied ((length_in h8).mono (by omega))
+    · exact setAt_P hs1.confirmed ⟨h4.mono (by omega), h5.mono (by omega)⟩
+    · exact setAt_P hs1.log (effLog_P (P := logWithin (b + 1)) _ (hl.mono (by omega)) (h8.mono (by omega)))
+    · exact setAt_P hs1.snap (h8.mono (by omega))
+    · exact Nat.le_trans (factsMinus_length _ _) hs1.msgs_len
+    · exact factsMinus_P hs1.msgs
+    · exact Nat.le_trans (votesMinus_length _ _) hs1.votes_len
+    · exact votesMinus_P hs1.votes
+  unfold State.restartAs
+  dsimp only
+  split
+  · within_parts hns
+    · have := TermFn.with_length s.ledLog (s.currentTerm[k]!) l; have := hs.ledLog_len; omega
+    · exact TermFn.with_P _ _ _ hs1.ledLog ⟨(ct_in hs k).mono (by omega), hl.mono (by omega)⟩
+  · exact hns
+
+theorem a2_boot_restart {B k : Nat} (hs : s.Within b) (hB : b ≤ B) :
+    SuccIn B (some { s.restart k with undo := setUndo s.undo k none }) := by
+  refine SuccIn.some ?_
+  have h := (restart_within hs k).mono hB
+  within_parts h
+  exact setAt_P (fun o ho u hu => (hs.undo o ho u hu).mono hB) (fun u hu => by cases hu)
+
+theorem a2_boot_restartAs {B k : Nat} {u : Undo} {r : List Entry} (hs : s.Within b) (hB : b + 1 ≤ B)
+    (hu : s.undo[k]! = some u) (hr : subSeq (s.log[k]!) 1 u.keep = .ok r) :
+    SuccIn B (some { s.restartAs k u (concat r u.suffix) with undo := setUndo s.undo k none }) := by
+  have hu' := a2_undo_in hs hu
+  have hrw := logWithin_subSeq (log_in hs k) hr
+  have hrl := subSeq_length_le hr
+  have hl : logWithin b (concat r u.suffix) := by
+    refine ⟨?_, fun e he => ?_⟩
+    · simp only [concat, List.length_append]
+      have := hu'.2.2.2.2.2.2.2.2.1
+      rcases Int.le_total 0 (u.keep - 1 + 1) with hm | hm
+      · rw [Int.max_eq_right hm] at hrl; omega
+      · rw [Int.max_eq_left hm] at hrl; omega
+    · simp only [concat, List.mem_append] at he
+      rcases he with he | he
+      · exact hrw.2 e he
+      · exact hu'.2.2.2.2.2.2.1.2 e he
+  refine SuccIn.some ?_
+  have h := (a2_restartAs_within (k := k) hs hu' hl).mono hB
+  within_parts h
+  exact setAt_P (fun o ho u hu => (hs.undo o ho u hu).mono (by omega)) (fun u hu => by cases hu)
+
+theorem boot_ok (hs : s.Within b) {ev : Event} (he : ev.NumsOk) (n : Str) :
+    OkP (s.boot n ev) (SuccIn (b + ev.weight)) := by
+  have hw : b + 1 ≤ b + ev.weight := by unfold Event.weight; omega
+  unfold State.boot
+  okp2
+  all_goals first
+    | (guard_target =ₛ SuccIn (b + ev.weight) none; exact SuccIn.none _)
+    | with_reducible exact a2_boot_restart hs (by omega)
+    | with_reducible exact a2_boot_restartAs hs hw ‹_› ‹_›
+    | (refine SuccIn.some ?_
+       within_parts (hs.mono (show b ≤ b + ev.weight by omega))
+       all_goals (have := setAdd_length s.ready n; have := hs.ready_len
+                  first
+                    | omega
+                    | (split <;> omega)))
+
 end WOps
 end HraftCheck
 end EtcdGrove
