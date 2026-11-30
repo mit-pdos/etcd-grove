@@ -20,6 +20,7 @@ module
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.SinkDefs
 public import Dsverify.Proof.github_com.hashicorp.raft.core.Laws
 public import Perennial.Golang.Theory.Chan.Idioms.Broadcast
+public import Perennial.Golang.Theory.Chan.Idioms.Bag
 
 @[expose] public section
 
@@ -68,10 +69,67 @@ def roleInv (t : Loc) (tc : TracerCtx GF) : IProp GF :=
   iprop(∃ role : GoString,
     t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"lastRole"] ↦ role ∗ tc.roleR role)
 
+instance tr_hdrOk_persistent (h : github_com.hashicorp.raft.RPCHeader) (snd : github_com.hashicorp.raft.proto.SID) :
+    Persistent (github_com.hashicorp.raft.hdrOk (GF := GF) h snd) := by
+  unfold github_com.hashicorp.raft.hdrOk; infer_instance
+
+open github_com.hashicorp.raft (RPC RPCResponse hdrOk cidxProv) in
+/-- (helper tx) **What `reportReply(rpc, resp)` may do with raft's answer `resp`** (the caller's step `Q`
+after it): an error is not reported; an answer to an AppendEntries, a vote, a pre-vote or a TimeoutNow
+(the request read-only forever, the response struct owned, of the request's type) is reported as `rpc.reply`, with
+the commit index the tracer reads (`commitIndex`, with its provenance), by the caller's step, which takes
+back the response struct. -/
+def replyStep (tc : TracerCtx GF) (rpc : RPC) (resp : RPCResponse) (Q : IProp GF) : IProp GF :=
+  iprop((⌜resp.Error' ≠ interface.nil⌝ ∗ Q) ∨
+    (⌜resp.Error' = interface.nil⌝ ∗
+     ((∃ (p q : Loc) (rq : github_com.hashicorp.raft.AppendEntriesRequest)
+          (rp : github_com.hashicorp.raft.AppendEntriesResponse) (snd : github_com.hashicorp.raft.proto.SID)
+          (k0 : Nat) (ents : List github_com.hashicorp.raft.proto.Entry),
+        ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.AppendEntriesRequest.ty) #p ∧
+          resp.Response' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.AppendEntriesResponse.ty) #q⌝ ∗
+        p ↦□ rq ∗ hdrOk rq.RPCHeader' snd ∗ logPtrsAt rq.Entries' k0 ents ∗ q ↦ rp ∗
+        (q ↦ rp -∗ ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ∀ r : Nat,
+          emitStep tc.sc (evReplyV go!"append" (nameV snd) (aeReqV rq ents) (aeRespV rp) c) r
+            (fun r' => iprop(tc.sc.R r' ∗ Q)))) ∨
+      (∃ (p q : Loc) (rq : github_com.hashicorp.raft.RequestVoteRequest)
+          (rp : github_com.hashicorp.raft.RequestVoteResponse) (c0 : github_com.hashicorp.raft.proto.SID),
+        ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.RequestVoteRequest.ty) #p ∧
+          resp.Response' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.RequestVoteResponse.ty) #q⌝ ∗
+        p ↦□ rq ∗ hdrOk rq.RPCHeader' c0 ∗ q ↦ rp ∗
+        (q ↦ rp -∗ ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ∀ r : Nat,
+          emitStep tc.sc (evReplyV go!"vote" (nameV c0) (rvReqV rq) (voteRespV rp.Term' rp.Granted') c) r
+            (fun r' => iprop(tc.sc.R r' ∗ Q)))) ∨
+      (∃ (p q : Loc) (rq : github_com.hashicorp.raft.RequestPreVoteRequest)
+          (rp : github_com.hashicorp.raft.RequestPreVoteResponse) (c0 : github_com.hashicorp.raft.proto.SID),
+        ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.RequestPreVoteRequest.ty) #p ∧
+          resp.Response' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.RequestPreVoteResponse.ty) #q⌝ ∗
+        p ↦□ rq ∗ hdrOk rq.RPCHeader' c0 ∗ q ↦ rp ∗
+        (q ↦ rp -∗ ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ∀ r : Nat,
+          emitStep tc.sc (evReplyV go!"prevote" (nameV c0) (pvReqV rq) (voteRespV rp.Term' rp.Granted') c) r
+            (fun r' => iprop(tc.sc.R r' ∗ Q)))) ∨
+      (∃ (p q : Loc) (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c0 : github_com.hashicorp.raft.proto.SID),
+        ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.TimeoutNowRequest.ty) #p ∧
+          resp.Response' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.TimeoutNowResponse.ty) #q⌝ ∗
+        p ↦□ rq ∗ hdrOk rq.RPCHeader' c0 ∗
+        (∀ r : Nat,
+          emitStep tc.sc (evReplyTNV (nameV c0)) r (fun r' => iprop(tc.sc.R r' ∗ Q)))))))
+
+open github_com.hashicorp.raft (RPC RPCResponse) in
+/-- (helper tx) **The request in flight `f`** (`replyMu`'s, with the deployment's ghost `flightR`): none, or
+an `*inFlight` (fields never written) whose `in` channel raft answers on (`Pin`) and whose `out` channel is
+the transport's (`Pout`), with the step from raft's answer to the wire's (`replyStep`, which leaves
+`flightR null`: the flight is over once its reply is reported). -/
+def flightCell (tc : TracerCtx GF) (f : Loc) : IProp GF :=
+  iprop((⌜f = null⌝ ∗ tc.flightR null) ∨
+    ∃ (rpc : RPC) (inC outC : GoChan) (γi γo : ChanNames) (Pin Pout : RPCResponse → IProp GF),
+      ⌜f ≠ null⌝ ∗ f ↦□ github_com.hashicorp.raft.examples.antithesis.tracer.inFlight.mk rpc inC outC ∗
+      isChanBag γi inC Pin ∗ isChanBag γo outC Pout ∗
+      (∀ resp, Pin resp -∗ |={⊤}=> replyStep tc rpc resp iprop(Pout resp ∗ tc.flightR null)))
+
 /-- `replyMu`'s invariant: the request in flight. -/
 def replyInv (t : Loc) (tc : TracerCtx GF) : IProp GF :=
   iprop(∃ f : Loc,
-    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"flight"] ↦ f ∗ tc.flightR f)
+    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"flight"] ↦ f ∗ flightCell tc f)
 
 /-- **A `*Tracer` of `tc`** (persistent): its sink, its `attached` broadcast channel (names `γa`), its two
 locks. -/

@@ -59,7 +59,11 @@ theorem New.wp_proof : New.spec (GF := GF) := by
   · inext
     iunfold replyInv
     iexists _
-    iframe
+    iframe flight
+    iunfold flightCell
+    ileft
+    iframe Hfl
+    ipureintro; rfl
   imodintro
   iapply HΦ
   iexists γa
