@@ -43,48 +43,22 @@ theorem tracedLogs.StoreLogs.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spec 
     (wp_Begin : Sink.Begin.spec (GF := GF)) (wp_End : Sink.End.spec (GF := GF)) :
     tracedLogs.StoreLogs.spec (GF := GF) := by
   intro s tc x own Wl Ar Cl sl dq ptrs first es
-  wp_start as ⟨#Hts, %Hfe, Hsl, #Hps, HW, HAr0⟩
+  wp_start as ⟨#Hts, %Hfe, Hsl, #Hps, HW⟩
   iunfold isTLogs at Hts
-  icases Hts with ⟨%t, %γa, #Hin, #Ht, #Htr, #Hlog, #Hsync, #Hlaw⟩
+  icases Hts with ⟨%t, %γa, #Hin, #Ht, #Htr, #Hlog, #Hsync, #Hlaw, -⟩
   ihave #Htr' := Htr
   iunfold isTracer at Htr'
   icases Htr' with ⟨%sk, %ch, %rm, %fm, #Hsk, #Hsink, -, -, -, -, -, -⟩
   iunfold isLogStore at Hlog
   icases Hlog with ⟨-, -, -, #HSL, -⟩
-  obtain ⟨h1, hlen, hfl⟩ := Hfe
+  obtain ⟨h1, hlen, hfl, hne⟩ := Hfe
   ihave %Hsl := ownSlice_len _ _ _ $$ Hsl
   wp_auto
   wp_if_destruct
-  · -- empty: raft makes no image step; the caller's armed token
-    have hes : es = [] := by
-      apply List.eq_nil_of_length_eq_zero; rw [← hlen, Hsl.1]; word
-    subst hes
-    ihave HAr := HAr0 $$ %rfl
-    wp_bind (App (Val #(methods _ _ _)) _)
-    iapply (wp_wand (Φ := fun v => iprop(⌜v = #interface.nil⌝ ∗ Φ #interface.nil))) $$ [Hsl HW HAr HΦ]
-    · iapply HSL $$ %sl %dq %ptrs %first %([] : RLog) %_ %(And.intro h1 (And.intro hlen hfl)) Hsl Hps HW
-      iintro HW
-      iapply ncau_mono own (fun A => own (A.store first []))
-        (fun _ => iprop(Cl (.store first []) ∗ (sl ↦*{dq} ptrs -∗ Φ #interface.nil))) _ $$ []
-      · iintro %_ ⟨-, HK⟩ Hsl
-        isplitr
-        · ipureintro; rfl
-        iapply HK $$ Hsl
-      iapply ncau_arm own (fun A => A.store first []) (Ar (.store first [])) (Cl (.store first []))
-        iprop(sl ↦*{dq} ptrs -∗ Φ #interface.nil) $$ HAr
-      iapply HΦ $$ HW
-    iintro %v ⟨%Hv, HΦ⟩
-    subst Hv
-    wp_auto
-    iexact HΦ
+  · -- empty: raft never stores an empty batch
+    exfalso; apply hne
+    apply List.eq_nil_of_length_eq_zero; rw [← hlen, Hsl.1]; word
   · -- an append: reported and armed first
-    iclear HAr0
-    have hne : es ≠ [] := by
-      intro h; subst h
-      simp only [List.length_nil, List.length_eq_zero_iff] at hlen
-      subst hlen
-      simp at Hsl Hif
-      word
     obtain ⟨p0, Hp0⟩ : ∃ p0, ptrs[0]? = some p0 := by
       cases ptrs with
       | nil => exact absurd (List.length_eq_zero_iff.mp hlen.symm) hne

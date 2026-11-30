@@ -217,7 +217,8 @@ instance isTT_persistent tt t tc γa inner snapP wa W C ch :
   unfold isTT; infer_instance
 
 /-- **An outgoing AppendEntries' reports** (the caller's steps, over the wire `wa`): its `rpc.send`
-gives the wire's request annotation; its `rpc.return` (the responder's facts and the wire's response
+gives the wire's request annotation (which carries the request's copy ticket, `cpAnn`, minted by the
+send's report: `RxDefs.lean`'s header); its `rpc.return` (the responder's facts and the wire's response
 annotation in hand) gives raft's (`respAnn`); its `rpc.fail` nothing. -/
 def aeLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)

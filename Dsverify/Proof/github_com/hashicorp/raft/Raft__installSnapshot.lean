@@ -119,6 +119,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #HstC := isRaft_stateCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
+  ihave #Hpeek := logPeek_dur γ rc i $$ Hdur
   imod snapProof.stateCell_val r rc i st $$ [$HstC $Hst] with ⟨Hst, %Hstv⟩
   ipersist Hp
   iStructNamed Hp
@@ -673,7 +674,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
         · ipureintro; omega
         ihave HW' : logWin γ rc i (LogOp.del true (uint.nat (W64 1)) (uint.nat li0)) $$ [HW]
         · rw [show uint.nat (W64 1) = 1 from rfl]; iexact HW
-        wp_apply_core HDel $$ Hmn HW'
+        wp_apply_core HDel $$ Hmn Htok Hpeek HW'
         rw [show uint.nat (W64 1) = 1 from rfl]
         iintro HW Hnc
         imod HAU $$ HW Hnc with ⟨Hnc, HAU⟩
@@ -688,6 +689,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
         · iframe
         imodintro
         iframe Hcli
+        iintro Htok
         wp_auto
         obtain ⟨hL1, hL2, hL3, hL4, hL5, hL6, hL7⟩ := Hf
         iapply wp_ncfupd _ _ rfl
@@ -936,7 +938,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
           · ipureintro; omega
           ihave HW' : logWin γ rc i (LogOp.del true (uint.nat (W64 1)) (uint.nat li0)) $$ [HW]
           · rw [show uint.nat (W64 1) = 1 from rfl]; iexact HW
-          wp_apply_core HDel $$ Hmn HW'
+          wp_apply_core HDel $$ Hmn Htok Hpeek HW'
           rw [show uint.nat (W64 1) = 1 from rfl]
           iintro HW Hnc
           imod HAU $$ HW Hnc with ⟨Hnc, HAU⟩
@@ -951,6 +953,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
           · iframe
           imodintro
           iframe Hcli
+          iintro Htok
           wp_auto
           obtain ⟨hL1, hL2, hL3, hL4, hL5, hL6, hL7⟩ := Hf
           iapply wp_ncfupd _ _ rfl

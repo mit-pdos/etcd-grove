@@ -15,7 +15,9 @@ wrappers sit over the kit's stores (`isStableStore`, `isLogStore`: no tokens).
   supply: `ant_register_sync`/`ant_claim` for the report, `ant_arm` after it, `ant_disarm` at the end):
   `stWriteLaw tc Ws Ar Cl`, `logWriteLaw tc Wl Ar Cl`: with raft's window for the write `op` in hand, the
   write's report (`Begin`), which gives back the window, the armed token `Ar op`, and the step that turns
-  the made token `Cl op` back into the report state (`End`).
+  the made token `Cl op` back into the report state (`End`); `logDelLaw tc Wl Ar Cl` (helper ls) the same for
+  a `DeleteRange`, its report `delEvV` carrying the store's `FirstIndex()` and, when the delete reaches the
+  store's `LastIndex()` with raft attached, raft's commit index (`FCommit`, with its provenance).
 -/
 module
 
@@ -43,6 +45,36 @@ open github_com.hashicorp.raft.proto (RLog)
 def stEvV : StableOp → Event
   | .setU kb v => evStableSetUV kb v
   | .set kb vb => evStableSetSV kb (nameV vb)
+
+section delev
+variable [GooseExts]
+
+/-- The event a log store delete is reported as: `evLogDelete(min, max, first)`, and, when it reached the end
+of the log with raft attached, the node's commit index `c` (`ev.Has |= FCommit; ev.Commit = int(c)`). -/
+def delEvV (mn mx first : w64) : Option w64 → Event
+  | none => evLogDeleteV mn mx first
+  | some c => { evLogDeleteV mn mx first with has := (evLogDeleteV mn mx first).has ||| fCommit, commit := sint.Z c }
+
+/-- The `Has` bit `FCommit` (`1 << 22`), on a Go `uint32`. -/
+theorem has_or_commit (a : w32) : uint.nat (a ||| W32 4194304) = uint.nat a ||| fCommit := by
+  show (a ||| 4194304#32).toNat = a.toNat ||| 4194304
+  rw [BitVec.toNat_or]; rfl
+
+end delev
+
+section delrel
+variable [GooseExts] [go_gctx : GoGlobalContext]
+
+/-- The event as `DeleteRange` sets it: the `FCommit` bit and the commit index. -/
+theorem eventRel_commit (g : G.Event) (ev : Event) (c : w64) (h : eventRel g ev) :
+    eventRel { g with Has' := g.Has' ||| W32 4194304, Commit' := c }
+      { ev with has := ev.has ||| fCommit, commit := sint.Z c } := by
+  obtain ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21,
+    -, h23, h24⟩ := h
+  exact ⟨by show uint.nat (g.Has' ||| W32 4194304) = ev.has ||| fCommit; rw [has_or_commit, h0],
+    h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h15, h16, h17, h18, h19, h20, h21, rfl, h23, h24⟩
+
+end delrel
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
@@ -74,6 +106,21 @@ instance logWriteLaw_persistent (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp 
     Persistent (logWriteLaw (GF := GF) tc Wl Ar Cl) := by
   unfold logWriteLaw; infer_instance
 
+/-- **A log store delete's report** (the caller's step): with raft's window for a `DeleteRange(mn, mx)`, the
+report `log.delete` (`delEvV`) of the store's `FirstIndex()` read `first` and, with `FCommit`, of a commit
+index `c` raft's `CommitIndex()` returned (its provenance), as `stWriteLaw`. -/
+def logDelLaw (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF) : IProp GF :=
+  iprop(□ ∀ (main : Bool) (mn mx first : w64) (c : Option w64) (r : Nat),
+    Wl (.del main (uint.nat mn) (uint.nat mx)) -∗
+    (∀ c0 : w64, ⌜c = some c0⌝ -∗ github_com.hashicorp.raft.cidxProv tc.γ tc.rc tc.i (uint.nat c0)) -∗
+    emitStep tc.sc (delEvV mn mx first c) r
+      (fun r' => iprop(Wl (.del main (uint.nat mn) (uint.nat mx)) ∗ Ar (.del main (uint.nat mn) (uint.nat mx)) ∗
+        (Cl (.del main (uint.nat mn) (uint.nat mx)) ={⊤}=∗ tc.sc.R r'))))
+
+instance logDelLaw_persistent (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF) :
+    Persistent (logDelLaw (GF := GF) tc Wl Ar Cl) := by
+  unfold logDelLaw; infer_instance
+
 /-- **A `*tracedStable`** over the store `x` (`isStableStore`), reporting through the tracer of `tc` (its
 `bootTerm` read-only, as `Boot` left it), with the caller's laws. -/
 def isTStable (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : StableAbs → IProp GF)
@@ -95,7 +142,7 @@ def isTLogs (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : LogAbs → 
   iprop(∃ (t : Loc) (γa : ChanNames),
     s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs, go!"inner"] ↦□ GoInterface.ok x ∗
     s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs, go!"t"] ↦□ t ∗
-    isTracer t tc γa ∗ isLogStore x own Wl ∗ syncLaw tc ∗ logWriteLaw tc Wl Ar Cl)
+    isTracer t tc γa ∗ isLogStore x own Wl ∗ syncLaw tc ∗ logWriteLaw tc Wl Ar Cl ∗ logDelLaw tc Wl Ar Cl)
 
 instance isTLogs_persistent s tc x own Wl Ar Cl : Persistent (isTLogs (GF := GF) s tc x own Wl Ar Cl) := by
   unfold isTLogs; infer_instance
@@ -136,6 +183,25 @@ theorem ncau_arm {α : Type} (own : α → IProp GF) (f : α → α) (Ar Cl Ψ :
   iframe Ho
   iintro Ho'
   iapply Hc $$ [Ho' HAr]
+  iframe
+
+/-- **A delete's atomic update with the tokens, run with the armed token in hand** (`ncau_arm` for
+`DeleteRange`, whose commit picks the new `LastIndex`). -/
+theorem ncau_arm_del (own : LogAbs → IProp GF) (mn mx : Nat) (Ar Cl Ψ : IProp GF) :
+    Ar ⊢ (|NC={⊤ \ ↑github_com.hashicorp.raft.storeN,∅}=> ▷ ∃ A, own A ∗
+        (∀ hi' : w64, own (A.delete mn mx hi') ∗ Ar ={∅,⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Cl ∗ Ψ)) -∗
+      |NC={⊤ \ ↑github_com.hashicorp.raft.storeN,∅}=> ▷ ∃ A, own A ∗
+        (∀ hi' : w64, own (A.delete mn mx hi') ={∅,⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Cl ∗ Ψ) := by
+  iintro HAr HAU
+  iapply ncfupd_wand
+  isplitl [HAU]; · iexact HAU
+  iintro H
+  inext
+  icases H with ⟨%A, Ho, Hc⟩
+  iexists A
+  iframe Ho
+  iintro %hi' Ho'
+  iapply Hc $$ %hi' [Ho' HAr]
   iframe
 
 end defs

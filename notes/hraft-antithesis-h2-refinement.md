@@ -911,7 +911,7 @@ on the VM with `tracer/StoresIface`, `FsmIface`, `TransportIface`), in `tracer/`
 copy and flight tokens, the reply's `rpc.reply` from `done`), `stWriteLaw`/`logWriteLaw` (the write's report, `ant_arm`,
 `ant_disarm`), and as before `repFits`/`r + 1 < 2^64` inside every `emitStep`.
 
-**Not done: the traced log store's `DeleteRange`, hence `isLogStoreH` for `tracedLogs`.** Two contract gaps, both of
+**Not done: the traced log store's `DeleteRange`, hence `isLogStoreH` for `tracedLogs`** (done since: "Helper ls"). Two contract gaps, both of
 raft's `isLogStoreH` (`iface/StoresH.lean`), not of the tracer:
 1. `DeleteRange` reads the inner store (`FirstIndex()`, and `LastIndex()` to decide `FCommit`): both need a reader's
    thread token (`rtok tid`), and `LastIndex` an atomic read of the store's contents (`own A`), which raft's
@@ -941,7 +941,7 @@ Pure/protocol: `tok_stable.law` with the corrected ack meaning, `Tok.cidx`/`Tok.
 Pure/protocol: ~~`tok_stable.law`, `Tok.cidx`/`Tok.recd`~~ (helper sf); ~~`Tok.cidx` minted, the committing `accOk`s, `NodeV.xfer`/`tnIn`~~ (helper sg); left: the copy count's Iris part and its step law `cp_step.law` (helper sg: pure interface only), the fixed-configuration invariant and the leader's self-ack as raft-side invariants on `σ` (helper sg: `FixedCfg`, `LeaderSelfAck` stated; `Sim.termLen` must then admit `committed ∧ cfgAdm`), sd's finding 2 (rx's 5b).
 Tracer: `deliver`/`deliverOne`/`Transport` (unblocked: requests are read-only, helper rx), the store wrappers and `beforeWrite` (after R9), the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
 
-Tracer: ~~`deliver`/`deliverOne`/`Transport`~~, ~~the store wrappers and `beforeWrite`~~ done (helper ty) but the log store's `DeleteRange` (two `isLogStoreH` gaps, "Helper ty"); the laws `rxLaws`/`stWriteLaw`/`logWriteLaw`, the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
+Tracer: ~~`deliver`/`deliverOne`/`Transport`~~, ~~the store wrappers and `beforeWrite`~~ done (helper ty), ~~the log store's `DeleteRange`, `isLogStoreH` of the traced log store~~ done (helper ls: the three `isLogStoreH` gaps closed raft-side; the copy ticket needs no tracer change); the laws `rxLaws`/`stWriteLaw`/`logWriteLaw`/`logDelLaw`, the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
 Then: the server program (`Server`/`server`), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`), `Proof/.../antithesis/TopLevelRobustness.lean`.
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
@@ -1139,3 +1139,58 @@ then needs the view's `flight = m` (which the reply laws already take) instead o
 **Not done:** the tracer's use (ty/tx): the ticket in `(wa j).req` and in the in-flight record; the boot report is
 outside `cp_step.law` (as `tok_stable.law`), and H2's one boot per node leaves `done`, `msgs` and the terms.
 
+
+### Helper ls (2026-11-30): `isLogStoreH`'s three gaps closed, the traced log store's `DeleteRange`, the copy ticket's route
+
+Branch `hraft-antithesis-h2b-ls/2026-11-30`. No axiom, premise, `sorry` or top-level statement change; all hraft targets,
+the antithesis tree and `Link` built on the VM; `hraft_robust`/`hraft_nocrash_robust`'s printed axioms unchanged.
+
+**Raft side** (`iface/StoresH.lean`, the approved hook class, proof-internal): "Helper ty"'s three gaps.
+1. `DeleteRange` lends the caller's reader token `rtok tid` (given back with `Φ`: `rtok tid -∗ Φ #nil`) and a
+   persistent peek at the store, `□ logPeek own` (`logPeek own := |NC={⊤∖storeN,∅}=> ▷ ∃ A, own A ∗ (own A
+   ={∅,⊤∖storeN}=∗ True)`: an atomic read whose only result is the value read; `logPeek_read` turns it into any
+   read's atomic update). Raft makes it from its **raw** durable invariant (`core/CrashLaws.lean`'s `logPeek_raw`:
+   `durBody` always holds `rc.ownL`; `logPeek_dur` after the boot), so the boot's discard (`NewRaft`, under
+   `bootV`, where `srvDurInv` is not yet available) lends it too. Callers updated: `NewRaft` (the boot's discard),
+   `appendEntries` (the truncation), `installSnapshot` (both discards), `compactLogsWithTrailing`.
+2. `StoreLogs` takes `es ≠ []`. **Every caller through the contract stores a non-empty batch** (checked in the Go and
+   in the proofs): `dispatchLogs` (Go: `logs := make([]*Log, n)`, `n = len(applyLogs)`; its three call sites pass
+   `[noop]` in `runLeader`, `ready` in `leaderLoop`, which starts with the received `newLog`, and `[future]` in
+   `appendConfigurationEntry`; Lean: `dispatchLogs.spec` and `leader.dispatch_gen` already take `fs ≠ []`, and the
+   batch is `ds.map DItem.e` with `ds.map DItem.f = fs`) and `appendEntries` (Go: `if n := len(newEntries); n > 0`;
+   Lean: the batch is `ents.drop j` with `Hj : j < ents.length`). No other `StoreLogs`/`StoreLog` call goes through
+   `isLogStoreH`: `BootstrapCluster`'s `StoreLog` uses the kit's store (`isLogStore`; in the traced deployment the
+   inner store, `server.go`), and `NewRaft`'s restore paths only read and `DeleteRange`.
+3. `StoreLog` asks `first + 1 < 2^64`, as `StoreLogs` (raft never calls it through the contract).
+
+Every existing store still meets the contract, mechanically: `isLogStore_H` (hence `isLogStore_triv`, the kits)
+takes the new premises and drops them (`ncau_wand_post` gives the token back to `Φ`).
+
+**Tracer** (`tracer/`):
+- `StoreDefs.lean`: the delete's report `delEvV mn mx first c` (`evLogDelete`, with `FCommit` and `int(c)` when
+  `c = some c`; `eventRel_commit`, `has_or_commit`), the caller's law **`logDelLaw tc Wl Ar Cl`** (with raft's window
+  for `DeleteRange(mn, mx)` and, for `c = some c0`, `cidxProv` of `c0`: the report's step giving back the window,
+  `Ar` and the step from `Cl` to the report state; as `logWriteLaw`), now in `isTLogs` and `Tracer.Logs`' premise;
+  `ncau_arm_del`.
+- `tracedLogs.DeleteRange` specified and proved (`beforeWrite`, the store's `FirstIndex` with the lent token,
+  `raftOrNil`; attached: `LastIndex` through the peek and, when `max ≥ last`, `ev.Has |= FCommit` and raft's
+  `CommitIndex()`; `Begin` with `logDelLaw`; the store's delete committed with the armed token; `End`).
+- `tracedLogs.StoreLogs`: the empty branch is now unreachable (`es ≠ []`), so its premise `⌜es = []⌝ -∗ Ar …` is
+  gone; `StoreLog` passes `[e] ≠ []`.
+- **`tl_isLogStoreH`** (`StoresIface.lean`, beside `tst_isStableStoreH`): the traced log store meets `isLogStoreH`
+  at any `Ar`/`Cl` (not a `CommitTrackingLogStore`: `go_type_set`).
+- Antithesis `Link` regenerated (`tracedLogs.wp_DeleteRange`, over raft's `Raft.wp_CommitIndex`).
+
+**The copy ticket** (helper cp's route): no spec or proof of the tracer changes. The tracer's transport laws are
+generic in the wire's annotations `wa` and the reply obligations are propositions their prover establishes, so:
+the deployment's `wa j` holds `cpAnn γ j` in its `req` (its `aeLaw` send step gets it from `ant_claimC`'s
+`cpOut`, `cpOut_send`); `aeRxLaw`'s prover receives it with `(wa tc.i).req`, deposits it at `rpc.recv`
+(`ant_register_syncC`, `cpOk_recv`, `accOkC_recvAppendDep`), gets it back (`cpOut_recv`), and keeps it inside the
+`aeReplyObl` it returns, which `deliverOne` keeps in the flight cell (`aeFlightStep`); the obligation's response
+case spends it at `rpc.reply` (`cpOk_reply`), its error case drops it. `RxDefs.lean`'s header and `aeLaw`'s
+docstring say so. (The tracer never calls `ant_register` itself: the premise `CpOk ev cpNone` is the laws'
+provers', in `Proto/`.)
+
+Left for the laws' discharge from `Proto/`: `logDelLaw` (the `log.delete` report: `Sim`'s delete law with the
+`FCommit` commit index; the peek's `last` is not passed to the law, which only needs `c`'s provenance), and the
+deployment's `wa` with `cpAnn`.
