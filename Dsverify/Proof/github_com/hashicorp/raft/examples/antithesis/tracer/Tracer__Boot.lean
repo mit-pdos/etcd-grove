@@ -31,7 +31,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
-variable [rsem : github_com.hashicorp.raft.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions] [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
 set_option goose.wp.extras true
@@ -165,7 +165,7 @@ theorem Tracer.Boot.wp_proof (wp_Name : Name.spec (GF := GF)) (wp_evBoot : evBoo
       iStructNamed Hlv
       wp_auto
       isplitr
-      · ipureintro; first | rfl | trivial
+      · ipureintro; rfl
       have hb : bootLastTerm A = lv.Term' := by
         simp only [bootLastTerm, hhi, ↓reduceIte, h]; rw [← ht]; word
       rw [hb]
@@ -176,7 +176,7 @@ theorem Tracer.Boot.wp_proof (wp_Name : Name.spec (GF := GF)) (wp_evBoot : evBoo
       subst Hx
       wp_auto
       isplitr
-      · ipureintro; first | rfl | trivial
+      · ipureintro; rfl
       have hb : bootLastTerm A = W64 0 := by
         simp only [bootLastTerm, hhi, ↓reduceIte, h]
       rw [hb]

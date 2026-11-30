@@ -38,7 +38,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
-variable [rsem : github_com.hashicorp.raft.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions] [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
 set_option goose.wp.extras true
@@ -72,19 +72,13 @@ theorem tracedTransport.AppendEntries.wp_proof (wp_beforeSend : Tracer.beforeSen
   · try wp_auto
     isplitr
     · ipureintro; first | rfl | trivial
-    first
-      | (have h : aeKindV rq = go!"heartbeat" := by simp [aeKindV, ← Hb]
-         rw [h]; iexact kind)
-      | (have h : aeKindV rq = go!"append" := by simp [aeKindV, ← Hb]
-         rw [h]; iexact kind)
+    have h : aeKindV rq = go!"append" := by simp [aeKindV, ← Hb]
+    rw [h]; iexact kind
   · try wp_auto
     isplitr
     · ipureintro; first | rfl | trivial
-    first
-      | (have h : aeKindV rq = go!"heartbeat" := by simp [aeKindV, ← Hb]
-         rw [h]; iexact kind)
-      | (have h : aeKindV rq = go!"append" := by simp [aeKindV, ← Hb]
-         rw [h]; iexact kind)
+    have h : aeKindV rq = go!"heartbeat" := by simp [aeKindV, ← Hb]
+    rw [h]; iexact kind
   iintro %x ⟨%Hx, kind⟩
   subst Hx
   try wp_auto

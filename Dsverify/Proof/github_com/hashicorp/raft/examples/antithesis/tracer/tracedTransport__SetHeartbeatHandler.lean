@@ -27,7 +27,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
-variable [rsem : github_com.hashicorp.raft.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions] [hRB : ReceiptBoundLe GF (2 ^ 62)]
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
 set_option goose.wp.extras true

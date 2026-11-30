@@ -660,3 +660,49 @@ Its fields: `commitOk`, `ledHas`, `confLen` (sd's), and two changed or new:
 
 VM builds: `lake build …Proto.Laws …Proto.Hooks …Sim.Laws …Link` (5089 jobs, clean).
 
+### Helper tx (2026-11-30): the tracer's FSM, outgoing transport, observer, boot and replies
+
+Proved (no axiom, no `sorry`; `antithesis/Link.lean` regenerated and built, with `tracer/FsmIface.lean` and
+`tracer/TransportIface.lean`), in `tracer/`:
+- **The caller's steps** (`TxDefs.lean`, defs; persistent laws in tw's `emitStep` style, hypotheses of the specs):
+  `syncLaw tc` (a report point off raft's main goroutine borrows a quarter of raft's role, `roleW`, and reports
+  that role), `applyLaw tc fsmOwn` (`fsm.apply` from `isFSM`'s premises and `cidxProv` of the commit read),
+  `obsLaw tc` (a role change raft announces, from `obsArg` and the lent `roleW`), `bootLaw tc ownL ownS` (the boot
+  report from the owned stores; `bootLastTerm`), and per outgoing kind `aeLaw`/`rvLaw`/`pvLaw`/`tnLaw` (`rpc.send`
+  gives the wire's request annotation `(wa j).req m` from raft's request facts; `rpc.return` gives raft's
+  `respAnn` from the responder's facts and `(wa j).resp`; `rpc.fail` nothing), bundled as `txLaws tc wa`.
+  `TracerDefs.lean` gains `replyStep tc rpc resp Q` (what `reportReply` may do with raft's answer: nothing for an
+  error, `rpc.reply` for an append/vote/pre-vote/TimeoutNow answer, the request read-only `p ↦□ rq`, the response
+  struct owned) and `flightCell tc f` (`replyMu`'s invariant is now `t.flight ↦ f ∗ flightCell tc f`: none with
+  `flightR null`, or an `*inFlight` with its `in`/`out` bags and the step `Pin resp ={⊤}=∗ replyStep … (Pout resp ∗
+  flightR null)`); `New` re-proved. `bag_nb_recv_au_alt` (the `Alt` non-blocking bag receive; raft's
+  `ChanLemmas.bag_nonblocking_recv_au` is the `Inner` one; both belong in Perennial's `Bag.lean`).
+- **FSM**: `Tracer.FSM`, `tracedFSM.Apply` (await, role, `evApply` with `Raft.CommitIndex()`, the store's `Apply`),
+  `Snapshot`, `Restore` (over the store's `isFSM`); `tfsm_isFSM` (raft's `isFSM` of the traced FSM over the store's)
+  and `tfsm_types` (neither `BatchingFSM` nor `ConfigurationStore`).
+- **Outgoing transport**: `beforeSend`, `tracedTransport.{AppendEntries, RequestVote, RequestPreVote, TimeoutNow,
+  InstallSnapshot (refused, errRefused), AppendEntriesPipeline (raft's ErrPipelineReplicationNotSupported),
+  Consumer, LocalAddr, EncodePeer, DecodePeer, SetHeartbeatHandler (ignored)}`, `errRefused`; `tt_isTransport`:
+  `isTT tt … wa W C ch ∗ txLaws tc wa ⊢ isTransport ⟨*tracedTransport, tt⟩ tc.γ tc.rc.hk snapP tc.i ch` (`isTT`:
+  the inner kit transport `isTrans … wa …` and the traced consumer `isRpcChan … (raftAnn tc.rc.hk tc.i)`).
+- **Tracer**: `observe` (filter: `flushReply`, then the role, `obsLaw`; gives back `obsArg`/`obsRole`), `Attach`
+  (`NewObserver` with the closure's `filterOk`, `RegisterObserver`, `t.r`, `attached` closed with `attP`, `syncRole`),
+  `Boot` (the stores' atomic reads from owned contents), `reportReply`, `flushReply` (non-blocking receive on the
+  flight's `in`, report, forward on `out`).
+
+**Hypotheses left** (all through the laws above, persistent, the deployment's to prove): `syncLaw` is **not
+dischargeable as raft stands** (raft lends `roleW` only to its main goroutine's windows and observers; the sending,
+delivering and FSM goroutines hold none: R6's accounting must give them a way to read the role with its report, or
+the role report must move); the report laws (`applyLaw`, `obsLaw`, `bootLaw`, `aeLaw`…`tnLaw`, the flight's
+`replyStep`) carry the report protocol (`ant_register_sync`/`ant_claim`, the tokens, `repFits`, `r + 1 < 2^64`), which
+needs the σ link (im) and se's laws; `flightCell`'s step is the delivering goroutine's to build.
+
+**Not done, blocked by raft's contracts** (not by the tracer):
+1. **The receive path** (`deliver`, `deliverOne`, `Tracer.Transport`): raft's `rpcP` hands the request `p ↦ rq` to
+   raft whole, and raft's handlers never give it back, but `reportReply` reads it after raft's `Respond`. Fix
+   (raft-side, proof-internal): requests read-only in `rpcP`/`aeRpcP`/`isRpcP` (`p ↦□ rq`; the handlers only read
+   them; the kit's `rpctransport` decodes a fresh struct it can persist). `replyStep` already asks `p ↦□ rq`.
+2. **The traced server's `NewRaft`**: `NewRaft` asks `fsmNotBatching fsm`, whose stage-4 conjunct (REPL4-1) is
+   `ConfigurationStore = true` (`Raft__runFSM` rules out a configuration entry left unapplied); the traced FSM is no
+   `ConfigurationStore` (`tfsm_types`, deliberate: W's). Fix (raft-side): `runFSM`'s proof covers a
+   non-`ConfigurationStore` FSM (a configuration entry is then skipped), `fsmNotBatching` loses the conjunct.

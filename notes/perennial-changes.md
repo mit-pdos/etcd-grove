@@ -5057,3 +5057,13 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `wp_slice_literal_ex`, the copies here retired onto it), `bigSepL2_eq_map`/`bigSepL2_ownSlice_persist` with
   the big-op and slice lemmas. Facts about GooseLang only; no model change.
 - **Status.** Not yet proposed.
+
+## A non-blocking receive on a bag channel, `Alt` form (2026-11-30, #68 H2b helper tx)
+
+- **Limitation.** `Chan/Idioms/Bag.lean` has the blocking receive's atomic update (`bag_recv_au`) but no
+  non-blocking one; a `select` with a `default` on a bag (the tracer's `flushReply`) needs `nonblockingRecvAuAlt`.
+- **Workaround.** `bag_nb_recv_au_alt` in `Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/tracer/TxDefs.lean`
+  (the `Alt` form, with the not-ready resource); raft's `ChanLemmas.bag_nonblocking_recv_au` proves the `Inner` form.
+  No axiom.
+- **Proposed change.** Both in `Bag.lean`, next to `bag_recv_au`. Facts about the channel model only.
+- **Status.** Not yet proposed.
