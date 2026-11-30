@@ -192,42 +192,57 @@ node has one report in flight; its previous write is made). By the binding's tex
 
 ## 5. Raft-side changes (the hooks), with estimates
 
-All parameters are abstract persistent (or, R5, exclusive) predicates chosen by the client; the kit
-instantiates them trivially, so `hraft_nocrash_robust`/`hraft_robust` only re-instantiate.
+Approved by the coordinator (2026-11-30) as proof-internal changes to raft's own specs and proofs: no
+new axiom, no premise, no statement change. **Condition:** none of R1-R6 may change the statement text of
+`hraft_robust`, `hraft_nocrash_robust` or any kit's; if one would, stop and report. Each hook is a
+parameter of a contract (an abstract persistent predicate, or for R5 an exclusive one) chosen by the
+client; the kit instantiates it trivially (`True`), so the existing theorems only re-instantiate.
 
-- **R1 Request annotations** (`iface/Net.lean`'s `rpcP`, the sender's transport contract): each request
-  carries the sender's tokens (append: the copy token; vote: the vote fact's token; TimeoutNow: its
-  fact; every message: the sender's term token). The kit's `rpctransport` (`raftSvc`, `aeReqW`, ...)
-  carries them over net/rpc (parametric service spec). Raft carries the vote token from `rvReq` into the
-  vote windows (`.vote`, `LastVoteCand`), the term token into `.term (.set t)` (from whichever message
-  gave `t`). ~0.3k (iface) + 0.5k (rpctransport) + 0.4k (handlers' windows).
-- **R2 Response annotations**: the responder's transport adds its reply's token (grant, pregrant, ack,
-  term); the requester's transport returns it with the response. The tracer's `Return` needs no raft
-  change; R3/R4 make raft carry them. ~0.3k (iface + rpctransport, with R1).
-- **R3 Tallies**: `electSelf`/`runCandidate` keep, per round, the set of voters whose granted response
-  carried a grant token; `obsArg` for `Leader` gets the quorum; `preElectSelf`/`runCandidate` likewise for
-  pre-grants (today raft tracks no pre-vote facts at all), into the `.term .elect` window. ~0.6-1k.
-- **R4 Commit provenance**: the commitment's per-follower match carries the ack token; a recorded
-  commit carries a quorum of them; the `commitIndex` cell (`cidxCell`) keeps, for its value, a
-  provenance: a leader commit of the node's term with reported acks (for `LedCommit`), or a follower
-  commit set while handling the flight `F` (`c ≤ F.lci`, the log holding `F`), so that the replicator's
-  request commit, `CommitIndex()` (fsm.apply, the reply's commit) can be justified. ~1-2k; touches the
-  replicator, `commitment`, `leaderLoop`'s commit case, `appendEntries`' commit update.
-- **R5 Flight token and freshness**: the RPC handed to raft carries an exclusive flight token (from the
-  tracer's `deliverOne`); raft lends it in the windows of the writes it makes while handling the RPC
-  (`.fstore`/`.trunc`/`.term` of `appendEntries`: links `Storing`/`Deleting` to the pending request) and
-  returns it at `Respond` with its main view `s` (a ghost step raft fires at the deferred `Respond`,
-  holding `srvVq`): the reply's facts are then about the responder's state at `Respond`, and the tracer
-  shows it unchanged until the reply is reported (every later write's `flushReply` reports it first; a
-  write in progress cannot overlap `Respond`, both needing the main view). ~0.8-1.5k (processRPC and the
-  five handlers, the windows).
-- **R6 Role ghost**: `raftState.state`'s cell gets a ghost view; `setState`'s observer call
+- **R1 Request annotations.** *Today:* a request's contract (`iface/Net.lean`'s `rpcP`, `aeReq`, `rvReq`,
+  `tnReq`) carries raft's protocol facts only (`aeValid`, `candIs`, the header). *With:* each request also
+  carries the sender's tokens, a client parameter (append: the copy token; vote: the vote fact's token;
+  TimeoutNow: its fact; every message: the sender's term token); the kit's `rpctransport` carries them
+  over net/rpc (its service spec parametric); raft passes the vote token from `rvReq` into the vote
+  windows (`.vote`, `LastVoteCand`) and the term token into `.term (.set t)`. *Why:* the binding's
+  `StoreEntries`/`SetVoteFor`/`AdoptTerm` need the fact the request stands for to be in the checker
+  already (reported by its sender), which only the sender's tracer knows. ~0.3k (iface) + 0.5k
+  (rpctransport) + 0.4k (handlers' windows).
+- **R2 Response annotations.** *Today:* `aeResp`/`rvResp`/`pvResp` carry raft's facts (`ackIs`, `voteIs`).
+  *With:* the responder's transport adds its reply's token (grant, pregrant, ack, term), returned to the
+  requester with the response. *Why:* the requester's `rpc.return` and what follows from it (a quorum, a
+  commit) need the responder's reply to have been reported. ~0.3k (iface + rpctransport, with R1).
+- **R3 Tallies.** *Today:* `electSelf`/`runCandidate` count granted votes; pre-votes carry no protocol
+  fact at all. *With:* per round, the set of voters whose granted response carried a grant token
+  (pre-grant token for `preElectSelf`), handed to the observer at `Leader` (`obsArg`) and to the
+  `.term .elect` window. *Why:* `BecomeLeader` needs a quorum of reported grants, `StartElection` with
+  pre-vote a quorum of reported pre-grants (`MayStartElection`). ~0.6-1k.
+- **R4 Commit provenance.** *Today:* the commitment computes the commit index from match indexes; the
+  `commitIndex` cell's value has no recorded justification beyond raft's safety facts. *With:* the
+  commitment's per-follower match carries the ack token, a recorded commit a quorum of them, and the
+  `commitIndex` cell (`cidxCell`) keeps a provenance for its value: a leader commit of the node's term
+  with reported acks (`LedCommit`), or a follower commit set while handling the flight `F` (`c ≤ F.lci`,
+  the log holding `F`). *Why:* the commit the tracer reports (`fsm.apply`'s, a reply's, a request's
+  `LeaderCommitIndex`) must be one the binding can explain from reported facts. ~1-2k: the replicator,
+  `commitment`, `leaderLoop`'s commit case, `appendEntries`' commit update.
+- **R5 Flight token and freshness.** *Today:* a handler's writes and its `Respond` carry no link to the
+  request being handled, nor any statement about the responder's state when it answers. *With:* the RPC
+  handed to raft carries an exclusive flight token (from the tracer's `deliverOne`); raft lends it in the
+  windows of the writes it makes while handling the RPC (`.fstore`/`.trunc`/`.term` of `appendEntries`)
+  and returns it at `Respond` with its main view (a ghost step at the deferred `Respond`, holding
+  `srvVq`). *Why:* `StoreEntries`/`DeleteSuffix` must be tied to the pending request (`Storing`,
+  `Deleting`), and the reply's facts must be about the responder's state until the reply is reported
+  (every later write's `flushReply` reports it first; a write in progress cannot overlap `Respond`).
+  ~0.8-1.5k: processRPC and the five handlers, the windows.
+- **R6 Role ghost.** *Today:* `raftState.state` is a plain cell; the observer is told the new state with
+  no ghost; windows carry no role. *With:* the cell gets a ghost view; `setState`'s observer call
   (`filterOk`/`obsArg`) receives the old and new state with the ghost; every window carries the current
-  role (so `LogStore`'s Leader/StoreEntries choice and `AdoptTerm`/`StartElection`'s role test are
-  known); `State()`'s spec returns the ghost's value. ~0.4-0.8k.
-- Small: `pvResp` granted ⇒ `req.term ≥ term ∧ upToDate`; responses' own-term lower bound (`termLb γ j
-  rp.Term`); `LastVoteCand`'s window with `candIs`/`upToDate`; `rpctransport`'s errors never contain
-  `"unexpected command"` (`preElectSelf` counts such an error as a grant). ~0.3k.
+  role; `State()`'s spec returns the ghost's value. *Why:* `LogStore`'s choice between `LeaderAppend` and
+  `StoreEntries`, and `AdoptTerm`/`StartElection`'s role test, read the role the checker holds, which
+  must be raft's. ~0.4-0.8k.
+- **Small.** *Today/With:* `pvResp` granted gains `req.term ≥ term ∧ upToDate`; responses get their own
+  term's lower bound (`termLb γ j rp.Term`); `LastVoteCand`'s window gets `candIs`/`upToDate`;
+  `rpctransport`'s errors are shown never to contain `"unexpected command"`. *Why:* `preElectSelf` counts
+  an error with that text as a grant, and the binding's grant/vote guards need the bounds. ~0.3k.
 
 ## 6. Validation against real streams
 
