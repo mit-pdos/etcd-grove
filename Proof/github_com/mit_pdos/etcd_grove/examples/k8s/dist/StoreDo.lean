@@ -129,6 +129,7 @@ def srvAnsOk (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o
   iprop(∃ y : Output, ⌜SOut.ofOut y o.Compacted = o⌝ ∗
     ⌜∀ s, (pMF g0 decOp).step s (boxIn x, boxOut y) = (pMF g0 decOp).step s (boxIn x, oc)⌝ ∗
     (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut y) ∗
+    ⌜x.Kind' ≠ W64 5 → y.WFailed' = false⌝ ∗
     ⌜OutRevsBelow storeRevBound x y⌝ ∗
     ⌜x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
     ⌜o.Compacted = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝ ∗
@@ -144,11 +145,11 @@ theorem srvAnsOk_of_serve (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : Go
     ⌜∀ s, (pMF g0 decOp).step s (boxIn x, boxOut y) = (pMF g0 decOp).step s (boxIn x, oc)⌝ ∗
       (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut y) ∗
       ⌜x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
-      ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗
+      ⌜x.Kind' ≠ W64 5 → y.WFailed' = false⌝ ∗ ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗
       (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) ⊢
     srvAnsOk c g0 x oc o := by
   unfold srvAnsOk
-  iintro ⟨%hs, Hio, %hcap, %hrb, Hc⟩
+  iintro ⟨%hs, Hio, %hcap, %hwf, %hrb, Hc⟩
   iexists y
   isplitr
   · ipureintro; exact hy
@@ -156,6 +157,8 @@ theorem srvAnsOk_of_serve (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : Go
   · ipureintro; exact hs
   isplitl [Hio]
   · iexact Hio
+  isplitr
+  · ipureintro; exact hwf
   isplitr
   · ipureintro; exact hrb
   isplitr
@@ -206,12 +209,72 @@ theorem soFacts_out (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterf
 theorem srvAnsOk_soFacts (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o : SOut) :
     srvAnsOk c g0 x oc o ⊢ soFacts c g0 x oc o := by
   unfold srvAnsOk soFacts ansPost
-  iintro ⟨%y, %hy, %hs, Hio, %hrb, %hcap, %hcp, Hc⟩
+  iintro ⟨%y, %hy, %hs, Hio, -, %hrb, %hcap, %hcp, Hc⟩
   ihave %hio := storeIoOk_of_k8s (GF := GF) g0 x y $$ Hio
   iexists y
   iframe Hc
   ipureintro
   exact ⟨hy, hs, hio, hrb, hcap, hcp⟩
+
+/-- For a watch, the model cannot tell two failed watches' answers apart: it observes them at every
+configuration (`watchOkL` passes a failed watch) and moves nowhere. -/
+theorem pstep_watch_failed {g0 : HSt} {c c₁ : linkv.PCfg HSt Input} {x : Input} {p q : Output}
+    (hk : x.Kind' = W64 5) (hq : q.WFailed' = true)
+    (h : linkv.PStep (kSpec g0) c x (.ok p) c₁) : linkv.PStep (kSpec g0) c x (.ok q) c₁ := by
+  cases h
+  · rename_i ho; simp [kSpec, hk] at ho
+  · rename_i hob _; exact .obs c x q hob (by simp [kSpec, watchOkL, hq])
+
+include sem package_sem in
+/-- **The unknown answer's step** (K10-30): a failed watch's answer (not an `EOther` error), or a unary call's
+`EOther` error, is stepped by the model as the unknown answer `ouOf x` is. -/
+theorem step_ouOf (g0 : HSt) (s : linkv.PSet HSt Input) (x : Input) (y : Output)
+    (h : (x.Kind' = W64 5 ∧ y.WFailed' = true ∧ y.Err' ≠ W64 4) ∨ (x.Kind' ≠ W64 5 ∧ y.Err' = W64 4)) :
+    (pMF g0 decOp).step s (boxIn x, boxOut y) = (pMF g0 decOp).step s (boxIn x, ouOf x) := by
+  rw [pMF_step g0 decOp s _ x _ (decOp_box (sem := sem) (package_sem := package_sem) x y), pMF_step g0 decOp s _ x _ (decOp_box (sem := sem) (package_sem := package_sem) x _)]
+  rcases h with ⟨hk, hf, he⟩ | ⟨hk, he⟩
+  · have hu : unkSO x = ⟨{ (zero_val Output) with WFailed' := true }, false⟩ := by
+      simp only [unkSO, hk, ite_true]
+    have ha : ansOf (plainOut y) = .ok (plainOut y) := by simp only [ansOf, plainOut, if_neg he]
+    have hb : ansOf (plainOut (unkSO x).Out') = .ok (plainOut (unkSO x).Out') := by
+      simp only [unkSO, hk, ite_true, ansOf]
+      rw [show (zero_val Output).Err' = W64 0 from rfl]; rfl
+    have hfp : fpost g0 s x (.ok (plainOut y)) = fpost g0 s x (.ok (plainOut (unkSO x).Out')) := by
+      funext c'
+      apply propext
+      constructor
+      · rintro ⟨c₀, c, c₁, h1, h2, h3, h4, h5⟩
+        exact ⟨c₀, c, c₁, h1, h2, h3, pstep_watch_failed hk (by rw [hu]) h4, h5⟩
+      · rintro ⟨c₀, c, c₁, h1, h2, h3, h4, h5⟩
+        exact ⟨c₀, c, c₁, h1, h2, h3, pstep_watch_failed hk hf h4, h5⟩
+    rw [ha, hb]
+    simp only [pSeqF]
+    rw [hfp]
+  · have hu : unkSO x = ⟨{ (zero_val Output) with Err' := W64 4 }, false⟩ := by
+      simp only [unkSO, hk, ite_false]
+    rw [hu]
+    simp only [ansOf, plainOut, he, ite_true]
+
+/-- **The server side's facts of an unknown answer are the unknown answer's** (K10-30: `Hunk` for
+`factsOf x o := ∃ oc, srvAnsOk c g0 x oc o`): a decoded `IsUnknown` answer is a failed watch's (a watch never
+answers `EOther`, `storeIoOk`) or a unary call's `EOther` error (a unary answer is never a failed watch's,
+`Serve.spec`'s post), and the model steps either as it steps `ouOf x` (`step_ouOf`). -/
+theorem srvAnsOk_unk (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o : SOut) :
+    srvAnsOk c g0 x oc o ⊢ ⌜SOut.isUnk o = true⌝ -∗ soFacts c g0 x (ouOf x) o := by
+  unfold srvAnsOk soFacts ansPost
+  iintro ⟨%y, %hy, -, Hio, %hwf, %hrb, %hcap, %hcp, Hc⟩ %hu
+  ihave %hio := storeIoOk_of_k8s (GF := GF) g0 x y $$ Hio
+  iexists y
+  iframe Hc
+  ipureintro
+  refine ⟨hy, fun s => step_ouOf (sem := sem) (package_sem := package_sem) g0 s x y ?_, hio, hrb, hcap, hcp⟩
+  have hu' : Bool.or (y.Err' == W64 4) y.WFailed' = true := by
+    rw [← hy] at hu; exact hu
+  have hu2 : y.Err' = W64 4 ∨ y.WFailed' = true := by simpa using hu'
+  by_cases hk : x.Kind' = W64 5
+  · have he := (hio.1 hk).1
+    exact Or.inl ⟨hk, hu2.resolve_left he, he⟩
+  · exact Or.inr ⟨hk, hu2.resolve_right (by rw [hwf hk]; decide)⟩
 
 /-- **`Unknown(in)`'s output has every fact**, committed as itself. -/
 theorem unkSO_post (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (hg : GenInA x ∧ FloorOk g0.st.rv x) :

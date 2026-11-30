@@ -65,6 +65,31 @@ private theorem outRevsBelow_plain' {B : Nat} {x : Input} {y z : Output} (h : pl
   rw [← h] at hz'
   exact hz'
 
+/-- `WFailed'` is a plain field: an output has the one of its plain value. -/
+private theorem wfailed_plain' {y z : Output} (h : plainOut y = z) (hz : z.WFailed' = false) :
+    y.WFailed' = false := by
+  have h' := congrArg Output.WFailed' h
+  simp only [plainOut] at h'
+  rw [h']; exact hz
+
+/-- The driver's output of a store answer is never a failed watch's. -/
+private theorem outOf_wfailed' {E : Type} (r : KResp DObj E) : (outOf r).WFailed' = false := by
+  unfold outOf; split <;> rfl
+
+/-- The model's unary output is never a failed watch's. -/
+private theorem kStep_wfailed' (eD eU : GoInterface) (x : Input) (ks : KSt DObj) :
+    (kStep eD eU x ks).2.WFailed' = false := by
+  unfold kStep; repeat' split
+  all_goals exact outOf_wfailed' _
+
+/-- A list's answer is never a failed watch's. -/
+private theorem lOut_wfailed' (x : Input) (σ : KVState) : (lOut x σ).WFailed' = false := by
+  unfold lOut; split
+  · simp only [listOutDriver]
+    repeat' split
+    all_goals rfl
+  all_goals rfl
+
 /-- The continuation at an output is the continuation at any output of its plain value (`Apply.lean`'s). -/
 private theorem contAt_plain' (g0 : HSt) (x : Input) (y z : Output) (Φ : val → IProp GF)
     (h : plainOut y = plainOut z) : contAt g0 x z Φ ⊢ contAt g0 x y Φ := by
@@ -176,7 +201,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
   obtain ⟨Φt, hΦt⟩ : ∃ Φt : val → IProp GF,
       Φt = fun v => iprop(∀ y : Output, ⌜v = #(boxOut y)⌝ -∗ threadTok -∗
         ⌜x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ -∗
-        ⌜OutRevsBelow (2 ^ 61) x y⌝ -∗ (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) -∗ Φ #y) :=
+        ⌜x.Kind' ≠ W64 5 → y.WFailed' = false⌝ -∗ ⌜OutRevsBelow (2 ^ 61) x y⌝ -∗ (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) -∗ Φ #y) :=
     ⟨_, rfl⟩
   wp_func_call
   wp_call
@@ -192,10 +217,14 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
     imod Hcl $$ [Hst] with Hk
     · iexact Hst
     imodintro
-    iintro %o' %heq Hio %y %hv Htt %Hcap %Hrb Hco
+    iintro %o' %heq Hio %y %hv Htt %Hcap %Hwf %Hrb Hco
     obtain rfl : o' = boxOut y := go.intoVal_inj hv
     iapply Hk
     iframe
+    try (ipureintro; exact ⟨heq, Hcap, Hwf, Hrb⟩)
+    try (ipureintro; exact ⟨Hcap, Hwf, Hrb⟩)
+    try (ipureintro; exact ⟨Hwf, Hrb⟩)
+    try (ipureintro; exact Hwf)
     try (ipureintro; exact ⟨heq, Hcap, Hrb⟩)
     try (ipureintro; exact ⟨Hcap, Hrb⟩)
     try (ipureintro; exact ⟨heq, Hcap⟩)
@@ -209,14 +238,15 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
     · iframe #
       iframe
     subst hΦt
-    iapply HΦ $$ %y %rfl Htt %(fun _ => Hcap) %Hrb
+    iapply HΦ $$ %y %rfl Htt %(fun _ => Hcap) %(fun h => absurd Hif h) %Hrb
     iintro %h
     exact absurd Hif h.1
   -- a unary client's operation
   have hk5 : ¬ x.Kind' = W64 5 := Hif
   have Hgen : GenIn x := HgenA.resolve_right (fun h => hk5 h.1)
   have hfin : ∀ y : Output, contAt g0 x y Φt ∗ threadTok ∗
-      (⌜plainOut y = otherL⌝ ∨ (k8s_correctness.rawOk x y ∗ ansOk c y ∗ ⌜OutRevsBelow (2 ^ 61) x y⌝)) ⊢
+      (⌜plainOut y = otherL⌝ ∨
+        (k8s_correctness.rawOk x y ∗ ansOk c y ∗ ⌜OutRevsBelow (2 ^ 61) x y ∧ y.WFailed' = false⌝)) ⊢
       Φ #y := by
     intro y
     subst hΦt
@@ -224,7 +254,11 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
     ihave %hrb : ⌜OutRevsBelow (2 ^ 61) x y⌝ $$ [Hr]
     · icases Hr with (%h | ⟨-, -, %h⟩)
       · ipureintro; exact outRevsBelow_plain' (by rw [h]; rfl) (outRevsBelow_otherL _ x (by decide))
-      · ipureintro; exact h
+      · ipureintro; exact h.1
+    ihave %hwf : ⌜y.WFailed' = false⌝ $$ [Hr]
+    · icases Hr with (%h | ⟨-, -, %h⟩)
+      · ipureintro; exact wfailed_plain' h rfl
+      · ipureintro; exact h.2
     ihave #Hans : ansOk c y $$ [Hr]
     · icases Hr with (%h | ⟨-, #h, -⟩)
       · have hO : otherL.Err' ≠ W64 0 := by simp [otherL, errOutL]
@@ -249,7 +283,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
       iframe Hr Hw
       ipureintro
       exact ⟨rfl, rfl, fun h => absurd h hk5, HgenA, hfl⟩
-    iapply HΦc $$ %y %rfl Htt %(fun h => absurd h hk5) %hrb
+    iapply HΦc $$ %y %rfl Htt %(fun h => absurd h hk5) %(fun _ => hwf) %hrb
     iintro %h
     iunfold ansOk at Hans
     isimp only [if_pos (show y.Err' = W64 0 ∧ y.Name' ≠ [] from h.2), cachedOf] at Hans
@@ -541,7 +575,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iapply (hfin y)
         iframe HΦc Htt
         iright; iframe Hraw Hans
-        ipureintro; exact outRevsBelow_plain' (by rw [Hy, kStep_plain]) _Hob
+        ipureintro; exact ⟨outRevsBelow_plain' (by rw [Hy, kStep_plain]) _Hob, wfailed_plain' Hy (kStep_wfailed' _ _ _ _)⟩
     · -- a `Delete`: committed where the store hands the call's token
       have h4k : ¬ x.Kind' = W64 4 := by rw [h1]; decide
       imod dghostVar_alloc (GF := GF) () with ⟨%γt, Htok⟩
@@ -598,7 +632,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iapply (hfin y)
         iframe HΦc Htt
         iright; iframe Hraw Hans
-        ipureintro; exact outRevsBelow_plain' (by rw [Hy, kStep_plain]) _Hob
+        ipureintro; exact ⟨outRevsBelow_plain' (by rw [Hy, kStep_plain]) _Hob, wfailed_plain' Hy (kStep_wfailed' _ _ _ _)⟩
     · -- a `GuaranteedUpdate`: committed where the store hands the call's token
       have h4k : ¬ x.Kind' = W64 4 := by rw [h2]; decide
       imod dghostVar_alloc (GF := GF) () with ⟨%γt, Htok⟩
@@ -657,7 +691,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iapply (hfin y)
         iframe HΦc Htt
         iright; iframe Hraw Hans
-        ipureintro; exact outRevsBelow_plain' (by rw [Hy, kStep_plain]) _Hob
+        ipureintro; exact ⟨outRevsBelow_plain' (by rw [Hy, kStep_plain]) _Hob, wfailed_plain' Hy (kStep_wfailed' _ _ _ _)⟩
     · -- a `Get`: committed at the first firing at the prophesied revision
       have hk : ¬(x.Kind' = W64 0 ∨ x.Kind' = W64 1 ∨ x.Kind' = W64 2) := by
         rw [h3]; decide
@@ -730,7 +764,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iapply (hfin y)
         iframe HΦc Htt
         iright; iframe Hraw Hans
-        ipureintro; exact outRevsBelow_plain' (by rw [Hy, k8s_dist.abs_sameL c Hs, kStep_plain]) _Hob
+        ipureintro; exact ⟨outRevsBelow_plain' (by rw [Hy, k8s_dist.abs_sameL c Hs, kStep_plain]) _Hob, wfailed_plain' Hy (kStep_wfailed' _ _ _ _)⟩
     · -- a list: committed at its first page's first firing where it may (`listCommitOk`)
       generalize htl : decide (xs.head? = some (W64 6)) = tl
       imod dghostVar_alloc (GF := GF) (none : Option KVState) with ⟨%γc, Hγc⟩
@@ -809,7 +843,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iapply (hfin y)
         iframe HΦc Htt
         iright; iframe Hraw Hans
-        ipureintro; exact outRevsBelow_plain' (by rw [lOut_plain, Hy]) Hob
+        ipureintro; exact ⟨outRevsBelow_plain' (by rw [lOut_plain, Hy]) Hob, wfailed_plain' Hy (lOut_wfailed' _ _)⟩
 
 end proof
 
