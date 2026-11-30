@@ -80,6 +80,8 @@ public import RaftNoAx.Proof.go_etcd_io.raft.v3.ApiVocab
 import RaftNoAx.Proof.go_etcd_io.raft.v3.InvStorageLaws
 -- (2026-11-01, durability stage II (k), fix C) the cut (`ownRaftGhost_cut`)
 import RaftNoAx.Proof.go_etcd_io.raft.v3.Protocol.Enter
+-- (2026-11-30, S0's RawNode staging) the crash cuts (`raft_crash_cutQTV`)
+import RaftNoAx.Proof.go_etcd_io.raft.v3.Protocol.EnterCutLaws
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.InvRawnode
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.LemmasCeFrozen
 -- `ownRaftGhost_drain` (2026-10-13)
@@ -3138,6 +3140,52 @@ theorem ownRaftGhost_readStates (γ : RaftNames) (id : w64) (ps : PState) {md : 
 /-- The physical `ReadState`s are the protocol state's. -/
 theorem toPState_rd_states (s : NState) : (toPState s).rd.states = s.rd.states := by
   by_cases h : s.role = .leader <;> simp [toPState, h, rdNL]
+
+
+/-- (2026-11-30, S0's RawNode staging) **A `Ready`'s batch at a crash, to a point that writes its term
+and vote** (`readyEnterAtI_crashTV`'s core, from the batch as `RawNode.Ready` cuts it, `pendBatch`):
+after the crash of the generation, the arm's token moves the durable half from `S` (the state the
+batch is cut from) to the point (`raft_crash_cutQTV`, its vote pending), the vacancy comes back
+(`raft_crash`) and enters the pending vote (`raft_vacant_mint`). -/
+theorem rawReady_crashTV (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames) (q : Qp) (g : Nat)
+    (S : RaftState) (h' : HardStateM) (L : Option SnapLoan) (es : List EntryM) (W : DurMaps)
+    (snap : Option SnapshotM) (k : Nat) :
+    ↑(raftN γ) ⊆ E → DurTVLe S h'.Term' h'.Vote' →
+    (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) → CutOk S snap es k →
+    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
+      pendBatch γ id g (readyDurable S h' L es) W ={E}=∗
+      ownDurGhost γ id (S.cutAtTV h'.Term' h'.Vote' snap es k) ∗ raftIdSlot γ id := by
+  intro HE Htv Hsn Hcut
+  iintro #Hc Htok Hdur Hgv Hpb
+  unfold pendBatch
+  icases Hpb with ⟨%n, Hpa, #Hhd, -⟩
+  icases (pendBatchAt_E γ id g n (readyDurable S h' L es) W).1 $$ Hpa with ⟨%E0, Hpa⟩
+  imod raft_crash_cutQTV E γ id S S x q g n (readyDurable S h' L es) W E0 h'.Commit'
+      (L.map (·.snap)) es k h'.Term' h'.Vote' snap HE rfl Htv Hcut Hsn
+    $$ Hc Htok Hdur Hgv Hpa Hhd [] with ⟨Htok, Hdur, -⟩
+  · ileft; ipureintro; rfl
+  imod raft_crash E γ id x HE $$ Hc Htok with Hslot
+  imod raft_vacant_mint E γ id _ HE $$ Hslot Hdur with ⟨Hslot, Hdur⟩
+  imodintro
+  iframe Hdur Hslot
+
+/-- (2026-11-30, S0's RawNode staging) **A `Ready`'s batch at a crash, to any of its write points**
+(`RawNode.Ready.form`'s crash law; `ReadyCrashPt`): the whole batch (`raft_crash_enter`), a cut of
+landing point A (the point that writes the `Ready`'s term and vote, which are the durable state's:
+`RaftState.cutAtTV_self`), or a point that writes them (`rawReady_crashTV`). -/
+theorem rawReady_crash (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames) (q : Qp) (g : Nat)
+    (S : RaftState) (h' : HardStateM) (L : Option SnapLoan) (es : List EntryM) (W : DurMaps)
+    (D : RaftState) :
+    ↑(raftN γ) ⊆ E → DurTVLe S h'.Term' h'.Vote' → ReadyCrashPt S h' L es D →
+    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
+      pendBatch γ id g (readyDurable S h' L es) W ={E}=∗ ownDurGhost γ id D ∗ raftIdSlot γ id := by
+  intro HE Htv Hpt
+  rcases Hpt with rfl | ⟨Ht, Hv, k, Hcut, rfl⟩ | ⟨snap, k, Hsn, Hcut, rfl⟩
+  · iintro #Hc Htok Hdur Hgv Hpb
+    iapply raft_crash_enter E γ id S x q g _ W HE $$ Hc Htok Hdur Hgv Hpb
+  · rw [← RaftState.cutAtTV_self, ← Ht, ← Hv]
+    exact rawReady_crashTV E γ id x q g S h' L es W _ k HE Htv (Or.inl rfl) Hcut
+  · exact rawReady_crashTV E γ id x q g S h' L es W snap k HE Htv Hsn Hcut
 
 end rawnodeReady
 
