@@ -82,7 +82,7 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
     iapply HΦ
     iframe; iframe #
   · iunfold winPost at Hpo
-    icases Hpo with ⟨#Hpt, #Hpv⟩
+    icases Hpo with ⟨#Hpt, #Hpv, #Hpr⟩
     wp_apply wp_rs_setCurrentTerm r γ rc i t
       iprop(srvV rc { s with term := s.term + 1 } ∗ termLb γ i (s.term + 1) ∗
         candIs γ i (s.term + 1) s.log.length (lastTerm s.log) ∗

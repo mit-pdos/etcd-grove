@@ -134,8 +134,9 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
   its term write's window, `winPost`) (raft's transport exports, helper rl);
 * `aeSend`: helper ae's `AeSendH` (`aeLaw` is `ant_aeLaw` over it: the tracer's leadership and term tokens for a
   request raft sends; "Helper ae");
-* `aeFol`: helper mx's `AeFolH` (the record of a follower commit index such a request carries; the commit index's
-  other cases are proved, `ant_aeWhy`; "Helper mx");
+* `aeFol`: helper mx's `AeFolH`, narrowed by helper fo (a follower commit index such a request carries, learnt from a
+  request of `Tf ≤ T`: the record `Tok.reci Tf c'` its success reply mints, carried to the send; the commit index's
+  other cases are proved, `ant_aeWhy`; "Helper mx", "Helper fo");
 * `rx`: `rxLaws` (the flight design: "Helper sr" 3; it may change the per-request hooks, now `True`);
 * `appFol`: helper fa's `AppFolH` (`applyLaw` is `ant_applyLaw` over it: a follower commit applied is already
   reported or within the request in flight; the leader case and the rest are proved, "Helper fa");
@@ -370,6 +371,7 @@ theorem antSlHyp (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunName
   hLead := hLead
   hvote := by show rc.hk.net.vote = _; rw [hhk]; rfl
   hterm := by show rc.hk.net.term = _; rw [hhk]; rfl
+  hran := by show rc.hk.elect.ran = _; rw [hhk]
   har := by show rc.hk.img.ar = _; rw [hhk]
   hcl := by show rc.hk.img.cl = _; rw [hhk]
   hresp := by show rc.hk.net.resp = _; rw [hhk]; rfl

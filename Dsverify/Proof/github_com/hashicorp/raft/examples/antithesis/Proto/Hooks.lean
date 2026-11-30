@@ -109,6 +109,8 @@ def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
     term_pers := fun _ _ => by infer_instance
     vote_pers := fun _ _ _ _ => by infer_instance
     resp_pers := fun _ _ _ _ => by infer_instance
+    resp_tl := fun j m ok _ => by
+      unfold respTok; rcases m with _ | _ | _ | _ | _ <;> rcases ok <;> infer_instance
     tn_pers := fun _ => by infer_instance
     fseen_pers := fun _ _ => by infer_instance
     fseen_mint := fun _ _ => by iintro H; isplitl [H]; · iexact H

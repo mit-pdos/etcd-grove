@@ -124,31 +124,33 @@ theorem SendAeA.growsH {i j : SID} {T prev pt : Nat} {ents : RLog} {lci : Nat} {
 
 `sim_sendAppend` takes the commit index `lci` recorded (`RecOk`: `0`, or `Tok.recd`), or a leader commit of a
 term `T' ≤ T` (`LedOk`). From raft's provenance `cidxProvLe` (the transport's premise): `0`; a leader commit
-(`cidxLead`), whose quorum's acks (`matchJ`'s, the responders' `respTok`) are tokens; a follower commit, whose
-record is `AeFolH`'s. (The boot case is refuted: the tracer's `boot` hook is `False`.) -/
+(`cidxLead`), whose quorum's acks (`matchJ`'s, the responders' `respTok`) are tokens; a follower commit, learnt
+from a request of a term `Tf ≤ T`, whose record at `Tf` (`Tok.reci`, minted by the follower's success reply:
+`accOk_replyAppendOk`) is `AeFolH`'s. (The boot case is refuted: the tracer's `boot` hook is `False`.) -/
 
 /-- The case of a sent commit index. -/
 inductive AeWhy where
-  | recd
+  /-- (helper fo) a follower commit, recorded at the term `Tf ≤ T` of its request (`Tok.reci Tf c'`, `lci ≤ c'`). -/
+  | fol (Tf c' : Nat)
   | zeroC
   | led (T' : Nat) (Q : List (SID × Nat))
 
 /-- The tokens of a case: the record, nothing, the quorum's acks. -/
 def AeWhy.toks (i : SID) (T lci : Nat) : AeWhy → List Tok
-  | .recd => [.recd T lci]
+  | .fol Tf c' => [.reci Tf c']
   | .zeroC => []
   | .led T' Q => Q.map (fun jm => .fact (ackFactOf jm.1 i T' jm.2))
 
 /-- The protocol premise of a case. -/
 def AeWhy.A (i : SID) (T lci : Nat) : AeWhy → PState → Prop
-  | .recd => fun _ => True
+  | .fol Tf c' => fun _ => Tf ≤ T ∧ lci ≤ c'
   | .zeroC => fun _ => lci = 0
   | .led T' Q => fun σ => T' ≤ T ∧ Q ≠ [] ∧ LedA i T' lci Q σ
 
 theorem AeWhy.A_growsH {i : SID} {T lci : Nat} {σ σ' : PState} (w : AeWhy) (h : w.A i T lci σ)
     (hg : GrowsH σ σ') : w.A i T lci σ' := by
   cases w with
-  | recd => trivial
+  | fol Tf c' => exact h
   | zeroC => exact h
   | led T' Q => exact ⟨h.1, h.2.1, LedA.growsH h.2.2 hg⟩
 
@@ -188,10 +190,10 @@ theorem accOk_sendAeW (cfg : HraftCheck.Config) (i j : SID) (v : NodeV) (kind : 
     fun t ht => htok t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht))
   have hwhy : S.over T = true ∨ RecOk S T lci ∨ ∃ T', T' ≤ T ∧ LedOk S σ i T' lci := by
     cases w with
-    | recd =>
-      rcases hwt (.recd T lci) (by simp [AeWhy.toks]) with h1 | h1
-      · exact Or.inl h1
-      · exact Or.inr (Or.inl (RecI.recOk h1))
+    | fol Tf c' =>
+      have h1 : RecI S Tf c' := hwt (.reci Tf c') (by simp [AeWhy.toks])
+      have h2 : RecI S T lci := (h1.mono_t (by exact_mod_cast hw.1)).mono_c (by exact_mod_cast hw.2)
+      exact Or.inr (Or.inl (RecI.recOk h2))
     | zeroC => exact Or.inr (Or.inl (Or.inl hw))
     | led T' Q =>
       refine Or.inr (Or.inr ⟨T', hw.1, ledOk_acks (fun jm hjm => hwt _ ?_) hw.2.1 hw.2.2⟩)
@@ -246,13 +248,15 @@ def AeSendH (ac : AntCtx GF) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(□ ∀ (T lci : Nat), gprot.leaderIs ac.γg T i -∗ cidxProvLe ac.γg rc i T lci -∗
     |={⊤}=> tokF ac.γ (.leader (nameOf i) (T : Int)) ∗ tokF ac.γ (.term (nameOf i) (T : Int)))
 
-/-- **(hypothesis, helper mx) The record of a follower commit index the leader `i` of `T` sends** (`cidxFol`: `i`
-set it as a follower, before leading `T`): `Tok.recd T lci`. What is left of `AeSendH`'s former `Tok.recd` (notes
-§8, "Helper mx": it needs a Sim-side invariant, a node's commit index recorded at its term, and the tokens that
-reach it). -/
+/-- **(hypothesis, helpers mx, fo) The record of a follower commit index the leader `i` of `T` sends** (`cidxFolAt`:
+`i` set it as a follower answering an AppendEntries of `Tf ≤ T`, before leading `T`): the commit recorded at `Tf`,
+`Tok.reci Tf c'` with `lci ≤ c'`. What mints it is the follower's success reply to that request
+(`accOk_replyAppendOk`: the view's term is `Tf` there, and `Sim`'s `cidxRec` records the node's commit index at its
+term), reported with a commit `c' ≥ lci` before `i` could lead (every write flushes the reply); what is left is to
+carry that token from the reply to the send (the request in flight, `rx`: notes §8, "Helper fo"). -/
 def AeFolH (ac : AntCtx GF) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(□ ∀ (T lci : Nat), gprot.leaderIs ac.γg T i -∗ gprot.durLb ac.γg i lci -∗ cidxFol ac.γg rc i lci -∗
-    |={⊤}=> tokF ac.γ (.recd (T : Int) (lci : Int)))
+  iprop(□ ∀ (T Tf lci : Nat), gprot.leaderIs ac.γg T i -∗ ⌜Tf ≤ T⌝ -∗ gprot.durLb ac.γg i lci -∗
+    cidxFolAt ac.γg rc i Tf lci -∗ |={⊤}=> ∃ c' : Nat, ⌜lci ≤ c'⌝ ∗ tokF ac.γ (.reci (Tf : Int) (c' : Int)))
 
 instance AeFolH_persistent ac rc i : Persistent (AeFolH (GF := GF) ac rc i) := by unfold AeFolH; infer_instance
 
@@ -334,7 +338,7 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 /-- (helper mx) **The case of a sent commit index, from its provenance** (`cidxProvLe`, raft's transport premise):
 `0` (`zeroC`); a leader commit of `T' ≤ T` (`led`: the quorum's acks, `matchJ_acks`, against a state later than `σ1`,
-`gprot.ledCommit_get`; the quorum but the leader is not empty, with at least two servers); a follower commit (`recd`,
+`gprot.ledCommit_get`; the quorum but the leader is not empty, with at least two servers); a follower commit (`fol`,
 `AeFolH`); a commit index restored at boot is refuted (the tracer's `boot` hook, `hboot`). -/
 theorem ant_aeWhy (ac : AntCtx GF) (rc : RCtx GF) (i : SID) (T lci : Nat) (σ1 : PState)
     (hresp : ∀ j m ok rt, rc.hk.net.resp j m ok rt = respTok ac.γ j m ok) (hns : rc.hk.noSnap = true)
@@ -345,7 +349,7 @@ theorem ant_aeWhy (ac : AntCtx GF) (rc : RCtx GF) (i : SID) (T lci : Nat) (σ1 :
         gprot.psLb ac.γg σ2 := by
   iintro ⟨#Hg, #H1, #Hfol, #Hl, #Hc⟩
   iunfold cidxProvLe at Hc
-  icases Hc with (%h0 | ⟨#Hd, (⟨%T', %hT', #Hld⟩ | #Hf | #Hb)⟩)
+  icases Hc with (%h0 | ⟨#Hd, (⟨%T', %hT', #Hld⟩ | ⟨%Tf, %hTf, #Hf⟩ | #Hb)⟩)
   · -- `0`
     iexists AeWhy.zeroC, σ1
     imodintro
@@ -387,14 +391,14 @@ theorem ant_aeWhy (ac : AntCtx GF) (rc : RCtx GF) (i : SID) (T lci : Nat) (σ1 :
         tokSet ac.γ (AeWhy.toks i T lci (AeWhy.led T' Q')) := .rfl
     iapply hsub
     iexact Hts
-  · -- a follower commit: `AeFolH`
+  · -- a follower commit of a request of `Tf ≤ T`: `AeFolH`
     iunfold AeFolH at Hfol
-    imod Hfol $$ Hl Hd Hf with #Ht
-    iexists AeWhy.recd, σ1
+    imod Hfol $$ %T %Tf %lci Hl %hTf Hd Hf with ⟨%c', %hc', #Ht⟩
+    iexists AeWhy.fol Tf c', σ1
     imodintro
     iframe H1
-    isplitr; · ipureintro; exact ⟨GrowsH.refl σ1, trivial⟩
-    iapply tokSet_sub ac.γ [Tok.recd (T : Int) (lci : Int)] _ (by simp [AeWhy.toks])
+    isplitr; · ipureintro; exact ⟨GrowsH.refl σ1, hTf, hc'⟩
+    iapply tokSet_sub ac.γ [Tok.reci (Tf : Int) (c' : Int)] _ (by simp [AeWhy.toks])
     iapply tokSet_one; iexact Ht
   · -- restored at boot: none
     iexfalso

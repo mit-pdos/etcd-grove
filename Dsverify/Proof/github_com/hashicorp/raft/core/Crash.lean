@@ -327,7 +327,7 @@ quarter at the new role and what a leader's role says there (`ldrFacts`). -/
 theorem durCore_role (X : SrvDur) (st0 y : w32) :
     durCore γ rc i X ∗ ghostVar rc.dur.role (1 : Qp).half st0 ∗ ghostVar rc.dur.role (1 : Qp).half.half y ⊢
       ⌜y = st0⌝ ∗ ghostVar rc.dur.role 1 st0 ∗
-      (∀ st : w32, ghostVar rc.dur.role (1 : Qp).half.half st -∗ ldrFacts γ i X.s.term X.tp st -∗ durCore γ rc i X) := by
+      (∀ st : w32, ghostVar rc.dur.role (1 : Qp).half.half st -∗ ldrFacts γ rc.hk i X.s.term X.tp st -∗ durCore γ rc i X) := by
   iintro ⟨Hc, Hm, Hy⟩
   unfold durCore tvOwn
   icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, ⟨Htv, %sd, Hr, -⟩, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hla, Hbp, Him⟩
