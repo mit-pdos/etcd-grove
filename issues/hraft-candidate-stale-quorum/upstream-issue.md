@@ -5,16 +5,17 @@ three votes of six voters:
 
 1. `c` and `n1`..`n4` are the voters; `n1` leads term 1.
 2. `n1`'s AppendEntries to `c`, `n2`, `n3` and `n4` are lost for a while. `c` times out first and becomes a candidate;
-   it computes the votes it needs, three (a majority of its five voters), and sends pre-vote requests for term 2,
-   which are delayed.
+   it sets `votesNeeded` to three (a majority of its five voters) and sends pre-vote requests for term 2, which are
+   delayed.
 3. `n1` calls `LeadershipTransferToServer(c)`. Its `TimeoutNow` reaches `c` during the pre-vote, but `c` cannot win
    yet (its requests are delayed).
 4. `n1`, still leader after an `ElectionTimeout`, gives up on the transfer (the future returns "leadership transfer
    timeout") and calls `AddVoter(n5)`. The entry reaches only `c` and `n5`; `c`, still a candidate, appends it, so
    its latest configuration has six voters (a majority is four).
 5. `n2` and `n3` (no leader) grant the pre-vote. `c` asks the six voters for votes; `n1` and `n5` grant (it is a
-   leadership transfer), `n2`..`n4` refuse. With its own, `c` has three votes, which it compares with the three it
-   computed in step 2, not with four: it becomes leader.
+   leadership transfer), `n2`..`n4` refuse. With its own, `c` has three votes. It checks them against `votesNeeded`,
+   which it set to three in step 2 and does not recompute now that it has six voters: `3 >= 3`, so it becomes
+   leader.
 
 `n2`..`n4`, without the entry adding `n5`, can elect `n2` in the same term with three of their five voters: two
 leaders in one term. `c` should need four of the six voters it asks, a majority of its latest configuration
