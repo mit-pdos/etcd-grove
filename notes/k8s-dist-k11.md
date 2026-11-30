@@ -46,6 +46,8 @@ whose history is `pfxChs σ ++ chsFrom … [[put …]]` (`chsFrom_append`), the 
   - Proof-local helpers (proof tier, names unique in `k8s_compactor`): `kvReadAu_same` (read update across
     `kvSame`), `wp_cliGetNR` (the client's `Get` with no options through `kv.Get.spec` at `dup = false`, post as
     `client_Get_st`'s), `LogM.ofLog`/`logAt_ofLog`, `Sample.len_pos(_nat)`.
+- Build of record 20261130-024700-4116737, 5370 jobs, exit 0, `/shared/tmp/k11/build5.log` (leaves `compactor.Sample`,
+  `compactor.CheckLog`, `compactor.WriterAt`; no warning in K11's modules).
 - Next: the Link plan below ("K12: linking WriterAt, CheckLog, Sample"), starting with its step 0 (`NewOwn`/`NewShared`
   specs, the one K11-2 item not done) and step 1 (`clientKvOkNR_of_kvClientAt`).
 
