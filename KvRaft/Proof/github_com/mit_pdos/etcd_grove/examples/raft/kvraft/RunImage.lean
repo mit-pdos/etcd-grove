@@ -66,28 +66,32 @@ local macro "wd" : tactic => `(tactic| ((try clear H2) <;> (try clear H3) <;> (t
   (try clear Hidxm) <;> (try clear Hidx) <;> (try clear Hn) <;> (try clear Hew) <;> (try clear Hwf) <;>
   word))
 
-/-- **The image after a `Ready` without a snapshot** (its hard state set to the `Ready`'s, or the
-driver's previous one, `hd'`, and its entries appended) keeps its shape and holds the batch's
-durable state. -/
-theorem img_ready_ok (M : StorFile) (S : RaftState) (hd' : HardStateM) (es : List EntryM) (k : Nat)
+/-- **The image after a batch without a snapshot** (its hard state set to `hi`, its entries `es`
+appended from index `k`) keeps its shape and holds the durable state `S.next t v c none es`, when
+`hi` has the term `t` and vote `v` and a commit index at most `c`, and the log's start is at most
+`c` (2026-11-29, #66: generalized from the `Ready`'s hard state `hd'`, so that the images of a
+split `Ready`, with the hard state before it, and the cut states, `RaftState.cutAt`, are instances;
+the stored commit index may be below the log's start). -/
+theorem img_next_ok (M : StorFile) (S : RaftState) (hi : HardStateM) (t v c : w64) (es : List EntryM)
+    (k : Nat)
     (Hh : StorageHolds S (kdContents (some M))) (Hok : KdFileOk M)
-    (Hc : uint.nat M.hs.Commit' ≤ uint.nat hd'.Commit')
+    (Htv : hi.Term' = t ∧ hi.Vote' = v) (Hhic : uint.nat hi.Commit' ≤ uint.nat c)
+    (Hpc : uint.nat M.prev ≤ uint.nat c)
+    (Hsm : uint.nat M.snap.Metadata'.Index' ≤ max (uint.nat M.prev) (uint.nat hi.Commit'))
     (Hidx : ∀ (j : Nat) (e : EntryM), es[j]? = some e → uint.nat e.Index' = k + j)
     (Hwf : ∀ e ∈ es, EntWf e)
     (Hfit : es ≠ [] → k + es.length ≤ 2 ^ 61)
-    (G8 : uint.nat hd'.Commit' ≤ (readyDurable S hd' none es).last)
+    (G8 : uint.nat c ≤ (S.next t v c none es).last)
     (G9 : es ≠ [] → k ≤ S.last + 1)
-    (G17 : es ≠ [] → uint.nat M.hs.Commit' < k) :
-    KdFileOk (imgAppend (imgSetHardState M hd') k es) ∧
-      StorageHolds (readyDurable S hd' none es)
-        (kdContents (some (imgAppend (imgSetHardState M hd') k es))) := by
-  obtain ⟨⟨Hsw, Hew, Hel⟩, Hp61, Hlen, Hidxm, Hps, Hsl, Hpc, Hcl, Htie⟩ := Hok
+    (Gk : es ≠ [] → uint.nat M.prev < k)
+    (Gsk : es ≠ [] → uint.nat M.snap.Metadata'.Index' < k) :
+    KdFileOk (imgAppend (imgSetHardState M hi) k es) ∧
+      StorageHolds (S.next t v c none es)
+        (kdContents (some (imgAppend (imgSetHardState M hi) k es))) := by
+  obtain ⟨⟨Hsw, Hew, Hel⟩, Hp61, Hlen, Hidxm, Hps, Hsl, Hsp7, Hcl, Htie⟩ := Hok
   obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩ := Hh
   simp only [kdContents, StorContents.b, StorContents.commit] at H1 H2 H3 H4 H5 H6 H7 H8 H9
-  have Hsc : uint.nat M.snap.Metadata'.Index' ≤ uint.nat M.hs.Commit' := by
-    by_cases h0 : M.snap.Metadata'.Index' = W64 0
-    · rw [h0]; exact Nat.zero_le _
-    · exact (H8 M.snap (by simp only [h0, ↓reduceIte])).2
+  have Hsc : uint.nat M.snap.Metadata'.Index' ≤ uint.nat c := by omega
   -- the image's log ends where `S`'s does
   have HbZ : uint.Z S.base.index' ≤ uint.Z M.prev := H1
   have Hpl : uint.nat M.prev ≤ S.last := by
@@ -106,43 +110,48 @@ theorem img_ready_ok (M : StorFile) (S : RaftState) (hd' : HardStateM) (es : Lis
     wd
   have HMl : M.ents.length = S.last - uint.nat M.prev := by
     rw [H3]; unfold RaftState.entsFrom RaftState.last; simp only [List.length_drop]; wd
-  unfold readyDurable at G8 ⊢
-  rw [show Option.map (fun x : SnapLoan => x.snap) none = none from rfl] at G8 ⊢
+  have Hsnap8 : ∀ sv, (if M.snap.Metadata'.Index' = W64 0 then none else some M.snap) = some sv →
+      uint.nat M.prev ≤ uint.nat sv.Metadata'.Index' ∧ uint.nat sv.Metadata'.Index' ≤ uint.nat c := by
+    intro sv hsv
+    obtain ⟨a, -⟩ := H8 sv hsv
+    refine ⟨a, ?_⟩
+    by_cases h0 : M.snap.Metadata'.Index' = W64 0
+    · rw [if_pos h0] at hsv; cases hsv
+    · rw [if_neg h0] at hsv; cases hsv; exact Hsc
   by_cases hne : es = []
   · -- no entries: only the hard state
     subst hne
-    have Hap : imgAppend (imgSetHardState M hd') k [] = imgSetHardState M hd' := by
+    have Hap : imgAppend (imgSetHardState M hi) k [] = imgSetHardState M hi := by
       unfold imgAppend; rw [if_pos (Or.inl rfl)]
     rw [Hap]
-    have Hn : (S.next hd'.Term' hd'.Vote' hd'.Commit' none []).ents = S.ents := by
+    have Hn : (S.next t v c none []).ents = S.ents := by
       simp only [RaftState.next, appendEnts]
-    have HnL : (S.next hd'.Term' hd'.Vote' hd'.Commit' none []).last = S.last := by
+    have HnL : (S.next t v c none []).last = S.last := by
       unfold RaftState.last; rw [Hn]; rfl
     rw [HnL] at G8
     refine ⟨⟨⟨Hsw, Hew, Hel⟩, Hp61, Hlen, Hidxm, Hps, Hsl, ?_, ?_, Htie⟩, ?_⟩
-    · simp only [imgSetHardState]; wd
+    · simp only [imgSetHardState]; exact Hsm
     · simp only [imgSetHardState]; wd
     · simp only [imgSetHardState]
       simp only [StorageHolds, kdContents, StorContents.b, StorContents.commit]
-      refine ⟨H1, ?_, ?_, rfl, rfl, ?_, Nat.le_refl _, ?_, H9⟩
+      refine ⟨H1, ?_, ?_, ?_, ?_, ?_, ?_, Hsnap8, H9⟩
       · rw [Hn]; exact H2
       · unfold RaftState.entsFrom at H3 ⊢; rw [Hn]; exact H3
-      · wd
-      · intro sv hsv
-        obtain ⟨a, b⟩ := H8 sv hsv
-        exact ⟨a, by wd⟩
+      · simp only [RaftState.next]; exact Htv.1
+      · simp only [RaftState.next]; exact Htv.2
+      · simp only [RaftState.next]; exact Hpc
+      · simp only [RaftState.next]; exact Hhic
   · -- entries past the log's start
-    have hk := G17 hne
-    have hkp : uint.nat M.prev < k := by wd
+    have hkp : uint.nat M.prev < k := Gk hne
     have hkb : uint.nat S.base.index' < k := by wd
     rw [imgAppend_past _ k es hne (by simp only [imgSetHardState]; exact hkp)]
-    have Hn := next_ents_past S hd'.Term' hd'.Vote' hd'.Commit' es k hne Hidx hkb
+    have Hn := next_ents_past S t v c es k hne Hidx hkb
     have Hk9 := G9 hne
     have Hf := Hfit hne
     have HSl : S.last = uint.nat S.base.index' + S.ents.length := rfl
-    have HnL : (S.next hd'.Term' hd'.Vote' hd'.Commit' none es).last = k - 1 + es.length := by
+    have HnL : (S.next t v c none es).last = k - 1 + es.length := by
       unfold RaftState.last; rw [Hn]
-      have : (S.next hd'.Term' hd'.Vote' hd'.Commit' none es).base = S.base := rfl
+      have : (S.next t v c none es).base = S.base := rfl
       rw [this, List.length_append, List.length_take]; wd
     rw [HnL] at G8
     have Htl : (M.ents.take (k - (uint.nat M.prev + 1))).length = k - (uint.nat M.prev + 1) := by
@@ -162,23 +171,28 @@ theorem img_ready_ok (M : StorFile) (S : RaftState) (hd' : HardStateM) (es : Lis
       · rw [List.getElem?_append_right (by rw [Htl]; wd), Htl] at he
         have := Hidx _ e he
         wd
-    · rw [List.length_append, Htl]; wd
-    · wd
+    · rw [List.length_append, Htl]
+      have : uint.nat M.snap.Metadata'.Index' ≤ uint.nat M.prev + M.ents.length := Hsl
+      have := Gsk hne
+      simp only; omega
+    · exact Hsm
     · rw [List.length_append, Htl]; wd
     · -- the snapshot's entry, at most the commit index, is below the batch
       refine ⟨Htie.1, ?_⟩
       rw [← Htie.2]
+      have Hsk := Gsk hne
       unfold imgTermAt
       by_cases hsp : uint.nat M.snap.Metadata'.Index' ≤ uint.nat M.prev
       · rw [if_pos hsp, if_pos hsp]
       · rw [if_neg hsp, if_neg hsp,
-          List.getElem?_append_left (by rw [Htl]; wd), List.getElem?_take_of_lt (by wd)]
+          List.getElem?_append_left (by rw [Htl]; simp only at hsp ⊢; omega),
+          List.getElem?_take_of_lt (by simp only at hsp ⊢; omega)]
     · simp only [StorageHolds, kdContents, StorContents.b, StorContents.commit]
-      refine ⟨H1, ?_, ?_, rfl, rfl, ?_, Nat.le_refl _, ?_, H9⟩
+      refine ⟨H1, ?_, ?_, ?_, ?_, ?_, ?_, Hsnap8, H9⟩
       · -- the term at the image's start: `S`'s, below the batch
         rw [Hn]
         unfold plogTermAt at H2 ⊢
-        have hb : (S.next hd'.Term' hd'.Vote' hd'.Commit' none es).base = S.base := rfl
+        have hb : (S.next t v c none es).base = S.base := rfl
         rw [hb]
         by_cases hlt : uint.Z M.prev < uint.Z S.base.index'
         · rw [if_pos hlt] at H2; cases H2
@@ -190,49 +204,51 @@ theorem img_ready_ok (M : StorFile) (S : RaftState) (hd' : HardStateM) (es : Lis
           List.getElem?_take_of_lt (by wd)]
         exact H2
       · unfold RaftState.entsFrom at H3 ⊢
-        have hb : (S.next hd'.Term' hd'.Vote' hd'.Commit' none es).base = S.base := rfl
+        have hb : (S.next t v c none es).base = S.base := rfl
         rw [hb, Hn, H3]
         have hd : (uint.Z M.prev - uint.Z S.base.index').toNat ≤ k - uint.nat S.base.index' - 1 := by
           wd
         rw [List.drop_append_of_le_length (by rw [List.length_take]; wd), List.drop_take]
         congr 2
         wd
-      · wd
-      · intro sv hsv
-        obtain ⟨a, b⟩ := H8 sv hsv
-        exact ⟨a, by wd⟩
+      · simp only [RaftState.next]; exact Htv.1
+      · simp only [RaftState.next]; exact Htv.2
+      · simp only [RaftState.next]; exact Hpc
+      · simp only [RaftState.next]; exact Hhic
 
-/-- A snapshot past the image's commit index is not refused by the image. (2026-11-02, stage II (s):
-until then past the durable commit index `S.commit`, kvdurable's first G7; raft's `readyRest_snap`
-bounds it by the hard state's, the image's.) -/
-theorem img_snap_fresh (M : StorFile) (S : RaftState) (sv : SnapshotM)
-    (Hh : StorageHolds S (kdContents (some M)))
-    (G7 : uint.nat M.hs.Commit' < uint.nat sv.Metadata'.Index') : ¬ imgSnapStale M sv := by
+/-- A snapshot past the image's log start and past the driver's commit index `c`, which the image's
+snapshot is at most, is not refused by the image. (2026-11-29, #66: the image's snapshot bounded by
+the driver's commit index, `img_snap_le_c`; until then by the stored one, through `StorageHolds`.) -/
+theorem img_snap_fresh (M : StorFile) (c : HardStateM) (sv : SnapshotM) (Hok : KdFileOk M)
+    (Hc : KdImgC M c) (G7 : uint.nat c.Commit' < uint.nat sv.Metadata'.Index') :
+    ¬ imgSnapStale M sv := by
   intro ⟨h0, hle⟩
-  have := holds_snap_commit S M Hh h0
+  have := img_snap_le_c M c Hok Hc
   word
 
-/-- **The image after a `Ready` with a snapshot** (the snapshot applied, the hard state set, the
-entries after it appended) keeps its shape and holds the batch's durable state. -/
-theorem img_ready_snap_ok (M : StorFile) (S : RaftState) (hd' : HardStateM) (sv : SnapshotM)
-    (L : SnapLoan) (es : List EntryM) (HL : L.snap = sv)
+/-- **The image after a batch with a snapshot** (the snapshot applied, the hard state set to `hi`,
+the entries after it appended) keeps its shape and holds the durable state `S.next t v c (some sv)
+es`, `hi` of term `t` and vote `v` and a commit index at most `c` (2026-11-29, #66: generalized as
+`img_next_ok`; the stored commit index may be below the snapshot's). -/
+theorem img_next_snap_ok (M : StorFile) (S : RaftState) (hi : HardStateM) (t v c : w64) (sv : SnapshotM)
+    (es : List EntryM)
     (Hsw : SnapWf sv) (Hpos : 0 < uint.Z sv.Metadata'.Index') (H61 : uint.Z sv.Metadata'.Index' < 2 ^ 61)
     (Hidx : ∀ (j : Nat) (e : EntryM), es[j]? = some e →
       uint.nat e.Index' = uint.nat sv.Metadata'.Index' + 1 + j)
     (Hwf : ∀ e ∈ es, EntWf e)
     (Hfit : uint.nat sv.Metadata'.Index' + 1 + es.length ≤ 2 ^ 61)
-    (G7 : uint.nat sv.Metadata'.Index' ≤ uint.nat hd'.Commit')
-    (G8 : uint.nat hd'.Commit' ≤ (readyDurable S hd' (some L) es).last) :
-    KdFileOk (imgAppend (imgSetHardState (imgApplySnapshot M sv) hd')
+    (Htv : hi.Term' = t ∧ hi.Vote' = v) (Hhic : uint.nat hi.Commit' ≤ uint.nat c)
+    (G7 : uint.nat sv.Metadata'.Index' ≤ uint.nat c)
+    (G8 : uint.nat c ≤ (S.next t v c (some sv) es).last) :
+    KdFileOk (imgAppend (imgSetHardState (imgApplySnapshot M sv) hi)
         (uint.nat sv.Metadata'.Index' + 1) es) ∧
-      StorageHolds (readyDurable S hd' (some L) es)
-        (kdContents (some (imgAppend (imgSetHardState (imgApplySnapshot M sv) hd')
+      StorageHolds (S.next t v c (some sv) es)
+        (kdContents (some (imgAppend (imgSetHardState (imgApplySnapshot M sv) hi)
           (uint.nat sv.Metadata'.Index' + 1) es))) := by
-  subst HL
-  have Hi0 : L.snap.Metadata'.Index' ≠ W64 0 := by intro h; rw [h] at Hpos; word
-  have Hap : imgAppend (imgSetHardState (imgApplySnapshot M L.snap) hd')
-      (uint.nat L.snap.Metadata'.Index' + 1) es =
-      ⟨hd', L.snap, L.snap.Metadata'.Index', L.snap.Metadata'.Term', es⟩ := by
+  have Hi0 : sv.Metadata'.Index' ≠ W64 0 := by intro h; rw [h] at Hpos; word
+  have Hap : imgAppend (imgSetHardState (imgApplySnapshot M sv) hi)
+      (uint.nat sv.Metadata'.Index' + 1) es =
+      ⟨hi, sv, sv.Metadata'.Index', sv.Metadata'.Term', es⟩ := by
     unfold imgAppend
     by_cases hne : es = []
     · subst hne; rw [if_pos (Or.inl rfl)]; rfl
@@ -240,38 +256,40 @@ theorem img_ready_snap_ok (M : StorFile) (S : RaftState) (hd' : HardStateM) (sv 
       rw [if_neg (by intro h; rcases h with h | h; exact hne h; simp only [imgSetHardState,
         imgApplySnapshot] at h; omega)]
       simp only [imgSetHardState, imgApplySnapshot, List.take_nil, List.nil_append]
-      rw [show uint.nat L.snap.Metadata'.Index' + 1 - (uint.nat L.snap.Metadata'.Index' + 1) = 0 by omega,
+      rw [show uint.nat sv.Metadata'.Index' + 1 - (uint.nat sv.Metadata'.Index' + 1) = 0 by omega,
         List.drop_zero]
-  have Hn : (readyDurable S hd' (some L) es).ents = es ∧
-      (readyDurable S hd' (some L) es).base =
-        entryID.mk L.snap.Metadata'.Term' L.snap.Metadata'.Index' := by
-    unfold readyDurable
-    simp only [Option.map_some, RaftState.next, appendEnts]
+  have Hn : (S.next t v c (some sv) es).ents = es ∧
+      (S.next t v c (some sv) es).base =
+        entryID.mk sv.Metadata'.Term' sv.Metadata'.Index' := by
+    simp only [RaftState.next, appendEnts]
     refine ⟨?_, trivial⟩
     cases hes : es with
     | nil => rfl
     | cons e0 rest =>
       have h0 := Hidx 0 e0 (by rw [hes]; rfl)
       simp only [plogTruncateAppend]
-      rw [show (uint.Z L.snap.Metadata'.Index' + 1 - uint.Z e0.Index').toNat = 0 by word,
+      rw [show (uint.Z sv.Metadata'.Index' + 1 - uint.Z e0.Index').toNat = 0 by word,
         List.drop_zero]
       simp
   obtain ⟨HnE, HnB⟩ := Hn
-  have HnL : (readyDurable S hd' (some L) es).last = uint.nat L.snap.Metadata'.Index' + es.length := by
+  have HnL : (S.next t v c (some sv) es).last = uint.nat sv.Metadata'.Index' + es.length := by
     unfold RaftState.last; rw [HnE, HnB]
   rw [HnL] at G8
   rw [Hap]
-  refine ⟨⟨⟨Hsw, Hwf, by word⟩, H61, by word, ?_, by word, by simp only; omega, by word, by simp only; omega,
+  refine ⟨⟨⟨Hsw, Hwf, by word⟩, H61, by word, ?_, by word, by simp only; omega,
+    by simp only; omega, by simp only; omega,
     ⟨fun h => by simp only at h; rw [h] at Hpos; word,
       by unfold imgTermAt; simp only; rw [if_pos (Nat.le_refl _)]⟩⟩, ?_⟩
   · intro j e he; simp only at he ⊢; exact Hidx j e he
   · simp only [StorageHolds, kdContents, StorContents.b, StorContents.commit, Hi0, ↓reduceIte, HnB, HnE]
-    refine ⟨by word, ?_, ?_, ?_, ?_, G7, Nat.le_refl _, ?_, ?_⟩
+    refine ⟨by word, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · unfold plogTermAt; rw [if_neg (by word), if_pos rfl]
     · unfold RaftState.entsFrom; rw [HnE, HnB]; simp
-    · unfold readyDurable; simp only [RaftState.next]
-    · unfold readyDurable; simp only [RaftState.next]
-    · intro sv' hsv'; cases hsv'; exact ⟨Nat.le_refl _, G7⟩
+    · simp only [RaftState.next]; exact Htv.1
+    · simp only [RaftState.next]; exact Htv.2
+    · simp only [RaftState.next]; exact G7
+    · simp only [RaftState.next]; exact Hhic
+    · intro sv' hsv'; cases hsv'; exact ⟨Nat.le_refl _, by simp only [RaftState.next]; exact G7⟩
     · intro h; exact absurd rfl h
 
 /-- The image's log ends where the durable state's does. -/

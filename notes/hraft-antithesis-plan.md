@@ -103,3 +103,45 @@ are not in `etc/dsv/hraft.py`'s list, so `etc/goose.py --check` is unchanged).
   design §5.2 item 5) and the Lean-side diff (H1); the generation filter never fired in a run (0 stale, 0
   duplicate reports: a killed process's unacked report never arrives), so it is covered only by
   `collector_test.go`.
+
+## H1 (2026-11-29)
+
+The Go checker is proved against a Lean transcription of M + B, as etcd's (`notes/antithesis-check-design.md`
+§10); no top-level theorem (H2's), as etcd's S3b had none.
+
+- **Translation:** `examples/antithesis/check` added to project `dsv-hraft` (`etc/dsv/hraft.py`'s `packages`
+  and `PKGS`), into `Dsverify/`; not `verdict.go` (`!goose`), `ndjson/`, `cmd/`. Package fact `True`
+  (`check/Base.lean`; `Init.lean` generated).
+- **The stream reader is not translated** (as etcd's): `check/ndjson` uses `encoding/json`, `math/big`,
+  `fmt`, maps and `bufio`, outside Goose's subset. Unlike etcd's harness, which builds events in memory,
+  H0's collector parses each report line with `ndjson.Parse` before `Checker.Next`, so H2 must either
+  hand the checker structured events (the tracer's net/rpc report carrying a `check.Event`, gob-encoded
+  by the RPC layer's model), or write a Goose-subset parser with its own proof, or take the reader at the
+  trust boundary. Open question for the lead (H2).
+- **Lean transcription** `Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/check/Tla/`
+  (`Types`, `Raft`, `Binding`, `Check`; namespace `Perennial.EtcdGrove.HraftCheck`; 2.2k lines): the Go
+  definition by definition (lower camel case), `EvalM := Except String` where the Go panics (an
+  `EvalError` or a `NondetError`), a report as the Go's `Event` with its `has`/`bad` bit sets. `track`,
+  `replied` and `step` are split into named parts (`trackOut`, `trackViol`, `repliedDone`, ...) so that
+  their proofs and budget laws stay small. **Lean vs TLC:** `check/cmd/leanexport`,
+  `check/testdata/LeanDiff.lean`, `lean-diff.sh`: 560 of 560 fixtures agree (verdict kind, event,
+  names). One fix found by the Hoare proof (before the final diff run): for a reply or boot report from a
+  name outside `Server`, the Go's `setPending(.., -1, nil)` keeps `s.pending`; the first Lean kept
+  `ns.pending`.
+- **`Run.spec`** (`Dsverify/Spec/.../check/Run.lean`): for `configRO cp cfg`, `eventsRO sl evs`,
+  `Config.Bounded cfg`, `Stream.Bounded evs` (every number of the stream within `±2^61`, `1 + Σ (size + 2)`
+  below `2^61`) and `run cfg evs = .ok v`, `check.Run cp sl` returns `r` with `verdictRO r v`: the Lean's
+  verdict (`ACCEPTED n`, `REJECTED k`, `VIOLATED k names`), no panic. Where the Lean errs (TLC's evaluation
+  error) the spec is silent, as etcd's. 195 specs in all, one per Go function (`ActionSpec` for
+  `s.X(n, ev)`, `NodeActionSpec`/`NodeStepSpec` for raft.go's `s.X(k)`); representation and budget in
+  `Rep.lean`, `StateLaws.lean`, `EvalLaws.lean`, `SpecVocab.lean`, `Within/` (`State.Within b`,
+  `StepWithin`, `GCWithin`, ...).
+- **Proved and linked:** all 195 (`Link.lean`, `etc/gen-link.py --hraft-check`, list
+  `etc/link-lean-first-hraft-check.txt`); no `sorry`, no axiom; collection
+  `etc/tcb-collections/hraft-antithesis-check.txt`. Spec changes the proofs forced, before any was linked:
+  `Remember`, `LateCommit`, `commitMove`, `SeeCommit`, `Replied`, `Track` take `ns.cfg = s.cfg` (the post's
+  `State.Wf`); `IsQuorum` takes a length below `2^62`; `SnapReq` returns its fresh `*Req` owned
+  (`reqPtrOwn`); `Matching` needs only `min |a| |b| < 2^63 - 1`.
+- **Targeted streams** for H0's 7 snapshot-install survivors: 4 new streams kill 4 (45 of 58 mutants
+  killed); the other 3 argued equivalent (`check/testdata/README.md`). The binding's repeated-take finding
+  is `nonissues/hraft-antithesis-binding-repeat-take-eval-error.md`.

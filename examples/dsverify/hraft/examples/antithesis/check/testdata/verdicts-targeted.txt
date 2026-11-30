@@ -16,3 +16,7 @@ targeted targeted/apply-past-pending-commit.ndjson.gz RaftBindingNoPV.cfg 0 REJE
 targeted targeted/leader-lacking-commit.ndjson.gz RaftBindingNoPV.cfg 0 VIOLATED 38 LeaderCompleteness
 targeted targeted/snapshot-send-wrong-last-term.ndjson.gz RaftBinding.cfg 0 REJECTED 3425 {"boot":"1794853563469248329","e":"rpc.send","k":3425,"kind":"snapshot","node":"raft2","peer":"raft1","req":{"index":181,"lastTerm":3,"term":4},"seq":1262}
 targeted targeted/snapshot-reply-wrong-index.ndjson.gz RaftBinding.cfg 0 REJECTED 3595 {"boot":"1794853563419965768","commit":171,"e":"rpc.reply","k":3595,"kind":"snapshot","node":"raft1","req":{"index":182,"lastTerm":4,"term":4},"resp":{"success":true,"term":4},"seq":1225,"src":"raft2"}
+targeted targeted/install-below-applied.ndjson.gz RaftBindingNoPV.cfg 0 REJECTED 47 {"commit":3,"e":"snap.store","index":3,"k":47,"kind":"install","node":"raft2","term":2}
+targeted targeted/late-apply-wrong-entry.ndjson.gz RaftBindingNoPV.cfg 0 REJECTED 37 {"commit":0,"e":"fsm.apply","entry":{"term":2,"type":"command","value":"x"},"index":2,"k":37,"node":"raft3"}
+targeted targeted/boot-with-replaced-log.ndjson.gz RaftBindingNoPV.cfg 0 ACCEPTED 51
+targeted targeted/boot-then-delete-replaced-log.ndjson.gz RaftBindingNoPV.cfg 0 ACCEPTED 52

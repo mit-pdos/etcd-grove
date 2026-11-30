@@ -70,9 +70,10 @@ it, treating every entry of the old log up to it as committed, whether or not it
 ## Proof
 
 no: the verified drivers use etcd's order (the snapshot first), never the README's; #66's split of a
-snapshot `Ready` into separate writes would be blocked only if it used the README's order. Raft's fork
-(branches `raft37-goose-lean-a2-commitraise`, `f3888e784`, and
-`raft37-goose-lean-noax-wire-core-commitraise`, `099a772b7`, not yet pinned) documents the
+snapshot `Ready` into separate writes (landing point A: kvraft writes the snapshot alone first) would
+be blocked only if it used the README's order. Raft's fork (branches
+`raft37-goose-lean-a2-commitraise`, `f3888e784`, and `raft37-goose-lean-noax-wire-core-commitraise`,
+`099a772b7`, pinned as `RAFT_REV`/`RAFT_NOAX_REV` since #66 landing point A) documents the
 snapshot-first order in its README and makes that order restartable by raising the commit index at
 restart to the storage's first index − 1 (a snapshot durable without its `HardState` panicked in
 `loadState` before: "state.commit 1 is out of range [6, 6]").

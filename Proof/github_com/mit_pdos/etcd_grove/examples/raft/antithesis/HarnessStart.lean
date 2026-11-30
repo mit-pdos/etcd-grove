@@ -331,7 +331,8 @@ theorem restartR_fresh (R : AntSim.RunCfg) (v : AntSim.NodeView) (hf : AntSim.Fr
   rw [hc]
   rcases Bool.eq_false_or_eq_true R.boot with hb | hb <;>
     simp [hb, restartR, restartP, initPState, downDur, startDur, bootContents, AntSim.bootLog,
-      RaftState.init, RaftState.entsFrom, base0, AntSim.RunCfg.c0]
+      RaftState.init, RaftState.entsFrom, base0, AntSim.RunCfg.c0, StorContents.rhs,
+      StorContents.rcommit, StorContents.b, StorContents.commit]
 
 end restart
 

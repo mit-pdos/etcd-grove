@@ -239,7 +239,7 @@ durable log through `S`'s commit is committed (`raftState_logViewE`) and agrees 
 What the crash law's image takes (`wal.crashImage`'s committed-log row), in place of the handed log, which
 a revived dangling snapshot record can be above (R3-34). -/
 theorem raftState_commitLog [StorageModel GF] (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
-    (N : Namespace) (Em : CoPset) (hEm : ↑N ⊆ Em) (hS : StorageHolds S σ) :
+    (N : Namespace) (Em : CoPset) (hEm : ↑N ⊆ Em) (hS : StorageHoldsHF S σ) :
     isCluster (GF := GF) cl N ∗ raftState cl id S ⊢ |={Em}=>
       raftState cl id S ∗ ∃ l : List LogEntry, isCommittedLogLb cl l ∗ ⌜σ.b ≤ l.length ∧ DurAgrees S l⌝ := by
   iintro ⟨#Hcl, HrS⟩

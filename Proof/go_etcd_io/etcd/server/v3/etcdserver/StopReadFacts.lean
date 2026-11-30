@@ -9,7 +9,7 @@ make raft's `RestartNode` panic (`notes/axiom-review/bootstrap-restart-walreadfa
 gives them (`stop_cleanup_image`, `StopShutdown.lean`):
 * I1 (entries consecutive from the base) and I4 (the snapshot record at the base): of the files' read
   (`walFiles_readShape`, `storage/WalRecs.lean`);
-* I3 (base ≤ commit ≤ last): the records hold the node's durable state `S` (`StorageHolds`: their commit at
+* I3 (base ≤ commit ≤ last): the records hold the node's durable state `S` (`StorageHoldsHF`: their commit at
   most `S`'s, their entries `S`'s from their base) and raft's durable log reaches `S`'s commit
   (`raftState_logView`), so the records' last index is `S`'s and at least their commit;
 * I2 (the last index within raft's room, `≤ 2^61 - 1`): `S`'s last index is (`raftState_lastFits`, raft's
@@ -36,11 +36,11 @@ open Iris Iris.BI go_etcd_io.raft.v3
 section pure
 variable [GooseExts]
 
-/-- **The stopped records' read facts, composed** (pure): from `StorageHolds S σ`, the read's shape (I1,
+/-- **The stopped records' read facts, composed** (pure): from `StorageHoldsHF S σ`, the read's shape (I1,
 I4), raft's durable log reaching `S`'s commit (`raftState_logView`'s) and `S`'s last index within raft's
 room. -/
 theorem walReadFacts_of_stop (S : RaftState) (σ : StorContents) (fp : List EntryM)
-    (hS : StorageHolds S σ)
+    (hS : StorageHoldsHF S σ)
     (hshape : walEntsWf σ ∧ ((σ.snap = none ∧ σ.base = entryID.mk (W64 0) (W64 0)) ∨
         ∃ m, σ.snap = some (SnapshotM.mk [] m) ∧ σ.base = entryID.mk m.Term' m.Index'))
     (hfull : (fp.length : Int) = uint.Z S.base.index')

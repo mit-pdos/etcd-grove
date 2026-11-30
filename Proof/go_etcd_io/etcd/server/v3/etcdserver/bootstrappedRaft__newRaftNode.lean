@@ -188,7 +188,7 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         isplitl [Hrst]
         · isplitl [Hrst]
           · iexact Hrst
-          · ipureintro; exact Hhold
+          · ipureintro; exact Hhold.holds
         isplit
         · iintro ⟨H, -⟩
           imod Hclose with -
@@ -207,7 +207,8 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
           (fun S'' => iprop(raftState γr.cl cv.ID' S'' ∗ ⌜S'' = S⌝)) Q
           SV hValid Hcfg.valid Hcfg.logger Hcfg.storage Hcfg.inflight Hcfg.noForwarding
           Hcfg.readOnly Hcfg.ccValidation Hcfg.sizes Hcfg.noAsync (fun _ => Hcfg.maxMsg)
-          (Or.inl (by rw [Hcfg.applied]; rfl)) (by rw [Hcfg.applied]; simpa using Hba) Hac Hboot Hcs Hnsm
+          (Or.inl (by rw [Hcfg.applied]; rfl)) (by rw [Hcfg.applied]; simpa using Hba) (Nat.le_trans Hac σ.commit_le_rcommit)
+          (Nat.le_trans Hboot σ.commit_le_rcommit) Hcs Hnsm
           Hcfg.traceLogger HtrC x)
         $$ [Hc Hbs Hvac Hau]
         as %nd ⟨%n', %S', %l, %K, %Hnd, #Hnode, #Hl, %Hll, %-, Hdrv, Hncfg, Hrun, #Hpin, #Harm, #Hst0, Hrst, HQ⟩
@@ -236,7 +237,9 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         iframe Hl Hncfg Hst0
         isplitr
         · ipureintro; rw [Hll, Hcfg.applied]; simp
-        iExactEq Hdrv; rfl
+        -- (2026-11-29) the records' commit is at least their base (`StorageHoldsHF`): raft restarts at
+        -- their own hard state
+        iExactEq Hdrv; rw [StorContents.rhs_of_le σ Hhold.2.2.2.2.2.1]; rfl
       iexists νk
       simp only [RNBoot.view]
       iframe Hdur Hwv Hwst Hwap Hwlb

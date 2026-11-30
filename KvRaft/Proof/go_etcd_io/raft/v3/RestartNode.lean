@@ -301,21 +301,25 @@ private theorem ownRaftGhost_logOk (γ : RaftNames) (id : w64) (s : PState) (md 
   icases ownLogGhost_recs γ id s kl _ $$ Hlg with ⟨%Hl, -⟩
   ipureintro; exact Hl
 
-/-- (2026-11-02, stage II (p)) The commit `loadState` restores from a stored hard state whose commit
-is at least the base: the stored one (an empty hard state's is the base, `0`). -/
-private theorem committedAfter_restart (σ : StorContents) (h : σ.b ≤ σ.commit) :
-    committedAfter σ.base σ.hs = σ.hs.Commit' := by
+/-- (2026-11-02, stage II (p); 2026-11-29, the fork's fix 2) The commit `loadState` restores: the
+stored one raised to the base, `σ.rcommit` (an empty hard state's is the base). Until 2026-11-29 the
+stored one, from a stored commit at least the base. -/
+private theorem committedAfter_restart (σ : StorContents) :
+    committedAfter σ.base σ.hs = σ.rhs.Commit' := by
+  apply uint_Z_inj.1
+  rw [σ.rhs_commit]
+  have hb := uint_nat_eq σ.base.index'; have hc := uint_nat_eq σ.hs.Commit'
+  have h1 := σ.b_le_rcommit; have h2 := σ.commit_le_rcommit
+  have h3 : σ.rcommit = σ.b ∨ σ.rcommit = σ.commit := by
+    unfold StorContents.rcommit; omega
+  unfold StorContents.b at h1 h3; unfold StorContents.commit at h2 h3
   unfold committedAfter
   split
   · rename_i he
-    obtain ⟨-, -, hc⟩ := he
-    simp only [StorContents.b, StorContents.commit, hc] at h
-    rw [hc]
-    apply BitVec.eq_of_toNat_eq
-    have : uint.nat (W64 0) = 0 := rfl
-    have h' : uint.nat σ.base.index' = 0 := by omega
-    exact h'
-  · rfl
+    obtain ⟨-, -, hz⟩ := he
+    rw [hz] at hc h2 h3; have : uint.nat (W64 0) = 0 := rfl
+    omega
+  · split <;> omega
 
 /-- (2026-11-02, stage II (p)) **The attach record of a restart**: the terms of the committed log
 `F` at the indices `1, …, c`. -/
@@ -410,8 +414,8 @@ private theorem wp_RestartNode_impl
     | none => exact absurd h this
     | some _ => rfl
   -- the restored hard state's commit, as a word
-  have HbootZ : (γ.raft.reBoot.length : Int) ≤ uint.Z σ.hs.Commit' := by
-    unfold Cluster.bootLen StorContents.commit at Hboot; have := uint_nat_eq σ.hs.Commit'; omega
+  have HbootZ : (γ.raft.reBoot.length : Int) ≤ uint.Z σ.rhs.Commit' := by
+    unfold Cluster.bootLen at Hboot; rw [σ.rhs_commit]; omega
   have HsN : (↑(slotN γ.raft cv.ID') : CoPset) ⊆ ↑N := by
     intro p hp
     have := slotN_raftN γ.raft cv.ID' p hp
@@ -426,14 +430,15 @@ private theorem wp_RestartNode_impl
   iapply (wp_ncfupd _ _ (by rfl))
   unfold ncfupd
   iintro Hnc
-  imod raft_restart ⊤ γ.raft cv.ID' (md := true) x σ.base σ.hs.Commit'
+  imod raft_restart ⊤ γ.raft cv.ID' (md := true) x σ.base σ.rhs.Commit'
     (fun S => StorageHolds S σ)
     (fun S => iprop(Q S ∗ termLB γ.bud S.term ∗ inv budgetN (budgetInv γ.bud)))
     CoPset.subseteq_top Hmdb
     (fun S HS => by
       obtain ⟨Hb1, Hb2, Hb3, -, -, Hbc, Hcc, -, -⟩ := HS
-      simp only [StorContents.b, StorContents.commit] at Hbc Hcc
-      have := uint_nat_eq σ.hs.Commit'; have := uint_nat_eq σ.base.index'
+      have Hrc : σ.rcommit ≤ uint.nat S.commit := Nat.max_le.2 ⟨Hbc, Hcc⟩
+      have := σ.rhs_commit; have := σ.b_le_rcommit; unfold StorContents.b at this
+      have := uint_nat_eq σ.base.index'
       have := uint_nat_eq S.commit
       exact ⟨Hb1, by omega, by omega, Hb2, Or.inl HbootZ⟩) (fun _ => HbootZ)
     $$ Hnc Hvac [HAU Hlc1]
@@ -501,24 +506,27 @@ private theorem wp_RestartNode_impl
     unfold Cluster.bootLen at Hfit Hboot
     simp only [restartP, plogLastIndexZ] at Hrcl
     rw [← Hse] at Hrcl
-    have := uint_nat_eq σ.hs.Commit'
-    unfold StorContents.commit at Hboot
+    have := σ.rhs_commit
     omega
-  have Hca : committedAfter σ.base σ.hs = σ.hs.Commit' := committedAfter_restart σ Hbc
-  -- the stored commit within the stored log
-  have HcL : uint.Z σ.hs.Commit' ≤ uint.Z σ.base.index' + (σ.ents.length : Int) := by
+  have Hca : committedAfter σ.base σ.hs = σ.rhs.Commit' := committedAfter_restart σ
+  have HrcZ := σ.rhs_commit
+  have HrcN := σ.rhs_commit_nat
+  have Hrcb := σ.b_le_rcommit
+  have Hrcc := σ.commit_le_rcommit
+  -- the restart commit within the stored log
+  have HcL : uint.Z σ.rhs.Commit' ≤ uint.Z σ.base.index' + (σ.ents.length : Int) := by
     have := HlogOk.2.2
     simp only [restartP, plogLastIndexZ] at this
     rw [← Hse] at this; exact this
   -- the committed log up to the stored commit, and its terms (the attach record)
   have HFlen : (fp ++ σ.ents).length = σ.b + σ.ents.length := by
     rw [List.length_append]; unfold StorContents.b; have := uint_nat_eq σ.base.index'; omega
-  have HcF : σ.commit ≤ (fp ++ σ.ents).length := by
-    rw [HFlen]; unfold StorContents.commit StorContents.b
-    have := uint_nat_eq σ.base.index'; have := uint_nat_eq σ.hs.Commit'; omega
-  ihave #HcmtF : isCommitted γ.raft ((fp ++ σ.ents).take σ.commit) $$ []
+  have HcF : σ.rcommit ≤ (fp ++ σ.ents).length := by
+    rw [HFlen]; unfold StorContents.b
+    have := uint_nat_eq σ.base.index'; omega
+  ihave #HcmtF : isCommitted γ.raft ((fp ++ σ.ents).take σ.rcommit) $$ []
   · iExactEq Hcmt
-    unfold cprefix; simp only [restartP]; rw [← Hse, toNat_uZ]; rfl
+    unfold cprefix; simp only [restartP]; rw [← Hse, toNat_uZ, HrcN]
   -- the storage's frame and reads
   iunfold restartStorage at Hrs
   icases Hrs with ⟨%i, %Rb, %f, %Hi, %Hf, HRb, #HFI, #HLI, #HIS⟩
@@ -538,14 +546,14 @@ private theorem wp_RestartNode_impl
   · iframe Hclock Hinst
   let sn : StorNames :=
     { ga := ga, gg := gg, gsv := gsv, gd := gdd, gk := gk, history := history, installs := installs, a0 := max σ.b (uint.nat cv.Applied'),
-      c0 := σ.commit, ct := restartCt (fp ++ σ.ents) σ.commit, sz := γ.raft.maxData.isSome,
+      c0 := σ.rcommit, ct := restartCt (fp ++ σ.ents) σ.rcommit, sz := γ.raft.maxData.isSome,
       t0 := σ.hs.Term' }
   let σv : StorState :=
     { prev := σ.base, ents := σ.ents, pend := [], fl := σ.base.index', fr := f,
       sg := σ.b, dt := ∅ }
   ihave #Hct : ctCommitted (GF := GF) γ.raft sn $$ []
   · unfold ctCommitted
-    iexists (fp ++ σ.ents).take σ.commit
+    iexists (fp ++ σ.ents).take σ.rcommit
     iframe HcmtF
     ipureintro
     intro i t hm hi
@@ -566,12 +574,11 @@ private theorem wp_RestartNode_impl
   -- `NewRawNode`'s premises
   have HAR : AttachRec sn σ.base σ.ents (uint.nat (committedAfter σ.base σ.hs))
       (max (uint.nat σ.base.index') (uint.nat cv.Applied')) := by
-    rw [Hca]
+    rw [Hca, HrcN]
     refine ⟨rfl, rfl, fun i t hm _ => ?_, fun i h1 h2 => restartCt_complete HcF h1 h2⟩
     obtain ⟨h1, h2, h3⟩ := restartCt_mem HcF hm
     refine ⟨h1, fun hb => termAt_of_full Hfp hb h1 ?_ h3⟩
-    unfold StorContents.commit at h2
-    have := uint_nat_eq σ.hs.Commit'; omega
+    omega
   have Hvalm : memValid m := by
     unfold EtcdGrove.Membership.Valid memValid at Hval; exact Hval
   obtain ⟨HcsWf, Hrestore⟩ := restore_of_confStateIs csm m Hcs Hvalm Hres
@@ -594,17 +601,28 @@ private theorem wp_RestartNode_impl
     have h1 : GMap.size (cfgOf m).ids < 2 ^ 62 := Hvalm.1.2.2
     show (GMap.size m.ids : Int) ≤ _
     rw [h2]; omega
-  have HbcZ : uint.Z σ.base.index' ≤ uint.Z σ.hs.Commit' := by
-    unfold StorContents.b StorContents.commit at Hbc
-    have := uint_nat_eq σ.base.index'; have := uint_nat_eq σ.hs.Commit'; omega
+  have HbcZ : uint.Z σ.base.index' ≤ uint.Z σ.rhs.Commit' := by
+    unfold StorContents.b at Hrcb
+    have := uint_nat_eq σ.base.index'; omega
+  have HcL' : uint.Z σ.hs.Commit' ≤ uint.Z σ.base.index' + (σ.ents.length : Int) := by
+    unfold StorContents.commit at Hrcc; have := uint_nat_eq σ.hs.Commit'; omega
+  -- (2026-11-29) `newRaft`'s term raise does not fire: the restarted log's terms are at most its term
+  -- (`ownRaftGhost_terms_le`), `S`'s, the stored one
+  icases ownRaftGhost_terms_le γ.raft cv.ID' _ $$ Hg with ⟨%HtLe, Hg⟩
+  have HlT : uint.Z (plogLast σ.base σ.ents).term' ≤ uint.Z σ.hs.Term' := by
+    have Hwf' : PlogWf σ.base σ.ents := by rw [Hse]; exact Hwf
+    have Hl := plogTermAt_last σ.base σ.ents Hwf'
+    have h := HtLe (plogLast σ.base σ.ents).index' (plogLast σ.base σ.ents).term'
+      (by simp only [restartP]; rw [← Hse]; exact Hl)
+    simp only [restartP] at h; rw [HsT]; exact h
   have Happ' : cv.Applied' = W64 0 ∨ uint.Z σ.base.index' ≤ uint.Z cv.Applied' ∧
       uint.Z cv.Applied' ≤ uint.Z (committedAfter σ.base σ.hs) := by
     rw [Hca]
     rcases Happ with h | ⟨h1, h2⟩
     · left; apply BitVec.eq_of_toNat_eq; exact h
     · right
-      simp only [StorContents.b, StorContents.commit] at h1 h2
-      have := uint_nat_eq σ.base.index'; have := uint_nat_eq σ.hs.Commit'
+      simp only [StorContents.b] at h1 h2
+      have := uint_nat_eq σ.base.index'
       have := uint_nat_eq cv.Applied'; omega
   wp_apply wp_NewRawNode c cv lok si sn σv σ.hs csm iprop(Rb ∗ storAuths sn.unrec σv)
     iprop(∃ K, storKeyNames K sn ∗ F K) (stOf m) γ.raft [] H1 H2 H3 H4 H5 H6 H7 H8
@@ -612,8 +630,8 @@ private theorem wp_RestartNode_impl
       change γ.raft.maxData.isSome = true at h
       have h2 := Hmx (by intro hn; change γ.raft.maxData = none at hn; rw [hn] at h; cases h)
       word)
-    (by show LogIndicesOk σ.base σ.ents; rw [Hse]; exact Hwf) rfl Hf.1 (by rw [Hca]; exact Hf.2) (Int.le_refl _) (Nat.le_refl _)
-    rfl Hlast HAR (.inr ⟨HbcZ, HcL⟩) Happ' Hrestore Hcsl HcsOk (fun h => absurd HtrG h) (Int.le_refl _)
+    (by show LogIndicesOk σ.base σ.ents; rw [Hse]; exact Hwf) rfl Hf.1 (by rw [Hca, HrcN]; exact Hf.2) (Int.le_refl _) (Nat.le_refl _)
+    rfl Hlast HAR (.inr HcL') HlT Happ' Hrestore Hcsl HcsOk (fun h => absurd HtrG h) (Int.le_refl _)
     $$ [Hc HRb HA]
     as %rn %err ⟨⟨%K, #HKn, HFK⟩, -, %s, %r, Hrn, %Herr, %Hsn2, -⟩
   · -- (2026-11-12, trace-check step 5) untraced: the capability's start is the nil logger
@@ -653,7 +671,7 @@ private theorem wp_RestartNode_impl
     imod dghostVar_persist K 1 _ $$ HK with #HK
     ihave #HKn : storKeyNames (GF := GF) K sn $$ []
     · unfold storKeyNames; iexact HK
-    imod api_committed_lb γ N ⊤ CoPset.subseteq_top ((fp ++ σ.ents).take σ.commit) $$ Hci HcmtF
+    imod api_committed_lb γ N ⊤ CoPset.subseteq_top ((fp ++ σ.ents).take σ.rcommit) $$ Hci HcmtF
       with ⟨HlbC, %HidxC⟩
     imod Hk $$ %K [] [HlbC] with ⟨Hst, Hsh, HFK⟩
     · iunfold EtcdGrove.nodeAppliedLb
@@ -666,7 +684,7 @@ private theorem wp_RestartNode_impl
     · iunfold EtcdGrove.nodeCommitLb
       unfold nodeCommitLbU
       iright
-      iexists sn, strip ((fp ++ σ.ents).take σ.commit)
+      iexists sn, strip ((fp ++ σ.ents).take σ.rcommit)
       iframe HKn HlbC
       isplitr
       · ipureintro; rw [strip, List.length_map, List.length_take]; omega
@@ -678,8 +696,8 @@ private theorem wp_RestartNode_impl
       ipureintro
       have hj := (List.getElem?_eq_some_iff.1 Hj).1
       rw [List.length_take] at hj
-      refine ⟨by show j + 1 ≤ σ.commit; omega, ?_⟩
-      show (j + 1, e.Term') ∈ restartCt (fp ++ σ.ents) σ.commit
+      refine ⟨by show j + 1 ≤ σ.rcommit; omega, ?_⟩
+      show (j + 1, e.Term') ∈ restartCt (fp ++ σ.ents) σ.rcommit
       unfold restartCt
       rw [List.mem_map]
       refine ⟨j, by rw [List.mem_range]; omega, ?_⟩
@@ -728,32 +746,32 @@ private theorem wp_RestartNode_impl
       ipureintro
       refine ⟨He0, Hf.1, ?_, by simp [σv, StorState.kOut], Nat.le_refl _⟩
       simp only [σv, StorState.kOut, List.head?_nil]
-      unfold StorContents.commit StorContents.b at Hf
-      have := uint_nat_eq σ.base.index'; have := uint_nat_eq σ.hs.Commit'
+      unfold StorContents.b at Hf
+      have := uint_nat_eq σ.base.index'
       omega
     iexists K
     iframe HKn HFK
   subst Herr
   obtain ⟨Hlsn, Hgsn, Hgtr0, -⟩ := Hsn2
   -- the committed log handed out at the start: up to `max b A`
-  have Ha0c : max σ.b (uint.nat cv.Applied') ≤ σ.commit := by omega
+  have Ha0c : max σ.b (uint.nat cv.Applied') ≤ σ.rcommit := by omega
   have HDlen : ((fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied'))).length =
       max σ.b (uint.nat cv.Applied') := by
     rw [List.length_take]; omega
   ihave #HcD : isCommitted γ.raft ((fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied'))) $$ []
   · iapply isCommitted_mono γ.raft _ _ (List.take_prefix_take_left Ha0c) $$ HcmtF
   -- the restarted protocol state is the state `newRaft` restored
-  have HrP : restartPState σ.hs σv = restartP S σ.base σ.hs.Commit' := by
+  have HrP : restartPState σ.hs σv = restartP S σ.base σ.rhs.Commit' := by
     unfold restartPState restartP; simp only [σv]; rw [HsT, HsV, Hca, ← Hse]
   -- the configuration point's fold, over the restarted full log
   imod api_lb_committed γ N ⊤ CoPset.subseteq_top lA $$ Hci HlbA with ⟨%DA, %HDA, #HcDA⟩
-  icases isCommitted_agree γ.raft DA ((fp ++ σ.ents).take σ.commit) $$ HcDA HcmtF with %HpA
+  icases isCommitted_agree γ.raft DA ((fp ++ σ.ents).take σ.rcommit) $$ HcDA HcmtF with %HpA
   have HtakeA : strip ((fp ++ σ.ents).take a) = lA.take a := by
     rw [← HDA]
     have hDAl : a ≤ DA.length := by rw [← HDA, strip, List.length_map] at HkA; exact HkA
-    have hFl : a ≤ ((fp ++ σ.ents).take σ.commit).length := by rw [List.length_take]; omega
+    have hFl : a ≤ ((fp ++ σ.ents).take σ.rcommit).length := by rw [List.length_take]; omega
     have : (fp ++ σ.ents).take a = DA.take a := by
-      rw [show (fp ++ σ.ents).take a = ((fp ++ σ.ents).take σ.commit).take a by
+      rw [show (fp ++ σ.ents).take a = ((fp ++ σ.ents).take σ.rcommit).take a by
         rw [List.take_take, Nat.min_eq_left Ha2]]
       rcases HpA with ⟨t, ht⟩ | ⟨t, ht⟩
       · rw [← ht, List.take_append_of_le_length hDAl]
@@ -790,15 +808,15 @@ private theorem wp_RestartNode_impl
     · rw [if_neg hA]
       have := uint_nat_eq σ.base.index'; have := uint_nat_eq cv.Applied'
       split <;> omega
-  have HtoP : toPState s = restartP S σ.base σ.hs.Commit' := by rw [← HrP]; exact Hrel.1
+  have HtoP : toPState s = restartP S σ.base σ.rhs.Commit' := by rw [← HrP]; exact Hrel.1
   have Hfp' : FullOk σ.base fp := Hfp
   -- the restarted node's dynamic invariant (`RInv`), at the configuration point `a`
   have HfoldA : cfgFold (effDec noDec MA) (stOf c0m) ((fp ++ σ.ents).take a) = some (stOf m) := by
     rw [cfgFold_decs MA c0m HmA.valid, HtakeA, HfA]; rfl
   let s1 : NState := { s with gh := { s.gh with tc := S.term } }
   let g : RGh := ⟨a, stOf m, fp, MA⟩
-  have HtoP1 : toPState s1 = restartP S σ.base σ.hs.Commit' := HtoP
-  have Hrole1 : (restartP S σ.base σ.hs.Commit').role = .follower := rfl
+  have HtoP1 : toPState s1 = restartP S σ.base σ.rhs.Commit' := HtoP
+  have Hrole1 : (restartP S σ.base σ.rhs.Commit').role = .follower := rfl
   have HRI : RInv (effDec noDec MA) (stOf c0m) (rOf s1 g) := by
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · show FullOk (toPState s1).base fp; rw [HtoP1]; exact Hfp'
@@ -806,7 +824,7 @@ private theorem wp_RestartNode_impl
     · show uint.Z (toPState s1).commit ≤ plogLastIndexZ (toPState s1).base (toPState s1).log
       rw [HtoP1]; simp only [restartP, plogLastIndexZ]; rw [← Hse]; exact HcL
     · show uint.nat s.logst.applied ≤ a; rw [Hap, Happn]; omega
-    · show a ≤ uint.nat (toPState s1).commit; rw [HtoP1]; exact Ha2
+    · show a ≤ uint.nat (toPState s1).commit; rw [HtoP1]; show a ≤ uint.nat σ.rhs.Commit'; rw [HrcN]; exact Ha2
     · intro _
       show uint.Z (toPState s1).base.index' ≤ uint.Z s.logst.applied
       rw [HtoP1, Hap]
@@ -853,7 +871,7 @@ private theorem wp_RestartNode_impl
       steps := [], term := σ.hs.Term', storage := interface.ok si, sn := sn, tc := S.term,
       mode := γ.mode inferInstance, cfg := stOf m, capplied := a, phs := hprev, dur := S,
       role := StateFollower }
-  have Hdtk1 : s.logst.dtk = σ.commit := by rw [Hdtk, Hca]; rfl
+  have Hdtk1 : s.logst.dtk = σ.rcommit := by rw [Hdtk, Hca]; exact HrcN
   ihave #Hphw : phsWit γ.raft hprev $$ []
   · unfold phsWit
     isplitr
@@ -896,7 +914,7 @@ private theorem wp_RestartNode_impl
   have HcapR : CapOk rs0 s1 := by
     refine ⟨?_, fun l (h : (none : Option SnapLoan) = some l) => by simp at h, fun _ p hp => ?_⟩
     · show (a : Int) ≤ uint.Z s.logst.committed
-      rw [Hcm, Hca]; unfold StorContents.commit at Ha2; have := uint_nat_eq σ.hs.Commit'; omega
+      rw [Hcm, Hca]; omega
     · change s.logst.snap = some p at hp; rw [Hsn0] at hp; cases hp
   ihave Hrn : ownRawNode γ.raft rn cv.ID' rs0 $$ [Hrn Hphys Hghost Hsteps Hsteps_cap Hhistory]
   · iapply ownRawNode_intro γ.raft rn cv.ID' rs0 s1 (stOf m).cfg fp (ds := MA) rnv sv hprev []
@@ -930,7 +948,7 @@ private theorem wp_RestartNode_impl
     · rw [show s1.logst.ksn = [] from Hksn]; iapply restoredSnapHistory_nil
     · iapply restoreLedger_fresh γ.raft cv.ID' sn s1 (show s1.logst.ksn = [] from Hksn) Ho $$ Hhistory
   -- the driver's view of the configuration is the node's: at the configuration point `a`
-  have Hhp : hprev = σ.hs := by rw [Hhz, Hca]
+  have Hhp : hprev = σ.rhs := by rw [Hhz, Hca]; rfl
   -- raft's certified terms of the committed log handed out (the attach record's)
   ihave #HdK : dlvKeys (GF := GF) sn ((fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied'))) $$ []
   · unfold dlvKeys dlvKeysAt
@@ -940,8 +958,8 @@ private theorem wp_RestartNode_impl
     icases Hcu2 with ⟨-, #Hcu'⟩
     have hj := (List.getElem?_eq_some_iff.1 Hj).1
     rw [HDlen] at hj
-    iapply Hcu' $$ %_ %_ %(And.intro (show 0 + j + 1 ≤ σ.commit by omega) (by
-      show (0 + j + 1, e.Term') ∈ restartCt (fp ++ σ.ents) σ.commit
+    iapply Hcu' $$ %_ %_ %(And.intro (show 0 + j + 1 ≤ σ.rcommit by omega) (by
+      show (0 + j + 1, e.Term') ∈ restartCt (fp ++ σ.ents) σ.rcommit
       unfold restartCt
       rw [List.mem_map]
       refine ⟨j, by rw [List.mem_range]; omega, ?_⟩
@@ -953,15 +971,15 @@ private theorem wp_RestartNode_impl
   imod api_committed_lb γ N ⊤ CoPset.subseteq_top
     ((fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied'))) $$ Hci HcD with ⟨HlbD2, -⟩
   have Hlen' : (((strip ((fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied')))).length : Nat) : Int)
-      ≤ uint.Z σ.hs.Commit' := by
+      ≤ uint.Z σ.rhs.Commit' := by
     simp only [strip, List.length_map]; rw [HDlen]
-    unfold StorContents.commit at Ha0c; have := uint_nat_eq σ.hs.Commit'; omega
-  ihave #Hphw2 : phsWit (GF := GF) γ.raft σ.hs $$ []
+    omega
+  ihave #Hphw2 : phsWit (GF := GF) γ.raft σ.rhs $$ []
   · rw [← Hhp]; iexact Hphw
-  ihave #Hhw := hsWit_of_phsWit γ.raft σ.hs _ Hlen' $$ Hphw2
+  ihave #Hhw := hsWit_of_phsWit γ.raft σ.rhs _ Hlen' $$ Hphw2
   -- (keepfix (c)) the budget covers the stored term (`raftStateU`'s, at the restarted state)
-  imod hsCommitted_of_raft γ N ⊤ CoPset.subseteq_top σ.hs _ $$ Hci Hhw [] with HhsC
-  · rw [← HsT]; iexact HtS
+  imod hsCommitted_of_raft γ N ⊤ CoPset.subseteq_top σ.rhs _ $$ Hci Hhw [] with HhsC
+  · rw [StorContents.rhs_term, ← HsT]; iexact HtS
   have HdynOk : ∀ γn : NodeNames, NodeOk γ γn → γn.mode.isDyn = true := fun γn h => by
     rw [h.2.2, Hmd]; rfl
   wp_auto
@@ -977,7 +995,7 @@ private theorem wp_RestartNode_impl
   imod dghostVar_alloc (GF := GF)
     ((DurMaps.empty, (S, StateFollower)) : DurMaps × (RaftState × StateType)) with ⟨%gbw, Hbw⟩
   -- the node's ghost state
-  imod dghostVar_alloc (((fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied')), σ.hs) :
+  imod dghostVar_alloc (((fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied')), σ.rhs) :
     List EntryM × HardStateM) with ⟨%γdlv, Hdlv⟩
   icases dghostVar_halves _ _ $$ Hdlv with ⟨Hdlv1, Hdlv2⟩
   imod dghostVar_alloc (([], [], [], hsZero, none) : List EntryM × List EntryM ×
@@ -1098,7 +1116,7 @@ private theorem wp_RestartNode_impl
       isplitr
       · ipureintro; exact ⟨rfl, rfl, rfl⟩
       isplitl [Hdlv1]
-      · iExactEq Hdlv1; rw [show rs0.phs = σ.hs from Hhp]
+      · iExactEq Hdlv1; rw [show rs0.phs = σ.rhs from Hhp]
       iframe HtS
       iframe Hpend Hlive1 Hdur1 Hfree
       isplitr [Hbw]

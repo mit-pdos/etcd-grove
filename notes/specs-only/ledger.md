@@ -49,6 +49,54 @@ One entry per defect, newest first, in this format:
   from its HardState (the entry below).
 - **Decision.** Applied (#64, the project lead's decision, 2026-11-29).
 
+## 2026-11-29: raft's restart contract and `newRaft` -- the restart raises (step 1, fix 2); the stored commit may be below the base (#66)
+
+- **Spec.** `Spec/`: `newRaft.spec` (`Spec/go_etcd_io/raft/v3/newRaft.lean`: `committedAfter`, the premise
+  `prev ≤ hs.Commit`, the post's term and vote), `StorageHolds` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`),
+  `RestartNode.spec` (`Spec/go_etcd_io/raft/v3/RestartNode.lean`: three premises on the stored commit, the post's
+  hard state). Plan: `SpecPlan/Spec/go_etcd_io/raft/v3/{newRaft,RestartNode,Model}.lean` (`StorageHolds`).
+- **Defect.** The code changed (fork pins `f3888e784`/`099a772b7`): `newRaft` raises a loaded HardState's commit below
+  the storage's first index − 1 to it (fix 2: a snapshot durable before the HardState that covers it, etcd's order),
+  and raises the term to the log's last entry's (or the snapshot's), dropping the vote (step 1: entries durable, their
+  HardState lost). `newRaft.spec` stated the term, vote and commit loaded unchanged and required `prev ≤ hs.Commit`;
+  `StorageHolds` required `σ.b ≤ σ.commit` and the stored snapshot within the stored commit, which a client writing
+  the snapshot before its HardState cannot meet.
+- **Evidence.** The fork's tests (`TestRestartAfterSnapshotWrittenWithoutHardState`, `TestRestartCommitBelowSnapshot`,
+  the term-raise tests); the safety reviews `/shared/tmp/i66/safety-review*.md`; kvraft's driver (#66) writes a
+  `Ready`'s snapshot first with the previous HardState.
+- **Proposed change.** `newRaft.spec`: `committedAfter` is `max prev hs.Commit`, the premise only `hs.Commit ≤ last`,
+  the post's term/vote the raised ones. `StorageHolds`: `σ.b ≤ S.commit` in place of `σ.b ≤ σ.commit`, and the
+  snapshot bounded by `S.commit`; `RestartNode.spec`: the premises read `σ.rcommit = max σ.b σ.commit`, the post's
+  hard state `σ.rhs` (the commit raised). The term raise is a no-op under `StorageHolds` (the log's terms are at most
+  `S.term`); the lag disjunct (a stored term below the log's) is tier 2's, not here. The plan's `StorageHolds` and
+  `newRaft` converge alike at its next pass (a weaker premise).
+- **Decision.** `Spec/` applied with #66 landing point A (fix 2 approved by Upamanyu on #66, 2026-11-29); the texts in
+  `notes/kvraft-noatomic-packet.md`.
+
+## 2026-11-29: the node API's *enter* -- a `Ready`'s batch at a write point, the cut laws (#66 landing point A)
+
+- **Spec.** `Spec/`: the node API (`Proof/go_etcd_io/raft/v3/InvNode.lean`): `readyGot`/`readyGotT` (the receive's
+  post), new `readyEnterAt` with `readyEnterAt_init/_live/_crash/_cut/_crashCut`; vocabulary `WritePt`,
+  `NodeDriverState.cutState`, `NodeDriverState.CutOkAt` (`NodeApiVocab.lean`), `RaftState.cutAt`, `CutOk`
+  (`Protocol/RaftState.lean`). Plan: `SpecPlan/Spec/go_etcd_io/raft/v3/Api.lean` (`Durable.crashOk`),
+  `SpecPlan/Spec/go_etcd_io/etcd/server/v3/storage/wal/Api.lean` (`Recs.crashedMid`).
+- **Defect.** *Enter* moved the durable state from the state before a `Ready` to the state after it in one step, so a
+  client could not write a `Ready` as several durable writes stopping short of it (the snapshot alone, a prefix of
+  its entries): no restart state for them.
+- **Evidence.** kvraft's driver (#66): snapshot, entry chunks, entries, HardState, each a durable write; `durPers_cut`
+  (`Protocol/EnterCut.lean`) proves the durable invariants of every such cut for a batch that keeps the term and vote.
+- **Proposed change.** The receive gives `readyEnterAt … WritePt.init` (= the old `readyEnter` by
+  `readyEnterAt_init`); the cut law moves the durable state to `cutState` at a later write point that `CutOkAt` allows
+  (the term and vote kept and unwritten; part way through the entries, which start at a conflict with the stored log
+  or at its end; after a snapshot the stored log does not hold), live or at a crash; *enter* from any cut. Later
+  stages (tier 2, #67) add write points that write the term and vote. The plan's `Durable.crashOk` first case
+  (a prefix of a batch's entries with the old state record) is now proved **for a batch that keeps the term and
+  vote**; a term/vote change torn from its entries stays specs-only (tier 2).
+- **Decision.** Applied with #66 landing point A (the coordinator's brief: the per-write law, at A only points that
+  keep the term). A splits only `CutOk` Readys (checked in Go by `entsSplit`/`snapSplit` on the image before the
+  Ready; a whole write otherwise): approved by coordinator-E as a milestone, 2026-11-29. Tier 2's T1 removes the Go
+  check (the proof gets the divergence witness from raft's append and restore paths).
+
 ## 2026-11-29: raft's restart contract -- the stored commit may lag below `wcommit`; the WAL crash law's term/vote lag is specs-only (#64)
 
 - **Spec.** `Spec/`: `StorageHolds` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`, the premise of `RestartNode.spec`'s

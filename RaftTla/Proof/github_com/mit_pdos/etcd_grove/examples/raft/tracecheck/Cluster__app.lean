@@ -187,6 +187,7 @@ theorem Cluster.app.wp_proof
     | none =>
     iunfold readySnap at Hsnap
     icases Hsnap with ⟨%Hnull, Happ, -, %Hidx⟩
+    ihave Henter := readyEnterAt_init n W.cl tcRaftN id _ _ qs $$ Henter
     iunfold readyEnter at Henter
     icases Henter with ⟨Henter, -⟩
     iunfold readyEnterLive at Henter
