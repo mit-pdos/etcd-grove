@@ -85,7 +85,7 @@ def candPhase (γ : GNames) (hk : RaftHooks GF) (i : SID) (s0 s : SState) (vch p
     (⌜pch = chan.nil⌝ ∗ ∃ (γv : GName) (γc : ChanNames) (G : List SID) (L : RLog),
       isChanBag (V := Loc) γc vch (voteP γ hk i s.term (cfgOfC γ.cv L) γv) ∗ voteTally γ hk i s.term γv G ∗
       candIs γ i s.term L.length (lastTerm L) ∗ llogPre γ (lastTerm L) L ∗
-      (voteIs γ i s.term i ∨ ∃ L' : RLog, ⌜i ∉ cfgOfC γ.cv L'⌝ ∗ llogPre γ (lastTerm L') L') ∗ hk.elect.ran i s.term ∗
+      (voteIs γ i s.term i ∨ ⌜i ∉ cfgOfC γ.cv L⌝) ∗ hk.elect.ran i s.term ∗
       ((⌜L = s.log⌝ ∗ pubOwn γ i s.term 0 ∗ ccfgOwn γ i s.term 0 ∗ ccfgOwn γ i s.term 0) ∨
        (∃ ℓ : SID, ⌜ℓ ≠ i⌝ ∗ leaderIs γ s.term ℓ)) ∗
       ⌜uint.nat g = G.length ∧ G.length ≤ γ.srvs.length ∧ (∀ j ∈ G, j ∈ cfgOfC γ.cv L) ∧
@@ -194,7 +194,7 @@ theorem voteTally_facts (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (�
 include sem package_sem in
 theorem obsArg_leader' {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
     obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #(W32 2)) ⊣⊢
-      leaderIs γ s.term i ∗ voteQuorum γ hk i s.term ∗ (voteIs γ i s.term i ∨ ∃ L : RLog, ⌜i ∉ cfgOfC γ.cv L⌝ ∗ llogPre γ (lastTerm L) L) ∗
+      leaderIs γ s.term i ∗ voteQuorum γ hk i s.term ∗ (voteIs γ i s.term i ∨ ∃ (L : RLog) (G : List SID), ⌜i ∉ cfgOfC γ.cv L ∧ isQuorumOf (cfgOfC γ.cv L) G⌝ ∗ llogPre γ (lastTerm L) L) ∗
         hk.elect.ran i s.term :=
   obsArg_leader γ i s
 
@@ -319,10 +319,10 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
       · ileft; ipureintro; rw [hpvd]; exact hp
       · iright; ileft; iexact Htn
     obtain ⟨hs2t, hs2l, -⟩ := Hs2
-    ihave #Hown : (voteIs γ i (s0.term + 1) i ∨ ∃ L' : RLog, ⌜i ∉ cfgOfC γ.cv L'⌝ ∗ llogPre γ (lastTerm L') L') $$ []
+    ihave #Hown : (voteIs γ i (s0.term + 1) i ∨ ⌜i ∉ cfgOfC γ.cv s0.log⌝) $$ []
     · icases Hown0 with (#H | %h)
       · ileft; iexact H
-      · iright; iexists _; iframe Hlp; ipureintro; exact h
+      · iright; ipureintro; exact h
     wp_join_done
     iexists s2, vch', _
     iframe
@@ -538,10 +538,10 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
             rw [hLq] at Hvn
             have := HG'.1; have := Hvn.1; have := Hvn.2; word
           obtain ⟨hs2t, hs2l, -⟩ := Hs2
-          ihave #Hown : (voteIs γ i (s.term + 1) i ∨ ∃ L' : RLog, ⌜i ∉ cfgOfC γ.cv L'⌝ ∗ llogPre γ (lastTerm L') L') $$ []
+          ihave #Hown : (voteIs γ i (s.term + 1) i ∨ ⌜i ∉ cfgOfC γ.cv s.log⌝) $$ []
           · icases Hown0 with (#H | %h)
             · ileft; iexact H
-            · iright; iexists _; iframe Hlp; ipureintro; exact h
+            · iright; ipureintro; exact h
           wp_if_destruct <;>
             (wp_for_post
              iframe
@@ -718,7 +718,9 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
             iapply (BigSepL.bigSepL_sep_eqv).2
             iframe #
           isplitr
-          · iexact Hov
+          · icases Hov with (#Hv | %hn)
+            · ileft; iexact Hv
+            · iright; iexists _, G'; iframe Hlp; ipureintro; exact ⟨hn, hQ⟩
           iexact Hran
         ihave Hsrv : srvV rc s $$ [Hldr]
         · unfold ldrArg

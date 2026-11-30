@@ -1338,7 +1338,7 @@ and the server leads its term `t`, having voted for itself in it; (#68 H2b, help
 as reported (`voteQuorum`), and its election write of `t` made, as the client saw it (`hk.elect.ran`). -/
 def ldrFacts (γ : GNames) (hk : RaftHooks GF) (i : SID) (t : Nat) (tp : Option TermPend) (st : w32) : IProp GF := by
   classical
-  exact if st = stLeader then iprop(⌜tp = none⌝ ∗ leaderIs γ t i ∗ (voteIs γ i t i ∨ ∃ L : RLog, ⌜i ∉ cfgOfC γ.cv L⌝ ∗ llogPre γ (lastTerm L) L) ∗
+  exact if st = stLeader then iprop(⌜tp = none⌝ ∗ leaderIs γ t i ∗ (voteIs γ i t i ∨ ∃ (L : RLog) (G : List SID), ⌜i ∉ cfgOfC γ.cv L ∧ isQuorumOf (cfgOfC γ.cv L) G⌝ ∗ llogPre γ (lastTerm L) L) ∗
     voteQuorum γ hk i t ∗ hk.elect.ran i t) else iprop(True)
 
 instance ldrFacts_timeless γ hk i t tp st : Timeless (ldrFacts (GF := GF) γ hk i t tp st) := by
@@ -1769,7 +1769,7 @@ it is `Follower` or `Candidate` (`setState` stores only a role, `stateCell`; no 
 so no observation of `Shutdown`: the tracer's observer reports only roles the checker knows). -/
 def obsArg (γ : GNames) (hk : RaftHooks GF) (i : SID) (s : SState) (d : GoInterface) : IProp GF := by
   classical
-  exact if d = leaderObs then iprop(leaderIs γ s.term i ∗ voteQuorum γ hk i s.term ∗ (voteIs γ i s.term i ∨ ∃ L : RLog, ⌜i ∉ cfgOfC γ.cv L⌝ ∗ llogPre γ (lastTerm L) L) ∗
+  exact if d = leaderObs then iprop(leaderIs γ s.term i ∗ voteQuorum γ hk i s.term ∗ (voteIs γ i s.term i ∨ ∃ (L : RLog) (G : List SID), ⌜i ∉ cfgOfC γ.cv L ∧ isQuorumOf (cfgOfC γ.cv L) G⌝ ∗ llogPre γ (lastTerm L) L) ∗
       hk.elect.ran i s.term)
     else iprop(⌜∀ v, d = interface.mkOk RaftState.ty v →
       ∃ st : w32, v = #st ∧ (st = stFollower ∨ st = stCandidate)⌝)
