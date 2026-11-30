@@ -773,3 +773,31 @@ START HERE (next agent):
   (m.hasKey = false → m.value = "")` (or directly `(logBytes m).length < 2^60`), plus a pure lemma bounding `logsBytes` of two
   such logs; or move the bound out of `ovAt` (wire text: decide with the coordinator).
 - Then: writer arm, own arm (unchanged plan from K12b-5), build of record, STATUS entry.
+
+### K12b-7 (2026-11-30): `Sample`'s post strengthened (committed); shared arm finished in the WIP; writer arm started
+
+START HERE (next agent):
+- **Committed** (`85d67aa176`): `Sample.spec`'s post was `∃ m, logAt v m ∗ ⌜LogOk m⌝`, is now `⌜LogOk m ∧ LogShape m⌝`,
+  `LogShape m := m.samples.length = 10 ∧ (m.hasKey = false → m.value = [])` (`compactor/LogDefs.lean`; decided by
+  etcd-grove-03; ledger entry). `Sample`'s proof re-done (loop invariant keeps `ss.length = sint.Z i ≤ 10`). Pure lemmas
+  in `dist/CompactorWire.lean`: `logBytes_length_le` (≤ 189), `logsBytes_length_le`, `logsBytes_length_lt` (`< 2^63` for
+  fewer than `2^50` logs). `compWire`/`ovAt` unchanged. All three files check with `lc.sh -a`. No build of record yet.
+- **WIP** `/shared/tmp/k12/CompactorNode.wip.lean` (target `Proof/.../k8s/dist/CompactorNode.lean`; NOT in the
+  worktree, but `lc.sh` had synced a copy to fk-lean1's worktree: copy the WIP back before checking). The **shared arm
+  is proved** (no sorry): `Wait` (`sync.join.WaitGroup.wp_Wait _ n wg_ptr`, its `▷` already stripped), cells recombined
+  with `ownSlice_split_all (W64 1) ls DFrac.discard [v0,v1]`, `HΦr` with `logsBytes_length_lt`. Change: `cellRes` now
+  holds the cell **persistently** (`↦*□`, `LogOk ∧ LogShape`): the goroutine does `imod ownSlice_persist` after its
+  store (inside a WP), because the op's final goal `Φr #v` admits no `|==>`.
+- **Writer arm**: written up to after `WriterAt` (ConnectRetry, `cmpClient_of_new`, `Hw $$ %hc0`, `simp only
+  [dist.writerAttempt]`, codec, `Serve`, `reportOp_svcOp`); left: the empty `[]comp.Log{}` literal and `HΦr` with `o = []`
+  (`ovAt`: `logsBytes [] = 8 bytes`, `bigSepL2_nil`; `compQ` trivial). **Blocker** in the helper `cwP_writeKeyShared :
+  cwP <+: go!"/k8sdist-compactor/w"`: `cwP` is a `String` coerced by `stringToGoString`, and `String.toUTF8` has no
+  exposed body (module system), so `decide`/`rfl` fail; `simp [stringToGoString]` leaves
+  `List.map (·.toBitVec) "/k8sdist-compactor/".toByteArray.toList ++ [119#8] = [...]`. Options: find a core simp
+  lemma/simproc evaluating `String.toByteArray` of a literal; or restate `cwP` as `go!"/k8sdist-compactor/"` in
+  `CmpInv.lean` (a definition change of an internal predicate's parameter: check `CmpInv` still builds; ask if it reaches
+  an exported statement).
+- **Own arm**: still `sorry` (plan unchanged: `Rotate` with `rotateL`, ConnectRetry, NewOwn, `Sample`, a one-element
+  literal; `logsBytes_length_lt` with one log).
+- Then: commit `CompactorNode.lean` when sorry-free with `-a`; build of record (`etc/importers.py --leaves`, incl.
+  `k8s.all.TopLevelRobustness`); STATUS entry.
