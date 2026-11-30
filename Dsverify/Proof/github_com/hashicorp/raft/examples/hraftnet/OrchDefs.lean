@@ -134,6 +134,26 @@ def adminCtx (K : HK GF) : IProp GF :=
 instance adminCtx_persistent (K : HK GF) : Persistent (adminCtx K) := by
   unfold adminCtx; infer_instance
 
+/-- (#68 H2b, helper sv) **What a transfer-and-status admin knows**: the servers' API (`kitAPI`), the
+server addresses, the draw and the drawn protocol's servers; no `γsOk` (a leadership transfer and a status
+call ask no membership change, so the drawn protocol's configuration may be fixed). -/
+def adminCtxT (K : HK GF) : IProp GF :=
+  iprop(⌜kitAPI K⌝ ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
+    ∃ n : Nat, ⌜N0Ok K.D.ns n⌝ ∗ chosen K.γc n ∗ srvsOf K n)
+
+instance adminCtxT_persistent (K : HK GF) : Persistent (adminCtxT K) := by
+  unfold adminCtxT; infer_instance
+
+/-- The kit's admin knows what a transfer-and-status admin does. -/
+theorem adminCtx_T (K : HK GF) : adminCtx K ⊢ adminCtxT K := by
+  unfold adminCtx adminCtxT
+  iintro ⟨%Hss, #Hra, %n, %hn, #Hc, #Hs⟩
+  iframe Hra
+  isplitr; · ipureintro; exact kitSS_api K Hss.1
+  iexists n
+  iframe Hc Hs
+  ipureintro; exact hn
+
 theorem bundles_split (ns : Nat) (γ : GNames) (hs : γ.srvs = sidsUpTo ns) :
     ([∗list] i ∈ γ.srvs, srvBundle (GF := GF) γ i) ⊢
       ([∗list] j ∈ List.range' 1 ns, srvBundle γ (sidOf (W64 ((j : Nat) : Int)))) ∗
@@ -405,11 +425,49 @@ theorem admin_dep (K : HK GF) (k s : Nat) (hk : k < 6) (v : AdminArgsV)
     isplitr; · itrivial
     iapply answers_admin
 
+/-- (#68 H2b, helper sv) **A leadership transfer's deposit** at the servers' API (`admin_dep`'s kind 4),
+from what a transfer-and-status admin knows (no `γsOk`). -/
+theorem admin_depT (K : HK GF) (s : Nat) (v : AdminArgsV) (hv : adminReq K.D.ns 4 s v) :
+    adminCtxT K ⊢ ∃ M : GoString, ⌜net.rpc.splitSM (adminMeths.getD 4 go!"") = some (go!"API", M)⌝ ∗
+      apiSvcK K M (encAdminArgs v) adminAns := by
+  iintro #Hc
+  unfold adminCtxT
+  icases Hc with ⟨-, -, %n, %hn, #Hch, #Hsv⟩
+  obtain ⟨hs1, hs6, -, hv'⟩ := hv
+  ihave #Hisrv : isSrv (K.γs n) (sidOf (W64 (s : Int))) $$ []
+  · unfold srvsOf
+    iapply (BigSepL.bigSepL_lookup (Φ := fun _ (j : Nat) => isSrv (K.γs n) (sidOf (W64 ((j : Nat) : Int))))
+      (range'_get K.D.ns s ⟨hs1, hs6⟩)) $$ Hsv
+  iexists go!"LeadershipTransfer"
+  isplitr; · ipureintro; decide
+  unfold apiSvcK svcKE
+  isplitr
+  · ipureintro
+    refine ⟨fun h => absurd h (by decide), fun h => absurd h (by decide), fun _ => ⟨v, rfl⟩⟩
+  iintro %m #Hm
+  ihave %He := chosen_agree K.γc n m $$ [Hch Hm]
+  · iframe Hch Hm
+  subst He
+  imodintro
+  unfold apiSvc
+  dsimp only
+  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide),
+    if_neg (by decide), if_neg (by decide), if_pos rfl]
+  unfold adminDep
+  iexists v
+  isplitr; · ipureintro; rfl
+  isplitr
+  · unfold transferReqW
+    rcases hv' with rfl | ⟨-, rfl⟩
+    · iright; iframe Hisrv; ipureintro; rfl
+    · ileft; ipureintro; rfl
+  iapply answers_admin
+
 /-- **A `Status` request's deposit** at the servers' API. -/
 theorem status_dep (K : HK GF) :
-    adminCtx K ⊢ apiSvcK K go!"Status" (encAdminArgs ⟨[], []⟩) statusAns := by
+    adminCtxT K ⊢ apiSvcK K go!"Status" (encAdminArgs ⟨[], []⟩) statusAns := by
   iintro #Hc
-  unfold adminCtx
+  unfold adminCtxT
   icases Hc with ⟨-, -, %n, %hn, #Hch, -⟩
   unfold apiSvcK svcKE
   isplitr

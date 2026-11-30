@@ -177,7 +177,7 @@ codec. -/
 def cliEnv (K : HK GF) : IProp GF :=
   iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗
-    ⌜kitSS K⌝ ∗ drawInv K ∗ net.rpc.codecSet hraftCodec)
+    ⌜kitAPI K⌝ ∗ drawInv K ∗ net.rpc.codecSet hraftCodec)
 
 instance cliEnv_persistent (K : HK GF) : Persistent (cliEnv K) := by
   unfold cliEnv; infer_instance
@@ -224,7 +224,7 @@ abbrev readCall.law : Prop :=
   ∀ (K : HK GF) (p : Loc) (k : Nat) (i : HIn) (Φ : HOut → IProp GF) (args reply : Loc) (d : w64),
     i.1.1 = false → i.1.2.1 ≠ W64 0 → k < K.D.ns →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗
-        isConn p K.W (K.D.srvA.getD k go!"") ∗ ⌜kitSS K⌝ ∗ net.rpc.codecSet hraftCodec ∗
+        isConn p K.W (K.D.srvA.getD k go!"") ∗ ⌜kitAPI K⌝ ∗ net.rpc.codecSet hraftCodec ∗
         drawInv K ∗ £ 1 ∗ £ 1 ∗
         args ↦ service.ReadArgs.mk i.1.2.1 ∗ reply ↦ (zero_val service.ReadReply) ∗
         □ lin (Gg := hG.goose_globalGS) (regR K.g.st) i Φ }}

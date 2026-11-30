@@ -77,8 +77,36 @@ theorem Collect.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF))
   icases Hsh with ⟨%Hc, #Hlp, HG⟩
   obtain ⟨hlaws, hss⟩ := Hc
   -- the codec
-  wp_apply wp_Register $$ [Hun] as #Hcs
+  wp_apply +noauto wp_Register $$ [Hun] as #Hcs
   · iframe Hun; iframe #
+  -- (helper sv) two counted steps' receipts and credits, for the collector's claim on the draw
+  wp_pures
+  wp_load
+  wp_pure
+  wp_pure
+  wp_bind (App (Val (GoInstruction (FuncResolve _ _))) (Val _))
+  iapply wp_go_step_receipt'
+  case hv => exact isPanic_intoVal _
+  inext
+  iintro Hr1 Hlc1
+  iapply wp_value'
+  wp_pures
+  wp_load
+  wp_pure
+  wp_pure
+  wp_bind (App (Val (GoInstruction (FuncResolve _ _))) (Val _))
+  iapply wp_go_step_receipt'
+  case hv => exact isPanic_intoVal _
+  inext
+  iintro Hr2 Hlc2
+  iapply wp_value'
+  iapply fupd_wp
+  iunfold drawClaim at HG
+  imod HG $$ [Hlc1 Hlc2 Hr1 Hr2] with HG
+  · iframe Hlc1 Hlc2
+    iapply (receipt_add 1 1).2
+    iframe Hr1 Hr2
+  imodintro
   -- the collector
   ihave #Hk := Hd
   iunfold hraft_ant.deployRepr at Hk

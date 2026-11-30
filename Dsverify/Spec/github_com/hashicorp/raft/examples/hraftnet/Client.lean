@@ -33,7 +33,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.Client.spec : Prop :=
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗
         sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗
         hraft_dist.deployRepr dv K.D ∗
-        ⌜kitSS K⌝ ∗ drawInv K ∗ idInv K.g ∗ seqOwn K.g c 1 ∗
+        ⌜kitAPI K⌝ ∗ drawInv K ∗ idInv K.g ∗ seqOwn K.g c 1 ∗
         ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
         remoteAddr (Gg := hG.goose_globalGS) (regR K.g.st) (K.D.clients.getD c go!"") ∗
         ⌜ρ.bud (K.D.clients.getD c go!"") = some N ∧ receiptBound GF ≤ 2 ^ 64⌝ }}
