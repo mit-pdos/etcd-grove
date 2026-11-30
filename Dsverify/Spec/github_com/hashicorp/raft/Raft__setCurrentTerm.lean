@@ -33,7 +33,7 @@ abbrev github_com.hashicorp.raft.Raft.setCurrentTerm.spec : Prop :=
      ghostVar rc.dur.role (1 : Qp).half st ∗
      pendAnn rc.hk i s (.term tp) ∗ winElect γ rc i s (.term tp) ∗
      ⌜(tp = .set (uint.nat t) ∧ s.term ≤ uint.nat t ∧ (s.term < uint.nat t → st = stFollower)) ∨
-       (tp = .elect ∧ uint.nat t = s.term + 1)⌝ }}
+       (tp = .elect ∧ uint.nat t = s.term + 1 ∧ st = stCandidate)⌝ }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setCurrentTerm")) (Val #t))
   {{ RET #(); srvV rc { s with term := uint.nat t } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
       ghostVar rc.dur.role (1 : Qp).half st ∗

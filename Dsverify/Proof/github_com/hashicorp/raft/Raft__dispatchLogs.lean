@@ -48,7 +48,7 @@ theorem github_com.hashicorp.raft.Raft.dispatchLogs.wp_proof
     r γ rc i s sl dq fs a Kstd (ghostVar rc.dur.role (1 : Qp).half stLeader) (ghostVar rc.dur.role (1 : Qp).half stLeader) (replCover γ.srvs i s.log) Hne.1 D g
     (fun es hesl hes g' hg' => by
       iintro ⟨#HI, #Hd, Hsrv, Hpw, Hst, #Hl, Hrc, Htoks, Hro⟩
-      ihave H := storeLogs_app_win γ rc i s es D g' hes hg' (by rw [hesl]; exact Hne.2)
+      ihave H := storeLogs_app_win γ rc i s es D g' hes hg' (by rw [hesl]; exact Hne.2) rfl
         iprop(srvV rc { s with log := s.log ++ es } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc D g' ∗
           ([∗list] k ↦ e ∈ es, llogIdx γ s.term (s.log.length + 1 + k) e) ∗ ghostVar rc.dur.role (1 : Qp).half stLeader)
         $$ HI Hd Hpw Hsrv Hst [Hrc Htoks] Hro

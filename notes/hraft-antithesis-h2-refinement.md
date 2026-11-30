@@ -1221,6 +1221,50 @@ report withdraws it; the only raft change is that the sync's peek can compare th
 4. The deployment's start must allocate `roleSI` per server (`roleSI_alloc` from `roleMu`'s former half split in two)
    and give the tracer `antRoleR γr γo i`; `srvLaws`' store laws are now the restated ones.
 
+### Helper rl (2026-11-30): the role per write kind, the adopted term's bound; `LeadAcc` sized, not proved
+
+Branch `hraft-antithesis-h2b-rl/2026-11-30` (on rp's `13ae622e83`; shared changes: `/shared/tmp/i68h2/rl/SHARED.md`).
+No axiom, premise of a top-level statement, statement-text change or `sorry`; no kit changes.
+
+- **Raft, the role a write is made in** (rp's item 1): `winRoleOk s p st` (`core/Defs.lean`): an adoption
+  (`.term (.set t)` past `s.term`) as `Follower`, an election (`.term .elect`) as `Candidate`, a leader's append
+  (`.app`, `.cfg`) as `Leader`, a follower's append/truncation (`.fstore`, `.trunc`) not as `Leader`; `winRole` carries
+  it (was: the adoption case only). `winRes_make` takes it; the windows `storeLogs_{app,cfg}_win` take `st = stLeader`
+  (`dispatchLogs`, `appendConfigurationEntry`: `rfl`), `storeLogs_fstore_win(_k)`/`deleteRange_trunc_win` take
+  `st ≠ stLeader` (`appendEntries`: `ae_notLeader`, from the step-down case `Hcase` and the not-own-request fact; a
+  transfer candidate's append is as `Candidate`), `setUint64_term_win`'s and `Raft.setCurrentTerm.spec`'s election
+  disjunct `st = stCandidate` (`electSelf`: `rfl`, its role is `Candidate`).
+- **Client, the write's role reported** (`TracerInv.lean`): `roleOkV s p r` (the Sim laws' role premises per kind),
+  `roleOkV_of`, `winRes_role` (a non-discard window = its role quarter at a `winRoleOk` role + the rest),
+  **`ant_syncWin`** (the writer's sync over a window: `ant_syncDep` on its quarter; `∃ st, ⌜winRoleOk⌝ ∗ syncArgPre …`)
+  and **`ant_winWithdraw`** (at the report: `roleSI_withdraw`, the window whole again, `⌜roleOkV s p a⌝` for the role
+  reported `a`). So each store law's acceptance gets its role premise (`accOk_stableSetAdopt`'s `follower`,
+  `accOk_stableSetElect`'s `candidate`, `accOk_logStoreLeader`'s `leader`, the follower's `≠ leader`) from the window;
+  the laws themselves (`stWriteLaw`/`logWriteLaw`/`logDelLaw`) still need their other premises (the view against the
+  window, `ant_winView`; the tokens) and the non-`winRes` disjuncts of `stWin`/`logWin` (the vote-candidate write, the
+  same-value rewrite, the compaction delete).
+- **gprot `termOk_lt`** (rp's item 3): `Inv γ ∗ termOk γ t ⊢ |={E}=> ⌜t < 2^62⌝` (`H_termOk`: `t ≤ maxT`, receipts).
+- **`LeadAcc` (rp's item 2): not done, sized.** `sim_roleLeader` needs, at the first `leader` report, the view a
+  reported candidate's with `v.dur = (T, vterm T, vcand i, L)`, `σ.leader T = i`, `σ.llog T = L`. The client can read
+  raft's durable state at any time through the crash token (`ant_durPeek` without a window: the view's stores are
+  `X.s`'s/`X.D`'s), so what is missing is raft's: **while its role is `Leader` and it has made no write since,
+  `X.s.term = T`, `X.s.vterm = T`, `candD X.D = i`, `llog T = X.s.log`** (with `leaderIs T i`), and that the role
+  reported is `candidate` then. Neither of the two sketched routes is small: (a) a role epoch in raft's role ghost
+  (`rc.dur.role` at `(st, n)`; every `setState`, `roleW`, `winRole`, `State()`'s peek, `mainOwnAt`, the observers
+  change type: ~40 raft files) plus, raft-side, that no write happens at the election's epoch after its vote write
+  (false as stated: a TimeoutNow candidate appends at its term as `Candidate`, excluded only by election safety at
+  `setState(Leader)`, so `runCandidate`'s loop must carry "no write since the election, or `leaderIs T ℓ`, `ℓ ≠ i`");
+  (b) a client token from the vote write's commit (`cl`), carried by raft to `setState(Leader)` and handed to the
+  mirror, with every role change and every write at the same role handing it back (the windows and `roleLaw` take an
+  optional token). Estimate 1-1.5k lines raft-side + 0.3k client: over this helper's bound; **lead's decision**
+  (a third, cheaper option: make `srvDurInv`'s crash body keep, at role `Leader`, `leaderIs X.s.term i ∗
+  X.s.vterm = X.s.term ∗ candD X.D = i ∗ llog X.s.term = X.s.log until the first append` — raft's main goroutine
+  already knows all four at `setState(Leader)`; the client still needs the role reported `candidate`, which the
+  election's vote write's deposit gives only with a client record of "no view change since", i.e. one of (a)/(b)).
+- **sr's hypotheses** (`RvSendH`, `RvRetH`, `PvSendH`, `TnSendH`, asked after the three items): not started (the
+  three items exceeded the bound with `LeadAcc`); `RvRetH`'s answer-term bound is `termOk_lt` once raft's `rvResp`
+  carries `termOk` of the answer's term; `TnSendH`'s leadership token needs `LeadAcc`.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 Raft side (proof-internal, the approved hook class; no statement text change):
@@ -1247,7 +1291,8 @@ exclusive role piece in the windows, a client sync record), then `LeadAcc` and t
 `2^63` for the value-carrying reports (gprot from receipts): "Helper rw". Helper rp: the role protocol done (deposit of the
 window's role quarter between its sync and its report, `roleSI`; raft lends the cell's half at the peek; `NewRaft`
 non-nil), the window's state below `2^62`; left: the role facts per write kind in `winRole`, `LeadAcc` (raft must say no
-role change since the candidacy's election write), an adopted term's bound: "Helper rp".
+role change since the candidacy's election write), an adopted term's bound: "Helper rp". Helper rl: ~~the role facts per write kind~~ (`winRoleOk`, `ant_syncWin`/`ant_winWithdraw`), ~~an adopted term's
+bound~~ (`termOk_lt`); `LeadAcc` sized, a decision (three routes): "Helper rl".
 Tracer laws (helper dl): ~~the sink counter's bound~~ (receipts, `antR`), the generic report step (`ant_emitStep(S)`),
 `repFits_of` (sizes), the `rpc.fail` laws (over `repFits`) done; left: the view-raft coupling in the report state (every
 other law), the boot path, and `repFits`' three inputs (peer `id = j`, the batch bound in `aeReq`/log windows, a command

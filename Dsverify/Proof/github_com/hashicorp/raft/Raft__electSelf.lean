@@ -113,7 +113,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
     · unfold pendAnn; itrivial
     isplitl []
     · unfold winElect; iexact Hwhy
-    · ipureintro; right; exact ⟨rfl, ht⟩
+    · ipureintro; right; exact ⟨rfl, ht, rfl⟩
   rw [ht]
   ihave #Himm := isRaft_imm r γ rc i $$ Hr
   unfold raftImm
