@@ -24,9 +24,7 @@ Proved here (no axiom, no `sorry`):
   view it finds (`hC`, an entailment from the view's facts and the caller's resources to the report's
   `AccOkC`, its tokens and a lower bound of raft's state), registered on a synced state
   (`ant_register_syncC`), acknowledged and claimed (`antV_ack`);
-* `antV_write`: **a write's report** (`stWriteLaw`/`logWriteLaw`/`logDelLaw`'s shape): registered, armed
-  (`ant_arm`), and from the made token (`antCl`) back to the report state, the made view the tracer's own
-  (helper tv's `slotQ`/`armRec` in the arm slot, `Proto/Link.lean`);
+* (helper sl: `antV_write` became `TracerStores.lean`'s `antV_writeV`, its acceptance lent the view);
 * `antV_roleOther`: **a follower or candidate role report** (`roleStep1`'s report branch at any view:
   `sim_roleOther`, the node's `Tok.ready`), updating `lastRole`'s ghost.
 
@@ -106,11 +104,13 @@ def roleG (γr : SID → GName) (i : SID) (role : Str) : IProp GF := ghostVar (�
 
 
 /-- **Node `i`'s report state after `r` reports** (the deployment's sink `R`): idle at a view `v` that
-announces no write, its arm slot empty, the role it reported, the tokens it is entitled to, and a time
+announces no write, its arm slot empty, the role it reported, (helper sl) a stored term of at least `1` (the
+boot's; terms only grow, the writes' laws show it of the view they make) and below `2^63` (raft's terms are
+below `2^62`, gprot's receipts), the tokens it is entitled to, and a time
 receipt per report. -/
 def antRV (ac : AntCtx GF) (γa γr : SID → GName) (i : SID) (r : Nat) : IProp GF :=
   iprop(∃ v : NodeV, idleTok ac i r v ∗ ⧗ r ∗ armH γa i none ∗ roleG γr i v.role ∗ ⌜v.ann = none⌝ ∗
-    tokSet ac.γ (viewToks i v))
+    ⌜1 ≤ v.dur.term ∧ v.dur.term < 2 ^ 63⌝ ∗ tokSet ac.γ (viewToks i v))
 
 /-- **The sink's context of raft server `i`** (`antSC` over `antRV`). -/
 def antSCV (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) : SinkCtx GF :=
@@ -168,14 +168,14 @@ theorem antV_report (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗
       (∀ (r' : Nat) (v : NodeV) (x : RegV), regF ac.γ i r' x -∗ ⌜x.2.1 = f v⌝ -∗ idleTok ac i r' (f v) -∗
-        ⧗ r' -∗ armH γa i none -∗ Post v ={⊤}=∗ Q r') ⊢
+        ⧗ r' -∗ armH γa i none -∗ ⌜1 ≤ (f v).dur.term ∧ (f v).dur.term < 2 ^ 63⌝ -∗ Post v ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
   iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iunfold emitStep
   rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
   iintro HR Hrc
   iunfold antRV at HR
-  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, #Hvt⟩
+  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt⟩
   ihave ⟨%hb, Hrs⟩ := receipt_add_one_lt r $$ [Hrc Hrs]
   · iframe Hrc Hrs
   have hle := ReceiptBoundLe.le (GF := GF) (2 ^ 62)
@@ -203,8 +203,9 @@ theorem antV_report (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     unfold waitTokC
     iframe Hsl Hreg
     ipureintro; exact hr'
-  iapply Hk $$ %(r + 1) %v %((atNode (nameOf i) ev, f v, nt, c) : RegV) Hreg [] Hidle Hrs Harm [HPost Hout]
+  iapply Hk $$ %(r + 1) %v %((atNode (nameOf i) ev, f v, nt, c) : RegV) Hreg [] Hidle Hrs Harm [] [HPost Hout]
   · ipureintro; rfl
+  · ipureintro; rw [hvd]; exact ht1
   iapply HPost $$ Hnt Hout
 
 /-- **A report that keeps the view's facts** (`antV_report` whose `Post` gives the role reported, the
@@ -221,12 +222,14 @@ theorem antV_reportKeep (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
   iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iapply antV_report ac hs hL hE' γa γr k i hik hk ev f hboot P _ hC r hfit Q
   iframe Hinv Hg Hrdy HP
-  iintro %r' %v %x - - Hidle Hrs Harm ⟨%hann, Hrole, #Hvt, HPo⟩
+  iintro %r' %v %x - - Hidle Hrs Harm %ht1 ⟨%hann, Hrole, #Hvt, HPo⟩
   iapply Hk $$ %r' [Hidle Hrs Harm Hrole] HPo
   iunfold antRV
   iexists f v
   iframe Hidle Hrs Harm Hrole Hvt
-  ipureintro; exact hann
+  isplitr
+  · ipureintro; exact hann
+  ipureintro; exact ht1
 
 /-- **A report's acceptance with a frame** (`RepAcc`): resources `F` the acceptance does not use are kept, the
 caller's continuation `Post'` made from the acceptance's and `F`. -/
@@ -280,19 +283,22 @@ theorem durBody_peek [sem : go.Semantics] (γ : GNames) (rc : RCtx GF) (i : SID)
 instance srvCrashTok_timeless (rc : RCtx GF) : Timeless (srvCrashTok (GF := GF) rc) := by
   unfold srvCrashTok; infer_instance
 
-/-- **The window's state against the image** (helper rw): with raft's crash token in the deployment's
-invariant, a quarter of raft's views of its state `s` (pending steps `tp`, `dp`) and of its stable store `D`
-(what a write's window lends) and the client's quarter of the image `m`: the image's log and vote term are
-`s`'s, its stored term and candidate `D`'s, and `D` is coupled to `s` (`termDurOk`, `voteMatches`). -/
+/-- **Raft's crash state against the image** (helper rw; helper sl: generic in what is compared): with raft's
+crash token in the deployment's invariant, the client's quarter of the image `m`, and a resource `R` whose
+agreement with the crash state's halves of raft's views (`hR`: e.g. a write window's quarters of its state and
+stable store) says `Φ X` of the current crash state `X`: the image's log and vote term are `X.s`'s, its stored
+term and candidate `X.D`'s, and `X.D` is coupled to `X.s` (`termDurOk`, `voteMatches`), with `X.s`'s bounds. -/
 theorem ant_durPeek [sem : go.Semantics] (γ : GNames) (rc : RCtx GF) (i : SID) (E : CoPset) (hE1 : ↑antCrN ⊆ E)
-    (hE2 : ↑durN ⊆ E \ ↑antCrN) (hE3 : ↑gprotN ⊆ (E \ ↑antCrN) \ ↑durN)
-    (s : SState) (tp : Option TermPend) (dp : Option DiscPend) (D : StableAbs) (g : w64) (m : Img) :
-    inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw γ rc i ∗ gprot.Inv γ ∗ srvVPq rc s tp dp ∗ stVq rc D g ∗
-      imgQ γ i m ⊢
-    |={E}=> srvVPq rc s tp dp ∗ stVq rc D g ∗ imgQ γ i m ∗
-      ⌜m.log = s.log ∧ m.vterm = s.vterm ∧ m.ub = curTermD D ∧ m.sc = candD D ∧ termDurOk D s tp ∧
-        voteMatches D s ∧ s.term < 2 ^ 62 ∧ s.log.length < 2 ^ 62⌝ := by
-  iintro ⟨#Hc, #Hd, #Hg, Hv, Hs, Hq⟩
+    (hE2 : ↑durN ⊆ E \ ↑antCrN) (hE3 : ↑gprotN ⊆ (E \ ↑antCrN) \ ↑durN) (R : IProp GF) (Φ : SrvDur → Prop)
+    (hR : ∀ X : SrvDur, R ∗ ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗
+      ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ⊢ ⌜Φ X⌝ ∗ R ∗ ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗
+      ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged)) (m : Img) :
+    inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw γ rc i ∗ gprot.Inv γ ∗ R ∗ imgQ γ i m ⊢
+    |={E}=> R ∗ imgQ γ i m ∗ ∃ X : SrvDur,
+      ⌜Φ X ∧ m.log = X.s.log ∧ m.vterm = X.s.vterm ∧ m.ub = curTermD X.D ∧ m.sc = candD X.D ∧
+        termDurOk X.D X.s X.tp ∧ voteMatches X.D X.s ∧ X.s.term < 2 ^ 62 ∧ X.s.log.length < 2 ^ 62 ∧
+        X.s.vterm ≤ X.s.term⌝ := by
+  iintro ⟨#Hc, #Hd, #Hg, HR, Hq⟩
   imod inv_acc_timeless hE1 $$ Hc with ⟨Htok, Hccl⟩
   unfold srvDurInvRaw
   imod inv_acc hE2 $$ Hd with ⟨HB, Hdcl⟩
@@ -305,16 +311,8 @@ theorem ant_durPeek [sem : go.Semantics] (γ : GNames) (rc : RCtx GF) (i : SID) 
   imod later_exists_except0 $$ HX with ⟨%X, HX⟩
   ihave HX := later_mono (durBody_peek γ rc i X) $$ HX
   icases HX with ⟨⟨>Ho, >Hsv, >Hst, >Him, >%hX⟩, Hk⟩
-  unfold srvVPq
-  icombine Hsv Hv gives %h1
-  have e1 := h1.2
-  simp only [Prod.mk.injEq] at e1
-  obtain ⟨rfl, rfl, rfl⟩ := e1
-  unfold stVq
-  icombine Hst Hs gives %h2
-  have e2 := h2.2
-  simp only [Prod.mk.injEq] at e2
-  obtain ⟨rfl, -⟩ := e2
+  ihave ⟨%hΦ, HR, Hsv, Hst⟩ := hR X $$ [HR Hsv Hst]
+  · iframe HR Hsv Hst
   iunfold imgDur at Him
   icases Him with ⟨%m', Hq', %hm'⟩
   ihave %hmm := (show imgQ (GF := GF) γ i m' ∗ imgQ γ i m ⊢ ⌜m' = m⌝ by
@@ -337,27 +335,30 @@ theorem ant_durPeek [sem : go.Semantics] (γ : GNames) (rc : RCtx GF) (i : SID) 
     ipureintro; exact hm'
   imod Hccl $$ Htok with -
   imodintro
-  iframe Hv Hs Hq
+  iframe HR Hq
+  iexists X
   ipureintro
-  exact ⟨hpk.1, hpk.2.1, hm'.1, hm'.2, hX.2, hX.1, hf.2.2.2.2.2.1, hf.2.2.2.2.2.2.1⟩
+  exact ⟨hΦ, hpk.1, hpk.2.1, hm'.1, hm'.2, hX.2, hX.1, hf.2.2.2.2.2.1, hf.2.2.2.2.2.2.1, hf.2.2.2.1⟩
 
-/-- **A window's state against the tracer's view** (helper rw; item 1 of "Helper tv", its state half): with
-raft's crash token in the deployment's invariant, the quarters of raft's views a write's window lends (its
-state `s`, its stable store `D`) and the tracer's half of its view `v` (idle: the invariant's view is `v`,
-whose stores' contents the image holds, `ImgD`): `v`'s log and vote term are `s`'s, its stored term and
-candidate `D`'s, and `D` is coupled to `s` (`termDurOk`, `voteMatches`; with no term step pending, `v`'s
-term is `s`'s, `termDurOk_none`). -/
+/-- **Raft's crash state against the tracer's view** (helper rw; helper sl: generic in what is compared, as
+`ant_durPeek`): with raft's crash token in the deployment's invariant, the tracer's half of its view `v` (idle: the
+invariant's view is `v`, whose stores' contents the image holds, `ImgD`) and a resource `R` that says `Φ X` of the
+crash state `X` (e.g. a window's quarters: `X.s` the window's state, `X.D` its stable store): `v`'s log and vote
+term are `X.s`'s, its stored term and candidate `X.D`'s, and `X.D` is coupled to `X.s` (`termDurOk`, `voteMatches`;
+with no term step pending, `v`'s term is `X.s`'s, `termDurOk_none`). -/
 theorem ant_winView [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (E : CoPset)
     (hE : ↑antN ⊆ E) (hE1 : ↑antCrN ⊆ E \ ↑antN) (hE2 : ↑durN ⊆ (E \ ↑antN) \ ↑antCrN)
     (hE3 : ↑gprotN ⊆ ((E \ ↑antN) \ ↑antCrN) \ ↑durN) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
-    (rc : RCtx GF) (v : NodeV) (s : SState) (tp : Option TermPend) (dp : Option DiscPend) (D : StableAbs)
-    (g : w64) :
-    antInv ac ∗ inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw ac.γg rc i ∗ gprot.Inv ac.γg ∗ viewH ac.γ i v ∗
-      srvVPq rc s tp dp ∗ stVq rc D g ⊢
-    |={E}=> viewH ac.γ i v ∗ srvVPq rc s tp dp ∗ stVq rc D g ∗
-      ⌜v.dur.log = s.log ∧ v.dur.vterm = s.vterm ∧ v.dur.term = curTermD D ∧ v.dur.vcand = candD D ∧
-        termDurOk D s tp ∧ voteMatches D s ∧ s.term < 2 ^ 62 ∧ s.log.length < 2 ^ 62⌝ := by
-  iintro ⟨#Hinv, #Hc, #Hd, #Hg, Hv, Hsv, Hst⟩
+    (rc : RCtx GF) (v : NodeV) (R : IProp GF) (Φ : SrvDur → Prop)
+    (hR : ∀ X : SrvDur, R ∗ ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗
+      ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ⊢ ⌜Φ X⌝ ∗ R ∗ ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗
+      ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged)) :
+    antInv ac ∗ inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw ac.γg rc i ∗ gprot.Inv ac.γg ∗ viewH ac.γ i v ∗ R ⊢
+    |={E}=> viewH ac.γ i v ∗ R ∗ ∃ X : SrvDur,
+      ⌜Φ X ∧ v.dur.log = X.s.log ∧ v.dur.vterm = X.s.vterm ∧ v.dur.term = curTermD X.D ∧ v.dur.vcand = candD X.D ∧
+        termDurOk X.D X.s X.tp ∧ voteMatches X.D X.s ∧ X.s.term < 2 ^ 62 ∧ X.s.log.length < 2 ^ 62 ∧
+        X.s.vterm ≤ X.s.term⌝ := by
+  iintro ⟨#Hinv, #Hc, #Hd, #Hg, Hv, HR⟩
   unfold antInv
   imod inv_acc_timeless hE $$ Hinv with ⟨HX, Hclose⟩
   unfold antBody
@@ -374,9 +375,9 @@ theorem ant_winView [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) 
   icases Hk with ⟨%n, %r, %w, %Rm, Hs, Ht, Hr, Hvi, %hn, Hcs⟩
   unfold viewH
   ihave %hvv := ghostVar_agree _ _ _ _ _ $$ Hvi Hv
-  imod ant_durPeek ac.γg rc i (E \ ↑antN) hE1 hE2 hE3 s tp dp D g (M i) $$ [Hc Hd Hg Hsv Hst Hq]
-    with ⟨Hsv, Hst, Hq, %hpk⟩
-  · iframe Hc Hd Hg Hsv Hst Hq
+  imod ant_durPeek ac.γg rc i (E \ ↑antN) hE1 hE2 hE3 R Φ hR (M i) $$ [Hc Hd Hg HR Hq]
+    with ⟨HR, Hq, %Y, %hpk⟩
+  · iframe Hc Hd Hg HR Hq
   ihave HM := Hqcl $$ %(fun j => imgQ (GF := GF) ac.γg j (M j)) %(fun _ _ => rfl) Hq
   ihave Hk : nodeAt ac X k i $$ [Hs Ht Hr Hvi Hcs]
   · unfold nodeAt nodeInv viewH
@@ -398,85 +399,17 @@ theorem ant_winView [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) 
     iframe HM
     ipureintro; exact hM
   imodintro
-  iframe Hv Hsv Hst
+  iframe Hv HR
+  iexists Y
   ipureintro
   have hd := (hM i hi).2
   unfold ImgD durs at hd
   rw [hvv] at hd
   obtain ⟨d1, d2, d3, d4⟩ := hd
-  obtain ⟨p1, p2, p3, p4, p5, p6, p7, p8⟩ := hpk
-  exact ⟨d1.symm.trans p1, d3.symm.trans p2, d2.symm.trans p3, d4.symm.trans p4, p5, p6, p7, p8⟩
+  obtain ⟨p0, p1, p2, p3, p4, p5, p6, p7, p8, p9⟩ := hpk
+  exact ⟨p0, d1.symm.trans p1, d3.symm.trans p2, d2.symm.trans p3, d4.symm.trans p4, p5, p6, p7, p8, p9⟩
 
-/-! ## A write's report -/
-
-/-- **A write's report** (the store laws' shape, `stWriteLaw`/`logWriteLaw`/`logDelLaw`): the caller's
-acceptance of the event `ev` announcing the write `w` at the view it finds (`hC`: as `antV_report`'s, to the
-view `{v with ann := some w}`; it gives back the role reported and the tokens of the view after the write,
-`madeOf`, and keeps `W`); the step registers the report, arms the write (`ant_arm`: the store's evidence
-`antAr`, which the store hands raft), and from the made token (`antCl`, which raft hands back) disarms it
-(`ant_disarm`), the view made the tracer's own (`slotQ`, `armRec`), back to the report state. -/
-theorem antV_write (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
-    (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (k : Nat) (i : SID)
-    (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64) (ev : Event) (w : Write) (hboot : ev.e ≠ go!"boot")
-    (P W : IProp GF)
-    (hC : RepAcc ac γr i ev (fun v => { v with ann := some w }) P
-      (fun v => iprop(roleG γr i v.role ∗ tokSet ac.γ (viewToks i (madeOf { v with ann := some w })) ∗ W)))
-    (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ⊢
-    emitStep (antSCV ac γa γr k i) ev r
-      (fun r' => iprop(W ∗ antAr γa i (wop w) ∗ (antCl γa i (wop w) ={⊤}=∗ antRV ac γa γr i r'))) := by
-  iintro ⟨#Hinv, #Hg, #Hrdy, HP⟩
-  iapply antV_report ac hs hL hE' γa γr k i hik hk ev (fun v => { v with ann := some w }) hboot P _ hC r hfit
-  iframe Hinv Hg Hrdy HP
-  iintro %r' %v %x #Hreg %hx Hidle Hrs Harm ⟨Hrole, #Hvt, HW⟩
-  iunfold idleTok at Hidle
-  icases Hidle with ⟨Hsl, Hview⟩
-  ihave ⟨Hq1, Hq2⟩ := (slotH_split ac.γ i r').1 $$ Hsl
-  imod ant_arm ac γa hlk ⊤ CoPset.subseteq_top k i hik r' { v with ann := some w } w rfl
-    $$ [Hinv Hq1 Hview Harm Hreg] with Harm
-  · iframe Hinv Hq1 Hview Harm
-    unfold armRec
-    iexists x
-    iframe Hreg
-    ipureintro; exact hx
-  imodintro
-  iframe HW
-  isplitl [Harm]
-  · unfold antAr
-    iexists w, r', { v with ann := some w }
-    iframe Harm
-    ipureintro; rfl
-  iintro Hcl
-  unfold antCl
-  icases Hcl with ⟨%w2, %r2, %v2, %hw2, Hcl⟩
-  imod ant_disarm ac γa hlk ⊤ CoPset.subseteq_top k i hik r2 v2 w2 $$ [Hinv Hcl]
-    with ⟨Harm, Hq, Hview, #Hrec2, %hann2⟩
-  · iframe Hinv Hcl
-  iunfold armRec at Hrec2
-  icases Hrec2 with ⟨%x2, #Hreg2, %hx2⟩
-  unfold slotQ
-  ihave %hsl := ghostVar_agree _ _ _ _ _ $$ Hq Hq2
-  simp only [Prod.mk.injEq, and_true] at hsl
-  subst hsl
-  unfold regF
-  ihave %hxx := ghostMapElem_agree _ _ _ _ _ _ $$ Hreg Hreg2
-  subst hxx
-  have hv2 : v2 = { v with ann := some w } := by rw [← hx2, hx]
-  subst hv2
-  imodintro
-  iunfold antRV
-  iexists madeOf { v with ann := some w }
-  iframe Hrs Harm Hvt
-  isplitl [Hq Hq2 Hview]
-  · unfold idleTok
-    iframe Hview
-    iapply (slotH_split ac.γ i r2).2
-    unfold slotQ
-    iframe Hq Hq2
-  isplitl [Hrole]
-  · rw [show (madeOf ({ v with ann := some w } : NodeV)).role = v.role from rfl]
-    iexact Hrole
-  ipureintro; rfl
+/-! ## A write's report: `antV_writeV` (`TracerStores.lean`, helper sl) -/
 
 /-! ## The role reports -/
 
@@ -1057,9 +990,9 @@ theorem ant_syncDep (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     (hsz : AntSizes ac) (hLead : LeadAcc ac γr γo γd tc.rc i LF) (pre : Bool) (W : IProp GF) (st0 : w32) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI γr γo γd tc.rc i) ∗
       roleW tc.rc st0 ∗ W ⊢
-      syncArgPre tc pre iprop((depTok γd st0 ∗ W) ∨ (roleW tc.rc st0 ∗ W)) := by
+      syncArgPre tc pre iprop((depTok γd st0 ∗ W) ∨ (roleW tc.rc st0 ∗ W ∗ ⌜pre = true⌝)) := by
   have H : antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI γr γo γd tc.rc i) ∗
-      iprop(roleW tc.rc st0 ∗ W) ⊢ syncStep tc iprop((depTok γd st0 ∗ W) ∨ (roleW tc.rc st0 ∗ W)) :=
+      iprop(roleW tc.rc st0 ∗ W) ⊢ syncStep tc iprop((depTok γd st0 ∗ W) ∨ (roleW tc.rc st0 ∗ W ∗ ⌜pre = true⌝)) :=
     ant_syncGen ac hs hL hE' γa γr γo γd k i hik hk LF tc hsc hrR hmir hi hsz hLead
       iprop(roleW tc.rc st0 ∗ W) _ (fun st => iprop(roleW tc.rc st ∗ W ∗ ⌜st = st0⌝))
       (fun st => by
@@ -1085,7 +1018,7 @@ theorem ant_syncDep (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
   · unfold syncArgPre
     iintro ⟨#Hinv, #Hg, #Hrd, #Hsi, Hw, HW⟩
     isplit
-    · iright; iframe
+    · iright; iframe; ipureintro; rfl
     · iapply H
       iframe Hinv Hg Hrd Hsi Hw HW
 
@@ -1220,7 +1153,7 @@ theorem winRes_role (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pen
 
 /-- **A write's sync** (`beforeWrite`'s `syncArgPre`, for a window `winRes` of any write but a discard, and the
 caller's rest `W`): the window's role quarter, at the role `st` the write is made in, deposited (`ant_syncDep`);
-after the sync, the depositor's token (or, no sync, `pre`, the quarter) and the rest of the window. -/
+after the sync, the depositor's token (or, no sync, which only `pre` allows, the quarter) and the rest of the window. -/
 theorem ant_syncWin (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
     (γa γr : SID → GName) (γo γd : GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
@@ -1231,7 +1164,7 @@ theorem ant_syncWin (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
       winRes γ tc.rc i s p ∗ W ⊢
       ∃ st : w32, ⌜winRoleOk s p st⌝ ∗ syncArgPre tc pre
         iprop((depTok γd st ∗ ((roleW tc.rc st -∗ winRes γ tc.rc i s p) ∗ W)) ∨
-          (roleW tc.rc st ∗ ((roleW tc.rc st -∗ winRes γ tc.rc i s p) ∗ W))) := by
+          (roleW tc.rc st ∗ ((roleW tc.rc st -∗ winRes γ tc.rc i s p) ∗ W) ∗ ⌜pre = true⌝)) := by
   iintro ⟨#Hinv, #Hg, #Hrd, #Hsi, HW, HR⟩
   ihave ⟨%st, Hw, %hst, Hcl⟩ := winRes_role γ tc.rc i s p hp $$ HW
   iexists st

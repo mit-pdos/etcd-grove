@@ -55,7 +55,8 @@ theorem tracedStable.SetUint64.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
   ihave #Hdf : (⌜false = true⌝ -∗ attDone t tc γa) $$ []
   · iapply attDone_false
   wp_bind (If _ _ _)
-  iapply (wp_wand (Φ := fun w => iprop(∃ b : Bool, ⌜w = #b⌝ ∗ key_ptr ↦ key ∗ s_ptr ↦ s ∗ val_ptr ↦ v)))
+  iapply (wp_wand (Φ := fun w => iprop(∃ b : Bool,
+      ⌜w = #b ∧ (b = true → kb = (go!"CurrentTerm" : List w8) ∧ v = b0)⌝ ∗ key_ptr ↦ key ∗ s_ptr ↦ s ∗ val_ptr ↦ v)))
     $$ [key s val]
   · wp_apply wp_raftOrNil t tc γa false $$ [$Htr $Hdf] as %r -
     try wp_auto
@@ -68,13 +69,20 @@ theorem tracedStable.SetUint64.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
     all_goals
       iexists _
       iframe
-      ipureintro; rfl
-  iintro %w ⟨%b, %Hw, key, s, val⟩
+      ipureintro
+      refine ⟨rfl, ?_⟩
+      intro hb
+      first
+        | exact absurd hb (by decide)
+        | (constructor <;> simp_all)
+  iintro %w ⟨%b, %Hwb, key, s, val⟩
+  obtain ⟨Hw, Hb⟩ := Hwb
   subst Hw
   wp_auto
   all_goals
     iunfold stWriteLaw at Hlaw
-    ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %(.setU kb v) %b HW
+    ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %(.setU kb v) %b
+      %(fun h => by obtain ⟨h1, h2⟩ := Hb h; rw [h1, h2]) HW
     wp_apply wp_beforeWrite t tc γa b P $$ [$Htr $Hsy] as HP
     try wp_auto
     wp_apply (wp_bytes_to_string key kb DFrac.discard) $$ [$Hk] as -

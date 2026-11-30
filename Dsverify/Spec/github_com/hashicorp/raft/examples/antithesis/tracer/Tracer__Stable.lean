@@ -33,7 +33,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.Stable.spec :
   ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (b0 : w64) (x : GoInterfaceOk) (own : StableAbs → IProp GF)
     (Ws Ar Cl : StableOp → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ t.[Tracer, go!"bootTerm"] ↦□ b0 ∗ isStableStore x own Ws ∗ syncLaw tc ∗
-      stWriteLaw tc Ws Ar Cl }}
+      stWriteLaw tc b0 Ws Ar Cl }}
     (App (Val (t @!! go.GoType.PointerType Tracer.ty @!! go!"Stable")) (Val #(GoInterface.ok x)))
   {{ (s : Loc), RET #(interface.mkOk (go.GoType.PointerType tracedStable.ty) #s); isTStable s tc x own Ws Ar Cl }}
 

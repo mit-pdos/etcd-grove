@@ -559,13 +559,13 @@ theorem server.wp_proof
   imod Harm $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %dn %hhk Hvac Hdn with ⟨Harmed, Hctok⟩
   -- (helper lw) the laws at raft's context: the per-context step (the readiness the boot gave, the piece's
   -- `rcInit`, the generation's crash token)
-  imod Hrest $$ HQb Hctok with Hrc
+  iunfold armedRes at Harmed
+  icases Harmed with ⟨#Hdi, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
+  imod Hrest $$ HQb Hctok Hdi with Hrc
   iunfold rcLaws at Hrc
   icases Hrc with ⟨%Hrr, #Hsyn, #Hobs, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld⟩
   obtain ⟨hresp, hrole⟩ := Hrr
   imodintro
-  iunfold armedRes at Harmed
-  icases Harmed with ⟨Hdi, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
   -- the wrappers
   wp_apply (wp_TFSM tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa fsm)
     as %f #Hf
@@ -593,6 +593,12 @@ theorem server.wp_proof
     $$ []
   · iframe #
   ipersist Hbt
+  -- (helper sl) the boot's term, `1`: the stable store law's `bootTerm`
+  have hb1 : (sstBoot.ints.lookup (go!"CurrentTerm" : List w8)).getD (W64 0) = W64 1 := by rw [h1]; rfl
+  irevert Hbt
+  unfold sstBoot at hb1
+  rw [hb1]
+  iintro #Hbt
   ihave #HST2 := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb
     (stWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int)))) $$ Hstb
   wp_apply (wp_TStable tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa _ ⟨_, #stb⟩

@@ -591,7 +591,7 @@ theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : 
       ipureintro
       obtain ⟨hl, hA, hD⟩ := hX'
       exact ⟨hl, rstOk_raft v _ _ X' h (by rw [hA]) (by rw [hA]) hD.symm⟩
-    · obtain ⟨ho, hkv⟩ := hkw
+    · obtain ⟨ho, hkv, -⟩ := hkw
       subst ho
       unfold srvDead
       icases Hd with ⟨Hc, -, Hst, -⟩
@@ -664,7 +664,7 @@ theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (
       ipureintro
       obtain ⟨hl, hA, hD⟩ := hX'
       exact ⟨hl, rstOk_raft v _ _ X' h (by rw [hA]) (by rw [hA]) hD.symm⟩
-    · obtain ⟨ho, hkv⟩ := hkw
+    · obtain ⟨ho, hkv, -⟩ := hkw
       subst ho
       unfold stVq
       icombine Hst Hsq gives %hag
