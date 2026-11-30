@@ -546,3 +546,26 @@ edit missed: pass it `hR0z` (from `readFiles_typ'`, as in `validSnapshotEntriesP
 forms. Nothing committed; the whole diff (Lean and these notes) is `/shared/tmp/w1type/w1t7-wip.patch`
 (`git apply` on `4e79a78ddd`). Next: fix `Unsaved`, rebuild, commit, the TCB checks, then `RepairDecode` and
 `ZeroToEnd.specWalTail`.
+
+## 14. W1T-8 (2026-11-30): `Unsaved` fixed, stage 2's reader part committed; `RepairDecode` written, unchecked
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = the commit after `32ee5bbe01` (notes only); Lean at
+`32ee5bbe01` (W1T-7's work plus `Unsaved`, the seventh caller: `hR0z` from `readFiles_typ'` passed to
+`vse_exit_streams` and the six `vse_step` calls). Full build `20261130-150439-1951825`: green (32140 jobs).
+`etc/tier-check.py --check`: ok. `etc/tcb-report.py --check` (355 axioms, 0 sorries, 86 opaques) and the collections `wal-fsext`/`wal-safe`/`wal-tester` `--check`: unchanged (on `32ee5bbe01`).
+
+**Uncommitted, unchecked (context limit): `RepairDecode` in final form**, the diff in the worktree and
+`/shared/tmp/w1type/w1t8-repair-wip.patch` (on `32ee5bbe01`):
+- `RepairFile` gains `typ : ∀ y ∈ rs, y.typ ≠ 0` and `stop : StopAt …` (weak); `RepairTorn C bs rs` (the reader
+  accepts a record at the frames' end); `repairAt_ok` concludes `(… ∧ RepairAt …) ∨ RepairTorn`;
+  `repairFile_unique` (`RepairPre`) closes its ends by `typ` against `stop`.
+- `walRepairFile` reads `tailStop` as `(hpendS hz0).toT` and also returns `RepairTorn … → TailTorn C Mr d lay`
+  (new `tornAt_of_pend`, `TailTorn.lean`); `Repair:280` closes `RepairTorn` by `WalAbsD.not_tailTorn` (scaffold,
+  stage 3: `TornOk`); `RepairReg:81` destructures the extra conjunct. `RzRep` needs nothing.
+- Next: `etc/lean-check.py -a` on `TailTorn`, `RepairDecode`, `RepairPre`, `Repair`, `RepairReg` (fix the
+  `rw [hS, hSs, hc]` in the torn conjunct of `walRepairFile` if the generalizations differ), full build, commit.
+
+**Then: `ZeroToEnd.specWalTail`'s premise (not started).** Under the scaffold `ZteWalTail`'s
+`pendStop_of_tailLast` still uses the strong `tailStop`, so the premise has no user before stage 3. Its form is
+open: `walTailP` does not expose the tail's bytes, so a pure premise "no `Type`-0 record from `o0`" needs the
+bytes (or `old`/`z0`) as a new parameter of the spec, or the fact inside `TailMetaR`; decide before writing.
