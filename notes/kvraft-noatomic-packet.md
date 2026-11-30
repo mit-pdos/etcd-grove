@@ -255,3 +255,35 @@ torn restart of #66 (entries durable, hard state not, term raised to the log's l
 (`Protocol/EnterCutLag.lean`), against the divergence witness `cutWit`, not yet wired into the node API (T2 gives the
 witness).
 
+
+### T2 (2026-11-30, #66 tier 2): stage 1a, the lag cut laws over the receive's witness
+
+Branch `raft-tier2-t2/2026-11-30`. Ledger: the 2026-11-30 T2 entry.
+
+**No spec changed.** Clients see nothing new yet. Internal (`Protocol/EnterCutLag.lean`):
+
+- `ackFrag γ v t i`: the fragment of an entered acknowledgement, at `i = 0` too (`isAcked` is trivial there).
+- `cutWitM γ id S0 snap es`: T1's `cutWit` as the receive can give it, with F3's disjunct an entered acknowledgement of
+  `L'` (`∃ i, ackFrag γ id L' i`); `cutWitM_cutWit` turns it into `cutWit` at the cut (F1: the entered maps' authority puts the
+  acknowledgement in `E0`, `durPers` puts it at most `S0`'s term).
+- `raft_cut_coreLag`, `raft_cutQLag`, `raft_crash_cutQLag`: the durable half to `S0.cutLag snap es k`, live (the batch stays
+  queued) or at a crash, for any batch `S0.next T1 V1 c snap es` cut where `CutOk` allows, given `cutWitM`.
+
+**Planned laws (not added; they need F4).** `CutOkLag st st' wp := wp.tv = false ∧ ¬ (st'.hardState.Term' =
+st.durable.term ∧ st'.hardState.Vote' = st.durable.vote) ∧ ∃ es L, st'.handling = some (es, L) ∧ wp.snap = L.isSome ∧
+(L.isSome ∨ 0 < wp.k) ∧ CutOk st.durable (L.map (·.snap)) es wp.k`; `cutState` at such a point `st.durable.cutLag …`
+(unchanged at every point `CutOkAt` allows); `readyEnterAt_cutLag`/`readyEnterAt_crashCutLag` as `readyEnterAt_cut`/
+`readyEnterAt_crashCut` with `CutOkLag` for `CutOkAt`. *Today:* a `Ready` that changes the term or the vote is entered whole.
+*With:* it may be cut at entry chunks and its snapshot, live and at a crash. *Why:* #66's order (entries before the hard
+state) for every `Ready`. *Risk:* additive (new laws, a new vocabulary case); no client premise (the witness is
+`readyEnterAt`'s internal fact).
+
+**What blocks them (two defects of the plan, ledger).** F4: the volatile half does not know the batch's base state `S0`
+(`ownRaftGhost` holds the virtual maps only; the slot forgets an entered batch's state, so the plan's fallback fails when the
+queue is empty). Proposed: a per-generation ghost variable `CrashNames.d` (the last cut's state), half in `ownRaftGhost` with
+the volatile clause, half in `ownRawNode`/`ownRawNodeAt` at `rs.dur`, agreed at the cut by `nodeCrashInv_agree`. Its cost:
+every `ownRaftGhost` construction (about 40 `ownRaftGhost_intro` calls and 95 unfoldings) and every `ownRawNode(At)`
+construction (about 80) carries the new conjunct; the log-changing steps (`app_accept`, `propose`, `win`, `snap_restore`,
+compaction, the cut, the boot) re-establish the clause. F1: `isAcked` at index `0` is trivial and `durFrags` gives
+acknowledgements as `isAcked`, so the rejection's `isMessage` must carry `ackFrag` itself. F2/F3 as planned (the leader's
+per-peer `Next` companion of `PrvalsOk`; `msgF3` a conjunct `True` but for `.app`/`.snap`).

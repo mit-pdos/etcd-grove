@@ -16,6 +16,7 @@ receive (T2: the leader-side message fact and the volatile clause, plan 2.4's F1
 module
 
 public import Proof.go_etcd_io.raft.v3.Protocol.EnterCut
+public import Proof.go_etcd_io.raft.v3.Protocol.EnterCutLaws
 
 @[expose] public section
 
@@ -756,6 +757,286 @@ theorem durPers_cutLag (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState)
     iexact HcX
 
 end cutLagI
+
+section cutLagLaws
+variable [GooseExts]
+variable {GF : BundledGFunctors} [AllG GF] [ReceiptGS GF] [InvGS GF]
+
+/-- (2026-11-30, #66 tier 2, T2) **An acknowledgement of node `v` minted** (entered): its fragment in
+`v`'s acknowledgement map, `(t, i)` included even at `i = 0` (where `isAcked` is trivial). What a
+rejection carries (F1: a rejecting `MsgAppResp` at term `t` is sent once its batch, which mints the
+trivial acknowledgement `(t, 0)`, is entered) and what a leader that sends a truncating message of
+its term to `v` knows (F3). -/
+def ackFrag (γ : RaftNames) (v t i : w64) : IProp GF :=
+  iprop(∃ γa, ⌜γ.reAcks !! v = some γa⌝ ∗ (t, i) ↪[γa]□ ())
+
+instance ackFrag_persistent (γ : RaftNames) (v t i : w64) :
+    Persistent (ackFrag (GF := GF) γ v t i) := by
+  unfold ackFrag; infer_instance
+
+/-- An entered acknowledgement's fragment is in the entered maps. -/
+theorem durShares_ackFrag (γ : RaftNames) (id t i : w64) (q : Qp) (E : DurMaps) :
+    ⊢ durShares (GF := GF) γ id q E -∗ ackFrag γ id t i -∗
+      durShares γ id q E ∗ ⌜(E.acks !! (t, i)).isSome⌝ := by
+  iintro Hsh #Ha
+  iunfold ackFrag at Ha
+  icases Ha with ⟨%γa', %Hγa, #Hf⟩
+  iunfold durShares at Hsh
+  icases Hsh with ⟨%γv, %γa, %γc, %γl, %γe, %Hγ, Hv, Hau, Hcm, Hl, He⟩
+  have h := Hγ.2.1
+  rw [Hγa] at h
+  cases h
+  ihave %HE := ghost_map_lookup $$ Hau Hf
+  isplitl [Hv Hau Hcm Hl He]
+  · unfold durShares; iexists γv, γa', γc, γl, γe; iframe Hv Hau Hcm Hl He; ipureintro; exact Hγ
+  ipureintro; rw [HE]; rfl
+
+/-- (2026-11-30, #66 tier 2, T2) **The divergence witness as the receive gives it** (`cutWit` before
+F1's consequence is drawn): a leader's full log `X` of a term `L'` not below `S0`'s holding the
+batch's first new entry (with a snapshot, its commit certificate there), and either `L'` is `S0`'s
+term or not above the entry's term (the message was all of its term), or node `id` has an
+acknowledgement of `L'` entered (the message followed one the node sent at `L'`: F3). At the cut,
+the entered acknowledgement is at most `S0`'s term (`durPers`), so `L'` is `S0`'s term
+(`cutWitM_cutWit`). -/
+def cutWitM (γ : RaftNames) (id : w64) (S0 : RaftState) (snap : Option SnapshotM)
+    (es : List EntryM) : IProp GF :=
+  iprop(∃ (L' : w64) (X : List EntryM), leadFull γ L' X ∗
+    ⌜uint.Z S0.term ≤ uint.Z L' ∧ ∀ f, firstNew snap es = some f →
+      plogTermAt base0 X f.index' = some f.term'⌝ ∗
+    (⌜∀ f, firstNew snap es = some f → L' = S0.term ∨ uint.Z L' ≤ uint.Z f.term'⌝ ∨
+      ∃ i, ackFrag γ id L' i) ∗
+    (match snap with
+     | some sn => commitIn γ X sn.Metadata'.Index' L'
+     | none => iprop(True)))
+
+instance cutWitM_persistent (γ : RaftNames) (id : w64) (S0 : RaftState)
+    (snap : Option SnapshotM) (es : List EntryM) :
+    Persistent (cutWitM (GF := GF) γ id S0 snap es) := by
+  unfold cutWitM; cases snap <;> infer_instance
+
+/-- (2026-11-30, #66 tier 2, T2) **F1 at the cut**: the receive's witness is `cutWit`, against the
+entered maps `E0` of `S0` (an entered acknowledgement of `L'` puts `L'` at most `S0`'s term, so at
+it). -/
+theorem cutWitM_cutWit (γ : RaftNames) (id : w64) (q : Qp) (S0 : RaftState) (E0 : DurMaps)
+    (snap : Option SnapshotM) (es : List EntryM) :
+    ⊢ durShares (GF := GF) γ id q E0 -∗ durPers γ id S0 E0 -∗ cutWitM γ id S0 snap es -∗
+      durShares γ id q E0 ∗ cutWit γ S0 snap es := by
+  iintro Hsh #Hd #Hw
+  iunfold cutWitM at Hw
+  icases Hw with ⟨%L', %X, #HX, %Hp, Hor, #Hc⟩
+  obtain ⟨HL0, HXf⟩ := Hp
+  ihave ⟨%Hdis, Hsh⟩ : ⌜∀ f, firstNew snap es = some f → L' = S0.term ∨ uint.Z L' ≤ uint.Z f.term'⌝ ∗
+      durShares γ id q E0 $$ [Hor Hsh]
+  · icases Hor with (%H | ⟨%i, #Ha⟩)
+    · iframe Hsh; ipureintro; exact H
+    · icases durShares_ackFrag γ id L' i q E0 $$ Hsh Ha with ⟨Hsh, %Hin⟩
+      iframe Hsh
+      iunfold durPers at Hd
+      icases Hd with ⟨%kd, %fp, %Hpd, -⟩
+      ipureintro
+      intro f _
+      left
+      have h1 := Hpd.2.1 (L', i) Hin
+      apply word.unsigned_inj
+      simp only at h1
+      omega
+  iframe Hsh
+  unfold cutWit
+  iexists L', X
+  iframe HX
+  isplitr
+  · ipureintro
+    exact ⟨HL0, fun f hf => ⟨HXf f hf, Hdis f hf⟩⟩
+  cases snap <;> iexact Hc
+
+/-- (2026-11-30, #66 tier 2, T2) **Moving the durable half to a lag cut of the queue's head** (the
+slot read, not changed; `raft_cut_core` for a batch that may change the term and the vote): the
+durable half at `S` (the state before the batch, `S0`, or an earlier cut state of it, whose
+`S0`-invariants the caller keeps) moves to `S0.cutLag snap es k` (the cut, raised to its log's last
+term when that is above `S0`'s, as raft restarts it), given the batch's divergence witness as
+the receive gives it (`cutWitM`); the batch stays queued, and the caller gets (or keeps) `S0`'s invariants over the
+batch's entered maps. -/
+theorem raft_cut_coreLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState) (g n : Nat)
+    (S' : RaftState) (W E0 : DurMaps) (T1 V1 c : w64) (snap : Option SnapshotM) (es : List EntryM)
+    (k : Nat) (R : IProp GF)
+    (HsE : (↑(slotN γ id) : CoPset) ⊆ E) (HlE : (↑(raftLogN γ) : CoPset) ⊆ E \ ↑(slotN γ id))
+    (Hag : ∀ (γs : SlotNames) (g0 : Nat), γ.reSlot !! id = some γs →
+      ⊢ R -∗ ghostVar γs.2.2 (1 : Qp).half g0 ={E \ ↑(slotN γ id)}=∗
+        R ∗ ghostVar γs.2.2 (1 : Qp).half g0 ∗ ⌜g = g0⌝) :
+    S' = S0.next T1 V1 c snap es → CutOk S0 snap es k →
+    ⊢ R -∗ ownDurGhost (GF := GF) γ id S -∗ pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗
+      (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗ cutWitM γ id S0 snap es ={E}=∗
+      R ∗ ownDurGhost γ id (S0.cutLag snap es k) ∗ pendBatchAtE γ id g n S' W E0 ∗
+        durPers γ id S0 E0 := by
+  intro HS' Hcut
+  subst HS'
+  iintro HR Hdur Hpend #Hhd Hbase #Hwit
+  unfold ownDurGhost
+  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv⟩
+  iunfold pendBatchAtE at Hpend
+  icases Hpend with ⟨%γs, %Hγs, Hpf, #Hbo⟩
+  ihave #Hsi := Hsinv
+  iunfold slotInv at Hsi
+  iinv Hsi with H Hclose
+  iunfold slotBody at H
+  icases H with ⟨%γs', %Es, %g0, %hd, %Q, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, #>Hav, >Hv0, >Hg0, >Hq,
+    >%Hok⟩
+  rw [Hγs] at Hγs'; cases Hγs'
+  imod Hag γs g0 Hγs $$ HR Hg0 with ⟨HR, Hg0, %Hgg⟩
+  subst Hgg
+  icombine Hq Hpf gives %HMq
+  have HMq' : Mq !! (g, n) = some (SlotEnt.queued ((S0.next T1 V1 c snap es, W, E0) : RaftBatch)) :=
+    HMq
+  icases slotHeadW_lookup γ id γs g n Mq Hγs $$ Hq Hhd with ⟨Hq, %Hh⟩
+  obtain ⟨Hok1, Hch⟩ := Hok
+  obtain ⟨Hnh, Q', HQ⟩ := Hok1.queued_head HMq' Hh
+  subst HQ
+  have Hch' : E0 = Es ∧ DurLe Es W ∧ QChain W Q' := Hch
+  obtain ⟨HE0, HLe, -⟩ := Hch'
+  subst HE0
+  icases durShares_agree γ id _ _ E0 E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
+  subst HE1
+  ihave #Hd0 : durPers γ id S0 E0 $$ [Hbase]
+  · icases Hbase with (%HSS | #Hb)
+    · subst HSS; iexact Hdp
+    · iexact Hb
+  ihave #Hbo2 := Hbo
+  iunfold batchOk at Hbo2
+  icases Hbo2 with ⟨%π, -, -, #Hdp'⟩
+  icases cutWitM_cutWit γ id (1 : Qp).half S0 E0 snap es $$ Hsh0 Hd0 Hwit with ⟨Hsh0, #Hwit'⟩
+  imod durPers_cutLag (E \ ↑(slotN γ id)) γ id S0 E0 W (1 : Qp).half T1 V1 c snap es k HlE Hcut
+    $$ Hsh0 Hd0 Hdp' Hfr0 Hwit' with ⟨Hsh0, #Hdc⟩
+  imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
+  · inext
+    unfold slotBody
+    iexists γs, E0, g, hd, (((S0.next T1 V1 c snap es, W, E0) : RaftBatch) :: Q'), Mq
+    iframe Hsh0 Hfr0 Hai0 Hav Hv0 Hg0 Hq
+    ipureintro
+    exact ⟨Hγs, Hok1, Hch⟩
+  imodintro
+  iframe HR Hd0
+  isplitl [Hsh1]
+  · iexists E0; iframe Hsh1 Hdc Hsinv
+  unfold pendBatchAtE
+  iexists γs; iframe Hpf
+  iframe Hbo
+  ipureintro; exact Hγs
+
+variable [CrashGS GF] in
+/-- (2026-11-30, #66 tier 2, T2) **Moving the durable half to a lag cut of the queue's head, live**
+(`raft_cutQ` over `raft_cut_coreLag`): the batch stays queued. -/
+theorem raft_cutQLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState) (x : CrashNames)
+    (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (T1 V1 c : w64)
+    (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    ↑(raftN γ) ⊆ E →
+    S' = S0.next T1 V1 c snap es → CutOk S0 snap es k →
+    ⊢ notCrashed -∗ ownDurGhost (GF := GF) γ id S -∗ genView γ id x q g -∗
+      pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗
+      cutWitM γ id S0 snap es ={E}=∗
+      notCrashed ∗ ownDurGhost γ id (S0.cutLag snap es k) ∗ genView γ id x q g ∗
+        pendBatchAtE γ id g n S' W E0 ∗ durPers γ id S0 E0 := by
+  intro HE HS' Hcut
+  have HsE : (↑(slotN γ id) : CoPset) ⊆ E := fun p hp => HE p (slotN_raftN γ id p hp)
+  have HC : (↑(crashNs γ id) : CoPset) ⊆ E := fun p hp => HE p (crashNs_raftN γ id p hp)
+  have HlE : (↑(raftLogN γ) : CoPset) ⊆ E \ ↑(slotN γ id) := by
+    intro p hp
+    rw [Iris.Std.LawfulSet.mem_diff]
+    refine ⟨raftLogN_of HE p hp, fun h => ?_⟩
+    have h1 := nclose_subseteq (raftN γ .@ "slot") id p h
+    exact ndot_ne_disjoint (raftN γ) (show "log" ≠ "slot" by decide) p ⟨hp, h1⟩
+  iintro Hnc Hdur Hlive Hpend #Hhd Hb #Hwit
+  imod raft_cut_coreLag E γ id S S0 g n S' W E0 T1 V1 c snap es k
+      iprop(notCrashed ∗ genView γ id x q g) HsE HlE
+      (fun γs g0 Hγs => by
+        iintro ⟨Hnc, Hlive⟩ Hg0
+        imod genView_slot_agree (E \ ↑(slotN γ id)) γ id x q g g0 γs Hγs
+          (crashNs_diff_slot E γ id HC) $$ Hnc Hlive Hg0 with ⟨Hnc, Hlive, Hg0, %Hgg⟩
+        imodintro
+        iframe Hnc Hlive Hg0
+        ipureintro; exact Hgg) HS' Hcut
+    $$ [Hnc Hlive] Hdur Hpend Hhd Hb Hwit with ⟨⟨Hnc, Hlive⟩, Hdur, Hpend, #Hd0⟩
+  · iframe Hnc Hlive
+  imodintro
+  iframe Hnc Hdur Hlive Hpend Hd0
+
+variable [CrashGS GF] in
+/-- (2026-11-30, #66 tier 2, T2) **Moving the durable half to a lag cut of the queue's head at a
+crash** (`raft_crash_cutQ` over `raft_cut_coreLag`): after the generation's crash, the arm's token
+moves the durable half to the lag cut the storage kept; the batch stays queued, dead with its
+generation (`raft_crash` then gives the slot back). -/
+theorem raft_crash_cutQLag (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftState)
+    (x : CrashNames) (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (T1 V1 c : w64)
+    (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    ↑(raftN γ) ⊆ E →
+    S' = S0.next T1 V1 c snap es → CutOk S0 snap es k →
+    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
+      pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) -∗
+      cutWitM γ id S0 snap es ={E}=∗
+      raftCrashTok γ id x ∗ ownDurGhost γ id (S0.cutLag snap es k) ∗ genView γ id x q g := by
+  intro HE HS' Hcut
+  have HC : (↑(crashN γ id x) : CoPset) ⊆ E :=
+    fun p hp => HE p (crashNs_raftN γ id p (crashN_sub γ id x p hp))
+  have Hdisj : ∀ {s : String}, s ≠ "crash" → ∀ p, p ∈ (↑(raftN γ .@ s) : CoPset) →
+      p ∉ (↑(crashN γ id x) : CoPset) := by
+    intro s hs p hp h
+    have h1 := nclose_subseteq (raftN γ .@ "crash") id p (crashN_sub γ id x p h)
+    exact ndot_ne_disjoint (raftN γ) hs p ⟨hp, h1⟩
+  have HsE : (↑(slotN γ id) : CoPset) ⊆ E \ ↑(crashN γ id x) := by
+    intro p hp
+    rw [Iris.Std.LawfulSet.mem_diff]
+    exact ⟨HE p (slotN_raftN γ id p hp),
+      Hdisj (show "slot" ≠ "crash" by decide) p (nclose_subseteq (raftN γ .@ "slot") id p hp)⟩
+  have HlE : (↑(raftLogN γ) : CoPset) ⊆ (E \ ↑(crashN γ id x)) \ ↑(slotN γ id) := by
+    intro p hp
+    rw [Iris.Std.LawfulSet.mem_diff, Iris.Std.LawfulSet.mem_diff]
+    refine ⟨⟨raftLogN_of HE p hp, Hdisj (show "log" ≠ "crash" by decide) p hp⟩, fun h => ?_⟩
+    have h1 := nclose_subseteq (raftN γ .@ "slot") id p h
+    exact ndot_ne_disjoint (raftN γ) (show "log" ≠ "slot" by decide) p ⟨hp, h1⟩
+  iintro #Hc Htok Hdur Hgv Hpend #Hhd Hb #Hwit
+  unfold raftCrashTok
+  icases Htok with ⟨Htok, #Hinv, #Hslot, #Hcinv, #Hrci, %Hnz⟩
+  ihave #Hinv0 := Hinv
+  iunfold nodeCrashInv at Hinv0
+  imod inv_acc (E := E) HC $$ Hinv0 with ⟨Hi, Hclose⟩
+  icases Hi with (>Hcl | ⟨-, >Htok'⟩)
+  rotate_left
+  · iexfalso
+    ihave %Hv := dghostVar_valid_2 x.tok () (DFrac.own 1) () (DFrac.own 1) $$ Htok Htok'
+    exact absurd Hv.1 (dfrac_own_one_op_invalid _)
+  iunfold crashLeft at Hcl
+  icases Hcl with ⟨%γs, %V, %g1, %Hs, Hxv, Hsv, Hxg, Hl1, Hlt, Hlw, Hll, Hlq⟩
+  unfold genView
+  icases Hgv with ⟨#Hgi, Hgv⟩
+  icases ghostVar_agree _ _ _ _ _ $$ Hgv Hxg with %Hg1
+  subst Hg1
+  imod raft_cut_coreLag (E \ ↑(crashN γ id x)) γ id S S0 g n S' W E0 T1 V1 c snap es k
+      (slotLive γ id 1 g) HsE HlE
+      (fun γs' g0 Hγs' => by
+        unfold slotLive
+        iintro ⟨%γs'', %Hs'', Hl⟩ Hg0
+        rw [Hγs'] at Hs''; cases Hs''
+        icases ghostVar_agree _ _ _ _ _ $$ Hl Hg0 with %Hgg
+        imodintro
+        iframe Hg0
+        isplitl [Hl]
+        · iexists γs'; iframe Hl; ipureintro; exact Hγs'
+        ipureintro; exact Hgg) HS' Hcut
+    $$ Hl1 Hdur Hpend Hhd Hb Hwit with ⟨Hl1, Hdur, -, -⟩
+  imod Hclose $$ [Hxv Hsv Hxg Hl1 Hlt Hlw Hll Hlq] with -
+  · inext; ileft
+    iunfold crashLeft
+    iexists γs, V, g
+    isplitr; · ipureintro; exact Hs
+    iframe Hxv Hsv Hxg Hl1 Hlt Hlw Hll Hlq
+  imodintro
+  iframe Hdur
+  isplitl [Htok]
+  · iframe Htok Hslot Hcinv Hrci
+    isplitr; · iexact Hinv
+    ipureintro; exact Hnz
+  iframe Hgi Hgv
+
+end cutLagLaws
 
 end EtcdGrove
 end Perennial

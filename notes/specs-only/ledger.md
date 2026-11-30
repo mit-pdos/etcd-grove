@@ -8,6 +8,33 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-30: #66 tier 2, T2 stage 1a -- no spec changed; two defects of the tier-2 plan's F1 and F4 (T2)
+
+- **Spec.** None changed. Internal: `Protocol/EnterCutLag.lean` (`ackFrag`, `cutWitM`, `cutWitM_cutWit`, `raft_cut_coreLag`,
+  `raft_cutQLag`, `raft_crash_cutQLag`). The node API's lag points (`CutOkLag`, `cutState` at a term- or vote-changing
+  `Ready`, `readyEnterAt_cutLag`/`readyEnterAt_crashCutLag`) are designed, not added: they need the witness F4 carries.
+  Plan: `/shared/tmp/i66/tier2-plan.md` sections 2.4 and 5 (risk 2).
+- **Defect.** (1) F4: the volatile half cannot name the base state `S0` of the batch it will cut. `ownRaftGhost` holds the
+  virtual maps `V`, not a state; the slot keeps the state of a queued batch but not of an entered one (`SlotEnt.entered` has
+  no payload, `slotBody` no durable state), so the plan's fallback (risk 2, "the slot's last queued batch") has nothing to read
+  when the queue is empty, which is the common case. A witness kept relative to "the last cut" therefore cannot be matched
+  with the client's `S0` (`st.durable`, the `RawNode`'s `rs.dur`) at the cut law. (2) F1: the trivial acknowledgement
+  `(T, 0)` a rejection would mint is invisible to the leader as planned: `isAcked γ v t 0` is `True` by its first disjunct,
+  and `durFrags`/`promFrag` give acknowledgements as `isAcked`, so the fragment is dropped; F3's disjunct must be the
+  fragment itself (`ackFrag`), which the rejection's `isMessage` carries from the batch's entered maps.
+- **Evidence.** `ownRaftGhost` (`GhostState.lean`), `slotBody`, `SlotEnt`; `isAcked` (`Ghost.lean`), `durFrags`, `promFrag`;
+  `cutWitM_cutWit` (proved): with `ackFrag γ id L' i` and the entered maps' authority, `(L', i) ∈ E0.acks`, so
+  `L' ≤ S0.term` by `durPers`, and `L' = S0.term`.
+- **Proposed change.** (1) A per-generation ghost variable `CrashNames.d : GName` holding the last cut's state, half in
+  `ownRaftGhost` (with the volatile clause `cutWitV γ id D0 s.base s.log` and `D0.term ≤ s.term`), half in `ownRawNode`/
+  `ownRawNodeAt` at `rs.dur`, agreed at the cut through `nodeCrashInv_agree` (`notCrashed`), both halves new at each boot
+  (no crash-invariant piece). The cut (`ownRaftGhost_cutQ`) gives `cutWitM γ id rs.dur snap es`, the `RawNode`'s `Ready` passes
+  it to the node API's `readyEnterAtI` (internal), whose lag laws use `raft_cutQLag`/`raft_crash_cutQLag`. (2) F3 as
+  `msgF3 γ m` (`True` but for `.app`/`.snap`: all entries (the snapshot) of `m.term`, or `∃ i, ackFrag γ m.dst m.term i`),
+  F1 as `ackFrag γ m.src m.term 0` in `isMessage .appResp`'s reject branch, the trivial acknowledgement a pending promise of
+  the rejection's batch (its event `Aev.ack T 0`: `EvSorted` to check, plan risk 4).
+- **Decision.** Pending (the #66 tier-2 lead). Untrusted; no axiom or `sorry`.
+
 ## 2026-11-30: the term/vote crash points of every `Ready` (`CrashOkTV`, `ReadyCrashPt`); `RaftNames.reVotes_zero` (#66 tier 2, T1)
 
 - **Spec.** The node API's vocabulary `NodeDriverState.CrashOkTV` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`) and the
