@@ -1,9 +1,16 @@
+//go:build !goose
+
 package collector
 
 import (
 	"encoding/json"
 	"fmt"
 )
+
+// A Verifier checks the stream one line at a time: ok, or the reason it stops the run.
+type Verifier interface {
+	Line(line []byte) (ok bool, msg string)
+}
 
 // Steps is the Verifier of the properties of a single node that Antithesis's driver asserts on
 // the stream whether or not the TLA+ check runs (antithesis-fm/driver/src/steps.rs, ported): a
@@ -112,18 +119,6 @@ func (s *Steps) Line(line []byte) (bool, string) {
 				return fail("applies %d beyond commit %d", ev.Index, *ev.Commit)
 			}
 			n.applied = ev.Index
-		}
-	}
-	return true, ""
-}
-
-// All is the Verifier that runs each of vs in turn, stopping at the first that rejects.
-type All []Verifier
-
-func (vs All) Line(line []byte) (bool, string) {
-	for _, v := range vs {
-		if ok, msg := v.Line(line); !ok {
-			return false, msg
 		}
 	}
 	return true, ""

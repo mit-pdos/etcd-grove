@@ -33,7 +33,11 @@ GOOSE = dict(
               "./examples/hraftnet/disk", "./examples/hraftnet/rserver",
               # #68 H1 (notes/hraft-antithesis-plan.md): the Go transcription of Antithesis's
               # HashicorpRaft.tla + RaftBinding.tla (not its `!goose` verdict.go, ndjson, cmd)
-              "./examples/antithesis/check"],
+              "./examples/antithesis/check",
+              # #68 H2: the traced deployment (its tracer, its collector; not their `!goose`
+              # files: the runner's crash server and stream dump)
+              "./examples/antithesis/tracer", "./examples/antithesis/collector",
+              "./examples/antithesis"],
     owned=[os.path.join("github_com", "hashicorp")],
     std_models=["net/rpc", "net/http"],
 )
@@ -53,13 +57,19 @@ PKGS = [HRAFT, f'{HRAFT}.examples.snapstore', f'{HRAFT}.examples.hraftnet.rpctra
         # hraft_robust: the restartable server machine
         f'{HRAFT}.examples.hraftnet.rserver',
         # #68 H1: the antithesis checker
-        f'{HRAFT}.examples.antithesis.check']
+        f'{HRAFT}.examples.antithesis.check',
+        # #68 H2: the traced deployment
+        f'{HRAFT}.examples.antithesis.tracer', f'{HRAFT}.examples.antithesis.collector',
+        f'{HRAFT}.examples.antithesis']
 # the machines' package tables (the deployment's boots: every machine runs `hraftnet`'s or
 # `rserver`'s initializer, then its entry point over the deployment value)
 PROGRAMS = {f'{HRAFT}.examples.hraftnet':
             f'Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/PkgTable.lean',
             f'{HRAFT}.examples.hraftnet.rserver':
-            f'Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/rserver/PkgTable.lean'}
+            f'Proof/{HRAFT.replace(".", "/")}/examples/hraftnet/rserver/PkgTable.lean',
+            # #68 H2: the traced deployment's machines run `antithesis`'s initializer
+            f'{HRAFT}.examples.antithesis':
+            f'Proof/{HRAFT.replace(".", "/")}/examples/antithesis/PkgTable.lean'}
 HYP_INITS = []
 # the main tree's packages net/http's closure needs, added to `NET_MAIN` (as craq's)
 MAIN = ['bufio', 'path', 'internal.bytealg', 'net.url', 'crypto.tls',
@@ -246,7 +256,10 @@ KITGEN = dict(
         ],
     ),
     codecs=[('rpc', 'examples/dsverify/hraft/examples/hraftnet/rpc.toml',
-             'examples/dsverify/hraft/examples/hraftnet', 'hraftnet')],
+             'examples/dsverify/hraft/examples/hraftnet', 'hraftnet'),
+            # #68 H2: the traced deployment's (the kit's receivers and the collector's)
+            ('rpc', 'examples/dsverify/hraft/examples/antithesis/rpc.toml',
+             'examples/dsverify/hraft/examples/antithesis', 'antithesis')],
     boot=dict(
         # the table: `hraftnet`'s own package table (etc/gen-init.py's PROGRAMS: every machine of the
         # no-crash deployment runs `hraftnet.initialize'`, then its entry point); no per-machine
