@@ -1288,6 +1288,70 @@ it imports `TracerInv`). No axiom, `sorry`, premise of a top-level statement, sp
    `NewRaft`). And `bootLaw`'s report needs its own registration path (`sim_boot`, the node not ready; `pendDep` and
    `tok_stable.law` exclude `boot`: "Helper tv" item 7).
 
+### Helper fs (2026-11-30): `applyLaw` and `bootLaw`, stopped over the bound (what each needs)
+
+Branch `hraft-antithesis-h2b-fs/2026-11-30`: only `server.lean`'s `isSnapStore ∗ snapNone` fix (tp's `b1ac775047`).
+Stopped before changing `srvLaws`: `applyLaw` cannot be finished client-side (three of its premises are outside the
+client), and `bootLaw` alone is est. 1-1.6k lines across raft's `InmemStore`, `Proto/`, `Sim/` and the tracer. The pieces,
+each checked against the code:
+
+**`applyLaw`** (`accOk_fsmApply`: `v.applied < idx`, `idx ≤ c`, `ent v.cur.log idx = some e`, no command between in the
+view's log, a `CommitWhy`):
+1. *The FSM position ghost is unsound without a raft change.* The plan was `fsmOwn k := service.fsmOwn alb k ∗ appH i k`
+   (a ghost half whose other half is in `antRV`, `⌜v.applied = k⌝`). But `isFSM`'s `Restore` row must take `fsmOwn k0` to
+   `fsmOwn k0'` (`k0 ≤ k0' ≤ s`) with no report (Go: `Restore` is not reported), and nothing in the row is refutable in
+   this deployment: its `snapP s b` is the kit's (`rcOf`'s `T.snapP`, satisfiable), `snapP` is used both co- and
+   contravariantly (`Restore`'s premise, `fsmSnapOk`'s `Persist` premise), so no client choice of `snapP` excludes it; and
+   `Restore` is unreachable only because raft never restores without a snapshot (`snapNone`), which the row does not see.
+   **Needed (raft, hook class):** `isFSM`'s `Restore` row under `⌜hk.noSnap = false⌝`; raft's two call sites
+   (`fsmRestoreAndMeasure` from `tryRestoreSingleSnapshot`: a listed snapshot gives `lat ≠ none`, so `snapNone` gives
+   `noSnap = false`; from `runFSM`'s restore branch: `fsmRestoreP` carries `⌜noSnap = false⌝`, its producers
+   `installSnapshot`/`Raft.Restore` having closed a sink into the snapshot store). Kits: `noSnap = false`, the row as
+   before. Est. 0.15-0.3k raft-side.
+2. *`idx ≤ c` has no source.* `c` is `CommitIndex()` read after raft dispatched the apply; `cidxProv` gives `c = 0 ∨ durLb ∗
+   cidxWhy`, and `cidxV` is a ghost variable, not monotone; `isFSM`'s `Apply` premises (`CIdx`, `durLb`) bound nothing
+   about the local commit index. **Needed (raft):** a monotone commit-index lower bound (`cidxV` as a mono-nat, or a
+   `cidxLb rc k` lent with `Apply`'s premises) and `CommitIndex()`'s post `k ≤ c` given it. Est. 0.2-0.4k raft-side
+   (`runFSM`'s batches carry it from `processLogs`).
+3. *The `CommitWhy` tokens are other designs':* `.seen` needs `Tok.cidx i c` (minted by an earlier apply or by
+   `replyAppendOk`, the flight design: "Helper sr" 3.), `.leader` needs `Tok.leader i T` and the quorum's ack-fact tokens
+   (`LeadAcc`, `aeLaw`'s return: "Helper sr" 1.-2.), `.follower` needs the request still in flight (`v.flight`, the flight
+   design). Client-side once those exist: pick the case from `cidxWhy`'s.
+4. Client-side and in reach: `ent v.cur.log idx = some e` and no command between, from `CIdx γ k e`, `durLb γ i k`,
+   `noCmdBetween γ k0 k` against the view's log through the invariant's σ link (`antLk`: `ac.lk σ (durs V)`) with `v.ann =
+   none` (`antRV`).
+
+**`bootLaw`** (`sim_boot`: node not ready, view's log nonempty, no flight, `tnIn = false`; event `boot(term, vterm, vcand,
+first = 1, |log|, lastTerm)`):
+5. *`first = 1` has no source.* `Tracer.Boot` reports `FirstIndex()` of the raw `InmemStore`, whose spec
+   (`InmemStore.FirstIndex.spec`, and `isLogStore`'s row) returns an arbitrary `r`; the checker's `recoveredTail` needs
+   `BootFirst(ev) = b + 1 = 1` (`lastIndex = 1 > snapIndex = 0`, no junk). Go returns `lowIndex = 1` after
+   `BootstrapCluster` into a fresh store. **Needed (raft package, `InmemStore`):** `lowIndex` in the store's invariant tied
+   to its own (e.g. `inmemLogs γs A` with a ghost of `lowIndex`, `0` for a never-written store, set by the first
+   `StoreLogs`), `FirstIndex` returning it; `Tracer.Boot`'s spec then takes that store's `FirstIndex` (not
+   `isLogStore`'s). Est. 0.1-0.25k.
+6. *Pinning the stores:* no ghost needed. The boot is the server's one call, before `NewRaft`, at `BootstrapCluster`'s
+   post (`LogAbs.empty.store 1 [genesis]`, `sstBoot`): `bootLaw tc ownL ownS P` with a pure `P A B` (the bootstrapped
+   contents), `Tracer.Boot`'s spec taking `⌜P A B⌝` (spec change, proof-internal). `srvLaws` need not fix
+   `rc.ownL`/`ownS` for this.
+7. *A boot ticket:* the law is `∀ r`, so a second boot report (`r ≠ 0`) must be refuted: an exclusive per-server token
+   `bootTk i` the server passes to `Boot` (a new `SrvT`/`LawCh` field in the draw piece, tp's), deposited in `antRV` at the
+   boot (`R r := … ∗ (⌜r = 0 ∧ v = v0 i⌝ ∨ bootTk i)`).
+8. *The registration path (collector side):* `pendDep` and `tok_stable.law` exclude `boot`. With a `bootDep` alternative in
+   `nodeInv`'s slot (`r = 1`, the event the view's boot, no tickets, `nt = [Tok.ready i]`) and an `antPure` conjunct
+   "`nameOf i ∈ S.ready` only if node `i` has a taken report" (`nodes[k].2 ≠ 0`; maintained by a pure lemma that a step of
+   node `n` makes no other node ready: `BMonoW` gets the converse field `readyNew`, ~all step lemmas of `Sim/Mono.lean`), the
+   take of a boot is `sim_boot` (`n = 0` gives not ready); other deposits' tokens and copy count survive a first boot (only
+   `ready` grows: a first-boot `StepMono`, `tok_stable`/`cp_step` extended to it). `node_take`, `take_step`,
+   `node_register` (one more `ileft`), the claim, and an `ant_registerBoot`. Est. 0.5-0.9k.
+9. The tracer law `antV_boot` (from `antRV` at `r = 0`, `v = v0 i`: the bootstrapped view, `viewToks = []`) and
+   `server.lean`/`srvLaws` plumbing (`P`, `bootTk`): est. 0.2-0.35k.
+
+So `bootLaw` is client-side but for 5. (an `InmemStore` spec strengthening), ~1-1.6k in all; `applyLaw` needs 1. and 2.
+(raft) and 3. (the flight design, `LeadAcc`, `aeLaw`) before its client part (4., the ghost, `Apply` re-proved, ~0.3-0.5k).
+Shared shapes this would change (the lead's/tp's): `SrvT`/`LawCh` (a boot ticket; the FSM ghost's name), `chInit`/`srvPiece`,
+`srvLaws`/`antRcLaws` (`bootLaw … P`, `applyLaw` over `fsmOwn ∗ appH`), `Tracer.Boot`'s and `tracedFSM.Apply`'s specs.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 Raft side (proof-internal, the approved hook class; no statement text change):
@@ -1330,7 +1394,10 @@ hypothesis, the rest over `RvSendH`/`RvRetH`/`PvSendH`/`TnSendH` (own requests `
 election's vote fact and the leader's `Tok.leader` recorded, pre-vote on iff the checker's); left: `aeLaw` (its return
 needs the kit transport to carry `aeFail`: finding; its send the commit record `Tok.recd`), `rxLaws` (the flight
 design), `applyLaw`/`bootLaw` (`srvLaws` must fix `rc.fsmOwn`/`ownL`/`ownS` to `rcOf`'s, with client ghosts):
-"Helper sr".
+"Helper sr". Helper fs: `applyLaw` needs raft's `Restore` row under `noSnap = false` and a monotone commit-index bound
+(`idx ≤ c`) besides the flight/`LeadAcc`/`aeLaw` tokens; `bootLaw` needs `InmemStore.FirstIndex` exact at the bootstrap
+(`first = 1`), a boot ticket, a `bootDep` registration path (`readyNew` for `Sim/Mono`'s steps): "Helper fs" (stopped over
+the bound, nothing built but `server.lean`'s fix).
 
 Then: ~~the server program (`Server`/`server`)~~ done (helper sv, below: over hypotheses `srvLaws`, the arm `srvArm`, the draw claim), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`, the draw invariant `antDraw` and the machines' claims, `srvArm` and `srvLaws` discharged), `Proof/.../antithesis/TopLevelRobustness.lean`.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); ~~open: who draws, the admin's context over a fixed configuration, the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4)~~ done (helper sv, below).
