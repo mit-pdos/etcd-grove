@@ -179,6 +179,54 @@ theorem outRevsBelow_kStep (eD eU : GoInterface) (x : Input) (ks : KSt DObj) (hr
     | omega
     | (have := hits _ _ ‹_›; omega)
 
+/-- **The model's answer names only revisions up to its next state's** (K10-25): a write that takes
+effect answers at the new revision, every other answer at or below the old one; so on a step that
+leaves the state unchanged (a read, a declined write) the bound is the state's revision plus one. -/
+theorem outRevsBelow_kStep_next (eD eU : GoInterface) (x : Input) (ks : KSt DObj) (hrv : ks.rv + 1 < 2 ^ 64)
+    (hits : ∀ k it, ks.items k = some it → it.rv ≤ ks.rv) :
+    OutRevsBelow ((kStep eD eU x ks).1.rv + 1) x (kStep eD eU x ks).2 := by
+  have hR : ∀ {E : Type} (s : KSt DObj) (r : KResp DObj E), s.rv ≤ ks.rv + 1 →
+      RespBelow (s.rv + 1) x r → OutRevsBelow (s.rv + 1) x (outOf r) :=
+    fun s r hs h => outRevsBelow_outOf x _ r (by omega) (by omega) h
+  have cur_le : ∀ {k ign z o r}, ks.current k ign z = some (o, r) → r ≤ ks.rv := by
+    intro k ign z o r h
+    unfold KSt.current at h
+    split at h
+    · cases h; exact hits _ _ ‹_›
+    · split at h
+      · cases h; omega
+      · cases h
+  unfold kStep
+  by_cases h0 : x.Kind' = W64 0
+  · simp only [h0, ↓reduceIte]; apply hR <;> unfold KSt.create
+    all_goals (repeat' split)
+    all_goals (simp only [RespBelow]; try omega)
+  by_cases h1 : x.Kind' = W64 1
+  · simp only [h0, ↓reduceIte]; simp only [h1, ↓reduceIte]; apply hR <;> unfold KSt.delete
+    all_goals (repeat' split)
+    all_goals simp only [RespBelow]
+    all_goals first
+    | omega
+    | exact msgBelow_preD x _ _ _ ‹_› (by have := hits _ _ ‹_›; omega)
+        (by have := hits _ _ ‹_›; omega)
+  by_cases h2 : x.Kind' = W64 2
+  · simp only [h0, h1, ↓reduceIte]; simp only [h2, ↓reduceIte]; apply hR <;> unfold KSt.update
+    all_goals (repeat' split)
+    all_goals simp only [RespBelow]
+    all_goals first
+    | omega
+    | (have := hits _ _ ‹ks.items _ = some _›; omega)
+    | exact msgBelow_preD x _ _ _ ‹_› (by have := cur_le ‹_›; omega)
+        (by have := cur_le ‹_›; omega)
+  simp only [h0, h1, h2, ↓reduceIte]; apply hR
+  · omega
+  unfold KSt.get
+  repeat' split
+  all_goals simp only [RespBelow]
+  all_goals first
+    | omega
+    | (have := hits _ _ ‹_›; omega)
+
 end pure
 
 section abs
@@ -207,6 +255,19 @@ theorem outRevsBelow_kStep_abs (c : StoreCfg GF DObj) (σ : KVState) (eD eU : Go
     (B : Nat) (hwf : kvWf c σ) (hB : (c.abs σ).rv + 2 ≤ B) (h64 : B ≤ 2 ^ 64) :
     OutRevsBelow B x (kStep eD eU x (c.abs σ)).2 :=
   outRevsBelow_mono (outRevsBelow_kStep eD eU x (c.abs σ) (by omega) (abs_items_rv_le c σ hwf)) hB
+
+/-- **The answer to `x` at a firing's state names only revisions up to the state after it** (K10-25): for
+`σ'` the state the firing leaves (its abstraction the model's next state: `σ` itself for a read or a
+declined write, `kvOpStep op σ` for a write), every revision of the answer is at most `σ'.rev`. -/
+theorem outRevsBelow_kStep_post (c : StoreCfg GF DObj) (σ σ' : KVState) (eD eU : GoInterface) (x : Input)
+    (B : Nat) (hwf : kvWf c σ) (hrv : σ.rev + 1 < 2 ^ 64)
+    (habs : c.abs σ' = (kStep eD eU x (c.abs σ)).1) (hB : σ'.rev + 1 ≤ B) :
+    OutRevsBelow B x (kStep eD eU x (c.abs σ)).2 := by
+  have h := outRevsBelow_kStep_next eD eU x (c.abs σ) (by simpa [StoreCfg.abs, absK, linkv.absSt] using hrv)
+    (abs_items_rv_le c σ hwf)
+  rw [← habs] at h
+  refine outRevsBelow_mono h ?_
+  simpa [StoreCfg.abs, absK, linkv.absSt] using hB
 
 end abs
 
