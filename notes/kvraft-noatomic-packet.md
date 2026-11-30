@@ -973,3 +973,55 @@ files), plus the copies. Phases, each ending green:
 5. step 4 (elimination), gates, tcb, merge: 0.5 session, 1 full build.
 **Total: about 5-6 helper sessions and 6-7 full VM builds** (not counting stage 3, the `Ready`'s H1/H2 and `cutWitV_cut`
 application). Over the two-session budget: stopped here for the lead.
+
+### T2 parked (2026-11-30, by the coordinator: usage budget)
+
+**Branches.**
+- `raft-tier2-t2/2026-11-30` @ `232eecd4b9`: gates green.
+- `raft-tier2-t2-wip2/2026-11-30` @ `2ac6ae8d8d`: this design and estimate, and the green code `09ac56c05c` (full build green; gates not run).
+- `raft-tier2-t2-wip/2026-11-30` @ `263c5a2505`: superseded by wip2, kept until T2 resumes.
+
+**What is proved.**
+- Stage 1a: the lag cut laws (`raft_cut_coreLag`, `raft_cutQLag`, `raft_crash_cutQLag`) against `cutWitM`, with `cutWitM_cutWit` (F1 at the cut).
+- Stage 1b, the volatile witness:
+  - `cutWitV`/`durWit` and their step laws;
+  - `durWit` as `ownRaftGhost`'s last conjunct;
+  - its D0 bound to the RawNode's `rs.dur` through `CrashNames.d` (agreed and set at the cut, handed back at a stop);
+  - `witE`'s boot case;
+  - `bootInit`'s strengthened precondition (text unchanged).
+- Stage 2:
+  - F1: a rejection carries `ackFrag (T, 0)`.
+  - Step 1: the `ak` record, with the approved `raft.Step`/`stepLeader` spec edits plus `m.From' ≠ id`.
+  - Step 2a: `HldOk`, the `stepfn ≠ stepLeader` window, `raft.reset`/`stepFollower` premises.
+  - Step 2b (on wip2): F2 in `PrvalsOk`, the `switchToConfig`/`applyConfChange`/`loadState` premises. This is written against (B)'s `TermFromC` and `maybeSendSnapshot` premise, which (A) replaces.
+
+**What is left.** F3 and the elimination, then stage 3 (the node-API laws `readyEnterAt_cutLag`/`_crashCutLag`, H1/H2 at the `Ready`), then T3.
+
+The plan is (A) with route (b), as designed above. Its phases:
+
+| phase | work | sessions | full builds |
+|---|---|---|---|
+| 1 | withdraw (B); the storage law | 1 | 1 |
+| 2 | `raftLog` posts; `NGhost.cmp` with `#Hcmp` | 1 | 1 |
+| 3 | raising `cmp`; frames; F2 in `stepLeader` | 1.5–2 | 2 |
+| 4 | (b), F3 on `isRaftMsg` | 1–1.5 | 1–2 |
+| 5 | step 4, gates, tcb, merge | 0.5 | 1 |
+| | **total** | **5–6** | **6–7** |
+
+Stage 3 and T3 come on top of that.
+
+**Why (B) was withdrawn: the counterexample.**
+1. Node n is durably at term 3. It holds leader 3's entry g at index x and has acknowledged `(3, i)` with i ≥ x.
+2. Leader 6, elected without n, commits a term-2 entry f at x.
+3. Leader 6 sends f to n. Under (B) that is allowed: f is at or below the commit, and n has no ack at term 6.
+4. n writes f and crashes before writing the hard state.
+5. The restart term stays 3, since the log's last term is 2. `durPers`' `hist` for `(3, i)` then has no admissible log at x.
+
+Raft never sends f there without n's acknowledgement at term 6: after a failed snapshot to a compacted storage, it resends a snapshot. That is the knowledge (A)'s compaction mark adds.
+
+**Landing step 2b alone: not recommended.**
+- `09ac56c05c` carries (B)'s pieces: `TermFromC`, and `maybeSendSnapshot`'s `Next ≤ committed + 1` premise. Phase 1 reverts them, so landing them would push spec churn onto lean.
+- It has no gates run.
+- Its ghost machinery (the `ak` record, F2) has no user until F3 and stage 3 exist.
+- `232eecd4b9` is gated, but it too only adds machinery without a consumer.
+- Both stay on their branches until T2 resumes.
