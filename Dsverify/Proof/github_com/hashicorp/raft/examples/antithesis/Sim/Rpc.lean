@@ -587,6 +587,157 @@ theorem sim_sendTimeoutNow : sim_sendTimeoutNow.law := by
     exact (mem_factsAdd _ _ _).mpr (Or.inr rfl)
   exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl
 
+/-! ### The pending request -/
+
+/-- `S'` has `S`'s per-node fields but `pending`. -/
+structure NodeEqP (S S' : State) : Prop where
+  cfg : S'.cfg = S.cfg
+  ready : S'.ready = S.ready
+  currentTerm : S'.currentTerm = S.currentTerm
+  voteTerm : S'.voteTerm = S.voteTerm
+  voteFor : S'.voteFor = S.voteFor
+  log : S'.log = S.log
+  snap : S'.snap = S.snap
+  base : S'.base = S.base
+  junk : S'.junk = S.junk
+  role : S'.role = S.role
+  lastApplied : S'.lastApplied = S.lastApplied
+
+theorem simNode_pend {S S' : State} (h : NodeEqP S S') {k : Nat} {i : SID} {v : NodeV}
+    (hn : SimNode S k i v) {f : Option Fact} (hp : S'.pending[k]? = some f) :
+    SimNode S' k i { v with flight := f } := by
+  unfold SimNode at *
+  rw [h.cfg, h.ready, h.currentTerm, h.voteTerm, h.voteFor, h.log, h.snap, h.base, h.junk, h.role,
+    h.lastApplied, hp]
+  exact ⟨hn.1, hn.2.1, hn.2.2.1, hn.2.2.2.1, hn.2.2.2.2.1, hn.2.2.2.2.2.1, hn.2.2.2.2.2.2.1,
+    hn.2.2.2.2.2.2.2.1, hn.2.2.2.2.2.2.2.2.1, hn.2.2.2.2.2.2.2.2.2.1, hn.2.2.2.2.2.2.2.2.2.2.1, rfl⟩
+
+/-- `Sim` after a step that sets node `i`'s pending request to `f` (at its position `k`), its view's
+`flight` with it, and changes nothing else `Sim` reads. -/
+theorem sim_pend {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    {i : SID} (hi : i ∈ σ.srvs) {k : Nat} (hk : SimNode S k i (V i)) {f : Option Fact}
+    (hN : NodeEqP S X) (hpk : X.pending[k]? = some f)
+    (hpo : ∀ k', k' ≠ k → X.pending[k']? = S.pending[k']?) (hm : X.msgs = S.msgs)
+    (hl : X.leaders = S.leaders) (hv : X.votes = S.votes) (hll : X.ledLog = S.ledLog)
+    (hch : X.chain = S.chain) (hvi : X.viol = S.viol) (htn : X.tn = S.tn) :
+    violated X = [] ∧ Sim cfg X σ (upd V i { V i with flight := f }) := by
+  have hdur : ∀ x, (upd V i { V i with flight := f } x).dur = (V x).dur := by
+    intro x; by_cases hx : x = i
+    · subst hx; rw [upd_eq]
+    · rw [upd_neq _ _ _ _ hx]
+  have hann : ∀ x, (upd V i { V i with flight := f } x).ann = (V x).ann := by
+    intro x; by_cases hx : x = i
+    · subst hx; rw [upd_eq]
+    · rw [upd_neq _ _ _ _ hx]
+  have hnd := server_nodup hS
+  have h : Sim cfg X σ (upd V i { V i with flight := f }) := {
+    cfg := by rw [hN.cfg]; exact hS.cfg
+    nodes := fun x hx => by
+      by_cases hxi : x = i
+      · subst hxi
+        refine ⟨k, ?_⟩
+        rw [upd_eq]
+        exact simNode_pend hN hk hpk
+      · obtain ⟨k', hk'⟩ := hS.nodes x hx
+        refine ⟨k', ?_⟩
+        rw [upd_neq _ _ _ _ hxi]
+        have hkk : k' ≠ k := by
+          intro hkk; subst hkk
+          have := hk'.1.symm.trans hk.1
+          exact hxi (nameOf_inj (Option.some.inj this))
+        have := simNode_pend hN hk' (f := (V x).flight) (by rw [hpo k' hkk]; exact hk'.2.2.2.2.2.2.2.2.2.2.2)
+        exact this
+    log := fun x hx => by rw [hdur]; exact hS.log x hx
+    term := fun x hx => by rw [hdur]; exact hS.term x hx
+    facts := by rw [hm]; exact hS.facts
+    leaders := by rw [hl]; exact hS.leaders
+    votes := by rw [hv]; exact hS.votes
+    ledLog := by
+      rw [hll]
+      intro p hp
+      obtain ⟨ℓ, T, h1, h2, h3⟩ := hS.ledLog p hp
+      exact ⟨ℓ, T, h1, h2, by rw [hann]; exact h3⟩
+    chain := by rw [hch]; exact hS.chain
+    viol := by rw [hvi]; exact hS.viol
+    tn := by rw [htn, hm]; exact hS.tn }
+  exact ⟨violated_nil h, h⟩
+
+/-- `S` with node `k`'s pending request `m`. -/
+def withPend (S : State) (k : Nat) (f : Option Fact) : State :=
+  { S with pending := setPending S.pending k f }
+
+theorem setAt_get_self {α : Type} (l : List α) (k : Nat) (v : α) (hk : k < l.length) :
+    (setAt l (k : Int) v)[k]? = some v := by
+  unfold setAt
+  rw [if_neg (by omega)]
+  simp [hk]
+
+theorem setAt_get_ne {α : Type} (l : List α) (k k' : Nat) (v : α) (h : k' ≠ k) :
+    (setAt l (k : Int) v)[k']? = l[k']? := by
+  unfold setAt
+  simp only [Int.natCast_nonneg, Int.not_lt.mpr, ↓reduceIte, Int.toNat_natCast]
+  simp [List.getElem?_set, Ne.symm h]
+
+/-- **`sim_recvAppend.law` holds.** -/
+theorem sim_recvAppend : sim_recvAppend.law := by
+  intro cfg S σ V i src T prev pt ents lci hS hP hi
+  refine takes_of_step (fun S' => Sim cfg S' σ (upd V i { V i with flight := some (aeFact src i T prev pt ents lci) }))
+    hS hP ?_
+  intro S₁ hstar _
+  obtain ⟨hS1, -, -, -⟩ := gc_reach hS hP hstar
+  obtain ⟨k, hk0, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
+  have he : (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))).e_ =
+      .ok go!"rpc.recv" := Event.e_of _ rfl (by bits)
+  have hn : (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))).node_ =
+      .ok (nameOf i) := Event.node_of _ rfl (by bits)
+  have hkd : (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))).kind_ =
+      .ok go!"append" := Event.kind_of _ rfl (by bits)
+  have hsr : (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))).src_ =
+      .ok (nameOf src) := Event.src_of _ rfl (by bits)
+  have hrq : (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))).req_ =
+      .ok (aeReqOf T prev pt ents lci) := Event.req_of _ rfl (by bits)
+  have hrt : (aeReqOf T prev pt ents lci).term_ = .ok (T : Int) := Req.term_of _ rfl (by bits)
+  have hrp : (aeReqOf T prev pt ents lci).prevLogIndex_ = .ok (prev : Int) := Req.prevLogIndex_of _ rfl (by bits)
+  have hrpt : (aeReqOf T prev pt ents lci).prevLogTerm_ = .ok (pt : Int) := Req.prevLogTerm_of _ rfl (by bits)
+  have hre : (aeReqOf T prev pt ents lci).entries_ = .ok (logOf ents) := Req.entries_of _ rfl (by bits)
+  have hrc : (aeReqOf T prev pt ents lci).commit_ = .ok (lci : Int) := Req.commit_of _ rfl (by bits)
+  have hpos : S₁.pos (nameOf i) = k := pos_of_getElem? (server_nodup hS1) hk0
+  have hb : S₁.bind (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))) =
+      .ok (some S₁) := by
+    unfold State.bind
+    simp +decide only [he, bind, Except.bind, pure, Except.pure, ↓reduceIte]
+  have hrp' : S₁.replied S₁ (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))) =
+      .ok (withPend S₁ k (some (aeFact src i T prev pt ents lci))) := by
+    simp +decide only [State.replied, State.repliedDone, State.repliedPending, appendFact, he, hkd, hn,
+      hsr, hrq, hrt, hrp, hrpt, hre, hrc, hpos, HraftCheck.andM, HraftCheck.orM, bind, Except.bind, pure,
+      Except.pure, ↓reduceIte, Int.natCast_nonneg, decide_true]
+    rfl
+  have hrec : S₁.commitRecOf (nameOf i)
+      (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))) = .ok {} := by
+    simp +decide only [State.commitRecOf, he, HraftCheck.andM, HraftCheck.orM, bind,
+      Except.bind, pure, Except.pure, ↓reduceIte]
+  have htn : S₁.stepTn (nameOf i) go!"rpc.recv"
+      (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))) = .ok S₁.tn := by
+    simp +decide only [State.stepTn, hkd, HraftCheck.andM, bind, Except.bind, pure,
+      Except.pure, ↓reduceIte]
+  have hj : S₁.stepJunk (nameOf i) go!"rpc.recv" k
+      (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))) = .ok S₁.junk := by
+    simp +decide only [State.stepJunk, State.replaces, he, HraftCheck.andM, bind, Except.bind,
+      pure, Except.pure, ↓reduceIte]
+  have hno : ∃ notes, S₁.notes (nameOf i)
+      (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))) = .ok notes := by
+    simp +decide only [State.notes, State.electing, he, HraftCheck.andM, bind, Except.bind,
+      pure, Except.pure, ↓reduceIte]
+    exact ⟨_, rfl⟩
+  obtain ⟨notes, hno⟩ := hno
+  have ht := track_quiet (ns := withPend S₁ k (some (aeFact src i T prev pt ents lci))) hrec hk he
+    (by decide) (by decide) rfl rfl rfl hsnap hsnap hbase rfl
+  have hst := step_eq he (by decide) hb hn hrp' ht htn hk hj hno
+  refine ⟨_, _, hst, ?_⟩
+  have hlt : k < S₁.pending.length := (List.getElem?_eq_some_iff.mp hnode.2.2.2.2.2.2.2.2.2.2.2).1
+  exact sim_pend hS1 hi hnode ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    (setAt_get_self S₁.pending k _ hlt) (fun k' h => setAt_get_ne _ _ _ _ h) rfl rfl rfl rfl rfl rfl rfl
+
 end HraftSim
 end EtcdGrove
 end Perennial
