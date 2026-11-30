@@ -1751,3 +1751,94 @@ No commit changes a spec, statement, axiom or trusted text.
 2. Under option 1 or 2, resume `k8s_startG` from `/shared/tmp/k12/Start.lean.wip28` (its statement elaborates; the distribute step is
    written, only the transports are missing), then D7, the boots, `k8sBootNC_holds`, the Proof `TopLevelRobustness`.
 Branch head: K12b-28's commit.
+
+## K12b-29 (2026-11-30): global/local design (design only; experiments in `/shared/tmp/k12/ScratchK29.lean`, not committed)
+
+### Top finding: the store service's slot update reads the far side's heap (semantic, not a transport cost)
+`storeUpdLate` (`dist/StoreNodeShares.lean:69`) passes `srvAnsOk c0 v.g0` as `storeUpdD`'s `factsOf`/`srvOk`
+(`PendD.lean:428`). `srvAnsOk` (`StoreDo.lean:128`) holds `(k8setcd3S g0).ioOk (boxIn x) (boxOut y)`
+(`etcd3/MDefs.lean:411`) → `rawOk` (`etcd3/RawOk.lean:78`) → `respRep` (`correctness/Defs.lean:209`) → `deepRO`, and
+`wrawOk` → `evsRO`: points-to facts about the API server's Go output `y` on ITS heap. The registered `RSvc` is one term
+for the dialer (orchestrator) and the far side (API server), so no choice of `L₀` makes it provable at the far side:
+K12b-28's options 1 and 2 cannot work for the service as it stands. Checked: `(k8setcd3S (hG := heapAt G L₀) g0).ioOk i o
+= (… L …).ioOk i o` and `rawOk` across L are rejected at once by `rfl` (E3, E3c: a genuine dependence, not a timeout).
+(The K10 store proofs never met this: each was proved at one `hG`; only the composition at two machines needs one term.)
+**The dialer never uses the heap part**: `storeDoOk`'s facts are `soFacts`/`ansPost` (`StoreDo.lean:111,121`: pure
+`storeIoOk` + `cachedObjOk`, ghost), reached by `srvAnsOk_soFacts` (`StoreDo.lean:211`). No Spec file mentions
+`srvAnsOk`/`storeUpdLate`/`storeSvcLate` (`Spec/.../k8s/etcd3/Serve.lean` and `runWatchD.lean` mention only `kInvD`).
+So the fix is internal: no top-level statement, exported spec, remote-library or trusted text changes.
+
+### The pattern in the existing distributed proofs
+- (c) The remote library: `RWire`/`RSvc` are indexed by `GF` only (`Net/Proof/.../lib/remote/Defs.lean:92,128`);
+  `svcAddr` is over `[Gg : GooseGlobalGS]` (`:236`, `:419`). `ivAt`/`ovAt` may read memory (doc `:85-91`): they are the
+  PER-MACHINE values; a service's protocols read only its bytes and its `upd`. So the `upd` (and anything an invariant
+  or saved predicate allocated at the start holds) must be a closed term over the global GS.
+- (a) etcd-dist's writer service (`etcd/dist/client/WriterWire.lean`): `writerWireG` (`:133`, values `True`, bytes
+  only), `writerSvcG` under `Gg` (`:210`) whose `upd` (`wP`/`wQ`, `:197-207`) is over `Gg`; the machine's `writerSvc`
+  under `hG` (`:229`) with heap-reading values (`writerWire`, `:148`, `sl ↦*□`); `svcAddr_writerSvc` by `rfl` at ONE
+  `hG` (`:241`); `kmInvG` (`:188`) the invariant's body under `Gg`, `kmInv_eq_G` by `rfl` (`:233`); the start's share
+  `writersShare` (`:217`) and `startShares` (`etcd/dist/Start.lean:146`) are over `Gg` only. Never a cross-L defeq.
+- (b) putget (`etcd/dist/putget/Defs.lean`): `heapAt G L lctx := ⟨G, {L with goose_go_local_context := lctx}⟩`
+  (`:52`); an invariant is allocated under `G` with its body written out, then `∀ L, putGetInvK (hG := heapAt G L lctx)`
+  by `iunfold putGetInvK; iexact Hinv` (`:105-127`): the "∀ L at the allocation" form, cheap because the body's leaves
+  are `Gg`/`GF`-level.
+- (d) The compactor (K12b-2): `compWireG`/`compSvcG` (`k8s/dist/CompactorWire.lean:311,325`; `compQ` pure, `:322`),
+  the machine's `compSvc` (`:347`), `svcAddr_compSvc` by `rfl` (`:351`). The same as (a); it needed no config.
+
+### Why K12b-28's transports timed out, and what is cheap (experiments, `lc.sh -a`, kernel included)
+- E1 `histAuth (hG := heapAt G L₀) γ σ ⊢ histAuth (hG := heapAt G L) γ σ := .rfl`: passes (fast).
+- E2a a key-indexed copy `shistOwnK γh pfx σ` (body of `shistOwn` with `c.γh`, `c.pfx` replaced by arguments), across
+  `L₀`/`L` by `.rfl`: passes; whole file 10.7 s including imports.
+- E2b `shistOwn (storeCfgK … γS) σ = shistOwnK γS (go!"/registry" ++ go!"/objs") σ` at ONE `hG := heapAt G L`: `rfl`
+  passes.
+- E5 `storeSvcG upd` (an `RSvc` with values `True`, `storeSvc`'s bytes, `unkAns`, `encUnk`, `upd`) under no `HeapGS`:
+  `svcAddr (storeSvcG upd) a = svcAddr (storeSvc upd).toRSvc a := rfl` at one `hG`: passes.
+- So the timeouts came from comparing `storeCfgK`'s field `S := driverSpec` (`ObjSpec`, `Contract.lean:170`: `objAt`,
+  `newObj`, heap) at `L₀` against `L`, not from `hG` itself: section-variable `hG` arguments that the body never uses
+  are cheap for the kernel. A shared predicate whose arguments are L-free moves across L by `.rfl`.
+
+### Recommended change (internal; no Spec text)
+1. **R1, the heap-free slot update** (~0.5 session; `dist/StoreNodeShares.lean`, the far side's uses in
+   `StoreFar`/`StoreShares`/`StoreDoOk`, `storeDoOk_of_DoLate`): `storeUpdLate`'s `factsOf x o := ∃ oc, soFacts c0 g0 x
+   oc o` and `srvOk := soFacts c0 g0`; the far side, which gets `srvAnsOk` from `Serve.spec`'s post (`srvAnsOk_of_serve`),
+   converts by `srvAnsOk_soFacts` before handing it to `Φ`; the side lemmas of `storeDoOk_of_Do_upd` (identity,
+   `srvAnsOk_unk`) become their `soFacts` forms (`srvAnsOk_unk` is proved through `soFacts` already).
+2. **R2, a store key** (~1-1.5 sessions): `StoreKey GF` (L-free: the codec's pure part `ObjCodec DObj` (for
+   `c.abs`), `pathPrefix`, `resourcePrefix`, `γh`) and `@[reducible] def StoreCfg.key c`; `StoreCfg` and `ObjSpec` do
+   NOT change. Each predicate reachable from a start-registered or start-allocated term gets a key form `PK … k …`
+   (same section, same body over `k`), and the config form is redefined `P c := PK c.key` (or kept with an `rfl`
+   lemma `P_eq_K`, E2b's form, if redefining breaks `unfold`s): `kInvD`/`kInvDBody`/`KOk` (a `Prop` structure over
+   `StoreCfg`: its key form), `shistOwn`/`oneKeyRevs`, `versionAt`/`StoreCfg.abs`, `cachedObjOk`, `cachedIn`/`kInOk`/
+   `storeInOk`, `soFacts`/`ansPost`, `lateOk`, `storeUpdLate`; and `storeSvcG` (E5's) as the registered service, with
+   `svcAddr_storeSvcLate : svcAddr (storeSvcG (storeUpdLateK …)) a = svcAddr (storeSvcLate c0 …).toRSvc a := rfl`
+   (the compactor's form). `Serve.spec`'s text (`kInvD γ c …`) is unchanged; its meaning is unchanged (a definition
+   below it delegating to an equal body): coordinator to confirm that this is not a spec change.
+3. **R3, `k8s_startG`** (~1 session, resumes `/shared/tmp/k12/Start.lean.wip28`): the start's shared terms use the key
+   forms at `kS := ⟨…, γS⟩` (a literal or variable, never `mk γS` = `storeCfgK …` at `L₀`); each machine's share
+   (`∀ L, … at heapAt G L lctx`, per conjunct as in wip28) gets them by `.rfl` (key forms, E2a) or, for an allocated
+   invariant, by putget's `iunfold; iexact`; the boots' config forms by `P_eq_K` at their own `hG`. `sN` keeps its
+   text if (R2) redefines through the key (its `storeCfgK kc0 … γh` at the machine's own `hG` has key `kS`).
+- **Option 2 (deep transports) is avoided**: with L-free arguments the `.rfl` is immediate; a full `Gg` re-sectioning
+  (writer pattern, `…G` forms under `GooseGlobalGS`) is the fallback per predicate if one `.rfl` is slow, but the leaves
+  (`histAuth`, `kvSeen`, `pendDLib`, `etcdKV`, …) are `HeapGS`-sectioned too, so a full `Gg` copy cascades: not
+  recommended first.
+
+### Reusable from K12b-28
+`dist/LocalDummy.lean` (`L₀`); wip28's statement (`heapAt` form, per-conjunct `∀ L`, the distribute step);
+`node_dist`/`nodes_dist`; `svcs_alloc`/`svcAddrs_set` (already `Gg`-generic over any `RSvc`). To replace: every
+`mk γS` in a shared term.
+
+### Risks
+- Untested `.rfl` sizes: `kInvDBody` (with `KOk`, `run (k8setcd3S g0).M`: a projection of a structure with a heap field,
+  `rep`; E3 shows the projection `ioOk` does not reduce by `rfl` across L, so `M` may need the same: define `kSpecM g0 :=
+  linkv.pM (kSpec g0) decOp` and use it in `kInvDBody` instead of `(k8setcd3S g0).M`), `storeUpdD`'s `linAUD` (`fupd`
+  masks: global), `pendCtxD`.
+- The seed AUs (`seedQK`), `cmpShare`, `epOf` (K12b-28: `iexact`/`iframe` refuse): if they take `mk γS` they need the
+  key form too; otherwise use `exact .rfl`-based conversions (`iexact` works at reducible transparency only).
+- `soFacts` still holds `cachedObjOk c (objOfL y)` (ghost: `versionAt` over `γh`, `c.abs`): fine with R2's key form;
+  check that no other conjunct of `ansPost` reads the heap (none by inspection: all `⌜…⌝`).
+
+### START HERE (K12b-29 handoff)
+1. Coordinator: approve R1 (internal fix of the slot update; no Spec text) and R2's form (key forms; `Serve.spec`'s
+   `kInvD` delegating to `kInvDK`).
+2. R1 first (it is independent of K12 S8 and makes the store service globalizable), then R2, then R3.
