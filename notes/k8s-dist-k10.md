@@ -1227,8 +1227,10 @@ the watch arm passes `runWatchD`'s. Commit `bd93ba5fad`.
 ### Handoff K10-28 (START HERE)
 
 1. Branch `k12a/2026-11-29`, Lean commits `2f78099e10` (1), `810b95541d` (d), `bd93ba5fad` (f), each `lean-check -a`
-   0 errors (StoreRead, StoreList, StoreListCase, StoreWatch, etcd3/Serve (both trees' users), runWatchD).
-   Build of record: see the line below.
+   0 errors (StoreRead, StoreList, StoreListCase, StoreWatch, etcd3/Serve, runWatchD). Build of record: fk-lean1 at
+   `fa04236f88`, targets `k8s.all.TopLevelRobustness`, `k8s.dist.Results`, `k8s.dist.RunStoreLinked`,
+   `k8s.dist.StoreDoOk`, `k8s.etcd3.Results` (the `--leaves` of StoreRead, plus StoreDoOk): exit 0, 0 errors, 12986
+   jobs, `/shared/tmp/k10/build-k10-28.log`. Statements of the results unchanged.
 2. Next: `Serve.spec`'s new conjunct is to be carried to `Record` (`RunStoreDefs.lean`'s header: over `remote.Serve`/
    `remote.Do` and the codec), K10's plan.
 3. No premise or exported statement changed; no axiom, sorry or trusted text.
