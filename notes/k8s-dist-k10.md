@@ -1689,3 +1689,41 @@ terms); `wp_load` does not find a field of a `↦□` struct (`iStructNamedSuffi
    hypothesis. Then the build of record over `etc/importers.py --leaves` (with `k8s.all.TopLevelRobustness`,
    `k8s.etcd3.Results`, `k8s.dist.RunStoreLinked`, `k8s.dist.StoreDoOk`), STATUS entry, "K10 complete (but for
    IsResourceExpired's proof)".
+
+## K10-41 (2026-11-30): (d) done: K10 complete (but for IsResourceExpired's proof)
+
+**Commits** (on `37d59d129a`): `31a64392d2` `Serve.spec`'s post gains `∃ b, rawCompOk x y.Raw' b` (after
+`OutRevsBelow`); `call.specG`'s and `callD.spec`'s posts gain `⌜errPtrVal y.Raw'.Err' ∧ y.Raw'.Events' = slice.nil⌝`
+(internal; `call.spec` unchanged, its proof drops the conjunct); new in `etcd3/Calls.lean`: `errPtrVal_nil`,
+`errPtrVal_mkOk`, `errIs_ptrVal` (`drvInit ∗ errIs err y ⊢ ⌜errPtrVal err⌝`: storage errors, a too-large error and
+the sentinels are pointers, `EOther`'s type is not `*StorageError`), `rawCompOk_of_callCompP` (unary arms),
+`rawCompOk_watch` (watch arm: `Raw.Err' = nil`, `evsComp`, `pinnedReadL` on `Kind 5`). `4c486a24b1`
+`srvAnsOk_of_serve` takes `rawCompOk x y.Raw' o.Compacted` (after `OutRevsBelow`) instead of `hcp` (no callers yet).
+`44d29a6f1c` `k8s_dist.wp_compacted (wp_IsResourceExpired : apierrors.IsResourceExpired.spec) : compacted.spec` in
+`dist/RunStoreLinked.lean`. Posts only (and one internal lemma's premise); no exported premise, top-level statement,
+axiom, `sorry` or trusted text changed.
+
+**Build of record** (fk-lean1, `/shared/tmp/fklean1-check.sh` at `44d29a6f1c`, the 11 leaves of `etc/importers.py
+--leaves` over the changed files, including `k8s.all.TopLevelRobustness`, `k8s.etcd3.Results`, `k8s.dist.RunStoreLinked`,
+`k8s.dist.StoreDoOk`): 13082 jobs, exit 0, no `sorry` warning; log `/shared/tmp/k10/k1041-build.log`.
+
+### Handoff K10-41 (START HERE)
+
+1. Branch `k12a/2026-11-29` at `44d29a6f1c` + these notes. Lean not merged. K10's step (d) is done.
+2. K10 is complete but for `apierrors.IsResourceExpired`'s proof (names-only, its spec a hypothesis of
+   `wp_compacted`): translate and prove it as `IsTimeout` was, then discharge the hypothesis.
+3. Proof tips from this round: `iframe`/`iexact` do not unify `{otherL with Raw' := r}` with its literal form (they do
+   not unfold `otherL`); derive what depends only on `y.Raw'` before `setRaw_of_plain'` substitutes `y`
+   (`ihave #Hrc := rawCompOk_of_callCompP x y Hpv $$ Hcp` before `icases Hy`). `ipersist` failed on `errIs` (no
+   `UpdateIntoPersistently` instance found): re-derive the persistent fact instead.
+
+### K10 complete (but for IsResourceExpired's proof): what K12b's S6 takes from K10
+
+- From `Serve.spec`'s post at the far side's output `y`: the step at the committed `oc`, `ioOk`, the 200-event cap,
+  `WFailed`, `OutRevsBelow (2 ^ 61)`, `∃ b, rawCompOk x y.Raw' b`, the cache wand.
+- `compacted.spec` at `y.Raw'` and `b` (via `k8s_dist.wp_compacted`, which takes `IsResourceExpired.spec` as a named
+  hypothesis: the store node's proof takes it on too, until `apierrors.IsResourceExpired` is translated and proved)
+  returns `b`; the far op's model answer is `o := SOut.ofOut y b` (so `o.Compacted = b`).
+- `srvOk := srvAnsOk c g0`: `srvAnsOk_of_serve c g0 x oc o y rfl` turns the post's conjuncts (with `rawCompOk x
+  y.Raw' o.Compacted`) into `srvAnsOk c g0 x oc o`; `factsOf x o := ∃ oc, srvAnsOk c g0 x oc o` and `Hunk` from
+  `srvAnsOk_unk` (`dist/StoreDo.lean` ~261-380, as K10-29 set up).
