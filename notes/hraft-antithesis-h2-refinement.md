@@ -1164,6 +1164,63 @@ statement or `TopLevel*` text change.
    `aeReq` (its `snd`: the deployment's `wa` must say the sender is a server, open), a `LastVoteCand` set from
    `candIs_srv`.
 
+### Helper rp (2026-11-30): the role protocol (a write's role pinned from its sync to its report), terms below `2^62`
+
+Branch `hraft-antithesis-h2b-rp/2026-11-30` (shared changes: `/shared/tmp/i68h2/rp/SHARED.md`). No axiom, premise of
+a top-level statement, statement-text change or `sorry`; kits re-instantiate trivially (hraftnet: one pattern).
+
+**Design (differs from rw's sketch: no client token threaded through raft's main goroutine).** A write's window
+already carries a quarter of raft's role ghost (`roleW rc st`), which pins raft's role while it is held (raft changes
+its role only with the whole ghost). So the writer's sync **deposits that quarter** in a client invariant, and its
+report withdraws it; the only raft change is that the sync's peek can compare the role it reads with the quarter:
+- **raft** (`Raft.State()`'s and `raftState.getState`'s third form): the peek is also lent the `state` cell's half of
+  `rc.dur.role` at the value read (proof: three lines). `NewRaft` returns a non-nil `*Raft` (`⌜r ≠ null⌝`, from the
+  allocation's points-to before `iStructNamed`), so that the tracer's `syncRole` after `Attach` cannot skip its sync.
+- **tracer**: `attDone` (the `attached` channel closed, `.Done`: `await` returns it), `raftOrNil`'s `dn` (with
+  `attDone` never nil, and never nil when not null), `syncRole`'s `dn` (`syncArg`: once attached, `syncStep tc Q`
+  alone), `beforeWrite(pre)` takes the caller's `syncArgPre tc pre Q` and returns `Q` (was: `syncLaw`, `True`);
+  `attP` and `Attach` carry `r ≠ null`; `syncStep`'s peek is lent the cell's half. The store laws restated
+  (`stWriteLaw`/`logWriteLaw`/`logDelLaw`): with the window, first the sync's step (`syncArgPre tc pre P`), then
+  from `P` the report (`tracedStable.{Set,SetUint64}`, `tracedLogs.{StoreLogs,DeleteRange}` re-proved).
+- **client** (`TracerInv.lean`): the role reported (`γr i`) is split ½ (`antRV`'s `roleG`), ¼ (`roleMu`'s, `antRoleR`
+  = `roleQ ∗` its half of a sync record `(opn, pin)`), ¼ in the **role invariant** `roleSI γr γo γd rc i` (deposits
+  `M`: raft's quarters, all at `pin`, open, the role reported `pin`'s). `roleSI_peek` (a sync's read closes the record
+  if nothing is deposited, else learns `pin` = the role read), `roleSI_set` (a report keeps the invariant: the
+  reporter shows a deposit's role is its role, `hK`: a sync from its record, an observer from its own quarter),
+  `roleSI_deposit`, `roleSI_withdraw` (**at the write's report, with `antRV`'s half: `v.role = roleNameV st` for the
+  window's `st`**), `roleSI_alloc` (the deployment allocates one per server: `lastRole`'s initial `follower`).
+  `antV_roleOther` restated over it; `ant_syncGen` (a sync, generically: the caller's `Pre` read against the role,
+  its finish), `ant_syncLaw` (nothing to finish), **`ant_syncDep`** (a writer's sync: the window's quarter deposited;
+  `pre`: maybe no sync), `ant_obsLaw` (the observer's own quarter as `K`). Why no stale report breaks a deposit: a
+  sync's report follows its read under `roleMu`; a deposit needs `roleMu`'s half of the record (`roleSI_deposit`
+  updates it), so none is made between a read and its report, and the read closed the record if none was open.
+- **Terms and indices below `2^62`**: `ant_durPeek`/`ant_winView` now also give `s.term < 2^62 ∧ |s.log| < 2^62` for a
+  window's state `s` (gprot's `srvOwn_facts`, from receipts under `ReceiptBoundLe GF (2^62)`), so the reports'
+  `int(v)` of an election's term (`s.term + 1`), a vote term, a leader's or a follower's first index (`≤ |s.log| + 1`)
+  are below `2^63`; commit indices: gprot's `durLb_lt`.
+
+**Not done.**
+1. **The role facts per write kind** (adopt: follower, as `winRole` has; elect: candidate; leader append: leader;
+   follower append/truncate: not leader): with the deposit, `v.role = roleNameV st` for the window's `st`; raft's
+   `winRole` must also say `st` per kind (`winRes_make`'s `hrole` → a `winRoleOk s p st`, proved at `setCurrentTerm`'s
+   `.elect` call (runCandidate after `setState(Candidate)`), `dispatchLogs`/`appendConfigurationEntry` (`mainOwnAt …
+   stLeader`), `appendEntries`' `.fstore`/`.trunc` (after its step-down check)). ~0.1-0.3k, raft-side, hook class. Then
+   each store law is `ant_syncDep` + `roleSI_withdraw` inside `antV_write`'s acceptance with its `accOk_*`.
+2. **`LeadAcc`** (restated over the protocol; still a hypothesis of `ant_syncLaw`/`ant_obsLaw`): `sim_roleLeader` needs
+   the role reported `candidate` at the first `leader` report. With the protocol, the vote/elect write of the term
+   reported `candidate` with the deposit, and nothing changes the role reported until the next role change; but the
+   client cannot tell that raft made no role change between that write and `setState(Leader)` (a candidacy that
+   stepped down and came back at the same term without a write is excluded only by raft's code: `runCandidate` always
+   `electSelf`s first). Raft must say it, e.g. `obsArg`/`roleLaw` at `Leader` given a token of the current candidacy's
+   election write (threaded `electSelf` → `runCandidate` → `setState(Leader)`, the client's evidence produced at that
+   write's commit), or a role-change epoch in raft's role ghost (`(st, n)`, `roleW` at an epoch, the elect window's
+   epoch recorded in `winElect`, `obsArg` at `Leader` saying the epoch has not moved since). Est. 0.3-0.6k raft-side.
+   With it, the image's lead step (`m.vterm = m.ub ∧ m.sc = i`, `(m.ub, m.log) ∈ led`, rw's item 4) gives the rest.
+3. **An adopted term's bound** (`.term (.set t)`, `t` from a message): `termOk γ t` → `t < 2^62` needs a gprot law over
+   `termLb`/`candIs`/`leaderIs` against `maxT` (not written).
+4. The deployment's start must allocate `roleSI` per server (`roleSI_alloc` from `roleMu`'s former half split in two)
+   and give the tracer `antRoleR γr γo i`; `srvLaws`' store laws are now the restated ones.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 Raft side (proof-internal, the approved hook class; no statement text change):
@@ -1187,7 +1244,10 @@ no `Shutdown` in `obsLaw`), the stores' own-ghost (replies, boot), the FSM posit
 Tracer laws (helper rw): `obsArg` excludes `Shutdown` (raft), `ant_obsLaw` (but its leader case), the window's state
 against the view client-side (`ant_winView`, the deployment keeps raft's crash token); left: the role protocol (raft's
 exclusive role piece in the windows, a client sync record), then `LeadAcc` and the store laws; terms/indices below
-`2^63` for the value-carrying reports (gprot from receipts): "Helper rw".
+`2^63` for the value-carrying reports (gprot from receipts): "Helper rw". Helper rp: the role protocol done (deposit of the
+window's role quarter between its sync and its report, `roleSI`; raft lends the cell's half at the peek; `NewRaft`
+non-nil), the window's state below `2^62`; left: the role facts per write kind in `winRole`, `LeadAcc` (raft must say no
+role change since the candidacy's election write), an adopted term's bound: "Helper rp".
 Tracer laws (helper dl): ~~the sink counter's bound~~ (receipts, `antR`), the generic report step (`ant_emitStep(S)`),
 `repFits_of` (sizes), the `rpc.fail` laws (over `repFits`) done; left: the view-raft coupling in the report state (every
 other law), the boot path, and `repFits`' three inputs (peer `id = j`, the batch bound in `aeReq`/log windows, a command
