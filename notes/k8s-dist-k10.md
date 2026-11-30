@@ -799,7 +799,10 @@ Nothing of R-a is edited. What the code says, beyond DESIGN §5:
 ### Builds
 
 - Task 1 checked with `etc/lean-check.py -a --fast` (callG, call, callD, Serve, Apply, Checks: 0 errors). Build of
-  record: see the commit after this one, or the report (fk-lean1, the K10-15 leaves).
+  record (`5d5b0f29ce`): fk-lean1, `etc/importers.py --leaves` of `Checks.lean` and `callG`'s spec (8 leaves:
+  `k8s.all.TopLevelRobustness`, `k8s.compactor.Results`, `k8s.dist.Results`, `k8s.dist.RunStoreLinked`,
+  `k8s.etcd3.Results`, `storage.etcd3.Results`, `client_go.informers.Results`, `client_go.tools.cache.Results`)
+  plus `k8s.dist.StoreDoOk`: exit 0, 13625 jobs, 0 errors (log `/shared/tmp/k10/build-k10-18.log`).
 
 ### Handoff K10-18 (START HERE)
 
