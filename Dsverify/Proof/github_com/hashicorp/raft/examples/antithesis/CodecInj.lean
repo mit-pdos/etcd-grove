@@ -34,6 +34,12 @@ def decN32 (bs : List w8) : Option (Nat × List w8) :=
   | none => none
   | some (x, r) => some ((uint.Z x).toNat, r)
 
+theorem len_cons_lt {c : w8} {X : List w8} {N : Nat} (h : (c :: X).length < N) : X.length < N := by
+  simp only [List.length_cons] at h; omega
+
+theorem len_app_lt {A B : List w8} {N : Nat} (h : (A ++ B).length < N) : B.length < N := by
+  simp only [List.length_append] at h; omega
+
 theorem decFld_fInt (x : Int) (h : intW x) (rest : List w8) :
     decFld decInt 0 (fInt x ++ rest) = some (x, rest) := by
   unfold fInt fU64
@@ -83,7 +89,10 @@ theorem decScalarV_enc (v : EtcdGrove.HraftCheck.Scalar) (hw : wireScalar v) (re
     | simp [encScalar, strct]
   rw [e] at hl ⊢
   clear e
-  simp (disch := first | assumption | len_tac) only [decScalarV, decStructHdr, ↓reduceIte, Option.bind_some, decFld_fBool, decFld_fInt, decFld_fStr]
+  have l0 := len_cons_lt hl
+  have l1 := len_app_lt l0
+  have l2 := len_app_lt l1
+  simp (disch := assumption) only [decScalarV, decStructHdr, ↓reduceIte, Option.bind_some, decFld_fBool, decFld_fInt, decFld_fStr]
 
 theorem decFld_fScalar (v : EtcdGrove.HraftCheck.Scalar) (hw : wireScalar v) (rest : List w8)
     (hl : (fStruct (encScalar v) ++ rest).length < 2 ^ 64) :
@@ -116,7 +125,10 @@ theorem decCEntryV_enc (v : EtcdGrove.HraftCheck.Entry) (hw : wireCEntry v) (res
     | simp [encCEntry, strct]
   rw [e] at hl ⊢
   clear e
-  simp (disch := first | assumption | len_tac) only [decCEntryV, decStructHdr, ↓reduceIte, Option.bind_some, decFld_fInt, decFld_fStr]
+  have l0 := len_cons_lt hl
+  have l1 := len_app_lt l0
+  have l2 := len_app_lt l1
+  simp (disch := assumption) only [decCEntryV, decStructHdr, ↓reduceIte, Option.bind_some, decFld_fInt, decFld_fStr]
 
 theorem decFld_fCEntry (v : EtcdGrove.HraftCheck.Entry) (hw : wireCEntry v) (rest : List w8)
     (hl : (fStruct (encCEntry v) ++ rest).length < 2 ^ 64) :
@@ -208,7 +220,18 @@ theorem decReqV_enc (v : EtcdGrove.HraftCheck.Req) (hw : wireReq v) (rest : List
     | simp [encReq, strct]
   rw [e] at hl ⊢
   clear e
-  simp (disch := first | assumption | len_tac) only [decReqV, decStructHdr, ↓reduceIte, Option.bind_some, decFld_fInt, decFld_fLog, decFld_fN32]
+  have l0 := len_cons_lt hl
+  have l1 := len_app_lt l0
+  have l2 := len_app_lt l1
+  have l3 := len_app_lt l2
+  have l4 := len_app_lt l3
+  have l5 := len_app_lt l4
+  have l6 := len_app_lt l5
+  have l7 := len_app_lt l6
+  have l8 := len_app_lt l7
+  have l9 := len_app_lt l8
+  have l10 := len_app_lt l9
+  simp (disch := assumption) only [decReqV, decStructHdr, ↓reduceIte, Option.bind_some, decFld_fInt, decFld_fLog, decFld_fN32]
 
 theorem decFld_fReq (v : EtcdGrove.HraftCheck.Req) (hw : wireReq v) (rest : List w8)
     (hl : (fStruct (encReq v) ++ rest).length < 2 ^ 64) :
@@ -243,7 +266,12 @@ theorem decRespV_enc (v : EtcdGrove.HraftCheck.Resp) (hw : wireResp v) (rest : L
     | simp [encResp, strct]
   rw [e] at hl ⊢
   clear e
-  simp (disch := first | assumption | len_tac) only [decRespV, decStructHdr, ↓reduceIte, Option.bind_some, decFld_fBool, decFld_fInt, decFld_fN32]
+  have l0 := len_cons_lt hl
+  have l1 := len_app_lt l0
+  have l2 := len_app_lt l1
+  have l3 := len_app_lt l2
+  have l4 := len_app_lt l3
+  simp (disch := assumption) only [decRespV, decStructHdr, ↓reduceIte, Option.bind_some, decFld_fBool, decFld_fInt, decFld_fN32]
 
 theorem decFld_fResp (v : EtcdGrove.HraftCheck.Resp) (hw : wireResp v) (rest : List w8)
     (hl : (fStruct (encResp v) ++ rest).length < 2 ^ 64) :
@@ -301,7 +329,34 @@ theorem decEventV_enc (v : EtcdGrove.HraftCheck.Event) (hw : wireEvent v) (rest 
     | simp [encEvent, strct]
   rw [e] at hl ⊢
   clear e
-  simp (disch := first | assumption | len_tac) only [decEventV, decStructHdr, ↓reduceIte, Option.bind_some, decFld_fCEntry, decFld_fInt, decFld_fLog, decFld_fN32, decFld_fReq, decFld_fResp, decFld_fScalar, decFld_fStr]
+  have l0 := len_cons_lt hl
+  have l1 := len_app_lt l0
+  have l2 := len_app_lt l1
+  have l3 := len_app_lt l2
+  have l4 := len_app_lt l3
+  have l5 := len_app_lt l4
+  have l6 := len_app_lt l5
+  have l7 := len_app_lt l6
+  have l8 := len_app_lt l7
+  have l9 := len_app_lt l8
+  have l10 := len_app_lt l9
+  have l11 := len_app_lt l10
+  have l12 := len_app_lt l11
+  have l13 := len_app_lt l12
+  have l14 := len_app_lt l13
+  have l15 := len_app_lt l14
+  have l16 := len_app_lt l15
+  have l17 := len_app_lt l16
+  have l18 := len_app_lt l17
+  have l19 := len_app_lt l18
+  have l20 := len_app_lt l19
+  have l21 := len_app_lt l20
+  have l22 := len_app_lt l21
+  have l23 := len_app_lt l22
+  have l24 := len_app_lt l23
+  have l25 := len_app_lt l24
+  have l26 := len_app_lt l25
+  simp (disch := assumption) only [decEventV, decStructHdr, ↓reduceIte, Option.bind_some, decFld_fCEntry, decFld_fInt, decFld_fLog, decFld_fN32, decFld_fReq, decFld_fResp, decFld_fScalar, decFld_fStr]
 
 set_option maxHeartbeats 50000000 in
 theorem decFld_fEvent (v : EtcdGrove.HraftCheck.Event) (hw : wireEvent v) (rest : List w8)
@@ -334,7 +389,11 @@ theorem decReportV_enc (v : ReportV) (hw : wireReport v) (rest : List w8)
     | simp [strct]
   rw [e] at hl ⊢
   clear e
-  simp (disch := first | assumption | len_tac) only [decReportV, decStructHdr, ↓reduceIte, Option.bind_some, decFld_fEvent, decFld_fU64]
+  have l0 := len_cons_lt hl
+  have l1 := len_app_lt l0
+  have l2 := len_app_lt l1
+  have l3 := len_app_lt l2
+  simp (disch := assumption) only [decReportV, decStructHdr, ↓reduceIte, Option.bind_some, decFld_fEvent, decFld_fU64]
 
 /-- **A report's encoding is injective** on the reports fitting their Go types (below the bound of a
 slice's bytes). -/

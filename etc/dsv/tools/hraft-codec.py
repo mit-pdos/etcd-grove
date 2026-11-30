@@ -3142,6 +3142,7 @@ def gen_pure_rt(key):
     get = ('have ' + ws[0] + " := hw'") if len(ws) == 1 else ('obtain ' + conj_pat(ws) + " := hw'")
     lems = sorted({pd_kind(k)[2] for (_, k, _, _) in fields})
     unf = f'simp [{enc}, strct]' if not top else 'simp [strct]'
+    lens = '\n'.join(['  have l0 := len_cons_lt hl'] + [f'  have l{i+1} := len_app_lt l{i}' for i in range(len(fields) - 1)])
     return f'''theorem {PD[key]}_enc (v : {LT}) (hw : {wire} v) (rest : List w8)
     (hl : ({lhs}).length < 2 ^ 64) :
     {PD[key]} ({lhs}) = some (v, rest) := by
@@ -3155,7 +3156,8 @@ def gen_pure_rt(key):
     | {unf}
   rw [e] at hl ⊢
   clear e
-  simp (disch := first | assumption | len_tac) only [{PD[key]}, decStructHdr, ↓reduceIte, Option.bind_some, {", ".join(lems)}]'''
+{lens}
+  simp (disch := assumption) only [{PD[key]}, decStructHdr, ↓reduceIte, Option.bind_some, {", ".join(lems)}]'''
 
 def gen_pure_fld(key):
     tn, _, GT, LT, enc, own, rel, wire, top, fields = NK[key]
@@ -3204,6 +3206,12 @@ def decN32 (bs : List w8) : Option (Nat × List w8) :=
   match getU64 bs with
   | none => none
   | some (x, r) => some ((uint.Z x).toNat, r)
+
+theorem len_cons_lt {c : w8} {X : List w8} {N : Nat} (h : (c :: X).length < N) : X.length < N := by
+  simp only [List.length_cons] at h; omega
+
+theorem len_app_lt {A B : List w8} {N : Nat} (h : (A ++ B).length < N) : B.length < N := by
+  simp only [List.length_append] at h; omega
 
 theorem decFld_fInt (x : Int) (h : intW x) (rest : List w8) :
     decFld decInt 0 (fInt x ++ rest) = some (x, rest) := by
