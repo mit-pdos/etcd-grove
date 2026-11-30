@@ -726,3 +726,28 @@ START HERE (next agent):
   (D3's alone: 13017 jobs, `/shared/tmp/k12/build-k12b4-d3.log`). No axiom, `sorry`, trusted text or spec premise
   changed. STATUS entry added (oldest moved; status-history 20161 → 20162 lines).
 - **Next**: P4 `CompactorNode.wp_proof` (shared arm first), P5 `RunCompactor.wp_proof`, S8.
+
+### K12b-5 (2026-11-30): P4 started, not committed (context budget)
+
+START HERE (next agent):
+- **WIP** (one theorem, `sorry` in the writer and own arms and after the shared arm's first loop):
+  `/shared/tmp/k12/CompactorNode.wip.lean` → copy to `Proof/.../k8s/dist/CompactorNode.lean` (proof tier; imports the
+  callee specs, `CompactorShares`, `Perennial.Proof.sync.{Results,Link}`, `client/v3/InvKVConn` for `wp_fork_level0`).
+  `CompactorNode.wp_proof` takes `hV : Nonempty (WEnv GF)`, `wp_ConnectRetry`/`wp_Watch` `∀ [π]`, `wp_Serve` `∀ [π] [ρ]`
+  (`I := Nat`, `O := List LogM`), `Rotate`, `WriterAt`, `Sample`, `NewOwn`, `NewShared`, `compactorCodec`, `distEtcd_laws.law`,
+  `ErrAny`, `hAs`, and proves `CompactorNode.spec (cN …)`. Checks (lc.sh) up to: `cN` opened at its `π ρ Γ γr`,
+  `threadTok_level0`, the switch (`Servers = 3`, `SharedServers = 2`, `hc4 : sint.Z c = compactorMachines - 1`), the
+  `clis` loop's invariant (`□ [∗list]` of `cmpClient_of_new`'s four facts, `levelTok 0`, `clL.length = sint.nat k ≤ 2`) and
+  its body through `ConnectRetry`, `cmpClient_of_new`, `wp_slice_literal (t := PointerType Client.ty)`, `wp_slice_append`.
+  **Stuck at** `wp_for_post` right after `wp_slice_append` (the goal is `forPostcondition … executeVal`; `wp_for_post`
+  fails with "executeVal is not a GooseLang WP"): try `iapply wp_for_post_do` by hand and look at the goal (the store
+  `clis := ns` may already be done; then `wp_pures`/`wp_auto` on the post's `i++`).
+- **Form decided (no spec text changed)**: the shared arm's wait group by **`sync.join`** (`WaitGroupJoin`: `Add` with
+  `num_added < 2^31-1`, here ≤ 2) and **`wp_fork_level0`**, as `etcd3/NewCompactor.lean` — not `tokJoinL`: its `start`/`wp_fork`
+  stashes the goroutine's `levelTok 0` in the invariant until `Done`, so the goroutine could not call `NewShared`/`Sample`
+  (both need `levelTok 0`). The goroutine's `Done` resource: `∃ v m, ls[i] ↦ v ∗ logAt v m ∗ ⌜LogOk m⌝`; after `Wait`,
+  gather the cells, `ownSlice_persist` for `compWire.ovAt`. `tok sys := levelTok 0` for `Serve` (persistent client facts in
+  `svcOp`'s closure). `writerShare`/`cmpShare`/`epOf` are persistent (in `cN`'s `□`), so each op call reuses them.
+- Next: finish the shared arm, then writer (`WriterAt` with `clientKvOkNR`, `writerShare`; `cwP <+: WriteKeyShared`),
+  own (`Rotate`, `membersAt_sub`/`mem_rotateL`, `NewOwn` then `Sample`), `Serve` per arm; P5; S8.
+- No commit of proof, no build (nothing new to build). No spec, axiom or trusted text changed.
