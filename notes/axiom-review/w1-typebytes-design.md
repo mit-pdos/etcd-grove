@@ -1141,3 +1141,62 @@ the chain's CRC (not from `wr`); `PendStopW` on the truncated image is derived p
    `decStep_of_append`, then `tornAt_of_pend`); `walTailsRes_cutPE`'s `p = true` premise → the continuation's
    `TailTorn d lay → TailTorn d lay'` (§23.2), `walInvBody_syncPE`, `TailSyncPendE`, `FdatasyncLentE`, `RepairFsync`.
 2. §22.1 steps 10-13 (the TEMP `sorry` goes with step 10).
+
+## 26. W1T-20 (2026-11-30): STOPPED before any Lean edit: §24.3's clause ("`wp_Trunc` keeps `TornAt`") is false in the model
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head `a52c03cdb3` + this section and STATUS. No Lean edit this
+session: the WIP is W1T-19's unchanged, saved again as `/shared/tmp/w1type/w1t20-wip.patch` (= `w1t19-wip.patch`,
+`cmp`-identical; `git apply` on the head; it still holds the `-- W1T-19 TEMP` `sorry` in `ReadAllFiles`, never to be
+committed). The tree does not build. Per-file status: as §25.1 (nothing moved).
+
+### 26.1 The stop: Repair may truncate at (or before) the torn head, so the dir stops being torn while in `Tc`
+
+§24.3 (approved form) needs, for a kind-`true` token, that the handle's bytes after `Repair`'s truncate to `tg` still
+satisfy `TornAt … wr c` (so that `walInvBody_syncPE`'s new layout keeps `TailTorn`, and `TornOk`, `∀ dir ∈ Tc, tornIn …`,
+survives the fsync). That holds only when `tg` is past the `Type`-0 head's frame. `RepairEnd` (W1T-19, from
+`repairAt_fail`) also admits `tg` = the frames' end `fe` and every point of the path from `fe` up to the head's
+start, and these are reachable in the model:
+
+- `TornAt` from `z0 = fe` at the chain's CRC: the reader accepts the pending run `es` (possibly empty), then the head,
+  whose bytes are `(C.encRec r).set 1 0#8` (`WalCodec.Ok.dec_typ0`: `decRec` reads them as `{r with typ := 0}`).
+- No law says those bytes are some `C.encRec r'`, so `UFail C` of the head's frame is not refutable, and the trusted
+  `proto.UnmarshalWalRecord.spec` (`Spec/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean:41-42`) lets
+  `Unmarshal` fail on it (`GoFail.here`/`RecFail`); `errUeAns` lets `errors.Is(err, io.ErrUnexpectedEOF)` answer `true`.
+- `Repair`'s loop then truncates at the head's start (`repairAt_fail`: `RepairEnd … off`, `off = fe + |frames es|`;
+  with `es = []`, `off = fe`, the first disjunct). On `take off` the reader meets only `es`: no `Type`-0 record.
+- `dir` can be in `Tc` then: `ValidSnapshotEntries` inserts it (`T = ∅`), and `TornReg` allows `Repair`'s kind-`true`
+  registration afterwards. `Tc` leaves only by an incarnation bump (`walTornAuth_bump`), and `walTornI dir i` is
+  persistent (VSE's post hands it out, and `ReadAll`'s new §15.2 precondition accepts it in place of the newest-pair
+  fact). So after such a `Repair` and its fsync, `TornOk` is false, and a later `ReadAll` given `walTornI dir i` on the
+  now-untorn files would have to prove the newest-pair post it was excused from.
+
+Not a soundness finding about Go: real `Unmarshal` (gogo/protobuf-go) accepts the head's `08 00 …` (a `Type` field of
+value 0), so real `Repair` reads past it and truncates after it, as §15.1's ledger text assumed ("`Repair` truncates after
+it"). It is the model being weaker than Go (D2: `Unmarshal` may fail on any non-encoding), which §24.2 found for points
+past the head but which also covers the head itself. §15.3's `tornOk_repair` and §24.3's clause both miss it.
+
+### 26.2 Options (the coordinator decides; each touches what this brief makes a hard stop, except as noted)
+
+- **(A) A codec law: the head's bytes are an encoding.** `WalCodec.Ok` gains `enc_typ0 : ∀ r, TypOk r → … →
+  ∃ r', (C.encRec r).set 1 0#8 = C.encRec r'` (with `dec_enc`, `r' = {r with typ := 0}`). Then `UFail` is refuted at the
+  head, `Unmarshal` succeeds there, `Repair` cannot truncate before the head's end, and §24.3's clause holds as
+  approved (`RepairEnd`'s path points before the head become unreachable: add `RepPath` past the head to `RepairEnd`'s
+  torn disjunct). Trusted text (the codec's laws are the instantiated `walCodec`'s obligations; its evidence would need a
+  Go example: walpb's `Record` with `Type` non-nullable is always marshalled with its field, `08 00` for 0 — to be
+  checked on the pinned walpb, which is protobuf-go v2 since raft v3.7's retarget). Cheapest proof-wise.
+- **(B) Repair bumps `dir`'s incarnation when it truncates a torn layout** (ghost only), so `dir` leaves `Tc`
+  (`walTornAuth_bump`); needs `Repair`'s spec to release `walDiskAtI dir i` for `i+1` (a spec text change beyond §15.2),
+  and its callers (WalTester) to follow.
+- **(C) `Repair`'s precondition excludes torn incarnations** (a token VSE's torn branch consumes, or
+  `walTornI dir i -∗ False` impossible for a persistent fact: so a token): spec text change (VSE and Repair).
+- **(D) Weaken `TornOk` to "torn, or repaired below the head"** and give `ReadAll` a proof on such files: false, since
+  `ReadAll` then succeeds and owes the newest-pair post its `walTornI` premise excused (needs a `ReadAll` spec change).
+
+Recommended: (A), if the Go evidence holds (it matches the ledger's claim about real `Repair`); else (B).
+
+### 26.3 Next (after the decision)
+
+Under (A): the law and its example; `RepairEnd`'s torn disjunct strengthened (path past the head: `repairAt_fail` uses
+`dec_typ0` + `enc_typ0` to refute `GoFail` at the head); then §25.2 step 1 as written (the kind-`true` clause in
+`LentOk`'s `true` arm next to `RepOld`, which already ties the last segment's values from `wr` to `lay.old`: the clause
+adds that the segment's length is a path point past the head), then §22.1 steps 10-13.
