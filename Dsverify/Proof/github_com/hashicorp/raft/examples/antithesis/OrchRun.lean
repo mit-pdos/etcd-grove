@@ -1,8 +1,9 @@
 /- Lean-first (no Rocq counterpart).
 
 #68 H2b: `antithesis.OrchRun`'s proof: `WellFormed(d)` (false: return), `Register()` (the deployment's
-codec), the restricted admin on a goroutine of its own (`admin`, from the share's `adminShare`: the kit's
-`adminCtx`), the warm-up sleep, then remote's `Check` (`hraftnet.RemoteCheck`).
+codec), the restricted admin on a goroutine of its own (`admin`, from the share's `adminShare` with the
+receipts and credits of two counted steps: the kit's `adminCtxT`, the draw made if no machine has made it,
+`DrawDefs.lean`), the warm-up sleep, then remote's `Check` (`hraftnet.RemoteCheck`).
 -/
 module
 
@@ -69,13 +70,41 @@ theorem OrchRun.wp_proof (wp_WellFormed : WellFormed.spec (GF := GF))
   subst hK
   have hD := K.hD
   iunfold orchShare at Hsh
-  icases Hsh with ⟨#Has, #Hrem, #Hmap, #Hpend, Hlib, Hbud⟩
+  icases Hsh with ⟨Has, #Hrem, #Hmap, #Hpend, Hlib, Hbud⟩
   ihave #Hk := Hd
   iunfold hraft_ant.deployRepr at Hk
   icases Hk with ⟨#Hkit, -⟩
-  wp_apply wp_Register $$ [Hcu] as #Hcod
+  wp_apply +noauto wp_Register $$ [Hcu] as #Hcod
   · iframe #; iexact Hcu
-  ihave #Hac := adminShare_ctx K $$ Has
+  -- (helper sv) two counted steps' receipts and credits, for the admin's claim on the draw
+  wp_pure
+  wp_pure
+  wp_pure
+  wp_pure
+  wp_bind (App (Val (GoInstruction (StructFieldRef _ _))) (Val _))
+  iapply wp_go_step_receipt'
+  case hv => exact isPanic_intoVal _
+  inext
+  iintro Hr1 Hlc1
+  iapply wp_value'
+  wp_load
+  wp_pure
+  wp_pure
+  wp_load
+  wp_pure
+  wp_pure
+  wp_bind (App (Val (GoInstruction (FuncResolve _ _))) (Val _))
+  iapply wp_go_step_receipt'
+  case hv => exact isPanic_intoVal _
+  inext
+  iintro Hr2 Hlc2
+  iapply wp_value'
+  iapply fupd_wp
+  imod adminShare_ctx K $$ [Hlc1 Hlc2 Hr1 Hr2 Has] with #Hac
+  · iframe Hlc1 Hlc2 Has
+    iapply (receipt_add 1 1).2
+    iframe Hr1 Hr2
+  imodintro
   (try wp_auto)
   wp_apply wp_fork $$ []
   · wp_apply (wp_admin K v.Kit' adminMs hms) $$ [] as %hF

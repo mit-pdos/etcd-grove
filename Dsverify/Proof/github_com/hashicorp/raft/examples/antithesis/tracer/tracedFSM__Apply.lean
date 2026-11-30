@@ -67,9 +67,10 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   wp_auto
   wp_apply wp_entryOf l k e $$ [$Hl] as %g %Hg
   iunfold attP at Hatt
-  icases Hatt with ⟨%r, #Hr, #Hraft⟩
+  icases Hatt with ⟨%r, %nm, #Hr, #Hraft⟩
   wp_auto
-  wp_apply wp_CommitIndex r tc.γ tc.rc tc.i $$ [$Hraft] as %c #Hcp
+  wp_apply wp_CommitIndex r tc.γ { tc.rc with names := nm } tc.i $$ [$Hraft] as %c #Hcp
+  ihave #Hcp := cidxProv_names _ _ _ _ _ $$ Hcp
   wp_apply wp_evApply lv.Index' g c (entOf e) $$ [] as %p Hp
   · ipureintro; exact Hg
   have hidx : lv.Index' = W64 (k : Int) := by subst hk; word

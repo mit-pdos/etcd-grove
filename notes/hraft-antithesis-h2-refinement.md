@@ -1096,6 +1096,9 @@ data bound): "Helper dl".
 Then: the server program (`Server`/`server`), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`), `Proof/.../antithesis/TopLevelRobustness.lean`.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); open: who draws (the start has no receipt: `collShare`'s `P.G` cannot come from the start), the admin's context over a fixed configuration (`γsOk`'s `cfgFixed = false`), the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4).
 
+Then: ~~the server program (`Server`/`server`)~~ done (helper sv, below: over hypotheses `srvLaws`, the arm `srvArm`, the draw claim), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`, the draw invariant `antDraw` and the machines' claims, `srvArm` and `srvLaws` discharged), `Proof/.../antithesis/TopLevelRobustness.lean`.
+  The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); ~~open: who draws, the admin's context over a fixed configuration, the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4)~~ done (helper sv, below).
+
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
 Branch `hraft-antithesis-h2b-sf/2026-11-30` (`290c3c0c00`, `20b4012b26`); `Sim/Mono.lean` new; `Sim/Defs`, `Step`, `Eval`,
@@ -1464,4 +1467,74 @@ snapshot of its setting (minted in `leaderLoop`). `cidxLead_lci` / `Proto/LateCo
 discharge `sim_replyAppendOk`'s premise.
 **Kits/tracer** mechanical: the kits drop `aePrev`, give `aeFail_false`/`aePrev_false`; the tracer's `aeLaw` send step
 takes `aePrev`, its return step gives `aeFail`; `aeReplyObl` takes raft's `aeFail` and gives the wire's (`(wa i).ns`).
+
+### Helper sv (2026-11-30): mg's items 1-3 (the lead's decisions), the server program
+
+Branch `hraft-antithesis-h2b-sv/2026-11-30`. No axiom, no `sorry`, no top-level text changed (the kit's statements
+unchanged; `hraft_robust`/`hraft_nocrash_robust` print `propext, Classical.choice, Quot.sound,
+net.http.wp_initialize'`, as before; `antithesis.wp_server`, `wp_Server`, `wp_Collect`, `wp_OrchRun` print the
+three standard axioms).
+
+**1. Who draws** (`antithesis/DrawDefs.lean`). The draw's invariant `antDraw Ps Q γt ks` (namespace
+`hraftantdraw`): the draw itself (`£ 1 ∗ ⧗ 2 -∗ |={⊤∖antDrawN}=> drawnSt`, built at the start from what it
+allocated) or the drawn state `drawnSt` (`□ Ps`, per claimant `k` its piece `Q k` or its token `drawTk γt k`).
+`antDraw_take`/`antDraw_pers`: two credits and two receipts give a claimant its piece (drawing first if no one
+has). The machines' specs see a one-shot **claim** `drawClaim R := £ 1 ∗ £ 1 ∗ ⧗ 2 -∗ |={⊤}=> R`
+(`antDraw_claim`, `antDraw_claimP`, `drawClaim_mono`): so `Collect.spec` stays generic in the report protocol.
+- `collShare P W D` holds `drawClaim (P.G …)` instead of `P.G …`; `Collect`'s proof takes two receipts and credits
+  from two counted steps (`wp_go_step_receipt'` at `len`'s and `CheckConfig`'s `FuncResolve`) before `collector.New`.
+- `adminShare K` (so `orchShare`) holds `⌜kitAPI K⌝`, the server addresses and `drawClaim (chosen K.γc n ∗ srvsOf K
+  n)`; `adminShare_ctx` (with `£ 1 ∗ £ 1 ∗ ⧗ 2`) gives `adminCtxT K`; `OrchRun` takes them at the `StructFieldRef`
+  and `FuncResolve admin` steps before the fork (explicit steps: a `repeat`/`fail_if_success` stepping loop made
+  the theorem time out at `whnf`).
+
+**2. The admin's context** (kit, `hraftnet/OrchDefs.lean`): `adminCtxT K` (`kitAPI`, the addresses, `∃ n, N0Ok ∗
+chosen ∗ srvsOf`; no `γsOk`), `adminCtx_T : adminCtx K ⊢ adminCtxT K`, `admin_depT` (kind 4), `status_dep` over
+`adminCtxT`; `AdminTarget`/`adminTarget`'s specs over `adminCtxT` (the kit's `admin` passes `adminCtx_T`); the
+antithesis `admin.spec` over `adminCtxT` (`admin_depT`).
+
+**3. The clients' services** (kit, `hraftnet/ServerShare.lean`): `kitAPI K` (the `API` half of `kitSS`, all the
+clients and the admin use), `kitSS_api`; `Client.spec`, `client.spec`, `cliEnv`, `readCall.law` and the antithesis
+`Client.spec` over `kitAPI` (the kit's `ProgsLinked` passes `kitSS_api`; `cliShare` unchanged).
+
+**4. The server program** (`antithesis/ServerDefs.lean`; specs `Spec/…/antithesis/{Server,server}.lean`; proofs
+`Proof/…/antithesis/{Server,server}.lean`, in the Link). `SrvT GF`: the start's choices (the kit's `K`, the report
+protocol's `ac` with `ac.γg = K.γs n`, raft's hooks `hk`, the wire's annotations `wa`, per server the sink's report
+state `R`, `roleR`, `flightR`). `antSrvShare T D j`: `antSS T` (the world: `RaftRPC` the traced transport's
+`raftSvc γ snapP wa`, `API` the kit's; `antSS_api` gives the clients' `kitAPI`), `runOk T` (`RunNames` and `ac.γg =
+K.γs n`), the collector's `collSS`, the addresses, the listening protocol, **`srvLaws T j`** and the claim
+`drawClaim (□ srvPs T ∗ srvPiece T j)` (`srvPs`: `Inv`, `chosen K.γc n`, the FSMs' `frInv`/`linStep`;
+`srvPiece`: raft's `alloc_init` bundle with raft's image quarter, `srvArm T j`, `R 0`, `roleR "follower"`,
+`flightR null`, `hk.elect.role i stFollower`).
+- **The hypotheses** (`srvLaws T j`, persistent; to be discharged by the start / helper dl): `imgLaw γ hk noSnapsOwn
+  i`, and for every raft context `rc` with `rc.hk = hk`, `rc.ownSS = noSnapsOwn`, `rc.snapP = snapP γ fc`: `respLaw rc
+  i`, `roleLaw γ rc i`, and at the tracer's context `tcOf T j rc`: `syncLaw`, `obsLaw`, `bootLaw tc rc.ownL
+  rc.ownS`, `applyLaw tc rc.fsmOwn`, `txLaws tc wa`, `rxLaws tc wa`, `stWriteLaw tc (stWin γ rc i) ar cl`,
+  `logWriteLaw tc (logWin γ rc i) ar cl`, `logDelLaw tc (logWin γ rc i) ar cl` (`ar`/`cl` the image hooks).
+- **The arm** `srvArm T j` (one-shot, in the piece): `∀ rc0 dn, ⌜rc0.hk = hk⌝ -∗ srvVacant γ rc0 i (freshDur … sstBoot)
+  -∗ durNamesOwn dn ={⊤}=∗ armedRes γ {rc0 with dur := dn} i (freshDur … sstBoot)` (`core.raft_arm_at`'s post
+  without the client's image quarter): raft's arm moves the client's quarter, which `antInv`'s σ link holds, so
+  the start makes it where that invariant is known. For a bootstrap voter the stores' term and vote (`sstBoot`) set
+  the image to `img0` again; the start needs `raft_arm_at` with the image's value (it returns `∃ m'`) — a
+  proof-internal strengthening of `core/Crash.lean`.
+- **The order of ghost steps**: the tracer's raft context is fixed when the tracer is made (`tracer.New`, before
+  `NewStore`, the arm and `NewRaft`), so the server allocates the FSM's state name (`alb`) and the generation's
+  crash-state names (`durNames_alloc`) right after the bootstrap; the boot report (`Tracer.Boot`) runs with the
+  stores owned (trivial windows), then the arm takes them.
+- Two changes this needed (proof-internal): (a) **the tracer's `attP` and `raftOrNil` at raft's context with
+  `NewRaft`'s names** (`∃ nm, isRaft r tc.γ {tc.rc with names := nm} tc.i`: they are allocated by `NewRaft`, after the
+  tracer is made); `Tracer.Attach` takes `nm`; `cidxProv_names`, `obsRole_names` (`TracerDefs.lean`) convert the five
+  uses (`commitIndex`, `tracedLogs.DeleteRange`, `tracedFSM.Apply`, `syncRole`, `Attach`'s observer); (b) **the kit's
+  `service.NewStore` takes the caller's ghost name** (`monoNatAuthOwn alb 1 0`; the kit's servers allocate it
+  before the call).
+
+**What remains for the top level** (none a statement change): the start (`Start.lean`, linking): allocate
+`antDraw` with `Ps` = `Inv γg ∗ chosen K.γc n ∗ srvsOf K n ∗ frInv ∗ linStep` and the pieces (the collector's
+`(antProto ac).G …`, each server's `srvPiece`), its draw wand from `antPre_start`'s output, the kit's `drawInv K` at
+`m = ∅` (moved to `n` by the draw, its `drawTok`/`shareTok`s held), `frInv_init` (`opsAuth γg ∅`, `kitPre K.g`, the
+frontier list), `kitQ_linStep`, `ant_draw_deploy`; give each machine its claim (`antDraw_claim`/`antDraw_claimP`,
+`drawClaim_mono`); the world `W.SS` (`antSS`, `collSS`); choose `T.R`/`roleR`/`flightR` (from `antSrvPkg`'s
+`viewH`/`slotH`/`armH`) and `T.hk` (`tracerHooks`; its `elect`/`img` are the trivial ones today: if helper dl's
+`syncLaw`/`obsLaw`/`imgLaw` need a role mirror or image hooks, `T.hk` changes, the server proof is generic in it);
+prove `srvArm` (`raft_arm_at` with the image's value, `antInv`'s link opened) and `srvLaws` (helper dl).
 

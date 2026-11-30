@@ -40,7 +40,7 @@ theorem Tracer.Attach.wp_proof (wp_observe : Tracer.observe.spec (GF := GF))
     (wp_RegisterObserver : github_com.hashicorp.raft.Raft.RegisterObserver.spec (GF := GF) (hG := hG))
     (wp_syncRole : Tracer.syncRole.spec (GF := GF)) :
     Tracer.Attach.spec (GF := GF) := by
-  intro t tc γa r
+  intro t tc γa r nm
   wp_start as ⟨#Ht, Htok, #Hraft, #Hobs, #Hsync⟩
   ihave #Hpr : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft $$ []
   · iPkgInit
@@ -48,20 +48,22 @@ theorem Tracer.Attach.wp_proof (wp_observe : Tracer.observe.spec (GF := GF))
   icases Htok with ⟨%ch, #Hch, Hb, Hr⟩
   wp_auto
   ipersist t
-  wp_apply wp_NewObserver tc.γ tc.rc tc.i r _ $$ [] as %o #Ho
+  wp_apply wp_NewObserver tc.γ { tc.rc with names := nm } tc.i r _ $$ [] as %o #Ho
   · iunfold github_com.hashicorp.raft.filterOk
     imodintro
     iintro %ob %s %st0 %d %Φ' - Harg Hrole Hob HΦ'
+    ihave Hrole := (obsRole_names tc.rc nm st0 d).1 $$ Hrole
     wp_auto
     wp_apply wp_observe t tc γa ob r d s st0 $$ [$Ht $Hobs $Hob $Harg $Hrole] as ⟨Hob, Harg, Hrole⟩
     try wp_auto
+    ihave Hrole := (obsRole_names tc.rc nm st0 d).2 $$ Hrole
     iapply HΦ' $$ %false Harg Hrole Hob
-  wp_apply wp_RegisterObserver r tc.γ tc.rc tc.i o $$ [$Hraft $Ho]
+  wp_apply wp_RegisterObserver r tc.γ { tc.rc with names := nm } tc.i o $$ [$Hraft $Ho]
   try wp_auto
   ipersist Hr
   ihave #Hatt : attP t tc $$ []
   · iunfold attP
-    iexists r
+    iexists r, nm
     iframe Hr Hraft
   wp_apply (wp_broadcast_chan_close ch γa (attP t tc)) $$ [$Hb $Hatt] as -
   try wp_auto

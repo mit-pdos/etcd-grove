@@ -28,7 +28,7 @@ open EtcdGrove.HraftCollect github_com.hashicorp.raft.examples.antithesis
 the collector's machine (net/rpc's codec unregistered, its server's package variables, `log`'s
 initialization): if `D` is well formed, from the machine's share of the start (`collShare P W D`: the
 report protocol `P` with its laws, the report service `collSvc P` at `D`'s collector address in the
-rpc world `W`, `P`'s ghost at the start), the collector `collector.New(n, CheckConfig(d), nil)` of
+rpc world `W`, its claim on the draw for `P`'s ghost at the start), the collector `collector.New(n, CheckConfig(d), nil)` of
 `D`'s `n` servers served there (`Register`, `rpc.NewServer`, `srv.Register`, `Accept` on a goroutine
 of its own) and the idle loop: it never returns; otherwise it returns at once. -/
 abbrev github_com.hashicorp.raft.examples.antithesis.Collect.spec : Prop :=

@@ -42,7 +42,7 @@ theorem Tracer.commitIndex.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF :=
   wp_auto
   wp_apply wp_raftOrNil t tc γa $$ [$Ht] as %r Hr
   (try wp_auto)
-  icases Hr with (%hn | #Hraft)
+  icases Hr with (%hn | ⟨%nm, #Hraft⟩)
   · subst hn
     (try wp_auto)
     iapply HΦ
@@ -55,10 +55,10 @@ theorem Tracer.commitIndex.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF :=
       unfold github_com.hashicorp.raft.cidxProv
       ileft
       ipureintro; rfl
-    · wp_apply wp_CommitIndex r tc.γ tc.rc tc.i $$ [$Hraft] as %c #Hc
+    · wp_apply wp_CommitIndex r tc.γ { tc.rc with names := nm } tc.i $$ [$Hraft] as %c #Hc
       (try wp_auto)
       iapply HΦ
-      iexact Hc
+      iapply cidxProv_names $$ Hc
 
 end proof
 

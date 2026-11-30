@@ -24,12 +24,13 @@ variable [rsem : github_com.hashicorp.raft.Assumptions]
 open EtcdGrove.HraftCheck EtcdGrove.HraftTrace EtcdGrove.HraftCollect github_com.hashicorp.raft.examples.antithesis.tracer
 open github_com.hashicorp.raft.examples.antithesis (ReportV encReport reportOwn)
 
-/-- `t.raftOrNil()`: nil before `Attach`, the server's `*Raft` after. -/
+/-- `t.raftOrNil()`: nil before `Attach`, the server's `*Raft` after (at raft's context with `NewRaft`'s names). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.raftOrNil.spec : Prop :=
   ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa }}
     (App (Val (t @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.ty @!! go!"raftOrNil")) (Val #()))
-  {{ (r : Loc), RET #r; ⌜r = null⌝ ∨ github_com.hashicorp.raft.isRaft r tc.γ tc.rc tc.i }}
+  {{ (r : Loc), RET #r; ⌜r = null⌝ ∨ ∃ nm : github_com.hashicorp.raft.RNames,
+      github_com.hashicorp.raft.isRaft r tc.γ { tc.rc with names := nm } tc.i }}
 
 end spec
 

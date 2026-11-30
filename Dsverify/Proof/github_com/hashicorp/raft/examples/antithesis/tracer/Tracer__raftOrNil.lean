@@ -38,7 +38,8 @@ theorem Tracer.raftOrNil.wp_proof : Tracer.raftOrNil.spec (GF := GF) := by
   ihave #His := ownBroadcastChan_is_chan _ _ _ _ $$ Hb
   wp_auto_lc 1
   wp_apply_core (chan.wp_select_nonblocking_alt [iprop(True)]
-    iprop((∀ r, ⌜r = null⌝ ∨ github_com.hashicorp.raft.isRaft r tc.γ tc.rc tc.i -∗ Φ #r) ∗
+    iprop((∀ r, ⌜r = null⌝ ∨ (∃ nm : github_com.hashicorp.raft.RNames,
+        github_com.hashicorp.raft.isRaft r tc.γ { tc.rc with names := nm } tc.i) -∗ Φ #r) ∗
       «$res0_ptr» ↦ (Perennial.zero_val Loc) ∗ t_ptr ↦ t ∗ £ 1)) $$ [] [HΦ «$res0» t Hlc1]
   · isplitl
     · iintro ⟨HΦ, Hres, Ht, Hlc1⟩
@@ -53,10 +54,11 @@ theorem Tracer.raftOrNil.wp_proof : Tracer.raftOrNil.spec (GF := GF) := by
       · iintro Hd
         imod broadcast_chan_done _ _ _ $$ Hlc1 Hd with #HQ
         iunfold attP at HQ
-        icases HQ with ⟨%r, #Hr, #Hraft⟩
+        icases HQ with ⟨%r, %nm, #Hr, #Hraft⟩
         wp_auto
         iapply HΦ
         iright
+        iexists nm
         iexact Hraft
       · iintro -
         iframe HΦ Hres Ht Hlc1

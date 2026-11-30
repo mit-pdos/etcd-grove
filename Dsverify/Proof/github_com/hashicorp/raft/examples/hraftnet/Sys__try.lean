@@ -86,8 +86,7 @@ theorem Sys.try.wp_proof
       · isplitr
         · ipureintro
           refine ⟨by decide, ?_, by simp [ptrI, interface.mkOk]⟩
-          rw [Hss (uint.nat j) go!"API" hj1 hj6]
-          simp [rpctransport.svcName]
+          rw [Hss (uint.nat j) hj1 hj6]
         isplitr
         · ipureintro; decide
         isplitl [Hst Hlc1 Hlc2]
@@ -258,8 +257,7 @@ theorem Sys.try.wp_proof
     · isplitr
       · ipureintro
         refine ⟨by decide, ?_, by simp [ptrI, interface.mkOk]⟩
-        rw [Hss (uint.nat j) go!"API" hj1 hj6]
-        simp [rpctransport.svcName]
+        rw [Hss (uint.nat j) hj1 hj6]
       isplitr
       · ipureintro; decide
       isplitl [Hst Hlc1 Hlc2]
