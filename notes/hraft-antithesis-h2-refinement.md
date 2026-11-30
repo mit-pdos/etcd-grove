@@ -943,6 +943,7 @@ Tracer: `deliver`/`deliverOne`/`Transport` (unblocked: requests are read-only, h
 
 Tracer: ~~`deliver`/`deliverOne`/`Transport`~~, ~~the store wrappers and `beforeWrite`~~ done (helper ty), ~~the log store's `DeleteRange`, `isLogStoreH` of the traced log store~~ done (helper ls: the three `isLogStoreH` gaps closed raft-side; the copy ticket needs no tracer change); the laws `rxLaws`/`stWriteLaw`/`logWriteLaw`/`logDelLaw`, the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
 Then: the server program (`Server`/`server`), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`), `Proof/.../antithesis/TopLevelRobustness.lean`.
+  The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); open: who draws (the start has no receipt: `collShare`'s `P.G` cannot come from the start), the admin's context over a fixed configuration (`γsOk`'s `cfgFixed = false`), the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4).
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -1235,3 +1236,56 @@ provers', in `Proto/`.)
 Left for the laws' discharge from `Proto/`: `logDelLaw` (the `log.delete` report: `Sim`'s delete law with the
 `FCommit` commit index; the peek's `last` is not passed to the law, which only needs `c`'s provenance), and the
 deployment's `wa` with `cpAnn`.
+
+### Helper mg (2026-11-30): fx merged with cp; the deployment's start, the protocols' part
+
+Branch `hraft-antithesis-h2b-mg/2026-11-30`. No axiom, no `sorry`, no top-level text changed.
+
+**The merge** of fx (`52e209663a`) into the line with cp: `Proto/Defs.lean`, `Proto/Link.lean` conflicted only
+where both extended `antPure` and the take. Both kept: `antPure` holds `CopyOk X.S X.Cm ∧ RunInv X.σ` (in that
+order); `node_take` takes `hcm` and `hR`; cp's `AccOkC` also takes `RunInv σ` (as fx's `AccOk`), so `AccOk.c`
+passes it through and `accOkC_recvAppendDep` ignores it; every destructuring of `antPure` has eight components.
+
+**The start** (`antithesis/Start.lean`, listed in `etc/tier-linking.txt`: it imports `Proto/Link.lean`, linking by
+its name; `gprot/Lb.lean`: `allocPre_psLb`, the bootstrapped state's `psLb` from `allocPre`):
+- `antPre_start D` (at the start, no receipt): `alloc_names … (fx := true)` at `RunNames D γg` (servers
+  `sidsUpTo n`, genesis `genesisOf (bootSrvs n)`, `cfgFixed = true`), `opsAuth γg ∅`, `allocPre γg`, and
+  `antPre γ γa …`: every name of the report protocol fully owned at its first value (collector's table
+  `(replicate n (0,0), init0 (checkCfg D))`, empty token/ticket maps, per server view `bootV g`, slot `(0,false)`,
+  taken counter 0, no registration, arm slot `none`).
+- `ant_draw` / `ant_draw_deploy` (with `receipt 2`): `Inv γg` (`alloc_init`), **`antInv ac` from `sim_init`**
+  (`antSt0`: nodes `(0,0)`, checker `init0 cfg`, raft `init`, views `bootV g`, `Tm = Cm = ∅`; `antPure` from
+  `sim_init`, `init_inv`, `copyOk_init0`, `fixed_init`/`lsa_init`; the σ link at `psLb γg init` with the client
+  quarter of every image, `imgOk_init`/`imgD_boot`), the collector's `(antProto ac).G (replicate n (0,0))
+  { state := init0 cfg }` (`collShare`'s ghost), and per server `antSrvPkg ac γa i` (raft's `alloc_init` bundle
+  with raft's image quarter; the tracer's halves: `viewH … (bootV g)`, `slotH … 0 false`, `armH γa i none`).
+  `ac = antCtxOf γ cfg γg γa fired linkMask hfx` (`ids = γg.srvs`, `lk = lkC …`, `fired`/`linkMask` parameters:
+  the server program's choices).
+
+**Not done, and why** (a record of what `hraft_ant_start` needs; none is a top-level change):
+1. **Who draws.** `alloc_init` needs `⧗ 2`, which only a program's counted steps issue; the deployment's start has
+   none. So neither `Inv γg` nor `antInv` (its σ link needs `psLb γg` and the image quarters, both after
+   `alloc_init`) nor the collector's `P.G` (it holds `antInv`) exists at the start, and **`collShare`'s `P.G …`
+   (`Collect.spec`'s premise) cannot be given by the start**. mc's `antithesis/OrchDefs.lean` header ("the first
+   configuration is drawn once, before the start") has the same problem. Proposal: a draw invariant, as the kit's
+   `drawInv`, holding `antPre_start`'s output (undrawn) or the drawn state (`Inv γg`, `antInv`, per server its
+   `antSrvPkg` or its token, the collector's `G` or its token); the first of the servers and the collector to have
+   `⧗ 2` (any counted step gives them, `wp_GoInstruction_receipt`) draws with `ant_draw_deploy`, each takes its
+   share. `collShare` then holds the draw invariant and a token instead of `P.G`, and `Collect`'s proof draws or
+   takes before `collector.New` (needs a counted step before it). Lead's decision (it changes `Collect`'s spec).
+2. **The admin's context.** fx's kit `γsOk K` says `(K.γs n).cfgFixed = false` for every size, and mc's
+   `adminShare K` (so `orchShare`) and the antithesis `admin.spec` take it (through the kit's `adminCtx K`); the
+   traced run's protocol has `cfgFixed = true`, so `orchShare` cannot hold. The kit's `admin_dep` uses `cfgFixed =
+   false` only for the membership-change kinds `0..3`; the antithesis admin asks only kind 4 (a transfer).
+   Proposal (proof-internal, kit-trivial): a transfer-and-status context `adminCtxT K` (`kitSS`, the server
+   addresses, the draw and the drawn servers, no `γsOk`), `adminCtx K ⊢ adminCtxT K`, `admin_depT` (kind 4) and
+   `status_dep` over it, `AdminTarget`/`adminTarget`'s specs over `adminCtxT`; the antithesis `admin.spec` and
+   `adminShare` over `adminCtxT` with a `cfgFixed = true` variant of `γsOk`.
+3. **The world's services.** The kit's `kitSS K` (in `cliShare`, the antithesis `Client.spec`'s premise, and
+   `adminShare`) fixes the servers' `RaftRPC` service to `raftSvc … (raftAnn RaftHooks.trivial)`; the traced
+   servers' transport carries the tracer's annotations (`tracerHooks`, cp's `cpAnn` in `(wa j).req`), so the
+   traced world's `SS` differs at `RaftRPC`. The clients use only `API`: their premise should be the `API` half
+   of `kitSS` (what `RaftRPC` serves is the server program's spec, still missing).
+4. **The server's share** beyond `antSrvPkg`: its `AntCtx` (with `fired`/`linkMask` and the hooks' laws, the
+   kit's `frInv`/`linStep` over `opsAuth γg ∅`, which `antPre_start` keeps for the drawer: `frInv_init`), the
+   report sequence `R 0`, `tracerHooks` with its `req`/`flight`/`done`: all set by the server program's spec.

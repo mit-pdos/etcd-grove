@@ -71,3 +71,4 @@ Dsverify.Proof.gryff.examples.gryffnet.cmd.server1.Boot  # wp_initialize'_own: o
 Dsverify.Proof.gryff.examples.gryffnet.cmd.server2.Boot  # wp_initialize'_own: over net/rpc's and masterlib's wp_initialize' (their InitLinked, issue #61)
 Dsverify.Proof.gryff.examples.gryffnet.cmd.server3.Boot  # wp_initialize'_own: over net/rpc's and masterlib's wp_initialize' (their InitLinked, issue #61)
 Dsverify.Proof.gryff.examples.gryffnet.cmd.server4.Boot  # wp_initialize'_own: over net/rpc's and masterlib's wp_initialize' (their InitLinked, issue #61)
+Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Start  # ant_draw: over Proto.Link (lkC, the σ link; linking by its name), the start of hraft_antithesis_robust_nocrash
