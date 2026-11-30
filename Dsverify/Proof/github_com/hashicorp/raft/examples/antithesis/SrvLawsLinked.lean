@@ -322,7 +322,7 @@ theorem antCh_respLaw (N0 : AntNm) (rc : RCtx GF) (i : SID) (hk : RaftHooks GF)
   intro m ok rt A B im γc _ _
   rw [hrc, hnet]
   simp only [antNetHooks, tracerHooks]
-  iintro ⟨-, -, HL, HS, Hq, Hpw⟩
+  iintro ⟨-, -, -, HL, HS, Hq, Hpw⟩
   imodintro
   isplitr; · itrivial
   iframe HL HS Hq
@@ -548,7 +548,8 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   isplitr; · iexact Hrx
   isplitr; · iexact Hsw
   isplitr; · iexact Hlw
-  iexact Hld
+  isplitr; · iexact Hld
+  rw [hhk]; simp only [antTc, antT, antHooks, tracerHooks]; iintro !>; itrivial
 
 /-! ## `antSrvLaws.law` -/
 
