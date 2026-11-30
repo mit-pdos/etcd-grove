@@ -34,7 +34,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.deliv
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.deliver.spec (GF := GF) (hG := hG) := by
-  intro t γ snapP i W C cmd data hb Q
+  intro t γ snapP wa i W C cmd data hb Q
   wp_start as ⟨#Ht, Hpre⟩
   ihave #Henv := dialEnv_of_pkg $$ Hpkg
   iunfold dialEnv at Henv
@@ -47,13 +47,13 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.deliv
   imod start_bag Q _ rch γr (by simp) $$ Hrch Hown with #Hbag
   ispecialize Hpre $$ %rch %γr Hbag
   ipersist t
-  wp_join iprop(∃ f : GoFunc, fn_ptr ↦ f ∗ (⌜f = func.nil⌝ ∨ (⌜hb = true⌝ ∗ github_com.hashicorp.raft.hbHandler γ i f))) with [fn] as ⟨%f, fn, Hfo⟩
+  wp_join iprop(∃ f : GoFunc, fn_ptr ↦ f ∗ (⌜f = func.nil⌝ ∨ (⌜hb = true⌝ ∗ github_com.hashicorp.raft.hbHandler γ (wa i) i f))) with [fn] as ⟨%f, fn, Hfo⟩
   · iexists _; iframe fn; ileft; ipureintro; rfl
   · wp_apply wp_Lock $$ [$Hmu] as ⟨Hlk, Hinv⟩
     iunfold hbInv at Hinv
     icases Hinv with ⟨%f, Hf, Hfo⟩
     wp_auto
-    ihave #Hfo' : (⌜f = func.nil⌝ ∨ github_com.hashicorp.raft.hbHandler γ i f : IProp GF) $$ [Hfo]
+    ihave #Hfo' : (⌜f = func.nil⌝ ∨ github_com.hashicorp.raft.hbHandler γ (wa i) i f : IProp GF) $$ [Hfo]
     · icases Hfo with (%H | #H)
       · ileft; ipureintro; exact H
       · iright; iexact H
@@ -88,7 +88,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.deliv
     iunfold github_com.hashicorp.raft.isRpcChan at Hrpc
     icases Hrpc with ⟨%γc, #Hcb⟩
     (try wp_auto)
-    wp_apply (wp_bag_send γc ch _ (github_com.hashicorp.raft.rpcP γ snapP i)) $$ [$Hcb $Hrp]
+    wp_apply (wp_bag_send γc ch _ (github_com.hashicorp.raft.rpcP γ (wa i) snapP i)) $$ [$Hcb $Hrp]
     wp_join_done
     (try itrivial)
   wp_apply (wp_bag_receive γr rch Q) $$ [$Hbag] as %rv HQ

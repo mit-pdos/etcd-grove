@@ -49,8 +49,22 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
   · iframe #; ipureintro; exact Hok
   wp_if_destruct
   · iapply HΦ; iframe
-  · wp_apply wp_observe $$ [$Harg $Htok] as ⟨Harg, Htok⟩
+  · -- (#68 H2 R6) the observers get a quarter of the new role
+    ihave ⟨Hst, Hq⟩ := (ghostVar_split_half rc.dur.role (1 : Qp).half st).1 $$ Hst
+    wp_apply (wp_observe r γ rc i s _ tid st0) $$ [$Harg $Htok Hq] as ⟨Harg, Hro, Htok⟩
     · iframe #
+      unfold obsRole roleW
+      iright; iexists st; iframe Hq; ipureintro
+      refine ⟨rfl, ?_⟩
+      first | assumption | (intro h; subst h; simp_all)
+    unfold obsRole roleW
+    icases Hro with (%h | ⟨%st', -, Hq⟩)
+    · exfalso; exact h _ rfl
+    icombine Hst Hq gives %hh
+    have e := hh.2
+    subst e
+    ihave Hst := (ghostVar_split_half rc.dur.role (1 : Qp).half _).2 $$ [Hst Hq]
+    · iframe
     iapply HΦ; iframe
 
 end proof

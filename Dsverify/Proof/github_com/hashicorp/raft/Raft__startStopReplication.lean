@@ -304,9 +304,8 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
             iexists γs; unfold replStopCh; iexists stopCh; iframe #
           iframe; ipureintro; rfl
         wp_apply (wp_asyncNotifyCh γtr trig (fun _ => iprop(True))) $$ [$Htrb]
-        wp_apply (wp_observe r γ rc i s _ tid) $$ [$Hr $Htok] as ⟨-, Htok⟩
-        · iapply obsArg_other γ i s _ (mkOk_ne_leaderObs _ _ peerObs_ty_ne)
-            (mkOk_not_raftState _ _ peerObs_ty_ne)
+        wp_apply (wp_observe r γ rc i s _ tid) $$ [$Hr $Htok] as ⟨-, -, Htok⟩
+        · iapply (obsArgRole_other (st0 := W32 0)); exact peerObs_ty_ne
         wp_for_post
         iframe
         iexists (k + 1), <[sv.ID' := true]> ic, <[sv.ID' := «$r0_ptr»]> rm, sv
@@ -424,9 +423,8 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
         wp_apply (wp_stop_close γs ch) $$ [$Hstc $Hcr]
         wp_apply (wp_mapDelete rs m' key ServerID.ty (go.GoType.PointerType followerReplication.ty))
           $$ [$Hrsm] as Hrsm
-        wp_apply (wp_observe r γ rc i s _ tid) $$ [$Hr $Htok] as ⟨-, Htok⟩
-        · iapply obsArg_other γ i s _ (mkOk_ne_leaderObs _ _ peerObs_ty_ne)
-            (mkOk_not_raftState _ _ peerObs_ty_ne)
+        wp_apply (wp_observe r γ rc i s _ tid) $$ [$Hr $Htok] as ⟨-, -, Htok⟩
+        · iapply (obsArgRole_other (st0 := W32 0)); exact peerObs_ty_ne
         unfold forMapPostcondition
         iright; ileft
         isplit

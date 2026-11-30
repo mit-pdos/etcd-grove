@@ -43,12 +43,14 @@ theorem pipeFut_intro
       fl.[appendFuture, go!"start"] ↦□ ts ∗ fl.[appendFuture, go!"req"] ↦□ args ∗
       fl.[appendFuture, go!"resp"] ↦□ resp ∗ args ↦□ rq ∗ github_com.hashicorp.raft.aeReq γ rq snd T prev pt ents lci ss ∗
       resp ↦ rp ∗ github_com.hashicorp.raft.pipeResp γ rp j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci) ⊢
-      github_com.hashicorp.raft.pipeFut γ j T (interface.mkOk (go.GoType.PointerType appendFuture.ty) #fl) := by
+      github_com.hashicorp.raft.pipeFut γ github_com.hashicorp.raft.RaftHooks.trivial j T (interface.mkOk (go.GoType.PointerType appendFuture.ty) #fl) := by
   iintro ⟨#Hpkg, #Hstart, #Hreq, #Hresp, #Hargs, #Hrq, Hrp, Hpr⟩
   unfold github_com.hashicorp.raft.pipeFut
+  ihave #Hann := github_com.hashicorp.raft.respAnn_trivial (GF := GF) j (.ae snd T prev pt ents lci)
+    rp.Success' (uint.nat rp.Term')
   iexists (interface.mk (go.GoType.PointerType appendFuture.ty) #fl), args, resp, rq, snd, prev, pt,
     ents, lci, ss, rp
-  iframe Hargs Hrq Hrp Hpr
+  iframe Hargs Hrq Hrp Hpr Hann
   isplitr
   · ipureintro; rfl
   isplitr
@@ -101,12 +103,14 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.run.wp
   iintro %fl Hf
   iNamed Hf
   wp_auto
-  wp_apply (lc := 4) (wp_AE t γ snapP i W C go!"" j args resp rq rp0 DfracDiscarded snd T prev pt ents lci ss)
-    $$ [$Htr $Hargs $Hrq $Hrp] as %err ⟨-, Hres⟩
+  ihave Hwr : (ChanAnn.req (wa j) (.ae snd T prev pt ents lci) : IProp GF) $$ []
+  · rw [Hwa]; iapply reqAnn_trivial
+  wp_apply (lc := 4) (wp_AE t γ snapP wa i W C go!"" j args resp rq rp0 DfracDiscarded snd T prev pt ents lci ss)
+    $$ [$Htr $Hargs $Hrq $Hrp $Hwr] as %err ⟨-, Hres⟩
   ihave Hdone : (∃ rp : github_com.hashicorp.raft.AppendEntriesResponse, resp ↦ rp ∗
       github_com.hashicorp.raft.pipeResp γ rp j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci)) ∗
       (⌜err = interface.nil⌝ ∨ github_com.hashicorp.raft.errOk err) $$ [Hres]
-  · icases Hres with (⟨%Herr, %rp, Hrp, Hae⟩ | ⟨#He, Hrp⟩)
+  · icases Hres with (⟨%Herr, %rp, Hrp, Hae, -⟩ | ⟨#He, Hrp⟩)
     · isplitl [Hrp Hae]
       · iexists rp
         iframe Hrp

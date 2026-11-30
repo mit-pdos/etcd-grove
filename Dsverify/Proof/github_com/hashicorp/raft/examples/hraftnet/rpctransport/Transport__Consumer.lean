@@ -29,7 +29,7 @@ set_option goose.wp.extras true
 
 theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Consumer.wp_proof :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Consumer.spec (GF := GF) (hG := hG) := by
-  intro t γ snapP i W C ch
+  intro t γ snapP wa i W C ch
   wp_start as ⟨#Ht, #Hc⟩
   wp_auto
   iapply HΦ; itrivial

@@ -240,6 +240,20 @@ client; the kit instantiates it trivially (`True`), so the existing theorems onl
   role; `State()`'s spec returns the ghost's value. *Why:* `LogStore`'s choice between `LeaderAppend` and
   `StoreEntries`, and `AdoptTerm`/`StartElection`'s role test, read the role the checker holds, which
   must be raft's. ~0.4-0.8k.
+  **Done 2026-11-30 (helper re):** the role ghost is `rc.dur.role` (a crash-state name: the window families name only
+  `rc.dur`; allocated by `durNames_alloc`, handed to `NewRaft`); the main goroutine lends a quarter (`roleW rc st`) to
+  every write window (`winRes`'s `winRole`, none for a discard; the `LastVoteCand` window) and to a role change's
+  observers (`obsRole rc st0 d`, through `observe`/`filterOk`); `Raft.State()` returns `st` exactly with `roleW rc st`.
+- **R3 status (helper re, 2026-11-30).** Leader: `voteTally` keeps each grant's report (`voteAnn`: own vote or
+  `respAnn`); `obsArg γ hk i s leaderObs = leaderIs ∗ voteQuorum γ hk i s.term`. Election: the `.term .elect`
+  window carries `winElect` = `electWhy γ rc i T` = `⌜rc.pvd = true⌝ ∨ rc.hk.net.tn i ∨ pvQuorum ∨ ⌜pvTallyPending⌝`
+  (`RCtx.pvd`, `NewRaft`'s premise `c.PreVoteDisabled' = rc.pvd`; the transfer flag's cell holds `hk.net.tn i` when
+  true). Left: the pre-vote tally (voter tokens on `pvP`, `pvTally` in `runCandidate`), then drop `pvTallyPending`.
+  **Done (helper pv, 2026-11-30):** `pvP γ hk i T V γp` carries the voter's token `j ↪[γp] ()` and `⌜j ∈ V⌝`
+  (`preElectSelf` allocates `γp` and asks the voters `V = cfgOfC γ.cv s.log`, as `electSelf`); `runCandidate`'s
+  pre-election phase (`candPhase`, new argument `pg`) holds `Lq = s0.log` and `pvTally γ hk i T γp G` (distinct
+  voters, each with `pgAnn`) with `uint.nat pg = G.length`; a won pre-election gives `pvQuorum` (`pvTally_quorum`)
+  to `electSelf`. `electWhy` is `⌜rc.pvd = true⌝ ∨ rc.hk.net.tn i ∨ pvQuorum γ rc.hk i T`: no vacuous disjunct.
 - **R7 Pre-vote off** (found by helper leaf; approved by the coordinator 2026-11-30: `PreVote` stays in the deployment). *Today:* raft's
   `cfgOk` (`core/Defs.lean`) requires `PreVoteDisabled = false`: `NewRaft`'s spec covers pre-vote on only
   (every kit runs `DefaultConfig`). *With:* the conjunct dropped; `runCandidate`'s `preVoteDisabled` branch
