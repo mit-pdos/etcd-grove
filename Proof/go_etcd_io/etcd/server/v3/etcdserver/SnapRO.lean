@@ -76,6 +76,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions] -- `isWalStorage` (`storage.walOpen`: the handle's `w.drop`, R3-38)
 
 
 /-- **The alarm store `a`'s apply contract on whichever backend it is on** (persistent; D22 receiver

@@ -831,3 +831,44 @@ where `Assumptions` comes from on each side). The etcdserver and WAL `Link`s sta
 **Next:** merge row 3's later branch (with its Perennial `d76fe0fd5`) once the coordinator says so, or wait for
 row 3 to finish `ReadAll`/`validSnapshotEntriesPinned`/the tester; then rebuild `targets1.txt`, the build of
 record and `tcb-report.py --check` on wal-fsext/wal-safe/wal-tester. W1 step 2 not started.
+
+## 23. W1-C (2026-11-30): `SnapTake`/`SnapRO` fixed; step 2's plan on the unblocked modules; START HERE for the next agent
+
+**`Assumptions` diagnosis (not merge damage):** row 3's `19541e2b41` (R3-38, in `3b0649e484`) ends `walHdl` with
+`walRcp` (the handle's `w.drop` field), so `WalFs.walOpenWS` (`HandleShared.lean`), hence `storage.walOpen`
+(`WalRecs.lean`, `[wal_sem]`), hence `isWalStorage` (`WalApi.lean`), now take `wal.Assumptions`, which a server
+section gets from `etcdserver.Assumptions.import_wal_Assumption`: `isWalStorage` gained a
+`[package_sem : etcdserver.Assumptions]` binder (Lean includes it because it is used). `SnapTake.lean`'s and
+`SnapRO.lean`'s `section defs` (row 3's text, unchanged since lean) had only `raftAsm`, so `srvSnapDir` (L103)
+and `srvSnapRO` (L505) failed at row 3's own head too (row 3 had not built the server there). **Fix:**
+`variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]` in both sections (internal defs
+gain an instance binder; every user already has one in scope).
+
+**Step 2 plan (option (a), §18), split by what row 3 blocks:**
+1. Pure, unblocked (`storage/wal/` below the reader): the wire lemma and codec laws are in (W1-O/P; `TypOk`
+   six types since W1-M). `TailCrashPure.lean`'s additive helpers from the WIP (`two_le_encRec`, `take_ext`,
+   `frame_getD_core`, `frame_set01`, `set_getD_self`; no statement changed) are a patch, NOT checked (stopped at
+   the context limit): `/shared/tmp/w1/w1c-tailcrashpure-helpers.patch`; lean-check `-a` then commit.
+2. The restatement proper (`TailAsOf` over `W1Bytes`, `tail_frame_matchV`/`tail_decodeV`/`tail_decode` to
+   `StopAt`, `TailCrashW`/`TailCrash` `htyp`, `PendStop`'s last conjunct, `pendStop_transfer`): the WIP
+   `/shared/tmp/w1-q/step2-wip.patch` still applies cleanly to this branch (`git apply --check`), but it
+   cannot be committed alone: `PendStop`'s consumers break (`ReadAllFiles.lean:168` `walDecodeFiles_running`,
+   then §18's nine users of `walReadFiles_running`: `ReadAllSegment`, `ReadAllLoop`, `UnsavedDefs`,
+   `ReadAllPure`, `ReadAllWFPure`, `VsePure`, `ReadAllLoopP`, `WAL__ReadAll`), and those are the reader that
+   row 3's open R3-38 work is rewriting (`ReadAllIdx`, `validSnapshotEntriesPinned`, the drop arm of
+   `ReadAll`'s fold). Option (a)'s weakened `ValidSnapshotEntries` post and `ReadAll` premise sit in exactly
+   those modules. **Blocked on row 3** (hard stop: needs row 3's later commits); do it on top of them.
+3. After row 3: apply the patch, carry `Y` (§18's prepared form) through the nine users, weaken VSE's post /
+   `ReadAll`'s premise (an internal spec change, decided (a) by etcd-grove-03), `RepairDecode`, `CrashStart`,
+   `CutCrash`, `PurgeW1`, etcdstart's `walBoot0`; last `W1.lean`'s `W1Bytes` (trusted text: report first).
+
+**Build** `/shared/tmp/w1/build4.log` (build `20261130-031906-231951`; targets `/shared/tmp/w1/snaptargets.txt`, the 35
+users of the snapshot defs): `SnapTake`, `SnapRO` **built**; 3 failures: `InvWalCrashPure` (row 3's, no `drop`
+arm, known); `ApplyAllSnapLemmas.lean:393` (same `Assumptions` pattern, a section without `package_sem` now
+reaching `isWalStorage` through `srvSnapRO`: a one-line follow-up of this fix, not done: stopped by the
+coordinator at the context limit); `StopShutdown.lean:712` (`istart: walCommitMono Hsw is not an emp valid`:
+row 3's §F4 `walFilesC`'s `walCommitMono`, open row-3 work, first reached now that `SnapRO` builds).
+**Blocked only by row 3:** WAL `Link`, WalTester `TopLevel*`, etcdserver `Link` (behind `ReadAllIdx`,
+`validSnapshotEntriesPinned`, `SimFold`, `InvWalCrashPure`, `RnNewStorage`, `StopShutdown`), and step 2 (2)-(3).
+**Next:** fix `ApplyAllSnapLemmas:393` (add the section variable), check and commit the helpers patch, rebuild
+`snaptargets.txt`; the rest after row 3's later commits.
