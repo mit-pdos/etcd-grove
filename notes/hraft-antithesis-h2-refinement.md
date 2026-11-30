@@ -1221,6 +1221,73 @@ report withdraws it; the only raft change is that the sync's peek can compare th
 4. The deployment's start must allocate `roleSI` per server (`roleSI_alloc` from `roleMu`'s former half split in two)
    and give the tracer `antRoleR γr γo i`; `srvLaws`' store laws are now the restated ones.
 
+### Helper sr (2026-11-30): the outgoing calls' laws (vote, pre-vote, TimeoutNow), the deployment's wire; what blocks the rest
+
+Branch `hraft-antithesis-h2b-sr/2026-11-30`. New `antithesis/TracerTx.lean` (linking, listed in `etc/tier-linking.txt`:
+it imports `TracerInv`). No axiom, `sorry`, premise of a top-level statement, spec text or raft change.
+
+**Proved** (`TracerTx.lean`):
+- **The deployment's wire** `antWa γ j` (for `LawCh.wa`): a request carries an append's copy ticket (`cpAnn`) and its
+  sender's term token, a vote request its sender's term token and vote fact, a TimeoutNow its fact, a pre-vote nothing
+  (what raft's `reqAnn` needs at the delivery, besides the deployment's `req`/`flight`); a response carries raft's
+  response annotation over the tracer's hooks (`antWa_resp`: `(antWa γ j).resp ⊢ respAnn hk`, for any hooks whose
+  `net` is `tracerHooks γ …`'s, as tp's `antHooks`); `ns = true`.
+- `antV_keep` / `antV_keepFree` / `antV_keepT`: **a report that leaves the view as it is** (send, return, fail) over
+  `antRV`, from its acceptance at every view (`antV_reportKeep` with `f = id`); `emitStep_preI`, `psLb_srv`,
+  `accOk_returnFree`, `cpOk_noAE` (a send that is no append's), `repFits_ret`/`repFits_send`, the `2^63` bridges
+  (`rvReqV_eq`, `pvReqV_eq`, `voteRespV_eq`: a report's `int` fields are `Sim`'s `Nat`s below `2^63`).
+- **No hypothesis:** `ant_tnReturn`, `ant_pvReturn` (`sim_returnFree`), `ant_failLawsV` (the four `rpc.fail` laws
+  over `antSCV`: dl's `ant_failLaws` was over `antR`, which the deployment no longer uses).
+- **Over explicit hypotheses** (persistent, per node `i`; each true of the Go code, each a raft-contract or role-protocol
+  export not yet made): `ant_rvSend` (`RvSendH`), `ant_rvReturn` (`RvRetH`), `ant_pvSend` (`PvSendH`), `ant_tnSend`
+  (`TnSendH`); **`ant_rvLaw`, `ant_pvLaw`, `ant_tnLaw`**: `rvLaw`/`pvLaw`/`tnLaw tc (antWa ac.γ)` whole, from `antInv`,
+  `gprot.Inv`, the node's `Tok.ready` and those hypotheses. The hypotheses:
+  - `RvSendH`: a vote request the node sends is its own (`c = i`: raft's `isTransport` quantifies over the candidate;
+    Go: `electSelf`'s `Candidate`/`getRPCHeader` are `localID`), its fields below `2^63` (rp's item 3), and its vote
+    fact and term token minted (the "elected in `T`" record: the election's `CurrentTerm` report mints the vote fact,
+    `accOk_stableSetElect`; the client must find it at the send, a per-term record in `antRV` or the role protocol);
+  - `RvRetH`: the same request facts and the answer's term below `2^63` (`termOk` bounded: rp's item 3);
+  - `PvSendH`: the checker's `preVote` is on when raft sends a pre-vote (raft's `pvReq` does not say raft's
+    `Config.PreVote`, which the deployment sets from `D.preVote`), the request's three fields below `2^63` (`pvReq` bounds
+    only nothing: its `LastLogIndex`/`LastLogTerm` are not raft facts at all);
+  - `TnSendH`: a TimeoutNow the node sends is its own (`c = i`), to another server (`j ≠ i`), the node a reported leader
+    (`Tok.leader` of some term: the role protocol's leader record, rp's item 2).
+
+**Not done, and why** (each a change outside the client, or the lead's decision):
+1. **`aeLaw`'s return step is unprovable as stated** (finding). It must give raft's `aeFail γ hk.noSnap rp j T prev hb`
+   (`noSnap = true` in H2) from `aeReq`, `aeResp` and `(wa j).resp m ok rt`; `aeFail`'s failed-in-`T` case is
+   `failW γ j T prev (uint.nat rp.LastLog')`, about the response's `LastLog`, which no `ChanAnn.resp` (indexed by
+   `m, ok, rt` only) can carry. The responder does give it (`aeReplyObl` returns `aeFail γ (wa i).ns rp …`, `aeRespQ`
+   holds it), but the kit transport drops it: `raftSvc`'s AppendEntries answer (`rpctransport/Facts.lean`) carries
+   `aeRespW` and `wAnn`, not `aeFail`, and `Transport.AppendEntries.spec`'s answer has no `aeFail`. Fix (kit,
+   mechanical): `raftSvc`'s answer carries `aeFail γ (wa j).ns r…` of the decoded response, `RaftRPC.AppendEntries`
+   puts it there from `aeRespQ`, `Transport.AppendEntries.spec` (and the pipeline's) gives it; the kits' `wa` have
+   `ns = false` (`aeFail_false`), so their proofs only pass it. Then `aeLaw`'s return passes it through.
+2. **`aeLaw`'s send step**: `accOk_sendAppend` needs `Tok.leader i T` (as `TnSendH`), `Tok.recd T lci` (the commit
+   `lci` recorded: minted by the previous send of it, or `LedOk` from a quorum's ack tokens, raft's leader `cidxWhy`
+   at the leader's `setCommitIndex`, not carried by `aeReq`), `AEok` (`aeValid`) and `lci ≤ durLb`. The client needs a
+   per-term record of the recorded commits (in `antRV`) and raft's `aeReq` to carry `lci`'s provenance (`cidxProv`).
+   The send's post is `antWa`'s request: the ticket from the answer (`cpOut_send`), the sender's term token.
+3. **`rxLaws`**: the delivery's report (`aeRxLaw`: `accOkC_recvAppendDep` with the wire's ticket; `tnRxLaw`:
+   `accOk_recvTimeoutNow` with the wire's fact) is in reach over `antV_report`, but each must also return raft's
+   `reqAnn` (its `req`/`flight` parts are the deployment's hooks, `LawCh.req/flight`) and the **reply obligation**,
+   whose response case needs the view at the reply against raft's (`replyAppendOk`: `v.dur.term` = the request's term,
+   `ann = none`, the flight, `CommitWhy` from `cidxProv`, rb's `lateCommit_or_covered` with the sender's `aePrev`
+   carried in `antWa`'s request; `replyVote(Led)`: the vote recorded, `rt ≤ v.dur.term`; `replyTimeoutNow`: `tnIn →
+   candidate`). That is the flight design (R5's `done` made from the deployment's `flight`, holding a client ghost of
+   the request in flight and the view's term), not built.
+4. **`applyLaw` and `bootLaw` are unprovable over `srvLaws` as it stands**: `srvLaws` (and tp's `antRcLaws`) ask them
+   for **every** raft context `rc` with the deployment's hooks, so `rc.fsmOwn`, `rc.ownL`, `rc.ownS` are arbitrary.
+   `applyLaw` needs `v.applied` = the FSM's position `k0` (`accOk_fsmApply`'s `v.applied < idx`, no command between),
+   which only an `fsmOwn` holding a ghost half of the view's position gives; `bootLaw` reports what `ownL A ∗ ownS B`
+   hold and `sim_boot` takes the view's `dur`, so `A`/`B` must be pinned to the view (`bootV`), again an `own` with a
+   client ghost. Needed: `srvLaws` fixes `rc.fsmOwn`/`rc.ownL`/`rc.ownS` to the server program's (`server.lean`'s
+   `rcOf`: `inmemLogs γs1`, `kvView γs2`, `service.fsmOwn alb`, which it already passes to `Tracer.Boot`), the
+   traced FSM's `fsmOwn` := the kit store's `∗` a ghost half of `applied` (`tfsm_isFSM` and `tracedFSM.Apply` re-proved:
+   the report moves the half with the view), the traced stores' `own` the same for `dur` (the boot reads them before
+   `NewRaft`). And `bootLaw`'s report needs its own registration path (`sim_boot`, the node not ready; `pendDep` and
+   `tok_stable.law` exclude `boot`: "Helper tv" item 7).
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 Raft side (proof-internal, the approved hook class; no statement text change):
@@ -1256,6 +1323,14 @@ other reports' fit from rf's lemmas when their laws are discharged (a receive's 
 say `snd` is a server).
 Then: the server program (`Server`/`server`), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`), `Proof/.../antithesis/TopLevelRobustness.lean`.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); open: who draws (the start has no receipt: `collShare`'s `P.G` cannot come from the start), the admin's context over a fixed configuration (`γsOk`'s `cfgFixed = false`), the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4).
+
+Tracer laws (helper sr): the deployment's wire `antWa` (`LawCh.wa`), `rvLaw`/`pvLaw`/`tnLaw` whole over `antSCV`
+(`ant_rvLaw`, `ant_pvLaw`, `ant_tnLaw`; the four fail laws `ant_failLawsV`), the TimeoutNow and pre-vote returns with no
+hypothesis, the rest over `RvSendH`/`RvRetH`/`PvSendH`/`TnSendH` (own requests `c = i`, fields below `2^63`, the
+election's vote fact and the leader's `Tok.leader` recorded, pre-vote on iff the checker's); left: `aeLaw` (its return
+needs the kit transport to carry `aeFail`: finding; its send the commit record `Tok.recd`), `rxLaws` (the flight
+design), `applyLaw`/`bootLaw` (`srvLaws` must fix `rc.fsmOwn`/`ownL`/`ownS` to `rcOf`'s, with client ghosts):
+"Helper sr".
 
 Then: ~~the server program (`Server`/`server`)~~ done (helper sv, below: over hypotheses `srvLaws`, the arm `srvArm`, the draw claim), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`, the draw invariant `antDraw` and the machines' claims, `srvArm` and `srvLaws` discharged), `Proof/.../antithesis/TopLevelRobustness.lean`.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); ~~open: who draws, the admin's context over a fixed configuration, the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4)~~ done (helper sv, below).
