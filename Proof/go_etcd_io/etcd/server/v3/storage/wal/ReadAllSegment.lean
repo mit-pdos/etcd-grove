@@ -133,6 +133,7 @@ theorem readAll_before_snap_lt {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M)
   · obtain ⟨op, hop, hx⟩ := List.mem_filterMap.1 hp
     cases op with
     | save hs es => cases hx
+    | drop hs => cases hx
     | snap m al =>
       cases hx
       exact readAll_prefix_snap_lt hb (hpre _ hop)
