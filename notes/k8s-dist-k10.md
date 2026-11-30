@@ -1612,3 +1612,50 @@ at `e0d7c26d17` exit 0, 13079 jobs (`/shared/tmp/k10/build-k10-38-b.log`); at `c
    `.plain` → `false = expiredV .plain`), `IsResourceExpired.spec`, the loop over `r.Events'` with `evsComp`'s list).
 4. `Serve.spec`'s post `∗ ∃ b, rawCompOk x y.Raw' b`; `srvAnsOk_of_serve` (`dist/StoreDo.lean` 142) takes
    `rawCompOk x y.Raw' o.Compacted` instead of `hcp`; follow its callers. Then "K10 complete" and K12b's S6 notes.
+
+## K10-39 (2026-11-30): (d) stopped. The plan's `compacted.spec` is not provable over `rawComp` as planned
+
+**Finding (design step false in Lean; a hard stop, not a soundness finding).** `compacted`'s type switch
+(`storecodec.go:37-45`) does `v := raw.Err.(*storage.StorageError)` and then `v == nil`. In the model the interface
+is `GoInterface.ok ⟨ty, v⟩` with `v : val` untyped: when `ii.ty = *StorageError`, the WP needs `ii.v = #l` (`GoAlloc`
+of the asserted value, then the pointer comparison), and nothing in `errCompOk` gives it. The `.status` view gives
+`err = mkOk *StatusError #l` (with `l ↦□`, so `l ≠ null`: `typedPointsto_not_null`); the `.plain` view excludes
+`*StatusError` (`typeSetContains … APIStatus = false`, against `apierrors.statusErrorPtr_apiStatus`) but **not**
+`*StorageError`: `plainLeaf` excludes it (its `Unwrap`, `storageErrTyOk`), the wrapper disjunct admits it (it has
+`Unwrap() error` and no `Status()`), with `ii.v` unconstrained. And a `*StorageError` does reach a unary `Raw` (a
+Get's "not found", `errIs`'s `storageErrIs`). So `rawCompOk`'s raw half, as the K10-38 plan writes it, is too weak.
+
+**Proposed fix (internal defs only; the coordinator decides).** Add the missing fact to the raw half, not to
+`errCompOk` (whose ~20 construction sites in `callG.lean`/`Calls.lean` would all have to supply it):
+`rawComp r b := (⌜r.Err' = nil⌝ ∗ evsComp r.Events' b) ∨ (errCompOk r.Err' b ∗ ⌜errPtrVal r.Err' ∧ r.Events' =
+slice.nil⌝)`, with `errPtrVal err := ∀ ii, err = .ok ii → ii.ty = seTy → ∃ l : Loc, ii.v = #l`. `Serve` proves
+`errPtrVal` in its unary arms from what `call`'s post already holds on the error (`errIs`: `storageErrIs` gives the
+`*StorageError` as a pointer, `ErrOther` gives `ii.ty ≠ seTy`; the unknown-outcome/client errors are `ErrOther`-like,
+`clientErr_other`). To check first: that every unary arm of `Serve` has `errIs` (or `rawOk`'s `errRep`, whose
+`.other` case says only `≠ nil`, so `errIs` is the one to use) on `y.Raw'.Err'`. If an arm has neither, the fact must
+come from `call.spec`'s post (an internal spec: a stronger post, allowed).
+
+**Also for K12b (S6):** `apierrors.IsResourceExpired` is names-only (`Code/k8s_io/apimachinery/pkg/api/errors.toml`
+does not translate it) and its spec is a named hypothesis with no proof (`?` in `etc/link-lean-first-k8scache.txt`).
+`compacted.wp_proof` takes it as a hypothesis, so the dist top-level would carry it. The way out is the one
+`IsTimeout` took (prove-k8s2): add `IsResourceExpired` to the toml's `translate` and prove it over
+`reasonAndCodeForError` (its body is `ReasonForError(err) == metav1.StatusReasonExpired`); a retranslation, so a
+separate step, but the proof should be as short as `IsTimeout.wp_proof`.
+
+**WIP**, not committed (it does not prove): `/shared/tmp/k10/k10-39-wip.patch` (`git apply` on `c7a788e242`):
+`rawComp`/`rawCompOk` in `Calls.lean` (checked), `Spec/.../k8s/dist/compacted.lean` (checked, imports `dist.Base` and
+`etcd3.Calls`), and `Proof/.../k8s/dist/compacted.lean` up to `wp_auto` (stuck on the type switch's match on
+`r.Err'`, as above). No build of record this round (nothing committed but notes).
+
+### Handoff K10-39 (START HERE)
+
+1. Branch `k12a/2026-11-29` at `c7a788e242` + these notes. Lean not merged. (d) not done.
+2. Decide the fix above (`errPtrVal` in `rawComp`'s error half). Then: apply the WIP patch, add `errPtrVal` to
+   `rawComp`, prove `compacted.wp_proof`: case on `Hr` (Err nil / error half) and `errCompOk` (nil / `.status` /
+   `.plain`); in each, `rw` the `r.Err'` match away (`.status`: `err = mkOk *StatusError #l`, `l ≠ null`; `.plain`:
+   `ii.ty ≠ *StatusError` by `statusErrorPtr_apiStatus`, `ii.ty = seTy → ii.v = #l` by `errPtrVal`); the
+   `IsResourceExpired` call takes `apiErrAt_ok`, and its `□ ∀ w` at the view gives `b' = b`; the events loop is
+   `WellFormed.lean`'s `slice.forRange` pattern (`unfold slice.forRange`, `wp_for` with an invariant "no event
+   before `j` answered `true`", `evsComp`'s `bs`), on `slice.nil` on the error half.
+3. Then items 3-4 of K10-38's handoff (`Serve.spec`'s post, `srvAnsOk_of_serve`), and the Link entry
+   (`wp_compacted` taking `IsResourceExpired.spec` as a hypothesis, in a linking module, e.g. beside `wp_RunStore`).
