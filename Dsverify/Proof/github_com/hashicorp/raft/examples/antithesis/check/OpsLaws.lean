@@ -107,6 +107,20 @@ theorem compareEntriesAux_drop (a b : List Entry) (n : Nat) (x y : Entry) (ha : 
   cases ha; cases hb
   rfl
 
+/-- `Fact.Equal`'s conjuncts, field by field on the Go facts holding `a`, `b`. -/
+theorem Fact_equal_iff {ga gb : G.Fact} {a b : Fact} (ha : factRel ga a) (hb : factRel gb b) :
+    a.equal b = true ↔ (ga.Type' = gb.Type' ∧ ga.Src' = gb.Src' ∧ ga.Dst' = gb.Dst' ∧
+      ga.Term' = gb.Term' ∧ ga.LastLogIndex' = gb.LastLogIndex' ∧ ga.LastLogTerm' = gb.LastLogTerm' ∧
+      ga.PrevLogIndex' = gb.PrevLogIndex' ∧ ga.PrevLogTerm' = gb.PrevLogTerm' ∧
+      ga.Commit' = gb.Commit' ∧ ga.Index' = gb.Index' ∧ entriesEqual a.entries b.entries = true) := by
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ := ha
+  obtain ⟨b1, b2, b3, b4, b5, b6, b7, b8, b9, b10⟩ := hb
+  simp only [sint_eq_iff ga.Term', sint_eq_iff ga.LastLogIndex', sint_eq_iff ga.LastLogTerm',
+    sint_eq_iff ga.PrevLogIndex', sint_eq_iff ga.PrevLogTerm', sint_eq_iff ga.Commit', sint_eq_iff ga.Index',
+    a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, b1, b2, b3, b4, b5, b6, b7, b8, b9, b10]
+  unfold Fact.equal
+  simp only [Bool.and_eq_true, beq_iff_eq, and_assoc]
+
 end laws
 
 end HraftCheck
