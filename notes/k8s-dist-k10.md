@@ -1157,3 +1157,40 @@ not in `listQD` now) times each item's size (`encodeWith_length`: `8 + 5·255 + 
    imports `etcd3.Calls`, where `OutRevsBelow` is; `storeRevBound` would need a move) — decided, not yet done. In
    `Serve.lean`: `Φt` gains `⌜OutRevsBelow (2 ^ 61) x y⌝ -∗`, `hfin`'s disjunct carries it (the four `%_Hob`).
 3. No premise or exported statement changed; no axiom, sorry or trusted text.
+
+## K10-27 (2026-11-30): (c) and (e) done (pure lemmas); (d), (f) and listQD's bound not started (context)
+
+**Count bound (decided by etcd-grove-03, route used):** `kvKeysShortP regP σc`, from `keysOkP σc`, which `listQD`'s pure
+facts already carry (`StoreList.keysOkP_shortP`: the workload's keys are distinct and few). No change to `listQD` or
+`kInvD` for the count, no new premise.
+
+**Done (`OutRevsModel.lean`, now also importing `etcd3/InvP`; `lean-check -a` 0 errors):**
+- (c) `encItemL_prefix_rv`, `encItemsL_rvs_eq` (equal encodings, encoding `< 2^64`: equal revision lists, no `itemOk`),
+  `encItemsL_length_le`, `encItemL_toObj_length` (`≤ 2^22` from `DObj.fits` and a value `≤ 2^20`),
+  `loop_items_length_le`, `outRevsBelow_listOutDriver`, `listRevL_cases`, and
+  `outRevsBelow_lOut c x σ B (hwh : kvWfHist c σ) (hks : kvKeysShortP regP σ) (hv : valsOkP σ) (hB : σ.rev + 1 ≤ B)
+  (h64 : B ≤ 2^63) : OutRevsBelow B x (lOut x σ)`.
+- (e) `outRevsBelow_otherL`, `outRevsBelow_tooLargeL` (any `0 < B`).
+No spec or internal statement changed.
+
+### Handoff K10-27 (START HERE)
+
+1. Branch `k12a/2026-11-29`, head: this notes commit (Lean commits `f6c4accec5` (c), the (e) commit after it). Build of
+   record: see the line below (5 `--leaves` targets of `etcd3/OutRevsModel`).
+2. Next, in order:
+   - `listQD` (`dist/StoreRead.lean`:338, internal): append `∧ σc.rev + 1 ≤ 2 ^ 61` to its pure facts (after `valsOkP σc`);
+     `listD_read_au` gets it from `Hpre`'s last conjunct `σ.rev - σ₀.rev < receiptBound GF` (now dropped by `obtain
+     ⟨-, he, -, hroom, -⟩`), `HbD : σ₀.rev + receiptBound GF ≤ 2^61` and `hs.kvs_rev.2`; fix the destructurings of
+     `listQD`'s facts (`StoreList.listQD_pure`, `StoreListCase` 127/293, `Serve` 750 `Hw.2.2.2.1`).
+   - (d) `runWatchD.spec`'s post: `⌜OutRevsBelow (2 ^ 61) x y⌝` (x is kind 5: only `y.RV'` and the non-error events'
+     revisions). In `runWatchD.lean` the outputs are `wFailedOut` (no events) and `wEventsRawOut (encWEventsL wes) rsl`
+     (two branches: only-Error events, trivial; the stream, `kStreamOk … σ st kes` with `watchQD`'s `Hq` at `σ`):
+     needs each non-error event's object revision `≤ σ.rev` (look for a `kStreamOk` lemma on `e.rv`, through
+     `forall₂ hws` and `decWEventsL_enc`) and `σ.rev < 2^61` (add to `watchQD` as above for `listQD` if absent).
+     NOT scoped yet: check first that the stream's revision bound exists; if it needs new invariant content, stop.
+   - (f) Spec `Serve.lean` post: add `⌜OutRevsBelow (2 ^ 61) x y⌝` beside the 200-events conjunct; `Φt` (Serve.lean:177)
+     takes it; `hfin` (207) takes `⌜OutRevsBelow (2^61) x y⌝` as a pure hypothesis; arms: the four `%_Hob`
+     (521/577/635/707), otherL arms (292…470: `outRevsBelow_otherL`, after `plainOut`: check `OutRevsBelow` is invariant
+     under `plainOut`/`setRaw`, it reads no `Raw'`), the list arm (782: `outRevsBelow_lOut` at `σc` from `listQD`, then
+     `lOut_sameL`, `Hy`), the watch arm (from (d)).
+3. No premise or exported statement changed; no axiom, sorry or trusted text.
