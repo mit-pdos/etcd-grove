@@ -19,7 +19,9 @@ Read 2 returns an older state than read 1, although read 1 finished first. So th
 #603 ([comment](https://github.com/hashicorp/raft/issues/603#issuecomment-2255962428)) discusses a read that pauses
 while another leader commits a write. That read may miss the write, because the write is concurrent with it. Here, read
 2 starts after read 1 has returned `w`, so read 2 must see `w`. The order suggested in #603 avoids this: read the FSM
-first, then call `VerifyLeader`. A `Barrier` before every read also avoids it, but it costs a log write.
+first, then call `VerifyLeader`. With that order, the problem here is that S1 shows `w` after it has stepped down,
+before the leader's FSM does. Reading first prevents that, because a read then only returns state from a server that
+was still the leader when it read. A `Barrier` before every read also avoids it, but it costs a log write.
 
 `VerifyLeader` does not wait for the leader's FSM. With a quorum of one,
 [`verifyLeader`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L966-L975)
