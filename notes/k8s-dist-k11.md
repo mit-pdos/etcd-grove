@@ -43,7 +43,7 @@ whose history is `pfxChs σ ++ chsFrom … [[put …]]` (`chsFrom_append`), the 
   `KeyHistV`, `keyValue_view`, `mem_chsFrom`, `mem_changesAt`, `keyHist_of_V`, `KeyHistV_cas`, `pfxLocal_cas`,
   `cas_new_okC`, `CNamesD`, `seenOkD`, `keyOkV`, `histOkV`, `Wc`, `cinvD` (`kvClientN.@"k8scmp"`), `cmpShare`,
   `casAuD`, `casOk_of_cinvD`, `keyHistOk_of`, `keyReadOk_of_cinvD`, `readAu_checkD`, `revOk_lbD`.
-- First: the initial build (log `/shared/tmp/k11/build1.log`) must have finished; then
+- First: the initial build finished (build 20261130-001436-3101296, 12624 jobs, exit 0, log `/shared/tmp/k11/build1.log`; leaves k8s `dist.Results`, `compactor.Results`); then
   `etc/lean-check.py --packages=/shared/tmp/manifest-f5be.json <CmpInv.lean>` and fix errors top-down. Likely
   spots: `keyValue_view`'s `congr 3`, `pfxLocal_cas`'s `simp [tOpOf, txn.srvOps, txn.srvOp]` (mimics
   `kvOpStep_cas_win`), `cas_new_okC`'s `simpa`, the `kvPfxP_au1H`/`kvPfxP_seen` instance unification under
