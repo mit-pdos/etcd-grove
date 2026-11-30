@@ -100,7 +100,7 @@ theorem seedSharedL_hist (r1 r2 : w64) (h1 : 1 < uint.nat r1) (h12 : uint.nat r1
 
 theorem histN_seedShared (r1 r2 : w64) (h1 : 1 < uint.nat r1) (h12 : uint.nat r1 < uint.nat r2)
     (r : Nat) (hr0 : 1 ≤ r) (hr : r ≤ uint.nat r2) :
-    histN (seedSharedL r1 r2).hist r = seedAt r1 r2 r := by
+    k8s_etcd3.histN (seedSharedL r1 r2).hist r = seedAt r1 r2 r := by
   rw [seedSharedL_hist r1 r2 h1 h12]
   have e : List.range' 1 (uint.nat r2) = List.range' 1 r ++ List.range' (1 + r) (uint.nat r2 - r) := by
     rw [List.range'_append_1]; congr 1; omega
@@ -108,7 +108,7 @@ theorem histN_seedShared (r1 r2 : w64) (h1 : 1 < uint.nat r1) (h12 : uint.nat r1
     have := List.range'_concat (s := 1) (n := r - 1) (step := 1)
     rw [show r - 1 + 1 = r by omega, Nat.one_mul, show 1 + (r - 1) = r by omega] at this
     exact this
-  unfold histN
+  unfold k8s_etcd3.histN
   rw [e, List.map_append, List.take_left' (by simp), e2, List.map_append, List.map_cons, List.map_nil,
     List.getLast?_concat]
   rfl
@@ -175,7 +175,7 @@ theorem runOk_seedShared (r1 r2 : w64) (h1 : 1 < uint.nat r1) (h12 : uint.nat r1
       histAtL (seedSharedL r1 r2).hist q = seedAt r1 r2 (uint.nat q) := fun q hq0 hq =>
     histN_seedShared r1 r2 h1 h12 (uint.nat q) hq0 hq
   have hN : ∀ r ≤ (seedSharedL r1 r2).hist.length, r = 0 ∨
-      histN (seedSharedL r1 r2).hist r = seedAt r1 r2 r ∧ 1 ≤ r := by
+      k8s_etcd3.histN (seedSharedL r1 r2).hist r = seedAt r1 r2 r ∧ 1 ≤ r := by
     intro r hr
     rcases Nat.eq_zero_or_pos r with h | h
     · exact Or.inl h
@@ -195,10 +195,10 @@ theorem runOk_seedShared (r1 r2 : w64) (h1 : 1 < uint.nat r1) (h12 : uint.nat r1
     have := seedAt_ok r1 r2 h1 _ hq0 hq
     exact ⟨this.1, fun it hit => (this.2 it hit).1⟩
   · rcases hN r hr with rfl | ⟨e, h0⟩
-    · simp [histN, zSt]
+    · simp [k8s_etcd3.histN, zSt]
     · rw [e]; exact (seedAt_ok r1 r2 h1 r h0 (by omega)).1.1
   · rcases hN r hr with rfl | ⟨e, h0⟩
-    · simp [histN, zSt] at hit
+    · simp [k8s_etcd3.histN, zSt] at hit
     · rw [e] at hit
       have := seedAt_ok r1 r2 h1 r h0 (by omega)
       exact ⟨(this.2 it hit).2.1, (this.2 it hit).2.2, this.1.2 it hit⟩

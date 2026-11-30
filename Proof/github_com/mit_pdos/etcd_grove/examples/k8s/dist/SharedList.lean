@@ -157,7 +157,7 @@ theorem mlistL_ren {A : List Nat} {n0 : Nat} {ρ : Nat → Nat} {W : List Nat} {
           have hrs : uint.nat s.st.rv < 2 ^ 64 := by word
           by_cases hn : uint.nat req ≤ n0
           · have := h.seed _ hn
-            unfold histN at this; unfold histAtL; rw [this]
+            unfold k8s_etcd3.histN at this; unfold histAtL; rw [this]
           · have hcs := h.hist _ ht _ (by omega)
               ⟨fun _ => rfl, fun w hw => by
                 obtain ⟨-, h2⟩ := h.cut w hw _ hra
@@ -171,7 +171,7 @@ theorem mlistL_ren {A : List Nat} {n0 : Nat} {ρ : Nat → Nat} {W : List Nat} {
                   · have := h2.mp hc; omega
                   · exact hc⟩
             refine listOutL_ren A ρ x _ _ pre hcs ?_ (fun it hi => ?_) hne hA
-            · show (histN s.hist (uint.nat req)).rv = (histN c.hist (uint.nat req)).rv
+            · show (k8s_etcd3.histN s.hist (uint.nat req)).rv = (k8s_etcd3.histN c.hist (uint.nat req)).rv
               rw [h.shrv _ (by omega) ht, h.chrv _ (by omega) (by omega)]
             · have hs := h.stored _ ht it hi
               have hcu := h.stored_cut _ hs

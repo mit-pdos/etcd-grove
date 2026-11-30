@@ -765,6 +765,25 @@ theorem nodeArm_agree (n : NodeH) (γ : Cluster) (x x' : CrashNames) :
     ⊢ nodeArm (GF := GF) n γ x -∗ nodeArm n γ x' -∗ ⌜x = x'⌝ := by
   unfold nodeArm; exact ApiImpl.nodeArmU_agree n γ x x'
 
+/-- (2026-11-24, the lifetime law: `notes/etcd-dist-d6.md`, T4 round 5) **The node at `n` was started
+at term `T0`** (persistent, sealed): the stored term `RestartNode` read (`σ.hs.Term`, its durable
+state's term). Every `MsgSnap` a `Ready` of `n` hands out is at a term past it
+(`readySnapSources_startTerm`): it was sent by `n` itself, a leader of a term `n` won after the
+restart, not by an earlier run of the same id at a term it led before. One per node
+(`nodeStartTerm_agree`). -/
+@[no_expose] def nodeStartTerm (n : NodeH) (T0 : w64) : IProp GF :=
+  iprop(⌜n.names.sn.t0 = T0⌝)
+
+instance nodeStartTerm_persistent (n : NodeH) (T0 : w64) :
+    Persistent (nodeStartTerm (GF := GF) n T0) := by
+  unfold nodeStartTerm; infer_instance
+
+theorem nodeStartTerm_agree (n : NodeH) (T0 T0' : w64) :
+    ⊢ nodeStartTerm (GF := GF) n T0 -∗ nodeStartTerm n T0' -∗ ⌜T0 = T0'⌝ := by
+  unfold nodeStartTerm
+  iintro %H1 %H2
+  ipureintro; rw [← H1, ← H2]
+
 /-! ## The storage contract at the node API (U8 v2, 2026-10-29; candidate 17 rev 3 §2;
 2026-11-01, durability stage I-4: keyed by the storage key `K`) -/
 
@@ -1691,13 +1710,14 @@ instance committedAtTerm_persistent (γ : Cluster) (N : Namespace) (t c : w64) :
   unfold committedAtTerm; exact ApiImpl.committedAtTerm_persistent γ N t c
 
 /-- Use a pre-restart commit certificate to label a snapshot in a later
-term, even if the WAL lost its most recent HardState commit. -/
-theorem committedAtTerm_mono_term (γ : Cluster) (N : Namespace) (old t c : w64)
+term, even if the WAL lost its most recent HardState commit. (keepfix (c), 2026-11-28) The later term's
+budget comes from a certificate at it (`committedAtTerm`'s `termLB`). -/
+theorem committedAtTerm_mono_term (γ : Cluster) (N : Namespace) (old t c c' : w64)
     (ht : uint.Z old ≤ uint.Z t) :
-    committedAtTerm (GF := GF) γ N old c ⊢ committedAtTerm γ N t c := by
+    committedAtTerm (GF := GF) γ N old c ⊢ committedAtTerm γ N t c' -∗ committedAtTerm γ N t c := by
   unfold committedAtTerm ApiImpl.committedAtTerm
-  iintro ⟨#Hw, Hlb⟩
-  iframe Hlb
+  iintro ⟨#Hw, -, Hlb⟩ ⟨-, #Htlb, -⟩
+  iframe Hlb Htlb
   iapply commitWit_mono_term γ.raft old t c ht $$ Hw
 
 end api
@@ -1715,15 +1735,42 @@ theorem committedAtTerm_committed (γ : Cluster) (N : Namespace) (t c : w64) :
 
 /-- (2026-10-31) **The `Ready` loop's hard state is committed**: the last non-empty hard state
 handed out (`st.hardState`, what etcd's raft loop records as `raftTerm`) is zero, or a leader of its
-term committed the log through its commit index (`committedAtTerm`), which bounds the committed log
-delivered, after a snapshot `Ready` the log up to the snapshot. -/
+term committed the log through its commit index (`committedAtTerm`); either way its commit index
+bounds the committed log delivered, after a snapshot `Ready` the log up to the snapshot (keepfix (c),
+F1, 2026-11-27: the bound for the zero record too). -/
 theorem nodeDriver_hardStateCommitted (n : NodeH) (γ : Cluster) (N : Namespace)
     (st : NodeDriverState) :
     nodeDriver (GF := GF) n γ N st ⊢ nodeDriver n γ N st ∗
-      (⌜st.hardState = hsZero⌝ ∨ committedAtTerm γ N st.hardState.Term' st.hardState.Commit' ∗
-        ⌜(st.delivered.length : Int) ≤ uint.Z st.hardState.Commit'⌝) := by
+      ⌜(st.delivered.length : Int) ≤ uint.Z st.hardState.Commit'⌝ ∗
+      (⌜st.hardState = hsZero⌝ ∨ committedAtTerm γ N st.hardState.Term' st.hardState.Commit') := by
   unfold nodeDriver committedAtTerm
-  exact ApiImpl.nodeDriver_hardStateCommitted_impl n γ N st
+  iintro Hd
+  icases ApiImpl.nodeDriver_hardStateCommitted_impl n γ N st $$ Hd with ⟨Hd, Hc⟩
+  iunfold ApiImpl.hsCommitted at Hc
+  icases Hc with ⟨%Hn, -, Hc⟩
+  iframe Hd Hc
+  ipureintro; exact Hn
+
+/-- (keepfix (c), F2', 2026-11-27) **The `Ready` loop's hard state has a nonzero term once its commit
+index is nonzero** (in a cluster started from a non-empty bootstrap log, `0 < γ.bootLen`): the entry
+at the commit index has a term `≥ 1` and at most the node's. With `nodeDriver_hardStateCommitted`'s
+bound, a non-empty batch of the delivered log comes with a nonzero raft term. -/
+theorem nodeDriver_hardStateTerm (n : NodeH) (γ : Cluster) (N : Namespace) (st : NodeDriverState)
+    (hb : 0 < γ.bootLen) :
+    nodeDriver (GF := GF) n γ N st ⊢ nodeDriver n γ N st ∗
+      ⌜1 ≤ uint.Z st.hardState.Commit' → st.hardState.Term' ≠ W64 0⌝ := by
+  unfold nodeDriver
+  iintro Hd
+  icases ApiImpl.nodeDriver_hardStateCommitted_impl n γ N st $$ Hd with ⟨Hd, Hc⟩
+  iunfold ApiImpl.hsCommitted at Hc
+  icases Hc with ⟨-, %Hp, -⟩
+  iframe Hd
+  ipureintro
+  intro h1 h0
+  have hb' : γ.raft.reBoot ≠ [] := by
+    unfold Cluster.bootLen at hb; exact List.length_pos_iff.mp hb
+  have := Hp hb' h1
+  rw [h0] at this; revert this; word
 
 /-! ### A snapshot the client builds (the snapshot track; open) -/
 
@@ -1881,10 +1928,14 @@ def readyGot (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (st : NodeDri
     -- `nodeDriver_hardStateCommitted` give them after it): a client that enters the batch at its
     -- disk write (etcd's server, at the WAL's `Save`) hands the committed entries on before
     deliveredLogLb n γ N (st.afterReady ce es h L ss).delivered ∗
-    (⌜phsNext st.hardState h = hsZero⌝ ∨
+    -- (keepfix (c) step 1, 2026-11-28: F1's bound in the zero case too, and F2's nonzero term)
+    (⌜phsNext st.hardState h = hsZero ∧ ((st.afterReady ce es h L ss).delivered.length : Int) ≤
+        uint.Z (phsNext st.hardState h).Commit'⌝ ∨
       committedAtTerm γ N (phsNext st.hardState h).Term' (phsNext st.hardState h).Commit' ∗
       ⌜((st.afterReady ce es h L ss).delivered.length : Int) ≤
-        uint.Z (phsNext st.hardState h).Commit'⌝))
+        uint.Z (phsNext st.hardState h).Commit' ∧
+        (0 < γ.bootLen → 1 ≤ uint.Z (phsNext st.hardState h).Commit' →
+          (phsNext st.hardState h).Term' ≠ W64 0)⌝))
 
 /-- (2026-11-12, trace-check implementation step 1; the design's §3.1) **The driver's claim on the
 tokens of a received `Ready`'s messages `ms`** (sealed; exclusive). Untraced `True`. Traced: `ms = []`
@@ -1921,10 +1972,14 @@ def readyGotT (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (st : NodeDr
     readyLeaderMsgs γ N id st ms ss ∗
     readyEnterAt n γ N id st (st.afterReady ce es h L ss) ms WritePt.init ∗
     deliveredLogLb n γ N (st.afterReady ce es h L ss).delivered ∗
-    (⌜phsNext st.hardState h = hsZero⌝ ∨
+    -- (keepfix (c) step 1, 2026-11-28: F1's bound in the zero case too, and F2's nonzero term)
+    (⌜phsNext st.hardState h = hsZero ∧ ((st.afterReady ce es h L ss).delivered.length : Int) ≤
+        uint.Z (phsNext st.hardState h).Commit'⌝ ∨
       committedAtTerm γ N (phsNext st.hardState h).Term' (phsNext st.hardState h).Commit' ∗
       ⌜((st.afterReady ce es h L ss).delivered.length : Int) ≤
-        uint.Z (phsNext st.hardState h).Commit'⌝) ∗
+        uint.Z (phsNext st.hardState h).Commit' ∧
+        (0 < γ.bootLen → 1 ≤ uint.Z (phsNext st.hardState h).Commit' →
+          (phsNext st.hardState h).Term' ≠ W64 0)⌝) ∗
     -- the driver's claim on the messages' tokens
     readyToksClaim n γ N ms)
 

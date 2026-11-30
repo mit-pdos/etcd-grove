@@ -30,8 +30,8 @@ theorem consistentIndex.ConsistentIndex.wp_proof
     (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
     (hR : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG)) :
     consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG) := by
-  intro ci γ b E View RT BL
-  wp_start as ⟨#Hci, Hown, #Hbe, HRT⟩
+  intro ci γ P b rtm E View RT BL
+  wp_start as ⟨#Hci, Hown, Hrtm, #Hbe, HRT⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
@@ -41,25 +41,25 @@ theorem consistentIndex.ConsistentIndex.wp_proof
   wp_auto
   wp_apply wp_with_defer as %defer defer
   iunfold isCI at Hci
-  icases Hci with ⟨#Hinv, #Hmu⟩
+  icases Hci with ⟨#Hinv, #Hmu, #Hpmu⟩
   (try wp_auto)
   -- the fast read: the first linearization point
-  wp_apply_core sync.atomic.wp_LoadUint64 $$ [] [HΦ Hown HRT ci defer «$res0»]
+  wp_apply_core sync.atomic.wp_LoadUint64 $$ [] [HΦ Hown Hrtm HRT ci defer «$res0»]
   · iPkgInit
   iinv Hinv with Hi Hclose
   imod HΦ with ⟨%k, Hk, HΦ⟩
   imodintro
   inext
   iunfold ciInv at Hi
-  icases Hi with ⟨%k0, %t0, Hidx, Hg, Hterm⟩
+  icases Hi with ⟨%k0, Hidx, Hg, Hpk⟩
   iexists k0
   iframe Hidx
   iintro Hidx
   ihave %Heq := ciIdx_agree $$ Hk Hg
   subst Heq
   imod HΦ $$ Hk with HΦ
-  imod Hclose $$ [Hidx Hg Hterm] with -
-  · inext; iunfold ciInv; iexists k, t0; iframe
+  imod Hclose $$ [Hidx Hg Hpk] with -
+  · inext; iunfold ciInv; iexists k; iframe
   imodintro
   (try wp_auto)
   wp_if_destruct
@@ -67,7 +67,7 @@ theorem consistentIndex.ConsistentIndex.wp_proof
     have hk : k ≠ W64 0 := by intro h; subst h; simp at Hif
     simp only [hk, ↓reduceIte]
     (try wp_auto)
-    iapply HΦ $$ Hown HRT
+    iapply HΦ $$ Hown Hrtm HRT
   -- k = 0: load the index from the backend, under the mutex
   have hk : k = W64 0 := by word
   subst hk
@@ -85,14 +85,15 @@ theorem consistentIndex.ConsistentIndex.wp_proof
   dsimp only
   wp_apply HReadTx as %rt ⟨#Hrt, -⟩
   (try wp_auto)
-  wp_apply_core (hR rt E View RT) $$ [HRT] [HΦ Hown Hb1 Hlocked defer ci «$res0»]
+  wp_apply_core (hR rt E View RT) $$ [HRT] [HΦ Hown Hrtm Hb1 Hlocked defer ci «$res0»]
   · iframe Hsch Hrt HRT
   iapply readCIAU_wand $$ HΦ
   iintro %m Hm HRT
+  icases Hm with ⟨#HPm, Hm⟩
   (try wp_auto)
   -- the store: the second linearization point
-  wp_apply_core (hS ci γ m.1 m.2) $$ [] [Hm Hown HRT Hb1 Hlocked defer v «$res0»]
-  · iframe Hpkg; iunfold isCI; iframe Hinv Hmu
+  wp_apply_core (hS ci γ P m.1 m.2 rtm) $$ [Hrtm] [Hm Hown HRT Hb1 Hlocked defer v «$res0»]
+  · iframe Hpkg Hrtm; iunfold isCI; iframe Hinv Hmu Hpmu HPm
   imod Hm with ⟨%k', Hk', Hm⟩
   imodintro
   iexists k'
@@ -100,10 +101,11 @@ theorem consistentIndex.ConsistentIndex.wp_proof
   iintro Hk'
   imod Hm $$ Hk' with Hm
   imodintro
+  iintro Hrtm
   (try wp_auto)
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hb1]
   · inext; iunfold ciLockInv; iexists (GoInterface.ok bi); iexact Hb1
-  iapply Hm $$ [Hown] HRT
+  iapply Hm $$ [Hown] Hrtm HRT
   iunfold ciOwner
   iexact Hown
 

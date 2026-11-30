@@ -483,6 +483,9 @@ private theorem wp_RestartNode_impl
     with ⟨Hg, %fp, %Hfp, #Hfr, #Hcmt⟩
   icases (entails_wand (persistent_entails_left (wand_entails
     (ownRaftGhost_commitWit γ.raft cv.ID' _)))) $$ Hg with ⟨Hg, #Hcw⟩
+  -- (keepfix (c), F2') a nonzero commit index at a nonzero term (`TermPos`)
+  icases (entails_wand (persistent_entails_left (wand_entails
+    (ownRaftGhost_termPos γ.raft cv.ID' _)))) $$ Hg with ⟨Hg, %Htp⟩
   icases (entails_wand (persistent_entails_left (wand_entails
     (ownRaftGhost_logRecs γ.raft cv.ID' _ true)))) $$ Hg with ⟨Hg, %Hwf, #Hrl⟩
   icases (entails_wand (persistent_entails_left (wand_entails
@@ -543,7 +546,8 @@ private theorem wp_RestartNode_impl
   · iframe Hclock Hinst
   let sn : StorNames :=
     { ga := ga, gg := gg, gsv := gsv, gd := gdd, gk := gk, history := history, installs := installs, a0 := max σ.b (uint.nat cv.Applied'),
-      c0 := σ.rcommit, ct := restartCt (fp ++ σ.ents) σ.rcommit, sz := γ.raft.maxData.isSome }
+      c0 := σ.rcommit, ct := restartCt (fp ++ σ.ents) σ.rcommit, sz := γ.raft.maxData.isSome,
+      t0 := S.term }
   let σv : StorState :=
     { prev := σ.base, ents := σ.ents, pend := [], fl := σ.base.index', fr := f,
       sg := σ.b, dt := ∅ }
@@ -638,6 +642,7 @@ private theorem wp_RestartNode_impl
       word)
     (by show LogIndicesOk σ.base σ.ents; rw [Hse]; exact Hwf) rfl Hf.1 (by rw [Hca, HrcN]; exact Hf.2) (Int.le_refl _) (Nat.le_refl _)
     rfl Hlast HAR (.inr HcL') Happ' Hrestore Hcsl HcsOk (fun h => absurd HtrG h)
+    (by show uint.Z S.term ≤ uint.Z (raisedHs (plogLast σv.prev σv.ents) σ.hs).Term'; rw [HsT]; exact Int.le_refl _)
     $$ [Hc HRb HA]
     as %rn %err ⟨⟨%K, #HKn, HFK⟩, -, %s, %r, Hrn, %Herr, %Hsn2, -⟩
   · -- (2026-11-12, trace-check step 5) untraced: the capability's start is the nil logger
@@ -672,8 +677,8 @@ private theorem wp_RestartNode_impl
     rw [HtrG]; iframe Hnc
     -- the attach: a fresh key recording raft's storage names
     imod dghostVar_alloc (GF := GF)
-      ((sn.ga, sn.gg, sn.gsv, sn.gd, sn.gk, sn.a0, sn.c0, sn.ct, sn.sz, sn.history, sn.installs) :
-        Nat × Nat × Nat × Nat × Nat × Nat × Nat × List (Nat × w64) × Bool × Nat × Nat) with ⟨%K, HK⟩
+      ((sn.ga, sn.gg, sn.gsv, sn.gd, sn.gk, sn.a0, sn.c0, sn.ct, sn.sz, sn.history, sn.installs, sn.t0) :
+        Nat × Nat × Nat × Nat × Nat × Nat × Nat × List (Nat × w64) × Bool × Nat × Nat × w64) with ⟨%K, HK⟩
     imod dghostVar_persist K 1 _ $$ HK with #HK
     ihave #HKn : storKeyNames (GF := GF) K sn $$ []
     · unfold storKeyNames; iexact HK
@@ -881,6 +886,9 @@ private theorem wp_RestartNode_impl
   have Hdtk1 : s.logst.dtk = σ.rcommit := by rw [Hdtk, Hca']; exact HrcN
   ihave #Hphw : phsWit γ.raft hprev $$ []
   · unfold phsWit
+    isplitr
+    · ipureintro; unfold TermPos; rw [Hhz, Hca']
+      simp only [restartP] at Htp; rw [HsT]; exact Htp
     iright
     rw [Hhz, Hca']
     iExactEq Hcw
@@ -984,7 +992,9 @@ private theorem wp_RestartNode_impl
   ihave #Hphw2 : phsWit (GF := GF) γ.raft (σ.rhsAt S) $$ []
   · rw [← Hhp]; iexact Hphw
   ihave #Hhw := hsWit_of_phsWit γ.raft (σ.rhsAt S) _ Hlen' $$ Hphw2
-  imod hsCommitted_of_raft γ N ⊤ CoPset.subseteq_top (σ.rhsAt S) _ $$ Hci Hhw with HhsC
+  -- (keepfix (c)) the budget covers the restarted term (`raftStateU`'s, at the restarted state)
+  imod hsCommitted_of_raft γ N ⊤ CoPset.subseteq_top (σ.rhsAt S) _ $$ Hci Hhw [] with HhsC
+  · first | iexact HtS | (rw [show (σ.rhsAt S).Term' = S.term from rfl]; iexact HtS)
   have HdynOk : ∀ γn : NodeNames, NodeOk γ γn → γn.mode.isDyn = true := fun γn h => by
     rw [h.2.2, Hmd]; rfl
   wp_auto
@@ -1137,14 +1147,20 @@ private theorem wp_RestartNode_impl
         iframe Hcap1 Hcam
         isplitr
         · ipureintro; exact ⟨Nat.le_refl _, fun h => absurd h (Nat.lt_irrefl _)⟩
-        iapply undecFree_empty
+        iapply cfgKeepIn_le _ _ _ _ (Nat.le_refl _)
       iexists _; iexact Hbw
     itrivial
+  -- (2026-11-24, the lifetime law) the node's start term: the stored term, its durable state's
+  ihave #Hstart : EtcdGrove.nodeStartTerm (GF := GF)
+      (show EtcdGrove.NodeH from (⟨n_ptr, γn⟩ : ApiImpl.NodeH)) S.term $$ []
+  · iunfold EtcdGrove.nodeStartTerm
+    ipureintro
+    rfl
   iapply HΦ
   iexists (show EtcdGrove.NodeH from (⟨n_ptr, γn⟩ : ApiImpl.NodeH)), S, strip ((fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied'))), K
   isplitr
   · ipureintro; rfl
-  iframe HQ HFK Htag Harm
+  iframe HQ HFK Htag Harm Hstart
   isplitr
   · iunfold EtcdGrove.isNode
     unfold isNode

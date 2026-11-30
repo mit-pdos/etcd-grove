@@ -21,6 +21,7 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__MemberID
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.EtcdServer__KV
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.verifyConsistentIndexIsLatest
 public import Spec.go_etcd_io.etcd.server.v3.etcdserver.cindex.consistentIndex__ConsistentIndex
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
 public import Spec.go_etcd_io.raft.v3.MemoryStorage__CreateSnapshot
 public import Spec.go_etcd_io.raft.v3.raftpb.SnapshotMetadata__GetIndex
 public import Spec.go_etcd_io.etcd.client.pkg.v3.types.ID__String
@@ -107,11 +108,11 @@ theorem EtcdServer.snapshot.wp_proof
     (hStr : zap.String.spec (GF := GF) (hG := hG))
     (hBool : zap.Bool.spec (GF := GF) (hG := hG)) :
     EtcdServer.snapshot.spec (GF := GF) (hG := hG) := by
-  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn γm Hloop Hci Hrel
+  intro s γ ci TM E ρ γr γw b ep st ai at' cs a t x toDisk ms γs nk sl γp ua q γn γm rt Hloop Hci Hrel
     Hpos Hsz Hγn Hpre
   cases toDisk
   all_goals (
-  wp_start as ⟨#Hsrv, #Hsa, Hss, #Hfz, #Hnal, Hstor, #Hdisk, #Hal, #Hsdir, #Hrmlb, #Hecs, #Hft, ⟨%kv, #Hkvf, #Hiskv, %Hkve⟩, #Hwp, Hai,
+  wp_start as ⟨Hrtm, #Hsrv, #Hsa, Hss, #Hfz, #Hnal, Hstor, #Hdisk, #Hal, #Hsdir, #Hrmlb, #Hecs, #Hft, ⟨%kv, #Hkvf, #Hiskv, %Hkve⟩, #Hwp, Hai,
     Hat, Hcs, Hst, Hbe, Happ, Hlr, HKV, Hwt, #Hwh, Htt⟩
   -- (R2b-1 stage 5) the applied log's committed lower bound, kept from `srvSnapStor`
   iunfold srvSnapStor at Hstor
@@ -184,6 +185,7 @@ theorem EtcdServer.snapshot.wp_proof
       rw [Hb _ rfl Hptr rfl]
       (try wp_auto)
       iapply HΦ
+      iframe Hrtm
       iexists st
       iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt
       isplitl [Hd Hm Hf]
@@ -202,13 +204,15 @@ theorem EtcdServer.snapshot.wp_proof
       -- `verifyConsistentIndexIsLatest(snap, s.consistIndex.ConsistentIndex())`
       wp_bind (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
         (Val #()))
-      iapply (wp_ci_get hCI γ ci b st Hloop.1) $$ [Hst Hbe]
-      · iframe #; iframe
-      iintro ⟨Hst, Hbe⟩
+      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1) $$ [Hst Hbe Hrtm]
+      · iframe #; iframe Hst Hbe Hrtm
+        ileft; ipureintro; exact stLoaded_self_k0 γ st Hloop.2.2
+      iintro ⟨Hst, Hbe, Hrtm⟩
       wp_apply hVer snap' (memSnapMade ai at' c []) (ciEff γ st.k) (by exact Hci) $$ []
       · iframe #
       (try wp_auto)
       iapply HΦ
+      iframe Hrtm
       iexists stLoaded γ st
       obtain ⟨hlp, hlpp, hlc⟩ := stLoaded_facts_snap γ st
       iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt
@@ -220,7 +224,7 @@ theorem EtcdServer.snapshot.wp_proof
       isplitl [Hcs]
       · iunfold epConfState; iframe Hcs Hcsok
       ipureintro
-      refine ⟨⟨by rw [hlp]; exact Hloop.1, by rw [hlpp, hlc]; exact Hloop.2⟩, hlc⟩
+      refine ⟨⟨by rw [hlp]; exact Hloop.1, by rw [hlpp, hlc]; exact Hloop.2.1, stLoaded_idem γ st⟩, hlc⟩
   · -- `toDisk`: the `Info` log, `forceDiskSnapshot := false`, `KV().Commit()`
     wp_apply hMID s sv.memberID $$ []
     · iframe #
@@ -320,6 +324,7 @@ theorem EtcdServer.snapshot.wp_proof
       rw [Hb _ rfl Hptr rfl]
       (try wp_auto)
       iapply HΦ
+      iframe Hrtm
       iexists st
       iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt
       isplitl [Hd Hm Hf]
@@ -338,9 +343,10 @@ theorem EtcdServer.snapshot.wp_proof
       -- `verifyConsistentIndexIsLatest(snap, s.consistIndex.ConsistentIndex())`
       wp_bind (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex"))
         (Val #()))
-      iapply (wp_ci_get hCI γ ci b st Hloop.1) $$ [Hst Hbe]
-      · iframe #; iframe
-      iintro ⟨Hst, Hbe⟩
+      iapply (wp_ci_get (Rw := TRow.triv) hCI _ γ ci b rt st Hloop.1) $$ [Hst Hbe Hrtm]
+      · iframe #; iframe Hst Hbe Hrtm
+        ileft; ipureintro; exact stLoaded_self_k0 γ st Hloop.2.2
+      iintro ⟨Hst, Hbe, Hrtm⟩
       wp_apply hVer snap' (memSnapMade ai at' c []) (ciEff γ st.k) (by exact Hci) $$ []
       · iframe #
       (try wp_auto)
@@ -362,7 +368,7 @@ theorem EtcdServer.snapshot.wp_proof
       -- (2026-10-31) the WAL contract's `SaveSnap`, at the apply thread's share of the WAL (wal-link L3: the
       -- contract and the reader token in the share)
       iunfold rnWalTokA at Hwt
-      icases Hwt with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave⟩
+      icases Hwt with ⟨%st0, #Hst0, Hwo, Hwap, #Hdur, Hrdw, #Hsave, %Hsd⟩
       icombine Hstf Hst0 gives %Hsteq
       have Hsteq' : st0 = interface.mkOk (go.GoType.PointerType
           go_etcd_io.etcd.server.v3.storage.storage.ty) #stp := by
@@ -390,9 +396,9 @@ theorem EtcdServer.snapshot.wp_proof
         have h1 := Hfv.1
         have h2 := Hfv.2.2.2.2.1
         omega
-      ihave #HSaveSnap := walSaveSnapC_spec _ γn.wal.h γn.ss si Hsieq q snap' pm DFrac.discard
+      ihave #HSaveSnap := walSaveSnapCH_spec _ γn.wal.h γn.ss si Hsieq q snap' pm DFrac.discard
         (memSnapMade ai at' c []).Metadata' al ufm
-        iprop(token γn.wal.app ∗ walBaseLb γn.wal.h (uint.nat (memSnapMade ai at' c []).Metadata'.Index'))
+        (fun _ => iprop(token γn.wal.app))
         true HF2z HF2i (HF2e al) $$ Hsave
       have Hsieq0 := Hsieq
       simp only [interface.mkOk, GoInterface.ok.injEq] at Hsieq
@@ -427,21 +433,25 @@ theorem EtcdServer.snapshot.wp_proof
       -- (R2d, Q14 (a)) the snapshot's certificate, for the WAL record's
       ihave #HsvW : snapshotValid γn.node.cl (SnapshotM.mk [] (memSnapMade ai at' c []).Metadata') $$ []
       · rw [Hγn]; iExactEq HsvS; rfl
-      ihave HAU := rnDur_ownSnap_au γn.node.cl γn.wal _ (memSnapMade ai at' c []).Metadata' lw e
-        (by simpa [memSnapMade] using hpos') (by simpa [memSnapMade] using He)
-        (by simpa [memSnapMade] using Het) $$ Hdur Hwap Hwlb HsvW
+      -- (P5) the snapshot directory's durability at the index (`WalNamesK.sd`; trivial until T6)
+      ihave #Hsdi : □ γn.walK.sd (memSnapMade ai at' c []).Metadata'.Index' $$ []
+      · rw [Hsd]; dsimp only; iintro !>; itrivial
+      ihave HAU := rnDurK_ownSnap_law_holds γn.node γn.id γn.walK γn.wal.h (memSnapMade ai at' c []).Metadata'
+        lw e al (by simpa [memSnapMade] using hpos') (by simpa [memSnapMade] using He)
+        (by simpa [memSnapMade] using Het) (by have h1 := Hfv.1; have h2 := Hfv.2.2.2.2.1; omega)
+        $$ Hdur Hwap Hwlb HsvW Hsdi
       wp_bind (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty)
         go!"SaveSnap" #stp)) (Val #snap'))
       iapply HSaveSnap $$ [Hwo Hrdw HAU]
       · iframe Hwo Hrdw HAU; iframe #
       inext
-      iintro %serr ⟨%Hserr, Hwo, Hrdw, -, ⟨Hwap, #Hwblb⟩, %iw, #Hwrec⟩
+      iintro %serr ⟨%Hserr, Hwo, Hrdw, -, %Hsw, Hwap, -, #Hwrec⟩
       subst Hserr
       (try wp_auto)
       -- (wal-link L3) `Release`, the WAL contract's law: the records read (`rnDur_read_au`)
-      ihave HRAU := rnDur_read_au γn.node.cl γn.wal γn.wal.h $$ Hdur Hwap
+      ihave HRAU := rnDurK_read_au γn.node γn.id γn.walK γn.wal.h $$ Hdur Hwap
       ihave #HRel := walRelease_spec _ γn.wal.h γn.ss _ Hsieq0 q snap' pm DFrac.discard DFrac.discard
-          (memSnapMade ai at' c []).Metadata' sd γd img Rm iw (memSnapMade ai at' c []).Metadata'
+          (memSnapMade ai at' c []).Metadata' sd γd img Rm Hsw.length (memSnapMade ai at' c []).Metadata'
           (token γn.wal.app) rfl $$ Hsave
       wp_apply HRel $$ [Hwo Hrdw HRAU] as %rerr ⟨Hwo, Hrdw, -, -, Hwap, %Hrerr⟩
       · iframe Hwo Hrdw HRAU Hm' Hssd Hdinv Hwrec; iframe #
@@ -458,7 +468,7 @@ theorem EtcdServer.snapshot.wp_proof
         · exact absurd (Hrel.1 γn.ss) h
       subst hrerr
       ihave Hwt : rnWalTokA γn (srvRAddr s) q $$ [Hwo Hwap Hrdw]
-      · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave
+      · iunfold rnWalTokA; iexists _; iframe Hst0 Hwo Hwap Hdur Hrdw Hsave; ipureintro; exact Hsd
       (try wp_auto)
       wp_apply hGI pm DFrac.discard (memSnapMade ai at' c []).Metadata' $$ [] as -
       · iframe #
@@ -473,6 +483,7 @@ theorem EtcdServer.snapshot.wp_proof
       · iframe #
       (try wp_auto)
       iapply HΦ
+      iframe Hrtm
       iexists stLoaded γ st
       obtain ⟨hlp, hlpp, hlc⟩ := stLoaded_facts_snap γ st
       iframe Hai Hat Hst Hbe Happ Hlr HKV Hfz Hwt Htt
@@ -484,7 +495,7 @@ theorem EtcdServer.snapshot.wp_proof
       isplitl [Hcs]
       · iunfold epConfState; iframe Hcs Hcsok
       ipureintro
-      refine ⟨⟨by rw [hlp]; exact Hloop.1, by rw [hlpp, hlc]; exact Hloop.2⟩, hlc⟩
+      refine ⟨⟨by rw [hlp]; exact Hloop.1, by rw [hlpp, hlc]; exact Hloop.2.1, stLoaded_idem γ st⟩, hlc⟩
 
 end proof
 

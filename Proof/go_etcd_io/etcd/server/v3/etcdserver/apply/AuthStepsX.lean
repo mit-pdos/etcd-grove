@@ -95,8 +95,8 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           ⌜∀ en : Bool, auth.stepOk M hs (auth.stepOf (auth.authEnableF en))⌝ ∗
           auth.capNextM M hs auth.authEnableOwnR }}
         (App (Val #(methods ai.ty go!"AuthEnable" ai.v)) (Val #()))
-      {{ (err : GoInterface), RET #err; (Post ∨ Pre) ∗ W ∗ applyErrIs err ∗
-          ∃ en : Bool, auth.enabledVerdict M en ∗
+      {{ (err : GoInterface), RET #err; W ∗ applyErrIs err ∗
+          ∃ en : Bool, (Post ∨ (Pre ∗ ⌜en = true⌝)) ∗ auth.enabledVerdict M en ∗
             auth.adminOutX M (ownX M X) hs (authEnableR M en) auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString) (nob : Bool),
       {{ auth.userAddReqIs r name nob ∗ auth.userAddSure r ∗ ⌜name.length ≤ backend.maxKeySize⌝ ∗
@@ -104,7 +104,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           ⌜auth.stepOk M hs (auth.stepOf (auth.userAddF name nob))⌝ ∗
           auth.capNextM M hs (auth.stepOf (auth.userAddF name nob)) }}
         (App (Val #(methods ai.ty go!"UserAdd" ai.v)) (Val #r))
-      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ W ∗
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ W ∗
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthUserAddResponse resp err ∗
           auth.adminOutX M (ownX M X) hs (auth.stepOf (auth.userAddF name nob)) auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString),
@@ -113,7 +113,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           ⌜auth.stepOk M hs (auth.stepOf (auth.roleAddF name))⌝ ∗
           auth.capNextM M hs (auth.stepOf (auth.roleAddF name)) }}
         (App (Val #(methods ai.ty go!"RoleAdd" ai.v)) (Val #r))
-      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ W ∗
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ W ∗
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthRoleAddResponse resp err ∗
           auth.adminOutX M (ownX M X) hs (auth.stepOf (auth.roleAddF name)) auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (user role : GoString),
@@ -124,7 +124,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           ⌜auth.stepOk M hs (auth.userGrantRoleR user role)⌝ ∗
           auth.capNextM M hs (auth.userGrantRoleR user role) }}
         (App (Val #(methods ai.ty go!"UserGrantRole" ai.v)) (Val #r))
-      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ W ∗
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ W ∗
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthUserGrantRoleResponse resp err ∗
           auth.adminOutX M (ownX M X) hs (auth.userGrantRoleR user role) auth.noExtra err }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString)
@@ -134,7 +134,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           ⌜auth.stepOk M hs (auth.roleGrantPermissionR name w)⌝ ∗
           auth.capNextM M hs (auth.roleGrantPermissionR name w) }}
         (App (Val #(methods ai.ty go!"RoleGrantPermission" ai.v)) (Val #r))
-      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ W ∗
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ W ∗
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthRoleGrantPermissionResponse resp err ∗
           auth.adminOutX M (ownX M X) hs (auth.roleGrantPermissionR name w) auth.noExtra err }}) ∗
     -- (C1's A2) `Authenticate`, which writes nothing: at the reader resource `RD` (`IsAuthEnabled`
@@ -156,7 +156,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           ⌜∀ en : Bool, auth.stepOk M hs (auth.stepOf (auth.authDisableF en))⌝ ∗
           auth.capNextM M hs (auth.ownFlagR auth.authDisableF) }}
         (App (Val #(methods ai.ty go!"AuthDisable" ai.v)) (Val #()))
-      {{ RET #(); (Post ∨ Pre) ∗ W ∗ ∃ en : Bool, auth.enabledVerdict M en ∗
+      {{ RET #(); W ∗ ∃ en : Bool, (Post ∨ (Pre ∗ ⌜en = false⌝)) ∗ auth.enabledVerdict M en ∗
           auth.adminOutX M (ownX M X) hs (flagR M en (auth.stepOf (auth.authDisableF en)))
             auth.noExtra GoInterface.nil }}) ∗
     □ (∀ (hs : List auth.AuthState) (Pre Q Post : IProp GF) (r : Loc) (name : GoString),
@@ -165,7 +165,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           ⌜∀ en : Bool, auth.stepOk M hs (auth.stepOf (auth.userDeleteF en name))⌝ ∗
           auth.capNextM M hs (auth.ownFlagR (fun en => auth.userDeleteF en name)) }}
         (App (Val #(methods ai.ty go!"UserDelete" ai.v)) (Val #r))
-      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ W ∗
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ W ∗
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthUserDeleteResponse resp err ∗
           ∃ en : Bool, auth.enabledVerdict M en ∗
             auth.adminOutX M (ownX M X) hs (flagR M en (auth.stepOf (auth.userDeleteF en name)))
@@ -177,7 +177,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           ⌜auth.stepOk M hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw)))⌝ ∗
           auth.capNextM M hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) }}
         (App (Val #(methods ai.ty go!"UserChangePassword" ai.v)) (Val #r))
-      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ W ∗
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ W ∗
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthUserChangePasswordResponse resp err ∗
           auth.adminOutX M (ownX M X) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw)))
             auth.noExtra err }}) ∗
@@ -187,7 +187,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           ⌜∀ en : Bool, auth.stepOk M hs (auth.stepOf (auth.userRevokeRoleF en name role))⌝ ∗
           auth.capNextM M hs (auth.ownFlagR (fun en => auth.userRevokeRoleF en name role)) }}
         (App (Val #(methods ai.ty go!"UserRevokeRole" ai.v)) (Val #r))
-      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ W ∗
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ W ∗
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthUserRevokeRoleResponse resp err ∗
           ∃ en : Bool, auth.enabledVerdict M en ∗
             auth.adminOutX M (ownX M X) hs
@@ -200,7 +200,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           ⌜∀ s : auth.AuthState, auth.histLast M hs s → ∀ n : GoString, (s.users !! n).isSome →
             n.length ≤ backend.maxKeySize⌝ }}
         (App (Val #(methods ai.ty go!"RoleDelete" ai.v)) (Val #r))
-      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ W ∗
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ W ∗
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthRoleDeleteResponse resp err ∗
           ∃ en : Bool, auth.enabledVerdict M en ∗
             auth.adminOutX M (ownX M X) hs (flagR M en (auth.stepOf (auth.roleDeleteF en role)))
@@ -211,7 +211,7 @@ def isAuthStepsX (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : auth.AuthMo
           ⌜auth.stepOk M hs (auth.roleRevokePermissionR role key rangeEnd)⌝ ∗
           auth.capNextM M hs (auth.roleRevokePermissionR role key rangeEnd) }}
         (App (Val #(methods ai.ty go!"RoleRevokePermission" ai.v)) (Val #r))
-      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ Pre) ∗ W ∗
+      {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); (Post ∨ (Pre ∗ ⌜err ≠ GoInterface.nil⌝)) ∗ W ∗
           applyErrIs err ∗ auth.respOk etcdserverpb.AuthRoleRevokePermissionResponse resp err ∗
           auth.adminOutX M (ownX M X) hs (auth.roleRevokePermissionR role key rangeEnd)
             auth.noExtra err }}))
@@ -257,7 +257,7 @@ theorem isAuthStepsX_frameW (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : 
   · iintro !> %hs %Pre %Q %Post %Φ !> ⟨Hon, Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
     iapply H1 $$ %hs %Pre %Q %Post [Hon Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
     · iframe
-    iintro !> %err ⟨HPP, HW, Hrest⟩
+    iintro !> %err ⟨HW, Hrest⟩
     iapply HΦ
     iframe
   isplitr
@@ -299,7 +299,7 @@ theorem isAuthStepsX_frameW (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : 
   · iintro !> %hs %Pre %Q %Post %Φ !> ⟨Ho, HX, ⟨HW, HY⟩, Hw1, Hw2, Hw3, Hcs, Hok, Hcap⟩ HΦ
     iapply H7 $$ %hs %Pre %Q %Post [Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
     · iframe
-    iintro !> ⟨HPP, HW, Hrest⟩
+    iintro !> ⟨HW, Hrest⟩
     iapply HΦ
     iframe
   isplitr
@@ -499,7 +499,7 @@ theorem isAuthStepsX_wIso (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : au
     ihave HW := Hb $$ HW
     iapply H1 $$ %hs %Pre %Q %Post [Hon Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
     · iframe
-    iintro !> %err ⟨HPP, HW, Hrest⟩
+    iintro !> %err ⟨HW, Hrest⟩
     ihave HW := Ha $$ HW
     iapply HΦ
     iframe
@@ -553,7 +553,7 @@ theorem isAuthStepsX_wIso (st : GoInterface) (P : IProp GF) (f : GoFunc) (M : au
     ihave HW := Hb $$ HW
     iapply H7 $$ %hs %Pre %Q %Post [Ho HX HW Hw1 Hw2 Hw3 Hcs Hok Hcap]
     · iframe
-    iintro !> ⟨HPP, HW, Hrest⟩
+    iintro !> ⟨HW, Hrest⟩
     ihave HW := Ha $$ HW
     iapply HΦ
     iframe
@@ -640,7 +640,7 @@ theorem isAuthStepsX_of_authInvTB
     · iunfold auth.authWRxB; iframe; iframe #
     iapply (hEnable st R M P f T Wb hs Pre Q Post b0 sc0 be) $$ [Ho HWR HA Hw1 Hw2 Hw3 Hcs]
     · iframe; iframe #; ipureintro; exact ⟨Hon, Hok⟩
-    iintro !> %err ⟨%b, %sc, HA, HPP, HWR, %en, %Hen, #Hv, Hout⟩
+    iintro !> %err ⟨%b, %sc, HA, HWR, %en, %Hen, HPP, #Hv, Hout⟩
     iunfold auth.authWRxB at HWR
     icases HWR with ⟨Hbe, HT, Hfl, #Hev', Hca, #Hs'⟩
     ihave Hout := auth.adminOutP_tieRes st M hs _ _ err b0 sc0 b sc Ht $$ [Hfl Hca Hout]
@@ -651,10 +651,10 @@ theorem isAuthStepsX_of_authInvTB
         subst hM; subst Hen; exact ((Ht stl hl).1).symm, hR⟩) $$ Hout
     icases adminOutX_applyErrIs M _ hs _ _ err $$ [$Hpkg $Hout] with ⟨Hout, #Ha⟩
     iapply HΦ
-    iframe HPP HA Ha
+    iframe HA Ha
     isplitl [Hbe HT]
     · iexists be; iframe Hbe HT HΨ
-    iexists en; iframe Hv; iexact Hout
+    iexists en; iframe HPP Hv; iexact Hout
   isplitr
   · iintro !> %hs %Pre %Q %Post %r %name %nob %Φ !> ⟨#Hr, #Hsure, %Hn, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
@@ -772,7 +772,7 @@ theorem isAuthStepsX_of_authInvTB
     · iunfold auth.authWRxB; iframe; iframe #
     iapply (hDisable st R M P f T Wb hs Pre Q Post b0 sc0 be) $$ [Ho HWR HA Hw1 Hw2 Hw3 Hcs]
     · iframe; iframe #; ipureintro; exact Hok
-    iintro !> ⟨%b, %sc, HA, HPP, HWR, %en, %Hen, #Hv, Hout⟩
+    iintro !> ⟨%b, %sc, HA, HWR, %en, %Hen, HPP, #Hv, Hout⟩
     iunfold auth.authWRxB at HWR
     icases HWR with ⟨Hbe, HT, Hfl, #Hev', Hca, #Hs'⟩
     ihave Hout := auth.adminOutP_tieRes st M hs _ _ _ b0 sc0 b sc Ht $$ [Hfl Hca Hout]
@@ -781,10 +781,10 @@ theorem isAuthStepsX_of_authInvTB
       (fun stl o hl hR => ⟨fun γa hM => by
         subst hM; subst Hen; exact ((Ht stl hl).1).symm, hR⟩) $$ Hout
     iapply HΦ
-    iframe HPP HA
+    iframe HA
     isplitl [Hbe HT]
     · iexists be; iframe Hbe HT HΨ
-    iexists en; iframe Hv; iexact Hout
+    iexists en; iframe HPP Hv; iexact Hout
   isplitr
   · iintro !> %hs %Pre %Q %Post %r %name %Φ !> ⟨#Hr, Ho, HX, ⟨⟨%be, ⟨Hbe, HT⟩, #HΨ⟩, HA⟩, Hw1, Hw2, Hcs, %Hok, #Hcap⟩ HΦ
     iunfold auth.tieRes at HX
@@ -969,7 +969,7 @@ abbrev applierV3backend.UserAdd.stepSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserAdd")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.stepOf (auth.userAddF name nob)) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -990,7 +990,7 @@ abbrev applierV3backend.RoleAdd.stepSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"RoleAdd")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.stepOf (auth.roleAddF name)) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1013,7 +1013,7 @@ abbrev applierV3backend.UserGrantRole.stepSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserGrantRole")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.userGrantRoleR user role) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1034,7 +1034,7 @@ abbrev applierV3backend.RoleGrantPermission.stepSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"RoleGrantPermission")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.roleGrantPermissionR name w) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1054,9 +1054,9 @@ abbrev applierV3backend.AuthEnable.stepSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"AuthEnable")) (Val #()))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
       applyErrIs err ∗ W ∗
-      ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
+      ∃ en : Bool, apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (en = true) ∗
+        auth.enabledVerdict E.authMode en ∗
         auth.adminOutX E.authMode (ownX E.authMode X) hs (authEnableR E.authMode en) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
 
@@ -1075,7 +1075,7 @@ abbrev applierV3backend.UserAdd.fuelSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserAdd")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.stepOf (auth.userAddF name nob)) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1095,7 +1095,7 @@ abbrev applierV3backend.RoleAdd.fuelSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"RoleAdd")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.stepOf (auth.roleAddF name)) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1116,7 +1116,7 @@ abbrev applierV3backend.UserGrantRole.fuelSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserGrantRole")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.userGrantRoleR user role) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1136,7 +1136,7 @@ abbrev applierV3backend.RoleGrantPermission.fuelSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"RoleGrantPermission")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.roleGrantPermissionR name w) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1155,9 +1155,9 @@ abbrev applierV3backend.AuthEnable.fuelSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"AuthEnable")) (Val #()))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
       applyErrIs err ∗ W ∗
-      ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
+      ∃ en : Bool, apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (en = true) ∗
+        auth.enabledVerdict E.authMode en ∗
         auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs
           (authEnableR E.authMode en) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1176,9 +1176,9 @@ abbrev applierV3backend.AuthDisable.stepSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"AuthDisable")) (Val #()))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
       applyErrIs err ∗ W ∗
-      ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
+      ∃ en : Bool, apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (en = false) ∗
+        auth.enabledVerdict E.authMode en ∗
         auth.adminOutX E.authMode (ownX E.authMode X) hs (flagR E.authMode en (auth.stepOf (auth.authDisableF en))) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
 
@@ -1197,7 +1197,7 @@ abbrev applierV3backend.UserDelete.stepSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserDelete")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
         auth.adminOutX E.authMode (ownX E.authMode X) hs (flagR E.authMode en (auth.stepOf (auth.userDeleteF en name))) auth.noExtra err ∗
@@ -1219,7 +1219,7 @@ abbrev applierV3backend.UserChangePassword.stepSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserChangePassword")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1240,7 +1240,7 @@ abbrev applierV3backend.UserRevokeRole.stepSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserRevokeRole")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
         auth.adminOutX E.authMode (ownX E.authMode X) hs (flagR E.authMode en (auth.stepOf (auth.userRevokeRoleF en name role))) auth.noExtra err ∗
@@ -1263,7 +1263,7 @@ abbrev applierV3backend.RoleDelete.stepSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"RoleDelete")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
         auth.adminOutX E.authMode (ownX E.authMode X) hs (flagR E.authMode en (auth.stepOf (auth.roleDeleteF en role))) auth.noExtra err ∗
@@ -1285,7 +1285,7 @@ abbrev applierV3backend.RoleRevokePermission.stepSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"RoleRevokePermission")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX E.authMode (ownX E.authMode X) hs (auth.roleRevokePermissionR role key rangeEnd) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1304,9 +1304,9 @@ abbrev applierV3backend.AuthDisable.fuelSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"AuthDisable")) (Val #()))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
       applyErrIs err ∗ W ∗
-      ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
+      ∃ en : Bool, apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (en = false) ∗
+        auth.enabledVerdict E.authMode en ∗
         auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs
           (flagR E.authMode en (auth.stepOf (auth.authDisableF en))) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1326,7 +1326,7 @@ abbrev applierV3backend.UserDelete.fuelSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserDelete")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
         auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs
@@ -1348,7 +1348,7 @@ abbrev applierV3backend.UserChangePassword.fuelSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserChangePassword")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.stepOf (auth.userChangePasswordF name (auth.selectPwOk pw hpw))) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1368,7 +1368,7 @@ abbrev applierV3backend.UserRevokeRole.fuelSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"UserRevokeRole")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
         auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs
@@ -1390,7 +1390,7 @@ abbrev applierV3backend.RoleDelete.fuelSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"RoleDelete")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       ∃ en : Bool, auth.enabledVerdict E.authMode en ∗
         auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs
@@ -1412,7 +1412,7 @@ abbrev applierV3backend.RoleRevokePermission.fuelSpecX : Prop :=
       (App (Val (p @!! go.GoType.PointerType applierV3backend.ty @!! go!"RoleRevokePermission")) (Val #r))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err);
       apply.applyTok E ∗
-      apply.mPost E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post ∗
+      apply.mPostF E .backend (interface.mkOk (go.GoType.PointerType applierV3backend.ty) #p) log Pre Post (err ≠ GoInterface.nil) ∗
       applyErrIs err ∗ W ∗
       auth.adminOutX (.on γa) (fun h => iprop(auth.authOwnFu γa h ∗ X h)) hs (auth.roleRevokePermissionR role key rangeEnd) auth.noExtra err ∗
         ⌜err = GoInterface.nil → resp ≠ null⌝ }}
@@ -1488,7 +1488,7 @@ theorem applierV3backend.UserAdd.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
   · -- a response: its header
     icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
@@ -1498,7 +1498,7 @@ theorem applierV3backend.UserAdd.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
 
 theorem applierV3backend.RoleAdd.wp_stepX
@@ -1530,7 +1530,7 @@ theorem applierV3backend.RoleAdd.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
   · -- a response: its header
     icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
@@ -1540,7 +1540,7 @@ theorem applierV3backend.RoleAdd.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
 
 theorem applierV3backend.UserGrantRole.wp_stepX
@@ -1574,7 +1574,7 @@ theorem applierV3backend.UserGrantRole.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
   · -- a response: its header
     icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
@@ -1584,7 +1584,7 @@ theorem applierV3backend.UserGrantRole.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
 
 theorem applierV3backend.RoleGrantPermission.wp_stepX
@@ -1616,7 +1616,7 @@ theorem applierV3backend.RoleGrantPermission.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
   · -- a response: its header
     icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
@@ -1626,7 +1626,7 @@ theorem applierV3backend.RoleGrantPermission.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
 
 theorem applierV3backend.AuthEnable.wp_stepX
@@ -1644,7 +1644,7 @@ theorem applierV3backend.AuthEnable.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post [$Ho $HX $HW $Hw1 $Hw2 $Hw3 $Hcs] as %err ⟨HPP, HW, #HeI, %en, #Hv, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post [$Ho $HX $HW $Hw1 $Hw2 $Hw3 $Hcs] as %err ⟨HW, #HeI, %en, HPP, #Hv, Hout⟩
   · iframe Hcap; isplitr
     · ipureintro; exact hon
     ipureintro; exact hok
@@ -1655,9 +1655,10 @@ theorem applierV3backend.AuthEnable.wp_stepX
     · ipureintro; intro h; cases h
     ihave Hkv := Hkv $$ Hsw
     iapply HΦ
-    iframe
-    iframe #
-    iapply apply.mPost_backend
+    iframe Htt HW HeI
+    iexists en
+    iframe Hv Hout Hrn
+    iapply apply.mPostF_backend
     iframe
   · -- enabled: a fresh response with the header
     wp_auto
@@ -1669,9 +1670,10 @@ theorem applierV3backend.AuthEnable.wp_stepX
     ihave Hrn : ⌜GoInterface.nil = GoInterface.nil → l ≠ null⌝ $$ []
     · ipureintro; intro _; exact Hlnn
     iapply HΦ
-    iframe
-    iframe #
-    iapply apply.mPost_backend
+    iframe Htt HW HeI
+    iexists en
+    iframe Hv Hout Hrn
+    iapply apply.mPostF_backend
     iframe
 
 theorem applierV3backend.UserAdd.wp_fuelX
@@ -1793,12 +1795,14 @@ theorem applierV3backend.AuthEnable.wp_fuelX
   have hon : E.authMode.isOn = true := by rw [hM]; rfl
   iapply (h E X W p log Pre Q Post info hs hon hok) $$ [Ho HX HW Hw1 Hw2 Hw3 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, %en, #Hv, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, #He, HW, %en, Hpost, #Hv, Hout, Hrn⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (stepSmall_authEnableR _ en) $$ [Hf Hout]
   · iframe
   iapply HΦ
-  iframe; iframe #
+  iframe Htt He HW
+  iexists en
+  iframe Hpost Hv Hout Hrn
 
 /-- **`Authenticate.specX`** (C1's A2): the context's two values from `context.WithValue`'s
 `Value` (the index at the inner one, the prefix at the outer one, whose key is of another type),
@@ -1969,7 +1973,7 @@ theorem applierV3backend.AuthDisable.wp_stepX
   iStructNamed Hopts
   wp_auto
   rw [Hai]
-  wp_apply HM $$ %hs %Pre %Q %Post [$Ho $HX $HW $Hw1 $Hw2 $Hw3 $Hcs] as ⟨HPP, HW, %en, #Hv, Hout⟩
+  wp_apply HM $$ %hs %Pre %Q %Post [$Ho $HX $HW $Hw1 $Hw2 $Hw3 $Hcs] as ⟨HW, %en, HPP, #Hv, Hout⟩
   · iframe Hcap; ipureintro; exact hok
   wp_apply (hHdr E p log cr) $$ [$Hpkg $Hb $Htt $Hsw] as %h ⟨Htt, Hsw, -⟩
   ihave Hkv := Hkv $$ Hsw
@@ -1981,9 +1985,10 @@ theorem applierV3backend.AuthDisable.wp_stepX
   ihave #HeI : applyErrIs (GF := GF) GoInterface.nil $$ []
   · iapply applyErrIs_nil
   iapply HΦ
-  iframe
-  iframe #
-  iapply apply.mPost_backend
+  iframe Htt HW HeI
+  iexists en
+  iframe Hv Hout Hrn
+  iapply apply.mPostF_backend
   iframe
 
 theorem applierV3backend.UserDelete.wp_stepX
@@ -2013,7 +2018,7 @@ theorem applierV3backend.UserDelete.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
   · -- a response: its header
     icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
@@ -2023,7 +2028,7 @@ theorem applierV3backend.UserDelete.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
 
 theorem applierV3backend.UserChangePassword.wp_stepX
@@ -2055,7 +2060,7 @@ theorem applierV3backend.UserChangePassword.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
   · -- a response: its header
     icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
@@ -2065,7 +2070,7 @@ theorem applierV3backend.UserChangePassword.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
 
 theorem applierV3backend.UserRevokeRole.wp_stepX
@@ -2097,7 +2102,7 @@ theorem applierV3backend.UserRevokeRole.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
   · -- a response: its header
     icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
@@ -2107,7 +2112,7 @@ theorem applierV3backend.UserRevokeRole.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
 
 theorem applierV3backend.RoleDelete.wp_stepX
@@ -2139,7 +2144,7 @@ theorem applierV3backend.RoleDelete.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
   · -- a response: its header
     icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
@@ -2149,7 +2154,7 @@ theorem applierV3backend.RoleDelete.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
 
 theorem applierV3backend.RoleRevokePermission.wp_stepX
@@ -2181,7 +2186,7 @@ theorem applierV3backend.RoleRevokePermission.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
   · -- a response: its header
     icases Hhdr with (%Hn | ⟨%h0, Hh⟩)
@@ -2191,7 +2196,7 @@ theorem applierV3backend.RoleRevokePermission.wp_stepX
     iapply HΦ
     iframe
     iframe #
-    iapply apply.mPost_backend
+    iapply apply.mPostF_backend
     iframe
 
 theorem applierV3backend.AuthDisable.wp_fuelX
@@ -2209,12 +2214,14 @@ theorem applierV3backend.AuthDisable.wp_fuelX
     fun en => hM ▸ auth.stepOk_of_fuel γa hs _ k (auth.stepSmall_authDisable en) Hfk Hlt
   iapply (h E X W p log Pre Q Post info hs hok) $$ [Ho HX HW Hw1 Hw2 Hw3 Htt Hpre]
   · rw [hM]; iframe; iframe #
-  iintro !> %resp %err ⟨Htt, Hpost, #He, HW, %en, #Hv, Hout, Hrn⟩
+  iintro !> %resp %err ⟨Htt, #He, HW, %en, Hpost, #Hv, Hout, Hrn⟩
   rw [hM]
   ihave Hout := auth.adminOutX_fu γa X hs _ _ err (stepSmall_flagR _ en _ (auth.stepSmall_authDisable en)) $$ [Hf Hout]
   · iframe
   iapply HΦ
-  iframe; iframe #
+  iframe Htt He HW
+  iexists en
+  iframe Hpost Hv Hout Hrn
 
 theorem applierV3backend.UserDelete.wp_fuelX
     (h : applierV3backend.UserDelete.stepSpecX (GF := GF) (hG := hG)) :

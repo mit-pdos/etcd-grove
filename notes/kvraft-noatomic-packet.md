@@ -173,6 +173,16 @@ post at `raisedHs`.
 **Risk.** The premise is weaker. The post names `σ.rhsAt S`: clients rewrite with `rhsAt_of_tv` (kvraft, Antithesis and the
 server did; their invariants keep the old form as `StorageHoldsTV`). Nothing produces the lag disjunct yet: T1.
 
+### Merged with lean 11e85fb3aa: the campaign link and closure
+
+Lean's `durPers` now has the campaign link (`campLink`: the campaign record of the durable term is a prefix of the
+durable log, unless another node leads that term) and the closure (the durable term has a campaign key). At a term
+change torn from its entries they fail: a self-campaign whose campaign log has entries not yet durable, and a term the
+node never closed (the restart's raise, T1). Raft is safe there (a restarted node can never lead its durable term again),
+but the invariant rejects it. **So, until the link and closure are relaxed for such a node, `CrashOkTV` covers only a
+`Ready` that keeps the durable term (non-zero): a new vote at the same term.** `newRaft.spec`/`NewRawNode.spec`'s
+lifetime premise (lean's `sn.t0 ≤ hs.Term`) now reads `sn.t0 ≤ raisedTerm …`; `RestartNode` attaches at `t0 := S.term`.
+
 ### What S0 enables, and what it does not
 
 - Enabled, at the node API: every `(snap, k, tv = true)` with `k = 0` or `k < len` (entries where `CutOk` allows), for any

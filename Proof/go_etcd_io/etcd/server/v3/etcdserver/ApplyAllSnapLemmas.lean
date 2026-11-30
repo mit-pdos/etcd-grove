@@ -257,7 +257,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   have Hrows := And.intro Hrows0 Hrows1
   -- the certificate's KV names agree with the member's on the start values
   iunfold srvImageOn at Himg
-  icases Himg with ⟨%γk', %hk', #Hdb⟩
+  icases Himg with ⟨⟨%γk', %hk', #Hdb⟩, -⟩
   obtain ⟨h0', h1', h2'⟩ := hk'
   have hR : ∀ B, kvRaftOfOn γk'.c0 γk'.ch0 (srvAuthSt0, γk'.log0, []) B =
       kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) B := by
@@ -385,6 +385,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- (restart S6a, 2026-11-13) **The disk snapshot's directory, from the snapshot path's bundle**: the
 bundle's storage over its snapshotter, the member's directory invariant at the removal counter

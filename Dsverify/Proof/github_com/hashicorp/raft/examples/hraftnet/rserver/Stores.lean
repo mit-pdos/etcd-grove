@@ -119,6 +119,11 @@ theorem isSnapStore_conv (x : GoInterfaceOk) (own : SnapLatest → IProp GF) (eo
   imodintro
   iintro %ver %idx %term %cfgIdx %cfg %trans %Φ HK
   iapply H1 $$ %ver %idx %term %cfgIdx %cfg %trans %Φ
+  isplit
+  rotate_left
+  · icases HK with ⟨-, HK⟩
+    iexact HK
+  icases HK with ⟨HK, -⟩
   iintro %k %id HF
   iapply HK $$ %k %id
   iintro %Qx %R HC

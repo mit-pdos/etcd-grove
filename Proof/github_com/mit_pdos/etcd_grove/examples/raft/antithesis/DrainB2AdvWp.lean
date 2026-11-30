@@ -958,10 +958,10 @@ theorem drainAdvanceB2
     · iPkgInit
     ihave Hret : loanRet (GF := GF) I.rs₂ $$ []
     · unfold loanRet DrainIterB1.rs₂; simp only; iempintro
-    ihave #HA1 : □ (⌜I.rs₂.slent = none⌝ -∗ undecFree γ.raft.raftNames I.rs₂.mode I.rs₂.delivered
-        I.rs₂.capplied I.rs₂.delivered.length) $$ []
+    ihave #HA1 : □ (⌜I.rs₂.slent = none⌝ -∗ cfgKeepIn γ.raft.raftNames I.rs₂.mode I.rs₂.delivered
+        I.rs₂.capplied I.rs₂.delivered.length I.rs₂.cfg) $$ []
     · imodintro; iintro -
-      iapply undecFree_noConf
+      iapply cfgKeepIn_noConf
       exact noConf_of_normal (fun e he => hlogN e (hpre.subset he)) _ _
     ihave Hdf : durFrags (GF := GF) γ.raft.raftNames (AntSim.nodeId j) I.rs₂.bw $$ [Hdf]
     · rw [show I.rs₂.bw = I.W from rfl]; iexact Hdf
@@ -970,7 +970,7 @@ theorem drainAdvanceB2
         $$ [$Hrpkg $Hraw $Hret $HA1 $Hdf] as %t %ca %r' %ip' ⟨Hraw, -, -, -, -, %Hend⟩
     obtain ⟨hadvF, hipF⟩ := Hend γ.R.md rfl htr
     obtain ⟨hadvR, hns⟩ := hadvF (AdmFold γ.dec γ.R.c0) γ.dec
-      (NoConfIn.noUndec (noConf_of_normal hfullN _ _))
+      (CfgKeep.of_noConf (noConf_of_normal hfullN _ _))
     ihave Hraw : rawNode (GF := GF) γ.raft.raftNames γ.R.md I.rn (AntSim.nodeId j) (I.rsA t ca) r' []
         ip' $$ [Hraw]
     · rw [show advRS I.rs₂ t ca = I.rsA t ca from advRS_none t ca rfl]; iexact Hraw
@@ -1054,10 +1054,10 @@ theorem drainAdvanceB2
     · iPkgInit
     ihave Hret : loanRet (GF := GF) I.rs₂ $$ []
     · unfold loanRet DrainIterB1.rs₂; simp only; iempintro
-    ihave #HA1 : □ (⌜I.rs₂.slent = none⌝ -∗ undecFree γ.raft.raftNames I.rs₂.mode I.rs₂.delivered
-        I.rs₂.capplied I.rs₂.delivered.length) $$ []
+    ihave #HA1 : □ (⌜I.rs₂.slent = none⌝ -∗ cfgKeepIn γ.raft.raftNames I.rs₂.mode I.rs₂.delivered
+        I.rs₂.capplied I.rs₂.delivered.length I.rs₂.cfg) $$ []
     · imodintro; iintro -
-      iapply undecFree_noConf
+      iapply cfgKeepIn_noConf
       exact noConf_of_normal (fun e he => hlogN e (hpre.subset he)) _ _
     ihave Hdf : durFrags (GF := GF) γ.raft.raftNames (AntSim.nodeId j) I.rs₂.bw $$ [Hdf]
     · rw [show I.rs₂.bw = I.W from rfl]; iexact Hdf
@@ -1066,7 +1066,7 @@ theorem drainAdvanceB2
         $$ [$Hrpkg $Hraw $Hret $HA1 $Hdf] as %t %ca %r' %ip' ⟨Hraw, -, -, -, -, %Hend⟩
     obtain ⟨hadvF, hipF⟩ := Hend γ.R.md rfl htr
     obtain ⟨hadvR, hns⟩ := hadvF (AdmFold γ.dec γ.R.c0) γ.dec
-      (NoConfIn.noUndec (noConf_of_normal hfullN _ _))
+      (CfgKeep.of_noConf (noConf_of_normal hfullN _ _))
     ihave Hraw : rawNode (GF := GF) γ.raft.raftNames γ.R.md I.rn (AntSim.nodeId j) (I.rsA t ca) r' []
         ip' $$ [Hraw]
     · rw [show advRS I.rs₂ t ca = I.rsA t ca from advRS_none t ca rfl]; iexact Hraw
