@@ -19,6 +19,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.InvSteps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Cache
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.KWatchStream
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.HistRevsDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.ExportL
 
 @[expose] public section
 
@@ -280,6 +281,103 @@ theorem errCompOk_plain (err : GoInterface) :
   iunfold errCompOk
   iright; iexists .plain; iframe H; ipureintro; rfl
 
+/-- **`compacted`'s answer on a call's output, with its provenance** (K10-36; persistent): `compacted` answers
+`b` on the `Raw`'s error (`errCompOk`), and `b` is `true` only on a read at an explicit old revision
+(`pastReadPubL`) or a pinned one (`pinnedReadL`), or (a list at revision 0 only) `QL` fired at a state whose
+revision is at least `2 ^ 63`, which a caller's `QL` excludes (`callD`'s `kvRoom`). -/
+def callCompOk (x : Input) (QL : w64 → KVState → IProp GF) (y : Output) : IProp GF :=
+  iprop(∃ b, errCompOk y.Raw'.Err' b ∗ (⌜b = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝ ∨
+    ⌜x.Kind' = W64 4⌝ ∗ ∃ (R : w64) (σ : KVState), □ QL R σ ∗ ⌜2 ^ 63 ≤ σ.rev⌝))
+
+instance callCompOk_persistent (x : Input) (QL : w64 → KVState → IProp GF) (y : Output) :
+    Persistent (callCompOk (GF := GF) x QL y) := by
+  unfold callCompOk; infer_instance
+
+/-- An output whose `Raw` error is `.plain` answers `false`. -/
+theorem callCompOk_plain (x : Input) (QL : w64 → KVState → IProp GF) (y : Output) :
+    apierrors.apiErrAt (GF := GF) y.Raw'.Err' .plain ⊢ callCompOk x QL y := by
+  iintro #H
+  iunfold callCompOk
+  iexists false
+  isplitl
+  · iapply errCompOk_plain $$ H
+  ileft; ipureintro; intro h; cases h
+
+/-- A list whose revision `listRevL` is not 0 reads at an explicit old revision (Exact: the parsed minimum) or is
+paged (legacy, a positive limit). -/
+theorem listRev_ne0_prov (x : Input) (h4 : x.Kind' = W64 4) (n : w64) (hn : parseRVD x.MinRV' = some n)
+    (h : listRevL (matchOptL x) x.Recursive' x.Limit' n ≠ W64 0) :
+    pastReadPubL x = true ∨ pinnedReadL x = true := by
+  unfold listRevL at h
+  by_cases h1 : matchOptL x = go!"Exact"
+  · rw [if_pos h1] at h
+    left
+    have hm : x.Match' = W64 2 := by
+      unfold matchOptL at h1
+      by_cases ha : x.Match' = W64 1
+      · rw [if_pos ha] at h1; simp at h1
+      · rw [if_neg ha] at h1
+        by_cases hb : x.Match' = W64 2
+        · exact hb
+        · rw [if_neg hb] at h1; simp at h1
+    have hmin : x.MinRV' ≠ [] := by
+      intro he; rw [he] at hn; simp [parseRVD] at hn; exact h hn.symm
+    simp [pastReadPubL, hn, h4, pastReadL, hmin, hm]
+    exact h
+  · rw [if_neg h1] at h
+    by_cases h2 : matchOptL x = [] ∧ x.Recursive' = true ∧ 0 < sint.Z x.Limit' ∧ 0 < uint.Z n
+    · right; simp [pinnedReadL, h4, h2.2.2.1]
+    · rw [if_neg h2] at h; exact absurd rfl h
+
+/-- At revision 0, a compacted read's state has a revision of at least `2 ^ 63` (`rangeRev(σ.rev, 0) = σ.rev`). -/
+theorem compRead0_big (σrev : Nat) (crev : Int)
+    (h : crev ≤ (σrev : Int) ∧ sint.Z (mvcc.rangeRev (W64 (σrev : Int)) (W64 0)) < crev) : 2 ^ 63 ≤ σrev := by
+  obtain ⟨h1, h2⟩ := h
+  rw [show mvcc.rangeRev (W64 (σrev : Int)) (W64 0) = W64 (σrev : Int) by
+    unfold mvcc.rangeRev; rw [if_pos (by word)]] at h2
+  rcases Nat.lt_or_ge σrev (2 ^ 63) with hlt | hge
+  · have : sint.Z (W64 (σrev : Int)) = (σrev : Int) := by word
+    omega
+  · exact hge
+
+/-- **A list's error answers with its provenance** (K10-36, `call.specG`'s list arm): the client's error, `.plain`
+(`false`); the 410 `*StatusError`, `true`, from a compacted read (`compRead`: at a revision `listRevL` other than 0,
+an explicit old or paged read, `listRev_ne0_prov`; at 0, a state of revision at least `2 ^ 63`) or a later page
+(a positive limit: pinned). -/
+theorem listErr_comp (c : StoreCfg GF DObj) (hc : c.S = driverSpec) (x : Input) (h4 : x.Kind' = W64 4)
+    (n : w64) (hn : parseRVD x.MinRV' = some n) (QL : w64 → KVState → IProp GF) (y : Output) :
+    listErr c y.Raw'.Err' ∗
+      listErrSrc y.Raw'.Err' (listRevL (matchOptL x) x.Recursive' x.Limit' n) x.Limit' QL ⊢
+      callCompOk x QL y := by
+  iintro ⟨#He, #Hs⟩
+  iunfold listErr at He
+  icases He with (#Hu | ⟨%st, #Hw, %Hst⟩)
+  · iapply callCompOk_plain; iapply unkErr_plain c hc $$ Hu
+  iunfold listErrSrc at Hs
+  icases Hs with (#Hk | #Hc | %hl)
+  · iapply callCompOk_plain; iapply kClientErr_plain $$ Hk
+  · iunfold compRead at Hc
+    icases Hc with ⟨%R, %σ, %crev, #HQ, %hcr⟩
+    iunfold callCompOk
+    iexists true
+    isplitl
+    · iunfold errCompOk; iright; iexists (.status st []); iframe Hw; ipureintro; simp [expiredV, Hst.1]
+    by_cases hR0 : listRevL (matchOptL x) x.Recursive' x.Limit' n = W64 0
+    · iright
+      isplitr
+      · ipureintro; exact h4
+      iexists R, σ
+      iframe HQ
+      ipureintro
+      rw [hR0] at hcr
+      exact compRead0_big σ.rev crev ⟨hcr.1, hcr.2.2⟩
+    · ileft; ipureintro; intro _; exact listRev_ne0_prov x h4 n hn hR0
+  · iunfold callCompOk
+    iexists true
+    isplitl
+    · iunfold errCompOk; iright; iexists (.status st []); iframe Hw; ipureintro; simp [expiredV, Hst.1]
+    ileft; ipureintro; intro _; right; simp [pinnedReadL, h4, hl]
+
 /-- **An error of the store whose outcome is unknown is `EOther`** (see the file header): the
 client's (`clientErrPlain_holds`), not an `InternalError` (the driver's transformer never
 fails: `trErr` is `False`) nor the codec's (none). -/
@@ -378,6 +476,14 @@ sets none). A `Get`'s too-large minimum resource version (stage 7b) is placed as
 def NoOddErr {E : Type} : KResp DObj E → Prop
   | .err .rvSetOnCreate => False
   | _ => True
+
+/-- The model's output of a store answer without the odd error is no `EOther` (K10-35's finding). -/
+theorem outOf_ne_otherL {E : Type} (r : KResp DObj E) (h : NoOddErr r) : outOf r ≠ otherL := by
+  cases r with
+  | obj o rv => simp [outOf, objOutL, otherL, errOutL]
+  | zero => simp [outOf, zeroOutL, otherL, errOutL]
+  | err e =>
+    cases e <;> simp_all [outOf, NoOddErr, otherL, errOutL, invalidOutL, tooLargeL, rejectedL]
 
 /-- **`call`'s output of the store's answer** (see the file header): an error `errOut` places as
 the answer's `outOf`, or the object `out` points to, whose `objOut` is it (k8s 7g step 5: a
