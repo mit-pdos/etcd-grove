@@ -239,6 +239,17 @@ client; the kit instantiates it trivially (`True`), so the existing theorems onl
   role; `State()`'s spec returns the ghost's value. *Why:* `LogStore`'s choice between `LeaderAppend` and
   `StoreEntries`, and `AdoptTerm`/`StartElection`'s role test, read the role the checker holds, which
   must be raft's. ~0.4-0.8k.
+- **R7 Pre-vote off** (found by helper leaf; proposed, awaiting the coordinator). *Today:* raft's
+  `cfgOk` (`core/Defs.lean`) requires `PreVoteDisabled = false`: `NewRaft`'s spec covers pre-vote on only
+  (every kit runs `DefaultConfig`). *With:* the conjunct dropped; `runCandidate`'s `preVoteDisabled` branch
+  (straight to `electSelf`) and the handlers' refusal of pre-votes proved. *Why:* the statement's
+  deployments with `preVote = false` (Antithesis's `NoPV` configurations). ~0.3-0.8k. (Alternative, a
+  statement change: the program always runs pre-vote on.)
+- **R8 Snapshot `Create` may fail** (found by helper leaf; proposed). *Today:* `isSnapStore`
+  (`iface/Stores.lean`) has `Create` succeed. *With:* `Create` may return an error, which raft's
+  `takeSnapshot`/`installSnapshot` already handle in Go (their proofs gain the branch); existing stores
+  meet the stronger form. *Why:* H2's `tracer.NoSnapshots` refuses `Create` (how the program enforces "no
+  snapshots"). ~0.2-0.4k.
 - **Small.** *Today/With:* `pvResp` granted gains `req.term ≥ term ∧ upToDate`; responses get their own
   term's lower bound (`termLb γ j rp.Term`); `LastVoteCand`'s window gets `candIs`/`upToDate`;
   `rpctransport`'s errors are shown never to contain `"unexpected command"`. *Why:* `preElectSelf` counts
