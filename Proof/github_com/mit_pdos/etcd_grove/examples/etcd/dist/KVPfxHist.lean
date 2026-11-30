@@ -246,14 +246,6 @@ variable [sem : go.Semantics]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- Fewer time receipts (R-a: a firing that commits no revision drops the surplus). -/
-theorem receipt_le {m n : Nat} (h : m ≤ n) : ⧗ n ⊢ (⧗ m : IProp GF) := by
-  have hn : n = m + (n - m) := by omega
-  rw [hn]
-  iintro H
-  icases (receipt_add (GF := GF) m (n - m)).1 $$ H with ⟨H, -⟩
-  iexact H
-
 /-- **The cluster's client KV, shared by the prefixes `ps`** (see the file header): the state's half, each
 prefix's view's half, the list of its changes (`γh`, append-only: every change of the KV is an owner's update
 firing in this invariant), the state extending the start's `σ₀` (`KVExt`: every update keeps the compaction
@@ -369,7 +361,7 @@ theorem kvPfxP_au1HE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
       monoListLbOwn γh l0 ∗ ⧗ 1 ∗
       (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ ∧
-          σ.rev - σ₀.rev + 1 < receiptBound GF⌝ -∗
+          σ.rev - σ₀.rev + 1 < receiptBound GF⌝ -∗ ⧗ (σ.rev + 1 - (f σ).rev) -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={E \ ↑client.kvClientN}=>
           (monoListAuthOwn γh 1 (f σ).changes ∗ W (pfxVH p (f σ)) ∗ Q σ)) ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ E, ∅
@@ -420,7 +412,13 @@ theorem kvPfxP_au1HE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
       ⟨Hp.2, Hσok.1, fun cs hcs c hc hpc =>
         (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc), Hroom, Hrb⟩
     imod (fupd_mask_subseteq (kvPfxCbE_subE E s)) with Hclcb
-    imod Hstep $$ %σ %hpre' Hh HW with ⟨Hh, HW, HQ⟩
+    have hfr : σ.rev ≤ (f σ).rev := by
+      have := congrArg List.length hnew; simp only [KVState.rev, hc, List.length_append] at this ⊢; omega
+    have hsplit : σ.rev - σ₀.rev + 1 = ((f σ).rev - σ₀.rev) + (σ.rev + 1 - (f σ).rev) := by
+      have := h1 σ; have := Hσok.1.rev_le; omega
+    ihave ⟨Hrc, Hsur⟩ := (receipt_add (GF := GF) ((f σ).rev - σ₀.rev) (σ.rev + 1 - (f σ).rev)).1 $$ [Hrc]
+    · rw [← hsplit]; iexact Hrc
+    imod Hstep $$ %σ %hpre' Hsur Hh HW with ⟨Hh, HW, HQ⟩
     imod Hclcb with -
     ihave Hrest := viewsP_frame ps i σ (f σ) (viewsP_local Hap Hi hf σ) $$ Hrest
     have hnext : KVExt σ₀ (f σ) ∧ ∀ e ∈ ps, PfxChOk e.1 (ok e.1) (f σ).changes := by
@@ -429,8 +427,6 @@ theorem kvPfxP_au1HE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
       rw [hnew]
       exact pfxChOk_step ps ok i p γ Hap Hi σ.changes new hloc
         (fun cs hcs c hc' => (Hok c).2 (hok σ new hnew cs hcs c hc')) Hσok.2
-    have hle : (f σ).rev - σ₀.rev ≤ σ.rev - σ₀.rev + 1 := by have := h1 σ; omega
-    ihave Hrc := receipt_le (GF := GF) hle $$ Hrc
     imod Hcloses $$ [Hσ Hown Hrest Hh Hrc] with -
     · inext; iexists (f σ); iframe Hσ Hh Hrc
       isplitl [Hown Hrest]
@@ -461,7 +457,7 @@ theorem kvPfxP_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Chan
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
       monoListLbOwn γh l0 ∗ ⧗ 1 ∗
       (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ ∧
-          σ.rev - σ₀.rev + 1 < receiptBound GF⌝ -∗
+          σ.rev - σ₀.rev + 1 < receiptBound GF⌝ -∗ ⧗ (σ.rev + 1 - (f σ).rev) -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={kvPfxCbE}=>
           (monoListAuthOwn γh 1 (f σ).changes ∗ W (pfxVH p (f σ)) ∗ Q σ)) ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅

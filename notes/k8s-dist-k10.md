@@ -812,3 +812,47 @@ Nothing of R-a is edited. What the code says, beyond DESIGN §5:
    at-most-one-revision premise; then the k8s/dist wrappers and the 20 write uses; `Serve`'s receipt; `kInvD`'s
    allocation with the bound, checking who allocates it before editing). Then `OutRevsBelow storeRevBound x y` in
    `Serve.spec`'s post (K10-14's text). `rawCompOk` waits on GAP-1's compacted half (not ours).
+
+## K10-19 (2026-11-30): R-a items 1-2 in `KVPfxHist` (checked); callers not threaded (context budget)
+
+**The `kInvD`-caller check (passed, no stop).** Nothing allocates `kInvD` today: no `inv_alloc` of `drvDInvN`
+anywhere; `kInvD` is only a premise of `Serve.spec` and `runWatchD.spec`. Its allocation belongs to K12b's proof of
+`StoreNode.spec` (a draft whose share `sN` is a parameter), so the bound `σ₀.rev + receiptBound GF ≤ 2^61` inside it
+becomes a premise of no exported or top-level statement: K12b discharges it there from adequacy's receipt bound
+(`receiptBound GF ≤ 2^48`, which `sN`/`StoreNode.spec` must carry) and `σ₀` (the share's start). Receipts are global
+(`GooseGlobalGS.goose_receiptGS`, `DistAdequacy.globalInterp`'s `receiptFuel`): one counter for all machines, so
+DESIGN §5's per-machine worry does not arise.
+
+**Done (commits `65773c7a48`, and the next):**
+- `etcd/dist/KVOpStepRev.lean` (new defs module): `etcd_authlease.kvOpStep_rev_le_succ`, moved from
+  `client/AuthLeaseCellModel.lean` (name and statement unchanged; a direct case proof, since `kvOpStep_commit`'s
+  module `client/v3/EtcdModelKV` is not reached by k8s/dist). `KVPfxHist` imports it publicly.
+- `kvPfxInvP`'s body gains `⧗ (σ.rev - σ₀.rev)`; `kvPfxP_alloc` starts it at `⧗ 0`. The reads and `kvPfxP_seen` put
+  it back unchanged.
+- `kvPfxP_au1HE`/`kvPfxP_au1H` (internal), before → after:
+  - new premise `(h1 : ∀ σ, (f σ).rev ≤ σ.rev + 1)`;
+  - precondition `… ∗ monoListLbOwn γh l0 ∗ (step)` → `… ∗ monoListLbOwn γh l0 ∗ ⧗ 1 ∗ (step)`;
+  - step `∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗ monoListAuthOwn … -∗ W … -∗ …`
+    → `∀ σ, ⌜… ∧ kvRoom σ ∧ σ.rev - σ₀.rev + 1 < receiptBound GF⌝ -∗ ⧗ (σ.rev + 1 - (f σ).rev) -∗
+    monoListAuthOwn … -∗ W … -∗ …` (the step gets the surplus back: `⧗ 1` when `f` moves no revision, so a declined
+    firing can return its receipt with its token; `⧗ 0` otherwise).
+- `kvPfxP_auRWH` deleted: no users, and a persistent update cannot pay one receipt per firing.
+
+**Not done (next, in order):**
+1. The wrappers `kvPfxP_au1HG` (StoreFire 190) and `kvPfxP_au1HRW` (StoreRead 126): restate as above.
+2. Their 4 uses (the "20 uses" of K10-18 counted mentions in comments; the real write uses are these): `createD_au`,
+   `pendD_au1` (StoreFire), `rwD_au`, `pendD_rw` (StoreRW): pass `h1 := etcd_authlease.kvOpStep_rev_le_succ op`, take
+   `⧗ 1` in the precondition. `rwD_au`/`pendD_rw` are persistent with a returned token: gate on
+   `dghostVar γt 1 () ∗ ⧗ 1` (resp. `pendTok γ n x ∗ ⧗ 1`) and return the surplus with the token on decline
+   (`rwD_cb`/`pendD_cb` get the step's new `⧗` argument). Then the pending map entry (`kInvD`'s, the `pendTok`)
+   holds `⧗ 1`; `rwCallD`'s cell `γt` holds it; `Serve` mints it (`ReceiptTactics.lean`, `wp_GoInstruction_receipt`).
+3. The read constructors (`kvPfxP_readAuHE`/`ET`/`H`, 21 uses) gain `σ.rev - σ₀.rev < receiptBound GF` in their
+   step fact (`persistent_entails_left (receipt_lt _)` on `Hrc`, as `au1HE` does).
+4. `kInvD := inv … ∗ ⌜σ₀.rev + receiptBound GF ≤ 2^61⌝`, then `OutRevsBelow storeRevBound x y` in `Serve.spec`'s post.
+
+### Handoff K10-19 (START HERE)
+
+1. Branch `k12a/2026-11-29`: `KVPfxHist` and `KVOpStepRev` check (`lean-check -a`, 0 errors); k8s/dist's
+   `StoreFire`/`StoreRead`/`StoreRW` do NOT build until item 1-2 above. No build of record since `130ba10508`.
+2. Do items 1-4 above in order; `AuthLeaseCellModel` (lost a theorem, gained an import) is unchecked: check it too.
+3. No premise of an exported spec changes; `Serve.spec`'s text changes only in its post (item 4).
