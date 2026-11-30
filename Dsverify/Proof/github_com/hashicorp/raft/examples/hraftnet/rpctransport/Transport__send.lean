@@ -32,7 +32,7 @@ set_option goose.wp.extras true
 theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.send.wp_proof
     (wp_Call : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.Call.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.send.spec (GF := GF) (hG := hG) := by
-  intro t γ snapP i W C j M req reply Φm Rargs D Θ
+  intro t γ snapP wa i W C j M req reply Φm Rargs D Θ
   wp_start as ⟨#Ht, %Hsm, Henc, HD, #Hdec⟩
   obtain ⟨Hsplit, Hlen, Hrne⟩ := Hsm
   unfold isTrans
@@ -51,7 +51,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.send.
     iapply errNotIn_intro x go!"rpctransport: unknown peer" _ (by decide) $$ HE
   | some p =>
     simp only [Option.getD, Option.isSome]
-    ihave #Hp := (BigSepM.bigSepM_lookup (Φ := fun a p => peerOk (GF := GF) γ snapP W a p)
+    ihave #Hp := (BigSepM.bigSepM_lookup (Φ := fun a p => peerOk (GF := GF) γ snapP wa W a p)
       (show get? P j = some p from hP)) $$ HP
     iunfold peerOk at Hp
     icases Hp with ⟨%na, #Hc, #Hsv⟩

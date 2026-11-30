@@ -25,12 +25,12 @@ open github_com.hashicorp.raft.examples.hraftnet.rpctransport
 
 /-- `t.RequestPreVote(id, j, args, resp)`: as `AppendEntries`, for a pre-vote request. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.RequestPreVote.spec : Prop :=
-  ∀ (t : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (i : github_com.hashicorp.raft.proto.SID) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (id : GoString) (j : github_com.hashicorp.raft.proto.SID) (args resp : Loc) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (rp0 : github_com.hashicorp.raft.RequestPreVoteResponse) (dq : DFrac)
+  ∀ (t : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (i : github_com.hashicorp.raft.proto.SID) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (id : GoString) (j : github_com.hashicorp.raft.proto.SID) (args resp : Loc) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (rp0 : github_com.hashicorp.raft.RequestPreVoteResponse) (dq : DFrac)
     (c : github_com.hashicorp.raft.proto.SID) (T : Nat),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP i W C ∗ args ↦{dq} rq ∗ github_com.hashicorp.raft.pvReq rq c T ∗ resp ↦ rp0 }}
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP wa i W C ∗ args ↦{dq} rq ∗ github_com.hashicorp.raft.pvReq rq c T ∗ resp ↦ rp0 ∗ (github_com.hashicorp.raft.ChanAnn.req (wa j) (.pv c T)) }}
       (App (App (App (App (Val (t @!! go.GoType.PointerType Transport.ty @!! go!"RequestPreVote")) (Val #id)) (Val #(j : GoString))) (Val #args)) (Val #resp))
     {{ (err : GoInterface), RET #err; args ↦{dq} rq ∗
-        ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.RequestPreVoteResponse, resp ↦ rp ∗ github_com.hashicorp.raft.pvResp γ rp T) ∨
+        ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.RequestPreVoteResponse, resp ↦ rp ∗ github_com.hashicorp.raft.pvResp γ rp T ∗ github_com.hashicorp.raft.ChanAnn.resp (wa j) (.pv c T) rp.Granted' (uint.nat rp.Term')) ∨
          (errStr err ∗ github_com.hashicorp.raft.errNotIn err github_com.hashicorp.raft.unexpCmd ∗ resp ↦ rp0)) }}
 
 end spec

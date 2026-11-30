@@ -86,7 +86,7 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 theorem peers_okR (K : HK GF) (n : Nat) (hss : kitSS K) :
     □ (chosen K.γc n ∗ [∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ⊢
       [∗map] a ↦ na ∈ peersUpTo K.D.srvA K.D.ns, (net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W na ∗
-        svcAt (K.γs n) (snapP (K.γs n) (K.fcs n)) K.W a na) := by
+        svcAt (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) K.W a na) := by
   refine BigSepM.bigSepM_intro (fun {a na} hget => ?_)
   obtain ⟨k, hk, rfl, rfl⟩ := peersUpTo_lookup K.D.srvA K.D.ns a na hget
   iintro #⟨Hc, Hl⟩
@@ -98,8 +98,8 @@ theorem peers_okR (K : HK GF) (n : Nat) (hss : kitSS K) :
   · iapply (BigSepL.bigSepL_lookup (PROP := IProp GF)
       (Φ := fun _ a => net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) hget2) $$ Hl
   · iapply svcAt_svcK K.γc
-      (fun m => raftSvc (K.γs m) (snapP (K.γs m) (K.fcs m)) (sidOf (W64 ((k + 1 : Nat) : Int)))) n
-      (K.γs n) (snapP (K.γs n) (K.fcs n)) K.W _ _ ?_ rfl $$ Hc
+      (fun m => raftSvc (K.γs m) (snapP (K.γs m) (K.fcs m)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 ((k + 1 : Nat) : Int)))) n
+      (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) K.W _ _ ?_ rfl $$ Hc
     have h := hss (k + 1) svcName (by omega) (by omega)
     rw [show k + 1 - 1 = k by omega, if_pos rfl] at h
     exact h
@@ -390,21 +390,21 @@ theorem serverR.wp_proof
     pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport $$ []
   · iPkgInit
   wp_apply (wp_TNew (sidOf (W64 (j : Int))) pm (DFrac.own 1) (peersUpTo K.D.srvA K.D.ns) _ (K.γs n)
-    (snapP (K.γs n) (K.fcs n)) K.W hraftCodec) $$ [Hpm] as %tr ⟨Hpm, #Htr⟩
+    (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) K.W hraftCodec) $$ [Hpm] as %tr ⟨Hpm, #Htr⟩
   · iframe Hpm; iframe #
     ipureintro; exact ⟨Hb.1, hraftCodecLaws⟩
   -- the net/rpc server and the transport's receiver
   wp_apply wp_NewServer as %srv ⟨%γs, %γo, #Hsrv, Hso⟩
-  wp_apply (wp_Receiver tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (sidOf (W64 (j : Int))) K.W hraftCodec)
+  wp_apply (wp_Receiver tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 (j : Int))) K.W hraftCodec)
     as %rcv #Hrcv
   · iframe #
   ihave %Hrnn : ⌜rcv ≠ null⌝ $$ [Hrcv]
   · iunfold isRcv at Hrcv
     icases Hrcv with ⟨%t', #Hp, -⟩
     iapply typedPointsto_not_null $$ Hp
-  ihave HRr := raftRcv _ rcv _ (raftRcvLaws_svcK _ rcv K.γc K.γs (fun m => snapP (K.γs m) (K.fcs m))
+  ihave HRr := raftRcv _ rcv _ (raftRcvLaws_svcK _ rcv K.γc K.γs (fun m => snapP (K.γs m) (K.fcs m)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial)
       (sidOf (W64 (j : Int))) n (raftRcvLaws_of wpAE wpIS wpPV wpRV wpTN rcv (K.γs n)
-        (snapP (K.γs n) (K.fcs n)) (sidOf (W64 (j : Int))) K.W hraftCodec)) $$ []
+        (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 (j : Int))) K.W hraftCodec)) $$ []
   · isplitr; · ipureintro; exact Hrnn
     isplitr; · iexact Hcs
     isplitr
@@ -657,7 +657,7 @@ theorem serverR.wp_proof
   ihave #HLF := disk_isLogStoreFirst wp_FirstIndex g dp _ _ _ $$ Hd
   icases Transport_isTransport wp_TConsumer wp_TLocalAddr wp_TEncodePeer wp_TDecodePeer
     wp_TSetHeartbeatHandler wp_TAppendEntriesPipeline wp_TAppendEntries wp_TRequestVote
-    wp_TRequestPreVote wp_TInstallSnapshot wp_TTimeoutNow tr (K.γs n) (snapP (K.γs n) (K.fcs n))
+    wp_TRequestPreVote wp_TInstallSnapshot wp_TTimeoutNow tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) rfl
     (sidOf (W64 (j : Int))) K.W hraftCodec $$ [Htinit Htr] with ⟨%rpcCh, #HT⟩
   · iframe #
   unfold armPost
