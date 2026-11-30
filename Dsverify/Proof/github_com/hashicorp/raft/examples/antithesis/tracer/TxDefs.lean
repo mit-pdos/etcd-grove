@@ -257,6 +257,69 @@ instance txLaws_persistent (tc : TracerCtx GF) (wa : SID → ChanAnn GF) :
 
 end transport
 
+/-! ## A non-blocking receive on a bag channel
+
+(A local workaround: Perennial's `Chan/Idioms/Bag.lean` has the blocking receive's atomic update,
+`bag_recv_au`, but none for a `select` with a `default`; proposed as a Perennial lemma,
+`notes/perennial-changes.md`.) -/
+
+section bag
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable {V : Type} [Pos.Countable V] [ZeroVal V] [TypedPointsto (GF := GF) V] {t : go.GoType}
+  [IntoValTyped (GF := GF) V t]
+
+/-- **A non-blocking receive on a bag**: a value sent is received with its resource; otherwise the
+not-ready resource `Pnr` is kept. -/
+theorem bag_nb_recv_au_alt (γ : ChanNames) (ch : Loc) (P : V → IProp GF) (Φ : V → Bool → IProp GF)
+    (Pnr : IProp GF) :
+    ⊢ £ 1 -∗ isChanBag γ ch P -∗ ((▷ ∀ v, P v -∗ Φ v true) ∧ Pnr) -∗ nonblockingRecvAuAlt γ V Φ Pnr := by
+  rw [isChanBag_unseal]; unfold isChanBagDef nonblockingRecvAuAlt
+  iintro Hlc ⟨#Hch, #Hinv⟩ HΦ
+  iapply ncfupd_of_fupd
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later (E := ⊤ \ ↑nroot) $$ Hlc Hi with Hi
+  unfold chanBagInv
+  icases Hi with ⟨%s, Hoc0, Hi⟩
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  inext
+  iexists s
+  iframe Hoc0
+  rcases s with (_ | ⟨v0, buff'⟩) | _ | v | _ | v | _ | (_ | ⟨v0, drain'⟩)
+  all_goals dsimp only
+  case Buffered.cons =>
+    iintro Hoc
+    icases BigSepL.bigSepL_cons.1 $$ Hi with ⟨HP, Hi⟩
+    imod Hmask with -
+    imod Hclose $$ [Hoc Hi] with -
+    · inext; iexists .Buffered buff'; iframe
+    imodintro
+    icases HΦ with ⟨HΦ, -⟩
+    iapply HΦ $$ HP
+  case SndPending =>
+    iintro Hoc
+    imod Hmask with -
+    imod Hclose $$ [Hoc] with -
+    · inext; iexists .RcvCommit; iframe
+    imodintro
+    icases HΦ with ⟨HΦ, -⟩
+    iapply HΦ $$ Hi
+  case Closed.nil => iexfalso; iexact Hi
+  case Closed.cons => iexfalso; iexact Hi
+  all_goals
+    iintro Hoc
+    imod Hmask with -
+    imod Hclose $$ [Hoc Hi] with -
+    · inext; iexists _; iframe
+    imodintro
+    icases HΦ with ⟨-, HΦ⟩
+    iexact HΦ
+
+end bag
+
 end HraftTrace
 end EtcdGrove
 end Perennial
