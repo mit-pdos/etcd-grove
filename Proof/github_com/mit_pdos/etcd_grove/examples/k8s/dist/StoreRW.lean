@@ -130,7 +130,7 @@ theorem rwD_cb (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
     icases Hci with (⟨HU, >Hlc⟩ | >Htok')
     · imod lc_fupd_elim_later $$ Hlc HU with HU
       imod (fupd_mask_subseteq HE) with Hcl
-      imod (linUD_commit γ g0 x _ Φ hh S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+      imod (linUD_commit γ g0 x _ Φ hh S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
       · iframe
       imod Hcl with -
       imod Hclosec $$ [Htok] with -

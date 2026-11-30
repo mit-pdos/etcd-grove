@@ -61,7 +61,7 @@ def kStateD (γ : KNames) (g0 : HSt) (S : linkv.PSet HSt Input) : IProp GF :=
 check `ioOk` is the in-process model's. -/
 def linUD (γ : KNames) (g0 : HSt) (i : GoInterface) (Φ : val → IProp GF) : IProp GF :=
   iprop(|={⊤ \ drvED, ∅}=> ∃ S, kStateD γ g0 S ∗ ∀ S' o,
-    (kStateD γ g0 S' ∗ ⌜(pMF g0 decOp).step S (i, o) = some S'⌝) -∗
+    (kStateD γ g0 S' ∗ ⌜(pMF g0 decOp).step S (i, o) = some S' ∧ ∃ cf, S' cf ∧ NoWrap cf⌝) -∗
       |={∅, ⊤ \ drvED}=> (∀ o', ⌜∀ s, (pMF g0 decOp).step s (i, o') = (pMF g0 decOp).step s (i, o)⌝ -∗
         (k8setcd3S (GF := GF) g0).ioOk i o' -∗ Φ #o'))
 
@@ -92,7 +92,8 @@ theorem stepF_box (g0 : HSt) (S : linkv.PSet HSt Input) (x : Input) (y : Output)
 theorem linUD_commit (γ : KNames) (g0 : HSt) (x : Input) (y : Output) (Φ : val → IProp GF)
     (h : List OpV) (S S' : linkv.PSet HSt Input)
     (hr : run (pMF g0 decOp) (fInit g0) h = some S)
-    (hst : (pMF g0 decOp).step S (boxIn x, boxOut y) = some S') :
+    (hst : (pMF g0 decOp).step S (boxIn x, boxOut y) = some S')
+    (hnw : ∃ cf, S' cf ∧ NoWrap cf) :
     ghostVar γ.h (1 : Qp).half h ∗ linUD γ g0 (boxIn x) Φ ⊢
       |={⊤ \ drvED}=> (ghostVar γ.h (1 : Qp).half (h ++ [(boxIn x, boxOut y)]) ∗
         contAt g0 x y Φ) := by
@@ -113,7 +114,7 @@ theorem linUD_commit (γ : KNames) (g0 : HSt) (x : Input) (y : Output) (Φ : val
       iexists _
       iframe Hh0
       ipureintro; exact Hr'
-    · ipureintro; exact hst
+    · ipureintro; exact ⟨hst, hnw⟩
   imodintro
   iframe Hh
   iintro %y' %hpl Hio
@@ -274,7 +275,7 @@ theorem createD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
     rw [stepF_box (GF := GF), kStep_plain, ← hac, kStep_ansD hc hok hrc eD eU x hx (by rw [hk]; decide), hac]
     rw [← hac]; exact HS'
   imod (fupd_mask_subseteq drvED_cb) with Hcl
-  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
   · iframe
   imod Hcl with -
   have hpre : σ.changes <+: (kvOpStep op σ).changes := (kvNext_ext hn).2.2
@@ -415,7 +416,7 @@ theorem writeD_err_commit (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs �
   have Hst : (pMF g0 decOp).step S (boxIn x, boxOut otherL) = some S' := by
     rw [stepF_box (GF := GF), otherL_plain, ansOf_otherL]; exact HS'
   imod (fupd_mask_subseteq HE) with Hclose3
-  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
   · iframe
   imod Hclose3 with -
   imod ghost_map_insert nx x (hok.fresh nx (Nat.le_refl _)) $$ Hp with ⟨Hp, Htok⟩
@@ -459,7 +460,7 @@ theorem readD_err_commit (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs γ
   have Hst : (pMF g0 decOp).step S (boxIn x, boxOut otherL) = some S' := by
     rw [stepF_box (GF := GF), otherL_plain, ansOf_otherL]; exact HS'
   imod (fupd_mask_subseteq HE) with Hclose3
-  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
   · iframe
   imod Hclose3 with -
   imod Hclose $$ [Hg Hh Hp Hr Hs] with -

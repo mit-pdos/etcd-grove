@@ -7,11 +7,15 @@ lintest's state over `pMF g0 decOp`, `StoreFire.lean`), the in-process `Apply.sp
 stays with the orchestrator, `Record`) and over the shared cluster:
 
   `{{ kInOk c g0.st.rv (boxIn x) ∗ threadTok }} <<{ ∀∀ S, kStateD γ g0 S }>> Serve(s, x) @@ drvED
-     <<{ ∃∃ S' o, kStateD γ g0 S' ∗ ⌜(pMF g0 decOp).step S (boxIn x, o) = some S'⌝ }>>
-     {{ y, RET #y; ⌜∀ s, step s (boxIn x, boxOut y) = step s (boxIn x, o)⌝ ∗ ioOk (boxIn x) (boxOut y) ∗ threadTok }}`
+     <<{ ∃∃ S' o, kStateD γ g0 S' ∗ ⌜(pMF g0 decOp).step S (boxIn x, o) = some S' ∧ ∃ cf, S' cf ∧ NoWrap cf⌝ }>>
+     {{ y, RET #y; ⌜∀ s, step s (boxIn x, boxOut y) = step s (boxIn x, o)⌝ ∗ ioOk (boxIn x) (boxOut y) ∗
+        (⌜x.Kind' ≠ 5 ∧ y.Err' = 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) ∗ threadTok }}`
 
 It returns an answer `y` the model cannot tell from the committed `o` (its `Raw`, the store's error, is
-allocated after the linearization point, as `Apply`'s); the caller boxes it (`any(y)`).
+allocated after the linearization point, as `Apply`'s); the caller boxes it (`any(y)`). The committed
+configuration leaves the model's revision room (`NoWrap`, from the store's relation `KRelH`), and a unary
+answer with an object and a name is a cached object (`cachedObjOk`, the in-process `Apply`'s `ansOk`), which
+the dist store's codec facts take (k8s-dist K10-14/K10-15).
 
 Premises (`Apply.spec`'s, the in-process invariant `kInv` replaced by the shared KV's): the store `s`
 (`isStore sp c`) holds the driver's objects under the driver's prefixes, decoder and versioner; every member
@@ -72,11 +76,13 @@ abbrev Serve.spec : Prop :=
         (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Serve))
           (Val #(interface.mkOk (go.GoType.PointerType
             k8s_io.apiserver.pkg.storage.etcd3.store.ty) #sp))) (Val #x)) @@ k8s_dist.drvED
-      <<{ ∃∃ S' o, k8s_dist.kStateD γ g0 S' ∗ ⌜(k8s_dist.pMF g0 decOp).step S (boxIn x, o) = some S'⌝ }>>
+      <<{ ∃∃ S' o, k8s_dist.kStateD γ g0 S' ∗
+          ⌜(k8s_dist.pMF g0 decOp).step S (boxIn x, o) = some S' ∧ ∃ cf, S' cf ∧ k8s_dist.NoWrap cf⌝ }>>
       {{ (y : Output), RET #y;
         ⌜∀ s, (k8s_dist.pMF g0 decOp).step s (boxIn x, boxOut y) =
           (k8s_dist.pMF g0 decOp).step s (boxIn x, o)⌝ ∗
-        (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut y) ∗ threadTok }})
+        (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut y) ∗
+        (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) ∗ threadTok }})
 
 end spec
 

@@ -229,7 +229,7 @@ theorem getD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
       have Hst : (pMF g0 decOp).step S (boxIn x, boxOut (kStep eD eU x (c.abs σc)).2) = some S' := by
         rw [stepF_box (GF := GF), kStep_plain, kStep_ansD hc hok hrc eD eU x hx hk4]; exact HS'
       imod (fupd_mask_subseteq HE) with Hclose3
-      imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+      imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
       · iframe
       imod Hclose3 with -
       imod dghostVar_update (some σc) γc none $$ Hγc with Hγc
@@ -380,7 +380,7 @@ theorem listD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : H
       have Hst : (pMF g0 decOp).step S (boxIn x, boxOut (lOut x σc)) = some S' := by
         rw [stepF_box (GF := GF), lOut_plain, lOut_ans x σc hx hk4]; exact HS'
       imod (fupd_mask_subseteq HE) with Hclose3
-      imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+      imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
       · iframe
       imod Hclose3 with -
       imod dghostVar_update (some σc) γc none $$ Hγc with Hγc

@@ -350,6 +350,12 @@ theorem nowrap_of_krelH {cf : GCfg} {σ : KVState} (h : KRelH cf.st σ) : NoWrap
   have e := h.2.1.2.1
   unfold NoWrap; rw [← e]; simp only [W64, uint.nat, BitVec.toNat_ofInt]; have := h.1; omega
 
+/-- **The store's relation leaves the model's revision room** (`nowrap_of_krelH` at `KOkD`'s configuration):
+what `linUD`'s commit asks. -/
+theorem KOkD.nowrap {c : StoreCfg GF DObj} {g0 : HSt} {S : linkv.PSet HSt Input} {σ : KVState}
+    {M : GMap Nat Input} {nx : Nat} (H : KOkD c g0 S σ M nx) : ∃ cf, S cf ∧ NoWrap cf :=
+  H.cfg.elim fun cf ⟨hS, hrel, _⟩ => ⟨cf, hS, nowrap_of_krelH hrel⟩
+
 /-- **The keys under `/registry/` stay the workload's** (`keysOk_step`, prefix-only). -/
 theorem keysOkP_step (c : StoreCfg GF DObj) (σ σ' : KVState)
     (h : keysOkP σ) (hw' : kvWf c σ') (hn : k8s.KvNext σ σ') (hki : k8s.KeysIn c.pfx σ σ')

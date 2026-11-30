@@ -354,7 +354,7 @@ theorem watchD_commit (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs γsh 
       unfold ansOf; rw [if_neg (show ¬ (plainOut y).Err' = W64 4 from hE)]
     rw [e]; exact HS'
   imod (fupd_mask_subseteq HE) with Hclose3
-  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
   · iframe
   imod Hclose3 with -
   imod Hclose $$ [Hg Hh Hp Hr Hs] with -
