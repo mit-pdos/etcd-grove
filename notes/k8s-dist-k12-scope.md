@@ -1344,3 +1344,34 @@ whole token takes the left one and puts the token back.
   `oB = some σ2`; `σ1.rev < σ2.rev` picks the A-then-B disjunct, so `v = pfxVH regP (f_B σ2)`,
   `pfxVH regP σ2 = pfxVH regP (f_A σ1)`, `pfxVH regP σ1 = pfxVH regP σ₀`: regP's owner half at the seeded state,
   for `kInvD_alloc`.
+
+## K12b-18 (2026-11-30): task (1) done: the seed phase (`SeedPhase.lean`); `kInvD_alloc` not started (context budget)
+
+Done, sorry-free, in the new defs-tier module `Proof/.../k8s/dist/SeedPhase.lean` (imports `KVPfxHist` only;
+nothing imports it yet), as the plan above (no `CInvG`: the token is a ghost variable):
+- `seedInvBody γ γc W`, `seedTok_excl`; `kvPfxP_au1HT` (`kvPfxP_au1HE` over `inv (kvClientN.@s) (seedInvBody …)`
+  with `ghostVar γc q ()` private, `COMM (ghostVar γc q () ∗ Q σ)`); `seedInv_alloc` (owner half + `W v` → the
+  invariant and two token halves); `seedInv_cancel`.
+- `seedRec` (pure: which seed fired, at which state, order, view), `seedRec_swap`/`_step`/`_final`; `lbOpt`,
+  `lbOpt_prefix`, `seedW γA γB γh fA fB p σ₀`, `seedW_swap`, `seedQ γ1 γh f σ₀ σ` (flag `some σ`, lb of `(f σ).changes`,
+  `KVExt σ₀ σ ∧ kvRoom σ ∧ σ.rev - σ₀.rev + 1 < receiptBound GF`), `seedStep`/`seedStepB`.
+- `seedAU b …`: seed A (`b = true`) or B's AU at mask `E`, from `kvPfxHP`, the invariant, a token half, its flag's
+  half at `none`, `monoListLbOwn γh l0`, `⧗ 1`; post `ghostVar γc ½ () ∗ seedQ …`. So the start's
+  `Q k σ := ghostVar γc ½ () ∗ seedQ (γOf k) γh (kvOpStep (seedOp k)) σ₀ σ`.
+- `seedInv_end`: both token halves + flags `some σ1`, `some σ2` + `σ1.rev < σ2.rev` (the wand's `r1 < r2`) →
+  `ghostVar γs ½ (pfxVH p (fB σ2))` and `pfxVH p σ1 = pfxVH p σ₀ ∧ (fA σ1).changes <+: σ2.changes ∧
+  pfxVH p σ2 = pfxVH p (fA σ1)`.
+Commits: `76450cc140` (plan), `fd00b60954`, `f8c9901365`. Build of record (fk-lean1, at `f8c9901365`): `k8s.dist.SeedPhase`,
+`k8s.all.TopLevelRobustness`, `k8s.dist.NodeLinked`, `k8s.dist.RunStoreLinked`: 13195 jobs, exit 0.
+
+### START HERE (K12b-18 handoff)
+
+1. Small lemmas the start needs for `seedAU`: `seedW_init` (allocate `γA`, `γB` at `none`, one half each into
+   `seedW … (pfxVH regP σ₀)` via `seedRec`'s `none, none` case, the other halves to the AUs); `PfxLocal regP
+   (kvOpStep (seedOp k))` (`pfxLocal_putKey` at `mkeyL k`, under regP), `h1` = `kvOpStep_rev_le_succ`, `hfA`/`hfB` from
+   `PfxLocal`'s second part, `hok` trivial (`okS := fun _ => True`).
+2. `kInvD_alloc` (K12b-16 "What was not done"): its inputs are `seedInv_end`'s post (owner half at
+   `pfxVH regP σl`, `σl := kvOpStep (seedOp kB) σ2`, and the three view facts) and `seedQ`'s (`monoListLbOwn γh
+   σl.changes`, `KVExt σ₀ σ2`, the revision bound: `σ₀.rev = 1`, `1 + receiptBound GF ≤ 1 + 2^48 ≤ 2^61`).
+3. Then `k8s_start` (D6, K12b-16 (1)'s `clusterStartDC` arguments), D7, boots, `k8sBootNC_holds`.
+No WIP under /shared/tmp/k12/ (only the build log).
