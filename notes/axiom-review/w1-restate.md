@@ -995,3 +995,42 @@ from the fold's `unexpectedType` as planned.
 **START HERE (next agent):** `git diff` in the worktree = `/shared/tmp/w1/g-wip.patch`. After the coordinator's
 decision on the above: `FilesAtRun`/`FilesAt`, then the ten users listed, `lean-check -a` each in import order;
 commit when `etc/importers.py --leaves` of the changed files builds; then the TCB checks (§26's commands).
+
+## 28. W1-H (2026-11-30): STOPPED at the early check: the `proto.Unmarshal` fact `filesAt_fail` needs is false in the model; START HERE for the next agent
+
+**State:** nothing in Lean changed or committed; the worktree's uncommitted diff is still W1-G's WIP
+(`/shared/tmp/w1/g-wip.patch`, `git diff --stat`: 8 files, +277/-116). No ledger entry written yet (it was to come
+right before editing `ValidSnapshotEntries`/`WAL.ReadAll`).
+
+**The check (brief: "a `Type`-0 frame that `StopAt` lets the pure reader accept cannot also fail
+`proto.Unmarshal`").** In Go it holds: `Unmarshal` is deterministic and `decRec` is its result. In the model it
+is FALSE: `RecFail` (`WalEncDecoder.lean:334`) is `UFail C u = ∀ r, u ≠ C.encRec r`, the weakened `Unmarshal`
+spec of W3a (`Spec/google_golang_org/protobuf/proto/UnmarshalWalRecord.lean`: an error only says the bytes are no
+record's encoding), so a failure is allowed on any accepted bytes that are not some `encRec r`. Two cases:
+1. Under `FilesOk`'s abstract end condition (`StopAt` alone), any non-canonical bytes `recDecode` reads as a
+   `Type`-0 record (fields reordered, repeated) are accepted by `rdRest` and may fail `Unmarshal`.
+2. Even at the concrete torn frames (`dec_typ0`, `Codec.lean:43`): for `y` a CRC record with empty `Data`
+   (`TypOk` allows `typ = 4`), `recOf y` has `data = none`, so `(encRec y).set 1 0 = recEnc ⟨some 0, some crc,
+   none, []⟩` (no field 3), while every `encRec r'` with `typ = 0` has `data = some _` (`recOf`,
+   `WalPbWire.lean:89`): `UFail` holds, `decRec` accepts.
+So `filesAt_fail`'s end case (`FilesAt.lean:283`, conclusion `(rdRest C fs off c).recs = []`) is unprovable once
+`FilesOk`'s last conjunct is `StopAt`.
+
+**Options:**
+- **(A, recommended)** weaken `filesAt_fail`'s conclusion to the `Type`-0 exit: `∀ y ∈ (rdRest C fs off c).recs.head?,
+  y.typ = 0#64` (provable from `StopAt` by unfolding `walDecodeFrom`, no `Unmarshal` fact), and
+  `vse_exit_streams`' "the reader read exactly the records handled" (`VseAttemptLemmas.lean:97`) to "… then
+  possibly records headed by a `Type`-0 one". Its only user is VSE's exit, whose success post item 3 already
+  weakens with the alternative "the tail holds a `Type`-0 record": the same alternative covers the failed-
+  `Unmarshal` exit. No trust-base change; no extra spec beyond item 3's.
+- (B) strengthen `proto.UnmarshalWalRecord.spec`'s error post from `UFail` to `decRec bs = none` (true of Go; a
+  trust-boundary change, reverses W3a's weakening: hard stop, needs the user).
+- (C) keep `filesAt_fail` as is by restricting the end frame to encodings (`∃ r, bytes = encRec r`) and proving no
+  empty-`Data` CRC record is in a torn run (writer fact; `cut`'s CRC record is synced before rename): more work,
+  and still a new condition in `FilesOk`.
+
+**START HERE (next agent), after the coordinator's decision:** with (A): ledger entry (§ brief: `ValidSnapshotEntries`/
+`WAL.ReadAll`, plus `filesAt_fail`'s weakening noted), then `FilesOk`'s last conjunct `StopAt`, `FilesAt`
+(`filesAt_ok`'s last-file end case gets the `Type`-0 exit: an accepted record there has `typ = 0`, so the
+lemma's conclusion becomes `FilesAt … ∨ r.typ = 0#64`), `FilesAtRun`, `VseAttempt*`, `VsePure:486`, the ten users
+of `walReadFiles_running`/`_end` (§27), then item 3's spec change and follow-ons (§25).
