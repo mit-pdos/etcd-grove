@@ -665,6 +665,7 @@ theorem serverR.wp_proof
   ihave #HLS := isLogStore_triv _ _ _ (sidOf (W64 (j : Int))) $$ HLS
   ihave #HST := isStableStore_trivW _ _ (K.γs n) (rcOf K n g gs alb rg.dn) (sidOf (W64 (j : Int))) rfl $$ HST
   ihave #HIL := imgLaw_inv (K.γs n) (snapsOwn gs) (sidOf (W64 (j : Int))) $$ Hii
+  ihave #Htie := github_com.hashicorp.raft.RaftHooks.tie_trivial (GF := GF) (sidOf (W64 (j : Int))) rg.dn.pw
   icases Transport_isTransport wp_TConsumer wp_TLocalAddr wp_TEncodePeer wp_TDecodePeer
     wp_TSetHeartbeatHandler wp_TAppendEntriesPipeline wp_TAppendEntries wp_TRequestVote
     wp_TRequestPreVote wp_TInstallSnapshot wp_TTimeoutNow tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) rfl
@@ -682,7 +683,7 @@ theorem serverR.wp_proof
   · rw [show (github_com.hashicorp.raft.RaftHooks.trivial (GF := GF)).noSnap = false from rfl]
     iapply github_com.hashicorp.raft.snapNone_false
   wp_apply hNR
-    $$ [$Hcp $HFSM $HLS $HST $HSS $Hsnn $Heof $HT $HI $HIL $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+    $$ [$Hcp $HFSM $HLS $HST $HSS $Hsnn $Heof $HT $HI $HIL $Htie $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $HLF] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
   · isplitr; · iapply role_trivial
     isplitr; · iapply ready_trivial

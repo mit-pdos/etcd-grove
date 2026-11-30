@@ -143,7 +143,8 @@ def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
       logWriteLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
       logDelLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
-        (fun op => rc.hk.img.cl (sidOf j) op.w))
+        (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
+      □ rc.hk.net.tie (sidOf j) rc.dur.pw)
 
 instance rcLaws_persistent (T : SrvT GF) (j : w64) (rc : RCtx GF) : Persistent (rcLaws T j rc) := by
   unfold rcLaws; infer_instance

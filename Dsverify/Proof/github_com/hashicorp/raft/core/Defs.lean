@@ -447,12 +447,24 @@ def cidxFol (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) : IProp GF :=
 instance cidxFol_persistent γ rc i c : Persistent (cidxFol (GF := GF) γ rc i c) := by
   unfold cidxFol; infer_instance
 
+/-- (#68 H2b, helper fo) **A follower commit learnt from a request of term `Tf`** (`cidxFol` with the request's term
+named). -/
+def cidxFolAt (γ : GNames) (rc : RCtx GF) (i : SID) (Tf c : Nat) : IProp GF :=
+  iprop(∃ (prev pt : Nat) (ents : List Entry) (lci : Nat) (snd : SID), aeValid γ Tf prev pt ents lci ∗ termLb γ i Tf ∗
+    rc.hk.net.fseen i (.ae snd Tf prev pt ents lci) ∗ ackIs γ i Tf (prev + ents.length) ∗
+    ⌜c ≤ lci ∧ c ≤ prev + ents.length⌝)
+
+instance cidxFolAt_persistent γ rc i Tf c : Persistent (cidxFolAt (GF := GF) γ rc i Tf c) := by
+  unfold cidxFolAt; infer_instance
+
 /-- (#68 H2b, helper mx) **A commit index's provenance at a send of term `T`** (persistent): `cidxProv`, with a
 leader commit's term at most `T` (`replicateTo` reads the commit index before its term check, which finds `T`; a
-leader commit's `leaderIs` is a lower bound of the term, `leaderIs_termLb`). What raft's transport contract gives
+leader commit's `leaderIs` is a lower bound of the term, `leaderIs_termLb`), and (helper fo) a follower commit's
+request's term at most `T` (its `termLb`, the same read). What raft's transport contract gives
 an AppendEntries of `T` (`isTransport`'s `lciP T lci`). -/
 def cidxProvLe (γ : GNames) (rc : RCtx GF) (i : SID) (T c : Nat) : IProp GF :=
-  iprop(⌜c = 0⌝ ∨ durLb γ i c ∗ ((∃ T' : Nat, ⌜T' ≤ T⌝ ∗ cidxLead γ rc i c T') ∨ cidxFol γ rc i c ∨ rc.hk.commit.boot c))
+  iprop(⌜c = 0⌝ ∨ durLb γ i c ∗ ((∃ T' : Nat, ⌜T' ≤ T⌝ ∗ cidxLead γ rc i c T') ∨
+    (∃ Tf : Nat, ⌜Tf ≤ T⌝ ∗ cidxFolAt γ rc i Tf c) ∨ rc.hk.commit.boot c))
 
 instance cidxProvLe_persistent γ rc i T c : Persistent (cidxProvLe (GF := GF) γ rc i T c) := by
   unfold cidxProvLe; infer_instance
@@ -460,12 +472,12 @@ instance cidxProvLe_persistent γ rc i T c : Persistent (cidxProvLe (GF := GF) �
 /-- (#68 H2b, helper mx) `cidxProvLe` forgets the bound. -/
 theorem cidxProvLe_prov (γ : GNames) (rc : RCtx GF) (i : SID) (T c : Nat) :
     cidxProvLe (GF := GF) γ rc i T c ⊢ cidxProv γ rc i c := by
-  unfold cidxProvLe cidxProv cidxWhy cidxFol
+  unfold cidxProvLe cidxProv cidxWhy cidxFolAt
   iintro #H
-  icases H with (%h | ⟨#Hd, (⟨%T', -, #Hl⟩ | #Hf | #Hb)⟩)
+  icases H with (%h | ⟨#Hd, (⟨%T', -, #Hl⟩ | ⟨%Tf, -, #Hf⟩ | #Hb)⟩)
   · ileft; ipureintro; exact h
   · iright; iframe Hd; ileft; iexists T'; iexact Hl
-  · iright; iframe Hd; iright; ileft; iexact Hf
+  · iright; iframe Hd; iright; ileft; iexists Tf; iexact Hf
   · iright; iframe Hd; iright; iright; iexact Hb
 
 /-- (#68 H2b, helper mx) **The bound of a provenance, from a term read**: from `cidxProv` and a term lower bound `T`,
@@ -491,9 +503,16 @@ theorem cidxProv_bound (E : CoPset) (hE : ↑gprotN ⊆ E) (γ : GNames) (rc : R
     · iexists T'; imodintro; iframe Ht'
       isplitr; · ipureintro; omega
       imodintro; iintro %h; exact absurd h hT
-  · iexists T; imodintro; iframe Ht
-    isplitr; · ipureintro; omega
-    imodintro; iintro -; unfold cidxProvLe cidxFol; iright; iframe Hd; iright; ileft; iexact Hf
+  · icases Hf with ⟨%Tf, %prev, %pt, %ents, %lci, %snd, #Hv, #HtF, #Hs, #Ha, %hc⟩
+    by_cases hT : Tf ≤ T
+    · iexists T; imodintro; iframe Ht
+      isplitr; · ipureintro; omega
+      imodintro; iintro -; unfold cidxProvLe cidxFolAt; iright; iframe Hd; iright; ileft
+      iexists Tf; isplitr; · ipureintro; exact hT
+      iexists prev, pt, ents, lci, snd; iframe Hv HtF Hs Ha; ipureintro; exact hc
+    · iexists Tf; imodintro; iframe HtF
+      isplitr; · ipureintro; omega
+      imodintro; iintro %h; exact absurd h hT
   · iexists T; imodintro; iframe Ht
     isplitr; · ipureintro; omega
     imodintro; iintro -; unfold cidxProvLe; iright; iframe Hd; iright; iright; iexact Hb
@@ -1385,7 +1404,7 @@ instance srvDurInvRaw_persistent γ rc i : Persistent (srvDurInvRaw (GF := GF) �
 /-- (hraft_robust, R5 Q0) **`srvDurInv` after the boot**: the raw invariant (`raft_arm` allocates it, `NewRaft`
 and the crash law use it) with the boot over (`bootOver`). -/
 def srvDurInv (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(srvDurInvRaw γ rc i ∗ bootOver rc ∗ imgLaw γ rc.hk rc.ownSS i)
+  iprop(srvDurInvRaw γ rc i ∗ bootOver rc ∗ imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw)
 
 instance srvDurInv_persistent γ rc i : Persistent (srvDurInv (GF := GF) γ rc i) := by
   unfold srvDurInv; infer_instance
@@ -1460,7 +1479,7 @@ nothing takes `done := True` and keeps nothing (`respLaw_trivial`). -/
 def respLaw (γ : GNames) (rc : RCtx GF) (i : SID) : Prop :=
   ∀ (m : NetMsg) (ok : Bool) (rt : Nat) (A : LogAbs) (B : StableAbs) (im : Img) (γc : SpscNames),
     respFresh m ok rt A B → respFreshImg m ok rt im →
-    (rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
+    (rc.hk.net.tie i rc.dur.pw ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
         ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ⊢
       |={⊤ \ ↑durN}=> rc.hk.net.done i m ok rt ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
         (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
@@ -1470,7 +1489,7 @@ theorem respLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = Raft
   intro m ok rt A B im γc _ _
   rw [h]
   simp only [RaftHooks.trivial, NetHooks.trivial]
-  iintro ⟨-, -, HL, HS, Hq, Hpw⟩
+  iintro ⟨-, -, -, HL, HS, Hq, Hpw⟩
   imodintro
   iframe HL HS Hq
   iintro %r -

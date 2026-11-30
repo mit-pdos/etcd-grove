@@ -221,7 +221,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     github_com.hashicorp.raft.NewRaft.spec (GF := GF) (hG := hG) := by
   intro htb cp c fsmI logsI stableI snapsI transI rpcCh γ i rc eof X tid
   wp_start as ⟨Hcp, Hrole0, Hready, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Hsnn, #Heof, #Htrans, %Hpv,
-    #Hinv, #HIL, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, Hgst, Hgst', HciA, HregA⟩, Hboot, %Hrec, #Hfirst, %Hg,
+    #Hinv, #HIL, #Htie, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, Hgst, Hgst', HciA, HregA⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
   obtain ⟨Hcfg, Hpvdc, Hlaw, Hrlaw⟩ := Hcfg
   obtain ⟨Hcv, ss, Hss, Hgss⟩ := Hg
@@ -1082,7 +1082,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   -- the boot is over: `srvDurInv`
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  ihave H5 := bootEnd (GF := GF) γ rc' i (E := ⊤) (fun _ _ => CoPset.mem_full) A1 X.lat $$ [$HIL $Hdi' $Hboot Hlb]
+  ihave H5 := bootEnd (GF := GF) γ rc' i (E := ⊤) (fun _ _ => CoPset.mem_full) A1 X.lat $$ [$HIL $Htie $Hdi' $Hboot Hlb]
   · rcases X.lat with _ | ⟨m, b⟩
     · itrivial
     · iexact Hlb

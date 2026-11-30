@@ -40,7 +40,7 @@ index are applied before the scan (#68 R4: that commit index's provenance is the
 which the caller gives for every index when the option is on). A store holding a snapshot gives
 `FirstIndex` as its smallest key (`isLogStoreFirst`, for fix 2); so does one of a server whose `rc.fx` is set
 (hraft_robust lo: `isRaft` keeps it, for the compactions, and then every stored key is at least `lo`).
-(#68 H2b, R5) The client's response law `respLaw γ rc i` (`isRaft` keeps it: raft's handlers make each
+(#68 H2b, helper fmc) The client's tie of `rc.dur.pw` (`NetHooks.tie`, kept in `srvDurInv`). (#68 H2b, R5) The client's response law `respLaw γ rc i` (`isRaft` keeps it: raft's handlers make each
 answer's `done` with it at `Respond`; the trivial hooks' holds, `respLaw_trivial`). (#68 H2b, helper rx) The
 client's mirror of the role at `Follower` (`rc.hk.elect.role i`, the `state` cell's initial value) and its
 role law `roleLaw γ rc i` (`isRaft` keeps it: `setState` moves the mirror with it; `roleLaw_trivial`). -/
@@ -59,7 +59,7 @@ abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
      isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗ snapNone rc.ownSS rc.hk.noSnap ∗
      globalAddr io.EOF ↦□ eof ∗
      isTransport transI γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProvLe γ rc i) ∗ ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
-     Inv γ ∗ imgLaw γ rc.hk rc.ownSS i ∗ isSrv γ i ∗ srvDurInvRaw γ rc i ∗
+     Inv γ ∗ imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw ∗ isSrv γ i ∗ srvDurInvRaw γ rc i ∗
      srvVP rc X.s X.tp X.dp ∗ stVS rc X.D X.A.staged ∗ termV rc X.s.term ∗ cidxV rc X.s.cidx ∗
      monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∗
      (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗

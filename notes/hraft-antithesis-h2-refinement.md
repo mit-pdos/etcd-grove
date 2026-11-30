@@ -1538,6 +1538,9 @@ Helper la: ~~`PvSendH`~~ (raft's `pvOwn` transport premise, `rc.pvd = !preVote` 
 Helper mx: `AeSendH`'s `Tok.recd` proved from `lci`'s provenance but the follower case (`ant_aeWhy`: `0`, a leader commit
 of `T' ≤ T` by its quorum's acks, boot refuted); `AeSendH` keeps `Tok.leader`/`Tok.term` (lb's); the follower case is the
 open field `aeFol` (`AeFolH`, "Helper mx").
+Helper fo: `aeFol` narrowed, not discharged: the Sim side is done (sf's `cidxRec`; a new token `Tok.reci`, minted by
+the follower's success reply, `accOk_replyAppendOk`), raft bounds the follower request's term (`Tf ≤ T`); left is
+carrying the reply's `Tok.reci Tf c'` to the send, which is `rx`'s flight invariant ("Helper fo").
 Helper fa: ~~`applyLaw`~~ discharged (`ant_applyLaw`) but the follower case, `AntOpenAt.appFol` (`AppFolH`, the
 flight design's); the FSM position ghost `appH` built ("Helper fa").
 Helper ev: ~~`RvSendH`~~ (raft carries the election's tokens: the window given back, `stWinB`); the store law's election
@@ -2535,6 +2538,30 @@ kits mechanical (`ready_trivial`); `hraft_robust`/`hraft_nocrash_robust` print t
 - **Left**: the client (`LeadAcc`), plan in PROGRESS.md: real hooks (mirror/pending ghosts in `roleSI`), the
   role-equality invariant, the boot-view refutation, reading the crash state at the leader report; then drop `lead`.
 
+### Helper fmc (2026-11-30): the client's flight invariant, stopped at a gap in `respLaw`
+
+Branch `hraft-antithesis-h2b-fmc/2026-11-30` (notes only; `/shared/tmp/i68h2/fmc/{PROGRESS,PACKET}.md`). Nothing
+built; no axiom, premise, `sorry` or statement change.
+
+**The gap.** `respLaw γ rc i` is a pure `Prop` for any raft context `rc` with the deployment's hooks. It parks
+`ghostVar rc.dur.pw ½ none`. The freeze needs that half to conflict with the writer's window half at the tracer's
+context `tc.rc`. Nothing ties the two names: the hooks are fixed before `rc` exists, the chan token is minted at
+`tc.rc`, and `rc.dur` is allocated by the server program. The parked half therefore blocks no write, and neither the
+freeze nor any success reply of `rx` is provable. Proposed (hook class, packet Q1): a persistent hook
+`NetHooks.tie i rc.dur`, a premise of `NewRaft` kept by `isRaft` and given to `respLaw`, set once per server by
+the deployment.
+
+**Checked for after it** (PROGRESS's DESIGN):
+- The flight invariant is per epoch, with a map of pending wands, each holding its `pw` half. This covers the
+  flusher receiving between `Respond`'s send and the wand.
+- The flusher deposits first, then takes a `sent` phase's producer token. With it in hand, a not-ready select is
+  contradictory: the `in` channel has capacity 1, so `SndCommit` is excluded. This needs `0 < chanCap` in
+  `flightCell`.
+- The image is frozen through `antHooks`' `ar`/`cl`, which carry the deposit token, so `ant_imgLaw`'s write steps
+  see no outstanding answer.
+- `deliverOne` drops the old flight cell today, so `flushReply` must return the null cell's `flightR`.
+- Size with Q1: ~2-2.7k before the follower windows. fa's `AntOpenAt.appFol` is queued with `aeFol`.
+
 ### Helper fa (2026-11-30): `applyLaw` discharged over one hypothesis (the follower case), the FSM position ghost
 
 Branch `hraft-antithesis-h2b-fa/2026-11-30` (shared changes `/shared/tmp/i68h2/fa/SHARED.md`). No axiom, premise of a
@@ -2562,3 +2589,54 @@ and the kits untouched. ~0.8k lines (TracerApply.lean 0.62k).
    at the view, either the commit already reported (`Tok.cidx i c'`, `c ≤ c'`: the request's reply was reported) or
    the request in flight in the view covering `c`, with `sim_fsmApply`'s third arm's facts at a lower bound. Helper
    fm's flight design should give it (both disjuncts: after the reply's report the flight is gone).
+
+**Update (same day): Q1 approved and built** (`148b4ddcb6`, ~40 lines, hook class; fa's `c83ce580e3` merged first).
+- `NetHooks.tie i g` (default `True`); `srvDurInv` keeps `□ rc.hk.net.tie i rc.dur.pw`. `NewRaft` takes it after
+  `imgLaw`, and `respLaw`'s premise gets it.
+- Kits: `RaftHooks.tie_trivial`. Antithesis: `rcLaws` gives it to the server's `NewRaft` call. The deployment's tie
+  is still the default `True`.
+- All hraft targets and the antithesis `Link`/`SrvLawsLinked`/`TopLevelRobustness` build. The three theorems' axioms
+  are unchanged.
+
+Steps 1-4 were not started; this session's context ran out. The successor's recipe is in
+`/shared/tmp/i68h2/fmc/PROGRESS.md`: first the deployment's tie over a fourth per-server name in `SrvLawsLinked`
+(`dghostVar (γt i) discard (some pw)`, set by the per-context step), then the flight invariant.
+
+### Helper fo (2026-11-30): `aeFol` narrowed to the follower reply's record; the Sim side done, the carrying left to `rx`
+
+Branch `hraft-antithesis-h2b-fo/2026-11-30` (on the lead's `c83ce580e3`; shared changes `/shared/tmp/i68h2/fo/SHARED.md`,
+raft packet `/shared/tmp/i68h2/fo/PACKET.md`). No axiom, premise of a top-level statement, `sorry` or `TopLevel*` text
+change; ~0.1k lines.
+
+**The Sim invariant.** Helper mx asked for "a node's commit index is recorded at its current term". It exists and is
+proved: helper sf's `SimC.cidxRec` (`RecI S currentTerm[k] commitIndex[k]`). The checker's state keeps it.
+
+**ae's gap is a token-kind gap.** `Tok.recd T c` means `over T ∨ RecI S T c`. Its `over` disjunct keeps no record, so
+a follower request's `Tok.recd Tf lci_f` can't give `RecI` at the later leader term `T`. That is also true of the
+real run: if the request was sent with `Tf` over, nothing recorded `lci_f`. The request's own token is the wrong
+source. The record comes from the follower's success reply. There (`sim_replyAppendOk`) the view's term is the
+request's `Tf`, nothing is announced, and the reply mints `Tok.cidx i c`. So `cidxRec` gives `RecI S' Tf c`, which
+is stable and monotone in the term. The new token `Tok.reci T c` (meaning `RecI S T c`, no `over`) holds it:
+- `reci_of_cidx`;
+- `accOk_replyAppendOk` mints `.reci v.dur.term c` as its third token;
+- it is stable in `tokOk_step` and `tokOk_gc`.
+
+**Raft** (packet R-fo1). `cidxProvLe`'s follower disjunct is now `∃ Tf, ⌜Tf ≤ T⌝ ∗ cidxFolAt γ rc i Tf c`, where
+`cidxFolAt` is `cidxFol` with the request's term named. `cidxProv_bound` proves it from the follower case's
+`termLb γ i Tf`, the same term read as the leader case.
+
+**Client.** `AeWhy.recd` is replaced by `AeWhy.fol Tf c'` (token `Tok.reci Tf c'`, premise `Tf ≤ T ∧ lci ≤ c'`;
+`RecI.mono_t`/`mono_c` give `RecOk S T lci`). `AeFolH` is now `□ ∀ T Tf lci, leaderIs γg T i -∗ ⌜Tf ≤ T⌝ -∗ durLb -∗
+cidxFolAt γg rc i Tf lci -∗ |={⊤}=> ∃ c', ⌜lci ≤ c'⌝ ∗ tokF γ (.reci Tf c')`.
+
+**Left: the carrying** (not built; it is `rx`'s). The reply's `Tok.reci Tf c'` must reach the send. It is true in
+the code: `i` leads `T > Tf` only after an election write, and every write's `beforeWrite` runs `flushReply`, so the
+reply was reported with `c' ≥ lci` (raft's commit index at `Respond`). The proof needs:
+- `fseen i m`, which is `True` today, to name a per-delivery record that the reply's report fills with the token;
+- the client's flight invariant to say that a record still unfilled means no write since the delivery.
+
+That second fact is the flush/freeze of helper fmc's design (C1, C2'/C3'', Q1's `tie`), so `aeFol` lands with `rx`,
+as `appFol` does. Why the receive can't stand in for the reply: at `rpc.recv` the request's `Tok.recd Tf lci_f` gives
+`RecI` only if `Tf` is not over. If it is over, refuting it needs the view's term at the receive to be at most raft's
+term at handling, which is the same freeze.
+
