@@ -12,7 +12,8 @@ root). A callee is:
 * a function of the kit (`examples/hraftnet`): its result in the kit's Link (`hraftnet.wp_ServerID`);
 * a function of the checker: its result in the checker's Link (`HraftCheck.wp_NewChecker`);
 * a function of raft or snapstore, or a spec of Perennial or of the main tree: as the kit's tool
-  resolves it.
+  resolves it; a variant (`(name : <G>.spec_<v> ...)`, `net.rpc.NewServer.spec_owned`) only among the
+  kit tool's `EXT`.
 
 A hypothesis that is a law (`(step_within : StepWithin)`) is passed the checker's proof of it (`LAWS`).
 A callee with no result is an error.
@@ -80,9 +81,9 @@ def generate():
                 hname, ty = m.group(1), m.group(2)
                 if ty in LAWS:
                     hyps.append((hname, ty, None, None))
-                elif ty.endswith(".spec"):
-                    callee = ty[:-len(".spec")]
-                    hyps.append((hname, callee, "", kl.candidates(callee, ns, opens)))
+                elif re.search(r"\.spec(_[A-Za-z0-9_']+)?$", ty):
+                    callee, variant = re.match(r"^(.*)\.spec([A-Za-z0-9_']*)$", ty).groups()
+                    hyps.append((hname, callee, variant, kl.candidates(callee, ns, opens)))
                 else:
                     errors.append(f"{hl.rel(path)}: hypothesis `{hname} : {ty}` is neither a spec nor a law")
             variables = [kl.qualify(l, ns) for l in re.findall(r"^variable .*$", text, re.M)]
@@ -106,15 +107,15 @@ def generate():
         if cands is None:
             return ("ext",) + LAWS[callee]
         for c in cands:
-            if c in proofs:
+            if variant == "" and c in proofs:
                 return ("own", c)
-            if c in other:
+            if variant == "" and c in other:
                 return ("ext",) + other[c]
             if (c, variant) in kl.EXT:
                 return ("ext",) + kl.EXT[(c, variant)]
-            if c in ext and ext[c][1]:
+            if variant == "" and c in ext and ext[c][1]:
                 return ("perennial", ext[c][1], ext[c][2])
-        errors.append(f"{hl.rel(path)}: hypothesis `{hname}`: `{callee}.spec` has no result")
+        errors.append(f"{hl.rel(path)}: hypothesis `{hname}`: `{callee}.spec{variant}` has no result")
         return None
 
     res = {n: [resolve(p[3], *h) for h in p[1]] for n, p in proofs.items()}
