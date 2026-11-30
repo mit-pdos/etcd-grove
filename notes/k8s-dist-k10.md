@@ -1659,3 +1659,33 @@ separate step, but the proof should be as short as `IsTimeout.wp_proof`.
    before `j` answered `true`", `evsComp`'s `bs`), on `slice.nil` on the error half.
 3. Then items 3-4 of K10-38's handoff (`Serve.spec`'s post, `srvAnsOk_of_serve`), and the Link entry
    (`wp_compacted` taking `IsResourceExpired.spec` as a hypothesis, in a linking module, e.g. beside `wp_RunStore`).
+
+## K10-40 (2026-11-30): (d) step (1) done: `compacted.wp_proof` proved; (2)-(4) not started (context)
+
+**Commit `ca7d6d21d3`**: `rawComp`'s error half is `errCompOk r.Err' b ∗ ⌜errPtrVal r.Err' ∧ r.Events' = slice.nil⌝`
+with `errPtrVal err := ∀ ii, err = .ok ii → ii.ty = seTy → ∃ l : Loc, ii.v = #l` (`etcd3/Calls.lean`, decided by
+etcd-grove-03); `Spec/.../k8s/dist/compacted.lean` (over `rawComp r b`, as K10-39's WIP) and
+`Proof/.../k8s/dist/compacted.lean`: `compacted.wp_proof (wp_IsResourceExpired : apierrors.IsResourceExpired.spec)`,
+no `sorry`, checked with `etc/lean-check.py -a` (0 errors, 0 warnings). The proof: the error half's facts first
+(`hT`: nil → `b = false`; a `*StatusError` holds a non-null pointer; a `*StorageError`'s view is `.plain`, so `b =
+false`); the type switch per `ii.ty`; the rest (`IsResourceExpired`, whose `□ ∀ w` at the view gives `b' = b`, then
+the loop over the nil events) is the local macro `compacted_tail`, used three times; the events loop of the no-error
+half is `WellFormed.lean`'s pattern (invariant `(bs.take j).any id = false`). Notes for the next proof: `by omega`
+inside this proof made a kernel "application type mismatch" in an abstracted auxiliary proof (replaced by direct
+terms); `wp_load` does not find a field of a `↦□` struct (`iStructNamedSuffix` first, then `wp_auto` loads it); the
+`rw [hii]` of `r.Err'` fails where the term came from a spec's argument (`simp only [hii]` works). Imports added:
+`GeneratedProof...meta.v1.chunk3` (Status's field instances), `Proof.k8s_io...errors.Checks` (defs:
+`statusErrorPtr_apiStatus`). Nothing imports `compacted` yet, so no leaf changed; no build of record this round.
+
+### Handoff K10-40 (START HERE)
+
+1. Branch `k12a/2026-11-29` at `ca7d6d21d3` + these notes. Lean not merged. (d): (1) done; (2)-(4) remain.
+2. (2) `Serve.spec`'s post gains `∗ ∃ b, rawCompOk x y.Raw' b`: unary arms from `callCompP` (K10-38) plus
+   `errPtrVal y.Raw'.Err'` from `errIs` (`storageErrIs` gives the pointer, `ErrOther` gives `ty ≠ seTy`; if an arm
+   lacks `errIs`, strengthen `call.spec`'s post, internal) and `Events' = nil`; watch arm from `Hre`/`Hcmp`
+   (`pinnedReadL x = true`).
+3. (3) `srvAnsOk_of_serve` (`dist/StoreDo.lean` ~142) takes `rawCompOk x y.Raw' o.Compacted` instead of `hcp`; callers.
+4. (4) `wp_compacted` in a linking module (beside `wp_RunStore`), taking `IsResourceExpired.spec` as a named
+   hypothesis. Then the build of record over `etc/importers.py --leaves` (with `k8s.all.TopLevelRobustness`,
+   `k8s.etcd3.Results`, `k8s.dist.RunStoreLinked`, `k8s.dist.StoreDoOk`), STATUS entry, "K10 complete (but for
+   IsResourceExpired's proof)".
