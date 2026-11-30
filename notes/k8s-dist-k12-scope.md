@@ -668,3 +668,30 @@ START HERE (next agent):
 - **Next**: finish DecOut (~150 lines), commit; then P3 (`dist/CompactorShares.lean`, `cN`/`cO` over
   `compSvcG`), P4, P5 as K12b-1's plan.
 - Build of record (fk-lean1, committed head `1eae037458`): `compactorCodec` (spec), `CompactorWire`, `k8s.all.TopLevelRobustness`, `k8s.dist.Results`: 12954 jobs, exit 0, `/shared/tmp/k12/build-k12b2.log`. No spec text (existing), axiom or trusted text changed; `notes/STATUS.md` not updated (budget).
+
+### K12b-3 (2026-11-30): P2 done; D3's restatement false (stop)
+
+START HERE (next agent):
+- **Done**: `b945a37d92`: `compactorCodec.wp_proof` complete, no `sorry` (DecOut: outer invariant over the logs
+  decoded so far with the counts read, `kmsBody`/`KOk`, and `□ [∗list] logAt vs (kms.map Prod.snd)`; inner over a
+  log's samples, `jj = W64 ss.length`, `0 ≤ sint k → sint jj ≤ sint k`; the inner loop's two exits share one
+  continuation, generated twice, `ok' = true` and `= false`; the slice persisted before `ls`'s append; the end by
+  `logsBytes_decK`). `dist/CompactorLinked.lean` (linking, new): `wp_compactorCodec` over `enc`'s Link;
+  `#print axioms`: `promSrvMetrics` only (the dist package's existing one). Nothing imports it yet (S8 will).
+- **D3 (task 1), a stop, nothing changed**: coordinator-E asked to restate `realCheck_of_shared` (`dist/Results.lean`)
+  without `opsIoOk (k8setcd3S g0)`'s `rawOk`/`wrawOk`, so that it applies to the history `RunStore`'s proof
+  linearizes. That statement is false. `realCheck` builds Kubernetes' checker's responses from the outputs' `Raw`
+  (`examples/k8s/etcd3/realcheck.go:181` watch events `out.Raw.Events`, `:186` `Response{Object: out.Raw.Object,
+  Err: out.Raw.Err}`), and since D2 the wire decodes every output with the empty `Raw`; so on a failure-free history
+  with a Get of an existing key the checker sees `{nil, nil}`, `validateGet` answers false
+  (`correctness/model.go:194`, `output.Err != nil || output.Object == nil`), porcupine finds no linearization:
+  `Illegal`. A true statement must still say what the `Raw` fields hold (the raw premises, or an equivalent view),
+  so it cannot apply to the deployment's decoded outputs. Before = after (the K12a-8 text). Options for the
+  coordinator: (a) delete `realCheck_of_shared` (the docstring of D1/D3 then says Kubernetes' checker is no longer
+  related to the dist history); (b) keep it as is, its docstring saying it is about a history whose outputs carry
+  the raw responses (the single-process driver's), not the dist history. Recommendation: (a). Ledger:
+  "2026-11-30 · D3".
+- **Next**: P3 `dist/CompactorShares.lean` (`cN`/`cO` over `compSvcG`, K12b-1's plan), P4, P5, S8.
+- Build of record (fk-lean1, head `b945a37d92`): `k8s.dist.CompactorLinked`, `k8s.dist.Results`,
+  `k8s.all.TopLevelRobustness`: 12982 jobs, exit 0, `/shared/tmp/k12/build-k12b3.log`. No spec text, axiom or trusted
+  text changed. STATUS entry added (oldest moved; status-history 20160 → 20161 lines).

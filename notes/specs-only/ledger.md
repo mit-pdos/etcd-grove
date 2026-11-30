@@ -11085,3 +11085,17 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   `k8s_robust_single_process`) unchanged.
 - **Decision.** Approved by Upamanyu via coordinator-E, 2026-11-29 (#50, 20:38Z). The trusted program shrinks; no
   axiom or sorry. `storeDoOk`'s exact before/after: `notes/k8s-dist-k12-scope.md`, "K12a-9".
+
+### 2026-11-30 · D3: `realCheck_of_shared` cannot be restated without the raw premises (k8s-dist K12b-3; `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/Results.lean`)
+
+- **Defect.** `realCheck_of_shared` (K12a-8) takes `opsIoOk (k8setcd3S g0) lops`, whose `rawOk`/`wrawOk` say each
+  output's `Raw` is what its plain fields encode; since D2 the dist wire decodes every output with the empty `Raw`,
+  so the theorem never applies to the history `RunStore`'s proof linearizes (coordinator-E's K12 re-review).
+- **Evidence.** The requested restatement (no raw premise; "on a failure-free history with no foreign revision that the
+  store's model linearizes, Kubernetes' checker does not answer Illegal") is false: `realCheck` reads `out.Raw`
+  (`examples/k8s/etcd3/realcheck.go:181,186`); with `Raw` empty a failure-free Get of an existing key gives the
+  checker `{nil, nil}`, which `validateGet` refuses (`examples/k8s/etcd3/correctness/model.go:194`), so porcupine
+  answers `Illegal`. `notes/k8s-dist-k12-scope.md`, "K12b-3".
+- **Proposed change.** (a) delete `realCheck_of_shared` (recommended), or (b) keep it unchanged with a docstring saying
+  it concerns histories whose outputs carry the raw responses, not the dist history.
+- **Decision.** Pending (coordinator etcd-grove-03). No Lean changed.
