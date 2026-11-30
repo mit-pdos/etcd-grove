@@ -1538,6 +1538,9 @@ Helper la: ~~`PvSendH`~~ (raft's `pvOwn` transport premise, `rc.pvd = !preVote` 
 Helper mx: `AeSendH`'s `Tok.recd` proved from `lci`'s provenance but the follower case (`ant_aeWhy`: `0`, a leader commit
 of `T' ≤ T` by its quorum's acks, boot refuted); `AeSendH` keeps `Tok.leader`/`Tok.term` (lb's); the follower case is the
 open field `aeFol` (`AeFolH`, "Helper mx").
+Helper fo: `aeFol` narrowed, not discharged: the Sim side is done (sf's `cidxRec`; a new token `Tok.reci`, minted by
+the follower's success reply, `accOk_replyAppendOk`), raft bounds the follower request's term (`Tf ≤ T`); left is
+carrying the reply's `Tok.reci Tf c'` to the send, which is `rx`'s flight invariant ("Helper fo").
 Helper fa: ~~`applyLaw`~~ discharged (`ant_applyLaw`) but the follower case, `AntOpenAt.appFol` (`AppFolH`, the
 flight design's); the FSM position ghost `appH` built ("Helper fa").
 Helper ev: ~~`RvSendH`~~ (raft carries the election's tokens: the window given back, `stWinB`); the store law's election
@@ -2598,3 +2601,42 @@ and the kits untouched. ~0.8k lines (TracerApply.lean 0.62k).
 Steps 1-4 were not started; this session's context ran out. The successor's recipe is in
 `/shared/tmp/i68h2/fmc/PROGRESS.md`: first the deployment's tie over a fourth per-server name in `SrvLawsLinked`
 (`dghostVar (γt i) discard (some pw)`, set by the per-context step), then the flight invariant.
+
+### Helper fo (2026-11-30): `aeFol` narrowed to the follower reply's record; the Sim side done, the carrying left to `rx`
+
+Branch `hraft-antithesis-h2b-fo/2026-11-30` (on the lead's `c83ce580e3`; shared changes `/shared/tmp/i68h2/fo/SHARED.md`,
+raft packet `/shared/tmp/i68h2/fo/PACKET.md`). No axiom, premise of a top-level statement, `sorry` or `TopLevel*` text
+change; ~0.1k lines.
+
+**The Sim invariant.** Helper mx asked for "a node's commit index is recorded at its current term". It exists and is
+proved: helper sf's `SimC.cidxRec` (`RecI S currentTerm[k] commitIndex[k]`). The checker's state keeps it.
+
+**ae's gap is a token-kind gap.** `Tok.recd T c` means `over T ∨ RecI S T c`. Its `over` disjunct keeps no record, so
+a follower request's `Tok.recd Tf lci_f` can't give `RecI` at the later leader term `T`. That is also true of the
+real run: if the request was sent with `Tf` over, nothing recorded `lci_f`. The request's own token is the wrong
+source. The record comes from the follower's success reply. There (`sim_replyAppendOk`) the view's term is the
+request's `Tf`, nothing is announced, and the reply mints `Tok.cidx i c`. So `cidxRec` gives `RecI S' Tf c`, which
+is stable and monotone in the term. The new token `Tok.reci T c` (meaning `RecI S T c`, no `over`) holds it:
+- `reci_of_cidx`;
+- `accOk_replyAppendOk` mints `.reci v.dur.term c` as its third token;
+- it is stable in `tokOk_step` and `tokOk_gc`.
+
+**Raft** (packet R-fo1). `cidxProvLe`'s follower disjunct is now `∃ Tf, ⌜Tf ≤ T⌝ ∗ cidxFolAt γ rc i Tf c`, where
+`cidxFolAt` is `cidxFol` with the request's term named. `cidxProv_bound` proves it from the follower case's
+`termLb γ i Tf`, the same term read as the leader case.
+
+**Client.** `AeWhy.recd` is replaced by `AeWhy.fol Tf c'` (token `Tok.reci Tf c'`, premise `Tf ≤ T ∧ lci ≤ c'`;
+`RecI.mono_t`/`mono_c` give `RecOk S T lci`). `AeFolH` is now `□ ∀ T Tf lci, leaderIs γg T i -∗ ⌜Tf ≤ T⌝ -∗ durLb -∗
+cidxFolAt γg rc i Tf lci -∗ |={⊤}=> ∃ c', ⌜lci ≤ c'⌝ ∗ tokF γ (.reci Tf c')`.
+
+**Left: the carrying** (not built; it is `rx`'s). The reply's `Tok.reci Tf c'` must reach the send. It is true in
+the code: `i` leads `T > Tf` only after an election write, and every write's `beforeWrite` runs `flushReply`, so the
+reply was reported with `c' ≥ lci` (raft's commit index at `Respond`). The proof needs:
+- `fseen i m`, which is `True` today, to name a per-delivery record that the reply's report fills with the token;
+- the client's flight invariant to say that a record still unfilled means no write since the delivery.
+
+That second fact is the flush/freeze of helper fmc's design (C1, C2'/C3'', Q1's `tie`), so `aeFol` lands with `rx`,
+as `appFol` does. Why the receive can't stand in for the reply: at `rpc.recv` the request's `Tok.recd Tf lci_f` gives
+`RecI` only if `Tf` is not over. If it is over, refuting it needs the view's term at the receive to be at most raft's
+term at handling, which is the same freeze.
+

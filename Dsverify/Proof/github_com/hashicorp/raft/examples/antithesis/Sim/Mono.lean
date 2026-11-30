@@ -920,6 +920,7 @@ theorem tokOk_step {s s' : State} (h : StepMono s s') (t : Tok) (ht : TokOk s t)
     rcases ht with ho | hr
     · exact Or.inl (over_mono hb ho)
     · exact Or.inr (hr.step h)
+  | reci T c => exact RecI.step h ht
   | fact m =>
     unfold TokOk at ht ⊢
     by_cases h1 : m.type = go!"vote"
