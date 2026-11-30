@@ -11,6 +11,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.SpecVocab
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.EvalLaws
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Within.Ops
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Within.Parts
 
 @[expose] public section
 
@@ -45,6 +46,43 @@ theorem State.acked_length (s : State) (k : Nat) (t c : Int) :
   · split
     · exact WOps.setAdd_length _ _
     · omega
+
+/-- A pending request of a state within budget `b` (`k` a position): its numbers within `b`. -/
+theorem State.Within.pending_at {b : Nat} {s : State} {k : Nat} {m : Fact} (h : s.Within b)
+    (hk : k < s.pending.length) (hp : s.pending[k]! = some m) : m.NumsIn b :=
+  h.pending _ (hp ▸ getElem!_mem hk) m rfl
+
+/-- `Installing` holds: the pending request's entries are as many as the report's index. -/
+theorem State.installing_len {s : State} {k : Nat} {ev : Event} {m : Fact} {x : Int}
+    (h : s.installing k ev = .ok true) (hp : s.pending[k]! = some m) (hx : ev.index_ = .ok x) :
+    (m.entries.length : Int) = x := by
+  unfold State.installing at h
+  rw [hp] at h
+  simp only at h
+  split at h
+  · cases h
+  obtain ⟨y, hy, h⟩ := bind_ok h
+  rw [hx] at hy; cases hy
+  split at h
+  · cases h
+  rename_i hne
+  simpa using hne
+
+/-- `a..b`, its first element. -/
+theorem intRange_cons {a b : Int} (h : a ≤ b) : intRange a b = a :: intRange (a + 1) b := by
+  unfold intRange
+  have : (b - a + 1).toNat = (b - (a + 1) + 1).toNat + 1 := by omega
+  rw [this, List.range_succ_eq_map]
+  simp only [List.map_cons, List.map_map]
+  congr 1
+  · omega
+  · apply List.map_congr_left; intro i _; simp only [Function.comp]; omega
+
+/-- `a..b`, empty. -/
+theorem intRange_nil {a b : Int} (h : b < a) : intRange a b = [] := by
+  unfold intRange
+  rw [show (b - a + 1).toNat = 0 by omega]
+  rfl
 
 /-- `wp_auto` with `goose.wp.extras` (composite literals, `len`), if it makes progress. The binding's
 proofs run with `goose.wp.extras false` otherwise, so that `wp_auto` stops at a method call (with the
@@ -124,6 +162,17 @@ theorem entryRel_beq {g1 g2 : G.Entry} {x1 x2 : Entry} (h1 : entryRel g1 x1) (h2
   rw [← hiff]
   cases g1; cases g2
   simp only [github_com.hashicorp.raft.examples.antithesis.check.Entry.mk.injEq, and_assoc]
+
+/-- A built `*Req` frozen. -/
+theorem reqPtrOwn_persist (p : Loc) (r : Req) : reqPtrOwn (GF := GF) p r ⊢ |==> reqPtrRO p r := by
+  iintro Hp
+  iunfold reqPtrOwn at Hp
+  icases Hp with ⟨%g, Hg, #Hr⟩
+  ipersist Hg
+  imodintro
+  iunfold reqPtrRO
+  iexists g
+  iframe Hg Hr
 
 end laws
 

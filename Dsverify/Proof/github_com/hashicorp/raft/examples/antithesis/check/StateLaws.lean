@@ -1389,6 +1389,19 @@ theorem wp_set_i (q : Loc) (s : State) (w : w64) :
   iapply stateFields_with_i g s w
   iexact Hf
 
+/-- A read-only state's step counter `s.I` (`Checker`'s `c.State.I - 1`), its field alone. -/
+theorem stateRO_I (p : Loc) (s : State) :
+    stateRO (GF := GF) p s ⊢ ∃ w : w64,
+      p.[github_com.hashicorp.raft.examples.antithesis.check.State, go!"I"] ↦□ w ∗ ⌜sint.Z w = s.i⌝ := by
+  iintro #H
+  iunfold stateRO at H
+  iNamed H
+  iNamed Hf
+  iStructNamed Hp
+  iexists g.I'
+  iframe I
+  ipureintro; exact HI
+
 /-- A successor built, frozen: read-only from now on. -/
 theorem stateOwn_persist (q : Loc) (s : State) : stateOwn (GF := GF) q s ⊢ |==> stateRO q s := by
   iintro Hq
