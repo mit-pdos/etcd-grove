@@ -153,16 +153,16 @@ function's result `hfn` gives. -/
 theorem bkLog_gated {c : CfgM} {id : w64} {m : MessageM} {ents : List EntryM} {ctx : List w8}
     {s s' : NState} (hT : StepEndTy m.Type') (hh : m.Type' ≠ MsgHup) (hv : m.Type' ≠ MsgVote)
     (h : StepEnd c id m ents ctx s s')
-    (hfn : ∀ (Y : GMap (w64 × w64) Unit) (pvs : GMap w64 Progress),
-      StepFnEnd c id (preState { s with gh := { s.gh with xt := Y } } m pvs) m ents ctx s' →
+    (hfn : ∀ (Y A : GMap (w64 × w64) Unit) (pvs : GMap w64 Progress),
+      StepFnEnd c id (preState { s with gh := { s.gh with xt := Y, ak := A } } m pvs) m ents ctx s' →
       BkStep s s' ∧ (m.Type' ≠ MsgApp → LogGrow s.logst s'.logst)) :
     BkStep s s' ∧ (m.Type' ≠ MsgApp → LogGrow s.logst s'.logst) := by
-  obtain ⟨Y, hst, -, -, hf⟩ := h.body_xt hT
+  obtain ⟨Y, A, hst, -, -, hf⟩ := h.body_xt hT
   by_cases hs : StaleMsg s m
   · rcases hst hs with h' | ⟨_, _, -, h'⟩ <;> subst h' <;>
       exact ⟨(bkLog_keep rfl rfl rfl).1, fun _ => (bkLog_keep rfl rfl rfl).2⟩
   · obtain ⟨pvs, H⟩ := hf hs hh hv
-    exact hfn Y pvs H
+    exact hfn Y A pvs H
 
 set_option maxHeartbeats 1000000 in
 /-- **A network message's bookkeeping and log** at the node's flags (`LiftScopeK`): `BkStep`, and but
@@ -179,45 +179,45 @@ theorem bkLog_of_stepEnd_netK {c : CfgM} {id : w64} {m : MessageM} {ents : List 
   have hkeep : ∀ s1 : NState, s1.logst = s.logst → s1.role = s.role → s1.pci = s.pci →
       BkStep s s1 ∧ (m.Type' ≠ MsgApp → LogGrow s.logst s1.logst) := fun s1 ha hr hp =>
     ⟨(bkLog_keep ha hr hp).1, fun _ => (bkLog_keep ha hr hp).2⟩
-  have hF : ∀ (Y : GMap (w64 × w64) Unit) (pvs : GMap w64 Progress),
-      FnScope c id (preState { s with gh := { s.gh with xt := Y } } m pvs) := fun Y pvs =>
-    FnScope.of_preStateK (s := { s with gh := { s.gh with xt := Y } }) hsc pvs
+  have hF : ∀ (Y A : GMap (w64 × w64) Unit) (pvs : GMap w64 Progress),
+      FnScope c id (preState { s with gh := { s.gh with xt := Y, ak := A } } m pvs) := fun Y A pvs =>
+    FnScope.of_preStateK (s := { s with gh := { s.gh with xt := Y, ak := A } }) hsc pvs
   have hT : ∀ t : w32, m.Type' = t → StepEndTy t → StepEndTy m.Type' := fun t e h => e ▸ h
   rcases netTypesK_cases hty with e | e | e | e | e | e | e | e | e | e | e | e
   · -- `MsgApp`
     refine bkLog_gated (hT _ e (by unfold StepEndTy; nk_tyclose MsgApp)) (by rw [e]; nk_tyclose MsgHup)
-      (by rw [e]; nk_tyclose MsgVote) h fun Y pvs H => ⟨(bk_fn_app (hF Y pvs) e H).ofPre, fun hn => absurd e hn⟩
+      (by rw [e]; nk_tyclose MsgVote) h fun Y A pvs H => ⟨(bk_fn_app (hF Y A pvs) e H).ofPre, fun hn => absurd e hn⟩
   · refine bkLog_gated (hT _ e (by unfold StepEndTy; nk_tyclose MsgApp)) (by rw [e]; nk_tyclose MsgHup)
-      (by rw [e]; nk_tyclose MsgVote) h fun Y pvs H => ⟨(bk_fn_appResp (hF Y pvs) e H).ofPre, fun _ =>
-        logGrow_ofPre (s := { s with gh := { s.gh with xt := Y } }) (logGrow_fn_appResp (hF Y pvs) e H)⟩
+      (by rw [e]; nk_tyclose MsgVote) h fun Y A pvs H => ⟨(bk_fn_appResp (hF Y A pvs) e H).ofPre, fun _ =>
+        logGrow_ofPre (s := { s with gh := { s.gh with xt := Y, ak := A } }) (logGrow_fn_appResp (hF Y A pvs) e H)⟩
   · -- `MsgVote`
-    obtain ⟨Y, hst, -, hv, -⟩ := h.body_xt (hT _ e (by unfold StepEndTy; nk_tyclose MsgApp))
+    obtain ⟨Y, A, hst, -, hv, -⟩ := h.body_xt (hT _ e (by unfold StepEndTy; nk_tyclose MsgApp))
     by_cases hs : StaleMsg s m
     · rcases hst hs with h' | ⟨_, _, -, h'⟩ <;> subst h' <;> exact hkeep _ rfl rfl rfl
     rcases hv hs e with ⟨-, -, -, -, rfl⟩ | ⟨pvs, H⟩
     · exact hkeep _ rfl rfl rfl
     · exact ⟨(bk_vote H).ofPre, fun _ =>
-        logGrow_ofPre (s := { s with gh := { s.gh with xt := Y } }) (logGrow_vote H)⟩
+        logGrow_ofPre (s := { s with gh := { s.gh with xt := Y, ak := A } }) (logGrow_vote H)⟩
   · refine bkLog_gated (hT _ e (by unfold StepEndTy; nk_tyclose MsgApp)) (by rw [e]; nk_tyclose MsgHup)
-      (by rw [e]; nk_tyclose MsgVote) h fun Y pvs H => ⟨(bk_fn_voteResp (hF Y pvs) e H).ofPre, fun _ =>
-        logGrow_ofPre (s := { s with gh := { s.gh with xt := Y } }) (logGrow_fn_voteResp (hF Y pvs) e H)⟩
+      (by rw [e]; nk_tyclose MsgVote) h fun Y A pvs H => ⟨(bk_fn_voteResp (hF Y A pvs) e H).ofPre, fun _ =>
+        logGrow_ofPre (s := { s with gh := { s.gh with xt := Y, ak := A } }) (logGrow_fn_voteResp (hF Y A pvs) e H)⟩
   · refine bkLog_gated (hT _ e (by unfold StepEndTy; nk_tyclose MsgApp)) (by rw [e]; nk_tyclose MsgHup)
-      (by rw [e]; nk_tyclose MsgVote) h fun Y pvs H => ⟨(bk_fn_heartbeat (hF Y pvs) e H).ofPre, fun _ =>
-        logGrow_ofPre (s := { s with gh := { s.gh with xt := Y } }) (logGrow_fn_heartbeat (hF Y pvs) e H)⟩
+      (by rw [e]; nk_tyclose MsgVote) h fun Y A pvs H => ⟨(bk_fn_heartbeat (hF Y A pvs) e H).ofPre, fun _ =>
+        logGrow_ofPre (s := { s with gh := { s.gh with xt := Y, ak := A } }) (logGrow_fn_heartbeat (hF Y A pvs) e H)⟩
   · refine bkLog_gated (hT _ e (by unfold StepEndTy; nk_tyclose MsgApp)) (by rw [e]; nk_tyclose MsgHup)
-      (by rw [e]; nk_tyclose MsgVote) h fun Y pvs H => ⟨(bk_fn_heartbeatResp (hF Y pvs) e H).ofPre, fun _ =>
-        logGrow_ofPre (s := { s with gh := { s.gh with xt := Y } }) (logGrow_fn_heartbeatResp (hF Y pvs) e H)⟩
+      (by rw [e]; nk_tyclose MsgVote) h fun Y A pvs H => ⟨(bk_fn_heartbeatResp (hF Y A pvs) e H).ofPre, fun _ =>
+        logGrow_ofPre (s := { s with gh := { s.gh with xt := Y, ak := A } }) (logGrow_fn_heartbeatResp (hF Y A pvs) e H)⟩
   · -- `MsgPreVote`
     obtain ⟨hstl, hfr⟩ := h.prevote e
     by_cases hs : StaleMsg s m
     · rw [hstl hs]; exact hkeep _ rfl rfl rfl
     · rcases hfr hs with ⟨-, -, -, -, rfl⟩ | ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> exact hkeep _ rfl rfl rfl
   · exact bkLog_gated (hT _ e (by unfold StepEndTy; nk_tyclose MsgApp)) (by rw [e]; nk_tyclose MsgHup)
-      (by rw [e]; nk_tyclose MsgVote) h fun Y _ H => bkLog_of_fn (s := { s with gh := { s.gh with xt := Y } }) rfl (bk_fn_preVoteResp e H)
+      (by rw [e]; nk_tyclose MsgVote) h fun Y A _ H => bkLog_of_fn (s := { s with gh := { s.gh with xt := Y, ak := A } }) rfl (bk_fn_preVoteResp e H)
   · exact bkLog_gated (hT _ e (by unfold StepEndTy; nk_tyclose MsgApp)) (by rw [e]; nk_tyclose MsgHup)
-      (by rw [e]; nk_tyclose MsgVote) h fun Y _ H => bkLog_of_fn (s := { s with gh := { s.gh with xt := Y } }) rfl (bk_fn_readIndex e H)
+      (by rw [e]; nk_tyclose MsgVote) h fun Y A _ H => bkLog_of_fn (s := { s with gh := { s.gh with xt := Y, ak := A } }) rfl (bk_fn_readIndex e H)
   · exact bkLog_gated (hT _ e (by unfold StepEndTy; nk_tyclose MsgApp)) (by rw [e]; nk_tyclose MsgHup)
-      (by rw [e]; nk_tyclose MsgVote) h fun Y _ H => bkLog_of_fn (s := { s with gh := { s.gh with xt := Y } }) rfl (bk_fn_readIndexResp e H)
+      (by rw [e]; nk_tyclose MsgVote) h fun Y A _ H => bkLog_of_fn (s := { s with gh := { s.gh with xt := Y, ak := A } }) rfl (bk_fn_readIndexResp e H)
   · -- `MsgTransferLeader`
     by_cases hst : StaleMsg s m
     · obtain ⟨X, Y, b, Z, rfl⟩ := h.xstale hst e
@@ -230,7 +230,7 @@ theorem bkLog_of_stepEnd_netK {c : CfgM} {id : w64} {m : MessageM} {ents : List 
     · obtain ⟨g, l, o, pvs, rfl, -, -⟩ := transferEnd_of_stepEnd_cur e hst hb hpc hns h
       exact hkeep _ rfl rfl rfl
   · exact bkLog_gated (hT _ e (by unfold StepEndTy; nk_tyclose MsgApp)) (by rw [e]; nk_tyclose MsgHup)
-      (by rw [e]; nk_tyclose MsgVote) h fun Y _ H => bkLog_of_fn (s := { s with gh := { s.gh with xt := Y } }) rfl (bk_fn_timeoutNow e H)
+      (by rw [e]; nk_tyclose MsgVote) h fun Y A _ H => bkLog_of_fn (s := { s with gh := { s.gh with xt := Y, ak := A } }) rfl (bk_fn_timeoutNow e H)
 
 /-- **The in-progress boundary after a network message's `Step`** at the node's flags: as
 `ipEnd_of_stepEnd`, a `MsgApp` by `maybeAppendIp_lcp`, the other types by `LogGrow`

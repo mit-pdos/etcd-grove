@@ -465,6 +465,9 @@ abbrev stepLeader.untracedTriple : Prop :=
      (s.gh.xt !! (m.From', s.term)).isSome) →
   (m.Type' = MsgAppResp → m.Reject' = false → m.From' = s.lt → m.Index' = logLast s.logst →
      (s.gh.xt !! (m.From', s.term)).isSome) →
+  -- (2026-11-30, #66 tier 2, T2 stage 2) `stepLeader.spec`'s append-response record premise
+  (m.Type' = MsgAppResp → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
+     (s.gh.ak !! (m.From', s.term)).isSome) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       "Hm" ∷ msgInC (s.gh.sn.sz && movesB m.Type') ml
@@ -483,14 +486,14 @@ abbrev stepLeader.untracedTriple : Prop :=
 /-- `stepLeader.spec`'s untraced instance: every gate from the struct's nil logger, `G := emp`. -/
 theorem stepLeader.untraced (h : stepLeader.spec (GF := GF) (hG := hG)) :
     stepLeader.untracedTriple (GF := GF) (hG := hG) := by
-  intro c r id s ml m ents sn ctx rs k0 Hty Hlead Htz Hfrom0 Hself Hprop Hrdnz Hri Hhr Hack htr Hxs Hxtx Hxta
+  intro c r id s ml m ents sn ctx rs k0 Hty Hlead Htz Hfrom0 Hself Hprop Hrdnz Hri Hhr Hack htr Hxs Hxtx Hxta Hak
   iintro %Φ ⟨#Hpkg, Hphys, Hm, Hcc, #Hrc⟩ HΦ
   icases ownRaftPhysC_traceLogger c r id s htr $$ Hphys with ⟨%tl, #Htl, %Htlok, Hphys⟩
   iapply h c r id s ml m ents sn ctx rs k0 (fun _ => iprop(emp)) (fun _ => iprop(emp)) iprop(emp)
     (fun _ => iprop(emp)) (fun _ _ _ => iprop(emp))
     Hty Hlead Htz Hfrom0 Hself Hprop Hrdnz Hri Hhr Hack (fun _ h => absurd htr h)
     (IdxFree.const _ _) (IdxFree.const _ _) (fun _ _ => IdxFree.const _ _) (fun _ => htr)
-    (fun _ h => absurd htr h) Hxs Hxtx Hxta $$ [Hphys Hm Hcc]
+    (fun _ h => absurd htr h) Hxs Hxtx Hxta Hak $$ [Hphys Hm Hcc]
   · try dsimp only
     iframe Hpkg Hphys Hm Hcc Hrc
     rw [htr]

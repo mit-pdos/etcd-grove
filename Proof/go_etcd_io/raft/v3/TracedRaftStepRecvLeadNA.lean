@@ -366,10 +366,18 @@ theorem stepBundle_traced_leadRespNA : stepBundle_traced.on (GF := GF) (hG := hG
     iapply stepClose_of_at _ _ _ _ _ _ _ _ _ _ (fun _ => CloseAt.of_traced hmty htrd)
     iunfold stepCloseAt
     iintro %s' %B %recv %_ %hend %_ Hout
-    obtain ⟨pvs, hfe⟩ := (hend hty (by xtrec_tac)).2.2.2 hns hnHup hnV
-    rw [hpre pvs] at hfe
-    have hS : ∀ C, SimIdleS C s = SimIdleS C s' := leadRespNA_end hp hfe
-    have hsc := leadRespNA_scope hp hfe
+    -- (2026-11-30, #66 tier 2, T2 stage 2) at the state with the append-response record (`StepEnd.body_xt`):
+    -- neither the idle server nor the scope reads the ghost state
+    obtain ⟨Y, A, hbody⟩ := hend.body_xt hty
+    obtain ⟨pvs, hfe⟩ := hbody.2.2.2 hns hnHup hnV
+    rw [show preState { s with gh := { s.gh with xt := Y, ak := A } } m pvs =
+        { s with gh := { s.gh with xt := Y, ak := A } } by
+      unfold preState
+      exact ite_cond_eq_false _ _ (eq_false (show ¬ PreBF m { s with gh := { s.gh with xt := Y, ak := A } } from hnbf))] at hfe
+    have hS : ∀ C, SimIdleS C s = SimIdleS C s' :=
+      leadRespNA_end (s := { s with gh := { s.gh with xt := Y, ak := A } }) hp hfe
+    have hsc : TrScope s → TrScope s' ∧ ∀ x ∈ s'.outbox, x.ty = .readIndexResp → x ∈ s.outbox :=
+      leadRespNA_scope (s := { s with gh := { s.gh with xt := Y, ak := A } }) hp hfe
     unfold stepOut
     dsimp only [leadNAR]
     icases Hout with (H | H | %h | %h | ⟨%b, %N, %h⟩)

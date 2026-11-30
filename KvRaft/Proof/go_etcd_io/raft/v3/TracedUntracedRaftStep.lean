@@ -8,6 +8,7 @@ spec with every resource raft's ghost state at the start (`stepGates_none`), the
 -/
 module
 
+public import KvRaft.Proof.go_etcd_io.raft.v3.AkFrame
 public import KvRaft.Spec.go_etcd_io.raft.v3.raft__Step
 public import KvRaft.Proof.go_etcd_io.raft.v3.TracedStepGates
 
@@ -310,12 +311,12 @@ abbrev raft.Step.untracedTriple : Prop :=
       -- leader and term in `NGhost.xw` (the forward's witness, `ownStepGhost_xw_record`)
       "%Hframe" ∷ ⌜m.Type' ≠ MsgSnap → m.Type' ≠ MsgStorageApplyResp → m.Type' ≠ MsgTransferLeader →
                    (m.Type' = MsgStorageAppendResp → sn = none) →
-                   (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrame s s'⌝ ∗
+                   (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrameAk id m s s'⌝ ∗
       -- a transfer request's frame: `NetFrame` but for the ghost state's `xw`, which only grows
       "%Hxwframe" ∷ ⌜(m.Type' = MsgTransferLeader ∨ (m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.lt ≠ W64 0)) → NetFrame s { s' with gh := s.gh } ∧
-                   s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc } ∧ (∀ p, p ∈ s.gh.xw → p ∈ s'.gh.xw) ∧
+                   s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc, ak := s'.gh.ak } ∧ (∀ p, p ∈ s.gh.xw → p ∈ s'.gh.xw) ∧
                    (∀ p, p ∈ s'.gh.xw → p ∈ s.gh.xw ∨ (p = (s.lead, s.term) ∧ s.role = .follower ∧ s.lead ≠ W64 0)) ∧
-                   (∀ f, f ∈ s'.gh.xsrc → f ∈ s.gh.xsrc ∨ (m.Type' = MsgTransferLeader ∧ f = m.From'))⌝ ∗
+                   (∀ f, f ∈ s'.gh.xsrc → f ∈ s.gh.xsrc ∨ (m.Type' = MsgTransferLeader ∧ f = m.From')) ∧ AkStep id m s s'⌝ ∗
       -- and how the term moves (2026-10-09)
       "%Hterm" ∷ ⌜m.Type' ≠ MsgSnap → TermStep m s s'⌝ ∗
       -- and what a response does to the role and the term (2026-10-10)

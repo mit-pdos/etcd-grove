@@ -464,6 +464,12 @@ abbrev stepLeader.spec : Prop :=
      (s.gh.xt !! (m.From', s.term)).isSome) →
   (m.Type' = MsgAppResp → m.Reject' = false → m.From' = s.lt → m.Index' = logLast s.logst →
      (s.gh.xt !! (m.From', s.term)).isSome) →
+  -- (2026-11-30, #66 tier 2, T2 stage 2) a rejecting append response, or one accepting a non-zero
+  -- index, recorded with its sender and the node's term (`NGhost.ak`, which `raft.Step` records
+  -- before the step from the response's `isMessage`): only a recorded peer's `Next` may drop below
+  -- the leader's own entries (F2); not the leader's own response (`Advance`'s), whose `Progress` sends nothing
+  (m.Type' = MsgAppResp → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
+     (s.gh.ak !! (m.From', s.term)).isSome) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       -- (stage R4) the message, as `Step` received it: its entry pointers owned for a

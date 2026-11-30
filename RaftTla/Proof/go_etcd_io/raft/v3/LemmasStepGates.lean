@@ -251,18 +251,24 @@ theorem PreVoteStepAll.of_fresh {id : w64} {m : MessageM} {ctx : List w8} {s s' 
 a `MsgAppResp` from another node while the node has a transferee, at an untraced node (a traced one
 has none then, `raft.Step.spec`'s premise): `Step` records the transferee's acknowledgement in
 `NGhost.xt` first (`"%Hxwframe"`'s case), so its step function runs at the state with the record
-(`StepEnd`'s `xtr`). -/
+(`StepEnd`'s `xtr`). (2026-11-30, #66 tier 2, T2 stage 2) And every append response of its term at a leader, traced
+or not: `Step` records a rejecting one, or one accepting a non-zero index, in `NGhost.ak` first
+(`raft.Step.spec`'s frames), so its step function runs at the state with both records (not the
+leader's own response, which `Advance` steps). -/
 def XtRec (id : w64) (m : MessageM) (s : NState) : Prop :=
-  m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.lt ≠ W64 0 ∧ s.gh.tr = none
+  m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ ((s.lt ≠ W64 0 ∧ s.gh.tr = none) ∨ (s.role = .leader ∧ m.Term' = s.term))
 
 theorem XtRec.of_ne {id : w64} {m : MessageM} {s : NState} (h : m.Type' ≠ MsgAppResp) :
     ¬ XtRec id m s := fun h' => h h'.1
 
-theorem XtRec.of_tr {id : w64} {m : MessageM} {s : NState} (h : s.gh.tr ≠ none) :
-    ¬ XtRec id m s := fun h' => h h'.2.2.2
+theorem XtRec.of_tr {id : w64} {m : MessageM} {s : NState} (h : s.gh.tr ≠ none)
+    (hr : s.role ≠ .leader) : ¬ XtRec id m s := fun h' => h'.2.2.elim (fun h' => h h'.2) (fun h' => hr h'.1)
 
-theorem XtRec.of_lt {id : w64} {m : MessageM} {s : NState} (h : s.lt = W64 0) :
-    ¬ XtRec id m s := fun h' => h'.2.2.1 h
+theorem XtRec.of_lt {id : w64} {m : MessageM} {s : NState} (h : s.lt = W64 0)
+    (hr : s.role ≠ .leader) : ¬ XtRec id m s := fun h' => h'.2.2.elim (fun h' => h'.1 h) (fun h' => hr h'.1)
+
+theorem XtRec.of_self {id : w64} {m : MessageM} {s : NState} (h : m.From' = id) :
+    ¬ XtRec id m s := fun h' => h'.2.1 h
 
 /-- (option (b)) `StepEnd`'s `gated` premise (`¬ XtRec`), at a reader's site: a hypothesis, or by the
 message type facts in the context (any type but `MsgAppResp`, its constants decided), or a traced
@@ -285,8 +291,16 @@ macro_rules
         Perennial.EtcdGrove.MsgTimeoutNow, Perennial.EtcdGrove.MsgCheckQuorum,
         Perennial.EtcdGrove.MsgStorageAppendResp, Perennial.EtcdGrove.MsgStorageApplyResp]
        done)
-    | (intro hxr; exact hxr.2.2.1 (by assumption))
-    | (intro hxr; exact absurd hxr.2.2.2 (by simp_all))
+    | (intro hxr; exact hxr.2.1 (by assumption))
+    | (intro hxr; rcases hxr.2.2 with hxr | hxr
+       · first | exact hxr.1 (by assumption) | exact absurd hxr.2 (by simp_all) | simp_all
+       · first
+         | exact absurd hxr.1 (by assumption)
+         | (have hst' := ‹Perennial.EtcdGrove.StaleMsg _ _›
+            unfold Perennial.EtcdGrove.StaleMsg at hst'
+            rw [hxr.2] at hst'
+            exact absurd hst'.2 (Int.lt_irrefl _))
+         | simp_all)
     | (intro hxr; simp_all))
 
 /-- **`Step`'s end state** `s'` from `s` on `m`: on the types `StepEndTy` lists (`gated`, applied as a
@@ -305,7 +319,8 @@ structure StepEnd (c : CfgM) (id : w64) (m : MessageM) (ents : List EntryM) (ctx
     ∃ (X Y : GMap (w64 × w64) Unit) (b : Bool) (Z : GMap w64 Unit) (pvs : GMap w64 Progress),
       StepFnEnd c id (preState { s with gh := { s.gh with xw := X, xt := Y, xs := b, xsrc := Z } } m pvs) m ents ctx s'
   xtr : XtRec id m s →
-    ∃ Y : GMap (w64 × w64) Unit, StepEndBody c id m ents ctx { s with gh := { s.gh with xt := Y } } s'
+    ∃ Y A : GMap (w64 × w64) Unit,
+      StepEndBody c id m ents ctx { s with gh := { s.gh with xt := Y, ak := A } } s'
   xstale : StaleMsg s m → m.Type' = MsgTransferLeader →
     ∃ (X Y : GMap (w64 × w64) Unit) (b : Bool) (Z : GMap w64 Unit),
       s' = { s with gh := { s.gh with xw := X, xt := Y, xs := b, xsrc := Z } }
@@ -320,10 +335,11 @@ instance StepEnd.coeFun {c : CfgM} {id : w64} {m : MessageM} {ents : List EntryM
 transferee's acknowledgement recorded (`xtr`); either way at `s` but for `gh.xt`. -/
 theorem StepEnd.body_xt {c : CfgM} {id : w64} {m : MessageM} {ents : List EntryM} {ctx : List w8}
     {s s' : NState} (h : StepEnd c id m ents ctx s s') (hT : StepEndTy m.Type') :
-    ∃ Y : GMap (w64 × w64) Unit, StepEndBody c id m ents ctx { s with gh := { s.gh with xt := Y } } s' := by
+    ∃ Y A : GMap (w64 × w64) Unit,
+      StepEndBody c id m ents ctx { s with gh := { s.gh with xt := Y, ak := A } } s' := by
   by_cases hx : XtRec id m s
   · exact h.xtr hx
-  · exact ⟨s.gh.xt, h.gated hT hx⟩
+  · exact ⟨s.gh.xt, s.gh.ak, h.gated hT hx⟩
 
 /-- (2026-11-11, slice 30c; slice 28n's design) **The storage acknowledgements**, which `Advance` steps. -/
 def AckTy (t : w32) : Prop := t = MsgStorageAppendResp ∨ t = MsgStorageApplyResp

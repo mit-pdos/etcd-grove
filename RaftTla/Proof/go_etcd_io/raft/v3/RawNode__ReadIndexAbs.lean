@@ -12,6 +12,7 @@ with a leader forwards it; anything else drops it (`readIdxEnd_of_stepEnd`: `Rea
 -/
 module
 
+public import RaftTla.Proof.go_etcd_io.raft.v3.AkFrame
 public import RaftTla.Spec.go_etcd_io.raft.v3.RawNode__ReadIndex
 public import RaftTla.Spec.go_etcd_io.raft.v3.raft__Step
 public import RaftTla.Spec.go_etcd_io.raft.v3.raftpb.MessageType__Enum
@@ -328,7 +329,7 @@ theorem RawNode.ReadIndex.wp_absProof
   have e1 := Href.keep (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)); subst e1
   have e2 := Hcc (by msg_ne); subst c'
   wp_auto
-  obtain ⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, Hgh, Hfl', Hap'⟩ := Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))
+  obtain ⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, Hgh, Hfl', Hap'⟩ := NetFrameAk.of_ne (Hfr (by msg_ne) (by msg_ne) (by msg_ne) (fun h => absurd h (by msg_ne)) (fun h => absurd h (by msg_ne))) (by msg_ne)
   icases ownRaftPhysC_sn cf rnv.raft' id _ $$ Hphys with ⟨%Hsn1, Hphys⟩
   obtain ⟨Ht1, -, -, Hip4, -, Hpcs⟩ := Htm (by msg_ne)
   ihave #Hstr' := ackInv_keep (rs' := rs) γ rfl Hstok Ht1 Hpv Hsn (logStoreRec_stored Hsd) (Hip4 (by msg_ne)) $$ Hstrecs

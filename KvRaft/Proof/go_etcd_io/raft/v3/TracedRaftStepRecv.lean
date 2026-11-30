@@ -392,6 +392,22 @@ def IgnResp (s : NState) (m : MessageM) : Prop :=
     (ty = .appResp ∨ ty = .heartbeatResp ∨ ty = .voteResp) ∧
     (s.role = .follower ∨ (s.role = .candidate ∧ ty ≠ .voteResp) ∨ (s.role = .leader ∧ ty = .voteResp))
 
+/-- (2026-11-30, #66 tier 2, T2 stage 2) An `IgnResp` path at a traced node is no append response
+`Step` records first (`XtRec`): not at a leader. -/
+theorem IgnResp.not_xtRec {id : w64} {s : NState} {m : MessageM} (hp : IgnResp s m)
+    (htr : s.gh.tr ≠ none) : ¬ XtRec id m s := by
+  intro hx0
+  obtain ⟨hty, -, hx⟩ := hx0
+  obtain ⟨-, ty, hmty, -, hrole⟩ := hp
+  rcases hx with ⟨-, h⟩ | ⟨hl, -⟩
+  · exact htr h
+  · rw [hty, mtypeOf_MsgAppResp] at hmty
+    have e := Option.some.inj hmty
+    rcases hrole with hr | ⟨hr, -⟩ | ⟨-, hv⟩
+    · rw [hl] at hr; cases hr
+    · rw [hl] at hr; cases hr
+    · rw [← e] at hv; cases hv
+
 /-- The end state of an `IgnResp` path's step function: unchanged. -/
 theorem ignResp_end {c : CfgM} {id : w64} {m : MessageM} {ents : List EntryM} {ctx : List w8}
     {s s' : NState} (hp : IgnResp s m) (h : StepFnEnd c id s m ents ctx s') : s' = s := by
@@ -1480,7 +1496,7 @@ theorem stepBundle_traced_ignResp : stepBundle_traced.on (GF := GF) (hG := hG) I
   · -- the closing wand: the end state is `s`
     have hoty : ∀ s', StepEnd c id m ents ctx s s' → OutTyStep s s' := by
       intro s' hend
-      obtain ⟨pvs, h⟩ := (hend hty (by xtrec_tac)).2.2.2 hns hnHup hnV
+      obtain ⟨pvs, h⟩ := (hend hty (hp.not_xtRec (by rw [htr]; simp))).2.2.2 hns hnHup hnV
       rw [hpre pvs] at h
       rw [ignResp_end hp h]; exact OutTyStep.refl _
     iapply stepClose_anyB_end hoty
@@ -1489,7 +1505,7 @@ theorem stepBundle_traced_ignResp : stepBundle_traced.on (GF := GF) (hG := hG) I
     iunfold stepCloseAt
     iintro %s' %B %recv %_ %hend %_ Hout
     have hs' : s' = s := by
-      obtain ⟨pvs, h⟩ := (hend hty (by xtrec_tac)).2.2.2 hns hnHup hnV
+      obtain ⟨pvs, h⟩ := (hend hty (hp.not_xtRec (by rw [htr]; simp))).2.2.2 hns hnHup hnV
       rw [hpre pvs] at h
       exact ignResp_end hp h
     subst hs'

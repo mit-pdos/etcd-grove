@@ -17,6 +17,7 @@ A sibling of the function's proof file, which `RawNode__Step.lean` applies.
 -/
 module
 
+public import KvRaft.Proof.go_etcd_io.raft.v3.AkFrame
 public import KvRaft.Spec.go_etcd_io.raft.v3.RawNode__Step
 public import KvRaft.Spec.go_etcd_io.raft.v3.raft__Step
 public import KvRaft.Spec.go_etcd_io.raft.v3.raftpb.Message__GetType
@@ -346,10 +347,10 @@ local macro "step_tail" : tactic => `(tactic| (
       icases ownRaftPhysC_sdr cf rnv.raft' id s' $$ Hphys with ⟨#Hsd1, Hphys⟩
       icombine Hsd0 Hsd1 gives %Hsde
       have Hsdr' : s'.sdr = s.sdr := by first | exact Hsde.symm | exact Hsde
-      have HfrX : NetFrame s { s' with gh := s.gh } ∧ s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc } := by
+      have HfrX : NetFrame s { s' with gh := s.gh } ∧ s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc, ak := s'.gh.ak } := by
         by_cases hx : m.Type' = MsgTransferLeader ∨ (m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.lt ≠ W64 0)
         · exact ⟨(Hxwf hx).1, (Hxwf hx).2.1⟩
-        · obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ :=
+        · obtain ⟨⟨a1, a2, a3, a4, a5, a6, a7, -, a9, a10⟩, a8, -⟩ :=
             Hfr Hs (by not_net) (fun h => hx (.inl h)) (fun h => absurd h (by not_net))
               (fun h1 h2 => Classical.byContradiction fun h3 => hx (.inr ⟨h1, h2, h3⟩))
           exact ⟨⟨a1, a2, a3, a4, a5, a6, a7, rfl, a9, a10⟩, by rw [a8]⟩
@@ -486,7 +487,7 @@ local macro "step_tail" : tactic => `(tactic| (
         roleFn_of_stepEnd (Hscp md h).1 Hdom0.2 (Hx md h).2 (Hx md h).1
       have Hxs : ∀ md, sc = some md → md.transfer = false → s'.gh.xs = s.gh.xs := fun md h ht => by
         have hx : m.Type' ≠ MsgTransferLeader := ((stepTypes_off (Hscp md h).2.1).2 ht).1
-        obtain ⟨-, -, -, -, -, -, -, a8, -, -⟩ :=
+        obtain ⟨-, a8, -⟩ :=
           Hfr Hs (by not_net) hx (fun h => absurd h (by not_net)) (fun _ _ => Hlt0 md h ht)
         rw [a8]
       ihave Hsc := rnScopeAt_keepOpt sc rs
@@ -517,18 +518,18 @@ local macro "step_tail" : tactic => `(tactic| (
                 rcases hl0 hnv with h' | h'
                 · exact absurd (hld.symm.trans h') hl0'
                 · rw [hld] at h'; exact h'
-            · obtain ⟨-, -, -, -, -, -, -, a8, -, -⟩ :=
+            · obtain ⟨-, a8, -⟩ :=
                 Hfr Hs (by not_net) (fun h => hx (.inl h)) (fun h => absurd h (by not_net))
                   (fun h1 h2 => Classical.byContradiction fun h3 => hx (.inr ⟨h1, h2, h3⟩))
               rw [a8] at hp; exact hw0 p hp
           · -- (antithesis parity B1, transfer source) a sender recorded only of a transfer request,
             -- the request's own (`%Hxwframe`), which the scope's premise names
             by_cases hx : m.Type' = MsgTransferLeader ∨ (m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.lt ≠ W64 0)
-            · obtain ⟨-, -, -, -, Hsg⟩ := Hxwf hx
+            · obtain ⟨-, -, -, -, Hsg, -⟩ := Hxwf hx
               rcases Hsg f hf with hf' | ⟨hty, rfl⟩
               · exact hs0 _ hf'
               · exact (Hscp md h).2.2.2 hty
-            · obtain ⟨-, -, -, -, -, -, -, a8, -, -⟩ :=
+            · obtain ⟨-, a8, -⟩ :=
                 Hfr Hs (by not_net) (fun h => hx (.inl h)) (fun h => absurd h (by not_net))
                   (fun h1 h2 => Classical.byContradiction fun h3 => hx (.inr ⟨h1, h2, h3⟩))
               rw [a8] at hf; exact hs0 f hf) $$ Hsc

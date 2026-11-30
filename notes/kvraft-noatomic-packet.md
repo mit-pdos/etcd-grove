@@ -542,3 +542,44 @@ full builds.
 - (b) Keep `PState` free of `ak`. F3 then reaches the ghost `sendApps`/`win` steps through the NState-level `ReplSends` (a
   conjunct over `s.ak`, given `akW γ s.ak` in `ownStepGhost`), not through `StepC`'s `AppOk`. This avoids the `StepC` and
   Antithesis changes, but still needs (a)'s two Spec edits.
+
+**Stage 2, step 1: built (2026-11-30, seventh session; option (b) approved by the coordinator).** Commits `90ede0c340`
+(1a: the field and its witnesses, no spec change) and the step-1b commit after it (the record and the two spec edits).
+
+*Spec changes (ledger: the two 2026-11-30 T2 stage-2 entries).*
+- **`raft.Step.spec`'s frames.** *Today (before):* `"%Hframe"` gave `NetFrame s s'` (so `s'.gh = s.gh`) at every append
+  response while `s.lt = 0`; `"%Hxwframe"` listed `xw`, `xt`, `xs`, `xsrc` as the ghost fields that may move. *With:*
+  `"%Hframe"` gives `NetFrame s { s' with gh := s.gh } ∧ s'.gh = { s.gh with ak := s'.gh.ak } ∧ (s'.gh.ak = s.gh.ak ∨
+  (m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.role = .leader ∧ s'.gh.ak = insert (m.From', s.term) s.gh.ak))`
+  (`NetFrameAk id m s s'`, `AkFrame.lean`); `"%Hxwframe"`'s ghost equation adds `ak := s'.gh.ak` and its last conjunct
+  is the same `ak` disjunction (`AkStep id m s s'`). *Why:* `raft.Step` records `(From, term)` in `NGhost.ak` before a
+  leader steps a rejection or a non-zero acceptance from another node (F2's witness). *Risk:* every reader of the frames
+  in raft (`RawNode` methods, `tickElection`/`tickHeartbeat`, the traced restatements) now goes back to `NetFrame` through
+  `NetFrameAk.of_ne`/`.of_self`/`.netFrame`; no client outside raft reads them (full build). No law statement changed.
+- **`stepLeader.spec`'s premise.** *Today:* none about `ak`. *With:* `m.Type' = MsgAppResp → m.From' ≠ id →
+  (m.Reject' = true ∨ m.Index' ≠ W64 0) → (s.gh.ak !! (m.From', s.term)).isSome`. *Why:* F2 is kept by `stepLeader`'s
+  code-level proof at `MaybeDecrTo`/`MaybeUpdate` (step 2). *Risk:* only `raft.Step`'s branches call `stepLeader`
+  (`aka_tac`: the record, or vacuous by the type). **Deviation from the approved text:** `m.From' ≠ id` (here and in the
+  frames' disjunct). Without it `Advance`'s own `MsgAppResp` at a leader would move `ak`, and `advFrame`/the `RawNode`'s
+  `Advance` proofs (which need `s'.gh = s.gh`) would break; the leader's own `Progress` sends nothing, so F2 needs no record
+  for it. The premise is weaker (fewer cases) and the frames stronger than approved.
+
+*Internal.* `XtRec` (the append responses `raft.Step` records before) is now `m.Type' = MsgAppResp ∧ m.From' ≠ id ∧
+((s.lt ≠ 0 ∧ s.gh.tr = none) ∨ (s.role = .leader ∧ m.Term' = s.term))`; `StepEnd.xtr`/`body_xt` give the body at
+`{ s with gh := { s.gh with xt := Y, ak := A } }`. `raft.Step`'s X branch records `xt` as before, then `ak` (witness:
+`isMessage_appResp_rej_ack` for a rejection, `isAcked_ackFrag` of `isMessage_appResp_acked` for an acceptance) with
+`ownStepGhost_ak_record` (through the closing wand, as `xt`), `ownRaftPhysC_ak_record`, `stepGates_ak`; `dispatch_AppRespX`
+runs at both records. The traced leader paths (`TracedRaftStepRecvLeadNA`, `LeadAccBundle`) take the body at the recorded
+state (their lemmas read no ghost state); `IgnResp.not_xtRec`.
+
+*Remaining (exact), steps 2-4 of the design above:*
+2. F2 as a pure conjunct of `ownRaftPhys` (`InvRaftPhys.lean`; a sibling of `PrvalsOk`), over `s.gh.ak`: per tracked peer
+   `v ≠ id` of a leader, `(s.gh.ak !! (v, s.term)).isSome ∨ (TermFrom s (uint.Z p.next) ∧ (p.state = .snapshot → TermFrom s 0)
+   ∧ (p.state = .replicate → TermFrom s (uint.Z p.matched + 1)))` (the `Match ≠ 0` disjunct is not needed: a non-zero accept
+   is recorded). Kept as listed in the design (reset, becomeLeader, log changes, SentEntries, MaybeUpdate/MaybeDecrTo (now
+   with `stepLeader`'s premise), BecomeProbe/BecomeSnapshot, `initProgress` with the leader's last entry of its term).
+   `ownRaftPhysC_ak_record` then must show F2 kept by a growing `ak` (monotone).
+3. F3: `ReplSends` (NState level, over `s.gh.ak`) instead of `AppOk`/`SnapOk` (option (b): `PState`/`StepC` unchanged); the
+   ghost `sendApps`/`win` steps take `akW γ s` from `ownStepGhost` (`xfW`'s third part) and build `msgF3` into `isMessage
+   .app`/`.snap`. Then `isMessage_msgF3`.
+4. Drop `MsgCarries`, `witE`'s fourth case and `cutWitV_cut`'s `□ ∀ m` hypothesis.

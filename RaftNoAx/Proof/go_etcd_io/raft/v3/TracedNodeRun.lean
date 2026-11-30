@@ -16,6 +16,7 @@ gated (`γ.reTrace ≠ none → …`), so that `run`'s arms read the same in bot
 -/
 module
 
+public import RaftNoAx.Proof.go_etcd_io.raft.v3.AkFrame
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.TracedRunSpecs
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.TracedRawNode
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.TracedRaftStepBundle
@@ -375,10 +376,10 @@ theorem wp_rn_raft_Step_net_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
   have Htc0 := Hpvoff.2.2.1
   have e1 := Href.keep (by trrcv_ne Hnt) (by trrcv_ne Hnt) (fun h => absurd h (by trrcv_ne Hnt)); subst e1
   have e2 := Hcc (fun h => absurd h (by trrcv_ne Hnt)); subst c'
-  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10⟩ :=
+  obtain ⟨⟨a1, a2, a3, a4, a5, a6, a7, -, a9, a10⟩, a8, -⟩ :=
     Hfr (by trrcv_ne Hnt) (by trrcv_ne Hnt) (by trrcv_ne Hnt) (fun h => absurd h (by trrcv_ne Hnt))
       (fun _ _ => Hpure.1.1)
-  have HfrX : NetFrame s { s' with gh := s.gh } ∧ s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc } :=
+  have HfrX : NetFrame s { s' with gh := s.gh } ∧ s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc, ak := s'.gh.ak } :=
     ⟨⟨a1, a2, a3, a4, a5, a6, a7, rfl, a9, a10⟩, by rw [a8]⟩
   obtain ⟨⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, -, Hfl', Hap'⟩, Hgx⟩ := HfrX
   simp only at Ha Hsn Hu Hpv Hsd Hsg Hpre Hfl' Hap'
@@ -571,7 +572,10 @@ theorem wp_rn_raft_Step_hup_tr (wp_raft_Step : raft.Step.spec (GF := GF) (hG := 
   have Hc := Href.commit_mono
   have e1 := Href.keep (by hup_ne) (by hup_ne) (fun h => absurd h (by hup_ne)); subst e1
   have e2 := Hcc (by hup_ne); subst c'
-  obtain ⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, Hgh, Hfl', Hap'⟩ := Hfr (by hup_ne) (by hup_ne) (by hup_ne) (fun h => absurd h (by hup_ne)) (fun h => absurd h (by hup_ne))
+  obtain ⟨⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, -, Hfl', Hap'⟩, Hgh0, Hak0⟩ := Hfr (by hup_ne) (by hup_ne) (by hup_ne) (fun h => absurd h (by hup_ne)) (fun h => absurd h (by hup_ne))
+  simp only at Ha Hsn Hu Hpv Hsd Hsg Hpre Hfl' Hap'
+  -- (2026-11-30, #66 tier 2, T2 stage 2) `ak` kept off an append response
+  have Hgh : s'.gh = s.gh := by rw [Hgh0, Hak0.resolve_right (fun h => absurd h.1 (by hup_ne))]
   obtain ⟨Ht1, Ht2, -, Hip4, -, Hpcs⟩ := Htm (by hup_ne)
   have Ht2' := Ht2 rfl
   icases ownRaftPhysC_sn cf rnv.raft' id s' $$ Hphys with ⟨%Hsn1, Hphys⟩

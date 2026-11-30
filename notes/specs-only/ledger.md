@@ -8,6 +8,36 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-30: `stepLeader.spec` takes the append-response record `NGhost.ak` (#66 tier 2, T2 stage 2, approved option (b))
+
+- **Spec.** `stepLeader.spec` (`Spec/go_etcd_io/raft/v3/stepLeader.lean`) gains the premise
+  `m.Type' = MsgAppResp → m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) → (s.gh.ak !! (m.From', s.term)).isSome`
+  (RaftTla's copy follows; RaftNoAx's own `stepLeader` proof takes it; `stepLeader.untraced` restates it).
+- **Defect.** F2 (a leader's per-peer `Next` above its own entries but for a peer whose acknowledgement it holds) must be
+  kept by `stepLeader`'s code-level proof at `MaybeDecrTo` (a rejection) and `MaybeUpdate` (an accept), which needs the
+  sender recorded with its entered acknowledgement; `stepLeader.spec` had no such premise, and its post fixes the reject
+  arm's state, so `stepLeader` cannot record it itself.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Stage 2, step 1: stopped"; the `xt` precedent (`140481caa2`).
+- **Proposed change.** As above. The approved text had no `m.From' ≠ id`: the leader's own response (which `Advance`
+  steps) is left out, so `Advance`'s frame keeps `s'.gh = s.gh` (`advFrame`); the leader's own `Progress` sends nothing, so
+  F2 needs no record for it. The premise is weaker than the approved one (fewer cases).
+- **Decision.** Approved by the #66 tier-2 coordinator (option (b)), 2026-11-30; the `From ≠ id` narrowing is reported to
+  the lead. Untrusted; no axiom or `sorry`.
+
+## 2026-11-30: `raft.Step.spec`'s frames let `NGhost.ak` grow by the sender at a leader's `MsgAppResp` (#66 tier 2, T2 stage 2, approved option (b))
+
+- **Spec.** `raft.Step.spec` (`Spec/go_etcd_io/raft/v3/raft__Step.lean`): `"%Hframe"`'s conclusion is
+  `NetFrame s { s' with gh := s.gh } ∧ s'.gh = { s.gh with ak := s'.gh.ak } ∧ (s'.gh.ak = s.gh.ak ∨ (m.Type' = MsgAppResp ∧
+  m.From' ≠ id ∧ s.role = .leader ∧ s'.gh.ak = insert (m.From', s.term) s.gh.ak))` (was `NetFrame s s'`); `"%Hxwframe"`'s
+  ghost equation also leaves `ak` free (`ak := s'.gh.ak`) and it gains the same `ak` disjunction as a last conjunct.
+  Names for clients: `AkStep`, `NetFrameAk` and the ways back to `NetFrame` (`Proof/go_etcd_io/raft/v3/AkFrame.lean`).
+- **Defect.** `raft.Step` must record `(m.From', s.term)` in `NGhost.ak` before a leader steps a rejection or a non-zero
+  acceptance (`stepLeader.spec`'s new premise, above); `"%Hframe"` gave `s'.gh = s.gh` at exactly that step
+  (`s.lt = 0`), and `"%Hxwframe"` (`s.lt ≠ 0`) listed the fields that may move without `ak`.
+- **Evidence.** As above.
+- **Proposed change.** As above; `PState` and `StepC` unchanged (option (b): no `ak` in `PState`).
+- **Decision.** Approved by the #66 tier-2 coordinator (option (b)), 2026-11-30. Untrusted; no axiom or `sorry`.
+
 ## 2026-11-30: #66 tier 2, T2 stage 1a -- no spec changed; two defects of the tier-2 plan's F1 and F4 (T2)
 
 - **Spec.** None changed. Internal: `Protocol/EnterCutLag.lean` (`ackFrag`, `cutWitM`, `cutWitM_cutWit`, `raft_cut_coreLag`,

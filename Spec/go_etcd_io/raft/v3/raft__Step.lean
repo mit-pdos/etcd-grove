@@ -827,9 +827,15 @@ abbrev raft.Step.spec : Prop :=
       -- (#33 parity B1) and a leader's append response from another node while it has a transferee,
       -- which may record the sender and term in `NGhost.xt` (the witness of the `MsgTimeoutNow` it
       -- may send, `isAcked`)
+      -- (2026-11-30, #66 tier 2, T2 stage 2) but the ghost state's `ak`, which a leader's append
+      -- response may grow by its sender and the node's term (`NGhost.ak`, recorded before the step
+      -- with the sender's acknowledgement; `stepLeader`'s premise)
       "%Hframe" ∷ ⌜m.Type' ≠ MsgSnap → m.Type' ≠ MsgStorageApplyResp → m.Type' ≠ MsgTransferLeader →
                    (m.Type' = MsgStorageAppendResp → sn = none) →
-                   (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrame s s'⌝ ∗
+                   (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) →
+                   NetFrame s { s' with gh := s.gh } ∧ s'.gh = { s.gh with ak := s'.gh.ak } ∧
+                   (s'.gh.ak = s.gh.ak ∨ (m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.role = .leader ∧
+                      s'.gh.ak = insert (m.From', s.term) s.gh.ak))⌝ ∗
       -- a transfer request's frame: `NetFrame` but for the ghost state's `xw`, which only grows, and
       -- `xs` (2026-11-24, #33 S4: set at a follower or a leader, the request recorded as stepped);
       -- (#33 parity B1) and `xt`, the queued `MsgTimeoutNow`s' destinations and terms; the same
@@ -837,14 +843,17 @@ abbrev raft.Step.spec : Prop :=
       "%Hxwframe" ∷ ⌜m.Type' = MsgTransferLeader ∨
                      (m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.lt ≠ W64 0) →
                    NetFrame s { s' with gh := s.gh } ∧
-                   s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc } ∧
+                   s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc, ak := s'.gh.ak } ∧
                    (∀ p, p ∈ s.gh.xw → p ∈ s'.gh.xw) ∧
                    -- (#33 parity B1) the one record a step adds: a follower's forward to its leader
                    (∀ p, p ∈ s'.gh.xw → p ∈ s.gh.xw ∨
                       (p = (s.lead, s.term) ∧ s.role = .follower ∧ s.lead ≠ W64 0)) ∧
                    -- (antithesis parity B1, transfer source) the forwarded requests' senders
                    -- (`NGhost.xsrc`): at most the request's own `From` added
-                   (∀ f, f ∈ s'.gh.xsrc → f ∈ s.gh.xsrc ∨ (m.Type' = MsgTransferLeader ∧ f = m.From'))⌝ ∗
+                   (∀ f, f ∈ s'.gh.xsrc → f ∈ s.gh.xsrc ∨ (m.Type' = MsgTransferLeader ∧ f = m.From')) ∧
+                   -- (2026-11-30, #66 tier 2, T2 stage 2) `ak` as in `"%Hframe"`
+                   (s'.gh.ak = s.gh.ak ∨ (m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.role = .leader ∧
+                      s'.gh.ak = insert (m.From', s.term) s.gh.ak))⌝ ∗
       -- and how the term moves (2026-10-09)
       "%Hterm" ∷ ⌜m.Type' ≠ MsgSnap → TermStep m s s'⌝ ∗
       -- and what a response does to the role and the term (2026-10-10)

@@ -15,6 +15,7 @@ which bounds the in-progress boundary after the queue (`RawNode__AdvanceAbs.lean
 -/
 module
 
+public import RaftNoAx.Proof.go_etcd_io.raft.v3.AkFrame
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.TracedRawNodeAdvance
 public import RaftNoAx.Proof.go_etcd_io.raft.v3.RaftStepNoSnap
 import all RaftNoAx.Proof.go_etcd_io.raft.v3.InvRaftlog
@@ -374,8 +375,8 @@ theorem wp_step_pending_ns
       iintro %err %s' %c' %md' ⟨Hphys, Hghost, %Hwf', %Hstp, %Hcc, -, %Hframe, -, %Hterm, %Hresp, -,
         -, -, %Hend, %Hack', %Hns', -⟩
       have e2 := Hcc (fun h => absurd h (by not_self)); subst c'
-      have Hfr' := Hframe (by not_self) (by not_self) (by not_self) (fun h => absurd h (by not_self))
-        (fun _ h => absurd Hfr h)
+      have Hfr' := NetFrameAk.of_self (Hframe (by not_self) (by not_self) (by not_self) (fun h => absurd h (by not_self))
+        (fun _ h => absurd Hfr h)) (fun _ => Hfr)
       have Htm := Hterm (by not_self)
       iapply HΦ $$ %err %s' %md'
       iframe Hphys Hghost

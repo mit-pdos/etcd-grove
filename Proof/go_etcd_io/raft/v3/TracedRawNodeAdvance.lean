@@ -51,6 +51,7 @@ capacity of it).
 -/
 module
 
+public import Proof.go_etcd_io.raft.v3.AkFrame
 public import Spec.go_etcd_io.raft.v3.RawNode__Advance
 public import Spec.go_etcd_io.raft.v3.raft__Step
 -- (D22 S-d3a) the snapshot's receipt (`loanRet`, `advRS`)
@@ -287,13 +288,13 @@ theorem advFrame {id : w64} {m : MessageM} {ents : List EntryM} {sn : Option Sna
     (Hfid : m.Type' = MsgAppResp → m.From' = id)
     (Hfr : m.Type' ≠ MsgSnap → m.Type' ≠ MsgStorageApplyResp → m.Type' ≠ MsgTransferLeader →
       (m.Type' = MsgStorageAppendResp → sn = none) →
-      (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrame s s') :
+      (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrameAk id m s s') :
     s'.gh = s.gh ∧ s'.prevote = s.prevote ∧ s'.logst.prev = s.logst.prev ∧
       s'.logst.storage = s.logst.storage ∧ uint.Z s.logst.applied ≤ uint.Z s'.logst.applied := by
   by_cases ha : m.Type' = MsgStorageAppendResp ∨ m.Type' = MsgStorageApplyResp
   · have h := (Hloc Hsnn (.inr ha)).1
     exact ⟨h.ns, h.2.2.2.2.2.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2.2.2⟩
-  · have h := Hfr (by adv_ne) (fun h' => ha (.inr h')) (by adv_ne) Hsnn (fun h hne => absurd (Hfid h) hne)
+  · have h := NetFrameAk.of_self (Hfr (by adv_ne) (fun h' => ha (.inr h')) (by adv_ne) Hsnn (fun h hne => absurd (Hfid h) hne)) Hfid
     exact ⟨h.ns, h.2.2.2.2.2.2.1, h.2.2.2.1, h.2.2.2.2.2.1, h.2.2.2.2.2.2.2.2.2⟩
 
 /-- (2026-11-12, trace-check step 4, `hAdv`) **`raft.Step` on a message `Advance` steps, in both modes**:
@@ -426,11 +427,11 @@ theorem wp_raft_Step_adv (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
                           ∃ cs', md' = .dyn dec c0 h0 ⟨uint.nat sv.Metadata'.Index', cs', g.fp, g.decs⟩))⌝ ∗
         "%Hframe" ∷ ⌜m.Type' ≠ MsgSnap → m.Type' ≠ MsgStorageApplyResp → m.Type' ≠ MsgTransferLeader →
                      (m.Type' = MsgStorageAppendResp → sn = none) →
-                   (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrame s s'⌝ ∗
+                   (m.Type' = MsgAppResp → m.From' ≠ id → s.lt = W64 0) → NetFrameAk id m s s'⌝ ∗
         "%Hxwframe" ∷ ⌜(m.Type' = MsgTransferLeader ∨ (m.Type' = MsgAppResp ∧ m.From' ≠ id ∧ s.lt ≠ W64 0)) → NetFrame s { s' with gh := s.gh } ∧
-                     s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc } ∧ (∀ p, p ∈ s.gh.xw → p ∈ s'.gh.xw) ∧
+                     s'.gh = { s.gh with xw := s'.gh.xw, xt := s'.gh.xt, xs := s'.gh.xs, xsrc := s'.gh.xsrc, ak := s'.gh.ak } ∧ (∀ p, p ∈ s.gh.xw → p ∈ s'.gh.xw) ∧
                      (∀ p, p ∈ s'.gh.xw → p ∈ s.gh.xw ∨ (p = (s.lead, s.term) ∧ s.role = .follower ∧ s.lead ≠ W64 0)) ∧
-                   (∀ f, f ∈ s'.gh.xsrc → f ∈ s.gh.xsrc ∨ (m.Type' = MsgTransferLeader ∧ f = m.From'))⌝ ∗
+                   (∀ f, f ∈ s'.gh.xsrc → f ∈ s.gh.xsrc ∨ (m.Type' = MsgTransferLeader ∧ f = m.From')) ∧ AkStep id m s s'⌝ ∗
         "%Hterm" ∷ ⌜m.Type' ≠ MsgSnap → TermStep m s s'⌝ ∗
         "%Hresp" ∷ ⌜RespStep m s s'⌝ ∗
         "%Hsnapfr" ∷ ⌜m.Type' = MsgSnap → SnapStep m s s' ∧
@@ -734,8 +735,8 @@ private theorem wp_step_pending_g
     · inext
       iintro %err %s' %c' %md' ⟨Hrntr, Hphys, Hghost, %Hwf', %Hstp, %Hcc, -, %Hframe, -, %Hterm, %Hresp, -⟩
       have e2 := Hcc (fun h => absurd h (by not_self)); subst c'
-      have Hfr' := Hframe (by not_self) (by not_self) (by not_self) (fun h => absurd h (by not_self))
-        (fun _ h => absurd Hfr h)
+      have Hfr' := NetFrameAk.of_self (Hframe (by not_self) (by not_self) (by not_self) (fun h => absurd h (by not_self))
+        (fun _ h => absurd Hfr h)) (fun _ => Hfr)
       have Htm := Hterm (by not_self)
       iapply HΦ $$ %err %s' %md'
       iframe Hphys Hghost Hrntr

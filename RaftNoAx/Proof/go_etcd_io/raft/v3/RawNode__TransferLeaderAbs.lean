@@ -316,7 +316,7 @@ theorem RawNode.TransferLeader.wp_absProof
   wp_auto
   -- the forward may record `(lead, term)` in `xw` (`"%Hxwframe"`): `NetFrame` at the ghost state
   -- before the step, which the step changes only in `xw`, `xt`, `xs`
-  obtain ⟨⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, -, Hfl', Hap'⟩, Hgx, -, Hgrow, Hsrcg⟩ := Hxwf (.inl rfl)
+  obtain ⟨⟨Ha, Hsn, Hu, Hpv, Hsd, Hsg, Hpre, -, Hfl', Hap'⟩, Hgx, -, Hgrow, Hsrcg, -⟩ := Hxwf (.inl rfl)
   simp only at Ha Hsn Hu Hpv Hsd Hsg Hpre Hfl' Hap'
   -- the end state: `s` but for the ghost state, the transferee, the outbox, the `Progress` values
   obtain ⟨g, l, o, pvs, Hse, Hpm, Hpe⟩ := transferEnd_of_stepEnd (s := s) (s' := s') rfl rfl Htd.2 Hns' Hend
