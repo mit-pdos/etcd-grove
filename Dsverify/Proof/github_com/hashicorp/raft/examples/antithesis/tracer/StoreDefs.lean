@@ -87,13 +87,15 @@ variable [rsem : github_com.hashicorp.raft.Assumptions]
 /-- **A stable store write's report** (the caller's step): with raft's window for `op`, (helper rp) first the
 wrapper's role sync (`beforeWrite`'s `syncArgPre`, made unless `pre`, `NewRaft`'s own writes; the caller's `P` after it:
 e.g. the window with the role reported pinned to it), then the report of `op` (`stEvV`), which gives back the
-window, the armed token, and the step from the made token back to the report state. -/
-def stWriteLaw (tc : TracerCtx GF) (Ws Ar Cl : StableOp → IProp GF) : IProp GF :=
-  iprop(□ ∀ (op : StableOp) (pre : Bool), Ws op -∗ ∃ P : IProp GF, syncArgPre tc pre P ∗
+window, the armed token, and the step from the made token back to the report state. (helper sl) A write not
+waiting for `Attach` (`pre`) is `CurrentTerm` set to the tracer's `bootTerm` `b0` (`SetUint64`'s condition). -/
+def stWriteLaw (tc : TracerCtx GF) (b0 : w64) (Ws Ar Cl : StableOp → IProp GF) : IProp GF :=
+  iprop(□ ∀ (op : StableOp) (pre : Bool), ⌜pre = true → op = .setU (go!"CurrentTerm" : List w8) b0⌝ -∗
+    Ws op -∗ ∃ P : IProp GF, syncArgPre tc pre P ∗
     (P -∗ ∀ r : Nat, emitStep tc.sc (stEvV op) r (fun r' => iprop(Ws op ∗ Ar op ∗ (Cl op ={⊤}=∗ tc.sc.R r')))))
 
-instance stWriteLaw_persistent (tc : TracerCtx GF) (Ws Ar Cl : StableOp → IProp GF) :
-    Persistent (stWriteLaw (GF := GF) tc Ws Ar Cl) := by
+instance stWriteLaw_persistent (tc : TracerCtx GF) (b0 : w64) (Ws Ar Cl : StableOp → IProp GF) :
+    Persistent (stWriteLaw (GF := GF) tc b0 Ws Ar Cl) := by
   unfold stWriteLaw; infer_instance
 
 /-- **A log store append's report** (the caller's step): with raft's window for a non-empty `StoreLogs` of
@@ -134,7 +136,7 @@ def isTStable (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : StableAbs
     s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable, go!"t"] ↦□ t ∗
     isTracer t tc γa ∗
     t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"bootTerm"] ↦□ b0 ∗
-    isStableStore x own Ws ∗ syncLaw tc ∗ stWriteLaw tc Ws Ar Cl)
+    isStableStore x own Ws ∗ syncLaw tc ∗ stWriteLaw tc b0 Ws Ar Cl)
 
 instance isTStable_persistent s tc x own Ws Ar Cl : Persistent (isTStable (GF := GF) s tc x own Ws Ar Cl) := by
   unfold isTStable; infer_instance

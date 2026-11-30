@@ -35,6 +35,7 @@ module
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Deploy
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerTx
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerBoot
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerStores
 
 @[expose] public section
 
@@ -105,10 +106,11 @@ abbrev antTc (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFi
 
 /-- **The deployment's persistent context at server `i` and raft context `rc`**, which the open laws are proved
 in: the report protocol's invariant, raft's, the node's readiness (`Tok.ready`, minted by its boot), its role
-invariant (`roleSI`, helper rp) and raft's crash token's invariant (`antCrN`, helper rw's `ant_winView`). -/
+invariant (`roleSI`, helper rp) and raft's crash token's invariant (`antCrN`, helper rw's `ant_winView`), (helper sl)
+with raft's crash invariant (`srvDurInvRaw`, which `ant_winView` opens). -/
 def antLawCtx (T : SrvT GF) (γr γo γd : SID → GName) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(antInv T.ac ∗ gprot.Inv T.γ ∗ tokF T.ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI γr (γo i) (γd i) rc i) ∗
-    inv antCrN (srvCrashTok rc))
+    inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw T.γ rc i)
 
 instance antLawCtx_persistent T γr γo γd rc i : Persistent (antLawCtx (GF := GF) T γr γo γd rc i) := by
   unfold antLawCtx; infer_instance
@@ -123,7 +125,11 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
 * `ae`: `aeLaw` (its return needs the kit transport to carry `aeFail`, its send the commit record: "Helper sr");
 * `rx`: `rxLaws` (the flight design: "Helper sr" 3; it may change the per-request hooks, now `True`);
 * `apply`: `applyLaw` at `rc.fsmOwn` (helper ap);
-* `stWrite`, `logWrite`, `logDel`: the store laws (helper rp's route, over rl's `winRole` per write kind). -/
+* `stWrite`, `logWrite`: the store laws at the windows `TracerStores.lean` leaves (helper sl: `stWinRest`, the
+  election's term write and the own vote's writes; `logWinRest`, the follower's append), the rest proved there
+  (`ant_stWriteLaw`, `ant_logWriteLaw`); `logDel`: the delete law (the follower's truncation needs the request in
+  flight, as the follower's append; the install's discard and the compaction need raft's `noSnap` in their
+  windows). -/
 structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
     (γr γo γd : SID → GName) (k : Nat) (rc : RCtx GF) : Prop where
   lead : LeadAcc (antTc K D N h γr γo γd).ac γr (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
@@ -141,13 +147,13 @@ structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γ
   apply : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     applyLaw (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rc.fsmOwn
   stWrite : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    stWriteLaw (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc)
-      (stWin N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int))))
+    stWriteLaw (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (W64 1)
+      (stWinRest N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int))))
       (fun op => rc.hk.img.ar (sidOf (W64 ((k + 1 : Nat) : Int))) op.w)
       (fun op => rc.hk.img.cl (sidOf (W64 ((k + 1 : Nat) : Int))) op.w)
   logWrite : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     logWriteLaw (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc)
-      (logWin N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int))))
+      (logWinRest N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int))))
       (fun op => rc.hk.img.ar (sidOf (W64 ((k + 1 : Nat) : Int))) op.w)
       (fun op => rc.hk.img.cl (sidOf (W64 ((k + 1 : Nat) : Int))) op.w)
   logDel : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
@@ -246,6 +252,7 @@ theorem ant_chInit (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = 
     isplitl [Ha]; · iexact Ha
     isplitl [Hr1]; · unfold roleG; rw [show (HraftSim.bootV N.γg.g).role = follower from rfl]; iexact Hr1
     isplitr; · ipureintro; rfl
+    isplitr; · ipureintro; exact ⟨Nat.le_refl 1, by show (1 : Nat) < 2 ^ 63; decide⟩
     rw [viewToks_boot]
     unfold tokSet
     iintro !> %t %ht
@@ -315,6 +322,34 @@ theorem tcOf_rc (T : SrvT GF) (j : w64) (rc : RCtx GF) : (tcOf T j rc).rc = rc :
 theorem gprotN_antN : (↑gprotN : CoPset) ⊆ ⊤ \ ↑antN := by
   unfold gprotN antN; solve_ndisj
 
+/-- (helper sl) The store laws' hypotheses at server `k + 1` and raft context `rc` with the deployment's hooks. -/
+theorem antSlHyp (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg) (γr γo γd : SID → GName)
+    (k : Nat) (rc : RCtx GF) (hhk : rc.hk = (antTc K D N h.2.2.2 γr γo γd).hk)
+    (hLead : LeadAcc (antTc K D N h.2.2.2 γr γo γd).ac γr (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
+      (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc (sidOf (W64 ((k + 1 : Nat) : Int))) (antLF N))
+    (hik : (antTc K D N h.2.2.2 γr γo γd).ac.ids[k]? = some (sidOf (W64 ((k + 1 : Nat) : Int))))
+    (hk64 : k + 1 < 2 ^ 64) (hsz : AntSizes (antTc K D N h.2.2.2 γr γo γd).ac) :
+    SlHyp (antTc K D N h.2.2.2 γr γo γd).ac N.γa γr (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
+      (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k (sidOf (W64 ((k + 1 : Nat) : Int))) (antLF N)
+      (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) where
+  hs := sim_sync
+  hL := lkC_linkSync _ N.γa rfl rfl (fun _ hp => hp)
+  hE' := gprotN_antN
+  hlk := rfl
+  hik := hik
+  hk := hk64
+  hsc := rfl
+  hrR := rfl
+  hmir := by show rc.hk.elect.role = _; rw [hhk]; rfl
+  hi := rfl
+  hγ := rfl
+  hsz := hsz
+  hLead := hLead
+  hvote := by show rc.hk.net.vote = _; rw [hhk]; rfl
+  hterm := by show rc.hk.net.term = _; rw [hhk]; rfl
+  har := by show rc.hk.img.ar = _; rw [hhk]
+  hcl := by show rc.hk.img.cl = _; rw [hhk]
+
 /-- **The laws at server `k + 1`** (`antRcLaws` at the concrete choices), from the open ones: the boot's law at
 the readiness token; from it, `rcInit` and the crash token, the role invariant and the crash token's invariant
 allocated, and every other law, proved or open. -/
@@ -354,7 +389,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   isplitr
   · iapply hbl
     iexact Hai
-  iintro ⟨#Hrd, HrcI⟩ Hctok
+  iintro ⟨#Hrd, HrcI⟩ Hctok #Hdi
   ihave ⟨Hq, Ho, Hd⟩ := antRcInit_open γr γo γd (sidOf (W64 ((k + 1 : Nat) : Int))) $$ HrcI
   imod roleSI_init γr (γo (sidOf (W64 ((k + 1 : Nat) : Int)))) (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc
     (sidOf (W64 ((k + 1 : Nat) : Int))) ⊤ $$ [Hq Ho Hd] with #Hsi
@@ -367,7 +402,8 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     isplitr; · iexact HI
     isplitr; · iexact Hrd
     isplitr; · iexact Hsi
-    iexact Hcr
+    isplitr; · iexact Hcr
+    iexact Hdi
   imodintro
   have hmir : rc.hk.elect.role = antMirror (antLF N) := by rw [hhk]; rfl
   have hLF : ∀ s : SState, obsArg N.γg rc.hk (sidOf (W64 ((k + 1 : Nat) : Int))) s
@@ -438,9 +474,20 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   ihave #Hae := O.ae $$ Hctx
   ihave #Hrx := O.rx $$ Hctx
   ihave #Hap := O.apply $$ Hctx
-  ihave #Hsw := O.stWrite $$ Hctx
-  ihave #Hlw := O.logWrite $$ Hctx
+  have HS := antSlHyp K D N h γr γo γd k rc hhk O.lead hik hk64 hsz
+  have hsw := ant_stWriteLaw _ N.γa γr _ _ k _ (antLF N) _ HS
+  have hlw := ant_logWriteLaw _ N.γa γr _ _ k _ (antLF N) _ HS
+  unfold slCtx at hsw hlw
+  rw [show (antTc K D N h.2.2.2 γr γo γd).ac.γg = N.γg from rfl, tcOf_rc] at hsw hlw
+  ihave #Hswr := O.stWrite $$ Hctx
+  ihave #Hlwr := O.logWrite $$ Hctx
   ihave #Hld := O.logDel $$ Hctx
+  iunfold antLawCtx at Hctx
+  icases Hctx with ⟨#Hc1, #Hc2, #Hc3, #Hc4, #Hc5, #Hc6⟩
+  ihave #Hsw := hsw $$ [Hswr]
+  · iframe Hc1 Hc2 Hc3 Hc4 Hc5 Hc6 Hswr
+  ihave #Hlw := hlw $$ [Hlwr]
+  · iframe Hc1 Hc2 Hc3 Hc4 Hc5 Hc6 Hlwr
   isplitr; · iexact Hsync
   isplitr; · iexact Hobs
   isplitr; · iexact Hap

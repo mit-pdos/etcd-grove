@@ -52,7 +52,7 @@ theorem tracedStable.Set.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spec (GF 
   icases Hst with ⟨-, #HSetU, -, #HSet⟩
   wp_auto
   iunfold stWriteLaw at Hlaw
-  ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %(.set kb vb) %false HW
+  ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %(.set kb vb) %false %(fun h => absurd h (by decide)) HW
   wp_apply wp_beforeWrite t tc γa false P $$ [$Htr $Hsy] as HP
   try wp_auto
   wp_apply (wp_bytes_to_string key kb DFrac.discard) $$ [$Hk] as -

@@ -137,7 +137,7 @@ def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
   iprop(⌜respLaw rc (sidOf j) ∧ roleLaw T.γ rc (sidOf j)⌝ ∗
       syncLaw (tcOf T j rc) ∗ obsLaw (tcOf T j rc) ∗
       applyLaw (tcOf T j rc) rc.fsmOwn ∗ txLaws (tcOf T j rc) T.wa ∗ rxLaws (tcOf T j rc) T.wa ∗
-      stWriteLaw (tcOf T j rc) (stWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
+      stWriteLaw (tcOf T j rc) (W64 1) (stWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
       logWriteLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
@@ -151,13 +151,13 @@ instance rcLaws_persistent (T : SrvT GF) (j : w64) (rc : RCtx GF) : Persistent (
 context with the hooks `hk`, no snapshot and the kit's snapshots' `snapP`, (helper lw) **the per-raft-context
 step**: the boot's law (`bootLaw`, which takes the server's one-shot `rcInit` (helper bt: with the deployment's boot
 ticket) and gives some `Qb` back: the deployment's node's readiness), and from `Qb` and raft's crash token of the
-generation (`srvArm`'s), the other laws (`rcLaws`),
+generation (`srvArm`'s), (helper sl) and raft's crash invariant (`srvArm`'s, read by the store laws), the other laws (`rcLaws`),
 after an update (the laws' prover allocates its per-`rc` state there: the role invariant, the crash token's). -/
 def srvLaws (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(imgLaw T.γ T.hk tracer.noSnapsOwn (sidOf j) ∗
     □ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP⌝ -∗
       ∃ Qb : IProp GF, bootLaw (tcOf T j rc) (bootP T.γ.g) (T.rcInit (sidOf j)) Qb ∗
-        (Qb -∗ srvCrashTok rc -∗ |={⊤}=> rcLaws T j rc))
+        (Qb -∗ srvCrashTok rc -∗ srvDurInvRaw T.γ rc (sidOf j) -∗ |={⊤}=> rcLaws T j rc))
 
 instance srvLaws_persistent (T : SrvT GF) (j : w64) : Persistent (srvLaws T j) := by
   unfold srvLaws; infer_instance
