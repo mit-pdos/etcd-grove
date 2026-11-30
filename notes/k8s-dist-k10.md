@@ -1071,3 +1071,44 @@ step: both clauses that used `hpre` hold for any `PreRV'`, but need two new pure
    (e) `Serve.spec`'s post. `storeRevBound` (`dist/RunStoreDefs`, `2^61`) is not reachable from the Spec: state
    `2^61` there or move the abbrev to a defs module.
 3. No premise or exported statement changed; no axiom, sorry or trusted text.
+
+## K10-25 (2026-11-30): `hpre` gone; the model bound at a firing's next state; the families not started
+
+**Done (commits `b6841c05ed`, `a5adad20e7`; `lean-check -a`: `HistRevsDefs`, `OutRevsModel` 0 errors):**
+- `HistRevsDefs`: `rvOfMsgL_preMsgL_rv` (RV branch, **any** `PreRV'`: the pattern's first match is the object's
+  own, or more than 8 bytes before it, so the rest does not parse, `0`; in between `rvPat_not_at`),
+  `preMsgL_rv_app`, `not_preRVHead_uid`, `preMsgL_rv_eq` (equal messages, `o` on the RV branch → `o'` too, same
+  revision). Internal statement change, before → after:
+  - before: `rvOfMsgL_preMsgL_cases (x o) (hl : x.PreRV'.length < rvPatL.length) : rvOfMsgL (preMsgL x o) = 0 ∨ … = o.ResourceVersion'`
+  - after: `rvOfMsgL_preMsgL_cases (x o) : rvOfMsgL (preMsgL x o) = 0 ∨ … = o.ResourceVersion'` (only `OutRevsModel` used it).
+- `OutRevsModel`: `hpre` dropped from `outRevsBelow_kStep`/`_abs` (and `outRevsBelow_of_fields`/`_outOf`, which take
+  the `preMsgL` clause as `hpm` / `MsgBelow B x m` instead; `rvOfMsgL_preD_lt` → `msgBelow_preD`). New:
+  `outRevsBelow_kStep_next`: `OutRevsBelow ((kStep eD eU x ks).1.rv + 1) x (kStep …).2` (a write that takes effect
+  answers at the new revision, everything else at or below the old), and `outRevsBelow_kStep_post c σ σ' … B
+  (hwf : kvWf c σ) (hrv : σ.rev + 1 < 2^64) (habs : c.abs σ' = (kStep … (c.abs σ)).1) (hB : σ'.rev + 1 ≤ B)`.
+- No spec changed (`Serve.spec`, `runWatchD.spec`, the families: text unchanged); no premise, axiom, sorry.
+
+**Why `_post`, not `_abs` (found):** `outRevsBelow_kStep_abs` needs `(c.abs σ).rv + 2 ≤ 2^61`. A firing's update
+(`kvPfxP_au1HG`, `createD_au`/`rwD_au`) has `σ.rev - σ₀.rev + 1 < receiptBound GF` and `kInvD`'s `HbD : σ₀.rev +
+receiptBound GF ≤ 2^61`, so `σ.rev + 2 ≤ 2^61`: enough. But a read's (`kvPfxP_readAuHTRW`: `rwD_hand`, `getD_read_au`)
+has only `σ.rev - σ₀.rev < receiptBound GF`, i.e. `σ.rev + 1 ≤ 2^61`. There the step is the identity
+(`Hid`/`handD`; a `Get`'s `kStep` is `(ks, …)`), so `_post` with `σ' = σ` gives it.
+
+### Handoff K10-25 (START HERE)
+
+1. Branch `k12a/2026-11-29`, head `a5adad20e7` + this notes commit. Build of record: see the line below.
+2. Next, item (b) of K10-24's list, the families' posts (all in one commit: `Serve.lean` names the families' `Q`
+   texts at lines ~489/499/544/553/599/608/651, so it must follow):
+   - `createD_au` (`StoreFire`:220): post `(contAt … ∗ ansOk c (kStep …).2 ∗ ⌜OutRevsBelow (2^61) x (kStep … (c.abs σ)).2⌝)`;
+     in the proof keep `Hpre`'s 5th component (now `-`) and use `outRevsBelow_kStep_post c σ (kvOpStep op σ)` with
+     `habs'`, `hwσ`, `kvRoom_two hroom`, `HbD`, `etcd_authlease.kvOpStep_rev_le_succ op σ`.
+   - `rwD_cb` (`StoreRW`:62): add to its callback's pure pre `(f σ).rev + 1 ≤ 2^61` (internal; callers: `rwD_au`
+     from `HbD` + its 5th component + `kvOpStep_rev_le_succ`; `rwD_handCb`/`pendD_handCb` (f = id) from a new
+     conjunct `σ.rev + 1 ≤ 2^61` in `rwD_hand`'s `Hh` pre, which `rwD_hand` has: `HbD` + `kvPfxP_readAuHTRW`'s last
+     conjunct, now dropped by its `replace Hpre`). In the lin branch: `_post` with `σ' = f σ`, `hlin`.
+   - `rwD_au`, `rwD_handCb`, `rwD_k8sAuRWD`, `createD_k8sAu1D`: the same conjunct in their posts.
+   - `getD_maker`: the conjunct goes into `getCallD`'s disjunct (`StoreRead`:170) where `ansOk_read` is made
+     (`getD_read_au`, ~line 250): `_post` with `σ' = σ` (`kStep`'s Get is `(ks, …)`), bound from the read's
+     `σ.rev - σ₀.rev < receiptBound GF` (now `-` at line 211) and `HbD`.
+   - `Serve.lean`: update the `Q` texts; drop the conjunct where `ansOk` is taken (items c-e then carry it).
+3. Then (c) `lOut`, (d) `runWatchD.spec`'s post, (e) other/unknown, (f) `Serve.spec`'s post (K10-24's list).
