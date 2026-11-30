@@ -804,6 +804,20 @@ theorem tKeep_filter_take_succ (c : w64) (h : List TOp) (i : Nat) (o : TOp) (ho 
   rw [List.take_add_one, ho, Option.toList_some, List.filter_append]
   cases hk : tKeep c o <;> simp [List.filter, hk]
 
+theorem uint_nat_lt_of_Z (a b : w64) (h : uint.Z a < uint.Z b) : uint.nat a < uint.nat b := by
+  unfold uint.Z at h; unfold uint.nat; omega
+
+theorem uint_nat_nlt_of_Z (a b : w64) (h : ¬uint.Z a < uint.Z b) : ¬uint.nat a < uint.nat b := by
+  unfold uint.Z at h; unfold uint.nat; omega
+
+/-- `walRead`'s loop keeps the operations `tReadSkip` does not skip. -/
+abbrev tReadK (h : List TOp) : Nat → TOp → Bool := fun i o => !tReadSkip h (tLastHS h).commit' i o
+
+theorem tReadK_step (h : List TOp) (n : Nat) (o : TOp) (ho : h[n]? = some o) :
+    tFiltIdx h (tReadK h) (n + 1) =
+      tFiltIdx h (tReadK h) n ++ (if tReadK h n o then [o] else []) := by
+  rw [tFiltIdx_succ, ho]
+
 theorem foldl_take_succ {α β : Type} (f : β → α → β) (x : β) (l : List α) (i : Nat) (o : α)
     (ho : l[i]? = some o) : (l.take (i + 1)).foldl f x = f ((l.take i).foldl f x) o := by
   rw [List.take_add_one, ho, Option.toList_some, List.foldl_append]; rfl
