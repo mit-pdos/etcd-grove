@@ -155,7 +155,7 @@ generation (`srvArm`'s), (helper sl) and raft's crash invariant (`srvArm`'s, rea
 after an update (the laws' prover allocates its per-`rc` state there: the role invariant, the crash token's). -/
 def srvLaws (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(imgLaw T.γ T.hk tracer.noSnapsOwn (sidOf j) ∗
-    □ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP⌝ -∗
+    □ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP ∧ rc.pvd = !T.ac.cfg.preVote⌝ -∗
       ∃ Qb : IProp GF, bootLaw (tcOf T j rc) (bootP T.γ.g) (T.rcInit (sidOf j)) Qb ∗
         (Qb -∗ srvCrashTok rc -∗ srvDurInvRaw T.γ rc (sidOf j) -∗ |={⊤}=> rcLaws T j rc))
 
@@ -171,7 +171,7 @@ def armedRes (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
     (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
     monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
     ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-    (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar rc.dur.role 1 v) ∗
+    (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ (∃ v : w32, ghostVar rc.dur.role 1 v) ∗ monoNatAuthOwn rc.dur.ci 1 0) ∗
     dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)))
 
 /-- **Server `j`'s first generation's arm** (one-shot; `core.raft_arm_at`): from its vacant state after the
@@ -239,7 +239,7 @@ of the draw, its piece, and the hypotheses on the start's choices, `srvLaws`, wh
 protocol: helper tp). -/
 def antSrvShare (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) : IProp GF :=
   iprop(⌜antSS T ∧ runOk T ∧ D.kit = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector ∧
-      srvArmP T (W64 (j : Int)) ∧ srvLawsP T (W64 (j : Int))⌝ ∗
+      srvArmP T (W64 (j : Int)) ∧ srvLawsP T (W64 (j : Int)) ∧ T.ac.cfg.preVote = D.preVote⌝ ∗
     ([∗list] a ∈ T.K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W a) ∗
     net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W D.collector ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) T.K.W (T.K.D.srvA.getD (j - 1) go!"") [] [] ∗

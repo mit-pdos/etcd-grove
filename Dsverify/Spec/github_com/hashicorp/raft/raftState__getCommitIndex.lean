@@ -24,7 +24,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*raftState).getCommitIndex`: Called through `*Raft` (promoted). Strong form: the main goroutine reads its `cidx`; weak form (the replication goroutine of the leader of `T`, `readCidx_repl`): a commit index that may be sent in `T`, or the server already left `T`, (#68 R4) with its provenance; any goroutine (`Raft.CommitIndex`): a commit index with its provenance (`cidxProv`). -/
+/-- `(*raftState).getCommitIndex`: Called through `*Raft` (promoted). Strong form: the main goroutine reads its `cidx`; weak form (the replication goroutine of the leader of `T`, `readCidx_repl`): a commit index that may be sent in `T`, or the server already left `T`, (#68 R4) with its provenance; any goroutine (`Raft.CommitIndex`): a commit index with its provenance (`cidxProv`), (#68 H2b, helper ci) at
+least any lower bound held (`cidxLb`). -/
 abbrev github_com.hashicorp.raft.raftState.getCommitIndex.spec : Prop :=
   (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ Inv γ ∗ cidxCell r γ rc i ∗
@@ -36,10 +37,10 @@ abbrev github_com.hashicorp.raft.raftState.getCommitIndex.spec : Prop :=
      srvDurInv γ rc i ∗ leaderIs γ T i ∗ termLb γ i T }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getCommitIndex")) (Val #()))
   {{ (c : w64), RET #c; (lciOk γ T (uint.nat c) ∨ termLb γ i (T + 1)) ∗ cidxProv γ rc i (uint.nat c) }}) ∧
-  (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cidxCell r γ rc i }}
+  (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (k : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cidxCell r γ rc i ∗ cidxLb rc k }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getCommitIndex")) (Val #()))
-  {{ (c : w64), RET #c; cidxProv γ rc i (uint.nat c) }})
+  {{ (c : w64), RET #c; cidxProv γ rc i (uint.nat c) ∗ ⌜k ≤ uint.nat c⌝ }})
 
 end spec
 

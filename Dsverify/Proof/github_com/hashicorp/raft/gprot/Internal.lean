@@ -1974,6 +1974,22 @@ theorem H_pubOwn_bound (σ : PState) (j : SID) (T k : Nat) :
   rw [hl] at hl'; cases hl'
   rw [hlk] at hpm; cases hpm; exact hkm
 
+/-- (#68 H2b, helper ci) The leader's bound on its publications, from half of it. -/
+theorem H_pubHalf_bound (σ : PState) (j : SID) (T k : Nat) :
+    HistG (GF := GF) γ σ ∗ pubHalf γ j T k ⊢
+      HistG γ σ ∗ pubHalf γ j T k ∗ ⌜∀ k', σ.pubs T k' → σ.leader T = some j → k' ≤ k⌝ := by
+  unfold HistG PubMaxG pubHalf
+  iintro ⟨⟨H0, H1, H2, H3, H4, H5, H6, H7, HO, HC, Hp, ⟨%PM, Ha, %h⟩, Hs⟩, Hk⟩
+  icombine Ha Hk gives %hlk
+  isplitl [H0 H1 H2 H3 H4 H5 H6 H7 HO HC Hp Ha Hs]
+  · iframe; ipureintro; exact h
+  isplitl [Hk]; · iexact Hk
+  ipureintro
+  intro k' hk' hl
+  obtain ⟨ℓ, m, hl', hpm, hkm⟩ := h.2 T k' hk'
+  rw [hl] at hl'; cases hl'
+  rw [hlk] at hpm; cases hpm; exact hkm
+
 end internal
 
 end gprot

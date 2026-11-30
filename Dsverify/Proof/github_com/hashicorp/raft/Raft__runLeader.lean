@@ -131,7 +131,7 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
     (wp_respond : github_com.hashicorp.raft.deferError.respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.runLeader.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s tid => by
-  wp_start as ⟨#Hr, Hm, #Hlen0, Hcc2, Hany, Htok⟩
+  wp_start as ⟨#Hr, Hm, #Hlen0, Hcc2, Hph, Hany, Htok⟩
   ihave ⟨%eLL, #HeLL⟩ := isRaftErr_of_init (GF := GF) RaftErr.leadershipLost $$ Hpkg
   ihave %HeLLne := isRaftErr_nonnil RaftErr.leadershipLost eLL $$ HeLL
   wp_apply wp_with_defer as %defer Hdefer
@@ -146,7 +146,7 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
   rw [decide_eq_true Hc.2.2.2.1]
   wp_auto
   wp_apply (wp_setupLeaderState r γ rc i s)
-    $$ [$Hr $Hlen0 $Hany $Hcc2 Hsrv Hdur HownS HlastLog Hstv Hldr0 HlogPend Hreg Happ Hprod Hpdn Hcomp Hconf Hlown]
+    $$ [$Hr $Hlen0 $Hany $Hcc2 $Hph Hsrv Hdur HownS HlastLog Hstv Hldr0 HlogPend Hreg Happ Hprod Hpdn Hcomp Hconf Hlown]
     as ⟨Hm, Hl⟩
   · unfold mainOwnAt
     iexists a, sst, cfg, ccfg, cidx, li, lch, γl, [true], cp

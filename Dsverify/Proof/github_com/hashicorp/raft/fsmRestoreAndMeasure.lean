@@ -77,7 +77,7 @@ theorem github_com.hashicorp.raft.fsmRestoreAndMeasure.wp_proof
     (wp_StopAndWait :
       github_com.hashicorp.raft.snapshotRestoreMonitor.StopAndWait.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.fsmRestoreAndMeasure.spec (GF := GF) (hG := hG) := by
-  intro fx γ hk i fsmOwn respP snapP k0 s rd R b eof size
+  intro fx γ hk i fsmOwn respP snapP cLb k0 s rd R b eof size
   wp_start as ⟨#HisFSM, Hown, %Hk0, %Hns, #Heof, #Hrc, HR, HsP⟩
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer

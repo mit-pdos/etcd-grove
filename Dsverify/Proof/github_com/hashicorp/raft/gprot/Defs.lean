@@ -429,6 +429,13 @@ its election of `T`, `electTerm_upd`): if `i` leads `T`, every publication of `T
 @[irreducible] def pubOwn (γ : GNames) (i : SID) (T k : Nat) : IProp GF :=
   (i, T) ↪[γ.pubMax] k
 
+/-- (#68 H2b, helper ci) **Half of a candidate's publications** (`pubOwn` is two halves, `pubOwn_halves`):
+the leader's main goroutine keeps one half in `mainOwnAt`'s leader arm and one in its leader state
+(`leaderOwnM`, beside the commitment's lower bound of the same value), so that the two agree on the
+publications' bound across the leader loop's callees. A half reads the bound (`H_pubHalf_bound`). -/
+@[irreducible] def pubHalf (γ : GNames) (i : SID) (T k : Nat) : IProp GF :=
+  (i, T) ↪[γ.pubMax]{#(1 : Qp).half} k
+
 /-- (stage 2) **A snapshot** `s` of the protocol state was taken (persistent): the servers' terms,
 durable prefixes and leader-log lengths at some instant, numbered in the order snapshots are taken
 (`proto.Snap`, keyed by the servers). Snapshots are ordered (`histLb_order`); the laws `histLb_now`, `srvOwn_now`,

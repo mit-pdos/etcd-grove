@@ -213,7 +213,7 @@ theorem isRaft_snapshotStore : isRaft r γ rc i ⊢
 
 theorem isRaft_transport : isRaft r γ rc i ⊢
     ∃ (x : GoInterfaceOk) (rpcCh : Loc), r.[Raft, go!"trans"] ↦□ (GoInterface.ok x) ∗
-      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh := by
+      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh rc.pvd := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces
@@ -223,7 +223,7 @@ theorem isRaft_transport : isRaft r γ rc i ⊢
 /-- The transport implements `WithPreVote` (review R1). -/
 theorem isRaft_transport_withPreVote : isRaft r γ rc i ⊢
     ∃ (x : GoInterfaceOk) (rpcCh : Loc), r.[Raft, go!"trans"] ↦□ (GoInterface.ok x) ∗
-      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh ∗
+      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh rc.pvd ∗
       ⌜go.typeSetContains x.ty WithPreVote.ty = true⌝ := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
@@ -233,7 +233,7 @@ theorem isRaft_transport_withPreVote : isRaft r γ rc i ⊢
 
 theorem isRaft_fsm : isRaft r γ rc i ⊢
     ∃ x : GoInterfaceOk, r.[Raft, go!"fsm"] ↦□ (GoInterface.ok x) ∗
-      isFSM x γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ ⌜fsmNotBatching x⌝ := by
+      isFSM x γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗ ⌜fsmNotBatching x⌝ := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces

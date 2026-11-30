@@ -80,7 +80,8 @@ client's state `fsmOwn k0` (exclusive) tracks the index of the last applied comm
 means; (stage 3) `snapP s b` (persistent) is what it means for the bytes `b` to be a snapshot of the
 committed log up to `s` (the client's; the same for every server: snapshots travel between them).
 * `Apply(l)`: the committed command `e` at `k`, the next command after `k0`, handed to the FSM
-  (durable at `i`, `durLb γ i k`);
+  (durable at `i`, `durLb γ i k`; (#68 H2b, helper ci) within a lower bound of `i`'s commit index, `cLb k`:
+  raft passes its `cidxLb rc`, which a client reading `CommitIndex()` afterwards compares with);
 * (stage 3) `Snapshot()`: the FSM's state at `s` (its last command at `k0 ≤ s`, no command in
   `(k0, s]`) as an `FSMSnapshot` (`fsmSnapOk … s`), never an error;
 * (stage 3) `Restore(rc)`: from a reader that never fails (`readCloserOk`) of a snapshot `b` of
@@ -91,7 +92,8 @@ committed log up to `s` (the client's; the same for every server: snapshots trav
   snapshot store holds none (H2's tracer) owes no `Restore`, so its FSM state may carry ghost state the
   restore could not move. -/
 def isFSM (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (i : SID) (fsmOwn : Nat → IProp GF)
-    (respP : Nat → GoInterface → IProp GF) (snapP : Nat → List w8 → IProp GF) : IProp GF :=
+    (respP : Nat → GoInterface → IProp GF) (snapP : Nat → List w8 → IProp GF) (cLb : Nat → IProp GF) :
+    IProp GF :=
   iprop(
     -- the responses' and snapshots' meanings are persistent
     □ (∀ (k : Nat) (r : GoInterface), respP k r -∗ □ respP k r) ∗
@@ -99,7 +101,7 @@ def isFSM (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (i : SID) (fsmOw
     -- `Apply(l)`: the committed command `e` at index `k`, the next command after `k0`
     □ (∀ (l : Loc) (k0 k : Nat) (e : Entry) (Φ : val → IProp GF),
         fsmOwn k0 -∗ logPtr l k e -∗ ⌜k0 < k ∧ e.kind = kCommand⌝ -∗ CIdx γ k e -∗
-        durLb γ i k -∗ noCmdBetween γ k0 k -∗
+        durLb γ i k -∗ cLb k -∗ noCmdBetween γ k0 k -∗
         (∀ r : GoInterface, fsmOwn k -∗ respP k r -∗ Φ #r) -∗
         WP (App (Val #(methods x.ty go!"Apply" x.v)) (Val #l)) {{ Φ }}) ∗
     -- `Snapshot()`: the state at `s`
@@ -126,8 +128,8 @@ def isFSM (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (i : SID) (fsmOw
         WP (App (App (Val #(methods x.ty go!"StoreConfiguration" x.v)) (Val #(W64 k))) (Val #c))
           {{ Φ }}))
 
-instance isFSM_persistent x γ hk i fsmOwn respP snapP :
-    Persistent (isFSM (GF := GF) x γ hk i fsmOwn respP snapP) := by
+instance isFSM_persistent x γ hk i fsmOwn respP snapP cLb :
+    Persistent (isFSM (GF := GF) x γ hk i fsmOwn respP snapP cLb) := by
   unfold isFSM; infer_instance
 
 /-- The FSM's dynamic type does not implement `BatchingFSM` (so `runFSM`'s type assertion fails): a
@@ -139,8 +141,8 @@ def fsmNotBatching [GoLocalContext] [GoSemanticsFunctions] (x : GoInterfaceOk) :
 
 theorem isFSM_respP_persistent (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (i : SID)
     (fsmOwn : Nat → IProp GF) (respP : Nat → GoInterface → IProp GF)
-    (snapP : Nat → List w8 → IProp GF) (k : Nat) (r : GoInterface) :
-    isFSM x γ hk i fsmOwn respP snapP ∗ respP k r ⊢ □ respP k r := by
+    (snapP : Nat → List w8 → IProp GF) (cLb : Nat → IProp GF) (k : Nat) (r : GoInterface) :
+    isFSM x γ hk i fsmOwn respP snapP cLb ∗ respP k r ⊢ □ respP k r := by
   unfold isFSM
   iintro ⟨⟨#Hp, -⟩, Hr⟩
   iapply Hp $$ %k %r Hr
@@ -148,8 +150,8 @@ theorem isFSM_respP_persistent (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks
 /-- (stage 3) The snapshots' meaning is persistent. -/
 theorem isFSM_snapP_persistent (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (i : SID)
     (fsmOwn : Nat → IProp GF) (respP : Nat → GoInterface → IProp GF)
-    (snapP : Nat → List w8 → IProp GF) (s : Nat) (b : List w8) :
-    isFSM x γ hk i fsmOwn respP snapP ∗ snapP s b ⊢ □ snapP s b := by
+    (snapP : Nat → List w8 → IProp GF) (cLb : Nat → IProp GF) (s : Nat) (b : List w8) :
+    isFSM x γ hk i fsmOwn respP snapP cLb ∗ snapP s b ⊢ □ snapP s b := by
   unfold isFSM
   iintro ⟨⟨-, #Hp, -⟩, Hr⟩
   iapply Hp $$ %s %b Hr

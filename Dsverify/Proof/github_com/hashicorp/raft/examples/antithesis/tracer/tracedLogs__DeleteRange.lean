@@ -94,7 +94,8 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
       iunfold EtcdGrove.HraftTrace.eventAt at Hp
       icases Hp with ⟨%g, Hpg, %Hrel, #Hlog, #Hreq⟩
       wp_auto
-      wp_apply wp_CommitIndex r tc.γ { tc.rc with names := nm } tc.i $$ [$Hraft] as %cv #Hcv
+      imod (monoNatLbOwn_0 (GF := GF) tc.rc.dur.ci) with #H0
+      wp_apply wp_CommitIndex r tc.γ { tc.rc with names := nm } tc.i 0 $$ [$Hraft $H0] as %cv ⟨#Hcv, -⟩
       try wp_auto
       wp_join_done
       iexists (some cv)

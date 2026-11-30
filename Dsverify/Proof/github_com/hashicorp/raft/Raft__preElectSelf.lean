@@ -51,7 +51,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
     (wp_Contains : strings.Contains.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.preElectSelf.spec (GF := GF) (hG := hG) :=
   fun r γ rc sid s st tid => by
-  wp_start as ⟨#Hr, Hmain, Htok⟩
+  wp_start as ⟨#Hr, Hmain, %Hpvd0, Htok⟩
   ihave #Himm := isRaft_imm r γ rc sid $$ Hr
   unfold raftImm
   icases Himm with ⟨-, #Hlid, -⟩
@@ -85,6 +85,9 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   iintro Hnc
   ihave H2 := srvOwn_facts_R γ rc sid gd_top s $$ [$HI $Hdur $Hsrv]
   imod H2 $$ Hnc with ⟨Hnc, Hsrv, -, %Hsf⟩
+  -- (#68 H2b, helper la) the last entry's term is at most the term (the request's fields below `2^63`, `pvOwn`)
+  ihave H3 := srvOwn_lastTerm_R γ rc sid gd_top s $$ [$HI $Hdur $Hsrv]
+  imod H3 $$ Hnc with ⟨Hnc, Hsrv, %Hlt3⟩
   iframe Hnc
   imodintro
   wp_apply (wp_getCurrentTerm.1 r γ rc sid s) $$ [$HI $Htc $Hdur $Hsrv] with Hsrv
@@ -194,13 +197,16 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
         unfold isTransport
         icases Ht with ⟨-, -, -, -, -, -, -, -, -, #HRPV, -⟩
         rw [hsv.2]
-        wp_apply HRPV $$ [] [] [] [RequestPreVoteResponse] [Htok] with %err Hrqfull2 Htok Hres
+        wp_apply HRPV $$ [] [] [] [] [RequestPreVoteResponse] [Htok] with %err Hrqfull2 Htok Hres
         · iexact Hvj
         · iexact Hrqfull
         · unfold pvReq
           isplitl
           · ipureintro; exact (rfl : uint.nat (W64 (s.term : Int) + W64 1) = uint.nat (W64 (s.term : Int) + W64 1))
           iexact Hhdr
+        · ipureintro
+          have := Hsf.2.2.2.2.2.1; have := Hsf.2.2.2.2.2.2.1; have := Hlilt.1; have := Hlilt.2
+          refine ⟨Hpvd0, ?_, ?_, ?_⟩ <;> simp only <;> word
         · iexact RequestPreVoteResponse
         · iexact Htok
         icases Hres with (⟨%Hnil, %rp, Hrp, Hpv, #Hann⟩ | ⟨Hne, #Hni, %rp, Hrp⟩)

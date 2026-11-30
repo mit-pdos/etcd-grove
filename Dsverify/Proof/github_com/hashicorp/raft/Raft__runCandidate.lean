@@ -158,7 +158,7 @@ log's length `len0Is`, which covers the commit index and the latest configuratio
 theorem mainOwnAt_lead (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
     mainOwnAt r γ rc i s st ⊢ srvV rc s ∗ ghostVar rc.dur.role (1 : Qp).half st ∗
       (∀ st' : w32, srvV rc s -∗ ghostVar rc.dur.role (1 : Qp).half st' -∗
-        (⌜st' ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ pubOwn γ i s.term 0 ∗
+        (⌜st' ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ pubHalf γ i s.term 0 ∗
           ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ len0Is γ s.term s.log.length ∗
           ⌜s.cidx ≤ s.log.length⌝) -∗ mainOwnAt r γ rc i s st') := by
   unfold mainOwnAt
@@ -264,19 +264,22 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
   -- the pre-vote: the condition's value is some `b`, either branch proved
   ipersist r
   -- (#68 H2 R3) and the condition false: pre-vote disabled, or the transfer flag with its TimeoutNow token
-  wp_join (Q := fun v => iprop(∃ b : Bool, ⌜v = #b⌝ ∗ (⌜b = true⌝ ∨ ⌜pvd = true⌝ ∨ □ rc.hk.net.tn i) : IProp GF))
-    at (If _ _ (Val #false)) as ⟨%b, %Hv, #Hwhy0⟩
+  wp_join (Q := fun v => iprop(∃ b : Bool, ⌜v = #b⌝ ∗ ⌜b = true → pvd = false⌝ ∗
+      (⌜b = true⌝ ∨ ⌜pvd = true⌝ ∨ □ rc.hk.net.tn i) : IProp GF))
+    at (If _ _ (Val #false)) as ⟨%b, %Hv, %Hbp, #Hwhy0⟩
   · cases pvd
     · wp_auto
       wp_apply (wp_cft_Load wp_BoolLoad r (rc.hk.net.tn i)) $$ [Hcft] as %bc #Hbc
       · iexact Hcft
       try wp_auto
       iexists _; isplitr; · ipureintro; rfl
+      isplitr; · ipureintro; intro _; rfl
       icases Hbc with (%h | #Htn)
       · subst h; ileft; ipureintro; rfl
       · iright; iright; iexact Htn
     · wp_auto
       iexists _; isplitr; · ipureintro; rfl
+      isplitr; · ipureintro; intro h; cases h
       iright; ileft; ipureintro; rfl
   subst Hv
   try wp_auto
@@ -288,6 +291,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
     with [Hm Htok voteCh prevoteCh] as ⟨%s1, %vch1, %pch1, Hm, voteCh, prevoteCh, Htok, Hph1, %Hs1l⟩
   · wp_apply (wp_preElectSelf r γ rc i s0 stCandidate) $$ [Hm Htok] as %pch ⟨%γp, %γpc, Hm, #Hpb, Htok⟩
     · iframe; iframe #
+      ipureintro; rw [hpvd]; exact Hbp rfl
     wp_join_done
     iexists s0, _, pch
     iframe
@@ -699,6 +703,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           · ipureintro; exact hQ
           iapply (BigSepL.bigSepL_sep_eqv).2
           iframe #
+        icases (pubOwn_halves γ i s.term 0).1 $$ Hpub with ⟨Hpub, Hph⟩
         ihave Hm := Hm $$ %(W32 2) Hsrv Hst [Hlead Hpub Hcc1]
         · iright; iframe Hpub Hcc1; iframe #; ipureintro
           have := Hsf.2.1; have := Hsf.2.2.1; omega
@@ -707,7 +712,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         wp_for_post
         wp_apply (wp_cft_StoreFalse wp_BoolStore r _) $$ [Hcft]
         · iexact Hcft
-        iapply HΦ; iframe; iapply mainOwn_intro; iframe; iright; iframe Hcc2; iexact Hlen0
+        iapply HΦ; iframe; iapply mainOwn_intro; iframe; iright; iframe Hcc2 Hph; iexact Hlen0
       wp_for_post
       iframe
       iexists s, stCandidate, _, _, _, _, _, _, g', Lq, vn

@@ -57,7 +57,8 @@ theorem Tracer.commitIndex.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF :=
       unfold github_com.hashicorp.raft.cidxProv
       ileft
       ipureintro; rfl
-    · wp_apply wp_CommitIndex r tc.γ { tc.rc with names := nm } tc.i $$ [$Hraft] as %c #Hc
+    · imod (monoNatLbOwn_0 (GF := GF) tc.rc.dur.ci) with #H0
+      wp_apply wp_CommitIndex r tc.γ { tc.rc with names := nm } tc.i 0 $$ [$Hraft $H0] as %c ⟨#Hc, -⟩
       (try wp_auto)
       iapply HΦ
       iapply cidxProv_names $$ Hc

@@ -1295,7 +1295,7 @@ over its bytes, a snapshot of `s`; (#68 H2b, helper ap) the store holding it, th
 (`snapNone`). -/
 theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk) (s st : Nat)
     (id : GoString) (eof : GoInterface) (Ψ : val → IProp GF) :
-    srvDurInv γ rc i ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ snapNone rc.ownSS rc.hk.noSnap ∗
+    srvDurInv γ rc i ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗ snapNone rc.ownSS rc.hk.noSnap ∗
       ghostVar rc.dur.pend (1 : Qp).half (some (s, st, id)) ∗
       (∀ (m : SnapshotMeta) (b : List w8) (mp : Loc) (rd : GoInterfaceOk) (R : List w8 → IProp GF),
         ⌜uint.nat m.Index' = s ∧ uint.nat m.Term' = st ∧ 1 ≤ s ∧ rc.hk.noSnap = false⌝ -∗ mp ↦ m -∗ readCloserOk rd R eof -∗ R b -∗
@@ -1337,7 +1337,7 @@ theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk)
   unfold latestOk
   icases Hlat with ⟨#HCm, HsP, #Hcfgm, %Hmfacts⟩
   ihave ⟨%e1, -, %He1⟩ := HCm
-  ihave #HsP := isFSM_snapP_persistent _ γ _ i _ _ _ _ b $$ [$HisFSM $HsP]
+  ihave #HsP := isFSM_snapP_persistent _ γ _ i _ _ _ _ _ b $$ [$HisFSM $HsP]
   imod Hclose $$ [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv HownL HownS Hown HpA HpB Hbp Hcomp HpC HpD Hla Hpd
     Hrest Happ] with -
   · inext

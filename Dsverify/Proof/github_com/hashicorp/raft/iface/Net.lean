@@ -326,6 +326,13 @@ def rvReq (γ : GNames) (rq : RequestVoteRequest) (c : SID) (T li lt : Nat) : IP
 `2^62`, gprot's receipts). The sender's premise of its transport's `RequestVote` (`isTransport`). -/
 def rvOwn (i c : SID) (T li lt : Nat) : Prop := c = i ∧ T < 2 ^ 63 ∧ li < 2 ^ 63 ∧ lt < 2 ^ 63
 
+/-- (#68 H2b, helper la) **A pre-vote request server `i` sends**: raft sends pre-votes only with pre-vote enabled
+(`runCandidate` calls `preElectSelf` only when `preVoteDisabled` is false: `pvd` is the server's `rc.pvd`), and its
+term and last entry are below `2^63` (raft's terms and indices are below `2^62`). The sender's premise of its
+transport's `RequestPreVote` (`isTransport`). -/
+def pvOwn (pvd : Bool) (rq : RequestPreVoteRequest) : Prop :=
+  pvd = false ∧ uint.nat rq.Term' < 2 ^ 63 ∧ uint.nat rq.LastLogIndex' < 2 ^ 63 ∧ uint.nat rq.LastLogTerm' < 2 ^ 63
+
 /-- A RequestVote response of `j`: an existing term; granted means `j` voted for `c` in `T`. -/
 def rvResp (γ : GNames) (rp : RequestVoteResponse) (j c : SID) (T : Nat) : IProp GF :=
   iprop(termOk γ (uint.nat rp.Term') ∗ (⌜rp.Granted' = false⌝ ∨ voteIs γ j T c) ∗
@@ -737,9 +744,10 @@ request's); (#68 H2b) a pre-vote's error never contains `unexpected command` (`e
 pre-grant raft counts is a response's, with its annotation); (#68 H2b, helper rf) the peer `id` of an
 `AppendEntries`, `RequestVote`, `RequestPreVote` or `TimeoutNow` is the target's server ID, its address `j`
 (raft calls them with a configuration server's `ID` and `Address`, equal in scope: `srvsOkIn`), so a
-wrapper that reports the peer by its ID reports a server. -/
+wrapper that reports the peer by its ID reports a server; (#68 H2b, helper la) a pre-vote request is sent only with
+pre-vote enabled (`pvd`, the server's `rc.pvd`, false), its fields below `2^63` (`pvOwn`). -/
 def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : Nat → List w8 → IProp GF)
-    (i : SID) (rpcCh : Loc) : IProp GF :=
+    (i : SID) (rpcCh : Loc) (pvd : Bool) : IProp GF :=
   iprop(
     isRpcChan γ (raftAnn hk i) snapP i rpcCh ∗
     □ (∀ Φ : val → IProp GF, Φ #rpcCh -∗
@@ -788,7 +796,7 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
     □ (∀ (j : SID) (args resp : Loc) (rq : RequestPreVoteRequest)
           (rp0 : RequestPreVoteResponse) (dq : DFrac) (c : SID) (T : Nat) (tid : Nat)
           (Φ : val → IProp GF),
-        isSrv γ j -∗ args ↦{dq} rq -∗ pvReq rq c T -∗ resp ↦ rp0 -∗ rtok tid -∗
+        isSrv γ j -∗ args ↦{dq} rq -∗ pvReq rq c T -∗ ⌜pvOwn pvd rq⌝ -∗ resp ↦ rp0 -∗ rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp ∗ pvResp γ rp T ∗
               respAnn hk j (.pv c T) rp.Granted' (uint.nat rp.Term')) ∨
@@ -815,8 +823,8 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
         WP (App (App (App (App (Val #(methods x.ty go!"TimeoutNow" x.v)) (Val #(j : GoString)))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}))
 
-instance isTransport_persistent x γ hk snapP i ch :
-    Persistent (isTransport (GF := GF) x γ hk snapP i ch) := by
+instance isTransport_persistent x γ hk snapP i ch pvd :
+    Persistent (isTransport (GF := GF) x γ hk snapP i ch pvd) := by
   unfold isTransport; infer_instance
 
 end contracts

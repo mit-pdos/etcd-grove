@@ -33,8 +33,8 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 theorem commitment_startIndex (γ : GNames) {rc : RCtx GF} (i : SID) (T : Nat) (cm : Loc) :
     isCommitment γ rc i T cm ⊢ (∃ (si : w64) (n0 : Nat), cm.[commitment, go!"startIndex"] ↦□ si ∗
       len0Is γ T n0 ∗ ⌜uint.nat si = n0 + 1⌝ : IProp GF) := by
-  unfold isCommitment
-  iintro ⟨H, -⟩
+  unfold isCommitment isCommitmentG
+  iintro ⟨%γcm, H, -⟩
   iexact H
 
 end defs
@@ -94,7 +94,7 @@ theorem github_com.hashicorp.raft.Raft.configurationChangeChIfStable.wp_proof
         · iright; iexact Hk
       ihave #Hst : (∃ k p : Nat, commitIs γ s.term k p ∗ ⌜lastCfgIdx s.log ≤ k⌝ : IProp GF) $$ []
       · icases Hcl2 with (%h | ⟨%k, %p, #Hk, %Hkle⟩)
-        · icases Hcix with (%Hle | ⟨%k, %p, #Hk, %Hkle⟩)
+        · icases Hcix with (%Hle | ⟨%k, %p, #Hk, %Hkle, -⟩)
           · exfalso; omega
           iexists k, p; iframe #; ipureintro; omega
         · iexists k, p; iframe #; ipureintro; omega

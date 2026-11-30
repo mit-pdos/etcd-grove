@@ -144,7 +144,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
     imodintro
     iintro %it %k0 %li %lt %Ψ %Hk0 Hit Hown #HR Hnc Hli Hlt HΨ
     simp only [itemRes]
-    icases Hit with ⟨#Htp, #Hlp, #HC, #Hdl, %Hkind, Hfp⟩
+    icases Hit with ⟨#Htp, #Hlp, #HC, #Hdl, #HcL, %Hkind, Hfp⟩
     ihave #Hlp2 := Hlp
     iunfold logPtr at Hlp2
     icases Hlp2 with ⟨%lv, #Hlv, #Hlogis⟩
@@ -165,7 +165,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
     rcases hT with ⟨hT, hk⟩ | ⟨hT, hk⟩ | ⟨hT, hk⟩ <;> simp only [hT]
     · -- a command: apply it
       wp_auto
-      wp_apply HApply $$ %it.lp %k0 %it.k %it.e Hown Hlp [] HC Hdl Hnc as %resp Hown Hresp
+      wp_apply HApply $$ %it.lp %k0 %it.k %it.e Hown Hlp [] HC Hdl HcL Hnc as %resp Hown Hresp
       · ipureintro; exact ⟨Hk0, hk⟩
       ihave #Hresp := HPers $$ %it.k %resp Hresp
       ihave #HR' : lastR rc it.k $$ []
@@ -417,7 +417,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
       iintro %m %b %mp %rd %R %Hm Hmp #Hrc HRb HsPb Hpnd Htok
       obtain ⟨HmI, HmT, Hk11, Hns⟩ := Hm
       wp_auto
-      wp_apply wp_fsmRestoreAndMeasure fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP k0 k1 rd R b eof m.Size'
+      wp_apply wp_fsmRestoreAndMeasure fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) k0 k1 rd R b eof m.Size'
         $$ [$HisFSM $Hown $Heof $Hrc $HRb $HsPb] as ⟨%k0', %r', Hown, %Hk0', #Hnc', Hr'⟩
       · ipureintro; exact ⟨by omega, Hns⟩
       wp_apply snapFut.wp_rf_respond wp_respond f (restoreQ rc k1 st sid) interface.nil

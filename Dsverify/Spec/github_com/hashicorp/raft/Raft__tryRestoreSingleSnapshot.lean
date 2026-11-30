@@ -34,13 +34,13 @@ returns true. -/
 abbrev github_com.hashicorp.raft.Raft.tryRestoreSingleSnapshot.spec : Prop :=
   ∀ (r : Loc) (c : Config) (x fx : GoInterfaceOk) (own : SnapLatest → IProp GF) (eof : GoInterface)
     (Qc : SnapshotMeta → List w8 → IProp GF) (γ : GNames) (hk : RaftHooks GF) (i : SID) (fsmOwn : Nat → IProp GF)
-    (respP : Nat → GoInterface → IProp GF) (snapP : Nat → List w8 → IProp GF) (mp : Loc)
+    (respP : Nat → GoInterface → IProp GF) (snapP : Nat → List w8 → IProp GF) (cLb : Nat → IProp GF) (mp : Loc)
     (m : SnapshotMeta) (b : List w8) (P : IProp GF) (k0 : Nat) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
      sync.atomic.ownValue (r.[Raft, go!"conf"]) DFrac.discard (interface.mkOk Config.ty #c) ∗
      ⌜c.NoSnapshotRestoreOnStart' = false⌝ ∗
      r.[Raft, go!"snapshots"] ↦□ (GoInterface.ok x) ∗ isSnapStore x own eof Qc ∗ globalAddr io.EOF ↦□ eof ∗
-     r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fx) ∗ isFSM fx γ hk i fsmOwn respP snapP ∗
+     r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fx) ∗ isFSM fx γ hk i fsmOwn respP snapP cLb ∗
      mp ↦ m ∗ P ∗
      (P -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ old, own old ∗ ⌜old = some (m, b)⌝ ∗
         (own old ={∅, ⊤ \ ↑storeN}=∗ P)) ∗
