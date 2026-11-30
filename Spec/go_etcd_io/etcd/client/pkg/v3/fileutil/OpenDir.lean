@@ -11,6 +11,7 @@ public import GeneratedProof.go_etcd_io.etcd.client.pkg.v3.fileutil
 public import Proof.os.NsS
 public import Spec.os.StatAbove
 public import GooseLang.Ext.Fs.FsNoErr
+public import Proof.errors.ErrKnown
 
 @[expose] public section
 
@@ -39,6 +40,18 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.spec : Prop :=
       ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗
           osDirFdS fd j .idle) ∨
        ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err) }}
+
+/-- `spec` with the error's tree known (`osErrKnown`; bootstrap restart, 2026-11-30: `ReadAll`'s error arm,
+through `wal.syncDir.specT`). -/
+abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir.specT : Prop :=
+  ∀ (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.pkg.v3.fileutil ∗ osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ osPathS (GF := GF) R p dq j ∗
+      osCallPerm (GF := GF) (callKey R p) qc }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir)) (Val #p))
+  {{ (f : Loc) (err : GoInterface), RET (PairV #f #err); osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
+      ((∃ fd : w64, ⌜err = interface.nil⌝ ∗ os.ownFile f fd p (DFrac.own 1) ∗
+          osDirFdS fd j .idle) ∨
+       ⌜err ≠ interface.nil ∧ f = null⌝ ∗ fmtErrorOkOrNil err ∗ osErrKnown err) }}
 
 /-- `OpenDir(p)` of the directory `j` **with no error**: where the file system cannot fail on `p`
 (`FsNoErrOn (· = p)`) and `p` fits, `nil` and the directory's fd (`os.Open.wp_dirSNE`: the open's only

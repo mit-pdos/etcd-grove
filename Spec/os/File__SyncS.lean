@@ -12,6 +12,7 @@ module
 public import Proof.os.SharedAu
 public import Spec.fmt.ErrorOk
 public import GooseLang.Ext.Fs.FsNoErr
+public import Proof.errors.ErrKnown
 
 @[expose] public section
 
@@ -39,6 +40,18 @@ abbrev os.File.Sync.specDirS : Prop :=
     (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Sync")) (Val #()))
   {{ (err : GoInterface), RET #err; os.ownFile f fd name dqf ∗ osDirFdS fd j ph ∗
       ((⌜err ≠ interface.nil ∧ ¬ FsNoErrIno⌝ ∗ fmtErrorOk err) ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
+
+/-- `specDirS` with the error's tree known (`osErrKnown`, `Proof/errors/ErrKnown.lean`: a `*PathError` of the
+errno; bootstrap restart, 2026-11-30: `ReadAll`'s error arm). -/
+abbrev os.File.Sync.specDirST : Prop :=
+  ∀ (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (R : Roots) (j : Ino) (ph : DirPhS)
+    (n : Nat),
+  {{ osInv (GF := GF) ∗ osSharedInv R ∗ os.ownFile (GF := GF) f fd name dqf ∗ osDirFdS fd j ph ∗
+      osLogLb n }}
+    (App (Val (f @!! go.GoType.PointerType os.File.ty @!! go!"Sync")) (Val #()))
+  {{ (err : GoInterface), RET #err; os.ownFile f fd name dqf ∗ osDirFdS fd j ph ∗
+      ((⌜err ≠ interface.nil ∧ ¬ FsNoErrIno⌝ ∗ fmtErrorOk err ∗ osErrKnown err) ∨
+        ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
 
 end spec
 

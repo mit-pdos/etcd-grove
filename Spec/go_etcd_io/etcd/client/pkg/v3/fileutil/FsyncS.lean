@@ -36,6 +36,18 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specDirS : Prop :=
   {{ (err : GoInterface), RET #err; os.ownFile f fd name dqf ∗ osDirFdS fd j ph ∗
       ((⌜err ≠ interface.nil ∧ ¬ FsNoErrIno⌝ ∗ fmtErrorOk err) ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
 
+/-- `specDirS` with the error's tree known (`osErrKnown`, `os.File.Sync.specDirST`; bootstrap restart,
+2026-11-30: `ReadAll`'s error arm). -/
+abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specDirST : Prop :=
+  ∀ (f : Loc) (fd : w64) (name : GoString) (dqf : DFrac) (R : Roots) (j : Ino) (ph : DirPhS)
+    (n : Nat),
+  {{ osInv (GF := GF) ∗ osSharedInv R ∗ os.ownFile (GF := GF) f fd name dqf ∗ osDirFdS fd j ph ∗
+      osLogLb n }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync)) (Val #f))
+  {{ (err : GoInterface), RET #err; os.ownFile f fd name dqf ∗ osDirFdS fd j ph ∗
+      ((⌜err ≠ interface.nil ∧ ¬ FsNoErrIno⌝ ∗ fmtErrorOk err ∗ osErrKnown err) ∨
+        ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
+
 /-- `Fsync(f)` of an fd of a directory outside the roots' trees (`osOutFd`, `OpenDir` of a strict
 ancestor of a root): any error, nothing claimed (2026-11-13). -/
 abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specOutS : Prop :=

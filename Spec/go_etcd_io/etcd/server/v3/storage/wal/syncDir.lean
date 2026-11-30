@@ -10,6 +10,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.PkgInit
 public import GeneratedProof.go_etcd_io.etcd.server.v3.storage.wal
 public import Proof.os.NsS
+public import Proof.errors.ErrKnown
 
 @[expose] public section
 
@@ -37,6 +38,18 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.syncDir.spec : Prop :=
     (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.syncDir)) (Val #p))
   {{ (err : GoInterface), RET #err; osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
       (⌜err ≠ interface.nil⌝ ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
+
+/-- `spec` with the error's tree known (`osErrKnown`, `Proof/errors/ErrKnown.lean`; bootstrap restart,
+2026-11-30: `ReadAll`'s error arm, `errIsTerm`). Proved over `OpenDir.specT`, `Fsync.specDirST` and
+`os.File.Close.wp_dirST`. -/
+abbrev go_etcd_io.etcd.server.v3.storage.wal.syncDir.specT : Prop :=
+  ∀ (p : GoString) (R : Roots) (j : Ino) (dq : DFrac) (qc : Qp) (n : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗
+      osInv (GF := GF) ∗ osSharedInv (GF := GF) R ∗ osPathS (GF := GF) R p dq j ∗
+      osCallPerm (GF := GF) (callKey R p) qc ∗ osLogLb (GF := GF) n }}
+    (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.syncDir)) (Val #p))
+  {{ (err : GoInterface), RET #err; osPathS R p dq j ∗ osCallPerm (callKey R p) qc ∗
+      ((⌜err ≠ interface.nil⌝ ∗ osErrKnown err) ∨ ⌜err = interface.nil⌝ ∗ osCommitLb n) }}
 
 end spec
 

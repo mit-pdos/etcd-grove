@@ -33,6 +33,16 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirS
   iapply HΦ
   iexact Hr
 
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofDirST
+    (wp_Sync : os.File.Sync.specDirST (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specDirST (GF := GF) (hG := hG) := by
+  intro f fd name dqf R j ph n
+  wp_start as Hpre
+  wp_auto
+  wp_apply wp_Sync f fd name dqf R j ph n $$ Hpre as %err Hr
+  iapply HΦ
+  iexact Hr
+
 variable [os.Assumptions] [go.BasicIntoValInj] in
 theorem go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.wp_proofOutS :
     go_etcd_io.etcd.client.pkg.v3.fileutil.Fsync.specOutS (GF := GF) (hG := hG) := by
