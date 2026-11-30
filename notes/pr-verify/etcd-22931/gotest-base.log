@@ -1,0 +1,4 @@
+=== RUN   TestTxnReadOwnRevision
+--- PASS: TestTxnReadOwnRevision (0.00s)
+PASS
+ok  	go.etcd.io/etcd/server/v3/etcdserver/txn	0.011s

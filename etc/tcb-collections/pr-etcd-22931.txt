@@ -1,0 +1,11 @@
+# etcd-io/etcd#22931 (mvcc: avoid reading a future revision in put): the write transaction's put,
+# `storeTxnWrite.put` and its caller `storeTxnWrite.Put` (notes/pr-verify/etcd-22931.md).
+#
+#   etc/tcb-report.py --collection etc/tcb-collections/pr-etcd-22931.txt [--check [--update]]
+#
+# The baseline below was written by hand from `#print axioms` of `mvcc.storeTxnWrite.wp_put` and
+# `mvcc.storeTxnWrite.wp_Put` in Proof/go_etcd_io/etcd/server/v3/storage/mvcc/Results.lean (VM build,
+# 2026-11-30), not by `--check --update` (no local build on this branch); the same on origin/lean.
+roots storeTxnWrite__put
+roots storeTxnWrite__Put
+axiom proto.Marshal.wp_proof

@@ -1,0 +1,10 @@
+=== RUN   TestStorePut
+--- PASS: TestStorePut (0.00s)
+PASS
+ok  	go.etcd.io/etcd/server/v3/storage/mvcc	0.008s
+    logger.go:146: 2026-11-30T19:21:36.515Z	DEBUG	bbolt	Committing transaction 3 successfully
+--- PASS: TestTxnReadOwnRevision (0.00s)
+PASS
+ok  	go.etcd.io/etcd/server/v3/etcdserver/txn	0.011s
+ok  	go.etcd.io/etcd/server/v3/storage/mvcc	9.711s
+ok  	go.etcd.io/etcd/server/v3/etcdserver/txn	0.055s
