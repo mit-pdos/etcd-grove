@@ -32,7 +32,7 @@ set_option goose.wp.extras true
 
 theorem New.wp_proof : New.spec (GF := GF) := by
   intro s tc
-  wp_start as ⟨#Hs, Hrole, Hfl⟩
+  wp_start as ⟨#Hs, Hrole, Hfl, Hcr⟩
   iapply wp_fupd
   wp_auto
   wp_apply (chan.wp_make1 (V := Unit)) as %ch %γa ⟨#Hch, %Hcap, Hown⟩
@@ -57,7 +57,7 @@ theorem New.wp_proof : New.spec (GF := GF) := by
     iframe
   imod ghostVar_alloc (GF := GF) true with ⟨%γd, Hg⟩
   ihave ⟨Hg1, Hg2⟩ := (ghostVar_split_half γd 1 true).1 $$ Hg
-  imod sync.init_Mutex (replyInv «$r0_ptr» tc γd) ⊤ «$v6_ptr» $$ «$v6» [flight Hg1] with #Hmu
+  imod sync.init_Mutex (replyInv «$r0_ptr» tc γd) ⊤ «$v6_ptr» $$ «$v6» [flight Hg1 Hcr] with #Hmu
   · inext
     iunfold replyInv
     iexists _
@@ -68,7 +68,7 @@ theorem New.wp_proof : New.spec (GF := GF) := by
     · ipureintro; rfl
     iunfold nullCell
     iexists true
-    iframe Hg1
+    iframe Hg1 Hcr
     ileft; ipureintro; rfl
   imodintro
   iapply HΦ

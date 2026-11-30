@@ -110,9 +110,8 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       try wp_auto
       wp_apply wp_evRecv go!"append" (nameV snd) g (aeReqV rq ents) $$ [$Hg] as %pe Hpe
       wp_apply wp_Emit sk tc.sc pe (evRecvV go!"append" (nameV snd) (aeReqV rq ents))
-          iprop(github_com.hashicorp.raft.reqAnn tc.rc.hk tc.i (.ae snd T prev pt ents lci) ∗
-            tc.rc.hk.net.chan tc.i (.ae snd T prev pt ents lci) γs ∗
-            aeReplyObl tc wa rq snd T prev pt ents lci ss) $$ [Hpe Hwreq Hidle] as ⟨-, Hann, Hchan, HK⟩
+          iprop(rxSet tc (.ae snd T prev pt ents lci) γs ∗
+            aeReplyObl tc wa rq snd T prev pt ents lci ss) $$ [Hpe Hwreq Hidle] as ⟨-, Hset, HK⟩
       · iframe Hsink Hpe
         iintro %r
         iunfold aeRxLaw at Hae
@@ -122,7 +121,9 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       · iexact Hmu
       iunfold replyInv at Hinv
       icases Hinv with ⟨%f0, Hfl0, Hc0⟩
-      imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd'⟩
+      imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd', Hcr⟩
+      iunfold rxSet at Hset
+      imod Hset $$ Hcr with ⟨Hann, Hchan⟩
       ihave Hcell : flightCell tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd']
       · iunfold flightCell
         iright
@@ -205,14 +206,16 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         · iexact Hstep
       try wp_auto
       iunfold rvRxLaw at Hrv
-      imod Hrv $$ %rq %c0 %T %li %lt %γs Hidle Hrq Hwreq with ⟨Hann, Hchan, HK⟩
+      imod Hrv $$ %rq %c0 %T %li %lt %γs Hidle Hrq Hwreq with ⟨Hset, HK⟩
       simp only [hc]
       wp_auto
       wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
       · iexact Hmu
       iunfold replyInv at Hinv
       icases Hinv with ⟨%f0, Hfl0, Hc0⟩
-      imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd'⟩
+      imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd', Hcr⟩
+      iunfold rxSet at Hset
+      imod Hset $$ Hcr with ⟨Hann, Hchan⟩
       ihave Hcell : flightCell tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd']
       · iunfold flightCell
         iright
@@ -294,14 +297,16 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         · iexact Hstep
       try wp_auto
       iunfold pvRxLaw at Hpv
-      imod Hpv $$ %rq %c0 %T %γs Hidle Hrq Hwreq with ⟨Hann, Hchan, HK⟩
+      imod Hpv $$ %rq %c0 %T %γs Hidle Hrq Hwreq with ⟨Hset, HK⟩
       simp only [hc]
       wp_auto
       wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
       · iexact Hmu
       iunfold replyInv at Hinv
       icases Hinv with ⟨%f0, Hfl0, Hc0⟩
-      imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd'⟩
+      imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd', Hcr⟩
+      iunfold rxSet at Hset
+      imod Hset $$ Hcr with ⟨Hann, Hchan⟩
       ihave Hcell : flightCell tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd']
       · iunfold flightCell
         iright
@@ -398,9 +403,9 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       ihave #Hz := reqRO_zero (GF := GF)
       wp_apply wp_evRecv go!"timeoutnow" (nameV c0) (Perennial.zero_val G.Req) ({} : Req) $$ [$Hz] as %pe Hpe
       wp_apply wp_Emit sk tc.sc pe (evRecvV go!"timeoutnow" (nameV c0) {})
-          iprop(github_com.hashicorp.raft.reqAnn tc.rc.hk tc.i (.tn c0) ∗ tc.rc.hk.net.chan tc.i (.tn c0) γs ∗
+          iprop(rxSet tc (.tn c0) γs ∗
             tnReplyObl tc wa c0)
-          $$ [Hpe Hwreq Hidle] as ⟨-, Hann, Hchan, HK⟩
+          $$ [Hpe Hwreq Hidle] as ⟨-, Hset, HK⟩
       · iframe Hsink Hpe
         iintro %r
         iunfold tnRxLaw at Htn
@@ -410,7 +415,9 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       · iexact Hmu
       iunfold replyInv at Hinv
       icases Hinv with ⟨%f0, Hfl0, Hc0⟩
-      imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd'⟩
+      imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd', Hcr⟩
+      iunfold rxSet at Hset
+      imod Hset $$ Hcr with ⟨Hann, Hchan⟩
       ihave Hcell : flightCell tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd']
       · iunfold flightCell
         iright

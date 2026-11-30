@@ -80,7 +80,7 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
       [iprop(spscConsumer (V := github_com.hashicorp.raft.RPCResponse) γi [] ∗ P')]
       iprop((∀ b : Bool, (⌜dl = false⌝ ∨ dlTok t tc b) ∗ P' -∗ Φ #b) ∗ «$res0_ptr» ↦ (Perennial.zero_val Bool) ∗ t_ptr ↦ t ∗
         sync.ownMutex fm ∗ t.[Tracer, go!"flight"] ↦ f ∗ f_ptr ↦ f ∗
-        (∀ resp, Pin resp ={⊤}=∗ replyStep tc rpc resp iprop(Pout resp ∗ tc.flightR null)) ∗
+        (∀ resp, Pin resp ={⊤}=∗ replyStep tc rpc resp iprop(Pout resp ∗ tc.flightR null ∗ tc.cellR)) ∗
         github_com.hashicorp.raft.respCh γo outC Pout ∗ ghostVar γd (1 : Qp).half false ∗
         (⌜dl = false⌝ ∨ ghostVar γd (1 : Qp).half false))) $$ [Hlc1 Hrcv Hx] [HΦ «$res0» t Hown Hf f Hw Hout Hg Hd]
     · isplitl

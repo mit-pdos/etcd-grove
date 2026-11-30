@@ -1564,6 +1564,10 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   set needs a deployment step before step 2 (§8 "Helper rxc", plan `/shared/tmp/i68h2/rxc/PROGRESS.md`).
 - (helper lcd, 2026-11-30) ~~`lead`~~: proved (`ant_leadObs`, `ant_leadSync`), out of `antOpenLaws` (§8 "Helper lcd");
   the registration window closed by `ran` (no H4 item). Left: `tnSend` (routes in §8 "Helper lcd").
+- (helper rxd, 2026-11-30) `rx`: rxc's gap is fixed (the null cell's token `cellR`, the delivery laws' set step
+  `rxSet`); a second gap found: `done` names no channel, so raft may carry a stale `done` (kept after an error answer)
+  on a later channel of a request with the same contents; proposed: `done` (and `ChanAnn.resp`) take the channel's spsc names
+  (**lead's decision**; §8 "Helper rxd", plan `/shared/tmp/i68h2/rxd/PROGRESS.md`). Steps 2, 4, 5, 7 left.
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2794,3 +2798,45 @@ shared changes `/shared/tmp/i68h2/lcd/SHARED.md`. No axiom, premise of a top-lev
   observer's or a frozen sync's leader report is acknowledged), through `setState`'s post, the main goroutine's
   leader facts, `runLeader`/`leaderLoop`, `replShared`/`leadershipTransfer`, to `isTransport`'s `TimeoutNow` premise;
   or la's route (the noop append's window given back, which needs a log-store `Wb` family as the stable store's).
+
+### Helper rxd (2026-11-30): `rx` continued: the null cell's token (rxc's gap fixed); a second gap, a stale `done`
+
+Branch `hraft-antithesis-h2b-rxd/2026-11-30` (from the lead's `3387d51571`; shared changes `/shared/tmp/i68h2/rxd/SHARED.md`,
+plan `/shared/tmp/i68h2/rxd/PROGRESS.md`). No axiom, premise of a top-level statement, `sorry` or `TopLevel*` text
+change; kits untouched; `hraft_antithesis_robust_nocrash_of(')` print `propext, Classical.choice, Quot.sound,
+net.http.wp_initialize'`. ~0.08k lines net.
+
+**Built** (rxc's fix (a), tracer specs and the deployment's plumbing, proof-internal):
+- `TracerCtx.cellR` (and `SrvT`/`LawCh.cellR`, per server; the concrete `antCh.cellR` is `True` until step 2): **the null
+  cell's token**. The idle cell (`nullCell`) always holds it; the deliverer takes it at its set (`flightCell_set` returns
+  it) and gives it to the delivery law's **set step** `rxSet tc m γc := cellR ={⊤}=∗ reqAnn … ∗ chan …`, which the four
+  delivery laws now return instead of `reqAnn ∗ chan` (raft's flight token exists only once the cell holds the request);
+  the obligations' both cases end in `flightR null ∗ cellR` (the flight cell's step too), so `flushReply` refills the idle
+  cell. `flushArg`'s idle conjunct lends `cellR`, so a writer at the idle cell can refute a request with raft. `New` takes
+  `cellR`; the start's piece carries it beside `flightR null`.
+- (A set step returned by the delivery law, rather than a separate `setLaw` member: the same step, and the law's
+  prover can carry what it recorded at the delivery to the set.)
+
+**Found: a stale `done` (blocks step 7 as designed; checked against raft's interface).** A reply's report needs the
+answer it receives on the request's channel `γc` to be the one raft made, through `respLaw`, for this request: the
+freeze (the view's `dur` pinned from `respLaw` to the report) is about that `respLaw`. But `done j m ok rt` names no
+channel, and nothing in raft's interface ties the `done` an answer carries to the channel it is sent on. Raft may answer
+a request with an error after its `respLaw` (`rpcRespP`'s `errOk` branch; the real `appendEntries` does, at
+`processConfigurationLogEntry`'s error, after `StoreLogs`), keeping the `done` (Iris is affine), and carry it later in a
+success answer to a later request with the same contents `m` (repeated heartbeats have them) on a later channel. The
+client then gets a `done` whose freshness is over an older image, with writes since, and cannot fit the report. The
+deployment's flight invariant cannot refute it: the stale `done` is raft's, and its channel names are unknown to the
+consumer (the spsc's predicate is raft's `rpcRespP … (raftAnn …)`, the same for every channel). Proposed fix (raft-side
+hook signature, proof-internal like R5/C2'/C3''): **`done` names the channel**, `NetHooks.done : SID → NetMsg →
+SpscNames → Bool → Nat → IProp`, made by `respLaw` at its `γc`, and raft's channel predicate asks for it at the channel's
+names: `ChanAnn.resp` takes the spsc names (`rpcP` has them, `respCh γc …`; the wire's `wa`, and every other channel,
+ignore them). Mechanical but wide: `iface/Net.lean` (`ChanAnn`, `aeRespQ`…`isRespQ`, `rpcP`, `raftAnn`, `respAnn`),
+`core` (`respLaw`, `respFire*`), raft's handlers' `Respond`s, the kit transports' specs (`hraftnet/rpctransport`), the
+tracer's (`tracedTransport__*`, `TxDefs`, `RxDefs`, `TracerTx`, `TracerAe`): ~25 files, ~0.2-0.4k lines. Alternative,
+narrower but raft-semantic: `respLaw`'s wand takes `done` back when the value sent is an error (raft does not keep it).
+Either is the lead's call; with it, the flight invariant keys its phase on `γc` (`chan i m γc` the epoch's exclusive
+token, minted by `rxSet`; `flight` `True`; `done` the record of `γc`'s answer with its pinned `dur`).
+
+**Left**: the stale-`done` fix (above), then 2 (the flight invariant: phase per channel `γc`, `flightR null`/`cellR` its
+idle tokens, `respLaw` parking `pw ½ none`; the `dur` pin in `antRV`/`antV_writeV`), 4-5 (the deposit through
+`beforeWrite`: `flushArg tc (deposit)`), 7 (the reports), then `aeFol`/`appFol`. Estimate unchanged, ~1.8-2k.
