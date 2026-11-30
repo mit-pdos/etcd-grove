@@ -225,6 +225,61 @@ theorem clientErr_notTooLarge (err : GoInterface)
     exact Or.inr ⟨ii, rfl, clientErrPlain_holds ii hc, ⟨hl.2.1, hl.2.2, hl.1⟩, hm.1, hm.2⟩
   · ipureintro; rfl
 
+/-- **A client's error has the `.plain` view** (K10-35, the body of `clientErr_notTooLarge`): a non-nil leaf of
+one of `clientErrTys`, none an `APIStatus`. -/
+theorem clientErr_plain (err : GoInterface)
+    (hn : err ≠ GoInterface.nil) (hc : clientErr err) : ⊢ apierrors.apiErrAt (GF := GF) err .plain := by
+  cases err with
+  | nil => exact absurd rfl hn
+  | ok ii =>
+  have hl := (hc.2 ii rfl).1
+  unfold apierrors.apiErrAt
+  ileft; ipureintro
+  have hm := clientErrTy_modelled (GF := GF) ii ((hc.2 ii rfl).2.2)
+  exact Or.inr ⟨ii, rfl, clientErrPlain_holds ii hc, ⟨hl.2.1, hl.2.2, hl.1⟩, hm.1, hm.2⟩
+
+/-- **The kubernetes client's error has the `.plain` view** (K10-35). -/
+theorem kClientErr_plain (err : GoInterface) :
+    kClientErr (GF := GF) err ⊢ apierrors.apiErrAt err .plain := by
+  iunfold kClientErr
+  iintro ⟨%h, -, -⟩
+  iapply clientErr_plain err h.1 h.2
+
+/-- **The driver's error of unknown outcome has the `.plain` view** (K10-35, K10-34's sub-task 1): the client's
+(`clientErr_plain`); the driver's transformer never fails and its codec has no error. -/
+theorem unkErr_plain (c : StoreCfg GF DObj) (hc : c.S = driverSpec) (err : GoInterface) :
+    unkErr c err ⊢ apierrors.apiErrAt err .plain := by
+  iintro #Hu
+  iunfold unkErr at Hu
+  icases Hu with ⟨%Hne, (⟨%Hc, -, -⟩ | %Hie)⟩
+  · iapply clientErr_plain err Hne Hc
+  · exfalso
+    rcases Hie with ⟨ie, -, ht⟩ | he
+    · rw [hc] at ht; exact ht.elim
+    · rw [hc] at he; exact he.elim
+
+/-- **`IsResourceExpired`'s answer on a view** (`IsResourceExpired.spec`'s post): whether a `.status` view's reason
+is `Expired`; `false` on `.plain`. -/
+def expiredV : apierrors.ApiErrView → Bool
+  | .status st _ => decide (st.Reason' = go!"Expired")
+  | .plain => false
+
+/-- **`compacted`'s answer on an error is `b`** (K10-35, the error half of `rawCompOk`; persistent): `nil` and
+`false`, or an error with a view `w` (so one `apierrors`' checks may read, and not a typed-nil pointer) on which
+`IsResourceExpired` answers `b`. -/
+def errCompOk (err : GoInterface) (b : Bool) : IProp GF :=
+  iprop(⌜err = GoInterface.nil ∧ b = false⌝ ∨ ∃ w, apierrors.apiErrAt err w ∗ ⌜b = expiredV w⌝)
+
+instance errCompOk_persistent (err : GoInterface) (b : Bool) : Persistent (errCompOk (GF := GF) err b) := by
+  unfold errCompOk; infer_instance
+
+/-- A `.plain` error's answer is `false`. -/
+theorem errCompOk_plain (err : GoInterface) :
+    apierrors.apiErrAt (GF := GF) err .plain ⊢ errCompOk err false := by
+  iintro #H
+  iunfold errCompOk
+  iright; iexists .plain; iframe H; ipureintro; rfl
+
 /-- **An error of the store whose outcome is unknown is `EOther`** (see the file header): the
 client's (`clientErrPlain_holds`), not an `InternalError` (the driver's transformer never
 fails: `trErr` is `False`) nor the codec's (none). -/
