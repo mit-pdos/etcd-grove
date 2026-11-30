@@ -163,6 +163,11 @@ class WalGS (GF : BundledGFunctors) where
   /-- **The past states with their incarnations** (`walPastI`/`walPastIAuth`, P6b v2): persistent
   elements of a ghost map keyed by `(s, I)`, all below the present under `walLeI`. Not yet used. -/
   γpi : GName
+  /-- **The torn incarnations** (W1 Type bytes, `notes/axiom-review/w1-typebytes-design.md` §2.2, §9.3;
+  `walTornI`/`walTornAuth`): a ghost map keyed by `(dir, i)`, persistent elements, the authority in
+  `Inv.lean`'s `walTailsRes`: incarnation `i` of `dir` met a torn `Type` byte. Allocated empty per
+  generation; nothing adds to it until stage 3 (`ValidSnapshotEntries`). -/
+  γtz : GName
   /-- The generation's roots (the shared invariant's, `osSharedInv R`; `walAreaOk` says they are its `R`):
   the call permission a WAL handle holds is of its directory's key, `osCallPerm (callKey W.roots dir) q`
   (the key of the area's root, which holds the WAL directories), so that a sealed handle predicate,
@@ -457,7 +462,7 @@ instance walIncAny_timeless : Timeless (walIncAny (W := W)) := by
   unfold walIncAny; infer_instance
 
 /-- **An eighth of the incarnations** (`WalGS.γI`; P6b fix B, ledger 2026-11-25 "filePipeline ..."): the
-keys' authority's (`walDirKeysAuth`) and the pipeline reserve's (`walOutAuth` while no pipeline names are
+keys' authority's and the torn incarnations' (`walDirKeysAuth`, `walTornAuth`: a sixteenth each, `walIncS`, W1 Type bytes) and the pipeline reserve's (`walOutAuth` while no pipeline names are
 out, else the pipeline's, `pipeRes`). With `walGhostI`'s quarter, the views' and the lock's, the whole. -/
 def walIncE (I : GMap GoString Nat) : IProp GF :=
   letI := walAllG (W := W)
@@ -465,6 +470,22 @@ def walIncE (I : GMap GoString Nat) : IProp GF :=
 
 instance walIncE_timeless (I : GMap GoString Nat) : Timeless (walIncE (W := W) I) := by
   unfold walIncE; infer_instance
+
+/-- **A sixteenth of the incarnations** (`WalGS.γI`; W1 Type bytes, design §9.3): half of `walIncE`, the
+share of the torn incarnations' authority (`walTornAuth`). -/
+def walIncS (I : GMap GoString Nat) : IProp GF :=
+  letI := walAllG (W := W)
+  ghostVar W.γI (1 : Qp).half.half.half.half I
+
+instance walIncS_timeless (I : GMap GoString Nat) : Timeless (walIncS (W := W) I) := by
+  unfold walIncS; infer_instance
+
+/-- An eighth of the incarnations as two sixteenths, both ways. -/
+theorem walIncE_split (I : GMap GoString Nat) :
+    walIncE (W := W) I ⊣⊢ walIncS (W := W) I ∗ walIncS (W := W) I := by
+  unfold walIncE walIncS
+  letI := walAllG (W := W)
+  exact ghostVar_split_half (GF := GF) W.γI (1 : Qp).half.half.half I
 
 /-- The pipeline reserve, at some value. -/
 def walIncEAny : IProp GF := iprop(∃ I : GMap GoString Nat, walIncE (W := W) I)
@@ -885,13 +906,37 @@ up to the current one (internal, P6b state C: a bump of `dir`'s incarnation leav
 def walDirKeysAuth (K : GMap GoString (Fs.Ino × List GoString)) : IProp GF :=
   letI := walAllG (W := W)
   iprop(∃ (Kall : GMap (GoString × Nat) (Fs.Ino × List GoString)) (I : GMap GoString Nat),
-    ghostMapAuth W.γdk 1 Kall ∗ ([∗map] k ↦ x ∈ Kall, k ↪[W.γdk]□ x) ∗ walIncE (W := W) I ∗
+    ghostMapAuth W.γdk 1 Kall ∗ ([∗map] k ↦ x ∈ Kall, k ↪[W.γdk]□ x) ∗ walIncS (W := W) I ∗
     ⌜∀ dir x, K !! dir = some x ↔ Kall !! (dir, incOf I dir) = some x⌝ ∗
     ⌜∀ dir i x, Kall !! (dir, i) = some x → i ≤ incOf I dir⌝)
 
 instance walDirKeysAuth_timeless (K : GMap GoString (Fs.Ino × List GoString)) :
     Timeless (walDirKeysAuth (W := W) K) := by
   unfold walDirKeysAuth; infer_instance
+
+/-- **Incarnation `i` of `dir` met a torn type** (W1 Type bytes, design §2.2; persistent): the reader of
+its files meets a `Type`-0 record; fixed for the incarnation. -/
+def walTornI (dir : GoString) (i : Nat) : IProp GF :=
+  letI := walAllG (W := W)
+  iprop((dir, i) ↪[W.γtz]□ ())
+
+instance walTornI_persistent (dir : GoString) (i : Nat) : Persistent (walTornI (W := W) dir i) := by
+  unfold walTornI; infer_instance
+
+/-- **The torn incarnations' authority, `Tc` the directories whose current incarnation is torn** (W1 Type
+bytes, design §2.2, §9.3; `Inv.lean`'s `walTailsRes`): the ghost map, a copy of every element, a sixteenth
+of the incarnations (`walIncS`), so that `Tc` is the current incarnations' projection; elements only at
+incarnations up to the current one (a bump of `dir`'s incarnation takes `dir` out of `Tc`,
+`walTornAuth_bump`). -/
+def walTornAuth (Tc : GSet GoString) : IProp GF :=
+  letI := walAllG (W := W)
+  iprop(∃ (Tm : GMap (GoString × Nat) Unit) (I : GMap GoString Nat),
+    ghostMapAuth W.γtz 1 Tm ∗ ([∗map] k ↦ u ∈ Tm, k ↪[W.γtz]□ u) ∗ walIncS (W := W) I ∗
+    ⌜∀ dir, dir ∈ Tc ↔ Tm !! (dir, incOf I dir) = some ()⌝ ∗
+    ⌜∀ dir i, Tm !! (dir, i) = some () → i ≤ incOf I dir⌝)
+
+instance walTornAuth_timeless (Tc : GSet GoString) : Timeless (walTornAuth (W := W) Tc) := by
+  unfold walTornAuth; infer_instance
 
 /-- **The WAL in `dir` of incarnation `i` has its directory `j`, claimed on all names but `X`**
 (persistent; keyed by `(dir, i)`, P6b fix B: a key of a discarded incarnation says nothing of a re-created
@@ -1567,7 +1612,7 @@ theorem walDirKey_lookupG (K : GMap GoString (Fs.Ino × List GoString)) (dir : G
     (j : Fs.Ino) (X : List GoString) (q : Qp) (I : GMap GoString Nat) :
     ⊢@{IProp GF} walDirKeysAuth (W := W) K -∗ walDirKey (W := W) dir i j X -∗
       (letI := walAllG (W := W); ghostVar W.γI q I) -∗ ⌜incOf I dir = i → K !! dir = some (j, X)⌝ := by
-  unfold walDirKeysAuth walDirKey walIncE
+  unfold walDirKeysAuth walDirKey walIncS
   letI := walAllG (W := W)
   iintro ⟨%Kall, %I', Ha, -, HI', %hK, -⟩ ⟨Hk, -⟩ HI
   icases ghostVar_agree $$ HI' HI with %e
@@ -1628,7 +1673,7 @@ theorem walDirKey_insertG (K : GMap GoString (Fs.Ino × List GoString)) (dir : G
     ⊢@{IProp GF} walDirKeysAuth (W := W) K -∗ (letI := walAllG (W := W); ghostVar W.γI q I) ==∗
       walDirKeysAuth (W := W) (<[dir := (j, X)]> K) ∗ walDirKey (W := W) dir (incOf I dir) j X ∗
       (letI := walAllG (W := W); ghostVar W.γI q I) := by
-  unfold walDirKeysAuth walDirKey walIncE
+  unfold walDirKeysAuth walDirKey walIncS
   letI := walAllG (W := W)
   iintro ⟨%Kall, %I', Ha, Hm, HI', %hKa, %hKi⟩ HI
   icases ghostVar_agree $$ HI' HI with %e
@@ -1679,7 +1724,7 @@ theorem walDirKeysAuth_getG (K : GMap GoString (Fs.Ino × List GoString)) (dir :
     ⊢@{IProp GF} walDirKeysAuth (W := W) K -∗ (letI := walAllG (W := W); ghostVar W.γI q I) -∗
       walDirKeysAuth (W := W) K ∗ walDirKey (W := W) dir (incOf I dir) j X ∗
       (letI := walAllG (W := W); ghostVar W.γI q I) := by
-  unfold walDirKeysAuth walDirKey walIncE
+  unfold walDirKeysAuth walDirKey walIncS
   letI := walAllG (W := W)
   iintro ⟨%Kall, %I', Ha, #Hm, HI', %hKa, %hKi⟩ HI
   icases ghostVar_agree $$ HI' HI with %e
@@ -1702,15 +1747,40 @@ theorem walDirKeysAuth_get (K : GMap GoString (Fs.Ino × List GoString)) (dir : 
   iintro Ha HI
   iapply walDirKeysAuth_getG $$ Ha HI <;> assumption
 
+/-- **The torn incarnations' authority across a bump of the incarnations** (as `walDirKeysAuth_bump`): its
+sixteenth `walIncS I` out; given back at `I'` (every incarnation at least as high), `Tc'` keeps the
+directories of `Tc` whose incarnation is unchanged. -/
+theorem walTornAuth_bump (Tc : GSet GoString) :
+    walTornAuth (W := W) Tc ⊢ ∃ I : GMap GoString Nat, walIncS (W := W) I ∗
+      ∀ (I' : GMap GoString Nat) (Tc' : GSet GoString),
+        ⌜(∀ d, incOf I d ≤ incOf I' d) ∧ ∀ d, d ∈ Tc' ↔ (incOf I' d = incOf I d ∧ d ∈ Tc)⌝ -∗
+        walIncS (W := W) I' -∗ walTornAuth (W := W) Tc' := by
+  unfold walTornAuth
+  letI := walAllG (W := W)
+  iintro ⟨%Tm, %I, Ha, #Hm, HI, %hTa, %hTi⟩
+  iexists I
+  iframe HI
+  iintro %I' %Tc' %hh HI'
+  iexists Tm, I'
+  iframe Ha Hm HI'
+  ipureintro
+  refine ⟨fun d => ?_, fun d i hx => Nat.le_trans (hTi d i hx) (hh.1 d)⟩
+  rw [hh.2 d]
+  constructor
+  · rintro ⟨e, hk⟩; rw [e]; exact (hTa d).1 hk
+  · intro hk
+    have e : incOf I' d = incOf I d := Nat.le_antisymm (hTi _ _ hk) (hh.1 d)
+    exact ⟨e, (hTa d).2 (by rw [← e]; exact hk)⟩
+
 /-- **The keys' authority across a bump of the incarnations** (P6b state C, `Discard`'s commits): its eighth
-`walIncE I` out; given back at `I'` (every incarnation at least as high), the authority holds the keys of the
+`walIncS I` out (W1 Type bytes: a sixteenth, `walTornAuth` holding the other); given back at `I'` (every incarnation at least as high), the authority holds the keys of the
 directories whose incarnation is unchanged (no key is recorded above the current incarnation). -/
 theorem walDirKeysAuth_bump (K : GMap GoString (Fs.Ino × List GoString)) :
-    walDirKeysAuth (W := W) K ⊢ ∃ I : GMap GoString Nat, walIncE (W := W) I ∗
+    walDirKeysAuth (W := W) K ⊢ ∃ I : GMap GoString Nat, walIncS (W := W) I ∗
       ∀ (I' : GMap GoString Nat) (K' : GMap GoString (Fs.Ino × List GoString)),
         ⌜(∀ d, incOf I d ≤ incOf I' d) ∧
           ∀ d x, K' !! d = some x ↔ (incOf I' d = incOf I d ∧ K !! d = some x)⌝ -∗
-        walIncE (W := W) I' -∗ walDirKeysAuth (W := W) K' := by
+        walIncS (W := W) I' -∗ walDirKeysAuth (W := W) K' := by
   unfold walDirKeysAuth
   letI := walAllG (W := W)
   iintro ⟨%Kall, %I, Ha, #Hm, HI, %hKa, %hKi⟩
@@ -2703,7 +2773,7 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
       walCreatingAuth (W := W) ∅ ∗ walTailsAuth (W := W) ∅ ∗ walParkAuth (W := W) true ∗
       walDirKeysAuth (W := W) ∅ ∗ walCutAuth (W := W) none ∗ walOutAuth (W := W) WalOut.empty ∗
       walNamesAuth (W := W) none ∗ walSplitAuth (W := W) [] ∗ walSplitFrag (W := W) [] ∗
-      walLentAuth (W := W) ∅ := by
+      walLentAuth (W := W) ∅ ∗ walTornAuth (W := W) ∅ := by
   iintro #Hstp
   imod absDisk_local_init hPre s hk with ⟨%hA, Hctx, Hst⟩
   letI := hA.absDiskAllG
@@ -2724,6 +2794,7 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
   imod (ghost_map_alloc_empty (GF := GF) (K := GoString) (V := GName × Nat × Bool)) with ⟨%γl, Hl⟩
   imod (ghostVar_alloc (GF := GF) (∅ : GMap GoString Nat)) with ⟨%γlk, Hlk⟩
   imod (ghostVar_alloc (GF := GF) (∅ : GMap GoString Nat)) with ⟨%γI, HI⟩
+  imod (ghost_map_alloc_empty (GF := GF) (K := GoString × Nat) (V := Unit)) with ⟨%γtz, Htz⟩
   icases (ghostVar_split_half (GF := GF) γI 1 (∅ : GMap GoString Nat)).1 $$ HI with ⟨HI1, HI2⟩
   icases (ghostVar_split_half (GF := GF) γI (1 : Qp).half (∅ : GMap GoString Nat)).1 $$ HI2 with ⟨HI2, HI3⟩
   icases (ghostVar_split_half (GF := GF) γI (1 : Qp).half.half (∅ : GMap GoString Nat)).1 $$ HI2 with ⟨HIk, HIr⟩
@@ -2735,7 +2806,7 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
   icases (BigSepM.bigSepM_insert (PROP := IProp GF) (m := (∅ : GMap (AbsDiskState × GMap GoString Nat) Unit))
     (Φ := fun p v => iprop(p ↪[γpi] v)) rfl).1 $$ HFe with ⟨Hse, -⟩
   imod ghostMapElem_persist $$ Hse with #Hse
-  iexists ⟨hA, γh, γhd, γhp, γc, γcr, γt, γpk, γdk, γcp, γpo, γnm, γnw, γl, γlk, γI, γpi, R⟩
+  iexists ⟨hA, γh, γhd, γhp, γc, γcr, γt, γpk, γdk, γcp, γpo, γnm, γnw, γl, γlk, γI, γpi, γtz, R⟩
   icases (ghostVar_split_half (GF := GF) γlk 1 (∅ : GMap GoString Nat)).1 $$ Hlk with ⟨Hlk1, Hlk2⟩
   icases (ghostVar_split_half (GF := GF) γnm 1 (⟨none, none, []⟩ : NmSt)).1 $$ Hnm with ⟨Hnm1, Hnm2⟩
   icases (ghostVar_split_half (GF := GF) γnw 1 ([] : List GoString)).1 $$ Hnw with ⟨Hnw1, Hnw2⟩
@@ -2791,16 +2862,27 @@ theorem walGhost_init (hPre : AbsDiskGpreS GF) (R : List (GoString × Fs.Ino)) (
   · iexists ∅; iexact HI3
   isplitr
   · ileft; ipureintro; rfl
+  icases (ghostVar_split_half (GF := GF) γI (1 : Qp).half.half.half (∅ : GMap GoString Nat)).1 $$ HIk
+    with ⟨HIk, HItz⟩
   isplitl [Hdk HIk]
   · iexists ∅, ∅
-    unfold walIncE
+    unfold walIncS
     iframe Hdk HIk
     isplitl
     · iapply BigSepM.bigSepM_empty.2; iempintro
     · ipureintro; exact ⟨fun d x => by simp [GMap.lookup_empty], fun d i x h => by simp [GMap.lookup_empty] at h⟩
   · simp only [WalOut.empty, ↓reduceIte]
-    unfold walIncEAny walIncE
-    iexists ∅; iexact HIr
+    isplitl [HIr]
+    · unfold walIncEAny walIncE
+      iexists ∅; iexact HIr
+    · unfold walTornAuth walIncS
+      iexists ∅, ∅
+      iframe Htz HItz
+      isplitl
+      · iapply BigSepM.bigSepM_empty.2; iempintro
+      · ipureintro
+        exact ⟨fun d => by simp [GMap.not_elem_of_empty, GMap.lookup_empty],
+          fun d i h => by simp [GMap.lookup_empty] at h⟩
 
 end init
 

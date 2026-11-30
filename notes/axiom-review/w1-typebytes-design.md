@@ -459,3 +459,35 @@ with stage 2 (where `PendStop` becomes `PendStopT`). Full build, TCB collections
 - The design gap: closed on paper (§9): `TornReg` (the tail registry's phase) in place of a layout field; `Tc` moves
   to `walTailsRes`; one internal premise (`ZeroToEnd.specWalTail`, stage 2). No trusted text or statement change.
 - Not started: stage 1 (§9.5). Decide first: §9.3's placement (supersedes Q2) and the `γI` sixteenth split.
+
+## 11. W1T-5 (2026-11-30): stage 1, the ghost and its place in the invariant
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`. Stage 1 (§9.5, as decided by etcd-grove-03: §9.3's placement
+and the `γI` split) is written; see the commit after `9a6599075b` (or, if none, the WIP patch
+`/shared/tmp/w1type/stage1-wip.patch`).
+
+- `Ghost.lean`: `WalGS.γtz` (allocated empty per generation in `walGhost_init`, which now also gives
+  `walTornAuth ∅`); `walIncS` (a sixteenth of `γI`, `walIncE_split`); `walTornI`, `walTornAuth Tc` (§2.2, with
+  its `walIncS`); `walTornAuth_bump`. `walDirKeysAuth` holds a `walIncS` now (was `walIncE`), its bump lemma
+  gives a `walIncS` out.
+- `Inv.lean`: `TornReg`, `tornReg_empty`, `TornOk` (defined, not yet in the invariant); `walTornRes T M :=
+  ∃ Tc, walTornAuth Tc ∗ ⌜Tc = ∅ ∧ TornReg T M Tc⌝`, a conjunct of `walLentRes` (between `IdleZ0` and the
+  map); `walTornRes_change` (stage 1: any step keeps it), `walTornRes_bump`, `walLentRes_bump`,
+  `walTailsRes_bump`, `walKeysTails_bump` (the keys' and the tails' sixteenths as `walDirKeysAuth_bump`'s old
+  eighth: `Discard`'s two commits, `DiscardR`/`DiscardS`, call it in place of `walDirKeysAuth_bump`).
+  `walLentRes_init` takes `walTornAuth ∅` too; `walStart` (`Crash.lean`) holds `walLentAuth ∅ ∗ walTornAuth ∅`.
+- **Forms decided (differ from §9.3's text):** (1) `Tc` lives inside `walLentRes` (with `M`, which `TornReg`
+  needs), so `walLentRes T Ls` keeps its signature and none of its 162 mentions changed; (2) stage 1 carries
+  the scaffold `⌜Tc = ∅⌝` and no `TornOk` conjunct: with nothing adding to `Tc`, `TornOk` is vacuous, and every
+  site re-establishes `walTornRes` by `walTornRes_change`. Stage 3 replaces `Tc = ∅` by `TornOk C Mr s Ls Tc`
+  (then `walLentRes` or `walTailsRes` gains `C Mr s`, and the genuine `tornReg_*`/`tornOk_*` preservation
+  lemmas of §9.2 replace `walTornRes_change`: key and kind-`false` holders get `dir ∉ Tc` from `TornReg`;
+  `ZteWalTail`'s pending-to-lent step from stage 2's `specWalTail` premise; `Repair` from
+  `walDecodeFrom_take_stop`). §9.5's `TailZeros → ¬ TailTorn` is not written (no user until stage 2/3).
+- Files changed: `Ghost`, `Inv`, `Crash`, `DiscardR`, `DiscardS`, `DiscardSInv`, `UnregLent`,
+  `TailSyncPendE`, `ZteWalTail` (each `walLentRes` unfold: one pattern slot `Htr`, one `walTornRes_change`).
+- No exported spec text, top-level statement, axiom or trusted text changed; no `sorry`.
+- Verified: full build `20261130-124804-1206915` (all roots, green); `etc/tcb-report.py --check` (355 axioms, 0
+  sorries, 86 opaques) and `--collection` `wal-fsext`/`wal-safe`/`wal-tester` `--check`: unchanged.
+- Next (stage 2, §5/§9.2): `PendStop` → `PendStopT` with `specWalTail`'s new pure premise (no type-0 record from
+  `o0`), discharged by `WAL__ReadAll`; then stage 3 (`ValidSnapshotEntries` inserts; `Tc = ∅` → `TornOk`).

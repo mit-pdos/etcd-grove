@@ -279,7 +279,7 @@ theorem walInv_discardS (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
       unfold walUnlockedTokX walIncAny
       icases Hu with ⟨Ht1, Ht2, Ht3, Hof, Htf, %I2, HI2⟩
       icases walParked_incE Ls _ F $$ Hpk Hof with ⟨%I4, HI4, Hof, Hpk⟩
-      icases walDirKeysAuth_bump K $$ Hdk with ⟨%I3, HI3, Hdk⟩
+      icases walKeysTails_bump C Mr _ _ _ K $$ Hdk Htl with ⟨%I3, HI3, Hdk⟩
       have hle : walLeI (s, I) (discS s dir, <[dir := incOf I dir + 1]> I) := walLeI_discard s I dir
       imod walGhostI_bump0 s (discS s dir) I (<[dir := incOf I dir + 1]> I) I1 I2 I3 I4 M ∅ hle
         (fun hk k d hd => by
@@ -296,6 +296,7 @@ theorem walInv_discardS (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
       obtain ⟨d1, e1, -⟩ := (walOptLe_some_iff _ _).1 HMd
       obtain ⟨ds, hsd, -⟩ := (walOptLe_some_iff _ _).1 (e1 ▸ HMs dir)
       ihave Hdk := Hdk $$ %(<[dir := incOf I dir + 1]> I) %(GMap.delete dir K) %(keys_bump I K dir) HI3
+      icases Hdk with ⟨Hdk, Htl⟩
       ihave Hpk := Hpk $$ %(<[dir := incOf I dir + 1]> I) HI4
       -- `AU₂` committed
       icases Hcla with ⟨-, Hco2⟩

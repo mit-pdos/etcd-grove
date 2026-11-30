@@ -49,7 +49,7 @@ theorem walLentRes_relend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
     ⊢ walLentTokB (W := W) dir γ k p -∗ walLentRes (W := W) T Ls ==∗
       walLentTokB (W := W) dir γ lay'.old.length p ∗ walLentRes (W := W) T (<[dir := lay']> Ls) := by
   unfold walLentRes
-  iintro Hl ⟨%M, Ha, %HZ, %HI, Hm⟩
+  iintro Hl ⟨%M, Ha, %HZ, %HI, Htr, Hm⟩
   icases walLentTok_lookup M dir γ k p $$ Ha Hl with %hM
   ihave ⟨⟨%hx, Hk⟩, Hm⟩ := (BigSepM.bigSepM_delete (Φ := fun (dir : GoString) (x : GName × Nat × Bool) =>
     iprop(⌜LentOk T Ls dir x⌝ ∗ walTailKey (W := W) dir x.1)) hM).1 $$ Hm
@@ -74,6 +74,8 @@ theorem walLentRes_relend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
       exact zerosOr_congr e1 (HZ d la hT hla (fun x hx => hnp x (by rw [e1]; exact hx)))
   isplitr
   · ipureintro; exact HI.insert (hz.elim TailZ0.of_zeros TailZ0.of_pend)
+  isplitl [Htr]
+  · iapply walTornRes_change $$ Htr
   iapply (BigSepM.bigSepM_insert (Φ := fun (d : GoString) (x : GName × Nat × Bool) =>
     iprop(⌜LentOk T (<[dir := lay']> Ls) d x⌝ ∗ walTailKey (W := W) d x.1)) hM0).2
   isplitl [Hk]

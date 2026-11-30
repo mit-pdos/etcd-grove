@@ -409,7 +409,7 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       -- the five shares of the incarnations
       icases walUnlockedTokX_open $$ Hu with ⟨%I2, HI2, Hu4, Hu⟩
       icases walParked_incE Ls _ F $$ Hpk Hu4 with ⟨%I4, HI4, Hu4, Hpk⟩
-      icases walDirKeysAuth_bump K $$ Hdk with ⟨%I3, HI3, Hdk⟩
+      icases walKeysTails_bump C Mr _ _ _ K $$ Hdk Htl with ⟨%I3, HI3, Hdk⟩
       have hle := walLeI_unname s I dir
       imod walGhostI_bump s (unnameS s dir) I (<[dir := incOf I dir + 1]> I) I1 I2 I3 I4 M hle
         (walKeysInArea_upd s dir _) (fun _ hn => hn.upd (fun _ => rfl))
@@ -420,6 +420,7 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       obtain ⟨d1, e1, hd01⟩ := (walOptLe_some_iff _ _).1 HMd
       obtain ⟨ds, hsd, hd1s⟩ := (walOptLe_some_iff _ _).1 (e1 ▸ HMs dir)
       ihave Hdk := Hdk $$ %(<[dir := incOf I dir + 1]> I) %(GMap.delete dir K) %(keys_bump I K dir) HI3
+      icases Hdk with ⟨Hdk, Htl⟩
       ihave Hpk := Hpk $$ %(<[dir := incOf I dir + 1]> I) HI4
       -- the WAL's directory key at the new incarnation (its layout's directory, `J`)
       obtain ⟨lay, nm', -, hl, hin0, -, hnm', -⟩ := Hok.1 dir ds hsd
