@@ -33,7 +33,7 @@ abbrev github_com.hashicorp.raft.Raft.appendEntries.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (p : Loc) (rq : AppendEntriesRequest)
     (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (γc : ChanNames) (s : SState) (st : w32) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-     mainOwnAt r γ rc i s st ∗ rtok tid ∗ p ↦ rq ∗ aeReq γ rq snd T prev pt ents lci ss ∗
+     mainOwnAt r γ rc i s st ∗ rtok tid ∗ p ↦□ rq ∗ aeReq γ rq snd T prev pt ents lci ss ∗
      isChanBag (V := RPCResponse) γc rpc.RespChan'
        (rpcRespP AppendEntriesResponse.ty (aeRespQ γ (raftAnn rc.hk i) i snd T prev pt ents lci ss)) ∗
      reqAnn rc.hk i (.ae snd T prev pt ents lci) }}

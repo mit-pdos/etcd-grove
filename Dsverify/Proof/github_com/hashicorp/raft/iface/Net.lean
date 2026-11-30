@@ -482,19 +482,19 @@ def rpcRespAnyP (ty : go.GoType) (P : Loc → IProp GF) (r : RPCResponse) : IPro
       P p)
 
 /-- An AppendEntries `RPC` delivered to server `j` (its main loop or, for a heartbeat, its heartbeat
-handler): the request (a fresh copy, owned), valid, and a response channel for one response of
+handler): the request (read-only, `p ↦□ rq`: raft only reads it, and a traced transport reads it again after `Respond`, #68 H2b), valid, and a response channel for one response of
 responder `j`; (#68 H2b, R1/R5) the client's annotations (`hk.net`): the sender's term token, the
 request's own and its flight token; generic in the channel's annotations `ca` (raft's: `raftAnn`). -/
 def aeRpcP (γ : GNames) (ca : ChanAnn GF) (j : SID) (v : RPC) : IProp GF :=
   iprop(∃ (p : Loc) (rq : AppendEntriesRequest) (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
         (ss : Snap) (γc : ChanNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType AppendEntriesRequest.ty) #p⌝ ∗
-        p ↦ rq ∗ aeReq γ rq snd T prev pt ents lci ss ∗
+        p ↦□ rq ∗ aeReq γ rq snd T prev pt ents lci ss ∗
         ca.req (.ae snd T prev pt ents lci) ∗
         isChanBag (V := RPCResponse) γc v.RespChan'
           (rpcRespP AppendEntriesResponse.ty (aeRespQ γ ca j snd T prev pt ents lci ss)))
 
-/-- (stage 3) An InstallSnapshot `RPC` delivered to server `j`: the request (a fresh copy, owned),
+/-- (stage 3) An InstallSnapshot `RPC` delivered to server `j`: the request (read-only),
 valid (`isReq`), its snapshot stream as the RPC's `Reader` (`snapStream`), and a response channel for
 one response; (#68 H2b) the client's annotations, as `aeRpcP`'s. -/
 def isRpcP (γ : GNames) (ca : ChanAnn GF) (snapP : Nat → List w8 → IProp GF) (j : SID) (v : RPC) :
@@ -503,12 +503,12 @@ def isRpcP (γ : GNames) (ca : ChanAnn GF) (snapP : Nat → List w8 → IProp GF
         (rd : GoInterfaceOk) (γc : ChanNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType InstallSnapshotRequest.ty) #p ∧
           v.Reader' = GoInterface.ok rd⌝ ∗
-        p ↦ rq ∗ isReq γ rq snd j T s st b ∗ snapStream rd snapP s b ∗
+        p ↦□ rq ∗ isReq γ rq snd j T s st b ∗ snapStream rd snapP s b ∗
         ca.req (.is snd T s st) ∗
         isChanBag (V := RPCResponse) γc v.RespChan'
           (rpcRespAnyP InstallSnapshotResponse.ty (isRespQ γ ca snd T s st)))
 
-/-- An `RPC` delivered to server `j`: a request (a fresh copy, owned) of one of the five kinds
+/-- An `RPC` delivered to server `j`: a request (read-only) of one of the five kinds
 the program sends (stage 2: TimeoutNow too; stage 3: InstallSnapshot, with its snapshot stream as
 the RPC's `Reader`, every other kind with a nil `Reader`), valid, and a response channel for one
 response of responder `j`. (Stage 3: `snapP`, the FSMs' snapshot meaning, is a parameter.) (#68 H2b,
@@ -521,18 +521,18 @@ def rpcP (γ : GNames) (ca : ChanAnn GF) (snapP : Nat → List w8 → IProp GF) 
     (aeRpcP γ ca j v ∨
      (∃ (p : Loc) (rq : RequestVoteRequest) (c : SID) (T li lt : Nat) (γc : ChanNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType RequestVoteRequest.ty) #p⌝ ∗
-        p ↦ rq ∗ rvReq γ rq c T li lt ∗
+        p ↦□ rq ∗ rvReq γ rq c T li lt ∗
         ca.req (.rv c T li lt) ∗
         isChanBag (V := RPCResponse) γc v.RespChan'
           (rpcRespP RequestVoteResponse.ty (rvRespQ γ ca j c T li lt))) ∨
      (∃ (p : Loc) (rq : RequestPreVoteRequest) (c : SID) (T : Nat) (γc : ChanNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType RequestPreVoteRequest.ty) #p⌝ ∗
-        p ↦ rq ∗ pvReq rq c T ∗ ca.req (.pv c T) ∗
+        p ↦□ rq ∗ pvReq rq c T ∗ ca.req (.pv c T) ∗
         isChanBag (V := RPCResponse) γc v.RespChan'
           (rpcRespOkP RequestPreVoteResponse.ty (pvRespQ γ ca c T))) ∨
      (∃ (p : Loc) (rq : TimeoutNowRequest) (c : SID) (γc : ChanNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType TimeoutNowRequest.ty) #p⌝ ∗
-        p ↦ rq ∗ tnReq rq c ∗ ca.req (.tn c) ∗
+        p ↦□ rq ∗ tnReq rq c ∗ ca.req (.tn c) ∗
         isChanBag (V := RPCResponse) γc v.RespChan'
           (rpcRespOkP TimeoutNowResponse.ty (tnRespQ ca c))))) ∨
     isRpcP γ ca snapP j v)
@@ -554,7 +554,7 @@ def hbRpcP (γ : GNames) (ca : ChanAnn GF) (j : SID) (v : RPC) : IProp GF :=
     ∃ (p : Loc) (rq : AppendEntriesRequest) (snd : SID) (T pt : Nat) (lci : Nat) (ss : Snap)
         (γc : ChanNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType AppendEntriesRequest.ty) #p⌝ ∗
-        p ↦ rq ∗ aeReq γ rq snd T 0 pt [] lci ss ∗ ⌜lci = 0⌝ ∗
+        p ↦□ rq ∗ aeReq γ rq snd T 0 pt [] lci ss ∗ ⌜lci = 0⌝ ∗
         isChanBag (V := RPCResponse) γc v.RespChan'
           (rpcRespP AppendEntriesResponse.ty (aeRespQ γ ca j snd T 0 pt [] lci ss)))
 

@@ -27,9 +27,9 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 /-- `(*RequestVoteRequest).GetRPCHeader()`: the request's header. -/
 abbrev github_com.hashicorp.raft.RequestVoteRequest.GetRPCHeader.spec : Prop :=
   ∀ (p : Loc) (rq : RequestVoteRequest),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ p ↦ rq }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ p ↦□ rq }}
     (App (Val (p @!! go.GoType.PointerType RequestVoteRequest.ty @!! go!"GetRPCHeader")) (Val #()))
-  {{ RET #rq.RPCHeader'; p ↦ rq }}
+  {{ RET #rq.RPCHeader'; p ↦□ rq }}
 
 end spec
 

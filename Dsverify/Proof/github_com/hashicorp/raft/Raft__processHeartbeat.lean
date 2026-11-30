@@ -156,7 +156,8 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
   fun r γ rc i rpc tid => by
   wp_start as ⟨#Hr, Hrpc, Htok⟩
   unfold hbRpcP
-  icases Hrpc with ⟨%Hrd, %p, %rq, %snd, %T, %pt, %lci, %ss, %γc, %Hc, Hp, Hreq, %Hlci, #Hbag⟩
+  icases Hrpc with ⟨%Hrd, %p, %rq, %snd, %T, %pt, %lci, %ss, %γc, %Hc, #Hp, Hreq, %Hlci, #Hbag⟩
+  iStructNamed Hp
   unfold aeReq
   icases Hreq with ⟨%Hnums, #Hhdr, #Hlead, -, -, #Hss⟩
   obtain ⟨HTe, -, -, -⟩ := Hnums
@@ -182,8 +183,6 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
   wp_apply wp_getRPCHeader r γ rc i $$ [$Hr] as %h0 #Hh0
   wp_apply wp_getCurrentTerm_wit r γ rc i ss $$ [$HI $Htc $Hdur $Hvi $Hss] as %t ⟨#Htok_t, %s', #Hs', %Hs'⟩
   wp_apply wp_getLastIndex.2 r γ rc i $$ [$Hr] as %li -
-  ipersist Hp
-  iStructNamed Hp
   ipersist cmd
   ipersist r
   wp_if_destruct

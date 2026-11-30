@@ -4,13 +4,8 @@ Lean-first (no Rocq counterpart). #68 H2b (2026-11-30, helper tx).
 **The traced FSM meets raft's FSM contract** (`iface/FSM.lean`) over the store it wraps: `tfsm_isFSM`, from
 the specs of its methods (hypotheses, which the linking module passes), with the caller's steps
 (`syncLaw`, `applyLaw`). It is no `BatchingFSM` and no `ConfigurationStore` (`tfsm_types`), so its
-`StoreConfiguration` row is vacuous.
-
-**Not linkable yet**: raft's `NewRaft` asks `fsmNotBatching`, which (stage 4, REPL4-1) includes
-`ConfigurationStore = true` (`Raft__runFSM`'s proof rules out a configuration entry left unapplied with
-it). The traced FSM deliberately hides the store's `StoreConfiguration` (W's: raft calls `Apply` only
-for commands), so raft's `runFSM` proof needs the non-`ConfigurationStore` branch before the traced
-server can call `NewRaft` with it.
+`StoreConfiguration` row is vacuous. It meets `NewRaft`'s `fsmNotBatching` (`tfsm_fsmNotBatching`: raft's
+`runFSM` skips configuration entries for an FSM that is no `ConfigurationStore`, helper rx 2026-11-30).
 -/
 module
 
@@ -48,6 +43,11 @@ theorem tfsm_types (f : Loc) :
       go.typeSetContains (interface.mk (go.GoType.PointerType tracedFSM.ty) #f).ty
         github_com.hashicorp.raft.ConfigurationStore.ty = false := by
   constructor <;> go_type_set
+
+/-- The traced FSM meets `NewRaft`'s premise on the FSM's type. -/
+theorem tfsm_fsmNotBatching (f : Loc) :
+    github_com.hashicorp.raft.fsmNotBatching (interface.mk (go.GoType.PointerType tracedFSM.ty) #f) :=
+  (tfsm_types f).1
 
 /-- **The traced FSM `f` is server `i`'s FSM**, with the wrapped store's state, responses and snapshots. -/
 theorem tfsm_isFSM (wp_Apply : tracedFSM.Apply.spec (GF := GF))

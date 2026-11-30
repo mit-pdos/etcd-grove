@@ -901,6 +901,23 @@ def batchEnd (rc : RCtx GF) (n k : Nat) : IProp GF := n ↪[rc.names.batch]□ k
 instance batchEnd_persistent rc n k : Persistent (batchEnd (GF := GF) rc n k) := by
   unfold batchEnd; infer_instance
 
+/-- (#68 H2b) Index `x` is at most the end of batch `n` (the FSM goroutine's `lastIndex`: an FSM that
+is not a `ConfigurationStore` skips a configuration entry, leaving `lastIndex` below the batch's end). -/
+def batchLe (rc : RCtx GF) (n x : Nat) : IProp GF := iprop(∃ k, batchEnd rc n k ∗ ⌜x ≤ k⌝)
+
+instance batchLe_persistent rc n x : Persistent (batchLe (GF := GF) rc n x) := by
+  unfold batchLe; infer_instance
+
+theorem batchLe_of_end (rc : RCtx GF) (n k x : Nat) (h : x ≤ k) :
+    batchEnd (GF := GF) rc n k ⊢ batchLe rc n x := by
+  unfold batchLe
+  iintro #H
+  iexists k; iframe H; ipureintro; exact h
+
+theorem batchLe_of_end_self (rc : RCtx GF) (n k : Nat) :
+    batchEnd (GF := GF) rc n k ⊢ batchLe rc n k :=
+  batchLe_of_end rc n k k (Nat.le_refl k)
+
 /-- Batch `n` starts after index `k0`: the previous batch's end (`0` for the first batch). -/
 def batchStart (rc : RCtx GF) (n k0 : Nat) : IProp GF :=
   iprop(⌜n = 0 ∧ k0 = rc.names.fsm0⌝ ∨ ∃ m, ⌜n = m + 1⌝ ∗ batchEnd rc m k0)
@@ -1375,14 +1392,14 @@ def winRes (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) : IPro
     winFlight rc.hk i s p)
 
 /-- (stage 3) **The FSM goroutine's answer to a snapshot request** `f` (`fsmSnapshotCh`): nil with the
-request's fields set to the FSM's position `x ≥ 1` (the end of an item it processed, `batchEnd`), its
+request's fields set to the FSM's position `x ≥ 1` (at most the end of an item it processed, `batchLe`), its
 term `tx` (the committed entry's, `CIdx`) and an `FSMSnapshot` of the state there (`fsmSnapOk`); or
 `ErrNothingNewToSnapshot` (nothing applied yet). -/
 def snapReqQ (γ : GNames) (rc : RCtx GF) (f : Loc) (err : GoInterface) : IProp GF :=
   iprop((⌜err = interface.nil⌝ ∗ ∃ (x tx m : Nat) (snap : GoInterfaceOk),
       f.[reqSnapshotFuture, go!"index"] ↦ W64 x ∗ f.[reqSnapshotFuture, go!"term"] ↦ W64 tx ∗
       f.[reqSnapshotFuture, go!"snapshot"] ↦ GoInterface.ok snap ∗
-      ⌜1 ≤ x⌝ ∗ batchEnd rc m x ∗ (∃ e : Entry, CIdx γ x e ∗ ⌜e.term = tx⌝) ∗
+      ⌜1 ≤ x⌝ ∗ batchLe rc m x ∗ (∃ e : Entry, CIdx γ x e ∗ ⌜e.term = tx⌝) ∗
       fsmSnapOk snap rc.snapP x) ∨
     (isRaftErr .nothingNewToSnapshot err ∗
       (∃ (x tx : w64) (sn : GoInterface), f.[reqSnapshotFuture, go!"index"] ↦ x ∗
@@ -1414,10 +1431,10 @@ def cfgReqQ (γ : GNames) (rc : RCtx GF) (i : SID) (f : Loc) (x : Nat) (err : Go
       ∃ cf : configurations, f.[configurationsFuture, go!"configurations"] ↦ cf))
 
 /-- (stage 3) **A configurations request** on `configurationsCh` (`takeSnapshot`, after the FSM
-answered its snapshot request at `x ≥ 1`, the end of an item sent on `fsmMutateCh`): its field and
+answered its snapshot request at `x ≥ 1`, at most the end of an item sent on `fsmMutateCh`): its field and
 the responder side answering `cfgReqQ`. -/
 def cfgReqP (γ : GNames) (rc : RCtx GF) (i : SID) (f : Loc) : IProp GF :=
-  iprop(∃ (x m : Nat), ⌜1 ≤ x⌝ ∗ batchEnd rc m x ∗
+  iprop(∃ (x m : Nat), ⌜1 ≤ x⌝ ∗ batchLe rc m x ∗
     (∃ cf : configurations, f.[configurationsFuture, go!"configurations"] ↦ cf) ∗
     deferResp (f.[configurationsFuture, go!"deferError"]) (cfgReqQ γ rc i f x))
 

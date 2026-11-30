@@ -119,11 +119,12 @@ theorem store_isFSM
     iintro -
     iapply HΦ $$ Hown
 
-/-- `*Store` does not implement `BatchingFSM`; it is a `ConfigurationStore`. -/
+/-- `*Store` does not implement `BatchingFSM` (it is a `ConfigurationStore`, which raft does not
+require). -/
 theorem store_fsmNotBatching (s : Loc) :
     fsmNotBatching (interface.mk (go.GoType.PointerType Store.ty) #s) := by
   unfold fsmNotBatching
-  constructor <;> go_type_set
+  go_type_set
 
 end fsm
 

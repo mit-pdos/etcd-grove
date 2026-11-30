@@ -47,6 +47,15 @@ theorem fsmProd_batchEnd_le (γ : GNames) (rc : RCtx GF) (a m x : Nat) :
   have := Hf.2.2 m x Hm
   omega
 
+/-- (#68 H2b) `fsmProd_batchEnd_le` for an index below an item end (`batchLe`). -/
+theorem fsmProd_batchLe_le (γ : GNames) (rc : RCtx GF) (a m x : Nat) :
+    fsmProd γ rc a ∗ batchLe rc m x ⊢ fsmProd γ rc a ∗ ⌜x ≤ a⌝ := by
+  iintro ⟨Hp, #Hb⟩
+  unfold batchLe
+  icases Hb with ⟨%k, #Hb, %Hk⟩
+  ihave ⟨Hp, %Hka⟩ := fsmProd_batchEnd_le γ rc a m k $$ [$Hp $Hb]
+  iframe Hp; ipureintro; omega
+
 /-- `respond` through `*configurationsFuture` (promoted). -/
 theorem deferError.respond_cfgFuture
     (wp_respond : github_com.hashicorp.raft.deferError.respond.spec (GF := GF) (hG := hG))
@@ -95,7 +104,7 @@ valid one (`x ≥ 1` is past the bootstrap), the committed log's at `x` unless i
 compaction authority is raised to `max c x ≤ lastApplied`. -/
 theorem mainOwnAt_cfgReq [hRB : ReceiptBoundLe GF (2 ^ 62)] (r : Loc) (γ : GNames) (rc : RCtx GF)
     (i : SID) (s : SState) (st : w32) (m x : Nat) (hx : 1 ≤ x) :
-    Inv γ ∗ srvDurInv γ rc i ∗ batchEnd rc m x ∗ mainOwnAt r γ rc i s st ⊢ |NC={⊤}=>
+    Inv γ ∗ srvDurInv γ rc i ∗ batchLe rc m x ∗ mainOwnAt r γ rc i s st ⊢ |NC={⊤}=>
       ∃ (ccfg cfg : Configuration) (cidx li : w64) (ss : List Server),
         r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
         cfgVal γ ccfg ss ∗ cfgOpt γ cfg ∗ (⌜x < uint.nat cidx⌝ ∨ snapCfg γ x (uint.nat cidx) ss) ∗
@@ -107,7 +116,7 @@ theorem mainOwnAt_cfgReq [hRB : ReceiptBoundLe GF (2 ^ 62)] (r : Loc) (γ : GNam
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, Hs, Hpw, HS, %Hvm, Hll, Hst,
     Hstl, -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hli, #Hci, %Hcf, #Hcmt, #Hlch,
     #Hlchan, Hlown, %Hcap⟩
-  ihave ⟨Hprod, %Hxa⟩ := fsmProd_batchEnd_le γ rc a m x $$ [$Hprod $Hb]
+  ihave ⟨Hprod, %Hxa⟩ := fsmProd_batchLe_le γ rc a m x $$ [$Hprod $Hb]
   ihave H1 := srvOwn_facts_R γ rc i gd_top s $$ [$HI $Hdur $Hs]
   imod H1 $$ Hnc with ⟨Hnc, Hs, -, %Hf⟩
   ihave H2 := srvOwn_CLb_R γ rc i gd_top s $$ [$HI $Hdur $Hs]

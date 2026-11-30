@@ -531,7 +531,8 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     (wp_Bool_Load : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.appendEntries.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq snd T prev pt ents lci ss γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag, Hann⟩
+  wp_start as ⟨#Hr, Hm, Htok, #Hp, Hreq, #Hbag, Hann⟩
+  iStructNamed Hp
   iunfold reqAnn at Hann
   icases Hann with ⟨#HannT, Hannq, Hannf⟩
   ihave %Hlaw := isRaft_respLaw r γ rc i $$ Hr
@@ -591,8 +592,6 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   ipersist r
   ipersist a
   ipersist resp
-  ipersist Hp
-  iStructNamed Hp
   have HT : s.term ≤ T := by
     rw [← HTe]; have : uint.Z (W64 (s.term : Int)) = s.term := by word
     simp only [uint.nat]; word
