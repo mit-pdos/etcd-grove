@@ -532,6 +532,70 @@ abbrev sim_replyVote.law : Prop :=
     ∃ S', Takes S (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) S' ∧
       Sim cfg S' σ V ∧ (g = true → TokOk S' (.fact (grantFactOf i c T)))
 
+/-! ### The laws that commit (stated; their proofs need `Track`'s safety argument and more of
+`Sim`, see `/shared/tmp/i68h2/sb/SHARED.md`: not proved yet) -/
+
+/-- **A leader's commit, as the binding sees it** (`LedCommit(n, c)`, B 225-228), from the tokens R4
+gives (`ledCommit γ rc i T c`: a quorum of the configuration whose members other than the leader
+acknowledged `≥ c` in `T`, each with its response annotation, which is the ack fact's token). The
+leader counts itself (`Acked` starts with `[i]`). -/
+def AckQuorum (S : State) (σ : PState) (i : SID) (T c : Nat) : Prop :=
+  ∃ Q : List SID, Q.Nodup ∧
+    (∀ j ∈ Q, j ∈ σ.srvs ∧ j ≠ i ∧ ∃ m, c ≤ m ∧ TokOk S (.fact (ackFactOf j i T m))) ∧
+    σ.srvs.length < 2 * (Q.length + 1)
+
+/-- **rpc.send, an append or heartbeat** (B 327, `FromLed` + `SendAppendWithCommit`; the replicator
+and the heartbeat goroutine): the node leads `T` (reported, and raft's `leaderIs`), the request is a
+valid AppendEntries of `T` (`aeValid`, which with `Sim.ledLog` makes it a slice of `ledLog[T]`), and
+its `LeaderCommitIndex` is `0`, or already the node's reported commit, or a leader commit of `T`
+with a quorum of acks (R4's `cidxProv` of `setupAppendEntries`, leader disjunct). The send's copy
+token (the `done` count) is the Iris part's. -/
+abbrev sim_sendAppend.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (kind : Str)
+    (T prev pt : Nat) (ents : RLog) (lci k : Nat),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → j ∈ σ.srvs → j ≠ i →
+    (kind = go!"append" ∨ kind = go!"heartbeat") → S.cfg.server[k]? = some (nameOf i) →
+    ⟨nameOf i, (T : Int)⟩ ∈ S.leaders → σ.leader T = some i → AEok σ T prev pt ents lci →
+    (lci = 0 ∨ (lci : Int) ≤ S.commitIndex[k]! ∨
+      (github_com.hashicorp.raft.proto.termAt (σ.llog T) lci = T ∧ AckQuorum S σ i T lci)) →
+    ∃ S', Takes S (atNode (nameOf i) (evSend kind (nameOf j) (aeReqOf T prev pt ents lci))) S' ∧
+      Sim cfg S' σ V
+
+/-- **fsm.apply** (B 478, the FSM goroutine): the entry `idx` of the node's log is a command, the
+next command after the last one applied (raft's `isFSM.Apply`: `k0 < k`, `noCmdBetween`, `durLb`),
+within the commit `c` the tracer reads (`CommitIndex()`, R4's `cidxProv`): `c` is already the
+node's reported commit, or a leader commit of the node's term with a quorum of acks, or a follower
+commit within the pending request's `LeaderCommitIndex` (`SeeCommit`'s third arm, which also needs
+the request's entries in the log: R5's flight identity in the follower disjunct). -/
+abbrev sim_fsmApply.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (idx c k : Nat) (e : PEntry),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → S.cfg.server[k]? = some (nameOf i) →
+    (V i).applied < idx → idx ≤ c → ent (V i).cur.log idx = some e → e.kind = kCommand →
+    (∀ q, (V i).applied < q → q < idx → ∀ e', ent (V i).cur.log q = some e' → e'.kind ≠ kCommand) →
+    ((c : Int) ≤ S.commitIndex[k]! ∨
+      (github_com.hashicorp.raft.proto.termAt (V i).cur.log c = (V i).cur.term ∧
+        ⟨nameOf i, ((V i).cur.term : Int)⟩ ∈ S.leaders ∧ AckQuorum S σ i (V i).cur.term c) ∨
+      (∃ src T prev pt ents lci, (V i).flight = some (aeFact src i T prev pt ents lci) ∧
+        aeFact src i T prev pt ents lci ∈ S.msgs ∧ T = (V i).cur.term ∧ c ≤ lci ∧
+        AEok σ T prev pt ents lci ∧ agree (V i).cur.log (σ.llog T) (prev + ents.length))) →
+    ∃ S', Takes S (atNode (nameOf i) (evApply idx e c)) S' ∧
+      Sim cfg S' σ (upd V i { V i with applied := idx })
+
+/-- **rpc.reply, a vote or pre-vote whose commit moved** (B 353 `LateCommit`): as the unmoved laws,
+the reported commit `cm` above the node's, a leader commit of its term (R4: a leader's `cidxProv`). -/
+abbrev sim_replyVoteMoved.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i c : SID) (kind : Str)
+    (T li lt rt cm k : Nat) (g : Bool),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → S.cfg.server[k]? = some (nameOf i) →
+    (kind = go!"vote" ∨ kind = go!"prevote") →
+    (g = true → kind = go!"vote" → ⟨nameOf i, (T : Int), nameOf c⟩ ∈ S.votes) →
+    (g = true → kind = go!"prevote" → c ≠ i ∧ (V i).dur.term ≤ T ∧ upToDate li lt (V i).cur.log) →
+    (V i).ann = none → rt ≤ (V i).dur.term →
+    github_com.hashicorp.raft.proto.termAt (V i).cur.log cm = (V i).cur.term →
+    ⟨nameOf i, ((V i).cur.term : Int)⟩ ∈ S.leaders → AckQuorum S σ i (V i).cur.term cm →
+    ∃ S', Takes S (atNode (nameOf i) (evReply kind (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) S' ∧
+      Sim cfg S' σ V
+
 /-- **GC keeps `Sim`, and breaks nothing** (B 622-629; `Checker.next`'s `gcLoop`): it forgets only
 facts (`msgs`, `done`) and leader logs of terms over; the per-node fields, leaders and votes stay, so
 the invariants `violated` tests are unchanged. -/
