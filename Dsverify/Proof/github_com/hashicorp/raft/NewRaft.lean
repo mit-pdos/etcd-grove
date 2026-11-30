@@ -219,7 +219,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   wp_start as ⟨Hcp, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Heof, #Htrans, %Hpv,
     #Hinv, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, %vrole, Hgst⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
-  obtain ⟨Hcfg, Hpvdc⟩ := Hcfg
+  obtain ⟨Hcfg, Hpvdc, Hlaw⟩ := Hcfg
   obtain ⟨Hcv, ss, Hss, Hgss⟩ := Hg
   obtain ⟨htp, hci, hpend, hcl, hhi1, hhi2, habove, hdplat, hpref, hstg⟩ := Hrec
   ihave #Hglob := pkgGlobals_access $$ Hpkg
@@ -1239,7 +1239,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     isplitr
     · unfold raftChans deadField deadChan
       iframe #
-    · ipureintro; exact Hcv
+    · ipureintro; exact ⟨Hcv, Hlaw⟩
   -- the FSM producer at the restored position
   ihave HfsmProd : (fsmProd γ rc' (latIdx X.lat) : IProp GF) $$ [HfsmProd Hgb]
   · unfold fsmProd; iexists [], ∅, (latIdx X.lat); iframe

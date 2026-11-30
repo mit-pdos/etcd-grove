@@ -672,7 +672,7 @@ theorem serverR.wp_proof
   wp_apply hNR
     $$ [$Hcp $HFSM $HLS $HST $HSS $Heof $HT $HI $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $HLF] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
-  · isplitr; · ipureintro; exact ⟨hcfg', hpvd'⟩
+  · isplitr; · ipureintro; exact ⟨hcfg', hpvd', respLaw_trivial _ _ rfl⟩
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inr (by go_type_set)

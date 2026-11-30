@@ -343,6 +343,31 @@ def snapStream (rd : GoInterfaceOk) (snapP : Nat → List w8 → IProp GF) (s : 
 
 /-! ## The client's annotations (#68 H2b, R1, R2, R5; `iface/Hooks.lean`) -/
 
+/-- (#68 H2b, R5) The stable store's `CurrentTerm` (`0` if absent). -/
+def stCurTerm (B : StableAbs) : Nat := uint.nat ((B.ints.lookup (go!"CurrentTerm" : List w8)).getD (W64 0))
+
+/-- (#68 H2b, R5) The stable store's `LastVoteTerm` (`0` if absent). -/
+def stVoteTerm (B : StableAbs) : Nat := uint.nat ((B.ints.lookup (go!"LastVoteTerm" : List w8)).getD (W64 0))
+
+/-- (#68 H2b, R5) **The response's freshness, in the stores' terms**: what holds of server `j`'s log store
+`A` and stable store `B` when it answers the request `m` (`Respond`) with success or grant `ok` and term
+`rt`. The stored `CurrentTerm` is `rt` (a pre-vote may answer with its request's newer term instead); an
+append's success is of the request's term, and every entry the log store holds at the previous index and
+at the request's indexes has the request's term there (compaction may have dropped some: the store holds no
+other); a granted vote is of the request's term, which is the stored `LastVoteTerm`, for the stored
+`LastVoteCand` (a vote of term `0` stores no candidate). -/
+def respFresh (m : NetMsg) (ok : Bool) (rt : Nat) (A : LogAbs) (B : StableAbs) : Prop :=
+  match m with
+  | .ae _ T prev pt ents _ => stCurTerm B = rt ∧
+      (ok = true → rt = T ∧ (∀ e, prev ≠ 0 → A.m.lookup prev = some e → e.term = pt) ∧
+        ∀ k e, k < ents.length → A.m.lookup (prev + 1 + k) = some e → e.term = termAt ents (k + 1))
+  | .rv c T _ _ => stCurTerm B = rt ∧
+      (ok = true → rt = T ∧ stVoteTerm B = T ∧
+        (T = 0 ∨ B.bytes.lookup (go!"LastVoteCand" : List w8) = some c))
+  | .pv _ T => stCurTerm B = rt ∨ (rt = T ∧ stCurTerm B < T)
+  | .tn _ => True
+  | .is _ _ _ _ => stCurTerm B = rt
+
 /-- **The client's annotations of the request `m` delivered to `j`** (R1, R5): its own (`req`) and its
 flight token (`flight`), after the sender's term token for an append, a vote and an install request
 and the vote token for a vote request. -/
@@ -385,15 +410,25 @@ theorem respAnn_trivial (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
 
 /-- (#68 H2b) **The annotations of a server's RPC channel**: what a delivered request carries for
 the client (`req`) and what the server's response must carry (`resp`, with its success or grant and
-its term). Raft's own channel has `raftAnn` (the client's request annotations, `reqAnn`; nothing
-asked of the response yet); a transport's wire may have others (the traced deployment's: no flight
+its term). Raft's own channel has `raftAnn` (the client's request annotations, `reqAnn`; R5: the
+client's `done` asked of the response); a transport's wire may have others (the traced deployment's: no flight
 token on the wire, the response annotation `respAnn` asked of the responder). -/
 structure ChanAnn (GF : BundledGFunctors) where
   req : NetMsg → IProp GF
   resp : NetMsg → Bool → Nat → IProp GF
 
-/-- (#68 H2b) The annotations of raft's RPC channel, of server `j`. -/
-abbrev raftAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF := ⟨reqAnn hk j, fun _ _ _ => iprop(True)⟩
+/-- (#68 H2b) The annotations of raft's RPC channel, of server `j`: the client's request annotations
+(`reqAnn`), and (R5) of every response, the client's `done` (raft makes it from the flight token at
+`Respond`). -/
+abbrev raftAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF := ⟨reqAnn hk j, hk.net.done j⟩
+
+/-- (#68 H2b, R5) The annotations of the heartbeat handler's requests (`hbHandler`, `processHeartbeat`):
+nothing asked of the response (a heartbeat handed to the handler carries no flight token; the traced
+deployment registers no handler, so its heartbeats come through the RPC channel). -/
+abbrev hbAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF := ⟨reqAnn hk j, fun _ _ _ => iprop(True)⟩
+
+/-- (#68 H2b, R5) The trivial hooks' heartbeat annotations are their channel's. -/
+theorem hbAnn_trivial (j : SID) : hbAnn (GF := GF) RaftHooks.trivial j = raftAnn RaftHooks.trivial j := rfl
 
 /-- (#68 H2b) The response asked of server `j` for an AppendEntries `m` (`ca.resp`, from the struct's
 `Success` and `Term`), after raft's facts (`aeResp`). -/
@@ -638,7 +673,7 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
     □ (∀ (buf : GoSlice) (dq : DFrac) (b : List w8) (Φ : val → IProp GF),
         buf ↦*{dq} b -∗ (buf ↦*{dq} b -∗ Φ #(b : GoString)) -∗
         WP (App (Val #(methods x.ty go!"DecodePeer" x.v)) (Val #buf)) {{ Φ }}) ∗
-    □ (∀ (cb : GoFunc) (Φ : val → IProp GF), hbHandler γ (raftAnn hk i) i cb -∗ Φ #() -∗
+    □ (∀ (cb : GoFunc) (Φ : val → IProp GF), hbHandler γ (hbAnn hk i) i cb -∗ Φ #() -∗
         WP (App (Val #(methods x.ty go!"SetHeartbeatHandler" x.v)) (Val #cb)) {{ Φ }}) ∗
     □ (∀ (id : GoString) (j : SID) (T : Nat) (Φ : val → IProp GF),
         isSrv γ j -∗

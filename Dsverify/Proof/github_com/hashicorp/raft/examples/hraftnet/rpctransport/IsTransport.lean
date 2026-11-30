@@ -100,6 +100,7 @@ theorem Transport_isTransport
   isplitr
   · imodintro
     iintro %cb %Φ #Hh HΦ
+    rw [hbAnn_trivial] -- (#68 H2b, R5) the heartbeat handler's annotations are the channel's here
     iapply wp_SetHeartbeatHandler t γ snapP (raftAnn RaftHooks.trivial) i W C cb $$ [$Hpkg $Ht $Hh]
     inext; iintro -; iexact HΦ
   isplitr

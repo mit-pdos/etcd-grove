@@ -199,14 +199,14 @@ instance hdrOk_persistent (h : RPCHeader) (snd : proto.SID) : Persistent (hdrOk 
   unfold hdrOk; infer_instance
 
 open proto gprot in
-theorem aeRespP_intro (γ : GNames) (hk : RaftHooks GF) (i snd : SID) (T prev pt : Nat) (ents : RLog)
+theorem aeRespP_intro (γ : GNames) (ca : ChanAnn GF) (i snd : SID) (T prev pt : Nat) (ents : RLog)
     (lci : Nat) (ss : Snap) (l : Loc) (rpv : AppendEntriesResponse) :
-    l ↦ rpv ∗ termOk γ (uint.nat rpv.Term') ∗
+    l ↦ rpv ∗ ca.resp (.ae snd T prev pt ents lci) rpv.Success' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗
       (⌜rpv.Success' = false⌝ ∨ (⌜isHb prev ents lci⌝ ∨ ackIs γ i T (prev + ents.length)) ∗ respWit γ i T ss) ∗
       hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ (raftAnn hk i) i snd T prev pt ents lci ss)
+    rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ ca i snd T prev pt ents lci ss)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType AppendEntriesResponse.ty) #l) interface.nil) := by
-  iintro ⟨Hl, #Hok, Hs, #Hh⟩
+  iintro ⟨Hl, Hca, #Hok, Hs, #Hh⟩
   unfold rpcRespP
   iright
   iexists l
@@ -215,11 +215,11 @@ theorem aeRespP_intro (γ : GNames) (hk : RaftHooks GF) (i snd : SID) (T prev pt
   unfold aeRespQ
   iexists rpv
   iframe Hl
-  isplitl
+  isplitr [Hca]
   · unfold aeResp
     iframe Hok Hs
     iexists i; iexact Hh
-  · simp only [raftAnn]; itrivial
+  · iexact Hca
 
 open proto gprot in
 /-- Writing the `CurrentTerm` key of the stable store keeps the last vote, for a term that does
@@ -318,13 +318,13 @@ theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (s
   exact go.IntoValInj.intoVal_inj (V := w32) h2
 
 open proto gprot in
-theorem rvRespP_intro (γ : GNames) (hk : RaftHooks GF) (i c : SID) (T li lt : Nat) (l : Loc)
+theorem rvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt : Nat) (l : Loc)
     (rpv : RequestVoteResponse) :
-    l ↦ rpv ∗ termOk γ (uint.nat rpv.Term') ∗ (⌜rpv.Granted' = false⌝ ∨ voteIs γ i T c) ∗
+    l ↦ rpv ∗ ca.resp (.rv c T li lt) rpv.Granted' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗ (⌜rpv.Granted' = false⌝ ∨ voteIs γ i T c) ∗
       (∃ b : List w8, rpv.Peers' ↦*□ b) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) RequestVoteResponse.ty (rvRespQ γ (raftAnn hk i) i c T li lt)
+    rpcRespP (GF := GF) RequestVoteResponse.ty (rvRespQ γ ca i c T li lt)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestVoteResponse.ty) #l) interface.nil) := by
-  iintro ⟨Hl, #Hok, Hs, #Hpe, #Hh⟩
+  iintro ⟨Hl, Hca, #Hok, Hs, #Hpe, #Hh⟩
   unfold rpcRespP
   iright
   iexists l
@@ -333,19 +333,19 @@ theorem rvRespP_intro (γ : GNames) (hk : RaftHooks GF) (i c : SID) (T li lt : N
   unfold rvRespQ
   iexists rpv
   iframe Hl
-  isplitl
+  isplitr [Hca]
   · unfold rvResp
     iframe Hok Hs Hpe
     iexists i; iexact Hh
-  · simp only [raftAnn]; itrivial
+  · iexact Hca
 
 open proto gprot in
-theorem pvRespP_intro (γ : GNames) (hk : RaftHooks GF) (i c : SID) (T : Nat) (l : Loc)
+theorem pvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T : Nat) (l : Loc)
     (rpv : RequestPreVoteResponse) :
-    l ↦ rpv ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ (raftAnn hk i) c T)
+    l ↦ rpv ∗ ca.resp (.pv c T) rpv.Granted' (uint.nat rpv.Term') ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
+    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ ca c T)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestPreVoteResponse.ty) #l) interface.nil) := by
-  iintro ⟨Hl, Hok, #Hh⟩
+  iintro ⟨Hl, Hca, Hok, #Hh⟩
   unfold rpcRespOkP
   iexists l
   isplitr
@@ -353,11 +353,11 @@ theorem pvRespP_intro (γ : GNames) (hk : RaftHooks GF) (i c : SID) (T : Nat) (l
   unfold pvRespQ
   iexists rpv
   iframe Hl
-  isplitl
+  isplitr [Hca]
   · unfold pvResp
     iframe Hok
     iexists i; iexact Hh
-  · simp only [raftAnn]; itrivial
+  · iexact Hca
 
 open proto gprot in
 theorem aeReq_ver (γ : GNames) (rq : AppendEntriesRequest) snd T prev pt ents lci ss :

@@ -8,9 +8,10 @@ can learn, at its report points, what raft knows. One bundle `RaftHooks GF`, a f
 * `net` (R1, R2, R5): the annotations a message carries besides raft's protocol facts. A request
   delivered to `j` carries its sender's term token (`term`, for an append, a vote and an install
   request), a vote request its vote token (`vote`), every request its own annotation (`req`: an
-  append's copy token, a TimeoutNow's fact) and an exclusive flight token (`flight`); a response
-  returned to the requester carries its responder's annotation (`resp`; a vote or pre-vote response its
-  responder's term token, `term`).
+  append's copy token, a TimeoutNow's fact) and an exclusive flight token (`flight`); `j`'s answer on
+  the request's response channel carries `done`, made from the flight token at `Respond` (R5); a
+  response returned to the requester carries its responder's annotation (`resp`; a vote or pre-vote
+  response its responder's term token, `term`).
 * `elect` (R3, R6) and `commit` (R4): empty here; the tallies, the role ghost and the commit's
   provenance add their fields.
 
@@ -56,7 +57,11 @@ inductive NetMsg where
 - `req j m`: the rest of request `m`'s annotation as delivered to `j` (exclusive: an append's copy);
 - `resp j m ok rt` (persistent): the annotation of `j`'s response to `m` (success or grant `ok`, term
   `rt`), returned to the requester;
-- `flight j m`: the token of request `m` handed to `j`'s raft (exclusive; R5);
+- `flight j m`: the token of request `m` handed to `j`'s raft (exclusive; R5): raft lends it to the
+  windows of the log writes it makes for `m` (`core.winFlight`) and spends it at its `Respond`;
+- `done j m ok rt`: what `j`'s response to `m` (success or grant `ok`, term `rt`) carries back to the
+  channel's owner (R5; `raftAnn`'s response annotation): raft makes it at its `Respond` from the flight
+  token, by the client's law `core.respLaw` (with the stores' contents then, `iface.respFresh`);
 - `tn j` (persistent): `j` received a TimeoutNow (carried by every TimeoutNow delivered to `j`). -/
 structure NetHooks (GF : BundledGFunctors) where
   term : SID → Nat → IProp GF
@@ -64,6 +69,8 @@ structure NetHooks (GF : BundledGFunctors) where
   req : SID → NetMsg → IProp GF
   resp : SID → NetMsg → Bool → Nat → IProp GF
   flight : SID → NetMsg → IProp GF
+  /-- (R5) `done j m ok rt`: `j`'s answer to `m`, made at its `Respond` from `flight j m` (`core.respLaw`). -/
+  done : SID → NetMsg → Bool → Nat → IProp GF
   /-- `tn j`: `j` received a TimeoutNow (persistent; the client reported its receipt). -/
   tn : SID → IProp GF
   term_pers : ∀ j t, Persistent (term j t)
@@ -115,6 +122,7 @@ def NetHooks.trivial : NetHooks GF where
   req := fun _ _ => iprop(True)
   resp := fun _ _ _ _ => iprop(True)
   flight := fun _ _ => iprop(True)
+  done := fun _ _ _ _ => iprop(True)
   tn := fun _ => iprop(True)
   term_pers := fun _ _ => by infer_instance
   vote_pers := fun _ _ _ _ => by infer_instance

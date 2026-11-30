@@ -39,12 +39,14 @@ configuration's voters is `DecodeConfiguration`'s (`γ.cv = cfgDec γ.srvs`; `is
 index are applied before the scan (#68 R4: that commit index's provenance is the client's `rc.hk.commit.boot`,
 which the caller gives for every index when the option is on). A store holding a snapshot gives
 `FirstIndex` as its smallest key (`isLogStoreFirst`, for fix 2); so does one of a server whose `rc.fx` is set
-(hraft_robust lo: `isRaft` keeps it, for the compactions, and then every stored key is at least `lo`). -/
+(hraft_robust lo: `isRaft` keeps it, for the compactions, and then every stored key is at least `lo`).
+(#68 H2b, R5) The client's response law `respLaw rc i` (`isRaft` keeps it: raft's handlers make each
+answer's `done` with it at `Respond`; the trivial hooks' holds, `respLaw_trivial`). -/
 abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
   ThreadBoundLe GF (2 ^ 28) →
   ∀ (cp : Loc) (c : Config) (fsmI logsI stableI snapsI transI : GoInterfaceOk) (rpcCh : Loc)
     (γ : GNames) (i : SID) (rc : RCtx GF) (eof : GoInterface) (X : SrvDur) (tid : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cp ↦ c ∗ ⌜cfgOk c i ∧ c.PreVoteDisabled' = rc.pvd⌝ ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cp ↦ c ∗ ⌜cfgOk c i ∧ c.PreVoteDisabled' = rc.pvd ∧ respLaw rc i⌝ ∗
      isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ ⌜fsmNotBatching fsmI⌝ ∗
      isLogStore logsI rc.ownL (logWin γ rc i) ∗ ⌜go.typeSetContains logsI.ty MonotonicLogStore.ty = false⌝ ∗
      ⌜c.RestoreCommittedLogs' = false ∨ go.typeSetContains logsI.ty CommitTrackingLogStore.ty = true⌝ ∗
