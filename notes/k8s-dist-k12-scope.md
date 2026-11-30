@@ -1456,3 +1456,32 @@ Build of record (fk-lean1, at `83342b89e4`): `k8s.dist.StoreStart`, `k8s.all.Top
    `v := ⟨γ, γl, γp, seedSharedL r1 r2⟩`, `storeDoOk_of_StoreCodecLate`), then `k8s_start` (K12b-19 "`k8s_start`'s statement").
 Branch head: `83342b89e4` + this notes commit. No WIP under /shared/tmp/k12/.
 
+
+## K12b-21 (2026-11-30): the relation at the seeded state and `kInvD_alloc` done; the wand not started (context budget)
+
+Done, sorry-free, in `dist/StoreStart.lean` (now imports `etcd3.SeedSharedDefs`):
+- Pure: `foreignN n h` (n foreign steps; `foreignN_succ'`), `foreignL_iter` (closed form: items kept, rev `rv+n`, history
+  `++ padL items (rv+1) (rv+n+1)`), `seedL h k` (one seed put on the model's history at `h.st.rv + 1`),
+  `seedStepL_eq : seedStepL h k rv = seedL (foreignN (rv - h.st.rv - 1) h) k` (`a8c89d3d40`).
+- `SeedOk c h σ := KRelH h σ ∧ h.hist.length = σ.rev ∧ kvWfHist c σ ∧ keysOkP σ ∧ valsOkP σ`; `seedOk_foreignN` (foreign
+  revisions `m` → `foreignN m.length`), `seedOk_seed1` (a seed put of a workload key whose `v0` decodes to `(d, false)`),
+  `seedOk_init` (σ₀ with `kvs = []`, `changes = [[]]`, `compacted = 0`), `seedOk_seeded` (seeds A then B, `seedInv_end`'s
+  facts, `uint.nat r1 = σ1.rev + 1`, `uint.nat r2 = σ2.rev + 1`, `(fB σ2).rev + 1 < 2^63`), `kOkD_seeded`
+  (`KOkD c (seedSharedL r1 r2) (fInit _) (fB σ2) ∅ 0`) (`b1557f73b3`).
+- `oneChangeP_seeded`; `kInvD_alloc c hcd γs γsh E` (boot facts, seed facts, `r1`/`r2` facts, rev room,
+  `1 + receiptBound GF ≤ 2^61`): `ghostVar γs ½ (pfxVH regP (fB σ2)) ∗ monoListLbOwn γsh (fB σ2).changes ∗ shistOwn c σ₀ ⊢
+  |={E}=> ∃ γ, kInvD γ c (seedSharedL r1 r2) γs γsh σ₀ ∗ kStateD γ _ (fInit _)` (`4b5ebf3965`).
+Build of record (fk-lean1, at `4b5ebf3965`): `k8s.dist.StoreStart`, `k8s.all.TopLevelRobustness`, `k8s.dist.NodeLinked`:
+13196 jobs, exit 0.
+
+### START HERE (K12b-21 handoff)
+
+1. `storeOrchShare`'s wand (`DispatchDefs.lean:135`), at `Q k σ := token half ∗ seedQ …` (`seedAU`'s post): from `Q kA σ1`,
+   `Q kB σ2` and the `r1`/`r2` facts: `seedInv_end` (needs `σ1.rev < σ2.rev` from `1 < r1 < r2`, and `hfB` =
+   `seedOp_changes_prefix`) gives regP's owner half at `fB σ2` and the facts `kInvD_alloc` takes; the `monoListLbOwn` at
+   `(fB σ2).changes` and `kvRoom`/rev room from `seedQ`; `shistOwn c σ₀` allocated at the start (it is `kInvD_alloc`'s premise);
+   then `pendD_alloc` (`NoWrap ⟨seedSharedL r1 r2, []⟩`), `libState := pendDLib γl g0`, `v := ⟨γ, γl, γp, seedSharedL r1 r2⟩`,
+   the triple by `storeDoOk_of_StoreCodecLate` (needs `lateOk … v`, `svcAddr`s, `mapCtx`); `uint.nat r2 < storeRevBound`
+   from the rev room. Read `lateOk`/`StoreLate` (`StoreNodeShares.lean`) and `seedQ` (`SeedPhase.lean`) first.
+2. `k8s_start` (K12b-19 "`k8s_start`'s statement").
+Branch head: `4b5ebf3965` + this notes commit. No WIP under /shared/tmp/k12/ (only the build log).
