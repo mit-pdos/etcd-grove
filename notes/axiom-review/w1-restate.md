@@ -758,3 +758,39 @@ txnlin*, watch, restart, cache, ...), etcdstart, `raft.v3.TracedLinked`, Dsverif
 the rest of Net, SpecPlan. Risk is low: no part copies of the edited files exist, and the only break pattern
 (anonymous `MetaOk`/`OsCoh`/`OsFile` constructors) has no other match by `git grep`; a full build settles it.
 **Left:** a full build (gates) before landing; step 2 stays paused for the fork change; optional §19 (3).
+
+## 21. W1-M (2026-11-30): row 3's marker branch and lean merged, NOT built; START HERE for the next agent
+
+**Done (phase 1, no build):** `d6af3ffed6` merges `row3-marker-impl-wip/2026-11-30` (`3b0649e484`: R3-38 marker,
+`walLive`, drop records, etcd pin `fc5c79be4` on W1's `7de60dd3c`); `417af51a66` merges lean `ddbfdf8f72`
+(Perennial `f5be43244`, raft pin `f3888e784`). Commit messages list every conflict. In short:
+- **etcd pin**: row 3's `fc5c79be4` (W1's comment on `7de60dd3c` kept); Code/GeneratedProof = row 3's.
+  examples' go.mods: that etcd, lean's raft.
+- **`WAL__cut.lean`**: both sides proved the flush step independently; row 3's text (`cut_flush`, `w.drop`) with
+  W1-I/K re-applied: `hpend : h.pend = []` for `specCut`'s premise, the truncate's `o0+|out| = |tailStream|` from
+  `WalHS.split_rest0` (L~275, ~318, ~343). wal `Link.lean`: `wp_cut`'s callees in row 3's order.
+- **`TypOk`/`DsTyp`** (W1, internal; `walCodec_ok` proves `dec_typ0` for any type < 128): six types (snapDropType
+  6); `dsTyp_opDs` has the `drop` case.
+- **raft** (lean: restart raises, `rcommit`/`rhs`, `HlT`; ours: lifetime law, `StorNames.t0`): both premises in
+  `NewRawNode`/`RawNodeStart`/`RestartNode`/`setupNode`; `RestartNode`'s `hsCommitted_of_raft` at `σ.rhs` with
+  keepfix (c)'s budget via `StorContents.rhs_term`.
+- **server** (lean: `StorageHoldsHF` + `σ.b ≤ |pre++A|`; row 3 R3-34/37: `σ.b ≤` replaced by `walBaseIn`/`ViewOkB`,
+  `wal.restartOk_start` deleted): row 3's structure, every server `StorageHolds` → `StorageHoldsHF` (= the form row 3
+  meant); `newRaftNode` takes lean's `rhs_of_le` rewrite on `Hdrv`.
+- Copies regenerated (`gen-raft-tla.py`, `copy-part.py`); `gen-init.py`, `copy-part.py`, `gen-raft-tla.py --check`,
+  `tier-check.py --check`, `api-check.py` clean. No axiom, sorry, opaque or trusted text changed by a resolution;
+  single-side trusted text carried in: `TrustedCode/.../idutil.lean` docstring (D4b, ours), bbolt pin `c7bf5a9`.
+
+**Needs the build to confirm** (first suspects): `WAL__cut.lean` (the three W1 deltas); `WalEncRecs.dsTyp_opDs`;
+raft `NewRawNode`, `RawNodeStart` (~L693), `RestartNode` (~L548, ~L638, ~L987), `setupNode`; server
+`bootstrappedRaft__newRaftNode` (~L190-256: `Hrst`/`hRestartAlloc` against lean's `rhs` post), `InvWal`
+(`ViewOkB`), `WalApi`, `StopShutdown`, `EtcdServer__run`, `InvRaftNode`, `InvWalCrash*`, `InvCrashImage`; lean
+proofs that destructure the stop facts with lean's extra `σ.b ≤` component.
+
+**Next:** (1) when the coordinator says gap1c's gates are done, seed `.lake/build` from
+`/shared/etcd-grove-gap1c/.lake/build` (`cp -a`, never `-al`; `df -h /shared` ≥ 40 GB first). (2) Rerun
+`etc/gen-link.py` (all modes, `LAKE_OPTS=--packages=/shared/tmp/manifest-f5be.json`) and `etc/goose.py --check`
+(its run in phase 1: see the report). (3) Build the WAL/W1 leaves (W1-S's target lists `/shared/tmp/w1-s/batch3.txt`,
+`batch5.txt`, plus WAL `Link`, WalTester `TopLevel*`, etcdserver `Link`, raft `Link`) with
+`--packages=/shared/tmp/manifest-f5be.json` via `/shared/tmp/build-slot.sh`; fix. (4) W1 step 2 (§20 plan: the
+`Type` field proved, option (a)); note row 3's drop records now sit in the reader's fold.
