@@ -210,6 +210,82 @@ node has one report in flight; its previous write is made). By the binding's tex
   pre-boot relation; (4) `sim_made.law` lacks "other leaders' logs unchanged" (`ant_made` asks for it);
   (5) the copy multiset of append requests (`done`) is not in `antInv`; (6) `NetHooks.done` (R5) not yet.
 
+- **The σ link (helper gl, 2026-11-30; `0cd87513f9`).** *Why one is needed.* `Sim` reads, for every server, raft's exact
+  log and vote term and an upper bound on its term. Those are not monotone, so no persistent fact can carry them.
+  Raft keeps the coupling between a server's stores and `gprot`'s state only inside its own `srvDurInv` (`durBody`:
+  `logOk`, `voteMatches`, `termDurOk`). That invariant is opened with the server's own generation token (`|NC=`), so
+  another machine's thread cannot open it, nor the collector's. Every server shares the namespace `durN`. The store
+  windows (`winRes`) show the wrapper the step at its own commit, but they say nothing of *other* servers at a later
+  sync. The copy `σ` therefore needs, per server, an exclusive fraction of that server's protocol image, updated
+  together with `gprot`.
+  - *History part (built, raft side, defs tier).*
+    - `proto/GrowsH.lean`: `GrowsH` is `Grows` without `maxT`, `maxI` and the early-vote clause, since no persistent
+      fact witnesses those. It has `refl`, `trans` and `of_grows`.
+    - `gprot/Lb.lean`: `psLb γ σ` is the `GLb` (persistent part of each `GMapOf`) of every history map, plus
+      `monoListLbOwn γ.C`, the term and durable-prefix lower bounds (`srvLbs`), and the fixed parameters.
+    - `psLb_get : Inv ⊢ |={E}=> ∃ σ, ⌜GInv σ⌝ ∗ psLb σ`.
+    - `psLb_now : Inv ∗ psLb σ0 ⊢ |={E}=> ∃ σ, ⌜GInv σ ∧ GrowsH σ0 σ⌝ ∗ psLb σ`.
+    - No existing gprot definition changed.
+  - *Per-server part (stated in `Proto`; the raft side is not built).* `AntCtx GF` gains four fields:
+    - `γg`, `gprot`'s names;
+    - `lk σ D`, the client's per-server link resources at the copy and the stores' contents;
+    - `fired i w`, the wrapper's evidence that raft's step for write `w` fired;
+    - `linkMask`.
+
+    `antAt` holds `antLk = psLb γg σ ∗ lk σ (durs V)`. The link's two laws:
+    - `LinkSync`: from the copy and a caller's lower bound `σ1`, a current `GInv` state `σ'` later than both, every
+      server kept (`NodeKeeps j (D j)`: log, own leader logs and vote term kept; term and vote term within the stores').
+    - `LinkMade`: at node `i`'s commit, `MadeOk` (sc's frame premises), the other servers kept, and the link
+      following `i`'s stores.
+
+    Proved from these:
+    - `made_step`/`ant_made`, with `sim_madeH.law`: the made law over `GrowsH` and `NodeKeeps`, proposed to sc in
+      `/shared/tmp/i68h2/gl/SHARED.md`.
+    - `sync_step`/`ant_sync`, with `sim_sync.law`.
+    - `ant_register_sync`: the tracer holds `psLb σ1` with `A σ1`, and `A` is `AStableT` (stable from a lower bound
+      under term bounds). This replaces `ant_register`'s `hA`, which ranged over every state.
+    - `antInv_accF`: an invariant step with a fancy update inside.
+  - *The raft side to build* (design, not implemented; about 0.4k lines of gprot, 1–1.5k of raft call sites, 0.2k of
+    kits, 0.5k for the tracer's `svInv`).
+    - A per-server image ghost in `gprot`, `img i = (log, vterm, term auth, the leader logs it leads)`. `InvBody` holds
+      ½, `durBody` ¼, and the client ¼.
+    - The laws that change it take ½: `setTerm`, `electTerm`, `grantVote`, `becomeLeader`, `leaderAppend(Cfg)`,
+      `followerStore`, `truncate`, `installDiscard`.
+    - A hook `RaftHooks.img` with an accessor that raft opens at each such step (about 40 call sites). The client's
+      quarter lives in the tracer's `svInv`: namespace outside `storeN`, `durN` and `gprotN`, with the stores' client
+      ghosts.
+    - The commit protocol: the wrapper *arms* `svInv` before firing raft's atomic update. Raft's accessor steps the
+      image (*fired*). The wrapper then takes `fired i w`, runs `ant_made` (gprot open, outside raft's update), and
+      disarms. An `mbTok` in `antInv` rules out the intermediate states for other openers.
+    - `lk` is the mirror plus `mbTok`s, and the agreement with the client quarters gives `NodeKeeps`.
+    - `becomeLeader` is in the list because of the leader-log component: without it, `NodeKeeps`' own-leader-log
+      clause for a term the node no longer leads is not derivable from two states.
+  - *Tokens (item 2).*
+    - `Tok.leader n T` (`⟨n,T⟩ ∈ leaders`), minted by `accOk_roleLeader` from `Sim.leaderOk`, used by
+      `accOk_sendTimeoutNow` and `accOk_returnAppend`.
+    - `Tok.vote j T c`, minted by `accOk_stableSetVoteTerm` from `Sim.voteRec`, used by `accOk_roleLeader` (the own
+      vote).
+    - `Tok.ready n`, minted at the boot report, which every law reading `ready` takes (sc's premise).
+    - All three are GC-stable (`ev_tokOk_gc`, `tokOk_gc`), and their sets only grow except at a restart.
+    - **`tok_stable.law` was false as stated.** A restart (B 110-127) removes undone facts and votes and zeroes
+      `commitIndex`. The law now excludes `ev.e = "boot"`, and the deposit records `ev.e ≠ "boot"` and
+      `v'.dur = v.dur`.
+    - `S.commitIndex[k]` and `S.transfer[k]` are **not** tokens. They are the node's own fields, and its own later
+      steps lower them (restart, and `BecomeFollower`/`StartElection`/`AdoptTerm` clear `transfer`), so no token meaning
+      is stable. They belong in the node's view: `NodeV.cidx`/`xfer`, tied by `SimNode`, set by the laws of the reports
+      that change them. That change to `Sim` and the laws is not made, since it touches every law's view update.
+  - *Copy count (item 4, design only).* `sim_replyAppendOk` needs the request in flight in `msgs`, so `Sim` needs
+    `flight = some m → m ∈ msgs ∨ cur.term > m.term`. `sim_recvAppend` can establish this only from the copy count:
+    `isGarbage` (Binding 799) keeps an append while `count(done[n], m) > 0`. The plan for `antInv`:
+    - a `ghostMap` of outstanding copies `(n, m, id)`, each exclusive: R1's `req` token, minted at a reported
+      `rpc.send` and consumed at `rpc.recv`;
+    - the pure invariant `#copies(n, m) ≤ count(done[pos n], m) ∨ currentTerm[n] > m.term`;
+    - a pure law `cp_step.law`: other steps keep `done[n]` for `m`, or the term passed.
+
+    Not built.
+  - **Still open:** the raft side of the link (above); `sim_madeH` and `sim_sync` (statements only); the
+    `NodeV.cidx`/`xfer` view; the copy count; ip's (3) is answered by sc's `sim_init`.
+
 ## 5. Raft-side changes (the hooks), with estimates
 
 Approved by the coordinator (2026-11-30) as proof-internal changes to raft's own specs and proofs: no
