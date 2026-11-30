@@ -914,3 +914,19 @@ Link up to date, `goose.py --check` rc 0 against Perennial `d76fe0fd5`.
    `notes/specs-only/ledger.md` first. Then etcdstart's `walBoot0` (`WalAreas.lean`), `RepairDecode`,
    `CrashStart`, `CutCrash`, `PurgeW1`, the WalTester reference (`SimFold`). Last: `W1.lean`'s `W1Bytes`
    (trusted text: report before/after first).
+
+**Build** `20261130-090215-462467` (`/shared/tmp/w1/build-e2.log`; targets `/shared/tmp/w1/targets-e.txt`, W1-B's
+`targets1.txt` ∪ `snaptargets.txt`, 300 modules): **all built**, incl. the WAL, etcdserver and raft `Link`s,
+WalTester `TopLevelRobustness`/`TopLevelWitness`, walfs/crashlog/bboltfs `TopLevel*`. One merge break, fixed in
+`81951d330a`: row 3's `WAL__RecordSnapshotDrop` called lean's `walTail_append`; W1's (W1-J) also takes the held
+`osMeta` half, the inode and `noRz` (as `SaveSnapshot`'s call). No statement, axiom, sorry or trusted text changed.
+**TCB collections not run:** `tcb-report.py --check` refuses unless every root of the tree is built
+(`proof_roots.check_built`: 689 stale modules, Net/dsverify/... outside the W1 targets); needs a full build first.
+
+**START HERE (next agent):** (1) a full build (`/shared/tmp/build-slot.sh etc/timed-build.py
+--packages=/shared/tmp/manifest-d76f.json`), then `LAKE_OPTS=--packages=/shared/tmp/manifest-d76f.json
+etc/tcb-report.py --collection etc/tcb-collections/{wal-fsext,wal-safe,wal-tester}.txt --check` (report a
+difference; do not update). (2) Step 2 item 1: `git apply /shared/tmp/w1/e/{Abs,TailCrash,TailCrashRep,TailCrashW}.lean.patch
+/shared/tmp/w1/e/TailCrashPure-ctx.patch` (all `--check` clean at `81951d330a`), `lean-check -a` each edited file
+in import order (`Abs`, `TailCrashPure`, `TailCrashW`, `TailCrash`, `TailCrashRep`), then item 2 (`PendStop`'s
+consumers break there, §23 (2): one commit with the reader).
