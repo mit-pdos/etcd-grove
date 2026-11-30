@@ -1,9 +1,9 @@
 /-
-Lean-first (no Rocq counterpart). #68 H1 W0 (2026-11-29): `s.clone()`: a new `*State`, a copy of `s`'s struct, owned; `s`'s points-to (read-only, or owned: an action clones the successor it builds) given back.
+Lean-first (no Rocq counterpart). #68 H1 (2026-11-29): `s.clone()`: a copy of the struct, owned, holding the same state.
 -/
 module
 
-public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.SpecVocab
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Rep
 
 @[expose] public section
 
@@ -22,14 +22,13 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.check.Assumptions]
 
-/-- `s.clone()`: a new `*State`, a copy of `s`'s struct, owned; `s`'s points-to (read-only, or owned: an action clones the successor it builds) given back. -/
+/-- `s.clone()`: a new `*State` whose struct is a copy of `s`'s, owned (its fields are then set by
+the action building a successor), holding the same Lean state (`State.clone s = s`). -/
 abbrev State.clone.spec : Prop :=
-  ∀ (p : Loc) (dq : DFrac) (g : G.State) (s : State),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check ∗
-      p ↦{dq} g ∗
-      stateFields g s }}
+  ∀ (p : Loc) (s : State),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check ∗ stateRO p s }}
     (App (Val (p @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.check.State.ty @!! go!"clone")) (Val #()))
-  {{ (q : Loc), RET #q; p ↦{dq} g ∗ stateOwn q s }}
+  {{ (q : Loc), RET #q; stateOwn q s }}
 
 end spec
 
