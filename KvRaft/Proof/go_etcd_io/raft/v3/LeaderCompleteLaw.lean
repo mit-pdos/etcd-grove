@@ -578,10 +578,9 @@ theorem raftState_cmtBefore_agree (γ : Cluster) (N : Namespace) (E : CoPset) (H
   icases keep_pure (durShares_campK (ApiImpl.Cluster.raft γ) id S.term (1 : Qp).half E' F0 kw) $$ [$Hsh $HcK]
     with ⟨⟨Hsh, -⟩, %HEc⟩
   iunfold campLink at Hlink
-  icases Hlink with (%Hlk | ⟨%L, #HL, %HLne⟩)
+  icases Hlink with (%Hlk | #HnL)
   rotate_left
-  · icases isLeader_unique (ApiImpl.Cluster.raft γ) L id S.term $$ HL Hsl with %h
-    exact absurd h HLne
+  · iexfalso; iapply noLead_leader (ApiImpl.Cluster.raft γ) id S.term $$ HnL Hsl
   have hF0 := Hlk F0 kw HEc
   imod cmtBefore_core γ N E HE m0 id T0 S.term l (fp ++ S.ents) F0 kw HT0 hwX hF0
     $$ Hcl Hfix Hcb Hsl HcK HrX with %Hag
@@ -626,8 +625,19 @@ theorem raftState_leadAgree (γ : Cluster) (N : Namespace) (E : CoPset) (HE : �
   icases Hdur with ⟨%E', Hsh, #Hpers, #Hslot⟩
   ihave #Hfacts := Hpers
   iunfold durPers at Hfacts
-  icases Hfacts with ⟨%kd, %fp, %hf, #Hents, -, #Hpre, -, -, -, -, -, -, -, -, #Hlink, %Hset⟩
+  icases Hfacts with ⟨%kd, %fp, %hf, #Hents, -, #Hpre, -, -, -, -, -, -, -, -, #Hlink, #Hset⟩
   obtain ⟨-, -, -, -, hfull, hwf, -, -, -⟩ := hf
+  iunfold campSet at Hset
+  icases Hset with (%Hset | #HnL)
+  rotate_left
+  · -- (2026-11-30, #66 tier 2) the node does not lead `S.term` (`noLead`)
+    imodintro
+    isplitl [Hsh]
+    · iunfold raftState; iunfold ApiImpl.raftStateU; iframe Hterm Hbudget
+      iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot
+    iintro !> #Hsl
+    iunfold snapshotLeader at Hsl
+    iexfalso; iapply noLead_leader (ApiImpl.Cluster.raft γ) id S.term $$ HnL Hsl
   ihave #HrX := logRecs_full (ApiImpl.Cluster.raft γ) S.base fp S.ents hfull $$ Hpre Hents
   have hwX := full_wf S.base fp S.ents hfull hwf
   -- the key of `S.term`: set (the term is past `T0`, so not the initial `0`)
@@ -654,7 +664,7 @@ theorem raftState_leadAgree (γ : Cluster) (N : Namespace) (E : CoPset) (HE : �
     icases isCampK_agree (ApiImpl.Cluster.raft γ) id S.term x.1 F0 x.2 kw $$ HxK HcK with %Heq
     have HEc : E'.camps !! S.term = some (F0, kw) := by rw [hx, ← Heq.1, ← Heq.2]
     iunfold campLink at Hlink
-    icases Hlink with (%Hlk | ⟨%L, #HL, %HLne⟩)
+    icases Hlink with (%Hlk | #HnL)
     · have hF0 := Hlk F0 kw HEc
       imod cmtBefore_core γ N E HE m0 id T0 S.term l (fp ++ S.ents) F0 kw HT0 hwX hF0
         $$ Hcl Hfix Hcb Hsl HcK HrX with %Hag
@@ -663,8 +673,7 @@ theorem raftState_leadAgree (γ : Cluster) (N : Namespace) (E : CoPset) (HE : �
       rcases Hag with Hnil | ⟨P, hl, hP, hag⟩
       · subst Hnil; intro i e _ h; simp at h
       · exact durLogAgrees_of S fp P l hfull hl hP hag
-    · icases isLeader_unique (ApiImpl.Cluster.raft γ) L id S.term $$ HL Hsl with %h
-      exact absurd h HLne
+    · iexfalso; iapply noLead_leader (ApiImpl.Cluster.raft γ) id S.term $$ HnL Hsl
   · -- closed: no leader of `S.term` is `id`
     iexfalso
     iapply isCampNone_campK (ApiImpl.Cluster.raft γ) id S.term F0 kw $$ Hnone HcK

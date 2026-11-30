@@ -526,7 +526,7 @@ theorem cut_durPers (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (
   · rw [Hc, ← HF]; iunfold cprefix at Hcmt; iexact Hcmt
   isplitr
   · rw [Ht, ← HF]; iexact Hclink
-  · ipureintro; right; rw [Ht]; exact Hset
+  · iapply campSet_intro; right; rw [Ht]; exact Hset
 
 /-- (2026-11-02, stage II (p)) `ConfI1` is monotone in the commit. -/
 theorem ConfI1.mono {l : List EntryM} {c c' : Nat} (H : ConfI1 l c) (h : c ≤ c') : ConfI1 l c' :=

@@ -613,6 +613,64 @@ instance campOwn_persistent (γ : RaftNames) (id : w64) (camps : GMap w64 (List 
     (s : PState) (F : List EntryM) : Persistent (campOwn (GF := GF) γ id camps s F) := by
   unfold campOwn; split <;> infer_instance
 
+/-- (2026-11-30, #66 tier 2, T1) **Node `id` does not lead `T`, for good**: another node does
+(`isLeader_unique`), or `T` is the bootstrap log's term, which no node leads
+(`isLeader_boot_false`). What the campaign link and the campaign map's closure fall back to where
+`id`'s record of `T` is not a prefix of its log, or not set: a node restarted at a term raised to its
+log's last entry's, which it never campaigned in (`durPers_cutLag`). -/
+def noLead (γ : RaftNames) (id T : w64) : IProp GF :=
+  iprop((∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝) ∨ ⌜γ.reBoot ≠ [] ∧ T = W64 1⌝)
+
+instance noLead_persistent (γ : RaftNames) (id T : w64) : Persistent (noLead (GF := GF) γ id T) := by
+  unfold noLead; infer_instance
+
+/-- `id` does not lead a term it does not lead. -/
+theorem noLead_leader (γ : RaftNames) (id T : w64) :
+    ⊢ noLead (GF := GF) γ id T -∗ isLeader γ id T -∗ False := by
+  iintro #Hn #Hl
+  iunfold noLead at Hn
+  icases Hn with (⟨%L, #HL, %HLne⟩ | %Hb)
+  · icases isLeader_unique γ L id T $$ HL Hl with %h
+    exact absurd h HLne
+  · obtain ⟨Hne, rfl⟩ := Hb
+    iapply isLeader_boot_false γ id Hne $$ Hl
+
+/-- Another node leading `T`. -/
+theorem noLead_other (γ : RaftNames) (id L T : w64) :
+    L ≠ id → isLeader (GF := GF) γ L T ⊢ noLead γ id T := by
+  intro Hne
+  iintro #Hl
+  unfold noLead
+  ileft; iexists L; iframe Hl; ipureintro; exact Hne
+
+/-- (2026-11-30, #66 tier 2, T1) **The campaign map's closure at a durable state**: its term's key
+set (a record, or closed), the initial state's term `0` excepted; or the node does not lead the
+term (`noLead`: a node restarted at a term raised to its log's last, which it never campaigned in). -/
+def campSet (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) (T : w64) : IProp GF :=
+  iprop(⌜uint.Z T = 0 ∨ (camps !! T).isSome⌝ ∨ noLead γ id T)
+
+instance campSet_persistent (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64))
+    (T : w64) : Persistent (campSet (GF := GF) γ id camps T) := by
+  unfold campSet; infer_instance
+
+theorem campSet_intro (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) (T : w64) :
+    (uint.Z T = 0 ∨ (camps !! T).isSome) → ⊢ campSet (GF := GF) γ id camps T := by
+  intro H
+  unfold campSet
+  ileft; ipureintro; exact H
+
+/-- A closure at a set key, or at the same term, moves to maps with that key. -/
+theorem campSet_mono (γ : RaftNames) (id : w64) (c1 c2 : GMap w64 (List EntryM × w64)) (T : w64) :
+    ((c1 !! T).isSome → (c2 !! T).isSome) →
+    campSet (GF := GF) γ id c1 T ⊢ campSet γ id c2 T := by
+  intro H
+  unfold campSet
+  iintro (%h | #h)
+  · ileft; ipureintro; rcases h with h | h
+    · exact .inl h
+    · exact .inr (H h)
+  · iright; iexact h
+
 /-- (2026-11-24, the leader-completeness law: `notes/etcd-dist-d6.md`, T4 round 4) **The campaign
 link**: node `id`'s campaign record of term `T` in `camps`, if any, is a prefix of its full log
 `F`, unless another node leads `T` (whose messages may have cut `F` since: a candidate that lost
@@ -620,7 +678,7 @@ link**: node `id`'s campaign record of term `T` in `camps`, if any, is a prefix 
 or by a message of the term's leader. -/
 def campLink (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) (T : w64)
     (F : List EntryM) : IProp GF :=
-  iprop(⌜∀ F0 k, camps !! T = some (F0, k) → F0 <+: F⌝ ∨ ∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝)
+  iprop(⌜∀ F0 k, camps !! T = some (F0, k) → F0 <+: F⌝ ∨ noLead γ id T)
 
 instance campLink_persistent (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64))
     (T : w64) (F : List EntryM) : Persistent (campLink (GF := GF) γ id camps T F) := by
@@ -648,7 +706,7 @@ theorem campLink_leader (γ : RaftNames) (id L : w64) (camps : GMap w64 (List En
   intro Hne
   unfold campLink
   iintro #Hl
-  iright; iexists L; iframe Hl; ipureintro; exact Hne
+  iright; iapply noLead_other γ id L T Hne $$ Hl
 
 /-- A candidate's record is its full log. -/
 theorem campLink_cand (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) (s : PState)
@@ -3108,8 +3166,9 @@ def durPers (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) : IProp GF
     -- (2026-11-24, the leader-completeness law) the campaign link of `S`'s term (`campLink`)
     campLink γ id E.camps S.term (fp ++ S.ents) ∗
     -- (2026-11-24, the campaign map's closure) `S`'s term has its campaign map key set: a record,
-    -- or closed (`campNone`, which the cut adds); the initial state's term `0` excepted
-    ⌜uint.Z S.term = 0 ∨ (E.camps !! S.term).isSome⌝)
+    -- or closed (`campNone`, which the cut adds); the initial state's term `0` excepted; (2026-11-30,
+    -- #66 tier 2) or the node does not lead it (`noLead`: a restart raised the term)
+    campSet γ id E.camps S.term)
 
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 2048 in

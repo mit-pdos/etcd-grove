@@ -173,6 +173,61 @@ theorem cut_ack_wit (γ : RaftNames) (S0 : RaftState) (F0 FH X : List EntryM) (b
   refine ⟨full_term_at_some X k.2 x HsX (by omega), ?_⟩
   rw [HtSH k.2 (by omega)]; exact Hag k.2 (by omega)
 
+/-- A node's own leadership of `T` has its campaign record of `T` entered. -/
+theorem durShares_leader (γ : RaftNames) (id T : w64) (q : Qp) (E : DurMaps) :
+    ⊢ durShares (GF := GF) γ id q E -∗ isLeader γ id T -∗
+      durShares γ id q E ∗ ⌜(E.camps !! T).isSome⌝ := by
+  iintro Hsh #Hl
+  iunfold isLeader at Hl
+  icases Hl with ⟨%qw, #Hw⟩
+  icases isWin_core γ id T qw $$ Hw with ⟨%c, #Hc⟩
+  iunfold isWinCore at Hc
+  icases Hc with ⟨%γw, %F0, %k, %M, -, #HcK, -⟩
+  iunfold isCampK at HcK
+  icases HcK with ⟨%γc, %Hc, #Hf, -⟩
+  iunfold durShares at Hsh
+  icases Hsh with ⟨%γv, %γa, %γc', %γl, %γe, %Hγ, Hv, Ha, Hcm, Hl, He⟩
+  have h := Hc.1
+  rw [Hγ.2.2.1] at h
+  cases h
+  ihave %HE := ghost_map_lookup $$ Hcm Hf
+  isplitl [Hv Ha Hcm Hl He]
+  · unfold durShares; iexists γv, γa, γc, γl, γe; iframe Hv Ha Hcm Hl He; ipureintro; exact Hγ
+  ipureintro; rw [HE]; rfl
+
+/-- **The last entry's term is not the node's to lead** when it has no campaign key there: the
+entry's record names its leader, another node (the node's own leadership would have its key), or
+it is a bootstrap entry, whose term no node leads. -/
+theorem last_noLead (γ : RaftNames) (id : w64) (q : Qp) (E : DurMaps) (F : List EntryM) :
+    PlogWf base0 F → F ≠ [] → E.camps !! (plogLast base0 F).term' = none →
+    ⊢ durShares (GF := GF) γ id q E -∗ logRecs γ base0 F -∗
+      durShares γ id q E ∗ noLead γ id (plogLast base0 F).term' := by
+  intro Hwf Hne Hn
+  iintro Hsh #Hr
+  obtain ⟨e, He⟩ : ∃ e, F.getLast? = some e := by
+    cases h : F.getLast? with
+    | none => exact absurd (List.getLast?_eq_none_iff.mp h) Hne
+    | some e => exact ⟨e, rfl⟩
+  have Hk := getLast?_some_getElem? F e He
+  have HL : plogLast base0 F = entId e := by unfold plogLast; rw [He]
+  rw [HL] at Hn ⊢
+  simp only [entId] at Hn ⊢
+  have Hix := Hwf _ _ Hk
+  rw [base0_index] at Hix
+  ihave ⟨%pt, -, #HeR⟩ := logRecs_lookup γ F (F.length - 1) e Hk
+    (by have := uint_Z_lt e.Index'; push_cast at Hix; omega) $$ Hr
+  iunfold isEntryR at HeR
+  icases HeR with (⟨%l, %γt, %b, %l0, %F0, #Hl, -⟩ | ⟨%Hb, -⟩)
+  · by_cases Hid : l = id
+    · subst l
+      icases durShares_leader γ id e.Term' q E $$ Hsh Hl with ⟨Hsh, %Hs⟩
+      exfalso; rw [Hn] at Hs; cases Hs
+    · iframe Hsh
+      iapply noLead_other γ id l e.Term' Hid $$ Hl
+  · iframe Hsh
+    unfold noLead; iright; ipureintro
+    exact ⟨BootRec_ne _ _ _ Hb, Hb.2.2.1⟩
+
 /-- (2026-11-30, #66 tier 2, T1) **`durPers` of a cut restarted at its log's last term, generic**:
 the cut state `{S0 with term := Tk, vote := Vk, base := b', ents := esH, commit := cH}` over the
 entered maps `E0` (`Tk` the larger of `S0.term` and the cut log's last term; the vote `S0`'s, or none
@@ -210,8 +265,8 @@ theorem durPers_cutLag_core (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftS
   ihave ⟨%HwX, #HrX⟩ := leadFull_wf γ L' X $$ HX
   iunfold durPers at Hd0 Hd'
   icases Hd0 with ⟨%kd0, %fp0, %Hp0, #HrS0, -, #Hfp0, #Hvl0, #Hhs0, -, #Hag0, #Hci0, #Hc0,
-    #Hinv, #Hw0⟩
-  icases Hd' with ⟨%kd', %fp', %Hp', #HrS', #Hbo', #Hfp', -, -, -, -, -, #Hc', -, -⟩
+    #Hinv, #Hw0, #Hcl0, #Hst0⟩
+  icases Hd' with ⟨%kd', %fp', %Hp', #HrS', #Hbo', #Hfp', -, -, -, -, -, #Hc', -, -, -, -⟩
   obtain ⟨Hvh0, Hak0, Hcp0, Hev0, Hfull0, Hwf0, -, HsC0, HcL0⟩ := Hp0
   obtain ⟨-, -, -, -, Hfull', Hwf', -, HsC', HcL'⟩ := Hp'
   replace Hfull' : FullOk b' fp' := Hfull'
@@ -325,6 +380,86 @@ theorem durPers_cutLag_core (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftS
       · iexists qw; rw [← HLeq]; iframe Hw; ipureintro; exact Hnq
       ipureintro
       cases kd0 <;> simp only [bndD] <;> omega
+  -- the campaign link and the closure: at a raised term no record, and the last entry's leader is
+  -- another node; at `S0.term`, `S0`'s record extends to the cut log through the witness's leader
+  ihave ⟨Hsh, #HlinkH, #HsetH⟩ : durShares γ id q E0 ∗ campLink γ id E0.camps Tk (fp' ++ esH) ∗
+      campSet γ id E0.camps Tk $$ [Hsh]
+  · rcases HTk with ⟨Hr, HTkτ, -⟩ | ⟨Hr, HTkS, -⟩
+    · have HnoneK : E0.camps !! Tk = none := by
+        cases h : E0.camps !! Tk with
+        | none => rfl
+        | some v => have := Hcp0 Tk (by rw [h]; rfl); rw [HTkτ] at this; omega
+      have HneF : fp' ++ esH ≠ [] := by
+        intro h
+        have h2 : plogLastIndexZ base0 (fp' ++ esH) = 0 := by
+          rw [h]; unfold plogLastIndexZ; rw [base0_index]; rfl
+        have := uint_Z_nonneg S0.base.index'
+        omega
+      ihave ⟨Hsh, #HnL⟩ := last_noLead γ id q E0 (fp' ++ esH) HwFH HneF
+        (by rw [HlastF, ← HTkτ]; exact HnoneK) $$ Hsh HrFH
+      iframe Hsh
+      isplitr; · iapply campLink_none γ id _ _ _ HnoneK
+      unfold campSet; iright; rw [HTkτ, ← HlastF]; iexact HnL
+    · subst HTkS
+      iframe Hsh
+      isplitr
+      · iunfold campLink at Hcl0
+        icases Hcl0 with (%Hl0 | #Hn0)
+        rotate_left
+        · unfold campLink; iright; iexact Hn0
+        have HLS : L' = S0.term := uint_Z_inj.mp (by omega)
+        subst HLS
+        icases leadFull_camp γ S0.term X $$ HX with ⟨%ldr, %Fw, #Hldr, #Hcw, %HFw⟩
+        by_cases Hid : ldr = id
+        rotate_left
+        · unfold campLink; iright; iapply noLead_other γ id ldr S0.term Hid $$ Hldr
+        subst ldr
+        ihave %Hrec : ⌜∀ F0 k, E0.camps !! S0.term = some (F0, k) → F0 = [] ∨ F0 = Fw⌝ $$ []
+        · cases hc : E0.camps !! S0.term with
+          | none => ipureintro; intro F0 k h; cases h
+          | some r =>
+            iunfold durFrags at Hfr
+            icases Hfr with ⟨-, -, #Hfc, -⟩
+            ihave #Hx := BigSepM.bigSepM_lookup (Φ := fun (t : w64) (x : List EntryM × w64) =>
+              campFrag (GF := GF) γ id t x) hc $$ Hfc
+            iunfold campFrag at Hx
+            icases Hx with (#HxK | ⟨%Hxn, -⟩)
+            · ihave #Hc1 := isCampK_camp γ id S0.term r.1 r.2 $$ HxK
+              icases isCamp_agree γ id S0.term r.1 Fw $$ Hc1 Hcw with %He
+              ipureintro; intro F0 k h
+              have h' := Option.some.inj h; subst h'
+              exact Or.inr He
+            · ipureintro; intro F0 k h
+              have h' := Option.some.inj h; subst h'
+              left; have := congrArg Prod.fst Hxn; simpa [campNone] using this
+        by_cases Hcase : ∃ k0, E0.camps !! S0.term = some (Fw, k0)
+        · obtain ⟨k0, Hk0⟩ := Hcase
+          have HFwF0 := Hl0 Fw k0 Hk0
+          have HFwlt : (Fw.length : Int) < uint.Z x := by
+            refine Int.lt_of_not_ge (fun Hge => HconfF ?_)
+            have hs : (plogTermAt base0 Fw x).isSome := plogTermAt_in_range _ _ _
+              ⟨by rw [base0_index]; exact uint_Z_nonneg _, by unfold plogLastIndexZ; rw [base0_index]; omega⟩
+            rw [plogTermAt_prefix _ _ _ x HFwF0 hs, ← HagX x (Int.le_refl _),
+              plogTermAt_prefix _ _ _ x HFw hs]
+          have Hn64 : uint.Z (W64 (Fw.length : Int)) = (Fw.length : Int) := by
+            have := uint_Z_lt x
+            exact uint_Z_W64 _ (by omega) (by omega)
+          have HsXn : (plogTermAt base0 X (W64 (Fw.length : Int))).isSome :=
+            full_term_at_some X _ x HsX (by rw [Hn64]; omega)
+          icases full_take_eq γ X (fp' ++ esH) (W64 (Fw.length : Int)) HwX.1 HwFH HsXn
+            (HagX _ (by rw [Hn64]; omega)) $$ HrX HrFH with %Htk
+          rw [Hn64] at Htk
+          simp only [Int.toNat_natCast] at Htk
+          unfold campLink; ileft; ipureintro
+          intro F0 k Hk; rw [Hk0] at Hk; cases Hk
+          rw [List.prefix_iff_eq_take, ← Htk]
+          exact List.prefix_iff_eq_take.mp HFw
+        · unfold campLink; ileft; ipureintro
+          intro F0 k Hk
+          rcases Hrec F0 k Hk with h | h
+          · subst h; exact List.nil_prefix
+          · subst h; exact absurd ⟨k, Hk⟩ Hcase
+      · iexact Hst0
   -- the acknowledgements' agreement: at a raised term vacuous, at `S0.term` through the witness
   ihave #Hai : [∗map] k ↦ _u ∈ E0.acks, ackInF γ k.1 k.2 $$ []
   · iapply Hw0 $$ Hfr
@@ -443,7 +578,9 @@ theorem durPers_cutLag_core (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftS
     iapply hist_wit γ (fp0 ++ S0.ents) (fp' ++ esH) X k.1 k.2 x L' _
       (by have := uint_Z_nonneg S0.base.index'; omega) HsX HagX HconfF (by omega) HB.2 $$ h0' HX
   isplitr; · iexact Hres
-  iexact Hw0
+  isplitr; · iexact Hw0
+  isplitr; · iexact HlinkH
+  iexact HsetH
 
 /-- **`durPers_cutLag_core` at the restart's raise** (`RaftState.lagOf`), the batch any state `S'`
 with the log `(b', es')`. -/
