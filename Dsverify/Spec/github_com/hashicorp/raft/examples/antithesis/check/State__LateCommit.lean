@@ -28,7 +28,7 @@ abbrev State.LateCommit.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check ∗
       stateRO p s ∗
       stateOwn np ns ∗
-      ⌜0 ≤ sint.Z k ∧ sint.Z k < s.cfg.server.length ∧ Config.Bounded s.cfg ∧ s.lateCommit ns (sint.nat k) (sint.Z c) = .ok o⌝ }}
+      ⌜0 ≤ sint.Z k ∧ sint.Z k < s.cfg.server.length ∧ ns.cfg = s.cfg ∧ Config.Bounded s.cfg ∧ s.lateCommit ns (sint.nat k) (sint.Z c) = .ok o⌝ }}
     (App (App (App (Val (p @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.check.State.ty @!! go!"LateCommit")) (Val #np)) (Val #k)) (Val #c))
   {{ (q : Loc) (ok : Bool), RET (PairV #q #ok); succOwn q ok o }}
 
