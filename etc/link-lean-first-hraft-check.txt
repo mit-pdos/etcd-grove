@@ -180,6 +180,11 @@ State__Return: State__clone State__idx Event__kind Event__resp Resp__granted Res
 State__SnapStore: Set__Has State__idx Event__kind State__Installing State__Replaces factsHas Event__index State__FirstDiff State__clone setLog setInt setConfirmed State__InstallSnapshot State__Pre State__Remember At Event__term State__Skipped Event__commit State__SeeCommit Max State__Machine
 State__LogDelete: Set__Has State__idx Event__to Event__from State__clone State__CompactLog State__Pre State__Remember State__DeleteSuffix EntriesEqual SubSeq
 
+# P2 (boot)
+State__FirstDiff: At
+State__Boot: Set__Has Event__lastIndex SetAdd State__idx State__Recovered State__clone setUndo State__Restart recoveredHead SubSeq Concat State__recoveredTail State__RestartAs
+State__CommitRecOf: Event__e Event__kind State__Over Event__req Req__term TermLogs__Get Req__commit State__SendCommits State__idx State__LedRec State__SnapReq Set__Has Event__commit Event__resp Resp__success Req__index State__LateApply State__ApplyFollows
+
 # P3 (rep): the templates (TermAt .. State.BecomeFollower), binding.go's GC part and dispatch, check.go
 TermAt:
 SubSeq:
