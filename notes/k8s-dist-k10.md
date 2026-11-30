@@ -1757,3 +1757,34 @@ brief's (`IsResourceExpired` only), so a hard stop. Measured (not committed): ad
    `errors_IsResourceExpired: ?` → its callees) so the cache Link's `h_errors_IsResourceExpired` goes too; then
    `wp_compacted` in `dist/RunStoreLinked.lean` takes `apierrors.wp_IsResourceExpired` instead of the hypothesis.
    No axiom is removed (it was a hypothesis), so no TCB baseline change is expected; `etc/tcb-report.py --check` anyway.
+
+## K10-43 (2026-11-30): `ReasonForError` translated and proved; `IsResourceExpired` proved; `wp_compacted` without hypothesis
+
+**Commits.** `364963bcd4`: `errors.toml`'s `translate` gains `"ReasonForError"` (decided by etcd-grove-03);
+`etc/goose.py --project k8s-apiserver --perennial /shared/perennial-f5be43244` regenerated `errors.lean`: the diff is
+`ReasonForError.impl` and its `Assumptions` unfold field only, byte-identical to K10-42's trial
+(`/shared/tmp/k10/reasonforerror.diff`; this run's `/shared/tmp/k10/k1043-trans.diff`); `--check --project
+k8s-apiserver` passes. `91af408202`: `Spec/.../errors/ReasonForError.lean` (the reason only, `reasonAndCodeForError.spec`'s
+form; precondition `⌜err = nil⌝ ∨ apiErrOk err`, `nil` being a `.plain` error, `plainLeaf`) and its proof (`reasonAndCodeForError`'s,
+the nil disjunct turned into `apiErrOk`). `521403865d`: `IsResourceExpired.wp_proof` over `ReasonForError.spec` (spec file
+untouched; its header still calls it "a named hypothesis": a comment to refresh). `263bbc802d`: `k8s_dist.wp_compacted
+[HasExt reflectExt]` in `RunStoreLinked` links `IsResourceExpired.wp_proof (ReasonForError.wp_proof errors.AsNoMatch.wp_proof)`
+by hand, no hypothesis. All four files `lean-check -a`: 0 errors (fk-lean1).
+
+**Not committed** (context stop): the cache Link: `etc/link-lean-first-k8scache.txt` (`errors_ReasonForError: errors_AsNoMatch`,
+`errors_IsResourceExpired: errors_ReasonForError`, the `?` line dropped) and `etc/gen-link.py --k8scache`'s output (drops
+`h_errors_IsResourceExpired`; `isExpiredError`, `ListPager.list`/`ListWithAlloc`, `Reflector.list` gain `[HasExt reflectExt]`;
+no other Link or Results names them): `/shared/tmp/k10/k10-43-cachelink.patch`, generated and `gen-link`-consistent, NOT compiled.
+`tier-check --check` and every `etc/api/*.txt` `--check` pass.
+
+**Not done:** build of record; `etc/tcb-report.py` (k8s, clientgo-cache, clientgo-informers collections). Expected: no
+axiom/sorry/opaque change (a hypothesis left, nothing axiomatic added).
+
+### Handoff K10-43 (START HERE)
+
+1. Branch `k12a/2026-11-29` at `263bbc802d` + these notes. Lean not merged.
+2. `git apply /shared/tmp/k10/k10-43-cachelink.patch` (or rerun the list edit + `etc/gen-link.py --k8scache`); commit once built.
+3. Build of record on fk-lean1 over `etc/importers.py --leaves` of `Code/k8s_io/apimachinery/pkg/api/errors.lean` and the
+   changed files (incl. `k8s.all.TopLevelRobustness`, `k8s.etcd3.Results`, `k8s.dist.RunStoreLinked`, cache Link/Results).
+4. `etc/tcb-report.py --collection etc/tcb-collections/{k8s,clientgo-cache,clientgo-informers}.txt --check` on fk-lean1; expect no change.
+5. Optional: refresh `Spec/.../errors/IsResourceExpired.lean`'s header comment (not its statement).
