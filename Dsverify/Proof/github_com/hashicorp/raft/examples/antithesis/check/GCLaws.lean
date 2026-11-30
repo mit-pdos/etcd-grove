@@ -56,6 +56,24 @@ theorem gcl_staleLed_eq (s : State) :
     simp only [List.filterMap_cons, List.filter_cons]
     by_cases h : s.over q.1 <;> simp [h, ih]
 
+theorem gcl_any_take_succ {α : Type} [Inhabited α] (l : List α) (f : α → Bool) (n : Nat) (h : n < l.length) :
+    (l.take (n + 1)).any f = ((l.take n).any f || f l[n]!) := by
+  have e1 : l[n]! = l[n] := by rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem h]; rfl
+  rw [e1, List.take_succ_eq_append_getElem h, List.any_append]
+  simp
+
+theorem gcl_all_take_succ {α : Type} [Inhabited α] (l : List α) (f : α → Bool) (n : Nat) (h : n < l.length) :
+    (l.take (n + 1)).all f = ((l.take n).all f && f l[n]!) := by
+  have e1 : l[n]! = l[n] := by rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem h]; rfl
+  rw [e1, List.take_succ_eq_append_getElem h, List.all_append]
+  simp
+
+theorem gcl_sint_eq_iff (a b : w64) : a = b ↔ sint.Z a = sint.Z b :=
+  ⟨fun h => h ▸ rfl, fun h => BitVec.toInt_inj.mp h⟩
+
+theorem getElem!_mem' {α : Type} [Inhabited α] {l : List α} {n : Nat} (h : n < l.length) : l[n]! ∈ l := by
+  rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem h]; exact List.getElem_mem h
+
 end proof
 
 end HraftCheck
