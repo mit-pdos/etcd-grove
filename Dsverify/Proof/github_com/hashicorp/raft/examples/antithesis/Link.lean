@@ -47,8 +47,12 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.trace
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__Attach
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__Boot
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__FSM
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__Logs
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__Stable
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__Transport
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__await
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__beforeSend
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__beforeWrite
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__commitIndex
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__flushReply
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__observe
@@ -84,6 +88,15 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.trace
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedFSM__Apply
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedFSM__Restore
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedFSM__Snapshot
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs__FirstIndex
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs__GetLog
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs__LastIndex
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs__StoreLog
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs__StoreLogs
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable__Get
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable__GetUint64
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable__Set
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable__SetUint64
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport__AppendEntries
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport__AppendEntriesPipeline
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport__Consumer
@@ -95,6 +108,8 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.trace
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport__RequestVote
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport__SetHeartbeatHandler
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport__TimeoutNow
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport__deliver
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport__deliverOne
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.typeName
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.voteReq
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.voteResp
@@ -575,35 +590,27 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
 variable [rsem : github_com.hashicorp.raft.Assumptions]
+variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
+
+theorem antithesis.tracer.Tracer.wp_Logs : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.Logs.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.Logs.wp_proof
+
+theorem antithesis.tracer.Tracer.wp_Stable : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.Stable.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.Stable.wp_proof
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions]
 
 theorem antithesis.tracer.Tracer.wp_await : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.await.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.await.wp_proof
-
-end link
-
-section link
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
-variable [rsem : github_com.hashicorp.raft.Assumptions] [hRB : ReceiptBoundLe GF (2 ^ 62)]
-variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
-
-theorem antithesis.tracer.Tracer.wp_beforeSend : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.beforeSend.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.beforeSend.wp_proof antithesis.tracer.Tracer.wp_await antithesis.tracer.Tracer.wp_syncRole
-
-end link
-
-section link
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
-
-theorem antithesis.tracer.wp_errNoSnapshots : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.errNoSnapshots.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.errNoSnapshots.wp_proof
 
 end link
 
@@ -628,6 +635,71 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
 
+theorem antithesis.tracer.wp_evRecv : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.evRecv.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.evRecv.wp_proof
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions]
+variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
+
+theorem antithesis.tracer.tracedTransport.wp_deliverOne : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.deliverOne.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.deliverOne.wp_proof antithesis.tracer.Tracer.wp_syncRole antithesis.tracer.Tracer.wp_flushReply antithesis.tracer.wp_errRefused antithesis.tracer.wp_Name antithesis.tracer.wp_appendReq antithesis.tracer.wp_evRecv antithesis.tracer.Sink.wp_Emit _root_.Perennial.sync.Mutex.wp_Lock _root_.Perennial.sync.Mutex.wp_Unlock
+
+theorem antithesis.tracer.tracedTransport.wp_deliver : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.deliver.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.deliver.wp_proof antithesis.tracer.Tracer.wp_await _root_.Perennial.EtcdGrove.hraftnet.rpctransport.Transport.wp_Consumer antithesis.tracer.tracedTransport.wp_deliverOne
+
+theorem antithesis.tracer.Tracer.wp_Transport : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.Transport.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.Transport.wp_proof antithesis.tracer.tracedTransport.wp_deliver
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions] [hRB : ReceiptBoundLe GF (2 ^ 62)]
+variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
+
+theorem antithesis.tracer.Tracer.wp_beforeSend : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.beforeSend.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.beforeSend.wp_proof antithesis.tracer.Tracer.wp_await antithesis.tracer.Tracer.wp_syncRole
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions]
+variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
+
+theorem antithesis.tracer.Tracer.wp_beforeWrite : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.beforeWrite.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.beforeWrite.wp_proof antithesis.tracer.Tracer.wp_await antithesis.tracer.Tracer.wp_flushReply antithesis.tracer.Tracer.wp_syncRole
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
+
+theorem antithesis.tracer.wp_errNoSnapshots : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.errNoSnapshots.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.errNoSnapshots.wp_proof
+
 theorem antithesis.tracer.wp_evApply : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.evApply.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.evApply.wp_proof
 
@@ -639,9 +711,6 @@ theorem antithesis.tracer.wp_evLogDelete : _root_.Perennial.github_com.hashicorp
 
 theorem antithesis.tracer.wp_evLogStore : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.evLogStore.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.evLogStore.wp_proof
-
-theorem antithesis.tracer.wp_evRecv : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.evRecv.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.evRecv.wp_proof
 
 theorem antithesis.tracer.wp_evReturn : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.evReturn.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.evReturn.wp_proof
@@ -685,6 +754,45 @@ theorem antithesis.tracer.tracedFSM.wp_Restore : _root_.Perennial.github_com.has
 
 theorem antithesis.tracer.tracedFSM.wp_Snapshot : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedFSM.Snapshot.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedFSM.Snapshot.wp_proof
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions]
+variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
+variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
+
+theorem antithesis.tracer.tracedLogs.wp_FirstIndex : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.FirstIndex.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.FirstIndex.wp_proof
+
+theorem antithesis.tracer.tracedLogs.wp_GetLog : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.GetLog.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.GetLog.wp_proof
+
+theorem antithesis.tracer.tracedLogs.wp_LastIndex : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.LastIndex.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.LastIndex.wp_proof
+
+theorem antithesis.tracer.tracedLogs.wp_StoreLogs : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.StoreLogs.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.StoreLogs.wp_proof antithesis.tracer.Tracer.wp_beforeWrite antithesis.tracer.wp_entriesOf antithesis.tracer.wp_evLogStore antithesis.tracer.Sink.wp_Begin antithesis.tracer.Sink.wp_End
+
+theorem antithesis.tracer.tracedLogs.wp_StoreLog : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.StoreLog.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.StoreLog.wp_proof antithesis.tracer.tracedLogs.wp_StoreLogs
+
+theorem antithesis.tracer.tracedStable.wp_Get : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable.Get.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable.Get.wp_proof
+
+theorem antithesis.tracer.tracedStable.wp_GetUint64 : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable.GetUint64.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable.GetUint64.wp_proof
+
+theorem antithesis.tracer.tracedStable.wp_Set : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable.Set.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable.Set.wp_proof antithesis.tracer.Tracer.wp_beforeWrite antithesis.tracer.wp_Name antithesis.tracer.wp_evStableSetS antithesis.tracer.Sink.wp_Begin antithesis.tracer.Sink.wp_End
+
+theorem antithesis.tracer.tracedStable.wp_SetUint64 : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable.SetUint64.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable.SetUint64.wp_proof antithesis.tracer.Tracer.wp_beforeWrite antithesis.tracer.Tracer.wp_raftOrNil antithesis.tracer.wp_evStableSetU antithesis.tracer.Sink.wp_Begin antithesis.tracer.Sink.wp_End
 
 end link
 

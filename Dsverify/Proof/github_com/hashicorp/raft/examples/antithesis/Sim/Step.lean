@@ -746,6 +746,62 @@ theorem nameOf_inj {i j : SID} (h : nameOf i = nameOf j) : i = j := by
   · exact absurd h (by simp)
   · exact List.append_cancel_left h
 
+/-- **`OwnOk` after a step of node `i`** (at position `k`) that sets its own TimeoutNow state to its new
+view's (`xfer`, `tnIn`), leaving every other node's. (Helper sg.) -/
+theorem OwnOk.set {S S' : State} {σ : PState} {V : SID → NodeV} {i : SID} {k : Nat} {v' : NodeV}
+    (h : OwnOk S σ V) (hnd : S.cfg.server.Nodup) (hcfg : S'.cfg = S.cfg) (hk : S.cfg.server[k]? = some (nameOf i))
+    (htr : ∀ k', k' ≠ k → S'.transfer[k']? = S.transfer[k']?)
+    (htn : ∀ n, n ≠ nameOf i → (n ∈ S'.tn ↔ n ∈ S.tn))
+    (hx : S'.transfer[k]? = some v'.xfer) (ht : nameOf i ∈ S'.tn ↔ v'.tnIn = true) :
+    OwnOk S' σ (upd V i v') := by
+  intro j hj k' hk'
+  rw [hcfg] at hk'
+  by_cases hji : j = i
+  · subst hji
+    have : k' = k := by
+      have := (idx_of_getElem? hnd hk').symm.trans (idx_of_getElem? hnd hk)
+      exact Except.ok.inj this
+    subst this
+    have e : upd V j v' j = v' := by unfold upd; simp
+    rw [e]
+    exact ⟨hx, ht⟩
+  · have hkk : k' ≠ k := by
+      intro e; subst e; rw [hk] at hk'; exact hji (nameOf_inj (Option.some.inj hk')).symm
+    have e : upd V i v' j = V j := by unfold upd; simp [hji]
+    rw [e, htr k' hkk, htn _ (fun e => hji (nameOf_inj e))]
+    exact h j hj k' hk'
+
+/-- Membership in `setRemove`. (Helper sg.) -/
+theorem mem_setRemove_iff (s : SSet) (x y : Str) : y ∈ setRemove s x ↔ y ∈ s ∧ y ≠ x := by
+  unfold setRemove
+  split
+  · rename_i h
+    constructor
+    · intro hy; refine ⟨hy, ?_⟩; rintro rfl
+      simp [SSet.has] at h; exact h hy
+    · exact fun h => h.1
+  · simp [List.mem_filter]
+
+/-- Another name's membership, kept by `setAdd`/`setRemove` of `x`. -/
+theorem mem_setAdd_ne (s : SSet) (x y : Str) (h : y ≠ x) : y ∈ setAdd s x ↔ y ∈ s := by
+  rw [mem_setAdd]; simp [h]
+
+theorem mem_setRemove_ne (s : SSet) (x y : Str) (h : y ≠ x) : y ∈ setRemove s x ↔ y ∈ s := by
+  rw [mem_setRemove_iff]; simp [h]
+
+/-- `setBool` at a position of the list, and elsewhere. -/
+theorem setBool_get_self (l : List Bool) (k : Nat) (v : Bool) (hk : k < l.length) :
+    (setBool l k v)[k]? = some v := by
+  unfold setBool setAt
+  rw [if_neg (by omega)]
+  simp [hk]
+
+theorem setBool_get_ne (l : List Bool) (k k' : Nat) (v : Bool) (h : k' ≠ k) :
+    (setBool l k v)[k']? = l[k']? := by
+  unfold setBool setAt
+  simp only [Int.natCast_nonneg, Int.not_lt.mpr, ↓reduceIte, Int.toNat_natCast]
+  simp [List.getElem?_set, Ne.symm h]
+
 theorem server_nodup {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V) :
     S.cfg.server.Nodup := by
   rw [hS.cfg.1, hS.cfg.2.1]
@@ -1096,6 +1152,7 @@ theorem sim_gc : sim_gc.law := by
     have hp := hk.2.2.2.2.2.2.2.2.2.2.2
     rw [hm] at hp
     simp [hp]
+  · exact hS.own.keep (by rw [hfr]) (by rw [hfr]) (by rw [hfr]) (fun _ => ⟨rfl, rfl⟩)
 
 
 /-- What `GC` steps keep: `Sim` (`sim_gc`), the tokens (`tokOk_gc`), every field but `ledLog`,

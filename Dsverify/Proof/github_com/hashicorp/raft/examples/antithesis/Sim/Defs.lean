@@ -175,13 +175,19 @@ def Dur.after (d : Dur) : Option Write → Dur
 /-- **A node's view**: its stores' contents and announced write, the role it last reported
 (`Tracer.lastRole`), its FSM's last command (the `fsmOwn` index the FSM wrapper keeps a ghost half
 of), and the append request handed to raft whose reply is not reported (`Tracer.flight`; the
-binding's `pending`). -/
+binding's `pending`). (2026-11-30, helper sg) Its own TimeoutNow state: `xfer`, the binding's `transfer`
+(set by its `TimeoutNow` step, cleared by `BecomeFollower`, `StartElection`, `AdoptTerm`, `BecomeLeader`),
+and `tnIn`, its membership in `tn` (added at its `rpc.recv` of a TimeoutNow, removed at its `role
+candidate`, its TimeoutNow reply and its boot): fields of the node only its own reports change, so its
+tracer knows them (`Sim.own`). -/
 structure NodeV where
   dur : Dur
   ann : Option Write
   role : Str
   applied : Nat
   flight : Option Fact
+  xfer : Bool := false
+  tnIn : Bool := false
 
 /-- The view's durable state as the checker holds it. -/
 def NodeV.cur (v : NodeV) : Dur := v.dur.after v.ann
@@ -354,6 +360,28 @@ structure SimC (S : State) (σ : PState) (V : SID → NodeV) : Prop where
   it; the other writes leave it). -/
   curTerm : ∀ j ∈ σ.srvs, (V j).dur.term ≤ (V j).cur.term
 
+/-- **A node's own TimeoutNow state is its view's** (helper sg, 2026-11-30): the binding's `transfer` at its
+position is `xfer`, and its name is in `tn` iff `tnIn`. -/
+def OwnOk (S : State) (σ : PState) (V : SID → NodeV) : Prop :=
+  ∀ j ∈ σ.srvs, ∀ k : Nat, S.cfg.server[k]? = some (nameOf j) →
+    S.transfer[k]? = some (V j).xfer ∧ (nameOf j ∈ S.tn ↔ (V j).tnIn = true)
+
+/-- `OwnOk` kept by a step that leaves the configuration, `transfer` and `tn`, and every view's `xfer`
+and `tnIn`. -/
+theorem OwnOk.keep {S S' : State} {σ : PState} {V V' : SID → NodeV} (h : OwnOk S σ V)
+    (hcfg : S'.cfg = S.cfg) (htr : S'.transfer = S.transfer) (htn : S'.tn = S.tn)
+    (hV : ∀ j, (V' j).xfer = (V j).xfer ∧ (V' j).tnIn = (V j).tnIn) : OwnOk S' σ V' := by
+  intro j hj k hk
+  rw [hcfg] at hk
+  obtain ⟨a, b⟩ := h j hj k hk
+  rw [htr, htn, (hV j).1, (hV j).2]
+  exact ⟨a, b⟩
+
+/-- `OwnOk` kept when only the views' other fields move. -/
+theorem OwnOk.views {S : State} {σ : PState} {V V' : SID → NodeV} (h : OwnOk S σ V)
+    (hV : ∀ j, (V' j).xfer = (V j).xfer ∧ (V' j).tnIn = (V j).tnIn) : OwnOk S σ V' :=
+  h.keep rfl rfl rfl hV
+
 /-- **The simulation relation** between the checker's state `S` (the configuration `cfg`'s: the
 servers `σ.srvs`, by name), raft's protocol state `σ` (`gprot`'s authoritative value), and the
 nodes' views `V`:
@@ -410,6 +438,8 @@ structure Sim (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) : Pro
   logs : LogInv S σ V
   /-- (2026-11-30, helper se: helper sd's `SimC`, folded) the commit invariants. -/
   com : SimC S σ V
+  /-- (2026-11-30, helper sg) every node's own TimeoutNow state is its view's. -/
+  own : OwnOk S σ V
 
 /-! ### `SimC` kept (helpers sd, se) -/
 
@@ -638,6 +668,23 @@ theorem LeadApp.congr {σ : PState} {j : SID} {v v' : NodeV} (ha : v'.ann = v.an
 theorem NodeV.cur_congr {v v' : NodeV} (ha : v'.ann = v.ann) (hd : v'.dur = v.dur) : v'.cur = v.cur := by
   unfold NodeV.cur; rw [ha, hd]
 
+/-- A node's fields, for a view equal but in its TimeoutNow state. (Helper sg.) -/
+theorem SimNode.congrV {S : State} {k : Nat} {j : SID} {v v' : NodeV} (h : SimNode S k j v)
+    (hd : v'.dur = v.dur) (ha : v'.ann = v.ann) (hr : v'.role = v.role) (hap : v'.applied = v.applied)
+    (hf : v'.flight = v.flight) : SimNode S k j v' := by
+  unfold SimNode at *
+  rw [NodeV.cur_congr ha hd, hr, hap, hf, ha]
+  exact h
+
+/-- The views' TimeoutNow state, kept by an update of another field of node `i`'s view. -/
+theorem upd_xt (V : SID → NodeV) (i : SID) (v' : NodeV) (h1 : v'.xfer = (V i).xfer) (h2 : v'.tnIn = (V i).tnIn) :
+    ∀ j, (upd V i v' j).xfer = (V j).xfer ∧ (upd V i v' j).tnIn = (V j).tnIn := by
+  intro j
+  unfold upd
+  by_cases hj : j = i
+  · subst hj; simp [h1, h2]
+  · simp [hj]
+
 /-- A view with nothing announced is no leader's announced append. -/
 theorem LeadApp.ann_some {σ : PState} {j : SID} {v : NodeV} (h : LeadApp σ j v) : v.ann ≠ none := by
   obtain ⟨es, h1, _⟩ := h; rw [h1]; simp
@@ -732,7 +779,7 @@ abbrev sim_stableSetAdopt.law : Prop :=
     Sim cfg S σ V → PInv σ → i ∈ σ.srvs → nameOf i ∈ S.ready → (V i).ann = none → (V i).dur.term < t →
     j ≠ i → j ∈ σ.srvs → TokOk S (.term (nameOf j) t) → (V i).role = follower →
     ∃ S', Takes S (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t)) S' ∧
-      Sim cfg S' σ (annV V i (.term t))
+      Sim cfg S' σ (upd V i { V i with ann := some (.term t), xfer := false })
 
 /-- **stable.set CurrentTerm, unchanged** (`NewRaft`'s write-back of the stored term, B 153
 `StableSet`'s first arm; 2026-11-30, helper sa): no step but the write's `undo`. -/
@@ -749,12 +796,12 @@ abbrev sim_stableSetElect.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (k : Nat),
     Sim cfg S σ V → PInv σ → i ∈ σ.srvs → nameOf i ∈ S.ready → (V i).ann = none → (V i).role = candidate →
     S.cfg.server[k]? = some (nameOf i) →
-    (cfg.preVote = false ∨ S.transfer[k]! = true ∨
+    (cfg.preVote = false ∨ (V i).xfer = true ∨
       ∃ Q : List SID, Q.Nodup ∧ (∀ j ∈ Q, j ∈ σ.srvs ∧ j ≠ i ∧
           TokOk S (.fact (preGrantFactOf j i ((V i).dur.term + 1)))) ∧
         σ.srvs.length < 2 * (Q.length + 1)) →
     ∃ S', Takes S (atNode (nameOf i) (evStableSetU go!"CurrentTerm" ((V i).dur.term + 1))) S' ∧
-      Sim cfg S' σ (annV V i (.term ((V i).dur.term + 1))) ∧
+      Sim cfg S' σ (upd V i { V i with ann := some (.term ((V i).dur.term + 1)), xfer := false }) ∧
       TokOk S' (.fact (voteFactOf i ((V i).dur.term + 1) (V i).dur.log.length (github_com.hashicorp.raft.proto.lastTerm (V i).dur.log)))
 
 /-- **stable.set LastVoteCand** (`persistVote`'s first write, a vote for `c` in the node's term): the
@@ -877,6 +924,7 @@ entry); the node becomes ready. It has no request in flight (`Tracer.flight` sta
 abbrev sim_boot.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID),
     Sim cfg S σ V → PInv σ → i ∈ σ.srvs → nameOf i ∉ S.ready → (V i).dur.log ≠ [] → (V i).flight = none →
+    (V i).tnIn = false →
     ∃ S', Takes S (atNode (nameOf i) (evBoot (V i).dur.term (V i).dur.vterm (nameOf (V i).dur.vcand) 1
         (V i).dur.log.length (github_com.hashicorp.raft.proto.lastTerm (V i).dur.log))) S' ∧
       Sim cfg S' σ V ∧ nameOf i ∈ S'.ready
@@ -892,14 +940,20 @@ abbrev sim_roleLeader.law : Prop :=
     (∃ Q : List SID, Q.Nodup ∧ (∀ j ∈ Q, j ∈ σ.srvs ∧ j ≠ i ∧
         TokOk S (.fact (grantFactOf j i (V i).dur.term))) ∧ σ.srvs.length < 2 * (Q.length + 1)) →
     ∃ S', Takes S (atNode (nameOf i) (evRole leader)) S' ∧
-      Sim cfg S' σ (upd V i { V i with role := leader })
+      Sim cfg S' σ (upd V i { V i with role := leader, xfer := false })
+
+/-- A node's view after its `role` report of `r`, follower or candidate (helper sg): `BecomeFollower` clears
+`transfer`; a candidate's `TimeoutNow` (when in `tn`) sets it, and the report removes the node from `tn`. -/
+def roleV (v : NodeV) (r : Str) : NodeV :=
+  { v with role := r, xfer := if r = follower then false else (v.xfer || v.tnIn),
+           tnIn := if r = candidate then false else v.tnIn }
 
 /-- **role follower / candidate** (the observer, or `syncRole`): no guard but, for a candidate the
 TimeoutNow's (`tn`, whose fact `Sim` keeps). -/
 abbrev sim_roleOther.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (r : Str),
     Sim cfg S σ V → PInv σ → i ∈ σ.srvs → nameOf i ∈ S.ready → (r = follower ∨ r = candidate) →
-    ∃ S', Takes S (atNode (nameOf i) (evRole r)) S' ∧ Sim cfg S' σ (upd V i { V i with role := r })
+    ∃ S', Takes S (atNode (nameOf i) (evRole r)) S' ∧ Sim cfg S' σ (upd V i (roleV (V i) r))
 
 /-- **rpc.fail, rpc.recv of a TimeoutNow** (no step, B 565), and the TimeoutNow request's token. -/
 abbrev sim_noStep.law : Prop :=
@@ -908,7 +962,8 @@ abbrev sim_noStep.law : Prop :=
     (ev.e = go!"rpc.fail" ∨ (ev.e = go!"rpc.recv" ∧ ev.kind = go!"timeoutnow" ∧
       TokOk S (.fact { type := go!"timeoutnow", src := ev.src, dst := nameOf i }))) →
     ev.has &&& fE ≠ 0 → ev.bad = 0 → ev.has &&& fKind ≠ 0 →
-    ∃ S', Takes S (atNode (nameOf i) ev) S' ∧ Sim cfg S' σ V
+    ∃ S', Takes S (atNode (nameOf i) ev) S' ∧
+      Sim cfg S' σ (if ev.e = go!"rpc.recv" then upd V i { V i with tnIn := true } else V)
 
 /-- **rpc.return, a granted vote** (the election goroutine): the voter's grant token, or the node past
 the request's term. -/
@@ -988,8 +1043,9 @@ the change, and with it the `TimeoutNow` step, before the reply: `observe` flush
 when raft changed role after answering, and then `tn` was cleared by the role report). -/
 abbrev sim_replyTimeoutNow.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (src : Str),
-    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → nameOf i ∈ S.ready → (nameOf i ∈ S.tn → (V i).role = candidate) →
-    ∃ S', Takes S (atNode (nameOf i) (evReplyTN src)) S' ∧ Sim cfg S' σ V
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → nameOf i ∈ S.ready → ((V i).tnIn = true → (V i).role = candidate) →
+    ∃ S', Takes S (atNode (nameOf i) (evReplyTN src)) S' ∧
+      Sim cfg S' σ (upd V i { V i with xfer := (V i).xfer || (V i).tnIn, tnIn := false })
 
 /-- **rpc.reply, a vote** (B 349-357), the commit not moved (`cm` within the node's reported commit;
 the moved case, `LateCommit`, needs the leader's commit provenance, R4: `sim_replyVoteMoved`):
@@ -1085,7 +1141,8 @@ abbrev sim_replyAppendOk.law : Prop :=
     ∃ S', Takes S (atNode (nameOf i) (evReply go!"append" (nameOf src) (aeReqOf (V i).dur.term prev pt ents lci)
         (aeRespOf (V i).dur.term true) c)) S' ∧
       Sim cfg S' σ (upd V i { V i with flight := none }) ∧
-      TokOk S' (.fact (ackFactOf i src (V i).dur.term (prev + ents.length)))
+      TokOk S' (.fact (ackFactOf i src (V i).dur.term (prev + ents.length))) ∧
+      TokOk S' (.cidx (nameOf i) c)
 
 /-- **fsm.apply** (B 478-491, the FSM goroutine): the entry `idx` of the node's log is a command, the next
 command after the last one applied (raft's `isFSM.Apply`: `k0 < k`, `noCmdBetween`, `durLb`), within the
@@ -1108,7 +1165,29 @@ abbrev sim_fsmApply.law : Prop :=
         AEok σ (V i).cur.term prev pt ents lci ∧
         agree (V i).cur.log (σ.llog (V i).cur.term) (prev + ents.length))) →
     ∃ S', Takes S (atNode (nameOf i) (evApply idx e c)) S' ∧
-      Sim cfg S' σ (upd V i { V i with applied := idx })
+      Sim cfg S' σ (upd V i { V i with applied := idx }) ∧ TokOk S' (.cidx (nameOf i) c)
+
+/-- **H2's fixed configuration** (helper sg, 2026-11-30; sd's finding 3, what `sim_fsmApply.law`'s follower arm
+needs in place of its premise `S.ledCommit k c = .ok false`): every server is a voter of the bootstrap
+configuration, and no leader log holds a configuration entry past index 1 (the orchestrator never changes
+membership, and a leader appends commands, no-ops and barriers only). With it, the configuration a
+commitment of any term counts is the bootstrap one at index 1 (`cfgAdm σ T k 1` for `k ≤ |llog T|`), and
+every quorum of the binding's `Server` is one of it. **Not a consequence of `PInv`/`IKinds`**: the model
+allows `leaderAppendCfg`; it is an invariant of the deployment, which raft's ghost state must carry (no
+`leaderAppendCfg` step fires: raft's `appendConfigurationEntry` is never called). -/
+def FixedCfg (σ : PState) : Prop :=
+  (∀ j ∈ σ.srvs, j ∈ σ.cv σ.g.data) ∧ ∀ T k e, ent (σ.llog T) k = some e → e.kind = kConfig → k = 1
+
+/-- **A leader that left its term acknowledged its whole leader log** (helper sg, 2026-11-30; the other half
+of sd's finding 3). The binding's `LedCommit(n, c)` counts the node itself (`Acked` starts with `[n]`), but
+`committed σ T c p` needs an acknowledgement (`σ.acked`) from every member of the quorum, the leader
+included. Raft's leader acknowledges its own log after each store (`ackLeader`, `dispatchLogs`), on its main
+goroutine, so it has acknowledged all of `llog T` by the time it leaves `T` (a term step of the same
+goroutine). **Not a consequence of `PInv`**: the model allows `setTerm` between `leaderAppend` and the
+leader's `ack`; an invariant of raft's code (a raft-side ghost fact). -/
+def LeaderSelfAck (σ : PState) : Prop :=
+  ∀ T ℓ, σ.leader T = some ℓ → T < σ.term ℓ → σ.len0 T < (σ.llog T).length →
+    σ.acked ℓ T (σ.llog T).length
 
 /-- **rpc.reply, a vote or pre-vote whose commit moved** (B 349-368, `LateCommit` at B 353): as the unmoved
 laws (`sim_replyVote`, `sim_replyPrevote`), the reported commit `cm` above the node's, within its durable
@@ -1128,7 +1207,8 @@ abbrev sim_replyVoteMoved.law : Prop :=
     ∃ S', Takes S (atNode (nameOf i) (evReply kind (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) S' ∧
       Sim cfg S' σ V ∧
       (g = true → kind = go!"vote" → TokOk S' (.fact (grantFactOf i c T))) ∧
-      (g = true → kind = go!"prevote" → PvTok S c T li lt → TokOk S' (.fact (preGrantFactOf i c T)))
+      (g = true → kind = go!"prevote" → PvTok S c T li lt → TokOk S' (.fact (preGrantFactOf i c T))) ∧
+      TokOk S' (.cidx (nameOf i) cm)
 
 /-- **rpc.reply, an append's failure** (B 406-407, then `Replied`: the pending request cleared): the
 response's term is at most the node's (R5's freshness: the stored term), and the commit reported is not
