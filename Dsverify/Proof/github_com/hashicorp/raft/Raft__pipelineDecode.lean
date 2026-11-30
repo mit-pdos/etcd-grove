@@ -133,7 +133,7 @@ theorem github_com.hashicorp.raft.Raft.pipelineDecode.wp_proof
         isplitr; · iapply aeBody_of_aeReq $$ Haer
         iright; iframe Hack
         iexists _
-        unfold respAnn at Hra
+        iunfold respAnn at Hra
         iexact Hra
       wp_for_post
       iframe

@@ -296,7 +296,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
     · iframe; unfold nextHalf; isplitl [Hn]; · iexists _; iframe
       iright; iframe Hack
       iexists _
-      unfold respAnn at Hra
+      iunfold respAnn at Hra
       iexact Hra
     iunfold nextHalf at Hn
     icases Hn with ⟨%nv', Hn⟩

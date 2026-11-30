@@ -281,7 +281,7 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
     isplitr
     · iapply aeValid_lciOk γ T _ _ [] _ $$ Hae
     iexists (uint.nat m.Term'), _
-    unfold respAnn at Hra
+    iunfold respAnn at Hra
     simp_all only [Bool.not_eq_true', Bool.not_eq_false]
     iexact Hra
   wp_bind (App (Val #(methods rd.ty _ rd.v)) _)

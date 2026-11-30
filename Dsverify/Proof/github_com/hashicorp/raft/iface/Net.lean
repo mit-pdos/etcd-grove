@@ -367,6 +367,13 @@ def respAnn (hk : RaftHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) : 
 instance respAnn_persistent hk j m ok rt : Persistent (respAnn (GF := GF) hk j m ok rt) := by
   unfold respAnn; rcases m <;> infer_instance
 
+/-- (#68 hook R4) The trivial hooks' restored commit indexes: every one. -/
+theorem boot_trivial : ⊢ □ ∀ k : Nat, (RaftHooks.trivial (GF := GF)).commit.boot k := by
+  simp only [RaftHooks.trivial]
+  iintro !>
+  iintro %k
+  itrivial
+
 /-- The trivial hooks' request annotations hold. -/
 theorem reqAnn_trivial (j : SID) (m : NetMsg) : ⊢ reqAnn (GF := GF) RaftHooks.trivial j m := by
   rcases m <;> (simp only [reqAnn, RaftHooks.trivial, NetHooks.trivial]; iintro; itrivial)

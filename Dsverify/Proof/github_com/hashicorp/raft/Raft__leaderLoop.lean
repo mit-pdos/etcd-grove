@@ -770,7 +770,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           iexists s.term, n0'
           iframe #
           isplitr; · ipureintro; exact Hk.1
-          iexists k, pk; iframe #; ipureintro; exact Hk.2
+          ipureintro; exact Hk.2
       wp_apply (wp_setCommitIndex r γ rc i c (iprop(∃ s1 : SState, srvV rc s1 ∗
           pubOwn γ i s.term (Max.max m (uint.nat c)) ∗
           (⌜uint.nat c = 0⌝ ∨ pubIs γ s.term (uint.nat c)) ∗
@@ -826,7 +826,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           iintro ⟨Hsrv, #Hcmtl⟩
           ihave #Hclc : (⌜li ≠ li ∨ uint.nat li ≤ n0m⌝ ∨
               ∃ k p : Nat, commitIs γ s'.term k p ∗ ⌜uint.nat li ≤ k⌝ : IProp GF) $$ []
-          · icases Hc with (%Hc0 | ⟨%n0', %k, %pk, -, %Hk, #Hck⟩)
+          · icases Hc with (%Hc0 | ⟨%n0', %k, %pk, -, %Hk, #Hck, -⟩)
             · exfalso; subst Hc0; have : uint.nat (W64 0) = 0 := rfl; omega
             · iright; iexists k, pk; rw [Hterm]; iframe #; ipureintro; omega
           wp_if_destruct
@@ -1057,7 +1057,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         · rw [Nat.max_eq_right (by omega)]; iexact Hpubc
       ihave Hcix1 : (⌜s1.cidx ≤ n0m⌝ ∨ ∃ k p : Nat, commitIs γ s1.term k p ∗ ⌜s1.cidx ≤ k⌝ : IProp GF) $$ []
       · rw [hs1c, hs1t, Hterm]
-        icases Hc with (%Hc0 | ⟨%n0', %k, %pk, #Hn0', %Hk, #Hck⟩)
+        icases Hc with (%Hc0 | ⟨%n0', %k, %pk, #Hn0', %Hk, #Hck, -⟩)
         · ileft; ipureintro; rw [Hc0]; exact Nat.zero_le _
         · iright; iexists k, pk; iframe #; ipureintro; exact Hk.2
       ihave Hldr0 : (⌜stLeader ≠ stLeader⌝ ∨ leaderIs γ s1.term i ∗

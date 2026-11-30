@@ -1519,7 +1519,8 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       · unfold cidxProv; iright; iright; ileft
         iexists T, prev, pt, ents, lci
         iframe #
-        ipureintro; rw [hidx]; omega
+        ipureintro; rw [hidx]
+        constructor <;> (simp only [Nat.min_def]; split <;> omega)
       wp_apply wp_setCommitIndex r γ rc i idx
         iprop(srvV rc { s with term := T, log := L5, dur := d, cidx := uint.nat idx }) $$ [$Hcc $Hcprov Hs] as Hs
       · iintro %c0 Hc0
