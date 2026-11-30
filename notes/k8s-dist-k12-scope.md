@@ -819,3 +819,21 @@ START HERE (next agent):
   exit 0 (log `/home/ubuntu/eg/logs/k12a_2026-11-29-20261130-041519.log`; local copy `/shared/tmp/k12/build-k12b8.log`).
 - **Next**: P5 `RunCompactor.wp_proof` (not started), then S8 (link `CompactorNode`/`RunCompactor` with
   `DistLinked`'s `wp_*`, construct `cN`/`cO` in the start proof).
+
+### K12b-9 plan (2026-11-30): S7 P5 `RunCompactor.wp_proof`
+
+Proof tier, `dist/RunCompactor.lean`; callees as hypotheses: `AwaitAccept`, `CallAll`, `Report` (`∀ [π] [ρ]`, at
+`I := Nat`, `O := List LogM`), `compactorCodec`, `CheckLog`, `itoa`, `ended`. `cO` opened at its `π`, `ρ`.
+Steps, riskiest first:
+1. **What an answer gives** (the risk): `Report` at `compSvc` (`svcAddr_compSvc`; `budUnit` = `True` by `ρ.bud a =
+   none`; `unkAns` = `False` for a report), `Φ := compQ`: an answered `v` has `compWire.ovAt v o` (`ovRcv` = `ovAt`) and
+   `∀ l ∈ o, LogOk l`: the type assertion `.([]comp.Log)` succeeds (`v = mkOk (SliceType Log) sl`) and each element
+   `vs[j]` has `logAt vs[j] o[j]` (`bigSepL2` lookup), so `CheckLog` applies. If `ovRcv` is not `ovAt` by `rfl`: stop.
+2. The `CallAll` closure (`reportAll`'s proof as the model), `P c` := `True` (all facts persistent), `Q c v ok` :=
+   Report's post at `Φ := compQ (c+1)`; `addrs[1:]` by `ownSlice_slice`, `ins` by the append loop (`xs[c] = mkOk int (c+1)`).
+3. The results loop (`slice.forRange` → index loop, `pure_wp_slice_for_range`), cells of `outs`/`oks` consumed per index
+   (`remoteWriters`' pattern); inner loop over `sl ↦*□ vs` (`wp_load_slice_index`).
+4. The round loop: invariant `levelTok 0` and the counters; the writer's `go Report(addrs[0], 0, …)` by Lifting's
+   token-free `wp_fork` (Report needs no token; its post discarded).
+5. Prologue/epilogue: length check, `AwaitAccept` (`svcAddr` is `addrProto`), `ready`, `ended`/`itoa`/`max`.
+No spec text change expected (`RunCompactor.spec` as drafted).
