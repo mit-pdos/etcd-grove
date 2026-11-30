@@ -466,6 +466,7 @@ theorem server.wp_proof
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inl HrclF
+    isplitr; · iright; iapply boot_trivial
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact RecOk_fresh _ _ _ _
     isplitr; · ileft; ipureintro; exact ⟨rfl, rfl⟩

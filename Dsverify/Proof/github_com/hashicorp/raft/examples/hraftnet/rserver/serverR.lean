@@ -676,6 +676,7 @@ theorem serverR.wp_proof
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inr (by go_type_set)
+    isplitr; · iright; iapply boot_trivial
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact HRec
     ipureintro

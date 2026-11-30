@@ -25,8 +25,8 @@ open github_com.hashicorp.raft.examples.hraftnet.rpctransport
 
 /-- `p.Close()`: closes the pipeline (idempotent). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Close.spec : Prop :=
-  ∀ (p : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (j : github_com.hashicorp.raft.proto.SID) (T : Nat),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isPip p γ j T }}
+  ∀ (p : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (i j : github_com.hashicorp.raft.proto.SID) (T : Nat),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isPip p γ i j T }}
       (App (Val (p @!! go.GoType.PointerType pipeline.ty @!! go!"Close")) (Val #()))
     {{ RET #interface.nil; True }}
 

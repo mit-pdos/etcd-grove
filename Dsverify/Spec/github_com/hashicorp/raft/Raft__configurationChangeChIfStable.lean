@@ -33,7 +33,7 @@ abbrev github_com.hashicorp.raft.Raft.configurationChangeChIfStable.spec : Prop 
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (cm : Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      mainOwnAt r γ rc i s stLeader ∗ r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗
-     isCommitment γ i s.term cm }}
+     isCommitment γ rc i s.term cm }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"configurationChangeChIfStable")) (Val #()))
   {{ (ch : Loc), RET #ch; r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗
       ((⌜ch = chan.nil⌝ ∗ mainOwnAt r γ rc i s stLeader) ∨
