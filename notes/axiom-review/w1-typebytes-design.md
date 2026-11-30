@@ -1,0 +1,309 @@
+# W1's `Type` bytes: prove instead of trust (design, W1T-1, 2026-11-30)
+
+Design only: no Lean edited. Branch `w1-typebytes/2026-11-30` (at W1's `425f6d34f0`). Background:
+`w1-restate.md` §18 (the problem), §25-§29 (W1-E..W1-I: step 2 attempted and stopped), WIP patches
+`/shared/tmp/w1/g-wip.patch`, `/shared/tmp/w1/i-wip.patch`. Go read at the pinned etcd fork `fc5c79be4`
+(`server/storage/wal/{wal,repair,decoder}.go`; copies in `/shared/tmp/w1type/`). Line numbers are of this
+branch, or of `wal.go`/`repair.go` at that revision.
+
+## 0. Top findings
+
+1. **No top-level statement changes, no axiom, no `sorry`, no new trusted `opaque`.** The only trusted text
+   that changes is `W1.lean`'s premise, and it **shrinks** (bytes 8-9 no longer claimed). `WalDur`
+   (`GooseLang/Ext/AbsDisk/Impl.lean:137`, trusted) is deliberately **not** touched (§4 (D)).
+2. Two **package specs** change (weakened by a disjunct, ledger entry first): `wal.ValidSnapshotEntries.spec`
+   (and `wal.validSnapshotEntries.spec`) gain a success alternative, `WAL.ReadAll.spec`'s atomic
+   precondition weakens one conjunct. Their only consumer outside the WAL package is WalTester's
+   `restartRead.wp_proof` (`WalTester/Proof/.../examples/etcd/wal/restartRead.lean:49-52`); the server's
+   restart is the axiom `bootstrap.wp_proofRestart`, which does not use these specs and is unaffected (a
+   `ReadAll` error there is `lg.Fatal`, an angelic exit). Neither spec is trusted, exported (both linked
+   results are used by WalTester) or top-level. WalTester's `TopLevelRobustness` statement is unchanged.
+3. **Go errors in §29's reachable case** (§3): `ReadAll` fails at the `Type`-0 record ("unexpected block
+   type 0"), `Repair` keeps the record (it truncates *after* it), the second `ReadAll` fails again. So the
+   design must let `ValidSnapshotEntries` return the dangling snapshot and let `ReadAll` fail: the new
+   vocabulary is exactly what is needed to say so.
+4. **A candidate nonissue for the coordinator** (not written: it is a model artifact, decide): in the
+   per-byte crash model, a torn byte 9 (with byte 8 intended) leaves a `Type`-0 record that `Repair` never
+   removes, so every later boot fails: the member never restarts. On real hardware bytes 8 and 9 are in one
+   aligned 8-byte word (frames are 8-aligned, `encoder.go`'s padding), so a tear between them needs
+   sub-word tearing; unreachable on configuration C as far as we know. Liveness only (an exit is a safe
+   run).
+
+## 1. The goal
+
+**W1 today** (`Proof/go_etcd_io/etcd/server/v3/storage/wal/W1.lean:10-27`): every frame a fresh reader
+accepts has its *core* as of one moment, the core being `frameCore` (`:69`): the length word and **all**
+record bytes, `Type` (bytes 8-9: tag `0x08`, type varint, one byte for types 1-6) included. The approved
+English text (`w1-restate.md` §5) already says "length word, CRC field and `Data`"; the Lean says more.
+
+**After:** the moment-clause covers `W1Bytes` = the core minus bytes 8-9 (the W1-G/WIP `TailAsOf` over
+`W1Bytes`, `Abs.lean`/`TailCrashPure.lean` in `g-wip.patch`). Before/after of the trusted docstring:
+
+- before (`:26-27`): "(Until W1's next step the core is all of the record's bytes, its `Type` field, bytes
+  8-9 of every frame etcd writes, included: more than the approved text's bytes.)"
+- after: "The core's bytes 8-9 (the record's `Type` field) are exempt: a torn type is proved harmless
+  (`walTornI`, `w1-typebytes-design.md`)." And the bullet at `:43-51` ("a tear confined to the record's
+  `Type` field ... W1 excludes that crash: the CRC evidence does not justify it ... the user's") becomes:
+  "... passes the CRC as a record of type 0 (the byte under an unsynced frame is zero: `TypOk` from the
+  writer, W1-P); W1 does not exclude it: `ReadAll` fails on it, `ValidSnapshotEntries` and `Repair` read
+  past it, proved (`walTornI`)."
+
+**New trust claim:** W1 now rests only on the CRC32-C no-collision evidence (W3), which covers length,
+CRC and `Data` (the CRC of the torn `Data` must equal the torn CRC field), plus the "as of one moment"
+strengthening already reviewed (§5's last paragraph). Nothing is claimed of bytes 8-9.
+
+What a torn type can be (proved, not trusted): each of bytes 8, 9 is its intended value or the byte under
+it, and under every unsynced frame that byte is 0 (`fallocate`'s zeros, `ZeroToEnd`+F-Z; W1-P's `TypOk`
+from the writer; `dec_typ0`, `Codec.lean:43`). Byte 8 = 0 is field tag 0, which the decoder refuses (the
+reader stops: harmless). Byte 8 intended, byte 9 = 0 is a **`Type`-0 record with the intended CRC and
+`Data`**: accepted by the decoder (it checks no type), `StopAt` (`WalEncDecode.lean:279`). Only that case
+needs the design. It occurs only above the last sync, so only in the last segment, after the history's
+frames and the torn `Save`'s pending run (`PendStop`'s last conjunct becomes `StopAt`: `Abs.lean`, item 1
+of §25, checked in W1-G).
+
+## 2. The design: a persistent "torn" fact per incarnation
+
+### 2.1 The pure fact (defs tier, `Abs.lean` beside `PendStop`)
+
+```lean
+/-- **The last segment's tail meets a `Type`-0 record** (the crash tore a frame's `Type` byte to 0): nothing
+appended this generation, and the reader of the last file, after the history's frames (at the chain's CRC),
+accepts a record of type 0 (after the torn `Save`'s pending entry records, `PendStop`). -/
+def TailTorn (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
+  lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length ∧
+  ∃ y ∈ (walDecodeFrom C true lay.old lay.z0
+      (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))).recs, y.typ = 0#64
+```
+
+Everything it reads is a generation constant of the layout (`old`, `z0`: "the last segment's bytes before
+this generation's writes", "where the frames found at the generation's start end", `Abs.lean:80-87`) and of
+`d`'s history, so it holds unchanged until the generation writes the last segment.
+
+Dichotomy lemma (pure, from `WalAbsD.tailStop` with `PendStop`'s `StopAt`): either `TailTorn`, or the reader
+accepts exactly the pending run then nothing (today's `FilesOk` end condition, `FilesAt.lean:40-42`). This
+is what lets every existing proof keep its current argument in the not-torn branch.
+
+### 2.2 The ghost (`Ghost.lean`)
+
+A new ghost name `WalGS.γtz` (`Ghost.lean:111`), a ghost map `GMap (GoString × Nat) Unit`, built like the
+claim keys' `walDirKeysAuth` (`Ghost.lean:880-890`):
+
+```lean
+/-- **Incarnation `i` of `dir` met a torn type** (persistent): the reader of its files meets a `Type`-0
+record; fixed for the incarnation (no write-mode read can succeed on it). -/
+def walTornI (dir : GoString) (i : Nat) : IProp GF :=
+  letI := walAllG (W := W); iprop((dir, i) ↪[W.γtz]□ ())
+
+/-- The authority, a copy of every element, and `Tc`: the directories whose current incarnation is torn. -/
+def walTornAuth (Tc : GSet GoString) : IProp GF :=
+  letI := walAllG (W := W)
+  iprop(∃ (T : GMap (GoString × Nat) Unit) (I : GMap GoString Nat),
+    ghostMapAuth W.γtz 1 T ∗ ([∗map] k ↦ _ ∈ T, k ↪[W.γtz]□ ()) ∗ walIncE' I ∗
+    ⌜∀ dir, dir ∈ Tc ↔ T !! (dir, incOf I dir) = some ()⌝)
+```
+
+(`walIncE'`: whatever share of `γI` is left; `walDirKeysAuth` already holds the eighth `walIncE`, so this
+needs a further split of the incarnations' fraction, or `walTornAuth` merged into `walDirKeysAuth`, which
+already relates its map to `incOf I`: **preferred**, extend `walDirKeysAuth K` to `walDirKeysAuth K Tc`
+with the second map, one `I`.) A retired incarnation's element stays and says nothing (as `walIncFact`,
+`Ghost.lean:486`): the consumers are all at the current incarnation (`walDirIsI dir ic`, `walDiskAtI dir i`).
+
+### 2.3 The invariant (`Inv.lean:2317`, `walInvBody`)
+
+Put `Tc` in the existing claim-key bundle, so that the destructuring patterns of `walInvBody` keep their
+arity (only the bundle's own users change):
+
+```lean
+(∃ K c Tc, walDirKeysAuth K Tc ∗ walCutAuth c ∗ ⌜DirKeysOk C Mr jr s Ls cl n K c ∧ TornOk C Mr s Ls Tc⌝)
+
+def TornOk (C) (Mr) (s : AbsDiskState) (Ls : GMap GoString WalLay) (Tc : GSet GoString) : Prop :=
+  ∀ dir ∈ Tc, ∃ d lay, s.wal !! dir = some d ∧ Ls !! dir = some lay ∧ TailTorn C Mr d lay
+```
+
+Stability (each a lemma `tornOk_*`):
+- **crash**: the next generation's invariant starts with `Tc = ∅` (`walInv_crash`/restart rebuild; the
+  ghost is per generation; nothing carries over, nothing needs to).
+- **`Create`/`Discard`**: bump the incarnation, so `dir ∉ Tc` after (`walDirKeysAuth_bump`'s pattern).
+- **`Open`**: changes `unl` only, no layout field `TailTorn` reads: kept.
+- **`ReadAll`**: on success it shows `dir ∉ Tc` before its first write (`ZeroToEnd`): the fold succeeded, so
+  the reader met no `Type`-0 record (`Y = []`, W1-G's `walReadFiles_running`), contradicting `TailTorn`.
+  After that `Tc` cannot gain `dir` (only a reader that meets a `Type`-0 record adds, and `TailTorn`'s first
+  conjunct fails once the generation appended).
+- **writes by a handle** (`Save`, `SaveSnapshot`, `cut`, `RecordSnapshotDrop`, `ReleaseLockTo`/purge): a
+  handle exists only after a successful `ReadAll` (or `Create`), so `dir ∉ Tc`: vacuous.
+- **`Repair`** (no handle, at `ic`): truncates the last file at the reader's stop (`repair.go:67-99`,
+  `f.Truncate(lastOffset)`), which is after every accepted record, the `Type`-0 one included. New pure lemma
+  `walDecodeFrom_take_stop`: the reader's records on `old.take lastOffset` are those on `old`; so
+  `TailTorn` holds of the new layout (`old` truncated, `z0` unchanged). This is also what `Repair`'s own
+  re-establishment of `WalAbsD` needs (finding 1 of §29).
+
+### 2.4 Producer: `ValidSnapshotEntries` (and `validSnapshotEntries`)
+
+At its commit point (`validSnapshotEntriesPinned.lean`, the invariant open, files pinned by the lock
+token), case on the dichotomy (§2.1). Not torn: today's proof. Torn: insert `(dir, ic)` into `T` (or find
+its copy), return `walTornI dir ic` in the post. `FilesOk`'s last conjunct becomes `StopAt` (W1-I's
+`i-filesat.patch`: `filesAt_ok` concludes `FilesAt … ∨ r.typ = 0#64`; `filesAt_fail` concludes the
+`Type`-0 head, §28 option (A), no `Unmarshal` fact needed); the `Or.inr` exits of VSE's loop
+(`VseAttemptLemmas.lean:97`, `VsePure.lean:486`) are the torn branch.
+
+Spec text, `Spec/go_etcd_io/etcd/server/v3/storage/wal/ValidSnapshotEntries.lean:61` (and
+`validSnapshotEntries.lean:65` alike). Before:
+
+```lean
+(⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
+  walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut))
+```
+After:
+```lean
+(⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
+  (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨
+   WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L))
+```
+Docstring addition: "or the files hold a record whose `Type` a crash tore to 0 (`walTornI`): the loop has no
+`default` arm (S/wal.go:1080-1114) and reads on past it, so its commit may be the torn `Save`'s; then the
+list is any list of snapshot objects, and `ReadAll` on this incarnation fails (its premise)."
+
+### 2.5 Consumer: `WAL.ReadAll`
+
+`Spec/go_etcd_io/etcd/server/v3/storage/wal/WAL__ReadAll.lean:71-73`. Before:
+
+```lean
+AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗
+    ⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∧
+      walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM)⌝ }> …
+```
+After:
+```lean
+AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗
+    ⌜walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM)⌝ ∗
+    (⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI dir i) }> …
+```
+Post unchanged. Docstring addition: "or the incarnation is torn (`walTornI`): then the read fails, at the
+`Type`-0 record (S/wal.go:754-756, `default`: "unexpected block type")." Proof (`WAL__ReadAll.lean:686`
+region): in the `walTornI` branch, `dir ∈ Tc` (agreement with `walTornAuth`), so `TailTorn`; the reader's
+records from the start file are `… ++ pend ++ Y` with `Y`'s head of type 0 (W1-G's `walReadFiles_running`
+with `Y`; the start file is at or before the last one, `walDecodeFiles_suffix`, `WalEncSuffix.lean:106`), and
+the fold returns `unexpectedType` at it (`ReadAllPure`), so only the error arm is reachable. (The fold may
+return another error earlier: also the error arm. `reopenAtRecord`'s re-read, wal.go:763-771, starts at a
+record of an earlier file and reads to the end too.) The `walOpenPos`/`walCommitMono` conjuncts stay
+required in both branches (cheap: the client has them from `Open`/the invariant).
+
+`walTornI dir i` as an `IProp` inside the AU is persistent, so the tester can keep a copy across the
+`Repair` retry.
+
+### 2.6 `Repair`
+
+Spec unchanged (`Spec/.../wal/Repair.lean`: post says nothing of bytes). Proof: `RepairFile.stop`
+(`RepairDecode.lean:47`) becomes `StopAt` (finding 1 of §29: Repair's reader accepts the `Type`-0 record
+and goes on); the truncation point is then the end of `pend ++ Y`'s frames, which the invariant's tail
+(`WalAbsD.tailStop`, `Abs.lean:566`, with `PendStop`'s `StopAt`) already describes, since today it is the
+end of `pend`'s; plus `tornOk_repair` (§2.3). Users: `Repair.lean:280`, `RepairReg.lean:81`, `RzRep`.
+
+### 2.7 WalTester (`restartRead.lean`)
+
+VSE's post now splits. Not torn: today's proof. Torn: `pr` is `walNewestPair L` (the loop, `:199`, over
+`L`); `Open` as today; `ReadAll`'s premise from `walTornI dir ic` (the incarnation does not move: `Open` and
+`ReadAll` take the same `ic`, `Open.lean:59`); its error arm → `Close` → `Repair` (same `ic`, `walTornI`
+kept) → the second `ReadAll`'s premise again from `walTornI` → error → `readFail` (wal.go of the tester,
+`examples/etcd/wal/wal.go:180-214`). `restart` returns `false` on `readFail` (`:424-427`): no panic, and this
+path is already allowed by the tester's proof (an I/O error takes it today). Touches `restartRead.lean`
+(`:199`, `:291-303`), maybe `RestartAu.lean` (`tInv_readAu`'s premise).
+
+## 3. Row 3's marker and §29's reachable case
+
+**The case** (§29): a received snapshot `s` (index above the commit) saved and synced (`SaveSnapshot`
+syncs); then raft's `Save` (entries, then the state record whose commit reaches `s`) torn before its
+fsync, an entry record's byte 9 torn to 0, the state record intact. In `d.H` the `Save` is lost
+(`PendStop`), so `walValidSnaps` (row 3's, over `walLive`, `WalDisk.lean:35`) excludes `s`: it is
+dangling (R3-33), and row 3's marker contract would drop it (`walNeedsDrop`, `walRestartHist`, the drop
+record written after the read).
+
+**What Go does** (read at `fc5c79be4`):
+- `validSnapshotEntries` (wal.go:1058-1131): collects `s`, skips the `Type`-0 record (no `default`),
+  reads the state record, keeps `s` (`s.Index ≤ state.Commit`): returns the dangling `s`.
+- `Open(s)`, `ReadAll` (wal.go:567-760): matches `s`'s record (undecided), then at the `Type`-0 record
+  first counts the pending entries before it (wal.go:617-659, "A record follows the pending entry
+  records: they count"), then `default` → `unexpected block type 0`: **error**. It never writes (the
+  `ZeroToEnd` and the drop record come after a successful read), so the marker (`RecordSnapshotDrop`) is
+  never reached and no drop record is written.
+- tester: `Close`, `Repair`: its loop accepts every record (CRC records only checked), reaches the end
+  (`io.EOF` on the zeros: returns `true`, nothing changed; or `ErrUnexpectedEOF` on junk: truncates after
+  the last accepted record, the `Type`-0 one kept); the second `ReadAll` fails the same way: `readFail`.
+
+So the design handles it: VSE returns `walTornI`'s alternative, `ReadAll`'s premise is discharged by it and
+its error is proved. Row 3's contracts are untouched: `walLive`/`walValidSnaps`/`walRestartHist`/
+`walCommitMono` keep their text; the marker's obligations live on `ReadAll`'s success arm, which the torn
+branch never reaches. `walNoDangling`-style facts (no dangling start after a successful read) are success-
+arm facts too. The only interaction: `TailTorn`'s reader starts after the history's frames *including* a
+drop record already in the history (drop records are ordinary frames of `segStream`), so nothing special.
+
+## 4. Alternatives considered
+
+- **(B) Strengthen `proto.UnmarshalWalRecord.spec`'s error post** from `UFail` (no record's encoding) to
+  `decRec bs = none` (§28 (B)): true of Go, but a trust-boundary change reversing W3a's weakening, and it
+  does not solve §29 anyway (it only fixes `filesAt_fail`'s end case; VSE still reads past an accepted
+  `Type`-0 record). Rejected.
+- **(C) Restrict the end frame to encodings** (§28 (C)): a writer fact that no empty-`Data` CRC record is in
+  a torn run, keeping `filesAt_fail`'s exact form. Same objection: VSE's post still needs vocabulary for the
+  torn tail. Rejected.
+- **(D) A field of `WalDur`** (`torn : Bool`, set by the crash): pure, simpler plumbing (`ReadAll`'s premise
+  stays pure), but `WalDur` is the trusted AbsDisk extension's state (`GooseLang/Ext/AbsDisk/Impl.lean:137`):
+  a trusted-text change and new client-visible vocabulary (every `WalDur` client, the server's
+  `InvWalCrash`). Rejected.
+- **(E) A narrower trusted claim instead of a proof**: W1 says bytes 8-9 come back as of one moment together
+  (they are in one aligned 8-byte word, sectors are 512-aligned): then byte 8 intended ⇒ byte 9 intended,
+  and a torn type is always tag 0 (refused). Small, but still trust, and it needs a semantics example in
+  `examples/osfs/semantics/` with evidence on configuration C for sub-sector tearing (published SSD
+  power-fault studies report shorn writes; not measured here). The user asked for a proof. Kept as the
+  fallback if the ghost route proves too costly.
+- **(F) Keep bytes 8-9 in W1** (§18 (b), what W1 lands with): the status quo.
+
+Recommended: §2 (the per-incarnation ghost). It changes no trusted text but W1's shrink, no top-level or
+trusted statement, and the two package specs gain disjuncts that say what Go does.
+
+## 5. Staged plan (riskiest first)
+
+All builds on a built worktree (fk-lean2 or a seeded one; none here: no `.lake/build`, no disk). Every stage
+starts from `i-wip.patch`'s items 1-2 (W1-G/W1-I), which are its pure substrate.
+
+0. **Feasibility, pure only (0.5-1 session).** `TailTorn`, the dichotomy lemma, `walDecodeFrom_take_stop`,
+   "fold success ⇒ `Y = []`" (`ReadAllPure`). Count the destructuring sites of `walDirKeysAuth` and of the
+   claim-key bundle in `walInvBody` (`grep -n 'walDirKeysAuth\|DirKeysOk'`): the cost driver of stage 1.
+   Build: lean-check the pure files (`Abs`, `ReadAllDecode`, `ReadAllEnd`, `ReadAllFiles`, `ReadAllPure`,
+   `RepairDecode` pure part).
+1. **Ghost + invariant (1-2 sessions; riskiest: wide rebuild).** `WalGS.γtz` (its allocation where `WalGS` is
+   built, per generation), `walTornI`, `walTornAuth` inside `walDirKeysAuth`, `TornOk` in `walInvBody`'s
+   bundle, `tornOk_*` for crash/`Create`/`Discard`/`Open`/handle writes (all vacuous or unchanged). No spec
+   changes. Build: **full** (`WalGS`/`walInvBody` are in every WAL client's cone: etcdserver, etcdstart,
+   WalTester, walfs/crashlog/bboltfs tests); TCB collections `wal-fsext`, `wal-safe`, `wal-tester` must stay
+   identical.
+2. **Reader core + `FilesAt` + `Repair` (2 sessions).** Finish W1-G's ten users of
+   `walReadFiles_running`/`_end` (§27 list), `FilesAt`/`FilesAtRun` (W1-I's patch), `RepairDecode` (both §29
+   findings), `tornOk_repair`. Still no spec change (the torn case closed by `Tc` where needed). Build:
+   `etc/importers.py --leaves` of the changed files (the WAL `Link`, WalTester).
+3. **Ledger + the two spec changes (1-2 sessions).** Ledger entry (`notes/specs-only/ledger.md`): VSE's post,
+   `ReadAll`'s premise (and `filesAt_fail`'s weakening, §28 (A)). VSE producer (`validSnapshotEntriesPinned`,
+   `VseAttempt*`, `VsePure`), `ReadAll` consumer (`WAL__ReadAll.lean`), `Link` regenerated. **Hard stop
+   before it** (package spec change: coordinator review of §2.4/§2.5's text).
+4. **WalTester (1 session).** `restartRead.lean`, `RestartAu.lean`; `TopLevelRobustness` rebuilt unchanged.
+5. **W1's trusted text (0.5 session + full build).** `W1.lean`'s `frameCore` → `W1Bytes` in the moment clause
+   (the W1-G form), docstring per §1; `etc/tcb-report.py --check` on the WAL collections (the premise's text
+   changes: the user reviews the before/after; a hard stop). Then gates, land via the coordinator.
+
+Total: about 7-10 sessions. Stage 1 is the riskiest (wide rebuild, ghost allocation in the crash/restart
+path); stage 3 is the only one with a review stop on a non-trusted spec; stage 5 the only trusted-text stop.
+
+## 6. Open questions
+
+1. Is changing `ValidSnapshotEntries`'/`ReadAll`'s specs acceptable (package specs used by WalTester only;
+   not exported, not trusted)? Recommendation: yes, with the ledger entry.
+2. `walTornAuth` merged into `walDirKeysAuth` (one incarnation share, fewer patterns) or separate (needs
+   another split of `γI`'s fraction)? Recommendation: merged; stage 0 counts the sites.
+3. The candidate nonissue of §0.4 (a torn type makes the member unbootable; `Repair` keeps the record):
+   record it in `nonissues/` (reason: needs a sub-word tear, not seen on configuration C), or not at all
+   (a model artifact)? Recommendation: a nonissue, since the proof will now carry the case explicitly.
+4. If stage 1's cost is high, fall back to (E) (a two-byte-atomicity claim with a semantics example) or to
+   (F) (status quo)? That is the user's call (the goal was "prove").
+5. Is `TailTorn`'s view only of the last segment enough everywhere? It is if no synced frame can have a torn
+   type: a synced byte has one candidate (its synced value, written with the intended type), which the
+   stage-0 lemma must confirm against `WalAbsD.intact` (`Abs.lean:546`) and `TailLast`'s synced part.
