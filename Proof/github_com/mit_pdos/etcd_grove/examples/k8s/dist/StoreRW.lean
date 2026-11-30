@@ -69,16 +69,18 @@ theorem rwD_cb (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
       (ok σ = false → f σ = σ ∧ (hand σ = true → (kStep eD eU x (c.abs σ)).1 = c.abs σ)))
     (hkeys : ∀ σ, kvWf c σ → KeysIn c.pfx σ (f σ)) (hnext : ∀ σ, kvWf c σ → KvNext σ (f σ)) :
     rwCallD γ g0 γt x Φ ∗ □ (∀ σ, kvSeen c.γh σ -∗ ⌜A σ⌝) ⊢
-    ∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ⌝ -∗
+    ∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ ∧
+        (f σ).rev + 1 ≤ 2 ^ 61⌝ -∗
       monoListAuthOwn γsh 1 σ.changes -∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP σ) -∗ dghostVar γt (DFrac.own 1) () -∗ |={kvPfxCbRW}=>
       (monoListAuthOwn γsh 1 (f σ).changes ∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP (f σ)) ∗
         ((if ok σ || hand σ then
-          contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2
+          contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2 ∗
+            ⌜OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2⌝
         else dghostVar γt (DFrac.own 1) ()) ∗ rdFacts c σ ∗ ⌜A σ⌝)) := by
   have Hcm := callN_cbRW
   have HE := drvED_cb_callRW
   iintro ⟨#Hc, #HA⟩ %σ %Hpre Ha HW Htok
-  obtain ⟨-, he, -, hroom⟩ := Hpre
+  obtain ⟨-, he, -, hroom, hfb⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -102,6 +104,8 @@ theorem rwD_cb (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
         rw [hid]; exact ⟨hwσ, (hhd hh').symm⟩
       · exact hst.1 hokσ
     obtain ⟨hw', habs'⟩ := hlin
+    have hob : OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2 :=
+      outRevsBelow_kStep_post c σ (f σ) eD eU x (2 ^ 61) hwσ (by omega) habs' hfb
     have hn : KvNext σ (f σ) := hnext σ hwσ
     have hac := abs_sameL c hs
     ihave ⟨Hs, #Hone⟩ := histOwn_one c σc $$ Hs
@@ -158,6 +162,8 @@ theorem rwD_cb (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
         · rw [hsd.2.2]; exact he.2.2.trans hpre
       simp only [hb, ↓reduceIte]
       iframe HΦ Hans
+      isplitr
+      · ipureintro; exact hob
       unfold rdFacts
       iframe Hseenσ
       ipureintro; exact ⟨⟨hwσ, hr⟩, HAσ⟩
@@ -209,7 +215,8 @@ theorem rwD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γ
     □ (dghostVar γt (DFrac.own 1) () ∗ ⧗ 1 -∗
       kvOpAu1RW γk op (fun σ => iprop(
         (if ok σ || hand σ then
-          contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2
+          contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2 ∗
+            ⌜OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2⌝
         else dghostVar γt (DFrac.own 1) () ∗ ⧗ 1) ∗ rdFacts c σ ∗ ⌜A σ⌝))) := by
   unfold kInvD drvDInvN kInvDBody kvOpAu1RW
   iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, #Hc, #HA⟩
@@ -225,9 +232,10 @@ theorem rwD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γ
   isplitl [Hr1]
   · iexact Hr1
   iintro %σ %Hpre Hsur Ha HW
-  obtain ⟨hl0, he, hpc, hroom, -⟩ := Hpre
-  have hpre4 : l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ :=
-    ⟨hl0, he, hpc, hroom⟩
+  obtain ⟨hl0, he, hpc, hroom, hrcpt⟩ := Hpre
+  have hpre4 : l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ ∧
+      (kvOpStep op σ).rev + 1 ≤ 2 ^ 61 :=
+    ⟨hl0, he, hpc, hroom, by have := etcd_authlease.kvOpStep_rev_le_succ op σ; omega⟩
   ihave Hcb := (rwD_cb γ c hc g0 γsh okS σ₀ l0 eD eU x hx hval hk γt Φ ok hand A (kvOpStep op) h hkeys
     (fun σ hw => kvNext_step op σ hop (hone σ hw))) $$ [Hc HA]
   · isplitl []

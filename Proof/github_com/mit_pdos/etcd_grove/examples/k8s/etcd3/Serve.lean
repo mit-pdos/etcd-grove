@@ -80,7 +80,8 @@ theorem getCallD_take (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (eD eU : G
     (γc γt γp : GName) (x : Input) (Φ : val → IProp GF) (σ : KVState) :
     k8s_dist.getCallD γ c g0 eD eU γc γt γp x Φ ∗ dghostVar γc DFrac.discard (some σ) ∗
       dghostVar γt (DFrac.own 1) () ∗ £ 1 ⊢
-      |={⊤}=> (contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2) := by
+      |={⊤}=> (contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2 ∗
+        ⌜OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2⌝) := by
   iintro ⟨#Hc, #Hv, Htok, Hlc⟩
   unfold k8s_dist.getCallD
   iinv Hc with Hci Hclosec
@@ -486,7 +487,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         (fun sv : KVNames => etcd_dist.kvPfxHP sv regP γs okS γsh σ₀)
         (fun sv : KVNames => k8s_dist.k8sAu1D sv c okS (createStep x)
           (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
-            ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2)))
+            ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 ∗
+            ⌜OutRevsBelow (2 ^ 61) x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2⌝)))
         (fun sv _ => by
           iintro ⟨⟨HU', Hr, #Hi, #Hl⟩, #Hp⟩
           iapply k8s_dist.createD_k8sAu1D γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) x hx
@@ -496,7 +498,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
       · iframe HU Hr1 Hinv Hl0 Hpfxs
       wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True)
           (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
-            ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2))
+            ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 ∗
+            ⌜OutRevsBelow (2 ^ 61) x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2⌝))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
           hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
         $$ [Htt Hau] as %y ⟨Htt, Hy⟩
@@ -515,7 +518,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         isimp only [if_pos (Or.inl h0)] at HΦc
         rw [callOut, if_neg h4k] at Hy
         resolve3
-        icases HΦc with ⟨HΦc, #Hans⟩
+        icases HΦc with ⟨HΦc, #Hans, %_Hob⟩
         ihave HΦc := contAt_plain' g0 x y _ Φt (by rw [Hy, kStep_plain]) $$ HΦc
         ihave #Hans : ansOk c y $$ [Hans]
         · rw [ansOk_plain' c y, Hy]; iexact Hans
@@ -541,7 +544,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
             (delStep (mkeyL x.Key') (preD x) (rejD (sentV lD) x.HasReject' x.Reject'))
             iprop(dghostVar γt (DFrac.own 1) () ∗ ⧗ 1)
             (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
-              ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2)))) $$ Hpfxs
+              ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 ∗
+            ⌜OutRevsBelow (2 ^ 61) x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2⌝)))) $$ Hpfxs
       ihave Haus := Haus $$ []
       · imodintro
         iintro %k %sv %_ #Hp
@@ -550,7 +554,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iframe Hp Hinv Hl0 Hc
       wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(dghostVar γt (DFrac.own 1) () ∗ ⧗ 1)
           (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
-            ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2))
+            ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 ∗
+            ⌜OutRevsBelow (2 ^ 61) x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2⌝))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
           hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
         $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy⟩
@@ -569,7 +574,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         isimp only [if_pos (Or.inr (Or.inl h1))] at HΦc
         rw [callOut, if_neg h4k] at Hy
         resolve3
-        icases HΦc with ⟨HΦc, #Hans⟩
+        icases HΦc with ⟨HΦc, #Hans, %_Hob⟩
         ihave HΦc := contAt_plain' g0 x y _ Φt (by rw [Hy, kStep_plain]) $$ HΦc
         ihave #Hans : ansOk c y $$ [Hans]
         · rw [ansOk_plain' c y, Hy]; iexact Hans
@@ -596,7 +601,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
             (updStep (mkeyL x.Key') x.IgnoreNotFound' dzero (preD x) (updD (sentV lU) x))
             iprop(dghostVar γt (DFrac.own 1) () ∗ ⧗ 1)
             (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
-              ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2)))) $$ Hpfxs
+              ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 ∗
+            ⌜OutRevsBelow (2 ^ 61) x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2⌝)))) $$ Hpfxs
       ihave Haus := Haus $$ []
       · imodintro
         iintro %k %sv %_ #Hp
@@ -605,7 +611,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iframe Hp Hinv Hl0 Hc
       wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(dghostVar γt (DFrac.own 1) () ∗ ⧗ 1)
           (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
-            ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2))
+            ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 ∗
+            ⌜OutRevsBelow (2 ^ 61) x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2⌝))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
           hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
         $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy⟩
@@ -625,7 +632,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         isimp only [if_pos (Or.inr (Or.inr h2))] at HΦc
         rw [callOut, if_neg h4k] at Hy
         resolve3
-        icases HΦc with ⟨HΦc, #Hans⟩
+        icases HΦc with ⟨HΦc, #Hans, %_Hob⟩
         ihave HΦc := contAt_plain' g0 x y _ Φt (by rw [Hy, kStep_plain]) $$ HΦc
         ihave #Hans : ansOk c y $$ [Hans]
         · rw [ansOk_plain' c y, Hy]; iexact Hans
@@ -648,7 +655,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
             dghostVar γp DFrac.discard (some R) ∗ ⌜σ.rev = uint.nat R⌝ ∗
             ghostMapElem γ.r σ.rev DFrac.discard σ ∗
             ((contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
-              ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2) ∨ dghostVar γt (DFrac.own 1) ())))
+              ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 ∗
+            ⌜OutRevsBelow (2 ^ 61) x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2⌝) ∨ dghostVar γt (DFrac.own 1) ())))
           $$ [HU Hlc1 Hγc] with #Hci
       · inext
         ileft
@@ -696,7 +704,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         · iframe Hc Hv Htok Hlc2
         imodintro
         resolve2
-        icases HΦc with ⟨HΦc, #Hans⟩
+        icases HΦc with ⟨HΦc, #Hans, %_Hob⟩
         ihave HΦc := contAt_plain' g0 x y _ Φt (by rw [Hy, k8s_dist.abs_sameL c Hs, kStep_plain]) $$ HΦc
         ihave #Hans : ansOk c y $$ [Hans]
         · rw [ansOk_plain' c y, Hy, k8s_dist.abs_sameL c Hs]; iexact Hans

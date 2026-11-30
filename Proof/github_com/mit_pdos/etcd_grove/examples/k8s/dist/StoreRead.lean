@@ -167,7 +167,8 @@ def getCallD (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (eD eU : GoInterfac
     (∃ (σ : KVState) (R : w64), dghostVar γc DFrac.discard (some σ) ∗
       dghostVar γp DFrac.discard (some R) ∗ ⌜σ.rev = uint.nat R⌝ ∗
       ghostMapElem γ.r σ.rev DFrac.discard σ ∗
-      ((contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2) ∨
+      ((contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2 ∗
+          ⌜OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2⌝) ∨
         dghostVar γt (DFrac.own 1) ())))
 
 instance getCallD_persistent (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (eD eU : GoInterface)
@@ -208,7 +209,7 @@ theorem getD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
   isplitl []
   · iexact Hl0
   iintro !> %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom, -⟩ := Hpre
+  obtain ⟨-, he, -, hroom, hrcpt⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -217,6 +218,7 @@ theorem getD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
   obtain ⟨hel, hrun, hok⟩ := Hpure
   have hwσ : kvWf c σ := (kvWf_sameL c hs).1 hok.wf
   have hrc : σc.rev + 2 < 2 ^ 63 := by rw [hs.kvs_rev.2]; exact kvRoom_two hroom
+  have hσc61 : σc.rev + 1 ≤ 2 ^ 61 := by rw [hs.kvs_rev.2]; omega
   ihave ⟨Hr, #Hel⟩ := revOwnD_elem γ σc $$ Hr
   ihave ⟨Hs, #Hseen⟩ := histOwn_seen c σc $$ Hs
   ihave ⟨Hs, #Hone⟩ := histOwn_one c σc $$ Hs
@@ -247,9 +249,12 @@ theorem getD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
         · ipureintro; exact Hrev
         ileft
         iframe HΦ
-        iapply ansOk_read c σc hok.wf (mkeyL x.Key') _
-          (by have := kStep_ansFrom eD eU x (c.abs σc); rwa [kStep_get eD eU x hk] at this)
-        iframe Hseen Hone
+        isplitl []
+        · iapply ansOk_read c σc hok.wf (mkeyL x.Key') _
+            (by have := kStep_ansFrom eD eU x (c.abs σc); rwa [kStep_get eD eU x hk] at this)
+          iframe Hseen Hone
+        ipureintro
+        exact outRevsBelow_kStep_post c σc σc eD eU x (2 ^ 61) hok.wf (by omega) habs' hσc61
       ihave HW : kInvDW γ c g0 σ₀ σc $$ [Hh HM Hr Hs]
       · iunfold kInvDW
         iexists _, S', M, nx

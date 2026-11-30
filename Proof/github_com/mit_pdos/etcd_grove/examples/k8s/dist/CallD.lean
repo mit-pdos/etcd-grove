@@ -140,7 +140,8 @@ theorem createD_k8sAu1D (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 :
     etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗ ⧗ 1 ∗
       linUD γ g0 (boxIn x) Φ ⊢
     k8sAu1D γk c okS (createStep x) (fun σ =>
-      iprop(contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2)) := by
+      iprop(contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2 ∗
+        ⌜OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2⌝)) := by
   iintro H
   iunfold k8sAu1D
   iintro %op %hop
@@ -220,7 +221,8 @@ theorem rwD_hand (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (
     (γs γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
     (step : KSt DObj → KSt DObj) (W : IProp GF) (Φ : KVState → IProp GF) :
     etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
-      □ (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ⌝ -∗
+      □ (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ ∧
+          σ.rev + 1 ≤ 2 ^ 61⌝ -∗
       monoListAuthOwn γsh 1 σ.changes -∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP σ) -∗
         W -∗ ⌜kvWf c σ → step (c.abs σ) = c.abs σ⌝ -∗ |={kvPfxCbRW}=>
           (monoListAuthOwn γsh 1 σ.changes ∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP σ) ∗ Φ σ ∗ rdFacts c σ)) ⊢
@@ -236,8 +238,10 @@ theorem rwD_hand (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (
   · iexact Hinv
   isplitl []
   · iexact Hl0
-  iintro !> %b %σ %Hpre Ha HW HT
-  replace Hpre := And.intro Hpre.1 (And.intro Hpre.2.1 (And.intro Hpre.2.2.1 Hpre.2.2.2.1))
+  iintro !> %b %σ %Hpre5 Ha HW HT
+  have Hpre := And.intro Hpre5.1 (And.intro Hpre5.2.1 (And.intro Hpre5.2.2.1 Hpre5.2.2.2.1))
+  have Hpre' : l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ ∧
+      σ.rev + 1 ≤ 2 ^ 61 := ⟨Hpre5.1, Hpre5.2.1, Hpre5.2.2.1, Hpre5.2.2.2.1, by have := Hpre5.2.2.2.2; omega⟩
   cases b
   · imod (rwD_readCb γ c hc g0 γsh okS σ₀ l0 σ) $$ %Hpre Ha HW with ⟨Ha, HW, #Hr⟩
     imodintro
@@ -246,7 +250,7 @@ theorem rwD_hand (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (
     itrivial
   · isimp only [↓reduceIte] at HT
     icases HT with ⟨HW', %Hid⟩
-    imod Hh $$ %σ %Hpre Ha HW HW' %Hid with ⟨Ha, HW, HΦ, Hr⟩
+    imod Hh $$ %σ %Hpre' Ha HW HW' %Hid with ⟨Ha, HW, HΦ, Hr⟩
     imodintro
     simp only [↓reduceIte]
     iframe Ha HW HΦ Hr
@@ -267,10 +271,13 @@ theorem rwD_handCb (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
     (hk : x.Kind' = W64 1 ∨ x.Kind' = W64 2) (step : KSt DObj → KSt DObj)
     (hstep : ∀ ks, step ks = (kStep eD eU x ks).1) (γt : GName) (Φ : val → IProp GF) :
     rwCallD γ g0 γt x Φ ⊢
-    □ (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ⌝ -∗
+    □ (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ ∧
+          σ.rev + 1 ≤ 2 ^ 61⌝ -∗
       monoListAuthOwn γsh 1 σ.changes -∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP σ) -∗
         dghostVar γt (DFrac.own 1) () -∗ ⌜kvWf c σ → step (c.abs σ) = c.abs σ⌝ -∗ |={kvPfxCbRW}=>
-          (monoListAuthOwn γsh 1 σ.changes ∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP σ) ∗ (contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2) ∗
+          (monoListAuthOwn γsh 1 σ.changes ∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP σ) ∗
+            (contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2 ∗
+              ⌜OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2⌝) ∗
             rdFacts c σ)) := by
   iintro #Hc
   iintro !> %σ %Hpre Ha HW Htok %Hid
@@ -308,7 +315,8 @@ theorem pendD_handCb (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
     (γsh : GName) (okS : mvcc.Change → Prop) (σ₀ : KVState) (l0 : List (List mvcc.Change))
     (eD eU : GoInterface) (n : Nat) (x : Input) (step : KSt DObj → KSt DObj)
     (hstep : ∀ ks, step ks = (kStep eD eU x ks).1) :
-    ⊢ □ (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ⌝ -∗
+    ⊢ □ (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk regP okS σ.changes ∧ kvRoom σ ∧
+          σ.rev + 1 ≤ 2 ^ 61⌝ -∗
       monoListAuthOwn γsh 1 σ.changes -∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP σ) -∗
         pendTok γ n x -∗ ⌜kvWf c σ → step (c.abs σ) = c.abs σ⌝ -∗ |={kvPfxCbRW}=>
           (monoListAuthOwn γsh 1 σ.changes ∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP σ) ∗ iprop(True) ∗ rdFacts c σ)) := by
@@ -327,7 +335,8 @@ theorem pendD_handCb (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
     (fun σ _ => keysIn_refl _ σ) (fun σ _ => Or.inl rfl)) $$ []
   · iintro !> %_ _
     ipureintro; trivial
-  imod Hcb $$ %σ %Hpre Ha HW Htok with ⟨Ha, HW, -, Hr, -⟩
+  have Hpre4 := And.intro Hpre.1 (And.intro Hpre.2.1 (And.intro Hpre.2.2.1 Hpre.2.2.2.1))
+  imod Hcb $$ %σ %Hpre4 Ha HW Htok with ⟨Ha, HW, -, Hr, -⟩
   isimp only [id_eq] at Ha
   isimp only [id_eq] at HW
   imodintro
@@ -348,7 +357,8 @@ theorem rwD_k8sAuRWD (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
     □ (etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
       rwCallD γ g0 γt x Φ) ⊢
     k8sAuRWD γk c okS step iprop(dghostVar γt (DFrac.own 1) () ∗ ⧗ 1) (fun σ =>
-      iprop(contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2)) := by
+      iprop(contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2 ∗
+        ⌜OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2⌝)) := by
   iintro #H
   iunfold k8sAuRWD
   isplit

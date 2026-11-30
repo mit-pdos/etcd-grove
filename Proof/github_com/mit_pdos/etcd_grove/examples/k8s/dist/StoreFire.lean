@@ -17,6 +17,7 @@ otherwise), and commits lintest's update with the model's output there (`linUD_c
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreInv
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.OutRevsModel
 
 @[expose] public section
 
@@ -230,7 +231,8 @@ theorem createD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
       linUD γ g0 (boxIn x) Φ ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
       <{ etcdKV γk (kvOpStep op σ) ∗ ⌜kvRoom σ⌝,
-        COMM iprop((contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2) ∗
+        COMM iprop((contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2 ∗
+          ⌜OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2⌝) ∗
           ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ) }> := by
   unfold kInvD drvDInvN kInvDBody
   iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, Hr1, HU⟩
@@ -245,7 +247,7 @@ theorem createD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
   isplitl [Hr1]
   · iexact Hr1
   iintro %σ %Hpre - Ha HW
-  obtain ⟨-, he, -, hroom, -⟩ := Hpre
+  obtain ⟨-, he, -, hroom, hrcpt⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -256,6 +258,10 @@ theorem createD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
   obtain ⟨hw', habs⟩ := hstep σ hwσ (kvRoom_two hroom)
   have hn : KvNext σ (kvOpStep op σ) := kvNext_step op σ hop (hone σ hwσ)
   have habs' : c.abs (kvOpStep op σ) = (kStep eD eU x (c.abs σ)).1 := by rw [habs]; simp [kStep, hk]
+  have hob : OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2 := by
+    have h1 := etcd_authlease.kvOpStep_rev_le_succ op σ
+    have h2 := kvRoom_two hroom
+    exact outRevsBelow_kStep_post c σ (kvOpStep op σ) eD eU x (2 ^ 61) hwσ (by omega) habs' (by omega)
   have hac := abs_sameL c hs
   ihave ⟨Hs, #Hseen⟩ := histOwn_seen c σc $$ Hs
   ihave ⟨Hs, #Hone⟩ := histOwn_one c σc $$ Hs
@@ -290,7 +296,9 @@ theorem createD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
   iframe Ha HΦ Hans Hseenσ
   isplitl
   rotate_left
-  · ipureintro; exact ⟨hwσ, kvRoom_two hroom⟩
+  · isplitl []
+    · ipureintro; exact hob
+    · ipureintro; exact ⟨hwσ, kvRoom_two hroom⟩
   iunfold kInvDV
   iexists σd
   rw [← hsd.2.2]
@@ -363,7 +371,7 @@ theorem pendD_au1 (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) 
   isplitl [Hr1]
   · iexact Hr1
   iintro %σ %Hpre - Ha HW
-  obtain ⟨-, he, -, hroom, -⟩ := Hpre
+  obtain ⟨-, he, -, hroom, hrcpt⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -374,6 +382,10 @@ theorem pendD_au1 (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) 
   obtain ⟨hw', habs⟩ := hstep σ hwσ (kvRoom_two hroom)
   have hn : KvNext σ (kvOpStep op σ) := kvNext_step op σ hop (hone σ hwσ)
   have habs' : c.abs (kvOpStep op σ) = (kStep eD eU x (c.abs σ)).1 := by rw [habs]; simp [kStep, hk]
+  have hob : OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2 := by
+    have h1 := etcd_authlease.kvOpStep_rev_le_succ op σ
+    have h2 := kvRoom_two hroom
+    exact outRevsBelow_kStep_post c σ (kvOpStep op σ) eD eU x (2 ^ 61) hwσ (by omega) habs' (by omega)
   have hac := abs_sameL c hs
   ihave ⟨Hs, #Hseen⟩ := histOwn_seen c σc $$ Hs
   ihave #Hseenσ := (show kvSeen (GF := GF) c.γh σc ⊢ kvSeen c.γh σ by
