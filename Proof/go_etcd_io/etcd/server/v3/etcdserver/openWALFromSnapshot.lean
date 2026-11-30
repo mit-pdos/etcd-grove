@@ -161,6 +161,123 @@ theorem openWALFromSnapshot.wp_proof
   imod Hv with ⟨%hv, snapshot, Hsnap, #Hws⟩
   subst hv
   wp_auto
+  have hnm : NameOk go!"wal" := by unfold NameOk; decide
+  ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
+  · iPkgInit
+  ihave #Hiacc := _root_.Perennial.io.isInit_access $$ Hio
+  icases Hiacc with ⟨-, -, -, -, -, #HU, -⟩
+  iunfold _root_.Perennial.errors.newVar at HU
+  icases HU with ⟨%xU, #GU, -, -⟩
+  ihave %hroots := WalFs.walAreaOk_roots _ _ _ _ _ $$ Harea
+  ihave #Hosi : Fs.osInv (L := hG.goose_localGS) $$ []
+  · iunfold WalFs.walAreaOk at Harea
+    icases Harea with ⟨-, #H, -⟩
+    iexact H
+  have hwd : cfg.DedicatedWALDir' ≠ [] := hdir ▸ hdne
+  -- the loop: `Open`, `ReadAll`, and on a failed read `Close`, `Repair` once
+  ihave Hinv : (∃ (rp : Bool) (d0 : WalDur), "repaired" ∷ repaired_ptr ↦ rp ∗
+      "Hdisk" ∷ WalFs.walDiskAtI a.dir i d0 ∗ "%hf0" ∷ ⌜walFilesFacts id cid σ Hs (snapPairOf so) d0⌝ ∗
+      "Htok" ∷ WalFs.walUnlockedTok ∗ "Hcp" ∷ Fs.osCallPerm (Fs.callKey a.R a.r) 1 : IProp GF)
+    $$ [repaired Hdisk Htok Hcp]
+  · iexists false, d
+    iframe
+    ipureintro; exact hf
+  wp_for Hinv
+  wp_apply hWALDir cfg_ptr DFrac.discard cfg.DedicatedWALDir' hwd $$ [] as -
+  · iframe #
+  rw [← hdir]
+  iunfold WalFs.walDiskAtI at Hdisk
+  let fo : Option WalDur → Option WalDur :=
+    fun o => o.map (fun d => { d with unl := max d.unl (walOpenPos (d.H.map WalOpG.toM) (snapPairOf so).1) })
+  ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d0) fo WalFs.walAuMask $$ Hdisk
+  wp_apply (hOpen cfg.Logger' a.R a.jr a.r a.dir go!"wal" walsnap_ptr (snapPairOf so) qp
+      (fun o => iprop(⌜o = some d0⌝ ∗ WalFs.walDirIsI a.dir i (fo (some d0)))) i hia hnm hca hpf)
+    $$ [Hpath Hres Hcp Htok Hau] as %w %err ⟨Hpath, Hres, %o, ⟨%ho, Hdisk⟩, Ho⟩
+  · iframe; iframe #
+  icases Ho with (⟨%hne, Htok, Hcp⟩ | ⟨%heq, -, Hop, Hcp⟩)
+  · -- `Open` failed: `Fatal`
+    obtain ⟨ti, rfl⟩ : ∃ ti, err = GoInterface.ok ti := by
+      cases err with
+      | nil => exact absurd rfl hne
+      | ok ti => exact ⟨ti, rfl⟩
+    wp_auto
+    wp_apply hErr as %f0 -
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %fsl -
+    wp_auto
+    wp_apply hFatal as %r Hf
+    · iframe #
+    iexfalso; iexact Hf
+  subst heq
+  rw [hnf]
+  wp_auto
+  -- `ReadAll`
+  have hro : some (snapPairOf so) = walNewestPair (walValidSnaps (d0.H.map WalOpG.toM) d0.cut) ∧
+      walCommitMono (d0.H.map WalOpG.toM) := by
+    obtain ⟨h1, -, -, h4, -, -, -, -, h9⟩ := hf0
+    refine ⟨h9, walCommitMono_of_mapE walEntUnwrap ?_⟩
+    rw [← h1] at h4; exact h4
+  let d1 : WalDur := { d0 with unl := max d0.unl (walOpenPos (d0.H.map WalOpG.toM) (snapPairOf so).1) }
+  have hfo : fo (some d0) = some d1 := rfl
+  rw [hfo]
+  ihave Hdisk : WalFs.walDiskAtI a.dir i d1 $$ [Hdisk]
+  · iunfold WalFs.walDiskAtI; iexact Hdisk
+  ihave Hau := au_ownP (WalFs.walDiskAtI a.dir i) (fun d => some (snapPairOf so) =
+      walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∧
+      walOpenPos (d.H.map WalOpG.toM) (snapPairOf so).1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM))
+    d1 ⟨hro.1, Nat.le_max_right _ _, hro.2⟩ (fun x => x) WalFs.walAuMask $$ Hdisk
+  wp_apply (hReadAll a.R a.jr a.r a.dir go!"wal" w (snapPairOf so) qp (Qp.half 1)
+      (fun d => iprop(⌜d = d1⌝ ∗ WalFs.walDiskAtI a.dir i d1)) i hia hca)
+    $$ [Hpath Hcp Hop Hau] as %mdp %hp %sl %err2 ⟨Hpath, Hcp, %d2, ⟨%hd2, Hdisk⟩, Hr⟩
+  · iframe; iframe #
+  icases Hr with (⟨%hne2, Hfail, #Hterm⟩ | ⟨%heq2, %σr, %esL, %hrd, Hhs, #Hsl, Hents, #Hmd, Hwfd, #Hn2, Hsy,
+    Hlen, Hpurge⟩)
+  · -- `ReadAll` failed: `Close`, then `Repair` once
+    obtain ⟨ti, rfl⟩ : ∃ ti, err2 = GoInterface.ok ti := by
+      cases err2 with
+      | nil => exact absurd rfl hne2
+      | ok ti => exact ⟨ti, rfl⟩
+    wp_auto
+    have hC := hClose a.Sio a.R a.jr a.r w a.dir .failed (fun _ => iprop(True))
+    simp only at hC
+    wp_apply hC $$ [Hfail] as %cerr Hc
+    · iframe; iframe #
+    wp_auto
+    cases rp
+    rotate_left
+    · -- repaired already: `Fatal`
+      wp_auto
+      wp_apply hErr as %f0 -
+      wp_apply wp_slice_literal
+      isplitr
+      · ipureintro; rfl
+      iintro %fsl -
+      wp_auto
+      wp_apply hFatal as %r Hf
+      · iframe #
+      iexfalso; iexact Hf
+    -- `errors.Is(err, io.ErrUnexpectedEOF)`
+    wp_auto
+    iunfold errIsTerm at Hterm
+    ihave #Hq := Hterm $$ %(interface.mkOk (go.GoType.PointerType _root_.Perennial.errors.errorString.ty) #xU)
+      %(fun tii h => by cases h; exact ⟨_, _, rfl, rfl⟩)
+    wp_apply Hq as %bis -
+    cases bis
+    · -- not a torn tail: `Fatal`
+      wp_auto
+      wp_apply hErr as %f0 -
+      wp_apply wp_slice_literal
+      isplitr
+      · ipureintro; rfl
+      iintro %fsl -
+      wp_auto
+      wp_apply hFatal as %r Hf
+      · iframe #
+      iexfalso; iexact Hf
+    wp_auto
+    all_goals sorry
   all_goals sorry
 
 end proof
