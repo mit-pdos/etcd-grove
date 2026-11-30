@@ -37,7 +37,10 @@ applied index the node starts at (`max σ.b Applied`) and the restart commit; `A
 within the stored log's committed part. (2026-11-29) The restart commit `σ.rcommit` is the stored one
 raised to the base (the fork's fix 2 in `newRaft`; `StorageHolds` allows a stored commit below the
 base), and the hard state the node starts at `σ.rhs`, the stored one at that commit; until then the
-stored commit `σ.commit` and hard state `σ.hs`.
+stored commit `σ.commit` and hard state `σ.hs`. (2026-11-30, #66 tier 2) `StorageHolds` also accepts a
+stored term below the stored log's last term (its lag disjunct), which `newRaft` raises to: the hard
+state the node starts at is `σ.rhsAt S`, `σ.rhs` with `S`'s term and vote (`σ.rhs` itself when the
+storage holds `S`'s term and vote, `StorContents.rhsAt_of_tv`).
 
 The client's update (`AU`) fires inside `RestartNode`, when it reads the storage (its
 `InitialState`, before any step), and leaves the client's durable state `S` (`raftState`)
@@ -137,8 +140,9 @@ abbrev RestartNode.spec : Prop :=
         -- entries up to its length (raft read them from the storage)
         ⌜(LogEntry.toEntries l 0).drop σ.b = σ.ents.take (l.length - σ.b)⌝ ∗
         -- ((2026-11-29) the hard state raft restarts at, `σ.rhs`: the stored one at the commit
-        -- `σ.rcommit`)
-        nodeDriver n γ N ⟨interface.ok si, l, σ.rhs, none, K, S, StateFollower⟩ ∗
+        -- `σ.rcommit`; (2026-11-30) with `S`'s term and vote, `σ.rhsAt S`: the stored ones, or
+        -- under `StorageHolds`' lag disjunct those `newRaft` raises to, `StorageHoldsTV.rhsAt`)
+        nodeDriver n γ N ⟨interface.ok si, l, σ.rhsAt S, none, K, S, StateFollower⟩ ∗
         nodeConfig n γ N ⟨a, m⟩ ∗
         nodeRunning n γ N 1 ∗ nodeTagPin γ n SV ∗ nodeArm n γ x ∗
         Q S ∗ F K }}

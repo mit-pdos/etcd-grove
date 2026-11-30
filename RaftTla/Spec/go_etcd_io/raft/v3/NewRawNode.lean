@@ -92,7 +92,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 decision (B); until then raft's view of an empty storage with an `InitialState` closure.) (2026-11-01,
 durability stage I-6: `newRaft`'s generalized premises -- a storage holding a log from a base, a
 hard state, `Applied`, any `ConfState` `Restore` accepts -- and the node open at it, `rawNodeAt`;
-until then an empty storage, `rawNodeFresh`, which `rawNodeAt_fresh` gives back.) (2026-11-12, trace-check step 5) Both modes, `newRaft`'s changes; the node `rawNodeAt` at the struct `r`, with the trace mode, `s.cq`, `trNoCut` and the capability after positions 0-2 beside it. -/
+until then an empty storage, `rawNodeFresh`, which `rawNodeAt_fresh` gives back.) (2026-11-12, trace-check step 5) Both modes, `newRaft`'s changes; the node `rawNodeAt` at the struct `r`, with the trace mode, `s.cq`, `trNoCut` and the capability after positions 0-2 beside it. (2026-11-30, #66 tier 2) The node at the hard state `newRaft` restarts at, its term raise included (`raisedHs`); 2026-11-29 to 2026-11-30 a premise said the raise does not fire. -/
 abbrev NewRawNode.spec : Prop :=
   ∀ (c : Loc) (cv : Config) (lok si : GoInterfaceOk)
     (sn : StorNames) (σ : StorState)
@@ -117,9 +117,6 @@ abbrev NewRawNode.spec : Prop :=
     (max (uint.nat σ.prev.index') (uint.nat cv.Applied')) →
   -- (2026-11-29) `newRaft`'s: a stored commit below the base is raised to it (`committedAfter`)
   (HsEmpty hs ∨ uint.Z hs.Commit' ≤ uint.Z σ.prev.index' + (σ.ents.length : Int)) →
-  -- (2026-11-29) `newRaft`'s term raise (`raisedTerm`) does not fire: the last entry's term is at
-  -- most the stored one (a restart's, from `durPers`; a fresh storage's, `0`)
-  uint.Z (plogLast σ.prev σ.ents).term' ≤ uint.Z hs.Term' →
   (cv.Applied' = W64 0 ∨ uint.Z σ.prev.index' ≤ uint.Z cv.Applied' ∧
     uint.Z cv.Applied' ≤ uint.Z (committedAfter σ.prev hs)) →
   restoreM csm.VotersOutgoing' csm.Voters' csm.Learners' csm.LearnersNext' csm.AutoLeave' =
@@ -144,8 +141,10 @@ abbrev NewRawNode.spec : Prop :=
   {{ (rn : Loc) (err : GoInterface), RET (PairV #rn #err);
       R' ∗ trNoCut γ.reTrace (interface.ok si) ∗
       ∃ (s : NState) (r : Loc),
-        rawNodeAt rn r cv.ID' si cs' cv.StepDownOnRemoval' cv.PreVote' hs σ cv.Applied' s
-          cv.AsyncStorageWrites' ∗
+        -- (2026-11-30) at the hard state with `newRaft`'s term raise (`raisedHs`: the stored one
+        -- when the stored log's last term is at most its term, `raisedHs_noop`)
+        rawNodeAt rn r cv.ID' si cs' cv.StepDownOnRemoval' cv.PreVote'
+          (raisedHs (plogLast σ.prev σ.ents) hs) σ cv.Applied' s cv.AsyncStorageWrites' ∗
         ⌜err = interface.nil⌝ ∗
         ⌜s.logst.sn = sn ∧ s.gh.sn = sn ∧ s.gh.tr = γ.reTrace ∧ s.cq = cv.CheckQuorum'⌝ ∗
         trCapB γ.reTrace γ r cv.ID' (bootCfg vs) false (bootPhase vs cv.ID') (bootAt vs cv.ID' 2) }}

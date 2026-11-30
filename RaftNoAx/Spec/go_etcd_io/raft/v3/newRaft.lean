@@ -138,6 +138,36 @@ theorem raisedVote_noop (last : entryID) (hs : HardStateM)
     (h : uint.Z last.term' ≤ uint.Z hs.Term') : raisedVote last hs = hs.Vote' := by
   unfold raisedVote; rw [if_neg (by omega)]
 
+/-- (2026-11-30) The hard state `newRaft` restarts at, before the commit raise: the stored one with the
+term and vote raised (`raisedTerm`, `raisedVote`). -/
+def raisedHs (last : entryID) (hs : HardStateM) : HardStateM :=
+  { hs with Term' := raisedTerm last hs, Vote' := raisedVote last hs }
+
+/-- The raised hard state is the stored one when the term raise does not fire. -/
+theorem raisedHs_noop (last : entryID) (hs : HardStateM)
+    (h : uint.Z last.term' ≤ uint.Z hs.Term') : raisedHs last hs = hs := by
+  unfold raisedHs; rw [raisedTerm_noop _ _ h, raisedVote_noop _ _ h]
+
+/-- `committedAfter` reads only the commit: an empty hard state's is `0`, which the raise to the base
+gives the base too. -/
+theorem committedAfter_eq (prev : entryID) (hs : HardStateM) :
+    committedAfter prev hs =
+      if uint.Z hs.Commit' < uint.Z prev.index' then prev.index' else hs.Commit' := by
+  unfold committedAfter
+  by_cases he : HsEmpty hs
+  · rw [if_pos he]
+    have hc : hs.Commit' = W64 0 := he.2.2
+    by_cases h : uint.Z hs.Commit' < uint.Z prev.index'
+    · rw [if_pos h]
+    · rw [if_neg h, hc]
+      rw [hc] at h; have : uint.Z (W64 0) = 0 := rfl
+      apply word.unsigned_inj; have := word.unsigned_range prev.index'; omega
+  · rw [if_neg he]
+
+theorem committedAfter_raisedHs (prev last : entryID) (hs : HardStateM) :
+    committedAfter prev (raisedHs last hs) = committedAfter prev hs := by
+  rw [committedAfter_eq, committedAfter_eq]; rfl
+
 /-- The commit raise does not fire for a stored commit at or above the base. -/
 theorem committedAfter_noop (prev : entryID) (hs : HardStateM) (hn : ¬ HsEmpty hs)
     (h : uint.Z prev.index' ≤ uint.Z hs.Commit') : committedAfter prev hs = hs.Commit' := by
