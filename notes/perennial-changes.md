@@ -992,7 +992,11 @@ rebuilds everything; no bump of its own).
   (`RaftModel/Laws.lean`); no axiom. The WAL's own proofs take `WalHsOwn` (its new field `unmarshalDrop`).
 - **Proposed.** Translate `bytes.HasPrefix` with its body (`len(s) >= len(prefix) && Equal(s[:len(prefix)],
   prefix)`), proved over `bytes.Equal.spec`, as `stringslite.HasPrefix` was; then the hypothesis goes.
-- **Status.** Open.
+- **Status.** Resolved (2026-11-30, Perennial `d76fe0fd5`, pinned by `a93a3c9c28`): `bytes.HasPrefix` translated
+  with its body and linked as `bytes.wp_HasPrefix` (`Perennial.Proof.bytes.Link`), with the same statement
+  (`Perennial.Spec.bytes.HasPrefix`). `Spec/bytes/HasPrefix.lean` is gone; the tester's `Adequacy.lean`
+  passes `bytes.wp_HasPrefix` to `walRaftHsO_own`, and `tMain_linked`/`etcd_wal_crash_safety_bounded` no
+  longer take the hypothesis.
 
 ### `append` does not model `growslice`'s `maxAlloc` limit (2026-11-14, branch `wal-small14`)
 

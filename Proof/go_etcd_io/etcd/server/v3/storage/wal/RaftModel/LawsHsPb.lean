@@ -25,7 +25,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Marshal
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ReadAllCallees
 public import Spec.google_golang_org.protobuf.proto.ClonePb
 public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
-public import Spec.bytes.HasPrefix
+public import Perennial.Spec.bytes.HasPrefix
 
 @[expose] public section
 
@@ -172,7 +172,7 @@ theorem walRaftHsO_unmarshal (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (
   iframe
 
 /-- **`WalHsOwn.unmarshalDrop`** of `walRaftHsO` (R3-38), over `UnmarshalSnapDrop`'s body (wal.go:999-1009 at
-the fork's `fc5c79be4`), `bytes.HasPrefix`'s spec (a callee hypothesis: Perennial has no body for it) and
+the fork's `fc5c79be4`), `bytes.HasPrefix`'s spec (Perennial's `bytes.wp_HasPrefix`, passed by the linking module) and
 `proto.Unmarshal`'s trust-boundary spec at the registered `raftpb.HardState`: the bytes `walDecDrop` accepts
 start with the magic, and the rest is a canonical hard state's encoding. -/
 theorem walRaftHsO_unmarshalDrop (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))

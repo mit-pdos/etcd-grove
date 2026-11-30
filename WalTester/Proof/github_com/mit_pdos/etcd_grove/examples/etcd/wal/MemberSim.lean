@@ -323,6 +323,7 @@ def walIdxLt (B : Nat) (H : WalHist) : Prop :=
   ∀ o ∈ H, match o with
     | .save _ es => ∀ e ∈ es, uint.nat e.Index' < B
     | .snap m _ => uint.nat m.Index' < B
+    | .drop _ => True
 
 theorem save_last_lt {B : Nat} {σ σ' : StorContents} {h : HardStateM} {es : List EntryM} {d : Bool}
     (hl : σ.last < B) (hes : ∀ e ∈ es, uint.nat e.Index' < B)
@@ -378,6 +379,7 @@ theorem gFold_last_lt {B : Nat} : ∀ (L : List (WalOp × Bool)) {G G' : StorCon
         · exact snap_last_lt hl ho
         · exact hl
       · cases hst
+    | drop dh => simp only [gStep, Option.some.injEq] at hst; subst hst; exact hl
 
 theorem TDisc.last_lt {B : Nat} {σ σ' : StorContents} {H : WalHist} (hD : TDisc σ H σ')
     (hl : σ.last < B) (hb : walIdxLt B H) : σ'.last < B := by
@@ -410,6 +412,9 @@ theorem walFoldChkFrom_last_lt {B : Nat} : ∀ (H : WalHist) {σ σ' : StorConte
       obtain ⟨st, hst, h⟩ := h
       refine ih ?_ hb' h
       exact save_last_lt (d := d) hl ho (by rw [walFoldChkFrom_save1, hst]; rfl)
+    | drop dh =>
+      simp only [walFoldChkFrom] at h
+      exact ih hl hb' h
 
 theorem tSimAt_last_lt {B : Nat} {H : WalHist} {n : Nat} {σ : StorContents} (hs : tSimAt H n σ)
     (hb : walIdxLt B H) (hB : 0 < B) : σ.last < B := by
@@ -417,7 +422,7 @@ theorem tSimAt_last_lt {B : Nat} {H : WalHist} {n : Nat} {σ : StorContents} (hs
   have hr := hg.read.2
   unfold walRead at hr
   have hA : σA.last < B := walFoldChkFrom_last_lt _ (by simp [walFresh, StorContents.last, StorContents.b]; omega)
-    (fun o ho => hb o (List.mem_append_left _ (List.mem_filter.1 ho).1)) hr
+    (fun o ho => hb o (List.mem_append_left _ (walLive_mem (List.mem_filter.1 ho).1))) hr
   exact hD.last_lt hA (fun o ho => hb o (List.mem_append_right _ ho))
 
 theorem tHistWf_idxLt {h : List TOp} (hw : tHistWf h) : walIdxLt (2 ^ 63) (h.map absOp) := by
@@ -425,13 +430,15 @@ theorem tHistWf_idxLt {h : List TOp} (hw : tHistWf h) : walIdxLt (2 ^ 63) (h.map
   obtain ⟨op, hop, rfl⟩ := List.mem_map.1 ho
   have hwf := hw op hop
   unfold absOp
+  cases hd : op.drop
+  case true => simp only [↓reduceIte]
   cases hs : op.snap
   · simp only [Bool.false_eq_true, ↓reduceIte]
     intro e he
     obtain ⟨x, hx, rfl⟩ := List.mem_map.1 he
-    exact (hwf.2.1 hs x hx).2.2.1
-  · simp only [↓reduceIte]
-    exact (hwf.1 hs).1
+    exact (hwf.2.2.1 hs x hx).2.2.1
+  · simp only [Bool.false_eq_true, ↓reduceIte]
+    exact (hwf.2.1 hs).1
 
 /-- **The member's last index is below `2^63`** (every index its history records is). -/
 theorem tMemSim_last_lt {o : TOracle} {c : TCand} {bs l cm : w64} (h : tMemSim o c bs l cm)

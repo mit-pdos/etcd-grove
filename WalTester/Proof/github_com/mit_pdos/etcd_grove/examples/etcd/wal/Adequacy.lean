@@ -38,6 +38,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Laws
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHsMarshal
 public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecEnvSupply
+public import Perennial.Proof.bytes.Link
 
 @[expose] public section
 
@@ -221,10 +222,11 @@ variable [_root_.Perennial.go_uber_org.zap.Assumptions]
 
 /-- **`Main.spec`, linked**: the tester Link's `wp_Main` at the raftpb model (`walRaftP`, `walRaftU`,
 `walRaftHsO`), its laws proved. -/
-theorem tMain_linked : Main.spec (GF := GF) (hG := hG) :=
-  walTester.etcd_wal.wp_Main walRaftP walRaftU walRaftHsO walRaftU_ok walRaftU_snapCoh
-    wal_decEnvSupply (walRaftHsO_own proto.UnmarshalPb.wp_proof)
-    (walRaftHsO_own proto.UnmarshalPb.wp_proof)
+theorem tMain_linked :
+    Main.spec (GF := GF) (hG := hG) :=
+  walTester.etcd_wal.wp_Main walRaftP walRaftU walRaftHsO walRaftMr_dropOk walRaftU_ok walRaftU_snapCoh
+    wal_decEnvSupply (walRaftHsO_own proto.UnmarshalPb.wp_proof bytes.wp_HasPrefix)
+    (walRaftHsO_own proto.UnmarshalPb.wp_proof bytes.wp_HasPrefix)
     (walRaftP_cloneSt proto.ClonePb.wp_proof proto.MarshalPb.wp_proof) walPb_laws.getIndex walPb_laws.getTerm
     walPb_laws.isEmpty walPb_laws.marshalEnt
     (walRaftP_marshalHs proto.MarshalPb.wp_proof) walPb_laws.mustSync walPb_laws.nil walPb_laws.size

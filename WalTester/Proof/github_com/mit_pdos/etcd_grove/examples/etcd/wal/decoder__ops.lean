@@ -45,6 +45,16 @@ theorem take_succ_of {α : Type} (l : List α) (i : Nat) (x : α) (hx : l[i]? = 
 theorem snap_dec (b : Bool) : decide ((if b then W64 1 else W64 0) = W64 1) = b := by
   cases b <;> decide
 
+/-- (R3-38) The kind's snapshot flag, for an operation that is not both a snapshot and a drop record. -/
+theorem kind_snap (dr sn : Bool) (h : dr = true → sn = false) :
+    decide ((if dr then W64 2 else if sn then W64 1 else W64 0) = W64 1) = sn := by
+  cases dr <;> cases sn <;> simp_all <;> decide
+
+/-- (R3-38) The kind's drop flag. -/
+theorem kind_drop (dr sn : Bool) :
+    decide ((if dr then W64 2 else if sn then W64 1 else W64 0) = W64 2) = dr := by
+  cases dr <;> cases sn <;> decide
+
 /-- A loop counter below a count read. -/
 theorem lt_count (i : w64) (n : Nat) (hn : n ≤ 0x40000000) :
     (uint.Z i < uint.Z (W64 (n : Int))) ↔ uint.nat i < n := by
@@ -65,7 +75,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumpt
 theorem decoder.ops.wp_proof (wp_u64 : decoder.u64.spec (GF := GF) (hG := hG))
     (wp_hs : decoder.hs.spec (GF := GF) (hG := hG)) :
     decoder.ops.spec (GF := GF) (hG := hG) := by
-  intro d bs k h r hdrop
+  intro d bs k h r hdrop hsh
   have h1 : bs.drop k = tU64 (W64 h.length) ++ (h.flatMap tOpBytes ++ r) := by
     rw [hdrop]; simp [tOpsBytes]
   have h2 := drop_app' h1
@@ -101,7 +111,8 @@ theorem decoder.ops.wp_proof (wp_u64 : decoder.u64.spec (GF := GF) (hG := hG))
     have hd1 := Hi.1
     rw [flatMap_drop_cons h tOpBytes _ oo Hoo, List.append_assoc] at hd1
     generalize hR : (h.drop (uint.nat i + 1)).flatMap tOpBytes ++ r = R at hd1
-    have e1 : bs.drop k' = tU64 (if oo.snap then W64 1 else W64 0) ++ (tHsBytes oo.hs ++
+    have hsho : oo.drop = true → oo.snap = false := hsh oo (List.mem_of_getElem? Hoo)
+    have e1 : bs.drop k' = tU64 (if oo.drop then W64 2 else if oo.snap then W64 1 else W64 0) ++ (tHsBytes oo.hs ++
         (tU64 oo.idx ++ (tU64 oo.term ++ (tU64 (W64 oo.ents.length) ++
           (oo.ents.flatMap tEntBytes ++ R))))) := by
       rw [hd1]; simp [tOpBytes]
@@ -121,7 +132,7 @@ theorem decoder.ops.wp_proof (wp_u64 : decoder.u64.spec (GF := GF) (hG := hG))
     wp_apply wp_u64 d bs (k' + 8 + 24) _ _ e3 $$ Hd as Hd
     wp_apply wp_u64 d bs (k' + 8 + 24 + 8) _ _ e4 $$ Hd as Hd
     wp_apply wp_u64 d bs (k' + 8 + 24 + 8 + 8) _ _ e5 $$ Hd as Hd
-    simp only [snap_dec]
+    simp only [kind_snap _ _ hsho, kind_drop]
     have hel := flat_len_bound bs _ oo.ents tEntBytes R tEntBytes_length_ge e6 Hb.2
     wp_apply +noauto (wp_slice_make2 (V := entry) (W64 0)) as %e0 ⟨He0, He0cap⟩
     · ipureintro; word
@@ -129,7 +140,7 @@ theorem decoder.ops.wp_proof (wp_u64 : decoder.u64.spec (GF := GF) (hG := hG))
     imod ownSlice_persist $$ He0 with #He0
     wp_auto
     ihave HJ : (∃ (j : w64) (esl : GoSlice) (k'' : Nat),
-        "j" ∷ j_ptr ↦ j ∗ "o" ∷ o_ptr ↦ (walOp.mk oo.snap oo.hs esl oo.idx oo.term) ∗
+        "j" ∷ j_ptr ↦ j ∗ "o" ∷ o_ptr ↦ (walOp.mk oo.snap oo.drop oo.hs esl oo.idx oo.term) ∗
         "He" ∷ esl ↦*□ oo.ents.take (uint.nat j) ∗ "Hecap" ∷ ownSliceCap entry esl (DFrac.own 1) ∗
         "Hd" ∷ decRep d bs k'' ∗
         "%Hj" ∷ ⌜bs.drop k'' = (oo.ents.drop (uint.nat j)).flatMap tEntBytes ++ R ∧
@@ -180,10 +191,10 @@ theorem decoder.ops.wp_proof (wp_u64 : decoder.u64.spec (GF := GF) (hG := hG))
         have := mt (lt_count j _ hel).mpr Hif; omega
       have htk : oo.ents.take (uint.nat j) = oo.ents := by rw [hjl, List.take_length]
       rw [htk]
-      ihave #Hop : opRep (walOp.mk oo.snap oo.hs esl oo.idx oo.term) oo $$ [He]
+      ihave #Hop : opRep (walOp.mk oo.snap oo.drop oo.hs esl oo.idx oo.term) oo $$ [He]
       · iunfold opRep
         isplitr
-        · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+        · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
         iexact He
       wp_apply wp_slice_literal
       isplitr
@@ -193,7 +204,7 @@ theorem decoder.ops.wp_proof (wp_u64 : decoder.u64.spec (GF := GF) (hG := hG))
       ihave Hel := opsElems_snoc vs (h.take (uint.nat i)) _ oo $$ [$Hel $Hop]
       wp_for_post
       iframe
-      iexists i + W64 1, hsl', vs ++ [walOp.mk oo.snap oo.hs esl oo.idx oo.term], k''
+      iexists i + W64 1, hsl', vs ++ [walOp.mk oo.snap oo.drop oo.hs esl oo.idx oo.term], k''
       have hi1 := nat_succ i h.length hhl hil
       rw [hi1, take_succ_of h _ oo Hoo]
       iframe
