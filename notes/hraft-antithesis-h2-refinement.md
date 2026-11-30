@@ -190,6 +190,25 @@ node has one report in flight; its previous write is made). By the binding's tex
   `sim_replyAppendOk`, `sim_returnVote`, `sim_returnAppend`, `sim_gc` (proved). Still to state: the failure
   replies, `reply vote/prevote/timeoutnow`, `send` (append with and without commit, vote, prevote,
   timeoutnow), `recv append`, `fsm.apply`, `boot` and the pre write (each follows the table's row).
+- **Done 2026-11-30 (helper ip): `Proto/` (defs tier; no axiom, no `sorry`).** `Proto/Countable.lean`: ghost-value
+  instances (checker state, events, views, tokens). `Proto/Defs.lean`: names `AntNames`, deployment `AntCtx`
+  (`γ`, `cfg`, `ids`; node `k+1` is `ids[k]`, generation `1`), `antN = storeN.@"coll"`, `antInv` (state `AntSt`:
+  nodes table, `S`, the invariant's own `σ`, `V`, tokens; `Sim ∧ PInv σ`; per node a slot: idle, a **deposit**
+  (tracer's view half, token premises `tokSet`, acceptance `AccOk cfg i v ev v' toks nt A` with `A σ`,
+  `AStable`), or an **answer** (view half at `v'`, minted tokens)); `antProto ac : ReportProto` with
+  **`antProto_laws (hL : tok_stable.law) : (antProto ac).Laws` proved** (the collector's laws only need the
+  tokens' stability: acceptance is carried by the deposit). Tracer side: `ant_register` (idle → waiting,
+  `sent`), `ant_claim` (`taken` → idle at `v'`, `tokSet nt`), `antStale_one`, `ant_made` (`sim_made.law`),
+  `ant_sync` (`sim_sync.law`). New pure law statements: `tok_stable.law`, `sim_sync.law` (`NodeKeeps`);
+  `SimLaws` bundles every law. `accOk_*` (roleOther, stableSetAdopt/VoteCand/VoteTerm, logStoreLeader,
+  sendVote/Prevote, returnVote, recvAppend, fail) from the `sim_<kind>.law`s. `Proto/Hooks.lean`:
+  `tracerHooks γ req flight : RaftHooks GF`. **Open:** (1) `ant_made`/`ant_sync`/`ant_register`'s `hA` take
+  facts about the invariant's `σ` for every `σ` related by `Sim`: linking it to `gprot`'s authoritative state
+  needs a raft-side lower bound of `σ` with every node's log pinned (not exported); (2) laws whose premises
+  are about `S` but are no `Tok` (`⟨i,T⟩ ∈ S.leaders`, `S.votes`, `S.commitIndex`, `S.transfer`) need new token
+  kinds; (3) `Sim.nodes` requires every node `ready`, false at `init0`: the protocol's allocation needs a
+  pre-boot relation; (4) `sim_made.law` lacks "other leaders' logs unchanged" (`ant_made` asks for it);
+  (5) the copy multiset of append requests (`done`) is not in `antInv`; (6) `NetHooks.done` (R5) not yet.
 
 ## 5. Raft-side changes (the hooks), with estimates
 
