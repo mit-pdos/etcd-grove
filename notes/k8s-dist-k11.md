@@ -35,7 +35,31 @@ Kept by a round (`KeyHistV_cas`, `C ↦ rev :: C`): a lost round is the identity
 `σ.commit [put k (fmtInt rev) 0]`, whose view's key value is `fmtInt rev` (`casTxn_win_value`, `keyValue_view`) and
 whose history is `pfxChs σ ++ chsFrom … [[put …]]` (`chsFrom_append`), the new entry's only change that put.
 
-## START HERE (K11-2 handoff, 2026-11-30)
+## START HERE (K11-3 handoff, 2026-11-30)
+
+- Merged k12a at its green `807d11615b` (K10-21: R-a receipts in `kvPfxInvP`, `au1H`/`readAuH`, `kInvD`'s bound):
+  merge commit `9bdb4a09ea`, no conflicts; rebuild of K10-20's 11 leaves: see "Builds" below.
+- Receipts threaded (R-a), `dist/CmpInv.lean`:
+  - `casAuD`: pre gains `⧗ 1`, passed to `kvPfxP_au1H` with `h1 := etcd_authlease.kvOpStep_rev_le_succ _`; the
+    step's surplus `⧗ (σ.rev + 1 - (f σ).rev)` is dropped (the firing commits or is the identity).
+  - `casOk_of_cinvD`: `casOk`'s round receipt goes into the conjunction's common `P` (each member's update of the
+    `[∧list]` uses the same `⧗ 1`).
+  - `putAuW`: `writerShare γk γ ∗ ⧗ 1 ⊢ kvOpAu1 …` (h1 discharged inside, the op is concrete).
+  - new `clientKvOkNR cl γk` (`k8s.clientKvOk` at `dup = false`): at `dup = true` the client's `Put` needs its
+    update persistent (`□?dup`), which a receipt-carrying update cannot be. The dist clients are `dup = false`
+    (`EtcdClientDist`'s `kvAt`).
+- `compactor/WriterAt`: Spec's client fact `clientKvOk cl γk` → `k8s_dist.clientKvOkNR cl γk` (internal spec, not
+  linked: Forms decided); the proof takes each round's receipt at `Itoa`'s resolution (`wp_take_receipt`).
+- New, CheckLog (design §4.1): `compactor/LogDefs.lean` (defs: `MonoFrom`, `LogM`, `LogOk`, `logAt`),
+  `Spec/.../compactor/CheckLog.lean`, `Proof/.../compactor/CheckLog.lean`: checks (`-a`, 0 errors, no sorry).
+- Checking (`lean-check -a`, kernel on): `dist/CmpInv`, `compactor/WriterAt`, `compactor/CheckLog`. Builds: merge
+  rebuild 20261130-011533-3490984 (11 leaves, 14608 jobs, exit 0, `/shared/tmp/k11/build3-merge.log`); end build
+  `/shared/tmp/k11/build4.log` (leaves `compactor.WriterAt`, `compactor.CheckLog`, `dist.CmpInv`).
+- Next: `Sample.spec` (port `check.lean`: dist `Get` through `kv.Get.spec` on
+  `isKv api Γ.kv false`, `revOk_lbD`, `readAu_checkD`; pre needs `kvInv γr Γ.kv`; its post `logAt v m ∗ ⌜LogOk m⌝`
+  is what `compSvc`'s `Q` needs); then the Link entries (`WriterAt`, `CheckLog`, `Sample`) with RunCompactor (K12).
+
+## K11-2 handoff (superseded by K11-3), 2026-11-30
 
 - Done and checking (`etc/lean-check.py -a`, kernel on): `dist/CmpInv.lean` (all of K11-1: the laws listed in the
   K11-1 section below, plus `keyValue_viewH`, `cinvD_alloc`, the writer's prefix `cwP = "/k8sdist-compactor/"`
