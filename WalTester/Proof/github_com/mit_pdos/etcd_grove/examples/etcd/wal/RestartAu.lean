@@ -235,13 +235,16 @@ theorem walDropD_hist {d : WalDur} {img : List TOp}
   rcases hJ with h | h <;> rw [h]
   rw [tRestartHist_abs, walRestartHist_idem]
 
-/-- The synced bound after the drop: `RecordSnapshotDrop`'s for a drop written, `ReadAll`'s else. -/
-theorem walSyncedLb_drop (dir : GoString) (d : WalDur) (pd : Option HardStateM) :
-    WalFs.walSyncedLb (W := W) dir 0 d.H.length ∗
+/-- The synced and length bounds after the drop: `RecordSnapshotDrop`'s for a drop written, `ReadAll`'s
+else. -/
+theorem walSyncedLb_drop (dir : GoString) (w : Loc) (d : WalDur) (pd : Option HardStateM) :
+    (WalFs.walSyncedLb (W := W) dir 0 d.H.length ∗ WalFs.walLenLb (W := W) w dir 0 d.H.length) ∗
       (match pd with
-       | some _ => WalFs.walSyncedLb (W := W) dir 0 (d.H.length + 1)
+       | some _ => WalFs.walSyncedLb (W := W) dir 0 (d.H.length + 1) ∗
+           WalFs.walLenLb (W := W) w dir 0 (d.H.length + 1)
        | none => True) ⊢
-      WalFs.walSyncedLb (W := W) dir 0 (d.H ++ walDropOps pd).length := by
+      WalFs.walSyncedLb (W := W) dir 0 (d.H ++ walDropOps pd).length ∗
+        WalFs.walLenLb (W := W) w dir 0 (d.H ++ walDropOps pd).length := by
   cases pd with
   | none =>
     simp only [walDropOps, List.append_nil]

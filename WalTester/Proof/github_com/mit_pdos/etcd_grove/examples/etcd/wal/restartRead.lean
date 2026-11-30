@@ -420,7 +420,8 @@ theorem restartRead.wp_proof
     rw [if_neg (by decide : ¬ (W64 1 = W64 0))]
     itrivial
   subst hdd
-  ihave #HslN := walSyncedLb_drop (W := W) (tWalDir e.area) (walOpenRaise pr dc) _ $$ [Hsl2 HslD]
+  ihave ⟨#HslN, #HlenN⟩ := walSyncedLb_drop (W := W) (tWalDir e.area) w (walOpenRaise pr dc) _
+    $$ [Hsl2 Hlen2 HslD]
   · iframe; iframe #
   cases errD with
   | ok ieD => cases herrD
@@ -518,8 +519,8 @@ theorem restartRead.wp_proof
   isplitr
   · ipureintro; exact ⟨img, himg, hw, walDropD_hist hJ, hR⟩
   isplitl []
-  · -- (R3-38) the handle's length at the new history: `RecordSnapshotDrop`'s post must give it
-    iexact Hlen2
+  · -- (R3-38) the handle's length at the new history: `RecordSnapshotDrop`'s, or `ReadAll`'s
+    iexact HlenN
   isplitl []
   · iexact HslN
   iexact Hnm2
