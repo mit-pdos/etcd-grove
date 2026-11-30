@@ -22,7 +22,11 @@ translate = ["!*", "NewTimeoutError", "NewBadRequest", "NewResourceExpired", "Ne
   # formats (`fmt.argsOk`)
   "NewConflict",
   # (prove-k8s3, 2026-11-21) `NewInternalError`, likewise (`%v` of an error)
-  "NewInternalError"]
+  "NewInternalError",
+  # (K10-42, 2026-11-30) `IsResourceExpired`, until then a named hypothesis of its callers
+  # (`compacted`, the reflector's `list`): `ReasonForError(err) == StatusReasonExpired`;
+  # (K10-43, 2026-11-30) `ReasonForError`, which it calls
+  "IsResourceExpired", "ReasonForError"]
 # what `NewTimeoutError`'s body names: `fmt.Sprintf`, `http.StatusGatewayTimeout`, metav1's
 # `Status` constants
 imports = ["!*", "errors", "fmt", "net/http", "k8s.io/apimachinery/pkg/apis/meta/v1",

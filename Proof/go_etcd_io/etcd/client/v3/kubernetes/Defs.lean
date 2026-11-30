@@ -311,17 +311,53 @@ update fired at is below the revision `o` asked, whatever revision `R` the updat
 error, so `R` is unrelated to `σ.rev`). What `Client.List`/`Client.Get` give. (incomingof Part B,
 2026-11-17) Of an error that is an `EtcdError` unless it has an `Is` method (what `errors.Is` against
 `ErrFutureRev` gives, `errors.IsStatusErr.spec`): not the context's error, which the client returns as
-it is (`client.rangeErrOut`). -/
+it is (`client.rangeErrOut`). Its compacted half (K10-31, 2026-11-30; supersedes B4's "future half only" for the k8s
+chain, K10-17's option (a), decided by etcd-grove-03): an error whose description is `ErrCompacted`'s means the
+update fired at a state `σ` with some `crev ≤ σ.rev`, `o ≤ σ.rev` and `rangeRev(σ.rev, o) < crev`, the premise of
+`etcdRangeSpecV`'s compacted arm (form C1, `notes/axiom-review/k8s-rangeerr-packet.md` §7.7): with
+`σ.rev < 2^63` it excludes `o ≤ 0`. -/
 def rangeErrSound (o : w64) (Q : w64 → KVState → IProp GF) (err : GoInterface) : IProp GF :=
   iprop(∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
     □ (⌜d = go_etcd_io.etcd.cache.v3.futureRevDesc⌝ -∗
       ⌜∀ e : GoInterfaceOk, err = GoInterface.ok e →
         methodSet e.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool]) →
         e.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty⌝ -∗
-      ∃ (R : w64) (σ : KVState), □ Q R σ ∗ ⌜σ.rev < sint.nat o⌝))
+      ∃ (R : w64) (σ : KVState), □ Q R σ ∗ ⌜σ.rev < sint.nat o⌝) ∗
+    □ (⌜d = go_etcd_io.etcd.cache.v3.compactedDesc⌝ -∗
+      ⌜∀ e : GoInterfaceOk, err = GoInterface.ok e →
+        methodSet e.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool]) →
+        e.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty⌝ -∗
+      ∃ (R : w64) (σ : KVState) (crev : Int), □ Q R σ ∗
+        ⌜crev ≤ (σ.rev : Int) ∧ sint.Z o ≤ (σ.rev : Int) ∧
+          sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) o) < crev⌝))
 
 instance rangeErrSound_persistent o Q err : Persistent (rangeErrSound (GF := GF) o Q err) := by
   unfold rangeErrSound; infer_instance
+
+/-- `rangeErrSound` moves to another update `Q'` that fires at every state `Q` fires at. -/
+theorem rangeErrSound_mono (o : w64) (Q Q' : w64 → KVState → IProp GF) (err : GoInterface) :
+    (□ ∀ (R : w64) (σ : KVState), □ Q R σ -∗ ∃ R' : w64, □ Q' R' σ) ∗ rangeErrSound o Q err ⊢
+      rangeErrSound o Q' err := by
+  iintro ⟨#Hm, Hs⟩
+  unfold rangeErrSound
+  icases Hs with ⟨%d, #Hd, #Hf, #Hc⟩
+  iexists d
+  iframe Hd
+  isplitl []
+  · imodintro
+    iintro %h1 %h2
+    ihave ⟨%R, %σ, #HQ, %Hlt⟩ := Hf $$ %h1 %h2
+    ihave ⟨%R', #HQ'⟩ := Hm $$ %R %σ HQ
+    iexists R', σ
+    iframe HQ'
+    ipureintro; exact Hlt
+  · imodintro
+    iintro %h1 %h2
+    ihave ⟨%R, %σ, %crev, #HQ, %Hlt⟩ := Hc $$ %h1 %h2
+    ihave ⟨%R', #HQ'⟩ := Hm $$ %R %σ HQ
+    iexists R', σ, crev
+    iframe HQ'
+    ipureintro; exact Hlt
 
 /-- **A page of a list read** (Draft §3.5) in the store `s`, from `start` with limit `l`: the first
 `l` key-values of the scope from `start` (all for `l = 0`), and the count of the scope from

@@ -29,6 +29,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.listOut
 public import Spec.k8s_io.apiserver.pkg.storage.etcd3.store__GetList
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.PredOkDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.ListContract
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.correctness.ErrViews
 public import Perennial.Proof.context.Link
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
 
@@ -62,7 +63,7 @@ set_option hygiene false in
 /-- `call`'s end, from the answer `Hy` (see the file header): an error `errOut` places, or the
 object `out` points to, `objOut`'s. -/
 local macro "call_tail" : tactic => `(tactic| (
-  icases Hy with ⟨%y, (⟨%Hne, #Hey, %H3⟩ | ⟨%He, %p, %o, %Ho, Hp⟩), HQ⟩
+  icases Hy with ⟨%y, (⟨%Hne, #Hey, %H3, #Hoc⟩ | ⟨%He, %p, %o, %Ho, Hp⟩), HQ⟩
   · cases err0 with
     | nil => exact absurd rfl Hne
     | ok ei =>
@@ -79,11 +80,17 @@ local macro "call_tail" : tactic => `(tactic| (
       · iexact Htt
       isimp only [if_neg h4] at HQ
       isimp only [if_neg h4]
-      iapply (call_post c eD eU x y)
+      iapply (call_post wp_Unwrap c eD eU x QL y)
       isplitr
-      · ipureintro; exact plainOut_setRaw y _ Hz
+      · ipureintro; exact ⟨plainOut_setRaw y _ Hz, by simp⟩
+      isplitr
+      · ihave %Hpv : ⌜errPtrVal (GoInterface.ok ei)⌝ $$ []
+        · iapply errIs_ptrVal _ y; iframe Hi2 Hey
+        ipureintro; exact ⟨Hpv, by simp⟩
       isplitl [HQ]
       · iexact HQ
+      isplitr
+      · iexact Hoc
       iapply (rawOk_errIs x eD eU _ y ⟨GoInterface.nil, GoInterface.ok ei, slice.nil⟩ ⟨rfl, rfl⟩ H3)
       iframe Hi2 HD HU Hey
   · subst He
@@ -99,11 +106,15 @@ local macro "call_tail" : tactic => `(tactic| (
     · iexact Htt
     isimp only [if_neg h4] at HQ
     isimp only [if_neg h4]
-    iapply (call_post c eD eU x (objOutL o))
+    iapply (call_post wp_Unwrap c eD eU x QL (objOutL o))
     isplitr
-    · ipureintro; rfl
+    · ipureintro; exact ⟨rfl, by simp⟩
+    isplitr
+    · ipureintro; exact ⟨errPtrVal_nil, by simp⟩
     isplitl [HQ]
     · iexact HQ
+    isplitr
+    · iright; iunfold errCompOk; ileft; ipureintro; exact ⟨rfl, rfl⟩
     iright
     iapply (rawOk_obj x h4 _ o ha)
     iframe Hp
@@ -209,6 +220,11 @@ local macro "list_tl" : tactic => `(tactic| (
   (try wp_auto)
   iapply HΦ
   iframe Htt
+  isplitl
+  rotate_left
+  · isplitl
+    · iapply tooLarge_callCompOk wp_Unwrap; iexact Htl
+    ipureintro; exact ⟨errPtrVal_mkOk _ _, rfl⟩
   iright
   iexists σ
   rw [if_pos h4]
@@ -248,8 +264,14 @@ local macro "list_ok" : tactic => `(tactic| (
     · iunfold driverListSpec at Hits; iexact Hits
     iunfold driverListSpec at Hm; iexact Hm
   (try wp_auto)
+  obtain ⟨hf, rfl⟩ := Hy
   iapply HΦ
   iframe Htt
+  isplitl
+  rotate_left
+  · isplitl
+    · iapply callCompOk_nil; ipureintro; rfl
+    ipureintro; exact ⟨errPtrVal_nil, rfl⟩
   iright
   iexists σ
   rw [if_pos h4]
@@ -257,7 +279,6 @@ local macro "list_ok" : tactic => `(tactic| (
   · iexists R'
     iframe HQ1
     ipureintro; exact Or.inr (HR'.resolve_left hlt)
-  obtain ⟨hf, rfl⟩ := Hy
   rw [hc, hpre] at hf
   isplitr
   rotate_left
@@ -507,20 +528,132 @@ private theorem rawOk_obj (x : Input) (h4 : ¬x.Kind' = W64 4) (p : Loc) (o : Ob
   simp only [objOutL, if_neg h4, ↓reduceIte]
   cases o; simp only at ha; subst ha; rfl
 
+/-- The error of an answer `RawRel` relates is flat (`flatE`). -/
+private theorem rawRel_flatE (x : Input) (y : Output) (rr : k8s_correctness.RResp)
+    (h : k8s_correctness.RawRel x y rr) : k8s_correctness.flatE rr.err := by
+  unfold k8s_correctness.RawRel at h
+  repeat' split at h
+  all_goals first
+    | exact h.elim
+    | (obtain ⟨_, _, _, rfl⟩ := h; exact trivial)
+    | (subst h; simp only [k8s_correctness.delRejE, k8s_correctness.updRejE, k8s_correctness.tooLargeE];
+        exact trivial)
+
+/-- **A flat error answers `compacted` with `false`** (K10-37): `.plain` (`deepRO_plain`), or the too-large
+status, of reason `Timeout`. -/
+private theorem errRep_errCompOk (wp_Unwrap : storage.StorageError.Unwrap.spec (GF := GF) (hG := hG))
+    (x : GoInterface) (e : k8s_correctness.RErr) (hf : k8s_correctness.flatE e) :
+    k8s_correctness.errRep (GF := GF) x e ⊢ errCompOk x false := by
+  rcases e with d | dl | _
+  · simp only [k8s_correctness.errRep]
+    iintro #H
+    iapply errCompOk_plain
+    iapply k8s_correctness.deepRO_plain wp_Unwrap x d hf $$ H
+  · simp only [k8s_correctness.errRep, apierrors.tooLargeErrIs]
+    iintro ⟨⟨%st, %cs, #Ha, %hst, -⟩, -⟩
+    iunfold errCompOk
+    iright
+    iexists .status st cs
+    iframe Ha
+    ipureintro
+    simp only [expiredV, hst.1]
+    exact (decide_eq_false (by simp)).symm
+  · exact hf.elim
+
+/-- **An output whose `Raw` is what its plain fields encode answers `compacted` with `false`** (K10-37). -/
+private theorem rawOk_callCompOk (wp_Unwrap : storage.StorageError.Unwrap.spec (GF := GF) (hG := hG))
+    (x : Input) (QL : w64 → KVState → IProp GF) (y : Output) :
+    k8s_correctness.rawOk (GF := GF) x y ⊢ callCompOk x QL y := by
+  unfold k8s_correctness.rawOk k8s_correctness.respRep k8s_correctness.rawResp
+  iintro ⟨%rr, ⟨-, #He⟩, %hrel⟩
+  iunfold callCompOk
+  iexists false
+  isplitl
+  · iapply errRep_errCompOk wp_Unwrap _ rr.err (rawRel_flatE x _ rr hrel) $$ He
+  ileft; ipureintro; intro h; cases h
+
+/-- A too-large `Raw` error answers `compacted` with `false`. -/
+private theorem tooLarge_callCompOk (wp_Unwrap : storage.StorageError.Unwrap.spec (GF := GF) (hG := hG))
+    {x : Input} {QL : w64 → KVState → IProp GF} {y : Output} :
+    apierrors.tooLargeErrIs (GF := GF) y.Raw'.Err' ⊢ callCompOk x QL y := by
+  iintro #Ht
+  iunfold callCompOk
+  iexists false
+  isplitl
+  · iapply errRep_errCompOk wp_Unwrap _ (.tooLarge false) trivial
+    iapply k8s_correctness.errRep_tooLarge_of_is $$ Ht
+  ileft; ipureintro; intro h; cases h
+
+/-- A `nil` `Raw` error answers `compacted` with `false`. -/
+private theorem callCompOk_nil {x : Input} {QL : w64 → KVState → IProp GF} {y : Output} :
+    (⌜y.Raw'.Err' = GoInterface.nil⌝ : IProp GF) ⊢ callCompOk x QL y := by
+  iintro %h
+  iunfold callCompOk
+  iexists false
+  isplitl
+  · iunfold errCompOk; ileft; ipureintro; exact ⟨h, rfl⟩
+  ileft; ipureintro; intro h; cases h
+
+/-- **`respIs_call` with `compacted`'s answer on an error** (K10-37): an error of an answer without the odd
+error is no `EOther` (`outOf_ne_otherL`). -/
+private theorem respIs_callC {E : Type} [KUserErr E] (c : StoreCfg GF DObj) (hc : c.S = driverSpec)
+    (r : KResp DObj E) (err out eD eU : GoInterface) (hodd : NoOddErr r)
+    (hu : ∀ e err', r = .err (.user e) → KUserErr.is e err' → err' = eD ∨ err' = eU)
+    (eR : GoInterface) (hR : ∀ e err', r = .err (.user e) → KUserErr.is e err' → err' = eR) :
+    isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗
+      globalAddr github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.errDeleteRejected ↦□ eD ∗
+      globalAddr github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.errUpdateRejected ↦□ eU ∗
+      respIs c r err out ⊢
+      (⌜err ≠ GoInterface.nil⌝ ∗ errIs err (outOf r) ∗
+        ⌜(outOf r).Err' = W64 3 → err = eR⌝ ∗ (⌜outOf r ≠ otherL⌝ ∨ errCompOk err false)) ∨
+      (⌜err = GoInterface.nil⌝ ∗ ∃ (p : Loc) (o : Obj),
+        ⌜out = interface.mkOk (go.GoType.PointerType objTyD) #p ∧ objOutL o = outOf r ∧
+          o.Annotated' = false⌝ ∗ p ↦ o) := by
+  iintro H
+  ihave H := respIs_call c hc r err out eD eU hodd hu eR hR $$ H
+  icases H with (⟨%Hne, Hey, %H3⟩ | H)
+  · ileft
+    isplitr
+    · ipureintro; exact Hne
+    isplitl [Hey]
+    · iexact Hey
+    isplitr
+    · ipureintro; exact H3
+    ileft; ipureintro; exact outOf_ne_otherL r hodd
+  · iright; iexact H
+
 /-- **`call`'s post from the answer's facts**: `HQ`'s plain output (`EOther`'s, or the model's at a
-state) and the `Raw`'s (`rawOk`, unless `EOther`). -/
-private theorem call_post (c : StoreCfg GF DObj) (eD eU : GoInterface) (x : Input) (y y' : Output)
-    (A : KVState → IProp GF) :
-    ⌜plainOut y' = y⌝ ∗ (⌜y = otherL⌝ ∨ ∃ σ, A σ ∗ ⌜y = callOut c eD eU x σ⌝) ∗
+state) and the `Raw`'s (`rawOk`, unless `EOther`; `EOther`'s carries `P`, the `Raw`'s events clause as the
+caller's goal has it after `isimp`). -/
+private theorem call_post (wp_Unwrap : storage.StorageError.Unwrap.spec (GF := GF) (hG := hG))
+    (c : StoreCfg GF DObj) (eD eU : GoInterface) (x : Input) (QL : w64 → KVState → IProp GF) (y y' : Output)
+    (A : KVState → IProp GF) (P Q : Prop) :
+    ⌜plainOut y' = y ∧ P⌝ ∗ ⌜Q⌝ ∗ (⌜y = otherL⌝ ∨ ∃ σ, A σ ∗ ⌜y = callOut c eD eU x σ⌝) ∗
+      (⌜y ≠ otherL⌝ ∨ errCompOk y'.Raw'.Err' false) ∗
       (⌜y = otherL⌝ ∨ k8s_correctness.rawOk x y') ⊢
-      ⌜plainOut y' = otherL⌝ ∨ ∃ σ, A σ ∗ ⌜plainOut y' = callOut c eD eU x σ⌝ ∗
-        k8s_correctness.rawOk x y' := by
-  iintro ⟨%hpl, HQ, Hr⟩
+      (⌜plainOut y' = otherL ∧ P⌝ ∨
+        ∃ σ, A σ ∗ ⌜plainOut y' = callOut c eD eU x σ⌝ ∗ k8s_correctness.rawOk x y') ∗
+      callCompOk x QL y' ∗ ⌜Q⌝ := by
+  iintro ⟨⟨%hpl, %hev⟩, %hq, HQ, #Hc, #Hr⟩
+  icases Hr with (%h' | #Hr)
+  · icases Hc with (%hne | #Hc)
+    · exact absurd h' hne
+    isplitr
+    · ileft; ipureintro; exact ⟨hpl.trans h', hev⟩
+    isplitl
+    · iunfold callCompOk
+      iexists false
+      isplitl
+      · iexact Hc
+      ileft; ipureintro; intro h; cases h
+    ipureintro; exact hq
+  ihave #Hcc := rawOk_callCompOk wp_Unwrap x QL y' $$ Hr
+  isplitl [HQ]
+  rotate_left
+  · iframe Hcc; ipureintro; exact hq
   rw [hpl]
   icases HQ with (%h | ⟨%σ, HA, %h⟩)
-  · ileft; ipureintro; exact h
-  icases Hr with (%h' | #Hr)
-  · ileft; ipureintro; exact h'
+  · ileft; ipureintro; exact ⟨h, hev⟩
   iright; iexists σ; iframe HA Hr; ipureintro; exact h
 
 /-- The background context is never done (its `Done` returns `nil`). -/
@@ -562,7 +695,8 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
     (wp_Copy : reflect.Copy.spec (GF := GF) (hG := hG))
     (wp_Append : reflect.Append.spec (GF := GF) (hG := hG))
     (wp_DecodeListItem : decoder.DecodeListItem.spec (GF := GF) (hG := hG))
-    (wp_UpdateList : versioner.UpdateList.spec (GF := GF) (hG := hG)) :
+    (wp_UpdateList : versioner.UpdateList.spec (GF := GF) (hG := hG))
+    (wp_Unwrap : storage.StorageError.Unwrap.spec (GF := GF) (hG := hG)) :
     call.specG (GF := GF) (hG := hG) := by
   intro _ _ sp c eD eU x W _ Φu Q QL PL UC UD UU _ _ hc hrp hdi hvi hAs hse htb hnr hkey hpp hx hvl hD1 hQ hQL hQLP
     hLC hLD hLU
@@ -652,9 +786,14 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
       isplitr
       · unfold listOptsV; dsimp only; iexact Hsel
       ipureintro; exact htb
-    icases Hres with (⟨#Herr, -⟩ | ⟨%R', %σ, #HQ1, %HR', Hr⟩)
+    icases Hres with (⟨#Herr, #Hsrc, -⟩ | ⟨%R', %σ, #HQ1, %HR', Hr⟩)
     · -- an error of unknown outcome
       ihave %Hne := listErr_ne c err0 $$ Herr
+      ihave #Hi3 : (github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.drvInit : IProp GF) $$ []
+      · iapply isPkgInit_access $$ Hpkg
+      ihave %Hpv : ⌜errPtrVal err0⌝ $$ []
+      · iapply errIs_ptrVal _ otherL; iframe Hi3
+        iapply listErr_errIs hse c hc err0; iframe #
       ihave Hy := listErr_errIs hse c hc err0 $$ [Herr]
       · iframe #
       cases err0 with
@@ -667,7 +806,14 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
         (try wp_auto)
         iapply HΦ
         iframe Htt
-        ileft; ipureintro; rfl
+        isplitr
+        · ileft; ipureintro; exact ⟨rfl, fun _ => rfl⟩
+        isplitl
+        · iapply (listErr_comp c hc x h4 n hn QL _)
+          isplitr
+          · iexact Herr
+          iexact Hsrc
+        ipureintro; exact ⟨Hpv, rfl⟩
     have hRn : uint.Z (listRevL (matchOptL x) x.Recursive' x.Limit' n) ≠ 0 →
         listRevL (matchOptL x) x.Recursive' x.Limit' n = n := by
       intro h
@@ -757,7 +903,8 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
     · iframe
     -- the answer, as an error `errOut` places or the object `out` points to
     ihave Hy : (∃ y : Output, ((⌜err0 ≠ GoInterface.nil⌝ ∗ errIs err0 y ∗
-          ⌜y.Err' = W64 3 → err0 = if x.Kind' = W64 1 then eD else eU⌝) ∨
+          ⌜y.Err' = W64 3 → err0 = if x.Kind' = W64 1 then eD else eU⌝ ∗
+          (⌜y ≠ otherL⌝ ∨ errCompOk err0 false)) ∨
         (⌜err0 = GoInterface.nil⌝ ∗ ∃ (p : Loc) (o : Obj),
           ⌜interface.mkOk (go.GoType.PointerType objTyD) #«$r0_ptr» =
             interface.mkOk (go.GoType.PointerType objTyD) #p ∧ objOutL o = y ∧
@@ -768,15 +915,22 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
         $$ [Hres]
     · icases Hres with (⟨#Hu, -⟩ | ⟨%σ, HΦ1, Hr⟩)
       · ihave %Hne := unkErr_ne c err0 $$ Hu
+        ihave #Hoc := errCompOk_plain err0 $$ [Hu]
+        · iapply unkErr_plain c hc err0 $$ Hu
         ihave Hy := unkErr_errIs hse c hc err0 $$ [Hu]
         · iframe #
         iexists otherL
         isplitl [Hy]
         · ileft
-          iframe Hy
-          ipureintro; exact ⟨Hne, fun h => absurd h (by simp [otherL, errOutL])⟩
+          isplitr
+          · ipureintro; exact Hne
+          isplitl [Hy]
+          · iexact Hy
+          isplitr
+          · ipureintro; exact fun h => absurd h (by simp [otherL, errOutL])
+          iright; iexact Hoc
         ileft; ipureintro; rfl
-      · ihave Hy := respIs_call c hc
+      · ihave Hy := respIs_callC c hc
           ((c.abs σ).create (E := Empty) (c.pathPrefix ++ storeKeyL x.Key') (mkObj x) 0).2 err0 _
           eD eU (create_noOdd _ _ _) (fun e _ _ _ => nomatch e)
           (if x.Kind' = W64 1 then eD else eU) (fun e _ _ _ => nomatch e) $$ [HD HU Hr]
@@ -834,7 +988,8 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
     · iframe
     iunfold delOut at Hres
     ihave Hy : (∃ y : Output, ((⌜err0 ≠ GoInterface.nil⌝ ∗ errIs err0 y ∗
-          ⌜y.Err' = W64 3 → err0 = if x.Kind' = W64 1 then eD else eU⌝) ∨
+          ⌜y.Err' = W64 3 → err0 = if x.Kind' = W64 1 then eD else eU⌝ ∗
+          (⌜y ≠ otherL⌝ ∨ errCompOk err0 false)) ∨
         (⌜err0 = GoInterface.nil⌝ ∗ ∃ (p : Loc) (o : Obj),
           ⌜interface.mkOk (go.GoType.PointerType objTyD) #«$r0_ptr» =
             interface.mkOk (go.GoType.PointerType objTyD) #p ∧ objOutL o = y ∧
@@ -845,15 +1000,22 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
         $$ [Hres]
     · icases Hres with (⟨#Hu, -⟩ | ⟨%σ, HΦ1, Hr⟩)
       · ihave %Hne := unkErr_ne c err0 $$ Hu
+        ihave #Hoc := errCompOk_plain err0 $$ [Hu]
+        · iapply unkErr_plain c hc err0 $$ Hu
         ihave Hy := unkErr_errIs hse c hc err0 $$ [Hu]
         · iframe #
         iexists otherL
         isplitl [Hy]
         · ileft
-          iframe Hy
-          ipureintro; exact ⟨Hne, fun h => absurd h (by simp [otherL, errOutL])⟩
+          isplitr
+          · ipureintro; exact Hne
+          isplitl [Hy]
+          · iexact Hy
+          isplitr
+          · ipureintro; exact fun h => absurd h (by simp [otherL, errOutL])
+          iright; iexact Hoc
         ileft; ipureintro; rfl
-      · ihave Hy := respIs_call c hc
+      · ihave Hy := respIs_callC c hc
           ((c.abs σ).delete (c.pathPrefix ++ storeKeyL x.Key') (c.S.preF (kpreOf x))
             (rejD eD x.HasReject' x.Reject')).2 err0 _ eD eU (delete_noOdd _ _ _ _ _ _)
           (fun e e' h he => Or.inl ((show e' = e from he).trans (delete_user _ _ _ _ _ _ _ h)))
@@ -972,7 +1134,8 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
     iunfold updOut at Hres
     rw [hz0] at *
     ihave Hy : (∃ y : Output, ((⌜err0 ≠ GoInterface.nil⌝ ∗ errIs err0 y ∗
-          ⌜y.Err' = W64 3 → err0 = if x.Kind' = W64 1 then eD else eU⌝) ∨
+          ⌜y.Err' = W64 3 → err0 = if x.Kind' = W64 1 then eD else eU⌝ ∗
+          (⌜y ≠ otherL⌝ ∨ errCompOk err0 false)) ∨
         (⌜err0 = GoInterface.nil⌝ ∗ ∃ (p : Loc) (o : Obj),
           ⌜interface.mkOk (go.GoType.PointerType objTyD) #«$r0_ptr» =
             interface.mkOk (go.GoType.PointerType objTyD) #p ∧ objOutL o = y ∧
@@ -983,15 +1146,22 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
         $$ [Hres]
     · icases Hres with (⟨#Hu, -⟩ | ⟨%σ, HΦ1, Hr⟩)
       · ihave %Hne := unkErr_ne c err0 $$ Hu
+        ihave #Hoc := errCompOk_plain err0 $$ [Hu]
+        · iapply unkErr_plain c hc err0 $$ Hu
         ihave Hy := unkErr_errIs hse c hc err0 $$ [Hu]
         · iframe #
         iexists otherL
         isplitl [Hy]
         · ileft
-          iframe Hy
-          ipureintro; exact ⟨Hne, fun h => absurd h (by simp [otherL, errOutL])⟩
+          isplitr
+          · ipureintro; exact Hne
+          isplitl [Hy]
+          · iexact Hy
+          isplitr
+          · ipureintro; exact fun h => absurd h (by simp [otherL, errOutL])
+          iright; iexact Hoc
         ileft; ipureintro; rfl
-      · ihave Hy := respIs_call c hc
+      · ihave Hy := respIs_callC c hc
           ((c.abs σ).update (c.pathPrefix ++ storeKeyL x.Key') x.IgnoreNotFound' dzero
             (c.S.preF (kpreOf x)) (updD eU x)).2 err0 _ eD eU (update_noOdd _ _ _ _ _ _)
           (fun e e' h he => Or.inr ((show e' = e from he).trans (update_user _ _ _ _ _ _ _ h)))
@@ -1036,7 +1206,8 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
     ihave Htt := (threadTok_level0 (GF := GF)).2 $$ [Hlt Htt]
     · iframe
     ihave Hy : (∃ y : Output, ((⌜err0 ≠ GoInterface.nil⌝ ∗ errIs err0 y ∗
-          ⌜y.Err' = W64 3 → err0 = if x.Kind' = W64 1 then eD else eU⌝) ∨
+          ⌜y.Err' = W64 3 → err0 = if x.Kind' = W64 1 then eD else eU⌝ ∗
+          (⌜y ≠ otherL⌝ ∨ errCompOk err0 false)) ∨
         (⌜err0 = GoInterface.nil⌝ ∗ ∃ (p : Loc) (o : Obj),
           ⌜interface.mkOk (go.GoType.PointerType objTyD) #«$r0_ptr» =
             interface.mkOk (go.GoType.PointerType objTyD) #p ∧ objOutL o = y ∧
@@ -1047,15 +1218,22 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
         $$ [Hres]
     · icases Hres with (⟨#Hu, -⟩ | ⟨%σ, #HQ1, Hr⟩)
       · ihave %Hne := unkErr_ne c err0 $$ Hu
+        ihave #Hoc := errCompOk_plain err0 $$ [Hu]
+        · iapply unkErr_plain c hc err0 $$ Hu
         ihave Hy := unkErr_errIs hse c hc err0 $$ [Hu]
         · iframe #
         iexists otherL
         isplitl [Hy]
         · ileft
-          iframe Hy
-          ipureintro; exact ⟨Hne, fun h => absurd h (by simp [otherL, errOutL])⟩
+          isplitr
+          · ipureintro; exact Hne
+          isplitl [Hy]
+          · iexact Hy
+          isplitr
+          · ipureintro; exact fun h => absurd h (by simp [otherL, errOutL])
+          iright; iexact Hoc
         ileft; ipureintro; rfl
-      · ihave Hy := respIs_call c hc
+      · ihave Hy := respIs_callC c hc
           ((c.abs σ).get (E := Empty) (c.pathPrefix ++ storeKeyL x.Key') (uint.nat (minOf x))
             x.IgnoreNotFound') err0 _
           eD eU (get_noOdd _ _ _ _) (fun e _ _ _ => nomatch e)

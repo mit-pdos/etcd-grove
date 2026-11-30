@@ -3,7 +3,7 @@
 service `S` (`svcAddr`), with the codec `cd` (`wireOk`: `S`'s encodings and decodings), in one attempt
 (`attempt`). The caller hands the slot's update `S.upd i Φ` and one of the address's call units
 (`budUnit a`); `Report` returns `true` only with an
-answer that decoded: a value describing an output `o` (`S.ovAt v o`) with `Φ o`, or an answer to `i` that is not an output
+answer that decoded: a value describing an output `o` as `DecOut` returns it (`S.ovRcv v o`) with `Φ o`, or an answer to `i` that is not an output
 (`S.unkAns i v`). With `false` (no answer that decodes) the update stays in the slot: the far side
 may claim it later, or never. A request longer than `maxLen` is never sent (`Report` never returns).
 
@@ -42,7 +42,7 @@ abbrev Report.spec : Prop :=
       wireOk S cd ∗ S.ivAt x i ∗ S.upd i Φ ∗ budUnit (Gg := hG.goose_globalGS) a }}
     (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.lib.remote.Report)) (Val #a)) (Val #x)) (Val #cd)) (Val #d))
   {{ (v : GoInterface) (ok : Bool), RET (PairV #v #ok);
-      ⌜ok = false⌝ ∨ (⌜ok = true⌝ ∗ ((∃ o, S.ovAt v o ∗ Φ o) ∨ ⌜S.unkAns i v⌝)) }}
+      ⌜ok = false⌝ ∨ (⌜ok = true⌝ ∗ ((∃ o, S.ovRcv v o ∗ Φ o) ∨ ⌜S.unkAns i v⌝)) }}
 
 end spec
 

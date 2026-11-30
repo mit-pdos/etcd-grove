@@ -18,11 +18,8 @@ public import GeneratedProof.go_uber_org.zap
 public import GeneratedProof.google_golang_org.grpc
 public import GeneratedProof.k8s_io.apimachinery.pkg.api.errors
 public import GeneratedProof.k8s_io.apimachinery.pkg.apis.«meta».v1
-public import GeneratedProof.k8s_io.apimachinery.pkg.runtime
-public import GeneratedProof.k8s_io.apimachinery.pkg.types
 public import GeneratedProof.k8s_io.apimachinery.pkg.watch
 public import GeneratedProof.k8s_io.apiserver.pkg.storage
-public import Perennial.GeneratedProof.reflect
 public import Perennial.GeneratedProof.strconv
 public import Perennial.GeneratedProof.sync
 public import Perennial.GeneratedProof.sync.atomic
@@ -417,7 +414,6 @@ noncomputable instance StoreOut_typed_pointsto :
     TypedPointsto (GF := GF) github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut where
   typedPointstoDef l v dq := iprop(
     "Out" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut go!"Out" l) v.Out' dq ∗
-    "RawOK" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut go!"RawOK" l) v.RawOK' dq ∗
     "Compacted" ∷ typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut go!"Compacted" l) v.Compacted' dq ∗
     "_" ∷ True)
   typedPointstoDef_dfractional := by solve_typed_pointsto_dfractional
@@ -441,22 +437,6 @@ noncomputable instance StoreOut_access_store_Out (l : Loc) (v : github_com.mit_p
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut go!"Out" l) v.Out' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut go!"Out" l) Out' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with Out' := Out' } : github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut) (DFrac.own 1)) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance StoreOut_access_load_RawOK (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut) (dq : DFrac) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut go!"RawOK" l) v.RawOK' dq)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut go!"RawOK" l) v.RawOK' dq)
-      (typedPointsto l v dq) (typedPointsto l v dq) :=
- by
-  solve_pointsto_access_struct
-
-noncomputable instance StoreOut_access_store_RawOK (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut) (RawOK' : Bool) :
-    AccessStrict (PROP := IProp GF)
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut go!"RawOK" l) v.RawOK' (DFrac.own 1))
-      (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut go!"RawOK" l) RawOK' (DFrac.own 1))
-      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with RawOK' := RawOK' } : github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

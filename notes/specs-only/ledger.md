@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-30: `k8s_compactor.Sample.spec` -- its post bounds nothing of the log's size (K12 S7 P4)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/compactor/Sample.lean`, `Sample.spec` (internal; no
+  SpecPlan counterpart, nothing exported).
+- **Defect.** The post `∃ m, logAt v m ∗ ⌜LogOk m⌝` is too weak for its caller: the dist compactor node returns the
+  logs over `compWire`, whose `ovAt` needs `(logsBytes o).length < 2^63`, and `LogOk` bounds neither
+  `m.samples.length` (only `< 2^63` from the slice; 8 bytes per sample) nor `m.value` when `hasKey = false`.
+- **Evidence.** `Sample` (`examples/k8s/compactor/export.go`) appends exactly `samples` (= 10) samples and sets
+  `Value` only together with `HasKey`; the shared and own arms of `CompactorNode` (K12b-6 handoff,
+  `notes/k8s-dist-k12-scope.md`) cannot discharge `ovAt`'s premise.
+- **Proposed change.** Post `∃ m, logAt v m ∗ ⌜LogOk m ∧ LogShape m⌝`, with `LogShape m := m.samples.length = 10 ∧
+  (m.hasKey = false → m.value = [])` (`compactor/LogDefs.lean`); `Sample`'s proof keeps the sample count in its loop
+  invariant. Pure lemmas in `dist/CompactorWire.lean`: `logBytes_length_le` (≤ 189 bytes, using `fmtInt_length_le`
+  for `Value` when `HasKey`), `logsBytes_length_le`, `logsBytes_length_lt` (fewer than `2^50` logs: `< 2^63`).
+  `compWire`/`ovAt` unchanged.
+- **Decision.** Approved by etcd-grove-03, 2026-11-30; done by K12b-7.
 ## 2026-11-30: the term/vote crash points of every `Ready` (`CrashOkTV`, `ReadyCrashPt`); `RaftNames.reVotes_zero` (#66 tier 2, T1)
 
 - **Spec.** The node API's vocabulary `NodeDriverState.CrashOkTV` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`) and the
@@ -446,6 +462,27 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+
+## 2026-11-29: `RunStore` without Kubernetes' checker; `realCheck_of_shared` (k8s-dist K12a-8, D1/D3 of `/shared/tmp/k12/CHECKER-GAP.md`)
+
+- **Spec.** `RunStore.spec` (`Spec/.../k8s/dist/RunStore.lean`), `RunStore.wp_proof`'s callee hypotheses, the header of
+  `k8s_robust_nocrash.spec` (`Spec/.../k8s/dist/TopLevelRobustness.lean`, comment only).
+- **Defect.** Not a defect of a triple: the program's last check, Kubernetes' checker (`Seeded.RealCheck`) on a
+  failure-free, foreign-free history without a compacted error, is dead code (its `Illegal` was provably unreachable
+  after `CheckShared`, `RunStore.lean`'s `storeLin_real` step) and almost always skipped on one shared cluster (K12-NV:
+  0/30 seeds at TestDist's sizes).
+- **Evidence.** CHECKER-GAP.md §§1-2: every property of Kubernetes' checker is checked, equal or stricter, by porcupine on
+  `SharedModel` and the compacted-error check (density of revisions excepted, false on a shared cluster).
+- **Change.** Go: `RunStore`'s branch running Kubernetes' checker removed (`examples/k8s/dist/store.go`), retranslated.
+  Lean: `RunStore.wp_proof` loses `wp_FailureFree`, `wp_NoForeign`, `wp_RealCheck` and the arms using them;
+  `RunStore.spec`'s triple unchanged (post `True`), its docstring now names two panics; `k8s_robust_nocrash.spec`'s Lean text
+  unchanged, its "What panics" header without the checker. The implication kept as an exported theorem,
+  `k8s_dist.realCheck_of_shared` (`Proof/.../k8s/dist/Results.lean`): on a history the store's semantic model accepts,
+  failure-free and foreign-free, `Seeded.RealCheck` never answers `Illegal`. No axiom or `sorry` added or removed.
+  Supersedes K8-8's second half (`notes/k8s-dist-k8-scope.md`) and the Raw rationale of T1 for the checker (D2,
+  the wire without `Raw`, awaits Upamanyu).
+- **Decision.** The user, 2026-11-29 (drop Kubernetes' checker, rely on our own), via etcd-grove-03. The Go change is
+  trusted text (the program): for coordinator-E's re-review for Upamanyu.
 ## 2026-11-27: `bootOk` / `bootOkR`'s "Hthr" -- the apply thread's state claimed the consistent index 0 after `bootstrap`, which Go has loaded (keepfix-d)
 
 - **Spec.** `bootOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`, `"Hthr"`) and `bootOkR`
@@ -12372,6 +12409,138 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   2026-11-29 (the Sim's `PendOk`/`MShape`/`MsgShape`/`ReadyMsgShape` cascade, then `SendOk`, and the same-kind exemptions
   `InMsg`, `SendOkD`). Untrusted; no axiom or sorry.
 
+### 2026-11-29 · `k8s.casOk` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/CompactorDefs.lean`)
+
+- **Defect.** On the shared cluster (K12, revision bound R-a), every write's update must pay one time receipt into
+  `KVPfxHist`'s shared invariant; `casOk`'s persistent body gets none, and the library fires it once per round, without
+  limit, so the caller cannot build it.
+- **Evidence.** K10-0 §5 (`/shared/tmp/k10/DESIGN-K10-0.md`), K11-0 §4.4, K10-1 (`notes/k8s-dist-k10.md`, §1-§2: time
+  receipts are global, alternatives B-F).
+- **Proposed change.** `casOk`'s body takes `⧗ 1 -∗` after `revOk γk rev` (before the `[∧list]`), its docstring says
+  "and one time receipt"; `Compact`'s proof mints it (`wp_take_receipt`) before the `Txn` call; `casOk_of_cinv` (the
+  in-process caller) drops it. No statement text of `Compact.spec` or its callers changes.
+- **Decision.** Approved by the user, 2026-11-29, via etcd-grove-03 (option (A) of K10-1, exactly as drafted).
+  Untrusted; no axiom or sorry; no `TopLevelRobustness` statement reaches `casOk`.
+
+### 2026-11-29 · `distS` (`Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStore.lean`; C1 of K10)
+
+- **Defect.** `distS g0`'s `ioOk` (the clients' model spec of `RunStore`) asks of every answer `k8setcd3S g0`'s `ioOk`,
+  whose raw half (`rawOk`/`wrawOk`) holds of the client's decoded `Raw` only when the wire carried it (`RawOK = true`).
+  For an answer with `RawOK = false` (`encRaw`'s lossy arms, or a decode not `DeepEqual` to the original) no deep view
+  of the client's `Raw` matches the plain fields, so once `storeDoOk`'s post stops giving the raw half for those answers
+  (K10 step 3), `RunStore`'s proof cannot build `distS`'s `ioOk`. `ioOk` sees only `(i, o)`, not `StoreOut.RawOK`, so it
+  cannot be gated on it directly.
+- **Evidence.** `examples/k8s/dist/store.go`: `RunStore` does not filter the history; it sets `rawLost` when any answer
+  lacks `RawOK` and then skips `Seeded.RealCheck` entirely. `RunStore.lean` ignored `rawLost`'s value. K10-0 design §6
+  (amended), K10-5 (`notes/k8s-dist-k10.md`, "C1 finding").
+- **Proposed change.** A ghost tracker for `rawLost`: `distS g0 γr` takes a ghost name; its `ioOk` is the plain part of
+  `k8setcd3S`'s (`∃ x y, ⌜i = boxIn x ∧ o = boxOut y ∧ (Kind 5 → …) ∧ GenInA x ∧ FloorOk …⌝`) ∗
+  (`k8setcd3S.ioOk i o` ∨ `rawSet γr`) ∗ the existing facts; `rawSet γr` (`0 ↪[γr]□ 0`) is a persistent witness. The
+  `rawLost` invariant is `∃ v M, ownBool v ∗ ghostMapAuth γr 1 M ∗ ⌜v = false → M = ∅⌝ ∗ (⌜M = ∅⌝ ∨ rawSet γr)` (the
+  last conjunct lets a second `Store(true)` hand out a witness again). The three `RawOK = false` arms mint the witness
+  at their `Store(true)`; at the `Load`, the `false` case refutes every witness held, giving `opsIoOk k8setcd3S` for
+  `RealCheck` (`distS_opsIoOk_k8s` takes the auth at `∅`). Internal to `RunStore.lean`: `RunStore.spec`, `storeDoOk`
+  and every exported or trusted text unchanged.
+- **Decision.** Decided by etcd-grove-03, 2026-11-29 (K10-5's proposed tracker). Untrusted; no axiom or sorry.
+
+### 2026-11-29 · T1: the store's wire carries every checked `Raw`; `RawOK` and `rawLost` deleted (`examples/k8s/dist/storecodec.go`, `store.go`; `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStore.lean`; K10-8)
+
+- **Defect.** Supersedes "2026-11-29 · `distS`" above (K10-6's `rawLost` tracker). The API server re-decoded its own
+  encoding and flagged a `Raw` that did not survive it (`RawOK`); the orchestrator then skipped Kubernetes' checker.
+  The flag was a self-check of our own codec, a branch the proof had to carry (a ghost tracker, a disjunctive `distS`)
+  for a case K10-7 showed unreachable on the checked runs: every answer that reaches the checker (not `EOther`, not a
+  failed watch) round-trips (`examples/k8s/dist/rawshapes_test.go`, log `/shared/tmp/k10/k10-7-rawshapes.log`).
+  `EncStoreOut` also panicked on a typed-nil `*StorageError`, `*StatusError` or `*metav1.Status`.
+- **Evidence.** K10-7 (`notes/k8s-dist-k10.md`, "K10-7"): the real store's answers of every kind, in plain and
+  compacting modes and over a closed client, and 34 constructed shapes; the only real answers not carried are the
+  client's own errors, whose driver output is `EOther`.
+- **Proposed change.** Go: delete `StoreOut.RawOK`, `EncStoreOut`'s re-decode and `RunStore`'s `rawLost`/skip; the
+  encoder carries typed-nil pointers of its types exactly (tags `rawNil*`; `compacted` guards them), and sends every
+  error it does not carry (the client's own, `storage.InternalError`, a `NewCorruptObjError` with an inner error, any
+  other) as "another error" (`rawOther`, decoded as `errOtherWire()`); each is the driver's `EOther` (`errOut`), whose
+  `k8setcd3S.ioOk` raw half is `plainOut y = otherL` (no claim on `Raw`; `FailureFree` keeps it from the checker).
+  Lean: K10-6's tracker removed (`rawSet`, `rawLostInv`, `distPlain`, `distS`'s `γr`); `distS`'s `ioOk` is again
+  `k8setcd3S.ioOk ∗ …` unconditionally, `distS_opsIoOk_k8s` unconditional. No trusted clause, no premise on the
+  store's posts; `RunStore.spec`, `storeDoOk` unchanged.
+- **Decision.** Approved by Upamanyu via coordinator-E, 2026-11-29 (#50, 19:23Z). Untrusted; no axiom or sorry.
+
+### 2026-11-29 · D2: the store wire without `Raw`; `storeDoOk` without the raw half (`examples/k8s/dist/storecodec.go`; `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStoreDefs.lean`, `RunStore.lean`; K12a-9)
+
+- **Defect.** Supersedes "2026-11-29 · T1" above ("carry every `Raw` shape exactly"). Since D1 the distributed
+  driver no longer runs Kubernetes' checker (`realCheck`, its acceptance kept as the corollary
+  `realCheck_of_shared`, D3), and `Raw` (what the store returned) has no other reader. The wire still carried it
+  (about 280 lines of trusted program: `encRaw`/`decRaw` and their helpers, the `rawNil*` tags), and `storeDoOk`, a
+  premise of `RunStore.spec`, still asked `(k8setcd3S g0).ioOk`, whose `rawOk`/`wrawOk` disjuncts
+  (`MDefs.lean:414-415`) exist only for `realCheck`: K10 step 3 would have had to prove that the deep values of
+  `*StorageError`, `*StatusError`, `metav1.Status` events and typed nils survive the wire.
+- **Evidence.** `/shared/tmp/k12/CHECKER-GAP.md` §4-5 (K12-CK); D1/D3 (`notes/k8s-dist-k12-scope.md`). Nothing in the
+  dist proofs reads the raw half (`distS_opsIoOk_pure` takes only `GenInA`); `realCheck_of_shared` takes
+  `opsIoOk (k8setcd3S g0)` as its own premise.
+- **Proposed change.** Go: `storecodec.go` sends the Output without its `Raw` (decoded as the empty `Raw`); `encRaw`,
+  `decRaw`, `encObject`/`decObject`, `encErr`/`decErr`, `encStatus`/`decStatus`, `encOptI64`/`decOptI64`,
+  `errOtherWire` and the `raw*` tags deleted; `compacted(raw)` stays on the API server, its typed-nil guards kept.
+  Tests: `TestStoreCodec` checks every output decodes to itself without its `Raw`, plus the `Compacted` cases (typed
+  nils included); `rawshapes_test.go` (`TestRawShapes*`) deleted: it tested only the `Raw` round trip; `TestNonVacuity`
+  loses its RawLost column. Lean: `storeIoOk g0 x y` (`RunStoreDefs.lean`), the plain half of `k8setcd3S.ioOk`
+  (the watch bounds, `GenInA`, `FloorOk`), replaces `(k8setcd3S g0).ioOk (boxIn x) (boxOut so.Out')` in `storeDoOk`
+  and in `distS`'s `ioOk`; `storeIoOk_of_k8s` derives it from the old conjunct. `RunStore.spec`'s own text and
+  `k8s_robust_nocrash.spec` unchanged (its docstring's panic list updated); `k8setcd3S` (shared with
+  `k8s_robust_single_process`) unchanged.
+- **Decision.** Approved by Upamanyu via coordinator-E, 2026-11-29 (#50, 20:38Z). The trusted program shrinks; no
+  axiom or sorry. `storeDoOk`'s exact before/after: `notes/k8s-dist-k12-scope.md`, "K12a-9".
+
+### 2026-11-30 · D3: `realCheck_of_shared` cannot be restated without the raw premises (k8s-dist K12b-3; `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/Results.lean`)
+
+- **Defect.** `realCheck_of_shared` (K12a-8) takes `opsIoOk (k8setcd3S g0) lops`, whose `rawOk`/`wrawOk` say each
+  output's `Raw` is what its plain fields encode; since D2 the dist wire decodes every output with the empty `Raw`,
+  so the theorem never applies to the history `RunStore`'s proof linearizes (coordinator-E's K12 re-review).
+- **Evidence.** The requested restatement (no raw premise; "on a failure-free history with no foreign revision that the
+  store's model linearizes, Kubernetes' checker does not answer Illegal") is false: `realCheck` reads `out.Raw`
+  (`examples/k8s/etcd3/realcheck.go:181,186`); with `Raw` empty a failure-free Get of an existing key gives the
+  checker `{nil, nil}`, which `validateGet` refuses (`examples/k8s/etcd3/correctness/model.go:194`), so porcupine
+  answers `Illegal`. `notes/k8s-dist-k12-scope.md`, "K12b-3".
+- **Proposed change.** (a) delete `realCheck_of_shared` (recommended), or (b) keep it unchanged with a docstring saying
+  it concerns histories whose outputs carry the raw responses, not the dist history.
+- **Decision.** (a) deleted, etcd-grove-03, 2026-11-30; coordinator-E left restate-or-delete to us. Done by K12b-4:
+  `dist/Results.lean` (the theorem, its only content) and what existed only for it: `StoreCheck.lean`'s
+  `storeLin_real`, `vals_histOf_box`, `filterMap_range_getElem?`, and `dist/NoForeignErase.lean` (`noForeign_erase`,
+  `PRun`/`pRun_run`, `FailureFreeL`, and K8-1..K8-3's unused `seedAt`/`runOk_seedShared`); docstrings of
+  `TopLevelRobustness`/`RunStore` (spec) and `RunStoreLinked` reworded (comments only; no statement changed).
+  Kubernetes' own checker is no longer related to the dist history by any theorem.
+
+## 2026-11-30: `compacted.spec` returns the flag `Serve.spec`'s post fixes (`rawCompOk`), superseding K10-14/K10-17's bound-only form (k8s-dist K10-34/K10-35)
+
+- **Spec.** `compacted.spec` (planned, `examples/k8s/dist`), `Serve.spec`'s post, `call.specG`/`call.spec`/`callD.spec`'s
+  and `runWatchD.spec`'s posts, `srvAnsOk_of_serve` (`dist/StoreDo.lean`).
+- **Defect.** K10-14/K10-17 planned `compacted.spec` as `{{ rawCompOk x r }} compacted #r {{ b, RET #b; ⌜b = true →
+  past ∨ pinned⌝ }}`: a bound on the answer. `remote`'s op contract fixes the model answer, with its `Compacted` flag, at
+  the op's return (`Serve`), before `EncStoreOut` runs `compacted`; a triple that bounds `b` gives no pure fact about it
+  without running it, so neither `srvAnsOk_of_serve` (its `hcp`) nor the far op (K12b, `o.Compacted`) can use it.
+- **Evidence.** `Net/Proof/.../lib/remote/Defs.lean` 890, 976 (the encoder's and the op's contracts);
+  `examples/k8s/dist/store.go` 86, `storecodec.go` 36-59, 209; `notes/k8s-dist-k10.md`, "K10-34".
+- **Proposed change.** `Serve.spec`'s post gains `∃ b, rawCompOk x y.Raw' b`, a persistent view of the `Raw` fixing
+  `compacted`'s answer to `b` in `IsResourceExpired.spec`'s form (the error's `apiErrAt` view: `errCompOk`, `expiredV`;
+  a watch's Error events), with the provenance `b = true → pastReadPubL x ∨ pinnedReadL x`; `compacted.spec : {{ rawCompOk
+  x r b }} compacted #r {{ RET #b; True }}`; `srvAnsOk_of_serve` takes `rawCompOk x y.Raw' o.Compacted` for `hcp`; the
+  far op takes `o := SOut.ofOut y b`. Posts only; no new premise on an exported spec.
+- **Decision.** Approved, etcd-grove-03, 2026-11-30 (brief of K10-35). In progress: `notes/k8s-dist-k10.md`, "K10-35".
+
+### 2026-11-30 · the seed AUs take a receipt (`RunStore.spec`, `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStore.lean`; `SeedShared.spec`, `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/SeedShared.lean`; k8s-dist K12b-16/K12b-17)
+
+- **Spec.** `RunStore.spec`'s and `SeedShared.spec`'s preconditions: the two seeds' atomic updates
+  `[∗list] k ∈ [kA, kB], AU <{ ∃∃ σ, etcdKV Γ.kv σ }> @ (⊤∖srvRaftN)∖kvN, ∅ <{ etcdKV Γ.kv (kvOpStep (seedOp k) σ) ∗
+  ⌜kvRoom σ⌝, COMM Q k σ }>`.
+- **Defect.** No start can build these AUs once the shared KV's prefix invariant exists (and it must exist at boot:
+  the compactor writer writes the same cluster from boot). `kvPfxP_alloc` puts `etcdKV Γ.kv σ` in `kvPfxInvP`, which
+  holds `⧗ (σ.rev - σ₀.rev)`; every AU over it that raises the revision (`kvPfxP_au1H`/`_au1HE`) takes `⧗ 1` in hand,
+  and receipts are minted only by program steps: the boot's `={⊤}=∗` has none.
+- **Evidence.** `notes/k8s-dist-k12-scope.md`, "K12b-16" (2); `KVPfxHist.lean` (the AU constructors);
+  `RunStore.wp_proof` passes the AUs whole to `SeedShared` (the only consumer, at `wp_cliPutR`).
+- **Proposed change.** Each seed AU becomes `⧗ 1 -∗ AU <{…}>` in both preconditions; `SeedShared.wp_proof` mints the
+  receipt at a program step before each put (`wp_take_receipt`/`wp_go_step_receipt`, as `Serve` does). A weaker
+  precondition: both specs get stronger; posts unchanged. (B) (prepaid tokens in the prefix invariant) was the
+  alternative: internal only but weakens every k8s revision bound.
+- **Decision.** (A), etcd-grove-03, 2026-11-30 (brief of K12b-17).
 ## 2026-11-29: the stop's records' base within the handed log, or its `.snap.db` saved (row 3, R3-37)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/raftNode__stop.lean` (`raftNode.stop.spec`'s post),

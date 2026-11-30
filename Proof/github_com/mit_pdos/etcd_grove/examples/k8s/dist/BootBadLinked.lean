@@ -1,0 +1,308 @@
+/- Lean-first (no Rocq counterpart).
+
+# `k8s/dist`: every machine's boot on a malformed deployment (K12 S8, D7, `notes/k8s-dist-k12-scope.md`)
+
+`k8sBootNCBad_holds`: `K8sBootNCBad` (`BootSkel.lean`). On a deployment `dist.WellFormed` refuses:
+* the orchestrator and client machines (`orchProg`, `nodeProg`) initialize `dist` (the machine's prometheus
+  registration rights and its compactor registry allocated here: `dist`'s `isPkgInit` takes a
+  `CompactorRegistry`), evaluate the deployment's literal, and their entry point (`Orchestrator`, through
+  `MainDeployment`, and `NodeDeployment`) calls `WellFormed` first and returns on its non-nil error
+  (`orchBootBad`, `nodeBootBad`, from `True`);
+* the members run etcd-dist's member program on the cluster: when the cluster is well-formed, etcd-dist's
+  start at `d.cluster` from its addresses (`badAddrs d`) gives every member its share (etcd-dist's
+  `EtcdBootNC`, `etcdBootNC_of_split` of its three proved classes; its orchestrators' and client machines'
+  start states are copies of an orchestrator's here, and their shares are dropped); otherwise etcd-dist's
+  malformed boot (`etcdBootNCBad_holds`), from `True`.
+
+No hypothesis, no axiom of its own. A linking module: it applies `dist`'s `wp_initialize'` and etcd-dist's
+linked boots.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.BootSkel
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.DeploymentLit
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.InitLinked
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.PkgTable
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.WellFormed
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.AddrCount
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.storeClients
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.NodeCount
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.ended
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.deployment.Link
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.TopLevelRobustness
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.RegistryDefs
+public import Proof.fmt.ErrorfStrs
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+set_option linter.unusedVariables false
+set_option synthInstance.maxSize 4096
+set_option synthInstance.maxHeartbeats 400000
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace k8s_dist
+
+open Iris Iris.BI Iris.ProofMode Iris.ProgramLogic go_etcd_io.raft.v3 Net
+open github_com.mit_pdos.etcd_grove.examples.k8s
+
+attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdNetExts_hasIdIssue
+  etcdNetExts_hasReflect etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSem etcdFsSemOk GooseGlobalGS.gooseInvGS
+
+/-- `dist`'s registering packages' IDs can have their rights (decided by the kernel). -/
+theorem dist_regQsOk : prometheus.regQsOk dist.regQs :=
+  prometheus.regQsOk_of_keys _ _ rfl (by decide +kernel) (by decide +kernel)
+
+/-- A k8s machine is a member's (at its index in etcd-dist's machine list of the cluster, whatever that
+list's orchestrators and client machines), or, past the members, an orchestrator's or a client machine's. -/
+theorem machines_split [GoGlobalContext] [GoSemanticsFunctions] {d : Deployment}
+    {σs σo σn σc σn' : List state} {i : Nat} {m : Expr × state}
+    (h : (machines d σs σo σn)[i]? = some m) :
+    (i < σs.length ∧ (etcd_dist.machines d.cluster σs σc σn')[i]? = some m) ∨
+      (¬ i < σs.length ∧ ((∃ j σ, m = (orchProg d j, σ)) ∨ (∃ n σ, m = (nodeProg d n, σ)))) := by
+  by_cases hi : i < σs.length
+  · left
+    refine ⟨hi, ?_⟩
+    have hl : i < (σs.mapIdx fun i σ => (etcd_dist.serverProg d.cluster i, σ)).length := by simpa using hi
+    simp only [machines, etcd_dist.machines, etcd_dist.servers, serverProg, List.append_assoc] at h ⊢
+    rw [List.getElem?_append_left hl] at h
+    rw [List.getElem?_append_left hl]
+    exact h
+  · right
+    refine ⟨hi, ?_⟩
+    have hl : (σs.mapIdx fun i σ => (serverProg d i, σ)).length ≤ i := by simpa using Nat.le_of_not_lt hi
+    simp only [machines, List.append_assoc] at h
+    rw [List.getElem?_append_right hl] at h
+    have hm := List.mem_of_getElem? h
+    simp only [List.mem_append, List.mem_mapIdx] at hm
+    rcases hm with ⟨j, hj, rfl⟩ | ⟨n, hn, rfl⟩
+    · exact .inl ⟨j, _, rfl⟩
+    · exact .inr ⟨n, _, rfl⟩
+
+/-- A family of shares over `a ++ b` gives the same shares over `a ++ c` on `a`, and `True` past it. -/
+theorem shares_prefix {PROP : Type _} [BI PROP] [BIAffine PROP] {A : Type _} (Ps : Nat → PROP)
+    (a b c : List A) (n : Nat) (hn : a.length = n) :
+    ([∗list] i ↦ _x ∈ a ++ b, Ps i) ⊢
+      [∗list] i ↦ _x ∈ a ++ c, (if i < n then Ps i else iprop(True)) := by
+  subst hn
+  refine BigSepL.bigSepL_append.1.trans ((sep_mono ?_ ?_).trans BigSepL.bigSepL_append.2)
+  · exact BigSepL.bigSepL_mono fun {k x} hk => by
+      have : k < a.length := (List.getElem?_eq_some_iff.1 hk).1
+      simp only [this, ite_true]
+      exact .rfl
+  · refine Affine.affine.trans (BigSepL.bigSepL_intro (P := (emp : PROP)) fun k x _ => ?_)
+    have : ¬ k + a.length < a.length := by omega
+    simp only [this, ite_false]
+    exact true_intro
+
+-- Finish a program after the deployment's check failed (`WellFormed`'s error `hne` not `nil`).
+set_option hygiene false in
+local macro "bad_finish" hne:ident : tactic => `(tactic|
+  repeat' (first
+    | (ipureintro; rfl)
+    | (wp_if_destruct <;> try (exfalso; exact $hne (by simpa using Hif)))
+    | (wp_apply ended.wp_proof as %r -)
+    | (iframe #; done)
+    | (wp_func_call; wp_call)
+    | wp_auto))
+
+section boot
+variable [GoGlobalContext] [lctx : GoLocalContext] [sem : go.Semantics]
+  [_root_.Perennial.errors.Assumptions] [_root_.Perennial.fmt.Assumptions] [log.NewModel]
+  [k8s_sem : dist.Assumptions]
+
+/-- The WP of an orchestrator machine on a malformed deployment, from no package initialized and the main
+thread's token, under any ghost state over the statement's local context. -/
+theorem orchBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
+    [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] (L : GooseLocalGS etcd_dist.etcdDistGF)
+    (hL : L.goose_go_local_context = lctx) :
+    letI : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, L⟩
+    (⊢ ownGoState (hG := L.goose_go_stateGS) ∅ -∗ threadTok ={⊤}=∗
+      WP (orchProg d j) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) := by
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  try simp only at hL
+  subst hL
+  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩
+  iintro Hgs Htok
+  imod (prometheus.regKeys_alloc (GF := etcd_dist.etcdDistGF) dist.regQs dist_regQsOk) with ⟨%γreg, Hregs⟩
+  letI : prometheus.PromRegGS etcd_dist.etcdDistGF := ⟨γreg⟩
+  ihave Hns := prometheus.idToks_regsFree (GF := etcd_dist.etcdDistGF) dist.regQs $$ Hregs
+  imod (k8s.regAuth_alloc (GF := etcd_dist.etcdDistGF)) with ⟨%γc, -⟩
+  letI : k8s.CompactorRegistry := ⟨γc⟩
+  ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
+  imodintro
+  unfold orchProg
+  wp_apply (dist.wp_initialize' _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  · iframe
+  have hWF : WellFormed.spec (GF := etcd_dist.etcdDistGF) (hG := hG) :=
+    WellFormed.wp_proof etcd_dist.wp_WellFormed etcd_dist.wp_AddrOk
+      (AddrCount.wp_proof storeClients.wp_proof NodeCount.wp_proof)
+      _root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof
+  wp_bind (deploymentLit d)
+  iapply wp_deploymentLit
+  iintro %v #Hrepr
+  -- `Orchestrator(d, j)`
+  wp_func_call
+  wp_call
+  try wp_auto
+  try wp_func_lits
+  try wp_auto
+  -- `MainDeployment(d, j, obs)`
+  wp_func_call
+  wp_call
+  try wp_auto
+  wp_apply (hWF v d Hfips) $$ [Hrepr] as %err %Herr
+  · iframe #
+  have hne : err ≠ interface.nil := fun h => Hd (Herr h)
+  cases err with
+  | nil => exact absurd rfl hne
+  | ok i =>
+    bad_finish hne
+
+/-- The WP of a client machine on a malformed deployment, from no package initialized and the main
+thread's token, under any ghost state over the statement's local context. -/
+theorem nodeBadWp (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
+    [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] (L : GooseLocalGS etcd_dist.etcdDistGF)
+    (hL : L.goose_go_local_context = lctx) :
+    letI : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, L⟩
+    (⊢ ownGoState (hG := L.goose_go_stateGS) ∅ -∗ threadTok ={⊤}=∗
+      WP (nodeProg d n) @ Stuckness.NotStuck; ⊤ {{ v, ⌜v = #()⌝ }}) := by
+  obtain ⟨fl, lc, nh, gs, th, cr⟩ := L
+  try simp only at hL
+  subst hL
+  letI hG : HeapGS .hasLC etcd_dist.etcdDistGF := ⟨G, ⟨fl, lc, nh, gs, th, cr⟩⟩
+  iintro Hgs Htok
+  imod (prometheus.regKeys_alloc (GF := etcd_dist.etcdDistGF) dist.regQs dist_regQsOk) with ⟨%γreg, Hregs⟩
+  letI : prometheus.PromRegGS etcd_dist.etcdDistGF := ⟨γreg⟩
+  ihave Hns := prometheus.idToks_regsFree (GF := etcd_dist.etcdDistGF) dist.regQs $$ Hregs
+  imod (k8s.regAuth_alloc (GF := etcd_dist.etcdDistGF)) with ⟨%γc, -⟩
+  letI : k8s.CompactorRegistry := ⟨γc⟩
+  ihave Hown := ownInitializing_of_empty (dist.getIsPkgInit (GF := etcd_dist.etcdDistGF)) $$ Hgs
+  imodintro
+  unfold nodeProg
+  wp_apply (dist.wp_initialize' _ dist.getIsPkgInit_wf) $$ [Hown Hns] as ⟨-, #Hpkg⟩
+  · iframe
+  have hWF : WellFormed.spec (GF := etcd_dist.etcdDistGF) (hG := hG) :=
+    WellFormed.wp_proof etcd_dist.wp_WellFormed etcd_dist.wp_AddrOk
+      (AddrCount.wp_proof storeClients.wp_proof NodeCount.wp_proof)
+      _root_.Perennial.EtcdGrove.fmt.ErrorfStrs.wp_proof
+  wp_bind (deploymentLit d)
+  iapply wp_deploymentLit
+  iintro %v #Hrepr
+  -- `NodeDeployment(d, n)`
+  wp_func_call
+  wp_call
+  try wp_auto
+  wp_apply (hWF v d Hfips) $$ [Hrepr] as %err %Herr
+  · iframe #
+  have hne : err ≠ interface.nil := fun h => Hd (Herr h)
+  cases err with
+  | nil => exact absurd rfl hne
+  | ok i =>
+    bad_finish hne
+
+/-- **An orchestrator machine on a malformed deployment** (see the file header). -/
+theorem orchBootBad (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (j : Nat)
+    (σ : state) [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
+    Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (orchProg d j) σ
+      (iprop(True) : IProp etcd_dist.etcdDistGF) := by
+  intro hG hGG hL hlo hrb hT
+  obtain ⟨G', L⟩ := hG
+  simp only at hGG
+  subst hGG
+  iintro - - Hgs Htok
+  iapply orchBadWp d Hd Hfips j L hL $$ Hgs Htok
+
+/-- **A client machine on a malformed deployment** (see the file header). -/
+theorem nodeBootBad (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips140.GodebugFips140Off) (n : Nat)
+    (σ : state) [G : GooseGlobalGS .hasLC etcd_dist.etcdDistGF] :
+    Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps (nodeProg d n) σ
+      (iprop(True) : IProp etcd_dist.etcdDistGF) := by
+  intro hG hGG hL hlo hrb hT
+  obtain ⟨G', L⟩ := hG
+  simp only at hGG
+  subst hGG
+  iintro - - Hgs Htok
+  iapply nodeBadWp d Hd Hfips n L hL $$ Hgs Htok
+
+end boot
+
+/-- `[∗list]` of `True`. -/
+theorem bigSepL_true {PROP : Type _} [BI PROP] [BIAffine PROP] {A : Type _} (l : List A) :
+    ⊢ ([∗list] _i ↦ _x ∈ l, (iprop(True) : PROP)) :=
+  BigSepL.bigSepL_intro (P := (emp : PROP)) fun _ _ _ => true_intro
+
+/-- **`K8sBootNCBad`** (see the file header): the k8s machines by `orchBootBad`/`nodeBootBad`; the members by
+etcd-dist's start and boots at `d.cluster` when it is well-formed (its orchestrators and client machines started
+in copies of the first orchestrator's state, their shares dropped), by `etcdBootNCBad_holds` otherwise. -/
+theorem k8sBootNCBad_holds : K8sBootNCBad := by
+  intro gctx lctx sem srvA k8sA logA d Hd σs σo σn Hp Hfips G hb
+  obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv⟩ := Hp
+  have Hk : ∀ m : Expr × state, ((∃ j σ, m = (orchProg d j, σ)) ∨ (∃ n σ, m = (nodeProg d n, σ))) →
+      Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps m.1 m.2
+        (iprop(True) : IProp etcd_dist.etcdDistGF) := by
+    rintro m (⟨j, σ, rfl⟩ | ⟨n, σ, rfl⟩)
+    · exact orchBootBad d Hd Hfips j σ
+    · exact nodeBootBad d Hd Hfips n σ
+  by_cases Hc : d.cluster.WellFormed
+  · have hba : badAddrs d = d.cluster.addrs := by simp [badAddrs, Hc]
+    rw [hba]
+    have h0 : 0 < σo.length := by rw [Hσo.1]; decide
+    have Hσ0 : etcd_dist.ClientStart σo[0] := Hσo.2 _ (List.getElem_mem h0)
+    let σc := List.replicate d.cluster.workloads.length σo[0]
+    let σn' := List.replicate d.cluster.nodeList.length σo[0]
+    have HE := etcd_dist.etcdBootNC_of_split etcd_dist.etcdBootNCOff_holds etcd_dist.etcdAuthBootNC_holds
+      etcd_dist.etcdAuthLeaseBootNC_holds d.cluster Hc σs σc σn'
+      ⟨boot, Hbf, Henv, Hσs,
+        ⟨by simp [σc], fun σ hσ => by rw [List.eq_of_mem_replicate hσ]; exact Hσ0⟩,
+        ⟨by simp [σn'], fun σ hσ => by rw [List.eq_of_mem_replicate hσ]; exact Hσ0⟩, HEnv⟩ Hfips hb
+    have e1 : etcd_dist.machines d.cluster σs σc σn' =
+        etcd_dist.servers d.cluster σs ++ (etcd_dist.clients d.cluster σc ++ etcd_dist.nodeMachines d.cluster σn') := by
+      simp only [etcd_dist.machines, List.append_assoc]
+    have e2 : machines d σs σo σn = etcd_dist.servers d.cluster σs ++
+        (σo.mapIdx (fun j σ => (orchProg d j, σ)) ++ σn.mapIdx (fun n σ => (nodeProg d n, σ))) := by
+      simp only [machines, etcd_dist.servers, serverProg, List.append_assoc]
+    have Hsh := shares_prefix (PROP := IProp etcd_dist.etcdDistGF) (A := Expr × state)
+    iintro Hun
+    imod HE $$ Hun with ⟨%Ps, %HPs, HPsL⟩
+    imodintro
+    iexists (fun i => if i < σs.length then Ps i else iprop(True))
+    isplitr
+    · ipureintro
+      intro i m hm
+      rcases machines_split (σc := σc) (σn' := σn') hm with ⟨hi, hm'⟩ | ⟨hi, hk⟩
+      · simp only [hi, ite_true]
+        exact HPs i m hm'
+      · simp only [hi, ite_false]
+        exact Hk m hk
+    · rw [e2]
+      iapply (Hsh Ps _ _ _ σs.length (by simp [etcd_dist.servers]))
+      rw [← e1]
+      iexact HPsL
+  · have hba : badAddrs d = [] := by simp [badAddrs, Hc]
+    rw [hba]
+    iintro -
+    imodintro
+    iexists (fun _ => iprop(True))
+    isplitr
+    · ipureintro
+      intro i m hm
+      rcases machines_split (σc := []) (σn' := []) hm with ⟨_, hm'⟩ | ⟨_, hk⟩
+      · exact etcd_dist.etcdBootNCBad_holds d.cluster Hc σs [] [] Hfips hb i m hm'
+      · exact Hk m hk
+    · iapply bigSepL_true
+
+/-- **`k8s_safe_nocrash` from the well-formed deployment's boot WPs alone**: the skeleton
+`k8s_safe_nocrash_of_boot` with its malformed-deployment hypothesis discharged by `k8sBootNCBad_holds`.
+Left: `K8sBootNC`. -/
+theorem k8s_safe_nocrash_of_bootWF (HS : K8sBootNC) : k8s_robust_nocrash.spec :=
+  k8s_safe_nocrash_of_boot HS k8sBootNCBad_holds
+
+end k8s_dist
+end EtcdGrove
+end Perennial
+
+end

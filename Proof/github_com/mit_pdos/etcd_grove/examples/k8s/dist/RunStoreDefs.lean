@@ -7,7 +7,8 @@ Lean-first (no Rocq counterpart).
   orchestrator's `apply` closure needs of `remote.Do(addrs[j], in, cd, StoreAttempt)` for client `j`: for an input
   `x` `Gen` made (`GenInA`, `FloorOk` at `g0`'s revision, `cachedIn c x`), an operation logically atomic against
   lintest's state `libState` over the driver's model with foreign revisions (`pMF g0 decOp`), answering a
-  `StoreOut` whose `Out` the model cannot tell from the committed answer, `ioOk` at `k8setcd3S g0`, every revision it names below `storeRevBound` (`OutRevsBelow`), at most 200 decoded events in an unfailed
+  `StoreOut` whose `Out` the model cannot tell from the committed answer, `storeIoOk g0` (the plain half of `ioOk` at
+  `k8setcd3S g0`, D2: nothing on the answer's `Raw`), every revision it names below `storeRevBound` (`OutRevsBelow`), at most 200 decoded events in an unfailed
   watch's answer (`consume.spec`'s `maxEvents` bound, carried by `Serve`: coordinator, K8-43), a `Compacted`
   flag only on a read at an explicit old (`pastReadPubL`) or pinned (`pinnedReadL`) revision, and the cache fact
   `Record` takes. `Serve.spec`'s post, carried over `remote.Serve`/`remote.Do` and the codec (K10's).
@@ -83,6 +84,28 @@ theorem recBelow_of (x : Input) (y : Output) (ho : OutRevsBelow storeRevBound x 
     refine ⟨by omega, by omega, by omega, fun _ => by omega, fun h4' h0 os hos o ho => ?_⟩
     have := h7 h4' h0 os hos o ho; omega
 
+/-- **An answer's facts at the seeded store `g0`** (D2, 2026-11-29): the plain half of `k8setcd3S`'s `ioOk`, without
+its `rawOk`/`wrawOk` disjuncts on the answer's `Raw` (which only Kubernetes' checker read, and the wire no longer
+sends): a watch's answer is not a "too large resource version" error and its resource version fits, and the input is
+one `Gen` makes (`GenInA`) above the floor (`FloorOk`). -/
+def storeIoOk (g0 : HSt) (x : Input) (y : Output) : Prop :=
+  (x.Kind' = W64 5 → y.Err' ≠ W64 4 ∧ ∀ n, parseRVD x.MinRV' = some n → uint.Z n < 2 ^ 63) ∧
+    GenInA x ∧ FloorOk g0.st.rv x
+
+/-- `k8setcd3S`'s `ioOk` gives `storeIoOk`. -/
+theorem storeIoOk_of_k8s (g0 : HSt) (x : Input) (y : Output) :
+    (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut y) ⊢ ⌜storeIoOk g0 x y⌝ := by
+  dsimp only [k8setcd3S]
+  iintro ⟨%x', %y', %h, -, -⟩
+  ipureintro
+  obtain ⟨hi, ho, hw, hg, hf⟩ := h
+  have hx : x = x' := Input_intoVal_inj (sem := sem) (package_sem := package_sem)
+    (GoInterfaceOk.mk.inj (GoInterface.ok.inj hi)).2
+  have hy : y = y' := Output_intoVal_inj (sem := sem) (package_sem := package_sem)
+    (GoInterfaceOk.mk.inj (GoInterface.ok.inj ho)).2
+  subst hx hy
+  exact ⟨hw, hg, hf⟩
+
 /-- **The API servers' contract at the seeded store `g0`** (see the file header). -/
 def storeDoOk (c : StoreCfg GF DObj) (g0 : HSt) (libState : linkv.PSet HSt Input → IProp GF) (E : CoPset)
     (addrsL : List GoString) (cd : github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec) : IProp GF :=
@@ -95,7 +118,7 @@ def storeDoOk (c : StoreCfg GF DObj) (g0 : HSt) (libState : linkv.PSet HSt Input
     {{ (v : GoInterface), RET #v; ∃ so : github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut,
         ⌜v = interface.mkOk github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut.ty #so⌝ ∗
         ⌜∀ s, (pMF g0 decOp).step s (boxIn x, boxOut so.Out') = (pMF g0 decOp).step s (boxIn x, o)⌝ ∗
-        (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut so.Out') ∗
+        ⌜storeIoOk g0 x so.Out'⌝ ∗
         ⌜OutRevsBelow storeRevBound x so.Out'⌝ ∗
         ⌜x.Kind' = W64 5 → so.Out'.WFailed' = false → ((decWEventsL so.Out'.WEvents').getD []).length ≤ 200⌝ ∗
         ⌜so.Compacted' = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝ ∗

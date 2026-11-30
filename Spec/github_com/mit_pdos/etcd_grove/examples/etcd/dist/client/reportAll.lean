@@ -9,7 +9,7 @@ addresses `ns` and the Go inputs `xs` (as many, read-only), and per index `c`: n
 protocols (`svcAddr`) and one call's unit (`budUnit`), the input `xs[c]` describing the model input
 `inp c` (`S.ivAt`) and the slot's update `S.upd (inp c) (Φ c)` (for a report, `P (inp c)` and the
 continuation `Φ c`); `reportAll` returns `outs` and `oks` of `len(nodes)` elements, and at each index
-`Report`'s answer: `oks[c]` false, or true with `outs[c]` describing an output `o` with `Φ c o` (or an
+`Report`'s answer: `oks[c]` false, or true with `outs[c]` describing an output `o` as `DecOut` returns it (`S.ovRcv`) with `Φ c o` (or an
 answer that is no output, `S.unkAns`, none for a report). The level token is threaded; the thread
 bound is `CallAll`'s.
 -/
@@ -55,7 +55,7 @@ abbrev reportAll.spec : Prop :=
       [∗list] c ∈ List.range ns.length, ∃ (v : GoInterface) (ok : Bool),
         typedPointsto (sliceIndexRef GoInterface ((c : Nat) : Int) outs) v (DFrac.own 1) ∗
         typedPointsto (sliceIndexRef Bool ((c : Nat) : Int) oks) ok (DFrac.own 1) ∗
-        (⌜ok = false⌝ ∨ (⌜ok = true⌝ ∗ ((∃ o, S.ovAt v o ∗ Φ c o) ∨ ⌜S.unkAns (inp c) v⌝))) }}
+        (⌜ok = false⌝ ∨ (⌜ok = true⌝ ∗ ((∃ o, S.ovRcv v o ∗ Φ c o) ∨ ⌜S.unkAns (inp c) v⌝))) }}
 
 end spec
 

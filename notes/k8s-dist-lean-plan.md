@@ -53,7 +53,9 @@ def k8s_robust_nocrash.spec : Prop :=
     `CheckShared`); Kubernetes' checker `Illegal` (only on a history that is failure-free, has no compacted
     error, kept its Raw and shows no foreign revision); a compacted error on an operation at no old revision
     (neither `PastRead` nor `PinnedRead`).
-  - `store-node-a`: "the API server's store could not be made" (`store.go:79`).
+  - `store-node-a`: nothing of its own (until 2026-11-29 "the API server's store could not be made"; now a
+    `return` when `NewStoreOnly` fails, as k8s_all's `newStore`: K12 Scope Q3, approved by the user via
+    etcd-grove-03).
   - `orch-compactor`: `CheckLog`'s comparisons (each API server's compactor revision never decreases and
     never runs ahead of the cluster).
   - A porcupine timeout or a checker timeout (`CheckTimeout`) is a return, so a safe run. The header must say

@@ -14,6 +14,7 @@ public import Proof.go_etcd_io.etcd.client.v3.EtcdModelKV
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.txn.WinLemmas
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.KVAuthModel
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.Model
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVOpStepRev
 
 @[expose] public section
 
@@ -522,13 +523,6 @@ theorem cellOk0_revokeLu_done {σ : KVState} {ids : List w64} {ps : List Nat} {g
   step_revoke_missing _ σ (h.lu_dead rfl)
 
 /-! ### The attachments' history -/
-
-/-- A step's revision grows by at most one. -/
-theorem kvOpStep_rev_le_succ (op : KVOp) (σ : KVState) : (kvOpStep op σ).rev ≤ σ.rev + 1 := by
-  obtain ⟨cs, -, h⟩ := kvOpStep_commit op σ
-  by_cases hc : cs = []
-  · subst hc; rw [KVState.commit_nil] at h; omega
-  · rw [KVState.commit_rev σ cs hc] at h; omega
 
 /-- **The attachments' history**: `z/lease` holds `Lz` at every revision from its first attachment on,
 and `a/lease` holds `Lu` at every revision from its first attachment on until the revocation (what the

@@ -13,8 +13,6 @@ import (
 
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime/schema"
-	"k8s.io/apimachinery/pkg/util/validation/field"
 	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/apiserver/pkg/storage"
 
@@ -43,6 +41,9 @@ type procArgs struct {
 // Orchestrator but for the observer and the line) or a client machine (NodeDeployment, which
 // never returns).
 func runProcess(args []string) error {
+	if len(args) > 0 && args[0] == roleNV {
+		return runNVProcess(args)
+	}
 	if len(args) == 0 || args[0] != roleK8s {
 		return etcddist.RunProcess(args)
 	}
@@ -80,10 +81,9 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// TestStoreCodec checks the store workload's wire on random inputs and on outputs carrying each
-// kind of Raw: every value decodes to itself, a carried Raw is flagged RawOK, one the encoding
-// does not carry is flagged lost, and etcd's "compacted" (a List's error, a watch's Error event) is
-// flagged Compacted.
+// TestStoreCodec checks the store workload's wire on random inputs and outputs: every input decodes
+// to itself, every output to itself without its Raw (which the wire does not send: D2, 2026-11-29),
+// and etcd's "compacted" (a List's error, a watch's Error event) is flagged Compacted.
 func TestStoreCodec(t *testing.T) {
 	str := func() string { return strconv.Itoa(rand.IntN(1000)) }
 	obj := func() k8s.Obj {
@@ -105,45 +105,22 @@ func TestStoreCodec(t *testing.T) {
 			t.Fatal("an extended input decoded")
 		}
 	}
-	del, upd := k8s.Rejections()
-	o, l := obj(), &k8s.ObjList{Items: []k8s.Obj{}, ResourceVersion: 7, Continue: "c"}
-	rem := int64(3)
-	l2 := &k8s.ObjList{Items: []k8s.Obj{obj(), obj()}, RemainingItemCount: &rem}
-	carried := []k8s.Raw{
-		{},
-		{Object: &o},
-		{Object: l},
-		{Object: l2},
-		{Object: &k8s.ObjList{}},
-		{Err: storage.NewKeyNotFoundError("/registry/objs/a", 5)},
-		{Err: storage.NewKeyExistsError("/registry/objs/a", 0)},
-		{Err: storage.NewInvalidObjError("/registry/objs/a", "Precondition failed: UID in precondition: x, UID in object meta: y")},
-		{Err: storage.NewTooLargeResourceVersionError(10, 5, 1)},
-		{Err: del},
-		{Err: upd},
-		{Events: []watch.Event{{Type: watch.Added, Object: &o},
-			{Type: watch.Bookmark, Object: &k8s.Obj{ResourceVersion: 9, Annotated: true}},
-			{Type: watch.Error, Object: &metav1.Status{Status: metav1.StatusFailure, Message: "m", Code: 410}}}},
-		{Events: []watch.Event{}},
-		// (G5) every field of a Status, as StatusError and as an Error event's object
-		{Err: apierrors.NewInvalid(schema.GroupKind{Group: "g", Kind: "K"}, "n",
-			field.ErrorList{field.Invalid(field.NewPath("spec", "x"), "v", "bad"), field.Required(field.NewPath("y"), "")})},
-		{Err: apierrors.NewTooManyRequests("slow down", 7)},
-		{Err: &apierrors.StatusError{ErrStatus: metav1.Status{Details: &metav1.StatusDetails{Causes: []metav1.StatusCause{}}}}},
-		{Events: []watch.Event{{Type: watch.Error, Object: &metav1.Status{
-			TypeMeta: metav1.TypeMeta{Kind: "Status", APIVersion: "v1"},
-			ListMeta: metav1.ListMeta{SelfLink: "s", ResourceVersion: "5", Continue: "c", RemainingItemCount: &rem,
-				ShardInfo: &metav1.ShardInfo{Selector: "sel"}},
-			Status: metav1.StatusFailure, Message: "m", Reason: metav1.StatusReasonExpired, Code: 410,
-			Details: &metav1.StatusDetails{Name: "n", Group: "g", Kind: "k", UID: "u", RetryAfterSeconds: 3,
-				Causes: []metav1.StatusCause{{Type: metav1.CauseTypeFieldValueInvalid, Message: "m", Field: "f"}}}}}}},
-	}
-	for _, r := range carried {
-		out := k8s.Output{Err: k8s.ENotFound, ErrKey: str(), ErrRV: 3, ErrMsg: str(), Name: str(), RV: 4,
-			Items: str(), ListRV: 6, Continue: str(), HasRemaining: true, Remaining: 2, WEvents: str(), Raw: r}
+	o := obj()
+	for i := 0; i < 200; i++ {
+		out := k8s.Output{Err: rand.IntN(8), ErrKey: str(), ErrRV: rand.Int64(), ErrMsg: str(), Namespace: str(),
+			Name: str(), UID: str(), Value: str(), Node: str(), App: str(), RV: rand.Uint64(), Items: str(),
+			ListRV: rand.Uint64(), Continue: str(), HasRemaining: rand.IntN(2) == 0, Remaining: rand.Int64(),
+			WEvents: str(), WFailed: rand.IntN(2) == 0,
+			Raw: k8s.Raw{Object: &o, Err: storage.NewKeyNotFoundError("/registry/objs/a", 5),
+				Events: []watch.Event{{Type: watch.Added, Object: &o}}}}
 		so, ok := DecOutput(EncStoreOut(out))
-		if !ok || !so.RawOK || !reflect.DeepEqual(so.Out, out) {
-			t.Errorf("raw %+v: decoded %+v, RawOK %v, ok %v", r, so.Out.Raw, so.RawOK, ok)
+		want := out
+		want.Raw = k8s.Raw{}
+		if !ok || !reflect.DeepEqual(so.Out, want) || so.Compacted {
+			t.Fatalf("output %+v decodes to %+v (%v)", out, so, ok)
+		}
+		if _, ok := DecOutput(append(EncStoreOut(out), 0)); ok {
+			t.Fatal("an extended output decoded")
 		}
 	}
 	expired := apierrors.NewResourceExpired("The resourceVersion for the provided list is too old.")
@@ -156,16 +133,14 @@ func TestStoreCodec(t *testing.T) {
 		{k8s.Raw{Events: []watch.Event{{Type: watch.Added, Object: &o}, {Type: watch.Error, Object: &wexpired}}}, true},
 		{k8s.Raw{Err: storage.NewKeyNotFoundError("/registry/objs/a", 5)}, false},
 		{k8s.Raw{Events: []watch.Event{{Type: watch.Error, Object: &metav1.Status{Status: metav1.StatusFailure, Code: 500}}}}, false},
+		// typed-nil pointers are not "compacted" (compacted's guards: IsResourceExpired would dereference them)
+		{k8s.Raw{Err: (*storage.StorageError)(nil)}, false},
+		{k8s.Raw{Err: (*apierrors.StatusError)(nil)}, false},
+		{k8s.Raw{Events: []watch.Event{{Type: watch.Error, Object: (*metav1.Status)(nil)}}}, false},
 	} {
 		so, ok := DecOutput(EncStoreOut(k8s.Output{Err: k8s.EOther, Raw: c.r}))
 		if !ok || so.Compacted != c.comp {
 			t.Errorf("raw %+v: Compacted %v, want %v (ok %v)", c.r, so.Compacted, c.comp, ok)
-		}
-	}
-	for _, r := range []k8s.Raw{{Err: fmt.Errorf("other")}, {Err: apierrors.NewBadRequest("x"), Object: &metav1.List{}}} {
-		so, ok := DecOutput(EncStoreOut(k8s.Output{Raw: r}))
-		if !ok || so.RawOK {
-			t.Errorf("raw %+v: RawOK %v, ok %v; want lost", r, so.RawOK, ok)
 		}
 	}
 }

@@ -170,6 +170,17 @@ theorem apiErrAt_plain_agree (err : GoInterface) :
     ipureintro
     exact absurd hl (hne l)
 
+/-- **An error has not both a `.plain` and a `.status` view** (K10-18: the unary store operations'
+unclassified errors are `.plain`, so no status of theirs has a reason). -/
+theorem apiErrAt_plain_status_excl (err : GoInterface)
+    (st : k8s_io.apimachinery.pkg.apis.«meta».v1.Status)
+    (cs : List k8s_io.apimachinery.pkg.apis.«meta».v1.StatusCause) :
+    apiErrAt (GF := GF) err .plain ∗ apiErrAt err (.status st cs) ⊢ False := by
+  iintro ⟨Hp, Hs⟩
+  ihave #Ha := apiErrAt_plain_agree err $$ Hp
+  ihave %h := Ha $$ %(ApiErrView.status st cs) Hs
+  exact absurd h (by simp)
+
 /-- `apiErrOk` is one of the two views. -/
 theorem apiErrOk_cases (err : GoInterface) :
     apiErrOk (GF := GF) err ⊢

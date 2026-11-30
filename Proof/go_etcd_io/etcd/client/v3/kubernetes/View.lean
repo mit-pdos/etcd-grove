@@ -243,26 +243,41 @@ theorem inProc_rangeLaw [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumpti
     ihave ⟨%dd, #Hdd⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse
     iexists dd
     iframe Hdd
-    imodintro
-    iintro %Hd %Hty
     obtain ⟨e, he, hsh⟩ := hctx
-    exact absurd (Hty e he hsh.2) hsh.1
+    isplitl []
+    · imodintro
+      iintro %Hd %Hty
+      exact absurd (Hty e he hsh.2) hsh.1
+    · imodintro
+      iintro %Hd %Hty
+      exact absurd (Hty e he hsh.2) hsh.1
   iexists dd
   iframe Hdd
-  imodintro
-  iintro %Hd %Hty
   iunfold client.rangeErrΨ at Ho2
-  ihave Ho3 := Ho2 $$ %hck
-  icases Ho3 with ⟨Hf, -⟩
-  ihave Hf2 := Hf $$ %Hd
-  icases Hf2 with ⟨%x, %hx, #Hr⟩
-  ihave Hs := rangeErrReply_future x.E x.γr (W64 0) [] _ Q hs $$ Hr
-  icases Hs with ⟨%σ, #HQ, %Hσ⟩
-  iexists (W64 0), σ
-  iframe HQ
-  ipureintro
-  unfold sint.nat
-  word
+  ihave #Ho3 := Ho2 $$ %hck
+  isplitl []
+  · imodintro
+    iintro %Hd %Hty
+    icases Ho3 with ⟨Hf, -⟩
+    ihave Hf2 := Hf $$ %Hd
+    icases Hf2 with ⟨%x, %hx, #Hr⟩
+    ihave Hs := rangeErrReply_future x.E x.γr (W64 0) [] _ Q hs $$ Hr
+    icases Hs with ⟨%σ, #HQ, %Hσ⟩
+    iexists (W64 0), σ
+    iframe HQ
+    ipureintro
+    unfold sint.nat
+    word
+  · imodintro
+    iintro %Hd %Hty
+    icases Ho3 with ⟨-, Hc⟩
+    ihave Hc2 := Hc $$ %Hd
+    icases Hc2 with ⟨%x, %hx, #Hr⟩
+    ihave Hs := rangeErrReply_compactedV x.E x.γr (W64 0) [] _ Q (Or.inr hs) $$ Hr
+    icases Hs with ⟨%σ, %crev, #HQ, %Hσ⟩
+    iexists (W64 0), σ, crev
+    iframe HQ
+    ipureintro; exact Hσ
 
 /-- **The in-process transaction laws** of a client sending a write at most once (see the file header):
 `inProcEtcd_laws`' `kvTxn`/`txnIf`/`txnThen`/`txnElse` over the view, and `Commit` by `txn_Commit_st`. -/
