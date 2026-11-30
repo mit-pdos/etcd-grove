@@ -983,6 +983,92 @@ definition: it hands its caller one more resource).
 4. **`rxLaws`' reply obligations and the copy ticket**: as 2 (the flight), with `cpAnn` in the deployment's `wa`
    (helper ls's route); not built.
 
+### Helper tv (2026-11-30): the tracer's per-node invariant (the client's half); what raft must export for the rest
+
+Branch `hraft-antithesis-h2b-tv/2026-11-30`. New `antithesis/TracerInv.lean` (listed linking in `etc/tier-linking.txt`:
+it imports `Proto.Link`, linking by its name, as `Start`); `Proto/Link.lean`'s arm slot changed (below). VM-built:
+`Start`, `TracerInv`, the antithesis `Link`. No axiom, `sorry`, premise of a top-level statement or spec text change.
+
+**The invariant (the deployment's report state, refining dl's `antR`).** `antRV ac γa γr i r := ∃ v, idleTok ac i r v ∗
+⧗ r ∗ armH γa i none ∗ roleG γr i v.role ∗ ⌜v.ann = none⌝ ∗ tokSet ac.γ (viewToks i v)`; the sink `antSCV` (`antSC` over
+it). What the tracer keeps true of its view by itself: no write announced between reports (a write's report hands the
+state back only from the made token: `antCl` → `ant_disarm`, the view `madeOf`); its arm slot empty; **the role last
+reported is the view's** (`roleG`: a ghost variable split between the report state and `roleMu`'s invariant,
+`antRoleR γr i := roleG γr i` is `TracerCtx.roleR`); **the tokens its view entitles** (`viewToks`: as leader its
+leadership of its term, `Tok.leader`; having voted in its term its vote, `Tok.vote`; minted by `accOk_roleLeader` and
+`accOk_stableSetVoteTerm`). The node's readiness (`Tok.ready`) is not in the state: every non-boot law is made by the
+server program after `t.Boot` (Go: `Boot` precedes `t.FSM/Logs/Stable/Transport`, `NewRaft` and `Attach`), so the laws'
+lemmas take `tokF ready` as a premise. The role mirror (`hk.elect.role`): `antMirror LF i st := ⌜st ≤ 2⌝ ∗ □(⌜st =
+Leader⌝ -∗ LF i)`, `LF` what the deployment keeps of `obsArg`'s leader case.
+
+**Proved** (`TracerInv.lean`):
+- `antV_report`: a report over `antRV`, generically: the caller's acceptance `RepAcc` (from the view's facts and its
+  resources, the report's `AccOkC`, tokens, tickets, a lower bound of raft's state with the protocol premise, and what it
+  keeps), registered on a synced state, claimed; `antV_reportKeep` (the report state back).
+- `antV_write`: **a write's report in the store laws' shape** (`stWriteLaw`/`logWriteLaw`/`logDelLaw`: the window back,
+  `antAr`, and `antCl ={⊤}=∗ antRV`): register, arm, disarm. **This needed a fix of the arm slot** (`Proto/Link.lean`):
+  `antCl` is existential in the armed `(w, r, v)` and the tracer had deposited its whole `idleTok`, so at the disarm it
+  could not tell that the slot and view given back were its own (the report state's counter, role and tokens are about
+  them). Now `armDep` holds a quarter of the slot (`slotQ`; the tracer keeps the other) and the report's registration
+  record (`armRec`, `regF` of `(r, v)`); `ant_arm`/`ant_disarm` restated, `ant_imgLaw` re-proved.
+- `antV_roleOther`: a follower or candidate role report (`roleStep1`'s report branch) at any view (`sim_roleOther`,
+  `Tok.ready`), both halves of `roleG` moved.
+- `ant_roleLaw`: **the deployment's `roleLaw`** (`NewRaft`'s premise) for `antMirror`, given `obsArg`'s leader case ⊢ `LF`.
+- `ant_syncLaw`: **`syncLaw` for the deployment** (`antSCV`, `antRoleR`, `antMirror`), its follower/candidate cases proved,
+  its leader case by the hypothesis `LeadAcc` (below), over `repFits` of the role reports (as dl's fail laws).
+
+**What the rest needs: raft's state at the report point, which raft does not export.** Each remaining law is a
+`RepAcc` (or `antV_write`'s) of its `accOk_*`; their premises are facts about the view `v` against raft's own state at
+the report, and the client sees raft's state only through the image (in `antInv`, at the commit: `ImgD`), the role
+mirror (at `setState`, with `obsArg`) and the hooks' tokens. Law by law:
+1. **Store writes** (`stWriteLaw`, `logWriteLaw`, `logDelLaw`): the acceptances need `v.dur` against the window's state
+   `s` (adopt: `v.dur.term < t` from `s.term < t`; vote: `v.dur.vterm ≠ v.dur.term`, `upToDate li lt v.dur.log` from
+   `pendPre`'s on `s`; leader append: `first = |v.dur.log| + 1` from `pendLogOk`'s `|s.log| + 1`; follower append/truncate:
+   `s.log` vs `v.dur.log`) and `v.role` against the window's `roleW` (adopt: follower; elect: candidate; leader append:
+   leader). `v.dur` is the stores' contents (`ImgD` against the image), `s` raft's in-memory state; their agreement
+   (`durBody`'s `logOk`/`termDurOk`/`voteMatches`) is inside `srvDurInv`, which the window does not carry. `v.role` is the
+   role reported, `roleW` raft's quarter of its role; their agreement would need the mirror (the wrapper syncs the role
+   just before its report, under `roleMu`), but the mirror and `roleW` agree only inside raft's `state` cell invariant.
+   **Needed (raft, hook class):** the window lends the image facts of `s` (e.g. `winRes` carries `⌜s.term = m.ub ∧ s.vterm
+   = m.vterm ∧ s.log = m.log ∧ …⌝` for the image `m` the client's quarter holds, or a peek of `imgQ` at the window), and
+   `winRole`'s `roleW rc st` comes with the mirror's agreement (`roleW rc st ∗ hk.elect.role i st'` ⊢ `st = st'`, e.g. raft
+   lends the window a fraction of the mirror, or `Raft.State()`'s third form also takes `roleW`).
+2. **The leader report** (`LeadAcc`, `syncLaw`'s and `obsLaw`'s leader case): `sim_roleLeader` needs `v.role =
+   candidate`, `v.dur.term = T`, the own vote at `T` (`viewToks`' vote token needs `v.dur.vterm = T`, `vcand = i`) and
+   `σ.llog T = v.dur.log`; `obsArg` gives only `leaderIs γ T i ∗ voteQuorum` (enough for the grants: `voteAnn`'s `respTok`
+   are the grant tokens, and `isQuorumOf` over the fixed configuration the size). **That the candidate role was reported
+   before the leader's cannot be shown by the client**: `roleLaw` sees `setState` without the observer having reported
+   the previous change, and raft changes roles before `Attach` registers the observer (follower → candidate is unobserved
+   then). Go guarantees it otherwise: every candidacy's `CurrentTerm` write (`electSelf`) and its `RequestVote` sends sync
+   the role (`beforeWrite`/`beforeSend` → `syncRole`) while raft is a candidate, and no `setState` comes between that
+   write and `setState(Leader)`. **Needed:** raft's `obsArg` at `Leader` (or `roleLaw`'s) carries the election's state
+   (`T` the stored term, the own vote at `T`, the log = `llog T`: the image facts at `ImgEv.lead`, which raft already
+   steps), and the elect write's window (1.) the mirror at candidate, so that the client records "candidate reported in
+   `T`" at that report and finds it at the leader's (a client ghost in the mirror, keyed by the term).
+3. **`obsLaw`**: besides 2., `obsLaw` quantifies over every `st`; for `Shutdown` (3) the role `shutdown` is reported,
+   which no `sim_*` law accepts. **Needed:** `obsArg`'s non-leader case restricted to Follower/Candidate in H2 (no
+   shutdown), or `obsLaw` over `st ≤ 2`.
+4. **Sends and returns** (`aeLaw`, `rvLaw`, `pvLaw`, `tnLaw`'s first two parts): dl's 1(a) (`nameV id` against `nameOf j`),
+   and the leader token at the request's term (`viewToks` holds it at `v.dur.term`; the request's `T` against it is 1.'s
+   coupling at the replicator, off the main goroutine: raft's `aeReq` carries `leaderIs γ T i` only).
+5. **Receive and reply** (`rxLaws`): the reply obligations need the role (TimeoutNow: `tnIn → candidate`, raft's
+   `setState(Candidate)` before `Respond`) and the term (`rt ≤ v.dur.term`): R5's `done` is made by `respLaw` with
+   `▷ ownL A ∗ ▷ ownS B` (the stores, not the image) and `respFresh` — the stores' contents could be tied to the view if
+   the deployment's `own` carried a client ghost half (the wrapper updates it at the commit from the armed token's side),
+   a design not built.
+6. **`applyLaw`**: `accOk_fsmApply` needs `v.applied` (the FSM's position, `fsmOwn k0`: the deployment's `fsmOwn` can carry
+   a ghost half tied to `v.applied`, as `roleG`; not built) and sd's finding 2 (`lci < c`, still `accOk_replyAppendOk`'s
+   premise: helper rb's branch adds nothing past `a4879bd573`, not merged).
+7. **`bootLaw`**: `pendDep` and `tok_stable.law` exclude `boot`; a first boot (node not ready) is a restart of no facts,
+   so `tok_stable` holds of it, but the invariant's `pendDep` needs the exclusion relaxed to "`boot` of a node not in
+   `ready`" and `node_take` re-proved; `bootLaw`'s `ownL A ∗ ownS B` must also pin `A`, `B` to the view (`bootV`), the same
+   own-ghost as 5.
+
+So the remaining laws are blocked on raft-side exports (1., 2., 3.) and on two client designs (the stores' own-ghost,
+5./7.; the FSM position ghost, 6.); dl's `repFits` inputs stand. Each export is in the approved hook class (proof-internal,
+kits trivial: `True` hooks), but 1. and 2. change `winRes`/`obsArg`, every write window's construction (~7 window laws and
+`runCandidate`), est. 0.8-1.5k lines raft-side; **the lead's decision**.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 Raft side (proof-internal, the approved hook class; no statement text change):
@@ -999,6 +1085,10 @@ Pure/protocol: ~~`tok_stable.law`, `Tok.cidx`/`Tok.recd`~~ (helper sf); ~~`Tok.c
 Tracer: `deliver`/`deliverOne`/`Transport` (unblocked: requests are read-only, helper rx), the store wrappers and `beforeWrite` (after R9), the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
 
 Tracer: ~~`deliver`/`deliverOne`/`Transport`~~, ~~the store wrappers and `beforeWrite`~~ done (helper ty), ~~the log store's `DeleteRange`, `isLogStoreH` of the traced log store~~ done (helper ls: the three `isLogStoreH` gaps closed raft-side; the copy ticket needs no tracer change); the laws `rxLaws`/`stWriteLaw`/`logWriteLaw`/`logDelLaw`, the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
+Tracer laws (helper tv): the per-node invariant `antRV` (role reported, no write announced, arm slot, view tokens), the
+write step `antV_write` (arm slot fixed: `slotQ`/`armRec`), `ant_roleLaw`, `ant_syncLaw` but its leader case; left: raft's
+state at the report point (window against the image, `roleW` against the mirror, the election's state at `Leader`,
+no `Shutdown` in `obsLaw`), the stores' own-ghost (replies, boot), the FSM position ghost: "Helper tv".
 Tracer laws (helper dl): ~~the sink counter's bound~~ (receipts, `antR`), the generic report step (`ant_emitStep(S)`),
 `repFits_of` (sizes), the `rpc.fail` laws (over `repFits`) done; left: the view-raft coupling in the report state (every
 other law), the boot path, and `repFits`' three inputs (peer `id = j`, the batch bound in `aeReq`/log windows, a command

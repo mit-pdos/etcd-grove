@@ -291,10 +291,28 @@ abbrev ArmV : Type := Option (Write × Nat × NodeV × Bool)
 
 def armH (γa : SID → GName) (i : SID) (a : ArmV) : IProp GF := ghostVar (γa i) (1 : Qp).half a
 
+/-- (helper tv) **A quarter of node `i`'s slot, idle at `r`**: the arm slot holds one, the tracer keeps the
+other while its write is armed, so that the slot it takes back at the disarm is its own (`r`). -/
+def slotQ (γ : AntNames) (i : SID) (r : Nat) : IProp GF := ghostVar (γ.slot i) (1 : Qp).half.half (r, false)
+
+/-- (helper tv) **The armed view's record**: report `r` of node `i` was registered to give the view `v` (its
+`regF`, persistent), so that the tracer, holding its own registration's record, learns at the disarm that
+the view made is its own. -/
+def armRec (γ : AntNames) (i : SID) (r : Nat) (v : NodeV) : IProp GF :=
+  iprop(∃ x : RegV, regF γ i r x ∗ ⌜x.2.1 = v⌝)
+
+instance armRec_persistent γ i r v : Persistent (armRec (GF := GF) γ i r v) := by
+  unfold armRec; infer_instance
+
+theorem slotH_split (γ : AntNames) (i : SID) (r : Nat) :
+    slotH (GF := GF) γ i r false ⊣⊢ slotQ γ i r ∗ slotQ γ i r := by
+  unfold slotH slotQ
+  exact ghostVar_split_half (γ.slot i) (1 : Qp).half (r, false)
+
 def armDep (γ : AntNames) (i : SID) : ArmV → IProp GF
   | none => iprop(True)
-  | some (w, r, v, false) => iprop(slotH γ i r false ∗ viewH γ i v ∗ ⌜v.ann = some w⌝)
-  | some (w, r, v, true) => iprop(slotH γ i r false ∗ viewH γ i (madeOf v) ∗ ⌜v.ann = some w⌝)
+  | some (w, r, v, false) => iprop(slotQ γ i r ∗ viewH γ i v ∗ ⌜v.ann = some w⌝ ∗ armRec γ i r v)
+  | some (w, r, v, true) => iprop(slotQ γ i r ∗ viewH γ i (madeOf v) ∗ ⌜v.ann = some w⌝ ∗ armRec γ i r v)
 
 def armSlot (γ : AntNames) (γa : SID → GName) (i : SID) : IProp GF :=
   iprop(∃ a : ArmV, armH γa i a ∗ armDep γ i a)
@@ -309,7 +327,7 @@ def lkC (γ : AntNames) (γg : GNames) (ids : List SID) (γa : SID → GName) (�
 
 instance armH_timeless γa i a : Timeless (armH (GF := GF) γa i a) := by unfold armH; infer_instance
 instance armDep_timeless γ i a : Timeless (armDep (GF := GF) γ i a) := by
-  rcases a with _ | ⟨w, r, v, _ | _⟩ <;> (unfold armDep; unfold slotH viewH) <;> infer_instance
+  rcases a with _ | ⟨w, r, v, _ | _⟩ <;> (unfold armDep; unfold slotQ viewH armRec regF) <;> infer_instance
 instance armSlot_timeless γ γa i : Timeless (armSlot (GF := GF) γ γa i) := by
   unfold armSlot; infer_instance
 
@@ -489,12 +507,13 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     ihave %hae := ghostVar_agree (γa i) a _ _ _ $$ Ha' Ha
     subst hae
     unfold armDep
-    icases Hdep with ⟨Hslot', Hview', %hann⟩
+    icases Hdep with ⟨Hslot', Hview', %hann, #Hrec⟩
     -- node `i`'s part: idle at `r`, view `v`
     ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
     ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
     unfold nodeInv viewH slotH
     icases Hk with ⟨%n, %r0, %w0, %Rm, Hslot, Htk, Hrm, Hview, %hq, Hc⟩
+    unfold slotQ
     ihave %hsl := ghostVar_agree _ _ _ _ _ $$ Hslot Hslot'
     ihave %hvw := ghostVar_agree _ _ _ _ _ $$ Hview Hview'
     simp only [Prod.mk.injEq] at hsl
@@ -551,8 +570,8 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
       iexists (some (w, r, v, true))
       iframe Ha'
       simp only [armDep]
-      unfold slotH viewH
-      iframe Hslot' Hview'
+      unfold slotQ viewH
+      iframe Hslot' Hview' Hrec
       ipureintro; exact hann
     imod Hclose $$ [Hcoll Htok Hcp Hall Hlb' Hq Harm Hn] with -
     · iexists X'
@@ -581,13 +600,16 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     ipureintro; rfl
 
 /-- **Arming a write** (the store wrapper, before calling its store; the tracer idle after its `Begin`
-report, its write `w` announced): its view goes into the invariant's arm slot; the wrapper keeps the
-armed token (`antAr`'s). -/
+report, its write `w` announced): its view and a quarter of its slot go into the invariant's arm slot, with
+the record of the report that announced it (`armRec`); the tracer keeps the slot's other quarter, the
+wrapper the armed token (`antAr`'s). (helper tv: was the whole `idleTok`, which left the tracer no way to
+tell, at the disarm, that the view made was its own.) -/
 theorem ant_arm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (E : CoPset)
     (hE : ↑antN ⊆ E) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (r : Nat) (v : NodeV) (w : Write)
     (hann : v.ann = some w) :
-    antInv (GF := GF) ac ∗ idleTok ac i r v ∗ armH γa i none ⊢ |={E}=> armH γa i (some (w, r, v, false)) := by
-  iintro ⟨#Hinv, Hidle, Ha⟩
+    antInv (GF := GF) ac ∗ slotQ ac.γ i r ∗ viewH ac.γ i v ∗ armRec ac.γ i r v ∗ armH γa i none ⊢
+      |={E}=> armH γa i (some (w, r, v, false)) := by
+  iintro ⟨#Hinv, Hs, Hv, #Hrec, Ha⟩
   unfold antInv
   imod inv_acc_timeless hE $$ Hinv with ⟨HX, Hclose⟩
   unfold antBody
@@ -602,14 +624,12 @@ theorem ant_arm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ 
   ihave %hae := ghostVar_agree (γa i) a _ _ _ $$ Ha' Ha
   subst hae
   imod ghostVar_update_halves (some (w, r, v, false) : ArmV) (γa i) _ _ $$ Ha' Ha with ⟨Ha', Ha⟩
-  ihave Harm := Hacl $$ %(fun j => armSlot (GF := GF) ac.γ γa j) %(fun _ _ => rfl) [Ha' Hidle]
+  ihave Harm := Hacl $$ %(fun j => armSlot (GF := GF) ac.γ γa j) %(fun _ _ => rfl) [Ha' Hs Hv]
   · unfold armSlot armH
     iexists (some (w, r, v, false))
     iframe Ha'
     simp only [armDep]
-    unfold idleTok
-    icases Hidle with ⟨Hs, Hv⟩
-    iframe Hs Hv
+    iframe Hs Hv Hrec
     ipureintro; exact hann
   imod Hclose $$ [Hcoll Htok Hcp Hall Hlb HM Harm Hnodes] with -
   · iexists X
@@ -621,11 +641,11 @@ theorem ant_arm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ 
   iexact Ha
 
 /-- **Disarming** (the store wrapper, after its store returned the made token): its view back, after
-the write. -/
+the write, with the slot's quarter and the record (`armRec`) that tie it to the tracer's own. -/
 theorem ant_disarm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (E : CoPset)
     (hE : ↑antN ⊆ E) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (r : Nat) (v : NodeV) (w : Write) :
     antInv (GF := GF) ac ∗ armH γa i (some (w, r, v, true)) ⊢ |={E}=>
-      armH γa i none ∗ idleTok ac i r (madeOf v) ∗ ⌜v.ann = some w⌝ := by
+      armH γa i none ∗ slotQ ac.γ i r ∗ viewH ac.γ i (madeOf v) ∗ armRec ac.γ i r v ∗ ⌜v.ann = some w⌝ := by
   iintro ⟨#Hinv, Ha⟩
   unfold antInv
   imod inv_acc_timeless hE $$ Hinv with ⟨HX, Hclose⟩
@@ -641,7 +661,7 @@ theorem ant_disarm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   ihave %hae := ghostVar_agree (γa i) a _ _ _ $$ Ha' Ha
   subst hae
   unfold armDep
-  icases Hdep with ⟨Hs, Hv, %hann⟩
+  icases Hdep with ⟨Hs, Hv, %hann, #Hrec⟩
   imod ghostVar_update_halves (none : ArmV) (γa i) _ _ $$ Ha' Ha with ⟨Ha', Ha⟩
   ihave Harm := Hacl $$ %(fun j => armSlot (GF := GF) ac.γ γa j) %(fun _ _ => rfl) [Ha']
   · unfold armSlot armH
@@ -656,10 +676,7 @@ theorem ant_disarm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     unfold lkC; iframe HM Harm
   imodintro
   isplitl [Ha]; · iexact Ha
-  unfold idleTok
-  isplitl [Hs Hv]
-  · isplitl [Hs]; · iexact Hs
-    iexact Hv
+  iframe Hs Hv Hrec
   ipureintro; exact hann
 
 end link
