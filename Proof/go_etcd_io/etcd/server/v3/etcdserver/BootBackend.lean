@@ -131,7 +131,7 @@ theorem bootBackend_of_bootLeft
       backend.rdAuth γ P b ∗
       -- (A6.2 of `auth-schema-srv`) the claim tokens
       backend.rbClaimToks γ P (fun _ => True) := by
-  unfold backend.newPostK bootLeft
+  unfold backend.newPostK backend.newPostKM bootLeft
   iintro ⟨#HnB, #HnSC, ⟨HnWb, Ho⟩, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
   icases (backend.bOpen_one_pool γ).1 $$ Ho with ⟨Ho, Hop, Hos⟩
   imod backend.rdToks_pool hT E γ P b $$ HnRd with ⟨HnPool, HnRA, HnRT⟩

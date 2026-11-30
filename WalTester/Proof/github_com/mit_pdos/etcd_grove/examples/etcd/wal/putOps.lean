@@ -63,19 +63,22 @@ theorem putOps.wp_proof (wp_putU64 : putU64.spec (GF := GF) (hG := hG))
     ihave ⟨%o, %Ho, #Hop⟩ := opsElems_lookup vs h (sint.nat i) v Hv $$ Hel
     iunfold opRep at Hop
     icases Hop with ⟨%Hf, #He⟩
-    obtain ⟨hsnap, hhs, hidx, hterm⟩ := Hf
+    obtain ⟨hsnap, hdrop, hhs, hidx, hterm⟩ := Hf
     ihave %Helen := ownSlice_len $$ He
     wp_join iprop(∃ bb1 : GoSlice, b_ptr ↦ bb1 ∗
         bb1 ↦* (bs ++ tU64 s.len ++ (h.take (sint.nat i)).flatMap tOpBytes ++
-          tU64 (if o.snap then W64 1 else W64 0)) ∗ ownSliceCap w8 bb1 (DFrac.own 1))
-      at next with [b Hb Hcap] as ⟨%bb1, b, Hb, Hcap⟩
-    · rw [← hsnap]
-      cases v.snap'
+          tU64 (if o.drop then W64 2 else if o.snap then W64 1 else W64 0)) ∗ ownSliceCap w8 bb1 (DFrac.own 1) ∗
+        o_ptr ↦ v)
+      at next with [b Hb Hcap o] as ⟨%bb1, b, Hb, Hcap, o⟩
+    · rw [← hdrop, ← hsnap]
+      cases v.drop'
       · wp_auto
-        wp_apply wp_putU64 $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap⟩
-        wp_join_done
-        iexists b2
-        iframe
+        cases v.snap' <;>
+        · wp_auto
+          wp_apply wp_putU64 $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap⟩
+          wp_join_done
+          iexists b2
+          iframe
       · wp_auto
         wp_apply wp_putU64 $$ [$Hb $Hcap] as %b2 ⟨Hb, Hcap⟩
         wp_join_done
@@ -88,7 +91,7 @@ theorem putOps.wp_proof (wp_putU64 : putU64.spec (GF := GF) (hG := hG))
     ihave HI2 : (∃ (j : w64) (bb : GoSlice),
         "j" ∷ j_ptr ↦ j ∗ "b" ∷ b_ptr ↦ bb ∗ "o" ∷ o_ptr ↦ v ∗
         "Hb" ∷ bb ↦* (bs ++ tU64 s.len ++ List.flatMap tOpBytes (List.take (sint.nat i) h) ++
-          tU64 (if o.snap = true then W64 1 else W64 0) ++ tHsBytes v.hs' ++ tU64 v.idx' ++
+          tU64 (if o.drop = true then W64 2 else if o.snap = true then W64 1 else W64 0) ++ tHsBytes v.hs' ++ tU64 v.idx' ++
           tU64 v.term' ++ tU64 v.ents'.len ++ (o.ents.take (sint.nat j)).flatMap tEntBytes) ∗
         "Hcap" ∷ ownSliceCap w8 bb (DFrac.own 1) ∗
         "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z v.ents'.len⌝ : IProp GF) $$ [j b o Hb Hcap]

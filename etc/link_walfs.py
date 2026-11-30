@@ -85,6 +85,7 @@ PREMISES = [
     (r"WalPbIn\.(\w+)(?: \((?:GF|hG) := \w+\))* P(?: \w+)*", lambda m: "WalPbIn_" + m.group(1)),
     (r"U\.Ok Mr", lambda m: "U_Ok"),
     (r"U\.SnapCoh", lambda m: "U_SnapCoh"),
+    (r"Mr\.DropOk", lambda m: "Mr_DropOk"),
     (r"WalHsOwn P U HsO", lambda m: "WalHsOwn"),
     (r"WalDecEnvSupply(?: \(GF := GF\))?", lambda m: "WalDecEnvSupply"),
 ]

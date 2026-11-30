@@ -76,7 +76,7 @@ theorem tMemOk_candOk {o : TOracle} {c : TCand} {d : WalDur} (h : tMemOk o c d)
   obtain ⟨-, -, -, h4, h5, h6, h7, h8, h9, -⟩ := h
   refine ⟨?_, h5, h6, Nat.le_trans h7 (Nat.le_max_left _ _), h8, h9, hs⟩
   rw [tSynced_hist, tSynced_mark o c hl, h4]
-  refine ⟨(tCandHist o c).length, Nat.le_refl _, by rw [List.length_map]; exact Nat.le_refl _, Or.inl ?_⟩
+  refine tImgR_of_img ⟨(tCandHist o c).length, Nat.le_refl _, by rw [List.length_map]; exact Nat.le_refl _, Or.inl ?_⟩
   rw [← List.length_map (f := absOp), List.take_length]
 
 end pure

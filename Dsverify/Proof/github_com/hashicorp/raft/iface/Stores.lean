@@ -450,11 +450,45 @@ def openPost (old : SnapLatest) (id : GoString) (eof : GoInterface) (v : val) : 
     else iprop(∃ err : GoInterface, ⌜v = PairV (PairV #null #interface.nil) #err ∧ err ≠ interface.nil⌝)
   | none => iprop(∃ err : GoInterface, ⌜v = PairV (PairV #null #interface.nil) #err ∧ err ≠ interface.nil⌝)
 
+/-! ## Errors (#68 H2 R8: here, for `isSnapStore`'s failing `Create`; `iface/Net.lean` imports it) -/
+
+/-- **An error value with a callable `Error()`** (persistent): non-nil, and its `Error()` method
+returns some string (e.g. an `errors.New` or `fmt.Errorf` value). What the transport returns as
+an error, and what a responder sends as an error response. -/
+def errOk (err : GoInterface) : IProp GF :=
+  iprop(∃ x : GoInterfaceOk, ⌜err = GoInterface.ok x⌝ ∗
+    □ ∀ Φ : val → IProp GF, (∀ s : GoString, Φ #s) -∗
+      WP (App (Val #(methods x.ty go!"Error" x.v)) (Val #())) {{ Φ }})
+
+instance errOk_persistent err : Persistent (errOk (GF := GF) err) := by
+  unfold errOk; infer_instance
+
+/-- (stage 2, D25, D26) **An error value that implements `error` and has no `Format` method**
+(pure): its `Error` method has Go's `error` signature `Error() string` (`errOk` asks only for a
+method named `Error`; fmt treats a value as an error only with that exact signature, D26) and it has
+no `Format` method (which fmt would call instead, and which `errOk` says nothing about, D25); so
+`fmt`'s `%v` calls its `Error()`. What `leadershipTransfer` needs of the transport's TimeoutNow error to format it
+(`fmt.Errorf.spec_tnErr`). True of inproc's errors (`errors.New` values, `*errors.errorString`,
+whose method set is `{Error}`). -/
+def errNoFmt (err : GoInterface) : Prop :=
+  ∃ x : GoInterfaceOk, err = GoInterface.ok x ∧ methodSet x.ty !! go!"Format" = none ∧
+    methodSet x.ty !! go!"Error" = some (go.signature.Signature [] false [go.string])
+
+theorem errOk_ne_nil (err : GoInterface) : errOk (GF := GF) err ⊢ ⌜err ≠ interface.nil⌝ := by
+  unfold errOk
+  iintro ⟨%x, %h, -⟩
+  ipureintro
+  subst h
+  simp
+
 /-- (stage 3) **The snapshot store contract** of `x` (`examples/snapstore`, upstream
 `FileSnapshotStore`'s semantics with one retained snapshot), whose abstract state (the latest closed
 snapshot, `SnapLatest`) the client owns through `own` (TaDa: the client keeps its own invariant
-about it). Every call returns a nil error except `Open` of a snapshot that is no longer the latest.
-* `Create(version, index, term, cfg, cfgIdx, trans)`: a fresh sink `k` with its id `id`; the caller
+about it). Every call returns a nil error except `Open` of a snapshot that is no longer the latest, and `Create`.
+* `Create(version, index, term, cfg, cfgIdx, trans)`: (#68 H2 R8) either an error (any sink value, a
+  non-nil error with a callable `Error()` and no `Format` method, `errOk`/`errNoFmt`, which raft
+  formats with `%v`: a store that refuses snapshots, H2's `tracer.NoSnapshots`), the store unchanged,
+  or a fresh sink `k` with its id `id`; the caller
   then fixes, for this id, the commit (an atomic update that makes the
   latest `newerSnap old (sinkMeta … id bs) bs`) and the commit's result `R` (review T1-5: the id the
   commit uses is the sink's `ID()`; `Close` returns `R`; (SNAP-2) the commit receives the bound of the
@@ -471,7 +505,7 @@ def isSnapStore (x : GoInterfaceOk) (own : SnapLatest → IProp GF) (eof : GoInt
     (Qc : SnapshotMeta → List w8 → IProp GF) : IProp GF :=
   iprop(
     □ (∀ (ver idx term cfgIdx : w64) (cfg : Configuration) (trans : GoInterface) (Φ : val → IProp GF),
-        (∀ (k : GoInterfaceOk) (id : GoString),
+        ((∀ (k : GoInterfaceOk) (id : GoString),
           (∀ (Qx R : List w8 → IProp GF),
             (∀ (bs : List w8), ⌜bs.length < 2 ^ 63⌝ -∗ Qc (sinkMeta ver idx term cfgIdx cfg id bs) bs -∗
               Qx bs -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ old, own old ∗
@@ -479,7 +513,8 @@ def isSnapStore (x : GoInterfaceOk) (own : SnapLatest → IProp GF) (eof : GoInt
             |==> ∃ own' : Option (List w8) → IProp GF,
               isSink k id own' (fun bs => iprop(Qc (sinkMeta ver idx term cfgIdx cfg id bs) bs ∗ Qx bs)) R ∗
               own' (some [])) -∗
-          Φ (PairV #(GoInterface.ok k) #interface.nil)) -∗
+          Φ (PairV #(GoInterface.ok k) #interface.nil)) ∧
+        (∀ (sk err : GoInterface), errOk err -∗ ⌜errNoFmt (GF := GF) err⌝ -∗ Φ (PairV #sk #err))) -∗
         WP (App (App (App (App (App (App (Val #(methods x.ty go!"Create" x.v)) (Val #ver))
           (Val #idx)) (Val #term)) (Val #cfg)) (Val #cfgIdx)) (Val #trans)) {{ Φ }}) ∗
     □ (∀ (tid : Nat) (Φ : val → IProp GF),

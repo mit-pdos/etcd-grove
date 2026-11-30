@@ -79,13 +79,13 @@ theorem auth.authStore.AuthDisable.wp_tieB
     isplitl [HA]
 
     · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
-    isplitl [Hcs]
-    · iapply csContract_noWrite $$ Hcs
     isplitl [Hbe HT Hen HenQ Hca]
     · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev Hca Hcsn; iframe Hbe Hbeok
     iexists false
     isplitr
     · ipureintro; rfl
+    isplitl [Hcs]
+    · iapply csContract_noWriteF P f Pre Q Post (show false = false from rfl) $$ Hcs
     iframe Hev
     iunfold adminOutP
     iright
@@ -174,13 +174,13 @@ theorem auth.authStore.AuthDisable.wp_tieB
   isplitl [HA]
 
   · iunfold tpAdmin; iexists (GoInterface.ok tpi), Atp; iframe HA; iframe #
-  isplitl [HPost]
-  · ileft; iexact HPost
   isplitl [Hbe HT Hen HenQ Hca]
   · iunfold authWRxB; iunfold flagAt; iframe HT Hen HenQ Hev2 Hca Hcsn; iframe Hbe Hbeok
   iexists true
   isplitr
   · ipureintro; rfl
+  isplitl [HPost]
+  · ileft; iexact HPost
   iframe Hev
   iunfold adminOutP
   iright

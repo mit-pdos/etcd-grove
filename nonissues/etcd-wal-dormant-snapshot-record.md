@@ -25,6 +25,16 @@ at its index is the committed one, so either read is a compaction of the same du
 `TestCW2Harness`) and robustness tester (W1.5, chain 3002; W3's targeted runs, 150 chains per crash model at the fixed fork: the strict reader is false at 30, 22 and
 24 restarts in 27, 20 and 23 chains under kill, posix and ordered; the relaxed reader, 0 violations).
 
+**Correction (2026-11-29):** "raft-safe … either read is a compaction of the same durable log" holds
+upstream but is false under **this project's etcd fork**. The fork's `ReadAll` clears the entries at
+a start snapshot record above the commit saved before it (`6293455e0`/`ce3dbc097`, the fix of
+`etcd-wal-stale-entries-above-snapshot`). Once a later commit revives a dormant record, the restart
+reads base 10, commit 13 and no entries, and raft's restart panics ("state.commit 13 is out of range
+[10, 10]"). The scenario is reachable: raft installs a received snapshot that matches its durable log
+but not its unstable log. Reproduced in `examples/axiomcx/readallclearpanic`; analysis and fix
+options in [`notes/fork-readall-clearing-panic.md`](../notes/fork-readall-clearing-panic.md). It is a
+bug in the fork, not upstream, so this file stays a nonissue. The text above is unchanged.
+
 ## Proof
 
 no: the WAL crash spec (W4) states the reader over the whole history, and allows a missing prefix

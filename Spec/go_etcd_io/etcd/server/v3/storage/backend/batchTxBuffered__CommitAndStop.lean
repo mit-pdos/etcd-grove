@@ -36,7 +36,7 @@ abbrev backend.batchTxBuffered.CommitAndStop.spec : Prop :=
   -- shares there and its client resources `W ∗ Pk` (part 2), for `Close`
   -- (2026-11-06, `notes/begin-tok-plan.md`) and the last rollback goroutine's fork token (no new
   -- read transaction takes it)
-  {{ RET #(); bStopped γ ∗ bDBOut γ P W Pk ∗ Y ∗ threadTok }}
+  {{ RET #(); bStopped γ ∗ (∃ tg, bModeTag γ tg ∗ bDBOutM γ P W Pk tg) ∗ Y ∗ threadTok }}
 
 end spec
 

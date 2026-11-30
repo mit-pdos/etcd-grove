@@ -1,6 +1,6 @@
 /- Lean-first (no Rocq counterpart).
 
-`readEnt(b, ents, e)` (`examples/etcd/wal/ref.go`): `ReadAll`'s step on the entry `e` above the
+`readEnt(b, ents, d, e)` (`examples/etcd/wal/ref.go`): `ReadAll`'s step on the entry `e`, with the flag `d`, above the
 base `b` (`tReadEnt`), for an entry whose index is below `2^63` (the tester's: so the slice it
 makes has a valid capacity).
 -/
@@ -29,12 +29,12 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumpt
 
 /-- See the file header. -/
 abbrev readEnt.spec : Prop :=
-  ∀ (b : w64) (s : GoSlice) (es : List TEnt) (e : TEnt),
+  ∀ (b : w64) (s : GoSlice) (es : List TEnt) (d : Bool) (e : TEnt),
   uint.nat e.index' < 2 ^ 63 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.wal ∗ s ↦*□ es }}
-    (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.wal.readEnt)) (Val #b)) (Val #s))
-      (Val #e))
-  {{ (r : GoSlice) (ok : Bool), RET (PairV #r #ok); entsRes (tReadEnt b es e) r ok }}
+    (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.wal.readEnt)) (Val #b))
+      (Val #s)) (Val #d)) (Val #e))
+  {{ (r : GoSlice) (d' ok : Bool), RET (PairV (PairV #r #d') #ok); entsRes (tReadEnt b (es, d) e) r d' ok }}
 
 end spec
 

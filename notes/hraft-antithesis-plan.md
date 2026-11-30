@@ -145,3 +145,51 @@ The Go checker is proved against a Lean transcription of M + B, as etcd's (`note
 - **Targeted streams** for H0's 7 snapshot-install survivors: 4 new streams kill 4 (45 of 58 mutants
   killed); the other 3 argued equivalent (`check/testdata/README.md`). The binding's repeated-take finding
   is `nonissues/hraft-antithesis-binding-repeat-take-eval-error.md`.
+
+## H2 (2026-11-30, in progress)
+
+The no-crash, no-snapshot theorem `hraft_antithesis_robust_nocrash` (statement: `Dsverify/Spec/.../
+examples/antithesis/TopLevelRobustness.lean`, its header the packet; sent for the lead's approval
+2026-11-30, pending).
+
+- **Typed events (decided for H2):** the tracer builds `check.Event`s (`tracer/events.go`, one builder per
+  report kind, W's fields) and sends them in the report (`tracer.Report{Node, Gen, Seq, Ev}`, over the
+  net/rpc model with the codec generated from `examples/antithesis/rpc.toml`); the collector
+  (`collector/collector.go`) runs `Checker.Next` on each report it takes and panics on a verdict. The text
+  form is the runner's only (`collector/dump.go`, `!goose`: W's ndjson line, commands' values in hex, and
+  the driver's Steps verifier). `tracer/events_test.go`: `ndjson.Parse(Marshal(ev))` is `ev` for every
+  builder, so the live check and TLC on the dump read the same reports.
+- **The checker's bounds are the program's:** the collector refuses (and stops the stream at) a report
+  past `Stream.Bounded` (a number of magnitude `2^61`, the weight reaching `2^61`), so `Run.spec`'s
+  premise needs no step-bound argument.
+- **Scope, as constants the program enforces** (etcd's B1 pattern): `tracer.ScopeSnapshots = false` (the
+  snapshot store `NoSnapshots` makes none; the transport neither sends nor accepts a snapshot request;
+  threshold `2^62`; no `Snapshot` admin) and `tracer.ScopePipeline = false` (no pipeline: raft's fallback
+  to one call per AppendEntries; our choice, flagged to the lead, to be restored by H4). Every server
+  bootstrapped (no n0 handshake), `MinServers = 3` (M's scope), in-memory stores, timers 300/50 ms.
+- **The Go:** `server.go` (`Server`, in-memory), `orch.go` (`Orch`/`OrchRun`, `Client`), `collect.go`
+  (`Collector`/`Collect`), `deployment.go` (`WellFormed`); H0's disk server is `serverr.go`'s `ServerR`
+  (`!goose`, the runner's crash runs, H3's starting point; no snapshots now either). The kit's helpers
+  the program reuses are exported in `hraftnet/share.go` (named to sort last: the kit's import order,
+  and so its package tables and proofs, are unchanged). Translated into `Dsverify/` (`antithesis`,
+  `antithesis/tracer`, `antithesis/collector`); package facts `True` (no package variables: errors are
+  made by functions).
+- **Runs** (`examples/dsverify/hraftantithesis`, `ANT_VERIFIED=1`: the verified `Server`, no kills;
+  network faults on): 40 runs (3/5 servers, pre-vote on/off, 400 operations per client), 861k events,
+  the live Go checker accepted every report, porcupine passed, and **TLC accepted all 40 streams**.
+  After the role races' fix (C1/C2, `notes/hraft-antithesis-h2-refinement.md` §0; the program as it now
+  stands): 60 runs, 1,222,076 events, every run passed (live checker and porcupine), **TLC accepted all
+  60** (streams on the VM, `/opt/i68h2-streams`).
+- **The refinement** (`notes/hraft-antithesis-h2-refinement.md`, `Sim/Defs.lean`): stability holds;
+  the missing facts are raft-side, hooks R1-R6 (approved by the coordinator as proof-internal, on the
+  condition that no theorem's statement text changes), a separate helper round.
+- **Proved (2026-11-30, linked: `antithesis/Link.lean`, `etc/gen-link.py --hraft-ant`; collection
+  `etc/tcb-collections/hraft-antithesis.txt`, 0 axioms, 0 sorries):** the tracer's event builders and
+  `NoSnapshots` (with `noSnapshots_isSnapStore`, over R8), the collector (`New`, `fits`, `Report` over the
+  abstract report protocol `collector/Proto.lean`: laws Accept/Dup/Stale, which the refinement will
+  prove), `WellFormed`/`CheckConfig`/`raftConfig`, the kit's exported wrappers, the deployment's codec
+  (generated, `hraft-codec.py`) and `Register`. Raft-side R7 (pre-vote off) and R8 (`Create` may fail).
+- **Left (the next round):** raft's hooks R1-R6 (refinement note §5), then the refinement's laws
+  (`Sim/Defs.lean`), the tracer's wrappers (stores, FSM, transport, observer, `Sink`, `RPCSender`), the
+  machine programs (`Server`, `Collector`/`Collect`, `Orch`/`OrchRun`, `admin`, `Client`) and
+  `TopLevelRobustness` (`theorem hraft_antithesis_robust_nocrash`).

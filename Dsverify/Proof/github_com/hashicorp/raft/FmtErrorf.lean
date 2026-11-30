@@ -199,6 +199,51 @@ theorem fmt.wp_Errorf_snapCfgErr : fmt.Errorf.spec_snapCfgErr (GF := GF) (hG := 
   iapply HΦ
   itrivial
 
+/-- (#68 H2 R8) `fmt.Errorf` at `takeSnapshot`'s and `installSnapshot`'s snapshot-store `Create` failure,
+`fmt.Errorf("failed to create snapshot: %v", err)`: the format literal is fixed (one `%v`), the argument
+an `error` value with `errOk` and `errNoFmt` (`isSnapStore`'s failing `Create`: `%v` calls its
+`Error()`, which `errOk` makes safe). Post: an `errors.New` leaf (a `*errorString`: no `%w`). -/
+abbrev fmt.Errorf.spec_snapCreateErr : Prop :=
+  ∀ (args_sl : GoSlice) (e : GoInterfaceOk),
+    methodSet e.ty !! go!"Format" = none →
+    methodSet e.ty !! go!"Error" = some (go.signature.Signature [] false [go.string]) →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.fmt ∗
+       args_sl ↦* [GoInterface.ok e] ∗ errOk (GoInterface.ok e) }}
+      (App (App (Val (@! fmt.Errorf)) (Val #(go!"failed to create snapshot: %v"))) (Val #args_sl))
+    {{ (x : Loc), RET #(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x); True }}
+
+/-- (#68 H2 R8) `fmt.Errorf.spec_snapCreateErr`, from Perennial's `fmt.wp_Errorf` (the error argument as in
+`fmt.wp_Errorf_tnErr`, the result as in `fmt.wp_Errorf_snapCfgErr`). Not an axiom. -/
+theorem fmt.wp_Errorf_snapCreateErr : fmt.Errorf.spec_snapCreateErr (GF := GF) (hG := hG) := by
+  intro args_sl e hF hE
+  iintro %Φ ⟨#Hpkg, Hsl, #He⟩ HΦ
+  iapply (fmt.wp_Errorf _ args_sl _ (DFrac.own 1)) $$ [Hsl]
+  · iframe
+    isplitr
+    · iexact Hpkg
+    iapply fmt.argsOk_intro (by rfl)
+    simp only [fmt.argsOkAt]
+    isplitl
+    · iapply EtcdGrove.fmt.argOkAt_of_error
+      isplitr
+      · ipureintro; exact ⟨by decide, rfl⟩
+      isplitl
+      · iapply errOk_stringMethodSpec; iexact He
+      · ipureintro; exact ⟨hF, hE⟩
+    · itrivial
+  inext
+  iintro %err ⟨-, %s, -, Herr⟩
+  iunfold fmt.errorfErr at Herr
+  icases Herr with ⟨-, #HE, Hm⟩
+  obtain ⟨ds, hds, hw⟩ : ∃ ds, fmt.fmtDirectives go!"failed to create snapshot: %v" = some ds ∧
+      fmt.wrapArgs ds 1 = [] :=
+    ⟨_, rfl, rfl⟩
+  simp only [hds, List.length_cons, List.length_nil, Nat.reduceAdd, hw]
+  icases Hm with ⟨%l, %hl, -⟩
+  subst hl
+  iapply HΦ
+  itrivial
+
 end spec
 
 end Perennial

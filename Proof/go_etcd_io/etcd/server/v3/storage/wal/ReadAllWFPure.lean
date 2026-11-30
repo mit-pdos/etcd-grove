@@ -38,7 +38,7 @@ theorem walReadAllOk_hs {I : WalHist} {cut : Nat} {s : w64 × w64} {σ : StorCon
     (h : walReadAllOk I cut s σ) : σ.hs = walLastHS I := by
   obtain ⟨k, -, -, -, hat⟩ := h
   unfold walReadAt at hat
-  rw [walFoldChkFrom_hs hat, walHsStep_filter]
+  rw [walFoldChkFrom_hs hat, walHsStep_filter, walHsStep_walLive]
   simp only
   rw [walLastHS_eq, walLastHS_eq, ← List.foldl_append, List.take_append_drop]
 
@@ -48,46 +48,9 @@ theorem walReadAllOk_hs {I : WalHist} {cut : Nat} {s : w64 × w64} {σ : StorCon
 theorem raStep_mdSome {U : WalUnmarshal} {s : w64 × w64} {st st' : RAState} {td : w64 × List w8}
     (h : raStep U s st td = .ok st') :
     (st.md.isSome = true → st'.md.isSome = true) ∧ (td.1 = metadataType → st'.md.isSome = true) := by
-  unfold raStep at h
-  by_cases h1 : td.1 = entryType
-  · rw [if_pos h1] at h
-    refine ⟨fun hs => ?_, fun hm => by rw [hm] at h1; simp [metadataType, entryType] at h1⟩
-    split at h
-    · cases h
-    · split at h
-      · cases h
-      · cases h; exact hs
-  rw [if_neg h1] at h
-  by_cases h2 : td.1 = stateType
-  · rw [if_pos h2] at h
-    refine ⟨fun hs => ?_, fun hm => by rw [hm] at h2; simp [metadataType, stateType] at h2⟩
-    split at h
-    · cases h
-    · cases h; exact hs
-  rw [if_neg h2] at h
   by_cases h3 : td.1 = metadataType
-  · rw [if_pos h3] at h
-    split at h
-    · next d hd =>
-      split at h
-      · cases h; exact ⟨fun hs => hs, fun _ => by rw [hd]; rfl⟩
-      · cases h
-    · cases h; exact ⟨fun _ => rfl, fun _ => rfl⟩
-  rw [if_neg h3] at h
-  refine ⟨fun hs => ?_, fun hm => absurd hm h3⟩
-  by_cases h4 : td.1 = crcType
-  · rw [if_pos h4] at h; cases h; exact hs
-  rw [if_neg h4] at h
-  by_cases h5 : td.1 = snapshotType
-  · rw [if_pos h5] at h
-    split at h
-    · cases h
-    · split at h
-      · split at h
-        · cases h; exact hs
-        · cases h
-      · cases h; exact hs
-  · rw [if_neg h5] at h; cases h
+  · exact ⟨fun _ => raStep_md_meta h h3, fun _ => raStep_md_meta h h3⟩
+  · rw [raStep_md_keep h h3]; exact ⟨id, fun hm => absurd hm h3⟩
 
 /-- **The fold over records with a metadata record sets the metadata.** -/
 theorem foldlM_raStep_mdSome {U : WalUnmarshal} {s : w64 × w64} :
@@ -133,7 +96,9 @@ theorem readFiles_hasMd {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
       td.1 = metadataType := by
   refine ⟨(metadataType, d.metadata), ?_, rfl⟩
   obtain ⟨-, -, hfl⟩ := hab.cuts
-  rw [walReadFiles_running hC hab hex hwr kk hkk]
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr kk hkk
+  rw [hrun, List.map_append]
+  apply List.mem_append_left
   generalize hSs : segsOf (histM d) lay.cuts = Ss
   have hSl : Ss.length = lay.cuts.length + 1 := by rw [← hSs]; simp [segsOf]
   generalize hp : lay.first + kk = p
@@ -165,11 +130,22 @@ theorem readFiles_hasMd {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
 theorem readAll_md_some {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmarshal}
     {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
     (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
-    (hkk : kk < lay.segs.length) {s : w64 × w64} {st : RAState} {acc : List WalRec}
-    (hacc : (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs = acc)
+    (hkk : kk < lay.segs.length) {s : w64 × w64} {st : RAState} {acc accP : List WalRec}
+    (hacc : (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs = acc ++ accP)
+    (hP : ∀ r ∈ accP, r.typ = entryType)
     (hf : (acc.map (fun r => (r.typ, r.data))).foldlM (raStep U s) raInit = .ok st) :
     ∃ md, st.md = some md := by
-  have := foldlM_raStep_mdSome _ _ _ hf (.inr (hacc ▸ readFiles_hasMd hC hab hex hwr kk hkk))
+  obtain ⟨td, htd, hmt⟩ := readFiles_hasMd hC hab hex hwr kk hkk
+  rw [hacc, List.map_append, List.mem_append] at htd
+  have hin : ∃ td ∈ acc.map (fun r => (r.typ, r.data)), td.1 = metadataType := by
+    rcases htd with h | h
+    · exact ⟨td, h, hmt⟩
+    · obtain ⟨r, hr, rfl⟩ := List.mem_map.1 h
+      have := hP r hr
+      simp only at hmt
+      rw [this] at hmt
+      exact absurd hmt (by decide)
+  have := foldlM_raStep_mdSome _ _ _ hf (.inr hin)
   exact Option.isSome_iff_exists.1 this
 
 /-! ## (e) The encoder at the tail's end -/
@@ -184,7 +160,7 @@ theorem walHS_split_read (Mr : WalMarshal) (h : WalHS) (hr : h.rest = 0) (ho : h
 /-- **The encoder's CRC of a quiescent handle is the chain's after every record.** -/
 theorem walHS_crc_read (Mr : WalMarshal) (h : WalHS) (hr : h.rest = 0) :
     WalHS.crc Mr h = chainEnd walCodec 0#32
-      (recsOfSegs walCodec Mr h.md (segsOf (h.H.map WalOpG.toM) h.cuts)) := by
+      (recsOfSegs walCodec Mr h.md (segsOf (histN h.H) h.cuts)) := by
   unfold WalHS.crc allRecs
   rw [hr, Nat.sub_zero, List.take_length]
 

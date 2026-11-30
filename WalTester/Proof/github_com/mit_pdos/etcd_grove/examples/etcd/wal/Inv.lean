@@ -149,20 +149,20 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : G
   [W : WalGS GF]
 
 instance walPast_timeless' (s : AbsDiskState) : Timeless (WalFs.walPast (W := W) s) := by
-  unfold WalFs.walPast absPastAt; infer_instance
+  unfold WalFs.walPast WalFs.walPastI; letI := WalFs.walAllG (W := W); infer_instance
 
-instance walSyncedLb_timeless' (dir : GoString) (n : Nat) : Timeless (WalFs.walSyncedLb (W := W) dir n) := by
+instance walSyncedLb_timeless' (dir : GoString) (i n : Nat) : Timeless (WalFs.walSyncedLb (W := W) dir i n) := by
   unfold WalFs.walSyncedLb; infer_instance
 
-instance walNamed_timeless' (dir : GoString) : Timeless (WalFs.walNamed (W := W) dir) := by
+instance walNamed_timeless' (dir : GoString) (i : Nat) : Timeless (WalFs.walNamed (W := W) dir i) := by
   unfold WalFs.walNamed; infer_instance
 
 instance walOwn_timeless' (M : GMap GoString WalDur) : Timeless (WalFs.walOwn (W := W) M) := by
   unfold WalFs.walOwn walOwnAt; infer_instance
 
-instance walDirIs_timeless' (dir : GoString) (o : Option WalDur) :
-    Timeless (WalFs.walDirIs (W := W) dir o) := by
-  unfold WalFs.walDirIs; infer_instance
+instance walDirIs_timeless' (dir : GoString) (i : Nat) (o : Option WalDur) :
+    Timeless (WalFs.walDirIsI (W := W) dir i o) := by
+  unfold WalFs.walDirIsI; infer_instance
 
 /-- **What the WAL side knows of the oracle `o`**, by its phase: after `Create` returned, some
 candidate accounts for the WAL (`tCandOk`), whose mark is synced and whose entry is durable, and the
@@ -171,7 +171,7 @@ oracle is well formed for `checkRestart` (`tCheckWf`: every stored oracle is a r
 def tRelI (area : GoString) (o : TOracle) (od : Option WalDur) : IProp GF :=
   if o.created then
     iprop(∃ (d : WalDur) (c : TCand), ⌜od = some d ∧ c ∈ o.cands ∧ tCandOk o c d ∧ tCheckWf o⌝ ∗
-      WalFs.walSyncedLb (W := W) (tWalDir area) (tCandMark o c) ∗ WalFs.walNamed (W := W) (tWalDir area))
+      WalFs.walSyncedLb (W := W) (tWalDir area) 0 (tCandMark o c) ∗ WalFs.walNamed (W := W) (tWalDir area) 0)
   else iprop(⌜tPreOk o od⌝)
 
 instance tRelI_persistent (area : GoString) (o : TOracle) (od : Option WalDur) :
@@ -191,14 +191,41 @@ theorem tRelI_checkWf (area : GoString) (o : TOracle) (od : Option WalDur) (hcr 
   iintro ⟨%d, %c, %h, -, -⟩
   ipureintro; exact h.2.2.2
 
+/-- (R3-38) A well-formed oracle with a candidate has the encoding's shape. -/
+theorem tOrShape_of_checkWf {o : TOracle} (hw : tCheckWf o) {c : TCand} (hc : c ∈ o.cands) :
+    tOrShape o := by
+  refine ⟨fun cd hcd op hop => ?_, fun op hop => ?_⟩
+  · exact fun hd => (((hw.2 cd hcd).1 op (List.mem_append_left _ hop)).1 hd).1
+  · exact fun hd => (((hw.2 c hc).1 op (List.mem_append_right _ hop)).1 hd).1
+
+/-- (R3-38) The fresh oracle up to its opens has the encoding's shape. -/
+theorem tOrShape_of_pre {o : TOracle} (hp : tPre o) : tOrShape o := by
+  have hs : o.since = [] := by have := congrArg TOracle.since hp; simpa [tFreshOracle] using this
+  refine ⟨fun cd hcd op hop => ?_, fun op hop => ?_⟩
+  · rw [tPre_cands hp] at hcd
+    simp only [List.mem_singleton] at hcd
+    subst hcd; simp [tCand0] at hop
+  · rw [hs] at hop; simp at hop
+
+open Iris.ProofMode in
+/-- (R3-38) **An oracle the invariant relates has the encoding's shape** (`decodeOracle`'s premise). -/
+theorem tRelI_shape (area : GoString) (o : TOracle) (od : Option WalDur) :
+    tRelI (W := W) (GF := GF) area o od ⊢ ⌜tOrShape o⌝ := by
+  unfold tRelI
+  split
+  · iintro ⟨%d, %c, %h, -, -⟩
+    ipureintro; exact tOrShape_of_checkWf h.2.2.2 h.2.1
+  · iintro %h
+    ipureintro; exact tOrShape_of_pre h.1
+
 /-- **What the restart takes of the WAL side, for the member's candidate `cd`** (`restartRead`'s and
 `restart`'s premise, B1 of the tenth session): after `Create` returned, `cd`'s mark synced and the WAL
 named (`tRelI`'s facts); before, the oracle fresh up to its opens (`Boot`'s restart from an oracle stored
 before `created`). With `cd ∈ o.cands` and `tCandOk o cd d` it gives `tRelI` (`tRelI_of_relW`). -/
 def tRelW (area : GoString) (o : TOracle) (cd : TCand) : IProp GF :=
   if o.created then
-    iprop(⌜tCheckWf o⌝ ∗ WalFs.walSyncedLb (W := W) (tWalDir area) (tCandMark o cd) ∗
-      WalFs.walNamed (W := W) (tWalDir area))
+    iprop(⌜tCheckWf o⌝ ∗ WalFs.walSyncedLb (W := W) (tWalDir area) 0 (tCandMark o cd) ∗
+      WalFs.walNamed (W := W) (tWalDir area) 0)
   else iprop(⌜tPre o⌝)
 
 instance tRelW_persistent (area : GoString) (o : TOracle) (cd : TCand) :
@@ -261,7 +288,7 @@ both oracles to the WAL. -/
 def TInvBody (e : TEnv) (γ : TGS) : IProp GF :=
   iprop(∃ (s : DurFs.DurSt) (o : TOracle) (oa : Option TOracle) (od : Option WalDur),
     DurFs.durSt γ.γd s ∗ ⌜tOracleFile s o oa⌝ ∗ ghostVar γ.γo (1 : Qp).half (o, oa) ∗
-    WalFs.walDirIs (W := W) (tWalDir e.area) od ∗ ghostVar γ.γw (1 : Qp).half od ∗
+    WalFs.walDirIsI (W := W) (tWalDir e.area) 0 od ∗ ghostVar γ.γw (1 : Qp).half od ∗
     tRelI (W := W) e.area o od ∗ tRelA (W := W) e.area oa od)
 
 instance TInvBody_timeless (e : TEnv) (γ : TGS) : Timeless (TInvBody (W := W) (GF := GF) e γ) := by

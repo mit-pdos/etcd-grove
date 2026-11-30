@@ -188,6 +188,10 @@ func restartRead(lg *zap.Logger, walDir string, m *member) (uint64, contents, *e
 		}
 		_, st, ents, err3 := w.ReadAll()
 		if err3 == nil {
+			if w.RecordSnapshotDrop() != nil {
+				// as after a failed Save (member.save): the handle is unusable, and Close would sync again
+				return readFail, c, nil
+			}
 			c.hs = hardState{term: st.GetTerm(), vote: st.GetVote(), commit: st.GetCommit()}
 			c.baseIdx = idx
 			c.baseTerm = term
@@ -256,7 +260,11 @@ func checkRestart(o oracle, c contents) oracle {
 			for kk := uint64(0); kk <= kmax; kk++ {
 				rc, ok := walReadCut(imgs[k], kk)
 				if ok && contentsEq(rc, c) {
-					next = addCand(next, imgs[k], unl, cd.pur)
+					im := imgs[k]
+					if needsDrop(im) {
+						im = append(copyOps(im), walOp{drop: true, hs: walLastHS(im)})
+					}
+					next = addCand(next, im, unl, cd.pur)
 					break
 				}
 			}

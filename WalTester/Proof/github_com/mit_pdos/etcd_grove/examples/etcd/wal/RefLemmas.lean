@@ -53,16 +53,16 @@ theorem absHs_zero : absHs tHs0 = hsZero := rfl
 
 /-- The abstraction's hard-state step. -/
 theorem walLastHS_abs_step (p : THs) (o : TOp) :
-    absHs (if o.snap then p else tPhsNext p o.hs) =
-      (match absOp o with | .save h _ => phsNext (absHs p) h | .snap _ _ => absHs p) := by
+    absHs (if o.snap || o.drop then p else tPhsNext p o.hs) = walHsStep (absHs p) (absOp o) := by
   unfold absOp
-  cases o.snap <;> simp [absHs_phsNext]
+  cases o.drop <;> cases o.snap <;> simp [absHs_phsNext, walHsStep]
 
 theorem tLastHS_abs (h : List TOp) : absHs (tLastHS h) = walLastHS (h.map absOp) := by
-  unfold tLastHS walLastHS
-  rw [List.foldl_map]
-  suffices ∀ (l : List TOp) (p : THs), absHs (l.foldl (fun p o => if o.snap then p else tPhsNext p o.hs) p) =
-      l.foldl (fun q o => match absOp o with | .save h _ => phsNext q h | .snap _ _ => q) (absHs p) by
+  unfold tLastHS
+  rw [walLastHS_eq, List.foldl_map]
+  suffices ∀ (l : List TOp) (p : THs),
+      absHs (l.foldl (fun p (o : TOp) => if o.snap || o.drop then p else tPhsNext p o.hs) p) =
+      l.foldl (fun q o => walHsStep q (absOp o)) (absHs p) by
     exact this h tHs0
   intro l
   induction l with
@@ -92,30 +92,35 @@ theorem tAgree_ents {s : TContents} {σ : StorContents} (h : tAgree s σ) :
     s.ents.map absEnt = σ.ents := by
   have := congrArg (fun x => x.2.2.2) h; simpa [absC, projC] using this
 
-theorem tReadEnt_abs (b : w64) (ents : List TEnt) (e : TEnt) :
-    (tReadEnt b ents e).map (List.map absEnt) = readEnt (uint.nat b) (ents.map absEnt) (absEnt e) := by
+/-- A flagged state of the tester's entries as the model's. -/
+def absSt (st : List TEnt × Bool) : List EntryM × Bool := (st.1.map absEnt, st.2)
+
+theorem tReadEnt_abs (b : w64) (st : List TEnt × Bool) (e : TEnt) :
+    (tReadEnt b st e).map absSt = readEnt (uint.nat b) (absSt st) (absEnt e) := by
+  obtain ⟨l, d⟩ := st
   unfold tReadEnt readEnt
-  simp only [absEnt, List.length_map]
+  simp only [absSt, absEnt, List.length_map]
   by_cases h1 : uint.nat e.index' ≤ uint.nat b
-  · simp [h1]
+  · simp [h1, absSt]
   · have hsub : uint.nat (e.index' - b - W64 1) = uint.nat e.index' - uint.nat b - 1 := by word
     simp only [h1, ite_false, hsub]
-    by_cases h2 : ents.length < uint.nat e.index' - uint.nat b - 1
-    · simp [h2, Nat.not_le.mpr h2]
-    · simp [h2, Nat.le_of_not_lt h2, List.map_take, absEnt]
+    by_cases h2 : l.length < uint.nat e.index' - uint.nat b - 1
+    · simp only [h2, ite_true, Nat.not_le.mpr h2, ite_false]
+      cases d <;> simp [absSt]
+    · simp [h2, Nat.le_of_not_lt h2, List.map_take, absEnt, absSt]
 
-theorem tReadEnts_abs (b : w64) (es : List TEnt) : ∀ (ents : List TEnt),
-    (es.foldlM (fun ents e => tReadEnt b ents e) ents).map (List.map absEnt) =
-      (es.map absEnt).foldlM (fun ents e => readEnt (uint.nat b) ents e) (ents.map absEnt) := by
+theorem tReadEnts_abs (b : w64) (es : List TEnt) : ∀ (st : List TEnt × Bool),
+    (es.foldlM (tReadEnt b) st).map absSt =
+      (es.map absEnt).foldlM (readEnt (uint.nat b)) (absSt st) := by
   induction es with
-  | nil => intro ents; rfl
+  | nil => intro st; rfl
   | cons e es ih =>
-    intro ents
+    intro st
     simp only [List.foldlM_cons, List.map_cons]
     rw [← tReadEnt_abs]
-    cases tReadEnt b ents e with
+    cases tReadEnt b st e with
     | none => rfl
-    | some x => simp only [Option.bind_some, Option.map_some]; exact ih x
+    | some x => simp only [Option.map_some]; exact ih x
 
 theorem tSaveSnap_agree {s : TContents} {σ : StorContents} (h : tAgree s σ) (idx term : w64) :
     tAgree (tSaveSnap s idx term) (walSaveSnap σ (absSnapMd idx term)) := by
@@ -140,24 +145,47 @@ theorem tSaveSnap_agree {s : TContents} {σ : StorContents} (h : tAgree s σ) (i
       unfold tAgree absC projC
       simp only [hhs, hI, hT, List.map_nil]
 
-theorem tFoldChkFrom_abs : ∀ (h : List TOp) (s : TContents) (σ : StorContents), tAgree s σ →
-    (tFoldChkFrom s h).map absC = (walFoldChkFrom σ (h.map absOp)).map projC := by
+theorem tSnapDisc_agree {s : TContents} {σ : StorContents} (h : tAgree s σ) (d : Bool) (idx term : w64) :
+    tSnapDisc s d idx = walSnapDisc σ d (absSnapMd idx term) := by
+  have hb := tAgree_b h
+  have hc := tAgree_commit h
+  have hI : (absSnapMd idx term).Index' = idx := rfl
+  unfold tSnapDisc walSnapDisc
+  rw [hI, ← hb, ← hc]
+  have he : decide (idx = s.baseIdx) = decide (uint.nat idx = uint.nat s.baseIdx) := by
+    by_cases hx : idx = s.baseIdx
+    · simp [hx]
+    · have : uint.nat idx ≠ uint.nat s.baseIdx := fun h' => hx (by word)
+      simp [hx, this]
+  rw [he]
+
+theorem tFoldChkFrom_abs : ∀ (h : List TOp) (s : TContents) (σ : StorContents) {d : Bool}, tAgree s σ →
+    (tFoldChkFrom s h d).map absC = (walFoldChkFrom σ (h.map absOp) d).map projC := by
   intro h
   induction h with
-  | nil => intro s σ hs; exact congrArg some hs
+  | nil => intro s σ d hs; exact congrArg some hs
   | cons o h ih =>
-    intro s σ hs
+    intro s σ d hs
+    cases hdr : o.drop with
+    | true =>
+      have hop : absOp o = .drop (absHs o.hs) := by simp [absOp, hdr]
+      simp only [tFoldChkFrom, hdr, ite_true, List.map_cons, hop, walFoldChkFrom]
+      exact ih _ _ hs
+    | false =>
     cases ho : o.snap with
     | true =>
-      have hop : absOp o = .snap (absSnapMd o.idx o.term) true := by simp [absOp, ho]
-      simp only [tFoldChkFrom, ho, ite_true, List.map_cons, hop, walFoldChkFrom]
+      have hop : absOp o = .snap (absSnapMd o.idx o.term) true := by simp [absOp, ho, hdr]
+      simp only [tFoldChkFrom, hdr, Bool.false_eq_true, ite_false, ho, ite_true, List.map_cons, hop,
+        walFoldChkFrom]
+      rw [tSnapDisc_agree hs d o.idx o.term]
       exact ih _ _ (tSaveSnap_agree hs o.idx o.term)
     | false =>
-      have hop : absOp o = .save (absHs o.hs) (o.ents.map absEnt) := by simp [absOp, ho]
-      simp only [tFoldChkFrom, ho, Bool.false_eq_true, ite_false, List.map_cons, hop, walFoldChkFrom]
-      have hR := tReadEnts_abs s.baseIdx o.ents s.ents
-      rw [tAgree_b hs, tAgree_ents hs] at hR
-      cases hx : o.ents.foldlM (fun ents e => tReadEnt s.baseIdx ents e) s.ents with
+      have hop : absOp o = .save (absHs o.hs) (o.ents.map absEnt) := by simp [absOp, ho, hdr]
+      simp only [tFoldChkFrom, hdr, ho, Bool.false_eq_true, ite_false, List.map_cons, hop, walFoldChkFrom]
+      have hR := tReadEnts_abs s.baseIdx o.ents (s.ents, d)
+      have hst : absSt (s.ents, d) = (σ.ents, d) := by simp only [absSt, tAgree_ents hs]
+      rw [hst, tAgree_b hs] at hR
+      cases hx : o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d) with
       | none =>
         rw [hx] at hR
         simp only [Option.map_none] at hR
@@ -174,34 +202,163 @@ theorem tFoldChkFrom_abs : ∀ (h : List TOp) (s : TContents) (σ : StorContents
         have hbi := congrArg (fun x => x.2.1) hs
         have hbt := congrArg (fun x => x.2.2.1) hs
         simp only [absC, projC] at hbi hbt
-        simp only [absHs_phsNext, hhs, hbi, hbt]
+        simp only [absHs_phsNext, hhs, hbi, hbt, absSt]
 
 /-! ## The reads -/
 
-theorem tKeep_abs (c : w64) (o : TOp) : tKeep c o = walKeep (uint.nat c) (absOp o) := by
-  unfold tKeep walKeep absOp
-  cases o.snap <;> simp [absSnapMd, ← decide_not, Nat.not_le]
-
-theorem filter_tKeep_abs (c : w64) (h : List TOp) :
-    (h.filter (tKeep c)).map absOp = (h.map absOp).filter (walKeep (uint.nat c)) := by
-  rw [List.filter_map]
-  congr 1
-  apply List.filter_congr
-  intro o _
-  simp [tKeep_abs]
-
 theorem tC0_agree : tAgree tC0 walFresh := rfl
+
+/-! ### The kept operations (R3-38: the readers' `walLive`) -/
+
+/-- **The readers' kept operations, recursively**: drop records and the snapshot records above `c` or
+dropped by a later drop record removed (the tester's form of `(walLive H).filter (walKeep c)`). -/
+def tLiveR (c : w64) : List TOp → List TOp
+  | [] => []
+  | o :: r => if o.drop || (o.snap && (decide (uint.nat c < uint.nat o.idx) || tDropsAfter o.idx r))
+      then tLiveR c r else o :: tLiveR c r
+
+theorem tLiveR_noDrop (c : w64) : ∀ (h : List TOp), ∀ o ∈ tLiveR c h, o.drop = false
+  | [], o, ho => by simp [tLiveR] at ho
+  | p :: r, o, ho => by
+    unfold tLiveR at ho
+    split at ho
+    · exact tLiveR_noDrop c r o ho
+    · rename_i hp
+      rcases List.mem_cons.1 ho with rfl | ho
+      · simp only [Bool.or_eq_true, not_or] at hp; simpa using hp.1
+      · exact tLiveR_noDrop c r o ho
+
+theorem tDropsAfter_abs (idx term : w64) (r : List TOp) :
+    tDropsAfter idx r = walDropsAfter (absSnapMd idx term) (r.map absOp) := by
+  unfold tDropsAfter walDropsAfter
+  rw [List.any_map]
+  congr 1; funext p
+  simp only [Function.comp_apply]
+  cases hd : p.drop
+  · cases hs : p.snap <;> simp [absOp, hd, hs]
+  · simp [absOp, hd, absHs, absSnapMd] <;> rfl
+
+theorem tLiveR_abs (c : w64) : ∀ (h : List TOp),
+    (tLiveR c h).map absOp = (walLive (h.map absOp)).filter (walKeep (uint.nat c))
+  | [] => rfl
+  | o :: r => by
+    have ih := tLiveR_abs c r
+    cases hd : o.drop
+    · cases hs : o.snap
+      · have hop : absOp o = .save (absHs o.hs) (o.ents.map absEnt) := by simp [absOp, hs, hd]
+        simp only [tLiveR, hd, hs, Bool.false_or, Bool.false_and, Bool.false_eq_true, ite_false,
+          List.map_cons, hop, walLive, List.filter_cons, walKeep, ite_true, ih]
+      · have hop : absOp o = .snap (absSnapMd o.idx o.term) true := by simp [absOp, hs, hd]
+        simp only [tLiveR, hd, hs, Bool.false_or, Bool.true_and, List.map_cons, hop, walLive,
+          ← tDropsAfter_abs]
+        by_cases hda : tDropsAfter o.idx r = true
+        · simp [hda, ih]
+        · simp only [hda, Bool.or_false]
+          by_cases hc : uint.nat c < uint.nat o.idx
+          · simp [hc, ih, hop, List.filter_cons, walKeep, absSnapMd, Nat.not_le.2 hc]
+          · simp [hc, ih, hop, List.filter_cons, walKeep, absSnapMd, Nat.le_of_not_lt hc]
+    · have hop : absOp o = .drop (absHs o.hs) := by simp [absOp, hd]
+      simp only [tLiveR, hd, Bool.true_or, ite_true, List.map_cons, hop, walLive, ih]
+
+/-! ### `tFiltIdx`, the loops' form -/
+
+theorem tFiltIdx_succ (h : List TOp) (keep : Nat → TOp → Bool) (n : Nat) :
+    tFiltIdx h keep (n + 1) = tFiltIdx h keep n ++
+      (match h[n]? with | some o => if keep n o then [o] else [] | none => []) := by
+  unfold tFiltIdx
+  rw [List.range_succ, List.filterMap_append]
+  congr 1
+  cases hx : h[n]? with
+  | none => simp [hx]
+  | some o => by_cases hk : keep n o = true <;> simp [hx, hk]
+
+theorem tFiltIdx_cons (o : TOp) (r : List TOp) (keep : Nat → TOp → Bool) (n : Nat) :
+    tFiltIdx (o :: r) keep (n + 1) =
+      (if keep 0 o then [o] else []) ++ tFiltIdx r (fun i => keep (i + 1)) n := by
+  unfold tFiltIdx
+  rw [List.range_succ_eq_map, List.filterMap_cons, List.filterMap_map]
+  by_cases hk : keep 0 o = true
+  · simp [hk, Function.comp_def]
+  · simp [hk, Function.comp_def]
+
+theorem tFiltIdx_sub {h : List TOp} {keep : Nat → TOp → Bool} {n : Nat} {o : TOp}
+    (ho : o ∈ tFiltIdx h keep n) : o ∈ h := by
+  unfold tFiltIdx at ho
+  obtain ⟨i, -, hi⟩ := List.mem_filterMap.1 ho
+  cases hx : h[i]? with
+  | none => simp [hx] at hi
+  | some o' =>
+    rw [hx] at hi
+    simp only [Option.bind_some] at hi
+    split at hi
+    · cases hi; exact List.mem_of_getElem? hx
+    · cases hi
+
+theorem tFiltIdx_filter (h : List TOp) (k : Nat → TOp → Bool) (p : TOp → Bool) :
+    ∀ n, tFiltIdx h (fun i o => k i o && p o) n = (tFiltIdx h k n).filter p
+  | 0 => rfl
+  | n + 1 => by
+    rw [tFiltIdx_succ, tFiltIdx_succ, List.filter_append, tFiltIdx_filter h k p n]
+    congr 1
+    cases h[n]? with
+    | none => rfl
+    | some o => by_cases hk : k n o = true <;> by_cases hp : p o = true <;> simp [hk, hp]
+
+theorem tDropped_cons_succ (o : TOp) (r : List TOp) (i : Nat) :
+    tDropped (o :: r) (i + 1) = tDropped r i := by
+  unfold tDropped; simp
+
+theorem tDropped_cons_zero (o : TOp) (r : List TOp) : tDropped (o :: r) 0 = tDropsAfter o.idx r := by
+  unfold tDropped; simp
+
+/-- `dropped(h, k+i)` on the suffix `h[k:]`. -/
+theorem tDropped_drop (h : List TOp) (k i : Nat) : tDropped (h.drop k) i = tDropped h (k + i) := by
+  unfold tDropped
+  rw [List.getElem?_drop, List.drop_drop]
+  congr 2 <;> omega
+
+/-- **`walRead`'s loop keeps the live operations** (and the drop records, which the fold skips). -/
+theorem tFiltIdx_read (c : w64) : ∀ (h : List TOp),
+    (tFiltIdx h (fun i o => !tReadSkip h c i o) h.length).filter (fun o => !o.drop) = tLiveR c h
+  | [] => rfl
+  | o :: r => by
+    have ih := tFiltIdx_read c r
+    rw [List.length_cons, tFiltIdx_cons]
+    have hk : (fun i o' => !tReadSkip (o :: r) c (i + 1) o') = (fun i o' => !tReadSkip r c i o') := by
+      funext i o'; simp only [tReadSkip, tDropped_cons_succ]
+    rw [hk, List.filter_append, ih]
+    simp only [tReadSkip, tDropped_cons_zero, tLiveR]
+    generalize (decide (uint.nat c < uint.nat o.idx) || tDropsAfter o.idx r) = b
+    cases hd : o.drop <;> cases hs : o.snap <;> cases b <;> simp [hd]
+
+theorem tFoldChkFrom_filter_drop : ∀ (h : List TOp) (s : TContents) (d : Bool),
+    tFoldChkFrom s (h.filter (fun o => !o.drop)) d = tFoldChkFrom s h d
+  | [], _, _ => rfl
+  | o :: r, s, d => by
+    cases hd : o.drop
+    · simp only [List.filter_cons, hd, Bool.not_false, ite_true, tFoldChkFrom, Bool.false_eq_true,
+        ite_false]
+      split
+      · exact tFoldChkFrom_filter_drop r _ _
+      · simp only [tFoldChkFrom_filter_drop r]
+    · simp only [List.filter_cons, hd, Bool.not_true, Bool.false_eq_true, ite_false, tFoldChkFrom,
+        ite_true]
+      exact tFoldChkFrom_filter_drop r s d
 
 theorem tRead_abs (h : List TOp) : (tRead h).map absC = (walRead (h.map absOp)).map projC := by
   unfold tRead walRead tFoldChk
-  rw [tLastHS_commit, ← filter_tKeep_abs]
-  have hc : (walLastHS (h.map absOp)).Commit' = (tLastHS h).commit' := (tLastHS_commit h).symm
-  rw [hc]
+  rw [← tFoldChkFrom_filter_drop, tFiltIdx_read, ← tLastHS_commit, ← tLiveR_abs]
   exact tFoldChkFrom_abs _ _ _ tC0_agree
+
+/-- **`walReadFrom`'s loop keeps the live operations** (without the drop records). -/
+theorem tFiltIdx_from (c : w64) (s : List TOp) :
+    tFiltIdx s (tFromKeep s c) s.length = tLiveR c s := by
+  unfold tFromKeep
+  rw [tFiltIdx_filter s (fun i o => !tReadSkip s c i o) (fun o => !o.drop), tFiltIdx_read]
 
 /-- The newest pair, step by step. -/
 theorem tNewest_abs_gen : ∀ (f : List TOp) (acc : Option (w64 × w64)) (accm : Option SnapshotMetadataM),
-    acc = accm.map (fun m => (m.Index', m.Term')) →
+    (∀ o ∈ f, o.drop = false) → acc = accm.map (fun m => (m.Index', m.Term')) →
     f.foldl (fun acc o => if o.snap then
         (match acc with
           | none => some (o.idx, o.term)
@@ -211,17 +368,19 @@ theorem tNewest_abs_gen : ∀ (f : List TOp) (acc : Option (w64 × w64)) (accm :
       | .snap m _ => match best with
         | none => some m
         | some b => if uint.nat b.Index' ≤ uint.nat m.Index' then some m else best
-      | .save _ _ => best) accm).map (fun m => (m.Index', m.Term')) := by
+      | .save _ _ => best
+      | .drop _ => best) accm).map (fun m => (m.Index', m.Term')) := by
   intro f
   induction f with
-  | nil => intro acc accm h; exact h
+  | nil => intro acc accm _ h; exact h
   | cons o f ih =>
-    intro acc accm h
+    intro acc accm hnd h
+    have hd : o.drop = false := hnd o (List.mem_cons_self ..)
     simp only [List.foldl_cons, List.map_cons]
-    apply ih
+    apply ih _ _ (fun o' ho' => hnd o' (List.mem_cons_of_mem _ ho'))
     cases ho : o.snap with
     | true =>
-      simp only [absOp, ho, ite_true]
+      simp only [absOp, ho, hd, Bool.false_eq_true, ite_false, ite_true]
       cases accm with
       | none => subst h; simp [absSnapMd]
       | some b =>
@@ -230,20 +389,20 @@ theorem tNewest_abs_gen : ∀ (f : List TOp) (acc : Option (w64 × w64)) (accm :
         by_cases hb : uint.nat b.Index' ≤ uint.nat o.idx
         · simp [hb, absSnapMd]
         · simp [hb, absSnapMd]
-    | false => simp [absOp, ho, h]
+    | false => simp [absOp, ho, hd, h]
 
-theorem tNewest_abs (f : List TOp) :
+theorem tNewest_abs (f : List TOp) (hnd : ∀ o ∈ f, o.drop = false) :
     tNewest f = (walNewest (f.map absOp)).map (fun m => (m.Index', m.Term')) :=
-  tNewest_abs_gen f none none rfl
+  tNewest_abs_gen f none none hnd rfl
 
 theorem tReadFrom_abs (h : List TOp) (k : Nat) :
     (tReadFrom h k).map absC = (walReadFrom (h.map absOp) k).map projC := by
   unfold tReadFrom walReadFrom
   simp only
-  rw [tLastHS_commit, ← List.map_drop]
+  rw [tFiltIdx_from, tLastHS_commit, ← List.map_drop]
   have hc : (walLastHS (h.map absOp)).Commit' = (tLastHS h).commit' := (tLastHS_commit h).symm
-  rw [hc, ← filter_tKeep_abs, tNewest_abs]
-  cases hn : walNewest (((h.drop k).filter (tKeep (tLastHS h).commit')).map absOp) with
+  rw [hc, ← tLiveR_abs, tNewest_abs _ (tLiveR_noDrop _ _)]
+  cases hn : walNewest ((tLiveR (tLastHS h).commit' (h.drop k)).map absOp) with
   | none => rfl
   | some m =>
     simp only [Option.map_some]
@@ -271,12 +430,15 @@ theorem mem_tImgs {h : List TOp} {n j : Nat} {img : List TOp} (hn : n ≤ j) (hj
   exact ⟨j, by rw [List.mem_range'_1]; omega, himg⟩
 
 theorem absOp_save {o : TOp} {hs : HardStateM} {es : List EntryM}
-    (h : absOp o = .save hs es) : o.snap = false ∧ hs = absHs o.hs ∧ es = o.ents.map absEnt := by
+    (h : absOp o = .save hs es) :
+    o.snap = false ∧ o.drop = false ∧ hs = absHs o.hs ∧ es = o.ents.map absEnt := by
   unfold absOp at h
-  cases ho : o.snap
-  · simp only [ho, Bool.false_eq_true, ite_false, WalOpG.save.injEq] at h
-    exact ⟨rfl, h.1.symm, h.2.symm⟩
-  · simp only [ho, ite_true] at h; cases h
+  cases hd : o.drop
+  · cases ho : o.snap
+    · simp only [hd, ho, Bool.false_eq_true, ite_false, WalOpG.save.injEq] at h
+      exact ⟨rfl, rfl, h.1.symm, h.2.symm⟩
+    · simp only [hd, ho, Bool.false_eq_true, ite_false, ite_true] at h; cases h
+  · simp only [hd, ite_true] at h; cases h
 
 theorem absHs_empty {h : THs} (he : tHsEmpty h = true) : absHs h = ⟨0, 0, 0⟩ := by
   have := (tHsEmpty_iff h).1 he
@@ -297,7 +459,7 @@ theorem tImgs_complete {h : List TOp} {n : Nat} {I : WalHist} (hI : walImg (h.ma
     | some o =>
       rw [hoj] at hj
       simp only [Option.map_some, Option.some.injEq] at hj
-      obtain ⟨hsn, hhs, hes⟩ := absOp_save hj
+      obtain ⟨hsn, hdr, hhs, hes⟩ := absOp_save hj
       have hjl : j < h.length := getElem?_some_lt hoj
       subst hes hhs
       simp only [List.length_map] at hk h2
@@ -311,7 +473,7 @@ theorem tImgs_complete {h : List TOp} {n : Nat} {I : WalHist} (hI : walImg (h.ma
       · refine ⟨h.take j ++ [tTornOp (o.ents.take k)], mem_tImgs h1 h2 (List.mem_cons_of_mem _ ?_), ?_⟩
         · unfold tTornImgs
           rw [hoj]
-          simp only [hsn, Bool.false_eq_true, ite_false, List.mem_map, List.mem_range]
+          simp only [hsn, hdr, Bool.or_self, Bool.false_eq_true, ite_false, List.mem_map, List.mem_range]
           refine ⟨k, ?_, rfl⟩
           split
           · rename_i he
@@ -355,45 +517,57 @@ theorem tNameBound_le_openBound {imgs : List (List TOp)} {img : List TOp} (a : w
 
 /-! ## The last index, cut positions and the name bound -/
 
-theorem tLastEnt_abs : ∀ (l : List TOp) (x : w64),
+theorem tLastEnt_abs : ∀ (l : List TOp) (x : w64), (∀ o ∈ l, o.drop = true → o.snap = false ∧ o.ents = []) →
     uint.nat (l.foldl (fun x o => if o.snap then x else (o.ents.getLast?.map (·.index')).getD x) x) =
       (l.map absOp).foldl walLastEntF (uint.nat x) := by
   intro l
   induction l with
-  | nil => intro x; rfl
+  | nil => intro x _; rfl
   | cons o l ih =>
-    intro x
+    intro x hw
     simp only [List.foldl_cons, List.map_cons]
-    rw [ih]
+    rw [ih _ (fun o' ho' => hw o' (List.mem_cons_of_mem _ ho'))]
     congr 1
-    cases ho : o.snap
-    · simp only [absOp, ho, Bool.false_eq_true, ite_false, walLastEntF, List.getLast?_map]
-      cases o.ents.getLast? <;> rfl
-    · simp [absOp, ho, walLastEntF]
+    have hsd := hw o (List.mem_cons_self ..)
+    cases hd : o.drop
+    · cases ho : o.snap
+      · simp only [absOp, hd, ho, Bool.false_eq_true, ite_false, walLastEntF, List.getLast?_map]
+        cases o.ents.getLast? <;> rfl
+      · simp [absOp, hd, ho, walLastEntF]
+    · cases ho : o.snap
+      · simp only [absOp, hd, ho, Bool.false_eq_true, ite_false, ite_true, walLastEntF, (hsd hd).2,
+          List.getLast?_nil, Option.map_none, Option.getD_none]
+      · exact absurd ho (by rw [(hsd hd).1]; decide)
 
-theorem tMaxSnap_abs : ∀ (l : List TOp) (x : w64),
+theorem tMaxSnap_abs : ∀ (l : List TOp) (x : w64), (∀ o ∈ l, o.drop = true → o.snap = false ∧ o.ents = []) →
     uint.nat (l.foldl (fun x o => if o.snap ∧ uint.nat x < uint.nat o.idx then o.idx else x) x) =
       (l.map absOp).foldl walMaxSnapF (uint.nat x) := by
   intro l
   induction l with
-  | nil => intro x; rfl
+  | nil => intro x _; rfl
   | cons o l ih =>
-    intro x
+    intro x hw
     simp only [List.foldl_cons, List.map_cons]
-    rw [ih]
+    rw [ih _ (fun o' ho' => hw o' (List.mem_cons_of_mem _ ho'))]
     congr 1
-    cases ho : o.snap
-    · simp [absOp, ho, walMaxSnapF]
-    · simp only [absOp, ho, ite_true, walMaxSnapF, absSnapMd, true_and]
-      split <;> omega
+    have hsd := hw o (List.mem_cons_self ..)
+    cases hd : o.drop
+    · cases ho : o.snap
+      · simp [absOp, hd, ho, walMaxSnapF]
+      · simp only [absOp, hd, ho, Bool.false_eq_true, ite_false, ite_true, walMaxSnapF, absSnapMd, true_and]
+        split <;> omega
+    · cases ho : o.snap
+      · simp [absOp, hd, ho, walMaxSnapF]
+      · exact absurd ho (by rw [(hsd hd).1]; decide)
 
 /-- **`lastIdx` is `walLastIdx`** (no bound needed: no arithmetic). -/
-theorem tLastIdx_abs (h : List TOp) : uint.nat (tLastIdx h) = walLastIdx (h.map absOp) := by
+theorem tLastIdx_abs (h : List TOp) (hw : ∀ o ∈ h, o.drop = true → o.snap = false ∧ o.ents = []) :
+    uint.nat (tLastIdx h) = walLastIdx (h.map absOp) := by
   rw [walLastIdx_eq]
   unfold tLastIdx
   simp only
-  have h1 := tLastEnt_abs h (W64 0)
-  have h2 := tMaxSnap_abs h (W64 0)
+  have h1 := tLastEnt_abs h (W64 0) hw
+  have h2 := tMaxSnap_abs h (W64 0) hw
   simp only [show uint.nat (W64 0) = 0 from rfl] at h1 h2
   split
   · rename_i hc; rw [h1, h2] at hc; rw [h2]; exact (Nat.max_eq_right (Nat.le_of_lt hc)).symm
@@ -410,8 +584,11 @@ theorem tCutPos_abs (h : List TOp) (b : Nat) : tCutPos h b = true ↔ walCutPos 
     | none => simp
     | some o =>
       simp only [Option.map_some, Option.some.injEq]
+      cases hd : o.drop
+      case true => simp [absOp, hd]
       cases ho : o.snap
-      · simp only [absOp, ho, Bool.false_eq_true, ite_false, WalOpG.save.injEq, Bool.false_or,
+      · simp only [absOp, hd, ho, Bool.false_eq_true, ite_false, WalOpG.save.injEq, Bool.false_or,
+          Bool.not_false, Bool.true_and,
           Bool.not_eq_true', Bool.and_eq_false_iff, reduceCtorEq, exists_false, or_false]
         constructor
         · intro hne
@@ -427,7 +604,7 @@ theorem tCutPos_abs (h : List TOp) (b : Nat) : tCutPos h b = true ↔ walCutPos 
             | nil => exact absurd ⟨(tHsEmpty_iff o.hs).1 he, by simp [hes]⟩ hne
             | cons _ _ => rfl
           · left; simpa using he
-      · simp [absOp, ho]
+      · simp [absOp, hd, ho]
 
 /-- Every index of a well-formed history is below `2^63`. -/
 theorem tHistWf_take {h : List TOp} (hw : tHistWf h) (b : Nat) : tHistWf (h.take b) :=
@@ -448,7 +625,7 @@ theorem tLastEnt_lt : ∀ (l : List TOp) (x : w64), tHistWf l → uint.nat x < 2
       cases hl : o.ents.getLast? with
       | none => exact hx
       | some e =>
-        exact ((hw o (List.mem_cons_self ..)).2.1 ho e (List.mem_of_getLast? hl)).2.2.1
+        exact ((hw o (List.mem_cons_self ..)).2.2.1 ho e (List.mem_of_getLast? hl)).2.2.1
     · simpa using hx
 
 theorem tMaxSnap_lt : ∀ (l : List TOp) (x : w64), tHistWf l → uint.nat x < 2 ^ 63 →
@@ -462,7 +639,7 @@ theorem tMaxSnap_lt : ∀ (l : List TOp) (x : w64), tHistWf l → uint.nat x < 2
     simp only [List.foldl_cons]
     apply ih _ (fun o' ho' => hw o' (List.mem_cons_of_mem _ ho'))
     split
-    · rename_i hc; exact ((hw o (List.mem_cons_self ..)).1 hc.1).1
+    · rename_i hc; exact ((hw o (List.mem_cons_self ..)).2.1 hc.1).1
     · exact hx
 
 /-- The last index of a well-formed history is below `2^63`. -/
@@ -478,14 +655,16 @@ theorem tHistWf_noMax {h : List TOp} (hw : tHistWf h) : ¬ walHasMaxIdx (h.map a
   rintro ⟨o', ho', hm⟩
   obtain ⟨o, ho, rfl⟩ := List.mem_map.1 ho'
   have hwo := hw o ho
+  cases hd : o.drop
+  case true => simp [absOp, hd] at hm
   cases hs : o.snap
-  · simp only [absOp, hs, Bool.false_eq_true, ite_false] at hm
+  · simp only [absOp, hd, hs, Bool.false_eq_true, ite_false] at hm
     obtain ⟨e', he', hi⟩ := hm
     obtain ⟨e, he, rfl⟩ := List.mem_map.1 he'
-    have := (hwo.2.1 hs e he).2.2.1
+    have := (hwo.2.2.1 hs e he).2.2.1
     simp only [absEnt] at hi; omega
-  · simp only [absOp, hs, ite_true, absSnapMd] at hm
-    have := (hwo.1 hs).1; omega
+  · simp only [absOp, hd, hs, Bool.false_eq_true, ite_false, ite_true, absSnapMd] at hm
+    have := (hwo.2.1 hs).1; omega
 
 open Classical in
 /-- **`nameBound` is `walNameBound … false`** for a well-formed history (no index wraps, so
@@ -504,7 +683,7 @@ theorem tNameBound_eq {h : List TOp} (hw : tHistWf h) (hl : h.length < 2 ^ 64) (
     have hlt := tLastIdx_lt (tHistWf_take hw b)
     have hadd : uint.nat (tLastIdx (h.take b) + W64 1) = uint.nat (tLastIdx (h.take b)) + 1 := by
       word
-    rw [hadd, tLastIdx_abs, ← List.map_take]
+    rw [hadd, tLastIdx_abs _ (fun o ho => (tHistWf_take hw b o ho).1), ← List.map_take]
     by_cases hc : walCutPos (h.map absOp) b
     · simp [(tCutPos_abs h b).2 hc, hc]
     · have : tCutPos h b = false := by
@@ -529,56 +708,94 @@ theorem tNameBound_eq {h : List TOp} (hw : tHistWf h) (hl : h.length < 2 ^ 64) (
 
 /-! ## The fold, step by step (for the loops of `walFoldChk` and `walReadFrom`) -/
 
-theorem tFoldChkFrom_append : ∀ (l1 l2 : List TOp) (s : TContents),
-    tFoldChkFrom s (l1 ++ l2) = (tFoldChkFrom s l1).bind (fun s' => tFoldChkFrom s' l2) := by
-  intro l1
-  induction l1 with
-  | nil => intro l2 s; rfl
-  | cons o l1 ih =>
-    intro l2 s
-    simp only [List.cons_append, tFoldChkFrom]
+/-- The tester's fold with its final flag (`walFoldChkD`). -/
+def tFoldChkD : TContents → List TOp → Bool → Option (TContents × Bool)
+  | s, [], d => some (s, d)
+  | s, o :: h, d =>
+    if o.drop then tFoldChkD s h d else
+    if o.snap then tFoldChkD (tSaveSnap s o.idx o.term) h (tSnapDisc s d o.idx)
+    else (o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d)).bind fun st =>
+      tFoldChkD { s with hs := tPhsNext s.hs o.hs, ents := st.1 } h st.2
+
+theorem tFoldChkFrom_eq_D : ∀ (h : List TOp) (s : TContents) (d : Bool),
+    tFoldChkFrom s h d = (tFoldChkD s h d).map Prod.fst := by
+  intro h
+  induction h with
+  | nil => intro s d; rfl
+  | cons o h ih =>
+    intro s d
+    simp only [tFoldChkFrom, tFoldChkD]
     split
     · exact ih _ _
-    · cases o.ents.foldlM (fun ents e => tReadEnt s.baseIdx ents e) s.ents with
+    split
+    · exact ih _ _
+    · cases o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d) with
       | none => rfl
       | some x => exact ih _ _
 
+theorem tFoldChkD_append : ∀ (l1 l2 : List TOp) (s : TContents) (d : Bool),
+    tFoldChkD s (l1 ++ l2) d = (tFoldChkD s l1 d).bind (fun p => tFoldChkD p.1 l2 p.2) := by
+  intro l1
+  induction l1 with
+  | nil => intro l2 s d; rfl
+  | cons o l1 ih =>
+    intro l2 s d
+    simp only [List.cons_append, tFoldChkD]
+    split
+    · exact ih _ _ _
+    split
+    · exact ih _ _ _
+    · cases o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d) with
+      | none => rfl
+      | some x => exact ih _ _ _
+
+theorem tFoldChkFrom_append (l1 l2 : List TOp) (s : TContents) (d : Bool) :
+    tFoldChkFrom s (l1 ++ l2) d = (tFoldChkD s l1 d).bind (fun p => tFoldChkFrom p.1 l2 p.2) := by
+  rw [tFoldChkFrom_eq_D, tFoldChkD_append]
+  cases tFoldChkD s l1 d with
+  | none => rfl
+  | some p => simp only [Option.bind_some]; exact (tFoldChkFrom_eq_D _ _ _).symm
+
 /-- The fold of one more operation. -/
-theorem tFoldChkFrom_take_succ (s : TContents) (h : List TOp) (i : Nat) (o : TOp) (ho : h[i]? = some o) :
-    tFoldChkFrom s (h.take (i + 1)) = (tFoldChkFrom s (h.take i)).bind (fun s' => tFoldChkFrom s' [o]) := by
-  rw [List.take_add_one, ho, Option.toList_some, tFoldChkFrom_append]
+theorem tFoldChkD_take_succ (s : TContents) (d : Bool) (h : List TOp) (i : Nat) (o : TOp)
+    (ho : h[i]? = some o) :
+    tFoldChkD s (h.take (i + 1)) d = (tFoldChkD s (h.take i) d).bind (fun p => tFoldChkD p.1 [o] p.2) := by
+  rw [List.take_add_one, ho, Option.toList_some, tFoldChkD_append]
 
-theorem tFoldChkFrom_snap (s : TContents) (o : TOp) (hs : o.snap = true) :
-    tFoldChkFrom s [o] = some (tSaveSnap s o.idx o.term) := by
-  simp [tFoldChkFrom, hs]
+theorem tFoldChkD_drop (s : TContents) (d : Bool) (o : TOp) (hd : o.drop = true) :
+    tFoldChkD s [o] d = some (s, d) := by
+  simp [tFoldChkD, hd]
 
-theorem tFoldChkFrom_save (s : TContents) (o : TOp) (hs : o.snap = false) :
-    tFoldChkFrom s [o] = (o.ents.foldlM (fun ents e => tReadEnt s.baseIdx ents e) s.ents).map
-      (fun x => { s with hs := tPhsNext s.hs o.hs, ents := x }) := by
-  simp only [tFoldChkFrom, hs, Bool.false_eq_true, ↓reduceIte]
-  cases o.ents.foldlM (fun ents e => tReadEnt s.baseIdx ents e) s.ents <;> rfl
+theorem tFoldChkD_snap (s : TContents) (d : Bool) (o : TOp) (hd : o.drop = false) (hs : o.snap = true) :
+    tFoldChkD s [o] d = some (tSaveSnap s o.idx o.term, tSnapDisc s d o.idx) := by
+  simp [tFoldChkD, hd, hs]
+
+theorem tFoldChkD_save (s : TContents) (d : Bool) (o : TOp) (hd : o.drop = false) (hs : o.snap = false) :
+    tFoldChkD s [o] d = (o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d)).map
+      (fun x => ({ s with hs := tPhsNext s.hs o.hs, ents := x.1 }, x.2)) := by
+  simp only [tFoldChkD, hd, hs, Bool.false_eq_true, ↓reduceIte]
+  cases o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d) <;> rfl
 
 /-- The entry fold, one more entry. -/
 theorem tReadEnts_take_succ (b : w64) (es : List TEnt) (j : Nat) (e : TEnt) (he : es[j]? = some e)
-    (ents : List TEnt) :
-    (es.take (j + 1)).foldlM (fun ents e => tReadEnt b ents e) ents =
-      ((es.take j).foldlM (fun ents e => tReadEnt b ents e) ents).bind (fun x => tReadEnt b x e) := by
+    (st : List TEnt × Bool) :
+    (es.take (j + 1)).foldlM (tReadEnt b) st =
+      ((es.take j).foldlM (tReadEnt b) st).bind (fun x => tReadEnt b x e) := by
   rw [List.take_add_one, he, Option.toList_some, List.foldlM_append]
   simp only [List.foldlM_cons, List.foldlM_nil]
-  cases (es.take j).foldlM (fun ents e => tReadEnt b ents e) ents with
+  cases (es.take j).foldlM (tReadEnt b) st with
   | none => rfl
   | some x =>
     show (tReadEnt b x e).bind (fun y => some y) = (tReadEnt b x e)
     cases tReadEnt b x e <;> rfl
 
-theorem tFoldChkFrom_prefix_none (s : TContents) (h : List TOp) (n : Nat)
-    (hn : tFoldChkFrom s (h.take n) = none) : tFoldChkFrom s h = none := by
+theorem tFoldChkD_prefix_none (s : TContents) (d : Bool) (h : List TOp) (n : Nat)
+    (hn : tFoldChkD s (h.take n) d = none) : tFoldChkFrom s h d = none := by
   rw [← List.take_append_drop n h, tFoldChkFrom_append, hn]; rfl
 
-
-theorem tReadEnts_prefix_none (b : w64) (es : List TEnt) (n : Nat) (ents : List TEnt)
-    (hn : (es.take n).foldlM (fun ents e => tReadEnt b ents e) ents = none) :
-    es.foldlM (fun ents e => tReadEnt b ents e) ents = none := by
+theorem tReadEnts_prefix_none (b : w64) (es : List TEnt) (n : Nat) (st : List TEnt × Bool)
+    (hn : (es.take n).foldlM (tReadEnt b) st = none) :
+    es.foldlM (tReadEnt b) st = none := by
   rw [← List.take_append_drop n es, List.foldlM_append, hn]; rfl
 
 theorem tKeep_filter_take_succ (c : w64) (h : List TOp) (i : Nat) (o : TOp) (ho : h[i]? = some o) :
@@ -586,6 +803,20 @@ theorem tKeep_filter_take_succ (c : w64) (h : List TOp) (i : Nat) (o : TOp) (ho 
       (h.take i).filter (tKeep c) ++ (if tKeep c o then [o] else []) := by
   rw [List.take_add_one, ho, Option.toList_some, List.filter_append]
   cases hk : tKeep c o <;> simp [List.filter, hk]
+
+theorem uint_nat_lt_of_Z (a b : w64) (h : uint.Z a < uint.Z b) : uint.nat a < uint.nat b := by
+  unfold uint.Z at h; unfold uint.nat; omega
+
+theorem uint_nat_nlt_of_Z (a b : w64) (h : ¬uint.Z a < uint.Z b) : ¬uint.nat a < uint.nat b := by
+  unfold uint.Z at h; unfold uint.nat; omega
+
+/-- `walRead`'s loop keeps the operations `tReadSkip` does not skip. -/
+abbrev tReadK (h : List TOp) : Nat → TOp → Bool := fun i o => !tReadSkip h (tLastHS h).commit' i o
+
+theorem tReadK_step (h : List TOp) (n : Nat) (o : TOp) (ho : h[n]? = some o) :
+    tFiltIdx h (tReadK h) (n + 1) =
+      tFiltIdx h (tReadK h) n ++ (if tReadK h n o then [o] else []) := by
+  rw [tFiltIdx_succ, ho]
 
 theorem foldl_take_succ {α β : Type} (f : β → α → β) (x : β) (l : List α) (i : Nat) (o : α)
     (ho : l[i]? = some o) : (l.take (i + 1)).foldl f x = f ((l.take i).foldl f x) o := by

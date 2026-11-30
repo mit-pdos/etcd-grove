@@ -172,7 +172,9 @@ local macro "msa_fetch" : tactic => `(tactic| (
       case neg =>
         imod noSnapG_cut nc _ _ (noSnapG_guard Htr) $$ Hnosnap Hcompact with %Hf; exact Hf.elim
       obtain ⟨Htr, Hnc⟩ := Htr
-      wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (by tr_none) $$ [Hphys]
+      -- (2026-11-24, the lifetime law) a leader's term is past the attachment's floor
+      icases ownRaftPhysC_t0 c r id s $$ Hphys with ⟨%Ht0l, Hphys⟩
+      wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (Ht0l.2 (.inl Hlead)) (by tr_none) $$ [Hphys]
         as %b %ms' %pvs' ⟨Hphys, %Hms', %Hmm'⟩
       · iframe
         try iexact Hcompact
@@ -513,7 +515,9 @@ theorem raft.maybeSendAppend.wp_proof
       imod noSnapG_cut nc _ _ (noSnapG_guard Htr) $$ Hnosnap Hcompact with %Hf; exact Hf.elim
     obtain ⟨Htr, Hnc⟩ := Htr
     wp_auto
-    wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (by tr_none) $$ [$Hphys $Hcompact]
+    -- (2026-11-24, the lifetime law) a leader's term is past the attachment's floor
+    icases ownRaftPhysC_t0 c r id s $$ Hphys with ⟨%Ht0l, Hphys⟩
+    wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (Ht0l.2 (.inl Hlead)) (by tr_none) $$ [$Hphys $Hcompact]
       as %b %ms' %pvs' ⟨Hphys, %Hms', %Hmm'⟩
     ihave HG : G ({ sendMsgs s ms' with prvals := pvs' } : NState).outbox $$ [HG]
     · rw [Hidx.eq Htr Hnc ({ sendMsgs s ms' with prvals := pvs' } : NState).outbox s.outbox]; iexact HG

@@ -94,12 +94,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       walSnapAt Mr sp md al cs ∗
       ⌜md.Index' = W64 0 ∨ cs = true⌝ ∗ ⌜uint.nat md.Index' < 2 ^ 64 - 1⌝ ∗
       ⌜(Mr.encSnap md al).length < 2 ^ 40⌝ ∗
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAt dir d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
-        <{ WalFs.walDiskAt dir { d with H := d.H ++ [WalOpG.snap md al] }, COMM Q d }> }}
+      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir γ.inc d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
+        <{ WalFs.walDiskAtI dir γ.inc { d with H := d.H ++ [WalOpG.snap md al] }, COMM Q d }> }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"SaveSnapshot")) (Val #sp))
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗ walOpenWS Sio P Mr w dir γ q ∗ ∃ d : WalDur, Q d ∗
-          WalFs.walLenLb w dir (d.H.length + 1) ∗ WalFs.walSyncedLb dir (d.H.length + 1)) ∨
+          WalFs.walLenLb w dir γ.inc (d.H.length + 1) ∗ WalFs.walSyncedLb dir γ.inc (d.H.length + 1)) ∨
       (⌜err ≠ GoInterface.nil ∧ ¬ walCov Sio⌝ ∗ ∃ d : WalDur, Q d) }} := by
   wp_start as ⟨#Harea, Hw, %hq, %hcov, #Hs, %hcs, %hidx, %hsz, Hau⟩
   icases walOpenWS_pers Sio P Mr w dir γ q $$ Hw with ⟨Hw, #Hpers⟩
@@ -140,7 +140,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
   imod walOpenWS_acquire Sio P Mr w dir γ q $$ [Hw Hown Hlc] with ⟨-, Hheld, Hh⟩
   · iframe Hw Hown Hlc
   imodintro
-  icases walHdl_open Sio P Mr w dir $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom⟩
+  icases walHdl_open Sio P Mr w dir γ.inc $$ Hh with ⟨%h, Hh, %hD, %hmd, Hr, %hroom, %hinc⟩
+  -- `w.drop = nil` (R3-38: a write clears the pending drop; nil already, the shared handle's)
+  icases (walRcp_iff P Mr w h.pc).1 $$ Hr with ⟨Hr, Hdrop⟩
+  wp_auto
   iunfold walHandleIn at Hh
   icases Hh with ⟨%lg, %df, %stp, %e, %fp, %lt, %f, %mds, %locks, %lfs, %fd, %dfd, %name, %dnm, %j,
     %rc, Hlg, #Hzap, Hdir, Hdf, Hdff, Hmd, #Hmds, Hsp, #Hst, Hdec, Hrc, Hns, #Hmu', Henti, Hsnapi,
@@ -160,12 +163,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
         b ≤ ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG).1.length) →
       RecsFit walCodec (recsOfSegs walCodec Mr
         ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG).2.1
-        (segsOf (((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG).1.map WalOpG.toM)
+        (segsOf (histN (((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG).1))
           ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG).2.2.1)) →
       RecsFit walCodec (recsOfSegs walCodec Mr
         ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG).2.1
-        (segsOf ((((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG).1 ++
-          [WalOpG.snap md al]).map WalOpG.toM) ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG).2.2.1)) := by
+        (segsOf (histN (((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG).1 ++
+          [WalOpG.snap md al])) ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG).2.2.1)) := by
     intro hc hold
     show RecsFit walCodec (allRecs Mr (h.H ++ [WalOpG.snap md al]) h.md h.cuts)
     rw [allRecs_snoc Mr h.H h.md h.cuts _ hc]
@@ -188,9 +191,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
   -- the commit
   iapply (wp_notCrashed_acc _ _ rfl)
   iintro Hnc
-  imod walTail_append walCodec Mr R jr r w dir h.γ
+  ihave Hopen : walOpenWI (W := W) w dir γ.inc $$ [Hopen]
+  · rw [← hinc]; iexact Hopen
+  imod walTail_append walCodec Mr R jr r w dir γ.inc h.γ
     ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG) (WalOpG.snap md al) sized
     Q hfit' (snapOp_noMax md al hidx) $$ Hinv Hnc Htk Hv Hopen Hau Hstp with ⟨Hnc, Htk, Hv, Hopen, #Hlb, HQ, %hcp⟩
+  ihave Hopen : walOpenWI (W := W) w dir h.inc $$ [Hopen]
+  · rw [hinc]; iexact Hopen
   unfold tailVar
   imodintro
   iframe Hnc
@@ -325,9 +332,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     rw [hmap, walLastHS_snap]; exact hD.2
   generalize hh2 : ({ h with H := h.H ++ [WalOpG.snap md al], out := out', pend := pend', sz := sz', snapi := sv, enti := ev } : WalHS) = h2
   have e2 : h2.H = h.H ++ [WalOpG.snap md al] ∧ h2.md = h.md ∧ h2.cuts = h.cuts ∧ h2.rest = h.rest ∧
-      h2.st = h.st ∧ h2.pc = h.pc ∧ h2.o0 = h.o0 ∧ h2.out = out' ∧ h2.pend = pend' := by
-    subst hh2; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  obtain ⟨eH, emd, ecuts, erest, est, epc, eo0, eout, epend⟩ := e2
+      h2.st = h.st ∧ h2.pc = h.pc ∧ h2.o0 = h.o0 ∧ h2.out = out' ∧ h2.pend = pend' ∧ h2.inc = h.inc := by
+    subst hh2; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  obtain ⟨eH, emd, ecuts, erest, est, epc, eo0, eout, epend, einc⟩ := e2
   have hroom3 : walCov Sio → h2.o0 + h2.out.length + h2.pend.length ≤ maxBytes := by
     rw [eo0, eout, epend]; exact hroom2
   have hrest3 : h2.rest = 0 := by rw [erest]; exact hD.1
@@ -358,7 +365,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     icases Hres with (⟨%herr, Hh, #Hsyn⟩ | %herr)
     · -- synced: the handle back
       iapply fupd_wp
-      imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hh Hr] with ⟨Hw, Hown⟩
+      imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hh Hr Hdrop] with ⟨Hw, Hown⟩
       · iframe Hpers Hheld
         ihave Hh := walHandleIn_win P Mr w dir _ $$ Hh
         rw [← epc]
@@ -366,8 +373,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
           (fun hcv => save_room_small _ _ _ (by
             have := save_hif h2.o0 h2.out.length ho3 Hif
             have := hpu2.2.1
-            simp only [List.length_append, List.length_nil]; omega))
-        iframe Hh Hr
+            simp only [List.length_append, List.length_nil]; omega)) _ (einc.trans hinc)
+        iframe Hh
+        iapply (walRcp_iff P Mr w _).2
+        iframe Hr Hdrop
       imodintro
       try wp_auto
       wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
@@ -382,7 +391,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       iframe HQ
       rw [hd]
       iframe Hlb
-      rw [← hlenH]
+      rw [← hlenH, ← hinc, ← einc]
       iexact Hsyn
     · -- the sync failed (only when not covered, and then with the whole share)
       rcases err with ei | _
@@ -420,20 +429,22 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
     have hsz2 : h2.md.length + (Mr.encState h2.st).length < 2 ^ 42 := by
       have := hS h2.st; rw [emd]; omega
     wp_apply (wp_cut R jr r w dir h2 hrest3 hst3 (by rw [epc]; omega) hcuts hpw
-      hcpos (by rw [hlenH]; omega) hsz2 hcov hroom3) $$ [Hh2] as %err Hres
-    · iframe Harea Hh2
-    icases Hres with (⟨%herr, %h', Hh, %hh', #Hsyn⟩ | %herr)
-    · obtain ⟨hH', hmd', hcuts', hrest', hst', -, -, hpc', hroom'⟩ := hh'
+      hcpos (by rw [hlenH]; omega) hsz2 hcov hroom3) $$ [Hh2 Hdrop] as %err Hres
+    · iframe Harea Hh2 Hdrop
+    icases Hres with (⟨%herr, %h', Hh, Hdrop, %hh', #Hsyn⟩ | %herr)
+    · obtain ⟨hH', hmd', hcuts', hrest', hst', -, -, hpc', hinc', hroom'⟩ := hh'
       subst herr
       rw [epc] at hpc'
       iapply fupd_wp
-      imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hh Hr2] with ⟨Hw, Hown⟩
+      imod walOpenWS_release Sio P Mr w dir γ q $$ [Hheld Hh Hr2 Hdrop] with ⟨Hw, Hown⟩
       · iframe Hpers Hheld
         ihave Hh := walHandleIn_win P Mr w dir _ $$ Hh
         rw [← hpc']
         iapply walHdl_close Sio P Mr w dir h' ⟨hrest', by rw [hst', hH']; exact hst3⟩
-          (by rw [hmd', emd]; exact hmd) (fun _ => save_room_small _ _ _ hroom')
-        iframe Hh Hr2
+          (by rw [hmd', emd]; exact hmd) (fun _ => save_room_small _ _ _ hroom') _ (hinc'.trans (einc.trans hinc))
+        iframe Hh
+        iapply (walRcp_iff P Mr w _).2
+        iframe Hr2 Hdrop
       imodintro
       try wp_auto
       wp_apply sync.Mutex.wp_Unlock _ (BI.pure True : IProp GF) $$ [$Hmu $Hsync $Hown]
@@ -448,7 +459,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
       iframe HQ
       rw [hd]
       iframe Hlb
-      rw [← hlenH]
+      rw [← hlenH, ← hinc, ← einc]
       iexact Hsyn
     · rcases err with ei | _
       rotate_left
@@ -499,6 +510,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
       io.writerStream (wal.fileWi f) lim W B ∗
       globalAddr go_etcd_io.etcd.server.v3.storage.wal.SegmentSizeBytes ↦□ (W64 64000000) ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ (null : Loc) ∗
+      structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc) ∗
       encEnv ∗ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.pkg.v3.pbutil ∗
       walPreIn w lg dir mds md e lt f snapi enti ∗ ownEncoder e (wal.fileWi f) c pend ∗
@@ -508,6 +520,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
   {{ (err : GoInterface), RET #err;
       ∃ (snapi' enti' : w64), walPreIn w lg dir mds md e lt f snapi' enti' ∗
       structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" w ↦ (null : Loc) ∗
+      structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc) ∗
       ⌜(snapi' = snapi ∨ snapi' = sm.Index') ∧ (enti' = enti ∨ enti' = sm.Index')⌝ ∗
       ((⌜err = GoInterface.nil⌝ ∗
           ownEncoder e (wal.fileWi f) (hash.crc32.crc32c c (Mr.encSnap sm al)) [] ∗
@@ -515,7 +528,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
        (⌜err ≠ GoInterface.nil⌝ ∗ ∃ (c' : w32) (pend' : List w8),
           ownEncoder e (wal.fileWi f) c' pend' ∗
           ((∃ a b : List w8, B a b) ∨ (∃ o : List w8, W o)))) }} := by
-  wp_start as ⟨%hcs, %hlim, %hlim47, %hsync, %hseek, #Hw, #Hseg, Hfp, #Henv, #Hzap, #Hpb, Hpre, He, Hout, #Hs⟩
+  wp_start as ⟨%hcs, %hlim, %hlim47, %hsync, %hseek, #Hw, #Hseg, Hfp, Hdrop, #Henv, #Hzap, #Hpb, Hpre, He, Hout, #Hs⟩
   ihave #Hs0 := Hs
   iunfold walSnapAt at Hs
   icases Hs with ⟨%sc, Hsr, -⟩
@@ -605,7 +618,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
     isplitl [Hlg Hdir Hmd Hns Henti Hsnapi Hfe Hlocks Hls Hcap]
     · iexists locks
       iframe; iframe #; ipureintro; exact Hen
-    iframe Hfp
+    iframe Hfp Hdrop
     isplitr
     · ipureintro; exact ⟨Or.inl rfl, Or.inl rfl⟩
     iright
@@ -663,7 +676,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_pre
     try wp_auto
     iapply HΦ
     iexists _, _
-    iframe Hpre Hfp
+    iframe Hpre Hfp Hdrop
     isplitr
     · ipureintro
       first

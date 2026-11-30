@@ -60,7 +60,14 @@ keeping the inode), so it creates no file-extension resource: everything concret
 `theFs`'s `FsNoErrAll`). (#30, 2026-11-22) Under `[ReceiptBoundLe GF (2 ^ 60)]` as well, which
 `New`'s spec takes (its post holds the receipt bound: the backend's buffered entries are paid by
 receipts, `backend.bufRc`): without it, from S3e to this change, the axiom gave `New`'s post at receipt
-bounds where `New`'s proof gives nothing, and so was false there (ledger 2026-11-22). -/
+bounds where `New`'s proof gives nothing, and so was false there (ledger 2026-11-22). (G1 (β), 2026-11-29)
+**Generic in the backend's mode `md`**, as `backend.New.spec` (one axiom; review
+`notes/axiom-review/openbackend-crash.md`, SOUND): at `.plain` its text is as above, word for word
+(`storage.OpenBackend.spec_plain`); in crash mode its pre is `New.spec`'s crash file (`newFileM (.crash …)`:
+`UnsafeNoFsync` off, the claim on the name, the caller's atomic update over bbolt's durable file, the payload)
+and its post `New.spec`'s crash post (`newPostKM … (some i0)`, the commit invariant `cmtInvK` holding bbolt's
+crash record and the payload, the caller's `Qc`), without `dbOpts`: the same wrapper argument, `New`'s proved
+post passed through the goroutine. -/
 axiom storage.OpenBackend.wp_proof : storage.OpenBackend.spec (GF := GF) (hG := hG)
 
 end proof
