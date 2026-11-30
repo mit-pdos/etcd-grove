@@ -814,6 +814,14 @@ theorem tokOk_step {s s' : State} (h : StepMono s s') (t : Tok) (ht : TokOk s t)
   | leader n T => exact hb.ledSub _ ht
   | vote j T c => exact hb.votes _ ht
   | ready n => exact hb.ready _ ht
+  | cidx n c =>
+    show s'.commitIndex[posN s' n]! ≥ c
+    have : s.commitIndex[posN s n]! ≥ c := ht
+    rw [posN_mono hb]; have := hb.ci (posN s n); omega
+  | recd T c =>
+    rcases ht with ho | hr
+    · exact Or.inl (over_mono hb ho)
+    · exact Or.inr (hr.step h)
   | fact m =>
     unfold TokOk at ht ⊢
     by_cases h1 : m.type = go!"vote"

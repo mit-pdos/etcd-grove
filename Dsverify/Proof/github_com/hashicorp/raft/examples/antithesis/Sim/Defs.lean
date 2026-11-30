@@ -575,6 +575,12 @@ inductive Tok where
   | leader (n : Str) (T : Int)
   | vote (j : Str) (T : Int) (c : Str)
   | ready (n : Str)
+  /-- (helper sf) node `n`'s commit index is at least `c` (`commitIndex[n] ≥ c`: it only rises but at a
+  restart, which `tok_stable.law` excludes); minted by the reports that carry the commit `c` and leave the
+  commit index at it or above. -/
+  | cidx (n : Str) (c : Int)
+  /-- (helper sf) the commit `c` is recorded at a term `≤ T`, or `T` is over (`RecI`; `sendAppend`'s `RecOk`). -/
+  | recd (T : Int) (c : Int)
 
 /-- The position of the name `n` (`State.pos`, as a `Nat`; `0` off `Server`, never used there). -/
 def posN (S : State) (n : Str) : Nat := (S.pos n).toNat
@@ -605,6 +611,8 @@ def TokOk (S : State) : Tok → Prop
   | .leader n T => ({ server := n, term := T } : LeaderRec) ∈ S.leaders
   | .vote j T c => ({ voter := j, term := T, cand := c } : VoteRec) ∈ S.votes
   | .ready n => n ∈ S.ready
+  | .cidx n c => S.commitIndex[posN S n]! ≥ c
+  | .recd T c => S.over T = true ∨ RecI S T c
 
 /-! ## Taking a report -/
 
@@ -1039,7 +1047,8 @@ valid AppendEntries of `T` (raft's `aeValid`: the fork's `replicateTo` sends onl
 leads `T`), and its `LeaderCommitIndex`, within the node's durable prefix (raft's `durLb`, the
 `commitIndex` cell's coupling), is recorded already (`RecOk`, `0` included: R4's follower `cidxProv`,
 through R5's `fseen` of the request that carried it) or a leader commit of a term `≤ T` (`LedOk`: R4's
-leader `cidxProv`). The send's token: the commit recorded at `T`, or the term over (no fact added). -/
+leader `cidxProv`). The send's token: the commit recorded at `T`, or the term over (no fact added). (2026-11-30, helper sf: the term over is a premise too, so the token `Tok.recd T lci`,
+`S.over T ∨ RecI`, is enough for the next send.) -/
 abbrev sim_sendAppend.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (kind : Str)
     (T prev pt : Nat) (ents : RLog) (lci : Nat),
@@ -1047,7 +1056,7 @@ abbrev sim_sendAppend.law : Prop :=
     (kind = go!"append" ∨ kind = go!"heartbeat") →
     ⟨nameOf i, (T : Int)⟩ ∈ S.leaders → σ.leader T = some i → AEok σ T prev pt ents lci →
     lci ≤ (σ.srv i).dur.1 →
-    (RecOk S T lci ∨ ∃ T', T' ≤ T ∧ LedOk S σ i T' lci) →
+    (S.over T = true ∨ RecOk S T lci ∨ ∃ T', T' ≤ T ∧ LedOk S σ i T' lci) →
     ∃ S', Takes S (atNode (nameOf i) (evSend kind (nameOf j) (aeReqOf T prev pt ents lci))) S' ∧
       Sim cfg S' σ V ∧ (S'.over T = true ∨ RecOk S' T lci)
 
