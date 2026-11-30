@@ -17,7 +17,8 @@ The vocabulary of the specs of `tracer/sink.go` and `tracer/send.go`, over an ab
   `idleTok`, which `ant_register` consumes and `ant_claim` gives back);
 * `isTraceSink s sc` (persistent): an `*Sink` of `sc`, its lock holding the sequence number `r` and `R r`
   (`sinkInv`); `sinkHeld s r`: the lock held (between `Begin` and `End`), at sequence number `r`;
-* **`emitStep sc ev r Q`**: what a report of `ev` asks of its caller, at the sink's state `r`: from `R r`,
+* **`emitStep sc ev r Q`**: what a report of `ev` asks of its caller, at the sink's state `r`: from `R r`
+  and the numbering step's time receipt (`⧗ 1`),
   register the report `r + 1` (`P.sent` of the event as sent, `atNode`), show it fits (`repFits`), and,
   once acknowledged (`sendOk`), give `Q (r + 1)`. The caller does the protocol's work in it
   (`ant_register_sync` before, `ant_claim` after); the sink only orders and delivers.
@@ -201,11 +202,13 @@ def sinkHeld (s : Loc) (r : Nat) : IProp GF :=
     sync.ownMutex mu ∗ s.[github_com.hashicorp.raft.examples.antithesis.tracer.Sink, go!"seq"] ↦ W64 r ∗
     ⌜r < 2 ^ 64⌝)
 
-/-- **A report's step** (its caller's part, at the sink's state `r`): from the report state `R r`,
-register report `r + 1` of `ev` (as sent: `atNode`) and show it fits; once the collector acknowledged it,
-give `Q (r + 1)`. -/
+/-- **A report's step** (its caller's part, at the sink's state `r`): from the report state `R r` and
+the time receipt of the sink's numbering step (`⧗ 1`, taken by `emit` at `s.seq + 1`: helper dl, so that the
+caller, keeping one receipt per report in `R`, bounds the sequence number by the run's length), register
+report `r + 1` of `ev` (as sent: `atNode`) and show it fits; once the collector acknowledged it, give
+`Q (r + 1)`. -/
 def emitStep (sc : SinkCtx GF) (ev : Event) (r : Nat) (Q : Nat → IProp GF) : IProp GF :=
-  iprop(sc.R r ={⊤}=∗ ⌜r + 1 < 2 ^ 64 ∧ repFits (repOf sc (r + 1) ev)⌝ ∗
+  iprop(sc.R r -∗ ⧗ 1 ={⊤}=∗ ⌜r + 1 < 2 ^ 64 ∧ repFits (repOf sc (r + 1) ev)⌝ ∗
     sc.P.sent (uint.nat sc.id) sc.gen (W64 ((r + 1 : Nat) : Int)) (HraftSim.atNode sc.name ev) ∗
     (sendOk sc.P (repOf sc (r + 1) ev) ={⊤}=∗ Q (r + 1)))
 

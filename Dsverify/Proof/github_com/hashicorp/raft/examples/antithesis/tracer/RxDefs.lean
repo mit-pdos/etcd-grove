@@ -65,8 +65,8 @@ theorem emitStep_wand (sc : SinkCtx GF) (ev : Event) (r : Nat) (Q Q' : Nat → I
   iintro Hs Hw
   iunfold emitStep at Hs
   iunfold emitStep
-  iintro HR
-  imod Hs $$ HR with ⟨%Hfit, Hsent, Hk⟩
+  iintro HR Hrc
+  imod Hs $$ HR Hrc with ⟨%Hfit, Hsent, Hk⟩
   imodintro
   iframe Hsent
   isplitr
