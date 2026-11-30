@@ -11,12 +11,11 @@ append's success (`Reply`'s ack, then `FollowerCommit` or `LateCommit`), of a vo
 commit moved (`LateCommit`), and the two replies without a commit (a pre-vote's, an append's
 failure).
 
-The commit invariants `Sim` does not have are `SimC` (this file's own structure, kept apart from
-`Sim` so that the other helpers' laws need not change: every one of them keeps the commit indexes,
-`chain` and `termLen`, and `SimC.keep` is their frame): every checker commit index is within
-`chain` and the node's durable prefix (`IDur`), an announced write never cuts the durable prefix
-(raft's `pendPre`), a node reported leader announces no truncation, and a recorded leadership not
-over has its leader log.
+The commit invariants are `SimC` (helper sd's; since helper se, `Sim.com` in `Sim/Defs.lean`, and these laws'
+`SimC` premise and conclusion are redundant: `Sim/Laws.lean` states and proves the final laws from these
+`C.sim_<kind>`): every checker commit index is within `chain` and the node's durable prefix (`IDur`), an
+announced write never cuts the durable prefix (`AnnCut`, so `SimC.curDur'`), a recorded leadership not over
+has its leader log, and the request in flight is a fact.
 
 The commit premises are what raft's hook R4 gives at the report point (`cidxProv`): a leader commit
 (`LedOk`: the leader's commitment quorum, the acks' tokens `AckQuorum`, raft's recorded commit), a

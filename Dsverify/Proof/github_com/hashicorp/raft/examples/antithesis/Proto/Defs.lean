@@ -29,7 +29,7 @@ an **answer** (taken: the tracer's view half at its new value, the minted tokens
 
 `σ` is the invariant's own copy of the protocol state: it moves by `ant_sync` (to a later state that
 keeps every node's log, own leader logs, and term within its view) and at a write's commit
-(`ant_made`, `sim_made.law`). Relating it to `gprot`'s authoritative state is raft-side (see
+(`ant_made`, `sim_madeH.law`). Relating it to `gprot`'s authoritative state is raft-side (see
 `ant_sync`'s docstring).
 -/
 module

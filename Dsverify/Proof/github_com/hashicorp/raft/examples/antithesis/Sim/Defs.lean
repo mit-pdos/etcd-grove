@@ -15,7 +15,8 @@ premises), the collector's `Checker.next` takes the event without a verdict, to 
 
 Defs tier: no proof module imports this file's laws as theorems; the collector's `Report` proof
 will take them as `=<lemma>_law_holds` callees (CLAUDE.md, "Import tiers: a proof takes a linked
-lemma as a law"). Only the GC frame lemmas, short, are proved here.
+lemma as a law"). Only the GC frame lemmas, short, are proved here (`sim_gc` itself is in
+`Sim/Step.lean`, which has `GC`'s pending request).
 -/
 module
 
