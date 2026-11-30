@@ -638,3 +638,33 @@ START HERE (next agent):
     index gives `Q i o` and `ovAt`, the type assertion `outs[i].([]comp.Log)` from `ovAt`, `CheckLog` per element.
   - Then a `dist/CompactorLinked.lean` (S8) and `MainReady`/`NodeMain`'s `cN`/`cO` instantiated.
 - Not started: P2-P5 (context budget). No spec text, axiom or trusted text changed.
+
+### K12b-2 (2026-11-30): P2 mostly (the wire, the spec; the proof's DecOut left)
+
+START HERE (next agent):
+- **Done**: `8368f77588`, `1eae037458`: `dist/CompactorWire.lean` (defs): `compWire : RWire GF Nat (List LogM)`
+  (named so because `Wc` is `CmpInv`'s), input `ivAt x i := ⌜x = interface.mkOk go.int #(W64 i)⌝`, bytes
+  `encU64 (W64 i)`; output `ovAt v o := ∃ sl vs, ⌜v = mkOk []Log #sl ∧ (logsBytes o).length < 2^63⌝ ∗ sl ↦*□ vs ∗
+  [∗list] x;m ∈ vs;o, logAt x m`, bytes `capped (logsBytes o)`; `compQ`, `compSvcG` (global, bytes only) /
+  `compSvc` (machine), `svcAddr_compSvc` (`rfl`); `LogM.countable`; the pure lemmas: `logBytes_append_inj`,
+  `logsBody_inj`, `logsBytes_dec`, and for the decoder `logBytesK`/`kmsBody`/`KOk`/`logsBytes_decK` (`DecOut`
+  reads each log's count `k` from the wire: `KOk (k, l)` = `k < 0` (signed: the inner loop reads nothing) or
+  `k = W64 l.samples.length`; the wire's count is non-negative, so the decoding is still the encoding).
+  `Spec/.../k8s/dist/compactorCodec.lean`: `compactorCodec.spec := {{isPkgInit dist}} compactorCodec #()
+  {{cd, wireOk compSvc cd}}` (section variables `reg : CompactorRegistry`, `dist.Assumptions`). Both `lc.sh -a`:
+  0 errors.
+- **The proof, not committed** (it has one `sorry`): `/shared/tmp/k12/compactorCodec.wip.lean` (copy to
+  `Proof/.../k8s/dist/compactorCodec.lean`). EncIn, DecIn, **EncOut (both loops)** and the unknown-answer
+  parts check; only **DecOut** is `sorry`. Plan for it, as `etcd_dist_client.writerCodec`'s DecOut: outer
+  invariant `∃ i vs kms s r ok s0 dq0, i ↦ ∗ ls ↦ s ∗ s ↦* vs ∗ ownSliceCap ∗ □[∗list] logAt vs (kms.map
+  Prod.snd) ∗ d ↦ {B' := s0, Ok' := ok} ∗ s0 ↦*{dq0} r ∗ ⌜ok → capped (logsBytes o) = encU64 n ++ kmsBody kms
+  ++ r ∧ ∀ p ∈ kms, KOk p⌝`; inner (per log, `l` a fresh local `Log`): `∃ j samples ss r ok …, l ↦ lv ∗
+  ⌜lv.Samples' = ss⌝ ∗ ss ↦* samples ∗ ownSliceCap ∗ ⌜ok → (wire = … ++ encU64 k ++ samplesBody samples ++ r) ∧
+  (0 ≤ sint k → sint j ≤ sint k) ∧ j = W64 samples.length⌝`; at the inner exit `KOk (k, m)`; persist `ss`
+  (`ownSlice_persist`) for `logAt`; the end by `logsBytes_decK`. In EncOut, `wp_auto` handled the `l` struct
+  local's field loads; the inner range's index is again `i_ptr` (rename the outer Iris `i` first,
+  `irename i => io`). Then `Link`: `compactorCodec.wp_proof` takes `Enc.{Int,Str,I64,Bool}`, `NewDec`,
+  `Dec.{Int,Str,I64,Bool,Done}`.
+- **Next**: finish DecOut (~150 lines), commit; then P3 (`dist/CompactorShares.lean`, `cN`/`cO` over
+  `compSvcG`), P4, P5 as K12b-1's plan.
+- Build of record (fk-lean1, committed head `1eae037458`): `compactorCodec` (spec), `CompactorWire`, `k8s.all.TopLevelRobustness`, `k8s.dist.Results`: 12954 jobs, exit 0, `/shared/tmp/k12/build-k12b2.log`. No spec text (existing), axiom or trusted text changed; `notes/STATUS.md` not updated (budget).
