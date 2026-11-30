@@ -1578,6 +1578,11 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
 - (helper da, 2026-11-30) Hook class (a) built (`8de70db2aa`): `done` and `ChanAnn.resp` name the response channel's
   spsc names; option (b) reverted. All hraft and antithesis targets built, same axioms (§8 "Helper da"). Steps 2, 4, 5,
   7 left (the flight invariant can now be per channel).
+- (helper fv, 2026-11-30) Steps 2, 4-5, 7 not built: found that the deposit through `beforeWrite` (`flushArg tc dep`)
+  leaves `[report, commit]` uncovered (the store law gives the window's `pw½` back with `Wl op` at the report; the image
+  step is at the inner store's commit), and that the freeze's witness must sit in `lkC`, not `antRV`. Proposed (A) the inner
+  store's window family a deposit receipt, swapped back at the commit by the wrapper's AU, and (P) a dur pin in `lkC`
+  carried by `ar`/`cl` (**lead's decision**; §8 "Helper fv", plan `/shared/tmp/i68h2/fv/PROGRESS.md`).
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2944,3 +2949,39 @@ same axioms. ~0.25k lines net (24 files).
   The tokens ride on resources the reporter holds after the acknowledgement, not on `roleSI`, whose report-time steps
   (`roleSI_setObs`/`setSync`) come before the minting.
 - `TracerTx`: `ant_tnSend`/`ant_tnLaw` over `hi`, `hld` (raft's premises); `TnSendH` and `AntOpenAt.tnSend` gone.
+
+### Helper fv (2026-11-30): `rx` continued: the deposit leaves `[report, commit]` open; the freeze's witness
+
+Branch `hraft-antithesis-h2b-fv/2026-11-30` (from the lead's `bdeff3dd31`; plan `/shared/tmp/i68h2/fv/PROGRESS.md`). Notes
+only: no Lean change, no axiom, premise, `sorry` or statement change.
+
+**Found (checked against `tracedLogs__StoreLogs.lean`, `StoreDefs.lean`, `core/Defs.lean`'s `winRes`/`logWin`/`stWin`/`stWinB`,
+`iface/Img.lean`'s `imgLaw`, `Proto/Link.lean`'s `lkC`/`ant_imgLaw`).** Every traced write runs: the store law (holding raft's
+window `Ws`/`Wl op`, whose `winRes` lends `pw½ (some p)`), `beforeWrite`'s flush (`flushArg tc P'`), the report (`emitStep`;
+the law's continuation gives `Wl op`/`Wb op` back), the inner store's call with that window, its commit (the wrapper's
+`ncau_arm`: raft's AU, the image step `ar → cl`, which moves `M i` and the view's `dur` together in `lkC`), then `Cl ={⊤}=∗ R`.
+1. **The deposit ends at the report.** A writer that deposits its window's `pw½ (some p)` at the flush must take it back at
+   the report to return `Wl op`, which the inner store needs. In `[report, commit]` the flight invariant holds no `some p`
+   half, so a `respLaw` there (vacuous in Go: raft's main goroutine is inside the store call) cannot be refuted; its entry
+   records the image before the write, and the reply reported after the commit is stale. Nothing else `respLaw` takes (the
+   tie, `chan`, `ownL`/`ownS`, `imgQ`) conflicts with an open window, and `imgLaw` cannot open the flight invariant (its mask
+   `E` is arbitrary). The flight token in follower windows (`winFlight`) covers only `fstore`/`trunc`.
+2. **The freeze's witness cannot be in `antRV`.** `respLaw` must relate the image `im` it is lent to the view's `dur` it
+   pins; `lkC` gives `ImgD (M i) (D i)` with `M i = im` (the client's `imgQ`), but `antRV` (the report state) is held by
+   the reporter or a write's `Cl` wand, out of reach there; and the `dur` changes at the image step (inside `antInv`), not at
+   a report. So the pin's other half must live in `lkC`, updated by the image step.
+
+**Proposed (proof-internal; the lead's call).**
+- (A) The traced wrappers give the inner store the window family `Wl_in op := depRcpt op` (the deployment chooses the
+  inner store's family at creation; `NewInmemStore` is generic in it) and keep the window's `pw½` deposited in the flight
+  invariant from the flush to the commit; the wrapper's AU (where `StoreLogs` already gets the window back, `iintro HW`)
+  swaps the receipt for `Wl op` at the commit point (mask `⊤ ∖ storeN`) right before raft's AU. `isTLogs`/`isTStable` take
+  two families; the store laws' continuations return the receipt; four wrapper proofs and the stores' creation change.
+- (P) A per-server pin `ghostVar (γp i) ½ (D i)` in `lkC`, the other half in the flight invariant (idle) or in the
+  current channel's answered/sent entry; `ar := antAr ∗ pin½`, `cl := antCl ∗ pin½` (the commit's AU lends the invariant's
+  half and takes it back after raft's AU); `ant_imgLaw`/`LinkMade` update it with `D i`. At `respLaw`: pin = `D i`,
+  `ImgD im (D i)`; at the reply's report: the entry's pin = `D i` = `v.dur` (`viewH`).
+- Windows without `pw` (the vote's `LastVoteCand` write, `NewRaft`'s `pre`, the compaction) as fmc's design.
+Estimate: (A) 0.3-0.5k, (P) 0.2-0.4k, step 2 0.3-0.4k, step 7 0.8-1.2k (over the 2k budget together).
+
+**Left**: the decision above, then 2, (A), (P), 4-5, 7, `aeFol`/`appFol`.
