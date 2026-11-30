@@ -87,6 +87,43 @@ theorem foldl_opHS_normFrom (p : HardStateM) (H : WalHist) :
 theorem walLastHS_normH (H : WalHist) : walLastHS (normH H) = walLastHS H := by
   rw [walLastHS_eq_foldl, walLastHS_eq_foldl]; exact foldl_opHS_normFrom _ _
 
+/-- An op's kind for `walNeedsDropFrom`: a drop (`none`), a snapshot's index, a save. -/
+def opDropK : WalOp → Option (Option w64)
+  | .drop _ => none
+  | .snap m _ => some (some m.Index')
+  | .save _ _ => some none
+
+theorem normFrom_opDropK : ∀ (p : HardStateM) (H : WalHist), (normFrom p H).map opDropK = H.map opDropK
+  | _, [] => rfl
+  | p, o :: H => by
+    simp only [normFrom, List.map_cons, normFrom_opDropK _ H]
+    cases o with
+    | save h es => simp only [normOp]; split <;> rfl
+    | snap m al => rfl
+    | drop h => rfl
+
+theorem needsDrop_kind {c : Nat} : ∀ (A B : WalHist), A.map opDropK = B.map opDropK →
+    (A.takeWhile (fun o => match o with | .drop _ => false | _ => true)).any
+      (fun o => match o with | .snap m _ => decide (c < uint.nat m.Index') | _ => false) =
+    (B.takeWhile (fun o => match o with | .drop _ => false | _ => true)).any
+      (fun o => match o with | .snap m _ => decide (c < uint.nat m.Index') | _ => false)
+  | [], [], _ => rfl
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+  | a :: A, b :: B, h => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    obtain ⟨hab, h⟩ := h
+    have ih := needsDrop_kind (c := c) A B h
+    cases a <;> cases b <;> simp_all [opDropK, List.takeWhile_cons]
+
+/-- (R3-38) **The normalization keeps the pending drop** (`walNeedsDrop`: kinds, snapshot indices and the
+last hard state kept). -/
+theorem walNeedsDrop_normH (H : WalHist) : walNeedsDrop (normH H) = walNeedsDrop H := by
+  unfold walNeedsDrop walNeedsDropFrom
+  rw [walLastHS_normH, List.drop_zero, List.drop_zero]
+  apply needsDrop_kind
+  rw [List.map_reverse, List.map_reverse, normH, normFrom_opDropK]
+
 theorem normFrom_append (p : HardStateM) (A B : WalHist) :
     normFrom p (A ++ B) = normFrom p A ++ normFrom (A.foldl opHS p) B := by
   induction A generalizing p with
