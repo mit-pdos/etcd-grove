@@ -1581,3 +1581,34 @@ k8s_etcd3` (else `regP`/`seedOp` are auto-bound as variables), and unfold `seedQ
    assemble `clusterShare`/`storeOrchShare`/`cO`/`sN`/`cN` and distribute. Commit only sorry-free.
 3. Then D7, boots, `k8sBootNC_holds`, Proof `TopLevelRobustness`.
 Branch head: `62b9d38aea` + this notes commit. Build of record: in the STATUS entry.
+
+## K12b-25 (2026-11-30): `k8s_start`'s step-4 helpers, part 2 (`dist/StartParts.lean`); `k8s_start` not started
+
+New in `StartParts.lean`, sorry-free, checked with `lean-check -a`:
+- `svcAddrs_set`, `svcs_alloc S E addrs` (`aed072b5c4`): `⊢ regCtx -∗ [∗list] addrUnset ={E}=∗ ∃ ρ, ⌜∀ a ∈ addrs,
+  ρ.bud a = none⌝ ∗ mapCtx (ρ := ρ) (I := I) ∗ [∗list] a ∈ addrs, svcAddr (ρ := ρ) S a` (`mapCtx_alloc E [] 0`,
+  `addr_set_proto` per address). Use twice: `(storeSvcLate c γr γh σ₀).toRSvc` over `d.storeAddrs` (ρS, `I := Input`),
+  `compSvcG` over `d.compAddrs` (ρC, `I := Nat`); split the address list with `bigSepL_append`.
+- `eps_claim γk recorded eps M hnd hM` (`aed072b5c4`): `regAuth M ⊢ |==> [∗list] ep ∈ eps, epOf ep γk recorded`;
+  use at `M := ∅`, `recorded := fun _ => iprop(True)`, `eps := d.eps` (Nodup: from `Hd`'s last conjunct, the members'
+  client addresses are a sublist of `memberAddrs`).
+- `nodes_dist d hks hkc S C hS hC k` (`aed072b5c4`): `□ (S ∗ C) ⊢ [∗list] n ∈ List.range k, nodeShareK sN cN d (W64 n)`
+  given `∀ a, S ⊢ sN d.storeW a ..` and `∀ c, C ⊢ cN c ..` (`hks := Hd.2.2.2.2.1.1`, `hkc := Hd.2.2.2.2.2.1.1`).
+- `writer_readAu γk γ` (`bec827a988`): `writerShare γk γ ⊢ kvReadAu γk (fun _ => iprop(True))` (`kvPfxP_readAuH` at
+  `cwP` over `winvD`, which keeps nothing): `clusterShare`'s `kvReadAu`, so the S8 decision to drop it from
+  `AwaitCluster.spec`/`clusterShare` (coordinator note after K12a-7) is not needed for the start.
+Form decided: `k8s_start` takes `Htb : threadBound GF ≤ 2 ^ 30 - 1` (in the WIP): `sN` needs it, `cO`/`cN` `≤ 2^30`.
+
+### START HERE (K12b-25 handoff)
+
+1. `k8s_start` (WIP `/shared/tmp/k12/Start.lean.wip`, statement with `Htb`; its proof comment lists the order):
+   steps 0–3 as `etcd_start` (`clusterStartDC d.cluster Hd.1 boot Hbf (by omega) .none (nomatch ·) true 0
+   (bootCfg_off …) (by simp [auth])`; `bootSt_facts`; `membersAt_of_members`; `kvInv_of_clusterFacts`; split the
+   unset addresses `memberAddrs ++ storeAddrs ++ compAddrs`); `pfx3_alloc` on the client `etcdKV`; `shist_alloc`
+   (`mk := storeCfgK kc cl K mt lt`, any `kc cl mt lt`, `K := inProcEtcd [] V` from `hV`); `seed_alloc`;
+   `svcs_alloc` ×2; `storeContract_alloc (ρ := ρS)` (`CfgD (storeCfgK …)` should be `⟨rfl, rfl⟩`; `σ₀.compacted = 0`
+   from `rev = 1`, `changes = [[]]`); `cmpShares_alloc`; `writer_readAu`; `eps_claim`; `nodes_dist`; members by
+   `bigSepL_impl` (∃ c). Not yet checked: the pure side facts of `cN`/`sN` (`plainEndpoints d.eps` = `eps_plain Hd`,
+   `d.eps.length < 2^32`, `Γ.kv.cmp = true`, `cret = 0` from `Hc`). Commit only sorry-free.
+2. Then D7, boots, `k8sBootNC_holds`, Proof `TopLevelRobustness`.
+Branch head: `bec827a988` + this notes commit.
