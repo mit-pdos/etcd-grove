@@ -1542,6 +1542,9 @@ Helper ev: ~~`RvSendH`~~ (raft carries the election's tokens: the window given b
 and own-vote windows proved (`ant_stElect`, pre-vote off or a pre-election won); `stWinRest` is now only the
 leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight design) ("Helper ev").
 
+- (helper lc, 2026-11-30) `lead`: the raft side is built (§8 "Helper lc"); the client's `LeadAcc` is open (plan
+  `/shared/tmp/i68h2/lc/PROGRESS.md`; the registration window relies on the first boot, H4 must revisit).
+
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
 Branch `hraft-antithesis-h2b-sf/2026-11-30` (`290c3c0c00`, `20b4012b26`); `Sim/Mono.lean` new; `Sim/Defs`, `Step`, `Eval`,
