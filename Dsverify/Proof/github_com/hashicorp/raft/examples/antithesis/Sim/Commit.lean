@@ -1088,7 +1088,7 @@ abbrev sim_sendAppend.law : Prop :=
     (kind = go!"append" ∨ kind = go!"heartbeat") →
     ⟨nameOf i, (T : Int)⟩ ∈ S.leaders → σ.leader T = some i → AEok σ T prev pt ents lci →
     lci ≤ (σ.srv i).dur.1 →
-    (RecOk S T lci ∨ ∃ T', T' ≤ T ∧ LedOk S σ i T' lci) →
+    (S.over T = true ∨ RecOk S T lci ∨ ∃ T', T' ≤ T ∧ LedOk S σ i T' lci) →
     ∃ S', Takes S (atNode (nameOf i) (evSend kind (nameOf j) (aeReqOf T prev pt ents lci))) S' ∧
       Sim cfg S' σ V ∧ SimC S' σ V ∧ (S'.over T = true ∨ RecOk S' T lci)
 
@@ -1308,7 +1308,10 @@ theorem C.sim_sendAppend : C.sim_sendAppend.law := by
         · omega
         · exact absurd (hbiff.2 h) (by simp)
       have hwhy1 : ∃ T', T' ≤ T ∧ LedOk S₁ σ i T' lci := by
-        rcases hwhy with h | ⟨T', hT', hlo⟩
+        rcases hwhy with h | h | ⟨T', hT', hlo⟩
+        · exfalso
+          have e : S₁.over T = S.over T := by rw [hfr]; rfl
+          rw [e, h] at hov; cases hov
         · refine absurd ?_ hnotrec
           unfold RecOk at h ⊢; rw [hfr]; exact h
         · refine ⟨T', hT', ?_⟩
