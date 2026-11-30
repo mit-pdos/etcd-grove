@@ -49,13 +49,16 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
     tracedTransport.deliverOne.spec (GF := GF) := by
   intro tt t tc γa inner snapP wa W C ch rpc
-  wp_start as ⟨#Htt, #Hsync, #Hrx, Hrpc⟩
+  wp_start as ⟨#Htt, #Hsync, #Hrx, Hrpc, Hdl⟩
   ihave #Htt' := Htt
   iunfold isTT at Htt'
   icases Htt' with ⟨-, #Ht, #Hcons, #Htr, -, #Hch⟩
   ihave #Htr' := Htr
   iunfold isTracer at Htr'
-  icases Htr' with ⟨%sk, %ach, %rm, %fm, #Hsk, #Hsink, -, -, -, -, #Hfm, #Hfl⟩
+  icases Htr' with ⟨%sk, %ach, %rm, %fm, #Hsk, #Hsink, -, -, -, -, #Hfm, -⟩
+  ihave ⟨%fm', %γd, #Hfm', #Hmu, Hgd, Hidle⟩ := dlTok_true t tc $$ Hdl
+  ihave %Hfe := typedPointsto_agree_wand _ _ _ _ _ $$ Hfm Hfm'
+  subst Hfe
   iunfold rxLaws at Hrx
   icases Hrx with ⟨#Hae, #Hrv, #Hpv, #Htn⟩
   iunfold github_com.hashicorp.raft.isRpcChan at Hch
@@ -109,13 +112,18 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       wp_apply wp_Emit sk tc.sc pe (evRecvV go!"append" (nameV snd) (aeReqV rq ents))
           iprop(github_com.hashicorp.raft.reqAnn tc.rc.hk tc.i (.ae snd T prev pt ents lci) ∗
             tc.rc.hk.net.chan tc.i (.ae snd T prev pt ents lci) γs ∗
-            aeReplyObl tc wa rq snd T prev pt ents lci ss) $$ [Hpe Hwreq] as ⟨-, Hann, Hchan, HK⟩
+            aeReplyObl tc wa rq snd T prev pt ents lci ss) $$ [Hpe Hwreq Hidle] as ⟨-, Hann, Hchan, HK⟩
       · iframe Hsink Hpe
         iintro %r
         iunfold aeRxLaw at Hae
-        iapply Hae $$ %rq %snd %T %prev %pt %ents %lci %ss %r %γs Hrq Hwreq
+        iapply Hae $$ %rq %snd %T %prev %pt %ents %lci %ss %r %γs Hidle Hrq Hwreq
       try wp_auto
-      ihave Hcell : flightCell tc «$r0_ptr» $$ [HK Hrcv Hout]
+      wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
+      · iexact Hmu
+      iunfold replyInv at Hinv
+      icases Hinv with ⟨%f0, Hfl0, Hc0⟩
+      imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd'⟩
+      ihave Hcell : flightCell tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd']
       · iunfold flightCell
         iright
         iexists rpc, inC, rpc.RespChan', γs, γc, (github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.AppendEntriesResponse.ty (github_com.hashicorp.raft.aeRespQ tc.γ (github_com.hashicorp.raft.raftAnn tc.rc.hk tc.i) tc.i snd T prev pt ents lci ss)), (github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.AppendEntriesResponse.ty (github_com.hashicorp.raft.aeRespQ tc.γ (wa tc.i) tc.i snd T prev pt ents lci ss))
@@ -123,16 +131,12 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         · ipureintro; exact Hfn
         isplitr
         · ipureintro; exact Hcp
-        iframe Hf Hsp Hrcv Hout
+        iframe Hf Hsp Hrcv Hout Hgd'
         iapply aeFlightStep tc wa rpc p rq snd T prev pt ents lci ss hc $$ [HK]
         iframe Hp Hrq HK
-      wp_apply wp_Lock fm (replyInv t tc) as ⟨Hlk, Hinv⟩
-      · iexact Hfl
-      iunfold replyInv at Hinv
-      icases Hinv with ⟨%f0, Hfl0, -⟩
       wp_auto
-      wp_apply wp_Unlock fm (replyInv t tc) $$ [Hlk Hfl0 Hcell]
-      · iframe Hfl Hlk
+      wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]
+      · iframe Hmu Hlk
         inext
         iunfold replyInv
         iexists «$r0_ptr»
@@ -151,19 +155,29 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iframe Hp Hrq Hann Hchan
         unfold github_com.hashicorp.raft.respCh; iframe Hsp Hprod
       try wp_auto
+      ihave Hdl : dlTok t tc false $$ [Hgd]
+      · iunfold dlTok
+        iexists fm, γd
+        iframe Hfm Hmu Hgd
+        ileft; ipureintro; rfl
       wp_for
-      wp_apply wp_flushReply t tc γa $$ [$Htr] as %b -
+      wp_apply wp_flushReply t tc γa true $$ [$Htr Hdl] as %b Hdl
+      · iright; iexact Hdl
+      icases Hdl with (%h | Hdl)
+      · cases h
       try wp_auto
       wp_if_destruct
-      · wp_apply time.wp_Sleep
-        wp_for_post
-        iframe
+      · rcases b with _ | _
+        · wp_apply time.wp_Sleep
+          wp_for_post
+          iframe
+        · exact absurd (go.intoVal_inj Hif) (by decide)
       · rcases b with _ | _
         · exact absurd rfl Hif
         · rw [ite_eq_left_of_eq_true _ _ (by simp)]
           try wp_auto
           iapply HΦ
-          try itrivial
+          iexact Hdl
     · icases Hk with ⟨%p, %rq, %c0, %T, %li, %lt, %γc, %hc, #Hp, #Hrq, Hwreq, Hout, -⟩
       wp_auto
       simp only [hc]
@@ -189,10 +203,15 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         · iexact Hstep
       try wp_auto
       iunfold rvRxLaw at Hrv
-      imod Hrv $$ %rq %c0 %T %li %lt %γs Hrq Hwreq with ⟨Hann, Hchan, HK⟩
+      imod Hrv $$ %rq %c0 %T %li %lt %γs Hidle Hrq Hwreq with ⟨Hann, Hchan, HK⟩
       simp only [hc]
       wp_auto
-      ihave Hcell : flightCell tc «$r0_ptr» $$ [HK Hrcv Hout]
+      wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
+      · iexact Hmu
+      iunfold replyInv at Hinv
+      icases Hinv with ⟨%f0, Hfl0, Hc0⟩
+      imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd'⟩
+      ihave Hcell : flightCell tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd']
       · iunfold flightCell
         iright
         iexists rpc, inC, rpc.RespChan', γs, γc, (github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.RequestVoteResponse.ty (github_com.hashicorp.raft.rvRespQ tc.γ (github_com.hashicorp.raft.raftAnn tc.rc.hk tc.i) tc.i c0 T li lt)), (github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.RequestVoteResponse.ty (github_com.hashicorp.raft.rvRespQ tc.γ (wa tc.i) tc.i c0 T li lt))
@@ -200,16 +219,12 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         · ipureintro; exact Hfn
         isplitr
         · ipureintro; exact Hcp
-        iframe Hf Hsp Hrcv Hout
+        iframe Hf Hsp Hrcv Hout Hgd'
         iapply rvFlightStep tc wa rpc p rq c0 T li lt hc $$ [HK]
         iframe Hp Hrq HK
-      wp_apply wp_Lock fm (replyInv t tc) as ⟨Hlk, Hinv⟩
-      · iexact Hfl
-      iunfold replyInv at Hinv
-      icases Hinv with ⟨%f0, Hfl0, -⟩
       wp_auto
-      wp_apply wp_Unlock fm (replyInv t tc) $$ [Hlk Hfl0 Hcell]
-      · iframe Hfl Hlk
+      wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]
+      · iframe Hmu Hlk
         inext
         iunfold replyInv
         iexists «$r0_ptr»
@@ -227,19 +242,29 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iframe Hp Hrq Hann Hchan
         unfold github_com.hashicorp.raft.respCh; iframe Hsp Hprod
       try wp_auto
+      ihave Hdl : dlTok t tc false $$ [Hgd]
+      · iunfold dlTok
+        iexists fm, γd
+        iframe Hfm Hmu Hgd
+        ileft; ipureintro; rfl
       wp_for
-      wp_apply wp_flushReply t tc γa $$ [$Htr] as %b -
+      wp_apply wp_flushReply t tc γa true $$ [$Htr Hdl] as %b Hdl
+      · iright; iexact Hdl
+      icases Hdl with (%h | Hdl)
+      · cases h
       try wp_auto
       wp_if_destruct
-      · wp_apply time.wp_Sleep
-        wp_for_post
-        iframe
+      · rcases b with _ | _
+        · wp_apply time.wp_Sleep
+          wp_for_post
+          iframe
+        · exact absurd (go.intoVal_inj Hif) (by decide)
       · rcases b with _ | _
         · exact absurd rfl Hif
         · rw [ite_eq_left_of_eq_true _ _ (by simp)]
           try wp_auto
           iapply HΦ
-          try itrivial
+          iexact Hdl
     · icases Hk with ⟨%p, %rq, %c0, %T, %γc, %hc, #Hp, #Hrq, Hwreq, Hout, -⟩
       wp_auto
       simp only [hc]
@@ -265,10 +290,15 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         · iexact Hstep
       try wp_auto
       iunfold pvRxLaw at Hpv
-      imod Hpv $$ %rq %c0 %T %γs Hrq Hwreq with ⟨Hann, Hchan, HK⟩
+      imod Hpv $$ %rq %c0 %T %γs Hidle Hrq Hwreq with ⟨Hann, Hchan, HK⟩
       simp only [hc]
       wp_auto
-      ihave Hcell : flightCell tc «$r0_ptr» $$ [HK Hrcv Hout]
+      wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
+      · iexact Hmu
+      iunfold replyInv at Hinv
+      icases Hinv with ⟨%f0, Hfl0, Hc0⟩
+      imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd'⟩
+      ihave Hcell : flightCell tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd']
       · iunfold flightCell
         iright
         iexists rpc, inC, rpc.RespChan', γs, γc, (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty (github_com.hashicorp.raft.pvRespQ tc.γ (github_com.hashicorp.raft.raftAnn tc.rc.hk tc.i) c0 T)), (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty (github_com.hashicorp.raft.pvRespQ tc.γ (wa tc.i) c0 T))
@@ -276,16 +306,12 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         · ipureintro; exact Hfn
         isplitr
         · ipureintro; exact Hcp
-        iframe Hf Hsp Hrcv Hout
+        iframe Hf Hsp Hrcv Hout Hgd'
         iapply pvFlightStep tc wa rpc p rq c0 T hc $$ [HK]
         iframe Hp Hrq HK
-      wp_apply wp_Lock fm (replyInv t tc) as ⟨Hlk, Hinv⟩
-      · iexact Hfl
-      iunfold replyInv at Hinv
-      icases Hinv with ⟨%f0, Hfl0, -⟩
       wp_auto
-      wp_apply wp_Unlock fm (replyInv t tc) $$ [Hlk Hfl0 Hcell]
-      · iframe Hfl Hlk
+      wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]
+      · iframe Hmu Hlk
         inext
         iunfold replyInv
         iexists «$r0_ptr»
@@ -303,19 +329,29 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iframe Hp Hrq Hann Hchan
         unfold github_com.hashicorp.raft.respCh; iframe Hsp Hprod
       try wp_auto
+      ihave Hdl : dlTok t tc false $$ [Hgd]
+      · iunfold dlTok
+        iexists fm, γd
+        iframe Hfm Hmu Hgd
+        ileft; ipureintro; rfl
       wp_for
-      wp_apply wp_flushReply t tc γa $$ [$Htr] as %b -
+      wp_apply wp_flushReply t tc γa true $$ [$Htr Hdl] as %b Hdl
+      · iright; iexact Hdl
+      icases Hdl with (%h | Hdl)
+      · cases h
       try wp_auto
       wp_if_destruct
-      · wp_apply time.wp_Sleep
-        wp_for_post
-        iframe
+      · rcases b with _ | _
+        · wp_apply time.wp_Sleep
+          wp_for_post
+          iframe
+        · exact absurd (go.intoVal_inj Hif) (by decide)
       · rcases b with _ | _
         · exact absurd rfl Hif
         · rw [ite_eq_left_of_eq_true _ _ (by simp)]
           try wp_auto
           iapply HΦ
-          try itrivial
+          iexact Hdl
     · icases Hk with ⟨%p, %rq, %c0, %γc, %hc, #Hp, #Hrq, Hwreq, Hout, -⟩
       wp_auto
       simp only [hc]
@@ -358,13 +394,18 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       wp_apply wp_Emit sk tc.sc pe (evRecvV go!"timeoutnow" (nameV c0) {})
           iprop(github_com.hashicorp.raft.reqAnn tc.rc.hk tc.i (.tn c0) ∗ tc.rc.hk.net.chan tc.i (.tn c0) γs ∗
             tnReplyObl tc wa c0)
-          $$ [Hpe Hwreq] as ⟨-, Hann, Hchan, HK⟩
+          $$ [Hpe Hwreq Hidle] as ⟨-, Hann, Hchan, HK⟩
       · iframe Hsink Hpe
         iintro %r
         iunfold tnRxLaw at Htn
-        iapply Htn $$ %rq %c0 %r %γs Hrq Hwreq
+        iapply Htn $$ %rq %c0 %r %γs Hidle Hrq Hwreq
       try wp_auto
-      ihave Hcell : flightCell tc «$r0_ptr» $$ [HK Hrcv Hout]
+      wp_apply wp_Lock fm (replyInv t tc γd) as ⟨Hlk, Hinv⟩
+      · iexact Hmu
+      iunfold replyInv at Hinv
+      icases Hinv with ⟨%f0, Hfl0, Hc0⟩
+      imod flightCell_set tc γd f0 $$ [$Hc0 $Hgd] with ⟨Hgd, Hgd'⟩
+      ihave Hcell : flightCell tc γd «$r0_ptr» $$ [HK Hrcv Hout Hgd']
       · iunfold flightCell
         iright
         iexists rpc, inC, rpc.RespChan', γs, γc, (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.TimeoutNowResponse.ty (github_com.hashicorp.raft.tnRespQ (github_com.hashicorp.raft.raftAnn tc.rc.hk tc.i) c0)), (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.TimeoutNowResponse.ty (github_com.hashicorp.raft.tnRespQ (wa tc.i) c0))
@@ -372,16 +413,12 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         · ipureintro; exact Hfn
         isplitr
         · ipureintro; exact Hcp
-        iframe Hf Hsp Hrcv Hout
+        iframe Hf Hsp Hrcv Hout Hgd'
         iapply tnFlightStep tc wa rpc p rq c0 hc $$ [HK]
         iframe Hp Hrq HK
-      wp_apply wp_Lock fm (replyInv t tc) as ⟨Hlk, Hinv⟩
-      · iexact Hfl
-      iunfold replyInv at Hinv
-      icases Hinv with ⟨%f0, Hfl0, -⟩
       wp_auto
-      wp_apply wp_Unlock fm (replyInv t tc) $$ [Hlk Hfl0 Hcell]
-      · iframe Hfl Hlk
+      wp_apply wp_Unlock fm (replyInv t tc γd) $$ [Hlk Hfl0 Hcell]
+      · iframe Hmu Hlk
         inext
         iunfold replyInv
         iexists «$r0_ptr»
@@ -399,19 +436,29 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iframe Hp Hrq Hann Hchan
         unfold github_com.hashicorp.raft.respCh; iframe Hsp Hprod
       try wp_auto
+      ihave Hdl : dlTok t tc false $$ [Hgd]
+      · iunfold dlTok
+        iexists fm, γd
+        iframe Hfm Hmu Hgd
+        ileft; ipureintro; rfl
       wp_for
-      wp_apply wp_flushReply t tc γa $$ [$Htr] as %b -
+      wp_apply wp_flushReply t tc γa true $$ [$Htr Hdl] as %b Hdl
+      · iright; iexact Hdl
+      icases Hdl with (%h | Hdl)
+      · cases h
       try wp_auto
       wp_if_destruct
-      · wp_apply time.wp_Sleep
-        wp_for_post
-        iframe
+      · rcases b with _ | _
+        · wp_apply time.wp_Sleep
+          wp_for_post
+          iframe
+        · exact absurd (go.intoVal_inj Hif) (by decide)
       · rcases b with _ | _
         · exact absurd rfl Hif
         · rw [ite_eq_left_of_eq_true _ _ (by simp)]
           try wp_auto
           iapply HΦ
-          try itrivial
+          iexact Hdl
 
   · -- an install: refused at once
     iunfold github_com.hashicorp.raft.isRpcP at Hk
@@ -433,7 +480,10 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       ipureintro; simpa using Hne
     try wp_auto
     iapply HΦ
-    try itrivial
+    iunfold dlTok
+    iexists fm, γd
+    iframe Hfm Hmu Hgd
+    iright; iexact Hidle
 
 end proof
 

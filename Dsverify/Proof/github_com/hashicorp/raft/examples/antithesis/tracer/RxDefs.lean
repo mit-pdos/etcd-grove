@@ -11,6 +11,7 @@ reports (`flushReply`, the flight cell's step) before passing it on to the wire'
 
 **The caller's steps** (persistent laws, the hypotheses the protocol's `Proto/` lemmas supply), per kind:
 * at the delivery (`aeRxLaw`, `tnRxLaw`: the report `rpc.recv`; `rvRxLaw`, `pvRxLaw`: no report), from
+  the idle token `flightR null` (helper rxb: the deliverer's, `dlTok`; the reply's obligation gives it back),
   raft's request facts and the wire's request annotation, raft's annotations of the request (`reqAnn`) and
   the reply's obligation;
 * **the reply's obligation** (`aeReplyObl`, ...: exclusive, made at the delivery, spent at the reply): raft's
@@ -124,7 +125,7 @@ and the reply's obligation. -/
 def aeRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop(□ ∀ (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID) (T prev pt : Nat) (ents : RLog)
       (lci : Nat) (ss : Snap) (r : Nat) (γc : SpscNames),
-    aeReq tc.γ rq snd T prev pt ents lci ss -∗ (wa tc.i).req (.ae snd T prev pt ents lci) -∗
+    tc.flightR null -∗ aeReq tc.γ rq snd T prev pt ents lci ss -∗ (wa tc.i).req (.ae snd T prev pt ents lci) -∗
     emitStep tc.sc (evRecvV go!"append" (nameV snd) (aeReqV rq ents)) r
       (fun r' => iprop(tc.sc.R r' ∗ reqAnn tc.rc.hk tc.i (.ae snd T prev pt ents lci) ∗
         tc.rc.hk.net.chan tc.i (.ae snd T prev pt ents lci) γc ∗
@@ -133,20 +134,20 @@ def aeRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
 /-- A RequestVote's delivery (not reported). -/
 def rvRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop(□ ∀ (rq : github_com.hashicorp.raft.RequestVoteRequest) (c0 : SID) (T li lt : Nat) (γc : SpscNames),
-    rvReq tc.γ rq c0 T li lt -∗ (wa tc.i).req (.rv c0 T li lt) ={⊤}=∗
+    tc.flightR null -∗ rvReq tc.γ rq c0 T li lt -∗ (wa tc.i).req (.rv c0 T li lt) ={⊤}=∗
     reqAnn tc.rc.hk tc.i (.rv c0 T li lt) ∗ tc.rc.hk.net.chan tc.i (.rv c0 T li lt) γc ∗
       rvReplyObl tc wa rq c0 T li lt)
 
 /-- A pre-vote's delivery (not reported). -/
 def pvRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop(□ ∀ (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c0 : SID) (T : Nat) (γc : SpscNames),
-    pvReq rq c0 T -∗ (wa tc.i).req (.pv c0 T) ={⊤}=∗
+    tc.flightR null -∗ pvReq rq c0 T -∗ (wa tc.i).req (.pv c0 T) ={⊤}=∗
     reqAnn tc.rc.hk tc.i (.pv c0 T) ∗ tc.rc.hk.net.chan tc.i (.pv c0 T) γc ∗ pvReplyObl tc wa rq c0 T)
 
 /-- A TimeoutNow's delivery: its report `rpc.recv` (an empty request). -/
 def tnRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop(□ ∀ (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c0 : SID) (r : Nat) (γc : SpscNames),
-    tnReq rq c0 -∗ (wa tc.i).req (.tn c0) -∗
+    tc.flightR null -∗ tnReq rq c0 -∗ (wa tc.i).req (.tn c0) -∗
     emitStep tc.sc (evRecvV go!"timeoutnow" (nameV c0) {}) r
       (fun r' => iprop(tc.sc.R r' ∗ reqAnn tc.rc.hk tc.i (.tn c0) ∗ tc.rc.hk.net.chan tc.i (.tn c0) γc ∗
         tnReplyObl tc wa c0)))

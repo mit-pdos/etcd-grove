@@ -456,7 +456,7 @@ theorem server.wp_proof
     (T.R (sidOf (W64 (j : Int))))) $$ [HR0] as %sk #Hsk
   · iframe HR0; iframe #
   wp_apply (wp_TrNew sk (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))))
-    $$ [Hrole0 Hfl0] as %tr' ⟨%γa, #Htr', Hatok, Hbt⟩
+    $$ [Hrole0 Hfl0] as %tr' ⟨%γa, #Htr', Hatok, Hdl, Hbt⟩
   · dsimp only [tcOf, sinkOf]
     iframe Hrole0 Hfl0; iframe #
   try wp_auto
@@ -618,8 +618,8 @@ theorem server.wp_proof
     $$ []
   · iframe #
   wp_apply (wp_TTransport tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int))))) γa tr
-      T.snapP T.wa T.K.W antCodec) as %tt %ch #Htt
-  · dsimp only [tcOf]; iframe #
+      T.snapP T.wa T.K.W antCodec) $$ [Hdl] as %tt %ch #Htt
+  · dsimp only [tcOf]; iframe # Hdl
   ihave #HT := tracer.tt_isTransport wp_ttConsumer wp_ttLocalAddr wp_ttEncodePeer wp_ttDecodePeer
     wp_ttSetHeartbeatHandler wp_ttAppendEntriesPipeline wp_ttAppendEntries wp_ttRequestVote
     wp_ttRequestPreVote wp_ttInstallSnapshot wp_ttTimeoutNow tt tr'

@@ -30,7 +30,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.tracer.New.spec : Prop :=
   ∀ (s : Loc) (tc : TracerCtx GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTraceSink s tc.sc ∗ tc.roleR go!"follower" ∗ tc.flightR null }}
     (App (Val (@! github_com.hashicorp.raft.examples.antithesis.tracer.New)) (Val #s))
-  {{ (t : Loc), RET #t; ∃ γa, isTracer t tc γa ∗ attachTok t tc γa ∗
+  {{ (t : Loc), RET #t; ∃ γa, isTracer t tc γa ∗ attachTok t tc γa ∗ dlTok t tc true ∗
       t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"bootTerm"] ↦ W64 0 }}
 
 end spec

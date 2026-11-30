@@ -45,7 +45,8 @@ theorem Tracer.beforeWrite.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   · wp_auto
     wp_apply wp_await t tc γa $$ [$Htr] as ⟨-, #Hd⟩
     try wp_auto
-    wp_apply wp_flushReply t tc γa $$ [$Htr] as %b -
+    wp_apply wp_flushReply t tc γa false $$ [$Htr] as %b -
+    · ileft; ipureintro; rfl
     try wp_auto
     wp_apply wp_syncRole t tc γa true Q $$ [$Htr HQs] as HQ
     · isplitr
@@ -56,7 +57,8 @@ theorem Tracer.beforeWrite.wp_proof (wp_await : Tracer.await.spec (GF := GF))
     iapply HΦ
     iexact HQ
   · wp_auto
-    wp_apply wp_flushReply t tc γa $$ [$Htr] as %b -
+    wp_apply wp_flushReply t tc γa false $$ [$Htr] as %b -
+    · ileft; ipureintro; rfl
     try wp_auto
     wp_apply wp_syncRole t tc γa false Q $$ [$Htr HQs] as HQ
     · isplitr

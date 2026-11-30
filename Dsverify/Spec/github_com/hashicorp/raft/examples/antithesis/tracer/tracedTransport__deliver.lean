@@ -31,7 +31,8 @@ open github_com.hashicorp.raft.proto (RLog)
 returns. -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.deliver.spec : Prop :=
   ∀ (tt t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (inner : Loc) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTT tt t tc γa inner snapP wa W C ch ∗ syncLaw tc ∗ rxLaws tc wa }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTT tt t tc γa inner snapP wa W C ch ∗ syncLaw tc ∗ rxLaws tc wa ∗
+      dlTok t tc true }}
     (App (Val (tt @!! go.GoType.PointerType tracedTransport.ty @!! go!"deliver")) (Val #()))
   {{ RET #(); False }}
 

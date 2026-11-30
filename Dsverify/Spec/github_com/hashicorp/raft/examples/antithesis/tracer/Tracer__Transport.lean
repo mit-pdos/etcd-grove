@@ -35,7 +35,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.Transport.spe
     (C : net.rpc.CodecSpec GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗
       github_com.hashicorp.raft.examples.hraftnet.rpctransport.isTrans inner tc.γ snapP wa tc.i W C ∗
-      syncLaw tc ∗ rxLaws tc wa }}
+      syncLaw tc ∗ rxLaws tc wa ∗ dlTok t tc true }}
     (App (Val (t @!! go.GoType.PointerType Tracer.ty @!! go!"Transport")) (Val #inner))
   {{ (tt ch : Loc), RET #(interface.mkOk (go.GoType.PointerType tracedTransport.ty) #tt);
       isTT tt t tc γa inner snapP wa W C ch }}

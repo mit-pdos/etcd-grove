@@ -26,12 +26,14 @@ open github_com.hashicorp.raft.examples.antithesis (ReportV encReport reportOwn)
 
 /-- (helper tx) `t.flushReply()`: under `replyMu`, the request in flight's answer, if raft gave it, is
 reported (`flightCell`'s step) and passed on to the transport; it returns whether no request is in flight
-any more. -/
+any more. (helper rxb) The delivering goroutine (`dl`) holds its token `dlTok` at `false` (waiting for its
+reply) and gets it back at the result `b` (at `true`, with the idle token). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.flushReply.spec : Prop :=
-  ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa }}
+  ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (dl : Bool),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗
+      (⌜dl = false⌝ ∨ dlTok t tc false) }}
     (App (Val (t @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.ty @!! go!"flushReply")) (Val #()))
-  {{ (b : Bool), RET #b; True }}
+  {{ (b : Bool), RET #b; ⌜dl = false⌝ ∨ dlTok t tc b }}
 
 end spec
 

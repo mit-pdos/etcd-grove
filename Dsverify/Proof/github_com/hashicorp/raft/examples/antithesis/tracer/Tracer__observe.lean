@@ -72,7 +72,8 @@ theorem Tracer.observe.wp_proof (wp_flushReply : Tracer.flushReply.spec (GF := G
   · subst Hd
     simp only [interface.mkOk, ↓reduceIte, _root_.decide_true]
     wp_auto
-    wp_apply wp_flushReply t tc γa $$ [$Ht] as %b -
+    wp_apply wp_flushReply t tc γa false $$ [$Ht] as %b -
+    · ileft; ipureintro; rfl
     try wp_auto
     wp_apply wp_roleName st
     iunfold obsLaw at Hlaw

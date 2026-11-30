@@ -129,25 +129,31 @@ def replyStep (tc : TracerCtx GF) (rpc : RPC) (resp : RPCResponse) (Q : IProp GF
         (∀ r : Nat,
           emitStep tc.sc (evReplyTNV (nameV c0)) r (fun r' => iprop(tc.sc.R r' ∗ Q)))))))
 
+/-- (helper rxb) **The idle cell** (no request in flight): its half of the taken flag `b` (the other half is the
+delivering goroutine's, `dlTok`), and the idle token `flightR null` unless the deliverer has taken it (`b`). -/
+def nullCell (tc : TracerCtx GF) (γd : GName) : IProp GF :=
+  iprop(∃ b : Bool, ghostVar γd (1 : Qp).half b ∗ (⌜b = true⌝ ∨ tc.flightR null))
+
 open github_com.hashicorp.raft (RPC RPCResponse) in
 /-- (helper tx) **The request in flight `f`** (`replyMu`'s, with the deployment's ghost `flightR`): none, or
 an `*inFlight` (fields never written) whose `in` channel raft answers on (`Pin`; (helper fl, C1) a single-producer
 channel whose consumer's token, at nothing received, the cell keeps; (helper rxa) buffered, capacity `> 0`) and whose `out` channel is the transport's
 (`Pout`, its producer's token at nothing sent), with the step from raft's answer to the wire's (`replyStep`, which leaves
-`flightR null`: the flight is over once its reply is reported). -/
-def flightCell (tc : TracerCtx GF) (f : Loc) : IProp GF :=
-  iprop((⌜f = null⌝ ∗ tc.flightR null) ∨
+`flightR null`: the flight is over once its reply is reported). (helper rxb) The taken flag `γd`: at no request
+in flight, `nullCell`; in flight, its half at `false` (the deliverer is waiting for the reply). -/
+def flightCell (tc : TracerCtx GF) (γd : GName) (f : Loc) : IProp GF :=
+  iprop((⌜f = null⌝ ∗ nullCell tc γd) ∨
     ∃ (rpc : RPC) (inC outC : GoChan) (γi γo : SpscNames) (Pin Pout : RPCResponse → IProp GF),
-      ⌜f ≠ null⌝ ∗ ⌜0 < sint.Z γi.chanName.chanCap⌝ ∗
+      ⌜f ≠ null⌝ ∗ ⌜0 < sint.Z γi.chanName.chanCap⌝ ∗ ghostVar γd (1 : Qp).half false ∗
       f ↦□ github_com.hashicorp.raft.examples.antithesis.tracer.inFlight.mk rpc inC outC ∗
       isSpsc (V := RPCResponse) γi inC (fun _ v => Pin v) (fun _ => iprop(False)) ∗ spscConsumer (V := RPCResponse) γi [] ∗
       github_com.hashicorp.raft.respCh γo outC Pout ∗
       (∀ resp, Pin resp -∗ |={⊤}=> replyStep tc rpc resp iprop(Pout resp ∗ tc.flightR null)))
 
 /-- `replyMu`'s invariant: the request in flight. -/
-def replyInv (t : Loc) (tc : TracerCtx GF) : IProp GF :=
+def replyInv (t : Loc) (tc : TracerCtx GF) (γd : GName) : IProp GF :=
   iprop(∃ f : Loc,
-    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"flight"] ↦ f ∗ flightCell tc f)
+    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"flight"] ↦ f ∗ flightCell tc γd f)
 
 /-- **A `*Tracer` of `tc`** (persistent): its sink, its `attached` broadcast channel (names `γa`), its two
 locks. -/
@@ -160,11 +166,107 @@ def isTracer (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) : IProp GF :=
     t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"roleMu"] ↦□ rm ∗
     sync.isMutex rm (roleInv t tc) ∗
     t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"replyMu"] ↦□ fm ∗
-    sync.isMutex fm (replyInv t tc))
+    ∃ γd : GName, sync.isMutex fm (replyInv t tc γd))
 
 instance isTracer_persistent (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) :
     Persistent (isTracer (GF := GF) t tc γa) := by
   unfold isTracer; infer_instance
+
+/-- (helper rxb) **The delivering goroutine's token** (`deliver`'s, exclusive): `replyMu` with its taken flag `γd`,
+the flag's other half at `b`; at `b` (no request in flight, the idle cell taken), the idle token `flightR null`. -/
+def dlTok (t : Loc) (tc : TracerCtx GF) (b : Bool) : IProp GF :=
+  iprop(∃ (fm : Loc) (γd : GName),
+    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"replyMu"] ↦□ fm ∗
+    sync.isMutex fm (replyInv t tc γd) ∗ ghostVar γd (1 : Qp).half b ∗ (⌜b = false⌝ ∨ tc.flightR null))
+
+theorem dlTok_true (t : Loc) (tc : TracerCtx GF) :
+    dlTok t tc true ⊢ ∃ (fm : Loc) (γd : GName),
+      t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"replyMu"] ↦□ fm ∗
+      sync.isMutex fm (replyInv t tc γd) ∗ ghostVar γd (1 : Qp).half true ∗ tc.flightR null := by
+  iintro Hd
+  iunfold dlTok at Hd
+  icases Hd with ⟨%fm, %γd, #H1, #H2, Hg, (%h | Hi)⟩
+  · cases h
+  · iexists fm, γd
+    iframe H1 H2 Hg Hi
+
+/-- (helper rxb) The deliverer's set: its half at `true` (the idle cell taken) refutes a request in flight; both
+halves become `false`. -/
+theorem flightCell_set (tc : TracerCtx GF) (γd : GName) (f : Loc) :
+    flightCell tc γd f ∗ ghostVar γd (1 : Qp).half true ⊢
+      |={⊤}=> ghostVar γd (1 : Qp).half false ∗ ghostVar γd (1 : Qp).half false := by
+  iintro ⟨Hc, Hg⟩
+  iunfold flightCell at Hc
+  icases Hc with (⟨-, Hn⟩ | ⟨%rpc, %inC, %outC, %γi, %γo, %Pin, %Pout, -, -, Hg', -⟩)
+  · iunfold nullCell at Hn
+    icases Hn with ⟨%b, Hg', -⟩
+    imod ghostVar_update_halves false γd true b $$ Hg Hg' with ⟨Hg, Hg'⟩
+    imodintro
+    iframe Hg Hg'
+  · ihave %h := ghostVar_agree γd true _ false _ $$ Hg Hg'
+    cases h
+
+/-- (helper rxb) A flush at the idle cell: the deliverer (its half at `false`) takes the idle token. -/
+theorem nullCell_flush (tc : TracerCtx GF) (γd : GName) (dl : Bool) :
+    nullCell tc γd ∗ (⌜dl = false⌝ ∨ ghostVar γd (1 : Qp).half false) ⊢
+      |={⊤}=> nullCell tc γd ∗ (⌜dl = false⌝ ∨ ghostVar γd (1 : Qp).half true ∗ tc.flightR null) := by
+  iintro ⟨Hn, (%h | Hg)⟩
+  · imodintro
+    iframe Hn
+    ileft; ipureintro; exact h
+  · iunfold nullCell at Hn
+    icases Hn with ⟨%b, Hg', Hi⟩
+    ihave %h := ghostVar_agree γd b _ false _ $$ Hg' Hg
+    subst h
+    icases Hi with (%h | Hi)
+    · cases h
+    imod ghostVar_update_halves true γd false false $$ Hg' Hg with ⟨Hg', Hg⟩
+    imodintro
+    isplitl [Hg']
+    · iunfold nullCell
+      iexists true
+      iframe Hg'
+      ileft; ipureintro; rfl
+    iright
+    iframe Hg Hi
+
+/-- (helper rxb) A reported reply leaves the idle cell. -/
+theorem nullCell_of (tc : TracerCtx GF) (γd : GName) :
+    ghostVar γd (1 : Qp).half false ∗ tc.flightR null ⊢ nullCell tc γd := by
+  iintro ⟨Hg, Hi⟩
+  iunfold nullCell
+  iexists false
+  iframe Hg Hi
+
+/-- (helper rxb) The deliverer's token from its pieces. -/
+theorem dlTok_close (t : Loc) (tc : TracerCtx GF) (fm : Loc) (γd : GName) (dl b : Bool) :
+    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"replyMu"] ↦□ fm ∗
+      sync.isMutex fm (replyInv t tc γd) ∗
+      (⌜dl = false⌝ ∨ ghostVar γd (1 : Qp).half b ∗ (⌜b = false⌝ ∨ tc.flightR null)) ⊢
+      (⌜dl = false⌝ ∨ dlTok t tc b) := by
+  iintro ⟨#H1, #H2, (%h | ⟨Hg, Hi⟩)⟩
+  · ileft; ipureintro; exact h
+  · iright
+    iunfold dlTok
+    iexists fm, γd
+    iframe H1 H2 Hg Hi
+
+/-- (helper rxb) `flushReply`'s lock: `isTracer`'s, or the deliverer's (`dlTok`'s, the same `replyMu`). -/
+theorem flush_open (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (dl : Bool) :
+    isTracer t tc γa ∗ (⌜dl = false⌝ ∨ dlTok t tc false) ⊢ ∃ (fm : Loc) (γd : GName),
+      t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"replyMu"] ↦□ fm ∗
+      sync.isMutex fm (replyInv t tc γd) ∗ (⌜dl = false⌝ ∨ ghostVar γd (1 : Qp).half false) := by
+  iintro ⟨#Ht, (%h | Hd)⟩
+  · iunfold isTracer at Ht
+    icases Ht with ⟨%s, %ch, %rm, %fm, -, -, -, -, -, -, #Hfm, %γd, #Hfl⟩
+    iexists fm, γd
+    iframe Hfm Hfl
+    ileft; ipureintro; exact h
+  · iunfold dlTok at Hd
+    icases Hd with ⟨%fm, %γd, #Hfm, #Hfl, Hg, -⟩
+    iexists fm, γd
+    iframe Hfm Hfl
+    iright; iexact Hg
 
 /-- **What `Attach` needs to publish**: the `r` field (nil), the channel's close. -/
 def attachTok (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) : IProp GF :=
