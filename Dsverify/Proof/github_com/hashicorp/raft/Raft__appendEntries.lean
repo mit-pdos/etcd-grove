@@ -409,7 +409,9 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     (wp_Bool_Load : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.appendEntries.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq snd T prev pt ents lci ss γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag⟩
+  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag, Hann⟩
+  iunfold reqAnn at Hann
+  icases Hann with ⟨#HannT, Hannq, Hannf⟩
   unfold mainOwnAt
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %cli, %lch, %γl, %bs, %cmp, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hstl,
     -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfl, #Hcfc, %Hccfg, #Hcmi, #Hlch, #Hlchan,
@@ -488,6 +490,8 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst] as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
       · isplitl []
         · simp only [tpRes]; iexact HokT
+        isplitl []
+        · unfold pendAnn; iright; iexists snd; iexact HannT
         · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
       wp_join_done
       iexists stFollower, _, { rv0 with Term' := rq.Term' }
@@ -552,6 +556,8 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst] as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
           · isplitl []
             · simp only [tpRes]; iexact HokT
+            isplitl []
+            · unfold pendAnn; iright; iexists snd; iexact HannT
             · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
           wp_join_done
           iexists stFollower, _, { rv0 with Term' := rq.Term' }

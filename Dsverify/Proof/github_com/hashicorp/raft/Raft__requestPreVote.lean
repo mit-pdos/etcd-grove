@@ -90,7 +90,7 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
     (wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.requestPreVote.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq c T γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag⟩
+  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag, Hann⟩
   unfold mainOwnAt
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hstl,
     -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hccfg, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩

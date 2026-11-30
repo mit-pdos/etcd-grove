@@ -73,7 +73,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
       iright
       unfold github_com.hashicorp.raft.isRpcP
       iexists p, _, snd, T, s0, st, v.data, ⟨go.GoType.PointerType github_com.hashicorp.raft.examples.snapstore.Reader.ty, #rd⟩, γc
-      iframe Hp Hbag
+      ihave #Hann := github_com.hashicorp.raft.reqAnn_trivial (GF := GF) i (.is snd T s0 st)
+      iframe Hp Hbag Hann
       isplitr
       · ipureintro; exact ⟨rfl, rfl⟩
       isplitr [HR HsP]

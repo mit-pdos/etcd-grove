@@ -78,7 +78,7 @@ theorem github_com.hashicorp.raft.Raft.pipelineDecode.wp_proof
     imod qpool.giveBack peerLockN γpl _ ⊤ (by solve_ndisj) tid $$ [$Hplp $Hloan $Hown] with Htok
     unfold pipeFut
     icases Hfut with ⟨%fI, %args, %resp, %rq, %snd, %prev, %pt, %ents, %lci, %ss, %rp, %Hfi, #Hargs,
-      #Haer, Hresp, Hpr, #HReq, #HResp, #HStart⟩
+      #Haer, Hresp, Hpr, -, #HReq, #HResp, #HStart⟩
     subst Hfi
     wp_auto
     wp_bind (App (Val #(methods fI.ty _ fI.v)) _)

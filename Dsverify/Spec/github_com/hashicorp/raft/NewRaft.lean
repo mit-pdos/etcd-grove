@@ -44,12 +44,12 @@ abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
   ∀ (cp : Loc) (c : Config) (fsmI logsI stableI snapsI transI : GoInterfaceOk) (rpcCh : Loc)
     (γ : GNames) (i : SID) (rc : RCtx GF) (eof : GoInterface) (X : SrvDur) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cp ↦ c ∗ ⌜cfgOk c i⌝ ∗
-     isFSM fsmI γ i rc.fsmOwn rc.respP rc.snapP ∗ ⌜fsmNotBatching fsmI⌝ ∗
+     isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ ⌜fsmNotBatching fsmI⌝ ∗
      isLogStore logsI rc.ownL (logWin γ rc i) ∗ ⌜go.typeSetContains logsI.ty MonotonicLogStore.ty = false⌝ ∗
      ⌜c.RestoreCommittedLogs' = false ∨ go.typeSetContains logsI.ty CommitTrackingLogStore.ty = true⌝ ∗
      isStableStore stableI rc.ownS (stWin γ rc i) ∗ isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗
      globalAddr io.EOF ↦□ eof ∗
-     isTransport transI γ rc.snapP i rpcCh ∗ ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
+     isTransport transI γ rc.hk rc.snapP i rpcCh ∗ ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
      Inv γ ∗ isSrv γ i ∗ srvDurInvRaw γ rc i ∗
      srvVP rc X.s X.tp X.dp ∗ stVS rc X.D X.A.staged ∗ termV rc X.s.term ∗ cidxV rc X.s.cidx ∗
      monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∗

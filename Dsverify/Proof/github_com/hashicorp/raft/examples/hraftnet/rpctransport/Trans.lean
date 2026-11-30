@@ -90,7 +90,7 @@ def isTrans (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (i : 
     "#Hlocal" ∷ t.[Transport, go!"local"] ↦□ (i : GoString) ∗
     "#Htimeout" ∷ t.[Transport, go!"timeout"] ↦□ d ∗
     "#Hconsumer" ∷ t.[Transport, go!"consumer"] ↦□ ch ∗
-    "#Hrpc" ∷ isRpcChan γ snapP i ch ∗
+    "#Hrpc" ∷ isRpcChan γ RaftHooks.trivial snapP i ch ∗
     "#Hpeers" ∷ t.[Transport, go!"peers"] ↦□ pm ∗
     "#Hpm" ∷ pm ↦$□ P ∗
     "#HP" ∷ ([∗map] a ↦ p ∈ P, peerOk γ snapP W a p) ∗
@@ -258,7 +258,7 @@ def isPip (p : Loc) (γ : GNames) (j : SID) (T : Nat) : IProp GF :=
     "#Hcc" ∷ p.[pipeline, go!"closeCh"] ↦□ cc ∗
     "#Htr" ∷ isTrans t γ snapP i W C ∗
     "#Hqb" ∷ isChanBag (V := Loc) γq q (futQ γ T) ∗
-    "#Hcb" ∷ isChanBag (V := GoInterface) γc cons (pipeFut γ j T) ∗
+    "#Hcb" ∷ isChanBag (V := GoInterface) γc cons (pipeFut γ RaftHooks.trivial j T) ∗
     "#Hlock" ∷ sync.isMutex (p.[pipeline, go!"mu"]) (pipLocked p cc γcl) ∗
     "#Hclose" ∷ ownBroadcastChan cc γcl iprop(True) .Unknown)
 

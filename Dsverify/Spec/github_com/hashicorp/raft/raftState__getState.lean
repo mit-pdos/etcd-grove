@@ -26,7 +26,7 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- `(*raftState).getState`: Called through `*Raft` (promoted). Strong form: with a fraction of the role ghost variable (the main goroutine's half, or a quarter it lent, #68 H2 R6), the exact value; weak form: one of the three states. -/
 abbrev github_com.hashicorp.raft.raftState.getState.spec : Prop :=
-  (∀ (r : Loc) (rc : RCtx GF) (q : Qp) (st : w32),
+  (∀ (r : Loc) (rc : RCtx GF) (st : w32) (q : Qp),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ stateCell r rc ∗ ghostVar rc.dur.role q st }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"getState")) (Val #()))
   {{ RET #st; ghostVar rc.dur.role q st }}) ∧

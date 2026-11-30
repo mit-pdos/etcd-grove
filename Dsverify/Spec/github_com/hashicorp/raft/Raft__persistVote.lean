@@ -31,6 +31,7 @@ abbrev github_com.hashicorp.raft.Raft.persistVote.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst g ∗ cs ↦*□ c ∗ candIs γ c s.term li lt ∗
      ghostVar rc.dur.role (1 : Qp).half st ∗
+     pendAnn rc.hk i s (.vote c li lt) ∗
      ⌜uint.nat t = s.term ∧ s.vterm < s.term ∧ upToDate li lt s.log⌝ }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"persistVote")) (Val #t)) (Val #cs))
   {{ RET #interface.nil; srvV rc { s with vterm := s.term, vcand := c } ∗

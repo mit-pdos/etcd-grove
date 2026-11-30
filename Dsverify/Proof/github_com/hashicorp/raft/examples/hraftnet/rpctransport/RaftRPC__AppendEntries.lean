@@ -85,8 +85,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
       · ipureintro; rfl
       ileft
       unfold github_com.hashicorp.raft.aeRpcP
+      ihave #Hann := github_com.hashicorp.raft.reqAnn_trivial (GF := GF) i (.ae snd T prev pt ents lci)
       iexists p, _, snd, T, prev, pt, ents, lci, ss, γc
-      iframe Hp Hb
+      iframe Hp Hb Hann
       isplitr
       · ipureintro; rfl
       unfold github_com.hashicorp.raft.aeReq github_com.hashicorp.raft.hdrOk

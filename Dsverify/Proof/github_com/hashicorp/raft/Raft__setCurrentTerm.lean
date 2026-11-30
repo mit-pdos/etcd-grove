@@ -33,7 +33,7 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
     (wp_rs_setCurrentTerm : github_com.hashicorp.raft.raftState.setCurrentTerm.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.setCurrentTerm.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s sst g t tp st => by
-  wp_start as ⟨#Hr, Hs, Hpw, Hst, Htp, Hro, %Htp⟩
+  wp_start as ⟨#Hr, Hs, Hpw, Hst, Htp, Hro, #Ha, %Htp⟩
   ihave #Hg := pkgGlobals_access $$ Hpkg
   unfold pkgGlobals
   icases Hg with ⟨-, ⟨%k0, #Hk0, #Hk0s⟩, -, -, -⟩
@@ -49,7 +49,7 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
     iprop(ghostVar rc.dur.pw 1 (none : Option Pend) ∗ srvVP rc s (some tp) none ∗
       stVS rc { sst with ints := sst.ints.insert (go!"CurrentTerm" : List w8) (W64 (uint.nat t)) } g ∗
       ghostVar rc.dur.role (1 : Qp).half st)
-    $$ Hdur Hpw Hs Hst Htp Hro
+    $$ Hdur Hpw Hs Hst Htp Ha Hro
   ihave Hwin2 := Hwin $$ []
   · iintro Hro Hpw Hs Hst; imodintro; iframe
   imod Hwin2 with ⟨HW, HAU⟩

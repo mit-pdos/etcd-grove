@@ -38,8 +38,8 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
     (wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG))
     (wp_Bool_Store : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.timeoutNow.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i rpc p rq γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, #Hbag⟩
+  fun r γ rc i rpc p rq γc s st tid c => by
+  wp_start as ⟨#Hr, Hm, Htok, Hp, #Hbag, Hann⟩
   ihave #Hcft := isRaft_cftCell r γ rc i $$ Hr
   wp_auto
   wp_apply wp_setLeader r γ rc i _ _ $$ [$Hr $Htok] as Htok

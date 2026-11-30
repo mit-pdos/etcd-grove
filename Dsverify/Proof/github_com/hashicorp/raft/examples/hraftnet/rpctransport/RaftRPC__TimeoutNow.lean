@@ -69,8 +69,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Timeout
       isplitr
       · ipureintro; rfl
       iright; iright; iright
+      ihave #Hann := github_com.hashicorp.raft.reqAnn_trivial (GF := GF) i (.tn c)
       iexists p, _, c, γc
-      iframe Hp Hb
+      iframe Hp Hb Hann
       isplitr
       · ipureintro; rfl
       unfold github_com.hashicorp.raft.tnReq github_com.hashicorp.raft.hdrOk

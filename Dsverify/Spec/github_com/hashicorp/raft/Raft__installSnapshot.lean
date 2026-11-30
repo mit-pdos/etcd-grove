@@ -40,7 +40,7 @@ abbrev github_com.hashicorp.raft.Raft.installSnapshot.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (req : Loc) (s : SState) (st : w32)
     (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-      mainOwnAt r γ rc i s st ∗ isRpcP γ rc.snapP i rpc ∗
+      mainOwnAt r γ rc i s st ∗ isRpcP γ rc.hk rc.snapP i rpc ∗
       ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType InstallSnapshotRequest.ty) #req⌝ ∗
       rtok tid }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"installSnapshot")) (Val #rpc))

@@ -35,7 +35,7 @@ then having another leader (so `runCandidate` cannot win it after its log change
 abbrev github_com.hashicorp.raft.Raft.processRPC.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (s : SState) (st : w32) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-      mainOwnAt r γ rc i s st ∗ rpcP γ rc.snapP i rpc ∗ rtok tid }}
+      mainOwnAt r γ rc i s st ∗ rpcP γ rc.hk rc.snapP i rpc ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"processRPC")) (Val #rpc))
   {{ RET #(); ∃ (s' : SState) (st' : w32), mainOwnAt r γ rc i s' st' ∗ rtok tid ∗
       (⌜st' = stFollower ∨ (st' = st ∧ s'.term = s.term ∧ s'.log = s.log) ∨

@@ -28,7 +28,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.delive
   ∀ (t : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (i : github_com.hashicorp.raft.proto.SID) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (cmd data : GoInterface) (hb : Bool) (Q : github_com.hashicorp.raft.RPCResponse → IProp GF),
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP i W C ∗
         (∀ (ch : Loc) (γc : ChanNames), isChanBag (V := github_com.hashicorp.raft.RPCResponse) γc ch Q -∗
-          (github_com.hashicorp.raft.rpcP γ snapP i (github_com.hashicorp.raft.RPC.mk cmd data ch) ∧
+          (github_com.hashicorp.raft.rpcP γ github_com.hashicorp.raft.RaftHooks.trivial snapP i (github_com.hashicorp.raft.RPC.mk cmd data ch) ∧
            (⌜hb = true⌝ -∗ github_com.hashicorp.raft.hbRpcP γ i (github_com.hashicorp.raft.RPC.mk cmd data ch)))) }}
       (App (App (App (Val (t @!! go.GoType.PointerType Transport.ty @!! go!"deliver")) (Val #cmd)) (Val #data)) (Val #hb))
     {{ (res err : GoInterface), RET (PairV #res #err);
