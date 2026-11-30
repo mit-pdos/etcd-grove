@@ -458,6 +458,92 @@ theorem revOk_lbD [go_etcd_io.raft.v3.Assumptions] (γr : ServerRaftNames) (γk 
   · ihave H := kvPfxP_seen γk cmpP γ.γc okC γ.γh γ.σ₀ γr (sint.Z r) $$ Hpfx Hkv Hlbz
     iexact H
 
+/-- **The compactors' invariant at the start** (`cinv_alloc`'s): the owner's half of the prefix's ghost variable at
+the empty value (`kvPfxP_alloc`'s, the prefix holding no key-value and no change at the start). -/
+theorem cinvD_alloc (γk : KVNames) (γc γh : GName) (σ₀ : KVState) (E : CoPset) :
+    ghostVar (GF := GF) γc (1 : Qp).half pfxV0 ⊢ |={E}=> ∃ seen : GName, cinvD γk ⟨seen, γc, γh, σ₀⟩ := by
+  iintro Hc
+  imod dghostVar_alloc (GF := GF) false with ⟨%γs, Hf⟩
+  imod (inv_alloc (client.kvClientN .@ cmpS) E
+      iprop(∃ v, ghostVar γc (1 : Qp).half v ∗ Wc (GF := GF) γk ⟨γs, γc, γh, σ₀⟩ v)) $$ [Hc Hf] with #Hinv
+  · inext; iexists pfxV0; iframe Hc
+    iunfold Wc
+    isplitl [Hf]
+    · iunfold keyOkV; ileft; iframe Hf; ipureintro; rfl
+    iunfold histOkV; iexists []
+    isplitr
+    · ipureintro
+      exact ⟨fun s hs => by simp [pfxV0, keyValueV] at hs, fun rc hrc => by simp [pfxV0] at hrc⟩
+    iapply BigSepL.bigSepL_nil.2; itrivial
+  imodintro
+  iexists γs
+  iunfold cinvD
+  iexact Hinv
+
+/-! ### The writer's prefix (`WriterAt`'s puts of `compactor.WriteKeyShared`) -/
+
+/-- **The writer's prefix** (`WriteKeyShared = "/k8sdist-compactor/w"` is under it). -/
+def cwP : GoString := "/k8sdist-compactor/"
+
+/-- The writer's owner invariant's name. -/
+abbrev cwS : String := "k8sw"
+
+/-- **The writer's discipline**: none. -/
+def okW (_ : mvcc.Change) : Prop := True
+
+/-- **The writer's ghost names**: the prefix's ghost variable (the owner's half, from `kvPfxP_alloc`), the history
+and the start. -/
+structure WNamesD where
+  γw : GName
+  γh : GName
+  σ₀ : KVState
+
+/-- **The writer's owner invariant** (nothing kept besides the view's half). -/
+def winvD (γ : WNamesD) : IProp GF :=
+  inv (client.kvClientN .@ cwS) iprop(∃ v : PfxV, ghostVar γ.γw (1 : Qp).half v ∗ (fun _ => iprop(True)) v)
+
+/-- **What the writer's machine holds** (persistent). -/
+def writerShare (γk : KVNames) (γ : WNamesD) : IProp GF :=
+  iprop(kvPfxHP γk cwP γ.γw okW γ.γh γ.σ₀ ∗ winvD γ ∗ monoListLbOwn γ.γh γ.σ₀.changes)
+
+instance writerShare_persistent (γk : KVNames) (γ : WNamesD) :
+    Persistent (writerShare (GF := GF) γk γ) := by
+  unfold writerShare winvD; infer_instance
+
+/-- **The writer's owner invariant at the start.** -/
+theorem winvD_alloc (γw γh : GName) (σ₀ : KVState) (E : CoPset) :
+    ghostVar (GF := GF) γw (1 : Qp).half pfxV0 ⊢ |={E}=> winvD ⟨γw, γh, σ₀⟩ := by
+  iintro Hw
+  iunfold winvD
+  iapply inv_alloc
+  inext; iexists pfxV0; iframe Hw
+
+/-- **The writer's put** of a key under `cwP`, at a member's KV names (fired at most once; nothing told). -/
+theorem putAuW (γk γk' : KVNames) (hs : kvSame γk' γk) (γ : WNamesD) (k v : GoString) (hk : cwP <+: k) :
+    writerShare (GF := GF) γk γ ⊢ kvOpAu1 γk' (.put (client.putKeyOp k v)) (fun _ => iprop(True)) := by
+  have he : etcdKV (GF := GF) γk' = etcdKV γk := funext fun σ => (etcdKV_same γk γk' hs σ).symm
+  iintro #Hsh
+  iunfold writerShare at Hsh
+  icases Hsh with ⟨#Hpfx, #Hinv, #Hlb⟩
+  iunfold winvD at Hinv
+  unfold kvOpAu1 kvAu1
+  rw [he]
+  iapply (kvPfxP_au1H γk cwP γ.γw okW γ.γh γ.σ₀ cwS (by decide) (fun _ => iprop(True)) γ.σ₀.changes
+    (kvOpStep (.put (client.putKeyOp k v))) (pfxLocal_putKey cwP k v hk) (fun _ _ _ _ _ _ _ => trivial) _)
+  isplitr
+  · iexact Hpfx
+  isplitr
+  · iexact Hinv
+  isplitr
+  · iexact Hlb
+  iintro %σ %Hσ Hh -
+  obtain ⟨-, -, new, hnew, -⟩ := (pfxLocal_putKey cwP k v hk).2 σ
+  have hpre : σ.changes <+: (kvOpStep (.put (client.putKeyOp k v)) σ).changes := ⟨new, hnew.symm⟩
+  imod (monoListAuthOwn_update (GF := GF) _ hpre) $$ Hh with ⟨Hh, -⟩
+  imodintro
+  iframe Hh
+  isplit <;> itrivial
+
 end aus
 
 end k8s_dist
