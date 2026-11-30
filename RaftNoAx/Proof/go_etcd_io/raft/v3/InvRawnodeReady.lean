@@ -1549,6 +1549,12 @@ abbrev ownRawNodeReadyS (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r
   -- (2026-11-01, durability stage I fix G2) as `ownRawNode`'s: the recorded role and durable state
   "%Hrole" ∷ ⌜rs.role = sv.RaftState'⌝ ∗
   "#Hdur" ∷ durTie γ rs s ∗
+  -- (2026-11-30, #66 tier 2, T2 step 2b) `ownRawNode`'s view of the last cut state: before the
+  -- hand-out (`h = false`) at `rs.dur`; after it at the `Ready`'s batch's state (the cut set it;
+  -- `acceptReady` records it as `rs.dur`)
+  "Hdd" ∷ cview γ id CrashNames.d (1 : Qp).half
+    (if h then readyDurable rs.dur (HardStateM.mk s.term s.vote s.logst.committed) L es
+     else rs.dur) ∗
   -- (2026-11-01, durability stage II (i)) what the `Ready` cuts from (`PersistCut`, of the log
   -- before the hand-out, which the hand-out replaces by the whole log)
   "%Hpst" ∷ ⌜PersistCut s.logst⌝ ∗
@@ -1736,10 +1742,11 @@ theorem ownRawNodeReady_abandon (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNS
     (Hunp0.trans Hunp.symm) Hsnap (by show StepsOk _ rs.steps; rw [Hsteps0]; trivial) Htrm
     Hstor Hpvoff rfl rfl
     (Int.le_refl _) ⟨Hrnfl.1, fun h => absurd Hrnfl.2 (Int.not_le.2 h)⟩ Hloan.1
-    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hlc Hsloc Hhist [Hledger] [Hdur] [Hrntr]
+    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hlc Hsloc Hhist [Hledger] [Hdur] [Hrntr] [Hdd]
   · unfold restoreLedger restoreClock queuedRestoreTerms localInstallations; iexact Hledger
   · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) $$ Hdur
   · iapply rnTrace_congr γ _ id c (s := s) (s' := s') rfl rfl rfl rfl rfl $$ Hrntr
+  · iExactEq Hdd; first | rfl | simp
 
 -- (2026-10-26, raft's signature, stage 1) `readyIdx` moved to `Proof.go_etcd_io.raft.v3.ApiVocab`.
 
@@ -2683,9 +2690,18 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   have Hp' := congrArg HardStateM.Term' Hhseq
   have Hv' := congrArg HardStateM.Vote' Hhseq
   have Hc' := congrArg HardStateM.Commit' Hhseq
+  -- (2026-11-30, T2 step 2b) with the node's view of the last cut state, `rs.dur`, set to the batch's
+  -- (stage 3: the clause against `rs.dur` handed out here gives the lag cut's witness, `cutWitV_cut`)
   imod ownRaftGhost_cut E γ id (toPState s) x qf g (readyDurable rs.dur (phsNext rs.phs hrd0) L es)
-    [] (toPState s).outbox HE HC (by simp) Hp' Hv' Hc' Hbc (by simp) $$ Hdf Hnc Hlive Hfree Hghost
-    with ⟨Hnc, Hlive, %W, Hpb, Hghost, #Hout', Hcr, Htk⟩
+    [] (toPState s).outbox rs.dur HE HC (by simp) Hp' Hv' Hc' Hbc (by simp)
+    $$ Hdf Hnc Hlive Hfree Hghost [Hdd]
+    with ⟨Hnc, Hlive, Hdd, -, -, %W, Hpb, Hghost, #Hout', Hcr, Htk⟩
+  · iExactEq Hdd; first | rfl | simp
+  ihave Hdd : cview γ id CrashNames.d (1 : Qp).half
+      (if true then readyDurable ({ rs with bw := W } : RNState).dur
+        (HardStateM.mk s.term s.vote s.logst.committed) L es
+       else ({ rs with bw := W } : RNState).dur) $$ [Hdd]
+  · iExactEq Hdd; simp [Hhseq]
   -- the messages handed out: behind the batch's fragments, and at role leader at once
   ihave #Hmw : iprop([∗list] q ∈ ms, □ (durFrags γ id W -∗ isRaftMsg γ id q.st)) $$ []
   · iapply bigSepL_wand_distrib
@@ -2748,7 +2764,7 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
   · iexists c, fp, ds, rnv, sv, hprev
     simp only [named, ↓reduceIte]
     iframe Hrn Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hcommitted Hrdsoft
-      Hrdrs Hce Hce_cap Hents Hsloc Hhist Hledger Hmsgl Hsrcs Hmsnap Hout2 Hstrecs2 Hrdz2 Hdur2 Hrdhard2 Hrdlead2 Hrntr
+      Hrdrs Hce Hce_cap Hents Hsloc Hhist Hledger Hmsgl Hsrcs Hmsnap Hout2 Hstrecs2 Hrdz2 Hdur2 Hrdhard2 Hrdlead2 Hrntr Hdd
     isplitl
     · iunfold ownRaftPhysReady
       iexists rsl, sl1, sl2, ms1, ms2
@@ -2899,6 +2915,8 @@ def ownRawNodeIdle (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) : IProp
   -- (2026-11-01, durability stage I fix G2) as `ownRawNode`'s
   "%Hrole" ∷ ⌜rs.role = sv.RaftState'⌝ ∗
   "#Hdur" ∷ durTie γ rs s ∗
+  -- (2026-11-30, #66 tier 2, T2 step 2b) as `ownRawNode`'s
+  "Hdd" ∷ cview γ id CrashNames.d (1 : Qp).half rs.dur ∗
   -- (2026-11-01, durability stage II (m)) as `ownRawNode`'s, and nothing new in the hard state:
   -- empty, or `prevHardSt`'s (`HasReady`'s test)
   "%Hphs" ∷ ⌜PhsOk rs s⌝ ∗
@@ -2943,12 +2961,13 @@ theorem ownRawNodeIdle_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
       restoreLedger γ id rs.sn s -∗
       durTie γ rs s -∗
       rnTrace γ rnv.raft' id c rs.delivered s -∗
+      cview γ id CrashNames.d (1 : Qp).half rs.dur -∗
       ownRawNodeIdle γ rn id rs := by
-  iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hsloc #Hhist Hledger #Hdur Hrntr
+  iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hsloc #Hhist Hledger #Hdur Hrntr Hdd
   unfold ownRawNodeIdle
   iexists s, c, fp, ds, rnv, sv, hprev, steps
   simp only [named]
-  iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr
+  iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
   ipureintro
   exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
     Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hidle, Hsdt, Hrole, Hphs, Hhsi, Hgtr, Hglq⟩
@@ -2959,7 +2978,7 @@ theorem ownRawNodeIdle_ownRawNode (γ : RaftNames) (rn : Loc) (id : w64) (rs : R
   iNamed H
   iapply ownRawNode_intro_tr γ rn id rs s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp
     Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan
-    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr
+    Hsdt Hrole Hphs $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
 
 /-- What the client sees of an idle node: the lower bounds at their least, and the commit
 index at most the committed log handed out (`applying`). (D22 S-d3a) With no loan: no snapshot
@@ -2986,7 +3005,7 @@ theorem ownRawNodeIdle_facts (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
       · exact absurd Hsn H
   iapply ownRawNodeIdle_intro γ rn id rs s cf fp rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp
     Hsnap Hstok Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hidle
-    Hrole Hphs Hhsi $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr
+    Hrole Hphs Hhsi $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger Hdur Hrntr Hdd
 
 /-- Accepting, after all, a `Ready` computed earlier and abandoned (see the section
 header): an idle node (no `Ready` outstanding: `rs.steps = []`, `rs.unpersisted = []`) is
@@ -3091,7 +3110,7 @@ theorem ownRawNodeIdle_ready (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNStat
   iexists s, cf, fp, ds, rnv, sv, hprev
   simp only [named, Bool.false_eq_true, ↓reduceIte]
   iframe Hrn Hghost Hsdrf Hout Hsoft Hhard Hsteps Hsteps_cap Hcommitted Hstrecs Hrdsoft Hrdrs
-    Hce Hce_cap Hents Hrdhard Hrdz Hsloc Hhist Hledger Hdur Hmsgl Hsrcs Hmsnap Hrdlead Hrntr
+    Hce Hce_cap Hents Hrdhard Hrdz Hsloc Hhist Hledger Hdur Hmsgl Hsrcs Hmsnap Hrdlead Hrntr Hdd
   isplitl
   · iunfold ownRaftPhysReady
     iexists rss, sl1, sl2, ms1, ms2

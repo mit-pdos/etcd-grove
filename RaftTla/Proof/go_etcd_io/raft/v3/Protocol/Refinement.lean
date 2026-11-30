@@ -455,6 +455,7 @@ theorem witE_app (γ : RaftNames) (id : w64) (D0 : RaftState) (m : Msg) (e : Ent
     ⟨%Hpay, -, ⟨%bL, %l, %fp, #Hlp, %Hpure, #Hfull, -⟩, -⟩
   icases lpfull_fp γ m.src m.term bL l fp $$ Hfull with ⟨-, %Hfp⟩
   unfold witE
+  ileft
   iexists m.term, fp ++ l
   isplitr; · iapply leadFull_intro γ m.src m.term bL l fp $$ Hlp Hfull
   isplitr
@@ -511,6 +512,7 @@ theorem cutWitV_restore (γ : RaftNames) (id : w64) (D0 : RaftState) (m : Msg) :
   isplitr
   · iintro %_
     unfold witE
+    ileft
     iexists m.term, fp ++ l
     isplitr; · iapply leadFull_intro γ m.src m.term bL l fp $$ Hlp Hfull
     isplitr; · ipureintro; exact ⟨Hle, HX⟩
@@ -530,12 +532,13 @@ theorem durWit_accept (γ : RaftNames) (id : w64) (s s' : PState) (m : Msg) :
     (∀ e ∈ s'.log, e ∈ s.log ∨ e ∈ m.entries) →
     ⊢ durWit (GF := GF) γ id s -∗ isMessage γ m -∗ durWit γ id s' := by
   intro Hty Hdst Hmt Hb Ht Hsub
-  iintro #H #Hm
+  iintro H #Hm
   iunfold durWit at H
-  icases H with ⟨%D0, #Hw, %Hle⟩
+  icases H with ⟨%D0, Hd, #Hw, %Hle⟩
   unfold durWit
   iexists D0
   rw [Hb, Ht]
+  iframe Hd
   isplitr
   · iapply cutWitV_accept γ id D0 s.base s.log s'.log m Hty Hdst (by rw [Hmt]; exact Hle) Hsub
       $$ Hw Hm
@@ -549,12 +552,13 @@ theorem durWit_restore (γ : RaftNames) (id : w64) (s s' : PState) (m : Msg) :
     s'.log = [] → s'.term = s.term →
     ⊢ durWit (GF := GF) γ id s -∗ isMessage γ m -∗ durWit γ id s' := by
   intro Hty Hdst Hmt Hb Hl Ht
-  iintro #H #Hm
+  iintro H #Hm
   iunfold durWit at H
-  icases H with ⟨%D0, -, %Hle⟩
+  icases H with ⟨%D0, Hd, -, %Hle⟩
   unfold durWit
   iexists D0
   rw [Hb, Hl, Ht]
+  iframe Hd
   isplitr
   · iapply cutWitV_restore γ id D0 m Hty Hdst (by rw [Hmt]; exact Hle) $$ Hm
   ipureintro; exact Hle

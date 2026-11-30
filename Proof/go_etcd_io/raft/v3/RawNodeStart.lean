@@ -521,7 +521,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
         omega
       exact ⟨Hb1, by omega, by omega, Hb2, Or.inr HbL⟩) (fun h => absurd HtrG h)
     $$ Hnc Hvac [Hdur]
-    with ⟨Hnc, %S', %HSS, Hdur, Hg, %gen, Hgen, Hfree, #HI1r⟩
+    with ⟨Hnc, %S', %HSS, Hdur, Hg, Hdd, %gen, Hgen, Hfree, #HI1r⟩
   · iintro Hnc1
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
@@ -1031,7 +1031,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
       change (s.gh.xsrc !! f).isSome = true at hf
       rw [Hgh] at hf; simp at hf
   ihave Hrn : ownRawNodeAt γ.raft rn cv.ID' rsK (toRState rsK fp s1) []
-      (σ.b + σ.ents.length) sc $$ [Hrn Hphys Hghost Hsteps Hsteps_cap Hhistory]
+      (σ.b + σ.ents.length) sc $$ [Hrn Hphys Hghost Hsteps Hsteps_cap Hhistory Hdd]
   · iapply ownRawNodeAt_intro γ.raft rn cv.ID' rsK (toRState rsK fp s1) []
       (σ.b + σ.ents.length) sc s1 (stOf m).cfg fp (ds := MA) rnv sv hprev []
       (Hglq := by show s.gh.lq = []; rw [Hgh])
@@ -1055,7 +1055,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
           exact ⟨hi2, t, ht⟩⟩
       Hsvr.1.symm HphsR rfl HipR
       (show s.gh.tr = γ.raft.reTrace by rw [Hgh, HtrG])
-      $$ Hrn Hphys Hghost [] Hsoft Hph Hsteps Hsteps_cap [] HcD [] [] [] [] [Hhistory] [Hdurt] [] []
+      $$ Hrn Hphys Hghost [] Hsoft Hph Hsteps Hsteps_cap [] HcD [] [] [] [] [Hhistory] [Hdurt] [] [] Hdd
     · iunfold sdrOk; iexists _; iexact Hsd0
     · iapply pendAt_nil
     · iapply ackInv_none; intro _ _ _ _ h; cases h

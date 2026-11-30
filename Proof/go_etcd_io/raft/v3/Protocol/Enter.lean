@@ -681,9 +681,12 @@ variable [CrashGS GF] in
 drained to `o'`, its messages `out` with their read credits and tickets, and the promises made since
 the last cut queued in generation `g`'s free slot, as a batch entering `S'` -- the cut state's term,
 vote and commit, its full log (`DurFull`, given the node's full prefix `fp`) -- with the node's
-virtual maps `W`, behind whose fragments the drained messages' facts are. -/
+virtual maps `W`, behind whose fragments the drained messages' facts are. (2026-11-30, #66 tier 2,
+T2 step 2b) With the `RawNode`'s view of the last cut state `D`: it agrees with the volatile half's,
+both are set to `S'`, and the volatile divergence clause against `D` is handed out (for the lag cut,
+`cutWitV_cut`). -/
 theorem ownRaftGhost_cutQ (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {md : Bool}
-    (x : CrashNames) (q : Qp) (g n : Nat) (S' : RaftState) (o' out : List Msg) :
+    (x : CrashNames) (q : Qp) (g n : Nat) (S' : RaftState) (o' out : List Msg) (D : RaftState) :
     ↑(slotN γ id) ⊆ E → ↑(crashNs γ id) ⊆ E →
     (o' ++ out).Perm s.outbox →
     S'.term = s.term → S'.vote = s.vote → S'.commit = s.commit →
@@ -693,16 +696,24 @@ theorem ownRaftGhost_cutQ (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) 
     -- `Advance`)
     uint.Z S'.base.index' ≤ uint.Z s.commit → (∀ m ∈ o', m.dst = id) →
     ⊢ (□ ∀ fp, ⌜FullOk s.base fp⌝ -∗ logRecs (GF := GF) γ base0 fp -∗ ⌜DurFull S' (fp ++ s.log)⌝) -∗
-      notCrashed -∗ genView γ id x q g -∗ slotTail γ id g n -∗ ownRaftGhost γ id s md ={E}=∗
-      notCrashed ∗ genView γ id x q g ∗ ∃ W, pendBatchAt γ id g n S' W ∗ slotTail γ id g (n + 1) ∗
+      notCrashed -∗ genView γ id x q g -∗ slotTail γ id g n -∗ ownRaftGhost γ id s md -∗
+      cview γ id CrashNames.d (1 : Qp).half D ={E}=∗
+      notCrashed ∗ genView γ id x q g ∗ cview γ id CrashNames.d (1 : Qp).half S' ∗
+      cutWitV γ id D s.base s.log ∗ ⌜uint.Z D.term ≤ uint.Z s.term⌝ ∗
+      ∃ W, pendBatchAt γ id g n S' W ∗ slotTail γ id g (n + 1) ∗
         ownRaftGhost γ id { s with outbox := o' } md ∗
         ([∗list] m ∈ out, □ (durFrags γ id W -∗ isMessage γ m)) ∗
         rdCred γ (rdCount s.outbox - rdCount o') ∗ msgsTks γ out := by
   intro HE HC Hp Ht Hv Hc Hbc Hself
-  iintro #Hdf Hnc Hlive Hfree Hown
+  iintro #Hdf Hnc Hlive Hfree Hown Hdr
   iunfold ownRaftGhost at Hown
   icases Hown with ⟨%γs, %V, %πc, %kl, H⟩
   iNamed H
+  -- (2026-11-30, T2 step 2b) the last cut state's views agree, and move to `S'`
+  iunfold durWit at Hdw
+  icases Hdw with ⟨%D0, Hdv, #Hcw, %Hdle⟩
+  imod dview_update E γ id D0 D S' HC $$ Hnc Hdv Hdr with ⟨Hnc, %HDD, Hdv, Hdr⟩
+  subst HDD
   have Hsub : o'.Subperm s.outbox := (List.sublist_append_left o' out).subperm.trans Hp.subperm
   have Hsub2 : out.Subperm s.outbox := (List.sublist_append_right o' out).subperm.trans Hp.subperm
   -- the drained messages, behind the batch's fragments; the kept ones, self-addressed
@@ -803,6 +814,9 @@ theorem ownRaftGhost_cutQ (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) 
   imodintro
   iframe Hnc
   isplitl [Hlive]; · iexact Hlive
+  isplitl [Hdr]; · iexact Hdr
+  isplitr; · iexact Hcw
+  isplitr; · ipureintro; exact Hdle
   iexists virt (virtL E0 Q) (cutClose (virtL E0 Q) πc s.term)
   iframe Hcr Htk Houtw'
   isplitl [Hpf]
@@ -842,31 +856,36 @@ theorem ownRaftGhost_cutQ (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) 
     iexact Hlcm
   · iexact Hrd
   · iapply durWit_reset γ id { s with outbox := o' } S' fpc HDc Hfpc Hwfc
-      (by rw [Ht]; exact Int.le_refl _)
+      (by rw [Ht]; exact Int.le_refl _) $$ Hdv
 
 variable [CrashGS GF] in
 /-- **The cut**, in a free generation (the synchronous client's): `ownRaftGhost_cutQ` with the
 queue empty before and after it but for the batch. -/
 theorem ownRaftGhost_cut (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {md : Bool}
-    (x : CrashNames) (q : Qp) (g : Nat) (S' : RaftState) (o' out : List Msg) :
+    (x : CrashNames) (q : Qp) (g : Nat) (S' : RaftState) (o' out : List Msg) (D : RaftState) :
     ↑(slotN γ id) ⊆ E → ↑(crashNs γ id) ⊆ E →
     (o' ++ out).Perm s.outbox →
     S'.term = s.term → S'.vote = s.vote → S'.commit = s.commit →
     uint.Z S'.base.index' ≤ uint.Z s.commit → (∀ m ∈ o', m.dst = id) →
     ⊢ (□ ∀ fp, ⌜FullOk s.base fp⌝ -∗ logRecs (GF := GF) γ base0 fp -∗ ⌜DurFull S' (fp ++ s.log)⌝) -∗
-      notCrashed -∗ genView γ id x q g -∗ slotFree γ id g -∗ ownRaftGhost γ id s md ={E}=∗
-      notCrashed ∗ genView γ id x q g ∗ ∃ W, pendBatch γ id g S' W ∗
+      notCrashed -∗ genView γ id x q g -∗ slotFree γ id g -∗ ownRaftGhost γ id s md -∗
+      cview γ id CrashNames.d (1 : Qp).half D ={E}=∗
+      notCrashed ∗ genView γ id x q g ∗ cview γ id CrashNames.d (1 : Qp).half S' ∗
+      cutWitV γ id D s.base s.log ∗ ⌜uint.Z D.term ≤ uint.Z s.term⌝ ∗
+      ∃ W, pendBatch γ id g S' W ∗
         ownRaftGhost γ id { s with outbox := o' } md ∗
         ([∗list] m ∈ out, □ (durFrags γ id W -∗ isMessage γ m)) ∗
         rdCred γ (rdCount s.outbox - rdCount o') ∗ msgsTks γ out := by
   intro HE HC Hp Ht Hv Hc Hbc Hself
-  iintro #Hdf Hnc Hlive Hfree Hown
+  iintro #Hdf Hnc Hlive Hfree Hown Hdr
   unfold slotFree
   icases Hfree with ⟨%n, Htl, #Hhd⟩
-  imod ownRaftGhost_cutQ E γ id s x q g n S' o' out HE HC Hp Ht Hv Hc Hbc Hself
-    $$ Hdf Hnc Hlive Htl Hown with ⟨Hnc, Hlive, %W, Hpb, Htl, Hown, Hout, Hcr, Htk⟩
+  imod ownRaftGhost_cutQ E γ id s x q g n S' o' out D HE HC Hp Ht Hv Hc Hbc Hself
+    $$ Hdf Hnc Hlive Htl Hown Hdr
+    with ⟨Hnc, Hlive, Hdr, #Hcw, %Hdle, %W, Hpb, Htl, Hown, Hout, Hcr, Htk⟩
   imodintro
-  iframe Hnc Hlive
+  iframe Hnc Hlive Hdr Hcw
+  isplitr; · ipureintro; exact Hdle
   iexists W
   iframe Hown Hout Hcr Htk
   unfold pendBatch
@@ -1743,6 +1762,8 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
       (notCrashed -∗ |={E \ ↑(slotN γ id), ∅}=> ∃ S, ownDurGhost γ id S ∗ ⌜Φ S⌝ ∗
         (ownDurGhost γ id S ={∅, E \ ↑(slotN γ id)}=∗ notCrashed ∗ R S)) ={E}=∗
       notCrashed ∗ ∃ S, ⌜Φ S⌝ ∗ R S ∗ ownRaftGhost γ id (restartP S b c) md ∗
+        -- (2026-11-30, T2 step 2b) the `RawNode`'s view of the last cut state, at `S`
+        cview γ id CrashNames.d (1 : Qp).half S ∗
         ∃ g, genView γ id x 1 g ∗ slotFree γ id g ∗
         -- (2026-11-02, stage II (p)) the restarted log is `S`'s full log (`durFull_rebase`;
         -- 2026-11-29, #64: until then with I1 at the commit, from `S.wcommit ≤ c`)
@@ -1751,8 +1772,8 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
   have HC : (↑(crashNs γ id) : CoPset) ⊆ E := fun p hp => HE p (crashNs_raftN γ id p hp)
   iintro Hnc Hslot Hacc
   unfold raftArmed
-  icases Hslot with ⟨%V, %g, %terms, %wins, %lcm, %rqm, %Hnz, Hxv, Hxg, Hxt, Hxw, Hxl, Hxq, Hfree,
-    #Hinv, #Hsinv, #Hcinv, #Hrci⟩
+  icases Hslot with ⟨%V, %g, %terms, %wins, %lcm, %rqm, %D, %Hnz, Hxv, Hxg, Hxt, Hxw, Hxl, Hxq, Hxd,
+    Hfree, #Hinv, #Hsinv, #Hcinv, #Hrci⟩
   iunfold slotFree at Hfree
   icases Hfree with ⟨%n, Htl, #Hhd⟩
   iunfold slotTail at Htl
@@ -1795,6 +1816,8 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
   -- is open
   imod Hacc $$ Hnc with ⟨%S, Hdur, %HS, Hcl⟩
   obtain ⟨Hb1, Hb2, Hb3, Hbt, HbL⟩ := HΦ S HS
+  -- (2026-11-30, T2 step 2b) the last cut state, `S`
+  imod dview_start γ id x D S $$ Hinv Hxd with ⟨Hdw0, Hdr⟩
   unfold ownDurGhost
   icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1⟩
   icases durShares_agree γ id _ _ V E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
@@ -1849,10 +1872,11 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
   iexists S
   isplitr; · ipureintro; exact HS
   iframe HR
-  isplitr [Hxg Hfr]
+  isplitr [Hxg Hfr Hdr]
 
   rotate_left
-  · iexists g
+  · iframe Hdr
+    iexists g
     isplitl [Hxg]
     · unfold genView; iframe Hinv Hxg
     isplitl [Hfr]
@@ -1963,6 +1987,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
   -- (2026-11-30, T2 step 2a) the volatile divergence clause, reset against the restored state
   ihave %HD := HI1r $$ %fp %HfB Hfp
   iapply durWit_reset γ id (restartP S b c) S fp HD HfB Hwfb (by rw [Hterm]; exact Int.le_refl _)
+    $$ Hdw0
 
 /-- (stage II helper) Every entry of the bootstrap log is of term `1`: the commit invariant's boot
 arm records it, and a commit fact's log starts with the boot log, whose records say so. -/
@@ -2090,13 +2115,15 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
       (|={E \ ↑(slotN γ id), ∅}=> ownDurGhost γ id RaftState.init ∗
         (ownDurGhost γ id RaftState.init ={∅, E \ ↑(slotN γ id)}=∗ R)) ={E}=∗
       notCrashed ∗ R ∗ ownRaftGhost γ id (bootPState γ.reBoot) md ∗
+      -- (2026-11-30, T2 step 2b) the `RawNode`'s view of the last cut state, at `RaftState.init`
+      cview γ id CrashNames.d (1 : Qp).half RaftState.init ∗
       ∃ g, genView γ id x 1 g ∗ slotFree γ id g := by
   intro HE Hmd
   have HC : (↑(crashNs γ id) : CoPset) ⊆ E := fun p hp => HE p (crashNs_raftN γ id p hp)
   iintro Hnc Hslot Hacc
   unfold raftArmed
-  icases Hslot with ⟨%V, %g, %terms, %wins, %lcm, %rqm, %Hnz, Hxv, Hxg, Hxt, Hxw, Hxl, Hxq, Hfree,
-    #Hinv, #Hsinv, #Hcinv, #Hrci⟩
+  icases Hslot with ⟨%V, %g, %terms, %wins, %lcm, %rqm, %D, %Hnz, Hxv, Hxg, Hxt, Hxw, Hxl, Hxq, Hxd,
+    Hfree, #Hinv, #Hsinv, #Hcinv, #Hrci⟩
   iunfold slotFree at Hfree
   icases Hfree with ⟨%n, Htl, #Hhd⟩
   iunfold slotTail at Htl
@@ -2135,6 +2162,8 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
   -- the durable half, through the accessor (the client's update: `StartNode`'s), while the slot
   -- is open
   imod Hacc with ⟨Hdur, Hcl⟩
+  -- (2026-11-30, T2 step 2b) the last cut state, `RaftState.init`
+  imod dview_start γ id x D RaftState.init $$ Hinv Hxd with ⟨Hdw0, Hdr⟩
   unfold ownDurGhost
   icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1⟩
   icases durShares_agree γ id _ _ V E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
@@ -2187,9 +2216,10 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
     intro t ht; left; have := Hcp t ht; rw [Hi0] at this; rw [Hterm, H1]; omega
   imodintro
   iframe Hnc HR
-  isplitr [Hxg Hfr]
+  isplitr [Hxg Hfr Hdr]
   rotate_left
-  · iexists g
+  · iframe Hdr
+    iexists g
     isplitl [Hxg]
     · unfold genView; iframe Hinv Hxg
     · unfold slotFree slotTail; iexists n; iframe Hhd; iexists γs; iframe Hfr; ipureintro; exact Hγs
@@ -2349,8 +2379,8 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
       iexact Hcr0
     rw [show (bootPState γ.reBoot).outbox = [] from rfl]; iapply msgsTks_nil
   isplitr; · ipureintro; exact Hmd
-  -- (2026-11-30, T2 step 2a) the volatile divergence clause, against the boot's log
-  iapply durWit_boot γ id (bootPState γ.reBoot) Hbase (by rw [Hlog]; exact Hwfb)
+  -- (2026-11-30, T2 step 2a; step 2b) the volatile divergence clause, against `RaftState.init`
+  iapply durWit_boot γ id (bootPState γ.reBoot) Hbase Hlog (by rw [Hlog]; exact Hwfb) $$ Hdw0
 
 variable [CrashGS GF] in
 /-- **The slot moved to the next generation** (a stop's and a crash's): the virtual maps reset to
@@ -2403,20 +2433,27 @@ variable [CrashGS GF] in
 are dropped; 2026-11-21, the crash invariant): the volatile half and the whole generation (the
 client's and `run`'s shares of its view) give back the armed vacancy, the pieces staying in the
 arm's crash invariant -- the virtual maps reset to the entered ones, the generation bumped
-(`slot_bump`). With the generation running (`notCrashed`): the views' names are the arm's. -/
+(`slot_bump`). With the generation running (`notCrashed`): the views' names are the arm's.
+(2026-11-30, T2 step 2b) With the `RawNode`'s view of the last cut state, which joins the volatile
+half's into the arm's variable. -/
 theorem raft_stop (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {md : Bool} (x : CrashNames)
     (g : Nat) :
     ↑(raftN γ) ⊆ E →
-    ⊢ notCrashed -∗ genView (GF := GF) γ id x 1 g -∗ ownRaftGhost γ id s md ={E}=∗
+    ⊢ notCrashed -∗ genView (GF := GF) γ id x 1 g -∗ ownRaftGhost γ id s md -∗
+      (∃ D : RaftState, cview γ id CrashNames.d (1 : Qp).half D) ={E}=∗
       notCrashed ∗ raftArmed γ id x := by
   intro HE
   have HsE : (↑(slotN γ id) : CoPset) ⊆ E := fun p hp => HE p (slotN_raftN γ id p hp)
   have HC : (↑(crashNs γ id) : CoPset) ⊆ E := fun p hp => HE p (crashNs_raftN γ id p hp)
   unfold genView
-  iintro Hnc ⟨#Hinv, Hgv⟩ Hg
+  iintro Hnc ⟨#Hinv, Hgv⟩ Hg ⟨%Dr, Hdr⟩
   unfold ownRaftGhost
   icases Hg with ⟨%γs, %V, %πc, %kl, %Hsname, #Hslot, Hvirt, -, -, %Hidnz, -, -, -, -, Hlg, -, -, -,
-    Hlcm, Hrd, -, -⟩
+    Hlcm, Hrd, -, Hdw⟩
+  -- (2026-11-30, T2 step 2b) the last cut state's two views, joined into the arm's variable
+  unfold durWit
+  icases Hdw with ⟨%D0, Hdw, -, -⟩
+  imod dview_join E γ id x D0 Dr HC $$ Hnc Hinv Hdw Hdr with ⟨Hnc, %Dj, Hxd⟩
   unfold ownLogGhost
   icases Hlg with ⟨%γm, %terms, %fp, %γw, %wins, %Htname, Hterms, -, -, -, -, -, -, -, -, -, -, -,
     -, -, -, -, -, -, %Hwname, Hwins, -, -, -, -, #Hcinv, -⟩
@@ -2470,9 +2507,9 @@ theorem raft_stop (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {md : Bo
   imodintro
   iframe Hnc
   unfold raftArmed
-  iexists E0, g + 1, terms, wins, lcm, rqm
+  iexists E0, g + 1, terms, wins, lcm, rqm, Dj
   isplitr; · ipureintro; exact Hidnz
-  iframe Hvirt Hgv Hterms Hwins Hlcma Hrqa Hfree Hinv Hslot Hcinv Hrci
+  iframe Hvirt Hgv Hterms Hwins Hlcma Hrqa Hxd Hfree Hinv Hslot Hcinv Hrci
 
 variable [CrashGS GF] in
 /-- **Arming a vacant slot** (2026-11-21, `nodeVacant_arm`): its six timeless pieces go into a fresh
@@ -2491,15 +2528,16 @@ theorem raft_arm (E : CoPset) (γ : RaftNames) (id : w64) :
   imod ghostVar_alloc (GF := GF) lcm with ⟨%xl, Hxl⟩
   imod ghostVar_alloc (GF := GF) rqm with ⟨%xq, Hxq⟩
   imod dghostVar_alloc (GF := GF) () with ⟨%xk, Htok⟩
+  imod ghostVar_alloc (GF := GF) RaftState.init with ⟨%xd, Hxd⟩
   icases (ghostVar_split_half xv 1 V).1 $$ Hxv with ⟨Hxv, Hxv'⟩
   icases (ghostVar_split_half xg 1 g).1 $$ Hxg with ⟨Hxg, Hxg'⟩
   icases (ghostVar_split_half xt 1 terms).1 $$ Hxt with ⟨Hxt, Hxt'⟩
   icases (ghostVar_split_half xw 1 wins).1 $$ Hxw with ⟨Hxw, Hxw'⟩
   icases (ghostVar_split_half xl 1 lcm).1 $$ Hxl with ⟨Hxl, Hxl'⟩
   icases (ghostVar_split_half xq 1 rqm).1 $$ Hxq with ⟨Hxq, Hxq'⟩
-  imod inv_alloc (crashN γ id ⟨xv, xg, xt, xw, xl, xq, xk⟩) E
-      iprop(crashLeft γ id ⟨xv, xg, xt, xw, xl, xq, xk⟩ ∨
-        (crashed ∗ dghostVar (⟨xv, xg, xt, xw, xl, xq, xk⟩ : CrashNames).tok (DFrac.own 1) ()))
+  imod inv_alloc (crashN γ id ⟨xv, xg, xt, xw, xl, xq, xk, xd⟩) E
+      iprop(crashLeft γ id ⟨xv, xg, xt, xw, xl, xq, xk, xd⟩ ∨
+        (crashed ∗ dghostVar (⟨xv, xg, xt, xw, xl, xq, xk, xd⟩ : CrashNames).tok (DFrac.own 1) ()))
     $$ [Hxv' Hvirt Hxg' Hlive Hxt' Hterms Hxw' Hwins Hxl' Hlcm Hxq' Hrqm] with #Hinv
   · inext
     ileft
@@ -2515,12 +2553,12 @@ theorem raft_arm (E : CoPset) (γ : RaftNames) (id : w64) :
     isplitl [Hxl' Hlcm]; · iexists lcm, γl; iframe Hxl' Hlcm Hlf; ipureintro; exact Hln
     iexists rqm, γq; iframe Hxq' Hrqm Hqf; ipureintro; exact Hqn
   imodintro
-  iexists ⟨xv, xg, xt, xw, xl, xq, xk⟩
-  isplitl [Hxv Hxg Hxt Hxw Hxl Hxq Hfree]
+  iexists ⟨xv, xg, xt, xw, xl, xq, xk, xd⟩
+  isplitl [Hxv Hxg Hxt Hxw Hxl Hxq Hxd Hfree]
   · unfold raftArmed
-    iexists V, g, terms, wins, lcm, rqm
+    iexists V, g, terms, wins, lcm, rqm, RaftState.init
     isplitr; · ipureintro; exact Hnz
-    iframe Hxv Hxg Hxt Hxw Hxl Hxq Hfree Hsinv Hcinv Hrci
+    iframe Hxv Hxg Hxt Hxw Hxl Hxq Hxd Hfree Hsinv Hcinv Hrci
     unfold nodeCrashInv; iexact Hinv
   unfold raftCrashTok
   iframe Htok Hsinv Hcinv Hrci
@@ -2912,8 +2950,8 @@ theorem raft_vacant_close (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNam
   have HC : (↑(crashNs γ id) : CoPset) ⊆ E := fun p hp => HE p (crashNs_raftN γ id p hp)
   iintro Hnc Harm Hsh
   unfold raftArmed
-  icases Harm with ⟨%V, %g, %terms, %wins, %lcm, %rqm, %Hidnz, Hxv0, Hxg0, Hxt, Hxw, Hxl, Hxq,
-    Hfree, #Hinv, #Hslot, #Hcinv, #Hrci⟩
+  icases Harm with ⟨%V, %g, %terms, %wins, %lcm, %rqm, %D, %Hidnz, Hxv0, Hxg0, Hxt, Hxw, Hxl, Hxq,
+    Hxd, Hfree, #Hinv, #Hslot, #Hcinv, #Hrci⟩
   unfold slotFree
   icases Hfree with ⟨%n, Hfree, #Hhd⟩
   iunfold slotTail at Hfree
@@ -2947,9 +2985,9 @@ theorem raft_vacant_close (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNam
     iframe Hxv0 Hxg0 Hfree Hsh Hcn
   imodintro
   iframe Hnc Hsh Hcn
-  iexists Ed.add (.close T), g, terms, wins, lcm, rqm
+  iexists Ed.add (.close T), g, terms, wins, lcm, rqm, D
   isplitr; · ipureintro; exact Hidnz
-  iframe Hxv0 Hxg0 Hxt Hxw Hxl Hxq Hinv Hslot Hcinv Hrci
+  iframe Hxv0 Hxg0 Hxt Hxw Hxl Hxq Hxd Hinv Hslot Hcinv Hrci
   iexists n
   iframe Hhd
   unfold slotTail

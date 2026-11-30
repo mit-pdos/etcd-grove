@@ -1322,9 +1322,11 @@ instance nodeLiveRaw_fractional (γ : NodeNames) :
 /-- (2026-11-01, durability stage II (n), the stop's option (c)) **`run`'s answer on `stop`**: its
 share of the generation (`nodeLiveRaw`'s, `slotLive` at `½`) and its node's volatile protocol
 state (`ownRaftGhost`), which `run` gives up when it stops. `Stop` takes them, adds its own share of
-the generation, and gives the id's slot back itself (`raft_stop`, `nodeVacant`). -/
+the generation, and gives the id's slot back itself (`raft_stop`, `nodeVacant`). (2026-11-30, #66
+tier 2, T2 step 2b) With the `RawNode`'s view of the last cut state, which `raft_stop` joins. -/
 def stopAns (γ : NodeNames) (id : w64) : IProp GF :=
-  iprop(genView γ.raft id γ.cx (1 : Qp).half γ.gen ∗ ∃ (s : PState) (md : Bool), ownRaftGhost γ.raft id s md)
+  iprop(genView γ.raft id γ.cx (1 : Qp).half γ.gen ∗ ∃ (s : PState) (md : Bool), ownRaftGhost γ.raft id s md ∗
+    ∃ D : RaftState, cview γ.raft id CrashNames.d (1 : Qp).half D)
 
 /-- (2026-10-29, stage U9a) **The node stopped** (persistent): `run` closed `done`, the
 broadcast's proposition. -/

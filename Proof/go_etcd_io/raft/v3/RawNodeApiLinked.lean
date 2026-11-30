@@ -316,7 +316,7 @@ theorem ownRawNodeAt_raise_tc (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSta
     ⟨H1, rfl, Int.le_trans H3 Hle', fun h => Int.le_trans (H4 h) Hle', H5⟩ Hrs_out Hrs_unst Hrs_clb Hrnfl
     ⟨Hloan.1, Hloan.2.1, Hloan.2.2.1, Hloan.2.2.2⟩
     Hsdt Hrole Hphs Hps Hip $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs
-      Hloanc Hsloc Hhist [Hledger] [Hdur] [Hrntr] Hsc
+      Hloanc Hsloc Hhist [Hledger] [Hdur] [Hrntr] Hsc Hdd
   · unfold restoreLedger restoreClock queuedRestoreTerms localInstallations; iexact Hledger
   · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) $$ Hdur
   · iapply rnTrace_congr γ _ id cf (s := s) (s' := { s with gh := { s.gh with tc := tc } }) rfl rfl rfl
@@ -361,7 +361,7 @@ theorem ownRawNodeAt_appended (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSta
     ⟨Hloan.1, Hloan.2.1, (fun l (h : rs.slent = some l) => by rw [Hsl] at h; cases h),
         Hloan.2.2.2⟩
     Hsdt Hrole Hphs Hps Hip $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv
-      Hstrecs Hloanc Hsloc Hhist [Hledger] [Hdur] [Hrntr] Hsc
+      Hstrecs Hloanc Hsloc Hhist [Hledger] [Hdur] [Hrntr] Hsc Hdd
   · unfold restoreLedger restoreClock queuedRestoreTerms localInstallations; iexact Hledger
   · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) $$ Hdur
   · iapply rnTrace_congr γ _ id cf (s := s)
@@ -654,7 +654,8 @@ theorem rawNode_vacate_holds : rawNode_vacate.law (GF := GF) := by
   iNamed Hrn
   iunfold ownStepGhost at Hghost
   icases Hghost with ⟨Hg, -⟩
-  imod raft_stop E _ id (toPState s) x g HE $$ Hnc Hgv Hg with ⟨Hnc, Harm⟩
+  imod raft_stop E _ id (toPState s) x g HE $$ Hnc Hgv Hg [Hdd] with ⟨Hnc, Harm⟩
+  · iexists rs.dur; iexact Hdd
   imodintro
   iframe Hnc
   iunfold EtcdGrove.nodeVacantA

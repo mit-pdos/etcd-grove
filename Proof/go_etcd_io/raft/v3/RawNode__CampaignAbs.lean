@@ -128,7 +128,7 @@ local macro "hup_tail" : tactic => `(tactic| (
     icases Herr with (%Herr | ⟨%Hc', -⟩)
     · iapply HΦ $$ %err %s'.term %(toRState { rs with term := s'.term } fp s') %(uint.nat s'.logst.inprogress - 1)
       simp only [named]
-      isplitl [Hrn Hphys Hghost Hsteps Hsteps_cap Hpend Hledger Hrntr Hsc]
+      isplitl [Hrn Hphys Hghost Hsteps Hsteps_cap Hpend Hledger Hrntr Hsc Hdd]
       ihave #Hhist' := restoredSnapHistory_keep γ id Hsd $$ Hhist
       ihave Hledger' := restoreLedger_keep γ id rs.sn (s := s) (s' := s')
         (by first | exact Href.voteLe.1 | exact Hcv.1.voteLe.1 | exact Hvr.1 | omega)
@@ -145,7 +145,7 @@ local macro "hup_tail" : tactic => `(tactic| (
           (Hsdt.ofRec Hsn Hsd) Hrole
           (Hphs.keep rfl rfl rfl (HsLe.of_step Href.voteLe Hc) Hsn (.inl (Hip4 (by msg_ne)))) rfl (by omega)
           (by rw [Hgh]; exact Hgtr) (by rw [Hgh]; exact Hglq)
-          $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc
+          $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
         · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) $$ Hdur
       ipureintro
       refine ⟨by rw [Htrm]; exact ⟨Ht1, Ht2'⟩, Herr, ?_⟩

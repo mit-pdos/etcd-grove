@@ -85,15 +85,18 @@ theorem witDis_elim (γ : RaftNames) (id : w64) (D0 : RaftState) (L' : w64) (f :
 allows a lag cut (`snap` or at least one entry), the volatile clause of the node's log `(b, l)`
 against `D0` gives the batch's divergence witness as the lag cut laws take it (`cutWitM`), given F3
 of every message (stage 2) and (H1) a pending snapshot is the volatile base, (H2) without one, the
-batch's first entry is in the volatile log (stage 3, the `RawNode`'s `Ready`). -/
+batch's first entry is in the volatile log (stage 3, the `RawNode`'s `Ready`), and (H0, step 2b) is
+not a position of the bootstrap log (whose witness, `witE`'s boot case, `cutWitM` does not have: the
+boot `Ready`'s lag cut needs `cutWit`'s boot case, `okL`'s third, the packet's "T2"). -/
 theorem cutWitV_cut (γ : RaftNames) (id : w64) (D0 : RaftState) (b : entryID) (l : List EntryM)
     (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
     CutOk D0 snap es k → (snap.isSome ∨ 0 < k) →
     (∀ sn, snap = some sn → entryID.mk sn.Metadata'.Term' sn.Metadata'.Index' = b) →
     (snap = none → ∀ e0, es.head? = some e0 → e0 ∈ l) →
+    (snap = none → ∀ e0, es.head? = some e0 → plogTermAt base0 γ.reBoot e0.Index' ≠ some e0.Term') →
     ⊢ (□ ∀ m, isMessage (GF := GF) γ m -∗ msgF3 γ m) -∗ cutWitV γ id D0 b l -∗
       cutWitM γ id D0 snap es := by
-  intro Hcut Hk H1 H2
+  intro Hcut Hk H1 H2 H0
   iintro #HF #Hw
   iunfold cutWitV at Hw
   icases Hw with ⟨#HA, #HB⟩
@@ -104,7 +107,9 @@ theorem cutWitV_cut (γ : RaftNames) (id : w64) (D0 : RaftState) (b : entryID) (
     subst Hb
     ihave #Hwe := HA $$ %(⟨Hc.1, Hc.2⟩ : DNew D0 _)
     iunfold witE at Hwe
-    icases Hwe with ⟨%L', %X, #HX, %Hp, Hdis, Hcm⟩
+    icases Hwe with (⟨%L', %X, #HX, %Hp, Hdis, Hcm⟩ | %Hbt)
+    rotate_left
+    · exact absurd Hbt.1 (by decide)
     ihave Hdis' := witDis_elim γ id D0 L' _ $$ HF Hdis
     unfold cutWitM
     iexists L', X
@@ -140,7 +145,9 @@ theorem cutWitV_cut (γ : RaftNames) (id : w64) (D0 : RaftState) (b : entryID) (
     have Hmem := H2 rfl e0 rfl
     ihave #Hwe := HB $$ %e0 %(⟨Hmem, Hn.1, Hn.2.2⟩ : e0 ∈ l ∧ DNew D0 (entId e0))
     iunfold witE at Hwe
-    icases Hwe with ⟨%L', %X, #HX, %Hp, Hdis, -⟩
+    icases Hwe with (⟨%L', %X, #HX, %Hp, Hdis, -⟩ | %Hbt)
+    rotate_left
+    · exact absurd Hbt.2 (H0 rfl e0 rfl)
     ihave Hdis' := witDis_elim γ id D0 L' _ $$ HF Hdis
     unfold cutWitM
     iexists L', X

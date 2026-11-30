@@ -1498,7 +1498,9 @@ def slotLive (γ : RaftNames) (id : w64) (q : Qp) (g : Nat) : IProp GF :=
   iprop(∃ γs : SlotNames, ⌜γ.reSlot !! id = some γs⌝ ∗ ghostVar γs.2.2 q.half g)
 
 /-- **The names of an arm of node `id`'s crash invariant**: the views of its six pieces and the
-crash token. -/
+crash token; (2026-11-30, #66 tier 2, T2 step 2b) and the generation's last cut state `d` (not in
+the invariant: half in the volatile half's `durWit`, half in the `RawNode` at `rs.dur`; whole in
+`raftArmed` while no node runs). -/
 structure CrashNames where
   v : GName
   g : GName
@@ -1507,16 +1509,17 @@ structure CrashNames where
   l : GName
   q : GName
   tok : GName
+  d : GName
 deriving DecidableEq, Inhabited
 
 /-- The names as a list (the invariant's namespace). -/
-def CrashNames.toList (x : CrashNames) : List GName := [x.v, x.g, x.t, x.w, x.l, x.q, x.tok]
+def CrashNames.toList (x : CrashNames) : List GName := [x.v, x.g, x.t, x.w, x.l, x.q, x.tok, x.d]
 
 theorem CrashNames.toList_inj {x y : CrashNames} (h : x.toList = y.toList) : x = y := by
-  rcases x with ⟨_, _, _, _, _, _, _⟩
-  rcases y with ⟨_, _, _, _, _, _, _⟩
+  rcases x with ⟨_, _, _, _, _, _, _, _⟩
+  rcases y with ⟨_, _, _, _, _, _, _, _⟩
   simp only [CrashNames.toList, List.cons.injEq, and_true] at h
-  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
+  obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h
   rfl
 
 /-- Node `id`'s crash invariants' namespace (every arm's). -/
@@ -3732,10 +3735,12 @@ views of the six pieces, which are in the arm's crash invariant, the generation'
 the invariants the slot's are. What a stop gives back and a start or restart takes. -/
 def raftArmed (γ : RaftNames) (id : w64) (x : CrashNames) : IProp GF :=
   iprop(∃ (V : DurMaps) (g : Nat) (terms : GMap w64 TermRec) (wins : GMap w64 (GSet w64))
-      (lcm rqm : GMap w64 GName), ⌜id ≠ W64 0⌝ ∗
+      (lcm rqm : GMap w64 GName) (D : RaftState), ⌜id ≠ W64 0⌝ ∗
     ghostVar x.v (1 : Qp).half V ∗ ghostVar x.g (1 : Qp).half g ∗
     ghostVar x.t (1 : Qp).half terms ∗ ghostVar x.w (1 : Qp).half wins ∗
     ghostVar x.l (1 : Qp).half lcm ∗ ghostVar x.q (1 : Qp).half rqm ∗
+    -- (2026-11-30, #66 tier 2, T2 step 2b) the last cut state's variable, whole
+    ghostVar x.d 1 D ∗
     slotFree γ id g ∗ nodeCrashInv γ id x ∗ slotInv γ id ∗ raftCommitInv γ ∗ rdCredInv γ)
 
 /-- (2026-11-21, the crash invariant) **An arm's crash token**: what turns the dead generation's
@@ -3743,6 +3748,68 @@ def raftArmed (γ : RaftNames) (id : w64) (x : CrashNames) : IProp GF :=
 def raftCrashTok (γ : RaftNames) (id : w64) (x : CrashNames) : IProp GF :=
   iprop(dghostVar x.tok (DFrac.own 1) () ∗ nodeCrashInv γ id x ∗ slotInv γ id ∗ raftCommitInv γ ∗
     rdCredInv γ ∗ ⌜id ≠ W64 0⌝)
+
+/-- (2026-11-30, #66 tier 2, T2 step 2b) **A start sets the last cut state**: the arm's variable,
+whole, as its two views (the volatile half's `durWit`, the `RawNode`'s) at `S`. -/
+theorem dview_start (γ : RaftNames) (id : w64) (x : CrashNames) (D S : RaftState) :
+    ⊢ nodeCrashInv (GF := GF) γ id x -∗ ghostVar x.d 1 D ==∗
+      cview γ id CrashNames.d (1 : Qp).half S ∗ cview γ id CrashNames.d (1 : Qp).half S := by
+  iintro #Hi Hd
+  imod ghostVar_update S x.d D $$ Hd with Hd
+  icases (ghostVar_split_half x.d 1 S).1 $$ Hd with ⟨H1, H2⟩
+  imodintro
+  unfold cview
+  isplitl [H1]
+  · iexists x; iframe Hi H1
+  · iexists x; iframe Hi H2
+
+/-- (2026-11-30, T2 step 2b) **The cut**: the two views of the last cut state agree, and are set
+together to the cut state `S`. -/
+theorem dview_update (E : CoPset) (γ : RaftNames) (id : w64) (D1 D2 S : RaftState) :
+    ↑(crashNs γ id) ⊆ E →
+    ⊢ notCrashed -∗ cview (GF := GF) γ id CrashNames.d (1 : Qp).half D1 -∗
+      cview γ id CrashNames.d (1 : Qp).half D2 ={E}=∗
+      notCrashed ∗ ⌜D1 = D2⌝ ∗ cview γ id CrashNames.d (1 : Qp).half S ∗
+        cview γ id CrashNames.d (1 : Qp).half S := by
+  intro HE
+  iintro Hnc H1 H2
+  unfold cview
+  icases H1 with ⟨%x1, #Hi1, H1⟩
+  icases H2 with ⟨%x2, #Hi2, H2⟩
+  imod nodeCrashInv_agree E γ id x1 x2 HE $$ Hnc Hi1 Hi2 with ⟨Hnc, %Hx⟩
+  subst Hx
+  icombine H1 H2 gives %HD
+  imod ghostVar_update_halves S x1.d _ _ $$ H1 H2 with ⟨H1, H2⟩
+  imodintro
+  iframe Hnc
+  isplitr; · ipureintro; exact HD.2
+  isplitl [H1]
+  · iexists x1; iframe Hi1 H1
+  · iexists x1; iframe Hi1 H2
+
+/-- (2026-11-30, T2 step 2b) **A stop joins the two views of the last cut state** into the arm `x`'s
+variable, whole (`raftArmed`'s). -/
+theorem dview_join (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames) (D1 D2 : RaftState) :
+    ↑(crashNs γ id) ⊆ E →
+    ⊢ notCrashed -∗ nodeCrashInv (GF := GF) γ id x -∗
+      cview γ id CrashNames.d (1 : Qp).half D1 -∗ cview γ id CrashNames.d (1 : Qp).half D2 ={E}=∗
+      notCrashed ∗ ∃ D : RaftState, ghostVar x.d 1 D := by
+  intro HE
+  iintro Hnc #Hi H1 H2
+  unfold cview
+  icases H1 with ⟨%x1, #Hi1, H1⟩
+  icases H2 with ⟨%x2, #Hi2, H2⟩
+  imod nodeCrashInv_agree E γ id x x1 HE $$ Hnc Hi Hi1 with ⟨Hnc, %Hx1⟩
+  imod nodeCrashInv_agree E γ id x x2 HE $$ Hnc Hi Hi2 with ⟨Hnc, %Hx2⟩
+  subst Hx1 Hx2
+  icombine H1 H2 gives %HD
+  obtain ⟨-, HD⟩ := HD
+  subst HD
+  imodintro
+  iframe Hnc
+  iexists D1
+  iapply (ghostVar_split_half x.d 1 D1).2
+  iframe H1 H2
 
 /-! ### The volatile divergence clause (2026-11-30, #66 tier 2, T2 stage 1b: F4)
 
@@ -3793,13 +3860,17 @@ instance msgF3_persistent (γ : RaftNames) (m : Msg) : Persistent (msgF3 (GF := 
 /-- (2026-11-30, #66 tier 2, T2) **The witness of a position `f` new to `D0`** (`cutWitM`'s body for
 one position): a leader's full log `X` of a term `L'` not below `D0`'s holding `f`; `L'` is `D0`'s
 term or not above `f`'s term, or node `id` has an acknowledgement of `L'` entered, or (interim, until
-stage 2) a message of `L'` to `id` carried `f`; for the base (`b`), the leader's commit at `f`. -/
+stage 2) a message of `L'` to `id` carried `f`; for the base (`b`), the leader's commit at `f`.
+(2026-11-30, T2 step 2b) Or, for an entry (not the base), `f` is a position of the bootstrap log: a
+booted node's last cut state is `RaftState.init`, against which the bootstrap entries are new, with
+no leader to witness them (they are committed from the start: `okL`'s third case). -/
 def witE (γ : RaftNames) (id : w64) (D0 : RaftState) (f : entryID) (b : Bool) : IProp GF :=
-  iprop(∃ (L' : w64) (X : List EntryM), leadFull γ L' X ∗
+  iprop((∃ (L' : w64) (X : List EntryM), leadFull γ L' X ∗
     ⌜uint.Z D0.term ≤ uint.Z L' ∧ plogTermAt base0 X f.index' = some f.term'⌝ ∗
     (⌜L' = D0.term ∨ uint.Z L' ≤ uint.Z f.term'⌝ ∨ (∃ i, ackFrag γ id L' i) ∨
       ∃ m, isMessage γ m ∗ ⌜MsgCarries id L' f m⌝) ∗
-    (⌜b = false⌝ ∨ commitIn γ X f.index' L'))
+    (⌜b = false⌝ ∨ commitIn γ X f.index' L')) ∨
+    ⌜b = false ∧ plogTermAt base0 γ.reBoot f.index' = some f.term'⌝)
 
 /-- (2026-11-30, #66 tier 2, T2) **The volatile divergence clause** of a log `(b, l)` against the
 last cut's durable state `D0`: the base, if new to `D0`, has a witness with the leader's commit at
@@ -3813,16 +3884,13 @@ instance cutWitV_persistent (γ : RaftNames) (id : w64) (D0 : RaftState) (b : en
   unfold cutWitV; infer_instance
 
 /-- (2026-11-30, #66 tier 2, T2 stage 1b) **The volatile divergence clause of a node at `s`**: against
-some durable state `D0` not above its term, `s`'s log's (`cutWitV`). Stage 1b's second step makes
-`D0` the last cut's state, bound by a per-generation ghost variable (`CrashNames.d`), half here and
-half in the `RawNode` at `rs.dur` (the packet's "T2"); until then `D0` is free and the clause is
-persistent. `ownRaftGhost`'s last conjunct (step 2a). -/
+the last cut's durable state `D0`, not above its term, `s`'s log's (`cutWitV`). `D0` is bound by the
+generation's ghost variable `CrashNames.d` (step 2b): this half's view, the other in the `RawNode` at
+`rs.dur` (`ownRawNode`'s `Hdd`); they agree at the cut, which sets both. `ownRaftGhost`'s last conjunct
+(step 2a; persistent, with `D0` free, until step 2b). -/
 def durWit (γ : RaftNames) (id : w64) (s : PState) : IProp GF :=
-  iprop(∃ D0 : RaftState, cutWitV γ id D0 s.base s.log ∗ ⌜uint.Z D0.term ≤ uint.Z s.term⌝)
-
-instance durWit_persistent (γ : RaftNames) (id : w64) (s : PState) :
-    Persistent (durWit (GF := GF) γ id s) := by
-  unfold durWit; infer_instance
+  iprop(∃ D0 : RaftState, cview γ id CrashNames.d (1 : Qp).half D0 ∗
+    cutWitV γ id D0 s.base s.log ∗ ⌜uint.Z D0.term ≤ uint.Z s.term⌝)
 
 def ownLogGhost (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps) :
     IProp GF :=
@@ -3913,8 +3981,9 @@ def ownRaftGhost (γ : RaftNames) (id : w64) (s : PState) (md : Bool := false) :
     -- 2026-10-14 (reconfiguration stage B5): the mode, `md` (`false` by default: the code's
     -- ghost state is static, `γ.reDyn = none`, `ownRaftGhost_static`)
     "%Hmode"   ∷ ⌜γ.reDyn.isSome = md⌝ ∗
-    -- 2026-11-30 (#66 tier 2, T2 stage 1b, step 2a): the volatile divergence clause
-    "#Hdw"     ∷ durWit γ id s)
+    -- 2026-11-30 (#66 tier 2, T2 stage 1b, step 2a): the volatile divergence clause (step 2b: with
+    -- the last cut state's view, spatial)
+    "Hdw"      ∷ durWit γ id s)
 
 -- Not `Timeless` since 2026-10-05: `ownLogGhost` holds the invariant `raftCommitInv`.
 
@@ -3943,7 +4012,7 @@ theorem ownRaftGhost_intro (γ : RaftNames) (id : w64) (s : PState) (γs : SlotN
       ownRaftGhost γ id s md := by
   intro Hname Hidnz Hmode Hfr
   unfold ownRaftGhost
-  iintro #H0 H1 #H2 %H3 #H4 #H5 #H6 H7 %H8 %H9 %H11 H12 H13 #H14
+  iintro #H0 H1 #H2 %H3 #H4 #H5 #H6 H7 %H8 %H9 %H11 H12 H13 H14
   iexists γs, V, πc, kl
   isplitr; · ipureintro; exact Hname
   isplitr; · iexact H0
@@ -4204,6 +4273,7 @@ theorem witE_self (γ : RaftNames) (id : w64) (D0 : RaftState) (T : w64) (X : Li
   intro H1 H2 H3
   iintro #HX
   unfold witE
+  ileft
   iexists T, X
   isplitr; · iexact HX
   isplitr; · ipureintro; exact ⟨H1, H3⟩
@@ -4233,44 +4303,59 @@ theorem durWit_congr (γ : RaftNames) (id : w64) (s s' : PState) :
     s'.base = s.base → s'.log = s.log → uint.Z s.term ≤ uint.Z s'.term →
     ⊢ durWit (GF := GF) γ id s -∗ durWit γ id s' := by
   intro Hb Hl Ht
-  iintro #H
+  iintro H
   iunfold durWit at H
-  icases H with ⟨%D0, #Hw, %Hle⟩
+  icases H with ⟨%D0, Hd, #Hw, %Hle⟩
   unfold durWit
   iexists D0
   rw [Hb, Hl]
-  isplitr; · iexact Hw
+  iframe Hd Hw
   ipureintro; omega
 
-/-- (2026-11-30, T2 stage 1b) **The reset at a cut** (or a boot): against the cut state `S`, whose
-full log is the node's. -/
+/-- (2026-11-30, T2 stage 1b) **The reset at a cut** (or a restart): against the cut state `S`, whose
+full log is the node's, the last cut state's view at `S` (step 2b). -/
 theorem durWit_reset (γ : RaftNames) (id : w64) (s : PState) (S : RaftState) (fp : List EntryM) :
     DurFull S (fp ++ s.log) → FullOk s.base fp → PlogWf s.base s.log →
     uint.Z S.term ≤ uint.Z s.term →
-    ⊢ durWit (GF := GF) γ id s := by
+    ⊢ cview (GF := GF) γ id CrashNames.d (1 : Qp).half S -∗ durWit γ id s := by
   intro HD Hfp Hwf Ht
+  iintro Hd
   unfold durWit
   iexists S
+  iframe Hd
   isplitr
   · iapply cutWitV_reset γ id S s.base fp s.log HD Hfp Hwf
   ipureintro; exact Ht
 
-/-- (2026-11-30, T2 step 2a) **At a boot**: a log from the beginning (the bootstrap log), reset
-against the durable state holding it. (Step 2b binds `D0` to the `RawNode`'s durable state; the
-packet's "T2" says what that needs at the boot.) -/
+/-- (2026-11-30, T2 step 2a; step 2b) **At a boot**: a log from the beginning, the bootstrap log,
+against the booted node's last cut state `RaftState.init` (its view's half): the base is not new, and
+every entry is new with the boot case of its witness (`witE`). -/
 theorem durWit_boot (γ : RaftNames) (id : w64) (s : PState) :
-    s.base = base0 → PlogWf base0 s.log → ⊢ durWit (GF := GF) γ id s := by
-  intro Hb Hwf
-  have Hnat : uint.nat (W64 0) = 0 := rfl
-  refine durWit_reset γ id s { RaftState.init with ents := s.log } [] ?_ ?_ ?_ ?_
-  · refine ⟨?_, ?_⟩
-    · show s.log = ([] ++ s.log).drop (uint.nat (W64 0))
-      rw [Hnat]; rfl
-    · show FullOk base0 (([] ++ s.log).take (uint.nat (W64 0)))
-      rw [Hnat]; exact FullOk_base0
-  · rw [Hb]; exact FullOk_base0
-  · rw [Hb]; exact Hwf
-  · show uint.Z (W64 0) ≤ uint.Z s.term
+    s.base = base0 → s.log = γ.reBoot → PlogWf base0 s.log →
+    ⊢ cview (GF := GF) γ id CrashNames.d (1 : Qp).half RaftState.init -∗ durWit γ id s := by
+  intro Hb Hl Hwf
+  iintro Hd
+  unfold durWit
+  iexists RaftState.init
+  iframe Hd
+  isplitr
+  · unfold cutWitV
+    imodintro
+    isplitr
+    · iintro %H
+      iexfalso; ipureintro
+      have h := H.1
+      rw [Hb] at h
+      exact absurd h (Int.lt_irrefl _)
+    · iintro %e %He
+      unfold witE
+      iright; ipureintro
+      refine ⟨rfl, ?_⟩
+      have h := plogTermAt_full_mem base0 [] s.log e FullOk_base0 Hwf He.1
+      rw [List.nil_append, Hl] at h
+      exact h
+  · ipureintro
+    show uint.Z (W64 0) ≤ uint.Z s.term
     rw [show uint.Z (W64 0) = 0 from rfl]; exact uint_Z_nonneg _
 
 /-- (2026-11-30, T2 stage 1b) **A leader's append** (`propose`, `win`): entries of its new term in
@@ -4280,12 +4365,13 @@ theorem durWit_append_self (γ : RaftNames) (id : w64) (s s' : PState) (es X : L
     (∀ e ∈ es, e.Term' = T ∧ plogTermAt base0 X e.Index' = some e.Term') →
     ⊢ durWit (GF := GF) γ id s -∗ leadFull γ T X -∗ durWit γ id s' := by
   intro Hb Hl HT Ht Hes
-  iintro #H #HX
+  iintro H #HX
   iunfold durWit at H
-  icases H with ⟨%D0, #Hw, %Hle⟩
+  icases H with ⟨%D0, Hd, #Hw, %Hle⟩
   unfold durWit
   iexists D0
   rw [Hb, Hl, HT]
+  iframe Hd
   isplitr
   · iapply cutWitV_append_self γ id D0 s.base s.log es T X (by omega) Hes $$ Hw HX
   ipureintro; omega

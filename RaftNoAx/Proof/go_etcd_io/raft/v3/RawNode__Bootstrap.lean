@@ -784,6 +784,7 @@ theorem RawNode.Bootstrap.wp_proof
   · cases md with
     | static =>
       iunfold bootInit at Hghost
+      icases Hghost with ⟨Hghost, Hdd⟩
       ihave %Hst0 := ownRaftGhost_static γ id _ $$ Hghost
       ihave Hphys := ownRaftPhys_toC' $$ Hphys
       icases ownRaftPhysC_persistCut _ _ id _ $$ Hphys with ⟨%Hpcut, Hphys⟩
@@ -828,7 +829,7 @@ theorem RawNode.Bootstrap.wp_proof
         (PhsOk.zero rfl rfl (by rw [HNls]; simp only [logAppend, Hsn]) Hpcut)
         (by show sk.gh.tr = γ.reTrace; rw [HNgh]; exact Hgtr0)
         (by show sk.gh.lq = []; rw [HNgh])
-        $$ Hrn Hphys Hghost Hsdrf Hsoft Hes' Hsteps Hsteps_cap [] Hcomm0 [] [] [] [] [Hhistory] [] Hrntr
+        $$ Hrn Hphys Hghost Hsdrf Hsoft Hes' Hsteps Hsteps_cap [] Hcomm0 [] [] [] [] [Hhistory] [] Hrntr Hdd
       · iapply pendList_nil
       · iapply ackInv_none; intro _ _ _ _ h; cases h
       · ipureintro; trivial
@@ -845,7 +846,7 @@ theorem RawNode.Bootstrap.wp_proof
       -- configuration index `0`, the configuration the peers' (`ownRaftPhysC` at it, as
       -- `RestartNode`'s dynamic case)
       iunfold bootInit at Hghost
-      icases Hghost with ⟨%HD, Hgr⟩
+      icases Hghost with ⟨%HD, Hgr, Hdd⟩
       obtain ⟨HD, rfl⟩ := HD
       ihave Hphys := ownRaftPhys_toC' $$ Hphys
       icases ownRaftPhysC_persistCut _ _ id _ $$ Hphys with ⟨%Hpcut, Hphys⟩
@@ -903,7 +904,7 @@ theorem RawNode.Bootstrap.wp_proof
         (PhsOk.zero rfl rfl (by rw [HNls]; simp only [logAppend, Hsn]) Hpcut)
         (by show sk.gh.tr = γ.reTrace; rw [HNgh]; exact Hgtr0)
         (by show sk.gh.lq = []; rw [HNgh])
-        $$ Hrn Hphys Hghost Hsdrf Hsoft Hes' Hsteps Hsteps_cap [] Hcomm0 [] [] [] [] [Hhistory] [] Hrntr
+        $$ Hrn Hphys Hghost Hsdrf Hsoft Hes' Hsteps Hsteps_cap [] Hcomm0 [] [] [] [] [Hhistory] [] Hrntr Hdd
       · iapply pendList_nil
       · iapply ackInv_none; intro _ _ _ _ h; cases h
       · ipureintro; trivial

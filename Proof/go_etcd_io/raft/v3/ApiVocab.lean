@@ -1113,9 +1113,11 @@ with no learner. -/
 def bootInit (γ : RaftNames) (md : RNMode) (id : w64) (V : GSet w64) (bootLog : List EntryM) :
     IProp GF :=
   match md with
-  | .static => ownRaftGhost γ id (bootPState bootLog)
+  | .static => iprop(ownRaftGhost γ id (bootPState bootLog) ∗
+      cview γ id CrashNames.d (1 : Qp).half RaftState.init)
   | .dyn dec c0 h0 _ => iprop(⌜γ.dyn = some (DynCfg.ofFold dec c0 h0) ∧ c0 = cfgState V ∅⌝ ∗
-      ownRaftGhostR γ dec c0 id (rboot c0 bootLog))
+      ownRaftGhostR γ dec c0 id (rboot c0 bootLog) ∗
+      cview γ id CrashNames.d (1 : Qp).half RaftState.init)
 
 end
 

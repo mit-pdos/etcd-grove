@@ -2224,7 +2224,7 @@ theorem RawNode.Advance.tracedSpec_proof
                 subst heq
                 simp [snapHit, snapId] at hh
               · rw [h] at hs; cases hs)
-          $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsl0 Hcap0 [] Hdl Hstr1 [] Hsloc' Hhist' Hledger' [Hdur]
+          $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsl0 Hcap0 [] Hdl Hstr1 [] Hsloc' Hhist' Hledger' [Hdur] Hdd
         · iapply lentPend_none rfl; iapply pendList_nil
         · iapply loanCom_none γ rfl
         · -- (durability stage II (i)) the acknowledgement of the lent snapshot keeps `durTie`
@@ -2672,7 +2672,7 @@ theorem RawNode.Advance.tracedSpec_proof
         (Hsdt.ofRec Hs1.2.2.1 Hs1.2.2.2.2)
         Hrole (Hphs.keep rfl rfl rfl Hph1.1 Hs1.2.2.1 (.inl Hph1.2))
         (by rw [Hsg1.2.2]; exact Hgtr) (by rw [Hsg1.2.2]; exact Hglq)
-        $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsl0 Hcap0 [] Hdeliv Hstr1 Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr
+        $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsl0 Hcap0 [] Hdeliv Hstr1 Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hdd
       · iapply lentPend_none hsl; iapply pendList_nil
       · -- (durability stage II (i)) the queue's steps keep `durTie`'s fields
         iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hs1.2.2.1 Hs1.2.2.2.1 (logStoreRec_stored Hs1.2.2.2.2) $$ Hdur

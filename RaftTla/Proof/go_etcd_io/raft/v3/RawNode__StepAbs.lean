@@ -173,7 +173,7 @@ local macro "early_return" e:term : tactic => `(tactic| (
         ⟨.inl rfl, Int.le_refl _⟩)
       Hsdt Hrole Hphs Hps Hip Hgtr Hglq
       $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
-        Hledger [Hdur] Hrntr Hsc
+        Hledger [Hdur] Hrntr Hsc Hdd
     · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) $$ Hdur
   isplitr
   · ipureintro
@@ -323,7 +323,7 @@ local macro "step_tail" : tactic => `(tactic| (
                 (fun l hl => (Hloan.2.2.1 l hl).2.2.1)) rfl (by omega)
               (by rw [Hgh]; exact Hgtr) (by rw [Hgh]; exact Hglq)
               $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc'
-                Hhist' Hledger' [Hdur] Hrntr Hsc
+                Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
           · rcases Hsl0 with ⟨Hpv0, Hsn0', -, -⟩ | ⟨-, Hpv0, Hsn0', -, Hc0, -⟩
             · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn0' Hpv0 Hsd $$ Hdur
             · iapply durTie_vac γ Hsn0'
@@ -557,7 +557,7 @@ local macro "step_tail" : tactic => `(tactic| (
             rfl (by omega)
             (by rw [Hgx]; exact Hgtr) (by rw [Hgx]; exact Hglq)
             $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc'
-              Hhist' Hledger' [Hdur] Hrntr Hsc
+              Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
         · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) $$ Hdur
       isplitr
       · ipureintro
@@ -770,7 +770,7 @@ theorem RawNode.Step.wp_absProof
       iapply HΦ $$ %err %s'.term %(toRState rs fp s') %(uint.nat s'.logst.inprogress - 1)
       rw [Hrs]
       simp only [named]
-      isplitl [Hrn Hphys Hghost Hsteps Hsteps_cap Hpend Hledger Hrntr Hsc]
+      isplitl [Hrn Hphys Hghost Hsteps Hsteps_cap Hpend Hledger Hrntr Hsc Hdd]
       ihave #Hhist' := restoredSnapHistory_keep γ id Hfr.2.2.2.2.2.1 $$ Hhist
       ihave Hledger' := restoreLedger_keep γ id rs.sn (s := s) (s' := s')
         (by first | exact Href.voteLe.1 | exact Hcv.1.voteLe.1 | exact Hvr.1 | omega)
@@ -792,7 +792,7 @@ theorem RawNode.Step.wp_absProof
           (Hsdt.ofRec Hfr.2.2.2.1 Hfr.2.2.2.2.2.1) Hrole
           (Hphs.keep rfl rfl rfl (HsLe.of_step Href.voteLe Hc) Hfr.2.2.2.1 (.inl Hfr.2.1)) rfl (by omega)
           (by rw [LocalFrame.ns Hfr]; exact Hgtr) (by rw [LocalFrame.ns Hfr]; exact Hglq)
-          $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc
+          $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hrntr Hsc Hdd
         · iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hfr.2.2.2.1 Hfr.2.2.2.2.1 (logStoreRec_stored Hfr.2.2.2.2.2.1) $$ Hdur
       isplitr
       · ipureintro

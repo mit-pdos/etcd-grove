@@ -117,7 +117,7 @@ theorem ownRaftGhost_hbFacts (γ : RaftNames) (id : w64) (s : PState) (m : Msg) 
         rw [← Ha1 m.commit Hcb (by omega), ← Ha2 m.commit Hcb (by omega)]
       imodintro
       iframe Hnc
-      isplitl [Hvirt Hlg Hlcm Hrd]
+      isplitl [Hvirt Hlg Hlcm Hrd Hdw]
       · iunfold ownRaftGhost
         iexists γs, V, πc, kl
         iframe Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd Hdw
@@ -136,7 +136,7 @@ theorem ownRaftGhost_hbFacts (γ : RaftNames) (id : w64) (s : PState) (m : Msg) 
       ihave %Htk := full_take_eq γ s.log Fl m.commit Hw HwFl.1 HsF (HmX.symm.trans HXl) $$ Hrecs HrFl
       imodintro
       iframe Hnc
-      isplitl [Hvirt Hlg Hlcm Hrd]
+      isplitl [Hvirt Hlg Hlcm Hrd Hdw]
       · iunfold ownRaftGhost
         iexists γs, V, πc, kl
         iframe Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd Hdw
@@ -151,7 +151,7 @@ theorem ownRaftGhost_hbFacts (γ : RaftNames) (id : w64) (s : PState) (m : Msg) 
       · rw [Htk]; iexact Hmcm
   · imodintro
     iframe Hnc
-    isplitl [Hvirt Hlg Hlcm Hrd]
+    isplitl [Hvirt Hlg Hlcm Hrd Hdw]
     · iunfold ownRaftGhost
       iexists γs, V, πc, kl
       iframe Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd Hdw

@@ -1392,7 +1392,10 @@ theorem RawNode.acceptReady.wp_proof
     ⟨fun h => readyNstate_guard (Hpvoff.1 h), Hpvoff.2.1, Hpvoff.2.2.1, Hpvoff.2.2.2.1,
       readyNstate_snapFol Hpvoff.2.2.2.2⟩ rfl rfl
     (by rw [Hlogst, Haf4, Hf_cm]; exact Hrs_clb) HrnflN HloanN
-    HsdtN HroleN HphsN (toRState_ready rs rsN fp s L ce sz ⟨rfl, rfl⟩) (by omega) $$ Hrn Hphys Hghost Hsdrf Hpsp Hph Hsteps Hsteps_cap Hpend Hcommitted Hstrecs' Hloanc Hsloc' Hhist' Hledger' HdurN Hrntr Hsc
+    HsdtN HroleN HphsN (toRState_ready rs rsN fp s L ce sz ⟨rfl, rfl⟩) (by omega) $$ Hrn Hphys Hghost Hsdrf Hpsp Hph Hsteps Hsteps_cap Hpend Hcommitted Hstrecs' Hloanc Hsloc' Hhist' Hledger' HdurN Hrntr Hsc [Hdd]
+  -- (2026-11-30, T2 step 2b) the view of the last cut state: the cut set it to the batch's state
+  · iExactEq Hdd
+    simp only [rsN, Hhseq, ↓reduceIte]
 
 end proof
 

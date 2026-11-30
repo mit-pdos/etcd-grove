@@ -107,7 +107,7 @@ theorem RawNode.Campaign.wp_proof
   icases Herr with (%Herr | ⟨%Hc', -⟩)
   · iapply HΦ $$ %err %s'.term
     simp only [named]
-    isplitl [Hrn Hphys Hghost Hsteps Hsteps_cap Hpend Hledger]
+    isplitl [Hrn Hphys Hghost Hsteps Hsteps_cap Hpend Hledger Hdd]
     ihave #Hhist' := restoredSnapHistory_keep γ id Hsd $$ Hhist
     ihave Hledger' := restoreLedger_keep γ id rs.sn (s := s) (s' := s')
       (by first | exact Href.voteLe.1 | exact Hcv.1.voteLe.1 | exact Hvr.1 | omega)
@@ -120,7 +120,7 @@ theorem RawNode.Campaign.wp_proof
         (by rw [Hgh]; exact Hrs_out) (by rw [Hgh]; exact Hrs_unst) (Int.le_trans Hrs_clb Hc)
         (RNFl.keep Hrnfl Hfl' Hap' Ha) (Hloan.keep Hgh Hsn Hfl' (logStoreRec_stored Hsd) Hu Ha Hc)
         (Hsdt.ofRec Hsn Hsd) Hrole
-        (Hphs.keep rfl rfl rfl (HsLe.of_step Href.voteLe Hc) Hsn (.inl (Hip4 (by msg_ne)))) $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur]
+        (Hphs.keep rfl rfl rfl (HsLe.of_step Href.voteLe Hc) Hsn (.inl (Hip4 (by msg_ne)))) $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstr' Hloanc Hsloc' Hhist' Hledger' [Hdur] Hdd
       · -- (durability stage II (i)) the step keeps `durTie`'s fields
         iapply durTie_congr γ (rs := rs) (s := s) (by rfl) (by rfl) Hsn Hpv (logStoreRec_stored Hsd) $$ Hdur
     ipureintro

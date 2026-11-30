@@ -268,7 +268,7 @@ theorem ownRaftGhost_leadFull (γ : RaftNames) (id : w64) (s : PState) {md : Boo
   subst hfp
   ihave #Hf := leadFull_intro γ id s.term s.base s.log [] $$ Hp Hpf
   rw [List.nil_append]
-  isplitr [Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd]
+  isplitr [Hslot Hvirt Hpend Hout Htally Hlead Hlg Hlcm Hrd Hdw]
   · iexact Hf
   iunfold ownRaftGhost
   iexists γs, V, πc, kl

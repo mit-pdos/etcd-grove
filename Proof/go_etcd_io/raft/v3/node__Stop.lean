@@ -78,7 +78,7 @@ private theorem node.Stop.wp_raw : node.Stop.specRaw (GF := GF) (hG := hG) := by
     inext
     iintro Hans
     unfold stopAns
-    icases Hans with ⟨Hsl', %s, %md, Hg⟩
+    icases Hans with ⟨Hsl', %s, %md, Hg, Hdr⟩
     subst Hgid
     have Hfr := (genView_fractional (GF := GF) γ.raft γ.id γ.cx γ.gen).fractional (Qp.half 1)
       (Qp.half 1)
@@ -88,7 +88,7 @@ private theorem node.Stop.wp_raw : node.Stop.specRaw (GF := GF) (hG := hG) := by
     iapply (wp_ncfupd _ _ (by rfl))
     unfold ncfupd
     iintro Hnc
-    imod raft_stop ⊤ γ.raft γ.id s γ.cx γ.gen (md := md) CoPset.subseteq_top $$ Hnc Hsl1 Hg
+    imod raft_stop ⊤ γ.raft γ.id s γ.cx γ.gen (md := md) CoPset.subseteq_top $$ Hnc Hsl1 Hg Hdr
       with ⟨Hnc, Hslot⟩
     imodintro
     iframe Hnc

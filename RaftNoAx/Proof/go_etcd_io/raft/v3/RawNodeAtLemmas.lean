@@ -227,14 +227,16 @@ theorem ownRawNodeAt_intro (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
       durTie γ rs s -∗
       rnTrace γ rnv.raft' id c rs.delivered s -∗
       rnScopeAt γ id sc rs s -∗
+      -- (2026-11-30, T2 step 2b) the view of the last cut state
+      cview γ id CrashNames.d (1 : Qp).half rs.dur -∗
       ownRawNodeAt γ rn id rs r qs ip sc := by
   iintro Hrn Hphys Hghost #Hsdrf #Hsoft #Hhard Hsteps Hcap Hpend #Hdeliv #Hstrecs #Hloanc #Hsloc #Hhist
-    Hledger #Hdur Hrntr Hsc
+    Hledger #Hdur Hrntr Hsc Hdd
   unfold ownRawNodeAt
   iexists s, c, fp, ds, rnv, sv, hprev, steps
   simp only [named]
   iframe Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hcap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist Hledger
-    Hdur Hrntr Hsc
+    Hdur Hrntr Hsc Hdd
   ipureintro
   exact ⟨Hwf, Hin, Hasync, Hdlen, Hunp, Hsnap, Hstok, Htrm, Hstor, Hpvoff, Hrs_out,
     Hrs_unst, Hrs_clb, Hrnfl, Hloan, Hsdt, Hrole, Hphs, Hgtr, Hglq, Hps, Hip⟩
@@ -252,7 +254,7 @@ theorem ownRawNodeAt_ownRawNode : ownRawNodeAt_ownRawNode.law (GF := GF) := by
   iapply ownRawNode_intro_tr γ rn id rs s cf fp rnv sv hprev steps Hwf Hin (Hasync.trans Hsa) Hdlen Hunp Hsnap Hstok
     Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs Hgtr Hglq
     $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
-      Hledger Hdur Hrntr
+      Hledger Hdur Hrntr Hdd
 
 /-- The in-progress boundary is at least `1` (`Hipb`: at least `offset`, past the log's boundary). -/
 theorem ownRaftPhysC_inprogress_pos (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
@@ -282,7 +284,7 @@ theorem ownRawNode_at : ownRawNode_at.law (GF := GF) := by
     rnv sv hprev steps Hwf Hin Hasync Hdlen Hunp Hsnap Hstok
     Htrm Hstor Hpvoff Hrs_out Hrs_unst Hrs_clb Hrnfl Hloan Hsdt Hrole Hphs rfl (by omega) Hgtr Hglq
     $$ Hrn Hphys Hghost Hsdrf Hsoft Hhard Hsteps Hsteps_cap Hpend Hdeliv Hstrecs Hloanc Hsloc Hhist
-      Hledger Hdur Hrntr Hsc
+      Hledger Hdur Hrntr Hsc Hdd
 
 end rawnode_at_laws
 
