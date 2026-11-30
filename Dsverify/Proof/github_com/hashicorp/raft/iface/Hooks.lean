@@ -96,12 +96,32 @@ structure CommitHooks (GF : BundledGFunctors) where
   boot : Nat → IProp GF := fun _ => iprop(True)
   boot_pers : ∀ c, Persistent (boot c) := by intros; infer_instance
 
+/-- (#68 H2b, hook R9) **A store write, as the image hooks see it**: a log store's `StoreLogs` at `first` of
+`es` or `DeleteRange(mn, mx)`, a stable store's `SetUint64(key, v)` or `Set(key, vb)`. -/
+inductive WOp where
+  | store (first : Nat) (es : RLog)
+  | del (mn mx : Nat)
+  | setU (key : List w8) (v : Nat)
+  | set (key vb : List w8)
+
+/-- (#68 H2b, hook R9) **The image hooks**: at each step of raft that moves its server's image
+(`gprot.imgQ`, the client's quarter), raft calls the client's image law (`core.imgLaw`), whose
+invariants are under `N`; at a store write's commit, the store hands raft `ar i op` (the client's
+evidence that the write is announced), and raft hands back `cl i op` (the evidence that its step was
+made), both through the store contracts (`iface/Stores.lean`). A client that watches nothing: `True`. -/
+structure ImgHooks (GF : BundledGFunctors) where
+  N : Namespace := nroot .@ "hraftimg"
+  ar : SID → WOp → IProp GF := fun _ _ => iprop(True)
+  cl : SID → WOp → IProp GF := fun _ _ => iprop(True)
+
 /-- **The client's hooks** of one raft deployment (the same at every server: a message's annotations are
 produced by its sender's side and consumed by its receiver's). -/
 structure RaftHooks (GF : BundledGFunctors) where
   net : NetHooks GF
   elect : ElectHooks GF
   commit : CommitHooks GF
+  /-- (#68 H2b, hook R9) -/
+  img : ImgHooks GF := {}
 
 section inst
 variable {GF : BundledGFunctors}
@@ -143,7 +163,7 @@ def NetHooks.trivial : NetHooks GF where
   fseen_mint := fun _ _ => by iintro H; isplitl [H] <;> itrivial
 
 /-- **The hooks of a client that watches nothing** (the kits). -/
-def RaftHooks.trivial : RaftHooks GF := ⟨NetHooks.trivial, {}, {}⟩
+def RaftHooks.trivial : RaftHooks GF := ⟨NetHooks.trivial, {}, {}, {}⟩
 
 end inst
 

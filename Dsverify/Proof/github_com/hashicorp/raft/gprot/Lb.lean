@@ -328,21 +328,23 @@ theorem ImgG_peeks (γ : GNames) (σ : PState) (hnd : γ.srvs.Nodup) (M : SID �
     · exact ha
     · exact hl j hj
 
-/-- **Now, from a lower bound, with the images of the servers `L`**: the current state is later than
-`σ0` and each quarter `imgQ j (M j)` is `j`'s image there (`ImgOk`). -/
-theorem psLb_img (E : CoPset) (hE : ↑gprotN ⊆ E) (γ : GNames) (σ0 : PState) (L : List SID)
+/-- **Now, from two lower bounds, with the images of the servers `L`**: the current state is later than
+`σ0` and `σ1`, and each quarter `imgQ j (M j)` is `j`'s image there (`ImgOk`). -/
+theorem psLb_img (E : CoPset) (hE : ↑gprotN ⊆ E) (γ : GNames) (σ0 σ1 : PState) (L : List SID)
     (hL : ∀ j ∈ L, j ∈ γ.srvs) (M : SID → Img) :
-    Inv (GF := GF) γ ∗ psLb γ σ0 ∗ ([∗list] j ∈ L, imgQ γ j (M j)) ⊢ |={E}=>
-      ∃ σ, ⌜GInv γ σ ∧ GrowsH σ0 σ ∧ ∀ j ∈ L, ImgOk σ j (M j)⌝ ∗ psLb γ σ ∗
+    Inv (GF := GF) γ ∗ psLb γ σ0 ∗ psLb γ σ1 ∗ ([∗list] j ∈ L, imgQ γ j (M j)) ⊢ |={E}=>
+      ∃ σ, ⌜GInv γ σ ∧ GrowsH σ0 σ ∧ GrowsH σ1 σ ∧ ∀ j ∈ L, ImgOk σ j (M j)⌝ ∗ psLb γ σ ∗
         [∗list] j ∈ L, imgQ γ j (M j) := by
-  iintro ⟨#Hinv, #H0, Hl⟩
-  iapply Inv_read γ E hE iprop(psLb γ σ0 ∗ [∗list] j ∈ L, imgQ γ j (M j))
-    iprop(∃ σ, ⌜GInv γ σ ∧ GrowsH σ0 σ ∧ ∀ j ∈ L, ImgOk σ j (M j)⌝ ∗ psLb γ σ ∗
+  iintro ⟨#Hinv, #H0, #H1, Hl⟩
+  iapply Inv_read γ E hE iprop(psLb γ σ0 ∗ psLb γ σ1 ∗ [∗list] j ∈ L, imgQ γ j (M j))
+    iprop(∃ σ, ⌜GInv γ σ ∧ GrowsH σ0 σ ∧ GrowsH σ1 σ ∧ ∀ j ∈ L, ImgOk σ j (M j)⌝ ∗ psLb γ σ ∗
       [∗list] j ∈ L, imgQ γ j (M j))
   · intro σ
-    iintro ⟨Hb, #H0, Hl⟩
+    iintro ⟨Hb, #H0, #H1, Hl⟩
     ihave ⟨Hb, %hgr⟩ := InvBody_psLb_le γ σ0 σ $$ [Hb H0]
     · iframe Hb H0
+    ihave ⟨Hb, %hgr1⟩ := InvBody_psLb_le γ σ1 σ $$ [Hb H1]
+    · iframe Hb H1
     ihave ⟨Hb, #Hlb⟩ := InvBody_psLb γ σ $$ Hb
     unfold InvBody CcfgG
     icases Hb with ⟨%hg, Hh, Hs, Hr, Hm, Him⟩
@@ -351,7 +353,7 @@ theorem psLb_img (E : CoPset) (hE : ↑gprotN ⊆ E) (γ : GNames) (σ0 : PState
     isplitl [Hh Hs Hr Hm Him]
     · iframe; ipureintro; exact hg
     · iexists σ
-      isplitr; · ipureintro; exact ⟨hg, hgr, himg⟩
+      isplitr; · ipureintro; exact ⟨hg, hgr, hgr1, himg⟩
       isplitr; · iexact Hlb
       iexact Hl
   iframe; iframe #
