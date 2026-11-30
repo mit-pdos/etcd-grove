@@ -172,7 +172,7 @@ theorem raft.switchToConfig.wp_proof
     simp only [TypedPointsto.typedPointstoDef]
     iframe
   ihave Htrk := ownTrackerC_reconfig c tv0 s.votes cfgv prsm prs pvs Hmi $$ Hvotes Hnew
-  ihave Hphys := Hback $$ %_ %prs %pvs Hcore Htrkf Htrk %(⟨Hpok, Hpak⟩ : PrvalsOk _)
+  ihave Hphys := Hback $$ %_ %prs %pvs Hcore Htrkf Htrk %(show PrvalsOk { s with progress := prs, prvals := pvs } from ⟨Hpok, Hpak⟩)
   -- from here on the state is `s0`, and `s1` once `r.isLearner` is stored
   generalize Hs0 : ({ s with progress := prs, prvals := pvs } : NState) = s0
   have Hrole0 : s0.role = s.role := by rw [← Hs0]

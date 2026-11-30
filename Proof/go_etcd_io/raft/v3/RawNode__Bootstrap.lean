@@ -435,6 +435,7 @@ theorem RawNode.Bootstrap.wp_proof
     %(LogGhOk.of_fields Hgh1 rfl rfl rfl rfl rfl
       (hcm := by simp only; rw [Hs2ls]; simp only [logAppend, Hcm0]; word))
     %(by intro h; rw [← Hs2] at h; exact absurd h (by rw [Hs1r]; decide))
+    %(by intro h; rw [← Hs2] at h; exact absurd h (by rw [Hs1r]; decide))
   generalize Hs3 : ({ s2 with logst := { s2.logst with committed := ents.len } } : NState) = s3
   have Hs3pr : s3.progress = s.progress := by rw [← Hs3, ← Hs2, ← Hs1]; rfl
   have Hs3r : s3.role = .follower := by rw [← Hs3, ← Hs2]; exact Hs1r

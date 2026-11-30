@@ -361,7 +361,7 @@ theorem stepBundle_traced : stepBundle_traced.statement (GF := GF) (hG := hG) :=
         cases hrej : m.Reject'
         · obtain ⟨hpok, hpdom, hfrom⟩ := hnode
           have hfp := hfrom h
-          path stepBundle_traced_leadAcc ⟨h, hrej, hteq, hr, hfp, by rw [hpdom]; exact hfp, hpok⟩ hh
+          path stepBundle_traced_leadAcc ⟨h, hrej, hteq, hr, hfp, by rw [hpdom]; exact hfp, hpok.1⟩ hh
         · path stepBundle_traced_leadRespNA ⟨hteq, hr, .inl ⟨h, hrej⟩⟩ hh
       | preCandidate => exact absurd hr hnpc
     · path stepBundle_traced_utResp ⟨.inl h, hgt⟩ hh
