@@ -256,7 +256,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
   ihave #Himm := isRaft_imm r γ rc i $$ Hr
   unfold raftImm
   icases Himm with ⟨-, #HlocalID, #HlocalAddr, #Hpvd, -⟩
-  generalize rc.pvd = pvd at *
+  generalize hpvd : rc.pvd = pvd at *
   wp_apply wp_with_defer as %defer Hdefer
   icases mainOwnAt_srv r γ rc i s0 stCandidate $$ Hm with ⟨Hsrv, Hm⟩
   iapply wp_ncfupd _ _ rfl
@@ -272,16 +272,22 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
   -- a candidate from a leadership transfer (stage 2), or one with pre-vote off (#68 H2 R7), skips
   -- the pre-vote: the condition's value is some `b`, either branch proved
   ipersist r
-  wp_join (Q := fun v => iprop(⌜∃ b : Bool, v = #b⌝ : IProp GF)) at (If _ _ (Val #false)) as %Hv
+  -- (#68 H2 R3) and the condition false: pre-vote disabled, or the transfer flag with its TimeoutNow token
+  wp_join (Q := fun v => iprop(∃ b : Bool, ⌜v = #b⌝ ∗ (⌜b = true⌝ ∨ ⌜pvd = true⌝ ∨ □ rc.hk.net.tn i) : IProp GF))
+    at (If _ _ (Val #false)) as ⟨%b, %Hv, #Hwhy0⟩
   · cases pvd
     · wp_auto
-      wp_apply (wp_cft_Load wp_BoolLoad r) $$ [Hcft] as %bc -
+      wp_apply (wp_cft_Load wp_BoolLoad r (rc.hk.net.tn i)) $$ [Hcft] as %bc #Hbc
       · iexact Hcft
       try wp_auto
-      ipureintro; exact ⟨_, rfl⟩
+      iexists _; isplitr; · ipureintro; rfl
+      icases Hbc with (%h | #Htn)
+      · subst h; ileft; ipureintro; rfl
+      · iright; iright; iexact Htn
     · wp_auto
-      ipureintro; exact ⟨_, rfl⟩
-  obtain ⟨b, rfl⟩ := Hv
+      iexists _; isplitr; · ipureintro; rfl
+      iright; ileft; ipureintro; rfl
+  subst Hv
   try wp_auto
   rw [show b = decide (b = true) by cases b <;> rfl]
   ihave %hcv := isRaft_cv r γ rc i $$ Hr
@@ -304,7 +310,11 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
       as %vch' ⟨%γv, %γc, %s2, Hm, %Hs2, #Hcand, Hpub, #Hlp, Hc1, Hc2, #Hvb, Htok⟩
     · iframe; iframe #
       -- (#68 H2 R3) no pre-election: pre-vote disabled or a leadership transfer
-      unfold electWhy; iright; ipureintro; trivial
+      unfold electWhy
+      icases Hwhy0 with (%hb | %hp | #Htn)
+      · exfalso; simp_all
+      · ileft; ipureintro; rw [hpvd]; exact hp
+      · iright; ileft; iexact Htn
     obtain ⟨hs2t, hs2l, -⟩ := Hs2
     wp_join_done
     iexists s2, vch', _
@@ -454,7 +464,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           · ipureintro; omega
           wp_auto
           wp_for_post
-          wp_apply (wp_cft_Store wp_BoolStore r) $$ [Hcft]
+          wp_apply (wp_cft_StoreFalse wp_BoolStore r _) $$ [Hcft]
           · iexact Hcft
           iapply HΦ; iframe; iapply mainOwnAt_mainOwn (st := W32 0) (h := by decide) $$ Hm
         generalize rp.Granted' = gr
@@ -479,7 +489,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           wp_apply (wp_electSelf r γ rc i s) $$ [Hm Htok]
             as %vch' ⟨%γv, %γc, %s2, Hm, %Hs2, #Hcand, Hpub, #Hlp, Hc1, Hc2, #Hvb, Htok⟩
           · iframe; iframe #
-            unfold electWhy; iright; ipureintro; trivial
+            unfold electWhy; iright; iright; iright; ipureintro; trivial
           obtain ⟨hs2t, hs2l, -⟩ := Hs2
           wp_if_destruct <;>
             (wp_for_post
@@ -568,7 +578,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         · ipureintro; omega
         wp_auto
         wp_for_post
-        wp_apply (wp_cft_Store wp_BoolStore r) $$ [Hcft]
+        wp_apply (wp_cft_StoreFalse wp_BoolStore r _) $$ [Hcft]
         · iexact Hcft
         iapply HΦ; iframe; iapply mainOwnAt_mainOwn (st := W32 0) (h := by decide) $$ Hm
       -- (#68 H2 R3) a granted vote is reported: the candidate's own, or its voter's response annotation
@@ -658,7 +668,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         wp_apply (wp_setLeader r γ rc i) $$ [Htok] with Htok
         · iframe #; iexact Htok
         wp_for_post
-        wp_apply (wp_cft_Store wp_BoolStore r) $$ [Hcft]
+        wp_apply (wp_cft_StoreFalse wp_BoolStore r _) $$ [Hcft]
         · iexact Hcft
         iapply HΦ; iframe; iapply mainOwn_intro; iframe; iright; iframe Hcc2; iexact Hlen0
       wp_for_post
@@ -840,7 +850,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
       iintro %v -
       wp_auto
       wp_for_post
-      wp_apply (wp_cft_Store wp_BoolStore r) $$ [Hcft]
+      wp_apply (wp_cft_StoreFalse wp_BoolStore r _) $$ [Hcft]
       · iexact Hcft
       iapply HΦ; iframe; iapply mainOwnAt_mainOwn (st := stCandidate) (h := by decide) $$ Hm
     -- shutdownCh
@@ -852,7 +862,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
   split
   · rename_i h; exfalso; exact Hif (by rw [h])
   wp_auto
-  wp_apply (wp_cft_Store wp_BoolStore r) $$ [Hcft]
+  wp_apply (wp_cft_StoreFalse wp_BoolStore r _) $$ [Hcft]
   · iexact Hcft
   icases Hphase with (%Hne | ⟨%Heq, -⟩)
   · iapply HΦ; iframe; iapply mainOwnAt_mainOwn r γ rc i s st Hne.2 $$ Hm

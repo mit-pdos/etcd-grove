@@ -108,22 +108,22 @@ instance pvReq_persistent' (rq : RequestPreVoteRequest) (c : SID) (T : Nat) :
 /-! ## `candidateFromLeadershipTransfer` (holds any bool, stage 2) -/
 
 theorem isRaft_cftCell (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) :
-    isRaft r γ rc i ⊢ cftCell r := by
+    isRaft r γ rc i ⊢ cftCell r (rc.hk.net.tn i) := by
   iintro #Hr
   ihave #Hc := isRaft_cells r γ rc i $$ Hr
   unfold raftCells
   icases Hc with ⟨-, -, -, -, -, #Hcft, -⟩
   iexact Hcft
 
-theorem wp_cft_Load (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) (r : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r }}
+theorem wp_cft_Load (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) (r : Loc) (P : IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r P }}
       (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
         go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Load")) (Val #()))
-    {{ (b : Bool), RET #b; True }} := by
+    {{ (b : Bool), RET #b; ⌜b = false⌝ ∨ □ P }} := by
   wp_start_folded as #Hcft
   wp_apply (wp_BoolLoad (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1))
   unfold cftCell
-  iinv Hcft with ⟨%b, Hi⟩ Hclose
+  iinv Hcft with ⟨%b, Hi, #HP⟩ Hclose
   iapply fupd_mask_intro (by solve_ndisj)
   iintro Hmask
   inext
@@ -132,21 +132,21 @@ theorem wp_cft_Load (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := 
   iintro Hi
   imod Hmask with -
   imod Hclose $$ [Hi] with -
-  · inext; iexists b; iexact Hi
+  · inext; iexists b; iframe Hi; iexact HP
   imodintro
   iapply HΦ
-  itrivial
+  iexact HP
 
 theorem wp_cft_Store (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) (r : Loc)
-    (b : Bool) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r }}
+    (P : IProp GF) (b : Bool) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r P ∗ (⌜b = false⌝ ∨ □ P) }}
       (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
         go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Store")) (Val #b))
     {{ RET #(); True }} := by
-  wp_start_folded as #Hcft
+  wp_start_folded as ⟨#Hcft, #HP⟩
   wp_apply (wp_BoolStore (r.[Raft, go!"candidateFromLeadershipTransfer"]) b)
   unfold cftCell
-  iinv Hcft with ⟨%b0, Hi⟩ Hclose
+  iinv Hcft with ⟨%b0, Hi, -⟩ Hclose
   iapply fupd_mask_intro (by solve_ndisj)
   iintro Hmask
   inext
@@ -155,10 +155,22 @@ theorem wp_cft_Store (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG 
   iintro Hi
   imod Hmask with -
   imod Hclose $$ [Hi] with -
-  · inext; iexists b; iexact Hi
+  · inext; iexists b; iframe Hi; iexact HP
   imodintro
   iapply HΦ
   itrivial
+
+/-- (#68 H2 R3) `wp_cft_Store` of `false` (no token needed). -/
+theorem wp_cft_StoreFalse (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) (r : Loc)
+    (P : IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r P }}
+      (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
+        go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Store")) (Val #false))
+    {{ RET #(); True }} := by
+  wp_start_folded as #Hcft
+  wp_apply (wp_cft_Store wp_BoolStore r P false) $$ [$Hcft]
+  · ileft; ipureintro; rfl
+  iapply HΦ; itrivial
 
 /-! ## Select clauses -/
 

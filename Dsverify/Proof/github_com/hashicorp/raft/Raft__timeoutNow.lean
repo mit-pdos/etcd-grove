@@ -48,7 +48,11 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
   wp_apply wp_setState r γ rc i _ stCandidate s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
   · isplitr; · ipureintro; right; left; rfl
     iapply obsArg_state γ i s stCandidate (by decide)
-  wp_apply wp_cft_Store wp_Bool_Store r true $$ [$Hcft]
+  -- (#68 H2 R3) the transfer flag set with the TimeoutNow's token (`reqAnn`'s `hk.net.tn`)
+  iunfold reqAnn at Hann
+  icases Hann with ⟨#Htn, Hann⟩
+  wp_apply wp_cft_Store wp_Bool_Store r _ true $$ [$Hcft]
+  · iright; iexact Htn
   wp_alloc q as Hq
   wp_auto
   wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hq] as rpc

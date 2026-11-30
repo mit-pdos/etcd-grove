@@ -533,7 +533,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         icases Hcft with ⟨-, -, -, -, -, #Hcft, -⟩
         wp_apply wp_Bool_Load
         unfold cftCell
-        iinv Hcft with ⟨%b, Hb⟩ Hclose
+        iinv Hcft with ⟨%b, Hb, #HbP⟩ Hclose
         all_goals first | exact Iris.CoPset.subseteq_top | skip
         imod fupd_mask_subseteq (E1 := ⊤ \ ↑cftN) (E2 := ∅) Iris.Std.LawfulSet.empty_subset with Hmask
         imodintro
@@ -543,7 +543,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         iintro Hb
         imod Hmask
         imod Hclose $$ [Hb] with -
-        · inext; iexists b; iexact Hb
+        · inext; iexists b; iframe Hb; iexact HbP
         imodintro
         wp_auto
         cases b

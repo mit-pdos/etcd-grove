@@ -40,7 +40,7 @@ won, as reported), which the term write's window carries. -/
 abbrev github_com.hashicorp.raft.Raft.electSelf.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-      mainOwnAt r γ rc i s stCandidate ∗ electWhy γ rc.hk i (s.term + 1) ∗ rtok tid }}
+      mainOwnAt r γ rc i s stCandidate ∗ electWhy γ rc i (s.term + 1) ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"electSelf")) (Val #()))
   {{ (ch : Loc), RET #ch; ∃ (γv : GName) (γc : ChanNames) (s1 : SState),
       mainOwnAt r γ rc i s1 stCandidate ∗

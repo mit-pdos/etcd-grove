@@ -1116,9 +1116,11 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     $$ [Fstate Hgst'] with #HstateCell
   · inext; iexists _; iframe; ipureintro; left; rfl
   imod inv_alloc cftN ⊤ iprop(∃ b : Bool, sync.atomic.ownBool
-      (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1) b)
+      (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1) b ∗ (⌜b = false⌝ ∨ □ rc'.hk.net.tn i))
     $$ [candidateFromLeadershipTransfer] with #HcftCell
-  · inext; iexists false; rw [sync.atomic.ownBool_unseal]; unfold sync.atomic.ownBoolDef
+  · inext; iexists false
+    isplitl; rotate_left; · ileft; ipureintro; rfl
+    rw [sync.atomic.ownBool_unseal]; unfold sync.atomic.ownBoolDef
     rw [show (zeroValDef : sync.atomic.Bool') =
       ({ «_#0'» := zero_val _, v' := sync.atomic.b32w false } : sync.atomic.Bool') from rfl]
     iexact candidateFromLeadershipTransfer

@@ -129,7 +129,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
   icases Htr with ⟨#Hrpc, #HConsumer, #HLocalAddr, #HEncodePeer, #HDecodePeer, #HSetHB, #HAEP, #HAE,
     #HRV, #HRPV, #HIS, #HTN⟩
   wp_apply HEncodePeer as %cs Hcs
-  wp_apply (wp_cft_Load wp_BoolLoad r) $$ [Hcft] as %bcft -
+  wp_apply (wp_cft_Load wp_BoolLoad r _) $$ [Hcft] as %bcft -
   · iexact Hcft
   -- the request, shared read-only with the askPeer goroutines
   ipersist «$r0»

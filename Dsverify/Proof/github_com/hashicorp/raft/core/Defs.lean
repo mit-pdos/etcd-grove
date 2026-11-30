@@ -395,10 +395,11 @@ instance snapFollow_persistent γ i s st : Persistent (snapFollow (GF := GF) γ 
 and makes a candidate *not* step down on a valid AppendEntries of its own term (`appendEntries`):
 the candidate then stores entries while staying Candidate, which `appendEntries`' and
 `processRPC`'s posts admit (with the term's other leader, so `runCandidate` cannot win after its
-log changed). No invariant of the cell's value is needed. -/
-def cftCell (r : Loc) : IProp GF :=
+log changed). (#68 H2 R3) Set only with the server's TimeoutNow token `P` (`rc.hk.net.tn i`, from the request's `reqAnn`), so a
+loaded `true` comes with it (`electWhy`). -/
+def cftCell (r : Loc) (P : IProp GF) : IProp GF :=
   inv cftN iprop(∃ b : Bool,
-    sync.atomic.ownBool (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1) b)
+    sync.atomic.ownBool (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1) b ∗ (⌜b = false⌝ ∨ □ P))
 
 /-- `leaderState.leadershipTransferInProgress` holds some value (stage 2: the leader loop's
 leadership transfer stores `1`, its goroutine `0`; readers compare it with `1`, no fact needed). -/
@@ -414,7 +415,7 @@ instance stateCell_persistent r rc : Persistent (stateCell (GF := GF) r rc) := b
   unfold stateCell; infer_instance
 instance appliedCell_persistent r rc : Persistent (appliedCell (GF := GF) r rc) := by
   unfold appliedCell; infer_instance
-instance cftCell_persistent r : Persistent (cftCell (GF := GF) r) := by
+instance cftCell_persistent r P : Persistent (cftCell (GF := GF) r P) := by
   unfold cftCell; infer_instance
 instance ltipCell_persistent r : Persistent (ltipCell (GF := GF) r) := by
   unfold ltipCell; infer_instance
@@ -1224,19 +1225,25 @@ def pvQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
 instance pvQuorum_persistent γ hk i T : Persistent (pvQuorum (GF := GF) γ hk i T) := by
   unfold pvQuorum; infer_instance
 
-/-- (#68 H2 R3) **Why the main goroutine starts an election of `T`** (the window of its term write, `.term .elect`):
-a pre-election won (`pvQuorum`), or no pre-election was held (pre-vote disabled, or a candidate of a leadership
-transfer; raft's fact alone: tying it to the client's configuration and TimeoutNow is not done). -/
-def electWhy (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
-  iprop(pvQuorum γ hk i T ∨ ⌜True⌝)
+/-- (#68 H2 R3) INTERIM placeholder of `electWhy`'s last disjunct (see there). -/
+def pvTallyPending : Prop := True
 
-instance electWhy_persistent γ hk i T : Persistent (electWhy (GF := GF) γ hk i T) := by
+/-- (#68 H2 R3) **Why the main goroutine starts an election of `T`** (the window of its term write, `.term .elect`;
+B's `MayStartElection`): pre-vote is disabled in its configuration (`rc.pvd`), or it is the candidate of a
+leadership transfer (the TimeoutNow token the client gave with the request, `rc.hk.net.tn i`), or it won a
+pre-election, as reported (`pvQuorum`). INTERIM: the last disjunct, `⌜pvTallyPending⌝`, stands for a pre-election
+won while `runCandidate` does not yet carry its tally (voter tokens on `pvP`, `pvTally`); it goes when the tally
+gives `pvQuorum`. -/
+def electWhy (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) : IProp GF :=
+  iprop(⌜rc.pvd = true⌝ ∨ rc.hk.net.tn i ∨ pvQuorum γ rc.hk i T ∨ ⌜pvTallyPending⌝)
+
+instance electWhy_persistent γ rc i T : Persistent (electWhy (GF := GF) γ rc i T) := by
   unfold electWhy; infer_instance
 
 /-- (#68 H2 R3) The election's justification in the window of the step `p` (only an election's term write has
 one). -/
 def winElect (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) : Pend → IProp GF
-  | .term .elect => electWhy γ rc.hk i (s.term + 1)
+  | .term .elect => electWhy γ rc i (s.term + 1)
   | _ => iprop(True)
 
 instance winElect_persistent γ rc i s p : Persistent (winElect (GF := GF) γ rc i s p) := by
@@ -1587,7 +1594,7 @@ instance raftConf_persistent r γ i : Persistent (raftConf (GF := GF) r γ i) :=
 /-- `isRaft`'s cells. -/
 def raftCells (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(termCell r γ rc i ∗ cidxCell r γ rc i ∗ srvDurInv γ rc i ∗ stateCell r rc ∗
-    appliedCell r rc ∗ cftCell r ∗ ltipCell r ∗
+    appliedCell r rc ∗ cftCell r (rc.hk.net.tn i) ∗ ltipCell r ∗
     dghostVar rc.names.llb DFrac.discard (none : Option (w64 × w64 × w64 × w64)))
 
 instance raftCells_persistent r γ rc i : Persistent (raftCells (GF := GF) r γ rc i) := by
@@ -1597,7 +1604,7 @@ instance raftCells_persistent r γ rc i : Persistent (raftCells (GF := GF) r γ 
 (`llb` discarded): what `isRaftCore` holds of the cells. -/
 def raftCellsCore (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(termCell r γ rc i ∗ cidxCell r γ rc i ∗ srvDurInv γ rc i ∗ stateCell r rc ∗
-    appliedCell r rc ∗ cftCell r ∗ ltipCell r)
+    appliedCell r rc ∗ cftCell r (rc.hk.net.tn i) ∗ ltipCell r)
 
 instance raftCellsCore_persistent r γ rc i : Persistent (raftCellsCore (GF := GF) r γ rc i) := by
   unfold raftCellsCore; infer_instance
