@@ -566,6 +566,72 @@ theorem boot_ok (hs : s.Within b) {ev : Event} (he : ev.NumsOk) (n : Str) :
                     | omega
                     | (split <;> omega)))
 
+/-! ## `SnapStore` -/
+
+theorem a2_pre0_ok (hs : s.Within b) (k : Nat) :
+    PreOk b { s.pre k with keep := 0, suffix := s.log[k]! } := by
+  obtain ⟨h1, h2, -, h4, h5, h6, -, h8, -⟩ := pre_ok hs k
+  exact ⟨h1, h2, numIn_zero _, h4, h5, h6, log_in hs k, h8, by have := (log_in hs k).1; dsimp only; omega⟩
+
+theorem a2_andM_pure_left {p : Prop} [Decidable p] {r : EvalM Bool} {x : Bool}
+    (h : andM (pure (decide p)) r = .ok x) (hx : ¬(!x) = true) : p := by
+  have hx' : x = true := by simpa using hx
+  subst hx'
+  by_cases hp : p
+  · exact hp
+  · rw [decide_eq_false hp] at h; unfold andM at h; simp at h
+
+theorem a2_fh2 {m : Fact} {c : Bool} (h : ¬(or (!factsHas s.msgs m) c) = true) :
+    factsHas s.msgs m = true := by
+  revert h; cases factsHas s.msgs m <;> simp
+
+theorem a2_take_succ {B k : Nat} {ev : Event} {ns : State} {mach : List Entry} {r : EvalM Bool} {x : Bool}
+    (hs : s.Within b) (hB : b + 1 ≤ B) (he : ev.NumsOk) (hwB : b + ev.weight ≤ B)
+    (hsc : s.seeCommit s k ev.commit = .ok (some ns))
+    (hq : andM (pure (decide (ev.index ≤ (s.log[k]!).length))) r = .ok x) (hnx : ¬(!x) = true)
+    (hm : s.machine k ev.index = .ok mach) :
+    SuccIn B (some (s.remember { ns with lastApplied := setInt s.lastApplied k (imax s.lastApplied[k]! ev.index), snap := setLog s.snap k mach } k (s.pre k))) := by
+  have hix : numIn B ev.index := numOk_in he.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hns := seeCommit_within (hs.mono (by omega)) hs hB
+    (numOk_in he.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1) hsc
+  have hmach := machine_within hs (a2_andM_pure_left hq hnx) hm
+  refine remember_succ hs (by omega) ?_
+  within_parts hns
+  · refine setAt_P (fun y hy => (hs.lastApplied y hy).mono (by omega)) ?_
+    unfold imax; split
+    · exact (la_in hs k).mono (by omega)
+    · exact hix
+  · exact setAt_P (fun l hl => (hs.snap l hl).mono (by omega)) (hmach.mono (by omega))
+
+theorem a2_replace_succ {B k : Nat} {ev : Event} {m : Fact} {c : Bool} (hs : s.Within b) (hB : b ≤ B)
+    (he : ev.NumsOk) (hwB : b + ev.weight ≤ B)
+    (hfm : ¬(or (!factsHas s.msgs m) c) = true) :
+    SuccIn B (some (s.remember { s with log := setLog s.log k m.entries, snap := setLog s.snap k m.entries, base := setInt s.base k ev.index, lastApplied := setInt s.lastApplied k ev.index, confirmed := setConfirmed s.confirmed k { term := m.term, index := ev.index } } k { s.pre k with keep := 0, suffix := s.log[k]! })) := by
+  have hix : numIn B ev.index := numOk_in he.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2.1
+  have hm := (msgs_fact hs (a2_fh2 hfm)).mono hB
+  have hs1 := hs.mono hB
+  refine SuccIn.some (remember_within hs ?_ hB ((a2_pre0_ok hs k).mono hB))
+  within_parts hs1
+  · exact setAt_P hs1.base hix
+  · exact setAt_P hs1.lastApplied hix
+  · exact setAt_P hs1.confirmed ⟨hm.1.1, hix⟩
+  · exact setAt_P hs1.log hm.1.2.2.2.2.2.1
+  · exact setAt_P hs1.snap hm.1.2.2.2.2.2.1
+
+theorem snapStore_ok (hs : s.Within b) {ev : Event} (he : ev.NumsOk) (n : Str) :
+    OkP (s.snapStore n ev) (SuccIn (b + ev.weight)) := by
+  have hw : b + 1 ≤ b + ev.weight := by unfold Event.weight; omega
+  unfold State.snapStore
+  okp2
+  all_goals first
+    | (guard_target =ₛ SuccIn (b + ev.weight) none; exact SuccIn.none _)
+    | (guard_target =ₛ SuccIn (b + ev.weight) (some s); exact SuccIn.some (hs.mono (by omega)))
+    | exact absurd ‹evalError _ = Except.ok _› (evalError_ne_ok _ _)
+    | with_reducible exact a2_take_succ hs hw he (Nat.le_refl _) ‹_› ‹_› ‹_› ‹_›
+    | with_reducible exact a2_replace_succ hs (by omega) he (Nat.le_refl _) ‹_›
+    | exact SuccIn.some (remember_within hs (installSnapshot_within (hs.mono (by omega))
+        ‹s.installSnapshot _ _ = Except.ok (some _)›) (by omega) ((a2_pre0_ok hs _).mono (by omega)))
+
 end WOps
 end HraftCheck
 end EtcdGrove
