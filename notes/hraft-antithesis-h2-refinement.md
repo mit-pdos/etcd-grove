@@ -706,3 +706,16 @@ needs the σ link (im) and se's laws; `flightCell`'s step is the delivering goro
    `ConfigurationStore = true` (`Raft__runFSM` rules out a configuration entry left unapplied); the traced FSM is no
    `ConfigurationStore` (`tfsm_types`, deliberate: W's). Fix (raft-side): `runFSM`'s proof covers a
    non-`ConfigurationStore` FSM (a configuration entry is then skipped), `fsmNotBatching` loses the conjunct.
+
+## 9. Open items (lead, 2026-11-30), for whoever continues
+
+Raft side (proof-internal, the approved hook class; no statement text change):
+- hook R9 call sites (helper im2, branch `hraft-antithesis-h2b-im/2026-11-30`: raft does not build there until done);
+- requests read-only in `rpcP`/`aeRpcP`/`isRpcP` (`p ↦□ rq`): `reportReply` reads the request after `Respond` (tx);
+- `runFSM`'s non-`ConfigurationStore` branch: `fsmNotBatching` requires `ConfigurationStore`, which the traced FSM hides (tx);
+- the role readable at any report point (tx's `syncLaw`): the tracer reads `State()` from the sender, delivery and FSM goroutines, but `roleW` is lent only to the main goroutine and observers; a role law fired at `setState` (as R5's `respLaw`), updating the client's mirror atomically, is the likely shape;
+- `durLb` (`c ≤ dur.1`) on every reported commit, in `cidxProv` (sd);
+- the follower's ack fired before `setCommitIndex` (sd finding 1); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2).
+Pure/protocol: `tok_stable.law` with the corrected ack meaning, `Tok.cidx`/`Tok.rec`, `NodeV.xfer`/`tnIn`, the copy count's Iris part, the fixed-configuration invariant (helper sf, in progress).
+Tracer: `deliver`/`deliverOne`/`Transport` (blocked on the read-only requests), the store wrappers and `beforeWrite` (after R9), the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
+Then: the server program (`Server`/`server`), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`), `Proof/.../antithesis/TopLevelRobustness.lean`.
