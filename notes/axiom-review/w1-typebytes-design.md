@@ -1325,3 +1325,57 @@ Per-file status is §28.1's, unchanged.
 
 1. etcd-grove-03 confirms (T) (or (L)); then item 3 as in 29.1.3, step 8 (`walTailsRes_cutPE`, `walInvBody_syncPE`,
    `TailSyncPendE`, `FdatasyncLentE`, `RepairFsync`), §22.1 steps 10-13.
+
+## 30. W1T-24 (2026-11-30): STOPPED before any Lean edit: (T)'s truncate premise cannot reach the truncate supply
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t24-wip.patch` (identical to `w1t23-wip.patch`; it still holds the `-- W1T-19 TEMP` `sorry` in
+`ReadAllFiles`, never to be committed). The tree does not build: `TailSyncPendE:226` (step 8) and steps 10-11. Per-file
+status is §28.1's, unchanged. Decision (etcd-grove-03, 2026-11-30): option (T) of §29.1.3.
+
+### 30.1 The stop
+
+Under (T), `tornIn` gets the handle clause `TornHandle C Mr d lay := ∀ g, lay.segs.getLast? = some g → TornAt C
+(g.bs.map (·.1)) lay.z0 (tailCrc …)`. The clause is kept for free by every step but the end of the kind-`true` truncate:
+`walTail_truncFin`'s continuation (`TruncSup:219`, the tail becomes `rzLand g0' tg n`, bytes `bs0.take tg`, where `bs0` =
+`g0.bs` as the start found it). The start (`rzSeg`) keeps the bytes' values (`rsAnn` changes only `.2`). So
+`walTail_truncSupR` (`TruncSupRep:171`), where `truncFinP` is built (`:301`), has to show `TornAt (g0.bs.map fst) wr c →
+TornAt ((g0.bs.take tg).map fst) wr c` for the **invariant's** bytes `g0.bs`. The decided premise gives it for **Repair's**
+bytes `bs` (`TailMetaRP`, from `RepairEnd`). The supply cannot show `g0.bs = bs`:
+- the prefix (below `tg`): Repair keeps its half (`Hrest` in `wp_specRepTail`, `RepairTruncate:44`) and lends the supply
+  one byte only (`repNZ`). This part could be fixed internally: lend the whole prefix half in `repTie`, with the
+  nonzero-byte fact as a pure fact on it;
+- the suffix (from `tg` on): the supply sees it only as the abstract `xs0` of `os.truncSup` (`Spec/os/File__TruncateAu.lean:97`,
+  spec text: `∀ m0 xs0, … osBytes p (min m0.size tg) half xs0 -∗ …`). It learns `g0.bs.drop tg = xs0` from the invariant's
+  half, but nothing ties `xs0` to Repair's `bs.drop tg`. Repair's half of the suffix goes to `wp_Truncate`, and the
+  invariant has the other half, so there is no fraction left for the tie.
+The torn case of `RepairEnd` needs only the prefix (it gives `TornAt ((bs.take tg).map fst)` outright). The non-torn case
+(`tg = fe ∧ ¬ RepairTorn`) needs the suffix: if `dir ∈ Tc`, the frame at `fe` that `g0.bs` accepts as a type-0 head lies
+past `tg`, and only the equality of the bytes there refutes it. A suffix-free form (`∀ zs, TornAt (ys ++ zs) → TornAt ys`)
+is false in that case. So §29.1.3's "the truncate takes the implication as a premise of `walTail_truncFin`/`TruncSupRep`"
+cannot be discharged without a spec-text change to `os.truncSup` (a hard stop), or more ghost state.
+
+### 30.2 Options (the coordinator decides; all internal unless noted)
+
+- **(B) A torn bit fixed when the tail is lent (recommended).** When the tail is registered and lent with kind `true`
+  (`walLentRes_regPend`, `TailReg:135`), its bytes are exactly `old` (§29.1.2, first bullet), so `dir ∈ Tc` means
+  `TornAt` on them. Record a bit `b` in the lend entry (`M : GMap GoString (GName × Nat × Bool × Bool)`, or a ghost variable
+  next to the token), with `TornReg`'s kind-`true` alternative requiring `b = true` for `dir ∈ Tc`. Repair gets
+  `b = true → TornAt (bs.map fst) o0 c` in its metadata (`TailMetaR*`). `repTie` lends the whole prefix half and carries
+  `b = true → TornAt ((bs.take tg).map fst) o0 c` (from `RepairEnd`). The supply then needs only the prefix agreement.
+  VSE's insertion (step 11) must then require `T !! dir = none` or `b = true`. Cost: the lend entry's type (the
+  `walLentRes`/`LentOk` lemmas in `Inv.lean`, and every file that pattern-matches `M`'s entries), `TailReg`,
+  `TruncSupRep`, `RepairTruncate`. The tornIn clause would then be redundant for the kind-`true` dir (`b` carries it), so
+  (T) shrinks to "`tornIn` unchanged + `b`".
+- **(G) Non-membership evidence taken just before the truncate.** In `wp_specRepTail`, before `Hb` is split, open the
+  invariant (a fupd). Repair holds the whole half of `bs`, so `bs = g0.bs`, and the non-torn case gives `dir ∉ Tc`. To
+  carry that to the supply, add an exclusive per-dir fragment of `walTornAuth` ("`dir ∉ Tc`", given up only by an
+  insertion) held in `repTie`. Cost: a new ghost fragment and its rules in `walTornRes`, plus the changes listed for (B)
+  in the Repair files.
+- **(S) Spec change:** `os.truncSup` passes the caller's suffix (or a fraction of it) to the supply. This changes spec
+  text in `Spec/os` (a hard stop; not recommended).
+
+### 30.3 Next
+
+1. etcd-grove-03 picks (B), (G) or another form; then item 3 in that form, step 8 (`walTailsRes_cutPE`,
+   `walInvBody_syncPE`, `TailSyncPendE`, `FdatasyncLentE`, `RepairFsync`), and §22.1 steps 10-13.
