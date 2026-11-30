@@ -11,6 +11,7 @@ public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.m
 public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.RestartOk
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateSnap
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__RecordSnapshotDrop
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__ReadAll
 
 @[expose] public section
 
@@ -210,6 +211,44 @@ theorem tInv_openAu (W : WalGS GF) (e : TEnv) (γ : TGS) (o1 : TOracle) (cd : TC
     isplitr
     · ipureintro; rfl
     iunfold tWalOwn; iexact Hwo
+
+/-- (R3-38) **The WAL after the restart's `RecordSnapshotDrop`**: the drop `ReadAll` left pending
+(`walPendDrop`) appended. -/
+abbrev walDropD (d : WalDur) : WalDur :=
+  { d with H := d.H ++ walDropOps (walPendDrop (d.H.map WalOpG.toM)) }
+
+/-- The pending drop's record makes the restart history (`walRestartHist`). -/
+theorem walDropOps_pendDrop (H : List (WalOpG WalEnt)) :
+    (H ++ walDropOps (walPendDrop (H.map WalOpG.toM))).map WalOpG.toM = walRestartHist (H.map WalOpG.toM) := by
+  unfold walPendDrop walRestartHist
+  split
+  · simp only [walDropOps, List.map_append, List.map_cons, List.map_nil]; rfl
+  · simp only [walDropOps, List.append_nil]
+
+/-- After the drop, the WAL (at an image read, or already at its restart history) is the image's restart
+history. -/
+theorem walDropD_hist {d : WalDur} {img : List TOp}
+    (hJ : d.H.map WalOpG.toM = img.map absOp ∨ d.H.map WalOpG.toM = (tRestartHist img).map absOp) :
+    (walDropD d).H.map WalOpG.toM = (tRestartHist img).map absOp := by
+  show (d.H ++ walDropOps (walPendDrop (d.H.map WalOpG.toM))).map WalOpG.toM = _
+  rw [walDropOps_pendDrop, tRestartHist_abs]
+  rcases hJ with h | h <;> rw [h]
+  rw [tRestartHist_abs, walRestartHist_idem]
+
+/-- The synced bound after the drop: `RecordSnapshotDrop`'s for a drop written, `ReadAll`'s else. -/
+theorem walSyncedLb_drop (dir : GoString) (d : WalDur) (pd : Option HardStateM) :
+    WalFs.walSyncedLb (W := W) dir 0 d.H.length ∗
+      (match pd with
+       | some _ => WalFs.walSyncedLb (W := W) dir 0 (d.H.length + 1)
+       | none => True) ⊢
+      WalFs.walSyncedLb (W := W) dir 0 (d.H ++ walDropOps pd).length := by
+  cases pd with
+  | none =>
+    simp only [walDropOps, List.append_nil]
+    iintro ⟨H1, -⟩; iexact H1
+  | some h =>
+    simp only [walDropOps, List.length_append, List.length_singleton]
+    iintro ⟨-, H2⟩; iexact H2
 
 /-- (R3-38) **`RecordSnapshotDrop`'s update, committed with the drop record appended** (`walDropOps pd`):
 the stored oracle `o1` (no `Write` pending) accounts for the new state through the member's candidate `cd`

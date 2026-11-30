@@ -18,6 +18,7 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Open
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__ReadAll
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__Close
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.Repair
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__RecordSnapshotDrop
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ReadAllCallees
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Getters
@@ -53,6 +54,9 @@ theorem restartRead.wp_proof
       go_etcd_io.etcd.server.v3.storage.wal.WAL.Close.spec (W := W) (Sio := ioNone) (walRaftP (GF := GF))
         walRaftMr)
     (wp_repair : ∀ W : WalGS GF, wal.Repair.spec (W := W) walRaftMr)
+    (wp_drop : ∀ W : WalGS GF,
+      go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (W := W) (walRaftP (GF := GF))
+        walRaftMr)
     (wp_getIndex : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetIndex.spec (GF := GF))
     (wp_getTerm : go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot.GetTerm.spec (GF := GF))
     (wp_newU64 : newU64.spec (GF := GF) (hG := hG))
@@ -110,7 +114,7 @@ theorem restartRead.wp_proof
     rw [tWithOpens_nil]
     iframe
     isplitr
-    · ipureintro; exact ⟨by simp, Option.Rel.some ⟨rfl, rfl, hok⟩⟩
+    · ipureintro; exact ⟨by simp, Option.Rel.some ⟨rfl, hok⟩⟩
     rw [if_neg (by decide : ¬ (W64 1 = W64 0))]
     itrivial
   -- the newest valid pair
@@ -276,7 +280,7 @@ theorem restartRead.wp_proof
       iapply HΦ
       iframe
       isplitr
-      · ipureintro; exact ⟨hll3, Option.Rel.some ⟨hdH, hdcut, hok2⟩⟩
+      · ipureintro; exact ⟨hll3, Option.Rel.some ⟨hdcut, hok2⟩⟩
       rw [if_neg (by decide : ¬ (W64 1 = W64 0))]
       itrivial
   cases err2 with
@@ -286,8 +290,9 @@ theorem restartRead.wp_proof
   -- `ReadAll`
   have hnp1 : some pr = walNewestPair (walValidSnaps ((walOpenRaise pr dc).H.map WalOpG.toM)
       (walOpenRaise pr dc).cut) ∧
-      walOpenPos ((walOpenRaise pr dc).H.map WalOpG.toM) pr.1 ≤ (walOpenRaise pr dc).unl := by
-    refine ⟨by simp only [walOpenRaise, hdH, hdcut]; exact hnp.symm, ?_⟩
+      walOpenPos ((walOpenRaise pr dc).H.map WalOpG.toM) pr.1 ≤ (walOpenRaise pr dc).unl ∧
+      walCommitMono ((walOpenRaise pr dc).H.map WalOpG.toM) := by
+    refine ⟨by simp only [walOpenRaise, hdH, hdcut]; exact hnp.symm, ?_, tCandOk_commitMono hok2⟩
     simp only [walOpenRaise]; exact Nat.le_max_right _ _
   wp_apply (wp_readAll W e.R e.jr e.area (tWalDir e.area) go!"wal" w pr qp (1 : Qp).half
       (fun dd => iprop(⌜dd = walOpenRaise pr dc⌝ ∗ tWalOwn γ (some (walOpenRaise pr dc)))) 0 hia hca)
@@ -296,7 +301,7 @@ theorem restartRead.wp_proof
   · iframe; iframe #
     iapply tInv_readAu W e γ (walOpenRaise pr dc)
       (fun dd => some pr = walNewestPair (walValidSnaps (dd.H.map WalOpG.toM) dd.cut) ∧
-        walOpenPos (dd.H.map WalOpG.toM) pr.1 ≤ dd.unl) hnp1
+        walOpenPos (dd.H.map WalOpG.toM) pr.1 ≤ dd.unl ∧ walCommitMono (dd.H.map WalOpG.toM)) hnp1
     iframe; iframe #
   subst hdd
   icases Hr3 with (⟨%herr3, Hfail⟩ | ⟨%herr3, %σ, %esL, %hra, #Hhs, #Hesl, #Hents, -, Hwf, #Hnm2, #Hsl2,
@@ -320,7 +325,7 @@ theorem restartRead.wp_proof
       iapply HΦ
       iframe
       isplitr
-      · ipureintro; exact ⟨hll3, Option.Rel.some ⟨hdH, hdcut, hok2⟩⟩
+      · ipureintro; exact ⟨hll3, Option.Rel.some ⟨hdcut, hok2⟩⟩
       rw [if_neg (by decide : ¬ (W64 1 = W64 0))]
       itrivial
     | nil =>
@@ -338,7 +343,7 @@ theorem restartRead.wp_proof
       iapply HΦ
       iframe
       isplitr
-      · ipureintro; exact ⟨hll3, Option.Rel.some ⟨hdH, hdcut, hok2⟩⟩
+      · ipureintro; exact ⟨hll3, Option.Rel.some ⟨hdcut, hok2⟩⟩
       rw [if_neg (by decide : ¬ (W64 1 = W64 0))]
       itrivial
     wp_auto
@@ -360,7 +365,7 @@ theorem restartRead.wp_proof
       iapply HΦ
       iframe
       isplitr
-      · ipureintro; exact ⟨hll3, Option.Rel.some ⟨hdH, hdcut, hok2⟩⟩
+      · ipureintro; exact ⟨hll3, Option.Rel.some ⟨hdcut, hok2⟩⟩
       rw [if_neg (by decide : ¬ (W64 1 = W64 0))]
       itrivial
     icases Htok with (Htok | %hb)
@@ -380,6 +385,45 @@ theorem restartRead.wp_proof
   -- the read succeeded
   cases err3 with
   | ok ie3 => cases herr3
+  | nil =>
+  wp_auto
+  have hH1 : (walOpenRaise pr dc).H = d.H := hdH
+  have hra' : WalEnc.walReadAllOk (d.H.map WalOpG.toM) (walOpenRaise pr dc).cut pr σ := by
+    rw [← hH1]; exact hra
+  have hrb' : WalEnc.walReadsBack ((walOpenRaise pr dc).H.map WalOpG.toM) := by
+    rw [hH1]; exact hrb _ _ _ hra'
+  -- `RecordSnapshotDrop` (R3-38): the drop the read left pending
+  have hokD : tCandOk (tWithOpens o (l ++ [pr.1])) cd (walDropD (walOpenRaise pr dc)) :=
+    tCandOk_drop hok2 hrb' (walDropOps_pendDrop _)
+  wp_apply (wp_drop W e.R e.jr e.area w (tWalDir e.area) 0
+      (walPendDrop ((walOpenRaise pr dc).H.map WalOpG.toM)) true
+      (fun dd => iprop(⌜dd = walOpenRaise pr dc⌝ ∗ tOrOwn γ (tWithOpens o (l ++ [pr.1])) none ∗
+        tWalOwn γ (some (walDropD (walOpenRaise pr dc)))))) $$ [Hwf Ho Hwo]
+    as %errD HD
+  · iframe; iframe #
+    iapply tInv_dropAu W e γ (tWithOpens o (l ++ [pr.1])) cd (walOpenRaise pr dc) _ hcd hokD
+    iframe; iframe #
+  icases HD with (⟨%herrD, Hwf, %dd, ⟨%hdd, Ho, Hwo⟩, HslD⟩ | ⟨%herrD, %dd, ⟨%hdd, Ho, Hwo⟩⟩)
+  rotate_left
+  · -- the drop failed: the handle is dropped, the read fails
+    cases errD with
+    | nil => exact absurd rfl herrD
+    | ok ieD =>
+    wp_auto
+    simp only [readFail]
+    wp_auto
+    wp_for_post
+    iapply HΦ
+    iframe
+    isplitr
+    · ipureintro; exact ⟨hll3, Option.Rel.some ⟨hdcut, hokD⟩⟩
+    rw [if_neg (by decide : ¬ (W64 1 = W64 0))]
+    itrivial
+  subst hdd
+  ihave #HslN := walSyncedLb_drop (W := W) (tWalDir e.area) (walOpenRaise pr dc) _ $$ [Hsl2 HslD]
+  · iframe; iframe #
+  cases errD with
+  | ok ieD => cases herrD
   | nil =>
   wp_auto
   ihave #Hhg := walHsIn_hsGet $$ Hhs
@@ -456,30 +500,29 @@ theorem restartRead.wp_proof
   ihave Hph : tPerm (GF := GF) e (1 : Qp).half $$ [Hph Hor]
   · iunfold tPerm; rw [hkw]; iframe
   iapply HΦ
-  have hH1 : (walOpenRaise pr dc).H = d.H := hdH
-  have hra' : WalEnc.walReadAllOk (d.H.map WalOpG.toM) (walOpenRaise pr dc).cut pr σ := by
-    rw [← hH1]; exact hra
-  have hrb' : WalEnc.walReadsBack ((walOpenRaise pr dc).H.map WalOpG.toM) := by
-    rw [hH1]; exact hrb _ _ _ hra'
-  obtain ⟨img, himg, hI, hR⟩ := tRead_of_readAll (c := ⟨⟨σ.hs.Term', σ.hs.Vote', σ.hs.Commit'⟩, pr.1, pr.2,
+  obtain ⟨img, himg, hw, hJ, hR⟩ := tRead_of_readAll (c := ⟨⟨σ.hs.Term', σ.hs.Vote', σ.hs.Commit'⟩, pr.1, pr.2,
       σ.ents.map tFromRaft⟩) hok2 hra hrb' rfl rfl rfl rfl
-  rw [hH1] at hI
   iframe
   isplitr
-  · ipureintro; exact ⟨hll3, Option.Rel.some ⟨hdH, hdcut, hok2⟩⟩
+  · ipureintro; exact ⟨hll3, Option.Rel.some ⟨hdcut, hokD⟩⟩
   simp only [↓reduceIte]
-  rw [hH1] at *
   iframe
-  iexists ⟨⟨σ.hs.Term', σ.hs.Vote', σ.hs.Commit'⟩, pr.1, pr.2, σ.ents.map tFromRaft⟩, d
-  iframe #
+  iexists ⟨⟨σ.hs.Term', σ.hs.Vote', σ.hs.Commit'⟩, pr.1, pr.2, σ.ents.map tFromRaft⟩,
+    walDropD (walOpenRaise pr dc)
   isplitr
   · ipureintro; rfl
   isplitl []
   · iunfold contentsRep
     iframe #
     ipureintro; exact ⟨rfl, rfl, rfl⟩
-  ipureintro
-  exact ⟨img, himg, hI, hR⟩
+  isplitr
+  · ipureintro; exact ⟨img, himg, hw, walDropD_hist hJ, hR⟩
+  isplitl []
+  · -- (R3-38) the handle's length at the new history: `RecordSnapshotDrop`'s post must give it
+    iexact Hlen2
+  isplitl []
+  · iexact HslN
+  iexact Hnm2
 
 end proof
 

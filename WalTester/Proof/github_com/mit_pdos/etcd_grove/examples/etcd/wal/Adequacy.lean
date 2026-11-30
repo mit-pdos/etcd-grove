@@ -224,7 +224,7 @@ variable [_root_.Perennial.go_uber_org.zap.Assumptions]
 `walRaftHsO`), its laws proved. -/
 theorem tMain_linked :
     Main.spec (GF := GF) (hG := hG) :=
-  walTester.etcd_wal.wp_Main walRaftP walRaftU walRaftHsO walRaftU_ok walRaftU_snapCoh
+  walTester.etcd_wal.wp_Main walRaftP walRaftU walRaftHsO walRaftMr_dropOk walRaftU_ok walRaftU_snapCoh
     wal_decEnvSupply (walRaftHsO_own proto.UnmarshalPb.wp_proof bytes.wp_HasPrefix)
     (walRaftHsO_own proto.UnmarshalPb.wp_proof bytes.wp_HasPrefix)
     (walRaftP_cloneSt proto.ClonePb.wp_proof proto.MarshalPb.wp_proof) walPb_laws.getIndex walPb_laws.getTerm
