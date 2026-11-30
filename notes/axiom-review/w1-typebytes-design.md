@@ -491,3 +491,31 @@ and the `γI` split) is written; see the commit after `9a6599075b` (or, if none,
   sorries, 86 opaques) and `--collection` `wal-fsext`/`wal-safe`/`wal-tester` `--check`: unchanged.
 - Next (stage 2, §5/§9.2): `PendStop` → `PendStopT` with `specWalTail`'s new pure premise (no type-0 record from
   `o0`), discharged by `WAL__ReadAll`; then stage 3 (`ValidSnapshotEntries` inserts; `Tc = ∅` → `TornOk`).
+
+## 12. W1T-6 (2026-11-30): STOPPED at stage 2's first step: VSE's torn case is not closable without stage 3
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`. Committed: §9.5's `TailZeros → ¬ TailTorn`
+(`TailTorn.lean`: `walDecodeFrom_zeros_recs` (any number of zeros reads as no record: `.eof`, or `shortLen`
+under 8), `tailZeros_not_tornAt`, `tailZeros_not_tailTorn`). Nothing else changed in Lean. The WIP patch
+`/shared/tmp/w1type/i-wip.patch` still applies cleanly to the branch head (`git apply --check`), not checked here.
+
+**The design step that is false (§5 stage 2: "still no spec change, the torn case closed by `Tc` where
+needed").** Stage 2 turns the invariant's `tailStop` into the `StopAt` form (the WIP redefines `PendStop` in
+`Abs.lean`), so torn layouts are in the invariant. `FilesOk` (option (A)) then has the `Type`-0 exit, and its
+only consumer is `ValidSnapshotEntries` (`VseAttemptLemmas`, `VseAttemptPure`; the server does not use it). In
+that exit VSE's current post (`walValidSnaps` of `d.H`) is false: Go's VSE ignores a `Type`-0 record and reads
+on, and the torn `Save`'s later frames (its state record) can validate a dangling snapshot (§0.3, §3; restate
+§29 finding 2). `Tc` cannot close it: nothing inserts into `Tc` before stage 3 (`Tc = ∅`), and `TornOk` is
+`dir ∈ Tc → TailTorn`, never `dir ∉ Tc → ¬ TailTorn` (it cannot be: VSE is what inserts a torn `dir`).
+
+**Options (decide):**
+- **(b, recommended) a stage-2 scaffold**: keep `tailStop` strong (today's `PendStop`, which W1's still-trusted
+  bytes 8-9 give at the crash) through stage 2; write every stage-2 lemma in its final, weak form (the reader
+  core of the WIP over `PendStopT` (`PendStop.toT` at the callers), `FilesOk`/`FilesAt` with option (A),
+  `RepairDecode`/`RepairFile.stop` as `StopAt`, `ZeroToEnd.specWalTail`'s premise and its discharge in
+  `WAL__ReadAll`), and close each torn branch by the one lemma `WalAbsD.not_tailTorn` (`TailTorn.lean`). Stage 3
+  then flips `tailStop` to `PendStopT` and replaces those uses by `TornOk` and the two spec changes. Needs a
+  rename: the WIP's `PendStop` (weak) is stage 0's `PendStopT`; keep `PendStop` strong (the dichotomy's) and
+  move the WIP's edits to `PendStopT`.
+- (c) merge stages 2 and 3: the ledger entry and VSE's/`ReadAll`'s spec changes now (hard stop for review).
+- (a) as planned is not closable.

@@ -114,6 +114,35 @@ theorem WalAbsD.not_tailTorn {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : W
     {ents : Ents} (h : WalAbsD C Mr d lay ents) : ¬ TailTorn C Mr d lay :=
   fun ⟨hz, ht⟩ => pendStop_not_tornAt hC (h.tailStop hz) ht
 
+/-- **Zeros (any number of them) read as no record**: the end, or `shortLen` for fewer than 8. -/
+theorem walDecodeFrom_zeros_recs (C : WalCodec) {last : Bool} {bs : List w8} {off z : Nat} {c : w32}
+    (hbs : bs.drop off = List.replicate z (0#8)) : (walDecodeFrom C last bs off c).recs = [] := by
+  by_cases hz : z = 0 ∨ 8 ≤ z
+  · rw [walDecodeFrom_zeros C hz hbs]
+  · have hs : decStep C last bs off c = .stop .shortLen := by
+      unfold decStep
+      simp only [hbs, List.length_replicate]
+      rw [ite_eq_right (by omega), ite_eq_left (by omega)]
+    rw [walDecodeFrom_unfold, hs]
+
+/-- **A zeroed tail is not torn** (F-Z, `TailZeros`: past `z0` the old image is zeros, so the reader
+accepts nothing there; design §9.5). -/
+theorem tailZeros_not_tornAt (C : WalCodec) {lay : WalLay} (h : TailZeros lay) (c : w32) :
+    ¬ TornAt C lay.old lay.z0 c := by
+  rintro ⟨y, hy, -⟩
+  have hbs : lay.old.drop lay.z0 = List.replicate (lay.old.length - lay.z0) (0#8) := by
+    apply List.ext_getElem (by simp)
+    intro n h1 h2
+    have := h (lay.z0 + n) (by omega) (by simp at h1; omega)
+    simp only [List.getElem_drop, List.getElem_replicate]
+    simpa [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (show lay.z0 + n < lay.old.length by simp at h1; omega)] using this
+  rw [walDecodeFrom_zeros_recs C hbs] at hy
+  simp at hy
+
+theorem tailZeros_not_tailTorn (C : WalCodec) (Mr : WalMarshal) {d : WalDur} {lay : WalLay}
+    (h : TailZeros lay) : ¬ TailTorn C Mr d lay :=
+  fun ⟨_, ht⟩ => tailZeros_not_tornAt C h _ ht
+
 /-- **No record of the history has type 0** (design Q5: a torn type is never among the history's
 frames). -/
 theorem histRec_typ_ne_zero (C : WalCodec) (Mr : WalMarshal) (md : List w8) (Ss : List WalHist) :
