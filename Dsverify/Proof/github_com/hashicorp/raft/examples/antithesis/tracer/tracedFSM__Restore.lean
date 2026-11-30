@@ -32,14 +32,14 @@ set_option goose.wp.extras true
 
 theorem tracedFSM.Restore.wp_proof : tracedFSM.Restore.spec (GF := GF) := by
   intro f t tc γa s fsmOwn respP snapP k0 x rd R b eof
-  wp_start as ⟨#Hf, #Hinner, Hown, %Hk, #Heof, #Hrd, HR, Hsp⟩
+  wp_start as ⟨#Hf, #Hinner, Hown, %Hk, %Hns, #Heof, #Hrd, HR, Hsp⟩
   iunfold isTFSM at Hf
   icases Hf with ⟨#Hin, -, -⟩
   iunfold isFSM at Hinner
   icases Hinner with ⟨-, -, -, -, #HRs, -⟩
   wp_auto
   wp_bind (App (Val _) (Val #(GoInterface.ok rd)))
-  iapply HRs $$ %k0 %x %rd %R %b %eof Hown %Hk Heof Hrd HR Hsp
+  iapply HRs $$ %k0 %x %rd %R %b %eof Hown %Hk %Hns Heof Hrd HR Hsp
   iintro %k0' %rv Hown %Hk0' #Hnc' Hrv
   wp_auto
   iapply HΦ

@@ -411,14 +411,15 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
       wp_auto
       wp_bind
       iapply HOpen $$ %sid %tid %_ Htok
+      ihave #HsnN := isRaft_snapNone r γ rc i $$ Hr
       iapply (snapProof.restore_open γ rc i fx k1 st sid eof _)
-      iframe Hsc HisFSM Hpnd
+      iframe Hsc HisFSM HsnN Hpnd
       iintro %m %b %mp %rd %R %Hm Hmp #Hrc HRb HsPb Hpnd Htok
-      obtain ⟨HmI, HmT, Hk11⟩ := Hm
+      obtain ⟨HmI, HmT, Hk11, Hns⟩ := Hm
       wp_auto
       wp_apply wp_fsmRestoreAndMeasure fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP k0 k1 rd R b eof m.Size'
         $$ [$HisFSM $Hown $Heof $Hrc $HRb $HsPb] as ⟨%k0', %r', Hown, %Hk0', #Hnc', Hr'⟩
-      · ipureintro; omega
+      · ipureintro; exact ⟨by omega, Hns⟩
       wp_apply snapFut.wp_rf_respond wp_respond f (restoreQ rc k1 st sid) interface.nil
         $$ [Hdr Hpnd] as -
       · ileft; iframe Hdr; unfold restoreQ; iframe; ipureintro; rfl

@@ -31,7 +31,8 @@ any, into the FSM (`tryRestoreSingleSnapshot`), and sets `lastApplied` (to the s
 its authority, the main goroutine's in the crash state while a discard is pending), the last snapshot (in
 `lastLock`, its fields pinned by `NewRaft`'s half of `llb`, R5 Q8: the last log entry `(li, lt)` and no snapshot
 before) and both configurations to the snapshot's; returns nil, with what the crash state keeps about the latest
-(`latFacts`). -/
+(`latFacts`). (#68 H2b, helper ap) The store's no-snapshot clause (`snapNone`, at the hook `noSnap`): a latest
+snapshot to restore shows the hook off, which the FSM's `Restore` takes. -/
 abbrev github_com.hashicorp.raft.Raft.restoreSnapshot.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (i : SID) (rc : RCtx GF) (c : Config) (x fx : GoInterfaceOk) (eof : GoInterface)
     (A : LogAbs) (lat : SnapLatest) (s : SState) (tp : Option TermPend) (dp : Option DiscPend)
@@ -40,7 +41,7 @@ abbrev github_com.hashicorp.raft.Raft.restoreSnapshot.spec : Prop :=
      sync.atomic.ownValue (r.[Raft, go!"conf"]) DFrac.discard (interface.mkOk Config.ty #c) ∗
      ⌜c.NoSnapshotRestoreOnStart' = false⌝ ∗
      r.[Raft, go!"snapshots"] ↦□ (GoInterface.ok x) ∗ isSnapStore x rc.ownSS eof (snapWin γ rc i) ∗
-     globalAddr io.EOF ↦□ eof ∗
+     snapNone rc.ownSS rc.hk.noSnap ∗ globalAddr io.EOF ↦□ eof ∗
      r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fx) ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗
      srvDurInvRaw γ rc i ∗ bootV rc A lat ∗
      ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗ srvVP rc s tp dp ∗
