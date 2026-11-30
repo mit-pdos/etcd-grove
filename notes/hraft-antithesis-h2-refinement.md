@@ -1572,7 +1572,7 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   (option (b), `cf7e230906`). Found: (b) alone leaves a stale `done`. Through a stale `chan` (an error answered before
   `respLaw`), raft can fire two `respLaw`s and swap the `done`s. Under (b) the client needs epoch history and a
   frozen-forever flag; under (a) (`done` names `γc`) a per-channel invariant suffices. Recommended: (a)
-  (**lead's decision**; §8 "Helper mz"). Steps 2, 4, 5, 7 left.
+  (**decided: (a)**, not yet built; §8 "Helper mz"). Then steps 2, 4, 5, 7.
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2882,5 +2882,7 @@ every other stale case sets `F`. Provable, but it is history and a global flag o
 reply carry its own channel's `done` (one `chan` per channel, one `respLaw` per `chan`), so no history, no `F`, and (b)
 is not needed. **Recommendation: (a)** (rxd's estimate: ~25 files, 0.2-0.4k mechanical lines); (b) can stay or be reverted.
 **Lead's decision**; step 2 not started on either basis.
+**Decision (lead, 2026-11-30): (a)**, approved as hook class (kits trivial). Not started (mz stopped for context);
+TODAY/WITH/WHY/RISK and the file list in `/shared/tmp/i68h2/mz/PACKET.md`, "Hook class (a)".
 
 **Left**: the lead's choice above, then 2 (the flight invariant), 4-5 (the deposit), 7 (`rx`), then `aeFol`/`appFol`.
