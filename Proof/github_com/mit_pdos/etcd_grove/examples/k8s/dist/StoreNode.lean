@@ -4,9 +4,9 @@ Proof of `Spec/.../k8s/dist/StoreNode.lean` (K12 S6), at the share `sN` (`StoreN
 `StoreNode(w, a, addrs, eps)`: the endpoints rotated by `a` (`client.Rotate`), a kubernetes client of them
 (`newKubeClient`; `cmpClient_of_new` gives `k8sClient` at the machine's `distEtcd` and `clientWatchOk` at the
 cluster's `Γ.kv`), the store (`etcd3.NewStoreOnly`; when it fails, `StoreNode` returns). `etcd3.Serve.spec` at
-the machine's configuration `storeCfgK kc cl K mt lt γh` (`sN`'s `kInvD`, moved there by `kInvD_cfgWith`) gives
-`serveOk` at `cfgWith c0 …`; the op closure is the store service's far operation by `storeServe_op` (`svcOp`,
-`tok := fun _ => threadTok`). Each client `c` with `c mod A = a` gets `remote.Serve` at `addrs[c]` (`sN`'s
+the machine's configuration `storeCfgK kc cl K mt lt γh` gives `serveOk` at `cfgWith c0 …` for the late values `v`
+each request carries (`storeUpdLate`: `lateOk`'s `kInvD`, moved there by `kInvD_cfgWith`), applied per call; the op
+closure is the late store service's far operation by `storeServe_op` at `v` (`svcOp`, `tok := fun _ => threadTok`). Each client `c` with `c mod A = a` gets `remote.Serve` at `addrs[c]` (`sN`'s
 `svcAddr`) in a goroutine of its own, whose token is the `go`'s (`wp_fork_tok_body`); then `holdForever`.
 -/
 module
@@ -84,9 +84,9 @@ theorem StoreNode.wp_proof
   intro π0 w a addrs eps addrsL epsL hok ha0 haA hlen hne
   wp_start as ⟨Htok, #Haddrs, #Heps, #HsN⟩
   iunfold sN at HsN
-  icases HsN with ⟨%π, %ρ, %Γ, %γ, %γl, %γp, %g0, %kc0, %cl0, %K0, %mt0, %lt0, %γh, %γs, %γsh, %σ₀, %l0,
-    %Hpp, #Hms, #HkI, #Hpfx, #Hlb, #Hsv⟩
-  obtain ⟨hauth, hpl, htb, hrv, hepl⟩ := Hpp
+  icases HsN with ⟨%π, %ρ, %Γ, %kc0, %cl0, %K0, %mt0, %lt0, %γh, %γs, %γsh, %σ₀, %l0,
+    %Hpp, #Hms, #Hpfx, #Hlb, #Hsv⟩
+  obtain ⟨hauth, hpl, htb, hepl⟩ := Hpp
   obtain ⟨hkind, hc0, hw0, ho0, hwo0, hsc1, hsc31, hA1, hAsc, -, -, -⟩ := hok
   icases (threadTok_level0 (GF := GF)).1 $$ Htok with ⟨Hlt, Hrest⟩
   ihave #Prem : isPkgInit (PROP := IProp GF)
@@ -132,24 +132,33 @@ theorem StoreNode.wp_proof
     iapply HΦ; itrivial
   subst Hok Hs
   ihave #HwOk' := HwOk $$ Hwo
-  ihave #HkI' : kInvD γ (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
-      (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) g0 γs γsh σ₀ $$ []
-  · iExactEq HkI
-    exact kInvD_cfgWith _ _ _ _ _ _ _ _ _ _ _
   ihave #HisS' : k8s.isStore sp (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
       (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) $$ []
   · rw [← storeCfgK_with]; iexact HisS
   ihave #HwOk'' : storeWatchOk sp (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
       (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) driverW Γ.kv $$ []
   · rw [← storeCfgK_with]; iexact HwOk'
-  ihave #HsOk := wp_ServeK γ sp (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
-      (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) g0 Γ.kv γs γsh
-      (fun _ => True) σ₀ l0 rfl rfl rfl rfl rfl hAs hSE htb
-      trivial (fun _ => trivial) (by simp [distEtcd]) hrv
-    $$ Pe3 Pk3 HisS' Hpfx HkI' Hlb Hrs HwOk'' Hwl
-  ihave #HsOk2 : serveOk γ sp (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
-      (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) g0 $$ []
-  · iunfold serveOk; iexact HsOk
+  -- `Serve.spec` at the late values a request carries (applied per call, in the far operation)
+  ihave #HsOkL : (□ ∀ v : StoreLate, lateOk (storeCfgK kc0 cl0 K0 mt0 lt0 γh) γs γsh σ₀ v -∗
+      serveOk v.γ sp (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
+      (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) v.g0 : IProp GF) $$ []
+  · imodintro
+    iintro %v #Hl
+    iunfold lateOk at Hl
+    icases Hl with ⟨#HkI, -, %hrv⟩
+    ihave #HkI' : kInvD v.γ (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
+        (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) v.g0 γs γsh σ₀ $$ []
+    · iExactEq HkI
+      exact kInvD_cfgWith _ _ _ _ _ _ _ _ _ _ _
+    ihave #HsOk := wp_ServeK v.γ sp (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
+        (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) v.g0 Γ.kv γs γsh
+        (fun _ => True) σ₀ l0 rfl rfl rfl rfl rfl hAs hSE htb
+        trivial (fun _ => trivial) (by simp [distEtcd]) hrv
+      $$ Pe3 Pk3 HisS' Hpfx HkI' Hlb Hrs HwOk'' Hwl
+    ihave #HsOk2 : serveOk v.γ sp (cfgWith (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl
+        (distEtcd (etcd_dist.rotateL epsL (sint.nat a)) (Classical.choice hV) Γ) mt lt) v.g0 $$ []
+    · iunfold serveOk; iexact HsOk
+    iexact HsOk2
   ipersist s
   (try wp_auto)
   ipersist op
@@ -192,17 +201,14 @@ theorem StoreNode.wp_proof
       wp_apply (wp_load_slice_index addrs (sint.Z k) addrsL DFrac.discard ad Hk.1) $$ [] as -
       · iframe #; ipureintro; exact had
       (try wp_auto)
-      wp_apply (wp_StoreCodec (storeUpdD γ γl γp g0
-        (fun x o => iprop(∃ oc, srvAnsOk (storeCfgK kc0 cl0 K0 mt0 lt0 γh) g0 x oc o))
-        (storeInOk (storeCfgK kc0 cl0 K0 mt0 lt0 γh) g0) (srvAnsOk (storeCfgK kc0 cl0 K0 mt0 lt0 γh) g0)))
-        as %cd #Hcd
+      wp_apply (wp_StoreCodec (storeUpdLate (storeCfgK kc0 cl0 K0 mt0 lt0 γh) γs γsh σ₀)) as %cd #Hcd
       (try wp_auto)
       have hca := And.intro hmod had
       ihave #Had := Hsv $$ %(sint.nat k) %ad %hca
       wp_apply wp_fork_tok_body $$ []
       · iintro Htk
         wp_apply (wp_Serve (π := π) (ρ := ρ)
-          (storeSvcAt γ γl γp g0 (storeCfgK kc0 cl0 K0 mt0 lt0 γh)).toRSvc ad _ _ cd _ (fun _ => threadTok))
+          (storeSvcLate (storeCfgK kc0 cl0 K0 mt0 lt0 γh) γs γsh σ₀).toRSvc ad _ _ cd _ (fun _ => threadTok))
           $$ [Htk] as Hf
         · iframe #
           isplitr
@@ -211,12 +217,16 @@ theorem StoreNode.wp_proof
             iexact Hw
           isplitr
           · iunfold svcOp
-            dsimp only [storeSvcAt, storeSvc]
+            dsimp only [storeSvcLate, storeSvc]
             iintro %sys %x %i %Φs !> %Φr ⟨Htt, %Hx, Hu, -⟩ HΦr
             subst Hx
             (try wp_auto)
-            ihave #Hop := storeServe_op wp_compacted γ γl γp g0 (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl _ mt lt
-              (storeSvcAt γ γl γp g0 (storeCfgK kc0 cl0 K0 mt0 lt0 γh)).upd sp i Φs $$ Hpkg HsOk2
+            -- the request's late values `v`, and `Serve.spec` at them
+            iunfold storeUpdLate at Hu
+            icases Hu with ⟨%v, #Hl, Hu⟩
+            ihave #HsOk2 := HsOkL $$ %v Hl
+            ihave #Hop := storeServe_op wp_compacted v.γ v.γl v.γp v.g0 (storeCfgK kc0 cl0 K0 mt0 lt0 γh) kc cl _ mt lt
+              (storeSvcLate (storeCfgK kc0 cl0 K0 mt0 lt0 γh) γs γsh σ₀).upd sp i Φs $$ Hpkg HsOk2
             wp_apply Hop $$ [Htt Hu] as %y ⟨Htt, %o, Hov, HΦo⟩
             · iframe
             (try wp_auto)
