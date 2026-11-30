@@ -1200,3 +1200,53 @@ Under (A): the law and its example; `RepairEnd`'s torn disjunct strengthened (pa
 `dec_typ0` + `enc_typ0` to refute `GoFail` at the head); then §25.2 step 1 as written (the kind-`true` clause in
 `LentOk`'s `true` arm next to `RepOld`, which already ties the last segment's values from `wr` to `lay.old`: the clause
 adds that the segment's length is a path point past the head), then §22.1 steps 10-13.
+
+## 27. W1T-21 (2026-11-30): option (A) (decided by the user): `enc_typ0` is PROVED, no trusted text changes; the head's bytes still need an invariant conjunct
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (the Go test and this section). Lean is uncommitted,
+`/shared/tmp/w1type/w1t21-wip.patch` (`git apply` on the head; = W1T-20's WIP + the law + `TornHead`; it still holds the
+`-- W1T-19 TEMP` `sorry` in `ReadAllFiles`, never to be committed). The tree does not build (steps 10-11 pending).
+
+### 27.1 Go evidence (`examples/stdlib/walpb/record_typ0_test.go`, `TestRecordTyp0`, passes)
+
+On the pinned fork's walpb (examples/go.mod: `fc5c79be47b2`; `Record` is proto2, `Type *int64`, `Crc *uint32`, `Data
+[]byte`) and the protobuf-go examples/go.mod selects: for every record type 1-6, Crc 0 / 7 / `0xfedcba98`, Data nil /
+empty / 3 bytes / 300 bytes (72 shapes), `proto.Marshal` starts `08 <typ>`; with byte 1 set to 0, `proto.Unmarshal`
+succeeds, gives the same record with Type 0 (Data's presence kept, no unknown fields), and `proto.Marshal` of it gives
+the torn bytes back. For the 51 shapes the WAL writes (`recOf`) other than the CRC record without data, the torn bytes
+equal the Lean transcription's `recEnc (recOf {r with typ := 0})`. The fact is true for every shape; nothing to stop on.
+
+### 27.2 Where the fact lives: a proved law, no trusted text
+
+`WalCodec.Ok` (`WalEncDecode.lean`) gains
+
+    enc_typ0 : ∀ r, TypOk r → ¬ (r.typ = crcType ∧ r.data = []) →
+      (C.encRec r).set 1 0#8 = C.encRec { r with typ := 0#64 }
+
+proved for `walCodec` in `wal/Codec.lean` from the definitions (`recEnc`, `recOf`, the one-byte varints), as `dec_typ0`
+is; `WalCodec.Ok` appears in no `Spec/` file. The trusted `proto.UnmarshalWalRecord.spec` is unchanged: its error
+branch says `UFail walCodec bs` (`∀ r, bs ≠ walCodec.encRec r`), which `enc_typ0` refutes at a torn head
+(`TornHead.not_recFail`). So the trust base claims nothing new: what was "bytes 8-9 tear together" (§26's would-be
+trusted fact) is now a theorem about the model's encoder, and the trusted spec already says that `Unmarshal` does not
+fail on an encoding. The exception (a CRC record without data: its zeroed bytes `08 00 10 <crc>` are a `RecC` encoding
+but no `recOf r'`, since `recOf` gives a Type-0 record `Data`) is accepted by Go too (the test); it needs no law
+because no torn head is one: CRC records start a segment, which `Create` and `cut` fsync before the rename (wal.go:182,
+1090-1112). The coordinator's approval request (`/shared/tmp/w1type/enc_typ0-request.md`) is therefore an FYI.
+
+### 27.3 The gap §26.3 did not see: the head's bytes are not in the invariant
+
+`repairAt_fail` refutes `GoFail` at the head only if it knows the head's frame is `frame ((C.encRec y).set 1 0#8)`.
+`TornAt`, `StopAt` and `PendStopW` say only that the reader *accepts* a Type-0 record there (`decRec`, a left inverse of
+`encRec`, also accepts non-canonical bytes). New (in the WIP, `RepairDecode.lean`, checked): `TornHead C bs off := ∃ y,
+TypOk y ∧ ¬ (y.typ = crcType ∧ y.data = []) ∧ (C.encRec y).length < 2^56 ∧ frame ((C.encRec y).set 1 0#8) <+: bs.drop
+off`, `TornHead.not_recFail`, `TornHead.accept_typ`. Internal plan (no spec text):
+
+1. `PendStopW` gains a fifth conjunct at its `StopAt` point `p`: `∀ r len c', decStep C true img p c' = .accept r len c'
+   → TornHead C img p` (~40 `obtain` sites in 14 files; `PendStop.toW` vacuous; `pendStopW_transfer` from frame
+   agreement, the prefix form transfers; `PendStopW.take_path`: kept when `tg` is past the head, vacuous otherwise).
+   The crash owes it where stage 5 owes `RestEnc` (W1's `W1Bytes`: byte 9 of a Save record's frame read back 0 is
+   `frame_set01` with `b9 = 0`; the record is an entry or state record).
+2. `RepairEnd`'s torn disjunct: add `TornAt C bs fe c0 → TornAt C (bs.take off) fe c0` (`repairAt_fail`/`_stop`: on the
+   path, the pending frames are encodings and the head is `TornHead`, so neither a failure nor a stop happens before the
+   head's end; then `walDecodeFrom_take_path`).
+3. §25.2 step 1 (the kind-`true` clause in `LentOk` next to `RepOld`), then §22.1 steps 10-13.
