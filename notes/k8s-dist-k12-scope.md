@@ -859,3 +859,49 @@ START HERE (next agent):
   local copy `/shared/tmp/k12/build-k12b9.log`). No axiom, `sorry`, trusted text or exported premise changed.
 - **Next**: S8 (`dist/CompactorLinked.lean`: link `CompactorNode`/`RunCompactor` with `DistLinked`'s `wp_*`; construct
   `cN`/`cO` in the start proof).
+
+### K12b-10 plan (2026-11-30): S6 `StoreNode.wp_proof`
+
+Riskiest first. (a) **The far op** `storeOp_svcOp`: `svcOp (storeSvc (storeUpdD γ γl γp g0 factsOf (srvAnsOk c g0))) a
+(fun _ => threadTok-part) op` from `k8s_etcd3.Serve.spec` (at the machine's `c := storeCfgK kc cl K mt lt γh`), the
+storeUpdD branches turned into `Serve`'s atomic update over `kStateD` by PendD's firing lemmas (commit: `linAUD`;
+landing: `pendTokD`; no commit: read at the far side), the answer `o := SOut.ofOut y b` (`b` from `Serve`'s `∃ b,
+rawCompOk x y.Raw' b` and `compacted.spec`/`wp_compacted` for `ovAt`'s triple), `srvAnsOk_of_serve` for the commit
+branch and `factsOf x o := ∃ oc, srvAnsOk c g0 x oc o` for the others (`Hunk` = `srvAnsOk_unk`). (b) **The share
+`sN w a addrsL epsL`** (defs module `StoreShares.lean`, as `CompactorShares`): `□ ∃ π ρ Γ γ γl γp g0 γs γsh σ₀ okS l0
+γh c0`, the cluster facts (`Γ.auth = false`, `plainEndpoints epsL`, `membersAt epsL Γ`, `kvInv`-style KV facts), the
+store's persistent pieces `kInvD γ c0 g0 γs γsh σ₀` (its `σ₀.rev + receiptBound GF ≤ 2^61` is inside `kInvD`, so sN
+carries the allocated invariant; S8's start proof allocates it, discharging the bound from adequacy's `receiptBound GF
+≤ 2^48` and `σ₀.rev < 2^61 - 2^48`), `kvPfxHP Γ.kv regP γs okS γsh σ₀`, `monoListLbOwn γsh l0`, `pendCtxD γ γl γp g0`,
+`mapCtx`, and `∀ c, c % apiservers = a → svcAddr (storeSvc (storeUpdD …)) addrsL[c]` with `ρ.bud = none`; the
+threadBound and `uint.nat g0.st.rv ≤ g0.hist.length` pure facts. (b') **Many machines, one invariant**: each machine
+`a` has its own `c` (`kc`, `cl`, `K` with `Rotate(eps, a)`, `mt`, `lt`), but `kInvD` (owning lintest's and the store's
+histories) is one invariant, and `storeDoOk` names one `c`: neither depends on those fields (`cfgWith`, checked).
+(c) `StoreNode.wp_proof` over callee specs: `newKubeClient` (`kubernetes.New` loop, `Rotate`), `NewStoreOnly`,
+`StoreCodec`, `storeClients`, `remote.Serve` at `storeSvc` with `wp_fork_level0` per goroutine, `holdForever`.
+
+### K12b-10 (2026-11-30): STOP at (a): the far op cannot meet `Serve.spec`'s input premise
+
+START HERE (next agent):
+- **Committed**: `StoreShares.lean` (defs tier): `cfgWith c kc cl K mt lt`, `storeCfgK_with` (`rfl`), `KOkD_cfgWith`,
+  `kInvD_cfgWith`, `cachedObjOk_cfgWith`, `kInOk_cfgWith`, `srvAnsOk_cfgWith`: plan (b') holds, `lc.sh -a` 0 errors.
+- **Finding (design step false as defined; hard stop)**: `Serve.spec`'s precondition has `kInOk c g0.st.rv (boxIn x)`
+  (`GenInA x ∧ FloorOk g0.st.rv x` and `cachedIn c x`), but nothing the far op receives carries it: `svcOp` gives
+  `tok sys ∗ S.ivAt x i ∗ S.upd i Φ ∗ budUnit a`; `storeSvc.ivAt` is the value equality only, and `storeUpdD` is
+  `pendCtxD` and its three branches. The client has the facts (`storeDoOk`'s precondition) and drops them
+  (`StoreDoOk.lean`, `storeDoOk_of_Do`: `iintro %Φ' ⟨%hg, -, Htt⟩ HAU`). So `storeOp_svcOp` is unprovable over
+  today's `storeUpdD`.
+- **Options**: (A, recommended) `storeUpdD` takes a persistent input-facts parameter `inOk : Input → IProp GF` and gains
+  the conjunct `inOk i` (instantiated `fun i => kInOk c g0.st.rv (boxIn i)` at the orchestrator's `c`; `kInOk_cfgWith`
+  moves it to a machine's `c`); `storeUpdD_read` and `pendD_choice` take `inOk i`; `storeDoOk_of_Do`/
+  `storeDoOk_of_StoreCodec` keep the facts (`⌜GenInA x ∧ FloorOk g0.st.rv x⌝ ∗ cachedIn c x` is `kInOk` at `boxIn x`)
+  and pass them. Internal defs and proofs only (PendD, StoreDoOk, K10's); no text of `storeDoOk`, `RunStore.spec`,
+  `Serve.spec` or any exported/top-level statement changes. (B) put the facts in `storeSvc.ivAt`: impossible, the
+  server's `DecIn` must produce `ivAt` from bytes (`wireOk`). (C) drop `kInOk` from `Serve.spec`: an exported premise
+  and needed by its proof: no.
+- Other far-op checks done: `remote.Serve` is serial per address (`serveConn` in the accept loop), so `tok sys :=
+  threadTok` per goroutine works, the goroutines' tokens from `wp_fork_level0` (CompactorNode's pattern); `ovAt`'s
+  `compacted` triple comes from `wp_compacted` with `Serve`'s `rawCompOk` (needs `rawComp` persistent: check).
+- **Next** (on (A)): change `storeUpdD` and its two lemmas, re-check `PendD.lean`, `StoreDoOk.lean` (and importers:
+  `etc/importers.py --uses storeUpdD`), then (a) `storeOp_svcOp` in a new proof-adjacent defs file, then `sN`, then
+  `StoreNode.wp_proof`. No spec text change, axiom, `sorry` or trusted text so far; `StoreNode.spec` unchanged.
