@@ -2532,3 +2532,27 @@ kits mechanical (`ready_trivial`); `hraft_robust`/`hraft_nocrash_robust` print t
   crash/restart must revisit it.
 - **Left**: the client (`LeadAcc`), plan in PROGRESS.md: real hooks (mirror/pending ghosts in `roleSI`), the
   role-equality invariant, the boot-view refutation, reading the crash state at the leader report; then drop `lead`.
+
+### Helper fmc (2026-11-30): the client's flight invariant, stopped at a gap in `respLaw`
+
+Branch `hraft-antithesis-h2b-fmc/2026-11-30` (notes only; `/shared/tmp/i68h2/fmc/{PROGRESS,PACKET}.md`). Nothing
+built; no axiom, premise, `sorry` or statement change.
+
+**The gap.** `respLaw γ rc i` is a pure `Prop` for any raft context `rc` with the deployment's hooks. It parks
+`ghostVar rc.dur.pw ½ none`. The freeze needs that half to conflict with the writer's window half at the tracer's
+context `tc.rc`. Nothing ties the two names: the hooks are fixed before `rc` exists, the chan token is minted at
+`tc.rc`, and `rc.dur` is allocated by the server program. The parked half therefore blocks no write, and neither the
+freeze nor any success reply of `rx` is provable. Proposed (hook class, packet Q1): a persistent hook
+`NetHooks.tie i rc.dur`, a premise of `NewRaft` kept by `isRaft` and given to `respLaw`, set once per server by
+the deployment.
+
+**Checked for after it** (PROGRESS's DESIGN):
+- The flight invariant is per epoch, with a map of pending wands, each holding its `pw` half. This covers the
+  flusher receiving between `Respond`'s send and the wand.
+- The flusher deposits first, then takes a `sent` phase's producer token. With it in hand, a not-ready select is
+  contradictory: the `in` channel has capacity 1, so `SndCommit` is excluded. This needs `0 < chanCap` in
+  `flightCell`.
+- The image is frozen through `antHooks`' `ar`/`cl`, which carry the deposit token, so `ant_imgLaw`'s write steps
+  see no outstanding answer.
+- `deliverOne` drops the old flight cell today, so `flushReply` must return the null cell's `flightR`.
+- Size with Q1: ~2-2.7k before the follower windows. fa's `AntOpenAt.appFol` is queued with `aeFol`.
