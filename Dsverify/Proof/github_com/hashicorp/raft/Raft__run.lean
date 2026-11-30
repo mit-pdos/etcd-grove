@@ -103,7 +103,7 @@ theorem github_com.hashicorp.raft.Raft.run.wp_proof
   wp_auto
   icases (mainOwn_unfold r γ rc i).1 $$ Hm with ⟨%s, %st, Hm, Hl0⟩
   icases mainOwnAt_state r γ rc i s st $$ Hm with ⟨Hst, Hm⟩
-  wp_apply (wp_getState.1 r rc st) $$ [$Hsc $Hst] with Hst
+  wp_apply (wp_getState.1 r rc i st) $$ [$Hsc $Hst] with Hst
   ihave Hm := Hm $$ Hst
   wp_if_destruct
   · wp_apply (wp_runFollower r γ rc i) $$ [Hm Hl0 Htok] with ⟨Hm, Htok⟩

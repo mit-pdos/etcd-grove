@@ -146,21 +146,6 @@ theorem mainOwnAt_term (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SSt
   iframe
   ileft; ipureintro; exact hst
 
-/-- The term store's ghost update for adopting an existing term `t ≥ s.term` (`setTerm_upd`). -/
-theorem setTerm_cb [hRB : ReceiptBoundLe GF (2 ^ 62)] (γ : GNames) (i : SID) (s : SState) (t : Nat)
-    (hle : s.term ≤ t) :
-    Inv (GF := GF) γ ∗ srvOwn γ i s ∗ termOk γ t ⊢
-      ∀ t0 : Nat, termCouple γ i t0 ={⊤ \ ↑termN}=∗ termCouple γ i t ∗ srvOwn γ i { s with term := t } := by
-  have hgt : (↑gprotN : CoPset) ⊆ ⊤ \ ↑termN := by unfold gprotN termN raftN; solve_ndisj
-  iintro ⟨#HI, Hs, #Hok⟩ %t0 Htc
-  imod termCouple_agree γ _ hgt i s t0 $$ [HI Hs Htc] with ⟨Hs, Htc, %ht0⟩
-  · iframe; iframe #
-  subst ht0
-  imod setTerm_upd γ _ hgt i s t hle $$ [HI Hs Htc Hok] with ⟨Hs, Htc, -⟩
-  · iframe; iframe #
-  imodintro
-  iframe
-
 include sem package_sem in
 theorem obsArg_follower' {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
     ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #(W32 0)) :=
@@ -389,7 +374,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
     iexact HgNL0
   wp_for HI
   icases mainOwnAt_state' r γ rc i s st $$ Hm with ⟨Hst, Hm⟩
-  wp_apply (wp_getState.1 r rc st) $$ [$Hsc $Hst] with Hst
+  wp_apply (wp_getState.1 r rc i st) $$ [$Hsc $Hst] with Hst
   ihave Hm := Hm $$ Hst
   wp_if_destruct
   · -- still a candidate
@@ -697,7 +682,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         icases mainOwnAt_lead r γ rc i s stCandidate $$ Hm with ⟨Hsrv, Hst, Hm⟩
         iapply wp_ncfupd _ _ rfl
         iintro Hnc
-        ihave H3 := becomeLeader_upd_R γ rc i gd_top s G' hQ $$ [$HInv $Hdur $Hsrv $Hcand $Hvotes $Hc1 $Hc2]
+        ihave H3 := becomeLeader_upd_R γ rc i gd_top s G' hQ (fun _ _ => CoPset.mem_full) $$ [$HInv $Hdur $Hsrv $Hcand $Hvotes $Hc1 $Hc2]
         imod H3 $$ Hnc with ⟨Hnc, Hsrv, #Hlead, #Hlen0, Hcc1, Hcc2⟩
         iframe Hnc
         imodintro

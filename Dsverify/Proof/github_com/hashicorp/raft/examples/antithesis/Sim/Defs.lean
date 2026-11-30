@@ -263,6 +263,63 @@ def AnnCut (σ : PState) (j : SID) (v : NodeV) : Prop :=
     ∃ prev pt ents lci k, mn = prev + 1 + k ∧ truncatePre σ j prev pt ents lci k) ∧
   (∀ T, v.ann = some (.vterm T) → v.dur.vterm < T)
 
+/-- (2026-11-30, helper sf) **A commit `c` recorded at a term `≤ t`**: within `chain`, and covered by a
+commit summary (`termLen`) of a term `≤ t` (`RecOk` with integer arguments; `c ≤ 0` is recorded). Stable:
+`chain` and `termLen` only grow, and it is monotone in `t` and antitone in `c`. -/
+def RecI (S : State) (t c : Int) : Prop :=
+  c ≤ 0 ∨ (c ≤ (S.chain.length : Int) ∧ ∃ p ∈ S.termLen, p.1 ≤ t ∧ c ≤ p.2)
+
+theorem RecI.mono_t {S : State} {t t' c : Int} (h : RecI S t c) (ht : t ≤ t') : RecI S t' c := by
+  rcases h with h | ⟨h1, p, hp, h2, h3⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨h1, p, hp, by omega, h3⟩
+
+theorem RecI.mono_c {S : State} {t c c' : Int} (h : RecI S t c) (hc : c' ≤ c) : RecI S t c' := by
+  rcases h with h | ⟨h1, p, hp, h2, h3⟩
+  · exact Or.inl (by omega)
+  · by_cases h0 : c' ≤ 0
+    · exact Or.inl h0
+    · exact Or.inr ⟨by omega, p, hp, h2, by omega⟩
+
+/-- (helper sf) `termLen` grows: every point is kept or replaced by one of the same term, not below it. -/
+def TLGrows (a b : TermFn Int) : Prop := ∀ p ∈ a, ∃ q ∈ b, q.1 = p.1 ∧ p.2 ≤ q.2
+
+theorem TLGrows.refl (a : TermFn Int) : TLGrows a a := fun p hp => ⟨p, hp, rfl, Int.le_refl _⟩
+
+/-- `TermFn.with` replaces only the first point of its term (`get`'s), by a value not below it. -/
+theorem termFn_with_grows : ∀ (f : TermFn Int) (t v : Int),
+    (∀ q, f.find? (fun p => p.1 == t) = some q → q.2 ≤ v) → TLGrows f (f.with t v)
+  | [], _, _, _ => fun p hp => by cases hp
+  | x :: xs, t, v, hq => by
+    intro p hp
+    unfold TermFn.with
+    by_cases hx : t ≤ x.1
+    · rw [if_pos hx]
+      by_cases hxt : x.1 = t
+      · rw [if_pos hxt]
+        rcases List.mem_cons.mp hp with e | e
+        · subst e
+          refine ⟨(t, v), List.mem_cons_self .., hxt.symm, ?_⟩
+          exact hq p (by simp [List.find?_cons, hxt])
+        · exact ⟨p, List.mem_cons_of_mem _ e, rfl, Int.le_refl _⟩
+      · rw [if_neg hxt]
+        exact ⟨p, List.mem_cons_of_mem _ hp, rfl, Int.le_refl _⟩
+    · rw [if_neg hx]
+      rcases List.mem_cons.mp hp with e | e
+      · subst e; exact ⟨p, List.mem_cons_self .., rfl, Int.le_refl _⟩
+      · have hne : (x.1 == t) = false := by simp; omega
+        obtain ⟨q, hq', h1, h2⟩ := termFn_with_grows xs t v
+          (fun q h => hq q (by simp only [List.find?_cons, hne]; exact h)) p e
+        exact ⟨q, List.mem_cons_of_mem _ hq', h1, h2⟩
+
+/-- A recorded commit stays recorded as `chain` and `termLen` grow. -/
+theorem RecI.grow {S S' : State} {t c : Int} (h : RecI S t c) (hch : S.chain.length ≤ S'.chain.length)
+    (htl : TLGrows S.termLen S'.termLen) : RecI S' t c := by
+  rcases h with h | ⟨h1, p, hp, h2, h3⟩
+  · exact Or.inl h
+  · obtain ⟨q, hq, e1, e2⟩ := htl p hp
+    exact Or.inr ⟨by omega, q, hq, by omega, by omega⟩
+
 /-- **The commit invariants** (helper sd's `SimC`, folded into `Sim` by helper se, 2026-11-30):
 - `commitOk`: a server's checker commit index is a number within `chain` and within raft's durable
   prefix of its log (`dur.1`, which agrees with the committed log, `IDur`), so `chain[1..c]` is in
@@ -275,6 +332,7 @@ def AnnCut (σ : PState) (j : SID) (v : NodeV) : Prop :=
   `pending`) is an append to it, and a fact, or of a term the node has left (`Garbage` never removes a
   pending request, B 600; it was a fact at its `rpc.recv`, `sim_recvAppend`'s premise, which the copy
   count gives). So the reply's and the follower writes' "the request is still a fact" is `Sim`'s.
+`cidxRec` (helper sf): every node's commit index recorded at a term within its term.
 (sd's `leadAnn`, a node reported leader announces no truncation and appends at the end, is
 `LogInv.annLead` with `AnnCut`: dropped.) -/
 structure SimC (S : State) (σ : PState) (V : SID → NodeV) : Prop where
@@ -287,6 +345,14 @@ structure SimC (S : State) (σ : PState) (V : SID → NodeV) : Prop where
   confLen : S.cfg.server.length ≤ S.confirmed.length
   flightOk : ∀ j ∈ σ.srvs, ∀ m, (V j).flight = some m →
     m.type = go!"append" ∧ m.dst = nameOf j ∧ (m ∈ S.msgs ∨ m.term < ((V j).cur.term : Int))
+  /-- (2026-11-30, helper sf) every node's commit index is recorded at a term within its term: each step
+  that raises it records the commit (`Track`'s `termLen'`, of the commit's term, the leader commit's entry
+  term or the follower's request term, at most the node's term). What makes a `GC`-dropped ack's token
+  stable across its leader's re-election (`TokOk`). -/
+  cidxRec : ∀ k : Nat, RecI S (S.currentTerm[k]!) (S.commitIndex[k]!)
+  /-- (helper sf) an announced write does not lower the node's term (`stable.set CurrentTerm` raises
+  it; the other writes leave it). -/
+  curTerm : ∀ j ∈ σ.srvs, (V j).dur.term ≤ (V j).cur.term
 
 /-- **The simulation relation** between the checker's state `S` (the configuration `cfg`'s: the
 servers `σ.srvs`, by name), raft's protocol state `σ` (`gprot`'s authoritative value), and the
@@ -390,6 +456,18 @@ theorem over_false_of_le {S S' : State} (hlen : S'.currentTerm.length = S.curren
   simp only [decide_eq_true_eq] at hbt ⊢
   omega
 
+/-- Pointwise `≤` of two lists of the same length, read with `[k]!`. -/
+theorem getBang_le_of {a b : List Int} (hlen : b.length = a.length)
+    (hle : ∀ (k : Nat) (x y : Int), a[k]? = some x → b[k]? = some y → x ≤ y) (k : Nat) : a[k]! ≤ b[k]! := by
+  by_cases hk : k < a.length
+  · have hb : k < b.length := by omega
+    rw [List.getElem!_eq_getElem?_getD, List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hk,
+      List.getElem?_eq_getElem hb]
+    exact hle k _ _ (List.getElem?_eq_getElem hk) (List.getElem?_eq_getElem hb)
+  · rw [List.getElem!_eq_getElem?_getD, List.getElem!_eq_getElem?_getD,
+      List.getElem?_eq_none (by omega), List.getElem?_eq_none (by omega)]
+    exact Int.le_refl _
+
 /-- **`SimC` kept** by a step that keeps the configuration, the commit indexes, `chain` and the length of
 `confirmed`, with each new leadership not over holding its leader log and every new announced write
 cut (the frame of every law that commits nothing). -/
@@ -399,7 +477,10 @@ theorem SimC.keep {S S' : State} {σ : PState} {V V' : SID → NodeV} (h : SimC 
     (hcut : ∀ j ∈ σ.srvs, AnnCut σ j (V' j))
     (hcf : S'.confirmed.length = S.confirmed.length)
     (hfl : ∀ j ∈ σ.srvs, ∀ m, (V' j).flight = some m →
-      m.type = go!"append" ∧ m.dst = nameOf j ∧ (m ∈ S'.msgs ∨ m.term < ((V' j).cur.term : Int))) :
+      m.type = go!"append" ∧ m.dst = nameOf j ∧ (m ∈ S'.msgs ∨ m.term < ((V' j).cur.term : Int)))
+    (hcurT : ∀ j ∈ σ.srvs, (V' j).dur.term ≤ (V' j).cur.term)
+    (htl : S'.termLen = S.termLen := by rfl)
+    (hctm : ∀ k : Nat, S.currentTerm[k]! ≤ S'.currentTerm[k]! := by intro _; exact Int.le_refl _) :
     SimC S' σ V' where
   commitOk := by
     intro j hj k hk; rw [hcfg] at hk; rw [hci, hch]; exact h.commitOk j hj k hk
@@ -407,6 +488,18 @@ theorem SimC.keep {S S' : State} {σ : PState} {V V' : SID → NodeV} (h : SimC 
   ledHas := hled
   confLen := by rw [hcfg, hcf]; exact h.confLen
   flightOk := hfl
+  cidxRec := fun k => by
+    have := (h.cidxRec k).mono_t (hctm k)
+    unfold RecI at this ⊢; rw [hci, hch, htl]; exact this
+  curTerm := hcurT
+
+/-- The views' stores and announced writes kept: `curTerm` kept. -/
+theorem SimC.curTerm_congr {S : State} {σ : PState} {V V' : SID → NodeV} (h : SimC S σ V)
+    (hd : ∀ j, (V' j).dur = (V j).dur) (ha : ∀ j, (V' j).ann = (V j).ann) :
+    ∀ j ∈ σ.srvs, (V' j).dur.term ≤ (V' j).cur.term := by
+  intro j hj
+  have e : (V' j).cur = (V j).cur := by unfold NodeV.cur; rw [ha j, hd j]
+  rw [e, hd j]; exact h.curTerm j hj
 
 /-- The flights kept, each still a fact or of a term left, as the facts and the views' terms grow. -/
 theorem SimC.flight_keep {S S' : State} {σ : PState} {V V' : SID → NodeV} (h : SimC S σ V)
@@ -429,12 +522,14 @@ theorem SimC.congr {S S' : State} {σ : PState} {V V' : SID → NodeV} (h : SimC
     (hcf : S'.confirmed.length = S.confirmed.length) (hch : S'.chain = S.chain)
     (hl : S'.leaders = S.leaders) (hll : S'.ledLog = S.ledLog) (hct : S'.currentTerm = S.currentTerm)
     (hd : ∀ j, (V' j).dur = (V j).dur) (ha : ∀ j, (V' j).ann = (V j).ann)
-    (hmsg : ∀ m ∈ S.msgs, m ∈ S'.msgs) (hf : ∀ j, (V' j).flight = (V j).flight) : SimC S' σ V' :=
+    (hmsg : ∀ m ∈ S.msgs, m ∈ S'.msgs) (hf : ∀ j, (V' j).flight = (V j).flight)
+    (htl : S'.termLen = S.termLen := by rfl) : SimC S' σ V' :=
   h.keep hcfg hci hch
     (fun l hlm ho => by
       rw [hl] at hlm; rw [over_congr hct] at ho; rw [hll]; exact h.ledHas l hlm ho)
     (fun j hj => (h.annCut j hj).congr (ha j) (hd j)) hcf
     (h.flight_keep hmsg hf (fun j _ => by unfold NodeV.cur; rw [ha j, hd j]; exact Nat.le_refl _))
+    (h.curTerm_congr hd ha) htl (fun k => by rw [hct]; exact Int.le_refl _)
 
 /-- **`SimC` kept** by a step that changes only per-node fields other than commit indexes, may raise
 terms, and leaves the leaders and the leader logs (the stable-store and role reports but a new
@@ -447,11 +542,13 @@ theorem SimC.terms {S S' : State} {σ : PState} {V V' : SID → NodeV} (h : SimC
     (hle : ∀ (k : Nat) (a b : Int), S.currentTerm[k]? = some a → S'.currentTerm[k]? = some b → a ≤ b)
     (hcut : ∀ j ∈ σ.srvs, AnnCut σ j (V' j))
     (hmsg : ∀ m ∈ S.msgs, m ∈ S'.msgs) (hf : ∀ j, (V' j).flight = (V j).flight)
-    (ht : ∀ j ∈ σ.srvs, (V j).cur.term ≤ (V' j).cur.term) : SimC S' σ V' :=
+    (ht : ∀ j ∈ σ.srvs, (V j).cur.term ≤ (V' j).cur.term)
+    (hcurT : ∀ j ∈ σ.srvs, (V' j).dur.term ≤ (V' j).cur.term) (htl : S'.termLen = S.termLen := by rfl) :
+    SimC S' σ V' :=
   h.keep hcfg hci hch
     (fun l hlm ho => by
       rw [hl] at hlm; rw [hll]; exact h.ledHas l hlm (over_false_of_le hlen hle ho)) hcut hcf
-    (h.flight_keep hmsg hf ht)
+    (h.flight_keep hmsg hf ht) hcurT htl (getBang_le_of hlen hle)
 
 /-- **The request in flight is a fact** while the node is at its term (`flightOk`). -/
 theorem Sim.flight_msgs {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
@@ -478,6 +575,12 @@ inductive Tok where
   | leader (n : Str) (T : Int)
   | vote (j : Str) (T : Int) (c : Str)
   | ready (n : Str)
+  /-- (helper sf) node `n`'s commit index is at least `c` (`commitIndex[n] ≥ c`: it only rises but at a
+  restart, which `tok_stable.law` excludes); minted by the reports that carry the commit `c` and leave the
+  commit index at it or above. -/
+  | cidx (n : Str) (c : Int)
+  /-- (helper sf) the commit `c` is recorded at a term `≤ T`, or `T` is over (`RecI`; `sendAppend`'s `RecOk`). -/
+  | recd (T : Int) (c : Int)
 
 /-- The position of the name `n` (`State.pos`, as a `Nat`; `0` off `Server`, never used there). -/
 def posN (S : State) (n : Str) : Nat := (S.pos n).toNat
@@ -485,7 +588,11 @@ def posN (S : State) (n : Str) : Nat := (S.pos n).toNat
 /-- **A token's meaning in the checker's state**, stable under every later step and `GC` (design
 note §3): the fact is in `msgs`, or the condition under which `Garbage` removed it (B 598-617) holds
 and stays true (terms only grow; a later ack of the same pair and term covers an earlier one); a
-term token, the node's term at least `t`. -/
+term token, the node's term at least `t`. (2026-11-30, helper sf: an ack's meaning was "in `msgs`, or its
+leader's commit index past it and its leaderships of the ack's term or later over", which its leader's
+re-election breaks: `BecomeLeader` records a leadership at the node's term, never over. It is now: its
+leadership recorded, and the ack in `msgs`, or its leader past its term with the commit recorded, `RecI`,
+at a term within each of its later leaderships, `cidxRec`. Stable: `tok_stable`.) -/
 def TokOk (S : State) : Tok → Prop
   | .fact m =>
     if m.type = go!"vote" then m ∈ S.msgs ∨ S.over m.term = true
@@ -493,15 +600,19 @@ def TokOk (S : State) : Tok → Prop
     else if m.type = go!"grant" then m ∈ S.msgs ∨ S.currentTerm[posN S m.dst]! > m.term
     else if m.type = go!"pregrant" then m ∈ S.msgs ∨ S.currentTerm[posN S m.dst]! ≥ m.term
     else if m.type = go!"ack" then
-      (∃ a ∈ S.msgs, a.type = go!"ack" ∧ a.src = m.src ∧ a.dst = m.dst ∧ a.term = m.term ∧
+      ({ server := m.dst, term := m.term } : LeaderRec) ∈ S.leaders ∧
+      ((∃ a ∈ S.msgs, a.type = go!"ack" ∧ a.src = m.src ∧ a.dst = m.dst ∧ a.term = m.term ∧
         a.index ≥ m.index) ∨
-      (S.commitIndex[posN S m.dst]! ≥ m.index ∧
-        ∀ l ∈ S.leaders, l.server = m.dst → l.term ≥ m.term → S.over l.term = true)
+      (S.currentTerm[posN S m.dst]! > m.term ∧ S.commitIndex[posN S m.dst]! ≥ m.index ∧
+        RecI S (S.currentTerm[posN S m.dst]!) m.index ∧
+        ∀ l ∈ S.leaders, l.server = m.dst → l.term ≥ m.term → S.over l.term = true ∨ RecI S l.term m.index))
     else False
   | .term n t => S.currentTerm[posN S n]! ≥ t
   | .leader n T => ({ server := n, term := T } : LeaderRec) ∈ S.leaders
   | .vote j T c => ({ voter := j, term := T, cand := c } : VoteRec) ∈ S.votes
   | .ready n => n ∈ S.ready
+  | .cidx n c => S.commitIndex[posN S n]! ≥ c
+  | .recd T c => S.over T = true ∨ RecI S T c
 
 /-! ## Taking a report -/
 
@@ -936,7 +1047,8 @@ valid AppendEntries of `T` (raft's `aeValid`: the fork's `replicateTo` sends onl
 leads `T`), and its `LeaderCommitIndex`, within the node's durable prefix (raft's `durLb`, the
 `commitIndex` cell's coupling), is recorded already (`RecOk`, `0` included: R4's follower `cidxProv`,
 through R5's `fseen` of the request that carried it) or a leader commit of a term `≤ T` (`LedOk`: R4's
-leader `cidxProv`). The send's token: the commit recorded at `T`, or the term over (no fact added). -/
+leader `cidxProv`). The send's token: the commit recorded at `T`, or the term over (no fact added). (2026-11-30, helper sf: the term over is a premise too, so the token `Tok.recd T lci`,
+`S.over T ∨ RecI`, is enough for the next send.) -/
 abbrev sim_sendAppend.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (kind : Str)
     (T prev pt : Nat) (ents : RLog) (lci : Nat),
@@ -944,7 +1056,7 @@ abbrev sim_sendAppend.law : Prop :=
     (kind = go!"append" ∨ kind = go!"heartbeat") →
     ⟨nameOf i, (T : Int)⟩ ∈ S.leaders → σ.leader T = some i → AEok σ T prev pt ents lci →
     lci ≤ (σ.srv i).dur.1 →
-    (RecOk S T lci ∨ ∃ T', T' ≤ T ∧ LedOk S σ i T' lci) →
+    (S.over T = true ∨ RecOk S T lci ∨ ∃ T', T' ≤ T ∧ LedOk S σ i T' lci) →
     ∃ S', Takes S (atNode (nameOf i) (evSend kind (nameOf j) (aeReqOf T prev pt ents lci))) S' ∧
       Sim cfg S' σ V ∧ (S'.over T = true ∨ RecOk S' T lci)
 
@@ -955,13 +1067,15 @@ stores at the report, nothing announced), and the commit reported `c` (within th
 raft's `durLb`) is not above the node's reported one, or a follower commit within the request's
 (`c ≤ lci`, `c ≤` its last index: R4's follower `cidxProv` of this flight), or a leader commit of a term
 `≤ T` past the request's commit (R4's leader `cidxProv`; the binding's `LateCommit`). The reply's token is
-the ack fact. -/
+the ack fact. (2026-11-30, helper sf: the request's sender's leadership reported, `⟨src, T⟩ ∈ leaders`, which
+the ack token's meaning starts with: the sender's `Tok.leader`, carried by the request's annotation.) -/
 abbrev sim_replyAppendOk.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
     (prev pt : Nat) (ents : RLog) (lci c k : Nat),
     Sim cfg S σ V → PInv σ → i ∈ σ.srvs → nameOf i ∈ S.ready → (V i).ann = none →
     S.cfg.server[k]? = some (nameOf i) →
     (V i).flight = some (aeFact src i (V i).dur.term prev pt ents lci) →
+    ⟨nameOf src, ((V i).dur.term : Int)⟩ ∈ S.leaders →
     σ.leader (V i).dur.term = some src → σ.acked i (V i).dur.term (prev + ents.length) →
     AEok σ (V i).dur.term prev pt ents lci →
     agree (V i).dur.log (σ.llog (V i).dur.term) (prev + ents.length) →

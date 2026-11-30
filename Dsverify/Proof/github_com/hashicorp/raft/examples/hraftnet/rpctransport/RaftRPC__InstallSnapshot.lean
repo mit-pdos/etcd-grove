@@ -43,6 +43,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
   icases Hown with ⟨%Hw, ⟨%Hpv, Hid, Had⟩, Hld, Hpe, Hcf, Hda⟩
   wp_auto
   wp_apply wp_fromSnapReq $$ [$Hargs $Hid $Had $Hld $Hpe $Hcf] as %p ⟨Hargs, Hid, Had, Hld, Hpe, Hcf, %i0, %d0, %c0, %c1, %c2, Hp, Hi0, Hd0, Hc0, Hc1, Hc2⟩
+  ipersist Hp
   ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
   · iPkgInit
   ihave #Hss : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.snapstore $$ []

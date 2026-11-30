@@ -44,6 +44,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
   icases Hreq with ⟨%Hv, Hci⟩
   wp_auto
   wp_apply wp_fromVoteReq $$ [$Hargs $Hid $Had $Hcand] as %p ⟨Hargs, Hid, Had, Hcand, %i0, %d0, %c0, Hp, Hi, Hd, Hc⟩
+  ipersist Hp
   obtain ⟨hT, hli, hlt, ⟨hpv3, hid, had⟩, hcand⟩ := Hv
   obtain ⟨hwT, hwli, hwlt, -⟩ := Hw
   ipersist Hi

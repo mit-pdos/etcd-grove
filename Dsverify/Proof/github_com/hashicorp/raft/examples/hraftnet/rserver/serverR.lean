@@ -616,7 +616,7 @@ theorem serverR.wp_proof
   -- the FSM
   ihave #Hpp' := Hpp
   iunfold srvPkgP at Hpp'
-  icases Hpp' with ⟨#HI, #Hisrv, #Hfr, #Hls⟩
+  icases Hpp' with ⟨#HI, #Hisrv, #Hfr, #Hls, #Hii⟩
   ihave #Hdb := durBound_ofR (K.γs n) (sidOf (W64 (j : Int))) $$ []
   · iframe #
   ihave #Hsvinit : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.service $$ []
@@ -657,6 +657,10 @@ theorem serverR.wp_proof
   ihave #HSS := rg_isSnapStore K j n rg (rcOf K n g gs alb rg.dn) rfl rfl _ _ _ $$ [HSS0 Ha]
   · iframe #
   ihave #HLF := disk_isLogStoreFirst wp_FirstIndex g dp _ _ _ $$ Hd
+  -- (#68 H2b, hook R9) the stores with the trivial hooks' tokens, and the kit's image law
+  ihave #HLS := isLogStore_triv _ _ _ (sidOf (W64 (j : Int))) $$ HLS
+  ihave #HST := isStableStore_triv _ _ _ (sidOf (W64 (j : Int))) $$ HST
+  ihave #HIL := imgLaw_inv (K.γs n) (snapsOwn gs) (sidOf (W64 (j : Int))) $$ Hii
   icases Transport_isTransport wp_TConsumer wp_TLocalAddr wp_TEncodePeer wp_TDecodePeer
     wp_TSetHeartbeatHandler wp_TAppendEntriesPipeline wp_TAppendEntries wp_TRequestVote
     wp_TRequestPreVote wp_TInstallSnapshot wp_TTimeoutNow tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) rfl
@@ -670,9 +674,10 @@ theorem serverR.wp_proof
       X t
   simp only [rcOf] at hNR ⊢
   wp_apply hNR
-    $$ [$Hcp $HFSM $HLS $HST $HSS $Heof $HT $HI $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+    $$ [$Hcp $HFSM $HLS $HST $HSS $Heof $HT $HI $HIL $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $HLF] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
-  · isplitr; · ipureintro; exact ⟨hcfg', hpvd', respLaw_trivial _ _ rfl⟩
+  · isplitr; · iapply role_trivial
+    isplitr; · ipureintro; exact ⟨hcfg', hpvd', respLaw_trivial _ _ rfl, roleLaw_trivial _ _ _ rfl⟩
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inr (by go_type_set)

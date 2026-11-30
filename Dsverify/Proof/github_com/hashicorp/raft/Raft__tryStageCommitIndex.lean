@@ -44,7 +44,7 @@ theorem github_com.hashicorp.raft.Raft.tryStageCommitIndex.wp_proof :
     iframe
     ipureintro; exact Or.inr rfl
   wp_auto
-  unfold isLogStore
+  unfold isLogStoreH
   icases Hls with ⟨-, -, -, -, -, -, Hct⟩
   icases Hct with (%hct | ⟨%hct, #HStage, -⟩)
   · -- not a `CommitTrackingLogStore`: nothing

@@ -63,7 +63,9 @@ theorem raft_crash_snap {E : CoPset} (hE : ↑durN ⊆ E) :
     iexists X
     iunfold durBody at Hb
     icases Hb with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HL, HS, HSS, %Hp, %Hq, -, Hcomp, %Hr, %Hs5,
-      Hlaa, Hlat, Hpend, Htp, Hdp⟩
+      Hlaa, Hlat, Hpend, Htp, Hdp, Him⟩
+    iunfold imgDur at Him
+    icases Him with ⟨%mi, Him, -⟩
     iunfold latLoAuth at Hlaa
     icases Hlaa with ⟨Hlaa, Hloa⟩
     unfold srvDead deadCore
@@ -177,7 +179,7 @@ theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : Snap
   iunfold snapWin at Hw
   ihave ⟨Hnew, Hbr⟩ := Hw $$ %hb
   iunfold deadCore at Hc
-  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, Hld, Htp, Hdp⟩
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, %Hp, Hld, Htp, Hdp, Him⟩
   unfold latestDur
   icases Hld with ⟨Hlok, Hcase⟩
   imod latestOk_mono γ rc hE X.lat m b $$ [$HI $Hnew $Hlok] with ⟨Hnew, Hlok, %Hmono⟩
@@ -196,7 +198,7 @@ theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : Snap
     iexists X
     rw [hkeep]
     iframe Hcomp Hlat Hpd
-    isplitl [Ho Hdv Hlc Htc Hcc Hlok Hcase Htp Hdp Hsv Hst Hloa]
+    isplitl [Ho Hdv Hlc Htc Hcc Hlok Hcase Htp Hdp Hsv Hst Hloa Him]
     · ileft
       unfold deadCore latestDur
       iframe
@@ -257,7 +259,7 @@ theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : Snap
     iexists { X with lat := some (m, b) }
     rw [hnew]
     iframe Hcomp Hlat
-    isplitl [Ho Hdv Hlc Htc Hcc Hnew Hcase' Htp Hdp Hsv Hst Hloa]
+    isplitl [Ho Hdv Hlc Htc Hcc Hnew Hcase' Htp Hdp Hsv Hst Hloa Him]
     · ileft
       unfold deadCore latestDur
       dsimp only
@@ -307,7 +309,7 @@ theorem dead_snapfire {E : CoPset} (hE : ↑gprotN ⊆ E) (X : SrvDur) (m : Snap
     iframe Hcomp Hlat Hpd
     ihave Hsv : ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, (none : Option DiscPend)) $$ [Hsv]
     · rw [← hdp0]; iexact Hsv
-    isplitl [Ho Hdv Hlc Htc Hcc Hnew Hcase' Htp Hpw Hst Hsv Hloa]
+    isplitl [Ho Hdv Hlc Htc Hcc Hnew Hcase' Htp Hpw Hst Hsv Hloa Him]
     · iright
       iframe Hpw Hst Hsv Hloa
       unfold deadCore latestDur

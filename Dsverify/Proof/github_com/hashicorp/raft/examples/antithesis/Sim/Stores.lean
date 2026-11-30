@@ -774,7 +774,7 @@ theorem sim_stableSetSame : sim_stableSetSame.law := by
   · exact hS1.logs.annW (w := .term (V i).dur.term) hann (fun _ => rfl) (by intro f es h; cases h)
       (by intro a b h; cases h) rfl
   · refine hS1.com.keep rfl rfl rfl (fun l hl ho => hS1.com.ledHas l hl ho) (fun j hj => ?_) rfl
-      (hS1.com.flight_keep (fun _ h => h) (fun j => ?_) (fun j _ => ?_))
+      (hS1.com.flight_keep (fun _ h => h) (fun j => ?_) (fun j _ => ?_)) ?_
     · by_cases e : j = i
       · subst e; rw [annV_self]
         exact annCut_stable (by intro f es h; cases h) (by intro a b h; cases h) (by intro a h; cases h)
@@ -785,6 +785,10 @@ theorem sim_stableSetSame : sim_stableSetSame.law := by
     · by_cases e : j = i
       · subst e; rw [annV_self, hc']; exact Nat.le_refl _
       · rw [annV_ne _ _ e]; exact Nat.le_refl _
+    · intro j hj
+      by_cases e : j = i
+      · subst e; rw [annV_self]; simp [NodeV.cur, Dur.after, Write.apply]
+      · rw [annV_ne _ _ e]; exact hS1.com.curTerm j hj
 
 end HraftSim
 end EtcdGrove

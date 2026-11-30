@@ -12,8 +12,10 @@ can learn, at its report points, what raft knows. One bundle `RaftHooks GF`, a f
   the request's response channel carries `done`, made from the flight token at `Respond` (R5); a
   response returned to the requester carries its responder's annotation (`resp`; a vote or pre-vote
   response its responder's term token, `term`).
-* `elect` (R3, R6) and `commit` (R4): empty here; the tallies, the role ghost and the commit's
-  provenance add their fields.
+* `elect` (R3, R6): the client's mirror of the role (`role`, helper rx): raft keeps it in its `state`
+  cell's invariant, the client's law `core.roleLaw` moves it at every store of the cell (`setState`), and
+  `Raft.State()` lets the client read it with the cell (its third form);
+* `commit` (R4): the commit indexes restored at boot.
 
 A client that watches nothing instantiates `RaftHooks.trivial` (every predicate `True`): the kits.
 -/
@@ -21,6 +23,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Model
+public import Perennial.Golang.Theory.IrisTactics
 
 @[expose] public section
 
@@ -85,8 +88,13 @@ structure NetHooks (GF : BundledGFunctors) where
   /-- (R5) The flight token gives `fseen` (the client's flight token holds it). -/
   fseen_mint : ∀ j m, flight j m ⊢ flight j m ∗ fseen j m
 
-/-- **The election hooks** (R3, R6; helper `re`'s): none yet. -/
+/-- **The election hooks** (R3, R6). `role j st` (#68 H2b, helper rx; exclusive; `True` by default): the
+client's mirror of `j`'s role, `st` the value of `j`'s `state` cell. `NewRaft`'s caller gives it at `Follower`;
+raft keeps it in the cell's invariant (`core.stateCell`) and moves it at every store of the cell, by the
+client's law (`core.roleLaw`, `NewRaft`'s premise), in the same atomic step; `Raft.State()` hands it to the
+client at its read, with the value read (`Raft.State.spec`'s third form). -/
 structure ElectHooks (GF : BundledGFunctors) where
+  role : SID → w32 → IProp GF := fun _ _ => iprop(True)
 
 /-- **The commit hooks** (R4): `boot c`, a commit index `c` restored at boot (`RestoreCommittedLogs` on:
 `NewRaft`'s caller gives every `boot c` then; a client with the option off may take `False`). Persistent;
@@ -96,12 +104,36 @@ structure CommitHooks (GF : BundledGFunctors) where
   boot : Nat → IProp GF := fun _ => iprop(True)
   boot_pers : ∀ c, Persistent (boot c) := by intros; infer_instance
 
+/-- (#68 H2b, hook R9) **A store write, as the image hooks see it**: a log store's `StoreLogs` at `first` of
+`es` or `DeleteRange(mn, mx)`, a stable store's `SetUint64(key, v)` or `Set(key, vb)`. -/
+inductive WOp where
+  | store (first : Nat) (es : RLog)
+  | del (mn mx : Nat)
+  | setU (key : List w8) (v : Nat)
+  | set (key vb : List w8)
+
+/-- (#68 H2b, hook R9) **The image hooks**: at each step of raft that moves its server's image
+(`gprot.imgQ`, the client's quarter), raft calls the client's image law (`core.imgLaw`), whose
+invariants are under `N`; at a store write's commit, the store hands raft `ar i op` (the client's
+evidence that the write is announced), and raft hands back `cl i op` (the evidence that its step was
+made), both through the store contracts (`iface/Stores.lean`). A client that watches nothing: `True`. -/
+structure ImgHooks (GF : BundledGFunctors) where
+  N : Namespace := nroot .@ "hraftimg"
+  ar : SID → WOp → IProp GF := fun _ _ => iprop(True)
+  cl : SID → WOp → IProp GF := fun _ _ => iprop(True)
+  /-- `N` is apart from raft's (`raftN`), the protocol's (`gprotN`) and the stores' (`storeN`)
+  namespaces, which raft holds open where it calls the law. -/
+  N_disj : (↑N : CoPset) ## ↑(nroot .@ "raft" : Namespace) ∧ (↑N : CoPset) ## ↑(nroot .@ "gprot" : Namespace) ∧
+    (↑N : CoPset) ## ↑(nroot .@ "hraftstore" : Namespace) := by solve_ndisj
+
 /-- **The client's hooks** of one raft deployment (the same at every server: a message's annotations are
 produced by its sender's side and consumed by its receiver's). -/
 structure RaftHooks (GF : BundledGFunctors) where
   net : NetHooks GF
   elect : ElectHooks GF
   commit : CommitHooks GF
+  /-- (#68 H2b, hook R9) -/
+  img : ImgHooks GF := {}
 
 section inst
 variable {GF : BundledGFunctors}
@@ -143,7 +175,7 @@ def NetHooks.trivial : NetHooks GF where
   fseen_mint := fun _ _ => by iintro H; isplitl [H] <;> itrivial
 
 /-- **The hooks of a client that watches nothing** (the kits). -/
-def RaftHooks.trivial : RaftHooks GF := ⟨NetHooks.trivial, {}, {}⟩
+def RaftHooks.trivial : RaftHooks GF := ⟨NetHooks.trivial, {}, {}, {}⟩
 
 end inst
 

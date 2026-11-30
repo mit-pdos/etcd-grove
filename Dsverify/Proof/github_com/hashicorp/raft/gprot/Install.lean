@@ -194,16 +194,17 @@ follower of its term (whose leader `ℓ ≠ i` sent the valid install `(x, st)`)
 the entry `(x, st)`: the log becomes the committed prefix up to `x` (length `x`, last term `st`, each
 entry committed), and the durable prefix `x`. -/
 theorem installDiscard_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) (x st : Nat)
-    (ℓ : SID) (hℓ : ℓ ≠ i) (hx : 1 ≤ x) (hn : ¬ prevMatch s.log x st) :
+    (ℓ : SID) (hℓ : ℓ ≠ i) (hx : 1 ≤ x) (hn : ¬ prevMatch s.log x st) (m m1 : Img) :
     Inv (GF := GF) γ ∗ srvOwn γ i s ∗ logCouple γ i s.log ∗ durView γ i (1 : Qp).half s.dur.1 ∗
-      aeValid γ s.term x st [] x ∗ leaderIs γ s.term ℓ ⊢ |={E}=>
+      aeValid γ s.term x st [] x ∗ leaderIs γ s.term ℓ ∗ imgQ γ i m ∗ imgQ γ i m1 ⊢ |={E}=>
       ∃ (L' : RLog) (d : Nat × Nat), srvOwn γ i { s with log := L', dur := d } ∗ logCouple γ i L' ∗
         durView γ i (1 : Qp).half d.1 ∗ durLb γ i x ∗
-        ⌜L'.length = x ∧ lastTerm L' = st ∧ d.1 = x⌝ ∗ ([∗list] k ↦ e ∈ L', CIdx γ (k + 1) e) := by
+        ⌜L'.length = x ∧ lastTerm L' = st ∧ d.1 = x⌝ ∗ ([∗list] k ↦ e ∈ L', CIdx γ (k + 1) e) ∗
+        imgQ γ i { m with log := L' } ∗ imgQ γ i { m with log := L' } ∗ ⌜m1 = m⌝ := by
   apply Inv_upd γ E hE
   intro σ
   unfold InvBody
-  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ho, Hlc, Hdv, #Hae, #Hl⟩
+  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ho, Hlc, Hdv, #Hae, #Hl, Hq, Hq1⟩
   ihave ⟨Hh, %hae⟩ := H_AEok γ σ s.term x st [] x $$ [Hh]
   · isplitl [Hh]; iexact Hh; iexact Hae
   ihave ⟨Hh, %hl⟩ := H_leader_lookup γ σ s.term ℓ $$ [Hh]
@@ -252,20 +253,26 @@ theorem installDiscard_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SS
         have := (List.getElem?_eq_some_iff.mp hj).1; rw [hlen] at this; exact this
       show ent σ.C (j + 1) = some e
       rw [← hents (j + 1) (by omega) (by omega), ent_succ]; exact hj) $$ Hh
+  imod CcfgG_logStep γ σ (installDiscard σ i x T') hg i hi ((σ.llog (σ.term i)).take x) m m1
+    (fun j' hj => by simp [installDiscard, upd, hj]) (by simp [installDiscard, upd]) rfl rfl rfl rfl rfl
+    $$ [Hcc Hq Hq1] with ⟨Hcc, Hq, Hq1, %hq⟩
+  · iframe
   imodintro
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (installDiscard σ i x T')
       (upd σ.srv i { σ.srv i with log := (σ.llog (σ.term i)).take x, dur := (x, T') })
       (σ.maxT + σ.maxI) rfl (Nat.le_refl _) (GInv_step hg hP' hGr hg.2.2.2.2.1)
     iframe
-    iapply CcfgG_congr γ σ (installDiscard σ i x T') rfl rfl rfl $$ Hcc
   iexists ((σ.llog (σ.term i)).take x), (x, T')
   isplitl [Ho]; · iexact Ho
   isplitl [Hlc]; · iframe; iexact Hv
   isplitl [Hdv]; · iexact Hdv
   isplitr; · iexact Hlb
   isplitr; · ipureintro; exact ⟨hlen, hlt, rfl⟩
-  iexact Hcs
+  isplitl [Hcs]; · iexact Hcs
+  isplitl [Hq]; · iexact Hq
+  isplitl [Hq1]; · iexact Hq1
+  ipureintro; exact hq
 
 /-- **A valid install is committed** (the restore's last entry; the snapshot store's facts). -/
 theorem aeValid_install_CIdx (E : CoPset) (hE : ↑gprotN ⊆ E) (T x st : Nat) (hx : 1 ≤ x) :

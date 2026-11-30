@@ -396,21 +396,6 @@ instance cidxCouple_timeless (γ : GNames) (i : SID) (c : Nat) :
 
 
 open proto gprot in
-/-- The ghost update run at the `currentTerm` store (`raftState.setCurrentTerm`): the protocol
-step `setTerm`. -/
-theorem setTerm_step (γ : GNames) (i : SID) (s : SState) (t : Nat) (ht : s.term ≤ t) :
-    Inv (GF := GF) γ ∗ srvOwn γ i s ∗ termOk γ t ⊢
-      ∀ t0 : Nat, termCouple γ i t0 ={⊤ \ ↑termN}=∗ termCouple γ i t ∗
-        (srvOwn γ i { s with term := t } ∗ termLb γ i t) := by
-  iintro ⟨#HI, Hs, #Hok⟩ %t0 Hcp
-  imod termCouple_agree γ (⊤ \ ↑termN) gprotN_termN i s _ $$ [$HI $Hs $Hcp] with ⟨Hs, Hcp, %h0⟩
-  subst h0
-  imod setTerm_upd γ (⊤ \ ↑termN) gprotN_termN i s t ht $$ [$HI $Hs $Hcp $Hok] with ⟨Hs, Hcp, #Hlb⟩
-  imodintro
-  iframe
-  iexact Hlb
-
-open proto gprot in
 /-- The ghost update run at the `commitIndex` store (`setCommitIndex`): the protocol step
 `setCidx`. -/
 theorem setCidx_step (γ : GNames) (i : SID) (s : SState) (c : Nat) (hc : c ≤ s.dur.1) :
@@ -445,15 +430,15 @@ theorem durView_halves (γ : GNames) (i : SID) (d : Nat) :
 
 open proto gprot in
 /-- The `state` cell holds one of the three states (the main goroutine's half agrees). -/
-theorem stateCell_val (r : Loc) (rc : RCtx GF) (st : w32) :
-    stateCell r rc ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢ |={⊤}=>
+theorem stateCell_val (r : Loc) (rc : RCtx GF) (i : SID) (st : w32) :
+    stateCell r rc i ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢ |={⊤}=>
       ghostVar rc.dur.role (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
   iintro ⟨#Hc, Hst⟩
   unfold stateCell
-  iinv Hc with ⟨%st', Hpt, >Hg, >%Hv⟩ Hclose
+  iinv Hc with ⟨%st', Hpt, >Hg, Hro, >%Hv⟩ Hclose
   ihave %he := ghostVar_agree _ _ _ _ _ $$ Hst Hg
   subst he
-  imod Hclose $$ [Hpt Hg] with -
+  imod Hclose $$ [Hpt Hg Hro] with -
   · inext; iexists st; iframe; ipureintro; exact Hv
   imodintro
   iframe; ipureintro; exact Hv

@@ -358,9 +358,10 @@ theorem srvPkg_P (K : HK GF) (n j : Nat) : srvPkg K n j ⊢ srvPkgP K n j ∗ sr
   unfold srvPkg
   icases H with ⟨#Hi, Hb, #Hf, #Hl⟩
   unfold srvBundle
-  icases Hb with ⟨#Hs, Hb⟩
+  icases Hb with ⟨#Hs, H1, H2, H3, H4, H5, H6, #Hii⟩
   unfold srvPkgP sidJ
-  iframe Hi Hf Hl Hs Hb
+  iframe Hi Hf Hl Hs Hii
+  iframe
 
 /-- **What the main goroutine has after the first start's boot step** (`unm` → `fresh n g gs`): the stores'
 invariants, their records' halves for `Fresh`/`FreshSnaps`, the empty stores' views. -/
@@ -569,7 +570,7 @@ theorem rgN_gprotN : (↑gprotN : CoPset) ⊆ ⊤ \ ↑rgN := by
 /-- **The first start's arm step** (`marked` → `armed`): the genesis bundle and the bootstrapped stores' views
 make the vacant server (`fresh_vacant`), armed at the generation's names (`raft_arm_at`); raft's crash invariant
 and token go to `rgInv`, the boot phase to `2` (`armedP`). -/
-theorem rg_arm_fresh (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) :
+theorem rg_arm_fresh [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) :
     ⊢ rgInv K j rg -∗ rgPh rg (.marked n g gs) -∗ £ 1 -∗ £ 1 -∗ durNamesOwn rg.dn -∗
       |NC={⊤}=> ∃ sst : StableAbs, ⌜bootSst K n j sst⌝ ∗ rgPh rg (.armed n g gs alb) ∗ armedP rg ∗
         srvDurInvRaw (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) ∗
@@ -593,9 +594,18 @@ theorem rg_arm_fresh (K : HK GF) (j : Nat) (rg : RG) (n : Nat) (g : DiskGen) (gs
   icases Hpkg with ⟨-, Hbun, -, -⟩
   ihave ⟨#Hsrv, Hvac⟩ := fresh_vacant (K.γs n) (sidJ j) (rcOf K n g gs alb rg.dn) sst Hsst $$ [Hbun Hl Hs Hso]
   · simp only [rcOf]; iframe Hbun Hl Hs Hso
-  imod (raft_arm_at (K.γs n) (sidJ j) (E := ⊤ \ ↑rgN) (rcOf K n g gs alb rg.dn) rg.dn _) $$ [Hvac Hdn]
-    with ⟨#Hdi, Htok, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
-  · iframe Hvac Hdn
+  -- (#68 H2b, hook R9) the kit's quarter of the image, from its invariant, for the arm's resync
+  ihave #Hpp2 := Hpp
+  iunfold srvPkgP at Hpp2
+  icases Hpp2 with ⟨#HI2, -, -, -, #Hii⟩
+  ihave #HIF := imgFree_inv (K.γs n) (sidJ j) $$ Hii
+  imod (imgFree_open (K.γs n) (nroot .@ "hraftimg") (sidJ j) (⊤ \ ↑rgN) (by unfold rgN; solve_ndisj)) $$ HIF
+    with ⟨%mc, Hq2, Hicl⟩
+  imod (raft_arm_at (K.γs n) (sidJ j) (E := (⊤ \ ↑rgN) \ ↑(nroot .@ "hraftimg")) (by unfold gprotN rgN; solve_ndisj)
+      (rcOf K n g gs alb rg.dn) rg.dn _ _) $$ [Hvac Hdn Hq2]
+    with ⟨#Hdi, Htok, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot, ⟨%mc', Hq2⟩⟩
+  · iframe Hvac Hdn Hq2; iframe #
+  imod Hicl $$ %mc' Hq2 with -
   rw [show ({ rcOf K n g gs alb rg.dn with dur := rg.dn } : RCtx GF) = rcOf K n g gs alb rg.dn from rfl]
   imod (dghostVar_update (2 : Nat) rg.γb (1 : Nat)) $$ Hb with Hb
   imod (dghostVar_persist rg.γb 1 (2 : Nat)) $$ Hb with #Ha
@@ -791,12 +801,26 @@ theorem rg_arm_rst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) 
   ihave #HI : iprop(Inv (K.γs n)) $$ [Hpp]
   · unfold srvPkgP; icases Hpp with ⟨#HI, -⟩; iexact HI
   obtain ⟨hsnapP, hrest⟩ := Hp
-  imod (rst_vacant (K.γs n) (sidJ j) rgN_gprotN rc (rcOf K n g gs alb rg.dn) X A S lat' svs
-      ⟨hsnapP.symm, hrest⟩ Hct) $$ [HI Hdc Hl Hs Hso He] with ⟨%X', Hvac, %Hrec⟩
-  · simp only [rcOf]; iframe HI Hdc Hl Hs Hso He
-  imod (raft_arm_at (K.γs n) (sidJ j) (E := ⊤ \ ↑rgN) (rcOf K n g gs alb rg.dn) rg.dn _) $$ [Hvac Hdn]
-    with ⟨#Hdi, Htok, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
-  · iframe Hvac Hdn
+  ihave #Hpp3 := Hpp
+  iunfold srvPkgP at Hpp3
+  icases Hpp3 with ⟨-, -, -, -, #Hii0⟩
+  ihave #HIF0 := imgFree_inv (K.γs n) (sidJ j) $$ Hii0
+  imod (rst_vacant (K.γs n) (sidJ j) rgN_gprotN (nroot .@ "hraftimg")
+      ⟨by unfold rgN; solve_ndisj, by unfold gprotN rgN; solve_ndisj⟩ rc (rcOf K n g gs alb rg.dn) X A S lat' svs
+      ⟨hsnapP.symm, hrest⟩ Hct) $$ [HI HIF0 Hdc Hl Hs Hso He] with ⟨%X', Hvac, %Hrec⟩
+  · simp only [rcOf]; iframe HI HIF0 Hdc Hl Hs Hso He
+  -- (#68 H2b, hook R9) the kit's quarter of the image, from its invariant, for the arm's resync
+  ihave #Hpp2 := Hpp
+  iunfold srvPkgP at Hpp2
+  icases Hpp2 with ⟨#HI2, -, -, -, #Hii⟩
+  ihave #HIF := imgFree_inv (K.γs n) (sidJ j) $$ Hii
+  imod (imgFree_open (K.γs n) (nroot .@ "hraftimg") (sidJ j) (⊤ \ ↑rgN) (by unfold rgN; solve_ndisj)) $$ HIF
+    with ⟨%mc, Hq2, Hicl⟩
+  imod (raft_arm_at (K.γs n) (sidJ j) (E := (⊤ \ ↑rgN) \ ↑(nroot .@ "hraftimg")) (by unfold gprotN rgN; solve_ndisj)
+      (rcOf K n g gs alb rg.dn) rg.dn _ _) $$ [Hvac Hdn Hq2]
+    with ⟨#Hdi, Htok, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot, ⟨%mc', Hq2⟩⟩
+  · iframe Hvac Hdn Hq2; iframe #
+  imod Hicl $$ %mc' Hq2 with -
   rw [show ({ rcOf K n g gs alb rg.dn with dur := rg.dn } : RCtx GF) = rcOf K n g gs alb rg.dn from rfl]
   imod (dghostVar_update (2 : Nat) rg.γb (1 : Nat)) $$ Hb with Hb
   imod (dghostVar_persist rg.γb 1 (2 : Nat)) $$ Hb with #Ha

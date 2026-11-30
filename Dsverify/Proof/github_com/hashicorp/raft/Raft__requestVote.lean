@@ -330,7 +330,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
   unfold pkgGlobals
   icases Hg with ⟨-, -, ⟨%k1, #Hk1, #Hk1s⟩, ⟨%k2, #Hk2, #Hk2s⟩, -⟩
   ihave ⟨%xst, #Hstf, #Hss⟩ := isRaft_stableStore r γ rc i $$ Hr
-  unfold isStableStore
+  unfold isStableStoreH
   icases Hss with ⟨#HgetU, #HsetU, #Hget, #Hset⟩
   wp_auto
   wp_apply_core HgetU $$ Hk1s Htok

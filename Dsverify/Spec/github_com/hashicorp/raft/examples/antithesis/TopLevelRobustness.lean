@@ -87,7 +87,10 @@ discard is a difference we did not take: the fork sets the last log entry to the
 whether a reader of the raw `getLastLog` (`appendEntries`' conflict range, a later leader's replicator,
 `compactLogs`) makes any report differ is not determined. Patch R4 (d) is ours, the same requests acked
 (theirs adds `<= snapIdx` to our `<= lastApplied`, and `snapIdx <= lastApplied` always). In this stage no
-snapshot is taken or installed, so neither difference arises.
+snapshot is taken or installed, so neither difference arises. The traced state machine is a plain
+`raft.FSM`, neither a `BatchingFSM` nor a `ConfigurationStore` (the kit's store is both; the wrapper hides
+them), as Antithesis's wrapper `W` does: raft then applies one command entry at a time and never hands the
+state machine a configuration entry.
 
 **Premises**: none. The deployment is checked by the programs (above); the configuration (each
 server's raft options) is chosen by the programs and validated in Go (`raft.ValidateConfig`; an invalid
