@@ -233,7 +233,7 @@ theorem aStable_srv (i j : SID) (v : NodeV) : AStable i v (fun σ => j ∈ σ.sr
 /-- **role follower / candidate** (`sim_roleOther.law`). -/
 theorem accOk_roleOther (h : sim_roleOther.law) (cfg : Config) (i : SID) (v : NodeV) (r : Str)
     (hr : r = follower ∨ r = candidate) :
-    AccOk cfg i v (atNode (nameOf i) (evRole r)) { v with role := r } [.ready (nameOf i)] []
+    AccOk cfg i v (atNode (nameOf i) (evRole r)) (roleV v r) [.ready (nameOf i)] []
       (fun _ => True) := by
   intro S σ V hS hP hi hV htok _
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i r hS hP hi (htok _ List.mem_cons_self) hr
@@ -245,7 +245,7 @@ term token (hook R1, `net.term`). -/
 theorem accOk_stableSetAdopt (h : sim_stableSetAdopt.law) (cfg : Config) (i j : SID) (v : NodeV)
     (t : Nat) (hann : v.ann = none) (ht : v.dur.term < t) (hji : j ≠ i) (hrole : v.role = follower) :
     AccOk cfg i v (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t))
-      { v with ann := some (.term t) } [.ready (nameOf i), .term (nameOf j) t] [] (fun σ => j ∈ σ.srvs) := by
+      { v with ann := some (.term t), xfer := false } [.ready (nameOf i), .term (nameOf j) t] [] (fun σ => j ∈ σ.srvs) := by
   intro S σ V hS hP hi hV htok hj
   subst hV
   obtain ⟨S', hT, hS'⟩ :=
@@ -375,6 +375,7 @@ theorem accOk_fail (h : sim_noStep.law) (cfg : Config) (i : SID) (v : NodeV) (ev
   intro S σ V hS hP hi hV _ _
   subst hV
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i ev hS hP hi (Or.inl he) hE hb hK
+  rw [if_neg (by rw [he]; decide)] at hS'
   exact ⟨S', hT, by rw [upd_self]; exact hS', by simp⟩
 
 /-- **role leader** (`sim_roleLeader.law`): the premise tokens are the node's own vote (`Tok.vote`,
@@ -382,7 +383,7 @@ minted at its `LastVoteTerm` report) and a quorum's grants; the leadership is mi
 `Sim`'s `leaderOk` at the new view). -/
 theorem accOk_roleLeader (h : sim_roleLeader.law) (cfg : Config) (i : SID) (v : NodeV) (Q : List SID)
     (hann : v.ann = none) (hrole : v.role = candidate) (hQ : Q.Nodup) (hQi : ∀ j ∈ Q, j ≠ i) :
-    AccOk cfg i v (atNode (nameOf i) (evRole leader)) { v with role := leader }
+    AccOk cfg i v (atNode (nameOf i) (evRole leader)) { v with role := leader, xfer := false }
       (.ready (nameOf i) :: .vote (nameOf i) v.dur.term (nameOf i) ::
         Q.map (fun j => .fact (grantFactOf j i v.dur.term)))
       [.leader (nameOf i) v.dur.term]
@@ -401,7 +402,7 @@ theorem accOk_roleLeader (h : sim_roleLeader.law) (cfg : Config) (i : SID) (v : 
   subst ht
   have := (hS'.leaderOk i hi (by rw [upd_same])).1
   rw [upd_same] at this
-  have hc : ({ V i with role := leader } : NodeV).cur = (V i).dur := by
+  have hc : ({ V i with role := leader, xfer := false } : NodeV).cur = (V i).dur := by
     unfold NodeV.cur Dur.after; rw [hann]
   rw [hc] at this
   exact this

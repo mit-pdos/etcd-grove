@@ -38,9 +38,9 @@ theorem sim_replyAppendOk : sim_replyAppendOk.law := by
   intro cfg S σ V i src prev pt ents lci c k hS hP h1 h2 h3 h4 h5 hL h7 h8 h9 h10 h11 h12
   have h6 : aeFact src i (V i).dur.term prev pt ents lci ∈ S.msgs :=
     hS.flight_msgs h1 h5 (by rw [NodeV.cur_none h3]; exact Int.le_refl _)
-  obtain ⟨S', a, b, -, d⟩ :=
+  obtain ⟨S', a, b, -, d, e⟩ :=
     C.sim_replyAppendOk cfg S σ V i src prev pt ents lci c k hS hS.com hP h1 h2 h3 h4 h5 h6 hL h7 h8 h9 h10 h11 h12
-  exact ⟨S', a, b, d⟩
+  exact ⟨S', a, b, d, e⟩
 
 /-- **`sim_fsmApply.law` holds.** -/
 theorem sim_fsmApply : sim_fsmApply.law := by
@@ -56,16 +56,16 @@ theorem sim_fsmApply : sim_fsmApply.law := by
     · exact Or.inl h
     · exact Or.inr (Or.inl h)
     · exact Or.inr (Or.inr ⟨hl, src, prev, pt, ents, lci, hf, hS.flight_msgs h1 hf (Int.le_refl _), hrest⟩)
-  obtain ⟨S', a, b, -⟩ :=
+  obtain ⟨S', a, b, -, d⟩ :=
     C.sim_fsmApply cfg S σ V i idx c k e hS hS.com hP h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
-  exact ⟨S', a, b⟩
+  exact ⟨S', a, b, d⟩
 
 /-- **`sim_replyVoteMoved.law` holds.** -/
 theorem sim_replyVoteMoved : sim_replyVoteMoved.law := by
   intro cfg S σ V i c kind T li lt rt cm k g hS hP h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
-  obtain ⟨S', a, b, -, d, e⟩ :=
+  obtain ⟨S', a, b, -, d, e, f⟩ :=
     C.sim_replyVoteMoved cfg S σ V i c kind T li lt rt cm k g hS hS.com hP h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
-  exact ⟨S', a, b, d, e⟩
+  exact ⟨S', a, b, d, e, f⟩
 
 /-- **`sim_replyAppendFail.law` holds.** -/
 theorem sim_replyAppendFail : sim_replyAppendFail.law := by

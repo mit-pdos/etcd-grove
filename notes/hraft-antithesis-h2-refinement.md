@@ -888,6 +888,9 @@ Raft side (proof-internal, the approved hook class; no statement text change):
 - ~~`durLb` on every reported commit, in `cidxProv`~~ done (helper rx);
 - ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved; sized by helper rn (below): 2-3k lines in general (the follower's failure analysis needs a compaction-frontier/`lastSnapshotIndex` coupling raft lacks, the leader's snapshot branch `ErrLogNotFound`, `aeReq` the receiver), ~1-1.5k with a `noSnap` hook (proposal B): **lead's decision**.
 Pure/protocol: `tok_stable.law` with the corrected ack meaning, `Tok.cidx`/`Tok.rec`, `NodeV.xfer`/`tnIn`, the copy count's Iris part, the fixed-configuration invariant (helper sf, in progress).
+
+- ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved.
+Pure/protocol: ~~`tok_stable.law`, `Tok.cidx`/`Tok.recd`~~ (helper sf); ~~`Tok.cidx` minted, the committing `accOk`s, `NodeV.xfer`/`tnIn`~~ (helper sg); left: the copy count's Iris part and its step law `cp_step.law` (helper sg: pure interface only), the fixed-configuration invariant and the leader's self-ack as raft-side invariants on `σ` (helper sg: `FixedCfg`, `LeaderSelfAck` stated; `Sim.termLen` must then admit `committed ∧ cfgAdm`), sd's finding 2 (rx's 5b).
 Tracer: `deliver`/`deliverOne`/`Transport` (unblocked: requests are read-only, helper rx), the store wrappers and `beforeWrite` (after R9), the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
 Then: the server program (`Server`/`server`), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`), `Proof/.../antithesis/TopLevelRobustness.lean`.
 
@@ -957,3 +960,62 @@ branch (`prev >` the `lastSnapshotIndex` cell, entry absent) needs "compaction f
 (receiver, `prevLb`) and `aeResp` (`prev`, failure fact) change in both kits' transports and the tracer's. Total
 2-3k over ~20 files. **Proposal B**: a client hook `noSnap` (the snapshot store's latest index stays 0) makes (2)'s
 coupling and (3) unnecessary (~1-1.5k); H2's `InmemSnapshotStore` already has "no snapshot" as its invariant.
+
+### Helper sg (2026-11-30): the moved commit's token, the committing `accOk`s, the TimeoutNow view, the copy count's interface
+
+Branch `hraft-antithesis-h2b-sg/2026-11-30`; `Sim/Defs`, `Step`, `Eval`, `Rpc`, `Stores`, `Role`, `Logs`, `Commit`, `Sync`,
+`Laws`, `Proto/Countable`, `Proto/Defs`, `Proto/Laws` changed. Defs tier, VM-built with the antithesis `Link`, no axiom, no
+`sorry`.
+
+**Item 1 (sf's 1): `Tok.cidx` minted.** `sim_replyAppendOk`, `sim_fsmApply` and `sim_replyVoteMoved` conclude
+`TokOk S' (.cidx (nameOf i) c)` (`tokCidx_of`: the commit index after the step is `c` when it moved, its old value
+`≥ c` when not).
+
+**Item 2 (sf's 2): the committing `accOk`s** (`Proto/Laws.lean`). The commit's case is a parameter, `CommitWhy`:
+`seen` (the node's `Tok.cidx`), `follower` (pure facts of the flight), `leader T Q` (`Tok.leader` of `T` and the ack
+tokens of a quorum `Q : List (SID × Nat)`, each with the index it acknowledged; `ledToks`, `LedA`, `ledOk_of`).
+`accOk_replyAppendOk` (mints the ack and `Tok.cidx`; the leader case takes `lci < c`, sd's finding 2, and `T ≤` the
+node's term as pure premises), `accOk_fsmApply` (mints `Tok.cidx`; the follower case also takes `hLC`, the binding's
+`LedCommit` false: item 5), `accOk_replyVoteLed`, `accOk_replyPrevoteLed` (a vote or pre-vote reply with a leader
+commit: the proof splits on the commit having moved, `sim_replyVoteMoved` or the unmoved law, and gets `Tok.cidx`
+from `tok_stable` when not; a reply with a seen commit is `accOk_replyVote`/`accOk_replyPrevote`). Their protocol
+premises are `AStableT` (`aStable_replyOk`, `aStable_apply`, `aStable_replyLed`; `LedA.growsH`).
+
+**Item 3: the view's TimeoutNow state.** `NodeV.xfer` (the binding's `transfer`) and `NodeV.tnIn` (membership in
+`tn`), defaults `false`; `Sim.own : OwnOk S σ V` ties them (`OwnOk.keep`, `OwnOk.views`, `OwnOk.set`). The laws whose
+step moves them now update the view: `sim_roleOther` (`roleV v r`: follower clears `xfer`; candidate sets it to
+`xfer || tnIn` and clears `tnIn`), `sim_roleLeader` and `sim_stableSetAdopt` (`xfer := false`), `sim_stableSetElect`
+(`xfer := false`; its premise `S.transfer[k]! = true` is now `(V i).xfer = true`), `sim_noStep` (an `rpc.recv` of a
+TimeoutNow sets `tnIn`), `sim_replyTimeoutNow` (`xfer := xfer || tnIn`, `tnIn := false`; premise `(V i).tnIn = true →
+role = candidate` in place of `nameOf i ∈ S.tn → …`). `sim_boot` takes `(V i).tnIn = false` (a node reports no
+TimeoutNow before its boot). The proofs: `Sim.retn` (`Sim` at the state with the old `transfer`/`tn`, then the views'
+TimeoutNow state moved) and `sim_postV`; every other law keeps `own` (`NodeEq`/`NodeEqP`/`NodeEqC`/`LogStep` gained
+`transfer`). `Proto`: `accOk_roleOther`, `accOk_stableSetAdopt`, `accOk_roleLeader`, `accOk_fail` re-stated; new
+`accOk_stableSetElect` (with `aStable_elect`), `accOk_recvTimeoutNow`, `accOk_replyTimeoutNow`.
+
+**Item 4: the copy count, its pure interface only** (`Proto/Laws.lean`). Tickets `(j, m, id)` of a ghost map `Cm`;
+`cpN`, `CopyOk S Cm` (the tickets of `m` to `j` at most `Count(done[j], m)` with `m` a fact, or `j` past `m`'s term);
+`copy_hcp` (a ticket gives `sim_recvAppend.law`'s premise) and `accOkC_recvAppend` (the receive's acceptance with
+the ticket in place of `hcp`). **Not done:** the Iris part (the invariant's `Cm` with `CopyOk`, deposits carrying a
+ticket: shown at a receive, surrendered at a reply; the send's answer minting one, an exclusive part of `ansDep`)
+and the step law `cp_step.law` (stated, not proved: `done` is written only by `Replied`'s bump and decrement and by
+`GC`, which drops a counted copy only of a term its node left, `gc_keeps_counted`; it needs `BMono` extended with
+`ns.done = s.done` and `repliedDone` evaluated).
+
+**Item 5: sd's finding 3, not a consequence of `PInv`/`IKinds`.** In `fsmApply`'s follower arm with the binding's
+`LedCommit(n, c)` true, the binding records the commit at the entry's term `te` (`ledRec`), which `Sim.termLen`,
+`commit_post` and `lc_ok` need covered by a recorded commit `σ.commits T0 k p` with `T0 ≤ te`; there may be none (the
+leader of `te` never counted the quorum). What makes it true is that the entry is `committed σ te c 1` with `cfgAdm σ te
+c 1` (then `ILC` gives `LeaderCompleteness`), which needs two facts about `σ` (`Sim/Defs.lean`, stated):
+- `FixedCfg σ`: every server a voter of the bootstrap configuration (`∀ j ∈ σ.srvs, j ∈ σ.cv σ.g.data`), and no
+  configuration entry past index 1 in any leader log. The model allows `leaderAppendCfg`; the deployment never calls
+  `appendConfigurationEntry`, so it is a raft-side invariant of the run.
+- `LeaderSelfAck σ`: a leader that has left its term acknowledged its whole leader log (`σ.leader T = some ℓ → T <
+  σ.term ℓ → σ.len0 T < |llog T| → σ.acked ℓ T |llog T|`). The binding's quorum counts the leader itself, and
+  `committed` needs `σ.acked` of every member; raft's `ackLeader` after each store gives it, but the model allows
+  `setTerm` between `leaderAppend` and the leader's `ack` (a code invariant: dispatch and term steps are on the same
+  goroutine).
+With both, the arm also needs `Sim.termLen` (and `commit_post`'s `hcom`, `lc_ok`) to admit `committed σ T0 k p ∧ cfgAdm
+σ T0 k p` in place of `σ.commits T0 k p` (`ICommits` gives the former from the latter; `ILC` reads only it). Until
+then `accOk_fsmApply`'s follower case takes `hLC`.
+

@@ -917,12 +917,13 @@ theorem Sim.frameG {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → N
     (hI6 : ∀ j ∈ σ.srvs, (V' j).cur.vterm ≤ (V' j).cur.term ∧ (0 < (V' j).cur.vterm →
       ∃ c : SID, ⟨nameOf j, ((V' j).cur.vterm : Int), nameOf c⟩ ∈ S'.votes ∧
         ((V' j).cur.vterm = (V' j).cur.term → c = (V' j).cur.vcand)))
-    (hLI : LogInv S' σ V') (hcom : SimC S' σ V')
+    (hLI : LogInv S' σ V') (hcom : SimC S' σ V') (hown : OwnOk S' σ V')
     : Sim cfg S' σ V' where
   cfg := by rw [hcfg]; exact hS.cfg
   nodes := hnodes
   logs := hLI
   com := hcom
+  own := hown
   log := by intro j hj; rw [hdur]; exact hS.log j hj
   term := by intro j hj; rw [hdur]; exact hS.term j hj
   leaderOk := hI3
@@ -989,11 +990,35 @@ theorem Sim.frame {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → No
     (hI6 : ∀ j ∈ σ.srvs, (V' j).cur.vterm ≤ (V' j).cur.term ∧ (0 < (V' j).cur.vterm →
       ∃ c : SID, ⟨nameOf j, ((V' j).cur.vterm : Int), nameOf c⟩ ∈ S'.votes ∧
         ((V' j).cur.vterm = (V' j).cur.term → c = (V' j).cur.vcand)))
-    (hLI : LogInv S' σ V') (hcom : SimC S' σ V')
+    (hLI : LogInv S' σ V') (hcom : SimC S' σ V') (hown : OwnOk S' σ V')
     : Sim cfg S' σ V' :=
   hS.frameG hcfg (fun m hm => Or.inl (hmsgs ▸ hm)) (fun m hm => hmsgs ▸ hm) (fun l hl => Or.inl (hlead ▸ hl))
     (fun v hv => Or.inl (hvotes ▸ hv)) (fun p hp => Or.inl (hll ▸ hp)) hchain htl hviol htn hdur hann hnodes
-    hI3 hI4 hI6 hLI hcom
+    hI3 hI4 hI6 hLI hcom hown
+
+/-- **`Sim` with the TimeoutNow state moved** (helper sg): from `Sim` at `S` with other `transfer` and `tn`
+(the laws' step with the node's TimeoutNow state left out), and views equal but in their TimeoutNow
+state, `Sim` at `S`, given `S`'s `tn` facts and `OwnOk`. -/
+theorem Sim.retn {cfg : Config} {S : State} {σ : PState} {V V' : SID → NodeV} (tr : List Bool) (tn : SSet)
+    (h : Sim cfg { S with transfer := tr, tn := tn } σ V)
+    (hV : ∀ j, (V' j).dur = (V j).dur ∧ (V' j).ann = (V j).ann ∧ (V' j).role = (V j).role ∧
+      (V' j).applied = (V j).applied ∧ (V' j).flight = (V j).flight)
+    (htn : ∀ n ∈ S.tn, ∃ m ∈ S.msgs, m.type = go!"timeoutnow" ∧ m.dst = n)
+    (hown : OwnOk S σ V') : Sim cfg S σ V' := by
+  have hcur : ∀ j, (V' j).cur = (V j).cur := fun j => NodeV.cur_congr (hV j).2.1 (hV j).1
+  refine h.frameG (S' := S) rfl (fun m hm => Or.inl hm) (fun m hm => hm) (fun l hl => Or.inl hl)
+    (fun v hv => Or.inl hv) (fun p hp => Or.inl hp) rfl rfl rfl
+    (fun n hn => Or.inr (htn n hn)) (fun j => (hV j).1) (fun j w hw => by rw [(hV j).2.1]; exact hw)
+    (fun j hj => by
+      obtain ⟨k, hk⟩ := h.nodes j hj
+      exact ⟨k, hk.congrV (hV j).1 (hV j).2.1 (hV j).2.2.1 (hV j).2.2.2.1 (hV j).2.2.2.2⟩)
+    (fun j hj hr => by
+      rw [hcur j, (hV j).1]; rw [(hV j).2.2.1] at hr; exact h.leaderOk j hj hr)
+    h.srvLen (fun j hj => by rw [hcur j]; exact h.voteRec j hj)
+    (h.logs.keep (fun j => (hV j).1) (fun j => (hV j).2.1)
+      (fun j hr => Or.inl (by rw [← (hV j).2.2.1]; exact hr)) (fun p hp => Or.inl hp) h.logs.ledSorted)
+    (h.com.congr rfl rfl rfl rfl rfl rfl rfl (fun j => (hV j).1) (fun j => (hV j).2.1) (fun m hm => hm)
+      (fun j => (hV j).2.2.2.2)) hown
 
 /-- Another node's fields, kept. -/
 theorem SimNode.frame {S S' : State} {k : Nat} {j : SID} {v : NodeV} (h : SimNode S k j v)
