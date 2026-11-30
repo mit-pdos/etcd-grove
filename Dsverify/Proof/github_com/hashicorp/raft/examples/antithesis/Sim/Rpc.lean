@@ -77,6 +77,7 @@ theorem sim_post {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV}
   srvLen := by rw [hN.srvLen, hN.cfg, hch]; exact hS.srvLen
   voteRec := by rw [hv]; exact hS.voteRec
   tn := htn
+  logs := hS.logs.ledLog_sub (by rw [hll]; exact List.Sublist.refl _)
 
 theorem getElem!_of {α : Type} [Inhabited α] {l : List α} {k : Nat} {x : α} (h : l[k]? = some x) :
     l[k]! = x := by
@@ -190,6 +191,13 @@ theorem gc_reach {cfg : Config} {S S₁ : State} {σ : PState} {V : SID → Node
       m ∈ S₁.msgs) := by
   obtain ⟨h1, h2, h3, -, h5⟩ := gcStar_props h (named_of_sim hS hP)
   exact ⟨h1 cfg σ V hS, h2, h3, h5⟩
+
+/-- The reporting node is ready (its boot report taken, the law's premise), after `GC`. -/
+theorem readyHas {cfg : Config} {S S₁ : State} {σ : PState} {V : SID → NodeV} {i : SID}
+    (hS : Sim cfg S σ V) (hP : PInv σ) (hstar : GcStar S S₁) (h : nameOf i ∈ S.ready) :
+    S₁.ready.has (nameOf i) = true := by
+  obtain ⟨-, -, ⟨l, ms, d, hfr⟩, -⟩ := gc_reach hS hP hstar
+  rw [hfr]; unfold SSet.has; simpa using h
 
 /-! ### The laws -/
 
@@ -355,7 +363,7 @@ theorem sim_returnFree : sim_returnFree.law := by
 
 /-- **`sim_sendVote.law` holds.** -/
 theorem sim_sendVote : sim_sendVote.law := by
-  intro cfg S σ V i j T li lt hS hP hi htok
+  intro cfg S σ V i j T li lt hS hP hi hrdy htok
   refine takes_of_step (fun S' => Sim cfg S' σ V) hS hP ?_
   intro S₁ hstar _
   obtain ⟨hS1, htok1, -, -⟩ := gc_reach hS hP hstar
@@ -372,8 +380,7 @@ theorem sim_sendVote : sim_sendVote.law := by
   have hrt : (rvReqOf T li lt).term_ = .ok (T : Int) := Req.term_of _ rfl (by bits)
   have hri : (rvReqOf T li lt).lastLogIndex_ = .ok (li : Int) := Req.lastLogIndex_of _ rfl (by bits)
   have hrl : (rvReqOf T li lt).lastLogTerm_ = .ok (lt : Int) := Req.lastLogTerm_of _ rfl (by bits)
-  have hrd : S₁.ready.has (nameOf i) = true := by
-    unfold SSet.has; simpa using hnode.2.1
+  have hrd : S₁.ready.has (nameOf i) = true := readyHas hS hP hstar hrdy
   have hguard : (factsHas S₁.msgs (voteFactOf i T li lt) || S₁.over (T : Int)) = true := by
     unfold TokOk at htk
     simp +decide only [voteFactOf, ↓reduceIte] at htk
@@ -473,9 +480,6 @@ theorem upd_eq {α : Type} (f : SID → α) (i : SID) (a : α) : upd f i a i = a
 theorem upd_neq {α : Type} (f : SID → α) (i j : SID) (a : α) (h : j ≠ i) : upd f i a j = f j := by
   unfold upd; simp [h]
 
-theorem readyHas {S : State} {k : Nat} {i : SID} {v : NodeV}
-    (hnode : SimNode S k i v) : S.ready.has (nameOf i) = true := by
-  unfold SSet.has; simpa using hnode.2.1
 
 theorem name_k {S : State} {k : Nat} {i : SID} {v : NodeV} (hnode : SimNode S k i v) :
     S.name k = nameOf i := by
@@ -483,7 +487,7 @@ theorem name_k {S : State} {k : Nat} {i : SID} {v : NodeV} (hnode : SimNode S k 
 
 /-- **`sim_sendPrevote.law` holds.** -/
 theorem sim_sendPrevote : sim_sendPrevote.law := by
-  intro cfg S σ V i j T li lt hS hP hi hpv
+  intro cfg S σ V i j T li lt hS hP hi hrdy hpv
   refine takes_of_step (fun S' => Sim cfg S' σ V) hS hP ?_
   intro S₁ hstar _
   obtain ⟨hS1, -, -, -⟩ := gc_reach hS hP hstar
@@ -499,7 +503,7 @@ theorem sim_sendPrevote : sim_sendPrevote.law := by
   have hrt : (rvReqOf T li lt).term_ = .ok (T : Int) := Req.term_of _ rfl (by bits)
   have hri : (rvReqOf T li lt).lastLogIndex_ = .ok (li : Int) := Req.lastLogIndex_of _ rfl (by bits)
   have hrl : (rvReqOf T li lt).lastLogTerm_ = .ok (lt : Int) := Req.lastLogTerm_of _ rfl (by bits)
-  have hrd := readyHas hnode
+  have hrd := readyHas hS hP hstar hrdy
   have hcfg : S₁.cfg.preVote = true := by rw [hS1.cfg.1]; exact hpv
   have hm : FactOk σ { voteFactOf i T li lt with type := go!"prevote" } :=
     Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨i, T, li, lt, rfl, hi⟩)))))
@@ -529,7 +533,7 @@ theorem sim_sendPrevote : sim_sendPrevote.law := by
 
 /-- **`sim_sendTimeoutNow.law` holds.** -/
 theorem sim_sendTimeoutNow : sim_sendTimeoutNow.law := by
-  intro cfg S σ V i j T hS hP hi hj hji hled
+  intro cfg S σ V i j T hS hP hi hrdy hj hji hled
   refine takes_of_step (fun S' => Sim cfg S' σ V ∧ TokOk S' (.fact (timeoutNowFact (nameOf i) (nameOf j))))
     hS hP ?_
   intro S₁ hstar _
@@ -544,7 +548,7 @@ theorem sim_sendTimeoutNow : sim_sendTimeoutNow.law := by
     Event.kind_of _ rfl (by bits)
   have hpe : (atNode (nameOf i) (evSend go!"timeoutnow" (nameOf j) {})).peer_ = .ok (nameOf j) :=
     Event.peer_of _ rfl (by bits)
-  have hrd := readyHas hnode
+  have hrd := readyHas hS hP hstar hrdy
   have hname := name_k hnode
   have hm : FactOk σ (timeoutNowFact (nameOf i) (nameOf j)) := by
     obtain ⟨ℓ, T', heq, hT'⟩ := hS1.leaders _ hled1
@@ -668,7 +672,10 @@ theorem sim_pend {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV} 
       rw [hll]
       intro p hp
       obtain ⟨ℓ, T, h1, h2, h3⟩ := hS.ledLog p hp
-      exact ⟨ℓ, T, h1, h2, by rw [hann]; exact h3⟩
+      refine ⟨ℓ, T, h1, h2, ?_⟩
+      rcases h3 with h3 | ⟨f, es, ha, hla, ht, he⟩
+      · exact Or.inl h3
+      · exact Or.inr ⟨f, es, by rw [hann]; exact ha, hla.congr (hann ℓ) (hdur ℓ), by rw [hdur]; exact ht, he⟩
     chain := by rw [hch]; exact hS.chain
     termLen := by rw [hN.termLen, hch]; exact hS.termLen
     viol := by rw [hvi]; exact hS.viol
@@ -681,7 +688,13 @@ theorem sim_pend {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV} 
       by_cases hxi : x = i
       · subst hxi; rw [upd_eq, hv]; exact hS.voteRec x hx
       · rw [upd_neq _ _ _ _ hxi, hv]; exact hS.voteRec x hx
-    tn := by rw [htn, hm]; exact hS.tn }
+    tn := by rw [htn, hm]; exact hS.tn
+    logs := by
+      refine hS.logs.keep hdur hann (fun x hx => Or.inl ?_) (fun p hp => Or.inl (hll ▸ hp))
+        (hll ▸ hS.logs.ledSorted)
+      by_cases hxi : x = i
+      · subst hxi; rw [upd_eq] at hx; exact hx
+      · rw [upd_neq _ _ _ _ hxi] at hx; exact hx }
   exact ⟨violated_nil h, h⟩
 
 /-- `S` with node `k`'s pending request `m`. -/
@@ -806,7 +819,7 @@ theorem reply_parts {S ns : State} {ev : Event} {n kd : Str} {k : Nat}
 
 /-- **`sim_replyTimeoutNow.law` holds.** -/
 theorem sim_replyTimeoutNow : sim_replyTimeoutNow.law := by
-  intro cfg S σ V i src hS hP hi hcand
+  intro cfg S σ V i src hS hP hi hrdy hcand
   refine takes_of_step (fun S' => Sim cfg S' σ V) hS hP ?_
   intro S₁ hstar _
   obtain ⟨hS1, -, ⟨l, ms0, d, hfr⟩, -⟩ := gc_reach hS hP hstar
@@ -814,7 +827,7 @@ theorem sim_replyTimeoutNow : sim_replyTimeoutNow.law := by
   have he : (atNode (nameOf i) (evReplyTN src)).e_ = .ok go!"rpc.reply" := Event.e_of _ rfl (by bits)
   have hn : (atNode (nameOf i) (evReplyTN src)).node_ = .ok (nameOf i) := Event.node_of _ rfl (by bits)
   have hkd : (atNode (nameOf i) (evReplyTN src)).kind_ = .ok go!"timeoutnow" := Event.kind_of _ rfl (by bits)
-  have hrd := readyHas hnode
+  have hrd := readyHas hS hP hstar hrdy
   obtain ⟨hr, hrec, htn, hj, notes, hno⟩ := reply_parts (S := S₁)
     (ns := if S₁.tn.has (nameOf i) = true then { S₁ with transfer := setBool S₁.transfer k true } else S₁)
     he hkd (Or.inr (Or.inr rfl)) hk hrd (Or.inl rfl)
@@ -867,7 +880,7 @@ theorem getElem!_of_simNode_ct {S : State} {k : Nat} {i : SID} {v : NodeV} (hn :
 
 /-- **`sim_replyVote.law` holds.** -/
 theorem sim_replyVote : sim_replyVote.law := by
-  intro cfg S σ V i c T li lt rt cm k0 g hS hP hi hk00 hcm hgv hgf
+  intro cfg S σ V i c T li lt rt cm k0 g hS hP hi hrdy hk00 hcm hgv hgf
   refine takes_of_step (fun S' => Sim cfg S' σ V ∧ (g = true → TokOk S' (.fact (grantFactOf i c T))))
     hS hP ?_
   intro S₁ hstar _
@@ -896,7 +909,7 @@ theorem sim_replyVote : sim_replyVote.law := by
   have hrt : (rvReqOf T li lt).term_ = .ok (T : Int) := Req.term_of _ rfl (by bits)
   have hgr : (rvRespOf rt g).granted_ = .ok g := Resp.granted_of _ rfl (by bits)
   have hrsT : (rvRespOf rt g).term_ = .ok (rt : Int) := Resp.term_of _ rfl (by bits)
-  have hrd := readyHas hnode
+  have hrd := readyHas hS hP hstar hrdy
   have hmv : decide ((cm : Int) > S₁.commitIndex[k]!) = false := decide_eq_false (Int.not_lt.mpr hcm1)
   cases g with
   | true =>

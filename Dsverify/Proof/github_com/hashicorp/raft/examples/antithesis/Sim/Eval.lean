@@ -1025,8 +1025,8 @@ theorem Sim.frameG {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → N
       ((∃ L b, σ.votes j T = some (c, L, b)) ∨
         ((V' j).ann = some (.vterm T) ∧ (V' j).dur.vcand = c ∧ σ.votes j T = none)))
     (hll : ∀ p ∈ S'.ledLog, p ∈ S.ledLog ∨ ∃ (ℓ : SID) (T : Nat), p.1 = T ∧ σ.leader T = some ℓ ∧
-      (p.2 = logOf (σ.llog T) ∨ ∃ first es, (V' ℓ).ann = some (.store first es) ∧
-        p.2 = logOf (σ.llog T ++ es)))
+      (p.2 = logOf (σ.llog T) ∨ ∃ first es, (V' ℓ).ann = some (.store first es) ∧ LeadApp σ ℓ (V' ℓ) ∧
+        (V' ℓ).dur.term = T ∧ p.2 = logOf (σ.llog T ++ es)))
     (hchain : S'.chain = S.chain) (htl : S'.termLen = S.termLen) (hviol : S'.viol = S.viol)
     (htn : ∀ n ∈ S'.tn, n ∈ S.tn ∨ ∃ m ∈ S.msgs, m.type = go!"timeoutnow" ∧ m.dst = n)
     (hdur : ∀ j, (V' j).dur = (V j).dur) (hann : ∀ j w, (V j).ann = some w → (V' j).ann = some w)
@@ -1039,9 +1039,11 @@ theorem Sim.frameG {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → N
     (hI6 : ∀ j ∈ σ.srvs, (V' j).cur.vterm ≤ (V' j).cur.term ∧ (0 < (V' j).cur.vterm →
       ∃ c : SID, ⟨nameOf j, ((V' j).cur.vterm : Int), nameOf c⟩ ∈ S'.votes ∧
         ((V' j).cur.vterm = (V' j).cur.term → c = (V' j).cur.vcand)))
+    (hLI : LogInv S' σ V')
     : Sim cfg S' σ V' where
   cfg := by rw [hcfg]; exact hS.cfg
   nodes := hnodes
+  logs := hLI
   log := by intro j hj; rw [hdur]; exact hS.log j hj
   term := by intro j hj; rw [hdur]; exact hS.term j hj
   leaderOk := hI3
@@ -1071,9 +1073,15 @@ theorem Sim.frameG {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → N
     rcases hll p hp with hp' | h
     · obtain ⟨ℓ, T, h1, h2, h3⟩ := hS.ledLog p hp'
       refine ⟨ℓ, T, h1, h2, ?_⟩
-      rcases h3 with h3 | ⟨first, es, ha, he⟩
+      rcases h3 with h3 | ⟨first, es, ha, hla, ht, he⟩
       · exact Or.inl h3
-      · exact Or.inr ⟨first, es, hann ℓ _ ha, he⟩
+      · refine Or.inr ⟨first, es, hann ℓ _ ha, ?_, by rw [hdur]; exact ht, he⟩
+        obtain ⟨es', h1, h2, h3, h4, h5⟩ := hla
+        refine ⟨es', ?_, h2, ?_, ?_, ?_⟩
+        · rw [hdur]; exact hann ℓ _ h1
+        · rw [hdur]; exact h3
+        · rw [hdur]; exact h4
+        · rw [hdur]; exact h5
     · exact h
   chain := by rw [hchain]; exact hS.chain
   termLen := by rw [htl, hchain]; exact hS.termLen
@@ -1102,10 +1110,11 @@ theorem Sim.frame {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → No
     (hI6 : ∀ j ∈ σ.srvs, (V' j).cur.vterm ≤ (V' j).cur.term ∧ (0 < (V' j).cur.vterm →
       ∃ c : SID, ⟨nameOf j, ((V' j).cur.vterm : Int), nameOf c⟩ ∈ S'.votes ∧
         ((V' j).cur.vterm = (V' j).cur.term → c = (V' j).cur.vcand)))
+    (hLI : LogInv S' σ V')
     : Sim cfg S' σ V' :=
   hS.frameG hcfg (fun m hm => Or.inl (hmsgs ▸ hm)) (fun m hm => hmsgs ▸ hm) (fun l hl => Or.inl (hlead ▸ hl))
     (fun v hv => Or.inl (hvotes ▸ hv)) (fun p hp => Or.inl (hll ▸ hp)) hchain htl hviol htn hdur hann hnodes
-    hI3 hI4 hI6
+    hI3 hI4 hI6 hLI
 
 /-- Another node's fields, kept. -/
 theorem SimNode.frame {S S' : State} {k : Nat} {j : SID} {v : NodeV} (h : SimNode S k j v)
