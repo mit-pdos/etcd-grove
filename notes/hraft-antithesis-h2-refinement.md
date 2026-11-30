@@ -660,3 +660,49 @@ Its fields: `commitOk`, `ledHas`, `confLen` (sd's), and two changed or new:
 
 VM builds: `lake build …Proto.Laws …Proto.Hooks …Sim.Laws …Link` (5089 jobs, clean).
 
+### Helper sf (2026-11-30): the tokens' stability, the commit tokens
+
+Branch `hraft-antithesis-h2b-sf/2026-11-30` (`290c3c0c00`, `20b4012b26`); `Sim/Mono.lean` new; `Sim/Defs`, `Step`, `Eval`,
+`Commit`, `Logs`, `Role`, `Rpc`, `Stores`, `Sync`, `Laws`, `Proto/Countable`, `Proto/Laws` changed. Defs tier, VM-built with
+the antithesis `Link`, no axiom, no `sorry`.
+
+**`tok_stable.law` was false** (the ack token). An ack's meaning was "in `msgs`, or its leader's commit index past it and
+every leadership of the leader at the ack's term or later over". When `GC` drops the ack and its leader is later
+re-elected, `BecomeLeader` records a leadership at the leader's own term, which is never over, so the meaning fails.
+The new meaning is: the ack's leadership `⟨dst, T⟩` is recorded, and either the ack is in `msgs` or `D` holds. `D` is:
+the leader is past `T`, its commit index is past the ack, the commit is recorded at a term within the leader's term
+(`RecI`), and each of its leaderships at `T` or later is over or has the commit recorded at that term. `D` is stable
+under every step that is not a `boot`. `GC` gives it from two new `SimC` invariants:
+- `cidxRec`: every node's commit index is recorded (`RecI`) at a term within its term. Each commit step records its
+  commit at the commit's term: the leader commit's entry term or the follower's request term. That term is at most
+  the node's term (`commit_post`'s new premise; `leader_le_cur`).
+- `curTerm`: an announced write does not lower the term.
+
+The leadership clause is minted at `sim_replyAppendOk`. That law has a **new premise, `⟨nameOf src, T⟩ ∈ S.leaders`**:
+the sender's `Tok.leader`, carried by the request's annotation (`/shared/tmp/i68h2/sf/SHARED.md`). `sendAppend`'s
+`LedOk` case used to get a contradiction from the old meaning's "over". It now gets `RecOk` from `D`.
+
+**Proved.**
+- `tok_stable_holds` (`Sim/Mono.lean`). `BMono` is the monotonicity of `State.bind` on a report that is not a `boot`:
+  facts, votes, leaders and ready nodes grow; terms and commit indexes rise; a new leader record is at least at its
+  node's term. It is proved per operation, through a computation without unfolding its join points (`OkP`,
+  `extract_lets` for `logDelete`'s `let mut`). `StepMono` adds `chain` and `termLen` (`TLGrows`, `termFn_with_grows`).
+  `tokOk_step` and `tokOk_gc` complete it.
+- `simLaws : SimLaws` with no hypothesis (`Proto/Laws.lean`).
+- `Tok.cidx n c` (`commitIndex[n] ≥ c`) and `Tok.recd T c` (`over T ∨ RecI S T c`). Both are stable and kept by `GC`.
+  (`Tok.rec` would clash with the recursor's name.)
+- `accOk_replyVote`, `accOk_replyAppendFail`, `accOk_replyPrevote`: the law's `cm ≤ S.commitIndex[k]!` is discharged
+  from `Tok.cidx`.
+- `accOk_sendAppend`: takes and mints `Tok.recd T lci`. `sim_sendAppend.law` now also accepts `S.over T` as its
+  commit premise, which is the token's other half.
+
+**Not done (left for the next helper).**
+1. Minting `Tok.cidx` after a moved commit. The laws `replyVoteMoved`, `replyAppendOk` (moved) and `fsmApply` should
+   conclude `TokOk S' (.cidx (nameOf i) c)`. Each leaves the commit index at `c` or above: `commit_post`'s `hciK`.
+   After an unmoved report the token already held stays, by `tok_stable`.
+2. `accOk` for `replyAppendOk`, `fsmApply` and `replyVoteMoved`. Their commit premise has three cases (seen /
+   follower / `LedOk`), so they need a case parameter and the ack tokens of a quorum. Also not written: `AStable`
+   lemmas for the new `accOk`s' protocol premises.
+3. The view fields `NodeV.xfer` and `NodeV.tnIn` (item 3): not started. They change every law's view update.
+4. The copy count's Iris part (item 4): not started. `accOk_recvAppend` still takes `hcp`.
+5. sd's finding 3, the fixed-configuration invariant (item 5): not started.
