@@ -565,6 +565,36 @@ theorem spsc_nb_recv_au_sent (γ : SpscNames) (ch : Loc) (P : Int → V → IPro
       iapply dghostVar_three_halves $$ Hprod HsentI Hp2
   | _ => all_goals (simp only [ChanCapValid] at Hcv; omega)
 
+/-- (helper rxc, step 3b) **The flusher's receive**: with `D` the select may find nothing (`Pnr`, `D` kept); with
+the producer's token at an answer sent (`K r` kept beside it), it is ready (`spsc_nb_recv_au_sent`). -/
+theorem spsc_nb_recv_au_flush (γ : SpscNames) (ch : Loc) (P : Int → V → IProp GF) (D : IProp GF)
+    (K : V → IProp GF) (Φ : V → Bool → IProp GF) (Pnr : IProp GF) (hcap : 0 < sint.Z γ.chanName.chanCap) :
+    ⊢ £ 1 -∗ isSpsc γ ch P (fun _ => iprop(False)) -∗ spscConsumer γ ([] : List V) -∗
+      (D ∨ ∃ r, spscProducer γ [r] ∗ K r) -∗
+      ((▷ ∀ v, P 0 v -∗ spscConsumer γ [v] -∗ (D ∨ ∃ r, spscProducer γ [r] ∗ K r) -∗ Φ v true) ∧
+        (spscConsumer γ ([] : List V) -∗ D -∗ Pnr)) -∗
+      nonblockingRecvAuAlt γ.chanName V Φ Pnr := by
+  iintro Hlc #Hin Hcons (HD | ⟨%r, Hpr, HK⟩) HΦ
+  · iapply spsc_nb_recv_au_alt γ ch P [] Φ Pnr $$ Hlc Hin Hcons
+    isplit
+    · icases HΦ with ⟨HΦ, -⟩
+      inext
+      iintro %v Hv Hc
+      simp only [List.nil_append, List.length_nil]
+      iapply HΦ $$ %v Hv Hc
+      ileft; iexact HD
+    · icases HΦ with ⟨-, HΦ⟩
+      iintro Hc
+      iapply HΦ $$ Hc HD
+  · icases HΦ with ⟨HΦ, -⟩
+    iapply spsc_nb_recv_au_sent γ ch P r Φ Pnr hcap $$ Hlc Hin Hcons Hpr
+    inext
+    iintro %v Hv Hc Hpr
+    iapply HΦ $$ %v Hv Hc
+    iright
+    iexists r
+    iframe Hpr HK
+
 end bag
 
 end HraftTrace

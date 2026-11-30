@@ -161,8 +161,10 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iframe Hfm Hmu Hgd
         ileft; ipureintro; rfl
       wp_for
-      wp_apply wp_flushReply t tc γa true $$ [$Htr Hdl] as %b Hdl
-      · iright; iexact Hdl
+      wp_apply wp_flushReply t tc γa true iprop(True) $$ [$Htr Hdl] as %b ⟨Hdl, -⟩
+      · isplitl [Hdl]
+        · iright; iexact Hdl
+        iapply flushArg_true
       icases Hdl with (%h | Hdl)
       · cases h
       try wp_auto
@@ -248,8 +250,10 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iframe Hfm Hmu Hgd
         ileft; ipureintro; rfl
       wp_for
-      wp_apply wp_flushReply t tc γa true $$ [$Htr Hdl] as %b Hdl
-      · iright; iexact Hdl
+      wp_apply wp_flushReply t tc γa true iprop(True) $$ [$Htr Hdl] as %b ⟨Hdl, -⟩
+      · isplitl [Hdl]
+        · iright; iexact Hdl
+        iapply flushArg_true
       icases Hdl with (%h | Hdl)
       · cases h
       try wp_auto
@@ -335,8 +339,10 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iframe Hfm Hmu Hgd
         ileft; ipureintro; rfl
       wp_for
-      wp_apply wp_flushReply t tc γa true $$ [$Htr Hdl] as %b Hdl
-      · iright; iexact Hdl
+      wp_apply wp_flushReply t tc γa true iprop(True) $$ [$Htr Hdl] as %b ⟨Hdl, -⟩
+      · isplitl [Hdl]
+        · iright; iexact Hdl
+        iapply flushArg_true
       icases Hdl with (%h | Hdl)
       · cases h
       try wp_auto
@@ -442,8 +448,10 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
         iframe Hfm Hmu Hgd
         ileft; ipureintro; rfl
       wp_for
-      wp_apply wp_flushReply t tc γa true $$ [$Htr Hdl] as %b Hdl
-      · iright; iexact Hdl
+      wp_apply wp_flushReply t tc γa true iprop(True) $$ [$Htr Hdl] as %b ⟨Hdl, -⟩
+      · isplitl [Hdl]
+        · iright; iexact Hdl
+        iapply flushArg_true
       icases Hdl with (%h | Hdl)
       · cases h
       try wp_auto
