@@ -1742,6 +1742,8 @@ brief's (`IsResourceExpired` only), so a hard stop. Measured (not committed): ad
 (the same shape as `reasonAndCodeForError.impl`, one result) and its unfold field, nothing else
 (`/shared/tmp/k10/reasonforerror.diff`).
 
+**Build** (fk-lean1, `/shared/tmp/fklean1-check.sh` at `d06199a1f5`): `Code.k8s_io.apimachinery.pkg.api.errors`, `Spec...errors.IsResourceExpired`, `Proof...errors.IsTimeout`: exit 0 (55s); log `/shared/tmp/k10/k1042-build1.log`. Not the full leaves set of `errors.lean`'s importers (the translation only adds a definition and an `Assumptions` field, which no module instantiates); the next round's build of record covers them. No trust change: no axiom, `sorry` or opaque added or removed.
+
 ### Handoff K10-42 (START HERE)
 
 1. Branch `k12a/2026-11-29` at `a3583caa53` + these notes. Lean not merged.
