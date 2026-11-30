@@ -128,11 +128,13 @@ def tReadsBackOk (I : WalHist) : Prop :=
 the candidate's history at its mark, which is disciplined (`tSim`, `ReadsBack.tSim_readsBack`). -/
 theorem tCandOk_readsBack {o : TOracle} {c : TCand} {d : WalDur} (hc : tCandOk o c d) :
     tReadsBackOk (d.H.map WalOpG.toM) := by
-  obtain ⟨himg, -, -, -, -, hwf, hs⟩ := hc
-  obtain ⟨img, himgm, hI⟩ := tImgs_complete himg
-  have hmax : ¬ walHasMaxIdx (d.H.map WalOpG.toM) := by
+  obtain ⟨⟨I0, himg0, hJ⟩, -, -, -, -, hwf, hs⟩ := hc
+  obtain ⟨img, himgm, hI⟩ := tImgs_complete himg0
+  have hmax : ¬ walHasMaxIdx I0 := by
     rw [hI]; exact tHistWf_noMax (tHistWf_of_mem_tImgs hwf himgm)
-  exact tSim_readsBack hs himg hmax
+  rcases hJ with hJ | ⟨hrb, hJ⟩ <;> rw [hJ]
+  · exact tSim_readsBack hs himg0 hmax
+  · intro _ _ _ _; exact (walReadsBack_restartHist I0).2 hrb
 
 /-- **The restart's read is an image's** (`tCheckNext_of_read`'s core): the image `img` of the
 candidate's history whose model is the WAL's reads `c` from the purged prefix 0. -/
@@ -141,16 +143,30 @@ theorem tRead_of_readAll {o : TOracle} {cd : TCand} {d : WalDur} {s : w64 × w64
     (hpost : walReadAllOk (d.H.map WalOpG.toM) d.cut s σ') (hb : walReadsBack (d.H.map WalOpG.toM))
     (hhs : absHs c.hs = σ'.hs) (hbi : c.baseIdx = s.1) (hbt : c.baseTerm = s.2)
     (hents : c.ents = σ'.ents.map tFromRaft) :
-    ∃ img ∈ tImgs (tCandHist o cd) (tCandMark o cd), d.H.map WalOpG.toM = img.map absOp ∧
+    ∃ img ∈ tImgs (tCandHist o cd) (tCandMark o cd),
+      walImg ((tCandHist o cd).map absOp) (tCandMark o cd) (img.map absOp) ∧
+      (d.H.map WalOpG.toM = img.map absOp ∨ d.H.map WalOpG.toM = (tRestartHist img).map absOp) ∧
       tRead img = some c := by
-  obtain ⟨himg, -, -, -, -, hwf⟩ := hc
-  obtain ⟨img, himgm, hI⟩ := tImgs_complete himg
-  refine ⟨img, himgm, hI, ?_⟩
+  obtain ⟨⟨I0, himg0, hJ⟩, -, -, -, -, hwf⟩ := hc
+  obtain ⟨img, himgm, hI⟩ := tImgs_complete himg0
+  have hJ' : d.H.map WalOpG.toM = img.map absOp ∨ d.H.map WalOpG.toM = (tRestartHist img).map absOp := by
+    rw [tRestartHist_abs, ← hI]
+    rcases hJ with h | ⟨-, h⟩
+    · exact Or.inl h
+    · exact Or.inr h
+  refine ⟨img, himgm, by rw [← hI]; exact himg0, hJ', ?_⟩
   have hwi : tHistWf img := tHistWf_of_mem_tImgs hwf.1 himgm
-  have hmax : ¬ walHasMaxIdx (d.H.map WalOpG.toM) := by rw [hI]; exact tHistWf_noMax hwi
+  have hmax : ¬ walHasMaxIdx (d.H.map WalOpG.toM) := by
+    rcases hJ' with h | h <;> rw [h]
+    · exact tHistWf_noMax hwi
+    · rw [tRestartHist_abs]; exact fun hm => tHistWf_noMax hwi (walHasMaxIdx_restartHist.1 hm)
   obtain ⟨σ0, h0, e1, e2, e3⟩ := walReadAllOk_read0 hpost hmax hb
+  have h0' : walRead (img.map absOp) = some σ0 := by
+    rcases hJ' with h | h
+    · rw [← h]; exact h0
+    · rw [← walRead_restartHist, ← tRestartHist_abs, ← h]; exact h0
   have hra := tRead_abs img
-  rw [← hI, h0] at hra
+  rw [h0'] at hra
   cases hr : tRead img with
   | none => rw [hr] at hra; cases hra
   | some c0 =>

@@ -38,7 +38,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace etcd_wal
 
-open Iris Iris.BI go_etcd_io.raft.v3
+open Iris Iris.BI go_etcd_io.raft.v3 WalEnc
 
 /-! ## The tester's records -/
 
@@ -382,13 +382,102 @@ def tCandMark (o : TOracle) (c : TCand) : Nat := c.h.length + uint.nat o.synced
 def tOpensBound (o : TOracle) (c : TCand) : Nat :=
   (o.opens.map (fun s => uint.nat (tOpenBound (tImgs (tCandHist o c) (tCandMark o c)) s))).foldl max 0
 
+/-- (R3-38) **`J` is an image of `H` at the mark `n`, or such an image `I` with the restart's drop record**
+(`walRestartHist I`): the WAL between a restart's `RecordSnapshotDrop` and the store of the restart's oracle
+(and after a crash there), whose history is the image the restart read, its drop record appended; `ReadAll`
+read it, so it reads back. -/
+def tImgR (H : WalHist) (n : Nat) (J : WalHist) : Prop :=
+  ∃ I, walImg H n I ∧ (J = I ∨ (walReadsBack I ∧ J = walRestartHist I))
+
+theorem tImgR_of_img {H J : WalHist} {n : Nat} (h : walImg H n J) : tImgR H n J := ⟨J, h, Or.inl rfl⟩
+
+/-- (R3-38) **A restart history needs no second drop record** (`walRestartHist` is idempotent). -/
+theorem walNeedsDrop_restartHist (I : WalHist) : walNeedsDrop (walRestartHist I) = false := by
+  unfold walRestartHist
+  split
+  · simp [walNeedsDrop, walNeedsDropFrom]
+  · rename_i h; simpa using h
+
+theorem walRestartHist_idem (I : WalHist) : walRestartHist (walRestartHist I) = walRestartHist I := by
+  rw [show walRestartHist (walRestartHist I) = if walNeedsDrop (walRestartHist I) then
+      walRestartHist I ++ [.drop (walLastHS (walRestartHist I))] else walRestartHist I from rfl,
+    walNeedsDrop_restartHist]
+  rfl
+
+/-- (R3-38) **A crash image of an accounted history is accounted for** (at the same mark): an image of an
+image is an image (`walImg_trans`); an image of `I ++ [drop]` is an image of `I` or the whole of it. -/
+theorem tImgR_crash {H J I' : WalHist} {n : Nat} (h : tImgR H n J) (hI : walImg J n I') : tImgR H n I' := by
+  obtain ⟨I, hI0, rfl | ⟨hrb, rfl⟩⟩ := h
+  · exact tImgR_of_img (walImg_trans hI0 hI)
+  · unfold walRestartHist at hI
+    split at hI
+    · rename_i hnd
+      rcases walImg_snoc_cases hI with h | h | ⟨h, es, k, ho, -, -⟩
+      · exact tImgR_of_img (walImg_trans hI0 h)
+      · exact ⟨I, hI0, Or.inr ⟨hrb, by rw [walRestartHist, if_pos hnd]; exact h⟩⟩
+      · cases ho
+    · exact tImgR_of_img (walImg_trans hI0 hI)
+
+theorem walCutPos_snoc_drop {I : WalHist} {h : HardStateM} {b : Nat} (hb : b ≤ I.length) :
+    walCutPos (I ++ [.drop h]) b ↔ walCutPos I b := by
+  unfold walCutPos
+  rcases Nat.eq_zero_or_pos b with rfl | hpos
+  · simp
+  · rw [List.getElem?_append_left (by omega)]
+
+theorem walCutPos_snoc_drop_end {I : WalHist} {h : HardStateM} :
+    ¬ walCutPos (I ++ [.drop h]) (I.length + 1) := by
+  unfold walCutPos
+  simp
+
+theorem walHasMaxIdx_snoc_drop {I : WalHist} {h : HardStateM} :
+    walHasMaxIdx (I ++ [.drop h]) ↔ walHasMaxIdx I := by
+  constructor
+  · rintro ⟨o, ho, hm⟩
+    rcases List.mem_append.1 ho with ho | ho
+    · exact ⟨o, ho, hm⟩
+    · simp only [List.mem_singleton] at ho; subst ho; exact hm.elim
+  · rintro ⟨o, ho, hm⟩
+    exact ⟨o, List.mem_append_left _ ho, hm⟩
+
+/-- (R3-38) **A drop record moves no name bound** (it is no cut position and names no index). -/
+theorem walNameBound_snoc_drop {I : WalHist} (h : HardStateM) (hmax : ¬ walHasMaxIdx I) (a : Nat)
+    (s : Bool) : walNameBound (I ++ [.drop h]) a s = walNameBound I a s := by
+  unfold walNameBound
+  rw [if_neg (fun hc => hmax (walHasMaxIdx_snoc_drop.1 hc)), if_neg hmax]
+  simp only [List.length_append, List.length_singleton]
+  rw [List.range_succ, List.filter_append, List.filter_cons, List.filter_nil,
+    if_neg (by intro hc; simp only [decide_eq_true_eq] at hc; exact walCutPos_snoc_drop_end hc.1),
+    List.append_nil]
+  congr 2
+  apply List.filter_congr
+  intro b hb
+  have hb' : b ≤ I.length := by simp at hb; omega
+  rw [List.take_append_of_le_length hb']
+  exact decide_eq_decide.2 (and_congr_left' (walCutPos_snoc_drop hb'))
+
+theorem walNameBound_restartHist {I : WalHist} (hmax : ¬ walHasMaxIdx I) (a : Nat) (s : Bool) :
+    walNameBound (walRestartHist I) a s = walNameBound I a s := by
+  unfold walRestartHist; split
+  · exact walNameBound_snoc_drop _ hmax a s
+  · rfl
+
+theorem walHasMaxIdx_restartHist {I : WalHist} : walHasMaxIdx (walRestartHist I) ↔ walHasMaxIdx I := by
+  unfold walRestartHist; split
+  · exact walHasMaxIdx_snoc_drop
+  · rfl
+
+theorem walReadsBack_restartHist (I : WalHist) :
+    WalEnc.walReadsBack (walRestartHist I) ↔ WalEnc.walReadsBack I := by
+  unfold WalEnc.walReadsBack; rw [walCommitLe_restartHist, walRead_restartHist]
+
 /-- **The WAL state `d` is accounted for by candidate `c`** (plan §2.3): its history is an image of
-`c`'s at `c`'s mark (one shape for the running history, a pending `Save` not yet applied, and a
+`c`'s at `c`'s mark (or one with the restart's drop record, `tImgR`) (one shape for the running history, a pending `Save` not yet applied, and a
 crash image); its purge and read positions at most `c.pur`; its unlock position at most `c.unl` or
 what the pending `Open`s raise it to; sized; `c`'s history well formed and disciplined since its last
 restart (`tSim`, `ReadsBack.lean`: so every image at the mark reads back where `ReadAll` succeeds). -/
 def tCandOk (o : TOracle) (c : TCand) (d : WalDur) : Prop :=
-  walImg ((tCandHist o c).map absOp) (tCandMark o c) (d.H.map WalOpG.toM) ∧
+  tImgR ((tCandHist o c).map absOp) (tCandMark o c) (d.H.map WalOpG.toM) ∧
   d.pur ≤ uint.nat c.pur ∧ d.cut ≤ uint.nat c.pur ∧ d.unl ≤ max (uint.nat c.unl) (tOpensBound o c) ∧
   d.sized = true ∧ tHistWf (tCandHist o c) ∧ tSim ((tCandHist o c).map absOp) (tCandMark o c)
 

@@ -110,15 +110,19 @@ theorem tCandOk_open {o : TOracle} {c : TCand} {d : WalDur} (a : w64) (hc : tCan
   show max d.unl (walOpenPos (d.H.map WalOpG.toM) a) ≤ max (uint.nat c.unl) (tOpensBound (tAddOpen o a) c)
   apply Nat.max_le.2
   refine ⟨Nat.le_trans hunl (Nat.max_le.2 ⟨Nat.le_max_left _ _, Nat.le_trans hob1 (Nat.le_max_right _ _)⟩), ?_⟩
-  obtain ⟨img, himgm, hI⟩ := tImgs_complete himg
+  obtain ⟨I0, himg0, hJ⟩ := himg
+  obtain ⟨img, himgm, hI⟩ := tImgs_complete himg0
   have hwi : tHistWf img := tHistWf_of_mem_tImgs hwf.1 himgm
   have hil : img.length < 2 ^ 64 := by
-    have := walImg_length_le himg
+    have := walImg_length_le himg0
     rw [hI, List.length_map, List.length_map] at this
     omega
+  have hmax : ¬ walHasMaxIdx I0 := by rw [hI]; exact tHistWf_noMax hwi
   have h1 : walOpenPos (d.H.map WalOpG.toM) a ≤ uint.nat (tNameBound img a) := by
     rw [tNameBound_eq hwi hil, ← hI]
-    exact Nat.min_le_right _ _
+    refine Nat.le_trans (Nat.min_le_right _ _) (Nat.le_of_eq ?_)
+    rcases hJ with hJ | ⟨-, hJ⟩ <;> rw [hJ]
+    exact walNameBound_restartHist hmax _ _
   have h2 := tNameBound_le_openBound a himgm
   exact Nat.le_trans h1 (Nat.le_trans h2 (Nat.le_trans hob2 (Nat.le_max_right _ _)))
 
@@ -192,48 +196,6 @@ theorem tRead_ents_wf {h : List TOp} {c : TContents} (hw : tHistWf h) (hr : tRea
 
 theorem absHs_inj {a b : THs} (h : absHs a = absHs b) : a = b := by
   cases a; cases b; simp only [absHs, HardStateM.mk.injEq] at h; obtain ⟨h1, h2, h3⟩ := h; subst h1 h2 h3; rfl
-
-/-- **The restart's read passes the check** (`restart`'s `checkRestart` premise): a candidate `cd` accounts
-for the WAL state `d` (`tCandOk`); `ReadAll` read `σ'` at the base `s` (`walReadAllOk`); the history reads
-back; the tester's read `c` is `σ'` through `toHS`'s getters (`absHs c.hs = σ'.hs`) and `fromRaft`, at the
-base `s`. Then the image `d.H` of `cd`'s history reads `c` from the purged prefix 0. -/
-theorem tCheckNext_of_read {o : TOracle} {cd : TCand} {d : WalDur} {s : w64 × w64} {σ' : StorContents}
-    {c : TContents} (hcd : cd ∈ o.cands) (hc : tCandOk o cd d)
-    (hpost : walReadAllOk (d.H.map WalOpG.toM) d.cut s σ') (hb : walReadsBack (d.H.map WalOpG.toM))
-    (hhs : absHs c.hs = σ'.hs) (hbi : c.baseIdx = s.1) (hbt : c.baseTerm = s.2)
-    (hents : c.ents = σ'.ents.map tFromRaft) : tCheckNext o c ≠ [] := by
-  obtain ⟨himg, -, -, -, -, hwf⟩ := hc
-  obtain ⟨img, himgm, hI⟩ := tImgs_complete himg
-  have hwi : tHistWf img := tHistWf_of_mem_tImgs hwf.1 himgm
-  have hmax : ¬ walHasMaxIdx (d.H.map WalOpG.toM) := by rw [hI]; exact tHistWf_noMax hwi
-  obtain ⟨σ0, h0, e1, e2, e3⟩ := walReadAllOk_read0 hpost hmax hb
-  have hra := tRead_abs img
-  rw [← hI, h0] at hra
-  cases hr : tRead img with
-  | none => rw [hr] at hra; cases hra
-  | some c0 =>
-    rw [hr] at hra
-    simp only [Option.map_some, Option.some.injEq] at hra
-    have hc0 : c0 = c := by
-      simp only [absC, projC, Prod.mk.injEq] at hra
-      obtain ⟨r1, r2, r3, r4⟩ := hra
-      have hw0 := tRead_ents_wf hwi hr
-      cases c0; cases c
-      simp only at r1 r2 r3 r4 hw0 hhs hbi hbt hents ⊢
-      rw [e3] at r2 r3
-      rw [TContents.mk.injEq]
-      refine ⟨absHs_inj (by rw [r1, e1, hhs]), ?_, ?_, ?_⟩
-      · rw [r2, hbi]
-      · rw [r3, hbt]
-      · rw [hents, ← e2, ← r4, List.map_map]
-        symm
-        rw [List.map_congr_left (g := id) (fun e he => by
-          simp only [Function.comp_apply, id]; exact tFromRaft_absEnt e (hw0 e he).1)]
-        simp
-    subst hc0
-    refine tCheckNext_ne_nil hcd himgm ⟨Nat.zero_le _, Nat.zero_le _⟩ ?_
-    rw [show (W64 ((0 : Nat) : Int)) = W64 0 from rfl]
-    unfold tReadCut; rw [if_pos rfl]; exact hr
 
 /-! ## (R3-38) The restart's drop record: the new candidate `im ++ [tDropOp im]` -/
 

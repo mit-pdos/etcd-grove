@@ -92,11 +92,11 @@ theorem tResumeLast_eq (l : List TEnt) (x : w64) :
 record appended when one is pending (`tRestartHist`), disciplined from its own read
 (`ReadsBack.tSim_restartRead`), with `resume`'s fields. -/
 theorem tRestart_sim {o : TOracle} {cd : TCand} {d : WalDur} {img : List TOp} {c : TContents}
-    (hok : tCandOk o cd d) (hI : d.H.map WalOpG.toM = img.map absOp) (hr : tRead img = some c) :
+    (hok : tCandOk o cd d) (hw : walImg ((tCandHist o cd).map absOp) (tCandMark o cd) (img.map absOp))
+    (hr : tRead img = some c) :
     tSim ((tRestartHist img).map absOp) (tRestartHist img).length ∧
       ∃ σ, tSimAt ((tRestartHist img).map absOp) (tRestartHist img).length σ ∧
       σ.b = uint.nat c.baseIdx ∧ σ.last = uint.nat (tResumeLast c) ∧ σ.commit = uint.nat (tResumeCommit c) := by
-  have hw : walImg ((tCandHist o cd).map absOp) (tCandMark o cd) (img.map absOp) := hI ▸ hok.1
   have ha := tRead_abs img
   rw [hr, Option.map_some] at ha
   obtain ⟨σ, hσ, hpc⟩ := Option.map_eq_some_iff.1 ha.symm
