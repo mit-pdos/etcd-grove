@@ -135,6 +135,23 @@ theorem errStr_intro (x : Loc) (msg : GoString) :
   iframe H
   ipureintro; rfl
 
+/-- (#68 H2b) An `errors.New` error whose message does not contain `sub`. -/
+theorem errNotIn_intro (x : Loc) (msg sub : GoString) (h : ¬ sub <:+: msg) :
+    (□ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
+      WP (App (Val #(methods (go.GoType.PointerType errors.errorString.ty) go!"Error" #x)) (Val #()))
+        {{ Φ }}) ⊢ errNotIn (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x) sub := by
+  iintro #H
+  unfold errNotIn
+  iexists ⟨go.GoType.PointerType errors.errorString.ty, #x⟩
+  isplitr
+  · ipureintro; rfl
+  imodintro
+  iintro %Φ HΦ
+  iapply H
+  inext
+  iapply HΦ
+  ipureintro; exact h
+
 theorem errStr_errOk (err : GoInterface) : errStr (GF := GF) err ⊢ errOk err := by
   unfold errStr errOk
   iintro ⟨%x, %msg, %he, #HE⟩

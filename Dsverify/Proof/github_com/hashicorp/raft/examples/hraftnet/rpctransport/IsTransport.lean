@@ -140,13 +140,13 @@ theorem Transport_isTransport
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
-    icases Hr with (Hok | ⟨#He, Hrp⟩)
+    icases Hr with (Hok | ⟨#He, #Hni, Hrp⟩)
     · ileft
       icases Hok with ⟨%He, %rp, Hrp, Hae⟩
       ihave #Hann := respAnn_trivial (GF := GF) j (.pv c T) rp.Granted' (uint.nat rp.Term')
       isplitr; · ipureintro; exact He
       iexists rp; iframe; try iexact Hann
-    · iright; iframe Hrp; iapply errStr_errOk $$ He
+    · iright; iframe Hrp Hni; iapply errStr_errOk $$ He
   isplitr
   · imodintro
     iintro %id %j %args %resp %rq %rp0 %dq %snd %T %s %st %b %data %tid %Φ - Hargs Hrq Hresp Hs Htok HΦ

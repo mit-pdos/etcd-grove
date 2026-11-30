@@ -412,14 +412,15 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         inext
         iintro %v Hv
         unfold pvP
-        icases Hv with ⟨%rp, Hrp, Hterm⟩
+        icases Hv with ⟨%rp, %pj, Hrp, Hterm, #Hpann⟩
         wp_auto
         wp_if_destruct
         · -- a newer term: step down
           have hgt : s0.term + 1 < uint.nat rp.Term' := by word
-          icases Hterm with (%Heq | ⟨#Hok, #Hpann⟩)
+          icases Hterm with (%Heq | #Hok)
           · exfalso; omega
-          icases Hpann with ⟨%pj, #Hpa⟩
+          icases Hpann with (%Hpl | #Hpa)
+          · exfalso; have := Hpl.1; omega
           iunfold respAnn at Hpa
           icases Hpa with ⟨(%Hpeq | #HpT), -⟩
           · exfalso; omega

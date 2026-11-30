@@ -352,7 +352,7 @@ def reqAnn (hk : RaftHooks GF) (j : SID) : NetMsg → IProp GF
   | .rv c T li lt => iprop(hk.net.term c T ∗ hk.net.vote c T li lt ∗ hk.net.req j (.rv c T li lt) ∗
       hk.net.flight j (.rv c T li lt))
   | .pv c T => iprop(hk.net.req j (.pv c T) ∗ hk.net.flight j (.pv c T))
-  | .tn c => iprop(hk.net.req j (.tn c) ∗ hk.net.flight j (.tn c))
+  | .tn c => iprop(hk.net.tn j ∗ hk.net.req j (.tn c) ∗ hk.net.flight j (.tn c))
   | .is snd T x st => iprop(hk.net.term snd T ∗ hk.net.req j (.is snd T x st) ∗ hk.net.flight j (.is snd T x st))
 
 /-- **The client's annotation of `j`'s response to the request `m`** (R2; success or grant `ok`, term
@@ -487,7 +487,7 @@ def rpcP (γ : GNames) (ca : ChanAnn GF) (snapP : Nat → List w8 → IProp GF) 
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType RequestPreVoteRequest.ty) #p⌝ ∗
         p ↦ rq ∗ pvReq rq c T ∗ ca.req (.pv c T) ∗
         isChanBag (V := RPCResponse) γc v.RespChan'
-          (rpcRespP RequestPreVoteResponse.ty (pvRespQ γ ca c T))) ∨
+          (rpcRespOkP RequestPreVoteResponse.ty (pvRespQ γ ca c T))) ∨
      (∃ (p : Loc) (rq : TimeoutNowRequest) (c : SID) (γc : ChanNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType TimeoutNowRequest.ty) #p⌝ ∗
         p ↦ rq ∗ tnReq rq c ∗ ca.req (.tn c) ∗
@@ -613,7 +613,8 @@ raft's callers hold one: the replication, heartbeat, election and transfer gorou
 some non-nil error. (#68 H2b, R1/R2) The requests delivered on the RPC channel carry the client's
 annotations (`rpcP`'s `hk.net`), and a response returned carries its responder's annotation
 (`hk.net.resp`; a vote's the responder's term token, a pre-vote's too unless its term is the
-request's). -/
+request's); (#68 H2b) a pre-vote's error never contains `unexpected command` (`errNotIn`: so every
+pre-grant raft counts is a response's, with its annotation). -/
 def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : Nat → List w8 → IProp GF)
     (i : SID) (rpcCh : Loc) : IProp GF :=
   iprop(
@@ -666,7 +667,7 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp ∗ pvResp γ rp T ∗
               respAnn hk j (.pv c T) rp.Granted' (uint.nat rp.Term')) ∨
-           (errOk err ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp)) -∗ Φ #err) -∗
+           (errOk err ∗ errNotIn err unexpCmd ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp)) -∗ Φ #err) -∗
         WP (App (App (App (App (Val #(methods x.ty go!"RequestPreVote" x.v)) (Val #id))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}) ∗
     □ (∀ (id : GoString) (j : SID) (args resp : Loc) (rq : InstallSnapshotRequest)

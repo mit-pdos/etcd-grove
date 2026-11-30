@@ -47,7 +47,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.send.
     (try wp_auto)
     iapply HΦ
     iright
-    iapply errStr_intro $$ HE
+    isplitl; · iapply errStr_intro $$ HE
+    iapply errNotIn_intro x go!"rpctransport: unknown peer" _ (by decide) $$ HE
   | some p =>
     simp only [Option.getD, Option.isSome]
     ihave #Hp := (BigSepM.bigSepM_lookup (Φ := fun a p => peerOk (GF := GF) γ snapP W a p)
@@ -88,14 +89,16 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.send.
       (try wp_auto)
       iapply HΦ
       iright
-      iapply errStr_intro $$ HE
+      isplitl; · iapply errStr_intro $$ HE
+      iapply errNotIn_intro x go!"rpctransport: no answer" _ (by decide) $$ HE
     · subst Hr2
       wp_auto
       wp_apply errors.wp_New_errorString as %x ⟨-, #HE⟩
       (try wp_auto)
       iapply HΦ
       iright
-      iapply errStr_intro $$ HE
+      isplitl; · iapply errStr_intro $$ HE
+      iapply errNotIn_intro x go!"rpctransport: no answer" _ (by decide) $$ HE
 
 end proof
 

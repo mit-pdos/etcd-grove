@@ -343,11 +343,10 @@ open proto gprot in
 theorem pvRespP_intro (γ : GNames) (hk : RaftHooks GF) (i c : SID) (T : Nat) (l : Loc)
     (rpv : RequestPreVoteResponse) :
     l ↦ rpv ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ (raftAnn hk i) c T)
+    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ (raftAnn hk i) c T)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestPreVoteResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, Hok, #Hh⟩
-  unfold rpcRespP
-  iright
+  unfold rpcRespOkP
   iexists l
   isplitr
   · ipureintro; exact ⟨rfl, rfl⟩

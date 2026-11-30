@@ -33,7 +33,8 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.send.s
         C.enc req (fun bs => iprop(⌜bs.length ≤ net.rpc.maxFrameN⌝ ∗ raftSvc γ snapP j M bs Φm ∗ Rargs)) ∗ D ∗
         □ (D -∗ ∀ rep, Φm rep [] -∗ C.dec rep reply (Θ rep)) }}
       (App (App (App (App (Val (t @!! go.GoType.PointerType Transport.ty @!! go!"send")) (Val #j)) (Val #M)) (Val #req)) (Val #reply))
-    {{ (err : GoInterface), RET #err; (⌜err = interface.nil⌝ ∗ ∃ rep, Θ rep true) ∨ errStr err }}
+    {{ (err : GoInterface), RET #err; (⌜err = interface.nil⌝ ∗ ∃ rep, Θ rep true) ∨
+        errStr err ∗ github_com.hashicorp.raft.errNotIn err github_com.hashicorp.raft.unexpCmd }}
 
 end spec
 

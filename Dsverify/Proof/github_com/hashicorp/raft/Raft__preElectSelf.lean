@@ -136,12 +136,12 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
       iStructNamed «$v»
       wp_apply (wp_bag_send γch ch «$v_ptr» (pvP γ rc.hk _ (s.term + 1))) $$ [$Hbag RequestPreVoteResponse]
       · unfold pvP
-        iexists _
+        iexists _, _
         iframe
-        ileft; ipureintro
-        simp only
         have := Hsf.2.2.2.2.2.1
-        word
+        isplitl
+        · ileft; ipureintro; simp only; word
+        · ileft; ipureintro; simp only; exact ⟨by word, Or.inr rfl⟩
       wp_for_post
       iframe
       iexists (k + 1)
@@ -171,35 +171,38 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
           iexact Hhdr
         · iexact RequestPreVoteResponse
         · iexact Htok
-        icases Hres with (⟨%Hnil, %rp, Hrp, Hpv, #Hann⟩ | ⟨Hne, %rp, Hrp⟩)
+        icases Hres with (⟨%Hnil, %rp, Hrp, Hpv, #Hann⟩ | ⟨Hne, #Hni, %rp, Hrp⟩)
         · subst Hnil
           wp_auto
           wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1))) $$ [$Hbag Hrp Hpv]
           · unfold pvP pvResp
             icases Hpv with ⟨Hpv, -⟩
-            iexists _; iframe
+            iexists _, sv.ID'; iframe
             have hT : uint.nat (W64 (s.term : Int) + W64 1) = s.term + 1 := by
               have := Hsf.2.2.2.2.2.1; word
             rw [← hT]
-            icases Hpv with (%Heq | #Hok)
-            · ileft; ipureintro; exact Heq
-            iright; iframe Hok; iexists sv.ID'; first | iexact Hann | (rw [hT]; iexact Hann) | (rw [← hT]; iexact Hann)
+            isplitl [Hpv]
+            · iexact Hpv
+            iright; first | iexact Hann | (rw [hT]; iexact Hann) | (rw [← hT]; iexact Hann)
           iframe
           ipureintro; rfl
-        · unfold errOk
-          icases Hne with ⟨%e, %he, #HE⟩
+        · unfold errNotIn
+          icases Hni with ⟨%e, %he, #HE⟩
           subst he
           wp_auto
-          wp_apply HE as %m
+          wp_apply HE as %m %Hm
           wp_apply wp_Contains
           have hT : uint.nat (W64 (s.term : Int) + W64 1) = s.term + 1 := by
             have := Hsf.2.2.2.2.2.1; word
-          generalize (decide (_ <:+: m) : Bool) = b  -- (port) Perennial's Contains: `decide (substr <:+: s)`
-          wp_if_destruct
+          -- (#68 H2b) the transport's pre-vote errors never contain `unexpected command`: not a grant
+          rw [decide_eq_false Hm]
+          (try wp_auto)
           all_goals
             wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1))) $$ [$Hbag Hrp]
-            · unfold pvP; iexists _; iframe
-              ileft; ipureintro; exact hT
+            · unfold pvP; iexists _, sv.ID'; iframe
+              isplitl
+              · ileft; ipureintro; exact hT
+              · ileft; ipureintro; simp only; first | exact ⟨hT, trivial⟩ | exact ⟨hT, Or.inl rfl⟩ | simpa using hT
             iframe
             ipureintro; rfl
       wp_for_post
