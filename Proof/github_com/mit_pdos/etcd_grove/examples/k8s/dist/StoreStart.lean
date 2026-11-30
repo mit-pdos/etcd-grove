@@ -471,6 +471,85 @@ theorem seedOk_seed1 (c : StoreCfg GF DObj) (hcd : CfgD c) (k : GoString) (d : D
         rw [e1, hd] at hd'; cases hd'; exact hdl
       · exact hv σa.rev (Nat.le_refl _) v h' hp
 
+/-- **The start** (the boot state: no key-value, one revision of no change, nothing compacted). -/
+theorem seedOk_init (c : StoreCfg GF DObj) (σ₀ : KVState) (hk : σ₀.kvs = []) (hch : σ₀.changes = [[]])
+    (hc0 : σ₀.compacted = 0) : SeedOk c seedInitL σ₀ := by
+  have hrev : σ₀.rev = 1 := by unfold KVState.rev; rw [hc0, hch]; rfl
+  have hb : σ₀.base.kvs = [] := by
+    have := KVState.kvs_eq σ₀
+    rw [hk, hc0, hch] at this
+    simpa [runFrom, mvcc.applyChanges] using this.symm
+  have hz : ∀ r, (σ₀.at r).kvs = [] := by
+    intro r
+    rw [KVState.at_kvs σ₀ r (by omega), hc0, hch]
+    rcases r with _ | r
+    · simp [runFrom, hb]
+    · simp [runFrom, mvcc.applyChanges, hb]
+  have h1 : uint.nat (W64 1) = 1 := by simp only [W64, uint.nat, BitVec.toNat_ofInt]; omega
+  refine ⟨⟨by omega, ?_, ?_, ?_⟩, by rw [hrev]; rfl, ?_, ?_, ?_⟩
+  all_goals try (intro r _ v hv; rw [hz] at hv; cases hv)
+  · rw [hrev]; exact krelS_st1 σ₀.store (hz σ₀.rev)
+  · intro r hr1 hr2
+    obtain rfl : r = 1 := by omega
+    rw [show seedInitL.hist = [] ++ [st1] from rfl, histAtL_snoc_gt _ _ _ (by
+      rw [show ((1 : Nat) : Int) = 1 from rfl, h1]; simp)]
+    exact krelS_st1 _ (hz 1)
+
+/-- **The seeded state** (`seedInv_end`'s facts at seeds `A` then `B`, the seeds' revisions `r1`, `r2`): the
+seeded history `seedSharedL r1 r2` and the second seed's post-state satisfy `kOkD_init`'s premises. -/
+theorem seedOk_seeded (c : StoreCfg GF DObj) (hcd : CfgD c) {σ₀ σ1 σ2 : KVState}
+    (hk : σ₀.kvs = []) (hch : σ₀.changes = [[]]) (hc0 : σ₀.compacted = 0)
+    (h1 : KVExt σ₀ σ1) (h2 : KVExt σ₀ σ2)
+    (e1 : pfxVH regP σ1 = pfxVH regP σ₀) (hp : (kvOpStep (seedOp kA) σ1).changes <+: σ2.changes)
+    (e2 : pfxVH regP σ2 = pfxVH regP (kvOpStep (seedOp kA) σ1)) (r1 r2 : w64)
+    (hr1 : uint.nat r1 = σ1.rev + 1) (hr2 : uint.nat r2 = σ2.rev + 1)
+    (hr : (kvOpStep (seedOp kB) σ2).rev + 1 < 2 ^ 63) :
+    SeedOk c (seedSharedL r1 r2) (kvOpStep (seedOp kB) σ2) := by
+  obtain ⟨hf1, hf2⟩ := seeded_foreign kA h1 h2 e1 hp e2
+  have hA : KVExt σ₀ (kvOpStep (seedOp kA) σ1) := kvExt_trans h1 (seedOp_ext kA σ1)
+  have hA2 : KVExt (kvOpStep (seedOp kA) σ1) σ2 := ⟨h2.1.trans hA.1.symm, h2.2.1.trans hA.2.1.symm, hp⟩
+  obtain ⟨m1, hm1⟩ := h1.2.2
+  obtain ⟨m2, hm2⟩ := hA2.2.2
+  rw [← hm1, List.drop_left] at hf1
+  rw [← hm2, List.drop_left] at hf2
+  have hrev0 : σ₀.rev = 1 := by unfold KVState.rev; rw [hc0, hch]; rfl
+  have hrev1 : σ1.rev = 1 + m1.length := by
+    unfold KVState.rev; rw [h1.1, ← hm1, hc0, hch]; simp; omega
+  obtain ⟨hca, hba, cha, hma⟩ := seedOp_hist kA σ1
+  have hrevA : (kvOpStep (seedOp kA) σ1).rev = σ1.rev + 1 := (kvs_snoc hca hba hma).1
+  have hrev2 : σ2.rev = (kvOpStep (seedOp kA) σ1).rev + m2.length := by
+    unfold KVState.rev; rw [hA2.1, ← hm2]; simp; omega
+  obtain ⟨hcb, hbb, chb, hmb⟩ := seedOp_hist kB σ2
+  have hrevB : (kvOpStep (seedOp kB) σ2).rev = σ2.rev + 1 := (kvs_snoc hcb hbb hmb).1
+  have S1 := seedOk_foreignN c hcd m1 seedInitL σ₀ σ1 (seedOk_init c σ₀ hk hch hc0) h1.1 h1.2.1 hm1.symm hf1
+    (by omega)
+  have SA := seedOk_seed1 c hcd kA dA seedItem_kA dec_v0A (by simp [dA]) (by simp [wkKeysL]) S1 (by omega)
+  have h1n : uint.nat seedInitL.st.rv = 1 := by
+    show uint.nat (W64 1) = 1; simp only [W64, uint.nat, BitVec.toNat_ofInt]; omega
+  have eA : seedStepL seedInitL kA r1 = seedL (foreignN m1.length seedInitL) kA := by
+    rw [seedStepL_eq _ _ _ (by omega), show uint.nat r1 - uint.nat seedInitL.st.rv - 1 = m1.length by omega]
+  rw [← eA] at SA
+  have S2 := seedOk_foreignN c hcd m2 _ _ σ2 SA hA2.1 hA2.2.1 hm2.symm hf2 (by omega)
+  have SB := seedOk_seed1 c hcd kB dB seedItem_kB dec_v0B (by simp [dB]) (by simp [wkKeysL]) S2 (by omega)
+  have eB : seedSharedL r1 r2 = seedL (foreignN m2.length (seedStepL seedInitL kA r1)) kB := by
+    have hrA : uint.nat (seedStepL seedInitL kA r1).st.rv = uint.nat r1 := rfl
+    unfold seedSharedL
+    rw [seedStepL_eq _ _ _ (by omega),
+      show uint.nat r2 - uint.nat (seedStepL seedInitL kA r1).st.rv - 1 = m2.length by omega]
+  rw [eB]; exact SB
+
+/-- **The relation at the seeded state** (`kOkD_init` at `seedOk_seeded`): what `kInvD_alloc_of` takes. -/
+theorem kOkD_seeded (c : StoreCfg GF DObj) (hcd : CfgD c) {σ₀ σ1 σ2 : KVState}
+    (hk : σ₀.kvs = []) (hch : σ₀.changes = [[]]) (hc0 : σ₀.compacted = 0)
+    (h1 : KVExt σ₀ σ1) (h2 : KVExt σ₀ σ2)
+    (e1 : pfxVH regP σ1 = pfxVH regP σ₀) (hp : (kvOpStep (seedOp kA) σ1).changes <+: σ2.changes)
+    (e2 : pfxVH regP σ2 = pfxVH regP (kvOpStep (seedOp kA) σ1)) (r1 r2 : w64)
+    (hr1 : uint.nat r1 = σ1.rev + 1) (hr2 : uint.nat r2 = σ2.rev + 1)
+    (hr : (kvOpStep (seedOp kB) σ2).rev + 1 < 2 ^ 63) :
+    KOkD c (seedSharedL r1 r2) (fInit (seedSharedL r1 r2)) (kvOpStep (seedOp kB) σ2) (∅ : GMap Nat Input) 0 :=
+  have H := seedOk_seeded c hcd hk hch hc0 h1 h2 e1 hp e2 r1 r2 hr1 hr2 hr
+  kOkD_init _ (kvWf_of_hist c _ H.2.2.1 hr) H.2.2.1 H.2.2.2.1 H.2.2.2.2 H.1 H.2.1
+
 end ghost
 
 end k8s_dist
