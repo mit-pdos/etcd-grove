@@ -24,6 +24,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Model
 public import Perennial.Golang.Theory.IrisTactics
+public import Perennial.Golang.Theory.Chan.Idioms.Spsc
 
 @[expose] public section
 
@@ -78,6 +79,11 @@ structure NetHooks (GF : BundledGFunctors) where
   from its flight token (`fseen_mint`); `appendEntries` records it in a follower commit's provenance
   (`core.cidxProv`), so the client knows which request a commit index was learnt from. -/
   fseen : SID → NetMsg → IProp GF
+  /-- (#68 H2b, helper fm: C3'') `chan j m γc`: the request `m` delivered to `j` is answered on the response
+  channel of spsc names `γc` (exclusive, made by whoever made the channel; `rpcP` carries it with the channel's
+  producer token, under the same names). Raft passes it to the client's response law (`core.respLaw`), so
+  that the client knows on which channel the answer it lets raft make is sent. `True` by default. -/
+  chan : SID → NetMsg → SpscNames → IProp GF := fun _ _ _ => iprop(True)
   /-- `tn j`: `j` received a TimeoutNow (persistent; the client reported its receipt). -/
   tn : SID → IProp GF
   term_pers : ∀ j t, Persistent (term j t)

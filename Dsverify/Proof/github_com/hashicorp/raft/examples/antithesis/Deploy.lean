@@ -88,6 +88,9 @@ structure LawCh (GF : BundledGFunctors) [GooseExts] where
   ext : IProp GF
   /-- (helper lw) per server, what the prover allocates its per-raft-context state from (`SrvT.rcInit`) -/
   rcInit : SID → IProp GF
+  /-- (#68 H2b, helper fm) the wire carries nothing about a response channel (`ChanAnn.ch`: the kit's
+  transport hands raft's requests on with it, `rpctransport.isTrans`) -/
+  wa_ch : ∀ j m γc, ⊢ (wa j).ch m γc
 
 /-- The start's ghost names: raft's protocol `γg`, the report protocol's `γ`, the arm slots `γa`. -/
 structure AntNm where
@@ -724,7 +727,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
       exact ⟨hss, ⟨rfl, hγ.1, hγ.2.1, hγ.2.2.1, hγ.2.2.2⟩, rfl, hcss,
         ant_srvArmP D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr _ sh j hj,
         ant_srvLawsP D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr _ _ sh hrc j hj,
-        by simp [antT, antAC, antCtxOf, hraft_ant.checkCfg, EtcdGrove.HraftCheck.newConfig]⟩
+        by simp [antT, antAC, antCtxOf, hraft_ant.checkCfg, EtcdGrove.HraftCheck.newConfig], ch.wa_ch⟩
     iframe Hra Hrac
     isplitr
     · iapply (BigSepL.bigSepL_lookup (Φ := fun _ a => net.rpc.rpcLisP (Gg := hG.goose_globalGS)

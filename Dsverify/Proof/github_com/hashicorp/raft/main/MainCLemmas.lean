@@ -393,6 +393,35 @@ theorem mainOwnAt_split (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SS
     · subst h; iexact Hl
   ipureintro; exact Hcf
 
+/-- (#68 H2b, helper fm: C3'') `mainOwnAt_split` with the pending-write record taken out too (the TimeoutNow
+handler lends half of it to the client's response law). -/
+theorem mainOwnAt_split_pw (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
+    mainOwnAt r γ rc i s st ⊢ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ∃ (cfg ccfg : Configuration) (cidx li : w64),
+      r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
+      cfgAtIs γ s.log (uint.nat li) cfg ∗ ⌜uint.nat li = lastCfgIdx s.log⌝ ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗
+      (∀ st' : w32, ⌜st' ≠ stLeader ∨ st' = st⌝ -∗
+        r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
+        ghostVar rc.dur.role (1 : Qp).half st' -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗
+        mainOwnAt r γ rc i s st') := by
+  unfold mainOwnAt
+  iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, H4, H5, Hst, Hl, Hp, Hv, H8, H9,
+    H10, Hpd, Hcm, Hcc, Hc, #Hcfg, #Hccfg, %Hcf, #Hci, H13⟩
+  iframe H2
+  iexists cfg, ccfg, cidx, li
+  iframe Hc Hst
+  iframe #
+  isplitr; · ipureintro; exact Hcf.1
+  iintro %st' %hst' Hc Hst H2
+  iexists a, sst, cfg, ccfg, cidx, li, lch, γl, bs, c
+  iframe
+  iframe #
+  isplitl [Hl]
+  · rcases hst' with h | h
+    · ileft; ipureintro; exact h
+    · subst h; iexact Hl
+  ipureintro; exact Hcf
+
 theorem obsArg_candidate' {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
     ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #(W32 1)) :=
   obsArg_candidate γ i s

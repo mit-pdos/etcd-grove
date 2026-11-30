@@ -1336,28 +1336,6 @@ def srvDurInv (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
 instance srvDurInv_persistent γ rc i : Persistent (srvDurInv (GF := GF) γ rc i) := by
   unfold srvDurInv; infer_instance
 
-/-! ### The client's response law (#68 H2b, R5) -/
-
-/-- (#68 H2b, R5) **The client's response law** at server `i`, `NewRaft`'s premise (`isRaft` keeps it):
-from the flight token of the request `m` raft answers (`Respond`), with the stores' client halves as they
-are then (`A`, `B`, which raft holds in `srvDurInv`) and their freshness (`respFresh`), the client makes
-its `done` token, which the answer carries (`raftAnn`), at the mask of `srvDurInv`'s opening. The stores'
-halves are under a later (as in the invariant); the client gives them back. A client that watches nothing
-takes `done := True` (`respLaw_trivial`). -/
-def respLaw (rc : RCtx GF) (i : SID) : Prop :=
-  ∀ (m : NetMsg) (ok : Bool) (rt : Nat) (A : LogAbs) (B : StableAbs), respFresh m ok rt A B →
-    (rc.hk.net.flight i m ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ⊢
-      |={⊤ \ ↑durN}=> rc.hk.net.done i m ok rt ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B)
-
-/-- (#68 H2b, R5) The trivial hooks' response law. -/
-theorem respLaw_trivial (rc : RCtx GF) (i : SID) (h : rc.hk = RaftHooks.trivial) : respLaw rc i := by
-  intro m ok rt A B _
-  rw [h]
-  simp only [RaftHooks.trivial, NetHooks.trivial]
-  iintro ⟨-, HL, HS⟩
-  imodintro
-  iframe
-
 /-! ### Window resources (R1 §3) -/
 
 /-- (hraft_robust L0, R1 §2.2) **A durable step pending at a store write's commit point**: the model
@@ -1398,6 +1376,52 @@ instance pend_countable : Pos.Countable Pend :=
       have h := Pos.encode_inj h
       cases a <;> cases b <;> (try simp only [Pend.code, Prod.mk.injEq] at h) <;> (try omega) <;>
         (obtain ⟨-, h⟩ := h; have h := Pos.encode_inj h; simp_all))
+
+/-! ### The client's response law (#68 H2b, R5) -/
+
+/-- (#68 H2b, helper fm: C2') **The response's freshness over the image** `im` (raft's quarter of its image at
+`Respond`, `gprot.imgQ`): `respFreshS` with the image's fields for raft's state: the stored term `ub` for the
+term, the image's log, vote term and stored candidate `sc`. What the client compares, at the reply's report,
+with the image then (unchanged since `Respond`: the freeze, C3''). -/
+def respFreshImg (m : NetMsg) (ok : Bool) (rt : Nat) (im : Img) : Prop :=
+  match m with
+  | .ae _ T prev pt ents _ => rt = im.ub ∧
+      (ok = true → rt = T ∧ prevMatch im.log prev pt ∧ matchedUpTo im.log prev ents ents.length)
+  | .rv c T _ _ => rt = im.ub ∧ (ok = true → rt = T ∧ im.vterm = T ∧ (T = 0 ∨ im.sc = c))
+  | .pv _ T => rt = im.ub ∨ (rt = T ∧ im.ub < T)
+  | .tn _ => True
+  | .is _ _ _ _ => rt = im.ub
+
+/-- (#68 H2b, R5; helper fm: C2', C3'') **The client's response law** at server `i`, `NewRaft`'s premise (`isRaft`
+keeps it): from the flight token of the request `m` raft answers (`Respond`) and the token naming its response
+channel (`chan`, spsc names `γc`), with the stores' client halves as they are then (`A`, `B`, which raft holds in
+`srvDurInv`) and their freshness (`respFresh`), raft's quarter of its image `im` with the freshness over it
+(`respFreshImg`), and half of the main goroutine's pending-write record at `none` (`pw`: no write in progress),
+the client makes its `done` token, which the answer carries (`raftAnn`), at the mask of `srvDurInv`'s opening.
+It gives back the stores' halves and the image quarter, keeps the `pw` half, and returns the way to get it
+back: once the answer is sent (the channel's producer token at the one value sent, `respSent`), raft calls
+the returned wand. While the client holds the half, no write window of raft can open (each lends a half at
+`some p`), so the client sees raft's durable state frozen from the answer to the send. A client that watches
+nothing takes `done := True` and keeps nothing (`respLaw_trivial`). -/
+def respLaw (γ : GNames) (rc : RCtx GF) (i : SID) : Prop :=
+  ∀ (m : NetMsg) (ok : Bool) (rt : Nat) (A : LogAbs) (B : StableAbs) (im : Img) (γc : SpscNames),
+    respFresh m ok rt A B → respFreshImg m ok rt im →
+    (rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
+        ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ⊢
+      |={⊤ \ ↑durN}=> rc.hk.net.done i m ok rt ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
+        (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
+
+/-- (#68 H2b, R5) The trivial hooks' response law. -/
+theorem respLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = RaftHooks.trivial) : respLaw γ rc i := by
+  intro m ok rt A B im γc _ _
+  rw [h]
+  simp only [RaftHooks.trivial, NetHooks.trivial]
+  iintro ⟨-, -, HL, HS, Hq, Hpw⟩
+  imodintro
+  iframe HL HS Hq
+  iintro %r -
+  imodintro
+  iexact Hpw
 
 /-- (hraft_robust L0) The pure premises of the pending step `p`'s law, over the protocol state `s`. -/
 def pendPre (γ : GNames) (i : SID) (s : SState) : Pend → Prop
@@ -1782,7 +1806,7 @@ frontier) lends only the frontier's bound, and (hraft_robust dsc) with an exact 
 R5/the kit.) -/
 def logWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : LogOp) : IProp GF :=
   iprop((∃ (s : SState) (p : Pend), ⌜pendLogOk s p op⌝ ∗ discLo rc s p op ∗ winRes γ rc i s p) ∨
-    (∃ mn mx : Nat, ⌜op = .del false mn mx⌝ ∗ compLb rc mx ∗ latLb rc mx ∗ durLb γ i mx ∗
+    (∃ mn mx : Nat, ⌜op = .del false mn mx⌝ ∗ ⌜rc.hk.noSnap = false⌝ ∗ compLb rc mx ∗ latLb rc mx ∗ durLb γ i mx ∗
       (⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn)))
 
 /-- (hraft_robust) **Raft's window family for its stable store** (`isStableStore`'s `Ws`): the vote's second
@@ -2047,7 +2071,7 @@ instance raftChans_persistent r γ rc i : Persistent (raftChans (GF := GF) r γ 
 /-- The body of `isRaft` (see `isRaft`). -/
 def isRaftDef (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(Inv γ ∗ isSrv γ i ∗ raftImm r rc i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
-    raftCells r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs ∧ respLaw rc i ∧ roleLaw γ rc i⌝)
+    raftCells r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs ∧ respLaw γ rc i ∧ roleLaw γ rc i⌝)
 
 /-- **What every goroutine of server `i` knows about `r`** (persistent): the protocol (stage 4: whose
 decoding of a configuration's voters is `DecodeConfiguration`'s, `cfgDec`), the
@@ -2063,7 +2087,7 @@ instance isRaft_persistent r γ rc i : Persistent (isRaft (GF := GF) r γ rc i) 
 /-- The body of `isRaftCore` (see `isRaftCore`). -/
 def isRaftCoreDef (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(Inv γ ∗ isSrv γ i ∗ raftImm r rc i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
-    raftCellsCore r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs ∧ respLaw rc i ∧ roleLaw γ rc i⌝)
+    raftCellsCore r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs ∧ respLaw γ rc i ∧ roleLaw γ rc i⌝)
 
 /-- (hraft_robust rcl) **`isRaft` but for the end of `NewRaft`'s `lastLock` pin**: `isRaft` is
 `isRaftCore` and `dghostVar rc.names.llb DFrac.discard none` (`isRaft_iff_core`). For what runs while
