@@ -58,7 +58,7 @@ def KdStepOk (st st' : NodeDriverState) : KdWst → Option KdMove → KdWst → 
 def PlanFrom (st st' : NodeDriverState) : KdWst → List StorFile → Prop
   | w, [] => w = .done
   | w, I :: rest => KdFileOk I ∧ ∃ mv w', KdStepOk st st' w mv w' ∧
-      StorageHolds (w'.S st st') (kdContents (some I)) ∧ PlanFrom st st' w' rest
+      StorageHoldsTV (w'.S st st') (kdContents (some I)) ∧ PlanFrom st st' w' rest
 
 /-- The cut's commit index without a snapshot (`RaftState.cutAt`). -/
 def cutCommit (S : RaftState) (es : List EntryM) : w64 :=
@@ -80,7 +80,7 @@ theorem imgSetHardState_self (I : StorFile) : imgSetHardState I I.hs = I := by
   cases I; rfl
 
 /-- `imgHoldsAt` past the image's start is the durable log's term there. -/
-theorem imgHoldsAt_iff (S : RaftState) (M : StorFile) (Hh : StorageHolds S (kdContents (some M)))
+theorem imgHoldsAt_iff (S : RaftState) (M : StorFile) (Hh : StorageHoldsTV S (kdContents (some M)))
     (i t : w64) (hi : uint.nat M.prev < uint.nat i) :
     imgHoldsAt M i t ↔ plogTermAt S.base S.ents i = some t := by
   obtain ⟨H1, -, H3, -⟩ := Hh
@@ -103,7 +103,7 @@ theorem imgHoldsAt_iff (S : RaftState) (M : StorFile) (Hh : StorageHolds S (kdCo
 
 /-- **`snapSplit` is raft's `CutOk` for the snapshot.** At #66 landing point A the driver splits only
 `CutOk` Readys (this Go check; a whole write otherwise); tier 2's T1 removes the check. -/
-theorem cutOk_snap (S : RaftState) (M : StorFile) (Hh : StorageHolds S (kdContents (some M)))
+theorem cutOk_snap (S : RaftState) (M : StorFile) (Hh : StorageHoldsTV S (kdContents (some M)))
     (sv : SnapshotM) (es : List EntryM) (c : Nat) (hc : c = 0 ∨ c < es.length)
     (Hs : SnapSplitP M sv) : CutOk S (some sv) es c := by
   obtain ⟨Hp, Hn⟩ := Hs
@@ -114,7 +114,7 @@ theorem cutOk_snap (S : RaftState) (M : StorFile) (Hh : StorageHolds S (kdConten
 /-- **`entsSplit` is raft's `CutOk` for the entries.** At #66 landing point A the driver splits only
 `CutOk` Readys (this Go check; a whole write otherwise); tier 2's T1 removes the check (the divergence
 witness from raft's append path). -/
-theorem cutOk_ents (S : RaftState) (M : StorFile) (Hh : StorageHolds S (kdContents (some M)))
+theorem cutOk_ents (S : RaftState) (M : StorFile) (Hh : StorageHoldsTV S (kdContents (some M)))
     (es : List EntryM) (c : Nat) (hc : c = 0 ∨ c < es.length)
     (He : EntsSplitP M es) (G9 : ∀ e0, es.head? = some e0 → uint.nat e0.Index' ≤ S.last + 1) :
     CutOk S none es c := by
@@ -133,17 +133,17 @@ theorem cutOk_ents (S : RaftState) (M : StorFile) (Hh : StorageHolds S (kdConten
 /-! ### Plans, generically -/
 
 theorem plan_done (st st' : NodeDriverState) (A : StorFile) (hA : KdFileOk A)
-    (hS : StorageHolds st'.durable (kdContents (some A))) : PlanFrom st st' .done [A] :=
+    (hS : StorageHoldsTV st'.durable (kdContents (some A))) : PlanFrom st st' .done [A] :=
   ⟨hA, none, .done, rfl, hS, rfl⟩
 
 theorem plan_live (st st' : NodeDriverState) (wp : WritePt) (A : StorFile) (hA : KdFileOk A)
-    (hS : StorageHolds st'.durable (kdContents (some A))) : PlanFrom st st' (.at wp) [A] :=
+    (hS : StorageHoldsTV st'.durable (kdContents (some A))) : PlanFrom st st' (.at wp) [A] :=
   ⟨hA, some .live, .done, rfl, hS, rfl⟩
 
 /-- Write 3 (if taken) enters the batch, the image after it then moves nothing; or the latter enters it. -/
 theorem plan_tail (st st' : NodeDriverState) (wp : WritePt) (b3 : Bool) (A3 A : StorFile)
-    (h3 : b3 = true → KdFileOk A3 ∧ StorageHolds st'.durable (kdContents (some A3)))
-    (hA : KdFileOk A) (hS : StorageHolds st'.durable (kdContents (some A))) :
+    (h3 : b3 = true → KdFileOk A3 ∧ StorageHoldsTV st'.durable (kdContents (some A3)))
+    (hA : KdFileOk A) (hS : StorageHoldsTV st'.durable (kdContents (some A))) :
     PlanFrom st st' (.at wp) ((if b3 then [A3] else []) ++ [A]) := by
   cases b3
   · exact plan_live st st' wp A hA hS
@@ -154,7 +154,7 @@ theorem plan_tail (st st' : NodeDriverState) (wp : WritePt) (b3 : Bool) (A3 A : 
 theorem plan_chunks (st st' : NodeDriverState) (b : Bool) (img : Nat → StorFile) (rest : List StorFile) :
     ∀ (cs : List Nat) (k0 : Nat), cs.Pairwise (· < ·) → (∀ c ∈ cs, k0 < c) →
     (∀ c ∈ cs, st.CutOkAt st' ⟨b, c, false⟩ ∧ KdFileOk (img c) ∧
-      StorageHolds (st.cutState st' ⟨b, c, false⟩) (kdContents (some (img c)))) →
+      StorageHoldsTV (st.cutState st' ⟨b, c, false⟩) (kdContents (some (img c)))) →
     (∀ k1, k0 ≤ k1 → PlanFrom st st' (.at ⟨b, k1, false⟩) rest) →
     PlanFrom st st' (.at ⟨b, k0, false⟩) (cs.map img ++ rest) := by
   intro cs
@@ -183,13 +183,13 @@ theorem cutState_some (st st' : NodeDriverState) (es : List EntryM) (l : SnapLoa
 /-- **A chunk's image, without a snapshot, holds its cut** (`entsSplit` held: the entries start past
 the log's start; the image's commit index below them). -/
 theorem cut_none_ok (S : RaftState) (M : StorFile) (es : List EntryM) (k c : Nat)
-    (HSM : StorageHolds S (kdContents (some M))) (HMok : KdFileOk M)
+    (HSM : StorageHoldsTV S (kdContents (some M))) (HMok : KdFileOk M)
     (Hidx : ∀ (j : Nat) (e : EntryM), es[j]? = some e → uint.nat e.Index' = k + j)
     (Hwf : ∀ e ∈ es, EntWf e) (Hfit : k + es.length ≤ 2 ^ 61)
     (G9 : k ≤ S.last + 1) (Gc : uint.nat M.hs.Commit' < k) (He : EntsSplitP M es)
     (hc1 : 1 ≤ c) :
     KdFileOk (imgAppend M k (es.take c)) ∧
-      StorageHolds (S.cutAt none es c) (kdContents (some (imgAppend M k (es.take c)))) := by
+      StorageHoldsTV (S.cutAt none es c) (kdContents (some (imgAppend M k (es.take c)))) := by
   obtain ⟨e0, rest, rfl⟩ : ∃ e0 rest, es = e0 :: rest := by
     cases es with
     | nil => exact absurd He id
@@ -236,7 +236,7 @@ theorem cut_none_ok (S : RaftState) (M : StorFile) (es : List EntryM) (k c : Nat
 /-- **The snapshot's image, alone or with a chunk, holds its cut** (the image's commit index below the
 snapshot). -/
 theorem cut_snap_ok (S : RaftState) (M : StorFile) (sv : SnapshotM) (es : List EntryM) (c : Nat)
-    (HSM : StorageHolds S (kdContents (some M)))
+    (HSM : StorageHoldsTV S (kdContents (some M)))
     (Hsw : SnapWf sv) (Hpos : 0 < uint.Z sv.Metadata'.Index') (H61 : uint.Z sv.Metadata'.Index' < 2 ^ 61)
     (Hidx : ∀ (j : Nat) (e : EntryM), es[j]? = some e →
       uint.nat e.Index' = uint.nat sv.Metadata'.Index' + 1 + j)
@@ -244,7 +244,7 @@ theorem cut_snap_ok (S : RaftState) (M : StorFile) (sv : SnapshotM) (es : List E
     (Hfit : uint.nat sv.Metadata'.Index' + 1 + es.length ≤ 2 ^ 61)
     (Gc : uint.nat M.hs.Commit' < uint.nat sv.Metadata'.Index') :
     KdFileOk (imgAppend (imgApplySnapshot M sv) (uint.nat sv.Metadata'.Index' + 1) (es.take c)) ∧
-      StorageHolds (S.cutAt (some sv) es c)
+      StorageHoldsTV (S.cutAt (some sv) es c)
         (kdContents (some (imgAppend (imgApplySnapshot M sv) (uint.nat sv.Metadata'.Index' + 1)
           (es.take c)))) := by
   rw [cutAt_some_next]
@@ -267,14 +267,14 @@ theorem split_plan_none (st st' : NodeDriverState) (M A : StorFile) (ch : Bool) 
     (es : List EntryM) (cs : List Nat)
     (Hhd : st'.handling = some (es, none))
     (Htv : st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote)
-    (HSM : StorageHolds st.durable (kdContents (some M))) (HMok : KdFileOk M)
+    (HSM : StorageHoldsTV st.durable (kdContents (some M))) (HMok : KdFileOk M)
     (Hidx : ∀ (j : Nat) (e : EntryM), es[j]? = some e → uint.nat e.Index' = k + j)
     (Hwf : ∀ e ∈ es, EntWf e) (Hfit : es ≠ [] → k + es.length ≤ 2 ^ 61)
     (G9 : es ≠ [] → k ≤ st.durable.last + 1) (Gc : es ≠ [] → uint.nat M.hs.Commit' < k)
     (Hcs : ChunkCuts es.length cs)
-    (hA : KdFileOk A ∧ StorageHolds st'.durable (kdContents (some A)))
+    (hA : KdFileOk A ∧ StorageHoldsTV st'.durable (kdContents (some A)))
     (h3 : write3B none ch es = true →
-      KdFileOk (imgSetHardState A M.hs) ∧ StorageHolds st'.durable (kdContents (some (imgSetHardState A M.hs)))) :
+      KdFileOk (imgSetHardState A M.hs) ∧ StorageHoldsTV st'.durable (kdContents (some (imgSetHardState A M.hs)))) :
     PlanFrom st st' (.at WritePt.init) (splitPre M none ch A k es cs ++ [A]) := by
   have Hss : snapSplitB M none = false := rfl
   unfold splitPre
@@ -312,7 +312,7 @@ theorem split_plan_snap (st st' : NodeDriverState) (M A : StorFile) (ch : Bool) 
     (es : List EntryM) (cs : List Nat)
     (Hhd : st'.handling = some (es, some l))
     (Htv : st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote)
-    (HSM : StorageHolds st.durable (kdContents (some M)))
+    (HSM : StorageHoldsTV st.durable (kdContents (some M)))
     (Hsw : SnapWf l.snap) (Hpos : 0 < uint.Z l.snap.Metadata'.Index')
     (H61 : uint.Z l.snap.Metadata'.Index' < 2 ^ 61)
     (Hidx : ∀ (j : Nat) (e : EntryM), es[j]? = some e →
@@ -321,9 +321,9 @@ theorem split_plan_snap (st st' : NodeDriverState) (M A : StorFile) (ch : Bool) 
     (Hfit : uint.nat l.snap.Metadata'.Index' + 1 + es.length ≤ 2 ^ 61)
     (Gc : uint.nat M.hs.Commit' < uint.nat l.snap.Metadata'.Index')
     (Hcs : ChunkCuts es.length cs)
-    (hA : KdFileOk A ∧ StorageHolds st'.durable (kdContents (some A)))
+    (hA : KdFileOk A ∧ StorageHoldsTV st'.durable (kdContents (some A)))
     (h3 : write3B (some l.snap) ch es = true →
-      KdFileOk (imgSetHardState A M.hs) ∧ StorageHolds st'.durable (kdContents (some (imgSetHardState A M.hs)))) :
+      KdFileOk (imgSetHardState A M.hs) ∧ StorageHoldsTV st'.durable (kdContents (some (imgSetHardState A M.hs)))) :
     PlanFrom st st' (.at WritePt.init)
       (splitPre M (some l.snap) ch A (uint.nat l.snap.Metadata'.Index' + 1) es cs ++ [A]) := by
   have Htail : ∀ k1 b, PlanFrom st st' (.at ⟨b, k1, false⟩)
@@ -332,7 +332,7 @@ theorem split_plan_snap (st st' : NodeDriverState) (M A : StorFile) (ch : Bool) 
   have Hcut : ∀ c, (c = 0 ∨ c < es.length) → SnapSplitP M l.snap →
       st.CutOkAt st' ⟨true, c, false⟩ ∧
       KdFileOk (imgAppend (imgApplySnapshot M l.snap) (uint.nat l.snap.Metadata'.Index' + 1) (es.take c)) ∧
-      StorageHolds (st.cutState st' ⟨true, c, false⟩)
+      StorageHoldsTV (st.cutState st' ⟨true, c, false⟩)
         (kdContents (some (imgAppend (imgApplySnapshot M l.snap) (uint.nat l.snap.Metadata'.Index' + 1)
           (es.take c)))) := by
     intro c hc Hs
@@ -375,7 +375,7 @@ theorem plan_none (st st' : NodeDriverState) (M : StorFile) (ch : Bool) (h : Har
     (HR : ReadyImgs M none ch h k es write split Is)
     (Hw0 : w0 = .done ∧ es = [] ∨ w0 = .at WritePt.init ∧ write = true)
     (hA : KdFileOk (saveAfter M none ch h k es) ∧
-      StorageHolds st'.durable (kdContents (some (saveAfter M none ch h k es))))
+      StorageHoldsTV st'.durable (kdContents (some (saveAfter M none ch h k es))))
     (Hsp : split = true → w0 = .at WritePt.init → ∀ cs, ChunkCuts es.length cs →
       PlanFrom st st' (.at WritePt.init)
         (splitPre M none ch (saveAfter M none ch h k es) k es cs ++ [saveAfter M none ch h k es])) :
@@ -486,7 +486,7 @@ theorem plan_snap (st st' : NodeDriverState) (M : StorFile) (sv : SnapshotM) (ch
     (k : Nat) (es : List EntryM) (split : Bool) (Is : List StorFile)
     (HR : ReadyImgs M (some sv) ch h k es true split Is)
     (hA : KdFileOk (saveAfter M (some sv) ch h k es) ∧
-      StorageHolds st'.durable (kdContents (some (saveAfter M (some sv) ch h k es))))
+      StorageHoldsTV st'.durable (kdContents (some (saveAfter M (some sv) ch h k es))))
     (Hsp : split = true → ∀ cs, ChunkCuts es.length cs →
       PlanFrom st st' (.at WritePt.init)
         (splitPre M (some sv) ch (saveAfter M (some sv) ch h k es) k es cs ++

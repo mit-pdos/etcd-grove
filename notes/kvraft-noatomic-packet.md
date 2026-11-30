@@ -120,3 +120,76 @@ start); `dmu`'s hard-state ghost holds the driver's hard state with the image's 
 write's move (cut further or enter), which the boot after a crash applies (`readyEnterAt_crash`/`_crashCut`) or
 discards (`nodeCrash`); the `dmu` phase is `idle` only. Proofs: `SplitDefs`/`SplitPlan` (each image's durable state),
 `splitImages`, `Storage.saveReady`, `Replica.run`; `persistEntries`/`entriesHardState`/`ContractLemmas` deleted.
+
+## S0 (2026-11-30): write points that write the term and vote (#67's order), one API with A's
+
+Branch `raft-staged-enter-s0/2026-11-29`. Ledger: the 2026-11-30 S0 entry. Design decision (lead, S0): the points
+with `tv` are **crash-only**. A client writing a `Ready` term-first (hard state with the new term and vote and the
+old commit, then the entries, then the commit) needs no live law: it enters the batch at the write that completes its
+entries (`readyEnterAt_live`; the commit may lag, #64), and after a crash moves the durable state from its last
+recorded point to the point the storage kept. So the pending vote never sits in a live `raftState`, and the RawNode
+API's `raftState_open`/`rawNode_vote` stay as they are.
+
+### `readyEnterAt_crashTV` (new law, `InvNode.lean`) and `CrashOkTV` (new, `NodeApiVocab.lean`)
+
+**Today.** Only `readyEnterAt_crashCut` moves the durable state at a crash, to points with `tv = false`, and only for a
+`Ready` that keeps the term and the vote (`CutOkAt`).
+
+**With this change.**
+
+    def NodeDriverState.CrashOkTV st st' wp := wp.tv = true ∧ ∃ es L, st'.handling = some (es, L) ∧
+      (wp.snap = L.isSome ∨ (wp.snap = false ∧ wp.k = 0)) ∧
+      CutOk st.durable (if wp.snap then L.map (·.snap) else none) es wp.k
+    theorem readyEnterAt_crashTV : ↑N ⊆ E → st.CrashOkTV st' wp' → wp.le wp' →
+      ⊢ crashed -∗ nodeCrashTok γ id x -∗ nodeArm n γ x -∗ nodeRunning n γ N q -∗
+        readyEnterAt n γ N id st st' ms wp -∗ raftState γ id (st.cutState st' wp) ={E}=∗
+        raftState γ id (st.cutState st' wp') ∗ nodeVacant γ id
+
+`cutState` at a `tv` point is `RaftState.cutAtTV` (the cut, with the `Ready`'s term and vote); at `tv = false` it is
+unchanged.
+
+**Why.** #67's Split leaves, after its first write, the new term and vote with the old log (`/shared/tmp/i67-step0.md`);
+any write in between (a prefix of the entries) is covered too.
+
+**Risk.** New reasoning in raft only: `durPersR_cut` (`Protocol/EnterCut.lean`) gives the point's durable invariants,
+the batch's vote **pending** (`durPersR`: the vote and the campaign records before it in the batch are entered by
+`raft_vacant_mint` at the vacancy after the crash; the batch's acknowledgements, never sent, are lost). It needs the
+`Ready`'s term and vote past the durable state's (`DurTVLe`), which raft now carries internally (`PhsOk`, the handout,
+`readyCut`, `readyEnterAt`); no client premise. `promJust` now reads only the campaign records' fragments (all its
+producers already did). For clients: additive, nothing changes for kvraft, the server or Antithesis.
+
+### `StorageHolds`' lag disjunct, and the restart's hard state
+
+**Today.** `StorageHolds S σ` pins `σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote`; `RestartNode`'s post gives the driver the
+hard state `σ.rhs`; `NewRawNode.spec` (raft-internal) assumes the term raise does not fire.
+
+**With this change.** `((σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote) ∨ (uint.Z σ.hs.Term' < uint.Z (plogLast σ.base σ.ents).term'
+∧ (plogLast σ.base σ.ents).term' = S.term ∧ S.vote = W64 0))`, the rest unchanged (the old form `StorageHoldsTV`); the
+restart specs' post hard state `σ.rhsAt S` (= `σ.rhs` under the first disjunct); `NewRawNode.spec` without the premise, its
+post at `raisedHs`.
+
+**Why.** #66's order: entries durable before the hard state, raft's step 1 restarts at the log's last term with no vote.
+
+**Risk.** The premise is weaker. The post names `σ.rhsAt S`: clients rewrite with `rhsAt_of_tv` (kvraft, Antithesis and the
+server did; their invariants keep the old form as `StorageHoldsTV`). Nothing produces the lag disjunct yet: T1.
+
+### Merged with lean 11e85fb3aa: the campaign link and closure
+
+Lean's `durPers` now has the campaign link (`campLink`: the campaign record of the durable term is a prefix of the
+durable log, unless another node leads that term) and the closure (the durable term has a campaign key). At a term
+change torn from its entries they fail: a self-campaign whose campaign log has entries not yet durable, and a term the
+node never closed (the restart's raise, T1). Raft is safe there (a restarted node can never lead its durable term again),
+but the invariant rejects it. **So, until the link and closure are relaxed for such a node, `CrashOkTV` covers only a
+`Ready` that keeps the durable term (non-zero): a new vote at the same term.** `newRaft.spec`/`NewRawNode.spec`'s
+lifetime premise (lean's `sn.t0 ≤ hs.Term`) now reads `sn.t0 ≤ raisedTerm …`; `RestartNode` attaches at `t0 := S.term`.
+
+### What S0 enables, and what it does not
+
+- Enabled, at the node API: every `(snap, k, tv = true)` with `k = 0` or `k < len` (entries where `CutOk` allows), for any
+  `Ready` (term/vote change or not), at a crash; with `(tv, len)` the full enter (live or at a crash, as at A).
+- Unchanged from A: the live cuts and crash cuts with `tv = false` for a `Ready` that keeps the term and the vote.
+- Not enabled: #66's order with a term change (entries durable, hard state not): `CutOkAt` still excludes it; it needs T1
+  (torn-state lemma, F1–F4).
+- Not staged: the RawNode API (`RawNode.Ready.form`'s `Henter`, which Antithesis uses). Its crash-TV form needs `Henter`
+  to become a conjunction (live ∧ crash), touching Antithesis' and the server's `Henter` uses; the raft lemmas it needs
+  are in place (`raft_crash_cutQTV`, `raft_vacant_mint`, the handout's `DurTVLe`).

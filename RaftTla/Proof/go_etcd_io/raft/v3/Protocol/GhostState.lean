@@ -2783,11 +2783,29 @@ instance promNeed_persistent (γ : RaftNames) (id : w64) (W : DurMaps) (p : Prom
     Persistent (promNeed (GF := GF) γ id W p) := by
   cases p <;> unfold promNeed <;> infer_instance
 
-/-- A pending promise's justification, captured at `Step` (persistent): given the fragments of the
-maps before it -- entered by the time it is (a self-vote's campaign record, say) -- what minting
-it needs. -/
+/-- (2026-11-30, #66/#67 S0) The campaign records' fragments of the maps `W` (`durFrags`' third
+part): all a pending promise's justification reads of the maps before it (`promJust`). -/
+def campFrags (γ : RaftNames) (id : w64) (W : DurMaps) : IProp GF :=
+  iprop([∗map] t ↦ x ∈ W.camps, campFrag γ id t x)
+
+instance campFrags_persistent (γ : RaftNames) (id : w64) (W : DurMaps) :
+    Persistent (campFrags (GF := GF) γ id W) := by
+  unfold campFrags; infer_instance
+
+/-- The campaign records' fragments, of the maps' fragments. -/
+theorem durFrags_campFrags (γ : RaftNames) (id : w64) (W : DurMaps) :
+    durFrags (GF := GF) γ id W ⊢ campFrags γ id W := by
+  unfold durFrags campFrags
+  iintro ⟨-, -, #Hc, -⟩
+  iexact Hc
+
+/-- A pending promise's justification, captured at `Step` (persistent): given the campaign records
+of the maps before it -- entered by the time it is (a self-vote's campaign record) -- what minting
+it needs. (2026-11-30, #66/#67 S0: of the campaign records only, `campFrags`, until then of all the
+maps' fragments: a restart from a durable state whose vote is pending mints the vote and the
+campaign records before it, not the batch's acknowledgements, `durPersR`.) -/
 def promJust (γ : RaftNames) (id : w64) (W : DurMaps) (p : Prom) : IProp GF :=
-  iprop(□ (durFrags γ id W -∗ promNeed γ id W p))
+  iprop(□ (campFrags γ id W -∗ promNeed γ id W p))
 
 instance promJust_persistent (γ : RaftNames) (id : w64) (W : DurMaps) (p : Prom) :
     Persistent (promJust (GF := GF) γ id W p) := by
@@ -3503,6 +3521,72 @@ def ownDurGhost (γ : RaftNames) (id : w64) (S : RaftState) : IProp GF :=
     -- (2026-11-01, stage II(d), approved stage-I repair) the slot invariant, for *enter*
     -- (2026-11-02 to 2026-11-29, #64: also `durI1`, I1 of the log at `S.wcommit`)
     slotInv γ id)
+
+/-- (2026-11-30, #66/#67 S0) An acknowledgement promise. -/
+def Prom.isAck : Prom → Bool
+  | .ack _ _ => true
+  | _ => false
+
+/-- (2026-11-30, #66/#67 S0) **The durable invariants of `S` over the entered maps `E`, with
+promises pending**: `S`'s invariants (`durPers`) over `E` with the promises `πp` entered -- campaign
+records and votes, no acknowledgement -- each fresh after the ones before it and justified
+(`promsJust`), which a restart enters (`raft_restart`). With `πp = []`, `durPers` (`durPers_R`).
+What a client's durable state is after it wrote a `Ready`'s term and vote before its entries (#67's
+term-first order, `cutState` at a write point with `tv`): the batch's vote cannot be entered before
+the acknowledgements that precede it in the batch (the event history is in term order,
+`EvSorted`), whose entries are not written yet; the restart enters the vote with the campaign
+records before it, and the batch's acknowledgements, never sent, are lost. -/
+def durPersR (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) : IProp GF :=
+  iprop(∃ πp : List Prom, ⌜PromsFresh E πp ∧ (∀ p ∈ πp, p.isAck = false) ∧
+      (∀ T d F, Aev.vote T d F ∈ E.evs → (E.voted !! T).isSome)⌝ ∗
+    promsJust γ id E πp ∗ durPers γ id S (virt E πp))
+
+instance durPersR_persistent (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) :
+    Persistent (durPersR (GF := GF) γ id S E) := by
+  unfold durPersR; infer_instance
+
+/-- No promise pending. -/
+theorem durPers_R (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) :
+    durPers (GF := GF) γ id S E ⊢ durPersR γ id S E := by
+  unfold durPersR
+  iintro #H
+  ihave %Hv : ⌜∀ T d F, Aev.vote T d F ∈ E.evs → (E.voted !! T).isSome⌝ $$ []
+  · iunfold durPers at H
+    icases H with ⟨%kd, %fp, %Hp, -⟩
+    ipureintro; exact Hp.2.2.2.1.2.2.2
+  iexists []
+  isplitr; · ipureintro; exact ⟨PromsFresh_nil E, fun p h => (by cases h), Hv⟩
+  isplitr; · unfold promsJust; iapply (BigSepL.bigSepL_nil).2; iempintro
+  rw [virt_nil]; iexact H
+
+/-- (2026-11-30, #66/#67 S0) **The durable half at `S`, its vote possibly pending**
+(`ownDurGhost` with `durPersR`): what a node API client's durable state (`raftState`) holds, and
+a cut at a write point that writes the term and vote gives. -/
+def ownDurGhostR (γ : RaftNames) (id : w64) (S : RaftState) : IProp GF :=
+  iprop(∃ E : DurMaps, durShares γ id (1 : Qp).half E ∗ durPersR γ id S E ∗ slotInv γ id)
+
+theorem ownDurGhost_R (γ : RaftNames) (id : w64) (S : RaftState) :
+    ownDurGhost (GF := GF) γ id S ⊢ ownDurGhostR γ id S := by
+  unfold ownDurGhost ownDurGhostR
+  iintro ⟨%E, Hsh, #Hd, #Hs⟩
+  iexists E; iframe Hsh Hs
+  iapply durPers_R $$ Hd
+
+/-- (2026-11-30, #66/#67 S0) A pending list without acknowledgements keeps the maps'
+acknowledgements (`durPersR`'s pending promises). -/
+theorem virt_acks_noAck (W : DurMaps) (π : List Prom) :
+    (∀ p ∈ π, p.isAck = false) → (virt W π).acks = W.acks := by
+  induction π generalizing W with
+  | nil => intro _; rfl
+  | cons p π ih =>
+    intro H
+    rw [virt_cons, ih _ (fun q hq => H q (List.mem_cons_of_mem _ hq))]
+    have Hp := H p List.mem_cons_self
+    cases p with
+    | vote _ _ _ _ => rfl
+    | ack _ _ => simp [Prom.isAck] at Hp
+    | camp _ _ _ => rfl
+    | close _ => rfl
 
 /-- **No node of `id` runs** (I-1, R2, R6, R8; the protocol part of `nodeVacant`): the half of
 its virtual maps (the entered ones: its generation's queue is free), its whole generation with

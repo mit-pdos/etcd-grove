@@ -45,7 +45,7 @@ generation's file invariant, opened inside the update with the crash token `Rest
 (refuting the invariant's crashed side); the writer's half pins the state at `S`, which the storage `σ`
 holds. It gives the writer's half back, with the fact that the state is `S`. -/
 theorem kv_restartAu (γ : KdNames) (id : w64) (fl : KdFileNames) (σ : StorContents) (S : RaftState)
-    (o : Option StorFile) (Hσ : StorageHolds S σ) :
+    (o : Option StorFile) (Hσ : StorageHoldsTV S σ) :
     kdFileInvK (GF := GF) γ id fl ∗ kdWriter fl S o ⊢
       (notCrashed -∗
         AU <{ ∃∃ (S' : RaftState), ▷ raftState γ.r.cluster id S' ∗ ⌜StorageHolds S' σ⌝ }>
@@ -78,7 +78,7 @@ theorem kv_restartAu (γ : KdNames) (id : w64) (fl : KdFileNames) (σ : StorCont
   iexists S
   iframe HrS
   isplitr
-  · ipureintro; exact Hσ
+  · ipureintro; exact Hσ.holds
   isplit
   · iintro ⟨HrS, -⟩
     imod Hclose2 with -

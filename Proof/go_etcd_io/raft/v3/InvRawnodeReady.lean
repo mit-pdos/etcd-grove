@@ -2301,7 +2301,10 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
       ([∗list] q ∈ ms, snapToOk γ id q.st) ∗
       readyMsgOrigins γ id rs.sn ms ∗ handoutOrigins γ id rs.sn (phsNext rs.phs hrd).Term' ms (dlvAfter rs.delivered ce L).length (L.map (fun l => l.snap.Metadata'.Index')) ∗
       -- (2026-11-01, durability stage II (m)) what the `Ready` is past, and within (`ReadyFacts`)
-      ⌜ReadyFacts rs.dur rs.phs (phsNext rs.phs hrd) rs.delivered ce es L⌝ := by
+      ⌜ReadyFacts rs.dur rs.phs (phsNext rs.phs hrd) rs.delivered ce es L⌝ ∗
+      -- (2026-11-30, #66/#67 S0) the `Ready`'s term and vote past the durable state the batch is
+      -- cut from (`PhsOk`'s `DurTVLe`)
+      ⌜DurTVLe rs.dur (phsNext rs.phs hrd).Term' (phsNext rs.phs hrd).Vote'⌝ := by
   iintro #Hh Hnc Hlive Hfree H
   -- (U8 v2) a lent snapshot's committed log ends at it
   ihave %Hllast : ⌜∀ l, L = some l → plogLast base0 l.dlv = snapId l.snap⌝ $$ [H]
@@ -2671,7 +2674,7 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
     rw [Hhseq] at HD'0 ⊢
     exact readyFacts_of rs.dur rs.phs s.logst s.term s.vote rs.delivered ce es fp0 L Hfp0 HD'0
       HDt0 Hphs.commit_le (fun h => Hphs.2.2.1 (.inl h))
-      (fun l hl => Hphs.2.2.2 _ (Hrdp.2 l hl).2.1 (fun l' h => by rw [Hloan.2] at h; cases h))
+      (fun l hl => Hphs.2.2.2.1 _ (Hrdp.2 l hl).2.1 (fun l' h => by rw [Hloan.2] at h; cases h))
       (fun h => (Hrdp.1 h).2) Hpv Hpst Hes Hcm Hpc (fun h => by rw [Hdl]; exact Hcel h)
       (fun h => by rw [Hdl]; exact Hpa h) Hag ⟨Hty, Horder⟩
   have Hp' := congrArg HardStateM.Term' Hhseq
@@ -2774,12 +2777,16 @@ theorem ownRawNodeReady_handout_at (E : CoPset) (γ : RaftNames) (rn : Loc) (id 
     rw [Hpl] at HL ⊢
     rw [Hes]
     exact ⟨HL, Hri.1, Hri.2⟩
+  have Hdtv : DurTVLe rs.dur (phsNext rs.phs hrd0).Term' (phsNext rs.phs hrd0).Vote' := by
+    rw [Hhseq]; exact Hphs.durTV
   have HbatchTerm : (phsNext rs.phs hrd0).Term' = rs.term := (congrArg HardStateM.Term' Hhseq).trans Htrm.symm
   rw [HbatchTerm]
   iframe Hlive Hpb Hss Hmw Hml Hmss Hsrcs Hobs
   isplitr
   · ipureintro; exact Hssl.1
-  ipureintro; exact Hfacts
+  isplitr
+  · ipureintro; exact Hfacts
+  ipureintro; rw [← HbatchTerm]; exact Hdtv
 
 /-- `ownRawNodeReady_handout_at` at the node's state, whatever it is. -/
 theorem ownRawNodeReady_handout (E : CoPset) (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState)
@@ -2813,7 +2820,10 @@ theorem ownRawNodeReady_handout (E : CoPset) (γ : RaftNames) (rn : Loc) (id : w
       ([∗list] q ∈ ms, snapToOk γ id q.st) ∗
       readyMsgOrigins γ id rs.sn ms ∗ handoutOrigins γ id rs.sn (phsNext rs.phs hrd).Term' ms (dlvAfter rs.delivered ce L).length (L.map (fun l => l.snap.Metadata'.Index')) ∗
       -- (2026-11-01, durability stage II (m)) what the `Ready` is past, and within (`ReadyFacts`)
-      ⌜ReadyFacts rs.dur rs.phs (phsNext rs.phs hrd) rs.delivered ce es L⌝ := by
+      ⌜ReadyFacts rs.dur rs.phs (phsNext rs.phs hrd) rs.delivered ce es L⌝ ∗
+      -- (2026-11-30, #66/#67 S0) the `Ready`'s term and vote past the durable state the batch is
+      -- cut from (`PhsOk`'s `DurTVLe`)
+      ⌜DurTVLe rs.dur (phsNext rs.phs hrd).Term' (phsNext rs.phs hrd).Vote'⌝ := by
   iintro #Hh Hnc Hlive Hfree H
   iunfold ownRawNodeReady at H
   icases H with ⟨%s, H⟩

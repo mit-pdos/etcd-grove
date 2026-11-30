@@ -19,7 +19,7 @@ their specs' text. What changes from B1:
   share for the restarted goroutine from its own (`restarterOwn`). The run is over at `runLive γ 1`.
 - **The disk is the view's disk or its undo** (`DiskRel`): a kill between a write's announcement and
   the write leaves the disk at `v.undo` with `v.made = false` (B 349-359; `boot`'s `Recovered`).
-- **raft's durable ghost is at the disk** (`ownDurGhost γ id D`, `StorageHolds D (diskContents dk)`),
+- **raft's durable ghost is at the disk** (`ownDurGhost γ id D`, `StorageHoldsTV D (diskContents dk)`),
   not at the `RawNode`'s `rs.dur`: the queued write jobs carry the `Ready`s' enter promises
   (`jobEnter`, `RawNode.Ready.form`'s `Henter` shape), chained from `D` to `rs.dur`, each fired at its
   `saveDisk`.
@@ -414,7 +414,7 @@ driver restarts at `Applied = 0`), the cluster with its receipts' fit, and the c
 def restartRaft (γ : AntNamesB2) (j : Fin γ.R.N) (dk : AntSim.DurW) : IProp GF :=
   iprop(∃ (x : CrashNames) (D : RaftState),
     nodeVacantA γ.raft (AntSim.nodeId j) x ∗ raftState γ.raft (AntSim.nodeId j) D ∗
-    ⌜StorageHolds D (diskContents dk)⌝ ∗
+    ⌜StorageHoldsTV D (diskContents dk)⌝ ∗
     confAt γ.raft 0 (Membership.simple γ.R.voters0) ∗
     (∃ Nr : Namespace, isCluster γ.raft Nr ∗ readyFits γ.raft Nr) ∗
     ⌜¬ clusterNoSnap γ.raft ∧ Cluster.trace γ.raft = none ∧ γ.raft.maxData = none ∧
@@ -480,7 +480,7 @@ def nodeOwnB2HD (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : AntS
         rawNode γ.raft.raftNames γ.R.md rn (AntSim.nodeId j) rs r qs ip ∗
         genView γ.raft.raftNames (AntSim.nodeId j) x 1 g ∗
         ownDurGhost γ.raft.raftNames (AntSim.nodeId j) D ∗ rnTermLB γ.raft rs.tc ∗ rnBudget γ.raft ∗
-        ⌜StorageHolds D (diskContents dk) ∧ uint.Z D.term ≤ uint.Z rs.tc⌝ ∗
+        ⌜StorageHoldsTV D (diskContents dk) ∧ uint.Z D.term ≤ uint.Z rs.tc⌝ ∗
         nodeMemB2 γ j n v x g rs.phs rs.dur D dead hole ∗
         hsRO hsl hn ∗
         if dead then iprop(True)
