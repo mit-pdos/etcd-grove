@@ -971,3 +971,36 @@ START HERE (next agent):
 - **Builds**: fk-lean1, the leaves of the two commits (`etc/importers.py --leaves`, 8 targets incl. `k8s.all.TopLevelRobustness`): 13025 jobs, exit 0 (log `/shared/tmp/k12/build-k12b12.log`).
 - **S8 must supply** (so far): `sN` per machine (`kInvD` allocated with its `2^61` bound; `svcAddr` of `storeSvcAt` per
   address, the same `γ γl γp g0 c0` as the orchestrator's `storeDoOk`), and Link entries for the new callees.
+
+### K12b-13 (2026-11-30): S6 complete: `StoreNode.wp_proof` sorry-free (`7717268e35`)
+
+START HERE (next agent): **S6 complete.** Next is S8 (the link and the deployment's shares).
+- **Committed** (branch `k12a/2026-11-29`): `3f8835cdd5` `dist/holdForever` spec+proof (putgetk's, over
+  `time.Sleep`); `e66d12d788` `dist/newKubeClient` spec+proof (`{{ isPkgInit dist ∗ levelTok 0 ∗ eps ↦*□ epsL }}` for
+  `threadBound ≤ 2^30`, `plainEndpoints epsL`, any `V`; post `levelTok 0 ∗ ∃ cl, kc ↦□ Client.mk cl (mkOk *Client #kc) ∗
+  isNewClient cl epsL V ∗ clientNoProxy cl`; `kubernetes.New` in `ConnectRetry`'s loop, `clientNoProxy` as `NewClients`);
+  `7717268e35` `Proof/.../k8s/dist/StoreNode.lean`: `StoreNode.wp_proof … : StoreNode.spec (sN (hG := hG))`, hypotheses
+  `hV`, `hRot : etcd_dist.Rotate.spec`, `wp_newKubeClient`, `wp_NewStoreOnly`, `wp_ServeK : k8s_etcd3.Serve.spec`,
+  `wp_StoreCodec`, `wp_Serve : ∀ [π] [ρ], remote.Serve.spec (I := Input) (O := SOut)`, `wp_storeClients`,
+  `wp_holdForever`, `wp_compacted`, `hl : distEtcd_laws.law`, `wp_Watch`, `wp_ErrAny`, `hAs`, `hSE : storageErrTyOk`.
+  Shape as K12b-12's plan; `serveOk` at `cfgWith c0 kc cl K mt lt` taken directly from `Serve.spec` at that config
+  (`isStore`/`storeWatchOk` moved by `rw [← storeCfgK_with]`, `kInvD` by `iExactEq` + `kInvD_cfgWith`); the remote
+  goroutine's token from `wp_fork_tok_body`; svcOp by `dsimp only [storeSvcAt, storeSvc]` then `storeServe_op`.
+- **Forms decided** (no exported/top-level text): `sN`'s pure conjunct gains `epsL.length < 2 ^ 32` (`client.Rotate`'s
+  premise `a + len ≤ 2^63`; `cN` has the same bound, so S8 discharges both alike) — internal parameter def, not
+  `StoreNode.spec`'s text. `membersAt_rotateL` moved from `CompactorNode.lean` (proof tier) to `CompactorArms.lean`
+  (defs; it now imports `etcd/dist/client/Shares`), name and statement unchanged. `StoreNode.spec` unchanged.
+- **Builds**: fk-lean1, the 5 `--leaves` (`--git 6b8d2a7023`) plus `k8s.dist.TopLevelWitness` and
+  `k8s.all.TopLevelRobustness`: 13088 jobs, exit 0 (log `/shared/tmp/k12/build-k12b13.log`).
+- **S8's obligations** (full list):
+  1. `sN w a addrsL epsL` per store machine `a` (persistent): one `π ρ Γ γ γl γp g0 kc0 cl0 K0 mt0 lt0 γh γs γsh σ₀ l0`
+     shared with the orchestrator's `storeDoOk` (same `γ γl γp g0 c0 := storeCfgK kc0 cl0 K0 mt0 lt0 γh`); `Γ.auth =
+     false`, `plainEndpoints epsL`, `threadBound ≤ 2^30-1`, `uint.nat g0.st.rv ≤ g0.hist.length`, `epsL.length < 2^32`;
+     `membersAt epsL Γ`; `kInvD γ c0 g0 γs γsh σ₀` allocated (with its `2^61` revision bound); `kvPfxHP Γ.kv regP γs (fun _
+     => True) γsh σ₀`; `monoListLbOwn γsh l0`; for each `c` with `c % A = a` and `addrsL[c]? = some ad`, `svcAddr
+     (storeSvcAt γ γl γp g0 c0).toRSvc ad` (at the orchestrator's names for the store addresses).
+  2. `cN` per compactor machine (as `CompactorNode.spec` takes it, K12b-8) and `svcAddr (compSvc …)` at the
+     orchestrator's names.
+  3. Link entries (k8s dist's Link, `etc/gen-link.py`): `holdForever.wp_proof` (`time.wp_Sleep`), `newKubeClient.wp_proof`
+     (`kubernetes.wp_New`, `zap.wp_NewNop`, `grpc.wp_WithNoProxy`, `time.wp_Sleep`), `StoreNode.wp_proof` (the 16
+     hypotheses above), `CompactorNode.wp_proof`, `RunCompactor.wp_proof` (callees as K12b-8/9 list).
