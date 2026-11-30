@@ -138,7 +138,7 @@
 //
 //	premise_sector_whole.go       WAL sectors come back whole        SectorWhole, valAt (a known limitation)
 //	premise_p1.go                 no torn meta validates (minibolt)  P1 (bboltfs/BootP1.lean), valAt
-//	wal_w1_one_moment.go          an accepted WAL frame's core is    W1, AsOfOne, AsOfW, frameCore,
+//	premise_w1_one_moment.go      an accepted WAL frame's core is    W1, AsOfOne, AsOfW, frameCore,
 //	                              as of one moment (etcd's WAL;      acceptsFiles, W1Sat (wal/W1.lean)
 //	                              approved 2026-11-29; Type field
 //	                              in the core, 2026-11-30)
