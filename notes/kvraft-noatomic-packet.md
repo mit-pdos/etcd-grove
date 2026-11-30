@@ -860,3 +860,116 @@ only `PState`s, and `PState` has no `ak`. Ways on:
   `akW` at the `Ready` (the `xtW` precedent), and the receive dispatchers take it beside `isMessage`. This is an exported
   vocabulary change, so it needs approval.
 Either is several files and full builds.
+
+**Option (A) with route (b): design and estimate (2026-11-30, twelfth session; the coordinator's decision). Nothing
+built; stopped after the estimate (over two helper sessions).** The head's code is still `09ac56c05c` (option (B)'s
+step 2b, green).
+
+*(B) withdrawn.* Finding 1 (above) is a counterexample to F3's committed case: a node that holds `g` (term 3) at `x`, has
+acknowledged `(3, i ≥ x)`, receives from leader 6 an `MsgApp` whose first new entry `f` (term 2, committed at 6) is below
+`m.commit`, writes it and crashes before the hard state; the lag cut's `durPers` needs `hist γ FH 3 i B` at `j = x`, and
+no `okL` log of a term below `B` holds `f` there, nor do two admissible logs diverge at or below `x`. So the committed
+case cannot enter `cutWit`, and option (B) (F2 above the commit index, `msgF3`'s committed case) is unsound for the lag
+cut. To revert or replace, at the start of (A) (ledger: "option (B) withdrawn"):
+- `Defs.lean`: `TermFromC` and its lemmas (`.mono`, `.past`, `.of_le`, `.kept`) become `TermFromK ls T k x :=
+  TermFromL ls T (max x k)` (below); `PrAk`'s three clauses read `TermFromK … s.gh.cmp`; `PrAk.becomeSnapshot`
+  (premise `Next ≤ committed + 1`), `PrAk.becomeProbe`, `PrAk.of_snapshot` and `PrAk.becomeReplicate_eq` are restated
+  over `cmp` (the snapshot clause `TermFromK … cmp 0`, i.e. from `cmp` on); `TermsKept`'s commit conjunct (added for
+  `TermFromC`) is dropped if nothing else reads it (`plogCommitTo_ge`, `logStableTo_termsKept`'s `hc` then go).
+- `raft.maybeSendSnapshot.spec`: its premise `(∀ p, s.prvals !! to = some p → uint.Z p.next ≤ uint.Z s.logst.committed + 1)`
+  is replaced by `(∀ p, s.prvals !! to = some p → uint.Z p.next ≤ uint.Z s.gh.cmp)` (below).
+- `stepLeader/Rest.lean`'s `MsgSnapStatus`/`MsgAppResp` snapshot arms (`PrAk.of_snapshot`, `becomeProbe`) follow the
+  restated lemmas. No other (B)-only lemma exists (`git grep TermFromC`: `Defs.lean` only).
+
+*(A), the compaction mark.* `NGhost.cmp : w64 := 0` (not in `PState`: `toPState` ignores it; `StepC`/`PState`/`Sim/`
+untouched, Condition 3). `ownRaftPhys` gains `"#Hcmp" ∷ storPast s.logst.storage (uint.Z s.gh.cmp)` (persistent; γ-free).
+F2 (`PrAk`) counts from `max x cmp`: an unrecorded peer has the leader's term at every index `≥ max Next cmp` (resp.
+`max (Match+1) cmp` in replicate, `cmp` in snapshot). Raising `cmp` only weakens F2, so a raise keeps it.
+- *Raised* by `maybeSendAppend` on its three fallbacks: `term(Next-1)` failing below the base (`ownStorage`'s
+  `storCompacted prev.index`, so `cmp := max cmp prev.index ≥ Next`), `term`'s in-range error (`storPast Next`), `entries`'
+  `ErrCompacted` (`storPast Next`). On each, `Next ≤ cmp` after the raise, so `TermFromK cmp Next` gives `TermFromK cmp 0`,
+  the snapshot clause, at `BecomeSnapshot`. A later `MsgSnapStatus` reject (`Next = Match + 1 = 1`) keeps `TermFromK cmp
+  1` (risk 5, the case (B) was for).
+- *Used* by F3 at `maybeSendAppend`'s send: `term(Next-1)` and `entries(Next)` succeeded, so (the storage law below)
+  `cmp ≤ Next - 1`, hence `max Next cmp = Next` and every entry sent is of the term or the peer is recorded. At
+  `maybeSendSnapshot`: the snapshot's index `i ≥ cmp` (`raftLog.snapshot`'s new post) and `cmp ≥ Next`, so the log's term
+  at `i` is the leader's (`.snap`'s `logterm = term`).
+- *The storage law* ("a read below the compaction point fails"): the contract's `HTerm`/`HEntries` take, for any `c`,
+  `storCompacted st c`, and their success disjunct gains `c ≤ uint.nat i0` (resp. `c < uint.nat lo`). Condition 1 below.
+
+*Spec text changes of (A), each Today/With/Why/Risk (ledger entry before each edit):*
+1. `isStorageP` (`InvStorage.lean`; the API's `isStorage γ id st` is it at raft's names). *Today:* `HTerm`'s success says
+   only the term; `HEntries`' only the entries. *With:* both take `storCompacted st c` (any `c`; `storCompacted_zero` for
+   today's callers) and the success disjunct adds `c ≤ uint.nat i0` (`HTerm`), `c < uint.nat lo` (`HEntries`). *Why:* F3
+   at `maybeSendAppend` (a read that succeeds is above what the leader knows is compacted). *Risk:* strengthens an
+   exported contract every storage proves; all four provers are `MemoryStorage`-based and the law follows from its code
+   (Condition 1); the derived `isStorageWith`/`isStorage_of_V` follow.
+2. `MemoryStorage.Term.spec`, `MemoryStorage.Entries.spec`. *Today:* the same posts as the contract's. *With:* a premise
+   `memCompacted γs c`, the success disjunct adding `c ≤ i0` / `c < lo`. *Why:* (1)'s proof. *Risk:* proved over the real
+   code: `memCompacted γs c` is a lower bound of the lock's `monoNatAuthOwn γs.cp 1 offset`, and `Term`/`Entries` return
+   `ErrCompacted` at `i < offset` / `lo ≤ offset` (`storage.go:150`, `:174`).
+3. `raftLog.term.spec`, `raftLog.entries.spec` (and `raftLog.slice.spec` if `entries` reaches the storage through it):
+   *Today:* success gives the term/entries, failure in range `storPast (i+1)`. *With:* a premise `storPast ls.storage k`
+   and the post `err = nil → k ≤ uint.Z i` (`entries`: `k < uint.Z lo`). *Why:* (A)'s use at `maybeSendAppend`. *Risk:*
+   every other caller passes `k = 0` (`storPast` of `storCompacted_zero`): mechanical, about 30 call sites in raft.
+   `raftLog.snapshot.spec`: *Today:* `prev.index ≤ index`. *With:* a premise `storPast ls.storage k` and `k ≤ index` in the
+   post (from `HSnapshot`'s `c ≤ index`). *Why:* `.snap`'s F3 and `BecomeSnapshot`. *Risk:* one caller (`maybeSendSnapshot`).
+4. `raft.maybeSendAppend.spec`, `raft.maybeSendSnapshot.spec`, `raft.sendAppend.spec`, `raft.bcastAppend.spec`: *Today:*
+   the post's state is `{ sendMsgs s ms with prvals := pvs }` (ghost unchanged). *With:* `{ sendMsgs s ms with prvals :=
+   pvs, gh := { s.gh with cmp := k } }` with `uint.Z s.gh.cmp ≤ uint.Z k` (and `maybeSendSnapshot`'s (B) premise replaced as
+   above). *Why:* the raise. *Risk:* every caller's post that fixes the state (next item).
+5. The callers' frames: `stepLeader.spec`'s `LeaderStepResultC`/`LeaderNonpropResultC` (`Defs.lean`/its Spec), the
+   candidate's win (`stepCandidate.spec`), `raft.switchToConfig.spec`/`raft.applyConfChange.spec` (+`.specU`, `.specS`,
+   `.tracedSpec`: the leader branch sends), `raft.Step.spec`'s `"%Hframe"`/`"%Hxwframe"` (`NetFrameAk`, `AkStep`: the ghost
+   equation adds `cmp := s'.gh.cmp`, monotone), and the internal `advFrame` (a leader's own `MsgAppResp` in `Advance` can
+   `bcastAppend`). *Today:* `s'.gh` fixed but for `ak`/`xt`/…. *With:* `cmp` may grow. *Why:* (4). *Risk:* readers in raft
+   only (RawNode methods, ticks, traced restatements; step 1's `NetFrameAk` path); no client reads them (step 1's grep).
+
+*(b), F3 on `isRaftMsg` (the `xtW` precedent, `140481caa2`).*
+- Sender: an outbox clause beside `XQOk`'s `xt` clause, pure over `s.gh.ak`: every queued `.app`/`.snap` message `m` has
+  `(∀ e ∈ m.entries, e.Term' = m.term)` (resp. `m.logterm = m.term`) or `(s.gh.ak !! (m.dst, m.term)).isSome` (stable as
+  `ak` grows). `raft.send`'s `SendOk` gains the matching case (text unchanged, meaning stronger, as `bootInit` in 2b; its
+  callers: `maybeSendAppend`/`maybeSendSnapshot` prove it from F2 and (A); every other type vacuous). The `Ready`
+  (`RawNode__ReadyAbs`, as `ownRawNodeReadyS_xcerts`) turns it into `msgF3` with `akW`.
+- `isRaftMsg` (`ApiVocab.lean`, exported; the approved change) gains a last conjunct `□ msgF3 γ (abstraction)` (`True` but
+  for `.app`/`.snap`). *Today:* no F3. *With:* F3. *Why:* the receiver's `durWit_accept`/`_restore` (F4 needs it).
+  *Risk:* the readers that destructure `isRaftMsg` (Condition 2).
+- Receiver: `stepIn_intro_impl` passes it into `stepP`/`netP` (`InvNodeChan.lean`, internal); `RawNode.Step.spec` and
+  `raft.Step.spec` gain `"#Hf3" ∷ □ (∀ ty, ⌜mtypeOf … = some ty⌝ -∗ msgF3 γ (absMsg ty …))` (Spec text, raft-internal callers:
+  `node`'s loop, the traced receive, `TracedUntracedRaftStep`); the dispatchers pass it to `ownRaftGhost_step_app_accept`/
+  `_snap_restore`, whose `durWit_accept`/`_restore` then produce `witE`'s F3 disjunct directly.
+- Step 4 as planned: drop `MsgCarries`, `witE`'s fourth case, `cutWitV_cut`'s `□ ∀ m, isMessage γ m -∗ msgF3 γ m`.
+
+*Condition 1 (checked): every `Storage` implementation proves the law from code.* The `StorageModel` instances and the
+contract proofs: `memStorageModel`/`memStorage_isStorageP` (`MemstorageInstance.lean`, main and RaftNoAx's; used by the
+server's `NodeStart.lean` (`memStorage_isStorageT`), `InvRestart.lean`, raft's `Results`); Antithesis' `antStorageModelNC`/
+`antStorage_isStorage` (`AntStorageStart.lean`; its `storCompacted` is `c = 0` or any attached `MemoryStorage`'s, but
+`antStorCompactedNC_zero` makes it `0` under `⊤`, so the law is trivial); kvraft's `kdStorageModel`/`kdStorage_isStorage`
+(`KvRaft/…/kvraft/KdStorage.lean`, `KdStorageApi.lean`; tied to the wrapper by its registry). Every Go `Storage` here is
+a `*raft.MemoryStorage` or embeds one (`examples/raft/{antithesis,kvraft,kvfile,kvwitness,tracecheck}`; etcd's server
+uses `raft.MemoryStorage`), and `MemoryStorage.Term`/`.Entries` are proved over the real code (`MemoryStorage__Term.lean`,
+`__Entries.lean`). None is axiomatized or trusted. The law is not in today's contract or in `MemoryStorage.Term/Entries.spec`:
+adding it is Spec text (items 1-2), proved, not assumed. (RaftWitness has its own copies; untouched.)
+
+*Condition 2 (client adaptations, all mechanical):*
+- `isRaftMsg`'s new conjunct: the three readers outside raft that destructure it positionally gain a `-`:
+  `Proof/…/antithesis/AckedTerm.lean` (`isRaftMsg_xdst`), `Proof/…/antithesis/DrainB1Send.lean` (`isRaftMsg_shape_s`,
+  `isRaftMsg_isMessage_s`, `sendFacts_of_x`). No client builds `isRaftMsg` (they build `stepIn` through `stepIn_intro`
+  from `sentMsg`, which raft proves); the server and kvraft need nothing. Not in `Sim/`.
+- The storage law: `kdStorage_isStorage` (KvRaft's own), `antStorage_isStorage` (Antithesis, not `Sim/`): each unfolds
+  `isStorageP` and passes the new premise to `MemoryStorage.Term/Entries.spec` (`kdStorCompactedI` to `memCompacted` by the
+  registry; Antithesis by `antStorCompactedNC_zero`). The server's goes through raft's `memStorage_isStorageT`.
+- No client premise; no `TopLevel*`, `Api`/`Linked` law statement changes (the `isStorage` contract and `isRaftMsg`
+  vocabulary change in meaning).
+
+*Estimate.* Spec files edited: about 18 (items 1-5: ~15; (b): `isRaftMsg`, `RawNode.Step`, `raft.Step`), each with a
+ledger entry. Proof files: about 60-80 (the raftLog read callers, `maybeSendAppend`/`Snapshot`, `stepLeader/Rest`, the
+frame readers, `InvRaftPhys`, the `Ready`'s certificates, the receive path, the storage provers, RaftNoAx/KvRaft's own
+files), plus the copies. Phases, each ending green:
+1. withdraw (B), the storage law (items 1-2, the four provers): 1 session, 1 full build;
+2. the raftLog posts (item 3) and `NGhost.cmp` with `"#Hcmp"`: 1 session, 1 full build;
+3. the raise and its frames (items 4-5), F2 over `cmp` in `stepLeader`: 1.5-2 sessions, 2 full builds;
+4. (b): the outbox clause, `isRaftMsg`, the receive path: 1-1.5 sessions, 1-2 full builds;
+5. step 4 (elimination), gates, tcb, merge: 0.5 session, 1 full build.
+**Total: about 5-6 helper sessions and 6-7 full VM builds** (not counting stage 3, the `Ready`'s H1/H2 and `cutWitV_cut`
+application). Over the two-session budget: stopped here for the lead.

@@ -8,6 +8,32 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-30: option (B) of T2 step 2b withdrawn (F3's committed case is unsound for the lag cut); option (A), a compaction mark, with F3 on `isRaftMsg`, proposed (#66 tier 2, T2 stage 2)
+
+- **Spec.** Withdrawn: `raft.maybeSendSnapshot.spec`'s premise `(∀ p, s.prvals !! to = some p → uint.Z p.next ≤ uint.Z
+  s.logst.committed + 1)` (the 2026-11-30 option-(B) entry below) and the internal `TermFromC`/`PrAk` over it (`Defs.lean`).
+  Proposed instead (not yet applied; each gets its own entry when edited): the storage contract's `HTerm`/`HEntries`
+  (`isStorageP`, so the API's `isStorage`) and `MemoryStorage.Term.spec`/`.Entries.spec`: given `storCompacted st c`, a
+  successful read is at or above `c`; `raftLog.term/entries/snapshot.spec`: the same over `storPast`, and the snapshot at
+  or past it; `raft.maybeSendAppend/maybeSendSnapshot/sendAppend/bcastAppend.spec` and their callers' frames (`stepLeader`,
+  `stepCandidate`, `switchToConfig`/`applyConfChange`, `raft.Step`'s `"%Hframe"`/`"%Hxwframe"`): `NGhost.cmp` may grow;
+  `isRaftMsg` (approved), `RawNode.Step.spec`, `raft.Step.spec`: F3 (`msgF3`) of an `.app`/`.snap` message.
+- **Defect.** Option (B) let F3 accept entries at or below the sender's commit index (and `witE`/`cutWit` the matching
+  case). Counterexample (reachable in raft): node `n` holds `g` (term 3) at `x` from leader 3, durable term 3, has
+  acknowledged `(3, i ≥ x)`; leader 6, elected without `n`, holds `f` (term 2) at `x` and commits it at 6; it sends `n` an
+  `MsgApp` whose first new entry is `f` (below `m.commit`, no acknowledgement at 6); `n` writes `f` and crashes before the
+  hard state (`k = 1`, `Tk = 3`). `durPers` of the cut state needs `hist γ FH 3 i B` (`B` 3 or 4); at `j = x` no `okL` log
+  of a term below `B` holds `f` (leader 6's is not below `B`; `cq` only at 6; the boot log does not reach `x`) and no two
+  admissible logs diverge at or below `x`. So `durPers_cutLag_core` fails with the committed case.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Step 3: stopped before any code" (Finding 1) and "Option (A) with
+  route (b)"; `/shared/tmp/i66/tier2-plan.md` 2.4, risks 5-6.
+- **Proposed change.** The packet's (A)+(b) design: F2 counts from `max x cmp` (`NGhost.cmp`, backed by `storPast` in
+  `ownRaftPhys`, raised on `maybeSendAppend`'s compaction fallbacks), so after a failed snapshot the leader sends a
+  snapshot again, never older-term entries, and F3 holds without a committed case. The storage law holds of every
+  implementation by proof (all are `MemoryStorage`-based; packet, Condition 1).
+- **Decision.** (B) withdrawn by the coordinator (2026-11-30); (A) with route (b) chosen by the coordinator. Not yet applied:
+  estimated at 5-6 helper sessions, reported to the lead for the budget decision.
+
 ## 2026-11-30: `raft.switchToConfig.spec` and `raft.applyConfChange.spec` take F2 of the new `Progress` values (#66 tier 2, T2 stage 2, step 2b)
 
 - **Spec.** `raft.switchToConfig.spec` (`Spec/go_etcd_io/raft/v3/raft__switchToConfig.lean`) gains, after the `PrOkN` premise,
@@ -39,7 +65,9 @@ One entry per defect, newest first, in this format:
 - **Proposed change.** As above. The only caller is `maybeSendAppend`, which falls back to a snapshot when `Next - 1` is
   below the log's base (at most `committed`) or below the floor (`term`'s in-range error, `entries`' `ErrCompacted`; `fl ≤
   committed`), and proves it on both paths.
-- **Decision.** Taken under the brief's exception; reported to the lead. Untrusted; no axiom or `sorry`.
+- **Decision.** Taken under the brief's exception; reported to the lead. Untrusted; no axiom or `sorry`. **Withdrawn**
+  (2026-11-30, the coordinator: option (B) is unsound for the lag cut; the entry above); still in the code until (A)'s
+  first phase replaces it.
 
 ## 2026-11-30: `raft.loadState.spec` takes "not a leader" (#66 tier 2, T2 stage 2, step 2b)
 
