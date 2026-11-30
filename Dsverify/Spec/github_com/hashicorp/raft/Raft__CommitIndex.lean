@@ -23,8 +23,8 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- `(*Raft).CommitIndex()`, by any goroutine: the commit index `c` with its provenance (`cidxProv`: `0`,
-a leader commit of `i` with its quorum of acknowledgements, a follower commit within a valid request's,
-or a commit index restored at boot). -/
+or, within `i`'s durable prefix (`durLb`), a leader commit of `i` with its quorum of acknowledgements, a
+follower commit within a valid request's that `i` acknowledged (`ackIs`), or a commit index restored at boot). -/
 abbrev github_com.hashicorp.raft.Raft.CommitIndex.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i }}

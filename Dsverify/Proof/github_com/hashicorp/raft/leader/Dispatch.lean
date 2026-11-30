@@ -374,7 +374,8 @@ theorem github_com.hashicorp.raft.leader.dispatch_gen
         ([∗list] e ∈ es.filter (fun e => decide (e.kind = kCommand)), ∃ n, opTok γ e.data n) ∗ A ⊢
         |==> (logWin γ rc i (.store (s.log.length + 1) es) ∗
         (logWin γ rc i (.store (s.log.length + 1) es) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs,
-          rc.ownL A ∗ (rc.ownL (A.store (s.log.length + 1) es) ={∅, ⊤ \ ↑storeN}=∗
+          rc.ownL A ∗ (rc.ownL (A.store (s.log.length + 1) es) ∗ rc.hk.img.ar i (.store (s.log.length + 1) es)
+            ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.store (s.log.length + 1) es) ∗
             srvV rc { s with log := s.log ++ es } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc D g' ∗
             ([∗list] k ↦ e ∈ es, llogIdx γ s.term (s.log.length + 1 + k) e) ∗ B))))) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
@@ -533,7 +534,7 @@ theorem github_com.hashicorp.raft.leader.dispatch_gen
     ihave #Hifs := isRaft_ifaces r γ rc i $$ Hr
     unfold raftIfaces
     icases Hifs with ⟨%logsI, %stableI, %snapsI, %transI, %fsmI, %rpcCh, %eof, #Hlogs, #HlogStore, -⟩
-    unfold isLogStore
+    unfold isLogStoreH
     icases HlogStore with ⟨-, -, -, #HSL, -, -⟩
     have hib := inflight_bound γ rc i s (⊤ \ ↑durN) dvN_gprot_dur fs0
     iapply wp_ncmod _ _ rfl (durFactL γ rc i (E := ⊤) (by solve_ndisj) s hib)
@@ -567,9 +568,11 @@ theorem github_com.hashicorp.raft.leader.dispatch_gen
     icases Hau with ⟨%A', HownL, Hcl⟩
     iexists A'
     iframe HownL
-    iintro HownL
-    imod Hcl $$ HownL with ⟨Hsrv, Hpw, Hst, #Hidx, HB⟩
+    iintro ⟨HownL, Har⟩
+    imod Hcl $$ [HownL Har] with ⟨Hcli, Hsrv, Hpw, Hst, #Hidx, HB⟩
+    · iframe
     imodintro
+    iframe Hcli
     iintro Hlsl
     ihave #Himm := isRaft_imm r γ rc i $$ Hr
     unfold raftImm

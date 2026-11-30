@@ -120,7 +120,7 @@ theorem isRaftCore_chans : isRaftCore r γ rc i ⊢ raftChans r γ rc i := by
   iintro ⟨-, -, -, -, -, -, -, #H, -⟩; iexact H
 
 theorem isRaftCore_logStore : isRaftCore r γ rc i ⊢
-    ∃ x : GoInterfaceOk, r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗ isLogStore x rc.ownL (logWin γ rc i) ∗
+    ∃ x : GoInterfaceOk, r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗ isLogStoreH x rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
       ⌜go.typeSetContains x.ty MonotonicLogStore.ty = false⌝ := by
   iintro #H
   ihave #H2 := isRaftCore_ifaces r γ rc i $$ H
@@ -160,10 +160,15 @@ theorem isRaft_cv : isRaft r γ rc i ⊢ ⌜γ.cv = cfgDec γ.srvs⌝ := by
 /-- (#68 H2b, R5) The client's response law (`NewRaft`'s premise). -/
 theorem isRaft_respLaw : isRaft r γ rc i ⊢ ⌜respLaw rc i⌝ := by
   rw [isRaft_unseal]; unfold isRaftDef
-  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.2
+  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.2.1
+
+/-- (#68 H2b, helper rx) The client's role law (`NewRaft`'s premise). -/
+theorem isRaft_roleLaw : isRaft r γ rc i ⊢ ⌜roleLaw γ rc i⌝ := by
+  rw [isRaft_unseal]; unfold isRaftDef
+  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.2.2
 
 theorem isRaft_logStore : isRaft r γ rc i ⊢
-    ∃ x : GoInterfaceOk, r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗ isLogStore x rc.ownL (logWin γ rc i) ∗
+    ∃ x : GoInterfaceOk, r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗ isLogStoreH x rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
       ⌜go.typeSetContains x.ty MonotonicLogStore.ty = false⌝ := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
@@ -173,7 +178,7 @@ theorem isRaft_logStore : isRaft r γ rc i ⊢
 
 /-- (hraft_robust lo) The log store's contract with, under `rc.fx`, its exact `FirstIndex`. -/
 theorem isRaft_logStoreFx : isRaft r γ rc i ⊢
-    ∃ x : GoInterfaceOk, r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗ isLogStore x rc.ownL (logWin γ rc i) ∗
+    ∃ x : GoInterfaceOk, r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗ isLogStoreH x rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
       (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst x rc.ownL) := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
@@ -182,7 +187,7 @@ theorem isRaft_logStoreFx : isRaft r γ rc i ⊢
   iexists l; iframe #
 
 theorem isRaft_stableStore : isRaft r γ rc i ⊢
-    ∃ x : GoInterfaceOk, r.[Raft, go!"stable"] ↦□ (GoInterface.ok x) ∗ isStableStore x rc.ownS (stWin γ rc i) := by
+    ∃ x : GoInterfaceOk, r.[Raft, go!"stable"] ↦□ (GoInterface.ok x) ∗ isStableStoreH x rc.ownS (stWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces
@@ -255,7 +260,7 @@ theorem isRaft_durInv : isRaft r γ rc i ⊢ srvDurInv γ rc i := by
   unfold raftCells
   icases H2 with ⟨-, -, #H3, -⟩; iexact H3
 
-theorem isRaft_stateCell : isRaft r γ rc i ⊢ stateCell r rc := by
+theorem isRaft_stateCell : isRaft r γ rc i ⊢ stateCell r rc i := by
   iintro #H
   ihave #H2 := isRaft_cells r γ rc i $$ H
   unfold raftCells

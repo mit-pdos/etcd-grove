@@ -24,7 +24,7 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.collector.
 open EtcdGrove.HraftCheck EtcdGrove.HraftTrace github_com.hashicorp.raft.examples.antithesis.collector EtcdGrove.HraftCollect
 
 /-- `s.Report(r, ack)` on a collector of protocol `P` (`isCollector`), the decoded report `R` at `r`
-(its event holding `ev`, registered: `P.sent`) and the answer `ack`: an error (refused: a node that is
+(its event holding `ev`, registered: `P.sent`) and the answer `ack`: an error (`errors.New(refusedMsg)`, `newErr`: refused: a node that is
 no server, a report out of sequence, or past the checker's bounds), or nil with the receipt: accepted,
 `taken` (the checker took it, without a verdict: `AcceptLaw`, so no panic), or not accepted and
 `taken` (a resend: `DupLaw`) or `stale` (an older generation: `StaleLaw`). `ev.weight < 2^64`: the
@@ -36,7 +36,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.collector.Collector.Report.
       ⌜P.Laws ∧ ev.weight < 2 ^ 64⌝ }}
     (App (App (Val #(methods (go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.collector.Collector.ty) go!"Report" #p)) (Val #r)) (Val #ack))
   {{ (err : GoInterface), RET #err; ∃ a' : github_com.hashicorp.raft.examples.antithesis.tracer.Ack, ack ↦ a' ∗
-      (⌜err ≠ interface.nil⌝ ∨
+      (newErr err refusedMsg ∨
        ⌜err = interface.nil ∧ a'.Accepted' = true⌝ ∗ P.taken (uint.nat R.Node') R.Gen' R.Seq' ∨
        ⌜err = interface.nil ∧ a'.Accepted' = false⌝ ∗
          (P.taken (uint.nat R.Node') R.Gen' R.Seq' ∨ P.stale (uint.nat R.Node') R.Gen')) }}

@@ -25,7 +25,7 @@ open github_com.hashicorp.raft.proto
 
 theorem sim_roleOther : sim_roleOther.law := by
   intro cfg S σ V i r hS hP hi hrdy hr
-  apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (upd V i { V i with role := r })) hS hP
+  apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (upd V i (roleV (V i) r))) hS hP
   intro S1 hS1 hfr
   obtain ⟨k, hN, hidx, _, _⟩ := hS1.node hi
   have hh : (atNode (nameOf i) (evRole r)).has = fE ||| fRole ||| fNode := rfl
@@ -40,13 +40,18 @@ theorem sim_roleOther : sim_roleOther.law := by
       ↓reduceIte, decide_false, ite_ok, decide_true, andM_ok_ok]
     exact ⟨_, rfl⟩
   -- the binding's step: `BecomeFollower`, `TimeoutNow` or `BecomeCandidate`
-  obtain ⟨tr, hb⟩ : ∃ tr, S1.bind (atNode (nameOf i) (evRole r)) =
-      .ok (some { S1 with role := setStr S1.role k r, transfer := tr }) := by
+  have hown0 := hS1.own i hi k hN.1
+  have hklt : k < S1.transfer.length := (List.getElem?_eq_some_iff.mp hown0.1).1
+  obtain ⟨tr, hb, htrO, htrK⟩ : ∃ tr, S1.bind (atNode (nameOf i) (evRole r)) =
+      .ok (some { S1 with role := setStr S1.role k r, transfer := tr }) ∧
+      (∀ k', k' ≠ k → tr[k']? = S1.transfer[k']?) ∧ tr[k]? = some (roleV (V i) r).xfer := by
     simp (config := { decide := true }) only [State.bind, State.role_, hE, hn, hR, hidx, hready, str_beq,
       ev_ok_bind, ev_pure, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     rcases hr with rfl | rfl
     · simp (config := { decide := true }) only [↓reduceIte, State.becomeFollower]
-      exact ⟨_, rfl⟩
+      refine ⟨_, rfl, fun k' hk' => setBool_get_ne _ _ _ _ hk', ?_⟩
+      simp (config := { decide := true }) only [roleV, ↓reduceIte]
+      exact setBool_get_self _ _ _ hklt
     · simp (config := { decide := true }) only [↓reduceIte]
       by_cases ht : S1.tn.has (nameOf i) = true
       · have hmem : nameOf i ∈ S1.tn := by simpa [SSet.has] using ht
@@ -56,9 +61,18 @@ theorem sim_roleOther : sim_roleOther.law := by
           refine ⟨m, hm, ?_⟩
           simp [hty, hdst, State.name, get!_of hN.1]
         simp only [ht, ↓reduceIte, State.timeoutNow, hfound, Bool.not_true, Bool.false_eq_true]
-        exact ⟨_, rfl⟩
+        refine ⟨_, rfl, fun k' hk' => setBool_get_ne _ _ _ _ hk', ?_⟩
+        have hT : (V i).tnIn = true := hown0.2.mp hmem
+        simp (config := { decide := true }) only [roleV, ↓reduceIte, hT, Bool.or_true]
+        exact setBool_get_self _ _ _ hklt
       · simp only [ht, Bool.false_eq_true, ↓reduceIte, State.becomeCandidate]
-        exact ⟨_, rfl⟩
+        refine ⟨_, rfl, fun _ _ => rfl, ?_⟩
+        have hT : (V i).tnIn = false := by
+          cases h : (V i).tnIn
+          · rfl
+          · exact absurd (by simpa [SSet.has] using hown0.2.mpr h) ht
+        simp (config := { decide := true }) only [roleV, ↓reduceIte, hT, Bool.or_false]
+        exact hown0.1
   have hrole : (setStr S1.role k r)[k]? = some r := by
     unfold setStr; rw [setAt_nat]; exact set_get?_self hN.2.2.2.2.2.2.2.2.2.1
   have htrack := track_noCommit (s := S1) (ns := { S1 with role := setStr S1.role k r, transfer := tr })
@@ -87,7 +101,31 @@ theorem sim_roleOther : sim_roleOther.law := by
     have h := hS1.violated
     unfold HraftCheck.violated at h ⊢
     exact h
-  · apply Sim.frame hS1
+  · refine Sim.retn (V := upd V i { V i with role := r }) S1.transfer S1.tn ?_
+      (fun j => by
+        unfold upd roleV
+        split
+        · rename_i h; subst h; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+        · exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
+      (fun n hn => hS1.tn n (by
+        by_cases hc : r = candidate
+        · have : n ∈ setRemove S1.tn (nameOf i) := by simpa [hc] using hn
+          exact ((mem_setRemove_iff _ _ _).mp this).1
+        · simpa [hc] using hn))
+      (OwnOk.set hS1.own (server_nodup hS1) rfl hN.1 htrO
+        (fun n hn => by
+          by_cases hc : r = candidate
+          · show n ∈ (if r = candidate then setRemove S1.tn (nameOf i) else S1.tn) ↔ _
+            rw [if_pos hc]; exact mem_setRemove_ne _ _ _ hn
+          · show n ∈ (if r = candidate then setRemove S1.tn (nameOf i) else S1.tn) ↔ _
+            rw [if_neg hc])
+        htrK
+        (by
+          show nameOf i ∈ (if r = candidate then setRemove S1.tn (nameOf i) else S1.tn) ↔ _
+          by_cases hc : r = candidate
+          · rw [if_pos hc]; simp [mem_setRemove_iff, roleV, hc]
+          · rw [if_neg hc]; simp only [roleV, hc, if_false]; exact hown0.2))
+    apply Sim.frame hS1
     · rfl
     · rfl
     · rfl
@@ -96,15 +134,7 @@ theorem sim_roleOther : sim_roleOther.law := by
     · rfl
     · rfl
     · rfl
-    · intro n hn'
-      by_cases hc : r = candidate
-      · simp only [hc, ↓reduceIte] at hn'
-        unfold setRemove at hn'
-        split at hn'
-        · exact Or.inl hn'
-        · exact Or.inl (List.mem_filter.1 hn').1
-      · simp only [hc, ↓reduceIte] at hn'
-        exact Or.inl hn'
+    · intro n hn'; exact Or.inl hn'
     · intro j; by_cases hj : j = i
       · subst hj; rw [upd_self]
       · rw [upd_ne _ _ hj]
@@ -146,6 +176,17 @@ theorem sim_roleOther : sim_roleOther.law := by
       · by_cases hj : j = i
         · subst hj; rw [upd_self] at hj'; exact absurd hj' hrl
         · rw [upd_ne _ _ hj] at hj'; exact Or.inl hj'
+    · refine hS1.com.congr rfl rfl rfl rfl rfl rfl rfl (fun j => ?_) (fun j => ?_) (fun _ h => h) (fun j => ?_)
+      · by_cases hj : j = i
+        · subst hj; rw [upd_self]
+        · rw [upd_ne _ _ hj]
+      · by_cases hj : j = i
+        · subst hj; rw [upd_self]
+        · rw [upd_ne _ _ hj]
+      · by_cases hj : j = i
+        · subst hj; rw [upd_self]
+        · rw [upd_ne _ _ hj]
+    · exact hS1.own.keep rfl rfl rfl (upd_xt V i _ rfl rfl)
 
 
 theorem take_eq_of_take_eq {α : Type} {A B : List α} {k n : Nat} (h : A.take k = B.take k) (hn : n ≤ k) :
@@ -183,7 +224,7 @@ theorem prefix_chain_ok (L M : RLog) (n : Int) (hL : n ≤ (L.length : Int)) (hM
 
 theorem sim_roleLeader : sim_roleLeader.law := by
   intro cfg S σ V i hS hP hi hrdy hann hrole hlead hllog hown hQ
-  apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (upd V i { V i with role := leader })) hS hP
+  apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (upd V i { V i with role := leader, xfer := false })) hS hP
   intro S1 hS1 hfr
   obtain ⟨k, hN, hidx, _, hposN⟩ := hS1.node hi
   have hS1eq := hfr.1
@@ -303,7 +344,8 @@ theorem sim_roleLeader : sim_roleLeader.law := by
     intro l hl
     have : l ∈ leadersAdd S1.leaders { server := S1.name k, term := S1.currentTerm[k]! } := hl
     rw [mem_leadersAdd, hname, hct] at this; exact this
-  have hSim : Sim cfg (writeSucc S1 ns) σ (upd V i { V i with role := leader }) := by
+  have hSim0 : Sim cfg { writeSucc S1 ns with transfer := S1.transfer, tn := S1.tn } σ
+      (upd V i { V i with role := leader }) := by
     apply Sim.frameG hS1
     · rfl
     · intro m hm; exact Or.inl hm
@@ -386,6 +428,36 @@ theorem sim_roleLeader : sim_roleLeader.law := by
           subst this; exact hann
         · exact Or.inl h
       · exact termFn_with_sorted _ _ _ hS1.logs.ledSorted
+    · refine hS1.com.keep rfl rfl rfl ?_ ?_ rfl (hS1.com.flight_keep (fun _ h => h) (fun j => ?_) (fun j _ => ?_))
+        (fun j hj => ?_)
+      · intro l hl ho
+        show (S1.ledLog.with S1.currentTerm[k]! S1.log[k]!).has l.term = true
+        apply termFn_has_with
+        rcases hleadMem l hl with h | rfl
+        · right; exact hS1.com.ledHas l h ho
+        · left; rw [hct]
+      · intro j hj
+        by_cases hji : j = i
+        · subst hji; rw [upd_self]; exact (hS1.com.annCut j hj).congr rfl rfl
+        · rw [upd_ne _ _ hji]; exact hS1.com.annCut j hj
+      · by_cases hji : j = i
+        · subst hji; rw [upd_self]
+        · rw [upd_ne _ _ hji]
+      · by_cases hji : j = i
+        · subst hji; rw [upd_self]; exact Nat.le_refl _
+        · rw [upd_ne _ _ hji]; exact Nat.le_refl _
+      · by_cases hji : j = i
+        · subst hji; rw [upd_self]; exact hS1.com.curTerm j hj
+        · rw [upd_ne _ _ hji]; exact hS1.com.curTerm j hj
+    · exact hS1.own.keep rfl rfl rfl (upd_xt V i _ rfl rfl)
+  have hSim : Sim cfg (writeSucc S1 ns) σ (upd V i { V i with role := leader, xfer := false }) :=
+    Sim.retn S1.transfer S1.tn hSim0
+      (fun j => by
+        unfold upd
+        split
+        · rename_i h; subst h; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+        · exact ⟨rfl, rfl, rfl, rfl, rfl⟩)
+      (fun n hn => hS1.tn n hn) (own_clear hS1 hi hN.1 rfl rfl rfl rfl rfl)
   exact ⟨_, _, hst, hSim.violated, hSim⟩
 
 end HraftSim

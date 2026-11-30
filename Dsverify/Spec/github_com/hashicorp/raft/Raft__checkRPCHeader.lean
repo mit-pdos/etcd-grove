@@ -30,33 +30,33 @@ abbrev github_com.hashicorp.raft.Raft.checkRPCHeader.spec : Prop :=
   (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (p : Loc) (rq : AppendEntriesRequest),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType AppendEntriesRequest.ty) #p ∧
-       rq.RPCHeader'.ProtocolVersion' = W64 3⌝ ∗ p ↦ rq }}
+       rq.RPCHeader'.ProtocolVersion' = W64 3⌝ ∗ p ↦□ rq }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"checkRPCHeader")) (Val #rpc))
-  {{ RET #interface.nil; p ↦ rq }}) ∧
+  {{ RET #interface.nil; p ↦□ rq }}) ∧
   (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (p : Loc) (rq : RequestVoteRequest),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType RequestVoteRequest.ty) #p ∧
-       rq.RPCHeader'.ProtocolVersion' = W64 3⌝ ∗ p ↦ rq }}
+       rq.RPCHeader'.ProtocolVersion' = W64 3⌝ ∗ p ↦□ rq }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"checkRPCHeader")) (Val #rpc))
-  {{ RET #interface.nil; p ↦ rq }}) ∧
+  {{ RET #interface.nil; p ↦□ rq }}) ∧
   (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (p : Loc) (rq : RequestPreVoteRequest),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType RequestPreVoteRequest.ty) #p ∧
-       rq.RPCHeader'.ProtocolVersion' = W64 3⌝ ∗ p ↦ rq }}
+       rq.RPCHeader'.ProtocolVersion' = W64 3⌝ ∗ p ↦□ rq }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"checkRPCHeader")) (Val #rpc))
-  {{ RET #interface.nil; p ↦ rq }}) ∧
+  {{ RET #interface.nil; p ↦□ rq }}) ∧
   (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (p : Loc) (rq : TimeoutNowRequest),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType TimeoutNowRequest.ty) #p ∧
-       rq.RPCHeader'.ProtocolVersion' = W64 3⌝ ∗ p ↦ rq }}
+       rq.RPCHeader'.ProtocolVersion' = W64 3⌝ ∗ p ↦□ rq }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"checkRPCHeader")) (Val #rpc))
-  {{ RET #interface.nil; p ↦ rq }}) ∧
+  {{ RET #interface.nil; p ↦□ rq }}) ∧
   (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (p : Loc) (rq : InstallSnapshotRequest),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      ⌜rpc.Command' = interface.mkOk (go.GoType.PointerType InstallSnapshotRequest.ty) #p ∧
-       rq.RPCHeader'.ProtocolVersion' = W64 3⌝ ∗ p ↦ rq }}
+       rq.RPCHeader'.ProtocolVersion' = W64 3⌝ ∗ p ↦□ rq }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"checkRPCHeader")) (Val #rpc))
-  {{ RET #interface.nil; p ↦ rq }})
+  {{ RET #interface.nil; p ↦□ rq }})
 
 end spec
 

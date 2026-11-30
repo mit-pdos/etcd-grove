@@ -76,9 +76,30 @@ theorem upToDate_logOf {S : State} {k : Nat} {L : RLog} (hL : S.log[k]! = logOf 
   · simp; omega
   · simp [hlen]; omega
 
+/-- The view after a stable-store write announced, with `transfer` cleared, is `annV`'s but in `xfer`. -/
+theorem annX_fields (V : SID → NodeV) (i : SID) (w : Write) :
+    ∀ j, (upd V i { V i with ann := some w, xfer := false } j).dur = (annV V i w j).dur ∧
+      (upd V i { V i with ann := some w, xfer := false } j).ann = (annV V i w j).ann ∧
+      (upd V i { V i with ann := some w, xfer := false } j).role = (annV V i w j).role ∧
+      (upd V i { V i with ann := some w, xfer := false } j).applied = (annV V i w j).applied ∧
+      (upd V i { V i with ann := some w, xfer := false } j).flight = (annV V i w j).flight := by
+  intro j
+  unfold annV upd
+  split <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- `OwnOk` after a step of node `i` that clears its `transfer` and keeps `tn`. -/
+theorem own_clear {cfg : Config} {S1 X : State} {σ : PState} {V : SID → NodeV} {i : SID} {k : Nat} {v' : NodeV}
+    (hS1 : Sim cfg S1 σ V) (hi : i ∈ σ.srvs) (hk : S1.cfg.server[k]? = some (nameOf i))
+    (hcfg : X.cfg = S1.cfg) (htr : X.transfer = setBool S1.transfer k false) (htn : X.tn = S1.tn)
+    (hx : v'.xfer = false) (ht : v'.tnIn = (V i).tnIn) : OwnOk X σ (upd V i v') := by
+  have h0 := hS1.own i hi k hk
+  have hlt : k < S1.transfer.length := (List.getElem?_eq_some_iff.mp h0.1).1
+  refine OwnOk.set hS1.own (server_nodup hS1) hcfg hk (fun k' hk' => by rw [htr]; exact setBool_get_ne _ _ _ _ hk')
+    (fun n _ => by rw [htn]) (by rw [htr, hx]; exact setBool_get_self _ _ _ hlt) (by rw [htn, ht]; exact h0.2)
+
 theorem sim_stableSetAdopt : sim_stableSetAdopt.law := by
   intro cfg S σ V i j t hS hP hi hrdy hann hlt hji hj htok hrole
-  apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.term t))) hS hP
+  apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (upd V i { V i with ann := some (.term t), xfer := false })) hS hP
   intro S1 hS1 hfr
   obtain ⟨k, hN, hidx, _, _⟩ := hS1.node hi
   obtain ⟨kj, hNj, _, _, hposNj⟩ := hS1.node hj
@@ -144,6 +165,8 @@ theorem sim_stableSetAdopt : sim_stableSetAdopt.law := by
           get!_of hN.2.2.2.2.2.2.1, get!_of hN.2.2.2.2.2.2.2.1]; decide)
     (Int.lt_irrefl _)
   refine ⟨_, _, hst, violated_keep hS1.violated rfl rfl rfl, ?_⟩
+  refine Sim.retn (V := annV V i (.term t)) S1.transfer S1.tn ?_ (annX_fields V i _) (fun n hn => hS1.tn n hn)
+    (own_clear hS1 hi hN.1 rfl rfl rfl rfl rfl)
   apply Sim.frame hS1
   · rfl
   · rfl
@@ -200,6 +223,11 @@ theorem sim_stableSetAdopt : sim_stableSetAdopt.law := by
     · rw [annV_ne _ _ hji']; exact hS1.voteRec j' hj'
   · exact hS1.logs.annW (w := .term t) hann (fun _ => rfl) (by intro f es h; cases h)
       (by intro a b h; cases h) rfl
+  · exact hS1.com.ann rfl rfl rfl rfl rfl rfl (setInt_raise hN.2.2.1 (by rw [hcur]; omega)).1
+      (setInt_raise hN.2.2.1 (by rw [hcur]; omega)).2
+      (fun _ => annCut_stable (by intro f es h; cases h) (by intro a b h; cases h) (by intro a h; cases h))
+      (fun _ h => h) hann (by show (V i).dur.term ≤ t; omega)
+  · unfold annV; exact hS1.own.keep rfl rfl rfl (upd_xt V i _ rfl rfl)
 
 /-- A term not over: some server is at it. -/
 theorem not_over {S : State} {k : Nat} {T : Int} (hk : S.currentTerm[k]? = some T) : S.over T = false := by
@@ -331,6 +359,10 @@ theorem sim_stableSetVoteCand : sim_stableSetVoteCand.law := by
     · rw [annV_ne _ _ hji']; exact hS1.voteRec j' hj'
   · exact hS1.logs.annW (w := .vcand c) hann (fun _ => rfl) (by intro f es h; cases h)
       (by intro a b h; cases h) rfl
+  · exact hS1.com.ann rfl rfl rfl rfl rfl rfl rfl (terms_same rfl)
+      (fun _ => annCut_stable (by intro f es h; cases h) (by intro a b h; cases h) (by intro a h; cases h))
+      (fun _ h => h) hann (Nat.le_refl _)
+  · unfold annV; exact hS1.own.keep rfl rfl rfl (upd_xt V i _ rfl rfl)
 
 theorem nameOf_ne_nil {c : SID} (h : c ≠ []) : nameOf c ≠ [] := by
   unfold nameOf; simp [h]
@@ -481,6 +513,13 @@ theorem sim_stableSetVoteTerm : sim_stableSetVoteTerm.law := by
         rw [mem_votesAdd]; exact Or.inl hc'
     · exact hS1.logs.annW (w := .vterm (V i).dur.term) hann (fun _ => rfl) (by intro f es h; cases h)
         (by intro a b h; cases h) rfl
+    · exact hS1.com.ann rfl rfl rfl rfl rfl rfl rfl (terms_same rfl)
+        (fun _ => AnnCut.vterm rfl (by
+          have h1 := (hS1.voteRec i hi).1
+          rw [hcur] at h1
+          exact Nat.lt_of_le_of_ne h1 hvt))
+        (fun _ h => h) hann (Nat.le_refl _)
+    · unfold annV; exact hS1.own.keep rfl rfl rfl (upd_xt V i _ rfl rfl)
   obtain ⟨notes, hst⟩ := step_write (ns := S1.remember ns0 k (S1.pre k)) hE (Or.inl rfl) hn hidx hb
     (by
       simp (config := { decide := true }) only [State.notes, State.electing, hE, hK, hV, hn, hidx, hready,
@@ -503,7 +542,7 @@ theorem sim_stableSetVoteTerm : sim_stableSetVoteTerm.law := by
 
 theorem sim_stableSetElect : sim_stableSetElect.law := by
   intro cfg S σ V i k0 hS hP hi hrdy hann hrole hk0 hmay
-  apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.term ((V i).dur.term + 1))) ∧
+  apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (upd V i { V i with ann := some (.term ((V i).dur.term + 1)), xfer := false }) ∧
     TokOk S2 (.fact (voteFactOf i ((V i).dur.term + 1) (V i).dur.log.length
       (github_com.hashicorp.raft.proto.lastTerm (V i).dur.log)))) hS hP
   intro S1 hS1 hfr
@@ -526,8 +565,7 @@ theorem sim_stableSetElect : sim_stableSetElect.law := by
     unfold State.mayStartElection
     rcases hmay with h | h | ⟨Q, hQnd, hQ, hQlen⟩
     · rw [hcfgEq, h]; rfl
-    · have : S1.transfer = S.transfer := by rw [hS1eq]
-      rw [this, h]; simp
+    · rw [get!_of (hS1.own i hi k hN.1).1, h]; simp
     · have hq : S1.isQuorum (S1.preGranted k) = true := by
         unfold State.preGranted
         simp only [hname]
@@ -590,7 +628,8 @@ theorem sim_stableSetElect : sim_stableSetElect.law := by
     rw [hct]; push_cast; exact setInt_get?_self hct3
   have hc' : ({ V i with ann := some (Write.term ((V i).dur.term + 1)) } : NodeV).cur = { (V i).dur with term := (V i).dur.term + 1 } := by
     unfold NodeV.cur Dur.after Write.apply; rfl
-  have hSim : Sim cfg (writeSucc S1 (S1.remember ns0 k (S1.pre k))) σ (annV V i (.term ((V i).dur.term + 1))) := by
+  have hSim0 : Sim cfg { writeSucc S1 (S1.remember ns0 k (S1.pre k)) with transfer := S1.transfer, tn := S1.tn } σ
+      (annV V i (.term ((V i).dur.term + 1))) := by
     apply Sim.frameG hS1
     · rfl
     · intro m hm
@@ -647,6 +686,21 @@ theorem sim_stableSetElect : sim_stableSetElect.law := by
       · rw [annV_ne _ _ hji']; exact hS1.voteRec j' hj'
     · exact hS1.logs.annW (w := .term ((V i).dur.term + 1)) hann (fun _ => rfl) (by intro f es h; cases h)
         (by intro a b h; cases h) rfl
+    · exact hS1.com.ann rfl rfl rfl rfl rfl rfl (setInt_raise hct3 (by rw [hct]; omega)).1
+        (setInt_raise hct3 (by rw [hct]; omega)).2
+        (fun _ => annCut_stable (by intro f es h; cases h) (by intro a b h; cases h) (by intro a h; cases h))
+        (fun m hm => by
+          show m ∈ (S1.remember ns0 k (S1.pre k)).msgs
+          rw [hmsgs2, ev_mem_factsAdd]; exact Or.inl hm) hann (Nat.le_succ _)
+    · unfold annV; exact hS1.own.keep rfl rfl rfl (upd_xt V i _ rfl rfl)
+  have hSim : Sim cfg (writeSucc S1 (S1.remember ns0 k (S1.pre k))) σ
+      (upd V i { V i with ann := some (.term ((V i).dur.term + 1)), xfer := false }) :=
+    Sim.retn S1.transfer S1.tn hSim0 (annX_fields V i _) (fun n hn => hS1.tn n (by
+        have : n ∈ S1.tn := hn
+        exact this) |>.imp (fun m hm => ⟨by
+          show m ∈ (S1.remember ns0 k (S1.pre k)).msgs
+          rw [hmsgs2, ev_mem_factsAdd]; exact Or.inl hm.1, hm.2⟩))
+      (own_clear hS1 hi hN.1 rfl rfl rfl rfl rfl)
   obtain ⟨notes, hst⟩ := step_write (ns := S1.remember ns0 k (S1.pre k)) hE (Or.inl rfl) hn hidx hb
     (by
       simp (config := { decide := true }) only [State.notes, State.electing, hE, hK, hV, hI, hn, hidx, hready,
@@ -671,6 +725,7 @@ theorem sim_stableSetElect : sim_stableSetElect.law := by
   show _ ∈ (S1.remember ns0 k (S1.pre k)).msgs
   rw [hmsgs2, ev_mem_factsAdd]; exact Or.inr rfl
 
+set_option maxHeartbeats 400000 in
 theorem sim_stableSetSame : sim_stableSetSame.law := by
   intro cfg S σ V i hS hP hi hrdy hann
   apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.term (V i).dur.term))) hS hP
@@ -753,6 +808,23 @@ theorem sim_stableSetSame : sim_stableSetSame.law := by
     · rw [annV_ne _ _ hji']; exact hS1.voteRec j' hj'
   · exact hS1.logs.annW (w := .term (V i).dur.term) hann (fun _ => rfl) (by intro f es h; cases h)
       (by intro a b h; cases h) rfl
+  · refine hS1.com.keep rfl rfl rfl (fun l hl ho => hS1.com.ledHas l hl ho) (fun j hj => ?_) rfl
+      (hS1.com.flight_keep (fun _ h => h) (fun j => ?_) (fun j _ => ?_)) ?_
+    · by_cases e : j = i
+      · subst e; rw [annV_self]
+        exact annCut_stable (by intro f es h; cases h) (by intro a b h; cases h) (by intro a h; cases h)
+      · rw [annV_ne _ _ e]; exact hS1.com.annCut j hj
+    · by_cases e : j = i
+      · subst e; rw [annV_self]
+      · rw [annV_ne _ _ e]
+    · by_cases e : j = i
+      · subst e; rw [annV_self, hc']; exact Nat.le_refl _
+      · rw [annV_ne _ _ e]; exact Nat.le_refl _
+    · intro j hj
+      by_cases e : j = i
+      · subst e; rw [annV_self]; simp [NodeV.cur, Dur.after, Write.apply]
+      · rw [annV_ne _ _ e]; exact hS1.com.curTerm j hj
+  · unfold annV; exact hS1.own.keep rfl rfl rfl (upd_xt V i _ rfl rfl)
 
 end HraftSim
 end EtcdGrove

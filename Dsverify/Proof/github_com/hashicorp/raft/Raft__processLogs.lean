@@ -270,7 +270,7 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
       simp only [hMx, Option.getD_none, Option.isSome_none]
       ihave #Hls := isRaftCore_logStore r γ rc i $$ Hr
       icases Hls with ⟨%lsx, #Hlsp, #Hls, -⟩
-      iunfold isLogStore at Hls
+      iunfold isLogStoreH at Hls
       icases Hls with ⟨-, -, #HGet, -⟩
       wp_auto
       wp_bind

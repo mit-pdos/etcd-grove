@@ -204,7 +204,7 @@ instance dur_countable : Pos.Countable Dur :=
       exact h)
 
 instance nodeV_countable : Pos.Countable NodeV :=
-  Pos.Countable.ofInjective (fun v => Pos.Countable.encode (v.dur, v.ann, v.role, v.applied, v.flight))
+  Pos.Countable.ofInjective (fun v => Pos.Countable.encode (v.dur, v.ann, v.role, v.applied, v.flight, v.xfer, v.tnIn))
     (by
       intro a b h
       have h := Pos.encode_inj h
@@ -214,12 +214,14 @@ instance nodeV_countable : Pos.Countable NodeV :=
       exact h)
 
 /-- A token as a sum (its encoding). -/
-def Tok.toSum : Tok → Fact ⊕ (Str × Int) ⊕ (Str × Int) ⊕ (Str × Int × Str) ⊕ Str
+def Tok.toSum : Tok → Fact ⊕ (Str × Int) ⊕ (Str × Int) ⊕ (Str × Int × Str) ⊕ Str ⊕ (Str × Int) ⊕ (Int × Int)
   | .fact m => .inl m
   | .term n x => .inr (.inl (n, x))
   | .leader n T => .inr (.inr (.inl (n, T)))
   | .vote j T c => .inr (.inr (.inr (.inl (j, T, c))))
-  | .ready n => .inr (.inr (.inr (.inr n)))
+  | .ready n => .inr (.inr (.inr (.inr (.inl n))))
+  | .cidx n c => .inr (.inr (.inr (.inr (.inr (.inl (n, c))))))
+  | .recd T c => .inr (.inr (.inr (.inr (.inr (.inr (T, c))))))
 
 instance tok_countable : Pos.Countable Tok :=
   Pos.Countable.ofInjective (fun t => Pos.Countable.encode t.toSum)

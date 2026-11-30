@@ -245,7 +245,7 @@ theorem server.wp_proof
   iunfold srvPkg at Hpkg
   icases Hpkg with ⟨#Hinv, Hbun, #Hfr, #Hls⟩
   iunfold srvBundle at Hbun
-  icases Hbun with ⟨#Hvot, Hown, Hdur, Htc, Hlcp, Hcc⟩
+  icases Hbun with ⟨#Hvot, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, #Hii⟩
   -- the codec
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
@@ -414,7 +414,7 @@ theorem server.wp_proof
     unfold initSrv; split <;> rfl
   ihave Hvac : srvVacant (K.γs n) (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) (sidOf (W64 (j : Int)))
-      (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) $$ [Hown Hdur Hlcp Htc Hcc Hl1 Hkv2 Hssown]
+      (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) $$ [Hown Hdur Hlcp Htc Hcc Hl1 Hkv2 Hssown Hq1]
   · unfold srvVacant latestDurV freshDur
     dsimp only
     rw [hid, hic]
@@ -442,10 +442,22 @@ theorem server.wp_proof
     · isplitr; · unfold latestOk; itrivial
       ileft; ipureintro; rfl
     unfold tpRes dpRes
-    isplitr <;> itrivial
+    first
+      | (isplitr <;> itrivial)
+      | (isplitr; · itrivial
+         isplitr; · itrivial
+         iexists _; iexact Hq1)
   iapply fupd_wp
-  imod (raft_arm (K.γs n) (sidOf (W64 (j : Int))) (E := ⊤) _ _) $$ Hvac
-    with ⟨%dn, #Hdi, -, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
+  -- (#68 H2b, hook R9) the kit's quarter of the image, from its invariant, for the arm's resync
+  ihave #HIF := imgFree_inv (K.γs n) (sidOf (W64 (j : Int))) $$ Hii
+  imod (imgFree_open (K.γs n) (nroot .@ "hraftimg") (sidOf (W64 (j : Int))) ⊤ (fun _ _ => CoPset.mem_full)) $$ HIF
+    with ⟨%mc, Hq2, Hicl⟩
+  imod (raft_arm (K.γs n) (sidOf (W64 (j : Int))) (E := ⊤ \ ↑(nroot .@ "hraftimg"))
+      (by unfold gprotN; solve_ndisj) _ _ _) $$ [Hvac Hq2]
+    with ⟨%dn, #Hdi, -, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot, ⟨%mc', Hq2⟩⟩
+  · iframe; iframe #
+  imod Hicl $$ %mc' Hq2 with -
+  ihave #HIL := imgLaw_inv (K.γs n) ownSS (sidOf (W64 (j : Int))) $$ Hii
   imodintro
   -- the stores' contracts over raft's window families
   ihave #HLS2 := inmem_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
@@ -454,15 +466,18 @@ theorem server.wp_proof
   ihave #HST2 := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb
     (stWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hstb
+  ihave #HLS2 := isLogStore_triv _ _ _ (sidOf (W64 (j : Int))) $$ HLS2
+  ihave #HST2 := isStableStore_triv _ _ _ (sidOf (W64 (j : Int))) $$ HST2
   -- the snapshot store's contract at raft's close obligation for the armed context
   ihave #HSS := HSS $$ %(snapWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int))))
   wp_apply (wp_NewRaft hTB cp c _ ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ rpcCh (K.γs n) (sidOf (W64 (j : Int)))
       { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)
-    $$ [$Hcp $HFSM $HLS2 $HST2 $HSS $Heof $HT $Hinv $Hvot $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+    $$ [$Hcp $HFSM $HLS2 $HST2 $HSS $Heof $HT $Hinv $HIL $Hvot $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
-  · isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, respLaw_trivial _ _ rfl⟩
+  · isplitr; · iapply role_trivial
+    isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, respLaw_trivial _ _ rfl, roleLaw_trivial _ _ _ rfl⟩
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inl HrclF

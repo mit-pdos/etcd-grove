@@ -38,7 +38,7 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
   ihave ⟨%x, #Hstx, #Hss⟩ := isRaft_stableStore r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   ihave ⟨#HInv, -⟩ := isRaft_proto r γ rc i $$ Hr
-  unfold isStableStore
+  unfold isStableStoreH
   icases Hss with ⟨#HgetU, #HsetU, #Hget, #Hset⟩
   obtain ⟨Ht, Hv, Hup⟩ := Hpre
   have Hwt : (W64 (s.term : Int)) = t := by rw [← Ht]; word
@@ -46,7 +46,7 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
   ihave Hwin := set_voteCand_win γ rc i s sst g c li lt Hv Hup
     iprop(srvV rc s ∗ stVS rc { sst with bytes := sst.bytes.insert (go!"LastVoteCand" : List w8) c } g ∗
       ghostVar rc.dur.role (1 : Qp).half st)
-    $$ Hdur Hs Hst Hci Ha Hro
+    $$ HInv Hdur Hs Hst Hci Ha Hro
   ihave ⟨HW, HAU⟩ := Hwin $$ []
   · iintro Hro Hs Hst; imodintro; iframe
   wp_auto
@@ -59,9 +59,11 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
   icases HAU with ⟨%D0, Hown, Hcl⟩
   iexists D0
   iframe Hown
-  iintro Hown
-  imod Hcl $$ Hown with ⟨Hs, Hst, Hro⟩
+  iintro ⟨Hown, Har⟩
+  imod Hcl $$ [Hown Har] with ⟨Hcli, Hs, Hst, Hro⟩
+  · iframe
   imodintro
+  iframe Hcli
   wp_auto
   -- the second write: `SetUint64(LastVoteTerm, t)`, the vote
   have Hc : ({ sst with bytes := sst.bytes.insert (go!"LastVoteCand" : List w8) c } : StableAbs).bytes.lookup
@@ -87,9 +89,11 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
   icases HAU with ⟨%D0, Hown, Hcl⟩
   iexists D0
   iframe Hown
-  iintro Hown
-  imod Hcl $$ Hown with ⟨Hpw, Hs, #Hvo, Hst, Hro⟩
+  iintro ⟨Hown, Har⟩
+  imod Hcl $$ [Hown Har] with ⟨Hcli, Hpw, Hs, #Hvo, Hst, Hro⟩
+  · iframe
   imodintro
+  iframe Hcli
   wp_auto
   iapply HΦ
   iframe; iframe #
