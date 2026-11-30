@@ -53,7 +53,7 @@ theorem tCandOk_snap1 {o : TOracle} {c : TCand} {d : WalDur} (hok : tMemOk o c d
   obtain ⟨-, -, -, h4, h5, h6, h7, h8, h9, h10, -⟩ := hok
   refine ⟨?_, h5, h6, Nat.le_trans h7 (Nat.le_max_left _ _), h8, ?_, hs⟩
   · rw [tSnapO1_hist, h4]
-    refine ⟨(tCandHist o c).length, ?_, ?_, Or.inl ?_⟩
+    refine tImgR_of_img ⟨(tCandHist o c).length, ?_, ?_, Or.inl ?_⟩
     · unfold tCandMark tCandHist tSnapO1
       simp only [List.length_append]; omega
     · simp

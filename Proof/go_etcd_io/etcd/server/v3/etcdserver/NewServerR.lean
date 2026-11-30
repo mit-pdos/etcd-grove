@@ -286,6 +286,8 @@ theorem NewServer.wp_proofRG
   icases srvFilesCH_idxLe _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hidx⟩
   -- (row 3, 2026-11-29) its read's commit within its last index, for the restart's handover
   icases srvFilesCH_commitLe _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hcle⟩
+  -- (R3-38, review F1) its saved commits monotone, for the restart's handover
+  icases srvFilesCH_commitMono _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hcmono⟩
   rw [Hρo] at Himp
   ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A₀ $$ []
   · rw [← Hρo]; iexact HA
@@ -538,7 +540,7 @@ theorem NewServer.wp_proofRG
     ipureintro; exact ⟨Hl'b, Hag⟩
   -- (P5, 2026-11-25: until then the durability allocated here, `wal.restartOk_start`) the restart's
   -- handover of the WAL, for the crash-aware durability `bootstrappedRaft.newRaftNode` allocates
-  icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl (γ.snapLoc id) S i _ Hl0len Hidx Hcle $$ [Hwal Hwsi Hl0] with
+  icases wal.restartOk_startRK cfg id cid bw.w' σ Hs γ.cl (γ.snapLoc id) S i _ Hl0len Hidx Hcle Hcmono $$ [Hwal Hwsi Hl0] with
     ⟨%hw, %Hhw, Hwrec, %Hwvok, Hwsi, Hwalo, Hwmeta, Hwpurge, %HwDir⟩
   · iframe Hwal Hwsi Hl0 Hdang
   iStructNamed Hbc

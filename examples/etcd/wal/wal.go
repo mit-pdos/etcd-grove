@@ -189,7 +189,7 @@ func restartRead(lg *zap.Logger, walDir string, m *member) (uint64, contents, *e
 		_, st, ents, err3 := w.ReadAll()
 		if err3 == nil {
 			if w.RecordSnapshotDrop() != nil {
-				w.Close()
+				// as after a failed Save (member.save): the handle is unusable, and Close would sync again
 				return readFail, c, nil
 			}
 			c.hs = hardState{term: st.GetTerm(), vote: st.GetVote(), commit: st.GetCommit()}

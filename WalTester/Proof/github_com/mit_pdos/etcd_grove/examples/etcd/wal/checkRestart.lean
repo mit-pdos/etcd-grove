@@ -3,6 +3,9 @@ module
 
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.checkRestart
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.copyOps
+public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.needsDrop
+public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.walLastHS
+public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.RestartPure
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.walImgs
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.openBound
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.walReadCut
@@ -44,7 +47,9 @@ theorem checkRestart.wp_proof (wp_copyOps : copyOps.spec (GF := GF) (hG := hG))
     (wp_openBound : openBound.spec (GF := GF) (hG := hG))
     (wp_walReadCut : walReadCut.spec (GF := GF) (hG := hG))
     (wp_contentsEq : contentsEq.spec (GF := GF) (hG := hG))
-    (wp_addCand : addCand.spec (GF := GF) (hG := hG)) :
+    (wp_addCand : addCand.spec (GF := GF) (hG := hG))
+    (wp_needsDrop : needsDrop.spec (GF := GF) (hG := hG))
+    (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG)) :
     checkRestart.spec (GF := GF) (hG := hG) := by
   intro vo vc o c hwf hne
   wp_start as ⟨Ho, #Hc⟩
@@ -238,7 +243,7 @@ theorem checkRestart.wp_proof (wp_copyOps : copyOps.spec (GF := GF) (hG := hG))
             "k" ∷ k_ptr ↦ k ∗ "next" ∷ next_ptr ↦ nx' ∗
             "Hnx" ∷ candsOwn nx' (((tImgs (tCandHist o cd) (tCandMark o cd)).take (sint.nat k)).foldl
               (fun nx img => if tImgReads img cd.pur c then
-                tAddCand img (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
+                tAddCand (tRestartHist img) (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
                 else nx) ((o.cands.take (sint.nat ci)).foldl (tCandNext o c) [])) ∗
             "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z is.len⌝ : IProp GF) $$ [k next Hnx]
         · iexists W64 0, nx
@@ -286,7 +291,7 @@ theorem checkRestart.wp_proof (wp_copyOps : copyOps.spec (GF := GF) (hG := hG))
             have himl63 : img.length < 2 ^ 63 := by have := Himvl.2; word
             have hstep := foldl_take_succ
               (fun nx img => if tImgReads img cd.pur c = true then
-                tAddCand img (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
+                tAddCand (tRestartHist img) (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
                 else nx)
               ((o.cands.take (sint.nat ci)).foldl (tCandNext o c) [])
               (tImgs (tCandHist o cd) (tCandMark o cd)) (sint.nat k) img Himg
@@ -338,21 +343,76 @@ theorem checkRestart.wp_proof (wp_copyOps : copyOps.spec (GF := GF) (hG := hG))
                 wp_if_destruct
                 · subst Hif
                   iterate 3 (try simp only [hb4, _root_.and_self, ↓reduceIte]; try wp_auto)
-                  rw [Hcdf.2]
-                  wp_apply (wp_addCand nx' iv _ img
-                    (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur) $$ [Hnx]
-                    as %nx2 Hnx2
-                  · iframe
-                    iexact Himgr
-                  wp_for_post
-                  wp_for_post
-                  iframe
-                  iexists k + W64 1, nx2
-                  have hreads : tImgReads img cd.pur c' = true :=
-                    tImgReads_true (kk := uint.nat kk) ⟨by omega, by omega⟩ (by rw [hWkk, hr])
-                  rw [hk1, hstep, if_pos hreads]
-                  iframe
-                  ipureintro; constructor <;> word
+                  -- the drop record when one is pending (`tRestartHist`)
+                  wp_apply (wp_needsDrop iv img)
+                  · iexact Himgr
+                  cases hnd : tNeedsDrop img
+                  case true =>
+                    wp_auto
+                    wp_apply (wp_copyOps iv img) as %s1 ⟨%vs1, Hs1, Hs1cap, #Hs1el⟩
+                    · iexact Himgr
+                    wp_apply (wp_walLastHS iv img)
+                    · iexact Himgr
+                    try wp_auto
+                    imod ownSlice_persist $$ Hs1 with #Hs1
+                    wp_apply wp_slice_literal
+                    isplitr
+                    · ipureintro; rfl
+                    iintro %osl ⟨Hosl, -⟩
+                    wp_apply (wp_slice_append_persistent (V := walOp) s1 vs1 _ _ (DFrac.own 1))
+                      $$ [Hs1 Hs1cap Hosl] as %s2 ⟨#Hs2, -, -⟩
+                    · iframe; iframe #
+                    wp_auto
+                    ihave Hnil : (slice.nil : GoSlice) ↦* ([] : List TEnt) $$ []
+                    · iapply ownSlice_nil
+                    ipersist Hnil
+                    ihave #Hrh : opsRep s2 (tRestartHist img) $$ []
+                    · unfold tRestartHist
+                      rw [if_pos hnd]
+                      iunfold opsRep
+                      iexists _
+                      iframe Hs2
+                      iapply opsElems_snoc
+                      iframe Hs1el
+                      unfold opRep tDropOp
+                      iframe Hnil
+                      ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+                    rw [Hcdf.2]
+                    wp_apply (wp_addCand nx' _ _ (tRestartHist img)
+                      (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur) $$ [Hnx]
+                      as %nx2 Hnx2
+                    · iframe
+                      iexact Hrh
+                    wp_for_post
+                    wp_for_post
+                    iframe
+                    iexists k + W64 1, nx2
+                    have hreads : tImgReads img cd.pur c' = true :=
+                      tImgReads_true (kk := uint.nat kk) ⟨by omega, by omega⟩ (by rw [hWkk, hr])
+                    rw [hk1, hstep, if_pos hreads]
+                    iframe
+                    ipureintro; constructor <;> word
+                  case false =>
+                    wp_auto
+                    ihave #Hrh : opsRep iv (tRestartHist img) $$ []
+                    · unfold tRestartHist
+                      rw [if_neg (by simp [hnd])]
+                      iexact Himgr
+                    rw [Hcdf.2]
+                    wp_apply (wp_addCand nx' _ _ (tRestartHist img)
+                      (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur) $$ [Hnx]
+                      as %nx2 Hnx2
+                    · iframe
+                      iexact Hrh
+                    wp_for_post
+                    wp_for_post
+                    iframe
+                    iexists k + W64 1, nx2
+                    have hreads : tImgReads img cd.pur c' = true :=
+                      tImgReads_true (kk := uint.nat kk) ⟨by omega, by omega⟩ (by rw [hWkk, hr])
+                    rw [hk1, hstep, if_pos hreads]
+                    iframe
+                    ipureintro; constructor <;> word
                 · wp_for_post
                   iframe
                   iexists kk + W64 1

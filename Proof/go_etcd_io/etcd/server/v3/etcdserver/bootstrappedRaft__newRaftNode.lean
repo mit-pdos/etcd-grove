@@ -237,8 +237,8 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
         iframe Hl Hncfg Hst0
         isplitr
         · ipureintro; rw [Hll, Hcfg.applied]; simp
-        -- (2026-11-29, lean) the records' commit is at least their base (`StorageHoldsHF`): raft
-        -- restarts at their own hard state
+        -- (2026-11-29) the records' commit is at least their base (`StorageHoldsHF`): raft restarts at
+        -- their own hard state
         iExactEq Hdrv; rw [StorContents.rhs_of_le σ Hhold.2.2.2.2.2.1]; rfl
       iexists νk
       simp only [RNBoot.view]

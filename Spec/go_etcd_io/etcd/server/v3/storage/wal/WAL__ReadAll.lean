@@ -32,6 +32,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [W : WalGS GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 
+/-- (R3-38) **The drop a write-mode `ReadAll` of the history `I` leaves pending** (`w.drop`, wal.go:850-854):
+the hard state read when `walNeedsDrop I`. -/
+def walPendDrop (I : WalHist) : Option HardStateM :=
+  if walNeedsDrop I then some (walLastHS I) else none
+
 /-- **`w.ReadAll()`** (S/wal.go:512-684, write mode, with F-Z and F-N4): from the newest valid
 snapshot `s` (the atomic precondition's premise, as the main tree's), decode every record of the
 files `Open` selected (`decoder.Decode` to `io.EOF`; a torn or corrupt tail is an error: plan
@@ -43,8 +48,12 @@ The atomic precondition's second premise (unit `locks`, session 5; ledger 2026-1
 at least `walOpenPos` at `s`, as `Open(s)`'s update left it (the client, which did that `Open`, knows it): the
 handle registers the read segments' range at it (`walDirLks`, the purge's tie).
 
+The third premise (R3-38, `notes/axiom-review/r3-38-marker-contract.md` §7a): the saved commits monotone
+(`walCommitMono`), under which the loop's undoing of a dropped start record is the reader's `walLive`.
+
 *Success*: the read is `walReadAllOk` of the history (the fold from a position between the read
-position and `walOpenPos`, at the fixed base `s`); the handle appends (`walOpenWF`), the history is
+position and `walOpenPos`, at the fixed base `s`); the handle appends, with the drop the read decided
+pending (`walOpenWFD … (walPendDrop I)`, which `RecordSnapshotDrop` takes), the history is
 synced (`walSyncedLb`) and named (`walNamed`), the handle's length fact and purge right. *Error*
 (an I/O error, a record the fold rejects, `ErrSnapshotNotFound`/`ErrSnapshotMismatch`): the handle is
 failed (`walReadFailedF`, only `Close` takes it). Both arms give `Q d`: the history is not changed,
@@ -61,7 +70,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (P : WalPbIn GF) (
       walOpeningF w dir s i ∗
       AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗
           ⌜some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∧
-            walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl⌝ }> @ walAuMask, ∅
+            walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM)⌝ }> @ walAuMask, ∅
         <{ WalFs.walDiskAtI dir i d, COMM Q d }> }}
     (App (Val (w @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.wal.WAL.ty @!! go!"ReadAll"))
       (Val #()))
@@ -71,7 +80,8 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (P : WalPbIn GF) (
       ((⌜err ≠ GoInterface.nil⌝ ∗ walReadFailedF Mr w dir) ∨
        (⌜err = GoInterface.nil⌝ ∗ ∃ (σ : StorContents) (esL : List Loc),
         ⌜walReadAllOk (d.H.map WalOpG.toM) d.cut s σ⌝ ∗ P.hsIn hp σ.hs ∗ sl ↦*□ esL ∗
-        walEntsIn P esL σ.ents ∗ mdp ↦*□ d.metadata ∗ walOpenWFI P Mr w dir i ∗
+        walEntsIn P esL σ.ents ∗ mdp ↦*□ d.metadata ∗
+        walOpenWFD P Mr w dir i (walPendDrop (d.H.map WalOpG.toM)) ∗
         WalFs.walNamed dir i ∗ WalFs.walSyncedLb dir i d.H.length ∗ WalFs.walLenLb w dir i d.H.length ∗
         WalFs.walPurgeW w dir)) }}
 

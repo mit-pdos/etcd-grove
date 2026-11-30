@@ -30,7 +30,10 @@ GOOSE = dict(
     packages=[".", "./examples/snapstore", "./examples/hraftnet/rpctransport",
               "./examples/hraftnet/service", "./examples/hraftnet",
               # hraft_robust (notes/dsv-hraft.md): the durable stores and the restartable servers
-              "./examples/hraftnet/disk", "./examples/hraftnet/rserver"],
+              "./examples/hraftnet/disk", "./examples/hraftnet/rserver",
+              # #68 H1 (notes/hraft-antithesis-plan.md): the Go transcription of Antithesis's
+              # HashicorpRaft.tla + RaftBinding.tla (not its `!goose` verdict.go, ndjson, cmd)
+              "./examples/antithesis/check"],
     owned=[os.path.join("github_com", "hashicorp")],
     std_models=["net/rpc", "net/http"],
 )
@@ -48,7 +51,9 @@ PKGS = [HRAFT, f'{HRAFT}.examples.snapstore', f'{HRAFT}.examples.hraftnet.rpctra
         # hraft_robust (R3): the durable stores
         f'{HRAFT}.examples.hraftnet.disk', _DURABLE,
         # hraft_robust: the restartable server machine
-        f'{HRAFT}.examples.hraftnet.rserver']
+        f'{HRAFT}.examples.hraftnet.rserver',
+        # #68 H1: the antithesis checker
+        f'{HRAFT}.examples.antithesis.check']
 # the machines' package tables (the deployment's boots: every machine runs `hraftnet`'s or
 # `rserver`'s initializer, then its entry point over the deployment value)
 PROGRAMS = {f'{HRAFT}.examples.hraftnet':

@@ -597,7 +597,7 @@ theorem wal.Unsaved.wp_proof
     · -- SnapshotType
       have hT : rd.typ = snapshotType := Hif
       have hn3 : rd.typ ≠ crcType := by rw [hT]; simp [snapshotType, crcType]
-      obtain ⟨p, hp⟩ := (hdec0 (fun h => hn3 h.1)).2.2 hT
+      obtain ⟨p, hp⟩ := (hdec0 (fun h => hn3 h.1)).2.2.1 hT
       unfold ownRec
       icases Hr with ⟨%v, Hlv, Htv, Hcv, Hdv⟩
       (try wp_auto)

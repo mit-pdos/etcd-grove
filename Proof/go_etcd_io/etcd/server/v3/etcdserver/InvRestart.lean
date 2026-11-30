@@ -176,6 +176,21 @@ theorem srvFilesCH_commitLe (dd : GoString) (id : w64) (σ : StorContents) (Hs :
     iexact Hw
   · ipureintro; exact hcl
 
+/-- (R3-38, review F1) **The files' history's saved commits are monotone** (`walFilesC`'s `walCommitMono`,
+for the restart's handover). -/
+theorem srvFilesCH_commitMono (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist) (D : backend.Data) :
+    srvFilesCH (GF := GF) dd id σ Hs D ⊢ srvFilesCH dd id σ Hs D ∗ ⌜walCommitMono Hs⌝ := by
+  unfold srvFilesCH
+  iintro ⟨⟨%a, %cid, %ha, Hw⟩, Hb⟩
+  icases walFilesC_commitMono _ _ _ _ _ _ $$ Hw with ⟨Hw, %hcm⟩
+  isplitl [Hw Hb]
+  · iframe Hb
+    iexists a, cid
+    isplitr
+    · ipureintro; exact ha
+    iexact Hw
+  · ipureintro; exact hcm
+
 /-- **The data directory of a crashed member's files is shorter than `2^60` bytes**
 (`srvFiles_dataDir_len`'s; item 3, 2026-11-28: at the files' history). -/
 theorem srvFilesCH_dataDir_len (dd : GoString) (id : w64) (σ : StorContents) (Hs : WalHist)

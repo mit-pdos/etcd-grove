@@ -55,11 +55,14 @@ theorem walFold_snapSrc (A : WalHist) :
       obtain ⟨ents, -, h⟩ := h
       refine ih _ _ hA' ?_ h
       exact hτ
+    | drop hd =>
+      simp only [walFoldChkFrom] at h
+      exact ih _ _ hA' hτ h
 
 /-- **What a restart reads has a snapshot from the history read** (`SnapSrc`). -/
 theorem walRead_snapSrc {I : WalHist} {σ : StorContents} (h : walRead I = some σ) : SnapSrc I σ := by
   unfold walRead at h
-  refine walFold_snapSrc I _ walFresh σ (fun o ho => (List.mem_filter.1 ho).1) (Or.inl ⟨rfl, rfl⟩) h
+  refine walFold_snapSrc I _ walFresh σ (fun o ho => walLive_mem (List.mem_filter.1 ho).1) (Or.inl ⟨rfl, rfl⟩) h
 
 end pure
 
@@ -173,7 +176,7 @@ theorem walHistCertsK_dangling (cl : Cluster) (sl : Option GName) (sd : w64 → 
   iunfold walHistCertsK at Hk
   icases Hk with ⟨%σ0, %k, %Hb, -, -, #Hc, #Hdk, #Hrs⟩
   obtain ⟨hkn, hb⟩ := Hb
-  have hmono := hb.2.2 j (by omega) hj
+  have hmono := hb.2.2.1 j (by omega) hj
   iunfold walDanglingValid at Hdk
   iunfold walHistCerts at Hc
   iunfold walDanglingValid
@@ -274,7 +277,7 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   icases Hb with ⟨%vk, %σ, %Hs, %n, Hv, Hcm, Htn, Hr, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
   obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
   have Hho0 := Hho
-  obtain ⟨-, -, Hcrh, Hhr, -⟩ := Hho0
+  obtain ⟨-, -, Hcrh, Hhr, -, Hcm⟩ := Hho0
   icases Hraft with (⟨HrS, Hpend⟩ | ⟨-, Htk'⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Htk Htk'
@@ -283,8 +286,9 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   obtain ⟨hnj, hjl⟩ := Hj
   obtain ⟨σ'', hrd, hok⟩ := Hcrh j hnj hjl
   -- (row 3's F1, R3-31 2026-11-29) the crash prefix's reader commit-le, `HistReadOk`'s at `j`
-  have hrd2 : walRead (Hs.take j) = some σ'' ∧ walCommitLe (Hs.take j) :=
-    ⟨hrd, Hhr.2 j hnj hjl⟩
+  -- (R3-38) and its saved commits monotone, `HistOkK`'s of the whole history, prefix-closed
+  have hrd2 : walRead (Hs.take j) = some σ'' ∧ walCommitLe (Hs.take j) ∧ walCommitMono (Hs.take j) :=
+    ⟨hrd, Hhr.2 j hnj hjl, walCommitMono_take Hcm j⟩
   ihave HΦ := HΦ $$ %σ'' %hrd2
   have hrf : walReadFacts σ'' :=
     walReadFacts_of_read hrd (walIdxLe_take Hhr.1 j) (Hhr.2 j hnj hjl)

@@ -42,7 +42,8 @@ instance TEnt_decEq : DecidableEq TEnt := fun a b =>
     (by cases a; cases b; simp)
 
 instance TOp_decEq : DecidableEq TOp := fun a b =>
-  decidable_of_iff (a.snap = b.snap ∧ a.hs = b.hs ∧ a.ents = b.ents ∧ a.idx = b.idx ∧ a.term = b.term)
+  decidable_of_iff (a.snap = b.snap ∧ a.drop = b.drop ∧ a.hs = b.hs ∧ a.ents = b.ents ∧ a.idx = b.idx ∧
+    a.term = b.term)
     (by cases a; cases b; simp)
 
 instance TContents_decEq : DecidableEq TContents := fun a b =>
@@ -84,7 +85,8 @@ theorem ret_gen {V : Type} (Φ : val → IProp GF) (x : V) (P : IProp GF) :
 
 /-- The Go operation `v` is `o`: its fields, and its entries (read-only). -/
 def opRep (v : walOp) (o : TOp) : IProp GF :=
-  iprop(⌜v.snap' = o.snap ∧ v.hs' = o.hs ∧ v.idx' = o.idx ∧ v.term' = o.term⌝ ∗ v.ents' ↦*□ o.ents)
+  iprop(⌜v.snap' = o.snap ∧ v.drop' = o.drop ∧ v.hs' = o.hs ∧ v.idx' = o.idx ∧ v.term' = o.term⌝ ∗
+    v.ents' ↦*□ o.ents)
 
 instance opRep_persistent (v : walOp) (o : TOp) : Persistent (opRep (GF := GF) v o) := by
   unfold opRep; infer_instance

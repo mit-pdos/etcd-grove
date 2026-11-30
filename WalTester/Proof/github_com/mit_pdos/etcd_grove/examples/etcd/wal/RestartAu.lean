@@ -10,6 +10,8 @@ module
 public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.member__closeLemmas
 public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.RestartOk
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CreateSnap
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__RecordSnapshotDrop
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__ReadAll
 
 @[expose] public section
 
@@ -202,6 +204,112 @@ theorem tInv_openAu (W : WalGS GF) (e : TEnv) (γ : TGS) (o1 : TOracle) (cd : TC
       · isimp only [Option.map_some] at Hwd; iexact Hwd
       isplitl
       · iapply tRelI_of_relW e.area o1 cd (walOpenRaise s d) hcd hok
+        iexact HrW
+      · iunfold tRelA; iempintro
+    imodintro
+    iframe
+    isplitr
+    · ipureintro; rfl
+    iunfold tWalOwn; iexact Hwo
+
+/-- (R3-38) **The WAL after the restart's `RecordSnapshotDrop`**: the drop `ReadAll` left pending
+(`walPendDrop`) appended. -/
+abbrev walDropD (d : WalDur) : WalDur :=
+  { d with H := d.H ++ walDropOps (walPendDrop (d.H.map WalOpG.toM)) }
+
+/-- The pending drop's record makes the restart history (`walRestartHist`). -/
+theorem walDropOps_pendDrop (H : List (WalOpG WalEnt)) :
+    (H ++ walDropOps (walPendDrop (H.map WalOpG.toM))).map WalOpG.toM = walRestartHist (H.map WalOpG.toM) := by
+  unfold walPendDrop walRestartHist
+  split
+  · simp only [walDropOps, List.map_append, List.map_cons, List.map_nil]; rfl
+  · simp only [walDropOps, List.append_nil]
+
+/-- After the drop, the WAL (at an image read, or already at its restart history) is the image's restart
+history. -/
+theorem walDropD_hist {d : WalDur} {img : List TOp}
+    (hJ : d.H.map WalOpG.toM = img.map absOp ∨ d.H.map WalOpG.toM = (tRestartHist img).map absOp) :
+    (walDropD d).H.map WalOpG.toM = (tRestartHist img).map absOp := by
+  show (d.H ++ walDropOps (walPendDrop (d.H.map WalOpG.toM))).map WalOpG.toM = _
+  rw [walDropOps_pendDrop, tRestartHist_abs]
+  rcases hJ with h | h <;> rw [h]
+  rw [tRestartHist_abs, walRestartHist_idem]
+
+/-- The synced and length bounds after the drop: `RecordSnapshotDrop`'s for a drop written, `ReadAll`'s
+else. -/
+theorem walSyncedLb_drop (dir : GoString) (w : Loc) (d : WalDur) (pd : Option HardStateM) :
+    (WalFs.walSyncedLb (W := W) dir 0 d.H.length ∗ WalFs.walLenLb (W := W) w dir 0 d.H.length) ∗
+      (match pd with
+       | some _ => WalFs.walSyncedLb (W := W) dir 0 (d.H.length + 1) ∗
+           WalFs.walLenLb (W := W) w dir 0 (d.H.length + 1)
+       | none => True) ⊢
+      WalFs.walSyncedLb (W := W) dir 0 (d.H ++ walDropOps pd).length ∗
+        WalFs.walLenLb (W := W) w dir 0 (d.H ++ walDropOps pd).length := by
+  cases pd with
+  | none =>
+    simp only [walDropOps, List.append_nil]
+    iintro ⟨H1, -⟩; iexact H1
+  | some h =>
+    simp only [walDropOps, List.length_append, List.length_singleton]
+    iintro ⟨-, H2⟩; iexact H2
+
+/-- (R3-38) **`RecordSnapshotDrop`'s update, committed with the drop record appended** (`walDropOps pd`):
+the stored oracle `o1` (no `Write` pending) accounts for the new state through the member's candidate `cd`
+(`tCandOk_drop`: the WAL at `walRestartHist` of an image); the oracle unchanged, both halves of the WAL
+state move. -/
+theorem tInv_dropAu (W : WalGS GF) (e : TEnv) (γ : TGS) (o1 : TOracle) (cd : TCand) (d : WalDur)
+    (pd : Option HardStateM) (hcd : cd ∈ o1.cands)
+    (hok : tCandOk o1 cd { d with H := d.H ++ walDropOps pd }) :
+    TInv (W := W) e γ ∗ tOrOwn γ o1 none ∗ tWalOwn γ (some d) ∗ tRelW (W := W) e.area o1 cd ⊢
+      AU <{ ∃∃ d' : WalDur, WalFs.walDiskAtI (W := W) (tWalDir e.area) 0 d' ∗ ⌜d'.sized = true⌝ }>
+        @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI (W := W) (tWalDir e.area) 0 { d' with H := d'.H ++ walDropOps pd },
+          COMM ⌜d' = d⌝ ∗ tOrOwn γ o1 none ∗ tWalOwn γ (some { d with H := d.H ++ walDropOps pd }) }> := by
+  iintro ⟨#Hinv, Ho, Hwo, #HrW⟩
+  iauintro
+  unfold atomic_acc
+  iunfold TInv at Hinv
+  imod inv_acc (E := WalFs.walAuMask) tN_sub_walAu $$ Hinv with ⟨Hi, Hclose⟩
+  imod Hi
+  iunfold TInvBody at Hi
+  icases Hi with ⟨%s0, %o2, %oa, %od1, Hs, %hfile, Ho1, Hwd, Hw1, #Hr1, #Ha1⟩
+  ihave %hag := tWalOwn_agree γ (some d) od1 $$ Hwo Hw1
+  subst hag
+  ihave %hag2 := tOrOwn_agree γ o1 o2 none oa $$ Ho Ho1
+  obtain ⟨h1, h2⟩ := hag2
+  subst h2; subst o2
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ WalFs.walAuMask \ ↑tN from LawfulSet.empty_subset)
+  iintro Hclose2
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists d
+  isplitl [Hwd]
+  · isplitl
+    · iunfold WalFs.walDiskAtI; iexact Hwd
+    · ipureintro; exact hok.2.2.2.2.1
+  isplit
+  · iintro ⟨Hwd, -⟩
+    imod Hclose2 with -
+    imod Hclose $$ [Hs Ho1 Hwd Hw1] with -
+    · inext; iunfold TInvBody; iexists s0, o1, none, some d
+      iunfold WalFs.walDiskAtI at Hwd
+      iframe; iframe #; ipureintro; exact hfile
+    imodintro
+    iframe
+  · iintro Hwd
+    imod Hclose2 with -
+    iunfold tWalOwn at Hwo
+    imod ghostVar_update_halves (some { d with H := d.H ++ walDropOps pd }) γ.γw _ _ $$ Hwo Hw1
+      with ⟨Hwo, Hw1⟩
+    imod Hclose $$ [Hs Ho1 Hwd Hw1] with -
+    · inext; iunfold TInvBody
+      iexists s0, o1, none, some { d with H := d.H ++ walDropOps pd }
+      iframe Hs Ho1 Hw1
+      isplitr
+      · ipureintro; exact hfile
+      isplitl [Hwd]
+      · iunfold WalFs.walDiskAtI at Hwd; iexact Hwd
+      isplitl
+      · iapply tRelI_of_relW e.area o1 cd { d with H := d.H ++ walDropOps pd } hcd hok
         iexact HrW
       · iunfold tRelA; iempintro
     imodintro

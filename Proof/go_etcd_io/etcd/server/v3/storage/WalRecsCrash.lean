@@ -158,6 +158,18 @@ theorem walFilesC_commitLe (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs 
     ipureintro; exact hf
   · ipureintro; exact hf.2.2.1
 
+/-- (R3-38, review F1) **The files' history's saved commits are monotone** (`walCommitMono`; for the
+restart's handover, `wal.restartOk_startRK`). -/
+theorem walFilesC_commitMono (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (sized : Bool) :
+    walFilesC (GF := GF) a id cid σ Hs sized ⊢ walFilesC a id cid σ Hs sized ∗ ⌜walCommitMono Hs⌝ := by
+  unfold walFilesC
+  iintro ⟨%i, %d, Hd, Hn, Hu, Hc, %hf⟩
+  isplitl [Hd Hn Hu Hc]
+  · iexists i, d
+    iframe Hd Hn Hu Hc
+    ipureintro; exact hf
+  · ipureintro; exact hf.2.2.2.1
+
 /-- **The WAL's files after a crash** (see the file header): the area `a` of the old generation's WAL
 names `a.W`, the new generation's `W'`; the old state `d` given back. -/
 theorem walFilesC_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDur) (n : Nat) (id cid : w64)

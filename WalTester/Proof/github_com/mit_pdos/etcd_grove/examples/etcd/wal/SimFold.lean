@@ -51,6 +51,8 @@ def gStep (G : StorContents) : WalOp × Bool → Option StorContents
       | none => none
   | (.save _ _, false) => none
   | (.snap m _, b) => if gSnapOk m G then some (if b then walSaveSnap G m else G) else none
+  -- (R3-38) a drop record: no effect (the readers fold the live history, without drop records)
+  | (.drop _, _) => some G
 
 /-- **The guide's fold.** -/
 def gFold (G : StorContents) : List (WalOp × Bool) → Option StorContents
@@ -282,6 +284,10 @@ theorem gFold_remask (c : Nat) : ∀ (L : List (WalOp × Bool)) {R G G1 : StorCo
         simp only [remask, List.map_cons, gFold, gStep, hokR, ↓reduceIte, Option.bind_some] at hR1 ⊢
         exact hR1
       · cases hst
+    | drop dh =>
+      simp only [gStep, Option.some.injEq] at hst; subst hst
+      obtain ⟨R1, hR1, hrel1⟩ := ih h hr hk'
+      exact ⟨R1, by simpa [remask, gFold, gStep] using hR1, hrel1⟩
 
 /-! ## A guide of the restart's own marks reads back -/
 
@@ -306,6 +312,7 @@ theorem gStep_commitLe {G G' : StorContents} {x : WalOp × Bool} (hG : G.commit 
       · exact walSaveSnap_commitLe m hG
       · exact hG
     · cases h
+  | drop dh => simp only [gStep, Option.some.injEq] at h; subst h; exact hG
 
 theorem gFold_commitLe : ∀ (L : List (WalOp × Bool)) {G G1 : StorContents}, G.commit ≤ G.last →
     gFold G L = some G1 → G1.commit ≤ G1.last := by
@@ -392,12 +399,19 @@ theorem gFold_remask_filter (c : Nat) : ∀ (L : WalHist) {G G1 : StorContents},
             simp [List.filter_cons, Bool.not_eq_true _ ▸ hk]
           rw [hf]; exact ih hG' h d
       · cases hst
+    | drop dh =>
+      simp only [gStep, Option.some.injEq] at hst; subst hst
+      have hf : (WalOpG.drop dh :: L).filter (walKeep c) = L.filter (walKeep c) := by
+        simp [List.filter_cons, walKeep]
+      rw [hf]; exact ih hG' h d
 
 /-- **A history whose re-marked guide succeeds from the start reads back.** -/
 theorem gFold_readsBack {I : WalHist} {σ : StorContents}
-    (h : gFold walFresh (remask (uint.nat (walLastHS I).Commit') (I.map (fun o => (o, true)))) = some σ) :
+    (h : gFold walFresh (remask (uint.nat (walLastHS I).Commit') ((walLive I).map (fun o => (o, true)))) =
+      some σ) :
     walReadsBack I ∧ walRead I = some σ := by
-  obtain ⟨h1, h2⟩ := gFold_remask_filter _ I (by simp [walFresh, StorContents.commit, StorContents.last]) h false
+  obtain ⟨h1, h2⟩ := gFold_remask_filter _ (walLive I)
+    (by simp [walFresh, StorContents.commit, StorContents.last]) h false
   exact ⟨⟨h2, σ, h1⟩, h1⟩
 
 /-! ## A received snapshot's torn `Save`: `ReadAll` fails -/
@@ -530,6 +544,10 @@ theorem fold_bound (c B : Nat) : ∀ (L : List (WalOp × Bool)) {G G' τ0 τ : S
         · rw [if_neg hk] at hf
           exact ih h hb (by omega) hsn' hf
       · cases hst
+    | drop dh =>
+      simp only [gStep, Option.some.injEq] at hst; subst hst
+      simp only [List.map_cons, List.filter_cons, walKeep, Bool.false_eq_true, ↓reduceIte] at hf
+      exact ih h hb hl hsn' hf
 
 theorem walLastHS_bad (P : WalHist) (m : SnapshotMetadataM) (al : Bool) (es : List EntryM) :
     walLastHS (P ++ [WalOpG.snap m al, WalOpG.save ⟨W64 0, W64 0, W64 0⟩ es]) = walLastHS P := by
@@ -569,6 +587,7 @@ theorem gFold_hs : ∀ (L : List (WalOp × Bool)) {G G1 : StorContents}, gFold G
         · rw [walSaveSnap_hs]; rfl
         · rfl
       · cases hst
+    | drop dh => simp only [gStep, Option.some.injEq] at hst; subst hst; rfl
 
 theorem save_fail {τ : StorContents} {m : SnapshotMetadataM} (hl : τ.last < uint.nat m.Index')
     (h : HardStateM) {es : List EntryM} (hne : es ≠ [])

@@ -164,7 +164,8 @@ theorem rangeResult_errIs [_root_.Perennial.errors.Assumptions] (resp : Loc) (er
 theorem rangeErrOut_of_result (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (resp : Loc) (ei : GoInterfaceOk)
     (log : mvcc.Log) (crev : Int)
-    (hl : mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧ -1 ≤ crev) :
+    (hl : mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧ -1 ≤ crev ∧
+      crev ≤ (log.length : Int) - 1) :
     srvApi.kvLogLb (GF := GF) E.γs log ⊢ □ E.Nx log -∗ ⧖ (mvcc.logCh log) -∗ □ E.Cp crev -∗
       (if o.base.serializable then iprop(True) else readLogOk γr c log) -∗
       (if o.base.serializable then iprop(True) else
@@ -184,7 +185,7 @@ theorem rangeErrOut_of_result (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) 
     iexists log, crev
     iframe Hc Hok Hrc Hlb Hrl HQ
     ipureintro
-    exact ⟨hl.1, hl.2.1, hl.2.2.1, hl.2.2.2.1, hl.2.2.2.2, H.1⟩
+    exact ⟨hl.1, hl.2.1, hl.2.2.1, hl.2.2.2.1, hl.2.2.2.2.1, hl.2.2.2.2.2, H.1⟩
   · iunfold rangeErrOut
     iright; iright; iright; iright
     iexact He
@@ -199,7 +200,7 @@ theorem rangeErrOut_of_result (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) 
     iexists log, crev
     iframe Hc Hok Hrc Hlb Hrl HQ
     ipureintro
-    exact ⟨hl.1, hl.2.1, hl.2.2.1, hl.2.2.2.1, hl.2.2.2.2, H.1, H.2.1⟩
+    exact ⟨hl.1, hl.2.1, hl.2.2.1, hl.2.2.2.1, hl.2.2.2.2.1, hl.2.2.2.2.2, H.1, H.2.1⟩
 
 /-- An auth check's error identified (`rangeErrOut`'s auth case). -/
 theorem rangeErrOut_auth (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
@@ -297,7 +298,8 @@ local macro "range_tail" : tactic => `(tactic| (
     iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log) (crev : Int), resp_ptr ↦ respv ∗
       err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
       srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗ E.Cp crev ∗
-      ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log ∧ -1 ≤ crev⌝ ∗
+      ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log ∧ -1 ≤ crev ∧
+        crev ≤ (log.length : Int) - 1⌝ ∗
       txn.rangeResult respv errv log (W64 ((log.length : Int) - 1)) crev o true ∗
       txn.rangeHdr respv errv ∗ (∃ te, traceutil.ownTrace trc te))
     (fun info => apply.rangeClass E.authMode info o) trc false)
@@ -376,7 +378,11 @@ local macro "range_tail" : tactic => `(tactic| (
       iframe Hres' Hcert Hrok Hrc Hcp
       iframe
       ipureintro
-      refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf, (txn.reach_crev σ Hσ.1).1⟩
+      refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf, (txn.reach_crev σ Hσ.1).1, ?_⟩
+      rotate_left
+      · have hc := (txn.reach_crev σ Hσ.1).2
+        rw [mvcc.api.MvccState.rev] at hc
+        omega
       intro h; rw [h] at Hst2; simp at Hst2
     iframe
   icases Hds with ⟨Hard, (⟨%Hs0, ⟨%infoc, #Hcls⟩, %respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩ |
@@ -401,7 +407,7 @@ local macro "range_tail" : tactic => `(tactic| (
       ihave ⟨%Hrn0, #HeE⟩ := rangeResult_errIs _ _ _ _ _ _ _ (by intro h; cases h) Hleaf $$ HFut HCmp HCtxE Hres
       ihave #HrlL := (readLogOk_if_mono _ γr c logR log Hlog.1) $$ HriO
       have hlL : mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧
-          -1 ≤ crev := by
+          -1 ≤ crev ∧ crev ≤ (log.length : Int) - 1 := by
         have := Hlog.1.length_le
         exact ⟨Hlog.2.2.2.1, by omega, by omega, HFR.trans Hlog.1, Hlog.2.2.2.2⟩
       ihave #HeO := rangeErrOut_of_result false E γr c F o Q respv ei log crev hlL $$
@@ -515,7 +521,8 @@ local macro "range_tailOn" : tactic => `(tactic| (
     iprop(∃ (respv : Loc) (errv : GoInterface) (log : mvcc.Log) (crev : Int), resp_ptr ↦ respv ∗
       err_ptr ↦ errv ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvLgReader s ∗
       srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗ E.Cp crev ∗
-      ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log ∧ -1 ≤ crev⌝ ∗
+      ⌜logR <+: log ∧ log.length + 0 + 3 ≤ 2 ^ 63 ∧ log ≠ [] ∧ mvcc.LogWf' log ∧ -1 ≤ crev ∧
+        crev ≤ (log.length : Int) - 1⌝ ∗
       txn.rangeResult respv errv log (W64 ((log.length : Int) - 1)) crev o true ∗
       txn.rangeHdr respv errv ∗ (∃ te, traceutil.ownTrace trc te))
     (fun info => apply.rangeClassFrom E.authMode nA info o)
@@ -599,7 +606,11 @@ local macro "range_tailOn" : tactic => `(tactic| (
       iframe Hres' Hcert Hrok Hrc Hcp
       iframe
       ipureintro
-      refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf, (txn.reach_crev σ Hσ.1).1⟩
+      refine ⟨Hpre, by have := Hσ.2; omega, ?_, Hwf, (txn.reach_crev σ Hσ.1).1, ?_⟩
+      rotate_left
+      · have hc := (txn.reach_crev σ Hσ.1).2
+        rw [mvcc.api.MvccState.rev] at hc
+        omega
       intro h; rw [h] at Hst2; simp at Hst2
     iframe
   icases Hds with ⟨Hard, (⟨%Hs0, ⟨%infoc, #Hcls, #Hib⟩, %respv, %errv, %log, %crev, resp, err, Hsr, Hlr, #Hcert, #Hrok, #Hrc, #Hcp, %Hlog, #Hres, Hhdr, Hown⟩ |
@@ -624,7 +635,7 @@ local macro "range_tailOn" : tactic => `(tactic| (
       ihave ⟨%Hrn0, #HeE⟩ := rangeResult_errIs _ _ _ _ _ _ _ (by intro h; cases h) Hleaf $$ HFut HCmp HCtxE Hres
       ihave #HrlL := (readLogOk_if_mono _ γr c logR log Hlog.1) $$ HriO
       have hlL : mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧
-          -1 ≤ crev := by
+          -1 ≤ crev ∧ crev ≤ (log.length : Int) - 1 := by
         have := Hlog.1.length_le
         exact ⟨Hlog.2.2.2.1, by omega, by omega, HFR.trans Hlog.1, Hlog.2.2.2.2⟩
       ihave #HeO := rangeErrOut_of_result true E γr c F o Q respv ei log crev hlL $$

@@ -977,8 +977,7 @@ private theorem wp_RestartNode_impl
   ihave #Hphw2 : phsWit (GF := GF) γ.raft σ.rhs $$ []
   · rw [← Hhp]; iexact Hphw
   ihave #Hhw := hsWit_of_phsWit γ.raft σ.rhs _ Hlen' $$ Hphw2
-  -- (keepfix (c)) the budget covers the stored term (`raftStateU`'s, at the restarted state; `σ.rhs`
-  -- has the stored term, `StorContents.rhs_term`)
+  -- (keepfix (c)) the budget covers the stored term (`raftStateU`'s, at the restarted state)
   imod hsCommitted_of_raft γ N ⊤ CoPset.subseteq_top σ.rhs _ $$ Hci Hhw [] with HhsC
   · rw [StorContents.rhs_term, ← HsT]; iexact HtS
   have HdynOk : ∀ γn : NodeNames, NodeOk γ γn → γn.mode.isDyn = true := fun γn h => by

@@ -160,6 +160,7 @@ theorem walSrvU_ok : walSrvU.Ok walSrvMr where
   state := walRaftU_ok.state
   snap := walRaftU_ok.snap
   snap0 := walRaftU_ok.snap0
+  drop := walRaftU_ok.drop
 
 theorem walSrvU_snapCoh : walSrvU.SnapCoh := walRaftU_snapCoh
 
