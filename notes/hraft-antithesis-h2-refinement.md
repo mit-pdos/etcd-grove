@@ -1552,6 +1552,9 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
 - (helper lcc, 2026-11-30) `lead`: the crash-state read is built (`ant_ldrPeek`, raft's `ran` hook and quorum in
   `ldrFacts`, §8 "Helper lcc"); the registration window is now closed by `ran`, not the first boot; left: the
   client's role protocol and `LeadAcc` over it (plan `/shared/tmp/i68h2/lcc/PROGRESS.md`), then `tnSend`.
+- (helper rxa, 2026-11-30) `rx`: the deployment's tie is real (`γt`, set to raft's `rc.dur.pw` by the per-context
+  step) and the flusher's receive lemma with the producer's token is built; the flight invariant, the deposit, the
+  idle cell and the reports are not (§8 "Helper rxa", plan `/shared/tmp/i68h2/rxa/PROGRESS.md`).
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2664,3 +2667,37 @@ the rest `/shared/tmp/i68h2/lcc/PROGRESS.md`. No axiom, premise of a top-level s
 - **Left**: the client's role protocol (mirror, pending, synced flag in `roleSI`, names packed in `γd`, the sync given
   `isRaft`/`obsRegW` through `attP`), `LeadAcc` restated over it with `ant_ldrPeek`, `lead` out of `antOpenLaws`;
   `tnSend` not started. Plan: PROGRESS.md "Left" (est. 0.7-1k lines).
+
+### Helper rxa (2026-11-30): `rx` started: the deployment's tie, the flusher's receive with the producer's token
+
+Branch `hraft-antithesis-h2b-rxa/2026-11-30` (shared changes `/shared/tmp/i68h2/rxa/SHARED.md`, plan
+`/shared/tmp/i68h2/rxa/PROGRESS.md`). No axiom, premise of a top-level statement, `sorry` or `TopLevel*` text change;
+kits untouched; `hraft_antithesis_robust_nocrash_of(')` print `propext, Classical.choice, Quot.sound,
+net.http.wp_initialize'`. ~0.25k lines.
+
+**Built.**
+- Step 1, the tie: a fourth per-server name `γt` (allocated with the role names; `antRcInit` holds it unset), `LawCh.chan`
+  and `LawCh.tie` passed to `tracerHooks` (two new optional arguments), `antCh.tie i g := dghostVar (γt i) discard (some
+  g)`; the per-context step sets it to `some rc.dur.pw` and persists it, so `respLaw` at any context with the
+  deployment's hooks learns its `pw` is the tracer's context's (agreement of two ties). `antCh.chan` is still `True`.
+- Step 3's lemma: `spsc_nb_recv_au_sent` (TxDefs): with the producer's token at `[r]` and nothing received, a
+  nonblocking receive is ready (an empty buffer contradicts the token, a closed channel parks a third half, the
+  unbuffered states contradict the capacity); `flightCell` keeps `0 < cap` (`spsc_cap_of`: the spsc's channel is
+  `deliverOne`'s capacity-1 channel, both read its `cap` field).
+
+**Found** (for the successor; details in PROGRESS.md):
+1. The image `.w` steps' `ar`/`cl` (`antAr`/`antCl`) are the tracer's arm slot armed with the write, which only the
+   write's report arms; so the image cannot move between an answer and its reply unless a write is reported, and the
+   freeze is about the write reports (the store laws' `beforeWrite` continuation), not about `ar`/`cl`. A freeze
+   witness is a ghost pinning the view's `dur` (one half in the flight invariant while an answer is outstanding, the
+   other in `antRV`, both needed by `antV_write`).
+2. The idle cell (step 6) needs the deliverer to hold the idle flight token across deliveries (its `rxLaw` runs before
+   it takes `replyMu`): `deliverOne`'s spec takes and returns `flightR null`, `flushReply` hands it back at `true`, and the
+   null cell records whether it was taken; refuting a non-null old cell needs `flightR` exclusive (a law, or the cell
+   holding `flightR f`).
+3. The writer's flush must take a sent answer's producer token out of the flight invariant before the select, so
+   `flushReply`'s spec needs a deployment step at a non-null cell with its `γi`.
+
+**Left**: steps 2, 4-7 (the flight invariant, the deposit through `beforeWrite` to the store laws, the idle cell, the
+reports over `accOk_recv*`/`accOk_reply*`); fo's `aeFol` and fa's `appFol` after it. Estimate ~2k.
+
