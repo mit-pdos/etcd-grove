@@ -34,8 +34,9 @@ Proved here (no axiom, no `sorry`):
   window lends (`srvVPq`, `stVq`), that the view's log and vote term are the window's state's, its stored
   term and candidate the stable store's, coupled to the state (`termDurOk`, `voteMatches`) (`ant_durPeek`,
   `durBody_peek`);
-* `ant_obsLaw`: **the deployment's `obsLaw`** (raft observes only roles, `obsArg_role`), its leader case by
-  `LeadAcc` (`repAcc_frame`).
+* (helper lcd) the role protocol over raft's role mirror, the pending observation and the synced flag (`roleSI`,
+  `RInv`, the hooks `antElect`), `ant_roleLaw`, and the view-lending report (`RepAccL`, `antV_reportL`); the syncs and
+  `ant_obsLaw`, with the leader reports, are in `TracerLead.lean`.
 
 What the remaining laws need beyond this (the role reported against the window's role, which needs an
 exclusive client piece in raft's windows; the leader report; terms below `2^63`):

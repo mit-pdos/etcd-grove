@@ -13,7 +13,11 @@ reported (`voteQuorum`) and the client's record of the election write (`hk.elect
 server is a candidate's at `t`: stored term `t`, vote term `t`, vote for itself, the leader log of `t`
 (`ant_ldrPeek`) — what `sim_roleLeader` needs of the view (`LeadAcc`).
 
-Proved here (no axiom, no `sorry`): `gprot.fixed_mem_cfg`, `gprot.leader_now`, `ant_ldrPeek`.
+Proved here (no axiom, no `sorry`): `gprot.fixed_mem_cfg`, `gprot.leader_now`, `ant_ldrPeek`; (helper lcd)
+`gprot.quorum_fixed`, `ant_ldrView` (the crash state against the view), `ant_leadAccept` (`sim_roleLeader`, its log
+premise from the term reached: `accOk_roleLeader'`), **the leader report's acceptance** by the observer (`ant_leadObs`)
+and by a sync (`ant_leadSync`), and over them the role syncs (`ant_syncGen`, `ant_syncLaw`, `ant_syncDep`,
+`ant_syncWin`) and the observer (`ant_obsLaw`).
 -/
 module
 
