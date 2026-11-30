@@ -12,8 +12,8 @@ Lean-first (no Rocq counterpart).
 and `itoa`. Here, not in a generated `Link.lean`: `RunStore`'s spec is over the net extension (as
 `SeedSharedLinked.lean`).
 
-`wp_compacted` (K10-41): `compacted.wp_proof` over `IsResourceExpired`'s spec, which no proof gives yet (a named
-hypothesis, as K12b's store node takes it).
+`wp_compacted` (K10-41; K10-43, no hypothesis): `compacted.wp_proof` over `IsResourceExpired`'s proof (over
+`ReasonForError`'s, over `errors.AsNoMatch`'s), linked here as the cache's `Link.lean` links them.
 -/
 module
 
@@ -32,6 +32,9 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.Awa
 public import Net.Proof.net.DialTimeout
 public import Net.Proof.net.Conn__Close
 public import Perennial.Proof.time.Link
+public import Proof.errors.AsNoMatch
+public import Proof.k8s_io.apimachinery.pkg.api.errors.ReasonForError
+public import Proof.k8s_io.apimachinery.pkg.api.errors.IsResourceExpired
 
 @[expose] public section
 
@@ -70,10 +73,11 @@ theorem wp_RunStore [HasExt reflectExt] :
     k8s_etcd3.wp_AcceptAll lintest.wp_CounterClock lintest.wp_RunLin2Chk k8s_etcd3.wp_HistoryRevs ended.wp_proof
     (itoa.wp_proof strconv.Itoa.wp_proof) k8s_etcd3.k8s_dist.wp_CheckShared
 
-/-- `compacted` linked (K10-41), over `IsResourceExpired`'s spec (no proof of it yet: a named hypothesis). -/
-theorem wp_compacted (wp_IsResourceExpired : apierrors.IsResourceExpired.spec (GF := GF) (hG := hG)) :
+/-- `compacted` linked (K10-41), over `IsResourceExpired`'s proof (K10-43). -/
+theorem wp_compacted [HasExt reflectExt] :
     compacted.spec (GF := GF) (hG := hG) :=
-  compacted.wp_proof wp_IsResourceExpired
+  compacted.wp_proof (apierrors.IsResourceExpired.wp_proof
+    (apierrors.ReasonForError.wp_proof errors.AsNoMatch.wp_proof))
 
 end linked
 
