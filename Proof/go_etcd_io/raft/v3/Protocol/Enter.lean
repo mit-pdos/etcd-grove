@@ -355,7 +355,7 @@ theorem acksInF_virt (γ : RaftNames) (id : w64) (W : DurMaps) :
     | ack T i =>
       iunfold promJust at Hj1
       ihave #Hn := Hj1 $$ []
-      · iapply durFrags_mono γ id V W HleV $$ Hf
+      · iapply durFrags_campFrags; iapply durFrags_mono γ id V W HleV $$ Hf
       iunfold promNeed at Hn
       rw [show (V.add (.ack T i)).acks = <[(T, i) := ()]> V.acks from rfl]
       iapply (BigSepM.bigSepM_insert_elim (Φ := fun (k : w64 × w64) (_ : Unit) =>
@@ -816,7 +816,8 @@ theorem mint_one (Em : CoPset) (γ : RaftNames) (id : w64) (X : DurMaps) (p : Pr
   intro HlE Hfresh Hae Hsort
   iintro #Hci Hsh #Hfr #Hj
   iunfold promJust at Hj
-  ihave #Hneed := Hj $$ Hfr
+  ihave #Hneed := Hj $$ []
+  · iapply durFrags_campFrags $$ Hfr
   unfold durShares
   icases Hsh with ⟨%γv, %γa, %γc, %γl, %γe, %Hn, Hv, Ha, Hc, Hl, He⟩
   obtain ⟨Hγv, Hγa, Hγc, Hγl, Hγe⟩ := Hn
