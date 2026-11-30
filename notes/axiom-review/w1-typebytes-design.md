@@ -1488,3 +1488,37 @@ their two callers: within "Forms decided" of the common rules, but it changes §
 | `Ghost.lean` | item 1 done, checks |
 | `Inv.lean` | item 2 partial, 20 errors (from :1337) |
 | all others | as §28.1 (not touched this session) |
+
+## 33. W1T-27 (2026-11-30): (B') items 1-3 and §32.2's bump repair done; next §31.2 items 4/5, 6
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t27-wip.patch` (`git apply` on the head; = W1T-26's patch plus this session's edits; still the
+`-- W1T-19 TEMP` `sorry` in `ReadAllFiles`, never to be committed). The tree does not build: `TailSyncPendE:233` (step 8)
+and steps 10-11. Decision in force: (B') of §31.2 with §32.2's repair (etcd-grove-03, 2026-11-30).
+
+### 33.1 Done (checked with `etc/lean-check.py -a`, 0 errors per file)
+- **§32.2's repair**: `walTailsRes_bump`/`walKeysTails_bump` take `walTailsFrag ∅ Lk` and return it (`walTails_agree`
+  gives `walLentRes_bump`'s `T = ∅`). `walUnlockedTokX_open` (`DiscardR`) now also hands out `walTailsFrag ∅` and takes
+  it back; `DiscardR:410-412,535`, `DiscardS:282` pass it.
+- **`Ghost.lean`**: `walLentTokB_open`/`walLentTokB_close` (the bit out of / into `walLentTokB`).
+- **`Inv.lean`, item 2 finished**: every lookup/delete/insert carries the bit (`walLentTokB_open`, `_close`); a kind change
+  or relend keeps it; `walLentRes_lend` inserts bit `false`; `TornReg.upd`'s second half: vacuous for a deletion or a
+  kind-`false` entry, `hh.2` for a kept entry. `walLentRes_lookup` now gives `LentOk T Ls dir (γ, k, p, false)` (`LentOk`
+  reads no bit: `LentOk.bit`); `TailAccW:95`'s statement follows.
+- **Item 3**: `walLentRes_regPend` opens `walTornRes` and inserts bit `decide (dir ∈ Tc)` (so `TailReg` needs no edit).
+- Entry users: `UnregLent`, `ZteWalTail` (`walLentRes_pendStopZ`), `TailSyncPendE` (`walLentRes_relend`), `Crash`.
+
+Forms decided (internal): the bit-free `false` in `walLentRes_lookup`'s `LentOk` (rather than `∃ b`); the open/close
+lemmas; `walUnlockedTokX_open`'s extra conjunct.
+
+### 33.2 Next, in order
+1. §31.2 items 4/5 (`RepairTruncate`'s invariant opening, `repTie` in `TruncSupRep:98`, the supply `TruncSupRep:171,301`,
+   `TruncSup:219`, `TailAccW:275`), then item 6 (step 8: `TailSyncPendE:233`, `FdatasyncLentE`, `RepairFsync`).
+2. §22.1 steps 10-13 (the TEMP `sorry` goes with step 10).
+
+### 33.3 Per-file table (changes over §32.4)
+| file | state |
+|---|---|
+| `Ghost`, `Inv`, `DiscardR`, `DiscardS`, `UnregLent`, `ZteWalTail`, `TailAccW`, `TailReg`, `Crash` | check |
+| `TailSyncPendE` | only `:233` (step 8) |
+| all others | as §28.1 |
