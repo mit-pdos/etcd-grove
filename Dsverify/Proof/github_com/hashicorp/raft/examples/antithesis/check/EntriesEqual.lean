@@ -79,7 +79,7 @@ theorem EntriesEqual.wp_proof : EntriesEqual.spec (GF := GF) (hG := hG) := by
         · iexact Hfs
         ipureintro; exact Hf
       try wp_auto
-      have hiff := entryRel_eq_iff hx hy
+      have hiff := entryRel_fields_iff hx hy
       have hn' : (sint.Z n).toNat = sint.nat n := rfl
       wp_if_destruct
       · try wp_auto

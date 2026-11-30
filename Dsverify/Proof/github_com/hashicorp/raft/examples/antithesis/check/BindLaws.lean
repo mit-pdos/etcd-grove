@@ -84,6 +84,28 @@ theorem intRange_nil {a b : Int} (h : b < a) : intRange a b = [] := by
   rw [show (b - a + 1).toNat = 0 by omega]
   rfl
 
+/-- `SnapReq`'s request starts at the log's start. -/
+theorem State.snapReq_prevLogIndex {s : State} {q r : Req} (h : s.snapReq q = .ok r) :
+    r.prevLogIndex = 0 := by
+  unfold State.snapReq at h
+  revert h
+  cases q.term_ with
+  | error e => intro h; cases h
+  | ok t =>
+    cases q.index_ with
+    | error e =>
+      cases hh : s.ledLog.has t <;> cases hg : s.ledLog.get t <;>
+        simp [bind, Except.bind, andM, Pure.pure, Except.pure, hh, hg]
+    | ok i =>
+      cases hh : s.ledLog.has t <;> cases hg : s.ledLog.get t <;>
+        simp [bind, Except.bind, andM, Pure.pure, Except.pure, hh, hg]
+      · intro h; cases h; rfl
+      · intro h; cases h; rfl
+      · split
+        · cases subSeq _ 1 i <;> simp
+          intro h; cases h; rfl
+        · intro h; cases h; rfl
+
 /-- `wp_auto` with `goose.wp.extras` (composite literals, `len`), if it makes progress. The binding's
 proofs run with `goose.wp.extras false` otherwise, so that `wp_auto` stops at a method call (with the
 extras it would unfold the callee's body) and the callee's spec applies. -/
