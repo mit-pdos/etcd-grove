@@ -512,14 +512,15 @@ with `Config.PreVote`, the deployment's checker's flag; `leadershipTransfer` run
 vote fact and its term token minted (its election's `CurrentTerm` report, `accOk_stableSetElect`). -/
 def RvSendH (ac : AntCtx GF) (i : SID) : IProp GF :=
   iprop(□ ∀ (rq : RequestVoteRequest) (c : SID) (T li lt : Nat), rvReq ac.γg rq c T li lt -∗
-    |={⊤}=> ⌜c = i ∧ T < 2 ^ 63 ∧ li < 2 ^ 63 ∧ lt < 2 ^ 63⌝ ∗
+    ⌜rvOwn i c T li lt⌝ -∗ |={⊤}=> ⌜c = i ∧ T < 2 ^ 63 ∧ li < 2 ^ 63 ∧ lt < 2 ^ 63⌝ ∗
       tokF ac.γ (.fact (voteFactOf i T li lt)) ∗ tokF ac.γ (.term (nameOf i) (T : Int)))
 
-/-- **(hypothesis) A vote request's answer**: the request the node's own (`c = i`), its fields and the answer's
-term below `2^63`. -/
+/-- **A vote request's answer**: the request the node's own (`c = i`), its fields and the answer's term below
+`2^63` (helper rl: proved, `antRvRetH`: the request's from the transport's premise `rvOwn`, the answer's term from
+`rvResp`'s `termOk`, gprot's `termOk_lt`). -/
 def RvRetH (ac : AntCtx GF) (i : SID) : IProp GF :=
   iprop(□ ∀ (rq : RequestVoteRequest) (c j : SID) (T li lt : Nat) (rp : RequestVoteResponse),
-    rvReq ac.γg rq c T li lt -∗ rvResp ac.γg rp j c T -∗
+    rvReq ac.γg rq c T li lt -∗ ⌜rvOwn i c T li lt⌝ -∗ rvResp ac.γg rp j c T -∗
     |={⊤}=> ⌜c = i ∧ T < 2 ^ 63 ∧ li < 2 ^ 63 ∧ lt < 2 ^ 63 ∧ uint.nat rp.Term' < 2 ^ 63⌝)
 
 /-- **(hypothesis) A pre-vote request the node sends**: the checker has pre-vote on, the request's fields below
@@ -537,6 +538,20 @@ def TnSendH (ac : AntCtx GF) (i : SID) : IProp GF :=
 
 instance RvSendH_persistent ac i : Persistent (RvSendH (GF := GF) ac i) := by unfold RvSendH; infer_instance
 instance RvRetH_persistent ac i : Persistent (RvRetH (GF := GF) ac i) := by unfold RvRetH; infer_instance
+
+/-- (helper rl) **`RvRetH` holds** (raft's protocol invariant alone). -/
+theorem antRvRetH (ac : AntCtx GF) (i : SID) : gprot.Inv ac.γg ⊢ RvRetH ac i := by
+  iintro #Hg
+  unfold RvRetH
+  iintro !> %rq %c %j %T %li %lt %rp - %Hown #Hrp
+  unfold rvResp
+  icases Hrp with ⟨#Hto, -⟩
+  imod gprot.termOk_lt ac.γg ⊤ (fun _ _ => CoPset.mem_full) (uint.nat rp.Term') $$ [Hg Hto] with %h
+  · iframe Hg Hto
+  imodintro
+  ipureintro
+  obtain ⟨h1, h2, h3, h4⟩ := Hown
+  exact ⟨h1, h2, h3, h4, by omega⟩
 instance PvSendH_persistent ac : Persistent (PvSendH (GF := GF) ac) := by unfold PvSendH; infer_instance
 instance TnSendH_persistent ac i : Persistent (TnSendH (GF := GF) ac i) := by unfold TnSendH; infer_instance
 
@@ -557,21 +572,22 @@ theorem antWa_rv_grant (γ : AntNames) (j c : SID) (T li lt rt : Nat) :
 /-- **A vote request's `rpc.send`** (`rvLaw`'s first part; `sim_sendVote`), over `RvSendH`. -/
 theorem ant_rvSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
-    (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg) :
+    (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
+    (hi : tc.i = i) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ RvSendH ac i ⊢
       □ ∀ (j : SID) (rq : RequestVoteRequest) (c : SID) (T li lt : Nat) (r : Nat),
-        gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗
+        gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗ ⌜rvOwn tc.i c T li lt⌝ -∗
         emitStep tc.sc (evSendV go!"vote" (nameV j) (rvReqV rq)) r
           (fun r' => iprop(tc.sc.R r' ∗ (antWa ac.γ j).req (.rv c T li lt))) := by
-  rw [hsc, hγ, antSCV_R]
-  iintro #⟨Hinv, Hg, Hrd, HH⟩ !> %j %rq %c %T %li %lt %r #Hj #Hrq
+  rw [hsc, hγ, antSCV_R, hi]
+  iintro #⟨Hinv, Hg, Hrd, HH⟩ !> %j %rq %c %T %li %lt %r #Hj #Hrq %Hown
   iapply emitStep_pre _ _ _ _ (j.length ≤ 64 ∧ (c = i ∧ T < 2 ^ 63 ∧ li < 2 ^ 63 ∧ lt < 2 ^ 63) ∧
     (uint.nat rq.Term' = T ∧ uint.nat rq.LastLogIndex' = li ∧ uint.nat rq.LastLogTerm' = lt))
   isplitl
   · imod isSrv_len ac hsz j $$ [Hg Hj] with %h1
     · iframe Hg Hj
     iunfold RvSendH at HH
-    imod HH $$ Hrq with ⟨%h2, -, -⟩
+    imod HH $$ Hrq %Hown with ⟨%h2, -, -⟩
     ihave #Hrq' := Hrq
     iunfold rvReq at Hrq'
     icases Hrq' with ⟨%h3, -⟩
@@ -601,8 +617,8 @@ theorem ant_rvSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
         iapply tokSet_cons; iframe Hrd; iapply tokSet_one; iexact Hvf)
     (by iintro ⟨-, HU⟩; imod HU with ⟨#Hvf, #Htm⟩; imodintro; simp only [antWa, antWaReq]; iframe Htm Hvf) r hfit
   iunfold RvSendH at HH
-  ihave Hu := HH $$ Hrq
-  ihave Hu2 := HH $$ Hrq
+  ihave Hu := HH $$ Hrq %Hown
+  ihave Hu2 := HH $$ Hrq %Hown
   iframe Hinv Hg Hrd
   isplitl [Hu]
   · imod Hu with ⟨-, Hv, Ht⟩; imodintro; iframe Hv Ht
@@ -618,16 +634,16 @@ theorem ant_rvReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → Bool → Nat → IProp GF)
-    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done).net) :
+    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done).net) (hi : tc.i = i) :
     antInv ac ∗ gprot.Inv ac.γg ∗ RvRetH ac i ⊢
       □ ∀ (j : SID) (rq : RequestVoteRequest) (c : SID) (T li lt : Nat) (rp : RequestVoteResponse),
-        gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗ rvResp tc.γ rp j c T -∗
+        gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗ ⌜rvOwn tc.i c T li lt⌝ -∗ rvResp tc.γ rp j c T -∗
         (antWa ac.γ j).resp (.rv c T li lt) rp.Granted' (uint.nat rp.Term') -∗ ∀ r : Nat,
         emitStep tc.sc (evReturnV go!"vote" (nameV j) (rvReqV rq) (voteRespV rp.Term' rp.Granted')) r
           (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.rv c T li lt) rp.Granted' (uint.nat rp.Term'))) := by
   have hwr := antWa_resp ac.γ tc.rc.hk req flight done hnet
-  rw [hsc, hγ, antSCV_R]
-  iintro #⟨Hinv, Hg, HH⟩ !> %j %rq %c %T %li %lt %rp #Hj #Hrq #Hrp #Hw %r
+  rw [hsc, hγ, antSCV_R, hi]
+  iintro #⟨Hinv, Hg, HH⟩ !> %j %rq %c %T %li %lt %rp #Hj #Hrq %Hown #Hrp #Hw %r
   iapply emitStep_pre _ _ _ _ (j.length ≤ 64 ∧
     (c = i ∧ T < 2 ^ 63 ∧ li < 2 ^ 63 ∧ lt < 2 ^ 63 ∧ uint.nat rp.Term' < 2 ^ 63) ∧
     (uint.nat rq.Term' = T ∧ uint.nat rq.LastLogIndex' = li ∧ uint.nat rq.LastLogTerm' = lt))
@@ -635,7 +651,7 @@ theorem ant_rvReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
   · imod isSrv_len ac hsz j $$ [Hg Hj] with %h1
     · iframe Hg Hj
     iunfold RvRetH at HH
-    imod HH $$ Hrq Hrp with %h2
+    imod HH $$ Hrq %Hown Hrp with %h2
     ihave #Hrq' := Hrq
     iunfold rvReq at Hrq'
     icases Hrq' with ⟨%h3, -⟩
@@ -798,15 +814,16 @@ theorem ant_rvLaw (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → Bool → Nat → IProp GF)
-    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done).net) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ RvSendH ac i ∗ RvRetH ac i ⊢
+    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done).net) (hi : tc.i = i) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ RvSendH ac i ⊢
       rvLaw tc (antWa ac.γ) := by
-  iintro #⟨Hinv, Hg, Hrd, Hs, Hr⟩
+  iintro #⟨Hinv, Hg, Hrd, Hs⟩
+  ihave #Hr := antRvRetH ac i $$ Hg
   ihave ⟨-, #Hf, -, -⟩ := ant_failLawsV ac hL hE' γa γr k i hik hk hsz tc hsc hγ $$ [Hinv Hg]
   · iframe Hinv Hg
-  ihave #H1 := ant_rvSend ac hL hE' γa γr k i hik hk hsz tc hsc hγ $$ [Hinv Hg Hrd Hs]
+  ihave #H1 := ant_rvSend ac hL hE' γa γr k i hik hk hsz tc hsc hγ hi $$ [Hinv Hg Hrd Hs]
   · iframe Hinv Hg Hrd Hs
-  ihave #H2 := ant_rvReturn ac hL hE' γa γr k i hik hk hsz tc hsc hγ req flight done hnet $$ [Hinv Hg Hr]
+  ihave #H2 := ant_rvReturn ac hL hE' γa γr k i hik hk hsz tc hsc hγ req flight done hnet hi $$ [Hinv Hg Hr]
   · iframe Hinv Hg Hr
   unfold rvLaw
   iframe H1 H2 Hf

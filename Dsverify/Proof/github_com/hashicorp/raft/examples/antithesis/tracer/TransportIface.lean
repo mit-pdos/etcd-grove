@@ -115,9 +115,10 @@ theorem tt_isTransport
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %tid %Φ #Hvj Hargs #Hrq Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %tid %Φ #Hvj Hargs #Hrq %Hown Hresp Htok HΦ
     iapply wp_RequestVote tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq c T li lt
       $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hresp]
+    · ipureintro; exact Hown
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, Hrp⟩)

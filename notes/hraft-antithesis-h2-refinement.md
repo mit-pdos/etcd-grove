@@ -1221,6 +1221,73 @@ report withdraws it; the only raft change is that the sync's peek can compare th
 4. The deployment's start must allocate `roleSI` per server (`roleSI_alloc` from `roleMu`'s former half split in two)
    and give the tracer `antRoleR γr γo i`; `srvLaws`' store laws are now the restated ones.
 
+### Helper rl (2026-11-30): the role per write kind, the adopted term's bound; `LeadAcc` sized, not proved
+
+Branch `hraft-antithesis-h2b-rl/2026-11-30` (on rp's `13ae622e83`; shared changes: `/shared/tmp/i68h2/rl/SHARED.md`).
+No axiom, premise of a top-level statement, statement-text change or `sorry`; no kit changes.
+
+- **Raft, the role a write is made in** (rp's item 1): `winRoleOk s p st` (`core/Defs.lean`): an adoption
+  (`.term (.set t)` past `s.term`) as `Follower`, an election (`.term .elect`) as `Candidate`, a leader's append
+  (`.app`, `.cfg`) as `Leader`, a follower's append/truncation (`.fstore`, `.trunc`) not as `Leader`; `winRole` carries
+  it (was: the adoption case only). `winRes_make` takes it; the windows `storeLogs_{app,cfg}_win` take `st = stLeader`
+  (`dispatchLogs`, `appendConfigurationEntry`: `rfl`), `storeLogs_fstore_win(_k)`/`deleteRange_trunc_win` take
+  `st ≠ stLeader` (`appendEntries`: `ae_notLeader`, from the step-down case `Hcase` and the not-own-request fact; a
+  transfer candidate's append is as `Candidate`), `setUint64_term_win`'s and `Raft.setCurrentTerm.spec`'s election
+  disjunct `st = stCandidate` (`electSelf`: `rfl`, its role is `Candidate`).
+- **Client, the write's role reported** (`TracerInv.lean`): `roleOkV s p r` (the Sim laws' role premises per kind),
+  `roleOkV_of`, `winRes_role` (a non-discard window = its role quarter at a `winRoleOk` role + the rest),
+  **`ant_syncWin`** (the writer's sync over a window: `ant_syncDep` on its quarter; `∃ st, ⌜winRoleOk⌝ ∗ syncArgPre …`)
+  and **`ant_winWithdraw`** (at the report: `roleSI_withdraw`, the window whole again, `⌜roleOkV s p a⌝` for the role
+  reported `a`). So each store law's acceptance gets its role premise (`accOk_stableSetAdopt`'s `follower`,
+  `accOk_stableSetElect`'s `candidate`, `accOk_logStoreLeader`'s `leader`, the follower's `≠ leader`) from the window;
+  the laws themselves (`stWriteLaw`/`logWriteLaw`/`logDelLaw`) still need their other premises (the view against the
+  window, `ant_winView`; the tokens) and the non-`winRes` disjuncts of `stWin`/`logWin` (the vote-candidate write, the
+  same-value rewrite, the compaction delete).
+- **gprot `termOk_lt`** (rp's item 3): `Inv γ ∗ termOk γ t ⊢ |={E}=> ⌜t < 2^62⌝` (`H_termOk`: `t ≤ maxT`, receipts).
+- **`LeadAcc` (rp's item 2): not done, sized.** `sim_roleLeader` needs, at the first `leader` report, the view a
+  reported candidate's with `v.dur = (T, vterm T, vcand i, L)`, `σ.leader T = i`, `σ.llog T = L`. The client can read
+  raft's durable state at any time through the crash token (`ant_durPeek` without a window: the view's stores are
+  `X.s`'s/`X.D`'s), so what is missing is raft's: **while its role is `Leader` and it has made no write since,
+  `X.s.term = T`, `X.s.vterm = T`, `candD X.D = i`, `llog T = X.s.log`** (with `leaderIs T i`), and that the role
+  reported is `candidate` then. Neither of the two sketched routes is small: (a) a role epoch in raft's role ghost
+  (`rc.dur.role` at `(st, n)`; every `setState`, `roleW`, `winRole`, `State()`'s peek, `mainOwnAt`, the observers
+  change type: ~40 raft files) plus, raft-side, that no write happens at the election's epoch after its vote write
+  (false as stated: a TimeoutNow candidate appends at its term as `Candidate`, excluded only by election safety at
+  `setState(Leader)`, so `runCandidate`'s loop must carry "no write since the election, or `leaderIs T ℓ`, `ℓ ≠ i`");
+  (b) a client token from the vote write's commit (`cl`), carried by raft to `setState(Leader)` and handed to the
+  mirror, with every role change and every write at the same role handing it back (the windows and `roleLaw` take an
+  optional token). Estimate 1-1.5k lines raft-side + 0.3k client: over this helper's bound; **lead's decision**
+  (a third, cheaper option: make `srvDurInv`'s crash body keep, at role `Leader`, `leaderIs X.s.term i ∗
+  X.s.vterm = X.s.term ∗ candD X.D = i ∗ llog X.s.term = X.s.log until the first append` — raft's main goroutine
+  already knows all four at `setState(Leader)`; the client still needs the role reported `candidate`, which the
+  election's vote write's deposit gives only with a client record of "no view change since", i.e. one of (a)/(b)).
+- **Round 2 (lw merged, `d07ddf567a`): `RvRetH` discharged, field `rvRet` dropped from `AntOpenAt`.** Raft's transport
+  contract (`isTransport`, `iface/Net.lean`) gives `RequestVote` the sender's premise `⌜rvOwn i c T li lt⌝` (`c = i`,
+  term and last entry below `2^63`; `electSelf` proves it from `srvOwn_facts` and the new gprot law `candIs_lt`:
+  `T < 2^62 ∧ lt < T`); the kit's transport ignores it (one intro pattern), the traced transport's spec takes it and
+  hands it to `rvLaw`'s send and return clauses. `RvRetH`/`RvSendH` take it as a premise; `antRvRetH : gprot.Inv ⊢
+  RvRetH` (`rvResp`'s `termOk` and `termOk_lt`); `ant_rvLaw` no longer takes `RvRetH`. `rvResp` already carried
+  `termOk` of the answer's term.
+- **Left in `AntOpenAt` after rl**: `lead` (`LeadAcc`), `rvSend` (its `c = i` and bounds now from `rvOwn`; its two
+  tokens, the election's vote fact and term token, must be carried by raft from the election's `CurrentTerm` commit
+  to `askPeer`), `pvSend` (needs raft's `pvd = false` at `preElectSelf` tied to the checker's flag: the transport
+  contract has no `rc`), `tnSend` (its leadership token is `LeadAcc`'s record), and the others' (`ae`, `rx`, `apply`,
+  `boot`, the store laws).
+- **`LeadAcc`, the lead's go-ahead (route (b) preferred): stopped, over the budget, with what a second look found.**
+  The pieces that are cheap: the client can read raft's durable state at the report (crash token, as `ant_durPeek`,
+  if the leader report's acceptance is also lent the node's `viewH`: a variant of `antV_reportKeep`, ~60 lines);
+  gprot's `ICurrent` gives `log = llog T` once `term = T` and `leader T = i`; `IVotes` gives the vote once raft adds
+  `voteIs γ i T i` to `obsArg`'s leader case. The two pieces that are not: (1) raft must say that while its role is
+  `Leader` its term is the led term with no term step pending (`X.s.term = T`, `tp = none`): neither `obsArg`
+  (persistent, at the `setState`'s state `s`, which the client cannot tie to `X.s` later) nor the role mirror (keyed
+  on the role only) can carry it without lending the main goroutine's view quarters through `roleLaw` or adding a
+  role-conditioned conjunct to the crash body; (2) the client must know the role reported is `candidate` at the
+  first leader report, which needs a client protocol over role changes (the observer of `setState(Candidate)`
+  reports before the next `setState`, except before `Attach`, when no observer is registered) that rp's deposit
+  protocol does not give. The write token of route (b) answers neither directly (it would ride the vote write's `cl`
+  to `setState(Leader)`, but the view can still change after that write: the transfer candidate's append at `T`,
+  which election safety excludes only at `setState(Leader)`, and role reports). Estimate, all pieces: 2-2.5k lines,
+  raft-side ~1k (mainOwnAt and the leader loop's invariants), client ~1-1.5k; over the 1.8k budget.
 ### Helper sr (2026-11-30): the outgoing calls' laws (vote, pre-vote, TimeoutNow), the deployment's wire; what blocks the rest
 
 Branch `hraft-antithesis-h2b-sr/2026-11-30`. New `antithesis/TracerTx.lean` (linking, listed in `etc/tier-linking.txt`:
@@ -1352,6 +1419,54 @@ So `bootLaw` is client-side but for 5. (an `InmemStore` spec strengthening), ~1-
 Shared shapes this would change (the lead's/tp's): `SrvT`/`LawCh` (a boot ticket; the FSM ghost's name), `chInit`/`srvPiece`,
 `srvLaws`/`antRcLaws` (`bootLaw … P`, `applyLaw` over `fsmOwn ∗ appH`), `Tracer.Boot`'s and `tracedFSM.Apply`'s specs.
 
+### Helper ap (2026-11-30): the `Restore` row under `noSnap = false` (done); the commit-index bound, stopped over the bound
+
+Branch `hraft-antithesis-h2b-ap/2026-11-30`. No axiom, premise or `sorry`; no `TopLevel*` text change;
+`hraft_robust`/`hraft_nocrash_robust` print `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`, as before.
+
+**1. Done: `isFSM`'s `Restore` row takes `⌜hk.noSnap = false⌝`** ("Helper fs" 1.). Raft shows it at both callers:
+`restoreSnapshot` (`NewRaft`'s) reads the store's latest through the List accessor and applies `snapNone` (now a premise
+of its spec, which `NewRaft` already holds) to it: a snapshot to restore means the hook is off; `tryRestoreSingleSnapshot`
+and `fsmRestoreAndMeasure` take the fact as a premise and pass it on. `runFSM`'s restore branch gets it from
+`InstallBase.restore_open`, which now takes `snapNone` (`isRaft_snapNone`) and hands the continuation `rc.hk.noSnap = false`
+(the store's latest is the install's snapshot there); `fsmRestoreP` and `installSnapshot` unchanged. Clients: the kit's
+`store_isFSM` ignores the premise (kits unchanged otherwise), `tracedFSM.Restore`'s spec takes it and passes it to the
+store, `tfsm_isFSM` forwards it. For the traced deployment (`tracerHooks … .noSnap = true`) the row is now vacuous, so an
+FSM state carrying a ghost the restore cannot move (`service.fsmOwn alb k ∗ appH i k`) satisfies `isFSM`.
+
+**2. Not done: the monotone commit-index bound (`idx ≤ c`)**, stopped over the bound (with 3., >1.5k lines). The
+sizing ("Helper fs" said 0.2-0.4k) missed the leader's side. Raft's commit index is monotone in Go, but the proof
+must show it at every `setCommitIndex`:
+- *follower* (`appendEntries`): `idx = min(lci, getLastIndex())` with `lci > getCommitIndex() = s.cidx`, and
+  `s.cidx ≤ s.dur.1 ≤ |s.log|` (gprot's invariant, `Laws.lean:193`): cheap;
+- *boot* (`restoreFromCommittedLogs`): from 0: cheap;
+- *leader* (`leaderLoop`'s commitCh case, `setCommitIndex(commitment.getCommitIndex())`): needs `c ≥ s.cidx` where
+  `s.cidx ≤ n0` (election-time log) or `s.cidx` was an earlier commit of this leadership. Two missing facts:
+  (a) **the commitment's index is monotone and the main goroutine holds a lower bound** of it: a `mono_nat` `γcm` per
+  commitment (`commitInv` holds its authority at `ci`; `recalculate` raises it; `getCommitIndex` returns `c ≥` any held
+  bound), with leaderOwnM's `pb` (already "the max commit read") carrying `monoNatLbOwn γcm pb`; and the main goroutine's
+  `s.cidx` tied to `pb`. The tie is the hard part: `s.cidx` lives in `mainOwnAt`, which every leaderLoop callee
+  (`processRPC`, `dispatchLogs`, ...) returns with an arbitrary `s'`; the robust place is `mainOwnAt`'s leader arm (its
+  `Hcix` disjunct, ~12 sites), but the arm knows no `γcm`. Candidates: the arm's disjunct records `pubIs γ T s.cidx` and
+  `pubOwn` is split in halves, one with the commitment's `γcm` (so publications `≤ ci`; ~25 `pubOwn` sites and gprot
+  lemmas for halves), or a per-term name map keyed by `T` (needs a uniqueness argument for `runLeader` per term).
+  (b) **`commitCh` fires only after `ci ≥ startIndex`**: `c = 0` with `s.cidx > 0` is otherwise allowed by
+  `getCommitIndex`'s spec; `commitCh` is a `notifyChan` (no predicate): it needs a bag predicate `monoNatLbOwn γcm (n0+1)`
+  (`recalculate`'s `asyncNotifyCh`).
+- then the cell: a `mono_nat` in `cidxCell` (new `DurNames` field, `durNames_alloc`, `NewRaft`), `setCommitIndex`'s
+  update returns `c0 ≤ c` and gives `cidxLb rc c`; `CommitIndex()` takes `cidxLb rc k`, returns `k ≤ c`;
+  `processLogs`' callers pass `cidxLb` of the handed index, `fsmBatchP`'s items carry it, `runFSM` hands it to `isFSM`'s
+  `Apply` row (a new `isFSM` parameter `cLb`, raft passing `cidxLb rc`: ~24 files mechanical).
+Est. 0.9-1.3k raft-side (`leaderLoop` 1.6k lines, `appendEntries` 1.8k, the commitment's five proofs, `runLeader`).
+
+**3. Not done: the FSM position ghost and `applyLaw`**, blocked by 2. (an apply's `idx ≤ c` has no other source: with a
+false stand-in hypothesis such as "`cidxProv c` gives `idx ≤ c`", `cidxProv 0` holds trivially and would make it
+vacuous). Its shape, for whoever continues: `srvLaws` must fix `rc.fsmOwn` (`fun k => service.fsmOwn alb k ∗ appH i k`,
+`alb` the server's, `appH`'s name a `SrvT` field; helper lw is reshaping `srvLaws` now); `antRV` gets the matching half
+(`v.applied = k`; `antV_report`'s reports keep `applied`); `applyLaw`'s post gives `appH i k` (the report moves both
+halves); `tracedFSM.Apply`'s spec takes the store's `fsmOwn` and `appH` apart, `tfsm_isFSM` takes `⌜tc.rc.hk.noSnap =
+true⌝` for the vacuous `Restore` row; then `accOk_fsmApply` per case ("Helper fs" 3.-4.).
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 Raft side (proof-internal, the approved hook class; no statement text change):
@@ -1378,7 +1493,8 @@ exclusive role piece in the windows, a client sync record), then `LeadAcc` and t
 `2^63` for the value-carrying reports (gprot from receipts): "Helper rw". Helper rp: the role protocol done (deposit of the
 window's role quarter between its sync and its report, `roleSI`; raft lends the cell's half at the peek; `NewRaft`
 non-nil), the window's state below `2^62`; left: the role facts per write kind in `winRole`, `LeadAcc` (raft must say no
-role change since the candidacy's election write), an adopted term's bound: "Helper rp".
+role change since the candidacy's election write), an adopted term's bound: "Helper rp". Helper rl: ~~the role facts per write kind~~ (`winRoleOk`, `ant_syncWin`/`ant_winWithdraw`), ~~an adopted term's
+bound~~ (`termOk_lt`); `LeadAcc` sized, a decision (three routes): "Helper rl".
 Tracer laws (helper dl): ~~the sink counter's bound~~ (receipts, `antR`), the generic report step (`ant_emitStep(S)`),
 `repFits_of` (sizes), the `rpc.fail` laws (over `repFits`) done; left: the view-raft coupling in the report state (every
 other law), the boot path, and `repFits`' three inputs (peer `id = j`, the batch bound in `aeReq`/log windows, a command
@@ -1400,8 +1516,13 @@ design), `applyLaw`/`bootLaw` (`srvLaws` must fix `rc.fsmOwn`/`ownL`/`ownS` to `
 the bound, nothing built but `server.lean`'s fix).
 
 Then: ~~the server program (`Server`/`server`)~~ done (helper sv, below: over hypotheses `srvLaws`, the arm `srvArm`, the draw claim), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`, the draw invariant `antDraw` and the machines' claims, `srvArm` and `srvLaws` discharged), `Proof/.../antithesis/TopLevelRobustness.lean`.
-  ~~The deployment's start, `srvArm`, `TopLevelRobustness.lean`'s composition~~ done (helper tp, below): `hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law)`; **left: `antSrvLaws.law`** (the tracer's caller laws but raft's image law, at the start's choices `antT`; helpers rw, rf), then the one-line theorem and its TCB collection.
+  ~~The deployment's start, `srvArm`, `TopLevelRobustness.lean`'s composition~~ done (helper tp, below): `hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law)`; **left: `antSrvLaws.law`** (the tracer's caller laws but raft's image law, at the start's choices `antT`; helpers rw, rf), then the one-line theorem and its TCB collection. **Helper lw (below): `antSrvLaws.law` from `antOpenLaws`** (`antSrvLaws_of`; left: `LeadAcc`, `RvSendH`/`RvRetH`/`PvSendH`/`TnSendH`, `aeLaw`, `rxLaws`, `applyLaw`, `bootLaw`, the store laws), `hraft_antithesis_robust_nocrash_of'`.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); ~~open: who draws, the admin's context over a fixed configuration, the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4)~~ done (helper sv, below).
+
+Helper ap: `isFSM`'s `Restore` row under `noSnap = false` done (raft's two callers show it from `snapNone`); the
+monotone commit-index bound sized at 0.9-1.3k raft-side (the leader's commit step needs the commitment's index monotone
+with a main-goroutine lower bound tied to `s.cidx`, and a `commitCh` predicate), so stopped; `applyLaw` waits on it
+("Helper ap").
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -1891,3 +2012,51 @@ premise of a top-level statement, no `TopLevel*` statement text changed (the Spe
   antSrvLaws_holds` and the collection `etc/tcb-collections/hraft-antithesis-nocrash.txt` (roots: that file).
 - Fixed on the way (the lead's merge of origin/lean broke it): `server.lean`'s `noSnapshots_isSnapStore` gives `isSnapStore ∗
   snapNone` since helper rb; `BootstrapCluster` takes the first, `NewRaft` both (`snapNone … T.hk.noSnap`, by cases).
+
+### Helper lw (2026-11-30): `antSrvLaws.law` from the proved laws; the open laws `antOpenLaws`
+
+Branch `hraft-antithesis-h2b-lw/2026-11-30` (shared changes: `/shared/tmp/i68h2/lw/SHARED.md`). New
+`antithesis/SrvLawsLinked.lean` (linking by name). No axiom, `sorry`, premise of a top-level statement or `TopLevel*`
+statement text changed; `hraft_antithesis_robust_nocrash_of'` prints `propext, Classical.choice, Quot.sound,
+net.http.wp_initialize'` (as `_of`); raft and the kits untouched.
+
+**The per-raft-context step** (tp's open item): `srvLaws T j` (and `antRcLaws`) is now `imgLaw ∗ □ ∀ rc, ⌜hk, ownSS,
+snapP⌝ -∗ ∃ Qb, bootLaw tc rc.ownL rc.ownS Qb ∗ (Qb -∗ T.rcInit i -∗ srvCrashTok rc -∗ |={⊤}=> rcLaws T j rc)`, where
+`rcLaws` is the former list but the boot's. Why each piece:
+- **`Qb`, the node's readiness.** Every proved law (`ant_syncLaw`, `ant_obsLaw`, `ant_rv/pv/tnLaw`) needs
+  `tokF ac.γ (.ready (nameOf i))`, which only the boot report mints (`sim_boot`); the laws were asked for before the boot.
+  `bootLaw tc ownL ownS Q` now gives `Q` back (`Tracer.Boot.spec` passes it through `Sink.Emit`); the deployment's `Q` is
+  the ready token, and `server.lean` opens the other laws after `Boot` (the wrappers are made after it anyway).
+- **`SrvT.rcInit`/`LawCh.rcInit`**, a one-shot per-server piece in `srvPiece` (`chInit` makes it): helper rp's role
+  invariant `roleSI γr γo γd rc i` names raft's context (its deposits are `roleW rc st`), so it is allocated at the step,
+  from `rcInit` = the invariant's quarter of the role reported (`follower`), its half of the sync record `(false, 0)`, its
+  empty deposit map (`roleSI_init`); `γr`, `γo`, `γd` are per-server names allocated with `LawCh` (`antRole_alloc`).
+- **raft's crash token**: `srvArm` now also returns `srvCrashTok {rc0 with dur := dn}` (`ant_srvArm` dropped it); the step
+  puts it in the invariant `inv antCrN (srvCrashTok rc)` that helper rw's `ant_winView` reads (the store laws' route).
+- `antSrvLaws.law` also takes `N.γg.cp = antCp` (the start has it): `AntSizes` needs commands of at most 1000 bytes.
+
+**The concrete `LawCh`** (`antCh`): `LF i := ∃ s, obsArg γg (antNetHooks N) i s leaderObs` (all raft's
+`setState(Leader)` gives; `antNetHooks` is `tracerHooks` with no per-request hook, whose `obsArg` is the deployment's
+hooks' by conversion); `req`/`flight`/`done`/`flightR := True` (`respLaw` is then trivial; the flight design of `rxLaws`
+may change them, and then `respLaw` is its obligation); `wa := antWa` (sr); `R := antRV` (tv) at `antCtxOf … (fired :=
+True) (linkMask := gprotN)`; `roleR i := antRoleR γr (γo i) i` (rp); `ext := True`. `ant_chInit`: each server's first
+state from its halves and its role names.
+
+**Proved** (`ant_rcLawsC`, at every server and raft context): `respLaw`, `roleLaw` (`ant_roleLaw`), `syncLaw`
+(`ant_syncLaw`), `obsLaw` (`ant_obsLaw`; its `hfit` restated at the three roles, `∀ role` was false), `rvLaw`, `pvLaw`,
+`tnLaw` (sr's, with their fail laws), and with tp's `ant_imgLaw`/`ant_srvArm` the whole `srvLawsP`; the start's heap and
+a machine's give the same choices (`antTc_heap`, by conversion). `antSrvLaws_of : antOpenLaws → antSrvLaws.law`;
+`hraft_antithesis_robust_nocrash_of' (HO : antOpenLaws)` in `TopLevelRobustness.lean`.
+
+**`antOpenLaws`** (one `Prop`; for every deployment, kit names, per-server names, server `k + 1` and raft context `rc` with
+the deployment's hooks, no snapshot and the kit's `snapP`, the structure `AntOpenAt`), each field from the context
+`antLawCtx` = `antInv ∗ gprot.Inv ∗ tokF (.ready i) ∗ inv roleRN (roleSI …) ∗ inv antCrN (srvCrashTok rc)`:
+- `lead : LeadAcc ac γr (γo i) (γd i) rc i (antLF N)` (rl);
+- `rvSend`, `rvRet`, `pvSend`, `tnSend`: `ctx ⊢ RvSendH ac i`, `RvRetH ac i`, `PvSendH ac`, `TnSendH ac i` (rl);
+- `ae : ctx ⊢ aeLaw tc (antWa γ)` ("Helper sr" 1-2), `rx : ctx ⊢ rxLaws tc (antWa γ)` ("Helper sr" 3);
+- `apply : ctx ⊢ applyLaw tc rc.fsmOwn` (ap; `rc` is still any context with the hooks: ap may need `srvLaws` to fix
+  `rc.fsmOwn`, "Helper sr" 4);
+- `boot : antInv ∗ gprot.Inv ⊢ bootLaw tc rc.ownL rc.ownS (tokF (.ready i))` ("Helper fs" 5-9: the boot ticket would have
+  to enter `R`, the deployment's `antRV`);
+- `stWrite`, `logWrite`, `logDel`: the store laws at raft's windows (rp's route over rl's `winRole`; **not proved before
+  this helper either**: rp left them to rl).

@@ -222,6 +222,21 @@ theorem srvOwn_facts (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) 
     fun k e h1 => log_kinds σ i k e hP hg.2.2.2.2.1 hi' h1⟩
   rw [← hg.2.2.1]; exact log_genesis σ i hP hi'
 
+/-- (#68 H2b, helper rl) **A term from `termOk` is below `2^62`** (an adopted term, from a message): it is at most
+`maxT` (`H_termOk`), which the invariant's receipts bound. -/
+theorem termOk_lt (E : CoPset) (hE : ↑gprotN ⊆ E) (t : Nat) :
+    Inv (GF := GF) γ ∗ termOk γ t ⊢ |={E}=> ⌜t < 2 ^ 62⌝ := by
+  apply Inv_read γ E hE
+  intro σ
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ht⟩
+  ihave ⟨Hh, Hs, %ht⟩ := H_termOk γ σ hg t $$ [Hh Hs Ht]
+  · iframe
+  ihave ⟨Hr, %hb⟩ := receipt_bound _ $$ Hr
+  isplitl [Hh Hs Hr Hcc]
+  · iframe; ipureintro; exact hg
+  ipureintro; omega
+
 /-- The genesis entry and the servers (stage 4: the genesis is a valid configuration over the
 servers). -/
 theorem genesis_facts (E : CoPset) (hE : ↑gprotN ⊆ E) :
@@ -264,6 +279,23 @@ theorem candIs_pos (E : CoPset) (hE : ↑gprotN ⊆ E) (c : SID) (T li lt : Nat)
   · iframe; ipureintro; exact hg
   ipureintro
   exact ((PInv.votes hg.1).2.2 c T _ hc).2.1
+
+/-- (#68 H2b, helper rl) **A candidacy's term is below `2^62`, its last entry's term below it** (`IVotes`; `T ≤
+maxT`, the receipts). -/
+theorem candIs_lt (E : CoPset) (hE : ↑gprotN ⊆ E) (c : SID) (T li lt : Nat) :
+    Inv (GF := GF) γ ∗ candIs γ c T li lt ⊢ |={E}=> ⌜T < 2 ^ 62 ∧ lt < T⌝ := by
+  apply Inv_read γ E hE
+  intro σ
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, #Hc⟩
+  ihave ⟨Hh, %hc⟩ := H_cand_lookup γ σ c T li lt $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hc
+  ihave ⟨Hr, %hb⟩ := receipt_bound _ $$ Hr
+  isplitl [Hh Hs Hr Hcc]
+  · iframe; ipureintro; exact hg
+  ipureintro
+  have h1 := cand_le_maxT σ c T _ hg.1 hc
+  exact ⟨by omega, ((PInv.votes hg.1).2.2 c T _ hc).2.2.2.2⟩
 
 theorem isSrv_mem (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) :
     Inv (GF := GF) γ ∗ isSrv γ i ⊢ |={E}=> ⌜i ∈ γ.srvs⌝ := by
