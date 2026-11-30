@@ -10,6 +10,7 @@ module
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.StateLaws
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.SpecVocab
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.EvalLaws
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Within.Ops
 
 @[expose] public section
 
@@ -23,10 +24,32 @@ namespace HraftCheck
 
 open Iris Iris.BI Iris.ProofMode
 
+/-- A fold whose step adds at most one element. -/
+theorem foldl_length_le {α : Type} (f : SSet → α → SSet) (hf : ∀ o a, (f o a).length ≤ o.length + 1) :
+    ∀ (l : List α) (init : SSet), (l.foldl f init).length ≤ init.length + l.length
+  | [], init => by simp
+  | a :: l, init => by
+    simp only [List.foldl_cons, List.length_cons]
+    have := foldl_length_le f hf l (f init a)
+    have := hf init a
+    omega
+
+/-- `Acked`'s set has at most one more element than there are servers (`IsQuorum`'s `len*2`). -/
+theorem State.acked_length (s : State) (k : Nat) (t c : Int) :
+    (s.acked k t c).length ≤ s.cfg.server.length + 1 := by
+  unfold State.acked
+  refine Nat.le_trans (foldl_length_le _ ?_ _ _) (by simp; omega)
+  intro o a
+  split
+  · omega
+  · split
+    · exact WOps.setAdd_length _ _
+    · omega
+
 /-- `wp_auto` with `goose.wp.extras` (composite literals, `len`), if it makes progress. The binding's
 proofs run with `goose.wp.extras false` otherwise, so that `wp_auto` stops at a method call (with the
 extras it would unfold the callee's body) and the callee's spec applies. -/
-macro "wpx" : tactic => `(tactic| try (set_option goose.wp.extras true in wp_auto))
+macro "wpx" : tactic => `(tactic| ((try iintro -) <;> (try (set_option goose.wp.extras true in wp_auto))))
 
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp]
