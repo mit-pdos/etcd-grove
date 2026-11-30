@@ -244,6 +244,7 @@ snapshot directory (`sd`, `WalNamesK.sd`), so that the snapshot of every prefix'
 def walOpCert (cl : Cluster) (sd : w64 → IProp GF) : WalOp → IProp GF
   | .snap m _ => iprop(snapshotValid cl (SnapshotM.mk [] m) ∗ □ sd m.Index')
   | .save _ _ => iprop(True)
+  | .drop _ => iprop(True)
 
 instance walOpCert_persistent (cl : Cluster) (sd : w64 → IProp GF) (o : WalOp) :
     Persistent (walOpCert (GF := GF) cl sd o) := by
@@ -321,6 +322,7 @@ def walRecvSavedOp (sl : Option GName) (Hs : WalHist) : WalOp → IProp GF
   | .snap m _ => iprop(□ (⌜uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
       ∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd m.Index'))
   | .save _ _ => iprop(True)
+  | .drop _ => iprop(True)
 
 instance walRecvSavedOp_persistent (sl : Option GName) (Hs : WalHist) (o : WalOp) :
     Persistent (walRecvSavedOp (GF := GF) sl Hs o) := by
