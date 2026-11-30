@@ -1400,6 +1400,7 @@ design), `applyLaw`/`bootLaw` (`srvLaws` must fix `rc.fsmOwn`/`ownL`/`ownS` to `
 the bound, nothing built but `server.lean`'s fix).
 
 Then: ~~the server program (`Server`/`server`)~~ done (helper sv, below: over hypotheses `srvLaws`, the arm `srvArm`, the draw claim), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`, the draw invariant `antDraw` and the machines' claims, `srvArm` and `srvLaws` discharged), `Proof/.../antithesis/TopLevelRobustness.lean`.
+  ~~The deployment's start, `srvArm`, `TopLevelRobustness.lean`'s composition~~ done (helper tp, below): `hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law)`; **left: `antSrvLaws.law`** (the tracer's caller laws but raft's image law, at the start's choices `antT`; helpers rw, rf), then the one-line theorem and its TCB collection.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); ~~open: who draws, the admin's context over a fixed configuration, the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4)~~ done (helper sv, below).
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
@@ -1841,3 +1842,52 @@ frontier list), `kitQ_linStep`, `ant_draw_deploy`; give each machine its claim (
 `syncLaw`/`obsLaw`/`imgLaw` need a role mirror or image hooks, `T.hk` changes, the server proof is generic in it);
 prove `srvArm` (`raft_arm_at` with the image's value, `antInv`'s link opened) and `srvLaws` (helper dl).
 
+### Helper tp (2026-11-30): the deployment's start, the arm, the top-level composition
+
+Branch `hraft-antithesis-h2b-tp/2026-11-30` (rf's `c0a0d0dd81` and rp's `13ae622e83` merged). No axiom, no `sorry`, no
+premise of a top-level statement, no `TopLevel*` statement text changed (the Spec file untouched; the Proof file new).
+`hraft_antithesis_robust_nocrash_of` prints `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`.
+
+- **`srvArm` proved** (`Deploy.lean`, `ant_srvArm`, generic in `T`): raft's arm inside the report protocol's invariant (the σ
+  link holds the client's quarter of the image). Proof-internal raft change (the approved class, kits unaffected):
+  `core/Crash.lean`'s `raft_arm_at_img` over `srvVacantI` (raft's quarter at a known image `m`) returns the image's value;
+  `raft_arm_at` is it with the value hidden. `srvArm`'s premise is now `srvVacantI … (img0 …)`, so for a bootstrap voter
+  (stores at `sstBoot`) the image is `img0` before and after (`img0_boot`) and the link is unchanged.
+- **The shares are converted from the start's heap to each machine's** (`with_unfolding_all exact .rfl`, as the kit's), which is
+  impossible for what mentions the heap: the receive laws (`rxLaws`) take request points-to, and `srvArm`'s resources are
+  heap-local (a conversion of `srvPiece` with the arm timed out). So **`srvArm` and `srvLaws` are out of the share's resources**:
+  `antSrvShare`'s pure part holds `srvArmP T j` and `srvLawsP T j` (`ServerDefs.lean`): the arm, the laws, at every heap
+  `heapAt Lexts Lheap Lgs Lthr Lcr` (the share's global ghost state and Go local context, any local ghost state), from raft's
+  invariant and the report protocol's (`srvPs` now holds `antInv T.ac` and the prover's `T.ext`); `server.lean` instantiates
+  them at its own heap's components. The claim gives `□ srvPs ∗ srvPiece` (no arm, no laws).
+- **The start's choices** (`Deploy.lean`): `antT K D N ch h : SrvT`: the kit's names with every size the run's protocol
+  (`antK`, `cpLe` from `antCp`), `antAC`, **the hooks `antHooks`**: `tracerHooks` with the role mirror `antMirror ch.LF` and the
+  image hooks of `ant_imgLaw` (`antN`, `antAr`, `antCl`); everything else **the laws' prover's** (`LawCh`: `LF`, `req`, `flight`,
+  `done`, `wa`, `flightR`, `R`, `roleR` (after rp's role protocol, `antRV`/`antRoleR` and its `roleSI` are the prover's to set up),
+  `fired`, `linkMask`, `ext`).
+- **The remaining hypothesis**, one `Prop`, `antSrvLaws.law` (`Deploy.lean`): for every instance context (the start's heap `hG`),
+  kit names `K`, well-formed `D`, start names `N` with `RunNames D N.γg`, `D.kit = K.D`, `N.γg = K.γs K.D.ns`:
+  `⊢ |={⊤}=> ∃ ch : LawCh GF, ([∗list] i ∈ N.γg.srvs, chInit N ch i) ∗ □ ch.ext ∗ ⌜∀ Lexts Lheap Lgs Lthr Lcr j, 1 ≤ j → j ≤
+  K.D.ns → (antInv ∗ gprot.Inv ∗ □ ch.ext ⊢ antRcLaws (antT K D N ch _) (W64 j)) at heapAt …⌝`; `chInit` turns each server's
+  tracer halves at the draw (`viewH … bootV`, `slotH … 0 false`, `armH … none`) into `R i 0 ∗ roleR i "follower" ∗ flightR i
+  null`; `antRcLaws` is `srvLaws` but raft's image law (`ant_srvLaws` adds it from `ant_imgLaw`). **Open for its provers**: rp's
+  `roleSI` is per raft context `rc`, whose names the server allocates (`durNames_alloc`, `NewRaft`), so it cannot be allocated
+  at the start; the laws' shape (`srvLaws`'s `∀ rc`) must give the server a way to allocate it (e.g. `∀ rc, roleSI-allocation
+  ={⊤}=∗ laws`, or a one-shot `roleSI` piece), a change of `srvLaws`/`srvLawsP` and of `server.lean`.
+- **The start** (`hraft_ant_start`): remote's and the kit's client state (as the kit's), `antPre_start`, the kit's draw names, the
+  rpc world `antSSOf` (the traced `RaftRPC` and the kit's `API` at the server addresses, `collSvc` at the collector's), listeners
+  at the server and collector addresses, the kit's `drawInv` (undrawn), and **the traced draw's invariant** `antDraw (drawPs T)
+  (drawQ T D) γt (0 :: range' 1 n)`: its draw (`ant_drawn`, by the first machine with a credit and two receipts) runs
+  `ant_draw_deploy`, moves the kit's draw to the whole cluster (its tokens kept in it), `frInv_initE` (`KitQ.lean`: `frInv_init`
+  at any mask), `kitQ_linStep`, and makes every piece (`ant_piece`). Claims: the collector `0` (its `G`), server `j` (`srvPs`,
+  `srvPiece`), the orchestrator (`chosen`, `srvsOf`).
+- **The programs** (`ProgsLinked.lean`): `antithesis`'s first-run boot (`boot_antithesis` through `boot_rpctransport`: its first
+  import, net/rpc's first run inside it), the deployment's literal, the four machines over their specs (`Client`'s malformed
+  case by its check).
+- **The composition** (`Proof/.../antithesis/TopLevelRobustness.lean`): `hraft_antithesis_robust_nocrash_of (HL :
+  antSrvLaws.law) : hraft_antithesis_robust_nocrash.spec`, the kit's bridge over `d.kit.addrs ++ [d.collector]`, the shares by
+  machine (`antPs`, `machines_getElem?`), converted to each machine's heap; a malformed deployment at no address. Once
+  `antSrvLaws.law` is proved, `theorem hraft_antithesis_robust_nocrash := hraft_antithesis_robust_nocrash_of
+  antSrvLaws_holds` and the collection `etc/tcb-collections/hraft-antithesis-nocrash.txt` (roots: that file).
+- Fixed on the way (the lead's merge of origin/lean broke it): `server.lean`'s `noSnapshots_isSnapStore` gives `isSnapStore ∗
+  snapNone` since helper rb; `BootstrapCluster` takes the first, `NewRaft` both (`snapNone … T.hk.noSnap`, by cases).
