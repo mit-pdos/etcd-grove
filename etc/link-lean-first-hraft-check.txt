@@ -147,3 +147,4 @@ State__Notes: Event__e Event__kind Event__role Event__index Event__to Event__fro
 NewChecker: Init0
 Checker__End: violated State__GCDue State__GC =HraftCheck.State.gc_within
 Checker__Next: violated State__GCDue State__GC State__Step =HraftCheck.State.gc_within
+Run: NewChecker Checker__Next Checker__End =HraftCheck.State.step_within =HraftCheck.State.gc_within =HraftCheck.State.init0_within

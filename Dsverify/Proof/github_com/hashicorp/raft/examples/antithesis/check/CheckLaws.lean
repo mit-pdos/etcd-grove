@@ -182,6 +182,38 @@ theorem run_room (evs : List Event) (n : Nat) (h : n < evs.length) (hsb : Stream
   rw [take_weight_succ evs n h] at this
   push_cast at this ⊢; omega
 
+/-- `Run`'s invariant gives `Next`'s premise. -/
+theorem run_boundedFor {evs : List Event} {n : Nat} {s : State} (h : n < evs.length)
+    (hsb : Stream.Bounded evs) (hW : s.Within (1 + ((evs.take n).map Event.weight).sum)) :
+    s.BoundedFor evs[n] :=
+  ⟨_, hW, hsb.2 _ (List.getElem_mem h), by have := run_room evs n h hsb; push_cast at this ⊢; omega⟩
+
+/-- A checker within `Run`'s budget after `n` reports is bounded (`End`'s premise). -/
+theorem run_bounded {evs : List Event} {n : Nat} {s : State} (hsb : Stream.Bounded evs)
+    (hW : s.Within (1 + ((evs.take n).map Event.weight).sum)) : s.Bounded :=
+  ⟨_, run_budget_lt evs n hsb, hW⟩
+
+/-- `Run`'s invariant after report `n`. -/
+theorem run_step_of (step_within : StepWithin) (gc_within : GCWithin)
+    {evs : List Event} {n : Nat} {ck ck' : Checker} (h : n < evs.length) (hsb : Stream.Bounded evs)
+    (hd : ck.done = false) (hW : ck.state.Within (1 + ((evs.take n).map Event.weight).sum))
+    (hn : ck.next evs[n] = .ok ck') (hd' : ck'.done = false) :
+    ck'.state.Within (1 + ((evs.take (n + 1)).map Event.weight).sum) := by
+  have hroom := run_room evs n h hsb
+  have := next_within_of step_within gc_within hd hW (hsb.2 _ (List.getElem_mem h))
+    (by push_cast at hroom ⊢; omega) hn hd'
+  rw [take_weight_succ evs n h]
+  rwa [Nat.add_assoc] at this
+
+/-- `nextAll` on a report: `next`, then (no verdict) the rest. -/
+theorem nextAll_cons {c c' : Checker} {ev : Event} {evs : List Event} (h : c.nextAll (ev :: evs) = .ok c') :
+    ∃ c1, c.next ev = .ok c1 ∧ (c1.done = true → c' = c1) ∧ (c1.done = false → c1.nextAll evs = .ok c') := by
+  unfold Checker.nextAll at h
+  obtain ⟨c1, h1, h⟩ := bind_ok h
+  refine ⟨c1, h1, fun hd => ?_, fun hd => ?_⟩
+  · simp only [hd, ↓reduceIte, pure_ok, Except.ok.injEq] at h; exact h.symm
+  · simp only [hd, Bool.false_eq_true, ↓reduceIte] at h; exact h
+
 end CheckLaws
 end HraftCheck
 end EtcdGrove
