@@ -120,7 +120,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   ihave ⟨%x0, %Hx0⟩ := isRaftErr_ptr .logNotFound e0 $$ He0
   subst Hx0
   simp only [RaftErr.var] at *
-  icases Hres with (⟨%Herr, %c, #Hce⟩ | ⟨%Herr, %prev, %pt, %ents, %lci, #Hbody, #Hvalid⟩)
+  icases Hres with (⟨%Herr, %c, #Hce⟩ | ⟨%Herr, %prev, %pt, %ents, %lci, #Hbody, #Hvalid, #Hlprov⟩)
   · -- setupAppendEntries failed: no request is sent
     ihave ⟨%x, %Hx⟩ := isRaftErr_ptr c err $$ Hce
     subst Hx
@@ -239,7 +239,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   wp_bind (App (App (App (App (Val #(methods x.ty _ x.v)) _) _) _) _)
   iapply HAE $$ Hvj req Haer resp Htok
   iintro %err req Htok Hres
-  icases Hres with (⟨%Herr, %rp1, resp, #Hresp, -⟩ | ⟨#Herro, %rp1, resp⟩)
+  icases Hres with (⟨%Herr, %rp1, resp, #Hresp, #Hra⟩ | ⟨#Herro, %rp1, resp⟩)
   rotate_left
   · -- the RPC failed
     ihave %Herr := errOk_ne_nil err $$ Herro
@@ -294,7 +294,10 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
       try (iexists _, _, _; iframe)
     wp_apply (wp_updateLastAppended r γ rc i T j s _ rq' i prev pt ents lci) $$ [$Hs Hn $req $Hbody] as ⟨Hn, req⟩
     · iframe; unfold nextHalf; isplitl [Hn]; · iexists _; iframe
-      iright; iexact Hack
+      iright; iframe Hack
+      iexists _
+      unfold respAnn at Hra
+      iexact Hra
     iunfold nextHalf at Hn
     icases Hn with ⟨%nv', Hn⟩
     wp_join_done

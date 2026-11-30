@@ -162,7 +162,9 @@ theorem Transport_isTransport
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (⟨%He, %rp, Hrp, Hae, -⟩ | ⟨#He, Hrp⟩)
-    · ileft; iframe %He; iexists rp; iframe
+    · ileft
+      ihave #Hann := respAnn_trivial (GF := GF) j (.is snd T s st) rp.Success' (uint.nat rp.Term')
+      iframe %He; iexists rp; iframe; try iexact Hann
     · iright; iframe Hrp
       ihave #Hok := errStr_errOk err $$ He
       iapply errOk_ne_nil $$ Hok

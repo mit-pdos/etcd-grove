@@ -242,10 +242,10 @@ instance futDone_persistent f : Persistent (futDone (GF := GF) f) := by
 
 /-- **A queued future** `f` of a pipeline of term `T`: its read-only fields, the right to write its
 `err` and to close its `done`, the request (read-only, valid, of term `T`) and the lent response
-struct (`Success = false`). -/
-def futQ (γ : GNames) (T : Nat) (f : Loc) : IProp GF :=
+struct (`Success = false`); (#68 hook R4) the request is server `snd`'s (the pipeline's). -/
+def futQ (γ : GNames) (snd : SID) (T : Nat) (f : Loc) : IProp GF :=
   iprop(∃ (ts : time.Time) (args resp dc : Loc) (γd : ChanNames) (rq : AppendEntriesRequest)
-      (rp0 : AppendEntriesResponse) (snd : SID) (prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap),
+      (rp0 : AppendEntriesResponse) (prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap),
     "#Hstart" ∷ f.[appendFuture, go!"start"] ↦□ ts ∗
     "#Hreq" ∷ f.[appendFuture, go!"req"] ↦□ args ∗
     "#Hresp" ∷ f.[appendFuture, go!"resp"] ↦□ resp ∗
@@ -262,11 +262,11 @@ def pipLocked (p cc : Loc) (γcl : ChanNames) : IProp GF :=
   iprop(∃ b : Bool, p.[pipeline, go!"closed"] ↦ b ∗
     (⌜b = true⌝ ∨ ownBroadcastChan cc γcl iprop(True) .Pending))
 
-/-- **The pipeline `p` to `j`, of term `T`** (persistent), on a transport `t`: its fields, the
-queue (a bag of `futQ`), the consumer channel (a bag of `pipeFut`), its mutex and the close
+/-- **The pipeline `p` of server `i` to `j`, of term `T`** (persistent), on `i`'s transport `t`: its
+fields, the queue (a bag of `futQ`), the consumer channel (a bag of `pipeFut`), its mutex and the close
 channel. -/
-def isPip (p : Loc) (γ : GNames) (j : SID) (T : Nat) : IProp GF :=
-  iprop(∃ (t : Loc) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (i : SID) (W : net.rpc.RpcWorld GF)
+def isPip (p : Loc) (γ : GNames) (i j : SID) (T : Nat) : IProp GF :=
+  iprop(∃ (t : Loc) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (W : net.rpc.RpcWorld GF)
       (C : net.rpc.CodecSpec GF) (q cons cc : Loc) (γq γc γcl : ChanNames),
     "#Ht" ∷ p.[pipeline, go!"t"] ↦□ t ∗
     "#Hj" ∷ p.[pipeline, go!"target"] ↦□ (j : GoString) ∗
@@ -275,14 +275,14 @@ def isPip (p : Loc) (γ : GNames) (j : SID) (T : Nat) : IProp GF :=
     "#Hcc" ∷ p.[pipeline, go!"closeCh"] ↦□ cc ∗
     "#Htr" ∷ isTrans t γ snapP wa i W C ∗
     "%Hwa" ∷ ⌜wa = raftAnn RaftHooks.trivial⌝ ∗
-    "#Hqb" ∷ isChanBag (V := Loc) γq q (futQ γ T) ∗
-    "#Hcb" ∷ isChanBag (V := GoInterface) γc cons (pipeFut γ RaftHooks.trivial j T) ∗
+    "#Hqb" ∷ isChanBag (V := Loc) γq q (futQ γ i T) ∗
+    "#Hcb" ∷ isChanBag (V := GoInterface) γc cons (pipeFut γ RaftHooks.trivial i j T) ∗
     "#Hlock" ∷ sync.isMutex (p.[pipeline, go!"mu"]) (pipLocked p cc γcl) ∗
     "#Hclose" ∷ ownBroadcastChan cc γcl iprop(True) .Unknown)
 
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 1000 in
-instance isPip_persistent p γ j T : Persistent (isPip (GF := GF) p γ j T) := by
+instance isPip_persistent p γ i j T : Persistent (isPip (GF := GF) p γ i j T) := by
   unfold isPip; infer_instance
 
 end defs

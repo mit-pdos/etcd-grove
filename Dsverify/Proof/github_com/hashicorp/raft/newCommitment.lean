@@ -32,7 +32,7 @@ open github_com.hashicorp.raft github_com.hashicorp.raft.gprot proto
 
 theorem github_com.hashicorp.raft.newCommitment.wp_proof :
     github_com.hashicorp.raft.newCommitment.spec (GF := GF) (hG := hG) := by
-  intro γ i T n0 p ch c ss e si
+  intro γ rc i T n0 p ch c ss e si
   wp_start as ⟨#HInv, #Hch, #Hcfg, #He, %Hecfg, Hcc, #Hl, #Hn0, %Hsi⟩
   iapply wp_fupd
   unfold cfgVal
@@ -127,7 +127,7 @@ theorem github_com.hashicorp.raft.newCommitment.wp_proof :
     omega
   iStructNamed «$r0»
   ipersist startIndex
-  imod sync.init_Mutex (commitInv γ i T «$r0_ptr») ⊤ _ $$ Mutex [commitCh matchIndexes commitIndex Hmm Hcc]
+  imod sync.init_Mutex (commitInv γ rc i T «$r0_ptr») ⊤ _ $$ Mutex [commitCh matchIndexes commitIndex Hmm Hcc]
     with #Hmu
   · inext
     unfold commitInv

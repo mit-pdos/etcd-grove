@@ -754,13 +754,23 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       iapply wp_ncmod _ _ rfl (srvV_facts γ rc i s')
       isplitl [Hsrv]; · iframe; iframe #
       iintro ⟨Hsrv, -, %Hfacts0⟩
-      wp_apply (wp_cmGetCommitIndex γ i s.term cm') $$ [$Hcmi'] as %c Hc
+      wp_apply (wp_cmGetCommitIndex γ rc i s.term cm') $$ [$Hcmi'] as %c Hc
       ihave #Hc := Hc
       ihave %Hcn0 : ⌜uint.nat c = 0 ∨ n0m < uint.nat c⌝ $$ []
       · icases Hc with (%Hc | ⟨%n0', %k, %pk, #Hn0', %Hk, -⟩)
         · ipureintro; left; rw [Hc]; rfl
         · ihave %He := len0Is_agree γ s.term n0m n0' $$ [$Hlen0 $Hn0']
           ipureintro; right; omega
+      -- (#68 R4) the commit index's provenance: a leader commit of `s.term` with its quorum
+      ihave #Hcprov : cidxProv γ rc i (uint.nat c) $$ []
+      · unfold cidxProv
+        icases Hc with (%Hc | ⟨%n0', %k, %pk, #Hn0', %Hk, #Hck, #Hlq⟩)
+        · ileft; ipureintro; rw [Hc]; rfl
+        · iright; ileft
+          iexists s.term, n0'
+          iframe #
+          isplitr; · ipureintro; exact Hk.1
+          iexists k, pk; iframe #; ipureintro; exact Hk.2
       wp_apply (wp_setCommitIndex r γ rc i c (iprop(∃ s1 : SState, srvV rc s1 ∗
           pubOwn γ i s.term (Max.max m (uint.nat c)) ∗
           (⌜uint.nat c = 0⌝ ∨ pubIs γ s.term (uint.nat c)) ∗
@@ -774,7 +784,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           $$ [Hsrv Hcc Hpo]
         · iframe; iframe #
           rw [Hterm]
-          icases Hc with (%Hc | ⟨%n0', %k, %pk, -, %Hk, #Hc⟩)
+          icases Hc with (%Hc | ⟨%n0', %k, %pk, -, %Hk, #Hc, -⟩)
           · ileft; ipureintro; rw [Hc]; rfl
           · iright; iexists k, pk; iframe Hc; ipureintro; exact Hk.2
         imod H $$ Hnc with ⟨Hnc, %s1, Hsrv, Hcc, Hpo, Hpubc, %Hs1⟩

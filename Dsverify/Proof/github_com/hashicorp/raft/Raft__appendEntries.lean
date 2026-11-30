@@ -1514,8 +1514,14 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       imod Hlearn $$ Hnc with ⟨Hnc, %d, Hs, %Hd⟩
       iframe Hnc
       imodintro
+      -- (#68 hook R4) the commit index's provenance: a follower commit, within the request's
+      ihave #Hcprov : cidxProv γ rc i (uint.nat idx) $$ []
+      · unfold cidxProv; iright; iright; ileft
+        iexists T, prev, pt, ents, lci
+        iframe #
+        ipureintro; rw [hidx]; omega
       wp_apply wp_setCommitIndex r γ rc i idx
-        iprop(srvV rc { s with term := T, log := L5, dur := d, cidx := uint.nat idx }) $$ [$Hcc Hs] as Hs
+        iprop(srvV rc { s with term := T, log := L5, dur := d, cidx := uint.nat idx }) $$ [$Hcc $Hcprov Hs] as Hs
       · iintro %c0 Hc0
         iapply ncfupd_wand
         isplitl [Hs Hc0]
