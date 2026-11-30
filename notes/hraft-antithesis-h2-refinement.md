@@ -331,6 +331,75 @@ node has one report in flight; its previous write is made). By the binding's tex
       client 0.8–1k: **3.1–4.3k** (the design said 2.1–2.6k), and a contract change it did not plan. Stopped for
       the lead's decision.
 
+- **Built: the route above, client side and gprot (helper im, 2026-11-30, approved by the coordinator).**
+  One change from the proposal: no fired state and no helping. Raft's image law (hook R9) opens `antInv` itself,
+  inside the store's atomic update, and makes the write there. `antN` moved out of `storeN` to `nroot.@"hraftant"`
+  so that this opening is possible.
+  - **gprot** (`gprot/Defs`, `Internal`, `Laws`, `Ops`, `Cfg`, `Install`, `Lb`; built on the VM):
+    - `Img` is `(log, vterm, vset, led, ub, sc)`. `ImgOk σ j m` says `m` is `j`'s image: the log, the vote term,
+      the votes up to the vote term (`vsetOf`), the leader logs of the terms led up to `ub` (`ledOf`), and
+      `term ≤ ub`.
+    - `ImgG` holds the invariant's half per server and is folded into `CcfgG` (now `CcfgM ∗ ImgG`), so no law's
+      `InvBody` pattern changed.
+    - `imgQ γ i m` is a quarter, exported.
+    - Laws that take both quarters and return the new image: `grantVote_upd` (`Img.vote`), `becomeLeader_upd`
+      (led only grows), `leaderAppend_upd`/`leaderAppendCmd_upd`/`leaderAppendCfg_upd` (`Img.app`),
+      `truncate_upd`, `followerStore_upd`, `installDiscard_upd` (log), and the new `imgSet_upd` (`ub`, `sc`).
+    - `setTerm_upd`/`electTerm_upd` take one quarter and `t ≤ m.ub`.
+    - `alloc*` give each server two quarters (`img0`).
+    - `psLb_img`: from two lower bounds, a later state with every given quarter its image there.
+  - **Raft's promise and the client's law** (`iface/Img.lean`, built):
+    - `WOp` (in `iface/Hooks.lean`) and `ImgEv` (`w op`, `wsnap op lat`, `lead`).
+    - `ImgStep e m m'`: what each step does to the image.
+    - `imgLaw γ hk ownSS i` (persistent): an accessor of the client's quarter under `hk.img.N`. `imgPre` is
+      `hk.img.ar`, plus, under a snapshot, `▷ ownSS lat` with `lat ≠ none`. `imgPost` is `hk.img.cl`.
+    - `RaftHooks.img : ImgHooks` (`N`, `ar`, `cl`; default `True`).
+    - Kits: `imgLaw_alloc` (their quarter in an invariant of their own).
+  - **Store contracts** (`iface/StoresH.lean`, built):
+    - `isLogStoreH`/`isStableStoreH`: at a write's commit the atomic update takes `Ar op` and gives back `Cl op`.
+    - `isLogStore_H`/`isStableStore_H`: every existing store is one with `Ar = True`. No implementer is re-proved.
+  - **Client** (`examples/antithesis/Proto/Link.lean`, built, no `sorry`):
+    - `lkC`, the instance of `AntCtx.lk`: the client's quarter `M j` of every server's image (`ImgOk` at the copy,
+      `ImgD` against the views' stores) and each server's arm slot (`armSlot`).
+    - **`lkC_linkSync : LinkSync ac`** is proved.
+    - **`ant_imgLaw`** proves `imgLaw` for the deployment from `antInv ∗ gprot.Inv` and `sim_madeH.law` and
+      `sim_sync.law`. At a write (`antAr`, the armed token) it makes the write inside raft's step, using the pure
+      `madeOk_of_img`, `nodeKeeps_of_img` and `imgD_step`, and returns `antCl`. At an election it syncs the copy
+      (`nodeKeeps_of_lead`). A write under a snapshot is refuted (`hss`, the empty snapshot store).
+    - `ant_arm` and `ant_disarm` are for the store wrapper.
+    - `LinkMade`, `made_step`, `ant_made` and `ac.fired` (`Proto/Defs.lean`) are superseded and unused.
+  - **Contracts re-proved, for the packet** (Today / With / Why / Risk):
+    - *`gprot` laws.* Today: `setTerm_upd`, `electTerm_upd`, `grantVote_upd`, `becomeLeader_upd`,
+      `leaderAppend*_upd`, `truncate_upd`, `followerStore_upd`, `installDiscard_upd`, `alloc*`. With: an image
+      quarter (one to read `ub`; two to step it) and the new image in the post. Why: the client's quarter makes an
+      unchanged image a two-state fact (`NodeKeeps`, `MadeOk`). Risk: low. It is ghost only, every law is proved,
+      and `PInv` is untouched.
+    - *Store contracts.* Today: `isLogStore`/`isStableStore`. With: raft's contract `isLogStoreH`/`isStableStoreH`
+      (`Ar`/`Cl` at the commit); the old contracts and their implementers are unchanged, converted by
+      `isLogStore_H`. Why: the store must tell raft that the write is announced, and must learn that it was made.
+      Risk: low. It is a conversion lemma, and no implementer changes.
+    - *Raft's hooks.* Today: `RaftHooks` with `net`, `elect`, `commit`. With: `img` (`N`, `ar`, `cl`) and
+      `NewRaft`'s premise `imgLaw` (to do). Why: raft must step the client's quarter. Risk: medium, as the next
+      item says.
+  - **Left: the raft call sites** (not started; the branch's raft proofs do not build against the new `gprot`
+    signatures):
+    - `durBody`/`durCore`/`deadCore` gain raft's quarter, coupled `ub = stored CurrentTerm` and
+      `sc = stored LastVoteCand` (a trailing conjunct).
+    - The window laws (`core/CrashLaws`: `storeLogs_*_win`, `deleteRange_*_win`, `setUint64_*_win`,
+      `set_voteCand_win`) take `Ar`, call `imgLaw` and return `Cl`. So do `logWrite_au*`, `stableWrite_au` and
+      the compaction (as `wsnap`).
+    - `dead_fire` (crash) calls `imgLaw` too.
+    - Pass the quarter at `setTerm`/`electTerm`.
+    - `becomeLeader` calls `imgLaw` with `lead` in `runCandidate` (2 sites).
+    - `raftIfaces` takes `isLogStoreH`/`isStableStoreH` with `rc.hk.img`'s families.
+    - `NewRaft`/`isRaft` take `imgLaw`.
+    - Kits: `isLogStore_H` and `imgLaw_alloc` at their gprot allocation (`hraftnet/OrchDefs`) and `NewRaft`
+      sites.
+    - Estimate 1.5–2.2k lines. So far 1.9k (gprot 0.8k, iface 0.4k, client 0.7k). Total 3.4–4.1k, within the
+      approved 4.3k.
+  - **Noted for later** (sd's request): reported commits need raft's `durLb` (`c ≤ dur.1`) from
+    `cidxProv`/`CommitIndex()`/`setupAppendEntries`. Not added: it touches R4's `cidxProv`, not the image.
+
 ## 5. Raft-side changes (the hooks), with estimates
 
 Approved by the coordinator (2026-11-30) as proof-internal changes to raft's own specs and proofs: no
