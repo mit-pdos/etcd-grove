@@ -93,12 +93,27 @@ abbrev WalPbIn.CloneHsLaw (P : WalPbIn GF) : Prop :=
       ⌜m = interface.mkOk (go.GoType.PointerType go_etcd_io.raft.v3.raftpb.HardState.ty) #p'⌝ ∗
       P.hsIn p' h }}
 
+/-- **Another `proto.Clone` of the frozen source** (R3-38: a write-mode `ReadAll` clones `state` twice,
+`w.state` and `w.drop`, wal.go:829 and :852 at the fork's `fc5c79be4`): as `CloneStLaw`'s first, a fresh
+non-nil clone holding `h` that marshals to its encoding. Persistent. -/
+def walStReClone (P : WalPbIn GF) (Mr : WalMarshal) (p : Loc) (h : HardStateM) : IProp GF :=
+  iprop(□ ∀ Φ, isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto -∗
+    (∀ p' : Loc, ⌜p' ≠ null⌝ -∗ P.hsIn p' h -∗ walStMarsh Mr p' h -∗
+      Φ #(interface.mkOk (go.GoType.PointerType go_etcd_io.raft.v3.raftpb.HardState.ty) #p')) -∗
+    WP (App (Val (@! google_golang_org.protobuf.proto.Clone))
+      (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.raft.v3.raftpb.HardState.ty) #p))) {{ Φ }})
+
+instance walStReClone_persistent (P : WalPbIn GF) (Mr : WalMarshal) (p : Loc) (h : HardStateM) :
+    Persistent (walStReClone P Mr p h) := by
+  unfold walStReClone; infer_instance
+
 /-- **`proto.Clone(state).(*raftpb.HardState)`** (S/wal.go:747, the torn-`Save` fix's `w.state`) of a hard
 state `ReadAll` owns (`HsO`, canonical: a fresh zero one or `MustUnmarshalState` of a record's bytes):
 the source frozen as it is (`ReadAll` returns it), and a fresh non-nil clone holding the same, which
 marshals to the state's encoding (`walStMarsh`: `encodeState(w.state)` writes `Mr.encState`). A law of
 `P`, `Mr` and `HsO` (the clone of a canonical owned state is canonical); P6, `CloneStLaw` item of
-`notes/wal-p6-handoff.md`: `CloneHsLaw` gives only `P.hsIn`, which admits non-canonical contents. -/
+`notes/wal-p6-handoff.md`: `CloneHsLaw` gives only `P.hsIn`, which admits non-canonical contents. The
+source can be cloned again the same way (`walStReClone`, R3-38: `w.drop`'s clone). -/
 abbrev WalPbIn.CloneStLaw (P : WalPbIn GF) (Mr : WalMarshal) (HsO : Loc → HardStateM → IProp GF) : Prop :=
   ∀ (p : Loc) (h : HardStateM),
   {{ isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto ∗ HsO p h }}
@@ -106,7 +121,7 @@ abbrev WalPbIn.CloneStLaw (P : WalPbIn GF) (Mr : WalMarshal) (HsO : Loc → Hard
       (Val #(interface.mkOk (go.GoType.PointerType go_etcd_io.raft.v3.raftpb.HardState.ty) #p)))
   {{ (m : GoInterface), RET #m; ∃ p' : Loc,
       ⌜m = interface.mkOk (go.GoType.PointerType go_etcd_io.raft.v3.raftpb.HardState.ty) #p' ∧ p' ≠ null⌝ ∗
-      P.hsIn p h ∗ P.hsIn p' h ∗ walStMarsh Mr p' h }}
+      P.hsIn p h ∗ P.hsIn p' h ∗ walStMarsh Mr p' h ∗ walStReClone P Mr p h }}
 
 /-- **`U`'s snapshot decoder is coherent with protobuf-go** (a pure law of the client's `U`, as
 `WalUnmarshal.Ok` ties it to the marshaller; to discharge with the client's codec at C6, as
