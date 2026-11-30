@@ -385,6 +385,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions] -- `isWalStorage` (`storage.walOpen`: the handle's `w.drop`, R3-38), through `srvSnapRO`
 
 /-- (restart S6a, 2026-11-13) **The disk snapshot's directory, from the snapshot path's bundle**: the
 bundle's storage over its snapshotter, the member's directory invariant at the removal counter
