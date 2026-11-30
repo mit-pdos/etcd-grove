@@ -636,7 +636,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
               iapply wp_fork_rtok
               · inext
                 iintro %t Htk
-                wp_apply (wp_leadershipTransfer r γ rc i s.term j j st stc dch γst γd iprop(True) t)
+                wp_apply (wp_leadershipTransfer r γ rc i s.term j st stc dch γst γd iprop(True) t)
                   $$ [$Hr $Hsh $HstU $Hdb $Htk] as Htk
                 iframe; ipureintro; simp
               inext
@@ -703,7 +703,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             iapply wp_fork_rtok
             · inext
               iintro %t Htk
-              wp_apply (wp_leadershipTransfer r γ rc i s.term j j st stc dch γst γd iprop(True) t)
+              wp_apply (wp_leadershipTransfer r γ rc i s.term j st stc dch γst γd iprop(True) t)
                 $$ [$Hr $Hsh $HstU $Hdb $Htk] as Htk
               iframe; ipureintro; simp
             inext

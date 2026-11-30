@@ -97,18 +97,20 @@ theorem H_aeValid_install (σ : PState) (T x pt : Nat) (hx : 1 ≤ x) (hae : AEo
     isplitr; · ipureintro; exact ⟨hx, het⟩
     iexact He
   isplitr; · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
-  iright
   isplitr
-  · iexists T', k', p', ((σ.llog T).take x)
+  · iright
     isplitr
-    · ipureintro; refine ⟨hT', hk', ?_⟩; rw [List.length_take]; have := hag.1; omega
-    isplitr; · iexact Hcm
-    iapply BigSepL.bigSepL_sep_eqv.2
-    isplitr; · iexact Hes1
-    iexact Hes2
-  · iexists T'', k''
-    isplitr; · ipureintro; exact ⟨hT'', hk''⟩
-    iexact Hpb
+    · iexists T', k', p', ((σ.llog T).take x)
+      isplitr
+      · ipureintro; refine ⟨hT', hk', ?_⟩; rw [List.length_take]; have := hag.1; omega
+      isplitr; · iexact Hcm
+      iapply BigSepL.bigSepL_sep_eqv.2
+      isplitr; · iexact Hes1
+      iexact Hes2
+    · iexists T'', k''
+      isplitr; · ipureintro; exact ⟨hT'', hk''⟩
+      iexact Hpb
+  · ipureintro; simp
 
 /-- `lciOk`, read in the history. -/
 theorem H_lciOk (σ : PState) (T lci : Nat) :

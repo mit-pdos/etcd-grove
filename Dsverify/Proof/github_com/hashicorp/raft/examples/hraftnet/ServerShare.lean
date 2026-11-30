@@ -54,6 +54,10 @@ structure HK (GF : BundledGFunctors) where
   fr : GName
   W : net.rpc.RpcWorld GF
   sh : GName
+  /-- (#68 H2b, helper rf) Every protocol's clients' predicate on commands (`GNames.cp`) holds of the
+  commands the kit's clients submit, at most 1000 bytes (`Sys.try`'s premise: Go's `command(c, seq, x)`,
+  a byte, an 8-byte id and an 8-byte value): `True` for the kit's own protocols (`alloc_names`' default). -/
+  cpLe : ∀ n d, d.length ≤ 1000 → (γs n).cp d
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]

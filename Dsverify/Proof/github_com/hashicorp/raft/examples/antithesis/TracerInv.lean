@@ -399,14 +399,22 @@ theorem roleNameV_2 : roleNameV 2 = leader := rfl
 /-- **The deployment's `syncLaw`**: a role report off raft's main goroutine (`syncStep`), for the tracer of
 node `i` over the deployment's sink (`antSCV`), `lastRole`'s ghost (`antRoleR`) and the mirror (`antMirror`):
 a follower or candidate report is accepted (`antV_roleOther`), a leader report by `LeadAcc` (a hypothesis:
-see its docstring); every role report fits (`hfit`, as helper dl's fail laws). -/
+see its docstring); every role report fits (helper rf: `repFits_role`, from the deployment's sizes `AntSizes`). -/
 theorem ant_syncLaw (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (LF : SID → IProp GF) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
     (hrR : tc.roleR = antRoleR γr i) (hmir : tc.rc.hk.elect.role = antMirror LF) (hi : tc.i = i)
-    (hfit : ∀ (role : Str) (r : Nat), repFits (repOf (antSCV ac γa γr k i) (r + 1) (evRoleV role)))
+    (hsz : AntSizes ac)
     (hLead : LeadAcc ac γr i LF) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ⊢ syncLaw tc := by
+  have hn : (antSCV ac γa γr k i).name.length ≤ 68 := by
+    show (nameOf i).length ≤ 68
+    have := nameOf_len i
+    have := hsz.2.1 i (List.mem_of_getElem? hik)
+    omega
+  have hfit : ∀ (role : Str), role.length ≤ 32 → ∀ r : Nat,
+      repFits (repOf (antSCV ac γa γr k i) (r + 1) (evRoleV role)) :=
+    fun role hr r => repFits_role _ _ _ hn hr
   iintro #⟨Hinv, Hg, Hrd⟩
   unfold syncLaw syncStep roleStep1
   rw [hsc, hrR, hmir, hi]
@@ -427,18 +435,18 @@ theorem ant_syncLaw (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
   rcases h3 with h | h | h
   · rw [h, roleNameV_0]
     iapply antV_roleOther ac hs hL hE' γa γr k i hik hk old follower (Or.inl rfl) iprop(True) r
-      (hfit _ r)
+      (hfit _ (by decide) r)
     iframe Hinv Hg Hrd Hold
   · rw [h, roleNameV_1]
     iapply antV_roleOther ac hs hL hE' γa γr k i hik hk old candidate (Or.inr rfl) iprop(True) r
-      (hfit _ r)
+      (hfit _ (by decide) r)
     iframe Hinv Hg Hrd Hold
   · have hst2 : st = stLeader := by unfold stLeader; word
     rw [h, roleNameV_2] at hne ⊢
     ihave #HL := HLF $$ %hst2
     iapply antV_reportKeep ac hs hL hE' γa γr k i hik hk (evRoleV leader)
       (fun v => { v with role := leader, xfer := false }) (by show go!"role" ≠ go!"boot"; decide) _
-      (roleG γr i leader) (hLead old hne) r (hfit _ r)
+      (roleG γr i leader) (hLead old hne) r (hfit _ (by decide) r)
     iframe Hinv Hg HL Hold Hrd
     iintro %r' HR Hro
     imodintro

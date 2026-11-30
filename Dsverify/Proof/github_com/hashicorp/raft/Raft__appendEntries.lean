@@ -366,7 +366,7 @@ theorem stArm_final (γ : GNames) (i ℓ : SID) (st : w32) (T : Nat) (L L' : RLo
 theorem aeValid_lciOk (γ : GNames) (T prev pt : Nat) (ents : RLog) (lci : Nat) :
     aeValid (GF := GF) γ T prev pt ents lci ⊢ lciOk γ T lci := by
   unfold aeValid
-  iintro ⟨-, -, -, #H⟩
+  iintro ⟨-, -, -, #H, -⟩
   iexact H
 
 /-- (#68, Antithesis's patch R4 (a)) **A previous entry the snapshot covers matches**: the snapshot's

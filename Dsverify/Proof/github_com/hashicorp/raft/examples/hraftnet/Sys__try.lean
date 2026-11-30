@@ -102,7 +102,7 @@ theorem Sys.try.wp_proof
           isplitr
           · ipureintro; exact encApplyArgs_length ⟨d⟩ hdl
           isplitl
-          · iapply apply_dep K ⟨d⟩ _ Ψ hd $$ [$Hdi $Hl1 $Hl2 $Hst]
+          · iapply apply_dep K ⟨d⟩ _ Ψ hd hdl $$ [$Hdi $Hl1 $Hl2 $Hst]
           itrivial
         iframe «$r0»
         imodintro
@@ -274,7 +274,7 @@ theorem Sys.try.wp_proof
         isplitr
         · ipureintro; exact encApplyArgs_length ⟨d⟩ hdl
         isplitl
-        · iapply apply_dep K ⟨d⟩ _ Ψ hd $$ [$Hdi $Hl1 $Hl2 $Hst]
+        · iapply apply_dep K ⟨d⟩ _ Ψ hd hdl $$ [$Hdi $Hl1 $Hl2 $Hst]
         itrivial
       iframe «$r0»
       imodintro
