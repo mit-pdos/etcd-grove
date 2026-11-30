@@ -366,11 +366,11 @@ def antCl (γa : SID → GName) (i : SID) (op : WOp) : IProp GF :=
 /-- The invariant at `X`, its per-server link open (`ac.lk = lkC`). -/
 theorem antAt_lk (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (X : AntSt) :
     antAt (GF := GF) ac X ⊣⊢ ghostVar ac.γ.coll (1 : Qp).half (X.nodes, X.S) ∗ ghostMapAuth ac.γ.tok 1 X.Tm ∗
-      tokAll ac.γ X.Tm ∗ ⌜antPure ac X⌝ ∗ gprot.psLb ac.γg X.σ ∗ lkC ac.γ ac.γg ac.ids γa X.σ (durs X.V) ∗
-      ([∗list] k ↦ i ∈ ac.ids, nodeAt ac X k i) := by
+      ghostMapAuth ac.γ.cp 1 X.Cm ∗ tokAll ac.γ X.Tm ∗ ⌜antPure ac X⌝ ∗ gprot.psLb ac.γg X.σ ∗
+      lkC ac.γ ac.γg ac.ids γa X.σ (durs X.V) ∗ ([∗list] k ↦ i ∈ ac.ids, nodeAt ac X k i) := by
   unfold antAt antLk; rw [hlk]
-  exact ⟨by iintro ⟨H1, H2, H3, H4, ⟨H5, H6⟩, H7⟩; iframe,
-         by iintro ⟨H1, H2, H3, H4, H5, H6, H7⟩; iframe⟩
+  exact ⟨by iintro ⟨H1, H2, H8, H3, H4, ⟨H5, H6⟩, H7⟩; iframe,
+         by iintro ⟨H1, H2, H8, H3, H4, H5, H6, H7⟩; iframe⟩
 
 /-- **The image law of the traced deployment** (`imgLaw`, hook R9's client side): raft's step of node `i`'s
 image happens inside the report protocol's invariant. A write's step (the store's armed token) makes the
@@ -409,7 +409,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     imod inv_acc_timeless hNE $$ Hinv with ⟨HX, Hclose⟩
     unfold antBody
     icases HX with ⟨%X, HX⟩
-    ihave ⟨Hcoll, Htok, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
+    ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
     obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
     unfold lkC
     icases Hl with ⟨⟨%M, Hq, %hM⟩, Harm⟩
@@ -437,7 +437,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
       · have := hM' j hj; simp only [M', upd_ne M i j m' hji] at this
         exact nodeKeeps_of_img hgi.1 hg (hM j hj).1 this (hM j hj).2
     have hsim' := hs ac.cfg X.S X.σ σ' X.V hsim hgi.1 hg hkp
-    ihave Hn : [∗list] k ↦ j ∈ ac.ids, nodeAt ac ⟨X.nodes, X.S, σ', X.V, X.Tm⟩ k j $$ [Hnodes]
+    ihave Hn : [∗list] k ↦ j ∈ ac.ids, nodeAt ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩ k j $$ [Hnodes]
     · iapply BigSepL.bigSepL_mono ?_ $$ Hnodes
       intro k' y hy
       iintro H
@@ -448,10 +448,10 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
       · ipureintro; exact hx
       · iapply nodeInv_move ac y x (X.V y) X.σ σ' hg
           (hkp y (by rw [hsrvs]; exact List.mem_of_getElem? hy)) $$ H
-    imod Hclose $$ [Hcoll Htok Hall Hlb' Hq Harm Hn] with -
-    · iexists ⟨X.nodes, X.S, σ', X.V, X.Tm⟩
+    imod Hclose $$ [Hcoll Htok Hcp Hall Hlb' Hq Harm Hn] with -
+    · iexists ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩
       iapply (antAt_lk ac γa hlk _).2
-      iframe Hcoll Htok Hall Hlb' Hn
+      iframe Hcoll Htok Hcp Hall Hlb' Hn
       isplitr
       · ipureintro; exact ⟨hsim', hgi.1, by rw [hg.1, hsrvs], hnd, hlen, htm⟩
       unfold lkC
@@ -477,7 +477,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     imod inv_acc_timeless hNE $$ Hinv with ⟨HX, Hclose⟩
     unfold antBody
     icases HX with ⟨%X, HX⟩
-    ihave ⟨Hcoll, Htok, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
+    ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
     obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
     unfold lkC
     icases Hl with ⟨⟨%M, Hq, %hM⟩, Harm⟩
@@ -531,7 +531,7 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     imod ghostVar_update_halves (some (w, r, v, true) : ArmV) (γa i) _ _ $$ Ha' Ha with ⟨Ha', Ha⟩
     have hmadeV : madeV X.V i = upd X.V i (madeOf v) := by unfold madeV madeOf; rw [hvw]
     have hsrvs' : σ'.srvs = ac.ids := by rw [hg.1, hsrvs]
-    let X' : AntSt := ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm⟩
+    let X' : AntSt := ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm, X.Cm⟩
     ihave Hk : nodeInv ac i x (madeOf v) σ' $$ [Hslot Htk Hrm Hview]
     · unfold nodeInv viewH slotH
       iexists n, r, false, Rm
@@ -554,10 +554,10 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
       unfold slotH viewH
       iframe Hslot' Hview'
       ipureintro; exact hann
-    imod Hclose $$ [Hcoll Htok Hall Hlb' Hq Harm Hn] with -
+    imod Hclose $$ [Hcoll Htok Hcp Hall Hlb' Hq Harm Hn] with -
     · iexists X'
       iapply (antAt_lk ac γa hlk X').2
-      iframe Hcoll Htok Hall Hlb' Hn
+      iframe Hcoll Htok Hcp Hall Hlb' Hn
       isplitr
       · ipureintro
         exact ⟨by show Sim ac.cfg X.S σ' (upd X.V i (madeOf v)); rw [← hmadeV]; exact hsim', hgi.1, hsrvs', hnd, hlen, htm⟩
@@ -592,7 +592,7 @@ theorem ant_arm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ 
   imod inv_acc_timeless hE $$ Hinv with ⟨HX, Hclose⟩
   unfold antBody
   icases HX with ⟨%X, HX⟩
-  ihave ⟨Hcoll, Htok, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
+  ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
   unfold lkC
   icases Hl with ⟨HM, Harm⟩
   ihave ⟨Hai, Hacl⟩ := sids_acc ac.ids hp.2.2.2.1 i (List.mem_of_getElem? hik)
@@ -611,10 +611,10 @@ theorem ant_arm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ 
     icases Hidle with ⟨Hs, Hv⟩
     iframe Hs Hv
     ipureintro; exact hann
-  imod Hclose $$ [Hcoll Htok Hall Hlb HM Harm Hnodes] with -
+  imod Hclose $$ [Hcoll Htok Hcp Hall Hlb HM Harm Hnodes] with -
   · iexists X
     iapply (antAt_lk ac γa hlk X).2
-    iframe Hcoll Htok Hall Hlb Hnodes
+    iframe Hcoll Htok Hcp Hall Hlb Hnodes
     isplitr; · ipureintro; exact hp
     unfold lkC; iframe HM Harm
   imodintro
@@ -631,7 +631,7 @@ theorem ant_disarm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   imod inv_acc_timeless hE $$ Hinv with ⟨HX, Hclose⟩
   unfold antBody
   icases HX with ⟨%X, HX⟩
-  ihave ⟨Hcoll, Htok, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
+  ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
   unfold lkC
   icases Hl with ⟨HM, Harm⟩
   ihave ⟨Hai, Hacl⟩ := sids_acc ac.ids hp.2.2.2.1 i (List.mem_of_getElem? hik)
@@ -648,10 +648,10 @@ theorem ant_disarm (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
     iexists (none : ArmV)
     iframe Ha'
     simp only [armDep]; itrivial
-  imod Hclose $$ [Hcoll Htok Hall Hlb HM Harm Hnodes] with -
+  imod Hclose $$ [Hcoll Htok Hcp Hall Hlb HM Harm Hnodes] with -
   · iexists X
     iapply (antAt_lk ac γa hlk X).2
-    iframe Hcoll Htok Hall Hlb Hnodes
+    iframe Hcoll Htok Hcp Hall Hlb Hnodes
     isplitr; · ipureintro; exact hp
     unfold lkC; iframe HM Harm
   imodintro

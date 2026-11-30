@@ -26,41 +26,6 @@ namespace HraftAnt
 open HraftSim HraftCheck
 open github_com.hashicorp.raft.proto
 
-/-- **The refinement's laws hold** (helper sf, 2026-11-30: with the tokens' stability, `Sim/Mono.lean`'s
-`tok_stable_holds`). -/
-theorem simLaws : SimLaws where
-  tokStable := tok_stable_holds
-  sync := sim_sync
-  madeH := sim_madeH
-  gc := sim_gc
-  boot := sim_boot
-  stableSetAdopt := sim_stableSetAdopt
-  stableSetSame := sim_stableSetSame
-  stableSetElect := sim_stableSetElect
-  stableSetVoteCand := sim_stableSetVoteCand
-  stableSetVoteTerm := sim_stableSetVoteTerm
-  logStoreLeader := sim_logStoreLeader
-  logStoreFollower := sim_logStoreFollower
-  logDelete := sim_logDelete
-  roleLeader := sim_roleLeader
-  roleOther := sim_roleOther
-  noStep := sim_noStep
-  returnVote := sim_returnVote
-  returnAppend := sim_returnAppend
-  returnFree := sim_returnFree
-  sendVote := sim_sendVote
-  sendPrevote := sim_sendPrevote
-  sendTimeoutNow := sim_sendTimeoutNow
-  recvAppend := sim_recvAppend
-  replyTimeoutNow := sim_replyTimeoutNow
-  replyVote := sim_replyVote
-  sendAppend := sim_sendAppend
-  replyAppendOk := sim_replyAppendOk
-  fsmApply := sim_fsmApply
-  replyVoteMoved := sim_replyVoteMoved
-  replyAppendFail := sim_replyAppendFail
-  replyPrevote := sim_replyPrevote
-
 
 /-! ## Acceptance of the committing reports, from the commit tokens (helper sf, 2026-11-30)
 
@@ -509,34 +474,10 @@ theorem accOk_replyTimeoutNow (h : sim_replyTimeoutNow.law) (cfg : Config) (i : 
 
 /-! ## The copy count (helper sg, 2026-11-30: the interface; helper cp, 2026-11-30: the step law)
 
-An append request's copies in flight are exclusive **tickets** `(j, m, id)` of a ghost map `Cm` in the
-collector's invariant (one per reported `rpc.send` of `m` to `j`, handed to the receiver with the request,
-returned at its `rpc.reply`). `CopyOk S Cm`: for every server `j` not past `m`'s term, the tickets of `m`
-to `j` are at most `Count(done[j], m)` (every count of a request to a server not past its term is
-nonnegative: a reply, the only decrement, spends a ticket), and a ticketed `m` is a fact, an append
-request to `j`. A ticket held gives `sim_recvAppend.law`'s premise (`copy_hcp`), so the receive's
+The tickets, `CopyOk`, `SendsAE`/`RepliesAE` and `cp_step.law` are stated in `Proto/Defs.lean`. A ticket held gives `sim_recvAppend.law`'s premise (`copy_hcp`), so the receive's
 acceptance (`accOkC_recvAppend`) takes the ticket instead of `accOk_recvAppend`'s `hcp`. The step law
 `cp_step.law` is proved (`cp_step_holds`): `GC` keeps `CopyOk` (`gc_copyOk`), and so does a step that
 adds the send's ticket and spends the reply's (`step_copyOk`). -/
-
-/-- The number of tickets of `m` to `j`. -/
-def cpN (Cm : GMap (SID × Fact × Nat) Unit) (j : SID) (m : Fact) : Nat :=
-  (Cm.domList.filter (fun x => decide (x.1 = j ∧ x.2.1 = m))).length
-
-/-- **The copy count's invariant** (helper cp: over every request, not only the ticketed ones, so that a
-send's ticket finds its count nonnegative; with the lengths `done` and the terms keep). -/
-def CopyOk (S : State) (Cm : GMap (SID × Fact × Nat) Unit) : Prop :=
-  S.done.length = S.cfg.server.length ∧ S.currentTerm.length = S.cfg.server.length ∧
-  ∀ j m, S.pos (nameOf j) < 0 ∨ S.currentTerm[posN S (nameOf j)]! > m.term ∨
-    ((((cpN Cm j m : Nat) : Int) ≤ count (S.done[posN S (nameOf j)]!) m) ∧
-      (0 < cpN Cm j m → m ∈ S.msgs ∧ m.type = go!"append" ∧ m.dst = nameOf j))
-
-theorem cpN_pos {Cm : GMap (SID × Fact × Nat) Unit} {j : SID} {m : Fact} {id : Nat}
-    (h : Cm.lookup (j, m, id) = some ()) : 0 < cpN Cm j m := by
-  unfold cpN
-  apply List.length_pos_of_mem (a := (j, m, id))
-  rw [List.mem_filter]
-  refine ⟨(GMap.mem_dom_list Cm _).mpr (by show (Cm.lookup _).isSome; rw [h]; rfl), by simp⟩
 
 /-- A name's position, when it is a server's. -/
 theorem pos_spec {S : State} {n : Str} (h : 0 ≤ S.pos n) :
@@ -606,30 +547,69 @@ theorem accOkC_recvAppend (h : sim_recvAppend.law) (cfg : Config) (i src : SID) 
   subst hV
   exact h cfg S σ V i src T prev pt ents lci hS hP hi (copy_hcp hS hC hi hl)
 
-/-- `ev` sends the append request `m` to `j` (a reported `rpc.send` of an append or heartbeat, B 583-588's
-`done` bump). -/
-def SendsAE (ev : Event) (j : SID) (m : Fact) : Prop :=
-  ev.e = go!"rpc.send" ∧ (ev.kind = go!"append" ∨ ev.kind = go!"heartbeat") ∧ ev.peer = nameOf j ∧
-    appendFact ev.node ev.peer ev.req = .ok m
+/-- **rpc.recv, an append request, with its ticket**, as a deposit's acceptance (`AccOkC`): the receive
+deposits the ticket `(i, m, id)` of its request and gets it back (its `CpIO` is
+`(some (i, m, id), true, none)`, `cpOk_recv`), to spend at its reply. -/
+theorem accOkC_recvAppendDep (h : sim_recvAppend.law) (cfg : Config) (i src : SID) (v : NodeV)
+    (T prev pt : Nat) (ents : RLog) (lci id : Nat) :
+    AccOkC cfg i v (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci)))
+      { v with flight := some (aeFact src i T prev pt ents lci) } [] [] (fun _ => True)
+      (some (i, aeFact src i T prev pt ents lci, id)) := by
+  intro S σ V Cm hS hP hi hV _ _ hC hin
+  obtain ⟨S', hT, hS'⟩ :=
+    accOkC_recvAppend h cfg i src v T prev pt ents lci S σ V hS hP hi hV ⟨Cm, id, hC, hin _ rfl⟩
+  exact ⟨S', hT, hS', by simp⟩
 
-/-- `ev` is node `j`'s reply to the append request `m` (B 583-584's `done` decrement). -/
-def RepliesAE (ev : Event) (j : SID) (m : Fact) : Prop :=
-  ev.e = go!"rpc.reply" ∧ ev.kind = go!"append" ∧ ev.node = nameOf j ∧ appendFact ev.src ev.node ev.req = .ok m
+/-- The receive's tickets fit it: no send, no reply. -/
+theorem cpOk_recv (n src : Str) (T prev pt : Nat) (ents : RLog) (lci : Nat) (x : CpT) :
+    CpOk (atNode n (evRecv go!"append" src (aeReqOf T prev pt ents lci))) (some x, true, none) := by
+  refine ⟨by show go!"append" ≠ go!"snapshot"; decide,
+    fun j m => ⟨fun h => absurd h.1 (by show go!"rpc.recv" ≠ go!"rpc.send"; decide), fun h => by cases h⟩,
+    fun j m h => absurd h.1 (by show go!"rpc.recv" ≠ go!"rpc.reply"; decide)⟩
 
-open Classical in
-/-- **The copy count's step law** (design note §4's `cp_step`; proved below, `cp_step_holds`): a take (no
-boot, no snapshot) keeps `CopyOk` for tickets that only grow by the send's one and shrink by the reply's
-one. What it rests on: `done` is written only by `Replied` (the send's bump, the reply's decrement) and
-`GC` (which drops a counted copy only of a term its node has left, `gc_keeps_counted`), and terms only
-rise (`StepMono`). -/
-abbrev cp_step.law : Prop :=
-  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (ev : Event) (S' : State)
-    (Cm Cm' : GMap (SID × Fact × Nat) Unit),
-    Sim cfg S σ V → PInv σ → ev.e ≠ go!"boot" → ev.kind ≠ go!"snapshot" → Takes S ev S' → CopyOk S Cm →
-    (∀ j m, cpN Cm' j m + (if RepliesAE ev j m then 1 else 0) ≤
-      cpN Cm j m + (if SendsAE ev j m then 1 else 0)) →
-    (∀ j m, RepliesAE ev j m → 0 < cpN Cm j m) →
-    CopyOk S' Cm'
+/-- The tickets of `j`'s reply to the append request `m` fit it: the request's ticket, spent. -/
+theorem cpOk_reply {ev : Event} {j : SID} {m : Fact} (id : Nat) (hr : RepliesAE ev j m) :
+    CpOk ev (some (j, m, id), false, none) := by
+  refine ⟨by rw [hr.2.1]; decide, fun j' m' => ⟨fun h => absurd (h.1.symm.trans hr.1) (by decide),
+    fun h => by cases h⟩, fun j' m' h => ⟨rfl, id, ?_⟩⟩
+  have e1 : j' = j := nameOf_inj (h.2.2.1.symm.trans hr.2.2.1)
+  subst e1
+  have e2 : m' = m := by
+    have := h.2.2.2; rw [hr.2.2.2] at this; cases this; rfl
+  subst e2; rfl
+
+/-- The tickets of a send of the append request `m` to `j`: one minted. -/
+theorem cpOk_send {ev : Event} {j : SID} {m : Fact} (hs : SendsAE ev j m) :
+    CpOk ev (none, true, some (j, m)) := by
+  refine ⟨by rcases hs.2.1 with h | h <;> (rw [h]; decide), fun j' m' => ⟨fun h => ?_, fun h => ?_⟩,
+    fun j' m' h => absurd (h.1.symm.trans hs.1) (by decide)⟩
+  · have e1 : j' = j := nameOf_inj (h.2.2.1.symm.trans hs.2.2.1)
+    subst e1
+    have := h.2.2.2; rw [hs.2.2.2] at this; cases this; rfl
+  · cases h; exact hs
+
+/-- An append request's fact, as the binding reads a reported request (`aeReqOf`). -/
+theorem appendFact_aeReq (i j : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) :
+    appendFact (nameOf i) (nameOf j) (aeReqOf T prev pt ents lci) = .ok (aeFact i j T prev pt ents lci) := by
+  have hrt : (aeReqOf T prev pt ents lci).term_ = .ok (T : Int) := Req.term_of _ rfl (by bits)
+  have hrp : (aeReqOf T prev pt ents lci).prevLogIndex_ = .ok (prev : Int) := Req.prevLogIndex_of _ rfl (by bits)
+  have hrpt : (aeReqOf T prev pt ents lci).prevLogTerm_ = .ok (pt : Int) := Req.prevLogTerm_of _ rfl (by bits)
+  have hre : (aeReqOf T prev pt ents lci).entries_ = .ok (logOf ents) := Req.entries_of _ rfl (by bits)
+  have hrc : (aeReqOf T prev pt ents lci).commit_ = .ok (lci : Int) := Req.commit_of _ rfl (by bits)
+  simp only [appendFact, hrt, hrp, hrpt, hre, hrc, ev_ok_bind, ev_pure]; rfl
+
+/-- The tracer's send of an append request (or heartbeat) from `i` to `j` sends its fact. -/
+theorem sendsAE_send (i j : SID) (kind : Str) (hk : kind = go!"append" ∨ kind = go!"heartbeat")
+    (T prev pt : Nat) (ents : RLog) (lci : Nat) :
+    SendsAE (atNode (nameOf i) (evSend kind (nameOf j) (aeReqOf T prev pt ents lci))) j
+      (aeFact i j T prev pt ents lci) :=
+  ⟨rfl, hk, rfl, appendFact_aeReq i j T prev pt ents lci⟩
+
+/-- The tracer's reply of `i` to the append request of `src` is `i`'s reply to its fact. -/
+theorem repliesAE_reply (i src : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) (resp : Resp) (c : Nat) :
+    RepliesAE (atNode (nameOf i) (evReply go!"append" (nameOf src) (aeReqOf T prev pt ents lci) resp c)) i
+      (aeFact src i T prev pt ents lci) :=
+  ⟨rfl, rfl, rfl, appendFact_aeReq src i T prev pt ents lci⟩
 
 /-! ### `GC` keeps the copy count -/
 
@@ -900,6 +880,42 @@ theorem cp_step_holds : cp_step.law := by
       · simp only [Except.ok.injEq] at hn; subst hn
         subst hc
         exact step_copyOk hne hsn hs hC1 hcnt hrep
+
+/-- **The refinement's laws hold** (helper sf, 2026-11-30: with the tokens' stability, `Sim/Mono.lean`'s
+`tok_stable_holds`). -/
+theorem simLaws : SimLaws where
+  tokStable := tok_stable_holds
+  sync := sim_sync
+  madeH := sim_madeH
+  gc := sim_gc
+  boot := sim_boot
+  stableSetAdopt := sim_stableSetAdopt
+  stableSetSame := sim_stableSetSame
+  stableSetElect := sim_stableSetElect
+  stableSetVoteCand := sim_stableSetVoteCand
+  stableSetVoteTerm := sim_stableSetVoteTerm
+  logStoreLeader := sim_logStoreLeader
+  logStoreFollower := sim_logStoreFollower
+  logDelete := sim_logDelete
+  roleLeader := sim_roleLeader
+  roleOther := sim_roleOther
+  noStep := sim_noStep
+  returnVote := sim_returnVote
+  returnAppend := sim_returnAppend
+  returnFree := sim_returnFree
+  sendVote := sim_sendVote
+  sendPrevote := sim_sendPrevote
+  sendTimeoutNow := sim_sendTimeoutNow
+  recvAppend := sim_recvAppend
+  replyTimeoutNow := sim_replyTimeoutNow
+  replyVote := sim_replyVote
+  sendAppend := sim_sendAppend
+  replyAppendOk := sim_replyAppendOk
+  fsmApply := sim_fsmApply
+  replyVoteMoved := sim_replyVoteMoved
+  replyAppendFail := sim_replyAppendFail
+  replyPrevote := sim_replyPrevote
+  cpStep := cp_step_holds
 
 end HraftAnt
 end EtcdGrove
