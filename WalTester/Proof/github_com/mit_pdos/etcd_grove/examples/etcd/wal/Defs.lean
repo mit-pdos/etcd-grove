@@ -53,9 +53,11 @@ abbrev TEnt := github_com.mit_pdos.etcd_grove.examples.etcd.wal.entry
 /-- The empty hard state. -/
 def tHs0 : THs := ⟨W64 0, W64 0, W64 0⟩
 
-/-- `walOp` (`ref.go`): `Save(hs, ents)` or, when `snap`, `SaveSnapshot(idx, term)`. -/
+/-- `walOp` (`ref.go`): `Save(hs, ents)`, or, when `snap`, `SaveSnapshot(idx, term)`, or, when `drop`,
+a restart's `SnapDropType` record of the hard state `hs` it read (R3-38). -/
 structure TOp where
   snap : Bool
+  drop : Bool
   hs : THs
   ents : List TEnt
   idx : w64
@@ -95,7 +97,7 @@ instance : Pos.Countable TEnt :=
     (by intro a b h; cases a; cases b; simp_all)
 
 instance : Pos.Countable TOp :=
-  .ofInjective (fun o => Pos.Countable.encode (o.snap, o.hs, o.ents, o.idx, o.term))
+  .ofInjective (fun o => Pos.Countable.encode (o.snap, o.drop, o.hs, o.ents, o.idx, o.term))
     (by intro a b h; cases a; cases b; simp_all)
 
 instance : Pos.Countable TCand :=
@@ -122,7 +124,7 @@ def tPhsNext (p h : THs) : THs := if tHsEmpty h then p else h
 
 /-- `walLastHS`. -/
 def tLastHS (h : List TOp) : THs :=
-  h.foldl (fun p o => if o.snap then p else tPhsNext p o.hs) tHs0
+  h.foldl (fun p (o : TOp) => if o.snap || o.drop then p else tPhsNext p o.hs) tHs0
 
 /-- `walMustSync`. -/
 def tMustSync (last h : THs) (nents : Nat) : Bool :=
@@ -154,6 +156,7 @@ def tFoldChkFrom (s : TContents) (h : List TOp) (d : Bool := false) : Option TCo
   match h with
   | [] => some s
   | o :: h =>
+    if o.drop then tFoldChkFrom s h d else
     if o.snap then tFoldChkFrom (tSaveSnap s o.idx o.term) h (tSnapDisc s d o.idx)
     else do
       let st ← o.ents.foldlM (tReadEnt s.baseIdx) (s.ents, d)
@@ -168,9 +171,29 @@ def tFoldChk (h : List TOp) : Option TContents := tFoldChkFrom tC0 h
 /-- Whether a restart keeps the operation (a snapshot record only at or below the commit `c`). -/
 def tKeep (c : w64) (o : TOp) : Bool := !(o.snap && uint.nat c < uint.nat o.idx)
 
+/-- (R3-38) Some operation of `r` is a drop record whose commit is below `idx`. -/
+def tDropsAfter (idx : w64) (r : List TOp) : Bool :=
+  r.any (fun p => p.drop && decide (uint.nat p.hs.commit' < uint.nat idx))
+
+/-- (R3-38) `dropped`: the operation at position `i` is dropped by a later drop record (its index above
+the drop's commit). -/
+def tDropped (h : List TOp) (i : Nat) : Bool :=
+  match h[i]? with
+  | some o => tDropsAfter o.idx (h.drop (i + 1))
+  | none => false
+
+/-- The operations of `h` at the positions `i < n` that `keep i` keeps, in order (the loops of `walRead`
+and `walReadFrom`). -/
+def tFiltIdx (h : List TOp) (keep : Nat → TOp → Bool) (n : Nat) : List TOp :=
+  (List.range n).filterMap (fun i => (h[i]?).bind (fun o => if keep i o then some o else none))
+
+/-- `walRead`'s skip: a snapshot record above the commit `c`, or dropped. -/
+def tReadSkip (h : List TOp) (c : w64) (i : Nat) (o : TOp) : Bool :=
+  o.snap && (decide (uint.nat c < uint.nat o.idx) || tDropped h i)
+
 /-- `walRead`. -/
 def tRead (h : List TOp) : Option TContents :=
-  tFoldChk (h.filter (tKeep (tLastHS h).commit'))
+  tFoldChk (tFiltIdx h (fun i o => !tReadSkip h (tLastHS h).commit' i o) h.length)
 
 /-- The newest snapshot record of `walReadFrom`'s loop (highest index, the last of equal ones). -/
 def tNewest (f : List TOp) : Option (w64 × w64) :=
@@ -180,9 +203,14 @@ def tNewest (f : List TOp) : Option (w64 × w64) :=
         | some b => if uint.nat b.1 ≤ uint.nat o.idx then some (o.idx, o.term) else acc)
     else acc) none
 
+/-- `walReadFrom`'s kept operations of the suffix `s = h[k:]` (`dropped(h, k+i)` is `tDropped s i`,
+`tDropped_drop`). -/
+def tFromKeep (s : List TOp) (c : w64) (i : Nat) (o : TOp) : Bool :=
+  !tReadSkip s c i o && !o.drop
+
 /-- `walReadFrom`. -/
 def tReadFrom (h : List TOp) (k : Nat) : Option TContents :=
-  let f := (h.drop k).filter (tKeep (tLastHS h).commit')
+  let f := tFiltIdx (h.drop k) (tFromKeep (h.drop k) (tLastHS h).commit') (h.drop k).length
   match tNewest f with
   | none => none
   | some (i, t) => tFoldChkFrom ⟨tLastHS (h.take k), i, t, []⟩ f
@@ -192,7 +220,15 @@ def tReadCut (h : List TOp) (k : w64) : Option TContents :=
   if k = W64 0 then tRead h else tReadFrom h (uint.nat k)
 
 /-- An image operation: the first `k` entries of a `Save`, with no state record. -/
-def tTornOp (es : List TEnt) : TOp := ⟨false, tHs0, es, W64 0, W64 0⟩
+def tTornOp (es : List TEnt) : TOp := ⟨false, false, tHs0, es, W64 0, W64 0⟩
+
+/-- (R3-38) The drop record `checkRestart` appends: `walOp{drop: true, hs: walLastHS(im)}`. -/
+def tDropOp (h : List TOp) : TOp := ⟨false, true, tLastHS h, [], W64 0, W64 0⟩
+
+/-- (R3-38) `needsDrop`: after the last drop record, a snapshot record above the last commit. -/
+def tNeedsDrop (h : List TOp) : Bool :=
+  (h.reverse.takeWhile (fun o => !o.drop)).any
+    (fun o => o.snap && decide (uint.nat (tLastHS h).commit' < uint.nat o.idx))
 
 /-- The torn images of `walImgs` at position `j` (empty unless operation `j` is a `Save`): the
 first `k` entries of it, for `k ≤ |ents|`, but `k = |ents|` when its hard state is empty (that image
@@ -200,7 +236,7 @@ is the next prefix). -/
 def tTornImgs (h : List TOp) (j : Nat) : List (List TOp) :=
   match h[j]? with
   | some o =>
-    if o.snap then [] else
+    if o.snap || o.drop then [] else
     (List.range (if tHsEmpty o.hs then o.ents.length else o.ents.length + 1)).map
       (fun k => h.take j ++ [tTornOp (o.ents.take k)])
   | none => []
@@ -218,7 +254,7 @@ def tLastIdx (h : List TOp) : w64 :=
 /-- `cutPos`. -/
 def tCutPos (h : List TOp) (b : Nat) : Bool :=
   Bool.or (decide (b = 0)) (match h[b - 1]? with
-    | some o => o.snap || !(tHsEmpty o.hs && o.ents.isEmpty)
+    | some o => !o.drop && (o.snap || !(tHsEmpty o.hs && o.ents.isEmpty))
     | none => false)
 
 /-- `nameBound`. -/
@@ -251,7 +287,7 @@ def tEntBytes (e : TEnt) : List w8 := tU64 e.index' ++ tU64 e.term' ++ tU64 e.si
 
 /-- An operation's bytes in `putOps`. -/
 def tOpBytes (o : TOp) : List w8 :=
-  tU64 (if o.snap then W64 1 else W64 0) ++ tHsBytes o.hs ++ tU64 o.idx ++ tU64 o.term ++
+  tU64 (if o.drop then W64 2 else if o.snap then W64 1 else W64 0) ++ tHsBytes o.hs ++ tU64 o.idx ++ tU64 o.term ++
     tU64 (W64 o.ents.length) ++ (o.ents.flatMap tEntBytes)
 
 /-- `putOps`'s bytes. -/
@@ -291,6 +327,7 @@ def absSnapMd (idx term : w64) : SnapshotMetadataM := ⟨⟨[W64 1], [], [], [],
 
 /-- The operation as the history's. -/
 def absOp (o : TOp) : WalOp :=
+  if o.drop then .drop (absHs o.hs) else
   if o.snap then .snap (absSnapMd o.idx o.term) true else .save (absHs o.hs) (o.ents.map absEnt)
 
 /-- The read as the model's components (the tester compares the hard state, the base and the
@@ -314,6 +351,7 @@ def tEntWf (e : TEnt) : Prop :=
 below `2^63`, a save's hard state's term below `2^63` (the member's term: so a restart's read term is,
 `tMemFields` after `restart`; W4c U5, eighth session). -/
 def tOpWf (o : TOp) : Prop :=
+  (o.drop = true → o.snap = false ∧ o.ents = []) ∧
   (o.snap = true → uint.nat o.idx < 2 ^ 63 ∧ uint.nat o.term < 2 ^ 63) ∧
   (o.snap = false → ∀ e ∈ o.ents, tEntWf e) ∧
   (o.snap = false → uint.nat o.hs.term' < 2 ^ 63)

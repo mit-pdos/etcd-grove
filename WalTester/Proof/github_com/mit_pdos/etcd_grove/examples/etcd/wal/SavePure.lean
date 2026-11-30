@@ -29,7 +29,7 @@ section pure
 variable [GooseExts]
 
 /-- `walOp{hs: h, ents: es}`. -/
-def tSaveOp (h : THs) (es : List TEnt) : TOp := ⟨false, h, es, W64 0, W64 0⟩
+def tSaveOp (h : THs) (es : List TEnt) : TOp := ⟨false, false, h, es, W64 0, W64 0⟩
 
 /-- The oracle with the save appended to `since` (what `save` stores first). -/
 def tSaveO1 (o : TOracle) (h : THs) (es : List TEnt) : TOracle :=
@@ -60,7 +60,7 @@ theorem tSaveD_hist (d : WalDur) (h : THs) (es : List TEnt) :
 theorem tSaveOp_wf (h : THs) (es : List TEnt) (hes : ∀ x ∈ es, tEntWf x) (ht : uint.nat h.term' < 2 ^ 63) :
     tOpWf (tSaveOp h es) := by
   unfold tOpWf tSaveOp
-  exact ⟨fun hs => absurd hs Bool.false_ne_true, fun _ => hes, fun _ => ht⟩
+  exact ⟨fun h => absurd h Bool.false_ne_true, fun hs => absurd hs Bool.false_ne_true, fun _ => hes, fun _ => ht⟩
 
 theorem tSaveO1_hist (o : TOracle) (c : TCand) (h : THs) (es : List TEnt) :
     tCandHist (tSaveO1 o h es) c = tCandHist o c ++ [tSaveOp h es] := by

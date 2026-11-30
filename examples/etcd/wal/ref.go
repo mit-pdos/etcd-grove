@@ -404,7 +404,8 @@ func cutPos(h []walOp, b int) bool {
 		return true
 	}
 	o := h[b-1]
-	return o.snap || !(hsEmpty(o.hs) && len(o.ents) == 0)
+	// a drop record is not a cut position: RecordSnapshotDrop does not cut (walCutPos, R3-38)
+	return !o.drop && (o.snap || !(hsEmpty(o.hs) && len(o.ents) == 0))
 }
 
 // nameBound is walNameBound h a false (WalDisk.lean), for histories with no index 2^64-1: the

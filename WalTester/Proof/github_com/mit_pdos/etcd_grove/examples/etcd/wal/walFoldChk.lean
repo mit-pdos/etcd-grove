@@ -76,15 +76,28 @@ theorem walFoldChk.wp_proof (wp_walSaveSnap : walSaveSnap.spec (GF := GF) (hG :=
     icases opsElems_lookup es h (sint.nat i) v Hv $$ Hel with ⟨%op, %Hop, Hopr⟩
     iunfold opRep at Hopr
     icases Hopr with ⟨%Hf, #Hoe⟩
-    obtain ⟨hsn, hhs, hix, htm⟩ := Hf
+    obtain ⟨hsn, hdr, hhs, hix, htm⟩ := Hf
     have hwo := hw op (List.mem_of_getElem? Hop)
     have hi1 : sint.nat (i + W64 1) = sint.nat i + 1 := by word
     have hstep := tFoldChkD_take_succ tC0 false h (sint.nat i) op Hop
     rw [Hfold, Option.bind_some] at hstep
+    rw [hdr]
+    cases hod : op.drop
+    case true =>
+      -- a drop record (R3-38): skipped
+      rw [tFoldChkD_drop cur dv op hod] at hstep
+      wp_auto
+      wp_for_post
+      iframe
+      iexists i + W64 1, sv, cur, dv
+      iframe
+      rw [hi1, hstep]
+      ipureintro; exact ⟨rfl, by word, by word⟩
+    wp_auto
     rw [hsn]
     cases hos : op.snap
     · -- a Save
-      rw [tFoldChkD_save cur dv op hos] at hstep
+      rw [tFoldChkD_save cur dv op hod hos] at hstep
       wp_auto
       iunfold contentsRep at Hc
       icases Hc with ⟨%Hcf, #Hce⟩
@@ -120,7 +133,7 @@ theorem walFoldChk.wp_proof (wp_walSaveSnap : walSaveSnap.spec (GF := GF) (hG :=
           · iexact Hoe
           ipureintro
           simpa [sint.nat] using He
-        have hwe := hwo.2.1 hos e (List.mem_of_getElem? He)
+        have hwe := hwo.2.2.1 hos e (List.mem_of_getElem? He)
         wp_apply wp_readEnt sv.baseIdx' es_s x dd e hwe.2.2.1 as %r %d' %ok Hres
         · iexact Hxs
         have hj1 : sint.nat (jj + W64 1) = sint.nat jj + 1 := by word
@@ -173,7 +186,7 @@ theorem walFoldChk.wp_proof (wp_walSaveSnap : walSaveSnap.spec (GF := GF) (hG :=
         · ipureintro; rw [hi1, hstep]
         · ipureintro; constructor <;> word
     · -- a snapshot record
-      rw [tFoldChkD_snap cur dv op hos] at hstep
+      rw [tFoldChkD_snap cur dv op hod hos] at hstep
       wp_auto
       icases Hc with #Hc
       wp_apply (wp_walSnapDisc sv cur) $$ [$Hc]

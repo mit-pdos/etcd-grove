@@ -137,7 +137,7 @@ theorem walImgs.wp_proof (wp_copyOps : copyOps.spec (GF := GF) (hG := hG))
       icases opsElems_lookup es h (sint.nat j) v Hv $$ Hel with ⟨%op, %Hop, #Hopr⟩
       iunfold opRep at Hopr
       icases Hopr with ⟨%Hf, #Hoe⟩
-      obtain ⟨hsn, hhs, -, -⟩ := Hf
+      obtain ⟨hsn, hdr, hhs, -, -⟩ := Hf
       ihave %Hoel := ownSlice_len $$ Hoe
       iStructNamed Hv
       simp only [hlt, decide_true]

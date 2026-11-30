@@ -137,7 +137,7 @@ theorem walReadFrom.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG
     ihave Hopr2 := Hopr
     iunfold opRep at Hopr2
     icases Hopr2 with ⟨%Hf, -⟩
-    obtain ⟨hsn, hhs, hix, htm⟩ := Hf
+    obtain ⟨hsn, hdr, hhs, hix, htm⟩ := Hf
     iStructNamed Hv
     have hi1 : sint.nat (i + W64 1) = sint.nat i + 1 := by word
     have hstep := tKeep_filter_take_succ (tLastHS h).commit' (h.drop (sint.nat k)) (sint.nat i) op Hop
@@ -325,7 +325,7 @@ theorem walReadFrom.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG
         icases opsElems_lookup fvs FF (sint.nat i) v Hv $$ Hfe with ⟨%op, %Hop, Hopr⟩
         iunfold opRep at Hopr
         icases Hopr with ⟨%Hopf, #Hoe⟩
-        obtain ⟨hsn, hhs, hix, htm⟩ := Hopf
+        obtain ⟨hsn, hdr, hhs, hix, htm⟩ := Hopf
         have hwo := hwF op (List.mem_of_getElem? Hop)
         have hi1 : sint.nat (i + W64 1) = sint.nat i + 1 := by word
         have hstep := tFoldChkD_take_succ base0 false FF (sint.nat i) op Hop
