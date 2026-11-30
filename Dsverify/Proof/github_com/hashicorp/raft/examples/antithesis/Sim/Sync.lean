@@ -144,7 +144,8 @@ theorem sim_sync : sim_sync.law := by
     voteRec := fun j hj => hS.voteRec j (hsrv ▸ hj)
     tn := hS.tn
     logs := ?_
-    com := hS.com.growsH hG (fun j hj => ⟨(hk j hj).1, (hk j hj).2.2.1⟩) }
+    com := hS.com.growsH hG (fun j hj => ⟨(hk j hj).1, (hk j hj).2.2.1⟩)
+    own := fun j hj => hS.own j (hsrv ▸ hj) }
   · intro j hj
     rw [hsrv] at hj
     show (σ'.srv j).log = _
@@ -261,7 +262,8 @@ theorem sim_madeH : sim_madeH.law := by
     voteRec := ?_
     tn := hS.tn
     logs := ?_
-    com := ?_ }
+    com := ?_
+    own := OwnOk.views (V := V) (fun j hj => hS.own j (hsrv ▸ hj)) (by unfold madeV; exact upd_xt V i _ rfl rfl) }
   · intro j hj
     rw [hsrv] at hj
     obtain ⟨k, hN⟩ := hS.nodes j hj

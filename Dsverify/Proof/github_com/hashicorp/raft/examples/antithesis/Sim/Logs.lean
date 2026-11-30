@@ -475,6 +475,8 @@ structure LogStep (S X : State) (k : Nat) (L : List HraftCheck.Entry) : Prop whe
   srvLen : X.srvLen = S.srvLen
   viol : X.viol = S.viol
   tn : X.tn = S.tn
+  /-- (helper sg) -/
+  transfer : X.transfer = S.transfer
 
 theorem setLog_get?_self {l : List (List HraftCheck.Entry)} {k : Nat} {v w : List HraftCheck.Entry}
     (h : l[k]? = some w) : (setLog l k v)[k]? = some v := by
@@ -587,6 +589,8 @@ theorem sim_logWrite {cfg : Config} {S X : State} {σ : PState} {V : SID → Nod
       by_cases e : j = i
       · subst e; rw [annV_cur, (hw _).1, annV_self]; exact Nat.le_refl _
       · rw [annV_ne _ _ e]; exact hS.com.curTerm j hj
+  · unfold annV; exact hS.own.keep hX.cfg hX.transfer hX.tn (upd_xt V i _ rfl rfl)
+
 
 /-- The cut of an append at the end of the stores' log. -/
 theorem annCut_store {σ : PState} {i : SID} {v : NodeV} {f : Nat} {es : RLog} (hf : f = v.dur.log.length + 1) :
@@ -750,7 +754,7 @@ theorem sim_logStoreLeader : sim_logStoreLeader.law := by
   have hSim : Sim cfg (writeSucc S1 (S1.remember W k (S1.pre k))) σ
       (annV V i (.store ((V i).dur.log.length + 1) es)) := by
     apply sim_logWrite hS1 hN hann hrdy1 (fun _ => ⟨rfl, rfl, rfl⟩)
-    · refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    · refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
       show setLog S1.log k (concat (S1.log[k]!) (logOf es)) = _
       rw [hnew, happ]
     · intro p hp
@@ -995,7 +999,7 @@ theorem sim_logStoreFollower : sim_logStoreFollower.law := by
   have hSim : Sim cfg (writeSucc S1 (S1.remember W k (S1.pre k))) σ
       (annV V i (.store (prev + j + 1) (ents.drop j))) := by
     apply sim_logWrite hS1 hN hann hrdy1 (fun _ => ⟨rfl, rfl, rfl⟩)
-    · refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    · refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
       show setLog S1.log k (concat (S1.log[k]!) (logOf (ents.drop j))) = _
       rw [hnew, happ]
     · intro p hp; exact Or.inl hp
@@ -1204,7 +1208,7 @@ theorem sim_logDelete_core {cfg : Config} {S : State} {σ : PState} {V : SID →
   have hSim : Sim cfg (writeSucc S1 (S1.remember W k pre)) σ
       (annV V i (.del (prev + 1 + j) (V i).dur.log.length)) := by
     apply sim_logWrite hS1 hN hann hrdy1 (fun _ => ⟨rfl, rfl, rfl⟩)
-    · refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+    · refine ⟨rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
       show setLog S1.log k ((S1.log[k]!).take (frm - 1).toNat) = _
       rw [hnew, happ]
     · intro p hp; exact Or.inl hp
@@ -1356,7 +1360,7 @@ theorem setPending_get?_ne (l : List (Option Fact)) {k j : Nat} (v : Option Fact
 received nothing, and `Replied` clears `pending` at a boot, B 596). -/
 theorem sim_boot' (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID)
     (hS : Sim cfg S σ V) (hP : PInv σ) (hi : i ∈ σ.srvs) (hnr : nameOf i ∉ S.ready)
-    (hne : (V i).dur.log ≠ []) (hfl : (V i).flight = none) :
+    (hne : (V i).dur.log ≠ []) (hfl : (V i).flight = none) (htnF : (V i).tnIn = false) :
     ∃ S', Takes S (atNode (nameOf i) (evBoot (V i).dur.term (V i).dur.vterm (nameOf (V i).dur.vcand) 1
         (V i).dur.log.length (github_com.hashicorp.raft.proto.lastTerm (V i).dur.log))) S' ∧
       Sim cfg S' σ V ∧ nameOf i ∈ S'.ready := by
@@ -1489,12 +1493,22 @@ theorem sim_boot' (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (
     · exact hS1.voteRec
     · exact hS1.logs.ledLog_sub (List.Sublist.refl _)
     · exact hS1.com.congr rfl rfl rfl rfl rfl rfl rfl (fun _ => rfl) (fun _ => rfl) (fun _ h => h) (fun _ => rfl)
+    · intro j hj k' hk'
+      obtain ⟨a, b⟩ := hS1.own j hj k' hk'
+      refine ⟨a, ?_⟩
+      show nameOf j ∈ setRemove S1.tn (nameOf i) ↔ _
+      rw [mem_setRemove_iff, ← b]
+      refine ⟨fun h => h.1, fun h => ⟨h, fun e => ?_⟩⟩
+      have hji : j = i := ev_nameOf_inj e
+      subst hji
+      have := b.mp h
+      rw [htnF] at this; cases this
   exact ⟨_, _, hst, violated_keep hS1.violated rfl rfl rfl, hSim, hrd⟩
 
 /-- **`sim_boot.law` holds.** -/
 theorem sim_boot : sim_boot.law := by
-  intro cfg S σ V i hS hP hi hnr hne hfl
-  exact sim_boot' cfg S σ V i hS hP hi hnr hne hfl
+  intro cfg S σ V i hS hP hi hnr hne hfl htnF
+  exact sim_boot' cfg S σ V i hS hP hi hnr hne hfl htnF
 
 /-! ## The start: `Sim` at the checker's `Init` and raft's bootstrapped state -/
 
@@ -1552,7 +1566,13 @@ theorem sim_init (cfg : Config) (srvs : List SID) (g : PEntry) (cv : List w8 →
         show (List.replicate _ (0 : Int))[k]! ≤ 0
         rw [List.getElem!_eq_getElem?_getD, List.getElem?_replicate]
         split <;> simp)
-      curTerm := fun j _ => Nat.le_refl _ } }
+      curTerm := fun j _ => Nat.le_refl _ }
+    own := by
+      intro j _ k hk
+      have hkl : k < cfg.server.length := getElem?_lt hk
+      refine ⟨by simp [init0, List.getElem?_replicate, hkl, bootV], ?_⟩
+      show nameOf j ∈ ([] : SSet) ↔ _
+      simp [bootV] }
   · intro i hi
     have hm : nameOf i ∈ cfg.server := by rw [hcfg, mem_setOf]; exact List.mem_map_of_mem hi
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hm

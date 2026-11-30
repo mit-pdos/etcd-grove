@@ -48,6 +48,8 @@ structure NodeEq (S S' : State) : Prop where
   /-- (helper se) the commit indexes and `confirmed` (`Sim.com`). -/
   commitIndex : S'.commitIndex = S.commitIndex
   confirmed : S'.confirmed = S.confirmed
+  /-- (helper sg) the TimeoutNow flags (`Sim.own`). -/
+  transfer : S'.transfer = S.transfer
 
 theorem simNode_of_eq {S S' : State} (h : NodeEq S S') {k : Nat} {i : SID} {v : NodeV}
     (hn : SimNode S k i v) : SimNode S' k i v := by
@@ -63,7 +65,8 @@ theorem sim_post {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV}
     (hv : S'.votes = S.votes) (hll : S'.ledLog = S.ledLog) (hch : S'.chain = S.chain)
     (hvi : S'.viol = S.viol)
     (htn : ∀ n ∈ S'.tn, ∃ m ∈ S'.msgs, m.type = go!"timeoutnow" ∧ m.dst = n)
-    (hsub : ∀ m ∈ S.msgs, m ∈ S'.msgs) : Sim cfg S' σ V where
+    (hsub : ∀ m ∈ S.msgs, m ∈ S'.msgs) (hown : OwnOk S' σ V) : Sim cfg S' σ V where
+  own := hown
   cfg := by rw [hN.cfg]; exact hS.cfg
   nodes := fun i hi => by
     obtain ⟨k, hk⟩ := hS.nodes i hi
@@ -85,6 +88,63 @@ theorem sim_post {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV}
   com := hS.com.congr hN.cfg hN.commitIndex (by rw [hN.confirmed]) hch hl hll hN.currentTerm (fun _ => rfl)
     (fun _ => rfl) hsub (fun _ => rfl) hN.termLen
 
+/-- As `sim_post`, with the views moved only in their TimeoutNow state and `transfer` free (the TimeoutNow
+reports: `rpc.recv` of a TimeoutNow, its reply). (Helper sg.) -/
+theorem sim_postV {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → NodeV} (hS : Sim cfg S σ V)
+    (hN : NodeEq S { S' with transfer := S.transfer }) (hfacts : ∀ m ∈ S'.msgs, FactOk σ m)
+    (hl : S'.leaders = S.leaders) (hv : S'.votes = S.votes) (hll : S'.ledLog = S.ledLog)
+    (hch : S'.chain = S.chain) (hvi : S'.viol = S.viol)
+    (htn : ∀ n ∈ S'.tn, ∃ m ∈ S'.msgs, m.type = go!"timeoutnow" ∧ m.dst = n)
+    (hsub : ∀ m ∈ S.msgs, m ∈ S'.msgs)
+    (hV : ∀ j, (V' j).dur = (V j).dur ∧ (V' j).ann = (V j).ann ∧ (V' j).role = (V j).role ∧
+      (V' j).applied = (V j).applied ∧ (V' j).flight = (V j).flight)
+    (hown : OwnOk S' σ V') : Sim cfg S' σ V' := by
+  have hcfg : S'.cfg = S.cfg := hN.cfg
+  have hcur : ∀ j, (V' j).cur = (V j).cur := fun j => NodeV.cur_congr (hV j).2.1 (hV j).1
+  have hci : S'.commitIndex = S.commitIndex := hN.commitIndex
+  have hcf : S'.confirmed = S.confirmed := hN.confirmed
+  have hct : S'.currentTerm = S.currentTerm := hN.currentTerm
+  have htl : S'.termLen = S.termLen := hN.termLen
+  have hsl : S'.srvLen = S.srvLen := hN.srvLen
+  exact {
+    cfg := by rw [hcfg]; exact hS.cfg
+    nodes := fun j hj => by
+      obtain ⟨k, hk⟩ := hS.nodes j hj
+      have h1 : SimNode { S' with transfer := S.transfer } k j (V j) := simNode_of_eq hN hk
+      exact ⟨k, SimNode.congrV h1 (hV j).1 (hV j).2.1 (hV j).2.2.1 (hV j).2.2.2.1 (hV j).2.2.2.2⟩
+    log := fun j hj => by rw [(hV j).1]; exact hS.log j hj
+    term := fun j hj => by rw [(hV j).1]; exact hS.term j hj
+    facts := hfacts
+    leaders := by rw [hl]; exact hS.leaders
+    votes := by
+      rw [hv]
+      intro vr hvr
+      obtain ⟨j, c, T, h1, h2⟩ := hS.votes vr hvr
+      exact ⟨j, c, T, h1, by rw [(hV j).2.1, (hV j).1]; exact h2⟩
+    ledLog := by
+      rw [hll]
+      intro p hp
+      obtain ⟨ℓ, T, h1, h2, h3⟩ := hS.ledLog p hp
+      refine ⟨ℓ, T, h1, h2, ?_⟩
+      rcases h3 with h3 | ⟨f, es, ha, hla, ht, he⟩
+      · exact Or.inl h3
+      · exact Or.inr ⟨f, es, by rw [(hV ℓ).2.1]; exact ha, hla.congr (hV ℓ).2.1 (hV ℓ).1,
+          by rw [(hV ℓ).1]; exact ht, he⟩
+    chain := by rw [hch]; exact hS.chain
+    termLen := by rw [htl, hch]; exact hS.termLen
+    viol := by rw [hvi]; exact hS.viol
+    leaderOk := fun j hj hr => by
+      rw [(hV j).2.2.1] at hr; rw [hcur j, (hV j).1, hl]; exact hS.leaderOk j hj hr
+    srvLen := by rw [hsl, hcfg, hch]; exact hS.srvLen
+    voteRec := fun j hj => by rw [hcur j, hv]; exact hS.voteRec j hj
+    tn := htn
+    logs := hS.logs.keep (fun j => (hV j).1) (fun j => (hV j).2.1)
+      (fun j hr => Or.inl (by rw [← (hV j).2.2.1]; exact hr)) (fun p hp => Or.inl (hll ▸ hp))
+      (hll ▸ hS.logs.ledSorted)
+    com := hS.com.congr hcfg hci (by rw [hcf]) hch hl hll hct (fun j => (hV j).1) (fun j => (hV j).2.1) hsub
+      (fun j => (hV j).2.2.2.2) htl
+    own := hown }
+
 theorem getElem!_of {α : Type} [Inhabited α] {l : List α} {k : Nat} {x : α} (h : l[k]? = some x) :
     l[k]! = x := by
   simp [h]
@@ -97,16 +157,17 @@ theorem post_same {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV}
     violated X = [] ∧ Sim cfg X σ V := by
   have h : Sim cfg X σ V := sim_post hS hN (by rw [hm]; exact hS.facts) hl hv hll hch hvi
     (by rw [htn, hm]; exact hS.tn) (by rw [hm]; exact fun _ h => h)
+    (hS.own.keep hN.cfg hN.transfer htn (fun _ => ⟨rfl, rfl⟩))
   exact ⟨violated_nil h, h⟩
 
 /-- As `post_same`, with `tn` changed. -/
 theorem post_tn {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
     (hN : NodeEq S X) (hm : X.msgs = S.msgs) (hl : X.leaders = S.leaders) (hv : X.votes = S.votes)
     (hll : X.ledLog = S.ledLog) (hch : X.chain = S.chain) (hvi : X.viol = S.viol)
-    (htn : ∀ n ∈ X.tn, ∃ m ∈ X.msgs, m.type = go!"timeoutnow" ∧ m.dst = n) :
+    (htn : ∀ n ∈ X.tn, ∃ m ∈ X.msgs, m.type = go!"timeoutnow" ∧ m.dst = n) (hown : OwnOk X σ V) :
     violated X = [] ∧ Sim cfg X σ V := by
   have h : Sim cfg X σ V := sim_post hS hN (by rw [hm]; exact hS.facts) hl hv hll hch hvi htn
-    (by rw [hm]; exact fun _ h => h)
+    (by rw [hm]; exact fun _ h => h) hown
   exact ⟨violated_nil h, h⟩
 
 /-- As `post_same`, the step adding true facts. -/
@@ -119,7 +180,7 @@ theorem post_msgs {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV}
     rw [htn]
     intro n hn
     obtain ⟨m, hm, h1, h2⟩ := hS.tn n hn
-    exact ⟨m, hsub hm, h1, h2⟩) (fun _ h => hsub h)
+    exact ⟨m, hsub hm, h1, h2⟩) (fun _ h => hsub h) (hS.own.keep hN.cfg hN.transfer htn (fun _ => ⟨rfl, rfl⟩))
   exact ⟨violated_nil h, h⟩
 
 /-- The node's snapshot and base, from `Sim`. -/
@@ -176,7 +237,7 @@ theorem quiet_step {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} 
     hbase rfl
   have hst := step_eq he hne.2.2 hb hn hr ht htn hk hj hno
   refine ⟨_, _, hst, ?_⟩
-  exact post_msgs hS ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hms hsub rfl rfl rfl rfl
+  exact post_msgs hS ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hms hsub rfl rfl rfl rfl
     rfl rfl
 
 theorem quiet_ne_ret : go!"rpc.return" ≠ go!"fsm.apply" ∧ go!"rpc.return" ≠ go!"boot" ∧
@@ -428,12 +489,14 @@ theorem sim_noStep : sim_noStep.law := by
   have he := Event.e_of (atNode (nameOf i) ev) hbad hE'
   have hkd := Event.kind_of (atNode (nameOf i) ev) hbad hK'
   have hn : (atNode (nameOf i) ev).node_ = .ok (nameOf i) := Event.node_of _ hbad hN'
-  refine takes_of_step (fun S' => Sim cfg S' σ V) hS hP ?_
+  refine takes_of_step (fun S' => Sim cfg S' σ (if ev.e = go!"rpc.recv" then upd V i { V i with tnIn := true } else V))
+    hS hP ?_
   intro S₁ hstar _
   obtain ⟨hS1, htok1, -, -⟩ := gc_reach hS hP hstar
-  obtain ⟨k, -, hk, hsnap, hbase, -⟩ := node_snap hS1 hi
+  obtain ⟨k, hk0, hk, hsnap, hbase, -⟩ := node_snap hS1 hi
   rcases hcase with hf | ⟨hr, hkind, htok⟩
-  · have he2 : (atNode (nameOf i) ev).e_ = .ok go!"rpc.fail" := by rw [he]; exact congrArg _ hf
+  · rw [if_neg (by rw [hf]; decide)]
+    have he2 : (atNode (nameOf i) ev).e_ = .ok go!"rpc.fail" := by rw [he]; exact congrArg _ hf
     have hparts := quiet_parts (S := S₁) (ns := S₁) (n := nameOf i) (k := k) he2 (Or.inr rfl)
     refine quiet_step (ms := S₁.msgs) hS1 he2 quiet_ne_fail ⟨hparts.1, hparts.2.1, hparts.2.2.1,
       hparts.2.2.2.1, _, hparts.2.2.2.2⟩ ?_ hS1.facts (fun _ h => h) hn hk hsnap hbase
@@ -471,13 +534,23 @@ theorem sim_noStep : sim_noStep.law := by
       hbase rfl
     have hst := step_eq he2 (by decide) hb hn hrp ht htn hk hj hno
     refine ⟨_, _, hst, ?_⟩
-    refine post_tn hS1 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl
-      rfl ?_
-    intro n hn
-    change n ∈ setAdd S₁.tn (nameOf i) at hn
-    rcases (mem_setAdd _ _ _).mp hn with rfl | hn
-    · exact ⟨_, htk, rfl, rfl⟩
-    · exact hS1.tn n hn
+    rw [if_pos hr]
+    refine (fun h => ⟨violated_nil h, h⟩) ?_
+    refine sim_postV hS1 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      hS1.facts rfl rfl rfl rfl rfl ?_ (fun _ h => h)
+      (fun j => by
+        unfold upd
+        split
+        · rename_i h; subst h; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+        · exact ⟨rfl, rfl, rfl, rfl, rfl⟩) ?_
+    · intro n hn
+      change n ∈ setAdd S₁.tn (nameOf i) at hn
+      rcases (mem_setAdd _ _ _).mp hn with rfl | hn
+      · exact ⟨_, htk, rfl, rfl⟩
+      · exact hS1.tn n hn
+    · exact OwnOk.set hS1.own (server_nodup hS1) rfl hk0 (fun _ _ => rfl)
+        (fun n hn => mem_setAdd_ne _ _ _ hn) (hS1.own i hi k hk0).1
+        (by show nameOf i ∈ setAdd S₁.tn (nameOf i) ↔ _; simp [mem_setAdd])
 
 theorem upd_eq {α : Type} (f : SID → α) (i : SID) (a : α) : upd f i a i = a := by
   unfold upd; simp
@@ -600,7 +673,7 @@ theorem sim_sendTimeoutNow : sim_sendTimeoutNow.law := by
     simp +decide only [↓reduceIte]
     rw [hm]
     exact (mem_factsAdd _ _ _).mpr (Or.inr rfl)
-  exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl
+  exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl
 
 /-! ### The pending request -/
 
@@ -622,6 +695,8 @@ structure NodeEqP (S S' : State) : Prop where
   /-- (helper se) the commit indexes and `confirmed` (`Sim.com`). -/
   commitIndex : S'.commitIndex = S.commitIndex
   confirmed : S'.confirmed = S.confirmed
+  /-- (helper sg) the TimeoutNow flags (`Sim.own`). -/
+  transfer : S'.transfer = S.transfer
 
 theorem simNode_pend {S S' : State} (h : NodeEqP S S') {k : Nat} {i : SID} {v : NodeV}
     (hn : SimNode S k i v) {f : Option Fact} (hp : S'.pending[k]? = some f) :
@@ -716,7 +791,8 @@ theorem sim_pend {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV} 
         · rw [upd_neq _ _ _ _ hxi] at hmx ⊢
           obtain ⟨h1, h2, h3⟩ := hS.com.flightOk x hx m hmx
           exact ⟨h1, h2, by rw [hm]; exact h3⟩)
-      (hS.com.curTerm_congr hdur hann) }
+      (hS.com.curTerm_congr hdur hann)
+    own := hS.own.keep hN.cfg hN.transfer htn (upd_xt V i _ rfl rfl) }
   exact ⟨violated_nil h, h⟩
 
 /-- `S` with node `k`'s pending request `m`. -/
@@ -807,7 +883,7 @@ theorem sim_recvAppend : sim_recvAppend.law := by
   have hst := step_eq he (by decide) hb hn hrp' ht htn hk hj hno
   refine ⟨_, _, hst, ?_⟩
   have hlt : k < S₁.pending.length := (List.getElem?_eq_some_iff.mp hnode.2.2.2.2.2.2.2.2.2.2.2).1
-  exact sim_pend hS1 hi hnode ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  exact sim_pend hS1 hi hnode ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
     (setAt_get_self S₁.pending k _ hlt) (fun k' h => setAt_get_ne _ _ _ _ h) rfl rfl rfl rfl rfl rfl rfl
     (fun m hm => by cases hm; exact ⟨rfl, rfl, hf1⟩)
 
@@ -858,7 +934,8 @@ theorem reply_parts {S ns : State} {ev : Event} {n kd : Str} {k : Nat}
 /-- **`sim_replyTimeoutNow.law` holds.** -/
 theorem sim_replyTimeoutNow : sim_replyTimeoutNow.law := by
   intro cfg S σ V i src hS hP hi hrdy hcand
-  refine takes_of_step (fun S' => Sim cfg S' σ V) hS hP ?_
+  refine takes_of_step (fun S' => Sim cfg S' σ (upd V i { V i with xfer := (V i).xfer || (V i).tnIn, tnIn := false }))
+    hS hP ?_
   intro S₁ hstar _
   obtain ⟨hS1, -, ⟨l, ms0, d, hfr⟩, -⟩ := gc_reach hS hP hstar
   obtain ⟨k, hk0, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
@@ -878,8 +955,7 @@ theorem sim_replyTimeoutNow : sim_replyTimeoutNow.law := by
     split
     · rename_i htn1
       have hin : nameOf i ∈ S₁.tn := by unfold SSet.has at htn1; simpa using htn1
-      have hin' : nameOf i ∈ S.tn := by rw [hfr] at hin; exact hin
-      have hrole : (V i).role = candidate := hcand hin'
+      have hrole : (V i).role = candidate := hcand ((hS1.own i hi k hk0).2.mp hin)
       obtain ⟨m, hm, hmt, hmd⟩ := hS1.tn _ hin
       have hfound : S₁.msgs.any (fun m => m.type == go!"timeoutnow" && m.dst == S₁.name k) = true :=
         List.any_eq_true.mpr ⟨m, hm, by simp [hmt, hmd, name_k hnode]⟩
@@ -894,24 +970,47 @@ theorem sim_replyTimeoutNow : sim_replyTimeoutNow.law := by
     (by split <;> exact hbase) (by split <;> rfl)
   have hst := step_eq he (by decide) hb hn hr ht htn hk hj hno
   refine ⟨_, _, hst, ?_⟩
-  simp only [↓reduceIte]
+  refine (fun h => ⟨violated_nil h, h⟩) ?_
+  have htnF : ∀ n ∈ setRemove S₁.tn (nameOf i), ∃ m ∈ S₁.msgs, m.type = go!"timeoutnow" ∧ m.dst = n :=
+    fun n hn' => hS1.tn n ((mem_setRemove_iff _ _ _).mp hn').1
+  have hV : ∀ j, (upd V i { V i with xfer := (V i).xfer || (V i).tnIn, tnIn := false } j).dur = (V j).dur ∧
+      (upd V i { V i with xfer := (V i).xfer || (V i).tnIn, tnIn := false } j).ann = (V j).ann ∧
+      (upd V i { V i with xfer := (V i).xfer || (V i).tnIn, tnIn := false } j).role = (V j).role ∧
+      (upd V i { V i with xfer := (V i).xfer || (V i).tnIn, tnIn := false } j).applied = (V j).applied ∧
+      (upd V i { V i with xfer := (V i).xfer || (V i).tnIn, tnIn := false } j).flight = (V j).flight :=
+    fun j => by
+      unfold upd
+      split
+      · rename_i h; subst h; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+      · exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  have hown0 := hS1.own i hi k hk0
+  have hklt : k < S₁.transfer.length := by
+    have := hown0.1; exact (List.getElem?_eq_some_iff.mp this).1
+  have hrm : nameOf i ∈ setRemove S₁.tn (nameOf i) ↔
+      ({ V i with xfer := (V i).xfer || (V i).tnIn, tnIn := false } : NodeV).tnIn = true := by
+    simp [mem_setRemove_iff]
   split
-  · refine post_tn hS1 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl
-      rfl ?_
-    intro n hn'
-    change n ∈ setRemove S₁.tn (nameOf i) at hn'
-    unfold setRemove at hn'
-    split at hn'
-    · exact hS1.tn n hn'
-    · exact hS1.tn n (List.mem_filter.mp hn').1
-  · refine post_tn hS1 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl
-      rfl ?_
-    intro n hn'
-    change n ∈ setRemove S₁.tn (nameOf i) at hn'
-    unfold setRemove at hn'
-    split at hn'
-    · exact hS1.tn n hn'
-    · exact hS1.tn n (List.mem_filter.mp hn').1
+  · rename_i htn1
+    have hin : nameOf i ∈ S₁.tn := by unfold SSet.has at htn1; simpa using htn1
+    have hT : (V i).tnIn = true := hown0.2.mp hin
+    refine sim_postV hS1 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      hS1.facts rfl rfl rfl rfl rfl htnF (fun _ h => h) hV ?_
+    refine OwnOk.set hS1.own (server_nodup hS1) rfl hk0 (fun k' hk' => setBool_get_ne _ _ _ _ hk')
+      (fun n hn => mem_setRemove_ne _ _ _ hn) ?_ hrm
+    show (setBool S₁.transfer k true)[k]? = some ((V i).xfer || (V i).tnIn)
+    rw [hT, Bool.or_true]; exact setBool_get_self _ _ _ hklt
+  · rename_i htn1
+    have hin : nameOf i ∉ S₁.tn := by unfold SSet.has at htn1; simpa using htn1
+    have hT : (V i).tnIn = false := by
+      cases h : (V i).tnIn
+      · rfl
+      · exact absurd (hown0.2.mpr h) hin
+    refine sim_postV hS1 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+      hS1.facts rfl rfl rfl rfl rfl htnF (fun _ h => h) hV ?_
+    refine OwnOk.set hS1.own (server_nodup hS1) rfl hk0 (fun k' _ => rfl)
+      (fun n hn => mem_setRemove_ne _ _ _ hn) ?_ hrm
+    show S₁.transfer[k]? = some ((V i).xfer || (V i).tnIn)
+    rw [hT, Bool.or_false]; exact hown0.1
 
 theorem getElem!_of_simNode_ct {S : State} {k : Nat} {i : SID} {v : NodeV} (hn : SimNode S k i v) :
     S.currentTerm[k]! = (v.cur.term : Int) := getElem!_of hn.2.2.1
@@ -990,7 +1089,7 @@ theorem sim_replyVote : sim_replyVote.law := by
       left
       rw [hm]
       exact (mem_factsAdd _ _ _).mpr (Or.inr rfl)
-    exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl
+    exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl
   | false =>
     obtain ⟨hann, hrt'⟩ := hgf rfl
     have hct := getElem!_of_simNode_ct hnode
@@ -1013,7 +1112,7 @@ theorem sim_replyVote : sim_replyVote.law := by
       intro X hN hm hl hv hll hch hvi htn
       have hpost := post_same hS1 hN hm hl hv hll hch hvi htn
       exact ⟨hpost.1, hpost.2, fun h => absurd h (by decide)⟩
-    exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl
+    exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl
 
 end HraftSim
 end EtcdGrove

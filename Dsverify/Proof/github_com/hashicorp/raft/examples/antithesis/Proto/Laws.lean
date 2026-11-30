@@ -437,6 +437,75 @@ theorem accOk_replyPrevoteLed (hm : sim_replyVoteMoved.law) (hu : sim_replyPrevo
       rw [posN_of_idx (idx_node hS hk.1)]; exact hle
     exact tok_stable_holds cfg S σ V _ S' _ hS hP (reply_not_boot _ _ _ _ _ _) hT hc0
 
+/-! ## The TimeoutNow reports, with the view's TimeoutNow state (helper sg, 2026-11-30)
+
+`NodeV.xfer`/`tnIn` (`Sim.own`): the tracer knows the binding's `transfer` and `tn` membership of its node,
+which only its own reports change. -/
+
+/-- **stable.set CurrentTerm, an election** (`sim_stableSetElect.law`): pre-vote off, or the node's
+`transfer` (`v.xfer`, its TimeoutNow), or the pre-grant tokens of a quorum `Q`; the election's vote request
+token minted. -/
+theorem accOk_stableSetElect (h : sim_stableSetElect.law) (cfg : Config) (i : SID) (v : NodeV) (Q : List SID)
+    (hann : v.ann = none) (hrole : v.role = candidate) (hQ : Q.Nodup) (hQi : ∀ j ∈ Q, j ≠ i) :
+    AccOk cfg i v (atNode (nameOf i) (evStableSetU go!"CurrentTerm" (v.dur.term + 1)))
+      { v with ann := some (.term (v.dur.term + 1)), xfer := false }
+      (.ready (nameOf i) :: Q.map (fun j => .fact (preGrantFactOf j i (v.dur.term + 1))))
+      [.fact (voteFactOf i (v.dur.term + 1) v.dur.log.length (github_com.hashicorp.raft.proto.lastTerm v.dur.log))]
+      (fun σ => cfg.preVote = false ∨ v.xfer = true ∨
+        ((∀ j ∈ Q, j ∈ σ.srvs) ∧ σ.srvs.length < 2 * (Q.length + 1))) := by
+  intro S σ V hS hP hi hV htok hA
+  subst hV
+  obtain ⟨k, hk⟩ := hS.nodes i hi
+  have hmay : cfg.preVote = false ∨ (V i).xfer = true ∨
+      ∃ Q : List SID, Q.Nodup ∧ (∀ j ∈ Q, j ∈ σ.srvs ∧ j ≠ i ∧
+          TokOk S (.fact (preGrantFactOf j i ((V i).dur.term + 1)))) ∧
+        σ.srvs.length < 2 * (Q.length + 1) := by
+    rcases hA with h1 | h1 | ⟨h2, h3⟩
+    · exact Or.inl h1
+    · exact Or.inr (Or.inl h1)
+    · exact Or.inr (Or.inr ⟨Q, hQ, fun j hj => ⟨h2 j hj, hQi j hj,
+        htok _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨j, hj, rfl⟩))⟩, h3⟩)
+  obtain ⟨S', hT, hS', ht⟩ := h cfg S σ V i k hS hP hi (htok _ List.mem_cons_self) hann hrole hk.1 hmay
+  refine ⟨S', hT, hS', ?_⟩
+  intro t ht'
+  rw [List.mem_singleton] at ht'
+  subst ht'
+  exact ht
+
+theorem aStable_elect (i : SID) (v : NodeV) (cfg : Config) (Q : List SID) :
+    AStableT i v (fun σ => cfg.preVote = false ∨ v.xfer = true ∨
+      ((∀ j ∈ Q, j ∈ σ.srvs) ∧ σ.srvs.length < 2 * (Q.length + 1))) := by
+  intro σ σ' h hg _ _
+  obtain ⟨hs, _⟩ := hg
+  rcases h with h | h | ⟨h1, h2⟩
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+  · exact Or.inr (Or.inr ⟨fun j hj => by rw [hs]; exact h1 j hj, by rw [hs]; exact h2⟩)
+
+/-- **rpc.recv, a TimeoutNow** (`sim_noStep.law`): the request's token (the TimeoutNow fact); the node's
+view records its membership in `tn`. -/
+theorem accOk_recvTimeoutNow (h : sim_noStep.law) (cfg : Config) (i j : SID) (v : NodeV) :
+    AccOk cfg i v (atNode (nameOf i) (evRecv go!"timeoutnow" (nameOf j) {})) { v with tnIn := true }
+      [.fact { type := go!"timeoutnow", src := nameOf j, dst := nameOf i }] [] (fun _ => True) := by
+  intro S σ V hS hP hi hV htok _
+  subst hV
+  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i (evRecv go!"timeoutnow" (nameOf j) {}) hS hP hi
+    (Or.inr ⟨rfl, rfl, htok _ List.mem_cons_self⟩) (by simp only [evRecv]; decide) rfl
+    (by simp only [evRecv]; decide)
+  rw [if_pos (show (evRecv go!"timeoutnow" (nameOf j) {}).e = go!"rpc.recv" from rfl)] at hS'
+  exact ⟨S', hT, hS', by simp⟩
+
+/-- **rpc.reply, a TimeoutNow** (`sim_replyTimeoutNow.law`): a node in `tn` (`v.tnIn`) replies as a
+candidate; the reply's `TimeoutNow` step sets its `transfer`, and it leaves `tn`. -/
+theorem accOk_replyTimeoutNow (h : sim_replyTimeoutNow.law) (cfg : Config) (i : SID) (v : NodeV) (src : Str)
+    (hc : v.tnIn = true → v.role = candidate) :
+    AccOk cfg i v (atNode (nameOf i) (evReplyTN src)) { v with xfer := v.xfer || v.tnIn, tnIn := false }
+      [.ready (nameOf i)] [] (fun _ => True) := by
+  intro S σ V hS hP hi hV htok _
+  subst hV
+  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i src hS hP hi (htok _ List.mem_cons_self) hc
+  exact ⟨S', hT, hS', by simp⟩
+
 end HraftAnt
 end EtcdGrove
 end Perennial

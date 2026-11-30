@@ -204,7 +204,7 @@ instance dur_countable : Pos.Countable Dur :=
       exact h)
 
 instance nodeV_countable : Pos.Countable NodeV :=
-  Pos.Countable.ofInjective (fun v => Pos.Countable.encode (v.dur, v.ann, v.role, v.applied, v.flight))
+  Pos.Countable.ofInjective (fun v => Pos.Countable.encode (v.dur, v.ann, v.role, v.applied, v.flight, v.xfer, v.tnIn))
     (by
       intro a b h
       have h := Pos.encode_inj h
