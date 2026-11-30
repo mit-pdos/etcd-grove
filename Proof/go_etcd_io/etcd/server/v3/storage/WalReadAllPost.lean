@@ -68,6 +68,9 @@ theorem walFoldChkFrom_congr : ∀ (L : WalHist) (τ τ' σ : StorContents) (d :
         { τ' with hs := phsNext τ'.hs hs, ents := ents.1 } σ ents.2 (congrArg (phsNext · hs) h1) rfl
         h3 h).elim fun σ' hσ' => ⟨σ', ⟨ents, ?_, hσ'.1⟩, hσ'.2⟩
       rw [← h2, ← h3]; exact hf
+    | drop hs =>
+      simp only [walFoldChkFrom] at h ⊢
+      exact ih τ τ' σ d h1 h2 h3 h
 
 /-- **From a cut file the fixed-base read is `walReadFrom`** (no condition): same hard state and
 entries. -/
@@ -78,7 +81,7 @@ theorem walReadAt_from_eq {I : WalHist} {k : Nat} {s : w64 × w64} {σ' : StorCo
   rw [← hs] at hnew
   unfold walReadFrom
   simp only
-  cases hN : walNewest ((I.drop k).filter (walKeep (uint.nat (walLastHS I).Commit'))) with
+  cases hN : walNewest ((walLive (I.drop k)).filter (walKeep (uint.nat (walLastHS I).Commit'))) with
   | none => rw [hN] at hnew; cases hnew
   | some m =>
     rw [hN, Option.map_some, Option.some.injEq] at hnew
@@ -129,7 +132,8 @@ def walReadAllOk (I : WalHist) (cut : Nat) (s : w64 × w64) (σ : StorContents) 
 (`walReadR_eq_openPos`'s) and `walReadsBack`. -/
 theorem walReadAllOk_walRead {I : WalHist} {cut : Nat} {s : w64 × w64} {σ σ' : StorContents}
     (hpost : walReadAllOk I cut s σ') (hmax : ¬ walHasMaxIdx I)
-    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = s.1)
+    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = s.1 ∧
+      walDropsAfter m (I.drop (i + 1)) = false)
     (hac : uint.nat s.1 ≤ uint.nat (walLastHS I).Commit') (hcl : walCommitLe I)
     (h : walRead I = some σ) : σ'.hs = σ.hs ∧ σ'.ents = σ.ents := by
   obtain ⟨k, -, hk, hs, hat⟩ := hpost
@@ -166,8 +170,8 @@ theorem walReadsBack_snap {I : WalHist} (m : SnapshotMetadataM) (al : Bool) (h :
   unfold walReadsBack walCommitLe walRead
   unfold walRead at hr
   unfold walCommitLe at hcl
-  rw [walLastHS_snoc_snap, List.filter_append]
-  generalize hL : I.filter (walKeep (uint.nat (walLastHS I).Commit')) = L at hr hcl ⊢
+  rw [walLastHS_snoc_snap, walLive_snoc_snap, List.filter_append]
+  generalize hL : (walLive I).filter (walKeep (uint.nat (walLastHS I).Commit')) = L at hr hcl ⊢
   obtain ⟨d1, hD⟩ := walFoldChkD_of_from hr
   have hlast : σ.commit ≤ σ.last := by
     have := hcl L.length σ
@@ -210,18 +214,19 @@ theorem walReadsBack_save {I : WalHist} (h : HardStateM) (es : List EntryM) (hb 
   unfold walReadsBack walCommitLe walRead
   unfold walRead at hr
   unfold walCommitLe at hcl
-  have hF : (I ++ [WalOpG.save h es]).filter
+  have hF : (walLive (I ++ [WalOpG.save h es])).filter
       (walKeep (uint.nat (walLastHS (I ++ [WalOpG.save h es])).Commit')) =
-      I.filter (walKeep (uint.nat (walLastHS I).Commit')) ++ [WalOpG.save h es] := by
-    rw [List.filter_append]
+      (walLive I).filter (walKeep (uint.nat (walLastHS I).Commit')) ++ [WalOpG.save h es] := by
+    rw [walLive_snoc_save, List.filter_append]
     congr 1
     · apply List.filter_congr
       intro o ho
       cases o with
       | save _ _ => rfl
-      | snap m al => simp only [walKeep, decide_eq_decide]; exact hfilt m al ho
+      | drop _ => rfl
+      | snap m al => simp only [walKeep, decide_eq_decide]; exact hfilt m al (walLive_mem ho)
   rw [hF]
-  generalize hL : I.filter (walKeep (uint.nat (walLastHS I).Commit')) = L at hr hcl ⊢
+  generalize hL : (walLive I).filter (walKeep (uint.nat (walLastHS I).Commit')) = L at hr hcl ⊢
   obtain ⟨d1, hD⟩ := walFoldChkD_of_from hr
   obtain ⟨x, hf, hcl'⟩ := hent σ d1 hr0
   have hstep : walFoldChkFrom σ [WalOpG.save h es] d1 = some { σ with hs := phsNext σ.hs h, ents := x.1 } := by
