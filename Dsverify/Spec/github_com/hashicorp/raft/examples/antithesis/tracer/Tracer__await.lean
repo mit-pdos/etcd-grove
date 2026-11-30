@@ -29,7 +29,7 @@ abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.await.spec : 
   ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa }}
     (App (Val (t @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.ty @!! go!"await")) (Val #()))
-  {{ RET #(); attP t tc }}
+  {{ RET #(); attP t tc ∗ attDone t tc γa }}
 
 end spec
 

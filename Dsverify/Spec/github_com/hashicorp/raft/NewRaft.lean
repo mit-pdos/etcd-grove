@@ -71,7 +71,7 @@ abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
      ⌜γ.cv = cfgDec γ.srvs ∧ ∃ ss, srvsOk γ ss ∧ γ.g = genesisOf ss⌝ ∗ rc.fsmOwn 0 ∗ rtok tid }}
     (App (App (App (App (App (App (Val (@! github_com.hashicorp.raft.NewRaft)) (Val #cp)) (Val #(GoInterface.ok fsmI))) (Val #(GoInterface.ok logsI))) (Val #(GoInterface.ok stableI))) (Val #(GoInterface.ok snapsI))) (Val #(GoInterface.ok transI)))
   {{ (r : Loc), RET (PairV #r #interface.nil);
-      (∃ names : RNames, isRaft r γ { rc with names := names } i) ∗ cp ↦ c ∗ rtok tid }}
+      (∃ names : RNames, isRaft r γ { rc with names := names } i) ∗ cp ↦ c ∗ rtok tid ∗ ⌜r ≠ null⌝ }}
 
 end spec
 

@@ -41,7 +41,7 @@ theorem Tracer.Attach.wp_proof (wp_observe : Tracer.observe.spec (GF := GF))
     (wp_syncRole : Tracer.syncRole.spec (GF := GF)) :
     Tracer.Attach.spec (GF := GF) := by
   intro t tc γa r nm
-  wp_start as ⟨#Ht, Htok, #Hraft, #Hobs, #Hsync⟩
+  wp_start as ⟨#Ht, Htok, %Hrnn, #Hraft, #Hobs, #Hsync⟩
   ihave #Hpr : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft $$ []
   · iPkgInit
   iunfold attachTok at Htok
@@ -65,11 +65,15 @@ theorem Tracer.Attach.wp_proof (wp_observe : Tracer.observe.spec (GF := GF))
   · iunfold attP
     iexists r, nm
     iframe Hr Hraft
+    ipureintro; exact Hrnn
   wp_apply (wp_broadcast_chan_close ch γa (attP t tc)) $$ [$Hb $Hatt] as -
   try wp_auto
   ihave Hstep := syncLaw_open tc $$ Hsync
-  wp_apply wp_syncRole t tc γa iprop(True) $$ [$Ht Hstep]
-  · isplit
+  wp_apply wp_syncRole t tc γa false iprop(True) $$ [$Ht Hstep]
+  · isplitr
+    · iapply attDone_false
+    iapply syncArg_false
+    isplit
     · itrivial
     · iexact Hstep
   try wp_auto

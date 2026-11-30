@@ -481,7 +481,7 @@ theorem server.wp_proof
       { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)
     $$ [$Hcp $HFSM $HLS2 $HST2 $HSS $Hsnn $Heof $HT $Hinv $HIL $Hvot $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
-      $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
+      $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, -⟩
   · isplitr; · iapply role_trivial
     isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, respLaw_trivial _ _ rfl, roleLaw_trivial _ _ _ rfl⟩
     isplitr; · ipureintro; exact store_fsmNotBatching fsm

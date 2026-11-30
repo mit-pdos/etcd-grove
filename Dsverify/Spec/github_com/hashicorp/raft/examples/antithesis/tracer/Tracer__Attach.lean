@@ -29,7 +29,7 @@ open github_com.hashicorp.raft.examples.antithesis (ReportV encReport reportOwn)
 the caller's `syncLaw`). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.Attach.spec : Prop :=
   ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (r : Loc) (nm : github_com.hashicorp.raft.RNames),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ attachTok t tc γa ∗ github_com.hashicorp.raft.isRaft r tc.γ { tc.rc with names := nm } tc.i ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ attachTok t tc γa ∗ ⌜r ≠ null⌝ ∗ github_com.hashicorp.raft.isRaft r tc.γ { tc.rc with names := nm } tc.i ∗
       obsLaw tc ∗ syncLaw tc }}
     (App (Val (t @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.ty @!! go!"Attach")) (Val #r))
   {{ RET #(); True }}

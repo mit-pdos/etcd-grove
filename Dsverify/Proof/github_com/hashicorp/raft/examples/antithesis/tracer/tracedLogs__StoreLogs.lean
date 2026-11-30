@@ -63,7 +63,9 @@ theorem tracedLogs.StoreLogs.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spec 
       cases ptrs with
       | nil => exact absurd (List.length_eq_zero_iff.mp hlen.symm) hne
       | cons p _ => exact ⟨p, rfl⟩
-    wp_apply wp_beforeWrite t tc γa false $$ [$Htr $Hsync]
+    iunfold logWriteLaw at Hlaw
+    ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %first %es %hne HW
+    wp_apply wp_beforeWrite t tc γa false P $$ [$Htr $Hsy] as HP
     try wp_auto
     ihave #He0 := BigSepL.bigSepL_lookup (Φ := fun k p => iprop(∃ e, ⌜es[k]? = some e⌝ ∗
         logPtr (GF := GF) p (first + k) e)) Hp0 $$ Hps
@@ -95,10 +97,9 @@ theorem tracedLogs.StoreLogs.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spec 
     rw [hidx']
     wp_apply wp_Begin sk tc.sc p (evLogStoreV (W64 (first : Int)) (entsOf es))
         (fun r => iprop(Wl (.store first es) ∗ Ar (.store first es) ∗ (Cl (.store first es) ={⊤}=∗ tc.sc.R r)))
-        $$ [$Hsink $Hp HW] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
+        $$ [$Hsink $Hp HP Hrep] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
     · iintro %r
-      iunfold logWriteLaw at Hlaw
-      iapply Hlaw $$ %first %es %r %hne HW
+      iapply Hrep $$ HP %r
     try wp_auto
     wp_bind (App (Val #(methods _ _ _)) _)
     iapply (wp_wand (Φ := fun v => iprop(⌜v = #interface.nil⌝ ∗ Cl (.store first es) ∗ Φ #interface.nil)))
