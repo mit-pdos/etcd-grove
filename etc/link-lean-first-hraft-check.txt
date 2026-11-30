@@ -145,3 +145,5 @@ State__Electing: Event__e Event__key Set__Has State__idx Event__value Scalar__in
 State__Bind: Event__e Event__node State__clone State__Boot State__StableSet State__LogStore State__LogDelete State__Role_ State__Send State__Reply State__Return State__FsmApply State__SnapStore
 State__Notes: Event__e Event__kind Event__role Event__index Event__to Event__from Event__resp Event__req Resp__success Req__term Req__prevLogIndex Req__prevLogTerm State__idx State__Electing State__Replaces BootSnapIndex Set__Has SetAdd At
 NewChecker: Init0
+Checker__End: violated State__GCDue State__GC =HraftCheck.State.gc_within
+Checker__Next: violated State__GCDue State__GC State__Step =HraftCheck.State.gc_within
