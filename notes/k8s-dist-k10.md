@@ -887,7 +887,9 @@ the wrappers `kvPfxP_readAuHG`/`HRW`/`HTRW`) and 4 (`kInvD`'s bound, `OutRevsBel
 ### Handoff K10-20 (START HERE)
 
 1. Branch `k12a/2026-11-29`, head after `63ad48f02e` (+ this notes commit). k8s/dist and `Serve` build again
-   (build of record: below).
+   (build of record `63ad48f02e`: fk-lean1, 11 leaves: `etcd.authlease.Results`,
+   `etcd.dist.TopLevelRobustness`, K10-18's 9 (incl. `k8s.etcd3.Results`, the single-process theorem's): exit 0,
+   14608 jobs, 0 errors; log `/shared/tmp/k10/build-k10-20.log`).
 2. Do K10-19's items 3, 4 (above). Item 3 first in `KVPfxHist` (`receipt_lt` on `Hrc` as `au1HE` does, before
    the step), then its wrappers and 21 uses (`grep -n "kvPfxP_readAu" Proof -r`).
 3. No premise of an exported spec has changed; `Serve.spec`'s text changes only in its post (item 4).
