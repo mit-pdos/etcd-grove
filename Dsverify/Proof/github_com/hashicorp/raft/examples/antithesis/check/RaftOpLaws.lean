@@ -107,6 +107,31 @@ theorem preGranted_len (s : State) (k : Nat) (hk : k < s.cfg.server.length) :
   simp only [List.length_singleton] at h
   omega
 
+/-- `HasFirst`'s indices `1..n`. -/
+def hasFirstQs (n : Int) : List Int := (List.range n.toNat).map (fun (q : Nat) => (q : Int) + 1)
+
+/-- The indices from `q` on, for `1 ≤ q ≤ n`: `q` and those after it. -/
+theorem hasFirstQs_drop (n q : Int) (h1 : 1 ≤ q) (h2 : q ≤ n) :
+    (hasFirstQs n).drop (q - 1).toNat = q :: (hasFirstQs n).drop (q + 1 - 1).toNat := by
+  unfold hasFirstQs
+  have hl : (q - 1).toNat < ((List.range n.toNat).map (fun (q : Nat) => (q : Int) + 1)).length := by
+    simp; omega
+  rw [List.drop_eq_getElem_cons hl]
+  congr 1
+  · simp; omega
+  · congr 1; omega
+
+/-- Past `n`, no index is left. -/
+theorem hasFirstQs_drop_end (n q : Int) (h1 : 1 ≤ q) (h2 : n < q) (h3 : q ≤ max n 0 + 1) :
+    (hasFirstQs n).drop (q - 1).toNat = [] := by
+  unfold hasFirstQs
+  apply List.drop_eq_nil_of_le
+  simp; omega
+
+theorem hasFirst_eq (s : State) (k : Nat) (m : Fact) (n : Int) :
+    s.hasFirst k m n = s.hasFirstLoop k m ((hasFirstQs n).drop ((1 : Int) - 1).toNat) := by
+  unfold State.hasFirst hasFirstQs; simp
+
 end HraftCheck
 end EtcdGrove
 end Perennial
