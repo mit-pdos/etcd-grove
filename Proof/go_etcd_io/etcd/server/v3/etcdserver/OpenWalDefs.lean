@@ -66,6 +66,15 @@ def walFilesFacts (id cid : w64) (σ : StorContents) (Hs : WalHist) (s : w64 × 
     walIdxLe (2 ^ 61 - 1) Hs ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧ walEntsSized d.H ∧
     some s = walNewestPair (walValidSnaps (d.H.map WalOpG.toM) d.cut)
 
+/-- **Monotone commits do not see the entries** (`walCommitMono` reads only the hard states). -/
+theorem walCommitMono_of_mapE (f : EntryM → EntryM) {I : WalHist}
+    (h : walCommitMono (I.map (walOpMapE f))) : walCommitMono I := by
+  intro j hj
+  have h1 := h j (by simpa using hj)
+  rw [List.getElem_map, ← List.map_take, walLastHS_map] at h1
+  generalize I[j] = o at h1 ⊢
+  cases o <;> simpa [walOpMapE] using h1
+
 end pure
 
 section defs
@@ -119,6 +128,79 @@ def walReopened (a : WalA GF) (inj : go.BasicIntoValInj) (id cid : w64) (w : Loc
 
 end reopened
 
+/-- **An exclusively held state commits an atomic update at once** (no change of the state's owner: the update's
+abort gives it back, its commit gives the new state and says the state was `x0`). For the WAL callees' updates
+`openWALFromSnapshot` runs on its own WAL directory. (A fact of Iris's atomic updates: a candidate for
+Perennial.) -/
+theorem au_own {X : Type} (P : X → IProp GF) (x0 : X) (f : X → X) (E : CoPset) :
+    P x0 ⊢ AU <{ ∃∃ x : X, P x }> @ E, ∅ <{ P (f x), COMM ⌜x = x0⌝ ∗ P (f x0) }> := by
+  iintro Hp
+  iauintro
+  unfold atomic_acc
+  iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+  iintro Hclose
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists x0
+  iframe Hp
+  isplit
+  · iintro Hp
+    imod Hclose with -
+    imodintro
+    iexact Hp
+  · iintro Hp
+    imod Hclose with -
+    imodintro
+    iframe Hp
+    ipureintro; rfl
+
+/-- `au_own` with a pure fact of the state. -/
+theorem au_ownP {X : Type} (P : X → IProp GF) (φ : X → Prop) (x0 : X) (hφ : φ x0) (f : X → X)
+    (E : CoPset) :
+    P x0 ⊢ AU <{ ∃∃ x : X, P x ∗ ⌜φ x⌝ }> @ E, ∅ <{ P (f x), COMM ⌜x = x0⌝ ∗ P (f x0) }> := by
+  iintro Hp
+  iauintro
+  unfold atomic_acc
+  iapply fupd_mask_intro Iris.Std.LawfulSet.empty_subset
+  iintro Hclose
+  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
+  iexists x0
+  isplitl [Hp]
+  · iframe Hp; ipureintro; exact hφ
+  isplit
+  · iintro ⟨Hp, -⟩
+    imod Hclose with -
+    imodintro
+    iexact Hp
+  · iintro Hp
+    imod Hclose with -
+    imodintro
+    iframe Hp
+    ipureintro; rfl
+
+section drop
+variable [ExtSemantics Fs.fsExt] [W : WalFs.WalGS GF]
+
+/-- **The synced and length bounds after the drop**: `RecordSnapshotDrop`'s for a drop written, `ReadAll`'s
+else (the WAL tester's `walSyncedLb_drop`, at any incarnation). -/
+theorem walSyncedLb_dropI (dir : GoString) (w : Loc) (i : Nat) (H : List (WalOpG WalEnt))
+    (pd : Option HardStateM) :
+    (WalFs.walSyncedLb (W := W) dir i H.length ∗ WalFs.walLenLb (W := W) w dir i H.length) ∗
+      (match pd with
+       | some _ => WalFs.walSyncedLb (W := W) dir i (H.length + 1) ∗
+           WalFs.walLenLb (W := W) w dir i (H.length + 1)
+       | none => True) ⊢
+      WalFs.walSyncedLb (W := W) dir i (H ++ walDropOps pd).length ∗
+        WalFs.walLenLb (W := W) w dir i (H ++ walDropOps pd).length := by
+  cases pd with
+  | none =>
+    simp only [walDropOps, List.append_nil]
+    iintro ⟨H1, -⟩; iexact H1
+  | some h =>
+    simp only [walDropOps, List.length_append, List.length_singleton]
+    iintro ⟨-, H2⟩; iexact H2
+
+end drop
+
 /-- **The history after the reopen is the restart history** of the files' (`walRestartHist`, unwrapped as the
 server reads it on the files' side): `d'`'s raft history is `walRestartHist` of `d`'s. -/
 theorem walReopened_hist {d d' : WalDur}
@@ -165,6 +247,42 @@ theorem walSnapIdTerm_litO (l pi pt : Loc) (st : google_golang_org.protobuf.inte
     simp only [walCsOptRoC, snapHidden]
     isplitr
     · ipureintro; exact Hln
+    iframe #
+    ipureintro; exact ufWire_nil _
+  ipureintro
+  cases oi <;> cases ot <;> rfl
+
+/-- `walSnapIdTerm_litO` over the struct's fields (`walsnap`'s, assigned one by one). -/
+theorem walSnapIdTerm_litF (l pi pt pc : Loc) (st : google_golang_org.protobuf.internal.impl.MessageState)
+    (us : GoSlice) (sc : w32) (oi ot : Option w64) (hl : l ≠ null) (hpc : pc = null) (hus : us = slice.nil) :
+    ⊢ l.[walpb.Snapshot, go!"state"] ↦ st -∗ l.[walpb.Snapshot, go!"Index"] ↦ pi -∗
+      l.[walpb.Snapshot, go!"Term"] ↦ pt -∗ l.[walpb.Snapshot, go!"ConfState"] ↦ pc -∗
+      l.[walpb.Snapshot, go!"unknownFields"] ↦ us -∗ l.[walpb.Snapshot, go!"sizeCache"] ↦ sc -∗
+      recCell pi oi -∗ recCell pt ot ={⊤}=∗
+      walSnapIdTerm (GF := GF) l (oi.getD (W64 0), ot.getD (W64 0)) := by
+  subst hpc hus
+  iintro state Index Term ConfState unknownFields sizeCache #Hi #Ht
+  ipersist Index
+  ipersist Term
+  ipersist ConfState
+  imod inv_alloc (nroot.@"protobuf") ⊤ (iprop(∃ (st : google_golang_org.protobuf.internal.impl.MessageState)
+      (sc : w32) (us : GoSlice),
+    l.[walpb.Snapshot, go!"state"] ↦ st ∗ l.[walpb.Snapshot, go!"sizeCache"] ↦ sc ∗
+      l.[walpb.Snapshot, go!"unknownFields"] ↦ us ∗ us ↦* ([] : List w8))) $$ [state sizeCache unknownFields]
+    with #Hinv
+  · inext
+    iexists st, sc, slice.nil
+    iframe
+    iapply ownSlice_nil
+  imodintro
+  iunfold walSnapIdTerm
+  iexists (⟨oi, ot, none, []⟩ : WalSnapC)
+  isplitl
+  · iunfold walSnapRoC
+    iexists pi, pt, null
+    simp only [walCsOptRoC, snapHidden]
+    isplitr
+    · ipureintro; exact hl
     iframe #
     ipureintro; exact ufWire_nil _
   ipureintro
