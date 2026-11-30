@@ -8,8 +8,9 @@ Lean-first (no Rocq counterpart).
 
 - a known answer `o : SOut` the dialer decoded (`ovRcv v o`: `so`'s plain fields and flag are `o`'s) with the far side's
   post at the committed answer `oc` (`srvOk x oc o`, a parameter of `storeUpdD`); the server side gives
-  `srvAnsOk c g0 x oc o` of it (hypothesis `Hsrv` of the chain): a Go output `y` with `o`'s plain fields committed as
-  `oc = boxOut y`, `k8setcd3S`'s `ioOk` and the five facts of `y`. `storeDo_post_known`: the facts move from `y` to
+  `srvAnsOk c g0 x oc o` of it (hypothesis `Hsrv` of the chain): a Go output `y` with `o`'s plain fields whose step
+  is `oc`'s, `k8setcd3S`'s `ioOk` and the five facts of `y` (`srvAnsOk_of_serve`: `Serve.spec`'s post at `y`, the far
+  side's description of `o` and the `Compacted` provenance give it). `storeDo_post_known`: the facts move from `y` to
   `so.Out'` by their equal plain fields (`ansPost_plain`; the step through `decOp_box`, `storeIoOk` through
   `storeIoOk_of_k8s`);
 - or an unknown one, lintest committed at `ou x := boxOut (unkSO x).Out'` by `pendD_choice` (its side conditions:
@@ -120,16 +121,48 @@ def ansPost (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (y 
 def soFacts (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o : SOut) : IProp GF :=
   iprop(∃ y : Output, ⌜SOut.ofOut y o.Compacted = o⌝ ∗ ansPost c g0 x oc y o.Compacted)
 
-/-- **What the server side gives of the committed answer** (the form of `Serve`'s post after K10-4, the hypothesis
-`Hsrv` on `storeUpdD`'s `srvOk`): the far side's Go output `y`, with `o`'s plain fields, committed as `oc`, with
-`k8setcd3S`'s `ioOk` and the other facts of `storeDoOk`'s post. -/
+/-- **What the server side gives of the committed answer** (the form of `Serve`'s post, the hypothesis `Hsrv` on
+`storeUpdD`'s `srvOk`): the far side's Go output `y`, with `o`'s plain fields, whose step the model cannot tell from
+the committed answer `oc`'s (K10-29: `Serve.spec` gives this, not `oc = boxOut y`), with `k8setcd3S`'s `ioOk` and the
+other facts of `storeDoOk`'s post. -/
 def srvAnsOk (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o : SOut) : IProp GF :=
-  iprop(∃ y : Output, ⌜oc = boxOut y ∧ SOut.ofOut y o.Compacted = o⌝ ∗
-    (k8setcd3S (GF := GF) g0).ioOk (boxIn x) oc ∗
+  iprop(∃ y : Output, ⌜SOut.ofOut y o.Compacted = o⌝ ∗
+    ⌜∀ s, (pMF g0 decOp).step s (boxIn x, boxOut y) = (pMF g0 decOp).step s (boxIn x, oc)⌝ ∗
+    (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut y) ∗
     ⌜OutRevsBelow storeRevBound x y⌝ ∗
     ⌜x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
     ⌜o.Compacted = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝ ∗
     (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)))
+
+/-- **`Serve.spec`'s post gives the server side's facts** (K10-29): its conjuncts at the far side's output `y` (the
+step at the committed `oc`, `ioOk`, the 200-event cap, `OutRevsBelow (2 ^ 61)`, the cache fact), the far side's
+description of the model answer `o` (`storeSvc`'s `ovAt`: `SOut.ofOut y o.Compacted = o`) and the `Compacted`
+provenance (not yet in `Serve.spec`'s post: K10-17) give `srvAnsOk`. -/
+theorem srvAnsOk_of_serve (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o : SOut) (y : Output)
+    (hy : SOut.ofOut y o.Compacted = o)
+    (hcp : o.Compacted = true → pastReadPubL x = true ∨ pinnedReadL x = true) :
+    ⌜∀ s, (pMF g0 decOp).step s (boxIn x, boxOut y) = (pMF g0 decOp).step s (boxIn x, oc)⌝ ∗
+      (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut y) ∗
+      ⌜x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
+      ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗
+      (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) ⊢
+    srvAnsOk c g0 x oc o := by
+  unfold srvAnsOk
+  iintro ⟨%hs, Hio, %hcap, %hrb, Hc⟩
+  iexists y
+  isplitr
+  · ipureintro; exact hy
+  isplitr
+  · ipureintro; exact hs
+  isplitl [Hio]
+  · iexact Hio
+  isplitr
+  · ipureintro; exact hrb
+  isplitr
+  · ipureintro; exact hcap
+  isplitr
+  · ipureintro; exact hcp
+  iexact Hc
 
 /-- The facts move between outputs with equal plain values. -/
 theorem ansPost_plain (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) {y y' : Output}
@@ -173,13 +206,12 @@ theorem soFacts_out (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterf
 theorem srvAnsOk_soFacts (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o : SOut) :
     srvAnsOk c g0 x oc o ⊢ soFacts c g0 x oc o := by
   unfold srvAnsOk soFacts ansPost
-  iintro ⟨%y, ⟨%hoc, %hy⟩, Hio, %hrb, %hcap, %hcp, Hc⟩
-  subst hoc
+  iintro ⟨%y, %hy, %hs, Hio, %hrb, %hcap, %hcp, Hc⟩
   ihave %hio := storeIoOk_of_k8s (GF := GF) g0 x y $$ Hio
   iexists y
   iframe Hc
   ipureintro
-  exact ⟨hy, fun _ => rfl, hio, hrb, hcap, hcp⟩
+  exact ⟨hy, hs, hio, hrb, hcap, hcp⟩
 
 /-- **`Unknown(in)`'s output has every fact**, committed as itself. -/
 theorem unkSO_post (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (hg : GenInA x ∧ FloorOk g0.st.rv x) :
