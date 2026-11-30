@@ -11,10 +11,14 @@ Lean-first (no Rocq counterpart).
 `time.Sleep`; K8-49), lintest's `CounterClock` and `RunLin2` (checked), and this package's `ended`
 and `itoa`. Here, not in a generated `Link.lean`: `RunStore`'s spec is over the net extension (as
 `SeedSharedLinked.lean`).
+
+`wp_compacted` (K10-41): `compacted.wp_proof` over `IsResourceExpired`'s spec, which no proof gives yet (a named
+hypothesis, as K12b's store node takes it).
 -/
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.RunStore
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.compacted
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.ended
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.itoa
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.SetFeatures
@@ -65,6 +69,11 @@ theorem wp_RunStore [HasExt reflectExt] :
     k8s_etcd3.Seeded.wp_NewCache k8s_etcd3.wp_Gen k8s_etcd3.wp_Record k8s_etcd3.wp_PastRead k8s_etcd3.wp_PinnedRead
     k8s_etcd3.wp_AcceptAll lintest.wp_CounterClock lintest.wp_RunLin2Chk k8s_etcd3.wp_HistoryRevs ended.wp_proof
     (itoa.wp_proof strconv.Itoa.wp_proof) k8s_etcd3.k8s_dist.wp_CheckShared
+
+/-- `compacted` linked (K10-41), over `IsResourceExpired`'s spec (no proof of it yet: a named hypothesis). -/
+theorem wp_compacted (wp_IsResourceExpired : apierrors.IsResourceExpired.spec (GF := GF) (hG := hG)) :
+    compacted.spec (GF := GF) (hG := hG) :=
+  compacted.wp_proof wp_IsResourceExpired
 
 end linked
 
