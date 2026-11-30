@@ -10,7 +10,7 @@ Lean-first (no Rocq counterpart).
   post at the committed answer `oc` (`srvOk x oc o`, a parameter of `storeUpdD`); the server side gives
   `srvAnsOk c g0 x oc o` of it (hypothesis `Hsrv` of the chain): a Go output `y` with `o`'s plain fields whose step
   is `oc`'s, `k8setcd3S`'s `ioOk` and the five facts of `y` (`srvAnsOk_of_serve`: `Serve.spec`'s post at `y`, the far
-  side's description of `o` and the `Compacted` provenance give it). `storeDo_post_known`: the facts move from `y` to
+  side's description of `o` and the `Compacted` provenance, `Serve.spec`'s `rawCompOk`, give it). `storeDo_post_known`: the facts move from `y` to
   `so.Out'` by their equal plain fields (`ansPost_plain`; the step through `decOp_box`, `storeIoOk` through
   `storeIoOk_of_k8s`);
 - or an unknown one, lintest committed at `ou x := boxOut (unkSO x).Out'` by `pendD_choice` (its side conditions:
@@ -138,18 +138,20 @@ def srvAnsOk (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o
 /-- **`Serve.spec`'s post gives the server side's facts** (K10-29): its conjuncts at the far side's output `y` (the
 step at the committed `oc`, `ioOk`, the 200-event cap, `OutRevsBelow (2 ^ 61)`, the cache fact), the far side's
 description of the model answer `o` (`storeSvc`'s `ovAt`: `SOut.ofOut y o.Compacted = o`) and the `Compacted`
-provenance (not yet in `Serve.spec`'s post: K10-17) give `srvAnsOk`. -/
+provenance (`Serve.spec`'s `rawCompOk` at `o.Compacted`, K10-41) give `srvAnsOk`. -/
 theorem srvAnsOk_of_serve (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o : SOut) (y : Output)
-    (hy : SOut.ofOut y o.Compacted = o)
-    (hcp : o.Compacted = true → pastReadPubL x = true ∨ pinnedReadL x = true) :
+    (hy : SOut.ofOut y o.Compacted = o) :
     ⌜∀ s, (pMF g0 decOp).step s (boxIn x, boxOut y) = (pMF g0 decOp).step s (boxIn x, oc)⌝ ∗
       (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut y) ∗
       ⌜x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
       ⌜x.Kind' ≠ W64 5 → y.WFailed' = false⌝ ∗ ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗
+      rawCompOk x y.Raw' o.Compacted ∗
       (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) ⊢
     srvAnsOk c g0 x oc o := by
   unfold srvAnsOk
-  iintro ⟨%hs, Hio, %hcap, %hwf, %hrb, Hc⟩
+  iintro ⟨%hs, Hio, %hcap, %hwf, %hrb, Hrc, Hc⟩
+  iunfold rawCompOk at Hrc
+  icases Hrc with ⟨%hcp, -⟩
   iexists y
   isplitr
   · ipureintro; exact hy
