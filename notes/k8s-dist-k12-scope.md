@@ -1612,3 +1612,46 @@ Form decided: `k8s_start` takes `Htb : threadBound GF ≤ 2 ^ 30 - 1` (in the WI
    `d.eps.length < 2^32`, `Γ.kv.cmp = true`, `cret = 0` from `Hc`). Commit only sorry-free.
 2. Then D7, boots, `k8sBootNC_holds`, Proof `TopLevelRobustness`.
 Branch head: `bec827a988` + this notes commit.
+
+## K12b-26 (2026-11-30): `k8s_start` proved (`dist/Start.lean`, sorry-free)
+
+- Side facts (`StartParts.lean`, `65b6b82830`): `start_pure hd : plainEndpoints d.eps ∧ d.eps.length < 2^32 ∧ d.eps.Nodup ∧
+  d.cluster.cfg.retention = W64 0` (Nodup: `eps_sublist`, the endpoints a sublist of `memberAddrs`); `storeCfgK_cfgD` (`⟨rfl, rfl⟩`);
+  `compacted_boot` (`changes = [[]]`, `rev = 1` → `compacted = 0`). `Γ.kv.cmp`/`cret` come straight from `clusterStartDC`'s `Hc`.
+- `k8s_start` (`0dcae64def`; new defs module `dist/Start.lean`, imports `etcd.dist.Start` for `bootSt_facts`): as the WIP's order.
+  Form decided: the WIP's `hAs`, `hSE` premises were unused and are dropped. `#print axioms k8s_start`: no `sorryAx`.
+- Pitfalls met (cost a round each): `c.view.kv` vs `c.γk` is not unified by `iexact`/`iframe`: `simp only [show c.view.kv = c.γk
+  from rfl]` AFTER `iunfold clusterShare`/`storeOrchShare`/`sN`/`cN` (`rw` on the Iris goal hits the AU telescope's type check);
+  `if W64 (Int.ofNat 0) = W64 0` and `wlShareK`'s `if`s: prove the unfolding as a pure `have h : X ⊢ orchShareK …` (`rw [show
+  W64 (Int.ofNat 0) = W64 0 from rfl, if_pos rfl]; simp only [hks, ↓reduceIte]`) and `iapply h`; `BigSepL.bigSepL_mono` with an
+  Iris proof: `refine BigSepL.bigSepL_mono ?_; intro k x _; iintro …` inside a `have`, not a `fun … => by iintro`; a `[∗list]` of
+  `svcAddr` in a `have`'s premise was "not persistent" for `#`: box it (`□ [∗list] …`); `iintro %⟨-, h⟩` does not parse (`%h` then
+  `obtain`); a `_` for `σ₀` before a `(by omega)` side goal leaves it a metavariable (pass `σ₀`); lc.sh reports can be stale until `-a`.
+- Build of record: fk-lean1 `k12a_2026-11-29-20261130-102603` (Start, StartParts, `k8s.all.TopLevelRobustness`, `NodeLinked`,
+  `MainReady`; 13223 jobs, exit 0). `etc/tier-check.py --check` ok (`Start` is defs).
+
+### Remaining for `k8s_safe_nocrash` (Spec `k8s/dist/TopLevelRobustness.lean`, `k8s_robust_nocrash.spec`)
+
+Pattern: etcd-dist's `BootSkel.lean` (129 lines), `BootBad.lean` (266), `BootDist.lean` (160), `TopLevelRobustness.lean` (209).
+1. The skeleton (linking or defs): `K8sBootNC`/`K8sBootNCBad` (`EtcdBootNC`'s analogs over `machines d σs σo σn`) and
+   `k8s_safe_nocrash_of_boot` (adequacy over `DistCrashNstepsBelow`, `machines_fsInit`-style facts) — ~150 lines, 1 session.
+2. D7 `BootBad`: `¬ d.WellFormed` — the members alone by etcd-dist's start at `d.cluster` (class E, or its own malformed branch
+   when `d.cluster` is malformed), the orchestrator and client machines exit (`MainDeployment`/`NodeDeployment`: `err ≠ nil`
+   → return, posts need no share) — reuse etcd-dist's member arm; ~150-250 lines, 1 session.
+3. The boots over the linked results: member boot (`server.member_boot_dist` at `etcdDistGF`, unchanged), orchestrator boot
+   (`MainDeployment` over `MainReady.wp_proof` + `NodeLinked`'s `wp_RunCompactor`/`wp_StoreCodec`, share `orchShareK cO`),
+   node boot (`NodeDeployment` over `wp_StoreNode`/`wp_CompactorNode`, share `nodeShareK sN cN`) — ~150 lines, 1 session.
+4. `k8sBootNC_holds`: case split on `d.WellFormed`; True: `regAuth_alloc` (as `k8s/all/Adequacy.lean:189`) before fixing
+   `reg`, then `k8s_start` (its `wp_Do` from the remote library's linked `Do`, `wp_StoreCodec` from `NodeLinked`, `Hrb ≤ 2^48`,
+   `Htb ≤ 2^30 - 1`, `hV` from the GF's facts), distribute the shares to the boots of (3); False: (2) — ~150 lines, 1 session.
+5. Proof `TopLevelRobustness.lean` (`theorem k8s_safe_nocrash : k8s_robust_nocrash.spec`), `etc/tcb-collections/k8s-dist.txt`,
+   gen-link/tier/bounds baselines, `etc/tcb-report.py --collection … --check --update` — ~0.5 session.
+Estimate: 4-5 sessions of this size (K12b-sized). Risks: `GF` instantiation at `etcdDistGF` (the GF facts `threadBound ≤
+2^30 - 1`, `receiptBound ≤ 2^48` must hold there; check first) and the deployment's machine list order vs `machines d …`.
+
+### START HERE (K12b-26 handoff)
+
+1. Check the GF bounds first: `etcdDistGF`'s (or the k8s deployment's GF) `threadBound ≤ 2^30 - 1` and `receiptBound ≤ 2^48`
+   (`k8s_start`'s `Htb`, `Hrb`); if they fail, report (a GF or statement change).
+2. Then (1)-(5) above, in order; each as its own committed module, sorry-free.
+Branch head: `0dcae64def` + this notes commit. WIP copy of `Start.lean`: `/shared/tmp/k12/Start.lean.wip` (= committed).
