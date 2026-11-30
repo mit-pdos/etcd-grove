@@ -16,7 +16,7 @@ entry meanwhile (`AddVoter`: five voters become six). It then wins with three vo
 three other servers of the five-voter configuration elect one of them in the same term.
 
 **Expected:** a candidate should win only with a majority of the voters it asked, the latest
-configuration's (Raft §5.2: election safety; Ongaro's dissertation §4.1).
+configuration's ([`configuration.go`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/configuration.go#L152-L153); Raft §5.2: election safety).
 
 **Impact:** a leadership transfer that times out, and a voter added while the transfer's target is
 still in its pre-vote, with a network that loses the leader's AppendEntries to the target for a while
