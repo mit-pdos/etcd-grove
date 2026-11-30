@@ -132,6 +132,15 @@ theorem hasFirst_eq (s : State) (k : Nat) (m : Fact) (n : Int) :
     s.hasFirst k m n = s.hasFirstLoop k m ((hasFirstQs n).drop ((1 : Int) - 1).toNat) := by
   unfold State.hasFirst hasFirstQs; simp
 
+/-- `subSeq`'s result is no longer than the sequence. -/
+theorem subSeq_len {s r : List Entry} {m n : Int} (h : subSeq s m n = .ok r) : r.length ≤ s.length := by
+  unfold subSeq at h
+  split at h
+  · cases h; simp
+  split at h
+  · cases h
+  · cases h; simp; omega
+
 end HraftCheck
 end EtcdGrove
 end Perennial
