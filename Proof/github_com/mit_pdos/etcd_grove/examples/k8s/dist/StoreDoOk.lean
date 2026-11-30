@@ -15,7 +15,7 @@ The client's choice is `pendD_choice` with `K o_c` what lintest's atomic update 
 module
 
 public import Net.Spec.github_com.mit_pdos.etcd_grove.examples.lib.remote.Do
-public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreDo
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreFar
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreCodec
 
 @[expose] public section
@@ -79,23 +79,6 @@ theorem storeDoPost_intro (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc v : 
   isplitl [Hc]
   · iexact Hc
   · iexact Htt
-
-/-- The store's input facts (`storeUpdD`'s `inOk`): `Serve`'s input premise `kInOk` at the store's configuration
-`c` and the seeded floor, which the client's precondition (`storeDoOk`'s) gives and the update carries. -/
-def storeInOk (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) : IProp GF := kInOk c g0.st.rv (boxIn x)
-
-instance storeInOk_persistent (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) :
-    Persistent (storeInOk (GF := GF) c g0 x) := by
-  unfold storeInOk; infer_instance
-
-theorem storeInOk_intro (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (hg : GenInA x ∧ FloorOk g0.st.rv x) :
-    cachedIn (GF := GF) c x ⊢ storeInOk c g0 x := by
-  unfold storeInOk kInOk
-  iintro #Hc
-  iexists x
-  isplitr
-  · ipureintro; exact ⟨rfl, hg.1, hg.2⟩
-  · iexact Hc
 
 /-- **The API servers' contract from `Do`** (see the file header). -/
 theorem storeDoOk_of_Do (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := SOut))

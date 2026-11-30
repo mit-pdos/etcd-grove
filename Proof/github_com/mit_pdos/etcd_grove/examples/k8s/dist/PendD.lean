@@ -344,6 +344,16 @@ theorem pendD_fire_land (γ : KNames) (γl γp : GName) (g0 : HSt) {Sf Sl Sf' : 
   iapply pendDBody_intro γ γl γp g0 Sf' Sl _ nx (hOk.land Hn hd hSl hst hlive)
   iframe
 
+/-- **L2 on the invariant**: a read's far firing (no commit), lintest's half unchanged. -/
+theorem pendD_fire_read (γ : KNames) (γl γp : GName) (g0 : HSt) {Sf Sl Sf' : linkv.PSet HSt Input}
+    {M : GMap Nat Input} {nx : Nat} {v : OpV} {i : Input} {a : linkv.Ans Output}
+    (hOk : PendDOk Sf Sl M nx) (hd : decOp v = some (i, a)) (hw : isWriteL i = false) (hSf : FClosed g0 Sf)
+    (hst : (pMF g0 decOp).step Sf v = some Sf') (hlive : ∃ c, Sf' c ∧ NoWrap c) :
+    kStateD (GF := GF) γ g0 Sf' ∗ pendDLib γl g0 Sl ∗ ghostMapAuth γp 1 M ⊢ pendDBody γ γl γp g0 := by
+  iintro ⟨Hf, Hl, HM⟩
+  iapply pendDBody_intro γ γl γp g0 Sf' Sl M nx (hOk.read_far hd hw hSf hst hlive)
+  iframe
+
 /-- **L4 (a) on the invariant**: a write's client commits lintest with an error (no answer will come),
 minting the pending write's token. -/
 theorem pendD_commitW (γ : KNames) (γl γp : GName) (g0 : HSt) {Sf Sl S0 : linkv.PSet HSt Input}
