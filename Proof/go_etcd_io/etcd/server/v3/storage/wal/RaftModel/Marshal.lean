@@ -32,10 +32,6 @@ open go_etcd_io.raft.v3 WalEnc
 section marshal
 variable [GooseExts]
 
-/-- (R3-38) `snapDropMagic = "\xffwal-snapdrop\x00"` (wal.go:994 at the fork's `fc5c79be4`). -/
-def snapDropMagic : List w8 :=
-  [W8 255, W8 119, W8 97, W8 108, W8 45, W8 115, W8 110, W8 97, W8 112, W8 100, W8 114, W8 111, W8 112, W8 0]
-
 /-- **The raftpb instance's marshaller** (see the file header). -/
 def walRaftMr : WalMarshal where
   encEntry := walEncEnt
@@ -54,6 +50,9 @@ def walRaftU : WalUnmarshal where
   decState := walDecHs
   decSnap := walDecSnap
   decDrop := walDecDrop
+
+/-- **The drop record's data is the magic, then the hard state's encoding** (`WalMarshal.DropOk`). -/
+theorem walRaftMr_dropOk : walRaftMr.DropOk := fun _ => rfl
 
 /-- **The round trips** (`WalUnmarshal.Ok`). -/
 theorem walRaftU_ok : walRaftU.Ok walRaftMr where

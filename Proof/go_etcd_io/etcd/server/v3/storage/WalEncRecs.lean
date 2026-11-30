@@ -45,6 +45,15 @@ structure WalMarshal where
   (`RecordSnapshotDrop`, wal.go:979). -/
   encDrop : HardStateM → List w8
 
+/-- (R3-38) `snapDropMagic = "\xffwal-snapdrop\x00"` (wal.go:994 at the fork's `fc5c79be4`). -/
+def snapDropMagic : List w8 :=
+  [W8 255, W8 119, W8 97, W8 108, W8 45, W8 115, W8 110, W8 97, W8 112, W8 100, W8 114, W8 111, W8 112, W8 0]
+
+/-- (R3-38) **`RecordSnapshotDrop`'s record data** (wal.go:979: `append([]byte(snapDropMagic),
+pbutil.MustMarshalMessage(w.drop)...)`): the magic, then the hard state's encoding (a law of the client's
+marshaller, as `WalMarshalCreateOk`). -/
+def WalMarshal.DropOk (M : WalMarshal) : Prop := ∀ h, M.encDrop h = snapDropMagic ++ M.encState h
+
 /-- **An operation's records**, as (type, data): `Save(h, es)` an entry record per entry, then the
 state record of `h` unless there are no entries and `h` is empty (the torn-`Save` fix, fork
 `2bd3048d7`: a `Save` with entries ends with `encodeState`, of `h` or, when `h` is empty, of `w.state`,
