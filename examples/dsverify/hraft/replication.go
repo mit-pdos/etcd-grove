@@ -238,12 +238,13 @@ func (r *Raft) replicateTo(s *followerReplication, lastIndex uint64) (shouldStop
 			}
 
 		} else {
-			// The request must come from one version of the log. setupAppendEntries read the commit index, the
-			// previous entry and the entries with separate calls; if this server's term changed meanwhile, it has
-			// stepped down and may have truncated and rewritten its log, so the request could mix two versions of
-			// it. While the term is unchanged the log only grew (the leader of a term is the only server that sends
-			// AppendEntries in it), so every read saw a prefix of one log. Stop, as on a newer term.
-			if r.getCurrentTerm() != s.currentTerm {
+			// A replicator can outlive its leadership (it may be asleep in the
+			// backoff above when it is told to stop), and the log it has just read
+			// may then have been rewritten by a later leader. If the node is still
+			// the leader in this replicator's term, the request was built from that
+			// leader's log: a node leads a term at most once, and only it writes
+			// its log while it does.
+			if r.getState() != Leader || r.getCurrentTerm() != s.currentTerm {
 				return true
 			}
 
@@ -540,9 +541,9 @@ func (r *Raft) pipelineSend(s *followerReplication, p AppendPipeline, nextIdx *u
 		return true
 	}
 
-	// The request must come from one version of the log, as in replicateTo: if this server's term changed while
-	// setupAppendEntries read it, it may have truncated and rewritten its log meanwhile. Stop, as on a newer term.
-	if r.getCurrentTerm() != s.currentTerm {
+	// As in replicateTo: the request is sent only if the node still leads
+	// this replicator's term, having read its log and commit index.
+	if r.getState() != Leader || r.getCurrentTerm() != s.currentTerm {
 		return true
 	}
 
