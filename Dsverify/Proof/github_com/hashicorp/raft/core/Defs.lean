@@ -1443,9 +1443,11 @@ def stVq (rc : RCtx GF) (D : StableAbs) (g : w64) : IProp GF := ghostVar rc.dur.
 
 /-- (hraft_robust, R2) What a crash needs of a write's surviving image, beyond the step's premises: a log
 write makes the staged commit index (written with it) durable (for a follower's append that learns a
-commit, at most the commit it learns); the vote's second write finds the candidate stored by its first. -/
+commit, at most the commit it learns); the vote's second write finds the candidate stored by its first;
+(#68 H2b, helper rf) a leader's batch has at most 65 entries (`MaxAppendEntries + 1`, `leaderLoop`'s group
+commit: a follower's batch has at most 64, `aeValid`). -/
 def winPure (s : SState) (D : StableAbs) (g : w64) : Pend → Prop
-  | .app _ => uint.nat g ≤ s.dur.1
+  | .app es => uint.nat g ≤ s.dur.1 ∧ es.length ≤ 65
   | .cfg _ _ _ => uint.nat g ≤ s.dur.1
   | .fstore _ _ _ lci _ lc _ => (lc = none → uint.nat g ≤ s.dur.1) ∧
       (∀ v, lc = some v → uint.nat g ≤ Min.min lci v)

@@ -216,70 +216,77 @@ instance isTT_persistent tt t tc γa inner snapP wa W C ch :
     Persistent (isTT (GF := GF) tt t tc γa inner snapP wa W C ch) := by
   unfold isTT; infer_instance
 
-/-- **An outgoing AppendEntries' reports** (the caller's steps, over the wire `wa`): its `rpc.send`
+/-- **An outgoing AppendEntries' reports** (the caller's steps, over the wire `wa`; #68 H2b, helper rf: to
+the server `j`, which is the peer reported, raft's transport contract `isTransport`): its `rpc.send`
 gives the wire's request annotation (which carries the request's copy ticket, `cpAnn`, minted by the
 send's report: `RxDefs.lean`'s header); its `rpc.return` (the responder's facts and the wire's response
 annotation in hand) gives raft's (`respAnn`); its `rpc.fail` nothing. -/
 def aeLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
+  iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
         (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
       aeReq tc.γ rq snd T prev pt ents lci ss -∗ github_com.hashicorp.raft.aePrev tc.γ tc.rc.hk.noSnap j T prev ents lci -∗
-      emitStep tc.sc (evSendV (aeKindV rq) (nameV id) (aeReqV rq ents)) r
+      emitStep tc.sc (evSendV (aeKindV rq) (nameV j) (aeReqV rq ents)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.ae snd T prev pt ents lci)))) ∗
-    (□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
         (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (rp : github_com.hashicorp.raft.AppendEntriesResponse),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
       aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
       (wa j).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗ ∀ r : Nat,
-      emitStep tc.sc (evReturnV (aeKindV rq) (nameV id) (aeReqV rq ents) (aeRespV rp)) r
+      emitStep tc.sc (evReturnV (aeKindV rq) (nameV j) (aeReqV rq ents) (aeRespV rp)) r
         (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
           github_com.hashicorp.raft.aeFail tc.γ tc.rc.hk.noSnap rp j T prev (isHb prev ents lci)))) ∗
-    (□ ∀ (id : GoString) (rq : github_com.hashicorp.raft.AppendEntriesRequest)
-        (ents : RLog) (r : Nat),
-      emitStep tc.sc (evFailV (aeKindV rq) (nameV id) (aeReqV rq ents)) r (fun r' => tc.sc.R r')))
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
+        (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ aeReq tc.γ rq snd T prev pt ents lci ss -∗
+      emitStep tc.sc (evFailV (aeKindV rq) (nameV j) (aeReqV rq ents)) r (fun r' => tc.sc.R r')))
 
 /-- An outgoing RequestVote's reports (as `aeLaw`). -/
 def rvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
+  iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
         (T li lt : Nat) (r : Nat),
-      rvReq tc.γ rq c T li lt -∗
-      emitStep tc.sc (evSendV go!"vote" (nameV id) (rvReqV rq)) r
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗
+      emitStep tc.sc (evSendV go!"vote" (nameV j) (rvReqV rq)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.rv c T li lt)))) ∗
-    (□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
         (T li lt : Nat) (rp : github_com.hashicorp.raft.RequestVoteResponse),
-      rvReq tc.γ rq c T li lt -∗ rvResp tc.γ rp j c T -∗
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗ rvResp tc.γ rp j c T -∗
       (wa j).resp (.rv c T li lt) rp.Granted' (uint.nat rp.Term') -∗ ∀ r : Nat,
-      emitStep tc.sc (evReturnV go!"vote" (nameV id) (rvReqV rq) (voteRespV rp.Term' rp.Granted')) r
+      emitStep tc.sc (evReturnV go!"vote" (nameV j) (rvReqV rq) (voteRespV rp.Term' rp.Granted')) r
         (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')))) ∗
-    (□ ∀ (id : GoString) (rq : github_com.hashicorp.raft.RequestVoteRequest) (r : Nat),
-      emitStep tc.sc (evFailV go!"vote" (nameV id) (rvReqV rq)) r (fun r' => tc.sc.R r')))
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
+      emitStep tc.sc (evFailV go!"vote" (nameV j) (rvReqV rq)) r (fun r' => tc.sc.R r')))
 
 /-- An outgoing pre-vote's reports (as `aeLaw`). -/
 def pvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
+  iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
         (T : Nat) (r : Nat),
-      pvReq rq c T -∗
-      emitStep tc.sc (evSendV go!"prevote" (nameV id) (pvReqV rq)) r
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ pvReq rq c T -∗
+      emitStep tc.sc (evSendV go!"prevote" (nameV j) (pvReqV rq)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.pv c T)))) ∗
-    (□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
         (T : Nat) (rp : github_com.hashicorp.raft.RequestPreVoteResponse),
-      pvReq rq c T -∗ pvResp tc.γ rp T -∗
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ pvReq rq c T -∗ pvResp tc.γ rp T -∗
       (wa j).resp (.pv c T) rp.Granted' (uint.nat rp.Term') -∗ ∀ r : Nat,
-      emitStep tc.sc (evReturnV go!"prevote" (nameV id) (pvReqV rq) (voteRespV rp.Term' rp.Granted')) r
+      emitStep tc.sc (evReturnV go!"prevote" (nameV j) (pvReqV rq) (voteRespV rp.Term' rp.Granted')) r
         (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.pv c T) rp.Granted' (uint.nat rp.Term')))) ∗
-    (□ ∀ (id : GoString) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (r : Nat),
-      emitStep tc.sc (evFailV go!"prevote" (nameV id) (pvReqV rq)) r (fun r' => tc.sc.R r')))
+    (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
+      emitStep tc.sc (evFailV go!"prevote" (nameV j) (pvReqV rq)) r (fun r' => tc.sc.R r')))
 
 /-- An outgoing TimeoutNow's reports (as `aeLaw`; raft asks nothing of the response). -/
 def tnLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
-  iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c : SID) (r : Nat),
-      tnReq rq c -∗
-      emitStep tc.sc (evSendV go!"timeoutnow" (nameV id) {}) r
+  iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c : SID) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ tnReq rq c -∗
+      emitStep tc.sc (evSendV go!"timeoutnow" (nameV j) {}) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.tn c)))) ∗
-    (□ ∀ (id : GoString) (j : SID) (c : SID),
-      (wa j).resp (.tn c) true 0 -∗ ∀ r : Nat,
-      emitStep tc.sc (evReturnV go!"timeoutnow" (nameV id) {} {}) r (fun r' => tc.sc.R r')) ∗
-    (□ ∀ (id : GoString) (r : Nat),
-      emitStep tc.sc (evFailV go!"timeoutnow" (nameV id) {}) r (fun r' => tc.sc.R r')))
+    (□ ∀ (j : SID) (c : SID),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ (wa j).resp (.tn c) true 0 -∗ ∀ r : Nat,
+      emitStep tc.sc (evReturnV go!"timeoutnow" (nameV j) {} {}) r (fun r' => tc.sc.R r')) ∗
+    (□ ∀ (j : SID) (r : Nat),
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
+      emitStep tc.sc (evFailV go!"timeoutnow" (nameV j) {}) r (fun r' => tc.sc.R r')))
 
 /-- **The outgoing calls' laws** (the caller's steps): the role report before each call (`syncLaw`), and
 each kind's reports. -/

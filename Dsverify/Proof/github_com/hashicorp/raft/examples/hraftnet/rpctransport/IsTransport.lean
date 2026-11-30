@@ -111,9 +111,9 @@ theorem Transport_isTransport
     inext; iintro %p %err Hr; iapply HΦ; ileft; iexact Hr
   isplitr
   · imodintro
-    iintro %id %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ - Hargs Hrq - Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ - Hargs Hrq - Hresp Htok HΦ
     ihave #Hwr := reqAnn_trivial (GF := GF) j (.ae snd T prev pt ents lci)
-    iapply wp_AppendEntries t γ snapP (raftAnn RaftHooks.trivial) i W C id j args resp rq rp0 dq snd T prev pt ents lci ss
+    iapply wp_AppendEntries t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq snd T prev pt ents lci ss
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
@@ -129,9 +129,9 @@ theorem Transport_isTransport
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
-    iintro %id %j %args %resp %rq %rp0 %dq %c %T %li %lt %tid %Φ - Hargs Hrq Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %tid %Φ - Hargs Hrq Hresp Htok HΦ
     ihave #Hwr := reqAnn_trivial (GF := GF) j (.rv c T li lt)
-    iapply wp_RequestVote t γ snapP (raftAnn RaftHooks.trivial) i W C id j args resp rq rp0 dq c T li lt
+    iapply wp_RequestVote t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq c T li lt
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
@@ -144,9 +144,9 @@ theorem Transport_isTransport
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
-    iintro %id %j %args %resp %rq %rp0 %dq %c %T %tid %Φ - Hargs Hrq Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %T %tid %Φ - Hargs Hrq Hresp Htok HΦ
     ihave #Hwr := reqAnn_trivial (GF := GF) j (.pv c T)
-    iapply wp_RequestPreVote t γ snapP (raftAnn RaftHooks.trivial) i W C id j args resp rq rp0 dq c T
+    iapply wp_RequestPreVote t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq c T
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
@@ -173,9 +173,9 @@ theorem Transport_isTransport
       ihave #Hok := errStr_errOk err $$ He
       iapply errOk_ne_nil $$ Hok
   · imodintro
-    iintro %id %j %args %resp %rq %rp0 %dq %c %tid %Φ - Hargs Hrq Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %tid %Φ - Hargs Hrq Hresp Htok HΦ
     ihave #Hwr := reqAnn_trivial (GF := GF) j (.tn c)
-    iapply wp_TimeoutNow t γ snapP (raftAnn RaftHooks.trivial) i W C id j args resp rq rp0 dq c
+    iapply wp_TimeoutNow t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq c
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok

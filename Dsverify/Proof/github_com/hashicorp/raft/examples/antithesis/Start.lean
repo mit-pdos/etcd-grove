@@ -345,24 +345,27 @@ theorem checkCfg_server (D : hraft_ant.Deployment) :
   rfl
 
 /-- **The start's part of the protocols** (no receipt), at a well-formed deployment `D`: raft's protocol
-names with the run's parameters (`RunNames`: configuration fixed), its state before the invariant and its
+names with the run's parameters (`RunNames`: configuration fixed; helper rf: the clients' predicate on
+commands `antCp`), its state before the invariant and its
 operations' authority, and the report protocol's names at their start. -/
 theorem antPre_start (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) :
-    ⊢ |={⊤}=> ∃ (γg : GNames) (γ : AntNames) (γa : SID → GName), ⌜RunNames D γg⌝ ∗
+    ⊢ |={⊤}=> ∃ (γg : GNames) (γ : AntNames) (γa : SID → GName), ⌜RunNames D γg⌝ ∗ ⌜γg.cp = antCp⌝ ∗
       opsAuth (GF := GF) γg ∅ ∗ allocPre γg ∗
       antPre γ γa γg.srvs (List.replicate D.kit.ns (W64 0, W64 0)) (init0 (hraft_ant.checkCfg D))
         (bootV γg.g) := by
   have hns : D.kit.ns ≤ 255 := hD.1.ns_le
   have hnd : (sidsUpTo D.kit.ns).Nodup := sidsUpTo_nodup _ (by omega)
   imod alloc_names (GF := GF) ⊤ (sidsUpTo D.kit.ns) (genesisOf (bootSrvs D.kit.ns))
-    (cfgDec (sidsUpTo D.kit.ns)) hnd rfl true with ⟨%γg, %h, Hops, Hpre⟩
-  obtain ⟨hs, hg, hcv, hfx⟩ := h
+    (cfgDec (sidsUpTo D.kit.ns)) hnd rfl true antCp with ⟨%γg, %h, Hops, Hpre⟩
+  obtain ⟨hs, hg, hcv, hfx, hcp⟩ := h
   imod antPre_alloc (GF := GF) γg.srvs (by rw [hs]; exact hnd) (List.replicate D.kit.ns (W64 0, W64 0))
     (init0 (hraft_ant.checkCfg D)) (bootV γg.g) with ⟨%γ, %γa, Hant⟩
   imodintro
   iexists γg, γ, γa
   iframe Hops Hpre Hant
-  ipureintro; exact ⟨hs, hg, hcv, hfx⟩
+  isplitr
+  · ipureintro; exact ⟨hs, hg, hcv, hfx⟩
+  · ipureintro; exact hcp
 
 /-- **The draw at a deployment** (`ant_draw` at `RunNames`' parameters and `checkCfg D`). -/
 theorem ant_draw_deploy (E : CoPset) (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (γg : GNames)

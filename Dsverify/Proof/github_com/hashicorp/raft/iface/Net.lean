@@ -729,7 +729,10 @@ some non-nil error. (#68 H2b, R1/R2) The requests delivered on the RPC channel c
 annotations (`rpcP`'s `hk.net`), and a response returned carries its responder's annotation
 (`hk.net.resp`; a vote's the responder's term token, a pre-vote's too unless its term is the
 request's); (#68 H2b) a pre-vote's error never contains `unexpected command` (`errNotIn`: so every
-pre-grant raft counts is a response's, with its annotation). -/
+pre-grant raft counts is a response's, with its annotation); (#68 H2b, helper rf) the peer `id` of an
+`AppendEntries`, `RequestVote`, `RequestPreVote` or `TimeoutNow` is the target's server ID, its address `j`
+(raft calls them with a configuration server's `ID` and `Address`, equal in scope: `srvsOkIn`), so a
+wrapper that reports the peer by its ID reports a server. -/
 def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : Nat → List w8 → IProp GF)
     (i : SID) (rpcCh : Loc) : IProp GF :=
   iprop(
@@ -753,7 +756,7 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
           Φ (PairV #p #err)) -∗
         WP (App (App (Val #(methods x.ty go!"AppendEntriesPipeline" x.v)) (Val #id))
           (Val #(j : GoString))) {{ Φ }}) ∗
-    □ (∀ (id : GoString) (j : SID) (args resp : Loc) (rq : AppendEntriesRequest)
+    □ (∀ (j : SID) (args resp : Loc) (rq : AppendEntriesRequest)
           (rp0 : AppendEntriesResponse) (dq : DFrac) (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
           (ss : Snap) (tid : Nat) (Φ : val → IProp GF),
         isSrv γ j -∗ args ↦{dq} rq -∗ aeReq γ rq snd T prev pt ents lci ss -∗
@@ -765,9 +768,9 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
               aeFail γ hk.noSnap rp j T prev (isHb prev ents lci) ∗
               respAnn hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term')) ∨
            (errOk err ∗ ∃ rp : AppendEntriesResponse, resp ↦ rp)) -∗ Φ #err) -∗
-        WP (App (App (App (App (Val #(methods x.ty go!"AppendEntries" x.v)) (Val #id))
+        WP (App (App (App (App (Val #(methods x.ty go!"AppendEntries" x.v)) (Val #(j : GoString)))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}) ∗
-    □ (∀ (id : GoString) (j : SID) (args resp : Loc) (rq : RequestVoteRequest)
+    □ (∀ (j : SID) (args resp : Loc) (rq : RequestVoteRequest)
           (rp0 : RequestVoteResponse) (dq : DFrac) (c : SID) (T li lt : Nat) (tid : Nat)
           (Φ : val → IProp GF),
         isSrv γ j -∗ args ↦{dq} rq -∗ rvReq γ rq c T li lt -∗ resp ↦ rp0 -∗ rtok tid -∗
@@ -775,9 +778,9 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
           ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestVoteResponse, resp ↦ rp ∗ rvResp γ rp j c T ∗
               respAnn hk j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')) ∨
            (errOk err ∗ ∃ rp : RequestVoteResponse, resp ↦ rp)) -∗ Φ #err) -∗
-        WP (App (App (App (App (Val #(methods x.ty go!"RequestVote" x.v)) (Val #id))
+        WP (App (App (App (App (Val #(methods x.ty go!"RequestVote" x.v)) (Val #(j : GoString)))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}) ∗
-    □ (∀ (id : GoString) (j : SID) (args resp : Loc) (rq : RequestPreVoteRequest)
+    □ (∀ (j : SID) (args resp : Loc) (rq : RequestPreVoteRequest)
           (rp0 : RequestPreVoteResponse) (dq : DFrac) (c : SID) (T : Nat) (tid : Nat)
           (Φ : val → IProp GF),
         isSrv γ j -∗ args ↦{dq} rq -∗ pvReq rq c T -∗ resp ↦ rp0 -∗ rtok tid -∗
@@ -785,7 +788,7 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
           ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp ∗ pvResp γ rp T ∗
               respAnn hk j (.pv c T) rp.Granted' (uint.nat rp.Term')) ∨
            (errOk err ∗ errNotIn err unexpCmd ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp)) -∗ Φ #err) -∗
-        WP (App (App (App (App (Val #(methods x.ty go!"RequestPreVote" x.v)) (Val #id))
+        WP (App (App (App (App (Val #(methods x.ty go!"RequestPreVote" x.v)) (Val #(j : GoString)))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}) ∗
     □ (∀ (id : GoString) (j : SID) (args resp : Loc) (rq : InstallSnapshotRequest)
           (rp0 : InstallSnapshotResponse) (dq : DFrac) (snd : SID) (T s st : Nat) (b : List w8)
@@ -798,13 +801,13 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
            (⌜err ≠ interface.nil⌝ ∗ ∃ rp : InstallSnapshotResponse, resp ↦ rp)) -∗ Φ #err) -∗
         WP (App (App (App (App (App (Val #(methods x.ty go!"InstallSnapshot" x.v)) (Val #id))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) (Val #(GoInterface.ok data))) {{ Φ }}) ∗
-    □ (∀ (id : GoString) (j : SID) (args resp : Loc) (rq : TimeoutNowRequest)
+    □ (∀ (j : SID) (args resp : Loc) (rq : TimeoutNowRequest)
           (rp0 : TimeoutNowResponse) (dq : DFrac) (c : SID) (tid : Nat) (Φ : val → IProp GF),
         isSrv γ j -∗ args ↦{dq} rq -∗ tnReq rq c -∗ resp ↦ rp0 -∗ rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : TimeoutNowResponse, resp ↦ rp) ∨
            (errOk err ∗ ⌜errNoFmt (GF := GF) err⌝ ∗ ∃ rp : TimeoutNowResponse, resp ↦ rp)) -∗ Φ #err) -∗
-        WP (App (App (App (App (Val #(methods x.ty go!"TimeoutNow" x.v)) (Val #id))
+        WP (App (App (App (App (Val #(methods x.ty go!"TimeoutNow" x.v)) (Val #(j : GoString)))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}))
 
 instance isTransport_persistent x γ hk snapP i ch :
