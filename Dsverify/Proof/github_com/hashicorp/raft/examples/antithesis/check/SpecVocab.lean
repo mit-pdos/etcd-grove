@@ -54,6 +54,11 @@ def undoOwn (p : Loc) (u : Undo) : IProp GF :=
       sint.Z g.Keep' = u.keep ∧ confirmedRel g.Confirmed' u.confirmed ∧ sint.Z g.Base' = u.base⌝ ∗
     logRO g.Suffix' u.suffix ∗ logRO g.Snap' u.snap ∗ factsRO g.Msgs' u.msgs ∗ votesRO g.Votes' u.votes)
 
+/-- A Go `*Req` holding `r`, the struct owned (`SnapReq`'s fresh result; `reqPtrOwn_persist` freezes
+it into `reqPtrRO`). -/
+def reqPtrOwn (p : Loc) (r : Req) : IProp GF :=
+  iprop(∃ g : G.Req, p ↦ g ∗ reqRO g r)
+
 /-- A Go `*Resp` holding `r` (`ev.resp()`'s `&ev.Resp`). -/
 def respPtrRO (p : Loc) (r : Resp) : IProp GF :=
   iprop(∃ g : G.Resp, p ↦□ g ∗ ⌜respRel g r⌝)
