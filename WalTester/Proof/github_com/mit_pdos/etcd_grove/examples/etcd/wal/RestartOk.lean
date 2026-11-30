@@ -136,6 +136,21 @@ theorem tCandOk_readsBack {o : TOracle} {c : TCand} {d : WalDur} (hc : tCandOk o
   · exact tSim_readsBack hs himg0 hmax
   · intro _ _ _ _; exact (walReadsBack_restartHist I0).2 hrb
 
+/-- (R3-38) **The restart's drop record keeps the accounting**: after a successful read (the history reads
+back), `RecordSnapshotDrop` takes the WAL from `J` to `walRestartHist J`; an image `I` goes to
+`walRestartHist I`, and `walRestartHist I` stays (`walRestartHist_idem`). Only the history moves. -/
+theorem tCandOk_drop {o : TOracle} {c : TCand} {d : WalDur} {H' : List (WalOpG WalEnt)} (hc : tCandOk o c d)
+    (hb : walReadsBack (d.H.map WalOpG.toM)) (hH : H'.map WalOpG.toM = walRestartHist (d.H.map WalOpG.toM)) :
+    tCandOk o c { d with H := H' } := by
+  obtain ⟨⟨I0, himg0, hJ⟩, h2, h3, h4, h5, h6, h7⟩ := hc
+  refine ⟨?_, h2, h3, h4, h5, h6, h7⟩
+  show tImgR _ _ (H'.map WalOpG.toM)
+  rcases hJ with hJ | ⟨hrb, hJ⟩
+  · rw [hJ] at hb hH
+    exact ⟨I0, himg0, Or.inr ⟨hb, hH⟩⟩
+  · rw [hJ, walRestartHist_idem] at hH
+    exact ⟨I0, himg0, Or.inr ⟨hrb, hH⟩⟩
+
 /-- **The restart's read is an image's** (`tCheckNext_of_read`'s core): the image `img` of the
 candidate's history whose model is the WAL's reads `c` from the purged prefix 0. -/
 theorem tRead_of_readAll {o : TOracle} {cd : TCand} {d : WalDur} {s : w64 × w64} {σ' : StorContents}
