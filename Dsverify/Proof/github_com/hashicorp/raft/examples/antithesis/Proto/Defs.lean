@@ -55,14 +55,6 @@ open github_com.hashicorp.raft github_com.hashicorp.raft.proto
 
 /-! ## Pure: a report's acceptance, the protocol's moves, the extra laws -/
 
-/-- **What `σ` keeps of node `i`** (its stores holding `d`) when it moves to `σ'` while `i` makes no
-write: its log, the leader logs of the terms it leads, its vote term, and its term within its stores'.
-(2026-11-30, helper gl: over the stores' contents `d`; the vote term kept, which the per-server link
-gives, `LinkSync`.) -/
-def NodeKeeps (i : SID) (d : Dur) (σ σ' : PState) : Prop :=
-  σ'.log i = σ.log i ∧ (∀ T, σ.leader T = some i → σ'.llog T = σ.llog T) ∧
-  σ'.term i ≤ d.term ∧ (σ'.srv i).vterm ≤ d.vterm ∧ (σ'.srv i).vterm = (σ.srv i).vterm
-
 /-- **A report's protocol premise `A` is stable** while node `i` (view `v`) waits: it survives every
 move of `σ` that keeps node `i` (`NodeKeeps`). -/
 def AStable (i : SID) (v : NodeV) (A : PState → Prop) : Prop :=
@@ -99,45 +91,71 @@ abbrev tok_stable.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (ev : Event) (S' : State) (t : Tok),
     Sim cfg S σ V → PInv σ → ev.e ≠ go!"boot" → Takes S ev S' → TokOk S t → TokOk S' t
 
-/-- **`Sim` follows the protocol's growth** that keeps every node (`NodeKeeps`, with its view):
-facts, leaders and votes only grow, logs and own leader logs are kept, terms stay within the views.
-(2026-11-30, helper gl: over `GrowsH`, what a lower bound gives, `gprot.psLb_now`.) -/
-abbrev sim_sync.law : Prop :=
-  ∀ (cfg : Config) (S : State) (σ σ' : PState) (V : SID → NodeV),
-    Sim cfg S σ V → PInv σ' → GrowsH σ σ' → (∀ i ∈ σ.srvs, NodeKeeps i (V i).dur σ σ') → Sim cfg S σ' V
-
-/-- **What raft's step for node `i`'s write `w` (its stores holding `d` before) made of `σ`** (`σ'`): `i`'s log
-is the write's, its term and vote term within it, no leader log moved but `i`'s own term's by `w`'s
-entries, no other node's vote appeared, and a `LastVoteTerm` write's vote is recorded (`sim_made.law`'s
-frame premises, helper sc). -/
-def MadeOk (σ σ' : PState) (i : SID) (w : Write) (d : Dur) : Prop :=
-  σ'.log i = (w.apply d).log ∧ σ'.term i ≤ (w.apply d).term ∧ (σ'.srv i).vterm ≤ (w.apply d).vterm ∧
-  (∀ T, σ'.llog T = σ.llog T ∨ (σ.leader T = some i ∧ T = d.term ∧
-    ∃ f es, w = .store f es ∧ σ'.llog T = σ.llog T ++ es)) ∧
-  (∀ j T, j ≠ i → σ.votes j T = none → σ'.votes j T = none) ∧
-  (∀ T, w = .vterm T → ∃ L b, σ'.votes i T = some (d.vcand, L, b))
-
-/-- **A write made, with the protocol's growth** (`sim_made.law` over `GrowsH`; the statement proposed to
-its prover, `/shared/tmp/i68h2/gl/SHARED.md`): node `i`'s announced write `w` is made (its stores hold
-it), raft's step fired (`MadeOk`), and `σ` grew to `σ'` keeping every other node (`NodeKeeps`: the copy
-is synced at the commit, so other nodes' terms, durable prefixes and history may have moved; sc's
-`sim_made.law` has them unchanged, `σ'.srv j = σ.srv j`, and `Grows`). -/
-abbrev sim_madeH.law : Prop :=
-  ∀ (cfg : Config) (S : State) (σ σ' : PState) (V : SID → NodeV) (i : SID) (w : Write),
-    Sim cfg S σ V → PInv σ' → i ∈ σ.srvs → (V i).ann = some w → GrowsH σ σ' →
-    MadeOk σ σ' i w (V i).dur → (∀ j ∈ σ.srvs, j ≠ i → NodeKeeps j (V j).dur σ σ') →
-    Sim cfg S σ' (madeV V i)
-
-/-- **The refinement's laws, bundled** (each proved by the refinement's helpers; taken here as one
-hypothesis). -/
-def SimLaws : Prop :=
-  tok_stable.law ∧ sim_sync.law ∧ sim_madeH.law ∧ sim_gc.law ∧
-  sim_stableSetAdopt.law ∧ sim_stableSetElect.law ∧ sim_stableSetVoteCand.law ∧
-  sim_stableSetVoteTerm.law ∧ sim_logStoreLeader.law ∧ sim_logStoreFollower.law ∧ sim_logDelete.law ∧
-  sim_roleLeader.law ∧ sim_roleOther.law ∧ sim_noStep.law ∧ sim_replyAppendOk.law ∧
-  sim_returnVote.law ∧ sim_returnAppend.law ∧ sim_returnFree.law ∧ sim_sendVote.law ∧
-  sim_sendPrevote.law ∧ sim_sendTimeoutNow.law ∧ sim_recvAppend.law ∧ sim_replyTimeoutNow.law ∧
-  sim_replyVote.law ∧ sim_sendAppend.law ∧ sim_fsmApply.law ∧ sim_replyVoteMoved.law
+/-- **The refinement's laws, bundled** (helper se, 2026-11-30: the final set; each field names the theorem
+proving it, all in `Sim/`, and `Proto/Laws.lean`'s `simLaws` builds the bundle). -/
+structure SimLaws : Prop where
+  /-- the tokens' stability (not proved: `notes/hraft-antithesis-h2-refinement.md` §8, helper se). -/
+  tokStable : tok_stable.law
+  /-- `sim_sync` (`Sim/Sync.lean`). -/
+  sync : sim_sync.law
+  /-- `sim_madeH` (`Sim/Sync.lean`). -/
+  madeH : sim_madeH.law
+  /-- `sim_gc` (`Sim/Defs.lean`). -/
+  gc : sim_gc.law
+  /-- `sim_boot` (`Sim/Logs.lean`). -/
+  boot : sim_boot.law
+  /-- `sim_stableSetAdopt` (`Sim/Stores.lean`). -/
+  stableSetAdopt : sim_stableSetAdopt.law
+  /-- `sim_stableSetSame` (`Sim/Stores.lean`). -/
+  stableSetSame : sim_stableSetSame.law
+  /-- `sim_stableSetElect` (`Sim/Stores.lean`). -/
+  stableSetElect : sim_stableSetElect.law
+  /-- `sim_stableSetVoteCand` (`Sim/Stores.lean`). -/
+  stableSetVoteCand : sim_stableSetVoteCand.law
+  /-- `sim_stableSetVoteTerm` (`Sim/Stores.lean`). -/
+  stableSetVoteTerm : sim_stableSetVoteTerm.law
+  /-- `sim_logStoreLeader` (`Sim/Logs.lean`). -/
+  logStoreLeader : sim_logStoreLeader.law
+  /-- `sim_logStoreFollower` (`Sim/Logs.lean`). -/
+  logStoreFollower : sim_logStoreFollower.law
+  /-- `sim_logDelete` (`Sim/Logs.lean`). -/
+  logDelete : sim_logDelete.law
+  /-- `sim_roleLeader` (`Sim/Role.lean`). -/
+  roleLeader : sim_roleLeader.law
+  /-- `sim_roleOther` (`Sim/Role.lean`). -/
+  roleOther : sim_roleOther.law
+  /-- `sim_noStep` (`Sim/Rpc.lean`). -/
+  noStep : sim_noStep.law
+  /-- `sim_returnVote` (`Sim/Rpc.lean`). -/
+  returnVote : sim_returnVote.law
+  /-- `sim_returnAppend` (`Sim/Rpc.lean`). -/
+  returnAppend : sim_returnAppend.law
+  /-- `sim_returnFree` (`Sim/Rpc.lean`). -/
+  returnFree : sim_returnFree.law
+  /-- `sim_sendVote` (`Sim/Rpc.lean`). -/
+  sendVote : sim_sendVote.law
+  /-- `sim_sendPrevote` (`Sim/Rpc.lean`). -/
+  sendPrevote : sim_sendPrevote.law
+  /-- `sim_sendTimeoutNow` (`Sim/Rpc.lean`). -/
+  sendTimeoutNow : sim_sendTimeoutNow.law
+  /-- `sim_recvAppend` (`Sim/Rpc.lean`). -/
+  recvAppend : sim_recvAppend.law
+  /-- `sim_replyTimeoutNow` (`Sim/Rpc.lean`). -/
+  replyTimeoutNow : sim_replyTimeoutNow.law
+  /-- `sim_replyVote` (`Sim/Rpc.lean`). -/
+  replyVote : sim_replyVote.law
+  /-- `sim_sendAppend` (`Sim/Laws.lean`, from helper sd's `C.sim_sendAppend`). -/
+  sendAppend : sim_sendAppend.law
+  /-- `sim_replyAppendOk` (`Sim/Laws.lean`). -/
+  replyAppendOk : sim_replyAppendOk.law
+  /-- `sim_fsmApply` (`Sim/Laws.lean`). -/
+  fsmApply : sim_fsmApply.law
+  /-- `sim_replyVoteMoved` (`Sim/Laws.lean`). -/
+  replyVoteMoved : sim_replyVoteMoved.law
+  /-- `sim_replyAppendFail` (`Sim/Laws.lean`). -/
+  replyAppendFail : sim_replyAppendFail.law
+  /-- `sim_replyPrevote` (`Sim/Laws.lean`). -/
+  replyPrevote : sim_replyPrevote.law
 
 /-- `Checker.next` from a checker with no verdict, if it answers one with no verdict, keeps the verdict
 field (it changes only the state). -/

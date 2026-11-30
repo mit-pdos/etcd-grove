@@ -1042,11 +1042,12 @@ theorem Sim.frameG {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → N
     (hI6 : ∀ j ∈ σ.srvs, (V' j).cur.vterm ≤ (V' j).cur.term ∧ (0 < (V' j).cur.vterm →
       ∃ c : SID, ⟨nameOf j, ((V' j).cur.vterm : Int), nameOf c⟩ ∈ S'.votes ∧
         ((V' j).cur.vterm = (V' j).cur.term → c = (V' j).cur.vcand)))
-    (hLI : LogInv S' σ V')
+    (hLI : LogInv S' σ V') (hcom : SimC S' σ V')
     : Sim cfg S' σ V' where
   cfg := by rw [hcfg]; exact hS.cfg
   nodes := hnodes
   logs := hLI
+  com := hcom
   log := by intro j hj; rw [hdur]; exact hS.log j hj
   term := by intro j hj; rw [hdur]; exact hS.term j hj
   leaderOk := hI3
@@ -1113,11 +1114,11 @@ theorem Sim.frame {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → No
     (hI6 : ∀ j ∈ σ.srvs, (V' j).cur.vterm ≤ (V' j).cur.term ∧ (0 < (V' j).cur.vterm →
       ∃ c : SID, ⟨nameOf j, ((V' j).cur.vterm : Int), nameOf c⟩ ∈ S'.votes ∧
         ((V' j).cur.vterm = (V' j).cur.term → c = (V' j).cur.vcand)))
-    (hLI : LogInv S' σ V')
+    (hLI : LogInv S' σ V') (hcom : SimC S' σ V')
     : Sim cfg S' σ V' :=
   hS.frameG hcfg (fun m hm => Or.inl (hmsgs ▸ hm)) (fun m hm => hmsgs ▸ hm) (fun l hl => Or.inl (hlead ▸ hl))
     (fun v hv => Or.inl (hvotes ▸ hv)) (fun p hp => Or.inl (hll ▸ hp)) hchain htl hviol htn hdur hann hnodes
-    hI3 hI4 hI6 hLI
+    hI3 hI4 hI6 hLI hcom
 
 /-- Another node's fields, kept. -/
 theorem SimNode.frame {S S' : State} {k : Nat} {j : SID} {v : NodeV} (h : SimNode S k j v)
@@ -1229,6 +1230,48 @@ theorem annV_self (V : SID → NodeV) (i : SID) (w : Write) : annV V i w i = { V
 
 theorem annV_ne (V : SID → NodeV) {i j : SID} (w : Write) (h : j ≠ i) : annV V i w j = V j := by
   unfold annV; exact upd_ne _ _ h
+
+/-! ### `SimC` after a report that commits nothing (helper se) -/
+
+/-- Terms unchanged: none lowered. -/
+theorem terms_same {S S' : State} (h : S'.currentTerm = S.currentTerm) :
+    ∀ (k : Nat) (a b : Int), S.currentTerm[k]? = some a → S'.currentTerm[k]? = some b → a ≤ b := by
+  intro k a b ha hb
+  rw [h, ha] at hb
+  cases hb
+  exact Int.le_refl _
+
+/-- One term raised: none lowered. -/
+theorem setInt_raise {l : List Int} {k : Nat} {v w : Int} (hk : l[k]? = some w) (hv : w ≤ v) :
+    (setInt l k v).length = l.length ∧
+      ∀ (j : Nat) (a b : Int), l[j]? = some a → (setInt l k v)[j]? = some b → a ≤ b := by
+  refine ⟨by unfold setInt; rw [setAt_nat]; exact List.length_set .., ?_⟩
+  intro j a b ha hb
+  by_cases hj : j = k
+  · subst hj
+    unfold setInt at hb; rw [setAt_nat, set_get?_self hk] at hb
+    rw [hk] at ha; cases ha; cases hb; exact hv
+  · unfold setInt at hb; rw [setAt_nat, set_get?_ne _ _ hj, ha] at hb
+    cases hb; exact Int.le_refl _
+
+/-- **`SimC` after node `i`'s write `w` announced** (no commit index, `chain`, leader or leader log
+moved; terms only raised), given the write's cut. -/
+theorem SimC.ann {S S' : State} {σ : PState} {V : SID → NodeV} {i : SID} {w : Write} (h : SimC S σ V)
+    (hcfg : S'.cfg = S.cfg) (hci : S'.commitIndex = S.commitIndex)
+    (hcf : S'.confirmed.length = S.confirmed.length) (hch : S'.chain = S.chain)
+    (hl : S'.leaders = S.leaders) (hll : S'.ledLog = S.ledLog)
+    (hlen : S'.currentTerm.length = S.currentTerm.length)
+    (hle : ∀ (k : Nat) (a b : Int), S.currentTerm[k]? = some a → S'.currentTerm[k]? = some b → a ≤ b)
+    (hcut : i ∈ σ.srvs → AnnCut σ i { V i with ann := some w }) : SimC S' σ (annV V i w) :=
+  h.terms hcfg hci hcf hch hl hll hlen hle (fun j hj => by
+    by_cases e : j = i
+    · subst e; rw [annV_self]; exact hcut hj
+    · rw [annV_ne _ _ e]; exact h.annCut j hj)
+
+/-- A stable-store write's cut (it moves no log). -/
+theorem annCut_stable {σ : PState} {i : SID} {v : NodeV} {w : Write} (hw : ∀ f es, w ≠ .store f es)
+    (hw2 : ∀ mn mx, w ≠ .del mn mx) (hw3 : ∀ T, w ≠ .vterm T) : AnnCut σ i { v with ann := some w } :=
+  AnnCut.stable rfl hw hw2 hw3
 
 
 theorem ne_false_of_log {ns S1 : State} {k : Nat} (h : ns.log = S1.log) :
