@@ -83,6 +83,10 @@ local macro "call_tail" : tactic => `(tactic| (
       iapply (call_post wp_Unwrap c eD eU x QL y)
       isplitr
       · ipureintro; exact ⟨plainOut_setRaw y _ Hz, by simp⟩
+      isplitr
+      · ihave %Hpv : ⌜errPtrVal (GoInterface.ok ei)⌝ $$ []
+        · iapply errIs_ptrVal _ y; iframe Hi2 Hey
+        ipureintro; exact ⟨Hpv, by simp⟩
       isplitl [HQ]
       · iexact HQ
       isplitr
@@ -105,6 +109,8 @@ local macro "call_tail" : tactic => `(tactic| (
     iapply (call_post wp_Unwrap c eD eU x QL (objOutL o))
     isplitr
     · ipureintro; exact ⟨rfl, by simp⟩
+    isplitr
+    · ipureintro; exact ⟨errPtrVal_nil, by simp⟩
     isplitl [HQ]
     · iexact HQ
     isplitr
@@ -216,7 +222,9 @@ local macro "list_tl" : tactic => `(tactic| (
   iframe Htt
   isplitl
   rotate_left
-  · iapply tooLarge_callCompOk wp_Unwrap; iexact Htl
+  · isplitl
+    · iapply tooLarge_callCompOk wp_Unwrap; iexact Htl
+    ipureintro; exact ⟨errPtrVal_mkOk _ _, rfl⟩
   iright
   iexists σ
   rw [if_pos h4]
@@ -261,7 +269,9 @@ local macro "list_ok" : tactic => `(tactic| (
   iframe Htt
   isplitl
   rotate_left
-  · iapply callCompOk_nil; ipureintro; rfl
+  · isplitl
+    · iapply callCompOk_nil; ipureintro; rfl
+    ipureintro; exact ⟨errPtrVal_nil, rfl⟩
   iright
   iexists σ
   rw [if_pos h4]
@@ -617,28 +627,30 @@ state) and the `Raw`'s (`rawOk`, unless `EOther`; `EOther`'s carries `P`, the `R
 caller's goal has it after `isimp`). -/
 private theorem call_post (wp_Unwrap : storage.StorageError.Unwrap.spec (GF := GF) (hG := hG))
     (c : StoreCfg GF DObj) (eD eU : GoInterface) (x : Input) (QL : w64 → KVState → IProp GF) (y y' : Output)
-    (A : KVState → IProp GF) (P : Prop) :
-    ⌜plainOut y' = y ∧ P⌝ ∗ (⌜y = otherL⌝ ∨ ∃ σ, A σ ∗ ⌜y = callOut c eD eU x σ⌝) ∗
+    (A : KVState → IProp GF) (P Q : Prop) :
+    ⌜plainOut y' = y ∧ P⌝ ∗ ⌜Q⌝ ∗ (⌜y = otherL⌝ ∨ ∃ σ, A σ ∗ ⌜y = callOut c eD eU x σ⌝) ∗
       (⌜y ≠ otherL⌝ ∨ errCompOk y'.Raw'.Err' false) ∗
       (⌜y = otherL⌝ ∨ k8s_correctness.rawOk x y') ⊢
       (⌜plainOut y' = otherL ∧ P⌝ ∨
         ∃ σ, A σ ∗ ⌜plainOut y' = callOut c eD eU x σ⌝ ∗ k8s_correctness.rawOk x y') ∗
-      callCompOk x QL y' := by
-  iintro ⟨⟨%hpl, %hev⟩, HQ, #Hc, #Hr⟩
+      callCompOk x QL y' ∗ ⌜Q⌝ := by
+  iintro ⟨⟨%hpl, %hev⟩, %hq, HQ, #Hc, #Hr⟩
   icases Hr with (%h' | #Hr)
   · icases Hc with (%hne | #Hc)
     · exact absurd h' hne
     isplitr
     · ileft; ipureintro; exact ⟨hpl.trans h', hev⟩
-    iunfold callCompOk
-    iexists false
     isplitl
-    · iexact Hc
-    ileft; ipureintro; intro h; cases h
+    · iunfold callCompOk
+      iexists false
+      isplitl
+      · iexact Hc
+      ileft; ipureintro; intro h; cases h
+    ipureintro; exact hq
   ihave #Hcc := rawOk_callCompOk wp_Unwrap x QL y' $$ Hr
   isplitl [HQ]
   rotate_left
-  · iexact Hcc
+  · iframe Hcc; ipureintro; exact hq
   rw [hpl]
   icases HQ with (%h | ⟨%σ, HA, %h⟩)
   · ileft; ipureintro; exact ⟨h, hev⟩
@@ -777,6 +789,11 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
     icases Hres with (⟨#Herr, #Hsrc, -⟩ | ⟨%R', %σ, #HQ1, %HR', Hr⟩)
     · -- an error of unknown outcome
       ihave %Hne := listErr_ne c err0 $$ Herr
+      ihave #Hi3 : (github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.drvInit : IProp GF) $$ []
+      · iapply isPkgInit_access $$ Hpkg
+      ihave %Hpv : ⌜errPtrVal err0⌝ $$ []
+      · iapply errIs_ptrVal _ otherL; iframe Hi3
+        iapply listErr_errIs hse c hc err0; iframe #
       ihave Hy := listErr_errIs hse c hc err0 $$ [Herr]
       · iframe #
       cases err0 with
@@ -791,10 +808,12 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
         iframe Htt
         isplitr
         · ileft; ipureintro; exact ⟨rfl, fun _ => rfl⟩
-        iapply (listErr_comp c hc x h4 n hn QL _)
-        isplitr
-        · iexact Herr
-        iexact Hsrc
+        isplitl
+        · iapply (listErr_comp c hc x h4 n hn QL _)
+          isplitr
+          · iexact Herr
+          iexact Hsrc
+        ipureintro; exact ⟨Hpv, rfl⟩
     have hRn : uint.Z (listRevL (matchOptL x) x.Recursive' x.Limit' n) ≠ 0 →
         listRevL (matchOptL x) x.Recursive' x.Limit' n = n := by
       intro h

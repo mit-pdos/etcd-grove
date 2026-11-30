@@ -42,10 +42,12 @@ theorem callD.wp_proof (wp_callG : call.specG (GF := GF) (hG := hG)) :
       (k8s_dist.regP_mkeyL _) hpfx (stepOk_create c (mkeyL x.Key') v (mkObj x) hpfx hdv) Φu)
     (k8s_dist.k8sAuRWD_laws c okS hokS (mkeyL x.Key') (k8s_dist.regP_mkeyL _) _ W Φu)
     (k8s_dist.k8sAuRWD_laws c okS hokS (mkeyL x.Key') (k8s_dist.regP_mkeyL _) _ W Φu)) $$ Hpre
-  iintro !> %y ⟨Htt, Hr, #Hc⟩
+  iintro !> %y ⟨Htt, Hr, #Hc, %Hpv⟩
   iapply HΦ
   iframe Htt Hr
-  iapply callCompOk_room x QL y hQLr $$ Hc
+  isplitl
+  · iapply callCompOk_room x QL y hQLr $$ Hc
+  ipureintro; exact Hpv
 
 end proof
 

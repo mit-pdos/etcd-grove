@@ -9,7 +9,8 @@ gives on the shared KV). A `Get`'s and a list's updates are `call.spec`'s. An in
 change (`∀ ch, okS ch`, K8-19): `OpOkD` asks it of each transaction the store fires, and the deployment's
 `/registry/` share has `okS = etcd_dist.pfxOk regP`, which holds of every change.
 K10-38: the post also fixes `compacted`'s answer on the output with its provenance (`callCompP`), from
-`call.specG`'s `callCompOk`, whose list-at-revision-0 disjunct the premise `QL R σ ⊢ ⌜σ.rev < 2 ^ 63⌝` excludes.
+`call.specG`'s `callCompOk`, whose list-at-revision-0 disjunct the premise `QL R σ ⊢ ⌜σ.rev < 2 ^ 63⌝` excludes;
+K10-41: and `call.specG`'s `errPtrVal` of the `Raw`'s error and its `nil` events.
 -/
 module
 
@@ -71,7 +72,7 @@ abbrev callD.spec : Prop :=
           iprop(∃ R : w64, □ QL R σ ∗ ⌜plainOut y = tooLargeL ∨ R = W64 (σ.rev : Int)⌝)
         else callAt x Φ Q σ) ∗
         ⌜plainOut y = callOut c eD eU x σ⌝ ∗ k8s_correctness.rawOk x y) ∗
-      callCompP x y }}
+      callCompP x y ∗ ⌜errPtrVal y.Raw'.Err' ∧ y.Raw'.Events' = slice.nil⌝ }}
 
 end spec
 

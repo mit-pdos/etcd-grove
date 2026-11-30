@@ -11,7 +11,8 @@ stays with the orchestrator, `Record`) and over the shared cluster:
      {{ y, RET #y; ⌜∀ s, step s (boxIn x, boxOut y) = step s (boxIn x, o)⌝ ∗ ioOk (boxIn x) (boxOut y) ∗
         ⌜x.Kind' = 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
         ⌜x.Kind' ≠ 5 → y.WFailed' = false⌝ ∗
-        ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗ (⌜x.Kind' ≠ 5 ∧ y.Err' = 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) ∗ threadTok }}`
+        ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗ (∃ b, rawCompOk x y.Raw' b) ∗
+        (⌜x.Kind' ≠ 5 ∧ y.Err' = 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) ∗ threadTok }}`
 
 It returns an answer `y` the model cannot tell from the committed `o` (its `Raw`, the store's error, is
 allocated after the linearization point, as `Apply`'s); the caller boxes it (`any(y)`). The committed
@@ -22,7 +23,9 @@ the dist store's codec facts take (k8s-dist K10-14/K10-15); a watch that ran ans
 (`OutRevsBelow`, k8s-dist K10-28: the store's reads fire below the share's receipt bound, `kInvD`'s `σ₀.rev +
 receiptBound GF ≤ 2^61`; a watch's events are at most its read's revision, `kIdealL_rv_le`). A unary answer is
 never a failed watch's (`WFailed` false, k8s-dist K10-30: the client's `IsUnknown` answer to a unary call is then an
-`EOther` error, whose model step is the unknown answer's).
+`EOther` error, whose model step is the unknown answer's). `compacted` answers some `b` on the answer's `Raw`, `true` only on a
+read at an explicit old revision or a pinned one (`rawCompOk`, k8s-dist K10-41: a unary call's from `callD.spec`'s
+`callCompP` and `errPtrVal`, a watch's from `runWatchD.spec`'s `evsComp`).
 
 Premises (`Apply.spec`'s, the in-process invariant `kInv` replaced by the shared KV's): the store `s`
 (`isStore sp c`) holds the driver's objects under the driver's prefixes, decoder and versioner; every member
@@ -91,6 +94,7 @@ abbrev Serve.spec : Prop :=
         (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut y) ∗
         ⌜x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
         ⌜x.Kind' ≠ W64 5 → y.WFailed' = false⌝ ∗ ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗
+        (∃ b, rawCompOk x y.Raw' b) ∗
         (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) ∗ threadTok }})
 
 end spec

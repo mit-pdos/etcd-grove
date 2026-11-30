@@ -1141,6 +1141,81 @@ def rawCompOk (x : Input) (r : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3
 instance rawCompOk_persistent (x : Input) (r : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Raw) (b : Bool) :
     Persistent (rawCompOk (GF := GF) x r b) := by
   unfold rawCompOk; infer_instance
+
+theorem errPtrVal_nil : errPtrVal GoInterface.nil := by
+  intro ii h; cases h
+
+theorem errPtrVal_mkOk (t : go.GoType) (l : Loc) : errPtrVal (interface.mkOk t #l) := by
+  intro ii h _
+  simp only [interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨l, rfl⟩
+
+/-- **An error `errOut` places holds a pointer if it is a `*StorageError`** (K10-41): the store's `*StorageError`s
+(`storageErrIs`, `invalidErrMsg`) are pointers, a too-large error and the sentinels are pointers, and `EOther`'s
+type is not `*StorageError`. -/
+theorem errIs_ptrVal (err : GoInterface) (y : Output) :
+    (github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.drvInit : IProp GF) ∗ errIs err y ⊢ ⌜errPtrVal err⌝ := by
+  iintro ⟨#Hi, #He⟩
+  ihave ⟨%lD, %lU, #HD, #HU, -, -⟩ := drvInit_sents $$ Hi
+  iunfold errIs at He
+  icases He with (⟨%k, %rv, #Hse, -⟩ | ⟨%k, %rv, #Hse, -⟩ | ⟨%k, %m, #Hse, -⟩ | ⟨#Ht, -⟩ |
+    ⟨(#HD' | #HU'), -⟩ | ⟨-, -, %eD, %eU, -, -, %ho⟩)
+  · iunfold storageErrIs at Hse
+    icases Hse with ⟨%p, %hp, -⟩
+    ipureintro; intro ii h _; subst hp
+    simp only [interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨p, rfl⟩
+  · iunfold storageErrIs at Hse
+    icases Hse with ⟨%p, %hp, -⟩
+    ipureintro; intro ii h _; subst hp
+    simp only [interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨p, rfl⟩
+  · iunfold invalidErrMsg at Hse
+    icases Hse with ⟨%l, %xl, %hl, -, -⟩
+    ipureintro; intro ii h _; subst hl
+    simp only [interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨l, rfl⟩
+  · ihave %hp := apierrors.tooLargeErrIs_ptr err $$ Ht
+    obtain ⟨l, rfl⟩ := hp
+    ipureintro; intro ii h _
+    simp only [interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨l, rfl⟩
+  · icombine HD HD' gives %Heq
+    subst Heq
+    ipureintro; intro ii h _
+    simp only [sentV, interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨lD, rfl⟩
+  · icombine HU HU' gives %Heq
+    subst Heq
+    ipureintro; intro ii h _
+    simp only [sentV, interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨lU, rfl⟩
+  · ipureintro; intro ii h ht
+    obtain ⟨_, _, ii', h', hne, _⟩ := ho
+    rw [h] at h'; cases h'; exact absurd ht hne
+
+/-- **A unary call's `rawCompOk`** (K10-41): `callD.spec`'s `callCompP` and its error's `errPtrVal` and `nil`
+events give `rawComp`'s error half. -/
+theorem rawCompOk_of_callCompP (x : Input) (y : Output)
+    (h : errPtrVal y.Raw'.Err' ∧ y.Raw'.Events' = slice.nil) :
+    callCompP (GF := GF) x y ⊢ ∃ b, rawCompOk x y.Raw' b := by
+  iunfold callCompP
+  iintro ⟨%b, #He, %hp⟩
+  iexists b
+  iunfold rawCompOk
+  isplitr
+  · ipureintro; exact hp
+  iunfold rawComp
+  iright
+  iframe He
+  ipureintro; exact h
+
+/-- **A watch's `rawCompOk`** (K10-41): `runWatchD.spec`'s `nil` error and `evsComp`; a watch is a pinned read. -/
+theorem rawCompOk_watch (x : Input) (r : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Raw)
+    (hk : x.Kind' = W64 5) (he : r.Err' = GoInterface.nil) :
+    (∃ b, evsComp (GF := GF) r.Events' b) ⊢ ∃ b, rawCompOk x r b := by
+  iintro ⟨%b, Hb⟩
+  iexists b
+  iunfold rawCompOk
+  isplitr
+  · ipureintro; intro _; right; simp [pinnedReadL, hk]
+  iunfold rawComp
+  ileft
+  iframe Hb
+  ipureintro; exact he
 end defs
 
 end k8s_etcd3
