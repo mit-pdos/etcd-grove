@@ -934,7 +934,8 @@ derives an answer's revision bound from the store's state (`OutRevsBelow` is onl
 ### Handoff K10-21 (START HERE)
 
 1. Branch `k12a/2026-11-29`, head after `074ea00a57` (+ this notes commit). R-a items 1-3 and `kInvD`'s bound are
-   threaded and check. Build of record: see the line below (fk-lean1, K10-20's 11 leaves).
+   threaded and check. Build of record `074ea00a57`: fk-lean1, K10-20's 11 leaves (incl. `k8s.etcd3.Results`), exit 0,
+   0 errors; log `/shared/tmp/k10/build-k10-21.log`.
 2. Next: `OutRevsBelow` in `Serve.spec`'s post, plan items 1-5 above (model lemma first: it is pure and decides
    how much the firing must carry).
 3. No premise of an exported spec has changed; `kInvD` is stronger (inside, as decided); `Serve.spec`'s text is
