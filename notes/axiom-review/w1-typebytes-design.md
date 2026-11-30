@@ -890,3 +890,39 @@ Next, in order: (1) apply `cutpe.py`, check; (2) `pure.lean`, check, commit; (3)
 `RepairAt` past `rs`, `TailMetaRP`/`RWP`/`E` → `PendStopW` (these are defs in `Proof/` that `Spec/.../RepairCallees.lean`
 names: the spec text does not change but its meaning does, as §15.5 planned; confirm with the coordinator that this is
 inside the approved §15); then VSE's torn branch (§16 (c)).
+
+## 21. W1T-15 (2026-11-30): `cutpe.py` and `pure.lean` committed; the `TailMeta*` → `PendStopW` switch needs a decision
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`. Two commits on W1T-14's head:
+- `walTailsRes_cutPE`'s `hnt` is now `p = true → ¬ tornIn …` (§19.1's interim, `cutpe.py` as drafted): the
+  `p = false` case retargets `tt` by `walLentRes_tt_lent` (the kind-`false` token gives `dir ∉ Tc`), the scaffold
+  (`HW.not_tornIn`) stays only on Repair's path. `-a` 0 errors; its only user is `walInvBody_syncPE` (same file).
+- `TailTorn.lean`: W1T-14's `pure.lean` after `tornAt_congr` (`decStep_accept_len`, `decStep_of_append`,
+  `walDecodeFrom_off_ge`, `walDecodeFrom_take_stop`). One fix: `walDecodeFrom_take_stop`'s case split is a
+  `cases hs : decStep …` (the draft's `split` left `ht` unreduced). `-a` 0 errors.
+Full build `20261130-211503-2710843` green; `etc/tier-check.py --check` ok; `etc/tcb-report.py --check` (355 axioms, 0 sorries, 86 opaques) and wal-fsext/wal-safe/wal-tester (12/18/11 axioms, 0 sorries) unchanged.
+
+### 21.1 Why §19's step (3) did not start: the switch's consumer side, while `tailStop` is still `PendStop`
+
+The decision (etcd-grove-03): `TailMetaRP`/`TailMetaRWP`/`TailMetaE` say `PendStopW` instead of `PendStop`. Producers
+are easy (`walRepairFile` and `ZteWalTail`'s error arm have the strong form: `.toW`; `RepairTruncate` needs a
+`PendStopW` congruence beside `pendStop_congr`, from `walDecodeFrom_congr_ge`). The consumer is the problem:
+`TailMetaE`'s stop reaches `walInvBody_syncPE`'s commit premise (`FdatasyncLentE.lean:88`, `RepairFsync`), which
+feeds `walAbsD_syncP` (`TailSyncLayP.lean:79`, and `syncLay_anyE`), which builds the synced layout's **`tailStop`,
+still the strong `PendStop`**. So `syncPE` must turn `PendStopW` back into `PendStop` (`PendStopW.strong` needs
+`¬ TornAt C (g0.bs.map (·.1)) lay.wr c`), and the only source is the invariant's scaffold (`HW.not_tornIn`:
+`¬ tornIn dir`), which needs `TornAt` on the handle's values at `wr` → `TailTorn d lay`. That is
+`tornAt_of_tailLast`'s converse; it exists for an exact tail (`TailLast`, `drop_vals_of_tailLast`), but
+`syncPE`'s tail may be in a resize window (`TailZeros lay ∨ TailPend lay`, no `TailLast`), where the handle's
+values past `wr` are not `old`'s. Options:
+- **(a) reorder (recommended):** do §19's step (3) `tailStop := PendStopW` before the `TailMeta*` switch, or with
+  it: `walAbsD_syncP`/`syncLay_anyE` then take `PendStopW` and nothing converts back; the `p = true` scaffold
+  goes with §19.1's `tornIn` preservation (`tornAt_congr` on `syncLayP`'s `old` from `wr`).
+- (b) prove the converse in a window from `TailPend` (`old`'s values from `wr` are `valAt … 0` of
+  `segBytesX g0`'s candidates): unclear that `valAt … 0` is `g0.bs`'s value; a lemma of its own, then a scaffold
+  use that (a) removes anyway.
+- (c) `TailMetaE := … ∧ PendStopW … ∧ ¬ TornAt …`: the producers have `¬ TornAt` (ZeroToEnd's from `TailMetaRT`,
+  Repair's from its scaffold); a second meaning change, undone by (a) later.
+Not started either: `RepairAt` past `rs` and `tornOk_repair`. Note for them: Go's `Repair` truncates at the
+decoder's last offset, past the `Type`-0 record, so its `PendStopW` on `take tg` needs `RestEnc` there, which only
+the invariant's `tailStop := PendStopW` (with its `RestEnc`) can give: one more reason for (a) first.
