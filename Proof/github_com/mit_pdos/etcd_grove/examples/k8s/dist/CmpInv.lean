@@ -563,6 +563,30 @@ theorem putAuW (γk γk' : KVNames) (hs : kvSame γk' γk) (γ : WNamesD) (k v :
 
 end aus
 
+section client
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [go_etcd_io.etcd.client.v3.Assumptions]
+
+/-- **A KV client of an auth-off view's members is a compactor machine's client at the cluster's KV names**
+(`clientKvOkNR`, from `etcd_dist.isKv_of_kvClientAt`): `CompactorNode`'s arms meet `WriterAt` and `Sample` at
+`Γ.kv`. -/
+theorem clientKvOkNR_of_kvClientAt [π : Net.NetProtoGS] (cl api : Loc) (eps : List GoString) (V : client.WEnv GF)
+    (Γ : DistView) (hauth : Γ.auth = false) :
+    etcd_dist.kvClientAt cl api eps V Γ ⊢ clientKvOkNR cl Γ.kv := by
+  iintro #H
+  ihave #Hkv := etcd_dist.isKv_of_kvClientAt cl api eps V Γ hauth $$ H
+  iunfold etcd_dist.kvClientAt at H
+  icases H with ⟨-, -, #Hkf, -⟩
+  iunfold clientKvOkNR
+  iexists api
+  iframe #
+
+end client
+
 end k8s_dist
 end EtcdGrove
 end Perennial
