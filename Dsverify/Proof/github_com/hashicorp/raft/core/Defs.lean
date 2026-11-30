@@ -1296,14 +1296,32 @@ def userSnapP (f : Loc) : IProp GF :=
 
 /-! ## Observers -/
 
+/-- (#68 H2 R3) **`j`'s vote for candidate `i` in `T`, as reported**: the candidate's own vote, or a granted
+vote response carrying its voter's annotation (`respAnn`, hook R2; persistent). -/
+def voteAnn (hk : RaftHooks GF) (i : SID) (T : Nat) (j : SID) : IProp GF :=
+  iprop(⌜j = i⌝ ∨ ∃ li lt rt : Nat, respAnn hk j (.rv i T li lt) true rt)
+
+instance voteAnn_persistent hk i T j : Persistent (voteAnn (GF := GF) hk i T j) := by
+  unfold voteAnn; infer_instance
+
+/-- (#68 H2 R3) **The election `i` won in `T`, as reported** (persistent): the voters `G` of the configuration of
+some log `L` (the election log) are a quorum of it, each voted for `i` in `T` (`voteIs`) and reported it
+(`voteAnn`). What the observers of `setState(Leader)` get (`obsArg`). -/
+def voteQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
+  iprop(∃ (L : RLog) (G : List SID), ⌜isQuorumOf (cfgOfC γ.cv L) G⌝ ∗
+    [∗list] j ∈ G, voteIs γ j T i ∗ voteAnn hk i T j)
+
+instance voteQuorum_persistent γ hk i T : Persistent (voteQuorum (GF := GF) γ hk i T) := by
+  unfold voteQuorum; infer_instance
+
 /-- What an observer's filter gets with observation data `d` (and gives back), indexed by the
 server's protocol state `s`: for the `Leader` state (`setState(Leader)`, by the main goroutine as
 it becomes leader), the server's `leaderIs` witness (hraft_robust L0: no longer its protocol state,
-which is in `srvDurInv`); otherwise only
+which is in `srvDurInv`) and (#68 H2 R3) the election it won, as reported (`voteQuorum`); otherwise only
 that a `RaftState` observation carries a `uint32` (`s` is then irrelevant). -/
-def obsArg (γ : GNames) (i : SID) (s : SState) (d : GoInterface) : IProp GF := by
+def obsArg (γ : GNames) (hk : RaftHooks GF) (i : SID) (s : SState) (d : GoInterface) : IProp GF := by
   classical
-  exact if d = leaderObs then iprop(leaderIs γ s.term i)
+  exact if d = leaderObs then iprop(leaderIs γ s.term i ∗ voteQuorum γ hk i s.term)
     else iprop(⌜∀ v, d = interface.mkOk RaftState.ty v → ∃ st : w32, v = #st⌝)
 
 /-- (#68 H2 R6) **What the observers of a role change get besides `obsArg`**: for the observation of a new
@@ -1320,8 +1338,8 @@ def obsRole (rc : RCtx GF) (st0 : w32) (d : GoInterface) : IProp GF :=
 same `s`, `st0`). -/
 def filterOk (γ : GNames) (rc : RCtx GF) (i : SID) (r : Loc) (fl : GoFunc) : IProp GF :=
   iprop(□ ∀ (ob : Loc) (s : SState) (st0 : w32) (d : GoInterface) (Φ : val → IProp GF),
-    termCell r γ rc i -∗ obsArg γ i s d -∗ obsRole rc st0 d -∗ ob ↦ Observation.mk r d -∗
-    ▷ (∀ b : Bool, obsArg γ i s d -∗ obsRole rc st0 d -∗ ob ↦ Observation.mk r d -∗ Φ #b) -∗
+    termCell r γ rc i -∗ obsArg γ rc.hk i s d -∗ obsRole rc st0 d -∗ ob ↦ Observation.mk r d -∗
+    ▷ (∀ b : Bool, obsArg γ rc.hk i s d -∗ obsRole rc st0 d -∗ ob ↦ Observation.mk r d -∗ Φ #b) -∗
     WP (App (Val #fl) (Val #ob)) {{ Φ }})
 
 instance filterOk_persistent γ rc i r fl : Persistent (filterOk (GF := GF) γ rc i r fl) := by

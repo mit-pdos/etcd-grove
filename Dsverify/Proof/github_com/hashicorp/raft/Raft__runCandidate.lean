@@ -78,7 +78,7 @@ def candPhase (γ : GNames) (hk : RaftHooks GF) (i : SID) (s0 s : SState) (vch p
   iprop((⌜vch = chan.nil ∧ s.term = s0.term ∧ g = W64 0⌝ ∗
       ∃ γp : ChanNames, isChanBag (V := Loc) γp pch (pvP γ hk i (s0.term + 1))) ∨
     (⌜pch = chan.nil⌝ ∗ ∃ (γv : GName) (γc : ChanNames) (G : List SID) (L : RLog),
-      isChanBag (V := Loc) γc vch (voteP γ hk i s.term (cfgOfC γ.cv L) γv) ∗ voteTally γ i s.term γv G ∗
+      isChanBag (V := Loc) γc vch (voteP γ hk i s.term (cfgOfC γ.cv L) γv) ∗ voteTally γ hk i s.term γv G ∗
       candIs γ i s.term L.length (lastTerm L) ∗ llogPre γ (lastTerm L) L ∗
       ((⌜L = s.log⌝ ∗ pubOwn γ i s.term 0 ∗ ccfgOwn γ i s.term 0 ∗ ccfgOwn γ i s.term 0) ∨
        (∃ ℓ : SID, ⌜ℓ ≠ i⌝ ∗ leaderIs γ s.term ℓ)) ∗
@@ -156,8 +156,8 @@ theorem setTerm_cb [hRB : ReceiptBoundLe GF (2 ^ 62)] (γ : GNames) (i : SID) (s
   iframe
 
 include sem package_sem in
-theorem obsArg_follower' (γ : GNames) (i : SID) (s : SState) :
-    ⊢ obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #(W32 0)) :=
+theorem obsArg_follower' {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
+    ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #(W32 0)) :=
   obsArg_follower γ i s
 
 /-- The protocol state and the `state` ghost half out of `mainOwnAt`, given back with any state
@@ -192,16 +192,17 @@ theorem mainOwnAt_lead (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SSt
   isplitr; · ipureintro; exact Ha
   ipureintro; exact Hcc
 
-theorem voteTally_facts (γ : GNames) (i : SID) (T : Nat) (γv : GName) (G : List SID) :
-    voteTally (GF := GF) γ i T γv G ⊢ voteTally γ i T γv G ∗ ⌜G.Nodup ∧ ∀ j ∈ G, j ∈ γ.srvs⌝ := by
+theorem voteTally_facts (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γv : GName) (G : List SID) :
+    voteTally (GF := GF) γ hk i T γv G ⊢ voteTally γ hk i T γv G ∗ ⌜G.Nodup ∧ ∀ j ∈ G, j ∈ γ.srvs⌝ := by
   unfold voteTally
   iintro ⟨H, %h⟩
   iframe H
   ipureintro; exact ⟨h, h⟩
 
 include sem package_sem in
-theorem obsArg_leader' (γ : GNames) (i : SID) (s : SState) :
-    obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #(W32 2)) ⊣⊢ leaderIs γ s.term i :=
+theorem obsArg_leader' {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
+    obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #(W32 2)) ⊣⊢
+      leaderIs γ s.term i ∗ voteQuorum γ hk i s.term :=
   obsArg_leader γ i s
 
 /-- The protocol state out of `mainOwnAt` (and back). -/
@@ -561,21 +562,33 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         wp_apply (wp_cft_Store wp_BoolStore r) $$ [Hcft]
         · iexact Hcft
         iapply HΦ; iframe; iapply mainOwnAt_mainOwn (st := W32 0) (h := by decide) $$ Hm
+      -- (#68 H2 R3) a granted vote is reported: the candidate's own, or its voter's response annotation
+      ihave #Hann : (⌜rp.Granted' = false⌝ ∨ voteAnn rc.hk i s.term j : IProp GF) $$ [Hvann]
+      · unfold voteAnn
+        icases Hvann with (%Hvl | ⟨%vli, %vlt, #Hva⟩)
+        · rcases Hvl.2 with h | h
+          · ileft; ipureintro; exact h
+          · iright; ileft; ipureintro; exact h
+        · cases hgv : rp.Granted'
+          · ileft; ipureintro; rfl
+          · iright; iright; iexists vli, vlt, (uint.nat rp.Term'); iexact Hva
       -- count the vote
       generalize hgr : rp.Granted' = gr
       wp_join iprop(∃ (g' : w64) (G' : List SID), grantedVotes_ptr ↦ g' ∗
-          voteTally γ i s.term γv G' ∗ ⌜uint.nat g' = G'.length ∧ G'.length ≤ γ.srvs.length ∧
+          voteTally γ rc.hk i s.term γv G' ∗ ⌜uint.nat g' = G'.length ∧ G'.length ≤ γ.srvs.length ∧
             (∀ j ∈ G', j ∈ cfgOfC γ.cv L)⌝)
-        with [grantedVotes Htally Htokj Hgr]
+        with [grantedVotes Htally Htokj Hgr Hann]
         as ⟨%g', %G', grantedVotes, Htally, %Hg'⟩
       · iexists g, G
         iframe
         ipureintro; exact ⟨Hg.1, Hg.2.1, Hg.2.2.1⟩
       · icases Hgr with (%Hf | #Hv)
         · exact absurd Hf (by decide)
-        ihave Htally := voteTally_add γ i s.term γv G j (mem_cfgOfC_srvs γ hcv L j Hj) $$ [Htally Htokj Hv]
+        icases Hann with (%Hf' | #Hann)
+        · first | exact absurd Hf' (by decide) | simp_all
+        ihave Htally := voteTally_add γ rc.hk i s.term γv G j (mem_cfgOfC_srvs γ hcv L j Hj) $$ [Htally Htokj Hv Hann]
         · iframe; iframe #
-        icases voteTally_facts γ i s.term γv (j :: G) $$ Htally with ⟨Htally, %HG⟩
+        icases voteTally_facts γ rc.hk i s.term γv (j :: G) $$ Htally with ⟨Htally, %HG⟩
         have hlen := nodup_len_le HG.1 HG.2
         have hsub : ∀ x ∈ j :: G, x ∈ cfgOfC γ.cv L := by
           intro x hx
@@ -596,7 +609,8 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           · exact Hg.2.2.1 x hx
       wp_if_destruct
       · -- a quorum: become the leader
-        icases voteTally_votes γ i s.term γv G' $$ Htally with ⟨Hvotes, %HG⟩
+        icases voteTally_votes γ rc.hk i s.term γv G' $$ Htally with ⟨Hvs, %HG⟩
+        icases (BigSepL.bigSepL_sep_eqv).1 $$ Hvs with ⟨#Hvotes, #Hanns⟩
         have hLq : L = Lq := Hg.2.2.2
         have hq : (cfgOfC γ.cv L).length < 2 * G'.length := by
           rw [hLq]; have := Hg'.1; have := Hvn.1; have := Hvn.2; word
@@ -621,6 +635,13 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           isplitr
           · ipureintro; right; right; rfl
           iapply (obsArg_leader' γ i s).2
+          isplitr
+          · iframe #
+          unfold voteQuorum
+          iexists _, G'
+          isplitr
+          · ipureintro; exact hQ
+          iapply (BigSepL.bigSepL_sep_eqv).2
           iframe #
         ihave Hm := Hm $$ %(W32 2) Hsrv Hst [Hlead Hpub Hcc1]
         · iright; iframe Hpub Hcc1; iframe #; ipureintro

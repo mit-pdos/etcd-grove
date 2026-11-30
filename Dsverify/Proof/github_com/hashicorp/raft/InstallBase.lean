@@ -553,8 +553,8 @@ theorem voteMatches_term (sst : StableAbs) (s : SState) (v : w64) (t : Nat) (ht 
     · exact Or.inr (Or.inl (by simp only; omega))
     · exact Or.inr (Or.inr h2)
 
-theorem obsArg_state (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠ stLeader) :
-    ⊢ obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #st) := by
+theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠ stLeader) :
+    ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #st) := by
   apply obsArg_other
   rotate_left
   · intro v hv; rw [interface_mkOk_inj] at hv; exact ⟨st, hv.2.symm⟩

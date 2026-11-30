@@ -149,8 +149,8 @@ theorem ml_obs_ne_leader (st : w32) (h : st ≠ stLeader) :
   exact h (go.IntoValInj.intoVal_inj hv)
 
 include sem package_sem in
-theorem ml_obsArg_follower (γ : GNames) (i : SID) (s : SState) :
-    ⊢ obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #stFollower) := by
+theorem ml_obsArg_follower {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
+    ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #stFollower) := by
   have h := ml_obs_ne_leader (GF := GF) stFollower (by decide)
   exact obsArg_other γ i s _ h (fun v hv => ⟨_, ((interface_mkOk_inj _ _ _ _).1 hv).2.symm⟩)
 

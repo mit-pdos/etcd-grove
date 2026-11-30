@@ -27,10 +27,10 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 /-- `(*Raft).observe`: Runs every registered observer's filter on `Observation{r, d}` (no observer has a channel), lending it `obsArg γ i s d` (#68 H2 R6: and `obsRole rc st0 d`, a role change's quarter of the new role). Takes the observers' read lock (a thread token). -/
 abbrev github_com.hashicorp.raft.Raft.observe.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (d : GoInterface) (tid : Nat) (st0 : w32),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗ obsArg γ i s d ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗ obsArg γ rc.hk i s d ∗
       obsRole rc st0 d ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"observe")) (Val #d))
-  {{ RET #(); obsArg γ i s d ∗ obsRole rc st0 d ∗ rtok tid }}
+  {{ RET #(); obsArg γ rc.hk i s d ∗ obsRole rc st0 d ∗ rtok tid }}
 
 end spec
 

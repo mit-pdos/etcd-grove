@@ -29,10 +29,10 @@ abbrev github_com.hashicorp.raft.Raft.setState.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (st0 st : w32) (s : SState) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗ ghostVar rc.dur.role (1 : Qp).half st0 ∗
      ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ ∗
-     obsArg γ i s (interface.mkOk RaftState.ty #st) ∗ rtok tid }}
+     obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setState")) (Val #st))
   {{ RET #(); ghostVar rc.dur.role (1 : Qp).half st ∗
-      obsArg γ i s (interface.mkOk RaftState.ty #st) ∗ rtok tid }}
+      obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rtok tid }}
 
 end spec
 

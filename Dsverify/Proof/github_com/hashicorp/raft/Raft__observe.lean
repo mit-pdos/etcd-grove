@@ -46,7 +46,7 @@ theorem github_com.hashicorp.raft.Raft.observe.wp_proof :
   wp_auto
   wp_func_lits
   wp_bind (App (App (Val (map.forRange _ _)) (Val _)) (Val _))
-  iapply wp_map_for_range (fun _ _ => iprop(obsArg γ i s d ∗ obsRole rc st0 d ∗ r_ptr ↦ r ∗ o_ptr ↦ d ∗
+  iapply wp_map_for_range (fun _ _ => iprop(obsArg γ rc.hk i s d ∗ obsRole rc st0 d ∗ r_ptr ↦ r ∗ o_ptr ↦ d ∗
     ∃ v : Loc, or_ptr ↦ v)) _ go.uint64 _ m mv _ $$ Hmv
   iintro %keys %Hkeys
   isplitl [Harg Hro r o or]

@@ -58,9 +58,9 @@ theorem obsRole_other (rc : RCtx GF) (st0 : w32) (t : go.GoType) (x : val) (h : 
 variable [package_sem : github_com.hashicorp.raft.Assumptions] in
 include sem package_sem in
 /-- (#68 H2 R6) `obsArg` and `obsRole` of an observation of another named type than `RaftState`. -/
-theorem obsArgRole_other (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st0 : w32) (t : go.GoType)
+theorem obsArgRole_other {hk : RaftHooks GF} (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st0 : w32) (t : go.GoType)
     (x : val) (h : t ≠ RaftState.ty) :
-    ⊢ obsArg (GF := GF) γ i s (interface.mkOk t x) ∗ obsRole rc st0 (interface.mkOk t x) := by
+    ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk t x) ∗ obsRole rc st0 (interface.mkOk t x) := by
   isplitl
   · iapply obsArg_other γ i s _ (mkOk_ne_leaderObs _ _ h) (mkOk_not_raftState _ _ h)
   · iapply obsRole_other rc st0 t x h

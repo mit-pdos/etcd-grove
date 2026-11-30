@@ -480,15 +480,15 @@ theorem isRaftErr_global (c : RaftErr) (e : GoInterface) :
 
 /-! ## Observers -/
 
-theorem obsArg_other (γ : GNames) (i : SID) (s : SState) (d : GoInterface) (h : d ≠ leaderObs)
+theorem obsArg_other {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (d : GoInterface) (h : d ≠ leaderObs)
     (h2 : ∀ v, d = interface.mkOk RaftState.ty v → ∃ st : w32, v = #st) :
-    ⊢ obsArg (GF := GF) γ i s d := by
+    ⊢ obsArg (GF := GF) γ hk i s d := by
   unfold obsArg
   rw [if_neg h]
   ipureintro; exact h2
 
-theorem obsArg_leader (γ : GNames) (i : SID) (s : SState) :
-    obsArg (GF := GF) γ i s leaderObs ⊣⊢ leaderIs γ s.term i := by
+theorem obsArg_leader {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
+    obsArg (GF := GF) γ hk i s leaderObs ⊣⊢ leaderIs γ s.term i ∗ voteQuorum γ hk i s.term := by
   unfold obsArg
   rw [if_pos rfl]
   exact ⟨.rfl, .rfl⟩
