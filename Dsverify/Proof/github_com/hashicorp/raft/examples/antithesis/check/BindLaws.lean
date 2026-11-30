@@ -163,6 +163,17 @@ theorem entryRel_beq {g1 g2 : G.Entry} {x1 x2 : Entry} (h1 : entryRel g1 x1) (h2
   cases g1; cases g2
   simp only [github_com.hashicorp.raft.examples.antithesis.check.Entry.mk.injEq, and_assoc]
 
+/-- A built `*Req` frozen. -/
+theorem reqPtrOwn_persist (p : Loc) (r : Req) : reqPtrOwn (GF := GF) p r ⊢ |==> reqPtrRO p r := by
+  iintro Hp
+  iunfold reqPtrOwn at Hp
+  icases Hp with ⟨%g, Hg, #Hr⟩
+  ipersist Hg
+  imodintro
+  iunfold reqPtrRO
+  iexists g
+  iframe Hg Hr
+
 end laws
 
 end HraftCheck
