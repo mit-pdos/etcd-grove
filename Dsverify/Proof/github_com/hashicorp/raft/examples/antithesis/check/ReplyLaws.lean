@@ -1,9 +1,10 @@
 /-
 Lean-first (no Rocq counterpart).
 
-# An owned `*Undo`'s field stores (#68 H1 P2, 2026-11-29)
+# Laws of the proofs of `Return`, `SnapStore`, `LogDelete` (#68 H1 P2, 2026-11-29)
 
-`LogDelete` and `SnapStore` set the `Keep` and `Suffix` of `Pre`'s fresh result before `Remember`.
+A fold's prefix one step longer (the loops over `Msgs`), and an owned `*Undo`'s field stores
+(`LogDelete` and `SnapStore` set the `Keep` and `Suffix` of `Pre`'s fresh result before `Remember`).
 -/
 module
 
@@ -18,6 +19,18 @@ set_option autoImplicit false
 namespace Perennial
 namespace EtcdGrove
 namespace HraftCheck
+
+/-- A fold that evaluates: its prefix one element longer evaluates, through the step's value. -/
+theorem foldlM_take_step {α β : Type} {f : β → α → EvalM β} {b r acc : β} {l : List α} {i : Nat} {x : α}
+    (h : l.foldlM f b = .ok r) (hx : l[i]? = some x) (hi : (l.take i).foldlM f b = .ok acc) :
+    ∃ acc', f acc x = .ok acc' ∧ (l.take (i + 1)).foldlM f b = .ok acc' := by
+  rw [← List.take_append_drop (i + 1) l, List.foldlM_append] at h
+  obtain ⟨r1, h1, -⟩ := bind_ok h
+  refine ⟨r1, ?_, h1⟩
+  rw [List.take_add_one, hx, Option.toList_some, List.foldlM_append, hi] at h1
+  simp only [ok_bind, List.foldlM_cons, List.foldlM_nil] at h1
+  obtain ⟨y, hy, h2⟩ := bind_ok h1
+  cases h2; exact hy
 
 open Iris Iris.BI Iris.ProofMode
 

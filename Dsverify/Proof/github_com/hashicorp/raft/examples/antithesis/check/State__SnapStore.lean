@@ -28,7 +28,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.check.
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.check.State__Machine
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.BindLaws
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.OpsP2Laws
-public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.UndoLaws
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.ReplyLaws
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Within.OkP
 
 @[expose] public section

@@ -20,6 +20,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.check.
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.check.factsHas
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.BindLaws
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Within.OkP
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.ReplyLaws
 
 @[expose] public section
 
@@ -45,18 +46,6 @@ def State.Return_snapStep (ev : Event) (n : Str) (a : Bool) (m : Fact) : EvalM B
         (do pure (decide (m.index ≥ (← (← ev.req_).index_))))) then
     return true
   return a
-
-/-- A fold that evaluates: its prefix one element longer evaluates, through the step's value. -/
-theorem foldlM_take_step {α β : Type} {f : β → α → EvalM β} {b r acc : β} {l : List α} {i : Nat} {x : α}
-    (h : l.foldlM f b = .ok r) (hx : l[i]? = some x) (hi : (l.take i).foldlM f b = .ok acc) :
-    ∃ acc', f acc x = .ok acc' ∧ (l.take (i + 1)).foldlM f b = .ok acc' := by
-  rw [← List.take_append_drop (i + 1) l, List.foldlM_append] at h
-  obtain ⟨r1, h1, -⟩ := bind_ok h
-  refine ⟨r1, ?_, h1⟩
-  rw [List.take_add_one, hx, Option.toList_some, List.foldlM_append, hi] at h1
-  simp only [ok_bind, List.foldlM_cons, List.foldlM_nil] at h1
-  obtain ⟨y, hy, h2⟩ := bind_ok h1
-  cases h2; exact hy
 
 /-- What a step of the append fold evaluated, condition by condition (Go's `&&`, short-circuit). -/
 theorem State.Return_appStep_cases {ev : Event} {n : Str} {a r : Bool} {m : Fact}
