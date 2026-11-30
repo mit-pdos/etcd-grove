@@ -33,7 +33,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.SetHe
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.SetHeartbeatHandler.spec (GF := GF) (hG := hG) := by
-  intro t γ snapP i W C cb
+  intro t γ snapP wa i W C cb
   wp_start as ⟨#Ht, #Hh⟩
   unfold isTrans
   iNamed Ht

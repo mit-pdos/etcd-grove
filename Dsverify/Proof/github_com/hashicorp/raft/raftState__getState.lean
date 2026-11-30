@@ -30,8 +30,8 @@ open github_com.hashicorp.raft proto gprot
 
 theorem github_com.hashicorp.raft.raftState.getState.wp_proof :
     github_com.hashicorp.raft.raftState.getState.spec (GF := GF) (hG := hG) := by
-  constructor
-  · intro r rc st
+  refine ⟨?_, ?_, ?_⟩
+  · intro r rc i st q
     wp_start as ⟨#Hcell, Hg⟩
     wp_method_call; wp_call
     wp_auto
@@ -42,19 +42,19 @@ theorem github_com.hashicorp.raft.raftState.getState.wp_proof :
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
-    icases Hi with ⟨%x, Hpt, Hg', %hx⟩
+    icases Hi with ⟨%x, Hpt, Hg', Hro, %hx⟩
     iexists x
     iframe Hpt
     iintro Hpt
     imod Hmask with -
     ihave %he := ghostVar_agree _ _ _ _ _ $$ Hg Hg'
-    imod Hclose $$ [Hpt Hg'] with -
+    imod Hclose $$ [Hpt Hg' Hro] with -
     · inext; iexists x; iframe; ipureintro; exact hx
     imodintro
     wp_auto
     subst he
     iapply HΦ $$ Hg
-  · intro r rc
+  · intro r rc i
     wp_start as #Hcell
     wp_method_call; wp_call
     wp_auto
@@ -65,17 +65,41 @@ theorem github_com.hashicorp.raft.raftState.getState.wp_proof :
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
-    icases Hi with ⟨%x, Hpt, Hg', %hx⟩
+    icases Hi with ⟨%x, Hpt, Hg', Hro, %hx⟩
     iexists x
     iframe Hpt
     iintro Hpt
     imod Hmask with -
-    imod Hclose $$ [Hpt Hg'] with -
+    imod Hclose $$ [Hpt Hg' Hro] with -
     · inext; iexists x; iframe; ipureintro; exact hx
     imodintro
     wp_auto
     iapply HΦ
     ipureintro; exact hx
+  · -- (#68 H2b, helper rx) the client's peek at its mirror, at the read
+    intro r rc i Q
+    wp_start as ⟨#Hcell, Hpeek⟩
+    wp_method_call; wp_call
+    wp_auto
+    wp_apply_core sync.atomic.wp_LoadUint32 _ (DFrac.own 1) $$ [] [-]
+    · iPkgInit
+    unfold stateCell
+    imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hcell with ⟨Hi, Hclose⟩
+    iapply fupd_mask_intro Std.LawfulSet.empty_subset
+    iintro Hmask
+    inext
+    icases Hi with ⟨%x, Hpt, Hg', Hro, %hx⟩
+    iexists x
+    iframe Hpt
+    iintro Hpt
+    imod Hmask with -
+    imod Hpeek $$ %x [Hro Hg'] with ⟨Hro, Hg', HQ⟩
+    · iframe Hro Hg'
+    imod Hclose $$ [Hpt Hg' Hro] with -
+    · inext; iexists x; iframe; ipureintro; exact hx
+    imodintro
+    wp_auto
+    iapply HΦ $$ HQ
 
 end proof
 

@@ -7,7 +7,9 @@ persistent), given the laws the store's generic writes need of them (`store.Crea
 driver's key and object; `RWLaws` at its delete and update steps). Its instances: `call.spec` (in process,
 `k8sAu1`/`k8sAuRW`, laws `k8sAu1_kvAu1`, `k8sAuRW_laws`; `Proof/.../etcd3/call.lean`) and `callD.spec` (the
 shared KV, `k8s_dist.k8sAu1D`/`k8sAuRWD`, laws `k8sAu1D_optPut`, `k8sAuRWD_laws`; `Proof/.../etcd3/callD.lean`).
-A `Get`'s and a list's updates, the premises and the post are `call.spec`'s.
+A `Get`'s and a list's updates and the premises are `call.spec`'s; the post is `call.spec`'s and `callCompOk`
+(`compacted`'s answer on the output's `Raw` error, with its provenance: K10-37), and (K10-41) the `Raw`'s error
+is a pointer if it is a `*StorageError` (`errPtrVal`) and its events are `nil`.
 -/
 module
 
@@ -68,11 +70,13 @@ abbrev call.specG : Prop :=
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.call))
       (Val #(interface.mkOk (go.GoType.PointerType k8s_io.apiserver.pkg.storage.etcd3.store.ty)
         #sp))) (Val #x))
-  {{ (y : Output), RET #y; threadTok ∗ (⌜plainOut y = otherL⌝ ∨
+  {{ (y : Output), RET #y; threadTok ∗
+      (⌜plainOut y = otherL ∧ (x.Kind' ≠ W64 5 → y.Raw'.Events' = slice.nil)⌝ ∨
       ∃ σ : KVState, (if x.Kind' = W64 4 then
           iprop(∃ R : w64, □ QL R σ ∗ ⌜plainOut y = tooLargeL ∨ R = W64 (σ.rev : Int)⌝)
         else callAt x Φ Q σ) ∗
-        ⌜plainOut y = callOut c eD eU x σ⌝ ∗ k8s_correctness.rawOk x y) }}
+        ⌜plainOut y = callOut c eD eU x σ⌝ ∗ k8s_correctness.rawOk x y) ∗ callCompOk x QL y ∗
+      ⌜errPtrVal y.Raw'.Err' ∧ y.Raw'.Events' = slice.nil⌝ }}
 
 end spec
 

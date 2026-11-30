@@ -53,13 +53,13 @@ theorem github_com.hashicorp.raft.commitment.setConfiguration.wp_proof
   iframe Hnc
   ihave #HidxN := llogPre_idx γ s.term s.log _ eN HeNent $$ Hpre
   wp_apply wp_with_defer as %defer Hdefer
-  unfold isCommitment
-  icases Hcm with ⟨-, #Hmu⟩
+  unfold isCommitment isCommitmentG
+  icases Hcm with ⟨%γcm, -, #Hmu⟩
   wp_method_call
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hmu] as ⟨Hlocked, Hinv⟩
   unfold commitInv
-  icases Hinv with ⟨%ch, %mi, %mm, %ci, %si, %n0, %p', %e, Hch, #Hchn, Hmi, Hmm, Hcc', #He, %Hdom, #Hacks, Hci, #Hcio, #Hsip, #Hn0, %Hsi, #Hl, -⟩
+  icases Hinv with ⟨%ch, %mi, %mm, %ci, %si, %n0, %p', %e, Hch, #Hchn, Hmi, Hmm, Hcc', #He, %Hdom, #Hacks, Hci, Hcia, #Hcio, #Hsip, #Hn0, %Hsi, #Hl, -⟩
   ihave %Hpp := ccfgOwn_agree γ i s.term p p' $$ [Hcc Hcc']
   · iframe
   subst Hpp
@@ -168,7 +168,7 @@ theorem github_com.hashicorp.raft.commitment.setConfiguration.wp_proof
     have h2 := Hssok.2.2.2.2
     omega
   wp_auto
-  wp_apply (wp_recalculate γ i s.term cm) $$ [Hch Hmi Hmm2 Hci Hcc'] as Hinv
+  wp_apply (wp_recalculate γ rc i s.term cm γcm) $$ [Hch Hmi Hmm2 Hci Hcc' Hcia] as Hinv
   · unfold commitInv
     iexists ch, mi2, mm2, ci, si, n0, lastCfgIdx s.log, eN
     iframe; iframe #

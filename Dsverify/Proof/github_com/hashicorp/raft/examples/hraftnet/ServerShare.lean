@@ -54,6 +54,10 @@ structure HK (GF : BundledGFunctors) where
   fr : GName
   W : net.rpc.RpcWorld GF
   sh : GName
+  /-- (#68 H2b, helper rf) Every protocol's clients' predicate on commands (`GNames.cp`) holds of the
+  commands the kit's clients submit, at most 1000 bytes (`Sys.try`'s premise: Go's `command(c, seq, x)`,
+  a byte, an 8-byte id and an 8-byte value): `True` for the kit's own protocols (`alloc_names`' default). -/
+  cpLe : ∀ n d, d.length ≤ 1000 → (γs n).cp d
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -76,7 +80,7 @@ def apiSvcK (K : HK GF) : net.rpc.MethodSpec GF :=
 /-- The transport's service spec at server `j`'s address (`svcK`: the drawn protocol's `raftSvc`
 of `j`'s raft address). -/
 def raftSvcK (K : HK GF) (j : Nat) : net.rpc.MethodSpec GF :=
-  svcK K.γc (fun n => raftSvc (K.γs n) (snapP (K.γs n) (K.fcs n)) (sidOf (W64 (j : Int))))
+  svcK K.γc (fun n => raftSvc (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 (j : Int))))
 
 /-- **The world's services at the servers' addresses** (`K.D.srvA[j-1]` is server `j`'s):
 `RaftRPC` and `API`, nothing else; raw net/rpc (no handshake). -/
@@ -86,16 +90,45 @@ def kitSS (K : HK GF) : Prop :=
       (if svc = rpctransport.svcName then some (raftSvcK K j)
        else if svc = go!"API" then some (apiSvcK K) else none)
 
-/-- The protocol of size `n`: the deployment's servers, the first configuration `bootSrvs n`. -/
+/-- (#68 H2b, helper sv) **The `API` half of `kitSS`**: the servers' addresses serve the drawn protocol's
+API (`apiSvcK`). It is all the clients and the admin use of the world's services, so a deployment whose
+servers serve another `RaftRPC` (the traced deployment's, with the tracer's annotations) gives it too. -/
+def kitAPI (K : HK GF) : Prop :=
+  ∀ (j : Nat), 1 ≤ j → j ≤ K.D.ns → K.W.SS (K.D.srvA.getD (j - 1) go!"") go!"API" = some (apiSvcK K)
+
+theorem kitSS_api (K : HK GF) (h : kitSS K) : kitAPI K := by
+  intro j h1 h2
+  rw [h j go!"API" h1 h2, if_neg (by decide), if_pos rfl]
+
+/-- The protocol of size `n`: the deployment's servers, the first configuration `bootSrvs n`, configuration
+changes allowed (`cfgFixed = false`: the kit's admin changes membership). -/
 def γsOk (K : HK GF) : Prop :=
   ∀ n, N0Ok K.D.ns n → (K.γs n).srvs = sidsUpTo K.D.ns ∧ (K.γs n).g = genesisOf (bootSrvs n) ∧
-    (K.γs n).cv = cfgDec (sidsUpTo K.D.ns)
+    (K.γs n).cv = cfgDec (sidsUpTo K.D.ns) ∧ (K.γs n).cfgFixed = false
 
-/-- Server `j`'s share of the protocol `γ` (`gprot.alloc_init`'s). -/
+/-- (#68 H2b, hook R9) **The kit's image invariants**: of each server's two quarters, the kit's goes in an
+invariant of its own. -/
+theorem imgInvs_alloc (γ : GNames) (E : CoPset) (L : List SID) :
+    ([∗list] i ∈ L, imgQ (GF := GF) γ i (img0 γ.cv γ.g i) ∗ imgQ γ i (img0 γ.cv γ.g i)) ⊢ |={E}=>
+      [∗list] i ∈ L, imgQ γ i (img0 γ.cv γ.g i) ∗ inv (nroot .@ "hraftimg") iprop(∃ m : Img, imgQ γ i m) := by
+  induction L with
+  | nil => iintro -; imodintro; iapply BigSepL.bigSepL_nil.2; itrivial
+  | cons a l ih =>
+    iintro H
+    ihave ⟨⟨Hq1, Hq2⟩, H⟩ := BigSepL.bigSepL_cons.1 $$ H
+    imod inv_alloc (nroot .@ "hraftimg") E iprop(∃ m : Img, imgQ γ a m) $$ [Hq2] with #Hinv
+    · inext; iexists _; iexact Hq2
+    imod ih $$ H with H
+    imodintro
+    iapply BigSepL.bigSepL_cons.2
+    iframe; iframe #
+
+/-- Server `j`'s share of the protocol `γ` (`gprot.alloc_init`'s; #68 H2b, hook R9: raft's quarter of its image,
+and the kit's quarter in an invariant of its own, `imgLaw_inv`, `imgFree_inv`). -/
 def srvBundle (γ : GNames) (i : SID) : IProp GF :=
   iprop(isSrv γ i ∗ srvOwn γ i (initSrv γ.cv γ.g i) ∗ durView γ i (1 : Qp).half 0 ∗
     termCouple γ i (initSrv γ.cv γ.g i).term ∗ logCouple γ i (initSrv γ.cv γ.g i).log ∗
-    cidxCouple γ i 0)
+    cidxCouple γ i 0 ∗ imgQ γ i (img0 γ.cv γ.g i) ∗ inv (nroot .@ "hraftimg") iprop(∃ m : Img, imgQ γ i m))
 
 /-- What server `j` runs raft with in the protocol of size `n`. -/
 def srvPkg (K : HK GF) (n j : Nat) : IProp GF :=
@@ -144,35 +177,35 @@ theorem answers_err (ok : List w8 → IProp GF) (Φ : List w8 → GoString → I
   iapply H $$ %msg
   ipureintro; exact h
 
-theorem raftSvc_errOk (γ : GNames) (snapP : Nat → List w8 → IProp GF) (j : SID) :
-    ⊢ net.rpc.errOk (raftSvc (GF := GF) γ snapP j) := by
+theorem raftSvc_errOk (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wan : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (j : SID) :
+    ⊢ net.rpc.errOk (raftSvc (GF := GF) γ snapP wan j) := by
   unfold net.rpc.errOk
   iintro !> %m %args %Φ %msg %Hmsg HS
   have hne := net.rpc.srvErrMsg_ne msg Hmsg
   unfold raftSvc
   by_cases h1 : m = go!"AppendEntries"
   · rw [if_pos h1]
-    icases HS with ⟨%v, %snd, %T, %prev, %pt, %ents, %lci, %ss, -, -, HA⟩
+    icases HS with ⟨%v, %snd, %T, %prev, %pt, %ents, %lci, %ss, -, -, -, HA⟩
     imodintro; iapply answers_err _ _ msg hne $$ HA
   rw [if_neg h1]
   by_cases h2 : m = go!"RequestVote"
   · rw [if_pos h2]
-    icases HS with ⟨%v, %c, %T, %li, %lt, -, -, HA⟩
+    icases HS with ⟨%v, %c, %T, %li, %lt, -, -, -, HA⟩
     imodintro; iapply answers_err _ _ msg hne $$ HA
   rw [if_neg h2]
   by_cases h3 : m = go!"RequestPreVote"
   · rw [if_pos h3]
-    icases HS with ⟨%v, %c, %T, -, HA⟩
+    icases HS with ⟨%v, %c, %T, -, -, HA⟩
     imodintro; iapply answers_err _ _ msg hne $$ HA
   rw [if_neg h3]
   by_cases h4 : m = go!"InstallSnapshot"
   · rw [if_pos h4]
-    icases HS with ⟨%v, %snd, %T, %s, %st, -, -, HA⟩
+    icases HS with ⟨%v, %snd, %T, %s, %st, -, -, -, HA⟩
     imodintro; iapply answers_err _ _ msg hne $$ HA
   rw [if_neg h4]
   by_cases h5 : m = go!"TimeoutNow"
   · rw [if_pos h5]
-    icases HS with ⟨%h, %c, -, HA⟩
+    icases HS with ⟨%h, %c, -, -, HA⟩
     imodintro; iapply answers_err _ _ msg hne $$ HA
   rw [if_neg h5]
   icases HS with %HF

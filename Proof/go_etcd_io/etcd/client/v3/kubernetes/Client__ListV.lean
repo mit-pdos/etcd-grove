@@ -194,18 +194,27 @@ theorem Client.List.wp_proofV (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
       ihave Ho := Heo $$ %(And.intro hck Hg.2)
       iunfold k8s.rangeErrSound at Ho
       iunfold k8s.rangeErrSound
-      icases Ho with ⟨%dd, #Hdd, #Ho⟩
+      icases Ho with ⟨%dd, #Hdd, #Ho, #Hoc⟩
       iexists dd
       iframe Hdd
-      imodintro
-      iintro %Hd %Hty
-      ihave Hs := Ho $$ %Hd %Hty
-      icases Hs with ⟨%R0, %σ, #HQ, %Hσ⟩
       subst hQ
-      iexists (xs.getD 0 (W64 0)), σ
-      iframe HQ
-      ipureintro
-      exact Hσ)
+      isplitl []
+      · imodintro
+        iintro %Hd %Hty
+        ihave Hs := Ho $$ %Hd %Hty
+        icases Hs with ⟨%R0, %σ, #HQ, %Hσ⟩
+        iexists (xs.getD 0 (W64 0)), σ
+        iframe HQ
+        ipureintro
+        exact Hσ
+      · imodintro
+        iintro %Hd %Hty
+        ihave Hs := Hoc $$ %Hd %Hty
+        icases Hs with ⟨%R0, %σ, %crev, #HQ, %Hσ⟩
+        iexists (xs.getD 0 (W64 0)), σ, crev
+        iframe HQ
+        ipureintro
+        exact Hσ)
 
 end proof
 

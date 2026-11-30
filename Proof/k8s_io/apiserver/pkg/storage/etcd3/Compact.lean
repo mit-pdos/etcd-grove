@@ -27,6 +27,7 @@ public import Spec.k8s_io.klog.v2.V
 public import Spec.k8s_io.klog.v2.Verbose__Infof
 public import Proof.go_etcd_io.etcd.client.v3.ClientCallLaws
 public import Proof.go_etcd_io.etcd.client.v3.KVMembers
+public import Proof.ReceiptTactics
 
 @[expose] public section
 
@@ -109,7 +110,8 @@ theorem Compact.wp_proof
   · ipureintro; rfl
   iintro %sl2 ⟨Hsl2, -⟩
   ipersist Hsl2
-  wp_auto
+  wp_take_receipt as Hr
+  (try wp_auto)
   generalize hsl2 : slice.mk sl2 _ _ = tsl
   ihave #Hops : opsAt tsl [opPutModel compactRevKey (fmtInt rev (W64 10)) []] $$ []
   · iunfold opsAt
@@ -176,7 +178,7 @@ theorem Compact.wp_proof
     simp [TxnModel.empty, clientTxn, linkv.cmpOf, compareM, cmpKeyM, clientTOp]
   ihave #Hcas' := Hcas
   iunfold casOk at Hcas'
-  ihave Hau := Hcas' $$ %ev %rev Hev Hrev
+  ihave Hau := Hcas' $$ %ev %rev Hev Hrev Hr
   wp_apply (hK.casCommit tp γk hsame ci cd ⟨casClientTxn ev rev, true, true, true⟩ ev rev
       (casPost γk Seen recorded ev rev) rfl) $$ [$Hlt Hobj Hau]
     as %resp %err ⟨Hlt, Hout⟩

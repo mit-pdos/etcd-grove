@@ -237,8 +237,8 @@ the file's last successful sync (or boot, or crash), stamped 0. -/
 abbrev Cands := List (w8 × Nat)
 
 /-- A regular file: its page cache (`cache b` is byte `b` as reads see it below the size; past the
-size, what its page holds there), each byte's crash candidates, its size, the sizes a crash may
-leave it at, and the stamps of its resizes. -/
+size, what its page holds there), each byte's crash candidates, its size, and the sizes a crash may
+leave it at. -/
 structure OsFile where
   cache : Nat → w8
   cand : Nat → Cands

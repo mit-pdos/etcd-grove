@@ -35,14 +35,15 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
     (wp_deliver : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.deliver.spec (GF := GF) (hG := hG))
     (wp_toSnapResp : github_com.hashicorp.raft.examples.hraftnet.rpctransport.toSnapResp.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.InstallSnapshot.spec (GF := GF) (hG := hG) := by
-  intro s γ snapP i W C args reply w v snd T s0 st
-  wp_start as ⟨#Hr, Hargs, Hown, Hreq, Hrep⟩
+  intro s γ snapP wa i W C args reply w v snd T s0 st
+  wp_start as ⟨#Hr, Hargs, Hown, Hreq, Hwr, Hrep⟩
   iunfold isRcv at Hr
   icases Hr with ⟨%t, #Hs, #Ht⟩
   unfold snapReqOwn hdrOwn
   icases Hown with ⟨%Hw, ⟨%Hpv, Hid, Had⟩, Hld, Hpe, Hcf, Hda⟩
   wp_auto
   wp_apply wp_fromSnapReq $$ [$Hargs $Hid $Had $Hld $Hpe $Hcf] as %p ⟨Hargs, Hid, Had, Hld, Hpe, Hcf, %i0, %d0, %c0, %c1, %c2, Hp, Hi0, Hd0, Hc0, Hc1, Hc2⟩
+  ipersist Hp
   ihave #Hio : isPkgInit (PROP := IProp GF) pkg_id.io $$ []
   · iPkgInit
   ihave #Hss : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.snapstore $$ []
@@ -62,18 +63,18 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
   ipersist Hc0
   ipersist Hc1
   ipersist Hc2
-  wp_apply wp_deliver t γ snapP i W C (interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.InstallSnapshotRequest.ty) #p)
+  wp_apply wp_deliver t γ snapP wa i W C (interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.InstallSnapshotRequest.ty) #p)
       (interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.examples.snapstore.Reader.ty) #rd) false
       (github_com.hashicorp.raft.rpcRespAnyP github_com.hashicorp.raft.InstallSnapshotResponse.ty
-        (fun q => iprop(∃ rp : github_com.hashicorp.raft.InstallSnapshotResponse, q ↦ rp ∗ github_com.hashicorp.raft.isResp γ rp)))
-      $$ [$Ht Hp HR HsP] as %res %err ⟨%r, ⟨%Hres, %Herr⟩, Hq⟩
+        (github_com.hashicorp.raft.isRespQ γ (wa i) snd T s0 st))
+      $$ [$Ht Hp HR HsP Hwr] as %res %err ⟨%r, ⟨%Hres, %Herr⟩, Hq⟩
   · iintro %ch %γc #Hbag
     isplit
     · unfold github_com.hashicorp.raft.rpcP
       iright
       unfold github_com.hashicorp.raft.isRpcP
       iexists p, _, snd, T, s0, st, v.data, ⟨go.GoType.PointerType github_com.hashicorp.raft.examples.snapstore.Reader.ty, #rd⟩, γc
-      iframe Hp Hbag
+      iframe Hp Hbag Hwr
       isplitr
       · ipureintro; exact ⟨rfl, rfl⟩
       isplitr [HR HsP]
@@ -108,8 +109,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
         iframe Hsr HR Heof HsP
         ipureintro; exact ⟨Hwt, Hvlen⟩
     · iintro %Hf; exact absurd Hf (by simp)
-  unfold github_com.hashicorp.raft.rpcRespAnyP
-  icases Hq with (%Hne | ⟨%q, ⟨%He, %Hr⟩, %rp, Hq, Hrp⟩)
+  unfold github_com.hashicorp.raft.rpcRespAnyP github_com.hashicorp.raft.isRespQ
+  icases Hq with (%Hne | ⟨%q, ⟨%He, %Hr⟩, %rp, Hq, Hrp, HA⟩)
   · rcases err with ei | _
     · wp_auto
       simp only [installFailed]
@@ -126,7 +127,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
         isplitl
         · iapply ownSlice_nil
         · iapply ownSlice_nil
-      · ileft; ipureintro; rfl
+      · isplitl
+        · ileft; ipureintro; rfl
+        · unfold wAnn; ileft; ipureintro; rfl
     · exfalso; exact Hne Herr
   · rw [Herr] at He
     rw [Hres] at Hr
@@ -145,10 +148,12 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
       isplitr
       · ipureintro; rfl
       iframe Hi1 Hd1
-    · iright
-      isplitr
-      · ipureintro; rfl
-      iexact Hterm
+    · isplitr [HA]
+      · iright
+        isplitr
+        · ipureintro; rfl
+        iexact Hterm
+      · unfold wAnn; iright; iexact HA
 
 end proof
 

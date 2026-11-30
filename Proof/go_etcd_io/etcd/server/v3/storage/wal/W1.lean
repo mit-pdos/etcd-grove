@@ -23,8 +23,10 @@ word and the record pass `decodeRecord`'s checks and the reader's CRC-record che
 changed (the candidate `valAt (cand b) n` reads, the last stamped at most `n`, `latestAt`, is stamped
 in `(0, n]`). The semantics lets a crash mix the bytes of a frame from any of their candidates; W1
 says a mix that is no such moment (a frame partly changed since the sync, or mixed from several
-changes) does not pass the reader. (Until W1's next step the core is all of the record's bytes, its
-`Type` field, bytes 8-9 of every frame etcd writes, included: more than the approved text's bytes.)
+changes) does not pass the reader. (The core is all of the record's bytes, its `Type` field, bytes
+8-9 of every frame etcd writes, included: more than the approved text's bytes. Kept so by the user's
+decision, 2026-11-30, `notes/axiom-review/w1-restate.md` §30: exempting bytes 8-9 lets the reader
+accept a torn frame's `Type`-0 record and go on, which the WAL's specs cannot state.)
 
 A change is any change the file system announced, a `pwrite` or a resize (`ftruncate`, `fallocate`'s
 growth, `open`'s `O_TRUNC`, which announce zeros: `OsChange.ofResize`); W1 does not tell them apart.
@@ -46,9 +48,9 @@ is the WAL's own assumption (etcd relies on the CRC to reject torn tails: `decod
   justify it. In reachable states the byte under a fresh frame is a zero (`fallocate`'s zeros,
   `ZeroToEnd` and F-Z's fdatasync before any append, plan §2.4 item 2), so the torn type is 0,
   `ReadAll`'s "unexpected block type" error; but a stale `N.tmp` (`nonissues/etcd-wal-cut-reuses-stale-tmp.md`)
-  has nonzero bytes under its headers, though it is fsynced before it is named `.wal`. Deciding
-  whether to keep W1 as stated, or to weaken it to the `Data` bytes and prove the type field's case
-  from wire facts (W3), is the user's.
+  has nonzero bytes under its headers, though it is fsynced before it is named `.wal`. The user
+  decided (2026-11-30) to keep W1 as stated, not to weaken it to the `Data` bytes and prove the type
+  field's case from wire facts (W3).
 
 **What W1 excludes beyond collisions (for the review).** In a real run the reader accepts a frame
 only if its core is the intended one (or on a collision, or a torn `Type`, above), but W1 asks more: that

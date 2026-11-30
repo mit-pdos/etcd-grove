@@ -178,19 +178,20 @@ theorem srvVacant_conv (rc1 rc2 : RCtx GF) (X : SrvDur) (lat' : SnapLatest)
 /-- **The restart's vacant state** (see the file header), at the views `A`, `S`, `lat'` of the next generation's
 stores (`rc'`: its `ownL`, `ownS`, `ownSS`, `snapP`), with `RecOk`. `hcont`: `RecOk`'s clause on the latest
 snapshot's index being stored when a key below it is (not derivable from `deadCore`: r6x/REQUESTS.md R1). -/
-theorem rst_vacant_core [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E) (rc rc' : RCtx GF) (X : SrvDur) (A : LogAbs) (S : StableAbs)
+theorem rst_vacant_core [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E) (N : Namespace)
+    (hEN : ↑N ⊆ E ∧ ↑gprotN ⊆ E \ ↑N) (rc rc' : RCtx GF) (X : SrvDur) (A : LogAbs) (S : StableAbs)
     (lat' : SnapLatest) (svs : List github_com.hashicorp.raft.Server)
     (h : rc'.snapP = rc.snapP ∧ A.m = X.A.m ∧ A.ci = X.A.ci ∧ A.staged = W64 0 ∧ S = X.D ∧
       (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0))) (hfx : rc'.fx = rc.fx)
     (hcont : X.dp = none → ∀ k e, X.A.m.lookup k = some e → k ≤ latIdx X.lat →
       ∃ e', X.A.m.lookup (latIdx X.lat) = some e') :
-    Inv γ ∗ deadCore γ rc i X ∗ latSrvs X.lat svs ∗ rc'.ownL A ∗ rc'.ownS S ∗ rc'.ownSS lat' ∗
+    Inv γ ∗ imgFree γ N i ∗ deadCore γ rc i X ∗ latSrvs X.lat svs ∗ rc'.ownL A ∗ rc'.ownS S ∗ rc'.ownSS lat' ∗
       latEquiv X.lat lat' svs ⊢ |={E}=> ∃ X' : SrvDur, srvVacant γ rc' i X' ∗ ⌜RecOk X'⌝ := by
   obtain ⟨hsnap, hAm, hAci, hAst, hS, I, hI, hA⟩ := h
-  iintro ⟨#HI, Hc, #Hl, HL, HS, HSS, He⟩
-  imod (dead_vacant γ rc i hE { rc' with ownSS := fun l => iprop(⌜l = X.lat⌝) } X A S X.lat
-      ⟨hAm, hAci, by rw [hAst]; simp, hS, rfl, hsnap⟩ hfx) $$ [HI Hc HL HS] with ⟨%X1, Hv, %h1⟩
-  · iframe HI Hc HL HS; ipureintro; rfl
+  iintro ⟨#HI, #HF, Hc, #Hl, HL, HS, HSS, He⟩
+  imod (dead_vacant γ rc i hE N hEN { rc' with ownSS := fun l => iprop(⌜l = X.lat⌝) } X A S X.lat
+      ⟨hAm, hAci, by rw [hAst]; simp, hS, rfl, hsnap⟩ hfx) $$ [HI HF Hc HL HS] with ⟨%X1, Hv, %h1⟩
+  · iframe HI HF Hc HL HS; ipureintro; rfl
   obtain ⟨hc0, htp, hA1, hD1, hlat1, hlog1, hdur1, hdp1⟩ := h1
   ihave ⟨Hv, %hq⟩ := srvVacant_conv γ i { rc' with ownSS := fun l => iprop(⌜l = X.lat⌝) } rc' X1 lat' svs
       rfl rfl rfl rfl $$ [Hv HSS He]
@@ -230,15 +231,16 @@ theorem rst_vacant_core [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprot
 
 /-- **The restart's vacant state from the heap-free dead state** (`deadCoreH`, what crosses the crash), at the new
 generation's snapshot store view `lat'` whose slice holds the same servers (`latEquiv`). -/
-theorem rst_vacant [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E) (rc rc' : RCtx GF) (X : SrvDur)
+theorem rst_vacant [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E) (N : Namespace)
+    (hEN : ↑N ⊆ E ∧ ↑gprotN ⊆ E \ ↑N) (rc rc' : RCtx GF) (X : SrvDur)
     (A : LogAbs) (S : StableAbs) (lat' : SnapLatest) (svs : List github_com.hashicorp.raft.Server)
     (h : rc'.snapP = rc.snapP ∧ A.m = X.A.m ∧ A.ci = X.A.ci ∧ A.staged = W64 0 ∧ S = X.D ∧
       (∃ I : DiskImg, I.Ok ∧ A = I.absL (W64 0)))
     (hcont : X.dp = none → ∀ k e, X.A.m.lookup k = some e → k ≤ latIdx X.lat →
       ∃ e', X.A.m.lookup (latIdx X.lat) = some e') :
-    Inv γ ∗ deadCoreH γ i rc X svs ∗ rc'.ownL A ∗ rc'.ownS S ∗ rc'.ownSS lat' ∗
+    Inv γ ∗ imgFree γ N i ∗ deadCoreH γ i rc X svs ∗ rc'.ownL A ∗ rc'.ownS S ∗ rc'.ownSS lat' ∗
       latEquiv X.lat lat' svs ⊢ |={E}=> ∃ X' : SrvDur, srvVacant γ rc' i X' ∗ ⌜RecOk X'⌝ := by
-  iintro ⟨#HI, Hc, HL, HS, HSS, #He⟩
+  iintro ⟨#HI, #HF, Hc, HL, HS, HSS, #He⟩
   ihave %hq := latEquiv_pure X.lat lat' svs $$ He
   have hidx : latIdx lat' = latIdx X.lat := by
     rcases hq with ⟨h1, h2⟩ | ⟨m, b, m', h1, h2, he⟩
@@ -248,11 +250,11 @@ theorem rst_vacant [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆
   ihave Hc := deadCoreH_lat γ i { rc with fx := rc'.fx } X lat' svs $$ [Hc He]
   · iframe Hc He
   ihave ⟨#Hl, #He'⟩ := latEquiv_self X.lat lat' svs $$ He
-  iapply (rst_vacant_core γ i hE { rc with fx := rc'.fx } rc' { X with lat := lat' } A S lat' svs h rfl
+  iapply (rst_vacant_core γ i hE N hEN { rc with fx := rc'.fx } rc' { X with lat := lat' } A S lat' svs h rfl
     (fun hd k e hk hkl => by
       show ∃ e', X.A.m.lookup (latIdx lat') = some e'
       rw [hidx] at hkl ⊢; exact hcont hd k e hk hkl))
-  iframe HI Hc HL HS HSS Hl He'
+  iframe HI HF Hc HL HS HSS Hl He'
 
 /-! ## The first start -/
 
@@ -264,7 +266,7 @@ theorem fresh_vacant (rc : RCtx GF) (sst : StableAbs)
     srvBundle γ i ∗ rc.ownL (freshDur γ.cv γ.g i sst).A ∗ rc.ownS sst ∗ rc.ownSS none ⊢
       isSrv γ i ∗ srvVacant γ rc i (freshDur γ.cv γ.g i sst) := by
   unfold srvBundle
-  iintro ⟨⟨#Hvot, Hown, Hdur, Htc, Hlcp, Hcc⟩, Hl1, Hkv2, Hssown⟩
+  iintro ⟨⟨#Hvot, Hown, Hdur, Htc, Hlcp, Hcc, Hq, -⟩, Hl1, Hkv2, Hssown⟩
   have hid : (initSrv γ.cv γ.g i).dur.1 = 0 := by
     unfold initSrv; split <;> rfl
   have hic : (initSrv γ.cv γ.g i).cidx = 0 := by
@@ -301,7 +303,11 @@ theorem fresh_vacant (rc : RCtx GF) (sst : StableAbs)
   · isplitr; · unfold latestOk; itrivial
     ileft; ipureintro; rfl
   unfold tpRes dpRes
-  isplitr <;> itrivial
+  first
+    | (isplitr <;> itrivial)
+    | (isplitr; · itrivial
+       isplitr; · itrivial
+       iexists _; iexact Hq)
 
 end vac
 

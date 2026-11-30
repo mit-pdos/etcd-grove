@@ -214,8 +214,8 @@ theorem updFam_ne (γs : Nat → GNames) (k : Nat) (γ : GNames) (n : Nat) (h : 
 /-- The protocols of sizes `1..k + 1` (over `ns` servers) before their receipts. -/
 theorem alloc_family_succ (ns : Nat) (hns : ns < 2 ^ 63) : ∀ k : Nat,
     ⊢ |={⊤}=> ∃ γs : Nat → GNames,
-      ⌜∀ n, 1 ≤ n ∧ n ≤ k + 1 → (γs n).srvs = sidsUpTo ns ∧ (γs n).g = genesisOf (bootSrvs n) ∧
-        (γs n).cv = cfgDec (sidsUpTo ns)⌝ ∗
+      ⌜(∀ n, 1 ≤ n ∧ n ≤ k + 1 → (γs n).srvs = sidsUpTo ns ∧ (γs n).g = genesisOf (bootSrvs n) ∧
+        (γs n).cv = cfgDec (sidsUpTo ns) ∧ (γs n).cfgFixed = false) ∧ ∀ n, (γs n).cp = fun _ => True⌝ ∗
       [∗list] m ∈ List.range' 1 (k + 1), (opsAuth (GF := GF) (γs m) ∅ ∗ allocPre (γs m))
   | 0 => by
     imod alloc_names (GF := GF) ⊤ (sidsUpTo ns) (genesisOf (bootSrvs 1)) (cfgDec (sidsUpTo ns))
@@ -224,9 +224,9 @@ theorem alloc_family_succ (ns : Nat) (hns : ns < 2 ^ 63) : ∀ k : Nat,
     iexists fun _ => γ
     isplitr
     · ipureintro
-      intro n hn
+      refine ⟨fun n hn => ?_, fun _ => h.2.2.2.2⟩
       have : n = 1 := by omega
-      subst this; exact h
+      subst this; exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
     rw [show List.range' 1 (0 + 1) = [1] from rfl]
     iapply BigSepL.bigSepL_cons.2
     iframe Hops Hpre
@@ -239,10 +239,13 @@ theorem alloc_family_succ (ns : Nat) (hns : ns < 2 ^ 63) : ∀ k : Nat,
     iexists updFam γs (k + 2) γ
     isplitr
     · ipureintro
-      intro n hn
-      by_cases he : n = k + 2
-      · subst he; rw [updFam_eq]; exact h
-      · rw [updFam_ne _ _ _ _ he]; exact hγs n ⟨hn.1, by omega⟩
+      refine ⟨fun n hn => ?_, fun n => ?_⟩
+      · by_cases he : n = k + 2
+        · subst he; rw [updFam_eq]; exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1⟩
+        · rw [updFam_ne _ _ _ _ he]; exact hγs.1 n ⟨hn.1, by omega⟩
+      · by_cases he : n = k + 2
+        · subst he; rw [updFam_eq]; exact h.2.2.2.2
+        · rw [updFam_ne _ _ _ _ he]; exact hγs.2 n
     have hr : List.range' 1 (k + 1 + 1) = List.range' 1 (k + 1) ++ [k + 2] := by
       rw [List.range'_concat (s := 1) (n := k + 1), show 1 + 1 * (k + 1) = k + 2 by omega]
     rw [hr]
@@ -267,8 +270,8 @@ theorem alloc_family_succ (ns : Nat) (hns : ns < 2 ^ 63) : ∀ k : Nat,
 before their receipts. -/
 theorem alloc_family (ns : Nat) (hns : ns < 2 ^ 63) (k : Nat) (hk : 1 ≤ k) :
     ⊢ |={⊤}=> ∃ γs : Nat → GNames,
-      ⌜∀ n, 1 ≤ n ∧ n ≤ k → (γs n).srvs = sidsUpTo ns ∧ (γs n).g = genesisOf (bootSrvs n) ∧
-        (γs n).cv = cfgDec (sidsUpTo ns)⌝ ∗
+      ⌜(∀ n, 1 ≤ n ∧ n ≤ k → (γs n).srvs = sidsUpTo ns ∧ (γs n).g = genesisOf (bootSrvs n) ∧
+        (γs n).cv = cfgDec (sidsUpTo ns) ∧ (γs n).cfgFixed = false) ∧ ∀ n, (γs n).cp = fun _ => True⌝ ∗
       [∗list] m ∈ List.range' 1 k, (opsAuth (GF := GF) (γs m) ∅ ∗ allocPre (γs m)) := by
   obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
   exact alloc_family_succ ns hns k'
@@ -349,10 +352,11 @@ theorem hraft_start (D : hraft_dist.Deployment) (hD : D.WF) :
     (DFrac.own 1) x) () _ hnd $$ Htoks
   icases BigSepL.bigSepL_cons.1 $$ Htoks with ⟨Ht0, Htoks⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := net.rpc.RpcConnNames) with ⟨%γw, Hw⟩
-  let K0 : HK GF := ⟨D, hD, γc, γs, g, fr, ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩, sh⟩
-  let K : HK GF := ⟨D, hD, γc, γs, g, fr, ⟨kitSSOf K0, γw, fun _ => [], fun _ => []⟩, sh⟩
+  have hcp : ∀ n (d : List w8), d.length ≤ 1000 → (γs n).cp d := fun n _ _ => by rw [hγs.2 n]; trivial
+  let K0 : HK GF := ⟨D, hD, γc, γs, g, fr, ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩, sh, hcp⟩
+  let K : HK GF := ⟨D, hD, γc, γs, g, fr, ⟨kitSSOf K0, γw, fun _ => [], fun _ => []⟩, sh, hcp⟩
   have hss : kitSS K := kitSS_of K (fun _ _ => rfl)
-  have hγ : γsOk K := fun n hn => hγs n hn
+  have hγ : γsOk K := fun n hn => hγs.1 n hn
   imod inv_alloc net.rpc.regN' ⊤ (net.rpc.regInv (Gg := hG.goose_globalGS) K.W) $$ [Hw] with #HregW
   · inext
     unfold net.rpc.regInv

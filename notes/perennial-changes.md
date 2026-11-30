@@ -17,6 +17,16 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `bag_nonblocking_recv_au`: a bag channel's non-blocking receive (2026-11-30, #68, Antithesis's patch R3)
+
+- **Limitation.** `Chan/Idioms/Bag.lean` has the blocking `bag_recv_au` and the non-blocking send
+  (`bag_nb_send_au`), not a non-blocking receive. hashicorp raft's `processLogs` checks its shutdown channel with a
+  `select { case <-shutdownCh: ... default: }` since Antithesis's patch R3.
+- **Workaround.** `Dsverify/Proof/github_com/hashicorp/raft/ChanLemmas.lean`: a copy of xiang90/paxos's
+  `NetProof.bag_nonblocking_recv_au` (two copies here now).
+- **Proposed change.** Add `bag_nonblocking_recv_au` to `Bag.lean`; drop both copies.
+- **Status.** Open.
+
 ### `convert_underlying` lifted conversions to interface types (2026-11-29, #638 item 2b; etcd-grove#65)
 
 - **Limitation.** `CoreSemantics.convert_underlying` lifted any `under`-tagged `Convert` step at the underlying
@@ -5046,4 +5056,14 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
 - **Proposed change.** These lemmas in Perennial's `Golang/Theory/ArrayLit.lean`/`Slice.lean` (one
   `wp_slice_literal_ex`, the copies here retired onto it), `bigSepL2_eq_map`/`bigSepL2_ownSlice_persist` with
   the big-op and slice lemmas. Facts about GooseLang only; no model change.
+- **Status.** Not yet proposed.
+
+## A non-blocking receive on a bag channel, `Alt` form (2026-11-30, #68 H2b helper tx)
+
+- **Limitation.** `Chan/Idioms/Bag.lean` has the blocking receive's atomic update (`bag_recv_au`) but no
+  non-blocking one; a `select` with a `default` on a bag (the tracer's `flushReply`) needs `nonblockingRecvAuAlt`.
+- **Workaround.** `bag_nb_recv_au_alt` in `Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/tracer/TxDefs.lean`
+  (the `Alt` form, with the not-ready resource); raft's `ChanLemmas.bag_nonblocking_recv_au` proves the `Inner` form.
+  No axiom.
+- **Proposed change.** Both in `Bag.lean`, next to `bag_recv_au`. Facts about the channel model only.
 - **Status.** Not yet proposed.

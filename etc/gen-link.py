@@ -83,6 +83,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --hraft > Dsverify/Proof/github_com/hashicorp/raft/Link.lean
        etc/gen-link.py --hraft-snapstore > Dsverify/Proof/github_com/hashicorp/raft/examples/snapstore/Link.lean
        etc/gen-link.py --hraft-kit > Dsverify/Proof/github_com/hashicorp/raft/examples/hraftnet/Link.lean
+       etc/gen-link.py --hraft-ant > Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/Link.lean
        etc/gen-link.py --bbolt --results > Proof/go_etcd_io/bbolt/Results.lean
 
 `--cache` links the proofs of etcd's `cache` package (`Proof/go_etcd_io/etcd/cache/v3/` and
@@ -845,6 +846,12 @@ if sys.argv[1:2] == ["--hraft-kit"]:
     import subprocess  # noqa: E402
     _here = os.path.dirname(os.path.abspath(__file__))
     sys.exit(subprocess.call([sys.executable, os.path.join(_here, "dsv", "tools", "hraft-kit-link.py")]))
+if sys.argv[1:2] == ["--hraft-ant"]:
+    # (#68 H2) the traced hraft deployment's Link (examples/antithesis, tracer, collector; the checker's
+    # is --hraft-check): resolved as the kit's (`etc/dsv/tools/hraft-ant-link.py`)
+    import subprocess  # noqa: E402
+    _here = os.path.dirname(os.path.abspath(__file__))
+    sys.exit(subprocess.call([sys.executable, os.path.join(_here, "dsv", "tools", "hraft-ant-link.py")]))
 if sys.argv[1:2] == ["--bbolt"]:
     # bbolt's Link: the callees read off the proofs' binders (`etc/link_bbolt.py`)
     sys.dont_write_bytecode = True  # no etc/__pycache__

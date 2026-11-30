@@ -9,7 +9,9 @@ module
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__pipelineSend
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__setupAppendEntries
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getCurrentTerm
+public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getState
 public import Dsverify.Proof.github_com.hashicorp.raft.ReplNotify
+public import Dsverify.Proof.github_com.hashicorp.raft.handlers.Base
 
 @[expose] public section
 
@@ -35,26 +37,35 @@ open github_com.hashicorp.raft github_com.hashicorp.raft.gprot proto
 theorem github_com.hashicorp.raft.Raft.pipelineSend.wp_proof
     (wp_StoreUint64 : sync.atomic.StoreUint64.spec (GF := GF) (hG := hG))
     (wp_setupAppendEntries : github_com.hashicorp.raft.Raft.setupAppendEntries.spec (GF := GF) (hG := hG))
+    (wp_getState : github_com.hashicorp.raft.raftState.getState.spec (GF := GF) (hG := hG))
     (wp_getCurrentTerm : github_com.hashicorp.raft.raftState.getCurrentTerm.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.pipelineSend.spec (GF := GF) (hG := hG) :=
   fun r γ rc i T j s pI nxt lastIndex tid => by
-  wp_start as ⟨#Hr, #Hs, #Hl, #Hlb, #Hp, ⟨%nv, Hn⟩, Htok⟩
+  wp_start as ⟨#Hr, #Hs, #Hl, #Hlb, #Hp, ⟨%nv, Hn, #Hnok⟩, Htok⟩
   ihave ⟨#HInv, -⟩ := isRaft_proto r γ rc i $$ Hr
   ihave ⟨#HcurT, -⟩ := replShared_core r γ i T j s $$ Hs
   wp_auto
   wp_apply (wp_setupAppendEntries r γ rc i T j s _ (Perennial.zero_val AppendEntriesRequest)) $$ [$Hr $Hs $Hl $Hlb $Htok «$r0»] as %err ⟨Htok, %rq', req, Hres⟩
   · iframe
-  icases Hres with (⟨%Herr, %c, #Hce⟩ | ⟨%Herr, %prev, %pt, %ents, %lci, #Hbody, #Hvalid⟩)
+  icases Hres with (⟨%Herr, %c, #Hce⟩ | ⟨%Herr, %prev, %pt, %ents, %lci, #Hbody, #Hvalid, #Hlprov, %Hpn⟩)
   · -- setupAppendEntries failed: stop
     ihave ⟨%x, %Hx⟩ := isRaftErr_ptr c err $$ Hce
     subst Hx
     wp_auto
     iapply HΦ
-    iframe
+    iframe; try iframe #
   subst Herr
   wp_auto
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
+  -- (patch R1) the node must still lead: `getState() != Leader` stops
+  ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
+  wp_apply wp_getState.2.1 $$ [$Hsc] as %st %Hst
+  wp_if_destruct
+  rotate_left
+  · -- not the leader: stop
+    iapply HΦ
+    iframe; try iframe #
   icases Hvalid with (#Hvalid | #Hstale)
   rotate_left
   · -- some read was of a later term: the term check stops
@@ -64,14 +75,14 @@ theorem github_com.hashicorp.raft.Raft.pipelineSend.wp_proof
       have h1 : uint.nat (W64 (T : Int)) ≤ T := by word
       omega
     · iapply HΦ
-      iframe
+      iframe; try iframe #
   -- every read was of term `T`: the request is valid
   wp_apply wp_getCurrentTerm.2 $$ [$Htc $Hdur $Hlb] as %t ⟨#Hlbt, %Ht⟩
   wp_if_destruct
   rotate_left
   · -- the term moved on: stop
     iapply HΦ
-    iframe
+    iframe; try iframe #
   have hT : T < 2 ^ 64 := by
     have h1 : uint.nat (W64 (T : Int)) ≤ T := by word
     have h2 : uint.nat (W64 (T : Int)) < 2 ^ 64 := by word
@@ -84,10 +95,14 @@ theorem github_com.hashicorp.raft.Raft.pipelineSend.wp_proof
   · iframe #; iframe
   ihave #Haer := aeReq_intro γ rq' i T prev pt ents lci ss hT $$ [$Hbody $Hvalid $Hss]
   ipersist req
+  -- (#68 H2b, helper rb) the request is sent from `nextIndex = prev + 1` (`aePrev`)
+  ihave #Hnok' : nextOk γ rc.hk.noSnap j T (prev + 1) $$ [Hnok]
+  · rw [Hpn]; iexact Hnok
+  ihave #Hpv := nextOk_aePrev γ rc.hk.noSnap j T prev ents lci $$ Hnok'
   unfold isPipeline
   icases Hp with ⟨#HAE, -, -⟩
   wp_bind (App (App (Val #(methods pI.ty _ pI.v)) _) _)
-  iapply HAE $$ req Haer «$a1»
+  iapply HAE $$ req Haer Hpv «$a1»
   · ipureintro; rfl
   iintro %fi %err Herr
   icases Herr with (%Herr | #Herro)
@@ -99,7 +114,7 @@ theorem github_com.hashicorp.raft.Raft.pipelineSend.wp_proof
     | ok e =>
     wp_auto
     iapply HΦ
-    iframe
+    iframe; try iframe #
   subst Herr
   wp_auto
   -- the next send starts after the entries just sent
@@ -124,13 +139,20 @@ theorem github_com.hashicorp.raft.Raft.pipelineSend.wp_proof
     icases Hlp with ⟨%lv, #Hlv, #His⟩
     ihave Hlv2 := Hlv
     iStructNamed Hlv2
+    -- the next send starts past the entries sent: `nextOk` raised (the index below `2^62`)
+    ihave %Hlvf := logIs_pure $$ His
+    ihave #Hle := aeValid_ent γ T prev pt ents lci (ptrs.length - 1) e He $$ Hvalid
+    imod (gprot.llogIdx_lt γ ⊤ (fun _ _ => CoPset.mem_full) T (prev + 1 + (ptrs.length - 1)) e) $$ [HInv Hle] with %hb
+    · iframe #
+    ihave #Hnok2 := nextOk_mono γ rc.hk.noSnap j T (prev + 1) (uint.nat (lv.Index' + W64 1))
+      (by have := Hlvf.1; word) $$ Hnok'
     wp_auto
     wp_apply (wp_storeUint64_own wp_StoreUint64 nxt nv (lv.Index' + W64 1)) $$ [Hn] as Hn
     · iframe
     iapply HΦ
-    iframe
+    iframe; try iframe #
   iapply HΦ
-  iframe
+  iframe; try iframe #
 
 end proof
 

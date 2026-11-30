@@ -44,10 +44,10 @@ theorem adminTarget.wp_proof (wp_rnd : rnd.spec (GF := GF))
     (wp_apiTimeout : apiTimeout.spec (GF := GF))
     (wp_Call : rpctransport.Conn.Call.spec (GF := GF) (hG := hG)) :
     adminTarget.spec (GF := GF) := by
-  intro K sl ps
+  intro C K sl ps hEnc hDec
   wp_start as ⟨#Hcod, #Hac, #Hps, %Hpl, #Hcs⟩
   ihave #Hac' := Hac
-  iunfold adminCtx at Hac'
+  iunfold adminCtxT at Hac'
   icases Hac' with ⟨%Hss, -⟩
   ihave %Hlen := ownSlice_len _ _ _ $$ Hps
   have hns1 := K.hD.ns_pos
@@ -79,20 +79,19 @@ theorem adminTarget.wp_proof (wp_rnd : rnd.spec (GF := GF))
       go!"Status" (apiSvcK K) (ptrI AdminArgs.ty ap) (ptrI StatusReply.ty «$r0_ptr»)
       statusAns iprop(True) iprop(«$r0_ptr» ↦ (Perennial.zero_val StatusReply))
       (fun _ _ => iprop(∃ w : StatusReply, «$r0_ptr» ↦ w))
-      hraftCodec dd iprop(True))
+      C dd iprop(True))
     $$ [$Hc $Hcod «$r0»] as %r Hr
   · isplitr
     · ipureintro
       refine ⟨by decide, ?_, by simp [ptrI, interface.mkOk]⟩
-      rw [Hss.1 (uint.nat (W64 1 + x)) go!"API" (by word) (by word)]
-      simp [rpctransport.svcName]
+      rw [Hss (uint.nat (W64 1 + x)) (by word) (by word)]
     isplitr
     · ipureintro; decide
     isplitr
     · itrivial
     isplitr
     · iintro -
-      iapply (enc_AdminArgs ap DfracDiscarded (AdminArgs.mk [] []) ⟨[], []⟩)
+      iapply (hEnc ap DfracDiscarded (AdminArgs.mk [] []) ⟨[], []⟩)
       iframe Hap
       isplitr
       · unfold adminArgsOwn; ipureintro; exact ⟨rfl, rfl⟩
@@ -107,7 +106,7 @@ theorem adminTarget.wp_proof (wp_rnd : rnd.spec (GF := GF))
     simp only [statusAns]
     iintro HD %rep %Hrep
     obtain ⟨r, rfl⟩ := Hrep (by simp)
-    iapply (dec_StatusReply _ r)
+    iapply (hDec _ r)
     iframe HD
     iintro %w Hw -
     iexists w

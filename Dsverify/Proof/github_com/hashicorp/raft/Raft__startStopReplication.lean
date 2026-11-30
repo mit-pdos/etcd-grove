@@ -17,6 +17,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.core.ObsHelpers
 public import Dsverify.Proof.github_com.hashicorp.raft.main.MainCLemmas
 public import Dsverify.Proof.github_com.hashicorp.raft.Threads.QPool
 public import Dsverify.Proof.github_com.hashicorp.raft.leader.Futures
+public import Dsverify.Proof.github_com.hashicorp.raft.core.CrashLaws
 public import Perennial.Spec.time.Now
 
 @[expose] public section
@@ -151,7 +152,7 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
   unfold leaderOwnM
   icases Hl with ⟨%cc, %cm, %infl, %fs, %rs, %rmap, %nt, %sd, %n0, #Hldr, #Hlen0, Hcc, #Hccn, Hcm',
     #Hcmi, Hinfl, Hinfls, Hinflc, %Hfs, Hfs, Hrs, Hrsm, Hrmap, Hnt, HNMp, Hsd, #Hsdn, %Hrm0, %pb,
-    #Hpb, %Hpbc⟩
+    #Hpb, %Hpbc, Hlc⟩
   ihave #Hchans := isRaft_chans r γ rc i $$ Hr
   unfold raftChans
   icases Hchans with ⟨-, ⟨%vch, #Hvch, -⟩, -⟩
@@ -160,7 +161,15 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
   obtain ⟨Hssid, Hssv⟩ := Hssok
   wp_auto
   wp_apply (wp_map_make2 (K := SID) (V := Bool) cfg.Servers'.len ServerID.ty go.bool) as %icm Hicm
-  wp_apply (wp_getLastIndex.2 r γ rc i) $$ [$Hr] as %lastIdx -
+  -- (#68 H2b, helper rb) the last index is the leader's log length, past its election-time log
+  wp_apply (wp_getLastIndex.1 r γ rc i s a) $$ [$Hr $H5 $Hsrv $H10] as %lastIdx ⟨%Hli0, H5, Hsrv, H10⟩
+  · ipureintro; exact Ha.1
+  iapply wp_ncmod _ _ rfl (len0_le_log_R γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full) s n0)
+  isplitl [Hsrv]; · iframe; iframe #
+  iintro ⟨Hsrv, %Hn0le⟩
+  iapply wp_ncmod _ _ rfl (srvOwn_facts_R γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full) s)
+  isplitl [Hsrv]; · iframe; iframe #
+  iintro ⟨Hsrv, -, %Hsf0⟩
   ipersist r
   ihave HI : (∃ (k : Nat) (ic : GMap SID Bool) (rm : GMap SID Loc) (sv0 : Server),
       "i" ∷ i_ptr ↦ W64 k ∗ "server" ∷ server_ptr ↦ sv0 ∗ "Hicm" ∷ icm ↦$ ic ∗
@@ -269,10 +278,16 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
         · iframe #
           iexact Hstown
         ihave ⟨FnextIndex, FnextHalf⟩ := (typedPointsto_half_split _ _ (1 : Qp)).1 $$ FnextIndex
+        -- (#68 H2b, helper rb) `nextIndex = lastIndex + 1` is past every own leader commit of an earlier term
+        ihave #Hnok0 : nextOk γ rc.hk.noSnap sv.ID' s.term (uint.nat (lastIdx + W64 1)) $$ []
+        · unfold nextOk; iright
+          iapply gprot.lcBelow_init γ sv.ID' i s.term n0 _ (by have := Hsf0.2.2.2.2.2.2.1; word)
+          iframe #
         imod (inv_alloc nextIdxN ⊤ iprop(∃ v : w64,
-            «$r0_ptr».[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v))
+            «$r0_ptr».[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v ∗
+            nextOk γ rc.hk.noSnap sv.ID' s.term (uint.nat v)))
           $$ [FnextIndex] with #Hni
-        · inext; iexists _; iframe
+        · inext; iexists _; iframe; iexact Hnok0
         imod (start_bag (fun _ => iprop(True)) (ChanState.Buffered []) trig γtr trivial) $$ Htrch Htrown with #Htrb
         imod (start_bag (fun _ => iprop(True)) (ChanState.Buffered []) notif γnf trivial) $$ Hnfch Hnfown with #Hnfb
         imod (start_bag (fun d => deferResp d (fun _ => iprop(True))) (ChanState.Buffered []) tde γtde
@@ -304,9 +319,8 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
             iexists γs; unfold replStopCh; iexists stopCh; iframe #
           iframe; ipureintro; rfl
         wp_apply (wp_asyncNotifyCh γtr trig (fun _ => iprop(True))) $$ [$Htrb]
-        wp_apply (wp_observe r γ rc i s _ tid) $$ [$Hr $Htok] as ⟨-, Htok⟩
-        · iapply obsArg_other γ i s _ (mkOk_ne_leaderObs _ _ peerObs_ty_ne)
-            (mkOk_not_raftState _ _ peerObs_ty_ne)
+        wp_apply (wp_observe r γ rc i s _ tid) $$ [$Hr $Htok] as ⟨-, -, Htok⟩
+        · iapply (obsArgRole_other (st0 := W32 0)); exact peerObs_ty_ne
         wp_for_post
         iframe
         iexists (k + 1), <[sv.ID' := true]> ic, <[sv.ID' := «$r0_ptr»]> rm, sv
@@ -424,9 +438,8 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
         wp_apply (wp_stop_close γs ch) $$ [$Hstc $Hcr]
         wp_apply (wp_mapDelete rs m' key ServerID.ty (go.GoType.PointerType followerReplication.ty))
           $$ [$Hrsm] as Hrsm
-        wp_apply (wp_observe r γ rc i s _ tid) $$ [$Hr $Htok] as ⟨-, Htok⟩
-        · iapply obsArg_other γ i s _ (mkOk_ne_leaderObs _ _ peerObs_ty_ne)
-            (mkOk_not_raftState _ _ peerObs_ty_ne)
+        wp_apply (wp_observe r γ rc i s _ tid) $$ [$Hr $Htok] as ⟨-, -, Htok⟩
+        · iapply (obsArgRole_other (st0 := W32 0)); exact peerObs_ty_ne
         unfold forMapPostcondition
         iright; ileft
         isplit
@@ -472,6 +485,7 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
     unfold leaderOwnC leaderOwnM
     iexists cc, cm, infl, fs, rs, m', nt, sd, n0
     iframe; iframe #
+    try iframe Hlc
     ipureintro
     exact ⟨Hfs, hcov, Hpbc⟩
 

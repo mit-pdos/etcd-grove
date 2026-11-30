@@ -75,7 +75,8 @@ theorem kvPfxP_readAuHG (γk : KVNames) (p : GoString) (γ' : GName) (okp : mvcc
     etcd_dist.kvPfxHP γk p γ' okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ' (1 : Qp).half v ∗ W v) ∗
       monoListLbOwn γh l0 ∗
-      □ (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+      □ (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+          σ.rev - σ₀.rev < receiptBound GF⌝ -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (etcd_dist.pfxVH p σ) -∗ |={etcd_dist.kvPfxCbE}=>
           (monoListAuthOwn γh 1 σ.changes ∗ W (etcd_dist.pfxVH p σ) ∗ □ Q σ)) ⊢
     kvReadAu γk Q :=
@@ -128,16 +129,18 @@ theorem kvPfxP_au1HRW (γk : KVNames) (p : GoString) (γ' : GName) (okp : mvcc.C
     (W : etcd_dist.PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
     (f : KVState → KVState) (hf : etcd_dist.PfxLocal p f)
     (hok : ∀ σ new, (f σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ c ∈ cs, okp c)
+    (h1 : ∀ σ, (f σ).rev ≤ σ.rev + 1)
     (Q : KVState → IProp GF) :
     etcd_dist.kvPfxHP γk p γ' okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ' (1 : Qp).half v ∗ W v) ∗
-      monoListLbOwn γh l0 ∗
-      (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+      monoListLbOwn γh l0 ∗ ⧗ 1 ∗
+      (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+          σ.rev - σ₀.rev + 1 < receiptBound GF⌝ -∗ ⧗ (σ.rev + 1 - (f σ).rev) -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (etcd_dist.pfxVH p σ) -∗ |={kvPfxCbRW}=>
           (monoListAuthOwn γh 1 (f σ).changes ∗ W (etcd_dist.pfxVH p (f σ)) ∗ Q σ)) ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ rwMask, ∅
       <{ etcdKV γk (f σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }> :=
-  etcd_dist.kvPfxP_au1HE rwMask rwMask_client γk p γ' okp γh σ₀ s hs W l0 f hf hok Q
+  etcd_dist.kvPfxP_au1HE rwMask rwMask_client γk p γ' okp γh σ₀ s hs W l0 f hf hok h1 Q
 
 /-- **`kvPfxP_readAuHG` at `rwMask`** (`etcd_dist.kvPfxP_readAuHE`). -/
 theorem kvPfxP_readAuHRW (γk : KVNames) (p : GoString) (γ' : GName) (okp : mvcc.Change → Prop) (γh : GName)
@@ -147,7 +150,8 @@ theorem kvPfxP_readAuHRW (γk : KVNames) (p : GoString) (γ' : GName) (okp : mvc
     etcd_dist.kvPfxHP γk p γ' okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ' (1 : Qp).half v ∗ W v) ∗
       monoListLbOwn γh l0 ∗
-      □ (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+      □ (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+          σ.rev - σ₀.rev < receiptBound GF⌝ -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (etcd_dist.pfxVH p σ) -∗ |={kvPfxCbRW}=>
           (monoListAuthOwn γh 1 σ.changes ∗ W (etcd_dist.pfxVH p σ) ∗ □ Q σ)) ⊢
     □ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ rwMask, ∅
@@ -163,7 +167,8 @@ def getCallD (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (eD eU : GoInterfac
     (∃ (σ : KVState) (R : w64), dghostVar γc DFrac.discard (some σ) ∗
       dghostVar γp DFrac.discard (some R) ∗ ⌜σ.rev = uint.nat R⌝ ∗
       ghostMapElem γ.r σ.rev DFrac.discard σ ∗
-      ((contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2) ∨
+      ((contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2 ∗
+          ⌜OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2⌝) ∨
         dghostVar γt (DFrac.own 1) ())))
 
 instance getCallD_persistent (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (eD eU : GoInterface)
@@ -195,7 +200,7 @@ theorem getD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
   have Hcm := callN_cb
   have HE := drvED_cb_call
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hc, #Hpr⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, #Hc, #Hpr⟩
   iapply (kvPfxP_readAuHG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0)
   isplitl []
   · iexact Hpfx
@@ -204,7 +209,7 @@ theorem getD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
   isplitl []
   · iexact Hl0
   iintro !> %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom⟩ := Hpre
+  obtain ⟨-, he, -, hroom, hrcpt⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -213,6 +218,7 @@ theorem getD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
   obtain ⟨hel, hrun, hok⟩ := Hpure
   have hwσ : kvWf c σ := (kvWf_sameL c hs).1 hok.wf
   have hrc : σc.rev + 2 < 2 ^ 63 := by rw [hs.kvs_rev.2]; exact kvRoom_two hroom
+  have hσc61 : σc.rev + 1 ≤ 2 ^ 61 := by rw [hs.kvs_rev.2]; omega
   ihave ⟨Hr, #Hel⟩ := revOwnD_elem γ σc $$ Hr
   ihave ⟨Hs, #Hseen⟩ := histOwn_seen c σc $$ Hs
   ihave ⟨Hs, #Hone⟩ := histOwn_one c σc $$ Hs
@@ -229,7 +235,7 @@ theorem getD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
       have Hst : (pMF g0 decOp).step S (boxIn x, boxOut (kStep eD eU x (c.abs σc)).2) = some S' := by
         rw [stepF_box (GF := GF), kStep_plain, kStep_ansD hc hok hrc eD eU x hx hk4]; exact HS'
       imod (fupd_mask_subseteq HE) with Hclose3
-      imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+      imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
       · iframe
       imod Hclose3 with -
       imod dghostVar_update (some σc) γc none $$ Hγc with Hγc
@@ -243,9 +249,12 @@ theorem getD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
         · ipureintro; exact Hrev
         ileft
         iframe HΦ
-        iapply ansOk_read c σc hok.wf (mkeyL x.Key') _
-          (by have := kStep_ansFrom eD eU x (c.abs σc); rwa [kStep_get eD eU x hk] at this)
-        iframe Hseen Hone
+        isplitl []
+        · iapply ansOk_read c σc hok.wf (mkeyL x.Key') _
+            (by have := kStep_ansFrom eD eU x (c.abs σc); rwa [kStep_get eD eU x hk] at this)
+          iframe Hseen Hone
+        ipureintro
+        exact outRevsBelow_kStep_post c σc σc eD eU x (2 ^ 61) hok.wf (by omega) habs' hσc61
       ihave HW : kInvDW γ c g0 σ₀ σc $$ [Hh HM Hr Hs]
       · iunfold kInvDW
         iexists _, S', M, nx
@@ -329,7 +338,7 @@ shared KV's other keys are not the workload's; `listQ`'s `kvKeysShort` has no co
 def listQD (c : StoreCfg GF DObj) (γ : KNames) (γc : GName) (x : Input) (tl : Bool) (R : w64)
     (σ : KVState) : IProp GF :=
   iprop(∃ σc : KVState, ⌜SameL σc σ⌝ ∗
-    ⌜kvWf c σc ∧ kvWfHist c σc ∧ keysOkP σc ∧ σc.rev + 2 < 2 ^ 63 ∧ valsOkP σc⌝ ∗
+    ⌜kvWf c σc ∧ kvWfHist c σc ∧ keysOkP σc ∧ σc.rev + 2 < 2 ^ 63 ∧ valsOkP σc ∧ σc.rev + 1 ≤ 2 ^ 61⌝ ∗
     ghostMapElem γ.r σc.rev DFrac.discard σc ∗
     (⌜listCommitOk x tl R σc⌝ →
       ∃ σ0 : KVState, dghostVar γc DFrac.discard (some σ0) ∗ ⌜lOut x σ0 = lOut x σc⌝))
@@ -350,7 +359,7 @@ theorem listD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : H
   have Hcm := callN_cb
   have HE := drvED_cb_call
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hc, #Hpr⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, #Hc, #Hpr⟩
   iapply (kvPfxP_readAuHG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0)
   isplitl []
   · iexact Hpfx
@@ -359,7 +368,7 @@ theorem listD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : H
   isplitl []
   · iexact Hl0
   iintro !> %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom⟩ := Hpre
+  obtain ⟨-, he, -, hroom, hrcpt⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -367,8 +376,10 @@ theorem listD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : H
   icases H with ⟨%h, %S, %M, %nx, Hh, HM, Hr, Hs, %Hpure⟩
   obtain ⟨hel, hrun, hok⟩ := Hpure
   have hrc : σc.rev + 2 < 2 ^ 63 := by rw [hs.kvs_rev.2]; exact kvRoom_two hroom
-  have hpure : kvWf c σc ∧ kvWfHist c σc ∧ keysOkP σc ∧ σc.rev + 2 < 2 ^ 63 ∧ valsOkP σc :=
-    ⟨hok.wf, hok.hwf, hok.keys, hrc, hok.vals⟩
+  have hσc61 : σc.rev + 1 ≤ 2 ^ 61 := by rw [hs.kvs_rev.2]; omega
+  have hpure : kvWf c σc ∧ kvWfHist c σc ∧ keysOkP σc ∧ σc.rev + 2 < 2 ^ 63 ∧ valsOkP σc ∧
+      σc.rev + 1 ≤ 2 ^ 61 :=
+    ⟨hok.wf, hok.hwf, hok.keys, hrc, hok.vals, hσc61⟩
   ihave ⟨Hr, #Hel⟩ := revOwnD_elem γ σc $$ Hr
   by_cases Hrev : listCommitOk x tl R σc
   · unfold listCallD
@@ -380,7 +391,7 @@ theorem listD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : H
       have Hst : (pMF g0 decOp).step S (boxIn x, boxOut (lOut x σc)) = some S' := by
         rw [stepF_box (GF := GF), lOut_plain, lOut_ans x σc hx hk4]; exact HS'
       imod (fupd_mask_subseteq HE) with Hclose3
-      imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+      imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
       · iframe
       imod Hclose3 with -
       imod dghostVar_update (some σc) γc none $$ Hγc with Hγc

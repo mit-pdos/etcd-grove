@@ -25,8 +25,8 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- `(*Raft).setupAppendEntries`, by the replication goroutine of the leader `i` of term `T`:
-the request's contents (`aeBody`) and, from what it read, its validity or the term moved on;
-or an error. -/
+the request's contents (`aeBody`) and, from what it read, its validity or the term moved on,
+(#68 R4) and the provenance of its commit index (`cidxProv`, the `commitIndex` cell's); or an error. -/
 abbrev github_com.hashicorp.raft.Raft.setupAppendEntries.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (j : SID) (s req : Loc)
     (rq : AppendEntriesRequest) (nextIndex lastIndex : w64) (tid : Nat),
@@ -37,7 +37,8 @@ abbrev github_com.hashicorp.raft.Raft.setupAppendEntries.spec : Prop :=
   {{ (err : GoInterface), RET #err; rtok tid ∗ ∃ rq' : AppendEntriesRequest, req ↦ rq' ∗
       (⌜err ≠ interface.nil⌝ ∗ (∃ c, isRaftErr c err) ∨
        ⌜err = interface.nil⌝ ∗ ∃ (prev pt : Nat) (ents : List Entry) (lci : Nat),
-         aeBody rq' i T prev pt ents lci ∗ orStale γ i T (aeValid γ T prev pt ents lci)) }}
+         aeBody rq' i T prev pt ents lci ∗ orStale γ i T (aeValid γ T prev pt ents lci) ∗
+         cidxProv γ rc i lci ∗ ⌜prev + 1 = uint.nat nextIndex⌝) }}
 
 end spec
 

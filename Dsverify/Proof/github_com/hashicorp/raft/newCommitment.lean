@@ -32,8 +32,8 @@ open github_com.hashicorp.raft github_com.hashicorp.raft.gprot proto
 
 theorem github_com.hashicorp.raft.newCommitment.wp_proof :
     github_com.hashicorp.raft.newCommitment.spec (GF := GF) (hG := hG) := by
-  intro γ i T n0 p ch c ss e si
-  wp_start as ⟨#HInv, #Hch, #Hcfg, #He, %Hecfg, Hcc, #Hl, #Hn0, %Hsi⟩
+  intro γ rc i T n0 p ch c ss e si γcm
+  wp_start as ⟨#HInv, #Hch, Hcia, #Hcfg, #He, %Hecfg, Hcc, #Hl, #Hn0, %Hsi⟩
   iapply wp_fupd
   unfold cfgVal
   icases Hcfg with ⟨#Hss, %Hssok⟩
@@ -127,7 +127,7 @@ theorem github_com.hashicorp.raft.newCommitment.wp_proof :
     omega
   iStructNamed «$r0»
   ipersist startIndex
-  imod sync.init_Mutex (commitInv γ i T «$r0_ptr») ⊤ _ $$ Mutex [commitCh matchIndexes commitIndex Hmm Hcc]
+  imod sync.init_Mutex (commitInv γ rc i T «$r0_ptr» γcm) ⊤ _ $$ Mutex [commitCh matchIndexes commitIndex Hmm Hcc Hcia]
     with #Hmu
   · inext
     unfold commitInv
@@ -143,7 +143,7 @@ theorem github_com.hashicorp.raft.newCommitment.wp_proof :
     ipureintro; exact Hsi
   imodintro
   iapply HΦ
-  unfold isCommitment
+  unfold isCommitmentG
   isplitr; · iexists si, n0; iframe #; ipureintro; exact Hsi
   iexact Hmu
 

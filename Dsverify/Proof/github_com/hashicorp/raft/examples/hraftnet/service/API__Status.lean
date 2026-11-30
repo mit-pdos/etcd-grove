@@ -49,7 +49,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.API.Status.wp_proof
   iunfold isAPI at Hapi
   icases Hapi with ⟨%r, %fsm, %enq, %wt, #Hr, #Hfsm, #Henq, #Hwt, #Hisr, %Hresp, #Hst, #Hmu⟩
   wp_auto
-  wp_apply (wp_State r γ rc i) $$ [$Hraft $Hisr] as %st -
+  wp_apply (wp_State.2.1 r γ rc i) $$ [$Hraft $Hisr] as %st -
   try wp_auto
   wp_apply (chan.wp_make2 (V := ServerID) (W64 1)) as %ich %γi ⟨#Hich, %Hcap, Hown⟩
   · ipureintro; decide

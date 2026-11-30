@@ -11,6 +11,7 @@ public import Perennial.Spec.fmt.Errorf
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__getRPCHeader
 public import Dsverify.Spec.github_com.hashicorp.raft.EncodeConfiguration
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getCurrentTerm
+public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getState
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__handleStaleTerm
 public import Dsverify.Spec.github_com.hashicorp.raft.followerReplication__setLastContact
 public import Dsverify.Spec.github_com.hashicorp.raft.commitment__match
@@ -41,6 +42,7 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
     (wp_StoreUint64 : sync.atomic.StoreUint64.spec (GF := GF) (hG := hG))
     (wp_getRPCHeader : github_com.hashicorp.raft.Raft.getRPCHeader.spec (GF := GF) (hG := hG))
     (wp_EncodeConfiguration : github_com.hashicorp.raft.EncodeConfiguration.spec (GF := GF) (hG := hG))
+    (wp_getState : github_com.hashicorp.raft.raftState.getState.spec (GF := GF) (hG := hG))
     (wp_getCurrentTerm : github_com.hashicorp.raft.raftState.getCurrentTerm.spec (GF := GF) (hG := hG))
     (wp_handleStaleTerm : github_com.hashicorp.raft.Raft.handleStaleTerm.spec (GF := GF) (hG := hG))
     (wp_setLastContact : github_com.hashicorp.raft.followerReplication.setLastContact.spec (GF := GF) (hG := hG))
@@ -49,6 +51,8 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
   fun r γ rc i T j s tid => by
   wp_start as ⟨#Hr, #Hs, #Hl, #Hlb, Hf, Htok⟩
   ihave ⟨%x, %eof, #Hsnaps, #Hss, #Heof⟩ := isRaft_snapshotStore r γ rc i $$ Hr
+  ihave #Hsnn := isRaft_snapNone r γ rc i $$ Hr
+  iunfold snapNone at Hsnn
   ihave #Hcell0 := isRaft_durInv r γ rc i $$ Hr
   iunfold srvDurInv at Hcell0
   icases Hcell0 with ⟨#Hcell, -⟩
@@ -70,6 +74,8 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
   inext
   unfold durBody
   icases HX with ⟨Hs, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HownL, HownS, Hown, Hrest⟩
+  -- (#68 H2b, helper rb) with the hook `noSnap`, there is no snapshot
+  ihave ⟨Hown, %Hnsl⟩ := Hsnn $$ Hown
   iexists X.lat
   iframe Hown
   iintro Hown
@@ -155,6 +161,17 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
   iapply wp_ncmod _ _ rfl (termLb_bound r γ rc i T)
   isplitr; · iframe #
   iintro %hT
+  -- (patch R4 (e)) the node must still lead: `getState() != Leader` stops
+  ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
+  wp_apply wp_getState.2.1 $$ [$Hsc] as %st %Hst
+  wp_if_destruct
+  rotate_left
+  · -- not the leader: stop
+    wp_bind (App (Val #(methods rd.ty _ rd.v)) _)
+    iapply HClose
+    wp_auto
+    iapply HΦ
+    iframe
   imod snap_valid γ i T (uint.nat m.Index') (uint.nat m.Term') e He.2 $$ [] with (#Hae | #Hstale)
   · iframe #; ipureintro; exact He.1
   rotate_left
@@ -222,7 +239,7 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
     ipureintro; exact ⟨Hwt, Hblen⟩
   iintro %err req Htok Hres
   icases replFields_elim s $$ Hf with ⟨%fv, %ap, %nv, Hfl, Hap, Hn⟩
-  icases Hres with (⟨%Herr, %rp, resp, Hresp⟩ | ⟨%Herr, %rp, resp⟩)
+  icases Hres with (⟨%Herr, %rp, resp, Hresp, #Hra⟩ | ⟨%Herr, %rp, resp⟩)
   rotate_left
   · -- the RPC failed
     cases err with
@@ -261,10 +278,22 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
     iframe Htok
     iapply replFields_intro; iframe
   -- success: the follower installed the snapshot; the commitment counts it (`lciOk`)
-  wp_apply (wp_storeUint64_cell wp_StoreUint64 s nv _) $$ [Hn] as Hn
+  -- (#68 H2b, helper rb) a snapshot exists, so the hook `noSnap` is off: `nextOk` asks nothing
+  have hns : rc.hk.noSnap = false := by
+    cases h : rc.hk.noSnap
+    · rfl
+    · exact absurd (Hnsl h) (by simp)
+  wp_apply (wp_storeUint64_cell wp_StoreUint64 γ rc.hk.noSnap j T s nv _) $$ [Hn] as Hn
   · iframe; iframe #
+    unfold nextOk; ileft; ipureintro; exact hns
   wp_apply wp_match $$ [$Hcmt]
-  · iright; iright; iapply aeValid_lciOk γ T _ _ [] _ $$ Hae
+  · iright; unfold matchJ; iright; iright
+    isplitr
+    · iapply aeValid_lciOk γ T _ _ [] _ $$ Hae
+    iexists (uint.nat m.Term'), _
+    iunfold respAnn at Hra
+    simp_all only [Bool.not_eq_true', Bool.not_eq_false]
+    iexact Hra
   wp_bind (App (Val #(methods rd.ty _ rd.v)) _)
   iapply HClose
   wp_auto

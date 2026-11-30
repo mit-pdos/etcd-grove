@@ -47,7 +47,7 @@ theorem github_com.hashicorp.raft.Raft.restoreSnapshot.wp_proof
       github_com.hashicorp.raft.Raft.setLatestConfiguration.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.restoreSnapshot.spec (GF := GF) (hG := hG) := by
   intro r γ i rc c x fx eof A lat s tp dp li lt c0 l0 i0 li0 p0 tid
-  wp_start as ⟨#Hconf, %Hnsr, #Hsnaps, #Hsn, #Heof, #Hfsml, #Hfsm, #Hdi, Hboot, Hpe, Hsv, #Happc, Happ,
+  wp_start as ⟨#Hconf, %Hnsr, #Hsnaps, #Hsn, #HsnN, #Heof, #Hfsml, #Hfsm, #Hdi, Hboot, Hpe, Hsv, #Happc, Happ,
     #Hll, Hllb, Hcfgs, Hlp, Hfo, Htok⟩
   ihave #Hacc := bootSnapAcc γ rc i fx A lat $$ [Hdi Hfsm]
   · iframe #
@@ -69,6 +69,9 @@ theorem github_com.hashicorp.raft.Raft.restoreSnapshot.wp_proof
   iexists _
   iframe Hown
   iintro Hown
+  ihave HsnN' := HsnN
+  iunfold snapNone at HsnN'
+  ihave ⟨Hown, %Hns⟩ := HsnN' $$ %old Hown
   imod Hcl $$ Hown with ⟨HP, #Hlat⟩
   imodintro
   iintro %sl %ps Hsl Hps Htok
@@ -106,8 +109,8 @@ theorem github_com.hashicorp.raft.Raft.restoreSnapshot.wp_proof
     ihave #Hlat0 := Hlat
     iunfold latFacts at Hlat0
     icases Hlat0 with ⟨#HsP, ⟨%e, #HC, %He⟩, #Hdl, ⟨%ss, #Hcv, #Hscfg⟩, %Hvp⟩
-    wp_apply (wp_tryRestoreSingleSnapshot r c x fx rc.ownSS eof (snapWin γ rc i) γ i rc.fsmOwn rc.respP
-      rc.snapP mp m b iprop(bootV rc A (some (m, b)) ∗
+    wp_apply (wp_tryRestoreSingleSnapshot r c x fx rc.ownSS eof (snapWin γ rc i) γ rc.hk i rc.fsmOwn rc.respP
+      rc.snapP (cidxLb rc) mp m b iprop(bootV rc A (some (m, b)) ∗
         ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString))) 0 tid) $$ [$Hmp $HP $Hfo $Htok] as ⟨Hmp, HP, Htok, %k0, %res, Hfo, %Hk0, #Hnc, Hres⟩
     · iframe #
       isplitr
@@ -129,7 +132,10 @@ theorem github_com.hashicorp.raft.Raft.restoreSnapshot.wp_proof
         imod Hcl $$ Hown with ⟨HP, -⟩
         imodintro; iexact HP
       ipureintro
-      exact Nat.zero_le _
+      refine ⟨Nat.zero_le _, ?_⟩
+      cases h : rc.hk.noSnap
+      · rfl
+      · exact absurd (Hns h) (by simp)
     -- setLastApplied(m.Index): with the main goroutine's half, or (a discard pending) through the crash state
     wp_bind (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setLastApplied")) _)
     iapply (wp_wand (Φ := fun v => iprop(⌜v = #()⌝ ∗ bootV rc A (some (m, b)) ∗

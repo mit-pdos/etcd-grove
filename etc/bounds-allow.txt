@@ -249,3 +249,12 @@ stock ^Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/MemberLessor\.lea
 # `threadBound GF ≤ 2 ^ 30` is the client machine's, discharged by its boot at `etcdThreads` (`2 ^ 28`), as
 # kvremote's `Node` (above).
 spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(newClient|newUserClient|barrier|barriers|leaseReadCheck|RunLeaseRead|RunLeaseExpiry|RunLeaseCatchup|RunAuthLease)\.lean$
+# (K12a-7 S5, 2026-11-29; allowed K12a-8) k8s-dist's client-machine helpers in `examples/etcd/dist/client`:
+# `ConnectRetry` (`newClient` until one succeeds) and `AwaitCluster` (`newClient`, then the reads of `dist/ready`).
+# Their `threadBound GF ≤ 2 ^ 30` is only `newClient`'s (`NewClients`' premise), passed on: the client machine's,
+# discharged by its boot at `etcdThreads` (`2 ^ 28`), as kvremote's `Node` and the helpers above.
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/etcd/dist/client/(ConnectRetry|AwaitCluster)\.lean$
+# (K12b-13 S6, 2026-11-30; allowed K12b-35, as ConnectRetry/AwaitCluster above) k8s-dist's `newKubeClient`
+# (`kubernetes.New` in `ConnectRetry`'s loop): its `threadBound GF ≤ 2 ^ 30` is only `newClient`'s, passed on: the
+# store node machine's, discharged by its boot (`BootLinked.lean`'s `nodeBootK`, `threadBound ≤ 2 ^ 30 - 1`).
+spec-thread ^Spec/github_com/mit_pdos/etcd_grove/examples/k8s/dist/newKubeClient\.lean$

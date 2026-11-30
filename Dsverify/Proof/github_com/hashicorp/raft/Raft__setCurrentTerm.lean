@@ -32,8 +32,8 @@ open github_com.hashicorp.raft proto gprot
 theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
     (wp_rs_setCurrentTerm : github_com.hashicorp.raft.raftState.setCurrentTerm.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.setCurrentTerm.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i s sst g t tp => by
-  wp_start as ⟨#Hr, Hs, Hpw, Hst, Htp, %Htp⟩
+  fun r γ rc i s sst g t tp st => by
+  wp_start as ⟨#Hr, Hs, Hpw, Hst, Htp, Hro, #Ha, #We, %Htp⟩
   ihave #Hg := pkgGlobals_access $$ Hpkg
   unfold pkgGlobals
   icases Hg with ⟨-, ⟨%k0, #Hk0, #Hk0s⟩, -, -, -⟩
@@ -41,16 +41,17 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   ihave ⟨#HInv, -⟩ := isRaft_proto r γ rc i $$ Hr
-  unfold isStableStore
+  unfold isStableStoreH
   icases Hss with ⟨#HgetU, #HsetU, #Hget, #Hset⟩
   have Ht64 : uint.nat t < 2 ^ 64 := by word
   have Hwt : (W64 (uint.nat t : Int)) = t := by word
   ihave Hwin := setUint64_term_win γ rc i s tp (uint.nat t) sst g Htp Ht64
     iprop(ghostVar rc.dur.pw 1 (none : Option Pend) ∗ srvVP rc s (some tp) none ∗
-      stVS rc { sst with ints := sst.ints.insert (go!"CurrentTerm" : List w8) (W64 (uint.nat t)) } g)
-    $$ Hdur Hpw Hs Hst Htp
+      stVS rc { sst with ints := sst.ints.insert (go!"CurrentTerm" : List w8) (W64 (uint.nat t)) } g ∗
+      ghostVar rc.dur.role (1 : Qp).half st)
+    $$ HInv Hdur Hpw Hs Hst Htp Ha We Hro
   ihave Hwin2 := Hwin $$ []
-  · iintro Hpw Hs Hst; imodintro; iframe
+  · iintro Hro Hpw Hs Hst; imodintro; iframe
   imod Hwin2 with ⟨HW, HAU⟩
   rw [Hwt]
   wp_auto
@@ -63,11 +64,13 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
   icases HAU with ⟨%D0, Hown, Hcl⟩
   iexists D0
   iframe Hown
-  iintro Hown
-  imod Hcl $$ Hown with ⟨Hpw, Hs, Hst⟩
+  iintro ⟨Hown, Har⟩
+  imod Hcl $$ [Hown Har] with ⟨Hcli, Hpw, Hs, Hst, Hro⟩
+  · iframe
   imodintro
+  iframe Hcli
   wp_auto
-  rcases Htp with ⟨rfl, Hle⟩ | ⟨rfl, Hel⟩
+  rcases Htp with ⟨rfl, Hle, -⟩ | ⟨rfl, Hel, -⟩
   · wp_apply wp_rs_setCurrentTerm r γ rc i t
       iprop(srvV rc { s with term := uint.nat t } ∗ termLb γ i (uint.nat t)) $$ [$Htc Hs] as ⟨Hs, #Hlb⟩
     · iintro %t0 Hc

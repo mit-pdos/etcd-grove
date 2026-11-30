@@ -28,14 +28,16 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 the committed entries `(a, idx]` to the FSM in batches (with the futures of `futures`, each a
 dispatched future of the server's entry at its index, `nil` for a follower; stage 3: the entries
 read from the log store, which holds them: past the compaction frontier `c ≤ a`, `logCell`), and sets
-`lastApplied` to `max a idx` (stage 3: `lastApplied`'s ghost is a `mono_nat`, `applLb`). Futures at
+(#68 H2b, helper ci) each
+entry sent within a lower bound of the commit index (`cidxLb`, `idx`'s: the callers set the commit index to
+`idx` first), and sets `lastApplied` to `max a idx` (stage 3: `lastApplied`'s ghost is a `mono_nat`, `applLb`). Futures at
 indexes `≤ a` are dropped. (hraft_robust rcl) Over `isRaftCore` (`isRaft` frames it): `NewRaft`'s
 `restoreFromCommittedLogs` calls it while `lastLock`'s fields are still pinned. -/
 abbrev github_com.hashicorp.raft.Raft.processLogs.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (idx : w64) (fm : GoMap)
     (M : GMap w64 Loc) (s : SState) (a c : Nat) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaftCore r γ rc i ∗ srvV rc s ∗
-     ⌜uint.nat idx ≤ s.dur.1⌝ ∗
+     ⌜uint.nat idx ≤ s.dur.1⌝ ∗ cidxLb rc (uint.nat idx) ∗
      fsmProd γ rc a ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
      monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗ ⌜c ≤ a⌝ ∗ rtok tid ∗
      (⌜fm = null ∧ M = ∅⌝ ∨ fm ↦$ M) ∗

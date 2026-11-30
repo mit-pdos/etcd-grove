@@ -1,7 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
-`rvOfMsg`'s proof (notes/k8s-dist-k9.md §2.7, G14): the loop tries every start `i` with
-`i + 32 ≤ len(msg)` in order, so its first match is `rvOfMsgL`'s `find?`.
+`rvOfMsg`'s proof (notes/k8s-dist-k9.md §2.7, G14): a message not starting with `preRVHeadL` is `0`
+(K10-23); otherwise the loop tries every start `i` with `i + 32 ≤ len(msg)` in order, so its first
+match is `rvFindL`'s `find?`.
 -/
 module
 
@@ -36,9 +37,9 @@ theorem find_range_some (p : Nat → Bool) (j : Nat) (hj : p j = true)
       simp [hj]
 
 /-- No match before `j`, none at or after it (too short): `rvOfMsgL` is `0`. -/
-theorem rvOfMsgL_none (msg : GoString) (j : Nat) (hk : ∀ k < j, ¬ rvPatL <+: msg.drop k)
-    (hj : msg.length < j + 32) : rvOfMsgL msg = 0 := by
-  unfold rvOfMsgL
+theorem rvFindL_none (msg : GoString) (j : Nat) (hk : ∀ k < j, ¬ rvPatL <+: msg.drop k)
+    (hj : msg.length < j + 32) : rvFindL msg = 0 := by
+  unfold rvFindL
   rw [List.find?_eq_none.2]
   intro k _ hd
   have hp := of_decide_eq_true hd
@@ -49,10 +50,10 @@ theorem rvOfMsgL_none (msg : GoString) (j : Nat) (hk : ∀ k < j, ¬ rvPatL <+: 
     omega
 
 /-- The first match at `j`. -/
-theorem rvOfMsgL_some (msg : GoString) (j : Nat) (hk : ∀ k < j, ¬ rvPatL <+: msg.drop k)
+theorem rvFindL_some (msg : GoString) (j : Nat) (hk : ∀ k < j, ¬ rvPatL <+: msg.drop k)
     (hj : rvPatL <+: msg.drop j) :
-    rvOfMsgL msg = (parseRVD (msg.drop (j + 32))).getD 0 := by
-  unfold rvOfMsgL
+    rvFindL msg = (parseRVD (msg.drop (j + 32))).getD 0 := by
+  unfold rvFindL
   have hlt : j < msg.length := by
     have := hj.length_le
     simp [rvPatL_length] at this
@@ -73,8 +74,46 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 theorem rvOfMsg.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG)) :
     rvOfMsg.spec (GF := GF) (hG := hG) := by
   intro msg
+  have hnt : ¬ ((#false : val) = #true) := fun h => by have := go.intoVal_inj h; simp at this
+  have hH : preRVHeadL.length = 54 := rfl
+  by_cases hh : preRVHeadL <+: msg
+  case neg =>
+    simp only [rvOfMsgL, hh, ↓reduceIte]
+    wp_start as -
+    wp_auto
+    wp_apply (github_com.mit_pdos.perennial.goose.model.strings.wp_string_len_maxAddr msg) as %Hlen0
+    have hmax : (msg.length : Int) ≤ 2 ^ 47 := Hlen0
+    by_cases hlt : sint.Z (W64 (msg.length : Int)) < sint.Z (W64 54)
+    · rw [decide_eq_true hlt]
+      (try wp_auto)
+      rw [show (0 : w64) = W64 0 from rfl]
+      iapply HΦ
+      ipureintro; trivial
+    · rw [decide_eq_false hlt]
+      have hs0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W64 54) ∧
+          sint.Z (W64 54) ≤ (msg.length : Int) := ⟨by word, by word, by word⟩
+      iterate 3 ((try simp only [hs0, ↓reduceIte]); (try wp_auto))
+      rw [show (54 - 0 : Nat) = preRVHeadL.length from rfl, List.drop_zero,
+        show (go!"Precondition failed: ResourceVersion in precondition: " : GoString) = preRVHeadL from rfl,
+        decide_eq_false (fun h => hh (List.prefix_iff_eq_take.2 h.symm))]
+      (try wp_auto)
+      rw [show (0 : w64) = W64 0 from rfl]
+      iapply HΦ
+      ipureintro; trivial
+  simp only [rvOfMsgL, hh, ↓reduceIte]
   wp_start as -
   wp_auto
+  wp_apply (github_com.mit_pdos.perennial.goose.model.strings.wp_string_len_maxAddr msg) as %Hlen0
+  have hmax : (msg.length : Int) ≤ 2 ^ 47 := Hlen0
+  have hl54 : 54 ≤ msg.length := hH ▸ hh.length_le
+  rw [decide_eq_false (show ¬ sint.Z (W64 (msg.length : Int)) < sint.Z (W64 54) by word)]
+  have hs0 : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W64 54) ∧
+      sint.Z (W64 54) ≤ (msg.length : Int) := ⟨by word, by word, by word⟩
+  iterate 3 ((try simp only [hs0, ↓reduceIte]); (try wp_auto))
+  rw [show (54 - 0 : Nat) = preRVHeadL.length from rfl, List.drop_zero,
+    show (go!"Precondition failed: ResourceVersion in precondition: " : GoString) = preRVHeadL from rfl,
+    decide_eq_true (List.prefix_iff_eq_take.1 hh).symm]
+  (try wp_auto)
   ihave HI : (∃ (j : w64), "i" ∷ i_ptr ↦ j ∗
       "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.nat j ≤ msg.length ∧
         ∀ k < sint.nat j, ¬ rvPatL <+: msg.drop k⌝ : IProp GF) $$ [i]
@@ -95,7 +134,7 @@ theorem rvOfMsg.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG)) :
     (try wp_auto)
     (try rw [if_pos (by simp)])
     (try wp_auto)
-    rw [rvOfMsgL_none msg (sint.nat j) Hj.2.2 (by word), show (0 : w64) = W64 0 from rfl]
+    rw [rvFindL_none msg (sint.nat j) Hj.2.2 (by word), show (0 : w64) = W64 0 from rfl]
     (try simp only [Option.getD_none, Option.getD_some, show (0 : w64) = W64 0 from rfl])
     iapply HΦ
     ipureintro; trivial
@@ -126,7 +165,7 @@ theorem rvOfMsg.wp_proof (wp_parseRV : parseRV.spec (GF := GF) (hG := hG)) :
   have hs2 : 0 ≤ sint.Z (j + W64 32) ∧ sint.Z (j + W64 32) ≤ sint.Z (W64 (msg.length : Int)) ∧
       sint.Z (W64 (msg.length : Int)) ≤ (msg.length : Int) := ⟨by word, hlt, by word⟩
   iterate 2 ((try simp only [hs2, ↓reduceIte]); (try wp_auto))
-  have hres := rvOfMsgL_some msg (sint.nat j) Hj.2.2 hm
+  have hres := rvFindL_some msg (sint.nat j) Hj.2.2 hm
   have hd : List.take (sint.nat (W64 (msg.length : Int)) - sint.nat (j + W64 32))
       (List.drop (sint.nat (j + W64 32)) msg) = List.drop (sint.nat j + 32) msg := by
     rw [show sint.nat (j + W64 32) = sint.nat j + 32 by word]

@@ -39,6 +39,96 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 variable [go_etcd_io.etcd.client.v3.Assumptions]
 
+/-! ### The stream's revisions (k8s-dist K10-28 (d)): every event of the ideal stream is at most the state's
+revision, so a watch's received non-error events name revisions of the state its read update fired at. -/
+
+theorem sint_nat_le_uint_nat (w : w64) : sint.nat w ≤ uint.nat w := by
+  have h2 : sint.nat w = (sint.Z w).toNat := rfl
+  have h3 : uint.nat w = (uint.Z w).toNat := rfl
+  rw [h2, h3]
+  have : sint.Z w ≤ uint.Z w := by word
+  omega
+
+theorem kEvOfL_rv {Obj : Type} {dec : Dec Obj} {sel : Obj → Bool} {emp : Bool} {σ : KVState}
+    {ev : mvcc.EvM} {e : KWEv Obj} (h : kEvOfL dec sel emp σ ev = some e) :
+    e.rv = sint.nat ev.kv.modRev := by
+  unfold kEvOfL at h
+  simp only at h
+  cases hx : kDecObj dec ev.kv.value <;>
+    cases hp : ((kPrevAt σ ev).bind fun p => kDecObj dec p.value) <;>
+    simp only [hx, hp, Option.bind_none, Option.bind_some] at h <;>
+    (repeat' split at h) <;> (first | (cases h; rfl) | cases h)
+
+theorem kTail_rv_le {Obj : Type} {dec : Dec Obj} {sel : Obj → Bool} {emp : Bool} {z : Obj}
+    {σ : KVState} {inS : GoString → Bool} {c : Nat} {full : List (KWEv Obj)}
+    (ht : KTail dec sel emp z σ inS c full) : ∀ e ∈ full, e.rv ≤ σ.rev := by
+  induction ht with
+  | nil c => intro e he; cases he
+  | chg c r rest hcr hr _ ih =>
+    intro e he
+    rcases List.mem_append.1 he with he | he
+    · obtain ⟨ev, hev, hs⟩ := List.mem_filterMap.1 he
+      obtain ⟨-, r', -, hr', hm⟩ := kRangeEvsL_mem hev
+      rw [kEvOfL_rv hs, hm]
+      have := sint_nat_W64_le r'
+      omega
+    · exact ih e he
+  | bm c p rest _ hp _ _ ih =>
+    intro e he
+    rcases List.mem_cons.1 he with rfl | he
+    · exact hp
+    · exact ih e he
+
+theorem kIdealL_rv_le {Obj : Type} {dec : Dec Obj} {sel : Obj → Bool} {emp : Bool} {z : Obj}
+    {inS : GoString → Bool} {m : KWatchMode} {σ : KVState} {st : Nat} {full : List (KWEv Obj)}
+    (ht : KTail dec sel emp z σ inS st full) (hst : m.forceInit = true → st ≤ σ.rev)
+    (hcr : m.forceInit = true → ∀ v ∈ (σ.at st).kvs, uint.nat v.modRev ≤ σ.rev) :
+    ∀ e ∈ kIdealL dec sel inS z m σ st full, e.rv ≤ σ.rev := by
+  intro e he
+  unfold kIdealL at he
+  split at he
+  · rename_i hf
+    rcases List.mem_append.1 he with he | he
+    · unfold kInitialL at he
+      obtain ⟨v, hv, hs⟩ := List.mem_filterMap.1 he
+      simp only [Option.bind_eq_some_iff] at hs
+      obtain ⟨o, -, hs⟩ := hs
+      split at hs
+      · cases hs
+        have := hcr hf v (List.mem_filter.1 hv).1
+        have := sint_nat_le_uint_nat v.modRev
+        simp only
+        omega
+      · cases hs
+    · rcases List.mem_append.1 he with he | he
+      · split at he
+        · rcases List.mem_singleton.1 he with rfl; exact hst hf
+        · cases he
+      · exact kTail_rv_le ht e he
+  · exact kTail_rv_le ht e he
+
+/-- A failed watch's answer names no revision. -/
+theorem outRevsBelow_wFailed (x : Input) (hk5 : x.Kind' = W64 5) : OutRevsBelow (2 ^ 61) x wFailedOut := by
+  refine ⟨by rw [show wFailedOut.RV' = W64 0 from rfl]; simp, fun _ h => by simp [wFailedOut] at h, fun h => absurd hk5 h⟩
+
+/-- A watch's answer names the revisions of its non-error store events. -/
+theorem outRevsBelow_wEvents (x : Input) (hk5 : x.Kind' = W64 5) (kes : List (KWEv DObj)) (wes : List WEv)
+    (rsl : GoSlice) (hws : List.Forall₂ kWEvRel kes wes) (hokw : ∀ w ∈ wes, WEvOk w)
+    (hb : ∀ e ∈ kNonErr kes, e.rv < 2 ^ 61) :
+    OutRevsBelow (2 ^ 61) x (wEventsRawOut (encWEventsL wes) rsl) := by
+  refine ⟨by rw [show (wEventsRawOut (encWEventsL wes) rsl).RV' = W64 0 from rfl]; simp, fun _ _ evs hd w hw ht => ?_, fun h => absurd hk5 h⟩
+  rw [show (wEventsRawOut (encWEventsL wes) rsl).WEvents' = encWEventsL wes from rfl,
+    decWEventsL_enc wes hokw] at hd
+  cases hd
+  obtain ⟨e, he, hr⟩ := forall₂_mem_right hws w hw
+  have het : e.t ≠ 4 := by rw [← hr.1]; exact ht
+  have hne : e ∈ kNonErr kes := List.mem_filter.2 ⟨he, by simpa using het⟩
+  have := hb e hne
+  rw [hr.2.1 het]
+  show uint.nat (W64 (e.rv : Int)) < 2 ^ 61
+  rw [W64_nat_lt e.rv (by omega)]
+  exact this
+
 set_option maxHeartbeats 3200000 in
 theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
     runWatchD.spec (GF := GF) (hG := hG) := by
@@ -66,12 +156,20 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
       ipureintro
       exact ⟨rfl, rfl, fun h => ⟨hy h, hrv5 h⟩, HgenA, hfl⟩
   have hfinD : ∀ y : Output, y.Err' ≠ W64 4 →
-      contAt g0 x y Φ ∗ threadTok ∗
+      (y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200) → OutRevsBelow (2 ^ 61) x y →
+      y.Raw'.Err' = GoInterface.nil →
+      (∃ b, evsComp y.Raw'.Events' b) ∗ contAt g0 x y Φ ∗ threadTok ∗
         (⌜x.Kind' = W64 5 ∨ plainOut y = otherL⌝ ∨ k8s_correctness.rawOk x y) ∗
-        (⌜x.Kind' ≠ W64 5⌝ ∨ k8s_correctness.wrawOk g0.st.rv x y) ⊢ Φ #(boxOut y) ∗ threadTok := by
-    intro y hy
-    iintro ⟨HΦc, Htt, Hr, Hw⟩
-    iframe Htt
+        (⌜x.Kind' ≠ W64 5⌝ ∨ k8s_correctness.wrawOk g0.st.rv x y) ⊢
+        Φ #(boxOut y) ∗ ⌜y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
+          ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗ threadTok ∗
+          ⌜y.Raw'.Err' = GoInterface.nil⌝ ∗ ∃ b, evsComp y.Raw'.Events' b := by
+    intro y hy hcap hrb hre
+    iintro ⟨#Hc, HΦc, Htt, Hr, Hw⟩
+    iframe Htt Hc
+    isplitl [HΦc Hr Hw]
+    rotate_left
+    · ipureintro; exact ⟨hcap, hrb, hre⟩
     iapply HΦc $$ %y %rfl
     iapply hioOk y (fun _ => hy)
     iframe
@@ -116,7 +214,7 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
     imodintro
     iintro %lb %σ #HQ
     iunfold watchQD at HQ
-    icases HQ with ⟨%Hq, #Hlb⟩
+    icases HQ with ⟨%Hq, -, #Hlb⟩
     imodintro
     have hrev : σ.rev ≤ σ.changes.length := by
       unfold KVState.rev; rw [Hq.2.2.2.2.2.2.1]; simp
@@ -150,12 +248,15 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
     imodintro
     (try wp_auto)
     iapply HΦ
-    iapply (hfinD _ hE)
+    iapply (hfinD _ hE (fun h => by simp [wFailedOut] at h) (outRevsBelow_wFailed x hk5) rfl)
+    isplitr
+    · rw [show wFailedOut.Raw'.Events' = slice.nil from rfl]
+      iapply (evsRO_comp slice.nil []); iapply k8s_correctness.evsRO_nil
     iframe HΦc Htt
     isplitr
     · ileft; ipureintro; exact Or.inl hk5
     · iright; iunfold k8s_correctness.wrawOk; ileft; ipureintro; exact Or.inr rfl
-  · obtain ⟨hsk, rfl, hwr, hlo, hws, hlen⟩ := Hy
+  · obtain ⟨hsk, rfl, hwr, hlo, hws, hlen, hl200⟩ := Hy
     have hE : (wEventsRawOut (encWEventsL wes) rsl).Err' ≠ W64 4 := by
       unfold wEventsRawOut wEventsOut; rw [show (zero_val Output).Err' = W64 0 from rfl]; decide
     obtain ⟨hlk, hpk, -, n0, hn0, -, hin, hb, h1⟩ := hw hsk
@@ -185,6 +286,14 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
         rw [hne]
         split <;> intro e he <;> simp at he
       have hdec := decWEventsL_enc wes hokw
+      have hcap : (wEventsRawOut (encWEventsL wes) rsl).WFailed' = false →
+          ((decWEventsL (wEventsRawOut (encWEventsL wes) rsl).WEvents').getD []).length ≤ 200 := by
+        intro _
+        rw [show (wEventsRawOut (encWEventsL wes) rsl).WEvents' = encWEventsL wes from rfl, hdec,
+          Option.getD_some, hwr, List.length_map]
+        exact hl200
+      have hrb : OutRevsBelow (2 ^ 61) x (wEventsRawOut (encWEventsL wes) rsl) :=
+        outRevsBelow_wEvents x hk5 kes wes rsl hws hokw (fun e he => by rw [Herr] at he; cases he)
       imod (Hcommit [] True (fun _ cf _ _ _ _ _ =>
           watchOkL_errs x _ cf.st wes n hn0 rfl hokw hall) (fun _ _ _ _ _ _ _ => trivial) hE)
         $$ [HU] with ⟨HΦc, -⟩
@@ -194,7 +303,9 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
       all_goals (try wp_auto)
       all_goals
         iapply HΦ
-        iapply (hfinD _ hE)
+        iapply (hfinD _ hE hcap hrb rfl)
+        isplitr
+        · iapply (evsRO_comp _ rs); iExactEq Hrs; rfl
         iframe HΦc Htt
         isplitr
         · ileft; ipureintro; exact Or.inl hk5
@@ -205,7 +316,7 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
         exact ⟨by rw [← hwr]; exact hdec, by rw [← hwr]; exact hfromE⟩
     · -- a stream from the start firing's state, received at the read firing's
       iunfold watchQD at HQ HQ0
-      icases HQ with ⟨%Hq, #Hlb⟩
+      icases HQ with ⟨%Hq, %Hq61, #Hlb⟩
       icases HQ0 with ⟨%Hq0, -⟩
       obtain ⟨hstart, hs⟩ := Hss
       have ht4 : ∀ e ∈ kes, e.t ≤ 4 := hs.1
@@ -233,6 +344,21 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
             · omega
           · omega
       have hdec := decWEventsL_enc wes hokw
+      have hcap : (wEventsRawOut (encWEventsL wes) rsl).WFailed' = false →
+          ((decWEventsL (wEventsRawOut (encWEventsL wes) rsl).WEvents').getD []).length ≤ 200 := by
+        intro _
+        rw [show (wEventsRawOut (encWEventsL wes) rsl).WEvents' = encWEventsL wes from rfl, hdec,
+          Option.getD_some, hwr, List.length_map]
+        exact hl200
+      have hrb : OutRevsBelow (2 ^ 61) x (wEventsRawOut (encWEventsL wes) rsl) := by
+        refine outRevsBelow_wEvents x hk5 kes wes rsl hws hokw (fun e he => ?_)
+        obtain ⟨-, hst', full, ht, hpre⟩ := hs'
+        have hkw : KHistW σ := khistW_ofD c hcd γ σ Hq.2.2.1 Hq.2.2.2.2.2.2
+        have hle := kIdealL_rv_le ht hst' (fun hf v hv => by
+          have := crOk σ hkw (by omega) st (hst' hf) v hv
+          have := hst' hf
+          omega) e (hpre.subset he)
+        omega
       imod (Hcommit σ.changes (k8s_correctness.WatchFromL g0.st.rv x wes)
         (fun σe cf hpre hkh hwh hrel hlen' => by
           obtain ⟨hsame, hle⟩ := sameHist_of_khistD Hq.2.2.2.2.2.2 hkh hpre
@@ -253,7 +379,9 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
       all_goals (try wp_auto)
       all_goals
         iapply HΦ
-        iapply (hfinD _ hE)
+        iapply (hfinD _ hE hcap hrb rfl)
+        isplitr
+        · iapply (evsRO_comp _ rs); iExactEq Hrs; rfl
         iframe HΦc Htt
         isplitr
         · ileft; ipureintro; exact Or.inl hk5

@@ -245,6 +245,69 @@ theorem logRead_main (s : SState) (Ψ : LogAbs → IProp GF) :
   · ipureintro; rw [← hs.1]; exact hl.1.1
   · iexact Hv
 
+/-- (#68 H2b, helper rb) `logRead_au` with the snapshot store's no-snapshot clause: the update also learns
+that the latest snapshot is none under the hook `noSnap`. -/
+theorem logRead_au_ns (R : IProp GF) (Ψ : LogAbs → IProp GF) :
+    srvDurInv γ rc i -∗ snapNone rc.ownSS rc.hk.noSnap -∗ R -∗
+      (∀ X : SrvDur, ⌜rc.hk.noSnap = true → X.lat = none⌝ -∗ durCore γ rc i X -∗ R -∗
+        |={(⊤ \ ↑storeN) \ ↑durN}=> durCore γ rc i X ∗ |={⊤ \ ↑storeN}=> Ψ X.A) -∗
+      |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs, rc.ownL A ∗ (rc.ownL A ={∅, ⊤ \ ↑storeN}=∗ Ψ A) := by
+  iintro #Hd #Hns HR Hf Hnc
+  imod (durOpen γ rc i crash_dur_storeN) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
+  iunfold durStores at Hs
+  icases Hs with ⟨HL, HS, HSS, Hlat⟩
+  ihave HSS2 : iprop(▷ (rc.ownSS X.lat ∗ ⌜rc.hk.noSnap = true → X.lat = none⌝)) $$ [HSS]
+  · inext
+    iunfold snapNone at Hns
+    iapply Hns $$ HSS
+  icases HSS2 with ⟨HSS, >%hns⟩
+  imod Hf $$ %X %hns Hc HR with ⟨Hc, HΨ⟩
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ (⊤ \ ↑storeN) \ ↑durN from Iris.Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iframe Hnc
+  inext
+  iexists X.A
+  iframe HL
+  iintro HL
+  imod Hmask
+  imod Hcl $$ %X Hc [HL HS HSS Hlat] with -
+  · iunfold durStores; inext; iframe
+  iexact HΨ
+
+/-- (#68 H2b, helper rb) **A read of the log store by the main goroutine, with the hook `noSnap`**
+(`GetLog`): every entry the store holds is the log's (`logOk`), and with the hook the store holds the
+whole log (no snapshot, so `lo ≤ 1`). -/
+theorem logRead_main_ns (s : SState) (Ψ : LogAbs → IProp GF) :
+    srvDurInv γ rc i -∗ snapNone rc.ownSS rc.hk.noSnap -∗ srvV rc s -∗
+      (∀ A : LogAbs, ⌜(∀ k e, A.m.lookup k = some e → ent s.log k = some e) ∧
+          (rc.hk.noSnap = true → ∀ k, 1 ≤ k → k ≤ s.log.length → A.m.lookup k = ent s.log k)⌝ -∗
+        srvV rc s -∗ Ψ A) -∗
+      |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs, rc.ownL A ∗ (rc.ownL A ={∅, ⊤ \ ↑storeN}=∗ Ψ A) := by
+  iintro #Hd #Hns Hv Hw
+  iapply (logRead_au_ns γ rc i iprop(srvV rc s ∗
+      (∀ A : LogAbs, ⌜(∀ k e, A.m.lookup k = some e → ent s.log k = some e) ∧
+          (rc.hk.noSnap = true → ∀ k, 1 ≤ k → k ≤ s.log.length → A.m.lookup k = ent s.log k)⌝ -∗
+        srvV rc s -∗ Ψ A)) Ψ) $$ Hd Hns [Hv Hw]
+  · iframe
+  iintro %X %hns Hc ⟨Hv, Hw⟩
+  rw [srvV_eq]
+  ihave ⟨Hc, Hv, %hs⟩ := durCore_srvVP_agree γ rc i X s none none $$ [$Hc $Hv]
+  iunfold durCore at Hc
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, %Hp, Hrest⟩
+  imodintro
+  isplitl [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hrest]
+  · iunfold durCore; iframe; ipureintro; exact Hp
+  imodintro
+  iapply Hw
+  · ipureintro
+    refine ⟨fun k e h => by rw [← hs.1]; exact Hp.1.1 k e h, fun hn k hk1 hk => ?_⟩
+    have hlo := Hp.2.2.2.2.2.1.2.2
+    rw [hns hn] at hlo
+    simp only [latIdxD] at hlo
+    rw [← hs.1]
+    exact Hp.1.2.1 k (by omega) (by rw [hs.1]; exact hk)
+  · iexact Hv
+
 /-- **A read of the log store at `k` by the main goroutine**, `k` past its compaction frontier `cm`
 (its authority): the store holds the log's entry at `k` (`logOk`, from `lo ≤ c + 1 ≤ cm + 1`). -/
 theorem logRead_main_k (s : SState) (q : Qp) (cm k : Nat) (hk : cm < k) (Ψ : LogAbs → IProp GF) :

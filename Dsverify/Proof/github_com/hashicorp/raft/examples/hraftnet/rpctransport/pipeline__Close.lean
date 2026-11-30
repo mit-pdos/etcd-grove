@@ -33,7 +33,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Close.
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Close.spec (GF := GF) (hG := hG) := by
-  intro p γ j T
+  intro p γ i j T
   wp_start as #Hp
   iNamed Hp
   wp_auto

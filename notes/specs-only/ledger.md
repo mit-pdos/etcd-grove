@@ -8,6 +8,127 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-30: `k8s_compactor.Sample.spec` -- its post bounds nothing of the log's size (K12 S7 P4)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/compactor/Sample.lean`, `Sample.spec` (internal; no
+  SpecPlan counterpart, nothing exported).
+- **Defect.** The post `∃ m, logAt v m ∗ ⌜LogOk m⌝` is too weak for its caller: the dist compactor node returns the
+  logs over `compWire`, whose `ovAt` needs `(logsBytes o).length < 2^63`, and `LogOk` bounds neither
+  `m.samples.length` (only `< 2^63` from the slice; 8 bytes per sample) nor `m.value` when `hasKey = false`.
+- **Evidence.** `Sample` (`examples/k8s/compactor/export.go`) appends exactly `samples` (= 10) samples and sets
+  `Value` only together with `HasKey`; the shared and own arms of `CompactorNode` (K12b-6 handoff,
+  `notes/k8s-dist-k12-scope.md`) cannot discharge `ovAt`'s premise.
+- **Proposed change.** Post `∃ m, logAt v m ∗ ⌜LogOk m ∧ LogShape m⌝`, with `LogShape m := m.samples.length = 10 ∧
+  (m.hasKey = false → m.value = [])` (`compactor/LogDefs.lean`); `Sample`'s proof keeps the sample count in its loop
+  invariant. Pure lemmas in `dist/CompactorWire.lean`: `logBytes_length_le` (≤ 189 bytes, using `fmtInt_length_le`
+  for `Value` when `HasKey`), `logsBytes_length_le`, `logsBytes_length_lt` (fewer than `2^50` logs: `< 2^63`).
+  `compWire`/`ovAt` unchanged.
+- **Decision.** Approved by etcd-grove-03, 2026-11-30; done by K12b-7.
+## 2026-11-30: the term/vote crash points of every `Ready` (`CrashOkTV`, `ReadyCrashPt`); `RaftNames.reVotes_zero` (#66 tier 2, T1)
+
+- **Spec.** The node API's vocabulary `NodeDriverState.CrashOkTV` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`) and the
+  RawNode API's `ReadyCrashPt`'s third case (`ApiVocab.lean`, and `RaftNoAx`'s own copy); the ghost names `RaftNames`
+  (`Protocol/Ghost.lean`, new field `reVotes_zero`). Plan: `SpecPlan/Spec/go_etcd_io/raft/v3/Api.lean` (`Durable.crashOk`).
+- **Defect.** S0 restricted the points that write a `Ready`'s term and vote to a `Ready` that keeps the durable term, a
+  non-zero one (`st'.hardState.Term' = st.durable.term ∧ st.durable.term ≠ 0`; `h'.Term' = S.term ∧ S.term ≠ 0`): after
+  lean 11e85fb3aa's campaign link and closure, a term change torn from its entries had no durable invariants (the link of a
+  self-campaign whose log is not yet durable; the closure of a term the node never closed). #67's term-first order writes
+  every `Ready` that way, term changes first of all.
+- **Evidence.** `durPersR_cut` (`Protocol/EnterCut.lean`) without the premises, through `durPersR_tail`: with the batch's
+  term's key unset in the entered maps, the cut closes it (`Prom.close`, pending) or, for a pending campaign of the term
+  (never sent), gives its invariants under the node's win mark (`durPersR`'s second disjunct), which `raft_vacant_mint`
+  mints at the next boot (`winMark`: the term's key in the node's winning-quorum map at the quorum `{0}`, which no win
+  has, since `0` has no vote history). `durPers`' link and closure fall back to `noLead` (another node leads the term, the
+  boot term, or the win mark); the leader-completeness laws' statements are unchanged.
+- **Proposed change.** `CrashOkTV st st' wp := wp.tv = true ∧ ∃ es L, …` (the two conjuncts dropped); `ReadyCrashPt`'s third
+  case `∃ snap k, …` (the two conjuncts dropped). Weaker premises of crash laws a client calls, so additive. `RaftNames`
+  gains `reVotes_zero : reVotes !! W64 0 = none`, proved at its constructions (`ownRaftGhost_alloc`'s from its
+  `W64 0 ∉ ids`, `RaftReadLend`'s fixed names); no allocation law's statement changes (the field is the names' own).
+- **Decision.** Option (a) approved by the coordinator (relayed by the #66 tier-2 lead), 2026-11-30. Untrusted; no axiom
+  or `sorry`.
+
+## 2026-11-30: the RawNode API's *enter* -- `RawNode.Ready`'s `Henter` a pair, live and at a crash (S0's RawNode staging, #67)
+
+- **Spec.** `Spec/`: `RawNode.Ready.spec` (`Spec/go_etcd_io/raft/v3/RawNode__Ready.lean`), `RawNode.Ready.form` (hence
+  `absSpec`, `apiSpec`; `Proof/go_etcd_io/raft/v3/RawNodeAbsSpecs.lean`), `RawNode.Ready.tracedTriple`
+  (`TracedRawNodeReady.lean`): `"Henter"`; vocabulary `ReadyCrashPt` (new, `ApiVocab.lean`). Plan:
+  `SpecPlan/Spec/go_etcd_io/raft/v3/RawNode__Ready.lean` (no crash law).
+- **Defect.** A `RawNode` client (Antithesis' driver) had only the live *enter*: no law for the durable state a crash
+  leaves while the `Ready`'s batch is written, so it could not write a `Ready` as several durable writes (#67's
+  term-first order, A's cuts) and restart from what the storage kept. The node API has such laws since A and S0
+  (`readyEnterAt_crash`/`_crashCut`/`_crashTV`).
+- **Evidence.** `rawReady_crash` (`InvRawnodeReady.lean`) proves the crash law from the batch `Ready` cuts (`pendBatch`):
+  the whole batch by `raft_crash_enter`; a cut of A (the `Ready` keeps the term and vote) by `raft_crash_cutQ`,
+  `raft_crash`; a term/vote point by `raft_crash_cutQTV`, `raft_crash`, `raft_vacant_mint` (`rawReady_crashTV`). The
+  `DurTVLe` it needs is `ownRawNodeReady_handout_at`'s last conjunct
+  (until now dropped by `RawNode__ReadyAbs`/`TracedRawNodeReady`): no client premise.
+- **Proposed change.** `"Henter" ∷ (live ∧ crash)`, an Iris `∧` over the same queued batch (the client fires one): the
+  live law unchanged; the crash law `∀ E q' D, ⌜↑(raftN γ) ⊆ E⌝ -∗ ⌜ReadyCrashPt rs.dur (phsNext rs.phs h) L es D⌝ -∗
+  crashed -∗ raftCrashTok γ id x -∗ ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗ ownDurGhost γ id D ∗
+  raftIdSlot γ id`, `ReadyCrashPt S h' L es D` := `D = readyDurable S h' L es` ∨ (A's cut: `h'`'s term and vote `S`'s,
+  `∃ k, CutOk S (L.map (·.snap)) es k ∧ D = S.cutAt (L.map (·.snap)) es k`) ∨ (a term/vote point: `h'.Term' = S.term ∧ S.term
+  ≠ W64 0 ∧ ∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧ CutOk S snap es k ∧ D = S.cutAtTV h'.Term'
+  h'.Vote' snap es k`). The term/vote points are, for now, only those of a `Ready` that keeps the durable term (non-zero),
+  as the node API's `CrashOkTV` since S0's restriction (a term change torn from its entries breaks `durPers`'
+  `campLink`/campaign-map closure; it waits on a design decision). Only crash
+  laws (S0's design: no live cut at the RawNode API; a client enters the batch whole, live). Clients project the live law
+  (Antithesis' `node.drain`: `⟨Henter, -⟩`); no top-level statement changes.
+- **Decision.** Applied (S0's RawNode staging for #67, the S0 lead), 2026-11-30. The plan's `RawNode.Ready` gains the
+  crash law at its next pass.
+
+## 2026-11-30: raft's restart contract -- `StorageHolds`' lag disjunct; the restart's hard state (#66/#67 S0)
+
+- **Spec.** `Spec/`: `StorageHolds` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`), `RestartNode.spec`
+  (`Spec/go_etcd_io/raft/v3/RestartNode.lean`), `NewRawNode.restartSpec`/`restartAtSpec`/`restartAtApiSpec`, raft-internal
+  `NewRawNode.spec` (`raisedHs`, `Spec/go_etcd_io/raft/v3/newRaft.lean`). Plan: `SpecPlan/Spec/go_etcd_io/raft/v3/Model.lean`
+  (`StorageHolds`).
+- **Defect.** `StorageHolds` pinned the stored term and vote to `S`'s, so a storage whose entries are past its hard state's
+  term (entries written before the hard state, the crash between: #66's order) could not be restarted from, although
+  raft's step 1 (`newRaft`) restarts it at the log's last term with no vote.
+- **Evidence.** The restart proofs (`RestartNode.lean`, `RawNodeStart.lean`) under both disjuncts: the raised term and vote
+  are `S.term`, `S.vote` (the log's terms are at most `S.term`, `ownRaftGhost_terms_le`).
+- **Proposed change.** `StorageHolds`: `(σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote) ∨ (uint.Z σ.hs.Term' <
+  uint.Z (plogLast σ.base σ.ents).term' ∧ (plogLast σ.base σ.ents).term' = S.term ∧ S.vote = W64 0)`, the rest unchanged
+  (the old form kept as `StorageHoldsTV`, which clients' invariants now name). The restart specs' post: the driver's hard
+  state `σ.rhsAt S` (`σ.rhs` with `S`'s term and vote: what raft restarts at; `σ.rhs` under the first disjunct,
+  `rhsAt_of_tv`). `NewRawNode.spec`: no premise that the raise does not fire; post at `raisedHs`. No live or crash law of
+  the node API produces the lag disjunct yet (#66's order with a term change is T1's).
+- **Decision.** Applied with #66/#67 S0 (the tier-2 plan's section 1.3; the post's hard state a consequence of the code),
+  2026-11-30. The plan's `StorageHolds` converges at its next pass.
+  **Merge with lean 11e85fb3aa:** lean's lifetime law added `uint.Z sn.t0 ≤ uint.Z hs.Term'` to `newRaft.spec` and
+  `NewRawNode.spec` (raft-internal); it now reads `≤ raisedTerm (plogLast σ.prev σ.ents) hs`, the term `newRaft`
+  restarts at. `RestartNode` attaches its storage at `t0 := S.term` (until then the stored term, equal under the first
+  disjunct), so its post's `nodeStartTerm n S.term` holds under the lag disjunct too.
+
+
+## 2026-11-30: the node API's *enter* -- write points that write the term and vote, at a crash (#66/#67 S0)
+
+- **Spec.** `Spec/`: the node API (`Proof/go_etcd_io/raft/v3/InvNode.lean`): new `readyEnterAt_crashTV`; vocabulary
+  `NodeDriverState.CrashOkTV` (new), `NodeDriverState.cutState` (a `tv` branch: `RaftState.cutAtTV`, new),
+  `NodeDriverState.cutState_term` (now under `wp.tv = false`) (`NodeApiVocab.lean`, `Protocol/RaftState.lean`). Plan:
+  `SpecPlan/Spec/go_etcd_io/raft/v3/Api.lean` (`Durable.crashOk`).
+- **Defect.** A durable client could not write a `Ready`'s hard state (new term and vote, old commit) before its entries
+  (#67's term-first order, the Antithesis driver's Split): no restart state for the write that has the new term and vote
+  and not all of the entries (`/shared/tmp/i67-step0.md`).
+- **Evidence.** `durPersR_cut` (`Protocol/EnterCut.lean`) proves the durable invariants of every such point for a
+  `Ready` whose term and vote are past the durable state's (`DurTVLe`, now an internal fact of `readyEnterAt`, from the
+  node's `PhsOk`), with the batch's vote pending when it is new (`durPersR`: the vote and the campaign records before it,
+  not the acknowledgements, cannot be entered before the entries are durable, `EvSorted`); `raft_vacant_mint` enters the
+  pending vote at the vacancy after the crash.
+- **Proposed change.** Additive: the crash law `readyEnterAt_crashTV` moves the durable state from any recorded cut to a
+  point with `tv` (`CrashOkTV`: the `Ready`'s snapshot written iff it has one, or nothing but the hard state; part way
+  through the entries where `CutOk` allows). No live law reaches such a point: a client in this order enters the batch at
+  the write that completes the entries (`readyEnterAt_live`, the commit may lag) and calls nothing in between. Every A
+  law, `CutOkAt` and `raftState` unchanged; `cutState` unchanged at `tv = false`. #66's order with a term change (entries
+  durable, hard state not) stays unusable: `CutOkAt` keeps excluding it until T1. The plan's `Durable.crashOk` first case
+  stays specs-only for that case; its #67 case is now proved at the node API (the RawNode API's `RawNode.Ready.form` is not
+  staged yet).
+- **Decision.** Applied with #66/#67 S0 (coordinator-E: the pending vote, no premise), 2026-11-30.
+  **Merge with lean 11e85fb3aa (2026-11-30):** `durPers` gained the campaign link (`campLink`) and the campaign map's
+  closure. A term change torn from its entries is not supported by them: the link of a self-campaign whose log has
+  entries not yet durable, and the closure of a term the node never closed. So `CrashOkTV` is restricted to a `Ready`
+  that keeps the durable term, which must be non-zero (a vote at the same term). The term-changing points wait for the
+  link and closure to be relaxed for a node that can no longer lead its durable term; T1 waits for the same.
 ## 2026-11-29: `NewServer.specR` -- the `.snap.db` recovery restarts at the snapshot file's state, not the image's (row 3, R3-34 S2)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean` (`NewServer.specR`), word for word in
@@ -49,6 +170,7 @@ One entry per defect, newest first, in this format:
   `sorry`, trusted text or top-level statement changes.
 
 ## 2026-11-29: `kvraft_robust` -- its program now writes a `Ready` split; the contract driver and its theorem retired (#64)
+
 
 - **Spec.** `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/TopLevelRobustness.lean`,
   `kvraft_robust.spec` (no SpecPlan counterpart), through `kvraftReplicaProgram` (`RunNode`, `Replica.run`); and the
@@ -362,6 +484,27 @@ One entry per defect, newest first, in this format:
 A change that needs the user's approval (a spec's statement at the client boundary, new
 client-visible ghost state, a trust-boundary spec) says so in **Decision** and waits for it.
 
+
+## 2026-11-29: `RunStore` without Kubernetes' checker; `realCheck_of_shared` (k8s-dist K12a-8, D1/D3 of `/shared/tmp/k12/CHECKER-GAP.md`)
+
+- **Spec.** `RunStore.spec` (`Spec/.../k8s/dist/RunStore.lean`), `RunStore.wp_proof`'s callee hypotheses, the header of
+  `k8s_robust_nocrash.spec` (`Spec/.../k8s/dist/TopLevelRobustness.lean`, comment only).
+- **Defect.** Not a defect of a triple: the program's last check, Kubernetes' checker (`Seeded.RealCheck`) on a
+  failure-free, foreign-free history without a compacted error, is dead code (its `Illegal` was provably unreachable
+  after `CheckShared`, `RunStore.lean`'s `storeLin_real` step) and almost always skipped on one shared cluster (K12-NV:
+  0/30 seeds at TestDist's sizes).
+- **Evidence.** CHECKER-GAP.md §§1-2: every property of Kubernetes' checker is checked, equal or stricter, by porcupine on
+  `SharedModel` and the compacted-error check (density of revisions excepted, false on a shared cluster).
+- **Change.** Go: `RunStore`'s branch running Kubernetes' checker removed (`examples/k8s/dist/store.go`), retranslated.
+  Lean: `RunStore.wp_proof` loses `wp_FailureFree`, `wp_NoForeign`, `wp_RealCheck` and the arms using them;
+  `RunStore.spec`'s triple unchanged (post `True`), its docstring now names two panics; `k8s_robust_nocrash.spec`'s Lean text
+  unchanged, its "What panics" header without the checker. The implication kept as an exported theorem,
+  `k8s_dist.realCheck_of_shared` (`Proof/.../k8s/dist/Results.lean`): on a history the store's semantic model accepts,
+  failure-free and foreign-free, `Seeded.RealCheck` never answers `Illegal`. No axiom or `sorry` added or removed.
+  Supersedes K8-8's second half (`notes/k8s-dist-k8-scope.md`) and the Raw rationale of T1 for the checker (D2,
+  the wire without `Raw`, awaits Upamanyu).
+- **Decision.** The user, 2026-11-29 (drop Kubernetes' checker, rely on our own), via etcd-grove-03. The Go change is
+  trusted text (the program): for coordinator-E's re-review for Upamanyu.
 ## 2026-11-27: `bootOk` / `bootOkR`'s "Hthr" -- the apply thread's state claimed the consistent index 0 after `bootstrap`, which Go has loaded (keepfix-d)
 
 - **Spec.** `bootOk` (`Proof/go_etcd_io/etcd/server/v3/etcdserver/InvBoot.lean`, `"Hthr"`) and `bootOkR`
@@ -12288,6 +12431,138 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   2026-11-29 (the Sim's `PendOk`/`MShape`/`MsgShape`/`ReadyMsgShape` cascade, then `SendOk`, and the same-kind exemptions
   `InMsg`, `SendOkD`). Untrusted; no axiom or sorry.
 
+### 2026-11-29 · `k8s.casOk` (`Proof/k8s_io/apiserver/pkg/storage/etcd3/CompactorDefs.lean`)
+
+- **Defect.** On the shared cluster (K12, revision bound R-a), every write's update must pay one time receipt into
+  `KVPfxHist`'s shared invariant; `casOk`'s persistent body gets none, and the library fires it once per round, without
+  limit, so the caller cannot build it.
+- **Evidence.** K10-0 §5 (`/shared/tmp/k10/DESIGN-K10-0.md`), K11-0 §4.4, K10-1 (`notes/k8s-dist-k10.md`, §1-§2: time
+  receipts are global, alternatives B-F).
+- **Proposed change.** `casOk`'s body takes `⧗ 1 -∗` after `revOk γk rev` (before the `[∧list]`), its docstring says
+  "and one time receipt"; `Compact`'s proof mints it (`wp_take_receipt`) before the `Txn` call; `casOk_of_cinv` (the
+  in-process caller) drops it. No statement text of `Compact.spec` or its callers changes.
+- **Decision.** Approved by the user, 2026-11-29, via etcd-grove-03 (option (A) of K10-1, exactly as drafted).
+  Untrusted; no axiom or sorry; no `TopLevelRobustness` statement reaches `casOk`.
+
+### 2026-11-29 · `distS` (`Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStore.lean`; C1 of K10)
+
+- **Defect.** `distS g0`'s `ioOk` (the clients' model spec of `RunStore`) asks of every answer `k8setcd3S g0`'s `ioOk`,
+  whose raw half (`rawOk`/`wrawOk`) holds of the client's decoded `Raw` only when the wire carried it (`RawOK = true`).
+  For an answer with `RawOK = false` (`encRaw`'s lossy arms, or a decode not `DeepEqual` to the original) no deep view
+  of the client's `Raw` matches the plain fields, so once `storeDoOk`'s post stops giving the raw half for those answers
+  (K10 step 3), `RunStore`'s proof cannot build `distS`'s `ioOk`. `ioOk` sees only `(i, o)`, not `StoreOut.RawOK`, so it
+  cannot be gated on it directly.
+- **Evidence.** `examples/k8s/dist/store.go`: `RunStore` does not filter the history; it sets `rawLost` when any answer
+  lacks `RawOK` and then skips `Seeded.RealCheck` entirely. `RunStore.lean` ignored `rawLost`'s value. K10-0 design §6
+  (amended), K10-5 (`notes/k8s-dist-k10.md`, "C1 finding").
+- **Proposed change.** A ghost tracker for `rawLost`: `distS g0 γr` takes a ghost name; its `ioOk` is the plain part of
+  `k8setcd3S`'s (`∃ x y, ⌜i = boxIn x ∧ o = boxOut y ∧ (Kind 5 → …) ∧ GenInA x ∧ FloorOk …⌝`) ∗
+  (`k8setcd3S.ioOk i o` ∨ `rawSet γr`) ∗ the existing facts; `rawSet γr` (`0 ↪[γr]□ 0`) is a persistent witness. The
+  `rawLost` invariant is `∃ v M, ownBool v ∗ ghostMapAuth γr 1 M ∗ ⌜v = false → M = ∅⌝ ∗ (⌜M = ∅⌝ ∨ rawSet γr)` (the
+  last conjunct lets a second `Store(true)` hand out a witness again). The three `RawOK = false` arms mint the witness
+  at their `Store(true)`; at the `Load`, the `false` case refutes every witness held, giving `opsIoOk k8setcd3S` for
+  `RealCheck` (`distS_opsIoOk_k8s` takes the auth at `∅`). Internal to `RunStore.lean`: `RunStore.spec`, `storeDoOk`
+  and every exported or trusted text unchanged.
+- **Decision.** Decided by etcd-grove-03, 2026-11-29 (K10-5's proposed tracker). Untrusted; no axiom or sorry.
+
+### 2026-11-29 · T1: the store's wire carries every checked `Raw`; `RawOK` and `rawLost` deleted (`examples/k8s/dist/storecodec.go`, `store.go`; `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStore.lean`; K10-8)
+
+- **Defect.** Supersedes "2026-11-29 · `distS`" above (K10-6's `rawLost` tracker). The API server re-decoded its own
+  encoding and flagged a `Raw` that did not survive it (`RawOK`); the orchestrator then skipped Kubernetes' checker.
+  The flag was a self-check of our own codec, a branch the proof had to carry (a ghost tracker, a disjunctive `distS`)
+  for a case K10-7 showed unreachable on the checked runs: every answer that reaches the checker (not `EOther`, not a
+  failed watch) round-trips (`examples/k8s/dist/rawshapes_test.go`, log `/shared/tmp/k10/k10-7-rawshapes.log`).
+  `EncStoreOut` also panicked on a typed-nil `*StorageError`, `*StatusError` or `*metav1.Status`.
+- **Evidence.** K10-7 (`notes/k8s-dist-k10.md`, "K10-7"): the real store's answers of every kind, in plain and
+  compacting modes and over a closed client, and 34 constructed shapes; the only real answers not carried are the
+  client's own errors, whose driver output is `EOther`.
+- **Proposed change.** Go: delete `StoreOut.RawOK`, `EncStoreOut`'s re-decode and `RunStore`'s `rawLost`/skip; the
+  encoder carries typed-nil pointers of its types exactly (tags `rawNil*`; `compacted` guards them), and sends every
+  error it does not carry (the client's own, `storage.InternalError`, a `NewCorruptObjError` with an inner error, any
+  other) as "another error" (`rawOther`, decoded as `errOtherWire()`); each is the driver's `EOther` (`errOut`), whose
+  `k8setcd3S.ioOk` raw half is `plainOut y = otherL` (no claim on `Raw`; `FailureFree` keeps it from the checker).
+  Lean: K10-6's tracker removed (`rawSet`, `rawLostInv`, `distPlain`, `distS`'s `γr`); `distS`'s `ioOk` is again
+  `k8setcd3S.ioOk ∗ …` unconditionally, `distS_opsIoOk_k8s` unconditional. No trusted clause, no premise on the
+  store's posts; `RunStore.spec`, `storeDoOk` unchanged.
+- **Decision.** Approved by Upamanyu via coordinator-E, 2026-11-29 (#50, 19:23Z). Untrusted; no axiom or sorry.
+
+### 2026-11-29 · D2: the store wire without `Raw`; `storeDoOk` without the raw half (`examples/k8s/dist/storecodec.go`; `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStoreDefs.lean`, `RunStore.lean`; K12a-9)
+
+- **Defect.** Supersedes "2026-11-29 · T1" above ("carry every `Raw` shape exactly"). Since D1 the distributed
+  driver no longer runs Kubernetes' checker (`realCheck`, its acceptance kept as the corollary
+  `realCheck_of_shared`, D3), and `Raw` (what the store returned) has no other reader. The wire still carried it
+  (about 280 lines of trusted program: `encRaw`/`decRaw` and their helpers, the `rawNil*` tags), and `storeDoOk`, a
+  premise of `RunStore.spec`, still asked `(k8setcd3S g0).ioOk`, whose `rawOk`/`wrawOk` disjuncts
+  (`MDefs.lean:414-415`) exist only for `realCheck`: K10 step 3 would have had to prove that the deep values of
+  `*StorageError`, `*StatusError`, `metav1.Status` events and typed nils survive the wire.
+- **Evidence.** `/shared/tmp/k12/CHECKER-GAP.md` §4-5 (K12-CK); D1/D3 (`notes/k8s-dist-k12-scope.md`). Nothing in the
+  dist proofs reads the raw half (`distS_opsIoOk_pure` takes only `GenInA`); `realCheck_of_shared` takes
+  `opsIoOk (k8setcd3S g0)` as its own premise.
+- **Proposed change.** Go: `storecodec.go` sends the Output without its `Raw` (decoded as the empty `Raw`); `encRaw`,
+  `decRaw`, `encObject`/`decObject`, `encErr`/`decErr`, `encStatus`/`decStatus`, `encOptI64`/`decOptI64`,
+  `errOtherWire` and the `raw*` tags deleted; `compacted(raw)` stays on the API server, its typed-nil guards kept.
+  Tests: `TestStoreCodec` checks every output decodes to itself without its `Raw`, plus the `Compacted` cases (typed
+  nils included); `rawshapes_test.go` (`TestRawShapes*`) deleted: it tested only the `Raw` round trip; `TestNonVacuity`
+  loses its RawLost column. Lean: `storeIoOk g0 x y` (`RunStoreDefs.lean`), the plain half of `k8setcd3S.ioOk`
+  (the watch bounds, `GenInA`, `FloorOk`), replaces `(k8setcd3S g0).ioOk (boxIn x) (boxOut so.Out')` in `storeDoOk`
+  and in `distS`'s `ioOk`; `storeIoOk_of_k8s` derives it from the old conjunct. `RunStore.spec`'s own text and
+  `k8s_robust_nocrash.spec` unchanged (its docstring's panic list updated); `k8setcd3S` (shared with
+  `k8s_robust_single_process`) unchanged.
+- **Decision.** Approved by Upamanyu via coordinator-E, 2026-11-29 (#50, 20:38Z). The trusted program shrinks; no
+  axiom or sorry. `storeDoOk`'s exact before/after: `notes/k8s-dist-k12-scope.md`, "K12a-9".
+
+### 2026-11-30 · D3: `realCheck_of_shared` cannot be restated without the raw premises (k8s-dist K12b-3; `Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/Results.lean`)
+
+- **Defect.** `realCheck_of_shared` (K12a-8) takes `opsIoOk (k8setcd3S g0) lops`, whose `rawOk`/`wrawOk` say each
+  output's `Raw` is what its plain fields encode; since D2 the dist wire decodes every output with the empty `Raw`,
+  so the theorem never applies to the history `RunStore`'s proof linearizes (coordinator-E's K12 re-review).
+- **Evidence.** The requested restatement (no raw premise; "on a failure-free history with no foreign revision that the
+  store's model linearizes, Kubernetes' checker does not answer Illegal") is false: `realCheck` reads `out.Raw`
+  (`examples/k8s/etcd3/realcheck.go:181,186`); with `Raw` empty a failure-free Get of an existing key gives the
+  checker `{nil, nil}`, which `validateGet` refuses (`examples/k8s/etcd3/correctness/model.go:194`), so porcupine
+  answers `Illegal`. `notes/k8s-dist-k12-scope.md`, "K12b-3".
+- **Proposed change.** (a) delete `realCheck_of_shared` (recommended), or (b) keep it unchanged with a docstring saying
+  it concerns histories whose outputs carry the raw responses, not the dist history.
+- **Decision.** (a) deleted, etcd-grove-03, 2026-11-30; coordinator-E left restate-or-delete to us. Done by K12b-4:
+  `dist/Results.lean` (the theorem, its only content) and what existed only for it: `StoreCheck.lean`'s
+  `storeLin_real`, `vals_histOf_box`, `filterMap_range_getElem?`, and `dist/NoForeignErase.lean` (`noForeign_erase`,
+  `PRun`/`pRun_run`, `FailureFreeL`, and K8-1..K8-3's unused `seedAt`/`runOk_seedShared`); docstrings of
+  `TopLevelRobustness`/`RunStore` (spec) and `RunStoreLinked` reworded (comments only; no statement changed).
+  Kubernetes' own checker is no longer related to the dist history by any theorem.
+
+## 2026-11-30: `compacted.spec` returns the flag `Serve.spec`'s post fixes (`rawCompOk`), superseding K10-14/K10-17's bound-only form (k8s-dist K10-34/K10-35)
+
+- **Spec.** `compacted.spec` (planned, `examples/k8s/dist`), `Serve.spec`'s post, `call.specG`/`call.spec`/`callD.spec`'s
+  and `runWatchD.spec`'s posts, `srvAnsOk_of_serve` (`dist/StoreDo.lean`).
+- **Defect.** K10-14/K10-17 planned `compacted.spec` as `{{ rawCompOk x r }} compacted #r {{ b, RET #b; ⌜b = true →
+  past ∨ pinned⌝ }}`: a bound on the answer. `remote`'s op contract fixes the model answer, with its `Compacted` flag, at
+  the op's return (`Serve`), before `EncStoreOut` runs `compacted`; a triple that bounds `b` gives no pure fact about it
+  without running it, so neither `srvAnsOk_of_serve` (its `hcp`) nor the far op (K12b, `o.Compacted`) can use it.
+- **Evidence.** `Net/Proof/.../lib/remote/Defs.lean` 890, 976 (the encoder's and the op's contracts);
+  `examples/k8s/dist/store.go` 86, `storecodec.go` 36-59, 209; `notes/k8s-dist-k10.md`, "K10-34".
+- **Proposed change.** `Serve.spec`'s post gains `∃ b, rawCompOk x y.Raw' b`, a persistent view of the `Raw` fixing
+  `compacted`'s answer to `b` in `IsResourceExpired.spec`'s form (the error's `apiErrAt` view: `errCompOk`, `expiredV`;
+  a watch's Error events), with the provenance `b = true → pastReadPubL x ∨ pinnedReadL x`; `compacted.spec : {{ rawCompOk
+  x r b }} compacted #r {{ RET #b; True }}`; `srvAnsOk_of_serve` takes `rawCompOk x y.Raw' o.Compacted` for `hcp`; the
+  far op takes `o := SOut.ofOut y b`. Posts only; no new premise on an exported spec.
+- **Decision.** Approved, etcd-grove-03, 2026-11-30 (brief of K10-35). In progress: `notes/k8s-dist-k10.md`, "K10-35".
+
+### 2026-11-30 · the seed AUs take a receipt (`RunStore.spec`, `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStore.lean`; `SeedShared.spec`, `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/SeedShared.lean`; k8s-dist K12b-16/K12b-17)
+
+- **Spec.** `RunStore.spec`'s and `SeedShared.spec`'s preconditions: the two seeds' atomic updates
+  `[∗list] k ∈ [kA, kB], AU <{ ∃∃ σ, etcdKV Γ.kv σ }> @ (⊤∖srvRaftN)∖kvN, ∅ <{ etcdKV Γ.kv (kvOpStep (seedOp k) σ) ∗
+  ⌜kvRoom σ⌝, COMM Q k σ }>`.
+- **Defect.** No start can build these AUs once the shared KV's prefix invariant exists (and it must exist at boot:
+  the compactor writer writes the same cluster from boot). `kvPfxP_alloc` puts `etcdKV Γ.kv σ` in `kvPfxInvP`, which
+  holds `⧗ (σ.rev - σ₀.rev)`; every AU over it that raises the revision (`kvPfxP_au1H`/`_au1HE`) takes `⧗ 1` in hand,
+  and receipts are minted only by program steps: the boot's `={⊤}=∗` has none.
+- **Evidence.** `notes/k8s-dist-k12-scope.md`, "K12b-16" (2); `KVPfxHist.lean` (the AU constructors);
+  `RunStore.wp_proof` passes the AUs whole to `SeedShared` (the only consumer, at `wp_cliPutR`).
+- **Proposed change.** Each seed AU becomes `⧗ 1 -∗ AU <{…}>` in both preconditions; `SeedShared.wp_proof` mints the
+  receipt at a program step before each put (`wp_take_receipt`/`wp_go_step_receipt`, as `Serve` does). A weaker
+  precondition: both specs get stronger; posts unchanged. (B) (prepaid tokens in the prefix invariant) was the
+  alternative: internal only but weakens every k8s revision bound.
+- **Decision.** (A), etcd-grove-03, 2026-11-30 (brief of K12b-17).
 ## 2026-11-29: the stop's records' base within the handed log, or its `.snap.db` saved (row 3, R3-37)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/raftNode__stop.lean` (`raftNode.stop.spec`'s post),

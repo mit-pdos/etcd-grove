@@ -32,12 +32,13 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- `(*Raft).runLeader()`: the leader loop of term `s.term`, entered with the state `Leader` (stage 4:
-with the commitment's half of `ccfgOwn`, `mainOwn`'s leader case). -/
+with the commitment's half of `ccfgOwn`, `mainOwn`'s leader case; #68 H2b, helper ci: and the leader state's half
+of the publications, `pubHalf`). -/
 abbrev github_com.hashicorp.raft.Raft.runLeader.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
       mainOwnAt r γ rc i s stLeader ∗ len0Is γ s.term s.log.length ∗
-      ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ leaderStateAny r rc ∗
+      ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ pubHalf γ i s.term 0 ∗ leaderStateAny r rc ∗
       rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"runLeader")) (Val #()))
   {{ RET #(); mainOwn r γ rc i ∗ leaderStateAny r rc ∗ rtok tid }}

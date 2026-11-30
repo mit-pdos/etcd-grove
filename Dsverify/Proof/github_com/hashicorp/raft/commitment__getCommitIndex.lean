@@ -32,27 +32,31 @@ open github_com.hashicorp.raft github_com.hashicorp.raft.gprot proto
 
 theorem github_com.hashicorp.raft.commitment.getCommitIndex.wp_proof :
     github_com.hashicorp.raft.commitment.getCommitIndex.spec (GF := GF) (hG := hG) :=
-  fun γ i T cm => by
-  wp_start as #Hcm
+  fun γ rc i T cm γcm k0 => by
+  wp_start as ⟨#Hcm, #Hk0⟩
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
-  unfold isCommitment
+  unfold isCommitmentG
   icases Hcm with ⟨-, #Hcm⟩
   wp_method_call
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hcm] as ⟨Hlocked, Hinv⟩
   unfold commitInv
-  icases Hinv with ⟨%ch, %mi, %mm, %ci, %si, %n0, %p, %e, Hch, #Hchn, Hmi, Hmm, Hcc, #He, %Hdom, Hacks, Hci, #Hcio, #Hsip, #Hn0, %Hsi, #Hl, #HInv⟩
+  icases Hinv with ⟨%ch, %mi, %mm, %ci, %si, %n0, %p, %e, Hch, #Hchn, Hmi, Hmm, Hcc, #He, %Hdom, Hacks, Hci, Hcia, #Hcio, #Hsip, #Hn0, %Hsi, #Hl, #HInv⟩
   wp_auto
   wp_method_call
   wp_call
-  wp_apply sync.Mutex.wp_Unlock $$ [$Hcm $Hlocked Hch Hmi Hmm Hacks Hci Hcc]
+  ihave #Hlbc := monoNatLbOwn_get _ _ _ $$ Hcia
+  ihave %Hv := monoNatLbOwn_valid _ _ _ _ $$ Hcia Hk0
+  wp_apply sync.Mutex.wp_Unlock $$ [$Hcm $Hlocked Hch Hmi Hmm Hacks Hci Hcc Hcia]
   · iexists ch, mi, mm, ci, si, n0, p, e
     iframe
     iframe #
     ipureintro; exact ⟨Hdom, Hsi⟩
   iapply HΦ
-  icases Hcio with (%H0 | ⟨%Hlt, %k, %pk, %Hk, #Hc⟩)
+  isplitr; · ipureintro; exact Hv.2
+  isplitr; · iexact Hlbc
+  icases Hcio with (%H0 | ⟨%Hlt, ⟨%k, %pk, %Hk, #Hc⟩, #Hlq⟩)
   · ileft; ipureintro; exact H0
   · iright; iexists n0, k, pk; iframe #; ipureintro; exact ⟨Hlt, Hk⟩
 

@@ -26,12 +26,13 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- `(*Raft).RemoveServer(id, prevIndex, timeout)` (stage 4), for one of the servers `id`: a future
 answering `cfgChangeQ` (`requestConfigChange` of a `RemoveServer` request; a removed server keeps
-running, `cfgOk`'s `ShutdownOnRemove` off). -/
+running, `cfgOk`'s `ShutdownOnRemove` off). (#68 H2b, helper fx) The
+caller's permission to change membership: the run does not fix the configuration (`γ.cfgFixed = false`). -/
 abbrev github_com.hashicorp.raft.Raft.RemoveServer.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (id : ServerID) (prev : w64) (tmo : time.Duration),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      ⌜(id : List w8) ∈ γ.srvs ∧
-       ((id : List w8) ≠ [] ∧ (id : List w8).length < 2 ^ 63 ∧ γ.srvs.length < 2 ^ 32)⌝ }}
+       ((id : List w8) ≠ [] ∧ (id : List w8).length < 2 ^ 63 ∧ γ.srvs.length < 2 ^ 32) ∧ γ.cfgFixed = false⌝ }}
     (App (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"RemoveServer")) (Val #id)) (Val #prev)) (Val #tmo))
   {{ (fi : GoInterface), RET #fi; futWait fi cfgChangeQ }}
 

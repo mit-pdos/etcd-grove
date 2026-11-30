@@ -39,7 +39,7 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
     (wp_Errorf : fmt.Errorf.spec (GF := GF) (hG := hG))
     (wp_ErrorfE : fmt.Errorf.spec_tnErr (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.leadershipTransfer.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i T j id repl stopCh doneCh γst γd Pst tid => by
+  fun r γ rc i T j repl stopCh doneCh γst γd Pst tid => by
   wp_start as ⟨#Hr, #Hsh, #Hstop, #Hdone, Htok⟩
   wp_auto
   ipersist r; ipersist doneCh; ipersist stopCh; ipersist repl; ipersist address; ipersist id
@@ -73,7 +73,7 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
     -, -, -, -, #Htdef, ⟨%γt, #Htdb⟩, -, -, -⟩
   wp_for
   wp_apply (wp_LoadUint64 _ (DFrac.own (1 : Qp).half))
-  iinv Hni with ⟨%x, Hx⟩ Hclose
+  iinv Hni with ⟨%x, Hx, Hxo⟩ Hclose
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑nextIdxN from Iris.Std.LawfulSet.empty_subset)
   iintro Hmask
   inext
@@ -81,7 +81,7 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
   iframe Hx
   iintro Hx
   imod Hmask
-  imod Hclose $$ [Hx]
+  imod Hclose $$ [Hx Hxo]
   · inext; iexists x; iframe
   imodintro
   wp_auto
@@ -158,12 +158,12 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
         wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any))))
           (Val (LiteralValueV _)))
         iapply wp_slice_literal (V := GoInterface) (t := go.any)
-          [interface.mkOk ServerID.ty #id, GoInterface.ok e]
+          [interface.mkOk ServerID.ty #(j : ServerID), GoInterface.ok e]
         wp_auto
         isplitl []; · ipureintro; rfl
         iintro %asl ⟨Hasl, -⟩
         wp_auto
-        wp_apply (wp_ErrorfE _ id e Hfmt HErrSig) $$ [$Hasl $Herr] as %e2 #He2
+        wp_apply (wp_ErrorfE _ (j : ServerID) e Hfmt HErrSig) $$ [$Hasl $Herr] as %e2 #He2
         wp_apply (wp_bag_send γd doneCh (interface.ok e2) (fun _ => iprop(True))) $$ [$Hdone]
         iapply HΦ; iframe
 

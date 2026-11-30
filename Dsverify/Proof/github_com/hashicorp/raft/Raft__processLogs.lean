@@ -16,6 +16,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.Raft__config
 public import Dsverify.Spec.github_com.hashicorp.raft.deferError__respond
 public import Dsverify.Proof.github_com.hashicorp.raft.DeferRespond
 public import Dsverify.Proof.github_com.hashicorp.raft.FsmBase
+public import Dsverify.Proof.github_com.hashicorp.raft.ChanLemmas
 
 @[expose] public section
 
@@ -47,7 +48,7 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
     (wp_respond : github_com.hashicorp.raft.deferError.respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.processLogs.spec (GF := GF) (hG := hG) :=
   fun r γ rc i idx fm M s a cm tid => by
-  wp_start as ⟨#Hr, Hsrv, %Hidx, Hprod, Hap, Hcomp, %Hca, Htok, Hfm, HM⟩
+  wp_start as ⟨#Hr, Hsrv, %Hidx, #HcLb, Hprod, Hap, Hcomp, %Hca, Htok, Hfm, HM⟩
   ihave #Hcells := isRaftCore_cells r γ rc i $$ Hr
   unfold raftCellsCore
   icases Hcells with ⟨#HtermC, #HcidxC, #Hdurv, #HstateC, #HappC, -, -⟩
@@ -79,8 +80,26 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
     · iexact applyBatch
     imodintro
     iintro %sl %e %k1 %Ψ Hps Hb HΨ
-    wp_auto_lc 3
+    wp_auto_lc 4
     imod prodS_send γ rc i e k1 sl $$ [$Hps $Hb] with ⟨%sent, Hp, HP, Hk⟩
+    -- (patch R3) the shutdown channel is never closed (`deadChan`): the check's default is taken
+    wp_apply_core chan.wp_select_nonblocking
+    isplit
+    · iapply BigAndL.bigAndL_singleton.2
+      simp only [chan.nonblockingClausePre]
+      iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, sch, γs
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · iapply is_bag_is_chan $$ Hsbag
+      unfold nonblockingRecvAu
+      isplit
+      · iapply bag_nonblocking_recv_au γs sch _ _ $$ Hlc4 Hsbag
+        inext
+        iintro %v HF
+        iexfalso; iexact HF
+      · itrivial
+    wp_auto
     wp_apply_core chan.wp_select_blocking
     iapply BigAndL.bigAndL_cons.2
     isplit
@@ -129,7 +148,7 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
   icases fsmProd_open γ rc a $$ Hprod with ⟨%e0, Hps, %He0, Htail⟩
   obtain ⟨-, Hdl, -, -, -, -, Hlen, -, Hkinds⟩ := Hfacts
   have Hmae := Hc
-  obtain ⟨-, -, -, -, -, -, -, -, Hmae1, Hmae2, -⟩ := Hmae
+  obtain ⟨-, -, -, -, -, -, -, Hmae1, Hmae2, -⟩ := Hmae
   wp_apply (wp_slice_make3 (V := Loc) (W64 0) c.MaxAppendEntries' (by word)) as %sl0 ⟨Hsl0, Hcap0, %Hsl0c⟩
   have Hla1 : uint.nat (la + W64 1) = a + 1 := by
     have : uint.nat la < uint.nat idx := by word
@@ -171,6 +190,7 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
     iframe Hnc
     imodintro
     ihave #Hdx := durLb_mono γ i s.dur.1 (uint.nat x) (by omega) $$ Hdur
+    ihave #HcLx := cidxLb_le rc (uint.nat idx) (uint.nat x) (by omega) $$ HcLb
     have Hkx := Hkinds _ _ Hev
     wp_apply wp_lookup_futs fm M x $$ [$Hfm] as Hfm
     wp_join iprop(∃ (tp : Loc) (Mr' : GMap w64 Loc),
@@ -251,7 +271,7 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
       simp only [hMx, Option.getD_none, Option.isSome_none]
       ihave #Hls := isRaftCore_logStore r γ rc i $$ Hr
       icases Hls with ⟨%lsx, #Hlsp, #Hls, -⟩
-      iunfold isLogStore at Hls
+      iunfold isLogStoreH at Hls
       icases Hls with ⟨-, -, #HGet, -⟩
       wp_auto
       wp_bind

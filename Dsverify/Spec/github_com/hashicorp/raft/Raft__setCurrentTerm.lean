@@ -27,12 +27,16 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 /-- `(*Raft).setCurrentTerm`: Persists the term (stable store) and stores it in the `currentTerm` atomic, where the protocol step happens. (hraft_robust L0, R1 §2.3) The step is `tp`, adopting `t` (`setTerm_upd`, with `termOk`) or an election (`electTerm_upd`, with a receipt); from `SetUint64`'s commit point to the atomic store it is pending in `srvDurInv` (fired by a crash). -/
 abbrev github_com.hashicorp.raft.Raft.setCurrentTerm.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (sst : StableAbs) (g : w64) (t : w64)
-    (tp : TermPend),
+    (tp : TermPend) (st : w32),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst g ∗ tpRes γ (some tp) ∗
-     ⌜(tp = .set (uint.nat t) ∧ s.term ≤ uint.nat t) ∨ (tp = .elect ∧ uint.nat t = s.term + 1)⌝ }}
+     ghostVar rc.dur.role (1 : Qp).half st ∗
+     pendAnn rc.hk i s (.term tp) ∗ winElect γ rc i s (.term tp) ∗
+     ⌜(tp = .set (uint.nat t) ∧ s.term ≤ uint.nat t ∧ (s.term < uint.nat t → st = stFollower)) ∨
+       (tp = .elect ∧ uint.nat t = s.term + 1 ∧ st = stCandidate)⌝ }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setCurrentTerm")) (Val #t))
   {{ RET #(); srvV rc { s with term := uint.nat t } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗
       termLb γ i (uint.nat t) ∗
       stVS rc { sst with ints := sst.ints.insert (go!"CurrentTerm" : List w8) t } g ∗
       (match tp with

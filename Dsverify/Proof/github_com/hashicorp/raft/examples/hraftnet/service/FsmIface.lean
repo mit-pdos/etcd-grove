@@ -68,11 +68,12 @@ theorem store_isFSM
     (wp_Release : github_com.hashicorp.raft.examples.hraftnet.service.snapshot.Release.spec (GF := GF) (hG := hG))
     (wp_StoreConfiguration :
       github_com.hashicorp.raft.examples.hraftnet.service.Store.StoreConfiguration.spec (GF := GF) (hG := hG))
-    (γ : GNames) (fc : FCtx GF) (alb : GName) (i : SID) (s : Loc) :
+    (γ : GNames) (hk : RaftHooks GF) (fc : FCtx GF) (alb : GName) (i : SID) (s : Loc)
+    (cLb : Nat → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.service ∗
       isStore γ fc alb i s ⊢
-      isFSM (interface.mk (go.GoType.PointerType Store.ty) #s) γ i (fsmOwn alb) (respP γ fc alb)
-        (snapP γ fc) := by
+      isFSM (interface.mk (go.GoType.PointerType Store.ty) #s) γ hk i (fsmOwn alb) (respP γ fc alb)
+        (snapP γ fc) cLb := by
   iintro ⟨#Hinit, #Hst⟩
   unfold isFSM
   isplitr
@@ -87,7 +88,7 @@ theorem store_isFSM
     iexact H
   isplitr
   · imodintro
-    iintro %l %k0 %k %e %Φ Hown #Hl %Hk #Hc #Hdur #Hnc HΦ
+    iintro %l %k0 %k %e %Φ Hown #Hl %Hk #Hc #Hdur -  #Hnc HΦ
     iapply (wp_Apply γ fc alb i s l k0 k e) $$ [Hown]
     · iframe; iframe #; ipureintro; exact Hk
     inext
@@ -105,7 +106,7 @@ theorem store_isFSM
     iframe #
   isplitr
   · imodintro
-    iintro %k0 %x %rd %R %b %eof %Φ Hown %Hk0 #Heof #Hrd HR #Hsp HΦ
+    iintro %k0 %x %rd %R %b %eof %Φ Hown %Hk0 %_Hns #Heof #Hrd HR #Hsp HΦ
     iapply (wp_Restore γ fc alb i s k0 x rd R b eof) $$ [Hown HR]
     · iframe; iframe #; ipureintro; exact Hk0
     inext
@@ -119,11 +120,12 @@ theorem store_isFSM
     iintro -
     iapply HΦ $$ Hown
 
-/-- `*Store` does not implement `BatchingFSM`; it is a `ConfigurationStore`. -/
+/-- `*Store` does not implement `BatchingFSM` (it is a `ConfigurationStore`, which raft does not
+require). -/
 theorem store_fsmNotBatching (s : Loc) :
     fsmNotBatching (interface.mk (go.GoType.PointerType Store.ty) #s) := by
   unfold fsmNotBatching
-  constructor <;> go_type_set
+  go_type_set
 
 end fsm
 

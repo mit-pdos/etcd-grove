@@ -67,7 +67,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
     (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.electSelf.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s tid => by
-  wp_start as ⟨#Hr, Hmo, Htok⟩
+  wp_start as ⟨#Hr, Hmo, #Hwhy, Htok⟩
   unfold mainOwnAt
   icases Hmo with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hsrv, Hpw, ⟨%g, HownS, %Hg⟩, %Hvm, Hll, Hst,
     Hldr, -, Hvreg, Happ, %Ha, Hfsm, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hcc, #Hcmt, #Hlch, #Hlchan,
@@ -104,12 +104,16 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
   have hgt : (↑gprotN : CoPset) ⊆ ⊤ \ ↑termN := by unfold gprotN termN raftN; solve_ndisj
   have ht : uint.nat (W64 (s.term : Int) + W64 1) = s.term + 1 := by
     have := Hsf.2.2.2.2.2.1; word
-  wp_apply (wp_setCurrentTerm r γ rc i s sst g (W64 (s.term : Int) + W64 1) .elect) $$ [Hsrv Hpw HownS Hrc]
-    with ⟨Hsrv, Hpw, #Hlb, HownS, #Hcand, Hpub, Hcc1, Hcc2⟩
-  · iframe #; iframe Hsrv Hpw HownS
+  wp_apply (wp_setCurrentTerm r γ rc i s sst g (W64 (s.term : Int) + W64 1) .elect) $$ [Hsrv Hpw HownS Hrc Hst]
+    with ⟨Hsrv, Hpw, Hst, #Hlb, HownS, #Hcand, Hpub, Hcc1, Hcc2⟩
+  · iframe #; iframe Hsrv Hpw HownS Hst
     isplitl [Hrc]
     · simp only [tpRes]; iexact Hrc
-    · ipureintro; right; exact ⟨rfl, ht⟩
+    isplitl []
+    · unfold pendAnn; itrivial
+    isplitl []
+    · unfold winElect; iexact Hwhy
+    · ipureintro; right; exact ⟨rfl, ht, rfl⟩
   rw [ht]
   ihave #Himm := isRaft_imm r γ rc i $$ Hr
   unfold raftImm
@@ -125,7 +129,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
   icases Htr with ⟨#Hrpc, #HConsumer, #HLocalAddr, #HEncodePeer, #HDecodePeer, #HSetHB, #HAEP, #HAE,
     #HRV, #HRPV, #HIS, #HTN⟩
   wp_apply HEncodePeer as %cs Hcs
-  wp_apply (wp_cft_Load wp_BoolLoad r) $$ [Hcft] as %bcft -
+  wp_apply (wp_cft_Load wp_BoolLoad r _) $$ [Hcft] as %bcft -
   · iexact Hcft
   -- the request, shared read-only with the askPeer goroutines
   ipersist «$r0»
@@ -141,8 +145,14 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
     iframe #
     ipureintro
     exact ⟨ht, Hlilt.1, Hlilt.2⟩
+  -- (#68 H2b, helper rl) the request is `i`'s own, its fields below `2^63` (`rvOwn`, the transport's premise)
+  imod (candIs_lt γ ⊤ (by solve_ndisj) i (s.term + 1) s.log.length (lastTerm s.log)) $$ [HInv Hcand] with %Hcb
+  · iframe #
+  have Hown : rvOwn i i (s.term + 1) s.log.length (lastTerm s.log) := by
+    have := Hsf.2.2.2.2.2.1; have := Hsf.2.2.2.2.2.2.1; have := Hcb.2
+    unfold rvOwn; exact ⟨rfl, by omega, by omega, by omega⟩
   imod (ghost_map_alloc_empty (GF := GF) (K := SID) (V := Unit)) with ⟨%γv, Hauth⟩
-  imod (start_bag_make (voteP γ i (s.term + 1) (cfgOfC γ.cv s.log) γv) cfg.Servers'.len respCh γc) $$ Hrch Hrown
+  imod (start_bag_make (voteP γ rc.hk i (s.term + 1) (cfgOfC γ.cv s.log) γv) cfg.Servers'.len respCh γc) $$ Hrch Hrown
     with #Hbag
   ihave %Hsllen2 := ownSlice_len $$ Hss
   ihave HI : (∃ (k : Nat) (M : GMap SID Unit) (s2 : SState) (sst2 : StableAbs) (sv0 : Server),
@@ -150,13 +160,14 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
       "Hauth" ∷ ghostMapAuth γv 1 M ∗
       "%HM" ∷ ⌜∀ j, (M.lookup j).isSome ↔ j ∈ srvVoters (ss.take k)⌝ ∗
       "Hsrv" ∷ srvV rc s2 ∗ "Hpw" ∷ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ "HownS" ∷ stVS rc sst2 g ∗
+      "Hst" ∷ ghostVar rc.dur.role (1 : Qp).half stCandidate ∗
       "%Hself" ∷ ⌜(i ∈ srvVoters (ss.take k) ∧
           s2 = { s with term := s.term + 1, vterm := s.term + 1, vcand := i } ∧
           voteMatches sst2 { s with term := s.term + 1, vterm := s.term + 1, vcand := i }) ∨
         (i ∉ srvVoters (ss.take k) ∧ s2 = { s with term := s.term + 1 } ∧
           sst2 = StableAbs.mk (sst.ints.insert (go!"CurrentTerm" : List w8)
             (W64 (s.term : Int) + W64 1)) sst.bytes)⌝ ∗
-      "Htok" ∷ rtok tid : IProp GF) $$ [i server Hauth Hsrv Hpw HownS Htok]
+      "Htok" ∷ rtok tid : IProp GF) $$ [i server Hauth Hsrv Hpw HownS Hst Htok]
   · iexists 0, ∅, _, _, _
     iframe
     ipureintro
@@ -206,9 +217,12 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
       icases Hh2 with ⟨%Hhpv, #HhID, #HhAddr⟩
       iStructNamedSuffix RPCHeader "_h"
       wp_auto
+      ihave #HaV : pendAnn rc.hk sv.ID' { s with term := s.term + 1 } (.vote sv.ID' s.log.length (lastTerm s.log))
+        $$ []
+      · unfold pendAnn; ileft; ipureintro; rfl
       wp_apply (wp_persistVote r γ rc sv.ID' { s with term := s.term + 1 } _ g (W64 (s.term : Int) + W64 1)
           h.Addr' sv.ID' s.log.length (lastTerm s.log))
-        $$ [Hsrv Hpw HownS] with ⟨Hsrv, Hpw, #Hvote, HownS⟩
+        $$ [Hsrv Hpw HownS Hst] with ⟨Hsrv, Hpw, #Hvote, Hst, HownS⟩
       · iframe; iframe #
         ipureintro; exact ⟨ht, by simp only; have := Hsf.2.2.2.1; omega, upToDate_refl s.log⟩
       wp_apply (wp_getRPCHeader r γ rc sv.ID') as %h2 #Hh2
@@ -219,7 +233,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
         | none => rfl
         | some _ => exact absurd ((HM sv.ID').1 (by rw [h0]; rfl)) hnotin
       imod (ghost_map_insert (GF := GF) (γ := γv) sv.ID' () hlk) $$ Hauth with ⟨Hauth, Htokj⟩
-      wp_apply (wp_bag_send γc respCh «$v_ptr» (voteP γ sv.ID' (s.term + 1) (cfgOfC γ.cv s.log) γv))
+      wp_apply (wp_bag_send γc respCh «$v_ptr» (voteP γ rc.hk sv.ID' (s.term + 1) (cfgOfC γ.cv s.log) γv))
         $$ [RequestVoteResponse Htokj]
       · iframe #
         unfold voteP
@@ -231,7 +245,9 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
         · simp only
           rw [ht]
           iapply termOk_of_candIs $$ Hcand
-        iright; iexact Hvote
+        isplitr
+        · iright; iexact Hvote
+        ileft; ipureintro; simp only; first | exact ⟨ht, trivial⟩ | exact ht | simpa using ht
       wp_for_post
       iframe
       iexists (k + 1), _, _, _, _
@@ -269,16 +285,17 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
         wp_auto
         iStructNamed «$r0»
         rw [hsv.2]
-        wp_apply HRV $$ [] [] [] [RequestVoteResponse] [Htok] as %err Hargs Htok Hres
+        wp_apply HRV $$ [] [] [] [] [RequestVoteResponse] [Htok] as %err Hargs Htok Hres
         · iexact Hvj
         · iexact Hreq
         · iexact Hrv
+        · ipureintro; exact Hown
         · iexact RequestVoteResponse
         · iexact Htok
-        icases Hres with (⟨%Herr, %rp, Hrp, Hrvr⟩ | ⟨Herr, %rp, Hrp⟩)
+        icases Hres with (⟨%Herr, %rp, Hrp, Hrvr, #Hann⟩ | ⟨Herr, %rp, Hrp⟩)
         · subst Herr
           wp_auto
-          wp_apply (wp_bag_send γc respCh «$r0_ptr» (voteP γ i (s.term + 1) (cfgOfC γ.cv s.log) γv)) $$ [Hrp Htokj Hrvr]
+          wp_apply (wp_bag_send γc respCh «$r0_ptr» (voteP γ rc.hk i (s.term + 1) (cfgOfC γ.cv s.log) γv)) $$ [Hrp Htokj Hrvr]
           · iframe #
             unfold voteP rvResp
             icases Hrvr with ⟨#Hto, Hgr, -, -⟩
@@ -293,7 +310,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
           | nil => exact absurd rfl Herr
           | ok e =>
           wp_auto
-          wp_apply (wp_bag_send γc respCh «$r0_ptr» (voteP γ i (s.term + 1) (cfgOfC γ.cv s.log) γv)) $$ [Hrp Htokj]
+          wp_apply (wp_bag_send γc respCh «$r0_ptr» (voteP γ rc.hk i (s.term + 1) (cfgOfC γ.cv s.log) γv)) $$ [Hrp Htokj]
           · iframe #
             unfold voteP
             iexists _, sv.ID'
@@ -303,7 +320,9 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
             isplitr
             · rw [ht]
               iapply termOk_of_candIs $$ Hcand
-            ileft; ipureintro; rfl
+            isplitr
+            · ileft; ipureintro; rfl
+            ileft; ipureintro; simp only; first | exact ⟨ht, trivial⟩ | exact ht | simpa using ht
           iframe
           ipureintro; rfl
       iintro Htok

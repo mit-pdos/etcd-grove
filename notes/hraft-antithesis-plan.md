@@ -58,10 +58,13 @@ lands.
 
 1. Graceful shutdown out of the plain name, as our choice (H5 only on request). **Pending.**
 2. Option B (collector machine) over Option A (one process). **Pending.**
-3. Fork patches for the harness: the monotone commit index, R4 (f)'s `advanceLastSnapshot`, R4 (a, b, g)'s
-   snapshot-aware lookups; R3 only with H5. **Pending** (H0 runs on the fork without them).
+3. Fork patches for the harness. **Decided 2026-11-30 (Upamanyu):** apply all five of Antithesis's patches
+   R1-R5 in their form (R5 "only forward"), so the raft we verify is the raft they tested (H2b).
 4. Keep porcupine in the antithesis program (the plain theorem also implies linearizability). **Pending.**
-5. Torn `StoreLogs` out (outside M and BoltDB). **Pending.**
+5. Torn `StoreLogs` out (outside M and BoltDB). **Decided 2026-11-30 (Upamanyu): out**, as Antithesis's
+   model's assumption (one store call, one atomic durable write); recorded in H2's docstring. The principle
+   for all of #68: we assume what Antithesis assumes, and the plain-named theorem covers what they cover
+   (so the pipeline, which their harness wraps, is in by H4).
 
 ## H0 (2026-11-29)
 
@@ -145,3 +148,77 @@ The Go checker is proved against a Lean transcription of M + B, as etcd's (`note
 - **Targeted streams** for H0's 7 snapshot-install survivors: 4 new streams kill 4 (45 of 58 mutants
   killed); the other 3 argued equivalent (`check/testdata/README.md`). The binding's repeated-take finding
   is `nonissues/hraft-antithesis-binding-repeat-take-eval-error.md`.
+
+## H2 (2026-11-30, in progress)
+
+The no-crash, no-snapshot theorem `hraft_antithesis_robust_nocrash` (statement: `Dsverify/Spec/.../
+examples/antithesis/TopLevelRobustness.lean`, its header the packet; sent for the lead's approval
+2026-11-30, pending).
+
+- **Typed events (decided for H2):** the tracer builds `check.Event`s (`tracer/events.go`, one builder per
+  report kind, W's fields) and sends them in the report (`tracer.Report{Node, Gen, Seq, Ev}`, over the
+  net/rpc model with the codec generated from `examples/antithesis/rpc.toml`); the collector
+  (`collector/collector.go`) runs `Checker.Next` on each report it takes and panics on a verdict. The text
+  form is the runner's only (`collector/dump.go`, `!goose`: W's ndjson line, commands' values in hex, and
+  the driver's Steps verifier). `tracer/events_test.go`: `ndjson.Parse(Marshal(ev))` is `ev` for every
+  builder, so the live check and TLC on the dump read the same reports.
+- **The checker's bounds are the program's:** the collector refuses (and stops the stream at) a report
+  past `Stream.Bounded` (a number of magnitude `2^61`, the weight reaching `2^61`), so `Run.spec`'s
+  premise needs no step-bound argument.
+- **Scope, as constants the program enforces** (etcd's B1 pattern): `tracer.ScopeSnapshots = false` (the
+  snapshot store `NoSnapshots` makes none; the transport neither sends nor accepts a snapshot request;
+  threshold `2^62`; no `Snapshot` admin) and `tracer.ScopePipeline = false` (no pipeline: raft's fallback
+  to one call per AppendEntries; our choice, flagged to the lead, to be restored by H4). Every server
+  bootstrapped (no n0 handshake), `MinServers = 3` (M's scope), in-memory stores, timers 300/50 ms.
+- **The Go:** `server.go` (`Server`, in-memory), `orch.go` (`Orch`/`OrchRun`, `Client`), `collect.go`
+  (`Collector`/`Collect`), `deployment.go` (`WellFormed`); H0's disk server is `serverr.go`'s `ServerR`
+  (`!goose`, the runner's crash runs, H3's starting point; no snapshots now either). The kit's helpers
+  the program reuses are exported in `hraftnet/share.go` (named to sort last: the kit's import order,
+  and so its package tables and proofs, are unchanged). Translated into `Dsverify/` (`antithesis`,
+  `antithesis/tracer`, `antithesis/collector`); package facts `True` (no package variables: errors are
+  made by functions).
+- **Runs** (`examples/dsverify/hraftantithesis`, `ANT_VERIFIED=1`: the verified `Server`, no kills;
+  network faults on): 40 runs (3/5 servers, pre-vote on/off, 400 operations per client), 861k events,
+  the live Go checker accepted every report, porcupine passed, and **TLC accepted all 40 streams**.
+  After the role races' fix (C1/C2, `notes/hraft-antithesis-h2-refinement.md` §0; the program as it now
+  stands): 60 runs, 1,222,076 events, every run passed (live checker and porcupine), **TLC accepted all
+  60** (streams on the VM, `/opt/i68h2-streams`).
+- **The refinement** (`notes/hraft-antithesis-h2-refinement.md`, `Sim/Defs.lean`): stability holds;
+  the missing facts are raft-side, hooks R1-R6 (approved by the coordinator as proof-internal, on the
+  condition that no theorem's statement text changes), a separate helper round.
+- **Proved (2026-11-30, linked: `antithesis/Link.lean`, `etc/gen-link.py --hraft-ant`; collection
+  `etc/tcb-collections/hraft-antithesis.txt`, 0 axioms, 0 sorries):** the tracer's event builders and
+  `NoSnapshots` (with `noSnapshots_isSnapStore`, over R8), the collector (`New`, `fits`, `Report` over the
+  abstract report protocol `collector/Proto.lean`: laws Accept/Dup/Stale, which the refinement will
+  prove), `WellFormed`/`CheckConfig`/`raftConfig`, the kit's exported wrappers, the deployment's codec
+  (generated, `hraft-codec.py`) and `Register`. Raft-side R7 (pre-vote off) and R8 (`Create` may fail).
+- **Left (the next round):** raft's hooks R1-R6 (refinement note §5), then the refinement's laws
+  (`Sim/Defs.lean`), the tracer's wrappers (stores, FSM, transport, observer, `Sink`, `RPCSender`), the
+  machine programs (`Server`, `Collector`/`Collect`, `Orch`/`OrchRun`, `admin`, `Client`) and
+  `TopLevelRobustness` (`theorem hraft_antithesis_robust_nocrash`).
+
+## H2b (2026-11-30, in progress)
+
+- **Antithesis's patches R1-R5 in the fork** (the lead's Q3 decision; helper rc, commits f680e1169a..039564ea6e,
+  one per patch; our hooks are "hook R1-R6", a separate numbering): R1 theirs (adds the `state == Leader`
+  check to our term-only ones); R2 ours is line-for-line theirs (kept, their comment added); R3 as is;
+  R4 (a, b, f, g) as is, (e) aligned (`sendLatestSnapshot` checks the state), (c) and (d) ours kept,
+  argued the same in the commit (c: pending the lead: theirs drops our configuration scan cc3148d and adds
+  `setLastLog(0,0)`); R5 theirs ("only forward"), replacing 39e0c82, so `TestI68CommitIndexRegresses`
+  passes (untagged). Evidence: their R5 reproducer ported (passes), the fork's `go test ./...`, and H0's
+  crash harness over the patched fork: 40 runs (kills and restarts, network faults), 409,748 events, all
+  passed, **TLC accepted 40/40** (`/opt/i68p-streams` on the VM). In-tree only (not staged on
+  dsverify-lab, the lead's interim decision).
+
+## H4: required work deferred from H2b (the coordinator's decision, 2026-11-30)
+
+H2b proves the binding's `lci < c` fact at a follower's reply (sd's finding 2) under the `noSnap` hook (route
+B: the snapshot store's latest index stays 0; the kits set it false, H2's `NoSnapshots` true). When H4 restores
+snapshots, `noSnap` must be removed or set false everywhere, and the general route A done first
+(`notes/hraft-antithesis-h2-refinement.md` §8 "Helper rn", "Helper rr"; `/shared/tmp/i68h2/rr/SHARED.md`):
+- **gap 1**: after a snapshot is sent, `nextIndex := meta.Index + 1` is safe only if `lastIndex ≤ |llog T|`; the
+  replicators read `lastIndex` with no facts (the cell can hold a pre-election value): a shared invariant
+  between the leader's goroutines (~0.5-0.9k lines);
+- **the compaction frontier**: the log store's first index tied to the `lastSnapshotIndex` cell across install,
+  compaction and restore (a ghost counter for the snapshot cell; ~0.6-0.8k lines).
+These are gaps of the internal proof of `lci < c` only; no existing theorem rests on them.

@@ -19,6 +19,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.InvSteps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Cache
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.KWatchStream
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.HistRevsDefs
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.ExportL
 
 @[expose] public section
 
@@ -225,6 +226,178 @@ theorem clientErr_notTooLarge (err : GoInterface)
     exact Or.inr ⟨ii, rfl, clientErrPlain_holds ii hc, ⟨hl.2.1, hl.2.2, hl.1⟩, hm.1, hm.2⟩
   · ipureintro; rfl
 
+/-- **A client's error has the `.plain` view** (K10-35, the body of `clientErr_notTooLarge`): a non-nil leaf of
+one of `clientErrTys`, none an `APIStatus`. -/
+theorem clientErr_plain (err : GoInterface)
+    (hn : err ≠ GoInterface.nil) (hc : clientErr err) : ⊢ apierrors.apiErrAt (GF := GF) err .plain := by
+  cases err with
+  | nil => exact absurd rfl hn
+  | ok ii =>
+  have hl := (hc.2 ii rfl).1
+  unfold apierrors.apiErrAt
+  ileft; ipureintro
+  have hm := clientErrTy_modelled (GF := GF) ii ((hc.2 ii rfl).2.2)
+  exact Or.inr ⟨ii, rfl, clientErrPlain_holds ii hc, ⟨hl.2.1, hl.2.2, hl.1⟩, hm.1, hm.2⟩
+
+/-- **The kubernetes client's error has the `.plain` view** (K10-35). -/
+theorem kClientErr_plain (err : GoInterface) :
+    kClientErr (GF := GF) err ⊢ apierrors.apiErrAt err .plain := by
+  iunfold kClientErr
+  iintro ⟨%h, -, -⟩
+  iapply clientErr_plain err h.1 h.2
+
+/-- **The driver's error of unknown outcome has the `.plain` view** (K10-35, K10-34's sub-task 1): the client's
+(`clientErr_plain`); the driver's transformer never fails and its codec has no error. -/
+theorem unkErr_plain (c : StoreCfg GF DObj) (hc : c.S = driverSpec) (err : GoInterface) :
+    unkErr c err ⊢ apierrors.apiErrAt err .plain := by
+  iintro #Hu
+  iunfold unkErr at Hu
+  icases Hu with ⟨%Hne, (⟨%Hc, -, -⟩ | %Hie)⟩
+  · iapply clientErr_plain err Hne Hc
+  · exfalso
+    rcases Hie with ⟨ie, -, ht⟩ | he
+    · rw [hc] at ht; exact ht.elim
+    · rw [hc] at he; exact he.elim
+
+/-- **`IsResourceExpired`'s answer on a view** (`IsResourceExpired.spec`'s post): whether a `.status` view's reason
+is `Expired`; `false` on `.plain`. -/
+def expiredV : apierrors.ApiErrView → Bool
+  | .status st _ => decide (st.Reason' = go!"Expired")
+  | .plain => false
+
+/-- **`compacted`'s answer on an error is `b`** (K10-35, the error half of `rawCompOk`; persistent): `nil` and
+`false`, or an error with a view `w` (so one `apierrors`' checks may read, and not a typed-nil pointer) on which
+`IsResourceExpired` answers `b`. -/
+def errCompOk (err : GoInterface) (b : Bool) : IProp GF :=
+  iprop(⌜err = GoInterface.nil ∧ b = false⌝ ∨ ∃ w, apierrors.apiErrAt err w ∗ ⌜b = expiredV w⌝)
+
+instance errCompOk_persistent (err : GoInterface) (b : Bool) : Persistent (errCompOk (GF := GF) err b) := by
+  unfold errCompOk; infer_instance
+
+/-- A `.plain` error's answer is `false`. -/
+theorem errCompOk_plain (err : GoInterface) :
+    apierrors.apiErrAt (GF := GF) err .plain ⊢ errCompOk err false := by
+  iintro #H
+  iunfold errCompOk
+  iright; iexists .plain; iframe H; ipureintro; rfl
+
+/-- **`compacted`'s answer on a call's output, with its provenance** (K10-36; persistent): `compacted` answers
+`b` on the `Raw`'s error (`errCompOk`), and `b` is `true` only on a read at an explicit old revision
+(`pastReadPubL`) or a pinned one (`pinnedReadL`), or (a list at revision 0 only) `QL` fired at a state whose
+revision is at least `2 ^ 63`, which a caller's `QL` excludes (`callD`'s `kvRoom`). -/
+def callCompOk (x : Input) (QL : w64 → KVState → IProp GF) (y : Output) : IProp GF :=
+  iprop(∃ b, errCompOk y.Raw'.Err' b ∗ (⌜b = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝ ∨
+    ⌜x.Kind' = W64 4⌝ ∗ ∃ (R : w64) (σ : KVState), □ QL R σ ∗ ⌜2 ^ 63 ≤ σ.rev⌝))
+
+instance callCompOk_persistent (x : Input) (QL : w64 → KVState → IProp GF) (y : Output) :
+    Persistent (callCompOk (GF := GF) x QL y) := by
+  unfold callCompOk; infer_instance
+
+/-- An output whose `Raw` error is `.plain` answers `false`. -/
+theorem callCompOk_plain (x : Input) (QL : w64 → KVState → IProp GF) (y : Output) :
+    apierrors.apiErrAt (GF := GF) y.Raw'.Err' .plain ⊢ callCompOk x QL y := by
+  iintro #H
+  iunfold callCompOk
+  iexists false
+  isplitl
+  · iapply errCompOk_plain $$ H
+  ileft; ipureintro; intro h; cases h
+
+/-- A list whose revision `listRevL` is not 0 reads at an explicit old revision (Exact: the parsed minimum) or is
+paged (legacy, a positive limit). -/
+theorem listRev_ne0_prov (x : Input) (h4 : x.Kind' = W64 4) (n : w64) (hn : parseRVD x.MinRV' = some n)
+    (h : listRevL (matchOptL x) x.Recursive' x.Limit' n ≠ W64 0) :
+    pastReadPubL x = true ∨ pinnedReadL x = true := by
+  unfold listRevL at h
+  by_cases h1 : matchOptL x = go!"Exact"
+  · rw [if_pos h1] at h
+    left
+    have hm : x.Match' = W64 2 := by
+      unfold matchOptL at h1
+      by_cases ha : x.Match' = W64 1
+      · rw [if_pos ha] at h1; simp at h1
+      · rw [if_neg ha] at h1
+        by_cases hb : x.Match' = W64 2
+        · exact hb
+        · rw [if_neg hb] at h1; simp at h1
+    have hmin : x.MinRV' ≠ [] := by
+      intro he; rw [he] at hn; simp [parseRVD] at hn; exact h hn.symm
+    simp [pastReadPubL, hn, h4, pastReadL, hmin, hm]
+    exact h
+  · rw [if_neg h1] at h
+    by_cases h2 : matchOptL x = [] ∧ x.Recursive' = true ∧ 0 < sint.Z x.Limit' ∧ 0 < uint.Z n
+    · right; simp [pinnedReadL, h4, h2.2.2.1]
+    · rw [if_neg h2] at h; exact absurd rfl h
+
+/-- At revision 0, a compacted read's state has a revision of at least `2 ^ 63` (`rangeRev(σ.rev, 0) = σ.rev`). -/
+theorem compRead0_big (σrev : Nat) (crev : Int)
+    (h : crev ≤ (σrev : Int) ∧ sint.Z (mvcc.rangeRev (W64 (σrev : Int)) (W64 0)) < crev) : 2 ^ 63 ≤ σrev := by
+  obtain ⟨h1, h2⟩ := h
+  rw [show mvcc.rangeRev (W64 (σrev : Int)) (W64 0) = W64 (σrev : Int) by
+    unfold mvcc.rangeRev; rw [if_pos (by word)]] at h2
+  rcases Nat.lt_or_ge σrev (2 ^ 63) with hlt | hge
+  · have : sint.Z (W64 (σrev : Int)) = (σrev : Int) := by word
+    omega
+  · exact hge
+
+/-- **A list's error answers with its provenance** (K10-36, `call.specG`'s list arm): the client's error, `.plain`
+(`false`); the 410 `*StatusError`, `true`, from a compacted read (`compRead`: at a revision `listRevL` other than 0,
+an explicit old or paged read, `listRev_ne0_prov`; at 0, a state of revision at least `2 ^ 63`) or a later page
+(a positive limit: pinned). -/
+theorem listErr_comp (c : StoreCfg GF DObj) (hc : c.S = driverSpec) (x : Input) (h4 : x.Kind' = W64 4)
+    (n : w64) (hn : parseRVD x.MinRV' = some n) (QL : w64 → KVState → IProp GF) (y : Output) :
+    listErr c y.Raw'.Err' ∗
+      listErrSrc y.Raw'.Err' (listRevL (matchOptL x) x.Recursive' x.Limit' n) x.Limit' QL ⊢
+      callCompOk x QL y := by
+  iintro ⟨#He, #Hs⟩
+  iunfold listErr at He
+  icases He with (#Hu | ⟨%st, #Hw, %Hst⟩)
+  · iapply callCompOk_plain; iapply unkErr_plain c hc $$ Hu
+  iunfold listErrSrc at Hs
+  icases Hs with (#Hk | #Hc | %hl)
+  · iapply callCompOk_plain; iapply kClientErr_plain $$ Hk
+  · iunfold compRead at Hc
+    icases Hc with ⟨%R, %σ, %crev, #HQ, %hcr⟩
+    iunfold callCompOk
+    iexists true
+    isplitl
+    · iunfold errCompOk; iright; iexists (.status st []); iframe Hw; ipureintro; simp [expiredV, Hst.1]
+    by_cases hR0 : listRevL (matchOptL x) x.Recursive' x.Limit' n = W64 0
+    · iright
+      isplitr
+      · ipureintro; exact h4
+      iexists R, σ
+      iframe HQ
+      ipureintro
+      rw [hR0] at hcr
+      exact compRead0_big σ.rev crev ⟨hcr.1, hcr.2.2⟩
+    · ileft; ipureintro; intro _; exact listRev_ne0_prov x h4 n hn hR0
+  · iunfold callCompOk
+    iexists true
+    isplitl
+    · iunfold errCompOk; iright; iexists (.status st []); iframe Hw; ipureintro; simp [expiredV, Hst.1]
+    ileft; ipureintro; intro _; right; simp [pinnedReadL, h4, hl]
+
+/-- **`compacted`'s answer with its provenance** (K10-38): `callCompOk` without the list-at-revision-0 disjunct,
+which a caller whose `QL` bounds the revision below `2 ^ 63` excludes (`callCompOk_room`): `callD.spec`'s post. -/
+def callCompP (x : Input) (y : Output) : IProp GF :=
+  iprop(∃ b, errCompOk y.Raw'.Err' b ∗ ⌜b = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝)
+
+instance callCompP_persistent (x : Input) (y : Output) : Persistent (callCompP (GF := GF) x y) := by
+  unfold callCompP; infer_instance
+
+theorem callCompOk_room (x : Input) (QL : w64 → KVState → IProp GF) (y : Output)
+    (hr : ∀ R σ, QL R σ ⊢ ⌜σ.rev < 2 ^ 63⌝) : callCompOk x QL y ⊢ callCompP x y := by
+  iunfold callCompOk
+  iintro ⟨%b, #He, #Hp⟩
+  iunfold callCompP
+  iexists b
+  iframe He
+  icases Hp with (%h | ⟨%h4, %R, %σ, #HQ, %hb⟩)
+  · ipureintro; exact h
+  · ihave %hr' := hr R σ $$ HQ
+    ipureintro; omega
+
 /-- **An error of the store whose outcome is unknown is `EOther`** (see the file header): the
 client's (`clientErrPlain_holds`), not an `InternalError` (the driver's transformer never
 fails: `trErr` is `False`) nor the codec's (none). -/
@@ -323,6 +496,14 @@ sets none). A `Get`'s too-large minimum resource version (stage 7b) is placed as
 def NoOddErr {E : Type} : KResp DObj E → Prop
   | .err .rvSetOnCreate => False
   | _ => True
+
+/-- The model's output of a store answer without the odd error is no `EOther` (K10-35's finding). -/
+theorem outOf_ne_otherL {E : Type} (r : KResp DObj E) (h : NoOddErr r) : outOf r ≠ otherL := by
+  cases r with
+  | obj o rv => simp [outOf, objOutL, otherL, errOutL]
+  | zero => simp [outOf, zeroOutL, otherL, errOutL]
+  | err e =>
+    cases e <;> simp_all [outOf, NoOddErr, otherL, errOutL, invalidOutL, tooLargeL, rejectedL]
 
 /-- **`call`'s output of the store's answer** (see the file header): an error `errOut` places as
 the answer's `outOf`, or the object `out` points to, whose `objOut` is it (k8s 7g step 5: a
@@ -862,6 +1043,179 @@ theorem kStep_err (eD eU : GoInterface) (x : Input) (ks : KSt DObj)
   repeat' split at h
   all_goals cases h
 
+
+/-- **`compacted`'s answer on one watch event is `b`** (K10-38; persistent): not an Error event's
+(`false`); an object's (`false`: not a `*metav1.Status`); or an Error event's `*metav1.Status`, whose reason
+says (`Expired`: `true`). -/
+def evCompAt (v : k8s_io.apimachinery.pkg.watch.Event) (b : Bool) : IProp GF :=
+  iprop(⌜v.Type' ≠ k8s_correctness.evError ∧ b = false⌝ ∨
+    (∃ o, k8s_correctness.deepRO v.Object' (.obj o) ∗ ⌜b = false⌝) ∨
+    ∃ (p : Loc) (st : k8s_io.apimachinery.pkg.apis.«meta».v1.Status),
+      ⌜v.Type' = k8s_correctness.evError ∧
+        v.Object' = interface.mkOk (go.GoType.PointerType k8s_io.apimachinery.pkg.apis.«meta».v1.Status.ty) #p ∧
+        b = decide (st.Reason' = go!"Expired")⌝ ∗ p ↦□ st)
+
+instance evCompAt_persistent (v : k8s_io.apimachinery.pkg.watch.Event) (b : Bool) :
+    Persistent (evCompAt (GF := GF) v b) := by
+  unfold evCompAt; infer_instance
+
+/-- **`compacted`'s answer on a watch's events `sl` is `b`** (K10-38; persistent): `true` iff one event's is. -/
+def evsComp (sl : GoSlice) (b : Bool) : IProp GF :=
+  iprop(∃ (vs : List k8s_io.apimachinery.pkg.watch.Event) (bs : List Bool), sl ↦*□ vs ∗
+    ([∗list] v;c ∈ vs;bs, evCompAt v c) ∗ ⌜b = bs.any id⌝)
+
+instance evsComp_persistent (sl : GoSlice) (b : Bool) : Persistent (evsComp (GF := GF) sl b) := by
+  unfold evsComp; infer_instance
+
+theorem evRep_comp (v : k8s_io.apimachinery.pkg.watch.Event) (r : k8s_correctness.REv) :
+    k8s_correctness.evRep (GF := GF) v r ⊢ ∃ b, evCompAt v b := by
+  iintro #H
+  iunfold k8s_correctness.evRep at H
+  icases H with ⟨%hty, #Ho⟩
+  by_cases he : v.Type' = k8s_correctness.evError
+  · rcases r with ⟨ty, o | s | _⟩
+    · iexists false; iunfold evCompAt; iright; ileft; iexists o; iunfold k8s_correctness.evObjRep at Ho
+      iframe Ho; ipureintro; rfl
+    · iunfold k8s_correctness.evObjRep at Ho
+      icases Ho with ⟨%p, %st, %hp, #Hp⟩
+      iexists (decide (st.Reason' = go!"Expired")); iunfold evCompAt; iright; iright
+      iexists p, st; iframe Hp; ipureintro; exact ⟨he, hp.1, rfl⟩
+    · iunfold k8s_correctness.evObjRep at Ho; icases Ho with ⟨⟩
+  · iexists false; iunfold evCompAt; ileft; ipureintro; exact ⟨he, rfl⟩
+
+theorem evsRO_comp (sl : GoSlice) (rs : List k8s_correctness.REv) :
+    k8s_correctness.evsRO (GF := GF) sl rs ⊢ ∃ b, evsComp sl b := by
+  iintro #H
+  iunfold k8s_correctness.evsRO at H
+  icases H with ⟨%vs, #Hsl, #Hl⟩
+  have key : ∀ (vs : List k8s_io.apimachinery.pkg.watch.Event) (rs : List k8s_correctness.REv),
+      ([∗list] v;r ∈ vs;rs, k8s_correctness.evRep (GF := GF) v r) ⊢
+        ∃ bs : List Bool, [∗list] v;c ∈ vs;bs, evCompAt v c := by
+    intro vs
+    induction vs with
+    | nil => intro rs; iintro -; iexists []; iapply BigSepL2.bigSepL2_nil.2; itrivial
+    | cons v vs ih =>
+      intro rs
+      cases rs with
+      | nil =>
+        iintro H
+        ihave %h := BigSepL2.bigSepL2_length $$ H
+        simp at h
+      | cons r rs =>
+        iintro H
+        icases H with ⟨Hv, Ht⟩
+        ihave ⟨%b, Hb⟩ := evRep_comp v r $$ Hv
+        ihave ⟨%bs, Hbs⟩ := ih rs $$ Ht
+        iexists (b :: bs)
+        iframe Hb Hbs
+  ihave ⟨%bs, #Hbs⟩ := key vs rs $$ Hl
+  iexists (bs.any id)
+  iunfold evsComp
+  iexists vs, bs
+  iframe Hsl Hbs
+  ipureintro; rfl
+
+/-- An error whose dynamic type is `*storage.StorageError` holds a pointer (K10-40): `compacted`'s type switch
+compares the asserted value with `nil`. `errCompOk`'s `.plain` view does not say it (its wrapper disjunct admits a
+`*StorageError` with any value); `errIs` does (`storageErrIs`), and `ErrOther` excludes the type. -/
+def errPtrVal (err : GoInterface) : Prop :=
+  ∀ ii : GoInterfaceOk, err = .ok ii → ii.ty = seTy → ∃ l : Loc, ii.v = #l
+
+/-- **`compacted`'s answer on a store's `Raw` is `b`** (K10-39; persistent): no error and the events' answer
+(`evsComp`, a watch's), or the error's answer (`errCompOk`, with `errPtrVal`) and no events (a unary call's).
+`compacted` returns before the events on an error, so the halves agree with it apart. -/
+def rawComp (r : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Raw) (b : Bool) : IProp GF :=
+  iprop((⌜r.Err' = GoInterface.nil⌝ ∗ evsComp r.Events' b) ∨
+    (errCompOk r.Err' b ∗ ⌜errPtrVal r.Err' ∧ r.Events' = slice.nil⌝))
+
+instance rawComp_persistent (r : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Raw) (b : Bool) :
+    Persistent (rawComp (GF := GF) r b) := by
+  unfold rawComp; infer_instance
+
+/-- **`compacted`'s answer on a call's `Raw`, with its provenance** (K10-39; persistent): `compacted` answers `b`
+(`rawComp`), and `b` is `true` only on a read at an explicit old revision (`pastReadPubL`) or a pinned one
+(`pinnedReadL`). -/
+def rawCompOk (x : Input) (r : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Raw) (b : Bool) : IProp GF :=
+  iprop(⌜b = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝ ∗ rawComp r b)
+
+instance rawCompOk_persistent (x : Input) (r : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Raw) (b : Bool) :
+    Persistent (rawCompOk (GF := GF) x r b) := by
+  unfold rawCompOk; infer_instance
+
+theorem errPtrVal_nil : errPtrVal GoInterface.nil := by
+  intro ii h; cases h
+
+theorem errPtrVal_mkOk (t : go.GoType) (l : Loc) : errPtrVal (interface.mkOk t #l) := by
+  intro ii h _
+  simp only [interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨l, rfl⟩
+
+/-- **An error `errOut` places holds a pointer if it is a `*StorageError`** (K10-41): the store's `*StorageError`s
+(`storageErrIs`, `invalidErrMsg`) are pointers, a too-large error and the sentinels are pointers, and `EOther`'s
+type is not `*StorageError`. -/
+theorem errIs_ptrVal (err : GoInterface) (y : Output) :
+    (github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.drvInit : IProp GF) ∗ errIs err y ⊢ ⌜errPtrVal err⌝ := by
+  iintro ⟨#Hi, #He⟩
+  ihave ⟨%lD, %lU, #HD, #HU, -, -⟩ := drvInit_sents $$ Hi
+  iunfold errIs at He
+  icases He with (⟨%k, %rv, #Hse, -⟩ | ⟨%k, %rv, #Hse, -⟩ | ⟨%k, %m, #Hse, -⟩ | ⟨#Ht, -⟩ |
+    ⟨(#HD' | #HU'), -⟩ | ⟨-, -, %eD, %eU, -, -, %ho⟩)
+  · iunfold storageErrIs at Hse
+    icases Hse with ⟨%p, %hp, -⟩
+    ipureintro; intro ii h _; subst hp
+    simp only [interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨p, rfl⟩
+  · iunfold storageErrIs at Hse
+    icases Hse with ⟨%p, %hp, -⟩
+    ipureintro; intro ii h _; subst hp
+    simp only [interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨p, rfl⟩
+  · iunfold invalidErrMsg at Hse
+    icases Hse with ⟨%l, %xl, %hl, -, -⟩
+    ipureintro; intro ii h _; subst hl
+    simp only [interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨l, rfl⟩
+  · ihave %hp := apierrors.tooLargeErrIs_ptr err $$ Ht
+    obtain ⟨l, rfl⟩ := hp
+    ipureintro; intro ii h _
+    simp only [interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨l, rfl⟩
+  · icombine HD HD' gives %Heq
+    subst Heq
+    ipureintro; intro ii h _
+    simp only [sentV, interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨lD, rfl⟩
+  · icombine HU HU' gives %Heq
+    subst Heq
+    ipureintro; intro ii h _
+    simp only [sentV, interface.mkOk, GoInterface.ok.injEq] at h; subst h; exact ⟨lU, rfl⟩
+  · ipureintro; intro ii h ht
+    obtain ⟨_, _, ii', h', hne, _⟩ := ho
+    rw [h] at h'; cases h'; exact absurd ht hne
+
+/-- **A unary call's `rawCompOk`** (K10-41): `callD.spec`'s `callCompP` and its error's `errPtrVal` and `nil`
+events give `rawComp`'s error half. -/
+theorem rawCompOk_of_callCompP (x : Input) (y : Output)
+    (h : errPtrVal y.Raw'.Err' ∧ y.Raw'.Events' = slice.nil) :
+    callCompP (GF := GF) x y ⊢ ∃ b, rawCompOk x y.Raw' b := by
+  iunfold callCompP
+  iintro ⟨%b, #He, %hp⟩
+  iexists b
+  iunfold rawCompOk
+  isplitr
+  · ipureintro; exact hp
+  iunfold rawComp
+  iright
+  iframe He
+  ipureintro; exact h
+
+/-- **A watch's `rawCompOk`** (K10-41): `runWatchD.spec`'s `nil` error and `evsComp`; a watch is a pinned read. -/
+theorem rawCompOk_watch (x : Input) (r : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Raw)
+    (hk : x.Kind' = W64 5) (he : r.Err' = GoInterface.nil) :
+    (∃ b, evsComp (GF := GF) r.Events' b) ⊢ ∃ b, rawCompOk x r b := by
+  iintro ⟨%b, Hb⟩
+  iexists b
+  iunfold rawCompOk
+  isplitr
+  · ipureintro; intro _; right; simp [pinnedReadL, hk]
+  iunfold rawComp
+  ileft
+  iframe Hb
+  ipureintro; exact he
 end defs
 
 end k8s_etcd3

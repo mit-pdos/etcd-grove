@@ -320,9 +320,9 @@ theorem start.wp_proof
     cases o' with
     | none => exact kdFileOk_imgEmpty
     | some f => exact Hoko f rfl
-  have HFSH : StorageHolds S (kdContents (some (kdImgOf o'))) := by
+  have HFSH : StorageHoldsTV S (kdContents (some (kdImgOf o'))) := by
     cases o' with
-    | none => show StorageHolds S (kdContents (some imgEmpty)); rw [← kdContents_none]; exact HSHo
+    | none => show StorageHoldsTV S (kdContents (some imgEmpty)); rw [← kdContents_none]; exact HSHo
     | some f => exact HSHo
   have HFof : ∀ f, o' = some f → f = kdImgOf o' := by intro f h; subst h; rfl
   ihave #Hcert : kdSnapCert γ (kdImgOf o').snap $$ []
@@ -624,6 +624,8 @@ theorem start.wp_proof
   have Hl0' : uint.nat F.prev ≤ l.length := by rw [Hl0]; omega
   have Htk := tick_pos rt Hrt'
   rw [Hdfn]
+  -- (2026-11-30) raft restarts at the file's hard state, its term and vote `S`'s (`StorageHoldsTV`)
+  rw [StorageHoldsTV.rhsAt HFSH]
   wp_apply (wp_newReplica γ vs cfg.Dir' cfg.ID' n s sp ms γs K mK mA csp Kv A ap l m
       ccs ip F.hs (kdContents (some F)).rhs S' o' F rf _ _ fl qc Htk rfl HFok HFSH (kdImgC_rhs F) Hap61
       Hrafted HFof (by omega) Hl0' (by omega)

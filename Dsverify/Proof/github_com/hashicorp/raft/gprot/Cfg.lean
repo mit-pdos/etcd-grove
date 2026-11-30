@@ -103,7 +103,8 @@ theorem installCfg_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState
     (fun c' hc' => by
       have h1 : σ.leader (σ.srv i).term = some c' := hc'
       rw [hl] at h1; cases h1
-      exact ⟨rfl, by simp [installCfg, updT, hLL]⟩) $$ [Hcc Hk1 Hk2] with ⟨Hcc, Hk1, Hk2⟩
+      exact ⟨rfl, by simp [installCfg, updT, hLL]⟩) (ImgPres_of (fun _ => ⟨rfl, rfl, rfl⟩) rfl rfl rfl)
+    $$ [Hcc Hk1 Hk2] with ⟨Hcc, Hk1, Hk2⟩
   · iframe
   imod HistG_grow γ σ (installCfg σ (σ.srv i).term) hP hGr (fun T k e h _ => ⟨T, h⟩) []
     (fun _ _ => rfl) [] (fun _ _ => rfl) [] (fun _ _ => rfl) [] (fun _ _ => rfl) []
@@ -111,7 +112,7 @@ theorem installCfg_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState
   imodintro
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (installCfg σ (σ.srv i).term) σ.srv (σ.maxT + σ.maxI) rfl
-      (Nat.le_refl _) (GInv_step hg hP' hGr (installCfg_kinds σ _ hg.2.2.2.2.1))
+      (Nat.le_refl _) (GInv_step hg hP' hGr (installCfg_kinds σ _ hg.2.2.2.2.1) (GX_frame hg hGr rfl rfl rfl (fun _ => rfl)))
     iframe
   isplitl [Ho]; · iexact Ho
   isplitl [Hk1]; · iexact Hk1
@@ -125,15 +126,17 @@ configuration's index (`configurationChangeChIfStable`). Costs one receipt. -/
 theorem leaderAppendCfg_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) (e : Entry)
     (k p : Nat)
     (he : e.term = s.term ∧ e.kind = kConfig ∧ cfgValid γ.srvs (γ.cv e.data) ∧
-      adjV (cfgOfC γ.cv s.log) (γ.cv e.data) ∧ lastCfgIdx s.log ≤ k) :
+      adjV (cfgOfC γ.cv s.log) (γ.cv e.data) ∧ lastCfgIdx s.log ≤ k ∧ γ.cfgFixed = false) (m m1 : Img) :
     Inv (GF := GF) γ ∗ srvOwn γ i s ∗ logCouple γ i s.log ∗ leaderIs γ s.term i ∗
-      ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ commitIs γ s.term k p ∗ receipt 1 ⊢ |={E}=>
+      ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ commitIs γ s.term k p ∗ receipt 1 ∗
+      imgQ γ i m ∗ imgQ γ i m1 ⊢ |={E}=>
       srvOwn γ i { s with log := s.log ++ [e] } ∗ logCouple γ i (s.log ++ [e]) ∗
-      ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ llogIdx γ s.term (s.log.length + 1) e := by
+      ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ llogIdx γ s.term (s.log.length + 1) e ∗
+      imgQ γ i (m.app s.term [e]) ∗ imgQ γ i (m.app s.term [e]) ∗ ⌜m1 = m⌝ := by
   apply Inv_upd γ E hE
   intro σ
   unfold InvBody
-  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ho, Hlc, #Hl, Hk, #Hcm, Hrs⟩
+  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ho, Hlc, #Hl, Hk, #Hcm, Hrs, Hq, Hq1⟩
   ihave ⟨Hh, %hl⟩ := H_leader_lookup γ σ s.term i $$ [Hh]
   · isplitl [Hh]; iexact Hh; iexact Hl
   ihave ⟨Hh, %hcm⟩ := H_commit_lookup γ σ s.term k p $$ [Hh]
@@ -154,7 +157,7 @@ theorem leaderAppendCfg_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : S
     have := ((PInv.leaders hP).1 _ _ hl).2.2.2.2.2.1 k hc.2.1 hc'
     rw [hc.2.2.2.1] at this; omega
   have hpre : leaderAppendCfgPre σ i e := by
-    refine ⟨hi', hl, he.1, he.2.1, ?_, ?_, hk.2 hl, k, p, hcm, hlen0k, he.2.2.2.2⟩
+    refine ⟨hi', hl, he.1, he.2.1, ?_, ?_, hk.2 hl, k, p, hcm, hlen0k, he.2.2.2.2.1⟩
     · rw [hg.2.1, hg.2.2.2.1]; exact he.2.2.1
     · show adjV (cfgOfC σ.cv (σ.srv i).log) (σ.cv e.data)
       rw [hg.2.2.2.1]; exact he.2.2.2.1
@@ -223,17 +226,21 @@ theorem leaderAppendCfg_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : S
     ((σ.srv i).log.length + 1) e hnew $$ Hh
   ihave Hr := (receipt_add (GF := GF) (σ.maxT + σ.maxI) 1).2 $$ [Hr Hrs]
   · iframe
+  imod CcfgG_appStep γ σ hg i hi hi' hl [e] m m1 $$ [Hcc Hq Hq1] with ⟨Hcc, Hq, Hq1, %hq⟩
+  · iframe
   imodintro
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (leaderAppendCfg σ i e)
       (upd σ.srv i { σ.srv i with log := (σ.srv i).log ++ [e] }) (σ.maxT + σ.maxI + 1) rfl hrc
-      (GInv_step hg hP' hGr (leaderAppendCfg_kinds σ i e hP hpre hg.2.2.2.2.1))
-    iframe
-    iapply CcfgG_congr γ σ (leaderAppendCfg σ i e) rfl rfl rfl $$ Hcc
+      (GInv_step hg hP' hGr (leaderAppendCfg_kinds σ i e hP hpre hg.2.2.2.2.1) (GX_leaderAppendCfg hg i e hl he.2.2.2.2.2))
+    unfold leaderAppendCfg; iframe
   isplitl [Ho]; · iexact Ho
   isplitl [Hlc]; · iframe; iexact Hv
   isplitl [Hk]; · iexact Hk
-  iexact Hent
+  isplitr; · iexact Hent
+  isplitl [Hq]; · iexact Hq
+  isplitl [Hq1]; · iexact Hq1
+  ipureintro; exact hq
 
 /-! ## Configurations in the committed log -/
 

@@ -254,9 +254,9 @@ theorem inflight_lt {m : H.Mode}
 
 /-- The restarted storage holds the boot write's state (`downDur`). -/
 theorem start_storageHolds (R : AntSim.RunCfg) (w : AntSim.DurW) (hw : w = startDur R) :
-    StorageHolds (downDur R) (bootContents (HardStateM.mk w.term w.vote w.commit) w.log) := by
+    StorageHoldsTV (downDur R) (bootContents (HardStateM.mk w.term w.vote w.commit) w.log) := by
   subst hw
-  unfold StorageHolds downDur startDur bootContents
+  unfold StorageHoldsTV downDur startDur bootContents
   rcases Bool.eq_false_or_eq_true R.boot with hb | hb <;>
     simp [hb, AntSim.bootLog, StorContents.b, StorContents.commit, RaftState.init, RaftState.entsFrom,
       base0, plogTermAt]

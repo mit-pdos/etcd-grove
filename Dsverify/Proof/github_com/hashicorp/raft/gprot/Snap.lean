@@ -250,7 +250,7 @@ theorem snap_quorum_terms (sc : Snap) (T : Nat) (Q : List SID) :
     · exact hs q h
 
 /-- **The read bound** (the leader's verify, `proto.read_bound`): the leader `j` of `T` (with its
-publications' bound `k`, `pubOwn`), its log `L` at the verify's snapshot `sc` (`llogPre`, of the
+publications' bound `k`, half of `pubOwn`), its log `L` at the verify's snapshot `sc` (`llogPre`, of the
 length the snapshot counted, past its election part: the no-op precedes every verify), and a quorum
 `Q` of the latest configuration of `L` (stage 4) each of whose members had, at a snapshot after `sc`,
 a term `≤ T` (the heartbeat responses of the verify): every server's durable prefix at `sc` is at
@@ -259,9 +259,9 @@ theorem read_bound_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (sc : Snap) (T n0 k :
     (L : RLog) (Q : List SID) (hL : L.length = sc.llen T) (hn0 : n0 < L.length)
     (hQ : isQuorumOf (cfgOfC γ.cv L) Q) :
     Inv (GF := GF) γ ∗ histLb γ sc ∗ leaderIs γ T j ∗ len0Is γ T n0 ∗ llogPre γ T L ∗
-      pubOwn γ j T k ∗
+      pubHalf γ j T k ∗
       ([∗list] q ∈ Q, ∃ sq, histLb γ sq ∗ ⌜snapLe sc sq ∧ sq.term q ≤ T⌝) ⊢ |={E}=>
-      pubOwn γ j T k ∗ ⌜∀ i ∈ γ.srvs, sc.dur i ≤ n0 ∨ sc.dur i ≤ k⌝ := by
+      pubHalf γ j T k ∗ ⌜∀ i ∈ γ.srvs, sc.dur i ≤ n0 ∨ sc.dur i ≤ k⌝ := by
   apply Inv_read γ E hE
   intro σ
   unfold InvBody
@@ -275,7 +275,7 @@ theorem read_bound_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (sc : Snap) (T n0 k :
   · isplitl [Hh]; iexact Hh; iexact Hl
   ihave ⟨Hh, %hl0⟩ := H_len0_lookup γ σ T n0 $$ [Hh]
   · isplitl [Hh]; iexact Hh; iexact Hl0
-  ihave ⟨Hh, Hpo, %hpo⟩ := H_pubOwn_bound γ σ j T k $$ [Hh Hpo]
+  ihave ⟨Hh, Hpo, %hpo⟩ := H_pubHalf_bound γ σ j T k $$ [Hh Hpo]
   · isplitl [Hh]; iexact Hh; iexact Hpo
   have hP := hg.1
   have hQ' : isQuorumOf (cfgOf σ ((σ.llog T).take (sc.llen T))) Q := by

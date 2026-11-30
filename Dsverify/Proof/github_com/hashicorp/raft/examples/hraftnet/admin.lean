@@ -84,7 +84,8 @@ theorem admin.wp_proof (wp_serverConns : serverConns.spec (GF := GF) (hG := hG))
   wp_apply (wp_rnd (W64 50) (by decide)) as %t0 -
   wp_apply time.wp_Sleep
   (try wp_auto)
-  wp_apply (wp_adminTarget K csl ps) as %j %Hj
+  ihave #HacT := adminCtx_T K $$ Hac
+  wp_apply (wp_adminTarget hraftCodec K csl ps enc_AdminArgs dec_StatusReply) as %j %Hj
   · iframe #; ipureintro; exact Hpl
   (try wp_auto)
   have hml : sint.Z msl.len = 6 := by
@@ -159,8 +160,7 @@ theorem admin.wp_proof (wp_serverConns : serverConns.spec (GF := GF) (hG := hG))
   · isplitr
     · ipureintro
       refine ⟨HM, ?_, by simp [ptrI, interface.mkOk]⟩
-      rw [Hss.1 (uint.nat j) go!"API" (by word) (by word)]
-      simp [rpctransport.svcName]
+      rw [kitSS_api K Hss.1 (uint.nat j) (by word) (by word)]
     isplitr
     · ipureintro; exact adminMeths_len sm (List.mem_of_getElem? hsm)
     isplitr

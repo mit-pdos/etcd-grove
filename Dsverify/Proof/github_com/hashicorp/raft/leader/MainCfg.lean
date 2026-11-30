@@ -85,8 +85,8 @@ theorem leaderOwnM_mono (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Na
 def mainRest (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (a : Nat) : IProp GF :=
   iprop(∃ (sst : StableAbs) (lch : Loc) (γl : ChanNames) (bs : List Bool) (c : Nat),
     (∃ g : w64, stVS rc sst g ∗ ⌜uint.nat g ≤ s.dur.1⌝) ∗ ⌜voteMatches sst s⌝ ∗
-    ghostVar rc.names.state (1 : Qp).half stLeader ∗
-    (∃ m : Nat, pubOwn γ i s.term m ∗ ⌜m ≤ a⌝) ∗
+    ghostVar rc.dur.role (1 : Qp).half stLeader ∗
+    (∃ m : Nat, pubHalf γ i s.term m ∗ ⌜m ≤ a⌝) ∗
     verifyRegistry γ rc i ∗ fsmProd γ rc a ∗
     ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
     monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗ ⌜c ≤ a⌝ ∗
@@ -104,7 +104,7 @@ def confOwn (r : Loc) (γ : GNames) (i : SID) (s : SState) (a : Nat) : IProp GF 
     cmtIdx γ s.term s.log (uint.nat cidx) ∗
     ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
     ∃ n0 : Nat, len0Is γ s.term n0 ∗
-      (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝) ∗
+      (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝ ∗ pubLe γ s.term s.cidx) ∗
       (⌜cidx ≠ li ∨ uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝))
 
 theorem mainRest_log (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (a : Nat)
@@ -114,16 +114,19 @@ theorem mainRest_log (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SStat
 `mainRest` and back with another staged index, durable too. -/
 theorem mainRest_stV (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (a : Nat) :
     mainRest r γ rc i s a ⊢ ∃ (D : StableAbs) (g : w64), stVS rc D g ∗ ⌜uint.nat g ≤ s.dur.1⌝ ∗
-      (∀ g' : w64, stVS rc D g' -∗ ⌜uint.nat g' ≤ s.dur.1⌝ -∗ mainRest r γ rc i s a) := by
+      ghostVar rc.dur.role (1 : Qp).half stLeader ∗
+      (∀ g' : w64, stVS rc D g' -∗ ⌜uint.nat g' ≤ s.dur.1⌝ -∗ ghostVar rc.dur.role (1 : Qp).half stLeader -∗
+        mainRest r γ rc i s a) := by
   unfold mainRest
-  iintro ⟨%sst, %lch, %γl, %bs, %c, ⟨%g, Hst, %Hg⟩, H⟩
+  iintro ⟨%sst, %lch, %γl, %bs, %c, ⟨%g, Hst, %Hg⟩, %Hvm, Hro, H⟩
   iexists sst, g
-  iframe Hst
+  iframe Hst Hro
   isplitr; · ipureintro; exact Hg
-  iintro %g' Hst %Hg'
+  iintro %g' Hst %Hg' Hro
   iexists sst, lch, γl, bs, c
   isplitl [Hst]; · iexists g'; iframe; ipureintro; exact Hg'
-  iexact H
+  iframe
+  ipureintro; exact Hvm
 
 /-- (hraft_robust R4b) A leader's `mainOwnAt`, opened: its view `srvV`, `lastLog`, `lastApplied`, `leaderIs`,
 the rest and the configurations part. -/
@@ -176,7 +179,7 @@ theorem confOwn_intro (r : Loc) (γ : GNames) (i : SID) (s : SState) (a : Nat)
     r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
       cfgAtIs γ s.log (uint.nat li) cfg ∗ cfgAtIs γ s.log (uint.nat cidx) ccfg ∗
       cmtIdx γ s.term s.log (uint.nat cidx) ∗ ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
-      len0Is γ s.term n0 ∗ (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝) ∗
+      len0Is γ s.term n0 ∗ (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝ ∗ pubLe γ s.term s.cidx) ∗
       (⌜cidx ≠ li ∨ uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝) ⊢
       confOwn (GF := GF) r γ i s a := by
   unfold confOwn
@@ -261,7 +264,7 @@ def confOwnSt (r : Loc) (γ : GNames) (i : SID) (s : SState) (a : Nat) : IProp G
     cmtIdx γ s.term s.log (uint.nat li) ∗
     ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
     ∃ n0 : Nat, len0Is γ s.term n0 ∗
-      (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝) ∗
+      (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝ ∗ pubLe γ s.term s.cidx) ∗
       (⌜uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝))
 
 theorem confOwnSt_confOwn (r : Loc) (γ : GNames) (i : SID) (s : SState) (a : Nat) :

@@ -33,16 +33,16 @@ open github_com.hashicorp.raft github_com.hashicorp.raft.gprot proto
 theorem github_com.hashicorp.raft.commitment.match.wp_proof
     (wp_recalculate : github_com.hashicorp.raft.commitment.recalculate.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.commitment.match.spec (GF := GF) (hG := hG) :=
-  fun γ i T cm j k => by
+  fun γ rc i T cm j k => by
   wp_start as ⟨#Hcm, #Hk⟩
   wp_apply wp_with_defer as %defer Hdefer
-  unfold isCommitment
-  icases Hcm with ⟨-, #Hcm⟩
+  unfold isCommitment isCommitmentG
+  icases Hcm with ⟨%γcm, -, #Hcm⟩
   wp_method_call
   wp_call
   wp_apply sync.Mutex.wp_Lock $$ [$Hcm] as ⟨Hlocked, Hinv⟩
   unfold commitInv
-  icases Hinv with ⟨%ch, %mi, %mm, %ci, %si, %n0, %p, %e, Hch, #Hchn, Hmi, Hmm, Hcc, #He, %Hdom, Hacks, Hci, #Hcio, #Hsip, #Hn0, %Hsi, #Hl, #HInv⟩
+  icases Hinv with ⟨%ch, %mi, %mm, %ci, %si, %n0, %p, %e, Hch, #Hchn, Hmi, Hmm, Hcc, #He, %Hdom, Hacks, Hci, Hcia, #Hcio, #Hsip, #Hn0, %Hsi, #Hl, #HInv⟩
   wp_auto
   wp_apply (wp_map_lookup2 (K := SID) (V := w64) ServerID.ty go.uint64 mi mm j (DFrac.own 1)) $$ [$Hmm] as Hmm
   cases hj : mm !! j with
@@ -50,7 +50,7 @@ theorem github_com.hashicorp.raft.commitment.match.wp_proof
     wp_auto
     wp_method_call
     wp_call
-    wp_apply sync.Mutex.wp_Unlock $$ [$Hcm $Hlocked Hch Hmi Hmm Hacks Hci Hcc]
+    wp_apply sync.Mutex.wp_Unlock $$ [$Hcm $Hlocked Hch Hmi Hmm Hacks Hci Hcc Hcia]
     · inext
       iexists ch, mi, mm, ci, si, n0, p, e
       iframe; iframe #
@@ -66,10 +66,10 @@ theorem github_com.hashicorp.raft.commitment.match.wp_proof
       icases Hk with (%h0 | #Hack)
       · exfalso; exact hk0 h0
       wp_apply (wp_mapInsert (K := SID) (V := w64) ServerID.ty mi mm j k) $$ [$Hmm] as Hmm
-      ihave ⟨-, Hacks⟩ := BigSepM.bigSepM_insert_acc (Φ := fun j m => iprop(⌜m = W64 0⌝ ∨ ackIs (GF := GF) γ j T (uint.nat m) ∨ lciOk γ T (uint.nat m))) (m := mm) hj $$ Hacks
+      ihave ⟨-, Hacks⟩ := BigSepM.bigSepM_insert_acc (Φ := fun j m => iprop(⌜m = W64 0⌝ ∨ matchJ (GF := GF) γ rc i j T (uint.nat m))) (m := mm) hj $$ Hacks
       ihave Hacks := Hacks $$ %k []
       · iright; iexact Hack
-      wp_apply (wp_recalculate γ i T cm) $$ [Hch Hmi Hmm Hacks Hci Hcc] as Hinv
+      wp_apply (wp_recalculate γ rc i T cm γcm) $$ [Hch Hmi Hmm Hacks Hci Hcc Hcia] as Hinv
       · unfold commitInv
         iexists ch, mi, (<[j := k]> mm), ci, si, n0, p, e
         iframe; iframe #
@@ -87,7 +87,7 @@ theorem github_com.hashicorp.raft.commitment.match.wp_proof
       iapply HΦ; itrivial
     · wp_method_call
       wp_call
-      wp_apply sync.Mutex.wp_Unlock $$ [$Hcm $Hlocked Hch Hmi Hmm Hacks Hci Hcc]
+      wp_apply sync.Mutex.wp_Unlock $$ [$Hcm $Hlocked Hch Hmi Hmm Hacks Hci Hcc Hcia]
       · inext
         iexists ch, mi, mm, ci, si, n0, p, e
         iframe; iframe #

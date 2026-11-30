@@ -18,6 +18,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.Raft__setState
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__setCurrentTerm
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__setLeader
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getLastEntry
+public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getLastSnapshot
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getLastLog
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__setLastLog
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__tryStageCommitIndex
@@ -60,10 +61,10 @@ namespace aeCfg
 `a`, the configurations' indexes `cidx`, `li`). -/
 def stArm (γ : GNames) (i : SID) (st : w32) (T : Nat) (L : RLog) (c a : Nat) (cidx li : w64) :
     IProp GF :=
-  iprop(⌜st ≠ stLeader⌝ ∨ leaderIs γ T i ∗ (∃ m : Nat, pubOwn γ i T m ∗ ⌜m ≤ a⌝) ∗
+  iprop(⌜st ≠ stLeader⌝ ∨ leaderIs γ T i ∗ (∃ m : Nat, pubHalf γ i T m ∗ ⌜m ≤ a⌝) ∗
       ccfgOwn γ i T (lastCfgIdx L) ∗
       ∃ n0 : Nat, len0Is γ T n0 ∗
-        (⌜c ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ T k p ∗ ⌜c ≤ k⌝) ∗
+        (⌜c ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ T k p ∗ ⌜c ≤ k⌝ ∗ pubLe γ T c) ∗
         (⌜cidx ≠ li ∨ uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ T k p ∗ ⌜uint.nat li ≤ k⌝))
 
 /-- The persistent facts of the `configurations` field over the log `L` scanned up to `n`
@@ -242,7 +243,7 @@ theorem mainOwnAt_ae (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SStat
     (hcap : sint.Z γl.chanCap = 1 ∧ bs.length ≤ 1) :
     srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst g ∗
       ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
-      ghostVar rc.names.state (1 : Qp).half st ∗ stArm γ i st s.term s.log s.cidx a cidx li ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗ stArm γ i st s.term s.log s.cidx a cidx li ∗
       monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
       fsmProd γ rc a ∗ r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
       cfgFacts γ s.log s.log.length a s.term cfg ccfg cidx li ∗
@@ -316,6 +317,18 @@ theorem cfgFacts_commit (γ : GNames) (L : RLog) (n a a' T : Nat) (cfg ccfg : Co
   ipureintro
   exact ⟨H.1, Or.inl rfl⟩
 
+/-- (#68 H2b, helper rl) A follower's write in `appendEntries` (after the step-down check, `Hcase`; not its own
+request as a candidate or leader, `¬ (st1 ≠ stFollower ∧ ℓ = i)`) is not made as the leader (`winRoleOk`). -/
+theorem ae_notLeader {st st1 : w32} {ℓ i : SID} {T T0 : Nat}
+    (hc : st1 = stFollower ∨ (st1 = st ∧ T = T0 ∧ st ≠ stFollower ∧ (ℓ ≠ i → st = stCandidate)))
+    (hn : ¬ (st1 ≠ stFollower ∧ ℓ = i)) : st1 ≠ stLeader := by
+  rcases hc with h | ⟨h1, -, h3, h4⟩
+  · subst h; unfold stFollower stLeader; decide
+  · subst h1
+    by_cases hl : ℓ = i
+    · exact absurd ⟨h3, hl⟩ hn
+    · rw [h4 hl]; unfold stCandidate stLeader; decide
+
 /-- The leader arm after `appendEntries`: unchanged unless the server is the leader of the request's
 term `T` (then the request is its own, its log is unchanged, the new commit index `c'` is covered by
 the request's `lciOk`). -/
@@ -343,14 +356,26 @@ theorem stArm_final (γ : GNames) (i ℓ : SID) (st : w32) (T : Nat) (L L' : RLo
   iexists n0
   iframe Hn0
   -- the commit index
-  ihave Hcm' : (|={⊤}=> ⌜c' ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ T k p ∗ ⌜c' ≤ k⌝) $$ [Hcm]
+  ihave Hcm' : (|={⊤}=> ⌜c' ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ T k p ∗ ⌜c' ≤ k⌝ ∗ pubLe γ T c') $$ [Hcm]
   · rcases hc with hc | hc
     · subst hc; imodintro; iexact Hcm
     · by_cases hn : c' ≤ n0
       · imodintro; ileft; ipureintro; exact hn
       · imod lci_commit γ ⊤ (by simp) T c' lci n0 ℓ (by omega) hc $$ [$HI $Hl $Hn0 $Hlci]
           with ⟨%k', %p', %hk', #Hk'⟩
-        imodintro; iright; iexists k', p'; iframe Hk'; ipureintro; exact hk'
+        -- (#68 H2b, helper ci) the request's commit index is within a publication: of `T` (else of an earlier
+        -- term, within the election part)
+        ihave #Hlci' := Hlci
+        iunfold lciOk at Hlci'
+        icases Hlci' with (%h0 | ⟨-, %T'', %k'', %hTk, #Hpb⟩)
+        · exfalso; omega
+        by_cases hTT : T'' = T
+        · subst hTT
+          imodintro; iright; iexists k', p'; iframe Hk'
+          isplitr; · ipureintro; exact hk'
+          unfold pubLe; iexists k''; iframe Hpb; ipureintro; omega
+        · imod pubIs_old_len0 γ ⊤ (by simp) T T'' k'' n0 ℓ (by omega) $$ [$HI $Hl $Hn0 $Hpb] with %hle
+          exfalso; omega
   imod Hcm' with #Hcm'
   imodintro
   iframe Hcm'
@@ -358,15 +383,171 @@ theorem stArm_final (γ : GNames) (i ℓ : SID) (st : w32) (T : Nat) (L L' : RLo
   · have h1 := h1 hsf hℓ
     subst h1
     iexact Hcl
-  · icases Hcm' with (%h2 | ⟨%k, %p, #Hk, %hk⟩)
+  · icases Hcm' with (%h2 | ⟨%k, %p, #Hk, %hk, -⟩)
     · ileft; ipureintro; right; omega
     · iright; iexists k, p; iframe Hk; ipureintro; omega
 
 theorem aeValid_lciOk (γ : GNames) (T prev pt : Nat) (ents : RLog) (lci : Nat) :
     aeValid (GF := GF) γ T prev pt ents lci ⊢ lciOk γ T lci := by
   unfold aeValid
-  iintro ⟨-, -, -, #H⟩
+  iintro ⟨-, -, -, #H, -⟩
   iexact H
+
+/-- (#68, Antithesis's patch R4 (a)) **A previous entry the snapshot covers matches**: the snapshot's
+index `x` is at most `lastApplied` (`applLb`), so within the durable prefix, where the log is the leader
+log of its term (`cmtIdx_dur`, `cmtIdx_llog`): the request's previous entry, of that leader log, is the
+log's. -/
+theorem prevMatch_snap (rc : RCtx GF) (γ : GNames) (i : SID) (s : SState) (a x prev pt lci : Nat)
+    (ents : RLog) (hx : prev ≤ x) (ha : a ≤ s.dur.1) :
+    Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
+      applLb rc x ∗ aeValid γ s.term prev pt ents lci ⊢
+      |NC={⊤}=> srvV rc s ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜prevMatch s.log prev pt⌝ := by
+  have hle : monoNatAuthOwn (GF := GF) rc.dur.applied (1 : Qp).half a ∗ applLb rc x ⊢ iprop(⌜x ≤ a⌝) := by
+    iintro ⟨H1, H2⟩
+    iunfold applLb at H2
+    ihave %Hv := monoNatLbOwn_valid _ _ _ _ $$ H1 H2
+    ipureintro; exact Hv.2
+  iintro ⟨#HI, #Hd, Hs, Happ, #Hlb, #Hae⟩ Hnc
+  ihave ⟨⟨Happ, -⟩, %hxa⟩ := persistent_entails_left hle $$ [Happ Hlb]
+  · iframe; iframe #
+  ihave H1 := cmtIdx_dur_R γ rc i gd_top s prev (by omega) $$ [$HI $Hd $Hs]
+  imod H1 $$ Hnc with ⟨Hnc, Hs, #Hcm⟩
+  ihave #Hae' := Hae
+  iunfold aeValid at Hae'
+  icases Hae' with ⟨-, Hprev, -, -⟩
+  icases Hprev with (%h0 | ⟨%e, %he, #He⟩)
+  · iframe Hnc
+    imodintro
+    iframe
+    ipureintro; left; exact h0.1
+  · ihave H2 := cmtIdx_llog_R γ rc i gd_top s prev prev e (Nat.le_refl _) $$ [$HI $Hd $Hs $Hcm $He]
+    imod H2 $$ Hnc with ⟨Hnc, Hs, %hent⟩
+    iframe Hnc
+    imodintro
+    iframe
+    ipureintro; right
+    exact ⟨(ent_some_bound _ _ _ hent).2, by rw [termAt_of_ent hent, he.2]⟩
+
+/-- `prevMatch_snap` from `getLastSnapshot`'s answer `(si, stm)`, the previous entry `prev ≥ 1` at or
+below it. -/
+theorem prevMatch_snapOr (rc : RCtx GF) (γ : GNames) (i : SID) (s : SState) (a prev pt lci : Nat)
+    (ents : RLog) (si stm : w64) (hx : prev ≤ uint.nat si) (hp : 0 < prev) (ha : a ≤ s.dur.1) :
+    Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
+      (⌜si = W64 0⌝ ∨ ∃ e : Entry, CIdx γ (uint.nat si) e ∗ ⌜e.term = uint.nat stm⌝ ∗
+        applLb rc (uint.nat si) ∗ (durLb γ i (uint.nat si) ∨ snapFollow γ i (uint.nat si) (uint.nat stm))) ∗
+      aeValid γ s.term prev pt ents lci ⊢
+      |NC={⊤}=> srvV rc s ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜prevMatch s.log prev pt⌝ := by
+  iintro ⟨#HI, #Hd, Hs, Happ, #Hsn, #Hae⟩
+  icases Hsn with (%h0 | ⟨%e, -, -, #Hlb, -⟩)
+  · exfalso; subst h0
+    have : uint.nat (W64 0) = 0 := rfl
+    omega
+  · iapply prevMatch_snap rc γ i s a (uint.nat si) prev pt lci ents hx ha
+    iframe; iframe #
+
+/-- `prevMatch_snapOr` as an implication, for the main goroutine to take before it compares. -/
+theorem prevMatch_snapImp (rc : RCtx GF) (γ : GNames) (i : SID) (s : SState) (a prev pt lci : Nat)
+    (ents : RLog) (si stm : w64) (hp : 0 < prev) (ha : a ≤ s.dur.1) :
+    Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
+      (⌜si = W64 0⌝ ∨ ∃ e : Entry, CIdx γ (uint.nat si) e ∗ ⌜e.term = uint.nat stm⌝ ∗
+        applLb rc (uint.nat si) ∗ (durLb γ i (uint.nat si) ∨ snapFollow γ i (uint.nat si) (uint.nat stm))) ∗
+      aeValid γ s.term prev pt ents lci ⊢
+      |NC={⊤}=> srvV rc s ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
+        ⌜prev ≤ uint.nat si → prevMatch s.log prev pt⌝ := by
+  by_cases hx : prev ≤ uint.nat si
+  · iintro H Hnc
+    imod (prevMatch_snapOr rc γ i s a prev pt lci ents si stm hx hp ha) $$ H Hnc with ⟨Hnc, Hs, Happ, %h⟩
+    iframe Hnc
+    imodintro
+    iframe
+    ipureintro; intro _; exact h
+  · iintro ⟨-, -, Hs, Happ, -, -⟩ Hnc
+    iframe Hnc
+    imodintro
+    iframe
+    ipureintro; intro h; exact absurd h hx
+
+/-- (#68 H2b, helper rb: sd's finding 2) **A previous entry within the durable prefix matches**, and the
+snapshot `getLastSnapshot` answered, at it, has its term: what refutes the previous-entry check's failures
+when `prev ≤ dur` (the log agrees with the leader log of its term within the durable prefix, and a committed
+entry there is the log's). -/
+theorem prevFail_dur (rc : RCtx GF) (γ : GNames) (i : SID) (s : SState) (prev pt lci : Nat) (ents : RLog)
+    (si stm : w64) (hp : 0 < prev) :
+    Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ∗
+      (⌜si = W64 0⌝ ∨ ∃ e : Entry, CIdx γ (uint.nat si) e ∗ ⌜e.term = uint.nat stm⌝ ∗
+        applLb rc (uint.nat si) ∗ (durLb γ i (uint.nat si) ∨ snapFollow γ i (uint.nat si) (uint.nat stm))) ∗
+      aeValid γ s.term prev pt ents lci ⊢
+      |NC={⊤}=> srvV rc s ∗
+        ⌜prev ≤ s.dur.1 → prevMatch s.log prev pt ∧ (prev = uint.nat si → uint.nat stm = pt)⌝ := by
+  by_cases hd : prev ≤ s.dur.1
+  rotate_left
+  · iintro ⟨-, -, Hs, -, -⟩ Hnc
+    iframe Hnc; imodintro; iframe Hs; ipureintro; intro h; exact absurd h hd
+  iintro ⟨#HI, #Hd, Hs, #Hsn, #Hae⟩ Hnc
+  ihave H1 := cmtIdx_dur_R γ rc i gd_top s prev hd $$ [$HI $Hd $Hs]
+  imod H1 $$ Hnc with ⟨Hnc, Hs, #Hcm⟩
+  ihave #Hae' := Hae
+  iunfold aeValid at Hae'
+  icases Hae' with ⟨-, Hprev, -, -⟩
+  icases Hprev with (%h0 | ⟨%e, %he, #He⟩)
+  · exfalso; have := h0.1; omega
+  ihave H2 := cmtIdx_llog_R γ rc i gd_top s prev prev e (Nat.le_refl _) $$ [$HI $Hd $Hs $Hcm $He]
+  imod H2 $$ Hnc with ⟨Hnc, Hs, %hent⟩
+  have hpm : prevMatch s.log prev pt :=
+    Or.inr ⟨(ent_some_bound _ _ _ hent).2, by rw [termAt_of_ent hent, he.2]⟩
+  by_cases hps : prev = uint.nat si
+  rotate_left
+  · iframe Hnc; imodintro; iframe Hs; ipureintro; intro _; exact ⟨hpm, fun h => absurd h hps⟩
+  subst hps
+  icases Hsn with (%h0 | ⟨%e0, #Hc0, %he0, -, -⟩)
+  · exfalso; subst h0; have : uint.nat (W64 0) = 0 := rfl; omega
+  imod gprot.cmtIdx_CIdx γ ⊤ (fun _ _ => CoPset.mem_full) s.term s.log (uint.nat si) $$ [HI Hcm] with H3
+  · iframe #
+  icases H3 with (%h3 | ⟨%e', %he', #Hc'⟩)
+  · exfalso; omega
+  ihave %hee := gprot.CIdx_agree γ (uint.nat si) e' e0 $$ [Hc' Hc0]
+  · isplitr
+    · iexact Hc'
+    · iexact Hc0
+  rw [hent] at he'
+  cases he'
+  iframe Hnc; imodintro; iframe Hs; ipureintro; intro _
+  refine ⟨hpm, fun _ => ?_⟩
+  rw [← he0, ← hee]; exact he.2
+
+/-- (patch R4 (b)) `getLastSnapshot`'s index is at most `lastApplied`. -/
+theorem snap_le_applied (rc : RCtx GF) (γ : GNames) (i : SID) (a : Nat) (si stm : w64) :
+    monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
+      (⌜si = W64 0⌝ ∨ ∃ e : Entry, CIdx γ (uint.nat si) e ∗ ⌜e.term = uint.nat stm⌝ ∗
+        applLb rc (uint.nat si) ∗ (durLb γ i (uint.nat si) ∨ snapFollow γ i (uint.nat si) (uint.nat stm))) ⊢
+      monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜uint.nat si ≤ a⌝ := by
+  have hle : monoNatAuthOwn (GF := GF) rc.dur.applied (1 : Qp).half a ∗
+      (⌜si = W64 0⌝ ∨ ∃ e : Entry, CIdx γ (uint.nat si) e ∗ ⌜e.term = uint.nat stm⌝ ∗
+        applLb rc (uint.nat si) ∗ (durLb γ i (uint.nat si) ∨ snapFollow γ i (uint.nat si) (uint.nat stm))) ⊢
+      iprop(⌜uint.nat si ≤ a⌝) := by
+    iintro ⟨H1, H2⟩
+    icases H2 with (%h0 | ⟨%e, -, -, H2, -⟩)
+    · ipureintro; subst h0; exact Nat.zero_le _
+    · iunfold applLb at H2
+      ihave %Hv := monoNatLbOwn_valid _ _ _ _ $$ H1 H2
+      ipureintro; exact Hv.2
+  iintro H
+  ihave ⟨⟨Happ, -⟩, %h⟩ := persistent_entails_left hle $$ H
+  iframe; ipureintro; exact h
+
+/-- (patch R4 (b)) An entry the snapshot covers is already in the log: within the durable prefix, where
+a valid request matches the log (`aeValid_match_dur`). -/
+theorem matched_skip (L ents : RLog) (prev k d : Nat) (e : Entry)
+    (hmd : ∀ m, m < Min.min ents.length (d - prev) → ent L (prev + m + 1) = ents[m]?)
+    (hm : matchedUpTo L prev ents k) (hk : k < ents.length) (hd : prev + 1 + k ≤ d)
+    (he : ents[k]? = some e) : matchedUpTo L prev ents (k + 1) := by
+  have h1 := hmd k (by omega)
+  rw [he] at h1
+  have h2 : ent L (prev + 1 + k) = some e := by rw [show prev + 1 + k = prev + k + 1 by omega]; exact h1
+  apply matched_step L prev ents k hm hk (ent_some_bound _ _ _ h2).2
+  rw [termAt_of_ent h2]
+  have hee : ent ents (k + 1) = some e := by simp only [ent]; simp [he]
+  rw [termAt_of_ent hee]
 
 end aeCfg
 end github_com.hashicorp.raft
@@ -380,6 +561,18 @@ theorem aeValid_self_R [hRB : ReceiptBoundLe GF (2 ^ 62)] (γ : GNames) (rc : RC
   ihave #He := aeValid_ent γ s.term prev pt ents lci j e he $$ Hae
   iapply llogIdx_leader_R γ rc i gd_top s (prev + 1 + j) e $$ [$HI $Hd $Hs $Hl $He]
 
+set_option hygiene false in
+/-- (#68 H2b, R5) The answer's `done` at the state `st'`, with success `ok'` and freshness `hf'`
+(`respFire`, from the flight token `Hannf`). -/
+macro "ae_done" st':term:max ok':term:max hf':term:max : tactic => `(tactic| (
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    ihave Hdn := respFire γ rc i (.ae snd T prev pt ents lci) $ok' (SState.term $st') $st' Hlaw $hf' $$ [Hs Hannf]
+    · iframe; iframe Hdur
+    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone⟩
+    iframe Hnc
+    imodintro))
+
 open github_com.hashicorp.raft.aeCfg in
 set_option maxHeartbeats 4000000 in
 theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
@@ -392,6 +585,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     (wp_setLeader : github_com.hashicorp.raft.Raft.setLeader.spec (GF := GF) (hG := hG))
     (wp_getLastEntry : github_com.hashicorp.raft.raftState.getLastEntry.spec (GF := GF) (hG := hG))
     (wp_getLastLog : github_com.hashicorp.raft.raftState.getLastLog.spec (GF := GF) (hG := hG))
+    (wp_getLastSnapshot : github_com.hashicorp.raft.raftState.getLastSnapshot.spec (GF := GF) (hG := hG))
     (wp_setLastLog : github_com.hashicorp.raft.raftState.setLastLog.spec (GF := GF) (hG := hG))
     (wp_tryStageCommitIndex : github_com.hashicorp.raft.Raft.tryStageCommitIndex.spec (GF := GF) (hG := hG))
     (wp_processConfigurationLogEntry :
@@ -409,7 +603,11 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     (wp_Bool_Load : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.appendEntries.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq snd T prev pt ents lci ss γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag⟩
+  wp_start as ⟨#Hr, Hm, Htok, #Hp, Hreq, #Hbag, Hann⟩
+  iStructNamed Hp
+  iunfold reqAnn at Hann
+  icases Hann with ⟨#HannT, Hannq, Hannf⟩
+  ihave %Hlaw := isRaft_respLaw r γ rc i $$ Hr
   unfold mainOwnAt
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %cli, %lch, %γl, %bs, %cmp, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hstl,
     -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfl, #Hcfc, %Hccfg, #Hcmi, #Hlch, #Hlchan,
@@ -421,6 +619,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hcc := isRaft_cidxCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
+  ihave #Hpeek := logPeek_dur γ rc i $$ Hdur
   ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
   wp_apply wp_with_defer as %defer Hdefer
   wp_apply wp_getRPCHeader r γ rc i $$ [$Hr] as %h0 #Hh0
@@ -437,14 +636,28 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   iframe Hnc
   imodintro
   have Hst62 : s.term < 2 ^ 62 := Hsf.2.2.2.2.2.1
+  ihave Hrsp : (∃ rv0 : AppendEntriesResponse, «$r0_ptr» ↦ rv0 ∗
+      ⌜rv0.RPCHeader' = h0 ∧ rv0.Success' = false ∧ uint.nat rv0.Term' = s.term⌝ ∗
+      ⌜uint.nat rv0.LastLog' = s.log.length⌝ ∗ termOk γ (uint.nat rv0.Term')) $$ [Hrsp]
+  · iexists _; iframe Hrsp; isplitr; · ipureintro; refine ⟨rfl, rfl, ?_⟩; simp only [uint.nat]; word
+    isplitr; · ipureintro; exact Hli
+    iapply termOk_of_termLb γ i _ s.term (by word) $$ [$Hvi $Htlb0]
+  icases Hrsp with ⟨%rv0, Hrsp, %Hrv0, %Hll0, #Hrv0t⟩
+  ihave #Hsnn := isRaft_snapNone r γ rc i $$ Hr
   wp_apply wp_getCurrentTerm.1 r γ rc i s $$ [$HI $Htc $Hdur $Hs] as Hs
   wp_if_destruct
-  · wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp] as rpc
-    · iapply aeRespP_intro $$ [$Hrsp]
-      iframe Hh0
+  · ae_done s false ⟨rfl, fun h => by cases h⟩
+    ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) rv0.Success' (uint.nat rv0.Term') $$ [Hdone]
+    · rw [Hrv0.2.1, Hrv0.2.2]; iexact Hdone
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as rpc
+    · iapply aeRespP_intro $$ [$Hrsp Hdone]
       isplitr
-      · iapply termOk_of_termLb γ i _ s.term (by word) $$ [$Hvi $Htlb0]
-      ileft; ipureintro; rfl
+      · iapply aeFail_pure
+        right; right; right; rw [Hrv0.2.2, ← HTe]; word
+      isplitl [Hdone]; · iexact Hdone
+      iframe Hrv0t
+      isplitr; · ileft; ipureintro; exact Hrv0.2.1
+      rw [Hrv0.1]; unfold hdrOk; iexact Hh0
     wp_end
     iexists s, st
     iframe Htok
@@ -458,37 +671,35 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   ipersist r
   ipersist a
   ipersist resp
-  ipersist Hp
-  iStructNamed Hp
-  ihave Hrsp : (∃ rv0 : AppendEntriesResponse, «$r0_ptr» ↦ rv0 ∗
-      ⌜rv0.RPCHeader' = h0 ∧ rv0.Success' = false⌝ ∗ termOk γ (uint.nat rv0.Term')) $$ [Hrsp]
-  · iexists _; iframe Hrsp; isplitr; · ipureintro; exact ⟨rfl, rfl⟩
-    iapply termOk_of_termLb γ i _ s.term (by word) $$ [$Hvi $Htlb0]
-  icases Hrsp with ⟨%rv0, Hrsp, %Hrv0, #Hrv0t⟩
   have HT : s.term ≤ T := by
     rw [← HTe]; have : uint.Z (W64 (s.term : Int)) = s.term := by word
     simp only [uint.nat]; word
   ihave ⟨%ℓ, #Hlead_l⟩ := aeValid_leader γ T prev pt ents lci $$ Hae
   wp_join iprop(∃ (st1 : w32) (sst1 : StableAbs) (rv : AppendEntriesResponse),
-      srvV rc { s with term := T } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.names.state (1 : Qp).half st1 ∗
+      srvV rc { s with term := T } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half st1 ∗
       ⌜st1 = stFollower ∨ (st1 = st ∧ T = s.term ∧ st ≠ stFollower ∧ (ℓ ≠ i → st = stCandidate))⌝ ∗
       stArm γ i st1 T s.log s.cidx a cidx cli ∗
       stVS rc sst1 g ∗ ⌜voteMatches sst1 { s with term := T }⌝ ∗ «$r0_ptr» ↦ rv ∗
-      ⌜rv.RPCHeader' = h0 ∧ rv.Success' = false⌝ ∗ termOk γ (uint.nat rv.Term') ∗ termLb γ i T ∗
+      ⌜rv.RPCHeader' = h0 ∧ rv.Success' = false ∧ uint.nat rv.Term' = T⌝ ∗ ⌜uint.nat rv.LastLog' = s.log.length⌝ ∗
+      termOk γ (uint.nat rv.Term') ∗ termLb γ i T ∗
       rtok tid) at next with [Hs Hpw Hst Hstl HS Hrsp Htok]
-    as ⟨%st1, %sst1, %rv, Hs, Hpw, Hst, %Hcase, Hstl, HS, %Hvm1, Hrsp, %Hrv, #Hrvt, #HtlbT, Htok⟩
+    as ⟨%st1, %sst1, %rv, Hs, Hpw, Hst, %Hcase, Hstl, HS, %Hvm1, Hrsp, %Hrv, %Hllr, #Hrvt, #HtlbT, Htok⟩
   · wp_apply wp_getCurrentTerm.1 r γ rc i s $$ [$HI $Htc $Hdur $Hs] as Hs
     wp_if_destruct
     · -- a newer term
       rw [show (Follower : val) = #stFollower from rfl]
       wp_apply wp_setState r γ rc i _ stFollower s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
       · isplitr; · ipureintro; left; rfl
-        iapply obsArg_state γ i s stFollower (by decide)
+        iapply obsArg_state γ i s stFollower (Or.inl rfl)
       ihave #HokT := termOk_of_aeValid γ T prev pt ents lci $$ Hae
-      wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS] as ⟨Hs, Hpw, #HtlbT, HS, -⟩
+      wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst] as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
       · isplitl []
         · simp only [tpRes]; iexact HokT
-        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
+        isplitl []
+        · unfold pendAnn; iright; iexists snd; iexact HannT
+        isplitl []
+        · unfold winElect; itrivial
+        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT, fun _ => rfl⟩
       wp_join_done
       iexists stFollower, _, { rv0 with Term' := rq.Term' }
       rw [HTe]
@@ -501,13 +712,15 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       isplitr
       · ipureintro; exact voteMatches_term sst s rq.Term' T Hvm HT
       isplitr
-      · ipureintro; exact ⟨Hrv0.1, Hrv0.2⟩
+      · ipureintro; exact ⟨Hrv0.1, Hrv0.2.1, by first | exact HTe | rfl⟩
+      isplitr
+      · ipureintro; exact Hll0
       iapply termOk_of_termLb γ i T T (Nat.le_refl _) $$ [$Hvi $HtlbT]
     · -- the same term: become a follower unless already one (or a transfer candidate)
       have HTs : T = s.term := by
         rw [← HTe]; have : uint.Z (W64 (s.term : Int)) = s.term := by word
         simp only [uint.nat]; word
-      wp_apply wp_getState.1 r rc st $$ [$Hsc $Hst] as Hst
+      wp_apply wp_getState.1 r rc i st $$ [$Hsc $Hst] as Hst
       wp_if_destruct
       · -- already a follower
         wp_join_done
@@ -521,13 +734,13 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         · unfold stArm; rw [HTs]; iexact Hstl
         rw [HTs]
         iframe Htlb0 Hrv0t
-        ipureintro; exact ⟨Hvm, Hrv0⟩
+        ipureintro; exact ⟨Hvm, Hrv0, Hll0⟩
       · ihave #Hcft := isRaft_cells r γ rc i $$ Hr
         unfold raftCells
         icases Hcft with ⟨-, -, -, -, -, #Hcft, -⟩
         wp_apply wp_Bool_Load
         unfold cftCell
-        iinv Hcft with ⟨%b, Hb⟩ Hclose
+        iinv Hcft with ⟨%b, Hb, #HbP⟩ Hclose
         all_goals first | exact Iris.CoPset.subseteq_top | skip
         imod fupd_mask_subseteq (E1 := ⊤ \ ↑cftN) (E2 := ∅) Iris.Std.LawfulSet.empty_subset with Hmask
         imodintro
@@ -537,7 +750,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         iintro Hb
         imod Hmask
         imod Hclose $$ [Hb] with -
-        · inext; iexists b; iexact Hb
+        · inext; iexists b; iframe Hb; iexact HbP
         imodintro
         wp_auto
         cases b
@@ -547,12 +760,16 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           rw [show (Follower : val) = #stFollower from rfl]
           wp_apply wp_setState r γ rc i _ stFollower s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
           · isplitr; · ipureintro; left; rfl
-            iapply obsArg_state γ i s stFollower (by decide)
+            iapply obsArg_state γ i s stFollower (Or.inl rfl)
           ihave #HokT := termOk_of_aeValid γ T prev pt ents lci $$ Hae
-          wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS] as ⟨Hs, Hpw, #HtlbT, HS, -⟩
+          wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst] as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
           · isplitl []
             · simp only [tpRes]; iexact HokT
-            · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
+            isplitl []
+            · unfold pendAnn; iright; iexists snd; iexact HannT
+            isplitl []
+            · unfold winElect; itrivial
+            · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT, fun _ => rfl⟩
           wp_join_done
           iexists stFollower, _, { rv0 with Term' := rq.Term' }
           rw [HTe]
@@ -565,10 +782,12 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           isplitr
           · ipureintro; exact voteMatches_term sst s rq.Term' T Hvm HT
           isplitr
-          · ipureintro; exact ⟨Hrv0.1, Hrv0.2⟩
+          · ipureintro; exact ⟨Hrv0.1, Hrv0.2.1, by first | exact HTe | rfl⟩
+          isplitr
+          · ipureintro; exact Hll0
           iapply termOk_of_termLb γ i T T (Nat.le_refl _) $$ [$Hvi $HtlbT]
         · -- a candidate from a leadership transfer: no step down
-          imod stateCell_val r rc st $$ [$Hsc $Hst] with ⟨Hst, %Hsv⟩
+          imod stateCell_val r rc i st $$ [$Hsc $Hst] with ⟨Hst, %Hsv⟩
           simp only [Bool.not_true]
           wp_auto
           ihave %Hcand : ⌜ℓ ≠ i → st = stCandidate⌝ $$ [Hstl]
@@ -592,7 +811,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           · unfold stArm; rw [HTs]; iexact Hstl
           rw [HTs]
           iframe Htlb0 Hrv0t
-          ipureintro; exact ⟨Hvm, Hrv0⟩
+          ipureintro; exact ⟨Hvm, Hrv0, Hll0⟩
   ihave #Hcf0 := cfgFacts_init γ s.log a T s.term cfg ccfg cidx cli HT Hccfg $$ [$Hcfl $Hcfc $Hcmi]
   ihave #Hconf := isRaft_conf r γ rc i $$ Hr
   unfold raftConf
@@ -620,7 +839,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     wp_join_done
   -- the previous entry
   ihave ⟨%xls, #Hlsf, #Hls, -⟩ := isRaft_logStore r γ rc i $$ Hr
-  unfold isLogStore
+  unfold isLogStoreH
   icases Hls with ⟨-, -, #HgetLog, #HstoreLogs, -, #HdelRange, -⟩
   wp_join (Q := fun v => iprop(
       (⌜v = executeVal⌝ ∗ srvV rc { s with term := T } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
@@ -630,14 +849,29 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       (⌜v = returnVal #()⌝ ∗ srvV rc { s with term := T } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
         ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
         monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
-        «$r0_ptr» ↦ { rv with NoRetryBackoff' := true } ∗ rtok tid)))
+        «$r0_ptr» ↦ { rv with NoRetryBackoff' := true } ∗ rtok tid ∗
+        ⌜rc.hk.noSnap = false ∨ s.dur.1 < prev⌝)))
     at next with [Hs Hpw Hll Hrsp Htok Happ]
   · wp_if_destruct
     · -- prev > 0
+      have hp0 : 0 < prev := by rw [← Hpreve]; word
       wp_apply wp_getLastEntry r γ rc i { s with term := T } a $$ [$Hr $Hll $Hs $Happ]
         as %lx %ly ⟨%Hlxy, Hll, Hs, Happ⟩
       · ipureintro; exact Ha.1
       simp only at Hlxy
+      -- (patch R4 (a)) the snapshot counts as log
+      wp_apply wp_getLastSnapshot r γ rc i $$ [$Hr] as %si %stm #Hsn
+      iapply wp_ncfupd _ _ rfl
+      iintro Hnc
+      ihave Hpm := aeCfg.prevMatch_snapImp rc γ i { s with term := T } a prev pt lci ents si stm hp0 Ha.1
+        $$ [$HI $Hdur $Hs $Happ $Hsn $Hae]
+      imod Hpm $$ Hnc with ⟨Hnc, Hs, Happ, %Hpm⟩
+      ihave Hpf := aeCfg.prevFail_dur rc γ i { s with term := T } prev pt lci ents si stm hp0
+        $$ [$HI $Hdur $Hs $Hsn $Hae]
+      imod Hpf $$ Hnc with ⟨Hnc, Hs, %Hpf⟩
+      iframe Hnc
+      imodintro
+      simp only at Hpm
       wp_if_destruct
       · -- prev is the last index
         wp_if_destruct
@@ -649,35 +883,110 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           · have := Hlxy.1; omega
           · rw [← Hpreve, Hlxy.1, ← Hpte, Hlxy.2]; rfl
         · q_ret; iframe
-      · -- read the previous entry from the store
-        wp_apply_core HgetLog $$ prevLog Htok
-        iapply logRead_main γ rc i { s with term := T } _ $$ Hdur Hs
-        iintro %A %HA Hs
-        unfold getLogPost
-        split
-        · -- found
-          rename_i e he
-          iintro %err ⟨%Herr, %lv, Hplv, #Hlv⟩ Htok
-          unfold logIs
-          icases Hlv with ⟨%Hlvf, #Hlvd⟩
-          rw [Herr]
+          -- (#68 H2b, helper rb) within the durable prefix the entry matches: the failure is past it
+          ipureintro; right
+          apply Classical.byContradiction; intro hc
+          obtain ⟨hpm, -⟩ := Hpf (by simp only at hc ⊢ <;> omega)
+          rcases hpm with h0 | ⟨-, ht⟩
+          · omega
+          apply Hif
+          have h1 : prev = s.log.length := by rw [← Hpreve, Hlxy.1]
+          rw [h1] at ht
+          have h2 : uint.nat rq.PrevLogTerm' = uint.nat ly := by rw [Hpte, Hlxy.2, ← ht]; rfl
+          word
+      wp_if_destruct
+      · -- prev is the snapshot's index: its term is the snapshot's; the entry matches (`prevMatch_snap`)
+        wp_if_destruct
+        · q_exec; iframe; ipureintro; exact Hpm (by rw [← Hpreve]; word)
+        · q_ret; iframe
+          ipureintro; right
+          apply Classical.byContradiction; intro hc
+          obtain ⟨-, hst⟩ := Hpf (by simp only at hc ⊢ <;> omega)
+          apply Hif
+          have h2 : uint.nat rq.PrevLogTerm' = uint.nat stm := by rw [Hpte, hst (by rw [← Hpreve] <;> word)]
+          word
+      wp_if_destruct
+      · -- prev is below the snapshot's index: committed, the request's term
+        q_exec; iframe; ipureintro; exact Hpm (by rw [← Hpreve]; word)
+      -- read the previous entry from the store
+      wp_apply_core HgetLog $$ prevLog Htok
+      iapply logRead_main_ns γ rc i { s with term := T } _ $$ Hdur Hsnn Hs
+      iintro %A %HA Hs
+      unfold getLogPost
+      split
+      · -- found
+        rename_i e he
+        iintro %err ⟨%Herr, %lv, Hplv, #Hlv⟩ Htok
+        unfold logIs
+        icases Hlv with ⟨%Hlvf, #Hlvd⟩
+        rw [Herr]
+        wp_auto
+        wp_if_destruct
+        · q_exec
+          iframe
+          ipureintro
+          right
+          have he' : ent s.log prev = some e := by rw [← Hpreve]; exact HA.1 _ _ he
+          refine ⟨(ent_some_bound _ _ _ he').2, ?_⟩
+          rw [termAt_of_ent he', ← Hpte, ← Hlvf.2.1, Hif]
+        · q_ret; iframe
+          ipureintro; right
+          apply Classical.byContradiction; intro hc
+          obtain ⟨hpm, -⟩ := Hpf (by simp only at hc ⊢ <;> omega)
+          have he' : ent s.log prev = some e := by rw [← Hpreve]; exact HA.1 _ _ he
+          rcases hpm with h0 | ⟨-, ht⟩
+          · omega
+          apply Hif
+          rw [termAt_of_ent he'] at ht
+          have h2 : uint.nat rq.PrevLogTerm' = uint.nat lv.Term' := by rw [Hpte, Hlvf.2.1, ht]
+          word
+      · -- not found: (patch R4 (g)) the snapshot index is read again
+        rename_i hmiss
+        iintro %err ⟨%Herr, -, %lv, Hplv⟩ Htok
+        cases err with
+        | nil => exact absurd rfl Herr
+        | ok ee =>
           wp_auto
+          wp_apply wp_getLastSnapshot r γ rc i $$ [$Hr] as %si2 %stm2 #Hsn2
+          iapply wp_ncfupd _ _ rfl
+          iintro Hnc
+          ihave Hpm := aeCfg.prevMatch_snapImp rc γ i { s with term := T } a prev pt lci ents si2 stm2 hp0 Ha.1
+            $$ [$HI $Hdur $Hs $Happ $Hsn2 $Hae]
+          imod Hpm $$ Hnc with ⟨Hnc, Hs, Happ, %Hpm2⟩
+          ihave Hpf2 := aeCfg.prevFail_dur rc γ i { s with term := T } prev pt lci ents si2 stm2 hp0
+            $$ [$HI $Hdur $Hs $Hsn2 $Hae]
+          imod Hpf2 $$ Hnc with ⟨Hnc, Hs, %Hpf2⟩
+          iframe Hnc
+          imodintro
+          simp only at Hpm2
           wp_if_destruct
-          · q_exec
-            iframe
-            ipureintro
-            right
-            have he' : ent s.log prev = some e := by rw [← Hpreve]; exact HA _ _ he
-            refine ⟨(ent_some_bound _ _ _ he').2, ?_⟩
-            rw [termAt_of_ent he', ← Hpte, ← Hlvf.2.1, Hif]
+          · -- a snapshot of its own was finished meanwhile, at prev
+            wp_if_destruct
+            · q_exec; iframe; ipureintro; exact Hpm2 (by rw [← Hpreve]; word)
+            · q_ret; iframe
+              ipureintro; right
+              apply Classical.byContradiction; intro hc
+              obtain ⟨-, hst⟩ := Hpf2 (by simp only at hc ⊢ <;> omega)
+              apply Hif
+              have h2 : uint.nat rq.PrevLogTerm' = uint.nat stm2 := by rw [Hpte, hst (by rw [← Hpreve] <;> word)]
+              word
+          wp_if_destruct
+          · -- below the new snapshot's index
+            q_exec; iframe; ipureintro; exact Hpm2 (by rw [← Hpreve]; word)
           · q_ret; iframe
-        · -- not found
-          iintro %err ⟨%Herr, -, %lv, Hplv⟩ Htok
-          cases err with
-          | nil => exact absurd rfl Herr
-          | ok ee =>
-            wp_auto
-            q_ret; iframe
+            -- (#68 H2b, helper rb) with the hook `noSnap`, the store holds the whole log: not past `dur`
+            ipureintro
+            cases hns : rc.hk.noSnap
+            · left; rfl
+            right
+            apply Classical.byContradiction; intro hc
+            have hdl := Hsf.2.1
+            have hst := HA.2 hns prev (by omega) (by simp only at hc ⊢ <;> omega)
+            rw [Hpreve] at hmiss
+            rw [hmiss] at hst
+            unfold ent at hst
+            rw [if_neg (by omega), List.getElem?_eq_getElem (by simp only at hc ⊢ <;> omega)] at hst
+            cases hst
     · -- prev = 0
       q_exec
       iframe
@@ -685,16 +994,41 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       left
       rw [← Hpreve]; word
   rename_i v
-  iintro (⟨%Hv, Hs, Hpw, Hll, Happ, Hrsp, Htok, %Hpm⟩ | ⟨%Hv, Hs, Hpw, Hll, Happ, Hrsp, Htok⟩)
+  iintro (⟨%Hv, Hs, Hpw, Hll, Happ, Hrsp, Htok, %Hpm⟩ | ⟨%Hv, Hs, Hpw, Hll, Happ, Hrsp, Htok, %Hfd⟩)
   rotate_left
   · -- the previous entry did not match: respond (failure)
     subst Hv
     wp_auto
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp] as rpc
-    · iapply aeRespP_intro $$ [$Hrsp]
+    -- (#68 H2b, helper rb) the failure's witness: a snapshot of now, the durable prefix below `prev`
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    ihave Hncl := srvOwn_now_R γ rc i gd_top { s with term := T } ss $$ [$HI $Hdur $Hs $Hss]
+    imod Hncl $$ Hnc with ⟨Hnc, Hs, %sf, #Hsfw, %Hsfw⟩
+    iframe Hnc
+    imodintro
+    ihave #Hfail : aeFail γ rc.hk.noSnap { rv with NoRetryBackoff' := true } i T prev (isHb prev ents lci) $$ []
+    · rcases Hfd with hn | hd
+      · iapply aeFail_pure; left; exact hn
+      · iunfold aeFail
+        iright
+        unfold failW
+        iexists sf
+        iframe Hsfw
+        ipureintro
+        simp only at Hsfw ⊢
+        have h62 := Hsf.2.2.2.2.2.2.1
+        have hdl := Hsf.2.1
+        refine ⟨Hsfw.2.1, by rw [Hsfw.2.2]; exact hd, by rw [Hsfw.2.2, Hllr]; exact hdl, by rw [Hllr]; omega⟩
+    ae_done ({ s with term := T }) false ⟨rfl, fun h => by cases h⟩
+    ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) rv.Success' (uint.nat rv.Term') $$ [Hdone]
+    · rw [Hrv.2.1, Hrv.2.2]; iexact Hdone
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as rpc
+    · iapply aeRespP_intro $$ [$Hrsp Hdone]
+      isplitr; · iexact Hfail
+      isplitl [Hdone]; · iexact Hdone
       iframe Hrvt
       isplitr
-      · ileft; ipureintro; exact Hrv.2
+      · ileft; ipureintro; exact Hrv.2.1
       rw [Hrv.1]; unfold hdrOk; iexact Hh0
     iapply HΦ
     iexists { s with term := T }, st1
@@ -715,25 +1049,38 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         srvV rc { s with term := T, log := L', dur := d' } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
         stVS rc sst1 g' ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜s.dur.1 ≤ d'.1 ∧ uint.nat g' ≤ d'.1⌝ ∗
         ghostVar rc.names.lastLog (1 : Qp).half (L'.length, lastTerm L') ∗
-        «$r0_ptr» ↦ rv ∗ rtok tid ∗ r.[Raft, go!"configurations"] ↦ configurations.mk ccfg' cidx' cfg' li' ∗
+        «$r0_ptr» ↦ rv ∗ rtok tid ∗ rc.hk.net.flight i (.ae snd T prev pt ents lci) ∗ r.[Raft, go!"configurations"] ↦ configurations.mk ccfg' cidx' cfg' li' ∗
         cfgFacts γ L' L'.length a T cfg' ccfg' cidx' li' ∗
         ⌜prevMatch L' prev pt ∧ matchedUpTo L' prev ents ents.length ∧
-          (st1 ≠ stFollower → ℓ = i → L' = s.log ∧ cidx' = cidx ∧ li' = cli)⌝) ∨
+          (st1 ≠ stFollower → ℓ = i → L' = s.log ∧ cidx' = cidx ∧ li' = cli)⌝ ∗
+        ghostVar rc.dur.role (1 : Qp).half st1) ∨
       (⌜v = returnVal #()⌝ ∗ ∃ (L' : RLog) (d' : Nat × Nat) (g' : w64) (cfg' ccfg' : Configuration) (cidx' li' : w64),
         srvV rc { s with term := T, log := L', dur := d' } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
         stVS rc sst1 g' ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜s.dur.1 ≤ d'.1 ∧ uint.nat g' ≤ d'.1⌝ ∗
         ghostVar rc.names.lastLog (1 : Qp).half (L'.length, lastTerm L') ∗
-        «$r0_ptr» ↦ rv ∗ rtok tid ∗ r.[Raft, go!"configurations"] ↦ configurations.mk ccfg' cidx' cfg' li' ∗
+        «$r0_ptr» ↦ rv ∗ rtok tid ∗ rc.hk.net.flight i (.ae snd T prev pt ents lci) ∗ r.[Raft, go!"configurations"] ↦ configurations.mk ccfg' cidx' cfg' li' ∗
         cfgFacts γ L' L'.length a T cfg' ccfg' cidx' li' ∗
-        ⌜st1 ≠ stFollower → ℓ = i → L' = s.log ∧ cidx' = cidx ∧ li' = cli⌝)))
-    at next with [Hs Hpw HS Happ Hll Hrsp Htok Hcfgs]
+        ⌜st1 ≠ stFollower → ℓ = i → L' = s.log ∧ cidx' = cidx ∧ li' = cli⌝ ∗
+        ghostVar rc.dur.role (1 : Qp).half st1 ∗ ⌜rc.hk.noSnap = false⌝)))
+    at next with [Hs Hpw HS Happ Hll Hrsp Htok Hcfgs Hst Hannf]
   · wp_if_destruct
     · wp_apply wp_getLastLog.1 r γ rc i _ _ $$ [$Hr $Hll] as %lx %ly ⟨%Hlxy, Hll⟩
-      rename_i newEntries_ptr i_ptr gi_ptr
+      -- (patch R4 (b)) the snapshot's index: entries at or below it are in the log (within `dur`)
+      wp_apply wp_getLastSnapshot r γ rc i $$ [$Hr] as %si %stm #Hsn
+      ihave ⟨Happ, %Hsia⟩ := aeCfg.snap_le_applied rc γ i a si stm $$ [$Happ $Hsn]
+      iapply wp_ncfupd _ _ rfl
+      iintro Hnc
+      ihave Hmd := aeValid_match_dur_R γ rc i gd_top { s with term := T } prev pt ents lci Hpm
+        $$ [$HI $Hdur $Hs $Hae]
+      imod Hmd $$ Hnc with ⟨Hnc, Hs, %Hmd⟩
+      iframe Hnc
+      imodintro
+      simp only at Hmd
+      rename_i i_ptr gi_ptr
       ihave %Hentswf := ownSlice_wf _ _ _ $$ Hents
       wp_join (Q := fun v => iprop(
-          (⌜v = executeVal⌝ ∗ ∃ ns : GoSlice, newEntries_ptr ↦ ns ∗ rtok tid ∗
-            ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst1 g ∗
+          (⌜v = executeVal⌝ ∗ ∃ ns : GoSlice, newEntries_ptr ↦ ns ∗ rtok tid ∗ rc.hk.net.flight i (.ae snd T prev pt ents lci) ∗
+            ghostVar rc.dur.role (1 : Qp).half st1 ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst1 g ∗
             monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
             ((⌜ns = slice.nil⌝ ∗ srvV rc { s with term := T } ∗
                ⌜matchedUpTo s.log prev ents ents.length⌝ ∗
@@ -747,23 +1094,25 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 r.[Raft, go!"configurations"] ↦ configurations.mk ccfg' cidx' cfg' li' ∗
                 cfgFacts γ L' L'.length a T cfg' ccfg' cidx' li'))) ∨
           (⌜v = returnVal #()⌝ ∗ srvV rc { s with term := T } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
-            stVS rc sst1 g ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ rtok tid ∗
-            r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg cli)))
+            stVS rc sst1 g ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ rtok tid ∗ rc.hk.net.flight i (.ae snd T prev pt ents lci) ∗
+            ghostVar rc.dur.role (1 : Qp).half st1 ∗
+            r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg cli ∗ ⌜rc.hk.noSnap = false⌝)))
         at next with [-Hll Hrsp]
       · irename : (gi_ptr ↦ (Perennial.zero_val w64 : w64) : IProp GF) => Hgi
-        ihave HI : (∃ (k : w64) (ev : Loc) (gv : w64), "i" ∷ i_ptr ↦ k ∗ "entry" ∷ entry_ptr ↦ ev ∗
-            "Hgi" ∷ gi_ptr ↦ gv ∗
+        ihave HI : (∃ (k : w64) (ev : Loc) (gv : w64) (sv : w64), "i" ∷ i_ptr ↦ k ∗ "entry" ∷ entry_ptr ↦ ev ∗
+            "Hgi" ∷ gi_ptr ↦ gv ∗ "snapIdx" ∷ snapIdx_ptr ↦ sv ∗ "%Hsv" ∷ ⌜uint.nat sv ≤ s.dur.1⌝ ∗
             "%Hk" ∷ ⌜0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z rq.Entries'.len ∧
-              matchedUpTo s.log prev ents (sint.nat k)⌝ : IProp GF) $$ [i entry Hgi]
-        · iexists W64 0, _, _
+              matchedUpTo s.log prev ents (sint.nat k)⌝ : IProp GF) $$ [i entry Hgi snapIdx]
+        · iexists W64 0, _, _, si
           iframe
+          isplitr; · ipureintro; have := Ha.1; omega
           ipureintro
           refine ⟨by decide, by word, ?_⟩
           exact matched_zero _ _ _
         wp_for HI
         wp_if_destruct
         · simp only [Hk.1, Hif, _root_.and_self, ↓reduceIte]
-          have hkl : sint.nat k < ptrs.length := by rw [Hentslen.1]; word
+          have hkl : sint.nat k < ptrs.length := by rw [Hentslen.1]; clear Hll0 Hllr; word
           obtain ⟨pk, Hpk_lookup⟩ : ∃ pk, ptrs[sint.nat k]? = some pk :=
             ⟨_, List.getElem?_eq_getElem hkl⟩
           wp_apply wp_load_slice_index rq.Entries' (sint.Z k) ptrs _ pk Hk.1 $$ [Hents] as -
@@ -777,6 +1126,20 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           icases Hlvi with ⟨%Hlvf, #Hlvd, #Hlve⟩
           iStructNamedSuffix Hlv "_e"
           wp_auto
+          wp_if_destruct
+          · -- (patch R4 (b)) the snapshot has this entry: skip it (it is in the log, within `dur`)
+            wp_for_post
+            iframe
+            iexists k + W64 1, _, _, _
+            iframe
+            isplitr; · ipureintro; exact Hsv
+            ipureintro
+            have hk1 : sint.nat (k + W64 1) = sint.nat k + 1 := by
+              have := Hentslen.1; word
+            refine ⟨by word, by word, ?_⟩
+            rw [hk1]
+            exact aeCfg.matched_skip s.log ents prev (sint.nat k) s.dur.1 e Hmd.2 Hk.2.2
+              (by rw [← Hplen, Hentslen.1]; word) (by have := Hlvf.1; word) He
           wp_if_destruct
           · -- past the end of the log: store from here
             simp only [show (0 ≤ sint.Z k ∧ sint.Z k ≤ sint.Z rq.Entries'.len ∧
@@ -798,7 +1161,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
             wp_for_post
             q_exec
             iexists _
-            iframe newEntries Htok Hpw HS Happ
+            iframe newEntries Htok Hannf Hst Hpw HS Happ
             iright
             iexists sint.nat k, s.log, cfg, ccfg, cidx, cli
             iframe Hs Hcfgs Hcf0
@@ -809,8 +1172,9 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
             have := Hsf.2.1; omega
           · -- an entry the log may have: compare terms
             rename_i storeEntry_ptr
+            have hidx : uint.nat lv.Index' ≤ s.log.length := by have := Hlxy.1; word
             wp_apply_core HgetLog $$ storeEntry Htok
-            iapply logRead_main γ rc i { s with term := T } _ $$ Hdur Hs
+            iapply logRead_main_ns γ rc i { s with term := T } _ $$ Hdur Hsnn Hs
             iintro %A %HA Hs
             unfold getLogPost
             split
@@ -824,15 +1188,16 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
               · -- same term: continue
                 wp_for_post
                 iframe
-                iexists k + W64 1, _, _
+                iexists k + W64 1, _, _, _
                 iframe
+                isplitr; · ipureintro; exact Hsv
                 ipureintro
                 have hk1 : sint.nat (k + W64 1) = sint.nat k + 1 := by
                   have := Hentslen.1; word
                 refine ⟨by word, by word, ?_⟩
                 rw [hk1]
                 have he2' : ent s.log (prev + 1 + sint.nat k) = some e2 := by
-                  rw [← Hlvf.1]; exact HA _ _ he2
+                  rw [← Hlvf.1]; exact HA.1 _ _ he2
                 apply matched_step _ _ _ _ Hk.2.2 (by rw [← Hplen, Hentslen.1]; word)
                   (ent_some_bound _ _ _ he2').2
                 rw [termAt_of_ent he2']
@@ -842,7 +1207,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 rw [Hif]
               · -- a conflict at prev+1+k: truncate
                 have he2' : ent s.log (prev + 1 + sint.nat k) = some e2 := by
-                  rw [← Hlvf.1]; exact HA _ _ he2
+                  rw [← Hlvf.1]; exact HA.1 _ _ he2
                 have hb := (ent_some_bound _ _ _ he2').2
                 have hee : ent ents (sint.nat k + 1) = some e := by
                   simp only [ent]; simp [He]
@@ -894,19 +1259,21 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 ihave Hmn : (⌜uint.nat lx < 2 ^ 64 - 1⌝ : IProp GF) $$ []
                 · ipureintro; have := Hsf.2.2.2.2.2.2.1; rw [Hlxy.1]; omega
                 ihave Hwin := deleteRange_trunc_win γ rc i { s with term := T } prev pt ents lci (sint.nat k)
-                  sst1 g hpre
+                  snd sst1 g hpre (ae_notLeader Hcase Hns)
                   iprop(ghostVar rc.dur.pw 1 (none : Option Pend) ∗
-                    srvV rc { s with term := T, log := s.log.take (prev + sint.nat k) } ∗ stVS rc sst1 g)
-                  $$ HI Hdur Hpw Hs HS [Hae]
+                    srvV rc { s with term := T, log := s.log.take (prev + sint.nat k) } ∗ stVS rc sst1 g ∗
+                    ghostVar rc.dur.role (1 : Qp).half st1 ∗ rc.hk.net.flight i (.ae snd T prev pt ents lci))
+                  $$ HI Hdur Hpw Hs HS [Hae] Hst [Hannf]
                 · simp only [pendHyps]; iexact Hae
+                · iexact Hannf
                 ihave Hwin2 := Hwin $$ []
-                · iintro Hpw Hs HS -; imodintro; iframe
+                · iintro Hst Hfl Hpw Hs HS -; imodintro; iframe Hst Hpw Hs HS; iexact Hfl
                 imod Hwin2 with ⟨HW, HAU⟩
                 have hmn : uint.nat lv.Index' = prev + 1 + sint.nat k := Hlvf.1
                 have hmx : uint.nat lx = ({ s with term := T } : SState).log.length := Hlxy.1
                 ihave HW' : logWin γ rc i (LogOp.del true (uint.nat lv.Index') (uint.nat lx)) $$ [HW]
                 · rw [hmn, hmx]; iexact HW
-                wp_apply_core HdelRange $$ Hmn HW'
+                wp_apply_core HdelRange $$ Hmn Htok Hpeek HW'
                 rw [hmn, hmx]
                 iintro HW Hnc
                 imod HAU $$ HW Hnc with ⟨Hnc, HAU⟩
@@ -916,9 +1283,12 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 icases HAU with ⟨%A, Hown, Hcl⟩
                 iexists A
                 iframe Hown
-                iintro %hi' Hown
-                imod Hcl $$ %hi' Hown with ⟨Hpw, Hs, HS⟩
+                iintro %hi' ⟨Hown, Har⟩
+                imod Hcl $$ %hi' [Hown Har] with ⟨Hcli, Hpw, Hs, HS, Hst, Hannf⟩
+                · iframe
                 imodintro
+                iframe Hcli
+                iintro Htok
                 wp_auto
                 wp_join iprop(∃ (cfg' ccfg' : Configuration) (cidx' li' : w64),
                     r.[Raft, go!"configurations"] ↦ configurations.mk ccfg' cidx' cfg' li' ∗
@@ -945,25 +1315,55 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 wp_for_post
                 q_exec
                 iexists _
-                iframe newEntries Htok Hpw HS Happ
+                iframe newEntries Htok Hannf Hst Hpw HS Happ
                 iright
                 iexists sint.nat k, s.log.take (prev + sint.nat k), cfg', ccfg', cidx', li'
                 iframe Hs Hcfgs Hcf1
                 ipureintro
                 obtain ⟨h1, h2, h3⟩ := matched_trunc s.log prev pt ents (sint.nat k) Hpm Hk.2.2 hb
                 exact ⟨by congr 1; word, hklen, h3, h1, h2, Hgt, Hns⟩
-            · iintro %err ⟨%Herr, -, %lv2, Hplv2⟩ Htok
+            · rename_i hmiss2
+              iintro %err ⟨%Herr, -, %lv2, Hplv2⟩ Htok
               cases err with
               | nil => exact absurd rfl Herr
               | ok ee =>
-                wp_auto
-                wp_for_post
-                q_ret
-                iframe
+                try wp_auto
+                -- (patch R4 (g)) a snapshot finished meanwhile may have this entry
+                wp_apply wp_getLastSnapshot r γ rc i $$ [$Hr] as %si2 %stm2 #Hsn2
+                ihave ⟨Happ, %Hsia2⟩ := aeCfg.snap_le_applied rc γ i a si2 stm2 $$ [$Happ $Hsn2]
+                wp_if_destruct
+                · -- it has: skip it
+                  wp_for_post
+                  iframe
+                  iexists k + W64 1, _, _, si2
+                  iframe
+                  isplitr; · ipureintro; have := Ha.1; omega
+                  ipureintro
+                  have hk1 : sint.nat (k + W64 1) = sint.nat k + 1 := by
+                    have := Hentslen.1; word
+                  refine ⟨by word, by word, ?_⟩
+                  rw [hk1]
+                  have hsd : uint.nat si2 ≤ s.dur.1 := by have := Ha.1; omega
+                  exact aeCfg.matched_skip s.log ents prev (sint.nat k) s.dur.1 e Hmd.2 Hk.2.2
+                    (by rw [← Hplen, Hentslen.1]; word) (by have := Hlvf.1; word) He
+                · wp_for_post
+                  q_ret
+                  iframe
+                  -- (#68 H2b, helper rb) with the hook `noSnap`, the store holds the whole log: no miss
+                  ipureintro
+                  cases hns : rc.hk.noSnap
+                  · rfl
+                  exfalso
+                  have hst := HA.2 hns (uint.nat lv.Index') (by rw [Hlvf.1]; omega) hidx
+                  rw [hmiss2] at hst
+                  unfold ent at hst
+                  simp only at hst
+                  rw [if_neg (by rw [Hlvf.1]; omega), List.getElem?_eq_getElem (by rw [Hlvf.1] at hidx ⊢; omega)] at hst
+                  cases hst
         · -- every entry was already in the log
           q_exec
           iexists _
-          iframe newEntries Htok Hpw HS Happ
+          iframe newEntries Htok Hannf Hst Hpw HS Happ
           ileft
           iframe Hs Hcfgs
           isplitr
@@ -972,7 +1372,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           have : sint.nat k = ents.length := by rw [← Hplen, Hentslen.1]; word
           rw [← this]; exact Hk.2.2
       rename_i v2
-      iintro (⟨%Hv2, %ns, newEntries, Htok, Hpw, HS, Happ, Hns⟩ | ⟨%Hv2, Hs, Hpw, HS, Happ, Htok, Hcfgs⟩)
+      iintro (⟨%Hv2, %ns, newEntries, Htok, Hannf, Hst, Hpw, HS, Happ, Hns⟩ | ⟨%Hv2, Hs, Hpw, HS, Happ, Htok, Hannf, Hst, Hcfgs, %Hnsf⟩)
       rotate_left
       · subst Hv2
         wp_auto
@@ -980,7 +1380,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         iexists s.log, s.dur, g, cfg, ccfg, cidx, cli
         iframe Hcf0
         iframe
-        ipureintro; exact ⟨⟨Nat.le_refl _, Hg⟩, fun _ _ => ⟨rfl, rfl, rfl⟩⟩
+        ipureintro; exact ⟨⟨Nat.le_refl _, Hg⟩, fun _ _ => ⟨rfl, rfl, rfl⟩, Hnsf⟩
       subst Hv2
       icases Hns with (⟨%Hns, Hs, %Hmf, Hcfgs⟩ |
         ⟨%j, %L', %cfg', %ccfg', %cidx', %li', ⟨%Hns, %Hj, %HL', %HpL, %HmL, %Hdj, %Hnself⟩, Hs, Hcfgs, #Hcf'⟩)
@@ -1054,22 +1454,29 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           · simp only [Option.some.injEq] at hv; subst hv
             refine ⟨Nat.le_refl _, ?_⟩; omega
           · simp only [Option.some.injEq] at hv; subst hv; omega
-      ihave Hwin := storeLogs_fstore_win γ rc i { s with term := T, log := L' } prev pt ents lci j lc sst1 g'
-          ⟨HpL, HmL, Or.inl ⟨Hj, HL'⟩, hlcpre⟩ ⟨hlcn, hlcs⟩
+      ihave Hwin := storeLogs_fstore_win γ rc i { s with term := T, log := L' } prev pt ents lci j lc snd sst1 g'
+          ⟨HpL, HmL, Or.inl ⟨Hj, HL'⟩, hlcpre⟩ Hj ⟨hlcn, hlcs⟩ (ae_notLeader Hcase Hnself)
           iprop(∃ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) ∗
             srvV rc { s with term := T, log := L' ++ ents.drop j, dur := d } ∗ stVS rc sst1 g' ∗
-            ⌜s.dur.1 ≤ d.1 ∧ uint.nat g' ≤ d.1⌝)
-          $$ HI Hdur Hpw Hs HS [Hae]
+            ⌜s.dur.1 ≤ d.1 ∧ uint.nat g' ≤ d.1⌝ ∗ ghostVar rc.dur.role (1 : Qp).half st1 ∗ rc.hk.net.flight i (.ae snd T prev pt ents lci))
+          $$ HI Hdur Hpw Hs HS [Hae] Hst [Hannf]
       · simp only [pendHyps]; iexact Hae
+      · iexact Hannf
       ihave Hwin2 := Hwin $$ []
-      · iintro %d Hpw Hs HS %hd -
-        imodintro; iexists d; iframe; ipureintro; exact ⟨hd.1, hd.2.1⟩
+      · iintro Hst Hfl %d Hpw Hs HS %hd -
+        imodintro; iexists d; iframe Hpw Hs HS Hst; isplitr; · ipureintro; exact ⟨hd.1, hd.2.1⟩
+        iexact Hfl
       imod Hwin2 with ⟨HW, HAU⟩
       rw [show prev + j + 1 = prev + 1 + j by omega]
       have hEb : ents.length < 2 ^ 63 := by rw [← Hplen, Hentslen.1]; word
       ihave Hpre : (⌜1 ≤ prev + 1 + j ∧ (ptrs.drop j).length = (ents.drop j).length ∧
-          prev + 1 + j + (ents.drop j).length < 2 ^ 64⌝ : IProp GF) $$ []
-      · ipureintro; simp [Hplen]; omega
+          prev + 1 + j + (ents.drop j).length < 2 ^ 64 ∧ ents.drop j ≠ []⌝ : IProp GF) $$ []
+      · ipureintro
+        have hne : ents.drop j ≠ [] := by
+          intro h; have := congrArg List.length h; simp at this; omega
+        have h3 : 1 ≤ prev + 1 + j ∧ (ptrs.drop j).length = (ents.drop j).length ∧
+            prev + 1 + j + (ents.drop j).length < 2 ^ 64 := by simp [Hplen]; omega
+        exact ⟨h3.1, h3.2.1, h3.2.2, hne⟩
       wp_apply_core HstoreLogs $$ Hpre Hsub2 Hpd HW
       iintro HW Hnc
       imod HAU $$ HW Hnc with ⟨Hnc, HAU⟩
@@ -1079,9 +1486,11 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       icases HAU with ⟨%A, Hown, Hcl⟩
       iexists A
       iframe Hown
-      iintro Hown
-      imod Hcl $$ Hown with ⟨%d, Hpw, Hs, HS, %hd⟩
+      iintro ⟨Hown, Har⟩
+      imod Hcl $$ [Hown Har] with ⟨Hcli, %d, Hpw, Hs, HS, %hd, Hst, Hannf⟩
+      · iframe
       imodintro
+      iframe Hcli
       iintro -
       iapply wp_ncfupd _ _ rfl
       iintro Hnc
@@ -1105,6 +1514,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           iapply cfgFacts_append γ L' (ents.drop j) a T cfg' ccfg' cidx' li' $$ Hcf'
         ipureintro; constructor <;> word
       wp_for HI2
+      try simp only [if_decide_bool_eq_false, if_decide_bool_eq_true]
       wp_if_destruct
       · have hm1 : 0 ≤ sint.Z m ∧ sint.Z m < sint.Z (rq.Entries'.len - W64 (j : Int)) := ⟨Hm.1, by simpa using Hif⟩
         rw [if_pos hm1]
@@ -1216,8 +1626,8 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       rw [this]; exact matched_zero _ _ _
   rename_i v3
   ihave #Hlciok := aeValid_lciOk γ T prev pt ents lci $$ Hae
-  iintro (⟨%Hv3, %L5, %d5, %g5, %cfg5, %ccfg5, %cidx5, %li5, Hs, Hpw, HS, Happ, %Hd5, Hll, Hrsp, Htok, Hcfgs, #Hcf5, %Hm5⟩ |
-    ⟨%Hv3, %L5, %d5, %g5, %cfg5, %ccfg5, %cidx5, %li5, Hs, Hpw, HS, Happ, %Hd5, Hll, Hrsp, Htok, Hcfgs, #Hcf5, %Hl5⟩)
+  iintro (⟨%Hv3, %L5, %d5, %g5, %cfg5, %ccfg5, %cidx5, %li5, Hs, Hpw, HS, Happ, %Hd5, Hll, Hrsp, Htok, Hannf, Hcfgs, #Hcf5, %Hm5, Hst⟩ |
+    ⟨%Hv3, %L5, %d5, %g5, %cfg5, %ccfg5, %cidx5, %li5, Hs, Hpw, HS, Happ, %Hd5, Hll, Hrsp, Htok, Hannf, Hcfgs, #Hcf5, %Hl5, Hst, %Hnsf5⟩)
   rotate_left
   · -- reading the store failed: respond (failure)
     subst Hv3
@@ -1225,11 +1635,16 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     imod stArm_final γ i ℓ st1 T s.log L5 s.cidx s.cidx a a lci cidx cli cidx5 li5
       (fun h1 h2 => ⟨(Hl5 h1 h2).1, (Hl5 h1 h2).2.2⟩) (Nat.le_refl _) (Or.inl rfl)
       (Or.inl fun h1 h2 => (Hl5 h1 h2).2.1) $$ [$HI $Hlead_l $Hlciok $Hstl] with Hstl
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp] as rpc
-    · iapply aeRespP_intro $$ [$Hrsp]
+    ae_done ({ s with term := T, log := L5, dur := d5 }) false ⟨rfl, fun h => by cases h⟩
+    ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) rv.Success' (uint.nat rv.Term') $$ [Hdone]
+    · rw [Hrv.2.1, Hrv.2.2]; iexact Hdone
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as rpc
+    · iapply aeRespP_intro $$ [$Hrsp Hdone]
+      isplitr; · iapply aeFail_pure; left; exact Hnsf5
+      isplitl [Hdone]; · iexact Hdone
       iframe Hrvt
       isplitr
-      · ileft; ipureintro; exact Hrv.2
+      · ileft; ipureintro; exact Hrv.2.1
       rw [Hrv.1]; unfold hdrOk; iexact Hh0
     iapply HΦ
     iexists { s with term := T, log := L5, dur := d5 }, st1
@@ -1243,6 +1658,16 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     iapply ae_post γ i ℓ st st1 s { s with term := T, log := L5, dur := d5 } T Hcase rfl (fun h1 h2 => (Hl5 h1 h2).1) $$ Hlead_l
   subst Hv3
   wp_auto
+  -- (#68 H2b, helper rx: sd's finding 1) the follower's acknowledgement, before the commit index is set
+  -- (so a follower commit's provenance, `cidxWhy`, carries it)
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  ihave Hncl := ackFollower_R γ rc i gd_top { s with term := T, log := L5, dur := d5 } prev pt ents lci ⟨Hm5.1, Hm5.2.1⟩ $$ [$HI $Hdur $Hs $Hae]
+  imod Hncl $$ Hnc with ⟨Hnc, Hs, #Hack⟩
+  iframe Hnc
+  imodintro
+  ihave #HackT : ackIs γ i T (prev + ents.length) $$ [Hack]
+  · iexact Hack
   wp_join iprop(∃ (d : Nat × Nat) (c : Nat) (a6 : Nat) (ccfg6 : Configuration) (cidx6 : w64),
       srvV rc { s with term := T, log := L5, dur := d, cidx := c } ∗
       monoNatAuthOwn rc.dur.applied (1 : Qp).half a6 ∗
@@ -1250,130 +1675,135 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       fsmProd γ rc a6 ∗
       r.[Raft, go!"configurations"] ↦ configurations.mk ccfg6 cidx6 cfg5 li5 ∗
       cfgFacts γ L5 L5.length a6 T cfg5 ccfg6 cidx6 li5 ∗
-      rtok tid ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half cmp)
-    at next with [Hs Happ Hprod Hcfgs Htok Hpw Hcomp]
-    as ⟨%d6, %c6, %a6, %ccfg6, %cidx6, Hs, Happ, %Ha6, Hprod, Hcfgs, #Hcf6, Htok, Hpw, Hcomp⟩
+      rtok tid ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half cmp ∗
+      rc.hk.net.flight i (.ae snd T prev pt ents lci))
+    at next with [Hs Happ Hprod Hcfgs Htok Hpw Hcomp Hannf]
+    as ⟨%d6, %c6, %a6, %ccfg6, %cidx6, Hs, Happ, %Ha6, Hprod, Hcfgs, #Hcf6, Htok, Hpw, Hcomp, Hannf⟩
   · iapply wp_ncfupd _ _ rfl
     iintro Hnc
     ihave Hncl := srvOwn_facts_R γ rc i gd_top _ $$ [$HI $Hdur $Hs]
     imod Hncl $$ Hnc with ⟨Hnc, Hs, -, %Hsf5⟩
     iframe Hnc
     imodintro
+    -- (patch R5) `idx := min(LeaderCommitIndex, PrevLogEntry + len(Entries))`, set only if above the commit index
+    have hpl : prev + ents.length < 2 ^ 64 := by
+      rcases Nat.eq_zero_or_pos ents.length with h0 | hpos
+      · rw [h0, ← Hpreve]; word
+      · have h1 := (Hm5.2.1.2 (ents.length - 1) (by omega)).1
+        have h2 := Hsf5.2.2.2.2.2.2.1
+        simp only at h2
+        omega
+    have hsum : uint.nat (rq.PrevLogEntry' + rq.Entries'.len) = prev + ents.length := by
+      have h1 := Hentslen.1
+      rw [Hplen] at h1
+      have h2 := Hentslen.2
+      have h3 := hpl
+      rw [← Hpreve, h1] at h3 ⊢
+      word
+    wp_apply wp_min
+    have hidx : uint.nat (if uint.Z rq.LeaderCommitIndex' ≤ uint.Z (rq.PrevLogEntry' + rq.Entries'.len)
+        then rq.LeaderCommitIndex' else rq.PrevLogEntry' + rq.Entries'.len) =
+        Nat.min lci (prev + ents.length) := by
+      rw [← Hlcie, ← hsum]; split <;> (simp only [Nat.min_def]; split <;> word)
+    generalize hI : (if uint.Z rq.LeaderCommitIndex' ≤ uint.Z (rq.PrevLogEntry' + rq.Entries'.len)
+        then rq.LeaderCommitIndex' else rq.PrevLogEntry' + rq.Entries'.len) = idx at hidx ⊢
+    wp_apply wp_getCommitIndex.1 r γ rc i { s with term := T, log := L5, dur := d5 } $$ [$HI $Hcc $Hdur $Hs] as Hs
     wp_if_destruct
-    · wp_apply wp_getCommitIndex.1 r γ rc i { s with term := T, log := L5, dur := d5 } $$ [$HI $Hcc $Hdur $Hs] as Hs
-      wp_if_destruct
-      · -- learn the commit index, up to the last index the request vouches for
-        rename_i lastVouched_ptr
-        wp_join iprop(∃ lvv : w64, lastVouched_ptr ↦ lvv ∗ ⌜uint.nat lvv = prev + ents.length⌝)
-          with [lastVouched] as ⟨%lvv, lastVouched, %Hlvv⟩
-        · have hl0 : 0 < ptrs.length := by rw [Hentslen.1]; word
-          have hb1 : 0 ≤ sint.Z (rq.Entries'.len - W64 1) ∧ sint.Z (rq.Entries'.len - W64 1) < sint.Z rq.Entries'.len := by
-            constructor <;> word
-          rw [if_pos hb1]
-          obtain ⟨pL, HpLk⟩ : ∃ pL, ptrs[ents.length - 1]? = some pL :=
-            ⟨_, List.getElem?_eq_getElem (by omega)⟩
-          wp_apply wp_load_slice_index _ _ ptrs _ pL hb1.1 $$ [Hents] as -
-          · iframe Hents; ipureintro; rw [← HpLk]; congr 1; rw [← Hplen, Hentslen.1]; word
-          ihave HpLp := BigSepL.bigSepL_lookup HpLk $$ Hptrs
-          unfold logPtr logIs
-          icases HpLp with ⟨%eL, %HeL, %lvL, #HlvL, %HlvLf, #HlvLd, #HlvLe⟩
-          iStructNamedSuffix HlvL "_L"
-          wp_auto
-          wp_join_done
-          iexists _
+    · -- learn the commit index, up to the last index the request covers
+      iapply wp_ncfupd _ _ rfl
+      iintro Hnc
+      ihave Hlearn : (|NC={⊤}=> ∃ d : Nat × Nat, srvV rc { s with term := T, log := L5, dur := d } ∗
+          ⌜uint.nat idx ≤ d.1 ∧ d5.1 ≤ d.1⌝) $$ [Hs]
+      · by_cases h0 : 0 < Nat.min lci (prev + ents.length)
+        · iapply ncfupd_wand
+          isplitl [Hs]
+          · iapply learnCommitFollower_R γ rc i gd_top { s with term := T, log := L5, dur := d5 } prev pt ents lci
+              (prev + ents.length) ⟨Hm5.1, Hm5.2.1, Nat.le_refl _, h0⟩ $$ [$HI $Hdur $Hs $Hae]
+          iintro ⟨%d, Hs, -, %Hd⟩
+          iexists d
           iframe
-          ipureintro; rw [HlvLf.1]; omega
-        · iexists _
+          ipureintro; rw [hidx]
+          simp only at Hd
+          rw [Hd]; exact ⟨Nat.le_max_right _ _, Nat.le_max_left _ _⟩
+        · iintro Hnc'
+          imodintro
+          iframe Hnc'
+          iexists d5
           iframe
-          ipureintro; rw [Hpreve]
-          have : ents.length = 0 := by rw [← Hplen, Hentslen.1]; word
-          omega
-        wp_apply wp_min
-        have hidx : uint.nat (if uint.Z rq.LeaderCommitIndex' ≤ uint.Z lvv then rq.LeaderCommitIndex' else lvv) =
-            Nat.min lci (prev + ents.length) := by
-          rw [← Hlcie, ← Hlvv]; split <;> (simp only [Nat.min_def]; split <;> word)
-        generalize hI : (if uint.Z rq.LeaderCommitIndex' ≤ uint.Z lvv then rq.LeaderCommitIndex' else lvv) = idx at hidx ⊢
+          ipureintro; rw [hidx]; exact ⟨by have := Hsf5.2.2.1; omega, Nat.le_refl _⟩
+      imod Hlearn $$ Hnc with ⟨Hnc, %d, Hs, %Hd⟩
+      -- (#68 H2b, helper rx) the new commit index is durable (`durLb`)
+      ihave Hdl := srvOwn_durLb_R γ rc i gd_top { s with term := T, log := L5, dur := d } $$ [$HI $Hdur $Hs]
+      imod Hdl $$ Hnc with ⟨Hnc, Hs, #Hdl⟩
+      iframe Hnc
+      imodintro
+      ihave #Hdli : durLb γ i (uint.nat idx) $$ [Hdl]
+      · iapply durLb_mono γ i d.1 (uint.nat idx) Hd.1 $$ Hdl
+      -- (#68 hook R4) the commit index's provenance: a follower commit, within the request's
+      -- (#68 hook R5) the request in flight's `fseen`, minted from its flight token
+      ihave ⟨Hannf, #Hseen⟩ := rc.hk.net.fseen_mint i (.ae snd T prev pt ents lci) $$ Hannf
+      ihave #Hcwhy : ⌜uint.nat idx = 0⌝ ∨ cidxWhy γ rc i (uint.nat idx) $$ []
+      · unfold cidxWhy; iright; iright; ileft
+        iexists T, prev, pt, ents, lci, snd
+        iframe #
+        ipureintro; rw [hidx]
+        constructor <;> (simp only [Nat.min_def]; split <;> omega)
+      wp_apply wp_setCommitIndex r γ rc i idx
+        iprop(srvV rc { s with term := T, log := L5, dur := d, cidx := uint.nat idx }) $$ [$Hcc Hs] as ⟨Hs, #HcL⟩
+      · iintro %c0 Hc0
+        iapply ncfupd_wand
+        isplitl [Hs Hc0]
+        · iapply setCidx_R γ rc i gd_diff_cidxN { s with term := T, log := L5, dur := d } (uint.nat idx) c0 Hd.1
+            $$ [$HI $Hdur $Hs $Hc0]
+        iintro ⟨Hs, Hc0, %hc0⟩
+        iframe Hc0 Hs
+        isplitr
+        · ipureintro; rw [hc0]; simp only; have := Hif; word
+        iapply cidxProv_intro γ rc i (uint.nat idx) $$ [$Hcwhy $Hdli]
+      ihave %Hcf5p := cfgFacts_pure γ L5 L5.length a T cfg5 ccfg5 cidx5 li5 $$ Hcf5
+      wp_join iprop(∃ (ccfg6 : Configuration) (cidx6 : w64),
+          srvV rc { s with term := T, log := L5, dur := d, cidx := uint.nat idx } ∗
+          r.[Raft, go!"configurations"] ↦ configurations.mk ccfg6 cidx6 cfg5 li5 ∗
+          cfgFacts γ L5 L5.length (Max.max a (uint.nat idx)) T cfg5 ccfg6 cidx6 li5 ∗
+          ⌜cidx6 = cidx5 ∨ uint.nat li5 ≤ uint.nat idx⌝)
+        with [Hs Hcfgs] as ⟨%ccfg6, %cidx6, Hs, Hcfgs, #Hcf6, %Hcl6⟩
+      · -- the commit index reaches the latest configuration: it is the committed one
+        have hli : uint.nat li5 ≤ uint.nat idx := by word
         iapply wp_ncfupd _ _ rfl
         iintro Hnc
-        ihave Hlearn : (|NC={⊤}=> ∃ d : Nat × Nat, srvV rc { s with term := T, log := L5, dur := d } ∗
-            ⌜uint.nat idx ≤ d.1 ∧ d5.1 ≤ d.1⌝) $$ [Hs]
-        · by_cases h0 : 0 < Nat.min lci (prev + ents.length)
-          · iapply ncfupd_wand
-            isplitl [Hs]
-            · iapply learnCommitFollower_R γ rc i gd_top { s with term := T, log := L5, dur := d5 } prev pt ents lci
-                (prev + ents.length) ⟨Hm5.1, Hm5.2.1, Nat.le_refl _, h0⟩ $$ [$HI $Hdur $Hs $Hae]
-            iintro ⟨%d, Hs, -, %Hd⟩
-            iexists d
-            iframe
-            ipureintro; rw [hidx]
-            simp only at Hd
-            rw [Hd]; exact ⟨Nat.le_max_right _ _, Nat.le_max_left _ _⟩
-          · iintro Hnc'
-            imodintro
-            iframe Hnc'
-            iexists d5
-            iframe
-            ipureintro; rw [hidx]; exact ⟨by have := Hsf5.2.2.1; omega, Nat.le_refl _⟩
-        imod Hlearn $$ Hnc with ⟨Hnc, %d, Hs, %Hd⟩
+        ihave Hncl := cmtIdx_dur_R γ rc i gd_top { s with term := T, log := L5, dur := d, cidx := uint.nat idx } (uint.nat li5) (by simp only; omega) $$ [$HI $Hdur $Hs]
+        imod Hncl $$ Hnc with ⟨Hnc, Hs, #Hcl⟩
         iframe Hnc
         imodintro
-        wp_apply wp_setCommitIndex r γ rc i idx
-          iprop(srvV rc { s with term := T, log := L5, dur := d, cidx := uint.nat idx }) $$ [$Hcc Hs] as Hs
-        · iintro %c0 Hc0
-          iapply ncfupd_wand
-          isplitl [Hs Hc0]
-          · iapply setCidx_R γ rc i gd_diff_cidxN { s with term := T, log := L5, dur := d } (uint.nat idx) c0 Hd.1
-              $$ [$HI $Hdur $Hs $Hc0]
-          iintro ⟨Hs, Hc0⟩
-          iframe
-        ihave %Hcf5p := cfgFacts_pure γ L5 L5.length a T cfg5 ccfg5 cidx5 li5 $$ Hcf5
-        wp_join iprop(∃ (ccfg6 : Configuration) (cidx6 : w64),
-            srvV rc { s with term := T, log := L5, dur := d, cidx := uint.nat idx } ∗
-            r.[Raft, go!"configurations"] ↦ configurations.mk ccfg6 cidx6 cfg5 li5 ∗
-            cfgFacts γ L5 L5.length (Max.max a (uint.nat idx)) T cfg5 ccfg6 cidx6 li5 ∗
-            ⌜cidx6 = cidx5 ∨ uint.nat li5 ≤ uint.nat idx⌝)
-          with [Hs Hcfgs] as ⟨%ccfg6, %cidx6, Hs, Hcfgs, #Hcf6, %Hcl6⟩
-        · -- the commit index reaches the latest configuration: it is the committed one
-          have hli : uint.nat li5 ≤ uint.nat idx := by word
-          iapply wp_ncfupd _ _ rfl
-          iintro Hnc
-          ihave Hncl := cmtIdx_dur_R γ rc i gd_top { s with term := T, log := L5, dur := d, cidx := uint.nat idx } (uint.nat li5) (by simp only; omega) $$ [$HI $Hdur $Hs]
-          imod Hncl $$ Hnc with ⟨Hnc, Hs, #Hcl⟩
-          iframe Hnc
-          imodintro
-          wp_apply wp_setCommittedConfiguration r ccfg5 cfg5 cidx5 li5 cfg5 li5 $$ [$Hcfgs] as Hcfgs
-          wp_join_done
-          iexists cfg5, li5
-          iframe Hcfgs Hs
-          isplitl
-          · iapply cfgFacts_commit γ L5 L5.length a (Max.max a (uint.nat idx)) T cfg5 ccfg5 cidx5 li5
-              $$ [$Hcf5 Hcl]
-            iexact Hcl
-          ipureintro; right; exact hli
-        · iexists ccfg5, cidx5
-          iframe Hcfgs Hs
-          isplitl
-          · iapply cfgFacts_mono_a γ L5 L5.length a (Max.max a (uint.nat idx)) T cfg5 ccfg5 cidx5 li5
-              (fun h => by word) $$ Hcf5
-          ipureintro; left; rfl
-        wp_apply wp_processLogs r γ rc i idx _ ∅ _ a cmp tid $$ [$Hr $Hs $Hprod $Happ $Htok $Hcomp]
-          as ⟨Hs, Hprod, Happ, Hcomp, Htok, -⟩
-        · isplitr; · ipureintro; exact Hd.1
-          isplitr; · ipureintro; exact Hcmp
-          isplitr; · ileft; ipureintro; exact ⟨rfl, rfl⟩
-          iapply BigSepM.bigSepM_empty.2; iempintro
+        wp_apply wp_setCommittedConfiguration r ccfg5 cfg5 cidx5 li5 cfg5 li5 $$ [$Hcfgs] as Hcfgs
         wp_join_done
-        iexists d, uint.nat idx, Max.max a (uint.nat idx), ccfg6, cidx6
-        iframe Hcf6
-        iframe
-        ipureintro
-        refine ⟨Nat.max_le.2 ⟨by have := Ha.1; omega, Hd.1⟩, Nat.le_max_left _ _, Nat.le_max_right _ _,
-          Or.inr (by rw [hidx]; exact Nat.min_le_left _ _), Hcl6, Hd.2⟩
-      · wp_join_done
-        iexists d5, s.cidx, a, ccfg5, cidx5
-        iframe Hcf5
-        iframe
-        ipureintro; exact ⟨Nat.le_trans Ha.1 Hd5.1, Nat.le_refl _, Ha.2, Or.inl rfl, Or.inl rfl, Nat.le_refl _⟩
+        iexists cfg5, li5
+        iframe Hcfgs Hs
+        isplitl
+        · iapply cfgFacts_commit γ L5 L5.length a (Max.max a (uint.nat idx)) T cfg5 ccfg5 cidx5 li5
+            $$ [$Hcf5 Hcl]
+          iexact Hcl
+        ipureintro; right; exact hli
+      · iexists ccfg5, cidx5
+        iframe Hcfgs Hs
+        isplitl
+        · iapply cfgFacts_mono_a γ L5 L5.length a (Max.max a (uint.nat idx)) T cfg5 ccfg5 cidx5 li5
+            (fun h => by word) $$ Hcf5
+        ipureintro; left; rfl
+      wp_apply wp_processLogs r γ rc i idx _ ∅ _ a cmp tid $$ [$Hr $Hs $Hprod $Happ $Htok $Hcomp]
+        as ⟨Hs, Hprod, Happ, Hcomp, Htok, -⟩
+      · isplitr; · ipureintro; exact Hd.1
+        isplitr; · iexact HcL
+        isplitr; · ipureintro; exact Hcmp
+        isplitr; · ileft; ipureintro; exact ⟨rfl, rfl⟩
+        iapply BigSepM.bigSepM_empty.2; iempintro
+      wp_join_done
+      iexists d, uint.nat idx, Max.max a (uint.nat idx), ccfg6, cidx6
+      iframe Hcf6
+      iframe
+      ipureintro
+      refine ⟨Nat.max_le.2 ⟨by have := Ha.1; omega, Hd.1⟩, Nat.le_max_left _ _, Nat.le_max_right _ _,
+        Or.inr (by rw [hidx]; exact Nat.min_le_left _ _), Hcl6, Hd.2⟩
     · wp_join_done
       iexists d5, s.cidx, a, ccfg5, cidx5
       iframe Hcf5
@@ -1388,18 +1818,17 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   wp_apply wp_setLastContact r γ rc i $$ [$Hr]
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  ihave Hncl := ackFollower_R γ rc i gd_top { s with term := T, log := L5, dur := d6, cidx := c6 } prev pt ents lci ⟨Hm5.1, Hm5.2.1⟩ $$ [$HI $Hdur $Hs $Hae]
-  imod Hncl $$ Hnc with ⟨Hnc, Hs, #Hack⟩
-  iframe Hnc
-  imodintro
-  iapply wp_ncfupd _ _ rfl
-  iintro Hnc
   ihave Hncl := srvOwn_now_R γ rc i gd_top _ ss $$ [$HI $Hdur $Hs $Hss]
   imod Hncl $$ Hnc with ⟨Hnc, Hs, %sq, #Hsq, %Hsq⟩
   iframe Hnc
   imodintro
-  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp] as rpc
-  · iapply aeRespP_intro $$ [$Hrsp]
+  ae_done ({ s with term := T, log := L5, dur := d6, cidx := c6 }) true ⟨rfl, fun _ => ⟨rfl, Hm5.1, Hm5.2.1⟩⟩
+  ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) true (uint.nat rv.Term') $$ [Hdone]
+  · rw [Hrv.2.2]; iexact Hdone
+  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as rpc
+  · iapply aeRespP_intro $$ [$Hrsp Hdone]
+    isplitr; · iapply aeFail_pure; right; right; left; rfl
+    isplitl [Hdone]; · iexact Hdone
     iframe Hrvt
     isplitr
     · iright

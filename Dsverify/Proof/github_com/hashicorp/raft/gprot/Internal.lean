@@ -200,10 +200,54 @@ theorem ccfg_entry {σ : PState} (hP : PInv σ) {T : Nat} {ℓ : SID} (hl : σ.l
 /-! ## Facts about `σ` from `GInv`/`PInv` -/
 
 theorem GInv_step {γ : GNames} {σ σ' : PState} (h : GInv γ σ) (hP : PInv σ') (hG : Grows σ σ')
-    (hK : IKinds σ') : GInv γ σ' := by
-  obtain ⟨_, hv, hg, hc, _, hn⟩ := h
+    (hK : IKinds σ') (hX : GX γ σ') : GInv γ σ' := by
+  obtain ⟨_, hv, hg, hc, _, hn, _⟩ := h
   obtain ⟨gV, ⟨gG, gC⟩, _⟩ := hG
-  exact ⟨hP, by rw [gV, hv], by rw [gG, hg], by rw [gC, hc], hK, hn⟩
+  exact ⟨hP, by rw [gV, hv], by rw [gG, hg], by rw [gC, hc], hK, hn, hX⟩
+
+/-! ### `GX` along a step (#68 H2b, helper fx) -/
+
+theorem GInv.gx {γ : GNames} {σ : PState} (h : GInv γ σ) : GX γ σ := h.2.2.2.2.2.2
+
+/-- A server's term is kept by an update of its state that keeps its term. -/
+theorem term_upd_keep (σ : PState) (i : SID) (s : SState) (h : s.term = (σ.srv i).term) (j : SID) :
+    (upd σ.srv i s j).term = (σ.srv j).term := by
+  unfold upd; split
+  · rename_i he; subst he; exact h
+  · rfl
+
+/-- Another server's term is kept by an update of `i`'s state. -/
+theorem upd_ne_term (σ : PState) (i : SID) (s : SState) (j : SID) (hj : j ≠ i) :
+    (upd σ.srv i s j).term = (σ.srv j).term := by
+  unfold upd; rw [if_neg hj]
+
+/-- A step that moves no leader, leader log, election length or term. -/
+theorem GX_frame {γ : GNames} {σ σ' : PState} (h : GInv γ σ) (hG : Grows σ σ')
+    (hl : σ'.leader = σ.leader) (hll : σ'.llog = σ.llog) (hl0 : σ'.len0 = σ.len0)
+    (ht : ∀ j, σ'.term j = σ.term j) : GX γ σ' := by
+  obtain ⟨gV, ⟨gG, gC⟩, _, _, _, _, gA, _⟩ := hG
+  exact ⟨fun hf => fixed_frame (h.gx.1 hf) gV gG gC hll, lsa_frame h.gx.2 hl hll hl0 ht gA⟩
+
+/-- A term step of `i`, `i` self-acked. -/
+theorem GX_term {γ : GNames} {σ σ' : PState} (h : GInv γ σ) (hG : Grows σ σ') (i : SID)
+    (hsa : SelfAcked σ i) (hl : σ'.leader = σ.leader) (hll : σ'.llog = σ.llog) (hl0 : σ'.len0 = σ.len0)
+    (ht : ∀ j, j ≠ i → σ'.term j = σ.term j) : GX γ σ' := by
+  obtain ⟨gV, ⟨gG, gC⟩, _, _, _, _, gA, _⟩ := hG
+  exact ⟨fun hf => fixed_frame (h.gx.1 hf) gV gG gC hll, lsa_term h.1 h.gx.2 i hsa hl hll hl0 ht gA⟩
+
+theorem GX_becomeLeader {γ : GNames} {σ : PState} (h : GInv γ σ) (c : SID) (hc : c ∈ σ.srvs) :
+    GX γ (becomeLeader σ c) :=
+  ⟨fun hf => fixed_becomeLeader h.1 (h.gx.1 hf) c hc, lsa_becomeLeader h.gx.2 c⟩
+
+/-- A leader's append of entries that are not configurations. -/
+theorem GX_leaderAppend {γ : GNames} {σ : PState} (h : GInv γ σ) (i : SID) (es : RLog) (hi : i ∈ σ.srvs)
+    (hl : σ.leader (σ.term i) = some i) (hes : ∀ e ∈ es, e.kind ≠ kConfig) : GX γ (leaderAppend σ i es) :=
+  ⟨fun hf => fixed_leaderAppend h.1 (h.gx.1 hf) i es hi hl hes, lsa_leaderAppend h.gx.2 i es hl⟩
+
+/-- A leader's append of a configuration entry, in a run that does not fix the configuration. -/
+theorem GX_leaderAppendCfg {γ : GNames} {σ : PState} (h : GInv γ σ) (i : SID) (e : Entry)
+    (hl : σ.leader (σ.term i) = some i) (hfx : γ.cfgFixed = false) : GX γ (leaderAppendCfg σ i e) :=
+  ⟨fun hf => (by rw [hfx] at hf; cases hf), lsa_leaderAppend h.gx.2 i [e] hl⟩
 
 /-- The operation-token facts survive a step whose new leader-log commands are copies (at the
 same index) of existing ones, and whose committed log only grows. -/
@@ -321,7 +365,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable (γ : GNames)
 
 instance InvInner_timeless : Timeless (InvInner (GF := GF) γ) := by
-  unfold InvInner InvBody HistG OpsG srvG PubMaxG SnapG CcfgG; infer_instance
+  unfold InvInner InvBody HistG OpsG srvG PubMaxG SnapG CcfgG CcfgM ImgG imgSlot; infer_instance
 
 theorem InvInner_eq : InvInner (GF := GF) γ ⊣⊢ ∃ σ, InvBody γ σ := by
   unfold InvInner; exact .rfl
@@ -388,9 +432,344 @@ theorem InvInner_close (σ' : PState) (f : SID → SState) (n : Nat) (hsrv : σ'
 
 /-- (stage 4) The commitments' configurations survive a step that changes no candidate, leader or
 `ccfg`. -/
+theorem CcfgM_congr (σ σ' : PState) (hc : σ'.cand = σ.cand) (hl : σ'.leader = σ.leader)
+    (hf : σ'.ccfg = σ.ccfg) : CcfgM (GF := GF) γ σ ⊢ CcfgM γ σ' := by
+  unfold CcfgM; rw [hc, hl, hf]
+
+/-! ### (#68 H2b, hook R9) The servers' images -/
+
+/-- Every server's image at `σ` is one at `σ'` (a step that moves no image). -/
+def ImgPres (σ σ' : PState) : Prop := ∀ j m, ImgOk σ j m → ImgOk σ' j m
+
+theorem fmap_congr {α β : Type} (l : List α) (f g : α → Option β) (h : ∀ x ∈ l, f x = g x) :
+    l.filterMap f = l.filterMap g := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    simp only [List.filterMap_cons, h a List.mem_cons_self, ih (fun x hx => h x (List.mem_cons_of_mem a hx))]
+
+theorem GInv_nodup {σ : PState} (hg : GInv γ σ) : γ.srvs.Nodup := by
+  rw [← hg.2.1]; exact (PInv.gen hg.1).2.2.1
+
+theorem ledOf_congr {σ σ' : PState} {j : SID} {n : Nat}
+    (hlead : ∀ T, T ≤ n → (σ'.leader T = some j ↔ σ.leader T = some j))
+    (hllog : ∀ T, T ≤ n → σ.leader T = some j → σ'.llog T = σ.llog T) :
+    ledOf σ' j n = ledOf σ j n := by
+  unfold ledOf
+  apply fmap_congr
+  intro T hT
+  have hT' : T ≤ n := by simp at hT; omega
+  by_cases h : σ.leader T = some j
+  · rw [if_pos ((hlead T hT').2 h), if_pos h, hllog T hT' h]
+  · rw [if_neg (fun h' => h ((hlead T hT').1 h')), if_neg h]
+
+theorem vsetOf_extend (σ : PState) (j : SID) (a : Nat) :
+    ∀ b, a ≤ b → (∀ T, a < T → T ≤ b → σ.votes j T = none) → vsetOf σ j b = vsetOf σ j a := by
+  intro b
+  induction b with
+  | zero => intro h _; have : a = 0 := by omega
+            subst this; rfl
+  | succ n ih =>
+    intro hab hnone
+    by_cases ha : a = n + 1
+    · subst ha; rfl
+    · have e : vsetOf σ j (n + 1) = vsetOf σ j n := by
+        unfold vsetOf
+        rw [List.range_succ, List.filterMap_append]
+        simp [hnone (n + 1) (by omega) (Nat.le_refl _)]
+      rw [e]; exact ih (by omega) (fun T h1 h2 => hnone T h1 (by omega))
+
+/-- The votes up to `T`, after a new vote at `T` (none between the vote term `a < T` and `T`). -/
+theorem vsetOf_vote (σ σ' : PState) (j c : SID) (a T : Nat) (haT : a < T) (L : RLog) (b : Bool)
+    (hnew : σ'.votes j T = some (c, L, b)) (hlow : ∀ T', T' < T → σ'.votes j T' = σ.votes j T')
+    (hnone : ∀ T', a < T' → T' < T → σ.votes j T' = none) :
+    vsetOf σ' j T = vsetOf σ j a ++ [(T, c)] := by
+  obtain ⟨n, rfl⟩ : ∃ n, T = n + 1 := ⟨T - 1, by omega⟩
+  have e1 : vsetOf σ' j (n + 1) = vsetOf σ' j n ++ [(n + 1, c)] := by
+    unfold vsetOf
+    rw [List.range_succ, List.filterMap_append]
+    simp [hnew]
+  have e2 : vsetOf σ' j n = vsetOf σ j n := by
+    unfold vsetOf
+    apply fmap_congr
+    intro T hT; simp at hT; rw [hlow T (by omega)]
+  rw [e1, e2, vsetOf_extend σ j a n (by omega) (fun T' h1 h2 => hnone T' h1 (by omega))]
+
+theorem mem_ledOf {σ : PState} {j : SID} {n T : Nat} {L : RLog} :
+    (T, L) ∈ ledOf σ j n ↔ T ≤ n ∧ σ.leader T = some j ∧ L = σ.llog T := by
+  unfold ledOf
+  simp only [List.mem_filterMap, List.mem_range]
+  constructor
+  · rintro ⟨T', hT', h⟩
+    split at h
+    · rename_i hl; cases h; exact ⟨by omega, hl, rfl⟩
+    · cases h
+  · rintro ⟨h1, h2, rfl⟩
+    exact ⟨T, by omega, by rw [if_pos h2]⟩
+
+theorem ledOf_extend (σ : PState) (j : SID) (a : Nat) :
+    ∀ b, a ≤ b → (∀ T, a < T → T ≤ b → σ.leader T ≠ some j) → ledOf σ j b = ledOf σ j a := by
+  intro b
+  induction b with
+  | zero => intro h _; have : a = 0 := by omega
+            subst this; rfl
+  | succ n ih =>
+    intro hab hnone
+    by_cases ha : a = n + 1
+    · subst ha; rfl
+    · have e : ledOf σ j (n + 1) = ledOf σ j n := by
+        unfold ledOf
+        rw [List.range_succ, List.filterMap_append]
+        simp [hnone (n + 1) (by omega) (Nat.le_refl _)]
+      rw [e]; exact ih (by omega) (fun T h1 h2 => hnone T h1 (by omega))
+
+/-- The led terms are at most the leader's term, so the range of `ledOf` past it does not matter. -/
+theorem ledOf_range (σ : PState) (hP : PInv σ) (j : SID) (a b : Nat) (ha : σ.term j ≤ a)
+    (hb : σ.term j ≤ b) : ledOf σ j a = ledOf σ j b := by
+  have hle : ∀ T, σ.leader T = some j → T ≤ σ.term j := by
+    intro T hT
+    have hc := ((PInv.leaders hP).1 T j hT).2.2.2.2.2.2.2.1
+    exact ((PInv.votes hP).2.2 j T _ hc).2.2.1
+  rcases Nat.le_total a b with h | h
+  · exact (ledOf_extend σ j a b h (fun T h1 _ hT => by have := hle T hT; omega)).symm
+  · exact ledOf_extend σ j b a h (fun T h1 _ hT => by have := hle T hT; omega)
+
+/-- Server `j`'s image survives a step that keeps its log, vote term, votes, and the leaders and leader
+logs of the terms it leads up to `m.ub`, with its term within `m.ub`. -/
+theorem ImgOk_move {σ σ' : PState} {j : SID} {m : Img}
+    (hlog : (σ'.srv j).log = (σ.srv j).log) (hvt : (σ'.srv j).vterm = (σ.srv j).vterm)
+    (hvotes : σ'.votes j = σ.votes j)
+    (hlead : ∀ T, T ≤ m.ub → (σ'.leader T = some j ↔ σ.leader T = some j))
+    (hllog : ∀ T, T ≤ m.ub → σ.leader T = some j → σ'.llog T = σ.llog T)
+    (hterm : σ'.term j ≤ m.ub) (h : ImgOk σ j m) : ImgOk σ' j m := by
+  obtain ⟨h1, h2, h3, h4, _⟩ := h
+  refine ⟨?_, ?_, ?_, ?_, hterm⟩
+  · rw [h1]; unfold PState.log; rw [hlog]
+  · rw [h2, hvt]
+  · rw [h3]; unfold vsetOf; rw [hvotes]
+  · rw [h4, ledOf_congr hlead hllog]
+
+/-- (#68 H2b, hook R9) A leader's append moves its image by `Img.app` and keeps the others'. -/
+theorem ImgOk_app (σ : PState) (i : SID) (es : RLog) (hP : PInv σ) (hi' : i ∈ σ.srvs)
+    (hl : σ.leader (σ.term i) = some i) :
+    (∀ j, j ≠ i → ∀ m, ImgOk σ j m → ImgOk (leaderAppend σ i es) j m) ∧
+    (∀ m, ImgOk σ i m → ImgOk (leaderAppend σ i es) i (m.app (σ.term i) es)) := by
+  have hLL : σ.log i = σ.llog (σ.term i) := (PInv.current hP) i hi' hl
+  constructor
+  · intro j hj m hm
+    exact ImgOk_move (σ := σ) (σ' := leaderAppend σ i es) (by simp [leaderAppend, upd, hj])
+      (by simp [leaderAppend, upd, hj]) rfl
+      (fun _ _ => Iff.rfl)
+      (fun T _ hT => by
+        have hne : T ≠ σ.term i := by intro h; rw [h, hl] at hT; cases hT; exact hj rfl
+        simp [leaderAppend, updT, hne])
+      (by simpa [PState.term, leaderAppend, upd, hj] using hm.2.2.2.2) hm
+  · intro m hm
+    obtain ⟨h1, h2, h3, h4, h5⟩ := hm
+    refine ⟨?_, by simpa [Img.app, leaderAppend, upd] using h2, by
+        show m.vset = vsetOf (leaderAppend σ i es) i m.vterm
+        rw [h3]; rfl,
+      ?_, by simpa [Img.app, PState.term, leaderAppend, upd] using h5⟩
+    · simp only [Img.app, PState.log, leaderAppend, upd, if_true]; rw [h1]; rfl
+    · show m.led.map _ = ledOf (leaderAppend σ i es) i m.ub
+      rw [h4]
+      unfold ledOf
+      rw [List.map_filterMap]
+      apply fmap_congr
+      intro T _
+      by_cases hT : σ.leader T = some i
+      · have e1 : (leaderAppend σ i es).leader T = some i := hT
+        rw [if_pos hT, if_pos e1]
+        by_cases he : T = σ.term i
+        · subst he
+          simp [leaderAppend, updT, hLL]
+        · simp [leaderAppend, updT, he]
+      · have e1 : ¬ (leaderAppend σ i es).leader T = some i := hT
+        rw [if_neg hT, if_neg e1]; rfl
+
+/-- A server's image is unchanged by a step that keeps its log, vote term and term, the votes, the
+leaders and the leader logs. -/
+theorem ImgPres_of {σ σ' : PState}
+    (hsrv : ∀ j, (σ'.srv j).log = (σ.srv j).log ∧ (σ'.srv j).vterm = (σ.srv j).vterm ∧
+      (σ'.srv j).term = (σ.srv j).term)
+    (hvotes : σ'.votes = σ.votes) (hlead : σ'.leader = σ.leader) (hllog : σ'.llog = σ.llog) :
+    ImgPres σ σ' := by
+  intro j m hm
+  obtain ⟨h1, h2, h3, h4, h5⟩ := hm
+  obtain ⟨e1, e2, e3⟩ := hsrv j
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · rw [h1]; unfold PState.log; rw [e1]
+  · rw [h2, e2]
+  · rw [h3]; unfold vsetOf; rw [hvotes]
+  · rw [h4]; unfold ledOf; rw [hlead, hllog]
+  · unfold PState.term at *; rw [e3]; exact h5
+
+/-- `upd` of a server's state that keeps its log, vote term and term. -/
+theorem upd_keeps (f : SID → SState) (i : SID) (s' : SState)
+    (h : s'.log = (f i).log ∧ s'.vterm = (f i).vterm ∧ s'.term = (f i).term) :
+    ∀ j, ((upd f i s') j).log = (f j).log ∧ ((upd f i s') j).vterm = (f j).vterm ∧
+      ((upd f i s') j).term = (f j).term := by
+  intro j
+  unfold upd
+  by_cases hj : j = i
+  · subst hj; simp only [if_true]; exact h
+  · simp only [hj, if_false, and_self]
+
+theorem ImgG_congr (σ σ' : PState) (h : ∀ j ∈ γ.srvs, ∀ m, ImgOk σ j m → ImgOk σ' j m) :
+    ImgG (GF := GF) γ σ ⊢ ImgG γ σ' := by
+  unfold ImgG
+  generalize γ.srvs = l at h
+  induction l with
+  | nil => exact .rfl
+  | cons a l ih =>
+    refine BigSepL.bigSepL_cons.1.trans (Entails.trans (sep_mono ?_ ?_) BigSepL.bigSepL_cons.2)
+    · unfold imgSlot
+      iintro ⟨%m, H, %hm⟩
+      iexists m; iframe; ipureintro; exact h a List.mem_cons_self m hm
+    · exact ih (fun j hj => h j (List.mem_cons_of_mem a hj))
+
+/-- Open server `i`'s slot of the images; close at any `σ'` that keeps the other servers' images. -/
+theorem ImgG_acc (σ : PState) (hnd : γ.srvs.Nodup) (i : SID) (hi : i ∈ γ.srvs) :
+    ImgG (GF := GF) γ σ ⊢ imgSlot γ σ i ∗ ∀ σ', ⌜∀ j, j ≠ i → ∀ m, ImgOk σ j m → ImgOk σ' j m⌝ -∗
+      imgSlot γ σ' i -∗ ImgG γ σ' := by
+  unfold ImgG
+  obtain ⟨l1, l2, hl⟩ := List.append_of_mem hi
+  rw [hl] at hnd ⊢
+  have h1 : i ∉ l1 := by
+    intro h; have := (List.nodup_append.mp hnd).2.2 i h i List.mem_cons_self; exact this rfl
+  have h2 : i ∉ l2 := (List.nodup_cons.mp (List.nodup_append.mp hnd).2.1).1
+  have e : ∀ τ, ([∗list] j ∈ l1 ++ i :: l2, imgSlot (GF := GF) γ τ j) ⊣⊢
+      ([∗list] j ∈ l1, imgSlot γ τ j) ∗ imgSlot γ τ i ∗ [∗list] j ∈ l2, imgSlot γ τ j :=
+    fun τ => BigSepL.bigSepL_append.trans (sep_congr .rfl BigSepL.bigSepL_cons)
+  have cg : ∀ (l : List SID) (σ' : PState), (∀ j ∈ l, ∀ m, ImgOk σ j m → ImgOk σ' j m) →
+      ([∗list] j ∈ l, imgSlot (GF := GF) γ σ j) ⊢ [∗list] j ∈ l, imgSlot γ σ' j := by
+    intro l σ' h
+    induction l with
+    | nil => exact .rfl
+    | cons a l ih =>
+      refine BigSepL.bigSepL_cons.1.trans (Entails.trans (sep_mono ?_ ?_) BigSepL.bigSepL_cons.2)
+      · unfold imgSlot
+        iintro ⟨%m, H, %hm⟩
+        iexists m; iframe; ipureintro; exact h a List.mem_cons_self m hm
+      · exact ih (fun j hj => h j (List.mem_cons_of_mem a hj))
+  rw [(e σ).to_eq]
+  iintro ⟨H1, Hi, H2⟩
+  isplitl [Hi]; · iexact Hi
+  iintro %σ' %hoth Hs
+  rw [(e σ').to_eq]
+  isplitl [H1]
+  · iapply cg l1 σ' (fun j hj => hoth j (fun h => h1 (h ▸ hj))) $$ H1
+  isplitl [Hs]; · iexact Hs
+  iapply cg l2 σ' (fun j hj => hoth j (fun h => h2 (h ▸ hj))) $$ H2
+
+/-- A quarter of server `i`'s image is its image at `σ`. -/
+theorem ImgG_peek (σ : PState) (hnd : γ.srvs.Nodup) (i : SID) (hi : i ∈ γ.srvs) (m : Img) :
+    ImgG (GF := GF) γ σ ∗ imgQ γ i m ⊢ ImgG γ σ ∗ imgQ γ i m ∗ ⌜ImgOk σ i m⌝ := by
+  iintro ⟨H, Hq⟩
+  ihave ⟨Hs, Hcl⟩ := ImgG_acc γ σ hnd i hi $$ H
+  unfold imgSlot
+  icases Hs with ⟨%m0, Hs, %hm0⟩
+  unfold imgQ
+  ihave %he := ghostVar_agree (γ.img i) m0 _ m _ $$ Hs Hq
+  subst he
+  isplitl [Hs Hcl]
+  · iapply Hcl $$ %σ %(fun j _ m h => h)
+    iexists m0; iframe; ipureintro; exact hm0
+  iframe; ipureintro; exact hm0
+
+/-- A step that moves only server `i`'s state, keeping its image (`m`, read from a quarter). -/
+theorem ImgG_keep (σ σ' : PState) (hnd : γ.srvs.Nodup) (i : SID) (hi : i ∈ γ.srvs) (m : Img)
+    (hoth : ∀ j, j ≠ i → ∀ m, ImgOk σ j m → ImgOk σ' j m) (hm : ImgOk σ i m → ImgOk σ' i m) :
+    ImgG (GF := GF) γ σ ∗ imgQ γ i m ⊢ ImgG γ σ' ∗ imgQ γ i m := by
+  iintro ⟨H, Hq⟩
+  ihave ⟨Hs, Hcl⟩ := ImgG_acc γ σ hnd i hi $$ H
+  unfold imgSlot
+  icases Hs with ⟨%m0, Hs, %hm0⟩
+  unfold imgQ
+  ihave %he := ghostVar_agree (γ.img i) m0 _ m _ $$ Hs Hq
+  subst he
+  isplitl [Hs Hcl]
+  · iapply Hcl $$ %σ' %hoth
+    iexists m0; iframe; ipureintro; exact hm hm0
+  iexact Hq
+
+/-- **A step that moves server `i`'s image** from `m` to `m'` (both quarters). -/
+theorem ImgG_step (σ σ' : PState) (hnd : γ.srvs.Nodup) (i : SID) (hi : i ∈ γ.srvs) (m m1 m' : Img)
+    (hoth : ∀ j, j ≠ i → ∀ m, ImgOk σ j m → ImgOk σ' j m) (hm : ImgOk σ i m → ImgOk σ' i m') :
+    ImgG (GF := GF) γ σ ∗ imgQ γ i m ∗ imgQ γ i m1 ⊢
+      |==> (ImgG γ σ' ∗ imgQ γ i m' ∗ imgQ γ i m' ∗ ⌜m1 = m ∧ ImgOk σ i m⌝) := by
+  iintro ⟨H, Hq, Hq1⟩
+  ihave ⟨Hs, Hcl⟩ := ImgG_acc γ σ hnd i hi $$ H
+  unfold imgSlot
+  icases Hs with ⟨%m0, Hs, %hm0⟩
+  unfold imgQ
+  ihave %he := ghostVar_agree (γ.img i) m0 _ m _ $$ Hs Hq
+  ihave %he1 := ghostVar_agree (γ.img i) m0 _ m1 _ $$ Hs Hq1
+  subst he he1
+  ihave Hh := (ghostVar_split_half (γ.img i) (1 : Qp).half m0).2 $$ [Hq Hq1]
+  · iframe
+  imod ghostVar_update_halves m' (γ.img i) m0 m0 $$ Hs Hh with ⟨Hs, Hh⟩
+  ihave ⟨Hq, Hq1⟩ := (ghostVar_split_half (γ.img i) (1 : Qp).half m').1 $$ Hh
+  imodintro
+  isplitl [Hs Hcl]
+  · iapply Hcl $$ %σ' %hoth
+    iexists m'; iframe; ipureintro; exact hm hm0
+  iframe; ipureintro; exact ⟨rfl, hm0⟩
+
+/-- (#68 H2b, hook R9) **A step that changes only server `i`'s log** (and its durable prefix, commit
+index), to `L'`: its image's log moves to `L'` (both quarters). -/
+theorem CcfgG_logStep (σ σ' : PState) (hg : GInv γ σ) (i : SID) (hi : i ∈ γ.srvs) (L' : RLog) (m m1 : Img)
+    (hsrv : ∀ j, j ≠ i → σ'.srv j = σ.srv j)
+    (hsi : (σ'.srv i).log = L' ∧ (σ'.srv i).vterm = (σ.srv i).vterm ∧ (σ'.srv i).term = (σ.srv i).term)
+    (hv : σ'.votes = σ.votes) (hc : σ'.cand = σ.cand) (hl : σ'.leader = σ.leader) (hll : σ'.llog = σ.llog)
+    (hf : σ'.ccfg = σ.ccfg) :
+    CcfgG (GF := GF) γ σ ∗ imgQ γ i m ∗ imgQ γ i m1 ⊢
+      |==> (CcfgG γ σ' ∗ imgQ γ i { m with log := L' } ∗ imgQ γ i { m with log := L' } ∗ ⌜m1 = m⌝) := by
+  unfold CcfgG
+  iintro ⟨⟨Hm, Hi⟩, Hq, Hq1⟩
+  imod ImgG_step γ σ σ' (GInv_nodup γ hg) i hi m m1 { m with log := L' }
+    (fun j hj m' hm' => ImgOk_move (by rw [hsrv j hj]) (by rw [hsrv j hj]) (by rw [hv])
+      (fun _ _ => by rw [hl]) (fun _ _ _ => by rw [hll])
+      (by unfold PState.term; rw [hsrv j hj]; exact hm'.2.2.2.2) hm')
+    (fun hm => by
+      obtain ⟨h1, h2, h3, h4, h5⟩ := hm
+      refine ⟨by unfold PState.log; exact hsi.1.symm, by rw [hsi.2.1]; exact h2, by
+          show m.vset = vsetOf σ' i m.vterm; rw [h3]; unfold vsetOf; rw [hv],
+        by show m.led = ledOf σ' i m.ub; rw [h4]; unfold ledOf; rw [hl, hll],
+        by unfold PState.term at *; rw [hsi.2.2]; exact h5⟩)
+    $$ [Hi Hq Hq1] with ⟨Hi, Hq, Hq1, %hq⟩
+  · iframe
+  imodintro
+  isplitl [Hm Hi]
+  · isplitl [Hm]; · iapply CcfgM_congr γ σ σ' hc hl hf $$ Hm
+    iexact Hi
+  iframe; ipureintro; exact hq.1
+
+/-- (#68 H2b, hook R9) **A leader's append** moves its image by `Img.app` (both quarters). -/
+theorem CcfgG_appStep (σ : PState) (hg : GInv γ σ) (i : SID) (hi : i ∈ γ.srvs) (hi' : i ∈ σ.srvs)
+    (hl : σ.leader (σ.term i) = some i) (es : RLog) (m m1 : Img) :
+    CcfgG (GF := GF) γ σ ∗ imgQ γ i m ∗ imgQ γ i m1 ⊢
+      |==> (CcfgG γ (leaderAppend σ i es) ∗ imgQ γ i (m.app (σ.srv i).term es) ∗
+        imgQ γ i (m.app (σ.srv i).term es) ∗ ⌜m1 = m⌝) := by
+  unfold CcfgG
+  iintro ⟨⟨Hm, Hi⟩, Hq, Hq1⟩
+  have hla := ImgOk_app σ i es hg.1 hi' hl
+  imod ImgG_step γ σ (leaderAppend σ i es) (GInv_nodup γ hg) i hi m m1 (m.app (σ.srv i).term es)
+    hla.1 (hla.2 m) $$ [Hi Hq Hq1] with ⟨Hi, Hq, Hq1, %hq⟩
+  · iframe
+  imodintro
+  isplitl [Hm Hi]
+  · isplitl [Hm]; · iapply CcfgM_congr γ σ (leaderAppend σ i es) rfl rfl rfl $$ Hm
+    iexact Hi
+  iframe; ipureintro; exact hq.1
+
 theorem CcfgG_congr (σ σ' : PState) (hc : σ'.cand = σ.cand) (hl : σ'.leader = σ.leader)
-    (hf : σ'.ccfg = σ.ccfg) : CcfgG (GF := GF) γ σ ⊢ CcfgG γ σ' := by
-  unfold CcfgG; rw [hc, hl, hf]
+    (hf : σ'.ccfg = σ.ccfg) (himg : ImgPres σ σ') : CcfgG (GF := GF) γ σ ⊢ CcfgG γ σ' := by
+  unfold CcfgG
+  iintro ⟨Hm, Hi⟩
+  isplitl [Hm]
+  · iapply CcfgM_congr γ σ σ' hc hl hf $$ Hm
+  · iapply ImgG_congr γ σ σ' (fun j _ m h => himg j m h) $$ Hi
 
 /-! ### Per-voter access -/
 
@@ -495,12 +874,12 @@ theorem PubMaxG_alloc (σ σ' : PState) (c : SID) (T : Nat) (hGr : Grows σ σ')
   · iexact Hk
 
 /-- (stage 4) A new candidacy `(c, T)` gets both halves of its commitment's configuration, `0`. -/
-theorem CcfgG_alloc (σ σ' : PState) (c : SID) (T : Nat) (hfresh : σ.cand c T = none)
+theorem CcfgM_alloc (σ σ' : PState) (c : SID) (T : Nat) (hfresh : σ.cand c T = none)
     (hCand : ∀ c' T', σ'.cand c' T' ≠ none ↔ (σ.cand c' T' ≠ none ∨ (c' = c ∧ T' = T)))
     (hlead : ∀ T' ℓ, σ'.leader T' = some ℓ → σ.leader T' = some ℓ ∧ σ'.ccfg T' = σ.ccfg T')
     (hnl : σ'.leader T ≠ some c) :
-    CcfgG (GF := GF) γ σ ⊢ |==> (CcfgG γ σ' ∗ ccfgOwn γ c T 0 ∗ ccfgOwn γ c T 0) := by
-  unfold CcfgG ccfgOwn
+    CcfgM (GF := GF) γ σ ⊢ |==> (CcfgM γ σ' ∗ ccfgOwn γ c T 0 ∗ ccfgOwn γ c T 0) := by
+  unfold CcfgM ccfgOwn
   iintro ⟨%CM, Ha, %h⟩
   have hnone : CM.lookup (c, T) = none := by
     cases hx : CM.lookup (c, T) with
@@ -540,10 +919,10 @@ theorem CcfgG_alloc (σ σ' : PState) (c : SID) (T : Nat) (hfresh : σ.cand c T 
 
 /-- (stage 4) A half of a commitment's configuration: the candidacy exists, and the value is
 `ccfg T` if `c` leads `T`. -/
-theorem CcfgG_lookup (σ : PState) (c : SID) (T p : Nat) :
-    CcfgG (GF := GF) γ σ ∗ ccfgOwn γ c T p ⊢
-      CcfgG γ σ ∗ ccfgOwn γ c T p ∗ ⌜σ.cand c T ≠ none ∧ (σ.leader T = some c → σ.ccfg T = p)⌝ := by
-  unfold CcfgG ccfgOwn
+theorem CcfgM_lookup (σ : PState) (c : SID) (T p : Nat) :
+    CcfgM (GF := GF) γ σ ∗ ccfgOwn γ c T p ⊢
+      CcfgM γ σ ∗ ccfgOwn γ c T p ∗ ⌜σ.cand c T ≠ none ∧ (σ.leader T = some c → σ.ccfg T = p)⌝ := by
+  unfold CcfgM ccfgOwn
   iintro ⟨⟨%CM, Ha, %h⟩, Hk⟩
   ihave %hl := ghost_map_lookup $$ Ha Hk
   isplitl [Ha]
@@ -555,12 +934,12 @@ theorem CcfgG_lookup (σ : PState) (c : SID) (T p : Nat) :
 
 /-- (stage 4) Both halves of a commitment's configuration set it to `p`, for a step that changes
 `T`'s leader and `ccfg` only to `c` and `p`. -/
-theorem CcfgG_set (σ σ' : PState) (c : SID) (T p1 p2 p : Nat) (hc : σ'.cand = σ.cand)
+theorem CcfgM_set (σ σ' : PState) (c : SID) (T p1 p2 p : Nat) (hc : σ'.cand = σ.cand)
     (hl : ∀ T', T' ≠ T → σ'.leader T' = σ.leader T' ∧ σ'.ccfg T' = σ.ccfg T')
     (hT : ∀ c', σ'.leader T = some c' → c' = c ∧ σ'.ccfg T = p) :
-    CcfgG (GF := GF) γ σ ∗ ccfgOwn γ c T p1 ∗ ccfgOwn γ c T p2 ⊢
-      |==> (CcfgG γ σ' ∗ ccfgOwn γ c T p ∗ ccfgOwn γ c T p) := by
-  unfold CcfgG ccfgOwn
+    CcfgM (GF := GF) γ σ ∗ ccfgOwn γ c T p1 ∗ ccfgOwn γ c T p2 ⊢
+      |==> (CcfgM γ σ' ∗ ccfgOwn γ c T p ∗ ccfgOwn γ c T p) := by
+  unfold CcfgM ccfgOwn
   iintro ⟨⟨%CM, Ha, %h⟩, Hk1, Hk2⟩
   ihave %he := ghostMapElem_agree (c, T) γ.ccfg _ _ p1 p2 $$ Hk1 Hk2
   subst he
@@ -597,9 +976,9 @@ theorem CcfgG_set (σ σ' : PState) (c : SID) (T p1 p2 p : Nat) (hc : σ'.cand =
     iexact Hk2
 
 /-- (stage 4) No candidacy yet: the empty map of commitments' configurations. -/
-theorem CcfgG_init (srvs : List SID) (g : Entry) (cv : List w8 → List SID) :
-    ghostMapAuth (GF := GF) γ.ccfg 1 (∅ : GMap (SID × Nat) Nat) ⊢ CcfgG γ (init srvs g cv) := by
-  unfold CcfgG
+theorem CcfgM_init (srvs : List SID) (g : Entry) (cv : List w8 → List SID) :
+    ghostMapAuth (GF := GF) γ.ccfg 1 (∅ : GMap (SID × Nat) Nat) ⊢ CcfgM γ (init srvs g cv) := by
+  unfold CcfgM
   iintro H
   iexists ∅
   isplitl [H]; · iexact H
@@ -607,6 +986,28 @@ theorem CcfgG_init (srvs : List SID) (g : Entry) (cv : List w8 → List SID) :
   refine ⟨fun c T => ?_, fun c T p h => by simp at h⟩
   show ((∅ : GMap (SID × Nat) Nat).lookup (c, T)).isSome = true ↔ (none : Option (Nat × Nat)) ≠ none
   simp
+
+
+theorem CcfgG_lookup (σ : PState) (c : SID) (T p : Nat) :
+    CcfgG (GF := GF) γ σ ∗ ccfgOwn γ c T p ⊢
+      CcfgG γ σ ∗ ccfgOwn γ c T p ∗ ⌜σ.cand c T ≠ none ∧ (σ.leader T = some c → σ.ccfg T = p)⌝ := by
+  unfold CcfgG
+  iintro ⟨⟨Hm, Hi⟩, Hk⟩
+  ihave ⟨Hm, Hk, %h⟩ := CcfgM_lookup γ σ c T p $$ [Hm Hk]
+  · iframe
+  iframe; ipureintro; exact h
+
+theorem CcfgG_set (σ σ' : PState) (c : SID) (T p1 p2 p : Nat) (hc : σ'.cand = σ.cand)
+    (hl : ∀ T', T' ≠ T → σ'.leader T' = σ.leader T' ∧ σ'.ccfg T' = σ.ccfg T')
+    (hT : ∀ c', σ'.leader T = some c' → c' = c ∧ σ'.ccfg T = p) (himg : ImgPres σ σ') :
+    CcfgG (GF := GF) γ σ ∗ ccfgOwn γ c T p1 ∗ ccfgOwn γ c T p2 ⊢
+      |==> (CcfgG γ σ' ∗ ccfgOwn γ c T p ∗ ccfgOwn γ c T p) := by
+  unfold CcfgG
+  iintro ⟨⟨Hm, Hi⟩, Hk1, Hk2⟩
+  imod CcfgM_set γ σ σ' c T p1 p2 p hc hl hT $$ [Hm Hk1 Hk2] with ⟨Hm, Hk1, Hk2⟩
+  · iframe
+  ihave Hi := ImgG_congr γ σ σ' (fun j _ m h => himg j m h) $$ Hi
+  imodintro; iframe
 
 /-- The snapshots stay known after any step. -/
 theorem SnapG_grow (σ σ' : PState) (hP : PInv σ) (hGr : Grows σ σ') :
@@ -696,11 +1097,11 @@ theorem HistG_grow_with (σ σ' : PState) (hP : PInv σ) (hGr : Grows σ σ')
   · iframe
   ihave Hs := SnapG_grow γ σ σ' hP hGr0 $$ Hs
   unfold OpsG
-  icases HO with ⟨%O, %hO, HO⟩
+  icases HO with ⟨%O, %hO, %hOc, HO⟩
   imodintro
   isplitr [HR]
   · iframe
-    ipureintro; exact OpsOK_mono hLc gCC hO
+    ipureintro; exact ⟨OpsOK_mono hLc gCC hO, hOc⟩
   · iexact HR
 
 theorem HistG_grow (σ σ' : PState) (hP : PInv σ) (hGr : Grows σ σ')
@@ -1182,7 +1583,7 @@ theorem H_AEok (σ : PState) (T prev pt : Nat) (ents : RLog) (lci : Nat) :
     HistG (GF := GF) γ σ ∗ aeValid γ T prev pt ents lci ⊢
       HistG γ σ ∗ ⌜AEok σ T prev pt ents lci⌝ := by
   unfold aeValid lciOk
-  iintro ⟨H, ⟨%ℓ, #Hl⟩, #Hp, #He, #Hc⟩
+  iintro ⟨H, ⟨%ℓ, #Hl⟩, #Hp, #He, #Hc, -⟩
   ihave ⟨H, %hl⟩ := H_leader_lookup γ σ T ℓ $$ [H]
   · isplitl [H]; iexact H; iexact Hl
   ihave ⟨H, %he⟩ := H_llog_lookup_list γ σ T ents (fun j => prev + 1 + j) $$ [H]
@@ -1298,6 +1699,47 @@ theorem alloc_srvs (f : SID → SState) (vs : List SID) (hnd : vs.Nodup) :
       have : i ≠ j := fun h => hj (h ▸ hi)
       simp only [if_neg this]
 
+/-- (#68 H2b, hook R9) A ghost variable per server. -/
+theorem alloc_imgs (f : SID → Img) (vs : List SID) (hnd : vs.Nodup) :
+    ⊢ |==> ∃ N : SID → GName, [∗list] i ∈ vs, ghostVar (GF := GF) (N i) 1 (f i) := by
+  induction vs with
+  | nil =>
+    iexists (fun _ => 0)
+    imodintro
+    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
+  | cons j rest ih =>
+    rw [List.nodup_cons] at hnd
+    obtain ⟨hj, hrest⟩ := hnd
+    imod ghostVar_alloc (GF := GF) (f j) with ⟨%c, Hc⟩
+    imod (ih hrest) with ⟨%N, HN⟩
+    iexists (fun y => if y = j then c else N y)
+    imodintro
+    iapply BigSepL.bigSepL_cons.2
+    isplitl [Hc]
+    · simp only [if_true]; iexact Hc
+    · iapply bigSepL_congr_mem rest (fun i => ghostVar (GF := GF) (N i) 1 (f i)) _ ?_ $$ HN
+      intro i hi
+      have : i ≠ j := fun h => hj (h ▸ hi)
+      simp only [if_neg this]
+
+/-- (#68 H2b, hook R9) A server's initial image: half in the invariant, two quarters out. -/
+theorem img_split (γ : GNames) (i : SID) (hi : i ∈ γ.srvs) :
+    ghostVar (GF := GF) (γ.img i) 1 (img0 γ.cv γ.g i) ⊢
+      imgSlot γ (init γ.srvs γ.g γ.cv) i ∗ imgQ γ i (img0 γ.cv γ.g i) ∗ imgQ γ i (img0 γ.cv γ.g i) := by
+  unfold imgSlot imgQ
+  iintro H
+  ihave ⟨H1, H2⟩ := (ghostVar_split_half (γ.img i) 1 _).1 $$ H
+  ihave ⟨H2, H3⟩ := (ghostVar_split_half (γ.img i) (1 : Qp).half _).1 $$ H2
+  isplitl [H1]
+  · iexists (img0 γ.cv γ.g i); iframe; ipureintro
+    refine ⟨rfl, by show 0 = (initSrv γ.cv γ.g i).vterm; unfold initSrv; split <;> rfl, ?_, ?_, Nat.le_refl _⟩
+    · simp [vsetOf, init, img0]
+    · show [] = ledOf (init γ.srvs γ.g γ.cv) i (initSrv γ.cv γ.g i).term
+      unfold ledOf; symm
+      apply List.filterMap_eq_nil_iff.2
+      intro T _; simp [init]
+  iframe
+
 theorem alloc_split (γ : GNames) (i : SID) (s : SState) (hs : s.dur.1 = 0 ∧ s.cidx = 0) :
     fullG (GF := GF) s (γ.term i, γ.dur i, γ.srv i, γ.slog i, γ.cidx i) ∗ i ↪[γ.srvSet]□ () ⊢
       srvG γ i s ∗
@@ -1329,15 +1771,22 @@ theorem H_voters_all (σ : PState) :
   iexact Hl
 
 theorem alloc_core (E : CoPset) (hnd : γ.srvs.Nodup) (hne : ∀ j ∈ γ.srvs, j ≠ [])
-    (hg1 : γ.g.term = 1) (hgk : γ.g.kind = kConfig) (hcv : cfgValid γ.srvs (γ.cv γ.g.data)) :
+    (hg1 : γ.g.term = 1) (hgk : γ.g.kind = kConfig) (hcv : cfgValid γ.srvs (γ.cv γ.g.data))
+    (hfx : γ.cfgFixed = true → ∀ j ∈ γ.srvs, j ∈ γ.cv γ.g.data) :
     HistG (GF := GF) γ (init γ.srvs γ.g γ.cv) ∗
       ([∗list] i ∈ γ.srvs, fullG (initSrv γ.cv γ.g i)
         (γ.term i, γ.dur i, γ.srv i, γ.slog i, γ.cidx i)) ∗
-      receipt 2 ∗ CcfgG γ (init γ.srvs γ.g γ.cv) ⊢ |={E}=> Inv γ ∗
-      [∗list] i ∈ γ.srvs, isSrv γ i ∗ srvOwn γ i (initSrv γ.cv γ.g i) ∗
+      receipt 2 ∗ CcfgM γ (init γ.srvs γ.g γ.cv) ∗
+      ([∗list] i ∈ γ.srvs, ghostVar (γ.img i) 1 (img0 γ.cv γ.g i)) ⊢ |={E}=> Inv γ ∗
+      ([∗list] i ∈ γ.srvs, isSrv γ i ∗ srvOwn γ i (initSrv γ.cv γ.g i) ∗
         durView γ i (1 : Qp).half 0 ∗ termCouple γ i (initSrv γ.cv γ.g i).term ∗
-        logCouple γ i (initSrv γ.cv γ.g i).log ∗ cidxCouple γ i 0 := by
-  iintro ⟨Hh, HN, Hr, Hcc⟩
+        logCouple γ i (initSrv γ.cv γ.g i).log ∗ cidxCouple γ i 0) ∗
+      ([∗list] i ∈ γ.srvs, imgQ γ i (img0 γ.cv γ.g i) ∗ imgQ γ i (img0 γ.cv γ.g i)) := by
+  iintro ⟨Hh, HN, Hr, Hcm, HI⟩
+  ihave HI := BigSepL.bigSepL_mono (fun {k i} hk => img_split γ i (List.mem_of_getElem? hk)) $$ HI
+  ihave ⟨HI, HQ⟩ := BigSepL.bigSepL_sep_eqv.1 $$ HI
+  ihave Hcc : CcfgG γ (init γ.srvs γ.g γ.cv) $$ [Hcm HI]
+  · unfold CcfgG ImgG; iframe
   ihave ⟨Hh, Hvs⟩ := H_voters_all γ (init γ.srvs γ.g γ.cv) $$ Hh
   rw [show (init γ.srvs γ.g γ.cv).srvs = γ.srvs from rfl]
   ihave H := BigSepL.bigSepL_sep_eqv.2 $$ [HN Hvs]
@@ -1349,12 +1798,13 @@ theorem alloc_core (E : CoPset) (hnd : γ.srvs.Nodup) (hne : ∀ j ∈ γ.srvs, 
   · inext
     iapply InvInner_close γ (init γ.srvs γ.g γ.cv) (initSrv γ.cv γ.g) 2 rfl
       (by simp [init]) ⟨init_inv γ.srvs γ.g γ.cv hnd hg1 hgk hcv, rfl, rfl, rfl,
-        init_kinds γ.srvs γ.g γ.cv hgk, hne⟩
+        init_kinds γ.srvs γ.g γ.cv hgk, hne,
+        fun hf => fixed_init γ.srvs γ.g γ.cv (hfx hf), lsa_init γ.srvs γ.g γ.cv⟩
     iframe
   imodintro
   isplitl [Hinv]
   · rw [Inv_unseal]; unfold InvDef; iexact Hinv
-  · iexact Hcl
+  · iframe
 
 /-! ### Snapshots (stage 2) -/
 
@@ -1513,6 +1963,22 @@ theorem H_pubOwn_bound (σ : PState) (j : SID) (T k : Nat) :
     HistG (GF := GF) γ σ ∗ pubOwn γ j T k ⊢
       HistG γ σ ∗ pubOwn γ j T k ∗ ⌜∀ k', σ.pubs T k' → σ.leader T = some j → k' ≤ k⌝ := by
   unfold HistG PubMaxG pubOwn
+  iintro ⟨⟨H0, H1, H2, H3, H4, H5, H6, H7, HO, HC, Hp, ⟨%PM, Ha, %h⟩, Hs⟩, Hk⟩
+  icombine Ha Hk gives %hlk
+  isplitl [H0 H1 H2 H3 H4 H5 H6 H7 HO HC Hp Ha Hs]
+  · iframe; ipureintro; exact h
+  isplitl [Hk]; · iexact Hk
+  ipureintro
+  intro k' hk' hl
+  obtain ⟨ℓ, m, hl', hpm, hkm⟩ := h.2 T k' hk'
+  rw [hl] at hl'; cases hl'
+  rw [hlk] at hpm; cases hpm; exact hkm
+
+/-- (#68 H2b, helper ci) The leader's bound on its publications, from half of it. -/
+theorem H_pubHalf_bound (σ : PState) (j : SID) (T k : Nat) :
+    HistG (GF := GF) γ σ ∗ pubHalf γ j T k ⊢
+      HistG γ σ ∗ pubHalf γ j T k ∗ ⌜∀ k', σ.pubs T k' → σ.leader T = some j → k' ≤ k⌝ := by
+  unfold HistG PubMaxG pubHalf
   iintro ⟨⟨H0, H1, H2, H3, H4, H5, H6, H7, HO, HC, Hp, ⟨%PM, Ha, %h⟩, Hs⟩, Hk⟩
   icombine Ha Hk gives %hlk
   isplitl [H0 H1 H2 H3 H4 H5 H6 H7 HO HC Hp Ha Hs]

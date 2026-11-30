@@ -43,6 +43,7 @@ theorem github_com.hashicorp.raft.Raft.pipelineDecode.wp_proof
     github_com.hashicorp.raft.Raft.pipelineDecode.spec (GF := GF) (hG := hG) :=
   fun r γ rc i T j s pI stopCh finCh γst γf tid => by
   wp_start as ⟨#Hr, #Hs, #Hp, #Hstop, Hcons, #Hfin, Hcl, Hnext, Htok⟩
+  ihave ⟨#HInv, -⟩ := isRaft_proto r γ rc i $$ Hr
   ihave ⟨#HcurT, ⟨%psf, #Hpeer⟩, #Hvj, #Hpl, -⟩ := replShared_core r γ i T j s $$ Hs
   ihave #Himm := isRaft_imm r γ rc i $$ Hr
   unfold raftImm
@@ -77,8 +78,8 @@ theorem github_com.hashicorp.raft.Raft.pipelineDecode.wp_proof
     wp_apply (sync.RWMutex.wp_RUnlock _ _) $$ [$Hrl $HP] as Hown
     imod qpool.giveBack peerLockN γpl _ ⊤ (by solve_ndisj) tid $$ [$Hplp $Hloan $Hown] with Htok
     unfold pipeFut
-    icases Hfut with ⟨%fI, %args, %resp, %rq, %snd, %prev, %pt, %ents, %lci, %ss, %rp, %Hfi, #Hargs,
-      #Haer, Hresp, Hpr, #HReq, #HResp, #HStart⟩
+    icases Hfut with ⟨%fI, %args, %resp, %rq, %prev, %pt, %ents, %lci, %ss, %rp, %Hfi, #Hargs,
+      #Haer, #Hpv, Hresp, Hpr, #Hra, #HReq, #HResp, #HStart⟩
     subst Hfi
     wp_auto
     wp_bind (App (Val #(methods fI.ty _ fI.v)) _)
@@ -116,8 +117,8 @@ theorem github_com.hashicorp.raft.Raft.pipelineDecode.wp_proof
     unfold pipeResp
     icases Hpr with (%Hf | %Hhb | #Hack)
     · exfalso; simp at Hf
-    · wp_apply (wp_updateLastAppended r γ rc i T j s args rq snd prev pt ents lci
-        DFrac.discard) $$ [$Hs $Hnext $Hargs] as ⟨Hnext, -⟩
+    · wp_apply (wp_updateLastAppended r γ rc i T j s args rq i prev pt ents lci
+        DFrac.discard) $$ [$Hs $Hnext $Hargs $HInv $Hpv] as ⟨Hnext, -⟩
       · iframe
         isplitr; · iapply aeBody_of_aeReq $$ Haer
         ileft; ipureintro; exact Hhb.2.1
@@ -127,11 +128,14 @@ theorem github_com.hashicorp.raft.Raft.pipelineDecode.wp_proof
       isplitl [Hlc3]; · iexact Hlc3
       isplitl [Hlc4]; · iexact Hlc4
       iexact Hlc5
-    · wp_apply (wp_updateLastAppended r γ rc i T j s args rq snd prev pt ents lci
-        DFrac.discard) $$ [$Hs $Hnext $Hargs] as ⟨Hnext, -⟩
+    · wp_apply (wp_updateLastAppended r γ rc i T j s args rq i prev pt ents lci
+        DFrac.discard) $$ [$Hs $Hnext $Hargs $HInv $Hpv] as ⟨Hnext, -⟩
       · iframe
         isplitr; · iapply aeBody_of_aeReq $$ Haer
-        iright; iexact Hack
+        iright; iframe Hack
+        iexists _
+        iunfold respAnn at Hra
+        iexact Hra
       wp_for_post
       iframe
       isplitl [Hlc2]; · iexact Hlc2

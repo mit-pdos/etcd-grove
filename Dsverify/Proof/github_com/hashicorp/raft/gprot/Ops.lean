@@ -88,8 +88,39 @@ theorem nodup_filter_idx (es : List Entry) :
         | succ j2 => exact congrArg (· + 1) (ih j1 j2 a b hnd h1 h2 ha hb hab)
 
 theorem opTok_eq (d : List w8) (n : Nat) :
-    opTok (GF := GF) γ d n ⊣⊢ d ↪[γ.ops] n ∗ ∃ L : RLog, CLb γ L ∗ ⌜L.length = n⌝ := by
+    opTok (GF := GF) γ d n ⊣⊢ d ↪[γ.ops] n ∗ (∃ L : RLog, CLb γ L ∗ ⌜L.length = n⌝) ∗ ⌜γ.cp d⌝ := by
   unfold opTok; exact .rfl
+
+/-- (#68 H2b, helper rf) A token's datum satisfies the clients' predicate. -/
+theorem opTok_cp (d : List w8) (n : Nat) : opTok (GF := GF) γ d n ⊢ opTok γ d n ∗ ⌜γ.cp d⌝ := by
+  iintro Ht
+  ihave ⟨Hf, HL, %hc⟩ := (opTok_eq γ d n).1 $$ Ht
+  isplitl [Hf HL]
+  · iapply (opTok_eq γ d n).2
+    iframe Hf HL
+    ipureintro; exact hc
+  · ipureintro; exact hc
+
+/-- (#68 H2b, helper rf) The data of a list of tokens satisfy the clients' predicate. -/
+theorem opToks_cp (cs : List Entry) :
+    ([∗list] e ∈ cs, ∃ n, opTok (GF := GF) γ e.data n) ⊢
+      ([∗list] e ∈ cs, ∃ n, opTok (GF := GF) γ e.data n) ∗ ⌜∀ e ∈ cs, γ.cp e.data⌝ := by
+  induction cs with
+  | nil => iintro H; iframe H; ipureintro; intro e he; simp at he
+  | cons e cs ih =>
+    iintro H
+    ihave ⟨⟨%n, Ht⟩, Hl⟩ := BigSepL.bigSepL_cons.1 $$ H
+    ihave ⟨Ht, %hc⟩ := opTok_cp γ e.data n $$ Ht
+    ihave ⟨Hl, %hcs⟩ := ih $$ Hl
+    isplitl [Ht Hl]
+    · iapply BigSepL.bigSepL_cons.2
+      iframe Hl
+      iexists n; iexact Ht
+    · ipureintro
+      intro e' he'
+      rcases List.mem_cons.mp he' with rfl | h
+      · exact hc
+      · exact hcs e' h
 
 theorem CLb_eq (L : RLog) : CLb (GF := GF) γ L ⊣⊢ monoListLbOwn γ.C L := by
   unfold CLb; exact .rfl
@@ -134,7 +165,7 @@ theorem absorb (C : RLog) (cs : List Entry) :
     intro O
     iintro ⟨HC, HO, Hl⟩
     ihave ⟨⟨%n, Ht⟩, Hl⟩ := BigSepL.bigSepL_cons.1 $$ Hl
-    ihave ⟨Hf, %L, #HL, %hLn⟩ := (opTok_eq γ e.data n).1 $$ Ht
+    ihave ⟨Hf, ⟨%L, #HL, %hLn⟩, -⟩ := (opTok_eq γ e.data n).1 $$ Ht
     ihave #HL := (CLb_eq γ L).1 $$ HL
     ihave %hpre := mono_list_auth_lb_valid γ.C 1 C L $$ HC HL
     have hn : n ≤ C.length := by rw [← hLn]; exact hpre.2.length_le
@@ -185,14 +216,14 @@ theorem HistG_cmd (σ σ' : PState) (hP : PInv σ) (hGr : Grows σ σ')
     (hv : σ'.votes = σ.votes) (ha : σ'.acked = σ.acked) (hcm : σ'.commits = σ.commits)
     (hC : σ'.C = σ.C) (ks : List (Nat × Nat)) (oLl : ∀ p, p ∉ ks → llogF σ' p = llogF σ p)
     (hpub : σ'.pubs = σ.pubs := by rfl) :
-    HistG (GF := GF) γ σ ⊢ ∃ O : GMap (List w8) Nat, ⌜OpsOK σ O⌝ ∗
+    HistG (GF := GF) γ σ ⊢ ∃ O : GMap (List w8) Nat, ⌜OpsOK σ O ∧ OpsCp γ O⌝ ∗
       ([∗map] d ↦ n ∈ O, d ↪[γ.ops] n) ∗ monoListAuthOwn γ.C 1 σ.C ∗
-      (∀ O' : GMap (List w8) Nat, ⌜OpsOK σ' O'⌝ -∗ ([∗map] d ↦ n ∈ O', d ↪[γ.ops] n) -∗
+      (∀ O' : GMap (List w8) Nat, ⌜OpsOK σ' O' ∧ OpsCp γ O'⌝ -∗ ([∗map] d ↦ n ∈ O', d ↪[γ.ops] n) -∗
         monoListAuthOwn γ.C 1 σ.C -∗ |==> HistG γ σ') := by
   unfold HistG OpsG
-  iintro ⟨Hl, Hll, Hl0, Hc, Hv, Ha, Hcm, Hvs, ⟨%O, %hO, HO⟩, HC, Hp, Hpm, Hs⟩
+  iintro ⟨Hl, Hll, Hl0, Hc, Hv, Ha, Hcm, Hvs, ⟨%O, %hO, %hOc, HO⟩, HC, Hp, Hpm, Hs⟩
   iexists O
-  isplitr; · ipureintro; exact hO
+  isplitr; · ipureintro; exact ⟨hO, hOc⟩
   isplitl [HO]; · iexact HO
   isplitl [HC]; · iexact HC
   iintro %O' %hO' HO' HC
@@ -257,13 +288,21 @@ theorem H_ops (σ : PState) :
     HistG (GF := GF) γ σ ⊢ ∃ O : GMap (List w8) Nat, ⌜OpsOK σ O⌝ ∗
       ([∗map] d ↦ n ∈ O, d ↪[γ.ops] n) ∗ (([∗map] d ↦ n ∈ O, d ↪[γ.ops] n) -∗ HistG γ σ) := by
   unfold HistG OpsG
-  iintro ⟨Hl, Hll, Hl0, Hc, Hv, Ha, Hcm, Hvs, ⟨%O, %hO, HO⟩, HC⟩
+  iintro ⟨Hl, Hll, Hl0, Hc, Hv, Ha, Hcm, Hvs, ⟨%O, %hO, %hOc, HO⟩, HC⟩
   iexists O
   isplitr; · ipureintro; exact hO
   isplitl [HO]; · iexact HO
   iintro HO
   iframe
-  ipureintro; exact hO
+  ipureintro; exact ⟨hO, hOc⟩
+
+/-- (#68 H2b, helper rf) The operation tokens' data satisfy the clients' predicate. -/
+theorem H_ops_cp (σ : PState) : HistG (GF := GF) γ σ ⊢ HistG γ σ ∗ ∃ O : GMap (List w8) Nat, ⌜OpsOK σ O ∧ OpsCp γ O⌝ := by
+  unfold HistG OpsG
+  iintro ⟨Hl, Hll, Hl0, Hc, Hv, Ha, Hcm, Hvs, ⟨%O, %hO, %hOc, HO⟩, HC⟩
+  isplitl
+  · iframe; ipureintro; exact ⟨hO, hOc⟩
+  · iexists O; ipureintro; exact ⟨hO, hOc⟩
 
 /-- The token facts after a leader append whose commands' tokens were taken in (`absorb`). -/
 theorem OpsOK_append (σ : PState) (i : SID) (es : RLog) (hP : PInv σ)
@@ -325,7 +364,8 @@ theorem OpsOK_append (σ : PState) (i : SID) (es : RLog) (hP : PInv σ)
           have := hO.1 _ _ _ (C_llog σ y e' hP he') hk'
           rw [hd'] at this; exact this hnone
 
-theorem opTok_new (M : GMap (List w8) Nat) (d : List w8) (L : RLog) (hd : M.lookup d = none) :
+theorem opTok_new (M : GMap (List w8) Nat) (d : List w8) (L : RLog) (hd : M.lookup d = none)
+    (hcp : γ.cp d) :
     opsAuth (GF := GF) γ M ∗ CLb γ L ⊢
       |==> (opsAuth γ (M.insert d L.length) ∗ opTok γ d L.length) := by
   unfold opsAuth
@@ -335,25 +375,30 @@ theorem opTok_new (M : GMap (List w8) Nat) (d : List w8) (L : RLog) (hd : M.look
   isplitl [Ha]; · iexact Ha
   iapply (opTok_eq γ d L.length).2
   isplitl [Hf]; · iexact Hf
-  iexists L
-  isplitr; · iexact HL
-  ipureintro; rfl
+  isplitr
+  · iexists L
+    isplitr; · iexact HL
+    ipureintro; rfl
+  · ipureintro; exact hcp
 
 /-- **leaderAppend with commands**: as `leaderAppend_upd` (which it replaces in `dispatchLogs`),
 for entries that are commands, no-ops or (stage 2) barriers, each command's token going into the
 invariant (a barrier has none). -/
 theorem leaderAppendCmd_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) (es : RLog)
-    (hes : ∀ e ∈ es, e.term = s.term ∧ (e.kind = kCommand ∨ e.kind = kNoop ∨ e.kind = kBarrier)) :
+    (hes : ∀ e ∈ es, e.term = s.term ∧ (e.kind = kCommand ∨ e.kind = kNoop ∨ e.kind = kBarrier))
+    (m m1 : Img) :
     Inv (GF := GF) γ ∗ srvOwn γ i s ∗ logCouple γ i s.log ∗ leaderIs γ s.term i ∗
       receipt es.length ∗
-      ([∗list] e ∈ es.filter (fun e => decide (e.kind = kCommand)), ∃ n, opTok γ e.data n) ⊢
+      ([∗list] e ∈ es.filter (fun e => decide (e.kind = kCommand)), ∃ n, opTok γ e.data n) ∗
+      imgQ γ i m ∗ imgQ γ i m1 ⊢
       |={E}=>
       srvOwn γ i { s with log := s.log ++ es } ∗ logCouple γ i (s.log ++ es) ∗
-      ([∗list] k ↦ e ∈ es, llogIdx γ s.term (s.log.length + 1 + k) e) := by
+      ([∗list] k ↦ e ∈ es, llogIdx γ s.term (s.log.length + 1 + k) e) ∗
+      imgQ γ i (m.app s.term es) ∗ imgQ γ i (m.app s.term es) ∗ ⌜m1 = m⌝ := by
   apply Inv_upd γ E hE
   intro σ
   unfold InvBody
-  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ho, Hlc, #Hl, Hrs, Htoks⟩
+  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ho, Hlc, #Hl, Hrs, Htoks, Hq, Hq1⟩
   ihave ⟨Hh, %hl⟩ := H_leader_lookup γ σ s.term i $$ [Hh]
   · isplitl [Hh]; iexact Hh; iexact Hl
   ihave ⟨Hh, Hi, Hcl, Ho, %hh⟩ := srvOwn_open γ σ hg i s $$ [Hh Hs Ho]
@@ -406,29 +451,39 @@ theorem leaderAppendCmd_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : S
   ihave Hi := (srvG_eq γ i { σ.srv i with log := (σ.srv i).log ++ es }).2 $$ [Ht Hd Hsv Hlg Hc]
   · iframe
   ihave Hs := Hcl $$ %{ σ.srv i with log := (σ.srv i).log ++ es } Hi
-  ihave ⟨%O, %hO, HO, HC, Hclose⟩ := HistG_cmd γ σ (leaderAppend σ i es) hP hGr rfl rfl rfl rfl
+  ihave ⟨%O, %hOO, HO, HC, Hclose⟩ := HistG_cmd γ σ (leaderAppend σ i es) hP hGr rfl rfl rfl rfl
     rfl rfl rfl ((List.range es.length).map (fun k => (σ.term i, (σ.log i).length + 1 + k))) oLl
     $$ Hh
+  obtain ⟨hO, hOc⟩ := hOO
+  ihave ⟨Htoks, %hcs⟩ := opToks_cp γ (es.filter (fun e => decide (e.kind = kCommand))) $$ Htoks
   ihave ⟨%O', HC, HO', %hab⟩ := absorb γ σ.C (es.filter (fun e => decide (e.kind = kCommand))) O
     $$ [HC HO Htoks]
   · iframe
   obtain ⟨h1, h2, h3, h4⟩ := hab
   imod Hclose $$ %O' [] HO' HC with Hh
-  · ipureintro; exact OpsOK_append σ i es hP hpreA O O' hO h1 h2 h3 h4
+  · ipureintro
+    refine ⟨OpsOK_append σ i es hP hpreA O O' hO h1 h2 h3 h4, fun d n hn => ?_⟩
+    rcases h2 d n hn with h | ⟨-, ⟨e, he, rfl⟩, -⟩
+    · exact hOc d n h
+    · exact hcs e he
   ihave ⟨Hh, #Hents⟩ := H_llog_get_list γ (leaderAppend σ i es) (σ.srv i).term es
     (fun k => (σ.srv i).log.length + 1 + k) hnew $$ Hh
   ihave Hr := (receipt_add (GF := GF) (σ.maxT + σ.maxI) es.length).2 $$ [Hr Hrs]
+  · iframe
+  imod CcfgG_appStep γ σ hg i hi hi' hl es m m1 $$ [Hcc Hq Hq1] with ⟨Hcc, Hq, Hq1, %hq⟩
   · iframe
   imodintro
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (leaderAppend σ i es)
       (upd σ.srv i { σ.srv i with log := (σ.srv i).log ++ es }) (σ.maxT + σ.maxI + es.length) rfl
-      hrc (GInv_step hg hP' hGr (leaderAppend_kinds σ i es hP hpreA hg.2.2.2.2.1))
+      hrc (GInv_step hg hP' hGr (leaderAppend_kinds σ i es hP hpreA hg.2.2.2.2.1) (GX_leaderAppend hg i es hpreA.1 hpreA.2.1 (fun e he => by rcases (hpreA.2.2 e he).2 with h | h | h <;> rw [h] <;> decide)))
     iframe
-    iapply CcfgG_congr γ σ (leaderAppend σ i es) rfl rfl rfl $$ Hcc
   isplitl [Ho]; · iexact Ho
   isplitl [Hlc]; · iframe; iexact Hv
-  iexact Hents
+  isplitr; · iexact Hents
+  isplitl [Hq]; · iexact Hq
+  isplitl [Hq1]; · iexact Hq1
+  ipureintro; exact hq
 
 theorem cmd_not_committed (E : CoPset) (hE : ↑gprotN ⊆ E) (d : List w8) (n k : Nat) (e : Entry) :
     Inv (GF := GF) γ ∗ opTok γ d n ∗ CIdx γ k e ⊢ |={E}=>
@@ -444,7 +499,7 @@ theorem cmd_not_committed (E : CoPset) (hE : ↑gprotN ⊆ E) (d : List w8) (n k
     ihave ⟨%O, %hO, HO, Hcl⟩ := H_ops γ σ $$ Hh
     have hne := hO.1 _ _ _ hl hcd.1
     rw [hcd.2] at hne
-    ihave ⟨Hf, %L, #HL, %hLn⟩ := (opTok_eq γ d n).1 $$ Ht
+    ihave ⟨Hf, ⟨%L, #HL, %hLn⟩, -⟩ := (opTok_eq γ d n).1 $$ Ht
     ihave ⟨HO, Hf, %hfr⟩ := ops_excl γ O d n $$ [HO Hf]
     · iframe
     exact absurd hfr hne
@@ -505,6 +560,48 @@ theorem cmd_unique (E : CoPset) (hE : ↑gprotN ⊆ E) (k1 k2 : Nat) (e1 e2 : En
   ipureintro
   intro hk1 hk2 hd
   exact hO.2.1 _ _ _ _ _ _ (C_llog σ k1 e1 hg.1 hC1) (C_llog σ k2 e2 hg.1 hC2) hk1 hk2 hd
+
+/-- (#68 H2b, helper rf) **Every command of a leader log satisfies the clients' predicate** (its token is
+in the invariant, `OpsOK`, and every token's datum satisfies it, `OpsCp`). -/
+theorem llogIdx_cp (E : CoPset) (hE : ↑gprotN ⊆ E) (T k : Nat) (e : Entry) :
+    Inv (GF := GF) γ ∗ llogIdx γ T k e ⊢ |={E}=> ⌜e.kind = kCommand → γ.cp e.data⌝ := by
+  apply Inv_read γ E hE
+  intro σ
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr⟩, #Hl⟩
+  ihave ⟨Hh, %hl⟩ := H_llog_lookup γ σ T k e $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hl
+  ihave ⟨Hh, %O, %hO⟩ := H_ops_cp γ σ $$ Hh
+  isplitl [Hh Hs Hr]
+  · iframe; ipureintro; exact hg
+  ipureintro
+  intro hk
+  have hne := hO.1.1 T k e hl hk
+  cases h : O.lookup e.data with
+  | none => exact absurd h hne
+  | some n => exact hO.2 e.data n h
+
+/-- (#68 H2b, helper rf) The commands of a valid request's entries (`aeValid`'s `llogIdx`s) satisfy the
+clients' predicate. -/
+theorem llogIdx_list_cp (E : CoPset) (hE : ↑gprotN ⊆ E) (T : Nat) (ents : List Entry) :
+    ∀ key : Nat → Nat, Inv (GF := GF) γ ∗ ([∗list] j ↦ e ∈ ents, llogIdx γ T (key j) e) ⊢
+      |={E}=> ⌜∀ e ∈ ents, e.kind = kCommand → γ.cp e.data⌝ := by
+  induction ents with
+  | nil => intro key; iintro -; imodintro; ipureintro; intro e he; simp at he
+  | cons e ents ih =>
+    intro key
+    iintro ⟨#Hinv, #Hl⟩
+    ihave ⟨#He, #Hr⟩ := BigSepL.bigSepL_cons.1 $$ Hl
+    imod llogIdx_cp γ E hE T (key 0) e $$ [Hinv He] with %h1
+    · iframe Hinv He
+    imod ih (fun j => key (j + 1)) $$ [Hinv Hr] with %h2
+    · iframe Hinv Hr
+    imodintro
+    ipureintro
+    intro e' he'
+    rcases List.mem_cons.mp he' with rfl | h
+    · exact h1
+    · exact h2 e' h
 
 /-- A snapshot of the committed log covering given index facts and earlier snapshots. -/
 theorem CLb_cover (E : CoPset) (hE : ↑gprotN ⊆ E) (ks : List (Nat × Entry)) (Ls : List RLog) :

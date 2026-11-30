@@ -32,7 +32,7 @@ open github_com.hashicorp.raft proto gprot
 
 theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     github_com.hashicorp.raft.raftState.getCommitIndex.spec (GF := GF) (hG := hG) := by
-  constructor
+  refine ⟨?_, ?_, ?_⟩
   · intro r γ rc i s
     wp_start as ⟨#HInv, #Hcell, #Hdur, Hs⟩
     wp_method_call; wp_call
@@ -48,7 +48,7 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
-    icases Hi with ⟨%t, Hpt, Hc⟩
+    icases Hi with ⟨%t, Hpt, Hc, #Hp, Ha⟩
     iexists t
     iframe Hpt
     iintro Hpt
@@ -60,8 +60,8 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     icombine Hcv Hc gives %ht
     imod Hclose2 $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hrest] HXs with -
     · iframe
-    imod Hclose $$ [Hpt Hc] with -
-    · inext; iexists t; iframe
+    imod Hclose $$ [Hpt Hc Ha] with -
+    · inext; iexists t; iframe; iframe #
     imodintro
     wp_auto
     have hs' : X.s = s := (Prod.mk.inj hs.2).1
@@ -83,7 +83,7 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
-    icases Hi with ⟨%c, Hpt, Hc⟩
+    icases Hi with ⟨%c, Hpt, Hc, #Hp, Ha⟩
     iexists c
     iframe Hpt
     iintro Hpt
@@ -96,13 +96,44 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     · iframe #; iframe
     imod Hclose2 $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hrest] HXs with -
     · iframe
-    imod Hclose $$ [Hpt Hc] with -
-    · inext; iexists c; iframe
+    imod Hclose $$ [Hpt Hc Ha] with -
+    · inext; iexists c; iframe; iframe #
     imodintro
     wp_auto
     iapply HΦ
-    rw [← ht.2]
-    iexact Hres
+    isplitl [Hres]
+    · rw [← ht.2]
+      iexact Hres
+    iexact Hp
+  · intro r γ rc i k
+    wp_start as ⟨#Hcell, #Hlb⟩
+    wp_method_call; wp_call
+    wp_auto
+    wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
+    · iPkgInit
+    iintro Hnc
+    unfold cidxCell
+    imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hcell with ⟨Hi, Hclose⟩
+    iframe Hnc
+    iapply fupd_mask_intro Std.LawfulSet.empty_subset
+    iintro Hmask
+    inext
+    icases Hi with ⟨%c, Hpt, Hc, #Hp, Ha⟩
+    iexists c
+    iframe Hpt
+    iintro Hpt
+    imod Hmask with -
+    ihave %hk : ⌜k ≤ uint.nat c⌝ $$ [Ha]
+    · unfold cidxLb
+      ihave %Hv := monoNatLbOwn_valid _ _ _ _ $$ Ha Hlb
+      ipureintro; exact Hv.2
+    imod Hclose $$ [Hpt Hc Ha] with -
+    · inext; iexists c; iframe; iframe #
+    imodintro
+    wp_auto
+    iapply HΦ
+    iframe #
+    try (ipureintro; exact hk)
 
 end proof
 

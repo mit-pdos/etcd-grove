@@ -29,13 +29,29 @@ open github_com.hashicorp.raft proto
 theorem github_com.hashicorp.raft.Raft.State.wp_proof
     (wp_getState : github_com.hashicorp.raft.raftState.getState.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.State.spec (GF := GF) (hG := hG) := by
-  intro r γ rc i
-  wp_start as #Hr
-  ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
-  wp_auto
-  wp_apply wp_getState.2 $$ [$Hsc] as %st %Hst
-  iapply HΦ
-  itrivial
+  refine ⟨?_, ?_, ?_⟩
+  · intro r γ rc i st
+    wp_start as ⟨#Hr, Hq⟩
+    ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
+    wp_auto
+    unfold roleW
+    wp_apply wp_getState.1 $$ [$Hsc $Hq] as Hq
+    iapply HΦ
+    iexact Hq
+  · intro r γ rc i
+    wp_start as #Hr
+    ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
+    wp_auto
+    wp_apply wp_getState.2.1 $$ [$Hsc] as %st %Hst
+    iapply HΦ
+    itrivial
+  · -- (#68 H2b, helper rx) the client's peek at the read
+    intro r γ rc i Q
+    wp_start as ⟨#Hr, Hpeek⟩
+    ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
+    wp_auto
+    wp_apply wp_getState.2.2 r rc i Q $$ [$Hsc $Hpeek] as %st HQ
+    iapply HΦ $$ HQ
 
 end proof
 

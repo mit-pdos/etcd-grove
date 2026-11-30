@@ -40,7 +40,7 @@ theorem github_com.hashicorp.raft.Raft.setNewLogs.wp_proof
   wp_auto
   wp_apply wp_config $$ [$Hr] as %c %Hc
   have hmax : 1 ≤ uint.nat c.MaxAppendEntries' ∧ uint.nat c.MaxAppendEntries' ≤ 64 := by
-    unfold cfgOk at Hc; exact ⟨Hc.2.2.2.2.2.2.2.2.1, Hc.2.2.2.2.2.2.2.2.2.1⟩
+    unfold cfgOk at Hc; exact ⟨Hc.2.2.2.2.2.2.2.1, Hc.2.2.2.2.2.2.2.2.1⟩
   wp_apply (wp_slice_make3 (V := Loc) (W64 0) c.MaxAppendEntries' (by word)) as %sl0 ⟨Hsl, Hcap, %Hslcap⟩
   wp_apply wp_min
   ihave #Hinv := (isRaft_proto r γ rc i).trans sep_elim_left $$ Hr
@@ -49,7 +49,8 @@ theorem github_com.hashicorp.raft.Raft.setNewLogs.wp_proof
   ihave HI : iprop(∃ (iv : w64) (sl : GoSlice) (ptrs : List Loc) (ents : List Entry),
       "i" ∷ i_ptr ↦ iv ∗ "Hreq" ∷ req ↦ { rq with Entries' := sl } ∗ "Hsl" ∷ sl ↦* ptrs ∗
       "Hcap" ∷ ownSliceCap Loc sl (DFrac.own 1) ∗
-      "%Hlen" ∷ ⌜uint.nat iv = uint.nat nextIndex + ents.length ∧ ptrs.length = ents.length⌝ ∗
+      "%Hlen" ∷ ⌜uint.nat iv = uint.nat nextIndex + ents.length ∧ ptrs.length = ents.length ∧
+        ents.length ≤ uint.nat c.MaxAppendEntries'⌝ ∗
       "#Hptrs" ∷ ([∗list] j ↦ p ∈ ptrs, ∃ e, ⌜ents[j]? = some e⌝ ∗ logPtr p (prev + 1 + j) e) ∗
       "#Hok" ∷ orStale γ i T (entsOk γ T prev ents)) $$ [i Hreq Hsl Hcap]
   · iexists nextIndex, sl0, [], []
@@ -97,11 +98,20 @@ theorem github_com.hashicorp.raft.Raft.setNewLogs.wp_proof
     have hidx : uint.nat iv = prev + 1 + ents.length := by omega
     isplitr
     · ipureintro
-      constructor
+      refine ⟨?_, ?_, ?_⟩
       · simp only [List.length_append, List.length_singleton]; word
       · simp only [List.length_append, List.length_singleton]; omega
+      · simp only [List.length_append, List.length_singleton]
+        have hA : uint.Z iv ≤ uint.Z (nextIndex + c.MaxAppendEntries' - W64 1) := by
+          split at Hif
+          · exact Hif
+          · omega
+        have h1 := Hlen.1
+        have h2 := Hk.2
+        have h3 := hmax
+        word
     isplitr
-    · iapply ptrs_snoc ptrs ents prev «$r0_ptr» e Hlen.2
+    · iapply ptrs_snoc ptrs ents prev «$r0_ptr» e Hlen.2.1
       iframe #
       unfold logPtr
       iexists lv
@@ -122,10 +132,12 @@ theorem github_com.hashicorp.raft.Raft.setNewLogs.wp_proof
   isplitr; · ipureintro; rfl
   iexists ents
   iframe #
-  unfold entPtrs
-  iexists ptrs
-  iframe #
-  ipureintro; exact Hlen.2
+  isplitl
+  · unfold entPtrs
+    iexists ptrs
+    iframe #
+    ipureintro; exact Hlen.2.1
+  · ipureintro; have := Hlen.2.2; omega
 
 end proof
 

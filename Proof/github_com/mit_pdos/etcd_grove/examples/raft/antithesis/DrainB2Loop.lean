@@ -205,7 +205,7 @@ theorem nodeOwnB2HD_dead_intro (c : Loc) (γ : AntNamesB2) (j : Fin γ.R.N) (n :
     (x : CrashNames) (g : Nat) (D : RaftState) (hn : HardStateM)
     (hvn : ViewNormal v) (hdr : DiskRel v dk) (hre : γ.mode.Restarts' = true)
     (hsto : rs.storage = interface.ok ⟨go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.bootStorage.ty, #si⟩)
-    (hD : StorageHolds D (diskContents dk) ∧ uint.Z D.term ≤ uint.Z rs.tc) :
+    (hD : StorageHoldsTV D (diskContents dk) ∧ uint.Z D.term ≤ uint.Z rs.tc) :
     n.[H.node, go!"disk"] ↦□ d ∗ n.[H.node, go!"rn"] ↦ rn ∗ n.[H.node, go!"store"] ↦ ms ∗
       n.[H.node, go!"role"] ↦ role ∗ n.[H.node, go!"hs"] ↦ hsl ∗ n.[H.node, go!"cause"] ↦ cl ∗
       n.[H.node, go!"applied"] ↦ applied ∗ n.[H.node, go!"conf"] ↦ csl ∗ killOwn n true fuse ∗

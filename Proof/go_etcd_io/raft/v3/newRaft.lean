@@ -1149,7 +1149,7 @@ theorem newRaft.wp_proof
         SnpOk.of_none rfl rfl rfl rfl, rfl⟩
       (fun h => absurd rfl h) (PrvalsOk.not_leader (by simp only [s2]; decide)) (LogNsOk.off rfl)
       (XfOk.nil (ht := fun h => absurd h (by simp only [s2]; decide)) (h0 := by
-          simp only [s2]; first | exact Ht0 | (unfold raisedTerm; split <;> omega))
+          simp only [s2]; first | exact Ht0 | (unfold raisedTerm at Ht0 ⊢; split at Ht0 <;> split <;> omega))
         (h1 := fun h => absurd h (by simp only [s2]; decide))) (LqOk.nil _ _)
       $$ Hro Hlg0 Htrk HL Hnil1 Hcap1 Hnil2 Hcap2 Hmisc Hob Hns0 Hsc0
     try wp_auto
@@ -1653,7 +1653,11 @@ theorem newRaft.wp_proof
       ⟨fun h => absurd h Bool.false_ne_true,
         SnpOk.of_none rfl rfl rfl rfl, rfl⟩
       (fun h => absurd rfl h) (PrvalsOk.not_leader (by simp only [s2]; decide)) (LogNsOk.off rfl)
-      (XfOk.nil (ht := fun h => absurd h (by simp only [s2]; decide)) (h0 := Ht0)
+      (XfOk.nil (ht := fun h => absurd h (by simp only [s2]; decide)) (h0 := by
+          have HlT0 : uint.Z (plogLast σ.prev σ.ents).term' ≤ uint.Z hs.Term' := by
+            rw [Hp0, He0]; show uint.Z (W64 0) ≤ _; have := word.unsigned_range hs.Term'
+            have : uint.Z (W64 0) = 0 := rfl; omega
+          rw [raisedTerm_noop _ _ HlT0] at Ht0; simp only [s2]; exact Ht0)
         (h1 := fun h => absurd h (by simp only [s2]; decide))) (LqOk.nil _ _)
       $$ Hro Hlg0 Htrk HL Hnil1 Hcap1 Hnil2 Hcap2 Hmisc Hob Hns0 Hsc0
     try wp_auto

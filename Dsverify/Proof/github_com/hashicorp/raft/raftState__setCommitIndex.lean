@@ -40,9 +40,10 @@ theorem github_com.hashicorp.raft.raftState.setCommitIndex.wp_proof :
   iintro Hnc
   unfold cidxCell cidxV
   imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hcell with ⟨Hi, Hclose⟩
-  icases Hi with ⟨%t, >Hpt, >Hc⟩
+  icases Hi with ⟨%t, >Hpt, >Hc, -, >Ha⟩
   ihave Hu := Hupd $$ %(uint.nat t) Hc
-  imod Hu $$ Hnc with ⟨Hnc, Hc, HQ⟩
+  imod Hu $$ Hnc with ⟨Hnc, %hle, Hc, #Hprov, HQ⟩
+  imod (mono_nat_own_update (uint.nat x) hle) $$ Ha with ⟨Ha, #Hlb⟩
   iframe Hnc
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
   iintro Hmask
@@ -51,11 +52,13 @@ theorem github_com.hashicorp.raft.raftState.setCommitIndex.wp_proof :
   iframe Hpt
   iintro Hpt
   imod Hmask with -
-  imod Hclose $$ [Hpt Hc] with -
-  · inext; iexists x; iframe
+  imod Hclose $$ [Hpt Hc Ha] with -
+  · inext; iexists x; iframe; iframe #
   imodintro
   wp_auto
-  iapply HΦ $$ HQ
+  iapply HΦ
+  iframe HQ
+  unfold cidxLb; iexact Hlb
 
 end proof
 

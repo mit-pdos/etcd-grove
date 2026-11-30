@@ -37,8 +37,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
     (wp_isHeartbeat : github_com.hashicorp.raft.examples.hraftnet.rpctransport.isHeartbeat.spec (GF := GF) (hG := hG))
     (wp_deliver : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.deliver.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendEntries.spec (GF := GF) (hG := hG) := by
-  intro s γ snapP i W C args reply w v snd T prev pt ents lci ss
-  wp_start as ⟨#Hs, Hargs, Hown, Hreq, Hrep⟩
+  intro s γ snapP wa i W C args reply w v snd T prev pt ents lci ss
+  wp_start as ⟨#Hs, Hargs, Hown, Hreq, Hwr, Hrep⟩
   unfold isRcv
   icases Hs with ⟨%t, #Hs, #Ht⟩
   unfold aeReqOwn hdrOwn
@@ -66,16 +66,15 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
   (try (irename : ("_" ∷ True : IProp GF) => Hjunk; iclear Hjunk))
   (try wp_auto)
   wp_apply wp_isHeartbeat $$ [$Hp $Hd' $Hc' $Hptrs] as %b ⟨Hp, -, -, -, %Hb⟩
+  ipersist Hp
   (try wp_auto)
   have hnums : uint.nat w.Term' = T ∧ uint.nat w.PrevLogEntry' = prev ∧ uint.nat w.PrevLogTerm' = pt ∧
       uint.nat w.LeaderCommitIndex' = lci := by
     rw [hwT, hwprev, hwpt, hwlci]; exact ⟨hT, hprev, hpt, hlci⟩
   have hpvw : w.Hdr'.ProtocolVersion' = W64 3 := by rw [Hpv]; exact hpv3
-  wp_apply (wp_deliver t γ snapP i W C _ _ b
+  wp_apply (wp_deliver t γ snapP wa i W C _ _ b
       (github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.AppendEntriesResponse.ty
-        (fun q => iprop(∃ rp : github_com.hashicorp.raft.AppendEntriesResponse, q ↦ rp ∗
-          github_com.hashicorp.raft.aeResp γ rp i T (prev + ents.length)
-            (github_com.hashicorp.raft.isHb prev ents lci) ss)))) $$ [$Ht Hp Hlp Hval Hhist]
+        (github_com.hashicorp.raft.aeRespQ γ (wa i) i snd T prev pt ents lci ss))) $$ [$Ht Hp Hlp Hval Hhist Hwr]
     as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
   · iintro %ch %γc #Hb
     isplit
@@ -86,7 +85,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
       ileft
       unfold github_com.hashicorp.raft.aeRpcP
       iexists p, _, snd, T, prev, pt, ents, lci, ss, γc
-      iframe Hp Hb
+      iframe Hp Hb Hwr
       isplitr
       · ipureintro; rfl
       unfold github_com.hashicorp.raft.aeReq github_com.hashicorp.raft.hdrOk
@@ -125,8 +124,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
         ipureintro; rfl
       ipureintro; rfl
   subst Herr Hres
-  unfold github_com.hashicorp.raft.rpcRespP
-  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv⟩)
+  unfold github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.aeRespQ
+  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv, HA, -⟩)
   · iunfold github_com.hashicorp.raft.errOk at Heok
     icases Heok with ⟨%x, %Hx, #HE⟩
     rw [Hx]
@@ -149,7 +148,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
       isplitr
       · iapply ownSlice_nil
       · iapply ownSlice_nil
-    · ileft; ipureintro; rfl
+    · isplitl
+      · ileft; ipureintro; rfl
+      · unfold wAnn; ileft; ipureintro; rfl
   · rw [Hen, Hrq]
     wp_auto
     iunfold github_com.hashicorp.raft.aeResp at Hrv
@@ -169,12 +170,14 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
       isplitr
       · ipureintro; rfl
       iframe Hi1 Hd1
-    · iright
-      isplitr
-      · ipureintro; rfl
-      iframe Hterm Hg
-      ipureintro
-      exact ⟨snd', Hpv3, rfl, rfl⟩
+    · isplitr [HA]
+      · iright
+        isplitr
+        · ipureintro; rfl
+        iframe Hterm Hg
+        ipureintro
+        exact ⟨snd', Hpv3, rfl, rfl⟩
+      · unfold wAnn; iright; iexact HA
 
 end proof
 

@@ -374,7 +374,8 @@ theorem github_com.hashicorp.raft.leader.dispatch_gen
         ([∗list] e ∈ es.filter (fun e => decide (e.kind = kCommand)), ∃ n, opTok γ e.data n) ∗ A ⊢
         |==> (logWin γ rc i (.store (s.log.length + 1) es) ∗
         (logWin γ rc i (.store (s.log.length + 1) es) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs,
-          rc.ownL A ∗ (rc.ownL (A.store (s.log.length + 1) es) ={∅, ⊤ \ ↑storeN}=∗
+          rc.ownL A ∗ (rc.ownL (A.store (s.log.length + 1) es) ∗ rc.hk.img.ar i (.store (s.log.length + 1) es)
+            ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.store (s.log.length + 1) es) ∗
             srvV rc { s with log := s.log ++ es } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc D g' ∗
             ([∗list] k ↦ e ∈ es, llogIdx γ s.term (s.log.length + 1 + k) e) ∗ B))))) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
@@ -412,7 +413,7 @@ theorem github_com.hashicorp.raft.leader.dispatch_gen
   unfold leaderOwnM
   icases Hl with ⟨%cc, %cm, %infl, %fs0, %rs, %rmap, %nt, %sd, %n0, #Hldr', #Hlen0, Hcc, #Hccn, Hcm,
     #Hcmi, Hinfl, Hinfls, Hinflc, %Hfs0, Hfs0, Hrs, Hrsm, Hrmap, Hnt, HNMp, Hsd, #Hsdn, %Hcov, %pb,
-    #Hpb, %Hpbc⟩
+    #Hpb, %Hpbc, Hlc⟩
   imod receipt_zero with Hrc
   ihave HI : (∃ (k : Nat) (ds : List DItem) (lix : w64) (infl' : GoSlice) (pa : Loc) (pidx : w64),
       "i" ∷ i_ptr ↦ W64 k ∗
@@ -533,7 +534,7 @@ theorem github_com.hashicorp.raft.leader.dispatch_gen
     ihave #Hifs := isRaft_ifaces r γ rc i $$ Hr
     unfold raftIfaces
     icases Hifs with ⟨%logsI, %stableI, %snapsI, %transI, %fsmI, %rpcCh, %eof, #Hlogs, #HlogStore, -⟩
-    unfold isLogStore
+    unfold isLogStoreH
     icases HlogStore with ⟨-, -, -, #HSL, -, -⟩
     have hib := inflight_bound γ rc i s (⊤ \ ↑durN) dvN_gprot_dur fs0
     iapply wp_ncmod _ _ rfl (durFactL γ rc i (E := ⊤) (by solve_ndisj) s hib)
@@ -556,7 +557,9 @@ theorem github_com.hashicorp.raft.leader.dispatch_gen
     imodintro
     wp_apply HSL $$ %lsl %(DFrac.own 1) %(ds.map (fun d => d.f.[logFuture, go!"log"]))
       %(s.log.length + 1) %(ds.map DItem.e) [] [$Hlsl] [] [Hwin]
-    · ipureintro; exact ⟨by omega, by simp, by omega⟩
+    · ipureintro
+      refine ⟨by omega, by simp, by omega, ?_⟩
+      intro h; apply Hne; rw [← hds]; rw [List.map_eq_nil_iff] at h ⊢; exact h
     · iexact Hptrs
     · iexact Hwin
     iintro Hwin Hnc
@@ -567,9 +570,11 @@ theorem github_com.hashicorp.raft.leader.dispatch_gen
     icases Hau with ⟨%A', HownL, Hcl⟩
     iexists A'
     iframe HownL
-    iintro HownL
-    imod Hcl $$ HownL with ⟨Hsrv, Hpw, Hst, #Hidx, HB⟩
+    iintro ⟨HownL, Har⟩
+    imod Hcl $$ [HownL Har] with ⟨Hcli, Hsrv, Hpw, Hst, #Hidx, HB⟩
+    · iframe
     imodintro
+    iframe Hcli
     iintro Hlsl
     ihave #Himm := isRaft_imm r γ rc i $$ Hr
     unfold raftImm
@@ -580,8 +585,9 @@ theorem github_com.hashicorp.raft.leader.dispatch_gen
     have Hlixeq : uint.nat lix = (s.log ++ ds.map DItem.e).length := by
       rw [List.length_append, List.length_map, hdslen]; exact Hlix
     wp_auto
-    wp_apply (wp_match γ i s.term cm i lix) $$ [Hack]
-    · iframe #; iright; ileft; rw [Hlixeq]; iexact Hack
+    wp_apply (wp_match γ rc i s.term cm i lix) $$ [Hack]
+    · iframe #; iright; unfold matchJ; ileft; isplitr; · ipureintro; rfl
+      rw [Hlixeq]; iexact Hack
     wp_apply (wp_setLastLog r γ rc i _ a lix (W64 s.term)) $$ [$Hr $HlastLog $Happ] as ⟨HlastLog, Happ⟩
     · ipureintro; rw [Hlixeq]; simp only [List.length_append]; omega
     ihave ⟨#Hshared, Hstops⟩ := (replMain_split r γ i s.term rmap).1 $$ Hrmap

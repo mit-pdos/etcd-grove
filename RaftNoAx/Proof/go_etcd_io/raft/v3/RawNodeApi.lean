@@ -187,7 +187,8 @@ abbrev rawNode_leader.law : Prop :=
 /-- The vote of the client's durable state `S` at its term (`VoteHistOkD`, the vote table). Of the
 durable state, not of `rawNode`'s protocol state: a vote a `Step` grants is a promise in the node's
 virtual maps, and its `isVote` is minted only when a `Ready`'s *enter* persists it
-(`Protocol/Enter.lean`, `votesTbl_insert`); the harness reads it after `Ready`'s `Henter`. Under an
+(`Protocol/Enter.lean`, `votesTbl_insert`); the harness reads it after `Ready`'s `Henter` (its live law, or
+its crash law after a crash). Under an
 update: the entered votes' fragments are the slot invariant's (`slotBody`'s `durFrags`), read against
 the durable half's authority share. -/
 abbrev rawNode_vote.law : Prop :=

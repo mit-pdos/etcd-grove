@@ -151,7 +151,7 @@ theorem install_applied_au (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (
     exact ⟨gprotN_diff_raft "applied" p hp, fun h' => (LawfulSet.mem_diff.mp (gprotN_diff_raft "dur" p hp)).2 h'⟩
   iintro ⟨#HI, #Hd0, Hv, Hpend, HΨ⟩ Hnc
   iunfold srvDurInv at Hd0
-  icases Hd0 with ⟨#Hd, #Hbo⟩
+  icases Hd0 with ⟨#Hd, #Hbo, -⟩
   have hD : (↑durN : CoPset) ⊆ ⊤ \ ↑appliedN := by
     intro p hp
     rw [LawfulSet.mem_diff]
@@ -523,19 +523,6 @@ theorem termLb_of_srv (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) :
     srvDurInv γ rc i ∗ srvV rc s ⊢ |NC={⊤}=> srvV rc s ∗ termLb γ i s.term :=
   srvV_termLb γ rc i (by solve_ndisj) s
 
-/-- The ghost update at the `currentTerm` store: the protocol step `setTerm`. -/
-theorem setTerm_step (γ : GNames) (i : SID) (s : SState) (t : Nat) (ht : s.term ≤ t) :
-    Inv (GF := GF) γ ∗ srvOwn γ i s ∗ termOk γ t ⊢
-      ∀ t0 : Nat, termCouple γ i t0 ={⊤ \ ↑termN}=∗ termCouple γ i t ∗
-        (srvOwn γ i { s with term := t } ∗ termLb γ i t) := by
-  iintro ⟨#HI, Hs, #Hok⟩ %t0 Hcp
-  imod termCouple_agree γ (⊤ \ ↑termN) gprotN_diff_termN i s _ $$ [$HI $Hs $Hcp] with ⟨Hs, Hcp, %h0⟩
-  subst h0
-  imod setTerm_upd γ (⊤ \ ↑termN) gprotN_diff_termN i s t ht $$ [$HI $Hs $Hcp $Hok] with ⟨Hs, Hcp, #Hlb⟩
-  imodintro
-  iframe
-  iexact Hlb
-
 omit [GooseSemantics] [GooseInterp] go_gctx package_sem hRB in
 /-- Writing the `CurrentTerm` key of the stable store keeps the last vote. -/
 theorem voteMatches_term (sst : StableAbs) (s : SState) (v : w64) (t : Nat) (ht : s.term ≤ t)
@@ -553,11 +540,12 @@ theorem voteMatches_term (sst : StableAbs) (s : SState) (v : w64) (t : Nat) (ht 
     · exact Or.inr (Or.inl (by simp only; omega))
     · exact Or.inr (Or.inr h2)
 
-theorem obsArg_state (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠ stLeader) :
-    ⊢ obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #st) := by
+theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (st : w32) (h' : st = stFollower ∨ st = stCandidate) :
+    ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #st) := by
+  have h : st ≠ stLeader := by rcases h' with rfl | rfl <;> decide
   apply obsArg_other
   rotate_left
-  · intro v hv; rw [interface_mkOk_inj] at hv; exact ⟨st, hv.2.symm⟩
+  · intro v hv; rw [interface_mkOk_inj] at hv; exact ⟨st, hv.2.symm, h'⟩
   unfold leaderObs
   rw [Ne, interface_mkOk_inj]
   intro ⟨_, h2⟩
@@ -565,15 +553,15 @@ theorem obsArg_state (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠
   exact go.IntoValInj.intoVal_inj (V := w32) h2
 
 /-- The `state` cell holds one of the three states (the main goroutine's half agrees). -/
-theorem stateCell_val (r : Loc) (rc : RCtx GF) (st : w32) :
-    stateCell r rc ∗ ghostVar rc.names.state (1 : Qp).half st ⊢ |={⊤}=>
-      ghostVar rc.names.state (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
+theorem stateCell_val (r : Loc) (rc : RCtx GF) (i : SID) (st : w32) :
+    stateCell r rc i ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢ |={⊤}=>
+      ghostVar rc.dur.role (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
   iintro ⟨#Hc, Hst⟩
   unfold stateCell
-  iinv Hc with ⟨%st', Hpt, >Hg, >%Hv⟩ Hclose
+  iinv Hc with ⟨%st', Hpt, >Hg, Hro, >%Hv⟩ Hclose
   ihave %he := ghostVar_agree _ _ _ _ _ $$ Hst Hg
   subst he
-  imod Hclose $$ [Hpt Hg] with -
+  imod Hclose $$ [Hpt Hg Hro] with -
   · inext; iexists st; iframe; ipureintro; exact Hv
   imodintro
   iframe; ipureintro; exact Hv
@@ -611,16 +599,18 @@ theorem logOk_delete (fx : Bool) (A : LogAbs) (L : RLog) (lo mn mx : Nat) (hi' :
 /-- (hraft_robust R4b) **A compaction** (`DeleteRange(mn, mx)`'s atomic update, any goroutine) up to
 `mx` with the compaction frontier and the latest snapshot's index at least `mx` (`compLb`, `latLb`, its
 window): the store's window moves past `mx`. -/
-theorem logCell_compact (γ : GNames) (rc : RCtx GF) (i : SID) (mn mx : Nat) (Ψ : IProp GF) :
-    srvDurInv γ rc i ∗ compLb rc mx ∗ latLb rc mx ∗ (⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn) ∗ Ψ ⊢
+theorem logCell_compact (γ : GNames) (rc : RCtx GF) (i : SID) (mn mx x : Nat) (hx : 1 ≤ x) (Ψ : IProp GF) :
+    srvDurInv γ rc i ∗ compLb rc mx ∗ latLb rc mx ∗ latLb rc x ∗ (⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn) ∗ Ψ ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A, rc.ownL A ∗
-      (∀ hi' : w64, rc.ownL (A.delete mn mx hi') ={∅, ⊤ \ ↑storeN}=∗ Ψ) := by
-  iintro ⟨#Hd, #Hc, #Hl, #Hmn, HΨ⟩
-  iapply (logDelete_au γ rc i mn mx iprop(compLb rc mx ∗ latLb rc mx ∗ (⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn) ∗ Ψ) Ψ) $$ Hd [HΨ]
+      (∀ hi' : w64, rc.ownL (A.delete mn mx hi') ∗ rc.hk.img.ar i (.del mn mx)
+        ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.del mn mx) ∗ Ψ) := by
+  iintro ⟨#Hd, #Hc, #Hl, #Hlx, #Hmn, HΨ⟩
+  iapply (logDelete_auH γ rc i mn mx (.del mn mx)
+    iprop(compLb rc mx ∗ latLb rc mx ∗ latLb rc x ∗ (⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn) ∗ Ψ) Ψ) $$ Hd [HΨ]
   · iframe; iframe #
-  iintro %X %hi' HX ⟨#Hc, #Hl, #Hmn, HΨ⟩
+  iintro %X %hi' %- HX ⟨#Hc, #Hl, #Hlx, #Hmn, HΨ⟩ Har HSS
   unfold durCore
-  icases HX with ⟨Hs, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, %Hok, Hcomp, Hpd, Htp, Hdp, Hlat, Hbp⟩
+  icases HX with ⟨Hs, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, %Hok, Hcomp, Hpd, Htp, Hdp, Hlat, Hbp, Him⟩
   ihave %Hmc := compLb_le rc _ X.c mx $$ Hcomp Hc
   iunfold latLoAuth at Hlat
   icases Hlat with ⟨Hlat, Hlo⟩
@@ -628,6 +618,17 @@ theorem logCell_compact (γ : GNames) (rc : RCtx GF) (i : SID) (mn mx : Nat) (Ψ
   · unfold latLb
     ihave %Hv := monoNatLbOwn_valid _ _ _ _ $$ Hlat Hl
     ipureintro; exact Hv.2
+  ihave %Hxl : ⌜x ≤ latIdxD X.lat⌝ $$ [Hlat]
+  · unfold latLb
+    ihave %Hv := monoNatLbOwn_valid _ _ _ _ $$ Hlat Hlx
+    ipureintro; exact Hv.2
+  -- (#68 H2b, hook R9) a write under a snapshot: the image unchanged
+  have hlatn : X.lat ≠ none := by
+    intro h; rw [h] at Hxl; simp only [latIdxD] at Hxl; omega
+  ihave #HIL := srvDurInv_img γ rc i $$ Hd
+  imod (img_open_snap γ rc i (.del mn mx) X.lat (img_masks rc.hk.img)) $$ [HIL Har HSS] with ⟨%mc, Hqc, Hicl⟩
+  · iframe #; iframe; ipureintro; exact hlatn
+  imod Hicl $$ %mc %(show ImgStep (.wsnap (.del mn mx) X.lat) mc mc from rfl) Hqc with ⟨Hcli, HSS⟩
   ihave %Hmnlo : ⌜rc.fx = true → mn ≤ Max.max X.lo 1⌝ $$ [Hlo]
   · icases Hmn with (%h | %h | #Hlb)
     · ipureintro; intro h'; rw [h] at h'; cases h'
@@ -641,14 +642,16 @@ theorem logCell_compact (γ : GNames) (rc : RCtx GF) (i : SID) (mn mx : Nat) (Ψ
   obtain ⟨hlog, hlo, hv, ht, hci, ⟨hdl, hpd, hll⟩, ⟨hdc, hrest⟩⟩ := Hok
   imodintro
   iexists { X with A := X.A.delete mn mx hi', lo := Max.max X.lo (mx + 1) }
-  isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp]
+  isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp Him]
   · iframe
     ipureintro
     refine ⟨logOk_delete _ X.A X.s.log X.lo mn mx hi' hlog Hmnlo, ?_, hv, ht, hci, ⟨?_, hpd, ?_⟩, ⟨hdc, hrest⟩⟩
     · simp only [Nat.max_def]; split <;> omega
     · intro d hd; have := hdl d hd; have := hdc d hd; simp only [Nat.max_def]; split <;> omega
     · simp only [Nat.max_def]; split <;> omega
-  isplitr; · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  isplitl [HSS]; · iexact HSS
+  isplitr [Hcli HΨ]; · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  iframe Hcli
   imodintro; iexact HΨ
 
 /-- (hraft_robust lo) **A compaction's exact `FirstIndex`** (`isLogStoreFirst`'s atomic update, with `rc.fx`):
@@ -666,13 +669,13 @@ theorem logCell_first (γ : GNames) (rc : RCtx GF) (i : SID) (hfx : rc.fx = true
         ((A.m.lookup (uint.nat r)).isSome ∧ ∀ k e, A.m.lookup k = some e → uint.nat r ≤ k)⌝ -∗ Φ r))) $$ Hd HΦ
   iintro %X HX HΦ
   unfold durCore
-  icases HX with ⟨Hs, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, %Hok, Hcomp, Hpd, Htp, Hdp, Hlat, Hbp⟩
+  icases HX with ⟨Hs, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, %Hok, Hcomp, Hpd, Htp, Hdp, Hlat, Hbp, Him⟩
   iunfold latLoAuth at Hlat
   icases Hlat with ⟨Hlat, Hlo⟩
   ihave #Hlb := monoNatLbOwn_get rc.dur.lo 1 X.lo $$ Hlo
   have hlog := Hok.1
   imodintro
-  isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hlo Hbp]
+  isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hlo Hbp Him]
   · iunfold latLoAuth; iframe; ipureintro; exact Hok
   imodintro
   iintro %r %hr
@@ -760,7 +763,7 @@ theorem install_commit (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (x st
     unfold storeN durN raftN gprotN; solve_ndisj
   iintro ⟨#HI, #Hd0, #HC, #Hfol, Hnew, Hv, Hpend, Happ, Hcm, Hdpr⟩ Hnc
   iunfold srvDurInv at Hd0
-  icases Hd0 with ⟨#Hd, #Hbo⟩
+  icases Hd0 with ⟨#Hd, #Hbo, -⟩
   ihave Hacc := durAcc γ rc i (E := ⊤ \ ↑storeN) (by unfold durN raftN storeN; solve_ndisj) $$ Hd
   imod Hacc $$ Hnc with ⟨Hnc, HX, Hclose⟩
   imod later_exists_except0 $$ HX with ⟨%X, HX⟩
@@ -770,7 +773,7 @@ theorem install_commit (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (x st
   inext
   unfold durBody
   icases HX with ⟨Hs, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, HownL, HownS, HownSS, %HpA, %HpB, Hbp,
-    Hcomp, %HpC, %HpD, Hlat, Hld, Hpd, Htp, Hdp⟩
+    Hcomp, %HpC, %HpD, Hlat, Hld, Hpd, Htp, Hdp, Him⟩
   iexists X.lat
   iframe HownSS
   iintro HownSS
@@ -814,7 +817,7 @@ theorem install_commit (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (x st
   imod ghostVar_update_halves (X.s, X.tp, dp') _ _ _ $$ Hsv Hv with ⟨Hsv, Hv⟩
   imod ghostVar_update_halves (some (x, st, id)) _ _ _ $$ Hpd Hpend with ⟨Hpd, Hpend⟩
   rw [Hnewer]
-  imod Hclose $$ [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv HownL HownS HownSS Hcomp Hpd Htp Hdpr Hlat Hnew Happ]
+  imod Hclose $$ [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv HownL HownS HownSS Hcomp Hpd Htp Hdpr Hlat Hnew Happ Him]
     with -
   · inext
     iexists { X with lat := some ((sinkMeta ver idx term cfgIdx cfg id b), b), pend := some (x, st, id), dp := dp' }
@@ -936,7 +939,7 @@ theorem own_commit (γ : GNames) (rc : RCtx GF) (i : SID) (x tx : Nat) (id : GoS
   · iexact Hnew
   iintro %X HX Hld Hnew
   unfold durCore
-  icases HX with ⟨Hs, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, %Hok, Hcomp, Hpd, Htp, Hdp, Hlat, Hbp⟩
+  icases HX with ⟨Hs, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, %Hok, Hcomp, Hpd, Htp, Hdp, Hlat, Hbp, Him⟩
   unfold latestDur
   icases Hld with ⟨Hlok, Hcase⟩
   rcases hp : X.pend with _ | ⟨s0, st0, id0⟩
@@ -955,7 +958,7 @@ theorem own_commit (γ : GNames) (rc : RCtx GF) (i : SID) (x tx : Nat) (id : GoS
       iexists { X with lat := some ((sinkMeta (W64 1) (W64 x) (W64 tx) ci cfg id b), b) }
       simp only
       try rw [hp]
-      isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp]
+      isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp Him]
       · iframe
         ipureintro
         obtain ⟨h1, h2, h3, h4, h5, ⟨h6, h7, h8⟩, ⟨h9, ⟨h10, h11⟩⟩⟩ := Hok
@@ -999,7 +1002,7 @@ theorem own_commit (γ : GNames) (rc : RCtx GF) (i : SID) (x tx : Nat) (id : GoS
           simp only
           try rw [hp]
           try rw [hd]
-          isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp]
+          isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp Him]
           · iframe
             ipureintro
             rw [hd] at Hok
@@ -1052,7 +1055,7 @@ theorem own_commit (γ : GNames) (rc : RCtx GF) (i : SID) (x tx : Nat) (id : GoS
           simp only
           try rw [hp]
           try rw [hd]
-          isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp]
+          isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp Him]
           · iframe
             ipureintro
             rw [hd] at Hok
@@ -1093,7 +1096,7 @@ theorem own_commit (γ : GNames) (rc : RCtx GF) (i : SID) (x tx : Nat) (id : GoS
         iexists X
         try rw [hp]
         rw [hl]
-        isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp]
+        isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp Him]
         · iframe; ipureintro; simp only [hp, hl] at Hok ⊢; exact Hok
         isplitl [HsP0 Hcf0 Hcase]
         · inext
@@ -1132,7 +1135,7 @@ theorem own_commit (γ : GNames) (rc : RCtx GF) (i : SID) (x tx : Nat) (id : GoS
     iexists X
     try rw [hp]
     rw [hl]
-    isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp]
+    isplitl [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpd Htp Hdp Hlat Hbp Him]
     · iframe; ipureintro; simp only [hp, hl] at Hok ⊢; exact Hok
     isplitl [HsP0 Hcf0 Hfol Happ]
     · inext
@@ -1288,18 +1291,19 @@ theorem install_cfgs (γ : GNames) (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID)
 /-- **The restore's `Open(id)`** (the FSM goroutine, holding the pending record's main-goroutine half,
 lent through the restore future; hraft_robust: over `srvDurInv`): the store's latest is the install's
 snapshot `(s, st)` with id `id` (`latestDur`'s pending case): `Open` returns its metadata and a reader
-over its bytes, a snapshot of `s`. -/
+over its bytes, a snapshot of `s`; (#68 H2b, helper ap) the store holding it, the hook `noSnap` is off
+(`snapNone`). -/
 theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk) (s st : Nat)
     (id : GoString) (eof : GoInterface) (Ψ : val → IProp GF) :
-    srvDurInv γ rc i ∗ isFSM fx γ i rc.fsmOwn rc.respP rc.snapP ∗
+    srvDurInv γ rc i ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗ snapNone rc.ownSS rc.hk.noSnap ∗
       ghostVar rc.dur.pend (1 : Qp).half (some (s, st, id)) ∗
       (∀ (m : SnapshotMeta) (b : List w8) (mp : Loc) (rd : GoInterfaceOk) (R : List w8 → IProp GF),
-        ⌜uint.nat m.Index' = s ∧ uint.nat m.Term' = st ∧ 1 ≤ s⌝ -∗ mp ↦ m -∗ readCloserOk rd R eof -∗ R b -∗
+        ⌜uint.nat m.Index' = s ∧ uint.nat m.Term' = st ∧ 1 ≤ s ∧ rc.hk.noSnap = false⌝ -∗ mp ↦ m -∗ readCloserOk rd R eof -∗ R b -∗
         rc.snapP s b -∗ ghostVar rc.dur.pend (1 : Qp).half (some (s, st, id)) -∗
         Ψ (PairV (PairV #mp #(GoInterface.ok rd)) #interface.nil)) ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ old, rc.ownSS old ∗
       (rc.ownSS old ={∅, ⊤ \ ↑storeN}=∗ ∀ v, openPost old id eof v -∗ Ψ v) := by
-  iintro ⟨#Hsc0, #HisFSM, Hpend, HΨ⟩ Hnc
+  iintro ⟨#Hsc0, #HisFSM, #HsnN, Hpend, HΨ⟩ Hnc
   iunfold srvDurInv at Hsc0
   icases Hsc0 with ⟨#Hsc, -⟩
   ihave Hacc := durAcc γ rc i (E := ⊤ \ ↑storeN) (by unfold durN raftN storeN; solve_ndisj) $$ Hsc
@@ -1322,11 +1326,18 @@ theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk)
   rw [← Hpdq]
   icases Hcase with ⟨%m, %b, %a', %Hm, #Hfol, Happ⟩
   obtain ⟨Hl, Hid, Hi, Ht, Ha⟩ := Hm
+  ihave HsnN' := HsnN
+  iunfold snapNone at HsnN'
+  ihave ⟨Hown, %Hns⟩ := HsnN' $$ %X.lat Hown
+  have Hns' : rc.hk.noSnap = false := by
+    cases h : rc.hk.noSnap
+    · rfl
+    · exact absurd (Hns h) (by rw [Hl]; simp)
   rw [Hl]
   unfold latestOk
   icases Hlat with ⟨#HCm, HsP, #Hcfgm, %Hmfacts⟩
   ihave ⟨%e1, -, %He1⟩ := HCm
-  ihave #HsP := isFSM_snapP_persistent _ γ i _ _ _ _ b $$ [$HisFSM $HsP]
+  ihave #HsP := isFSM_snapP_persistent _ γ _ i _ _ _ _ _ b $$ [$HisFSM $HsP]
   imod Hclose $$ [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv HownL HownS Hown HpA HpB Hbp Hcomp HpC HpD Hla Hpd
     Hrest Happ] with -
   · inext
@@ -1350,7 +1361,7 @@ theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk)
   subst Hv
   subst Hi
   iapply HΨ $$ %m %b %mp %rd %R [] Hmp Hrc HR HsP Hpend
-  ipureintro; exact ⟨rfl, Ht, He1.2⟩
+  ipureintro; exact ⟨rfl, Ht, He1.2, Hns'⟩
 
 
 /-- `install_cfgs` through the main goroutine's view. -/
