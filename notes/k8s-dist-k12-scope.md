@@ -1515,3 +1515,34 @@ Build of record (fk-lean1, at `be558499cc`): `k8s.dist.StoreOrchStart`, `k8s.dis
    alloc, as `kInv_seed`); then `storeContract_alloc` at `c := storeCfgK kc0 cl0 K0 mt0 lt0 γh`.
 2. Then D7, the boots, `k8sBootNC_holds`.
 Branch head: `be558499cc` + this notes commit. No WIP under /shared/tmp/k12/ (only build logs).
+
+## K12b-23 (2026-11-30): `k8s_start`'s statement elaborates (WIP, not committed); proof not started (context budget)
+
+- Task (1), the two small facts, already exist: `pfxVH p σ₀ = pfxV0` at `σ₀.kvs = []` and `σ₀`'s changes all empty is
+  `pfxVH_init h0 hc0` (`KVPfxHist.lean`, used inside `kvPfxP_alloc`); the seed AU's mask fact is
+  `client.kvClientN_mask : ↑kvClientN ⊆ (⊤ \ ↑srvRaftN) \ ↑kvN` (`client/v3/InvServerKV.lean:283`). Nothing to commit.
+- `k8s_start`'s statement elaborates (checked with lean-check) in `/shared/tmp/k12/Start.lean.wip` (copy to
+  `Proof/.../k8s/dist/Start.lean`; proof `sorry`). Forms decided (internal, defs tier):
+  - `wp_Do : ∀ [ρ : RemoteGS], Do.spec_svc …` (the start allocates `ρS` itself; `storeContract_alloc` takes it at `ρS`).
+  - **a `k8s.regAuth ∅` premise** (third wand): `cN`'s shared-machine arm needs `epOf ep Γ.kv _` at the section's
+    `reg`, minted by `epOf_alloc` per endpoint (endpoints distinct: `WellFormed`'s Nodup of `memberAddrs`). The linking
+    boot (`k8sBootNC_holds`) gets it by `regAuth_alloc` before choosing `reg := ⟨γ⟩` (as `k8s/all/Adequacy.lean:189`).
+  - indices `W64 (Int.ofNat j)`; addresses `d.memberAddrs ++ d.storeAddrs ++ d.compAddrs`.
+- Header gotchas: don't `open client` before `variable [sem : go.Semantics]` (it resolves to another `go`); a
+  `[GoLocalContext]` variable on the `go_gctx` line made `go.Semantics` unresolvable for the specs. `clusterStartDC`
+  needs `[GoLocalContext]`: add it next to `[sem]` as `etcd/dist/Start.lean:215` does, and recheck.
+- Prefixes are `regP`, `cwP`, `cmpP` (not `compactRevKey`); `cN`'s pieces: `winvD_alloc` (writerShare), `cinvD_alloc`
+  (cmpShare, one `CNamesD` for every compactor machine), `epOf_alloc`. Pattern for the prefix step: `etcd/dist/Start.lean`
+  `pfx_start` (`:416`) and `bootSt_facts`.
+
+### START HERE (K12b-23 handoff)
+
+1. Copy the WIP to `dist/Start.lean`; fix the `GoLocalContext` placement; then the proof: steps 0–3 as `etcd_start`
+   (`clusterStartDC d.cluster Hd.1 boot Hbf (by omega) .none (nomatch ·) true 0 (bootCfg_off …) (by simp [auth])`,
+   `bootSt_facts`, `membersAt`, `kvInv_of_clusterFacts`); step 4: `kvPfxP_alloc` [regP, cwP, cmpP]; `netProto` is the
+   section `π` (regCtx is a premise); `mapCtx_alloc` twice (`ρS : Input`, `ρC : Nat`, `[] 0`); `addr_set_proto` per address;
+   `seedW_init`/`seedInv_alloc`/`seedAU` ×2 (mask `kvClientN_mask`, `pfxVH_init`); `shistOwn c σ₀` (histAuth alloc as
+   `kInv_seed`); `storeContract_alloc`; `winvD_alloc`, `cinvD_alloc`, `epOf_alloc`; distribute shares by `nodeOf`.
+   Split into helper lemmas (prefix step, store orchestrator share, compactor shares, node distribution) committed one by one.
+2. Then D7 (BootBad), the boots over NodeLinked, `k8sBootNC_holds`, the Proof `TopLevelRobustness`, link/collection/tier/bounds.
+Branch head: `253cd8a361` + this notes commit.
