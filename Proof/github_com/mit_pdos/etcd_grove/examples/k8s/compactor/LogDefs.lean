@@ -28,6 +28,20 @@ def MonoFrom (a : Int) : List w64 → w64 → Prop
   | [], s => a ≤ sint.Z s
   | r :: rs, s => a ≤ sint.Z r ∧ MonoFrom (sint.Z r) rs s
 
+/-- `MonoFrom` is upward closed in its last argument. -/
+theorem MonoFrom.mono {a : Int} {ss : List w64} {s s' : w64} (h : MonoFrom a ss s)
+    (hs : sint.Z s ≤ sint.Z s') : MonoFrom a ss s' := by
+  induction ss generalizing a with
+  | nil => simp only [MonoFrom] at h ⊢; omega
+  | cons r rs ih => exact ⟨h.1, ih h.2⟩
+
+/-- A sample at least the last one extends the samples (`Sample`'s loop). -/
+theorem MonoFrom.snoc {a : Int} {ss : List w64} {r s : w64} (h : MonoFrom a ss r)
+    (hs : sint.Z r ≤ sint.Z s) : MonoFrom a (ss ++ [r]) s := by
+  induction ss generalizing a with
+  | nil => exact ⟨h, hs⟩
+  | cons x xs ih => exact ⟨h.1, ih h.2⟩
+
 /-- **A log's model**: `Log`'s fields as pure values. -/
 structure LogM where
   samples : List w64
