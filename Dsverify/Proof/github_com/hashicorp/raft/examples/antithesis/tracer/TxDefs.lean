@@ -64,8 +64,8 @@ theorem emitStep_true (sc : SinkCtx GF) (ev : Event) (r : Nat) :
   iintro Hs
   iunfold emitStep at Hs
   iunfold emitStep
-  iintro HR
-  imod Hs $$ HR with ⟨%Hfit, Hsent, Hk⟩
+  iintro HR Hrc
+  imod Hs $$ HR Hrc with ⟨%Hfit, Hsent, Hk⟩
   imodintro
   iframe Hsent
   isplitr
@@ -217,12 +217,13 @@ instance isTT_persistent tt t tc γa inner snapP wa W C ch :
   unfold isTT; infer_instance
 
 /-- **An outgoing AppendEntries' reports** (the caller's steps, over the wire `wa`): its `rpc.send`
-gives the wire's request annotation; its `rpc.return` (the responder's facts and the wire's response
+gives the wire's request annotation (which carries the request's copy ticket, `cpAnn`, minted by the
+send's report: `RxDefs.lean`'s header); its `rpc.return` (the responder's facts and the wire's response
 annotation in hand) gives raft's (`respAnn`); its `rpc.fail` nothing. -/
 def aeLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
         (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (r : Nat),
-      aeReq tc.γ rq snd T prev pt ents lci ss -∗
+      aeReq tc.γ rq snd T prev pt ents lci ss -∗ github_com.hashicorp.raft.aePrev tc.γ tc.rc.hk.noSnap j T prev ents lci -∗
       emitStep tc.sc (evSendV (aeKindV rq) (nameV id) (aeReqV rq ents)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.ae snd T prev pt ents lci)))) ∗
     (□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
@@ -230,7 +231,8 @@ def aeLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
       aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
       (wa j).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗ ∀ r : Nat,
       emitStep tc.sc (evReturnV (aeKindV rq) (nameV id) (aeReqV rq ents) (aeRespV rp)) r
-        (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term')))) ∗
+        (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
+          github_com.hashicorp.raft.aeFail tc.γ tc.rc.hk.noSnap rp j T prev (isHb prev ents lci)))) ∗
     (□ ∀ (id : GoString) (rq : github_com.hashicorp.raft.AppendEntriesRequest)
         (ents : RLog) (r : Nat),
       emitStep tc.sc (evFailV (aeKindV rq) (nameV id) (aeReqV rq ents)) r (fun r' => tc.sc.R r')))

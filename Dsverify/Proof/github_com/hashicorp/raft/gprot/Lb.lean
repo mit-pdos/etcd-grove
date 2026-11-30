@@ -358,6 +358,48 @@ theorem psLb_img (E : CoPset) (hE : ↑gprotN ⊆ E) (γ : GNames) (σ0 σ1 : PS
       iexact Hl
   iframe; iframe #
 
+/-! ## (#68 H2b, helper mg) The bootstrapped state's lower bound -/
+
+/-- A server's ghost state before the invariant gives the lower bounds of its term and (empty) durable
+prefix. -/
+theorem fullG_lbs (γ : GNames) (i : SID) (s : SState) (hd : s.dur.1 = 0) :
+    fullG (GF := GF) s (γ.term i, γ.dur i, γ.srv i, γ.slog i, γ.cidx i) ⊢
+      fullG s (γ.term i, γ.dur i, γ.srv i, γ.slog i, γ.cidx i) ∗ (termLb γ i s.term ∗ durLb γ i s.dur.1) := by
+  unfold fullG termLb durLb
+  iintro ⟨Ht, Hd, Hr⟩
+  ihave #H1 := monoNatLbOwn_get _ _ _ $$ Ht
+  ihave #H2 := monoNatLbOwn_get _ _ _ $$ Hd
+  rw [hd]
+  iframe Ht Hd Hr H1 H2
+
+/-- **The bootstrapped state's lower bound** (`psLb` of `init`), from the protocol's state before its
+invariant (`alloc_names`'s `allocPre`): what a client that allocates the protocol keeps of its first
+state (the traced deployment's start, `examples/antithesis/Start.lean`). -/
+theorem allocPre_psLb (γ : GNames) :
+    allocPre (GF := GF) γ ⊢ allocPre γ ∗ psLb γ (init γ.srvs γ.g γ.cv) := by
+  unfold allocPre HistG psLb
+  iintro ⟨⟨Hl, Hll, Hl0, Hc, Hv, Ha, Hcm, Hss, Ho, HC, Hp, Hpm, Hsn⟩, HN, Hcc, HI⟩
+  ihave ⟨Hl, #B1⟩ := GMapOf_glb γ.leader _ $$ Hl
+  ihave ⟨Hll, #B2⟩ := GMapOf_glb γ.llog _ $$ Hll
+  ihave ⟨Hl0, #B3⟩ := GMapOf_glb γ.len0 _ $$ Hl0
+  ihave ⟨Hc, #B4⟩ := GMapOf_glb γ.cand _ $$ Hc
+  ihave ⟨Hv, #B5⟩ := GMapOf_glb γ.votes _ $$ Hv
+  ihave ⟨Ha, #B6⟩ := GMapOf_glb γ.acks _ $$ Ha
+  ihave ⟨Hcm, #B7⟩ := GMapOf_glb γ.commits _ $$ Hcm
+  ihave ⟨Hp, #B8⟩ := GMapOf_glb γ.pubs _ $$ Hp
+  ihave #B9 := monoListLbOwn_get _ _ _ $$ HC
+  ihave HN := BigSepL.bigSepL_mono (fun {_ i} _ => fullG_lbs (GF := GF) γ i (initSrv γ.cv γ.g i)
+    (by unfold initSrv; split <;> rfl)) $$ HN
+  ihave ⟨HN, #B10⟩ := BigSepL.bigSepL_sep_eqv.1 $$ HN
+  isplitl [Hl Hll Hl0 Hc Hv Ha Hcm Hss Ho HC Hp Hpm Hsn HN Hcc HI]
+  · iframe
+  · iframe B1 B2 B3 B4 B5 B6 B7 B8 B9
+    rw [show (init γ.srvs γ.g γ.cv).srv = initSrv γ.cv γ.g from rfl]
+    unfold srvLbs
+    isplit
+    · iexact B10
+    · ipureintro; exact ⟨rfl, rfl, rfl⟩
+
 end lb
 
 end gprot

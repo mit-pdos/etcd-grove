@@ -505,6 +505,20 @@ theorem llogIdx_leader_R (k : Nat) (e : Entry) :
   iframe
   iexact HI
 
+/-- (#68 H2b, helper rb) A leader's election-time log is within its log (`gprot.len0_le_log`). -/
+theorem len0_le_log_R (n0 : Nat) :
+    Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ∗ leaderIs γ s.term i ∗ len0Is γ s.term n0 ⊢
+      |NC={E}=> srvV rc s ∗ ⌜n0 ≤ s.log.length⌝ := by
+  iintro ⟨#HI, #Hd, Hv, H1, H2⟩
+  iapply (durPeekV γ rc i (crash_hE_dur hE) s iprop(True) _)
+  iframe Hd Hv
+  isplitl []
+  · itrivial
+  iintro Ho -
+  iapply (gprot.len0_le_log γ _ (crash_hE_gprot hE) i s n0)
+  iframe
+  iexact HI
+
 theorem applied_C_R (x : Nat) (e : Entry) (hx : 1 ≤ x ∧ x ≤ s.dur.1) (he : ent s.log x = some e) :
     Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ⊢ |NC={E}=> srvV rc s ∗ CIdx γ x e := by
   iintro ⟨#HI, #Hd, Hv⟩
@@ -1410,6 +1424,37 @@ theorem logRead_au (R : IProp GF) (Ψ : LogAbs → IProp GF) :
   imod Hcl $$ %X Hc [HL HS HSS Hlat] with -
   · iunfold durStores; inext; iframe
   iexact HΨ
+
+/-- (#68 H2b) **A peek at the log store** (`isLogStoreH`'s `DeleteRange` lends it): from the raw invariant
+alone (so also during the boot), its result discarded. -/
+theorem logPeek_raw : srvDurInvRaw γ rc i ⊢ logPeek rc.ownL := by
+  iintro #Hi
+  iunfold logPeek
+  iintro Hnc
+  imod (durAcc γ rc i crash_dur_storeN) $$ Hi Hnc with ⟨Hnc, HX, Hcl⟩
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ (⊤ \ ↑storeN) \ ↑durN from Iris.Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iframe Hnc
+  inext
+  icases HX with ⟨%X, HX⟩
+  iunfold durBody at HX
+  icases HX with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, HL, Hrest⟩
+  iexists X.A
+  iframe HL
+  iintro HL
+  imod Hmask
+  iapply Hcl
+  inext
+  iexists X
+  iunfold durBody
+  iframe
+
+/-- (#68 H2b) `logPeek_raw` after the boot. -/
+theorem logPeek_dur : srvDurInv γ rc i ⊢ logPeek rc.ownL := by
+  iintro #Hd
+  iunfold srvDurInv at Hd
+  icases Hd with ⟨#Hi, -⟩
+  iapply logPeek_raw γ rc i $$ Hi
 
 /-- (R2) A stable-store write (`f` the write's effect). -/
 theorem stableWrite_au (f : StableAbs → StableAbs) (R Ψ : IProp GF) :

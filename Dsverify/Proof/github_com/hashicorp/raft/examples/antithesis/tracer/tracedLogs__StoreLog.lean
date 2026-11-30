@@ -49,16 +49,13 @@ theorem tracedLogs.StoreLog.wp_proof (wp_StoreLogs : tracedLogs.StoreLogs.spec (
   · iapply (wp_StoreLogs s tc x own Wl Ar Cl _ (DFrac.own 1) [p] first [e]) $$ %_ [Hsl HW] [HΦ]
     · iframe Hpkg Hts Hsl HW
       isplitr
-      · ipureintro; exact ⟨Hf.1, rfl, by simpa using Hf.2⟩
+      · ipureintro; exact ⟨Hf.1, rfl, by simpa using Hf.2, List.cons_ne_nil e []⟩
+      iapply BigSepL.bigSepL_singleton.2
+      iexists e
       isplitr
-      · iapply BigSepL.bigSepL_singleton.2
-        iexists e
-        isplitr
-        · ipureintro; rfl
-        simp only [Nat.add_zero]
-        iexact Hp
-      iintro %h
-      exact absurd h (List.cons_ne_nil e [])
+      · ipureintro; rfl
+      simp only [Nat.add_zero]
+      iexact Hp
     · iintro HW
       iapply ncau_mono own (fun A => iprop(own (A.store first [e]) ∗ Ar (.store first [e])))
         (fun _ => iprop(Cl (.store first [e]) ∗ Φ #interface.nil)) _ $$ []

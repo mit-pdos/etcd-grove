@@ -216,7 +216,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     (wp_getCommitIndex : github_com.hashicorp.raft.raftState.getCommitIndex.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.NewRaft.spec (GF := GF) (hG := hG) := by
   intro htb cp c fsmI logsI stableI snapsI transI rpcCh γ i rc eof X tid
-  wp_start as ⟨Hcp, Hrole0, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Heof, #Htrans, %Hpv,
+  wp_start as ⟨Hcp, Hrole0, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Hsnn, #Heof, #Htrans, %Hpv,
     #Hinv, #HIL, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, %vrole, Hgst⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
   obtain ⟨Hcfg, Hpvdc, Hlaw, Hrlaw⟩ := Hcfg
@@ -919,7 +919,8 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
             · iright; isplitl []; · ipureintro; exact hmx
               iright; unfold loLb at *; iapply monoNatLbOwn_le _ hmn $$ Hlo0
           wp_bind (App (App (Val #(methods _ _ _)) _) _)
-          iapply (wp_wand (Φ := fun v => iprop(⌜v = #interface.nil⌝ ∗
+          ihave #Hpeek := logPeek_raw γ rc' i $$ Hdi'
+          iapply (wp_wand (Φ := fun v => iprop(rtok tid ∗ ⌜v = #interface.nil⌝ ∗
               ∃ (s' : SState) (hi' : w64) (a : Nat), ghostVar rc'.dur.pw 1 (none : Option Pend) ∗ srvV rc' s' ∗
                 stVS rc' D' X.A.staged ∗ ghostVar rc'.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
                 monoNatAuthOwn rc'.dur.comp (1 : Qp).half d.x ∗ monoNatAuthOwn rc'.dur.applied (1 : Qp).half a ∗
@@ -927,10 +928,10 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
                 ⌜s'.log.length = d.x ∧ lastTerm s'.log = d.st ∧ s'.dur.1 = d.x ∧ s'.term = X.s.term ∧
                   s'.vterm = X.s.vterm ∧ s'.vcand = X.s.vcand ∧ s'.cidx = X.s.cidx⌝ ∗
                 bootV rc' (X.A.delete (uint.nat r0) (uint.nat lv.Index') hi') (some (m, b)))))
-            $$ [Hboot Hsv HstV Hpend Hcomp Hpw Hph] [-]
+            $$ [Hboot Hsv HstV Hpend Hcomp Hpw Hph Htok] [-]
           · imod (bootDiscard_win (GF := GF) γ rc' i X.A (some (m, b)) X.s d D' X.A.staged (uint.nat r0)
               (uint.nat lv.Index') X.c hpre hall
-              iprop(⌜(#interface.nil : val) = #interface.nil⌝ ∗
+              iprop(rtok tid -∗ rtok tid ∗ ⌜(#interface.nil : val) = #interface.nil⌝ ∗
                 ∃ (s' : SState) (hi' : w64) (a : Nat), ghostVar rc'.dur.pw 1 (none : Option Pend) ∗ srvV rc' s' ∗
                 stVS rc' D' X.A.staged ∗ ghostVar rc'.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
                 monoNatAuthOwn rc'.dur.comp (1 : Qp).half d.x ∗ monoNatAuthOwn rc'.dur.applied (1 : Qp).half a ∗
@@ -942,16 +943,18 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
               with ⟨HW, Hau⟩
             · iintro Hpw %s' %hi' Hsv HstV Hpend Hcomp #Hdx %Hs' #HCs ⟨%a, Happ, %ha⟩ Hboot
               imodintro
+              iintro Htok
+              iframe Htok
               isplitr; · ipureintro; rfl
               iexists s', hi', a
               iframe
               ipureintro; exact ⟨ha, Hs'⟩
             rw [show logWin γ rc i = logWin γ rc' i from rfl]
-            iapply HDelRange $$ %true %r0 %lv.Index' [] HW
+            iapply HDelRange $$ %true %r0 %lv.Index' %tid [] Htok Hpeek HW
             · ipureintro
               rw [hlvhi]; omega
             iexact Hau
-          iintro %v ⟨%hv, %s', %hi', %a, Hpw, Hsv, HstV, Hpend, Hcomp, Happ, %ha, %Hs', Hboot⟩
+          iintro %v ⟨Htok, %hv, %s', %hi', %a, Hpw, Hsv, HstV, Hpend, Hcomp, Happ, %ha, %Hs', Hboot⟩
           subst hv
           wp_auto
           wp_bind (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setLastLog")) _) _)
@@ -1225,6 +1228,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
         | iexact HtransC
         | (unfold isTransport; iexact HtransC)
         | iexact Hfx
+        | iexact Hsnn
         | (ipureintro; first | exact Hnmono | exact Hpv | exact Hnb | exact ⟨Hpv, Hnb⟩)
         | isplitr)
     isplitr

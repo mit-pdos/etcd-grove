@@ -9,6 +9,11 @@ client's step was made (`Cl op`) (`iface/Img.lean`: raft passes `Ar` to the clie
 its `Cl`). A store that knows nothing of them is one with `Ar = True` (`isLogStore_H`, `isStableStore_H`:
 every existing store, unchanged); the traced deployment's store wrapper hands its armed token as `Ar` and
 gets the made token back as `Cl`.
+
+(helper ls, 2026-11-30) Three things a wrapping store needs that `isLogStore` does not say, all of which raft
+gives: `DeleteRange` lends the caller's reader token `rtok tid` and a peek at the store (`logPeek`, raft's from
+its durable invariant: `logPeek_raw`), for a wrapper that reads the store before the delete; `StoreLogs` is
+never called with an empty batch (`es ≠ []`); `StoreLog`'s index is below `2^64 - 1`, as `StoreLogs`'.
 -/
 module
 
@@ -32,6 +37,30 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
+
+/-- (#68 H2b) **A peek at the log store** whose contents the client sees as `own`: an atomic read whose
+result is only the value read (`isLogStoreH`'s `DeleteRange` lends it, persistently: raft makes it from its
+durable invariant, `logPeek_raw`; the traced store's `DeleteRange` reads the store's `LastIndex` with it). -/
+def logPeek (own : LogAbs → IProp GF) : IProp GF :=
+  iprop(|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗ (own A ={∅,⊤ \ ↑storeN}=∗ True))
+
+/-- A peek gives an atomic read whose result is any `Ψ` the reader holds for every contents. -/
+theorem logPeek_read (own : LogAbs → IProp GF) (Ψ : LogAbs → IProp GF) :
+    logPeek own ⊢ (∀ A, Ψ A) -∗
+      |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗ (own A ={∅,⊤ \ ↑storeN}=∗ Ψ A) := by
+  iintro Hpk HΨ
+  iunfold logPeek at Hpk
+  iapply ncfupd_wand
+  isplitl [Hpk]; · iexact Hpk
+  iintro H
+  inext
+  icases H with ⟨%A, Ho, Hc⟩
+  iexists A
+  iframe Ho
+  iintro Ho
+  imod Hc $$ Ho with -
+  imodintro
+  iapply HΨ
 
 /-- **The log store contract with the image hooks' tokens** (`isLogStore`'s, the writes' commits exchanging `Ar`/`Cl`). -/
 def isLogStoreH (x : GoInterfaceOk) (own : LogAbs → IProp GF) (Wl : LogOp → IProp GF)
@@ -58,7 +87,7 @@ def isLogStoreH (x : GoInterfaceOk) (own : LogAbs → IProp GF) (Wl : LogOp → 
     -- write the staged commit index; committed (durable) at the atomic update, `W` lent till then
     □ (∀ (sl : GoSlice) (dq : DFrac) (ptrs : List Loc) (first : Nat) (es : RLog)
           (Φ : val → IProp GF),
-        ⌜1 ≤ first ∧ ptrs.length = es.length ∧ first + es.length < 2 ^ 64⌝ -∗
+        ⌜1 ≤ first ∧ ptrs.length = es.length ∧ first + es.length < 2 ^ 64 ∧ es ≠ []⌝ -∗
         sl ↦*{dq} ptrs -∗
         ([∗list] k ↦ p ∈ ptrs, ∃ e, ⌜es[k]? = some e⌝ ∗ logPtr p (first + k) e) -∗
         Wl (.store first es) -∗
@@ -66,19 +95,20 @@ def isLogStoreH (x : GoInterfaceOk) (own : LogAbs → IProp GF) (Wl : LogOp → 
           (own (A.store first es) ∗ Ar (.store first es) ={∅,⊤ \ ↑storeN}=∗
             Cl (.store first es) ∗ (sl ↦*{dq} ptrs -∗ Φ #interface.nil))) -∗
         WP (App (Val #(methods x.ty go!"StoreLogs" x.v)) (Val #sl)) {{ Φ }}) ∗
-    -- `StoreLog(l)`: the same for one entry
+    -- `StoreLog(l)`: the same for one entry (at `StoreLogs`' bound: a wrapper's `StoreLog` is its `StoreLogs`)
     □ (∀ (p : Loc) (first : Nat) (e : Entry) (Φ : val → IProp GF),
-        ⌜1 ≤ first ∧ first < 2 ^ 64⌝ -∗ logPtr p first e -∗ Wl (.store first [e]) -∗
+        ⌜1 ≤ first ∧ first + 1 < 2 ^ 64⌝ -∗ logPtr p first e -∗ Wl (.store first [e]) -∗
         (Wl (.store first [e]) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗
           (own (A.store first [e]) ∗ Ar (.store first [e]) ={∅,⊤ \ ↑storeN}=∗ Cl (.store first [e]) ∗ Φ #interface.nil)) -∗
         WP (App (Val #(methods x.ty go!"StoreLog" x.v)) (Val #p)) {{ Φ }}) ∗
     -- `DeleteRange(mn, mx)`: delete the entries at `mn..mx` (none if `mx < mn`); `LastIndex` is some
-    -- value afterwards. (`mx < 2^64 - 1`: InmemStore's loop `j <= max` would not end.)
-    □ (∀ (main : Bool) (mn mx : w64) (Φ : val → IProp GF),
-        ⌜uint.nat mx < 2 ^ 64 - 1⌝ -∗ Wl (.del main (uint.nat mn) (uint.nat mx)) -∗
+    -- value afterwards. (`mx < 2^64 - 1`: InmemStore's loop `j <= max` would not end.) (#68 H2b) The
+    -- caller lends its reader's token and a peek at the store (a wrapper reads the store first).
+    □ (∀ (main : Bool) (mn mx : w64) (tid : Nat) (Φ : val → IProp GF),
+        ⌜uint.nat mx < 2 ^ 64 - 1⌝ -∗ rtok tid -∗ □ logPeek own -∗ Wl (.del main (uint.nat mn) (uint.nat mx)) -∗
         (Wl (.del main (uint.nat mn) (uint.nat mx)) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗
           (∀ hi' : w64, own (A.delete (uint.nat mn) (uint.nat mx) hi') ∗ Ar (.del main (uint.nat mn) (uint.nat mx))
-            ={∅,⊤ \ ↑storeN}=∗ Cl (.del main (uint.nat mn) (uint.nat mx)) ∗ Φ #interface.nil)) -∗
+            ={∅,⊤ \ ↑storeN}=∗ Cl (.del main (uint.nat mn) (uint.nat mx)) ∗ (rtok tid -∗ Φ #interface.nil))) -∗
         WP (App (App (Val #(methods x.ty go!"DeleteRange" x.v)) (Val #mn)) (Val #mx)) {{ Φ }}) ∗
     -- (hraft_robust L0) commit tracking: either the dynamic type is not a `CommitTrackingLogStore`,
     -- or `StageCommitIndex(idx)` sets `staged` (volatile, no window) and `GetCommitIndex()` returns
@@ -167,6 +197,24 @@ theorem au_drop_del (own : LogAbs → IProp GF) (mn mx : Nat) (C Ψ : IProp GF) 
   · iframe
   imodintro; iexact HΨ
 
+/-- A delete's atomic update, its continuation weakened (`rtok tid -∗ Φ` given the token back). -/
+theorem ncau_wand_post (own : LogAbs → IProp GF) (f : LogAbs → w64 → LogAbs) (C P P' : IProp GF) :
+    (P -∗ P') ⊢ (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗ (∀ hi' : w64, own (f A hi') ∗ iprop(True) ={∅,⊤ \ ↑storeN}=∗ C ∗ P)) -∗
+      |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗ (∀ hi' : w64, own (f A hi') ∗ iprop(True) ={∅,⊤ \ ↑storeN}=∗ C ∗ P') := by
+  iintro Hw HAU
+  iapply ncfupd_wand
+  isplitl [HAU]; · iexact HAU
+  iintro H
+  inext
+  icases H with ⟨%A, Ho, Hc⟩
+  iexists A
+  iframe Ho
+  iintro %hi' Ho'
+  imod Hc $$ %hi' Ho' with ⟨HC, HP⟩
+  imodintro
+  iframe HC
+  iapply Hw $$ HP
+
 /-- **A log store** (`isLogStore`) is one with the image hooks' tokens, `Ar = True` (it drops `Cl`). -/
 theorem isLogStore_H (x : GoInterfaceOk) (own : LogAbs → IProp GF) (Wl : LogOp → IProp GF)
     (Cl : LogOp → IProp GF) :
@@ -178,21 +226,24 @@ theorem isLogStore_H (x : GoInterfaceOk) (own : LogAbs → IProp GF) (Wl : LogOp
   isplitr; · iexact H3
   isplitr
   · iintro !> %sl %dq %ptrs %first %es %Φ %h Hsl Hp HW HAU
-    iapply H4 $$ %sl %dq %ptrs %first %es %Φ %h Hsl Hp HW
+    iapply H4 $$ %sl %dq %ptrs %first %es %Φ %(And.intro h.1 (And.intro h.2.1 h.2.2.1)) Hsl Hp HW
     iintro HW
     iapply au_drop own (fun A => A.store first es) _ _
     iapply HAU $$ HW
   isplitr
   · iintro !> %p %first %e %Φ %h Hp HW HAU
-    iapply H5 $$ %p %first %e %Φ %h Hp HW
+    iapply H5 $$ %p %first %e %Φ %(And.intro h.1 (by omega)) Hp HW
     iintro HW
     iapply au_drop own (fun A => A.store first [e]) _ _
     iapply HAU $$ HW
   isplitr
-  · iintro !> %main %mn %mx %Φ %h HW HAU
+  · iintro !> %main %mn %mx %tid %Φ %h Htok #- HW HAU
     iapply H6 $$ %main %mn %mx %Φ %h HW
     iintro HW
     iapply au_drop_del own (uint.nat mn) (uint.nat mx) _ _
+    iapply ncau_wand_post own (fun A => A.delete (uint.nat mn) (uint.nat mx))
+      (Cl (.del main (uint.nat mn) (uint.nat mx))) iprop(rtok tid -∗ Φ #interface.nil) (Φ #interface.nil) $$ [Htok]
+    · iintro Hk; iapply Hk $$ Htok
     iapply HAU $$ HW
   iexact H7
 

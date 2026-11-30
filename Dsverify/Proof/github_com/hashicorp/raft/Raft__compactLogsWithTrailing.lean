@@ -70,7 +70,8 @@ theorem github_com.hashicorp.raft.Raft.compactLogsWithTrailing.wp_proof
   wp_if_destruct
   · iapply HΦ; iframe; ipureintro; rfl
   wp_bind
-  iapply HDel $$ %false %mn %mx %_ [] []
+  ihave #Hpk := logPeek_dur γ rc i $$ HlogC
+  iapply HDel $$ %false %mn %mx %tid %_ [] Htok Hpk []
   · ipureintro; omega
   · unfold logWin; iright; iexists (uint.nat mn), (uint.nat mx)
     isplitr; · ipureintro; rfl
@@ -89,6 +90,7 @@ theorem github_com.hashicorp.raft.Raft.compactLogsWithTrailing.wp_proof
   · unfold latLb; iapply monoNatLbOwn_le (uint.nat mx) Hmxx $$ Hlx
   iapply (snapProof.logCell_compact γ rc i (uint.nat mn) (uint.nat mx) (uint.nat x) Hx.1 _)
   iframe HlogC Hcm Hlm Hlx Hmn
+  iintro Htok
   wp_auto
   iapply HΦ; iframe; ipureintro; rfl
 

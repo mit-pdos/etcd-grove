@@ -36,7 +36,8 @@ abbrev github_com.hashicorp.raft.updateLastAppended.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ replShared r γ rc i T j s ∗
      nextHalf s ∗ req ↦{dq} rq ∗ aeBody rq snd T prev pt ents lci ∗
      (⌜ents = []⌝ ∨ ackIs γ j T (prev + ents.length) ∗
-       ∃ rt : Nat, rc.hk.net.resp j (.ae i T prev pt ents lci) true rt) }}
+       ∃ rt : Nat, rc.hk.net.resp j (.ae i T prev pt ents lci) true rt) ∗
+     Inv γ ∗ aePrev γ rc.hk.noSnap j T prev ents lci }}
     (App (App (Val (@! github_com.hashicorp.raft.updateLastAppended)) (Val #s)) (Val #req))
   {{ RET #(); nextHalf s ∗ req ↦{dq} rq }}
 

@@ -41,7 +41,7 @@ theorem isPip_isPipeline
   unfold github_com.hashicorp.raft.isPipeline
   isplitr
   · imodintro
-    iintro %args %resp %rq %rp0 %prev %pt %ents %lci %ss %Φ #Hargs Hrq Hrp %Hrp0 HΦ
+    iintro %args %resp %rq %rp0 %prev %pt %ents %lci %ss %Φ #Hargs Hrq - Hrp %Hrp0 HΦ
     iapply wp_pAppendEntries p γ i j T args resp rq rp0 prev pt ents lci ss
       $$ [$Hpkg $Hp $Hargs $Hrq $Hrp]
     · ipureintro; exact Hrp0

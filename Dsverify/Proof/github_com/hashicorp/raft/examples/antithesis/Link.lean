@@ -88,6 +88,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.trace
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedFSM__Apply
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedFSM__Restore
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedFSM__Snapshot
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs__DeleteRange
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs__FirstIndex
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs__GetLog
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs__LastIndex
@@ -766,6 +767,9 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Ass
 variable [rsem : github_com.hashicorp.raft.Assumptions]
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
+
+theorem antithesis.tracer.tracedLogs.wp_DeleteRange : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.DeleteRange.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.DeleteRange.wp_proof antithesis.tracer.Tracer.wp_beforeWrite antithesis.tracer.Tracer.wp_raftOrNil antithesis.tracer.wp_evLogDelete _root_.Perennial.EtcdGrove.raft.Raft.wp_CommitIndex antithesis.tracer.Sink.wp_Begin antithesis.tracer.Sink.wp_End
 
 theorem antithesis.tracer.tracedLogs.wp_FirstIndex : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.FirstIndex.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.FirstIndex.wp_proof

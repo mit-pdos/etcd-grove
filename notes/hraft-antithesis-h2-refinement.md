@@ -911,7 +911,7 @@ on the VM with `tracer/StoresIface`, `FsmIface`, `TransportIface`), in `tracer/`
 copy and flight tokens, the reply's `rpc.reply` from `done`), `stWriteLaw`/`logWriteLaw` (the write's report, `ant_arm`,
 `ant_disarm`), and as before `repFits`/`r + 1 < 2^64` inside every `emitStep`.
 
-**Not done: the traced log store's `DeleteRange`, hence `isLogStoreH` for `tracedLogs`.** Two contract gaps, both of
+**Not done: the traced log store's `DeleteRange`, hence `isLogStoreH` for `tracedLogs`** (done since: "Helper ls"). Two contract gaps, both of
 raft's `isLogStoreH` (`iface/StoresH.lean`), not of the tracer:
 1. `DeleteRange` reads the inner store (`FirstIndex()`, and `LastIndex()` to decide `FCommit`): both need a reader's
    thread token (`rtok tid`), and `LastIndex` an atomic read of the store's contents (`own A`), which raft's
@@ -926,6 +926,149 @@ raft's `isLogStoreH` (`iface/StoresH.lean`), not of the tracer:
 3. (minor) `StoreLog`'s clause asks only `first < 2^64`, `StoreLogs`' `first + 1 < 2^64`; the wrapper (Go: `StoreLog`
    calls `StoreLogs`) needs the latter (`tracedLogs.StoreLog.spec`); raft never calls `StoreLog`.
 
+### Helper dl (2026-11-30): the tracer's caller laws from the report protocol: the generic step, the counter, the fit; what blocks the rest
+
+Branch `hraft-antithesis-h2b-dl/2026-11-30`; `TracerLaws.lean` new (defs tier); `tracer/SinkDefs.lean` (`emitStep`),
+`tracer/Sink__emit.lean`, `tracer/TxDefs.lean`/`RxDefs.lean` (`emitStep_true`/`_wand`) changed. VM-built with the
+antithesis `Link`; no axiom, `sorry`, premise of a top-level statement or spec text change (only `emitStep`'s
+definition: it hands its caller one more resource).
+
+**Proved.**
+- **The sink's counter (`r + 1 < 2^64`), by receipts.** `emitStep sc ev r Q` now takes, besides `R r`, the time receipt
+  of the sink's numbering step (`⧗ 1`): `Sink.emit` takes it at `ev.Has | FNode` (`wp_go_step_receipt'`, the first
+  pure Go step of `emit`). The deployment's report state keeps one receipt per report, **`antR ac i r := ∃ v, idleTok ac
+  i r v ∗ ⧗ r`**, so `antR_tick`: `antR r ∗ ⧗ 1 ⊢ ⌜r + 1 < 2^64⌝ ∗ ∃ v, idleTok … ∗ ⧗ (r + 1)` under the deployment's
+  `ReceiptBoundLe GF (2^62)` (already `Orch`'s and `OrchRun`'s). No spec's text changed.
+- **The deployment's sink** `antSC ac k i` (collector node `k + 1`, `ac.ids[k] = i`, name `nameOf i`, generation 1,
+  `R := antR ac i`), and **a report, generically**: `ant_emitStep` (registration with `ant_registerC`, premise `A` true
+  of every related state) and `ant_emitStepS` (with `ant_register_syncC`, `A` at a lower bound `σ1`, `AStableT`): from the
+  acceptance `∀ v, AccOkC … v (atNode (nameOf i) ev) (f v) toks nt A c.1`, `AStable(T)`, `ev.e ≠ boot`, `CpOk`, the
+  tokens `tokSet toks`, the deposited ticket `cpTkO c.1` and `repFits`, they build `emitStep (antSC ac k i) ev r Q` for any
+  `Q` the continuation reaches from the new `antR`, `tokSet nt` and `cpOut c`. `ant_ack`: a `stale` acknowledgment is
+  impossible (generation 1), `taken` claims the answer (`ant_claimC`).
+- **The fit, reduced to sizes**: `evBoundN ev` (1000 plus the event's strings, `logN` of its entries and its request's,
+  `entN` of its entry: an entry is 40 plus its type and value) bounds `encEvent` (`encEvent_le`), and **`repFits_of`**:
+  `evBoundN v.ev + 1024 ≤ 2^30 → repFits v` (frame and weight both).
+- **The four `rpc.fail` laws** (`ant_failLaws`: `aeLaw`/`rvLaw`/`pvLaw`/`tnLaw`'s third parts, for a tracer whose `sc` is
+  `antSC`), via `accOk_fail` (`simLaws.noStep`), over the reports' `repFits` (a hypothesis: below).
+
+**Not dischargeable as the laws and raft's contracts stand** (each needs a change outside this module):
+1. **`repFits` is false for some reports the laws quantify over.** The transport laws take any peer `id` (`∀ id j`,
+   unrelated: raft's `isTransport` does not say `RequestVote(id, target, …)`'s `id` is the configuration's ID of `target`,
+   so `nameV id`, in the report, is unbounded); `bootLaw` takes any stored candidate (`LastVoteCand`'s bytes); a report
+   with entries (`log.store`, an append's `rpc.send`/`return`/`fail`/`recv`/`reply`) any number of commands of any size.
+   Needed: (a) `id = j` (or `id ∈` the configuration's IDs) in the laws, from raft's transport contract (raft calls with
+   `peer.ID`/`peer.Address` of the fixed configuration; in the deployment ID = address = the kit's server address, whose
+   length `hraftnet.WellFormed` bounds); (b) the batch bound `|ents| ≤ MaxAppendEntries ≤ 64` exported in `aeReq` and in
+   the log windows' `.store` (raft's code has it: `setNewLogs`, `leaderLoop`'s cut, `processLogs`), today only in the proofs'
+   locals; (c) a bound on a command's data in every log, a `gprot` invariant over a client predicate on `Raft.Apply`'s data
+   (the deployment's clients apply the kit's 8-byte ids; configuration entries report no value). The minimal argument is
+   then `repFits_of`: `evBoundN ≤ 2^30 - 1024` from (a)-(c) and the deployment's name bound.
+2. **Every other law needs the tracer's view tied to raft's state**, which `antR` (and the sink's lock) does not hold:
+   the role laws (`syncLaw`, `obsLaw`: `accOk_roleOther` needs `Tok.ready`; `accOk_roleLeader` the view's `role =
+   candidate`, `ann = none`, the leader log `= v.dur.log`, the vote and the grants' tokens); the store laws
+   (`stWriteLaw`, `logWriteLaw`, `logDelLaw`: which `sim_stableSet*`/`sim_logStore*`/`sim_logDelete` applies, and its view
+   premises `ann = none`, `role`, `dur.term`, `vterm`, `vcand`, from raft's window `winRes`'s `s` against `v.dur`: the σ
+   link's `ImgD` holds `v.dur` against the image, not against `s`); the send/return laws (`Tok.leader`, `Tok.recd`, the
+   vote fact's token: minted by earlier reports, so the report state must keep them, per term); the receive and reply laws
+   (the flight `v.flight`, R5's `done`, the copy ticket); `applyLaw` (`v.applied`, the commit's `CommitWhy`, sd's finding 2
+   `lci < c`, helper rb's route B, not merged here). The design this needs: `antR` (or `roleR`, the tracer's `flightR`)
+   holding a ghost **coupling of the view with raft's per-server state** — `v.role` with the R6 mirror and `lastRole`;
+   `v.dur` with raft's stores (the `winRes` state `s` equal to the stores' contents, `stVq`/`srvVPq`, against `ImgD`);
+   `v.ann = none` while idle; `v.flight` with R5's flight token; `v.applied` with the FSM's position — and the tokens
+   minted so far (`Tok.ready` after the boot, `Tok.leader`/`Tok.vote` per term won/voted, `Tok.recd` per send). Each law
+   is then `ant_emitStep(S)` with that law's `accOk_*`.
+3. **`bootLaw`**: the registration lemmas exclude `boot` (`ev.e ≠ boot`: `tok_stable`/`cp_step` hold of non-boot steps);
+   a boot report needs its own path (`sim_boot`, the node not ready, `tnIn = false`), not built.
+4. **`rxLaws`' reply obligations and the copy ticket**: as 2 (the flight), with `cpAnn` in the deployment's `wa`
+   (helper ls's route); not built.
+
+### Helper tv (2026-11-30): the tracer's per-node invariant (the client's half); what raft must export for the rest
+
+Branch `hraft-antithesis-h2b-tv/2026-11-30`. New `antithesis/TracerInv.lean` (listed linking in `etc/tier-linking.txt`:
+it imports `Proto.Link`, linking by its name, as `Start`); `Proto/Link.lean`'s arm slot changed (below). VM-built:
+`Start`, `TracerInv`, the antithesis `Link`. No axiom, `sorry`, premise of a top-level statement or spec text change.
+
+**The invariant (the deployment's report state, refining dl's `antR`).** `antRV ac γa γr i r := ∃ v, idleTok ac i r v ∗
+⧗ r ∗ armH γa i none ∗ roleG γr i v.role ∗ ⌜v.ann = none⌝ ∗ tokSet ac.γ (viewToks i v)`; the sink `antSCV` (`antSC` over
+it). What the tracer keeps true of its view by itself: no write announced between reports (a write's report hands the
+state back only from the made token: `antCl` → `ant_disarm`, the view `madeOf`); its arm slot empty; **the role last
+reported is the view's** (`roleG`: a ghost variable split between the report state and `roleMu`'s invariant,
+`antRoleR γr i := roleG γr i` is `TracerCtx.roleR`); **the tokens its view entitles** (`viewToks`: as leader its
+leadership of its term, `Tok.leader`; having voted in its term its vote, `Tok.vote`; minted by `accOk_roleLeader` and
+`accOk_stableSetVoteTerm`). The node's readiness (`Tok.ready`) is not in the state: every non-boot law is made by the
+server program after `t.Boot` (Go: `Boot` precedes `t.FSM/Logs/Stable/Transport`, `NewRaft` and `Attach`), so the laws'
+lemmas take `tokF ready` as a premise. The role mirror (`hk.elect.role`): `antMirror LF i st := ⌜st ≤ 2⌝ ∗ □(⌜st =
+Leader⌝ -∗ LF i)`, `LF` what the deployment keeps of `obsArg`'s leader case.
+
+**Proved** (`TracerInv.lean`):
+- `antV_report`: a report over `antRV`, generically: the caller's acceptance `RepAcc` (from the view's facts and its
+  resources, the report's `AccOkC`, tokens, tickets, a lower bound of raft's state with the protocol premise, and what it
+  keeps), registered on a synced state, claimed; `antV_reportKeep` (the report state back).
+- `antV_write`: **a write's report in the store laws' shape** (`stWriteLaw`/`logWriteLaw`/`logDelLaw`: the window back,
+  `antAr`, and `antCl ={⊤}=∗ antRV`): register, arm, disarm. **This needed a fix of the arm slot** (`Proto/Link.lean`):
+  `antCl` is existential in the armed `(w, r, v)` and the tracer had deposited its whole `idleTok`, so at the disarm it
+  could not tell that the slot and view given back were its own (the report state's counter, role and tokens are about
+  them). Now `armDep` holds a quarter of the slot (`slotQ`; the tracer keeps the other) and the report's registration
+  record (`armRec`, `regF` of `(r, v)`); `ant_arm`/`ant_disarm` restated, `ant_imgLaw` re-proved.
+- `antV_roleOther`: a follower or candidate role report (`roleStep1`'s report branch) at any view (`sim_roleOther`,
+  `Tok.ready`), both halves of `roleG` moved.
+- `ant_roleLaw`: **the deployment's `roleLaw`** (`NewRaft`'s premise) for `antMirror`, given `obsArg`'s leader case ⊢ `LF`.
+- `ant_syncLaw`: **`syncLaw` for the deployment** (`antSCV`, `antRoleR`, `antMirror`), its follower/candidate cases proved,
+  its leader case by the hypothesis `LeadAcc` (below), over `repFits` of the role reports (as dl's fail laws).
+
+**What the rest needs: raft's state at the report point, which raft does not export.** Each remaining law is a
+`RepAcc` (or `antV_write`'s) of its `accOk_*`; their premises are facts about the view `v` against raft's own state at
+the report, and the client sees raft's state only through the image (in `antInv`, at the commit: `ImgD`), the role
+mirror (at `setState`, with `obsArg`) and the hooks' tokens. Law by law:
+1. **Store writes** (`stWriteLaw`, `logWriteLaw`, `logDelLaw`): the acceptances need `v.dur` against the window's state
+   `s` (adopt: `v.dur.term < t` from `s.term < t`; vote: `v.dur.vterm ≠ v.dur.term`, `upToDate li lt v.dur.log` from
+   `pendPre`'s on `s`; leader append: `first = |v.dur.log| + 1` from `pendLogOk`'s `|s.log| + 1`; follower append/truncate:
+   `s.log` vs `v.dur.log`) and `v.role` against the window's `roleW` (adopt: follower; elect: candidate; leader append:
+   leader). `v.dur` is the stores' contents (`ImgD` against the image), `s` raft's in-memory state; their agreement
+   (`durBody`'s `logOk`/`termDurOk`/`voteMatches`) is inside `srvDurInv`, which the window does not carry. `v.role` is the
+   role reported, `roleW` raft's quarter of its role; their agreement would need the mirror (the wrapper syncs the role
+   just before its report, under `roleMu`), but the mirror and `roleW` agree only inside raft's `state` cell invariant.
+   **Needed (raft, hook class):** the window lends the image facts of `s` (e.g. `winRes` carries `⌜s.term = m.ub ∧ s.vterm
+   = m.vterm ∧ s.log = m.log ∧ …⌝` for the image `m` the client's quarter holds, or a peek of `imgQ` at the window), and
+   `winRole`'s `roleW rc st` comes with the mirror's agreement (`roleW rc st ∗ hk.elect.role i st'` ⊢ `st = st'`, e.g. raft
+   lends the window a fraction of the mirror, or `Raft.State()`'s third form also takes `roleW`).
+2. **The leader report** (`LeadAcc`, `syncLaw`'s and `obsLaw`'s leader case): `sim_roleLeader` needs `v.role =
+   candidate`, `v.dur.term = T`, the own vote at `T` (`viewToks`' vote token needs `v.dur.vterm = T`, `vcand = i`) and
+   `σ.llog T = v.dur.log`; `obsArg` gives only `leaderIs γ T i ∗ voteQuorum` (enough for the grants: `voteAnn`'s `respTok`
+   are the grant tokens, and `isQuorumOf` over the fixed configuration the size). **That the candidate role was reported
+   before the leader's cannot be shown by the client**: `roleLaw` sees `setState` without the observer having reported
+   the previous change, and raft changes roles before `Attach` registers the observer (follower → candidate is unobserved
+   then). Go guarantees it otherwise: every candidacy's `CurrentTerm` write (`electSelf`) and its `RequestVote` sends sync
+   the role (`beforeWrite`/`beforeSend` → `syncRole`) while raft is a candidate, and no `setState` comes between that
+   write and `setState(Leader)`. **Needed:** raft's `obsArg` at `Leader` (or `roleLaw`'s) carries the election's state
+   (`T` the stored term, the own vote at `T`, the log = `llog T`: the image facts at `ImgEv.lead`, which raft already
+   steps), and the elect write's window (1.) the mirror at candidate, so that the client records "candidate reported in
+   `T`" at that report and finds it at the leader's (a client ghost in the mirror, keyed by the term).
+3. **`obsLaw`**: besides 2., `obsLaw` quantifies over every `st`; for `Shutdown` (3) the role `shutdown` is reported,
+   which no `sim_*` law accepts. **Needed:** `obsArg`'s non-leader case restricted to Follower/Candidate in H2 (no
+   shutdown), or `obsLaw` over `st ≤ 2`.
+4. **Sends and returns** (`aeLaw`, `rvLaw`, `pvLaw`, `tnLaw`'s first two parts): dl's 1(a) (`nameV id` against `nameOf j`),
+   and the leader token at the request's term (`viewToks` holds it at `v.dur.term`; the request's `T` against it is 1.'s
+   coupling at the replicator, off the main goroutine: raft's `aeReq` carries `leaderIs γ T i` only).
+5. **Receive and reply** (`rxLaws`): the reply obligations need the role (TimeoutNow: `tnIn → candidate`, raft's
+   `setState(Candidate)` before `Respond`) and the term (`rt ≤ v.dur.term`): R5's `done` is made by `respLaw` with
+   `▷ ownL A ∗ ▷ ownS B` (the stores, not the image) and `respFresh` — the stores' contents could be tied to the view if
+   the deployment's `own` carried a client ghost half (the wrapper updates it at the commit from the armed token's side),
+   a design not built.
+6. **`applyLaw`**: `accOk_fsmApply` needs `v.applied` (the FSM's position, `fsmOwn k0`: the deployment's `fsmOwn` can carry
+   a ghost half tied to `v.applied`, as `roleG`; not built) and sd's finding 2 (`lci < c`, still `accOk_replyAppendOk`'s
+   premise: helper rb's branch adds nothing past `a4879bd573`, not merged).
+7. **`bootLaw`**: `pendDep` and `tok_stable.law` exclude `boot`; a first boot (node not ready) is a restart of no facts,
+   so `tok_stable` holds of it, but the invariant's `pendDep` needs the exclusion relaxed to "`boot` of a node not in
+   `ready`" and `node_take` re-proved; `bootLaw`'s `ownL A ∗ ownS B` must also pin `A`, `B` to the view (`bootV`), the same
+   own-ghost as 5.
+
+So the remaining laws are blocked on raft-side exports (1., 2., 3.) and on two client designs (the stores' own-ghost,
+5./7.; the FSM position ghost, 6.); dl's `repFits` inputs stand. Each export is in the approved hook class (proof-internal,
+kits trivial: `True` hooks), but 1. and 2. change `winRes`/`obsArg`, every write window's construction (~7 window laws and
+`runCandidate`), est. 0.8-1.5k lines raft-side; **the lead's decision**.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 Raft side (proof-internal, the approved hook class; no statement text change):
@@ -934,15 +1077,24 @@ Raft side (proof-internal, the approved hook class; no statement text change):
 - ~~`runFSM`'s non-`ConfigurationStore` branch~~ done (helper rx: `batchLe`, `tfsm_fsmNotBatching`);
 - ~~the role readable at any report point~~ done (helper rx: mirror `rc.hk.elect.role`, `roleLaw`, `State()`'s third form; helper ty: `syncLaw` over the peek);
 - ~~`durLb` on every reported commit, in `cidxProv`~~ done (helper rx);
-- ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved; sized by helper rn (below): 2-3k lines in general (the follower's failure analysis needs a compaction-frontier/`lastSnapshotIndex` coupling raft lacks, the leader's snapshot branch `ErrLogNotFound`, `aeReq` the receiver), ~1-1.5k with a `noSnap` hook (proposal B): **lead's decision**. Lead chose A; helper rr (below) worked A out and stopped over the bound: rn's `ownLC` is not stable (needs a snapshot time-stamp, `lcW`, and `cidxWhy`'s leader case a snapshot), and A has a second missing coupling (the replicator's `lastIndex ≤ |llog T|` for the snapshot branch: `getLastLog` gives the replicator no facts); A ≈ 3.3-4.2k, B (with `lcW`) ≈ 1.3-1.6k: **lead's decision again**.
+- ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved; sized by helper rn (below): 2-3k lines in general (the follower's failure analysis needs a compaction-frontier/`lastSnapshotIndex` coupling raft lacks, the leader's snapshot branch `ErrLogNotFound`, `aeReq` the receiver), ~1-1.5k with a `noSnap` hook (proposal B): **lead's decision**. Lead chose A; helper rr (below) worked A out and stopped over the bound: rn's `ownLC` is not stable (needs a snapshot time-stamp, `lcW`, and `cidxWhy`'s leader case a snapshot), and A has a second missing coupling (the replicator's `lastIndex ≤ |llog T|` for the snapshot branch: `getLastLog` gives the replicator no facts); A ≈ 3.3-4.2k, B (with `lcW`) ≈ 1.3-1.6k: **lead's decision again**. **Done by route B (coordinator's decision), helper rb (below)**: raft proves `lci < c ∨ (c ≤ lci ∧ c ≤ prev + |ents|)` under the hook `noSnap` (`Proto/LateCommit.lean`'s `lateCommit_or_covered`); the Report proof still has to carry the request's `aePrev` from the sender's `aeLaw` through the wire annotation to the reply and apply it.
 Pure/protocol: `tok_stable.law` with the corrected ack meaning, `Tok.cidx`/`Tok.rec`, `NodeV.xfer`/`tnIn`, the copy count's Iris part, the fixed-configuration invariant (helper sf, in progress).
 
 - ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved.
 Pure/protocol: ~~`tok_stable.law`, `Tok.cidx`/`Tok.recd`~~ (helper sf); ~~`Tok.cidx` minted, the committing `accOk`s, `NodeV.xfer`/`tnIn`~~ (helper sg); left: the copy count's Iris part and its step law `cp_step.law` (helper sg: pure interface only), ~~the fixed-configuration invariant and the leader's self-ack as raft-side invariants on `σ`~~ done (helper fx: `gprot.GX`, `AccOk`'s `RunInv`; the deployment's start must allocate with `cfgFixed = true` and give `AntCtx.fixed`), sd's finding 2 (rx's 5b).
 Tracer: `deliver`/`deliverOne`/`Transport` (unblocked: requests are read-only, helper rx), the store wrappers and `beforeWrite` (after R9), the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
 
-Tracer: ~~`deliver`/`deliverOne`/`Transport`~~, ~~the store wrappers and `beforeWrite`~~ done (helper ty) but the log store's `DeleteRange` (two `isLogStoreH` gaps, "Helper ty"); the laws `rxLaws`/`stWriteLaw`/`logWriteLaw`, the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
+Tracer: ~~`deliver`/`deliverOne`/`Transport`~~, ~~the store wrappers and `beforeWrite`~~ done (helper ty), ~~the log store's `DeleteRange`, `isLogStoreH` of the traced log store~~ done (helper ls: the three `isLogStoreH` gaps closed raft-side; the copy ticket needs no tracer change); the laws `rxLaws`/`stWriteLaw`/`logWriteLaw`/`logDelLaw`, the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
+Tracer laws (helper tv): the per-node invariant `antRV` (role reported, no write announced, arm slot, view tokens), the
+write step `antV_write` (arm slot fixed: `slotQ`/`armRec`), `ant_roleLaw`, `ant_syncLaw` but its leader case; left: raft's
+state at the report point (window against the image, `roleW` against the mirror, the election's state at `Leader`,
+no `Shutdown` in `obsLaw`), the stores' own-ghost (replies, boot), the FSM position ghost: "Helper tv".
+Tracer laws (helper dl): ~~the sink counter's bound~~ (receipts, `antR`), the generic report step (`ant_emitStep(S)`),
+`repFits_of` (sizes), the `rpc.fail` laws (over `repFits`) done; left: the view-raft coupling in the report state (every
+other law), the boot path, and `repFits`' three inputs (peer `id = j`, the batch bound in `aeReq`/log windows, a command
+data bound): "Helper dl".
 Then: the server program (`Server`/`server`), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`), `Proof/.../antithesis/TopLevelRobustness.lean`.
+  The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); open: who draws (the start has no receipt: `collShare`'s `P.G` cannot come from the start), the admin's context over a fixed configuration (`γsOk`'s `cfgFixed = false`), the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4).
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -1180,3 +1332,136 @@ by `runInv_of_ginv` from `GInv` and the new `AntCtx.fixed : γg.cfgFixed = true`
 **For the deployment's start**: allocate the traced protocol with `alloc_names … (fx := true)` and give
 `alloc_init` "every server a bootstrap voter"; the kits' `HK`/`γsOk` say `cfgFixed = false`, so the traced
 deployment cannot reuse `alloc_family`/`γsOk` as they stand (a variant with `fx := true`).
+
+### Helper ls (2026-11-30): `isLogStoreH`'s three gaps closed, the traced log store's `DeleteRange`, the copy ticket's route
+
+Branch `hraft-antithesis-h2b-ls/2026-11-30`. No axiom, premise, `sorry` or top-level statement change; all hraft targets,
+the antithesis tree and `Link` built on the VM; `hraft_robust`/`hraft_nocrash_robust`'s printed axioms unchanged.
+
+**Raft side** (`iface/StoresH.lean`, the approved hook class, proof-internal): "Helper ty"'s three gaps.
+1. `DeleteRange` lends the caller's reader token `rtok tid` (given back with `Φ`: `rtok tid -∗ Φ #nil`) and a
+   persistent peek at the store, `□ logPeek own` (`logPeek own := |NC={⊤∖storeN,∅}=> ▷ ∃ A, own A ∗ (own A
+   ={∅,⊤∖storeN}=∗ True)`: an atomic read whose only result is the value read; `logPeek_read` turns it into any
+   read's atomic update). Raft makes it from its **raw** durable invariant (`core/CrashLaws.lean`'s `logPeek_raw`:
+   `durBody` always holds `rc.ownL`; `logPeek_dur` after the boot), so the boot's discard (`NewRaft`, under
+   `bootV`, where `srvDurInv` is not yet available) lends it too. Callers updated: `NewRaft` (the boot's discard),
+   `appendEntries` (the truncation), `installSnapshot` (both discards), `compactLogsWithTrailing`.
+2. `StoreLogs` takes `es ≠ []`. **Every caller through the contract stores a non-empty batch** (checked in the Go and
+   in the proofs): `dispatchLogs` (Go: `logs := make([]*Log, n)`, `n = len(applyLogs)`; its three call sites pass
+   `[noop]` in `runLeader`, `ready` in `leaderLoop`, which starts with the received `newLog`, and `[future]` in
+   `appendConfigurationEntry`; Lean: `dispatchLogs.spec` and `leader.dispatch_gen` already take `fs ≠ []`, and the
+   batch is `ds.map DItem.e` with `ds.map DItem.f = fs`) and `appendEntries` (Go: `if n := len(newEntries); n > 0`;
+   Lean: the batch is `ents.drop j` with `Hj : j < ents.length`). No other `StoreLogs`/`StoreLog` call goes through
+   `isLogStoreH`: `BootstrapCluster`'s `StoreLog` uses the kit's store (`isLogStore`; in the traced deployment the
+   inner store, `server.go`), and `NewRaft`'s restore paths only read and `DeleteRange`.
+3. `StoreLog` asks `first + 1 < 2^64`, as `StoreLogs` (raft never calls it through the contract).
+
+Every existing store still meets the contract, mechanically: `isLogStore_H` (hence `isLogStore_triv`, the kits)
+takes the new premises and drops them (`ncau_wand_post` gives the token back to `Φ`).
+
+**Tracer** (`tracer/`):
+- `StoreDefs.lean`: the delete's report `delEvV mn mx first c` (`evLogDelete`, with `FCommit` and `int(c)` when
+  `c = some c`; `eventRel_commit`, `has_or_commit`), the caller's law **`logDelLaw tc Wl Ar Cl`** (with raft's window
+  for `DeleteRange(mn, mx)` and, for `c = some c0`, `cidxProv` of `c0`: the report's step giving back the window,
+  `Ar` and the step from `Cl` to the report state; as `logWriteLaw`), now in `isTLogs` and `Tracer.Logs`' premise;
+  `ncau_arm_del`.
+- `tracedLogs.DeleteRange` specified and proved (`beforeWrite`, the store's `FirstIndex` with the lent token,
+  `raftOrNil`; attached: `LastIndex` through the peek and, when `max ≥ last`, `ev.Has |= FCommit` and raft's
+  `CommitIndex()`; `Begin` with `logDelLaw`; the store's delete committed with the armed token; `End`).
+- `tracedLogs.StoreLogs`: the empty branch is now unreachable (`es ≠ []`), so its premise `⌜es = []⌝ -∗ Ar …` is
+  gone; `StoreLog` passes `[e] ≠ []`.
+- **`tl_isLogStoreH`** (`StoresIface.lean`, beside `tst_isStableStoreH`): the traced log store meets `isLogStoreH`
+  at any `Ar`/`Cl` (not a `CommitTrackingLogStore`: `go_type_set`).
+- Antithesis `Link` regenerated (`tracedLogs.wp_DeleteRange`, over raft's `Raft.wp_CommitIndex`).
+
+**The copy ticket** (helper cp's route): no spec or proof of the tracer changes. The tracer's transport laws are
+generic in the wire's annotations `wa` and the reply obligations are propositions their prover establishes, so:
+the deployment's `wa j` holds `cpAnn γ j` in its `req` (its `aeLaw` send step gets it from `ant_claimC`'s
+`cpOut`, `cpOut_send`); `aeRxLaw`'s prover receives it with `(wa tc.i).req`, deposits it at `rpc.recv`
+(`ant_register_syncC`, `cpOk_recv`, `accOkC_recvAppendDep`), gets it back (`cpOut_recv`), and keeps it inside the
+`aeReplyObl` it returns, which `deliverOne` keeps in the flight cell (`aeFlightStep`); the obligation's response
+case spends it at `rpc.reply` (`cpOk_reply`), its error case drops it. `RxDefs.lean`'s header and `aeLaw`'s
+docstring say so. (The tracer never calls `ant_register` itself: the premise `CpOk ev cpNone` is the laws'
+provers', in `Proto/`.)
+
+Left for the laws' discharge from `Proto/`: `logDelLaw` (the `log.delete` report: `Sim`'s delete law with the
+`FCommit` commit index; the peek's `last` is not passed to the law, which only needs `c`'s provenance), and the
+deployment's `wa` with `cpAnn`.
+
+### Helper mg (2026-11-30): fx merged with cp; the deployment's start, the protocols' part
+
+Branch `hraft-antithesis-h2b-mg/2026-11-30`. No axiom, no `sorry`, no top-level text changed.
+
+**The merge** of fx (`52e209663a`) into the line with cp: `Proto/Defs.lean`, `Proto/Link.lean` conflicted only
+where both extended `antPure` and the take. Both kept: `antPure` holds `CopyOk X.S X.Cm ∧ RunInv X.σ` (in that
+order); `node_take` takes `hcm` and `hR`; cp's `AccOkC` also takes `RunInv σ` (as fx's `AccOk`), so `AccOk.c`
+passes it through and `accOkC_recvAppendDep` ignores it; every destructuring of `antPure` has eight components.
+
+**The start** (`antithesis/Start.lean`, listed in `etc/tier-linking.txt`: it imports `Proto/Link.lean`, linking by
+its name; `gprot/Lb.lean`: `allocPre_psLb`, the bootstrapped state's `psLb` from `allocPre`):
+- `antPre_start D` (at the start, no receipt): `alloc_names … (fx := true)` at `RunNames D γg` (servers
+  `sidsUpTo n`, genesis `genesisOf (bootSrvs n)`, `cfgFixed = true`), `opsAuth γg ∅`, `allocPre γg`, and
+  `antPre γ γa …`: every name of the report protocol fully owned at its first value (collector's table
+  `(replicate n (0,0), init0 (checkCfg D))`, empty token/ticket maps, per server view `bootV g`, slot `(0,false)`,
+  taken counter 0, no registration, arm slot `none`).
+- `ant_draw` / `ant_draw_deploy` (with `receipt 2`): `Inv γg` (`alloc_init`), **`antInv ac` from `sim_init`**
+  (`antSt0`: nodes `(0,0)`, checker `init0 cfg`, raft `init`, views `bootV g`, `Tm = Cm = ∅`; `antPure` from
+  `sim_init`, `init_inv`, `copyOk_init0`, `fixed_init`/`lsa_init`; the σ link at `psLb γg init` with the client
+  quarter of every image, `imgOk_init`/`imgD_boot`), the collector's `(antProto ac).G (replicate n (0,0))
+  { state := init0 cfg }` (`collShare`'s ghost), and per server `antSrvPkg ac γa i` (raft's `alloc_init` bundle
+  with raft's image quarter; the tracer's halves: `viewH … (bootV g)`, `slotH … 0 false`, `armH γa i none`).
+  `ac = antCtxOf γ cfg γg γa fired linkMask hfx` (`ids = γg.srvs`, `lk = lkC …`, `fired`/`linkMask` parameters:
+  the server program's choices).
+
+**Not done, and why** (a record of what `hraft_ant_start` needs; none is a top-level change):
+1. **Who draws.** `alloc_init` needs `⧗ 2`, which only a program's counted steps issue; the deployment's start has
+   none. So neither `Inv γg` nor `antInv` (its σ link needs `psLb γg` and the image quarters, both after
+   `alloc_init`) nor the collector's `P.G` (it holds `antInv`) exists at the start, and **`collShare`'s `P.G …`
+   (`Collect.spec`'s premise) cannot be given by the start**. mc's `antithesis/OrchDefs.lean` header ("the first
+   configuration is drawn once, before the start") has the same problem. Proposal: a draw invariant, as the kit's
+   `drawInv`, holding `antPre_start`'s output (undrawn) or the drawn state (`Inv γg`, `antInv`, per server its
+   `antSrvPkg` or its token, the collector's `G` or its token); the first of the servers and the collector to have
+   `⧗ 2` (any counted step gives them, `wp_GoInstruction_receipt`) draws with `ant_draw_deploy`, each takes its
+   share. `collShare` then holds the draw invariant and a token instead of `P.G`, and `Collect`'s proof draws or
+   takes before `collector.New` (needs a counted step before it). Lead's decision (it changes `Collect`'s spec).
+2. **The admin's context.** fx's kit `γsOk K` says `(K.γs n).cfgFixed = false` for every size, and mc's
+   `adminShare K` (so `orchShare`) and the antithesis `admin.spec` take it (through the kit's `adminCtx K`); the
+   traced run's protocol has `cfgFixed = true`, so `orchShare` cannot hold. The kit's `admin_dep` uses `cfgFixed =
+   false` only for the membership-change kinds `0..3`; the antithesis admin asks only kind 4 (a transfer).
+   Proposal (proof-internal, kit-trivial): a transfer-and-status context `adminCtxT K` (`kitSS`, the server
+   addresses, the draw and the drawn servers, no `γsOk`), `adminCtx K ⊢ adminCtxT K`, `admin_depT` (kind 4) and
+   `status_dep` over it, `AdminTarget`/`adminTarget`'s specs over `adminCtxT`; the antithesis `admin.spec` and
+   `adminShare` over `adminCtxT` with a `cfgFixed = true` variant of `γsOk`.
+3. **The world's services.** The kit's `kitSS K` (in `cliShare`, the antithesis `Client.spec`'s premise, and
+   `adminShare`) fixes the servers' `RaftRPC` service to `raftSvc … (raftAnn RaftHooks.trivial)`; the traced
+   servers' transport carries the tracer's annotations (`tracerHooks`, cp's `cpAnn` in `(wa j).req`), so the
+   traced world's `SS` differs at `RaftRPC`. The clients use only `API`: their premise should be the `API` half
+   of `kitSS` (what `RaftRPC` serves is the server program's spec, still missing).
+4. **The server's share** beyond `antSrvPkg`: its `AntCtx` (with `fired`/`linkMask` and the hooks' laws, the
+   kit's `frInv`/`linStep` over `opsAuth γg ∅`, which `antPre_start` keeps for the drawer: `frInv_init`), the
+   report sequence `R 0`, `tracerHooks` with its `req`/`flight`/`done`: all set by the server program's spec.
+
+### Helper rb (2026-11-30): sd's finding 2 proved, route B (the hook `noSnap`)
+
+Branch `hraft-antithesis-h2b-rb/2026-11-30`; shared-definition changes listed in `/shared/tmp/i68h2/rb/SHARED.md`. No
+axiom, premise or `sorry`; no `TopLevel*` text change.
+**The hook.** `RaftHooks.noSnap : Bool := false`; the snapshot store's contract gains the clause `snapNone own ns`
+(`iface/Stores.lean`: with `ns`, its view of the latest snapshot is always `none`), which `NewRaft` takes at
+`rc.hk.noSnap` and `isRaft` keeps (`isRaft_snapNone`). The kits pass `snapNone_false`; H2's `NoSnapshots` gives
+`snapNone noSnapsOwn true` (`noSnapshots_isSnapStore`), `tracerHooks … .noSnap = true`. Docstrings say that when H4
+restores snapshots, `noSnap` must go or be set false everywhere (route A's gaps, the plan note's H4 section).
+**The fact** (`gprot/Lc.lean`, rr's design): `lcW γ j T c` (at a snapshot, `j`'s term `< T` and `c` within its durable
+prefix; a recorded commit of a term `< T` covers `c`), `lcBelow γ j T v`, `failW`. Laws: `lcBelow_init` (leader
+completeness: `c ≤ len0 T`), `lcBelow_of_failW` (snapshot comparison), `lcBelow_mono`, `lead_lcW`.
+**Raft.** `replShared`'s `nextIndex` invariant carries `nextOk` (`⌜ns = false⌝ ∨ lcBelow`): at
+`startStopReplication` (now reading `lastIndex = |log|`, `len0_le_log_R`), the failure back-off
+(`ReplBase.nextOk_fail`), `updateLastAppended` (raised from the request's `aePrev`, bounded by `ackIs_lt`), the
+pipeline's local `nxt` (`pipelineSend`), `sendLatestSnapshot` (a snapshot exists, so `ns = false`). Requests carry
+`aePrev` (`isTransport`/`isPipeline`/`pipeFut`); answers `aeFail` (`aeRespQ`, `isTransport`'s success answer; the
+follower: `prevFail_dur` refutes every previous-entry failure within the durable prefix, and with the hook the store
+holds the whole log, `logRead_main_ns`, so neither store miss can fire). `cidxWhy`'s leader case is `cidxLead`, with the
+snapshot of its setting (minted in `leaderLoop`). `cidxLead_lci` / `Proto/LateCommit.lean`'s `lateCommit_or_covered`
+discharge `sim_replyAppendOk`'s premise.
+**Kits/tracer** mechanical: the kits drop `aePrev`, give `aeFail_false`/`aePrev_false`; the tracer's `aeLaw` send step
+takes `aePrev`, its return step gives `aeFail`; `aeReplyObl` takes raft's `aeFail` and gives the wire's (`(wa i).ns`).
+
