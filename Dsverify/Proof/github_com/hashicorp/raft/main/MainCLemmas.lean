@@ -400,18 +400,25 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 /-- A `*voteResult` on the vote channel of candidate `i`'s election of term `T` (tokens `γv`):
 its response (owned), the voter's exclusive token of this election, (stage 4) the voter one of the
 candidate's configuration's voters `V` (`electSelf` asks only those; stage 3: one of the fixed
-voters), its term an existing one, and the vote if granted. -/
-def voteP (γ : GNames) (i : SID) (T : Nat) (V : List SID) (γv : GName) (p : Loc) : IProp GF :=
+voters), its term an existing one, and the vote if granted; (#68 H2b, hook R2) the voter's response
+annotation (`respAnn`) unless it is the candidate's own vote or a failed call's (term `T`, not
+granted). -/
+def voteP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (V : List SID) (γv : GName) (p : Loc) :
+    IProp GF :=
   iprop(∃ (rp : RequestVoteResponse) (j : SID),
     p.[voteResult, go!"RequestVoteResponse"] ↦ rp ∗ (j ↪[γv] () : IProp GF) ∗ ⌜j ∈ V⌝ ∗
-    termOk γ (uint.nat rp.Term') ∗ (⌜rp.Granted' = false⌝ ∨ voteIs γ j T i))
+    termOk γ (uint.nat rp.Term') ∗ (⌜rp.Granted' = false⌝ ∨ voteIs γ j T i) ∗
+    (⌜uint.nat rp.Term' = T ∧ (rp.Granted' = false ∨ j = i)⌝ ∨
+      ∃ li lt : Nat, respAnn hk j (.rv i T li lt) rp.Granted' (uint.nat rp.Term')))
 
 /-- A `*preVoteResult` on the pre-vote channel of a pre-election of term `T`: its response
-(owned), whose term is `T` or an existing one. -/
-def pvP (γ : GNames) (T : Nat) (p : Loc) : IProp GF :=
+(owned), whose term is `T` or an existing one (#68 H2b, hook R2: then with its responder's
+annotation, `respAnn`, of candidate `i`'s pre-vote request). -/
+def pvP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (p : Loc) : IProp GF :=
   iprop(∃ rp : RequestPreVoteResponse,
     p.[preVoteResult, go!"RequestPreVoteResponse"] ↦ rp ∗
-    (⌜uint.nat rp.Term' = T⌝ ∨ termOk γ (uint.nat rp.Term')))
+    (⌜uint.nat rp.Term' = T⌝ ∨ termOk γ (uint.nat rp.Term') ∗
+      ∃ j : SID, respAnn hk j (.pv i T) rp.Granted' (uint.nat rp.Term')))
 
 /-- The granted votes counted so far by candidate `i` in term `T`: distinct voters (their
 tokens), each with its vote. -/

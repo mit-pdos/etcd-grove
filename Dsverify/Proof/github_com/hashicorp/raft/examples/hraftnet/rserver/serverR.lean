@@ -622,7 +622,7 @@ theorem serverR.wp_proof
   wp_apply (wp_NewStore (K.γs n) (K.fcs n) (sidOf (W64 (j : Int)))) as %fsm ⟨%alb, #HisSt, Hfo⟩
   · iframe #
   ihave #HFSM := store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
-    wp_SStoreConfiguration (K.γs n) (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
+    wp_SStoreConfiguration (K.γs n) RaftHooks.trivial (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
   · iframe #
   -- raft armed at the generation's names (`marked`/`rst` → `armed`)
   iapply wp_ncfupd _ _ rfl
@@ -683,12 +683,12 @@ theorem serverR.wp_proof
   try wp_auto
   -- the API
   wp_apply (wp_New r fsm _ _ (K.γs n) (⟨diskOwnL g, snapsOwn gs, snapP (K.γs n) (K.fcs n), diskOwnS g, fsmOwn alb,
-        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true, RaftHooks.trivial⟩ : RCtx GF) (sidOf (W64 (j : Int)))
       (K.fcs n) alb) as %api ⟨#Hapi, %Hann⟩
   · iframe #; ipureintro; rfl
   ihave HRa := apiRcv _ api _ (apiRcvLaws_svcK _ api K n (apiRcvLaws_of wpAp wpAV wpAN wpDV wpRS wpLT
       wpSn api (K.γs n) (⟨diskOwnL g, snapsOwn gs, snapP (K.γs n) (K.fcs n), diskOwnS g, fsmOwn alb,
-        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true, RaftHooks.trivial⟩ : RCtx GF) (sidOf (W64 (j : Int)))
       (K.fcs n) alb wpRd wpSt)) $$ []
   · isplitr; · ipureintro; exact Hann
     isplitr; · iexact Hcs

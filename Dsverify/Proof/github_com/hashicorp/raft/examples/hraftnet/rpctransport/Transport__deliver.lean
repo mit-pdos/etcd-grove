@@ -88,7 +88,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.deliv
     iunfold github_com.hashicorp.raft.isRpcChan at Hrpc
     icases Hrpc with ⟨%γc, #Hcb⟩
     (try wp_auto)
-    wp_apply (wp_bag_send γc ch _ (github_com.hashicorp.raft.rpcP γ snapP i)) $$ [$Hcb $Hrp]
+    wp_apply (wp_bag_send γc ch _ (github_com.hashicorp.raft.rpcP γ RaftHooks.trivial snapP i)) $$ [$Hcb $Hrp]
     wp_join_done
     (try itrivial)
   wp_apply (wp_bag_receive γr rch Q) $$ [$Hbag] as %rv HQ

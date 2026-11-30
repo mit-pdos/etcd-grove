@@ -72,8 +72,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
       isplitr
       · ipureintro; rfl
       iright; ileft
+      ihave #Hann := github_com.hashicorp.raft.reqAnn_trivial (GF := GF) i (.rv c T li lt)
       iexists p, _, c, T, li, lt, γc
-      iframe Hp Hb
+      iframe Hp Hb Hann
       isplitr
       · ipureintro; rfl
       unfold github_com.hashicorp.raft.rvReq github_com.hashicorp.raft.hdrOk

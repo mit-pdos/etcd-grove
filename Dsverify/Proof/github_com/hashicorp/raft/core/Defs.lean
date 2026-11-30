@@ -147,6 +147,10 @@ structure RCtx [GooseExts] (GF : BundledGFunctors) where
   then every stored key is at least `lo` (`logOk`). `false` (the default) for a store without it
   (`InmemStore`, the nocrash kit). -/
   fx : Bool := false
+  /-- (#68 H2b) the client's hooks (`iface/Hooks.lean`: the annotations its transport adds to
+  messages, the fields of the election and commit hooks); `RaftHooks.trivial` for a client that
+  watches nothing (the kits). The same at every server of a deployment. -/
+  hk : RaftHooks GF
 
 /-! ## Namespaces -/
 
@@ -1434,10 +1438,10 @@ def raftIfaces (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
     r.[Raft, go!"stable"] ↦□ (GoInterface.ok stableI) ∗ isStableStore stableI rc.ownS (stWin γ rc i) ∗
     r.[Raft, go!"snapshots"] ↦□ (GoInterface.ok snapsI) ∗ isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗
     globalAddr io.EOF ↦□ eof ∗
-    r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.snapP i rpcCh ∗
+    r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.hk rc.snapP i rpcCh ∗
     ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
     r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗
-    r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fsmI) ∗ isFSM fsmI γ i rc.fsmOwn rc.respP rc.snapP ∗
+    r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fsmI) ∗ isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗
     ⌜fsmNotBatching fsmI⌝ ∗
     -- (hraft_robust lo) with `rc.fx`, the log store's exact `FirstIndex`
     (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst logsI rc.ownL))

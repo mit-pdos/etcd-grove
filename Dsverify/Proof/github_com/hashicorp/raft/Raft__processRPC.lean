@@ -54,9 +54,10 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
   fun r γ rc i rpc s st tid => by
   wp_start as ⟨#Hr, Hm, Hrpc, Htok⟩
   unfold rpcP aeRpcP
-  icases Hrpc with (⟨%Hrd, (⟨%p, %rq, %snd, %T, %prev, %pt, %ents, %lci, %ss, %γc, %Hc, Hp, Hreq, #Hbag⟩ |
-    ⟨%p, %rq, %c, %T, %li, %lt, %γc, %Hc, Hp, Hreq, #Hbag⟩ | ⟨%p, %rq, %c, %T, %γc, %Hc, Hp, Hreq, #Hbag⟩ |
-    ⟨%p, %rq, %c, %γc, %Hc, Hp, Hreq, #Hbag⟩)⟩ | Hisr)
+  icases Hrpc with (⟨%Hrd, (⟨%p, %rq, %snd, %T, %prev, %pt, %ents, %lci, %ss, %γc, %Hc, Hp, Hreq, -, #Hbag⟩ |
+    ⟨%p, %rq, %c, %T, %li, %lt, %γc, %Hc, Hp, Hreq, -, #Hbag⟩ |
+    ⟨%p, %rq, %c, %T, %γc, %Hc, Hp, Hreq, -, #Hbag⟩ |
+    ⟨%p, %rq, %c, %γc, %Hc, Hp, Hreq, -, #Hbag⟩)⟩ | Hisr)
   · ihave %Hv := aeReq_ver $$ Hreq
     wp_auto
     wp_apply wp_checkRPCHeader.1 r γ rc i rpc p rq $$ [$Hr $Hp] as Hp
@@ -113,14 +114,14 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     ileft; ipureintro; right; right; exact ⟨rfl, rfl, rfl⟩
   · -- (stage 3) InstallSnapshot
     unfold isRpcP
-    icases Hisr with ⟨%p, %rq, %snd, %T, %s0, %st0, %b, %rd, %γc, %Hc, Hp, Hreq, Hstr, #Hbag⟩
+    icases Hisr with ⟨%p, %rq, %snd, %T, %s0, %st0, %b, %rd, %γc, %Hc, Hp, Hreq, Hstr, Hann, #Hbag⟩
     ihave ⟨Hreq, %Hv⟩ := isReq_ver $$ Hreq
     wp_auto
     wp_apply wp_checkRPCHeader.2.2.2.2 r γ rc i rpc p rq $$ [$Hr $Hp] as Hp
     · ipureintro; exact ⟨Hc.1, Hv⟩
     rw [Hc.1]
     wp_auto
-    wp_apply wp_installSnapshot r γ rc i rpc p s st tid $$ [$Hr $Hm $Htok Hp Hreq Hstr] as
+    wp_apply wp_installSnapshot r γ rc i rpc p s st tid $$ [$Hr $Hm $Htok Hp Hreq Hstr Hann] as
       ⟨%s', %st', Hm, Htok, Hst'⟩
     · isplitl
       · unfold isRpcP

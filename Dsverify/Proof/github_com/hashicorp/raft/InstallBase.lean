@@ -1291,7 +1291,7 @@ snapshot `(s, st)` with id `id` (`latestDur`'s pending case): `Open` returns its
 over its bytes, a snapshot of `s`. -/
 theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk) (s st : Nat)
     (id : GoString) (eof : GoInterface) (Ψ : val → IProp GF) :
-    srvDurInv γ rc i ∗ isFSM fx γ i rc.fsmOwn rc.respP rc.snapP ∗
+    srvDurInv γ rc i ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗
       ghostVar rc.dur.pend (1 : Qp).half (some (s, st, id)) ∗
       (∀ (m : SnapshotMeta) (b : List w8) (mp : Loc) (rd : GoInterfaceOk) (R : List w8 → IProp GF),
         ⌜uint.nat m.Index' = s ∧ uint.nat m.Term' = st ∧ 1 ≤ s⌝ -∗ mp ↦ m -∗ readCloserOk rd R eof -∗ R b -∗
@@ -1326,7 +1326,7 @@ theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk)
   unfold latestOk
   icases Hlat with ⟨#HCm, HsP, #Hcfgm, %Hmfacts⟩
   ihave ⟨%e1, -, %He1⟩ := HCm
-  ihave #HsP := isFSM_snapP_persistent _ γ i _ _ _ _ b $$ [$HisFSM $HsP]
+  ihave #HsP := isFSM_snapP_persistent _ γ _ i _ _ _ _ b $$ [$HisFSM $HsP]
   imod Hclose $$ [Hs Hdv Hlc Htc Hcc Hsv Hst Htv Hcv HownL HownS Hown HpA HpB Hbp Hcomp HpC HpD Hla Hpd
     Hrest Happ] with -
   · inext

@@ -441,7 +441,7 @@ theorem dghostVar_halves' {A : Type} [Pos.Countable A] (γ' : GName) (a : A) :
 persistent facts (`latFacts`). -/
 theorem latestDur_facts (fx : GoInterfaceOk) (lat : SnapLatest) (pend : Option (Nat × Nat × GoString))
     (dp : Option DiscPend) (hp : pend = none) :
-    isFSM fx γ i rc.fsmOwn rc.respP rc.snapP ∗ latestDur γ rc i lat pend dp ⊢
+    isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ latestDur γ rc i lat pend dp ⊢
       latestDur γ rc i lat pend dp ∗ latFacts γ rc i lat := by
   subst hp
   iintro ⟨#Hfsm, Hld⟩
@@ -451,7 +451,7 @@ theorem latestDur_facts (fx : GoInterfaceOk) (lat : SnapLatest) (pend : Option (
   icases Hld with ⟨Hok, Hd⟩
   unfold latestOk
   icases Hok with ⟨#He, Hsp, #Hcf, %Hv⟩
-  ihave #Hsp' := isFSM_snapP_persistent fx γ i rc.fsmOwn rc.respP rc.snapP _ b $$ [Hfsm Hsp]
+  ihave #Hsp' := isFSM_snapP_persistent fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP _ b $$ [Hfsm Hsp]
   · iframe #; iexact Hsp
   icases Hd with (%Hn | ⟨%m', %b', %Hmb, Hd⟩)
   · cases Hn
@@ -482,7 +482,7 @@ theorem latestDur_facts (fx : GoInterfaceOk) (lat : SnapLatest) (pend : Option (
 of the pinned latest, which also gives what the crash state keeps about it (`latFacts`; no install pending:
 the main goroutine's half of `pend`). -/
 theorem bootSnapAcc (fx : GoInterfaceOk) (A : LogAbs) (lat : SnapLatest) :
-    srvDurInvRaw γ rc i ∗ isFSM fx γ i rc.fsmOwn rc.respP rc.snapP ⊢
+    srvDurInvRaw γ rc i ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ⊢
     □ (bootV rc A lat ∗ ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) -∗
       |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ old, rc.ownSS old ∗ ⌜old = lat⌝ ∗
         (rc.ownSS old ={∅, ⊤ \ ↑storeN}=∗

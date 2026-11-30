@@ -76,7 +76,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
     have := Hok.2.1; have := Hsllen; word
   wp_apply (chan.wp_make2 (V := Loc) cfg.Servers'.len) with %ch %γch ⟨#Hch, %Hγcap, Hoch⟩
   · ipureintro; constructor <;> word
-  imod start_bag (pvP γ (s.term + 1)) _ ch γch (chan_start_ok _) $$ Hch Hoch with #Hbag
+  imod start_bag (pvP γ rc.hk sid (s.term + 1)) _ ch γch (chan_start_ok _) $$ Hch Hoch with #Hbag
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
   ihave H2 := srvOwn_facts_R γ rc sid gd_top s $$ [$HI $Hdur $Hsrv]
@@ -134,7 +134,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
     · -- our own pre-vote
       wp_apply (wp_getRPCHeader r γ rc _) $$ [$Hr] with %hdr2 #Hhdr2
       iStructNamed «$v»
-      wp_apply (wp_bag_send γch ch «$v_ptr» (pvP γ (s.term + 1))) $$ [$Hbag RequestPreVoteResponse]
+      wp_apply (wp_bag_send γch ch «$v_ptr» (pvP γ rc.hk _ (s.term + 1))) $$ [$Hbag RequestPreVoteResponse]
       · unfold pvP
         iexists _
         iframe
@@ -171,16 +171,19 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
           iexact Hhdr
         · iexact RequestPreVoteResponse
         · iexact Htok
-        icases Hres with (⟨%Hnil, %rp, Hrp, Hpv⟩ | ⟨Hne, %rp, Hrp⟩)
+        icases Hres with (⟨%Hnil, %rp, Hrp, Hpv, #Hann⟩ | ⟨Hne, %rp, Hrp⟩)
         · subst Hnil
           wp_auto
-          wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ (s.term + 1))) $$ [$Hbag Hrp Hpv]
+          wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1))) $$ [$Hbag Hrp Hpv]
           · unfold pvP pvResp
             icases Hpv with ⟨Hpv, -⟩
             iexists _; iframe
             have hT : uint.nat (W64 (s.term : Int) + W64 1) = s.term + 1 := by
               have := Hsf.2.2.2.2.2.1; word
-            rw [← hT]; iexact Hpv
+            rw [← hT]
+            icases Hpv with (%Heq | #Hok)
+            · ileft; ipureintro; exact Heq
+            iright; iframe Hok; iexists sv.ID'; first | iexact Hann | (rw [hT]; iexact Hann) | (rw [← hT]; iexact Hann)
           iframe
           ipureintro; rfl
         · unfold errOk
@@ -194,7 +197,7 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
           generalize (decide (_ <:+: m) : Bool) = b  -- (port) Perennial's Contains: `decide (substr <:+: s)`
           wp_if_destruct
           all_goals
-            wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ (s.term + 1))) $$ [$Hbag Hrp]
+            wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1))) $$ [$Hbag Hrp]
             · unfold pvP; iexists _; iframe
               ileft; ipureintro; exact hT
             iframe

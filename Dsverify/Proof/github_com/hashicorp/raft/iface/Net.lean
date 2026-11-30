@@ -14,6 +14,7 @@ responder `j`. Request and response structs are deep copies, owned by their rece
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.iface.Stores
+public import Dsverify.Proof.github_com.hashicorp.raft.iface.Hooks
 public import Perennial.Golang.Theory.Chan.Idioms.Bag
 
 @[expose] public section
@@ -340,6 +341,41 @@ def snapStream (rd : GoInterfaceOk) (snapP : Nat → List w8 → IProp GF) (s : 
     globalAddr io.EOF ↦□ eof ∗ ⌜go.typeSetContains rd.ty io.WriterTo.ty = false⌝ ∗ snapP s b ∗
     ⌜b.length < 2 ^ 63⌝)
 
+/-! ## The client's annotations (#68 H2b, R1, R2, R5; `iface/Hooks.lean`) -/
+
+/-- **The client's annotations of the request `m` delivered to `j`** (R1, R5): its own (`req`) and its
+flight token (`flight`), after the sender's term token for an append, a vote and an install request
+and the vote token for a vote request. -/
+def reqAnn (hk : RaftHooks GF) (j : SID) : NetMsg → IProp GF
+  | .ae snd T prev pt ents lci => iprop(hk.net.term snd T ∗ hk.net.req j (.ae snd T prev pt ents lci) ∗
+      hk.net.flight j (.ae snd T prev pt ents lci))
+  | .rv c T li lt => iprop(hk.net.term c T ∗ hk.net.vote c T li lt ∗ hk.net.req j (.rv c T li lt) ∗
+      hk.net.flight j (.rv c T li lt))
+  | .pv c T => iprop(hk.net.req j (.pv c T) ∗ hk.net.flight j (.pv c T))
+  | .tn c => iprop(hk.net.req j (.tn c) ∗ hk.net.flight j (.tn c))
+  | .is snd T x st => iprop(hk.net.term snd T ∗ hk.net.req j (.is snd T x st) ∗ hk.net.flight j (.is snd T x st))
+
+/-- **The client's annotation of `j`'s response to the request `m`** (R2; success or grant `ok`, term
+`rt`), persistent: the responder's (`resp`), after its term token for a vote response and, unless
+its term is the request's, for a pre-vote response. -/
+def respAnn (hk : RaftHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) : IProp GF :=
+  match m with
+  | .rv _ _ _ _ => iprop(hk.net.term j rt ∗ hk.net.resp j m ok rt)
+  | .pv _ T => iprop((⌜rt = T⌝ ∨ hk.net.term j rt) ∗ hk.net.resp j m ok rt)
+  | .ae _ _ _ _ _ _ | .tn _ | .is _ _ _ _ => hk.net.resp j m ok rt
+
+instance respAnn_persistent hk j m ok rt : Persistent (respAnn (GF := GF) hk j m ok rt) := by
+  unfold respAnn; rcases m <;> infer_instance
+
+/-- The trivial hooks' request annotations hold. -/
+theorem reqAnn_trivial (j : SID) (m : NetMsg) : ⊢ reqAnn (GF := GF) RaftHooks.trivial j m := by
+  rcases m <;> (simp only [reqAnn, RaftHooks.trivial, NetHooks.trivial]; iintro; itrivial)
+
+/-- The trivial hooks' response annotations hold. -/
+theorem respAnn_trivial (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
+    ⊢ respAnn (GF := GF) RaftHooks.trivial j m ok rt := by
+  rcases m <;> (simp only [respAnn, RaftHooks.trivial, NetHooks.trivial]; iintro; itrivial)
+
 /-! ## The RPC channel of server `j` -/
 
 /-- A response sent on an RPC's response channel: an error, or a response struct of the request's
@@ -367,12 +403,14 @@ def rpcRespAnyP (ty : go.GoType) (P : Loc → IProp GF) (r : RPCResponse) : IPro
 
 /-- An AppendEntries `RPC` delivered to server `j` (its main loop or, for a heartbeat, its heartbeat
 handler): the request (a fresh copy, owned), valid, and a response channel for one response of
-responder `j`. -/
-def aeRpcP (γ : GNames) (j : SID) (v : RPC) : IProp GF :=
+responder `j`; (#68 H2b, R1/R5) the client's annotations (`hk.net`): the sender's term token, the
+request's own and its flight token. -/
+def aeRpcP (γ : GNames) (hk : RaftHooks GF) (j : SID) (v : RPC) : IProp GF :=
   iprop(∃ (p : Loc) (rq : AppendEntriesRequest) (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
         (ss : Snap) (γc : ChanNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType AppendEntriesRequest.ty) #p⌝ ∗
         p ↦ rq ∗ aeReq γ rq snd T prev pt ents lci ss ∗
+        reqAnn hk j (.ae snd T prev pt ents lci) ∗
         isChanBag (V := RPCResponse) γc v.RespChan'
           (rpcRespP AppendEntriesResponse.ty
             (fun q => iprop(∃ rp : AppendEntriesResponse, q ↦ rp ∗
@@ -380,13 +418,15 @@ def aeRpcP (γ : GNames) (j : SID) (v : RPC) : IProp GF :=
 
 /-- (stage 3) An InstallSnapshot `RPC` delivered to server `j`: the request (a fresh copy, owned),
 valid (`isReq`), its snapshot stream as the RPC's `Reader` (`snapStream`), and a response channel for
-one response. -/
-def isRpcP (γ : GNames) (snapP : Nat → List w8 → IProp GF) (j : SID) (v : RPC) : IProp GF :=
+one response; (#68 H2b) the client's annotations, as `aeRpcP`'s. -/
+def isRpcP (γ : GNames) (hk : RaftHooks GF) (snapP : Nat → List w8 → IProp GF) (j : SID) (v : RPC) :
+    IProp GF :=
   iprop(∃ (p : Loc) (rq : InstallSnapshotRequest) (snd : SID) (T s st : Nat) (b : List w8)
         (rd : GoInterfaceOk) (γc : ChanNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType InstallSnapshotRequest.ty) #p ∧
           v.Reader' = GoInterface.ok rd⌝ ∗
         p ↦ rq ∗ isReq γ rq snd j T s st b ∗ snapStream rd snapP s b ∗
+        reqAnn hk j (.is snd T s st) ∗
         isChanBag (V := RPCResponse) γc v.RespChan'
           (rpcRespAnyP InstallSnapshotResponse.ty
             (fun q => iprop(∃ rp : InstallSnapshotResponse, q ↦ rp ∗ isResp γ rp))))
@@ -394,34 +434,40 @@ def isRpcP (γ : GNames) (snapP : Nat → List w8 → IProp GF) (j : SID) (v : R
 /-- An `RPC` delivered to server `j`: a request (a fresh copy, owned) of one of the five kinds
 the program sends (stage 2: TimeoutNow too; stage 3: InstallSnapshot, with its snapshot stream as
 the RPC's `Reader`, every other kind with a nil `Reader`), valid, and a response channel for one
-response of responder `j`. (Stage 3: `snapP`, the FSMs' snapshot meaning, is a parameter.) -/
-def rpcP (γ : GNames) (snapP : Nat → List w8 → IProp GF) (j : SID) (v : RPC) : IProp GF :=
+response of responder `j`. (Stage 3: `snapP`, the FSMs' snapshot meaning, is a parameter.) (#68 H2b,
+R1/R5) Each request carries the client's annotations (`hk.net`): its own (`req`) and its flight token
+(`flight`), and an append's, a vote's and an install's the sender's term token (`term`), a vote's its
+vote token (`vote`). -/
+def rpcP (γ : GNames) (hk : RaftHooks GF) (snapP : Nat → List w8 → IProp GF) (j : SID) (v : RPC) :
+    IProp GF :=
   iprop((⌜v.Reader' = interface.nil⌝ ∗
-    (aeRpcP γ j v ∨
+    (aeRpcP γ hk j v ∨
      (∃ (p : Loc) (rq : RequestVoteRequest) (c : SID) (T li lt : Nat) (γc : ChanNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType RequestVoteRequest.ty) #p⌝ ∗
         p ↦ rq ∗ rvReq γ rq c T li lt ∗
+        reqAnn hk j (.rv c T li lt) ∗
         isChanBag (V := RPCResponse) γc v.RespChan'
           (rpcRespP RequestVoteResponse.ty (fun q => iprop(∃ rp : RequestVoteResponse, q ↦ rp ∗ rvResp γ rp j c T)))) ∨
      (∃ (p : Loc) (rq : RequestPreVoteRequest) (c : SID) (T : Nat) (γc : ChanNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType RequestPreVoteRequest.ty) #p⌝ ∗
-        p ↦ rq ∗ pvReq rq c T ∗
+        p ↦ rq ∗ pvReq rq c T ∗ reqAnn hk j (.pv c T) ∗
         isChanBag (V := RPCResponse) γc v.RespChan'
           (rpcRespP RequestPreVoteResponse.ty (fun q => iprop(∃ rp : RequestPreVoteResponse, q ↦ rp ∗ pvResp γ rp T)))) ∨
      (∃ (p : Loc) (rq : TimeoutNowRequest) (c : SID) (γc : ChanNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType TimeoutNowRequest.ty) #p⌝ ∗
-        p ↦ rq ∗ tnReq rq c ∗
+        p ↦ rq ∗ tnReq rq c ∗ reqAnn hk j (.tn c) ∗
         isChanBag (V := RPCResponse) γc v.RespChan'
           (rpcRespOkP TimeoutNowResponse.ty
             (fun q => iprop(∃ rp : TimeoutNowResponse, q ↦ rp ∗
               ∃ id ad : List w8, rp.RPCHeader'.ID' ↦*□ id ∗ rp.RPCHeader'.Addr' ↦*□ ad)))))) ∨
-    isRpcP γ snapP j v)
+    isRpcP γ hk snapP j v)
 
 /-- Server `j`'s RPC channel. -/
-def isRpcChan (γ : GNames) (snapP : Nat → List w8 → IProp GF) (j : SID) (ch : Loc) : IProp GF :=
-  iprop(∃ γc, isChanBag (V := RPC) γc ch (rpcP γ snapP j))
+def isRpcChan (γ : GNames) (hk : RaftHooks GF) (snapP : Nat → List w8 → IProp GF) (j : SID) (ch : Loc) :
+    IProp GF :=
+  iprop(∃ γc, isChanBag (V := RPC) γc ch (rpcP γ hk snapP j))
 
-instance isRpcChan_persistent γ snapP j ch : Persistent (isRpcChan (GF := GF) γ snapP j ch) := by
+instance isRpcChan_persistent γ hk snapP j ch : Persistent (isRpcChan (GF := GF) γ hk snapP j ch) := by
   unfold isRpcChan; infer_instance
 
 /-! ## The heartbeat handler (stage 2) -/
@@ -480,12 +526,14 @@ def pipeResp (γ : GNames) (rp : AppendEntriesResponse) (j : SID) (T k : Nat) (h
 
 /-- (stage 2) **A future** `fi` on a pipeline of term `T` to `j`'s consumer channel (an
 `AppendFuture`): `Request()` returns the request (read-only, valid, of term `T`), `Response()` the
-response struct (owned by the receiver, `pipeResp`), `Start()` some time. -/
-def pipeFut (γ : GNames) (j : SID) (T : Nat) (fi : GoInterface) : IProp GF :=
+response struct (owned by the receiver, `pipeResp`, and (#68 H2b, R2) the client's annotation of the
+response, `hk.net.resp`), `Start()` some time. -/
+def pipeFut (γ : GNames) (hk : RaftHooks GF) (j : SID) (T : Nat) (fi : GoInterface) : IProp GF :=
   iprop(∃ (fI : GoInterfaceOk) (args resp : Loc) (rq : AppendEntriesRequest) (snd : SID)
       (prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (rp : AppendEntriesResponse),
     ⌜fi = GoInterface.ok fI⌝ ∗ args ↦□ rq ∗ aeReq γ rq snd T prev pt ents lci ss ∗
     resp ↦ rp ∗ pipeResp γ rp j T (prev + ents.length) (isHb prev ents lci) ∗
+    respAnn hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
     □ (∀ Φ : val → IProp GF, Φ #args -∗
         WP (App (Val #(methods fI.ty go!"Request" fI.v)) (Val #())) {{ Φ }}) ∗
     □ (∀ Φ : val → IProp GF, Φ #resp -∗
@@ -502,7 +550,7 @@ failed call leaves it as it was) and returns a future (ignored by raft) or an er
 (`ErrPipelineClosed`); each request sent comes back as one future on the consumer channel
 (`Consumer()`, a bag of `pipeFut`); `Close()` (idempotent) returns nil. raft needs no order of
 the futures (each response's facts are about its own request). -/
-def isPipeline (x : GoInterfaceOk) (γ : GNames) (j : SID) (T : Nat) : IProp GF :=
+def isPipeline (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (j : SID) (T : Nat) : IProp GF :=
   iprop(
     □ (∀ (args resp : Loc) (rq : AppendEntriesRequest) (rp0 : AppendEntriesResponse) (snd : SID)
           (prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (Φ : val → IProp GF),
@@ -511,12 +559,12 @@ def isPipeline (x : GoInterfaceOk) (γ : GNames) (j : SID) (T : Nat) : IProp GF 
         WP (App (App (Val #(methods x.ty go!"AppendEntries" x.v)) (Val #args)) (Val #resp))
           {{ Φ }}) ∗
     □ (∀ Φ : val → IProp GF,
-        (∀ ch : Loc, (∃ γc : ChanNames, isChanBag (V := GoInterface) γc ch (pipeFut γ j T)) -∗ Φ #ch) -∗
+        (∀ ch : Loc, (∃ γc : ChanNames, isChanBag (V := GoInterface) γc ch (pipeFut γ hk j T)) -∗ Φ #ch) -∗
         WP (App (Val #(methods x.ty go!"Consumer" x.v)) (Val #())) {{ Φ }}) ∗
     □ (∀ Φ : val → IProp GF, Φ #interface.nil -∗
         WP (App (Val #(methods x.ty go!"Close" x.v)) (Val #())) {{ Φ }}))
 
-instance isPipeline_persistent x γ j T : Persistent (isPipeline (GF := GF) x γ j T) := by
+instance isPipeline_persistent x γ hk j T : Persistent (isPipeline (GF := GF) x γ hk j T) := by
   unfold isPipeline; infer_instance
 
 /-! ## The transport -/
@@ -531,11 +579,14 @@ thread's quarter token `rtok tid` (inproc's `call` may run the callee's heartbea
 raft's callers hold one: the replication, heartbeat, election and transfer goroutines). (Stage 3)
 `InstallSnapshot(id, j, args, resp, data)` delivers a valid install request with the snapshot stream
 `data` (`snapStream`; `snapP` is the FSMs' snapshot meaning, a parameter) and returns the response or
-some non-nil error. -/
-def isTransport (x : GoInterfaceOk) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (i : SID)
-    (rpcCh : Loc) : IProp GF :=
+some non-nil error. (#68 H2b, R1/R2) The requests delivered on the RPC channel carry the client's
+annotations (`rpcP`'s `hk.net`), and a response returned carries its responder's annotation
+(`hk.net.resp`; a vote's the responder's term token, a pre-vote's too unless its term is the
+request's). -/
+def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : Nat → List w8 → IProp GF)
+    (i : SID) (rpcCh : Loc) : IProp GF :=
   iprop(
-    isRpcChan γ snapP i rpcCh ∗
+    isRpcChan γ hk snapP i rpcCh ∗
     □ (∀ Φ : val → IProp GF, Φ #rpcCh -∗
         WP (App (Val #(methods x.ty go!"Consumer" x.v)) (Val #())) {{ Φ }}) ∗
     □ (∀ Φ : val → IProp GF, Φ #(i : GoString) -∗
@@ -550,7 +601,7 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (snapP : Nat → List w8 → I
     □ (∀ (id : GoString) (j : SID) (T : Nat) (Φ : val → IProp GF),
         isSrv γ j -∗
         (∀ (p : GoInterface) (err : GoInterface),
-          ((⌜err = interface.nil⌝ ∗ ∃ pI : GoInterfaceOk, ⌜p = GoInterface.ok pI⌝ ∗ isPipeline pI γ j T) ∨
+          ((⌜err = interface.nil⌝ ∗ ∃ pI : GoInterfaceOk, ⌜p = GoInterface.ok pI⌝ ∗ isPipeline pI γ hk j T) ∨
            (errOk err ∗ ∃ c, isRaftErr c err)) -∗
           Φ (PairV #p #err)) -∗
         WP (App (App (Val #(methods x.ty go!"AppendEntriesPipeline" x.v)) (Val #id))
@@ -562,7 +613,8 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (snapP : Nat → List w8 → I
         rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : AppendEntriesResponse, resp ↦ rp ∗
-              aeResp γ rp j T (prev + ents.length) (isHb prev ents lci) ss) ∨
+              aeResp γ rp j T (prev + ents.length) (isHb prev ents lci) ss ∗
+              respAnn hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term')) ∨
            (errOk err ∗ ∃ rp : AppendEntriesResponse, resp ↦ rp)) -∗ Φ #err) -∗
         WP (App (App (App (App (Val #(methods x.ty go!"AppendEntries" x.v)) (Val #id))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}) ∗
@@ -571,7 +623,8 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (snapP : Nat → List w8 → I
           (Φ : val → IProp GF),
         isSrv γ j -∗ args ↦{dq} rq -∗ rvReq γ rq c T li lt -∗ resp ↦ rp0 -∗ rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
-          ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestVoteResponse, resp ↦ rp ∗ rvResp γ rp j c T) ∨
+          ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestVoteResponse, resp ↦ rp ∗ rvResp γ rp j c T ∗
+              respAnn hk j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')) ∨
            (errOk err ∗ ∃ rp : RequestVoteResponse, resp ↦ rp)) -∗ Φ #err) -∗
         WP (App (App (App (App (Val #(methods x.ty go!"RequestVote" x.v)) (Val #id))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}) ∗
@@ -580,7 +633,8 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (snapP : Nat → List w8 → I
           (Φ : val → IProp GF),
         isSrv γ j -∗ args ↦{dq} rq -∗ pvReq rq c T -∗ resp ↦ rp0 -∗ rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
-          ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp ∗ pvResp γ rp T) ∨
+          ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp ∗ pvResp γ rp T ∗
+              respAnn hk j (.pv c T) rp.Granted' (uint.nat rp.Term')) ∨
            (errOk err ∗ ∃ rp : RequestPreVoteResponse, resp ↦ rp)) -∗ Φ #err) -∗
         WP (App (App (App (App (Val #(methods x.ty go!"RequestPreVote" x.v)) (Val #id))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}) ∗
@@ -603,8 +657,8 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (snapP : Nat → List w8 → I
         WP (App (App (App (App (Val #(methods x.ty go!"TimeoutNow" x.v)) (Val #id))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}))
 
-instance isTransport_persistent x γ snapP i ch :
-    Persistent (isTransport (GF := GF) x γ snapP i ch) := by
+instance isTransport_persistent x γ hk snapP i ch :
+    Persistent (isTransport (GF := GF) x γ hk snapP i ch) := by
   unfold isTransport; infer_instance
 
 end contracts
