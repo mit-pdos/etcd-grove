@@ -615,6 +615,143 @@ theorem State.Track.wp_proof
       isplitr
       · ipureintro; first | rfl | trivial
       iframe
+  -- LeaderCompleteness, its second loop
+  icases strsRO_at g.Role' s.role w ⟨Hk0, by rw [HWf.len_role]; exact Hk1⟩ $$ HRole with #Hsrk
+  icases strsRO_at go.Role' o.role w ⟨Hk0, by rw [HWfo.len_role, hocfg]; exact Hk1⟩ $$ HRoleo with #Hork
+  icases intsRO_at go.CurrentTerm' o.currentTerm w ⟨Hk0, by rw [HWfo.len_currentTerm, hocfg]; exact Hk1⟩
+    $$ HCurrentTermo with ⟨%wctk, #Hwctk, %Hwctkv⟩
+  icases logsRO_at go.Log' o.log w ⟨Hk0, by rw [HWfo.len_log, hocfg]; exact Hk1⟩ $$ HLogo with ⟨%lk, #Hlk, #Hllk⟩
+  wp_join iprop(lc_ptr ↦ b3 ∗ q ↦ go) at next with [lc Hgo] as ⟨lc, Hgo⟩
+  · wpx
+    cases c1
+    · simp only [Bool.not_false, Bool.true_and] at hb3
+      wpx
+      wp_apply wp_load_at g.Role' w _ Hk0 $$ [Hsrk]
+      · iexact Hsrk
+      wpx
+      by_cases hsr : s.role[sint.nat w]! = leader
+      · rw [show decide (s.role[sint.nat w]! = go!"leader") = true from decide_eq_true hsr]
+        have hsr' : (s.role[sint.nat w]! != leader) = false := by rw [hsr]; rfl
+        simp only [hsr', Bool.false_and, Bool.false_eq_true, ite_false] at hb3
+        have hb3' := WOps.pure_ok_eq hb3
+        subst hb3'
+        wpx
+        isplitr
+        · ipureintro; first | rfl | trivial
+        iframe
+      · rw [show decide (s.role[sint.nat w]! = go!"leader") = false from decide_eq_false hsr]
+        have hsr' : (s.role[sint.nat w]! != leader) = true := by
+          rw [bne_iff_ne]; exact hsr
+        simp only [hsr', Bool.true_and] at hb3
+        wpx
+        wp_apply wp_load_at go.Role' w _ Hk0 $$ [Hork]
+        · iexact Hork
+        wpx
+        by_cases hor : o.role[sint.nat w]! = leader
+        · rw [show decide (o.role[sint.nat w]! = go!"leader") = true from decide_eq_true hor]
+          have hor' : (o.role[sint.nat w]! == leader) = true := by rw [hor]; rfl
+          simp only [hor', ite_true] at hb3
+          ihave #Htl := HTermLen
+          iunfold termIntsRO at Htl
+          icases Htl with ⟨%gts, #Hgts, %Hgtr⟩
+          ihave %Hgtl := ownSlice_len $$ Hgts
+          have Hgtrl := Hgtr.length_eq
+          wpx
+          ihave IH : iprop(∃ (n : w64) (xv : G.TermInt), "i" ∷ i_ptr ↦ n ∗ "x" ∷ x_ptr ↦ xv ∗ "lc" ∷ lc_ptr ↦ false ∗
+              "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ s.termLen.length ∧
+                anyM (s.termLen.drop (sint.nat n)) (lcF2 s o (sint.nat w)) = .ok b3⌝) $$ [i x lc]
+          · iexists _, _
+            iframe
+            ipureintro
+            refine ⟨by decide, by rw [show sint.Z (W64 0) = 0 from rfl]; omega, ?_⟩
+            rw [show sint.nat (W64 0) = 0 from rfl, List.drop_zero]; exact hb3
+          set_option goose.wp.extras true in wp_for IH
+          obtain ⟨hn0, hn1, hany⟩ := Hn
+          set_option goose.wp.extras true in wp_if_destruct
+          · have hlt : sint.nat n < s.termLen.length := by rw [← Hgtrl]; have := Hgtl.1; word
+            have hn1' : sint.nat (n + W64 1) = sint.nat n + 1 := by word
+            have hp0 : 0 ≤ sint.Z (n + W64 1) := by word
+            have hp1 : sint.Z (n + W64 1) ≤ s.termLen.length := by word
+            obtain ⟨pr, hpr⟩ : ∃ x, s.termLen[sint.nat n]? = some x := ⟨_, List.getElem?_eq_getElem hlt⟩
+            obtain ⟨gx, hgx⟩ : ∃ x, gts[sint.nat n]? = some x := ⟨_, List.getElem?_eq_getElem (by rw [Hgtrl]; exact hlt)⟩
+            have hrel := forall₂_get? Hgtr hgx hpr
+            obtain ⟨y, hy, hyt, hyf⟩ := anyM_drop_cons hany hpr
+            wp_apply wp_load_index g.TermLen' n gts gx hn0 hgx $$ [Hgts]
+            · iexact Hgts
+            wpx
+            unfold lcF2 at hy
+            wp_apply wp_load_at go.CurrentTerm' w wctk Hk0 $$ [Hwctk]
+            · iexact Hwctk
+            wpx
+            by_cases hct : pr.1 < o.currentTerm[sint.nat w]!
+            · rw [decide_eq_true (show sint.Z gx.T' < sint.Z wctk by rw [hrel.1, Hwctkv]; exact hct)]
+              simp only [hct, decide_true, pure_ok, andM_ok_true] at hy
+              obtain ⟨ip, hip, hy⟩ := trl_notM hy
+              subst hy
+              obtain ⟨sub, hsub, hip⟩ := bind_ok hip
+              wpx
+              wp_apply wp_subSeq g.Chain' s.chain (W64 1) gx.V' sub $$ [HChain] as %su #Hsu
+              · iframe HChain; ipureintro; rw [show sint.Z (W64 1) = 1 from rfl, hrel.2]; exact hsub
+              wpx
+              wp_apply wp_load_at go.Log' w lk Hk0 $$ [Hlk]
+              · iexact Hlk
+              wpx
+              wp_apply wp_isPrefix su sub lk _ ip $$ [Hsu Hllk]
+              · iframe Hsu Hllk; ipureintro; exact hip
+              wpx
+              cases ip
+              · have hb3t := hyt rfl
+                subst hb3t
+                wpx
+                wp_for_post
+                isplitr
+                · ipureintro; first | rfl | trivial
+                iframe
+              · wpx
+                wp_for_post
+                iframe
+                iexists (n + W64 1), _
+                iframe
+                ipureintro
+                refine ⟨hp0, hp1, ?_⟩
+                rw [hn1']; exact hyf rfl
+            · rw [decide_eq_false (show ¬ sint.Z gx.T' < sint.Z wctk by rw [hrel.1, Hwctkv]; exact hct)]
+              simp only [hct, decide_false, pure_ok, andM_ok_false, Except.ok.injEq] at hy
+              subst hy
+              wpx
+              wp_for_post
+              iframe
+              iexists (n + W64 1), _
+              iframe
+              ipureintro
+              refine ⟨hp0, hp1, ?_⟩
+              rw [hn1']; exact hyf rfl
+          · have hnx : sint.nat n = s.termLen.length := by rw [← Hgtrl]; have := Hgtl.1; word
+            rw [hnx] at hany
+            have hb3f : b3 = false := by
+              rw [List.drop_eq_nil_of_le (by simp)] at hany; unfold anyM at hany; simp at hany
+              first | exact hany | exact hany.symm
+            subst hb3f
+            wpx
+            isplitr
+            · ipureintro; first | rfl | trivial
+            iframe
+        · rw [show decide (o.role[sint.nat w]! = go!"leader") = false from decide_eq_false hor]
+          have hor' : (o.role[sint.nat w]! == leader) = false := beq_eq_false_iff_ne.2 hor
+          simp only [hor', Bool.false_eq_true, ite_false] at hb3
+          have hb3' := WOps.pure_ok_eq hb3
+          subst hb3'
+          wpx
+          isplitr
+          · ipureintro; first | rfl | trivial
+          iframe
+    · simp only [Bool.not_true, Bool.false_and, Bool.false_eq_true, ite_false] at hb3
+      have hb3' := WOps.pure_ok_eq hb3
+      subst hb3'
+      wpx
+      isplitr
+      · ipureintro; first | rfl | trivial
+      iframe
   sorry
 
 end proof
