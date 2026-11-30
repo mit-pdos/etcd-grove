@@ -34,12 +34,12 @@ theorem IsPrefix.wp_proof (wp_SubSeq : SubSeq.spec (GF := GF) (hG := hG))
   ihave #Ha0 := Ha
   ihave #Hb0 := Hb
   iunfold logRO at Ha0 Hb0
-  icases Ha0 with ⟨%es, #Hes, #Hae⟩
-  icases Hb0 with ⟨%fs, #Hfs, #Hbf⟩
+  icases Ha0 with ⟨%es, #Hes, %Hae⟩
+  icases Hb0 with ⟨%fs, #Hfs, %Hbf⟩
   ihave %Hel := ownSlice_len $$ Hes
   ihave %Hfl := ownSlice_len $$ Hfs
-  ihave %Hael := BigSepL2.bigSepL2_length $$ Hae
-  ihave %Hbfl := BigSepL2.bigSepL2_length $$ Hbf
+  have Hael := Hae.length_eq
+  have Hbfl := Hbf.length_eq
   have hla : sint.Z al.len = (a.length : Int) := by rw [← Hael, Hel.1]; word
   have hlb : sint.Z bl.len = (b.length : Int) := by rw [← Hbfl, Hfl.1]; word
   unfold isPrefix at Hr
@@ -55,9 +55,11 @@ theorem IsPrefix.wp_proof (wp_SubSeq : SubSeq.spec (GF := GF) (hG := hG))
     · iframe Hb; ipureintro
       rw [show sint.Z (W64 1) = 1 from rfl, hla]; exact hs
     try wp_auto
-    wp_apply wp_EntriesEqual _ _ _ _ r $$ [Ha Hu]
-    · iframe Ha Hu; ipureintro; exact Hr
+    wp_apply wp_EntriesEqual _ _ _ _ $$ [Ha Hu]
+    · iframe Ha Hu
+    iintro -
     try wp_auto
+    cases Hr
     iapply HΦ; ipureintro; trivial
   · try wp_auto
     rw [ite_eq_right (by omega)] at Hr
