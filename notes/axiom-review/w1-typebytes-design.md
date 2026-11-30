@@ -1053,3 +1053,53 @@ to try, since step 9 has to produce the fact anyway.
    `TailTorn d lay → … → TailTorn d L`), `FdatasyncLentE`, `RepairFsync`.
 2. Check `CleanupMoved`, `TailSyncPure`.
 3. Steps 9 → 12 of §22.1, then the full build and the checks of step 13.
+
+## 24. W1T-18 (2026-11-30): option (C) analysed; STOPPED: §22.1 step 9 as planned is false in the model
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head `373c5ac52c` + this section. No Lean edit this session: the WIP
+is unchanged, `/shared/tmp/w1type/w1t18-wip.patch` (= `w1t17-wip.patch`; `git apply` on the head). The tree does not build.
+
+### 24.1 Status per file (as §23.1, plus)
+
+`CleanupMoved`, `TailSyncPure`: checked (`lean-check -a --fast`, 0 errors, unchanged). Everything else as §23.1.
+
+### 24.2 The stop: `Repair` may truncate inside the torn region, not only at the reader's end
+
+§22.1 step 9 (and §21.1's note) plan `Repair`'s truncate at the reader's end `E = (walDecodeFrom C true bs fe ce).off`
+(`fe`/`ce` the end of `RepairFile`'s frames and the chain's CRC there), via `walDecodeFrom_take_stop`. Not derivable:
+`wp_Decode` allows a failed `proto.Unmarshal` (`GoFail`/`RecFail`) wherever the frame's data is no record's encoding
+(`UFail C u := ∀ r, u ≠ C.encRec r`, `WalEncDecoder.lean:313`), even where the model's `decStep` accepts
+(`C.decRec` is only a left inverse of `encRec`). Past a `Type`-0 head that is a live case (a frame whose `Type` byte
+came back 0 need not be a canonical encoding), and `errUeAns_end` lets `errors.Is(err, io.ErrUnexpectedEOF)` answer
+`true` on it. So `Repair` may truncate at any point `o'` of the reader's path from `fe` past the head (a stop,
+`goDecode`'s `.stop`, still happens only at `E`: `decRecStep` stops iff `decStep` does there; a bad CRC record answers
+`false`). Not a soundness finding: the truncate is still safe, only the plan's lemma is wrong.
+
+Fix (pure, internal; no spec text): (1) `RepairAt C bs rs off c := (today's prefix form) ∨ (RepairTorn C bs rs ∧
+RepPath C bs fe ce off c)`, `RepPath` the reader's path (refl; `decStep … = .accept r len c1 → RepPath (o+len) c1 …`);
+`repairAt_ok` loses its `RepairTorn` exit (the nil case enters the path); `repairAt_stop` gives `off = E`;
+`repairAt_fail` gives `off = fe ∨ (RepairTorn ∧ RepPath … off c ∧ fe < off)`. (2) `repair_decNorm`'s `errUeAns … (off =
+fe)` → that disjunction; `repair_register`/`TailMetaRP` take `tg` on it. (3) a lemma `walDecodeFrom_take_path`: on
+`img.take o'` (`o'` on the path from `o`), the reader from `o` reads the path's records, then stops at `o'` (eof): a
+prefix of `img`'s records; from it `PendStopW` on `take tg` (the head is kept, `StopAt`; `RestEnc` of a prefix) and
+`TornAt` kept (needs `decStep_take`: an accept whose frame ends by `t` is an accept on `take t`). `walDecodeFrom_take_stop`
+stays (the `E` case).
+
+### 24.3 Step 8 under option (C): the natural form needs the invariant (a decision)
+
+What `Repair` can produce (with 24.2) is a fact about its handle's bytes against the image it registered: `TornAt C
+gL.bs wr c → TornAt C (gL.bs.take tg) wr c`. `walInvBody_syncPE` needs `TailTorn C Mr d lay → TornAt C (g0.bs.map (·.1))
+wr c` for the invariant's `lay` at the fsync, and nothing `wp_tailFsyncPE`'s caller holds names `lay.old` (`tailVar`
+pins `H, md, cuts, wr, ino`; `walPendTok`'s `k` only `old`'s length). So the fact reaches `syncPE` only through the
+invariant: for a kind-`true` token, a clause tying the handle's bytes to `lay.old` (e.g. `g0.bs.map (·.1) = lay.old.take
+|g0.bs|` with `tg` on the path, kept by `wp_Trunc` and by nothing else, since Repair writes nothing in the window), or
+§23.2's (B) (a `torn` bit in the token, `TailMetaE` for `p = true` gaining `torn → TornAt (bs.map (·.1)) wr c`). Both are
+internal (invariant and internal specs `TailMetaE`/`wp_tailFsyncPE`/`wp_Trunc`; no exported spec text), but they are
+(B), not (C). Recommended: the invariant clause (first form): `walInvBody_syncPE` then proves `TornAt` on `g0` from
+`lay.old`'s by `walDecodeFrom_take_path`, and `TailMetaE` stays as it is.
+
+### 24.4 Next
+
+1. The coordinator decides 24.2's fix (recommended as written) and 24.3's form.
+2. Then 24.2 (1)-(3) in `RepairDecode`/`RepairLoop`/`RepairReg`/`RepairTailDefs`/`Repair`, the chosen step-8 form, then
+   §22.1 steps 10-13.
