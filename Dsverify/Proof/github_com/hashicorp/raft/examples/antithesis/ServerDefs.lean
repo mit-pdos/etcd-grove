@@ -122,6 +122,15 @@ def sinkOf (T : SrvT GF) (j : w64) : SinkCtx GF :=
 def tcOf (T : SrvT GF) (j : w64) (rc : RCtx GF) : TracerCtx GF :=
   ⟨sinkOf T j, T.γ, rc, sidOf j, T.roleR (sidOf j), T.flightR (sidOf j)⟩
 
+/-- The stable store after the bootstrap (from an empty one): the current term 1. -/
+def sstBoot : StableAbs :=
+  { (⟨∅, ∅⟩ : StableAbs) with ints := (∅ : GMap (List w8) w64).insert (go!"CurrentTerm" : List w8) (W64 1) }
+
+/-- (helper bt) **What the deployment's boot reports**: the bootstrapped stores (the log the configuration entry
+`g` at index `1`, the stable store `sstBoot`) and the first index `1` (`bootLaw`'s premise). -/
+def bootP (g : proto.Entry) (A : LogAbs) (B : StableAbs) (fi : w64) : Prop :=
+  A = LogAbs.empty.store 1 [g] ∧ B = sstBoot ∧ fi = W64 1
+
 /-- **The laws at raft's context `rc`** (persistent): raft's response and role laws and the tracer's caller laws
 but the boot's (`bootLaw`). -/
 def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
@@ -140,21 +149,18 @@ instance rcLaws_persistent (T : SrvT GF) (j : w64) (rc : RCtx GF) : Persistent (
 
 /-- **The hypotheses on the start's choices** (persistent), at server `j`: raft's image law, and for every raft
 context with the hooks `hk`, no snapshot and the kit's snapshots' `snapP`, (helper lw) **the per-raft-context
-step**: the boot's law (`bootLaw`, which gives some `Qb` back: the deployment's node's readiness), and from `Qb`,
-the server's one-shot `rcInit` and raft's crash token of the generation (`srvArm`'s), the other laws (`rcLaws`),
+step**: the boot's law (`bootLaw`, which takes the server's one-shot `rcInit` (helper bt: with the deployment's boot
+ticket) and gives some `Qb` back: the deployment's node's readiness), and from `Qb` and raft's crash token of the
+generation (`srvArm`'s), the other laws (`rcLaws`),
 after an update (the laws' prover allocates its per-`rc` state there: the role invariant, the crash token's). -/
 def srvLaws (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(imgLaw T.γ T.hk tracer.noSnapsOwn (sidOf j) ∗
     □ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP⌝ -∗
-      ∃ Qb : IProp GF, bootLaw (tcOf T j rc) rc.ownL rc.ownS Qb ∗
-        (Qb -∗ T.rcInit (sidOf j) -∗ srvCrashTok rc -∗ |={⊤}=> rcLaws T j rc))
+      ∃ Qb : IProp GF, bootLaw (tcOf T j rc) (bootP T.γ.g) (T.rcInit (sidOf j)) Qb ∗
+        (Qb -∗ srvCrashTok rc -∗ |={⊤}=> rcLaws T j rc))
 
 instance srvLaws_persistent (T : SrvT GF) (j : w64) : Persistent (srvLaws T j) := by
   unfold srvLaws; infer_instance
-
-/-- The stable store after the bootstrap (from an empty one): the current term 1. -/
-def sstBoot : StableAbs :=
-  { (⟨∅, ∅⟩ : StableAbs) with ints := (∅ : GMap (List w8) w64).insert (go!"CurrentTerm" : List w8) (W64 1) }
 
 /-- What `core.raft_arm` gives a generation (but the client's quarter of the image), at raft's context
 `rc` armed with the crash-state names of `rc.dur`. -/
@@ -165,7 +171,7 @@ def armedRes (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
     (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
     monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
     ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-    (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar rc.dur.role 1 v) ∗
+    (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ (∃ v : w32, ghostVar rc.dur.role 1 v) ∗ monoNatAuthOwn rc.dur.ci 1 0) ∗
     dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)))
 
 /-- **Server `j`'s first generation's arm** (one-shot; `core.raft_arm_at`): from its vacant state after the

@@ -206,7 +206,7 @@ theorem commit_learn (rc : RCtx GF) (γ : GNames) (E : CoPset) (hE : ↑gprotN �
       (⌜c = 0⌝ ∨ ∃ k p, ⌜c ≤ k⌝ ∗ commitIs γ s.term k p) ∗ cidxV rc c0 ∗ pubOwn γ i s.term m ⊢
       |NC={E}=>
       ∃ s1 : SState, srvV rc s1 ∗ cidxV rc c ∗
-        pubOwn γ i s.term (Max.max m c) ∗ (⌜c = 0⌝ ∨ pubIs γ s.term c) ∗
+        pubOwn γ i s.term (Max.max m c) ∗ (⌜c = 0⌝ ∨ pubIs γ s.term c) ∗ ⌜c0 = s.cidx⌝ ∗
         ⌜s1.term = s.term ∧ s1.log = s.log ∧ s1.vterm = s.vterm ∧ s1.vcand = s.vcand ∧
           s.dur.1 ≤ s1.dur.1 ∧ c ≤ s1.dur.1 ∧ s1.cidx = c⌝ := by
   iintro ⟨#HI, #Hd, Hs, #Hl, Hc, Hcc, Hpo⟩ Hnc
@@ -214,13 +214,14 @@ theorem commit_learn (rc : RCtx GF) (γ : GNames) (E : CoPset) (hE : ↑gprotN �
   · subst Hc
     ihave H := setCidx_R γ rc i hE s 0 c0 (Nat.zero_le _) $$ [Hs Hcc]
     · iframe; iframe #
-    imod H $$ Hnc with ⟨Hnc, Hs, Hcc⟩
+    imod H $$ Hnc with ⟨Hnc, Hs, Hcc, %hc0⟩
     imodintro
     iframe Hnc
     iexists { s with cidx := 0 }
     rw [Nat.max_zero]
     iframe
     isplitr; · ileft; ipureintro; rfl
+    isplitr; · ipureintro; exact hc0
     ipureintro; exact ⟨rfl, rfl, rfl, rfl, Nat.le_refl _, Nat.zero_le _, rfl⟩
   · icases Hc with ⟨%k, %p, %hck, #Hc⟩
     ihave H := learnCommitLeader_R γ rc i hE s c k p m hck $$ [Hs Hpo]
@@ -228,12 +229,13 @@ theorem commit_learn (rc : RCtx GF) (γ : GNames) (E : CoPset) (hE : ↑gprotN �
     imod H $$ Hnc with ⟨Hnc, %d, Hs, -, Hpo, #Hpub, %Hdd⟩
     ihave H := setCidx_R γ rc i hE { s with dur := d } c c0 (by simp only; omega) $$ [Hs Hcc]
     · iframe; iframe #
-    imod H $$ Hnc with ⟨Hnc, Hs, Hcc⟩
+    imod H $$ Hnc with ⟨Hnc, Hs, Hcc, %hc0⟩
     imodintro
     iframe Hnc
     iexists { s with dur := d, cidx := c }
     iframe
     isplitr; · iright; iexact Hpub
+    isplitr; · ipureintro; exact hc0
     ipureintro
     refine ⟨rfl, rfl, rfl, rfl, ?_, ?_, rfl⟩ <;> simp only <;> omega
 
@@ -373,14 +375,14 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
     icases Hl with ⟨%L, Hl, %HL⟩
     obtain ⟨HL', Hlen⟩ := HL rfl
     subst HL'
-    icases leaderOwnM_fields r γ rc i s.term _ _ $$ Hl with ⟨%cc, %sd, %cm, Hcc, #Hccn, Hsd, #Hsdn,
-      Hcm, #Hcmi, Hlclose⟩
+    icases leaderOwnM_fieldsCm r γ rc i s.term _ _ $$ Hl with ⟨%cc, %sd, %cm, %n0c, %γcm, Hcc, #Hccn,
+      Hsd, #Hsdn, Hcm, #Hcmi, Hlclose⟩
     wp_auto
     wp_apply (lc := 2) (wp_configurationChangeChIfStable r γ rc i s' cm)
       $$ [$Hr $Hm $Hcm] as %cch ⟨Hcm, Hcch⟩
     · rw [Hterm]; iexact Hcmi
     ihave Hl := Hlclose $$ Hcc Hsd Hcm
-    unfold notifyChan
+    unfold notifyChan cmChan
     icases Hsdn with ⟨%γsd, #Hsdb⟩
     icases Hccn with ⟨%γccn, #Hccb⟩
     wp_apply_core chan.wp_select_blocking_nil
@@ -393,6 +395,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       inext
       iintro %v Hv
       ihave Hm := cch_mainOwnAt r γ rc i s' cch _ _ $$ Hcch
+      ihave Hl := leaderOwnMat_M r γ rc i s.term _ _ _ _ $$ Hl
       wp_auto
       wp_apply (wp_processRPC (rpc := v) (s := s') (st := stLeader) (tid := tid))
         $$ [$Hr $Hm $Hv $Htok] as ⟨%s2, %st2, Hm, Htok, Hst2⟩
@@ -418,6 +421,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       inext
       iintro %v Hv
       ihave Hm := cch_mainOwnAt r γ rc i s' cch _ _ $$ Hcch
+      ihave Hl := leaderOwnMat_M r γ rc i s.term _ _ _ _ $$ Hl
       wp_auto
       ihave ⟨Hstv, Hmclose⟩ := ml_mainOwnAt_state' r γ rc i s' stLeader $$ Hm
       rw [show (Follower : val) = #stFollower from rfl]
@@ -440,6 +444,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       inext
       iintro %fut Hfut
       ihave Hm := cch_mainOwnAt r γ rc i s' cch _ _ $$ Hcch
+      ihave Hl := leaderOwnMat_M r γ rc i s.term _ _ _ _ $$ Hl
       unfold ltfP
       icases Hfut with ⟨%idp, %ap, HID, HAddr, Htarget, Hresp⟩
       wp_auto
@@ -727,10 +732,10 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
     iapply BigAndL.bigAndL_cons.2
     isplit
     · ileft
-      iapply bag_recv_clause cc γccn (fun _ => iprop(True))
+      iapply bag_recv_clause cc γccn (fun _ => monoNatLbOwn γcm (n0c + 1))
       iframe; iframe #
       inext
-      iintro %v Hv
+      iintro %v #Hv
       ihave Hm := cch_mainOwnAt r γ rc i s' cch _ _ $$ Hcch
       wp_auto
       iunfold mainOwnAt at Hm
@@ -739,13 +744,39 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         #Hlch, #Hlchan, Hlown, %Hlcap⟩
       icases Hldr0 with (%Hc | ⟨#Hldr, ⟨%m, Hpo, %Hma⟩, Hccm, %n0m, #Hn0m, Hcix, #Hcl⟩)
       · exact absurd rfl Hc
-      unfold leaderOwnM
+      unfold leaderOwnMat
       icases Hl with ⟨%cc', %cm', %infl, %fs, %rs, %rmap, %nt, %sd', %n0, #Hldr', #Hlen0, Hcc, #Hccn',
         Hcm, #Hcmi', Hinfl, Hinfls, Hinflc, %Hfs, Hfs, Hrs, Hrsm, Hrmap, Hnt, HNMp, Hsd, #Hsdn', %Hcov,
-        %pb, #Hpb, %Hpbc⟩
+        %pb, #Hpb, %Hpbc, Hlca, %Hn0eq⟩
       ihave %Hnn := len0Is_agree γ s'.term n0m n0 $$ [Hn0m Hlen0]
       · rw [Hterm]; iframe #
       subst Hnn
+      subst Hn0eq
+      -- (#68 H2b, helper ci) the publications' bound whole (the arm's half and the leader state's), the commit
+      -- index within the election part or a publication, so within the bound
+      unfold leaderCmAt
+      icases Hlca with ⟨%pm, #Hcmg, #Hcch', Hph, Hpml⟩
+      ihave Hph : pubHalf γ i s'.term pm $$ [Hph]
+      · rw [Hterm]; iexact Hph
+      ihave ⟨Hpo, %Hpmm⟩ := pubHalf_combine γ i s'.term pm m $$ [Hph Hpo]
+      · iframe
+      subst Hpmm
+      ihave Hcixm : (|={⊤}=> pubOwn γ i s'.term m ∗ ⌜s'.cidx ≤ n0m ∨ s'.cidx ≤ m⌝ : IProp GF) $$ [Hpo Hcix]
+      · icases Hcix with (%h | ⟨%k, %p, -, -, #Hpl⟩)
+        · imodintro; iframe; ipureintro; left; exact h
+        · unfold pubLe
+          icases Hpl with ⟨%k', #Hpk, %hk'⟩
+          imod pubIs_le γ ⊤ (by solve_ndisj) i s'.term k' m $$ [Hpo] with ⟨Hpo, %hkm⟩
+          · iframe; iframe #
+          imodintro; iframe; ipureintro; right; omega
+      imod Hcixm with ⟨Hpo, %Hcixm⟩
+      ihave ⟨%k0, #Hk0, %Hk0⟩ : (∃ k0 : Nat, monoNatLbOwn γcm k0 ∗ ⌜n0m + 1 ≤ k0 ∧ m ≤ k0⌝ : IProp GF)
+        $$ [Hpml]
+      · icases Hpml with (%h | #Hlbm)
+        · iexists (n0m + 1); iframe Hv; ipureintro; omega
+        · by_cases hmn : m ≤ n0m + 1
+          · iexists (n0m + 1); iframe Hv; ipureintro; omega
+          · iexists m; iframe Hlbm; ipureintro; omega
       ihave Hpo : pubOwn γ i s.term m $$ [Hpo]
       · rw [← Hterm]; iexact Hpo
       imod pb_le (γ := γ) ⊤ (by solve_ndisj) i s.term pb m $$ [Hpo] with ⟨Hpo, %Hpbm⟩
@@ -754,7 +785,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       iapply wp_ncmod _ _ rfl (srvV_facts γ rc i s')
       isplitl [Hsrv]; · iframe; iframe #
       iintro ⟨Hsrv, -, %Hfacts0⟩
-      wp_apply (wp_cmGetCommitIndex γ rc i s.term cm') $$ [$Hcmi'] as %c Hc
+      wp_apply (wp_cmGetCommitIndex γ rc i s.term cm' γcm k0) $$ [$Hcmg $Hk0] as %c ⟨%Hck0, #Hlbc, Hc⟩
       ihave #Hc := Hc
       ihave %Hcn0 : ⌜uint.nat c = 0 ∨ n0m < uint.nat c⌝ $$ []
       · icases Hc with (%Hc | ⟨%n0', %k, %pk, #Hn0', %Hk, -⟩)
@@ -777,7 +808,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           (⌜uint.nat c = 0⌝ ∨ pubIs γ s.term (uint.nat c)) ∗
           ⌜s1.term = s'.term ∧ s1.log = s'.log ∧ s1.vterm = s'.vterm ∧ s1.vcand = s'.vcand ∧
             s'.dur.1 ≤ s1.dur.1 ∧ uint.nat c ≤ s1.dur.1 ∧ s1.cidx = uint.nat c⌝)))
-        $$ [Hsrv Hpo] as ⟨%s1, Hsrv, Hpo, #Hpubc, %Hs1⟩
+        $$ [Hsrv Hpo] as ⟨⟨%s1, Hsrv, Hpo, #Hpubc, %Hs1⟩, #HcLc⟩
       · iframe #
         iintro %c0 Hcc Hnc
         rw [← Hterm]
@@ -788,7 +819,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           icases Hc with (%Hc | ⟨%n0', %k, %pk, -, %Hk, #Hc, -⟩)
           · ileft; ipureintro; rw [Hc]; rfl
           · iright; iexists k, pk; iframe Hc; ipureintro; exact Hk.2
-        imod H $$ Hnc with ⟨Hnc, %s1, Hsrv, Hcc, Hpo, Hpubc, %Hs1⟩
+        imod H $$ Hnc with ⟨Hnc, %s1, Hsrv, Hcc, Hpo, Hpubc, %hc0, %Hs1⟩
         -- (#68 H2b, helper rx) the commit index is durable after the step (`durLb`)
         ihave Hdl := srvOwn_durLb_R γ rc i gd_diff_cidxN s1 $$ [$HInv $HlogC $Hsrv]
         imod Hdl $$ Hnc with ⟨Hnc, Hsrv, #Hdl⟩
@@ -813,6 +844,8 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             exact ⟨by rw [Hsn.2.1, Hs1.1], by rw [Hsn.2.2]; exact Hs1.2.2.2.2.2.1⟩
         imodintro
         iframe Hnc Hcc
+        -- (#68 H2b, helper ci) the commit index does not decrease: the commitment's index is at least `k0`
+        isplitr; · ipureintro; rw [hc0]; omega
         isplitr
         · iapply cidxProv_intro γ rc i (uint.nat c) $$ [$Hcwhy]
           iapply durLb_mono γ i s1.dur.1 (uint.nat c) Hs1.2.2.2.2.2.1 $$ Hdl
@@ -1040,6 +1073,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           $$ [$Hr $Hsrv $Hprod $Happ $Htok $Hcomp HM Hgfm]
           as ⟨Hsrv, Hprod, Happ, Hcomp, Htok, -⟩
         · isplitr; · ipureintro; omega
+          isplitr; · iapply cidxLb_le rc (uint.nat c) (uint.nat lidx) (by omega) $$ HcLc
           isplitr; · ipureintro; exact Hcp
           iframe
         ihave %Hil := ownSlice_len $$ Hinfls
@@ -1082,15 +1116,26 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       · by_cases hcp : uint.nat c ≤ pb
         · rw [Nat.max_eq_left hcp]; iexact Hpb
         · rw [Nat.max_eq_right (by omega)]; iexact Hpubc
-      ihave Hcix1 : (⌜s1.cidx ≤ n0m⌝ ∨ ∃ k p : Nat, commitIs γ s1.term k p ∗ ⌜s1.cidx ≤ k⌝ : IProp GF) $$ []
+      have hmc : m ≤ uint.nat c := by omega
+      ihave Hcix1 : (⌜s1.cidx ≤ n0m⌝ ∨ ∃ k p : Nat, commitIs γ s1.term k p ∗ ⌜s1.cidx ≤ k⌝ ∗
+          pubLe γ s1.term s1.cidx : IProp GF) $$ []
       · rw [hs1c, hs1t, Hterm]
         icases Hc with (%Hc0 | ⟨%n0', %k, %pk, #Hn0', %Hk, #Hck, -⟩)
         · ileft; ipureintro; rw [Hc0]; exact Nat.zero_le _
-        · iright; iexists k, pk; iframe #; ipureintro; exact Hk.2
+        · iright; iexists k, pk; iframe #
+          isplitr; · ipureintro; exact Hk.2
+          unfold pubLe
+          icases Hpubc with (%hc0' | #Hpc)
+          · exfalso; omega
+          iexists (uint.nat c); iframe Hpc; ipureintro; omega
+      icases (pubOwn_halves γ i s.term (Max.max m (uint.nat c))).1 $$ Hpo with ⟨Hpo, Hph⟩
+      ihave Hlcm : leaderCm γ rc i s.term n0m cm' cc' $$ [Hph]
+      · unfold leaderCm leaderCmAt; iexists γcm, (Max.max m (uint.nat c)); iframe; iframe #
+        iright; rw [Nat.max_eq_right hmc]; iexact Hlbc
       ihave Hldr0 : (⌜stLeader ≠ stLeader⌝ ∨ leaderIs γ s1.term i ∗
-          (∃ m', pubOwn γ i s1.term m' ∗ ⌜m' ≤ a'⌝) ∗ ccfgOwn γ i s1.term (lastCfgIdx s1.log) ∗
+          (∃ m', pubHalf γ i s1.term m' ∗ ⌜m' ≤ a'⌝) ∗ ccfgOwn γ i s1.term (lastCfgIdx s1.log) ∗
           ∃ n0 : Nat, len0Is γ s1.term n0 ∗
-            (⌜s1.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s1.term k p ∗ ⌜s1.cidx ≤ k⌝) ∗
+            (⌜s1.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s1.term k p ∗ ⌜s1.cidx ≤ k⌝ ∗ pubLe γ s1.term s1.cidx) ∗
             (⌜cidx' ≠ li ∨ uint.nat li ≤ n0⌝ ∨
               ∃ k p : Nat, commitIs γ s1.term k p ∗ ⌜uint.nat li ≤ k⌝) : IProp GF) $$ [Hpo Hccm Hcix1]
       · iright; rw [hs1l]; rw [hs1t]; iframe #
@@ -1123,7 +1168,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         · rcases Hcfg' with h | ⟨h1, h2, h3⟩
           · left; exact h
           · right; refine ⟨by rw [hs1l]; exact h1, by omega⟩
-      ihave Hl : leaderOwnC r γ rc i s.term s1.log $$ [Hcc Hcm Hinfl Hinfls Hinflc Hfs Hrs Hrsm Hrmap Hnt HNMp Hsd Hpbn]
+      ihave Hl : leaderOwnC r γ rc i s.term s1.log $$ [Hcc Hcm Hinfl Hinfls Hinflc Hfs Hrs Hrsm Hrmap Hnt HNMp Hsd Hpbn Hlcm]
       · unfold leaderOwnC leaderOwnM
         iexists cc', cm', infl', fs.drop k, rs, rmap, nt, sd', n0m
         iframe; iframe #
@@ -1161,6 +1206,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       inext
       iintro %v Hv
       ihave Hm := cch_mainOwnAt r γ rc i s' cch _ _ $$ Hcch
+      ihave Hl := leaderOwnMat_M r γ rc i s.term _ _ _ _ $$ Hl
       unfold verifyP
       icases Hv with (Hnew | Hvoted)
       · -- a fresh future: register it (verifyLeader)
@@ -1332,6 +1378,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       inext
       iintro %f Hf
       ihave Hm := cch_mainOwnAt r γ rc i s' cch _ _ $$ Hcch
+      ihave Hl := leaderOwnMat_M r γ rc i s.term _ _ _ _ $$ Hl
       unfold cfgReqP
       icases Hf with ⟨%x, %mx, %hx, #Hbx, ⟨%cf0, Hcf⟩, Hde⟩
       wp_auto
@@ -1389,6 +1436,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         iframe; iframe #
         inext
         iintro %f Hf
+        ihave Hl := leaderOwnMat_M r γ rc i s.term _ _ _ _ $$ Hl
         wp_auto
         wp_apply (wp_getLeadershipTransferInProgress r γ rc i) $$ [$Hr] as %b -
         wp_if_destruct
@@ -1427,6 +1475,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       inext
       iintro %v Hv
       ihave Hm := cch_mainOwnAt r γ rc i s' cch _ _ $$ Hcch
+      ihave Hl := leaderOwnMat_M r γ rc i s.term _ _ _ _ $$ Hl
       wp_auto
       wp_apply (wp_getLeadershipTransferInProgress r γ rc i) $$ [$Hr] as %b -
       wp_if_destruct
@@ -1529,6 +1578,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       inext
       iintro %v Hv
       ihave Hm := cch_mainOwnAt r γ rc i s' cch _ _ $$ Hcch
+      ihave Hl := leaderOwnMat_M r γ rc i s.term _ _ _ _ $$ Hl
       wp_auto
       wp_apply (wp_checkLeaderLease r γ rc i s' tid) $$ [$Hr $Hm $Htok Hl]
         as %md ⟨%st2, Hm, %Hst2, Hl, Htok⟩

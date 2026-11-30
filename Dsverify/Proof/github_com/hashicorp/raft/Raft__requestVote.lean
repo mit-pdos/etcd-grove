@@ -240,10 +240,10 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
   -- (4) a newer term: become a follower of it
   wp_join iprop(∃ (s1 : SState) (st1 : w32) (sst1 : StableAbs) (rv1 : RequestVoteResponse),
       srvV rc s1 ∗ ⌜s1 = { s with term := T }⌝ ∗ ghostVar rc.dur.role (1 : Qp).half st1 ∗
-      (⌜st1 ≠ stLeader⌝ ∨ leaderIs γ s1.term i ∗ (∃ m : Nat, pubOwn γ i s1.term m ∗ ⌜m ≤ a⌝) ∗
+      (⌜st1 ≠ stLeader⌝ ∨ leaderIs γ s1.term i ∗ (∃ m : Nat, pubHalf γ i s1.term m ∗ ⌜m ≤ a⌝) ∗
         ccfgOwn γ i s1.term (lastCfgIdx s1.log) ∗
         ∃ n0 : Nat, len0Is γ s1.term n0 ∗
-          (⌜s1.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s1.term k p ∗ ⌜s1.cidx ≤ k⌝) ∗
+          (⌜s1.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s1.term k p ∗ ⌜s1.cidx ≤ k⌝ ∗ pubLe γ s1.term s1.cidx) ∗
           (⌜cidx ≠ mli ∨ uint.nat mli ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s1.term k p ∗ ⌜uint.nat mli ≤ k⌝)) ∗ ⌜st1 = stFollower ∨ (st1 = st ∧ s1 = s)⌝ ∗
       ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst1 g ∗ ⌜voteMatches sst1 s1⌝ ∗ «$r0_ptr» ↦ rv1 ∗
       ⌜rv1.RPCHeader' = h0 ∧ rv1.Granted' = false ∧ rv1.Peers' = slice.nil⌝ ∗ ⌜uint.nat rv1.Term' = s1.term⌝ ∗

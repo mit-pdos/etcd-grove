@@ -30,10 +30,10 @@ restore monitor: returns nil with the FSM's state the snapshot's (`isFSM`'s `Res
 `noSnap` off). -/
 abbrev github_com.hashicorp.raft.fsmRestoreAndMeasure.spec : Prop :=
   ∀ (fx : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (i : SID) (fsmOwn : Nat → IProp GF)
-    (respP : Nat → GoInterface → IProp GF) (snapP : Nat → List w8 → IProp GF) (k0 s : Nat)
+    (respP : Nat → GoInterface → IProp GF) (snapP : Nat → List w8 → IProp GF) (cLb : Nat → IProp GF) (k0 s : Nat)
     (rd : GoInterfaceOk) (R : List w8 → IProp GF) (b : List w8) (eof : GoInterface) (size : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗
-     isFSM fx γ hk i fsmOwn respP snapP ∗ fsmOwn k0 ∗ ⌜k0 ≤ s⌝ ∗ ⌜hk.noSnap = false⌝ ∗ globalAddr io.EOF ↦□ eof ∗
+     isFSM fx γ hk i fsmOwn respP snapP cLb ∗ fsmOwn k0 ∗ ⌜k0 ≤ s⌝ ∗ ⌜hk.noSnap = false⌝ ∗ globalAddr io.EOF ↦□ eof ∗
      readCloserOk rd R eof ∗ R b ∗ snapP s b }}
     (App (App (App (Val (@! github_com.hashicorp.raft.fsmRestoreAndMeasure)) (Val #(GoInterface.ok fx)))
       (Val #(GoInterface.ok rd))) (Val #size))

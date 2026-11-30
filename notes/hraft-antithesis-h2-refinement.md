@@ -1516,10 +1516,11 @@ design), `applyLaw`/`bootLaw` (`srvLaws` must fix `rc.fsmOwn`/`ownL`/`ownS` to `
 the bound, nothing built but `server.lean`'s fix).
 
 Then: ~~the server program (`Server`/`server`)~~ done (helper sv, below: over hypotheses `srvLaws`, the arm `srvArm`, the draw claim), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`, the draw invariant `antDraw` and the machines' claims, `srvArm` and `srvLaws` discharged), `Proof/.../antithesis/TopLevelRobustness.lean`.
-  ~~The deployment's start, `srvArm`, `TopLevelRobustness.lean`'s composition~~ done (helper tp, below): `hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law)`; **left: `antSrvLaws.law`** (the tracer's caller laws but raft's image law, at the start's choices `antT`; helpers rw, rf), then the one-line theorem and its TCB collection. **Helper lw (below): `antSrvLaws.law` from `antOpenLaws`** (`antSrvLaws_of`; left: `LeadAcc`, `RvSendH`/`RvRetH`/`PvSendH`/`TnSendH`, `aeLaw`, `rxLaws`, `applyLaw`, `bootLaw`, the store laws), `hraft_antithesis_robust_nocrash_of'`.
+  ~~The deployment's start, `srvArm`, `TopLevelRobustness.lean`'s composition~~ done (helper tp, below): `hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law)`; **left: `antSrvLaws.law`** (the tracer's caller laws but raft's image law, at the start's choices `antT`; helpers rw, rf), then the one-line theorem and its TCB collection. **Helper lw (below): `antSrvLaws.law` from `antOpenLaws`** (`antSrvLaws_of`; left: `LeadAcc`, `RvSendH`/`RvRetH`/`PvSendH`/`TnSendH`, `aeLaw`, `rxLaws`, `applyLaw`, ~~`bootLaw`~~ (done, helper bt, below), the store laws), `hraft_antithesis_robust_nocrash_of'`.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); ~~open: who draws, the admin's context over a fixed configuration, the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4)~~ done (helper sv, below).
 
-Helper ap: `isFSM`'s `Restore` row under `noSnap = false` done (raft's two callers show it from `snapNone`); the
+Helper ci: the monotone commit-index bound done (`cidxLb`, `isFSM`'s `cLb`, `CommitIndex()`'s `k ≤ c`, `applyLaw`
+takes `k ≤ c`): "Helper ci". Helper ap: `isFSM`'s `Restore` row under `noSnap = false` done (raft's two callers show it from `snapNone`); the
 monotone commit-index bound sized at 0.9-1.3k raft-side (the leader's commit step needs the commitment's index monotone
 with a main-goroutine lower bound tied to `s.cidx`, and a `commitCh` predicate), so stopped; `applyLaw` waits on it
 ("Helper ap").
@@ -2060,3 +2061,87 @@ the deployment's hooks, no snapshot and the kit's `snapP`, the structure `AntOpe
   to enter `R`, the deployment's `antRV`);
 - `stWrite`, `logWrite`, `logDel`: the store laws at raft's windows (rp's route over rl's `winRole`; **not proved before
   this helper either**: rp left them to rl).
+
+### Helper bt (2026-11-30): `bootLaw` proved (fs's four pieces); `boot` out of `antOpenLaws`
+
+Branch `hraft-antithesis-h2b-bt/2026-11-30` (on the lead's `d07ddf567a`; shared changes:
+`/shared/tmp/i68h2/bt/SHARED.md`). No axiom, premise or `sorry`; no `TopLevel*` statement text changed;
+`hraft_robust`/`hraft_nocrash_robust` (and `hraft_antithesis_robust_nocrash_of'`) print `propext, Classical.choice,
+Quot.sound, net.http.wp_initialize'`, as before. ~1.38k lines inserted (with moved text), 0.45k deleted.
+
+1. **`first = 1`** (raft, `InmemStore`): the client view of the log store's contents carries `lowIndex`:
+   `inmemLogsLo γs A lo` (the store's ghost now holds `(L, lo)`), `inmemLogsR γs Rb A := ∃ lo, inmemLogsLo γs A lo ∗ ⌜Rb A
+   lo⌝`, `inmemLogs γs := inmemLogsR γs (fun _ _ => True)` (raft's own uses unchanged). The method specs are over
+   `inmemLogsLo` (`StoreLogs`/`StoreLog`: the new `lo` is `loStore`, the Go loop's, with premise `1 ≤ first`;
+   `DeleteRange`: any new `lo`; `FirstIndex`: atomically `lo`, or (the old row, no view) some index). `inmem_isLogStoreR`:
+   `isLogStore` over `inmemLogsR γs Rb` for any `Rb` the stores keep and the window's deletes keep; at the bootstrap
+   `Rb := loFresh` (`0` with no entry, else an entry's index) with `storesOnly` (deletes refused): after
+   `BootstrapCluster`, `lowIndex = 1` (`loFresh_genesis`). `InmemStore.StoreLogs`' proof tracks `lowIndex`
+   (`loK`); `LogAbs.lookup_ins` moved to `InmemStoreBase`.
+2. **The pin**: `bootLaw tc P Pb Q` (was `tc ownL ownS Q`): `□ ∀ A B first r, ⌜P A B first⌝ -∗ Pb -∗ emitStep … (R ∗ Q)`;
+   `Tracer.Boot.spec` takes `bootFirstIs xl ownL A fi` (the log store's `FirstIndex()` at `A` is `fi`), `⌜P A B fi⌝` and
+   `Pb`. The deployment's `P` is `bootP g` (`ServerDefs.lean`: the log the configuration entry at `1`, `sstBoot`, first
+   index `1`); `srvLaws`/`antRcLaws`: `∃ Qb, bootLaw tc (bootP T.γ.g) (T.rcInit i) Qb ∗ (Qb -∗ srvCrashTok rc -∗ …)`
+   (the boot consumes `rcInit`, `Qb` gives back the readiness and the role pieces).
+3. **The boot ticket**: the taken counter's authority `tk i` split at the start (`Start.lean`): half in node `i`'s part
+   (`tkA`: half while unbooted, `n = 0`; whole after), half the server's (`antSrvPkg` → `chInit` → `rcInit`). The boot's
+   registration (`ant_registerBoot`) deposits it (`bootDep`); with the node's part it finds the node unbooted (`n = 0`,
+   hence idle at `0` at `bootV g`: `nodeInv` keeps `n = 0 → v = bootV`), and a second ticket is refuted
+   (`tkA_ticket`). No new ghost name.
+4. **The registration path**: `nodeInv`'s pending slot is `pendDep ∨ bootDep`; `antPure` gets `ReadyOk` (a ready node has a
+   report taken), kept by `ready_step.law` (`SimLaws.readyStep`, `Sim/Mono.lean`'s `ready_step_holds`: `BMono` is
+   indexed by the reporting node, `rnew`: only it becomes ready); `tok_stable.law`/`cp_step.law` hold for a first boot
+   too (premise `ev.e ≠ boot ∨ ev.node ∉ S.ready`; `boot_mono`). `node_take`'s boot case is `sim_boot.law` (the node not
+   ready: `ReadyOk` at `n = 0`), minting `Tok.ready`. **Non-boot deposits carry the node's `Tok.ready`** (`pendDep`, and
+   `node_register`/`ant_register*` take it, with `ev.node = nameOf i`): so a non-boot take finds the node booted
+   (`n ≠ 0`), the authority whole. The report wrappers (`antV_report`, `antV_reportKeep`, `antV_write`, `antV_keep*`,
+   the tx returns and fail laws, `ant_emitStep(S)`, `ant_failStep`/`ant_failLaws`) take `tokF ac.γ (.ready (nameOf i))`
+   (every proved law already had it: `rcLaws` come after `Qb`).
+5. **The law** (`TracerBoot.lean`, linking by its imports): `ant_bootLaw` (`bootEv_eq`: the reported event is
+   `bootEv i (bootV g)`; `repFits_boot`); `ant_rcLawsC` uses it; `AntOpenAt.boot` removed.
+
+Shared shapes changed (for rl/ci and the lead): `bootLaw`'s arguments, `Tracer.Boot.spec`, `srvLaws`/`antRcLaws`,
+`chInit`'s premise (the ticket), `antCh.rcInit` (with the ticket), `pendDep`/`nodeInv`/`antPure`, the register wrappers'
+and `antV_*` wrappers' token premise (a new caller of `antV_report`/`antV_reportKeep`/`antV_write`/`antV_keep*` must pass
+the node's readiness, as `iframe … Hrd`), `InmemStore`'s specs, `BMono`'s node index, `SimLaws.readyStep`.
+
+
+### Helper ci (2026-11-30): the monotone commit-index lower bound (ap's item 2), raft side, proved
+
+Branch `hraft-antithesis-h2b-ci/2026-11-30`. No axiom, premise or `sorry`; no `TopLevel*` text change;
+`hraft_robust`/`hraft_nocrash_robust` print `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`, as
+before. All hraft targets, the antithesis tree (Link, TopLevelRobustness, SrvLawsLinked) and snapstore built on the
+VM. ~0.6k lines changed (ap estimated 0.9-1.3k). Shared shapes: `/shared/tmp/i68h2/ci/SHARED.md`.
+
+**What a client gets.** `cidxLb rc k` (`monoNatLbOwn rc.dur.ci k`, a new `DurNames` field, so the client names it
+before `NewRaft`; authority in `cidxCell`). `isFSM … cLb` has a new last parameter and its `Apply` row hands
+`cLb k`; raft passes `cidxLb rc`. `Raft.CommitIndex` takes `cidxLb rc k` and returns `⌜k ≤ c⌝`. So the traced
+FSM's `Apply` (`tracedFSM.Apply.spec` takes `cidxLb tc.rc k`) knows `k ≤ c` of the commit index it reports, and
+`applyLaw` now takes `⌜k ≤ uint.nat c⌝` (fs's item 2 closed).
+
+**Raft's proof.** `setCommitIndex`'s update must show `c0 ≤ c` (and gives `cidxLb rc c`); at each call:
+- boot (`restoreFromCommittedLogs`): from `0` (new premise `s.cidx = 0`, `NewRaft`'s);
+- follower (`appendEntries`): the fork's guard `idx > getCommitIndex()`;
+- leader (`leaderLoop`'s commit step): the commitment's index has a `mono_nat` `γcm` (`commitInv … γcm`,
+  `isCommitmentG`; `isCommitment := ∃ γcm, …` so the replication side is unchanged); the commit channel's
+  notifications are lower bounds `n0 + 1` (`cmChan`, `recalculate` notifies only past the start index); and the
+  main goroutine's commit index is tied to the commitment by **halving `pubOwn`** (ap's first design): `mainOwnAt`'s
+  leader arm holds `pubHalf m` and, for a commit index past the election part, `pubLe γ T cidx` (within a
+  publication of `T`); the leader state holds the other half with `pm ≤ n0 ∨ monoNatLbOwn γcm pm` (`leaderCm`). At
+  the commit step the halves agree, `pubIs_le` bounds the commit index by `m`, and `getCommitIndex` (given
+  `max(n0+1, m)`'s lower bound) returns `c ≥` it. Why halving and not a per-term name map: the halves need no
+  uniqueness argument (the election already allocates `pubOwn` fresh per term, `electTerm_upd`), and the arm keeps
+  only a persistent fact (`pubLe`), so the callees that frame the arm are untouched; the tie survives callees
+  that re-quantify `mainOwnAt` because the value is pinned by the other half. The select reads the bag of the
+  commitment it later reopens through `leaderOwnMat … n0 γcm` (`leaderOwnM_fieldsCm`; the other branches weaken it
+  back, `leaderOwnMat_M`).
+- One case needed a protocol fact: `appendEntries` of a server still leading `T` (its own request) may set its
+  commit index to `c' ≤ lci`; `lciOk` gives a publication of some `T'' ≤ T`, and `gprot.pubIs_old_len0` (new:
+  a publication of an earlier term is within the later leader's election part, from `IPub` and `ILC`) rules out
+  `T'' < T` past `n0`.
+- `processLogs` takes `cidxLb rc idx`; `fsmBatchP`'s items carry `cidxLb rc it.k`; `runFSM` hands it to the row.
+
+**Not done: item 3 (the FSM position ghost `service.fsmOwn alb k ∗ appH i k`, `antRV`'s half, `applyLaw`
+discharged).** Fs's item 3 still stands: `accOk_fsmApply`'s `CommitWhy` needs the flight design's `Tok.cidx`, `LeadAcc`
+and `aeLaw`'s return tokens, so `antOpenLaws.apply` cannot be discharged yet; the ghost alone would only reshape
+lw's per-`rc` step (`rc.fsmOwn` in `srvLaws`) without closing a law. Left for whoever closes those tokens.

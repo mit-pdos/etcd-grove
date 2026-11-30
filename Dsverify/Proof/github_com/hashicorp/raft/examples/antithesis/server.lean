@@ -349,6 +349,9 @@ theorem server.wp_proof
   -- the stores
   wp_apply (wp_NewInmemStore hTB) $$ [] as %logs ⟨%γs1, #Hlogs, Hl1, -⟩
   · iframe #
+  -- (helper bt) the log store's `lowIndex` tracked through the bootstrap (`loFresh`: stores only)
+  ihave Hl1 : inmemLogsR γs1 loFresh LogAbs.empty $$ [Hl1]
+  · iunfold inmemLogsR; iexists W64 0; iframe Hl1; ipureintro; left; exact ⟨rfl, rfl⟩
   wp_apply (wp_NewInmemStore hTB) $$ [] as %stb ⟨%γs2, #Hstb, -, Hkv2⟩
   · iframe #
   -- no snapshot store
@@ -392,8 +395,9 @@ theorem server.wp_proof
   -- the bootstrap: every server a voter
   have hns1 : 1 ≤ T.K.D.ns := T.K.hD.ns_pos
   have hok := srvsOkIn_bootSrvs T.K.D.ns T.K.D.ns ⟨hns1, Nat.le_refl _⟩ (by omega)
-  ihave #HLS := inmem_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
-    wp_DeleteRange γs1 logs (fun _ => iprop(True)) $$ Hlogs
+  ihave #HLS := inmem_isLogStoreR wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
+    wp_DeleteRange γs1 logs storesOnly loFresh (fun A lo f es h1 h2 h => loFresh_store A lo f es h1 h2 h)
+    (fun _ _ _ => by unfold storesOnly; iintro %H; exact H.elim) $$ Hlogs
   ihave #HST := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb
     (fun _ => iprop(True)) $$ Hstb
   ihave #⟨HSS0, -⟩ := tracer.noSnapshots_isSnapStore wp_nsCreate wp_nsList wp_nsOpen snp
@@ -407,7 +411,7 @@ theorem server.wp_proof
   have hin : sidOf (W64 (j : Int)) ∈ T.γ.cv T.γ.g.data := by
     rw [hcvg]; exact sidOf_mem_sidsUpTo j T.K.D.ns ⟨hj1, hj2⟩
   wp_apply (wp_BootstrapCluster _ _ _ cp c ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ cfgv (bootSrvs T.K.D.ns)
-    (DFrac.own 1) T.γ (sidOf (W64 (j : Int))) (inmemLogs γs1) (kvView γs2) tracer.noSnapsOwn _ ⟨∅, ∅⟩ t)
+    (DFrac.own 1) T.γ (sidOf (W64 (j : Int))) (inmemLogsR γs1 loFresh) (kvView γs2) tracer.noSnapsOwn _ ⟨∅, ∅⟩ t)
     $$ [$Hcp $HLS $HST $HSS0 $Hcfgv $Hl1 $Hkv2 $Ht1] as ⟨Hcp, -, Hl1, Hkv2, -, -, -, Ht1⟩
   · isplitr; · ipureintro; exact Hcfg
     isplitr
@@ -417,7 +421,9 @@ theorem server.wp_proof
       · rw [hsrvs]; exact sidsUpTo_nodup _ (by omega)
       · rw [hsrvs]; exact List.ne_nil_of_length_pos (by rw [sidsUpTo_length]; omega)
     isplitr; · ipureintro; rfl
-    unfold tracer.noSnapsOwn; ipureintro; rfl
+    unfold tracer.noSnapsOwn storesOnly
+    isplitr; · ipureintro; rfl
+    itrivial
   try wp_auto
   -- the FSM's and the generation's ghost names, raft's context (but for `NewRaft`'s names), the laws there
   iapply fupd_wp
@@ -449,11 +455,56 @@ theorem server.wp_proof
   · dsimp only [tcOf, sinkOf]
     iframe Hrole0 Hfl0; iframe #
   try wp_auto
-  -- the boot report (the stores owned; their contracts at no window)
+  -- the boot report (the stores owned; their contracts at no window but stores; helper bt: the log store's
+  -- `lowIndex` is `1`, its first index; the piece's `rcInit` with the boot ticket goes to the law)
+  ihave Hl1 : inmemLogsR γs1 (fun _ lo => lo = W64 1) (LogAbs.empty.store 1 [genesisOf (bootSrvs T.K.D.ns)])
+    $$ [Hl1]
+  · iunfold inmemLogsR at Hl1
+    icases Hl1 with ⟨%lo, Hl1, %hlo⟩
+    iunfold inmemLogsR
+    iexists lo
+    iframe Hl1
+    ipureintro; exact loFresh_genesis _ lo hlo
+  ihave #HLS1 := inmem_isLogStoreR wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
+    wp_DeleteRange γs1 logs storesOnly (fun _ lo => lo = W64 1)
+    (fun A lo f es _ _ h => by subst h; unfold loStore; rw [if_neg (fun h => absurd h.1 (by decide))])
+    (fun _ _ _ => by unfold storesOnly; iintro %H; exact H.elim) $$ Hlogs
+  ihave HFI : bootFirstIs ⟨_, #logs⟩ (inmemLogsR γs1 (fun _ lo => lo = W64 1))
+      (LogAbs.empty.store 1 [genesisOf (bootSrvs T.K.D.ns)]) (W64 1) $$ []
+  · iunfold bootFirstIs
+    iintro %tid %Φ Htok HL HΦ
+    iunfold inmemLogsR at HL
+    icases HL with ⟨%lo, HL, %hlo⟩
+    subst hlo
+    iapply (wp_FirstIndex γs1 logs tid) $$ [Htok] [HL HΦ]
+    · iframe Htok; iframe #
+    ileft
+    iapply ncfupd_of_fupd
+    iapply fupd_mask_intro (by simp)
+    iintro Hclose
+    inext
+    iexists _, W64 1
+    iframe HL
+    iintro HL
+    imod Hclose
+    imodintro
+    iintro Htok
+    iapply HΦ $$ [HL] Htok
+    iunfold inmemLogsR
+    iexists W64 1
+    iframe HL
+    ipureintro; rfl
   wp_apply (wp_Boot tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa ⟨_, #stb⟩
-      ⟨_, #logs⟩ (kvView γs2) (fun _ => iprop(True)) (inmemLogs γs1) (fun _ => iprop(True)) _ _ _ t Qb)
-    $$ [Hkv2 Hl1 Ht1 Hbt] as ⟨Hkv2, Hl1, Ht1, HQb, Hbt⟩
-  · iframe Hkv2 Hl1 Ht1 Hbt; iframe #
+      ⟨_, #logs⟩ (kvView γs2) (fun _ => iprop(True)) (inmemLogsR γs1 (fun _ lo => lo = W64 1)) storesOnly _ _ _ t
+      (bootP T.γ.g) (T.rcInit (sidOf (W64 (j : Int)))) Qb (W64 1))
+    $$ [Hkv2 Hl1 Ht1 Hbt HrcI HFI] as ⟨Hkv2, Hl1, Ht1, HQb, Hbt⟩
+  · iframe Hkv2 Hl1 Ht1 Hbt HrcI HFI; iframe #
+    ipureintro
+    exact ⟨by rw [hg], rfl, rfl⟩
+  ihave Hl1 : inmemLogs γs1 (LogAbs.empty.store 1 [genesisOf (bootSrvs T.K.D.ns)]) $$ [Hl1]
+  · iunfold inmemLogsR at Hl1
+    icases Hl1 with ⟨%lo, Hl1, -⟩
+    iapply inmemLogsLo_R γs1 _ lo $$ Hl1
   try wp_auto
   -- the store
   ihave #Hdb := antDurBound T.γ (sidOf (W64 (j : Int))) $$ []
@@ -506,7 +557,7 @@ theorem server.wp_proof
   imod Harm $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %dn %hhk Hvac Hdn with ⟨Harmed, Hctok⟩
   -- (helper lw) the laws at raft's context: the per-context step (the readiness the boot gave, the piece's
   -- `rcInit`, the generation's crash token)
-  imod Hrest $$ HQb HrcI Hctok with Hrc
+  imod Hrest $$ HQb Hctok with Hrc
   iunfold rcLaws at Hrc
   icases Hrc with ⟨%Hrr, #Hsyn, #Hobs, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld⟩
   obtain ⟨hresp, hrole⟩ := Hrr
@@ -518,7 +569,8 @@ theorem server.wp_proof
     as %f #Hf
   · iframe #
   ihave #HFSMs := hraftnet.service.store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
-    wp_SStoreConfiguration T.γ T.hk T.fc alb (sidOf (W64 (j : Int))) fsm $$ []
+    wp_SStoreConfiguration T.γ T.hk T.fc alb (sidOf (W64 (j : Int))) fsm
+    (github_com.hashicorp.raft.cidxLb (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) $$ []
   · iframe #
   ihave #HFSM := tracer.tfsm_isFSM wp_tfApply wp_tfSnapshot wp_tfRestore f tr'
     (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa fsm

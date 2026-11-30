@@ -35,10 +35,10 @@ theorem github_com.hashicorp.raft.commitment.recalculate.wp_proof
     (wp_sortUint64s : github_com.hashicorp.raft.sortUint64s.spec (GF := GF) (hG := hG))
     (wp_asyncNotifyCh : github_com.hashicorp.raft.asyncNotifyCh.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.commitment.recalculate.spec (GF := GF) (hG := hG) :=
-  fun γ rc i T cm => by
+  fun γ rc i T cm γcm => by
   wp_start as Hinv
   unfold commitInv
-  icases Hinv with ⟨%ch, %mi, %mm, %ci, %si, %n0, %p, %e, Hch, #Hchn, Hmi, Hmm, Hcc, #He, %Hdom3, #Hacks, Hci, #Hcio, #Hsip, #Hn0, %Hsi, #Hl, #HInv⟩
+  icases Hinv with ⟨%ch, %mi, %mm, %ci, %si, %n0, %p, %e, Hch, #Hchn, Hmi, Hmm, Hcc, #He, %Hdom3, #Hacks, Hci, Hcia, #Hcio, #Hsip, #Hn0, %Hsi, #Hl, #HInv⟩
   obtain ⟨Hek, Hdom, Hvb⟩ := Hdom3
   wp_auto
   wp_apply (wp_map_len_lt (K := SID) (V := w64) mi mm _) $$ [$Hmm] as ⟨Hmm, %Hsz⟩
@@ -115,7 +115,8 @@ theorem github_com.hashicorp.raft.commitment.recalculate.wp_proof
     (by rw [hidx]; omega)) $$ [Hsl] as Hsl
   · iframe; ipureintro; rw [hidx, Int.toNat_natCast]; exact Hq_lookup
   wp_if_destruct
-  · wp_if_destruct
+  · have hcq : uint.nat ci ≤ uint.nat q := by word
+    wp_if_destruct
     · -- the quorum's match index is past the commit index and the election-time log: commit
       have hk : n0 < uint.nat q := by word
       have hmono : ∀ m : w64, uint.Z q ≤ uint.Z m → uint.nat q ≤ uint.nat m ∧ 0 < uint.nat m := by
@@ -142,8 +143,11 @@ theorem github_com.hashicorp.raft.commitment.recalculate.wp_proof
       ihave #HacksR := ledQ_raft γ rc i T (uint.nat q) Q $$ Hacks'
       imod commit_or_snap γ ⊤ (by solve_ndisj) T (uint.nat q) n0 p i e Q hQ hk
         $$ [$HInv $Hl $Hn0 $Hcc $He $HacksR] with ⟨Hcc, %k', %p', %Hk', #Hcommit⟩
-      ihave ⟨%γc, #Hbag⟩ := notifyChan_bag ch $$ Hchn
-      wp_apply wp_asyncNotifyCh $$ [$Hbag]
+      imod (mono_nat_own_update (uint.nat q) hcq) $$ Hcia with ⟨Hcia, #Hlbq⟩
+      ihave #Hlbn := monoNatLbOwn_le (γ := γcm) (n0 + 1) (by omega) $$ Hlbq
+      unfold cmChan
+      icases Hchn with ⟨%γc, #Hbag⟩
+      wp_apply wp_asyncNotifyCh $$ [$Hbag $Hlbn]
       ihave #Hcq : iprop(⌜q = W64 0⌝ ∨ (⌜n0 < uint.nat q⌝ ∗ (∃ k p, ⌜uint.nat q ≤ k⌝ ∗ commitIs γ T k p) ∗
           ledCommit γ rc i T (uint.nat q))) $$ []
       · iright; isplitr; · ipureintro; exact hk

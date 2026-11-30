@@ -1843,6 +1843,50 @@ theorem pubIs_le (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (T k m : Nat) :
   isplitl [Hpo]; · iexact Hpo
   ipureintro; exact hb k hp hl
 
+/-- (#68 H2b, helper ci) **A publication of an earlier term is within a later leader's election part** (a
+publication is covered by a recorded commit, `IPub`, which the later leader's election log holds, `ILC`). -/
+theorem pubIs_old_len0 (E : CoPset) (hE : ↑gprotN ⊆ E) (T T' k n0 : Nat) (ℓ : SID) (hT : T' < T) :
+    Inv (GF := GF) γ ∗ leaderIs γ T ℓ ∗ len0Is γ T n0 ∗ pubIs γ T' k ⊢ |={E}=> ⌜k ≤ n0⌝ := by
+  apply Inv_read γ E hE
+  intro σ
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr⟩, #Hl, #Hn, #Hp⟩
+  ihave ⟨Hh, %hl⟩ := H_leader_lookup γ σ T ℓ $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hl
+  ihave ⟨Hh, %hn⟩ := H_len0_lookup γ σ T n0 $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hn
+  ihave ⟨Hh, %hp⟩ := H_pub_lookup γ σ T' k $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hp
+  have hln : σ.leader T ≠ none := by rw [hl]; simp
+  have hn' : σ.len0 T = n0 := by
+    unfold len0F at hn; rw [if_pos (Or.inl hln)] at hn; cases hn; rfl
+  obtain ⟨-, -, -, -, -, -, -, hLC, hCo, -, -, -, hP, -⟩ := hg.1
+  obtain ⟨-, k', p', hkk, hcm⟩ := hP.1 T' k hp
+  have hcm' := hCo.1 _ _ _ hcm
+  have hlk := hLC T' k' p' hcm'.1 hcm'.2.1 T hT hln
+  unfold lacks at hlk
+  have hle := (Classical.not_not.mp hlk).1
+  isplitl [Hh Hs Hr]
+  · iframe; ipureintro; exact hg
+  ipureintro; omega
+
+/-- (#68 H2b, helper ci) `pubOwn` is two halves (`pubHalf`). -/
+theorem pubOwn_halves (i : SID) (T k : Nat) :
+    pubOwn (GF := GF) γ i T k ⊣⊢ pubHalf γ i T k ∗ pubHalf γ i T k := by
+  unfold pubOwn pubHalf
+  exact ghostMapElem_halves _ _ _
+
+/-- (#68 H2b, helper ci) Two halves of `pubOwn` agree, and make it whole. -/
+theorem pubHalf_combine (i : SID) (T k k' : Nat) :
+    pubHalf (GF := GF) γ i T k ∗ pubHalf γ i T k' ⊢ pubOwn γ i T k ∗ ⌜k' = k⌝ := by
+  iintro ⟨H1, H2⟩
+  ihave %h : ⌜k = k'⌝ $$ [H1 H2]
+  · unfold pubHalf
+    iapply ghostMapElem_agree $$ H1 H2
+  subst h
+  isplitl; · iapply (pubOwn_halves γ i T k).2; iframe
+  ipureintro; rfl
+
 /-! ## Election safety -/
 
 /-- **Election safety** (stage 2, MF1): a quorum `Q` of votes for `c` in `T` and a leader `ℓ` of

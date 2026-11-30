@@ -1512,11 +1512,6 @@ theorem sim_boot : sim_boot.law := by
 
 /-! ## The start: `Sim` at the checker's `Init` and raft's bootstrapped state -/
 
-/-- A node's view before its boot: its stores bootstrapped (term 1, no vote, the configuration entry
-`g`), nothing announced, a follower, nothing applied, no request in flight. -/
-def bootV (g : PEntry) : NodeV :=
-  { dur := { term := 1, vterm := 0, vcand := [], log := [g] }, ann := none, role := follower, applied := 0,
-    flight := none }
 
 /-- **`Sim` at the start** (no node booted, `init0`'s `ready = []`): the checker's `Init` (B 715-727)
 and raft's bootstrapped state (`proto.init`, every server a bootstrap voter: `BootConfiguration(n)`

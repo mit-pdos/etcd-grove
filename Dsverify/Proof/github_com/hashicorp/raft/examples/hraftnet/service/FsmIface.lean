@@ -68,11 +68,12 @@ theorem store_isFSM
     (wp_Release : github_com.hashicorp.raft.examples.hraftnet.service.snapshot.Release.spec (GF := GF) (hG := hG))
     (wp_StoreConfiguration :
       github_com.hashicorp.raft.examples.hraftnet.service.Store.StoreConfiguration.spec (GF := GF) (hG := hG))
-    (γ : GNames) (hk : RaftHooks GF) (fc : FCtx GF) (alb : GName) (i : SID) (s : Loc) :
+    (γ : GNames) (hk : RaftHooks GF) (fc : FCtx GF) (alb : GName) (i : SID) (s : Loc)
+    (cLb : Nat → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.service ∗
       isStore γ fc alb i s ⊢
       isFSM (interface.mk (go.GoType.PointerType Store.ty) #s) γ hk i (fsmOwn alb) (respP γ fc alb)
-        (snapP γ fc) := by
+        (snapP γ fc) cLb := by
   iintro ⟨#Hinit, #Hst⟩
   unfold isFSM
   isplitr
@@ -87,7 +88,7 @@ theorem store_isFSM
     iexact H
   isplitr
   · imodintro
-    iintro %l %k0 %k %e %Φ Hown #Hl %Hk #Hc #Hdur #Hnc HΦ
+    iintro %l %k0 %k %e %Φ Hown #Hl %Hk #Hc #Hdur -  #Hnc HΦ
     iapply (wp_Apply γ fc alb i s l k0 k e) $$ [Hown]
     · iframe; iframe #; ipureintro; exact Hk
     inext

@@ -133,9 +133,9 @@ theorem github_com.hashicorp.raft.InmemStore.DeleteRange.wp_proof :
   iintro Hnc
   imod (fupd_mask_subseteq (PROP := IProp GF) (E1 := ⊤) (E2 := ⊤ \ ↑storeN) (by solve_ndisj)) with Hmask
   imod HΦ $$ Hnc with ⟨Hnc, HAU⟩
-  imod lc_fupd_elim_later (E := ∅) $$ Hlc2 HAU with ⟨%L, HL, Hclose⟩
-  ihave %HLeq := inmemLogs_agree γs _ L c.L $$ HL Hgl
-  subst HLeq
+  imod lc_fupd_elim_later (E := ∅) $$ Hlc2 HAU with ⟨%L, %lo, HL, Hclose⟩
+  ihave %HLeq := inmemLogs_agree γs _ L lo c.L c.lo $$ HL Hgl
+  obtain ⟨rfl, rfl⟩ := HLeq
   have hmap := delInv_exit c.lm mn mx j lm Hinv (by word) Hmn
   let L' : LogAbs := c.L.delete (uint.nat mn) (uint.nat mx) high2
   have hdel : ∀ k, L'.m.lookup k =
@@ -146,7 +146,7 @@ theorem github_com.hashicorp.raft.InmemStore.DeleteRange.wp_proof :
     by_cases hr : uint.nat mn ≤ k ∧ k ≤ uint.nat mx
     · rw [if_pos hr]; cases c.L.m !! k <;> simp [Option.filter, hr]
     · rw [if_neg hr]; cases hc : c.L.m !! k <;> simp [Option.filter, hr]
-  imod inmemLogs_update γs c.L c.L L' $$ HL Hgl with ⟨HL, Hgl⟩
+  imod inmemLogs_update γs c.L c.lo c.L c.lo L' low2 $$ HL Hgl with ⟨HL, Hgl⟩
   imod conc_update γs c { c with L := L', lo := low2, lm := lm } $$ Hgc with Hgc
   imod Hclose $$ HL with HΦ
   imod Hmask with -

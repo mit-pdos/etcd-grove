@@ -166,11 +166,11 @@ theorem antV_report (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     (ev : Event) (f : NodeV → NodeV) (hboot : ev.e ≠ go!"boot") (P : IProp GF) (Post : NodeV → IProp GF)
     (hC : RepAcc ac γr i ev f P Post)
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ P ∗
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗
       (∀ (r' : Nat) (v : NodeV) (x : RegV), regF ac.γ i r' x -∗ ⌜x.2.1 = f v⌝ -∗ idleTok ac i r' (f v) -∗
         ⧗ r' -∗ armH γa i none -∗ Post v ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
-  iintro ⟨#Hinv, #Hg, HP, Hk⟩
+  iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iunfold emitStep
   rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
   iintro HR Hrc
@@ -185,8 +185,8 @@ theorem antV_report (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     ipureintro; exact hann
   obtain ⟨hacc, hst, hA1, hcp, hvd⟩ := hacc
   imod ant_register_syncC ac hs hL ⊤ CoPset.subseteq_top hE' k i r v (atNode (nameOf i) ev) (f v) toks nt A c
-    σ1 hik hr hacc hst hboot hvd hcp hA1 $$ [Hinv Hidle Hts Hcin Hg Hlb] with ⟨Hw, Hsent⟩
-  · iframe Hinv Hidle Hts Hcin Hg Hlb
+    σ1 hik hr hacc hst hboot hvd hcp rfl hA1 $$ [Hinv Hidle Hts Hcin Hg Hlb Hrdy] with ⟨Hw, Hsent⟩
+  · iframe Hinv Hidle Hts Hcin Hg Hlb Hrdy
   imodintro
   isplitr
   · ipureintro; exact ⟨hr, hfit⟩
@@ -216,11 +216,11 @@ theorem antV_reportKeep (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
     (hC : RepAcc ac γr i ev f P
       (fun v => iprop(⌜(f v).ann = none⌝ ∗ roleG γr i (f v).role ∗ tokSet ac.γ (viewToks i (f v)) ∗ Post)))
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ P ∗ (∀ r' : Nat, antRV ac γa γr i r' -∗ Post ={⊤}=∗ Q r') ⊢
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗ (∀ r' : Nat, antRV ac γa γr i r' -∗ Post ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
-  iintro ⟨#Hinv, #Hg, HP, Hk⟩
+  iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iapply antV_report ac hs hL hE' γa γr k i hik hk ev f hboot P _ hC r hfit Q
-  iframe Hinv Hg HP
+  iframe Hinv Hg Hrdy HP
   iintro %r' %v %x - - Hidle Hrs Harm ⟨%hann, Hrole, #Hvt, HPo⟩
   iapply Hk $$ %r' [Hidle Hrs Harm Hrole] HPo
   iunfold antRV
@@ -422,12 +422,12 @@ theorem antV_write (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' 
     (hC : RepAcc ac γr i ev (fun v => { v with ann := some w }) P
       (fun v => iprop(roleG γr i v.role ∗ tokSet ac.γ (viewToks i (madeOf { v with ann := some w })) ∗ W)))
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ P ⊢
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ⊢
     emitStep (antSCV ac γa γr k i) ev r
       (fun r' => iprop(W ∗ antAr γa i (wop w) ∗ (antCl γa i (wop w) ={⊤}=∗ antRV ac γa γr i r'))) := by
-  iintro ⟨#Hinv, #Hg, HP⟩
+  iintro ⟨#Hinv, #Hg, #Hrdy, HP⟩
   iapply antV_report ac hs hL hE' γa γr k i hik hk ev (fun v => { v with ann := some w }) hboot P _ hC r hfit
-  iframe Hinv Hg HP
+  iframe Hinv Hg Hrdy HP
   iintro %r' %v %x #Hreg %hx Hidle Hrs Harm ⟨Hrole, #Hvt, HW⟩
   iunfold idleTok at Hidle
   icases Hidle with ⟨Hsl, Hview⟩

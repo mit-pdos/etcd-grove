@@ -114,7 +114,7 @@ instance latestGood_persistent γ rc i lat : Persistent (latestGood (GF := GF) �
 what raft keeps about its snapshot store. -/
 theorem latest_good (γ : GNames) (rc : RCtx GF) (i : SID) (fsmI : GoInterfaceOk) (lat : SnapLatest)
     (pend : Option (Nat × Nat × GoString)) (dp : Option DiscPend) :
-    isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ latestDur γ rc i lat pend dp ⊢
+    isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗ latestDur γ rc i lat pend dp ⊢
     latestDur γ rc i lat pend dp ∗ latestGood γ rc i lat := by
   iintro ⟨#Hfsm, Hd⟩
   unfold latestDur
@@ -124,7 +124,7 @@ theorem latest_good (γ : GNames) (rc : RCtx GF) (i : SID) (fsmI : GoInterfaceOk
   unfold latestOk latestGood
   dsimp only
   icases Hlat with ⟨#He, Hsp, #Hcfg, %Hp⟩
-  ihave #Hsp2 := isFSM_snapP_persistent fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP _ b $$ [Hsp]
+  ihave #Hsp2 := isFSM_snapP_persistent fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) _ b $$ [Hsp]
   · iframe #; iexact Hsp
   rcases pend with _ | ⟨s, st, id⟩
   · dsimp only

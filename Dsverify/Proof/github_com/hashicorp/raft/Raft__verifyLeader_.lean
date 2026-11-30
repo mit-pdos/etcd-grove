@@ -86,7 +86,7 @@ theorem github_com.hashicorp.raft.Raft.verifyLeader.wp_proof
   iunfold leaderOwnM at Hl
   icases Hl with ⟨%cc, %cm, %infl, %fs, %rs, %rmap, %nt, %sd, %n0, #Hldr', #Hlen0, Hccf, #Hccn, Hcm,
     #Hcmi, Hinfl, Hinfls, Hinflc, %Hfs, Hfs, Hrs, Hrsm, Hrmap, Hnt,
-    ⟨%NM, %vch, Hntm, HNMa, #Hvch, HNMs⟩, Hsd, #Hsdn, %Hcov, %pb, #Hpb, %Hpbc⟩
+    ⟨%NM, %vch, Hntm, HNMa, #Hvch, HNMs⟩, Hsd, #Hsdn, %Hcov, %pb, #Hpb, %Hpbc, Hlc⟩
   ihave ⟨#Hshared, Hstops⟩ := (replMain_split r γ i s.term rmap).1 $$ Hrmap
   unfold verifyNew
   icases Hv with ⟨%sc, #Hsc, HnotifyCh, Hqs, Hvotes, HvoteLock, Hresp⟩
@@ -202,6 +202,7 @@ theorem github_com.hashicorp.raft.Raft.verifyLeader.wp_proof
       unfold leaderOwnC leaderOwnM
       iexists cc, cm, infl, fs, rs, rmap, nt, sd, n0
       iframe; iframe #
+      try iframe Hlc
       ipureintro; exact ⟨Hfs, Hcov, Hpbc⟩
     iapply BigAndL.bigAndL_cons.2
     isplit
@@ -383,6 +384,7 @@ theorem github_com.hashicorp.raft.Raft.verifyLeader.wp_proof
   unfold leaderOwnC leaderOwnM
   iexists cc, cm, infl, fs, rs, rmap, nt, sd, n0
   iframe; iframe #
+  try iframe Hlc
   ipureintro; exact ⟨Hfs, Hcov, Hpbc⟩
 
 end proof

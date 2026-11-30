@@ -48,6 +48,14 @@ abbrev PEntry := github_com.hashicorp.raft.proto.Entry
 none). -/
 def nameOf (i : SID) : Str := if i = [] then [] else go!"raft" ++ i
 
+theorem nameOf_inj {i j : SID} (h : nameOf i = nameOf j) : i = j := by
+  unfold nameOf at h
+  split at h <;> split at h
+  · rename_i hi hj; rw [hi, hj]
+  · exact absurd h.symm (by simp)
+  · exact absurd h (by simp)
+  · exact List.append_cancel_left h
+
 /-- The report's name of an entry type (`tracer.typeName`), by raft's `LogType` number. -/
 def kindName (k : Nat) : Str :=
   if k = kCommand then go!"command" else if k = kNoop then go!"noop"
@@ -192,6 +200,12 @@ structure NodeV where
 
 /-- The view's durable state as the checker holds it. -/
 def NodeV.cur (v : NodeV) : Dur := v.dur.after v.ann
+
+/-- (moved from `Sim/Logs.lean`, helper bt) A node's view before its boot: its stores bootstrapped (term 1, no vote, the configuration entry
+`g`), nothing announced, a follower, nothing applied, no request in flight. -/
+def bootV (g : PEntry) : NodeV :=
+  { dur := { term := 1, vterm := 0, vcand := [], log := [g] }, ann := none, role := follower, applied := 0,
+    flight := none }
 
 /-! ## The relation -/
 

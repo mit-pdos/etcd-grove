@@ -42,7 +42,7 @@ abbrev github_com.hashicorp.raft.Raft.restoreSnapshot.spec : Prop :=
      ⌜c.NoSnapshotRestoreOnStart' = false⌝ ∗
      r.[Raft, go!"snapshots"] ↦□ (GoInterface.ok x) ∗ isSnapStore x rc.ownSS eof (snapWin γ rc i) ∗
      snapNone rc.ownSS rc.hk.noSnap ∗ globalAddr io.EOF ↦□ eof ∗
-     r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fx) ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗
+     r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fx) ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗
      srvDurInvRaw γ rc i ∗ bootV rc A lat ∗
      ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗ srvVP rc s tp dp ∗
      appliedCell r rc ∗ (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, dp = some d⌝) ∗

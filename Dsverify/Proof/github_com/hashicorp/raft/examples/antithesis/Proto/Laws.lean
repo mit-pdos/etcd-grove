@@ -369,7 +369,7 @@ theorem accOk_replyVoteLed (hm : sim_replyVoteMoved.law) (hu : sim_replyVote.law
       have hc0 : TokOk S (.cidx (nameOf i) cm) := by
         show S.commitIndex[posN S (nameOf i)]! ≥ cm
         rw [posN_of_idx (idx_node hS hk.1)]; exact hle
-      exact tok_stable_holds cfg S σ V _ S' _ hS hP (reply_not_boot _ _ _ _ _ _) hT hc0
+      exact tok_stable_holds cfg S σ V _ S' _ hS hP (Or.inl (reply_not_boot _ _ _ _ _ _)) hT hc0
 
 /-- **rpc.reply, a pre-vote, with a leader commit** (`sim_replyVoteMoved.law` when the commit moves,
 `sim_replyPrevote.law` otherwise): the node's `Tok.cidx` minted. -/
@@ -397,7 +397,7 @@ theorem accOk_replyPrevoteLed (hm : sim_replyVoteMoved.law) (hu : sim_replyPrevo
     have hc0 : TokOk S (.cidx (nameOf i) cm) := by
       show S.commitIndex[posN S (nameOf i)]! ≥ cm
       rw [posN_of_idx (idx_node hS hk.1)]; exact hle
-    exact tok_stable_holds cfg S σ V _ S' _ hS hP (reply_not_boot _ _ _ _ _ _) hT hc0
+    exact tok_stable_holds cfg S σ V _ S' _ hS hP (Or.inl (reply_not_boot _ _ _ _ _ _)) hT hc0
 
 /-! ## The TimeoutNow reports, with the view's TimeoutNow state (helper sg, 2026-11-30)
 
@@ -768,7 +768,7 @@ theorem count_step {s ns : State} {ev : Event} {D : List (List DoneItem)}
 
 open Classical in
 theorem step_copyOk {S₁ S' : State} {ev : Event} {notes : SSet} {Cm Cm' : GMap (SID × Fact × Nat) Unit}
-    (hne : ev.e ≠ go!"boot") (hsn : ev.kind ≠ go!"snapshot")
+    (hne : ev.e ≠ go!"boot" ∨ ev.node ∉ S₁.ready) (hsn : ev.kind ≠ go!"snapshot")
     (hst : S₁.step ev = .ok (some (S', notes))) (hC : CopyOk S₁ Cm)
     (hcnt : ∀ j m, cpN Cm' j m + (if RepliesAE ev j m then 1 else 0) ≤
       cpN Cm j m + (if SendsAE ev j m then 1 else 0))
@@ -862,6 +862,9 @@ theorem cp_step_holds : cp_step.law := by
   obtain ⟨S₁, hg, hstar, -⟩ := gcLoop_ok_of (gcFuel S) S (by unfold gcFuel; omega) (named_of_sim hS hP)
     (violated_nil hS)
   have hC1 := gcStar_copyOk hstar hC
+  have hr1 : S₁.ready = S.ready := by
+    obtain ⟨l, ms, d, he⟩ := (gcStar_props hstar (named_of_sim hS hP)).2.2.1; rw [he]
+  have hne1 : ev.e ≠ go!"boot" ∨ ev.node ∉ S₁.ready := by rw [hr1]; exact hne
   unfold Checker.next at hn
   simp only [hg, bind, Except.bind, pure, Except.pure, Bool.false_eq_true, ↓reduceIte] at hn
   cases hs : S₁.step ev with
@@ -875,12 +878,13 @@ theorem cp_step_holds : cp_step.law := by
       · simp only [Except.ok.injEq] at hn; subst hn; cases hd
       · simp only [Except.ok.injEq] at hn; subst hn
         subst hc
-        exact step_copyOk hne hsn hs hC1 hcnt hrep
+        exact step_copyOk hne1 hsn hs hC1 hcnt hrep
 
 /-- **The refinement's laws hold** (helper sf, 2026-11-30: with the tokens' stability, `Sim/Mono.lean`'s
 `tok_stable_holds`). -/
 theorem simLaws : SimLaws where
   tokStable := tok_stable_holds
+  readyStep := ready_step_holds
   sync := sim_sync
   madeH := sim_madeH
   gc := sim_gc

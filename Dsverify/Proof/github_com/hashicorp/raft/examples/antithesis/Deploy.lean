@@ -125,14 +125,15 @@ abbrev antT (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (ch : LawCh GF)
 protocol at the draw (its view at `bootV`, its slot idle at `0`, its arm slot empty), the report state at `0`, the
 role `follower` reported, no request in flight, (helper lw) and the per-raft-context step's piece `rcInit`. -/
 def chInit (N : AntNm) (ch : LawCh GF) (i : SID) : IProp GF :=
-  iprop(viewH N.γ i (HraftSim.bootV N.γg.g) ∗ slotH N.γ i 0 false ∗ armH N.γa i none -∗
+  iprop(viewH N.γ i (HraftSim.bootV N.γg.g) ∗ slotH N.γ i 0 false ∗ armH N.γa i none ∗
+      monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0 -∗
     ch.R i 0 ∗ ch.roleR i go!"follower" ∗ ch.flightR i null ∗ ch.rcInit i)
 
 /-- **The tracer's caller laws at server `j`** (`srvLaws` but raft's image law, which `ant_imgLaw` proves). -/
 def antRcLaws (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(□ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP⌝ -∗
-      ∃ Qb : IProp GF, bootLaw (tcOf T j rc) rc.ownL rc.ownS Qb ∗
-        (Qb -∗ T.rcInit (sidOf j) -∗ srvCrashTok rc -∗ |={⊤}=> rcLaws T j rc))
+      ∃ Qb : IProp GF, bootLaw (tcOf T j rc) (bootP T.γ.g) (T.rcInit (sidOf j)) Qb ∗
+        (Qb -∗ srvCrashTok rc -∗ |={⊤}=> rcLaws T j rc))
 
 instance antRcLaws_persistent (T : SrvT GF) (j : w64) : Persistent (antRcLaws T j) := by
   unfold antRcLaws; infer_instance
@@ -289,10 +290,10 @@ theorem ant_piece (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm)
     srvPiece (antT K D N ch h.2.2.2) (W64 (j : Int)) := by
   iintro ⟨Hpkg, Hini⟩
   unfold antSrvPkg
-  icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha⟩
+  icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha, Hbt⟩
   unfold chInit
-  ihave ⟨HR, Hro, Hfl, HrcI⟩ := Hini $$ [Hv Hs Ha]
-  · iframe Hv Hs Ha
+  ihave ⟨HR, Hro, Hfl, HrcI⟩ := Hini $$ [Hv Hs Ha Hbt]
+  · iframe Hv Hs Ha Hbt
   unfold srvPiece
   dsimp only [antT, antAC, antHooks, SrvT.γ]
   iframe Hisrv Hown Hdur Htc Hlc Hcc Hq Hfl HR Hro HrcI

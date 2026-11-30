@@ -129,6 +129,10 @@ structure DurNames where
   goroutine lends a quarter, `roleW`, to its write windows and to the observers of a role change). A crash-state
   name (not `RNames`): the stores' window families (`logWin`, `stWin`) carry it and name only `rc.dur`. -/
   role : GName
+  /-- (#68 H2b, helper ci) `mono_nat`: **the commit index**, the `commitIndex` cell's value (authority in
+  `cidxCell`; lower bounds `cidxLb`, which `setCommitIndex` gives and `CommitIndex()` reads under). A crash-state
+  name: the client names it before `NewRaft` (`isFSM`'s `Apply` row hands an apply's index as one). -/
+  ci : GName
 
 /-- One server's context: its ghost names and the client predicates fixed at `NewRaft`. -/
 structure RCtx [GooseExts] (GF : BundledGFunctors) where
@@ -435,12 +439,31 @@ theorem cidxProv_intro (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) :
     · iexact Hd
     · iexact H
 
+/-- (#68 H2b, helper ci) **`c` is within a publication of `T`** (persistent): what `mainOwnAt`'s leader arm keeps of a
+commit index past the election part, so the commit step (whose commitment's index is at least every publication of
+`T`, `leaderCm`) does not decrease it. -/
+def pubLe (γ : GNames) (T c : Nat) : IProp GF := iprop(∃ k : Nat, pubIs γ T k ∗ ⌜c ≤ k⌝)
+
+instance pubLe_persistent γ T c : Persistent (pubLe (GF := GF) γ T c) := by
+  unfold pubLe; infer_instance
+
+/-- (#68 H2b, helper ci) **The commit index is at least `k`** (persistent): a lower bound of the `commitIndex`
+cell's value, which only grows (`rc.dur.ci`'s `mono_nat`, authority in `cidxCell`). -/
+abbrev cidxLb (rc : RCtx GF) : Nat → IProp GF := monoNatLbOwn rc.dur.ci
+
+instance cidxLb_persistent rc k : Persistent (cidxLb (GF := GF) rc k) := by
+  unfold cidxLb; infer_instance
+
+theorem cidxLb_le (rc : RCtx GF) (k k' : Nat) (h : k' ≤ k) : cidxLb (GF := GF) rc k ⊢ cidxLb rc k' := by
+  unfold cidxLb; iintro H; iapply monoNatLbOwn_le k' h $$ H
+
 /-- The `commitIndex` atomic, coupled with the protocol's `cidx` of `i` (hraft_robust L0: through the
-view `cidxV`; `cidxCouple` is in `srvDurInv`); (#68 R4) with its value's provenance (`cidxProv`). -/
+view `cidxV`; `cidxCouple` is in `srvDurInv`); (#68 R4) with its value's provenance (`cidxProv`); (#68 H2b,
+helper ci) with the authority of its monotone ghost (`cidxLb`). -/
 def cidxCell (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   inv cidxN iprop(∃ c : w64,
     r.[Raft, go!"raftState"].[raftState, go!"commitIndex"] ↦ c ∗ cidxV rc (uint.nat c) ∗
-    cidxProv γ rc i (uint.nat c))
+    cidxProv γ rc i (uint.nat c) ∗ monoNatAuthOwn rc.dur.ci 1 (uint.nat c))
 
 /-- (stage 3) The compaction frontier is at least `c` (persistent). -/
 def compLb (rc : RCtx GF) (c : Nat) : IProp GF := monoNatLbOwn rc.dur.comp c
@@ -590,6 +613,21 @@ def notifyChan (ch : Loc) : IProp GF :=
 
 instance notifyChan_persistent ch : Persistent (notifyChan (GF := GF) ch) := by
   unfold notifyChan; infer_instance
+
+/-- (#68 H2b, helper ci) **The commit channel** of a commitment whose index's ghost is `γcm` and whose
+start index is `n0 + 1`: a notification bag, each notification a lower bound `n0 + 1` of the index
+(`recalculate` notifies only once the index passed the start index). -/
+def cmChan (γcm : GName) (n0 : Nat) (ch : Loc) : IProp GF :=
+  iprop(∃ γc : ChanNames, isChanBag (V := Unit) γc ch (fun _ => monoNatLbOwn γcm (n0 + 1)))
+
+instance cmChan_persistent γcm n0 ch : Persistent (cmChan (GF := GF) γcm n0 ch) := by
+  unfold cmChan; infer_instance
+
+/-- (#68 H2b, helper ci) The commit channel of some commitment (`cmChan` at some name and start). -/
+def cmChanAny (ch : Loc) : IProp GF := iprop(∃ (γcm : GName) (n0 : Nat), cmChan γcm n0 ch)
+
+instance cmChanAny_persistent ch : Persistent (cmChanAny (GF := GF) ch) := by
+  unfold cmChanAny; infer_instance
 
 /-! ## Futures -/
 
@@ -943,7 +981,7 @@ def fsmBatchP (γ : GNames) (rc : RCtx GF) (i : SID) (k0 k1 : Nat) (v : GoInterf
       (∀ it ∈ items, k0 < it.k ∧ it.k ≤ k1) ∧ (items.getLast?.map BatchItem.k = some k1)⌝ ∗
     ([∗list] it ∈ items,
       it.tp ↦□ commitTuple.mk it.lp it.fp ∗ logPtr it.lp it.k it.e ∗ CIdx γ it.k it.e ∗
-      durLb γ i it.k ∗ ⌜it.e.kind = kCommand ∨ it.e.kind = kConfig ∨ it.e.kind = kBarrier⌝ ∗
+      durLb γ i it.k ∗ cidxLb rc it.k ∗ ⌜it.e.kind = kCommand ∨ it.e.kind = kConfig ∨ it.e.kind = kBarrier⌝ ∗
       (⌜it.fp = null⌝ ∨ (⌜it.lp = (it.fp.[logFuture, go!"log"])⌝ ∗ futResp γ rc i it.fp it.k it.e))) ∗
     ([∗list] x ∈ List.range' (k0 + 1) (k1 - k0),
       ⌜x ∈ items.map BatchItem.k⌝ ∨ ∃ e' : Entry, CIdx γ x e' ∗ ⌜e'.kind ≠ kCommand⌝))
@@ -1773,7 +1811,7 @@ def raftIfaces (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
     r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.hk rc.snapP i rpcCh ∗
     ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
     r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗
-    r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fsmI) ∗ isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗
+    r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fsmI) ∗ isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗
     ⌜fsmNotBatching fsmI⌝ ∗
     -- (hraft_robust lo) with `rc.fx`, the log store's exact `FirstIndex`
     (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst logsI rc.ownL) ∗
@@ -1926,29 +1964,40 @@ replication goroutine of `T` counted (`sendLatestSnapshot`'s `commitment.match`:
 commit index is `0`, or past the election part and covered by a recorded commit of `T`
 (`gprot.commit_upd`, `gprot.commit_or_snap`, by a quorum of the configuration at `p`), (#68 R4) with that
 quorum's justified match indexes (`ledCommit`; each match index's justification is `matchJ`); the start
-index is past the leader's log at its election; the commit channel is a notification bag. -/
-def commitInv (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (cm : Loc) : IProp GF :=
+index is past the leader's log at its election; the commit channel is a notification bag, (#68 H2b, helper
+ci) each notification a lower bound `n0 + 1` of the commit index (`cmChan`: sent once the index passed the start
+index); the commit index's monotone ghost `γcm` (its authority: `getCommitIndex` returns a value at least any
+lower bound held). -/
+def commitInv (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (cm : Loc) (γcm : GName) : IProp GF :=
   iprop(∃ (ch : Loc) (mi : GoMap) (mm : GMap SID w64) (ci si : w64) (n0 p : Nat) (e : Entry),
-    cm.[commitment, go!"commitCh"] ↦ ch ∗ notifyChan ch ∗
+    cm.[commitment, go!"commitCh"] ↦ ch ∗ cmChan γcm n0 ch ∗
     cm.[commitment, go!"matchIndexes"] ↦ mi ∗ mi ↦$ mm ∗
     ccfgOwn γ i T p ∗ llogIdx γ T p e ∗
     ⌜e.kind = kConfig ∧ (∀ j, (mm.lookup j).isSome ↔ j ∈ γ.cv e.data) ∧
       (γ.cv e.data).length < 2 ^ 32⌝ ∗
     ([∗map] j ↦ m ∈ mm, ⌜m = W64 0⌝ ∨ matchJ γ rc i j T (uint.nat m)) ∗
-    cm.[commitment, go!"commitIndex"] ↦ ci ∗
+    cm.[commitment, go!"commitIndex"] ↦ ci ∗ monoNatAuthOwn γcm 1 (uint.nat ci) ∗
     (⌜ci = W64 0⌝ ∨ (⌜n0 < uint.nat ci⌝ ∗ (∃ k p, ⌜uint.nat ci ≤ k⌝ ∗ commitIs γ T k p) ∗
       ledCommit γ rc i T (uint.nat ci))) ∗
     cm.[commitment, go!"startIndex"] ↦□ si ∗ len0Is γ T n0 ∗ ⌜uint.nat si = n0 + 1⌝ ∗
     leaderIs γ T i ∗ Inv γ)
 
-/-- The commitment `cm` of the leader `i` of term `T` (persistent): its start index (read-only,
-never written after `newCommitment`; `configurationChangeChIfStable` reads it without the lock),
-(review T1-2) `len0 + 1` (so a commit index `≥ startIndex` is past the election-time log and covered
-by a recorded commit of `T`, `mainOwnAt`'s leader arm), and its lock. -/
-def isCommitment (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (cm : Loc) : IProp GF :=
+/-- The commitment `cm` of the leader `i` of term `T` (persistent), at the name `γcm` of its commit index's
+monotone ghost: its start index (read-only, never written after `newCommitment`;
+`configurationChangeChIfStable` reads it without the lock), (review T1-2) `len0 + 1` (so a commit index
+`≥ startIndex` is past the election-time log and covered by a recorded commit of `T`, `mainOwnAt`'s leader
+arm), and its lock. -/
+def isCommitmentG (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (cm : Loc) (γcm : GName) : IProp GF :=
   iprop((∃ (si : w64) (n0 : Nat), cm.[commitment, go!"startIndex"] ↦□ si ∗ len0Is γ T n0 ∗
       ⌜uint.nat si = n0 + 1⌝) ∗
-    sync.isMutex (cm.[commitment, go!"Mutex"]) (commitInv γ rc i T cm))
+    sync.isMutex (cm.[commitment, go!"Mutex"]) (commitInv γ rc i T cm γcm))
+
+instance isCommitmentG_persistent γ rc i T cm γcm : Persistent (isCommitmentG (GF := GF) γ rc i T cm γcm) := by
+  unfold isCommitmentG; infer_instance
+
+/-- The commitment `cm` of the leader `i` of term `T` (persistent), at some name of its index's ghost. -/
+def isCommitment (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (cm : Loc) : IProp GF :=
+  iprop(∃ γcm : GName, isCommitmentG γ rc i T cm γcm)
 
 instance isCommitment_persistent γ rc i T cm : Persistent (isCommitment (GF := GF) γ rc i T cm) := by
   unfold isCommitment; infer_instance
@@ -2136,10 +2185,10 @@ def mainOwnAt (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st 
     (∃ g : w64, stVS rc sst g ∗ ⌜uint.nat g ≤ s.dur.1⌝) ∗ ⌜voteMatches sst s⌝ ∗
     ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
     ghostVar rc.dur.role (1 : Qp).half st ∗
-    (⌜st ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ (∃ m : Nat, pubOwn γ i s.term m ∗ ⌜m ≤ a⌝) ∗
+    (⌜st ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ (∃ m : Nat, pubHalf γ i s.term m ∗ ⌜m ≤ a⌝) ∗
       ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
       ∃ n0 : Nat, len0Is γ s.term n0 ∗
-        (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝) ∗
+        (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝ ∗ pubLe γ s.term s.cidx) ∗
         (⌜cidx ≠ li ∨ uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝)) ∗
     ⌜True⌝ ∗
     verifyRegistry γ rc i ∗
@@ -2165,10 +2214,10 @@ def mainOwnAtSt (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) : 
     (∃ g : w64, stVS rc sst g ∗ ⌜uint.nat g ≤ s.dur.1⌝) ∗ ⌜voteMatches sst s⌝ ∗
     ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
     ghostVar rc.dur.role (1 : Qp).half stLeader ∗
-    (leaderIs γ s.term i ∗ (∃ m : Nat, pubOwn γ i s.term m ∗ ⌜m ≤ a⌝) ∗
+    (leaderIs γ s.term i ∗ (∃ m : Nat, pubHalf γ i s.term m ∗ ⌜m ≤ a⌝) ∗
       ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
       ∃ n0 : Nat, len0Is γ s.term n0 ∗
-        (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝) ∗
+        (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝ ∗ pubLe γ s.term s.cidx) ∗
         (⌜uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝)) ∗
     ⌜True⌝ ∗
     verifyRegistry γ rc i ∗
@@ -2188,7 +2237,8 @@ appended since the election (`len0Is`, which `runLeader`'s commitment needs), an
 commitment's half of the configuration it will count (`newCommitment` takes it). -/
 def mainOwn (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(∃ (s : SState) (st : w32), mainOwnAt r γ rc i s st ∗
-    (⌜st ≠ stLeader⌝ ∨ len0Is γ s.term s.log.length ∗ ccfgOwn γ i s.term (lastCfgIdx s.log)))
+    (⌜st ≠ stLeader⌝ ∨ len0Is γ s.term s.log.length ∗ ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
+      pubHalf γ i s.term 0))
 
 /-- The leader state fields outside `runLeader` (any values). -/
 def leaderStateAny (r : Loc) (rc : RCtx GF) : IProp GF :=
@@ -2217,7 +2267,7 @@ def leaderOwn (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) : IProp
   iprop(∃ (cc : GoChan) (cm : Loc) (infl : GoSlice) (fs : List InflightItem) (rs : GoMap)
       (rmap : GMap SID Loc) (nt : GoMap) (sd : GoChan) (n0 : Nat),
     leaderIs γ T i ∗ len0Is γ T n0 ∗
-    r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ notifyChan cc ∗
+    r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ cmChanAny cc ∗
     r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ rc i T cm ∗
     r.[Raft, go!"leaderState"].[leaderState, go!"inflight"] ↦ infl ∗
     infl ↦* fs.map InflightItem.f ∗ ownSliceCap Loc infl (DFrac.own 1) ∗

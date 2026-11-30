@@ -44,7 +44,7 @@ theorem github_com.hashicorp.raft.InmemStore.StoreLog.wp_proof
   wp_apply wp_StoreLogs γs i _ (DFrac.own 1) [p] first [e] $$ [Hsl] [HΦ «$res0»]
   · iframe His Hsl
     isplitr
-    · ipureintro; exact ⟨rfl, by rw [List.length_singleton]; exact hf1⟩
+    · ipureintro; exact ⟨rfl, by rw [List.length_singleton]; exact hf1, Hfl.2⟩
     iapply BigSepL.bigSepL_singleton.2
     iexists e
     isplit
@@ -55,8 +55,8 @@ theorem github_com.hashicorp.raft.InmemStore.StoreLog.wp_proof
     imodintro
     iframe Hnc
     inext
-    icases HAU with ⟨%L, HL, Hclose⟩
-    iexists L
+    icases HAU with ⟨%L, %lo, HL, Hclose⟩
+    iexists L, lo
     iframe
     iintro HL
     imod Hclose $$ HL with HΦ

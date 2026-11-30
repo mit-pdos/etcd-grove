@@ -110,7 +110,7 @@ theorem github_com.hashicorp.raft.Raft.restoreSnapshot.wp_proof
     iunfold latFacts at Hlat0
     icases Hlat0 with ⟨#HsP, ⟨%e, #HC, %He⟩, #Hdl, ⟨%ss, #Hcv, #Hscfg⟩, %Hvp⟩
     wp_apply (wp_tryRestoreSingleSnapshot r c x fx rc.ownSS eof (snapWin γ rc i) γ rc.hk i rc.fsmOwn rc.respP
-      rc.snapP mp m b iprop(bootV rc A (some (m, b)) ∗
+      rc.snapP (cidxLb rc) mp m b iprop(bootV rc A (some (m, b)) ∗
         ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString))) 0 tid) $$ [$Hmp $HP $Hfo $Htok] as ⟨Hmp, HP, Htok, %k0, %res, Hfo, %Hk0, #Hnc, Hres⟩
     · iframe #
       isplitr

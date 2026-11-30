@@ -48,9 +48,9 @@ theorem github_com.hashicorp.raft.InmemStore.GetLog.wp_proof :
   iintro Hnc
   imod (fupd_mask_subseteq (PROP := IProp GF) (E1 := ⊤) (E2 := ⊤ \ ↑storeN) (by solve_ndisj)) with Hmask
   imod HΦ $$ Hnc with ⟨Hnc, HAU⟩
-  imod lc_fupd_elim_later (E := ∅) $$ Hlc3 HAU with ⟨%L, HL, Hclose⟩
-  ihave %HLeq := inmemLogs_agree γs _ L c.L $$ HL Hgl
-  subst HLeq
+  imod lc_fupd_elim_later (E := ∅) $$ Hlc3 HAU with ⟨%L, %lo, HL, Hclose⟩
+  ihave %HLeq := inmemLogs_agree γs _ L lo c.L c.lo $$ HL Hgl
+  obtain ⟨rfl, rfl⟩ := HLeq
   imod Hclose $$ HL with HΦ
   imod Hmask with -
   imodintro

@@ -187,17 +187,20 @@ def antSrvPkg (ac : AntCtx GF) (γa : SID → GName) (i : SID) : IProp GF :=
   iprop(isSrv ac.γg i ∗ srvOwn ac.γg i (initSrv ac.γg.cv ac.γg.g i) ∗ durView ac.γg i (1 : Qp).half 0 ∗
     termCouple ac.γg i (initSrv ac.γg.cv ac.γg.g i).term ∗ logCouple ac.γg i (initSrv ac.γg.cv ac.γg.g i).log ∗
     cidxCouple ac.γg i 0 ∗ imgQ ac.γg i (img0 ac.γg.cv ac.γg.g i) ∗
-    viewH ac.γ i (bootV ac.γg.g) ∗ slotH ac.γ i 0 false ∗ armH γa i none)
+    viewH ac.γ i (bootV ac.γg.g) ∗ slotH ac.γ i 0 false ∗ armH γa i none ∗
+    monoNatAuthOwn (ac.γ.tk i) (1 : Qp).half 0)
 
 /-- One server's names at the draw: its node part of the invariant, its arm slot (the link's half), and its
 tracer's halves. -/
 theorem antSrvG_split (ac : AntCtx GF) (γa : SID → GName) (X : AntSt) (k : Nat) (i : SID)
-    (hk : X.nodes[k]? = some (W64 0, W64 0)) :
+    (hk : X.nodes[k]? = some (W64 0, W64 0)) (hv : X.V i = bootV ac.γg.g) :
     antSrvG (GF := GF) (ac.γ.view i, ac.γ.slot i, ac.γ.tk i, ac.γ.reg i, γa i) (X.V i) ⊢
       nodeAt ac X k i ∗ armSlot ac.γ γa i ∗
-        (viewH ac.γ i (X.V i) ∗ slotH ac.γ i 0 false ∗ armH γa i none) := by
+        (viewH ac.γ i (X.V i) ∗ slotH ac.γ i 0 false ∗ armH γa i none ∗
+          monoNatAuthOwn (ac.γ.tk i) (1 : Qp).half 0) := by
   unfold antSrvG
   iintro ⟨Hv, Hs, Htk, Hreg, Ha⟩
+  ihave ⟨Htk, Htk2⟩ := (monoNat_split_half (GF := GF) (ac.γ.tk i) 0).1 $$ Htk
   ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half (ac.γ.view i) 1 (X.V i)).1 $$ Hv
   ihave ⟨Hs1, Hs2⟩ := (ghostVar_split_half (ac.γ.slot i) 1 ((0 : Nat), false)).1 $$ Hs
   ihave ⟨Ha1, Ha2⟩ := (ghostVar_split_half (γa i) 1 (none : ArmV)).1 $$ Ha
@@ -207,10 +210,12 @@ theorem antSrvG_split (ac : AntCtx GF) (γa : SID → GName) (X : AntSt) (k : Na
     isplitr; · ipureintro; exact hk
     iexists 0, 0, false, ∅
     unfold slotH viewH
-    iframe Hs1 Htk Hreg Hv1
+    iframe Hs1 Hreg Hv1
+    isplitl [Htk]
+    · unfold tkA; ileft; iframe Htk; ipureintro; rfl
     isplitr
     · ipureintro
-      refine ⟨fun s y h => by simp at h, by simp, fun _ => rfl, fun h => absurd rfl h⟩
+      refine ⟨fun s y h => by simp at h, by simp, fun _ => rfl, fun h => absurd rfl h, fun _ => hv⟩
     ileft; ipureintro; exact ⟨rfl, rfl⟩
   isplitl [Ha1]
   · unfold armSlot
@@ -218,7 +223,7 @@ theorem antSrvG_split (ac : AntCtx GF) (γa : SID → GName) (X : AntSt) (k : Na
     unfold armH armDep
     iframe Ha1
   unfold viewH slotH armH
-  iframe Hv2 Hs2 Ha2
+  iframe Hv2 Hs2 Ha2 Htk2
 
 /-- **The draw** (with two time receipts): from raft's protocol before its invariant (`allocPre γg`, the
 run's configuration fixed, every server a bootstrap voter) and the report protocol's names at their start
@@ -249,18 +254,20 @@ theorem ant_draw (E : CoPset) (cfg : HraftCheck.Config) (γg : GNames) (γ : Ant
   ihave Hns := BigSepL.bigSepL_mono (l := γg.srvs)
     (Φ := fun _ i => antSrvG (GF := GF) (γ.view i, γ.slot i, γ.tk i, γ.reg i, γa i) (bootV γg.g))
     (Ψ := fun k i => iprop(nodeAt (antCtxOf (GF := GF) γ cfg γg γa fired linkMask hfx) (antSt0 cfg γg.srvs γg.g γg.cv) k i ∗ armSlot γ γa i ∗
-      (viewH γ i (bootV γg.g) ∗ slotH γ i 0 false ∗ armH γa i none)))
+      (viewH γ i (bootV γg.g) ∗ slotH γ i 0 false ∗ armH γa i none ∗
+        monoNatAuthOwn (γ.tk i) (1 : Qp).half 0)))
     (fun {k i} hk => by exact antSrvG_split (antCtxOf (GF := GF) γ cfg γg γa fired linkMask hfx) γa (antSt0 cfg γg.srvs γg.g γg.cv) k i (by
       have hkl : k < γg.srvs.length := (List.getElem?_eq_some_iff.1 hk).1
       show (List.replicate γg.srvs.length (W64 0, W64 0))[k]? = _
-      rw [List.getElem?_replicate, if_pos hkl])) $$ Hns
+      rw [List.getElem?_replicate, if_pos hkl]) rfl) $$ Hns
   ihave ⟨Hnodes, Hns⟩ := BigSepL.bigSepL_sep_eqv.1 $$ Hns
   ihave ⟨Harm, Htr⟩ := BigSepL.bigSepL_sep_eqv.1 $$ Hns
   ihave ⟨Hq1, Hq2⟩ := BigSepL.bigSepL_sep_eqv.1 $$ Himgs
   have hpure : antPure (antCtxOf (GF := GF) γ cfg γg γa fired linkMask hfx) (antSt0 cfg γg.srvs γg.g γg.cv) :=
     ⟨sim_init cfg γg.srvs γg.g γg.cv hg1 hgk hall hcfg hnil, init_inv γg.srvs γg.g γg.cv hnd hg1 hgk hcv,
       rfl, hnd, List.length_replicate, fun t u h => by simp at h, copyOk_init0 cfg,
-      ⟨fixed_init γg.srvs γg.g γg.cv hall, lsa_init γg.srvs γg.g γg.cv⟩⟩
+      ⟨fixed_init γg.srvs γg.g γg.cv hall, lsa_init γg.srvs γg.g γg.cv⟩,
+      fun _ _ _ _ _ h => by simp [init0] at h⟩
   ihave #Hall : tokAll (GF := GF) γ (∅ : GMap Tok Unit) $$ []
   · unfold tokAll
     iintro !> %t %h
@@ -310,13 +317,14 @@ theorem ant_draw (E : CoPset) (cfg : HraftCheck.Config) (γg : GNames) (γ : Ant
     (Φ := fun _ i => iprop((isSrv γg i ∗ srvOwn γg i (initSrv γg.cv γg.g i) ∗ durView γg i (1 : Qp).half 0 ∗
       termCouple γg i (initSrv γg.cv γg.g i).term ∗ logCouple γg i (initSrv γg.cv γg.g i).log ∗
       cidxCouple γg i 0) ∗ imgQ (GF := GF) γg i (img0 γg.cv γg.g i)))
-    (Ψ := fun _ i => iprop(viewH (GF := GF) γ i (bootV γg.g) ∗ slotH γ i 0 false ∗ armH γa i none))).2
+    (Ψ := fun _ i => iprop(viewH (GF := GF) γ i (bootV γg.g) ∗ slotH γ i 0 false ∗ armH γa i none ∗
+      monoNatAuthOwn (γ.tk i) (1 : Qp).half 0))).2
     $$ [Hp Htr]
   · isplitl [Hp]; · iexact Hp
     iexact Htr
   iapply BigSepL.bigSepL_mono (fun {_ i} _ => ?_) $$ Hp
   unfold antSrvPkg
-  iintro ⟨⟨⟨H1, H2, H3, H4, H5, H6⟩, H7⟩, H8, H9, H10⟩
+  iintro ⟨⟨⟨H1, H2, H3, H4, H5, H6⟩, H7⟩, H8, H9, H10, H11⟩
   iframe
 
 end draw

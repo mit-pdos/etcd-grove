@@ -360,7 +360,7 @@ def durNamesOwn (dn : DurNames) : IProp GF :=
     (∃ v : StableAbs × w64, ghostVar dn.st 1 v) ∗ (∃ t : Nat, ghostVar dn.tv 1 t) ∗
     (∃ c : Nat, ghostVar dn.cv 1 c) ∗ monoNatAuthOwn dn.applied 1 0 ∗ monoNatAuthOwn dn.comp 1 0 ∗
     ghostVar dn.pend 1 (none : Option (Nat × Nat × GoString)) ∗ ghostVar dn.tok 1 () ∗
-    (ghostVar dn.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar dn.role 1 v) ∗
+    (ghostVar dn.pw 1 (none : Option Pend) ∗ (∃ v : w32, ghostVar dn.role 1 v) ∗ monoNatAuthOwn dn.ci 1 0) ∗
     (∃ b : Option (LogAbs × SnapLatest), dghostVar dn.boot (DFrac.own 1) b) ∗ monoNatAuthOwn dn.lat 1 0 ∗
     monoNatAuthOwn dn.lo 1 0)
 
@@ -390,8 +390,9 @@ theorem durNames_alloc : ⊢ |==> ∃ dn : DurNames, durNamesOwn (GF := GF) dn :
   imod (dghostVar_alloc (none : Option (LogAbs × SnapLatest))) with ⟨%gboot, Hboot⟩
   imod (mono_nat_own_alloc 0) with ⟨%glat, Hla, -⟩
   imod (mono_nat_own_alloc 0) with ⟨%glo, Hlo, -⟩
+  imod (mono_nat_own_alloc 0) with ⟨%gci, Hci, -⟩
   imodintro
-  iexists ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat, glo, grole⟩
+  iexists ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat, glo, grole, gci⟩
   unfold durNamesOwn
   dsimp only
   iframe
@@ -410,7 +411,7 @@ theorem raft_arm_at_img [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprot
       (monoNatAuthOwn dn.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
       monoNatAuthOwn dn.comp (1 : Qp).half X.c ∗
       ghostVar dn.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-      (ghostVar dn.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar dn.role 1 v) ∗
+      (ghostVar dn.pw 1 (none : Option Pend) ∗ (∃ v : w32, ghostVar dn.role 1 v) ∗ monoNatAuthOwn dn.ci 1 0) ∗
       dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) ∗
       imgQ γ i { m with ub := curTermD X.D, sc := candD X.D } ∗ ⌜mc = m⌝ := by
   iintro ⟨#HI, Hv, Hdn, Hqc⟩
@@ -501,7 +502,7 @@ theorem raft_arm_at [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN �
       (monoNatAuthOwn dn.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
       monoNatAuthOwn dn.comp (1 : Qp).half X.c ∗
       ghostVar dn.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-      (ghostVar dn.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar dn.role 1 v) ∗
+      (ghostVar dn.pw 1 (none : Option Pend) ∗ (∃ v : w32, ghostVar dn.role 1 v) ∗ monoNatAuthOwn dn.ci 1 0) ∗
       dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) ∗ (∃ m' : Img, imgQ γ i m') := by
   iintro ⟨#HI, Hv, Hdn, Hqc⟩
   ihave ⟨%m, Hv⟩ := srvVacant_I γ rc0 i X $$ Hv
@@ -522,7 +523,7 @@ theorem raft_arm [ReceiptBoundLe GF (2 ^ 62)] {E : CoPset} (hE : ↑gprotN ⊆ E
       (monoNatAuthOwn dn.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
       monoNatAuthOwn dn.comp (1 : Qp).half X.c ∗
       ghostVar dn.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-      (ghostVar dn.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar dn.role 1 v) ∗
+      (ghostVar dn.pw 1 (none : Option Pend) ∗ (∃ v : w32, ghostVar dn.role 1 v) ∗ monoNatAuthOwn dn.ci 1 0) ∗
       dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) ∗ (∃ m' : Img, imgQ γ i m') := by
   iintro ⟨#HI, Hv, Hqc⟩
   imod durNames_alloc with ⟨%dn, Hdn⟩

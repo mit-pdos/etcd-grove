@@ -48,7 +48,7 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
-    icases Hi with ⟨%t, Hpt, Hc, #Hp⟩
+    icases Hi with ⟨%t, Hpt, Hc, #Hp, Ha⟩
     iexists t
     iframe Hpt
     iintro Hpt
@@ -60,7 +60,7 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     icombine Hcv Hc gives %ht
     imod Hclose2 $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hrest] HXs with -
     · iframe
-    imod Hclose $$ [Hpt Hc] with -
+    imod Hclose $$ [Hpt Hc Ha] with -
     · inext; iexists t; iframe; iframe #
     imodintro
     wp_auto
@@ -83,7 +83,7 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
-    icases Hi with ⟨%c, Hpt, Hc, #Hp⟩
+    icases Hi with ⟨%c, Hpt, Hc, #Hp, Ha⟩
     iexists c
     iframe Hpt
     iintro Hpt
@@ -96,7 +96,7 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     · iframe #; iframe
     imod Hclose2 $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hrest] HXs with -
     · iframe
-    imod Hclose $$ [Hpt Hc] with -
+    imod Hclose $$ [Hpt Hc Ha] with -
     · inext; iexists c; iframe; iframe #
     imodintro
     wp_auto
@@ -105,8 +105,8 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     · rw [← ht.2]
       iexact Hres
     iexact Hp
-  · intro r γ rc i
-    wp_start as #Hcell
+  · intro r γ rc i k
+    wp_start as ⟨#Hcell, #Hlb⟩
     wp_method_call; wp_call
     wp_auto
     wp_apply_core sync.atomic.wp_LoadUint64_nc _ (DFrac.own 1) $$ [] [-]
@@ -118,17 +118,22 @@ theorem github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof :
     iapply fupd_mask_intro Std.LawfulSet.empty_subset
     iintro Hmask
     inext
-    icases Hi with ⟨%c, Hpt, Hc, #Hp⟩
+    icases Hi with ⟨%c, Hpt, Hc, #Hp, Ha⟩
     iexists c
     iframe Hpt
     iintro Hpt
     imod Hmask with -
-    imod Hclose $$ [Hpt Hc] with -
+    ihave %hk : ⌜k ≤ uint.nat c⌝ $$ [Ha]
+    · unfold cidxLb
+      ihave %Hv := monoNatLbOwn_valid _ _ _ _ $$ Ha Hlb
+      ipureintro; exact Hv.2
+    imod Hclose $$ [Hpt Hc Ha] with -
     · inext; iexists c; iframe; iframe #
     imodintro
     wp_auto
     iapply HΦ
-    iexact Hp
+    iframe #
+    try (ipureintro; exact hk)
 
 end proof
 

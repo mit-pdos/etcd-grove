@@ -26,14 +26,16 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- `(*commitment).getCommitIndex`: `0`, or past `T`'s election part and covered by a recorded commit of
 `T` (stage 3, C1: with `lciOk` matches the commit is recorded at some `k ≥ c`), (#68 R4) with its quorum
-(`ledCommit`). -/
+(`ledCommit`); (#68 H2b, helper ci) at least any lower bound `k` of the index's monotone ghost `γcm` held, and
+a lower bound of it. -/
 abbrev github_com.hashicorp.raft.commitment.getCommitIndex.spec : Prop :=
-  ∀ (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (cm : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isCommitment γ rc i T cm }}
+  ∀ (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (cm : Loc) (γcm : GName) (k0 : Nat),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isCommitmentG γ rc i T cm γcm ∗
+     monoNatLbOwn γcm k0 }}
     (App (Val (cm @!! go.GoType.PointerType commitment.ty @!! go!"getCommitIndex")) (Val #()))
-  {{ (c : w64), RET #c; ⌜c = W64 0⌝ ∨
+  {{ (c : w64), RET #c; ⌜k0 ≤ uint.nat c⌝ ∗ monoNatLbOwn γcm (uint.nat c) ∗ (⌜c = W64 0⌝ ∨
        ∃ n0 k p, len0Is γ T n0 ∗ ⌜n0 < uint.nat c ∧ uint.nat c ≤ k⌝ ∗ commitIs γ T k p ∗
-       ledCommit γ rc i T (uint.nat c) }}
+       ledCommit γ rc i T (uint.nat c)) }}
 
 end spec
 
