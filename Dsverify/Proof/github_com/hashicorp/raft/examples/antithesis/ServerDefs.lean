@@ -20,10 +20,10 @@ What the traced server program (`server.go`: `Server`, `server`) is specified wi
   raft's response and role laws (`respLaw`, `roleLaw`, `NewRaft`'s premises), and the tracer's caller laws
   at its context `tcOf T i rc` (`syncLaw`, `obsLaw`, `bootLaw`, `applyLaw`, `txLaws`, `rxLaws`,
   `stWriteLaw`, `logWriteLaw`, `logDelLaw`; `tracer/*Defs.lean`), and raft's image law (`imgLaw`);
-* `srvArm T i`: the arm of server `i`'s first generation (`core.raft_arm`), from its vacant state after
-  the bootstrap (`freshDur … sstBoot`) and its tracer's report state at no report: raft's image hook
-  needs the client's quarter of the image, which the report protocol's invariant holds (the σ link), so
-  the start makes the arm (one-shot) where that invariant is known;
+* `srvArm T i`: the arm of server `i`'s first generation (`core.raft_arm_at`), from its vacant state after
+  the bootstrap (`freshDur … sstBoot`) and the generation's crash-state names: raft's image hook needs the
+  client's quarter of the image, which the report protocol's invariant holds (the σ link), so the start
+  makes the arm (one-shot) where that invariant is known;
 * `srvPiece T i`, `srvPs T`: server `i`'s piece of the draw (raft's `alloc_init` bundle with raft's
   quarter of the image, the arm, the tracer's ghost state at its start, raft's role mirror at
   `Follower`), and what every server learns of it (raft's invariant, the kit's draw at the whole
@@ -152,14 +152,16 @@ def armedRes (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
     (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar rc.dur.role 1 v) ∗
     dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)))
 
-/-- **Server `j`'s first generation's arm** (one-shot): from its vacant state after the bootstrap
-(`freshDur … sstBoot`, at a raft context with the hooks `hk`), with its tracer's report state at no
-report (given back), the armed generation (`armedRes`). -/
+/-- **Server `j`'s first generation's arm** (one-shot; `core.raft_arm_at`): from its vacant state after the
+bootstrap (`freshDur … sstBoot`, at a raft context with the hooks `hk`) and the generation's crash-state
+names `dn` (allocated by the server, `core.durNames_alloc`: its tracer's raft context names them before the
+arm), the armed generation (`armedRes`). Raft's image hook moves the client's quarter of the image, which the
+report protocol's invariant holds (the σ link): the start makes the arm where that invariant is known (for a
+bootstrap voter, the stores' term and vote set the image to what it was: `img0`). -/
 def srvArm (T : SrvT GF) (j : w64) : IProp GF :=
-  iprop(∀ rc0 : RCtx GF, ⌜rc0.hk = T.hk⌝ -∗
-    srvVacant T.γ rc0 (sidOf j) (freshDur T.γ.cv T.γ.g (sidOf j) sstBoot) -∗ T.R (sidOf j) 0 -∗
-    |={⊤}=> ∃ dn : DurNames, armedRes T.γ { rc0 with dur := dn } (sidOf j)
-      (freshDur T.γ.cv T.γ.g (sidOf j) sstBoot) ∗ T.R (sidOf j) 0)
+  iprop(∀ (rc0 : RCtx GF) (dn : DurNames), ⌜rc0.hk = T.hk⌝ -∗
+    srvVacant T.γ rc0 (sidOf j) (freshDur T.γ.cv T.γ.g (sidOf j) sstBoot) -∗ durNamesOwn dn -∗
+    |={⊤}=> armedRes T.γ { rc0 with dur := dn } (sidOf j) (freshDur T.γ.cv T.γ.g (sidOf j) sstBoot))
 
 /-- **Server `j`'s piece of the draw**: raft's (`gprot.alloc_init`'s bundle, with raft's quarter of its
 image), the arm, its tracer's ghost state at its start (no report, the role `"follower"` last reported, no

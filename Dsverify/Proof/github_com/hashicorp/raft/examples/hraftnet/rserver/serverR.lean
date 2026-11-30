@@ -621,8 +621,11 @@ theorem serverR.wp_proof
   · iframe #
   ihave #Hsvinit : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.service $$ []
   · iPkgInit
-  wp_apply (wp_NewStore (K.γs n) (K.fcs n) (sidOf (W64 (j : Int)))) as %fsm ⟨%alb, #HisSt, Hfo⟩
-  · iframe #
+  iapply fupd_wp
+  imod (mono_nat_own_alloc (GF := GF) 0) with ⟨%alb, Halb, -⟩
+  imodintro
+  wp_apply (wp_NewStore (K.γs n) (K.fcs n) (sidOf (W64 (j : Int))) alb) $$ [Halb] as %fsm ⟨#HisSt, Hfo⟩
+  · iframe Halb; iframe #
   ihave #HFSM := store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
     wp_SStoreConfiguration (K.γs n) RaftHooks.trivial (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
   · iframe #
