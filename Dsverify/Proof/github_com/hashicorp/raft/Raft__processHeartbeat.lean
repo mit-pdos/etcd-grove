@@ -156,7 +156,7 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
   fun r γ rc i rpc tid => by
   wp_start as ⟨#Hr, Hrpc, Htok⟩
   unfold hbRpcP
-  icases Hrpc with ⟨%Hrd, %p, %rq, %snd, %T, %pt, %lci, %ss, %γc, %Hc, #Hp, Hreq, %Hlci, #Hbag⟩
+  icases Hrpc with ⟨%Hrd, %p, %rq, %snd, %T, %pt, %lci, %ss, %γc, %Hc, #Hp, Hreq, %Hlci, Hbag⟩
   iStructNamed Hp
   unfold aeReq
   icases Hreq with ⟨%Hnums, #Hhdr, #Hlead, -, -, #Hss⟩
@@ -188,7 +188,7 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
   wp_if_destruct
   · -- a newer term: refused
     wp_apply wp_New as %err ⟨-, #Herr⟩
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag] as rpc
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag] as ⟨rpc, -⟩
     · unfold rpcRespP; ileft
       iapply errOk_of_New $$ Herr
     wp_end
@@ -218,7 +218,7 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
         wp_apply wp_setLeader r γ rc i _ _ $$ [$Hr $Htok] as Htok
         wp_join_done
       wp_apply wp_setLastContact r γ rc i $$ [$Hr]
-      wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag «$r0»] as rpc
+      wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag «$r0»] as ⟨rpc, -⟩
       · iapply aeRespP_intro $$ [$«$r0»]
         isplitr; · iapply aeFail_pure; exact Or.inr (Or.inl ⟨rfl, rfl, Hlci⟩)
         isplitr; · simp only [hbAnn]; itrivial
@@ -233,14 +233,14 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
         ipureintro; rw [← HTe]; exact Hs'
       wp_end
     · wp_apply wp_New as %err ⟨-, #Herr⟩
-      wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag] as rpc
+      wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag] as ⟨rpc, -⟩
       · unfold rpcRespP; ileft
         iapply errOk_of_New $$ Herr
       wp_end
   · -- a stale term: answered with the current term
     wp_if_destruct
     · exfalso; contradiction
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag «$r0»] as rpc
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag «$r0»] as ⟨rpc, -⟩
     · iapply aeRespP_intro $$ [$«$r0»]
       isplitr; · iapply aeFail_pure; exact Or.inr (Or.inl ⟨rfl, rfl, Hlci⟩)
       isplitr; · simp only [hbAnn]; itrivial
