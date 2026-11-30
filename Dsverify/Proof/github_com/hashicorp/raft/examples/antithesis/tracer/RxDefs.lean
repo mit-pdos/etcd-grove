@@ -1,0 +1,367 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# The traced transport's receive path, as the specs see it (#68 H2b, helper ty, 2026-11-30)
+
+The vocabulary of the specs of `tracer/transport.go`'s `Transport`, `deliver` and `deliverOne`: the delivering
+goroutine takes each request off the kit's channel (the wire's annotations `wa`, `rpcP … (wa i)`), reports
+it, and hands it to raft on the traced consumer (raft's annotations, `rpcP … (raftAnn hk i)`: hook R1's
+`reqAnn`, with R5's flight token), with a response channel of its own (`in`) whose answer the tracer
+reports (`flushReply`, the flight cell's step) before passing it on to the wire's channel (`out`).
+
+**The caller's steps** (persistent laws, the hypotheses the protocol's `Proto/` lemmas supply), per kind:
+* at the delivery (`aeRxLaw`, `tnRxLaw`: the report `rpc.recv`; `rvRxLaw`, `pvRxLaw`: no report), from
+  raft's request facts and the wire's request annotation, raft's annotations of the request (`reqAnn`) and
+  the reply's obligation;
+* **the reply's obligation** (`aeReplyObl`, ...: exclusive, made at the delivery, spent at the reply): raft's
+  answer an error, the flight ends (`flightR null`); a response, with the responder's facts and raft's
+  `done` (R5), reported as `rpc.reply` (with the commit index read and its provenance), giving the wire's
+  response annotation and ending the flight.
+
+`aeFlightStep`, ...: the flight cell's step (`flightCell`), built from the obligation.
+-/
+module
+
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.TxDefs
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+
+noncomputable section
+
+set_option autoImplicit false
+
+namespace Perennial
+namespace EtcdGrove
+namespace HraftTrace
+
+open Iris Iris.BI HraftCheck HraftCollect
+open github_com.hashicorp.raft (aeReq aeResp rvReq rvResp pvReq pvResp tnReq reqAnn ChanAnn isHb NetMsg
+  cidxProv raftAnn rpcRespP rpcRespOkP aeRespQ rvRespQ pvRespQ tnRespQ hdrOk RPC RPCResponse errOk)
+open github_com.hashicorp.raft.proto (SID RLog Snap)
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions]
+variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
+
+/-- A report's step, its continuation weakened. -/
+theorem emitStep_wand (sc : SinkCtx GF) (ev : Event) (r : Nat) (Q Q' : Nat → IProp GF) :
+    emitStep sc ev r Q ⊢ (∀ r', Q r' -∗ Q' r') -∗ emitStep sc ev r Q' := by
+  iintro Hs Hw
+  iunfold emitStep at Hs
+  iunfold emitStep
+  iintro HR
+  imod Hs $$ HR with ⟨%Hfit, Hsent, Hk⟩
+  imodintro
+  iframe Hsent
+  isplitr
+  · ipureintro; exact Hfit
+  iintro #Hok
+  imod Hk $$ Hok with HQ
+  imodintro
+  iapply Hw $$ %(r + 1) HQ
+
+/-- **An AppendEntries' reply obligation** (made at its delivery). -/
+def aeReplyObl (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rq : github_com.hashicorp.raft.AppendEntriesRequest)
+    (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) : IProp GF :=
+  iprop((|={⊤}=> tc.flightR null) ∧
+    (∀ rp : github_com.hashicorp.raft.AppendEntriesResponse,
+      aeResp tc.γ rp tc.i T (prev + ents.length) (isHb prev ents lci) ss -∗
+      tc.rc.hk.net.done tc.i (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗
+      ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ∀ r : Nat,
+      emitStep tc.sc (evReplyV go!"append" (nameV snd) (aeReqV rq ents) (aeRespV rp) c) r
+        (fun r' => iprop(tc.sc.R r' ∗ (wa tc.i).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
+          tc.flightR null))))
+
+/-- A RequestVote's reply obligation. -/
+def rvReplyObl (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rq : github_com.hashicorp.raft.RequestVoteRequest)
+    (c0 : SID) (T li lt : Nat) : IProp GF :=
+  iprop((|={⊤}=> tc.flightR null) ∧
+    (∀ rp : github_com.hashicorp.raft.RequestVoteResponse,
+      rvResp tc.γ rp tc.i c0 T -∗
+      tc.rc.hk.net.done tc.i (.rv c0 T li lt) rp.Granted' (uint.nat rp.Term') -∗
+      ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ∀ r : Nat,
+      emitStep tc.sc (evReplyV go!"vote" (nameV c0) (rvReqV rq) (voteRespV rp.Term' rp.Granted') c) r
+        (fun r' => iprop(tc.sc.R r' ∗ (wa tc.i).resp (.rv c0 T li lt) rp.Granted' (uint.nat rp.Term') ∗
+          tc.flightR null))))
+
+/-- A pre-vote's reply obligation (raft never answers one with an error). -/
+def pvReplyObl (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rq : github_com.hashicorp.raft.RequestPreVoteRequest)
+    (c0 : SID) (T : Nat) : IProp GF :=
+  iprop(∀ rp : github_com.hashicorp.raft.RequestPreVoteResponse,
+      pvResp tc.γ rp T -∗
+      tc.rc.hk.net.done tc.i (.pv c0 T) rp.Granted' (uint.nat rp.Term') -∗
+      ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ∀ r : Nat,
+      emitStep tc.sc (evReplyV go!"prevote" (nameV c0) (pvReqV rq) (voteRespV rp.Term' rp.Granted') c) r
+        (fun r' => iprop(tc.sc.R r' ∗ (wa tc.i).resp (.pv c0 T) rp.Granted' (uint.nat rp.Term') ∗
+          tc.flightR null)))
+
+/-- A TimeoutNow's reply obligation (raft never answers one with an error). -/
+def tnReplyObl (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (c0 : SID) : IProp GF :=
+  iprop(tc.rc.hk.net.done tc.i (.tn c0) true 0 -∗ ∀ r : Nat,
+      emitStep tc.sc (evReplyTNV (nameV c0)) r
+        (fun r' => iprop(tc.sc.R r' ∗ (wa tc.i).resp (.tn c0) true 0 ∗ tc.flightR null)))
+
+/-- **An AppendEntries' delivery** (the caller's step): its report `rpc.recv`, giving raft's annotations
+and the reply's obligation. -/
+def aeRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
+  iprop(□ ∀ (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID) (T prev pt : Nat) (ents : RLog)
+      (lci : Nat) (ss : Snap) (r : Nat),
+    aeReq tc.γ rq snd T prev pt ents lci ss -∗ (wa tc.i).req (.ae snd T prev pt ents lci) -∗
+    emitStep tc.sc (evRecvV go!"append" (nameV snd) (aeReqV rq ents)) r
+      (fun r' => iprop(tc.sc.R r' ∗ reqAnn tc.rc.hk tc.i (.ae snd T prev pt ents lci) ∗
+        aeReplyObl tc wa rq snd T prev pt ents lci ss)))
+
+/-- A RequestVote's delivery (not reported). -/
+def rvRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
+  iprop(□ ∀ (rq : github_com.hashicorp.raft.RequestVoteRequest) (c0 : SID) (T li lt : Nat),
+    rvReq tc.γ rq c0 T li lt -∗ (wa tc.i).req (.rv c0 T li lt) ={⊤}=∗
+    reqAnn tc.rc.hk tc.i (.rv c0 T li lt) ∗ rvReplyObl tc wa rq c0 T li lt)
+
+/-- A pre-vote's delivery (not reported). -/
+def pvRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
+  iprop(□ ∀ (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c0 : SID) (T : Nat),
+    pvReq rq c0 T -∗ (wa tc.i).req (.pv c0 T) ={⊤}=∗
+    reqAnn tc.rc.hk tc.i (.pv c0 T) ∗ pvReplyObl tc wa rq c0 T)
+
+/-- A TimeoutNow's delivery: its report `rpc.recv` (an empty request). -/
+def tnRxLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
+  iprop(□ ∀ (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c0 : SID) (r : Nat),
+    tnReq rq c0 -∗ (wa tc.i).req (.tn c0) -∗
+    emitStep tc.sc (evRecvV go!"timeoutnow" (nameV c0) {}) r
+      (fun r' => iprop(tc.sc.R r' ∗ reqAnn tc.rc.hk tc.i (.tn c0) ∗ tnReplyObl tc wa c0)))
+
+/-- **The receive path's laws** (the caller's steps). -/
+def rxLaws (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
+  iprop(aeRxLaw tc wa ∗ rvRxLaw tc wa ∗ pvRxLaw tc wa ∗ tnRxLaw tc wa)
+
+instance rxLaws_persistent (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : Persistent (rxLaws (GF := GF) tc wa) := by
+  unfold rxLaws aeRxLaw rvRxLaw pvRxLaw tnRxLaw; infer_instance
+
+/-! ## The flight cell's steps -/
+
+theorem rx_aeReq_persistent γ rq snd T prev pt ents lci ss :
+    Persistent (aeReq (GF := GF) γ rq snd T prev pt ents lci ss) := by
+  unfold aeReq hdrOk github_com.hashicorp.raft.gprot.aeValid; infer_instance
+
+/-- **An AppendEntries' flight step**: from its reply obligation, raft's answer `Pin` (raft's annotations)
+reported, the wire's `Pout` given. -/
+theorem aeFlightStep (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rpc : RPC) (p : Loc)
+    (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
+    (ss : Snap)
+    (hc : rpc.Command' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.AppendEntriesRequest.ty) #p) :
+    p ↦□ rq ∗ aeReq tc.γ rq snd T prev pt ents lci ss ∗ aeReplyObl tc wa rq snd T prev pt ents lci ss ⊢
+      ∀ resp, rpcRespP github_com.hashicorp.raft.AppendEntriesResponse.ty
+          (aeRespQ tc.γ (raftAnn tc.rc.hk tc.i) tc.i snd T prev pt ents lci ss) resp -∗
+        |={⊤}=> replyStep tc rpc resp
+          iprop(rpcRespP github_com.hashicorp.raft.AppendEntriesResponse.ty
+            (aeRespQ tc.γ (wa tc.i) tc.i snd T prev pt ents lci ss) resp ∗ tc.flightR null) := by
+  haveI := rx_aeReq_persistent (GF := GF) tc.γ rq snd T prev pt ents lci ss
+  iintro ⟨#Hp, #Hrq, HK⟩ %resp Hin
+  iunfold aeReplyObl at HK
+  iunfold rpcRespP at Hin
+  icases Hin with (#Herr | ⟨%q, %Hq, Hq⟩)
+  · icases HK with ⟨HK, -⟩
+    imod HK with HF
+    ihave %Hne := github_com.hashicorp.raft.errOk_ne_nil _ $$ Herr
+    imodintro
+    iunfold replyStep
+    ileft
+    iframe HF
+    isplitr
+    · ipureintro; exact Hne
+    iunfold rpcRespP
+    ileft; iexact Herr
+  · obtain ⟨he, hr⟩ := Hq
+    iunfold aeRespQ at Hq
+    icases Hq with ⟨%rp, Hq, #Hresp, Hdone⟩
+    icases HK with ⟨-, HK⟩
+    ihave #Hl := aeReq_logPtrs tc.γ rq snd T prev pt ents lci ss $$ Hrq
+    ihave #Hrq' := Hrq
+    iunfold aeReq at Hrq'
+    icases Hrq' with ⟨-, #Hh, -⟩
+    imodintro
+    iunfold replyStep
+    iright
+    isplitr
+    · ipureintro; exact he
+    ileft
+    iexists p, q, rq, rp, snd, (prev + 1), ents
+    isplitr
+    · ipureintro; exact ⟨hc, hr⟩
+    iframe Hp Hh Hl Hq
+    iintro Hq %c #Hc %r
+    ihave Hs := HK $$ %rp Hresp Hdone %c Hc %r
+    iapply emitStep_wand $$ Hs
+    iintro %r' ⟨HR, Hw, HF⟩
+    iframe HR HF
+    iunfold rpcRespP
+    iright
+    iexists q
+    isplitr
+    · ipureintro; exact ⟨he, hr⟩
+    iunfold aeRespQ
+    iexists rp
+    iframe Hq Hresp Hw
+
+theorem rx_rvReq_persistent γ rq c T li lt : Persistent (rvReq (GF := GF) γ rq c T li lt) := by
+  unfold rvReq hdrOk; infer_instance
+
+/-- A RequestVote's flight step. -/
+theorem rvFlightStep (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rpc : RPC) (p : Loc)
+    (rq : github_com.hashicorp.raft.RequestVoteRequest) (c0 : SID) (T li lt : Nat)
+    (hc : rpc.Command' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.RequestVoteRequest.ty) #p) :
+    p ↦□ rq ∗ rvReq tc.γ rq c0 T li lt ∗ rvReplyObl tc wa rq c0 T li lt ⊢
+      ∀ resp, rpcRespP github_com.hashicorp.raft.RequestVoteResponse.ty
+          (rvRespQ tc.γ (raftAnn tc.rc.hk tc.i) tc.i c0 T li lt) resp -∗
+        |={⊤}=> replyStep tc rpc resp
+          iprop(rpcRespP github_com.hashicorp.raft.RequestVoteResponse.ty
+            (rvRespQ tc.γ (wa tc.i) tc.i c0 T li lt) resp ∗ tc.flightR null) := by
+  haveI := rx_rvReq_persistent (GF := GF) tc.γ rq c0 T li lt
+  iintro ⟨#Hp, #Hrq, HK⟩ %resp Hin
+  iunfold rvReplyObl at HK
+  iunfold rpcRespP at Hin
+  icases Hin with (#Herr | ⟨%q, %Hq, Hq⟩)
+  · icases HK with ⟨HK, -⟩
+    imod HK with HF
+    ihave %Hne := github_com.hashicorp.raft.errOk_ne_nil _ $$ Herr
+    imodintro
+    iunfold replyStep
+    ileft
+    iframe HF
+    isplitr
+    · ipureintro; exact Hne
+    iunfold rpcRespP
+    ileft; iexact Herr
+  · obtain ⟨he, hr⟩ := Hq
+    iunfold rvRespQ at Hq
+    icases Hq with ⟨%rp, Hq, #Hresp, Hdone⟩
+    icases HK with ⟨-, HK⟩
+    ihave #Hrq' := Hrq
+    iunfold rvReq at Hrq'
+    icases Hrq' with ⟨-, #Hh, -⟩
+    imodintro
+    iunfold replyStep
+    iright
+    isplitr
+    · ipureintro; exact he
+    iright; ileft
+    iexists p, q, rq, rp, c0
+    isplitr
+    · ipureintro; exact ⟨hc, hr⟩
+    iframe Hp Hh Hq
+    iintro Hq %c #Hc %r
+    ihave Hs := HK $$ %rp Hresp Hdone %c Hc %r
+    iapply emitStep_wand $$ Hs
+    iintro %r' ⟨HR, Hw, HF⟩
+    iframe HR HF
+    iunfold rpcRespP
+    iright
+    iexists q
+    isplitr
+    · ipureintro; exact ⟨he, hr⟩
+    iunfold rvRespQ
+    iexists rp
+    iframe Hq Hresp Hw
+
+theorem rx_pvReq_persistent rq c T : Persistent (pvReq (GF := GF) rq c T) := by
+  unfold pvReq hdrOk; infer_instance
+
+/-- A pre-vote's flight step. -/
+theorem pvFlightStep (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rpc : RPC) (p : Loc)
+    (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c0 : SID) (T : Nat)
+    (hc : rpc.Command' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.RequestPreVoteRequest.ty) #p) :
+    p ↦□ rq ∗ pvReq rq c0 T ∗ pvReplyObl tc wa rq c0 T ⊢
+      ∀ resp, rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty
+          (pvRespQ tc.γ (raftAnn tc.rc.hk tc.i) c0 T) resp -∗
+        |={⊤}=> replyStep tc rpc resp
+          iprop(rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty
+            (pvRespQ tc.γ (wa tc.i) c0 T) resp ∗ tc.flightR null) := by
+  haveI := rx_pvReq_persistent (GF := GF) rq c0 T
+  iintro ⟨#Hp, #Hrq, HK⟩ %resp Hin
+  iunfold pvReplyObl at HK
+  iunfold rpcRespOkP at Hin
+  icases Hin with ⟨%q, %Hq, Hq⟩
+  obtain ⟨he, hr⟩ := Hq
+  iunfold pvRespQ at Hq
+  icases Hq with ⟨%rp, Hq, #Hresp, Hdone⟩
+  ihave #Hh := Hrq
+  iunfold pvReq at Hh
+  icases Hh with ⟨-, #Hh⟩
+  imodintro
+  iunfold replyStep
+  iright
+  isplitr
+  · ipureintro; exact he
+  iright; iright; ileft
+  iexists p, q, rq, rp, c0
+  isplitr
+  · ipureintro; exact ⟨hc, hr⟩
+  iframe Hp Hh Hq
+  iintro Hq %c #Hc %r
+  ihave Hs := HK $$ %rp Hresp Hdone %c Hc %r
+  iapply emitStep_wand $$ Hs
+  iintro %r' ⟨HR, Hw, HF⟩
+  iframe HR HF
+  iunfold rpcRespOkP
+  iexists q
+  isplitr
+  · ipureintro; exact ⟨he, hr⟩
+  iunfold pvRespQ
+  iexists rp
+  iframe Hq Hresp Hw
+
+/-- A TimeoutNow's flight step. -/
+theorem tnFlightStep (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rpc : RPC) (p : Loc)
+    (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c0 : SID)
+    (hc : rpc.Command' = interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.TimeoutNowRequest.ty) #p) :
+    p ↦□ rq ∗ tnReq rq c0 ∗ tnReplyObl tc wa c0 ⊢
+      ∀ resp, rpcRespOkP github_com.hashicorp.raft.TimeoutNowResponse.ty
+          (tnRespQ (raftAnn tc.rc.hk tc.i) c0) resp -∗
+        |={⊤}=> replyStep tc rpc resp
+          iprop(rpcRespOkP github_com.hashicorp.raft.TimeoutNowResponse.ty (tnRespQ (wa tc.i) c0) resp ∗
+            tc.flightR null) := by
+  iintro ⟨#Hp, #Hrq, HK⟩ %resp Hin
+  iunfold rpcRespOkP at Hin
+  icases Hin with ⟨%q, %Hq, Hq⟩
+  obtain ⟨he, hr⟩ := Hq
+  iunfold tnRespQ at Hq
+  icases Hq with ⟨%rp, Hq, #Hhd, Hdone⟩
+  iunfold tnReplyObl at HK
+  ihave HK := HK $$ Hdone
+  imodintro
+  iunfold replyStep
+  iright
+  isplitr
+  · ipureintro; exact he
+  iright; iright; iright
+  iexists p, q, rq, c0
+  isplitr
+  · ipureintro; exact ⟨hc, hr⟩
+  iframe Hp
+  isplitr
+  · iunfold tnReq at Hrq; iexact Hrq
+  iintro %r
+  ihave Hs := HK $$ %r
+  iapply emitStep_wand $$ Hs
+  iintro %r' ⟨HR, Hw, HF⟩
+  iframe HR HF
+  iunfold rpcRespOkP
+  iexists q
+  isplitr
+  · ipureintro; exact ⟨he, hr⟩
+  iunfold tnRespQ
+  iexists rp
+  iframe Hq Hhd Hw
+
+end defs
+
+end HraftTrace
+end EtcdGrove
+end Perennial
