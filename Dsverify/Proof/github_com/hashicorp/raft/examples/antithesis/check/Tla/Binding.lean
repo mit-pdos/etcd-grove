@@ -890,30 +890,36 @@ def State.commitRecOf (s : State) (n : Str) (ev : Event) : EvalM CommitRec := do
     return (← s.ledRec k (← ev.commit_))
   return {}
 
-/-- B 670-712 (Go: `State.Track`): `ns` (the successor so far) with `chain'`, `termLen'`,
-`srvLen'` and `viol'`. -/
-def State.track (s : State) (ns : State) (n : Str) (ev : Event) : EvalM State := do
-  let rec_ ← s.commitRecOf n ev
-  let k ← s.idx n
+/-- B 680-685, `Track`'s successor before its violations (Go: `Track` up to `v := s.Viol`): `ns`
+with `chain'`, `termLen'`, `srvLen'`, for the step's commit `rec_` at server `k`, `newC` the log
+prefix it commits (empty where no commit advances: `rec_.c ≤ 0`). -/
+def State.trackOut (s : State) (ns : State) (rec_ : CommitRec) (k : Nat) (newC : List Entry) :
+    EvalM State := do
   let adv := decide (rec_.c > 0)
-  let newC ← if adv then subSeq (ns.log[k]!) 1 rec_.c else pure []
   let ct := rec_.t
-  let restarted := (← ev.e_) == go!"boot"
   let chain := if adv && decide (newC.length > s.chain.length) then newC else s.chain
-  let mut out := { ns with chain }
+  let out := { ns with chain }
   if adv then
-    let old ← if s.termLen.has ct then s.termLen.get ct else pure 0
-    out := { out with termLen := s.termLen.with ct (imax old newC.length),
+    let old ← (if s.termLen.has ct then s.termLen.get ct else pure 0 : EvalM Int)
+    return { out with termLen := s.termLen.with ct (imax old newC.length),
                       srvLen := setInt s.srvLen k (imax (s.srvLen[k]!) newC.length) }
   else
-    out := { out with termLen := s.termLen, srvLen := s.srvLen }
-  let mut v := s.viol
-  if (← andM (pure adv) (notM (comparable s.chain newC))) then v := setAdd v go!"CommitSafety"
-  -- Each apply is compared with chain, which covers the commit index.
-  if (← andM (do pure ((← ev.e_) == go!"fsm.apply"))
-        (notM (andM (do pure (decide ((← ev.index_) ≤ out.chain.length)))
-          (do pure ((← atE out.chain (← ev.index_)) == (← ev.entry_)))))) then
-    v := setAdd v go!"StateMachineSafety"
+    return { out with termLen := s.termLen, srvLen := s.srvLen }
+
+/-- B 687 `CommitSafety` broken (Go: `Track`'s `adv && !Comparable(s.Chain, newC)`). -/
+def State.commitSafetyBad (s : State) (adv : Bool) (newC : List Entry) : EvalM Bool :=
+  andM (pure adv) (notM (comparable s.chain newC))
+
+/-- B 690-691 `StateMachineSafety` broken: an apply not on `chain'`. -/
+def State.stateMachineSafetyBad (out : State) (ev : Event) : EvalM Bool :=
+  andM (do pure ((← ev.e_) == go!"fsm.apply"))
+    (notM (andM (do pure (decide ((← ev.index_) ≤ out.chain.length)))
+      (do pure ((← atE out.chain (← ev.index_)) == (← ev.entry_)))))
+
+/-- B 692-697 `LeaderCompleteness` broken: a leader of a later term without the new commit, or a
+server just elected without a commit of an earlier term. -/
+def State.leaderCompletenessBad (s out : State) (k : Nat) (adv : Bool) (ct : Int)
+    (newC : List Entry) : EvalM Bool := do
   let mut lc := false
   if adv then
     lc ← anyM (List.range s.cfg.server.length) (fun j =>
@@ -923,13 +929,31 @@ def State.track (s : State) (ns : State) (n : Str) (ev : Event) : EvalM State :=
     lc ← anyM s.termLen (fun x =>
       andM (pure (decide (x.1 < out.currentTerm[k]!)))
         (notM (do isPrefix (← subSeq s.chain 1 x.2) (out.log[k]!))))
-  if lc then v := setAdd v go!"LeaderCompleteness"
+  return lc
+
+/-- B 698-699 `LogMatching` broken: `k`'s changed log not matching another server's. -/
+def State.logMatchingBad (s out : State) (k : Nat) (logChanged : Bool) : Bool :=
+  logChanged &&
+    (List.range s.cfg.server.length).any (fun b => b != k && !matching (out.log[k]!) (s.log[b]!))
+
+/-- B 700-701 `CommittedEntriesPreserved` broken: `k`'s log without its committed prefix. -/
+def State.committedEntriesPreservedBad (out : State) (k : Nat) (adv logChanged : Bool) : EvalM Bool :=
+  andM (pure (logChanged || adv))
+    (notM (do isPrefix (← subSeq out.chain 1 (out.srvLen[k]!)) (out.log[k]!)))
+
+/-- B 686-712, the violations of `Track` (Go: `Track` from `v := s.Viol`): `viol'` for the
+successor `out` (`trackOut`'s). -/
+def State.trackViol (s out : State) (ev : Event) (rec_ : CommitRec) (k : Nat) (newC : List Entry)
+    (restarted : Bool) : EvalM SSet := do
+  let adv := decide (rec_.c > 0)
+  let mut v := s.viol
+  if (← s.commitSafetyBad adv newC) then v := setAdd v go!"CommitSafety"
+  -- Each apply is compared with chain, which covers the commit index.
+  if (← out.stateMachineSafetyBad ev) then v := setAdd v go!"StateMachineSafety"
+  if (← s.leaderCompletenessBad out k adv rec_.t newC) then v := setAdd v go!"LeaderCompleteness"
   let logChanged := !entriesEqual (out.log[k]!) (s.log[k]!)
-  if logChanged then
-    if (List.range s.cfg.server.length).any (fun b => b != k && !matching (out.log[k]!) (s.log[b]!)) then
-      v := setAdd v go!"LogMatching"
-  if (← andM (pure (logChanged || adv))
-        (notM (do isPrefix (← subSeq out.chain 1 (out.srvLen[k]!)) (out.log[k]!)))) then
+  if s.logMatchingBad out k logChanged then v := setAdd v go!"LogMatching"
+  if (← out.committedEntriesPreservedBad k adv logChanged) then
     v := setAdd v go!"CommittedEntriesPreserved"
   if !restarted && out.currentTerm[k]! < s.currentTerm[k]! then v := setAdd v go!"TermMonotonic"
   if adv && rec_.follower && rec_.c > (out.confirmed[k]!).index then
@@ -940,6 +964,17 @@ def State.track (s : State) (ns : State) (n : Str) (ev : Event) : EvalM State :=
     v := setAdd v go!"SnapshotCommitted"
   if out.base[k]! > (out.snap[k]!).length then v := setAdd v go!"BaseWithinSnapshot"
   if !restarted && out.lastApplied[k]! < s.lastApplied[k]! then v := setAdd v go!"AppliedMonotonic"
+  return v
+
+/-- B 670-712 (Go: `State.Track`): `ns` (the successor so far) with `chain'`, `termLen'`,
+`srvLen'` (`trackOut`) and `viol'` (`trackViol`). -/
+def State.track (s : State) (ns : State) (n : Str) (ev : Event) : EvalM State := do
+  let rec_ ← s.commitRecOf n ev
+  let k ← s.idx n
+  let newC ← (if decide (rec_.c > 0) then subSeq (ns.log[k]!) 1 rec_.c else pure [] : EvalM (List Entry))
+  let restarted := (← ev.e_) == go!"boot"
+  let out ← s.trackOut ns rec_ k newC
+  let v ← s.trackViol out ev rec_ k newC restarted
   return { out with viol := v }
 
 /-! ## Notes (B 729-763) -/
@@ -995,6 +1030,32 @@ def State.notes (s : State) (n : Str) (ev : Event) : EvalM SSet := do
 
 /-! ## The step (B 765-790) -/
 
+/-- B 773-777 `tn'` (Go: `Step`'s `ns.Tn`), `e` the report's event. -/
+def State.stepTn (s : State) (n e : Str) (ev : Event) : EvalM SSet := do
+  if (← andM (pure (e == go!"rpc.recv")) (do pure ((← ev.kind_) == go!"timeoutnow"))) then
+    pure (setAdd s.tn n)
+  else if (← andM (pure (e == go!"role")) (do pure ((← ev.role_) == go!"candidate"))) then
+    pure (setRemove s.tn n)
+  else if (← andM (pure (e == go!"rpc.reply")) (do pure ((← ev.kind_) == go!"timeoutnow"))) then
+    pure (setRemove s.tn n)
+  else if e == go!"boot" then pure (setRemove s.tn n)
+  else pure s.tn
+
+/-- B 778-786 `junk'` (Go: `Step`'s `ns.Junk`), `k` the position of `n`. -/
+def State.stepJunk (s : State) (n e : Str) (k : Nat) (ev : Event) : EvalM (List Int) := do
+  if (← andM (s.replaces n ev) (do pure (decide ((s.log[k]!).length ≥ (← ev.index_))))) then
+    pure (setInt s.junk k (s.log[k]!).length)
+  else if (← andM (pure (e == go!"log.delete")) <| andM (pure (decide (s.junk[k]! > 0)))
+      (do pure ((← ev.to_) == s.junk[k]!))) then
+    pure (setInt s.junk k (0 - s.junk[k]!))
+  else if e == go!"boot" then do
+    let j ← (if (← andM (pure (s.junk[k]! != 0)) <|
+          andM (do pure ((← bootSnapIndex ev) == (s.snap[k]!).length))
+          (do pure ((← ev.lastIndex_) == s.junkAt k))) then pure (s.junkAt k)
+      else pure 0 : EvalM Int)
+    pure (setInt s.junk k j)
+  else pure s.junk
+
 /-- B 765-790 (Go: `State.Step`) for event `ev`, from a state where `GC` is not due: its successor
 and the step's notes (coverage notes, then the properties it violated), or `none` where no
 successor takes `ev`. -/
@@ -1006,33 +1067,10 @@ def State.step (s : State) (ev : Event) : EvalM (Option (State × SSet)) := do
     let n ← ev.node_
     let ns ← s.replied ns ev
     let ns ← s.track ns n ev
-    -- tn'
     let e ← ev.e_
-    let tn ←
-      if (← andM (pure (e == go!"rpc.recv")) (do pure ((← ev.kind_) == go!"timeoutnow"))) then
-        pure (setAdd s.tn n)
-      else if (← andM (pure (e == go!"role")) (do pure ((← ev.role_) == go!"candidate"))) then
-        pure (setRemove s.tn n)
-      else if (← andM (pure (e == go!"rpc.reply")) (do pure ((← ev.kind_) == go!"timeoutnow"))) then
-        pure (setRemove s.tn n)
-      else if e == go!"boot" then pure (setRemove s.tn n)
-      else pure s.tn
-    -- junk'
+    let tn ← s.stepTn n e ev
     let k ← s.idx n
-    let junk ←
-      if (← andM (s.replaces n ev) (do pure (decide ((s.log[k]!).length ≥ (← ev.index_))))) then
-        pure (setInt s.junk k (s.log[k]!).length)
-      else if (← andM (pure (e == go!"log.delete")) <| andM (pure (decide (s.junk[k]! > 0)))
-          (do pure ((← ev.to_) == s.junk[k]!))) then
-        pure (setInt s.junk k (0 - s.junk[k]!))
-      else if e == go!"boot" then do
-        let j ←
-          if (← andM (pure (s.junk[k]! != 0)) <|
-                andM (do pure ((← bootSnapIndex ev) == (s.snap[k]!).length))
-                (do pure ((← ev.lastIndex_) == s.junkAt k))) then pure (s.junkAt k)
-          else pure 0
-        pure (setInt s.junk k j)
-      else pure s.junk
+    let junk ← s.stepJunk n e k ev
     let notes ← s.notes n ev
     -- Name each property violated at this step.
     let notes := notes.union (ns.viol.minus s.viol)
