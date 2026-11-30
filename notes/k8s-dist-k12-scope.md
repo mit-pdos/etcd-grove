@@ -1004,3 +1004,171 @@ START HERE (next agent): **S6 complete.** Next is S8 (the link and the deploymen
   3. Link entries (k8s dist's Link, `etc/gen-link.py`): `holdForever.wp_proof` (`time.wp_Sleep`), `newKubeClient.wp_proof`
      (`kubernetes.wp_New`, `zap.wp_NewNop`, `grpc.wp_WithNoProxy`, `time.wp_Sleep`), `StoreNode.wp_proof` (the 16
      hypotheses above), `CompactorNode.wp_proof`, `RunCompactor.wp_proof` (callees as K12b-8/9 list).
+
+## K12 S1: the start design (K12b-14, 2026-11-30)
+
+Read against the committed shares (`cO`, `cN`: `CompactorShares.lean`; `sN`: `StoreNodeShares.lean`;
+`orchShareK`/`nodeShareK`/`storeOrchShare`: `DispatchDefs.lean`), `RunStore.spec`, `storeDoOk_of_Do`
+(`StoreDoOk.lean`), the remote library (`Net/Proof/.../lib/remote/Defs.lean`) and etcd-dist's start
+(`etcd/dist/Start.lean` `etcd_start`, `watch_start`; `TopLevelRobustness.lean` `etcdBootNCOffAuth_holds`). Riskiest first.
+
+### D1 (riskiest, a FINDING): `sN` as committed cannot be produced by the start
+
+`sN` fixes, at the machine's boot, the store's seeded state `g0`, the store's ghost names `γ γl γp` and
+`kInvD γ c0 g0 γs γsh σ₀`, and sets the store addresses' protocol to `svcAddr (storeSvcAt γ γl γp g0 c0)`; K12b-13's
+obligation 1 needs them equal to the orchestrator's (`storeDoOk c (seedSharedL r1 r2) …`). But `g0 = seedSharedL r1 r2`
+is known only inside `storeOrchShare`'s wand, after the seeds ran, and `r1`, `r2` are the cluster's revisions at the
+seeds, nondeterministic (the compactor writer writes the same cluster concurrently). Every machine's share is made by
+the start, before any step (`Robust`'s boot: one `={⊤}=∗` then the machines' WPs), so no start can supply `sN`'s `g0`.
+`kInvD` (needs lintest's history and `kStateD γ g0`, `pendD_alloc` needs `kStateD γ g0 (fInit g0)`) and `pendCtxD γ γl
+γp g0` can only be allocated in that wand. Nor can the address be set late: `RunStore.spec` takes `addrProto` of every
+store address up front, and `StoreNode`'s `remote.Serve` takes `svcAddr` when it listens, concurrently with the seeds.
+(A once-cell does not rescue the fixed form: `svcAddr S a` is `addrProto a (reqP S a) (repP S)`, agreement on the
+protocol itself, and a late protocol is not internally equal to `reqP (S v)` under a persistent once-fact.)
+
+**Recommendation (L1, no remote-library change, no trusted text): bind the late values in the slot update.** A defs-tier
+service `storeSvcLate c0 := storeSvc (storeUpdLate c0)` with
+`storeUpdLate c0 x Φ := ∃ v : StoreLate, □ lateOk c0 v ∗ storeUpdD v.γ v.γl v.γp v.g0 (factsOfD c0 v.g0) (storeInOk c0 v.g0) (srvAnsOk' c0 v.g0) x Φ`,
+`StoreLate := {γ γl γp g0}` and `lateOk c0 v := kInvD v.γ c0 v.g0 γs γsh σ₀ ∗ pendCtxD v.γ v.γl v.γp v.g0 ∗
+⌜uint.nat v.g0.st.rv ≤ v.g0.hist.length⌝` (`γs γsh σ₀` are the start's, fixed). The dialer (the orchestrator, after
+the wand allocated them) chooses `v` per call and carries its persistent facts in the request; the far side reads them
+from the request it serves. No agreement is needed: a reply's `Φ` sits under the same existential as its request.
+`storeSvc`'s other fields (`ivAt`, `ovAt`, `ovRcv`: `StoreWire.lean:319`) do not mention `g0`.
+What changes (all internal, defs and proofs; `StoreNode.spec`, `RunStore.spec`, `storeDoOk` unchanged):
+- `sN`: drop `γ γl γp g0`, `kInvD` and the `rv ≤ hist` conjunct; `svcAddr (storeSvcLate c0)` per served address; keep
+  `kvPfxHP … σ₀`, `monoListLbOwn γsh l0`, `membersAt`, the pure facts, and `γs γsh σ₀ γh` (start-allocated).
+- `StoreNode.wp_proof`: `Serve.spec` (k8s etcd3) is applied per call inside the far op, after the request's `v` is
+  opened, not before the loop. Its arguments are persistent (`isStore`, `kvPfxHP`, `kInvD`, `monoListLbOwn`,
+  `rangeStreamOff`, `storeWatchOk`, `watchListOn`: `↦□`-built), so keep them under `□` and re-apply. ~100 lines moved.
+- `storeServe_op` (StoreFar): an `∃ v` elimination in front (a late variant, a few lines).
+- `storeDoOk_of_Do`/`_of_StoreCodec`: restated at `svcAddr (storeSvcLate c0)` with `lateOk c0 v` as a hypothesis
+  (the dialer's `∃ v` introduction where it builds the slot update). Check first that `factsOf`/`srvOk` are used only
+  inside the slot update (they are `storeUpdD`'s arguments, so they sit under the `∃ v`); if `Do.spec_svc` uses one of
+  them outside the update (the unknown-outcome arm's `factsOf`), fall back to L2.
+- **L2 (fallback)**: a once-cell `γo` (a `mono_list` of length ≤ 1, auth in the store orchestrator's share, set in the
+  wand; `monoListLb γo [v]` persistent, two lower bounds agree) with `onceIs γo v` added to `lateOk`, giving agreement
+  where L1 has none. Also internal; costs one invariant-free lemma (`[v] ≼ [v'] ∨ [v'] ≼ [v] → v = v'`).
+Size: L1 about one session (the StoreNode rework is the bulk). Decide before S8: it changes `sN`, which `NodeMain`'s
+`StoreNode.spec sN` hypothesis is generic in (no other text moves).
+
+### D2: two protocols, one net, two `RemoteGS` (Q4's "one `RemoteGS`" is unnecessary)
+
+`mapCtx (I := I)` is `inv mapN (mapInv I)` over a ghost map `Nat → SlotNames × I` at `ρ.slots`, so one `ρ` cannot carry
+both the store's `I := Input` and the compactor's `I := Nat`. It need not: `cO`, `cN` and `sN` each quantify their own
+`∃ π ρ`, and `storeDoOk` names no `ρ`. **Recommendation**: the start allocates `ρS` (`mapCtx_alloc (I := Input) ⊤ [] 0
+List.nodup_nil`) and `ρC` (`mapCtx_alloc (I := Nat) ⊤ [] 0 List.nodup_nil`), both at the one `π` of `netProto_alloc`
+(as `etcdBootNCOffAuth_holds`), and runs `addrs_set_proto` twice, on the store addresses (`reqP (ρ := ρS)
+(storeSvcLate c0)`) and on the compactor addresses (`reqP (ρ := ρC) compSvcG`), splitting `[∗list] a ∈ addrs, addrUnset a`
+by `Deployment.WellFormed`'s joint `Nodup` (members' peer/client, store addresses, compactor addresses). Two invariants at
+`mapN` are fine: `inv_alloc` needs no fresh namespace, and `Do`/`Serve`/`Report` are each generic in one `ρ`, so none
+opens two. No remote-library change; kvremote, writers and principals untouched.
+
+### D3: call budgets: none (no `mapCtx_alloc` generalization needed)
+
+Both protocols want unbounded budgets: `cO` says `∀ a ∈ addrsL, ρ.bud a = none` (`RunCompactor` reports every round to
+every machine) and `storeDoOk_of_Do`'s `Hbud : ∀ a ∈ addrsL, ρ.bud a = none`. `mapCtx_alloc … [] 0` gives
+`ρ.bud = fun _ => none` (`∀ a, ρ.bud a = if a ∈ [] then some 0 else none`) and no `budUnits`. The per-address `N :
+GoString → Nat` of §3.2 S1 is not needed. (If a budget were ever wanted per address, the generalization would be
+`mapCtx_alloc' (N : GoString → Option Nat)` with `ρ.bud = N` and `[∗list] a ∈ addrs, budUnits a (N a).getD 0`, a direct
+generalization of `mapCtx_alloc`, built on `bud_alloc` per address: not needed now.)
+
+### D4: where `kInvD` is allocated, and its `2^61` bound
+
+`kInvD γ c0 g0 γs γsh σ₀ := inv drvDInvN (kInvDBody …) ∗ ⌜σ₀.rev + receiptBound GF ≤ 2^61⌝`. **σ₀ is the boot state**:
+the start allocates the shared KV's prefixes with `kvPfx_alloc` from `etcdKV c.γk σ₀` at `σ₀ := kvModelSt c.γk (bootEntries
+bl)`, for which `bootSt_facts` gives `kvs = []`, `changes = [[]]`, `rev = 1` (as `pfx_start`). The prefixes: `regP`
+(the store, owner's half to orchestrator 0, `okS := fun _ => True`), `cwP` (the compactor writer's), `compactRevKey`
+(K11's `okC`); pairwise not prefixes (`hap`). That fixes `γs` (regP's), `γsh` (the history), `l0 := σ₀.changes`. The
+bound: `receiptBound GF ≤ etcdSteps = 2^48` is the boot hypothesis (`etcdBootNCOffAuth_holds`'s `hb`), so
+`σ₀.rev + receiptBound GF = 1 + receiptBound GF ≤ 1 + 2^48 ≤ 2^61` (`omega` after `unfold etcdSteps`). **Allocation
+site**: inside `storeOrchShare`'s wand (after the seeds), with `γh` and `c0` chosen at the start: needs a new internal
+lemma `kInvD_alloc` (from regP's owner half at the seeded state, the seeds' `Q kA σ1`, `Q kB σ2`, the store history's
+auth at `γh`: none exists; `pendD_alloc` exists and takes the `kStateD γ g0 (fInit g0)` it returns). The wand's other
+obligation `uint.nat r2 < storeRevBound` (2^61) comes from `Q kB σ2`: `Q` (the start's choice) must carry K10's
+revision law (σ2.rev below `σ₀.rev + receipts`), i.e. a `receipt`/revision fact in the seed AU's `COMM`.
+
+### D5: choosing `cN`/`sN`/`cO` and `storeDoOk`'s names consistently
+
+All three shares and `storeOrchShare` are made in one start, so one choice serves all: `π` (netProto_alloc), `ρS`, `ρC`
+(D2), the cluster view `Γ := c.view` (auth off, `Γ.kv.cmp = true`, `Γ.kv.cret = 0`, D6), `membersAt d.eps Γ` (as
+`etcd_start`), `kvInv` (`kvInv_of_clusterFacts`), the prefixes (D4), `γh`, and the orchestrator's configuration `c0 :=
+storeCfgK kc0 cl0 K0 mt0 lt0 γh` with arbitrary `kc0 cl0 mt0 lt0` and some `K0` (they never matter: `cfgWith`,
+`kInvD_cfgWith`). The late values `γ γl γp g0` are the wand's (D1). Node `n`'s share is `nodeShareK sN cN d n`
+(`DispatchDefs`), orchestrator `j`'s is `orchShareK cO d j`: the start proves `[∗list] n < d.nodeCount, nodeShareK sN cN d n`
+by `Deployment.nodeOf` (store machine `a` gets `sN d.storeW a d.storeAddrs d.eps`, compactor machine `c` gets
+`cN c d.compAddrs d.eps`). `cN`'s arms: the writer's `writerShare Γ.kv γw` (c = 0) and every compactor machine's
+`cmpShare Γ.kv γ` (K11's allocations from the `cwP`/`compactRevKey` prefixes), and the shared machine's `epOf ep Γ.kv`
+for every endpoint (claimed at the start from each endpoint's `regAuth ∅`, as `CompactorShares`' header says). Pure:
+`epsL.length < 2^32` (members ≤ the cluster's bound, `Deployment.WellFormed`), `threadBound ≤ 2^30 - 1` from
+`etcdThreads = 2^28`, `plainEndpoints d.eps` (`eps_plain`).
+
+### D6: `k8s_start`'s statement (step 4 included)
+
+`etcd_start` cannot be reused whole: on the workload-free cluster (class E) it drops the client's `etcdKV`, which the
+prefixes need, and it fixes `cmpOf d.cluster = (false, 0)` (retention 0) where `cN` needs `cmp = true`. So `k8s_start`
+repeats its steps 0-3 (`clusterStartDC` at `lm := .none`, `cmp := true`, `cret := 0`: `v3compactor.bootCfg_off` holds at
+retention 0, which `Deployment.WellFormed` requires; `Hon` from auth off; then `membersAt`, `kvInv`), then step 4:
+```lean
+theorem k8s_start (d : k8s_dist.Deployment) (Hd : d.WellFormed) (boot : List LogEntry)
+    (Hbf : etcd_dist.BootFacts d.cluster boot) (Hrb : receiptBound GF ≤ 2 ^ 48)
+    (hV : Nonempty (client.WEnv GF)) (hAs : errors.AsTarget …EtcdError.ty) (hSE : storageErrTyOk) :
+    ⊢ regCtx -∗ ([∗list] a ∈ d.addrs, addrUnset a) ={⊤}=∗
+      ([∗list] i ↦ _m ∈ d.cluster.members, ∃ c, memberShareD c .none d.cluster (distPs d.cluster) (distCtxs d.cluster) boot i) ∗
+      ([∗list] j ∈ List.range orchCount, orchShareK cO d (W64 j)) ∗
+      [∗list] n ∈ List.range d.nodeCount, nodeShareK sN cN d (W64 n)
+```
+(`d.addrs` = the members' peer/client addresses ++ `storeAddrs` ++ `compAddrs`; `memberShareD`'s `c.γk.cmp = true`: check
+that `member_boot_dist` is generic in the names' `cmp`/`cret`, as its `clusterStartDC` arguments suggest, else the members'
+boot needs `bootCfg_off` passed through.) Step 4's parts: the prefixes (D4); `ρS`, `ρC` and the two `addrs_set_proto`
+(D2); `cO` (`ρC`, `mapCtx`, `svcAddr compSvcG` of every compactor address); orchestrator 0's `storeOrchShare`: the store
+addresses' `addrProto` (from `svcAddr`), the seed AUs for `kA`, `kB` over regP's prefix share with a `Q` carrying the
+revision fact, and the wand (D4: `kInvD_alloc`, `pendD_alloc`, then `storeDoOk_of_StoreCodec` at the late service, D1);
+the nodes' shares (D5). The member boot (`server.member_boot_dist` at `etcdDistGF`) and the orchestrator/node boots
+(`MainDeployment`/`NodeDeployment` linked over these shares) are S8's assembly, as `etcdBootNCOffAuth_holds`.
+
+### D7: the members-alone case (`BootBad`)
+
+`dist.WellFormed` fails (a malformed `d` whose cluster is well formed): every orchestrator and client machine returns at
+once (`MainDeployment`/`NodeDeployment`: `err ≠ nil` → return, their specs' posts need no share), so only the members
+need shares. The statement's premises give `etcd_dist.BootFacts d.cluster boot` and `ServerStart` per member, and
+`etcd_dist.WellFormed d.cluster` is checked by the members' `MainDeployment` too. **Recommendation**: a case split on
+`d.WellFormed` in `k8sBootNC_holds`: false → etcd-dist's `etcd_start` at `d.cluster` (class E, auth off: `WellFormed`'s
+cluster facts would be needed only in the true branch; the false branch needs `d.cluster.WellFormed`, else the members
+too exit (`etcd_dist`'s own `BootBad`-style branch, reused). Shares of the k8s machines: `True`. If etcd-dist's top-level has
+the cluster-malformed branch as a lemma, reuse it; else it is a 20-line copy of its member arm.
+
+### What the remote library lacks: nothing for L1
+
+L1 needs no new remote fact. `mapCtx_alloc`, `addrs_set_proto`, `svcAddr`, `Do.spec_svc`, `Serve.spec`, `Report.spec`
+serve as they are. Q4's generalization (one slot type, per-address budgets) is dropped. New internal (untrusted) lemmas
+S8 needs: `kInvD_alloc` (D4), the late service's `storeServe_op`/`storeDoOk_of_Do` variants (D1), `k8s_start` (D6).
+
+### The linking inventory (part 2, not built in K12b-14: context budget)
+
+The closed linked results for a `NodeLinked.lean` (linking tier; pattern `RunStoreLinked.lean`; section variables as
+`StoreNode.lean`'s plus `[NaInvG GF]`, `[HasExt reflectExt]`):
+- `wp_holdForever := holdForever.wp_proof time.Sleep.wp_proof`.
+- `wp_newKubeClient := newKubeClient.wp_proof EtcdGrove.kubernetes.wp_New EtcdGrove.zap.NewNop.wp_proof
+  EtcdGrove.grpc.WithNoProxy.wp_proof time.Sleep.wp_proof` (`kubernetes/Link.lean`; `kubernetes.Assumptions` from
+  `dist.Assumptions`'s import field).
+- `wp_StoreCodec := StoreCodec.wp_proof EncInput.wp_proof DecInput.wp_proof EncStoreOut.wp_proof DecOutput.wp_proof
+  (IsWrite's)` (each of those to link over enc's, as `CompactorLinked.wp_compactorCodec`).
+- `wp_StoreNode := StoreNode.wp_proof (etcd_putget_dist.wenv_nonempty mvcc.api.mvccApi_names_nonempty_law_holds)
+  etcd_dist.Rotate.wp_proof wp_newKubeClient k8s_etcd3.wp_NewStoreOnly k8s_etcd3.wp_Serve wp_StoreCodec
+  (fun {_ _} => EtcdGrove.remote.wp_Serve) storeClients.wp_proof wp_holdForever wp_compacted distEtcd_laws_law_holds
+  etcd_dist.Watch_dist.wp_proof context.ErrAny.wp_proof EtcdGrove.rpctypesEtcdError_asTarget
+  k8s_etcd3.storageErrTyOk_holds` (`Watch_dist.wp_proof` is N3's reviewed axiom, `WatchDist.lean:136`).
+- `wp_CompactorNode`: `CompactorNode.wp_proof` over `ConnectRetry`'s linked proof (S5), `Rotate`, `k8s_compactor.wp_{WriterAt,
+  Sample,NewOwn,NewShared}` (`compactor/DistLinked.lean`), `wp_compactorCodec`, `remote.wp_Serve`, `distEtcd_laws_law_holds`,
+  `Watch_dist.wp_proof`, `ErrAny`, `rpctypesEtcdError_asTarget`.
+- `wp_RunCompactor`: `RunCompactor.wp_proof RunStoreLinked.wp_AwaitAccept (CallAll's linked proof) (fun {_ _} =>
+  EtcdGrove.remote.wp_Report) wp_compactorCodec k8s_compactor.wp_CheckLog ended.wp_proof (itoa.wp_proof strconv.Itoa.wp_proof)`.
+None of these leaves an open hypothesis but the shares themselves (`sN`, `cN`, `cO`: S8's start) and, after D1's L1, the
+StoreNode one is re-linked unchanged (its hypotheses do not mention `sN`).
+
+### START HERE (K12b-14 handoff)
+
+1. Decide D1 (recommend L1) — the one design point that moves committed internal text (`sN`, `StoreNode.wp_proof`,
+   `storeDoOk_of_Do`'s service). Then do L1 (≈1 session).
+2. Build `NodeLinked.lean` from the inventory above (≈0.3 session; builds `k8s.all.TopLevelRobustness` as the record).
+3. S8: `kInvD_alloc`, `k8s_start` (D6), `BootBad` branch (D7), the boots, `k8sBootNC_holds`, `k8s_safe_nocrash`.
