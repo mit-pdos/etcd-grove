@@ -725,58 +725,71 @@ def State.bind (s : State) (ev : Event) : EvalM (Option State) := do
 
 /-! ## Forgetting facts (B 569-629) -/
 
-/-- B 580-596 (Go: `State.Replied`): `ns` with `done'` and `pending'` (from `s`, the state before
-the step). `s.pos` is `-1` off `Server`, where the Go's setters leave the list unchanged. -/
-def State.replied (s : State) (ns : State) (ev : Event) : EvalM State := do
-  let mut out := ns
-  let e ← ev.e_
+/-- B 583-588 `done'` (Go: `Replied`'s first `if` chain, `out.Done`), `e` the report's event:
+`ns.done` where no branch writes it. `s.pos` is `-1` off `Server`, where the Go writes nothing. -/
+def State.repliedDone (s ns : State) (e : Str) (ev : Event) : EvalM (List (List DoneItem)) := do
   if (← andM (pure (e == go!"rpc.reply")) (do pure ((← ev.kind_) == go!"append"))) then
     let k := s.pos (← ev.node_)
     if k ≥ 0 then
-      let d := bump (s.done[k.toNat]!) (← appendFact (← ev.src_) (← ev.node_) (← ev.req_)) (0 - 1)
-      out := { out with done := setDone s.done k d }
+      return setDone s.done k
+        (bump (s.done[k.toNat]!) (← appendFact (← ev.src_) (← ev.node_) (← ev.req_)) (0 - 1))
+    return ns.done
   else if (← andM (pure (e == go!"rpc.reply")) <| andM (do pure ((← ev.kind_) == go!"snapshot"))
       (do pure (s.pending[← s.idx (← ev.node_)]!).isSome)) then
     let k ← s.idx (← ev.node_)
     match s.pending[k]! with
-    | some p => out := { out with done := setDone s.done k (bump (s.done[k]!) p (0 - 1)) }
-    | none => pure () -- unreachable: tested above
+    | some p => return setDone s.done k (bump (s.done[k]!) p (0 - 1))
+    | none => return ns.done -- unreachable: tested above
   else if (← andM (pure (e == go!"rpc.send"))
       (orM (do pure ((← ev.kind_) == go!"append")) (do pure ((← ev.kind_) == go!"heartbeat")))) then
     let k := s.pos (← ev.peer_)
     if k ≥ 0 then
-      let d := bump (s.done[k.toNat]!) (← appendFact (← ev.node_) (← ev.peer_) (← ev.req_)) 1
-      out := { out with done := setDone s.done k d }
+      return setDone s.done k
+        (bump (s.done[k.toNat]!) (← appendFact (← ev.node_) (← ev.peer_) (← ev.req_)) 1)
+    return ns.done
   else if (← andM (pure (e == go!"rpc.send")) <| andM (do pure ((← ev.kind_) == go!"snapshot"))
       (do pure !(s.over (← (← ev.req_).term_)))) then
     let k := s.pos (← ev.peer_)
     if k ≥ 0 then
-      let d := bump (s.done[k.toNat]!)
-        (← appendFact (← ev.node_) (← ev.peer_) (← s.snapReq (← ev.req_))) 1
-      out := { out with done := setDone s.done k d }
+      return setDone s.done k (bump (s.done[k.toNat]!)
+        (← appendFact (← ev.node_) (← ev.peer_) (← s.snapReq (← ev.req_))) 1)
+    return ns.done
+  else return ns.done
+
+/-- B 589-596 `pending'` (Go: `Replied`'s second `if` chain, `out.Pending`): `ns.pending` where no
+branch writes it. Off `Server` (`pos` is `-1`) the Go's setters, and the EXCEPT, leave `s`'s. -/
+def State.repliedPending (s ns : State) (e : Str) (ev : Event) : EvalM (List (Option Fact)) := do
   if (← andM (pure (e == go!"rpc.recv")) (do pure ((← ev.kind_) == go!"append"))) then
     let k := s.pos (← ev.node_)
     if k ≥ 0 then
       let m ← appendFact (← ev.src_) (← ev.node_) (← ev.req_)
-      out := { out with pending := setPending s.pending k (some m) }
+      return setPending s.pending k (some m)
+    return ns.pending
   else if (← andM (pure (e == go!"rpc.recv")) (do pure ((← ev.kind_) == go!"snapshot"))) then
     let k := s.pos (← ev.node_)
     if k ≥ 0 then
       -- CHOOSE m \in SnapFacts(..) : TRUE, the least in TLC's order.
       let fs ← s.snapFacts (← ev.node_) (← ev.src_) (← ev.req_)
       match fs with
-      | [] => out := { out with pending := setPending s.pending k none }
+      | [] => return setPending s.pending k none
       | f0 :: rest =>
         let best := rest.foldl (fun best f => if compareAppend f best < 0 then f else best) f0
-        out := { out with pending := setPending s.pending k (some best) }
+        return setPending s.pending k (some best)
+    return ns.pending
   else if (← andM (pure (e == go!"rpc.reply"))
       (orM (do pure ((← ev.kind_) == go!"append")) (do pure ((← ev.kind_) == go!"snapshot")))) then
-    let k := s.pos (← ev.node_)
-    if k ≥ 0 then out := { out with pending := setPending s.pending k none }
+    return setPending s.pending (s.pos (← ev.node_)) none
   else if e == go!"boot" then
-    let k := s.pos (← ev.node_)
-    if k ≥ 0 then out := { out with pending := setPending s.pending k none }
-  return out
+    return setPending s.pending (s.pos (← ev.node_)) none
+  else return ns.pending
+
+/-- B 580-596 (Go: `State.Replied`): `ns` with `done'` (`repliedDone`) and `pending'`
+(`repliedPending`), from `s`, the state before the step. -/
+def State.replied (s : State) (ns : State) (ev : Event) : EvalM State := do
+  let e ← ev.e_
+  let done ← s.repliedDone ns e ev
+  let pending ← s.repliedPending ns e ev
+  return { ns with done, pending }
 
 /-- B 599-617, `Garbage`'s predicate for fact `m` (Go: `State.isGarbage`). -/
 def State.isGarbage (s : State) (m : Fact) : EvalM Bool := do

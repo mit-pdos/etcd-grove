@@ -147,29 +147,53 @@ theorem snap_append_in (hs : s.Within b) {q r : Req} (hq : q.NumsOk) (h : s.snap
     numOk_in hq.2.2.2.2.2.2.2.1, numIn_zero _⟩
 
 set_option maxHeartbeats 4000000 in
-theorem replied_ok (hs : s.Within b) {ns : State} {ev : Event} (hns : ns.Within (b + ev.weight))
-    (he : ev.NumsOk) : OkP (s.replied ns ev) (fun out => out.Within (b + ev.weight)) := by
+theorem repliedDone_ok (hs : s.Within b) {ns : State} {ev : Event} (hns : ns.Within (b + ev.weight))
+    (he : ev.NumsOk) (e : Str) : OkP (s.repliedDone ns e ev) (fun d =>
+      ∀ dd ∈ d, dd.length ≤ b + ev.weight ∧ ∀ it ∈ dd, it.m.NumsIn (b + ev.weight) ∧ numIn (b + ev.weight) it.c) := by
   have hw := weight_ge ev
-  unfold State.replied
+  unfold State.repliedDone
   have hb1 : b + 1 ≤ b + ev.weight := by omega
   have hb0 : b ≤ b + ev.weight := by omega
   have hwl : ev.weight ≤ b + ev.weight := by omega
   okp
   all_goals ev_subst
-  all_goals (try exact hns)
-  all_goals within_parts hns
   all_goals first
+    | exact hns.done
     | (refine done_set_in hs hb1 _ _ _ _ ?_ (by first | exact .inl rfl | exact .inr rfl)
        first
          | exact (pending_in hs ‹_›).mono hb0
          | exact ev_append_in he hwl _ _
          | exact snap_append_in hs (NumsOk.req he) ‹_› hb0 _ _)
+
+set_option maxHeartbeats 4000000 in
+theorem repliedPending_ok (hs : s.Within b) {ns : State} {ev : Event} (hns : ns.Within (b + ev.weight))
+    (he : ev.NumsOk) (e : Str) : OkP (s.repliedPending ns e ev) (fun p =>
+      ∀ o ∈ p, ∀ f, o = some f → f.NumsIn (b + ev.weight)) := by
+  have hw := weight_ge ev
+  unfold State.repliedPending
+  have hb0 : b ≤ b + ev.weight := by omega
+  have hwl : ev.weight ≤ b + ev.weight := by omega
+  okp
+  all_goals ev_subst
+  all_goals first
+    | exact hns.pending
     | (refine pending_set_in hs hb0 _ _ ?_
        intro f hf
        first
          | (cases hf; done)
          | (cases hf; exact ev_append_in he hwl _ _)
          | (cases hf; exact (hs.msgs _ (snapFacts_mem ‹_› _ (foldl_best_mem _ _))).1.mono hb0))
+
+theorem replied_ok (hs : s.Within b) {ns : State} {ev : Event} (hns : ns.Within (b + ev.weight))
+    (he : ev.NumsOk) : OkP (s.replied ns ev) (fun out => out.Within (b + ev.weight)) := by
+  intro out h
+  unfold State.replied at h
+  obtain ⟨e, -, h⟩ := bind_ok h
+  obtain ⟨d, hd, h⟩ := bind_ok h
+  obtain ⟨p, hp, h⟩ := bind_ok h
+  rw [pure_ok_eq h]
+  exact State.Within.with_pending (State.Within.with_done hns (repliedDone_ok hs hns he e d hd))
+    (repliedPending_ok hs hns he e p hp)
 
 /-! ## The budget laws of `Rep.lean` -/
 
