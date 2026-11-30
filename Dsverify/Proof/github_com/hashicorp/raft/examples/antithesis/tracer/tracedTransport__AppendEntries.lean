@@ -51,7 +51,7 @@ theorem tracedTransport.AppendEntries.wp_proof (wp_beforeSend : Tracer.beforeSen
     (wp_AE : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.AppendEntries.spec (GF := GF) (hG := hG)) :
     tracedTransport.AppendEntries.spec (GF := GF) := by
   intro tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq snd T prev pt ents lci ss
-  wp_start as ⟨#Htt, #Hl, #Hvj, Hargs, #Hrq, #Hpv, Hresp⟩
+  wp_start as ⟨#Htt, #Hl, #Hvj, Hargs, #Hrq, #Hpv, #Hown, Hresp⟩
   iunfold isTT at Htt
   icases Htt with ⟨#Hin, #Ht, #Hc, #Htr, #Htrans, #Hrpc⟩
   ihave #Hrpk : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport $$ []
@@ -91,7 +91,7 @@ theorem tracedTransport.AppendEntries.wp_proof (wp_beforeSend : Tracer.beforeSen
       ((wa j).req (.ae snd T prev pt ents lci)) $$ [Hp] as ⟨-, Hwreq⟩
   · iframe Hsink Hp
     iintro %r
-    iapply Hsend $$ %j %rq %snd %T %prev %pt %ents %lci %ss %r Hvj Hrq Hpv
+    iapply Hsend $$ %j %rq %snd %T %prev %pt %ents %lci %ss %r Hvj Hrq Hpv Hown
   try wp_auto
   wp_apply wp_AE inner tc.γ snapP wa tc.i W C (j : GoString) j args resp rq rp0 dq snd T prev pt ents lci ss
     $$ [$Hrpk $Htrans $Hargs $Hrq $Hresp $Hwreq] as %err ⟨Hargs, Hr⟩
@@ -102,7 +102,7 @@ theorem tracedTransport.AppendEntries.wp_proof (wp_beforeSend : Tracer.beforeSen
     wp_apply wp_appendResp resp (DFrac.own 1) rp $$ [$Hresp] as %gr ⟨Hresp, %Hgr⟩
     wp_apply wp_evReturn (aeKindV rq) (nameV j) g gr (aeReqV rq ents) (aeRespV rp) $$ [$Hg] as %p2 Hp2
     · ipureintro; exact Hgr
-    ihave Hstep := Hret $$ %j %rq %snd %T %prev %pt %ents %lci %ss %rp Hvj Hrq Hae Hwr Hfw
+    ihave Hstep := Hret $$ %j %rq %snd %T %prev %pt %ents %lci %ss %rp Hvj Hrq Hown Hae Hwr Hfw
     wp_apply wp_Emit sk tc.sc p2 (evReturnV (aeKindV rq) (nameV j) (aeReqV rq ents) (aeRespV rp))
         (iprop(respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
           github_com.hashicorp.raft.aeFail tc.γ tc.rc.hk.noSnap rp j T prev (isHb prev ents lci))) $$ [Hp2 Hstep]

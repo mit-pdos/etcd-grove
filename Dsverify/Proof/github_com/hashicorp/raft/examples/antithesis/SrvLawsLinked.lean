@@ -122,8 +122,8 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
 * `lead`: `LeadAcc` (the leader report's acceptance, helper rl);
 * `rvSend`, `pvSend`, `tnSend`: helper sr's hypotheses `RvSendH`, `PvSendH`, `TnSendH` (`RvRetH` proved, `antRvRetH`)
   (raft's transport exports, helper rl);
-* `aeSend`: helper ae's `AeSendH` (`aeLaw` is `ant_aeLaw` over it: the request the node's own, its leadership and
-  term tokens, the commit index's record and durable bound; "Helper ae");
+* `aeSend`: helper ae's `AeSendH` (`aeLaw` is `ant_aeLaw` over it: the tracer's leadership and term tokens and
+  the commit index's record for a request raft sends; "Helper ae");
 * `rx`: `rxLaws` (the flight design: "Helper sr" 3; it may change the per-request hooks, now `True`);
 * `apply`: `applyLaw` at `rc.fsmOwn` (helper ap);
 * `stWrite`, `logWrite`, `logDel`: the store laws (helper rp's route, over rl's `winRole` per write kind). -/
@@ -138,7 +138,7 @@ structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γ
   tnSend : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     TnSendH (antTc K D N h γr γo γd).ac (sidOf (W64 ((k + 1 : Nat) : Int)))
   aeSend : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    AeSendH (antTc K D N h γr γo γd).ac (sidOf (W64 ((k + 1 : Nat) : Int)))
+    AeSendH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   rx : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     rxLaws (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ)
   apply : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
@@ -443,10 +443,11 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     show rc.hk.noSnap = _
     rw [hhk]; rfl
   ihave #Hae := ant_aeLaw _ hL gprotN_antN N.γa γr k _ hik hk64 hsz
-    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl _ _ _ hnet hns $$ [Hai HI Hrd Has]
+    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl _ _ _ hnet hns rfl $$ [Hai HI Hrd Has]
   · isplitr; · iexact Hai
     isplitr; · iexact HI
     isplitr; · iexact Hrd
+    rw [tcOf_rc]
     iexact Has
   ihave #Hrx := O.rx $$ Hctx
   ihave #Hap := O.apply $$ Hctx

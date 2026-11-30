@@ -229,6 +229,15 @@ instance isTT_persistent tt t tc γa inner snapP wa W C ch :
     Persistent (isTT (GF := GF) tt t tc γa inner snapP wa W C ch) := by
   unfold isTT; infer_instance
 
+/-- (#68 H2b, helper ae) **The sender's premise of an AppendEntries** (raft's transport contract `isTransport`):
+the request the node's own, to another server, the node the leader of its term, its commit index's provenance. -/
+def aeOwnP (tc : TracerCtx GF) (snd j : SID) (T lci : Nat) : IProp GF :=
+  iprop(⌜snd = tc.i ∧ j ≠ tc.i⌝ ∗ github_com.hashicorp.raft.gprot.leaderIs tc.γ T tc.i ∗
+    github_com.hashicorp.raft.cidxProv tc.γ tc.rc tc.i lci)
+
+instance aeOwnP_persistent tc snd j T lci : Persistent (aeOwnP (GF := GF) tc snd j T lci) := by
+  unfold aeOwnP; infer_instance
+
 /-- **An outgoing AppendEntries' reports** (the caller's steps, over the wire `wa`; #68 H2b, helper rf: to
 the server `j`, which is the peer reported, raft's transport contract `isTransport`): its `rpc.send`
 gives the wire's request annotation (which carries the request's copy ticket, `cpAnn`, minted by the
@@ -241,12 +250,14 @@ def aeLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
         (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (r : Nat),
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
       aeReq tc.γ rq snd T prev pt ents lci ss -∗ github_com.hashicorp.raft.aePrev tc.γ tc.rc.hk.noSnap j T prev ents lci -∗
+      aeOwnP tc snd j T lci -∗
       emitStep tc.sc (evSendV (aeKindV rq) (nameV j) (aeReqV rq ents)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.ae snd T prev pt ents lci)))) ∗
     (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
         (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (rp : github_com.hashicorp.raft.AppendEntriesResponse),
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
-      aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
+      aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeOwnP tc snd j T lci -∗
+      aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
       (wa j).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗
       github_com.hashicorp.raft.aeFail tc.γ (wa j).ns rp j T prev (isHb prev ents lci) -∗ ∀ r : Nat,
       emitStep tc.sc (evReturnV (aeKindV rq) (nameV j) (aeReqV rq ents) (aeRespV rp)) r

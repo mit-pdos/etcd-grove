@@ -175,7 +175,14 @@ theorem github_com.hashicorp.raft.Raft.heartbeat.wp_proof
   ihave #Haer := aeReq_intro γ _ i T 0 0 [] 0 ss hT $$ [$Hbody $Hvalid $Hss]
   wp_bind (App (App (App (App (Val #(methods x.ty _ x.v)) _) _) _) _)
   ihave #Hpv := aePrev_hb γ rc.hk.noSnap j T 0 [] 0 ⟨rfl, rfl, rfl⟩
-  iapply HAE $$ Hvj req Haer Hpv resp Htok
+  ihave #Hs' := Hs
+  iunfold replShared at Hs'
+  icases Hs' with ⟨%cm0, %stopCh0, %trig0, %notif0, %sd0, %tde0, %γs0, -, -, -, %hji, -⟩
+  ihave #Hown : iprop(⌜i = i ∧ j ≠ i⌝ ∗ leaderIs γ T i ∗ cidxProv γ rc i 0) $$ []
+  · iframe Hl
+    isplitr; · ipureintro; exact ⟨rfl, hji⟩
+    unfold cidxProv; ileft; ipureintro; rfl
+  iapply HAE $$ Hvj req Haer Hpv Hown resp Htok
   iintro %err req Htok Hres
   icases Hres with (⟨%Herr, %rp1, resp, #Hresp, -, -⟩ | ⟨#Herro, %rp1, resp⟩)
   rotate_left

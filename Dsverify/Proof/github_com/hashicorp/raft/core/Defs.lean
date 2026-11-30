@@ -1808,7 +1808,7 @@ def raftIfaces (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
       isStableStoreH stableI rc.ownS (stWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
     r.[Raft, go!"snapshots"] ↦□ (GoInterface.ok snapsI) ∗ isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗
     globalAddr io.EOF ↦□ eof ∗
-    r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.hk rc.snapP i rpcCh ∗
+    r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.hk rc.snapP i rpcCh (cidxProv γ rc i) ∗
     ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
     r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗
     r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fsmI) ∗ isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗

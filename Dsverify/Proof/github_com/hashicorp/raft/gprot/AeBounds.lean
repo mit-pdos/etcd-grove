@@ -112,16 +112,16 @@ theorem aeValid_get (E : CoPset) (hE : ↑gprotN ⊆ E) (T prev pt : Nat) (ents 
   omega
 
 /-- **The same, at the request's sender's send** (`i` the leader of `T`, sending to the server `j`, with a
-durable lower bound `d` of `i`): the lower bound `σ` has `i` as the leader of `T`, `j` among its servers and `d`
-within `i`'s durable prefix. -/
+durable lower bound `d` of `i`, or `d = 0`): the lower bound `σ` has `i` as the leader of `T` (a server), `j` among
+its servers and `d` within `i`'s durable prefix. -/
 theorem aeValid_get_send (E : CoPset) (hE : ↑gprotN ⊆ E) (T prev pt : Nat) (ents : RLog) (lci : Nat)
     (i j : SID) (d : Nat) :
-    Inv (GF := GF) γ ∗ aeValid γ T prev pt ents lci ∗ leaderIs γ T i ∗ isSrv γ i ∗ isSrv γ j ∗ durLb γ i d ⊢
+    Inv (GF := GF) γ ∗ aeValid γ T prev pt ents lci ∗ leaderIs γ T i ∗ isSrv γ j ∗ (⌜d = 0⌝ ∨ durLb γ i d) ⊢
       |={E}=> ∃ σ : PState, ⌜GInv γ σ ∧ AEok σ T prev pt ents lci ∧ AeBnd T prev pt ents lci ∧
         σ.leader T = some i ∧ i ∈ σ.srvs ∧ j ∈ σ.srvs ∧ d ≤ (σ.srv i).dur.1⌝ ∗ psLb γ σ := by
   apply Inv_read γ E hE
   intro σ
-  iintro ⟨Hb, #Hv, #Hl, #Hi, #Hj, #Hd⟩
+  iintro ⟨Hb, #Hv, #Hl, #Hj, #Hd⟩
   ihave ⟨Hb, #Hlb⟩ := InvBody_psLb γ σ $$ Hb
   unfold InvBody
   icases Hb with ⟨%hg, Hh, Hs, Hr, Hcc⟩
@@ -130,15 +130,18 @@ theorem aeValid_get_send (E : CoPset) (hE : ↑gprotN ⊆ E) (T prev pt : Nat) (
   ihave ⟨Hh, %hl⟩ := H_leader_lookup γ σ T i $$ [Hh]
   · isplitl [Hh]; iexact Hh; iexact Hl
   unfold isSrv
-  ihave ⟨Hh, %hv⟩ := H_voter_lookup γ σ i $$ [Hh]
-  · isplitl [Hh]; iexact Hh; iexact Hi
   ihave ⟨Hh, %hvj⟩ := H_voter_lookup γ σ j $$ [Hh]
   · isplitl [Hh]; iexact Hh; iexact Hj
+  have hv : i ∈ σ.srvs := (hg.1.2.1.1 T i hl).1
   have hi : i ∈ γ.srvs := by rw [← hg.2.1]; exact hv
-  ihave ⟨Hi, Hcl⟩ := srvs_peek γ σ i hi $$ Hs
-  ihave ⟨Hi, %hx⟩ := srvG_dur_lb γ i (σ.srv i) d $$ [Hi]
-  · isplitl [Hi]; iexact Hi; iexact Hd
-  ihave Hs := Hcl $$ Hi
+  ihave ⟨Hs, %hx⟩ : iprop(([∗list] i ∈ γ.srvs, srvG γ i (σ.srv i)) ∗ ⌜d ≤ (σ.srv i).dur.1⌝) $$ [Hs]
+  · icases Hd with (%h0 | #Hd)
+    · iframe Hs; ipureintro; omega
+    ihave ⟨Hi, Hcl⟩ := srvs_peek γ σ i hi $$ Hs
+    ihave ⟨Hi, %hx⟩ := srvG_dur_lb γ i (σ.srv i) d $$ [Hi]
+    · isplitl [Hi]; iexact Hi; iexact Hd
+    ihave Hs := Hcl $$ Hi
+    iframe Hs; ipureintro; exact hx
   ihave ⟨Hr, %hb⟩ := receipt_bound _ $$ Hr
   isplitl [Hh Hs Hr Hcc]
   · iframe; ipureintro; exact hg

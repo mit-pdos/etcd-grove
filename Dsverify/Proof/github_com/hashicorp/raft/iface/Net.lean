@@ -737,9 +737,12 @@ request's); (#68 H2b) a pre-vote's error never contains `unexpected command` (`e
 pre-grant raft counts is a response's, with its annotation); (#68 H2b, helper rf) the peer `id` of an
 `AppendEntries`, `RequestVote`, `RequestPreVote` or `TimeoutNow` is the target's server ID, its address `j`
 (raft calls them with a configuration server's `ID` and `Address`, equal in scope: `srvsOkIn`), so a
-wrapper that reports the peer by its ID reports a server. -/
+wrapper that reports the peer by its ID reports a server. (#68 H2b, helper ae) An `AppendEntries` request is
+the sender's own, to another server, the sender the leader of its term (`⌜snd = i ∧ j ≠ i⌝ ∗ leaderIs γ T i`), and
+its commit index has the sender's provenance `lciP` (raft's: `cidxProv γ rc i`, the `commitIndex` cell's, read by
+`setupAppendEntries`; a heartbeat's is `0`): the sender's premise, which a tracing transport reports with. -/
 def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : Nat → List w8 → IProp GF)
-    (i : SID) (rpcCh : Loc) : IProp GF :=
+    (i : SID) (rpcCh : Loc) (lciP : Nat → IProp GF) : IProp GF :=
   iprop(
     isRpcChan γ (raftAnn hk i) snapP i rpcCh ∗
     □ (∀ Φ : val → IProp GF, Φ #rpcCh -∗
@@ -765,7 +768,7 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
           (rp0 : AppendEntriesResponse) (dq : DFrac) (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
           (ss : Snap) (tid : Nat) (Φ : val → IProp GF),
         isSrv γ j -∗ args ↦{dq} rq -∗ aeReq γ rq snd T prev pt ents lci ss -∗
-        aePrev γ hk.noSnap j T prev ents lci -∗ resp ↦ rp0 -∗
+        aePrev γ hk.noSnap j T prev ents lci -∗ (⌜snd = i ∧ j ≠ i⌝ ∗ leaderIs γ T i ∗ lciP lci) -∗ resp ↦ rp0 -∗
         rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : AppendEntriesResponse, resp ↦ rp ∗
@@ -815,8 +818,8 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
         WP (App (App (App (App (Val #(methods x.ty go!"TimeoutNow" x.v)) (Val #(j : GoString)))
           (Val #(j : GoString))) (Val #args)) (Val #resp)) {{ Φ }}))
 
-instance isTransport_persistent x γ hk snapP i ch :
-    Persistent (isTransport (GF := GF) x γ hk snapP i ch) := by
+instance isTransport_persistent x γ hk snapP i ch lciP :
+    Persistent (isTransport (GF := GF) x γ hk snapP i ch lciP) := by
   unfold isTransport; infer_instance
 
 end contracts

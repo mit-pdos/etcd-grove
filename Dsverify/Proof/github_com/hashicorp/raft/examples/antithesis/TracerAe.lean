@@ -119,20 +119,18 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
-/-- **(hypothesis) An AppendEntries the node `i` sends** (raft's exports not made yet; notes §8, "Helper ae"): its
-own (`snd = i`, `getRPCHeader`'s and `Leader`'s `localID`), to another server (`startStopReplication` skips the
-node itself), `i` a server and the protocol's leader of `T`; the tracer holds `i`'s leadership of `T` reported
-(`Tok.leader`: the `leader` report precedes the replication of `T`), its term token, the commit index's record
-(`Tok.recd T lci`) and the commit index within `i`'s durable prefix (`durLb`, `cidxProv`). -/
-def AeSendH (ac : AntCtx GF) (i : SID) : IProp GF :=
-  iprop(□ ∀ (j : SID) (rq : AppendEntriesRequest) (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
-      (ss : Snap),
-    gprot.isSrv ac.γg j -∗ aeReq ac.γg rq snd T prev pt ents lci ss -∗
-    |={⊤}=> ⌜snd = i ∧ j ≠ i⌝ ∗ gprot.isSrv ac.γg i ∗ gprot.leaderIs ac.γg T i ∗
-      tokF ac.γ (.leader (nameOf i) (T : Int)) ∗ tokF ac.γ (.term (nameOf i) (T : Int)) ∗
-      tokF ac.γ (.recd (T : Int) (lci : Int)) ∗ gprot.durLb ac.γg i lci)
+/-- **(hypothesis) The tracer's tokens for an AppendEntries the node `i` sends** as the leader of `T` with the
+commit index `lci` (raft's premise `aeOwnP`: the request its own, `leaderIs`, `lci`'s provenance `cidxProv`): `i`'s
+leadership of `T` reported (`Tok.leader`: helper la's route, a hook carrying the leader report's token to the
+replication; **as stated it is false between the election and the leader report**, when no request is sent:
+the hook will replace `leaderIs` here), its term token, and the commit's record (`Tok.recd T lci`, from `lci`'s
+provenance: notes §8, "Helper ae"). -/
+def AeSendH (ac : AntCtx GF) (rc : RCtx GF) (i : SID) : IProp GF :=
+  iprop(□ ∀ (T lci : Nat), gprot.leaderIs ac.γg T i -∗ cidxProv ac.γg rc i lci -∗
+    |={⊤}=> tokF ac.γ (.leader (nameOf i) (T : Int)) ∗ tokF ac.γ (.term (nameOf i) (T : Int)) ∗
+      tokF ac.γ (.recd (T : Int) (lci : Int)))
 
-instance AeSendH_persistent ac i : Persistent (AeSendH (GF := GF) ac i) := by unfold AeSendH; infer_instance
+instance AeSendH_persistent ac rc i : Persistent (AeSendH (GF := GF) ac rc i) := by unfold AeSendH; infer_instance
 
 theorem antWa_ae_ack (γ : AntNames) (j i : SID) (T prev pt : Nat) (ents : RLog) (lci rt : Nat) :
     (antWa (GF := GF) γ j).resp (.ae i T prev pt ents lci) true rt ⊢
@@ -157,16 +155,21 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 /-- **An AppendEntries' `rpc.send`** (`aeLaw`'s first part; `sim_sendAppend`), over `AeSendH`. -/
 theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
-    (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeSendH ac i ⊢
+    (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
+    (hi : tc.i = i) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeSendH ac tc.rc i ⊢
       □ ∀ (j : SID) (rq : AppendEntriesRequest) (snd : SID)
           (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (r : Nat),
         gprot.isSrv tc.γ j -∗
         aeReq tc.γ rq snd T prev pt ents lci ss -∗ aePrev tc.γ tc.rc.hk.noSnap j T prev ents lci -∗
-        emitStep tc.sc (evSendV (aeKindV rq) (nameV j) (aeReqV rq ents)) r
+        aeOwnP tc snd j T lci -∗ emitStep tc.sc (evSendV (aeKindV rq) (nameV j) (aeReqV rq ents)) r
           (fun r' => iprop(tc.sc.R r' ∗ (antWa ac.γ j).req (.ae snd T prev pt ents lci))) := by
   rw [hsc, hγ, antSCV_R]
-  iintro #⟨Hinv, Hg, Hrd, HH⟩ !> %j %rq %snd %T %prev %pt %ents %lci %ss %r #Hj #Hrq -
+  iintro #⟨Hinv, Hg, Hrd, HH⟩ !> %j %rq %snd %T %prev %pt %ents %lci %ss %r #Hj #Hrq - #Hown
+  iunfold aeOwnP at Hown
+  icases Hown with ⟨%hown, #Hl, #Hcp⟩
+  rw [hi] at hown
+  rw [hγ, hi]
   iapply emitStep_preI _ _ _ _
     iprop(⌜j.length ≤ 64 ∧ logN (HraftTrace.entsOf ents) ≤ 9 + 1072 * 64 ∧ (snd = i ∧ j ≠ i) ∧
         (uint.nat rq.Term' = T ∧ uint.nat rq.PrevLogEntry' = prev ∧ uint.nat rq.PrevLogTerm' = pt ∧
@@ -180,18 +183,23 @@ theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
     imod aeReq_len ac hsz rq snd T prev pt ents lci ss $$ [Hg Hrq] with %h2
     · iframe Hg Hrq
     iunfold AeSendH at HH
-    imod HH $$ Hj Hrq with ⟨%h3, #Hi, #Hl, #Htl, #Htt, #Htr, #Hd⟩
+    imod HH $$ Hl Hcp with ⟨#Htl, #Htt, #Htr⟩
     ihave #Hrq' := Hrq
     iunfold aeReq at Hrq'
     icases Hrq' with ⟨%h4, -, -, -, #Hv, -⟩
-    imod gprot.aeValid_get_send ac.γg ⊤ CoPset.subseteq_top T prev pt ents lci i j lci $$ [Hg Hv Hl Hi Hj Hd]
+    ihave #Hd : iprop(⌜lci = 0⌝ ∨ gprot.durLb ac.γg i lci) $$ []
+    · iunfold cidxProv at Hcp
+      icases Hcp with (%h0 | ⟨#Hd, -⟩)
+      · ileft; ipureintro; exact h0
+      · iright; iexact Hd
+    imod gprot.aeValid_get_send ac.γg ⊤ CoPset.subseteq_top T prev pt ents lci i j lci $$ [Hg Hv Hl Hj Hd]
       with ⟨%σ1, %hσ, #Hlb⟩
-    · iframe Hg Hv Hl Hi Hj Hd
+    · iframe Hg Hv Hl Hj Hd
     obtain ⟨-, hae, hb, hl, hi, hj, hd⟩ := hσ
     imodintro
     iframe Htl Htt Htr
     isplitr
-    · ipureintro; exact ⟨h1, h2, h3, h4⟩
+    · ipureintro; exact ⟨h1, h2, hown, h4⟩
     iexists σ1
     iframe Hlb
     ipureintro; exact ⟨⟨hi, hj, hl, hae, hd⟩, hb⟩
@@ -242,12 +250,14 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → Bool → Nat → IProp GF)
-    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done).net) (hns : tc.rc.hk.noSnap = true) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeSendH ac i ⊢
+    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done).net) (hns : tc.rc.hk.noSnap = true)
+    (hi : tc.i = i) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeSendH ac tc.rc i ⊢
       □ ∀ (j : SID) (rq : AppendEntriesRequest) (snd : SID)
           (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (rp : AppendEntriesResponse),
         gprot.isSrv tc.γ j -∗
-        aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
+        aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeOwnP tc snd j T lci -∗
+        aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
         (antWa ac.γ j).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗
         aeFail tc.γ (antWa (GF := GF) ac.γ j).ns rp j T prev (isHb prev ents lci) -∗ ∀ r : Nat,
         emitStep tc.sc (evReturnV (aeKindV rq) (nameV j) (aeReqV rq ents) (aeRespV rp)) r
@@ -258,7 +268,11 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
   rw [hns]
   simp only [hns']
   rw [hsc, hγ, antSCV_R]
-  iintro #⟨Hinv, Hg, Hrd, HH⟩ !> %j %rq %snd %T %prev %pt %ents %lci %ss %rp #Hj #Hrq #Hrp #Hw #Hfl %r
+  iintro #⟨Hinv, Hg, Hrd, HH⟩ !> %j %rq %snd %T %prev %pt %ents %lci %ss %rp #Hj #Hrq #Hown #Hrp #Hw #Hfl %r
+  iunfold aeOwnP at Hown
+  icases Hown with ⟨%hown, #Hl, #Hcp⟩
+  rw [hi] at hown
+  rw [hγ, hi]
   iapply emitStep_pre _ _ _ _ (j.length ≤ 64 ∧ logN (HraftTrace.entsOf ents) ≤ 9 + 1072 * 64 ∧
     uint.nat rp.Term' < 2 ^ 63)
   isplitl
@@ -310,7 +324,7 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
         tokF ac.γ (.leader (nameOf i) (T : Int)))
     isplitl
     · iunfold AeSendH at HH
-      imod HH $$ Hj Hrq with ⟨%h4, -, -, #Htl, -⟩
+      imod HH $$ Hl Hcp with ⟨#Htl, -⟩
       ihave #Hrq' := Hrq
       iunfold aeReq at Hrq'
       icases Hrq' with ⟨%h5, -, -, -, #Hv, -⟩
@@ -318,7 +332,7 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
       · iframe Hg Hv
       imodintro
       iframe Htl
-      ipureintro; exact ⟨h4.1, hσ.2.2, h5⟩
+      ipureintro; exact ⟨hown.1, hσ.2.2, h5⟩
     iintro ⟨%h, #Htl⟩
     obtain ⟨hsi, hb, hf⟩ := h
     subst snd
@@ -366,14 +380,15 @@ theorem ant_aeLaw (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → Bool → Nat → IProp GF)
-    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done).net) (hns : tc.rc.hk.noSnap = true) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeSendH ac i ⊢ aeLaw tc (antWa ac.γ) := by
+    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done).net) (hns : tc.rc.hk.noSnap = true)
+    (hi : tc.i = i) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeSendH ac tc.rc i ⊢ aeLaw tc (antWa ac.γ) := by
   iintro #⟨Hinv, Hg, Hrd, Hs⟩
   ihave ⟨#Hf, -, -, -⟩ := ant_failLawsV ac hL hE' γa γr k i hik hk hsz tc hsc hγ $$ [Hinv Hg Hrd]
   · iframe Hinv Hg Hrd
-  ihave #H1 := ant_aeSend ac hL hE' γa γr k i hik hk hsz tc hsc hγ $$ [Hinv Hg Hrd Hs]
+  ihave #H1 := ant_aeSend ac hL hE' γa γr k i hik hk hsz tc hsc hγ hi $$ [Hinv Hg Hrd Hs]
   · iframe Hinv Hg Hrd Hs
-  ihave #H2 := ant_aeReturn ac hL hE' γa γr k i hik hk hsz tc hsc hγ req flight done hnet hns $$ [Hinv Hg Hrd Hs]
+  ihave #H2 := ant_aeReturn ac hL hE' γa γr k i hik hk hsz tc hsc hγ req flight done hnet hns hi $$ [Hinv Hg Hrd Hs]
   · iframe Hinv Hg Hrd Hs
   unfold aeLaw
   iframe H1 H2 Hf
