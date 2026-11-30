@@ -307,11 +307,12 @@ theorem mainOwnAt_intro' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : S
   exact ⟨ha, hc, hcc, hcap⟩
 
 open proto gprot in
-theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠ stLeader) :
+theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (st : w32) (h' : st = stFollower ∨ st = stCandidate) :
     ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #st) := by
+  have h : st ≠ stLeader := by rcases h' with rfl | rfl <;> decide
   apply obsArg_other
   rotate_left
-  · intro v hv; rw [interface_mkOk_inj] at hv; exact ⟨st, hv.2.symm⟩
+  · intro v hv; rw [interface_mkOk_inj] at hv; exact ⟨st, hv.2.symm, h'⟩
   unfold leaderObs
   rw [Ne, interface_mkOk_inj]
   intro ⟨_, h2⟩

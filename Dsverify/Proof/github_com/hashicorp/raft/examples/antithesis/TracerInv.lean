@@ -30,13 +30,25 @@ Proved here (no axiom, no `sorry`):
 * `antV_roleOther`: **a follower or candidate role report** (`roleStep1`'s report branch at any view:
   `sim_roleOther`, the node's `Tok.ready`), updating `lastRole`'s ghost.
 
-What the remaining laws need beyond this (the coupling of the view with raft's own state, which raft does
-not export to the client): `notes/hraft-antithesis-h2-refinement.md` §8, "Helper tv".
+(helper rw, 2026-11-30) Also proved here:
+* `ant_winView`: **a write's window against the tracer's view**: the deployment keeps raft's crash token
+  (`inv antCrN (srvCrashTok rc)`), so it opens raft's crash state itself and reads, against the quarters a
+  window lends (`srvVPq`, `stVq`), that the view's log and vote term are the window's state's, its stored
+  term and candidate the stable store's, coupled to the state (`termDurOk`, `voteMatches`) (`ant_durPeek`,
+  `durBody_peek`);
+* `ant_obsLaw`: **the deployment's `obsLaw`** (raft observes only roles, `obsArg_role`), its leader case by
+  `LeadAcc` (`repAcc_frame`).
+
+What the remaining laws need beyond this (the role reported against the window's role, which needs an
+exclusive client piece in raft's windows; the leader report; terms below `2^63`):
+`notes/hraft-antithesis-h2-refinement.md` §8, "Helper tv" and "Helper rw".
 -/
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerLaws
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Proto.Link
+public import Dsverify.Proof.github_com.hashicorp.raft.core.ObsHelpers
+public import Dsverify.Proof.github_com.hashicorp.raft.core.Crash
 
 @[expose] public section
 
@@ -52,6 +64,7 @@ namespace HraftAnt
 
 open Iris Iris.BI HraftCheck HraftSim HraftCollect HraftTrace
 open github_com.hashicorp.raft github_com.hashicorp.raft.proto
+open github_com.hashicorp.raft.gprot (GNames Img imgQ srvOwn gprotN)
 
 /-! ## The view's tokens -/
 
@@ -216,6 +229,182 @@ theorem antV_reportKeep (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
   iexists f v
   iframe Hidle Hrs Harm Hrole Hvt
   ipureintro; exact hann
+
+/-- **A report's acceptance with a frame** (`RepAcc`): resources `F` the acceptance does not use are kept, the
+caller's continuation `Post'` made from the acceptance's and `F`. -/
+theorem repAcc_frame (ac : AntCtx GF) (γr : SID → GName) (i : SID) (ev : Event) (f : NodeV → NodeV)
+    (P : IProp GF) (Post Post' : NodeV → IProp GF) (F : IProp GF) (h : RepAcc ac γr i ev f P Post)
+    (hw : ∀ v, iprop(Post v ∗ F) ⊢ Post' v) : RepAcc ac γr i ev f iprop(P ∗ F) Post' := by
+  intro v
+  iintro ⟨%hann, Hrole, #Hvt, HP, HF⟩
+  imod h v $$ [Hrole HP] with ⟨%toks, %nt, %A, %c, %σ1, %hacc, #Hts, Hcin, #Hlb, HPost⟩
+  · iframe Hrole Hvt HP; ipureintro; exact hann
+  imodintro
+  iexists toks, nt, A, c, σ1
+  iframe Hts Hcin Hlb
+  isplitr
+  · ipureintro; exact hacc
+  iintro Hnt Hout
+  iapply hw v
+  iframe HF
+  iapply HPost $$ Hnt Hout
+
+/-! ## Raft's state at a write's window, against the image (helper rw)
+
+A write's window (`winRes`, `stWin`'s vote-candidate write) holds a quarter of raft's views of its state `s`
+and of its stable store `D` (`srvVPq`, `stVq`), whose halves raft's crash state keeps (`durBody`), with the
+couplings `voteMatches D s`, `termDurOk D s tp` and raft's quarter of its image at `D`'s stored values
+(`imgDur`). The deployment keeps the generation's crash token (`srvCrashTok`, from `raft_arm`: nothing
+crashes), so it opens raft's crash state itself (the other disjunct is the token's) and reads them: no export
+from raft is needed for the window's state. -/
+
+/-- The namespace of the deployment's invariant holding raft's crash token (one per server). -/
+def antCrN : Namespace := nroot .@ "hraftantcr"
+
+/-- The parts of raft's crash state a window's peek reads, and the rest back. -/
+theorem durBody_peek [sem : go.Semantics] (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) :
+    durBody γ rc i X ⊢ (srvOwn γ i X.s ∗ ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗
+      ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ∗ imgDur γ i X.D ∗
+      ⌜voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp⌝) ∗
+      (srvOwn γ i X.s -∗ ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) -∗
+        ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) -∗ imgDur γ i X.D -∗ durBody γ rc i X) := by
+  unfold durBody
+  iintro ⟨Ho, H2, H3, H4, H5, Hsv, Hst, H8, H9, H10, H11, H12, #H13, H14, H15, H16, H17, H18, H19, H20, H21,
+    H22, H23, Him⟩
+  ihave %Hp := H13
+  isplitl [Ho Hsv Hst Him]
+  · iframe Ho Hsv Hst Him
+    ipureintro; exact ⟨Hp.2.2.1, Hp.2.2.2.1⟩
+  iintro Ho Hsv Hst Him
+  iframe
+  iexact H13
+
+instance srvCrashTok_timeless (rc : RCtx GF) : Timeless (srvCrashTok (GF := GF) rc) := by
+  unfold srvCrashTok; infer_instance
+
+/-- **The window's state against the image** (helper rw): with raft's crash token in the deployment's
+invariant, a quarter of raft's views of its state `s` (pending steps `tp`, `dp`) and of its stable store `D`
+(what a write's window lends) and the client's quarter of the image `m`: the image's log and vote term are
+`s`'s, its stored term and candidate `D`'s, and `D` is coupled to `s` (`termDurOk`, `voteMatches`). -/
+theorem ant_durPeek [sem : go.Semantics] (γ : GNames) (rc : RCtx GF) (i : SID) (E : CoPset) (hE1 : ↑antCrN ⊆ E)
+    (hE2 : ↑durN ⊆ E \ ↑antCrN) (hE3 : ↑gprotN ⊆ (E \ ↑antCrN) \ ↑durN)
+    (s : SState) (tp : Option TermPend) (dp : Option DiscPend) (D : StableAbs) (g : w64) (m : Img) :
+    inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw γ rc i ∗ gprot.Inv γ ∗ srvVPq rc s tp dp ∗ stVq rc D g ∗
+      imgQ γ i m ⊢
+    |={E}=> srvVPq rc s tp dp ∗ stVq rc D g ∗ imgQ γ i m ∗
+      ⌜m.log = s.log ∧ m.vterm = s.vterm ∧ m.ub = curTermD D ∧ m.sc = candD D ∧ termDurOk D s tp ∧
+        voteMatches D s⌝ := by
+  iintro ⟨#Hc, #Hd, #Hg, Hv, Hs, Hq⟩
+  imod inv_acc_timeless hE1 $$ Hc with ⟨Htok, Hccl⟩
+  unfold srvDurInvRaw
+  imod inv_acc hE2 $$ Hd with ⟨HB, Hdcl⟩
+  icases later_or.1 $$ HB with (HX | HC)
+  rotate_left
+  · icases HC with ⟨-, >Htok2⟩
+    unfold srvCrashTok
+    icombine Htok Htok2 gives %h
+    exact absurd h.1 (Qp_one_add_not_le _)
+  imod later_exists_except0 $$ HX with ⟨%X, HX⟩
+  ihave HX := later_mono (durBody_peek γ rc i X) $$ HX
+  icases HX with ⟨⟨>Ho, >Hsv, >Hst, >Him, >%hX⟩, Hk⟩
+  unfold srvVPq
+  icombine Hsv Hv gives %h1
+  have e1 := h1.2
+  simp only [Prod.mk.injEq] at e1
+  obtain ⟨rfl, rfl, rfl⟩ := e1
+  unfold stVq
+  icombine Hst Hs gives %h2
+  have e2 := h2.2
+  simp only [Prod.mk.injEq] at e2
+  obtain ⟨rfl, -⟩ := e2
+  iunfold imgDur at Him
+  icases Him with ⟨%m', Hq', %hm'⟩
+  ihave %hmm := (show imgQ (GF := GF) γ i m' ∗ imgQ γ i m ⊢ ⌜m' = m⌝ by
+    unfold imgQ; iintro ⟨H1, H2⟩; iapply ghostVar_agree $$ H1 H2) $$ [Hq' Hq]
+  · iframe Hq' Hq
+  subst hmm
+  imod gprot.imgQ_peek γ _ hE3 i X.s m' $$ [Hg Ho Hq'] with ⟨Ho, Hq', %hpk⟩
+  · iframe Hg Ho Hq'
+  imod Hdcl $$ [Ho Hsv Hst Hq' Hk] with -
+  · inext
+    ileft
+    iexists X
+    iapply Hk $$ Ho Hsv Hst
+    iunfold imgDur
+    iexists m'
+    iframe Hq'
+    ipureintro; exact hm'
+  imod Hccl $$ Htok with -
+  imodintro
+  iframe Hv Hs Hq
+  ipureintro
+  exact ⟨hpk.1, hpk.2.1, hm'.1, hm'.2, hX.2, hX.1⟩
+
+/-- **A window's state against the tracer's view** (helper rw; item 1 of "Helper tv", its state half): with
+raft's crash token in the deployment's invariant, the quarters of raft's views a write's window lends (its
+state `s`, its stable store `D`) and the tracer's half of its view `v` (idle: the invariant's view is `v`,
+whose stores' contents the image holds, `ImgD`): `v`'s log and vote term are `s`'s, its stored term and
+candidate `D`'s, and `D` is coupled to `s` (`termDurOk`, `voteMatches`; with no term step pending, `v`'s
+term is `s`'s, `termDurOk_none`). -/
+theorem ant_winView [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa) (E : CoPset)
+    (hE : ↑antN ⊆ E) (hE1 : ↑antCrN ⊆ E \ ↑antN) (hE2 : ↑durN ⊆ (E \ ↑antN) \ ↑antCrN)
+    (hE3 : ↑gprotN ⊆ ((E \ ↑antN) \ ↑antCrN) \ ↑durN) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
+    (rc : RCtx GF) (v : NodeV) (s : SState) (tp : Option TermPend) (dp : Option DiscPend) (D : StableAbs)
+    (g : w64) :
+    antInv ac ∗ inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw ac.γg rc i ∗ gprot.Inv ac.γg ∗ viewH ac.γ i v ∗
+      srvVPq rc s tp dp ∗ stVq rc D g ⊢
+    |={E}=> viewH ac.γ i v ∗ srvVPq rc s tp dp ∗ stVq rc D g ∗
+      ⌜v.dur.log = s.log ∧ v.dur.vterm = s.vterm ∧ v.dur.term = curTermD D ∧ v.dur.vcand = candD D ∧
+        termDurOk D s tp ∧ voteMatches D s⌝ := by
+  iintro ⟨#Hinv, #Hc, #Hd, #Hg, Hv, Hsv, Hst⟩
+  unfold antInv
+  imod inv_acc_timeless hE $$ Hinv with ⟨HX, Hclose⟩
+  unfold antBody
+  icases HX with ⟨%X, HX⟩
+  ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, #Hlb, Hl, Hnodes⟩ := (antAt_lk ac γa hlk X).1 $$ HX
+  unfold lkC
+  icases Hl with ⟨⟨%M, HM, %hM⟩, Harm⟩
+  have hi : i ∈ ac.ids := List.mem_of_getElem? hik
+  ihave ⟨Hq, Hqcl⟩ := sids_acc ac.ids hp.2.2.2.1 i hi (fun j => imgQ (GF := GF) ac.γg j (M j)) $$ HM
+  -- the tracer's view is the invariant's
+  ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
+  ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
+  iunfold nodeInv at Hk
+  icases Hk with ⟨%n, %r, %w, %Rm, Hs, Ht, Hr, Hvi, %hn, Hcs⟩
+  unfold viewH
+  ihave %hvv := ghostVar_agree _ _ _ _ _ $$ Hvi Hv
+  imod ant_durPeek ac.γg rc i (E \ ↑antN) hE1 hE2 hE3 s tp dp D g (M i) $$ [Hc Hd Hg Hsv Hst Hq]
+    with ⟨Hsv, Hst, Hq, %hpk⟩
+  · iframe Hc Hd Hg Hsv Hst Hq
+  ihave HM := Hqcl $$ %(fun j => imgQ (GF := GF) ac.γg j (M j)) %(fun _ _ => rfl) Hq
+  ihave Hk : nodeAt ac X k i $$ [Hs Ht Hr Hvi Hcs]
+  · unfold nodeAt nodeInv viewH
+    iexists x
+    isplitr; · ipureintro; exact hx
+    iexists n, r, w, Rm
+    iframe Hs Ht Hr Hvi Hcs
+    ipureintro; exact hn
+  ihave #Hf := nodes_frame (GF := GF) ac X X k i hik hp.2.2.2.1 (fun _ _ => rfl) (fun _ _ => rfl) rfl
+  ihave Hnodes := Hrest $$ %(nodeAt (GF := GF) ac X) Hf Hk
+  imod Hclose $$ [Hcoll Htok Hcp Hall Hlb HM Harm Hnodes] with -
+  · iexists X
+    iapply (antAt_lk ac γa hlk X).2
+    iframe Hcoll Htok Hcp Hall Hlb Hnodes
+    isplitr; · ipureintro; exact hp
+    unfold lkC
+    iframe Harm
+    iexists M
+    iframe HM
+    ipureintro; exact hM
+  imodintro
+  iframe Hv Hsv Hst
+  ipureintro
+  have hd := (hM i hi).2
+  unfold ImgD durs at hd
+  rw [hvv] at hd
+  obtain ⟨d1, d2, d3, d4⟩ := hd
+  obtain ⟨p1, p2, p3, p4, p5, p6⟩ := hpk
+  exact ⟨d1.symm.trans p1, d3.symm.trans p2, d2.symm.trans p3, d4.symm.trans p4, p5, p6⟩
 
 /-! ## A write's report -/
 
@@ -443,6 +632,76 @@ theorem ant_syncLaw (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     iintro %r' HR Hro
     imodintro
     iframe HR Hro
+
+/-- **The deployment's `obsLaw`**: the role report of raft's observer (`setState`'s observation, on the main
+goroutine), for the tracer of node `i` over the deployment's sink (`antSCV`) and `lastRole`'s ghost
+(`antRoleR`): the observation is of a role (`obsArg_role`: raft never observes `Shutdown`, helper rw); a
+follower or candidate report is accepted (`antV_roleOther`), a leader report by `LeadAcc` from the
+election's facts (`obsArg`'s leader case gives `LF`, `hLF`, as for `ant_roleLaw`); every role report fits
+(`hfit`). The observation's argument and raft's role quarter are kept. -/
+theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
+    (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
+    (hk : k + 1 < 2 ^ 64) (LF : SID → IProp GF) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
+    (hrR : tc.roleR = antRoleR γr i) (hi : tc.i = i) (hγ : tc.γ = ac.γg)
+    (hLF : ∀ s : SState, obsArg ac.γg tc.rc.hk i s (interface.mkOk RaftState.ty #stLeader) ⊢ LF i)
+    (hfit : ∀ (role : Str) (r : Nat), repFits (repOf (antSCV ac γa γr k i) (r + 1) (evRoleV role)))
+    (hLead : LeadAcc ac γr i LF) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ⊢ obsLaw tc := by
+  iintro #⟨Hinv, Hg, Hrd⟩
+  unfold obsLaw roleStep
+  rw [hsc, hrR, hi, hγ]
+  iintro !> %s %st #Harg Hro %old Hold
+  ihave %hst := obsArg_role ac.γg i s st $$ Harg
+  isplit
+  · iintro %_
+    imodintro
+    iframe Hold Hro Harg
+  iintro %hne %r
+  unfold antRoleR
+  rw [antSCV_R]
+  rcases hst with h | h | h
+  · subst h
+    have hn : uint.nat stFollower = 0 := by unfold stFollower; word
+    rw [hn, roleNameV_0] at hne ⊢
+    iapply antV_roleOther ac hs hL hE' γa γr k i hik hk old follower (Or.inl rfl)
+      iprop(obsArg ac.γg tc.rc.hk i s (interface.mkOk RaftState.ty #stFollower) ∗ roleW tc.rc stFollower) r
+      (hfit _ r)
+    iframe Hinv Hg Hrd Hold Harg Hro
+  · subst h
+    have hn : uint.nat stCandidate = 1 := by unfold stCandidate; word
+    rw [hn, roleNameV_1] at hne ⊢
+    iapply antV_roleOther ac hs hL hE' γa γr k i hik hk old candidate (Or.inr rfl)
+      iprop(obsArg ac.γg tc.rc.hk i s (interface.mkOk RaftState.ty #stCandidate) ∗ roleW tc.rc stCandidate) r
+      (hfit _ r)
+    iframe Hinv Hg Hrd Hold Harg Hro
+  · subst h
+    have hn : uint.nat stLeader = 2 := by unfold stLeader; word
+    rw [hn, roleNameV_2] at hne ⊢
+    ihave #HL := hLF s $$ Harg
+    have hC := repAcc_frame ac γr i (evRoleV leader) (fun v => { v with role := leader, xfer := false })
+      iprop(LF i ∗ roleG γr i old ∗ tokF ac.γ (.ready (nameOf i)) ∗ gprot.Inv ac.γg) _
+      (fun v => iprop(⌜({ v with role := leader, xfer := false } : NodeV).ann = none⌝ ∗
+        roleG γr i ({ v with role := leader, xfer := false } : NodeV).role ∗
+        tokSet ac.γ (viewToks i { v with role := leader, xfer := false }) ∗
+        (roleG γr i leader ∗ (obsArg ac.γg tc.rc.hk i s (interface.mkOk RaftState.ty #stLeader) ∗
+          roleW tc.rc stLeader))))
+      iprop(obsArg ac.γg tc.rc.hk i s (interface.mkOk RaftState.ty #stLeader) ∗ roleW tc.rc stLeader)
+      (hLead old hne) (fun v => by
+        iintro ⟨⟨%ha, Hr, #Ht, Hl⟩, Hf⟩
+        iframe Hr Ht
+        isplitr
+        · ipureintro; exact ha
+        iframe Hl Hf)
+    iapply antV_reportKeep ac hs hL hE' γa γr k i hik hk (evRoleV leader)
+      (fun v => { v with role := leader, xfer := false }) (by show go!"role" ≠ go!"boot"; decide) _
+      iprop(roleG γr i leader ∗ (obsArg ac.γg tc.rc.hk i s (interface.mkOk RaftState.ty #stLeader) ∗
+        roleW tc.rc stLeader)) hC r (hfit _ r)
+    iframe Hinv Hg
+    isplitl [Hold Harg Hro]
+    · iframe Hold Hrd HL Harg Hro
+    iintro %r' HR ⟨Hro', Hf⟩
+    imodintro
+    iframe HR Hro' Hf
 
 end defs
 

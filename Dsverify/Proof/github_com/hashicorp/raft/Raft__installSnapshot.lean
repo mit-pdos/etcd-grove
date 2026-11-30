@@ -219,7 +219,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
       rw [show (Follower : val) = #stFollower from rfl]
       wp_apply wp_setState r γ rc i _ stFollower s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
       · isplitr; · ipureintro; left; rfl
-        iapply snapProof.obsArg_state γ i s stFollower (by decide)
+        iapply snapProof.obsArg_state γ i s stFollower (Or.inl rfl)
       wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst]
         as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
       · isplitl []

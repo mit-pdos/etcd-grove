@@ -86,13 +86,13 @@ include sem package_sem in
 theorem obsArg_follower {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
     ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #stFollower) := by
   have h := obs_ne_leader (GF := GF) stFollower (by decide)
-  exact obsArg_other γ i s _ h (fun v hv => ⟨_, ((interface_mkOk_inj _ _ _ _).1 hv).2.symm⟩)
+  exact obsArg_other γ i s _ h (fun v hv => ⟨_, ((interface_mkOk_inj _ _ _ _).1 hv).2.symm, Or.inl rfl⟩)
 
 include sem package_sem in
 theorem obsArg_candidate {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
     ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #stCandidate) := by
   have h := obs_ne_leader (GF := GF) stCandidate (by decide)
-  exact obsArg_other γ i s _ h (fun v hv => ⟨_, ((interface_mkOk_inj _ _ _ _).1 hv).2.symm⟩)
+  exact obsArg_other γ i s _ h (fun v hv => ⟨_, ((interface_mkOk_inj _ _ _ _).1 hv).2.symm, Or.inr rfl⟩)
 
 instance hdrOk_persistent' (h : RPCHeader) (snd : SID) : Persistent (hdrOk (GF := GF) h snd) := by
   unfold hdrOk; infer_instance

@@ -499,7 +499,7 @@ theorem isRaftErr_global (c : RaftErr) (e : GoInterface) :
 /-! ## Observers -/
 
 theorem obsArg_other {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (d : GoInterface) (h : d ≠ leaderObs)
-    (h2 : ∀ v, d = interface.mkOk RaftState.ty v → ∃ st : w32, v = #st) :
+    (h2 : ∀ v, d = interface.mkOk RaftState.ty v → ∃ st : w32, v = #st ∧ (st = stFollower ∨ st = stCandidate)) :
     ⊢ obsArg (GF := GF) γ hk i s d := by
   unfold obsArg
   rw [if_neg h]
