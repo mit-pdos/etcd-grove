@@ -128,35 +128,44 @@ theorem hsRoC_notNull (l : Loc) (c : WalHsC) : hsRoC (GF := GF) l c ⊢ ⌜l ≠
   iintro ⟨⟨%pt, %pv, %pc, %Hn, -⟩, -⟩
   ipureintro; exact Hn
 
-/-- **A clone of a frozen canonical hard state** (`CloneStLaw`'s and `walStReClone`'s): canonical too
+/-- **A clone of a frozen canonical hard state** (`CloneStLaw`'s and `walStSrc`'s): canonical too
 (`proto.ClonePb.spec`: the same content), so it marshals to its encoding (`walRaftP_marshSt`). -/
 theorem walRaftP_cloneRo (wp_Clone : proto.ClonePb.spec (GF := GF) (hG := hG))
     (wp_Marshal : proto.MarshalPb.spec (GF := GF) (hG := hG)) (p : Loc) (h : HardStateM) :
-    hsRoC (GF := GF) p (walHsCanon h) ⊢ walStReClone (walRaftP (GF := GF)) walRaftMr p h := by
+    hsRoC (GF := GF) p (walHsCanon h) ⊢ walStSrc (walRaftP (GF := GF)) walRaftMr p h := by
   iintro #Hro
-  unfold walStReClone
-  imodintro
-  iintro %Φ #Hpkg HΦ
-  rw [show (walRaftP (GF := GF)).hsIn = walHsIn from rfl]
-  have hC := wp_Clone pbHsC pbHsC_reg p (walHsCanon h)
-  simp only [pbHsC_ty, pbHsC_roC] at hC
-  iapply wp_fupd
-  wp_apply hC $$ [] as %l' ⟨%c', Hd, %Hp⟩
-  · iexact Hro
-  obtain ⟨-, -, hm⟩ := Hp
-  have hc : c' = walHsCanon h := hm trivial
-  subst hc
-  iunfold hsDecC at Hd
-  icases Hd with ⟨Ho, %Hu⟩
-  imod hsOwnC_freeze l' (walHsCanon h) _ Hu $$ Ho with #Hro'
-  ihave %hln := hsRoC_notNull l' (walHsCanon h) $$ Hro'
-  imodintro
-  iapply HΦ
-  · ipureintro; exact hln
-  · unfold walHsIn; iright; iexists (walHsCanon h); iframe Hro'
-    ipureintro; exact ⟨walHsCanon_model h, Or.inr rfl⟩
-  · iapply walRaftP_marshSt wp_Marshal l' h hln
-    iexact Hro'
+  unfold walStSrc
+  isplitr
+  · imodintro
+    iintro %Φ #Hpkg HΦ
+    rw [show (walRaftP (GF := GF)).hsIn = walHsIn from rfl]
+    have hC := wp_Clone pbHsC pbHsC_reg p (walHsCanon h)
+    simp only [pbHsC_ty, pbHsC_roC] at hC
+    iapply wp_fupd
+    wp_apply hC $$ [] as %l' ⟨%c', Hd, %Hp⟩
+    · iexact Hro
+    obtain ⟨-, -, hm⟩ := Hp
+    have hc : c' = walHsCanon h := hm trivial
+    subst hc
+    iunfold hsDecC at Hd
+    icases Hd with ⟨Ho, %Hu⟩
+    imod hsOwnC_freeze l' (walHsCanon h) _ Hu $$ Ho with #Hro'
+    ihave %hln := hsRoC_notNull l' (walHsCanon h) $$ Hro'
+    imodintro
+    iapply HΦ
+    · ipureintro; exact hln
+    · unfold walHsIn; iright; iexists (walHsCanon h); iframe Hro'
+      ipureintro; exact ⟨walHsCanon_model h, Or.inr rfl⟩
+    · iapply walRaftP_marshSt wp_Marshal l' h hln
+      iexact Hro'
+  · imodintro
+    iintro %Φ HΦ
+    ihave #Hg : hsGet (GF := GF) p h $$ []
+    · iapply walHsIn_hsGet
+      unfold walHsIn; iright; iexists (walHsCanon h); iframe Hro
+      ipureintro; exact ⟨walHsCanon_model h, Or.inr rfl⟩
+    wp_apply wp_hsGetCommit p h $$ Hg
+    iexact HΦ
 
 /-- **`CloneStLaw`** of the raftpb instance (P6): the owned source is canonical (`walRaftHsO`), so is
 its clone (`walRaftP_cloneRo`), and the frozen source can be cloned again. -/
