@@ -1522,3 +1522,57 @@ lemmas; `walUnlockedTokX_open`'s extra conjunct.
 | `Ghost`, `Inv`, `DiscardR`, `DiscardS`, `UnregLent`, `ZteWalTail`, `TailAccW`, `TailReg`, `Crash` | check |
 | `TailSyncPendE` | only `:233` (step 8) |
 | all others | as §28.1 |
+
+## 34. W1T-28 (2026-11-30): `TornHandle` in `tornIn` done; items 4/5's form worked out (no Lean commit)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t28-wip.patch` (`git apply` on the head; = W1T-27's patch plus this session's edits; still the
+`-- W1T-19 TEMP` `sorry` in `ReadAllFiles`, never to be committed). The tree does not build. Decision in force: (B') of
+§31.2 with §32.2's repair (etcd-grove-03).
+
+### 34.1 Done (checked with `etc/lean-check.py -a --fast`, 0 errors)
+- **`Inv.lean`**: (T)'s clause (§31.2 item 2, which §33 had not yet added): `TornHandle C Mr d lay := ∀ g,
+  lay.segs.getLast? = some g → TornAt C (g.bs.map (·.1)) lay.z0 (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf
+  (histM d) lay.cuts)))` (TailTorn's CRC); `TornHandle.congr` (same `H`, `metadata`), `.congr_lay` (same `z0`, `cuts`,
+  last segment); `tornIn := … ∧ TailTorn ∧ TornHandle`; `tornIn_lay` takes `hh : ∀ x, TornHandle x lay → TornHandle x lay'`;
+  `walTailsRes_change`'s `htt` carries it.
+- `PurgeAuLemmas:128` (`congr_lay` from `purgeLayP_getLast?`), `TailSyncIdle:389` (`syncTail` keeps the byte values).
+
+### 34.2 Items 4/5: the form (internal; decide nothing new: follows §31.2)
+The truncate's two invariant steps (the start `rzSeg`, `TruncSupRep:285`; the finish `rzLand`, `TruncSup:219`) go through
+`walInvBody_tailW` (`TailAccW:155`), whose continuation turns `tornIn s Ls` into `tornIn s Ls'` by `tornIn_lay`
+(`TailAccW:275`, now missing `hh`). `dir ∈ Tc` must give the new handle's `TornAt`; only the token's bit links `dir ∈ Tc` to
+what the caller knows, so the bit has to enter `walInvBody_tailW`:
+1. `TailAccW`: `walTailKeyLB dir γ ok bt` (`some (k, true)` ↦ `walLentTokBB dir γ k true bt`, else `walTailKeyL`), lemma
+   `walTailKeyLB_of_ne (h : ∀ k, ok ≠ some (k, true)) : walTailKeyLB … = walTailKeyL …`. `walInvBody_tailW` takes `bt`, `Hk`
+   and gives back `walTailKeyLB`; its continuation's pure premise gains `∀ k, ok = some (k, true) → bt = true → TailTorn C Mr
+   d lay → TornHandle C Mr d lay → TornHandle C Mr d (tailLay lay pre g wr')`.
+2. Inside, BEFORE the token goes back: change `HL`'s `tt` to `tt1 d := (d ≠ dir ∨ ((∃ k, ok = some (k, true)) ∧ bt =
+   true)) ∧ tornIn s Ls d`: `ok = none` by `walLentRes_tt_key`, kind `false` by `walLentRes_tt_lent`, kind `true` by a new
+   `walLentRes_tt_lentB` (`Inv.lean`, raw token `walLentTokBB … p b`, `hd : p = true → b = true → tt dir → tt' dir`, proof
+   as `_tt_lent`'s: `TornReg`'s first half and the lookup give `p = b = true`). `walTailKeyL_same` is generic in `tt`. At
+   `:275`: `walLentRes_tt` from `tt1` to `tornIn s Ls'` (`dir`: `TailTorn.congr_lay` + the premise).
+3. Callers: `GrowSup` (4, kind `false`), `TailWriterW` (2), `TailWriterWNE`, `ReadAllSynced` (`none`): `bt := false`, `Hk`
+   unchanged (`rfl`), premise `nomatch`. `walTail_truncSup` (`TruncSup:347`, generic `ok`, callers `none`/`(k,false)`): new
+   premise `∀ k, ok ≠ some (k, true)`, `walTailKeyLB_of_ne`.
+4. `truncFinP` gains `bt` (`walTailKeyLB`) and `∀ k, ok = some (k, true) → bt = true → TornAt walCodec ((bs0.take
+   tg).map (·.1)) wr (tailCrc Mr H md cuts)` (so `Mr` too); `walTail_truncFin`'s premise from it (`z0 = wr` from `TailTorn`
+   and `hS`; the CRC by `tailVar` agreement; `rzLand`'s bytes `bs0.take (min …)`).
+5. `repTie` (`TruncSupRep:98`): the raw token `walLentTokBB dir γ k true b`, `tailVar`, the whole prefix half
+   `osBytes i 0 half (bs.take tg)` with `repNZ`'s fact pure on it (`repTie_nz` from the prefix), and `b = true → TornAt
+   ((bs.take tg).map fst) wr c`. The start's premise: the bytes' values unchanged (`rzSeg`); the finish's fact from repTie's
+   by prefix agreement (`osBytes_agree` on `take tg`).
+6. `RepairTruncate`: before splitting `Hb`, `walInv_open` (fupd, no step): `walLentRes`'s lookup gives `b`, the halves
+   `bs = g0.bs`, `TornReg` + `tornIn` give `b = true → TornAt (bs.map fst) o0 c`; `RepairEnd` (in `hpv`): torn case outright,
+   non-torn case `¬ TornAt` hence `b = false`. Needs an `Inv.lean` lemma exposing, from `walInvBody` + the raw token +
+   the tail record's half, `b = true → TornHandle` of the invariant's layout (the `walInvBody_tailW` pattern, read-only).
+Then item 6 (step 8) as §31.2.
+
+### 34.3 Per-file table (changes over §33.3)
+| file | state |
+|---|---|
+| `Inv`, `PurgeAuLemmas`, `TailSyncIdle` | check |
+| `TailAccW` | fails at `:275` (`tornIn_lay`'s `hh`): 34.2 items 1-2 |
+| `TailSyncPendE` | `:233` (step 8); not rechecked against the new `tornIn` |
+| others naming `tornIn` (`Append`, `CutAuLemmas`, `TailAcc`, `TailSyncPend`, `CreateAuLemmas`, `DiscardSInv`) | not rechecked (generic lemmas only; expected to pass) |
+| all others | as §33.3 |
