@@ -1520,7 +1520,11 @@ Then: ~~the server program (`Server`/`server`)~~ done (helper sv, below: over hy
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); ~~open: who draws, the admin's context over a fixed configuration, the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4)~~ done (helper sv, below).
 
 Helper ci: the monotone commit-index bound done (`cidxLb`, `isFSM`'s `cLb`, `CommitIndex()`'s `k ≤ c`, `applyLaw`
-takes `k ≤ c`): "Helper ci". Helper ap: `isFSM`'s `Restore` row under `noSnap = false` done (raft's two callers show it from `snapNone`); the
+takes `k ≤ c`): "Helper ci".
+Helper ae: `aeLaw` proved over one hypothesis (`ant_aeLaw` over `AeSendH`: the tracer's `Tok.leader i T`, `Tok.term i T`
+and `Tok.recd T lci` for a request raft sends); the kit transport carries `aeFail`; `isTransport`'s AppendEntries carries
+the sender's premise (own request, `j ≠ i`, `leaderIs`, `lci`'s `cidxProv`); `AntOpenAt.ae` → `aeSend`; `rx`, `apply` not
+started (sized): "Helper ae". Helper ap: `isFSM`'s `Restore` row under `noSnap = false` done (raft's two callers show it from `snapNone`); the
 monotone commit-index bound sized at 0.9-1.3k raft-side (the leader's commit step needs the commitment's index monotone
 with a main-goroutine lower bound tied to `s.cidx`, and a `commitCh` predicate), so stopped; `applyLaw` waits on it
 ("Helper ap").
@@ -2196,3 +2200,58 @@ Branch `hraft-antithesis-h2b-la/2026-11-30` (on rl's `cdd7b6a612`, bt's `e4855d2
   `Leader`, so the log store's `StoreLogs` post for `.app` windows can give a new persistent hook `hk.elect.led i T`
   (store law: `Tok.leader i s.term` from the view, role `leader` by `roleOkV`), carried by `runLeader` → `leaderLoop` →
   `leadershipTransfer` → `TimeoutNow`'s premise: est. 0.4-0.6k (both after sl's store laws, which produce the tokens).
+
+### Helper ae (2026-11-30): `aeLaw` over the tracer's tokens; the kit transport carries `aeFail`; the sender's premise
+
+Branch `hraft-antithesis-h2b-ae/2026-11-30` (on the lead's `910a89501b`; shared changes `/shared/tmp/i68h2/ae/SHARED.md`,
+hook-class packet `/shared/tmp/i68h2/ae/PACKET.md`). No axiom, premise of a top-level statement, `sorry` or `TopLevel*`
+text change; `hraft_robust`/`hraft_nocrash_robust` (and `hraft_antithesis_robust_nocrash_of(')`) print `propext,
+Classical.choice, Quot.sound, net.http.wp_initialize'`, as before. ~0.75k lines. VM-built: raft `Link`, hraftnet
+`TopLevelRobustness`/`TopLevelWitness`, snapstore `Link`, antithesis `Link`/`TopLevelRobustness`/`SrvLawsLinked`;
+`etc/tier-check.py --check` ok.
+
+**Done.**
+1. **The kit transport carries `aeFail`** ("Helper sr" 1., approved item 1): `rpctransport/Facts.lean`'s `aeFailW` (the
+   wire answer's witness, at its `lastLog`), in `raftSvc`'s AppendEntries answer; `RaftRPC.AppendEntries.spec` gives it
+   from raft's `aeRespQ`, `Transport.AppendEntries.spec` decodes it into `aeFail γ (wa j).ns rp …`; the pipeline and the
+   kits' `isTransport` ignore it. `aeLaw`'s return step takes the wire's `aeFail` (at `(wa j).ns`, the deployment's `true`
+   = raft's `noSnap`).
+2. **The sender's premise** (approved item 2's raft side, with `rvOwn`'s class): `isTransport x γ hk snapP i rpcCh lciP`
+   (new parameter, after la's `pvd`: merged `isTransport x γ hk snapP i rpcCh pvd lciP`; raft's `lciP := cidxProv γ rc i`), whose AppendEntries takes `⌜snd = i ∧ j ≠ i⌝ ∗ leaderIs γ T i ∗
+   lciP lci` (`replicateTo`: `setupAppendEntries`' `cidxProv` and `replShared`'s `j ≠ i`; `heartbeat`: `lci = 0`). The
+   tracer's `aeOwnP` (TxDefs) carries it to `aeLaw`'s send and return steps. The kit transport proves it for every `lciP`.
+3. **gprot `AeBounds.lean`**: a valid request against one lower bound `σ` (`aeValid_get(_send)`: `AEok σ`, `σ.leader T =
+   i`, `j` a server, the commit index within `i`'s durable prefix from `cidxProv`'s `durLb`) and its numbers below `2^62`
+   (`AEok_bounds`, `llog_term_le`: a leader log's terms are at most its term).
+4. **`aeLaw` for the deployment** (`antithesis/TracerAe.lean`, linking): `ant_aeSend` (`sim_sendAppend`; the request as
+   the checker reads it, `aeReqV_eq`; the copy ticket minted and put on the wire, `cpOk_send`/`cpOut_send`, with the
+   term token), `ant_aeReturn` (refused: `sim_returnFree`; succeeded: `sim_returnAppend` with the wire's ack token and the
+   leadership; raft gets `respAnn` and `aeFail`), the fail law (sr's), `ant_aeLaw`. **Over one hypothesis** `AeSendH ac rc
+   i` (`□ ∀ T lci, leaderIs γg T i -∗ cidxProv γg rc i lci -∗ |={⊤}=> Tok.leader i T ∗ Tok.term i T ∗ Tok.recd T lci`), now
+   `AntOpenAt.aeSend` (the field `ae` is gone). As `TnSendH`, it is false as stated between an election and its leader
+   report (no request is sent then): the leadership token must come from helper la's hook (`led i T`, the leader report's
+   token carried to the replication), which replaces `leaderIs` there.
+
+**Left, with sizes.**
+- *`AeSendH`'s `Tok.leader`/`Tok.term`*: helper la's route (the hook carried from the leader report to `runLeader`'s
+  replication and heartbeat, then a transport premise as here): with `TnSendH`, est. 0.4-0.6k (la's).
+- *`AeSendH`'s `Tok.recd T lci` from `cidxProv`* (no other source: `sim_sendAppend` takes `over T ∨ RecOk ∨ LedOk`), per
+  case of `cidxWhy`: (a) `lci = 0`: `RecOk` directly (an acceptance variant, ~50); (b) boot: unreachable (the deployment's
+  `RestoreCommittedLogs` is off): `tracerHooks`' `commit.boot := False` and `NewRaft`'s premise, ~50; (c) leader case
+  (`cidxLead … T'`): `LedOk` from `ledCommit`'s quorum (`matchJ`'s ack disjunct is the responders' `respTok`; its install
+  disjunct must be refuted: raft adds `⌜hk.noSnap = false⌝` to it, `sendLatestSnapshot` knows it, ~0.1k), the quorum's size
+  from `FixedCfg`, `T' ≤ T` raft-side (the commit index was read before `replicateTo`'s term check: `leaderIs γ T' i`
+  gives `termLb γ i T'`, the check's read gives `T' ≤ T`, ~0.15-0.3k), client ~0.3k; (d) follower case (`fseen` of a
+  request of `T_f ≤ T` with `c ≤ lci_f`): the request's `Tok.recd T_f lci_f` (if the wire and `fseen` carried it) is not
+  enough, its `over T_f` disjunct does not give `over T`; it needs the reply's `Tok.cidx i c` and a Sim invariant that a
+  commit index is recorded at its node's current term (`RecI S currentTerm[k] commitIndex[k]`, which `TokOk`'s ack case
+  suggests): Sim-side, unsized (~0.3-0.6k). In all ~1-1.5k after la.
+- *`rx`* (not started): every reply obligation (all four kinds) reports a commit `c` with `cidxProv`, so it needs the same
+  commit-reason machinery as (c)/(d) (`accOk_replyAppendOk`, `accOk_replyVoteLed`, …), plus the flight design (the
+  deployment's `req`/`flight`/`done` hooks holding the client's ghost of the request in flight, `respLaw` then its
+  obligation; the copy ticket kept with the flight): est. 1.5-2.5k.
+- *`apply`* (not started): the FSM position ghost needs `antRV` to hold the `applied` half (every report wrapper of
+  `TracerInv` keeps it: a ripple through `antV_report`/`antV_reportKeep`/`antV_write`), `applyLaw`'s post to move it,
+  `tracedFSM.Apply`/`tfsm_isFSM` reshaped and `srvLaws` fixing `rc.fsmOwn` (server-local `alb`: `LawCh` names the half,
+  `rcOf` composes it): ~0.6-0.9k, then its `CommitWhy` from the same machinery (`.seen` needs `Tok.cidx`).
+
