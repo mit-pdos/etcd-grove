@@ -24,15 +24,15 @@ open HraftCheck
 open github_com.hashicorp.raft.proto
 
 theorem sim_roleOther : sim_roleOther.law := by
-  intro cfg S σ V i r hS hP hi hr
+  intro cfg S σ V i r hS hP hi hrdy hr
   apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (upd V i { V i with role := r })) hS hP
-  intro S1 hS1 _
+  intro S1 hS1 hfr
   obtain ⟨k, hN, hidx, _, _⟩ := hS1.node hi
   have hh : (atNode (nameOf i) (evRole r)).has = fE ||| fRole ||| fNode := rfl
   have hE : (atNode (nameOf i) (evRole r)).e_ = .ok go!"role" := e_ok (by rw [hh]; decide) rfl
   have hn : (atNode (nameOf i) (evRole r)).node_ = .ok (nameOf i) := node_ok (by rw [hh]; decide) rfl
   have hR : (atNode (nameOf i) (evRole r)).role_ = .ok r := role_ok (by rw [hh]; decide) rfl
-  have hready : S1.ready.has (nameOf i) = true := by simp [SSet.has, hN.2.1]
+  have hready : S1.ready.has (nameOf i) = true := by rw [hfr.1]; simp [SSet.has, hrdy]
   have hrl : r ≠ leader := by rcases hr with rfl | rfl <;> decide
   obtain ⟨notes, hno⟩ : ∃ notes, S1.notes (nameOf i) (atNode (nameOf i) (evRole r)) = .ok notes := by
     simp (config := { decide := true }) only [State.notes, State.electing, hE, hR, hn, hidx, hready,
@@ -136,6 +136,17 @@ theorem sim_roleOther : sim_roleOther.law := by
       by_cases hji : j = i
       · subst hji; rw [upd_self]; exact hS1.voteRec j hj
       · rw [upd_ne _ _ hji]; exact hS1.voteRec j hj
+    · refine hS1.logs.keep (fun j => ?_) (fun j => ?_) (fun j hj' => ?_) (fun p hp => Or.inl hp) hS1.logs.ledSorted
+      · by_cases hj : j = i
+        · subst hj; rw [upd_self]
+        · rw [upd_ne _ _ hj]
+      · by_cases hj : j = i
+        · subst hj; rw [upd_self]
+        · rw [upd_ne _ _ hj]
+      · by_cases hj : j = i
+        · subst hj; rw [upd_self] at hj'; exact absurd hj' hrl
+        · rw [upd_ne _ _ hj] at hj'; exact Or.inl hj'
+
 
 theorem take_eq_of_take_eq {α : Type} {A B : List α} {k n : Nat} (h : A.take k = B.take k) (hn : n ≤ k) :
     A.take n = B.take n := by
@@ -171,7 +182,7 @@ theorem prefix_chain_ok (L M : RLog) (n : Int) (hL : n ≤ (L.length : Int)) (hM
     rw [← List.map_take, ← List.map_take, h]
 
 theorem sim_roleLeader : sim_roleLeader.law := by
-  intro cfg S σ V i hS hP hi hann hrole hlead hllog hown hQ
+  intro cfg S σ V i hS hP hi hrdy hann hrole hlead hllog hown hQ
   apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (upd V i { V i with role := leader })) hS hP
   intro S1 hS1 hfr
   obtain ⟨k, hN, hidx, _, hposN⟩ := hS1.node hi
@@ -187,7 +198,7 @@ theorem sim_roleLeader : sim_roleLeader.law := by
   have hE : (atNode (nameOf i) (evRole leader)).e_ = .ok go!"role" := e_ok (by rw [hh]; decide) rfl
   have hn : (atNode (nameOf i) (evRole leader)).node_ = .ok (nameOf i) := node_ok (by rw [hh]; decide) rfl
   have hR : (atNode (nameOf i) (evRole leader)).role_ = .ok leader := role_ok (by rw [hh]; decide) rfl
-  have hready : S1.ready.has (nameOf i) = true := by simp [SSet.has, hN.2.1]
+  have hready : S1.ready.has (nameOf i) = true := by rw [hfr.1]; simp [SSet.has, hrdy]
   -- the quorum of grants
   have hq : S1.isQuorum (S1.granted k) = true := by
     obtain ⟨Q, hQnd, hQm, hQlen⟩ := hQ
@@ -354,6 +365,27 @@ theorem sim_roleLeader : sim_roleLeader.law := by
       by_cases hji : j = i
       · subst hji; rw [upd_self]; exact hS1.voteRec j hj
       · rw [upd_ne _ _ hji]; exact hS1.voteRec j hj
+    · refine hS1.logs.keep (fun j => ?_) (fun j => ?_) (fun j hj' => ?_) (fun p hp => ?_) ?_
+      · by_cases hj : j = i
+        · subst hj; rw [upd_self]
+        · rw [upd_ne _ _ hj]
+      · by_cases hj : j = i
+        · subst hj; rw [upd_self]
+        · rw [upd_ne _ _ hj]
+      · by_cases hj : j = i
+        · subst hj; exact Or.inr hann
+        · rw [upd_ne _ _ hj] at hj'; exact Or.inl hj'
+      · have : p ∈ S1.ledLog.with S1.currentTerm[k]! S1.log[k]! := hp
+        rcases termFn_with_mem _ _ _ _ this with h | h
+        · right
+          intro ℓ hℓ hl hp1
+          rw [h, hct] at hp1
+          have : (V ℓ).dur.term = (V i).dur.term := by simp at hp1; omega
+          rw [this, hlead] at hl
+          have := Option.some.inj hl
+          subst this; exact hann
+        · exact Or.inl h
+      · exact termFn_with_sorted _ _ _ hS1.logs.ledSorted
   exact ⟨_, _, hst, hSim.violated, hSim⟩
 
 end HraftSim

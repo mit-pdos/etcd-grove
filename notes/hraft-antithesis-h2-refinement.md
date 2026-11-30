@@ -190,6 +190,25 @@ node has one report in flight; its previous write is made). By the binding's tex
   `sim_replyAppendOk`, `sim_returnVote`, `sim_returnAppend`, `sim_gc` (proved). Still to state: the failure
   replies, `reply vote/prevote/timeoutnow`, `send` (append with and without commit, vote, prevote,
   timeoutnow), `recv append`, `fsm.apply`, `boot` and the pre write (each follows the table's row).
+- **Done 2026-11-30 (helper ip): `Proto/` (defs tier; no axiom, no `sorry`).** `Proto/Countable.lean`: ghost-value
+  instances (checker state, events, views, tokens). `Proto/Defs.lean`: names `AntNames`, deployment `AntCtx`
+  (`γ`, `cfg`, `ids`; node `k+1` is `ids[k]`, generation `1`), `antN = storeN.@"coll"`, `antInv` (state `AntSt`:
+  nodes table, `S`, the invariant's own `σ`, `V`, tokens; `Sim ∧ PInv σ`; per node a slot: idle, a **deposit**
+  (tracer's view half, token premises `tokSet`, acceptance `AccOk cfg i v ev v' toks nt A` with `A σ`,
+  `AStable`), or an **answer** (view half at `v'`, minted tokens)); `antProto ac : ReportProto` with
+  **`antProto_laws (hL : tok_stable.law) : (antProto ac).Laws` proved** (the collector's laws only need the
+  tokens' stability: acceptance is carried by the deposit). Tracer side: `ant_register` (idle → waiting,
+  `sent`), `ant_claim` (`taken` → idle at `v'`, `tokSet nt`), `antStale_one`, `ant_made` (`sim_made.law`),
+  `ant_sync` (`sim_sync.law`). New pure law statements: `tok_stable.law`, `sim_sync.law` (`NodeKeeps`);
+  `SimLaws` bundles every law. `accOk_*` (roleOther, stableSetAdopt/VoteCand/VoteTerm, logStoreLeader,
+  sendVote/Prevote, returnVote, recvAppend, fail) from the `sim_<kind>.law`s. `Proto/Hooks.lean`:
+  `tracerHooks γ req flight : RaftHooks GF`. **Open:** (1) `ant_made`/`ant_sync`/`ant_register`'s `hA` take
+  facts about the invariant's `σ` for every `σ` related by `Sim`: linking it to `gprot`'s authoritative state
+  needs a raft-side lower bound of `σ` with every node's log pinned (not exported); (2) laws whose premises
+  are about `S` but are no `Tok` (`⟨i,T⟩ ∈ S.leaders`, `S.votes`, `S.commitIndex`, `S.transfer`) need new token
+  kinds; (3) `Sim.nodes` requires every node `ready`, false at `init0`: the protocol's allocation needs a
+  pre-boot relation; (4) `sim_made.law` lacks "other leaders' logs unchanged" (`ant_made` asks for it);
+  (5) the copy multiset of append requests (`done`) is not in `antInv`; (6) `NetHooks.done` (R5) not yet.
 
 ## 5. Raft-side changes (the hooks), with estimates
 
@@ -363,3 +382,57 @@ past the durable prefix), `sim_made` (needs the step's facts as premises: for `.
 `σ'.votes i T = some (vcand, _, _)`, for a leader's `.store` `σ'.llog T = σ.llog T ++ es`, and no other
 term's leader log moved), and the boot law (before its boot a node is not `ready`, which `SimNode`
 requires: `Sim` needs a variant with unbooted nodes; not stated).
+
+### Helper sc (2026-11-30): the log writes, the write made, the boot
+
+`Sim/Logs.lean` (defs tier, VM-built, no sorry, no axiom): `sim_logStoreLeader`, `sim_logStoreFollower`,
+`sim_logDelete`, `sim_made`, `sim_boot`, and `sim_init` (`Sim cfg (init0 cfg) (proto.init srvs g cv)
+(fun _ => bootV g)`: every server a bootstrap voter, `cfg.server = setOf (srvs.map nameOf)`, `cfg.nil = []`,
+`g` of term 1 and kind config). Generic: `XLog`/`xlog_agree`/`matching_of`/`lmBad_ok` (`Track`'s
+`LogMatching`: two nodes' checker logs agree up to every position of equal terms), `cepBad_ok`
+(`CommittedEntriesPreserved` from I4 + `IDur` + `ICommits`, a truncation being past the durable prefix,
+`tr_gt_dur`), the binding's append checks evaluated (`prevOk`, `hasFirst`, `storeEntries_cases`/`_some`,
+`deleteSuffix_cases`/`_some`), `witnesses_eq` (`Storing`/`Deleting` enumerate every fact: all the
+successful ones give the same successor, so no `NondetError`), `sim_logWrite` (`Sim` after a node's log write
+taken), `LogInv.annLog`, `FactOk_grows`, `leadApp_made`.
+
+**`Sim` changes** (`Sim/Defs.lean`):
+- new field `logs : LogInv S σ V` (I7): `lm`, every node's checker log (`cur.log`) is `LMok σ` or a leader's
+  announced append on top of its term's leader log (`LeadApp`: `ann = store (|dur.log|+1) es`, `es ≠ []`, of the
+  term, `dur.log = σ.llog dur.term`, `σ.leader dur.term = some j`); `annLead`, a node reported leader has
+  announced no truncation, and an append it announced is `LeadApp`; `ledAnn`, the checker's leader log of a term
+  whose leader announced an append holds it; `ledSorted`, `ledLog`'s terms increasing (`TermFn.with` replaces only
+  the first point of a term). Every proved law keeps it (`LogInv.keep`, `LogInv.annW` for the stable writes,
+  `ledLog_sub` for GC and the no-step reports).
+- `ledLog`'s second disjunct pins the announced append to the leader's term: `LeadApp σ ℓ (V ℓ) ∧
+  (V ℓ).dur.term = T` added (without it, `sim_made` could not tell a stale leader log of an earlier term from the
+  one the append extends).
+- `SimNode`'s `nameOf i ∈ S.ready` is now `nameOf i ∈ S.ready ∨ v.ann = none` (unbooted nodes; the brief's
+  "variant" is `Sim` itself): the laws whose step reads `ready.has n` take `nameOf i ∈ S.ready` (the reporter's
+  boot report was taken; the collector's ghost knows it), so they hold while other nodes are unbooted.
+
+**Premise changes**:
+- `nameOf i ∈ S.ready` added to every law whose step reads `ready` (the stable-store, log and role laws,
+  `sendVote/Prevote/TimeoutNow/Append`, `replyAppendOk/TimeoutNow/Vote/VoteMoved`, `fsmApply`); not to the
+  `return`s, `noStep`, `recvAppend`.
+- `sim_logStoreFollower`, `sim_logDelete`: the pending request's fact in `msgs` (design §1's Iris part,
+  `pending[n] = flight ∈ msgs`; `GC` keeps a pending request, `gc_reach`). The "write is the pending request's"
+  premise is `flight = some (aeFact …)` with `AEok`, `prevMatch`, `matchedUpTo` of that request (hook R5's
+  flight token in the `.fstore`/`.trunc` window). No role premise is needed for the delete (a leader cannot
+  truncate: `leaderOk` + the request a slice of its leader log).
+- `sim_made` takes the step's facts: `PInv σ'`; `i ∈ σ.srvs`; every leader log unmoved but the node's own term's,
+  extended by its append (`σ'.llog T = σ.llog T ∨ σ.leader T = some i ∧ T = dur.term ∧ w = store f es ∧
+  σ'.llog T = σ.llog T ++ es`); no other node's vote moved (`σ.votes j T = none → σ'.votes j T = none`); a
+  `LastVoteTerm` write's vote recorded (`w = vterm T → σ'.votes i T = some (dur.vcand, _, _)`). A leader's append
+  whose ghost step left the leader log as it was is excluded by `PInv σ'`'s log matching (`leadApp_made`).
+- `sim_boot`: the reporter not ready, its log nonempty, no request in flight (`Replied` clears `pending` at a boot);
+  the report is the stores' (term, vote term, `Name(LastVoteCand)`, first index 1, last index and term).
+
+**Findings**: none in raft or the checker. `sim_stableSetAdopt`'s `role = follower` kept (helper r5's hook).
+The Iris side must keep (for `sim_made`) the vote/leader-log frame of a write commit, and (for `sim_boot`) a
+"booted" ghost per node mirroring `S.ready`.
+
+**Left**: the committing laws (`sim_sendAppend`, `sim_fsmApply`, `sim_replyAppendOk`, `sim_replyVoteMoved`), and
+`Sim`'s stability under the non-write ghost steps between reports (`becomeLeader`, `ack`, `commit`, ...): `LogInv`
+and `ledLog` read `σ.llog` of led terms, which only the leader's own append moves, and `LeadApp`/`ledAnn` hold
+vacuously for a term without a leader.
