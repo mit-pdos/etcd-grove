@@ -80,7 +80,8 @@ theorem github_com.hashicorp.raft.Raft.CurrentTerm.wp_proof
     unfold durCore
     icases HX with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hrest⟩
     unfold termV
-    icombine Htv Hc gives %ht
+    ihave ⟨Htv, Hc, %ht⟩ := tvOwn_combine γ rc i _ _ _ _ $$ [Htv Hc]
+    · iframe
     imod termCouple_now γ _ gprotN_diff_termN_durN i _ s0 $$ [HInv Hvi Htc Hs0]
       with ⟨Htc, %s', #Hs', %Hle⟩
     · iframe; iframe #

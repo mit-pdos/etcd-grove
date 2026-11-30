@@ -491,6 +491,7 @@ theorem server.wp_proof
     $$ [$Hcp $HFSM $HLS2 $HST2 $HSS $Hsnn $Heof $HT $Hinv $HIL $Hvot $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, -⟩
   · isplitr; · iapply role_trivial
+    isplitr; · iapply ready_trivial
     isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, respLaw_trivial _ _ _ rfl, roleLaw_trivial _ _ _ rfl⟩
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set

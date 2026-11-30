@@ -42,44 +42,52 @@ theorem github_com.hashicorp.raft.Raft.observe.wp_proof :
     with ⟨Hown, Hloan⟩
   wp_apply (sync.RWMutex.wp_RLock _ (observersP γ rc i r)) $$ [$Hown] as ⟨Hrl, HP⟩
   iunfold observersP at HP
-  icases HP with ⟨%m, %mv, Hm, Hmv, #Hobs⟩
+  icases HP with ⟨%m, %mv, Hm, Hmv, #Hobs, Hreg⟩
   wp_auto
   wp_func_lits
   wp_bind (App (App (Val (map.forRange _ _)) (Val _)) (Val _))
-  iapply wp_map_for_range (fun _ _ => iprop(obsArg γ rc.hk i s d ∗ obsRole rc st0 d ∗ r_ptr ↦ r ∗ o_ptr ↦ d ∗
+  iapply wp_map_for_range (fun _ (n : Int) => iprop(obsArg γ rc.hk i s d ∗
+    (∃ b : Bool, obsRole rc i st0 b d ∗ ⌜0 < n → b = true⌝) ∗ r_ptr ↦ r ∗ o_ptr ↦ d ∗
     ∃ v : Loc, or_ptr ↦ v)) _ go.uint64 _ m mv _ $$ Hmv
   iintro %keys %Hkeys
   isplitl [Harg Hro r o or]
   · iframe
+    ipureintro; intro h; omega
   isplitr
   · imodintro
-    iintro %k %key %v %Hkv ⟨Harg, Hro, r, o, %v0, or⟩
+    iintro %k %key %v %Hkv ⟨Harg, ⟨%b, Hro, -⟩, r, o, %v0, or⟩
     ihave #Hov := (BigSepM.bigSepM_lookup Hkv.2) $$ Hobs
     unfold obsOk
-    icases Hov with ⟨%fl, %id, #Hch, #Hbl, #Hf, #Hid, #Hfl⟩
+    icases Hov with ⟨%fl, %id, #Hch, #Hbl, #Hf, #Hid, #Hfl, %Hnn⟩
+    ihave Hro := obsRole_weaken rc i st0 b d $$ Hro
     wp_auto
     wp_if_destruct
-    · unfold forMapPostcondition
-      ileft
-      isplitr
-      · ipureintro; rfl
-      iframe
+    · exfalso; first | exact Hnn rfl | simp_all
     · wp_bind (App (Val #fl) (Val #ob_ptr))
       iunfold filterOk at Hfl
       iapply Hfl $$ %ob_ptr %s %st0 %d %_ Hterm Harg Hro ob
       inext
-      iintro %b Harg Hro ob
+      iintro %b' Harg Hro ob
       wp_auto
-      cases b <;> wp_auto
+      cases b' <;> wp_auto
       all_goals
         unfold forMapPostcondition
         ileft
         isplitr
         · ipureintro; rfl
         iframe
-  iintro ⟨Harg, Hro, -⟩ Hmv
+        ipureintro; intro; rfl
+  iintro ⟨Harg, ⟨%b, Hro, %hb⟩, -⟩ Hmv
+  -- (#68 H2b, helper lc) no filter ran: the map is empty, so no observer was registered at the change
+  ihave ⟨Hro, Hreg⟩ := obsRole_settle rc i st0 d b _ (regN mv) (fun hb0 => by
+    unfold regN
+    split
+    · rfl
+    · have := hb (by omega)
+      simp_all) $$ [Hro Hreg]
+  · iframe
   wp_auto
-  wp_apply (sync.RWMutex.wp_RUnlock _ (observersP γ rc i r)) $$ [$Hrl Hm Hmv] as Hown
+  wp_apply (sync.RWMutex.wp_RUnlock _ (observersP γ rc i r)) $$ [$Hrl Hm Hmv Hreg] as Hown
   · inext; iunfold observersP; iexists m, mv; iframe; iframe #
   imod qpool.giveBack observersLockN γp _ ⊤ (by solve_ndisj) tid $$ [$Hpool $Hloan $Hown]
     with Htok

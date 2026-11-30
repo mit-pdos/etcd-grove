@@ -48,7 +48,7 @@ abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
   ThreadBoundLe GF (2 ^ 28) →
   ∀ (cp : Loc) (c : Config) (fsmI logsI stableI snapsI transI : GoInterfaceOk) (rpcCh : Loc)
     (γ : GNames) (i : SID) (rc : RCtx GF) (eof : GoInterface) (X : SrvDur) (tid : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cp ↦ c ∗ rc.hk.elect.role i stFollower ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cp ↦ c ∗ rc.hk.elect.role i stFollower ∗ rc.hk.elect.ready i ∗
      ⌜cfgOk c i ∧ c.PreVoteDisabled' = rc.pvd ∧ respLaw γ rc i ∧ roleLaw γ rc i⌝ ∗
      isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗ ⌜fsmNotBatching fsmI⌝ ∗
      isLogStoreH logsI rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
@@ -65,7 +65,7 @@ abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
      (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
      monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
      ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-     (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ (∃ v : w32, ghostVar rc.dur.role 1 v) ∗ monoNatAuthOwn rc.dur.ci 1 0) ∗
+     (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half stFollower ∗ ghostVar rc.dur.role (1 : Qp).half.half stFollower ∗ monoNatAuthOwn rc.dur.ci 1 0 ∗ monoNatAuthOwn rc.dur.reg 1 0) ∗
      dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) ∗
      ⌜RecOk X⌝ ∗ (⌜X.lat = none ∧ rc.fx = false⌝ ∨ isLogStoreFirst logsI rc.ownL) ∗
      ⌜γ.cv = cfgDec γ.srvs ∧ ∃ ss, srvsOk γ ss ∧ γ.g = genesisOf ss⌝ ∗ rc.fsmOwn 0 ∗ rtok tid }}

@@ -259,7 +259,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
     wp_if_destruct
     · rw [show (Follower : val) = #stFollower from rfl]
       wp_apply wp_setState r γ rc i _ stFollower s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
-      · isplitr; · ipureintro; left; rfl
+      · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
         iapply obsArg_state γ i s stFollower (Or.inl rfl)
       ihave #HokT := termOk_of_candIs γ c T li lt $$ Hci
       wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst] as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
@@ -269,7 +269,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
         · unfold pendAnn; iright; iexists c; iexact HannT
         isplitl []
         · unfold winElect; itrivial
-        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT, fun _ => rfl⟩
+        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT, fun _ => rfl, by decide⟩
       wp_join_done
       iexists _, stFollower, _, { rv with Term' := rq.Term' }
       iframe

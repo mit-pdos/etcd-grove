@@ -685,6 +685,7 @@ theorem serverR.wp_proof
     $$ [$Hcp $HFSM $HLS $HST $HSS $Hsnn $Heof $HT $HI $HIL $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $HLF] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
   · isplitr; · iapply role_trivial
+    isplitr; · iapply ready_trivial
     isplitr; · ipureintro; exact ⟨hcfg', hpvd', respLaw_trivial _ _ _ rfl, roleLaw_trivial _ _ _ rfl⟩
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set

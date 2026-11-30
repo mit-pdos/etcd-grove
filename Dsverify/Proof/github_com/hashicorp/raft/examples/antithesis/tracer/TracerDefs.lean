@@ -71,8 +71,9 @@ theorem cidxProv_names (γ : GNames) (rc : RCtx GF) (i : github_com.hashicorp.ra
   with_unfolding_all exact .rfl
 
 /-- (helper sv) An observation's role quarter does not depend on raft's internal names. -/
-theorem obsRole_names (rc : RCtx GF) (nm : github_com.hashicorp.raft.RNames) (st0 : w32) (d : GoInterface) :
-    github_com.hashicorp.raft.obsRole { rc with names := nm } st0 d ⊣⊢ github_com.hashicorp.raft.obsRole rc st0 d := by
+theorem obsRole_names (rc : RCtx GF) (nm : github_com.hashicorp.raft.RNames) (i : github_com.hashicorp.raft.proto.SID) (st0 : w32) (b : Bool)
+    (d : GoInterface) :
+    github_com.hashicorp.raft.obsRole { rc with names := nm } i st0 b d ⊣⊢ github_com.hashicorp.raft.obsRole rc i st0 b d := by
   constructor <;> with_unfolding_all exact .rfl
 
 instance attP_persistent (t : Loc) (tc : TracerCtx GF) : Persistent (attP (GF := GF) t tc) := by
@@ -192,8 +193,8 @@ as `roleStep` does. (helper rp) The peek is also lent the `state` cell's half of
 window's. -/
 def syncStep (tc : TracerCtx GF) (Q : IProp GF) : IProp GF :=
   iprop(∀ old : GoString, tc.roleR old -∗ ∀ st : w32,
-    tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half st ={⊤ \ ↑stateN}=∗
-    tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half st ∗
+    tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st ={⊤ \ ↑stateN}=∗
+    tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st ∗
     roleStep1 tc old (roleNameV (uint.nat st)) Q)
 
 /-- (helper rp) **`Attach` has run** (persistent): the `attached` channel is closed (its broadcast `.Done`),

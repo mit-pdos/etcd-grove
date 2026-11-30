@@ -47,7 +47,7 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
   icases mainOwnAt_split_pw r γ rc i s st $$ Hm with ⟨Hpw, %cfg, %ccfg, %cidx, %li, Hc, #Hcfg, %Hli, Hst, Hm⟩
   rw [show (Candidate : val) = #stCandidate from rfl]
   wp_apply wp_setState r γ rc i _ stCandidate s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
-  · isplitr; · ipureintro; right; left; rfl
+  · isplitr; · unfold ldrArg; ileft; ipureintro; right; rfl
     iapply obsArg_state γ i s stCandidate (Or.inr rfl)
   -- (#68 H2 R3) the transfer flag set with the TimeoutNow's token (`reqAnn`'s `hk.net.tn`)
   iunfold reqAnn at Hann

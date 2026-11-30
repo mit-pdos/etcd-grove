@@ -418,6 +418,24 @@ theorem vote_again_R (hv : 0 < s.vterm) :
   iapply (gprot.vote_again γ _ (crash_hE_gprot hE) i s hv) $$ [HI Ho]
   iframe HI Ho
 
+/-- (#68 H2b, helper lc) **The main goroutine's last vote is a granted vote** (`gprot.vote_again`). -/
+theorem voteAgain_R (s : SState) (hv : 0 < s.vterm) :
+    Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ⊢ |NC={E}=> srvV rc s ∗ voteIs γ i s.vterm s.vcand := by
+  iintro ⟨#HI, #Hd, Hv⟩ Hnc
+  imod (durOpen γ rc i (crash_hE_dur hE)) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
+  ihave ⟨Hc, Hv, %Hag⟩ := durCore_srvV_agree γ rc i X s $$ [Hc Hv]
+  · iframe
+  obtain ⟨hs, -, -⟩ := Hag
+  iunfold durCore at Hc
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst, Htv, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hla, Hbp, Him⟩
+  subst hs
+  imod (gprot.vote_again γ _ (crash_hE_gprot hE) i X.s hv) $$ [HI Ho] with ⟨Ho, #Hvote⟩
+  · iframe #; iframe
+  imod Hcl $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpend Htp Hdp Hla Hbp Him] Hs with -
+  · iunfold durCore; iframe; ipureintro; exact Hp
+  imodintro
+  iframe; iframe #
+
 /-- (#68 H2b, hook R9: the client's image law at the election, `ImgEv.lead`.) -/
 theorem becomeLeader_upd_R (Q : List SID) (hQ : isQuorumOf (cfgOfC γ.cv s.log) Q) (hN : ↑rc.hk.img.N ⊆ E) :
     Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ∗ candIs γ i s.term s.log.length (lastTerm s.log) ∗
@@ -800,7 +818,9 @@ theorem setTerm_R (s : SState) (t t0 : Nat) :
   unfold srvVP termV
   imod (ghostVar_update_halves ({ s with term := t }, (none : Option TermPend), (none : Option DiscPend))
     rc.dur.sv _ _) $$ Hsv Hv with ⟨Hsv, Hv⟩
+  ihave ⟨%stq, Htv, Htvk⟩ := tvOwn_step γ rc i s.term (some (.set t)) (by simp) $$ Htv
   imod (ghostVar_update_halves t rc.dur.tv _ _) $$ Htv Ht with ⟨Htv, Ht⟩
+  ihave Htv := Htvk $$ %_ Htv
   rw [← durStores_with γ rc i X { s with term := t } none]
   imod Hcl $$ %({ X with s := { s with term := t }, tp := none }) [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpend Hla Hbp Him] Hs with -
   · iunfold durCore
@@ -861,7 +881,9 @@ theorem electTerm_R (s : SState) (t0 : Nat) :
   unfold srvVP termV
   imod (ghostVar_update_halves ({ s with term := s.term + 1 }, (none : Option TermPend), (none : Option DiscPend))
     rc.dur.sv _ _) $$ Hsv Hv with ⟨Hsv, Hv⟩
+  ihave ⟨%stq, Htv, Htvk⟩ := tvOwn_step γ rc i s.term (some .elect) (by simp) $$ Htv
   imod (ghostVar_update_halves (s.term + 1) rc.dur.tv _ _) $$ Htv Ht with ⟨Htv, Ht⟩
+  ihave Htv := Htvk $$ %_ Htv
   rw [← durStores_with γ rc i X { s with term := s.term + 1 } none]
   imod Hcl $$ %({ X with s := { s with term := s.term + 1 }, tp := none }) [Ho Hdv Hlc Htc Hcc Hsv Hst Htv Hcv Hcomp Hpend Hla Hbp Him] Hs with -
   · iunfold durCore
@@ -2573,7 +2595,7 @@ theorem deleteRange_discard_win (s : SState) (d : DiscPend) (D : StableAbs) (g :
 recorded pending (`tp`, its `tpRes` moved into the crash state), fired at the atomic store
 (`setTerm_R`/`electTerm_R`). `tv` the written value: `t` (`.set t`) or `s.term + 1` (`.elect`). -/
 theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D : StableAbs) (g : w64)
-    (ht : (tp = .set tv ∧ s.term ≤ tv ∧ (s.term < tv → st = stFollower)) ∨
+    (ht : (tp = .set tv ∧ s.term ≤ tv ∧ (s.term < tv → st = stFollower) ∧ st ≠ stLeader) ∨
       (tp = .elect ∧ tv = s.term + 1 ∧ st = stCandidate))
     (h64 : tv < 2 ^ 64)
     (Ψ : IProp GF) :
@@ -2596,9 +2618,13 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
     · exact h
     · trivial
   have hrole : winRoleOk s (.term tp) st := by
-    rcases ht with ⟨h1, -, h3⟩ | ⟨h1, -, h3⟩
+    rcases ht with ⟨h1, -, h3, -⟩ | ⟨h1, -, h3⟩
     · subst h1; exact h3
     · subst h1; exact h3
+  have hnl : st ≠ stLeader := by
+    rcases ht with ⟨-, -, -, h⟩ | ⟨-, -, h⟩
+    · exact h
+    · subst h; decide
   ihave Wf := winFlight_true rc.hk i s (.term tp) ⟨by simp, by simp⟩
   imod (winRes_make γ rc i s (.term tp) D g st ⟨hpre, trivial⟩ rfl hrole) $$ [Hpw Hv Hst Htp Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iframe #
@@ -2616,15 +2642,15 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
   ihave ⟨%heq, Hpw, Hv, Hst, Htp, -, -, Hro, -⟩ := winRes_back γ rc i s s' (.term tp) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
-  ihave Hk := Hk $$ Hro Hpost
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.term tp)) $$ Hpw
   iapply (stableWrite_auH γ rc i (fun D0 => { D0 with ints := D0.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) })
     (.setU (go!"CurrentTerm" : List w8) (uint.nat (W64 tv)))
     iprop(srvV rc s' ∗ stVS rc D g ∗ pendHyps γ i s' (.term tp) ∗ (|==> ghostVar rc.dur.pw 1 (none : Option Pend)) ∗
-      (ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvVP rc s' (some tp) none -∗
-        stVS rc { D with ints := D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) } g ={⊤ \ ↑storeN}=∗ Ψ)) Ψ) $$ Hd [Hv Hst Htp Hpw Hk]
+      ghostVar rc.dur.role (1 : Qp).half st ∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ winPost rc.hk i s' (.term tp) -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvVP rc s' (some tp) none -∗
+        stVS rc { D with ints := D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) } g ={⊤ \ ↑storeN}=∗ Ψ)) Ψ) $$ Hd [Hv Hst Htp Hpw Hro Hk]
   · iframe
-  iintro %X Hc ⟨Hv, Hst, Htp, Hpw, Hk⟩ Har
+  iintro %X Hc ⟨Hv, Hst, Htp, Hpw, Hro, Hk⟩ Har
   imod Hpw
   ihave ⟨Hc, Hv, %Hag⟩ := durCore_srvV_agree γ rc i X s' $$ [Hc Hv]
   · iframe
@@ -2663,6 +2689,10 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
   imod (ghostVar_update_halves (s', some tp, (none : Option DiscPend)) rc.dur.sv _ _) $$ Hsv Hv with ⟨Hsv, Hv⟩
   imod (ghostVar_update_halves ({ X.D with ints := X.D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) }, X.A.staged) rc.dur.st _ _)
     $$ Hst0 Hst with ⟨Hst0, Hst⟩
+  -- (#68 H2b, helper lc) a term step is recorded by a role other than `Leader`
+  ihave ⟨Htv, Hro⟩ := tvOwn_some γ rc i s'.term none tp (1 : Qp).half st hnl $$ [Htv Hro]
+  · iframe
+  ihave Hk := Hk $$ Hro Hpost
   imodintro
   iexists ({ X with D := { X.D with ints := X.D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) }, tp := some tp })
   isplitl [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hla Hbp Him]
