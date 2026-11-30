@@ -45,3 +45,7 @@ an AppendEntries of its own term.
 
 yes: the verification fork recomputes `votesNeeded` from the latest configuration after the pre-vote
 (fork `02f88d5`, `examples/dsverify/hraft/raft.go`'s `runCandidate`).
+
+## Upstream draft
+
+The issue text to file, by Nickolai Zeldovich (2026-11-30, from https://es.csail.mit.edu/hashicorp-raft-issues/hraft-candidate-stale-quorum.md), copied unchanged: [`hraft-candidate-stale-quorum/upstream-issue.md`](hraft-candidate-stale-quorum/upstream-issue.md). Its regression test, `TestRaft_CandidateQuorumAfterConfigurationChange` in hashicorp/raft's own `raft_test.go`, is on branch `repro/hraft-candidate-stale-quorum` of zeldovich/hashicorp-raft (head `9a3520b97b6a`). Not filed yet.

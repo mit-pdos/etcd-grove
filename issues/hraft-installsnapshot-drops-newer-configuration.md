@@ -43,3 +43,7 @@ processed again (`appendEntries` skips entries it already holds).
 yes: the verification fork, when it keeps the log, takes the latest configuration from the entries
 after the snapshot (fork `cc3148d`, `examples/dsverify/hraft/raft.go`'s `installSnapshot`; it keeps the
 log only if it holds the snapshot's last entry, fork `5c0b97e`, #721).
+
+## Upstream draft
+
+The issue text to file, by Nickolai Zeldovich (2026-11-30, from https://es.csail.mit.edu/hashicorp-raft-issues/hraft-installsnapshot-drops-newer-configuration.md), copied unchanged: [`hraft-installsnapshot-drops-newer-configuration/upstream-issue.md`](hraft-installsnapshot-drops-newer-configuration/upstream-issue.md). Its regression test, `TestRaft_InstallSnapshot_KeepsLatestConfiguration` in hashicorp/raft's own `raft_test.go`, is on branch `repro/hraft-installsnapshot-drops-newer-configuration` of zeldovich/hashicorp-raft (head `c60d39debb48`). Not filed yet.

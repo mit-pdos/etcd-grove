@@ -48,3 +48,7 @@ is applied, on both paths (fork `ea6e596` and `0c7aa12`, `examples/dsverify/hraf
 On upstream the test fails on the quorum path too (the fork's `ea6e596` is stage 2's fix of the same
 lag, dsverify-lab `issues/verify-read-fsm-lag`); this test is the one-voter case the fork's stage 4
 found after that fix.
+
+## Upstream draft
+
+The issue text to file, by Nickolai Zeldovich (2026-11-30, from https://es.csail.mit.edu/hashicorp-raft-issues/hraft-verifyleader-single-voter-fsm-lag.md), copied unchanged: [`hraft-verifyleader-single-voter-fsm-lag/upstream-issue.md`](hraft-verifyleader-single-voter-fsm-lag/upstream-issue.md). Its regression test, `TestRaft_VerifyLeader_FSMLag` in hashicorp/raft's own `raft_test.go`, is on branch `repro/hraft-verifyleader-single-voter-fsm-lag` of zeldovich/hashicorp-raft (head `8118e39b5d6c`). Not filed yet.

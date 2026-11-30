@@ -82,3 +82,6 @@ set `lastLog` (and `setLastLog`) to the snapshot's last entry, as `installSnapsh
 (`examples/dsverify/hraft/api.go`). With it the test passes (3/3), and so do the other three R0 issue tests
 on the fork; the fork's own `go test .` passes.
 
+## Upstream draft
+
+The issue text to file, by Nickolai Zeldovich (2026-11-30, from https://es.csail.mit.edu/hashicorp-raft-issues/hraft-restart-empty-log-config-rollback.md), copied unchanged: [`hraft-restart-empty-log-config-rollback/upstream-issue.md`](hraft-restart-empty-log-config-rollback/upstream-issue.md). Its regression test, `TestRaft_InstallSnapshot_DelayedAppendEntries` in hashicorp/raft's own `raft_test.go`, is on branch `repro/hraft-restart-empty-log-config-rollback` of zeldovich/hashicorp-raft (head `6d2cef98eb26`). Not filed yet.
