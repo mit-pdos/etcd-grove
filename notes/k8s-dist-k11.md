@@ -35,7 +35,29 @@ Kept by a round (`KeyHistV_cas`, `C ↦ rev :: C`): a lost round is the identity
 `σ.commit [put k (fmtInt rev) 0]`, whose view's key value is `fmtInt rev` (`casTxn_win_value`, `keyValue_view`) and
 whose history is `pfxChs σ ++ chsFrom … [[put …]]` (`chsFrom_append`), the new entry's only change that put.
 
-## START HERE (K11-4 handoff, 2026-11-30)
+## START HERE (K11-5 handoff, 2026-11-30)
+
+- Done (the K12 plan's steps 0-2 below; commits 51f19f5c90, e30844f1a5, 31cdfc5f4a; each `lean-check -a`, 0 errors,
+  no sorry, no axiom):
+  - `NewOwn.spec`/`NewShared.spec` (`Spec/.../compactor/New{Own,Shared}.lean`) with proofs: pre the compactor package's
+    init, `k8sClient K cl` with `∀ x ∈ K.kvs, kvSame x γk`, `clientKvOk`, `clientWatchOk`, `k8s_dist.cmpShare γk γ`
+    (it gives the callee's `casOk`/`keyReadOk` at `recorded := True`: `casOk_of_cinvD`, `keyReadOk_of_cinvD`),
+    `γk.cmp`, `γk.cret = 0`; `NewShared` also `levelTok 0` and `[∗list] ep ∈ K.eps, epOf ep γk True`. Post: the
+    interface value `interface.mkOk (PointerType compactor.ty) #c` with `isCompactor c cl γk True γc ∗
+    compactRevLb γc 0` (`NewShared`: of some `cl'`), what `Sample.spec` takes.
+  - `k8s_dist.clientKvOkNR_of_kvClientAt` (`dist/CmpInv.lean`, new section `client`): `Γ.auth = false →
+    kvClientAt cl api eps V Γ ⊢ clientKvOkNR cl Γ.kv`.
+  - `compactor/DistLinked.lean` (linking by its name, `tier-check --check` ok, not in tier-linking.txt):
+    `k8s_compactor.wp_{WriterAt,CheckLog,Sample,NewOwn,NewShared}` as the plan says (`client.v3.kv.wp_Get`).
+- Forms decided: `NewOwn`/`NewShared` take `cmpShare` (the dist arms' fact) instead of `casOk`/`keyReadOk`; `NewOwn`
+  takes no `levelTok` (as `NewCompactor`).
+- Open for S7: `CompactorNode`'s arms must produce `clientKvOk`/`clientWatchOk`/`k8sClient K cl` from `ConnectRetry`'s
+  spec (K12 S4) and the registry claims from the machine's `regAuth` (`epOf_alloc`).
+- Build of record 20261130-030658-159247, 11714 jobs, exit 0, `/shared/tmp/k11/build6.log` (leaf `compactor.DistLinked`, the
+  one `importers.py --leaves` gives for `CmpInv` and `DistLinked`; no warning in K11's modules).
+- Next: K12 S7/S8 (not started here).
+
+## K11-4 handoff (superseded by K11-5, 2026-11-30)
 
 - Done: `Sample.spec` and its proof (`Spec/.../compactor/Sample.lean`, `Proof/.../compactor/Sample.lean`), commit
   805e9a90a5. Checks (`lean-check -a`, kernel on, 0 errors, no sorry); `LogDefs` gains `MonoFrom.mono`/`.snoc`.
