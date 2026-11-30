@@ -1881,3 +1881,47 @@ Decided by etcd-grove-03 (2026-11-30): R1, R2 approved (brief of K12b-30).
    config forms by the `…_key` equations at its own `hG`; mind the `Input` countable hazard above.
 3. Builds: leaves `k8s.dist.{StoreKey,StoreNode,NodeLinked,RunStoreLinked,Start}`, `k8s.all.TopLevelRobustness`
    built on fk-lean1 at `9a86f4d4e8` (exit 0; fk-lean1 has 21 GB free).
+
+## K12b-31 (2026-11-30): `storeSvcG`; R3 STOP: the start's endpoint claims (`epOf`) are machine-local
+
+### Committed
+- `fbd15501bb`: `dist/StoreKey.lean`: `storeSvcG upd : RSvc GF Input SOut` (section `[GooseExts] [GoGlobalContext]`,
+  no `HeapGS`: values `True`, `storeSvc`'s bytes, `unkAns := False`, `encUnk := []`, `upd`) and
+  `svcAddr_storeSvcLate : svcAddr (storeSvcG (storeUpdLateK c0.key …)) a = svcAddr (storeSvcLate c0 …).toRSvc a`
+  (`show` the `storeSvc` form, `rw [storeUpdLate_key]`, `rfl`).
+
+### R3: what works (WIP `/shared/tmp/k12/Start.lean.wip31`, a full `dist/Start.lean` replacing `k8s_start`; not committed)
+- After `shist_alloc`: `kS : k8s.StoreKey DObj := ⟨driverCodec, go!"/registry", go!"/objs", γS⟩`, `hk0 : (mk γS).key = kS := rfl`;
+  `svcs_alloc` registers `storeSvcG (storeUpdLateK (hG := hG) kS γr γh σ₀)`.
+- `cSvcAt L a`: the registered service's `svcAddr` ⊢ the machine's `storeSvcLate cL …` at `L`
+  (`cL := storeCfgK default default (inProcEtcd [] V) default default γS` at `heapAt G L`; `svcAddr_storeSvcLate` at `L`,
+  `rw [hkL]`, `Eq.subst … .rfl`). Used by orchestrator 0 (`bigSepL_mono`) and by `hS` (`sN`).
+- Orchestrator 0 at `L`: `shistOwn (mk γS) σ₀` (at `L₀`) → `shistOwn cL σ₀` (both `shistOwn_key`, rewrite the keys to `kS`,
+  `.rfl`); `storeContract_alloc (hG := hGL) … cL` takes the seed invariant `Hinv` (L₀) by `iframe` as is; the seed AUs by
+  `cAu : (letI := hG; AUs) ⊢ AUs := .rfl` (explicit `IProp GF` ascriptions needed). `writerShare`/`cmpShare` in `hC` the same way.
+- Checked: with the last step (`cN`'s `epOf`) replaced by `sorry`, the whole file elaborates and kernel-checks, fresh, in 5.6 s
+  (`lc.sh -a`). The `Input` countable hazard did not bite (no `ghostMap` over `Input` is written in the start).
+
+### The stop: `cN`'s `epOf` cannot move from `L₀` to a machine's `L`
+`cE : (letI := hG; □ [∗list] ep ∈ d.eps, epOf ep c.γk _) ⊢ (… at heapAt G L) := .rfl`: `whnf` timeout. Not a cost problem:
+`epOf ep γk rec = epClaim ep (compactorFor γk rec)` (`k8s_io/.../etcd3/CompactorDefs.lean:290`) claims a saved predicate whose
+content `isCompactor c cl …` holds points-to facts on the heap, and the heap's ghost state is local (`GooseLocalGS.goose_na_heapGS`).
+The start's claims (from one `regAuth ∅` at `L₀`, `eps_claim`) are about `L₀`'s heap: false for the compactor machine.
+This is the wip28 design (`regAuth ∅` in `k8s_startG`'s statement), not `CompactorShares`' header, which already says the claims
+are made "once at the machine's boot from its own `regAuth ∅`". Go agrees: `StartCompactorPerEndpoint`'s registry is a
+per-process package variable.
+
+### Options
+1. (recommended) **Per-machine registry**: drop `regAuth ∅` and `eps_claim` from `k8s_startG`; the client machines' share
+   becomes `∀ L, ⌜tb⌝ → ∀ (reg : CompactorRegistry), regAuth (reg := reg) ∅ ==∗ nodeShareK (reg := reg) sN cN d n` (or the
+   `epOf` conjunct leaves `cN` for a boot-made fact of machine `compactorMachines - 1`); each machine's boot allocates its
+   registry by `regAuth_alloc` before fixing `reg` (as `k8s/all/Adequacy.lean:190` does). To check first: whether `sN`/the
+   store service read `reg` (their sections declare `[reg]`; `kInOkK` does not take it, `kInOk_key` does); if the registered
+   `storeSvcG (storeUpdLateK …)` mentions `reg`, the orchestrator's and the API servers' `reg` must coincide or it must be
+   removed from those definitions.
+2. Global claims with heap-free content: not sound for the Go registry (per process) and `isCompactor` is heap-based: rejected.
+
+### START HERE (K12b-31 handoff)
+1. Coordinator decides on the `epOf` design (option 1 recommended); it changes `k8s_startG`'s internal statement and the
+   boots' (D7) duties, no spec text.
+2. Then resume from `/shared/tmp/k12/Start.lean.wip31`: everything but the `cN`/`epOf` part checks.
