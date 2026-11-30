@@ -957,3 +957,41 @@ green, 32139 jobs, lake exit 0. **TCB checks** (`LAKE_OPTS=--packages=/shared/tm
 
 **START HERE (next agent):** step 2 items 1–2 as in §25 (2), with the form above; one commit when the
 affected leaves build (`etc/importers.py --leaves`). Items 3–4 as in §25 (item 4 trusted: report first).
+
+## 27. W1-G (2026-11-30): step 2 items 1–2 in progress, NOT committed (WIP patch); STOPPED at `FilesOk`; START HERE for the next agent
+
+**WIP patch** `/shared/tmp/w1/g-wip.patch` (`git apply` on `cb3084713f`; the worktree holds it uncommitted too).
+- **Item 1 checked** (`lean-check -a`, 0 errors, in order): the five `/shared/tmp/w1/e/` patches applied as they
+  are: `Abs` (`PendStop`'s last conjunct `StopAt`; `pendStop_stopAt`, `pendStop_nil` kept as a corollary),
+  `TailCrashPure`, `TailCrashW`, `TailCrash`, `TailCrashRep`. Build `20261130-101358-757328` (targets: the 21
+  modules mentioning the changed names): every module built but `ReadAllFiles` (and what imports it); so
+  `CutLay`, `CutSynced`, `TailSyncWin`, `TailSyncLayP`, `TailSyncPendE`, `HandlePend`, `ZteWalTail`,
+  `FdatasyncLentE`, `TailCrashPend` need no edit.
+- **Item 2, checked so far** (`lean-check -a`, 0 errors): `ReadAllDecode` (`lastDec_running`: `hend : StopAt`,
+  concludes the head of `Y := (walDecodeFrom … end).recs` has `typ = 0` ∧ `LastDec … (X ++ Y)`;
+  `walDecodeFiles_running_recs` (that `Y` explicit) and `walDecodeFiles_running` (§26's `∃ Y`));
+  `ReadAllFiles` (`walReadFiles_running`: `∃ es, (es ≠ [] → …) ∧ ∃ Y, head typ 0 ∧ recs = … ++ pend ++ Y`);
+  `ReadAllEnd` (new `walDecodeFrom_framesEndZ`; `walDecodeFiles_running_end`: `∃ Z, head typ 0 ∧ recs = … ++ Y
+  ++ Z ∧ (Z = [] → off ∧ crc) ∧ Reach`; `walReadFiles_running_end` likewise with `Y`, users destructure
+  `⟨es, hes, Y, hY0, hrec, hoc, fl, hreach⟩`).
+- **Not done:** the users of `walReadFiles_running`/`_end` (`ReadAllLoop` ×2, `ReadAllLoopP:291`, `ReadAllPure:113`,
+  `ReadAllSegment:199`, `ReadAllWFPure:99`, `UnsavedDefs` ×2, `VsePure:486`, `WAL__ReadAll:686`), and
+  `FilesAtRun`/`FilesAt` (below).
+
+**Why stopped (finding, to decide).** `FilesOk` (`FilesAt.lean:40`, the read-mode/VSE decoder invariant; users
+`validSnapshotEntriesPinned`, `VseAttempt*`, `Unsaved`, `WalRecsH`/`WalRecsCrash`, the server's `InvWalCrash`,
+`RnNewStorage`, `StopShutdown`, ...) ends with "the reader accepts nothing at the end"; `FilesAtRun` proves it
+from `walDecodeFiles_running`'s `hend`, which is now only `StopAt`. So `FilesOk`'s last conjunct must become
+`StopAt`, and then: (1) `filesAt_ok`'s last-file end case (`FilesAt.lean:215`) is false as stated: an accepted
+`Type`-0 record there has no `FilesAt` after it (VSE's loop goes on past it: §18's problem, item 3's spec
+change); (2) `filesAt_fail`'s end case (`:283`) needs "no `RecFail` where the pure reader accepts a `Type`-0
+record", or `rdRest … ≠ []` (a `Type`-0 frame's bytes 8-9 zero: field tag 0, which `proto.Unmarshal` refuses
+while `C.decRec`'s acceptance is what `StopAt` allows; not checked). These are VSE/read-mode reader facts,
+i.e. item 3's territory; item 2 alone cannot reach a commit (`VsePure:486` too, §18). **Recommendation:** do
+items 2 and 3 together (ledger entry first), or weaken `FilesOk`/`FilesAt` with a `Type`-0 exit in the
+same change as VSE's post; the `ReadAll` users (`ReadAllLoopP`, `WAL__ReadAll`, `ReadAllPure`) get `Y = []`
+from the fold's `unexpectedType` as planned.
+
+**START HERE (next agent):** `git diff` in the worktree = `/shared/tmp/w1/g-wip.patch`. After the coordinator's
+decision on the above: `FilesAtRun`/`FilesAt`, then the ten users listed, `lean-check -a` each in import order;
+commit when `etc/importers.py --leaves` of the changed files builds; then the TCB checks (§26's commands).
