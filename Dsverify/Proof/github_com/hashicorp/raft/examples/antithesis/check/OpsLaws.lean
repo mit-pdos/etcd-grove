@@ -121,6 +121,20 @@ theorem Fact_equal_iff {ga gb : G.Fact} {a b : Fact} (ha : factRel ga a) (hb : f
   unfold Fact.equal
   simp only [Bool.and_eq_true, beq_iff_eq, and_assoc]
 
+/-- `Bump` past items that do not match. -/
+theorem bump_append_left (l r : List DoneItem) (m : Fact) (d : Int)
+    (h : l.any (fun p => p.m.equal m) = false) : bump (l ++ r) m d = l ++ bump r m d := by
+  induction l with
+  | nil => rfl
+  | cons x t ih =>
+    simp only [List.any_cons, Bool.or_eq_false_iff] at h
+    simp only [List.cons_append, bump, h.1, Bool.false_eq_true, ↓reduceIte, ih h.2]
+
+/-- `Bump` at the first match. -/
+theorem bump_cons_match (x : DoneItem) (r : List DoneItem) (m : Fact) (d : Int) (h : x.m.equal m = true) :
+    bump (x :: r) m d = { m := x.m, c := x.c + d } :: r := by
+  simp only [bump, h, ↓reduceIte]
+
 end laws
 
 end HraftCheck
