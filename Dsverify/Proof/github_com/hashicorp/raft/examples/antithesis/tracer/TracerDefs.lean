@@ -61,7 +61,7 @@ context `tc.rc` with the names `NewRaft` allocated (helper sv: unknown when the 
 `NewRaft`; the client's predicates do not depend on them). -/
 def attP (t : Loc) (tc : TracerCtx GF) : IProp GF :=
   iprop(∃ (r : Loc) (nm : github_com.hashicorp.raft.RNames),
-    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"r"] ↦□ r ∗
+    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"r"] ↦□ r ∗ ⌜r ≠ null⌝ ∗
     isRaft r tc.γ { tc.rc with names := nm } tc.i)
 
 /-- (helper sv) A commit index's provenance does not depend on raft's internal names. -/
@@ -185,10 +185,50 @@ open github_com.hashicorp.raft (stateN) in
 /-- (helper ty) **A role report off raft's main goroutine** (`syncRole`'s step, under `roleMu`, from the
 role last reported `old`): raft's role `st` is peeked at the read (`Raft.State()`'s third form, hook R6's
 mirror `rc.hk.elect.role`, at `⊤ ∖ stateN`, on any goroutine), with `roleR old` in hand, and then reported
-as `roleStep` does. -/
+as `roleStep` does. (helper rp) The peek is also lent the `state` cell's half of raft's role ghost
+(`rc.dur.role`) at `st`: a caller holding a write window's quarter (`roleW`) learns the role read is the
+window's. -/
 def syncStep (tc : TracerCtx GF) (Q : IProp GF) : IProp GF :=
-  iprop(∀ old : GoString, tc.roleR old -∗ ∀ st : w32, tc.rc.hk.elect.role tc.i st ={⊤ \ ↑stateN}=∗
-    tc.rc.hk.elect.role tc.i st ∗ roleStep1 tc old (roleNameV (uint.nat st)) Q)
+  iprop(∀ old : GoString, tc.roleR old -∗ ∀ st : w32,
+    tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half st ={⊤ \ ↑stateN}=∗
+    tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half st ∗
+    roleStep1 tc old (roleNameV (uint.nat st)) Q)
+
+/-- (helper rp) **`Attach` has run** (persistent): the `attached` channel is closed (its broadcast `.Done`),
+so `raftOrNil()` returns the `*Raft` (`raftOrNil`'s spec at `dn = true`); `await` gives it. -/
+def attDone (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) : IProp GF :=
+  iprop(∃ ch : GoChan,
+    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"attached"] ↦□ ch ∗
+    ownBroadcastChan ch γa (attP t tc) .Done)
+
+instance attDone_persistent (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) :
+    Persistent (attDone (GF := GF) t tc γa) := by
+  unfold attDone; infer_instance
+
+/-- (helper rp) **What `syncRole()` asks of its caller**: once `Attach` has run (`dn = true`, the caller holds
+`attDone`), the report step `syncStep tc Q`; otherwise `Q` (no `*Raft` yet: nothing read nor reported) as
+well. -/
+def syncArg (tc : TracerCtx GF) (dn : Bool) (Q : IProp GF) : IProp GF :=
+  match dn with
+  | true => syncStep tc Q
+  | false => iprop(Q ∧ syncStep tc Q)
+
+theorem syncArg_false (tc : TracerCtx GF) (Q : IProp GF) :
+    iprop(Q ∧ syncStep tc Q) ⊢ syncArg tc false Q := .rfl
+
+theorem syncArg_true (tc : TracerCtx GF) (Q : IProp GF) : syncStep tc Q ⊢ syncArg tc true Q := .rfl
+
+/-- (helper rp) **What `beforeWrite(pre)` asks of its caller**: unless `pre` (`NewRaft`'s own writes), `Attach`
+has run and the sync is made (`syncStep tc Q`); with `pre`, maybe not (`Q` as well). -/
+def syncArgPre (tc : TracerCtx GF) (pre : Bool) (Q : IProp GF) : IProp GF :=
+  match pre with
+  | false => syncStep tc Q
+  | true => iprop(Q ∧ syncStep tc Q)
+
+/-- (helper rp) The `attDone` premise at `dn = false`: nothing. -/
+theorem attDone_false (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) :
+    ⊢ (⌜false = true⌝ -∗ attDone (GF := GF) t tc γa) := by
+  iintro %h; cases h
 
 end defs
 

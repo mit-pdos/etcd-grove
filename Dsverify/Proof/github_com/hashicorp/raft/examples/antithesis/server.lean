@@ -561,7 +561,7 @@ theorem server.wp_proof
   wp_apply (wp_NewRaft hTB cp c _ _ _ ⟨_, #snp⟩ _ ch T.γ (sidOf (W64 (j : Int)))
       (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) _ (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) t)
     $$ [$Hcp $HFSM $HLH $HSH $HSS $Heof $HT $Hinv $Himg $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
-      $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $Hmir] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
+      $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $Hmir] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, %Hrnn⟩
   · isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, hresp, hrole⟩
     isplitr; · ipureintro; exact tracer.tfsm_fsmNotBatching f
     isplitr; · ipureintro; go_type_set
@@ -579,6 +579,7 @@ theorem server.wp_proof
   wp_apply (wp_Attach tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa r names)
     $$ [Hatok]
   · dsimp only [tcOf]; iframe Hatok; iframe #
+    try (ipureintro; exact Hrnn)
   try wp_auto
   -- the API
   wp_apply (wp_SvcNew r fsm _ _ T.γ { rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') with names := names }

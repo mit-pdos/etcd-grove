@@ -77,8 +77,11 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       ipersist Hf
       try wp_auto
       ihave Hstep := syncLaw_open tc $$ Hsync
-      wp_apply wp_syncRole t tc γa iprop(True) $$ [$Htr Hstep]
-      · isplit
+      wp_apply wp_syncRole t tc γa false iprop(True) $$ [$Htr Hstep]
+      · isplitr
+        · iapply attDone_false
+        iapply syncArg_false
+        isplit
         · itrivial
         · iexact Hstep
       try wp_auto
@@ -168,8 +171,11 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       ipersist Hf
       try wp_auto
       ihave Hstep := syncLaw_open tc $$ Hsync
-      wp_apply wp_syncRole t tc γa iprop(True) $$ [$Htr Hstep]
-      · isplit
+      wp_apply wp_syncRole t tc γa false iprop(True) $$ [$Htr Hstep]
+      · isplitr
+        · iapply attDone_false
+        iapply syncArg_false
+        isplit
         · itrivial
         · iexact Hstep
       try wp_auto
@@ -236,8 +242,11 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       ipersist Hf
       try wp_auto
       ihave Hstep := syncLaw_open tc $$ Hsync
-      wp_apply wp_syncRole t tc γa iprop(True) $$ [$Htr Hstep]
-      · isplit
+      wp_apply wp_syncRole t tc γa false iprop(True) $$ [$Htr Hstep]
+      · isplitr
+        · iapply attDone_false
+        iapply syncArg_false
+        isplit
         · itrivial
         · iexact Hstep
       try wp_auto
@@ -304,8 +313,11 @@ theorem tracedTransport.deliverOne.wp_proof (wp_syncRole : Tracer.syncRole.spec 
       ipersist Hf
       try wp_auto
       ihave Hstep := syncLaw_open tc $$ Hsync
-      wp_apply wp_syncRole t tc γa iprop(True) $$ [$Htr Hstep]
-      · isplit
+      wp_apply wp_syncRole t tc γa false iprop(True) $$ [$Htr Hstep]
+      · isplitr
+        · iapply attDone_false
+        iapply syncArg_false
+        isplit
         · itrivial
         · iexact Hstep
       try wp_auto

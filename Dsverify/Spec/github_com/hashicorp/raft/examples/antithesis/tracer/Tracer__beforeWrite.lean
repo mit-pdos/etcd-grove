@@ -28,12 +28,15 @@ open github_com.hashicorp.raft (StableOp LogOp StableAbs LogAbs isStableStore is
 open github_com.hashicorp.raft.proto (RLog)
 
 /-- `t.beforeWrite(pre)`: unless `pre`, once `Attach` has run; then the reply in flight reported if raft has
-given it (`flushReply`), and the node's role (the caller's `syncLaw`). -/
+given it (`flushReply`), and the node's role (`syncRole`, the caller's step `syncArg`: (helper rp) the caller's
+`Q` after the sync, e.g. a write's window with the role reported pinned to it; unless `pre`, `Attach` has run,
+so the sync is made). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.beforeWrite.spec : Prop :=
-  ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (pre : Bool),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ syncLaw tc }}
+  ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (pre : Bool) (Q : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗
+      syncArgPre tc pre Q }}
     (App (Val (t @!! go.GoType.PointerType Tracer.ty @!! go!"beforeWrite")) (Val #pre))
-  {{ RET #(); True }}
+  {{ RET #(); Q }}
 
 end spec
 

@@ -84,23 +84,26 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
 variable [rsem : github_com.hashicorp.raft.Assumptions]
 
-/-- **A stable store write's report** (the caller's step): with raft's window for `op`, the report of `op`
-(`stEvV`), which gives back the window, the armed token, and the step from the made token back to the
-report state. -/
+/-- **A stable store write's report** (the caller's step): with raft's window for `op`, (helper rp) first the
+wrapper's role sync (`beforeWrite`'s `syncArgPre`, made unless `pre`, `NewRaft`'s own writes; the caller's `P` after it:
+e.g. the window with the role reported pinned to it), then the report of `op` (`stEvV`), which gives back the
+window, the armed token, and the step from the made token back to the report state. -/
 def stWriteLaw (tc : TracerCtx GF) (Ws Ar Cl : StableOp → IProp GF) : IProp GF :=
-  iprop(□ ∀ (op : StableOp) (r : Nat), Ws op -∗
-    emitStep tc.sc (stEvV op) r (fun r' => iprop(Ws op ∗ Ar op ∗ (Cl op ={⊤}=∗ tc.sc.R r'))))
+  iprop(□ ∀ (op : StableOp) (pre : Bool), Ws op -∗ ∃ P : IProp GF, syncArgPre tc pre P ∗
+    (P -∗ ∀ r : Nat, emitStep tc.sc (stEvV op) r (fun r' => iprop(Ws op ∗ Ar op ∗ (Cl op ={⊤}=∗ tc.sc.R r')))))
 
 instance stWriteLaw_persistent (tc : TracerCtx GF) (Ws Ar Cl : StableOp → IProp GF) :
     Persistent (stWriteLaw (GF := GF) tc Ws Ar Cl) := by
   unfold stWriteLaw; infer_instance
 
 /-- **A log store append's report** (the caller's step): with raft's window for a non-empty `StoreLogs` of
-`es` at `first..`, the report `log.store` (`evLogStore(first, entriesOf(logs))`), as `stWriteLaw`. -/
+`es` at `first..`, the report `log.store` (`evLogStore(first, entriesOf(logs))`), as `stWriteLaw` (its sync
+always made: every append waits for `Attach`). -/
 def logWriteLaw (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF) : IProp GF :=
-  iprop(□ ∀ (first : Nat) (es : RLog) (r : Nat), ⌜es ≠ []⌝ -∗ Wl (.store first es) -∗
+  iprop(□ ∀ (first : Nat) (es : RLog), ⌜es ≠ []⌝ -∗ Wl (.store first es) -∗ ∃ P : IProp GF,
+    syncArgPre tc false P ∗ (P -∗ ∀ r : Nat,
     emitStep tc.sc (evLogStoreV (W64 (first : Int)) (entsOf es)) r
-      (fun r' => iprop(Wl (.store first es) ∗ Ar (.store first es) ∗ (Cl (.store first es) ={⊤}=∗ tc.sc.R r'))))
+      (fun r' => iprop(Wl (.store first es) ∗ Ar (.store first es) ∗ (Cl (.store first es) ={⊤}=∗ tc.sc.R r')))))
 
 instance logWriteLaw_persistent (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF) :
     Persistent (logWriteLaw (GF := GF) tc Wl Ar Cl) := by
@@ -108,14 +111,15 @@ instance logWriteLaw_persistent (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp 
 
 /-- **A log store delete's report** (the caller's step): with raft's window for a `DeleteRange(mn, mx)`, the
 report `log.delete` (`delEvV`) of the store's `FirstIndex()` read `first` and, with `FCommit`, of a commit
-index `c` raft's `CommitIndex()` returned (its provenance), as `stWriteLaw`. -/
+index `c` raft's `CommitIndex()` returned (its provenance), as `stWriteLaw` (its sync first, made unless the
+write is `NewRaft`'s own, `pre`). -/
 def logDelLaw (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF) : IProp GF :=
-  iprop(□ ∀ (main : Bool) (mn mx first : w64) (c : Option w64) (r : Nat),
-    Wl (.del main (uint.nat mn) (uint.nat mx)) -∗
+  iprop(□ ∀ (main pre : Bool) (mn mx : w64), Wl (.del main (uint.nat mn) (uint.nat mx)) -∗ ∃ P : IProp GF,
+    syncArgPre tc pre P ∗ (P -∗ ∀ (first : w64) (c : Option w64) (r : Nat),
     (∀ c0 : w64, ⌜c = some c0⌝ -∗ github_com.hashicorp.raft.cidxProv tc.γ tc.rc tc.i (uint.nat c0)) -∗
     emitStep tc.sc (delEvV mn mx first c) r
       (fun r' => iprop(Wl (.del main (uint.nat mn) (uint.nat mx)) ∗ Ar (.del main (uint.nat mn) (uint.nat mx)) ∗
-        (Cl (.del main (uint.nat mn) (uint.nat mx)) ={⊤}=∗ tc.sc.R r'))))
+        (Cl (.del main (uint.nat mn) (uint.nat mx)) ={⊤}=∗ tc.sc.R r')))))
 
 instance logDelLaw_persistent (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF) :
     Persistent (logDelLaw (GF := GF) tc Wl Ar Cl) := by

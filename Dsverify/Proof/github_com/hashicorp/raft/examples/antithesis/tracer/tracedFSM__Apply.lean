@@ -51,10 +51,13 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   iunfold isTracer at Htr'
   icases Htr' with ⟨%sk, %ch, %rm, %fm, #Hsk, #Hsink, -, -, -, -, -, -⟩
   wp_auto
-  wp_apply wp_await t tc γa $$ [$Htr] as #Hatt
+  wp_apply wp_await t tc γa $$ [$Htr] as ⟨#Hatt, -⟩
   ihave Hstep := syncLaw_open tc $$ Hsync
-  wp_apply wp_syncRole t tc γa iprop(True) $$ [$Htr Hstep]
-  · isplit
+  wp_apply wp_syncRole t tc γa false iprop(True) $$ [$Htr Hstep]
+  · isplitr
+    · iapply attDone_false
+    iapply syncArg_false
+    isplit
     · itrivial
     · iexact Hstep
   ihave #Hl' := Hl
@@ -67,7 +70,7 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   wp_auto
   wp_apply wp_entryOf l k e $$ [$Hl] as %g %Hg
   iunfold attP at Hatt
-  icases Hatt with ⟨%r, %nm, #Hr, #Hraft⟩
+  icases Hatt with ⟨%r, %nm, #Hr, -, #Hraft⟩
   wp_auto
   wp_apply wp_CommitIndex r tc.γ { tc.rc with names := nm } tc.i $$ [$Hraft] as %c #Hcp
   ihave #Hcp := cidxProv_names _ _ _ _ _ $$ Hcp

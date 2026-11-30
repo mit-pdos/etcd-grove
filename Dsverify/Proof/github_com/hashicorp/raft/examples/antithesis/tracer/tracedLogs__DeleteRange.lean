@@ -56,8 +56,12 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
   ihave #Hpr : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft $$ []
   · iPkgInit
   wp_auto
-  wp_apply wp_raftOrNil t tc γa $$ [$Htr] as %r0 -
-  wp_apply wp_beforeWrite t tc γa _ $$ [$Htr $Hsync]
+  ihave #Hdf : (⌜false = true⌝ -∗ attDone t tc γa) $$ []
+  · iapply attDone_false
+  wp_apply wp_raftOrNil t tc γa false $$ [$Htr $Hdf] as %r0 -
+  iunfold logDelLaw at Hlaw
+  ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %main %(decide (r0 = null)) %mn %mx HW
+  wp_apply wp_beforeWrite t tc γa _ P $$ [$Htr $Hsy] as HP
   try wp_auto
   -- the store's first index
   wp_bind (App (Val #(methods _ _ _)) _)
@@ -65,7 +69,7 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
   iintro %first Htok
   wp_auto
   wp_apply wp_evLogDelete mn mx first as %p Hp
-  wp_apply wp_raftOrNil t tc γa $$ [$Htr] as %r #Hr
+  wp_apply wp_raftOrNil t tc γa false $$ [$Htr $Hdf] as %r #Hr
   -- raft attached and the end of the log deleted: its commit index
   wp_join iprop(∃ c : Option w64, rtok tid ∗ EtcdGrove.HraftTrace.eventOwn p (delEvV mn mx first c) ∗
       (∀ c0 : w64, ⌜c = some c0⌝ -∗ github_com.hashicorp.raft.cidxProv tc.γ tc.rc tc.i (uint.nat c0)) ∗
@@ -77,7 +81,7 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
     iframe Htok Hp s max ev r
     iintro %c0 %h
     cases h
-  · icases Hr with (%Hrn | ⟨%nm, #Hraft⟩)
+  · icases Hr with (%Hrn | ⟨%hrn, %nm, #Hraft⟩)
     · exact absurd Hrn Hif
     wp_bind (App (Val #(methods _ _ _)) _)
     iapply HLast $$ Htok
@@ -117,10 +121,9 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
   wp_apply wp_Begin sk tc.sc p (delEvV mn mx first c)
       (fun r => iprop(Wl (.del main (uint.nat mn) (uint.nat mx)) ∗ Ar (.del main (uint.nat mn) (uint.nat mx)) ∗
         (Cl (.del main (uint.nat mn) (uint.nat mx)) ={⊤}=∗ tc.sc.R r)))
-      $$ [$Hsink $Hp HW] as ⟨%r', Hheld, -, HW, HAr, HCl⟩
+      $$ [$Hsink $Hp HP Hrep] as ⟨%r', Hheld, -, HW, HAr, HCl⟩
   · iintro %r
-    iunfold logDelLaw at Hlaw
-    iapply Hlaw $$ %main %mn %mx %first %c %r HW Hc
+    iapply Hrep $$ HP %first %c %r Hc
   try wp_auto
   wp_bind (App (App (Val #(methods _ _ _)) _) _)
   iapply (wp_wand (Φ := fun v => iprop(⌜v = #interface.nil⌝ ∗ Cl (.del main (uint.nat mn) (uint.nat mx)) ∗
