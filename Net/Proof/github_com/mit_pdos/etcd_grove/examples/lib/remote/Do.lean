@@ -126,7 +126,7 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
       ipureintro; rfl
   iintro %v ⟨%Hv, tries⟩
   subst Hv
-  wp_auto
+  wp_auto_lc 1
   wp_apply (EtcdGrove.linkv.wp_NewProph_typed (τ := w64) wp_NewProph) as %p %xs Hp
   wp_apply (EtcdGrove.linkv.wp_NewProph_typed (τ := w64) wp_NewProph) as %q %ys Hq
   obtain ⟨known, kt, hkt, hkn, hku⟩ : ∃ (known : Bool) (kt : Nat), kt < T ∧
@@ -138,7 +138,7 @@ theorem Do.wp_proof_svc (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I
     · exact ⟨false, 0, by omega, fun h => absurd h (by simp),
         fun _ k hk hh => h ⟨k, hk, hh⟩⟩
   iapply fupd_wp
-  imod Hch $$ %known %(prophBytes ys) with Hk
+  imod Hch $$ %known %(prophBytes ys) Hlc1 with Hk
   imodintro
   ihave ⟨%Φb, HX, HL, %hΦb, Hfin⟩ : iprop(∃ Φb : O → IProp GF, (if known then iprop(True) else Ψ) ∗
       S.upd i Φb ∗ ⌜known = false → Φb = Fu⌝ ∗
@@ -433,7 +433,7 @@ theorem Do.wp_proof (wp_attempt : attempt.spec (GF := GF) (hG := hG) (I := I) (O
         iexact HL
       · simp only [RBase.doSvc, hw, ↓reduceIte]
         ipureintro; trivial
-    iintro %known %bs
+    iintro %known %bs -
     imod Hch $$ %known %bs with Hk
     imodintro
     cases known

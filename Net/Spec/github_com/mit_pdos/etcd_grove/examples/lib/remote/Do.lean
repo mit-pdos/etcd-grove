@@ -42,7 +42,9 @@ variable {St I O : Type} [Pos.Countable I] [Pos.Countable O]
 describing `i` (`S.ivAt x i`), and an answered output described by the returned value as the dialer's
 `DecOut` returns it (`S.ovRcv v o`; an unknown output is one of `S.unkOut i`). An
 output that is an unknown one (`S.isUnk o`) is returned as unknown: with `Ψ` and the update with no result's
-facts of it (`Fu o`), as the unknown answer is (the slot's update with no result is `S.upd i Fu`). `Do.spec`
+facts of it (`Fu o`), as the unknown answer is (the slot's update with no result is `S.upd i Fu`). The choice
+gets a later credit (`£ 1`, K10-13: a caller whose update is under a `▷`, as lintest's atomic update, strips it
+when it commits at the choice). `Do.spec`
 is its instance at a store's fixed-value service (`RBase.doSvc`, `Fu` trivial). -/
 abbrev Do.spec_svc : Prop :=
   ∀ (S : DoSvc GF I O) (a : GoString) (x : GoInterface) (i : I) (Φ : O → IProp GF) (Ψ : IProp GF)
@@ -50,7 +52,7 @@ abbrev Do.spec_svc : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote ∗ mapCtx (Gg := hG.goose_globalGS) (I := I) ∗ svcAddr (Gg := hG.goose_globalGS) S.toRSvc a ∗
       doCodecOk S cd ∗ S.ivAt x i ∗ budUnits (Gg := hG.goose_globalGS) a readTries ∗
       (if S.isWrite i then iprop(True) else □ S.upd i Fu) ∗
-      (∀ (known : Bool) (bs : List w8), |={⊤}=> if known then
+      (∀ (known : Bool) (bs : List w8), £ 1 -∗ |={⊤}=> if known then
         (∃ Φb : O → IProp GF, S.upd i Φb ∗
           (∀ o, ⌜S.encOut o = bs ∧ S.isUnk o = false⌝ -∗ Φb o -∗ £ 1 ={⊤}=∗ Φ o))
         else (Ψ ∗ S.upd i Fu)) }}
