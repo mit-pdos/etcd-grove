@@ -4,7 +4,8 @@
 
 `walDecodeFiles_running`'s premises (`walDecodeFiles_running_end`'s proof, kept as a statement): the files
 of the segments from the `p`-th on are full files of the chain's segments then the last, one chain from
-CRC 0 (a cut file starts with a CRC record), with nothing accepted at the end (`filesOk_running`); and on a
+CRC 0 (a cut file starts with a CRC record), with nothing but a `Type`-0 record accepted at the end
+(`StopAt`, `filesOk_running`); and on a
 WAL with its tail idle, the named segments from the `kk`-th on (`walFilesOk`, as
 `walReadFiles_running_end`). `filesAt_start` then starts a fresh decoder on them.
 -/
@@ -45,8 +46,8 @@ theorem filesOk_running {C : WalCodec} (hC : C.Ok) (M : WalMarshal) (md : List w
     (hfit : RecsFit C (recsOfSegs C M md (A ++ [Sl]))) (hfitY : RecsFit C Y)
     (hchY : ChainOk C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) Y)
     (hpre : recFrames C (lastRecs C M md A Sl ++ Y) <+: last)
-    (hend : ∀ r len c', decStep C true last (recFrames C (lastRecs C M md A Sl ++ Y)).length
-      (chainEnd C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) Y) ≠ .accept r len c') :
+    (hend : StopAt C true last (recFrames C (lastRecs C M md A Sl ++ Y)).length
+      (chainEnd C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) Y)) :
     FilesOk C 0#32 ((chainSegs C 0#32 (segsDs M md true [] A)).drop p) (lastRecs C M md A Sl ++ Y)
       last := by
   generalize hL : chainSegs C 0#32 (segsDs M md true [] A) = L
@@ -154,7 +155,7 @@ theorem walFilesAt {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {la
   rw [hfiles]
   have hfit : RecsFit C (recsOfSegs C Mr d.metadata (A ++ [Sl])) := by
     rw [← hsplit, ← hSs]; exact hab.fit
-  have hpendS := hab.tailStop
+  have hpendS := hab.tailStop -- stage 2: the strong `PendStop`, read weak (`PendStop.toT`)
   rw [hSs, hsplit] at hpendS
   obtain ⟨-, -, h3, h4, -, h6, h7, h8⟩ := hTL
   generalize hS : segStream C Mr d lay.cuts lay.cuts.length = S at *
@@ -164,14 +165,15 @@ theorem walFilesAt {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {la
   obtain ⟨es, -, hfE, hpX, hendX⟩ : ∃ es : List EntryM, (es ≠ [] → lay.z0 = S.length) ∧
       RecsFit C (chainRecs C c (pendDs Mr es)) ∧
       recFrames C (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es)) <+: segImg gL ∧
-      ∀ r len c', decStep C true (segImg gL)
+      StopAt C true (segImg gL)
         (recFrames C (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es))).length
-        (chainEnd C c (chainRecs C c (pendDs Mr es))) ≠ .accept r len c' := by
+        (chainEnd C c (chainRecs C c (pendDs Mr es))) := by
     by_cases hz : lay.z0 < S.length
     · refine ⟨[], fun h => absurd rfl h, fun _ h => by simp [pendDs, chainRecs] at h, ?_, ?_⟩
       · simp only [pendDs, List.map_nil, chainRecs, List.append_nil]
         rw [himg, ← hstreamL]; exact List.prefix_append _ _
-      · intro r len c'
+      · apply StopAt.of_ne
+        intro r len c'
         simp only [pendDs, List.map_nil, chainRecs, List.append_nil]
         rw [← hstreamL]
         apply decStep_zeros_any C true (z := lay.old.length - S.length)
@@ -188,16 +190,15 @@ theorem walFilesAt {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {la
         have : S = lay.old.take S.length := by rw [← hz0, ← h7, hz0, List.take_length]
         conv => lhs; arg 1; rw [this]
         exact List.take_append_drop _ _
-      obtain ⟨es, hfE, hpE, hrE⟩ := hpendS hz0
+      obtain ⟨es, hfE, hpE, hrE⟩ := (hpendS hz0).toT
       have hSo : S = lay.old.take lay.z0 := by rw [hz0, ← hold, himg, List.take_left' rfl]
       refine ⟨es, fun _ => hz0, hfE, ?_, ?_⟩
       · rw [hold, recFrames_append, ← hstreamL]
         obtain ⟨t, ht⟩ := hpE
         refine ⟨t, ?_⟩
         rw [List.append_assoc, ht, hSo, List.take_append_drop]
-      · intro r len c'
-        rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]
-        exact hrE r len c'
+      · rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]
+        exact hrE
   subst hc
   apply filesAt_start
   exact filesOk_running hC Mr d.metadata A Sl (lay.first + kk) (segImg gL) _ hfit hfE (hchE es) hpX hendX

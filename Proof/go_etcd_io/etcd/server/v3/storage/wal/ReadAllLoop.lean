@@ -145,7 +145,7 @@ theorem readFiles_dec {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmar
     (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
     (hkk : kk < lay.segs.length) :
     ∀ r ∈ (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs, RecDec U r := by
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr kk hkk
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running_strong hC hab hex hwr kk hkk
   rw [hrun]
   intro r hr
   rcases List.mem_append.1 hr with hr | hr
@@ -225,6 +225,23 @@ theorem recsOfSegs_md {C : WalCodec} {M : WalMarshal} (md : List w8) (Ss : List 
   intro r hr ht
   exact dsMd_segsDs (M := M) md true [] Ss _ (mem_chainRecs hr) ht
 
+/-- **Stage-2 scaffold** (W1 Type bytes, `notes/axiom-review/w1-typebytes-design.md` §12 (b)): no record the
+reader reads from the pinned segments has `Type` 0 (`walReadFiles_running_strong`: today's strong `tailStop`).
+Stage 3 replaces its uses (`TornOk`). -/
+theorem readFiles_typ {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
+    {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
+    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
+    (hkk : kk < lay.segs.length) :
+    ∀ r ∈ (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs, r.typ ≠ 0#64 := by
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running_strong hC hab hex hwr kk hkk
+  rw [hrun]
+  intro r hr h0
+  rcases List.mem_append.1 hr with hr | hr
+  · exact histRec_typ_ne_zero C Mr _ _ r (List.mem_of_mem_drop hr) h0
+  · have ht := typOk_chainRecs C _ (pendDs Mr es) (dsTyp_pendDs Mr es) r hr
+    simp only [TypOk, h0] at ht
+    simp at ht
+
 /-- **What the reader reads from the pinned segments carries the metadata** (over
 `walReadFiles_running`). -/
 theorem readFiles_md {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
@@ -232,7 +249,7 @@ theorem readFiles_md {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
     (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
     (hkk : kk < lay.segs.length) :
     ∀ r ∈ (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs, RecMd d.metadata r := by
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr kk hkk
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running_strong hC hab hex hwr kk hkk
   rw [hrun]
   intro r hr
   rcases List.mem_append.1 hr with hr | hr

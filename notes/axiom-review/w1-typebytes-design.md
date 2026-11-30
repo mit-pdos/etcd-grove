@@ -519,3 +519,30 @@ on, and the torn `Save`'s later frames (its state record) can validate a danglin
   move the WIP's edits to `PendStopT`.
 - (c) merge stages 2 and 3: the ledger entry and VSE's/`ReadAll`'s spec changes now (hard stop for review).
 - (a) as planned is not closable.
+
+## 13. W1T-7 (2026-11-30): stage 2 under option (b), the scaffold (decided by etcd-grove-03)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`. `tailStop` stays today's strong `PendStop` (`Abs.lean` untouched);
+the WIP's weak-`PendStop` edits are read as `PendStopT` (`(hab.tailStop hz).toT` at each use). Done and checked:
+- **Reader core, final form:** `walDecodeFiles_running(_recs/_end)` over `StopAt`; `walReadFiles_running` concludes
+  `∃ Y, head typ 0 ∧ (Y ≠ [] → TailTorn C Mr d lay) ∧ recs = … ++ pend ++ Y` (the torn link proved: `Y` is what the
+  reader reads after the pending run at `z0`, `walDecodeFrom_pend`); `walReadFiles_running_end` with its `Z`.
+- **`FilesAt`, option (A):** `FilesOk`'s end `StopAt`; `filesAt_ok … ∨ r.typ = 0`; `filesAt_fail`: the head of
+  `rdRest` has `typ = 0`; `filesOk_running` takes `StopAt`; `walFilesAt`'s tail obtain is weak.
+- **Scaffold lemmas (stage 3 replaces every use by `TornOk`):** `walReadFiles_running_strong` (`ReadAllFiles`),
+  `walReadFiles_running_end_strong` (`ReadAllEnd`: `Z = []` since the pending run's records are entries), both from
+  `WalAbsD.not_tailTorn`; `readFiles_typ` (`ReadAllLoop`), `readFiles_typ'` (`ReadAllInv`): no read record of `Type` 0.
+  Users renamed to `_strong` (`ReadAllLoop` ×2, `ReadAllLoopP`, `ReadAllPure`, `ReadAllSegment`, `ReadAllWFPure`,
+  `UnsavedDefs` ×2, `VsePure`, `WAL__ReadAll`); `vse_step`/`vse_exit_streams` take `hR0z : ∀ y ∈ R0.recs, y.typ ≠ 0`
+  (closing the `Type`-0 exits), passed from `readFiles_typ'` in `validSnapshotEntriesPinned`.
+- **Not done (stage 2's rest):** `RepairDecode` (`walRepairFile`: `PendStop` via `StopAt.of_ne`, `RepairFile.stop` as
+  `StopAt`; users `Repair:280`, `RepairReg:81`, `RzRep`), `ZeroToEnd.specWalTail`'s pure premise and its discharge in
+  `WAL__ReadAll`, and (optional) the `ReadAll` users' `Y = []` from the fold (`readAllFoldP_typ0`) instead of `_strong`.
+  The WIP's `TailCrash*` edits (`/shared/tmp/w1type/split/06-09.diff`, the W1 bytes-8-9 exclusion) are stage 5's.
+
+**Build `20261130-144531-1803090` (full): RED, one module.** `Unsaved.lean` (errors at 401, 402, 531, 570, 613, 638,
+666, 726; its importers not built) is a seventh caller of `vse_exit_streams`/`vse_step` (or `filesAt_*`) that the
+edit missed: pass it `hR0z` (from `readFiles_typ'`, as in `validSnapshotEntriesPinned`) and destructure the new
+forms. Nothing committed; the whole diff (Lean and these notes) is `/shared/tmp/w1type/w1t7-wip.patch`
+(`git apply` on `4e79a78ddd`). Next: fix `Unsaved`, rebuild, commit, the TCB checks, then `RepairDecode` and
+`ZeroToEnd.specWalTail`.

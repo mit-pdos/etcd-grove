@@ -288,7 +288,7 @@ theorem rdLoopP_eof_wal {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnm
         crcAfter C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (pendDs Mr es) ∧
       (accP ≠ [] → pOff = lay.wr ∧
         pC = chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) := by
-  obtain ⟨es, hes, hrec, hoff, hcrc, fl, hreach⟩ := walReadFiles_running_end hC hab hex hwr kk hkk
+  obtain ⟨es, hes, hrec, hoff, hcrc, fl, hreach⟩ := walReadFiles_running_end_strong hC hab hex hwr kk hkk
   rw [rdRest_start, hrec] at hR
   have hY : ∀ r ∈ chainRecs C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
       (pendDs Mr es), r.typ = entryType := by

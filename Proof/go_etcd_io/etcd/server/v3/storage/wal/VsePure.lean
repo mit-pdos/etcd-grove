@@ -483,7 +483,7 @@ theorem vseOut_running {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnma
   obtain ⟨hcp, hlt, hfl⟩ := hab.cuts
   obtain ⟨hcut, -⟩ := hab.cut
   have hle : ∀ b ∈ lay.cuts, b ≤ (histM d).length := fun b hb => cut_le_length (hcp b hb)
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr 0 hkk
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running_strong hC hab hex hwr 0 hkk
   rw [List.drop_zero, Nat.add_zero] at hrun
   rw [hrun, List.map_append, chainRecs_map]
   unfold pendDs

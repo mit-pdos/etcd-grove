@@ -192,6 +192,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
     rwa [List.drop_zero, ← hbs] at this
   have hR0 := readFiles_ok' walCodec_ok hU habs hid.1 hid.2.1 0 lay.segs List.drop_zero
     habs.nonempty (fs.map (·.bs)) hbs
+  -- stage 2 (design §12 (b)): no `Type`-0 record, from today's strong `tailStop` (stage 3: `TornOk`)
+  have hR0z := readFiles_typ' walCodec_ok habs hid.1 hid.2.1 0 lay.segs List.drop_zero
+    habs.nonempty (fs.map (·.bs)) hbs
   have hres := vseOut_running walCodec_ok hU habs hid.1 hid.2.1
   ihave %hnn := decEnv_nonnil IoE eof ueof $$ Hde
   irename «$r0» => Hrec0
@@ -243,7 +246,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
     iunfold decPost at Hpost
     icases Hpost with ⟨Hpb, #Hans, #Hue⟩
     ihave ⟨Hall, #Hcase⟩ := vse_exit_streams walCodec_ok dec rcp IoE eof ueof fs fsD kD off c
-      (GoInterface.ok ei) _ acc hL hFAi hLOi hkD (by simp) $$ [Hpb Hleft]
+      (GoInterface.ok ei) _ acc hL hFAi hLOi hkD (by simp) hR0z $$ [Hpb Hleft]
     · iframe
     ihave ⟨HS, Hclo⟩ := vse_close dir lay.segs fs fls lfs htie hcbs $$ [Hall]
     · iframe Hall; iexact Hfrf
@@ -507,7 +510,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
     (try wp_auto)
     wp_apply wp_GetType $$ Hr as Hr
     have hdec0 : ¬ (r.typ = crcType ∧ crcRecBad c' r) → RecDec U r := fun hnc =>
-      (hR0 r (vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 hnc).1).1
+      (hR0 r (vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 hnc hR0z).1).1
     wp_if_destruct
     · -- SnapshotType
       have hT : r.typ = snapshotType := Hif
@@ -515,7 +518,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
       have hn2 : r.typ ≠ stateType := by rw [hT]; simp [snapshotType, stateType]
       obtain ⟨p, hp⟩ := (hdec0 (fun h => hn3 h.1)).2.2.1 hT
       obtain ⟨-, hL', hFA', hLO', hkD'⟩ :=
-        vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 (fun h => hn3 h.1)
+        vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 (fun h => hn3 h.1) hR0z
       ihave Hleft := leftS_merge fs fsD kD k hkD $$ [Hleft Hk]
       · iframe
       unfold ownRec
@@ -554,7 +557,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
       have hn3 : r.typ ≠ crcType := by rw [hT]; simp [stateType, crcType]
       obtain ⟨h, hh⟩ := (hdec0 (fun h => hn3 h.1)).2.1 hT
       obtain ⟨-, hL', hFA', hLO', hkD'⟩ :=
-        vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 (fun h => hn3 h.1)
+        vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 (fun h => hn3 h.1) hR0z
       ihave Hleft := leftS_merge fs fsD kD k hkD $$ [Hleft Hk]
       · iframe
       unfold ownRec
@@ -582,7 +585,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
       have hn3 : r.typ ≠ crcType := by rw [hT]; simp [snapDropType, crcType]
       obtain ⟨h, hh⟩ := (hdec0 (fun h => hn3 h.1)).2.2.2 hT
       obtain ⟨-, hL', hFA', hLO', hkD'⟩ :=
-        vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 (fun h => hn3 h.1)
+        vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 (fun h => hn3 h.1) hR0z
       ihave Hleft := leftS_merge fs fsD kD k hkD $$ [Hleft Hk]
       · iframe
       unfold ownRec
@@ -747,7 +750,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
         intro cz hcz hb
         subst hcz
         obtain ⟨-, hL', hFA', hLO', hkD'⟩ :=
-          vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 (fun h => hb h.2)
+          vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 (fun h => hb h.2) hR0z
         rw [hrc] at hL' hFA'
         exact ⟨hL', hFA', hLO', hkD'⟩
       wp_apply wp_LastCRC dec IoE eof (fsD.drop k) off' c' true $$ Hdec as Hdec
@@ -823,7 +826,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
     · -- another type
       have hn3 : r.typ ≠ crcType := Hif
       obtain ⟨-, hL', hFA', hLO', hkD'⟩ :=
-        vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 (fun h => hn3 h.1)
+        vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 (fun h => hn3 h.1) hR0z
       ihave Hleft := leftS_merge fs fsD kD k hkD $$ [Hleft Hk]
       · iframe
       wp_for_post

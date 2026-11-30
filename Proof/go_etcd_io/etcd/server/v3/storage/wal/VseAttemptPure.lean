@@ -292,13 +292,14 @@ theorem vse_step {GF : BundledGFunctors} {C : WalCodec} (hC : C.Ok) {R0 : DecOut
     (hL : VsLoop C R0 acc (fsD.map (·.bs)) off c) (hFA : FilesAt C (fsD.map (·.bs)) off c)
     (hLO : LaterOk C (fsD.map (·.bs))) (hkD : fsD = fs.drop kD)
     (h : goDecode C (fsD.map (·.bs)) off c = .ok r fs' off' c') (hfs : (fsD.drop k).map (·.bs) = fs')
-    (hnc : ¬ (r.typ = crcType ∧ crcRecBad c' r)) :
+    (hnc : ¬ (r.typ = crcType ∧ crcRecBad c' r)) (hR0z : ∀ y ∈ R0.recs, y.typ ≠ 0#64) :
     r ∈ R0.recs ∧ VsLoop C R0 (acc ++ [r]) ((fsD.drop k).map (·.bs)) off' (rdCrc c' r) ∧
       FilesAt C ((fsD.drop k).map (·.bs)) off' (rdCrc c' r) ∧ LaterOk C ((fsD.drop k).map (·.bs)) ∧
       fsD.drop k = fs.drop (kD + k) := by
   subst hfs
   obtain ⟨h1, h2⟩ := vsLoop_ok hL h hnc
-  refine ⟨h1, h2, filesAt_ok hC hFA h hnc, ?_, ?_⟩
+  -- stage 2 (design §12 (b)): `filesAt_ok`'s `Type`-0 exit closed by the scaffold `hR0z`
+  refine ⟨h1, h2, (filesAt_ok hC hFA h hnc).resolve_right (hR0z r h1), ?_, ?_⟩
   · rw [List.map_drop]; exact laterOk_drop hLO k
   · rw [hkD, List.drop_drop]
 

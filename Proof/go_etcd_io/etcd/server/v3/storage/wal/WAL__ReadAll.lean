@@ -683,7 +683,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           have hkk : kk < lay.segs.length := by
             refine Nat.lt_of_not_le fun h => hgne ?_
             rw [← hgs]; exact List.drop_eq_nil_of_le h
-          have hendP := walReadFiles_running_end walCodec_ok hab hex hwr kk hkk
+          have hendP := walReadFiles_running_end_strong walCodec_ok hab hex hwr kk hkk
           have hR0eq : rdRest walCodec (fs.map (·.bs)) 0 0#32 =
               walDecodeFiles walCodec ((lay.segs.drop kk).map segImg) 0#32 := by
             rw [rdRest_start, decFiles_bs hfl (fun k F g h1 h2 => (hfk k F g h1 h2).1), hgs]

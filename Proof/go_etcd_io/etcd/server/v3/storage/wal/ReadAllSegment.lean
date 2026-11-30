@@ -196,7 +196,7 @@ private theorem readAll_segment_records {C : WalCodec} (hC : C.Ok) {M : WalMarsh
     ((walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs.map (fun record => (record.typ, record.data))) =
       (segsDs M d.metadata (decide (p = 0)) (Ss.take p).flatten (Ss.drop p)).flatten ++ pendDs M es := by
   dsimp only
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr kk hkk
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running_strong hC hab hex hwr kk hkk
   refine ⟨es, ?_⟩
   rw [hrun, List.map_append, chainRecs_map]
   congr 1

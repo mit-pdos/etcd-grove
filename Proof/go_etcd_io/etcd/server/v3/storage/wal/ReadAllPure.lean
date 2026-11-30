@@ -110,7 +110,7 @@ theorem readAll_success {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnm
   have hle : ∀ b ∈ lay.cuts, b ≤ (histM d).length := fun b hb => cut_le_length (hcp b hb)
   have hp : lay.first + kk ≤ lay.cuts.length := by omega
   have hk := length_flatten_take_segsOf (I := histM d) hlt hle hp
-  obtain ⟨es, -, hrec⟩ := walReadFiles_running hC hab hex hwr kk hkk
+  obtain ⟨es, -, hrec⟩ := walReadFiles_running_strong hC hab hex hwr kk hkk
   rw [hrec, readAllFoldP_wal hU] at hok
   obtain ⟨sq, ix, hnm, hix, hnb⟩ := hab.nameBound kk g hg
   apply readAll_ok_pure hU d.metadata (histM d) lay.cuts (lay.first + kk) d.cut s stop r ⟨hcp, hlt⟩ hp

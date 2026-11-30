@@ -7,16 +7,19 @@ of the WAL, and a torn record whose `proto.Unmarshal` failed returns it (`GoFail
 `proto.Unmarshal` may fail on bytes that are no record's encoding where the pure reader (`rdRest`, over the
 canonical decoding `C.decRec`) would go on, so a failed `Unmarshal` before the stream's end would end the
 read early. It does not happen on a WAL's files: every frame before the end is the encoder's, whose bytes
-are a record's encoding (`decFrame_ofFrame`), and past the end the reader accepts nothing.
+are a record's encoding (`decFrame_ofFrame`), and past the end the reader accepts nothing but a record of
+`Type` 0 (`StopAt`: a torn frame whose `Type` byte came back zero, which the reader may go on past).
 
 * `FilesOk C c rss R last`: full files holding exactly the frames of `rss`, then a last file whose frames
-  of `R` are a prefix, the records one CRC chain from `c`, and the reader accepting nothing at their end
+  of `R` are a prefix, the records one CRC chain from `c`, and the reader accepting nothing but a `Type`-0
+  record at their end (`StopAt`)
   (`walDecodeFiles_running`'s premises, per file).
 * `FilesAt C fs off c`: the decoder `(fs, off, c)` at the end of a prefix `xs` of the current file's
   records, `c` the chain's value after it, and the rest `FilesOk`.
 * `filesAt_start`: a fresh decoder (offset 0) on `FilesOk` files; `filesAt_ok`: a record step keeps it
-  (`goDecode`'s `.ok`, the reader's CRC check passed: `vsLoop_ok`'s step); `filesAt_fail`: at a failed
-  `Unmarshal`, the reader reads no record from the decoder's state (`(rdRest C fs off c).recs = []`).
+  (`goDecode`'s `.ok`, the reader's CRC check passed: `vsLoop_ok`'s step), unless the record is of `Type` 0
+  (at the last file's end); `filesAt_fail`: at a failed `Unmarshal`, the reader reads from the decoder's state
+  no record, or records headed by a `Type`-0 one.
 -/
 module
 
@@ -40,7 +43,7 @@ variable [GooseExts]
 /-- **Full files, then a last file** (see the file header). -/
 def FilesOk (C : WalCodec) (c : w32) (rss : List (List WalRec)) (R : List WalRec) (last : List w8) : Prop :=
   RecsFit C (rss.flatten ++ R) ∧ ChainOk C c (rss.flatten ++ R) ∧ recFrames C R <+: last ∧
-  ∀ r len c', decStep C true last (recFrames C R).length (chainEnd C c (rss.flatten ++ R)) ≠ .accept r len c'
+  StopAt C true last (recFrames C R).length (chainEnd C c (rss.flatten ++ R))
 
 /-- **The decoder at a frame boundary** (see the file header). -/
 def FilesAt (C : WalCodec) (fs : List (List w8)) (off : Nat) (c : w32) : Prop :=
@@ -151,7 +154,7 @@ theorem filesAt_cur {C : WalCodec} {c0 : w32} {xs ys : List WalRec} (hfit : Recs
 theorem filesAt_ok {C : WalCodec} (hC : C.Ok) :
     ∀ {fs : List (List w8)} {off : Nat} {c : w32} {r : WalRec} {fs' : List (List w8)} {off' : Nat}
       {c' : w32}, FilesAt C fs off c → goDecode C fs off c = .ok r fs' off' c' →
-      ¬ (r.typ = crcType ∧ crcRecBad c' r) → FilesAt C fs' off' (rdCrc c' r) := by
+      ¬ (r.typ = crcType ∧ crcRecBad c' r) → FilesAt C fs' off' (rdCrc c' r) ∨ r.typ = 0#64 := by
   intro fs
   induction fs with
   | nil =>
@@ -190,7 +193,7 @@ theorem filesAt_ok {C : WalCodec} (hC : C.Ok) :
           injection h with e1 e2 e3 e4
           subst e1 e2 e3 e4
           obtain ⟨rfl, rfl, hcr⟩ := recStep_frame hC false hfy hbs (hc ▸ hcy) hd hok
-          refine ⟨c0, xs ++ [r0], ys', rss, R, last, ?_, ?_, Or.inl ⟨?_, hfit', hch', ?_⟩⟩
+          refine Or.inl ⟨c0, xs ++ [r0], ys', rss, R, last, ?_, ?_, Or.inl ⟨?_, hfit', hch', ?_⟩⟩
           · rw [hoff, recFrames_append, List.length_append, recFrames_cons, recFrames_nil,
               List.append_nil]
           · rw [hcr, hc, chainEnd_append]; rfl
@@ -215,12 +218,12 @@ theorem filesAt_ok {C : WalCodec} (hC : C.Ok) :
         · rw [List.append_nil] at hend
           have h1 := decStep_of_recStep' hd hok
           rw [hoff, hc] at h1
-          exact absurd h1 (hend _ _ _)
+          exact Or.inr (hend _ _ _ h1)
         · obtain ⟨t, ht⟩ := hpre
           have hbs : last.drop off = frame (C.encRec y) ++ (recFrames C ys' ++ t) := by
             rw [hoff, ← ht]; exact frames_drop_cons C xs ys' y t
           obtain ⟨rfl, rfl, hcr⟩ := recStep_frame hC true hfy hbs (hc ▸ hcy) hd hok
-          refine ⟨c0, xs ++ [r0], ys', [], [], last, ?_, ?_, Or.inr ⟨rfl, ?_⟩⟩
+          refine Or.inl ⟨c0, xs ++ [r0], ys', [], [], last, ?_, ?_, Or.inr ⟨rfl, ?_⟩⟩
           · rw [hoff, recFrames_append, List.length_append, recFrames_cons, recFrames_nil,
               List.append_nil]
           · rw [hcr, hc, chainEnd_append]; rfl
@@ -228,10 +231,13 @@ theorem filesAt_ok {C : WalCodec} (hC : C.Ok) :
             · rw [← ht]; simp
             · simpa using hend
 
-/-- **At a failed `Unmarshal` the reader reads no record** (see the file header). -/
+/-- **At a failed `Unmarshal` the reader reads no record, or records headed by one of `Type` 0** (see the
+file header; `FilesOk`'s end is `StopAt`, and the model's `Unmarshal` may fail on bytes the pure reader
+accepts as a `Type`-0 record: `notes/axiom-review/w1-restate.md` §28). -/
 theorem filesAt_fail {C : WalCodec} (hC : C.Ok) :
     ∀ {fs : List (List w8)} {off : Nat} {c : w32} {s : WalStop} {fs' : List (List w8)} {off' : Nat}
-      {c' : w32}, FilesAt C fs off c → GoFail C fs off c s fs' off' c' → (rdRest C fs off c).recs = [] := by
+      {c' : w32}, FilesAt C fs off c → GoFail C fs off c s fs' off' c' →
+      ∀ y ∈ (rdRest C fs off c).recs.head?, y.typ = 0#64 := by
   intro fs
   induction fs with
   | nil =>
@@ -276,14 +282,17 @@ theorem filesAt_fail {C : WalCodec} (hC : C.Ok) :
       simp only [List.flatten_nil, List.nil_append] at hfit hch hend
       rcases filesAt_cur hfit hch with rfl | ⟨y, ys', rfl, hfy, hcy, -, -⟩
       · rw [List.append_nil] at hend
-        show (walDecodeFrom C true last off c).recs = []
+        show ∀ y ∈ (walDecodeFrom C true last off c).recs.head?, y.typ = 0#64
         rw [walDecodeFrom_unfold]
         generalize hd : decStep C true last off c = st
         cases st with
-        | stop s0 => rfl
+        | stop s0 => intro y hy; cases hy
         | accept r len c1 =>
           rw [hoff, hc] at hd
-          exact absurd hd (hend _ _ _)
+          intro y hy
+          simp only [List.head?_cons, Option.mem_def, Option.some.injEq] at hy
+          subst hy
+          exact hend _ _ _ hd
       · obtain ⟨t, ht⟩ := hpre
         have hbs : last.drop off = frame (C.encRec y) ++ (recFrames C ys' ++ t) := by
           rw [hoff, ← ht]; exact frames_drop_cons C xs ys' y t

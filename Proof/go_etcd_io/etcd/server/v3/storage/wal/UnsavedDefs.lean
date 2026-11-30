@@ -130,7 +130,7 @@ theorem unsaved_blank {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmar
   have hkk : 0 < lay.segs.length := List.length_pos_iff.2 hne
   obtain ⟨hcp, hlt, -⟩ := hab.cuts
   have hle : ∀ b ∈ lay.cuts, b ≤ (histM d).length := fun b hb => cut_le_length (hcp b hb)
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr 0 hkk
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running_strong hC hab hex hwr 0 hkk
   rw [List.drop_zero, Nat.add_zero, h0, List.take_zero] at hrun
   have hz : (recsOfSegs C Mr d.metadata []).length = 0 := by simp [recsOfSegs, segsDs, chainRecs]
   rw [hz, List.drop_zero] at hrun
@@ -199,7 +199,7 @@ theorem running_typ {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
     ∀ r ∈ (walDecodeFiles C (lay.segs.map segImg) 0#32).recs, WalTypKnown r.typ := by
   intro r hr
   have hkk : 0 < lay.segs.length := List.length_pos_iff.2 hab.nonempty
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr 0 hkk
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running_strong hC hab hex hwr 0 hkk
   rw [List.drop_zero] at hrun
   rw [hrun] at hr
   have hm : (r.typ, r.data) ∈ (segsDs Mr d.metadata true [] (segsOf (histM d) lay.cuts)).flatten ++

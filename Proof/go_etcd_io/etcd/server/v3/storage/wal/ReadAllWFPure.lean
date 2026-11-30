@@ -96,7 +96,7 @@ theorem readFiles_hasMd {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
       td.1 = metadataType := by
   refine ⟨(metadataType, d.metadata), ?_, rfl⟩
   obtain ⟨-, -, hfl⟩ := hab.cuts
-  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr kk hkk
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running_strong hC hab hex hwr kk hkk
   rw [hrun, List.map_append]
   apply List.mem_append_left
   generalize hSs : segsOf (histM d) lay.cuts = Ss

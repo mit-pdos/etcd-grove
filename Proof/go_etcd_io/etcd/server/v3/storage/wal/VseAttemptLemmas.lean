@@ -62,7 +62,7 @@ theorem vse_exit_streams {C : WalCodec} (hC : C.Ok) (d rp : Loc) (IoE : GoInterf
     (eof ueof : GoInterface) (fs fsD : List (DecFile GF)) (kD off : Nat) (c : w32) (e : GoInterface)
     (R0 : DecOut) (acc : List WalRec) (hL : VsLoop C R0 acc (fsD.map (·.bs)) off c)
     (hFA : FilesAt C (fsD.map (·.bs)) off c) (hLO : LaterOk C (fsD.map (·.bs))) (hkD : fsD = fs.drop kD)
-    (he : e ≠ GoInterface.nil) :
+    (he : e ≠ GoInterface.nil) (hR0z : ∀ y ∈ R0.recs, y.typ ≠ 0#64) :
     decPostB C d rp IoE eof ueof fsD off c e ∗ ([∗list] F ∈ fs.take kD, ∃ q, F.S q) ⊢
       ([∗list] F ∈ fs, ∃ q, F.S q) ∗ (⌜R0.recs = acc⌝ ∨ (⌜IoE e⌝ ∗ notUeof e)) := by
   iintro ⟨Hpb, Hleft⟩
@@ -95,7 +95,15 @@ theorem vse_exit_streams {C : WalCodec} (hC : C.Ok) (d rp : Loc) (IoE : GoInterf
     ileft
     ipureintro
     have h0 := filesAt_fail hC hFA hgf
-    rw [hL.recs, h0, List.append_nil]
+    -- stage 2 (design §12 (b)): `filesAt_fail`'s `Type`-0 exit closed by the scaffold `hR0z`
+    have hnil : (rdRest C (fsD.map (·.bs)) off c).recs = [] := by
+      cases hrr : (rdRest C (fsD.map (·.bs)) off c).recs with
+      | nil => rfl
+      | cons y ys =>
+        exfalso
+        rw [hrr] at h0
+        exact hR0z y (by rw [hL.recs, hrr]; simp) (h0 y rfl)
+    rw [hL.recs, hnil, List.append_nil]
 
 /-- **The closer's precondition from the tie's files** (read mode). -/
 theorem walTie_closable (dir : GoString) (write : Bool) :
