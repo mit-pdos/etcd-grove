@@ -654,3 +654,47 @@ only grew. No axiom, `sorry` or trusted text.
 2. Next: (3) step 3 above: first read the store operations' specs for their non-classified errors, then
    `call.specG`'s post (`rawCompOk`, the `Events` clause), `compacted.spec`, `Serve.spec`'s conjunct;
    (4) R-a inside `kInvD`'s allocation (coordinator), then `OutRevsBelow`; (5) `storeOp_svcOp`/`store_start`.
+
+## K10-16 (2026-11-30): step 3's first task, the store's errors read; HARD STOP (no `Expired` provenance for a list)
+
+Nothing edited in Lean. Step 3's task (1): what an error `errOut` does not classify (`EOther`) can be, per the store
+operations' specs, and whether a status of reason `Expired` comes only from a read at a past (or pinned) revision.
+
+### `apiErrOk`: supported (no spec change)
+
+Every `EOther` arm of `call`'s proof (`Proof/.../etcd3/callG.lean` 657-658, 770-771, 847-848, 985-986, 1049-1050)
+already gets `errIs err y` with `y = otherL`, whose last disjunct carries `notTooLarge err` (`∃ w, apiErrAt err w ∗ …`),
+so `apiErrOk err` by `apierrors.apiErrAt_ok`. The unary operations' unclassified errors are `unkErr`'s (`Store.lean`
+168: the client's, `clientErrPlain_holds`: no `APIStatus`; an `InternalError`; the codec's `encErr`): `.plain` views,
+never `.status`, so the `Expired` clause holds vacuously for them (given a lemma that a `.plain` and a `.status` view
+of one error exclude each other, not written yet).
+
+### `Expired` only at a past or pinned revision: NOT supported for a list
+
+`store.GetList.spec`'s error disjunct is `listErr c err ∗ …` (`ListDefs.lean` 343), unconditionally: `unkErr`, or a
+`.status` view with reason `Expired`, code 410, whatever the read's revision and limit. The chain below it says no more:
+`interpretListError.spec` returns `listErrF c e` from any `kClientErr err`; `store.listReadError.spec` returns
+`tooLargeErrIs … ∨ listErr c e` from `readErrIs c withRev Q err`; `store.getList.spec`'s error is `readErrIs c
+lo.Revision' Q err`; `readErrIs` and the client's `rangeErrSound` (`client/v3/kubernetes/Defs.lean` 315) carry **only
+the future half** (B4, decided by etcd-grove-81: `futureRevDesc` → the state is below the asked revision); nothing
+relates `compactedDesc` (`cache/v3/Base.lean` 99) to the asked revision. So for a list with `pastReadPubL x = false`
+and `pinnedReadL x = false` (latest revision, `Limit ≤ 0`), the specs allow an `Expired` `Raw.Err`, and `rawCompOk x
+y.Raw'` (K10-14) is not provable from `call.specG`'s callees. (Real etcd: a range at revision 0 never answers
+`ErrCompacted`, and a non-paginated list reads once at revision 0, so the fact is true; the specs do not say it.)
+
+What would supply it (for the coordinator; each changes proved specs' posts, no premise, but crosses packages and B4):
+(a) a compacted half in `rangeErrSound` (`d = compactedDesc → o ≠ 0`, or `→ o < compact revision`), from the client's
+`Get`/`List` proofs over the KV range's spec (`EtcdServer.Range`'s spec mentions `ErrCompacted`; in the dist store's
+shared KV, its KV spec), then `readErrIs`, `listReadError`'s post (`Expired → withRev ≠ 0 ∨ paging`), `GetList`'s post
+(`listErr` arm: `Expired → listRevL … ≠ 0 ∨ 0 < Limit`), and `pastReadL`/`pinnedReadL` from those; or (b) weaken the
+dist protocol's `Compacted → pastReadPubL ∨ pinnedReadL` (`StoreDoOk.lean` 57, `RunStoreDefs.lean` 124, used by
+`RunStore.lean` 420) to `Compacted → Kind ∈ {list, watch}`, if the client side can do without it (not checked).
+Recommendation: (a), the stronger and true statement, scoped as its own stage (the client chain, then the store).
+
+### Handoff K10-16 (START HERE)
+
+1. Nothing in Lean changed since K10-15 (`29b04b9e83`); this section is the step-3 finding. HARD STOP: the coordinator
+   decides (a) or (b) above.
+2. After the decision: `call.specG`'s `EOther` post with `rawCompOk` and `x.Kind' ≠ 5 → r.Events' = slice.nil` (the
+   three `Raw` literals of `call`); a `.plain`/`.status` exclusion lemma for the unary arms; `compacted.spec`;
+   `Serve.spec`'s conjunct (K10-15's step 3); then R-a / `OutRevsBelow`; `storeOp_svcOp`/`store_start`.
