@@ -153,14 +153,16 @@ def armedRes (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
     dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)))
 
 /-- **Server `j`'s first generation's arm** (one-shot; `core.raft_arm_at`): from its vacant state after the
-bootstrap (`freshDur … sstBoot`, at a raft context with the hooks `hk`) and the generation's crash-state
+bootstrap (`freshDur … sstBoot`, at a raft context with the hooks `hk`; raft's quarter of its image still the
+bootstrapped one, `img0`: `srvVacantI`) and the generation's crash-state
 names `dn` (allocated by the server, `core.durNames_alloc`: its tracer's raft context names them before the
 arm), the armed generation (`armedRes`). Raft's image hook moves the client's quarter of the image, which the
 report protocol's invariant holds (the σ link): the start makes the arm where that invariant is known (for a
 bootstrap voter, the stores' term and vote set the image to what it was: `img0`). -/
 def srvArm (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(∀ (rc0 : RCtx GF) (dn : DurNames), ⌜rc0.hk = T.hk⌝ -∗
-    srvVacant T.γ rc0 (sidOf j) (freshDur T.γ.cv T.γ.g (sidOf j) sstBoot) -∗ durNamesOwn dn -∗
+    srvVacantI T.γ rc0 (sidOf j) (freshDur T.γ.cv T.γ.g (sidOf j) sstBoot) (img0 T.γ.cv T.γ.g (sidOf j)) -∗
+    durNamesOwn dn -∗
     |={⊤}=> armedRes T.γ { rc0 with dur := dn } (sidOf j) (freshDur T.γ.cv T.γ.g (sidOf j) sstBoot))
 
 /-- **Server `j`'s piece of the draw**: raft's (`gprot.alloc_init`'s bundle, with raft's quarter of its
@@ -183,15 +185,15 @@ def srvPs (T : SrvT GF) : IProp GF :=
 /-- **Server machine `j`'s share of the start** (`1 ≤ j ≤ n`), in the deployment `D` (its kit `T.K.D`):
 the world's services (`antSS`), the run's protocol (`runOk`), the collector's address serving the report
 protocol; the server addresses' and the collector's address's net/rpc protocols, net/rpc's listening protocol
-at `j`'s address; the hypotheses on the start's choices (`srvLaws`); and its claim on the draw
-(`drawClaim`: two credits and two receipts give what it learns of the draw and its piece). -/
+at `j`'s address; and its claim on the draw (`drawClaim`: two credits and two receipts give what it learns
+of the draw, its piece, and the hypotheses on the start's choices, `srvLaws`, which hold of the drawn report
+protocol: helper tp). -/
 def antSrvShare (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) : IProp GF :=
   iprop(⌜antSS T ∧ runOk T ∧ D.kit = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector⌝ ∗
     ([∗list] a ∈ T.K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W a) ∗
     net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W D.collector ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) T.K.W (T.K.D.srvA.getD (j - 1) go!"") [] [] ∗
-    srvLaws T (W64 (j : Int)) ∗
-    drawClaim iprop(□ srvPs T ∗ srvPiece T (W64 (j : Int))))
+    drawClaim iprop(□ srvPs T ∗ srvPiece T (W64 (j : Int)) ∗ srvLaws T (W64 (j : Int))))
 
 end defs
 

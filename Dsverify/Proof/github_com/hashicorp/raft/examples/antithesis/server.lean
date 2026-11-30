@@ -246,7 +246,7 @@ theorem server.wp_proof
   intro hTB T dv D j hj1 hj2 hwf
   wp_start as ⟨#Hrepr, Hsh, Hboot, %Hb, Htt⟩
   iunfold antSrvShare at Hsh
-  icases Hsh with ⟨%Hfacts, #Hra, #Hca, #Hlp, #Hlaws, Hclaim⟩
+  icases Hsh with ⟨%Hfacts, #Hra, #Hca, #Hlp, Hclaim⟩
   obtain ⟨hss, hrun, hkit, hcss⟩ := Hfacts
   obtain ⟨hγK, hsrvs, hg, hcv, hfx⟩ := hrun
   iunfold srvBoot at Hboot
@@ -310,7 +310,7 @@ theorem server.wp_proof
   iapply wp_value'
   iapply fupd_wp
   iunfold drawClaim at Hclaim
-  imod Hclaim $$ [Hlc1 Hlc2 Hr1 Hr2] with ⟨#Hps, Hpc⟩
+  imod Hclaim $$ [Hlc1 Hlc2 Hr1 Hr2] with ⟨#Hps, Hpc, #Hlaws⟩
   · iframe Hlc1 Hlc2
     iapply (receipt_add 1 1).2
     iframe Hr1 Hr2
@@ -392,7 +392,7 @@ theorem server.wp_proof
     wp_DeleteRange γs1 logs (fun _ => iprop(True)) $$ Hlogs
   ihave #HST := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb
     (fun _ => iprop(True)) $$ Hstb
-  ihave #HSS0 := tracer.noSnapshots_isSnapStore wp_nsCreate wp_nsList wp_nsOpen snp
+  ihave #⟨HSS0, -⟩ := tracer.noSnapshots_isSnapStore wp_nsCreate wp_nsList wp_nsOpen snp
     (interface.mkOk errors.errorString.ty.PointerType #eofl) (fun _ _ => iprop(True)) $$ Htrinit
   rw [hlenw]
   wp_apply (wp_BootConfiguration T.K.D.ns (by omega)) as %cfgv Hcfgv
@@ -471,9 +471,10 @@ theorem server.wp_proof
     unfold sstBoot; simp
   have h2 : sstBoot.ints.lookup (go!"LastVoteTerm" : List w8) = none := by
     unfold sstBoot; simp
-  ihave Hvac : srvVacant T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int)))
-      (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) $$ [Hown Hdur Hlcp Htc Hcc Hl1 Hkv2 Hq1]
-  · unfold srvVacant latestDurV freshDur
+  ihave Hvac : srvVacantI T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int)))
+      (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) (img0 T.γ.cv T.γ.g (sidOf (W64 (j : Int))))
+      $$ [Hown Hdur Hlcp Htc Hcc Hl1 Hkv2 Hq1]
+  · unfold srvVacantI latestDurV freshDur
     dsimp only
     rw [hid, hic, hinit]
     iframe
@@ -496,7 +497,7 @@ theorem server.wp_proof
       | (isplitr <;> itrivial)
       | (isplitr; · itrivial
          isplitr; · itrivial
-         iexists _; iexact Hq1)
+         iexact Hq1)
   iapply fupd_wp
   iunfold srvArm at Harm
   have hhk : (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).hk = T.hk := rfl
@@ -552,15 +553,21 @@ theorem server.wp_proof
     (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa tr T.snapP T.wa T.K.W antCodec ch
     $$ []
   · iframe #
-  ihave #HSS := tracer.noSnapshots_isSnapStore wp_nsCreate wp_nsList wp_nsOpen snp
+  ihave #⟨HSS, HSN⟩ := tracer.noSnapshots_isSnapStore wp_nsCreate wp_nsList wp_nsOpen snp
     (interface.mkOk errors.errorString.ty.PointerType #eofl)
     (snapWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int)))) $$ Htrinit
+  ihave #Hsnn : github_com.hashicorp.raft.snapNone (GF := GF) tracer.noSnapsOwn
+      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).hk.noSnap $$ [HSN]
+  · rw [show (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).hk.noSnap = T.hk.noSnap from rfl]
+    cases hb : T.hk.noSnap
+    · iapply github_com.hashicorp.raft.snapNone_false
+    · iexact HSN
   try wp_auto
   -- raft
   dsimp only [tcOf]
   wp_apply (wp_NewRaft hTB cp c _ _ _ ⟨_, #snp⟩ _ ch T.γ (sidOf (W64 (j : Int)))
       (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) _ (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) t)
-    $$ [$Hcp $HFSM $HLH $HSH $HSS $Heof $HT $Hinv $Himg $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+    $$ [$Hcp $HFSM $HLH $HSH $HSS $Hsnn $Heof $HT $Hinv $Himg $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $Hmir] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
   · isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, hresp, hrole⟩
     isplitr; · ipureintro; exact tracer.tfsm_fsmNotBatching f

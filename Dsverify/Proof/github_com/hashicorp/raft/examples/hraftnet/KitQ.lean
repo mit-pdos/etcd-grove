@@ -756,14 +756,14 @@ theorem kitQ_init (γ : GNames) (g : KG) :
 
 /-- **The frontier's invariant at the draw**: the empty frontier (its ghost list `fr` allocated empty at
 the start), the clients' state at it. -/
-theorem frInv_init (γ : GNames) (g : KG) (fr : GName) :
+theorem frInv_initE (E : CoPset) (γ : GNames) (g : KG) (fr : GName) :
     Inv (GF := GF) γ ∗ opsAuth γ ∅ ∗ kitPre g ∗ monoListAuthOwn (A := Entry) fr 1 [] ⊢
-      |={⊤}=> service.frInv γ (kitFC γ g fr) := by
+      |={E}=> service.frInv γ (kitFC γ g fr) := by
   iintro ⟨#Hinv, Hops, Hpre, Hfr⟩
   ihave HQ := kitQ_init γ g $$ [$Hinv $Hops $Hpre]
   unfold service.frInv
   dsimp only [kitFC]
-  imod inv_alloc service.frN ⊤ iprop(∃ es : RLog, monoListAuthOwn (A := Entry) fr 1 es ∗
+  imod inv_alloc service.frN E iprop(∃ es : RLog, monoListAuthOwn (A := Entry) fr 1 es ∗
       service.cIdxs γ es ∗ ⌜service.lastCmd es⌝ ∗ service.frDur γ es ∗ kitQ γ g es) $$ [Hfr HQ] with #H
   · inext
     iexists []
@@ -778,6 +778,12 @@ theorem frInv_init (γ : GNames) (g : KG) (fr : GName) :
     unfold service.frDur; ileft; ipureintro; rfl
   imodintro
   iexact H
+
+/-- `frInv_initE` at `⊤`. -/
+theorem frInv_init (γ : GNames) (g : KG) (fr : GName) :
+    Inv (GF := GF) γ ∗ opsAuth γ ∅ ∗ kitPre g ∗ monoListAuthOwn (A := Entry) fr 1 [] ⊢
+      |={⊤}=> service.frInv γ (kitFC γ g fr) :=
+  frInv_initE ⊤ γ g fr
 
 /-- **Client `c` reserves the id `(c, m)`** (its counter at `m`, moved past it). -/
 theorem id_reserve (g : KG) (c m : Nat) :
