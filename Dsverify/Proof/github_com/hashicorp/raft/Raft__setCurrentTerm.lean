@@ -41,7 +41,7 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   ihave ⟨#HInv, -⟩ := isRaft_proto r γ rc i $$ Hr
-  unfold isStableStore
+  unfold isStableStoreH
   icases Hss with ⟨#HgetU, #HsetU, #Hget, #Hset⟩
   have Ht64 : uint.nat t < 2 ^ 64 := by word
   have Hwt : (W64 (uint.nat t : Int)) = t := by word
@@ -49,7 +49,7 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
     iprop(ghostVar rc.dur.pw 1 (none : Option Pend) ∗ srvVP rc s (some tp) none ∗
       stVS rc { sst with ints := sst.ints.insert (go!"CurrentTerm" : List w8) (W64 (uint.nat t)) } g ∗
       ghostVar rc.dur.role (1 : Qp).half st)
-    $$ Hdur Hpw Hs Hst Htp Ha We Hro
+    $$ HInv Hdur Hpw Hs Hst Htp Ha We Hro
   ihave Hwin2 := Hwin $$ []
   · iintro Hro Hpw Hs Hst; imodintro; iframe
   imod Hwin2 with ⟨HW, HAU⟩
@@ -64,9 +64,11 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
   icases HAU with ⟨%D0, Hown, Hcl⟩
   iexists D0
   iframe Hown
-  iintro Hown
-  imod Hcl $$ Hown with ⟨Hpw, Hs, Hst, Hro⟩
+  iintro ⟨Hown, Har⟩
+  imod Hcl $$ [Hown Har] with ⟨Hcli, Hpw, Hs, Hst, Hro⟩
+  · iframe
   imodintro
+  iframe Hcli
   wp_auto
   rcases Htp with ⟨rfl, Hle, -⟩ | ⟨rfl, Hel⟩
   · wp_apply wp_rs_setCurrentTerm r γ rc i t

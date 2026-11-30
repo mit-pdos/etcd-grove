@@ -35,7 +35,7 @@ theorem github_com.hashicorp.raft.Raft.compactLogsWithTrailing.wp_proof
   wp_start as ⟨#Hr, #Hcx, #Hlx, #Hdx, %Hx, Htok⟩
   ihave ⟨%lsx, #Hlsf, #Hls, #Hfx⟩ := isRaft_logStoreFx r γ rc i $$ Hr
   ihave #HlogC := isRaft_durInv r γ rc i $$ Hr
-  unfold isLogStore
+  unfold isLogStoreH
   icases Hls with ⟨-, #HFirst, -, -, -, #HDel, -⟩
   wp_auto
   -- (hraft_robust lo) the first index: with `rc.fx`, the exact one (`loLb` of it, or `≤ 1`)
@@ -87,8 +87,8 @@ theorem github_com.hashicorp.raft.Raft.compactLogsWithTrailing.wp_proof
   · unfold compLb; iapply monoNatLbOwn_le (uint.nat mx) Hmxx $$ Hcx
   ihave #Hlm : latLb rc (uint.nat mx) $$ []
   · unfold latLb; iapply monoNatLbOwn_le (uint.nat mx) Hmxx $$ Hlx
-  iapply (snapProof.logCell_compact γ rc i (uint.nat mn) (uint.nat mx) _)
-  iframe HlogC Hcm Hlm Hmn
+  iapply (snapProof.logCell_compact γ rc i (uint.nat mn) (uint.nat mx) (uint.nat x) Hx.1 _)
+  iframe HlogC Hcm Hlm Hlx Hmn
   wp_auto
   iapply HΦ; iframe; ipureintro; rfl
 

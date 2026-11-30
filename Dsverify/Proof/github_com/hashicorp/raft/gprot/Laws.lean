@@ -1876,6 +1876,31 @@ theorem imgSet_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) (m
     iframe; ipureintro; exact hg
   iframe; ipureintro; exact hq.1
 
+/-- (#68 H2b, hook R9) **A quarter of `i`'s image is its image**: its log, its vote term, a bound of its
+term. -/
+theorem imgQ_peek (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) (m : Img) :
+    Inv (GF := GF) γ ∗ srvOwn γ i s ∗ imgQ γ i m ⊢ |={E}=> srvOwn γ i s ∗ imgQ γ i m ∗
+      ⌜m.log = s.log ∧ m.vterm = s.vterm ∧ s.term ≤ m.ub⌝ := by
+  apply Inv_read γ E hE
+  intro σ
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ho, Hq⟩
+  ihave ⟨Hh, Hi, Hcl, Ho, %hh⟩ := srvOwn_peek γ σ hg i s $$ [Hh Hs Ho]
+  · iframe
+  obtain ⟨hi, hs⟩ := hh
+  subst hs
+  ihave Hs := Hcl $$ Hi
+  iunfold CcfgG at Hcc
+  icases Hcc with ⟨Hcc, Him⟩
+  ihave ⟨Him, Hq, %hm⟩ := ImgG_peek γ σ (GInv_nodup γ hg) i hi m $$ [Him Hq]
+  · iframe
+  isplitl [Hh Hs Hr Hcc Him]
+  · iunfold CcfgG; iframe; ipureintro; exact hg
+  iframe Ho Hq
+  ipureintro
+  obtain ⟨h1, h2, -, -, h5⟩ := hm
+  exact ⟨h1, h2, h5⟩
+
 /-! ## Allocation -/
 
 /-- The protocol's state before its invariant (`alloc_names`'s, for `alloc_core`): the ghost state

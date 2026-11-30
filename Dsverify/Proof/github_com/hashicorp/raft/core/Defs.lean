@@ -27,6 +27,8 @@ module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.iface.Net
 public import Dsverify.Proof.github_com.hashicorp.raft.iface.FSM
+public import Dsverify.Proof.github_com.hashicorp.raft.iface.Img
+public import Dsverify.Proof.github_com.hashicorp.raft.iface.StoresH
 public import Dsverify.Proof.github_com.hashicorp.raft.gprot.Ops
 public import Dsverify.Proof.github_com.hashicorp.raft.gprot.Cfg
 public import Perennial.Golang.Theory.Chan.Idioms.Spsc
@@ -1098,6 +1100,26 @@ def bootOver (rc : RCtx GF) : IProp GF :=
 instance bootOver_persistent rc : Persistent (bootOver (GF := GF) rc) := by
   unfold bootOver; infer_instance
 
+/-- (#68 H2b, hook R9) The stored `CurrentTerm`. -/
+def curTermD (D : StableAbs) : Nat := uint.nat ((D.ints.lookup (go!"CurrentTerm" : List w8)).getD (W64 0))
+
+/-- (#68 H2b, hook R9) The stored `LastVoteCand` (`[]` if none). -/
+def candD (D : StableAbs) : List w8 := (D.bytes.lookup (go!"LastVoteCand" : List w8)).getD []
+
+/-- (#68 H2b, hook R9) The stored term is at least the server's. -/
+theorem termDurOk_le (D : StableAbs) (s : SState) (tp : Option TermPend) (h : termDurOk D s tp) :
+    s.term ≤ curTermD D := by
+  unfold termDurOk at h; unfold curTermD
+  rcases h with ⟨_, h⟩ | ⟨t, _, h, h'⟩ | ⟨_, h⟩ <;> omega
+
+/-- (#68 H2b, hook R9) **Raft's quarter of its image** (`gprot.imgQ`), its stored values those of the stable
+store `D`: `ub` the stored `CurrentTerm`, `sc` the stored `LastVoteCand`. -/
+def imgDur (γ : GNames) (i : SID) (D : StableAbs) : IProp GF :=
+  iprop(∃ m : Img, imgQ γ i m ∗ ⌜m.ub = curTermD D ∧ m.sc = candD D⌝)
+
+instance imgDur_timeless γ i D : Timeless (imgDur (GF := GF) γ i D) := by
+  unfold imgDur; infer_instance
+
 /-- (hraft_robust L0) **The body of `srvDurInv`** at `X`: gprot's exclusive halves of server `i` (its
 state, log, term, commit index and durable-prefix view), the views' other halves, the stores'
 client authorities, and the couplings between the two: the log store holds the protocol log (`logOk`,
@@ -1122,7 +1144,7 @@ def durBody (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
       (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st)⌝ ∗
     latLoAuth rc X.lat X.lo ∗
     latestDur γ rc i X.lat X.pend X.dp ∗ ghostVar rc.dur.pend (1 : Qp).half X.pend ∗
-    tpRes γ X.tp ∗ dpRes γ i X.s X.dp)
+    tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ imgDur γ i X.D)
 
 /-- (hraft_robust L0) The crash token of `srvDurInv` (held by the generation's crash wand). -/
 def srvCrashTok (rc : RCtx GF) : IProp GF := ghostVar rc.dur.tok 1 ()
@@ -1141,7 +1163,7 @@ instance srvDurInvRaw_persistent γ rc i : Persistent (srvDurInvRaw (GF := GF) �
 /-- (hraft_robust, R5 Q0) **`srvDurInv` after the boot**: the raw invariant (`raft_arm` allocates it, `NewRaft`
 and the crash law use it) with the boot over (`bootOver`). -/
 def srvDurInv (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(srvDurInvRaw γ rc i ∗ bootOver rc)
+  iprop(srvDurInvRaw γ rc i ∗ bootOver rc ∗ imgLaw γ rc.hk rc.ownSS i)
 
 instance srvDurInv_persistent γ rc i : Persistent (srvDurInv (GF := GF) γ rc i) := by
   unfold srvDurInv; infer_instance
@@ -1631,9 +1653,11 @@ not a `MonotonicLogStore`; the snapshot store `isSnapStore` with `io.EOF`'s valu
 the FSM with the FSMs' snapshot meaning `rc.snapP`.) -/
 def raftIfaces (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(∃ (logsI stableI snapsI transI fsmI : GoInterfaceOk) (rpcCh : Loc) (eof : GoInterface),
-    r.[Raft, go!"logs"] ↦□ (GoInterface.ok logsI) ∗ isLogStore logsI rc.ownL (logWin γ rc i) ∗
+    r.[Raft, go!"logs"] ↦□ (GoInterface.ok logsI) ∗
+      isLogStoreH logsI rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
     ⌜go.typeSetContains logsI.ty MonotonicLogStore.ty = false⌝ ∗
-    r.[Raft, go!"stable"] ↦□ (GoInterface.ok stableI) ∗ isStableStore stableI rc.ownS (stWin γ rc i) ∗
+    r.[Raft, go!"stable"] ↦□ (GoInterface.ok stableI) ∗
+      isStableStoreH stableI rc.ownS (stWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
     r.[Raft, go!"snapshots"] ↦□ (GoInterface.ok snapsI) ∗ isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗
     globalAddr io.EOF ↦□ eof ∗
     r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.hk rc.snapP i rpcCh ∗

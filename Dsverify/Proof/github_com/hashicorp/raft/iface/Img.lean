@@ -32,7 +32,7 @@ namespace github_com.hashicorp.raft
 open proto gprot
 
 /-- A log store's write, as the image hooks see it. -/
-def LogOp.w : LogOp → WOp
+@[reducible] def LogOp.w : LogOp → WOp
   | .store first es => .store first es
   | .del _ mn mx => .del mn mx
 
@@ -46,6 +46,9 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 inductive ImgEv where
   | w (op : WOp)
   | wsnap (op : WOp) (lat : SnapLatest)
+  /-- a step under a snapshot that no write of this generation makes (a discard pending from before a
+  crash, made at the boot's first read) -/
+  | snap (lat : SnapLatest)
   | lead
 
 /-- **What the step does to the image** (raft's promise; the client reads its stores' contents off it):
@@ -66,10 +69,11 @@ def ImgStep : ImgEv → Img → Img → Prop
   | .w (.set kb vb), m, m' =>
       if kb = (go!"LastVoteCand" : List w8) then m' = { m with sc := vb } else m' = m
   | .wsnap _ _, m, m' => m' = { m with log := m'.log }
+  | .snap _, m, m' => m' = { m with log := m'.log }
   | .lead, m, m' => m' = { m with led := m'.led } ∧ ∀ x ∈ m.led, x ∈ m'.led
 
 /-- A stable store's write, as the image hooks see it. -/
-def StableOp.w : StableOp → WOp
+@[reducible] def StableOp.w : StableOp → WOp
   | .setU kb v => .setU kb (uint.nat v)
   | .set kb vb => .set kb vb
 
@@ -78,12 +82,14 @@ snapshot, also the snapshot store's client view, at a latest that is not empty. 
 def imgPre (hk : RaftHooks GF) (ownSS : SnapLatest → IProp GF) (i : SID) : ImgEv → IProp GF
   | .w op => hk.img.ar i op
   | .wsnap op lat => iprop(hk.img.ar i op ∗ ▷ ownSS lat ∗ ⌜lat ≠ none⌝)
+  | .snap lat => iprop(▷ ownSS lat ∗ ⌜lat ≠ none⌝)
   | .lead => iprop(True)
 
 /-- What raft gets back: the evidence that the write's step was made (and the snapshot store's view). -/
 def imgPost (hk : RaftHooks GF) (ownSS : SnapLatest → IProp GF) (i : SID) : ImgEv → IProp GF
   | .w op => hk.img.cl i op
   | .wsnap op lat => iprop(hk.img.cl i op ∗ ▷ ownSS lat)
+  | .snap lat => iprop(▷ ownSS lat)
   | .lead => iprop(True)
 
 /-- **The client's image law** at server `i` (`NewRaft`'s premise; persistent): an accessor of its
@@ -118,13 +124,49 @@ theorem imgLaw_inv (γ : GNames) (ownSS : SnapLatest → IProp GF) (i : SID) :
   imod Hcl $$ [Hq'] with -
   · iexists m'; iexact Hq'
   imodintro
-  rcases e with op | ⟨op, lat⟩ | _ <;> simp only [imgPost, imgPre] at *
+  rcases e with op | ⟨op, lat⟩ | lat | _ <;> simp only [imgPost, imgPre] at *
   · simp only [RaftHooks.trivial]; itrivial
   · icases Hpre with ⟨-, Hss, -⟩
     isplitr
     · simp only [RaftHooks.trivial]; itrivial
     · iexact Hss
+  · icases Hpre with ⟨Hss, -⟩
+    iexact Hss
   · itrivial
+
+/-- (#68 H2b, hook R9) **The client's quarter, for any step** (under `N`): what raft's crash laws take to fire a
+surviving write's step, which no store's evidence announces (`dead_fire`). A client that watches nothing
+(the kits) has it from its invariant (`imgFree_inv`). -/
+def imgFree (γ : GNames) (N : Namespace) (i : SID) : IProp GF :=
+  iprop(□ ∀ E : CoPset, ⌜↑N ⊆ E⌝ -∗
+    |={E, E \ ↑N}=> ∃ m : Img, imgQ γ i m ∗ (∀ m' : Img, imgQ γ i m' ={E \ ↑N, E}=∗ True))
+
+instance imgFree_persistent γ N i : Persistent (imgFree (GF := GF) γ N i) := by
+  unfold imgFree; infer_instance
+
+/-- Opening `imgFree`. -/
+theorem imgFree_open (γ : GNames) (N : Namespace) (i : SID) (E : CoPset) (h : ↑N ⊆ E) :
+    imgFree (GF := GF) γ N i ⊢
+      |={E, E \ ↑N}=> ∃ m : Img, imgQ γ i m ∗ (∀ m' : Img, imgQ γ i m' ={E \ ↑N, E}=∗ True) := by
+  unfold imgFree
+  iintro #HF
+  iapply HF $$ %E %h
+
+/-- The kits' invariant gives the client's quarter for any step. -/
+theorem imgFree_inv (γ : GNames) (i : SID) :
+    inv (nroot .@ "hraftimg") iprop(∃ m, imgQ γ i m) ⊢ imgFree (GF := GF) γ (nroot .@ "hraftimg") i := by
+  iintro #Hinv
+  unfold imgFree
+  iintro !> %E %hE
+  imod inv_acc_timeless hE $$ Hinv with ⟨⟨%m, Hq⟩, Hcl⟩
+  imodintro
+  iexists m
+  iframe Hq
+  iintro %m' Hq'
+  imod Hcl $$ [Hq'] with -
+  · iexists m'; iexact Hq'
+  imodintro
+  itrivial
 
 /-- (#68 H2b, hook R9) **The kit's image invariant**: allocated from the client's quarter. -/
 theorem imgLaw_alloc (E : CoPset) (γ : GNames) (ownSS : SnapLatest → IProp GF) (i : SID) (m : Img) :
@@ -134,6 +176,17 @@ theorem imgLaw_alloc (E : CoPset) (γ : GNames) (ownSS : SnapLatest → IProp GF
   · inext; iexists m; iexact Hq
   imodintro
   iapply imgLaw_inv γ ownSS i $$ Hinv
+
+/-- (#68 H2b, hook R9) **The kit's image invariant**, with its law and its access for raft's crash laws. -/
+theorem imgLaw_alloc_free (E : CoPset) (γ : GNames) (ownSS : SnapLatest → IProp GF) (i : SID) (m : Img) :
+    imgQ (GF := GF) γ i m ⊢ |={E}=> imgLaw γ RaftHooks.trivial ownSS i ∗ imgFree γ (nroot .@ "hraftimg") i := by
+  iintro Hq
+  imod inv_alloc (nroot .@ "hraftimg") E iprop(∃ m, imgQ γ i m) $$ [Hq] with #Hinv
+  · inext; iexists m; iexact Hq
+  imodintro
+  isplitl
+  · iapply imgLaw_inv γ ownSS i $$ Hinv
+  · iapply imgFree_inv γ i $$ Hinv
 
 end law
 

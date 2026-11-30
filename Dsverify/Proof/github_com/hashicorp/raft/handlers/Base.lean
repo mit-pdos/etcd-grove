@@ -396,21 +396,6 @@ instance cidxCouple_timeless (γ : GNames) (i : SID) (c : Nat) :
 
 
 open proto gprot in
-/-- The ghost update run at the `currentTerm` store (`raftState.setCurrentTerm`): the protocol
-step `setTerm`. -/
-theorem setTerm_step (γ : GNames) (i : SID) (s : SState) (t : Nat) (ht : s.term ≤ t) :
-    Inv (GF := GF) γ ∗ srvOwn γ i s ∗ termOk γ t ⊢
-      ∀ t0 : Nat, termCouple γ i t0 ={⊤ \ ↑termN}=∗ termCouple γ i t ∗
-        (srvOwn γ i { s with term := t } ∗ termLb γ i t) := by
-  iintro ⟨#HI, Hs, #Hok⟩ %t0 Hcp
-  imod termCouple_agree γ (⊤ \ ↑termN) gprotN_termN i s _ $$ [$HI $Hs $Hcp] with ⟨Hs, Hcp, %h0⟩
-  subst h0
-  imod setTerm_upd γ (⊤ \ ↑termN) gprotN_termN i s t ht $$ [$HI $Hs $Hcp $Hok] with ⟨Hs, Hcp, #Hlb⟩
-  imodintro
-  iframe
-  iexact Hlb
-
-open proto gprot in
 /-- The ghost update run at the `commitIndex` store (`setCommitIndex`): the protocol step
 `setCidx`. -/
 theorem setCidx_step (γ : GNames) (i : SID) (s : SState) (c : Nat) (hc : c ≤ s.dur.1) :

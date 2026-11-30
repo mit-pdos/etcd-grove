@@ -605,7 +605,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     wp_auto
     simp only [HnM]
     wp_auto
-    unfold isLogStore
+    unfold isLogStoreH
     icases Hls with ⟨-, -, #HGetLog, -, -, #HDel, -⟩
     wp_bind
     iapply HGetLog $$ %rq.LastLogIndex' %last_ptr %_ %tid %_ last Htok
@@ -683,9 +683,11 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
         icases HAU with ⟨%A, Hown, Hcl⟩
         iexists A
         iframe Hown
-        iintro %hi' Hown
-        imod Hcl $$ %hi' Hown with ⟨Hpw, %s'', Hs, HS, Hpnd, Hcomp, #Hdlx, %Hf, %a', Happ, %Ha'⟩
+        iintro %hi' ⟨Hown, Har⟩
+        imod Hcl $$ %hi' [Hown Har] with ⟨Hcli, Hpw, %s'', Hs, HS, Hpnd, Hcomp, #Hdlx, %Hf, %a', Happ, %Ha'⟩
+        · iframe
         imodintro
+        iframe Hcli
         wp_auto
         obtain ⟨hL1, hL2, hL3, hL4, hL5, hL6, hL7⟩ := Hf
         iapply wp_ncfupd _ _ rfl
@@ -883,7 +885,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
             rw [← h1]; word
           wp_auto
           wp_apply wp_compactLogs r γ rc i rq.LastLogIndex' tid $$ [$Hr $Htok] as %cerr ⟨%Hce, Htok⟩
-          · rw [Hxe]; iframe HcLb Hlatx HdLx; ipureintro; exact Hx62
+          · rw [Hxe]; iframe HcLb Hlatx HdLx; ipureintro; exact ⟨Hx1, Hx62⟩
           subst Hce
           wp_auto
           wp_join_done
@@ -944,9 +946,11 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
           icases HAU with ⟨%A, Hown, Hcl⟩
           iexists A
           iframe Hown
-          iintro %hi' Hown
-          imod Hcl $$ %hi' Hown with ⟨Hpw, %s'', Hs, HS, Hpnd, Hcomp, #Hdlx, %Hf, %a', Happ, %Ha'⟩
+          iintro %hi' ⟨Hown, Har⟩
+          imod Hcl $$ %hi' [Hown Har] with ⟨Hcli, Hpw, %s'', Hs, HS, Hpnd, Hcomp, #Hdlx, %Hf, %a', Happ, %Ha'⟩
+          · iframe
           imodintro
+          iframe Hcli
           wp_auto
           obtain ⟨hL1, hL2, hL3, hL4, hL5, hL6, hL7⟩ := Hf
           iapply wp_ncfupd _ _ rfl

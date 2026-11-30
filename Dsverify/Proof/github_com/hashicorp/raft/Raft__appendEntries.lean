@@ -756,7 +756,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     wp_join_done
   -- the previous entry
   ihave ⟨%xls, #Hlsf, #Hls, -⟩ := isRaft_logStore r γ rc i $$ Hr
-  unfold isLogStore
+  unfold isLogStoreH
   icases Hls with ⟨-, -, #HgetLog, #HstoreLogs, -, #HdelRange, -⟩
   wp_join (Q := fun v => iprop(
       (⌜v = executeVal⌝ ∗ srvV rc { s with term := T } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
@@ -1124,9 +1124,11 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 icases HAU with ⟨%A, Hown, Hcl⟩
                 iexists A
                 iframe Hown
-                iintro %hi' Hown
-                imod Hcl $$ %hi' Hown with ⟨Hpw, Hs, HS, Hst, Hannf⟩
+                iintro %hi' ⟨Hown, Har⟩
+                imod Hcl $$ %hi' [Hown Har] with ⟨Hcli, Hpw, Hs, HS, Hst, Hannf⟩
+                · iframe
                 imodintro
+                iframe Hcli
                 wp_auto
                 wp_join iprop(∃ (cfg' ccfg' : Configuration) (cidx' li' : w64),
                     r.[Raft, go!"configurations"] ↦ configurations.mk ccfg' cidx' cfg' li' ∗
@@ -1281,7 +1283,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
             refine ⟨Nat.le_refl _, ?_⟩; omega
           · simp only [Option.some.injEq] at hv; subst hv; omega
       ihave Hwin := storeLogs_fstore_win γ rc i { s with term := T, log := L' } prev pt ents lci j lc snd sst1 g'
-          ⟨HpL, HmL, Or.inl ⟨Hj, HL'⟩, hlcpre⟩ ⟨hlcn, hlcs⟩
+          ⟨HpL, HmL, Or.inl ⟨Hj, HL'⟩, hlcpre⟩ Hj ⟨hlcn, hlcs⟩
           iprop(∃ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) ∗
             srvV rc { s with term := T, log := L' ++ ents.drop j, dur := d } ∗ stVS rc sst1 g' ∗
             ⌜s.dur.1 ≤ d.1 ∧ uint.nat g' ≤ d.1⌝ ∗ ghostVar rc.dur.role (1 : Qp).half st1 ∗ rc.hk.net.flight i (.ae snd T prev pt ents lci))
@@ -1307,9 +1309,11 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       icases HAU with ⟨%A, Hown, Hcl⟩
       iexists A
       iframe Hown
-      iintro Hown
-      imod Hcl $$ Hown with ⟨%d, Hpw, Hs, HS, %hd, Hst, Hannf⟩
+      iintro ⟨Hown, Har⟩
+      imod Hcl $$ [Hown Har] with ⟨Hcli, %d, Hpw, Hs, HS, %hd, Hst, Hannf⟩
+      · iframe
       imodintro
+      iframe Hcli
       iintro -
       iapply wp_ncfupd _ _ rfl
       iintro Hnc

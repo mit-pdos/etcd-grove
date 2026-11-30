@@ -217,7 +217,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     github_com.hashicorp.raft.NewRaft.spec (GF := GF) (hG := hG) := by
   intro htb cp c fsmI logsI stableI snapsI transI rpcCh γ i rc eof X tid
   wp_start as ⟨Hcp, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Heof, #Htrans, %Hpv,
-    #Hinv, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, %vrole, Hgst⟩, Hboot, %Hrec, #Hfirst, %Hg,
+    #Hinv, #HIL, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, %vrole, Hgst⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
   obtain ⟨Hcfg, Hpvdc, Hlaw⟩ := Hcfg
   obtain ⟨Hcv, ss, Hss, Hgss⟩ := Hg
@@ -227,10 +227,10 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   icases Hglob with ⟨⟨%errf, #Herrs⟩, ⟨%kCT, #HkCT, #HkCTs⟩, ⟨%kLVT, #HkLVT, #HkLVTs⟩,
     ⟨%kLVC, #HkLVC, #HkLVCs⟩, #HobsId⟩
   ihave #HstableC := Hstable
-  iunfold isStableStore at Hstable
+  iunfold isStableStoreH at Hstable
   icases Hstable with ⟨#HGetU, #HSetU, #HGet, #HSet⟩
   ihave #HlogsC := Hlogs
-  iunfold isLogStore at Hlogs
+  iunfold isLogStoreH at Hlogs
   icases Hlogs with ⟨#HLastIdx, #HFirstIdx, #HGetLog, #HStoreLogs, #HStoreLog, #HDelRange, -⟩
   wp_auto
   wp_apply wp_ValidateConfig $$ [$Hcp] as Hcp
@@ -439,7 +439,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   obtain ⟨rfl, rfl⟩ := Hag
   icombine HstV HstQ as HstV
   icombine Hpw HpwQ as Hpw
-  iapply (bootRewrite_S γ rc i X.A X.lat X.s X.tp X.dp X.D X.A.staged _ ct hctv)
+  iapply (bootRewrite_S γ rc i X.A X.lat X.s X.tp X.dp X.D X.A.staged _ ct rfl hctv)
   iframe #
   iframe Hboot Hsv
   isplitl [HstV]
@@ -938,7 +938,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
                 ⌜s'.log.length = d.x ∧ lastTerm s'.log = d.st ∧ s'.dur.1 = d.x ∧ s'.term = X.s.term ∧
                   s'.vterm = X.s.vterm ∧ s'.vcand = X.s.vcand ∧ s'.cidx = X.s.cidx⌝ ∗
                 bootV rc' (X.A.delete (uint.nat r0) (uint.nat lv.Index') hi') (some (m, b))))
-              $$ Hinv Hdi' Hboot Hpw Hsv HstV Hph Hpend Hcomp Hll Hlb' Hdlo []
+              $$ Hinv HIL Hdi' Hboot Hpw Hsv HstV Hph Hpend Hcomp Hll Hlb' Hdlo []
               with ⟨HW, Hau⟩
             · iintro Hpw %s' %hi' Hsv HstV Hpend Hcomp #Hdx %Hs' #HCs ⟨%a, Happ, %ha⟩ Hboot
               imodintro
@@ -1071,7 +1071,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   -- the boot is over: `srvDurInv`
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
-  ihave H5 := bootEnd (GF := GF) γ rc' i (E := ⊤) (fun _ _ => CoPset.mem_full) A1 X.lat $$ [$Hdi' $Hboot Hlb]
+  ihave H5 := bootEnd (GF := GF) γ rc' i (E := ⊤) (fun _ _ => CoPset.mem_full) A1 X.lat $$ [$HIL $Hdi' $Hboot Hlb]
   · rcases X.lat with _ | ⟨m, b⟩
     · itrivial
     · iexact Hlb
@@ -1215,8 +1215,10 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
         | iexact Heof
         | iexact HlogsC
         | (unfold isLogStore getLogPost; iexact HlogsC)
+        | (unfold isLogStoreH getLogPost; iexact HlogsC)
         | iexact HstableC
         | (unfold isStableStore; iexact HstableC)
+        | (unfold isStableStoreH; iexact HstableC)
         | (rw [show (stWin γ rc i) = (fun op => stWin γ rc i op) from rfl]; unfold stWin; iexact HstableC)
         | iexact HtransC
         | (unfold isTransport; iexact HtransC)

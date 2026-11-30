@@ -254,7 +254,7 @@ theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
             · ipureintro; exact Hex
             ileft; iexact Hdx
           wp_apply wp_compactLogs r γ rc i (W64 x) tid $$ [$Hr $Htok] as %cerr ⟨%Hce, Htok⟩
-          · rw [hx']; iframe Hcx HlatLb Hdx; ipureintro; exact Hx62
+          · rw [hx']; iframe Hcx HlatLb Hdx; ipureintro; exact ⟨Hx1, Hx62⟩
           subst Hce
           wp_auto
           wp_apply HID

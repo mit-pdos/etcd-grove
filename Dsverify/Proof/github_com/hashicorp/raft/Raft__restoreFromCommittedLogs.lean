@@ -56,7 +56,7 @@ theorem github_com.hashicorp.raft.Raft.restoreFromCommittedLogs.wp_proof
   unfold raftCellsCore
   icases Hcells with ⟨-, #HcidxC, #Hdur, -⟩
   ihave ⟨#Hinv, -⟩ := isRaftCore_proto r γ rc i $$ Hr
-  unfold isLogStore
+  unfold isLogStoreH
   icases Hls with ⟨#HLI, -, -, -, -, -, Hct'⟩
   icases Hct' with (%hn | ⟨-, -, #HGCI⟩)
   · rw [hct] at hn; cases hn

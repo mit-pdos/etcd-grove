@@ -388,11 +388,18 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
   iintro !> %E %e %hE Hpre
   obtain ⟨hNE, hGE⟩ := hE
   have hi : i ∈ ac.ids := List.mem_of_getElem? hik
-  rcases e with op | ⟨op, lat⟩ | _
+  rcases e with op | ⟨op, lat⟩ | lat | _
   rotate_left
   · -- a write under a snapshot: the snapshot store is empty
     simp only [imgPre]
     icases Hpre with ⟨-, Hss, %hne⟩
+    ihave Hss : ▷ ⌜lat = none⌝ $$ [Hss]
+    · inext; iapply hss lat $$ Hss
+    imod Hss with %hnone
+    exact absurd hnone hne
+  · -- a step under a snapshot: likewise
+    simp only [imgPre]
+    icases Hpre with ⟨Hss, %hne⟩
     ihave Hss : ▷ ⌜lat = none⌝ $$ [Hss]
     · inext; iapply hss lat $$ Hss
     imod Hss with %hnone

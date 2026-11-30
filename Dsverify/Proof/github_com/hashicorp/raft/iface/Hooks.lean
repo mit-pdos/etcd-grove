@@ -21,6 +21,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Model
+public import Perennial.Golang.Theory.IrisTactics
 
 @[expose] public section
 
@@ -113,6 +114,10 @@ structure ImgHooks (GF : BundledGFunctors) where
   N : Namespace := nroot .@ "hraftimg"
   ar : SID → WOp → IProp GF := fun _ _ => iprop(True)
   cl : SID → WOp → IProp GF := fun _ _ => iprop(True)
+  /-- `N` is apart from raft's (`raftN`), the protocol's (`gprotN`) and the stores' (`storeN`)
+  namespaces, which raft holds open where it calls the law. -/
+  N_disj : (↑N : CoPset) ## ↑(nroot .@ "raft" : Namespace) ∧ (↑N : CoPset) ## ↑(nroot .@ "gprot" : Namespace) ∧
+    (↑N : CoPset) ## ↑(nroot .@ "hraftstore" : Namespace) := by solve_ndisj
 
 /-- **The client's hooks** of one raft deployment (the same at every server: a message's annotations are
 produced by its sender's side and consumed by its receiver's). -/

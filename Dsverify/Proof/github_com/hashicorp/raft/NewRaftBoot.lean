@@ -77,7 +77,7 @@ def durCoreB (X : SrvDur) : IProp GF :=
       ((∀ d, X.dp = some d → X.c < d.x) ∧ ((X.tp = none ∨ X.dp = none) ∧
         (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st))))⌝ ∗
     monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗ ghostVar rc.dur.pend (1 : Qp).half X.pend ∗
-    tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ latLoAuth rc X.lat X.lo)
+    tpRes γ X.tp ∗ dpRes γ i X.s X.dp ∗ latLoAuth rc X.lat X.lo ∗ imgDur γ i X.D)
 
 instance durCoreB_timeless (X : SrvDur) : Timeless (durCoreB γ rc i X) := by
   unfold durCoreB; infer_instance
@@ -86,9 +86,9 @@ theorem durCore_B (X : SrvDur) :
     durCore γ rc i X ⊣⊢ durCoreB γ rc i X ∗ bootPinF rc X.lat X.pend X.dp := by
   unfold durCore durCoreB
   refine ⟨?_, ?_⟩
-  · iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, Hp, H10, H11, H12, H13, H14, H15⟩
+  · iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, Hp, H10, H11, H12, H13, H14, H15, H16⟩
     iframe
-  · iintro ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, Hp, H10, H11, H12, H13, H14⟩, H15⟩
+  · iintro ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, Hp, H10, H11, H12, H13, H14, H16⟩, H15⟩
     iframe
 
 /-- (hraft_robust R5) `durBody` during the boot: its core without the boot-over part, its stores and the pin. -/
@@ -96,10 +96,10 @@ theorem durBody_splitB (X : SrvDur) :
     durBody γ rc i X ⊣⊢ durCoreB γ rc i X ∗ durStores γ rc i X ∗ bootPin rc X := by
   unfold durBody durCoreB durStores
   refine ⟨?_, ?_⟩
-  · iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, HL, HS, HSS, %Hp, %Hq, Hb, Hc, %Hr, %Hs5, Hla, Hl, Hpe, Ht, Hd⟩
+  · iintro ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, HL, HS, HSS, %Hp, %Hq, Hb, Hc, %Hr, %Hs5, Hla, Hl, Hpe, Ht, Hd, Him⟩
     iframe
     ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2, Hq, Hr, Hs5⟩
-  · iintro ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp, Hc, Hpe, Ht, Hd, Hla⟩, ⟨HL, HS, HSS, Hl⟩, Hb⟩
+  · iintro ⟨⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp, Hc, Hpe, Ht, Hd, Hla, Him⟩, ⟨HL, HS, HSS, Hl⟩, Hb⟩
     iframe
     isplitl []
     · ipureintro; exact ⟨Hp.1, Hp.2.1, Hp.2.2.1, Hp.2.2.2.1, Hp.2.2.2.2.1⟩
@@ -198,10 +198,10 @@ theorem bootOpen {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLates
 /-- (hraft_robust R5) **Ending the boot**: the pin discarded at `none` (`bootOver`), `srvDurInv` from the raw
 invariant. -/
 theorem bootEnd {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLatest) :
-    srvDurInvRaw γ rc i ∗ bootV rc A lat ∗
+    imgLaw γ rc.hk rc.ownSS i ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗
       (match lat with | none => iprop(True) | some (m, _) => applLb rc (uint.nat m.Index')) ⊢
     |NC={E}=> srvDurInv γ rc i := by
-  iintro ⟨#Hi, Hv, Hla⟩ Hnc
+  iintro ⟨#HIL, #Hi, Hv, Hla⟩ Hnc
   ihave Hi' := Hi
   unfold srvDurInvRaw
   imod (inv_nc_acc hE) $$ Hi' Hnc with ⟨Hnc, HX, Hcl⟩
@@ -373,14 +373,17 @@ theorem getD_insert_same {K V : Type} [DecidableEq K] [Pos.Countable K] (m : GMa
 /-- (hraft_robust R5) **An idempotent stable-store write during the boot** (`SetUint64(kb, v)` of the value
 `kb` already reads as, `getD`): the store's atomic update, with the stable view updated; the crash state's
 facts, which read the store through `getD`, are unchanged. -/
-theorem bootRewrite_S (A : LogAbs) (lat : SnapLatest) (s : SState) (tp : Option TermPend)
+theorem bootRewrite_S [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLatest) (s : SState) (tp : Option TermPend)
     (dp : Option DiscPend) (D : StableAbs) (g : w64) (kb : List w8) (v : w64)
+    (hkb : kb = (go!"CurrentTerm" : List w8))
     (h : (D.ints.lookup kb).getD (W64 0) = v) (K : IProp GF) :
-    srvDurInvRaw γ rc i ∗ bootV rc A lat ∗ srvVP rc s tp dp ∗ stVS rc D g ∗
+    Inv γ ∗ imgLaw γ rc.hk rc.ownSS i ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗ srvVP rc s tp dp ∗ stVS rc D g ∗
       (bootV rc A lat -∗ srvVP rc s tp dp -∗ stVS rc { D with ints := D.ints.insert kb v } g -∗ K) ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ st, rc.ownS st ∗
-      (rc.ownS { st with ints := st.ints.insert kb v } ={∅, ⊤ \ ↑storeN}=∗ K) := by
-  iintro ⟨#Hi, Hv, Hsv, Hst, HK⟩
+      (rc.ownS { st with ints := st.ints.insert kb v } ∗ rc.hk.img.ar i (.setU kb (uint.nat v))
+        ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.setU kb (uint.nat v)) ∗ K) := by
+  subst hkb
+  iintro ⟨#HI, #HIL, #Hi, Hv, Hsv, Hst, HK⟩
   iapply ncfupd_bind
   isplitl [Hv]
   · iapply (bootOpen γ rc i (E := ⊤ \ ↑storeN) boot_dur_storeN A lat) $$ [Hv]
@@ -401,16 +404,36 @@ theorem bootRewrite_S (A : LogAbs) (lat : SnapLatest) (s : SState) (tp : Option 
   icases Hs with ⟨HL, HS, HSS, Hld⟩
   iexists _
   iframe HS
-  iintro HS
+  iintro ⟨HS, Har⟩
   imod Hmask with -
-  let D' : StableAbs := { X.D with ints := X.D.ints.insert kb v }
+  let D' : StableAbs := { X.D with ints := X.D.ints.insert (go!"CurrentTerm" : List w8) v }
   iunfold durCoreB at Hc
-  icases Hc with ⟨H1, H2, H3, H4, H5, H6, Hst', H8, H9, -, H10, H11, H12, H13, H14⟩
+  icases Hc with ⟨H1, H2, H3, H4, H5, H6, Hst', H8, H9, -, H10, H11, H12, H13, H14, Him⟩
+  -- (#68 H2b, hook R9) the image's step (its stored term rewritten with its own value)
+  iunfold imgDur at Him
+  icases Him with ⟨%m, Hq, %hm⟩
+  have hu : X.s.term ≤ uint.nat v := by
+    have := termDurOk_le _ _ _ Hp.2.2.2.1; unfold curTermD at this; rw [h] at this; exact this
+  imod (img_open γ rc i (.setU (go!"CurrentTerm" : List w8) (uint.nat v)) (img_masks rc.hk.img)) $$ [HIL Har]
+    with ⟨%mc, Hqc, Hicl⟩
+  · iframe #; iframe
+  imod (gprot.imgSet_upd γ _ (img_masks rc.hk.img).2 i X.s m mc (uint.nat v) m.sc hu) $$ [HI H1 Hq Hqc]
+    with ⟨H1, Hq, Hqc, %hmc⟩
+  · iframe #; iframe
+  have hst : ImgStep (.w (.setU (go!"CurrentTerm" : List w8) (uint.nat v))) mc { m with ub := uint.nat v, sc := m.sc } := by
+    rw [hmc]; exact imgStep_term m _
+  imod Hicl $$ %_ %hst Hqc with Hcli
+  ihave Him : imgDur γ i D' $$ [Hq]
+  · iunfold imgDur; iexists { m with ub := uint.nat v, sc := m.sc }; iframe; ipureintro
+    refine ⟨?_, hm.2⟩
+    show uint.nat v = uint.nat (((X.D.ints.insert (go!"CurrentTerm" : List w8) v).lookup
+      (go!"CurrentTerm" : List w8)).getD (W64 0))
+    rw [gprot.lookup_ins, if_pos rfl]; rfl
   unfold stVS
   imod ghostVar_update_halves (D', X.A.staged) _ _ _ $$ Hst Hst' with ⟨Hst, Hst'⟩
   have hgetD : ∀ k, ((D'.ints.lookup k).getD (W64 0)) = (X.D.ints.lookup k).getD (W64 0) :=
-    fun k => getD_insert_same _ kb k v _ h
-  imod Hcl $$ %({ X with D := D' }) [H1 H2 H3 H4 H5 H6 Hst' H8 H9 H10 H11 H12 H13 H14] [HL HS HSS Hld]
+    fun k => getD_insert_same _ _ k v _ h
+  imod Hcl $$ %({ X with D := D' }) [H1 H2 H3 H4 H5 H6 Hst' H8 H9 H10 H11 H12 H13 H14 Him] [HL HS HSS Hld]
     with Hv
   · iunfold durCoreB
     simp only
@@ -427,6 +450,7 @@ theorem bootRewrite_S (A : LogAbs) (lat : SnapLatest) (s : SState) (tp : Option 
   simp only
   rw [hA, hlat]
   imodintro
+  iframe Hcli
   iapply HK $$ Hv Hsv Hst
 
 theorem dghostVar_halves' {A : Type} [Pos.Countable A] (γ' : GName) (a : A) :
@@ -495,7 +519,7 @@ theorem bootSnapAcc (fx : GoInterfaceOk) (A : LogAbs) (lat : SnapLatest) :
     iframe #; iframe
   iintro ⟨%X, %HX, Hc, Hs, Hcl⟩
   iunfold durCoreB at Hc
-  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp, H10, Hpe', H12, H13, H14⟩
+  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp, H10, Hpe', H12, H13, H14, Him⟩
   icombine Hpe Hpe' gives %Hag
   have hpe : X.pend = none := Hag.2.symm
   iapply ncfupd_of_fupd
@@ -515,7 +539,7 @@ theorem bootSnapAcc (fx : GoInterfaceOk) (A : LogAbs) (lat : SnapLatest) :
   -- the persistent facts of the latest
   ihave ⟨Hld, #Hlf⟩ := latestDur_facts γ rc i fx X.lat X.pend X.dp hpe $$ [Hld]
   · iframe #; iexact Hld
-  imod Hcl $$ %X [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 Hpe' H12 H13 H14] [HL HS HSS Hld] with Hv
+  imod Hcl $$ %X [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 Hpe' H12 H13 H14 Him] [HL HS HSS Hld] with Hv
   · iunfold durCoreB; iframe; ipureintro; exact Hp
   · iunfold durStores; iframe
   imodintro
@@ -553,7 +577,7 @@ theorem setLastApplied_dp (r : Loc) (A : LogAbs) (lat : SnapLatest) (s : SState)
   ihave ⟨Hc, Hsv, %Hag⟩ := durCoreB_srvVP_agree γ rc i X s tp (some d) $$ [Hc Hsv]
   · iframe
   iunfold durCoreB at Hc
-  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, -, H10, Hpe', H12, H13, H14⟩
+  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, -, H10, Hpe', H12, H13, H14, Him⟩
   icombine Hpe Hpe' gives %Hpg
   have hpe : X.pend = none := Hpg.2.symm
   obtain ⟨m, b, hlat, hmi, hmt⟩ := Hp.2.2.2.2.2.2.2.2 d Hag.2.2
@@ -588,7 +612,7 @@ theorem setLastApplied_dp (r : Loc) (A : LogAbs) (lat : SnapLatest) (s : SState)
   ihave #Hlb := monoNatLbOwn_get _ _ _ $$ Hca
   imod Hmask with -
   imod Hcl $$ %(⟨Xs, XA, Xlo, Xc, XD, Xtp, some (m, b), none, some d⟩ : SrvDur)
-    [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 Hpe' H12 H13 H14] [HL HS HSS Hok Hsf Ha'] with Hv
+    [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 Hpe' H12 H13 H14 Him] [HL HS HSS Hok Hsf Ha'] with Hv
   · iunfold durCoreB; iframe; ipureintro; exact Hp
   · iunfold durStores; iframe; unfold latestDur; iframe
     iright; iexists m, b
@@ -649,9 +673,9 @@ theorem bootDpRes {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLate
   ihave ⟨Hc, Hsv, %Hag⟩ := durCoreB_srvVP_agree γ rc i X s tp dp $$ [Hc Hsv]
   · iframe
   iunfold durCoreB at Hc
-  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp, H10, H11, H12, #H13, H14⟩
+  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp, H10, H11, H12, #H13, H14, Him⟩
   ihave #Hll := latLoAuth_get rc $$ H14
-  imod Hcl $$ %X [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14] Hs with Hv
+  imod Hcl $$ %X [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 Him] Hs with Hv
   · iunfold durCoreB; iframe; iframe #; ipureintro; exact Hp
   obtain ⟨hA, hlat⟩ := HX
   obtain ⟨hs, -, hdp⟩ := Hag
@@ -673,9 +697,9 @@ theorem bootLoLb {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLates
   ihave ⟨Hc, Hsv, %Hag⟩ := durCoreB_srvVP_agree γ rc i X s tp dp $$ [Hc Hsv]
   · iframe
   iunfold durCoreB at Hc
-  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp, H10, H11, H12, #H13, H14⟩
+  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp, H10, H11, H12, #H13, H14, Him⟩
   ihave #Hlo := latLoAuth_getLo rc $$ H14
-  imod Hcl $$ %X [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14] Hs with Hv
+  imod Hcl $$ %X [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12 H13 H14 Him] Hs with Hv
   · iunfold durCoreB; iframe; iframe #; ipureintro; exact Hp
   obtain ⟨hA, hlat⟩ := HX
   obtain ⟨hs, -, hdp⟩ := Hag
@@ -691,10 +715,10 @@ in `mn..mx` (the smallest and largest keys): the window of `.discard d` (`winRes
 `installDiscard_core` (the log becomes the committed prefix of length `d.x`, the store empty), the snapshot
 store's record to its durable case (its `lastApplied` half back), the frontier to `d.x`, the boot pin at the
 emptied store. (`deleteRange_discard_win`'s boot form: `srvDurInvRaw`, the pin, any `mn`.) -/
-theorem bootDiscard_win (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPend) (D : StableAbs) (g : w64)
+theorem bootDiscard_win [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPend) (D : StableAbs) (g : w64)
     (mn mx c0 : Nat) (hpre : pendPre γ i s (.discard d))
     (hall : ∀ k e, A.m.lookup k = some e → mn ≤ k ∧ k ≤ mx) (Ψ : IProp GF) :
-    Inv γ -∗ srvDurInvRaw γ rc i -∗ bootV rc A lat -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗
+    Inv γ -∗ imgLaw γ rc.hk rc.ownSS i -∗ srvDurInvRaw γ rc i -∗ bootV rc A lat -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗
       srvVP rc s none (some d) -∗ stVS rc D g -∗ pendHyps γ i s (.discard d) -∗
       ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) -∗
       monoNatAuthOwn rc.dur.comp (1 : Qp).half c0 -∗ latLb rc d.x -∗ applLb rc d.x -∗
@@ -709,8 +733,9 @@ theorem bootDiscard_win (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPe
         bootV rc (A.delete mn mx hi') lat ={⊤ \ ↑storeN}=∗ Ψ) -∗
       |==> (logWin γ rc i (.del true mn mx) ∗
       (logWin γ rc i (.del true mn mx) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A' : LogAbs,
-        rc.ownL A' ∗ (∀ hi' : w64, rc.ownL (A'.delete mn mx hi') ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
-  iintro #HI #Hd Hb Hpw Hv Hst Hh Hpe Hcm #Hll #Happ #Hdlo Hk
+        rc.ownL A' ∗ (∀ hi' : w64, rc.ownL (A'.delete mn mx hi') ∗ rc.hk.img.ar i (.del mn mx)
+          ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.del mn mx) ∗ Ψ))) := by
+  iintro #HI #HIL #Hd Hb Hpw Hv Hst Hh Hpe Hcm #Hll #Happ #Hdlo Hk
   ihave #Ha := pendAnn_true rc.hk i s (.discard d) ⟨by simp, by simp⟩
   imod (winRes_makeP γ rc i s (.discard d) D g ⟨hpre, trivial⟩ ⟨d, rfl⟩) $$ [Hpw Hv Hst Hh Ha] with ⟨HW, Hpw, Hq, Hsq⟩
   · iframe; iframe #
@@ -739,14 +764,14 @@ theorem bootDiscard_win (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPe
   inext
   iexists X.A
   iframe HL
-  iintro %hi' HL
+  iintro %hi' ⟨HL, Har⟩
   imod Hmask
   imod Hpw
   ihave ⟨Hc, Hv, %Hag⟩ := durCoreB_srvVP_agree γ rc i X s' none (some d) $$ [Hc Hv]
   · iframe
   obtain ⟨hs, htp, hdp⟩ := Hag
   iunfold durCoreB at Hc
-  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, Htv, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hla⟩
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, Htv, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hla, Him⟩
   icombine Hpend Hpe gives %hpe
   have hpe' : X.pend = none := hpe.2
   obtain ⟨hlo, hlc, hvm, htd, hci, ⟨⟨hdl, hpd, hll⟩, hcd, hq5a, hq5b⟩⟩ := Hp
@@ -775,7 +800,7 @@ theorem bootDiscard_win (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPe
     rw [hdp] at hℓ
     cases hℓ
     exact ha
-  ihave Hc : durCore γ rc i X $$ [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hla]
+  ihave Hc : durCore γ rc i X $$ [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hla Him]
   · iunfold durCore
     rw [hpe']
     iframe
@@ -785,11 +810,15 @@ theorem bootDiscard_win (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPe
     unfold bootPinF latApplF
     rw [hlm]
     ileft; ipureintro; right; rw [hdp]; simp
+  imod (img_open_snap γ rc i (.del mn mx) X.lat (img_masks rc.hk.img)) $$ [HIL Har HSS] with ⟨%mc, Hqc, Hicl⟩
+  · iframe #; iframe Har; isplitl [HSS]; · inext; iexact HSS
+    ipureintro; rw [hlm]; simp
   try rw [hs]
-  imod (installDiscard_core γ rc i crash_gprot_store X s' d (X.A.delete mn mx hi') c0
-    ⟨hs, hdp, hpe'⟩ ⟨hempty, rfl, rfl⟩) $$ [HI Hc Hv Hcm Hll Happ]
-    with ⟨%X', Hc', Hv', Hcm, #Hlbx, HC, %hX'⟩
+  imod (installDiscard_core γ rc i (img_masks rc.hk.img).2 X s' d (X.A.delete mn mx hi') c0 mc
+    ⟨hs, hdp, hpe'⟩ ⟨hempty, rfl, rfl⟩) $$ [HI Hc Hv Hcm Hll Happ Hqc]
+    with ⟨%X', Hc', Hv', ⟨%mq, Hqc, %hmq⟩, Hcm, #Hlbx, HC, %hX'⟩
   · rw [htp]; iframe; iframe #
+  imod Hicl $$ %mq %(show ImgStep (.wsnap (.del mn mx) X.lat) mc mq from hmq) Hqc with ⟨Hicl, HSS⟩
   obtain ⟨hA', hD', hlat', hpend', hdp', hc', hlo', hlen, hlt, hdur, hterm, hvt, hvc, hcx⟩ := hX'
   ihave ⟨Hc', -⟩ := (durCore_B γ rc i X').1 $$ Hc'
   ihave Hpe2 : ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) $$ [Hpe]
@@ -816,14 +845,16 @@ theorem bootDiscard_win (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPe
   · unfold srvV; unfold srvVP; iexact Hv'
   · ipureintro; exact ⟨hlen, hlt, hdur, hterm, hvt, hvc, hcx⟩
   · iexists a; iframe Happl; ipureintro; exact hax
-  iexact HΨ
+  imod HΨ
+  imodintro
+  iframe
 
 /-- (hraft_robust R5) **Fix 2's discard with an empty store** (the code skips the `DeleteRange`: `FirstIndex`
 is 0): a log-store read (`FirstIndex`'s atomic update) whose commit also fires `installDiscard_core`, as
 `bootDiscard_win` does at its `DeleteRange`. -/
-theorem bootRead_L_discard (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPend) (c0 : Nat)
+theorem bootRead_L_discard [ReceiptBoundLe GF (2 ^ 62)] (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPend) (c0 : Nat)
     (hA : A.m = ∅) (K : LogAbs → IProp GF) :
-    Inv γ ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗ srvVP rc s none (some d) ∗
+    Inv γ ∗ imgLaw γ rc.hk rc.ownSS i ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗ srvVP rc s none (some d) ∗
       ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
       monoNatAuthOwn rc.dur.comp (1 : Qp).half c0 ∗ latLb rc d.x ∗ applLb rc d.x ∗
       (∀ s' : SState, bootV rc A lat -∗ srvV rc s' -∗
@@ -834,7 +865,7 @@ theorem bootRead_L_discard (A : LogAbs) (lat : SnapLatest) (s : SState) (d : Dis
         ([∗list] k ↦ e ∈ s'.log, CIdx γ (k + 1) e) -∗
         (∃ a : Nat, monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜a ≤ d.x⌝) -∗ K A) ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ a, rc.ownL a ∗ (rc.ownL a ={∅, ⊤ \ ↑storeN}=∗ K a) := by
-  iintro ⟨#HI, #Hd, Hb, Hv, Hpe, Hcm, #Hll, #Happ, HK⟩ Hnc
+  iintro ⟨#HI, #HIL, #Hd, Hb, Hv, Hpe, Hcm, #Hll, #Happ, HK⟩ Hnc
   imod (bootOpen γ rc i (E := ⊤ \ ↑storeN) boot_dur_storeN A lat) $$ [Hb] Hnc with ⟨Hnc, %X, %HX, Hc, Hs, Hcl⟩
   · iframe #; iframe
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ (⊤ \ ↑storeN) \ ↑durN from Iris.Std.LawfulSet.empty_subset)
@@ -851,7 +882,7 @@ theorem bootRead_L_discard (A : LogAbs) (lat : SnapLatest) (s : SState) (d : Dis
   · iframe
   obtain ⟨hs, htp, hdp⟩ := Hag
   iunfold durCoreB at Hc
-  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, Htv, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hla⟩
+  icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, Htv, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hla, Him⟩
   icombine Hpend Hpe gives %hpe
   have hpe' : X.pend = none := hpe.2
   obtain ⟨hlo, hlc, hvm, htd, hci, ⟨⟨hdl, hpd, hll⟩, hcd, hq5a, hq5b⟩⟩ := Hp
@@ -868,7 +899,7 @@ theorem bootRead_L_discard (A : LogAbs) (lat : SnapLatest) (s : SState) (d : Dis
     rw [hdp] at hℓ
     cases hℓ
     exact ha
-  ihave Hc : durCore γ rc i X $$ [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hla]
+  ihave Hc : durCore γ rc i X $$ [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hla Him]
   · iunfold durCore
     rw [hpe']
     iframe
@@ -878,10 +909,14 @@ theorem bootRead_L_discard (A : LogAbs) (lat : SnapLatest) (s : SState) (d : Dis
     unfold bootPinF latApplF
     rw [hlm]
     ileft; ipureintro; right; rw [hdp]; simp
-  imod (installDiscard_core γ rc i crash_gprot_store X s d X.A c0 ⟨hs, hdp, hpe'⟩
-    ⟨by rw [HX.1]; exact hA, rfl, rfl⟩) $$ [HI Hc Hv Hcm Hll Happ]
-    with ⟨%X', Hc', Hv', Hcm, #Hlbx, HC, %hX'⟩
+  imod (img_open_snap0 γ rc i X.lat (img_masks rc.hk.img)) $$ [HIL HSS] with ⟨%mc, Hqc, Hicl⟩
+  · iframe #; isplitl [HSS]; · inext; iexact HSS
+    ipureintro; rw [hlm]; simp
+  imod (installDiscard_core γ rc i (img_masks rc.hk.img).2 X s d X.A c0 mc ⟨hs, hdp, hpe'⟩
+    ⟨by rw [HX.1]; exact hA, rfl, rfl⟩) $$ [HI Hc Hv Hcm Hll Happ Hqc]
+    with ⟨%X', Hc', Hv', ⟨%mq, Hqc, %hmq⟩, Hcm, #Hlbx, HC, %hX'⟩
   · rw [htp]; iframe; iframe #
+  imod Hicl $$ %mq %(show ImgStep (.snap X.lat) mc mq from hmq) Hqc with HSS
   obtain ⟨hA', hD', hlat', hpend', hdp', hc', hlo', hlen, hlt, hdur, hterm, hvt, hvc, hcx⟩ := hX'
   ihave ⟨Hc', -⟩ := (durCore_B γ rc i X').1 $$ Hc'
   imod Hcl $$ %X' Hc' [HL HS HSS Hlok] with Hb
@@ -1033,7 +1068,7 @@ theorem bootRead_Ld (A : LogAbs) (lat : SnapLatest) (s : SState) (tp : Option Te
   ihave ⟨Hc, Hsv, %Hag⟩ := durCoreB_srvVP_agree γ rc i X s tp dp $$ [Hc Hsv]
   · iframe
   iunfold durCoreB at Hc
-  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp', H10, Hpe', H12, H13, H14⟩
+  icases Hc with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, %Hp', H10, Hpe', H12, H13, H14, Him⟩
   icombine Hpe Hpe' gives %hpe
   have hpe' : X.pend = none := hpe.2.symm
   iapply ncfupd_of_fupd
@@ -1047,7 +1082,7 @@ theorem bootRead_Ld (A : LogAbs) (lat : SnapLatest) (s : SState) (tp : Option Te
   iframe HL
   iintro HL
   imod Hmask with -
-  imod Hcl $$ %X [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 Hpe' H12 H13 H14] [HL HS HSS Hld] with Hv
+  imod Hcl $$ %X [H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 Hpe' H12 H13 H14 Him] [HL HS HSS Hld] with Hv
   · iunfold durCoreB; iframe; ipureintro; exact Hp'
   · iunfold durStores; iframe
   obtain ⟨hA, hlat⟩ := HX
