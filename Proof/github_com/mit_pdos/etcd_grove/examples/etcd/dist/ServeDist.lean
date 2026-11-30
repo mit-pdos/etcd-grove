@@ -79,6 +79,11 @@ description only with the read's update fired at a state below the revision aske
 the in-process `etcdRangeSpecM`, whose future arm gives the read's facts at the error (`rangeErrReply`), and
 `etcdRangeSpecV_M` converts them (`rangeErrReply_futureV`); across machines the claim is the success arm's, that
 the remote member fires the caller's read update at the cluster's state (the Go: `etcdRangeSpecV`'s docstring).
+The compacted half (form C1, 2026-11-30, same packet §7 and review): the compacted description only with the
+update fired at a state `σ` and a compaction revision `crev ≤ σ.rev` above the revision read (so never at
+revision `0` or below); the member's compacted arm gives the read's facts with `crev` at most the log's revision
+(proved from mvcc's reachable states, `txn.reach_crev`), and `etcdRangeSpecV_M` converts them
+(`rangeErrReply_compactedV`); the cross-machine content is again only the success arm's.
 
 Retired by S2's etcd side: `grpcServes (etcdSvc Γ mid)` from the handlers' contracts (`phase7-plan.md` §2.4,
 §3, "`etcdstart`"), with `grpcRunNRMd` of etcd's KV handlers and chain (a voter fact and the auth store's

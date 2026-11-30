@@ -58,7 +58,7 @@ theorem rangePre_VF (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : 
     exact absurd hc' hc
   isplitr
   · imodintro
-    iintro %d %hd
+    iintro %d %hd %_
     unfold futureΨ
     imodintro
     iintro - %hd'
@@ -67,11 +67,17 @@ theorem rangePre_VF (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : 
   isplitl [Hu]
   · iapply (rangeUpdK_V γ o Q) $$ Hu
   isplitr
-  · iintro #H
-    unfold futureΨ
-    imodintro
-    iintro - -
-    iexact H
+  · isplit
+    · iintro #H
+      unfold futureΨ
+      imodintro
+      iintro - -
+      iexact H
+    · iintro -
+      unfold futureΨ
+      imodintro
+      iintro - %hd'
+      exact absurd hd' compactedDesc_ne_futureRevDesc
   iintro %m Hm
   iapply (rangeStOkV_K o Q m) $$ Hm
 

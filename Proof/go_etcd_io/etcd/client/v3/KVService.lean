@@ -552,8 +552,8 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **A failed `Range`'s reply facts** (persistent; k8s etcd3 7c-2 part 2, S6, 2026-11-06): what
 the caller learns when `Range` fails with mvcc's future-revision or compacted error, `P` the
 condition (`rangeFutureAt`, `rangeCompactedAt`): `rangeReplyOk`'s facts of the log read without a
-reply, a certified log `log` extending the floor `F`, the compaction revision `crev` read with it
-(its permit `E.Cp crev`; R8, 2026-11-08, the second `lean` merge: over mvcc's API as
+reply, a certified log `log` extending the floor `F`, the compaction revision `crev` read with it,
+at most the log's last revision (GAP-1 D2, 2026-11-30, as `rangeErrAt`) (its permit `E.Cp crev`; R8, 2026-11-08, the second `lean` merge: over mvcc's API as
 `rangeReplyOk`, in place of `lean`'s `idxCert`/`certOk`/`crevLb`), read after the read index unless
 serializable, the read's `□ Q` there. -/
 def rangeErrReply (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (o : OpFull)
@@ -561,7 +561,7 @@ def rangeErrReply (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
   iprop(∃ (log : mvcc.Log) (crev : Int), srvApi.kvLogLb E.γs log ∗ □ E.Nx log ∗
     ⧖ (mvcc.logCh log) ∗ □ E.Cp crev ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧ -1 ≤ crev ∧
-      P log crev⌝ ∗
+      crev ≤ (log.length : Int) - 1 ∧ P log crev⌝ ∗
     (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
     (if o.base.serializable then iprop(True) else (∃ lt, ⌜E.authOn = false ∨ γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))))
 
@@ -581,7 +581,7 @@ theorem rangeErrReply_futureV (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F
   iintro #H
   iunfold rangeErrReply at H
   icases H with ⟨%l, %crev, -, -, -, -, %Hl, -, #HQ⟩
-  obtain ⟨-, hlen, hlen', -, -, hfut⟩ := Hl
+  obtain ⟨-, hlen, hlen', -, -, -, hfut⟩ := Hl
   unfold rangeFutureAt at hfut
   have h2 : sint.Z (W64 ((l.length : Int) - 1)) = (l.length : Int) - 1 := by word
   cases hs : o.base.serializable
@@ -605,6 +605,52 @@ theorem rangeErrReply_futureV (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F
 theorem compactedDesc_ne_futureRevDesc :
     go_etcd_io.etcd.cache.v3.compactedDesc ≠ go_etcd_io.etcd.cache.v3.futureRevDesc := by
   decide
+
+/-- **A compacted read at a log's state** (GAP-1, compacted half, form C1): the compacted condition at
+the log `l` and a compaction revision `crev` at most its last revision (D2), at the state of `l`: `crev`
+at most the state's revision, the revision asked at most it, and the revision read below `crev`. -/
+theorem rangeCompactedAt_kvState (o : OpFull) (l : mvcc.Log) (crev : Int) (lt : LeaseTable)
+    (hlen : 2 ≤ l.length) (hlen' : l.length + 3 ≤ 2 ^ 63) (hc : crev ≤ (l.length : Int) - 1)
+    (h : rangeCompactedAt o l crev) :
+    crev ≤ ((kvStateOf l lt).rev : Int) ∧ sint.Z o.base.rev ≤ ((kvStateOf l lt).rev : Int) ∧
+      sint.Z (mvcc.rangeRev (W64 ((kvStateOf l lt).rev : Int)) o.base.rev) < crev := by
+  unfold rangeCompactedAt at h
+  have h2 : sint.Z (W64 ((l.length : Int) - 1)) = (l.length : Int) - 1 := by word
+  have hr : (((kvStateOf l lt).rev : Nat) : Int) = (l.length : Int) - 1 := by
+    rw [kvStateOf_rev]; omega
+  rw [hr]
+  exact ⟨hc, by omega, h.2⟩
+
+/-- **A range's compacted error at the view** (GAP-1, compacted half, form C1): with the read's update
+`Q` trivial or the request linearizable (what `rangeUpdKV` gives), the update fired at a state whose
+revision is at least the compaction revision `crev` read and the revision asked, the revision read
+below `crev` (serializable: `Q = True`, at the log read). With `crev` at most the state's revision this
+excludes a request at revision `0` or below (`rangeRev` then reads at the state's revision). -/
+theorem rangeErrReply_compactedV (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+    (o : OpFull) (Q : KVState → IProp GF)
+    (hq : Q = (fun _ => iprop(True)) ∨ o.base.serializable = false) :
+    rangeErrReply E γr c F o Q (rangeCompactedAt o) ⊢
+      ∃ (σ : KVState) (crev : Int), □ Q σ ∗
+        ⌜crev ≤ (σ.rev : Int) ∧ sint.Z o.base.rev ≤ (σ.rev : Int) ∧
+          sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) o.base.rev) < crev⌝ := by
+  iintro #H
+  iunfold rangeErrReply at H
+  icases H with ⟨%l, %crev, -, -, -, -, %Hl, -, #HQ⟩
+  obtain ⟨-, hlen, hlen', -, -, hc, hcmp⟩ := Hl
+  cases hs : o.base.serializable
+  · simp only [hs, Bool.false_eq_true, ↓reduceIte]
+    icases HQ with ⟨%ltq, -, #HQ⟩
+    iexists kvStateOf l ltq, crev
+    iframe HQ
+    ipureintro
+    exact rangeCompactedAt_kvState o l crev ltq hlen hlen' hc hcmp
+  · have hQ : Q = fun _ => iprop(True) := hq.resolve_right (by simp [hs])
+    subst hQ
+    iexists kvStateOf l [], crev
+    isplitr
+    · imodintro; itrivial
+    ipureintro
+    exact rangeCompactedAt_kvState o l crev [] hlen hlen' hc hcmp
 
 /-- **etcd's `Range` with the caller's error outcome** (the metadata form; k8s 7e-1, registration
 (A), 2026-11-10): `etcdRangeSpec`'s, and the error outcome at every description when the request's
@@ -2438,10 +2484,14 @@ def etcdPutSpecV (γk : KVNames) :
 /-- **etcd's `Range` at the view**: a caller with a read update at `γk` or none (`rangeUpdKV`)
 gets a reply `m` with `rangeStOkV`. The error outcome (GAP-1, future half, `notes/axiom-review/k8s-rangeerr-packet.md`,
 reviewed in `notes/axiom-review/k8s-rangeerr-review.md`, 2026-11-28): at every description when the request's
-check refuses it (`v3rpc.rangeCheck`, as `etcdRangeSpecEW`); at every description but the future revision's
+check refuses it (`v3rpc.rangeCheck`, as `etcdRangeSpecEW`); at every description but mvcc's two read errors
 otherwise; at the future revision's (`futureRevDesc`) only with the read's update fired at a state below the
-revision asked. (With a serializable request `rangeUpdKV` forces `Q = True`: the arm then says only that some
-state is below the revision asked, nothing linearized.)
+revision asked; at the compacted one's (`compactedDesc`; compacted half, form C1, review §"Compacted half",
+2026-11-30) only with the update fired at a state `σ` and a compaction revision `crev ≤ σ.rev` with the
+revision asked at most `σ.rev` and the revision read (`rangeRev`) below `crev`: so never for a request at
+revision `0` or below, which reads at `σ.rev ≥ crev`. The two error arms are alternatives (`∧`): one call
+answers one error. (With a serializable request `rangeUpdKV` forces `Q = True`: the arms then say only that
+some state is below the revision asked, or that `0 < o.rev < σ.rev` for some `σ`, nothing linearized.)
 
 The Go behind the arm (etcd fork at `etc/goose.py`'s pin `18ab647b0`): `server/storage/mvcc/kvstore_txn.go:73-77`
 (`rangeKeys`) returns `ErrFutureRev` iff `ro.Rev > curRev`, `curRev` the read transaction's `currentRev`
@@ -2451,16 +2501,29 @@ The Go behind the arm (etcd fork at `etc/goose.py`'s pin `18ab647b0`): `server/s
 the client's `isSafeRetryImmutableRPC`, `client/v3/retry.go:54-73`, does not retry it). A linearizable read
 (`EtcdServer.Range`, `server/etcdserver/v3_server.go:139-145`) first waits for a read index confirmed by the
 leader after the request arrived, and for the member to apply up to it (`read/read.go:74-137`), so `curRev` is
-the cluster's revision at a point of the request's window. In process the arm is proved (`etcdRangeSpecV_E`,
-`etcdRangeSpecV_M`, from `rangeErrReply_futureV`); across machines `Serve_dist` claims it (`ServeDist.lean`). -/
+the cluster's revision at a point of the request's window. The compacted arm: `rangeKeys`
+(`kvstore_txn.go:78-83`) sets `rev = curRev` for `ro.Rev <= 0` and answers `ErrCompacted` iff
+`rev < tr.s.compactMainRev`, after the future check (so `ro.Rev ≤ curRev`); `compactMainRev ≤ curRev` during the
+read, since `store.Read` holds `s.mu` shared until `End` (`kvstore_txn.go:47-63,161-164`) and `Compact` sets
+`compactMainRev` under `s.mu.Lock` only after `updateCompactRev` refused `rev > currentRev` (`kvstore.go:204-211,
+272-281`); `restore` raises `currentRev` to `compactMainRev` (`kvstore.go:367-385`). It is the only producer of
+`ErrCompacted` on `KV/Range` (`v3rpc/util.go:45`, `rpctypes.ErrGRPCCompacted`, `codes.OutOfRange`, not retried).
+In process the arms are proved (`etcdRangeSpecV_E`, `etcdRangeSpecV_M`, from `rangeErrReply_futureV`,
+`rangeErrReply_compactedV`; `crev ≤` the log's revision from mvcc's reachable states, `txn.reach_crev`, through
+`rangeErrAt`/`rangeErrReply`); across machines `Serve_dist` claims them (`ServeDist.lean`). -/
 def etcdRangeSpecV (γk : KVNames) :
     GrpcMd → OpFull → (RangeRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ (o : OpFull) (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF) =>
     iprop((⌜v3rpc.rangeCheck o ≠ none⌝ -∗ □ ∀ d, Ψe d) ∗
-      (□ ∀ d, ⌜d ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ → Ψe d) ∗
+      (□ ∀ d, ⌜d ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ →
+        ⌜d ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ → Ψe d) ∗
       ∃ Q : KVState → IProp GF, rangeUpdKV γk o Q ∗
-        ((∃ σ : KVState, □ Q σ ∗ ⌜(σ.rev : Int) < sint.Z o.base.rev⌝) -∗
-          Ψe go_etcd_io.etcd.cache.v3.futureRevDesc) ∗
+        (((∃ σ : KVState, □ Q σ ∗ ⌜(σ.rev : Int) < sint.Z o.base.rev⌝) -∗
+            Ψe go_etcd_io.etcd.cache.v3.futureRevDesc) ∧
+          ((∃ (σ : KVState) (crev : Int), □ Q σ ∗
+              ⌜crev ≤ (σ.rev : Int) ∧ sint.Z o.base.rev ≤ (σ.rev : Int) ∧
+                sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) o.base.rev) < crev⌝) -∗
+            Ψe go_etcd_io.etcd.cache.v3.compactedDesc)) ∗
         ∀ m : RangeRespM, rangeStOkV o Q m -∗ Φ m)
 
 /-- **etcd's `DeleteRange` at the view**: a caller asking a delete, with its update at `γk` fired at most once, gets a reply `m` with `delStOkV`; the error outcome at
@@ -2680,12 +2743,14 @@ theorem rangePre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : K
   isplitr
   · iintro -; imodintro; iintro %_; itrivial
   isplitr
-  · imodintro; iintro %_ -; itrivial
+  · imodintro; iintro %_ - -; itrivial
   iexists Q
   isplitl [Hu]
   · iapply (rangeUpdK_V γ o Q) $$ Hu
   isplitr
-  · iintro -; itrivial
+  · isplit
+    · iintro -; itrivial
+    · iintro -; itrivial
   iintro %m Hm
   iapply (rangeStOkV_K o Q m) $$ Hm
 
@@ -2776,7 +2841,7 @@ theorem etcdRangeSpecV_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (
       |==> etcdRangeSpecE E γr cid mid md o Φ Ψe := by
   intro md o Φ Ψe
   unfold etcdRangeSpecV etcdRangeSpecE etcdRangeSpecEW
-  iintro ⟨HΨc, #HΨo, %Q, #Hq, Hf, Hk⟩
+  iintro ⟨HΨc, -, %Q, #Hq, Hf, Hk⟩
   ihave %hq : ⌜Q = (fun _ => iprop(True)) ∨ o.base.serializable = false⌝ $$ [Hq]
   · iunfold rangeUpdKV at Hq
     icases Hq with (%h | ⟨%h, -⟩)
@@ -2802,11 +2867,13 @@ theorem etcdRangeSpecV_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (
   isplitl [Hf]
   · isplit
     · iintro #Hr
+      icases Hf with ⟨Hf, -⟩
       iapply Hf
       iapply (rangeErrReply_futureV E γr (W64 0) [] o Q hq) $$ Hr
-    · iintro -
-      iapply HΨo
-      ipureintro; exact compactedDesc_ne_futureRevDesc
+    · iintro #Hr
+      icases Hf with ⟨-, Hf⟩
+      iapply Hf
+      iapply (rangeErrReply_compactedV E γr (W64 0) [] o Q hq) $$ Hr
   iintro %m #Hm
   iapply Hk
   iapply (rangeStOk_V o Q m)
