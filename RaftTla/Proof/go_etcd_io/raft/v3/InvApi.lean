@@ -4352,12 +4352,11 @@ theorem crashOkTV_states (st st' : NodeDriverState) (wp : WritePt) (es : List En
       (L.map (·.snap)) es ∧
     CutOk st.durable (if wp.snap then L.map (·.snap) else none) es wp.k ∧
     ((if wp.snap then L.map (·.snap) else none) = L.map (·.snap) ∨
-      ((if wp.snap then L.map (·.snap) else none) = none ∧ wp.k = 0)) ∧
-    st'.hardState.Term' = st.durable.term ∧ st.durable.term ≠ W64 0 := by
-  obtain ⟨Htv, HTT, HT0, es', L', Hh', Hsn, Hcut⟩ := Hc
+      ((if wp.snap then L.map (·.snap) else none) = none ∧ wp.k = 0)) := by
+  obtain ⟨Htv, es', L', Hh', Hsn, Hcut⟩ := Hc
   rw [Hh] at Hh'
   cases Hh'
-  refine ⟨?_, by rw [HS]; rfl, Hcut, ?_, HTT, HT0⟩
+  refine ⟨?_, by rw [HS]; rfl, Hcut, ?_⟩
   · unfold NodeDriverState.cutState
     rw [Hh]
     simp only [Htv, ↓reduceIte]
@@ -4385,7 +4384,7 @@ theorem readyEnterAtI_crashTV (n : NodeH) (γ : Cluster) (N : Namespace) (id : w
     #Hkey, #Hnode, -, -, -, -, -, Hpend, #Hhd, -, #HtS, -, -, Hbase⟩ Hrs
   obtain ⟨Hid, Hnok, HU, HNs, Hγs, Hds, Hdyn, Hh, HS, Hdtv⟩ := Hp
   subst Hid
-  obtain ⟨Hst', HS', Hcut, Hsn', HTT, HT0⟩ := crashOkTV_states st st' wp' es L Hh HS Hc'
+  obtain ⟨Hst', HS', Hcut, Hsn'⟩ := crashOkTV_states st st' wp' es L Hh HS Hc'
   iunfold raftStateU at Hrs
   icases Hrs with ⟨Hdg, #HtS0, #Hbi⟩
   iunfold nodeRunning at Hrun
@@ -4423,7 +4422,7 @@ theorem readyEnterAtI_crashTV (n : NodeH) (γ : Cluster) (N : Namespace) (id : w
   iunfold nodeCrashTokU at Htok
   imod raft_crash_cutQTV E γ.raft γn.id (st.cutState st' wp) st.durable γ1.cx q.half γn.gen nb
       st'.durable W E0 st'.hardState.Commit' (L.map (·.snap)) es wp'.k st'.hardState.Term'
-      st'.hardState.Vote' _ HrE HS' Hdtv HTT HT0 Hcut Hsn'
+      st'.hardState.Vote' _ HrE HS' Hdtv Hcut Hsn'
     $$ Hc Htok Hdg Hsl Hpend Hhd' Hb with ⟨Htok, Hdg, -⟩
   imod raft_crash E γ.raft γn.id γ1.cx HrE $$ Hc Htok with Hslot
   imod raft_vacant_mint E γ.raft γn.id _ HrE $$ Hslot Hdg with ⟨Hslot, Hdg⟩

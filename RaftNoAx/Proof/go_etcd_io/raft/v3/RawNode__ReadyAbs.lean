@@ -286,7 +286,7 @@ theorem RawNode.Ready.wp_absProof
   imod ownRawNodeReady_handout_at ⊤ γ rn id rs rd ce es ms L x q g h s CoPset.subseteq_top
     CoPset.subseteq_top $$ HhardO Hnc Hlive Hfree Hrn
     with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, Htks, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml,
-      #Hmss, #Hsrcs, -⟩
+      #Hmss, #Hsrcs, -, -, %Hdtv⟩
   imodintro
   iframe Hnc
   ihave Hsc := rnScopeAt_keepOpt sc rs { rs with bw := W } s s (fun _ _ h => h) rfl
@@ -313,14 +313,19 @@ theorem RawNode.Ready.wp_absProof
   isplitl [Hrn]
   · iExactEq Hrn; rfl
   isplitl [Hpb]
-  · iintro %E %q' %HE Hnc ⟨Hd, Hl⟩
-    imod raft_enter E γ id rs.dur x q' g (readyDurable rs.dur (phsNext rs.phs h) L es) W HE
-      $$ Hnc Hd Hl Hpb
-      with ⟨Hnc, Hd, Hl, Hf, #Hfr⟩
-    imodintro
-    iframe Hnc Hd Hl Hf Hfr
-    iapply bigSepL_wand_pers (durFrags (GF := GF) γ id W) (fun q : QMsg => isRaftMsg γ id q.st) ms
-      $$ Hmw Hfr
+  · isplit
+    · iintro %E %q' %HE Hnc ⟨Hd, Hl⟩
+      imod raft_enter E γ id rs.dur x q' g (readyDurable rs.dur (phsNext rs.phs h) L es) W HE
+        $$ Hnc Hd Hl Hpb
+        with ⟨Hnc, Hd, Hl, Hf, #Hfr⟩
+      imodintro
+      iframe Hnc Hd Hl Hf Hfr
+      iapply bigSepL_wand_pers (durFrags (GF := GF) γ id W) (fun q : QMsg => isRaftMsg γ id q.st) ms
+        $$ Hmw Hfr
+    -- (2026-11-30, S0's RawNode staging) at a crash, to a write point (`rawReady_crash`)
+    · iintro %E %q' %D %HE %Hpt #Hc Htok ⟨Hd, Hl⟩
+      iapply rawReady_crash E γ id x q' g rs.dur (phsNext rs.phs h) L es W D HE Hdtv Hpt
+        $$ Hc Htok Hd Hl Hpb
   isplitr
   · iexact Hml
   isplitr

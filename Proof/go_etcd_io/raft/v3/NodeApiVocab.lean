@@ -316,16 +316,16 @@ def NodeDriverState.CutOkAt (st st' : NodeDriverState) (wp : WritePt) : Prop :=
 may leave** (#67's term-first order: the hard state with the new term and vote and the old commit
 first, then the entries, then the commit): its snapshot written iff the `Ready` has one, or nothing but
 the hard state; part way through its entries where `CutOk` allows. Only a crash moves the durable state
-there (`readyEnterAt_crashTV`). (2026-11-30, merged with the campaign link and closure of `durPers`:
-for now only a `Ready` that keeps the durable term, not `0`, i.e. a vote at the same term; a term
-change torn from its entries needs the link relaxed for a node that can no longer lead the term.) The
+there (`readyEnterAt_crashTV`). (2026-11-30, #66 tier 2: of every `Ready`, term changes included; a
+campaign of the new term pending at the point, never sent, is the node's, which the next boot marks
+as never won, `winMark`.) The
 `Ready`'s vote, at such a point, is not yet entered (an
 acknowledgement of an earlier term may precede it in the batch, its entries not written), and the next
 boot enters it. A client writing in this order needs no live law between the writes: it enters the
 batch at the write that holds all its entries (`readyEnterAt_live`; the commit may lag), and after a
 crash moves the durable state from its last recorded point to the one the storage kept. -/
 def NodeDriverState.CrashOkTV (st st' : NodeDriverState) (wp : WritePt) : Prop :=
-  wp.tv = true ∧ st'.hardState.Term' = st.durable.term ∧ st.durable.term ≠ W64 0 ∧
+  wp.tv = true ∧
   ∃ es L, st'.handling = some (es, L) ∧
     (wp.snap = L.isSome ∨ (wp.snap = false ∧ wp.k = 0)) ∧
     CutOk st.durable (if wp.snap then L.map (·.snap) else none) es wp.k

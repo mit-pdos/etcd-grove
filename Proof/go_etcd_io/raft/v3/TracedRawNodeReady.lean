@@ -57,10 +57,17 @@ abbrev RawNode.Ready.tracedTriple : Prop :=
                   slent := L, dur := readyDurable rs.dur (phsNext rs.phs h) L es,
                   role := roleAfter rs.role ss, bw := W } ∗
       "Hlive" ∷ genView γ id x q g ∗
-      "Henter" ∷ (∀ (E : CoPset) (q' : Qp), ⌜↑(raftN γ) ⊆ E⌝ -∗ notCrashed -∗
+      "Henter" ∷ ((∀ (E : CoPset) (q' : Qp), ⌜↑(raftN γ) ⊆ E⌝ -∗ notCrashed -∗
         ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗
           notCrashed ∗ ownDurGhost γ id (readyDurable rs.dur (phsNext rs.phs h) L es) ∗ genView γ id x q' g ∗
-          slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗
+          slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∧
+        -- (2026-11-30, S0's RawNode staging) **at a crash**: the durable half moves to a write point
+        -- of the batch the storage kept (`ReadyCrashPt`: the whole batch, a cut of landing point A,
+        -- or a point that writes the `Ready`'s term and vote), with the arm's crash token, giving
+        -- the id's slot back (the node API's `readyEnterAt_crash`/`_crashCut`/`_crashTV`)
+        (∀ (E : CoPset) (q' : Qp) (D : RaftState), ⌜↑(raftN γ) ⊆ E⌝ -∗
+          ⌜ReadyCrashPt rs.dur (phsNext rs.phs h) L es D⌝ -∗ crashed -∗ raftCrashTok γ id x -∗
+          ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗ ownDurGhost γ id D ∗ raftIdSlot γ id)) ∗
       "#Hlead" ∷ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗
       -- (restart S7.3, `RawNode.Ready.spec`'s) each message's `MsgSnap` facts, outright
       "#Hsnapto" ∷ ([∗list] q ∈ ms, snapToOk γ id q.st) ∗
@@ -111,7 +118,7 @@ theorem RawNode.Ready.traced
   iintro Hnc
   imod ownRawNodeReady_handout_at ⊤ γ rn id rs rd ce es ms L x q g h s CoPset.subseteq_top
     CoPset.subseteq_top $$ HhardO Hnc Hlive Hfree Hrn
-    with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, -, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml, #Hmss, #Hsrcs, -⟩
+    with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, -, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml, #Hmss, #Hsrcs, -, -, %Hdtv⟩
   imodintro
   iframe Hnc
   ihave Hsc0 := rnScopeAt_none (GF := GF) (γ := γ) (id := id) { rs with bw := W } s
@@ -130,14 +137,19 @@ theorem RawNode.Ready.traced
   isplitl [Hrn]
   · iExactEq Hrn; rfl
   isplitl [Hpb]
-  · iintro %E %q' %HE Hnc ⟨Hd, Hl⟩
-    imod raft_enter E γ id rs.dur x q' g (readyDurable rs.dur (phsNext rs.phs h) L es) W HE
-      $$ Hnc Hd Hl Hpb
-      with ⟨Hnc, Hd, Hl, Hf, #Hfr⟩
-    imodintro
-    iframe Hnc Hd Hl Hf Hfr
-    iapply bigSepL_wand_pers (durFrags (GF := GF) γ id W) (fun q : QMsg => isRaftMsg γ id q.st) ms
-      $$ Hmw Hfr
+  · isplit
+    · iintro %E %q' %HE Hnc ⟨Hd, Hl⟩
+      imod raft_enter E γ id rs.dur x q' g (readyDurable rs.dur (phsNext rs.phs h) L es) W HE
+        $$ Hnc Hd Hl Hpb
+        with ⟨Hnc, Hd, Hl, Hf, #Hfr⟩
+      imodintro
+      iframe Hnc Hd Hl Hf Hfr
+      iapply bigSepL_wand_pers (durFrags (GF := GF) γ id W) (fun q : QMsg => isRaftMsg γ id q.st) ms
+        $$ Hmw Hfr
+    -- (2026-11-30, S0's RawNode staging) at a crash, to a write point (`rawReady_crash`)
+    · iintro %E %q' %D %HE %Hpt #Hc Htok ⟨Hd, Hl⟩
+      iapply rawReady_crash E γ id x q' g rs.dur (phsNext rs.phs h) L es W D HE Hdtv Hpt
+        $$ Hc Htok Hd Hl Hpb
   isplitr
   · iexact Hml
   isplitr

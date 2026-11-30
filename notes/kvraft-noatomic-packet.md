@@ -190,6 +190,68 @@ lifetime premise (lean's `sn.t0 ≤ hs.Term`) now reads `sn.t0 ≤ raisedTerm �
 - Unchanged from A: the live cuts and crash cuts with `tv = false` for a `Ready` that keeps the term and the vote.
 - Not enabled: #66's order with a term change (entries durable, hard state not): `CutOkAt` still excludes it; it needs T1
   (torn-state lemma, F1–F4).
-- Not staged: the RawNode API (`RawNode.Ready.form`'s `Henter`, which Antithesis uses). Its crash-TV form needs `Henter`
-  to become a conjunction (live ∧ crash), touching Antithesis' and the server's `Henter` uses; the raft lemmas it needs
-  are in place (`raft_crash_cutQTV`, `raft_vacant_mint`, the handout's `DurTVLe`).
+- The RawNode API: staged by the next subsection (branch `raft-rawnode-staged/2026-11-30`).
+
+### RawNode staging (2026-11-30, branch `raft-rawnode-staged/2026-11-30`, for #67)
+
+**Today.** `RawNode.Ready.form`'s post (and `RawNode.Ready.spec`'s, `tracedTriple`'s) has one live `"Henter"`:
+`ownDurGhost γ id rs.dur` moves to the batch's `readyDurable rs.dur (phsNext rs.phs h) L es`, nothing at a crash.
+
+**With this change.** `"Henter"` is a pair over the same queued batch, an Iris `∧` (the client fires one):
+
+    (∀ E q', ⌜↑(raftN γ) ⊆ E⌝ -∗ notCrashed -∗ ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗ …)   -- unchanged
+    ∧ (∀ E q' D, ⌜↑(raftN γ) ⊆ E⌝ -∗ ⌜ReadyCrashPt rs.dur (phsNext rs.phs h) L es D⌝ -∗ crashed -∗
+         raftCrashTok γ id x -∗ ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗
+         ownDurGhost γ id D ∗ raftIdSlot γ id)
+
+    def ReadyCrashPt S h' L es D :=                                  -- ApiVocab.lean
+      D = readyDurable S h' L es ∨                                     -- the whole batch
+      (h'.Term' = S.term ∧ h'.Vote' = S.vote ∧ ∃ k, CutOk S (L.map (·.snap)) es k ∧
+        D = S.cutAt (L.map (·.snap)) es k) ∨                           -- A's cuts
+      (h'.Term' = S.term ∧ S.term ≠ W64 0 ∧                            -- the term/vote points,
+       ∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧     -- for now of a term-keeping
+         CutOk S snap es k ∧ D = S.cutAtTV h'.Term' h'.Vote' snap es k)  -- `Ready` (as `CrashOkTV`)
+
+the node API's `CutOkAt`/`CrashOkTV` restated over the `RawNode`'s data (`rs.dur`, `phsNext rs.phs h`, `L`, `es`), from
+the state before the batch (the RawNode API has no live cut). Proof: `rawReady_crash` (`InvRawnodeReady.lean`):
+`raft_crash_enter`; A's cut by `raft_crash_cutQ`, `raft_crash`; `raft_crash_cutQTV`, `raft_crash`, `raft_vacant_mint`
+(`rawReady_crashTV`). `DurTVLe` is the handout's last conjunct. The term/vote points are, for now, only those of a
+`Ready` that keeps the durable term, a non-zero one (S0's restriction of `CrashOkTV` and `raft_crash_cutQTV`: a term
+change torn from its entries breaks `durPers`' campaign link and closure, and waits on a design decision).
+
+**Why.** #67: Antithesis' driver writes a `Ready` term-first (hard state, entries, commit) as several durable writes;
+after a crash it needs to move raft's durable ghost to the point its storage kept, and to get the slot back for the
+restart, as a node-API client does with `readyEnterAt_crashTV`.
+
+**Risk.** Additive for clients: they project the live law (Antithesis' `node.drain`: `⟨Henter, -⟩`, the one change);
+the server and kvraft use the node API, untouched. No new raft reasoning (the S0 lemmas, applied to the batch the
+`Ready` cuts). The trust base and the top-level statements are unchanged. Antithesis' use of the crash law (its
+crash/restart path over the split write) is its own next step.
+
+### T1 (2026-11-30, #66 tier 2): the term/vote points of every `Ready`
+
+Branch `raft-tier2-t1/2026-11-30`. Ledger: the 2026-11-30 T1 entry.
+
+**`CrashOkTV` (`NodeApiVocab.lean`).** *Today:* `wp.tv = true ∧ st'.hardState.Term' = st.durable.term ∧
+st.durable.term ≠ W64 0 ∧ ∃ es L, …`. *With this change:* `wp.tv = true ∧ ∃ es L, …` (the rest unchanged).
+*Why:* #67's term-first order writes every `Ready`'s hard state first, a term change included. *Risk:* none for clients:
+the premise of `readyEnterAt_crashTV` is weaker. Raft's side: `durPersR_cut` for a term past the durable one.
+
+**`ReadyCrashPt`'s third case (`ApiVocab.lean`, `RaftNoAx`'s own copy).** *Today:* `h'.Term' = S.term ∧ S.term ≠ W64 0 ∧
+∃ snap k, …`. *With this change:* `∃ snap k, …`. *Why, Risk:* as `CrashOkTV` (the RawNode API's crash law takes any point
+`ReadyCrashPt` allows: more points for the client).
+
+**`RaftNames` (`Protocol/Ghost.lean`).** *Today:* no constraint on `reVotes`' domain. *With this change:* a field
+`reVotes_zero : reVotes !! W64 0 = none`. *Why:* the win mark (`winMark`, a node's term at the quorum `{0}`, which no win
+can have) that the next boot mints for a campaign of the durable term that was never sent: `durPers`' campaign link holds
+through it (`noLead`). *Risk:* none for clients: the allocation laws' statements are unchanged (`ownRaftGhost_alloc`
+already takes `W64 0 ∉ ids`; the names are built inside it).
+
+**Internal (for review).** `durPers`' link and closure: `noLead γ id T := (∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝) ∨
+⌜γ.reBoot ≠ [] ∧ T = W64 1⌝ ∨ winMark γ id T`; `campSet` (the key set, term `0`, or `noLead`). `durPersR`: a second
+disjunct, a pending real campaign of `S.term` with no key entered, its invariants `□ (winMark γ id S.term ={raftLogN}=∗
+durPers …)`; `raft_vacant_mint` mints the mark (the wins map's key is free: its keys are entered campaigns' terms). The
+torn restart of #66 (entries durable, hard state not, term raised to the log's last) is `durPers_cutLag`
+(`Protocol/EnterCutLag.lean`), against the divergence witness `cutWit`, not yet wired into the node API (T2 gives the
+witness).
+
