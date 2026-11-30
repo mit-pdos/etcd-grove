@@ -138,8 +138,10 @@
 //
 //	premise_sector_whole.go       WAL sectors come back whole        SectorWhole, valAt (a known limitation)
 //	premise_p1.go                 no torn meta validates (minibolt)  P1 (bboltfs/BootP1.lean), valAt
-//	                              (etcd's crash theorems; pending    AsOfOne, AsOfW, W1Sat
-//	                              review, D6 Q2, 2026-11-24)
+//	wal_w1_one_moment.go          an accepted WAL frame's core is    W1, AsOfOne, AsOfW, frameCore,
+//	                              as of one moment (etcd's WAL;      acceptsFiles, W1Sat (wal/W1.lean)
+//	                              approved 2026-11-29; Type field
+//	                              in the core, 2026-11-30)
 //	premise_no_io_err.go          no I/O error on chosen files       NoIoErr, IoSet, IoCovers, ErrnoZero
 //	                              (assumed; user, 2026-11-15)        (NoIoErr.lean: noIoErr_keeps)
 //	                              + OFD lock requests, dir reads     IoCovers "OfdLock"/"DirReadNext",
