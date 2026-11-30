@@ -2254,6 +2254,140 @@ theorem walReadR_eq_releasePos {I : WalHist} {p : Nat} {a : w64} {σ σ' : StorC
     (h : walRead I = some σ) (h' : walReadR I p σ') : σ' = σ :=
   walReadR_eq_openPos (Nat.le_trans hp (walReleasePos_le_openPos I a)) hmax ha hac hcl h h'
 
+
+/-- (R3-38) **No drop record**. -/
+def walNoDrop (B : WalHist) : Prop := ∀ h, WalOpG.drop h ∉ B
+
+theorem walDropsAfter_noDrop {B : WalHist} (hB : walNoDrop B) (m : SnapshotMetadataM) :
+    walDropsAfter m B = false := by
+  unfold walDropsAfter
+  rw [List.any_eq_false]
+  intro o ho
+  cases o with
+  | drop h => exact absurd ho (hB h)
+  | _ => simp
+
+theorem walNoDrop_append {A B : WalHist} (hA : walNoDrop A) (hB : walNoDrop B) : walNoDrop (A ++ B) :=
+  fun h hm => (List.mem_append.1 hm).elim (hA h) (hB h)
+
+theorem walNoDrop_cons {o : WalOp} {B : WalHist} (h : walNoDrop (o :: B)) : walNoDrop B :=
+  fun h' hm => h h' (List.mem_cons_of_mem _ hm)
+
+theorem walLiveP_noDrop {B : WalHist} (hB : walNoDrop B) : ∀ (A : WalHist), walLiveP B A = walLive A
+  | [] => rfl
+  | o :: A => by
+    cases o with
+    | save h es => simp only [walLiveP, walLive, walLiveP_noDrop hB A]
+    | drop h => simp only [walLiveP, walLive, walLiveP_noDrop hB A]
+    | snap m al =>
+      have : walDropsAfter m (A ++ B) = walDropsAfter m A := by
+        have h2 := walDropsAfter_noDrop hB m
+        unfold walDropsAfter at h2 ⊢
+        rw [List.any_append, h2, Bool.or_false]
+      simp only [walLiveP, walLive, this, walLiveP_noDrop hB A]
+
+theorem walLive_noDrop : ∀ {B : WalHist}, walNoDrop B → walLive B = B
+  | [], _ => rfl
+  | o :: B, hB => by
+    have ih := walLive_noDrop (walNoDrop_cons hB)
+    cases o with
+    | save h es => simp only [walLive, ih]
+    | drop h => exact absurd (List.mem_cons_self ..) (hB h)
+    | snap m al =>
+      simp only [walLive, walDropsAfter_noDrop (walNoDrop_cons hB), Bool.false_eq_true, ite_false, ih]
+
+/-- (R3-38) **The live history of a history extended without drop records.** -/
+theorem walLive_append_noDrop (A : WalHist) {B : WalHist} (hB : walNoDrop B) :
+    walLive (A ++ B) = walLive A ++ B := by
+  rw [walLive_append, walLiveP_noDrop hB, walLive_noDrop hB]
+
+theorem walLive_snoc_save (A : WalHist) (h : HardStateM) (es : List EntryM) :
+    walLive (A ++ [.save h es]) = walLive A ++ [.save h es] :=
+  walLive_append_noDrop A (by intro h' hm; simp at hm)
+
+theorem walLive_snoc_snap (A : WalHist) (m : SnapshotMetadataM) (al : Bool) :
+    walLive (A ++ [.snap m al]) = walLive A ++ [.snap m al] :=
+  walLive_append_noDrop A (by intro h' hm; simp at hm)
+
+/-! ## R3-38: the restart's drop record changes no read -/
+
+theorem walLiveP_nil : ∀ (A : WalHist), walLiveP [] A = walLive A
+  | [] => rfl
+  | o :: A => by
+    cases o with
+    | save h es => simp only [walLiveP, walLive, walLiveP_nil A]
+    | drop h => simp only [walLiveP, walLive, walLiveP_nil A]
+    | snap m al => simp only [walLiveP, walLive, List.append_nil, walLiveP_nil A]
+
+theorem walDropsAfter_snoc_drop (m : SnapshotMetadataM) (A : WalHist) (h : HardStateM) :
+    walDropsAfter m (A ++ [WalOpG.drop h]) =
+      (walDropsAfter m A || decide (uint.nat h.Commit' < uint.nat m.Index')) := by
+  simp [walDropsAfter, List.any_append]
+
+/-- A drop record at the commit `c` drops only records `walKeep c` removes. -/
+theorem walLiveP_drop_filter (h : HardStateM) : ∀ (A : WalHist),
+    (walLiveP [WalOpG.drop h] A).filter (walKeep (uint.nat h.Commit')) =
+      (walLive A).filter (walKeep (uint.nat h.Commit'))
+  | [] => rfl
+  | o :: A => by
+    have ih := walLiveP_drop_filter h A
+    cases o with
+    | save h' es => simp only [walLiveP, walLive, List.filter_cons, walKeep, ite_true, ih]
+    | drop h' => simp only [walLiveP, walLive, ih]
+    | snap m al =>
+      simp only [walLiveP, walLive, walDropsAfter_snoc_drop]
+      by_cases hd : walDropsAfter m A = true
+      · simp only [hd, Bool.true_or, ite_true, ih]
+      · by_cases hc : uint.nat h.Commit' < uint.nat m.Index'
+        · simp only [hd, hc, decide_true, Bool.or_true, ite_true, Bool.false_eq_true, ite_false,
+            List.filter_cons, walKeep, show ¬ uint.nat m.Index' ≤ uint.nat h.Commit' by omega,
+            decide_false, ih]
+        · simp only [hd, hc, decide_false, Bool.or_false, Bool.false_eq_true, ite_false,
+            List.filter_cons, ih]
+
+theorem walLastHS_snoc_drop (I : WalHist) (h : HardStateM) :
+    walLastHS (I ++ [WalOpG.drop h]) = walLastHS I := by
+  rw [walLastHS_eq, walLastHS_eq, List.foldl_append]; rfl
+
+/-- The reader's kept live records are unchanged by the restart's drop record. -/
+theorem walRestartHist_kept (I : WalHist) :
+    (walLive (walRestartHist I)).filter (walKeep (uint.nat (walLastHS (walRestartHist I)).Commit')) =
+      (walLive I).filter (walKeep (uint.nat (walLastHS I).Commit')) := by
+  unfold walRestartHist
+  split
+  · rw [walLastHS_snoc_drop, walLive_append]
+    simp only [walLive, List.append_nil]
+    exact walLiveP_drop_filter _ I
+  · rfl
+
+/-- (R3-38) **The restart's drop record changes no read.** -/
+theorem walRead_restartHist (I : WalHist) : walRead (walRestartHist I) = walRead I := by
+  unfold walRead; rw [walRestartHist_kept]
+
+theorem walCommitLe_restartHist (I : WalHist) : walCommitLe (walRestartHist I) ↔ walCommitLe I := by
+  unfold walCommitLe; rw [walRestartHist_kept]
+
+theorem walIdxLe_restartHist {B : Nat} {I : WalHist} : walIdxLe B (walRestartHist I) ↔ walIdxLe B I := by
+  unfold walRestartHist
+  split
+  · simp [walIdxLe, List.mem_append]
+  · rfl
+
+theorem walCommitMono_restartHist {I : WalHist} (h : walCommitMono I) : walCommitMono (walRestartHist I) := by
+  unfold walRestartHist
+  split
+  · intro j hj
+    simp only [List.length_append, List.length_singleton] at hj
+    rcases Nat.lt_or_ge j I.length with hlt | hge
+    · have := h j hlt
+      rw [List.getElem_append_left hlt, List.take_append_of_le_length (Nat.le_of_lt hlt)]
+      exact this
+    · have hjl : j = I.length := by omega
+      subst hjl
+      simp only [List.getElem_append_right (Nat.le_refl _), Nat.sub_self, List.getElem_cons_zero,
+        List.take_left']
+  · exact h
+
 end reader
 
 end EtcdGrove
