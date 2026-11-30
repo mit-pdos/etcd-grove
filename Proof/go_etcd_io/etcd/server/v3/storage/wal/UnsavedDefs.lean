@@ -66,22 +66,24 @@ theorem walBlank_of_normFrom : ∀ (p : HardStateM) (H : WalHist), walBlank (nor
           rw [e] at h0
           exact h0
       | snap m al => simpa [normOp] using h0
+      | drop hd => simpa [normOp, walOpBlank] using h0
     · exact walBlank_of_normFrom _ H (fun y hy => h y (List.mem_cons_of_mem _ hy)) x hx
 
 /-- **What `Unsaved`'s loop accepted** of the records `ds` read: no state record, every snapshot record
 decoding at index 0. -/
 def UnsAcc (U : WalUnmarshal) (ds : List (w64 × List w8)) : Prop :=
-  ∀ td ∈ ds, td.1 ≠ stateType ∧ (td.1 = snapshotType → ∀ p, U.decSnap td.2 = some p → p.1 = W64 0)
+  ∀ td ∈ ds, (td.1 ≠ stateType ∧ td.1 ≠ snapDropType) ∧
+    (td.1 = snapshotType → ∀ p, U.decSnap td.2 = some p → p.1 = W64 0)
 
 theorem UnsAcc.nil (U : WalUnmarshal) : UnsAcc U [] := fun _ h => by cases h
 
 theorem UnsAcc.snoc {U : WalUnmarshal} {ds : List (w64 × List w8)} {td : w64 × List w8}
-    (h : UnsAcc U ds) (h1 : td.1 ≠ stateType)
+    (h : UnsAcc U ds) (h1 : td.1 ≠ stateType) (h1' : td.1 ≠ snapDropType)
     (h2 : td.1 = snapshotType → ∀ p, U.decSnap td.2 = some p → p.1 = W64 0) : UnsAcc U (ds ++ [td]) := by
   intro x hx
   rcases List.mem_append.1 hx with hx | hx
   · exact h x hx
-  · rw [List.mem_singleton.1 hx]; exact ⟨h1, h2⟩
+  · rw [List.mem_singleton.1 hx]; exact ⟨⟨h1, h1'⟩, h2⟩
 
 /-- An operation's records are among its segment's. -/
 theorem opDs_mem_segsDs (M : WalMarshal) (md : List w8) :
@@ -108,11 +110,14 @@ theorem unsAcc_segs_blank {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md 
     · exact hc
     · exfalso
       have hm : (stateType, M.encState hs) ∈ opDs M (.save hs es') := by simp [opDs, hc]
-      exact (h _ (hsub _ hm)).1 rfl
+      exact (h _ (hsub _ hm)).1.1 rfl
   | snap m al =>
     have hm : (snapshotType, M.encSnap m al) ∈ opDs M (.snap m al) := by simp [opDs]
     have := (h _ (hsub _ hm)).2 rfl _ (hU.snap m al)
     exact this
+  | drop hd =>
+    have hm : (snapDropType, M.encDrop hd) ∈ opDs M (.drop hd) := by simp [opDs]
+    exact (h _ (hsub _ hm)).1.2 rfl
 
 /-- **`Unsaved`'s `true` on what its reader reads from every named segment, read from the first
 segment** (`first = 0`; the WAL's static relation at the pin, its tail idle): the history is blank. -/
@@ -137,7 +142,7 @@ theorem unsaved_blank {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmar
 /-- **A record type the WAL writes**: entry, state, snapshot, metadata or CRC (`Unsaved`'s `default`
 arm, an unknown type, is never reached on a WAL's records). -/
 def WalTypKnown (t : w64) : Prop :=
-  t = entryType ∨ t = stateType ∨ t = snapshotType ∨ t = metadataType ∨ t = crcType
+  t = entryType ∨ t = stateType ∨ t = snapshotType ∨ t = metadataType ∨ t = crcType ∨ t = snapDropType
 
 theorem opDs_typ (M : WalMarshal) (o : WalOp) : ∀ td ∈ opDs M o, WalTypKnown td.1 := by
   intro td h
@@ -152,6 +157,9 @@ theorem opDs_typ (M : WalMarshal) (o : WalOp) : ∀ td ∈ opDs M o, WalTypKnown
   | snap m al =>
     simp only [opDs, List.mem_singleton] at h
     subst h; exact Or.inr (Or.inr (Or.inl rfl))
+  | drop hd =>
+    simp only [opDs, List.mem_singleton] at h
+    subst h; exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl))))
 
 theorem segHdrDs_typ (M : WalMarshal) (md : List w8) (first : Bool) (P : WalHist) :
     ∀ td ∈ segHdrDs M md first P, WalTypKnown td.1 := by
@@ -160,12 +168,12 @@ theorem segHdrDs_typ (M : WalMarshal) (md : List w8) (first : Bool) (P : WalHist
   split at h
   · simp only [hdrDs, List.mem_cons, List.mem_nil_iff, or_false] at h
     rcases h with rfl | rfl | rfl
-    · exact Or.inr (Or.inr (Or.inr (Or.inr rfl)))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
     · exact Or.inr (Or.inr (Or.inr (Or.inl rfl)))
     · exact Or.inr (Or.inr (Or.inl rfl))
   · simp only [cutHdrDs, List.mem_append, List.mem_cons, List.mem_nil_iff, or_false] at h
     rcases h with (rfl | rfl) | h
-    · exact Or.inr (Or.inr (Or.inr (Or.inr rfl)))
+    · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))
     · exact Or.inr (Or.inr (Or.inr (Or.inl rfl)))
     · split at h
       · cases h

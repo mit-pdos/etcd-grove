@@ -52,11 +52,11 @@ def vseOut (U : WalUnmarshal) (ds : List (w64 × List w8)) : List (w64 × w64) :
 
 /-- The operations' snapshot (index, term) pairs, in order. -/
 def snapsOf (H : WalHist) : List (w64 × w64) :=
-  H.filterMap (fun o => match o with | .snap m _ => some (m.Index', m.Term') | .save _ _ => none)
+  H.filterMap (fun o => match o with | .snap m _ => some (m.Index', m.Term') | _ => none)
 
 /-- `walLastHS`'s step. -/
 def lhsStep (p : HardStateM) (o : WalOp) : HardStateM :=
-  match o with | .save h _ => phsNext p h | .snap _ _ => p
+  match o with | .save h _ => phsNext p h | .snap _ _ => p | .drop _ => p
 
 theorem walLastHS_eq (H : WalHist) : walLastHS H = H.foldl lhsStep hsZero := rfl
 
@@ -98,6 +98,8 @@ theorem vseSnaps_opDs {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (o : Wal
     · simp [vseSnaps, stateType, snapshotType]
   | snap m al =>
     simp [opDs, vseSnaps, snapsOf, hU.snap m]
+  | drop h =>
+    simp [opDs, vseSnaps, snapsOf, snapDropType, snapshotType]
 
 theorem vseHs_opDs {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (h : HardStateM) (o : WalOp)
     (hN : normOp h o = o) :
@@ -129,6 +131,8 @@ theorem vseHs_opDs {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (h : HardSt
       · unfold phsNext; unfold hsEmptyP at hE; rw [if_neg hE]
   | snap m al =>
     simp [opDs, vseHs, vseHsStep, lhsStep, snapshotType, stateType]
+  | drop h =>
+    simp [opDs, vseHs, vseHsStep, lhsStep, snapDropType, stateType]
 
 theorem vseSnaps_ops {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) :
     ∀ S : WalHist, vseSnaps U (S.flatMap (opDs M)) = snapsOf S
@@ -224,7 +228,7 @@ theorem vseHs_segsDs {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md : Lis
 header): `walValidSnaps` of the history from the segment's start. -/
 theorem vseOut_segs {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md : List w8) (Ss : List WalHist)
     (p : Nat) (hp : p < Ss.length) (hk : 0 < p → (Ss.take p).flatten ≠ [])
-    (hNo : normH Ss.flatten = Ss.flatten) :
+    (hNo : normH Ss.flatten = Ss.flatten) (hND : walNoDrop Ss.flatten) :
     vseOut U (segsDs M md (decide (p = 0)) (Ss.take p).flatten (Ss.drop p)).flatten =
       walValidSnaps Ss.flatten (Ss.take p).flatten.length := by
   have hne : Ss.drop p ≠ [] := by
@@ -241,7 +245,8 @@ theorem vseOut_segs {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md : List
   have hdrop : Ss.flatten.drop (Ss.take p).flatten.length = (Ss.drop p).flatten := by
     rw [hI, List.drop_left]
   unfold vseOut walValidSnaps
-  rw [hhs, vseSnaps_segsDs hU md, hdrop, List.filter_append]
+  rw [hhs, vseSnaps_segsDs hU md, hdrop, List.filter_append,
+    walLive_noDrop (fun h hm => hND h (by rw [hI]; exact List.mem_append_right _ hm))]
   congr 1
   · by_cases hp0 : p = 0
     · subst hp0
@@ -279,7 +284,7 @@ theorem vseOut_pend (U : WalUnmarshal) (M : WalMarshal) (ds : List (w64 × List 
 static relation at the pin, its tail idle): `walValidSnaps` of the history from the read position. -/
 theorem vseOut_running {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr)
     {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
-    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) :
+    (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (hND : walNoDrop (histM d)) :
     vseOut U ((walDecodeFiles C (lay.segs.map segImg) 0#32).recs.map (fun r => (r.typ, r.data))) =
       walValidSnaps (histM d) d.cut := by
   have hne : lay.segs ≠ [] := hab.nonempty
@@ -309,7 +314,7 @@ theorem vseOut_running {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnma
     have := hab.cutPos _ (List.getElem_mem hq')
     omega
   have hout := vseOut_segs hU d.metadata Ss lay.first hp hk0 (by
-    rw [hflat]; exact normFrom_idem _ _)
+    rw [hflat]; exact normFrom_idem _ _) (by rw [hflat]; exact hND)
   rw [hflat, hk, ← hcut] at hout
   rw [← hout]
   congr 1
