@@ -1516,7 +1516,7 @@ design), `applyLaw`/`bootLaw` (`srvLaws` must fix `rc.fsmOwn`/`ownL`/`ownS` to `
 the bound, nothing built but `server.lean`'s fix).
 
 Then: ~~the server program (`Server`/`server`)~~ done (helper sv, below: over hypotheses `srvLaws`, the arm `srvArm`, the draw claim), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`, the draw invariant `antDraw` and the machines' claims, `srvArm` and `srvLaws` discharged), `Proof/.../antithesis/TopLevelRobustness.lean`.
-  ~~The deployment's start, `srvArm`, `TopLevelRobustness.lean`'s composition~~ done (helper tp, below): `hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law)`; **left: `antSrvLaws.law`** (the tracer's caller laws but raft's image law, at the start's choices `antT`; helpers rw, rf), then the one-line theorem and its TCB collection. **Helper lw (below): `antSrvLaws.law` from `antOpenLaws`** (`antSrvLaws_of`; left: `LeadAcc`, `RvSendH`/`RvRetH`/`PvSendH`/`TnSendH`, `aeLaw`, `rxLaws`, `applyLaw`, ~~`bootLaw`~~ (done, helper bt, below), the store laws), `hraft_antithesis_robust_nocrash_of'`.
+  ~~The deployment's start, `srvArm`, `TopLevelRobustness.lean`'s composition~~ done (helper tp, below): `hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law)`; **left: `antSrvLaws.law`** (the tracer's caller laws but raft's image law, at the start's choices `antT`; helpers rw, rf), then the one-line theorem and its TCB collection. **Helper lw (below): `antSrvLaws.law` from `antOpenLaws`** (`antSrvLaws_of`; left: `LeadAcc`, `RvSendH`/`RvRetH`/`PvSendH`/`TnSendH`, `aeLaw`, `rxLaws`, `applyLaw`, ~~`bootLaw`~~ (done, helper bt, below), the store laws (helper sl, below: done but at `stWinRest`, the election's and the own vote's writes, and `logWinRest`, the follower's append; `logDel` open)), `hraft_antithesis_robust_nocrash_of'`.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); ~~open: who draws, the admin's context over a fixed configuration, the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4)~~ done (helper sv, below).
 
 Helper ci: the monotone commit-index bound done (`cidxLb`, `isFSM`'s `cLb`, `CommitIndex()`'s `k ≤ c`, `applyLaw`
@@ -2196,3 +2196,41 @@ Branch `hraft-antithesis-h2b-la/2026-11-30` (on rl's `cdd7b6a612`, bt's `e4855d2
   `Leader`, so the log store's `StoreLogs` post for `.app` windows can give a new persistent hook `hk.elect.led i T`
   (store law: `Tok.leader i s.term` from the view, role `leader` by `roleOkV`), carried by `runLeader` → `leaderLoop` →
   `leadershipTransfer` → `TimeoutNow`'s premise: est. 0.4-0.6k (both after sl's store laws, which produce the tokens).
+
+### Helper sl (2026-11-30): the store laws, but the election's, the own vote's and the follower's windows
+
+Branch `hraft-antithesis-h2b-sl/2026-11-30` (shared changes: `/shared/tmp/i68h2/sl/SHARED.md`; packet entry:
+`/shared/tmp/i68h2/sl/PACKET.md`). New `antithesis/TracerStores.lean` (linking, in `etc/tier-linking.txt`). No axiom,
+premise of a top-level statement, `TopLevel*` text change or `sorry`. ~1.6k lines inserted (1.4k the new file).
+
+**Proved** (`ant_stWriteLaw`, `ant_logWriteLaw`, used in `ant_rcLawsC`): `stWriteLaw` at every `stWin` window but
+`stWinRest`'s, `logWriteLaw` at every `logWin` window but `logWinRest`'s:
+- the vote's two writes for another server (`ant_stVoteTerm`, `ant_stVoteCand`: the vote fact from the window's
+  `pendAnn`, the candidate stored from `winPure`, the view's vote token minted), an adoption and the unchanged term
+  (`ant_stTermSet`: `accOk_stableSetAdoptN`, the term token of any name, whose position is a server's other than the
+  node's; `accOk_stableSetSame`), `NewRaft`'s rewrite (`ant_stSame`), a leader's append (`ant_logLeader`:
+  `accOk_logStoreLeader'`, the leadership from the window's `leaderIs` via `psLb_leaderIs`, stable as a lower bound
+  of the term); a configuration entry's append is refuted (`cfgFixed`), a delete's window is no append's;
+- the machinery: `antV_writeV` (tv's `antV_write` with the acceptance lent the view half and any `f`, `RepAccV`),
+  `winRes_view`/`srvVq_view`/`stVq_view` (rw's `ant_winView`, now generic in what the window lends), `ant_winBack`
+  (the window back after the deposit, rl's `ant_winWithdraw`, or with `pre`), `ant_syncPlain`.
+
+**Shared changes** (SHARED.md): raft's `stWin` third disjunct is `CurrentTerm`'s only (hook class; packet); 
+`stWriteLaw tc b0 …` (the tracer's `bootTerm`; a write not waiting for `Attach` is `CurrentTerm := b0`, from Go's
+`pre`), the deployment's at `W64 1`; the laws' step gets raft's crash invariant `srvDurInvRaw` (`srvLaws`,
+`antRcLaws`, `antLawCtx`); `antRV` keeps `1 ≤ term < 2^63` (so a `pre` write is never an adoption); `ant_syncDep`'s
+no-deposit branch carries `pre = true`.
+
+**Left** (`AntOpenAt.stWrite`/`logWrite` now at `stWinRest`/`logWinRest`, `logDel` unchanged):
+1. the election's term write (`.term .elect`): with pre-vote off (`rc.pvd`, la's `rc.pvd = !preVote`) it is direct;
+   with pre-vote on raft gives `pvQuorum` (the pre-grant tokens, a quorum of the fixed configuration: the same
+   counting as `LeadAcc`'s `voteQuorum`, la) or `tn` (the TimeoutNow token; the law needs the view's `xfer`, which the
+   TimeoutNow reply's report sets: the `rxLaws` design). la's route (B) also wants this window's post to hand raft
+   the vote fact and term token for `rvSend`: the remainder's.
+2. the own vote's writes (`c = i`): the law needs the election's vote fact (`voteFactOf i T li lt`), minted at the
+   election's report; raft's `pendAnn` gives only `c = i`. Needs the token carried from the election's write to
+   `persistVote` (la's channel for `rvSend`, the same token).
+3. the follower's append (`.fstore`) and truncation (`.trunc`, `logDel`): `sim_logStoreFollower`/`sim_logDelete` need
+   the view's `flight` (the request in flight, set by the receive's report): the `rxLaws` flight design.
+4. `logDel`'s install discard and compaction: need raft's `noSnap = false` in those windows (hook class: the install's
+   `InstallBase` has it, the compaction after a successful snapshot), not built.
