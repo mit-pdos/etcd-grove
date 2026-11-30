@@ -927,10 +927,10 @@ def keepTrack (s ns : State) : State := { ns with chain := s.chain, termLen := s
 
 /-- **`Track` for a report that commits nothing**: `chain`, `termLen`, `srvLen` kept, and no
 violation, given each property's condition. -/
-theorem track_noCommit {s ns : State} {n : Str} {ev : Event} {e : Str} {k : Nat}
+theorem track_noCommit' {s ns : State} {n : Str} {ev : Event} {e : Str} {k : Nat}
     (hE : ev.e_ = .ok e) (hrec : s.commitRecOf n ev = .ok {}) (hk : s.idx n = .ok k)
     (hfsm : e ≠ go!"fsm.apply") (hboot : e ≠ go!"boot")
-    (hb3 : ¬ (s.role[k]! ≠ leader ∧ ns.role[k]! = leader))
+    (hb3 : s.leaderCompletenessBad (keepTrack s ns) k false 0 [] = .ok false)
     (hb4 : s.logMatchingBad (keepTrack s ns) k (!entriesEqual (ns.log[k]!) (s.log[k]!)) = false)
     (hb5 : (keepTrack s ns).committedEntriesPreservedBad k false (!entriesEqual (ns.log[k]!) (s.log[k]!)) =
       .ok false)
@@ -960,10 +960,26 @@ theorem track_noCommit {s ns : State} {n : Str} {ev : Event} {e : Str} {k : Nat}
   have e5 : (keepTrack s ns).lastApplied = ns.lastApplied := rfl
   have e6 : (keepTrack s ns).role = ns.role := rfl
   simp only [show decide ((({} : CommitRec)).c > 0) = false by decide, State.commitSafetyBad, andM_false,
-    ev_ok_bind, hb2, e1, e2, e3, e4, e5, e6, lcBad_noWin (out := keepTrack s ns) (t := 0) hb3, hb4, hb5, hb8, hb9, Bool.not_true,
+    ev_ok_bind, hb2, e1, e2, e3, e4, e5, e6, hb3, hb4, hb5, hb8, hb9, Bool.not_true,
     Bool.false_and, Bool.true_and, Bool.and_false, Bool.not_false, decide_eq_false hb6, decide_eq_false hb10,
     decide_eq_false hb11, Bool.and_self, notM_ok, ev_pure]
   simp only [violAdd, List.foldl_cons, List.foldl_nil, Bool.false_eq_true, ↓reduceIte]
+
+theorem track_noCommit {s ns : State} {n : Str} {ev : Event} {e : Str} {k : Nat}
+    (hE : ev.e_ = .ok e) (hrec : s.commitRecOf n ev = .ok {}) (hk : s.idx n = .ok k)
+    (hfsm : e ≠ go!"fsm.apply") (hboot : e ≠ go!"boot")
+    (hb3 : ¬ (s.role[k]! ≠ leader ∧ ns.role[k]! = leader))
+    (hb4 : s.logMatchingBad (keepTrack s ns) k (!entriesEqual (ns.log[k]!) (s.log[k]!)) = false)
+    (hb5 : (keepTrack s ns).committedEntriesPreservedBad k false (!entriesEqual (ns.log[k]!) (s.log[k]!)) =
+      .ok false)
+    (hb6 : ¬ ns.currentTerm[k]! < s.currentTerm[k]!)
+    (hb8 : isPrefix (ns.snap[k]!) (ns.log[k]!) = .ok true)
+    (hb9 : entriesEqual (ns.snap[k]!) (s.snap[k]!) = true)
+    (hb10 : ¬ ns.base[k]! > (ns.snap[k]!).length)
+    (hb11 : ¬ ns.lastApplied[k]! < s.lastApplied[k]!) :
+    s.track ns n ev = .ok { keepTrack s ns with viol := s.viol } :=
+  track_noCommit' hE hrec hk hfsm hboot (lcBad_noWin (out := keepTrack s ns) (t := 0) hb3) hb4 hb5 hb6 hb8 hb9
+    hb10 hb11
 
 /-- `LogMatching` and `CommittedEntriesPreserved` when the log is unchanged. -/
 theorem logMatchingBad_same {s out : State} {k : Nat} : s.logMatchingBad out k false = false := rfl
@@ -993,6 +1009,64 @@ theorem set_get?_self {α : Type} {l : List α} {k : Nat} {v w : α} (h : l[k]? 
 theorem set_get?_ne {α : Type} (l : List α) {k j : Nat} (v : α) (h : j ≠ k) : (l.set k v)[j]? = l[j]? := by
   rw [List.getElem?_set_ne (Ne.symm h)]
 
+/-- **`Sim` kept by a step** (general form): every new fact, leader, vote and leader log is an old one or
+justified by itself; the commit summaries and `viol` kept; the views' stores and announced writes kept. -/
+theorem Sim.frameG {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → NodeV} (hS : Sim cfg S σ V)
+    (hcfg : S'.cfg = S.cfg)
+    (hmsgs : ∀ m ∈ S'.msgs, m ∈ S.msgs ∨ FactOk σ m) (hmsup : ∀ m ∈ S.msgs, m ∈ S'.msgs)
+    (hlead : ∀ l ∈ S'.leaders, l ∈ S.leaders ∨ ∃ (ℓ : SID) (T : Nat), l = ⟨nameOf ℓ, T⟩ ∧ σ.leader T = some ℓ)
+    (hvotes : ∀ v ∈ S'.votes, v ∈ S.votes ∨ ∃ (j c : SID) (T : Nat), v = ⟨nameOf j, T, nameOf c⟩ ∧
+      ((∃ L b, σ.votes j T = some (c, L, b)) ∨
+        ((V' j).ann = some (.vterm T) ∧ (V' j).dur.vcand = c ∧ σ.votes j T = none)))
+    (hll : ∀ p ∈ S'.ledLog, p ∈ S.ledLog ∨ ∃ (ℓ : SID) (T : Nat), p.1 = T ∧ σ.leader T = some ℓ ∧
+      (p.2 = logOf (σ.llog T) ∨ ∃ first es, (V' ℓ).ann = some (.store first es) ∧
+        p.2 = logOf (σ.llog T ++ es)))
+    (hchain : S'.chain = S.chain) (htl : S'.termLen = S.termLen) (hviol : S'.viol = S.viol)
+    (htn : ∀ n ∈ S'.tn, n ∈ S.tn ∨ ∃ m ∈ S.msgs, m.type = go!"timeoutnow" ∧ m.dst = n)
+    (hdur : ∀ j, (V' j).dur = (V j).dur) (hann : ∀ j w, (V j).ann = some w → (V' j).ann = some w)
+    (hnodes : ∀ j ∈ σ.srvs, ∃ k, SimNode S' k j (V' j)) : Sim cfg S' σ V' where
+  cfg := by rw [hcfg]; exact hS.cfg
+  nodes := hnodes
+  log := by intro j hj; rw [hdur]; exact hS.log j hj
+  term := by intro j hj; rw [hdur]; exact hS.term j hj
+  facts := by
+    intro m hm
+    rcases hmsgs m hm with h | h
+    · exact hS.facts m h
+    · exact h
+  leaders := by
+    intro l hl
+    rcases hlead l hl with h | h
+    · exact hS.leaders l h
+    · exact h
+  votes := by
+    intro v hv
+    rcases hvotes v hv with hv' | h
+    · obtain ⟨j, c, T, h1, h2⟩ := hS.votes v hv'
+      refine ⟨j, c, T, h1, ?_⟩
+      rcases h2 with h2 | ⟨a, b, c'⟩
+      · exact Or.inl h2
+      · exact Or.inr ⟨hann j _ a, by rw [hdur]; exact b, c'⟩
+    · exact h
+  ledLog := by
+    intro p hp
+    rcases hll p hp with hp' | h
+    · obtain ⟨ℓ, T, h1, h2, h3⟩ := hS.ledLog p hp'
+      refine ⟨ℓ, T, h1, h2, ?_⟩
+      rcases h3 with h3 | ⟨first, es, ha, he⟩
+      · exact Or.inl h3
+      · exact Or.inr ⟨first, es, hann ℓ _ ha, he⟩
+    · exact h
+  chain := by rw [hchain]; exact hS.chain
+  termLen := by rw [htl, hchain]; exact hS.termLen
+  viol := by rw [hviol]; exact hS.viol
+  tn := by
+    intro n hn
+    rcases htn n hn with hn' | ⟨m, hm, h1, h2⟩
+    · obtain ⟨m, hm, h1, h2⟩ := hS.tn n hn'
+      exact ⟨m, hmsup m hm, h1, h2⟩
+    · exact ⟨m, hmsup m hm, h1, h2⟩
+
 /-- **`Sim` kept by a step that changes only per-node fields** (and maybe removes from `tn`): the views'
 stores are kept, an announced write is kept, and every node's fields are its new view's. -/
 theorem Sim.frame {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → NodeV} (hS : Sim cfg S σ V)
@@ -1001,38 +1075,9 @@ theorem Sim.frame {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → No
     (htl : S'.termLen = S.termLen) (hviol : S'.viol = S.viol)
     (htn : ∀ n ∈ S'.tn, n ∈ S.tn ∨ ∃ m ∈ S.msgs, m.type = go!"timeoutnow" ∧ m.dst = n)
     (hdur : ∀ j, (V' j).dur = (V j).dur) (hann : ∀ j w, (V j).ann = some w → (V' j).ann = some w)
-    (hnodes : ∀ j ∈ σ.srvs, ∃ k, SimNode S' k j (V' j)) : Sim cfg S' σ V' where
-  cfg := by rw [hcfg]; exact hS.cfg
-  nodes := hnodes
-  log := by intro j hj; rw [hdur]; exact hS.log j hj
-  term := by intro j hj; rw [hdur]; exact hS.term j hj
-  facts := by rw [hmsgs]; exact hS.facts
-  leaders := by rw [hlead]; exact hS.leaders
-  votes := by
-    rw [hvotes]
-    intro v hv
-    obtain ⟨j, c, T, h1, h2⟩ := hS.votes v hv
-    refine ⟨j, c, T, h1, ?_⟩
-    rcases h2 with h2 | ⟨a, b, c'⟩
-    · exact Or.inl h2
-    · exact Or.inr ⟨hann j _ a, by rw [hdur]; exact b, c'⟩
-  ledLog := by
-    intro p hp
-    rw [hll] at hp
-    obtain ⟨ℓ, T, h1, h2, h3⟩ := hS.ledLog p hp
-    refine ⟨ℓ, T, h1, h2, ?_⟩
-    rcases h3 with h3 | ⟨first, es, ha, he⟩
-    · exact Or.inl h3
-    · exact Or.inr ⟨first, es, hann ℓ _ ha, he⟩
-  chain := by rw [hchain]; exact hS.chain
-  termLen := by rw [htl, hchain]; exact hS.termLen
-  viol := by rw [hviol]; exact hS.viol
-  tn := by
-    intro n hn
-    rcases htn n hn with hn' | ⟨m, hm, h1, h2⟩
-    · obtain ⟨m, hm, h1, h2⟩ := hS.tn n hn'
-      exact ⟨m, hmsgs ▸ hm, h1, h2⟩
-    · exact ⟨m, hmsgs ▸ hm, h1, h2⟩
+    (hnodes : ∀ j ∈ σ.srvs, ∃ k, SimNode S' k j (V' j)) : Sim cfg S' σ V' :=
+  hS.frameG hcfg (fun m hm => Or.inl (hmsgs ▸ hm)) (fun m hm => hmsgs ▸ hm) (fun l hl => Or.inl (hlead ▸ hl))
+    (fun v hv => Or.inl (hvotes ▸ hv)) (fun p hp => Or.inl (hll ▸ hp)) hchain htl hviol htn hdur hann hnodes
 
 /-- Another node's fields, kept. -/
 theorem SimNode.frame {S S' : State} {k : Nat} {j : SID} {v : NodeV} (h : SimNode S k j v)
@@ -1149,6 +1194,141 @@ theorem annV_ne (V : SID → NodeV) {i j : SID} (w : Write) (h : j ≠ i) : annV
 theorem ne_false_of_log {ns S1 : State} {k : Nat} (h : ns.log = S1.log) :
     (!entriesEqual (ns.log[k]!) (S1.log[k]!)) = false := by
   rw [h]; exact entriesEqual_ne_false rfl
+
+
+/-! ## Sets built by a conditional fold (`Granted`, `PreGranted`), quorums -/
+
+theorem foldl_cond_setAdd (p : Str → Bool) (xs : List Str) : ∀ (init : SSet), SSorted init →
+    SSorted (xs.foldl (fun out j => if p j then setAdd out j else out) init) ∧
+    ∀ y, y ∈ xs.foldl (fun out j => if p j then setAdd out j else out) init ↔ y ∈ init ∨ (y ∈ xs ∧ p y = true) := by
+  induction xs with
+  | nil => intro init h; simp [h]
+  | cons x xs ih =>
+    intro init hi
+    simp only [List.foldl_cons]
+    by_cases hp : p x = true
+    · simp only [hp, ↓reduceIte]
+      obtain ⟨h1, h2⟩ := ih (setAdd init x) (setAdd_sorted hi x)
+      refine ⟨h1, fun y => ?_⟩
+      rw [h2, mem_setAdd]
+      constructor
+      · rintro ((h | rfl) | ⟨h, h'⟩)
+        · exact Or.inl h
+        · exact Or.inr ⟨List.mem_cons_self, hp⟩
+        · exact Or.inr ⟨List.mem_cons_of_mem _ h, h'⟩
+      · rintro (h | ⟨h, h'⟩)
+        · exact Or.inl (Or.inl h)
+        · rcases List.mem_cons.1 h with rfl | h
+          · exact Or.inl (Or.inr rfl)
+          · exact Or.inr ⟨h, h'⟩
+    · simp only [hp, Bool.false_eq_true, ↓reduceIte]
+      obtain ⟨h1, h2⟩ := ih init hi
+      refine ⟨h1, fun y => ?_⟩
+      rw [h2]
+      constructor
+      · rintro (h | ⟨h, h'⟩)
+        · exact Or.inl h
+        · exact Or.inr ⟨List.mem_cons_of_mem _ h, h'⟩
+      · rintro (h | ⟨h, h'⟩)
+        · exact Or.inl h
+        · rcases List.mem_cons.1 h with rfl | h
+          · exact absurd h' hp
+          · exact Or.inr ⟨h, h'⟩
+
+/-- Under `Sim` and `PInv`, the checker has as many servers as raft. -/
+theorem Sim.server_length {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (h : Sim cfg S σ V)
+    (hP : PInv σ) : S.cfg.server.length = σ.srvs.length := by
+  have hnd : σ.srvs.Nodup := hP.1.2.2.1
+  have hmapnd : (σ.srvs.map nameOf).Nodup := List.Pairwise.map nameOf (fun _ _ h e => h (nameOf_inj e)) hnd
+  rw [h.cfg.1, h.cfg.2.1]
+  apply Nat.le_antisymm
+  · have := List.Nodup.length_le_of_subset (setOf_nodup (σ.srvs.map nameOf))
+      (fun y hy => (mem_setOf _ y).1 hy)
+    simpa using this
+  · have := List.Nodup.length_le_of_subset hmapnd (fun y hy => (mem_setOf _ y).2 hy)
+    simpa using this
+
+/-- A quorum of distinct other servers, with the node itself, in a set of names: the set is a quorum. -/
+theorem quorum_of {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (h : Sim cfg S σ V)
+    (hP : PInv σ) {i : SID} (Q : List SID) (hQ : Q.Nodup) (hQi : ∀ j ∈ Q, j ≠ i)
+    (hlen : σ.srvs.length < 2 * (Q.length + 1)) (X : SSet) (hX : X.Nodup) (hiX : nameOf i ∈ X)
+    (hQX : ∀ j ∈ Q, nameOf j ∈ X) : S.isQuorum X = true := by
+  unfold State.isQuorum
+  have hnd : (nameOf i :: Q.map nameOf).Nodup := by
+    refine List.nodup_cons.2 ⟨?_, List.Pairwise.map nameOf (fun _ _ h e => h (nameOf_inj e)) hQ⟩
+    intro hm
+    obtain ⟨j, hj, e⟩ := List.mem_map.1 hm
+    exact hQi j hj (nameOf_inj e)
+  have hsub : (nameOf i :: Q.map nameOf) ⊆ X := by
+    intro y hy
+    rcases List.mem_cons.1 hy with rfl | hy
+    · exact hiX
+    · obtain ⟨j, hj, rfl⟩ := List.mem_map.1 hy
+      exact hQX j hj
+  have hle := List.Nodup.length_le_of_subset hnd hsub
+  simp only [List.length_cons, List.length_map] at hle
+  rw [h.server_length hP]
+  simp; omega
+
+/-! ## Updates of the model's sets -/
+
+theorem mem_votesAdd (l : List VoteRec) (x v : VoteRec) : v ∈ votesAdd l x ↔ v ∈ l ∨ v = x := by
+  unfold votesAdd votesHas
+  split
+  · rename_i h
+    rw [List.any_eq_true] at h
+    obtain ⟨w, hw, he⟩ := h
+    have : w = x := by simpa using he
+    subst this
+    constructor
+    · exact Or.inl
+    · rintro (h | rfl); exact h; exact hw
+  · simp
+
+theorem mem_leadersAdd (l : List LeaderRec) (x v : LeaderRec) : v ∈ leadersAdd l x ↔ v ∈ l ∨ v = x := by
+  unfold leadersAdd leadersHas
+  split
+  · rename_i h
+    rw [List.any_eq_true] at h
+    obtain ⟨w, hw, he⟩ := h
+    have : w = x := by simpa using he
+    subst this
+    constructor
+    · exact Or.inl
+    · rintro (h | rfl); exact h; exact hw
+  · simp
+
+theorem mem_termFn_with {α : Type} : ∀ (f : TermFn α) (t : Int) (v : α) (p : Int × α),
+    p ∈ f.with t v → p = (t, v) ∨ p ∈ f := by
+  intro f
+  induction f with
+  | nil => intro t v p h; simp [TermFn.with] at h; exact Or.inl h
+  | cons q qs ih =>
+    intro t v p h
+    unfold TermFn.with at h
+    split at h
+    · rcases List.mem_cons.1 h with h | h
+      · exact Or.inl h
+      · split at h
+        · exact Or.inr (List.mem_cons_of_mem _ h)
+        · exact Or.inr h
+    · rcases List.mem_cons.1 h with h | h
+      · exact Or.inr (h ▸ List.mem_cons_self)
+      · rcases ih t v p h with h' | h'
+        · exact Or.inl h'
+        · exact Or.inr (List.mem_cons_of_mem _ h')
+
+theorem anyM_false {α : Type} (f : α → EvalM Bool) : ∀ (l : List α), (∀ x ∈ l, f x = .ok false) →
+    anyM l f = .ok false := by
+  intro l
+  induction l with
+  | nil => intro _; rfl
+  | cons x xs ih =>
+    intro h
+    unfold anyM
+    rw [h x List.mem_cons_self]
+    simp only [ev_ok_bind, Bool.false_eq_true, ↓reduceIte]
+    exact ih (fun y hy => h y (List.mem_cons_of_mem _ hy))
 
 end HraftSim
 end EtcdGrove
