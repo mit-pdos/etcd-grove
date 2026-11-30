@@ -1655,3 +1655,52 @@ Estimate: 4-5 sessions of this size (K12b-sized). Risks: `GF` instantiation at `
    (`k8s_start`'s `Htb`, `Hrb`); if they fail, report (a GF or statement change).
 2. Then (1)-(5) above, in order; each as its own committed module, sorry-free.
 Branch head: `0dcae64def` + this notes commit. WIP copy of `Start.lean`: `/shared/tmp/k12/Start.lean.wip` (= committed).
+
+## K12b-27 (2026-11-30): the GF bounds hold; skeleton `BootSkel.lean`; STOP: the shares are not start-transportable
+
+### (1) The GF bounds (`k8s_start`'s `Hrb`, `Htb`): **numerically yes**
+- The statement instantiates `etcd_dist.etcdDistGF` (the bridge `Net.robust_of_distBootILT (GF := etcdDistGF)`, as
+  etcd-dist). `receiptBound` is a field of the GLOBAL ghost state (`GooseGlobalGS.goose_receiptGS`, Perennial
+  `GooseLang/Lifting.lean:731`): the start update gets `receiptBound etcdDistGF ≤ etcdSteps = 2 ^ 48` (`K8sBootNC`'s
+  hypothesis, from the bridge's `receiptBound GF ≤ bound`), exactly `Hrb`.
+- `threadBound` is a field of the LOCAL ghost state (`GooseLocalGS.goose_threadGS`, `Lifting.lean:747`: per machine,
+  per generation). Every machine's boot WP (`Net.DistBootWpSLT etcdThreads …`, `DistBridgeExts.lean:239`) gets
+  `threadBound GF = etcdThreads = 2 ^ 28 ≤ 2 ^ 30 - 1`. So `Htb` holds on every machine.
+
+### The finding (a design step false in Lean): `k8s_start`'s shares cannot be the boot's `Ps`
+- The start update (`K8sBootNC`, as `EtcdBootNC`) has only `GooseGlobalGS`; there is no `threadBound` there. Each
+  machine's boot WP is proved for EVERY `hG : HeapGS` whose global part is the start's (`DistBootWpSLT`: `∀ hG,
+  hG.goose_globalGS = G → …`), its local part (heap, thread tokens) the machine's own. etcd-dist's shares
+  (`startShares`, `etcd_start`) are written over `Gg : GooseGlobalGS` only, so this never arose.
+- `k8s_start` is stated under one `hG : HeapGS`, and its shares depend on `hG`'s LOCAL part: `orchShareK` (store
+  arm) → `storeOrchShare` → `storeContract` holds a Hoare triple `{{ isPkgInit dist }} StoreCodec #() {{ … }}`
+  (`DispatchDefs.lean:139`), a WP at `hG`'s heap; `sN`/`cN`/`cO` hold `⌜threadBound GF ≤ …⌝` at `hG`. Applied at a
+  start-chosen `hG₀ = ⟨G, L₀⟩`, the triple is about `L₀`'s heap, not the orchestrator machine's: unusable.
+- Options:
+  A. (recommended) Restate `k8s_start` as an internal lemma under `GooseGlobalGS` whose conclusion is
+     `∀ L : GooseLocalGS GF, ⌜L.goose_threadGS.threadBound ≤ 2 ^ 30 - 1⌝ → <the same shares at ⟨G, L⟩>` (Iris
+     ∀-intro keeps the spatial context, so the non-persistent pieces — AUs, `shistOwn`, member shares — stay). Proof:
+     the same updates first (all global: cluster start, prefixes, seeds, services, compactor shares, `epOf`), then
+     `iintro %L %hT` and the share constructions (`storeContract_alloc` is an entailment taking `wp_Do`/
+     `wp_StoreCodec` at `⟨G, L⟩`; `wp_StoreCodec`, `wp_Do` taken for every `hG` over `G`). `Ps i := ∀ L, ⌜…⌝ →
+     share`; each boot instantiates `L := hG'.goose_localGS` (`hG' = ⟨G, hG'.goose_localGS⟩` by eta). No spec text
+     changes. ~1 session (mostly re-threading `k8s_start`'s instance arguments).
+  B. Make the shares local-free: drop the codec triple from `storeContract` (the orchestrator's boot builds it from
+     the linked `wp_StoreCodec`/`wp_Do`) and the `threadBound` conjuncts from `sN`/`cN`/`cO` (the boots supply
+     `threadBound = etcdThreads`). Touches `RunStore.spec`'s/`MainReady`'s/`StoreNode`'s proofs; more work.
+- The member shares (`memberShareD (G := hG.goose_globalGS)`) are global already.
+
+### (2) The skeleton: `dist/BootSkel.lean` (`cee2558536`), sorry-free, checked `-a`
+`machines_fsInit`, `Deployment.WellFormed.addrs` (members' addresses valid from `d.cluster.WellFormed`'s `addrs`),
+`BootPremises`, `K8sBootNC` (start from `memberAddrs ++ storeAddrs ++ compAddrs` unset), `badAddrs d` (the cluster's
+addresses when `d.cluster.WellFormed`, else none; `badAddrs_ok`), `K8sBootNCBad` (form decided: also a start update,
+from `badAddrs d` unset, with `BootPremises`, so D7 can boot the members by etcd-dist's start when only the k8s part
+is malformed), `k8s_safe_nocrash_of_boot` (cases on `d.WellFormed`, bridge at the matching addresses). Tier: defs.
+Build of record: fk-lean1 `k12a_2026-11-29-20261130-112732` (BootSkel, `k8s.all.TopLevelRobustness`; 12955 jobs, exit 0).
+
+### START HERE (K12b-27 handoff)
+1. Coordinator decides option A or B above. Under A: `k8s_startG` (new, beside `k8s_start` in `dist/Start.lean`, or
+   replacing it) and the boots' `L := hG'.goose_localGS` instantiation.
+2. Then D7 (`K8sBootNCBad`: members by etcd-dist's start/member boot at `d.cluster` when it is well-formed, its
+   malformed branch otherwise; k8s machines return), the boots, `k8sBootNC_holds`, the Proof `TopLevelRobustness`.
+Branch head: `cee2558536` + this notes commit.
