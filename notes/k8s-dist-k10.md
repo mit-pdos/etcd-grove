@@ -1520,3 +1520,38 @@ Build of record: fk-lean1 at `627ef2c844`, the 11 leaves of `Calls.lean` (`/shar
    it has `Unwrap`, second `.plain` disjunct), `tooLargeE` → `.status` with reason `Timeout`, sentinels → plain leaf,
    `Err = nil`). (b) `callD.spec` resolves the list disjunct with `kvRoom`. (c) watch: `runWatchD.spec`'s Error events
    (sub-task 3). (d) `rawCompOk`, `compacted.spec`, `Serve.spec`, `srvAnsOk_of_serve`.
+
+## K10-36 (2026-11-30): `callCompOk` and the list arm's lemma done; `call.specG` not yet changed (context)
+
+Decided by etcd-grove-03 (2026-11-30): the list arm's revision-0 case is the post-only disjunct `∃ R σ, □ QL R σ ∗
+⌜2^63 ≤ σ.rev⌝`, which `callD` closes with its `QL`'s `kvRoom`. **Commit `ec9cc6dbae`** (`etcd3/Calls.lean`, new
+declarations only; imports `ExportL` now; checked with `-a`):
+- `callCompOk x QL y := ∃ b, errCompOk y.Raw'.Err' b ∗ (⌜b = true → pastReadPubL x ∨ pinnedReadL x⌝ ∨ ⌜x.Kind' = 4⌝ ∗
+  ∃ R σ, □ QL R σ ∗ ⌜2^63 ≤ σ.rev⌝)` (persistent): the conjunct `call.specG`'s post gains. `callCompOk_plain`.
+- `listErr_comp c hc x h4 n hn QL y : listErr c y.Raw'.Err' ∗ listErrSrc y.Raw'.Err' (listRevL (matchOptL x) …
+  n) x.Limit' QL ⊢ callCompOk x QL y` (the whole list error arm; via `listRev_ne0_prov`, `compRead0_big`; the
+  `kClientErr` source picks the `.plain` view, `b = false`, so no exclusion lemma needed).
+- `outOf_ne_otherL : NoOddErr r → outOf r ≠ otherL`.
+
+### Handoff K10-36 (START HERE)
+
+1. Branch `k12a/2026-11-29` at `ec9cc6dbae` + this note. Lean not merged. No spec changed yet; no build of record
+   since K10-35's (the commit adds declarations only; its importers were not rebuilt).
+2. Next, (a) `call.specG` (`Spec/.../etcd3/callG.lean`): post `threadTok ∗ (…as now…) ∗ callCompOk x QL y`. Proof
+   (`Proof/.../etcd3/callG.lean`), the plan:
+   - add `(wp_Unwrap : storage.StorageError.Unwrap.spec)` last to `call.wp_proofG` (rerun `etc/gen-link.py` for
+     etcd3's Link with the manifest; `storage.StorageError.wp_Unwrap` is already in it); `public import
+     ...etcd3.correctness.ErrViews`.
+   - lemma `rawOk_callCompOk wp_Unwrap : rawOk x y ⊢ callCompOk x QL y`: `RawRel → flatE rr.err` (split `RawRel`),
+     `.deep d` → `deepRO_plain wp_Unwrap` → `callCompOk_plain`; `.tooLarge` → `tooLargeErrIs`'s status view,
+     reason `Timeout`, `expiredV = false`.
+   - `call_post` gains a hypothesis `(⌜y ≠ otherL⌝ ∨ errCompOk y'.Raw'.Err' false)` (put it before the rawOk one) and
+     concludes `(…) ∗ callCompOk x QL y'` (`rawOk` case: `rawOk_callCompOk`; `otherL` cases: the new hypothesis).
+   - the four unary `ihave Hy` statements: first disjunct gains `∗ (⌜y ≠ otherL⌝ ∨ errCompOk err0 false)`; unkErr
+     branch: `errCompOk_plain` ∘ `unkErr_plain c hc err0`; respIs branch: a wrapper of `respIs_call` adding
+     `⌜outOf r ≠ otherL⌝` (`outOf_ne_otherL hodd`). `call_tail`: icases `#Hoc`; error branch frames `Hoc`; object
+     branch `errCompOk` of `nil`.
+   - list arms: error (~656) keep `listErrSrc` (`⟨#Herr, #Hsrc, -⟩`), `listErr_comp … hn` (`y.Raw'.Err' = err0` by
+     the setRaw); `list_tl`/`list_ok`: split off `callCompOk` from the final `rawOk` (`rawOk_callCompOk`).
+   (b) `call.spec` (in process) and `callD.spec`: pass/close the disjunct (`callD`: `kvRoom` gives `σ.rev < 2^63`);
+   (c) `runWatchD`'s Error events; (d) `rawCompOk`, `compacted.spec`, `Serve.spec`, `srvAnsOk_of_serve`.
