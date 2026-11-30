@@ -83,3 +83,46 @@ TermInts__Get:
 TermInts__With:
 Count: Fact__Equal
 Bump: Fact__Equal
+setInt:
+setLog:
+setConfirmed:
+setUndo:
+setDone:
+setPending:
+State__pos:
+State__idx: State__pos
+NewConfig: SetOf
+ConfigByName: NewConfig
+Init0:
+State__name:
+State__LastTerm: TermAt
+State__IsQuorum:
+Installable:
+State__UpToDate: State__LastTerm
+State__VoteRequest: State__name State__LastTerm
+State__PreVoteRequest: State__name State__LastTerm
+State__PrevOk: At
+State__Granted: State__name factsHas SetAdd votesHas
+State__Acked: State__name SetAdd
+State__PreGranted: State__name factsHas SetAdd
+State__MayStartElection: State__PreGranted State__IsQuorum
+State__MayVote: State__UpToDate
+State__HasFirst: At
+State__Machine: SubSeq Concat
+State__ElectionSafety:
+State__OneVotePerTerm:
+State__BecomeCandidate: State__clone setStr
+State__Restart: State__clone setStr setInt setBool
+State__SendPreVote: State__clone State__PreVoteRequest factsAdd
+State__CompactLog: State__clone setInt
+State__StartElection: State__clone State__MayStartElection setInt State__VoteRequest factsAdd setBool
+State__SetVoteFor: State__clone State__MayVote setStr
+State__SetVoteTerm: State__clone State__MayVote setInt State__name votesAdd
+State__BecomeLeader: State__clone State__Granted State__IsQuorum setStr State__name leadersAdd TermLogs__With setBool
+State__TimeoutNow: State__name State__clone setStr setBool
+State__AdoptTerm: State__clone setInt setStr setBool
+State__SendTimeoutNow: State__name State__clone factsAdd
+State__LeaderAppend: State__clone Concat setLog TermLogs__With
+State__InstallSnapshot: factsHas Installable State__name State__HasFirst State__clone setLog setInt
+State__DeleteSuffix: factsHas State__name State__PrevOk State__HasFirst At SubSeq State__clone setLog setConfirmed
+State__StoreEntries: factsHas State__name State__PrevOk State__HasFirst State__clone SubSeq Concat setLog setConfirmed
