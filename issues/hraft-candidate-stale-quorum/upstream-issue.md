@@ -24,7 +24,9 @@ leaders in one term. `c` should need four of the six voters it asks, a majority 
 [`runCandidate`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L317) computes `votesNeeded` once, before the pre-vote, and
 [counts the votes against it](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L381), while [`electSelf`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L356) asks the voters of the
 [latest configuration](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L2038-L2039). They differ here because, after a `TimeoutNow`,
-[`appendEntries`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L1480) does not make the candidate step down for an AppendEntries of its own term.
+[`appendEntries`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L1480) does not make the candidate step down for an AppendEntries of its own term
+(a pre-vote does not change the candidate's term), yet stores its entries and configuration as it would at a
+follower, so the candidacy goes on with the new configuration.
 That missing step-down is #759 (reported for the disruption it causes); fixing it would block this schedule but not
 the stale `votesNeeded`.
 
