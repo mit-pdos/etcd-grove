@@ -814,3 +814,49 @@ jobs, VM), no axiom or `sorry` added. The list above, done:
   hypothesis (`witDis_elim` goes).
 - Then merge into `raft-tier2-t2/2026-11-30`, delete the WIP branches (`-wip`, `-wip2`, remote and local), gates, push;
   `notes/STATUS.md`.
+
+**Step 3: stopped before any code (2026-11-30, eleventh session).** The lead's decision: `cutWit`/`cutWitM` gain a committed
+case (the first new entry at or below the witnessing leader's commit, with its `commitIn`), and the cut core gains a branch.
+Nothing is built: the head is still `09ac56c05c`. Two findings come first.
+
+*Finding 1: the committed case breaks `durPers`'s `hist` at a lag cut.* The scenario below is reachable in raft:
+- Node `n` holds `g` at `x` from leader 3, its durable `S0.term = 3`, and has acknowledged `(3, i)` with `i ≥ x` (entered).
+- Leader 6 is elected without `n`. Its log holds `f` (term 2) at `x`, and it commits `f` at term 6.
+- Leader 6 sends `n` an `MsgApp` whose first new entry is `f`. That is F3's committed case: `f` is below `m.commit`, and `n`
+  has no acknowledgement at 6.
+- `n` writes `f` and crashes before the hard state (#66). The cut is `k = 1`, so `lagOf` raises the term only to the log's
+  last term (2), and `Tk = 3`.
+
+`durPers` of the cut state then needs `hist γ FH 3 i B` with `B = bndD` (3 or 4). At `j = x`, `FH` has `f`:
+- the agreement disjunct needs an `okL` log with `f` at `x`. Leader 6 is not below `B`. A `cq` exists only at term 6, and
+  `okL` admits a `cq` only *below* the acknowledgement's term (3). The boot log does not hold `x`;
+- the divergence disjunct needs two `okL` logs that differ at some `j' ≤ x`. Leader 3's log (`g` at `x`) is the only one
+  admissible.
+
+So `hist` fails and `durPers_cutLag_core` cannot be proved with the committed case. `hist_wit` needs `L' < B` (okL's first
+case), and the committed case exists exactly for `L' > Tk`. *Ways on (the lead's decision):*
+- (i) Widen `okL`'s second case to a `cq` at any term (a committed log explains any acknowledgement). This changes T1's
+  core invariant (`hist`/`okL`, `Protocol/Ghost.lean:3602`), which vote and leader-completeness proofs read. Its soundness
+  there (leader completeness used circularly?) needs checking first.
+- (ii) Another witness for the committed case (none found: the committing leader `t` has `t ≤ L'`, which can also be
+  `≥ B`).
+- (iii) Accept that F3's committed case is out, and make F2 strong enough that the uncommitted older-term entries go only to
+  recorded peers. Option (B) of step 2b was chosen precisely because this fails on the D19i paths.
+
+*Finding 2: `isMessage_msgF3` is not an unfold.* `msgF3 .app` (with or without the committed case) cannot be derived from
+`isMessage .app`:
+- a new leader's log may hold uncommitted older-term entries, and after a rejection it sends them;
+- the `ackFrag` disjunct comes from the leader's `NGhost.ak`, which is code state.
+
+So F3 must reach the ghost `sendApps`/`win` steps (`replOk_message`, `ownRaftGhost_step_send_apps`/`_win`) from
+`ReplSends`. Those steps are entered through `StepC`/`StepR` derivations (`ownRaftGhost_stepC`, `RefinementDyn`), which see
+only `PState`s, and `PState` has no `ak`. Ways on:
+- (a) `StepC`/`StepR`/`StepCF`'s `sendApps`/`win` gain a premise `∀ m ∈ ms, m.ty = .app → (∀ e ∈ m.entries, e.Term' =
+  m.term ∨ uint.Z e.Index' ≤ uint.Z m.commit) ∨ (s.ak !! (m.dst, m.term)).isSome`. This needs `PState.ak` (`toPState`'s
+  `ak := s.gh.ak`). `ownRaftGhost` or the dispatchers must take `akW` of it. The posts that state `StepCD (toPState s) …
+  (toPState s')` across `raft.Step`'s record then see `ak` move, the earlier blocker (sixth session).
+  `HarnessCountable`/`RunClusterBase` (Antithesis) follow.
+- (b) Carry F3 on the network instead: `isRaftMsg` (ApiVocab, exported vocabulary) gains the clause from the sender's
+  `akW` at the `Ready` (the `xtW` precedent), and the receive dispatchers take it beside `isMessage`. This is an exported
+  vocabulary change, so it needs approval.
+Either is several files and full builds.
