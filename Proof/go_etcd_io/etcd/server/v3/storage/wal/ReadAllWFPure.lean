@@ -38,7 +38,7 @@ theorem walReadAllOk_hs {I : WalHist} {cut : Nat} {s : w64 × w64} {σ : StorCon
     (h : walReadAllOk I cut s σ) : σ.hs = walLastHS I := by
   obtain ⟨k, -, -, -, hat⟩ := h
   unfold walReadAt at hat
-  rw [walFoldChkFrom_hs hat, walHsStep_filter]
+  rw [walFoldChkFrom_hs hat, walHsStep_filter, walHsStep_walLive]
   simp only
   rw [walLastHS_eq, walLastHS_eq, ← List.foldl_append, List.take_append_drop]
 
@@ -48,46 +48,9 @@ theorem walReadAllOk_hs {I : WalHist} {cut : Nat} {s : w64 × w64} {σ : StorCon
 theorem raStep_mdSome {U : WalUnmarshal} {s : w64 × w64} {st st' : RAState} {td : w64 × List w8}
     (h : raStep U s st td = .ok st') :
     (st.md.isSome = true → st'.md.isSome = true) ∧ (td.1 = metadataType → st'.md.isSome = true) := by
-  unfold raStep at h
-  by_cases h1 : td.1 = entryType
-  · rw [if_pos h1] at h
-    refine ⟨fun hs => ?_, fun hm => by rw [hm] at h1; simp [metadataType, entryType] at h1⟩
-    split at h
-    · cases h
-    · split at h
-      · cases h
-      · cases h; exact hs
-  rw [if_neg h1] at h
-  by_cases h2 : td.1 = stateType
-  · rw [if_pos h2] at h
-    refine ⟨fun hs => ?_, fun hm => by rw [hm] at h2; simp [metadataType, stateType] at h2⟩
-    split at h
-    · cases h
-    · cases h; exact hs
-  rw [if_neg h2] at h
   by_cases h3 : td.1 = metadataType
-  · rw [if_pos h3] at h
-    split at h
-    · next d hd =>
-      split at h
-      · cases h; exact ⟨fun hs => hs, fun _ => by rw [hd]; rfl⟩
-      · cases h
-    · cases h; exact ⟨fun _ => rfl, fun _ => rfl⟩
-  rw [if_neg h3] at h
-  refine ⟨fun hs => ?_, fun hm => absurd hm h3⟩
-  by_cases h4 : td.1 = crcType
-  · rw [if_pos h4] at h; cases h; exact hs
-  rw [if_neg h4] at h
-  by_cases h5 : td.1 = snapshotType
-  · rw [if_pos h5] at h
-    split at h
-    · cases h
-    · split at h
-      · split at h
-        · cases h; exact hs
-        · cases h
-      · cases h; exact hs
-  · rw [if_neg h5] at h; cases h
+  · exact ⟨fun _ => raStep_md_meta h h3, fun _ => raStep_md_meta h h3⟩
+  · rw [raStep_md_keep h h3]; exact ⟨id, fun hm => absurd hm h3⟩
 
 /-- **The fold over records with a metadata record sets the metadata.** -/
 theorem foldlM_raStep_mdSome {U : WalUnmarshal} {s : w64 × w64} :

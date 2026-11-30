@@ -583,8 +583,12 @@ theorem wal.Unsaved.wp_proof
       ipureintro
       refine ⟨hL', hFA', hLO', hkD', ?_⟩
       rw [List.map_append]
-      refine hacc.snoc ?_ ?_ <;> simp [hT, entryType, stateType, snapshotType]
+      refine hacc.snoc ?_ ?_ ?_ <;> simp [hT, entryType, stateType, snapshotType, snapDropType]
     have hn0 : rd.typ ≠ entryType := Hif
+    wp_if_destruct
+    · -- SnapDropType (`case StateType, SnapDropType`, R3-38): `false`
+      first | unsaved_close | (wp_pures; unsaved_close)
+    have hnd : rd.typ ≠ snapDropType := Hif
     wp_if_destruct
     · -- StateType: `false`
       unsaved_close
@@ -593,7 +597,7 @@ theorem wal.Unsaved.wp_proof
     · -- SnapshotType
       have hT : rd.typ = snapshotType := Hif
       have hn3 : rd.typ ≠ crcType := by rw [hT]; simp [snapshotType, crcType]
-      obtain ⟨p, hp⟩ := (hdec0 (fun h => hn3 h.1)).2.2 hT
+      obtain ⟨p, hp⟩ := (hdec0 (fun h => hn3 h.1)).2.2.1 hT
       unfold ownRec
       icases Hr with ⟨%v, Hlv, Htv, Hcv, Hdv⟩
       (try wp_auto)
@@ -622,7 +626,7 @@ theorem wal.Unsaved.wp_proof
       ipureintro
       refine ⟨hL', hFA', hLO', hkD', ?_⟩
       rw [List.map_append]
-      refine hacc.snoc hn2 (fun _ p' hp' => ?_)
+      refine hacc.snoc hn2 hnd (fun _ p' hp' => ?_)
       rw [hp] at hp'
       cases hp'
       exact hp0
@@ -647,7 +651,7 @@ theorem wal.Unsaved.wp_proof
       ipureintro
       refine ⟨hL', hFA', hLO', hkD', ?_⟩
       rw [List.map_append]
-      exact hacc.snoc hn2 (fun h => absurd h hn1)
+      exact hacc.snoc hn2 hnd (fun h => absurd h hn1)
     have hnm : rd.typ ≠ metadataType := Hif
     wp_if_destruct
     · -- CrcType
@@ -665,7 +669,7 @@ theorem wal.Unsaved.wp_proof
         exact ⟨hL', hFA', hLO', hkD'⟩
       have hacc' : UnsAcc U ((acc ++ [rd]).map (fun r => (r.typ, r.data))) := by
         rw [List.map_append]
-        exact hacc.snoc hn2 (fun h => absurd h hn1)
+        exact hacc.snoc hn2 hnd (fun h => absurd h hn1)
       wp_apply wp_LastCRC dec IoE eof (fsD.drop k) off' c' true $$ Hdec as Hdec
       wp_if_destruct
       · -- the chain's CRC is zero: not checked
@@ -720,12 +724,13 @@ theorem wal.Unsaved.wp_proof
       have hn3 : rd.typ ≠ crcType := Hif
       exfalso
       have hm := (vse_step walCodec_ok hL hFAi hLOi hkD hgd hokd.2 (fun h => hn3 h.1)).1
-      rcases hTy rd hm with h | h | h | h | h
+      rcases hTy rd hm with h | h | h | h | h | h
       · exact hn0 h
       · exact hn2 h
       · exact hn1 h
       · exact hnm h
       · exact hn3 h
+      · exact hnd h
 
 end proof
 

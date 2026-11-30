@@ -30,8 +30,9 @@ variable [GooseExts]
 /-- One WAL operation, over the model's entries. -/
 abbrev WalOp := WalOpG EntryM
 
-/-- **The WAL's history**: every `Save`/`SaveSnapshot` since `Create`, across restarts, in record
-order. A cut, `Close`, `Release` and a restart's read add nothing. -/
+/-- **The WAL's history**: every `Save`/`SaveSnapshot` since `Create`, and (R3-38) every
+`RecordSnapshotDrop` record, across restarts, in record order. A cut, `Close`, `Release` and `ReadAll` add
+nothing. -/
 abbrev WalHist := List WalOp
 
 /-- A raw entry as the model's entry. -/
@@ -48,11 +49,13 @@ theorem EntryM.toRaw_toM (e : WalEnt) : e.toM.toRaw = e := rfl
 def _root_.Perennial.WalOpG.toM : WalOpG WalEnt → WalOp
   | .save h es => .save h (es.map WalEnt.toM)
   | .snap m al => .snap m al
+  | .drop h => .drop h
 
 /-- An operation over the model's entries as one over raw entries. -/
 def _root_.Perennial.WalOpG.toRaw : WalOp → WalOpG WalEnt
   | .save h es => .save h (es.map EntryM.toRaw)
   | .snap m al => .snap m al
+  | .drop h => .drop h
 
 theorem _root_.Perennial.WalOpG.toM_toRaw (o : WalOp) : o.toRaw.toM = o := by
   cases o <;> simp [WalOpG.toRaw, WalOpG.toM, Function.comp_def, WalEnt.toM_toRaw]
@@ -65,7 +68,7 @@ def hsEmptyP (h : HardStateM) : Prop := h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ 
 
 /-- The last saved hard state (`w.state`: `MustSync`'s `prevst`; `ReadAll`'s returned state). -/
 def walLastHS (H : WalHist) : HardStateM :=
-  H.foldl (fun p o => match o with | .save h _ => phsNext p h | .snap _ _ => p) hsZero
+  H.foldl (fun p o => match o with | .save h _ => phsNext p h | .snap _ _ => p | .drop _ => p) hsZero
 
 /-- Whether `Save(h, es)` syncs before returning, after `H` (`wal.go:1047`, `raft.MustSync`; a
 cut, `:1073`, syncs too: the margin). -/
@@ -101,16 +104,35 @@ def walFoldChkFrom (σ : StorContents) (H : WalHist) (d : Bool := false) : Optio
   | .save h es :: H => do
       let st ← es.foldlM (readEnt σ.b) (σ.ents, d)
       walFoldChkFrom { σ with hs := phsNext σ.hs h, ents := st.1 } H st.2
+  -- (R3-38) a drop record carries no entries and no hard state for the reader (the readers fold
+  -- `walLive`, without drop records; this case only makes the fold total)
+  | .drop _ :: H => walFoldChkFrom σ H d
 
 /-- Whether a restart keeps the operation: a snapshot record only at or below the commit `c`. -/
 def walKeep (c : Nat) : WalOp → Bool
-  | .snap m _ => uint.nat m.Index' ≤ c | .save _ _ => true
+  | .snap m _ => uint.nat m.Index' ≤ c | .save _ _ => true | .drop _ => false
+
+/-- (R3-38) **A later drop record drops the snapshot record `m`**: one of `R` (the records after it) whose
+commit is below `m`'s index (wal.go:680, :1097 at the fork's `fc5c79be4`: kept only at `index ≤ drop.Commit`). -/
+def walDropsAfter (m : SnapshotMetadataM) (R : WalHist) : Bool :=
+  R.any fun o => match o with
+    | .drop h => decide (uint.nat h.Commit' < uint.nat m.Index')
+    | _ => false
+
+/-- (R3-38) **The live history**: the drop records removed, and every snapshot record a later drop record
+drops (`ValidSnapshotEntries`, wal.go:1092-1105; `ReadAll`'s undo of a dropped start record, :680-687, under
+`walCommitMono`). [trusted meaning] -/
+def walLive : WalHist → WalHist
+  | [] => []
+  | .drop _ :: H => walLive H
+  | .snap m al :: H => if walDropsAfter m H then walLive H else .snap m al :: walLive H
+  | .save h es :: H => .save h es :: walLive H
 
 /-- **What a restart reads from a WAL whose history is `I`, nothing purged** (Scope §2.1): the
 snapshot records above the last saved commit dropped, the rest folded; `none` when the read fails
 (bootstrap then `Fatal`s, or returns an error). [trusted meaning] -/
 def walRead (I : WalHist) : Option StorContents :=
-  walFoldChkFrom walFresh (I.filter (walKeep (uint.nat (walLastHS I).Commit')))
+  walFoldChkFrom walFresh ((walLive I).filter (walKeep (uint.nat (walLastHS I).Commit')))
 
 /-- The newest snapshot record (highest index, the last of equal ones: bootstrap's
 `newestSnapshotEntry` and the tester's loop). -/
@@ -119,7 +141,8 @@ def walNewest (H : WalHist) : Option SnapshotMetadataM :=
     | .snap m _ => match best with
       | none => some m
       | some b => if uint.nat b.Index' ≤ uint.nat m.Index' then some m else best
-    | .save _ _ => best) none
+    | .save _ _ => best
+    | .drop _ => best) none
 
 /-- **… with the records before position `k ≥ 1` deleted by a purge** (W1.5's `walReadFrom`): the
 newest snapshot record of the rest at or below the last commit is the start; the fold runs over the
@@ -128,7 +151,7 @@ rest from it. Correction to W1.5's Go: the fold starts from the purged prefix's 
 the commit is the whole history's (the same header). [trusted meaning] -/
 def walReadFrom (I : WalHist) (k : Nat) : Option StorContents :=
   let c := uint.nat (walLastHS I).Commit'
-  let rest := (I.drop k).filter (walKeep c)
+  let rest := (walLive (I.drop k)).filter (walKeep c)
   match walNewest rest with
   | none => none
   | some m => walFoldChkFrom ⟨walLastHS (I.take k), some (SnapshotM.mk [] m),
@@ -142,6 +165,31 @@ def walReadCut (I : WalHist) (k : Nat) : Option StorContents :=
 whose records before `p` may be purged. -/
 def walReadR (I : WalHist) (p : Nat) (σ : StorContents) : Prop :=
   ∃ k ≤ p, walReadCut I k = some σ
+
+/-- (R3-38, review F1) **The saved commits never decrease, and a drop record's commit is the last saved one**
+(raft's `HardState` commit never decreases; `RecordSnapshotDrop` writes the hard state `ReadAll` read).
+[trusted meaning] -/
+def walCommitMono (I : WalHist) : Prop :=
+  ∀ j (hj : j < I.length), match I[j] with
+    | .save h _ => hsEmptyP h ∨ uint.nat (walLastHS (I.take j)).Commit' ≤ uint.nat h.Commit'
+    | .drop h => h.Commit' = (walLastHS (I.take j)).Commit'
+    | .snap _ _ => True
+
+/-- (R3-38) **A read from position `k` leaves a drop pending** (`ReadAll`'s `w.drop`, wal.go:850-854): after
+the last drop record of `I.drop k`, a snapshot record above the last commit. -/
+def walNeedsDropFrom (I : WalHist) (k : Nat) : Bool :=
+  ((I.drop k).reverse.takeWhile (fun o => match o with | .drop _ => false | _ => true)).any
+    fun o => match o with
+      | .snap m _ => decide (uint.nat (walLastHS I).Commit' < uint.nat m.Index')
+      | _ => false
+
+/-- (R3-38, review F3) **A restart's read leaves a drop pending**. [trusted meaning] -/
+def walNeedsDrop (I : WalHist) : Bool := walNeedsDropFrom I 0
+
+/-- (R3-38) **The history after a restart's read**: bootstrap's `RecordSnapshotDrop` appends the drop record
+of the hard state read when the read left one pending (bootstrap.go:856-858). [trusted meaning] -/
+def walRestartHist (I : WalHist) : WalHist :=
+  if walNeedsDrop I then I ++ [.drop (walLastHS I)] else I
 
 end reader
 

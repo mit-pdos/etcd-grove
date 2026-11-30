@@ -168,7 +168,8 @@ def walReadH (write : Bool) (w : Loc) (dir : GoString) (s : w64 × w64) (i : Nat
     sync.isMutex (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" w)
       (BI.pure True : IProp GF) ∗
     encEnv ∗ walCrcTable ∗
-    structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"snapBefore" w ↦ (null : Loc))
+    structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"snapBefore" w ↦ (null : Loc) ∗
+    structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc))
 
 /-- **`w` is the WAL `Open` opened in `dir` at the snapshot `s`, not yet read** (the specs' handle;
 sealed): the ghost handle, `openAtIndex`'s fields in write mode, `w.dirFile`
