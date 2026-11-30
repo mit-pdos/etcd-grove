@@ -1258,8 +1258,21 @@ func (r *Raft) processLogs(index uint64, futures map[uint64]*logFuture) {
 	}
 
 	applyBatch := func(batch []*commitTuple) {
+		// Once the node is stopping, no batch is handed to the FSM. When
+		// both cases of the select below are ready it picks either, batch
+		// by batch, so a stopping node could drop one batch and hand over a
+		// later one, and the FSM would be given entries without the ones
+		// before them. The shutdown channel stays closed once it is closed,
+		// so after one batch has been dropped every later one is dropped
+		// here: a send on a nil channel is never ready.
+		fsmMutateCh := r.fsmMutateCh
 		select {
-		case r.fsmMutateCh <- interface{}(batch): // explicit conversion: goose translates a select send's value without converting it to the channel's element type (Perennial goose/goose.go:2448, `ctx.expr(c.Value)`; notes/dsv-hraft.md)
+		case <-r.shutdownCh:
+			fsmMutateCh = nil
+		default:
+		}
+		select {
+		case fsmMutateCh <- interface{}(batch): // explicit conversion: goose translates a select send's value without converting it to the channel's element type (Perennial goose/goose.go:2448, `ctx.expr(c.Value)`; notes/dsv-hraft.md)
 		case <-r.shutdownCh:
 			for _, cl := range batch {
 				if cl.future != nil {
