@@ -620,6 +620,12 @@ theorem ev_tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → Nod
     show S'.currentTerm[posN S' n]! ≥ t
     have ht' : S.currentTerm[posN S n]! ≥ t := ht
     rw [hpos, hCT]; exact ht'
+  | leader n T =>
+    show _ ∈ S'.leaders
+    rw [(gc_keeps S S' h).1]; exact ht
+  | vote j T c =>
+    show _ ∈ S'.votes
+    rw [(gc_keeps S S' h).2.1]; exact ht
   | fact m =>
     unfold TokOk at ht ⊢
     by_cases h1 : m.type = go!"vote"

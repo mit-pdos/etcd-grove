@@ -271,11 +271,17 @@ structure Sim (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) : Pro
 
 /-- **A token** a tracer holds (persistent, minted by the collector when it took a report): a fact
 it added (`fact`: a vote request at `StartElection`, a TimeoutNow at `rpc.send`, a grant, a
-pre-grant or an ack at `rpc.reply`), or a node's reported term (`term`). (The append request's
-token is not persistent: one per copy, design note §4.) -/
+pre-grant or an ack at `rpc.reply`), or a node's reported term (`term`); (2026-11-30, helper gl) a
+node's reported leadership of a term (`leader`: `⟨n, T⟩ ∈ leaders`, minted at its `role leader`) or a
+recorded vote (`vote`: `⟨j, T, c⟩ ∈ votes`, minted at its `stable.set LastVoteTerm`); both sets only
+grow but at a restart (B 110-127, undone votes), which `tok_stable.law` excludes. (The append request's
+token is not persistent: one per copy, design note §4. A node's own `commitIndex` and `transfer` are not
+tokens: its own later steps lower them, B 110-127, M 104-107; they belong to its view, §4.) -/
 inductive Tok where
   | fact (m : Fact)
   | term (n : Str) (t : Int)
+  | leader (n : Str) (T : Int)
+  | vote (j : Str) (T : Int) (c : Str)
 
 /-- The position of the name `n` (`State.pos`, as a `Nat`; `0` off `Server`, never used there). -/
 def posN (S : State) (n : Str) : Nat := (S.pos n).toNat
@@ -297,6 +303,8 @@ def TokOk (S : State) : Tok → Prop
         ∀ l ∈ S.leaders, l.server = m.dst → l.term ≥ m.term → S.over l.term = true)
     else False
   | .term n t => S.currentTerm[posN S n]! ≥ t
+  | .leader n T => ({ server := n, term := T } : LeaderRec) ∈ S.leaders
+  | .vote j T c => ({ voter := j, term := T, cand := c } : VoteRec) ∈ S.votes
 
 /-! ## Taking a report -/
 

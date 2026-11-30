@@ -38,6 +38,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.colle
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Proto.Countable
 public import Dsverify.Proof.github_com.hashicorp.raft.iface.Stores
 public import Dsverify.Proof.github_com.hashicorp.raft.iface.Hooks
+public import Dsverify.Proof.github_com.hashicorp.raft.gprot.Lb
 
 @[expose] public section
 
@@ -54,16 +55,30 @@ open github_com.hashicorp.raft github_com.hashicorp.raft.proto
 
 /-! ## Pure: a report's acceptance, the protocol's moves, the extra laws -/
 
-/-- **What `σ` keeps of node `i`** (view `v`) when it moves to `σ'` while `i`'s report is pending: its
-log, the leader logs of the terms it leads, and its term and vote term within its view's stores. -/
-def NodeKeeps (i : SID) (v : NodeV) (σ σ' : PState) : Prop :=
+/-- **What `σ` keeps of node `i`** (its stores holding `d`) when it moves to `σ'` while `i` makes no
+write: its log, the leader logs of the terms it leads, its vote term, and its term within its stores'.
+(2026-11-30, helper gl: over the stores' contents `d`; the vote term kept, which the per-server link
+gives, `LinkSync`.) -/
+def NodeKeeps (i : SID) (d : Dur) (σ σ' : PState) : Prop :=
   σ'.log i = σ.log i ∧ (∀ T, σ.leader T = some i → σ'.llog T = σ.llog T) ∧
-  σ'.term i ≤ v.dur.term ∧ (σ'.srv i).vterm ≤ v.dur.vterm
+  σ'.term i ≤ d.term ∧ (σ'.srv i).vterm ≤ d.vterm ∧ (σ'.srv i).vterm = (σ.srv i).vterm
 
 /-- **A report's protocol premise `A` is stable** while node `i` (view `v`) waits: it survives every
 move of `σ` that keeps node `i` (`NodeKeeps`). -/
 def AStable (i : SID) (v : NodeV) (A : PState → Prop) : Prop :=
-  ∀ σ σ', A σ → Grows σ σ' → NodeKeeps i v σ σ' → A σ'
+  ∀ σ σ', A σ → GrowsH σ σ' → NodeKeeps i v.dur σ σ' → A σ'
+
+/-- **A report's protocol premise `A` is stable from any lower bound** (`AStableT`): it holds of every
+later state whose node `i` keeps its term and vote term within its view's stores. What a premise read
+from raft's persistent facts satisfies (a leader, a valid request, a server: history), so that the
+tracer, holding a lower bound `σ1` with `A σ1` (`gprot.psLb`), registers on the state the invariant
+synced to (`ant_register_sync`). -/
+def AStableT (i : SID) (v : NodeV) (A : PState → Prop) : Prop :=
+  ∀ σ σ', A σ → GrowsH σ σ' → σ'.term i ≤ v.dur.term → (σ'.srv i).vterm ≤ v.dur.vterm → A σ'
+
+theorem AStableT.aStable {i : SID} {v : NodeV} {A : PState → Prop} (h : AStableT i v A) :
+    AStable i v A :=
+  fun σ σ' hA hg hk => h σ σ' hA hg hk.2.2.1 hk.2.2.2.1
 
 /-- **A report's acceptance** (node `i`, at view `v`, event `ev`): in every checker state `S` related by
 `Sim` (with the protocol at `σ`, `A σ`, and the views `V` with `V i = v`) in which its token premises
@@ -75,21 +90,42 @@ def AccOk (cfg : Config) (i : SID) (v : NodeV) (ev : Event) (v' : NodeV) (toks n
     (∀ t ∈ toks, TokOk S t) → A σ →
     ∃ S', Takes S ev S' ∧ Sim cfg S' σ (upd V i v') ∧ ∀ t ∈ nt, TokOk S' t
 
-/-- **The tokens are stable** (design note §3): a token's meaning holds in every later state. -/
+/-- **The tokens are stable** (design note §3): a token's meaning holds in every later state, but
+across a restart (a `boot` of a ready node, B 110-127: it undoes its announced write's facts and votes,
+`factsMinus`, `votesMinus`), which the tracer never reports (H2: no crash; a node's one boot is taken
+before `Sim` holds of it). (2026-11-30, helper gl: the `boot` exclusion; as first stated, over every
+event, the law was false.) -/
 abbrev tok_stable.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (ev : Event) (S' : State) (t : Tok),
-    Sim cfg S σ V → PInv σ → Takes S ev S' → TokOk S t → TokOk S' t
+    Sim cfg S σ V → PInv σ → ev.e ≠ go!"boot" → Takes S ev S' → TokOk S t → TokOk S' t
 
 /-- **`Sim` follows the protocol's growth** that keeps every node (`NodeKeeps`, with its view):
-facts, leaders and votes only grow, logs and own leader logs are kept, terms stay within the views. -/
+facts, leaders and votes only grow, logs and own leader logs are kept, terms stay within the views.
+(2026-11-30, helper gl: over `GrowsH`, what a lower bound gives, `gprot.psLb_now`.) -/
 abbrev sim_sync.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ σ' : PState) (V : SID → NodeV),
-    Sim cfg S σ V → PInv σ' → Grows σ σ' → (∀ i ∈ σ.srvs, NodeKeeps i (V i) σ σ') → Sim cfg S σ' V
+    Sim cfg S σ V → PInv σ' → GrowsH σ σ' → (∀ i ∈ σ.srvs, NodeKeeps i (V i).dur σ σ') → Sim cfg S σ' V
+
+/-- **A write made, with the protocol's growth** (`sim_made.law` over `GrowsH`; the statement proposed to
+its prover, `/shared/tmp/i68h2/gl/SHARED.md`): node `i`'s announced write `w` is made (its stores hold
+it), raft's step fired, and `σ` grew to `σ'` keeping every other node; `i`'s log is the write's, its
+term and vote within it, no leader log moved but `i`'s own term's by `w`'s entries, no other node's vote
+appeared, and a `LastVoteTerm` write's vote is recorded. -/
+abbrev sim_madeH.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ σ' : PState) (V : SID → NodeV) (i : SID) (w : Write),
+    Sim cfg S σ V → PInv σ' → i ∈ σ.srvs → (V i).ann = some w → GrowsH σ σ' →
+    σ'.log i = (w.apply (V i).dur).log → (∀ j, j ≠ i → σ'.srv j = σ.srv j) →
+    σ'.term i ≤ (w.apply (V i).dur).term → (σ'.srv i).vterm ≤ (w.apply (V i).dur).vterm →
+    (∀ T, σ'.llog T = σ.llog T ∨ (σ.leader T = some i ∧ T = (V i).dur.term ∧
+      ∃ f es, w = .store f es ∧ σ'.llog T = σ.llog T ++ es)) →
+    (∀ j T, j ≠ i → σ.votes j T = none → σ'.votes j T = none) →
+    (∀ T, w = .vterm T → ∃ L b, σ'.votes i T = some ((V i).dur.vcand, L, b)) →
+    Sim cfg S σ' (madeV V i)
 
 /-- **The refinement's laws, bundled** (each proved by the refinement's helpers; taken here as one
 hypothesis). -/
 def SimLaws : Prop :=
-  tok_stable.law ∧ sim_sync.law ∧ sim_made.law ∧ sim_gc.law ∧
+  tok_stable.law ∧ sim_sync.law ∧ sim_madeH.law ∧ sim_gc.law ∧
   sim_stableSetAdopt.law ∧ sim_stableSetElect.law ∧ sim_stableSetVoteCand.law ∧
   sim_stableSetVoteTerm.law ∧ sim_logStoreLeader.law ∧ sim_logStoreFollower.law ∧ sim_logDelete.law ∧
   sim_roleLeader.law ∧ sim_roleOther.law ∧ sim_noStep.law ∧ sim_replyAppendOk.law ∧
@@ -174,22 +210,21 @@ theorem aStable_srv (i j : SID) (v : NodeV) : AStable i v (fun σ => j ∈ σ.sr
 theorem accOk_roleOther (h : sim_roleOther.law) (cfg : Config) (i : SID) (v : NodeV) (r : Str)
     (hr : r = follower ∨ r = candidate) :
     AccOk cfg i v (atNode (nameOf i) (evRole r)) { v with role := r } [] [] (fun _ => True) := by
-  intro S σ V hS _ hi hV _ _
-  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i r hS hi hr
+  intro S σ V hS hP hi hV _ _
+  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i r hS hP hi hr
   subst hV
   exact ⟨S', hT, hS', by simp⟩
 
 /-- **stable.set CurrentTerm, adopting `t`** (`sim_stableSetAdopt.law`): the premise token is `j`'s
 term token (hook R1, `net.term`). -/
 theorem accOk_stableSetAdopt (h : sim_stableSetAdopt.law) (cfg : Config) (i j : SID) (v : NodeV)
-    (t : Nat) (hann : v.ann = none) (ht : v.dur.term < t) (hji : j ≠ i)
-    (hrole : v.role ≠ candidate ∨ t ≠ v.dur.term + 1) :
+    (t : Nat) (hann : v.ann = none) (ht : v.dur.term < t) (hji : j ≠ i) (hrole : v.role = follower) :
     AccOk cfg i v (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t))
       { v with ann := some (.term t) } [.term (nameOf j) t] [] (fun σ => j ∈ σ.srvs) := by
-  intro S σ V hS _ hi hV htok hj
+  intro S σ V hS hP hi hV htok hj
   subst hV
   obtain ⟨S', hT, hS'⟩ :=
-    h cfg S σ V i j t hS hi hann ht hji hj (htok _ (List.mem_singleton.mpr rfl)) hrole
+    h cfg S σ V i j t hS hP hi hann ht hji hj (htok _ (List.mem_singleton.mpr rfl)) hrole
   exact ⟨S', hT, hS', by simp⟩
 
 /-- **stable.set LastVoteCand** (`sim_stableSetVoteCand.law`): the premise token is `c`'s vote fact
@@ -199,24 +234,39 @@ theorem accOk_stableSetVoteCand (h : sim_stableSetVoteCand.law) (cfg : Config) (
     (hup : upToDate li lt v.dur.log) :
     AccOk cfg i v (atNode (nameOf i) (evStableSetS go!"LastVoteCand" (nameOf c)))
       { v with ann := some (.vcand c) } [.fact (voteFactOf c v.dur.term li lt)] [] (fun _ => True) := by
-  intro S σ V hS _ hi hV htok _
+  intro S σ V hS hP hi hV htok _
   subst hV
   obtain ⟨S', hT, hS'⟩ :=
-    h cfg S σ V i c li lt hS hi hann hvt (htok _ (List.mem_singleton.mpr rfl)) hup
+    h cfg S σ V i c li lt hS hP hi hann hvt (htok _ (List.mem_singleton.mpr rfl)) hup
   exact ⟨S', hT, hS', by simp⟩
 
-/-- **stable.set LastVoteTerm** (`sim_stableSetVoteTerm.law`). -/
+/-- **stable.set LastVoteTerm** (`sim_stableSetVoteTerm.law`): the vote recorded is minted as a token
+(`Tok.vote`, from `Sim`'s `voteRec` at the new view: the vote term is the node's term). -/
 theorem accOk_stableSetVoteTerm (h : sim_stableSetVoteTerm.law) (cfg : Config) (i c : SID)
     (v : NodeV) (li lt : Nat) (hann : v.ann = none) (hvt : v.dur.vterm ≠ v.dur.term)
-    (hc : v.dur.vcand = c) (hc0 : c ≠ []) (hup : upToDate li lt v.dur.log) :
+    (hc : v.dur.vcand = c) (hc0 : c ≠ []) (hup : upToDate li lt v.dur.log) (ht0 : 0 < v.dur.term) :
     AccOk cfg i v (atNode (nameOf i) (evStableSetU go!"LastVoteTerm" v.dur.term))
-      { v with ann := some (.vterm v.dur.term) } [.fact (voteFactOf c v.dur.term li lt)] []
-      (fun _ => True) := by
-  intro S σ V hS _ hi hV htok _
+      { v with ann := some (.vterm v.dur.term) } [.fact (voteFactOf c v.dur.term li lt)]
+      [.vote (nameOf i) v.dur.term (nameOf c)] (fun _ => True) := by
+  intro S σ V hS hP hi hV htok _
   subst hV
   obtain ⟨S', hT, hS'⟩ :=
-    h cfg S σ V i c li lt hS hi hann hvt hc hc0 (htok _ (List.mem_singleton.mpr rfl)) hup
-  exact ⟨S', hT, hS', by simp⟩
+    h cfg S σ V i c li lt hS hP hi hann hvt hc hc0 (htok _ (List.mem_singleton.mpr rfl)) hup
+  refine ⟨S', hT, hS', ?_⟩
+  intro t ht
+  rw [List.mem_singleton] at ht
+  subst ht
+  have hv := (hS'.voteRec i hi)
+  unfold annV at hv
+  simp only [upd_eq] at hv
+  have hcur : ({ V i with ann := some (Write.vterm (V i).dur.term) } : NodeV).cur =
+      { (V i).dur with vterm := (V i).dur.term } := rfl
+  rw [hcur] at hv
+  obtain ⟨c', hc', hcc⟩ := hv.2 ht0
+  have : c' = c := by rw [hcc rfl, hc]
+  subst this
+  exact hc'
+
 
 /-- **log.store, a leader's append** (`sim_logStoreLeader.law`): the protocol premise, raft's
 `leaderIs` and the term (stable: leaders only grow, the term is within the view). -/
@@ -225,21 +275,22 @@ theorem accOk_logStoreLeader (h : sim_logStoreLeader.law) (cfg : Config) (i : SI
     (hterm : ∀ e ∈ es, e.term = v.dur.term) :
     AccOk cfg i v (atNode (nameOf i) (evLogStore (v.dur.log.length + 1) es))
       { v with ann := some (.store (v.dur.log.length + 1) es) } [] []
-      (fun σ => σ.leader v.dur.term = some i ∧ σ.term i = v.dur.term) := by
-  intro S σ V hS _ hi hV _ hA
+      (fun σ => σ.leader v.dur.term = some i ∧ σ.term i = v.dur.term ∧ i ∈ σ.srvs) := by
+  intro S σ V hS hP hi hV _ hA
   subst hV
-  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i es hS hi hann hrole hA.1 hA.2 hes hterm
+  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i es hS hP hi hann hrole hA.1 hA.2.1 hes hterm
   exact ⟨S', hT, hS', by simp⟩
 
 theorem aStable_leader (i : SID) (v : NodeV) :
-    AStable i v (fun σ => σ.leader v.dur.term = some i ∧ σ.term i = v.dur.term) := by
+    AStable i v (fun σ => σ.leader v.dur.term = some i ∧ σ.term i = v.dur.term ∧ i ∈ σ.srvs) := by
   intro σ σ' h hg hk
-  obtain ⟨_, _, hl, _, _, _, _, _, _, ht, _⟩ := hg
-  refine ⟨hl _ _ h.1, ?_⟩
-  have h1 := ht i
-  have h2 := hk.2.2.1
-  rw [h.2] at h1
-  exact Nat.le_antisymm h2 h1
+  obtain ⟨hs, _, hl, _, _, _, _, _, _, ht, _⟩ := hg
+  refine ⟨hl _ _ h.1, ?_, ?_⟩
+  · have h1 := ht i h.2.2
+    have h2 := hk.2.2.1
+    rw [h.2.1] at h1
+    exact Nat.le_antisymm h2 h1
+  · rw [hs]; exact h.2.2
 
 /-- **rpc.send, a vote request** (`sim_sendVote.law`): the token is the node's own vote fact (minted at
 its election's report). -/
@@ -305,10 +356,23 @@ structure AntNames where
 
 /-- One deployment's protocol: the names, the checker's configuration, the servers (node `k + 1` is
 `ids[k]`; the tracers' generation is `1`: no restart). -/
-structure AntCtx where
+structure AntCtx (GF : BundledGFunctors) where
   γ : AntNames
   cfg : Config
   ids : List SID
+  /-- (2026-11-30, helper gl) raft's protocol ghost names (`gprot`), of the run's `gprot.Inv`. -/
+  γg : github_com.hashicorp.raft.gprot.GNames
+  /-- (the σ link, per server) the client's resources tying the invariant's copy `σ` to `gprot`'s
+  state, server by server, given the stores' contents `D` (the views' `dur`); held by `antInv`. Its laws,
+  `LinkSync`/`LinkMade`, are the raft side's (`notes/hraft-antithesis-h2-refinement.md` §4, "The σ
+  link"). -/
+  lk : PState → (SID → Dur) → IProp GF
+  lk_timeless : ∀ σ D, Timeless (lk σ D)
+  /-- the store wrapper's evidence, at a write's commit, that raft's step for the write `w` of node `i`
+  has fired (the link's protocol hands it out at the commit, `LinkMade` consumes it) -/
+  fired : SID → Write → IProp GF
+  /-- the mask the link's laws need (`gprot`'s and the link's own invariants), disjoint from `antN` -/
+  linkMask : CoPset
 
 /-- The invariant's namespace: under the stores' (`storeN`), so a store wrapper can open it inside
 raft's atomic update (which runs at `⊤ ∖ ↑storeN`), disjoint from the disk's (`storeN.@"disk"`). -/
@@ -361,20 +425,20 @@ instance regF_persistent γ i r x : Persistent (regF (GF := GF) γ i r x) := by
 
 /-- **A deposit**: node `i`'s registered report `r`, not taken: the tracer's view half (at `v`), its
 token premises, and the report's acceptance with its protocol premise (true of `σ`, stable). -/
-def pendDep (ac : AntCtx) (i : SID) (r : Nat) (v : NodeV) (σ : PState) : IProp GF :=
+def pendDep (ac : AntCtx GF) (i : SID) (r : Nat) (v : NodeV) (σ : PState) : IProp GF :=
   iprop(∃ (ev : Event) (v' : NodeV) (nt toks : List Tok) (A : PState → Prop),
     regF ac.γ i r (ev, v', nt) ∗ viewH ac.γ i v ∗ tokSet ac.γ toks ∗
-    ⌜AccOk ac.cfg i v ev v' toks nt A ∧ AStable i v A ∧ A σ⌝)
+    ⌜AccOk ac.cfg i v ev v' toks nt A ∧ AStable i v A ∧ A σ ∧ ev.e ≠ go!"boot" ∧ v'.dur = v.dur⌝)
 
 /-- **An answer**: node `i`'s report `r` was taken: the tracer's view half at its new value `v`, and the
 tokens minted, for the tracer to claim. -/
-def ansDep (ac : AntCtx) (i : SID) (r : Nat) (v : NodeV) : IProp GF :=
+def ansDep (ac : AntCtx GF) (i : SID) (r : Nat) (v : NodeV) : IProp GF :=
   iprop(∃ (ev : Event) (nt : List Tok), regF ac.γ i r (ev, v, nt) ∗ viewH ac.γ i v ∗ tokSet ac.γ nt)
 
 /-- **Node `i`'s part**, at the collector's entry `x` (its generation and last sequence number), its
 view `v` and the protocol state `σ`: `n` reports taken, `r` registered (each registration numbered
 `1..r`), the slot idle (`r = n`), with a deposit (`r = n + 1`), or with an answer (`r = n`). -/
-def nodeInv (ac : AntCtx) (i : SID) (x : w64 × w64) (v : NodeV) (σ : PState) : IProp GF :=
+def nodeInv (ac : AntCtx GF) (i : SID) (x : w64 × w64) (v : NodeV) (σ : PState) : IProp GF :=
   iprop(∃ (n r : Nat) (w : Bool) (Rm : GMap Nat (Event × NodeV × List Tok)),
     slotH ac.γ i r w ∗ monoNatAuthOwn (ac.γ.tk i) 1 n ∗ ghostMapAuth (ac.γ.reg i) 1 Rm ∗
     viewH ac.γ i v ∗
@@ -384,23 +448,39 @@ def nodeInv (ac : AntCtx) (i : SID) (x : w64 × w64) (v : NodeV) (σ : PState) :
       ⌜w = true⌝ ∗ ((⌜r = n + 1⌝ ∗ pendDep ac i r v σ) ∨ (⌜r = n⌝ ∗ ansDep ac i r v))))
 
 /-- Node `k`'s part in the state `X`. -/
-def nodeAt (ac : AntCtx) (X : AntSt) (k : Nat) (i : SID) : IProp GF :=
+def nodeAt (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) : IProp GF :=
   iprop(∃ x, ⌜X.nodes[k]? = some x⌝ ∗ nodeInv ac i x (X.V i) X.σ)
 
 /-- The pure part of the invariant at `X`. -/
-def antPure (ac : AntCtx) (X : AntSt) : Prop :=
+def antPure (ac : AntCtx GF) (X : AntSt) : Prop :=
   Sim ac.cfg X.S X.σ X.V ∧ PInv X.σ ∧ X.σ.srvs = ac.ids ∧ ac.ids.Nodup ∧
     X.nodes.length = ac.ids.length ∧ ∀ t u, X.Tm.lookup t = some u → TokOk X.S t
 
-/-- **The invariant at `X`.** -/
-def antAt (ac : AntCtx) (X : AntSt) : IProp GF :=
-  iprop(ghostVar ac.γ.coll (1 : Qp).half (X.nodes, X.S) ∗ ghostMapAuth ac.γ.tok 1 X.Tm ∗
-    tokAll ac.γ X.Tm ∗ ⌜antPure ac X⌝ ∗ [∗list] k ↦ i ∈ ac.ids, nodeAt ac X k i)
+/-- The stores' contents of the views. -/
+def durs (V : SID → NodeV) : SID → Dur := fun j => (V j).dur
 
-def antBody (ac : AntCtx) : IProp GF := iprop(∃ X, antAt ac X)
+theorem durs_upd (V : SID → NodeV) (i : SID) (v : NodeV) (h : v.dur = (V i).dur) :
+    durs (upd V i v) = durs V := by
+  funext j
+  unfold durs
+  by_cases e : j = i
+  · subst e; rw [upd_eq]; exact h
+  · rw [upd_ne V i j v e]
+
+/-- **The σ link at `X`**: a persistent lower bound of the copy `σ` (the history part, `gprot.psLb`: so
+`σ` is no later than raft's state) and the per-server link (`ac.lk`). -/
+def antLk (ac : AntCtx GF) (X : AntSt) : IProp GF :=
+  iprop(github_com.hashicorp.raft.gprot.psLb ac.γg X.σ ∗ ac.lk X.σ (durs X.V))
+
+/-- **The invariant at `X`.** -/
+def antAt (ac : AntCtx GF) (X : AntSt) : IProp GF :=
+  iprop(ghostVar ac.γ.coll (1 : Qp).half (X.nodes, X.S) ∗ ghostMapAuth ac.γ.tok 1 X.Tm ∗
+    tokAll ac.γ X.Tm ∗ ⌜antPure ac X⌝ ∗ antLk ac X ∗ [∗list] k ↦ i ∈ ac.ids, nodeAt ac X k i)
+
+def antBody (ac : AntCtx GF) : IProp GF := iprop(∃ X, antAt ac X)
 
 /-- **The report protocol's invariant.** -/
-def antInv (ac : AntCtx) : IProp GF := inv antN (antBody ac)
+def antInv (ac : AntCtx GF) : IProp GF := inv antN (antBody ac)
 
 instance antInv_persistent ac : Persistent (antInv (GF := GF) ac) := by
   unfold antInv; infer_instance
@@ -419,6 +499,15 @@ instance nodeInv_timeless ac i x v σ : Timeless (nodeInv (GF := GF) ac i x v σ
   unfold nodeInv; infer_instance
 instance nodeAt_timeless ac X k i : Timeless (nodeAt (GF := GF) ac X k i) := by
   unfold nodeAt; infer_instance
+instance antLk_timeless ac X : Timeless (antLk (GF := GF) ac X) := by
+  unfold antLk
+  have := ac.lk_timeless X.σ (durs X.V)
+  have : Timeless (github_com.hashicorp.raft.gprot.psLb (GF := GF) ac.γg X.σ) := by
+    unfold github_com.hashicorp.raft.gprot.psLb github_com.hashicorp.raft.gprot.GLb
+      github_com.hashicorp.raft.gprot.srvLbs github_com.hashicorp.raft.gprot.termLb
+      github_com.hashicorp.raft.gprot.durLb
+    infer_instance
+  infer_instance
 instance antAt_timeless ac X : Timeless (antAt (GF := GF) ac X) := by
   unfold antAt
   have : Timeless ([∗list] k ↦ i ∈ ac.ids, nodeAt (GF := GF) ac X k i) :=
@@ -431,35 +520,35 @@ instance antBody_timeless ac : Timeless (antBody (GF := GF) ac) := by
 
 /-- **Node `i` idle** (the tracer, in its sink's lock): `r` reports registered, all claimed, its view
 `v`. -/
-def idleTok (ac : AntCtx) (i : SID) (r : Nat) (v : NodeV) : IProp GF :=
+def idleTok (ac : AntCtx GF) (i : SID) (r : Nat) (v : NodeV) : IProp GF :=
   iprop(slotH ac.γ i r false ∗ viewH ac.γ i v)
 
 /-- **Node `i` waiting** for the answer to its report `r` (event `ev`, to give view `v'` and tokens
 `nt`). -/
-def waitTok (ac : AntCtx) (i : SID) (r : Nat) (ev : Event) (v' : NodeV) (nt : List Tok) : IProp GF :=
+def waitTok (ac : AntCtx GF) (i : SID) (r : Nat) (ev : Event) (v' : NodeV) (nt : List Tok) : IProp GF :=
   iprop(slotH ac.γ i r true ∗ regF ac.γ i r (ev, v', nt) ∗ ⌜r < 2 ^ 64⌝)
 
 /-! ## The `ReportProto` instance -/
 
 /-- The collector's ghost (`G`): its half of the nodes table and the checker's state, the checker with
 no verdict field set, and the invariant. -/
-def antG (ac : AntCtx) (nodes : List (w64 × w64)) (c : Checker) : IProp GF :=
+def antG (ac : AntCtx GF) (nodes : List (w64 × w64)) (c : Checker) : IProp GF :=
   iprop(ghostVar ac.γ.coll (1 : Qp).half (nodes, c.state) ∗ ⌜c.verdict = {}⌝ ∗ antInv ac)
 
 /-- `sent n g s ev`: node `n`'s report `s` of generation `1` is registered, with event `ev`. -/
-def antSent (ac : AntCtx) (n : Nat) (g s : w64) (ev : Event) : IProp GF :=
+def antSent (ac : AntCtx GF) (n : Nat) (g s : w64) (ev : Event) : IProp GF :=
   iprop(∃ i, ⌜ac.ids[n - 1]? = some i ∧ 1 ≤ n ∧ g = W64 1⌝ ∗
     ∃ x : Event × NodeV × List Tok, regF ac.γ i (uint.nat s) x ∗ ⌜x.1 = ev⌝)
 
 /-- `taken n g s`: the collector took node `n`'s reports up to `s`, of generation `1`. -/
-def antTaken (ac : AntCtx) (n : Nat) (g s : w64) : IProp GF :=
+def antTaken (ac : AntCtx GF) (n : Nat) (g s : w64) : IProp GF :=
   iprop(∃ i, ⌜ac.ids[n - 1]? = some i ∧ g = W64 1⌝ ∗ monoNatLbOwn (ac.γ.tk i) (uint.nat s))
 
 /-- `stale n g`: generation `g` is older than every one a tracer reports in (`0`). -/
-def antStale (_ac : AntCtx) (_n : Nat) (g : w64) : IProp GF := iprop(⌜uint.nat g = 0⌝)
+def antStale (_ac : AntCtx GF) (_n : Nat) (g : w64) : IProp GF := iprop(⌜uint.nat g = 0⌝)
 
 /-- **The report protocol of the traced deployment.** -/
-def antProto (ac : AntCtx) : ReportProto GF where
+def antProto (ac : AntCtx GF) : ReportProto GF where
   G := antG ac
   sent := antSent ac
   taken := antTaken ac
@@ -581,7 +670,7 @@ theorem toks_mint (γ : AntNames) :
 /-! ## Opening the invariant -/
 
 /-- **A step of the invariant**: from its state `X` and `P`, a ghost update to some state and `Q`. -/
-theorem antInv_acc (ac : AntCtx) (E : CoPset) (hE : ↑antN ⊆ E) (P Q : IProp GF)
+theorem antInv_acc (ac : AntCtx GF) (E : CoPset) (hE : ↑antN ⊆ E) (P Q : IProp GF)
     (h : ∀ X, antAt ac X ∗ P ⊢ |==> ((∃ X', antAt ac X') ∗ Q)) :
     antInv ac ∗ P ⊢ |={E}=> Q := by
   unfold antInv
@@ -595,8 +684,24 @@ theorem antInv_acc (ac : AntCtx) (E : CoPset) (hE : ↑antN ⊆ E) (P Q : IProp 
   imodintro
   iexact HQ
 
+/-- **A step of the invariant with a fancy update** at the mask left inside (`gprot`'s and the link's
+invariants opened: `sync_step`, `made_step`). -/
+theorem antInv_accF (ac : AntCtx GF) (E : CoPset) (hE : ↑antN ⊆ E) (P Q : IProp GF)
+    (h : ∀ X, antAt ac X ∗ P ⊢ |={E \ ↑antN}=> ((∃ X', antAt ac X') ∗ Q)) :
+    antInv ac ∗ P ⊢ |={E}=> Q := by
+  unfold antInv
+  iintro ⟨#Hinv, HP⟩
+  imod inv_acc_timeless hE $$ Hinv with ⟨Hi, Hcl⟩
+  unfold antBody
+  icases Hi with ⟨%X, Hi⟩
+  imod h X $$ [Hi HP] with ⟨Hi, HQ⟩
+  · iframe Hi HP
+  imod Hcl $$ Hi with -
+  imodintro
+  iexact HQ
+
 /-- The other nodes' parts carry over to `X'` when their entries, views and `σ` are unchanged. -/
-theorem nodes_frame (ac : AntCtx) (X X' : AntSt) (k : Nat) (i : SID) (hk : ac.ids[k]? = some i)
+theorem nodes_frame (ac : AntCtx GF) (X X' : AntSt) (k : Nat) (i : SID) (hk : ac.ids[k]? = some i)
     (hnd : ac.ids.Nodup) (hn : ∀ k', k' ≠ k → X'.nodes[k']? = X.nodes[k']?)
     (hV : ∀ j, j ≠ i → X'.V j = X.V j) (hσ : X'.σ = X.σ) :
     ⊢ □ (∀ k' y, ⌜ac.ids[k']? = some y⌝ → ⌜k' ≠ k⌝ → nodeAt (GF := GF) ac X k' y -∗ nodeAt ac X' k' y) := by
@@ -607,8 +712,8 @@ theorem nodes_frame (ac : AntCtx) (X X' : AntSt) (k : Nat) (i : SID) (hk : ac.id
   iexact H
 
 /-- A node's part survives a move of `σ` that keeps it. -/
-theorem nodeInv_move (ac : AntCtx) (i : SID) (x : w64 × w64) (v : NodeV) (σ σ' : PState)
-    (hg : Grows σ σ') (hk : NodeKeeps i v σ σ') :
+theorem nodeInv_move (ac : AntCtx GF) (i : SID) (x : w64 × w64) (v : NodeV) (σ σ' : PState)
+    (hg : GrowsH σ σ') (hk : NodeKeeps i v.dur σ σ') :
     nodeInv (GF := GF) ac i x v σ ⊢ nodeInv ac i x v σ' := by
   unfold nodeInv
   iintro ⟨%n, %r, %w, %Rm, Hs, Ht, Hr, Hv, %hp, Hc⟩
@@ -627,7 +732,7 @@ theorem nodeInv_move (ac : AntCtx) (i : SID) (x : w64 × w64) (v : NodeV) (σ σ
     iexists ev, v', nt, toks, A
     iframe Hreg Hvw Hts
     ipureintro
-    exact ⟨hd.1, hd.2.1, hd.2.1 σ σ' hd.2.2 hg hk⟩
+    exact ⟨hd.1, hd.2.1, hd.2.1 σ σ' hd.2.2.1 hg hk, hd.2.2.2⟩
   · iright
     isplitr; · ipureintro; exact hw
     iright
@@ -636,9 +741,9 @@ theorem nodeInv_move (ac : AntCtx) (i : SID) (x : w64 × w64) (v : NodeV) (σ σ
 
 /-- The other nodes' parts carry over to `X'` (same entries and views) when `σ` moves keeping each of
 them. -/
-theorem nodes_frame_move (ac : AntCtx) (X X' : AntSt) (k : Nat) (i : SID) (hk : ac.ids[k]? = some i)
+theorem nodes_frame_move (ac : AntCtx GF) (X X' : AntSt) (k : Nat) (i : SID) (hk : ac.ids[k]? = some i)
     (hnd : ac.ids.Nodup) (hn : X'.nodes = X.nodes) (hV : ∀ j, j ≠ i → X'.V j = X.V j)
-    (hmv : ∀ j, j ∈ ac.ids → j ≠ i → Grows X.σ X'.σ ∧ NodeKeeps j (X.V j) X.σ X'.σ) :
+    (hmv : ∀ j, j ∈ ac.ids → j ≠ i → GrowsH X.σ X'.σ ∧ NodeKeeps j (X.V j).dur X.σ X'.σ) :
     ⊢ □ (∀ k' y, ⌜ac.ids[k']? = some y⌝ → ⌜k' ≠ k⌝ → nodeAt (GF := GF) ac X k' y -∗ nodeAt ac X' k' y) := by
   iintro !> %k' %y %hy %hne H
   have hyi : y ≠ i := nodup_ne hnd hy hk hne
@@ -651,13 +756,13 @@ theorem nodes_frame_move (ac : AntCtx) (X X' : AntSt) (k : Nat) (i : SID) (hk : 
   · ipureintro; exact hx
   · iapply nodeInv_move ac y x (X.V y) X.σ X'.σ hg hkp $$ H
 
-theorem nodeAt_open (ac : AntCtx) (X : AntSt) (k : Nat) (i : SID) :
+theorem nodeAt_open (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) :
     nodeAt (GF := GF) ac X k i ⊢ ∃ x, ⌜X.nodes[k]? = some x⌝ ∗ nodeInv ac i x (X.V i) X.σ := by
   unfold nodeAt
   iintro H
   iexact H
 
-theorem nodeAt_mk (ac : AntCtx) (X : AntSt) (k : Nat) (i : SID) (x : w64 × w64) (v : NodeV)
+theorem nodeAt_mk (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) (x : w64 × w64) (v : NodeV)
     (σ : PState) (hx : X.nodes[k]? = some x) (hv : X.V i = v) (hσ : X.σ = σ) :
     nodeInv (GF := GF) ac i x v σ ⊢ nodeAt ac X k i := by
   unfold nodeAt
@@ -668,19 +773,19 @@ theorem nodeAt_mk (ac : AntCtx) (X : AntSt) (k : Nat) (i : SID) (x : w64 × w64)
   · ipureintro; exact hx
   · iexact H
 
-theorem antAt_open (ac : AntCtx) (X : AntSt) :
+theorem antAt_open (ac : AntCtx GF) (X : AntSt) :
     antAt (GF := GF) ac X ⊢ ghostVar ac.γ.coll (1 : Qp).half (X.nodes, X.S) ∗ ghostMapAuth ac.γ.tok 1 X.Tm ∗
-      tokAll ac.γ X.Tm ∗ ⌜antPure ac X⌝ ∗ ([∗list] k ↦ i ∈ ac.ids, nodeAt ac X k i) := by
+      tokAll ac.γ X.Tm ∗ ⌜antPure ac X⌝ ∗ antLk ac X ∗ ([∗list] k ↦ i ∈ ac.ids, nodeAt ac X k i) := by
   unfold antAt
   iintro H
   iexact H
 
-theorem antAt_intro (ac : AntCtx) (X : AntSt) (h : antPure ac X) :
+theorem antAt_intro (ac : AntCtx GF) (X : AntSt) (h : antPure ac X) :
     ghostVar (GF := GF) ac.γ.coll (1 : Qp).half (X.nodes, X.S) ∗ ghostMapAuth ac.γ.tok 1 X.Tm ∗
-      tokAll ac.γ X.Tm ∗ ([∗list] k ↦ i ∈ ac.ids, nodeAt ac X k i) ⊢ antAt ac X := by
+      tokAll ac.γ X.Tm ∗ antLk ac X ∗ ([∗list] k ↦ i ∈ ac.ids, nodeAt ac X k i) ⊢ antAt ac X := by
   unfold antAt
-  iintro ⟨H1, H2, H3, H4⟩
-  iframe H1 H2 H3 H4
+  iintro ⟨H1, H2, H3, H5, H4⟩
+  iframe H1 H2 H3 H5 H4
   ipureintro; exact h
 
 /-! ## The collector's side: taking a report -/
@@ -698,14 +803,15 @@ theorem inSeq_next (x : w64 × w64) (s : w64) (n : Nat) (hseq : inSeq x (W64 1) 
 /-- **Node `i` takes its report** (the pending deposit at `uint.nat s`): the deposit's acceptance gives
 the checker's next state, `i`'s view moves to the report's, its answer is left for the tracer, the
 tokens are minted, and `taken` holds of `s`. -/
-theorem node_take (ac : AntCtx) (hL : tok_stable.law) (i : SID) (x : w64 × w64) (σ : PState)
+theorem node_take (ac : AntCtx GF) (hL : tok_stable.law) (i : SID) (x : w64 × w64) (σ : PState)
     (S : State) (V : SID → NodeV) (Tm : GMap Tok Unit) (s : w64) (x0 : Event × NodeV × List Tok)
     (hsim : Sim ac.cfg S σ V) (hP : PInv σ) (hi : i ∈ σ.srvs)
     (htm : ∀ t u, Tm.lookup t = some u → TokOk S t) (hseq : inSeq x (W64 1) s) :
     nodeInv (GF := GF) ac i x (V i) σ ∗ regF ac.γ i (uint.nat s) x0 ∗ ghostMapAuth ac.γ.tok 1 Tm ∗
       tokAll ac.γ Tm ⊢
     |==> ∃ (S' : State) (v' : NodeV) (Tm' : GMap Tok Unit),
-      ⌜Takes S x0.1 S' ∧ Sim ac.cfg S' σ (upd V i v') ∧ ∀ t u, Tm'.lookup t = some u → TokOk S' t⌝ ∗
+      ⌜Takes S x0.1 S' ∧ Sim ac.cfg S' σ (upd V i v') ∧ (∀ t u, Tm'.lookup t = some u → TokOk S' t) ∧
+        v'.dur = (V i).dur⌝ ∗
       nodeInv ac i (W64 1, s) v' σ ∗ ghostMapAuth ac.γ.tok 1 Tm' ∗ tokAll ac.γ Tm' ∗
       monoNatLbOwn (ac.γ.tk i) (uint.nat s) := by
   unfold nodeInv pendDep ansDep viewH regF
@@ -717,7 +823,7 @@ theorem node_take (ac : AntCtx) (hL : tok_stable.law) (i : SID) (x : w64 × w64)
   icases Hc with (%hw | ⟨%hw, (⟨%hr, Hd⟩ | ⟨%hr, Ha⟩)⟩)
   · iexfalso; ipureintro; omega
   · icases Hd with ⟨%ev', %v', %nt, %toks, %A, #Hreg', Hview', #Hts, %hd⟩
-    obtain ⟨hacc, _hst, hA⟩ := hd
+    obtain ⟨hacc, _hst, hA, hboot, hvd⟩ := hd
     subst hw
     have hrs : r = uint.nat s := by omega
     subst hrs
@@ -735,10 +841,10 @@ theorem node_take (ac : AntCtx) (hL : tok_stable.law) (i : SID) (x : w64 × w64)
     iexists S', v', Tm'
     isplitr
     · ipureintro
-      refine ⟨hT, hsim', ?_⟩
+      refine ⟨hT, hsim', ?_, hvd⟩
       intro t u h
       rcases hTm' t u h with h | h
-      · exact hL _ S σ V _ S' t hsim hP hT (htm t u h)
+      · exact hL _ S σ V _ S' t hsim hP hboot hT (htm t u h)
       · exact hnt t h
     iframe Htok Hall' Hlb
     iexists (uint.nat s), (uint.nat s), true, Rm
@@ -755,7 +861,7 @@ theorem node_take (ac : AntCtx) (hL : tok_stable.law) (i : SID) (x : w64 × w64)
   · iexfalso; ipureintro; omega
 
 /-- **A take, on the invariant's state.** -/
-theorem take_step (ac : AntCtx) (hL : tok_stable.law) (X : AntSt) (nodes : List (w64 × w64))
+theorem take_step (ac : AntCtx GF) (hL : tok_stable.law) (X : AntSt) (nodes : List (w64 × w64))
     (c : Checker) (k : Nat) (i : SID) (s : w64) (ev : Event) (x : w64 × w64)
     (x0 : Event × NodeV × List Tok) (hik : ac.ids[k]? = some i) (hdone : c.done = false)
     (hverd : c.verdict = {}) (hx : nodes[k]? = some x) (hseq : inSeq x (W64 1) s) (hx0 : x0.1 = ev) :
@@ -764,7 +870,7 @@ theorem take_step (ac : AntCtx) (hL : tok_stable.law) (X : AntSt) (nodes : List 
       ghostVar ac.γ.coll (1 : Qp).half (nodes.set k (W64 1, s), c'.state) ∗
       monoNatLbOwn (ac.γ.tk i) (uint.nat s))) := by
   iintro ⟨HX, #Hreg, Hc⟩
-  ihave ⟨Hcoll, Htok, #Hall, %hp, Hnodes⟩ := antAt_open ac X $$ HX
+  ihave ⟨Hcoll, Htok, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
   ihave %he := ghostVar_agree _ _ _ _ _ $$ Hc Hcoll
   obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
   simp only [Prod.mk.injEq] at he
@@ -778,7 +884,7 @@ theorem take_step (ac : AntCtx) (hL : tok_stable.law) (X : AntSt) (nodes : List 
   imod node_take ac hL i x X.σ X.S X.V X.Tm s x0 hsim hP hi htm hseq $$ [Hk Hreg Htok Hall]
     with ⟨%S', %v', %Tm', %hq, Hk, Htok, #Hall', #Hlb⟩
   · iframe Hk Hreg Htok Hall
-  obtain ⟨hT, hsim', htm'⟩ := hq
+  obtain ⟨hT, hsim', htm', hvd⟩ := hq
   rw [hx0] at hT
   obtain ⟨c', hnext, hd', hst'⟩ := hT
   have hc : c = { state := c.state } := checker_eta hdone hverd
@@ -791,12 +897,18 @@ theorem take_step (ac : AntCtx) (hL : tok_stable.law) (X : AntSt) (nodes : List 
   ihave #Hf := nodes_frame (GF := GF) ac X ⟨X.nodes.set k (W64 1, s), S', X.σ, upd X.V i v', Tm'⟩ k i hik hnd
     (fun k' hk' => List.getElem?_set_ne (Ne.symm hk')) (fun j hj => upd_ne X.V i j v' hj) rfl
   ihave Hl := Hrest $$ %(nodeAt (GF := GF) ac ⟨X.nodes.set k (W64 1, s), S', X.σ, upd X.V i v', Tm'⟩) Hf Hk'
+  ihave Hlk : antLk ac ⟨X.nodes.set k (W64 1, s), S', X.σ, upd X.V i v', Tm'⟩ $$ [Hlk]
+  · unfold antLk
+    have hd : durs (upd X.V i v') = durs X.V := durs_upd X.V i v' hvd
+    simp only
+    rw [hd]
+    iexact Hlk
   imodintro
-  isplitl [Hcoll Htok Hall' Hl]
+  isplitl [Hcoll Htok Hall' Hlk Hl]
   · iexists ⟨X.nodes.set k (W64 1, s), S', X.σ, upd X.V i v', Tm'⟩
     iapply antAt_intro ac ⟨X.nodes.set k (W64 1, s), S', X.σ, upd X.V i v', Tm'⟩
       ⟨hsim', hP, hsrvs, hnd, by simp [hlen], htm'⟩
-    iframe Hcoll Htok Hall' Hl
+    iframe Hcoll Htok Hall' Hlk Hl
   · iexists c'
     rw [hst']
     iframe Hc Hlb
@@ -804,14 +916,14 @@ theorem take_step (ac : AntCtx) (hL : tok_stable.law) (X : AntSt) (nodes : List 
     exact ⟨hnext', hd', hv'⟩
 
 /-- **A resend or a stale report, on the invariant's state**: the node's entry, read. -/
-theorem read_step (ac : AntCtx) (X : AntSt) (nodes : List (w64 × w64)) (c : Checker) (k : Nat)
+theorem read_step (ac : AntCtx GF) (X : AntSt) (nodes : List (w64 × w64)) (c : Checker) (k : Nat)
     (i : SID) (x : w64 × w64) (hik : ac.ids[k]? = some i) (hx : nodes[k]? = some x) :
     antAt (GF := GF) ac X ∗ ghostVar ac.γ.coll (1 : Qp).half (nodes, c.state) ⊢
     |==> ((∃ X', antAt ac X') ∗ (ghostVar ac.γ.coll (1 : Qp).half (nodes, c.state) ∗
       monoNatLbOwn (ac.γ.tk i) (uint.nat x.2) ∗
       ⌜(uint.nat x.2 = 0 → x.1 = W64 0) ∧ (uint.nat x.2 ≠ 0 → x.1 = W64 1)⌝)) := by
   iintro ⟨HX, Hc⟩
-  ihave ⟨Hcoll, Htok, #Hall, %hp, Hnodes⟩ := antAt_open ac X $$ HX
+  ihave ⟨Hcoll, Htok, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
   ihave %he := ghostVar_agree _ _ _ _ _ $$ Hc Hcoll
   simp only [Prod.mk.injEq] at he
   obtain ⟨hn, hS⟩ := he
@@ -834,10 +946,10 @@ theorem read_step (ac : AntCtx) (X : AntSt) (nodes : List (w64 × w64)) (c : Che
   · iintro !> %k' %y %_ %_ H
     iexact H
   imodintro
-  isplitl [Hcoll Htok Hl]
+  isplitl [Hcoll Htok Hlk Hl]
   · iexists X
     iapply antAt_intro ac X hp
-    iframe Hcoll Htok Hall Hl
+    iframe Hcoll Htok Hall Hlk Hl
   · iframe Hc
     rw [hn]
     iframe Hlb
@@ -845,12 +957,12 @@ theorem read_step (ac : AntCtx) (X : AntSt) (nodes : List (w64 × w64)) (c : Che
     exact ⟨hn0, hn1⟩
 
 /-- The stale law's step: a node's entry has generation `0` or `1`. -/
-theorem stale_step (ac : AntCtx) (X : AntSt) (nodes : List (w64 × w64)) (c : Checker) (k : Nat)
+theorem stale_step (ac : AntCtx GF) (X : AntSt) (nodes : List (w64 × w64)) (c : Checker) (k : Nat)
     (g : w64) (x : w64 × w64) (hx : nodes[k]? = some x) (hg : uint.nat g < uint.nat x.1) :
     antAt (GF := GF) ac X ∗ ghostVar ac.γ.coll (1 : Qp).half (nodes, c.state) ⊢
     |==> ((∃ X', antAt ac X') ∗ (ghostVar ac.γ.coll (1 : Qp).half (nodes, c.state) ∗ ⌜uint.nat g = 0⌝)) := by
   iintro ⟨HX, Hc⟩
-  ihave ⟨Hcoll, Htok, #Hall, %hp, Hnodes⟩ := antAt_open ac X $$ HX
+  ihave ⟨Hcoll, Htok, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
   ihave %he := ghostVar_agree _ _ _ _ _ $$ Hc Hcoll
   simp only [Prod.mk.injEq] at he
   obtain ⟨hn, hS⟩ := he
@@ -858,10 +970,10 @@ theorem stale_step (ac : AntCtx) (X : AntSt) (nodes : List (w64 × w64)) (c : Ch
   have hlen := hp.2.2.2.2.1
   have hk : k < ac.ids.length := by rw [← hlen]; exact (List.getElem?_eq_some_iff.mp hx).1
   obtain ⟨i, hik⟩ : ∃ i, ac.ids[k]? = some i := ⟨ac.ids[k], List.getElem?_eq_getElem hk⟩
-  imod read_step ac X X.nodes c k i x hik hx $$ [Hcoll Htok Hall Hnodes Hc] with ⟨HX, Hc, -, %hq⟩
+  imod read_step ac X X.nodes c k i x hik hx $$ [Hcoll Htok Hall Hlk Hnodes Hc] with ⟨HX, Hc, -, %hq⟩
   · iframe Hc
     iapply antAt_intro ac X hp
-    iframe Hcoll Htok Hall Hnodes
+    iframe Hcoll Htok Hall Hlk Hnodes
   imodintro
   iframe HX Hc
   ipureintro
@@ -873,16 +985,17 @@ theorem stale_step (ac : AntCtx) (X : AntSt) (nodes : List (w64 × w64)) (c : Ch
 /-! ## The tracer's side -/
 
 /-- `stale` is never an answer to a tracer's report (generation `1`). -/
-theorem antStale_one (ac : AntCtx) (n : Nat) : antStale (GF := GF) ac n (W64 1) ⊢ False := by
+theorem antStale_one (ac : AntCtx GF) (n : Nat) : antStale (GF := GF) ac n (W64 1) ⊢ False := by
   unfold antStale
   iintro %h
   simp at h
 
 /-- **Registering a report** (the tracer, holding its sink's lock): node `i`'s next report, its event
 `ev`, deposited with the tracer's view half and its token premises, and its acceptance. -/
-theorem node_register (ac : AntCtx) (i : SID) (x : w64 × w64) (vi : NodeV) (σ : PState) (r : Nat)
+theorem node_register (ac : AntCtx GF) (i : SID) (x : w64 × w64) (vi : NodeV) (σ : PState) (r : Nat)
     (v : NodeV) (ev : Event) (v' : NodeV) (toks nt : List Tok) (A : PState → Prop)
-    (hacc : AccOk ac.cfg i v ev v' toks nt A) (hst : AStable i v A) (hA : vi = v → A σ) :
+    (hacc : AccOk ac.cfg i v ev v' toks nt A) (hst : AStable i v A) (hA : vi = v → A σ)
+    (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur) :
     nodeInv (GF := GF) ac i x vi σ ∗ idleTok ac i r v ∗ tokSet ac.γ toks ⊢
     |==> (nodeInv ac i x vi σ ∗ slotH ac.γ i (r + 1) true ∗ regF ac.γ i (r + 1) (ev, v', nt)) := by
   unfold nodeInv pendDep idleTok viewH slotH regF
@@ -922,23 +1035,24 @@ theorem node_register (ac : AntCtx) (i : SID) (x : w64 × w64) (vi : NodeV) (σ 
     iexists ev, v', nt, toks, A
     iframe Hreg Hview' Hts
     ipureintro
-    exact ⟨hacc, hst, hA rfl⟩
+    exact ⟨hacc, hst, hA rfl, hboot, hvd⟩
   · simp at hw
 
-theorem register_step (ac : AntCtx) (X : AntSt) (k : Nat) (i : SID) (r : Nat)
+theorem register_step (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) (r : Nat)
     (v : NodeV) (ev : Event) (v' : NodeV) (toks nt : List Tok) (A : PState → Prop)
     (hik : ac.ids[k]? = some i) (hacc : AccOk ac.cfg i v ev v' toks nt A) (hst : AStable i v A)
+    (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur)
     (hA : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
       V i = v → A σ) :
     antAt (GF := GF) ac X ∗ (idleTok ac i r v ∗ tokSet ac.γ toks) ⊢
     |==> ((∃ X', antAt ac X') ∗ (slotH ac.γ i (r + 1) true ∗ regF ac.γ i (r + 1) (ev, v', nt))) := by
   iintro ⟨HX, Hidle, #Hts⟩
-  ihave ⟨Hcoll, Htok, #Hall, %hp, Hnodes⟩ := antAt_open ac X $$ HX
+  ihave ⟨Hcoll, Htok, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
   obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
   ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
   ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
   imod node_register ac i x (X.V i) X.σ r v ev v' toks nt A hacc hst
-    (fun h => hA X.S X.σ X.V hsim hP hsrvs h) $$ [Hk Hidle Hts] with ⟨Hk, Hslot, #Hreg⟩
+    (fun h => hA X.S X.σ X.V hsim hP hsrvs h) hboot hvd $$ [Hk Hidle Hts] with ⟨Hk, Hslot, #Hreg⟩
   · iframe Hk Hidle Hts
   ihave Hk := nodeAt_mk ac X k i x (X.V i) X.σ hx rfl rfl $$ Hk
   ihave Hl := Hrest $$ %(nodeAt (GF := GF) ac X) [] Hk
@@ -948,19 +1062,19 @@ theorem register_step (ac : AntCtx) (X : AntSt) (k : Nat) (i : SID) (r : Nat)
   iframe Hslot Hreg
   iexists X
   iapply antAt_intro ac X ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩
-  iframe Hcoll Htok Hall Hl
+  iframe Hcoll Htok Hall Hlk Hl
 
-theorem ant_register (ac : AntCtx) (E : CoPset) (hE : ↑antN ⊆ E) (k : Nat) (i : SID) (r : Nat)
+theorem ant_register (ac : AntCtx GF) (E : CoPset) (hE : ↑antN ⊆ E) (k : Nat) (i : SID) (r : Nat)
     (v : NodeV) (ev : Event) (v' : NodeV) (toks nt : List Tok) (A : PState → Prop)
     (hik : ac.ids[k]? = some i) (hr : r + 1 < 2 ^ 64) (hacc : AccOk ac.cfg i v ev v' toks nt A)
-    (hst : AStable i v A)
+    (hst : AStable i v A) (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur)
     (hA : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
       V i = v → A σ) :
     antInv (GF := GF) ac ∗ idleTok ac i r v ∗ tokSet ac.γ toks ⊢
     |={E}=> (waitTok ac i (r + 1) ev v' nt ∗ antSent ac (k + 1) (W64 1) (W64 (r + 1)) ev) := by
   iintro ⟨#Hinv, Hidle, #Hts⟩
   imod antInv_acc ac E hE _ _
-    (fun X => register_step ac X k i r v ev v' toks nt A hik hacc hst hA) $$ [Hinv Hidle]
+    (fun X => register_step ac X k i r v ev v' toks nt A hik hacc hst hboot hvd hA) $$ [Hinv Hidle]
     with ⟨Hslot, #Hreg⟩
   · iframe Hinv Hidle Hts
   imodintro
@@ -979,7 +1093,7 @@ theorem ant_register (ac : AntCtx) (E : CoPset) (hE : ↑antN ⊆ E) (k : Nat) (
 
 /-- **Claiming the answer** (the tracer, once `taken`): its view half back, at the report's view, and
 the tokens minted. -/
-theorem node_claim (ac : AntCtx) (i : SID) (x : w64 × w64) (vi : NodeV) (σ : PState) (r : Nat)
+theorem node_claim (ac : AntCtx GF) (i : SID) (x : w64 × w64) (vi : NodeV) (σ : PState) (r : Nat)
     (ev : Event) (v' : NodeV) (nt : List Tok) :
     nodeInv (GF := GF) ac i x vi σ ∗ slotH ac.γ i r true ∗ regF ac.γ i r (ev, v', nt) ∗
       monoNatLbOwn (ac.γ.tk i) r ⊢
@@ -1012,12 +1126,12 @@ theorem node_claim (ac : AntCtx) (i : SID) (x : w64 × w64) (vi : NodeV) (σ : P
     ileft
     ipureintro; exact ⟨rfl, hr⟩
 
-theorem claim_step (ac : AntCtx) (X : AntSt) (k : Nat) (i : SID) (r : Nat)
+theorem claim_step (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) (r : Nat)
     (ev : Event) (v' : NodeV) (nt : List Tok) (hik : ac.ids[k]? = some i) :
     antAt (GF := GF) ac X ∗ (slotH ac.γ i r true ∗ regF ac.γ i r (ev, v', nt) ∗ monoNatLbOwn (ac.γ.tk i) r) ⊢
     |==> ((∃ X', antAt ac X') ∗ (idleTok ac i r v' ∗ tokSet ac.γ nt)) := by
   iintro ⟨HX, Hslot, #Hreg, #Hlb⟩
-  ihave ⟨Hcoll, Htok, #Hall, %hp, Hnodes⟩ := antAt_open ac X $$ HX
+  ihave ⟨Hcoll, Htok, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
   ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
   ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
   imod node_claim ac i x (X.V i) X.σ r ev v' nt $$ [Hk Hslot Hreg Hlb] with ⟨Hk, Hidle, #Hnt⟩
@@ -1030,9 +1144,9 @@ theorem claim_step (ac : AntCtx) (X : AntSt) (k : Nat) (i : SID) (r : Nat)
   iframe Hidle Hnt
   iexists X
   iapply antAt_intro ac X hp
-  iframe Hcoll Htok Hall Hl
+  iframe Hcoll Htok Hall Hlk Hl
 
-theorem ant_claim (ac : AntCtx) (E : CoPset) (hE : ↑antN ⊆ E) (k : Nat) (i : SID) (r : Nat)
+theorem ant_claim (ac : AntCtx GF) (E : CoPset) (hE : ↑antN ⊆ E) (k : Nat) (i : SID) (r : Nat)
     (ev : Event) (v' : NodeV) (nt : List Tok) (hik : ac.ids[k]? = some i) :
     antInv (GF := GF) ac ∗ waitTok ac i r ev v' nt ∗ antTaken ac (k + 1) (W64 1) (W64 r) ⊢
     |={E}=> (idleTok ac i r v' ∗ tokSet ac.γ nt) := by
@@ -1054,7 +1168,7 @@ def madeOf (v : NodeV) : NodeV := { v with dur := v.cur, ann := none }
 atomic update): the invariant's `σ` moves to the protocol's state after the write's step (`hσ`: for
 the invariant's `σ`, a later state holding the written log, other servers unchanged, other leaders'
 logs unchanged), and `i`'s view to its stores after the write (`sim_made.law`). -/
-theorem made_step (ac : AntCtx) (hm : sim_made.law) (X : AntSt) (k : Nat) (i : SID)
+theorem made_step (ac : AntCtx GF) (hm : sim_made.law) (X : AntSt) (k : Nat) (i : SID)
     (r : Nat) (v : NodeV) (w : Write) (hik : ac.ids[k]? = some i) (hann : v.ann = some w)
     (hσ : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
       V i = v → ∃ σ', PInv σ' ∧ Grows σ σ' ∧ σ'.log i = (w.apply v.dur).log ∧
@@ -1063,7 +1177,7 @@ theorem made_step (ac : AntCtx) (hm : sim_made.law) (X : AntSt) (k : Nat) (i : S
         σ'.term i ≤ (w.apply v.dur).term ∧ (σ'.srv i).vterm ≤ (w.apply v.dur).vterm) :
     antAt (GF := GF) ac X ∗ idleTok ac i r v ⊢ |==> ((∃ X', antAt ac X') ∗ idleTok ac i r (madeOf v)) := by
   iintro ⟨HX, Hidle⟩
-  ihave ⟨Hcoll, Htok, #Hall, %hp, Hnodes⟩ := antAt_open ac X $$ HX
+  ihave ⟨Hcoll, Htok, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
   obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
   ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
   ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
@@ -1120,7 +1234,7 @@ atomic update): the invariant's `σ` moves to the protocol's state after the wri
 the invariant's `σ`, a later state holding the written log, other servers unchanged, other leaders'
 logs unchanged), and `i`'s view to its stores after the write (`sim_made.law`). Raft-side, still to
 provide: `hσ` (see `ant_sync`). -/
-theorem ant_made (ac : AntCtx) (hm : sim_made.law) (E : CoPset) (hE : ↑antN ⊆ E) (k : Nat) (i : SID)
+theorem ant_made (ac : AntCtx GF) (hm : sim_made.law) (E : CoPset) (hE : ↑antN ⊆ E) (k : Nat) (i : SID)
     (r : Nat) (v : NodeV) (w : Write) (hik : ac.ids[k]? = some i) (hann : v.ann = some w)
     (hσ : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
       V i = v → ∃ σ', PInv σ' ∧ Grows σ σ' ∧ σ'.log i = (w.apply v.dur).log ∧
@@ -1130,12 +1244,12 @@ theorem ant_made (ac : AntCtx) (hm : sim_made.law) (E : CoPset) (hE : ↑antN �
     antInv (GF := GF) ac ∗ idleTok ac i r v ⊢ |={E}=> idleTok ac i r (madeOf v) :=
   antInv_acc ac E hE _ _ (fun X => made_step ac hm X k i r v w hik hann hσ)
 
-theorem sync_step (ac : AntCtx) (hs : sim_sync.law) (X : AntSt)
+theorem sync_step (ac : AntCtx GF) (hs : sim_sync.law) (X : AntSt)
     (hσ : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
       ∃ σ', PInv σ' ∧ Grows σ σ' ∧ ∀ j ∈ σ.srvs, NodeKeeps j (V j) σ σ') :
     antAt (GF := GF) ac X ∗ emp ⊢ |==> ((∃ X', antAt ac X') ∗ iprop(True)) := by
   iintro ⟨HX, -⟩
-  ihave ⟨Hcoll, Htok, #Hall, %hp, Hnodes⟩ := antAt_open ac X $$ HX
+  ihave ⟨Hcoll, Htok, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
   obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
   obtain ⟨σ', hP', hg, hkp⟩ := hσ X.S X.σ X.V hsim hP hsrvs
   have hsim' := hs ac.cfg X.S X.σ σ' X.V hsim hP' hg hkp
@@ -1164,7 +1278,7 @@ the caller must know such a state for the invariant's `σ` (a lower bound of `gp
 node's log pinned, which `gprot` does not export: `notes/hraft-antithesis-h2-refinement.md` §4,
 "σ read from gprot's invariant at the step"); the tracer then establishes a report's protocol premise
 `A` (`ant_register`'s `hA`) on the synced state. -/
-theorem ant_sync (ac : AntCtx) (hs : sim_sync.law) (E : CoPset) (hE : ↑antN ⊆ E)
+theorem ant_sync (ac : AntCtx GF) (hs : sim_sync.law) (E : CoPset) (hE : ↑antN ⊆ E)
     (hσ : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
       ∃ σ', PInv σ' ∧ Grows σ σ' ∧ ∀ j ∈ σ.srvs, NodeKeeps j (V j) σ σ') :
     antInv (GF := GF) ac ∗ emp ⊢ |={E}=> True :=
@@ -1179,7 +1293,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.collector.Assumptions]
 
-theorem antProto_accept (ac : AntCtx) (hL : tok_stable.law) : (antProto (GF := GF) ac).AcceptLaw := by
+theorem antProto_accept (ac : AntCtx GF) (hL : tok_stable.law) : (antProto (GF := GF) ac).AcceptLaw := by
   intro nodes c k g s ev x hdone hx hseq _hb
   show antSent ac (k + 1) g s ev ∗ antG ac nodes c ⊢ |={⊤}=> ∃ c', ⌜c.next ev = .ok c' ∧ c'.done = false⌝ ∗
     antG ac (nodes.set k (g, s)) c' ∗ antTaken ac (k + 1) g s
@@ -1204,7 +1318,7 @@ theorem antProto_accept (ac : AntCtx) (hL : tok_stable.law) : (antProto (GF := G
   ipureintro
   exact ⟨by simpa using hik, rfl⟩
 
-theorem antProto_dup (ac : AntCtx) : (antProto (GF := GF) ac).DupLaw := by
+theorem antProto_dup (ac : AntCtx GF) : (antProto (GF := GF) ac).DupLaw := by
   intro nodes c k g s ev x hx hg hs
   show antSent ac (k + 1) g s ev ∗ antG ac nodes c ⊢ |={⊤}=> antG ac nodes c ∗ antTaken ac (k + 1) g s
   unfold antSent antG antTaken
@@ -1224,7 +1338,7 @@ theorem antProto_dup (ac : AntCtx) : (antProto (GF := GF) ac).DupLaw := by
   · ipureintro; exact ⟨by simpa using hik, hg1⟩
   iapply monoNatLbOwn_le (uint.nat s) hs $$ Hlb
 
-theorem antProto_stale (ac : AntCtx) : (antProto (GF := GF) ac).StaleLaw := by
+theorem antProto_stale (ac : AntCtx GF) : (antProto (GF := GF) ac).StaleLaw := by
   intro nodes c k g x hx hg
   show antG ac nodes c ⊢ |={⊤}=> antG ac nodes c ∗ antStale ac (k + 1) g
   unfold antG antStale
@@ -1237,10 +1351,10 @@ theorem antProto_stale (ac : AntCtx) : (antProto (GF := GF) ac).StaleLaw := by
   ipureintro; exact ⟨hverd, hg0⟩
 
 /-- **The protocol's laws** (what `Collector.Report`'s spec takes), from the tokens' stability. -/
-theorem antProto_laws (ac : AntCtx) (hL : tok_stable.law) : (antProto (GF := GF) ac).Laws :=
+theorem antProto_laws (ac : AntCtx GF) (hL : tok_stable.law) : (antProto (GF := GF) ac).Laws :=
   ⟨antProto_accept ac hL, antProto_dup ac, antProto_stale ac⟩
 
-theorem antProto_laws_of (ac : AntCtx) (hL : SimLaws) : (antProto (GF := GF) ac).Laws :=
+theorem antProto_laws_of (ac : AntCtx GF) (hL : SimLaws) : (antProto (GF := GF) ac).Laws :=
   antProto_laws ac hL.1
 
 end laws

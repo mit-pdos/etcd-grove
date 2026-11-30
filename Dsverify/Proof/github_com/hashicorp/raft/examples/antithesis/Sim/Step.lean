@@ -748,6 +748,8 @@ theorem tokOk_gc {S S' : State} (hn : ∀ m ∈ S.msgs, Named S.cfg m) (h : S.gc
     · exact Or.inr (garbage_true hg hm hk)
   cases t with
   | term n x => exact ht
+  | leader n T => exact ht
+  | vote j T c => exact ht
   | fact m =>
     unfold TokOk at ht ⊢
     by_cases h1 : m.type = go!"vote"

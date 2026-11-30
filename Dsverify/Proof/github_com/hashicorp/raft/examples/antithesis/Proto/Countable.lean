@@ -214,9 +214,11 @@ instance nodeV_countable : Pos.Countable NodeV :=
       exact h)
 
 /-- A token as a sum (its encoding). -/
-def Tok.toSum : Tok → Fact ⊕ (Str × Int)
+def Tok.toSum : Tok → Fact ⊕ (Str × Int) ⊕ (Str × Int) ⊕ (Str × Int × Str)
   | .fact m => .inl m
-  | .term n x => .inr (n, x)
+  | .term n x => .inr (.inl (n, x))
+  | .leader n T => .inr (.inr (.inl (n, T)))
+  | .vote j T c => .inr (.inr (.inr (j, T, c)))
 
 instance tok_countable : Pos.Countable Tok :=
   Pos.Countable.ofInjective (fun t => Pos.Countable.encode t.toSum)
