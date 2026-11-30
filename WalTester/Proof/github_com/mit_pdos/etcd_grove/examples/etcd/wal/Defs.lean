@@ -510,6 +510,127 @@ theorem tPre_created {o : TOracle} (h : tPre o) : o.created = false := by
 theorem tPre_mark {o : TOracle} (h : tPre o) : tCandMark o tCand0 = 0 := by
   simp [tCandMark, tCand0, tPre_synced h]
 
+/-! ## (R3-38) The tester's saved commits are monotone (`ReadAll`'s `walCommitMono` premise) -/
+
+theorem walCommitMono_nil : walCommitMono ([] : WalHist) := fun j hj => by simp at hj
+
+theorem walCommitMono_snoc {I : WalHist} {o : WalOp} (h : walCommitMono I)
+    (ho : match o with
+      | .save hs _ => hsEmptyP hs ∨ uint.nat (walLastHS I).Commit' ≤ uint.nat hs.Commit'
+      | .drop hs => hs.Commit' = (walLastHS I).Commit'
+      | .snap _ _ => True) : walCommitMono (I ++ [o]) := by
+  intro j hj
+  simp only [List.length_append, List.length_singleton] at hj
+  rcases Nat.lt_or_ge j I.length with hlt | hge
+  · have := h j hlt
+    rw [List.getElem_append_left hlt, List.take_append_of_le_length (Nat.le_of_lt hlt)]
+    exact this
+  · have hjl : j = I.length := by omega
+    subst hjl
+    simp only [List.getElem_append_right (Nat.le_refl _), Nat.sub_self, List.getElem_cons_zero,
+      List.take_left']
+    exact ho
+
+theorem walCommitMono_take {I : WalHist} (h : walCommitMono I) (k : Nat) : walCommitMono (I.take k) := by
+  intro j hj
+  simp only [List.length_take] at hj
+  have hjI : j < I.length := by omega
+  have hjk : j ≤ k := by omega
+  have := h j hjI
+  rw [List.getElem_take, List.take_take, Nat.min_eq_left hjk]
+  exact this
+
+/-- An image of a history with monotone commits has them (a torn `Save`'s state is empty). -/
+theorem walCommitMono_img {H I : WalHist} {n : Nat} (h : walCommitMono H) (hI : walImg H n I) :
+    walCommitMono I := by
+  obtain ⟨j, -, -, rfl | ⟨hs, es, k, -, -, rfl⟩⟩ := hI
+  · exact walCommitMono_take h j
+  · exact walCommitMono_snoc (walCommitMono_take h j) (Or.inl ⟨rfl, rfl, rfl⟩)
+
+theorem walLastHS_snoc_save' (H : WalHist) (h : HardStateM) (es : List EntryM) :
+    walLastHS (H ++ [WalOpG.save h es]) = phsNext (walLastHS H) h := by
+  unfold walLastHS; rw [List.foldl_append]; rfl
+
+theorem walLastHS_snoc_snap' (H : WalHist) (m : SnapshotMetadataM) (al : Bool) :
+    walLastHS (H ++ [WalOpG.snap m al]) = walLastHS H := by
+  unfold walLastHS; rw [List.foldl_append]; rfl
+
+theorem tDSave_hs {σ1 σ2 : StorContents} {h : HardStateM} {es : List EntryM} (hd : tDSave σ1 h es σ2) :
+    σ2.hs = phsNext σ1.hs h := by
+  have := walFoldChkFrom_hs hd.1
+  simpa [walHsStep] using this
+
+theorem tDSave_mono {I : WalHist} {σ1 σ2 : StorContents} {h : HardStateM} {es : List EntryM}
+    (hd : tDSave σ1 h es σ2) (hI : σ1.hs = walLastHS I) :
+    hsEmptyP h ∨ uint.nat (walLastHS I).Commit' ≤ uint.nat h.Commit' := by
+  by_cases he : hsEmptyP h
+  · exact Or.inl he
+  · right
+    have hc := hd.2.2.1
+    unfold StorContents.commit at hc
+    rw [tDSave_hs hd, phsNext_ne _ _ he, hI] at hc
+    exact hc
+
+/-- A disciplined history after one with monotone commits keeps them, its fold's hard state the last. -/
+theorem walCommitMono_disc {σ σ' : StorContents} {B : WalHist} (hD : TDisc σ B σ') :
+    ∀ {A : WalHist}, walCommitMono A → σ.hs = walLastHS A →
+      walCommitMono (A ++ B) ∧ σ'.hs = walLastHS (A ++ B) := by
+  induction hD with
+  | nil => intro A hA hs; simpa using ⟨hA, hs⟩
+  | @save σ1 σ2 B h es hD hd ih =>
+    intro A hA hs
+    obtain ⟨h1, h2⟩ := ih hA hs
+    rw [← List.append_assoc]
+    refine ⟨walCommitMono_snoc h1 (tDSave_mono hd h2), ?_⟩
+    rw [walLastHS_snoc_save', ← h2, tDSave_hs hd]
+  | @own σ1 B m al hD hm ih =>
+    intro A hA hs
+    obtain ⟨h1, h2⟩ := ih hA hs
+    rw [← List.append_assoc]
+    refine ⟨walCommitMono_snoc h1 trivial, ?_⟩
+    rw [walLastHS_snoc_snap', walSaveSnap_hs, h2]
+  | @recv σ1 σ2 B m al h es hD hl hd hm hes ih =>
+    intro A hA hs
+    obtain ⟨h1, h2⟩ := ih hA hs
+    have e : A ++ (B ++ [WalOpG.snap m al, WalOpG.save h es]) =
+        (A ++ B ++ [WalOpG.snap m al]) ++ [WalOpG.save h es] := by simp
+    rw [e]
+    have h1' := walCommitMono_snoc (o := WalOpG.snap m al) h1 trivial
+    have h2' : (walSaveSnap σ1 m).hs = walLastHS (A ++ B ++ [WalOpG.snap m al]) := by
+      rw [walLastHS_snoc_snap', walSaveSnap_hs, h2]
+    refine ⟨walCommitMono_snoc h1' (tDSave_mono hd h2'), ?_⟩
+    rw [walLastHS_snoc_save', ← h2', tDSave_hs hd]
+
+/-- **Every reached restart's history has monotone commits.** -/
+theorem Reach.commitMono {A : WalHist} {σA : StorContents} (h : Reach A σA) : walCommitMono A := by
+  induction h with
+  | nil => exact walCommitMono_nil
+  | @restart A B I σA σ σI n hR hA hD hI hb hr ih =>
+    have := (walCommitMono_disc hD ih hR.facts.2.2.2.2).1
+    exact walCommitMono_restartHist (walCommitMono_img this hI)
+  | @restartT A B I σA σ σI n m al hR hA hD hl hI hb hr ih =>
+    have := (walCommitMono_disc hD ih hR.facts.2.2.2.2).1
+    exact walCommitMono_restartHist (walCommitMono_img (walCommitMono_snoc this trivial) hI)
+
+theorem tSimAt_commitMono {H : WalHist} {n : Nat} {σ : StorContents} (h : tSimAt H n σ) :
+    walCommitMono H := by
+  obtain ⟨A, B, σA, rfl, -, hR, hD⟩ := h
+  exact (walCommitMono_disc hD hR.commitMono hR.facts.2.2.2.2).1
+
+theorem tSim_commitMono {H : WalHist} {n : Nat} (h : tSim H n) : walCommitMono H := by
+  rcases h with ⟨σ, h⟩ | ⟨H0, σ, m, al, rfl, h, -⟩
+  · exact tSimAt_commitMono h
+  · exact walCommitMono_snoc (tSimAt_commitMono h) trivial
+
+/-- **The WAL a candidate accounts for has monotone commits** (`ReadAll`'s premise). -/
+theorem tCandOk_commitMono {o : TOracle} {c : TCand} {d : WalDur} (h : tCandOk o c d) :
+    walCommitMono (d.H.map WalOpG.toM) := by
+  obtain ⟨⟨I0, hI0, hJ⟩, -, -, -, -, -, hs⟩ := h
+  have hm := walCommitMono_img (tSim_commitMono hs) hI0
+  rcases hJ with hJ | ⟨-, hJ⟩
+  · rw [hJ]; exact hm
+  · rw [hJ]; exact walCommitMono_restartHist hm
+
 /-! ## Paths -/
 
 /-- The oracle file (`Boot`: `orDir + "/state"`; `Boot` takes the oracle's directory `orDir`). -/
