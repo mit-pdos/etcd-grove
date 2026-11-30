@@ -16,7 +16,10 @@ and the follower counts votes and commitment in it: with `{L, A, F}` in the snap
 `{L, A, F, X}` in its log, it leads with two votes of four and commits entries only `A`
 acknowledges, while `L` and `X`, after one more change, commit different entries at the same indexes.
 
-**Expected:** a server should use the latest configuration in its log (Ongaro's dissertation, §4.1),
+**Expected:** a server's latest configuration is "the latest configuration in the log/snapshot (may be
+committed or uncommitted)" ([`configuration.go`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/configuration.go#L152-L153);
+`GetConfiguration` "returns the latest configuration. This may not yet be committed.",
+[`api.go`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/api.go#L943-L944)),
 after a snapshot install as after a restart (`NewRaft` rescans the entries after the snapshot).
 
 **Impact:** a cluster changing its membership while a follower whose AppendEntries responses were lost

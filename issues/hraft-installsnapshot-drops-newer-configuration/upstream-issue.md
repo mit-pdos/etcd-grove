@@ -10,8 +10,11 @@ and sends it. After installing it, the follower still holds index 3, but `GetCon
 follower, other}` until another configuration entry or a restart.
 
 The follower's latest configuration should be the last one in its log, `{leader, follower, other,
-new}`: a server uses the latest configuration in its log, committed or not (Ongaro's dissertation, §4.1), and
-`NewRaft` computes that from the same snapshot and log after a restart.
+new}`. That is what `latest` is defined to be: "the latest configuration in the log/snapshot (may be committed or
+uncommitted)" ([`configuration.go`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/configuration.go#L152-L153)),
+and what `GetConfiguration` documents returning: "the latest configuration. This may not yet be committed."
+([`api.go`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/api.go#L943-L944)).
+`NewRaft` computes it from the same snapshot and log after a restart.
 
 After restoring the snapshot,
 [`installSnapshot`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L1959-L1961)
