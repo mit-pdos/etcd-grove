@@ -39,7 +39,7 @@ theorem New.wp_proof (wp_New : clientv3.New.spec (GF := GF) (hG := hG)) :
   wp_apply (wp_New cfg eps V P) $$ [Hlt] as %cl %err ⟨Hlt, Hr⟩
   · iframe #
     iframe Hlt
-  icases Hr with (⟨%He, #Hnc, #Htok, -⟩ | ⟨%He, %Hcl⟩)
+  icases Hr with (⟨%He, #Hnc, #Htok, #Hcfg⟩ | ⟨%He, %Hcl⟩)
   · subst He
     iapply wp_fupd
     wp_auto
@@ -51,7 +51,7 @@ theorem New.wp_proof (wp_New : clientv3.New.spec (GF := GF) (hG := hG)) :
     isplitr
     · ipureintro; rfl
     iexists cl
-    iframe «$r0» Hnc Htok
+    iframe «$r0» Hnc Htok Hcfg
   · cases err with
     | nil => exact absurd rfl He
     | ok ei =>
