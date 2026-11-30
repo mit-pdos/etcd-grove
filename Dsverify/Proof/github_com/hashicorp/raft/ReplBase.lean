@@ -391,7 +391,9 @@ theorem termLb_bound (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) 
   imod later_exists_except0 $$ HX with ⟨%X, HX⟩
   unfold durBody
   icases HX with ⟨Hs, Hdv, Hlc, >Htc, Hcc, Hsv, Hst, >Htv2, Hrest⟩
-  ihave %Heq := ghostVar_agree _ _ _ _ _ $$ Htv Htv2
+  ihave ⟨Htv2, Htv, %Heq'⟩ := tvOwn_combine γ rc i _ _ _ _ $$ [Htv2 Htv]
+  · iframe
+  have Heq := Heq'.2.symm
   ihave %Hle := termCouple_lb γ i X.s.term T $$ [Htc]
   · iframe Htc; iexact Hlb
   imod Hcl2 $$ [Hs Hdv Hlc Htc Hcc Hsv Hst Htv2 Hrest] with -

@@ -171,7 +171,7 @@ def armedRes (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
     (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
     monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
     ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-    (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ (∃ v : w32, ghostVar rc.dur.role 1 v) ∗ monoNatAuthOwn rc.dur.ci 1 0) ∗
+    (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half stFollower ∗ ghostVar rc.dur.role (1 : Qp).half.half stFollower ∗ monoNatAuthOwn rc.dur.ci 1 0 ∗ monoNatAuthOwn rc.dur.reg 1 0) ∗
     dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)))
 
 /-- **Server `j`'s first generation's arm** (one-shot; `core.raft_arm_at`): from its vacant state after the

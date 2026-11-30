@@ -85,6 +85,7 @@ def candPhase (γ : GNames) (hk : RaftHooks GF) (i : SID) (s0 s : SState) (vch p
     (⌜pch = chan.nil⌝ ∗ ∃ (γv : GName) (γc : ChanNames) (G : List SID) (L : RLog),
       isChanBag (V := Loc) γc vch (voteP γ hk i s.term (cfgOfC γ.cv L) γv) ∗ voteTally γ hk i s.term γv G ∗
       candIs γ i s.term L.length (lastTerm L) ∗ llogPre γ (lastTerm L) L ∗
+      (voteIs γ i s.term i ∨ ⌜∃ L' : RLog, i ∉ cfgOfC γ.cv L'⌝) ∗
       ((⌜L = s.log⌝ ∗ pubOwn γ i s.term 0 ∗ ccfgOwn γ i s.term 0 ∗ ccfgOwn γ i s.term 0) ∨
        (∃ ℓ : SID, ⌜ℓ ≠ i⌝ ∗ leaderIs γ s.term ℓ)) ∗
       ⌜uint.nat g = G.length ∧ G.length ≤ γ.srvs.length ∧ (∀ j ∈ G, j ∈ cfgOfC γ.cv L) ∧
@@ -102,7 +103,7 @@ theorem candPhase_dead (γ : GNames) (hk : RaftHooks GF) (i : SID) (s0 s s' : SS
     leaderIs (GF := GF) γ s.term ℓ ∗ candPhase γ hk i s0 s vch pch g pg Lq ⊢
       candPhase γ hk i s0 s' vch pch g pg Lq := by
   unfold candPhase
-  iintro ⟨#Hl, (⟨%Hp, Hb⟩ | ⟨%Hp, %γv, %γc, %G, %L, Hb, Ht, #Hc, #Hlp, -, %Hg⟩)⟩
+  iintro ⟨#Hl, (⟨%Hp, Hb⟩ | ⟨%Hp, %γv, %γc, %G, %L, Hb, Ht, #Hc, #Hlp, #Hov, -, %Hg⟩)⟩
   · ileft; iframe; ipureintro; rw [h]; exact Hp
   · iright
     isplitr; · ipureintro; exact Hp
@@ -193,7 +194,7 @@ theorem voteTally_facts (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (�
 include sem package_sem in
 theorem obsArg_leader' {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
     obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #(W32 2)) ⊣⊢
-      leaderIs γ s.term i ∗ voteQuorum γ hk i s.term :=
+      leaderIs γ s.term i ∗ voteQuorum γ hk i s.term ∗ (voteIs γ i s.term i ∨ ⌜∃ L : RLog, i ∉ cfgOfC γ.cv L⌝) :=
   obsArg_leader γ i s
 
 /-- The protocol state out of `mainOwnAt` (and back). -/
@@ -305,7 +306,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
       ipureintro; simp
     ipureintro; rfl
   · wp_apply (wp_electSelf r γ rc i s0) $$ [Hm Htok]
-      as %vch' ⟨%γv, %γc, %s2, Hm, %Hs2, #Hcand, Hpub, #Hlp, Hc1, Hc2, #Hvb, Htok⟩
+      as %vch' ⟨%γv, %γc, %s2, Hm, %Hs2, #Hcand, #Hown0, Hpub, #Hlp, Hc1, Hc2, #Hvb, Htok⟩
     · iframe; iframe #
       -- (#68 H2 R3) no pre-election: pre-vote disabled or a leadership transfer
       unfold electWhy
@@ -314,6 +315,10 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
       · ileft; ipureintro; rw [hpvd]; exact hp
       · iright; ileft; iexact Htn
     obtain ⟨hs2t, hs2l, -⟩ := Hs2
+    ihave #Hown : (voteIs γ i (s0.term + 1) i ∨ ⌜∃ L' : RLog, i ∉ cfgOfC γ.cv L'⌝) $$ []
+    · icases Hown0 with (#H | %h)
+      · ileft; iexact H
+      · iright; ipureintro; exact ⟨_, h⟩
     wp_join_done
     iexists s2, vch', _
     iframe
@@ -443,7 +448,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           wp_apply (wp_setState r γ rc i stCandidate (W32 0) s) $$ [Hst Htok] with ⟨Hst, -, Htok⟩
           · iframe; iframe #
             isplitr
-            · ipureintro; left; rfl
+            · unfold ldrArg; ileft; ipureintro; left; rfl
             iapply obsArg_follower' γ i s
           ihave Hm := Hm $$ %(W32 0) [] Hcfgs Hst
           · ipureintro; left; decide
@@ -457,7 +462,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
             · unfold pendAnn; iright; iexists pj; iexact HpT
             isplitl []
             · unfold winElect; itrivial
-            · ipureintro; left; exact ⟨rfl, by omega, fun _ => rfl⟩
+            · ipureintro; left; exact ⟨rfl, by omega, fun _ => rfl, by decide⟩
           ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw Hst
           · ipureintro; decide
           · ipureintro; omega
@@ -519,7 +524,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           have hvb2 : (srvVoters ss2).length < 2 ^ 32 :=
             Nat.lt_of_le_of_lt (srvVoters_length_le ss2) Hsok2.2.1
           wp_apply (wp_electSelf r γ rc i s) $$ [Hm Htok Hpt]
-            as %vch' ⟨%γv, %γc, %s2, Hm, %Hs2, #Hcand, Hpub, #Hlp, Hc1, Hc2, #Hvb, Htok⟩
+            as %vch' ⟨%γv, %γc, %s2, Hm, %Hs2, #Hcand, #Hown0, Hpub, #Hlp, Hc1, Hc2, #Hvb, Htok⟩
           · iframe; iframe #
             -- (#68 H2 R3) the pre-election won, as reported
             unfold electWhy; iright; iright
@@ -529,6 +534,10 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
             rw [hLq] at Hvn
             have := HG'.1; have := Hvn.1; have := Hvn.2; word
           obtain ⟨hs2t, hs2l, -⟩ := Hs2
+          ihave #Hown : (voteIs γ i (s.term + 1) i ∨ ⌜∃ L' : RLog, i ∉ cfgOfC γ.cv L'⌝) $$ []
+          · icases Hown0 with (#H | %h)
+            · ileft; iexact H
+            · iright; ipureintro; exact ⟨_, h⟩
           wp_if_destruct <;>
             (wp_for_post
              iframe
@@ -566,7 +575,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
     -- voteCh
     iapply BigAndL.bigAndL_cons.2; isplit
     · try unfold candPhase
-      icases Hphase with (⟨%Hpa, -⟩ | ⟨%Hpnil, %γv, %γc, %G, %L, #Hvb, Htally, #Hcand, #Hlp, Hcnd, %Hg⟩)
+      icases Hphase with (⟨%Hpa, -⟩ | ⟨%Hpnil, %γv, %γc, %G, %L, #Hvb, Htally, #Hcand, #Hlp, #Hov, Hcnd, %Hg⟩)
       · obtain ⟨Hvnil, -, -, -⟩ := Hpa
         iright; iapply chan.nilClausePre_recv Loc _ _ Hvnil
       ileft
@@ -599,7 +608,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         wp_apply (wp_setState r γ rc i stCandidate (W32 0) s) $$ [Hst Htok] with ⟨Hst, -, Htok⟩
         · iframe; iframe #
           isplitr
-          · ipureintro; left; rfl
+          · unfold ldrArg; ileft; ipureintro; left; rfl
           iapply obsArg_follower' γ i s
         ihave Hm := Hm $$ %(W32 0) [] Hcfgs Hst
         · ipureintro; left; decide
@@ -613,7 +622,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           · unfold pendAnn; iright; iexists j; iexact HvT
           isplitl []
           · unfold winElect; itrivial
-          · ipureintro; left; exact ⟨rfl, by omega, fun _ => rfl⟩
+          · ipureintro; left; exact ⟨rfl, by omega, fun _ => rfl, by decide⟩
         ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw Hst
         · ipureintro; decide
         · ipureintro; omega
@@ -690,19 +699,26 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         imod H3 $$ Hnc with ⟨Hnc, Hsrv, #Hlead, #Hlen0, Hcc1, Hcc2⟩
         iframe Hnc
         imodintro
-        wp_apply (wp_setState r γ rc i stCandidate (W32 2) s) $$ [Hst Htok] with ⟨Hst, Hobs, Htok⟩
+        wp_apply (wp_setState r γ rc i stCandidate (W32 2) s) $$ [Hst Htok Hsrv] with ⟨Hst, ⟨Hobs, Hldr⟩, Htok⟩
         · iframe; iframe #
-          isplitr
-          · ipureintro; right; right; rfl
+          isplitl [Hsrv]
+          · unfold ldrArg; iright; iframe Hsrv; ipureintro; rfl
           iapply (obsArg_leader' γ i s).2
           isplitr
           · iframe #
-          unfold voteQuorum
-          iexists _, G'
           isplitr
-          · ipureintro; exact hQ
-          iapply (BigSepL.bigSepL_sep_eqv).2
-          iframe #
+          · unfold voteQuorum
+            iexists _, G'
+            isplitr
+            · ipureintro; exact hQ
+            iapply (BigSepL.bigSepL_sep_eqv).2
+            iframe #
+          iexact Hov
+        ihave Hsrv : srvV rc s $$ [Hldr]
+        · unfold ldrArg
+          icases Hldr with (%h | ⟨-, Hs⟩)
+          · exfalso; rcases h with h | h <;> cases h
+          · iexact Hs
         icases (pubOwn_halves γ i s.term 0).1 $$ Hpub with ⟨Hpub, Hph⟩
         ihave Hm := Hm $$ %(W32 2) Hsrv Hst [Hlead Hpub Hcc1]
         · iright; iframe Hpub Hcc1; iframe #; ipureintro

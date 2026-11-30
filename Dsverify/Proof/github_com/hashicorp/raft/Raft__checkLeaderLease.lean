@@ -135,7 +135,7 @@ theorem github_com.hashicorp.raft.Raft.checkLeaderLease.wp_proof
       ihave ⟨Hstv, Hmst⟩ := ml_mainOwnAt_state' r γ rc i s stLeader $$ Hm
       wp_apply (wp_setState r γ rc i stLeader stFollower s tid) $$ [$Hr $Hstv $Htok]
         as ⟨Hstv, -, Htok⟩
-      · isplitr; · ipureintro; left; rfl
+      · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
         iapply ml_obsArg_follower γ i s
       iapply HΦ
       iexists stFollower

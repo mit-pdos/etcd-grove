@@ -506,10 +506,58 @@ theorem obsArg_other {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (d
   ipureintro; exact h2
 
 theorem obsArg_leader {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
-    obsArg (GF := GF) γ hk i s leaderObs ⊣⊢ leaderIs γ s.term i ∗ voteQuorum γ hk i s.term := by
+    obsArg (GF := GF) γ hk i s leaderObs ⊣⊢ leaderIs γ s.term i ∗ voteQuorum γ hk i s.term ∗ (voteIs γ i s.term i ∨ ⌜∃ L : RLog, i ∉ cfgOfC γ.cv L⌝) := by
   unfold obsArg
   rw [if_pos rfl]
   exact ⟨.rfl, .rfl⟩
+
+/-! ## (#68 H2b, helper lc) The observation token through the observers -/
+
+/-- A settled observation is one before the observers too. -/
+theorem obsRole_weaken (rc : RCtx GF) (i : SID) (st0 : w32) (b : Bool) (d : GoInterface) :
+    obsRole rc i st0 b d ⊢ obsRole rc i st0 false d := by
+  unfold obsRole
+  iintro (%h | ⟨%st, %h, Hq, %k, Hd, Hk⟩)
+  · ileft; ipureintro; exact h
+  · iright; iexists st; iframe Hq
+    isplitr
+    · ipureintro; exact h
+    iexists k; iframe Hd
+    rcases b with _ | _
+    · iexact Hk
+    · unfold obsDueOk
+      iintro %hk1
+      icases Hk with %hk
+      exact absurd hk1 hk
+
+/-- **No observer registered** (the registration counter at `0`, `observersP`): the observation is settled. -/
+theorem obsRole_settle (rc : RCtx GF) (i : SID) (st0 : w32) (d : GoInterface) (b : Bool) (q : Qp) (n : Nat)
+    (h : b = false → n = 0) :
+    obsRole rc i st0 b d ∗ monoNatAuthOwn rc.dur.reg q n ⊢
+      obsRole rc i st0 true d ∗ monoNatAuthOwn rc.dur.reg q n := by
+  unfold obsRole
+  iintro ⟨Hro, Ha⟩
+  icases Hro with (%h' | ⟨%st, %hd, Hq, %k, Hd, Hk⟩)
+  · iframe Ha; ileft; ipureintro; exact h'
+  · rcases b with _ | _
+    · have hn := h rfl
+      subst hn
+      unfold obsDueOk
+      by_cases hk : k = 1
+      · ihave Hlb := Hk $$ %hk
+        unfold obsRegW
+        ihave %hv := monoNatLbOwn_valid rc.dur.reg q 0 1 $$ Ha Hlb
+        exact absurd hv.2 (by omega)
+      · iframe Ha
+        iright; iexists st; iframe Hq
+        isplitr
+        · ipureintro; exact hd
+        iexists k; iframe Hd; ipureintro; exact hk
+    · iframe Ha
+      iright; iexists st; iframe Hq
+      isplitr
+      · ipureintro; exact hd
+      iexists k; iframe Hd; iexact Hk
 
 /-! ## The FSM batch channel -/
 

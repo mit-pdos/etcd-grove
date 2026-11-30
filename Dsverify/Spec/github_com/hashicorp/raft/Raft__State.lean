@@ -41,8 +41,8 @@ abbrev github_com.hashicorp.raft.Raft.State.spec : Prop :=
   {{ (st : w32), RET #st; True }}) ∧
   (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (Q : w32 → IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-     (∀ st : w32, rc.hk.elect.role i st ∗ ghostVar rc.dur.role (1 : Qp).half st ={⊤ \ ↑stateN}=∗
-       rc.hk.elect.role i st ∗ ghostVar rc.dur.role (1 : Qp).half st ∗ Q st) }}
+     (∀ st : w32, rc.hk.elect.role i st ∗ ghostVar rc.dur.role (1 : Qp).half.half st ={⊤ \ ↑stateN}=∗
+       rc.hk.elect.role i st ∗ ghostVar rc.dur.role (1 : Qp).half.half st ∗ Q st) }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"State")) (Val #()))
   {{ (st : w32), RET #st; Q st }})
 

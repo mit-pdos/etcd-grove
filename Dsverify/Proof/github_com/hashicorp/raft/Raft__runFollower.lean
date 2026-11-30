@@ -284,7 +284,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
         | (wp_apply (wp_setState r γ rc i st (W32 1) s) $$ [Hst Htok] with ⟨Hst, -, Htok⟩
            · iframe; iframe #
              isplitr
-             · ipureintro; right; left; rfl
+             · unfold ldrArg; ileft; ipureintro; right; rfl
              iapply obsArg_candidate' γ i s
            wp_for_post
            iapply HΦ

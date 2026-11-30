@@ -84,6 +84,10 @@ structure RNames where
   /-- (stage 2) `ghostMap Loc Unit`: the registered futures in the leader's notify set (`nmTok`,
   held by its entries; authority: main goroutine). -/
   vnm : GName
+  /-- (#68 H2b, helper lc) `ghostVar Bool`: **a role change's observation is in progress** (`true`: ½ in the
+  `state` cell's `cellObs`, ½ held by that `setState` until its end; `false`: whole in the cell, with the client's
+  `ready`). -/
+  ob : GName
 
 /-- (hraft_robust L0, R1 §1.3) **The ghost names of one generation's crash state**, allocated
 before the generation runs (`raft_arm`, at boot: the crash wand is built before `NewRaft`), so that
@@ -133,6 +137,10 @@ structure DurNames where
   `cidxCell`; lower bounds `cidxLb`, which `setCommitIndex` gives and `CommitIndex()` reads under). A crash-state
   name: the client names it before `NewRaft` (`isFSM`'s `Apply` row hands an apply's index as one). -/
   ci : GName
+  /-- (#68 H2b, helper lc) `mono_nat`: **an observer is registered** (`1`; `0` before). Its authority is the
+  observers map's (`observersP`, at `regN mv`), so a lower bound `obsRegW` (what `RegisterObserver` gives) means the
+  map is not empty, and `Raft.observe` calls a filter. A crash-state name: the client's role law names it. -/
+  reg : GName
 
 /-- One server's context: its ghost names and the client predicates fixed at `NewRaft`. -/
 structure RCtx [GooseExts] (GF : BundledGFunctors) where
@@ -475,13 +483,24 @@ instance compLb_persistent rc c : Persistent (compLb (GF := GF) rc c) := by
 -- `durBody`'s (`logOk`), in `srvDurInv`; the leader's pending appends (`ps`, `logPend`) are gone with
 -- it (`leaderAppend*` fire at `StoreLogs`' commit point).
 
-/-- The `state` atomic (the main goroutine holds the other half of the ghost variable); (#68 H2b, helper rx)
+/-- (#68 H2b, helper lc) **The `state` cell's observation state**: settled (the client's `ready`: no role change
+awaiting its observers; the flag `ob` whole at `false`), or a role change's observation in progress (`ob` ½ at
+`true`, its other half that `setState`'s), which holds a quarter of the role (`roleW`) the main goroutine put there
+at the change and takes back at the end of `setState`. So at the next change, the main goroutine holding its whole
+half, the cell is settled (the quarter would exceed the role), and at a `setState`'s end, holding `ob` ½ at `true`,
+it is in progress. -/
+def cellObs (rc : RCtx GF) (i : SID) (st : w32) : IProp GF :=
+  iprop((rc.hk.elect.ready i ∗ ghostVar rc.names.ob 1 false) ∨
+    (ghostVar rc.dur.role (1 : Qp).half.half st ∗ ghostVar rc.names.ob (1 : Qp).half true))
+
+/-- The `state` atomic (the main goroutine holds the other half of the ghost variable; (#68 H2b, helper lc) the cell
+a quarter, the crash state's `tvOwn` the last); (#68 H2b, helper rx)
 with the client's mirror of the role (`rc.hk.elect.role i`) at the cell's value. -/
 def stateCell (r : Loc) (rc : RCtx GF) (i : SID) : IProp GF :=
   inv stateN iprop(∃ st : w32,
     r.[Raft, go!"raftState"].[raftState, go!"state"] ↦ st ∗
-    ghostVar rc.dur.role (1 : Qp).half st ∗ rc.hk.elect.role i st ∗
-    ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝)
+    ghostVar rc.dur.role (1 : Qp).half.half st ∗ rc.hk.elect.role i st ∗
+    ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ ∗ cellObs rc i st)
 
 /-- The `lastApplied` atomic (the main goroutine holds the other half of the authority). -/
 def appliedCell (r : Loc) (rc : RCtx GF) : IProp GF :=
@@ -1226,6 +1245,41 @@ def imgDur (γ : GNames) (i : SID) (D : StableAbs) : IProp GF :=
 instance imgDur_timeless γ i D : Timeless (imgDur (GF := GF) γ i D) := by
   unfold imgDur; infer_instance
 
+/-- (#68 H2b, helper lc) **What a leader's role says of the crash state**: as `Leader`, no term step is pending
+and the server leads its term `t`, having voted for itself in it. -/
+def ldrFacts (γ : GNames) (i : SID) (t : Nat) (tp : Option TermPend) (st : w32) : IProp GF := by
+  classical
+  exact if st = stLeader then iprop(⌜tp = none⌝ ∗ leaderIs γ t i ∗ (voteIs γ i t i ∨ ⌜∃ L : RLog, i ∉ cfgOfC γ.cv L⌝)) else iprop(True)
+
+instance ldrFacts_timeless γ i t tp st : Timeless (ldrFacts (GF := GF) γ i t tp st) := by
+  unfold ldrFacts; split
+  · have : Timeless (leaderIs (GF := GF) γ t i) := by unfold leaderIs; infer_instance
+    have : Timeless (voteIs (GF := GF) γ i t i) := by unfold voteIs; infer_instance
+    infer_instance
+  · infer_instance
+
+/-- (hraft_robust L0; #68 H2b, helper lc: route B) **The crash state's term view** at the term `t` with the term
+step `tp`: the term ghost's half (the term cell has the other), and a quarter of the role (`rc.dur.role`) at some
+`st`, with what a leader's role says (`ldrFacts`). Who holds a part of the role at `Leader` (an observer of the
+change, the cell's peek) reads, opening the crash state, the leader's term, vote and leadership; a term step
+(`tp := some`) needs a role other than `Leader` (its window's quarter). -/
+def tvOwn (γ : GNames) (rc : RCtx GF) (i : SID) (t : Nat) (tp : Option TermPend) : IProp GF :=
+  iprop(ghostVar rc.dur.tv (1 : Qp).half t ∗
+    ∃ st : w32, ghostVar rc.dur.role (1 : Qp).half.half st ∗ ldrFacts γ i t tp st)
+
+instance tvOwn_timeless γ rc i t tp : Timeless (tvOwn (GF := GF) γ rc i t tp) := by
+  unfold tvOwn; infer_instance
+
+/-- (#68 H2b, helper lc) The crash state's term view agrees with another part of the term ghost. -/
+theorem tvOwn_combine (γ : GNames) (rc : RCtx GF) (i : SID) (t : Nat) (tp : Option TermPend) (t' : Nat) (q : Qp) :
+    tvOwn γ rc i t tp ∗ ghostVar rc.dur.tv q t' ⊢
+      tvOwn γ rc i t tp ∗ ghostVar rc.dur.tv q t' ∗ ⌜(1 : Qp).half + q ≤ 1 ∧ t = t'⌝ := by
+  unfold tvOwn
+  iintro ⟨⟨Htv, Hr⟩, Hc⟩
+  icombine Htv Hc gives %h
+  iframe
+  ipureintro; exact h
+
 /-- (hraft_robust L0) **The body of `srvDurInv`** at `X`: gprot's exclusive halves of server `i` (its
 state, log, term, commit index and durable-prefix view), the views' other halves, the stores'
 client authorities, and the couplings between the two: the log store holds the protocol log (`logOk`,
@@ -1237,7 +1291,7 @@ def durBody (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
   iprop(srvOwn γ i X.s ∗ durView γ i (1 : Qp).half X.s.dur.1 ∗ logCouple γ i X.s.log ∗
     termCouple γ i X.s.term ∗ cidxCouple γ i X.s.cidx ∗
     ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗ ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ∗
-    ghostVar rc.dur.tv (1 : Qp).half X.s.term ∗ ghostVar rc.dur.cv (1 : Qp).half X.s.cidx ∗
+    tvOwn γ rc i X.s.term X.tp ∗ ghostVar rc.dur.cv (1 : Qp).half X.s.cidx ∗
     rc.ownL X.A ∗ rc.ownS X.D ∗ rc.ownSS X.lat ∗
     ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1⌝ ∗
@@ -1589,6 +1643,22 @@ def voteQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF 
 instance voteQuorum_persistent γ hk i T : Persistent (voteQuorum (GF := GF) γ hk i T) := by
   unfold voteQuorum; infer_instance
 
+/-- (#68 H2b, helper lc) **An observer is registered** (persistent; `RegisterObserver`'s post): the observers map
+is not empty (`observersP`), so `Raft.observe` calls a filter. -/
+def obsRegW (rc : RCtx GF) : IProp GF := monoNatLbOwn rc.dur.reg 1
+
+instance obsRegW_persistent rc : Persistent (obsRegW (GF := GF) rc) := by
+  unfold obsRegW; infer_instance
+
+/-- (#68 H2b, helper lc) The observation token's state: before the observers (`false`), registered at the change
+(`k = 1`) only with raft's `obsRegW`; after a filter ran (`true`), settled (`k ≠ 1`). -/
+def obsDueOk (rc : RCtx GF) : Bool → Nat → IProp GF
+  | false, k => iprop(⌜k = 1⌝ -∗ obsRegW rc)
+  | true, k => iprop(⌜k ≠ 1⌝)
+
+instance obsDueOk_persistent rc b k : Persistent (obsDueOk (GF := GF) rc b k) := by
+  unfold obsDueOk; rcases b <;> infer_instance
+
 /-- What an observer's filter gets with observation data `d` (and gives back), indexed by the
 server's protocol state `s`: for the `Leader` state (`setState(Leader)`, by the main goroutine as
 it becomes leader), the server's `leaderIs` witness (hraft_robust L0: no longer its protocol state,
@@ -1598,7 +1668,7 @@ it is `Follower` or `Candidate` (`setState` stores only a role, `stateCell`; no 
 so no observation of `Shutdown`: the tracer's observer reports only roles the checker knows). -/
 def obsArg (γ : GNames) (hk : RaftHooks GF) (i : SID) (s : SState) (d : GoInterface) : IProp GF := by
   classical
-  exact if d = leaderObs then iprop(leaderIs γ s.term i ∗ voteQuorum γ hk i s.term)
+  exact if d = leaderObs then iprop(leaderIs γ s.term i ∗ voteQuorum γ hk i s.term ∗ (voteIs γ i s.term i ∨ ⌜∃ L : RLog, i ∉ cfgOfC γ.cv L⌝))
     else iprop(⌜∀ v, d = interface.mkOk RaftState.ty v →
       ∃ st : w32, v = #st ∧ (st = stFollower ∨ st = stCandidate)⌝)
 
@@ -1613,27 +1683,49 @@ mask of the cell's invariant opening). So the mirror is always the cell's value,
 the client at its read (`Raft.State.spec`'s third form). A client that watches nothing takes `role := True`
 (`roleLaw_trivial`). -/
 def roleLaw (γ : GNames) (rc : RCtx GF) (i : SID) : Prop :=
-  ∀ (st0 st : w32) (s : SState), (st = stFollower ∨ st = stCandidate ∨ st = stLeader) →
-    (obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rc.hk.elect.role i st0 ⊢
-      |={⊤ \ ↑stateN}=> rc.hk.elect.role i st)
+  (∀ (st0 st : w32) (s : SState), (st = stFollower ∨ st = stCandidate ∨ st = stLeader) →
+    (obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rc.hk.elect.role i st0 ∗ rc.hk.elect.ready i ⊢
+      |={(⊤ \ ↑stateN) \ ↑durN}=> rc.hk.elect.role i st ∗
+        ∃ k : Nat, rc.hk.elect.due i st k ∗ obsDueOk rc false k ∗ ⌜st0 = st → k ≠ 1⌝)) ∧
+  (∀ (st : w32) (k : Nat), k ≠ 1 → (rc.hk.elect.due i st k ⊢ |={⊤}=> rc.hk.elect.ready i))
 
 /-- (#68 H2b, helper rx) The trivial hooks' role law. -/
 theorem roleLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = RaftHooks.trivial) :
     roleLaw γ rc i := by
-  intro st0 st s _
-  rw [h]
-  simp only [RaftHooks.trivial]
-  iintro -
-  imodintro
-  itrivial
+  refine ⟨?_, ?_⟩
+  · intro st0 st s _
+    rw [h]
+    simp only [RaftHooks.trivial]
+    iintro -
+    imodintro
+    isplitr; · itrivial
+    iexists 0
+    isplitr; · itrivial
+    unfold obsDueOk
+    isplitr
+    · iintro %h0; exact absurd h0 (by decide)
+    ipureintro; intro _ h0; exact absurd h0 (by decide)
+  · intro st k _
+    rw [h]
+    simp only [RaftHooks.trivial]
+    iintro -
+    imodintro
+    itrivial
 
 /-- (#68 H2 R6) **What the observers of a role change get besides `obsArg`**: for the observation of a new
 role `st` (`setState(st)` from the role `st0 ≠ st`, after the `state` cell's store), a quarter of the role at
 `st` (`roleW`), lent for the call (so the role stays `st` meanwhile, and `Raft.State()` returns it exactly); for
 an observation that is no `RaftState`, nothing. -/
-def obsRole (rc : RCtx GF) (st0 : w32) (d : GoInterface) : IProp GF :=
+def obsRole (rc : RCtx GF) (i : SID) (st0 : w32) (b : Bool) (d : GoInterface) : IProp GF :=
   iprop(⌜∀ v, d ≠ interface.mkOk RaftState.ty v⌝ ∨
-    ∃ st : w32, ⌜d = interface.mkOk RaftState.ty #st ∧ st0 ≠ st⌝ ∗ roleW rc st)
+    ∃ st : w32, ⌜d = interface.mkOk RaftState.ty #st ∧ st0 ≠ st⌝ ∗ roleW rc st ∗
+      ∃ k : Nat, rc.hk.elect.due i st k ∗ obsDueOk rc b k)
+
+/-- (#68 H2b, helper lc) **What `setState(st)`'s caller lends for the crash state's term view**: a follower or
+candidate nothing; a leader its view of its state `s` (no term step pending, `X.s = s`), so the crash state's role
+quarter goes to `Leader` with `s.term`'s facts (`tvOwn`). -/
+def ldrArg (rc : RCtx GF) (s : SState) (st : w32) : IProp GF :=
+  iprop(⌜st = stFollower ∨ st = stCandidate⌝ ∨ (⌜st = stLeader⌝ ∗ srvV rc s))
 
 /-- The spec of an observer's filter `fl` for server `i` at `r`: called with a fresh
 `Observation{r, d}` and `obsArg γ i s d` (and the term cell, so it may call `r.CurrentTerm()`),
@@ -1641,8 +1733,8 @@ def obsRole (rc : RCtx GF) (st0 : w32) (d : GoInterface) : IProp GF :=
 same `s`, `st0`). -/
 def filterOk (γ : GNames) (rc : RCtx GF) (i : SID) (r : Loc) (fl : GoFunc) : IProp GF :=
   iprop(□ ∀ (ob : Loc) (s : SState) (st0 : w32) (d : GoInterface) (Φ : val → IProp GF),
-    termCell r γ rc i -∗ obsArg γ rc.hk i s d -∗ obsRole rc st0 d -∗ ob ↦ Observation.mk r d -∗
-    ▷ (∀ b : Bool, obsArg γ rc.hk i s d -∗ obsRole rc st0 d -∗ ob ↦ Observation.mk r d -∗ Φ #b) -∗
+    termCell r γ rc i -∗ obsArg γ rc.hk i s d -∗ obsRole rc i st0 false d -∗ ob ↦ Observation.mk r d -∗
+    ▷ (∀ b : Bool, obsArg γ rc.hk i s d -∗ obsRole rc i st0 true d -∗ ob ↦ Observation.mk r d -∗ Φ #b) -∗
     WP (App (Val #fl) (Val #ob)) {{ Φ }})
 
 instance filterOk_persistent γ rc i r fl : Persistent (filterOk (GF := GF) γ rc i r fl) := by
@@ -1652,16 +1744,31 @@ instance filterOk_persistent γ rc i r fl : Persistent (filterOk (GF := GF) γ r
 def obsOk (γ : GNames) (rc : RCtx GF) (i : SID) (r : Loc) (o : Loc) : IProp GF :=
   iprop(∃ (fl : GoFunc) (id : w64),
     o.[Observer, go!"channel"] ↦□ chan.nil ∗ o.[Observer, go!"blocking"] ↦□ false ∗
-    o.[Observer, go!"filter"] ↦□ fl ∗ o.[Observer, go!"id"] ↦□ id ∗ filterOk γ rc i r fl)
+    o.[Observer, go!"filter"] ↦□ fl ∗ o.[Observer, go!"id"] ↦□ id ∗ filterOk γ rc i r fl ∗ ⌜fl ≠ func.nil⌝)
 
 instance obsOk_persistent γ rc i r o : Persistent (obsOk (GF := GF) γ rc i r o) := by
   unfold obsOk; infer_instance
 
-/-- `observersLock`'s resource: the observers map, each registered observer `obsOk`. -/
+/-- (#68 H2b, helper lc) The registration counter's value at the observers map `mv`: `1` once it is not empty. -/
+def regN (mv : GMap w64 Loc) : Nat := if mv.size = 0 then 0 else 1
+
+theorem regN_le (mv : GMap w64 Loc) : regN mv ≤ 1 := by
+  unfold regN; split <;> omega
+
+theorem regN_insert (mv : GMap w64 Loc) (k : w64) (o : Loc) : regN (<[k := o]> mv) = 1 := by
+  unfold regN
+  have := GMap.map_size_nonzero_lookup (<[k := o]> mv) k o (by simp)
+  rw [if_neg (by omega)]
+
+theorem regN_pos (mv : GMap w64 Loc) (h : 1 ≤ regN mv) : 0 < mv.size := by
+  unfold regN at h; split at h <;> omega
+
+/-- `observersLock`'s resource: the observers map, each registered observer `obsOk`; (#68 H2b, helper lc) the
+registration counter's authority at `regN mv` (a fraction `q` of it). -/
 def observersP (γ : GNames) (rc : RCtx GF) (i : SID) (r : Loc) (q : Qp) : IProp GF :=
   iprop(∃ (m : GoMap) (mv : GMap w64 Loc),
     r.[Raft, go!"observers"] ↦{DFrac.own q} m ∗ m ↦${DFrac.own q} mv ∗
-    [∗map] _k ↦ o ∈ mv, obsOk γ rc i r o)
+    ([∗map] _k ↦ o ∈ mv, obsOk γ rc i r o) ∗ monoNatAuthOwn rc.dur.reg q (regN mv))
 
 /-! ## `isRaft` -/
 

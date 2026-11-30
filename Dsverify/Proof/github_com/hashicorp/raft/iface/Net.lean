@@ -475,6 +475,12 @@ theorem role_trivial (j : SID) (st : w32) : ⊢ (RaftHooks.trivial (GF := GF)).e
   iintro
   itrivial
 
+/-- (#68 H2b, helper lc) The trivial hooks' observation readiness. -/
+theorem ready_trivial (j : SID) : ⊢ (RaftHooks.trivial (GF := GF)).elect.ready j := by
+  simp only [RaftHooks.trivial]
+  iintro
+  itrivial
+
 /-- The trivial hooks' request annotations hold. -/
 theorem reqAnn_trivial (j : SID) (m : NetMsg) : ⊢ reqAnn (GF := GF) RaftHooks.trivial j m := by
   rcases m <;> (simp only [reqAnn, RaftHooks.trivial, NetHooks.trivial]; iintro; itrivial)

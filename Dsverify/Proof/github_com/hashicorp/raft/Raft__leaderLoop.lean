@@ -426,7 +426,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       ihave ⟨Hstv, Hmclose⟩ := ml_mainOwnAt_state' r γ rc i s' stLeader $$ Hm
       rw [show (Follower : val) = #stFollower from rfl]
       wp_apply (wp_setState r γ rc i stLeader stFollower s' tid) $$ [$Hr $Hstv $Htok] as ⟨Hstv, -, Htok⟩
-      · isplitr; · ipureintro; left; rfl
+      · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
         iapply ml_obsArg_follower γ i s'
       ihave Hm := Hmclose $$ %stFollower Hstv %(by decide)
       wp_for_post
@@ -1182,7 +1182,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         ihave ⟨Hstv, Hmclose⟩ := ml_mainOwnAt_state' r γ rc i s1 stLeader $$ Hm
         rw [show (Follower : val) = #stFollower from rfl]
         wp_apply (wp_setState r γ rc i stLeader stFollower s1 tid) $$ [$Hr $Hstv $Htok] as ⟨Hstv, -, Htok⟩
-        · isplitr; · ipureintro; left; rfl
+        · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
           iapply ml_obsArg_follower γ i s1
         ihave Hm := Hmclose $$ %stFollower Hstv %(by decide)
         wp_for_post
@@ -1239,7 +1239,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           rw [show (Follower : val) = #stFollower from rfl]
           wp_apply (wp_setState r γ rc i stLeader stFollower s' tid) $$ [$Hr $Hstv $Htok]
             as ⟨Hstv, -, Htok⟩
-          · isplitr; · ipureintro; left; rfl
+          · isplitr; · unfold ldrArg; ileft; ipureintro; left; rfl
             iapply ml_obsArg_follower γ i s'
           ihave Hm := Hmclose $$ %stFollower Hstv %(by decide)
           imod leader_retire r γ rc i s' stFollower s.term s'.log v T' sv
