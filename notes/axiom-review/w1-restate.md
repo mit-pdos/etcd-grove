@@ -930,3 +930,30 @@ difference; do not update). (2) Step 2 item 1: `git apply /shared/tmp/w1/e/{Abs,
 /shared/tmp/w1/e/TailCrashPure-ctx.patch` (all `--check` clean at `81951d330a`), `lean-check -a` each edited file
 in import order (`Abs`, `TailCrashPure`, `TailCrashW`, `TailCrash`, `TailCrashRep`), then item 2 (`PendStop`'s
 consumers break there, §23 (2): one commit with the reader).
+
+## 26. W1-F (2026-11-30): full build and the TCB checks green; step 2 untouched; START HERE for the next agent
+
+**Full build** `20261130-090511-463680` (`/shared/tmp/w1/build-f.log`), no targets (every root), at `266143ae1c`:
+green, 32139 jobs, lake exit 0. **TCB checks** (`LAKE_OPTS=--packages=/shared/tmp/manifest-d76f.json`, logs
+`/shared/tmp/w1/tcb-f-*.log`), none updated: `--check` matches `etc/tcb-baseline.txt` (355 axioms, 0 sorries,
+86 opaques); `wal-fsext` (12, 0, 2), `wal-safe` (18, 0, 3), `wal-tester` (11, 0, 2) match their baselines.
+
+**Step 2: nothing in Lean changed** (stopped at the coordinator's context limit). The five patches
+(`/shared/tmp/w1/e/{Abs,TailCrash,TailCrashRep,TailCrashW}.lean.patch`, `TailCrashPure-ctx.patch`) still pass
+`git apply --check` at `266143ae1c`.
+
+**Item 2, the form worked out (not written).** `StopAt` (`WalEncDecode.lean:279`) lets the reader accept a
+`Type`-0 record at the end and go on, so:
+- `lastDec_running` (`ReadAllDecode.lean:107`): `hend : StopAt …` ⊢ `LastDec C c D D.length (X ++ Y) last` with
+  `Y := (walDecodeFrom C true last (recFrames C (chainRecs C c D ++ X)).length (chainEnd …)).recs`; its head
+  has `typ = 0` (unfold `walDecodeFrom`: `stop` gives `[]`, `accept r` gives `r :: _` with `hend`).
+- `walDecodeFiles_running`: define that `Y` up front, apply `hLD`/`walDecodeFiles_core` at `X ++ Y`; conclude
+  `∃ Y, (∀ y ∈ Y.head?, y.typ = 0#64) ∧ recs = … ++ X ++ Y`.
+- `walDecodeFiles_running_end` (`ReadAllEnd.lean:128`): the decoder's `off`/`crc` are past `Y`, so they hold
+  only when `Y = []`: conclude `∃ Y, head typ 0 ∧ recs = … ∧ (Y = [] → off = … ∧ crc = …) ∧ Reach …` (`Reach`
+  is before `X`, unchanged). `walReadFiles_running`/`_end` (`ReadAllFiles.lean:64`, `ReadAllEnd.lean:222`)
+  carry the same `Y`; their users (`ReadAllLoopP:291`, `WAL__ReadAll:686`, `ReadAllPure:113`, ...) get
+  `Y = []` from the fold's success (a `Type`-0 head is `unexpectedType`).
+
+**START HERE (next agent):** step 2 items 1–2 as in §25 (2), with the form above; one commit when the
+affected leaves build (`etc/importers.py --leaves`). Items 3–4 as in §25 (item 4 trusted: report first).
