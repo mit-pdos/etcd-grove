@@ -126,12 +126,13 @@ local macro "msa_fetch" : tactic => `(tactic| (
   wp_apply wp_raftLog_entries _ s.logst _ _ Hlo $$ [Hlog]
     as %sl_e %es_e %err_e ⟨Hlog, Hentr⟩
   · iframe
+  icases ownRaftLog_fl _ _ $$ Hlog with ⟨%Hflc, Hlog⟩
   ihave Hphys := Hlogback $$ Hlog
   icases Hentr with (⟨%Herr_e, #HentsC0, %Hin, %Hpre⟩ | ⟨%Hsle, #Herr_e, #Hcut_e⟩)
   rotate_left
   · -- (D19i part 1) `ErrCompacted`: the application compacted past `pr.Next`; no entries, so
     -- `false` without `sendIfEmpty`, else a snapshot
-    obtain ⟨rfl, -⟩ := Hsle
+    obtain ⟨rfl, Hsle2⟩ := Hsle
     ihave #Hinit := isInitialized_access $$ Hpkg
     iNamed Hinit
     icombine Herr_e ErrCompacted gives %Heq_e
@@ -174,7 +175,10 @@ local macro "msa_fetch" : tactic => `(tactic| (
       obtain ⟨Htr, Hnc⟩ := Htr
       -- (2026-11-24, the lifetime law) a leader's term is past the attachment's floor
       icases ownRaftPhysC_t0 c r id s $$ Hphys with ⟨%Ht0l, Hphys⟩
-      wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (Ht0l.2 (.inl Hlead)) (by tr_none) $$ [Hphys]
+      wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (Ht0l.2 (.inl Hlead)) (by tr_none)
+          (fun p' hp' => by
+            rw [Hpvs] at hp'; cases hp'
+            have := Hflc.1; have := Hflc.2.1; word) $$ [Hphys]
         as %b %ms' %pvs' ⟨Hphys, %Hms', %Hmm'⟩
       · iframe
         try iexact Hcompact
@@ -490,6 +494,8 @@ theorem raft.maybeSendAppend.wp_proof
   icases ownRaftLog_nowrap _ _ $$ Hlog with ⟨%Hnw, Hlog⟩
   icases ownRaftLog_wf _ _ $$ Hlog with ⟨%Hlwf, Hlog⟩
   wp_apply wp_raftLog_term _ s.logst _ $$ [$Hlog] as %pterm %err ⟨Hlog, %Herr, %Hterm_at, -, #Hcut⟩
+  icases ownRaftLog_fl _ _ $$ Hlog with ⟨%Hflc, Hlog⟩
+  icases ownRaftLog_committed _ _ $$ Hlog with ⟨%Hcmc, Hlog⟩
   ihave Hphys := Hlogback $$ Hlog
   cases err with
   | ok eok =>
@@ -543,7 +549,20 @@ theorem raft.maybeSendAppend.wp_proof
     wp_auto
     -- (2026-11-24, the lifetime law) a leader's term is past the attachment's floor
     icases ownRaftPhysC_t0 c r id s $$ Hphys with ⟨%Ht0l, Hphys⟩
-    wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (Ht0l.2 (.inl Hlead)) (by tr_none) $$ [$Hphys $Hcompact]
+    -- (2026-11-30, T2 stage 2: F2) `Next - 1` below the base or below the floor: at most `committed`
+    have Hnxc : ∀ p', s.prvals !! to = some p' → uint.Z p'.next ≤ uint.Z s.logst.committed + 1 := by
+      intro p' hp'; rw [Hpvs] at hp'; cases hp'
+      obtain ⟨h1, h2, -, -, -⟩ := Hpok.1
+      have Hll := (show LogNoWrap s.logst from Hnw).logLast_Z
+      have := Hflc.1; have := Hflc.2.1; have := Hcmc.1.1
+      by_cases hr : (uint.Z s.logst.prev.index' ≤ uint.Z (p.next - W64 1) ∧
+          uint.Z (p.next - W64 1) ≤ uint.Z s.logst.prev.index' + (s.logst.sents.length : Int)
+            + (s.logst.uents.length : Int))
+      · by_cases hf : uint.Z s.logst.fl ≤ uint.Z (p.next - W64 1)
+        · exact absurd (Herr.2 hr hf) (fun h => by cases h)
+        · word
+      · word
+    wp_apply wp_raft_maybeSendSnapshot c r id s to pr Hto Hlk Hns Htz (Ht0l.2 (.inl Hlead)) (by tr_none) Hnxc $$ [$Hphys $Hcompact]
       as %b %ms' %pvs' ⟨Hphys, %Hms', %Hmm'⟩
     ihave HG : G ({ sendMsgs s ms' with prvals := pvs' } : NState).outbox $$ [HG]
     · rw [Hidx.eq Htr Hnc ({ sendMsgs s ms' with prvals := pvs' } : NState).outbox s.outbox]; iexact HG

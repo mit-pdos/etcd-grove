@@ -101,7 +101,7 @@ theorem raft.maybeSendSnapshot.wp_proof
     raft.maybeSendSnapshot.spec (GF := GF) (hG := hG) := by
   -- (Q8 stage 1, slice 5) `send`'s untraced instance (`TracedUntraced.lean`)
   have wp_raft_send := raft.send.untraced wp_raft_send
-  intro c r id s to pr Hto Hprto Hns Htz Hlt0 Htr
+  intro c r id s to pr Hto Hprto Hns Htz Hlt0 Htr Hnx
   wp_start as H
   iNamed H
   -- (U8 v2) the no-snapshot mode is off at raft's level, and the log's storage names are the ghost
@@ -206,7 +206,7 @@ theorem raft.maybeSendSnapshot.wp_proof
     wp_raft_logC
     -- `pr.BecomeSnapshot(sindex)`: borrow `pr` again, give it back at
     -- the new value
-    icases ownRaftPhysC_pr_upd c r id s to pr pp $$ Hphys %Hprto %Hpl with ⟨%Hok, %Hnw, Hpr, Hback⟩
+    icases ownRaftPhysC_pr_upd c r id s to pr pp $$ Hphys %Hprto %Hpl with ⟨%Hok, %Hak, %Hnw, Hpr, Hback⟩
     wp_apply wp_Progress_BecomeSnapshot $$ [$Hpr] as Hpr
     ihave Hphys := Hback $$ %(progressBecomeSnapshot pp sv.Metadata'.Index') Hpr %rfl
       %(fun Hl => by
@@ -215,6 +215,7 @@ theorem raft.maybeSendSnapshot.wp_proof
           exact H.becomeSnapshot Hnw (by
             obtain ⟨⟨-, -, Hcle⟩, -⟩ := Hcmb
             rw [Hnw.logLast_Z]; omega))
+      %(fun Hl Hf Hne => (Hak Hl Hf Hne).becomeSnapshot _ (Hnx pp Hpl))
     wp_apply raft.wp_load_idC $$ Hphys as Hphys
     wp_raft_logC
     -- `&pb.Message{To: new(to), Type: pb.MsgSnap.Enum(), Snapshot: snapshot}`: the message owns

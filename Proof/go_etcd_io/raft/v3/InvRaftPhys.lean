@@ -1946,6 +1946,16 @@ theorem ownRaftPhysC_prvals_ok (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s
   clear Hnw
   resealC c s
 
+/-- (2026-11-30, T2 stage 2) `HldOk`: a leader stepping as one leads itself. -/
+theorem ownRaftPhysC_hld (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
+      ⌜HldOk id s⌝ ∗ ownRaftPhysCV c V r id s := by
+  iintro H
+  iNamed_physC H
+  isplitr
+  · ipureintro; exact Hhld
+  resealC c s
+
 /-- Only a voter (of either half) is out of the follower role. -/
 theorem ownRaftPhysC_voter (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState) :
     ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
@@ -2799,20 +2809,21 @@ theorem ownRaftPhysC_pr_upd (r : Loc) (id : w64) (s : NState) (to : w64) (pr : L
       ⌜s.progress !! to = some pr⌝ -∗
       ⌜s.prvals !! to = some p⌝ -∗
       ⌜s.role = .leader → PrOkN s.gh.ns s.logst p⌝ ∗
-      -- (2026-11-30, T2 stage 2: F2) and `PrAk` but at the node itself
-      ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ s.lead → PrAk s to p⌝ ∗
+      -- (2026-11-30, T2 stage 2: F2) and `PrAk` but at the node itself (`s.lead` there: `HldOk`)
+      ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk s to p⌝ ∗
       ⌜LogNoWrap s.logst⌝ ∗
       ownProgress pr p ∗
       (∀ p', ownProgress pr p' -∗ ⌜p'.learner = p.learner⌝ -∗
          ⌜s.role = .leader → PrOkN s.gh.ns s.logst p'⌝ -∗
-         ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ s.lead → PrAk s to p'⌝ -∗
+         ⌜s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk s to p'⌝ -∗
          ownRaftPhysCV c V r id { s with prvals := <[to := p']> s.prvals }) := by
   iintro Hphys %Hlk %Hv
   icases ownRaftPhysC_prvals_ok c r id s $$ Hphys with ⟨%Hok, %Hnw, Hphys⟩
+  icases ownRaftPhysC_hld c r id s $$ Hphys with ⟨%Hhl, Hphys⟩
   isplitr
   · ipureintro; exact fun Hl => Hok.lookup Hl Hv
   isplitr
-  · ipureintro; exact fun Hl Hf Hne => Hok.lookupAk Hl Hf Hv Hne
+  · ipureintro; exact fun Hl Hf Hne => Hok.lookupAk Hl Hf Hv (by rw [Hhl Hl Hf]; exact Hne)
   isplitr
   · ipureintro; exact Hnw
   icases ownRaftPhysC_tracker_prvals c r id s $$ Hphys with ⟨%tv, Htrkf, Htrk, Hback⟩
@@ -2823,7 +2834,7 @@ theorem ownRaftPhysC_pr_upd (r : Loc) (id : w64) (s : NState) (to : w64) (pr : L
   iframe Hp
   iintro %p'' Hp %Hl %Hok' %Hak'
   ihave Htrk := Hpb $$ %p'' Hp %Hl
-  iapply Hback $$ Htrkf Htrk %(Hok.insert Hok' Hak')
+  iapply Hback $$ Htrkf Htrk %(Hok.insert Hok' (fun Hl Hf Hne => Hak' Hl Hf (by rw [← Hhl Hl Hf]; exact Hne)))
 
 /-- The log, at the state `s` records, put back at any state. This is the accessor for
 a function that changes the log (`appendEntry`'s `append`, `loadState`'s `committed`,

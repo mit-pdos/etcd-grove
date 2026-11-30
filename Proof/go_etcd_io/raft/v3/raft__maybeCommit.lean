@@ -111,7 +111,10 @@ theorem raft.maybeCommit.wp_proof
       · exact LogGhOk.of_fields Hgh0 rfl rfl rfl rfl rfl
           (hcm := Int.le_of_lt (of_decide_eq_true Hb.symm).2.1))
     %(by cases b <;> exact fun _ => logLast_le_of_fields rfl rfl rfl)
-    %(by cases b <;> exact fun _ _ => TermsKept.of_eq rfl rfl)
+    %(by
+      cases b
+      · exact fun _ _ => TermsKept.of_eq rfl rfl
+      · exact fun _ _ => TermsKept.of_eq rfl rfl (Int.le_of_lt (of_decide_eq_true Hb.symm).2.1))
   -- (Q8 stage 1, slice 3) the deferred `Commit` line, either mode, at the outcome
   have Hout : maybeCommitOut c s b N := ⟨Hq, by rw [Hb]; exact decide_eq_true_iff⟩
   icases trOwn_split _ _ $$ Hphys with ⟨Hown, Hback⟩

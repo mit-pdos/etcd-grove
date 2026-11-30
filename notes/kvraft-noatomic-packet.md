@@ -727,3 +727,41 @@ disjunct gaining `ls.snap = none`, or an invariant giving it): Spec text beyond 
   needs the snapshot at or past `Next` (`raftLog.snapshot`'s `c ≤ index`, a post change), or `msgF3 .snap` the same
   committed case (the snapshot is committed: `SnapOk`), with no Spec change.
 - (C) Exempting the snapshot state from F2 is not viable: a snapshot to an unrecorded peer is sent (the example above).
+
+**Step 2b under option (B) (2026-11-30, ninth session, continued; the lead chose (B)).** On `raft-tier2-t2-wip2/2026-11-30`
+(does not build yet). Done:
+- `Defs.lean`: `TermFromC ls T x := TermFromL ls T (max x (committed + 1))` (`.mono`, `.past`, `.of_le`, `.kept`);
+  `TermsKept` now also says the commit index is not lower (`.of_eq`/`.app` take it as a defaulted `hc`); `PrAk` over
+  `TermFromC`, its snapshot clause `TermFromC … 0` (all above the commit index); `PrAk.becomeSnapshot` takes `Next ≤
+  committed + 1`; new `PrAk.becomeProbe` (from replicate or snapshot, given `PrOk`, `LogNoWrap`) and
+  `PrAk.becomeReplicate_eq` (`Next = Match + 1`).
+- `InvRaftPhys.lean`: `ownRaftPhysC_hld` (reads `HldOk`); `ownRaftPhysC_pr_upd`'s `PrAk` guard is `to ≠ id` (not `to ≠
+  s.lead`; it converts through `HldOk`).
+- **Spec premise (internal; only caller `maybeSendAppend`):** `raft.maybeSendSnapshot.spec` gains `(∀ p, s.prvals !! to =
+  some p → uint.Z p.next ≤ uint.Z s.logst.committed + 1)`. *Today:* none. *With:* the peer's `Next` at most past the commit
+  index. *Why:* `BecomeSnapshot` keeps F2. *Risk:* `maybeSendAppend` proves it on both fallbacks (`Next - 1` below the
+  base, or below the floor: `term`'s iff, `entries`' `ErrCompacted`, `ownRaftLog_fl`/`_committed`). Ledger entry to write.
+- Patched and building: `restore`, `maybeCommit`, `handleHeartbeat` (`plogCommitTo_ge`), `handleAppendEntries` (follower),
+  `maybeSendSnapshot`, `appliedTo`, `MsgStorageAppendResp` (`logStableTo_termsKept`, new in `InvReadylog`), `InvRawnodeReady`
+  (`ownRaftPhysReady`'s `Hclose` takes the view's `TermsKept ∧ ak` premise, `%H6b`), `TracedRaftStep` (`StepNodeOk` moved
+  to a section with `[GoGlobalContext] [GoSemanticsFunctions]`: `PrvalsOk` now takes them; any statement using it outside
+  such a section hits "typeclass instance problem is stuck").
+- `stepLeader/Rest.lean`: `ownRaftPhys_pr_at` threads `PrAk` (guard `to ≠ id`), a `prak` macro (`Hak`, `.fields`, or
+  `.inl (Hrec Hne)`), the `MsgUnreachable`/`MsgSnapStatus` arms use `PrAk.becomeProbe`.
+
+*Left (from the last `lake build Proof.go_etcd_io.raft.v3.Link`, main tree):*
+1. `stepLeader/Rest.lean`: 525-526 (`MsgSnapStatus` reject: the `.fields` of the cleared `pendingSnapshot`), and the
+   `MsgAppResp` arms (1628 `MaybeUpdate`, 1653, 1667/1717 `BecomeReplicate`, 2258 `MaybeDecrTo`, 2282 `BecomeProbe`): add
+   to the `MsgAppResp` lemma a hypothesis `Hrec : m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) → (s.gh.ak !!
+   (m.From', s.term)).isSome` (passed by `stepLeader.lean` from `stepLeader.spec`'s step-1 premise) and give each arm
+   `.inl (Hrec …)`; an acceptance at `Index = 0` (unrecorded) changes nothing but the probe shortcut (`becomeReplicate_eq`).
+   Then RaftNoAx's own `stepLeader.lean`/`stepLeader/MsgProp.lean`.
+2. `raft__maybeSendAppend.lean` 598, 641, 651: the `SentEntries`/give-back sites after `pr_upd`'s new guard `to ≠ id`.
+3. `raft__switchToConfig.lean` 175 (`Hback`'s `PrvalsOk`: the premise "F2 of `pvs`" to add, internal) and
+   `applyConfChange` (`initProgress`: the leader's last entry of its term), their callers.
+4. The view's new premise (`TermsKept ∧ g.ak = s.gh.ak`, `%(fun _ _ => ⟨TermsKept.of_eq rfl rfl, rfl⟩)` or from the
+   `Ready`'s log change) at `InvNodeRun.lean` 127/509, `RawNode__acceptReady.lean` 836, `RawNode__HasReadyAbs.lean`
+   250/258; `RawNode__Bootstrap.lean` 422, `raft__appliedSnap.lean` 166, `TracedRaftStepRecvLeadAccGates.lean` 69 (to read).
+5. Then the modules downstream of these (not yet tried), the copies (`etc/gen-raft-tla.py`, `etc/copy-part.py`), full build,
+   the ledger entries (`loadState`, `maybeSendSnapshot`, `switchToConfig`, `applyConfChange`), steps 3 (F3 with the committed
+   case: `msgF3 .app/.snap` and `witE`'s case, per the lead) and 4.

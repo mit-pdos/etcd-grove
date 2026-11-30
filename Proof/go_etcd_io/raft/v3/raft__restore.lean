@@ -358,7 +358,7 @@ theorem raft.restore.wp_proof
     ihave Hphys := Hlogback $$ Hlog %(LogGhOk.of_fields Hgh0 rfl rfl rfl rfl rfl
       (hcm := plogCommitTo_ge _ _))
       %(fun _ => logLast_le_of_fields rfl rfl rfl)
-    %(fun _ _ => TermsKept.of_eq rfl rfl)
+      %(fun _ _ => TermsKept.of_eq rfl rfl (plogCommitTo_ge _ _))
     try wp_auto
     ihave Hcs : csOptA pc (DFrac.own 1) sv.Metadata'.ConfState' $$ []
     · iunfold csOptA; iright; iright; iexact Hcf

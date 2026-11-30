@@ -75,7 +75,7 @@ theorem raft.appliedTo.wp_proof
   obtain ⟨Hap, Hapl, Hapc, -, -⟩ := Hlv
   wp_auto
   ihave Hlog := Hlb $$ Hl
-  ihave Hphys := Hback $$ %s.logst Hlog %Hgh0 %(fun _ => Int.le_refl _)
+  ihave Hphys := Hback $$ %s.logst Hlog %Hgh0 %(fun _ => Int.le_refl _) %(fun _ _ => TermsKept.of_eq rfl rfl)
   ihave Hphys := ownRaftPhysCVW_eq c r id _ s (by cases s; rfl) $$ Hphys
   rw [Hap]
   generalize Hs1 : ({ s with logst := logAppliedTo s.logst index size } : NState) = s1
@@ -110,7 +110,7 @@ theorem raft.appliedTo.wp_proof
             simp only; rw [w64Max_spec]
             first | omega | (simp only [decide_eq_true_eq, decide_eq_false_iff_not] at *; omega))))
       %(fun _ => logLast_le_of_fields rfl rfl rfl)
-    %(fun _ _ => TermsKept.of_eq rfl rfl)
+      %(fun _ _ => TermsKept.of_eq rfl rfl)
     -- the state at the new `applied`, `s1`
     ihave Hphys := ownRaftPhysC_eq c _ _ _ s1 (by
         rw [← Hs1]; simp only [logAppliedTo, w64Max]
