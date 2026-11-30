@@ -270,9 +270,6 @@ theorem tRead_snoc_dropOp (h : List TOp) : tRead (h ++ [tDropOp h]) = tRead h :=
   rw [tRead_live, tRead_live, tLastHS_snoc_dropOp]
   rw [tLiveR_snoc_drop (tLastHS h).commit' (o := tDropOp h) rfl rfl]
 
-/-- The restart's history: the image, then its drop record when one is pending (`checkRestart`). -/
-def tRestartHist (h : List TOp) : List TOp := if tNeedsDrop h then h ++ [tDropOp h] else h
-
 theorem tRead_restartHist (h : List TOp) : tRead (tRestartHist h) = tRead h := by
   unfold tRestartHist; split
   · exact tRead_snoc_dropOp h

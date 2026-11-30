@@ -29,26 +29,6 @@ open Iris Iris.BI
 section pure
 variable [GooseExts]
 
-theorem foldl_tHsStep_term : ∀ (l : List TOp) (p : THs), uint.nat p.term' < 2 ^ 63 →
-    (∀ o ∈ l, tOpWf o) → uint.nat (l.foldl tHsStep p).term' < 2 ^ 63 := by
-  intro l
-  induction l with
-  | nil => intro p hp _; exact hp
-  | cons o l ih =>
-    intro p hp hl
-    simp only [List.foldl_cons]
-    apply ih _ _ (fun x hx => hl x (List.mem_cons_of_mem _ hx))
-    unfold tHsStep tPhsNext
-    split
-    · exact hp
-    · rename_i hsn
-      split
-      · exact hp
-      · exact (hl o (List.mem_cons_self ..)).2.2 (by simpa using hsn)
-
-theorem tLastHS_term {h : List TOp} (hw : tHistWf h) : uint.nat (tLastHS h).term' < 2 ^ 63 :=
-  foldl_tHsStep_term h tHs0 (by simp [tHs0]) hw
-
 theorem tFoldChkFrom_baseTerm : ∀ (L : List TOp) (s s' : TContents) {d : Bool}, tFoldChkFrom s L d = some s' →
     uint.nat s.baseTerm < 2 ^ 63 → (∀ o ∈ L, tOpWf o) → uint.nat s'.baseTerm < 2 ^ 63 := by
   intro L

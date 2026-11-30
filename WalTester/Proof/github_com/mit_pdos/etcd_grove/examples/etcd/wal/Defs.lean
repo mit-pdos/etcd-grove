@@ -230,6 +230,10 @@ def tNeedsDrop (h : List TOp) : Bool :=
   (h.reverse.takeWhile (fun o => !o.drop)).any
     (fun o => o.snap && decide (uint.nat (tLastHS h).commit' < uint.nat o.idx))
 
+/-- (R3-38) The restart's history: the image, then its drop record when one is pending (`checkRestart`'s
+`if needsDrop(im) { im = append(copyOps(im), walOp{drop: true, hs: walLastHS(im)}) }`). -/
+def tRestartHist (h : List TOp) : List TOp := if tNeedsDrop h then h ++ [tDropOp h] else h
+
 /-- The torn images of `walImgs` at position `j` (empty unless operation `j` is a `Save`): the
 first `k` entries of it, for `k ≤ |ents|`, but `k = |ents|` when its hard state is empty (that image
 is the next prefix). -/

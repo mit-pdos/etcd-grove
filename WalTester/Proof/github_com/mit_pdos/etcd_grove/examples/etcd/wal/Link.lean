@@ -559,6 +559,11 @@ theorem etcd_wal.wp_addCand :
   _root_.Perennial.EtcdGrove.etcd_wal.addCand.wp_proof
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_histEq
 
+theorem etcd_wal.wp_needsDrop :
+    _root_.Perennial.EtcdGrove.etcd_wal.needsDrop.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.EtcdGrove.etcd_wal.needsDrop.wp_proof
+    _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_walLastHS
+
 theorem etcd_wal.wp_checkRestart :
     _root_.Perennial.EtcdGrove.etcd_wal.checkRestart.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.etcd_wal.checkRestart.wp_proof
@@ -568,6 +573,8 @@ theorem etcd_wal.wp_checkRestart :
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_walReadCut
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_contentsEq
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_addCand
+    _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_needsDrop
+    _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_walLastHS
 
 theorem etcd_wal.wp_fits :
     _root_.Perennial.EtcdGrove.etcd_wal.fits.spec (GF := GF) (hG := hG) :=
@@ -689,11 +696,6 @@ theorem etcd_wal.wp_MainInvalid :
     _root_.Perennial.EtcdGrove.etcd_wal.Main.specInvalid (GF := GF) (hG := hG) :=
   _root_.Perennial.EtcdGrove.etcd_wal.Main.wp_proofInvalid
     _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_dirOk
-
-theorem etcd_wal.wp_needsDrop :
-    _root_.Perennial.EtcdGrove.etcd_wal.needsDrop.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.EtcdGrove.etcd_wal.needsDrop.wp_proof
-    _root_.Perennial.EtcdGrove.walTester.etcd_wal.wp_walLastHS
 
 end links
 

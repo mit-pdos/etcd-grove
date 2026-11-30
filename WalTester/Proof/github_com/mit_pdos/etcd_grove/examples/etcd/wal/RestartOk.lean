@@ -218,7 +218,7 @@ theorem tAddCand_keep (img : List TOp) (u p : w64) {img' : List TOp} {u' p' : w6
 theorem tCandNext_keep (o : TOracle) (c : TContents) (cd : TCand) {img' : List TOp} {u' p' : w64} :
     ∀ (imgs : List (List TOp)) (nx : List TCand), tHasCand nx img' u' p' →
       tHasCand (imgs.foldl (fun nx img => if tImgReads img cd.pur c then
-        tAddCand img (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
+        tAddCand (tRestartHist img) (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
         else nx) nx) img' u' p' := by
   intro imgs
   induction imgs with
@@ -234,8 +234,9 @@ theorem tCandNext_keep (o : TOracle) (c : TContents) (cd : TCand) {img' : List T
 theorem tCandNext_has (o : TOracle) (c : TContents) (cd : TCand) {img : List TOp} :
     ∀ (imgs : List (List TOp)) (nx : List TCand), img ∈ imgs → tImgReads img cd.pur c = true →
       tHasCand (imgs.foldl (fun nx img => if tImgReads img cd.pur c then
-        tAddCand img (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
-        else nx) nx) img (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur := by
+        tAddCand (tRestartHist img) (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
+        else nx) nx) (tRestartHist img) (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl)
+        cd.pur := by
   intro imgs
   induction imgs with
   | nil => intro nx h; cases h
@@ -262,8 +263,8 @@ theorem tCheckNext_fold_keep (o : TOracle) (c : TContents) {img' : List TOp} {u'
 theorem tCheckNext_has {o : TOracle} {c : TContents} {cd : TCand} {img : List TOp}
     (hcd : cd ∈ o.cands) (himg : img ∈ tImgs (tCandHist o cd) (tCandMark o cd))
     (hr : tImgReads img cd.pur c = true) :
-    tHasCand (tCheckNext o c) img (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl)
-      cd.pur := by
+    tHasCand (tCheckNext o c) (tRestartHist img)
+      (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur := by
   unfold tCheckNext
   obtain ⟨l1, l2, hl⟩ := List.append_of_mem hcd
   rw [hl, List.foldl_append, List.foldl_cons]
@@ -327,13 +328,13 @@ theorem tAddCand_in {P : List TOp → Prop} (img : List TOp) (u p : w64) (himg :
 
 /-- An image of a candidate's history of `o`. -/
 def tIsImg (o : TOracle) (h : List TOp) : Prop :=
-  ∃ cd ∈ o.cands, h ∈ tImgs (tCandHist o cd) (tCandMark o cd)
+  ∃ cd ∈ o.cands, ∃ img ∈ tImgs (tCandHist o cd) (tCandMark o cd), h = tRestartHist img
 
 theorem tCandNext_in (o : TOracle) (c : TContents) (cd : TCand) (hcd : cd ∈ o.cands) :
     ∀ (imgs : List (List TOp)) (nx : List TCand), (∀ i ∈ imgs, i ∈ tImgs (tCandHist o cd) (tCandMark o cd)) →
       tCandsIn (tIsImg o) nx →
       tCandsIn (tIsImg o) (imgs.foldl (fun nx img => if tImgReads img cd.pur c then
-        tAddCand img (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
+        tAddCand (tRestartHist img) (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
         else nx) nx) := by
   intro imgs
   induction imgs with
@@ -343,7 +344,7 @@ theorem tCandNext_in (o : TOracle) (c : TContents) (cd : TCand) (hcd : cd ∈ o.
     simp only [List.foldl_cons]
     apply ih _ (fun j hj => hi j (List.mem_cons_of_mem _ hj))
     split
-    · exact tAddCand_in _ _ _ ⟨cd, hcd, hi i (List.mem_cons_self ..)⟩ _ h
+    · exact tAddCand_in _ _ _ ⟨cd, hcd, i, hi i (List.mem_cons_self ..), rfl⟩ _ h
     · exact h
 
 /-- **`checkRestart`'s next candidates are images of the candidates' histories.** -/
@@ -361,20 +362,42 @@ theorem tCheckNext_imgs (o : TOracle) (c : TContents) : tCandsIn (tIsImg o) (tCh
     exact ih _ (fun x hx => hcs x (List.mem_cons_of_mem _ hx))
       (tCandNext_in o c cd (hcs cd (List.mem_cons_self ..)) _ _ (fun _ hi => hi) h)
 
+/-! ## The read's hard state -/
+
+/-- The hard-state step of `walLastHS`'s fold. -/
+def tHsStep (p : THs) (o : TOp) : THs := if o.snap || o.drop then p else tPhsNext p o.hs
+
+theorem foldl_tHsStep_term : ∀ (l : List TOp) (p : THs), uint.nat p.term' < 2 ^ 63 →
+    (∀ o ∈ l, tOpWf o) → uint.nat (l.foldl tHsStep p).term' < 2 ^ 63 := by
+  intro l
+  induction l with
+  | nil => intro p hp _; exact hp
+  | cons o l ih =>
+    intro p hp hl
+    simp only [List.foldl_cons]
+    apply ih _ _ (fun x hx => hl x (List.mem_cons_of_mem _ hx))
+    unfold tHsStep tPhsNext
+    split
+    · exact hp
+    · rename_i hsn
+      split
+      · exact hp
+      · exact (hl o (List.mem_cons_self ..)).2.2.2 (by revert hsn; cases o.snap <;> simp)
+
+theorem tLastHS_term {h : List TOp} (hw : tHistWf h) : uint.nat (tLastHS h).term' < 2 ^ 63 :=
+  foldl_tHsStep_term h tHs0 (by simp [tHs0]) hw
+
 /-- **The new oracle meets `checkRestart`'s premises again** (`tCheckWf`), within 1 GiB: its candidates
 are images of well-formed histories, short by the size bound. -/
 theorem tCheckWf_restart {o : TOracle} {c : TContents} (hw : tCheckWf o)
     (hs : tOrSmall (tCheckRestart o c)) : tCheckWf (tCheckRestart o c) := by
   refine ⟨Nat.zero_le _, fun c' hc' => ⟨?_, tOrSmall_hist_lt hs hc'⟩⟩
-  obtain ⟨cd, hcd, hi⟩ := tCheckNext_imgs o c c' hc'
+  obtain ⟨cd, hcd, img, hi, he⟩ := tCheckNext_imgs o c c' hc'
   show tHistWf (c'.h ++ [])
-  rw [List.append_nil]
-  exact tHistWf_of_mem_tImgs (hw.2 cd hcd).1 hi
+  rw [List.append_nil, he]
+  have hwi := tHistWf_of_mem_tImgs (hw.2 cd hcd).1 hi
+  exact tHistWf_restartHist hwi (tLastHS_term hwi)
 
-/-! ## The read's hard state -/
-
-/-- The hard-state step of `walLastHS`'s fold. -/
-def tHsStep (p : THs) (o : TOp) : THs := if o.snap || o.drop then p else tPhsNext p o.hs
 
 theorem tSaveSnap_hs (s : TContents) (idx term : w64) : (tSaveSnap s idx term).hs = s.hs := by
   unfold tSaveSnap; split <;> rfl
@@ -449,14 +472,20 @@ theorem tRead_hs {h : List TOp} {c : TContents} (hr : tRead h = some c) : c.hs =
 
 /-! ## The new oracle accounts for the WAL -/
 
+theorem tLastHS_restartHist (h : List TOp) : tLastHS (tRestartHist h) = tLastHS h := by
+  unfold tRestartHist; split
+  · exact tLastHS_snoc_dropOp h
+  · rfl
+
 /-- **The restart's new oracle accounts for the WAL** (see the file header): the image `img` of
-candidate `cd`'s history, the WAL's model, that reads `c` from the purged prefix 0, is a candidate `c'` of
+candidate `cd`'s history that reads `c` from the purged prefix 0, its drop record appended when one is
+pending (`tRestartHist img`, the WAL's model after `RecordSnapshotDrop`), is a candidate `c'` of
 `tCheckRestart o c` that accounts for the WAL state `d` as a running member's. -/
 theorem tRestart_ok {o : TOracle} {cd : TCand} {d : WalDur} {img : List TOp} {c : TContents}
     (hcd : cd ∈ o.cands) (hok : tCandOk o cd d) (himg : img ∈ tImgs (tCandHist o cd) (tCandMark o cd))
-    (hI : d.H.map WalOpG.toM = img.map absOp) (hr : tRead img = some c)
-    (hsim : tSim (img.map absOp) img.length) :
-    ∃ c' ∈ (tCheckRestart o c).cands, c'.h = img ∧ tMemOk (tCheckRestart o c) c' d ∧
+    (hI : d.H.map WalOpG.toM = (tRestartHist img).map absOp) (hr : tRead img = some c)
+    (hsim : tSim ((tRestartHist img).map absOp) (tRestartHist img).length) :
+    ∃ c' ∈ (tCheckRestart o c).cands, c'.h = tRestartHist img ∧ tMemOk (tCheckRestart o c) c' d ∧
       tMemHs (tCheckRestart o c) d ∧ tCandMark (tCheckRestart o c) c' = d.H.length ∧
       tCandOk (tCheckRestart o c) c' d := by
   have hreads : tImgReads img cd.pur c = true := by
@@ -466,14 +495,16 @@ theorem tRestart_ok {o : TOracle} {cd : TCand} {d : WalDur} {img : List TOp} {c 
   obtain ⟨c', hc', hh, hu, hp⟩ := tCheckNext_has hcd himg hreads
   obtain ⟨-, hpur, hcut, hunl, hsz, hwf⟩ := hok
   have hu' := Nat.le_trans hunl (Nat.le_trans (tRaiseUnl_ge o cd) hu)
-  have hlen : d.H.length = img.length := by
+  have hlen : d.H.length = (tRestartHist img).length := by
     have := congrArg List.length hI; simpa using this
   have hmem : tMemOk (tCheckRestart o c) c' d := by
     refine ⟨rfl, hc', rfl, ?_, Nat.le_trans hpur hp, Nat.le_trans hcut hp, hu', hsz, ?_, Nat.zero_le _, ?_⟩
     · show d.H.map WalOpG.toM = (c'.h ++ []).map absOp
       rw [List.append_nil, hh]; exact hI
     · show tHistWf (c'.h ++ [])
-      rw [List.append_nil, hh]; exact tHistWf_of_mem_tImgs hwf.1 himg
+      rw [List.append_nil, hh]
+      have hwi := tHistWf_of_mem_tImgs hwf.1 himg
+      exact tHistWf_restartHist hwi (tLastHS_term hwi)
     · show tSim ((c'.h ++ []).map absOp) (c'.h.length + uint.nat (W64 0))
       rw [List.append_nil, hh]; exact hsim
   have hmark : tCandMark (tCheckRestart o c) c' = d.H.length := by
@@ -481,7 +512,7 @@ theorem tRestart_ok {o : TOracle} {cd : TCand} {d : WalDur} {img : List TOp} {c 
     rw [hh, hlen]; rfl
   refine ⟨c', hc', hh, hmem, ?_, hmark, ?_⟩
   · show absHs c.hs = walLastHS (d.H.map WalOpG.toM)
-    rw [tRead_hs hr, hI, tLastHS_abs]
+    rw [tRead_hs hr, hI, ← tLastHS_restartHist img, tLastHS_abs]
   · have := tMemOk_candOk hmem (by simp [tCheckRestart])
     exact this
 

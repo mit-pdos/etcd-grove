@@ -56,11 +56,12 @@ def tImgReads (img : List TOp) (pur : w64) (c : TContents) : Bool :=
   (List.range (min (uint.nat pur) img.length + 1)).any
     (fun kk => decide (tReadCut img (W64 kk) = some c))
 
-/-- `checkRestart`'s step for candidate `cd`: each of its images that reads `c` added to `nx`. -/
+/-- `checkRestart`'s step for candidate `cd`: each of its images that reads `c` added to `nx`, with its drop
+record when one is pending (`tRestartHist`). -/
 def tCandNext (o : TOracle) (c : TContents) (nx : List TCand) (cd : TCand) : List TCand :=
   (tImgs (tCandHist o cd) (tCandMark o cd)).foldl
     (fun nx img => if tImgReads img cd.pur c then
-      tAddCand img (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
+      tAddCand (tRestartHist img) (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
       else nx) nx
 
 /-- `checkRestart`'s next candidates. -/
@@ -121,7 +122,7 @@ theorem tAddCand_none (img : List TOp) (unl pur : w64) : ∀ (cs : List TCand),
 theorem tCandNext_ne_nil (o : TOracle) (c : TContents) (cd : TCand) :
     ∀ (imgs : List (List TOp)) (nx : List TCand), nx ≠ [] →
       imgs.foldl (fun nx img => if tImgReads img cd.pur c then
-        tAddCand img (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
+        tAddCand (tRestartHist img) (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
         else nx) nx ≠ [] := by
   intro imgs
   induction imgs with
@@ -137,7 +138,7 @@ theorem tCandNext_ne_nil (o : TOracle) (c : TContents) (cd : TCand) :
 theorem tCandNext_of_reads (o : TOracle) (c : TContents) (cd : TCand) :
     ∀ (imgs : List (List TOp)) (nx : List TCand), (∃ img ∈ imgs, tImgReads img cd.pur c = true) →
       imgs.foldl (fun nx img => if tImgReads img cd.pur c then
-        tAddCand img (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
+        tAddCand (tRestartHist img) (tRaiseUnl (tImgs (tCandHist o cd) (tCandMark o cd)) o.opens cd.unl) cd.pur nx
         else nx) nx ≠ [] := by
   intro imgs
   induction imgs with
