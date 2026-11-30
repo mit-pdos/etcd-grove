@@ -84,6 +84,11 @@ structure NetHooks (GF : BundledGFunctors) where
   producer token, under the same names). Raft passes it to the client's response law (`core.respLaw`), so
   that the client knows on which channel the answer it lets raft make is sent. `True` by default. -/
   chan : SID → NetMsg → SpscNames → IProp GF := fun _ _ _ => iprop(True)
+  /-- (#68 H2b, helper fmc: Q1) `tie j pw`: raft's pending-write record of `j`'s running context is named `pw`
+  (`NewRaft` takes it, `srvDurInv` keeps it, `core.respLaw` gets it), so that the client knows the half it is lent
+  at an answer is the one the windows of its writes split. Persistent by use (always under `□`). `True` by
+  default. -/
+  tie : SID → GName → IProp GF := fun _ _ => iprop(True)
   /-- `tn j`: `j` received a TimeoutNow (persistent; the client reported its receipt). -/
   tn : SID → IProp GF
   term_pers : ∀ j t, Persistent (term j t)
@@ -202,6 +207,11 @@ def NetHooks.trivial : NetHooks GF where
 
 /-- **The hooks of a client that watches nothing** (the kits). -/
 def RaftHooks.trivial : RaftHooks GF := { net := NetHooks.trivial, elect := {}, commit := {} }
+
+/-- (#68 H2b, helper fmc: Q1) The trivial hooks' tie holds. -/
+theorem RaftHooks.tie_trivial (i : SID) (g : GName) : ⊢ □ (RaftHooks.trivial (GF := GF)).net.tie i g := by
+  simp only [RaftHooks.trivial, NetHooks.trivial]
+  iintro !>; itrivial
 
 end inst
 

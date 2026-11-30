@@ -198,10 +198,10 @@ theorem bootOpen {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLates
 /-- (hraft_robust R5) **Ending the boot**: the pin discarded at `none` (`bootOver`), `srvDurInv` from the raw
 invariant. -/
 theorem bootEnd {E : CoPset} (hE : ↑durN ⊆ E) (A : LogAbs) (lat : SnapLatest) :
-    imgLaw γ rc.hk rc.ownSS i ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗
+    imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw ∗ srvDurInvRaw γ rc i ∗ bootV rc A lat ∗
       (match lat with | none => iprop(True) | some (m, _) => applLb rc (uint.nat m.Index')) ⊢
     |NC={E}=> srvDurInv γ rc i := by
-  iintro ⟨#HIL, #Hi, Hv, Hla⟩ Hnc
+  iintro ⟨#HIL, #Htie, #Hi, Hv, Hla⟩ Hnc
   ihave Hi' := Hi
   unfold srvDurInvRaw
   imod (inv_nc_acc hE) $$ Hi' Hnc with ⟨Hnc, HX, Hcl⟩

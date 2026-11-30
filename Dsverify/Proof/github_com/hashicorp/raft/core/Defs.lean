@@ -1385,7 +1385,7 @@ instance srvDurInvRaw_persistent γ rc i : Persistent (srvDurInvRaw (GF := GF) �
 /-- (hraft_robust, R5 Q0) **`srvDurInv` after the boot**: the raw invariant (`raft_arm` allocates it, `NewRaft`
 and the crash law use it) with the boot over (`bootOver`). -/
 def srvDurInv (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(srvDurInvRaw γ rc i ∗ bootOver rc ∗ imgLaw γ rc.hk rc.ownSS i)
+  iprop(srvDurInvRaw γ rc i ∗ bootOver rc ∗ imgLaw γ rc.hk rc.ownSS i ∗ □ rc.hk.net.tie i rc.dur.pw)
 
 instance srvDurInv_persistent γ rc i : Persistent (srvDurInv (GF := GF) γ rc i) := by
   unfold srvDurInv; infer_instance
@@ -1460,7 +1460,7 @@ nothing takes `done := True` and keeps nothing (`respLaw_trivial`). -/
 def respLaw (γ : GNames) (rc : RCtx GF) (i : SID) : Prop :=
   ∀ (m : NetMsg) (ok : Bool) (rt : Nat) (A : LogAbs) (B : StableAbs) (im : Img) (γc : SpscNames),
     respFresh m ok rt A B → respFreshImg m ok rt im →
-    (rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
+    (rc.hk.net.tie i rc.dur.pw ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
         ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ⊢
       |={⊤ \ ↑durN}=> rc.hk.net.done i m ok rt ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
         (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
@@ -1470,7 +1470,7 @@ theorem respLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = Raft
   intro m ok rt A B im γc _ _
   rw [h]
   simp only [RaftHooks.trivial, NetHooks.trivial]
-  iintro ⟨-, -, HL, HS, Hq, Hpw⟩
+  iintro ⟨-, -, -, HL, HS, Hq, Hpw⟩
   imodintro
   iframe HL HS Hq
   iintro %r -

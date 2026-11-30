@@ -122,7 +122,14 @@ theorem img_masks_E {E : CoPset} (hk : ImgHooks GF) (hE : ↑gprotN ∪ ↑durN 
 /-- The client's image law, from `srvDurInv`. -/
 theorem srvDurInv_img : srvDurInv γ rc i ⊢ imgLaw γ rc.hk rc.ownSS i := by
   unfold srvDurInv
-  iintro ⟨-, -, #H⟩
+  iintro ⟨-, -, #H, -⟩
+  iexact H
+
+omit hRB in
+/-- (#68 H2b, helper fmc: Q1) The client's tie of the pending-write record's name, from `srvDurInv`. -/
+theorem srvDurInv_tie : srvDurInv γ rc i ⊢ □ rc.hk.net.tie i rc.dur.pw := by
+  unfold srvDurInv
+  iintro ⟨-, -, -, #H⟩
   iexact H
 
 theorem img_open' {E : CoPset} (e : ImgEv) (hm : ↑rc.hk.img.N ⊆ E ∧ ↑gprotN ⊆ E \ ↑rc.hk.img.N) :
@@ -3741,6 +3748,7 @@ theorem respFire (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (γc : SpscNam
     |NC={⊤}=> srvV rc s ∗ rc.hk.net.done i m ok rt ∗
       (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
   iintro ⟨#Hd, #HI, Hv, Hfl, Hch, Hpw⟩ Hnc
+  ihave #Htie := srvDurInv_tie γ rc i $$ Hd
   imod (durOpen γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full)) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
   ihave ⟨Hc, Hv, %Hag⟩ := durCore_srvVP_agree γ rc i X s none none $$ [Hc Hv]
   · iframe Hc; unfold srvV srvVP; iexact Hv
@@ -3766,7 +3774,7 @@ theorem respFire (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (γc : SpscNam
   iunfold durStores at Hs
   icases Hs with ⟨HL, HS, HSS, Hlat⟩
   imod (hlaw m ok rt X.A X.D im γc hfr hfi) $$ [Hfl Hch HL HS Hq Hpw] with ⟨Hdone, HL, HS, Hq, Hw⟩
-  · iframe
+  · iframe; iexact Htie
   imod Hcl $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hll0 Hbp Hq] [HL HS HSS Hlat] with -
   · iunfold durCore; iframe; isplitr; · ipureintro; exact Hp
     iunfold imgDur; iexists im; iframe Hq; ipureintro; exact him
@@ -3784,6 +3792,7 @@ theorem respFire_any (m : NetMsg) (ok : Bool) (rt : Nat) (γc : SpscNames) (hlaw
     |NC={⊤}=> rc.hk.net.done i m ok rt ∗
       (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
   iintro ⟨#Hd, Hfl, Hch, Hpw⟩ Hnc
+  ihave #Htie := srvDurInv_tie γ rc i $$ Hd
   imod (durOpen γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full)) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
   iunfold durCore at Hc
   icases Hc with ⟨Ho, Hdv, Hlc, Htc, Hcc, Hsv, Hst0, Htv, Hcv, %Hp, Hcomp, Hpend, Htp, Hdp, Hll0, Hbp, Him⟩
@@ -3792,7 +3801,7 @@ theorem respFire_any (m : NetMsg) (ok : Bool) (rt : Nat) (γc : SpscNames) (hlaw
   iunfold durStores at Hs
   icases Hs with ⟨HL, HS, HSS, Hlat⟩
   imod (hlaw m ok rt X.A X.D im γc (hf X.A X.D) (hfi im)) $$ [Hfl Hch HL HS Hq Hpw] with ⟨Hdone, HL, HS, Hq, Hw⟩
-  · iframe
+  · iframe; iexact Htie
   imod Hcl $$ %X [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hll0 Hbp Hq] [HL HS HSS Hlat] with -
   · iunfold durCore; iframe; isplitr; · ipureintro; exact Hp
     iunfold imgDur; iexists im; iframe Hq; ipureintro; exact him

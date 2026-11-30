@@ -2535,6 +2535,30 @@ kits mechanical (`ready_trivial`); `hraft_robust`/`hraft_nocrash_robust` print t
 - **Left**: the client (`LeadAcc`), plan in PROGRESS.md: real hooks (mirror/pending ghosts in `roleSI`), the
   role-equality invariant, the boot-view refutation, reading the crash state at the leader report; then drop `lead`.
 
+### Helper fmc (2026-11-30): the client's flight invariant, stopped at a gap in `respLaw`
+
+Branch `hraft-antithesis-h2b-fmc/2026-11-30` (notes only; `/shared/tmp/i68h2/fmc/{PROGRESS,PACKET}.md`). Nothing
+built; no axiom, premise, `sorry` or statement change.
+
+**The gap.** `respLaw γ rc i` is a pure `Prop` for any raft context `rc` with the deployment's hooks. It parks
+`ghostVar rc.dur.pw ½ none`. The freeze needs that half to conflict with the writer's window half at the tracer's
+context `tc.rc`. Nothing ties the two names: the hooks are fixed before `rc` exists, the chan token is minted at
+`tc.rc`, and `rc.dur` is allocated by the server program. The parked half therefore blocks no write, and neither the
+freeze nor any success reply of `rx` is provable. Proposed (hook class, packet Q1): a persistent hook
+`NetHooks.tie i rc.dur`, a premise of `NewRaft` kept by `isRaft` and given to `respLaw`, set once per server by
+the deployment.
+
+**Checked for after it** (PROGRESS's DESIGN):
+- The flight invariant is per epoch, with a map of pending wands, each holding its `pw` half. This covers the
+  flusher receiving between `Respond`'s send and the wand.
+- The flusher deposits first, then takes a `sent` phase's producer token. With it in hand, a not-ready select is
+  contradictory: the `in` channel has capacity 1, so `SndCommit` is excluded. This needs `0 < chanCap` in
+  `flightCell`.
+- The image is frozen through `antHooks`' `ar`/`cl`, which carry the deposit token, so `ant_imgLaw`'s write steps
+  see no outstanding answer.
+- `deliverOne` drops the old flight cell today, so `flushReply` must return the null cell's `flightR`.
+- Size with Q1: ~2-2.7k before the follower windows. fa's `AntOpenAt.appFol` is queued with `aeFol`.
+
 ### Helper fa (2026-11-30): `applyLaw` discharged over one hypothesis (the follower case), the FSM position ghost
 
 Branch `hraft-antithesis-h2b-fa/2026-11-30` (shared changes `/shared/tmp/i68h2/fa/SHARED.md`). No axiom, premise of a
@@ -2562,3 +2586,15 @@ and the kits untouched. ~0.8k lines (TracerApply.lean 0.62k).
    at the view, either the commit already reported (`Tok.cidx i c'`, `c ≤ c'`: the request's reply was reported) or
    the request in flight in the view covering `c`, with `sim_fsmApply`'s third arm's facts at a lower bound. Helper
    fm's flight design should give it (both disjuncts: after the reply's report the flight is gone).
+
+**Update (same day): Q1 approved and built** (`148b4ddcb6`, ~40 lines, hook class; fa's `c83ce580e3` merged first).
+- `NetHooks.tie i g` (default `True`); `srvDurInv` keeps `□ rc.hk.net.tie i rc.dur.pw`. `NewRaft` takes it after
+  `imgLaw`, and `respLaw`'s premise gets it.
+- Kits: `RaftHooks.tie_trivial`. Antithesis: `rcLaws` gives it to the server's `NewRaft` call. The deployment's tie
+  is still the default `True`.
+- All hraft targets and the antithesis `Link`/`SrvLawsLinked`/`TopLevelRobustness` build. The three theorems' axioms
+  are unchanged.
+
+Steps 1-4 were not started; this session's context ran out. The successor's recipe is in
+`/shared/tmp/i68h2/fmc/PROGRESS.md`: first the deployment's tie over a fourth per-server name in `SrvLawsLinked`
+(`dghostVar (γt i) discard (some pw)`, set by the per-context step), then the flight invariant.
