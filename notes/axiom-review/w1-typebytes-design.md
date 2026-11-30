@@ -1282,3 +1282,46 @@ entry or state record, so not a CRC record without data); today every producer i
    `walInvBody_syncPE` (`TornAt` on `g0` from `RepairEnd`'s torn disjunct, `TailTorn`'s `z0 = |stream|`), `TailSyncPendE`,
    `FdatasyncLentE`, `RepairFsync`.
 2. §22.1 steps 10-13 (the TEMP `sorry` goes with step 10).
+
+## 29. W1T-23 (2026-11-30): item 3's clause needs a form decision first (no Lean edit; WIP unchanged)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t23-wip.patch` (identical to `w1t22-wip.patch`; still holds the `-- W1T-19 TEMP` `sorry` in
+`ReadAllFiles`, never to be committed). The tree does not build: `TailSyncPendE:226` (step 8) and steps 10-11.
+Per-file status is §28.1's, unchanged.
+
+### 29.1 What item 3 needs that its approved form ("a kind-`true` clause in `LentOk`") does not give
+
+1. **The codec.** "`tg` a `RepairEnd` point" (or any form of "`TornAt` at `z0` survives `take tg`") is relative to a codec and
+   to the chain CRC `c = chainEnd C 0 (recsOfSegs C Mr d.metadata …)`, so to `C`, `Mr` and `s.wal !! dir`. `LentOk` and
+   `walLentRes` take none of them (`walLentRes T Ls tt`; 24 files name `walLentRes`). Only `tt` (= `tornIn C Mr s Ls`, passed
+   by `walTailsRes`) carries them.
+2. **What is true when.** Facts found this session (all from the definitions):
+   - an exact tail (`TailLast`) has `|g.bs| = |old|` and, by `ByteOk` (`w = s = false` past `wr`, `S.take z0 = old.take z0`,
+     `wr = z0` under `RepOld`), `g.bs.map (·.1) = lay.old`: so at registration (`walLentRes_regPend`, `TailReg:135`) and at a
+     crash-made layout the handle's bytes ARE `old`, and `TornAt` on them is `TailTorn`'s;
+   - `Repair`'s truncate (`TailAccW:275`, `tailLay … (rzSeg g0 true tg n)`) keeps `z0`, `cuts`, `old` (`tornIn_lay … rfl rfl
+     rfl`), so `TailTorn d lay` survives the truncate for free; what changes is the handle (`take tg`), and only
+     `syncLayP` (`old' = old.take wr ++ (g0.bs.drop wr).map fst`) makes the layout's torn-ness depend on it;
+   - `Repair` holds the handle's bytes `bs` at the truncate (`TailMetaRP Mr c o0 tg m bs`, `RepairTailDefs:42`, `o0 = wr`,
+     `c` the tail CRC), so `RepairEnd`'s torn disjunct gives it `TornAt (bs.map fst) o0 c → TornAt ((bs.take tg).map fst) o0 c`
+     there, in the invariant's own terms (`tailVar` pins `H, md, cuts, wr`, hence `c` and `z0`).
+3. **Recommended form (T): the clause in `tornIn`, not in `LentOk`.** `tornIn C Mr s Ls d := ∃ dur lay g, s.wal !! d = some
+   dur ∧ Ls !! d = some lay ∧ TailTorn C Mr dur lay ∧ (lay.segs.getLast? = some g → TornAt C (g.bs.map (·.1)) lay.z0 c)`.
+   It names the codec and the CRC; `TornReg` already makes every registered torn dir a kind-`true` lent one, so it says
+   exactly "Repair's handle stays torn". Cost: `Inv.lean`'s `tornIn_*` lemmas (only `tornIn_lay` needs a premise: the new
+   last segment's bytes torn); its 9 call-site files (`Append`, `CutAuLemmas`, `PurgeAuLemmas`, `TailAcc`, `TailAccW`,
+   `TailSyncIdle`, `TailSyncPend`, `TailSyncPendE`, `Inv`): the holders of the key or a kind-`false` token switch to the
+   `d ≠ dir ∧ tornIn` form (`walLentRes_tt_key`/`_tt_lent`, as `cutPE`'s `p = false` arm already does); the kind-`true`
+   truncate (`TailAccW`, generic in `ok`) takes the implication above as a premise of `walTail_truncFin`/the truncate
+   supply (`TruncSupRep`), given by `Repair` from `RepairEnd`; `walInvBody_syncPE` then gets `TornAt` on `g0` directly
+   (`tornAt_congr` from `wr = z0` for `TailTorn` of `syncLayP`'s layout; the F-Z arm by `tailZeros_not_tailTorn`), and
+   `walTailsRes_cutPE`'s `p = true` premise becomes the continuation's `TailTorn d lay → tornIn` of `lay'`. Step 11's VSE
+   insertion owes the handle clause from the exact tail (first bullet of 2).
+   Alternative (L), the approved place: `walLentRes` gains `C Mr s` so `LentOk` can state it (24 files' signatures, the
+   same truncate premise). Both internal; no spec text, axiom or trusted text.
+
+### 29.2 Next
+
+1. etcd-grove-03 confirms (T) (or (L)); then item 3 as in 29.1.3, step 8 (`walTailsRes_cutPE`, `walInvBody_syncPE`,
+   `TailSyncPendE`, `FdatasyncLentE`, `RepairFsync`), §22.1 steps 10-13.
