@@ -93,7 +93,7 @@ theorem accOk_replyVote (h : sim_replyVote.law) (cfg : Config) (i c : SID) (v : 
       (.ready (nameOf i) :: .cidx (nameOf i) cm :: .vote (nameOf i) T (nameOf c) :: [])
       (if g then [.fact (grantFactOf i c T)] else [])
       (fun σ => g = true → ∃ L b, σ.votes i T = some (c, L, b)) := by
-  intro S σ V hS hP hi hV htok hA
+  intro S σ V hS hP hR hi hV htok hA
   subst hV
   obtain ⟨k, hk⟩ := hS.nodes i hi
   obtain ⟨S', hT, hS', hg'⟩ := h cfg S σ V i c T li lt rt cm k g hS hP hi (htok (.ready (nameOf i)) (by simp)) hk.1
@@ -110,7 +110,7 @@ theorem accOk_replyAppendFail (h : sim_replyAppendFail.law) (cfg : Config) (i sr
     AccOk cfg i v (atNode (nameOf i) (evReply go!"append" (nameOf src) (aeReqOf T prev pt ents lci)
         (aeRespOf rt false) cm)) { v with flight := none }
       [.ready (nameOf i), .cidx (nameOf i) cm] [] (fun _ => True) := by
-  intro S σ V hS hP hi hV htok _
+  intro S σ V hS hP hR hi hV htok _
   subst hV
   obtain ⟨k, hk⟩ := hS.nodes i hi
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i src T prev pt ents lci rt cm k hS hP hi (htok (.ready (nameOf i)) (by simp)) hk.1 hrt
@@ -124,7 +124,7 @@ theorem accOk_replyPrevote (h : sim_replyPrevote.law) (cfg : Config) (i c : SID)
     (hg : g = true → c ≠ i ∧ v.cur.term ≤ T ∧ upToDate li lt v.cur.log) :
     AccOk cfg i v (atNode (nameOf i) (evReply go!"prevote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) v
       [.ready (nameOf i), .cidx (nameOf i) cm] [] (fun σ => c ∈ σ.srvs) := by
-  intro S σ V hS hP hi hV htok hc
+  intro S σ V hS hP hR hi hV htok hc
   subst hV
   obtain ⟨k, hk⟩ := hS.nodes i hi
   obtain ⟨S', hT, hS', -⟩ := h cfg S σ V i c T li lt rt cm k g hS hP hi (htok (.ready (nameOf i)) (by simp)) hc hk.1
@@ -141,7 +141,7 @@ theorem accOk_sendAppend (h : sim_sendAppend.law) (cfg : Config) (i j : SID) (v 
     AccOk cfg i v (atNode (nameOf i) (evSend kind (nameOf j) (aeReqOf T prev pt ents lci))) v
       [.ready (nameOf i), .leader (nameOf i) T, .recd T lci] [.recd T lci]
       (fun σ => j ∈ σ.srvs ∧ σ.leader T = some i ∧ AEok σ T prev pt ents lci ∧ lci ≤ (σ.srv i).dur.1) := by
-  intro S σ V hS hP hi hV htok hA
+  intro S σ V hS hP hR hi hV htok hA
   subst hV
   obtain ⟨hj, hl, hae, hcd⟩ := hA
   have hrec : S.over T = true ∨ RecI S T lci := htok (.recd T lci) (by simp)
@@ -252,7 +252,7 @@ theorem accOk_replyAppendOk (h : sim_replyAppendOk.law) (cfg : Config) (i src : 
       (.ready (nameOf i) :: .leader (nameOf src) v.dur.term :: w.toks i c)
       [.fact (ackFactOf i src v.dur.term (prev + ents.length)), .cidx (nameOf i) c]
       (ReplyOkA i src v prev pt ents lci c w) := by
-  intro S σ V hS hP hi hV htok hA
+  intro S σ V hS hP hR hi hV htok hA
   subst hV
   obtain ⟨k, hk⟩ := hS.nodes i hi
   obtain ⟨-, hl, hack, hae, hag, hcd, hwA⟩ := hA
@@ -292,27 +292,23 @@ def ApplyA (i : SID) (v : NodeV) (c : Nat) (w : CommitWhy) (src : SID) (prev pt 
       AEok σ v.cur.term prev pt ents lci ∧ agree v.cur.log (σ.llog v.cur.term) (prev + ents.length))
 
 /-- **fsm.apply** (`sim_fsmApply.law`): the entry `idx` is the next command (raft's `isFSM.Apply`), within
-the commit `c` read, for one of the three cases; the node's `Tok.cidx` minted. The follower case (the
-flight `src prev pt ents lci`) also needs the binding's `LedCommit` false at the node (`hLC`, sd's
-finding 3: the fixed-configuration invariant, `notes/hraft-antithesis-h2-refinement.md` §8, helper sg). -/
+the commit `c` read, for one of the three cases; the node's `Tok.cidx` minted. (Helper fx: the follower
+case no longer needs the binding's `LedCommit` false, sd's finding 3: `AccOk`'s `RunInv`.) -/
 theorem accOk_fsmApply (h : sim_fsmApply.law) (cfg : Config) (i : SID) (v : NodeV) (idx c : Nat) (e : PEntry)
     (w : CommitWhy) (src : SID) (prev pt : Nat) (ents : RLog) (lci : Nat)
     (hap : v.applied < idx) (hic : idx ≤ c) (hent : ent v.cur.log idx = some e) (hcmd : e.kind = kCommand)
     (hnc : ∀ q, v.applied < q → q < idx → ∀ e', ent v.cur.log q = some e' → e'.kind ≠ kCommand)
     (hwF : w = .follower → v.flight = some (aeFact src i v.cur.term prev pt ents lci) ∧ c ≤ lci ∧
       c ≤ prev + ents.length)
-    (hLC : w = .follower → ∀ (S : State) (σ : PState) (V : SID → NodeV) (k : Nat), Sim cfg S σ V → PInv σ →
-      V i = v → S.cfg.server[k]? = some (nameOf i) → S.ledCommit k c = .ok false)
     (hwL : ∀ T Q, w = .leader T Q → T ≤ v.cur.term) :
     AccOk cfg i v (atNode (nameOf i) (evApply idx e c)) { v with applied := idx }
       (.ready (nameOf i) :: w.toks i c) [.cidx (nameOf i) c] (ApplyA i v c w src prev pt ents lci) := by
-  intro S σ V hS hP hi hV htok hA
+  intro S σ V hS hP hR hi hV htok hA
   obtain ⟨k, hk⟩ := hS.nodes i hi
-  have hLC' := fun hw => hLC hw S σ V k hS hP hV hk.1
   subst hV
   obtain ⟨-, hcd, hwA, hfA⟩ := hA
   have hwhy : (c : Int) ≤ S.commitIndex[k]! ∨ (∃ T', T' ≤ (V i).cur.term ∧ LedOk S σ i T' c) ∨
-      (S.ledCommit k c = .ok false ∧ ∃ src prev pt ents lci,
+      (∃ src prev pt ents lci,
         (V i).flight = some (aeFact src i (V i).cur.term prev pt ents lci) ∧ c ≤ lci ∧ c ≤ prev + ents.length ∧
         σ.leader (V i).cur.term = some src ∧ σ.acked i (V i).cur.term (prev + ents.length) ∧
         AEok σ (V i).cur.term prev pt ents lci ∧
@@ -322,9 +318,9 @@ theorem accOk_fsmApply (h : sim_fsmApply.law) (cfg : Config) (i : SID) (v : Node
     · exact Or.inl h1
     · obtain ⟨f1, f2, f3⟩ := hwF h1
       obtain ⟨g1, g2, g3, g4⟩ := hfA h1
-      exact Or.inr (Or.inr ⟨hLC' h1, src, prev, pt, ents, lci, f1, f2, f3, g1, g2, g3, g4⟩)
+      exact Or.inr (Or.inr ⟨src, prev, pt, ents, lci, f1, f2, f3, g1, g2, g3, g4⟩)
     · exact Or.inr (Or.inl ⟨T, hwL T Q rfl, h1⟩)
-  obtain ⟨S', hT, hS', ht⟩ := h cfg S σ V i idx c k e hS hP hi (htok _ List.mem_cons_self) hk.1 hap hic hent
+  obtain ⟨S', hT, hS', ht⟩ := h cfg S σ V i idx c k e hS hP hR hi (htok _ List.mem_cons_self) hk.1 hap hic hent
     hcmd hnc hcd hwhy
   refine ⟨S', hT, hS', ?_⟩
   intro t ht'
@@ -375,7 +371,7 @@ theorem accOk_replyVoteLed (hm : sim_replyVoteMoved.law) (hu : sim_replyVote.law
       (.ready (nameOf i) :: .vote (nameOf i) T (nameOf c) :: ledToks i T' Q)
       ((if g then [.fact (grantFactOf i c T)] else []) ++ [.cidx (nameOf i) cm])
       (ReplyLedA i c T g go!"vote" cm T' Q) := by
-  intro S σ V hS hP hi hV htok hA
+  intro S σ V hS hP hR hi hV htok hA
   subst hV
   obtain ⟨k, hk⟩ := hS.nodes i hi
   obtain ⟨-, hc, hcd, hL, hv⟩ := hA
@@ -416,7 +412,7 @@ theorem accOk_replyPrevoteLed (hm : sim_replyVoteMoved.law) (hu : sim_replyPrevo
     (hg : g = true → c ≠ i ∧ v.cur.term ≤ T ∧ upToDate li lt v.cur.log) (hT' : T' ≤ v.cur.term) :
     AccOk cfg i v (atNode (nameOf i) (evReply go!"prevote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) v
       (.ready (nameOf i) :: ledToks i T' Q) [.cidx (nameOf i) cm] (ReplyLedA i c T g go!"prevote" cm T' Q) := by
-  intro S σ V hS hP hi hV htok hA
+  intro S σ V hS hP hR hi hV htok hA
   subst hV
   obtain ⟨k, hk⟩ := hS.nodes i hi
   obtain ⟨-, hc, hcd, hL, -⟩ := hA
@@ -453,7 +449,7 @@ theorem accOk_stableSetElect (h : sim_stableSetElect.law) (cfg : Config) (i : SI
       [.fact (voteFactOf i (v.dur.term + 1) v.dur.log.length (github_com.hashicorp.raft.proto.lastTerm v.dur.log))]
       (fun σ => cfg.preVote = false ∨ v.xfer = true ∨
         ((∀ j ∈ Q, j ∈ σ.srvs) ∧ σ.srvs.length < 2 * (Q.length + 1))) := by
-  intro S σ V hS hP hi hV htok hA
+  intro S σ V hS hP hR hi hV htok hA
   subst hV
   obtain ⟨k, hk⟩ := hS.nodes i hi
   have hmay : cfg.preVote = false ∨ (V i).xfer = true ∨
@@ -487,7 +483,7 @@ view records its membership in `tn`. -/
 theorem accOk_recvTimeoutNow (h : sim_noStep.law) (cfg : Config) (i j : SID) (v : NodeV) :
     AccOk cfg i v (atNode (nameOf i) (evRecv go!"timeoutnow" (nameOf j) {})) { v with tnIn := true }
       [.fact { type := go!"timeoutnow", src := nameOf j, dst := nameOf i }] [] (fun _ => True) := by
-  intro S σ V hS hP hi hV htok _
+  intro S σ V hS hP hR hi hV htok _
   subst hV
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i (evRecv go!"timeoutnow" (nameOf j) {}) hS hP hi
     (Or.inr ⟨rfl, rfl, htok _ List.mem_cons_self⟩) (by simp only [evRecv]; decide) rfl
@@ -501,7 +497,7 @@ theorem accOk_replyTimeoutNow (h : sim_replyTimeoutNow.law) (cfg : Config) (i : 
     (hc : v.tnIn = true → v.role = candidate) :
     AccOk cfg i v (atNode (nameOf i) (evReplyTN src)) { v with xfer := v.xfer || v.tnIn, tnIn := false }
       [.ready (nameOf i)] [] (fun _ => True) := by
-  intro S σ V hS hP hi hV htok _
+  intro S σ V hS hP hR hi hV htok _
   subst hV
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i src hS hP hi (htok _ List.mem_cons_self) hc
   exact ⟨S', hT, hS', by simp⟩

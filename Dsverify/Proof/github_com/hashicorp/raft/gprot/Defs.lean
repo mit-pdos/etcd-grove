@@ -21,6 +21,7 @@ module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Kinds
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Read
+public import Dsverify.Proof.github_com.hashicorp.raft.proto.RunInv
 public import Perennial.Proof.ProofPrelude
 public import Perennial.Ghost.GhostMap
 public import Perennial.Ghost.GhostVar
@@ -173,6 +174,12 @@ structure GNames where
   /-- (#68 H2b, hook R9) per server, its **image** (`Img`): `ghostVar`, half in the invariant (`ImgG`),
   a quarter in raft's crash state, a quarter with the client (`imgQ`). -/
   img : SID → GName
+  /-- (#68 H2b, helper fx) **The run fixes the configuration**: no configuration change is ever made
+  (`leaderAppendCfg_upd` needs `cfgFixed = false`, which raft's configuration-change entry points take as
+  their caller's permission, `core.cfgReqOk`), so the invariant keeps `proto.FixedCfg` (`GX`). A pure
+  parameter of the run, chosen at allocation (`alloc_names`): the kits, whose admin changes membership,
+  `false`; the traced deployment `true`. -/
+  cfgFixed : Bool
 
 def gprotN : Namespace := nroot.@"gprot"
 
@@ -263,10 +270,15 @@ def srvG (γ : GNames) (i : SID) (s : SState) : IProp GF := iprop(
   ghostVar (γ.slog i) (1 : Qp).half s.log ∗
   ghostVar (γ.cidx i) (1 : Qp).half s.cidx)
 
+/-- (#68 H2b, helper fx) **What the run keeps besides `PInv`**: the fixed configuration when the run fixes
+it (`GNames.cfgFixed`), and the leaders' own acknowledgements (`proto.LeaderSelfAck`: a term step of a
+leader takes its ack first, `setTerm_upd`, `electTerm_upd`). -/
+def GX (γ : GNames) (σ : PState) : Prop := (γ.cfgFixed = true → FixedCfg σ) ∧ LeaderSelfAck σ
+
 /-- The pure part: `PInv`, the fixed parameters (stage 4: the servers, the configuration
 decoding, the genesis), the kinds. -/
 def GInv (γ : GNames) (σ : PState) : Prop :=
-  PInv σ ∧ σ.srvs = γ.srvs ∧ σ.g = γ.g ∧ σ.cv = γ.cv ∧ IKinds σ ∧ (∀ j ∈ γ.srvs, j ≠ [])
+  PInv σ ∧ σ.srvs = γ.srvs ∧ σ.g = γ.g ∧ σ.cv = γ.cv ∧ IKinds σ ∧ (∀ j ∈ γ.srvs, j ≠ []) ∧ GX γ σ
 
 /-- The invariant at state `σ`. -/
 def InvBody (γ : GNames) (σ : PState) : IProp GF := iprop(
