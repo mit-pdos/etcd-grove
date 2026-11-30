@@ -1166,3 +1166,16 @@ no premise on it.
   program from its share (`ProgsLinked.lean`; rserver's `rsrvPc_crashBoot`); a malformed deployment by
   the same bridges at no address, every machine returning after its check (`wp_*Prog_bad`,
   `rserverBad_crashBoot`).
+
+## Antithesis's patches R1-R5 (#68 H2b, 2026-11-30)
+
+The fork takes Antithesis's five patches (`antithesishq/hashicorp-raft-formalized`, `antithesis-fm/patches/`
+at `abcc6e4`) in their form (the project lead's decision; notes/hraft-antithesis-plan.md, "H2b"), one
+commit per patch: R1 theirs (adds `state == Leader` to our term-only checks), R2 ours is line-for-line
+theirs, R3 as is, R4 (a, b, e, f, g) theirs, R5 theirs ("only forward": the commit index no longer moves
+back; `i68_commit_test.go` now passes, untagged). **R4 (c): ours kept** (the lead's decision): our rule is a
+strict fix of theirs, also rescanning for a newer configuration
+(`issues/hraft-installsnapshot-drops-newer-configuration`), identical on what their model observes (no
+membership changes). Their `setLastLog(0, 0)` after a discard is not taken (ours sets the snapshot's last
+entry); `getLastIndex`/`getLastEntry` agree; whether a raw `getLastLog` reader changes any observable step is
+not determined. **R4 (d): ours**, the same requests acked (`snapIdx <= lastApplied`, the proof's `applLb`).

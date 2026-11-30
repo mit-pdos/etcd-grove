@@ -76,6 +76,19 @@ action; spec/README "Storage": BoltDB's transactions). A torn `StoreLogs` (a pre
 is outside their model and so outside ours; in this stage, whose servers never crash and keep their
 stores in memory, it does not arise.
 
+**The raft verified** is our fork with Antithesis's five patches R1-R5 (`antithesis-fm/patches/` at
+`abcc6e4`) applied in their form (the project lead's decision, #68 Q3; notes/hraft-antithesis-plan.md, H2b),
+except patch R4 (c), the log kept or discarded at a snapshot's install: there the fork keeps its own rule,
+a strict fix of theirs (it also rescans the log for a configuration newer than the snapshot's,
+`issues/hraft-installsnapshot-drops-newer-configuration`), identical on everything their model observes,
+since their model has no membership changes (the lead's decision). Their `setLastLog(0, 0)` after a
+discard is a difference we did not take: the fork sets the last log entry to the snapshot's. Through
+`getLastIndex`/`getLastEntry` (the larger of the log's and the snapshot's last entry) the two agree;
+whether a reader of the raw `getLastLog` (`appendEntries`' conflict range, a later leader's replicator,
+`compactLogs`) makes any report differ is not determined. Patch R4 (d) is ours, the same requests acked
+(theirs adds `<= snapIdx` to our `<= lastApplied`, and `snapIdx <= lastApplied` always). In this stage no
+snapshot is taken or installed, so neither difference arises.
+
 **Premises**: none. The deployment is checked by the programs (above); the configuration (each
 server's raft options) is chosen by the programs and validated in Go (`raft.ValidateConfig`; an invalid
 one returns). `Robust` itself requires every machine to be a fresh Go process and the machines and the

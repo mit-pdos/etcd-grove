@@ -109,7 +109,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.Assumptions]
-variable [π : Net.NetProtoGS] [ρ : RemoteGS]
+variable [π : Net.NetProtoGS] [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
 
 theorem antithesis.wp_Client : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Client.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Client.wp_proof antithesis.wp_WellFormed _root_.Perennial.EtcdGrove.hraftnet.wp_Client
