@@ -74,6 +74,27 @@ theorem gcl_sint_eq_iff (a b : w64) : a = b ↔ sint.Z a = sint.Z b :=
 theorem getElem!_mem' {α : Type} [Inhabited α] {l : List α} {n : Nat} (h : n < l.length) : l[n]! ∈ l := by
   rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem h]; exact List.getElem_mem h
 
+/-- One step of `filterM`'s loop. -/
+def gcl_fstep {α : Type} (f : α → EvalM Bool) (out : List α) (x : α) : EvalM (List α) :=
+  do if (← f x) then pure (out ++ [x]) else pure out
+
+theorem gcl_filterM_eq {α : Type} (xs : List α) (f : α → EvalM Bool) :
+    filterM xs f = xs.foldlM (gcl_fstep f) [] := rfl
+
+theorem gcl_fold_step {α : Type} {xs : List α} {f : α → EvalM Bool} {k : Nat} {acc r : List α}
+    (hk : k < xs.length) (H : (xs.drop k).foldlM (gcl_fstep f) acc = .ok r) :
+    ∃ c, f xs[k] = .ok c ∧ (xs.drop (k + 1)).foldlM (gcl_fstep f) (if c then acc ++ [xs[k]] else acc) = .ok r := by
+  rw [List.drop_eq_getElem_cons hk, List.foldlM_cons] at H
+  obtain ⟨o, ho, H⟩ := bind_ok H
+  unfold gcl_fstep at ho
+  obtain ⟨c, hc, ho⟩ := bind_ok ho
+  refine ⟨c, hc, ?_⟩
+  cases c <;> simp only [Bool.false_eq_true, ite_false, ite_true, pure_ok, Except.ok.injEq] at ho <;> subst ho <;> simpa using H
+
+theorem gcl_fold_end {α : Type} {xs : List α} {g : List α → α → EvalM (List α)} {acc r : List α}
+    (H : (xs.drop xs.length).foldlM g acc = .ok r) : acc = r := by
+  rw [List.drop_length] at H; simpa using H
+
 end proof
 
 end HraftCheck
