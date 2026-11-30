@@ -11,6 +11,7 @@ module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.Link
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.CheckConfig
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Client
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.DefaultTiming
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Register
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.ReportRetry
@@ -97,6 +98,32 @@ theorem antithesis.wp_ServerNames : _root_.Perennial.github_com.hashicorp.raft.e
 theorem antithesis.wp_CheckConfig : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.CheckConfig.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.CheckConfig.wp_proof antithesis.wp_ServerNames _root_.Perennial.EtcdGrove.HraftCheck.wp_NewConfig
 
+theorem antithesis.wp_WellFormed : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.WellFormed.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.WellFormed.wp_proof _root_.Perennial.EtcdGrove.hraftnet.wp_WellFormed _root_.Perennial.EtcdGrove.hraftnet.wp_AddrOk _root_.Perennial.EtcdGrove.hraftnet.Deployment.wp_Addrs
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.Assumptions]
+variable [π : Net.NetProtoGS] [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
+variable [rsem : github_com.hashicorp.raft.Assumptions] [hRB : ReceiptBoundLe GF (2 ^ 62)] [NaInvG GF]
+
+theorem antithesis.wp_Client : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Client.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Client.wp_proof antithesis.wp_WellFormed _root_.Perennial.EtcdGrove.hraftnet.wp_Client
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.Assumptions]
+
 theorem antithesis.wp_DefaultTiming : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.DefaultTiming.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.DefaultTiming.wp_proof
 
@@ -127,9 +154,6 @@ theorem antithesis.wp_ReportRetry : _root_.Perennial.github_com.hashicorp.raft.e
 
 theorem antithesis.wp_ReportTimeout : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.ReportTimeout.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.ReportTimeout.wp_proof
-
-theorem antithesis.wp_WellFormed : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.WellFormed.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.WellFormed.wp_proof _root_.Perennial.EtcdGrove.hraftnet.wp_WellFormed _root_.Perennial.EtcdGrove.hraftnet.wp_AddrOk _root_.Perennial.EtcdGrove.hraftnet.Deployment.wp_Addrs
 
 end link
 

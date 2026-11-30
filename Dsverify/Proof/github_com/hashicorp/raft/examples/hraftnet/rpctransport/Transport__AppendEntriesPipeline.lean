@@ -36,7 +36,7 @@ theorem isPip_isPipeline
     (wp_pClose : github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Close.spec (GF := GF) (hG := hG))
     (p : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (j : github_com.hashicorp.raft.proto.SID) (T : Nat) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isPip p γ j T ⊢
-      github_com.hashicorp.raft.isPipeline (interface.mk (go.GoType.PointerType pipeline.ty) #p) γ j T := by
+      github_com.hashicorp.raft.isPipeline (interface.mk (go.GoType.PointerType pipeline.ty) #p) γ github_com.hashicorp.raft.RaftHooks.trivial j T := by
   iintro ⟨#Hpkg, #Hp⟩
   unfold github_com.hashicorp.raft.isPipeline
   isplitr
@@ -62,8 +62,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Appen
     (wp_pConsumer : github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Consumer.spec (GF := GF) (hG := hG))
     (wp_pClose : github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Close.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.AppendEntriesPipeline.spec (GF := GF) (hG := hG) := by
-  intro t γ snapP i W C id j T
-  wp_start as #Ht
+  intro t γ snapP wa i W C id j T
+  wp_start as ⟨#Ht, %Hwa⟩
   wp_auto
   wp_apply (chan.wp_make2 (V := Loc) (W64 128)) as %qch %γq ⟨#Hqc, %Hqcap, Hqown⟩
   · ipureintro; decide
@@ -73,7 +73,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Appen
   irename «$r0» => Hpp
   iStructNamed Hpp
   imod start_bag (futQ γ T) _ qch γq (by simp) $$ Hqc Hqown with #Hqb
-  imod start_bag (github_com.hashicorp.raft.pipeFut γ j T) _ cch γc (by simp) $$ Hcc Hcown with #Hcb
+  imod start_bag (github_com.hashicorp.raft.pipeFut γ github_com.hashicorp.raft.RaftHooks.trivial j T) _ cch γc (by simp) $$ Hcc Hcown with #Hcb
   imod alloc_broadcast_chan iprop(True) γcl cc $$ Hccc Hccown with Hcl
   icases ownBroadcastChan_open _ _ _ _ $$ Hcl with ⟨%γch, #Hcli, Hclh⟩
   ihave Hclp := ownBroadcastChan_close cc γcl iprop(True) .Pending γch $$ [$Hcli $Hclh]
@@ -90,8 +90,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Appen
   ipersist closeCh
   ihave #Hpip : isPip «$r0_ptr» γ j T $$ []
   · unfold isPip
-    iexists _, snapP, i, W, C, qch, cch, cc, γq, γc, γcl
+    iexists _, snapP, wa, i, W, C, qch, cch, cc, γq, γc, γcl
     iframe t target queue consumer closeCh Ht Hqb Hcb Hlock Hclu
+    try (ipureintro; exact Hwa)
   wp_bind (Fork _)
   iapply wp_fork
   · inext

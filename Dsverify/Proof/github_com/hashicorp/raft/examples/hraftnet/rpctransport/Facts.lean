@@ -73,7 +73,7 @@ def pvReqW (v : PreVoteReqV) (c : SID) (T : Nat) : Prop := uint.nat v.term = T �
 
 /-- `pvResp` over the wire answer `r`. -/
 def pvRespW (γ : GNames) (r : PreVoteRespV) (T : Nat) : IProp GF :=
-  iprop(⌜r.failed = true⌝ ∨ ⌜r.failed = false⌝ ∗
+  iprop(⌜r.failed = true ∧ ¬ unexpCmd <:+: r.err⌝ ∨ ⌜r.failed = false⌝ ∗
     (⌜uint.nat r.term = T⌝ ∨ termOk γ (uint.nat r.term)) ∗ ⌜∃ snd : SID, hdrIs r.hdr snd⌝)
 
 /-- `isReq` over the wire request `v` (the snapshot's bytes `v.data`, with their meaning `snapP`). -/
@@ -99,32 +99,43 @@ error message (the server's own errors, net/rpc's `errOk`). -/
 def answers (ok : List w8 → IProp GF) (Φ : List w8 → GoString → IProp GF) : IProp GF :=
   iprop((∀ rep, ok rep -∗ Φ rep []) ∗ (∀ msg : GoString, ⌜msg ≠ []⌝ -∗ Φ [] msg))
 
+/-- (#68 H2b) A wire answer's annotation: none for a failed call, else the channel's response
+annotation `(wa j).resp`. -/
+def wAnn (ca : ChanAnn GF) (m : NetMsg) (failed ok : Bool) (rt : Nat) : IProp GF :=
+  iprop(⌜failed = true⌝ ∨ ca.resp m ok rt)
+
 /-- **The service spec of server `j`'s `RaftRPC` receiver** (`snapP`, the FSMs' snapshot meaning):
 per method, the deposit of a valid request's encoding, whose success answers are the encodings of
-`j`'s answers with their facts. -/
-def raftSvc (γ : GNames) (snapP : Nat → List w8 → IProp GF) (j : SID) : net.rpc.MethodSpec GF :=
+`j`'s answers with their facts; (#68 H2b) the wire's annotations `wa j` (a `ChanAnn`: the request's
+`req`, a non-failed answer's `resp`). -/
+def raftSvc (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (j : SID) : net.rpc.MethodSpec GF :=
   fun m bs Φ =>
     if m = go!"AppendEntries" then
       iprop(∃ (v : AEReqV) (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap),
-        ⌜bs = encAEReq v⌝ ∗ aeReqW γ v snd T prev pt ents lci ss ∗
+        ⌜bs = encAEReq v⌝ ∗ aeReqW γ v snd T prev pt ents lci ss ∗ (wa j).req (.ae snd T prev pt ents lci) ∗
         answers (fun rep => iprop(∃ r : AERespV, ⌜rep = encAEResp r⌝ ∗
-          aeRespW γ r j T (prev + ents.length) (isHb prev ents lci) ss)) Φ)
+          aeRespW γ r j T (prev + ents.length) (isHb prev ents lci) ss ∗
+          wAnn (wa j) (.ae snd T prev pt ents lci) r.failed r.success (uint.nat r.term))) Φ)
     else if m = go!"RequestVote" then
       iprop(∃ (v : VoteReqV) (c : SID) (T li lt : Nat),
-        ⌜bs = encVoteReq v⌝ ∗ rvReqW γ v c T li lt ∗
-        answers (fun rep => iprop(∃ r : VoteRespV, ⌜rep = encVoteResp r⌝ ∗ rvRespW γ r j c T)) Φ)
+        ⌜bs = encVoteReq v⌝ ∗ rvReqW γ v c T li lt ∗ (wa j).req (.rv c T li lt) ∗
+        answers (fun rep => iprop(∃ r : VoteRespV, ⌜rep = encVoteResp r⌝ ∗ rvRespW γ r j c T ∗
+          wAnn (wa j) (.rv c T li lt) r.failed r.granted (uint.nat r.term))) Φ)
     else if m = go!"RequestPreVote" then
       iprop(∃ (v : PreVoteReqV) (c : SID) (T : Nat),
-        ⌜bs = encPreVoteReq v ∧ pvReqW v c T⌝ ∗
-        answers (fun rep => iprop(∃ r : PreVoteRespV, ⌜rep = encPreVoteResp r⌝ ∗ pvRespW γ r T)) Φ)
+        ⌜bs = encPreVoteReq v ∧ pvReqW v c T⌝ ∗ (wa j).req (.pv c T) ∗
+        answers (fun rep => iprop(∃ r : PreVoteRespV, ⌜rep = encPreVoteResp r⌝ ∗ pvRespW γ r T ∗
+          wAnn (wa j) (.pv c T) r.failed r.granted (uint.nat r.term))) Φ)
     else if m = go!"InstallSnapshot" then
       iprop(∃ (v : SnapReqV) (snd : SID) (T s st : Nat),
-        ⌜bs = encSnapReq v⌝ ∗ isReqW γ snapP v snd j T s st ∗
-        answers (fun rep => iprop(∃ r : SnapRespV, ⌜rep = encSnapResp r⌝ ∗ isRespW γ r)) Φ)
+        ⌜bs = encSnapReq v⌝ ∗ isReqW γ snapP v snd j T s st ∗ (wa j).req (.is snd T s st) ∗
+        answers (fun rep => iprop(∃ r : SnapRespV, ⌜rep = encSnapResp r⌝ ∗ isRespW γ r ∗
+          wAnn (wa j) (.is snd T s st) r.failed true (uint.nat r.term))) Φ)
     else if m = go!"TimeoutNow" then
       iprop(∃ (h : HdrV) (c : SID),
-        ⌜bs = encTimeoutReq h ∧ tnReqW h c⌝ ∗
-        answers (fun rep => iprop(∃ r : TimeoutRespV, ⌜rep = encTimeoutResp r⌝)) Φ)
+        ⌜bs = encTimeoutReq h ∧ tnReqW h c⌝ ∗ (wa j).req (.tn c) ∗
+        answers (fun rep => iprop(∃ r : TimeoutRespV, ⌜rep = encTimeoutResp r⌝ ∗
+          wAnn (wa j) (.tn c) r.failed true 0)) Φ)
     else iprop(False)
 
 end facts

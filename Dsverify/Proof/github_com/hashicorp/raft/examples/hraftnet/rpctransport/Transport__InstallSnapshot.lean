@@ -34,12 +34,12 @@ open github_com.hashicorp.raft.examples.hraftnet.rpctransport
 
 set_option goose.wp.extras true
 
-theorem raftSvc_InstallSnapshot (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF)
+theorem raftSvc_InstallSnapshot (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF)
     (j : github_com.hashicorp.raft.proto.SID) (bs : List w8) (Φ : List w8 → GoString → IProp GF) :
-    raftSvc (GF := GF) γ snapP j go!"InstallSnapshot" bs Φ ⊣⊢
+    raftSvc (GF := GF) γ snapP wa j go!"InstallSnapshot" bs Φ ⊣⊢
       iprop(∃ (v : SnapReqV) (snd : github_com.hashicorp.raft.proto.SID) (T s st : Nat),
-        ⌜bs = encSnapReq v⌝ ∗ isReqW γ snapP v snd j T s st ∗
-        answers (fun rep => iprop(∃ r : SnapRespV, ⌜rep = encSnapResp r⌝ ∗ isRespW γ r)) Φ) := by
+        ⌜bs = encSnapReq v⌝ ∗ isReqW γ snapP v snd j T s st ∗ (wa j).req (.is snd T s st) ∗
+        answers (fun rep => iprop(∃ r : SnapRespV, ⌜rep = encSnapResp r⌝ ∗ isRespW γ r ∗ wAnn (wa j) (.is snd T s st) r.failed true (uint.nat r.term))) Φ) := by
   unfold raftSvc
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
   exact .rfl
@@ -51,8 +51,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Insta
     (wp_SnapReqBound : github_com.hashicorp.raft.examples.hraftnet.rpctransport.SnapReqBound.spec (GF := GF) (hG := hG))
     (wp_ReadAll : github_com.hashicorp.raft.examples.snapstore.ReadAll.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.InstallSnapshot.spec (GF := GF) (hG := hG) := by
-  intro t γ snapP i W C id j args resp rq rp0 dq snd T s st b data
-  wp_start as ⟨#Ht, Hargs, Hrq, Hresp, Hstream⟩
+  intro t γ snapP wa i W C id j args resp rq rp0 dq snd T s st b data
+  wp_start as ⟨#Ht, Hargs, Hrq, Hresp, Hstream, Hwr⟩
   ihave #Ht2 := Ht
   iunfold isTrans at Ht2
   iNamed Ht2
@@ -82,12 +82,12 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Insta
     iframe Hresp
     iapply errStr_intro $$ HE
   (try wp_auto)
-  wp_apply (wp_send t γ snapP i W C j go!"InstallSnapshot" _ _
-      (okAns (fun rep => iprop(∃ r : SnapRespV, ⌜rep = encSnapResp r⌝ ∗ isRespW γ r))) iprop(True)
+  wp_apply (wp_send t γ snapP wa i W C j go!"InstallSnapshot" _ _
+      (okAns (fun rep => iprop(∃ r : SnapRespV, ⌜rep = encSnapResp r⌝ ∗ isRespW γ r ∗ wAnn (wa j) (.is snd T s st) r.failed true (uint.nat r.term)))) iprop(True)
       iprop(«$r0_ptr» ↦ (_root_.Perennial.zero_val SnapResp))
       (fun _ _ => iprop(∃ (w' : SnapResp) (r : SnapRespV), «$r0_ptr» ↦ w' ∗
-        snapRespOwn w' (DFrac.own 1) r ∗ isRespW γ r)))
-    $$ [$Ht $«$r0» Hw Hsi Hsa Hc0 Hc1 Hc2 Hsl HsnapP] as %err Herr
+        snapRespOwn w' (DFrac.own 1) r ∗ isRespW γ r ∗ wAnn (wa j) (.is snd T s st) r.failed true (uint.nat r.term))))
+    $$ [$Ht $«$r0» Hw Hsi Hsa Hc0 Hc1 Hc2 Hsl HsnapP Hwr] as %err Herr
   · isplitr
     · ipureintro
       refine ⟨by decide, by decide, by simp [interface.mkOk]⟩
@@ -109,7 +109,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Insta
           unfold maxReqN
           word
         isplitl
-        · iapply (raftSvc_InstallSnapshot γ snapP j _ _).2
+        · iapply (raftSvc_InstallSnapshot γ snapP wa j _ _).2
           iexists ⟨⟨rq.RPCHeader'.ProtocolVersion', snd, snd⟩, rq.SnapshotVersion', rq.Term', snd,
             rq.LastLogIndex', rq.LastLogTerm', pb, github_com.hashicorp.raft.encodeServers ss,
             rq.ConfigurationIndex', rq.Size', b⟩, snd, T, s, st
@@ -125,6 +125,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Insta
             · iexists ss
               iframe HsC
               ipureintro; rfl
+          isplitl [Hwr]; · iexact Hwr
           iapply answers_okAns
         · itrivial
     · imodintro
@@ -138,7 +139,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Insta
         iintro %w' Hw' Hown
         iexists w', r
         iframe
-  icases Herr with (⟨%He, %rep, %w', %r, Hrep, Hown, HR⟩ | #He)
+  icases Herr with (⟨%He, %rep, %w', %r, Hrep, Hown, HR, HA⟩ | ⟨#He, -⟩)
   · subst He
     wp_auto
     iunfold snapRespOwn at Hown
@@ -150,6 +151,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Insta
     · iunfold isRespW at HR
       icases HR with (%Hft | ⟨-, HRt⟩)
       · exfalso; rw [hfl] at Hft; exact Bool.false_ne_true Hft
+      iunfold wAnn at HA
+      icases HA with (%Hfa | HA)
+      · exfalso; first | exact Bool.false_ne_true Hfa | (rw [hfl] at Hfa; exact Bool.false_ne_true Hfa) | simp_all
       iunfold hdrOwn at Hhdr
       icases Hhdr with ⟨%Hpv3, Hi2, Ha2⟩
       iapply wp_fupd
@@ -167,7 +171,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Insta
       iframe
       simp only [github_com.hashicorp.raft.isResp]
       rw [HTe]
-      iframe HRt
+      iframe HRt HA
       iexists r.hdr.id, r.hdr.addr
       iframe Hi3 Ha3
     · wp_auto

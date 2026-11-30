@@ -16,6 +16,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.Raft__config
 public import Dsverify.Spec.github_com.hashicorp.raft.deferError__respond
 public import Dsverify.Proof.github_com.hashicorp.raft.DeferRespond
 public import Dsverify.Proof.github_com.hashicorp.raft.FsmBase
+public import Dsverify.Proof.github_com.hashicorp.raft.ChanLemmas
 
 @[expose] public section
 
@@ -79,8 +80,26 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
     · iexact applyBatch
     imodintro
     iintro %sl %e %k1 %Ψ Hps Hb HΨ
-    wp_auto_lc 3
+    wp_auto_lc 4
     imod prodS_send γ rc i e k1 sl $$ [$Hps $Hb] with ⟨%sent, Hp, HP, Hk⟩
+    -- (patch R3) the shutdown channel is never closed (`deadChan`): the check's default is taken
+    wp_apply_core chan.wp_select_nonblocking
+    isplit
+    · iapply BigAndL.bigAndL_singleton.2
+      simp only [chan.nonblockingClausePre]
+      iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, sch, γs
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · iapply is_bag_is_chan $$ Hsbag
+      unfold nonblockingRecvAu
+      isplit
+      · iapply bag_nonblocking_recv_au γs sch _ _ $$ Hlc4 Hsbag
+        inext
+        iintro %v HF
+        iexfalso; iexact HF
+      · itrivial
+    wp_auto
     wp_apply_core chan.wp_select_blocking
     iapply BigAndL.bigAndL_cons.2
     isplit

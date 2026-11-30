@@ -66,8 +66,28 @@ is a sequence of `HashicorpRaft` steps.
   AppendEntries with a call of its own (raft's documented fallback); W wraps the pipeline;
 - outside the model, not our choice (`HashicorpRaft.tla`, spec/README "Not covered"): membership changes
   and non-voters, the heartbeat fast path (heartbeats go through raft's main loop here),
-  `RestoreCommittedLogs`, a torn store write; and, as every theorem of the kit, graceful `Shutdown` (no
-  program calls it; notes/hraft-antithesis-plan.md, question 1).
+  `RestoreCommittedLogs`; and, as every theorem of the kit, graceful `Shutdown` (no program calls it;
+  notes/hraft-antithesis-plan.md, question 1).
+
+**Assumptions, Antithesis's** (the project lead's principle for #68, 2026-11-30: we make the assumptions
+Antithesis's model and harness make, and the plain-named theorem covers what they cover): **each store
+call is one atomic durable write**, in particular each `StoreLogs` (one `log.store` report, one model
+action; spec/README "Storage": BoltDB's transactions). A torn `StoreLogs` (a prefix of one batch durable)
+is outside their model and so outside ours; in this stage, whose servers never crash and keep their
+stores in memory, it does not arise.
+
+**The raft verified** is our fork with Antithesis's five patches R1-R5 (`antithesis-fm/patches/` at
+`abcc6e4`) applied in their form (the project lead's decision, #68 Q3; notes/hraft-antithesis-plan.md, H2b),
+except patch R4 (c), the log kept or discarded at a snapshot's install: there the fork keeps its own rule,
+a strict fix of theirs (it also rescans the log for a configuration newer than the snapshot's,
+`issues/hraft-installsnapshot-drops-newer-configuration`), identical on everything their model observes,
+since their model has no membership changes (the lead's decision). Their `setLastLog(0, 0)` after a
+discard is a difference we did not take: the fork sets the last log entry to the snapshot's. Through
+`getLastIndex`/`getLastEntry` (the larger of the log's and the snapshot's last entry) the two agree;
+whether a reader of the raw `getLastLog` (`appendEntries`' conflict range, a later leader's replicator,
+`compactLogs`) makes any report differ is not determined. Patch R4 (d) is ours, the same requests acked
+(theirs adds `<= snapIdx` to our `<= lastApplied`, and `snapIdx <= lastApplied` always). In this stage no
+snapshot is taken or installed, so neither difference arises.
 
 **Premises**: none. The deployment is checked by the programs (above); the configuration (each
 server's raft options) is chosen by the programs and validated in Go (`raft.ValidateConfig`; an invalid

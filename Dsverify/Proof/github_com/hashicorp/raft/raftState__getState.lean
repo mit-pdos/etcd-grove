@@ -31,7 +31,7 @@ open github_com.hashicorp.raft proto gprot
 theorem github_com.hashicorp.raft.raftState.getState.wp_proof :
     github_com.hashicorp.raft.raftState.getState.spec (GF := GF) (hG := hG) := by
   constructor
-  · intro r rc st
+  · intro r rc st q
     wp_start as ⟨#Hcell, Hg⟩
     wp_method_call; wp_call
     wp_auto

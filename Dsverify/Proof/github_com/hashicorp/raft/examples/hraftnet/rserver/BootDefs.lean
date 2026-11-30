@@ -238,13 +238,13 @@ def rsrvGen (K : HK GF) (j : Nat) : IProp GF :=
 snapshot meaning, the FSM's names, raft's crash-state names. (`names` unused before `NewRaft`.) -/
 def rcOf (K : HK GF) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GName) (dn : DurNames) : RCtx GF :=
   ⟨diskOwnL g, snapsOwn gs, snapP (K.γs n) (K.fcs n), diskOwnS g, service.fsmOwn alb,
-    service.respP (K.γs n) (K.fcs n) alb, rnames0, dn, true⟩
+    service.respP (K.γs n) (K.fcs n) alb, rnames0, dn, true, false, RaftHooks.trivial⟩
 
 /-- The raft context the stores' window families name (only its `dur`, `snapP` and `fx` matter to them). -/
 def rcW (K : HK GF) (n : Nat) (dn : DurNames) : RCtx GF :=
   ⟨fun _ => iprop(True), fun _ => iprop(True), snapP (K.γs n) (K.fcs n), fun _ => iprop(True),
     fun _ => iprop(True), fun _ _ => iprop(True),
-    rnames0, dn, true⟩
+    rnames0, dn, true, false, RaftHooks.trivial⟩
 
 /-- Raft is armed in this generation (persistent). -/
 def armedP (rg : RG) : IProp GF := dghostVar rg.γb DFrac.discard (2 : Nat)

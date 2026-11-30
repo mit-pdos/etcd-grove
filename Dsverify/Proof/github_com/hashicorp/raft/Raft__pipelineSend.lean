@@ -9,6 +9,7 @@ module
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__pipelineSend
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__setupAppendEntries
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getCurrentTerm
+public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getState
 public import Dsverify.Proof.github_com.hashicorp.raft.ReplNotify
 
 @[expose] public section
@@ -35,6 +36,7 @@ open github_com.hashicorp.raft github_com.hashicorp.raft.gprot proto
 theorem github_com.hashicorp.raft.Raft.pipelineSend.wp_proof
     (wp_StoreUint64 : sync.atomic.StoreUint64.spec (GF := GF) (hG := hG))
     (wp_setupAppendEntries : github_com.hashicorp.raft.Raft.setupAppendEntries.spec (GF := GF) (hG := hG))
+    (wp_getState : github_com.hashicorp.raft.raftState.getState.spec (GF := GF) (hG := hG))
     (wp_getCurrentTerm : github_com.hashicorp.raft.raftState.getCurrentTerm.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.pipelineSend.spec (GF := GF) (hG := hG) :=
   fun r γ rc i T j s pI nxt lastIndex tid => by
@@ -55,6 +57,14 @@ theorem github_com.hashicorp.raft.Raft.pipelineSend.wp_proof
   wp_auto
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
+  -- (patch R1) the node must still lead: `getState() != Leader` stops
+  ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
+  wp_apply wp_getState.2 $$ [$Hsc] as %st %Hst
+  wp_if_destruct
+  rotate_left
+  · -- not the leader: stop
+    iapply HΦ
+    iframe
   icases Hvalid with (#Hvalid | #Hstale)
   rotate_left
   · -- some read was of a later term: the term check stops

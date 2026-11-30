@@ -157,6 +157,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.newCountingReadCloser
 public import Dsverify.Proof.github_com.hashicorp.raft.newCountingReader
 public import Dsverify.Proof.github_com.hashicorp.raft.nextConfiguration
 public import Dsverify.Proof.github_com.hashicorp.raft.overrideNotifyBool
+public import Dsverify.Proof.github_com.hashicorp.raft.raftState__advanceLastSnapshot
 public import Dsverify.Proof.github_com.hashicorp.raft.raftState__getCommitIndex
 public import Dsverify.Proof.github_com.hashicorp.raft.raftState__getCurrentTerm
 public import Dsverify.Proof.github_com.hashicorp.raft.raftState__getLastApplied
@@ -419,6 +420,9 @@ theorem raft.raftState.wp_setCurrentTerm : github_com.hashicorp.raft.raftState.s
 theorem raft.raftState.wp_getLastLog : github_com.hashicorp.raft.raftState.getLastLog.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.raftState.getLastLog.wp_proof
 
+theorem raft.raftState.wp_getLastSnapshot : github_com.hashicorp.raft.raftState.getLastSnapshot.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.raftState.getLastSnapshot.wp_proof
+
 theorem raft.raftState.wp_setLastLog : github_com.hashicorp.raft.raftState.setLastLog.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.raftState.setLastLog.wp_proof
 
@@ -467,9 +471,6 @@ theorem raft.wp_overrideNotifyBool : github_com.hashicorp.raft.overrideNotifyBoo
 theorem raft.wp_cappedExponentialBackoff : github_com.hashicorp.raft.cappedExponentialBackoff.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.cappedExponentialBackoff.wp_proof raft.wp_min
 
-theorem raft.raftState.wp_getLastSnapshot : github_com.hashicorp.raft.raftState.getLastSnapshot.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.raftState.getLastSnapshot.wp_proof
-
 theorem raft.wp_asyncNotifyCh : github_com.hashicorp.raft.asyncNotifyCh.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.asyncNotifyCh.wp_proof
 
@@ -490,6 +491,9 @@ theorem raft.Raft.wp_pickServer : github_com.hashicorp.raft.Raft.pickServer.spec
 
 theorem raft.wp_nextConfiguration : github_com.hashicorp.raft.nextConfiguration.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.nextConfiguration.wp_proof raft.wp_checkConfiguration
+
+theorem raft.raftState.wp_advanceLastSnapshot : github_com.hashicorp.raft.raftState.advanceLastSnapshot.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.raftState.advanceLastSnapshot.wp_proof
 
 theorem raft.Raft.wp_requestConfigChange : github_com.hashicorp.raft.Raft.requestConfigChange.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.requestConfigChange.wp_proof _root_.Perennial.time.wp_After
@@ -592,7 +596,7 @@ theorem raft.raftState.wp_getCommitIndex : github_com.hashicorp.raft.raftState.g
   github_com.hashicorp.raft.raftState.getCommitIndex.wp_proof
 
 theorem raft.Raft.wp_appendEntries : github_com.hashicorp.raft.Raft.appendEntries.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.appendEntries.wp_proof raft.Raft.wp_getRPCHeader raft.raftState.wp_getCurrentTerm raft.raftState.wp_getLastIndex raft.raftState.wp_getState raft.Raft.wp_setState raft.Raft.wp_setCurrentTerm raft.Raft.wp_setLeader raft.raftState.wp_getLastEntry raft.raftState.wp_getLastLog raft.raftState.wp_setLastLog raft.Raft.wp_tryStageCommitIndex raft.Raft.wp_processConfigurationLogEntry raft.raftState.wp_getCommitIndex raft.raftState.wp_setCommitIndex raft.wp_min raft.Raft.wp_setCommittedConfiguration raft.Raft.wp_setLatestConfiguration raft.Raft.wp_processLogs raft.Raft.wp_setLastContact raft.RPC.wp_Respond _root_.Perennial.sync.atomic.Bool.wp_Load
+  github_com.hashicorp.raft.Raft.appendEntries.wp_proof raft.Raft.wp_getRPCHeader raft.raftState.wp_getCurrentTerm raft.raftState.wp_getLastIndex raft.raftState.wp_getState raft.Raft.wp_setState raft.Raft.wp_setCurrentTerm raft.Raft.wp_setLeader raft.raftState.wp_getLastEntry raft.raftState.wp_getLastLog raft.raftState.wp_getLastSnapshot raft.raftState.wp_setLastLog raft.Raft.wp_tryStageCommitIndex raft.Raft.wp_processConfigurationLogEntry raft.raftState.wp_getCommitIndex raft.raftState.wp_setCommitIndex raft.wp_min raft.Raft.wp_setCommittedConfiguration raft.Raft.wp_setLatestConfiguration raft.Raft.wp_processLogs raft.Raft.wp_setLastContact raft.RPC.wp_Respond _root_.Perennial.sync.atomic.Bool.wp_Load
 
 theorem raft.Raft.wp_persistVote : github_com.hashicorp.raft.Raft.persistVote.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.persistVote.wp_proof
@@ -667,7 +671,7 @@ theorem raft.commitment.wp_match : github_com.hashicorp.raft.commitment.match.sp
   github_com.hashicorp.raft.commitment.match.wp_proof raft.commitment.wp_recalculate
 
 theorem raft.Raft.wp_sendLatestSnapshot : github_com.hashicorp.raft.Raft.sendLatestSnapshot.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof _root_.Perennial.fmt.wp_Errorf _root_.Perennial.sync.atomic.wp_StoreUint64 raft.Raft.wp_getRPCHeader raft.wp_EncodeConfiguration raft.raftState.wp_getCurrentTerm raft.Raft.wp_handleStaleTerm raft.followerReplication.wp_setLastContact raft.commitment.wp_match
+  github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof _root_.Perennial.fmt.wp_Errorf _root_.Perennial.sync.atomic.wp_StoreUint64 raft.Raft.wp_getRPCHeader raft.wp_EncodeConfiguration raft.raftState.wp_getState raft.raftState.wp_getCurrentTerm raft.Raft.wp_handleStaleTerm raft.followerReplication.wp_setLastContact raft.commitment.wp_match
 
 theorem raft.wp_appendStats : github_com.hashicorp.raft.appendStats.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.appendStats.wp_proof
@@ -676,13 +680,13 @@ theorem raft.wp_updateLastAppended : github_com.hashicorp.raft.updateLastAppende
   github_com.hashicorp.raft.updateLastAppended.wp_proof _root_.Perennial.sync.atomic.wp_StoreUint64 raft.commitment.wp_match
 
 theorem raft.Raft.wp_replicateTo : github_com.hashicorp.raft.Raft.replicateTo.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.replicateTo.wp_proof _root_.Perennial.sync.atomic.wp_LoadUint64 _root_.Perennial.sync.atomic.wp_StoreUint64 _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_After raft.Raft.wp_setupAppendEntries raft.Raft.wp_sendLatestSnapshot raft.raftState.wp_getCurrentTerm raft.wp_appendStats raft.Raft.wp_handleStaleTerm raft.followerReplication.wp_setLastContact raft.wp_updateLastAppended raft.wp_backoff raft.wp_min raft.wp_max
+  github_com.hashicorp.raft.Raft.replicateTo.wp_proof _root_.Perennial.sync.atomic.wp_LoadUint64 _root_.Perennial.sync.atomic.wp_StoreUint64 _root_.Perennial.time.wp_Now _root_.Perennial.time.wp_After raft.Raft.wp_setupAppendEntries raft.Raft.wp_sendLatestSnapshot raft.raftState.wp_getState raft.raftState.wp_getCurrentTerm raft.wp_appendStats raft.Raft.wp_handleStaleTerm raft.followerReplication.wp_setLastContact raft.wp_updateLastAppended raft.wp_backoff raft.wp_min raft.wp_max
 
 theorem raft.Raft.wp_pipelineDecode : github_com.hashicorp.raft.Raft.pipelineDecode.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.pipelineDecode.wp_proof raft.wp_updateLastAppended raft.wp_appendStats raft.Raft.wp_handleStaleTerm raft.followerReplication.wp_setLastContact
 
 theorem raft.Raft.wp_pipelineSend : github_com.hashicorp.raft.Raft.pipelineSend.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.pipelineSend.wp_proof _root_.Perennial.sync.atomic.wp_StoreUint64 raft.Raft.wp_setupAppendEntries raft.raftState.wp_getCurrentTerm
+  github_com.hashicorp.raft.Raft.pipelineSend.wp_proof _root_.Perennial.sync.atomic.wp_StoreUint64 raft.Raft.wp_setupAppendEntries raft.raftState.wp_getState raft.raftState.wp_getCurrentTerm
 
 theorem raft.Raft.wp_pipelineReplicate : github_com.hashicorp.raft.Raft.pipelineReplicate.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.pipelineReplicate.wp_proof _root_.Perennial.sync.atomic.wp_LoadUint64 _root_.Perennial.fmt.wp_Errorf raft.deferError.wp_respond raft.raftState.wp_goFunc raft.Raft.wp_pipelineDecode raft.Raft.wp_pipelineSend raft.raftState.wp_getLastLog raft.Raft.wp_config raft.wp_randomTimeout
@@ -721,7 +725,7 @@ theorem raft.Raft.wp_shouldSnapshot : github_com.hashicorp.raft.Raft.shouldSnaps
   github_com.hashicorp.raft.Raft.shouldSnapshot.wp_proof raft.raftState.wp_getLastSnapshot raft.Raft.wp_config
 
 theorem raft.Raft.wp_takeSnapshot : github_com.hashicorp.raft.Raft.takeSnapshot.spec (GF := GF) (hG := hG) :=
-  github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof raft.raftState.wp_setLastSnapshot raft.Raft.wp_compactLogs raft.wp_getSnapshotVersion raft.deferError.wp_Error
+  github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof raft.raftState.wp_advanceLastSnapshot raft.Raft.wp_compactLogs raft.wp_getSnapshotVersion raft.deferError.wp_Error
 
 theorem raft.Raft.wp_runSnapshots : github_com.hashicorp.raft.Raft.runSnapshots.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.runSnapshots.wp_proof raft.Raft.wp_shouldSnapshot raft.Raft.wp_takeSnapshot raft.deferError.wp_respond raft.Raft.wp_config raft.wp_randomTimeout

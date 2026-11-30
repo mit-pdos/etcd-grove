@@ -25,11 +25,12 @@ open github_com.hashicorp.raft.examples.hraftnet.rpctransport
 
 /-- `t.AppendEntriesPipeline(id, j)`: a pipeline to `j` (of the replication goroutine's term `T`, a ghost parameter). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.AppendEntriesPipeline.spec : Prop :=
-  ∀ (t : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (i : github_com.hashicorp.raft.proto.SID) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (id : GoString) (j : github_com.hashicorp.raft.proto.SID) (T : Nat),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP i W C }}
+  ∀ (t : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (i : github_com.hashicorp.raft.proto.SID) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (id : GoString) (j : github_com.hashicorp.raft.proto.SID) (T : Nat),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP wa i W C ∗
+        ⌜wa = github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial⌝ }}
       (App (App (Val (t @!! go.GoType.PointerType Transport.ty @!! go!"AppendEntriesPipeline")) (Val #id)) (Val #(j : GoString)))
     {{ (p err : GoInterface), RET (PairV #p #err); ⌜err = interface.nil⌝ ∗
-        ∃ pI : GoInterfaceOk, ⌜p = GoInterface.ok pI⌝ ∗ github_com.hashicorp.raft.isPipeline pI γ j T }}
+        ∃ pI : GoInterfaceOk, ⌜p = GoInterface.ok pI⌝ ∗ github_com.hashicorp.raft.isPipeline pI γ github_com.hashicorp.raft.RaftHooks.trivial j T }}
 
 end spec
 
