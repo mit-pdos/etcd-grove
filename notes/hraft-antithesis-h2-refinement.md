@@ -2586,3 +2586,15 @@ and the kits untouched. ~0.8k lines (TracerApply.lean 0.62k).
    at the view, either the commit already reported (`Tok.cidx i c'`, `c ≤ c'`: the request's reply was reported) or
    the request in flight in the view covering `c`, with `sim_fsmApply`'s third arm's facts at a lower bound. Helper
    fm's flight design should give it (both disjuncts: after the reply's report the flight is gone).
+
+**Update (same day): Q1 approved and built** (`148b4ddcb6`, ~40 lines, hook class; fa's `c83ce580e3` merged first).
+- `NetHooks.tie i g` (default `True`); `srvDurInv` keeps `□ rc.hk.net.tie i rc.dur.pw`. `NewRaft` takes it after
+  `imgLaw`, and `respLaw`'s premise gets it.
+- Kits: `RaftHooks.tie_trivial`. Antithesis: `rcLaws` gives it to the server's `NewRaft` call. The deployment's tie
+  is still the default `True`.
+- All hraft targets and the antithesis `Link`/`SrvLawsLinked`/`TopLevelRobustness` build. The three theorems' axioms
+  are unchanged.
+
+Steps 1-4 were not started; this session's context ran out. The successor's recipe is in
+`/shared/tmp/i68h2/fmc/PROGRESS.md`: first the deployment's tie over a fourth per-server name in `SrvLawsLinked`
+(`dghostVar (γt i) discard (some pw)`, set by the per-context step), then the flight invariant.
