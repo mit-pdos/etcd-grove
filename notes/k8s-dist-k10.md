@@ -977,3 +977,46 @@ Recommendation: (b).
 2. Waiting on the coordinator's choice among (a)/(b)/(c) above. Then plan items 2 (model lemma; with (b), the
    UID branch's `rvOfMsgL` is `0`), 1, 3, 4, 5 as in K10-20's list.
 3. No premise of an exported spec has changed; `Serve.spec`'s text is unchanged.
+
+## K10-23 (2026-11-30): option (b) applied (`rvOfMsg` reads only the RV branch); plan item 2 started
+
+Decided by etcd-grove-03 (2026-11-30): K10-22's option (b).
+
+**Reachability (checked first).** `rvOfMsg` is called only by `HistoryRevs` (export.go), and `HistoryRevs` only
+by `Seeded.NoForeign` (export.go, a function no Go program calls; its Lean result feeds only `k8s.dist`'s
+`StoreCheck`/`Results`) and by `examples/k8s/dist/store.go` (`RunStore`'s check), besides tests (`grep` of every
+non-test `.go` under `examples/`). The single-process program (`examples/k8s/all`, `k8s_robust_single_process`'s
+`k8sProgram`) imports `k8setcd3` but reaches neither; nothing under `Proof/.../k8s/all` names them. So the
+change touches only the distributed program's behaviour, and that only on a message holding the pattern
+outside the RV branch, which the deployment never produces (2-byte UIDs): `HistoryRevs`' result is unchanged on
+every history the deployment makes.
+
+**Go diff** (`examples/k8s/etcd3/export.go`; new test `rvofmsg_test.go`, `TestRvOfMsg`: the RV branch reads 7,
+a UID message whose stored UID is `rvPatL ++ [0xff × 8]` (K10-22's case) reads 0, `""` reads 0):
+```
+-// rvOfMsg is the resource version a failed precondition's message names (preMsg), or 0.
++// rvOfMsg is the resource version a failed resource-version precondition's message names (preMsg's
++// second branch), or 0. A message that does not start as that branch's is 0: ... (K10-22).
+ func rvOfMsg(msg string) uint64 {
++	const h = "Precondition failed: ResourceVersion in precondition: "
++	if len(msg) < len(h) || msg[0:len(h)] != h {
++		return 0
++	}
+ 	const p = "ResourceVersion in object meta: "
+```
+`go vet` + `go test -count=1` of `examples/k8s/etcd3` (374s) and `examples/k8s/dist` (its own module): pass.
+`etc/goose.py --project k8s-apiserver --perennial /shared/perennial-f5be43244`: one file (`Code/.../k8s/etcd3.lean`,
+`rvOfMsg.impl`); `--check`: up to date.
+
+**Vocabulary, before → after** (`HistRevsDefs`; `rvOfMsg.spec`'s and `HistoryRevs.spec`'s texts unchanged, they
+name `rvOfMsgL`):
+- before: `def rvOfMsgL msg := match (List.range msg.length).find? (rvPatL <+: msg.drop ·) with | none => 0 | some i => (parseRVD (msg.drop (i + 32))).getD 0`
+- after: that body is `rvFindL msg`, and `def rvOfMsgL msg := if preRVHeadL <+: msg then rvFindL msg else 0`.
+- New lemmas: `rvOfMsgL_preMsgL_uid` (UID branch: `rvOfMsgL (preMsgL x o) = 0`, whatever `o.UID'` holds),
+  `rvOfMsgL_preMsgL_cases` (`0` or `o.ResourceVersion'`, given `x.PreRV'` shorter than the pattern).
+  `rvOfMsgL_preMsgL` keeps its statement. `rvOfMsg.wp_proof`: the guard's two cases added; the loop's lemmas
+  renamed `rvFindL_none`/`rvFindL_some`. `StoreDo`'s zero-output case: `rvFindL`, `ite_self` added to its `simp`.
+- Checked (`lean-check -a`, 0 errors): `HistRevsDefs`, `rvOfMsg`, `HistoryRevs`, `Calls`, `StoreDo`.
+
+With (b), plan item 2's `rvOfMsgL y.ErrMsg'` clause needs no UID fact: on `invalidOutL`'s precondition answers
+it is `rvOfMsgL_preMsgL_cases`, so `0` or the stored object's revision (`≤ ks.rv`).

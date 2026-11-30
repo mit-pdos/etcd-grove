@@ -3,11 +3,14 @@ Lean-first (no Rocq counterpart).
 
 # The vocabulary of `HistoryRevs`' spec (k8s-dist K9, `notes/k8s-dist-k9.md` §2.7)
 
-- `rvPatL`, `rvOfMsgL msg`: `rvOfMsg(msg)`: the resource version after the first occurrence of
-  `"ResourceVersion in object meta: "` in `msg` (`parseRV`), or `0`;
+- `rvPatL`, `rvOfMsgL msg`: `rvOfMsg(msg)`: on a message starting with `preRVHeadL` (`preMsgL`'s
+  resource-version branch), the resource version after the first occurrence of
+  `"ResourceVersion in object meta: "` in `msg` (`parseRV`, `rvFindL`); otherwise `0`;
 - `rvOfMsgL_preMsgL`: on a failed resource-version precondition's message (`preMsgL`, its RV branch),
   `rvOfMsg` reads the object's resource version back, when the precondition's string is shorter than
   the pattern (the generator's is a `rvString`: 0 or 8 bytes);
+- `rvOfMsgL_preMsgL_uid`, `rvOfMsgL_preMsgL_cases`: on the UID branch `rvOfMsg` is `0` (K10-23), so on
+  any precondition message it is `0` or the object's revision;
 - `decItemRVsL_encItemsL`: when the items `encItemsL os` decode at all (and their encoding is shorter
   than `2^64`), `decodeItemRVs` gives `os`' resource versions (the framing carries them);
 - `HistOpOk x y`: what `HistoryRevs` needs of one operation to name every revision `OpAnchors` asks
@@ -35,14 +38,20 @@ variable [GooseExts]
 /-- `rvOfMsg`'s pattern. -/
 def rvPatL : GoString := go!"ResourceVersion in object meta: "
 
-/-- `rvOfMsg(msg)`: the revision after the pattern's first occurrence, or `0`. -/
-def rvOfMsgL (msg : GoString) : w64 :=
+/-- `rvOfMsg`'s loop: the revision after the pattern's first occurrence, or `0`. -/
+def rvFindL (msg : GoString) : w64 :=
   match (List.range msg.length).find? (fun i => decide (rvPatL <+: msg.drop i)) with
   | none => 0
   | some i => (parseRVD (msg.drop (i + rvPatL.length))).getD 0
 
 /-- `preMsgL`'s fixed prefix on the resource-version branch. -/
 abbrev preRVHeadL : GoString := go!"Precondition failed: ResourceVersion in precondition: "
+
+/-- `rvOfMsg(msg)`: on a message starting with the resource-version branch's prefix, the revision
+after the pattern's first occurrence (`rvFindL`); otherwise `0` (K10-22: a UID message may hold the
+pattern inside the stored UID). -/
+def rvOfMsgL (msg : GoString) : w64 :=
+  if preRVHeadL <+: msg then rvFindL msg else 0
 
 /-- A prefix of `A ++ B` agrees with `A` where both are defined. -/
 theorem zip_eq_of_prefix_append {α : Type} [DecidableEq α] :
@@ -89,6 +98,8 @@ theorem rvOfMsgL_preMsgL (x : Input) (o : Obj) (hl : x.PreRV'.length < rvPatL.le
     rw [hmsg, ← List.append_assoc, ← List.append_assoc]
     exact List.drop_left' (by simp only [List.length_append, hC])
   unfold rvOfMsgL
+  simp only [show preRVHeadL <+: preMsgL x o by rw [hmsg]; exact List.prefix_append _ _, ↓reduceIte]
+  unfold rvFindL
   rw [show (List.range (preMsgL x o).length).find? (fun i => decide (rvPatL <+: (preMsgL x o).drop i))
       = some (preRVHeadL.length + x.PreRV'.length + 2) from ?_]
   · dsimp only
@@ -113,6 +124,29 @@ theorem rvOfMsgL_preMsgL (x : Input) (o : Obj) (hl : x.PreRV'.length < rvPatL.le
     rw [← List.drop_drop, List.drop_left, List.drop_append_of_le_length (by rw [hC]; omega)] at hp
     obtain ⟨q, hq, hne⟩ := sep_noPat
     exact hne (zip_eq_of_prefix_append _ _ _ hp q hq)
+
+/-- **On a failed UID precondition's message, `rvOfMsg` is `0`** (K10-23, option (b)): the message does not
+start with `preRVHeadL` (the two prefixes differ at byte 21), whatever the stored UID holds. -/
+theorem rvOfMsgL_preMsgL_uid (x : Input) (o : Obj)
+    (hb : (x.HasPreUID' && !decide (x.PreUID' = o.UID')) = true) : rvOfMsgL (preMsgL x o) = 0 := by
+  have hmsg : preMsgL x o = go!"Precondition failed: UID in precondition: " ++
+      (x.PreUID' ++ (go!", UID in object meta: " ++ o.UID')) := by
+    simp only [preMsgL, hb, ↓reduceIte, List.append_assoc]
+  have hn : ¬ preRVHeadL <+: preMsgL x o := by
+    rw [hmsg]
+    intro h
+    obtain ⟨q, hq, hne⟩ : ∃ q ∈ (go!"Precondition failed: UID in precondition: " : GoString).zip preRVHeadL,
+        q.1 ≠ q.2 := by decide
+    exact hne (zip_eq_of_prefix_append _ _ _ h q hq)
+  simp only [rvOfMsgL, hn, ↓reduceIte]
+
+/-- **`rvOfMsg` of any precondition message is `0` or the object's revision** (K10-23): the UID branch
+gives `0`, the resource-version branch the object's revision. -/
+theorem rvOfMsgL_preMsgL_cases (x : Input) (o : Obj) (hl : x.PreRV'.length < rvPatL.length) :
+    rvOfMsgL (preMsgL x o) = 0 ∨ rvOfMsgL (preMsgL x o) = o.ResourceVersion' := by
+  cases hb : (x.HasPreUID' && !decide (x.PreUID' = o.UID'))
+  · exact Or.inr (rvOfMsgL_preMsgL x o hl hb)
+  · exact Or.inl (rvOfMsgL_preMsgL_uid x o hb)
 
 /-- **A list's items that decode give their resource versions back.** -/
 theorem decItemRVsL_encItemsL (os : List Obj) (hl : (encItemsL os).length < 2 ^ 64)

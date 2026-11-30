@@ -246,7 +246,7 @@ theorem unkSO_post (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (hg : GenInA x 
         split at hm' <;> simp at hm'
       · show uint.nat (rvOfMsgL (zero_val Output).ErrMsg') < storeRevBound
         rw [eMsg]
-        simp only [rvOfMsgL, List.length_nil, List.range_zero, List.find?_nil]
+        simp only [rvOfMsgL, rvFindL, List.length_nil, List.range_zero, List.find?_nil, ite_self]
         decide
       · exact absurd he (by decide : ¬ (W64 4 : w64) = W64 0)
     isplitr
