@@ -106,42 +106,61 @@ theorem openWALFromSnapshot.wp_proof
   ihave #Hcf := cfg
   iStructNamedSuffix Hcf "F"
   -- `walsnap`: the snapshot argument's index and term, or nothing
-  wp_if_destruct
-  rcases so with _ | sn
-  rotate_left
-  · iunfold snapOpt at Hsnap
+  wp_bind (If _ _ _)
+  iapply (wp_wand (Φ := fun v => iprop(|={⊤}=> ⌜v = executeVal⌝ ∗ snapshot_ptr ↦ sp ∗ snapOpt sp dq so ∗
+      walSnapIdTerm (GF := GF) walsnap_ptr (snapPairOf so)))) $$ [snapshot Hsnap walsnap]
+  · rcases so with _ | sn
+    · -- `snapshot == nil`: `walsnap` stays zero
+      iunfold snapOpt at Hsnap
+      icases Hsnap with %Hspn
+      subst Hspn
+      wp_auto
+      iStructNamed walsnap
+      imod walSnapIdTerm_litF walsnap_ptr _ _ _ _ _ _ none none Hwsn rfl rfl $$ state Index Term ConfState
+        unknownFields sizeCache [] [] with #Hws
+      · iunfold recCell; ipureintro; rfl
+      · iunfold recCell; ipureintro; rfl
+      imodintro
+      isplitr
+      · ipureintro; trivial
+      iframe snapshot
+      isplitl []
+      · iunfold snapOpt; ipureintro; rfl
+      simp only [snapPairOf, Option.getD_none]
+      iexact Hws
+    -- `snapshot != nil`: its metadata's index and term
+    iunfold snapOpt at Hsnap
     iunfold ownSnapM at Hsnap
     iNamed Hsnap
-    exact absurd rfl Hnn
-  rcases so with _ | sn
-  · iunfold snapOpt at Hsnap
-    icases Hsnap with %Hspn
-    exact absurd Hspn (by assumption)
-  -- `snapshot != nil`: its metadata's index and term
-  iunfold snapOpt at Hsnap
-  iunfold ownSnapM at Hsnap
-  iNamed Hsnap
-  iStructNamed walsnap
+    rw [decide_eq_false Hnn]
+    wp_auto
+    iStructNamed walsnap
+    wp_apply hGI pm dq sn.Metadata' $$ [Hm] as Hm
+    · iframe
+    wp_apply hGT pm dq sn.Metadata' $$ [Hm] as Hm
+    · iframe
+    (try wp_auto)
+    ipersist «$r0»
+    ipersist «$r1»
+    imod walSnapIdTerm_litF walsnap_ptr _ _ _ _ _ _ (some sn.Metadata'.Index') (some sn.Metadata'.Term') Hwsn rfl rfl
+      $$ state Index Term ConfState unknownFields sizeCache [] [] with #Hws
+    · iunfold recCell; iexact «$r0»
+    · iunfold recCell; iexact «$r1»
+    imodintro
+    isplitr
+    · ipureintro; trivial
+    iframe snapshot
+    isplitr [Hws]
+    · iunfold snapOpt; iunfold ownSnapM
+      iexists ds, pm, uf
+      iframe; iframe #
+      ipureintro; exact Hnn
+    simp only [snapPairOf, Option.getD_some]
+    iexact Hws
+  iintro %v Hv
+  imod Hv with ⟨%hv, snapshot, Hsnap, #Hws⟩
+  subst hv
   wp_auto
-  ipersist «$r0»
-  ipersist «$r1»
-  imod walSnapIdTerm_litF walsnap_ptr _ _ _ _ _ _ (some sn.Metadata'.Index') (some sn.Metadata'.Term') Hwsn rfl rfl
-    $$ state Index Term ConfState unknownFields sizeCache «$r0» «$r1» with #Hws
-  ihave Hsnap : snapOpt sp dq (some sn) $$ [HD Hd HM Hm]
-  · iunfold snapOpt; iunfold ownSnapM
-    iexists ds, pm, uf
-    iframe; iframe #
-    ipureintro; exact Hnn
-  generalize (some sn) = so at *
-  rotate_left
-  -- `snapshot == nil`: `walsnap` stays zero
-  iStructNamed walsnap
-  imod walSnapIdTerm_litF walsnap_ptr _ _ _ _ _ _ none none Hwsn rfl rfl $$ state Index Term ConfState
-    unknownFields sizeCache [] [] with #Hws
-  · ipureintro; rfl
-  · ipureintro; rfl
-  wp_auto
-  generalize (none : Option SnapshotM) = so at *
   all_goals sorry
 
 end proof
