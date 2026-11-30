@@ -142,12 +142,13 @@ def bootFirstIs (x : GoInterfaceOk) (own : github_com.hashicorp.raft.LogAbs → 
 
 /-- **The report of `fsm.apply`** (the caller's step): raft applies the committed command `e` at `k`, the
 next after `k0` (`isFSM`'s `Apply` premises), the server's commit index read as `c` (with its
-provenance); the report `evApply(k, entOf e, c)` keeps the FSM's state. -/
+provenance; #68 H2b, helper ci: at least `k`, from raft's `cidxLb`, `Raft.CommitIndex`); the report `evApply(k, entOf e, c)` keeps the FSM's state. -/
 def applyLaw (tc : TracerCtx GF) (fsmOwn : Nat → IProp GF) : IProp GF :=
   iprop(□ ∀ (k0 k : Nat) (e : github_com.hashicorp.raft.proto.Entry) (c : w64) (r : Nat),
     fsmOwn k0 -∗ ⌜k0 < k ∧ e.kind = github_com.hashicorp.raft.proto.kCommand⌝ -∗
     github_com.hashicorp.raft.gprot.CIdx tc.γ k e -∗ github_com.hashicorp.raft.gprot.durLb tc.γ tc.i k -∗
     github_com.hashicorp.raft.noCmdBetween tc.γ k0 k -∗ cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗
+    ⌜k ≤ uint.nat c⌝ -∗
     emitStep tc.sc (evApplyV (W64 k) (entOf e) c) r (fun r' => iprop(tc.sc.R r' ∗ fsmOwn k0)))
 
 instance applyLaw_persistent (tc : TracerCtx GF) (fsmOwn : Nat → IProp GF) :

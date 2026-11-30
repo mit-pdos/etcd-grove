@@ -1519,7 +1519,8 @@ Then: ~~the server program (`Server`/`server`)~~ done (helper sv, below: over hy
   ~~The deployment's start, `srvArm`, `TopLevelRobustness.lean`'s composition~~ done (helper tp, below): `hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law)`; **left: `antSrvLaws.law`** (the tracer's caller laws but raft's image law, at the start's choices `antT`; helpers rw, rf), then the one-line theorem and its TCB collection. **Helper lw (below): `antSrvLaws.law` from `antOpenLaws`** (`antSrvLaws_of`; left: `LeadAcc`, `RvSendH`/`RvRetH`/`PvSendH`/`TnSendH`, `aeLaw`, `rxLaws`, `applyLaw`, ~~`bootLaw`~~ (done, helper bt, below), the store laws), `hraft_antithesis_robust_nocrash_of'`.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); ~~open: who draws, the admin's context over a fixed configuration, the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4)~~ done (helper sv, below).
 
-Helper ap: `isFSM`'s `Restore` row under `noSnap = false` done (raft's two callers show it from `snapNone`); the
+Helper ci: the monotone commit-index bound done (`cidxLb`, `isFSM`'s `cLb`, `CommitIndex()`'s `k ≤ c`, `applyLaw`
+takes `k ≤ c`): "Helper ci". Helper ap: `isFSM`'s `Restore` row under `noSnap = false` done (raft's two callers show it from `snapNone`); the
 monotone commit-index bound sized at 0.9-1.3k raft-side (the leader's commit step needs the commitment's index monotone
 with a main-goroutine lower bound tied to `s.cidx`, and a `commitCh` predicate), so stopped; `applyLaw` waits on it
 ("Helper ap").
@@ -2104,3 +2105,43 @@ Shared shapes changed (for rl/ci and the lead): `bootLaw`'s arguments, `Tracer.B
 and `antV_*` wrappers' token premise (a new caller of `antV_report`/`antV_reportKeep`/`antV_write`/`antV_keep*` must pass
 the node's readiness, as `iframe … Hrd`), `InmemStore`'s specs, `BMono`'s node index, `SimLaws.readyStep`.
 
+
+### Helper ci (2026-11-30): the monotone commit-index lower bound (ap's item 2), raft side, proved
+
+Branch `hraft-antithesis-h2b-ci/2026-11-30`. No axiom, premise or `sorry`; no `TopLevel*` text change;
+`hraft_robust`/`hraft_nocrash_robust` print `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`, as
+before. All hraft targets, the antithesis tree (Link, TopLevelRobustness, SrvLawsLinked) and snapstore built on the
+VM. ~0.6k lines changed (ap estimated 0.9-1.3k). Shared shapes: `/shared/tmp/i68h2/ci/SHARED.md`.
+
+**What a client gets.** `cidxLb rc k` (`monoNatLbOwn rc.dur.ci k`, a new `DurNames` field, so the client names it
+before `NewRaft`; authority in `cidxCell`). `isFSM … cLb` has a new last parameter and its `Apply` row hands
+`cLb k`; raft passes `cidxLb rc`. `Raft.CommitIndex` takes `cidxLb rc k` and returns `⌜k ≤ c⌝`. So the traced
+FSM's `Apply` (`tracedFSM.Apply.spec` takes `cidxLb tc.rc k`) knows `k ≤ c` of the commit index it reports, and
+`applyLaw` now takes `⌜k ≤ uint.nat c⌝` (fs's item 2 closed).
+
+**Raft's proof.** `setCommitIndex`'s update must show `c0 ≤ c` (and gives `cidxLb rc c`); at each call:
+- boot (`restoreFromCommittedLogs`): from `0` (new premise `s.cidx = 0`, `NewRaft`'s);
+- follower (`appendEntries`): the fork's guard `idx > getCommitIndex()`;
+- leader (`leaderLoop`'s commit step): the commitment's index has a `mono_nat` `γcm` (`commitInv … γcm`,
+  `isCommitmentG`; `isCommitment := ∃ γcm, …` so the replication side is unchanged); the commit channel's
+  notifications are lower bounds `n0 + 1` (`cmChan`, `recalculate` notifies only past the start index); and the
+  main goroutine's commit index is tied to the commitment by **halving `pubOwn`** (ap's first design): `mainOwnAt`'s
+  leader arm holds `pubHalf m` and, for a commit index past the election part, `pubLe γ T cidx` (within a
+  publication of `T`); the leader state holds the other half with `pm ≤ n0 ∨ monoNatLbOwn γcm pm` (`leaderCm`). At
+  the commit step the halves agree, `pubIs_le` bounds the commit index by `m`, and `getCommitIndex` (given
+  `max(n0+1, m)`'s lower bound) returns `c ≥` it. Why halving and not a per-term name map: the halves need no
+  uniqueness argument (the election already allocates `pubOwn` fresh per term, `electTerm_upd`), and the arm keeps
+  only a persistent fact (`pubLe`), so the callees that frame the arm are untouched; the tie survives callees
+  that re-quantify `mainOwnAt` because the value is pinned by the other half. The select reads the bag of the
+  commitment it later reopens through `leaderOwnMat … n0 γcm` (`leaderOwnM_fieldsCm`; the other branches weaken it
+  back, `leaderOwnMat_M`).
+- One case needed a protocol fact: `appendEntries` of a server still leading `T` (its own request) may set its
+  commit index to `c' ≤ lci`; `lciOk` gives a publication of some `T'' ≤ T`, and `gprot.pubIs_old_len0` (new:
+  a publication of an earlier term is within the later leader's election part, from `IPub` and `ILC`) rules out
+  `T'' < T` past `n0`.
+- `processLogs` takes `cidxLb rc idx`; `fsmBatchP`'s items carry `cidxLb rc it.k`; `runFSM` hands it to the row.
+
+**Not done: item 3 (the FSM position ghost `service.fsmOwn alb k ∗ appH i k`, `antRV`'s half, `applyLaw`
+discharged).** Fs's item 3 still stands: `accOk_fsmApply`'s `CommitWhy` needs the flight design's `Tok.cidx`, `LeadAcc`
+and `aeLaw`'s return tokens, so `antOpenLaws.apply` cannot be discharged yet; the ghost alone would only reshape
+lw's per-`rc` step (`rc.fsmOwn` in `srvLaws`) without closing a law. Left for whoever closes those tokens.

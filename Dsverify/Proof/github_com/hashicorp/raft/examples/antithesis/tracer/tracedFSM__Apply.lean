@@ -83,7 +83,7 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   · iframe Hsink Hp
     iintro %r'
     iunfold applyLaw at Happ
-    iapply Happ $$ %k0 %k %e %c %r' Hown %Hk Hc Hd Hnc Hcp
+    iapply Happ $$ %k0 %k %e %c %r' Hown %Hk Hc Hd Hnc Hcp %Hkc
   try wp_auto
   iunfold isFSM at Hinner
   icases Hinner with ⟨-, -, #HA, -⟩
