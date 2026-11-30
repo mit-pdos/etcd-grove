@@ -179,6 +179,7 @@ State__Reply: Set__Has State__clone State__idx Event__kind Event__resp Resp__gra
 State__Return: State__clone State__idx Event__kind Event__resp Resp__granted Resp__success Event__req Req__term Req__prevLogIndex Req__entries Req__index Event__peer Event__node factsHas
 State__SnapStore: Set__Has State__idx Event__kind State__Installing State__Replaces factsHas Event__index State__FirstDiff State__clone setLog setInt setConfirmed State__InstallSnapshot State__Pre State__Remember At Event__term State__Skipped Event__commit State__SeeCommit Max State__Machine
 State__LogDelete: Set__Has State__idx Event__to Event__from State__clone State__CompactLog State__Pre State__Remember State__DeleteSuffix EntriesEqual SubSeq
+State__LogStore: Set__Has State__idx Event__first Event__entries EntriesEqual State__clone SetAdd State__LeaderAppend SubSeq State__StoreEntries State__Pre State__Remember
 
 # P3 (rep): the templates (TermAt .. State.BecomeFollower), binding.go's GC part and dispatch, check.go
 TermAt:

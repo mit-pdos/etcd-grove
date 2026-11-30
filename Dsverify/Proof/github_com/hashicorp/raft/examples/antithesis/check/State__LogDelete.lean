@@ -28,11 +28,6 @@ namespace Perennial
 namespace EtcdGrove
 namespace HraftCheck
 
-/-- `LogDelete`'s test of a request for DeleteSuffix (B 199-203). -/
-def State.ldOkB (s : State) (n : Str) (k : Nat) (f : Int) (m : Fact) : Bool :=
-  m.type == go!"append" && m.dst == n && m.term == s.currentTerm[k]! && decide (f > m.prevLogIndex) &&
-    decide (f - m.prevLogIndex ≤ m.entries.length)
-
 /-- The step of `LogDelete`'s `witnesses` fold. -/
 def State.ldStep (s : State) (n : Str) (k : Nat) (f : Int) (acc : Option State) (m : Fact) :
     EvalM (Option State) := do
@@ -89,37 +84,6 @@ variable [go_gctx : GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.check.Assumptions]
-
-/-- `LogDelete`'s `out` (a `*State`): nil for `none`, an owned successor of the configuration `c`. -/
-@[reducible] def ldOut (c : Config) (op : Loc) : Option State → IProp GF
-  | none => iprop(⌜op = null⌝)
-  | some st => iprop(stateOwn op st ∗ ⌜st.cfg = c⌝)
-
-theorem confirmedRel_eq_iff {g1 g2 : G.Confirmed} {c1 c2 : Confirmed} (h1 : confirmedRel g1 c1)
-    (h2 : confirmedRel g2 c2) : g1 = g2 ↔ c1 = c2 := by
-  obtain ⟨a1, b1⟩ := h1
-  obtain ⟨a2, b2⟩ := h2
-  cases g1; cases g2; cases c1; cases c2
-  simp only at a1 b1 a2 b2
-  subst a1 b1 a2 b2
-  constructor
-  · intro h; cases h; rfl
-  · intro h
-    simp only [Confirmed.mk.injEq] at h
-    obtain ⟨h3, h4⟩ := h
-    have e3 := (sint_eq_iff _ _).2 h3
-    have e4 := (sint_eq_iff _ _).2 h4
-    subst e3 e4; rfl
-
-/-- A state's `Log` and `Confirmed` and its shape, from its fields. -/
-theorem stateFields_logConf (g : G.State) (s : State) :
-    stateFields (GF := GF) g s ⊢ logsRO g.Log' s.log ∗ confirmedsRO g.Confirmed' s.confirmed ∗ ⌜s.Wf⌝ := by
-  iintro #Hf
-  iNamed Hf
-  iframe HLog HConfirmed
-  ipureintro; exact HWf
-
-
 
 set_option maxHeartbeats 1600000 in
 set_option goose.wp.extras false in
