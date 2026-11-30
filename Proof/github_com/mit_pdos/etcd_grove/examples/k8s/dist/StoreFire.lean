@@ -61,7 +61,7 @@ def kStateD (γ : KNames) (g0 : HSt) (S : linkv.PSet HSt Input) : IProp GF :=
 check `ioOk` is the in-process model's. -/
 def linUD (γ : KNames) (g0 : HSt) (i : GoInterface) (Φ : val → IProp GF) : IProp GF :=
   iprop(|={⊤ \ drvED, ∅}=> ∃ S, kStateD γ g0 S ∗ ∀ S' o,
-    (kStateD γ g0 S' ∗ ⌜(pMF g0 decOp).step S (i, o) = some S'⌝) -∗
+    (kStateD γ g0 S' ∗ ⌜(pMF g0 decOp).step S (i, o) = some S' ∧ ∃ cf, S' cf ∧ NoWrap cf⌝) -∗
       |={∅, ⊤ \ drvED}=> (∀ o', ⌜∀ s, (pMF g0 decOp).step s (i, o') = (pMF g0 decOp).step s (i, o)⌝ -∗
         (k8setcd3S (GF := GF) g0).ioOk i o' -∗ Φ #o'))
 
@@ -92,7 +92,8 @@ theorem stepF_box (g0 : HSt) (S : linkv.PSet HSt Input) (x : Input) (y : Output)
 theorem linUD_commit (γ : KNames) (g0 : HSt) (x : Input) (y : Output) (Φ : val → IProp GF)
     (h : List OpV) (S S' : linkv.PSet HSt Input)
     (hr : run (pMF g0 decOp) (fInit g0) h = some S)
-    (hst : (pMF g0 decOp).step S (boxIn x, boxOut y) = some S') :
+    (hst : (pMF g0 decOp).step S (boxIn x, boxOut y) = some S')
+    (hnw : ∃ cf, S' cf ∧ NoWrap cf) :
     ghostVar γ.h (1 : Qp).half h ∗ linUD γ g0 (boxIn x) Φ ⊢
       |={⊤ \ drvED}=> (ghostVar γ.h (1 : Qp).half (h ++ [(boxIn x, boxOut y)]) ∗
         contAt g0 x y Φ) := by
@@ -113,7 +114,7 @@ theorem linUD_commit (γ : KNames) (g0 : HSt) (x : Input) (y : Output) (Φ : val
       iexists _
       iframe Hh0
       ipureintro; exact Hr'
-    · ipureintro; exact hst
+    · ipureintro; exact ⟨hst, hnw⟩
   imodintro
   iframe Hh
   iintro %y' %hpl Hio
@@ -191,16 +192,18 @@ theorem kvPfxP_au1HG (γk : KVNames) (p : GoString) (γ' : GName) (okp : mvcc.Ch
     (W : etcd_dist.PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
     (f : KVState → KVState) (hf : etcd_dist.PfxLocal p f)
     (hok : ∀ σ new, (f σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ c ∈ cs, okp c)
+    (h1 : ∀ σ, (f σ).rev ≤ σ.rev + 1)
     (Q : KVState → IProp GF) :
     etcd_dist.kvPfxHP γk p γ' okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ' (1 : Qp).half v ∗ W v) ∗
-      monoListLbOwn γh l0 ∗
-      (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+      monoListLbOwn γh l0 ∗ ⧗ 1 ∗
+      (∀ σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+          σ.rev - σ₀.rev + 1 < receiptBound GF⌝ -∗ ⧗ (σ.rev + 1 - (f σ).rev) -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (etcd_dist.pfxVH p σ) -∗ |={etcd_dist.kvPfxCbE}=>
           (monoListAuthOwn γh 1 (f σ).changes ∗ W (etcd_dist.pfxVH p (f σ)) ∗ Q σ)) ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
       <{ etcdKV γk (f σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }> :=
-  etcd_dist.kvPfxP_au1H γk p γ' okp γh σ₀ s hs W l0 f hf hok Q
+  etcd_dist.kvPfxP_au1H γk p γ' okp γh σ₀ s hs W l0 f hf hok h1 Q
 
 instance kInvDV_timeless (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γsh : GName) (σ₀ : KVState)
     (v : etcd_dist.PfxV) : Timeless (kInvDV (GF := GF) γ c g0 γsh σ₀ v) := by
@@ -223,24 +226,26 @@ theorem createD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
     (hkeys : ∀ σ, kvWf c σ → KeysIn c.pfx σ (kvOpStep op σ))
     (hone : ∀ σ, kvWf c σ → KvOne σ (kvOpStep op σ))
     (Φ : val → IProp GF) :
-    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
+    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗ ⧗ 1 ∗
       linUD γ g0 (boxIn x) Φ ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
       <{ etcdKV γk (kvOpStep op σ) ∗ ⌜kvRoom σ⌝,
         COMM iprop((contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2) ∗
           ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ) }> := by
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0, HU⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, Hr1, HU⟩
   iapply (kvPfxP_au1HG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
-    (kvOpStep op) hloc hokS)
+    (kvOpStep op) hloc hokS (etcd_authlease.kvOpStep_rev_le_succ op))
   isplitl []
   · iexact Hpfx
   isplitl []
   · iexact Hinv
   isplitl []
   · iexact Hl0
-  iintro %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom⟩ := Hpre
+  isplitl [Hr1]
+  · iexact Hr1
+  iintro %σ %Hpre - Ha HW
+  obtain ⟨-, he, -, hroom, -⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -274,7 +279,7 @@ theorem createD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
     rw [stepF_box (GF := GF), kStep_plain, ← hac, kStep_ansD hc hok hrc eD eU x hx (by rw [hk]; decide), hac]
     rw [← hac]; exact HS'
   imod (fupd_mask_subseteq drvED_cb) with Hcl
-  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
   · iframe
   imod Hcl with -
   have hpre : σ.changes <+: (kvOpStep op σ).changes := (kvNext_ext hn).2.2
@@ -340,23 +345,25 @@ theorem pendD_au1 (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) 
     (hstep : StepOk c op (fun s => (s.create (E := Empty) (mkeyL x.Key') (mkObj x) 0).1))
     (hkeys : ∀ σ, kvWf c σ → KeysIn c.pfx σ (kvOpStep op σ))
     (hone : ∀ σ, kvWf c σ → KvOne σ (kvOpStep op σ)) :
-    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
+    etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗ ⧗ 1 ∗
       pendTok γ n x ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
       <{ etcdKV γk (kvOpStep op σ) ∗ ⌜kvRoom σ⌝,
         COMM iprop(True ∗ ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ) }> := by
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0, Htok⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, Hr1, Htok⟩
   iapply (kvPfxP_au1HG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
-    (kvOpStep op) hloc hokS)
+    (kvOpStep op) hloc hokS (etcd_authlease.kvOpStep_rev_le_succ op))
   isplitl []
   · iexact Hpfx
   isplitl []
   · iexact Hinv
   isplitl []
   · iexact Hl0
-  iintro %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom⟩ := Hpre
+  isplitl [Hr1]
+  · iexact Hr1
+  iintro %σ %Hpre - Ha HW
+  obtain ⟨-, he, -, hroom, -⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -403,6 +410,7 @@ theorem writeD_err_commit (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs �
   have HE := drvED_mask_top
   iintro ⟨#Hinv, HU⟩
   iunfold kInvD at Hinv
+  icases Hinv with ⟨#Hinv, %HbD⟩
   iinv Hinv with >Hi Hclose
   iunfold kInvDBody at Hi
   icases Hi with ⟨%v, Hg, HV⟩
@@ -415,7 +423,7 @@ theorem writeD_err_commit (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs �
   have Hst : (pMF g0 decOp).step S (boxIn x, boxOut otherL) = some S' := by
     rw [stepF_box (GF := GF), otherL_plain, ansOf_otherL]; exact HS'
   imod (fupd_mask_subseteq HE) with Hclose3
-  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
   · iframe
   imod Hclose3 with -
   imod ghost_map_insert nx x (hok.fresh nx (Nat.le_refl _)) $$ Hp with ⟨Hp, Htok⟩
@@ -447,6 +455,7 @@ theorem readD_err_commit (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs γ
   have HE := drvED_mask_top
   iintro ⟨#Hinv, HU⟩
   iunfold kInvD at Hinv
+  icases Hinv with ⟨#Hinv, %HbD⟩
   iinv Hinv with >Hi Hclose
   iunfold kInvDBody at Hi
   icases Hi with ⟨%v, Hg, HV⟩
@@ -459,7 +468,7 @@ theorem readD_err_commit (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs γ
   have Hst : (pMF g0 decOp).step S (boxIn x, boxOut otherL) = some S' := by
     rw [stepF_box (GF := GF), otherL_plain, ansOf_otherL]; exact HS'
   imod (fupd_mask_subseteq HE) with Hclose3
-  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
   · iframe
   imod Hclose3 with -
   imod Hclose $$ [Hg Hh Hp Hr Hs] with -

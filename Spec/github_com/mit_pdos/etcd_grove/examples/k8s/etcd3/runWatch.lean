@@ -70,7 +70,7 @@ abbrev runWatch.spec : Prop :=
         ⌜x.Skip' = false ∧ y = wEventsRawOut (encWEventsL wes) rsl ∧
           wes = rs.map k8s_correctness.toWEvL ∧
           lastObjL wes = (if ok then some o else none) ∧ List.Forall₂ kWEvRel kes wes ∧
-          ∀ w ∈ wes, (encodeWith tagV1 w.o).length < 2 ^ 63⌝ ∗
+          (∀ w ∈ wes, (encodeWith tagV1 w.o).length < 2 ^ 63) ∧ rs.length ≤ 200⌝ ∗
         k8s_correctness.evsRO rsl rs ∗ kSeen c (selD x) (predEmptyL x) (kScopeOf c k x.Recursive')
           (kModeOf (sieOfL x) x.Bookmarks' n) Q kes)) }}
 

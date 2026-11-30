@@ -350,6 +350,12 @@ theorem nowrap_of_krelH {cf : GCfg} {σ : KVState} (h : KRelH cf.st σ) : NoWrap
   have e := h.2.1.2.1
   unfold NoWrap; rw [← e]; simp only [W64, uint.nat, BitVec.toNat_ofInt]; have := h.1; omega
 
+/-- **The store's relation leaves the model's revision room** (`nowrap_of_krelH` at `KOkD`'s configuration):
+what `linUD`'s commit asks. -/
+theorem KOkD.nowrap {c : StoreCfg GF DObj} {g0 : HSt} {S : linkv.PSet HSt Input} {σ : KVState}
+    {M : GMap Nat Input} {nx : Nat} (H : KOkD c g0 S σ M nx) : ∃ cf, S cf ∧ NoWrap cf :=
+  H.cfg.elim fun cf ⟨hS, hrel, _⟩ => ⟨cf, hS, nowrap_of_krelH hrel⟩
+
 /-- **The keys under `/registry/` stay the workload's** (`keysOk_step`, prefix-only). -/
 theorem keysOkP_step (c : StoreCfg GF DObj) (σ σ' : KVState)
     (h : keysOkP σ) (hw' : kvWf c σ') (hn : k8s.KvNext σ σ') (hki : k8s.KeysIn c.pfx σ σ')
@@ -760,9 +766,13 @@ def kInvDBody (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs γsh : GName)
 /-- The invariant's namespace. -/
 def drvDInvN : Namespace := client.kvClientN .@ "k8s"
 
-/-- **The store's invariant on the shared KV.** -/
+/-- **The store's invariant on the shared KV**, with R-a's room for the share's revisions (K10-21, decided by
+etcd-grove-03: inside the invariant, not a premise of an exported spec): the share's start `σ₀` plus every
+receipt the run can mint stays below `2^61` (`storeRevBound`), so a firing, whose step learns `σ.rev - σ₀.rev <
+receiptBound GF` (`KVPfxHist`), reads at a revision below `2^61`. Its allocation (K12b's `StoreNode`) discharges
+the bound from adequacy's `receiptBound GF` and `σ₀`. -/
 def kInvD (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs γsh : GName) (σ₀ : KVState) : IProp GF :=
-  iprop(inv drvDInvN (kInvDBody γ c g0 γs γsh σ₀))
+  iprop(inv drvDInvN (kInvDBody γ c g0 γs γsh σ₀) ∗ ⌜σ₀.rev + receiptBound GF ≤ 2 ^ 61⌝)
 
 instance kInvD_persistent (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs γsh : GName) (σ₀ : KVState) :
     Persistent (kInvD (GF := GF) γ c g0 γs γsh σ₀) := by

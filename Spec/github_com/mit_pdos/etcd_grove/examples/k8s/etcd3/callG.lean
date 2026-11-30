@@ -68,7 +68,8 @@ abbrev call.specG : Prop :=
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.call))
       (Val #(interface.mkOk (go.GoType.PointerType k8s_io.apiserver.pkg.storage.etcd3.store.ty)
         #sp))) (Val #x))
-  {{ (y : Output), RET #y; threadTok ∗ (⌜plainOut y = otherL⌝ ∨
+  {{ (y : Output), RET #y; threadTok ∗
+      (⌜plainOut y = otherL ∧ (x.Kind' ≠ W64 5 → y.Raw'.Events' = slice.nil)⌝ ∨
       ∃ σ : KVState, (if x.Kind' = W64 4 then
           iprop(∃ R : w64, □ QL R σ ∗ ⌜plainOut y = tooLargeL ∨ R = W64 (σ.rev : Int)⌝)
         else callAt x Φ Q σ) ∗

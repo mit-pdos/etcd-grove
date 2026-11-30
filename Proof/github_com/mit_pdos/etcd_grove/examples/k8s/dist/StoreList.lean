@@ -138,7 +138,7 @@ theorem plainLD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 :
     etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ⊢
       kvReadAu γk (plainLD c γ) := by
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0⟩
   iapply (kvPfxP_readAuHG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0)
   isplitl []
   · iexact Hpfx
@@ -147,7 +147,7 @@ theorem plainLD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 :
   isplitl []
   · iexact Hl0
   iintro !> %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom⟩ := Hpre
+  obtain ⟨-, he, -, hroom, -⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -199,7 +199,7 @@ theorem listD_later_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : 
       ghostMapElem γ.r s.rev DFrac.discard s ⊢
       kvReadAu γk (listP σ1) := by
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hs1⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, #Hs1⟩
   iapply (kvPfxP_readAuHG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0)
   isplitl []
   · iexact Hpfx
@@ -208,7 +208,7 @@ theorem listD_later_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : 
   isplitl []
   · iexact Hl0
   iintro !> %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom⟩ := Hpre
+  obtain ⟨-, he, -, hroom, -⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe

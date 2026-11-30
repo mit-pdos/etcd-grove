@@ -252,7 +252,7 @@ theorem watchD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : 
     etcd_dist.kvPfxHP γk regP γs okS γsh σ₀ ∗ kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0 ∗
       monoListLbOwn γ.ch l ⊢ kvReadAu γk (watchQD γ c lb) := by
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hl⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, #Hl⟩
   iapply (kvPfxP_readAuHG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0)
   isplitl []
   · iexact Hpfx
@@ -261,7 +261,7 @@ theorem watchD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : 
   isplitl []
   · iexact Hl0
   iintro !> %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom⟩ := Hpre
+  obtain ⟨-, he, -, hroom, -⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -332,6 +332,7 @@ theorem watchD_commit (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs γsh 
   have HE := drvED_mask_top
   iintro ⟨#Hinv, HU, #Hl⟩
   iunfold kInvD at Hinv
+  icases Hinv with ⟨#Hinv, %HbD⟩
   iinv Hinv with >Hi Hclose
   iunfold kInvDBody at Hi
   icases Hi with ⟨%v, Hg, HV⟩
@@ -354,7 +355,7 @@ theorem watchD_commit (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs γsh 
       unfold ansOf; rw [if_neg (show ¬ (plainOut y).Err' = W64 4 from hE)]
     rw [e]; exact HS'
   imod (fupd_mask_subseteq HE) with Hclose3
-  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst) $$ [Hh HU] with ⟨Hh, HΦ⟩
+  imod (linUD_commit γ g0 x _ Φ h S S' hrun Hst Hok'.nowrap) $$ [Hh HU] with ⟨Hh, HΦ⟩
   · iframe
   imod Hclose3 with -
   imod Hclose $$ [Hg Hh Hp Hr Hs] with -
@@ -382,6 +383,7 @@ theorem kInvD_lb_seed (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs γsh 
       ⌜uint.nat g0.st.rv ≤ l.length⌝ := by
   iintro #Hinv
   iunfold kInvD at Hinv
+  icases Hinv with ⟨#Hinv, %HbD⟩
   iinv Hinv with >Hi Hclose
   iunfold kInvDBody at Hi
   icases Hi with ⟨%v, Hg, HV⟩

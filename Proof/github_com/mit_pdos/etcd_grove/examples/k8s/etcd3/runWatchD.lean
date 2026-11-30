@@ -66,12 +66,18 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
       ipureintro
       exact ⟨rfl, rfl, fun h => ⟨hy h, hrv5 h⟩, HgenA, hfl⟩
   have hfinD : ∀ y : Output, y.Err' ≠ W64 4 →
+      (y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200) →
       contAt g0 x y Φ ∗ threadTok ∗
         (⌜x.Kind' = W64 5 ∨ plainOut y = otherL⌝ ∨ k8s_correctness.rawOk x y) ∗
-        (⌜x.Kind' ≠ W64 5⌝ ∨ k8s_correctness.wrawOk g0.st.rv x y) ⊢ Φ #(boxOut y) ∗ threadTok := by
-    intro y hy
+        (⌜x.Kind' ≠ W64 5⌝ ∨ k8s_correctness.wrawOk g0.st.rv x y) ⊢
+        Φ #(boxOut y) ∗ ⌜y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
+          threadTok := by
+    intro y hy hcap
     iintro ⟨HΦc, Htt, Hr, Hw⟩
     iframe Htt
+    isplitl [HΦc Hr Hw]
+    rotate_left
+    · ipureintro; exact hcap
     iapply HΦc $$ %y %rfl
     iapply hioOk y (fun _ => hy)
     iframe
@@ -150,12 +156,12 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
     imodintro
     (try wp_auto)
     iapply HΦ
-    iapply (hfinD _ hE)
+    iapply (hfinD _ hE (fun h => by simp [wFailedOut] at h))
     iframe HΦc Htt
     isplitr
     · ileft; ipureintro; exact Or.inl hk5
     · iright; iunfold k8s_correctness.wrawOk; ileft; ipureintro; exact Or.inr rfl
-  · obtain ⟨hsk, rfl, hwr, hlo, hws, hlen⟩ := Hy
+  · obtain ⟨hsk, rfl, hwr, hlo, hws, hlen, hl200⟩ := Hy
     have hE : (wEventsRawOut (encWEventsL wes) rsl).Err' ≠ W64 4 := by
       unfold wEventsRawOut wEventsOut; rw [show (zero_val Output).Err' = W64 0 from rfl]; decide
     obtain ⟨hlk, hpk, -, n0, hn0, -, hin, hb, h1⟩ := hw hsk
@@ -185,6 +191,12 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
         rw [hne]
         split <;> intro e he <;> simp at he
       have hdec := decWEventsL_enc wes hokw
+      have hcap : (wEventsRawOut (encWEventsL wes) rsl).WFailed' = false →
+          ((decWEventsL (wEventsRawOut (encWEventsL wes) rsl).WEvents').getD []).length ≤ 200 := by
+        intro _
+        rw [show (wEventsRawOut (encWEventsL wes) rsl).WEvents' = encWEventsL wes from rfl, hdec,
+          Option.getD_some, hwr, List.length_map]
+        exact hl200
       imod (Hcommit [] True (fun _ cf _ _ _ _ _ =>
           watchOkL_errs x _ cf.st wes n hn0 rfl hokw hall) (fun _ _ _ _ _ _ _ => trivial) hE)
         $$ [HU] with ⟨HΦc, -⟩
@@ -194,7 +206,7 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
       all_goals (try wp_auto)
       all_goals
         iapply HΦ
-        iapply (hfinD _ hE)
+        iapply (hfinD _ hE hcap)
         iframe HΦc Htt
         isplitr
         · ileft; ipureintro; exact Or.inl hk5
@@ -233,6 +245,12 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
             · omega
           · omega
       have hdec := decWEventsL_enc wes hokw
+      have hcap : (wEventsRawOut (encWEventsL wes) rsl).WFailed' = false →
+          ((decWEventsL (wEventsRawOut (encWEventsL wes) rsl).WEvents').getD []).length ≤ 200 := by
+        intro _
+        rw [show (wEventsRawOut (encWEventsL wes) rsl).WEvents' = encWEventsL wes from rfl, hdec,
+          Option.getD_some, hwr, List.length_map]
+        exact hl200
       imod (Hcommit σ.changes (k8s_correctness.WatchFromL g0.st.rv x wes)
         (fun σe cf hpre hkh hwh hrel hlen' => by
           obtain ⟨hsame, hle⟩ := sameHist_of_khistD Hq.2.2.2.2.2.2 hkh hpre
@@ -253,7 +271,7 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
       all_goals (try wp_auto)
       all_goals
         iapply HΦ
-        iapply (hfinD _ hE)
+        iapply (hfinD _ hE hcap)
         iframe HΦc Htt
         isplitr
         · ileft; ipureintro; exact Or.inl hk5

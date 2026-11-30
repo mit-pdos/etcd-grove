@@ -25,6 +25,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.runWatchD
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.txnwork.Proph
 public import Perennial.Proof.github_com.goose_lang.primitive.Link
 public import Proof.github_com.mit_pdos.etcd_grove.PkgInitMemo
+public import Proof.ReceiptTactics
 
 @[expose] public section
 
@@ -164,7 +165,10 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
   obtain rfl := boxIn_inj' (GF := GF) (hG := hG) hxx
   -- the continuation, with the goroutine's token curried and the output unboxed
   obtain ⟨Φt, hΦt⟩ : ∃ Φt : val → IProp GF,
-      Φt = fun v => iprop(∀ y : Output, ⌜v = #(boxOut y)⌝ -∗ threadTok -∗ Φ #y) := ⟨_, rfl⟩
+      Φt = fun v => iprop(∀ y : Output, ⌜v = #(boxOut y)⌝ -∗ threadTok -∗
+        ⌜x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ -∗
+        (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) -∗ Φ #y) :=
+    ⟨_, rfl⟩
   wp_func_call
   wp_call
   wp_auto_lc 2
@@ -179,28 +183,43 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
     imod Hcl $$ [Hst] with Hk
     · iexact Hst
     imodintro
-    iintro %o' %heq Hio %y %hv Htt
+    iintro %o' %heq Hio %y %hv Htt %Hcap Hco
     obtain rfl : o' = boxOut y := go.intoVal_inj hv
     iapply Hk
     iframe
+    try (ipureintro; exact ⟨heq, Hcap⟩)
     try (ipureintro; exact heq)
+    try (ipureintro; exact Hcap)
   wp_if_destruct
   · -- a watcher's watch: `runWatch` on the shared KV (`runWatchD.spec`)
     wp_apply (wp_runWatchD γ sp c g0 γk γs γsh okS σ₀ l0 x Φt hc hpfx hrp hdi hvi htb hnr hmem hg
-      Hif HgenA hfl) $$ [Htt HU] as %y %o %ok ⟨HΦ, Htt⟩
+      Hif HgenA hfl) $$ [Htt HU] as %y %o %ok ⟨HΦ, %Hcap, Htt⟩
     · iframe #
       iframe
     subst hΦt
-    iapply HΦ $$ %y %rfl
-    iexact Htt
+    iapply HΦ $$ %y %rfl Htt %(fun _ => Hcap)
+    iintro %h
+    exact absurd Hif h.1
   -- a unary client's operation
   have hk5 : ¬ x.Kind' = W64 5 := Hif
   have Hgen : GenIn x := HgenA.resolve_right (fun h => hk5 h.1)
   have hfin : ∀ y : Output, contAt g0 x y Φt ∗ threadTok ∗
-      (⌜plainOut y = otherL⌝ ∨ k8s_correctness.rawOk x y) ⊢ Φ #y := by
+      (⌜plainOut y = otherL⌝ ∨ (k8s_correctness.rawOk x y ∗ ansOk c y)) ⊢ Φ #y := by
     intro y
     subst hΦt
-    iintro ⟨HΦc, Htt, Hr⟩
+    iintro ⟨HΦc, Htt, #Hr⟩
+    ihave #Hans : ansOk c y $$ [Hr]
+    · icases Hr with (%h | ⟨-, #h⟩)
+      · have hO : otherL.Err' ≠ W64 0 := by simp [otherL, errOutL]
+        rw [ansOk_plain' c y, h]
+        unfold ansOk
+        rw [if_neg (fun h' => hO h'.1)]
+        itrivial
+      · iexact h
+    ihave #Hr : (⌜plainOut y = otherL⌝ ∨ k8s_correctness.rawOk x y : IProp GF) $$ [Hr]
+    · icases Hr with (%h | ⟨#h, -⟩)
+      · ileft; ipureintro; exact h
+      · iright; iexact h
     ihave HΦc := HΦc $$ %y %rfl [Hr]
     · simp only [k8setcd3S]
       ihave Hw : (⌜x.Kind' ≠ W64 5⌝ ∨ k8s_correctness.wrawOk g0.st.rv x y : IProp GF) $$ []
@@ -213,15 +232,19 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
       iframe Hr Hw
       ipureintro
       exact ⟨rfl, rfl, fun h => absurd h hk5, HgenA, hfl⟩
-    iapply HΦc $$ %y %rfl
-    iexact Htt
+    iapply HΦc $$ %y %rfl Htt %(fun h => absurd h hk5)
+    iintro %h
+    iunfold ansOk at Hans
+    isimp only [if_pos (show y.Err' = W64 0 ∧ y.Name' ≠ [] from h.2), cachedOf] at Hans
+    iexact Hans
   obtain ⟨hx, hkey, hpp⟩ := genIn_ok x Hgen
   have hkey' : prepareKeyM c.resourcePrefix (storeKeyL x.Key') false = some (storeKeyL x.Key') := by
     rw [hrp]; exact hkey
   have hpp' : c.pathPrefix ++ storeKeyL x.Key' = mkeyL x.Key' := by rw [hpfx]; exact hpp
-  wp_apply (linkv.wp_NewProph_typed (τ := w64) github_com.goose_lang.primitive.wp_NewProph)
+  wp_apply +noauto (linkv.wp_NewProph_typed (τ := w64) github_com.goose_lang.primitive.wp_NewProph)
     as %p %xs Hp
-  (try wp_auto)
+  -- a write's time receipt (R-a), from `call`'s resolution: paid to the share's update
+  wp_take_receipt as Hr1
   have hQp : ∀ (R m : w64) (σ : KVState),
       (fun (_ _ : w64) => k8s_dist.plainLD (GF := GF) c γ) R m σ ⊢ (⌜kvWf c σ⌝ : IProp GF) :=
     fun _ _ σ => (k8s_dist.plainLD_pure c γ σ).trans (by iintro %h; ipureintro; exact h.1)
@@ -243,15 +266,15 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
       · iframe Hinv HU
       imodintro
       have hau := client.bigAndL_of_sep c.K.kvs
-        (iprop(pendTok γ n x ∗ k8s_dist.kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0))
+        (iprop(pendTok γ n x ∗ ⧗ 1 ∗ k8s_dist.kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0))
         (fun sv : KVNames => etcd_dist.kvPfxHP sv regP γs okS γsh σ₀)
         (fun sv : KVNames => k8s_dist.k8sAu1D sv c okS (createStep x) (fun _ => iprop(True)))
         (fun sv _ => by
-          iintro ⟨⟨Ht, #Hi, #Hl⟩, #Hp⟩
+          iintro ⟨⟨Ht, Hr, #Hi, #Hl⟩, #Hp⟩
           iapply k8s_dist.pendD_k8sAu1D γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) n x h0
-          iframe Ht Hi Hl Hp)
-      ihave Hau := hau $$ [Htok]
-      · iframe Htok Hinv Hl0 Hpfxs
+          iframe Ht Hr Hi Hl Hp)
+      ihave Hau := hau $$ [Htok Hr1]
+      · iframe Htok Hr1 Hinv Hl0 Hpfxs
       wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True) (fun _ => iprop(True))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
           hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
@@ -263,7 +286,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         isimp only [if_pos h0]
         iexact Hau
       icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy.1
         resolve3
         have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
             contAt g0 x ⟨W64 4, [], 0, [], [], [], [], [], [], [], 0, [], 0, [], false, 0, [], false, r⟩ Φt :=
@@ -293,24 +316,24 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
           (Φ := fun _ (sv : KVNames) => etcd_dist.kvPfxHP (GF := GF) sv regP γs okS γsh σ₀)
           (Ψ := fun _ (sv : KVNames) => k8s_dist.k8sAuRWD sv c okS
             (delStep (mkeyL x.Key') (preD x) (rejD (sentV lD) x.HasReject' x.Reject'))
-            (pendTok γ n x) (fun _ => iprop(True)))) $$ Hpfxs
+            iprop(pendTok γ n x ∗ ⧗ 1) (fun _ => iprop(True)))) $$ Hpfxs
       ihave Haus := Haus $$ []
       · imodintro
         iintro %k %sv %_ #Hp
         iapply k8s_dist.pendD_k8sAuRWD γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) n x _ hstep
         iframe Hp Hinv Hl0
-      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x (pendTok γ n x) (fun _ => iprop(True))
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(pendTok γ n x ∗ ⧗ 1) (fun _ => iprop(True))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
           hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
-        $$ [Htt Htok Haus] as %y ⟨Htt, Hy⟩
+        $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy⟩
       · iframe Htt
         iframe #
         isimp only [if_neg h4k]
         iunfold k8s_dist.callPreD
         isimp only [if_neg (show ¬ x.Kind' = W64 0 by rw [h1]; decide), if_pos h1]
-        iframe Htok Haus
+        iframe Htok Hr1 Haus
       icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy.1
         resolve3
         have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
             contAt g0 x ⟨W64 4, [], 0, [], [], [], [], [], [], [], 0, [], 0, [], false, 0, [], false, r⟩ Φt :=
@@ -341,25 +364,25 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
           (Φ := fun _ (sv : KVNames) => etcd_dist.kvPfxHP (GF := GF) sv regP γs okS γsh σ₀)
           (Ψ := fun _ (sv : KVNames) => k8s_dist.k8sAuRWD sv c okS
             (updStep (mkeyL x.Key') x.IgnoreNotFound' dzero (preD x) (updD (sentV lU) x))
-            (pendTok γ n x) (fun _ => iprop(True)))) $$ Hpfxs
+            iprop(pendTok γ n x ∗ ⧗ 1) (fun _ => iprop(True)))) $$ Hpfxs
       ihave Haus := Haus $$ []
       · imodintro
         iintro %k %sv %_ #Hp
         iapply k8s_dist.pendD_k8sAuRWD γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) n x _ hstep
         iframe Hp Hinv Hl0
-      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x (pendTok γ n x) (fun _ => iprop(True))
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(pendTok γ n x ∗ ⧗ 1) (fun _ => iprop(True))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
           hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
-        $$ [Htt Htok Haus] as %y ⟨Htt, Hy⟩
+        $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy⟩
       · iframe Htt
         iframe #
         isimp only [if_neg h4k]
         iunfold k8s_dist.callPreD
         isimp only [if_neg (show ¬ x.Kind' = W64 0 by rw [h2]; decide),
           if_neg (show ¬ x.Kind' = W64 1 by rw [h2]; decide), if_pos h2]
-        iframe Htok Haus
+        iframe Htok Hr1 Haus
       icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy.1
         resolve3
         have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
             contAt g0 x ⟨W64 4, [], 0, [], [], [], [], [], [], [], 0, [], 0, [], false, 0, [], false, r⟩ Φt :=
@@ -401,7 +424,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         ispecialize Hmk $$ %R
         iexact Hmk
       icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy.1
         resolve3
         have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
             contAt g0 x ⟨W64 4, [], 0, [], [], [], [], [], [], [], 0, [], 0, [], false, 0, [], false, r⟩ Φt :=
@@ -437,7 +460,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iunfold listPre
         iframe HmkQ HmkP
       icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy.1
         resolve3
         have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
             contAt g0 x ⟨W64 4, [], 0, [], [], [], [], [], [], [], 0, [], 0, [], false, 0, [], false, r⟩ Φt :=
@@ -459,18 +482,18 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
     · -- a `Create`: committed at the write's firing
       have h4k : ¬ x.Kind' = W64 4 := by rw [h0]; decide
       have hau := client.bigAndL_of_sep c.K.kvs
-        (iprop(k8s_dist.linUD γ g0 (boxIn x) Φt ∗ k8s_dist.kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0))
+        (iprop(k8s_dist.linUD γ g0 (boxIn x) Φt ∗ ⧗ 1 ∗ k8s_dist.kInvD γ c g0 γs γsh σ₀ ∗ monoListLbOwn γsh l0))
         (fun sv : KVNames => etcd_dist.kvPfxHP sv regP γs okS γsh σ₀)
         (fun sv : KVNames => k8s_dist.k8sAu1D sv c okS (createStep x)
           (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
             ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2)))
         (fun sv _ => by
-          iintro ⟨⟨HU', #Hi, #Hl⟩, #Hp⟩
+          iintro ⟨⟨HU', Hr, #Hi, #Hl⟩, #Hp⟩
           iapply k8s_dist.createD_k8sAu1D γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) x hx
             Hgen.2.2.1 h0 Φt
-          iframe HU' Hi Hl Hp)
-      ihave Hau := hau $$ [HU]
-      · iframe HU Hinv Hl0 Hpfxs
+          iframe HU' Hr Hi Hl Hp)
+      ihave Hau := hau $$ [HU Hr1]
+      · iframe HU Hr1 Hinv Hl0 Hpfxs
       wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True)
           (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
             ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2))
@@ -484,7 +507,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         isimp only [if_pos h0]
         iexact Hau
       icases Hy with (%Hy | ⟨%σ, HΦc, %Hy, #Hraw⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy.1
         resolve3
         exact absurd (by rw [Hxs]; rfl) Hok
       · isimp only [if_neg h4k] at HΦc
@@ -492,11 +515,13 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         isimp only [if_pos (Or.inl h0)] at HΦc
         rw [callOut, if_neg h4k] at Hy
         resolve3
-        icases HΦc with ⟨HΦc, -⟩
+        icases HΦc with ⟨HΦc, #Hans⟩
         ihave HΦc := contAt_plain' g0 x y _ Φt (by rw [Hy, kStep_plain]) $$ HΦc
+        ihave #Hans : ansOk c y $$ [Hans]
+        · rw [ansOk_plain' c y, Hy]; iexact Hans
         iapply (hfin y)
         iframe HΦc Htt
-        iright; iexact Hraw
+        iright; iframe Hraw Hans
     · -- a `Delete`: committed where the store hands the call's token
       have h4k : ¬ x.Kind' = W64 4 := by rw [h1]; decide
       imod dghostVar_alloc (GF := GF) () with ⟨%γt, Htok⟩
@@ -514,7 +539,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
           (Φ := fun _ (sv : KVNames) => etcd_dist.kvPfxHP (GF := GF) sv regP γs okS γsh σ₀)
           (Ψ := fun _ (sv : KVNames) => k8s_dist.k8sAuRWD sv c okS
             (delStep (mkeyL x.Key') (preD x) (rejD (sentV lD) x.HasReject' x.Reject'))
-            (dghostVar γt (DFrac.own 1) ())
+            iprop(dghostVar γt (DFrac.own 1) () ∗ ⧗ 1)
             (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
               ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2)))) $$ Hpfxs
       ihave Haus := Haus $$ []
@@ -523,20 +548,20 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iapply k8s_dist.rwD_k8sAuRWD γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) x hx
           Hgen.2.2.1 (Or.inl h1) _ hstep γt Φt
         iframe Hp Hinv Hl0 Hc
-      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x (dghostVar γt (DFrac.own 1) ())
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(dghostVar γt (DFrac.own 1) () ∗ ⧗ 1)
           (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
             ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
           hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
-        $$ [Htt Htok Haus] as %y ⟨Htt, Hy⟩
+        $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy⟩
       · iframe Htt
         iframe #
         isimp only [if_neg h4k]
         iunfold k8s_dist.callPreD
         isimp only [if_neg (show ¬ x.Kind' = W64 0 by rw [h1]; decide), if_pos h1]
-        iframe Htok Haus
+        iframe Htok Hr1 Haus
       icases Hy with (%Hy | ⟨%σ, HΦc, %Hy, #Hraw⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy.1
         resolve3
         exact absurd (by rw [Hxs]; rfl) Hok
       · isimp only [if_neg h4k] at HΦc
@@ -544,11 +569,13 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         isimp only [if_pos (Or.inr (Or.inl h1))] at HΦc
         rw [callOut, if_neg h4k] at Hy
         resolve3
-        icases HΦc with ⟨HΦc, -⟩
+        icases HΦc with ⟨HΦc, #Hans⟩
         ihave HΦc := contAt_plain' g0 x y _ Φt (by rw [Hy, kStep_plain]) $$ HΦc
+        ihave #Hans : ansOk c y $$ [Hans]
+        · rw [ansOk_plain' c y, Hy]; iexact Hans
         iapply (hfin y)
         iframe HΦc Htt
-        iright; iexact Hraw
+        iright; iframe Hraw Hans
     · -- a `GuaranteedUpdate`: committed where the store hands the call's token
       have h4k : ¬ x.Kind' = W64 4 := by rw [h2]; decide
       imod dghostVar_alloc (GF := GF) () with ⟨%γt, Htok⟩
@@ -567,7 +594,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
           (Φ := fun _ (sv : KVNames) => etcd_dist.kvPfxHP (GF := GF) sv regP γs okS γsh σ₀)
           (Ψ := fun _ (sv : KVNames) => k8s_dist.k8sAuRWD sv c okS
             (updStep (mkeyL x.Key') x.IgnoreNotFound' dzero (preD x) (updD (sentV lU) x))
-            (dghostVar γt (DFrac.own 1) ())
+            iprop(dghostVar γt (DFrac.own 1) () ∗ ⧗ 1)
             (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
               ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2)))) $$ Hpfxs
       ihave Haus := Haus $$ []
@@ -576,21 +603,21 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iapply k8s_dist.rwD_k8sAuRWD γ c hcd g0 sv γs γsh okS σ₀ l0 (sentV lD) (sentV lU) x hx
           Hgen.2.2.1 (Or.inr h2) _ hstep γt Φt
         iframe Hp Hinv Hl0 Hc
-      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x (dghostVar γt (DFrac.own 1) ())
+      wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(dghostVar γt (DFrac.own 1) () ∗ ⧗ 1)
           (fun σ => iprop(contAt g0 x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 Φt ∗
             ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
           hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
-        $$ [Htt Htok Haus] as %y ⟨Htt, Hy⟩
+        $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy⟩
       · iframe Htt
         iframe #
         isimp only [if_neg h4k]
         iunfold k8s_dist.callPreD
         isimp only [if_neg (show ¬ x.Kind' = W64 0 by rw [h2]; decide),
           if_neg (show ¬ x.Kind' = W64 1 by rw [h2]; decide), if_pos h2]
-        iframe Htok Haus
+        iframe Htok Hr1 Haus
       icases Hy with (%Hy | ⟨%σ, HΦc, %Hy, #Hraw⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy.1
         resolve3
         exact absurd (by rw [Hxs]; rfl) Hok
       · isimp only [if_neg h4k] at HΦc
@@ -598,11 +625,13 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         isimp only [if_pos (Or.inr (Or.inr h2))] at HΦc
         rw [callOut, if_neg h4k] at Hy
         resolve3
-        icases HΦc with ⟨HΦc, -⟩
+        icases HΦc with ⟨HΦc, #Hans⟩
         ihave HΦc := contAt_plain' g0 x y _ Φt (by rw [Hy, kStep_plain]) $$ HΦc
+        ihave #Hans : ansOk c y $$ [Hans]
+        · rw [ansOk_plain' c y, Hy]; iexact Hans
         iapply (hfin y)
         iframe HΦc Htt
-        iright; iexact Hraw
+        iright; iframe Hraw Hans
     · -- a `Get`: committed at the first firing at the prophesied revision
       have hk : ¬(x.Kind' = W64 0 ∨ x.Kind' = W64 1 ∨ x.Kind' = W64 2) := by
         rw [h3]; decide
@@ -646,7 +675,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         isimp only [if_neg hk0, if_neg hk1, if_neg hk2]
         iexact Hmk
       icases Hy with (%Hy | ⟨%σ, HQc, %Hy, #Hraw⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy.1
         resolve3
         exact absurd (by rw [Hxs]; rfl) Hok
       · isimp only [if_neg h4k] at HQc
@@ -667,11 +696,13 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         · iframe Hc Hv Htok Hlc2
         imodintro
         resolve2
-        icases HΦc with ⟨HΦc, -⟩
+        icases HΦc with ⟨HΦc, #Hans⟩
         ihave HΦc := contAt_plain' g0 x y _ Φt (by rw [Hy, k8s_dist.abs_sameL c Hs, kStep_plain]) $$ HΦc
+        ihave #Hans : ansOk c y $$ [Hans]
+        · rw [ansOk_plain' c y, Hy, k8s_dist.abs_sameL c Hs]; iexact Hans
         iapply (hfin y)
         iframe HΦc Htt
-        iright; iexact Hraw
+        iright; iframe Hraw Hans
     · -- a list: committed at its first page's first firing where it may (`listCommitOk`)
       generalize htl : decide (xs.head? = some (W64 6)) = tl
       imod dghostVar_alloc (GF := GF) (none : Option KVState) with ⟨%γc, Hγc⟩
@@ -705,7 +736,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iunfold listPre
         iframe HmkQ HmkP
       icases Hy with (%Hy | ⟨%σ, HQc, %Hy, #Hraw⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain' Hy.1
         resolve3
         exact absurd (by rw [Hxs]; rfl) Hok
       · isimp only [if_pos h4] at HQc
@@ -732,9 +763,17 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         ihave HΦc : contAt g0 x y Φt $$ [HΦc]
         · iapply (contAt_plain' g0 x y (lOut x σ) Φt (by rw [lOut_plain, Hy]))
           iexact HΦc
+        have hN : y.Name' = [] := by
+          have h := congrArg Output.Name' Hy
+          simp only [plainOut] at h
+          rw [h]; exact lOut_name x σ
+        ihave #Hans : ansOk c y $$ []
+        · unfold ansOk
+          rw [if_neg (fun h => h.2 hN)]
+          itrivial
         iapply (hfin y)
         iframe HΦc Htt
-        iright; iexact Hraw
+        iright; iframe Hraw Hans
 
 end proof
 

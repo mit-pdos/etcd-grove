@@ -522,3 +522,421 @@ Forms decided: the final theorem in a module of its own (`StoreDoOk.lean`, besid
    `svcAddr` of each store address at `storeSvc (storeUpdD …)` (the store nodes' `Serve`), `pendCtxD` (`pendD_alloc`),
    `mapCtx`; then feed `storeDoOk` to `RunStore.spec` (`DispatchDefs`' `storeDoOk c (seedSharedL r1 r2) libState E addrsL
    cd`: `libState := pendDLib γl g0`, `E := pendDE`) in k8s/dist's linking module.
+
+## K10-14 (2026-11-30): K10-4 planned, `Serve`'s new post written; no Lean yet (prerequisite R-a not threaded)
+
+### Who uses `k8s_etcd3.Serve.spec` (checked before any edit)
+
+Only `Proof/.../k8s/etcd3/Link.lean`'s `wp_Serve` (= `Serve.wp_proof wp_callD wp_runWatchD`); nothing applies it yet (the
+dist store node will, through `storeOp_svcOp`). The single-process `k8s_robust_single_process` uses `Apply.spec` and
+`etcdstart`'s `wp_Serve` (the `wp_Serve srv clientAddr …` in `etcd3/Main.lean`, `startCluster.lean`, `compactor/`), never
+`k8s_etcd3.Serve.spec`. So the strengthening below breaks no caller. **Premises: unchanged** (none added).
+
+### The new post (exact text; the premises and the precondition unchanged)
+
+    <<{ ∃∃ S' o, k8s_dist.kStateD γ g0 S' ∗
+          ⌜(k8s_dist.pMF g0 decOp).step S (boxIn x, o) = some S' ∧ ∃ cf, S' cf ∧ k8s_dist.NoWrap cf⌝ }>>
+    {{ (y : Output), RET #y;
+        ⌜∀ s, (k8s_dist.pMF g0 decOp).step s (boxIn x, boxOut y) = (k8s_dist.pMF g0 decOp).step s (boxIn x, o)⌝ ∗
+        (k8setcd3S (GF := GF) g0).ioOk (boxIn x) (boxOut y) ∗
+        ⌜OutRevsBelow storeRevBound x y⌝ ∗
+        ⌜x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
+        rawCompOk x y.Raw' ∗
+        (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) ∗
+        threadTok }}
+
+with a new defs-tier predicate (the Raw-shape fact, DESIGN §4, only as much as `compacted` needs):
+
+    def rawCompOk (x : Input) (r : k8s.Raw) : IProp GF :=
+      iprop((⌜r.Err' = interface.nil⌝ ∨ apiErrOk r.Err') ∗
+        □ ∀ st cs, apiErrAt r.Err' (.status st cs) -∗ ⌜st.Reason' = go!"Expired" →
+          pastReadPubL x = true ∨ pinnedReadL x = true⌝)
+
+(`storeRevBound` (2^61) must be reachable from the Spec file: move its definition into a defs module below `CallD` if
+it is not.) The post then gives `srvAnsOk c g0 x (boxOut y) o` for `o := SOut.ofOut y b` with `b` what `compacted
+y.Raw'` returns: needs a new `compacted.spec` (k8s/dist, `storecodec.go:36`: typed-nil switch, then
+`IsResourceExpired.spec`), stated over `rawCompOk`: `{{ rawCompOk x r }} compacted #r {{ b, RET #b; ⌜b = true →
+pastReadPubL x ∨ pinnedReadL x⌝ ∗ {{True}} compacted #r {{RET #b; True}} }}` (the second conjunct, deterministic, is
+what `storeSvc.ovAt` asks).
+
+### Where each fact comes from (the plan)
+
+1. **`NoWrap` in the atomic post (L4(c)).** Every firing goes through `StoreFire.linUD_commit` (7 call sites:
+   StoreFire 277/418/462, StoreRead 232/383, StoreRW 133, StoreWatch 357); each has the new `KOkD … S' …` (`Hok'`) at
+   hand, so `hnw := (Hok'.cfg).elim fun cf ⟨hS, hrel, _⟩ => ⟨cf, hS, nowrap_of_krelH hrel⟩`. Edit: `linUD`'s commit
+   conjunct `⌜step … = some S' ∧ ∃ cf, S' cf ∧ NoWrap cf⌝`, `linUD_commit` gains `hnw`; `Serve.lean:171` (the
+   AU-to-`linUD` conversion) passes it through; `runWatchD.spec` mentions `linUD` only (text unchanged). Mechanical,
+   small. Do this first.
+2. **`cachedObjOk`.** Already computed at the firing sites (`ansOk_step … Hans`, e.g. StoreFire 270) and carried by
+   the dist families as in-process `Apply`; `Serve.lean` drops it: thread `ansOk c y` into `Φt`'s continuation
+   (`ansOk_plain`, as `Apply.lean:709`). EOther arms: `ansOk` of an error is `True`.
+3. **The 200 cap.** Watch arm only: from `runWatchD.spec`'s post (strengthen it if it does not say it; it comes from
+   `consume.spec` through `watchEvents`/`runWatch`, K8's `WRun`).
+4. **`rawCompOk`.** The store's error constructors (`interpretListError`, `interpretWatchError`, the storage error
+   constructors, `NewResourceExpired` on compaction) through `callD.spec`'s post: `callD.spec` must say what `Raw.Err`
+   is (today it does not: check, ~0.5 session, DESIGN §4); `rangeErrSound`/`listErrF`/`withRev > 0` (K8-5) give the
+   `Expired` provenance.
+5. **`OutRevsBelow storeRevBound` (2^61): BLOCKED on R-a.** It needs `σ.rev < 2^61` of the shared KV; today the
+   store only knows `RevBoundD σ` (`σ.rev + 2 < 2^63`). R-a (DESIGN §5: `kvPfxInvP` holding `⧗ (σ.rev − σ₀.rev)`, its 11
+   write-constructor sites plus CallD's 4, Serve minting a receipt at its first instruction into the call's one-shot
+   cell, the pending entry's `⧗ 1`) is **not threaded** (`KVPfxHist.lean` has no `⧗`; only `casOk`'s receipt, K10-2,
+   landed). The scope's K10-4 row lists this dependency ("revision law (K10-6) for `OutRevsBelow`"). R-a needs a bound
+   `σ₀.rev + receiptBound GF ≤ 2^61` passed down from K12 (`etcdSteps = 2^48`), which `Serve.spec` would then take as a
+   premise: **a new premise on `Serve.spec`** (hard stop) unless it rides inside `kInvD`/`kvPfxHP` (preferred: put
+   the bound into `kInvD`'s allocation, so `Serve.spec`'s text keeps its premises).
+
+### Handoff K10-14 (START HERE)
+
+1. Nothing edited in Lean. The new post above is the target; premises unchanged; no single-process caller.
+2. Next, in order: (1) `NoWrap` through `linUD`/`linUD_commit` (item 1) and `cachedObjOk` through `Serve.lean`
+   (item 2), then `Serve.spec`'s post with those two, one fk-lean1 build of `etc/importers.py --leaves` over
+   `StoreFire.lean`/`Serve.lean` (K8's cone); (2) the 200 cap (item 3); (3) `rawCompOk` and `compacted.spec`
+   (item 4); (4) R-a (coordinator to schedule; decide where `σ₀.rev + receiptBound ≤ 2^61` lives), then
+   `OutRevsBelow`; (5) `storeOp_svcOp`/`store_start` with `srvOk := srvAnsOk c g0`, `factsOf := soFacts c g0`-style
+   (`Hunk` from `unkSO`'s zeros and `Fu`).
+
+## K10-15 (2026-11-30): K10-14's steps 1-2 applied (`NoWrap`, `cachedObjOk`, the 200 cap); step 3 planned
+
+Decided by etcd-grove-03 (2026-11-30): K10-14's new post for `Serve.spec`, premises unchanged; `OutRevsBelow` not in
+this session (R-a's bound `σ₀.rev + receiptBound ≤ 2^61` goes inside `kInvD`'s allocation, a later agent).
+
+### Specs changed (premises of every one unchanged; posts only)
+
+- `k8s_etcd3.Serve.spec` (atomic post and return):
+  before `<<{ ∃∃ S' o, kStateD γ g0 S' ∗ ⌜step S (boxIn x, o) = some S'⌝ }>>
+  {{ y, RET #y; ⌜∀ s, step s (boxIn x, boxOut y) = step s (boxIn x, o)⌝ ∗ ioOk (boxIn x) (boxOut y) ∗ threadTok }}`;
+  after `<<{ ∃∃ S' o, kStateD γ g0 S' ∗ ⌜step S (boxIn x, o) = some S' ∧ ∃ cf, S' cf ∧ NoWrap cf⌝ }>>
+  {{ y, RET #y; ⌜∀ s, …⌝ ∗ ioOk (boxIn x) (boxOut y) ∗
+     ⌜x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
+     (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) ∗ threadTok }}`.
+  (K10-14's target minus `OutRevsBelow` and `rawCompOk`, still to come.)
+- `runWatchD.spec`: return `Φ #(boxOut y) ∗ threadTok` → `Φ #(boxOut y) ∗
+  ⌜y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗ threadTok`.
+- `runWatch.spec`: the events disjunct's pure conjunct gains `∧ rs.length ≤ 200` (last).
+- `watchEvents.spec`: `⌜List.Forall₂ kWEvRel kes (rs.map toWEvL)⌝` → `⌜… ∧ rs.length ≤ 200⌝` (`consume.spec`'s post
+  already had it; `watchEvents` dropped it).
+- Internal: `linUD` (StoreFire.lean) commits `⌜step S (i, o) = some S' ∧ ∃ cf, S' cf ∧ NoWrap cf⌝`; `linUD_commit`
+  takes `hnw`, given at its 7 call sites by the new `KOkD.nowrap` (StoreInv.lean, from `nowrap_of_krelH`).
+  `Serve.lean`'s continuation `Φt` takes the cap and the cached clause; `hfin` takes `ansOk c y` beside `rawOk`
+  (the answering arms keep `ansOk` from the call's `callAt`, the list arm from `lOut_name`). `Apply.lean`'s
+  watch arm only drops the new conjunct.
+
+Single-process callers: `runWatch.spec`/`watchEvents.spec` are used by `Apply` (single-process) as well; their posts
+only grew. No axiom, `sorry` or trusted text.
+
+### Step 3 (`rawCompOk`, `compacted.spec`): findings, not started in Lean
+
+1. `compacted(raw)` (`storecodec.go:36`) reads `raw.Events` as well (a watch's Error event with a `*metav1.Status` of
+   reason `Expired`), not only `raw.Err`. For a watch (`x.Kind' = 5`) the goal is trivial: `pinnedReadL x = true`.
+   For a unary input, `call` builds `Raw{Err: err}` or `Raw{Object: …}`, so `Raw.Events` is the zero slice and the loop
+   does nothing: `rawCompOk x r` needs a clause `x.Kind' ≠ 5 → r.Events' = slice.nil` (callG's post can say it: the
+   three `Raw` literals of `call`).
+2. `callD.spec` is `call.specG` instantiated (`callD.lean`, 49 lines); `call.specG`'s post says nothing of `y.Raw'` in
+   the `EOther` disjunct (`⌜plainOut y = otherL⌝`), and only `rawOk x y` (`RawRel`: storage errors, rejections, too
+   large; never a status of reason `Expired`) otherwise. So step 3 strengthens `call.specG`'s post (`Proof/.../etcd3/
+   callG.lean`, 566+ lines, its `EOther` arms) with `rawCompOk x y.Raw'`, which needs, from each store operation's
+   spec (`Get`, `GetList`, `Create`, `Delete`, `GuaranteedUpdate`), what its error is when it is not one `errOut`
+   classifies: `apiErrOk err`, and a status of reason `Expired` only for a list or get at a past revision
+   (`interpretListError`/`NewResourceExpired`, K8-5's `rangeErrSound`/`listErrF`/`withRev > 0`). Not yet checked
+   whether those store specs' posts say it; that check is step 3's first task.
+3. Then `compacted.spec` (k8s/dist) as K10-14 wrote it, its proof by the typed-nil switch and
+   `IsResourceExpired.spec`, and `Serve.spec`'s `rawCompOk x y.Raw'` conjunct.
+
+### Builds
+
+- After step 1 (`581d883ae0`): fk-lean1, leaves `k8s.all.TopLevelRobustness`, `k8s.dist.Results`,
+  `k8s.dist.RunStoreLinked`, `k8s.dist.StoreDoOk`, `k8s.etcd3.Results`: exit 0 (12984 jobs).
+- Build of record (`bf8e8bd2f3`, the same leaves): fk-lean1 exit 0 (12984 jobs; log `/shared/tmp/k10/build-k10-15b.log`).
+
+### Handoff K10-15 (START HERE)
+
+1. Done: K10-14's steps 1-2 (commits `581d883ae0`, `bf8e8bd2f3`); the specs' before/after above.
+2. Next: (3) step 3 above: first read the store operations' specs for their non-classified errors, then
+   `call.specG`'s post (`rawCompOk`, the `Events` clause), `compacted.spec`, `Serve.spec`'s conjunct;
+   (4) R-a inside `kInvD`'s allocation (coordinator), then `OutRevsBelow`; (5) `storeOp_svcOp`/`store_start`.
+
+## K10-16 (2026-11-30): step 3's first task, the store's errors read; HARD STOP (no `Expired` provenance for a list)
+
+Nothing edited in Lean. Step 3's task (1): what an error `errOut` does not classify (`EOther`) can be, per the store
+operations' specs, and whether a status of reason `Expired` comes only from a read at a past (or pinned) revision.
+
+### `apiErrOk`: supported (no spec change)
+
+Every `EOther` arm of `call`'s proof (`Proof/.../etcd3/callG.lean` 657-658, 770-771, 847-848, 985-986, 1049-1050)
+already gets `errIs err y` with `y = otherL`, whose last disjunct carries `notTooLarge err` (`∃ w, apiErrAt err w ∗ …`),
+so `apiErrOk err` by `apierrors.apiErrAt_ok`. The unary operations' unclassified errors are `unkErr`'s (`Store.lean`
+168: the client's, `clientErrPlain_holds`: no `APIStatus`; an `InternalError`; the codec's `encErr`): `.plain` views,
+never `.status`, so the `Expired` clause holds vacuously for them (given a lemma that a `.plain` and a `.status` view
+of one error exclude each other, not written yet).
+
+### `Expired` only at a past or pinned revision: NOT supported for a list
+
+`store.GetList.spec`'s error disjunct is `listErr c err ∗ …` (`ListDefs.lean` 343), unconditionally: `unkErr`, or a
+`.status` view with reason `Expired`, code 410, whatever the read's revision and limit. The chain below it says no more:
+`interpretListError.spec` returns `listErrF c e` from any `kClientErr err`; `store.listReadError.spec` returns
+`tooLargeErrIs … ∨ listErr c e` from `readErrIs c withRev Q err`; `store.getList.spec`'s error is `readErrIs c
+lo.Revision' Q err`; `readErrIs` and the client's `rangeErrSound` (`client/v3/kubernetes/Defs.lean` 315) carry **only
+the future half** (B4, decided by etcd-grove-81: `futureRevDesc` → the state is below the asked revision); nothing
+relates `compactedDesc` (`cache/v3/Base.lean` 99) to the asked revision. So for a list with `pastReadPubL x = false`
+and `pinnedReadL x = false` (latest revision, `Limit ≤ 0`), the specs allow an `Expired` `Raw.Err`, and `rawCompOk x
+y.Raw'` (K10-14) is not provable from `call.specG`'s callees. (Real etcd: a range at revision 0 never answers
+`ErrCompacted`, and a non-paginated list reads once at revision 0, so the fact is true; the specs do not say it.)
+
+What would supply it (for the coordinator; each changes proved specs' posts, no premise, but crosses packages and B4):
+(a) a compacted half in `rangeErrSound` (`d = compactedDesc → o ≠ 0`, or `→ o < compact revision`), from the client's
+`Get`/`List` proofs over the KV range's spec (`EtcdServer.Range`'s spec mentions `ErrCompacted`; in the dist store's
+shared KV, its KV spec), then `readErrIs`, `listReadError`'s post (`Expired → withRev ≠ 0 ∨ paging`), `GetList`'s post
+(`listErr` arm: `Expired → listRevL … ≠ 0 ∨ 0 < Limit`), and `pastReadL`/`pinnedReadL` from those; or (b) weaken the
+dist protocol's `Compacted → pastReadPubL ∨ pinnedReadL` (`StoreDoOk.lean` 57, `RunStoreDefs.lean` 124, used by
+`RunStore.lean` 420) to `Compacted → Kind ∈ {list, watch}`, if the client side can do without it (not checked).
+Recommendation: (a), the stronger and true statement, scoped as its own stage (the client chain, then the store).
+
+### Handoff K10-16 (START HERE)
+
+1. Nothing in Lean changed since K10-15 (`29b04b9e83`); this section is the step-3 finding. HARD STOP: the coordinator
+   decides (a) or (b) above.
+2. After the decision: `call.specG`'s `EOther` post with `rawCompOk` and `x.Kind' ≠ 5 → r.Events' = slice.nil` (the
+   three `Raw` literals of `call`); a `.plain`/`.status` exclusion lemma for the unary arms; `compacted.spec`;
+   `Serve.spec`'s conjunct (K10-15's step 3); then R-a / `OutRevsBelow`; `storeOp_svcOp`/`store_start`.
+
+## K10-17 (2026-11-30): option (a)'s bottom fact traced; HARD STOP (it needs trusted text)
+
+Decided by etcd-grove-03, 2026-11-30: option **(a)** of K10-16 (a compacted half up the client chain, posts of
+proved specs only, no premise; (b) rejected). The brief's first task, before any edit: where the bottom fact ("a
+range at revision 0 is never answered `ErrCompacted`") comes from. Nothing in Lean edited.
+
+### Where the fact must come from
+
+The chain, bottom up, for the dist store (the K10 theorem's): `store.GetList`/`getList` → `Client.ListV`/`GetV`
+(`rangeErrSound`, `kubernetes/Defs.lean` 315) → `kvGetFuture.law` (`kubernetes/KvDefs.lean`), proved by
+`kvGetFuture.law_of_specG` (`KvGetFuture.lean`) from `kv.Get.specG` at the view's `Range` spec
+**`etcdRangeSpecV`** (`client/v3/KVService.lean` 2456), through the retry interceptor's `ifcErrOut` and
+`futureΨ`. `etcdRangeSpecV` is the only `Range` spec a remote client holds, and across machines it is
+**trusted**: the table entry served by the axiom `Serve_dist.wp_proof` (`examples/etcd/dist/ServeDist.lean` 89).
+Its error arms today: every description when `rangeCheck` refuses; `□ ∀ d, d ≠ futureRevDesc → Ψe d` (so the
+caller must accept `compactedDesc` at any revision, 0 included); the future arm. So the trusted spec does
+**not** imply the fact, and no proved spec below the client says more (in process `etcdRangeSpecV_E`/`_M` are
+proved, but they prove the same weak view spec).
+
+What would supply it is the **compacted half of GAP-1** (`notes/axiom-review/k8s-rangeerr-packet.md` §7,
+`k8s-rangeerr-review.md`): `etcdRangeSpecV`'s other-descriptions arm excludes `compactedDesc` too and a compacted
+arm owes `Ψe compactedDesc` only with `∃ σ crev, □ Q σ ∗ ⌜crev ≤ σ.rev ∧ o.rev ≤ σ.rev ∧ rangeRev(σ.rev, o.rev) <
+crev⌝` (review form C1: hence `0 < o.rev`). Reviewed SOUND WITH CONDITIONS; coordinator-E decided (packet §7.5)
+it lands separately, on `gap1-compacted/2026-11-28` (@ `a80cff0857`, not queued, not built), with left: (a) the
+arm in C1's form (the branch has the weak `o.rev ≤ σ.rev`, which does not give positivity), (b) D2 in process
+(`crev ≤ log.length - 1` from mvcc's `store.Read` through `EtcdServer__Range`'s `hlL`, `rangeErrAt`,
+`rangeErrReply`: `rangeCompactedAt` alone does not give it), (c) a short re-review of the exact text. Go
+evidence: `examples/axiomcx/rangefuturerev/rangecompacted_test.go` (0 compacted answers at revision 0 in 550k
+reads). Changing `etcdRangeSpecV` changes what `Serve_dist.wp_proof` asserts: a trust-base change, the brief's
+hard stop.
+
+### How (a) changes B4
+
+B4 (decided by etcd-grove-81, 7e-1; `notes/k8s-7e-1-draft.md` 112: "The k8s consumers use the future half only")
+kept `rangeErrSound`/`readErrIs` to the future half. (a) supersedes it for the k8s chain: `rangeErrSound` gains
+`d = compactedDesc → ∃ σ, □ Q σ ∗ ⌜0 < o⌝` (or just `o ≠ 0`), proved in `Client__ListV`/`GetV` from
+`kvGetFuture.law`'s strengthened error arm, which `kvGetFuture.law_of_specG` proves from C1's compacted arm. The
+rest of (a) (`readErrIs`, `listReadError`, `GetList`'s `Expired → listRevL ≠ 0 ∨ 0 < Limit`, `pastReadPubL ∨
+pinnedReadL`) is proved-spec posts only, as decided; it is blocked only on the bottom.
+
+### Handoff K10-17 (START HERE)
+
+1. HARD STOP: option (a) needs the compacted half of `etcdRangeSpecV` (trusted via `Serve_dist.wp_proof`):
+   `gap1-compacted/2026-11-28`'s items (a)-(c) above, then its landing; the coordinator decides whether and who.
+2. Once it is on the branch: `kvGetFuture.law`'s error arm + `rangeErrSound`'s compacted half (`o ≠ 0`), then up
+   the chain as decided (K10-16's (a)), then K10-16's step 3 (`call.specG`'s `EOther` post with `rawCompOk` and
+   the `Events` clause, the `.plain`/`.status` exclusion lemma, `compacted.spec`, `Serve.spec`'s conjunct).
+3. Independent of it, doable now: the `.plain`/`.status` exclusion lemma and `call.specG`'s `Events` clause
+   (`x.Kind' ≠ 5 → r.Events' = slice.nil`), which need no compacted fact; `rawCompOk` itself waits.
+
+## K10-18 (2026-11-30): task 1 done (the `.plain`/`.status` exclusion, `call`'s `EOther` events clause); R-a planned, not threaded
+
+Decided by etcd-grove-03 (2026-11-30): R-a, with `σ₀.rev + receiptBound ≤ 2^61` inside `kInvD`'s allocation (not a
+premise of `Serve.spec` or any exported spec); the compacted fact waits on GAP-1's compacted half (coordinator-E).
+
+### Specs changed (posts only; premises unchanged)
+
+- `call.specG` (`Spec/.../k8s/etcd3/callG.lean`), `call.spec` (`call.lean`), `callD.spec` (`callD.lean`), the
+  return's `EOther` disjunct:
+  before `⌜plainOut y = otherL⌝ ∨ …`;
+  after  `⌜plainOut y = otherL ∧ (x.Kind' ≠ W64 5 → y.Raw'.Events' = slice.nil)⌝ ∨ …` (the other disjunct
+  unchanged). `call` builds only `Raw{Err: err}`/`Raw{Object: …}`, so the events are the zero slice.
+- New lemma `apierrors.apiErrAt_plain_status_excl` (`Proof/k8s_io/apimachinery/pkg/api/errors/Checks.lean`):
+  `apiErrAt err .plain ∗ apiErrAt err (.status st cs) ⊢ False` (from `apiErrAt_plain_agree`).
+- Proof changes: `callG.lean`'s `call_post` carries the events clause as a generic `P` (the goal's form after
+  `isimp`, where the projection reduces to `True`); `Serve.lean` (10 sites) and `Apply.lean` (10 sites, the
+  single-process `Apply`, statement unchanged) take `Hy.1`.
+
+### R-a: not threaded (stopped at the context budget); the plan, checked against the code
+
+Nothing of R-a is edited. What the code says, beyond DESIGN §5:
+
+1. **The constructors need an at-most-one-revision premise.** `PfxLocal p f` (`KVPfxDist.lean` 70) lets `f`
+   append any number of revisions (`(f σ).changes = σ.changes ++ new`, `new` unbounded), so `⧗ 1` per firing
+   does not pay for `(f σ).rev − σ.rev`. Add `(h1 : ∀ σ, (f σ).rev ≤ σ.rev + 1)` to `kvPfxP_au1HE`/`au1H`/
+   `auRWH` (an internal premise its callers discharge): every caller's `f` is `kvOpStep op`, and
+   `kvOpStep_rev_le_succ` (`etcd/dist/client/AuthLeaseCellModel.lean` 527) proves it (move it down into
+   `KVPfxDist.lean` or `KVModel*`, a defs module both reach, rather than import the cell model).
+2. **The invariant**: `kvPfxInvP`'s body gains `⧗ (σ.rev − σ₀.rev)` (timeless: `receipt_timeless`); the write
+   constructors take `⧗ 1` and, at the update, put back `⧗ ((f σ).rev − σ₀.rev)` from `⧗ (σ.rev − σ₀.rev) ∗ ⧗ 1`
+   (`receipt_add`, dropping the surplus when `f` does not commit; `KVExt.rev_le` for the subtraction).
+   `kvPfxP_alloc` (line 714) starts at `⧗ 0` (`receipt_zero`).
+3. **The bound reaches the firings as a pure fact**: the steps' `⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk … ∧
+   kvRoom σ⌝` gains `σ.rev − σ₀.rev + 1 < receiptBound GF` in the write constructors (`receipt_lt` on the
+   combined `⧗`) and `σ.rev − σ₀.rev < receiptBound GF` in the read ones (`kvPfxP_readAuHE`/`ET`/`H`): posts of
+   internal lemmas, so the k8s/dist wrappers (`kvPfxP_au1HG` StoreFire 190, `au1HRW`/`readAuHG`/`readAuHRW`
+   StoreRead 71-143, `readAuHTRW` CallD 201) pass them through unchanged in shape.
+4. **Who pays**: names used outside KVPfxHist: `kvPfxP_au1H` 9, `au1HE` 2, `au1HG` 5, `au1HRW` 4 (writes, 20
+   uses), reads 21 uses (unchanged but for the new fact). The receipt rides the call's one-shot `linUD` cell
+   (`rwCallD`'s `γt`), minted at `Serve`'s first instruction (`wp_take_receipt as Hr`); a pending write's late
+   firing takes the `⧗ 1` stored in `kInvD`'s pending map entry; the compactor pays from `casOk`'s receipt.
+5. **`kInvD`'s allocation** takes `σ₀.rev + receiptBound GF ≤ 2^61` and keeps it as a pure conjunct (persistent),
+   so a firing derives `σ.rev < 2^61` from item 3; `Serve`'s answer then gives `OutRevsBelow storeRevBound x y`.
+   `RunStore.spec`/`storeDoOk`/the library specs: not re-checked for this step yet (DESIGN §5 says unchanged; the
+   one to check is whoever calls `kInvD`'s allocation: it must get the bound from K12's `receiptBound GF = 2^48`
+   and `σ₀`, and if that is `RunStore.spec`'s premise list, it is a HARD STOP).
+
+### Builds
+
+- Task 1 checked with `etc/lean-check.py -a --fast` (callG, call, callD, Serve, Apply, Checks: 0 errors). Build of
+  record (`5d5b0f29ce`): fk-lean1, `etc/importers.py --leaves` of `Checks.lean` and `callG`'s spec (8 leaves:
+  `k8s.all.TopLevelRobustness`, `k8s.compactor.Results`, `k8s.dist.Results`, `k8s.dist.RunStoreLinked`,
+  `k8s.etcd3.Results`, `storage.etcd3.Results`, `client_go.informers.Results`, `client_go.tools.cache.Results`)
+  plus `k8s.dist.StoreDoOk`: exit 0, 13625 jobs, 0 errors (log `/shared/tmp/k10/build-k10-18.log`).
+
+### Handoff K10-18 (START HERE)
+
+1. Done: task 1 (this commit): `call.specG`/`call.spec`/`callD.spec`'s `EOther` events clause,
+   `apiErrAt_plain_status_excl`. Posts only; no premise, axiom, `sorry` or trusted text.
+2. Next: R-a, items 1-5 above, in order (KVPfxHist's constructors and invariant first, with the
+   at-most-one-revision premise; then the k8s/dist wrappers and the 20 write uses; `Serve`'s receipt; `kInvD`'s
+   allocation with the bound, checking who allocates it before editing). Then `OutRevsBelow storeRevBound x y` in
+   `Serve.spec`'s post (K10-14's text). `rawCompOk` waits on GAP-1's compacted half (not ours).
+
+## K10-19 (2026-11-30): R-a items 1-2 in `KVPfxHist` (checked); callers not threaded (context budget)
+
+**The `kInvD`-caller check (passed, no stop).** Nothing allocates `kInvD` today: no `inv_alloc` of `drvDInvN`
+anywhere; `kInvD` is only a premise of `Serve.spec` and `runWatchD.spec`. Its allocation belongs to K12b's proof of
+`StoreNode.spec` (a draft whose share `sN` is a parameter), so the bound `σ₀.rev + receiptBound GF ≤ 2^61` inside it
+becomes a premise of no exported or top-level statement: K12b discharges it there from adequacy's receipt bound
+(`receiptBound GF ≤ 2^48`, which `sN`/`StoreNode.spec` must carry) and `σ₀` (the share's start). Receipts are global
+(`GooseGlobalGS.goose_receiptGS`, `DistAdequacy.globalInterp`'s `receiptFuel`): one counter for all machines, so
+DESIGN §5's per-machine worry does not arise.
+
+**Done (commits `65773c7a48`, and the next):**
+- `etcd/dist/KVOpStepRev.lean` (new defs module): `etcd_authlease.kvOpStep_rev_le_succ`, moved from
+  `client/AuthLeaseCellModel.lean` (name and statement unchanged; a direct case proof, since `kvOpStep_commit`'s
+  module `client/v3/EtcdModelKV` is not reached by k8s/dist). `KVPfxHist` imports it publicly.
+- `kvPfxInvP`'s body gains `⧗ (σ.rev - σ₀.rev)`; `kvPfxP_alloc` starts it at `⧗ 0`. The reads and `kvPfxP_seen` put
+  it back unchanged.
+- `kvPfxP_au1HE`/`kvPfxP_au1H` (internal), before → after:
+  - new premise `(h1 : ∀ σ, (f σ).rev ≤ σ.rev + 1)`;
+  - precondition `… ∗ monoListLbOwn γh l0 ∗ (step)` → `… ∗ monoListLbOwn γh l0 ∗ ⧗ 1 ∗ (step)`;
+  - step `∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗ monoListAuthOwn … -∗ W … -∗ …`
+    → `∀ σ, ⌜… ∧ kvRoom σ ∧ σ.rev - σ₀.rev + 1 < receiptBound GF⌝ -∗ ⧗ (σ.rev + 1 - (f σ).rev) -∗
+    monoListAuthOwn … -∗ W … -∗ …` (the step gets the surplus back: `⧗ 1` when `f` moves no revision, so a declined
+    firing can return its receipt with its token; `⧗ 0` otherwise).
+- `kvPfxP_auRWH` deleted: no users, and a persistent update cannot pay one receipt per firing.
+
+**Not done (next, in order):**
+1. The wrappers `kvPfxP_au1HG` (StoreFire 190) and `kvPfxP_au1HRW` (StoreRead 126): restate as above.
+2. Their 4 uses (the "20 uses" of K10-18 counted mentions in comments; the real write uses are these): `createD_au`,
+   `pendD_au1` (StoreFire), `rwD_au`, `pendD_rw` (StoreRW): pass `h1 := etcd_authlease.kvOpStep_rev_le_succ op`, take
+   `⧗ 1` in the precondition. `rwD_au`/`pendD_rw` are persistent with a returned token: gate on
+   `dghostVar γt 1 () ∗ ⧗ 1` (resp. `pendTok γ n x ∗ ⧗ 1`) and return the surplus with the token on decline
+   (`rwD_cb`/`pendD_cb` get the step's new `⧗` argument). Then the pending map entry (`kInvD`'s, the `pendTok`)
+   holds `⧗ 1`; `rwCallD`'s cell `γt` holds it; `Serve` mints it (`ReceiptTactics.lean`, `wp_GoInstruction_receipt`).
+3. The read constructors (`kvPfxP_readAuHE`/`ET`/`H`, 21 uses) gain `σ.rev - σ₀.rev < receiptBound GF` in their
+   step fact (`persistent_entails_left (receipt_lt _)` on `Hrc`, as `au1HE` does).
+4. `kInvD := inv … ∗ ⌜σ₀.rev + receiptBound GF ≤ 2^61⌝`, then `OutRevsBelow storeRevBound x y` in `Serve.spec`'s post.
+
+### Handoff K10-19 (START HERE)
+
+1. Branch `k12a/2026-11-29`: `KVPfxHist` and `KVOpStepRev` check (`lean-check -a`, 0 errors); k8s/dist's
+   `StoreFire`/`StoreRead`/`StoreRW` do NOT build until item 1-2 above. No build of record since `130ba10508`.
+2. Do items 1-4 above in order; `AuthLeaseCellModel` (lost a theorem, gained an import) is unchecked: check it too.
+3. No premise of an exported spec changes; `Serve.spec`'s text changes only in its post (item 4).
+
+## K10-20 (2026-11-30): R-a items 1-2 done through `Serve` (checked); items 3-4 not started
+
+**Done (commits `3b93e1f25b`, `63ad48f02e`; every file `lean-check -a`, 0 errors):**
+- `AuthLeaseCellModel` (K10-19's unchecked edit): checks.
+- Wrappers `kvPfxP_au1HG` (StoreFire), `kvPfxP_au1HRW` (StoreRead), before → after: as K10-19's `au1H`
+  (new `h1`; precondition gains `⧗ 1`; step fact gains `σ.rev - σ₀.rev + 1 < receiptBound GF`, step takes
+  `⧗ (σ.rev + 1 - (f σ).rev)`).
+- `createD_au`, `pendD_au1` (StoreFire): precondition `kvPfxHP ∗ kInvD ∗ monoListLbOwn γsh l0 ∗ T` →
+  `… ∗ monoListLbOwn γsh l0 ∗ ⧗ 1 ∗ T` (`T` = `linUD …`/`pendTok γ n x`); `h1 := kvOpStep_rev_le_succ op`; the
+  surplus is dropped (the firing commits). Same `⧗ 1` added to `createD_k8sAu1D`, `pendD_k8sAu1D` (CallD).
+- `rwD_au`, `pendD_rw` (StoreRW): `□ (T -∗ kvOpAu1RW γk op (… if ok σ || hand σ then R else T …))` →
+  `□ (T ∗ ⧗ 1 -∗ kvOpAu1RW γk op (… if ok σ || hand σ then R else T ∗ ⧗ 1 …))` (`T` = `dghostVar γt 1 ()` /
+  `pendTok γ n x`): on decline `kvOpStep op σ = σ` (from `h` and `rdFacts`), so the surplus is `⧗ 1` and goes
+  back with the token. `rwD_cb`/`pendD_cb`/`rwD_handCb`/`pendD_handCb` unchanged (the receipt is handled
+  around them).
+- `rwD_k8sAuRWD`, `pendD_k8sAuRWD` (CallD): `k8sAuRWD … T Φ` → `k8sAuRWD … (T ∗ ⧗ 1) Φ`; the read law drops the
+  receipt. So `rwCallD`'s cell and the pending map entry do NOT change (deviation from K10-19's plan: the token
+  `W` of `k8sAuRWD`/`callPreD` carries the receipt instead; simpler, no invariant changes).
+- `Serve.wp_proof` (statement unchanged): `wp_apply +noauto` on `NewProph`, then `wp_take_receipt as Hr1`
+  (`call`'s `FuncResolve`); `Hr1` goes to the Create families, and with the token into `W` for Delete/Update
+  (both the answering and the `EOther` arms).
+
+**Not done (next, in order):** K10-19's items 3 (read constructors' step fact gains `σ.rev - σ₀.rev <
+receiptBound GF`; the 21 uses destructure the fact `⟨-, he, -, hroom⟩`, which then needs a 5th component; also
+the wrappers `kvPfxP_readAuHG`/`HRW`/`HTRW`) and 4 (`kInvD`'s bound, `OutRevsBelow storeRevBound x y` in
+`Serve.spec`'s post).
+
+### Handoff K10-20 (START HERE)
+
+1. Branch `k12a/2026-11-29`, head after `63ad48f02e` (+ this notes commit). k8s/dist and `Serve` build again
+   (build of record `63ad48f02e`: fk-lean1, 11 leaves: `etcd.authlease.Results`,
+   `etcd.dist.TopLevelRobustness`, K10-18's 9 (incl. `k8s.etcd3.Results`, the single-process theorem's): exit 0,
+   14608 jobs, 0 errors; log `/shared/tmp/k10/build-k10-20.log`).
+2. Do K10-19's items 3, 4 (above). Item 3 first in `KVPfxHist` (`receipt_lt` on `Hrc` as `au1HE` does, before
+   the step), then its wrappers and 21 uses (`grep -n "kvPfxP_readAu" Proof -r`).
+3. No premise of an exported spec has changed; `Serve.spec`'s text changes only in its post (item 4).
+
+## K10-21 (2026-11-30): R-a item 3 done; item 4: `kInvD`'s bound done, `OutRevsBelow` NOT started (scoped below)
+
+**Done (commits `e6145e8256`, `0e4b0bc93a`, `074ea00a57`; every edited file `lean-check -a`, 0 errors):**
+- `kvPfxP_readAuHE`, `kvPfxP_readAuHET`, `kvPfxP_readAuH` (KVPfxHist, internal), before → after: the step fact
+  `⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝` →
+  `⌜… ∧ kvRoom σ ∧ σ.rev - σ₀.rev < receiptBound GF⌝` (proof: `persistent_entails_left (receipt_lt _)` on the
+  invariant's `Hrc`, as `au1HE`). Nothing else changes.
+- Wrappers `kvPfxP_readAuHG`, `kvPfxP_readAuHRW` (StoreRead), `kvPfxP_readAuHTRW` (CallD): the same change in their
+  step fact (statements otherwise unchanged).
+- Uses: the `obtain ⟨-, he, -, hroom⟩ := Hpre` of the read steps gain a fifth `-` (StoreRead ×2, StoreWatch,
+  StoreList ×2). The callbacks with their own 4-conjunct fact (`rwD_cb`, `pendD_cb`, `rwD_readCb`) are unchanged;
+  `rwD_handAu` (CallD) passes them the first four conjuncts (`replace Hpre := …`).
+- `kInvD` (StoreInv), before → after (decided by etcd-grove-03: inside the invariant):
+  `iprop(inv drvDInvN (kInvDBody γ c g0 γs γsh σ₀))` →
+  `iprop(inv drvDInvN (kInvDBody γ c g0 γs γsh σ₀) ∗ ⌜σ₀.rev + receiptBound GF ≤ 2 ^ 61⌝)`.
+  Its 14 consumers destructure `⟨#Hinv, %HbD⟩` (the bound is not used yet). `Serve.spec` and `runWatchD.spec`
+  name `kInvD` as before: their **text is unchanged**; the invariant they take is stronger, and nothing allocates
+  it yet (K12b's `StoreNode` will, from adequacy's `receiptBound GF` and `σ₀`).
+- `Serve.spec`'s post: **unchanged** (OutRevsBelow not added, see below).
+
+**Not done: `OutRevsBelow storeRevBound x y` in `Serve.spec`'s post.** Larger than one step: nothing in the tree
+derives an answer's revision bound from the store's state (`OutRevsBelow` is only consumed: `StoreDo`,
+`StoreDoOk`, `Record`, `RunStoreDefs`). The plan:
+1. The bound at a firing: write steps give `σ.rev - σ₀.rev + 1 < receiptBound GF`, read steps `σ.rev - σ₀.rev <
+   receiptBound GF`; with `kInvD`'s `HbD` (and `KVExt.rev_le`): `σ.rev + 1 < 2^61` resp. `σ.rev < 2^61`. Carry
+   it out of each firing (the `rdFacts`/`ansOk` conjuncts the families already return, or a new `⌜σ.rev < 2^61⌝`).
+2. A model lemma (pure, `etcd3/Inv` or a new defs module): on `ks` with every revision it names `≤ ks.rv` (an
+   `HWf`-style fact from `kvWf c σ`/`KRelH`, `ks.rv = σ.rev`), `OutRevsBelow (ks.rv + 2) x (kStep eD eU x ks).2`,
+   and the same for `lOut x σ` (lists: `y.RV'`, `ListRV'`, items, `decItemRVsL`) and the error outputs
+   (`rvOfMsgL`, `preMsgL x o`). `OutRevsBelow` is a function of `plainOut y` (`of_plain` in StoreDo), so the
+   lemma is about the model's answer and moves to `y` by the step equality.
+3. Watch (`x.Kind' = 5`): the events' objects' revisions `≤` the firing's `σ.rev`; from `runWatchD.spec`'s post
+   (strengthen it: an internal spec), via `consume`/`watchEvents`.
+4. EOther/unknown answers (`otherL`, zero outputs): every field 0 (StoreDo 217-247 does exactly this).
+5. Then `Serve.spec`'s post gains `⌜OutRevsBelow storeRevBound x y⌝` (post only; `storeRevBound` must be
+   reachable from the Spec file).
+
+### Handoff K10-21 (START HERE)
+
+1. Branch `k12a/2026-11-29`, head after `074ea00a57` (+ this notes commit). R-a items 1-3 and `kInvD`'s bound are
+   threaded and check. Build of record `074ea00a57`: fk-lean1, K10-20's 11 leaves (incl. `k8s.etcd3.Results`), exit 0,
+   0 errors; log `/shared/tmp/k10/build-k10-21.log`.
+2. Next: `OutRevsBelow` in `Serve.spec`'s post, plan items 1-5 above (model lemma first: it is pure and decides
+   how much the firing must carry).
+3. No premise of an exported spec has changed; `kInvD` is stronger (inside, as decided); `Serve.spec`'s text is
+   unchanged.
