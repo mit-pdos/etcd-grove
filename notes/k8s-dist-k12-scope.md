@@ -1273,3 +1273,50 @@ of `k8s/etcd3/Seed.lean`'s `seed_krel`/`seed_keys`/`seed_vals`/`seed_wf`, with f
 1. Decide the seed-AU receipt gap ((2) above; recommend (A) after checking the AUs' consumer in `RunStore.wp_proof`).
 2. Then `kInvD_alloc` (spec in "What was not done"), `k8s_start` (D6, with (1)'s arguments), D7, the boots, `k8sBootNC_holds`.
 No Lean changed in K12b-16; no build needed (notes only).
+
+## K12b-17 (2026-11-30): option (A) done; STOP at D4's `kInvD_alloc`: the two seed AUs cannot both hold regP's owner half
+
+### (1) Done: the seed AUs take a receipt (decided (A), etcd-grove-03)
+
+Ledger entry first (`notes/specs-only/ledger.md`, "2026-11-30 · the seed AUs take a receipt"). In `RunStore.spec`'s and
+`SeedShared.spec`'s preconditions, and `storeOrchShare` (`DispatchDefs`), each seed AU is now
+`⧗ 1 -∗ AU <{ ∃∃ σ, etcdKV Γ.kv σ }> @ (⊤∖srvRaftN)∖kvN, ∅ <{ etcdKV Γ.kv (kvOpStep (seedOp k) σ) ∗ ⌜kvRoom σ⌝, COMM Q k σ }>`
+(before: the bare AU); posts unchanged. `SeedShared.wp_proof` takes the receipt at `Put`'s method resolution
+(`wp_take_receipt`, after a `wp_apply_core` of `bytes_to_string`: plain `wp_apply` resolves the next call and drops its
+receipt) and specializes the AU. `RunStore.wp_proof` and `MainReady` check unchanged. Callers: `SeedShared.spec` is used
+only by `RunStore.wp_proof` and `SeedSharedLinked`; `RunStore.spec` only by `MainReady` and `RunStoreLinked`: the
+single-process theorem does not use either. Commit `e434facd4f`. Build (fk-lean1): `k8s.all.TopLevelRobustness`,
+`k8s.etcd3.Results`, `k8s.dist.RunStoreLinked`, `k8s.dist.NodeLinked`, `k8s.dist.MainReady`: 13199 jobs, exit 0.
+
+### (2) FINDING (design step false as written): D4's `kInvD_alloc` from `Q kA σ1`, `Q kB σ2` needs regP's owner half in `Q kB`; no start gives it
+
+The only AU constructors over the prefix share, `kvPfxP_au1H`/`_au1HE` (`KVPfxHist.lean:352/449`), take the owner's
+half `ghostVar γs ½ v` from an invariant `inv (kvClientN.@s) (∃ v, ghostVar γs ½ v ∗ W v)` (the constructors'
+form). `γs` has two halves only:
+`kvPfxInvP` holds one, the owner the other. Both seed AUs are built at boot (RunStore's precondition has both at once),
+so the owner's half must sit in such an invariant before either fires; an `inv` is permanent, so the half never comes
+out, and `kInvD`'s own invariant (`inv drvDInvN (∃ v, ghostVar γs ½ v ∗ kInvDV … g0 …)`, at the late `g0`) cannot get
+it. Nor can one seed AU hold the half and hand it to the other (`Q kA` would have to build the second AU: both exist at
+boot). Not a soundness issue: D4 assumed the `Q`s return the half.
+
+Options (internal only: no spec text, statement, axiom or trusted text; each needs a decision):
+- **(T) a cancelable seed invariant** (recommended): Iris has cancelable invariants (`Iris/Instances/Lib/CInvariants.lean`).
+  The start puts the owner half in `cinv Ns γc (∃ v, ghostVar γs ½ v ∗ Wseed v)`; each seed AU holds `cinvOwn γc ½` in
+  its private state and returns it in `Q k σ`; after both seeds the orchestrator (in `storeOrchShare`'s wand) has
+  `cinvOwn γc 1`, cancels, and gets the half with `Wseed`'s record (the two seeds' changes, for `KHistID`'s regP changes
+  and `kInvD_alloc`'s `pfxChs` agreement). Needs a generalization of `kvPfxP_au1HE` from `inv` to an accessor (or a
+  `cinv` variant: the open takes the token fraction, given back on abort and to the step on commit; ~90 lines copied
+  from `kvPfxP_au1HE`), `Wseed` (which seeds fired, at which states: `pfxVH regP` at each), and the start's two AUs.
+  About one session, then `kInvD_alloc` as K12b-16 specified it.
+- (U) the half in one AU's private state (a variant constructor; it is given back on abort): refuted for two seeds,
+  both AUs need the half at boot.
+- (V) give `kInvD` a phase disjunct (`kInvDBody` ∨ seed phase): touches every firing proof (`StoreFire`, `StoreRW`,
+  `StoreRead`, `StoreList`, `CmpInv`); larger than (T).
+
+### START HERE (K12b-17 handoff)
+
+1. Decide (2) (recommend (T)). Then: `kvPfxP_au1HE`'s cancelable/accessor variant (`KVPfxHist`), `Wseed`, the start's seed
+   AUs, then `kInvD_alloc` (K12b-16, "What was not done", with `γs`'s half from the cancelled seed invariant; bound
+   `1 + receiptBound GF ≤ 1 + 2^48 ≤ 2^61`), `k8s_start` (D6 + K12b-16 (1)'s `clusterStartDC` arguments), D7, boots,
+   `k8sBootNC_holds`.
+2. Branch head after this session: `e434facd4f` + this notes commit. No WIP under /shared/tmp/k12/ (nothing started past (1)).
