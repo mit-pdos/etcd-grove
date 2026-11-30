@@ -147,7 +147,7 @@ theorem readAll_ok_pure {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU :
     (hpos : (0 < p → ∃ m al, WalOpG.snap m al ∈ I.drop ((segsOf I cuts).take p).flatten.length ∧
         m.Index' = s.1) →
       ((segsOf I cuts).take p).flatten.length ≤ walOpenPos I s.1)
-    (hs : some s = walNewestPair (walValidSnaps I cut)) (hNo : normH I = I) (hND : walNoDrop I)
+    (hs : some s = walNewestPair (walValidSnaps I cut)) (hNo : normH I = I) (hmono : cmonoFrom hsZero I)
     (hok : readAllFold U s true ((recsOfSegs C M md (segsOf I cuts)).drop
       (recsOfSegs C M md ((segsOf I cuts).take p)).length) stop = .ok r) :
     ∃ σ, walReadAllOk I cut s σ ∧ r = (md, σ.hs, σ.ents) := by
@@ -167,7 +167,7 @@ theorem readAll_ok_pure {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU :
       List.drop_zero] at hok
     rw [← hflat] at hs
     obtain ⟨σ, hσ, hr⟩ := readAllFold_zero hU md Ss s true stop r hs
-      (by rw [hflat]; exact hNo) (by rw [hflat]; exact hND) hok
+      (by rw [hflat]; exact hNo) (by rw [hflat]; exact hmono) hok
     rw [hflat] at hσ hs
     exact ⟨σ, ⟨0, Nat.le_refl _, Nat.zero_le _, hs, hσ⟩, hr⟩
   · have hSne : Ss.take p ≠ [] := by
@@ -188,30 +188,40 @@ theorem readAll_ok_pure {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU :
     -- The fold matched a snapshot record of `s`'s index after `k`.
     obtain ⟨hc, hle⟩ := validSnaps_bounds hs
     obtain ⟨st, hfold, hm, -⟩ := readAllFold_ok hok'
-    rw [recsOfSegs_drop_map C M md hSne] at hfold
-    have hle' : ∀ m al, WalOpG.snap m al ∈ (Ss.drop p).flatten →
+    have htake : I.take k = (Ss.take p).flatten := by
+      have := flatten_append_take (Spre := Ss.take p) (Ss := Ss.drop p)
+      rw [← hsplit] at this
+      rw [← hflat, ← hk, this]
+    have hle' : ∀ m al, WalOpG.snap m al ∈ walLive (I.drop k) →
         uint.nat m.Index' ≤ uint.nat (walLastHS I).Commit' → uint.nat m.Index' ≤ uint.nat s.1 := by
       intro m al hm hmc
-      rw [hdrop] at hm
       apply hle m al _ hmc
       have e : I.drop cut = (I.drop cut).take (k - cut) ++ I.drop k := by
         conv => lhs; rw [← List.take_append_drop (k - cut) (I.drop cut)]
         rw [List.drop_drop]; congr 2; omega
-      rw [walLive_noDrop (fun h hm' => hND h (List.mem_of_mem_drop hm')), e]
+      rw [e, walLive_append]
       exact List.mem_append_right _ hm
-    obtain ⟨σ1, -, -, -, hmatch⟩ := raStep_segs_ok U M hU s md _ hc (Ss.drop p) (Ss.take p).flatten
-      raInit st ⟨walLastHS (Ss.take p).flatten, none, entryID.mk s.2 s.1, []⟩
-      rfl rfl rfl (Or.inr rfl) (Or.inl rfl) hle'
-      (normFrom_suffix_fix (by rw [← List.flatten_append, ← hsplit, hflat]; exact hNo)) hfold
+    rw [recsOfSegs_drop_map C M md hSne, raStep_segs U M hU s md (Ss.drop p) (Ss.take p).flatten raInit
+      (fun h0 => by cases h0) (Or.inr ⟨rfl, rfl⟩) (Or.inl rfl)
+      (normFrom_suffix_fix (by rw [← List.flatten_append, ← hsplit, hflat]; exact hNo))] at hfold
+    have hDne : Ss.drop p ≠ [] := by intro h0; rw [if_pos h0] at hfold; cases hfold; cases hm
+    rw [if_neg hDne] at hfold
+    have hcm := cmonoFrom_suffix hmono k
+    rw [htake, ← hdrop] at hcm
+    obtain ⟨σ1, -, -, -, hmatch⟩ := goOps_read
+      (σ0 := ⟨walLastHS (Ss.take p).flatten, none, entryID.mk s.2 s.1, []⟩) hc rfl rfl rfl rfl
+      (fun h0 => by cases h0) hcm (by rw [hdrop]; exact hle') hfold
     rw [hm] at hmatch
     simp only [raInit, Bool.false_or] at hmatch
     obtain ⟨o, ho, hos⟩ := List.any_eq_true.1 hmatch.symm
+    have ho' := (List.mem_filter.1 ho).1
+    rw [hdrop] at ho'
     cases o with
     | save _ _ => simp [snapAt] at hos
     | drop _ => simp [snapAt] at hos
     | snap m al =>
       simp only [snapAt, decide_eq_true_eq] at hos
-      rw [hdrop] at ho
+      have ho := walLive_mem ho'
       -- `s` is the newest valid pair from `k` too.
       have hsk : some s = walNewestPair (walValidSnaps I k) := by
         obtain ⟨l1, hl1⟩ := walValidSnaps_suffix I hcut hkne
@@ -220,15 +230,14 @@ theorem readAll_ok_pure {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU :
         apply walNewestPair_suffix hs.symm (x := (m.Index', m.Term')) _ hos
         unfold walValidSnaps
         rw [if_neg hkne, List.nil_append]
-        apply List.mem_filterMap.2 ⟨WalOpG.snap m al, by
-          rw [walLive_noDrop (fun h hm => hND h (List.mem_of_mem_drop hm))]; exact ho, ?_⟩
+        apply List.mem_filterMap.2 ⟨WalOpG.snap m al, ho', ?_⟩
         simp only
         rw [if_pos (by rw [hos]; exact hc)]
       have hsk' : some s = walNewestPair (walValidSnaps (Ss.take p ++ Ss.drop p).flatten
           (Ss.take p).flatten.length) := by
         rw [← hsplit, hflat, hk]; exact hsk
       obtain ⟨σ, hσ, hr⟩ := readAllFold_from hU md (Ss.take p) (Ss.drop p) (hk0 hp0) s true stop r
-        hsk' (by rw [← hsplit, hflat]; exact hNo) (by rw [← hsplit, hflat]; exact hND) hok'
+        hsk' (by rw [← hsplit, hflat]; exact hNo) (by rw [← hsplit, hflat]; exact hmono) hok'
       rw [← hsplit, hflat, hk] at hσ
       obtain ⟨σ', hσ', e1, e2⟩ := walReadAt_of_from hkne hsk hσ
       refine ⟨σ', ⟨k, hcut, hpos (fun _ => ⟨m, al, ho, hos⟩), hsk, hσ'⟩, ?_⟩

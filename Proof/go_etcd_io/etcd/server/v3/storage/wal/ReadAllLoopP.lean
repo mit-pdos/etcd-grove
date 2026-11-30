@@ -144,10 +144,10 @@ theorem rdLoopP_flushStep {U : WalUnmarshal} {s : w64 × w64} {accA accP : List 
     (hT : ∀ r ∈ accP, r.typ = entryType) (hD : accP.map (fun r => U.decEntry r.data) = pend.map some)
     (hf : ((accA ++ accP.take i).map (fun r => (r.typ, r.data))).foldlM (raStep U s) raInit = .ok st)
     (hx : (accA ++ accP.take i).foldl (raIdx U s) (W64 0, W64 0) = ix)
-    {e : EntryM} (he : pend[i]? = some e) {ents' : List EntryM × Bool}
-    (hre : readEnt (uint.nat s.1) (st.ents, st.disc) e = some ents') :
+    {e : EntryM} (he : pend[i]? = some e) {st' : RAState}
+    (hre : raEnt (uint.nat s.1) st e = some st') :
     ((accA ++ accP.take (i + 1)).map (fun r => (r.typ, r.data))).foldlM (raStep U s) raInit =
-        .ok { st with ents := ents'.1, disc := ents'.2 } ∧
+        .ok st' ∧
       (accA ++ accP.take (i + 1)).foldl (raIdx U s) (W64 0, W64 0) = (e.Index', ix.2) := by
   have hlen : accP.length = pend.length := by
     have := congrArg List.length hD; simpa using this

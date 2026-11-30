@@ -98,7 +98,8 @@ theorem readAll_success {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnm
     (kk : Nat) (g : SegG) (hg : lay.segs[kk]? = some g)
     (s : w64 × w64)
     (hsel : ∀ sq ix, g.name = walFileName sq ix → ix < 2 ^ 64 → ix ≤ uint.nat s.1)
-    (hs : some s = walNewestPair (walValidSnaps (histM d) d.cut)) (hND : walNoDrop (histM d))
+    (hs : some s = walNewestPair (walValidSnaps (histM d) d.cut))
+    (hmono : walCommitMono (d.H.map WalOpG.toM))
     (stop : WalStop) (r : List w8 × HardStateM × List EntryM)
     (hok : readAllFoldP U s true (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs stop =
       .ok r) :
@@ -137,7 +138,7 @@ theorem readAll_success {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnm
   · exact hs
   · show normFrom hsZero (normFrom hsZero _) = normFrom hsZero _
     exact normFrom_idem _ _
-  · exact hND
+  · exact cmonoFrom_normFrom (walCommitMono_cmono hmono)
   · exact hok
 
 /-! ## The read of a history as written -/
