@@ -5,9 +5,7 @@ Lean-first (no Rocq counterpart).
 
 What the specs of `Dsverify/Spec/github_com/hashicorp/raft/examples/antithesis/check/` need that
 `Rep.lean` (the representation predicates and the budget) does not give: the representation of the
-binding's and the check's own Go values (`CommitRec`, `Verdict`, `Checker`, a nil-or-`*Config`, a
-written `*Undo`), over the Lean transcription's `Tla/Binding.lean` and `Tla/Check.lean`, which
-`Rep.lean` does not import; and `bigOk`, the bound of a number of the state for the specs of the
+binding's own Go values (`CommitRec`, a nil-or-`*Config`, a written `*Undo`, a `*Resp`); and `bigOk`, the bound of a number of the state for the specs of the
 operators that add one to it.
 -/
 module
@@ -42,21 +40,6 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.check.Assu
 def commitRecRel (g : G.CommitRec) (r : CommitRec) : Prop :=
   sint.Z g.C' = r.c ∧ sint.Z g.T' = r.t ∧ g.Follower' = r.follower
 
-/-- The Go `Kind` of a verdict's kind (`Accepted` .. `Error`, `iota`'s). -/
-def kindW : Kind → w64
-  | .accepted => W64 0 | .rejected => W64 1 | .violated => W64 2 | .error => W64 3
-
-/-- A Go `Verdict` holding `v` (`Err` empty: `Run` never sets it). -/
-def verdictRO (r : G.Verdict) (v : Verdict) : IProp GF :=
-  iprop(⌜r.Kind' = kindW v.kind ∧ sint.Z r.K' = v.k ∧ r.Err' = []⌝ ∗ strsRO r.Names' v.names)
-
-/-- A Go `*Checker` holding `c`, owned (`Next` writes it): its state read-only, its verdict, and
-`KeepNotes` off (as `NewChecker` leaves it: `Run`'s checker keeps no notes). `GCs`, `At` and
-`Notes` are bookkeeping no verdict reads. -/
-def checkerOwn (p : Loc) (c : Checker) : IProp GF :=
-  iprop(∃ g : G.Checker, p ↦ g ∗ stateRO g.State' c.state ∗ verdictRO g.Verdict' c.verdict ∗
-    ⌜g.Done' = c.done ∧ g.KeepNotes' = false⌝)
-
 /-- A Go `*Config` holding `o` (`ConfigByName`'s result): nil for `none`. -/
 def configPtrRO (p : Loc) (o : Option Config) : IProp GF :=
   match o with
@@ -77,9 +60,6 @@ def respPtrRO (p : Loc) (r : Resp) : IProp GF :=
 
 instance respPtrRO_persistent (p : Loc) (r : Resp) : Persistent (respPtrRO (GF := GF) p r) := by
   unfold respPtrRO; infer_instance
-
-instance verdictRO_persistent (r : G.Verdict) (v : Verdict) : Persistent (verdictRO (GF := GF) r v) := by
-  unfold verdictRO; infer_instance
 
 instance configPtrRO_persistent (p : Loc) (o : Option Config) : Persistent (configPtrRO (GF := GF) p o) := by
   cases o <;> unfold configPtrRO <;> infer_instance
