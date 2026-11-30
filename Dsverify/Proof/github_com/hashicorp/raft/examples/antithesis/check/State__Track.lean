@@ -887,7 +887,241 @@ theorem State.Track.wp_proof
   generalize (if (lch && (List.range s.cfg.server.length).any
       (fun b => b != sint.nat w && !matching o.log[sint.nat w]! s.log[b]!)) = true then
         setAdd V3 go!"LogMatching" else V3) = V4 at hV4 ⊢
-  sorry
+  -- CommittedEntriesPreserved
+  rw [hlch] at hb5
+  icases intsRO_at go.SrvLen' o.srvLen w ⟨Hk0, by rw [HWfo.len_srvLen, hocfg]; exact Hk1⟩ $$ HSrvLeno
+    with ⟨%wsk, #Hwsk, %Hwskv⟩
+  wp_join iprop(∃ u, v_ptr ↦ u ∗ strsRO u (if b5 = true then setAdd V4 go!"CommittedEntriesPreserved" else V4) ∗
+      q ↦ go) at next with [v Hgo] as ⟨%u5, v, #Hu5, Hgo⟩
+  · wpx
+    cases lch
+    · simp only [Bool.false_or] at hb5
+      wpx
+      wp_if_destruct
+      · simp only [decide_eq_true Hif, pure_ok, andM_ok_true] at hb5
+        obtain ⟨ip, hip, hb5⟩ := trl_notM hb5
+        subst hb5
+        obtain ⟨sub, hsub, hip⟩ := bind_ok hip
+        wpx
+        wp_apply wp_load_at go.SrvLen' w wsk Hk0 $$ [Hwsk]
+        · iexact Hwsk
+        wpx
+        wp_apply wp_subSeq go.Chain' o.chain (W64 1) wsk sub $$ [HChaino] as %su #Hsu
+        · iframe HChaino; ipureintro; rw [show sint.Z (W64 1) = 1 from rfl, Hwskv]; exact hsub
+        wpx
+        wp_apply wp_load_at go.Log' w lk Hk0 $$ [Hlk]
+        · iexact Hlk
+        wpx
+        wp_apply wp_isPrefix su sub lk _ ip $$ [Hsu Hllk]
+        · iframe Hsu Hllk; ipureintro; exact hip
+        wpx
+        cases ip
+        · vadd u4 V4
+        · vskip u4
+      · simp only [decide_eq_false Hif, pure_ok, andM_ok_false, Except.ok.injEq] at hb5
+        subst hb5
+        vskip u4
+    · simp only [Bool.true_or, pure_ok, andM_ok_true] at hb5
+      obtain ⟨ip, hip, hb5⟩ := trl_notM hb5
+      subst hb5
+      obtain ⟨sub, hsub, hip⟩ := bind_ok hip
+      wpx
+      wp_apply wp_load_at go.SrvLen' w wsk Hk0 $$ [Hwsk]
+      · iexact Hwsk
+      wpx
+      wp_apply wp_subSeq go.Chain' o.chain (W64 1) wsk sub $$ [HChaino] as %su #Hsu
+      · iframe HChaino; ipureintro; rw [show sint.Z (W64 1) = 1 from rfl, Hwskv]; exact hsub
+      wpx
+      wp_apply wp_load_at go.Log' w lk Hk0 $$ [Hlk]
+      · iexact Hlk
+      wpx
+      wp_apply wp_isPrefix su sub lk _ ip $$ [Hsu Hllk]
+      · iframe Hsu Hllk; ipureintro; exact hip
+      wpx
+      cases ip
+      · vadd u4 V4
+      · vskip u4
+  have hV5 := vstep_len hV4 b5 go!"CommittedEntriesPreserved"
+  unfold vstep at hV5
+  generalize (if b5 = true then setAdd V4 go!"CommittedEntriesPreserved" else V4) = V5 at hV5 ⊢
+  icases intsRO_at g.CurrentTerm' s.currentTerm w ⟨Hk0, by rw [HWf.len_currentTerm]; exact Hk1⟩ $$ HCurrentTerm
+    with ⟨%wcts, #Hwcts, %Hwctsv⟩
+  icases intsRO_at go.LastApplied' o.lastApplied w ⟨Hk0, by rw [HWfo.len_lastApplied, hocfg]; exact Hk1⟩
+    $$ HLastAppliedo with ⟨%wlao, #Hwlao, %Hwlaov⟩
+  icases intsRO_at g.LastApplied' s.lastApplied w ⟨Hk0, by rw [HWf.len_lastApplied]; exact Hk1⟩ $$ HLastApplied
+    with ⟨%wlas, #Hwlas, %Hwlasv⟩
+  icases intsRO_at go.Base' o.base w ⟨Hk0, by rw [HWfo.len_base, hocfg]; exact Hk1⟩ $$ HBaseo
+    with ⟨%wbs, #Hwbs, %Hwbsv⟩
+  icases logsRO_at go.Snap' o.snap w ⟨Hk0, by rw [HWfo.len_snap, hocfg]; exact Hk1⟩ $$ HSnapo with ⟨%snv, #Hsnv, #Hsnl⟩
+  ihave %Hsnll := logRO_len _ _ $$ Hsnl
+  icases logsRO_at g.Snap' s.snap w ⟨Hk0, by rw [HWf.len_snap]; exact Hk1⟩ $$ HSnap with ⟨%ssv, #Hssv, #Hssl⟩
+  -- TermMonotonic
+  wp_join iprop(∃ u, v_ptr ↦ u ∗ strsRO u (if (!(ee == go!"boot") && decide (o.currentTerm[sint.nat w]! < s.currentTerm[sint.nat w]!)) = true then setAdd V5 go!"TermMonotonic" else V5) ∗
+      q ↦ go) at next with [v Hgo] as ⟨%u6, v, #Hu6, Hgo⟩
+  · wpx
+    by_cases hrb : ee = go!"boot"
+    · rw [decide_eq_true hrb]
+      have hrb' : (ee == go!"boot") = true := by rw [hrb]; rfl
+      simp only [hrb', Bool.not_true, Bool.false_and]
+      vskip u5
+    · rw [decide_eq_false hrb]
+      have hrb' : (ee == go!"boot") = false := beq_eq_false_iff_ne.2 hrb
+      simp only [hrb', Bool.not_false, Bool.true_and]
+      wpx
+      wp_apply wp_load_at go.CurrentTerm' w wctk Hk0 $$ [Hwctk]
+      · iexact Hwctk
+      wpx
+      wp_apply wp_load_at g.CurrentTerm' w wcts Hk0 $$ [Hwcts]
+      · iexact Hwcts
+      wpx
+      by_cases hlt : o.currentTerm[sint.nat w]! < s.currentTerm[sint.nat w]!
+      · rw [decide_eq_true (show sint.Z wctk < sint.Z wcts by rw [Hwctkv, Hwctsv]; exact hlt), decide_eq_true hlt]
+        vadd u5 V5
+      · rw [decide_eq_false (show ¬ sint.Z wctk < sint.Z wcts by rw [Hwctkv, Hwctsv]; exact hlt), decide_eq_false hlt]
+        vskip u5
+  have hV6 := vstep_len hV5 (!(ee == go!"boot") && decide (o.currentTerm[sint.nat w]! < s.currentTerm[sint.nat w]!)) go!"TermMonotonic"
+  unfold vstep at hV6
+  generalize (if (!(ee == go!"boot") && decide (o.currentTerm[sint.nat w]! < s.currentTerm[sint.nat w]!)) = true then setAdd V5 go!"TermMonotonic" else V5) = V6 at hV6 ⊢
+  -- CommitBeyondConfirmed
+  wp_join iprop(∃ u, v_ptr ↦ u ∗ strsRO u (if (decide (rc.c > 0) && rc.follower && decide (rc.c > o.confirmed[sint.nat w]!.index)) = true then setAdd V6 go!"CommitBeyondConfirmed" else V6) ∗
+      q ↦ go) at next with [v Hgo] as ⟨%u7, v, #Hu7, Hgo⟩
+  · wpx
+    wp_if_destruct
+    · (try simp only [decide_eq_true Hif, Bool.true_and])
+      wpx
+      rw [Hgrc.2.2]
+      cases hfo : rc.follower
+      · simp only [Bool.false_and]
+        vskip u6
+      · simp only [Bool.true_and]
+        wpx
+        icases confirmedsRO_at _ _ w ⟨Hk0, by rw [HWfo.len_confirmed, hocfg]; exact Hk1⟩ $$ HConfirmedo with ⟨%cv, #Hcv, %Hcr⟩
+        icases sliceAt_elem _ w cv Hk0 $$ Hcv with ⟨%Hlt, #Hel⟩
+        rw [ite_eq_left_of_eq_true _ _ (eq_true (show 0 ≤ sint.Z w ∧ sint.Z w < sint.Z go.Confirmed'.len from ⟨Hk0, Hlt⟩))]
+        icases typedPointsto_split _ _ _ $$ Hel with Hef
+        simp only [TypedPointsto.typedPointstoDef]
+        iNamed Hef
+        wpx
+        by_cases hgt : rc.c > o.confirmed[sint.nat w]!.index
+        · rw [decide_eq_true (show sint.Z cv.Index' < sint.Z grc.C' by rw [Hcr.2, Hgrc.1]; exact hgt), decide_eq_true hgt]
+          vadd u6 V6
+        · rw [decide_eq_false (show ¬ sint.Z cv.Index' < sint.Z grc.C' by rw [Hcr.2, Hgrc.1]; exact hgt), decide_eq_false hgt]
+          vskip u6
+    · (try simp only [decide_eq_false Hif, Bool.false_and])
+      vskip u6
+  have hV7 := vstep_len hV6 (decide (rc.c > 0) && rc.follower && decide (rc.c > o.confirmed[sint.nat w]!.index)) go!"CommitBeyondConfirmed"
+  unfold vstep at hV7
+  generalize (if (decide (rc.c > 0) && rc.follower && decide (rc.c > o.confirmed[sint.nat w]!.index)) = true then setAdd V6 go!"CommitBeyondConfirmed" else V6) = V7 at hV7 ⊢
+  -- SnapshotWithinLog
+  wp_join iprop(∃ u, v_ptr ↦ u ∗ strsRO u (if (!b8) = true then setAdd V7 go!"SnapshotWithinLog" else V7) ∗
+      q ↦ go) at next with [v Hgo] as ⟨%u8, v, #Hu8, Hgo⟩
+  · wpx
+    wp_apply wp_load_at go.Snap' w snv Hk0 $$ [Hsnv]
+    · iexact Hsnv
+    wpx
+    wp_apply wp_load_at go.Log' w lk Hk0 $$ [Hlk]
+    · iexact Hlk
+    wpx
+    wp_apply wp_isPrefix snv _ lk _ b8 $$ [Hsnl Hllk]
+    · iframe Hsnl Hllk; ipureintro; exact hb8
+    wpx
+    cases b8
+    · vadd u7 V7
+    · vskip u7
+  have hV8 := vstep_len hV7 (!b8) go!"SnapshotWithinLog"
+  unfold vstep at hV8
+  generalize (if (!b8) = true then setAdd V7 go!"SnapshotWithinLog" else V7) = V8 at hV8 ⊢
+  -- SnapshotCommitted
+  wp_join iprop(∃ u, v_ptr ↦ u ∗ strsRO u (if (b9) = true then setAdd V8 go!"SnapshotCommitted" else V8) ∗
+      q ↦ go) at next with [v Hgo] as ⟨%u9, v, #Hu9, Hgo⟩
+  · wpx
+    obtain ⟨x9, hx9, hb9⟩ := trl_andM hb9
+    have hx9' := WOps.pure_ok_eq hx9
+    subst hx9'
+    wp_apply wp_load_at go.Snap' w snv Hk0 $$ [Hsnv]
+    · iexact Hsnv
+    wpx
+    wp_apply wp_load_at g.Snap' w ssv Hk0 $$ [Hssv]
+    · iexact Hssv
+    wpx
+    wp_apply wp_ee snv _ ssv _ $$ [Hsnl Hssl]
+    · iframe Hsnl Hssl
+    wpx
+    cases hee2 : entriesEqual o.snap[sint.nat w]! s.snap[sint.nat w]!
+    · rcases hb9 with ⟨h, -⟩ | ⟨-, hb9⟩
+      · rw [hee2] at h; cases h
+      obtain ⟨ip, hip, hb9⟩ := trl_notM hb9
+      subst hb9
+      wpx
+      wp_apply wp_load_at go.Snap' w snv Hk0 $$ [Hsnv]
+      · iexact Hsnv
+      wpx
+      wp_apply wp_isPrefix snv _ go.Chain' o.chain ip $$ [Hsnl HChaino]
+      · iframe Hsnl HChaino; ipureintro; exact hip
+      wpx
+      cases ip
+      · vadd u8 V8
+      · vskip u8
+    · rcases hb9 with ⟨-, hb9⟩ | ⟨h, -⟩
+      · subst hb9
+        vskip u8
+      · rw [hee2] at h; cases h
+  have hV9 := vstep_len hV8 (b9) go!"SnapshotCommitted"
+  unfold vstep at hV9
+  generalize (if (b9) = true then setAdd V8 go!"SnapshotCommitted" else V8) = V9 at hV9 ⊢
+  -- BaseWithinSnapshot
+  wp_join iprop(∃ u, v_ptr ↦ u ∗ strsRO u (if (decide (o.base[sint.nat w]! > ↑o.snap[sint.nat w]!.length)) = true then setAdd V9 go!"BaseWithinSnapshot" else V9) ∗
+      q ↦ go) at next with [v Hgo] as ⟨%u10, v, #Hu10, Hgo⟩
+  · wpx
+    wp_apply wp_load_at go.Base' w wbs Hk0 $$ [Hwbs]
+    · iexact Hwbs
+    wpx
+    wp_apply wp_load_at go.Snap' w snv Hk0 $$ [Hsnv]
+    · iexact Hsnv
+    wpx
+    by_cases hgt : o.base[sint.nat w]! > (o.snap[sint.nat w]!.length : Int)
+    · rw [decide_eq_true (show sint.Z snv.len < sint.Z wbs by rw [Hsnll, Hwbsv]; exact hgt), decide_eq_true hgt]
+      vadd u9 V9
+    · rw [decide_eq_false (show ¬ sint.Z snv.len < sint.Z wbs by rw [Hsnll, Hwbsv]; exact hgt), decide_eq_false hgt]
+      vskip u9
+  have hV10 := vstep_len hV9 (decide (o.base[sint.nat w]! > ↑o.snap[sint.nat w]!.length)) go!"BaseWithinSnapshot"
+  unfold vstep at hV10
+  generalize (if (decide (o.base[sint.nat w]! > ↑o.snap[sint.nat w]!.length)) = true then setAdd V9 go!"BaseWithinSnapshot" else V9) = V10 at hV10 ⊢
+  -- AppliedMonotonic
+  wp_join iprop(∃ u, v_ptr ↦ u ∗ strsRO u (if (!(ee == go!"boot") && decide (o.lastApplied[sint.nat w]! < s.lastApplied[sint.nat w]!)) = true then setAdd V10 go!"AppliedMonotonic" else V10) ∗
+      q ↦ go) at next with [v Hgo] as ⟨%u11, v, #Hu11, Hgo⟩
+  · wpx
+    by_cases hrb : ee = go!"boot"
+    · rw [decide_eq_true hrb]
+      have hrb' : (ee == go!"boot") = true := by rw [hrb]; rfl
+      simp only [hrb', Bool.not_true, Bool.false_and]
+      vskip u10
+    · rw [decide_eq_false hrb]
+      have hrb' : (ee == go!"boot") = false := beq_eq_false_iff_ne.2 hrb
+      simp only [hrb', Bool.not_false, Bool.true_and]
+      wpx
+      wp_apply wp_load_at go.LastApplied' w wlao Hk0 $$ [Hwlao]
+      · iexact Hwlao
+      wpx
+      wp_apply wp_load_at g.LastApplied' w wlas Hk0 $$ [Hwlas]
+      · iexact Hwlas
+      wpx
+      by_cases hlt : o.lastApplied[sint.nat w]! < s.lastApplied[sint.nat w]!
+      · rw [decide_eq_true (show sint.Z wlao < sint.Z wlas by rw [Hwlaov, Hwlasv]; exact hlt), decide_eq_true hlt]
+        vadd u10 V10
+      · rw [decide_eq_false (show ¬ sint.Z wlao < sint.Z wlas by rw [Hwlaov, Hwlasv]; exact hlt), decide_eq_false hlt]
+        vskip u10
+  have hV11 := vstep_len hV10 (!(ee == go!"boot") && decide (o.lastApplied[sint.nat w]! < s.lastApplied[sint.nat w]!)) go!"AppliedMonotonic"
+  unfold vstep at hV11
+  generalize (if (!(ee == go!"boot") && decide (o.lastApplied[sint.nat w]! < s.lastApplied[sint.nat w]!)) = true then setAdd V10 go!"AppliedMonotonic" else V10) = V11 at hV11 ⊢
+  -- out.Viol = v; return out
+  wpx
+  iapply HΦ
+  iunfold stateOwn
+  iexists { go with Viol' := u11 }
+  iframe Hgo
+  iapply stateFields_with_viol go o u11 V11
+  iframe Hqf Hu11
 
 end proof
 
