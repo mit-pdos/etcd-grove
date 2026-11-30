@@ -529,7 +529,7 @@ theorem newServerMode.wp_proofRestart
     isplitr; · ipureintro; exact Hdbo
     ipureintro; exact storage.openMmapOk_of_quota_zero _ rfl
   icases Hres with (⟨⟨%Hsn, %Herr⟩, Htok⟩ | ⟨%Herr, Htok, %γA, %ci, %TM, %E, %γrn, %b, %γk, %τ, %at₀,
-    %HE, Hstk, #Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, Hls, -, Hkeep⟩)
+    %A', %D', %HE, Hstk, #Hwb, Hbuilt, Hserve, Hsv, Hmon, Hrc, #Hnm, Htokp, HServeR, Hls, -, Hkeep⟩)
   · -- `NewServer` failed: the error returned
     iapply HΦ; ileft; iframe Htok; ipureintro; exact Herr
   subst Herr
@@ -557,7 +557,7 @@ theorem newServerMode.wp_proofRestart
   iexists ρ', E₀
   isplitr; · ipureintro; exact Hρ'
   iunfold memberBuiltR
-  iexists γA, ci, TM, E, γrn, b, _, γk, τ, at₀, A
+  iexists γA, ci, TM, E, γrn, b, _, γk, τ, at₀, A'
   simp only [etcdstart.memberPeerServeRes, Bool.false_eq_true, ↓reduceIte]
   isplitr
   rotate_left
@@ -566,7 +566,7 @@ theorem newServerMode.wp_proofRestart
     iframe
     iframe #
   ipureintro
-  exact ⟨HE.1, HE.2, rfl, rfl, rfl⟩
+  exact ⟨HE.1, HE.2.1, rfl, rfl, rfl⟩
 
 end proof
 

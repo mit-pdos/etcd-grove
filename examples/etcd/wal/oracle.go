@@ -83,7 +83,9 @@ func putOps(b []byte, h []walOp) []byte {
 	b = putU64(b, uint64(len(h)))
 	for i := 0; i < len(h); i++ {
 		o := h[i]
-		if o.snap {
+		if o.drop {
+			b = putU64(b, 2)
+		} else if o.snap {
 			b = putU64(b, 1)
 		} else {
 			b = putU64(b, 0)
@@ -104,7 +106,9 @@ func (d *decoder) ops() []walOp {
 	h := make([]walOp, 0)
 	for i := uint64(0); i < n && d.ok; i++ {
 		var o walOp
-		o.snap = d.u64() == 1
+		kind := d.u64()
+		o.snap = kind == 1
+		o.drop = kind == 2
 		o.hs = d.hs()
 		o.idx = d.u64()
 		o.term = d.u64()

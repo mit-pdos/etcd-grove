@@ -8,6 +8,7 @@ module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.mvccfull.runner__openBackend
 public import Spec.go_etcd_io.etcd.server.v3.storage.backend.New
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.NewPlain
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.HooksLaws
 
 @[expose] public section
@@ -78,7 +79,7 @@ theorem runner.openBackend.wp_proof
       unfold limOf; split
       · assumption
       · word
-    wp_apply (wp_bNew _ (mvccfull.rcP (limOf cfg)) D W Pk K) $$ [Hfile Htok Hup] as %r Hr
+    wp_apply (backend.New.spec_plain wp_bNew _ (mvccfull.rcP (limOf cfg)) D W Pk K) $$ [Hfile Htok Hup] as %r Hr
     · iframe Hfile Htok Hvoff Hup
       -- (premise fixes 6) the configuration's logger, the runner's: a zap logger
       isplitr

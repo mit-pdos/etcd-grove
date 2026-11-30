@@ -29,7 +29,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Append
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP i W C }}
       (App (App (Val (t @!! go.GoType.PointerType Transport.ty @!! go!"AppendEntriesPipeline")) (Val #id)) (Val #(j : GoString)))
     {{ (p err : GoInterface), RET (PairV #p #err); ⌜err = interface.nil⌝ ∗
-        ∃ pI : GoInterfaceOk, ⌜p = GoInterface.ok pI⌝ ∗ github_com.hashicorp.raft.isPipeline pI γ j T }}
+        ∃ pI : GoInterfaceOk, ⌜p = GoInterface.ok pI⌝ ∗ github_com.hashicorp.raft.isPipeline pI γ github_com.hashicorp.raft.RaftHooks.trivial j T }}
 
 end spec
 

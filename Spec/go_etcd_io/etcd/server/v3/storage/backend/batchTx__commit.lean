@@ -23,7 +23,8 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 
-/-- `t.commit(stop)` on the writer: nothing if nothing is pending (and not stopping); else bbolt's write transaction committed (`lg.Fatal` on an error), `pending` reset, and, unless stopping, a new write transaction begun over the new committed data. -/
+/-- (G1 (β), 2026-11-28: a stopping commit hands out `stopOutM` at the backend's mode tag: the commit invariant's
+half in plain mode, nothing in crash mode.) `t.commit(stop)` on the writer: nothing if nothing is pending (and not stopping); else bbolt's write transaction committed (`lg.Fatal` on an error), `pending` reset, and, unless stopping, a new write transaction begun over the new committed data. -/
 abbrev backend.batchTx.commit.spec : Prop :=
   ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t db : Loc) (st : BSess) (stop : Bool) (n : Nat)
     (F : IProp GF), armStep γ P W Pk γ.db.ns F st.S n →
@@ -44,7 +45,7 @@ abbrev backend.batchTx.commit.spec : Prop :=
           dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1)) ∨
        (⌜¬ (st.pend = W64 0 ∧ stop = false)⌝ ∗ ownDB db γ.db st.S ∗ pendOf t ↦ W64 0 ∗
         ∃ tx' : Loc, txFOf t ↦ tx' ∗
-          (if stop then iprop(bStopped γ ∗ dbHalf γ.db st.S)
+          (if stop then iprop(bStopped γ ∗ ∃ t, bModeTag γ t ∗ stopOutM γ t st.S)
            else iprop(ownWTx tx' γ.db st.S st.S ∗ txDB tx' γ.db db ∗
              dghostVar γ.opn (DFrac.own (1 : Qp).half.half) false ∗ F ∗ cntLb γ (n + 1))))) }}
 

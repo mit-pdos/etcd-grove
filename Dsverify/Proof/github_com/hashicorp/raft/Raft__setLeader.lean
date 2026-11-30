@@ -53,17 +53,13 @@ theorem github_com.hashicorp.raft.Raft.setLeader.wp_proof
   wp_if_destruct
   · wp_if_destruct
     · iapply HΦ $$ Htok
-    · wp_apply (wp_observe r γ rc i sNone) $$ [$Htok] as ⟨-, Htok⟩
+    · wp_apply (wp_observe r γ rc i sNone) $$ [$Htok] as ⟨-, -, Htok⟩
       · iframe #
-        iapply obsArg_other
-        · exact mkOk_ne_leaderObs _ _ leaderObservation_ty_ne
-        · exact mkOk_not_raftState _ _ leaderObservation_ty_ne
+        iapply (obsArgRole_other (st0 := W32 0)); exact leaderObservation_ty_ne
       iapply HΦ $$ Htok
-  · wp_apply (wp_observe r γ rc i sNone) $$ [$Htok] as ⟨-, Htok⟩
+  · wp_apply (wp_observe r γ rc i sNone) $$ [$Htok] as ⟨-, -, Htok⟩
     · iframe #
-      iapply obsArg_other
-      · exact mkOk_ne_leaderObs _ _ leaderObservation_ty_ne
-      · exact mkOk_not_raftState _ _ leaderObservation_ty_ne
+      iapply (obsArgRole_other (st0 := W32 0)); exact leaderObservation_ty_ne
     iapply HΦ $$ Htok
 
 end proof

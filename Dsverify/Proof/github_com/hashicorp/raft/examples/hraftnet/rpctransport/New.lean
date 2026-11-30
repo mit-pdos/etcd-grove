@@ -80,7 +80,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.wp_proof
   iapply wp_fupd
   wp_auto
   wp_apply (chan.wp_make1 (V := github_com.hashicorp.raft.RPC)) as %ch %γc ⟨#Hch, -, Hoc⟩
-  imod start_bag (github_com.hashicorp.raft.rpcP γ snapP lc) _ ch γc (by simp) $$ Hch Hoc with #Hbag
+  imod start_bag (github_com.hashicorp.raft.rpcP γ (raftAnn RaftHooks.trivial lc) snapP lc) _ ch γc (by simp) $$ Hch Hoc with #Hbag
   (try wp_auto)
   irename «$r0» => Ht
   iStructNamed Ht
@@ -95,7 +95,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.wp_proof
     iexists _
     iframe hb
     ileft; ipureintro; rfl
-  ihave #Hrpc : github_com.hashicorp.raft.isRpcChan γ snapP lc ch $$ []
+  ihave #Hrpc : github_com.hashicorp.raft.isRpcChan γ (raftAnn RaftHooks.trivial lc) snapP lc ch $$ []
   · unfold github_com.hashicorp.raft.isRpcChan; iexists γc; iexact Hbag
   imodintro
   iapply HΦ

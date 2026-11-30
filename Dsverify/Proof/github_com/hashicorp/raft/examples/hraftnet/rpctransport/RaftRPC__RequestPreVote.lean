@@ -56,9 +56,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
   (try (irename : ("_" ∷ True : IProp GF) => Hjunk; iclear Hjunk))
   wp_auto
   wp_apply (wp_deliver t γ snapP i W C _ _ false
-      (github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.RequestPreVoteResponse.ty
-        (fun q => iprop(∃ rp : github_com.hashicorp.raft.RequestPreVoteResponse, q ↦ rp ∗
-          github_com.hashicorp.raft.pvResp γ rp T)))) $$ [$Ht Hp]
+      (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty
+        (github_com.hashicorp.raft.pvRespQ γ (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial i) c T))) $$ [$Ht Hp]
     as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
   · iintro %ch %γc #Hb
     isplit
@@ -67,8 +66,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
       isplitr
       · ipureintro; rfl
       iright; iright; ileft
+      ihave #Hann := github_com.hashicorp.raft.reqAnn_trivial (GF := GF) i (.pv c T)
       iexists p, _, c, T, γc
-      iframe Hp Hb
+      iframe Hp Hb Hann
       isplitr
       · ipureintro; rfl
       unfold github_com.hashicorp.raft.pvReq github_com.hashicorp.raft.hdrOk
@@ -80,30 +80,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
     · iintro %Hf
       exact absurd Hf (by decide)
   subst Herr Hres
-  unfold github_com.hashicorp.raft.rpcRespP
-  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv⟩)
-  · iunfold github_com.hashicorp.raft.errOk at Heok
-    icases Heok with ⟨%x, %Hx, #HE⟩
-    rw [Hx]
-    wp_auto
-    wp_bind (App (Val #(methods x.ty _ x.v)) (Val #()))
-    iapply HE
-    iintro %msg
-    wp_auto
-    iapply HΦ
-    iexists _, ⟨true, msg, ⟨(zeroValDef : PreVoteResp).Hdr'.ProtocolVersion', [], []⟩,
-      (zeroValDef : PreVoteResp).Term', (zeroValDef : PreVoteResp).Granted'⟩
-    iframe Hrep
-    unfold preVoteRespOwn hdrOwn pvRespW
-    isplitr
-    · isplitr
-      · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
-      isplitr
-      · ipureintro; rfl
-      isplitr
-      · iapply ownSlice_nil
-      · iapply ownSlice_nil
-    · ileft; ipureintro; rfl
+  unfold github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.pvRespQ
+  icases HQ with ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv, -⟩
+  -- (#68 H2b) raft never answers a pre-vote with an error
   · rw [Hen, Hrq]
     wp_auto
     iunfold github_com.hashicorp.raft.pvResp at Hrv

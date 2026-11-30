@@ -255,11 +255,13 @@ theorem serverR.wp_proof
   · iframe Hun; iframe #
   icombine Hlc1 Hlc2 as HlcB
   -- raft's options
-  wp_apply (lc := 2) (wp_raftConfig (W64 (j : Int))) as %cp ⟨%c, Hcp, %Hcfg⟩
+  wp_apply (lc := 2) (wp_raftConfig (W64 (j : Int))) as %cp ⟨%c, Hcp, %Hcfg0⟩
+  obtain ⟨Hcfg, Hpvd0⟩ := Hcfg0
   icombine Hlc1 Hlc2 as HlcC
   wp_apply (wp_rnd (W64 2) (by decide)) as %rb %Hrb
   have hcfg' : cfgOk { c with RestoreCommittedLogs' := decide (rb = W64 0) } (sidOf (W64 (j : Int))) := Hcfg
-  generalize ({ c with RestoreCommittedLogs' := decide (rb = W64 0) } : Config) = c' at hcfg' ⊢
+  have hpvd' : ({ c with RestoreCommittedLogs' := decide (rb = W64 0) } : Config).PreVoteDisabled' = false := Hpvd0
+  generalize ({ c with RestoreCommittedLogs' := decide (rb = W64 0) } : Config) = c' at hcfg' hpvd' ⊢
   wp_apply (wp_ValidateConfig cp _ (DFrac.own 1) (sidOf (W64 (j : Int)))) $$ [Hcp] as Hcp
   · iframe Hcp; iframe #; ipureintro; exact hcfg'
   -- the marker: `pre` → `unm`, or `rstd` on a marker
@@ -622,7 +624,7 @@ theorem serverR.wp_proof
   wp_apply (wp_NewStore (K.γs n) (K.fcs n) (sidOf (W64 (j : Int)))) as %fsm ⟨%alb, #HisSt, Hfo⟩
   · iframe #
   ihave #HFSM := store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
-    wp_SStoreConfiguration (K.γs n) (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
+    wp_SStoreConfiguration (K.γs n) RaftHooks.trivial (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
   · iframe #
   -- raft armed at the generation's names (`marked`/`rst` → `armed`)
   iapply wp_ncfupd _ _ rfl
@@ -644,10 +646,10 @@ theorem serverR.wp_proof
   -- the stores' contracts over raft's window families
   ihave #HLS0 := disk_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
     wp_DeleteRange wp_StageCommitIndex wp_GetCommitIndex g dp _ _ _ $$ Hd
-  ihave #HLS := rg_isLogStore K j n rg (rcOf K n g gs alb rg.dn) rfl rfl _ _ $$ [HLS0 Ha]
+  ihave #HLS := rg_isLogStore K j n rg (rcOf K n g gs alb rg.dn) rfl rfl rfl rfl _ _ $$ [HLS0 Ha]
   · iframe #
   ihave #HST0 := disk_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set g dp _ _ _ $$ Hd
-  ihave #HST := rg_isStableStore K j n rg (rcOf K n g gs alb rg.dn) rfl _ _ $$ [HST0 Ha]
+  ihave #HST := rg_isStableStore K j n rg (rcOf K n g gs alb rg.dn) rfl rfl rfl _ _ $$ [HST0 Ha]
   · iframe #
   ihave #HSS0 := snaps_isSnapStore wp_Create wp_List wp_SOpen wp_KWrite wp_KClose wp_KCancel wp_KID gs sp
     (rgQc K j n rg) (token rg.γFs) _ (rgQc_hQc K j n rg) $$ [Hsn Heof]
@@ -670,7 +672,7 @@ theorem serverR.wp_proof
   wp_apply hNR
     $$ [$Hcp $HFSM $HLS $HST $HSS $Heof $HT $HI $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $HLF] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
-  · isplitr; · ipureintro; exact hcfg'
+  · isplitr; · ipureintro; exact ⟨hcfg', hpvd'⟩
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inr (by go_type_set)
@@ -683,12 +685,12 @@ theorem serverR.wp_proof
   try wp_auto
   -- the API
   wp_apply (wp_New r fsm _ _ (K.γs n) (⟨diskOwnL g, snapsOwn gs, snapP (K.γs n) (K.fcs n), diskOwnS g, fsmOwn alb,
-        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true, false, RaftHooks.trivial⟩ : RCtx GF) (sidOf (W64 (j : Int)))
       (K.fcs n) alb) as %api ⟨#Hapi, %Hann⟩
   · iframe #; ipureintro; rfl
   ihave HRa := apiRcv _ api _ (apiRcvLaws_svcK _ api K n (apiRcvLaws_of wpAp wpAV wpAN wpDV wpRS wpLT
       wpSn api (K.γs n) (⟨diskOwnL g, snapsOwn gs, snapP (K.γs n) (K.fcs n), diskOwnS g, fsmOwn alb,
-        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true, false, RaftHooks.trivial⟩ : RCtx GF) (sidOf (W64 (j : Int)))
       (K.fcs n) alb wpRd wpSt)) $$ []
   · isplitr; · ipureintro; exact Hann
     isplitr; · iexact Hcs

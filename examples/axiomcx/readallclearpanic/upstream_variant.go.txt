@@ -1,0 +1,27 @@
+package main
+
+// Upstream etcd server v3.7.2: storage.SaveSnap writes the snap file, then the WAL record
+// (storage/storage.go:59-77); recoverSnapshot takes the last valid record.
+
+import (
+	"os"
+	"path/filepath"
+
+	"go.etcd.io/etcd/server/v3/etcdserver/api/snap"
+	"go.etcd.io/etcd/server/v3/storage/wal"
+	"go.etcd.io/etcd/server/v3/storage/wal/walpb"
+	pb "go.etcd.io/raft/v3/raftpb"
+)
+
+func saveSnap(dir string, w *wal.WAL, s *pb.Snapshot) error {
+	sd := filepath.Join(dir, "snap")
+	if err := os.MkdirAll(sd, 0o700); err != nil {
+		return err
+	}
+	if err := snap.New(lg, sd).SaveSnap(s); err != nil {
+		return err
+	}
+	return w.SaveSnapshot(&walpb.Snapshot{Index: s.Metadata.Index, Term: s.Metadata.Term, ConfState: s.Metadata.GetConfState()})
+}
+
+func newestRecord(ws []*walpb.Snapshot) int { return len(ws) - 1 }

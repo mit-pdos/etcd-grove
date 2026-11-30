@@ -185,6 +185,19 @@ theorem cut_ack_one (γ : RaftNames) (S0 : RaftState) (F0 F' : List EntryM) (b' 
   exact plogTermAt_prefix b' esH es' k.2 Hpre
     (plogTermAt_in_range _ _ _ ⟨by omega, by omega⟩)
 
+/-- (W1-B merge, 2026-11-30) **A campaign record survives the cut**: a common prefix `F0` of two
+full logs that differ at `x` is a prefix of any prefix of the second reaching `x`. -/
+theorem camp_cut_prefix {F0 A0 A' AH : List EntryM} {x : w64} :
+    F0 <+: A0 → F0 <+: A' → AH <+: A' → uint.Z x ≤ plogLastIndexZ base0 AH →
+    plogTermAt base0 A0 x ≠ plogTermAt base0 A' x → F0 <+: AH := by
+  intro h0 h' hH hx hconf
+  by_cases hl : F0.length ≤ AH.length
+  · exact List.prefix_of_prefix_length_le h' hH hl
+  · exfalso
+    have hs : (plogTermAt base0 F0 x).isSome := plogTermAt_in_range _ _ _
+      ⟨by rw [base0_index]; exact uint_Z_nonneg _, by unfold plogLastIndexZ at hx ⊢; omega⟩
+    exact hconf (by rw [plogTermAt_prefix _ _ _ x h0 hs, plogTermAt_prefix _ _ _ x h' hs])
+
 /-- **`durPers_cut`, generic**: the cut state `{S0 with base := b', ents := esH, commit := cH}`, its
 log a prefix of the batch's `(b', es')` reaching a conflict `x` with `S0`'s log, and its commit
 certified by `S0` (same base, at or below `S0.commit`, agreeing there) or at the batch's base. -/
@@ -209,9 +222,9 @@ theorem durPers_cut_gen (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState
   iintro #Hd0 #Hd' #Hfr
   iunfold durPers at Hd0 Hd'
   icases Hd0 with ⟨%kd0, %fp0, %Hp0, #HrS0, -, #Hfp0, #Hvl0, #Hhs0, #Hkl0, #Hag0, #Hci0, #Hc0,
-    #Hinv, #HaiW⟩
+    #Hinv, #HaiW, #Hcl0, %Hcs0⟩
   icases Hd' with ⟨%kd', %fp', %Hp', #HrS', #Hbo', #Hfp', -, #Hhs', #Hkl', #Hag', #Hci', #Hc',
-    -, -⟩
+    -, -, #Hcl', -⟩
   obtain ⟨Hvh0, Hak0, Hcp0, Hev0, Hfull0, Hwf0, -, HsC0, HcL0⟩ := Hp0
   replace HbcH := HbcH HsC0
   obtain ⟨-, -, -, -, Hfull', Hwf', Hterms', HsC', HcL'⟩ := Hp'
@@ -375,7 +388,19 @@ theorem durPers_cut_gen (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState
     ihave #h1' := hist_mono γ _ k.1 k.2 _ _ HB' $$ h1
     iapply hist_cut γ (fp0 ++ S0.ents) (fp' ++ es') (fp' ++ esH) k.1 k.2 x _
       (by have := uint_Z_nonneg S0.base.index'; omega) HconfF HagH HnoneH $$ h0' h1'
+  isplitr
   · iexact Hres
+  -- the campaign link of `S0`'s term over the cut log, and its closure (`S0`'s term and maps)
+  isplitr
+  · unfold campLink
+    icases Hcl0 with (%Hl0 | Hl0)
+    · icases Hcl' with (%Hl' | Hl')
+      · ileft; ipureintro; intro F0 k Hk
+        exact camp_cut_prefix (Hl0 F0 k Hk) (Hl' F0 k (HDle.2.2.1 _ _ Hk)) HpreF
+          (by rw [← HlSH]; exact HxL) HconfF
+      · iright; iexact Hl'
+    · iright; iexact Hl0
+  · ipureintro; exact Hcs0
 
 /-- **The durable invariants of a batch cut part way** (`RaftState.cutAt`): from those of the state
 before the batch (`S0`, over the entered maps `E0`) and after it (`S'`, over its virtual maps `W`,

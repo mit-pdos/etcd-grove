@@ -65,7 +65,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
   wp_apply wp_deliver t γ snapP i W C (interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.InstallSnapshotRequest.ty) #p)
       (interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.examples.snapstore.Reader.ty) #rd) false
       (github_com.hashicorp.raft.rpcRespAnyP github_com.hashicorp.raft.InstallSnapshotResponse.ty
-        (fun q => iprop(∃ rp : github_com.hashicorp.raft.InstallSnapshotResponse, q ↦ rp ∗ github_com.hashicorp.raft.isResp γ rp)))
+        (github_com.hashicorp.raft.isRespQ γ (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial i) snd T s0 st))
       $$ [$Ht Hp HR HsP] as %res %err ⟨%r, ⟨%Hres, %Herr⟩, Hq⟩
   · iintro %ch %γc #Hbag
     isplit
@@ -73,7 +73,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
       iright
       unfold github_com.hashicorp.raft.isRpcP
       iexists p, _, snd, T, s0, st, v.data, ⟨go.GoType.PointerType github_com.hashicorp.raft.examples.snapstore.Reader.ty, #rd⟩, γc
-      iframe Hp Hbag
+      ihave #Hann := github_com.hashicorp.raft.reqAnn_trivial (GF := GF) i (.is snd T s0 st)
+      iframe Hp Hbag Hann
       isplitr
       · ipureintro; exact ⟨rfl, rfl⟩
       isplitr [HR HsP]
@@ -108,8 +109,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
         iframe Hsr HR Heof HsP
         ipureintro; exact ⟨Hwt, Hvlen⟩
     · iintro %Hf; exact absurd Hf (by simp)
-  unfold github_com.hashicorp.raft.rpcRespAnyP
-  icases Hq with (%Hne | ⟨%q, ⟨%He, %Hr⟩, %rp, Hq, Hrp⟩)
+  unfold github_com.hashicorp.raft.rpcRespAnyP github_com.hashicorp.raft.isRespQ
+  icases Hq with (%Hne | ⟨%q, ⟨%He, %Hr⟩, %rp, Hq, Hrp, -⟩)
   · rcases err with ei | _
     · wp_auto
       simp only [installFailed]

@@ -253,7 +253,7 @@ theorem server.wp_proof
   · iframe Hun; iframe #
   -- raft's options
   wp_apply (wp_raftConfig (W64 (j : Int))) as %cp ⟨%c, Hcp, %Hcfg⟩
-  obtain ⟨Hcfg, HrclF⟩ := Hcfg
+  obtain ⟨Hcfg, HrclF, HpvdF⟩ := Hcfg
   wp_apply (wp_ValidateConfig cp c (DFrac.own 1) (sidOf (W64 (j : Int)))) $$ [Hcp] as Hcp
   · iframe Hcp; iframe #; ipureintro; exact Hcfg
   try wp_auto
@@ -404,7 +404,7 @@ theorem server.wp_proof
   wp_apply (wp_NewStore (K.γs n) (K.fcs n) (sidOf (W64 (j : Int)))) as %fsm ⟨%alb, #HisSt, Hfo⟩
   · iframe #
   ihave #HFSM := store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
-    wp_SStoreConfiguration (K.γs n) (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
+    wp_SStoreConfiguration (K.γs n) RaftHooks.trivial (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
   · iframe #
   -- the generation's crash state: the fresh server's (`freshDur`), armed (nothing crashes here: the
   -- crash token is dropped)
@@ -413,7 +413,7 @@ theorem server.wp_proof
   have hic : (initSrv (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int)))).cidx = 0 := by
     unfold initSrv; split <;> rfl
   ihave Hvac : srvVacant (K.γs n) (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) (sidOf (W64 (j : Int)))
       (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) $$ [Hown Hdur Hlcp Htc Hcc Hl1 Hkv2 Hssown]
   · unfold srvVacant latestDurV freshDur
     dsimp only
@@ -450,19 +450,19 @@ theorem server.wp_proof
   -- the stores' contracts over raft's window families
   ihave #HLS2 := inmem_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
     wp_DeleteRange γs1 logs (logWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hlogs
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hlogs
   ihave #HST2 := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb
     (stWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hstb
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hstb
   -- the snapshot store's contract at raft's close obligation for the armed context
   ihave #HSS := HSS $$ %(snapWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int))))
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int))))
   wp_apply (wp_NewRaft hTB cp c _ ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ rpcCh (K.γs n) (sidOf (W64 (j : Int)))
       { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)
     $$ [$Hcp $HFSM $HLS2 $HST2 $HSS $Heof $HT $Hinv $Hvot $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
-  · isplitr; · ipureintro; exact Hcfg
+  · isplitr; · ipureintro; exact ⟨Hcfg, HpvdF⟩
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inl HrclF
@@ -476,12 +476,12 @@ theorem server.wp_proof
   try wp_auto
   -- the API
   wp_apply (wp_New r fsm _ _ (K.γs n) { { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) with dur := dn } with names := names } (sidOf (W64 (j : Int)))
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } with names := names } (sidOf (W64 (j : Int)))
       (K.fcs n) alb) as %api ⟨#Hapi, %Hann⟩
   · iframe #; ipureintro; rfl
   ihave HRa := apiRcv _ api _ (apiRcvLaws_svcK _ api K n (apiRcvLaws_of wpAp wpAV wpAN wpDV wpRS wpLT
       wpSn api (K.γs n) { { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
-      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false⟩ : RCtx GF) with dur := dn } with names := names } (sidOf (W64 (j : Int)))
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } with names := names } (sidOf (W64 (j : Int)))
       (K.fcs n) alb wpRd wpSt)) $$ []
   · isplitr; · ipureintro; exact Hann
     isplitr; · iexact Hcs

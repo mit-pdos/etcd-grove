@@ -62,8 +62,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
   wp_auto
   wp_apply (wp_deliver t γ snapP i W C _ _ false
       (github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.RequestVoteResponse.ty
-        (fun q => iprop(∃ rp : github_com.hashicorp.raft.RequestVoteResponse, q ↦ rp ∗
-          github_com.hashicorp.raft.rvResp γ rp i c T)))) $$ [$Ht Hp Hci]
+        (github_com.hashicorp.raft.rvRespQ γ (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial i) i c T li lt))) $$ [$Ht Hp Hci]
     as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
   · iintro %ch %γc #Hb
     isplit
@@ -72,8 +71,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
       isplitr
       · ipureintro; rfl
       iright; ileft
+      ihave #Hann := github_com.hashicorp.raft.reqAnn_trivial (GF := GF) i (.rv c T li lt)
       iexists p, _, c, T, li, lt, γc
-      iframe Hp Hb
+      iframe Hp Hb Hann
       isplitr
       · ipureintro; rfl
       unfold github_com.hashicorp.raft.rvReq github_com.hashicorp.raft.hdrOk
@@ -87,8 +87,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
     · iintro %Hf
       exact absurd Hf (by decide)
   subst Herr Hres
-  unfold github_com.hashicorp.raft.rpcRespP
-  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv⟩)
+  unfold github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.rvRespQ
+  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv, -⟩)
   · iunfold github_com.hashicorp.raft.errOk at Heok
     icases Heok with ⟨%x, %Hx, #HE⟩
     rw [Hx]

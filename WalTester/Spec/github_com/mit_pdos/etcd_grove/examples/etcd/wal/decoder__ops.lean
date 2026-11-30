@@ -30,7 +30,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumpt
 /-- See the file header. -/
 abbrev decoder.ops.spec : Prop :=
   ∀ (d : Loc) (bs : List w8) (k : Nat) (h : List TOp) (r : List w8),
-    bs.drop k = tOpsBytes h ++ r →
+    bs.drop k = tOpsBytes h ++ r → (∀ o ∈ h, o.drop = true → o.snap = false) →
   {{ decRep (GF := GF) d bs k }}
     (App (Val (d @!! go.GoType.PointerType decoder.ty @!! go!"ops")) (Val #()))
   {{ (s : GoSlice), RET #s;

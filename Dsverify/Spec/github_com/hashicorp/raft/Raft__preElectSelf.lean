@@ -33,7 +33,7 @@ abbrev github_com.hashicorp.raft.Raft.preElectSelf.spec : Prop :=
       mainOwnAt r γ rc i s st ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"preElectSelf")) (Val #()))
   {{ (ch : Loc), RET #ch; ∃ γc : ChanNames,
-      mainOwnAt r γ rc i s st ∗ isChanBag (V := Loc) γc ch (pvP γ (s.term + 1)) ∗ rtok tid }}
+      mainOwnAt r γ rc i s st ∗ isChanBag (V := Loc) γc ch (pvP γ rc.hk i (s.term + 1)) ∗ rtok tid }}
 
 end spec
 

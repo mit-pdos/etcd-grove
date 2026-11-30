@@ -229,7 +229,7 @@ PROJECTS = [
         # helpers, whole-struct copies through a local; Perennial's
         # docs/design/unsafe-memory.md, section 6), the fix of etcd-io/bbolt#1311
         # (issues/bbolt-commit-meta-error-frees-reader-pages.md), a crash-safe `init`
-        # (nonissues/bbolt-init-not-crash-safe.md), a named type for `DB.ops` and no `retry:`
+        # (issues/bbolt-init-not-crash-safe.md), a named type for `DB.ops` and no `retry:`
         # label; then branch `goose-lean-v2` (b30879b2): `getPageSize` returns a meta read error
         # instead of probing further (D18), `splitTwo`'s float threshold factored out as
         # `splitThreshold`, trusted (D17) (b30879b2); then `Tx.WriteTo` writes the current meta at
@@ -255,7 +255,20 @@ PROJECTS = [
         # Then (real fmt stage 1, 2026-11-24, #9) 7d335aa3e (branch `goose-lean-fmt1`, on ca88bb6a8):
         # `Options.String` formats its bools with `%v` (as `%t`), the free-list type as a string, and
         # whether `OpenFile`/`Logger` are set in place of their addresses (`%p`).
-        rev="7d335aa3eb233822487e9dd7eb2c8f95d99ea2ad",
+        # Then (bbolt crash safety P13, 2026-11-25) ea5656d (branch `goose-lean-init-crashsafe`): a writable
+        # `Open` initializes again a file of at most four pages whose every byte is zero or `initImage`'s,
+        # unless it is that whole image (the etcd fork's 19e0771; issues/bbolt-init-not-crash-safe.md).
+        # Then (P13b) 2f6fcff (branch `goose-lean-open-sync-early`): `Open`'s `fdatasync` (c5a6065) runs before
+        # the file is mapped, right after `init` or `getPageSize`, so the file is whole and synced at one point.
+        # Then (W5) 1710e5c (branch `goose-lean-close-sync`): `DB.Close` `fdatasync`s a writable, syncing
+        # database before `close` unmaps and closes it (a commit failed at `maxBytes` can leave unsynced pages).
+        # Then (W6) 2c660ee (branch `goose-lean-needsinit-valid`): `needsInit` keeps a file a valid meta of
+        # which names pages in it with their flags (`validMetaOverPages`); a #567 file
+        # (data pages lost) still re-initializes.
+        # Then (T1b / C★, 2026-11-28) c7bf5a9 (branch `goose-lean-poison-meta`): a writable, syncing `Open`
+        # whose file has exactly one valid meta poisons the other (its checksum set to `^sum`, written
+        # before Open's early `fdatasync`), so that a crash can never revive a stale meta slot.
+        rev="c7bf5a98691519fc5860c1e46ca9473ecc1763b5",
         lean_roots=["go.etcd.io/bbolt=", "golang.org/x/sys=", "syscall=", "hash/fnv=",
                     "encoding/hex=", "os=", "io/fs="],
         packages=[
@@ -425,15 +438,72 @@ PROJECTS = [
         # dial targets with a package counter (`clientTargetSeq`, an `atomic.Uint64`) in place of
         # `%p` of the client, which real `fmt` does not cover (the decision on #9,
         # issuecomment-7122889900: fork rewrites, no `%p` axiom).
-        # Then (F7 fork, 2026-11-26, SPECULATIVE, branch etcd-safe-f7-fork/2026-11-26 only)
+        # Then (etcd-dist D6 T4, 2026-11-24, the etcd_safe lead's decision) 8aa40fd5c (first on
+        # 6b942d23f, branch `goose-lean-slicessort-on-fmtattrs-snapguard`): `applySnapshot` keeps the
+        # backend when the snapshot's index is at or below its consistent index (possible after a
+        # crash left the backend ahead of the WAL) and only moves the applied state to the snapshot,
+        # so the backend never moves back (nonissues/etcd-crash-backend-ahead-snapshot-regress.md).
+        # To be combined with the WAL's torn-save fix (`goose-lean-fmtattrs-tornsave` @ 768ecf158,
+        # branch etcd-safe-walfix/2026-11-24).
+        # The two combined (etcd-safe-main, 2026-11-24): 47d6cdeeb, branch `goose-lean-fmt1c-snapguard`,
+        # 8aa40fd5c cherry-picked onto df6af0c36.
+        # Then (etcd-dist D6, integration round 2, 2026-11-25) e94f33b50, branch
+        # `goose-lean-fmt1c-crashfixes` (on 47d6cdeeb): the WAL's torn-Save fix (49bf5160f: a `Save` a
+        # crash interrupts reads back as no `Save`, its state record written last), the directory
+        # syncs after renaming a database onto the backend path (533e06e9c), the backend removed
+        # beside a WAL that holds no saved state (c4221eb9d, a10c86ad4), and bbolt replaced by
+        # upamanyus/bbolt v1.5.0-init-crashsafe @ 19e0771 in etcd's go.mod files (e94f33b50:
+        # issues/bbolt-init-not-crash-safe.md). The bbolt replace changes no translation here: bbolt
+        # is the bbolt project's translation (its own fork pin, below `rev` there), and this
+        # project only names it.
+        # Then (P6b, 2026-11-25, mit-pdos/etcd-grove#50) 251a430ce, branch
+        # `goose-lean-fmt1c-discardfix` (on e94f33b50): the WAL's `DiscardUnsaved` becomes
+        # `func Discard(lg, dirpath) error` (RemoveAll(dir.tmp), Rename(dir, dir.tmp), syncDir of
+        # the parent), without its own `Unsaved` check: `bootstrap` calls it only after its
+        # `Unsaved` returned (true, nil) and after `removeBackendDurably`.
+        # Then (F7 fork, 2026-11-26, SPECULATIVE)
         # d26dd5da6 (branch `goose-lean-ttlkeys`, on df6af0c36; pushed 2026-11-26): `LeaseTimeToLive`
         # checks read permission on the keys it returns (`checkLeaseTimeToLiveKeys`,
         # issues/etcd-lease-timetolive-keys-toctou.md).
-        # Then (nomode X-a1, 2026-11-27) 18ab647b0 (branch `goose-lean-permsort`, on d26dd5da6;
-        # pushed 2026-11-27): `permSlice.Less` orders a role's
-        # permissions by (key, range end), so the stored record is the canonical sorted one
-        # whatever the grant history (notes/nomode-x.md; issues/etcd-auth-perm-order-go-version.md).
-        rev="18ab647b02772b34e5fd61b3f3c9417bfffab059",
+        # The two combined (etcd-safe-integ, 2026-11-26): 30df685e4, branch
+        # `goose-lean-discardfix-ttlkeys`, d26dd5da6 cherry-picked onto 251a430ce.
+        # Then (the keep guard's replacement, 2026-11-27, mit-pdos/etcd-grove#50; Upamanyu's decision:
+        # a boot-only fix) branch `keepfix-d-term/2026-11-27` (b1512efdd, on 251a430ce): 47d6cdeeb
+        # reverted; cindex saves the consistent index with its own term (one mutex for the pair:
+        # nonissues/etcd-cindex-torn-index-term.md); at restart, when the backend's consistent index
+        # ci is above the WAL's commit, `bootstrap` brings the WAL to ci (the hard state's commit
+        # raised to ci, or a snapshot record at ci and then that hard state), so raft starts with its
+        # commit at ci and refuses every snapshot at or below it
+        # (~/coordinator-notes/plans/keepfix-d-design.md).
+        # Then (fix (c), 2026-11-27, approved by Upamanyu) b1512efdd, branch
+        # `keepfix-d-term/2026-11-27` (on 01b0497d0): the backend saves the member's raft term with
+        # the consistent index (meta key `consistentIndexRaftTerm`, 16 bytes: index, raft term;
+        # `applyAll` sets it from the batch's `raftTerm`, `bootstrap` seeds it with the hard state's
+        # term), and the boot step raises the hard state's term to at least it, refusing to start
+        # when the backend is ahead of the WAL's commit without that key tagged with its index
+        # (notes/keepguard-optD/stale-ack-panic.md).
+        # The three combined (etcd-safe-crashsync, 2026-11-27): 780d689f6, branch
+        # `goose-lean-crashsync/2026-11-27`: d26dd5da6 with the crash line's commits (df6af0c36..251a430ce)
+        # and keepfix's (251a430ce..b1512efdd) cherry-picked onto it.
+        # Rebased onto lean's 18ab647b0 (keepfix (c) integration, 2026-11-28, agreed on #50): be2e2542f,
+        # branch `goose-lean-crashsync2/2026-11-28`: 780d689f6's commits on 18ab647b0 (permsort).
+        # Then (row 3 R3-11, 2026-11-28) fff4e9f06: `ReadAll` drops an entry past the end of the log
+        # after a received snapshot's record cleared it (`discarded`), instead of failing.
+        # Then (2026-11-29) 7de60dd3c (branch `goose-lean-cut-flush/2026-11-29`): `cut` flushes the
+        # encoder before truncating the old tail, so the truncate never cuts a buffered frame.
+        # Then the snapshot-drop marker (R3-38, 2026-11-29; notes/fork-readall-clearing-panic.md,
+        # notes/axiom-review/r3-38-marker-contract.md): fc5c79be4 (branch
+        # `goose-lean-snapdrop/2026-11-29`: 43a39056b and the review's fixes fc5c79be4, on 7de60dd3c):
+        # a restart's drop of a snapshot record above the commit is recorded in the WAL, a new record
+        # type `SnapDropType` (6: a magic prefix and the hard state read) that bootstrap's
+        # `openWALFromSnapshot` writes through the new `WAL.RecordSnapshotDrop` right after `ReadAll`;
+        # `ValidSnapshotEntries` and `ReadAll` treat the snapshot records before it above its commit
+        # as absent, `Unsaved` counts it as saved state, and `Save`, `SaveSnapshot` and `cut` clear
+        # the pending drop (`w.drop`). Caveat (the review's F2): a binary without `SnapDropType`
+        # (upstream etcd, this fork before it) refuses a WAL holding one ("unexpected block type 6",
+        # no panic, no wrong read), and etcd's downgrade check does not see it: a downgrade across
+        # this change is unsupported until those segments are purged or the member is re-added.
+        rev="fc5c79be47b274fd63de4db915f0b7e699ecfff3",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

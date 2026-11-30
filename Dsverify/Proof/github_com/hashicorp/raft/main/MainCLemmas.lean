@@ -83,14 +83,14 @@ theorem obs_ne_leader (st : w32) (h : st ≠ stLeader) :
   exact h (go.IntoValInj.intoVal_inj hv)
 
 include sem package_sem in
-theorem obsArg_follower (γ : GNames) (i : SID) (s : SState) :
-    ⊢ obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #stFollower) := by
+theorem obsArg_follower {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
+    ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #stFollower) := by
   have h := obs_ne_leader (GF := GF) stFollower (by decide)
   exact obsArg_other γ i s _ h (fun v hv => ⟨_, ((interface_mkOk_inj _ _ _ _).1 hv).2.symm⟩)
 
 include sem package_sem in
-theorem obsArg_candidate (γ : GNames) (i : SID) (s : SState) :
-    ⊢ obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #stCandidate) := by
+theorem obsArg_candidate {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
+    ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #stCandidate) := by
   have h := obs_ne_leader (GF := GF) stCandidate (by decide)
   exact obsArg_other γ i s _ h (fun v hv => ⟨_, ((interface_mkOk_inj _ _ _ _).1 hv).2.symm⟩)
 
@@ -108,22 +108,22 @@ instance pvReq_persistent' (rq : RequestPreVoteRequest) (c : SID) (T : Nat) :
 /-! ## `candidateFromLeadershipTransfer` (holds any bool, stage 2) -/
 
 theorem isRaft_cftCell (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) :
-    isRaft r γ rc i ⊢ cftCell r := by
+    isRaft r γ rc i ⊢ cftCell r (rc.hk.net.tn i) := by
   iintro #Hr
   ihave #Hc := isRaft_cells r γ rc i $$ Hr
   unfold raftCells
   icases Hc with ⟨-, -, -, -, -, #Hcft, -⟩
   iexact Hcft
 
-theorem wp_cft_Load (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) (r : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r }}
+theorem wp_cft_Load (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) (r : Loc) (P : IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r P }}
       (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
         go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Load")) (Val #()))
-    {{ (b : Bool), RET #b; True }} := by
+    {{ (b : Bool), RET #b; ⌜b = false⌝ ∨ □ P }} := by
   wp_start_folded as #Hcft
   wp_apply (wp_BoolLoad (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1))
   unfold cftCell
-  iinv Hcft with ⟨%b, Hi⟩ Hclose
+  iinv Hcft with ⟨%b, Hi, #HP⟩ Hclose
   iapply fupd_mask_intro (by solve_ndisj)
   iintro Hmask
   inext
@@ -132,21 +132,21 @@ theorem wp_cft_Load (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := 
   iintro Hi
   imod Hmask with -
   imod Hclose $$ [Hi] with -
-  · inext; iexists b; iexact Hi
+  · inext; iexists b; iframe Hi; iexact HP
   imodintro
   iapply HΦ
-  itrivial
+  iexact HP
 
 theorem wp_cft_Store (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) (r : Loc)
-    (b : Bool) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r }}
+    (P : IProp GF) (b : Bool) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r P ∗ (⌜b = false⌝ ∨ □ P) }}
       (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
         go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Store")) (Val #b))
     {{ RET #(); True }} := by
-  wp_start_folded as #Hcft
+  wp_start_folded as ⟨#Hcft, #HP⟩
   wp_apply (wp_BoolStore (r.[Raft, go!"candidateFromLeadershipTransfer"]) b)
   unfold cftCell
-  iinv Hcft with ⟨%b0, Hi⟩ Hclose
+  iinv Hcft with ⟨%b0, Hi, -⟩ Hclose
   iapply fupd_mask_intro (by solve_ndisj)
   iintro Hmask
   inext
@@ -155,10 +155,22 @@ theorem wp_cft_Store (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG 
   iintro Hi
   imod Hmask with -
   imod Hclose $$ [Hi] with -
-  · inext; iexists b; iexact Hi
+  · inext; iexists b; iframe Hi; iexact HP
   imodintro
   iapply HΦ
   itrivial
+
+/-- (#68 H2 R3) `wp_cft_Store` of `false` (no token needed). -/
+theorem wp_cft_StoreFalse (wp_BoolStore : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) (r : Loc)
+    (P : IProp GF) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cftCell r P }}
+      (App (Val ((r.[Raft, go!"candidateFromLeadershipTransfer"]) @!!
+        go.GoType.PointerType sync.atomic.Bool'.ty @!! go!"Store")) (Val #false))
+    {{ RET #(); True }} := by
+  wp_start_folded as #Hcft
+  wp_apply (wp_cft_Store wp_BoolStore r P false) $$ [$Hcft]
+  · ileft; ipureintro; rfl
+  iapply HΦ; itrivial
 
 /-! ## Select clauses -/
 
@@ -344,8 +356,8 @@ end clauses
 
 /-- The main goroutine's half of the `state` ghost variable, out of `mainOwnAt`. -/
 theorem mainOwnAt_state' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
-    mainOwnAt r γ rc i s st ⊢ ghostVar rc.names.state (1 : Qp).half st ∗
-      (ghostVar rc.names.state (1 : Qp).half st -∗ mainOwnAt r γ rc i s st) := by
+    mainOwnAt r γ rc i s st ⊢ ghostVar rc.dur.role (1 : Qp).half st ∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ mainOwnAt r γ rc i s st) := by
   unfold mainOwnAt
   iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, H4, H5, Hst, H7⟩
   iframe Hst
@@ -360,10 +372,10 @@ theorem mainOwnAt_split (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SS
     mainOwnAt r γ rc i s st ⊢ ∃ (cfg ccfg : Configuration) (cidx li : w64),
       r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
       cfgAtIs γ s.log (uint.nat li) cfg ∗ ⌜uint.nat li = lastCfgIdx s.log⌝ ∗
-      ghostVar rc.names.state (1 : Qp).half st ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗
       (∀ st' : w32, ⌜st' ≠ stLeader ∨ st' = st⌝ -∗
         r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
-        ghostVar rc.names.state (1 : Qp).half st' -∗ mainOwnAt r γ rc i s st') := by
+        ghostVar rc.dur.role (1 : Qp).half st' -∗ mainOwnAt r γ rc i s st') := by
   unfold mainOwnAt
   iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, H4, H5, Hst, Hl, Hp, Hv, H8, H9,
     H10, Hpd, Hcm, Hcc, Hc, #Hcfg, #Hccfg, %Hcf, #Hci, H13⟩
@@ -381,8 +393,8 @@ theorem mainOwnAt_split (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SS
     · subst h; iexact Hl
   ipureintro; exact Hcf
 
-theorem obsArg_candidate' (γ : GNames) (i : SID) (s : SState) :
-    ⊢ obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #(W32 1)) :=
+theorem obsArg_candidate' {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
+    ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #(W32 1)) :=
   obsArg_candidate γ i s
 
 
@@ -400,38 +412,48 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 /-- A `*voteResult` on the vote channel of candidate `i`'s election of term `T` (tokens `γv`):
 its response (owned), the voter's exclusive token of this election, (stage 4) the voter one of the
 candidate's configuration's voters `V` (`electSelf` asks only those; stage 3: one of the fixed
-voters), its term an existing one, and the vote if granted. -/
-def voteP (γ : GNames) (i : SID) (T : Nat) (V : List SID) (γv : GName) (p : Loc) : IProp GF :=
+voters), its term an existing one, and the vote if granted; (#68 H2b, hook R2) the voter's response
+annotation (`respAnn`) unless it is the candidate's own vote or a failed call's (term `T`, not
+granted). -/
+def voteP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (V : List SID) (γv : GName) (p : Loc) :
+    IProp GF :=
   iprop(∃ (rp : RequestVoteResponse) (j : SID),
     p.[voteResult, go!"RequestVoteResponse"] ↦ rp ∗ (j ↪[γv] () : IProp GF) ∗ ⌜j ∈ V⌝ ∗
-    termOk γ (uint.nat rp.Term') ∗ (⌜rp.Granted' = false⌝ ∨ voteIs γ j T i))
+    termOk γ (uint.nat rp.Term') ∗ (⌜rp.Granted' = false⌝ ∨ voteIs γ j T i) ∗
+    (⌜uint.nat rp.Term' = T ∧ (rp.Granted' = false ∨ j = i)⌝ ∨
+      ∃ li lt : Nat, respAnn hk j (.rv i T li lt) rp.Granted' (uint.nat rp.Term')))
 
 /-- A `*preVoteResult` on the pre-vote channel of a pre-election of term `T`: its response
-(owned), whose term is `T` or an existing one. -/
-def pvP (γ : GNames) (T : Nat) (p : Loc) : IProp GF :=
-  iprop(∃ rp : RequestPreVoteResponse,
+(owned), whose term is `T` or an existing one (#68 H2b, hook R2: then with its responder's
+annotation, `respAnn`, of candidate `i`'s pre-vote request, unless it is the candidate's own pre-vote
+or a failed call's: term `T`, not granted). -/
+def pvP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (p : Loc) : IProp GF :=
+  iprop(∃ (rp : RequestPreVoteResponse) (j : SID),
     p.[preVoteResult, go!"RequestPreVoteResponse"] ↦ rp ∗
-    (⌜uint.nat rp.Term' = T⌝ ∨ termOk γ (uint.nat rp.Term')))
+    (⌜uint.nat rp.Term' = T⌝ ∨ termOk γ (uint.nat rp.Term')) ∗
+    (⌜uint.nat rp.Term' = T ∧ (rp.Granted' = false ∨ j = i)⌝ ∨
+      respAnn hk j (.pv i T) rp.Granted' (uint.nat rp.Term')))
 
 /-- The granted votes counted so far by candidate `i` in term `T`: distinct voters (their
-tokens), each with its vote. -/
-def voteTally (γ : GNames) (i : SID) (T : Nat) (γv : GName) (G : List SID) : IProp GF :=
-  iprop(([∗list] j ∈ G, (j ↪[γv] () : IProp GF) ∗ voteIs γ j T i) ∗
+tokens), each with its vote and (#68 H2 R3) its report (`voteAnn`: the candidate's own vote, or the voter's
+response annotation). -/
+def voteTally (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γv : GName) (G : List SID) : IProp GF :=
+  iprop(([∗list] j ∈ G, (j ↪[γv] () : IProp GF) ∗ voteIs γ j T i ∗ voteAnn hk i T j) ∗
     ⌜G.Nodup ∧ ∀ j ∈ G, j ∈ γ.srvs⌝)
 
-theorem voteTally_nil (γ : GNames) (i : SID) (T : Nat) (γv : GName) :
-    ⊢ voteTally (GF := GF) γ i T γv [] := by
+theorem voteTally_nil (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γv : GName) :
+    ⊢ voteTally (GF := GF) γ hk i T γv [] := by
   unfold voteTally
   isplitl
   · iapply BigSepL.bigSepL_nil.2; iempintro
   ipureintro; exact ⟨List.nodup_nil, by simp⟩
 
-theorem voteTally_add (γ : GNames) (i : SID) (T : Nat) (γv : GName) (G : List SID) (j : SID)
+theorem voteTally_add (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γv : GName) (G : List SID) (j : SID)
     (hj : j ∈ γ.srvs) :
-    voteTally (GF := GF) γ i T γv G ∗ (j ↪[γv] () : IProp GF) ∗ voteIs γ j T i ⊢
-      voteTally γ i T γv (j :: G) := by
+    voteTally (GF := GF) γ hk i T γv G ∗ (j ↪[γv] () : IProp GF) ∗ voteIs γ j T i ∗ voteAnn hk i T j ⊢
+      voteTally γ hk i T γv (j :: G) := by
   unfold voteTally
-  iintro ⟨⟨HG, %hG⟩, Hj, #Hv⟩
+  iintro ⟨⟨HG, %hG⟩, Hj, #Hv, #Ha⟩
   ihave %hnot : ⌜j ∉ G⌝ $$ [HG Hj]
   · iintro %hmem
     obtain ⟨k, hk⟩ := List.getElem?_of_mem hmem
@@ -449,9 +471,9 @@ theorem voteTally_add (γ : GNames) (i : SID) (T : Nat) (γv : GName) (G : List 
   · exact hj
   · exact hG.2 x hx
 
-theorem voteTally_votes (γ : GNames) (i : SID) (T : Nat) (γv : GName) (G : List SID) :
-    voteTally (GF := GF) γ i T γv G ⊢
-      ([∗list] j ∈ G, voteIs γ j T i) ∗ ⌜G.Nodup ∧ ∀ j ∈ G, j ∈ γ.srvs⌝ := by
+theorem voteTally_votes (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γv : GName) (G : List SID) :
+    voteTally (GF := GF) γ hk i T γv G ⊢
+      ([∗list] j ∈ G, voteIs γ j T i ∗ voteAnn hk i T j) ∗ ⌜G.Nodup ∧ ∀ j ∈ G, j ∈ γ.srvs⌝ := by
   unfold voteTally
   iintro ⟨HG, %hG⟩
   isplitl

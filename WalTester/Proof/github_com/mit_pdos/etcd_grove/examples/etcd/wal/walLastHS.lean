@@ -27,7 +27,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumpt
 
 theorem tLastHS_take_succ (h : List TOp) (j : Nat) (o : TOp) (ho : h[j]? = some o) :
     tLastHS (h.take (j + 1)) =
-      if o.snap then tLastHS (h.take j) else tPhsNext (tLastHS (h.take j)) o.hs := by
+      if o.snap || o.drop then tLastHS (h.take j) else tPhsNext (tLastHS (h.take j)) o.hs := by
   unfold tLastHS
   rw [List.take_add_one, ho, Option.toList_some, List.foldl_append]
   rfl
@@ -60,25 +60,36 @@ theorem walLastHS.wp_proof (wp_phsNext : phsNext.spec (GF := GF) (hG := hG)) :
     icases opsElems_lookup es h (sint.nat j) v Hv $$ Hel with ⟨%o, %Ho, Hop⟩
     iunfold opRep at Hop
     icases Hop with ⟨%Hf, -⟩
-    obtain ⟨hsn, hhs, -, -⟩ := Hf
+    obtain ⟨hsn, hdr, hhs, -, -⟩ := Hf
     iStructNamed Hv
     wp_auto
     have hj1 : sint.nat (j + W64 1) = sint.nat j + 1 := by word
     have hstep := tLastHS_take_succ h (sint.nat j) o Ho
     rw [hsn]
     cases hos : o.snap
-    · simp only [hos, Bool.false_eq_true, ↓reduceIte] at hstep
-      wp_auto
-      simp only [hb, _root_.and_self, ↓reduceIte]
-      wp_auto
-      wp_apply wp_phsNext
-      wp_for_post
-      iframe
-      iexists j + W64 1
-      rw [hj1, hstep, hhs]
-      iframe
-      ipureintro; constructor <;> word
-    · simp only [hos, ↓reduceIte] at hstep
+    · wp_auto
+      repeat (simp only [hb, _root_.and_self, ↓reduceIte]; wp_auto)
+      rw [hdr]
+      cases hod : o.drop
+      · simp only [hos, hod, Bool.or_self, Bool.false_eq_true, ↓reduceIte] at hstep
+        wp_auto
+        repeat (simp only [hb, _root_.and_self, ↓reduceIte]; wp_auto)
+        wp_apply wp_phsNext
+        wp_for_post
+        iframe
+        iexists j + W64 1
+        rw [hj1, hstep, hhs]
+        iframe
+        ipureintro; constructor <;> word
+      · simp only [hos, hod, Bool.or_true, ↓reduceIte] at hstep
+        wp_auto
+        wp_for_post
+        iframe
+        iexists j + W64 1
+        rw [hj1, hstep]
+        iframe
+        ipureintro; constructor <;> word
+    · simp only [hos, Bool.true_or, ↓reduceIte] at hstep
       wp_auto
       wp_for_post
       iframe

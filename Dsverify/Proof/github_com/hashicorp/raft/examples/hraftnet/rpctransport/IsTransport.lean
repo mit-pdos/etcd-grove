@@ -45,7 +45,7 @@ variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 theorem isTrans_consumer (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (i : SID)
     (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) :
     isTrans (GF := GF) t γ snapP i W C ⊢
-      ∃ ch, t.[Transport, go!"consumer"] ↦□ ch ∗ isRpcChan γ snapP i ch := by
+      ∃ ch, t.[Transport, go!"consumer"] ↦□ ch ∗ isRpcChan γ (raftAnn RaftHooks.trivial i) snapP i ch := by
   iintro #Ht
   unfold isTrans
   iNamed Ht
@@ -69,7 +69,7 @@ theorem Transport_isTransport
     (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗
       isTrans t γ snapP i W C ⊢
-      ∃ ch, isTransport ⟨go.GoType.PointerType Transport.ty, #t⟩ γ snapP i ch := by
+      ∃ ch, isTransport ⟨go.GoType.PointerType Transport.ty, #t⟩ γ RaftHooks.trivial snapP i ch := by
   iintro ⟨#Hpkg, #Ht⟩
   icases isTrans_consumer t γ snapP i W C $$ Ht with ⟨%ch, #Hcons, #Hrpc⟩
   iexists ch
@@ -113,7 +113,11 @@ theorem Transport_isTransport
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, Hrp⟩)
-    · ileft; iexact Hok
+    · ileft
+      icases Hok with ⟨%He, %rp, Hrp, Hae⟩
+      ihave #Hann := respAnn_trivial (GF := GF) j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term')
+      isplitr; · ipureintro; exact He
+      iexists rp; iframe; try iexact Hann
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
@@ -123,7 +127,11 @@ theorem Transport_isTransport
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, Hrp⟩)
-    · ileft; iexact Hok
+    · ileft
+      icases Hok with ⟨%He, %rp, Hrp, Hae⟩
+      ihave #Hann := respAnn_trivial (GF := GF) j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')
+      isplitr; · ipureintro; exact He
+      iexists rp; iframe; try iexact Hann
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
@@ -132,9 +140,13 @@ theorem Transport_isTransport
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
-    icases Hr with (Hok | ⟨#He, Hrp⟩)
-    · ileft; iexact Hok
-    · iright; iframe Hrp; iapply errStr_errOk $$ He
+    icases Hr with (Hok | ⟨#He, #Hni, Hrp⟩)
+    · ileft
+      icases Hok with ⟨%He, %rp, Hrp, Hae⟩
+      ihave #Hann := respAnn_trivial (GF := GF) j (.pv c T) rp.Granted' (uint.nat rp.Term')
+      isplitr; · ipureintro; exact He
+      iexists rp; iframe; try iexact Hann
+    · iright; iframe Hrp Hni; iapply errStr_errOk $$ He
   isplitr
   · imodintro
     iintro %id %j %args %resp %rq %rp0 %dq %snd %T %s %st %b %data %tid %Φ - Hargs Hrq Hresp Hs Htok HΦ

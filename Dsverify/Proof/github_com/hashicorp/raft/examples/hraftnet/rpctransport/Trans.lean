@@ -46,7 +46,7 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 /-- The transport's mutex holds the heartbeat handler: none (`nil`), or one with the contract
 `hbHandler γ i`. -/
 def hbInv (γ : GNames) (i : SID) (t : Loc) : IProp GF :=
-  iprop(∃ f : GoFunc, t.[Transport, go!"hb"] ↦ f ∗ (⌜f = func.nil⌝ ∨ hbHandler γ i f))
+  iprop(∃ f : GoFunc, t.[Transport, go!"hb"] ↦ f ∗ (⌜f = func.nil⌝ ∨ hbHandler γ (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial i) i f))
 
 /-- The net/rpc address `na` of the rpc world `W` serves raft address `a`'s receiver: its `RaftRPC`
 service's spec `S` accepts every deposit of `raftSvc γ snapP a` (persistent). `S` is `raftSvc γ snapP a`
@@ -90,7 +90,7 @@ def isTrans (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (i : 
     "#Hlocal" ∷ t.[Transport, go!"local"] ↦□ (i : GoString) ∗
     "#Htimeout" ∷ t.[Transport, go!"timeout"] ↦□ d ∗
     "#Hconsumer" ∷ t.[Transport, go!"consumer"] ↦□ ch ∗
-    "#Hrpc" ∷ isRpcChan γ snapP i ch ∗
+    "#Hrpc" ∷ isRpcChan γ (raftAnn RaftHooks.trivial i) snapP i ch ∗
     "#Hpeers" ∷ t.[Transport, go!"peers"] ↦□ pm ∗
     "#Hpm" ∷ pm ↦$□ P ∗
     "#HP" ∷ ([∗map] a ↦ p ∈ P, peerOk γ snapP W a p) ∗
@@ -134,6 +134,23 @@ theorem errStr_intro (x : Loc) (msg : GoString) :
   iexists x, msg
   iframe H
   ipureintro; rfl
+
+/-- (#68 H2b) An `errors.New` error whose message does not contain `sub`. -/
+theorem errNotIn_intro (x : Loc) (msg sub : GoString) (h : ¬ sub <:+: msg) :
+    (□ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
+      WP (App (Val #(methods (go.GoType.PointerType errors.errorString.ty) go!"Error" #x)) (Val #()))
+        {{ Φ }}) ⊢ errNotIn (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x) sub := by
+  iintro #H
+  unfold errNotIn
+  iexists ⟨go.GoType.PointerType errors.errorString.ty, #x⟩
+  isplitr
+  · ipureintro; rfl
+  imodintro
+  iintro %Φ HΦ
+  iapply H
+  inext
+  iapply HΦ
+  ipureintro; exact h
 
 theorem errStr_errOk (err : GoInterface) : errStr (GF := GF) err ⊢ errOk err := by
   unfold errStr errOk
@@ -258,7 +275,7 @@ def isPip (p : Loc) (γ : GNames) (j : SID) (T : Nat) : IProp GF :=
     "#Hcc" ∷ p.[pipeline, go!"closeCh"] ↦□ cc ∗
     "#Htr" ∷ isTrans t γ snapP i W C ∗
     "#Hqb" ∷ isChanBag (V := Loc) γq q (futQ γ T) ∗
-    "#Hcb" ∷ isChanBag (V := GoInterface) γc cons (pipeFut γ j T) ∗
+    "#Hcb" ∷ isChanBag (V := GoInterface) γc cons (pipeFut γ RaftHooks.trivial j T) ∗
     "#Hlock" ∷ sync.isMutex (p.[pipeline, go!"mu"]) (pipLocked p cc γcl) ∗
     "#Hclose" ∷ ownBroadcastChan cc γcl iprop(True) .Unknown)
 

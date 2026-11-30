@@ -28,7 +28,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Consume
   ∀ (p : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (j : github_com.hashicorp.raft.proto.SID) (T : Nat),
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isPip p γ j T }}
       (App (Val (p @!! go.GoType.PointerType pipeline.ty @!! go!"Consumer")) (Val #()))
-    {{ (ch : Loc), RET #ch; ∃ γc : ChanNames, isChanBag (V := GoInterface) γc ch (github_com.hashicorp.raft.pipeFut γ j T) }}
+    {{ (ch : Loc), RET #ch; ∃ γc : ChanNames, isChanBag (V := GoInterface) γc ch (github_com.hashicorp.raft.pipeFut γ github_com.hashicorp.raft.RaftHooks.trivial j T) }}
 
 end spec
 

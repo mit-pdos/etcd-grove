@@ -4,6 +4,7 @@ module
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.walRead
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.walLastHS
 public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.walFoldChk
+public import WalTester.Spec.github_com.mit_pdos.etcd_grove.examples.etcd.wal.dropped
 public import WalTester.Proof.github_com.mit_pdos.etcd_grove.examples.etcd.wal.RefLemmas
 
 @[expose] public section
@@ -28,7 +29,8 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumptions]
 
 theorem walRead.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG))
-    (wp_walFoldChk : walFoldChk.spec (GF := GF) (hG := hG)) :
+    (wp_walFoldChk : walFoldChk.spec (GF := GF) (hG := hG))
+    (wp_dropped : dropped.spec (GF := GF) (hG := hG)) :
     walRead.spec (GF := GF) (hG := hG) := by
   intro s h hw
   wp_start as #Hr
@@ -49,11 +51,12 @@ theorem walRead.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG))
   ihave HI : (∃ (i : w64) (fs : GoSlice) (fvs : List walOp),
       "i" ∷ i_ptr ↦ i ∗ "f" ∷ f_ptr ↦ fs ∗ "h" ∷ h_ptr ↦ s ∗
       "Hf" ∷ fs ↦*□ fvs ∗ "Hfcap" ∷ ownSliceCap walOp fs (DFrac.own 1) ∗
-      "Hfe" ∷ opsElems fvs ((h.take (sint.nat i)).filter (tKeep (tLastHS h).commit')) ∗
+      "Hfe" ∷ opsElems fvs (tFiltIdx h (tReadK h) (sint.nat i)) ∗
       "%Hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z s.len⌝ : IProp GF) $$ [i f h Hf0cap]
   · iexists W64 0, f0, []
     iframe
-    simp only [show sint.nat (W64 0) = 0 from rfl, List.take_zero, List.filter_nil]
+    simp only [show sint.nat (W64 0) = 0 from rfl]
+    rw [show tFiltIdx h (tReadK h) 0 = [] from rfl]
     isplitl []
     · iexact Hf0
     isplitl []
@@ -77,14 +80,14 @@ theorem walRead.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG))
     ihave Hopr2 := Hopr
     iunfold opRep at Hopr2
     icases Hopr2 with ⟨%Hf, -⟩
-    obtain ⟨hsn, hhs, hix, htm⟩ := Hf
+    obtain ⟨hsn, hdr, hhs, hix, htm⟩ := Hf
     iStructNamed Hv
     have hi1 : sint.nat (i + W64 1) = sint.nat i + 1 := by word
-    have hstep := tKeep_filter_take_succ (tLastHS h).commit' h (sint.nat i) op Hop
+    have hstep := tReadK_step h (sint.nat i) op Hop
     wp_auto
     rw [hsn]
     cases hos : op.snap
-    · have hk : tKeep (tLastHS h).commit' op = true := by simp [tKeep, hos]
+    · have hk : tReadK h (sint.nat i) op = true := by simp [tReadK, tReadSkip, hos]
       simp only [hk, ↓reduceIte] at hstep
       wp_auto
       simp only [hb, _root_.and_self, ↓reduceIte]
@@ -116,8 +119,10 @@ theorem walRead.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG))
       wp_auto
       rw [hix]
       wp_if_destruct
-      · have hk : tKeep (tLastHS h).commit' op = false := by
-          simp only [tKeep, hos, Bool.true_and, Bool.not_eq_false', decide_eq_true_eq]; word
+      · have hk : tReadK h (sint.nat i) op = false := by
+          simp only [tReadK, tReadSkip, hos, Bool.true_and, Bool.not_eq_false', Bool.or_eq_true,
+            decide_eq_true_eq]
+          left; exact uint_nat_lt_of_Z _ _ Hif
         simp only [hk, Bool.false_eq_true, ↓reduceIte, List.append_nil] at hstep
         wp_for_post
         iframe
@@ -129,40 +134,63 @@ theorem walRead.wp_proof (wp_walLastHS : walLastHS.spec (GF := GF) (hG := hG))
         isplitl []
         · iexact Hfe
         ipureintro; constructor <;> word
-      · have hk : tKeep (tLastHS h).commit' op = true := by
-          simp only [tKeep, hos, Bool.true_and, Bool.not_eq_true', decide_eq_false_iff_not]; intro h'; apply Hif; word
-        simp only [hk, ↓reduceIte] at hstep
-        simp only [hb, _root_.and_self, ↓reduceIte]
-        wp_apply wp_load_slice_index s (sint.Z i) es DFrac.discard v hb.1 as -
-        · isplitl []
-          · iexact Hs
-          ipureintro
-          simpa [sint.nat] using Hv
-        wp_apply wp_slice_literal
-        isplitr
-        · ipureintro; rfl
-        iintro %osl ⟨Hosl, -⟩
-        wp_auto
-        wp_apply wp_slice_append_persistent (sl := fs) (vs := fvs) $$ [$Hfcap $Hosl] as %fs' ⟨Hf', Hfcap, -⟩
-        · iexact Hf
-        wp_for_post
-        iframe
-        iexists i + W64 1, fs', fvs ++ [v]
-        iframe
-        rw [hi1, hstep]
-        isplitl []
-        · iapply opsElems_snoc
+      · have hnlt := uint_nat_nlt_of_Z _ _ Hif
+        wp_apply wp_dropped s h i Hi.1 (by omega) $$ [Hr]
+        · iexact Hr
+        rcases Bool.eq_false_or_eq_true (tDropped h (sint.nat i)) with hdp | hdp
+        · rw [hdp]
+          wp_auto
+          have hk : tReadK h (sint.nat i) op = false := by
+            simp [tReadK, tReadSkip, hos, hdp]
+          simp only [hk, Bool.false_eq_true, ↓reduceIte, List.append_nil] at hstep
+          wp_for_post
+          iframe
+          iexists i + W64 1, fs, fvs
+          iframe
+          rw [hi1, hstep]
+          isplitl []
+          · iexact Hf
           isplitl []
           · iexact Hfe
-          · iexact Hopr
-        ipureintro; constructor <;> word
+          ipureintro; constructor <;> word
+        · have hk : tReadK h (sint.nat i) op = true := by
+            simp only [tReadK, tReadSkip, hos, Bool.true_and, Bool.not_eq_true', Bool.or_eq_false_iff,
+              decide_eq_false_iff_not]
+            exact ⟨hnlt, hdp⟩
+          rw [hdp]
+          wp_auto
+          simp only [hk, ↓reduceIte] at hstep
+          simp only [hb, _root_.and_self, ↓reduceIte]
+          wp_apply wp_load_slice_index s (sint.Z i) es DFrac.discard v hb.1 as -
+          · isplitl []
+            · iexact Hs
+            ipureintro
+            simpa [sint.nat] using Hv
+          wp_apply wp_slice_literal
+          isplitr
+          · ipureintro; rfl
+          iintro %osl ⟨Hosl, -⟩
+          wp_auto
+          wp_apply wp_slice_append_persistent (sl := fs) (vs := fvs) $$ [$Hfcap $Hosl] as %fs' ⟨Hf', Hfcap, -⟩
+          · iexact Hf
+          wp_for_post
+          iframe
+          iexists i + W64 1, fs', fvs ++ [v]
+          iframe
+          rw [hi1, hstep]
+          isplitl []
+          · iapply opsElems_snoc
+            isplitl []
+            · iexact Hfe
+            · iexact Hopr
+          ipureintro; constructor <;> word
   · have hin : sint.nat i = h.length := by
       have : sint.nat i = sint.nat s.len := by word
       omega
-    rw [hin, List.take_length]
-    have hwf : tHistWf (h.filter (tKeep (tLastHS h).commit')) :=
-      fun o ho => hw o (List.mem_filter.1 ho).1
-    wp_apply wp_walFoldChk fs (h.filter (tKeep (tLastHS h).commit')) hwf as %v %ok Hres
+    rw [hin]
+    have hwf : tHistWf (tFiltIdx h (tReadK h) h.length) :=
+      fun o ho => hw o (tFiltIdx_sub ho)
+    wp_apply wp_walFoldChk fs (tFiltIdx h (tReadK h) h.length) hwf as %v %ok Hres
     · iunfold opsRep
       iexists fvs
       isplitl []

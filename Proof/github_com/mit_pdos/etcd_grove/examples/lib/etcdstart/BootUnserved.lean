@@ -100,7 +100,9 @@ theorem bootstrapContractF_of_specUnserved [ThreadBoundLe GF (2 ^ 29)] [ReceiptB
   · iexact Hpkg
   · isplitr
     · ipureintro; exact Hpure
-    · iexact Hrest
+    -- (keepfix (c)) `bootstrapContractF`'s pre carries `srvTermPos`, which `specUnserved` does not take
+    · icases Hrest with ⟨Hz, Hfg, Hvo, Hro, Hreg, Hwal, -⟩
+      iframe Hz Hfg Hvo Hro Hreg Hwal
 
 /-- **`bootPremiseF` from `bootstrap.specUnserved`** (see the file header): `bootPremise_of_spec`'s facts, and for
 every URLs `U` the example admits the axiom's shape at the addresses `addrs`; the frame `addrsFree addrs`. -/

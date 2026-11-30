@@ -122,7 +122,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Reque
         iintro %w' Hw' Hown
         iexists w', r
         iframe
-  icases Herr with (⟨%He, %rep, %w', %r, Hrep, Hown, HR⟩ | #He)
+  icases Herr with (⟨%He, %rep, %w', %r, Hrep, Hown, HR⟩ | ⟨#He, -⟩)
   · subst He
     wp_auto
     iunfold voteRespOwn at Hown

@@ -199,13 +199,12 @@ instance hdrOk_persistent (h : RPCHeader) (snd : proto.SID) : Persistent (hdrOk 
   unfold hdrOk; infer_instance
 
 open proto gprot in
-theorem aeRespP_intro (γ : GNames) (i : SID) (T k : Nat) (hb : Prop) (ss : Snap) (l : Loc)
-    (rpv : AppendEntriesResponse) :
+theorem aeRespP_intro (γ : GNames) (hk : RaftHooks GF) (i snd : SID) (T prev pt : Nat) (ents : RLog)
+    (lci : Nat) (ss : Snap) (l : Loc) (rpv : AppendEntriesResponse) :
     l ↦ rpv ∗ termOk γ (uint.nat rpv.Term') ∗
-      (⌜rpv.Success' = false⌝ ∨ (⌜hb⌝ ∨ ackIs γ i T k) ∗ respWit γ i T ss) ∗
+      (⌜rpv.Success' = false⌝ ∨ (⌜isHb prev ents lci⌝ ∨ ackIs γ i T (prev + ents.length)) ∗ respWit γ i T ss) ∗
       hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) AppendEntriesResponse.ty
-      (fun q => iprop(∃ rp : AppendEntriesResponse, q ↦ rp ∗ aeResp γ rp i T k hb ss))
+    rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ (raftAnn hk i) i snd T prev pt ents lci ss)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType AppendEntriesResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, #Hok, Hs, #Hh⟩
   unfold rpcRespP
@@ -213,11 +212,14 @@ theorem aeRespP_intro (γ : GNames) (i : SID) (T k : Nat) (hb : Prop) (ss : Snap
   iexists l
   isplitr
   · ipureintro; exact ⟨rfl, rfl⟩
+  unfold aeRespQ
   iexists rpv
   iframe Hl
-  unfold aeResp
-  iframe Hok Hs
-  iexists i; iexact Hh
+  isplitl
+  · unfold aeResp
+    iframe Hok Hs
+    iexists i; iexact Hh
+  · simp only [raftAnn]; itrivial
 
 open proto gprot in
 /-- Writing the `CurrentTerm` key of the stable store keeps the last vote, for a term that does
@@ -272,7 +274,7 @@ theorem mainOwnAt_intro' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : S
     (hcap : sint.Z γl.chanCap = 1 ∧ bs.length ≤ 1) :
     srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst g ∗
       ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
-      ghostVar rc.names.state (1 : Qp).half st ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗
       (⌜st ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ (∃ m : Nat, pubOwn γ i s.term m ∗ ⌜m ≤ a⌝) ∗
         ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
         ∃ n0 : Nat, len0Is γ s.term n0 ∗
@@ -304,8 +306,8 @@ theorem mainOwnAt_intro' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : S
   exact ⟨ha, hc, hcc, hcap⟩
 
 open proto gprot in
-theorem obsArg_state (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠ stLeader) :
-    ⊢ obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #st) := by
+theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠ stLeader) :
+    ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #st) := by
   apply obsArg_other
   rotate_left
   · intro v hv; rw [interface_mkOk_inj] at hv; exact ⟨st, hv.2.symm⟩
@@ -316,11 +318,11 @@ theorem obsArg_state (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠
   exact go.IntoValInj.intoVal_inj (V := w32) h2
 
 open proto gprot in
-theorem rvRespP_intro (γ : GNames) (i c : SID) (T : Nat) (l : Loc) (rpv : RequestVoteResponse) :
+theorem rvRespP_intro (γ : GNames) (hk : RaftHooks GF) (i c : SID) (T li lt : Nat) (l : Loc)
+    (rpv : RequestVoteResponse) :
     l ↦ rpv ∗ termOk γ (uint.nat rpv.Term') ∗ (⌜rpv.Granted' = false⌝ ∨ voteIs γ i T c) ∗
       (∃ b : List w8, rpv.Peers' ↦*□ b) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) RequestVoteResponse.ty
-      (fun q => iprop(∃ rp : RequestVoteResponse, q ↦ rp ∗ rvResp γ rp i c T))
+    rpcRespP (GF := GF) RequestVoteResponse.ty (rvRespQ γ (raftAnn hk i) i c T li lt)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestVoteResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, #Hok, Hs, #Hpe, #Hh⟩
   unfold rpcRespP
@@ -328,29 +330,34 @@ theorem rvRespP_intro (γ : GNames) (i c : SID) (T : Nat) (l : Loc) (rpv : Reque
   iexists l
   isplitr
   · ipureintro; exact ⟨rfl, rfl⟩
+  unfold rvRespQ
   iexists rpv
   iframe Hl
-  unfold rvResp
-  iframe Hok Hs Hpe
-  iexists i; iexact Hh
+  isplitl
+  · unfold rvResp
+    iframe Hok Hs Hpe
+    iexists i; iexact Hh
+  · simp only [raftAnn]; itrivial
 
 open proto gprot in
-theorem pvRespP_intro (γ : GNames) (i : SID) (T : Nat) (l : Loc) (rpv : RequestPreVoteResponse) :
+theorem pvRespP_intro (γ : GNames) (hk : RaftHooks GF) (i c : SID) (T : Nat) (l : Loc)
+    (rpv : RequestPreVoteResponse) :
     l ↦ rpv ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) RequestPreVoteResponse.ty
-      (fun q => iprop(∃ rp : RequestPreVoteResponse, q ↦ rp ∗ pvResp γ rp T))
+    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ (raftAnn hk i) c T)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestPreVoteResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, Hok, #Hh⟩
-  unfold rpcRespP
-  iright
+  unfold rpcRespOkP
   iexists l
   isplitr
   · ipureintro; exact ⟨rfl, rfl⟩
+  unfold pvRespQ
   iexists rpv
   iframe Hl
-  unfold pvResp
-  iframe Hok
-  iexists i; iexact Hh
+  isplitl
+  · unfold pvResp
+    iframe Hok
+    iexists i; iexact Hh
+  · simp only [raftAnn]; itrivial
 
 open proto gprot in
 theorem aeReq_ver (γ : GNames) (rq : AppendEntriesRequest) snd T prev pt ents lci ss :
@@ -439,8 +446,8 @@ theorem durView_halves (γ : GNames) (i : SID) (d : Nat) :
 open proto gprot in
 /-- The `state` cell holds one of the three states (the main goroutine's half agrees). -/
 theorem stateCell_val (r : Loc) (rc : RCtx GF) (st : w32) :
-    stateCell r rc ∗ ghostVar rc.names.state (1 : Qp).half st ⊢ |={⊤}=>
-      ghostVar rc.names.state (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
+    stateCell r rc ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢ |={⊤}=>
+      ghostVar rc.dur.role (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
   iintro ⟨#Hc, Hst⟩
   unfold stateCell
   iinv Hc with ⟨%st', Hpt, >Hg, >%Hv⟩ Hclose

@@ -34,7 +34,7 @@ abbrev github_com.hashicorp.raft.Raft.pipelineDecode.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (j : SID) (s : Loc)
     (pI : GoInterfaceOk) (stopCh finCh : Loc) (γst : SpscNames) (γf : FinNames) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-     replShared r γ rc i T j s ∗ isPipeline pI γ j T ∗
+     replShared r γ rc i T j s ∗ isPipeline pI γ rc.hk j T ∗
      hbStop γst stopCh ∗ spscConsumer γst ([] : List Unit) ∗
      finChan γf finCh (nextHalf s) ∗ finCloser γf ∗ nextHalf s ∗ rtok tid }}
     (App (App (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"pipelineDecode")) (Val #s))

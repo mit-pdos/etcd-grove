@@ -30,7 +30,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.rserver.raftConfig.spec : Pro
   ∀ (id : w64),
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rserver }}
       (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.rserver.raftConfig)) (Val #id))
-    {{ (p : Loc), RET #p; ∃ c : Config, p ↦ c ∗ ⌜cfgOk c (sidOf id)⌝ }}
+    {{ (p : Loc), RET #p; ∃ c : Config, p ↦ c ∗ ⌜cfgOk c (sidOf id) ∧ c.PreVoteDisabled' = false⌝ }}
 
 end spec
 
