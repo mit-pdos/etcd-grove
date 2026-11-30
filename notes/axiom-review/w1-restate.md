@@ -1034,3 +1034,45 @@ So `filesAt_fail`'s end case (`FilesAt.lean:283`, conclusion `(rdRest C fs off c
 (`filesAt_ok`'s last-file end case gets the `Type`-0 exit: an accepted record there has `typ = 0`, so the
 lemma's conclusion becomes `FilesAt … ∨ r.typ = 0#64`), `FilesAtRun`, `VseAttempt*`, `VsePure:486`, the ten users
 of `walReadFiles_running`/`_end` (§27), then item 3's spec change and follow-ons (§25).
+
+## 29. W1-I (2026-11-30): STOPPED before the ledger entry: item 3's alternative has no vocabulary, and `RepairDecode` breaks under item 1; START HERE for the next agent
+
+**State:** nothing in Lean committed. Worktree diff = `/shared/tmp/w1/i-wip.patch` (W1-G's `g-wip.patch` plus
+`FilesAt.lean` for option (A), alone in `/shared/tmp/w1/i-filesat.patch`). No ledger entry written (no spec edited).
+
+**`FilesAt.lean` (option (A), written, NOT checked):** `FilesOk`'s last conjunct `StopAt C true last …`;
+`filesAt_ok` concludes `FilesAt … ∨ r.typ = 0#64` (`Or.inl` at the two record steps, `Or.inr (hend …)` at the
+last file's end); `filesAt_fail` concludes `∀ y ∈ (rdRest C fs off c).recs.head?, y.typ = 0#64` (the end case by
+`walDecodeFrom_unfold`). `lean-check -a` cannot reach it: its import `RepairDecode` fails (below).
+
+**Finding 1 (a module outside §27's list breaks under item 1).** `RepairDecode.walRepairFile` (`:238`) builds
+`PendStop` (`:349`, now `StopAt`) and `RepairFile.stop` (`:47`, "Repair's reader accepts nothing at the end",
+`∀ … ≠ .accept`) from `hab.tailStop`, which is now only `StopAt`: errors at `:336`, `:358`. `PendStop`'s
+part is mechanical (`StopAt.of_ne (decStep_zeroWord …)`), but `RepairFile.stop` is false as stated: Repair's
+reader (S/repair.go) checks no type either, so it also goes on past an accepted `Type`-0 record, and its
+truncation point moves. Users: `Repair.lean:280`, `RepairReg.lean:81`, `RzRep`. So `Repair`'s proof (and
+possibly `Repair.spec`'s post: which bytes it keeps) is in item 2's cone, not only item 3's.
+
+**Finding 2 (item 3 as planned is not expressible).** §25 item 3 weakens VSE's post with "the tail holds a
+`Type`-0 record" and `ReadAll`'s premise "to match, its error arm covering it". But the alternative is a fact of
+the files' bytes, and the specs' state `WalDur` does not hold it: the torn `Save` is not in `d.H` (`PendStop`: it
+was lost at the crash), and the layout `lay` is existential inside `walInvBody` (`Inv.lean:2355`), so a pure
+`T d` cannot say the reader meets a `Type`-0 record. `ReadAll`'s success post `walReadAllOk` (`WalReadAllPost:127`)
+needs `some s = walNewestPair (walValidSnaps I k)`; in the clean case (`Y = []`) `ReadAll`'s proof can derive it only
+from the premise, and a premise weakened to "valid, or validated by some other commit" does not give it. The VSE
+and `ReadAll` calls see the same pinned files, but nothing in the specs links them. The case is real: a received
+snapshot's `SaveSnap` synced, its `Save` torn (R3-33's dangling snapshot), VSE reads the torn state's commit and
+returns the dangling snapshot.
+
+**Options:** (i) a new incarnation-indexed persistent ghost fact, e.g. `walTornI dir i` ("the reader of
+incarnation `i`'s files meets a `Type`-0 record", fixed while no handle writes: `walIncFact`-style), given by
+VSE's post and taken by `ReadAll`'s premise (`… ∨ walTornI dir i`), its error arm proved from it: an
+invariant change (`walInvBody` keeps the reader's verdict per incarnation) plus `Open`'s incarnation step;
+(ii) §18 (b): keep bytes 8-9 in W1 (drop the WIP's `StopAt`); (iii) restrict the end frame (§28 (C)) so that
+`StopAt` is never needed past a synced point (a writer fact; unclear for the torn `Save` itself).
+Recommendation: decide between (i) and (ii) with the user's goal (the per-byte W1 claim) in view; (i) is
+several more files (`Inv`, `Open`, VSE, `ReadAll`, `Repair`) beyond §25's list.
+
+**START HERE (next agent), after the decision:** `git diff | cmp - /shared/tmp/w1/i-wip.patch`. With (i): design the
+ghost first (Scope), then the ledger entry, then `RepairDecode` (both findings), `FilesAt`, §28's order. With
+(ii): `git checkout` the WIP's files (W1-G's and `FilesAt`) and restore step-1's W1 text per §18 (b).
