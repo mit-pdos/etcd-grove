@@ -1833,6 +1833,465 @@ theorem sim_replyAppendOk : C.sim_replyAppendOk.law := by
         hle3, hae_, het, HraftCheck.andM, HraftCheck.orM, bind, Except.bind, pure, Except.pure, ↓reduceIte,
         Bool.not_true]
 
+/-! ## fsm.apply -/
+
+/-- **`Track` of a step that commits nothing but may apply** (`StateMachineSafety` given): `chain`,
+`termLen`, `srvLen` kept, no violation. -/
+theorem track_apply0 {s ns : State} {n : Str} {ev : Event} {e : Str} {k : Nat}
+    (hE : ev.e_ = .ok e) (hboot : e ≠ go!"boot") (hrec : s.commitRecOf n ev = .ok {}) (hk : s.idx n = .ok k)
+    (hb2 : ∀ X : State, X.chain = s.chain → X.stateMachineSafetyBad ev = .ok false)
+    (hrole : ns.role[k]! = s.role[k]!) (hlog : ns.log[k]! = s.log[k]!)
+    (hb6 : ¬ ns.currentTerm[k]! < s.currentTerm[k]!)
+    (hsnap : ns.snap[k]! = []) (hsnapS : s.snap[k]! = []) (hbase : ns.base[k]! = 0)
+    (hla : ¬ ns.lastApplied[k]! < s.lastApplied[k]!) :
+    s.track ns n ev = .ok { ns with chain := s.chain, termLen := s.termLen, srvLen := s.srvLen, viol := s.viol } := by
+  have hadvd : decide ((({} : CommitRec)).c > 0) = false := by decide
+  have hbne : (e == go!"boot") = false := by simp [hboot]
+  have e4 : (!entriesEqual (ns.log[k]!) (s.log[k]!)) = false := by rw [hlog, entriesEqual_refl]; rfl
+  have e3 : ∀ out : State, out.role = ns.role → s.leaderCompletenessBad out k false 0 [] = .ok false := by
+    intro out hr1
+    apply lcBad_noWin
+    rw [hr1, hrole]; exact fun h => h.1 h.2
+  have e6 : decide (ns.currentTerm[k]! < s.currentTerm[k]!) = false := decide_eq_false hb6
+  have e11 : decide (ns.lastApplied[k]! < s.lastApplied[k]!) = false := decide_eq_false hla
+  have e10' : decide (ns.base[k]! > (([] : List HraftCheck.Entry).length : Int)) = false := by rw [hbase]; rfl
+  unfold State.track
+  simp only [hrec, hk, hE, ev_ok_bind, hadvd, Bool.false_eq_true, ↓reduceIte, ev_pure, hbne]
+  unfold State.trackOut
+  simp only [hadvd, Bool.false_and, Bool.false_eq_true, ↓reduceIte, ev_pure]
+  unfold State.trackViol
+  simp only [ev_ok_bind, hadvd, State.commitSafetyBad, andM_false]
+  rw [hb2]
+  rotate_left
+  · rfl
+  simp only [ev_ok_bind]
+  rw [e3]
+  rotate_left
+  · rfl
+  simp only [ev_ok_bind]
+  rw [e4]
+  simp only [cepBad_same, ev_ok_bind]
+  simp only [hsnap, hsnapS, ev_isPrefix_nil, entriesEqual_refl, Bool.not_true, andM_false, ev_ok_bind,
+    Bool.not_false, Bool.true_and, Bool.false_eq_true, e6, e11, Bool.and_false, ev_pure,
+    State.logMatchingBad, Bool.false_and]
+  simp only [violAdd, List.foldl_cons, List.foldl_nil, Bool.false_eq_true, ↓reduceIte]
+  rw [e10']
+  rfl
+
+theorem kindName_command {k : Nat} (h : kindName k = go!"command") : k = kCommand := by
+  unfold kindName at h
+  split at h
+  · assumption
+  · repeat (first | (split at h <;> (first | exact absurd h (by decide) | skip)) | exact absurd h (by decide))
+
+/-- `At(l, q)` of a reported log at an entry. -/
+theorem atE_entOf {L : RLog} {q : Nat} {e : PEntry} (h : ent L q = some e) :
+    atE (logOf L) q = .ok (entOf e) := by
+  unfold ent at h
+  have hq : q ≠ 0 := by intro h0; simp [h0] at h
+  simp only [hq, ↓reduceIte] at h
+  have hlt : q - 1 < L.length := (List.getElem?_eq_some_iff.mp h).1
+  unfold atE
+  rw [if_neg (by rw [logOf_length]; omega)]
+  show Except.ok _ = _
+  congr 1
+  rw [show ((q : Int) - 1).toNat = q - 1 by omega]
+  unfold logOf
+  rw [List.getElem!_eq_getElem?_getD, List.getElem?_map, h]
+  rfl
+
+/-- `LateApply` (B 472-476) is false without a snapshot. -/
+theorem lateApply_false {S : State} {k : Nat} {ev : Event} {q : Nat} (hsnap : S.snap[k]! = [])
+    (hq : ev.index_ = .ok (q : Int)) (hq1 : 1 ≤ q) : S.lateApply k ev = .ok false := by
+  unfold State.lateApply
+  cases S.pending[k]! with
+  | none => rfl
+  | some p =>
+    simp only [hq, hsnap, List.length_nil, ev_ok_bind, ev_pure]
+    split
+    · rfl
+    · have : ¬ ((q : Int) ≤ ((0 : Nat) : Int)) := by omega
+      simp [this]
+      intro h0; omega
+
+/-- `Skipped` (B 448) is false when no command lies between the last applied entry and `q`. -/
+theorem skipped_false {S : State} {k : Nat} {L : RLog} {a q : Nat} (hL : S.log[k]! = logOf L)
+    (ha : S.lastApplied[k]! = (a : Int)) (hq : q ≤ L.length)
+    (hnc : ∀ q', a < q' → q' < q → ∀ e', ent L q' = some e' → e'.kind ≠ kCommand) :
+    S.skipped k q = .ok false := by
+  unfold State.skipped
+  apply anyM_false
+  intro x hx
+  unfold intRange at hx
+  obtain ⟨t, ht, rfl⟩ := List.mem_map.1 hx
+  rw [List.mem_range] at ht
+  rw [ha, hL]
+  have hx1 : a < a + 1 + t := by omega
+  have hx2 : a + 1 + t < q := by omega
+  have hlt : a + t < L.length := by omega
+  have hent : ent L (a + 1 + t) = some L[a + t] := by
+    unfold ent; rw [if_neg (by omega)]; rw [show a + 1 + t - 1 = a + t by omega]; simp [hlt]
+  have hcast : ((a : Int) + 1 + (t : Int)) = ((a + 1 + t : Nat) : Int) := by push_cast; rfl
+  rw [hcast, atE_entOf hent, ev_ok_bind]
+  have hk := hnc _ hx1 hx2 _ hent
+  show Except.ok _ = _
+  congr 1
+  simp only [entOf, beq_eq_false_iff_ne, ne_eq]
+  intro h; exact hk (kindName_command h)
+
+/-- **`StateMachineSafety`** (B 690-691) for an apply of entry `idx` within a prefix of `C` the node's log
+holds and `chain'` covers. -/
+theorem sms_ok {ev : Event} {idx : Nat} {e : PEntry} {σ : PState} {L L' : RLog}
+    (hE : ev.e_ = .ok go!"fsm.apply") (hi : ev.index_ = .ok (idx : Int)) (hen : ev.entry_ = .ok (entOf e))
+    (he : ent L idx = some e) (hn : idx ≤ L'.length) (hL' : L' <+: σ.C) (hLC : L.take idx = σ.C.take idx)
+    (X : State) (hX : X.chain = logOf L') : X.stateMachineSafetyBad ev = .ok false := by
+  have h1 : 1 ≤ idx := by
+    rcases Nat.eq_zero_or_pos idx with h | h
+    · simp [h, ent] at he
+    · exact h
+  have hidx : idx ≤ L.length := by
+    unfold ent at he; rw [if_neg (by omega)] at he; have := (List.getElem?_eq_some_iff.mp he).1; omega
+  have hent' : ent L' idx = some e := by
+    have e1 : ent L idx = ent (L.take idx) idx := by
+      unfold ent; rw [if_neg (by omega), if_neg (by omega), List.getElem?_take_of_lt (by omega)]
+    have e2 : ent L' idx = ent (L'.take idx) idx := by
+      unfold ent; rw [if_neg (by omega), if_neg (by omega), List.getElem?_take_of_lt (by omega)]
+    obtain ⟨t, ht⟩ := hL'
+    have e3 : L'.take idx = σ.C.take idx := by rw [← ht, List.take_append_of_le_length hn]
+    rw [e2, e3, ← hLC, ← e1, he]
+  unfold State.stateMachineSafetyBad
+  rw [hE, hX]
+  have hle : decide ((idx : Int) ≤ ((logOf L').length : Int)) = true := by rw [logOf_length]; simp; omega
+  simp only [ev_ok_bind, ev_pure, beq_self_eq_true, andM_true, hi, hle, atE_entOf hent', hen, notM_ok]
+  simp
+
+namespace C
+
+/-- **fsm.apply** (B 478-491, the FSM goroutine; supersedes `Sim/Defs.lean`'s `sim_fsmApply.law`): the
+entry `idx` of the node's log is a command, the next command after the last one applied (raft's `isFSM.Apply`:
+`k0 < k`, `noCmdBetween`, `durLb`), within the commit `c` the tracer reads (`CommitIndex()`, within the
+durable prefix: `durLb`): `c` is not above the node's reported commit (`SeeCommit`'s first arm), or a leader
+commit of a term `≤` the node's (R4's leader `cidxProv`; `LedCommit`), or a follower commit within the
+pending request (R4's follower `cidxProv`, R5's `fseen` of the flight; `SeeCommit`'s third arm, the binding's
+`LedCommit` not holding: see the note, §8), which the node has acknowledged (raft's `ackFollower`, which must
+fire before `setCommitIndex`: the note's finding). -/
+abbrev sim_fsmApply.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (idx c k : Nat) (e : PEntry),
+    Sim cfg S σ V → SimC S σ V → PInv σ → i ∈ σ.srvs → nameOf i ∈ S.ready → S.cfg.server[k]? = some (nameOf i) →
+    (V i).applied < idx → idx ≤ c → ent (V i).cur.log idx = some e → e.kind = kCommand →
+    (∀ q, (V i).applied < q → q < idx → ∀ e', ent (V i).cur.log q = some e' → e'.kind ≠ kCommand) →
+    c ≤ (σ.srv i).dur.1 →
+    ((c : Int) ≤ S.commitIndex[k]! ∨ (∃ T', T' ≤ (V i).cur.term ∧ LedOk S σ i T' c) ∨
+      (S.ledCommit k c = .ok false ∧ ∃ src prev pt ents lci,
+        (V i).flight = some (aeFact src i (V i).cur.term prev pt ents lci) ∧
+        aeFact src i (V i).cur.term prev pt ents lci ∈ S.msgs ∧ c ≤ lci ∧ c ≤ prev + ents.length ∧
+        σ.leader (V i).cur.term = some src ∧ σ.acked i (V i).cur.term (prev + ents.length) ∧
+        AEok σ (V i).cur.term prev pt ents lci ∧
+        agree (V i).cur.log (σ.llog (V i).cur.term) (prev + ents.length))) →
+    ∃ S', Takes S (atNode (nameOf i) (evApply idx e c)) S' ∧
+      Sim cfg S' σ (upd V i { V i with applied := idx }) ∧ SimC S' σ (upd V i { V i with applied := idx })
+
+end C
+
+theorem updApplied_dur (V : SID → NodeV) (i : SID) (a : Nat) (j : SID) :
+    (upd V i { V i with applied := a } j).dur = (V j).dur ∧ (upd V i { V i with applied := a } j).ann = (V j).ann ∧
+      (upd V i { V i with applied := a } j).role = (V j).role := by
+  by_cases hj : j = i
+  · subst hj; rw [upd_eq]; exact ⟨rfl, rfl, rfl⟩
+  · rw [upd_neq _ _ _ _ hj]; exact ⟨rfl, rfl, rfl⟩
+
+/-- Every server's fields after an apply (the reporter's FSM position `idx`; maybe its pending request
+cleared nowhere: `SeeCommit` keeps it). -/
+theorem apply_nodes {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    {i : SID} {k : Nat} (hk : SimNode S k i (V i)) (hN : NodeEqC S X) (idx : Nat)
+    (hla : X.lastApplied = setInt S.lastApplied k idx) (hp : X.pending = S.pending) :
+    ∀ x ∈ σ.srvs, ∃ k', SimNode X k' x (upd V i { V i with applied := idx } x) := by
+  apply nodes_upd hS hk (fun x hx => upd_neq _ _ _ _ hx) ?_ hN.cfg hN.ready hN.currentTerm hN.voteTerm
+    hN.voteFor hN.log hN.snap hN.base hN.junk hN.role (fun k' hk' => by rw [hla]; exact setInt_get?_ne _ _ hk')
+    (fun k' _ => by rw [hp])
+  rw [upd_eq]
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩ := hk
+  exact ⟨by rw [hN.cfg]; exact a1, by rw [hN.ready]; exact a2, by rw [hN.currentTerm]; exact a3,
+    by rw [hN.voteTerm]; exact a4, by rw [hN.voteFor]; exact a5, by rw [hN.log]; exact a6,
+    by rw [hN.snap]; exact a7, by rw [hN.base]; exact a8, by rw [hN.junk]; exact a9, by rw [hN.role]; exact a10,
+    by rw [hla]; exact setInt_get?_self a11, by rw [hp]; exact a12⟩
+
+/-- `Acked` (M 275-278) as a filter: a sorted set whose members are `i` and the servers with an ack. -/
+theorem acked_mem (S : State) (k : Nat) (t c : Int) (y : Str) :
+    SSorted (S.acked k t c) ∧ (y ∈ S.acked k t c ↔ y = S.name k ∨ (y ∈ S.cfg.server ∧ y ≠ S.name k ∧
+      S.msgs.any (fun a => a.type == go!"ack" && a.src == y && a.dst == S.name k && a.term == t &&
+        decide (a.index ≥ c)) = true)) := by
+  unfold State.acked
+  have hfun : (fun out j => if (j == S.name k) = true then out
+      else if S.msgs.any (fun a => a.type == go!"ack" && a.src == j && a.dst == S.name k && a.term == t &&
+        decide (a.index ≥ c)) = true then setAdd out j else out) =
+      (fun out j => if (j != S.name k && S.msgs.any (fun a => a.type == go!"ack" && a.src == j &&
+        a.dst == S.name k && a.term == t && decide (a.index ≥ c))) = true then setAdd out j else out) := by
+    funext out j
+    by_cases hj : j = S.name k
+    · simp [hj]
+    · have : (j == S.name k) = false := by simp [hj]
+      simp only [this, Bool.false_eq_true, ↓reduceIte, bne, Bool.not_false, Bool.true_and]
+  simp only
+  rw [hfun]
+  obtain ⟨hsrt, hmem⟩ := foldl_cond_setAdd _ S.cfg.server [S.name k] (List.pairwise_singleton _ _)
+  refine ⟨hsrt, ?_⟩
+  rw [hmem]
+  simp only [List.mem_singleton, Bool.and_eq_true, bne_iff_ne, ne_eq]
+
+/-- `LedCommit` only gains from more facts (`GC` removes some): false at `S`, false at a `GC` state. -/
+theorem ledCommit_mono {S S₁ : State} {k : Nat} {c : Int} (hcfg : S₁.cfg = S.cfg) (hlog : S₁.log = S.log)
+    (hl : S₁.leaders = S.leaders) (hm : S₁.msgs ⊆ S.msgs) (h : S.ledCommit k c = .ok false) :
+    S₁.ledCommit k c = .ok false := by
+  have hname : S₁.name k = S.name k := by unfold State.name; rw [hcfg]
+  have hq : ∀ t, S₁.isQuorum (S₁.acked k t c) = true → S.isQuorum (S.acked k t c) = true := by
+    intro t hq1
+    unfold State.isQuorum at hq1 ⊢
+    rw [hcfg] at hq1
+    have hsub : S₁.acked k t c ⊆ S.acked k t c := by
+      intro y hy
+      rcases ((acked_mem S₁ k t c y).2).1 hy with h1 | ⟨h1, h2, h3⟩
+      · exact ((acked_mem S k t c y).2).2 (Or.inl (by rw [h1, hname]))
+      · refine ((acked_mem S k t c y).2).2 (Or.inr ⟨by rw [← hcfg]; exact h1, by rw [← hname]; exact h2, ?_⟩)
+        obtain ⟨a, ha, ha'⟩ := List.any_eq_true.1 h3
+        rw [hname] at ha'
+        exact List.any_eq_true.2 ⟨a, hm ha, ha'⟩
+    have := List.Nodup.length_le_of_subset (acked_mem S₁ k t c "").1.nodup hsub
+    simp only [decide_eq_true_eq] at hq1 ⊢
+    omega
+  unfold State.ledCommit at h ⊢
+  rw [hlog, hl, hname]
+  revert h
+  split
+  · intro h; exact h
+  · cases ha : atE (S.log[k]!) c with
+    | error e => intro h; simp [ha] at h
+    | ok e =>
+      simp only [ha, ev_ok_bind]
+      split
+      · intro h; exact h
+      · intro h
+        simp only [ev_pure] at h ⊢
+        cases hq1 : S₁.isQuorum (S₁.acked k e.term c)
+        · rfl
+        · rw [hq e.term hq1] at h; cases h
+
+theorem sim_fsmApply : C.sim_fsmApply.law := by
+  intro cfg S σ V i idx c k0 e hS hC hP hi hready hk00 hap hic hent hcmd hnc hcd hwhy
+  refine takes_of_step (fun S' => Sim cfg S' σ (upd V i { V i with applied := idx }) ∧
+    SimC S' σ (upd V i { V i with applied := idx })) hS hP ?_
+  intro S₁ hstar _
+  obtain ⟨hS1, htok1, ⟨l0, ms0, d0, hfr⟩, hpk⟩ := gc_reach hS hP hstar
+  have hC1 := hC.gcStar hstar
+  obtain ⟨k, hk0, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
+  have hkk : k = k0 := by
+    have h1 : S₁.cfg.server[k0]? = some (nameOf i) := by rw [hfr]; exact hk00
+    have := (idx_node hS1 h1).symm.trans hk
+    exact (Except.ok.inj this).symm
+  subst hkk
+  have he : (atNode (nameOf i) (evApply idx e c)).e_ = .ok go!"fsm.apply" := Event.e_of _ rfl (by bits)
+  have hn : (atNode (nameOf i) (evApply idx e c)).node_ = .ok (nameOf i) := Event.node_of _ rfl (by bits)
+  have hix : (atNode (nameOf i) (evApply idx e c)).index_ = .ok (idx : Int) := Event.index_of _ rfl (by bits)
+  have hen : (atNode (nameOf i) (evApply idx e c)).entry_ = .ok (entOf e) := Event.entry_of _ rfl (by bits)
+  have hcmt : (atNode (nameOf i) (evApply idx e c)).commit_ = .ok (c : Int) := Event.commit_of _ rfl (by bits)
+  have hrd := readyHas hS hP hstar hready
+  have hla0 : S₁.lastApplied[k]! = ((V i).applied : Int) := get!_of hnode.2.2.2.2.2.2.2.2.2.2.1
+  have hlog : S₁.log[k]! = logOf (V i).cur.log := get!_of hnode.2.2.2.2.2.1
+  obtain ⟨hcL, hcC, hLC⟩ := cur_take_C hP hi (hS1.log i hi) (hC1.curDur i hi) hcd
+  have hidxL : idx ≤ (V i).cur.log.length := by omega
+  have hlate : S₁.lateApply k (atNode (nameOf i) (evApply idx e c)) = .ok false :=
+    lateApply_false hsnap hix (by omega)
+  have hcond : (decide ((idx : Int) > S₁.lastApplied[k]! ∧ (idx : Int) ≤ ((S₁.log[k]!).length : Int))) = true := by
+    rw [hla0, hlog, logOf_length]; simp; omega
+  have htype : ((entOf e).type != go!"command") = false := by
+    simp [entOf, hcmd, kindName]
+  have hat : atE (S₁.log[k]!) idx = .ok (entOf e) := by rw [hlog]; exact atE_entOf hent
+  have hsk : S₁.skipped k idx = .ok false := skipped_false hlog hla0 hidxL hnc
+  obtain ⟨c0, hc0, hc0ch, hc0d⟩ := hC1.commitOk i hi k hk0
+  have hci0 : S₁.commitIndex[k]! = (c0 : Int) := get!_of hc0
+  obtain ⟨L0, hch0, hpre0⟩ := hS1.chain
+  have hviol1 : violated S₁ = [] := violated_nil hS1
+  have hlt : k < S₁.lastApplied.length := getElem?_lt hnode.2.2.2.2.2.2.2.2.2.2.1
+  have hlaset : (setInt S₁.lastApplied k idx)[k]! = (idx : Int) := get!_of (setInt_get?_self hnode.2.2.2.2.2.2.2.2.2.2.1)
+  have hla' : ¬ (setInt S₁.lastApplied k idx)[k]! < S₁.lastApplied[k]! := by rw [hlaset, hla0]; omega
+  have htn : S₁.stepTn (nameOf i) go!"fsm.apply" (atNode (nameOf i) (evApply idx e c)) = .ok S₁.tn :=
+    stepTn_same (by decide) (by decide) (by decide) (by decide)
+  have hj : S₁.stepJunk (nameOf i) go!"fsm.apply" k (atNode (nameOf i) (evApply idx e c)) = .ok S₁.junk :=
+    stepJunk_same he (by decide) (by decide) (fun h => absurd h (by decide))
+  have hno : ∃ notes, S₁.notes (nameOf i) (atNode (nameOf i) (evApply idx e c)) = .ok notes := by
+    simp (config := { decide := true }) only [State.notes, State.electing, he, replaces_false he (by decide),
+      str_beq, ev_ok_bind, ev_pure, andM_false, andM_true, ↓reduceIte, decide_false, ite_ok, decide_true,
+      andM_ok_ok]
+    exact ⟨_, rfl⟩
+  obtain ⟨notes, hno⟩ := hno
+  have hlateD : (HraftCheck.andM (pure (S₁.ready.has (nameOf i)))
+      (do S₁.lateApply (← S₁.idx (nameOf i)) (atNode (nameOf i) (evApply idx e c)))) = .ok false := by
+    simp only [hrd, ev_pure, andM_true, hk, ev_ok_bind, hlate]
+  by_cases hle : (c : Int) ≤ S₁.commitIndex[k]!
+  · -- the commit already the node's: no commit
+    have hb : S₁.bind (atNode (nameOf i) (evApply idx e c)) =
+        .ok (some { S₁ with lastApplied := setInt S₁.lastApplied k idx }) := by
+      have hq : decide ((idx : Int) ≤ S₁.commitIndex[k]!) = true := decide_eq_true (by omega)
+      simp +decide only [State.bind, State.fsmApply, State.seeCommit, he, hn, hlateD, andM_true, hlate, hrd, hk, hix, hcond, hen,
+        htype, hat, hsk, hcmt, hle, hq, bind, Except.bind, pure, Except.pure, ↓reduceIte, Bool.not_true,
+        Bool.not_false, Bool.false_eq_true, bne_self_eq_false, decide_true]
+    have hrec : S₁.commitRecOf (nameOf i) (atNode (nameOf i) (evApply idx e c)) = .ok {} := by
+      have hle' : decide ((c : Int) ≤ S₁.commitIndex[k]!) = true := decide_eq_true hle
+      simp +decide only [State.commitRecOf, he, hlateD, andM_true, hlate, hk, hcmt, hle, hle', HraftCheck.andM, HraftCheck.orM, bind,
+        Except.bind, pure, Except.pure, ↓reduceIte, hrd, hlate]
+    have ht := track_apply0 (ns := { S₁ with lastApplied := setInt S₁.lastApplied k idx }) he (by decide) hrec hk
+      (fun X hX => sms_ok he hix hen hent (L' := L0) (by rw [hch0, logOf_length] at hc0ch; omega) hpre0
+        (take_eq_of_take_eq hLC (by omega)) X (by rw [hX, hch0]))
+      rfl rfl (Int.lt_irrefl _) hsnap hsnap hbase hla'
+    have hst := step_eq he (by decide) hb hn (replied_local he (by decide) (by decide) (by decide) (by decide))
+      ht htn hk hj hno
+    refine ⟨_, _, hst, ?_⟩
+    obtain ⟨h1, h2, h3⟩ := nocommit_post (X := { { { S₁ with lastApplied := setInt S₁.lastApplied k idx } with
+        chain := S₁.chain, termLen := S₁.termLen, srvLen := S₁.srvLen, viol := S₁.viol } with
+        tn := S₁.tn, junk := S₁.junk, i := S₁.i + 1 }) (V' := upd V i { V i with applied := idx }) hS1 hC1
+      rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (fun m hm => Or.inl hm) (fun m hm => hm)
+      (fun j => updApplied_dur V i idx j)
+      (by refine apply_nodes hS1 hnode ?_ idx ?_ ?_ <;>
+          first | exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ | rfl)
+    exact ⟨h1, h2, h3⟩
+  -- the commit moved
+  have hc0' : 0 < c := by rw [hci0] at hle; omega
+  have hle' : decide ((c : Int) ≤ S₁.commitIndex[k]!) = false := decide_eq_false hle
+  have hgt : decide ((c : Int) > S₁.commitIndex[k]!) = true := decide_eq_true (by omega)
+  have hs1 : subSeq (S₁.log[k]!) 1 c = .ok (logOf (σ.C.take c)) := by
+    rw [hlog, subSeq_logOf hc0' hcL, hLC]
+  have hcp := cep_ok hS1 hC1 hP hi hnode hcd
+  have hlen := logOf_C_take_length hcC
+  obtain ⟨⟨L', hL', hpre'⟩, hge', hgc'⟩ := chainNext_ok hS1 hcC
+  have hci_set : (setInt S₁.commitIndex k c)[k]! = (c : Int) := get!_of (setInt_get?_self hc0)
+  -- the common tail: `Track` with the commit, then `Sim` and `SimC`
+  have hmoved : ∀ (t : Int) (fl : Bool) (T0 k' p : Nat) (ns : State), (T0 : Int) ≤ t → c ≤ k' → σ.commits T0 k' p →
+      (fl = true → c ≤ (ns.confirmed[k]!).index) →
+      NodeEqC S₁ ns → ns.lastApplied = setInt S₁.lastApplied k idx → ns.pending = S₁.pending →
+      ns.chain = S₁.chain → ns.termLen = S₁.termLen → ns.srvLen = S₁.srvLen → ns.leaders = S₁.leaders →
+      ns.votes = S₁.votes → ns.ledLog = S₁.ledLog → ns.viol = S₁.viol → ns.tn = S₁.tn →
+      ns.commitIndex = setInt S₁.commitIndex k c → ns.confirmed.length = S₁.confirmed.length →
+      (∀ m ∈ ns.msgs, m ∈ S₁.msgs ∨ FactOk σ m) → S₁.msgs ⊆ ns.msgs → ns.junk = S₁.junk → ns.i = S₁.i →
+      S₁.bind (atNode (nameOf i) (evApply idx e c)) = .ok (some ns) →
+      S₁.commitRecOf (nameOf i) (atNode (nameOf i) (evApply idx e c)) = .ok { c := c, t := t, follower := fl } →
+      ∃ S' notes, S₁.step (atNode (nameOf i) (evApply idx e c)) = .ok (some (S', notes)) ∧ violated S' = [] ∧
+        (Sim cfg S' σ (upd V i { V i with applied := idx }) ∧ SimC S' σ (upd V i { V i with applied := idx })) := by
+    intro t fl T0 k' p ns hT0 hck hcom hb7 hN hla hp hch htl hsl hl hv hll hvi htn' hci hcf hms hsub hjk hii hb hrec
+    obtain ⟨old, ht, hold1, hold0⟩ := track_commit (s := S₁) (ns := ns) (newC := logOf (σ.C.take c)) he (by decide)
+      hrec hk (show ((c : Nat) : Int) > 0 by omega) (by rw [hN.log]; exact hs1)
+      (by rw [hch0]; exact comparable_of_prefix (X := logOf σ.C) (hpre0.map _) ((List.take_prefix _ _).map _))
+      (fun X hX => sms_ok he hix hen hent (L' := L') (by rw [hL', logOf_length] at hgc'; omega) hpre'
+        (take_eq_of_take_eq hLC (by omega)) X (by rw [hX, hL']))
+      (fun j' hj' hr' hlt' => by
+        rw [hN.role] at hr'
+        rw [hN.currentTerm] at hlt'
+        rw [hN.log]
+        exact lc_ok hS1 hC1 hP hcom hck hT0 j' hj' hr' hlt')
+      (by rw [hN.role]) (by rw [hN.log]) (by rw [hN.log, hlog]; exact hcp.2) hcp.1
+      (by rw [hN.currentTerm]; exact Int.lt_irrefl _) hb7 (by rw [hN.snap]; exact hsnap) hsnap
+      (by rw [hN.base]; exact hbase) (by rw [hla]; exact hla')
+    have hst := step_eq he (by decide) hb hn (replied_local he (by decide) (by decide) (by decide) (by decide))
+      ht htn hk hj hno
+    refine ⟨_, _, hst, ?_⟩
+    have key : ∀ X : State, NodeEqC ns X → X.lastApplied = ns.lastApplied → X.pending = ns.pending →
+        X.chain = chainNext S₁ (logOf (σ.C.take c)) →
+        X.termLen = S₁.termLen.with t (imax old (logOf (σ.C.take c)).length) →
+        X.srvLen = setInt S₁.srvLen k (imax (S₁.srvLen[k]!) (logOf (σ.C.take c)).length) →
+        X.leaders = ns.leaders → X.votes = ns.votes → X.ledLog = ns.ledLog → X.viol = S₁.viol → X.tn = S₁.tn →
+        X.msgs = ns.msgs → X.commitIndex = ns.commitIndex → X.confirmed = ns.confirmed →
+        violated X = [] ∧ (Sim cfg X σ (upd V i { V i with applied := idx }) ∧
+          SimC X σ (upd V i { V i with applied := idx })) := by
+      intro X hX hXla hXp hXch hXtl hXsl hXl hXv hXll hXvi hXtn hXm hXci hXcf
+      have hN' : NodeEqC S₁ X := ⟨hX.cfg.trans hN.cfg, hX.ready.trans hN.ready, hX.currentTerm.trans hN.currentTerm,
+        hX.voteTerm.trans hN.voteTerm, hX.voteFor.trans hN.voteFor, hX.log.trans hN.log, hX.snap.trans hN.snap,
+        hX.base.trans hN.base, hX.junk.trans hN.junk, hX.role.trans hN.role⟩
+      have hpost := commit_post (X := X) (V' := upd V i { V i with applied := idx }) hS1 hC1 hP hi hnode hc0' hcd
+        hold1 hold0 ⟨T0, k', p, hT0, hck, hcom⟩ hN'.cfg hXch hXtl hXsl (hXl.trans hl) (hXv.trans hv)
+        (hXll.trans hll) hXvi hXtn hN'.currentTerm (by rw [hXm]; exact hms) (by rw [hXm]; exact hsub)
+        (fun j => updApplied_dur V i idx j)
+        (apply_nodes hS1 hnode hN' idx (hXla.trans hla) (hXp.trans hp))
+        ⟨c, by rw [hXci, hci]; exact setInt_get?_self hc0, Or.inl (Nat.le_refl _)⟩
+        (fun k' hk' => by rw [hXci, hci]; exact setInt_get?_ne _ _ hk') (by rw [hXcf]; exact hcf)
+      exact ⟨violated_keep hviol1 (hXl.trans hl) (hXv.trans hv) hXvi, hpost.1, hpost.2⟩
+    exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, hjk.symm, rfl⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  rcases hwhy with hw | ⟨T', hT', hlo⟩ | ⟨hlcF, src, prev, pt, ents, lci, hfl, hmsg, hcl, hcl2, hlsrc, hacked, hae, hag⟩
+  · have hcieq : S₁.commitIndex = S.commitIndex := by rw [hfr]
+    rw [hcieq] at hle; omega
+  · -- a leader commit (`LedCommit`)
+    obtain ⟨hl1, hl2, hl3, ⟨kc, pc, hkc', hcomc⟩, hack⟩ := hlo
+    have hterm := termAt_C_led hP hl2 hl3 hkc' hcomc
+    have hacks : AckIn S₁ σ i T' c := ackIn_of (hack.mono htok1) (fun m' hm' hge _ => by
+      rw [posN_of_idx hk, hci0] at hge; rw [hci0] at hle; omega)
+    obtain ⟨hlc', e', hae_, het⟩ := ledCommit_true hS1 hP hnode hc0' hcL hLC (by rw [hfr]; exact hl1) hterm hacks
+    have hq : decide ((idx : Int) ≤ (setInt S₁.commitIndex k c)[k]!) = true := decide_eq_true (by rw [hci_set]; omega)
+    let ns2 : State := { { S₁ with commitIndex := setInt S₁.commitIndex k c } with lastApplied := setInt S₁.lastApplied k idx }
+    apply hmoved (T' : Int) false T' kc pc ns2 (Int.le_refl _) hkc' hcomc (fun h => by cases h)
+      ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+      (fun m hm => Or.inl hm) (fun m hm => hm) rfl rfl
+    · simp +decide only [State.bind, State.fsmApply, State.seeCommit, he, hn, hlateD, andM_true, hlate, hrd, hk, hix, hcond, hen,
+        htype, hat, hsk, hcmt, hle, hlc', hq, bind, Except.bind, pure, Except.pure, ↓reduceIte, Bool.not_true,
+        Bool.not_false, Bool.false_eq_true, bne_self_eq_false, decide_true]
+      all_goals rfl
+    · simp +decide only [State.commitRecOf, State.applyFollows, State.ledRec, he, hlateD, andM_true, hlate, hk, hcmt, hle', hgt, hlc',
+        hae_, het, hle, HraftCheck.andM, HraftCheck.orM, HraftCheck.notM, bind, Except.bind, pure, Except.pure,
+        ↓reduceIte, hrd, hlate]
+  · -- a follower commit within the pending request (`SeeCommit`'s third arm)
+    have hsubm : S₁.msgs ⊆ S.msgs := (gcStar_props hstar (named_of_sim hS hP)).2.2.2.1
+    have hlcF1 : S₁.ledCommit k c = .ok false :=
+      ledCommit_mono (by rw [hfr]) (by rw [hfr]) (by rw [hfr]) hsubm hlcF
+    generalize hTd : (V i).cur.term = T at *
+    let m := aeFact src i T prev pt ents lci
+    have hpend1 : S₁.pending[k]! = some m := by rw [get!_of hnode.2.2.2.2.2.2.2.2.2.2.2, hfl]
+    have hmsg1 : m ∈ S₁.msgs := by
+      apply hpk m k hmsg rfl
+      · show S.idx (nameOf i) = .ok k; exact idx_node hS hk00
+      · rw [hfr] at hpend1; exact hpend1
+    have hfh : factsHas S₁.msgs m = true := (ev_factsHas_iff _ _).2 hmsg1
+    have hct : S₁.currentTerm[k]! = (T : Int) := by rw [get!_of hnode.2.2.1, hTd]
+    have hctm : (S₁.currentTerm[k]! != m.term) = false := by rw [hct]; simp [m, aeFact]
+    obtain ⟨hpm, hmu⟩ := agree_match hae hag
+    have hpo : S₁.prevOk k m = .ok true := prevOk_true hlog rfl rfl hpm
+    have hhf : S₁.hasFirst k m (m.entries.length : Int) = .ok true := by
+      have : (m.entries.length : Int) = (ents.length : Int) := by simp [m, aeFact, logOf_length]
+      rw [this]; exact hasFirst_true hlog rfl rfl hmu
+    have hname : S₁.name k = nameOf i := get!_of hnode.1
+    have hackeq : ({ type := go!"ack", src := S₁.name k, dst := m.src, term := m.term, index := m.prevLogIndex + m.entries.length } : Fact) = ackFactOf i src T (prev + ents.length) := by
+      simp [ackFactOf, m, aeFact, hname, logOf_length]
+    have hfo : FactOk σ (ackFactOf i src T (prev + ents.length)) :=
+      Or.inr (Or.inr (Or.inr (Or.inl ⟨i, src, T, prev + ents.length, rfl, hlsrc, hacked⟩)))
+    have hcm : decide ((c : Int) ≤ m.commit) = true := decide_eq_true (by simp [m, aeFact]; omega)
+    have hkc : k < S₁.confirmed.length := by
+      have := getElem?_lt hk0; have := hC1.confLen; omega
+    obtain ⟨_, _, _, T0, k', p, hT0, hk', hcom⟩ := AEok.lci_C hP hae (by omega)
+    have hq : decide ((idx : Int) ≤ (setInt S₁.commitIndex k c)[k]!) = true := decide_eq_true (by rw [hci_set]; omega)
+    let M := factsAdd S₁.msgs (ackFactOf i src T (prev + ents.length))
+    let Cf := S₁.confirmAck k m.term (m.prevLogIndex + m.entries.length)
+    let ns3 : State := { { { S₁ with msgs := M, confirmed := Cf } with commitIndex := setInt S₁.commitIndex k c } with lastApplied := setInt S₁.lastApplied k idx }
+    apply hmoved (T : Int) true T0 k' p ns3
+      (by omega) (by omega) hcom
+      (fun _ => by
+        have h1 := confirmAck_get (S := S₁) hkc m.term (m.prevLogIndex + m.entries.length)
+        have : m.prevLogIndex + (m.entries.length : Int) = ((prev + ents.length : Nat) : Int) := by
+          simp [m, aeFact, logOf_length]
+        show (c : Int) ≤ ((S₁.confirmAck k m.term (m.prevLogIndex + m.entries.length))[k]!).index
+        rw [this] at h1 ⊢; omega)
+      ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+      (confirmAck_length _ _ _ _)
+      (by
+        intro x hx
+        rcases (mem_factsAdd _ _ _).mp hx with h | h
+        · exact Or.inl h
+        · rw [h]; exact Or.inr hfo)
+      (fun x hx => (mem_factsAdd _ _ _).mpr (Or.inl hx)) rfl rfl
+    · simp +decide only [State.bind, State.fsmApply, State.seeCommit, he, hn, hlateD, andM_true, hlate, hrd, hk, hix, hcond, hen,
+        htype, hat, hsk, hcmt, hle, hlcF1, hpend1, hfh, hctm, hpo, hhf, hackeq, hcm, hq, bind, Except.bind, pure,
+        Except.pure, ↓reduceIte, Bool.not_true, Bool.not_false, Bool.false_eq_true, bne_self_eq_false, decide_true]
+      all_goals rfl
+    · simp +decide only [State.commitRecOf, State.applyFollows, he, hlateD, andM_true, hlate, hk, hcmt, hle', hle, hgt, hlcF1, hpend1,
+        HraftCheck.andM, HraftCheck.orM, HraftCheck.notM, bind, Except.bind, pure, Except.pure, ↓reduceIte, hrd,
+        hlate]
+      all_goals rfl
+
 end HraftSim
 end EtcdGrove
 end Perennial
