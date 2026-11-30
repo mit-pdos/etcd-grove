@@ -1034,3 +1034,40 @@ it is `rvOfMsgL_preMsgL_cases`, so `0` or the stored object's revision (`≤ ks.
    `preMsgL x o` clause by `rvStr` injectivity (both branches name `o`), `PreRV'.length < 32` from `RawOK`'s
    / `RevsFrom`'s `≤ 8`.
 3. Stopped at the context budget (the coordinator's stop); no uncommitted work.
+
+## K10-24 (2026-11-30): plan item 2 (the pure model lemma) done; items 1, 3-5 not started
+
+**Done (commits `0afa3f4301`, `554585e6f6`; new defs module `etcd3/OutRevsModel.lean`, `lean-check -a`: 0 errors):**
+- `outRevsBelow_kStep eD eU x ks (hrv : ks.rv + 1 < 2^64) (hits : ∀ k it, ks.items k = some it → it.rv ≤ ks.rv)
+  (hpre : x.PreRV'.length < rvPatL.length) : OutRevsBelow (ks.rv + 2) x (kStep eD eU x ks).2`.
+- `outRevsBelow_kStep_abs c σ eD eU x B (hwf : kvWf c σ) (hB : (c.abs σ).rv + 2 ≤ B) (h64 : B ≤ 2^64) hpre`:
+  the same at a firing's state (`abs_items_rv_le`: items' revisions `≤` from `KWf`'s mod revisions).
+- Helpers: `outRevsBelow_of_fields` (no list, no events: the four revision fields suffice), `RespBelow` /
+  `outRevsBelow_outOf` (per store response), `preD_msg` (a failed precondition's message is
+  `preMsgL x (o.toObj (W64 r))`), `rvOfMsgL_preD_lt`, `outRevsBelow_mono`, `rvOfMsgL_nil`, `uint_nat_w64_nat`.
+- No spec changed: `Serve.spec`, `runWatchD.spec`, the families: **text unchanged** (no before/after yet).
+
+**Found: `hpre` is not available in `Serve`.** `Serve.spec`'s premise `kInOk` gives `GenInA x ∧ FloorOk`, and
+neither `GenIn`/`InOk` nor `GenInW` bounds `x.PreRV'.length` (only `RevsFrom`, `Gen`'s, does: `≤ 8`). Not a false
+step: both clauses that used `hpre` hold for any `PreRV'`, but need two new pure lemmas (replace `hpre` by them):
+- `rvOfMsgL_preMsgL_cases` without `hl`: on the RV branch the first match `i` is `≤ real := 54 + |P| + 2`; if
+  `i = real` it is `o.RV` (as now); if `i < real - 8` the rest `drop (i+32)` has length `real - i + |rvStr| > 8`, so
+  `parseRVD` is `none` and the result `0`; `real - 8 ≤ i < real` is excluded per position exactly as
+  `rvOfMsgL_preMsgL`'s loop does (`preRVHead_noPat`, `not_rvPat_prefix_comma` with `|drop m P| ≤ 6`, `sep_noPat`).
+- `preMsgL_rv_eq`: `preMsgL x o = preMsgL x o'` and `o` on the RV branch → `o'` on the RV branch (the UID branch
+  differs at byte 21) and `o.RV = o'.RV` (cancel the common prefix, `rvStr_inj`). Then `RespBelow`'s `invalidObj`
+  case states the `preMsgL` clause directly (for the stored object) instead of deriving it from `rvOfMsgL`.
+
+### Handoff K10-24 (START HERE)
+
+1. Branch `k12a/2026-11-29`, head `554585e6f6` + this notes commit. `OutRevsModel` checks (`lean-check -a`); no
+   build of record since K10-23's (`86fa4a7df4`): the new module is imported by nothing yet.
+2. Next, in order: (a) the two lemmas above, then drop `hpre` from `outRevsBelow_kStep(_abs)`; (b) item 1: the
+   families' posts (`createD_k8sAu1D`/`rwD_k8sAuRWD`/`getD_maker` in `dist/CallD.lean`, from `createD_au` etc. in
+   `StoreFire`/`StoreRW`/`StoreRead`) gain `⌜OutRevsBelow (2^61) x (kStep … (c.abs σ)).2⌝` beside `ansOk c (…)`,
+   from the step fact (`σ.rev - σ₀.rev + 1 < receiptBound GF`), `kInvD`'s `HbD` and `kvWf c σ`
+   (`(c.abs σ).rv = σ.rev`: check `linkv.absSt`'s `rev`); lists the same for `lOut x σ` (not written: items from
+   `kListL`, `decItemRVsL_encItemsL`); (c) `runWatchD.spec`'s post; (d) `otherL`/unknown (as `unkSO_post`);
+   (e) `Serve.spec`'s post. `storeRevBound` (`dist/RunStoreDefs`, `2^61`) is not reachable from the Spec: state
+   `2^61` there or move the abbrev to a defs module.
+3. No premise or exported statement changed; no axiom, sorry or trusted text.
