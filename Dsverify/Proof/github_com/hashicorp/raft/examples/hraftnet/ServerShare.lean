@@ -76,7 +76,7 @@ def apiSvcK (K : HK GF) : net.rpc.MethodSpec GF :=
 /-- The transport's service spec at server `j`'s address (`svcK`: the drawn protocol's `raftSvc`
 of `j`'s raft address). -/
 def raftSvcK (K : HK GF) (j : Nat) : net.rpc.MethodSpec GF :=
-  svcK K.γc (fun n => raftSvc (K.γs n) (snapP (K.γs n) (K.fcs n)) (sidOf (W64 (j : Int))))
+  svcK K.γc (fun n => raftSvc (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 (j : Int))))
 
 /-- **The world's services at the servers' addresses** (`K.D.srvA[j-1]` is server `j`'s):
 `RaftRPC` and `API`, nothing else; raw net/rpc (no handshake). -/
@@ -144,35 +144,35 @@ theorem answers_err (ok : List w8 → IProp GF) (Φ : List w8 → GoString → I
   iapply H $$ %msg
   ipureintro; exact h
 
-theorem raftSvc_errOk (γ : GNames) (snapP : Nat → List w8 → IProp GF) (j : SID) :
-    ⊢ net.rpc.errOk (raftSvc (GF := GF) γ snapP j) := by
+theorem raftSvc_errOk (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wan : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (j : SID) :
+    ⊢ net.rpc.errOk (raftSvc (GF := GF) γ snapP wan j) := by
   unfold net.rpc.errOk
   iintro !> %m %args %Φ %msg %Hmsg HS
   have hne := net.rpc.srvErrMsg_ne msg Hmsg
   unfold raftSvc
   by_cases h1 : m = go!"AppendEntries"
   · rw [if_pos h1]
-    icases HS with ⟨%v, %snd, %T, %prev, %pt, %ents, %lci, %ss, -, -, HA⟩
+    icases HS with ⟨%v, %snd, %T, %prev, %pt, %ents, %lci, %ss, -, -, -, HA⟩
     imodintro; iapply answers_err _ _ msg hne $$ HA
   rw [if_neg h1]
   by_cases h2 : m = go!"RequestVote"
   · rw [if_pos h2]
-    icases HS with ⟨%v, %c, %T, %li, %lt, -, -, HA⟩
+    icases HS with ⟨%v, %c, %T, %li, %lt, -, -, -, HA⟩
     imodintro; iapply answers_err _ _ msg hne $$ HA
   rw [if_neg h2]
   by_cases h3 : m = go!"RequestPreVote"
   · rw [if_pos h3]
-    icases HS with ⟨%v, %c, %T, -, HA⟩
+    icases HS with ⟨%v, %c, %T, -, -, HA⟩
     imodintro; iapply answers_err _ _ msg hne $$ HA
   rw [if_neg h3]
   by_cases h4 : m = go!"InstallSnapshot"
   · rw [if_pos h4]
-    icases HS with ⟨%v, %snd, %T, %s, %st, -, -, HA⟩
+    icases HS with ⟨%v, %snd, %T, %s, %st, -, -, -, HA⟩
     imodintro; iapply answers_err _ _ msg hne $$ HA
   rw [if_neg h4]
   by_cases h5 : m = go!"TimeoutNow"
   · rw [if_pos h5]
-    icases HS with ⟨%h, %c, -, HA⟩
+    icases HS with ⟨%h, %c, -, -, HA⟩
     imodintro; iapply answers_err _ _ msg hne $$ HA
   rw [if_neg h5]
   icases HS with %HF

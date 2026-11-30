@@ -1560,8 +1560,8 @@ def gen_svc():
                'TimeoutNow': '⟨%h, %c, ⟨%Hbs, -⟩, -⟩'}[M]
         w = 'h' if M == 'TimeoutNow' else 'v'
         out.append(f'''theorem raftSvc_encOf_{M} (γ : github_com.hashicorp.raft.gprot.GNames)
-    (snapP : Nat → List w8 → IProp GF) (j : github_com.hashicorp.raft.proto.SID) :
-    encOf (GF := GF) {enc[M]} (raftSvc γ snapP j go!"{M}") := by
+    (snapP : Nat → List w8 → IProp GF) (wan : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (j : github_com.hashicorp.raft.proto.SID) :
+    encOf (GF := GF) {enc[M]} (raftSvc γ snapP wan j go!"{M}") := by
   intro args Φ
   unfold raftSvc
   rw [{negs} if_pos rfl]

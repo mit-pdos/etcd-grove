@@ -415,7 +415,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
       iintro %m %b %mp %rd %R %Hm Hmp #Hrc HRb HsPb Hpnd Htok
       obtain ⟨HmI, HmT, Hk11⟩ := Hm
       wp_auto
-      wp_apply wp_fsmRestoreAndMeasure fx γ i rc.fsmOwn rc.respP rc.snapP k0 k1 rd R b eof m.Size'
+      wp_apply wp_fsmRestoreAndMeasure fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP k0 k1 rd R b eof m.Size'
         $$ [$HisFSM $Hown $Heof $Hrc $HRb $HsPb] as ⟨%k0', %r', Hown, %Hk0', #Hnc', Hr'⟩
       · ipureintro; omega
       wp_apply snapFut.wp_rf_respond wp_respond f (restoreQ rc k1 st sid) interface.nil

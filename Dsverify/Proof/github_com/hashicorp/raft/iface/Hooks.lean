@@ -1,0 +1,123 @@
+/-
+**The client's hooks** (#68 H2b, `notes/hraft-antithesis-h2-refinement.md` §5): the parameters of raft's
+contracts that its client chooses, so that a client that watches raft (the traced deployment's tracer)
+can learn, at its report points, what raft knows. One bundle `RaftHooks GF`, a field of raft's context
+(`core.RCtx.hk`), passed to the transport's, the RPC channel's and the FSM's contracts (`iface/Net.lean`,
+`iface/FSM.lean`); raft's own window families, observer filter and specs reach it through `rc.hk`.
+
+* `net` (R1, R2, R5): the annotations a message carries besides raft's protocol facts. A request
+  delivered to `j` carries its sender's term token (`term`, for an append, a vote and an install
+  request), a vote request its vote token (`vote`), every request its own annotation (`req`: an
+  append's copy token, a TimeoutNow's fact) and an exclusive flight token (`flight`); a response
+  returned to the requester carries its responder's annotation (`resp`; a vote or pre-vote response its
+  responder's term token, `term`).
+* `elect` (R3, R6) and `commit` (R4): empty here; the tallies, the role ghost and the commit's
+  provenance add their fields.
+
+A client that watches nothing instantiates `RaftHooks.trivial` (every predicate `True`): the kits.
+-/
+module
+
+public import Perennial.Proof.ProofPrelude
+public import Dsverify.Proof.github_com.hashicorp.raft.proto.Model
+
+@[expose] public section
+
+set_option linter.unusedVariables false
+
+noncomputable section
+
+namespace Perennial
+
+open Iris Iris.BI
+
+namespace github_com.hashicorp.raft
+
+open proto
+
+/-- **A request, as the hooks see it**: the protocol-level fields of each of the five kinds raft sends
+(`aeReq`'s, `rvReq`'s, `pvReq`'s, `tnReq`'s, `isReq`'s): an AppendEntries from `snd` of term `T` with
+previous entry `(prev, pt)`, entries `ents` and commit index `lci`; a RequestVote of candidate `c` in
+`T` with last entry `(li, lt)`; a pre-vote of `c` for `T`; a TimeoutNow from `c`; an InstallSnapshot
+from `snd` of term `T` for the snapshot `(s, st)`. -/
+inductive NetMsg where
+  | ae (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
+  | rv (c : SID) (T li lt : Nat)
+  | pv (c : SID) (T : Nat)
+  | tn (c : SID)
+  | is (snd : SID) (T s st : Nat)
+
+/-- **The network hooks** (R1, R2, R5): what a message carries for the client besides raft's facts.
+- `term j t` (persistent): `j` was in term `t` as the client sees it (a term token). A request of
+  term `T` from `snd` carries `term snd T` (appends, votes, installs); a vote response of `j` carries
+  `term j rt` of its term, a pre-vote response the same unless its term is the request's;
+- `vote c T li lt` (persistent): `c`'s election in `T` with last entry `(li, lt)` (the vote fact's
+  token), carried by its vote requests;
+- `req j m`: the rest of request `m`'s annotation as delivered to `j` (exclusive: an append's copy);
+- `resp j m ok rt` (persistent): the annotation of `j`'s response to `m` (success or grant `ok`, term
+  `rt`), returned to the requester;
+- `flight j m`: the token of request `m` handed to `j`'s raft (exclusive; R5);
+- `tn j` (persistent): `j` received a TimeoutNow (carried by every TimeoutNow delivered to `j`). -/
+structure NetHooks (GF : BundledGFunctors) where
+  term : SID → Nat → IProp GF
+  vote : SID → Nat → Nat → Nat → IProp GF
+  req : SID → NetMsg → IProp GF
+  resp : SID → NetMsg → Bool → Nat → IProp GF
+  flight : SID → NetMsg → IProp GF
+  /-- `tn j`: `j` received a TimeoutNow (persistent; the client reported its receipt). -/
+  tn : SID → IProp GF
+  term_pers : ∀ j t, Persistent (term j t)
+  vote_pers : ∀ c T li lt, Persistent (vote c T li lt)
+  resp_pers : ∀ j m ok rt, Persistent (resp j m ok rt)
+  tn_pers : ∀ j, Persistent (tn j)
+
+/-- **The election hooks** (R3, R6; helper `re`'s): none yet. -/
+structure ElectHooks (GF : BundledGFunctors) where
+
+/-- **The commit hooks** (R4; helper `rc`'s): none yet. -/
+structure CommitHooks (GF : BundledGFunctors) where
+
+/-- **The client's hooks** of one raft deployment (the same at every server: a message's annotations are
+produced by its sender's side and consumed by its receiver's). -/
+structure RaftHooks (GF : BundledGFunctors) where
+  net : NetHooks GF
+  elect : ElectHooks GF
+  commit : CommitHooks GF
+
+section inst
+variable {GF : BundledGFunctors}
+
+instance NetHooks.term_persistent (h : NetHooks GF) (j : SID) (t : Nat) : Persistent (h.term j t) :=
+  h.term_pers j t
+
+instance NetHooks.vote_persistent (h : NetHooks GF) (c : SID) (T li lt : Nat) :
+    Persistent (h.vote c T li lt) :=
+  h.vote_pers c T li lt
+
+instance NetHooks.tn_persistent (h : NetHooks GF) (j : SID) : Persistent (h.tn j) := h.tn_pers j
+
+instance NetHooks.resp_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
+    Persistent (h.resp j m ok rt) :=
+  h.resp_pers j m ok rt
+
+/-- The network hooks of a client that watches nothing: every annotation `True`. -/
+def NetHooks.trivial : NetHooks GF where
+  term := fun _ _ => iprop(True)
+  vote := fun _ _ _ _ => iprop(True)
+  req := fun _ _ => iprop(True)
+  resp := fun _ _ _ _ => iprop(True)
+  flight := fun _ _ => iprop(True)
+  tn := fun _ => iprop(True)
+  term_pers := fun _ _ => by infer_instance
+  vote_pers := fun _ _ _ _ => by infer_instance
+  resp_pers := fun _ _ _ _ => by infer_instance
+  tn_pers := fun _ => by infer_instance
+
+/-- **The hooks of a client that watches nothing** (the kits). -/
+def RaftHooks.trivial : RaftHooks GF := ⟨NetHooks.trivial, {}, {}⟩
+
+end inst
+
+end github_com.hashicorp.raft
+
+end Perennial

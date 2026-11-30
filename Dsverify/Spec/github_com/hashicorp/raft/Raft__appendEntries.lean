@@ -35,8 +35,8 @@ abbrev github_com.hashicorp.raft.Raft.appendEntries.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      mainOwnAt r γ rc i s st ∗ rtok tid ∗ p ↦ rq ∗ aeReq γ rq snd T prev pt ents lci ss ∗
      isChanBag (V := RPCResponse) γc rpc.RespChan'
-       (rpcRespP AppendEntriesResponse.ty
-         (fun q => iprop(∃ rp : AppendEntriesResponse, q ↦ rp ∗ aeResp γ rp i T (prev + ents.length) (isHb prev ents lci) ss))) }}
+       (rpcRespP AppendEntriesResponse.ty (aeRespQ γ (raftAnn rc.hk i) i snd T prev pt ents lci ss)) ∗
+     reqAnn rc.hk i (.ae snd T prev pt ents lci) }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"appendEntries")) (Val #rpc)) (Val #p))
   {{ RET #(); ∃ (s' : SState) (st' : w32), mainOwnAt r γ rc i s' st' ∗ rtok tid ∗
       (⌜st' = stFollower ∨ (st' = st ∧ s'.term = s.term ∧ s'.log = s.log)⌝ ∨

@@ -67,8 +67,8 @@ theorem dead_nb_clause' {V : Type} [Pos.Countable V] [ZeroVal V] [TypedPointsto 
 
 /-- The main goroutine's half of the `state` ghost variable, out of `mainOwnAt`. -/
 theorem mainOwnAt_state (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
-    mainOwnAt r γ rc i s st ⊢ ghostVar rc.names.state (1 : Qp).half st ∗
-      (ghostVar rc.names.state (1 : Qp).half st -∗ mainOwnAt r γ rc i s st) := by
+    mainOwnAt r γ rc i s st ⊢ ghostVar rc.dur.role (1 : Qp).half st ∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ mainOwnAt r γ rc i s st) := by
   unfold mainOwnAt
   iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, %H4, H5, Hst, H7⟩
   iframe Hst

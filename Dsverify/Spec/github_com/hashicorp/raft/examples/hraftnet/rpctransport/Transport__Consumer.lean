@@ -25,8 +25,8 @@ open github_com.hashicorp.raft.examples.hraftnet.rpctransport
 
 /-- `t.Consumer()`: the consumer channel. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Consumer.spec : Prop :=
-  ∀ (t : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (i : github_com.hashicorp.raft.proto.SID) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP i W C ∗ t.[Transport, go!"consumer"] ↦□ ch }}
+  ∀ (t : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (i : github_com.hashicorp.raft.proto.SID) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP wa i W C ∗ t.[Transport, go!"consumer"] ↦□ ch }}
       (App (Val (t @!! go.GoType.PointerType Transport.ty @!! go!"Consumer")) (Val #()))
     {{ RET #ch; True }}
 
