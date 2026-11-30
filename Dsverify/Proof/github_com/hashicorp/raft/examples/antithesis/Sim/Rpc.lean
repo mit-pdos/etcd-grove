@@ -86,6 +86,15 @@ theorem post_same {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV}
     (by rw [htn, hm]; exact hS.tn)
   exact ⟨violated_nil h, h⟩
 
+/-- As `post_same`, with `tn` changed. -/
+theorem post_tn {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    (hN : NodeEq S X) (hm : X.msgs = S.msgs) (hl : X.leaders = S.leaders) (hv : X.votes = S.votes)
+    (hll : X.ledLog = S.ledLog) (hch : X.chain = S.chain) (hvi : X.viol = S.viol)
+    (htn : ∀ n ∈ X.tn, ∃ m ∈ X.msgs, m.type = go!"timeoutnow" ∧ m.dst = n) :
+    violated X = [] ∧ Sim cfg X σ V := by
+  have h : Sim cfg X σ V := sim_post hS hN (by rw [hm]; exact hS.facts) hl hv hll hch hvi htn
+  exact ⟨violated_nil h, h⟩
+
 /-- As `post_same`, the step adding true facts. -/
 theorem post_msgs {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
     (hN : NodeEq S X) (hm : ∀ m ∈ X.msgs, FactOk σ m) (hsub : S.msgs ⊆ X.msgs)
@@ -373,6 +382,83 @@ theorem sim_sendVote : sim_sendVote.law := by
   unfold voteFactOf at hguard
   simp +decide only [he, hkd, hn, hrq, hrt, hri, hrl, hk, hrd, hguard, bind, Except.bind, pure,
     Except.pure, ↓reduceIte, Bool.not_true, Bool.false_eq_true]
+
+theorem testBit_of_and_ne {x j : Nat} (h : x &&& (1 <<< j) ≠ 0) : x.testBit j = true := by
+  cases hx : x.testBit j
+  · exfalso
+    apply h
+    apply Nat.eq_of_testBit_eq
+    intro i
+    rw [Nat.testBit_and, testBit_shl, Nat.zero_testBit]
+    by_cases hij : j = i
+    · subst hij; rw [hx]
+    · simp [hij]
+  · rfl
+
+/-- **`sim_noStep.law` holds.** -/
+theorem sim_noStep : sim_noStep.law := by
+  intro cfg S σ V i ev hS hP hi hcase hE hbad hK
+  have hE' : (atNode (nameOf i) ev).has.testBit 0 = true := by
+    simp only [atNode, Nat.testBit_or, testBit_fNode]
+    rw [testBit_of_and_ne (j := 0) hE]
+  have hK' : (atNode (nameOf i) ev).has.testBit 17 = true := by
+    simp only [atNode, Nat.testBit_or, testBit_fNode]
+    rw [testBit_of_and_ne (j := 17) hK]
+  have hN' : (atNode (nameOf i) ev).has.testBit 1 = true := by
+    simp only [atNode, Nat.testBit_or, testBit_fNode]; simp
+  have he := Event.e_of (atNode (nameOf i) ev) hbad hE'
+  have hkd := Event.kind_of (atNode (nameOf i) ev) hbad hK'
+  have hn : (atNode (nameOf i) ev).node_ = .ok (nameOf i) := Event.node_of _ hbad hN'
+  refine takes_of_step (fun S' => Sim cfg S' σ V) hS hP ?_
+  intro S₁ hstar _
+  obtain ⟨hS1, htok1, -, -⟩ := gc_reach hS hP hstar
+  obtain ⟨k, -, hk, hsnap, hbase, -⟩ := node_snap hS1 hi
+  rcases hcase with hf | ⟨hr, hkind, htok⟩
+  · have he2 : (atNode (nameOf i) ev).e_ = .ok go!"rpc.fail" := by rw [he]; exact congrArg _ hf
+    have hparts := quiet_parts (S := S₁) (ns := S₁) (n := nameOf i) (k := k) he2 (Or.inr rfl)
+    refine quiet_step (ms := S₁.msgs) hS1 he2 quiet_ne_fail ⟨hparts.1, hparts.2.1, hparts.2.2.1,
+      hparts.2.2.2.1, _, hparts.2.2.2.2⟩ ?_ hS1.facts (fun _ h => h) hn hk hsnap hbase
+    show _ = Except.ok (some S₁)
+    unfold State.bind
+    simp +decide only [he2, bind, Except.bind, pure, Except.pure, ↓reduceIte]
+  · have he2 : (atNode (nameOf i) ev).e_ = .ok go!"rpc.recv" := by rw [he]; exact congrArg _ hr
+    have hkd2 : (atNode (nameOf i) ev).kind_ = .ok go!"timeoutnow" := by
+      rw [hkd]; exact congrArg _ hkind
+    have htk := htok1 _ htok
+    unfold TokOk at htk
+    simp +decide only [↓reduceIte] at htk
+    have hb : S₁.bind (atNode (nameOf i) ev) = .ok (some S₁) := by
+      unfold State.bind
+      simp +decide only [he2, bind, Except.bind, pure, Except.pure, ↓reduceIte]
+    have hrp : S₁.replied S₁ (atNode (nameOf i) ev) = .ok S₁ := by
+      simp +decide only [State.replied, State.repliedDone, State.repliedPending, he2, hkd2,
+        HraftCheck.andM, HraftCheck.orM, bind, Except.bind, pure, Except.pure, ↓reduceIte]
+    have hrec : S₁.commitRecOf (nameOf i) (atNode (nameOf i) ev) = .ok {} := by
+      simp +decide only [State.commitRecOf, he2, hkd2, HraftCheck.andM, HraftCheck.orM, bind,
+        Except.bind, pure, Except.pure, ↓reduceIte]
+    have htn : S₁.stepTn (nameOf i) go!"rpc.recv" (atNode (nameOf i) ev) =
+        .ok (setAdd S₁.tn (nameOf i)) := by
+      simp +decide only [State.stepTn, he2, hkd2, HraftCheck.andM, bind, Except.bind, pure,
+        Except.pure, ↓reduceIte]
+    have hj : S₁.stepJunk (nameOf i) go!"rpc.recv" k (atNode (nameOf i) ev) = .ok S₁.junk := by
+      simp +decide only [State.stepJunk, State.replaces, he2, hkd2, HraftCheck.andM, bind, Except.bind,
+        pure, Except.pure, ↓reduceIte]
+    have hno : ∃ notes, S₁.notes (nameOf i) (atNode (nameOf i) ev) = .ok notes := by
+      simp +decide only [State.notes, State.electing, he2, hkd2, HraftCheck.andM, bind, Except.bind,
+        pure, Except.pure, ↓reduceIte]
+      exact ⟨_, rfl⟩
+    obtain ⟨notes, hno⟩ := hno
+    have ht := track_quiet (ns := S₁) hrec hk he2 (by decide) (by decide) rfl rfl rfl hsnap hsnap
+      hbase rfl
+    have hst := step_eq he2 (by decide) hb hn hrp ht htn hk hj hno
+    refine ⟨_, _, hst, ?_⟩
+    refine post_tn hS1 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl
+      rfl ?_
+    intro n hn
+    change n ∈ setAdd S₁.tn (nameOf i) at hn
+    rcases (mem_setAdd _ _ _).mp hn with rfl | hn
+    · exact ⟨_, htk, rfl, rfl⟩
+    · exact hS1.tn n hn
 
 end HraftSim
 end EtcdGrove
