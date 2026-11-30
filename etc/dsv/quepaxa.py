@@ -160,3 +160,149 @@ in `TrustedCode/` that do nothing).''',
                 'iexact Hml'],
     )
     return SPECIAL
+
+
+# etc/dsv/kitgen.py (notes/dsv-kitgen.md; 2026-11-30, dsv-rabia-quepaxa): the statement (the landed text,
+# kitgen's header line added), the addresses, what a challenge gives; the Go mains, `TopLevelDefs`, the
+# proof and `Mains` stay hand-written
+QP = 'raxos.examples.quepaxanet'
+KITGEN = dict(
+    name='quepaxa',
+    title='QuePaxa',
+    go_mains=False,
+    go_module_dir=os.path.join('examples', 'dsverify', 'quepaxa'),
+    go_pkg_dir=os.path.join('examples', 'quepaxanet'),
+    go_import='raxos/examples/quepaxanet',
+    go_pkg='quepaxanet',
+    lean_pkg=QP,
+    # the kit's own Lean (Dsverify/{Proof,Spec}/raxos/): never exported
+    proof_roots=['raxos'],
+    prompt=dict(system="a QuePaxa deployment (five replicas: proxies over TCP, recorders over gRPC, proposers; six client machines) over Go's net",
+                check="whose driver runs a linearizability check of the clients' history"),
+    # the twelve machines, in `system`'s order
+    roles=[dict(cmd='orch'), dict(cmd='client{id}', ids=list(range(6))),
+           dict(cmd='server{id}', ids=list(range(1, 6)))],
+    # what a challenge (kitgen --export-challenge) gives of the kit's Lean: the statement, its
+    # definitions, the addresses, the package facts and gen-init's generated files; never the kit's
+    # vocabulary (`Hyp.lean`, `Msg.lean`), the protocol's specs, invariants or proofs
+    challenge_allow=['Dsverify.Spec.{pkg}.TopLevelRobustness', 'Dsverify.Proof.{pkg}.TopLevelDefs',
+                     'Dsverify.Proof.{pkg}.Addrs',
+                     'Dsverify.Proof.raxos.*.Base', 'Dsverify.Proof.raxos.*.Init',
+                     'Dsverify.Proof.raxos.*.*.Base', 'Dsverify.Proof.raxos.*.*.Init',
+                     'Dsverify.Proof.{pkg}.Base', 'Dsverify.Proof.{pkg}.Init',
+                     'Dsverify.Proof.{pkg}.cmd.*.Base', 'Dsverify.Proof.{pkg}.cmd.*.Init',
+                     'Dsverify.Proof.{pkg}.cmd.*.PkgTable'],
+    # the statement as landed: its imports in their order, its binders as written (the `qv` vocabulary
+    # bound between its premises), `Robust` over a bound `threads`
+    statement=dict(
+        theorem='quepaxa_remote_robust',
+        doc='''**The QuePaxa kit, closed** (dsverify-lab's quepaxa-bump-1 on examples/lib/remote;
+notes/dsv-quepaxa.md): twelve machines, none of which crashes -- the orchestrator (`remote.Check`
+of six clients' operations against the key-value map with pending puts), six client machines (each
+makes its QuePaxa client, which connects to the five replicas' proxies, then `remote.ServeClient`)
+and five server machines (each a QuePaxa replica: its proxy, its recorder served over gRPC, its
+proposers; QuePaxa over TCP) -- deployed at `quepaxaKitAddrs` (`DistDeploy`: the listed addresses
+distinct and valid, no connection, no listener; the servers' wildcard listeners `0.0.0.0:port` are
+the proof's business, dsv-epaxos's
+`epaxosnet/Bridge.lean`). In every execution of fewer than `remoteStepBound` (`2 ^ 63`) steps, with
+any number of threads, no thread of any machine is stuck and none has a top-level panic (`Robust`,
+`Robustness/Statement.lean`). Since the orchestrator panics unless porcupine accepts the history,
+this says porcupine accepts every history, under every fault the net extension allows.
+
+**Premises** (visible; each a hypothesis class of the proof at the bundle `remoteGF`, for every
+machine's heap `heapAt G L`, or for the global ghost state `G`; notes/dsv-quepaxa.md, "Hypotheses"):
+* the initializers of go-redis v8 and grpc (`InitHyp`: each runs without panicking), with no
+  translation or model here; kept premises because their `axiom`-skill reviews refuted them as
+  axioms (`notes/axiom-review/dsv-inits/github-com-go-redis-redis-v8.md`, `google-golang-org-grpc.md`);
+* `qv : hyp.QpVocab remoteGF`, the abstract vocabulary of the gRPC and `sync.Map` hypotheses (any:
+  the premises below are about it);
+* gRPC's unary path over `qv.grpc` and the codec `hyp.qpCodec` (`hyp.grpc.GrpcHyp`, for every heap
+  and every protocol registry `NetProtoGS`), a gRPC world's registry can be allocated
+  (`hyp.grpc.GrpcWorldHyp`, over the global ghost state), and `sync.Map` over `qv.map`
+  (`hyp.sync.MapHyp`);
+* the translation's `Assumptions` of the twelve commands (with, by their instances, those of every
+  package they import) and `go.BasicIntoValInj`, as paxos's statement.
+Not premises: protobuf's `Marshal`/`Unmarshal` of QuePaxa's messages, math/rand's `Seed`,
+`time.Time.UTC`, `sort.Ints` and `fmt.Println` are per-function trust-boundary axioms, and so are
+the initializers of the other libraries with no translation or model here (yaml.v2, io/ioutil,
+encoding/gob, grpc/codes; their `wp_initialize'`); every axiom the result rests on is listed in
+`etc/tcb-collections/dsv-quepaxa.txt`. math/rand's initializer and package-level `Intn` are
+Perennial's proofs.
+Proved in `Dsverify/Proof/raxos/examples/quepaxanet/TopLevelRobustness.lean`.''',
+        import_list=['public import Dsverify.Proof.Bounds', 'public import Dsverify.Proof.raxos.examples.quepaxanet.TopLevelDefs', 'public import Net.Statement.DistDeploy', 'public import Robustness.Statement', 'public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.counter.Shared', 'public import Dsverify.Proof.raxos.Hyp', 'public import Dsverify.Proof.github_com.go_redis.redis.v8.Init', 'public import Dsverify.Proof.google_golang_org.grpc.Init'],
+        opens=['open github_com.mit_pdos.etcd_grove.examples.lib.remote.counter (remoteGF)'],
+        heap_at='spec',
+        heap_at_doc='''A machine's heap over `remoteGF` at the deployment's Go local context `lctx` (the heaps the
+proof makes, one per machine): the global ghost state `G` and the local `L`, its local context
+`lctx`. The heap premises below hold of every such heap.''',
+        addrs='quepaxaKitAddrs', steps='remoteStepBound',
+        binders=['     [go.BasicIntoValInj],', '    (∀ G L, letI := heapAt G L; github_com.go_redis.redis.v8.InitHyp remoteGF) →', '    (∀ G L, letI := heapAt G L; google_golang_org.grpc.InitHyp remoteGF) →', '    ∀ (qv : raxos.hyp.QpVocab remoteGF),', '    (∀ G L (π : NetProtoGS), letI := heapAt G L;', '      raxos.hyp.grpc.GrpcHyp (cd := raxos.hyp.qpCodec) qv.grpc) →', '    (∀ G : GooseGlobalGS HasLC.hasLC remoteGF, raxos.hyp.grpc.GrpcWorldHyp (Gg := G) qv.grpc) →', '    (∀ G L, letI := heapAt G L; raxos.hyp.sync.MapHyp qv.map) →', '    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),'],
+        premises=[('hredis', dict(raw='    (∀ G L, letI := heapAt G L; github_com.go_redis.redis.v8.InitHyp remoteGF) →',
+                                  classes=['github_com.go_redis.redis.v8.InitHyp'])),
+                  ('hgrpcinit', dict(raw='    (∀ G L, letI := heapAt G L; google_golang_org.grpc.InitHyp remoteGF) →',
+                                     classes=['google_golang_org.grpc.InitHyp'])),
+                  ('hgrpc', dict(raw='''    (∀ G L (π : NetProtoGS), letI := heapAt G L;
+      raxos.hyp.grpc.GrpcHyp (cd := raxos.hyp.qpCodec) qv.grpc) →''', classes=['raxos.hyp.grpc.GrpcHyp'])),
+                  ('hworld', dict(raw='    (∀ G : GooseGlobalGS HasLC.hasLC remoteGF, raxos.hyp.grpc.GrpcWorldHyp (Gg := G) qv.grpc) →',
+                                  classes=['raxos.hyp.grpc.GrpcWorldHyp'])),
+                  ('hmap', dict(raw='    (∀ G L, letI := heapAt G L; raxos.hyp.sync.MapHyp qv.map) →',
+                                classes=['raxos.hyp.sync.MapHyp']))],
+    ),
+    # the deployment's address lists, in a module importing no kit spec (names, namespaces, docs and
+    # bodies as they were in `Ghost.lean`, `Proto.lean`, `Kit.lean` and `StartAddr.lean`, which import it)
+    addrs_module=dict(
+        doc='''The QuePaxa kit's addresses: every machine's listed address (kit.go's lists) and the replicas'
+wildcard listeners, and `kitAddrs`, the list the statement's `quepaxaKitAddrs` is (`TopLevelDefs.lean`);
+the protocol's vocabulary (`Ghost.lean`, `Proto.lean`) and the kit's specs import them.''',
+        defs=[('raxos', '''/-- The decimal digits of `n` (`kit.go`'s `digits`, `strconv.Itoa`). -/
+def decStr (n : Nat) : GoString := (toString n).toUTF8.toList.map (fun b => BitVec.ofNat 8 b.toNat)
+
+/-- The address `127.0.0.1:p` (`kit.go`'s address lists: every machine's ports are distinct ports
+of `127.0.0.1`, in place of the lab's hosts `10.77.0.(10+n)` with the same ports on each). -/
+def portAddr (p : Nat) : GoString := go!"127.0.0.1:" ++ decStr p
+
+/-- Node 0's port (`Addrs()[0]`, 7600): the orchestrator holds no QuePaxa client; nobody listens
+or dials there. -/
+def orchAddr : GoString := portAddr 7600
+
+/-- Client `c`'s address (node `1 + c`, `Addrs()[1+c]`): its listener for the replicas'
+connections back. -/
+def clientAddr (c : Nat) : GoString := portAddr (7601 + c)
+
+/-- Client node `c`'s configuration address (`CfgAddrs()[1+c]`). -/
+def cconfAddr (c : Nat) : GoString := portAddr (7641 + c)
+
+/-- Replica `k`'s proxy address (server node `k`, node `6 + k`; `Addrs()[6+k]`). -/
+def proxyAddr (k : Nat) : GoString := portAddr (7606 + k)
+
+/-- Replica `r`'s recorder address (`RecAddrs()[6+r]`). -/
+def recAddr (r : Nat) : GoString := portAddr (7626 + r)
+
+/-- Replica `r`'s recorder's listening address (`recorder.go`: `"0.0.0.0:" + RECORDERPORT`, the
+wildcard with `recAddr r`'s port, D21). -/
+def recLis (r : Nat) : GoString := go!"0.0.0.0:" ++ decStr (7626 + r)
+
+/-- Proxy `k`'s listening address (`proxy.go`'s `serverAddress`, `"0.0.0.0:" + port`: the
+wildcard with `proxyAddr k`'s port, D21). -/
+def proxyLis (k : Nat) : GoString := go!"0.0.0.0:" ++ decStr (7606 + k)
+
+/-- Server node `k`'s configuration address (`CfgAddrs()[6+k]`). -/
+def confAddr (k : Nat) : GoString := portAddr (7646 + k)
+
+/-- The addresses of the lists nobody uses (the orchestrator's and the client nodes' recorder
+ports, the orchestrator's configuration port): silent. -/
+def unusedAddrs : List GoString :=
+  portAddr 7640 :: (List.range 7).map (fun n => portAddr (7620 + n))'''),
+              (QP, '''/-- The client machines' request addresses (`ClientAddrs()`), for the orchestrator's calls. -/
+def clientAddrs : List GoString :=
+  [go!"127.0.0.1:7661", go!"127.0.0.1:7662", go!"127.0.0.1:7663", go!"127.0.0.1:7664",
+    go!"127.0.0.1:7665", go!"127.0.0.1:7666"]
+
+/-- The listed addresses, in `netProtos`' order: node 0's, the unused ones, the clients' (the
+replicas' connections back), the client machines' and the server machines' configuration
+addresses, and remote's request addresses of the client machines (`clientAddrs`). -/
+def kitAddrs : List GoString :=
+  [orchAddr] ++ unusedAddrs ++ (List.range 6).map clientAddr ++ (List.range 6).map cconfAddr ++
+    ([1, 2, 3, 4, 5] : List Nat).map confAddr ++ clientAddrs''')],
+    ),
+)

@@ -55,42 +55,9 @@ open hyp.grpc (GrpcWorld UnarySpec GrpcVocab grpcAddr)
 
 /-! ## Addresses -/
 
-/-- The address `127.0.0.1:p` (`kit.go`'s address lists: every machine's ports are distinct ports
-of `127.0.0.1`, in place of the lab's hosts `10.77.0.(10+n)` with the same ports on each). -/
-def portAddr (p : Nat) : GoString := go!"127.0.0.1:" ++ decStr p
-
-/-- Node 0's port (`Addrs()[0]`, 7600): the orchestrator holds no QuePaxa client; nobody listens
-or dials there. -/
-def orchAddr : GoString := portAddr 7600
-
-/-- Client `c`'s address (node `1 + c`, `Addrs()[1+c]`): its listener for the replicas'
-connections back. -/
-def clientAddr (c : Nat) : GoString := portAddr (7601 + c)
-
-/-- Client node `c`'s configuration address (`CfgAddrs()[1+c]`). -/
-def cconfAddr (c : Nat) : GoString := portAddr (7641 + c)
-
-/-- Replica `k`'s proxy address (server node `k`, node `6 + k`; `Addrs()[6+k]`). -/
-def proxyAddr (k : Nat) : GoString := portAddr (7606 + k)
-
-/-- Replica `r`'s recorder address (`RecAddrs()[6+r]`). -/
-def recAddr (r : Nat) : GoString := portAddr (7626 + r)
-
-/-- Replica `r`'s recorder's listening address (`recorder.go`: `"0.0.0.0:" + RECORDERPORT`, the
-wildcard with `recAddr r`'s port, D21). -/
-def recLis (r : Nat) : GoString := go!"0.0.0.0:" ++ decStr (7626 + r)
-
-/-- Proxy `k`'s listening address (`proxy.go`'s `serverAddress`, `"0.0.0.0:" + port`: the
-wildcard with `proxyAddr k`'s port, D21). -/
-def proxyLis (k : Nat) : GoString := go!"0.0.0.0:" ++ decStr (7606 + k)
-
-/-- Server node `k`'s configuration address (`CfgAddrs()[6+k]`). -/
-def confAddr (k : Nat) : GoString := portAddr (7646 + k)
-
-/-- The addresses of the lists nobody uses (the orchestrator's and the client nodes' recorder
-ports, the orchestrator's configuration port): silent. -/
-def unusedAddrs : List GoString :=
-  portAddr 7640 :: (List.range 7).map (fun n => portAddr (7620 + n))
+/- The deployment's addresses (`portAddr`, `orchAddr`, `clientAddr`, `cconfAddr`, `proxyAddr`,
+`recAddr`, `recLis`, `proxyLis`, `confAddr`, `unusedAddrs`) are in `examples/quepaxanet/Addrs.lean`
+(kitgen's `addrs_module`), so that the statement's definitions import no protocol vocabulary. -/
 
 /-- A server node's acknowledgment of a configuration (`confAck`). -/
 def confAck : w8 := W8 0x6b
@@ -215,7 +182,6 @@ omit go_gctx qv in
 instance recLisP_persistent (V : GrpcVocab GF) (W : GrpcWorld GF) (r : Nat) :
     Persistent (recLisP V W r) := by
   unfold recLisP; infer_instance
-
 
 /-- The protocols of every configured address but the request addresses (persistent): node 0's
 port (silent), the clients', the proxies' and the configuration ports' as above, the recorders'
