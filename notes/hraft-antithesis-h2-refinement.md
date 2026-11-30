@@ -1531,6 +1531,9 @@ with a main-goroutine lower bound tied to `s.cidx`, and a `commitCh` predicate),
 
 Helper la: ~~`PvSendH`~~ (raft's `pvOwn` transport premise, `rc.pvd = !preVote` in the per-context premise); `LeadAcc`,
 `TnSendH`, `RvSendH` analysed: each needs a raft export (routes and sizes in "Helper la").
+Helper mx: `AeSendH`'s `Tok.recd` proved from `lci`'s provenance but the follower case (`ant_aeWhy`: `0`, a leader commit
+of `T' ≤ T` by its quorum's acks, boot refuted); `AeSendH` keeps `Tok.leader`/`Tok.term` (lb's); the follower case is the
+open field `aeFol` (`AeFolH`, "Helper mx").
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2292,3 +2295,43 @@ no-deposit branch carries `pre = true`.
    the view's `flight` (the request in flight, set by the receive's report): the `rxLaws` flight design.
 4. `logDel`'s install discard and compaction: need raft's `noSnap = false` in those windows (hook class: the install's
    `InstallBase` has it, the compaction after a successful snapshot), not built.
+
+### Helper mx (2026-11-30): the merge of ae and sl; `Tok.recd` from `cidxProv`, but the follower case
+
+Branch `hraft-antithesis-h2b-mx/2026-11-30`. Merges: ae `ebb3751956` (`04e8bf83bd`: `isTransport x γ hk snapP i rpcCh pvd
+lciP`, la's `pvd` then ae's `lciP`) and the lead's `c1fc6215f3` (sl's store laws; `1a62384d53`). Step 2: `33863379d4`
+(shared changes `/shared/tmp/i68h2/mx/SHARED.md`, packet `/shared/tmp/i68h2/mx/PACKET.md`). No axiom, premise of a
+top-level statement, `sorry` or `TopLevel*` text change; `hraft_robust`/`hraft_nocrash_robust` (and
+`hraft_antithesis_robust_nocrash_of(')`) print `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`. ~0.45k
+lines (495 inserted, 65 deleted). VM-built: raft `Link`, hraftnet `TopLevelRobustness`/`TopLevelWitness`, snapstore
+`Link`, antithesis `Link`/`TopLevelRobustness`/`SrvLawsLinked`; `etc/tier-check.py --check` ok.
+
+**Done** (ae's table, cases of `cidxProv` at a send of `T` by its leader `i`; `sim_sendAppend` takes `over T ∨ RecOk ∨
+LedOk` at `T' ≤ T`):
+- *`lci = 0`*: `RecOk` directly. The acceptance variant is `accOk_sendAeW` over a case `AeWhy` (`recd`, `zeroC`,
+  `led T' Q`): per case, its tokens (`Tok.recd`, none, the quorum's acks) and its protocol premise (`lci = 0`, `T' ≤ T ∧
+  Q ≠ [] ∧ LedA`).
+- *boot*: refuted. `tracerHooks`' `commit.boot := False` (`NewRaft`'s premise takes `RestoreCommittedLogs = false`, as
+  before). The kits keep `True`: their `isTransport` ignores `lciP`, so they need nothing.
+- *leader*: three steps.
+  1. Raft refutes `matchJ`'s install case: it now carries `⌜rc.hk.noSnap = false⌝`, which `sendLatestSnapshot` knows.
+  2. Raft shows `T' ≤ T`. The transport's `lciP` takes the term, and raft passes `cidxProvLe γ rc i T lci`, `cidxProv` with
+     the leader case bounded. `replicateTo` makes it from `cidxProv_bound`: a leader commit's `leaderIs γ T' i` is a lower
+     bound of `i`'s term (gprot `leaderIs_termLb`), so the final term read, at least `max T T'`, returning `T` gives
+     `T' ≤ T`.
+  3. The client builds `LedOk`. `matchJ_acks` turns the quorum but the leader into the responders' ack tokens
+     (`respTok`). gprot `ledCommit_get` gives the leader commit's facts at a state later than the send's: the quorum is
+     among the servers, and with `cfgFixed` the configuration entry is the genesis', so `|srvs| < 2|Q|`.
+     `|srvs| ≥ 3` (`wellFormed`) makes the quorum but the leader nonempty, and its first ack gives the leadership of `T'`
+     reported (`ackTok_leader`).
+  `ant_aeWhy` assembles the cases; `ant_aeSend` uses it. `AeSendH` keeps `Tok.leader`/`Tok.term` (lb's; its premise is
+  now `cidxProvLe`).
+
+**Left.** The *follower* case is the open `AntOpenAt.aeFol : ctx ⊢ AeFolH` (`□ ∀ T lci, leaderIs γg T i -∗ durLb γg i lci
+-∗ cidxFol γg rc i lci -∗ |={⊤}=> Tok.recd T lci`). As ae found, the follower request's own `Tok.recd T_f lci_f` is not
+enough: its `over T_f` does not give `over T`. Two things are needed:
+- a Sim-side invariant: a node's commit index is recorded at its current term (`RecI S currentTerm[k] commitIndex[k]`);
+- the tokens that reach it at the send: the reply's `Tok.cidx i c`, carried by the flight or `fseen`, which is `True`
+  now, and `T_f ≤ T` from the same term read (`cidxFol`'s `termLb γ i T_f`, as `cidxProv_bound` does).
+Unsized; it overlaps with `rx`'s commit machinery (`CommitWhy.follower`). `ledCommit_get` and `matchJ_acks` serve `rx`'s
+`CommitWhy.leader` as they are.
