@@ -1273,3 +1273,41 @@ write's error by `ansOf`; for a failed watch it needs the failed output's plain 
    12986 jobs (StoreDo compiled by Lake for the lean-check of StoreDoOk in the same host worktree, StoreDoOk here),
    `/shared/tmp/k10/build-k10-29.log`. Statements of the results unchanged.
 3. Next: the far op (above), or K10-17's `Compacted` provenance once `gap1-compacted` lands.
+
+## K10-30 (2026-11-30): `Hunk` from the server side; `Serve.spec`'s post gains "a unary answer is no failed watch's"
+
+**The question (K10-29's open item).** For a firing that commits no answer, the near side's lintest commits
+`ouOf x = boxOut (unkSO x).Out'` (`pendD_choice`), and `Hunk` must give, from the far side's facts of a decoded
+`IsUnknown` answer `o`, `soFacts c g0 x (ouOf x) o`: some Go output with `o`'s plain fields whose model step is
+`ouOf x`'s, with `storeIoOk`, `OutRevsBelow`, the cap, the cache fact.
+
+**What a failed watch's output is.** In Go exactly `unkSO`'s: `runWatch` returns `Output{WFailed: true}` on a
+skipped or failed watch (`examples/k8s/etcd3/watch.go`), all other fields zero. But `soFacts` does not need the
+plain fields to be `unkSO`'s, only the step: the model observes a watch's answer (`isObs`), and `watchOkL` passes
+every failed watch, so two failed-watch answers that are not `EOther` errors step alike at every state
+(`pstep_watch_failed`, `step_ouOf`); a watch never answers `EOther` (`storeIoOk`, from `ioOk`). A unary `EOther`
+error steps as `.err`, as `unkSO`'s (`ansOf`). So `runWatchD.spec` needs nothing more.
+
+**What was missing.** An `IsUnknown` answer is `Err = 4 ∨ WFailed`: a unary answer with `WFailed` set and no
+`EOther` would step as `.ok`, not as the unknown answer's `.err`, and nothing in `Serve.spec`'s post excluded it.
+Added (post only, premises unchanged): `⌜x.Kind' ≠ W64 5 → y.WFailed' = false⌝`, proved in `Serve.wp_proof`
+(every unary output has the plain value of `otherL`, a `kStep` output or `lOut`, none with `WFailed`:
+`kStep_wfailed'`, `lOut_wfailed'`, `outOf_wfailed'`, `wfailed_plain'`; `hfin`'s rawOk disjunct carries it).
+`srvAnsOk` carries it too (`srvAnsOk_of_serve` takes it), and **`srvAnsOk_unk`**: `srvAnsOk c g0 x oc o ⊢
+⌜isUnk o⌝ -∗ soFacts c g0 x (ouOf x) o`, so `Hunk` holds for `factsOf x o := ∃ oc, srvAnsOk c g0 x oc o` (the
+far op instantiates it, K12b).
+
+Before → after, `Serve.spec`'s post: `… ∗ ⌜x.Kind' = 5 → y.WFailed' = false → … ≤ 200⌝ ∗ ⌜OutRevsBelow (2 ^ 61) x y⌝
+∗ …` → `… ∗ ⌜x.Kind' = 5 → y.WFailed' = false → … ≤ 200⌝ ∗ ⌜x.Kind' ≠ 5 → y.WFailed' = false⌝ ∗ ⌜OutRevsBelow
+(2 ^ 61) x y⌝ ∗ …`. `runWatchD.spec` unchanged. No axiom, `sorry` or trusted text; no top-level statement changed.
+
+### Handoff K10-30 (START HERE)
+
+1. Branch `k12a/2026-11-29`, Lean commit `afd4f12450` (Serve, StoreDo, StoreDoOk `lean-check -a` 0 errors).
+2. Build of record: fk-lean1 at `afd4f12450`, targets `k8s.all.TopLevelRobustness`, `k8s.dist.Results`,
+   `k8s.dist.RunStoreLinked`, `k8s.dist.StoreDoOk`, `k8s.etcd3.Results` (`etc/importers.py --leaves` of the Serve spec
+   and proof and StoreDo): exit 0, 0 errors, 12986 jobs (Serve and StoreDo compiled by Lake for the lean-checks in the
+   same host worktree), `/shared/tmp/k10/build-k10-30.log`. Statements of the results unchanged.
+3. Next: the far op (`storeOp_svcOp`, K12b): `srvOk := srvAnsOk c g0`, `factsOf x o := ∃ oc, srvAnsOk c g0 x oc o`
+   (`Hsrv` = refl, `Hunk` = `srvAnsOk_unk`), from `Serve.spec` with `srvAnsOk_of_serve`; then K10-17's `Compacted`
+   provenance once `gap1-compacted` lands.
