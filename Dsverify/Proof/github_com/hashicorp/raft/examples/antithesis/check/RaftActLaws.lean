@@ -113,6 +113,27 @@ theorem nd_false {p : Prop} [Decidable p] (h : p) : ¬ ((!decide p) = true) := b
 /-- A Go guard `if !(c) { return }` that fires. -/
 theorem nd_true {p : Prop} [Decidable p] (h : ¬ p) : (!decide p) = true := by simp [h]
 
+/-- `AdoptTerm`'s loop predicate: another server at `t` or above (M 182). -/
+def adoptPred (s : State) (k : Nat) (t : Int) (j : Nat) : Bool := j != k && decide (s.currentTerm[j]! ≥ t)
+
+theorem adoptTerm_some (s : State) (k : Nat) (t : Int) :
+    (List.range s.cfg.server.length).any (fun j => j != k && decide (s.currentTerm[j]! ≥ t)) =
+      (List.range s.cfg.server.length).any (adoptPred s k t) := rfl
+
+theorem adoptPred_self (s : State) (k : Nat) (t : Int) : adoptPred s k t k = false := by
+  unfold adoptPred; simp
+
+theorem adoptPred_ge (s : State) {k j : Nat} {t : Int} (h : j ≠ k) (hge : t ≤ s.currentTerm[j]!) :
+    adoptPred s k t j = true := by
+  unfold adoptPred
+  rw [show (j != k) = true from bne_iff_ne.2 h, decide_eq_true (show s.currentTerm[j]! ≥ t from hge)]
+
+theorem adoptPred_lt (s : State) {k j : Nat} {t : Int} (hlt : s.currentTerm[j]! < t) :
+    adoptPred s k t j = false := by
+  unfold adoptPred
+  have : ¬ (s.currentTerm[j]! ≥ t) := by omega
+  rw [decide_eq_false this, Bool.and_false]
+
 end HraftCheck
 end EtcdGrove
 end Perennial
