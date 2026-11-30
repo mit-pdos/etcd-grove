@@ -108,6 +108,51 @@ theorem decide_has_bit {a f : w32} {has : Nat} (h : uint.nat a = has) :
     decide (a &&& f = W32 0) = decide (has &&& uint.nat f = 0) := by
   rw [decide_eq_decide.2 (has_bit_iff h)]
 
+/-! ## `need`: a field present and of the right kind -/
+
+/-- `ev.need f` evaluates exactly when the field's bit is in `has` and not in `bad` (the Go's
+`need` then does not panic). -/
+theorem Event.need_ok_iff (ev : Event) (f : Nat) :
+    ev.need f = .ok () ↔ (ev.has &&& f ≠ 0 ∧ ev.bad &&& f = 0) := by
+  unfold Event.need
+  split
+  · rename_i h1; simp [h1, evalError]
+  · split
+    · rename_i h1 h2; simp [h1, h2, evalError]
+    · rename_i h1 h2; exact ⟨fun _ => ⟨h1, Classical.not_not.1 h2⟩, fun _ => rfl⟩
+
+theorem Req.need_ok_iff (r : Req) (f : Nat) :
+    r.need f = .ok () ↔ (r.has &&& f ≠ 0 ∧ r.bad &&& f = 0) := by
+  unfold Req.need
+  split
+  · rename_i h1; simp [h1, evalError]
+  · split
+    · rename_i h1 h2; simp [h1, h2, evalError]
+    · rename_i h1 h2; exact ⟨fun _ => ⟨h1, Classical.not_not.1 h2⟩, fun _ => rfl⟩
+
+theorem Resp.need_ok_iff (r : Resp) (f : Nat) :
+    r.need f = .ok () ↔ (r.has &&& f ≠ 0 ∧ r.bad &&& f = 0) := by
+  unfold Resp.need
+  split
+  · rename_i h1; simp [h1, evalError]
+  · split
+    · rename_i h1 h2; simp [h1, h2, evalError]
+    · rename_i h1 h2; exact ⟨fun _ => ⟨h1, Classical.not_not.1 h2⟩, fun _ => rfl⟩
+
+/-- An accessor (`ev.term_`, `r.prevLogIndex_`, ...: `do x.need f; pure v`) evaluated: its `need`
+did, and its value is the field's. -/
+theorem need_pure_ok {α : Type} {n : EvalM Unit} {v y : α} (h : (do n; pure v : EvalM α) = .ok y) :
+    n = .ok () ∧ y = v := by
+  obtain ⟨u, hu, h⟩ := bind_ok h
+  cases u; cases h; exact ⟨hu, rfl⟩
+
+/-- The Go's `need` tests, from the Lean's (`Has&f == 0` false, `Bad&f != 0` false), for a Go bit
+set `a` holding `has` and a bit `f`. -/
+theorem need_bits {a c f : w32} {has bad : Nat} (ha : uint.nat a = has) (hc : uint.nat c = bad)
+    (h : has &&& uint.nat f ≠ 0 ∧ bad &&& uint.nat f = 0) :
+    a &&& f ≠ W32 0 ∧ c &&& f = W32 0 :=
+  ⟨fun h' => h.1 ((has_bit_iff ha).1 h'), (has_bit_iff hc).2 h.2⟩
+
 /-! ## Go's `==` and `int` arithmetic, as lemmas -/
 
 /-- Go's `==` on `int`s is the Lean's `=` on their values. -/

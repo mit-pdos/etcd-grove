@@ -198,7 +198,7 @@ def State.BoundedFor (s : State) (ev : Event) : Prop :=
 /-! ### The budget's laws (statements; each proved by the one who proves the function, in
 `Within/<Name>.lean`, a defs module importing `Rep`, `Within/Laws`)
 
-`Run`'s invariant is `State.Within` (with `checkerOwn`'s count of `GC` steps, below); each action of
+`Run`'s invariant is `State.Within`; each action of
 `Bind` keeps it, its budget raised by the report's weight (an action never writes `viol`, which only
 `Track` does, so no premise on it), and so does `Step`, unless the step breaks an invariant (`viol`
 not empty: `Run` stops there, and `viol` is the one list the budget does not bound by the reports). -/
@@ -251,20 +251,6 @@ abbrev GCWithin : Prop :=
 /-- **`Init0` is within budget one** (`init0_within`). -/
 abbrev Init0Within : Prop :=
   ∀ (cfg : Config), Config.Bounded cfg → (init0 cfg).Within 1
-
-/-- **A due `GC` removes a fact or a term** (`State.gc_shrinks`): `Checker`'s count of `GC` steps
-(`c.GCs++`, which `checkerOwn` bounds by `2 * s.i` less the facts and terms held) stays within the
-Go `int`; also why `gcFuel` suffices. -/
-abbrev GCShrinks : Prop :=
-  ∀ (s s' : State), s.gcDue = .ok true → s.gc = .ok s' →
-    s'.msgs.length + s'.ledLog.length < s.msgs.length + s.ledLog.length
-
-/-- **A step adds at most two facts and terms** (`State.step_growth`: one fact of `msgs`, one term
-of `ledLog`, at most), for `checkerOwn`'s count of `GC` steps. -/
-abbrev StepGrowth : Prop :=
-  ∀ (s : State) (ev : Event) (s' : State) (notes : SSet),
-    s.step ev = .ok (some (s', notes)) →
-    s'.msgs.length + s'.ledLog.length ≤ s.msgs.length + s.ledLog.length + 2
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -536,14 +522,11 @@ def verdictRO (r : G.Verdict) (v : Verdict) : IProp GF :=
   iprop(⌜r.Kind' = kindW v.kind ∧ sint.Z r.K' = v.k ∧ r.Err' = []⌝ ∗ strsRO r.Names' v.names)
 
 /-- A Go `*Checker` holding `c`, owned (`Next` writes it): its state read-only, its verdict, no
-notes kept (`Run`'s checker), and its count of `GC` steps (bookkeeping the Lean `Checker` leaves
-out) bounded: with the facts and terms its state holds, at most `2 * s.i` (each step adds at most
-two, `StepGrowth`, and `I` one; each `GC` step removes one, `GCShrinks`), so that `c.GCs++` stays
-within the Go `int`. -/
+notes kept (`Run`'s checker). Its `GCs` and `At` are bookkeeping the Lean `Checker` leaves out:
+unconstrained (`c.GCs++` wraps in Goose, and nothing read from them reaches the verdict). -/
 def checkerOwn (p : Loc) (c : Checker) : IProp GF :=
   iprop(∃ g : G.Checker, p ↦ g ∗ stateRO g.State' c.state ∗ verdictRO g.Verdict' c.verdict ∗
-    ⌜g.Done' = c.done ∧ g.KeepNotes' = false ∧ 0 ≤ sint.Z g.GCs' ∧
-      sint.Z g.GCs' + c.state.msgs.length + c.state.ledLog.length ≤ 2 * c.state.i⌝)
+    ⌜g.Done' = c.done ∧ g.KeepNotes' = false⌝)
 
 /-! ## Persistence -/
 
