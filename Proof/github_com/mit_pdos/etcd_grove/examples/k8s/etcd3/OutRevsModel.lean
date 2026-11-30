@@ -1,0 +1,154 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# k8setcd3: the model's answers name only revisions below the store's next (K10-24)
+
+`OutRevsBelow B x y` (`Calls.lean`) of the store model's answers, the pure half of `Serve.spec`'s
+`OutRevsBelow storeRevBound` (K10-21's plan, item 2):
+
+- `outRevsBelow_of_fields`: an answer with no list and no watch events whose four revision fields
+  (`RV`, `ErrRV`, `ListRV`, `rvOfMsg` of its message) are below `B` has every clause, given the
+  input's precondition string is shorter than `rvOfMsg`'s pattern (the `preMsgL x o` clause is then
+  `rvOfMsg`'s: `rvOfMsgL_preMsgL`);
+- `outRevsBelow_kStep`: on a store state whose items' revisions are at most its own, the answer to
+  any input (`kStep`) names only revisions below `ks.rv + 2`.
+-/
+module
+
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Calls
+
+@[expose] public section
+
+set_option linter.unusedSectionVars false
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace k8s_etcd3
+
+open k8s
+open github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 (Input Output Obj item)
+
+section pure
+variable [GooseExts]
+
+/-- `rvOfMsg` of the empty message is `0`. -/
+theorem rvOfMsgL_nil : rvOfMsgL [] = 0 := by
+  simp only [rvOfMsgL, rvFindL, List.length_nil, List.range_zero, List.find?_nil, ite_self]
+
+/-- **An answer with no list and no watch events** whose revision fields are below `B` names only
+revisions below `B`. -/
+theorem outRevsBelow_of_fields (B : Nat) (x : Input) (y : Output)
+    (hpre : x.PreRV'.length < rvPatL.length) (hit : y.Items' = []) (hev : y.WEvents' = [])
+    (hrv : uint.nat y.RV' < B) (herv : uint.nat y.ErrRV' < B) (hlrv : uint.nat y.ListRV' < B)
+    (hmsg : uint.nat (rvOfMsgL y.ErrMsg') < B) : OutRevsBelow B x y := by
+  refine ⟨hrv, fun _ _ evs hd e he _ => ?_, fun _ => ⟨herv, hlrv, fun _ _ os hos o ho => ?_,
+    fun o hm hb => ?_, hmsg, fun _ _ os hos o ho => ?_⟩⟩
+  · rw [hev] at hd; simp [decWEventsL] at hd; subst hd; simp at he
+  · rw [hit] at hos
+    cases os with
+    | nil => simp at ho
+    | cons o' os' =>
+      exfalso; rw [encItemsL_eq] at hos
+      simp [encItemL, rvBytes] at hos
+  · rw [hm, rvOfMsgL_preMsgL x o hpre hb] at hmsg; exact hmsg
+  · rw [hit] at hos; simp [decItemRVsL] at hos; subst hos; simp at ho
+
+/-- `uint.nat` of a small natural number's word. -/
+theorem uint_nat_w64_nat (r : Nat) (h : r < 2 ^ 64) : uint.nat (W64 (r : Int)) = r := by
+  simp only [W64]; word
+
+/-- **A failed precondition's message is `preMsg`'s** of the object at its revision. -/
+theorem preD_msg (x : Input) (o : DObj) (r : Nat) (hp : (preD x) o r = false) :
+    (preD x).msg o r = preMsgL x (o.toObj (W64 (r : Int))) := by
+  simp only [preD, ObjCodec.preF, driverCodec, KPre.failMsg, kpreOf, preMsgL, DObj.toObj,
+    ObjCodec.preOk, KPre.ok] at hp ⊢
+  by_cases h1 : x.HasPreUID' = true <;> by_cases h3 : x.HasPreRV' = true <;>
+    by_cases h2 : x.PreUID' = o.uid <;> simp_all
+
+/-- `rvOfMsg` of a failed precondition's message is below `B` when the object's revision is. -/
+theorem rvOfMsgL_preD_lt (x : Input) (o : DObj) (r B : Nat) (hp : (preD x) o r = false)
+    (hpre : x.PreRV'.length < rvPatL.length) (hr : r < B) (h64 : r < 2 ^ 64) :
+    uint.nat (rvOfMsgL ((preD x).msg o r)) < B := by
+  rw [preD_msg x o r hp]
+  rcases rvOfMsgL_preMsgL_cases x (o.toObj (W64 (r : Int))) hpre with h | h <;> rw [h]
+  · have : 0 < B := by omega
+    word
+  · rw [uint_nat_w64_nat r h64]; exact hr
+
+/-- The answer of a store response whose revisions are below `B` (`B ≤ 2^64`). -/
+def RespBelow {E : Type} (B : Nat) : KResp DObj E → Prop
+  | .obj _ rv => rv < B
+  | .err (.notFound _ rv) => rv < B
+  | .err (.invalidObj _ m) => uint.nat (rvOfMsgL m) < B
+  | _ => True
+
+theorem outRevsBelow_outOf {E : Type} (x : Input) (B : Nat) (r : KResp DObj E) (hB : B ≤ 2 ^ 64)
+    (hB0 : 0 < B) (hpre : x.PreRV'.length < rvPatL.length) (hr : RespBelow B r) :
+    OutRevsBelow B x (outOf r) := by
+  have h0 : uint.nat (W64 0) < B := by word
+  have hm0 : uint.nat (rvOfMsgL []) < B := by rw [rvOfMsgL_nil]; exact h0
+  rcases r with ⟨o, rv⟩ | _ | ⟨e⟩
+  · simp only [RespBelow] at hr
+    exact outRevsBelow_of_fields B x _ hpre rfl rfl
+      (by simp only [outOf, objOutL]; rw [uint_nat_w64_nat rv (by omega)]; exact hr)
+      h0 h0 hm0
+  · exact outRevsBelow_of_fields B x _ hpre rfl rfl h0 h0 h0 hm0
+  · rcases e with ⟨k, rv⟩ | ⟨k⟩ | _ | ⟨_, _⟩ | ⟨k, m⟩ | ⟨_⟩ <;> simp only [RespBelow] at hr
+    · exact outRevsBelow_of_fields B x _ hpre rfl rfl h0
+        (by simp only [outOf, errOutL]; rw [uint_nat_w64_nat rv (by omega)]; exact hr) h0 hm0
+    all_goals first
+      | exact outRevsBelow_of_fields B x _ hpre rfl rfl h0 h0 h0 hm0
+      | exact outRevsBelow_of_fields B x _ hpre rfl rfl h0 h0 h0 hr
+
+/-- **The model's answer names only revisions below the next one** (K10-21's plan, item 2): on a store
+state whose items' revisions are at most its own, the answer to any input. -/
+theorem outRevsBelow_kStep (eD eU : GoInterface) (x : Input) (ks : KSt DObj) (hrv : ks.rv + 1 < 2 ^ 64)
+    (hits : ∀ k it, ks.items k = some it → it.rv ≤ ks.rv) (hpre : x.PreRV'.length < rvPatL.length) :
+    OutRevsBelow (ks.rv + 2) x (kStep eD eU x ks).2 := by
+  have hB : ks.rv + 2 ≤ 2 ^ 64 := by omega
+  unfold kStep
+  have hR : ∀ {E : Type} (r : KResp DObj E), RespBelow (ks.rv + 2) r →
+      OutRevsBelow (ks.rv + 2) x (outOf r) := fun r h => outRevsBelow_outOf x _ r hB (by omega) hpre h
+  have cur_le : ∀ {k ign z o r}, ks.current k ign z = some (o, r) → r ≤ ks.rv := by
+    intro k ign z o r h
+    unfold KSt.current at h
+    split at h
+    · cases h; exact hits _ _ ‹_›
+    · split at h
+      · cases h; omega
+      · cases h
+  by_cases h0 : x.Kind' = W64 0
+  · simp only [h0, ↓reduceIte]; apply hR; unfold KSt.create
+    repeat' split
+    all_goals (simp only [RespBelow]; try omega)
+  by_cases h1 : x.Kind' = W64 1
+  · simp only [h1, ↓reduceIte]; apply hR; unfold KSt.delete
+    repeat' split
+    all_goals simp only [RespBelow]
+    all_goals first
+    | omega
+    | exact rvOfMsgL_preD_lt x _ _ _ ‹_› hpre (by have := hits _ _ ‹_›; omega)
+        (by have := hits _ _ ‹_›; omega)
+  by_cases h2 : x.Kind' = W64 2
+  · simp only [h2, ↓reduceIte]; apply hR; unfold KSt.update
+    repeat' split
+    all_goals simp only [RespBelow]
+    all_goals first
+    | omega
+    | (have := hits _ _ ‹ks.items _ = some _›; omega)
+    | exact rvOfMsgL_preD_lt x _ _ _ ‹_› hpre (by have := cur_le ‹_›; omega)
+        (by have := cur_le ‹_›; omega)
+  simp only [h0, h1, h2, ↓reduceIte]; apply hR; unfold KSt.get
+  repeat' split
+  all_goals simp only [RespBelow]
+  all_goals first
+    | omega
+    | (have := hits _ _ ‹_›; omega)
+
+end pure
+
+end k8s_etcd3
+end EtcdGrove
+end Perennial
