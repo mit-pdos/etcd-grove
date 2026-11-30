@@ -1104,3 +1104,19 @@ fact (`walTornI dir i`) in `walInvBody`, given by VSE's post and taken by `ReadA
 `isResize` out of the semantics, `data_resize_stamps.go` removed), the cut-flush fork change (already on lean
 since `7de60dd3c`), and, carried from row 3's line, the `crashSizes` restatement
 (`notes/axiom-review/szcrash-restate.md`; not on lean). The land request: `/shared/tmp/w1/queue.md`.
+
+Left in place (proof side, not trusted, used by nothing now): step 2's start, `203a5b3d3e` (`WalCodec.Ok`'s
+`dec_zero`/`dec_typ0`, proved for `walCodec`; `TypOk`; `StopAt`; the wire lemma `decStep_frame_torn_stopAt`), for
+the future item; a proof cleanup may remove them. **Open for the land request:** W1 has no example in
+`examples/osfs/semantics/` (CLAUDE.md asks one for every trace-level assumption a theorem over the extension
+takes; it never had one: `data_resize_stamps.go`, removed by step 3, only named it).
+
+**W1-J handoff (2026-11-30). START HERE.** Done: `340a44ca22` (WIP discarded after `cmp` with `i-wip.patch`; W1.lean's
+header records the decision; this §30), `29d1c0e853` (merge of lean `50b849e017`, clean; Perennial pin unchanged,
+`d76fe0fd5`; `gen-init`, `gen-raft-tla`, `copy-part`, `tier-check`, `bounds-check`, `issues-status` `--check` pass).
+Full build green at the merge: build `20261130-112554-785800` (32291 jobs, `/shared/tmp/w1/j-build1.log`).
+**Left:** (1) `etc/gates.sh` with `LAKE_PACKAGES=/shared/tmp/manifest-d76f.json PERENNIAL_CHECKOUT=/shared/perennial-d76fe0fd5
+PERENNIAL_DIR=/shared/perennial-d76fe0fd5` (not run: the session's context stop); (2) fill the gates result into the land
+draft `/shared/tmp/w1/queue.md` (trusted-text before/after: W1 step 1, `rzs` removal, the `crashSizes` restatement
+carried from row 3's line, not on lean: the coordinator to confirm it lands here); (3) approval by coordinator-E /
+Upamanyu; (4) optional: W1's semantics example (above).
