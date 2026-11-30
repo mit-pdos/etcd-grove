@@ -918,6 +918,156 @@ theorem gc_keeps_pending {S S' : State} (h : S.gc = .ok S') {m : Fact} {k : Nat}
       simp +decide only [ht, ↓reduceIte, hk, hp, heq, bind, Except.bind, pure, Except.pure] at h1
       cases h1
 
+/-! ## `GC` keeps a request with copies in flight (helper se) -/
+
+/-- Filtering a `done` list keeps its count of `m` when it keeps every point at `m`. -/
+theorem find?_filter_keep (l : List DoneItem) (q : DoneItem → Bool) (m : Fact)
+    (h : ∀ p ∈ l, p.m.equal m = true → q p = true) :
+    (l.filter q).find? (fun p => p.m.equal m) = l.find? (fun p => p.m.equal m) := by
+  induction l with
+  | nil => rfl
+  | cons p ps ih =>
+    have ih' := ih (fun x hx => h x (List.mem_cons_of_mem _ hx))
+    cases he : p.m.equal m with
+    | true =>
+      have hq : q p = true := h p List.mem_cons_self he
+      simp [List.filter_cons, hq, List.find?_cons, he]
+    | false =>
+      cases hq : q p <;> simp [List.filter_cons, hq, List.find?_cons, he, ih']
+
+theorem count_filter_keep (l : List DoneItem) (q : DoneItem → Bool) (m : Fact)
+    (h : ∀ p ∈ l, p.m.equal m = true → q p = true) : count (l.filter q) m = count l m := by
+  unfold count; rw [find?_filter_keep l q m h]
+
+theorem getElem!_map_list {α β : Type} [Inhabited α] [Inhabited β] (l : List α) (f : α → β) (k : Nat)
+    (hd : f default = default) : (l.map f)[k]! = f (l[k]!) := by
+  rw [List.getElem!_eq_getElem?_getD, List.getElem!_eq_getElem?_getD, List.getElem?_map]
+  cases l[k]? with
+  | none => exact hd.symm
+  | some a => rfl
+
+/-- **A `GC` step keeps an append request with copies in flight** (`Count(done[n], m) > 0`) to a node
+not past its term (B 599-603), and its count. -/
+theorem gc_keeps_counted {S S' : State} (h : S.gc = .ok S') {m : Fact} {k : Nat}
+    (ht : m.type = go!"append") (hk : S.idx m.dst = .ok k) (hterm : S.currentTerm[k]! ≤ m.term)
+    (hm : m ∈ S.msgs) (hc : 0 < count (S.done[k]!) m) : m ∈ S'.msgs ∧ 0 < count (S'.done[k]!) m := by
+  unfold State.gc at h
+  cases hg : S.garbage with
+  | error e => rw [hg] at h; cases h
+  | ok g =>
+    rw [hg] at h
+    cases h
+    have hng : S.isGarbage m = .ok false := by
+      have hnt : ¬ (S.currentTerm[k]! > m.term) := by omega
+      have hnc : ¬ (count (S.done[k]!) m ≤ 0) := by omega
+      unfold State.isGarbage
+      simp +decide only [ht, ↓reduceIte, hk, bind, Except.bind, pure, Except.pure]
+      repeat' split
+      all_goals first
+        | rfl
+        | simp only [decide_eq_false hnt, decide_eq_false hnc, Bool.or_false]
+    have hin : m ∈ (gcState S g).msgs := by
+      by_cases hk' : m ∈ (gcState S g).msgs
+      · exact hk'
+      · have h1 := garbage_true hg hm hk'
+        rw [hng] at h1; cases h1
+    refine ⟨hin, ?_⟩
+    show 0 < count ((S.done.map (fun d => d.filter (fun p => factsHas (factsMinus S.msgs g) p.m)))[k]!) m
+    rw [getElem!_map_list S.done (fun d => d.filter (fun p => factsHas (factsMinus S.msgs g) p.m)) k rfl,
+      count_filter_keep _ _ _ ?_]
+    · exact hc
+    · intro p _ he
+      rw [(Fact.equal_iff _ _).mp he]
+      exact (factsHas_iff _ _).mpr hin
+
+/-- **`GC` steps keep an append request with copies in flight** to a node not past its term. -/
+theorem gcStar_keeps_counted {S S₁ : State} (h : GcStar S S₁) {m : Fact} {k : Nat}
+    (ht : m.type = go!"append") (hk : S.idx m.dst = .ok k) (hterm : S.currentTerm[k]! ≤ m.term)
+    (hm : m ∈ S.msgs) (hc : 0 < count (S.done[k]!) m) : m ∈ S₁.msgs := by
+  induction h with
+  | refl S => exact hm
+  | step S S₁ S₂ hgc _ ih =>
+    have hfr1 := gc_frame S S₁ hgc
+    obtain ⟨h1, h2⟩ := gc_keeps_counted hgc ht hk hterm hm hc
+    exact ih (by rw [hfr1]; exact hk) (by rw [hfr1]; exact hterm) h1 h2
+
+/-! ## `GC` keeps `Sim` (helper se: moved here from `Sim/Defs.lean`, for `gc_keeps_pending`) -/
+
+/-- **`SimC` kept by a `GC` step** (it drops only facts and the leader logs of terms over; helper sd). -/
+theorem SimC.gc {S S' : State} {σ : PState} {V : SID → NodeV} (h : SimC S σ V) (hgc : S.gc = .ok S')
+    (hpend : ∀ j ∈ σ.srvs, ∀ m, (V j).flight = some m → m ∈ S.msgs → m ∈ S'.msgs) :
+    SimC S' σ V := by
+  have hfr := gc_frame S S' hgc
+  obtain ⟨_, _, hct, _, _, _, hci, hch, _, _, hcfg⟩ := gc_keeps S S' hgc
+  have hl' : S'.leaders = S.leaders := (gc_keeps S S' hgc).1
+  refine ⟨?_, h.annCut, ?_, by rw [hcfg, hfr]; exact h.confLen, ?_⟩
+  rotate_left 2
+  · intro j hj m hm
+    obtain ⟨h1, h2, h3⟩ := h.flightOk j hj m hm
+    refine ⟨h1, h2, ?_⟩
+    rcases h3 with h3 | h3
+    · exact Or.inl (hpend j hj m hm h3)
+    · exact Or.inr h3
+  · intro j hj k hk; rw [hcfg] at hk; rw [hci, hch]; exact h.commitOk j hj k hk
+  · intro l hlm ho
+    rw [hl'] at hlm; rw [over_congr hct] at ho
+    have hh := h.ledHas l hlm ho
+    unfold State.gc at hgc
+    cases hg : S.garbage with
+    | error e => rw [hg] at hgc; cases hgc
+    | ok g =>
+      rw [hg] at hgc
+      simp only [bind, Except.bind, pure, Except.pure] at hgc
+      cases hgc
+      unfold TermFn.has at hh ⊢
+      obtain ⟨p, hp, hpt⟩ := List.any_eq_true.1 hh
+      refine List.any_eq_true.2 ⟨p, List.mem_filter.2 ⟨hp, ?_⟩, hpt⟩
+      have hpt' : p.1 = l.term := by simpa using hpt
+      cases hs : intsHas S.staleLed p.1
+      · rfl
+      · have := mem_staleLed hs; rw [hpt', ho] at this; cases this
+
+/-- **`sim_gc.law` holds.** -/
+theorem sim_gc : sim_gc.law := by
+  intro cfg S S' σ V hS hgc
+  obtain ⟨hL, hV, _hT, _hLog, _hR, _hP, _hC, hCh, hVi, hTn, hCfg⟩ := gc_keeps S S' hgc
+  have hTL := gc_keeps_termLen S S' hgc
+  refine ⟨?_, violated_gc S S' hgc⟩
+  have hfr := gc_frame S S' hgc
+  constructor
+  · rw [hCfg]; exact hS.cfg
+  · intro i hi
+    obtain ⟨k, hk⟩ := hS.nodes i hi
+    refine ⟨k, ?_⟩
+    rw [hfr]
+    exact hk
+  · exact hS.log
+  · exact hS.term
+  · intro m hm; exact hS.facts m (gc_msgs_sub S S' hgc hm)
+  · rw [hL]; exact hS.leaders
+  · rw [hV]; exact hS.votes
+  · intro p hp; exact hS.ledLog p (gc_ledLog_sub S S' hgc hp)
+  · rw [hCh]; exact hS.chain
+  · rw [hTL, hCh]; exact hS.termLen
+  · rw [hVi]; exact hS.viol
+  · rw [hL]; exact hS.leaderOk
+  · have hSL : S'.srvLen = S.srvLen := by rw [hfr]
+    rw [hSL, hCfg, hCh]; exact hS.srvLen
+  · rw [hV]; exact hS.voteRec
+  · intro n hn
+    rw [hTn] at hn
+    obtain ⟨m, hm, hty, hdst⟩ := hS.tn n hn
+    exact ⟨m, gc_keeps_timeoutnow S S' hgc m hm hty, hty, hdst⟩
+  · exact hS.logs.ledLog_sub (gc_ledLog_sublist S S' hgc)
+  · refine hS.com.gc hgc (fun j hj m hm hin => ?_)
+    obtain ⟨k, hk⟩ := hS.nodes j hj
+    obtain ⟨h1, h2, -⟩ := hS.com.flightOk j hj m hm
+    refine gc_keeps_pending hgc hin h1 (by rw [h2]; exact idx_node hS hk.1) ?_
+    have hp := hk.2.2.2.2.2.2.2.2.2.2.2
+    rw [hm] at hp
+    simp [hp]
+
+
 /-- What `GC` steps keep: `Sim` (`sim_gc`), the tokens (`tokOk_gc`), every field but `ledLog`,
 `msgs` and `done`, and a pending request's fact. -/
 theorem gcStar_props {S S₁ : State} (h : GcStar S S₁) (hn : ∀ m ∈ S.msgs, Named S.cfg m) :

@@ -11,12 +11,11 @@ append's success (`Reply`'s ack, then `FollowerCommit` or `LateCommit`), of a vo
 commit moved (`LateCommit`), and the two replies without a commit (a pre-vote's, an append's
 failure).
 
-The commit invariants `Sim` does not have are `SimC` (this file's own structure, kept apart from
-`Sim` so that the other helpers' laws need not change: every one of them keeps the commit indexes,
-`chain` and `termLen`, and `SimC.keep` is their frame): every checker commit index is within
-`chain` and the node's durable prefix (`IDur`), an announced write never cuts the durable prefix
-(raft's `pendPre`), a node reported leader announces no truncation, and a recorded leadership not
-over has its leader log.
+The commit invariants are `SimC` (helper sd's; since helper se, `Sim.com` in `Sim/Defs.lean`, and these laws'
+`SimC` premise and conclusion are redundant: `Sim/Laws.lean` states and proves the final laws from these
+`C.sim_<kind>`): every checker commit index is within `chain` and the node's durable prefix (`IDur`), an
+announced write never cuts the durable prefix (`AnnCut`, so `SimC.curDur'`), a recorded leadership not over
+has its leader log, and the request in flight is a fact.
 
 The commit premises are what raft's hook R4 gives at the report point (`cidxProv`): a leader commit
 (`LedOk`: the leader's commitment quorum, the acks' tokens `AckQuorum`, raft's recorded commit), a
@@ -44,138 +43,43 @@ namespace HraftSim
 open HraftCheck
 open github_com.hashicorp.raft.proto
 
-/-! ## The commit invariants -/
+/-! ## The commit invariants (`SimC`, now `Sim.com`: `Sim/Defs.lean`) -/
 
-/-- **The commit invariants** (helper sd, beside `Sim`):
-- `commitOk`: a server's checker commit index is a number within `chain` and within raft's durable
-  prefix of its log (`dur.1`, which agrees with the committed log, `IDur`), so `chain[1..c]` is in
-  its log (`StateMachineSafety`, `SeeCommit`'s first arm);
-- `curDur`: the announced write keeps the durable prefix (a store at `|log| + 1`, a delete above
-  `dur.1`: raft's `pendPre`);
-- `leadAnn`: a node reported leader announces no truncation, and appends at the end of its log
-  (`LeaderCompleteness`: its log holds its leader log; helper sc's `LogInv.annLead` implies it);
-- `ledHas`: a recorded leadership whose term is not over has its leader log (`FromLed`; `GC` drops
-  only the leader logs of terms over);
-- `confLen`: `confirmed` covers the servers (`CommitBeyondConfirmed` reads the value a step sets). -/
-structure SimC (S : State) (σ : PState) (V : SID → NodeV) : Prop where
-  commitOk : ∀ j ∈ σ.srvs, ∀ k : Nat, S.cfg.server[k]? = some (nameOf j) →
-    ∃ c : Nat, S.commitIndex[k]? = some (c : Int) ∧ c ≤ S.chain.length ∧ c ≤ (σ.srv j).dur.1
-  curDur : ∀ j ∈ σ.srvs, agree (V j).cur.log (V j).dur.log (σ.srv j).dur.1
-  leadAnn : ∀ j ∈ σ.srvs, (V j).role = leader → ∀ w, (V j).ann = some w →
-    (∀ mn mx, w ≠ .del mn mx) ∧ (∀ f es, w = .store f es → f = (V j).dur.log.length + 1)
-  ledHas : ∀ l ∈ S.leaders, S.over l.term = false → S.ledLog.has l.term = true
-  /-- every server's `confirmed` is in the list (B 52's function on `Server`; no step changes the
-  list's length). -/
-  confLen : S.cfg.server.length ≤ S.confirmed.length
+/-- **An announced write keeps the durable prefix** (helper sd's `curDur`, now derived from `AnnCut`:
+a store appends, a truncation is past the durable prefix, `tr_gt_dur`). -/
+theorem SimC.curDur' {S : State} {σ : PState} {V : SID → NodeV} (h : SimC S σ V) (hP : PInv σ) {j : SID}
+    (hj : j ∈ σ.srvs) (hlog : σ.log j = (V j).dur.log) :
+    agree (V j).cur.log (V j).dur.log (σ.srv j).dur.1 := by
+  have hdl := dur_le_log hP hj
+  rw [hlog] at hdl
+  obtain ⟨hst, hdel, -⟩ := h.annCut j hj
+  unfold NodeV.cur Dur.after
+  cases ha : (V j).ann with
+  | none => exact agree_refl _ _ hdl
+  | some w =>
+    cases w with
+    | term t => exact agree_refl _ _ hdl
+    | vterm t => exact agree_refl _ _ hdl
+    | vcand c => exact agree_refl _ _ hdl
+    | store f es =>
+      have hf := hst f es ha
+      show agree ((V j).dur.log.take (f - 1) ++ es) (V j).dur.log _
+      rw [hf, Nat.add_sub_cancel, List.take_of_length_le (Nat.le_refl _)]
+      exact agree_append_left es (agree_refl _ _ hdl)
+    | del mn mx =>
+      obtain ⟨_, prev, pt, ents, lci, k, hmn, htp⟩ := hdel mn mx ha
+      have hgt := tr_gt_dur hP htp
+      show agree ((V j).dur.log.take (mn - 1)) (V j).dur.log _
+      exact agree_take_self _ (by omega) hdl
 
-/-- **A commit recorded** (the token of a report that carried the commit `c` in term `T`: the
-`rpc.send` of a request with `LeaderCommitIndex = c`, which `FromLed` checked recorded or recorded
-itself): `chain` covers it and a commit summary of a term `≤ T` does. Stable (`chain` and `termLen`
-only grow). -/
-def RecOk (S : State) (T c : Nat) : Prop :=
-  c = 0 ∨ (c ≤ S.chain.length ∧ ∃ p ∈ S.termLen, p.1 ≤ (T : Int) ∧ (c : Int) ≤ p.2)
-
-/-- **A leader commit, with what the binding's `LedCommit` reads** (R4's leader `cidxProv`: `i` led
-`T`, its commitment counted a quorum whose acks are reported, `AckQuorum`, and recorded the commit,
-past the election-time log): the leadership reported (`leaders`), raft's leader, the commit past
-`len0 T` (so the entry at `c` is of term `T`), recorded by raft (`σ.commits`). -/
-def LedOk (S : State) (σ : PState) (i : SID) (T c : Nat) : Prop :=
-  ⟨nameOf i, (T : Int)⟩ ∈ S.leaders ∧ σ.leader T = some i ∧ σ.len0 T < c ∧
-    (∃ k p, c ≤ k ∧ σ.commits T k p) ∧ AckQuorum S σ i T c
-
-/-! ## `SimC` kept -/
-
-/-- `over` reads only the terms. -/
-theorem over_congr {S S' : State} (h : S'.currentTerm = S.currentTerm) (t : Int) : S'.over t = S.over t := by
-  unfold State.over; rw [h]
-
-/-- **`SimC` kept** by a step that keeps the commit indexes, `chain`, the leaders, the leader logs
-and the terms, the views' stores, announced writes and roles (the bookkeeping of a reply, a
-`pending` update). -/
-theorem SimC.congr {S S' : State} {σ : PState} {V V' : SID → NodeV} (h : SimC S σ V)
-    (hcfg : S'.cfg = S.cfg) (hci : S'.commitIndex = S.commitIndex)
-    (hcf : S'.confirmed.length = S.confirmed.length) (hch : S'.chain = S.chain)
-    (hl : S'.leaders = S.leaders) (hll : S'.ledLog = S.ledLog) (hct : S'.currentTerm = S.currentTerm)
-    (hd : ∀ j, (V' j).dur = (V j).dur) (ha : ∀ j, (V' j).ann = (V j).ann)
-    (hr : ∀ j, (V' j).role = (V j).role) : SimC S' σ V' where
-  commitOk := by
-    intro j hj k hk; rw [hcfg] at hk; rw [hci, hch]; exact h.commitOk j hj k hk
-  curDur := by
-    intro j hj
-    have hc : (V' j).cur = (V j).cur := by unfold NodeV.cur; rw [hd j, ha j]
-    rw [hc, hd j]; exact h.curDur j hj
-  leadAnn := by
-    intro j hj hrole w hw
-    rw [hr j] at hrole; rw [ha j] at hw; rw [hd j]
-    exact h.leadAnn j hj hrole w hw
-  ledHas := by
-    intro l hlm ho
-    rw [hl] at hlm; rw [over_congr hct] at ho; rw [hll]
-    exact h.ledHas l hlm ho
-  confLen := by rw [hcfg, hcf]; exact h.confLen
-
-/-- `staleLed` holds only terms that are over. -/
-theorem mem_staleLed {S : State} {t : Int} (h : intsHas S.staleLed t = true) : S.over t = true := by
-  unfold intsHas at h
-  obtain ⟨y, hy, hyt⟩ := List.any_eq_true.1 h
-  unfold State.staleLed at hy
-  obtain ⟨p, _, hp⟩ := List.mem_filterMap.1 hy
-  have hyt' : y = t := by simpa using hyt
-  by_cases ho : S.over p.1 = true
-  · simp only [ho, ↓reduceIte, Option.some.injEq] at hp
-    rw [← hyt', ← hp]; exact ho
-  · simp [ho] at hp
-
-/-- **`SimC` kept by a `GC` step** (it drops only facts and the leader logs of terms over). -/
-theorem SimC.gc {S S' : State} {σ : PState} {V : SID → NodeV} (h : SimC S σ V) (hgc : S.gc = .ok S') :
-    SimC S' σ V := by
-  have hfr := gc_frame S S' hgc
-  obtain ⟨_, _, hct, _, _, _, hci, hch, _, _, hcfg⟩ := gc_keeps S S' hgc
-  have hl' : S'.leaders = S.leaders := (gc_keeps S S' hgc).1
-  refine ⟨?_, h.curDur, h.leadAnn, ?_, by rw [hcfg, hfr]; exact h.confLen⟩
-  · intro j hj k hk; rw [hcfg] at hk; rw [hci, hch]; exact h.commitOk j hj k hk
-  · intro l hlm ho
-    rw [hl'] at hlm; rw [over_congr hct] at ho
-    have hh := h.ledHas l hlm ho
-    unfold State.gc at hgc
-    cases hg : S.garbage with
-    | error e => rw [hg] at hgc; cases hgc
-    | ok g =>
-      rw [hg] at hgc
-      simp only [bind, Except.bind, pure, Except.pure] at hgc
-      cases hgc
-      unfold TermFn.has at hh ⊢
-      obtain ⟨p, hp, hpt⟩ := List.any_eq_true.1 hh
-      refine List.any_eq_true.2 ⟨p, List.mem_filter.2 ⟨hp, ?_⟩, hpt⟩
-      have hpt' : p.1 = l.term := by simpa using hpt
-      cases hs : intsHas S.staleLed p.1
-      · rfl
-      · have := mem_staleLed hs; rw [hpt', ho] at this; cases this
-
-theorem SimC.gcStar {S S₁ : State} {σ : PState} {V : SID → NodeV} (h : SimC S σ V) (hs : GcStar S S₁) :
-    SimC S₁ σ V := by
-  revert h
-  induction hs with
-  | refl => exact id
-  | step S S₁ S₂ hgc _ ih => intro h; exact ih (h.gc hgc)
-
-/-- **`SimC` kept by the steps of the other laws** (helpers sa, sb, sc: none moves a commit index,
-`chain`, a leadership not over or its leader log), given the new view's announced write keeps the
-durable prefix and a node reported leader announces no truncation. -/
-theorem SimC.keep {S S' : State} {σ : PState} {V V' : SID → NodeV} (h : SimC S σ V)
-    (hcfg : S'.cfg = S.cfg) (hci : S'.commitIndex = S.commitIndex) (hch : S'.chain = S.chain)
-    (hled : ∀ l ∈ S'.leaders, S'.over l.term = false → S'.ledLog.has l.term = true)
-    (hcur : ∀ j ∈ σ.srvs, agree (V' j).cur.log (V' j).dur.log (σ.srv j).dur.1)
-    (hlead : ∀ j ∈ σ.srvs, (V' j).role = leader → ∀ w, (V' j).ann = some w →
-      (∀ mn mx, w ≠ .del mn mx) ∧ (∀ f es, w = .store f es → f = (V' j).dur.log.length + 1))
-    (hcf : S'.confirmed.length = S.confirmed.length) :
-    SimC S' σ V' where
-  commitOk := by
-    intro j hj k hk; rw [hcfg] at hk; rw [hci, hch]; exact h.commitOk j hj k hk
-  curDur := hcur
-  leadAnn := hlead
-  ledHas := hled
-  confLen := by rw [hcfg, hcf]; exact h.confLen
+/-- **A node reported leader announces no truncation and appends at the end** (helper sd's `leadAnn`:
+`LogInv.annLead` with the cut). -/
+theorem Sim.leadAnn {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V) {j : SID}
+    (hj : j ∈ σ.srvs) (hr : (V j).role = leader) :
+    ∀ w, (V j).ann = some w →
+      (∀ mn mx, w ≠ .del mn mx) ∧ (∀ f es, w = .store f es → f = (V j).dur.log.length + 1) := by
+  intro w hw
+  exact ⟨(hS.logs.annLead j hj hr w hw).1, fun f es e => (hS.com.annCut j hj).1 f es (by rw [hw, e])⟩
 
 /-! ## Logs against the committed log -/
 
@@ -228,6 +132,8 @@ theorem cur_take_C {σ : PState} {V : SID → NodeV} (hP : PInv σ) {j : SID} (h
 
 /-! ## The two replies that move nothing -/
 
+namespace C
+
 /-- **rpc.reply, an append's failure** (B 406-407, then `Replied`: the pending request cleared): the
 response's term is at most the node's (R5's freshness: the stored term), and the commit reported is
 not above the node's (`cm`, a commit not moved; a moved one is the binding's `LateCommit`, which a
@@ -240,9 +146,6 @@ abbrev sim_replyAppendFail.law : Prop :=
     ∃ S', Takes S (atNode (nameOf i) (evReply go!"append" (nameOf src) (aeReqOf T prev pt ents lci)
         (aeRespOf rt false) cm)) S' ∧
       Sim cfg S' σ (upd V i { V i with flight := none }) ∧ SimC S' σ (upd V i { V i with flight := none })
-
-/-- The pre-vote request's fact (B 41-43). -/
-def pvFactOf (c : SID) (T li lt : Nat) : Fact := { voteFactOf c T li lt with type := go!"prevote" }
 
 /-- **rpc.reply, a pre-vote** (B 358-368), the commit not moved: granted, the request is from another
 node, of a term at least the node's, and up to date against its log (raft's `requestPreVote` check,
@@ -260,6 +163,8 @@ abbrev sim_replyPrevote.law : Prop :=
       (g = true → (pvFactOf c T li lt ∈ S.msgs ∨ (T : Int) ≤ S.currentTerm[posN S (nameOf c)]!) →
         TokOk S' (.fact (preGrantFactOf i c T)))
 
+end C
+
 /-- The view with the flight cleared keeps the stores, announced writes and roles. -/
 theorem updFlight_dur (V : SID → NodeV) (i : SID) (f : Option Fact) (j : SID) :
     (upd V i { V i with flight := f } j).dur = (V j).dur ∧ (upd V i { V i with flight := f } j).ann = (V j).ann ∧
@@ -268,13 +173,13 @@ theorem updFlight_dur (V : SID → NodeV) (i : SID) (f : Option Fact) (j : SID) 
   · subst hj; rw [upd_eq]; exact ⟨rfl, rfl, rfl⟩
   · rw [upd_neq _ _ _ _ hj]; exact ⟨rfl, rfl, rfl⟩
 
-theorem sim_replyAppendFail : sim_replyAppendFail.law := by
+theorem C.sim_replyAppendFail : C.sim_replyAppendFail.law := by
   intro cfg S σ V i src T prev pt ents lci rt cm k0 hS hC hP hi hready hk00 hrt hcm
   refine takes_of_step (fun S' => Sim cfg S' σ (upd V i { V i with flight := none }) ∧
     SimC S' σ (upd V i { V i with flight := none })) hS hP ?_
   intro S₁ hstar _
   obtain ⟨hS1, -, ⟨l, ms0, d, hfr⟩, -⟩ := gc_reach hS hP hstar
-  have hC1 := hC.gcStar hstar
+  have hC1 := hS1.com
   obtain ⟨k, hk0, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
   have hkk : k = k0 := by
     have h1 : S₁.cfg.server[k0]? = some (nameOf i) := by rw [hfr]; exact hk00
@@ -342,10 +247,9 @@ theorem sim_replyAppendFail : sim_replyAppendFail.law := by
     intro X hN hp hm hl hv hll hch hvi htn hci hcf
     obtain ⟨hv', hsim⟩ := sim_pend hS1 hi hnode hN (f := none)
       (by rw [hp]; exact setAt_get_self S₁.pending k _ hlt)
-      (fun k' h => by rw [hp]; exact setAt_get_ne _ _ _ _ h) hm hl hv hll hch hvi htn
-    exact ⟨hv', hsim, hC1.congr hN.cfg hci (by rw [hcf]) hch hl hll hN.currentTerm (fun j => (updFlight_dur V i none j).1)
-      (fun j => (updFlight_dur V i none j).2.1) (fun j => (updFlight_dur V i none j).2.2)⟩
-  exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+      (fun k' h => by rw [hp]; exact setAt_get_ne _ _ _ _ h) hm hl hv hll hch hvi htn (fun m h => by cases h)
+    exact ⟨hv', hsim, hsim.com⟩
+  exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 /-! ### The pre-vote reply -/
 
@@ -357,10 +261,6 @@ theorem isGarbage_prevote_true {S : State} {m : Fact} (ht : m.type = go!"prevote
   rw [posN_of_idx hk]
   injection h2 with h2
   exact of_decide_eq_true h2
-
-/-- A pre-vote request's token: its fact, or its candidate past its term (`Garbage`'s condition). -/
-def PvTok (S : State) (c : SID) (T li lt : Nat) : Prop :=
-  pvFactOf c T li lt ∈ S.msgs ∨ (T : Int) ≤ S.currentTerm[posN S (nameOf c)]!
 
 theorem posN_congr {S S' : State} (h : S'.cfg = S.cfg) (n : Str) : posN S' n = posN S n := by
   unfold posN State.pos; rw [h]
@@ -385,14 +285,14 @@ theorem PvTok.gcStar {S S₁ : State} {c : SID} {T li lt : Nat} (h : PvTok S c T
   | refl => exact id
   | step S S₁ S₂ hgc _ ih => intro h; exact ih (h.gc hgc)
 
-theorem sim_replyPrevote : sim_replyPrevote.law := by
+theorem C.sim_replyPrevote : C.sim_replyPrevote.law := by
   intro cfg S σ V i c T li lt rt cm k0 g hS hC hP hi hready hc hk00 hcm hg
   refine takes_of_step (fun S' => Sim cfg S' σ V ∧ SimC S' σ V ∧
     (g = true → (pvFactOf c T li lt ∈ S.msgs ∨ (T : Int) ≤ S.currentTerm[posN S (nameOf c)]!) →
       TokOk S' (.fact (preGrantFactOf i c T)))) hS hP ?_
   intro S₁ hstar _
   obtain ⟨hS1, -, ⟨l, ms0, d, hfr⟩, -⟩ := gc_reach hS hP hstar
-  have hC1 := hC.gcStar hstar
+  have hC1 := hS1.com
   obtain ⟨k, hk0, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
   have hkk : k = k0 := by
     have h1 : S₁.cfg.server[k0]? = some (nameOf i) := by rw [hfr]; exact hk00
@@ -491,9 +391,8 @@ theorem sim_replyPrevote : sim_replyPrevote.law := by
           TokOk X (.fact (preGrantFactOf i c T))) := by
     intro X hN hm hl hv hll hch hvi htn' hci hcf
     have hpost := post_msgs hS1 hN (by rw [hm]; exact hms) (by rw [hm]; exact hsub) hl hv hll hch hvi htn'
-    exact ⟨hpost.1, hpost.2, hC1.congr hN.cfg hci (by rw [hcf]) hch hl hll hN.currentTerm (fun _ => rfl) (fun _ => rfl)
-      (fun _ => rfl), fun h1 h2 => htok h1 h2 X hm hN.currentTerm hN.cfg⟩
-  exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl
+    exact ⟨hpost.1, hpost.2, hpost.2.com, fun h1 h2 => htok h1 h2 X hm hN.currentTerm hN.cfg⟩
+  exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl
 
 /-! ## `Track` with a commit -/
 
@@ -915,7 +814,7 @@ theorem lc_ok {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (hS :
   obtain ⟨_, hlead, hdl⟩ := hS.leaderOk x hx hrole
   have hT : T0 < (V x).cur.term := by omega
   obtain ⟨hk0, hkl, htk⟩ := commits_later hP hcom hT (by rw [hlead]; simp)
-  obtain ⟨X, hX⟩ := cur_log_ext (hC.leadAnn x hx hrole)
+  obtain ⟨X, hX⟩ := cur_log_ext (hS.leadAnn hx hrole)
   rw [hlog]
   apply isPrefix_C_take
   · rw [hX, List.length_append, hdl]; omega
@@ -940,13 +839,34 @@ theorem cep_ok {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (hS 
   have hmax : imax (n : Int) (c : Int) = ((max n c : Nat) : Int) := by unfold imax; split <;> omega
   rw [hmax, hL']
   have hsd : max n c ≤ (σ.srv i).dur.1 := by omega
-  obtain ⟨hsL, _, hst⟩ := cur_take_C hP hi (hS.log i hi) (hC.curDur i hi) hsd
+  obtain ⟨hsL, _, hst⟩ := cur_take_C hP hi (hS.log i hi) (hC.curDur' hP hi (hS.log i hi)) hsd
   have hL'len : max n c ≤ L'.length := by
     have := hge; rw [hL', logOf_length] at this hgc; omega
   apply prefix_chain_ok L' (V i).cur.log _ (by omega) (by omega)
   simp only [Int.toNat_natCast]
   obtain ⟨t, ht⟩ := hpre'
   rw [hst, ← ht, List.take_append_of_le_length hL'len]
+
+/-- The flights kept or cleared, each still a fact (or of a term left), as the facts grow. -/
+theorem SimC.flight_sub {S S' : State} {σ : PState} {V V' : SID → NodeV} (h : SimC S σ V)
+    (hmsg : S.msgs ⊆ S'.msgs) (hVf : ∀ j m, (V' j).flight = some m → (V j).flight = some m)
+    (hcur : ∀ j, (V' j).cur = (V j).cur) :
+    ∀ j ∈ σ.srvs, ∀ m, (V' j).flight = some m →
+      m.type = go!"append" ∧ m.dst = nameOf j ∧ (m ∈ S'.msgs ∨ m.term < ((V' j).cur.term : Int)) := by
+  intro j hj m hm
+  obtain ⟨h1, h2, h3⟩ := h.flightOk j hj m (hVf j m hm)
+  refine ⟨h1, h2, ?_⟩
+  rw [hcur j]
+  rcases h3 with h3 | h3
+  · exact Or.inl (hmsg h3)
+  · exact Or.inr h3
+
+/-- The view with node `i`'s flight cleared or kept (`f`): its flights are the old ones, or none. -/
+theorem updFlight_sub (V : SID → NodeV) (i : SID) (j : SID) (m : Fact)
+    (h : (upd V i { V i with flight := none } j).flight = some m) : (V j).flight = some m := by
+  by_cases hj : j = i
+  · subst hj; rw [upd_eq] at h; cases h
+  · rw [upd_neq _ _ _ _ hj] at h; exact h
 
 /-- **`Sim` and `SimC` after a commit step** (the binding's successor with `Track`'s `chain'`,
 `termLen'`, `srvLen'`): the new facts true, the commit `c ≤ dur.1` covered by a recorded commit of a
@@ -966,7 +886,8 @@ theorem commit_post {cfg : Config} {S X : State} {σ : PState} {V V' : SID → N
     (hnodes : ∀ j ∈ σ.srvs, ∃ k, SimNode X k j (V' j))
     (hciK : ∃ cn : Nat, X.commitIndex[k]? = some (cn : Int) ∧ (cn ≤ c ∨ S.commitIndex[k]? = some (cn : Int)))
     (hciO : ∀ k', k' ≠ k → X.commitIndex[k']? = S.commitIndex[k']?)
-    (hcf : X.confirmed.length = S.confirmed.length) :
+    (hcf : X.confirmed.length = S.confirmed.length)
+    (hVf : ∀ j m, (V' j).flight = some m → (V j).flight = some m) :
     Sim cfg X σ V' ∧ SimC X σ V' := by
   obtain ⟨_, hdC, _⟩ := dur_agree_C hP hi
   have hcC : c ≤ σ.C.length := by omega
@@ -974,8 +895,34 @@ theorem commit_post {cfg : Config} {S X : State} {σ : PState} {V V' : SID → N
   obtain ⟨⟨L', hL', hpre'⟩, hge, hgc⟩ := chainNext_ok hS hcC
   have hcur : ∀ j, (V' j).cur = (V j).cur := by
     intro j; unfold NodeV.cur; rw [(hV j).1, (hV j).2.1]
-  refine ⟨?_, ?_⟩
-  · exact {
+  have hC' : SimC X σ V' := by
+    refine ⟨?_, ?_, ?_, by rw [hcfg, hcf]; exact hC.confLen, hC.flight_sub hmsup hVf hcur⟩
+    · intro j hj k1 hk1
+      rw [hcfg] at hk1
+      rw [hch]
+      by_cases hjk : k1 = k
+      · subst hjk
+        have hji : j = i := by
+          have := hnode.1.symm.trans hk1
+          exact (ev_nameOf_inj (Option.some.inj this)).symm
+        subst hji
+        obtain ⟨cn, hcn, hor⟩ := hciK
+        refine ⟨cn, hcn, ?_⟩
+        rcases hor with h | h
+        · exact ⟨by omega, by omega⟩
+        · obtain ⟨c0, hc0', hc0c, hc0d⟩ := hC.commitOk j hj k1 hk1
+          rw [h] at hc0'
+          have : cn = c0 := by injection hc0' with e; omega
+          subst this
+          exact ⟨by omega, hc0d⟩
+      · rw [hciO k1 hjk]
+        obtain ⟨c0, hc0', hc0c, hc0d⟩ := hC.commitOk j hj k1 hk1
+        exact ⟨c0, hc0', by omega, hc0d⟩
+    · intro j hj; exact (hC.annCut j hj).congr (hV j).2.1 (hV j).1
+    · intro l hlm ho
+      rw [hl] at hlm; rw [over_congr hct] at ho; rw [hll]
+      exact hC.ledHas l hlm ho
+  exact ⟨{
       cfg := by rw [hcfg]; exact hS.cfg
       nodes := hnodes
       log := fun j hj => by rw [(hV j).1]; exact hS.log j hj
@@ -1052,37 +999,8 @@ theorem commit_post {cfg : Config} {S X : State} {σ : PState} {V V' : SID → N
         rw [htn]
         intro n hn
         obtain ⟨m, hm, h1, h2⟩ := hS.tn n hn
-        exact ⟨m, hmsup hm, h1, h2⟩ }
-  · refine ⟨?_, ?_, ?_, ?_, by rw [hcfg, hcf]; exact hC.confLen⟩
-    · intro j hj k1 hk1
-      rw [hcfg] at hk1
-      rw [hch]
-      by_cases hjk : k1 = k
-      · subst hjk
-        have hji : j = i := by
-          have := hnode.1.symm.trans hk1
-          exact (ev_nameOf_inj (Option.some.inj this)).symm
-        subst hji
-        obtain ⟨cn, hcn, hor⟩ := hciK
-        refine ⟨cn, hcn, ?_⟩
-        rcases hor with h | h
-        · exact ⟨by omega, by omega⟩
-        · obtain ⟨c0, hc0', hc0c, hc0d⟩ := hC.commitOk j hj k1 hk1
-          rw [h] at hc0'
-          have : cn = c0 := by injection hc0' with e; omega
-          subst this
-          exact ⟨by omega, hc0d⟩
-      · rw [hciO k1 hjk]
-        obtain ⟨c0, hc0', hc0c, hc0d⟩ := hC.commitOk j hj k1 hk1
-        exact ⟨c0, hc0', by omega, hc0d⟩
-    · intro j hj
-      rw [hcur j, (hV j).1]; exact hC.curDur j hj
-    · intro j hj hr w hw
-      rw [(hV j).2.2] at hr; rw [(hV j).2.1] at hw; rw [(hV j).1]
-      exact hC.leadAnn j hj hr w hw
-    · intro l hlm ho
-      rw [hl] at hlm; rw [over_congr hct] at ho; rw [hll]
-      exact hC.ledHas l hlm ho
+        exact ⟨m, hmsup hm, h1, h2⟩
+      com := hC' }, hC'⟩
 
 /-! ## rpc.send of an append or a heartbeat -/
 
@@ -1108,17 +1026,6 @@ abbrev sim_sendAppend.law : Prop :=
       Sim cfg S' σ V ∧ SimC S' σ V ∧ (S'.over T = true ∨ RecOk S' T lci)
 
 end C
-
-theorem mem_termFn_with_self {α : Type} : ∀ (f : TermFn α) (t : Int) (v : α), (t, v) ∈ f.with t v := by
-  intro f
-  induction f with
-  | nil => intro t v; simp [TermFn.with]
-  | cons q qs ih =>
-    intro t v
-    unfold TermFn.with
-    split
-    · exact List.mem_cons_self
-    · exact List.mem_cons_of_mem _ (ih t v)
 
 /-- `StateMachineSafety` is not tested off an `fsm.apply`. -/
 theorem smsBad_off {ev : Event} {e : Str} (hE : ev.e_ = .ok e) (h : e ≠ go!"fsm.apply") (X : State) :
@@ -1158,12 +1065,12 @@ theorem AEok.lci_C {σ : PState} (hP : PInv σ) {T prev pt : Nat} {ents : RLog} 
     refine ⟨h1, by omega, ?_, T', k', p', hT, hk, hcom⟩
     rw [h3, take_eq_of_take_eq htC hk]
 
-theorem sim_sendAppend : C.sim_sendAppend.law := by
+theorem C.sim_sendAppend : C.sim_sendAppend.law := by
   intro cfg S σ V i j kind T prev pt ents lci hS hC hP hi hready hj hji hkind hled hlead hae hcd hwhy
   refine takes_of_step (fun S' => Sim cfg S' σ V ∧ SimC S' σ V ∧ (S'.over T = true ∨ RecOk S' T lci)) hS hP ?_
   intro S₁ hstar _
   obtain ⟨hS1, htok1, ⟨l0, ms0, d0, hfr⟩, -⟩ := gc_reach hS hP hstar
-  have hC1 := hC.gcStar hstar
+  have hC1 := hS1.com
   obtain ⟨k, hk0, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
   obtain ⟨kj, hkj⟩ := hS1.nodes j hj
   have hposj : S₁.pos (nameOf j) = kj := pos_of_getElem? (server_nodup hS1) hkj.1
@@ -1240,9 +1147,8 @@ theorem sim_sendAppend : C.sim_sendAppend.law := by
         violated X = [] ∧ Sim cfg X σ V ∧ SimC X σ V ∧ (X.over T = true ∨ RecOk X T lci) := by
       intro X hN hm hl hv hll hch hvi htn' hci hcf
       have hpost := post_same hS1 hN hm hl hv hll hch hvi htn'
-      exact ⟨hpost.1, hpost.2, hC1.congr hN.cfg hci (by rw [hcf]) hch hl hll hN.currentTerm (fun _ => rfl) (fun _ => rfl)
-        (fun _ => rfl), Or.inl (by rw [over_congr hN.currentTerm]; exact hov)⟩
-    exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl
+      exact ⟨hpost.1, hpost.2, hpost.2.com, Or.inl (by rw [over_congr hN.currentTerm]; exact hov)⟩
+    exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl
   | false =>
     -- the leader log of `T`
     have hhas : S₁.ledLog.has T = true := hC1.ledHas _ hled1 hov
@@ -1310,11 +1216,10 @@ theorem sim_sendAppend : C.sim_sendAppend.law := by
           violated X = [] ∧ Sim cfg X σ V ∧ SimC X σ V ∧ (X.over T = true ∨ RecOk X T lci) := by
         intro X hN hm hl hv hll hch hvi htn' hci hcf
         have hpost := post_msgs hS1 hN (by rw [hm]; exact hms) (by rw [hm]; exact hsub) hl hv hll hch hvi htn'
-        refine ⟨hpost.1, hpost.2, hC1.congr hN.cfg hci (by rw [hcf]) hch hl hll hN.currentTerm (fun _ => rfl) (fun _ => rfl)
-          (fun _ => rfl), Or.inr ?_⟩
+        refine ⟨hpost.1, hpost.2, hpost.2.com, Or.inr ?_⟩
         unfold RecOk at hro ⊢
         rw [hch, hN.termLen]; exact hro
-      exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl
+      exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl rfl rfl
     rcases Nat.eq_zero_or_pos lci with h0 | h0
     · subst h0
       exact hfl0 (by unfold State.sendCommits; simp) (Or.inl rfl)
@@ -1343,7 +1248,7 @@ theorem sim_sendAppend : C.sim_sendAppend.law := by
           obtain ⟨a1, a2, a3, a4, a5⟩ := hlo
           exact ⟨by rw [hfr]; exact a1, a2, a3, a4, a5.mono htok1⟩
       obtain ⟨T', hT', hl1, hl2, hl3, ⟨kc, pc, hkc, hcomc⟩, hack⟩ := hwhy1
-      obtain ⟨hcL, hcC, hLC⟩ := cur_take_C hP hi (hS1.log i hi) (hC1.curDur i hi) hcd
+      obtain ⟨hcL, hcC, hLC⟩ := cur_take_C hP hi (hS1.log i hi) (hC1.curDur' hP hi (hS1.log i hi)) hcd
       have hterm := termAt_C_led hP hl2 hl3 hkc hcomc
       have hacks : AckIn S₁ σ i T' lci := ackIn_of hack (fun m _ _ hall => by
         have := hall _ hled1 rfl (by show (T : Int) ≥ (T' : Int); omega)
@@ -1394,7 +1299,7 @@ theorem sim_sendAppend : C.sim_sendAppend.law := by
           (∀ x ∈ σ.srvs, ∃ k, SimNode X k x (V x)) →
           violated X = [] ∧ Sim cfg X σ V ∧ SimC X σ V ∧ (X.over T = true ∨ RecOk X T lci) := by
         intro X hcfg hch htl hsl hl hv hll hvi htn' hct hm hci hcf hnodes
-        have hpost := commit_post (X := X) (V' := V) hS1 hC1 hP hi hnode h0 hcd hold1 hold0
+        have hpost := commit_post (X := X) (V' := V) (hVf := fun _ _ h => h) hS1 hC1 hP hi hnode h0 hcd hold1 hold0
           ⟨T', kc, pc, Int.le_refl _, hkc, hcomc⟩ hcfg hch htl hsl hl hv hll hvi htn' hct
           (by
             intro m hm'
@@ -1452,10 +1357,16 @@ theorem nocommit_post {cfg : Config} {S X : State} {σ : PState} {V V' : SID →
     (hcf : X.confirmed.length = S.confirmed.length)
     (hmsgs : ∀ m ∈ X.msgs, m ∈ S.msgs ∨ FactOk σ m) (hmsup : S.msgs ⊆ X.msgs)
     (hV : ∀ j, (V' j).dur = (V j).dur ∧ (V' j).ann = (V j).ann ∧ (V' j).role = (V j).role)
-    (hnodes : ∀ j ∈ σ.srvs, ∃ k, SimNode X k j (V' j)) :
+    (hnodes : ∀ j ∈ σ.srvs, ∃ k, SimNode X k j (V' j))
+    (hVf : ∀ j m, (V' j).flight = some m → (V j).flight = some m) :
     violated X = [] ∧ Sim cfg X σ V' ∧ SimC X σ V' := by
   have hcur : ∀ j, (V' j).cur = (V j).cur := by
     intro j; unfold NodeV.cur; rw [(hV j).1, (hV j).2.1]
+  have hC' : SimC X σ V' :=
+    hC.keep hcfg hci hch
+      (fun l hlm ho => by
+        rw [hl] at hlm; rw [over_congr hct] at ho; rw [hll]; exact hC.ledHas l hlm ho)
+      (fun j hj => (hC.annCut j hj).congr (hV j).2.1 (hV j).1) hcf (hC.flight_sub hmsup hVf hcur)
   have hsim : Sim cfg X σ V' := {
       cfg := by rw [hcfg]; exact hS.cfg
       nodes := hnodes
@@ -1500,9 +1411,10 @@ theorem nocommit_post {cfg : Config} {S X : State} {σ : PState} {V V' : SID →
         rw [htn]
         intro n hn
         obtain ⟨m, hm, h1, h2⟩ := hS.tn n hn
-        exact ⟨m, hmsup hm, h1, h2⟩ }
+        exact ⟨m, hmsup hm, h1, h2⟩
+      com := hC' }
   refine ⟨hsim.violated, hsim, ?_⟩
-  exact hC.congr hcfg hci hcf hch hl hll hct (fun j => (hV j).1) (fun j => (hV j).2.1) (fun j => (hV j).2.2)
+  exact hC'
 
 /-- **Raft's follower checks, from the agreement with the leader log** (`appendEntries` answered
 success: its log holds the request): the previous entry matches and every entry is held. -/
@@ -1603,7 +1515,7 @@ abbrev sim_replyAppendOk.law : Prop :=
 
 end C
 
-theorem sim_replyAppendOk : C.sim_replyAppendOk.law := by
+theorem C.sim_replyAppendOk : C.sim_replyAppendOk.law := by
   intro cfg S σ V i src prev pt ents lci c k0 hS hC hP hi hready hann hk00 hfl hmsg hlsrc hacked hae hag hcd hwhy
   have hcur := NodeV.cur_none hann
   generalize hTd : (V i).dur.term = T at *
@@ -1612,7 +1524,7 @@ theorem sim_replyAppendOk : C.sim_replyAppendOk.law := by
     hS hP ?_
   intro S₁ hstar _
   obtain ⟨hS1, htok1, ⟨l0, ms0, d0, hfr⟩, hpk⟩ := gc_reach hS hP hstar
-  have hC1 := hC.gcStar hstar
+  have hC1 := hS1.com
   obtain ⟨k, hk0, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
   have hkk : k = k0 := by
     have h1 : S₁.cfg.server[k0]? = some (nameOf i) := by rw [hfr]; exact hk00
@@ -1733,7 +1645,7 @@ theorem sim_replyAppendOk : C.sim_replyAppendOk.law := by
         violated X = [] ∧ Sim cfg X σ (upd V i { V i with flight := none }) ∧
           SimC X σ (upd V i { V i with flight := none }) ∧ TokOk X (.fact (ackFactOf i src T (prev + ents.length))) := by
       intro X hN hp hla hch htl hsl hl hv hll hvi htn' hci hcf hm
-      obtain ⟨h1, h2, h3⟩ := nocommit_post (V' := upd V i { V i with flight := none }) hS1 hC1 hN.cfg hch htl hsl hl
+      obtain ⟨h1, h2, h3⟩ := nocommit_post (V' := upd V i { V i with flight := none }) (hVf := updFlight_sub V i) hS1 hC1 hN.cfg hch htl hsl hl
         hv hll hvi htn' hN.currentTerm hci (by rw [hcf]; exact hcfl) (by rw [hm]; exact hms) (by rw [hm]; exact hsub)
         (fun j => updFlight_dur V i none j) (reply_nodes hS1 hnode hN hp hla)
       exact ⟨h1, h2, h3, htokX X hm⟩
@@ -1744,7 +1656,7 @@ theorem sim_replyAppendOk : C.sim_replyAppendOk.law := by
       (aeRespOf T true) c)) = .ok true := by
     unfold State.moved; rw [hcmt]; simp only [ev_ok_bind, ev_pure, decide_eq_true hmv]
   have hnle : decide ((c : Int) ≤ S₁.commitIndex[k]!) = false := decide_eq_false (Int.not_le.2 hmv)
-  obtain ⟨hcL, hcC, hLC⟩ := cur_take_C hP hi (hS1.log i hi) (hC1.curDur i hi) hcd
+  obtain ⟨hcL, hcC, hLC⟩ := cur_take_C hP hi (hS1.log i hi) (hC1.curDur' hP hi (hS1.log i hi)) hcd
   rw [hcur] at hcL hLC
   have hs1 : subSeq (S₁.log[k]!) 1 c = .ok (logOf (σ.C.take c)) := by
     rw [hlog, subSeq_logOf hc0' hcL, hLC]
@@ -1793,7 +1705,7 @@ theorem sim_replyAppendOk : C.sim_replyAppendOk.law := by
         violated X = [] ∧ Sim cfg X σ (upd V i { V i with flight := none }) ∧
           SimC X σ (upd V i { V i with flight := none }) ∧ TokOk X (.fact (ackFactOf i src T (prev + ents.length))) := by
       intro X hN hp hla hch htl hsl hl hv hll hvi htn' hci hcf hm
-      have hpost := commit_post (X := X) (V' := upd V i { V i with flight := none }) hS1 hC1 hP hi hnode hc0' hcd
+      have hpost := commit_post (X := X) (V' := upd V i { V i with flight := none }) (hVf := updFlight_sub V i) hS1 hC1 hP hi hnode hc0' hcd
         hold1 hold0 ⟨T0, k', p, hT0, hck, hcom⟩ hN.cfg hch htl hsl hl hv hll hvi htn' hN.currentTerm
         (by rw [hm]; exact hms) (by rw [hm]; exact hsub) (fun j => updFlight_dur V i none j)
         (reply_nodes hS1 hnode hN hp hla)
@@ -1993,6 +1905,12 @@ abbrev sim_fsmApply.law : Prop :=
 
 end C
 
+theorem updApplied_flight (V : SID → NodeV) (i : SID) (a : Nat) (j : SID) (m : Fact)
+    (h : (upd V i { V i with applied := a } j).flight = some m) : (V j).flight = some m := by
+  by_cases hj : j = i
+  · subst hj; rw [upd_eq] at h; exact h
+  · rw [upd_neq _ _ _ _ hj] at h; exact h
+
 theorem updApplied_dur (V : SID → NodeV) (i : SID) (a : Nat) (j : SID) :
     (upd V i { V i with applied := a } j).dur = (V j).dur ∧ (upd V i { V i with applied := a } j).ann = (V j).ann ∧
       (upd V i { V i with applied := a } j).role = (V j).role := by
@@ -2076,13 +1994,13 @@ theorem ledCommit_mono {S S₁ : State} {k : Nat} {c : Int} (hcfg : S₁.cfg = S
         · rfl
         · rw [hq e.term hq1] at h; cases h
 
-theorem sim_fsmApply : C.sim_fsmApply.law := by
+theorem C.sim_fsmApply : C.sim_fsmApply.law := by
   intro cfg S σ V i idx c k0 e hS hC hP hi hready hk00 hap hic hent hcmd hnc hcd hwhy
   refine takes_of_step (fun S' => Sim cfg S' σ (upd V i { V i with applied := idx }) ∧
     SimC S' σ (upd V i { V i with applied := idx })) hS hP ?_
   intro S₁ hstar _
   obtain ⟨hS1, htok1, ⟨l0, ms0, d0, hfr⟩, hpk⟩ := gc_reach hS hP hstar
-  have hC1 := hC.gcStar hstar
+  have hC1 := hS1.com
   obtain ⟨k, hk0, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
   have hkk : k = k0 := by
     have h1 : S₁.cfg.server[k0]? = some (nameOf i) := by rw [hfr]; exact hk00
@@ -2097,7 +2015,7 @@ theorem sim_fsmApply : C.sim_fsmApply.law := by
   have hrd := readyHas hS hP hstar hready
   have hla0 : S₁.lastApplied[k]! = ((V i).applied : Int) := get!_of hnode.2.2.2.2.2.2.2.2.2.2.1
   have hlog : S₁.log[k]! = logOf (V i).cur.log := get!_of hnode.2.2.2.2.2.1
-  obtain ⟨hcL, hcC, hLC⟩ := cur_take_C hP hi (hS1.log i hi) (hC1.curDur i hi) hcd
+  obtain ⟨hcL, hcC, hLC⟩ := cur_take_C hP hi (hS1.log i hi) (hC1.curDur' hP hi (hS1.log i hi)) hcd
   have hidxL : idx ≤ (V i).cur.log.length := by omega
   have hlate : S₁.lateApply k (atNode (nameOf i) (evApply idx e c)) = .ok false :=
     lateApply_false hsnap hix (by omega)
@@ -2148,7 +2066,7 @@ theorem sim_fsmApply : C.sim_fsmApply.law := by
     refine ⟨_, _, hst, ?_⟩
     obtain ⟨h1, h2, h3⟩ := nocommit_post (X := { { { S₁ with lastApplied := setInt S₁.lastApplied k idx } with
         chain := S₁.chain, termLen := S₁.termLen, srvLen := S₁.srvLen, viol := S₁.viol } with
-        tn := S₁.tn, junk := S₁.junk, i := S₁.i + 1 }) (V' := upd V i { V i with applied := idx }) hS1 hC1
+        tn := S₁.tn, junk := S₁.junk, i := S₁.i + 1 }) (V' := upd V i { V i with applied := idx }) (hVf := updApplied_flight V i idx) hS1 hC1
       rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl (fun m hm => Or.inl hm) (fun m hm => hm)
       (fun j => updApplied_dur V i idx j)
       (by refine apply_nodes hS1 hnode ?_ idx ?_ ?_ <;>
@@ -2205,7 +2123,7 @@ theorem sim_fsmApply : C.sim_fsmApply.law := by
       have hN' : NodeEqC S₁ X := ⟨hX.cfg.trans hN.cfg, hX.ready.trans hN.ready, hX.currentTerm.trans hN.currentTerm,
         hX.voteTerm.trans hN.voteTerm, hX.voteFor.trans hN.voteFor, hX.log.trans hN.log, hX.snap.trans hN.snap,
         hX.base.trans hN.base, hX.junk.trans hN.junk, hX.role.trans hN.role⟩
-      have hpost := commit_post (X := X) (V' := upd V i { V i with applied := idx }) hS1 hC1 hP hi hnode hc0' hcd
+      have hpost := commit_post (X := X) (V' := upd V i { V i with applied := idx }) (hVf := updApplied_flight V i idx) hS1 hC1 hP hi hnode hc0' hcd
         hold1 hold0 ⟨T0, k', p, hT0, hck, hcom⟩ hN'.cfg hXch hXtl hXsl (hXl.trans hl) (hXv.trans hv)
         (hXll.trans hll) hXvi hXtn hN'.currentTerm (by rw [hXm]; exact hms) (by rw [hXm]; exact hsub)
         (fun j => updApplied_dur V i idx j)
@@ -2318,14 +2236,14 @@ abbrev sim_replyVoteMoved.law : Prop :=
 
 end C
 
-theorem sim_replyVoteMoved : C.sim_replyVoteMoved.law := by
+theorem C.sim_replyVoteMoved : C.sim_replyVoteMoved.law := by
   intro cfg S σ V i c kind T li lt rt cm k0 g hS hC hP hi hready hc hk00 hkind hgv hgp hgf hmv hcd hwhy
   refine takes_of_step (fun S' => Sim cfg S' σ V ∧ SimC S' σ V ∧
       (g = true → kind = go!"vote" → TokOk S' (.fact (grantFactOf i c T))) ∧
       (g = true → kind = go!"prevote" → PvTok S c T li lt → TokOk S' (.fact (preGrantFactOf i c T)))) hS hP ?_
   intro S₁ hstar _
   obtain ⟨hS1, htok1, ⟨l0, ms0, d0, hfr⟩, -⟩ := gc_reach hS hP hstar
-  have hC1 := hC.gcStar hstar
+  have hC1 := hS1.com
   obtain ⟨k, hk0, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
   have hkk : k = k0 := by
     have h1 : S₁.cfg.server[k0]? = some (nameOf i) := by rw [hfr]; exact hk00
@@ -2369,7 +2287,7 @@ theorem sim_replyVoteMoved : C.sim_replyVoteMoved.law := by
   have hc0' : 0 < cm := by rw [hci0] at hmv1; omega
   -- `LedCommit`
   obtain ⟨T', hT', hl1, hl2, hl3, ⟨kc, pc, hkc', hcomc⟩, hack⟩ := hwhy
-  obtain ⟨hcL, hcC, hLC⟩ := cur_take_C hP hi (hS1.log i hi) (hC1.curDur i hi) hcd
+  obtain ⟨hcL, hcC, hLC⟩ := cur_take_C hP hi (hS1.log i hi) (hC1.curDur' hP hi (hS1.log i hi)) hcd
   have hterm := termAt_C_led hP hl2 hl3 hkc' hcomc
   have hacks : AckIn S₁ σ i T' cm := ackIn_of (hack.mono htok1) (fun m' hm' hge _ => by
     rw [posN_of_idx hk, hci0] at hge; rw [hci0] at hmv1; omega)
@@ -2500,7 +2418,7 @@ theorem sim_replyVoteMoved : C.sim_replyVoteMoved.law := by
         (g = true → kind = go!"vote" → TokOk X (.fact (grantFactOf i c T))) ∧
         (g = true → kind = go!"prevote" → PvTok S c T li lt → TokOk X (.fact (preGrantFactOf i c T)))) := by
     intro X hcfg hch htl hsl hl hv hll hvi htn' hctX hm hci hcf hnodes
-    have hpost := commit_post (X := X) (V' := V) hS1 hC1 hP hi hnode hc0' hcd hold1 hold0
+    have hpost := commit_post (X := X) (V' := V) (hVf := fun _ _ h => h) hS1 hC1 hP hi hnode hc0' hcd hold1 hold0
       ⟨T', kc, pc, Int.le_refl _, hkc', hcomc⟩ hcfg hch htl hsl hl hv hll hvi htn' hctX
       (by rw [hm]; exact hms) (by rw [hm]; exact hsub) (fun _ => ⟨rfl, rfl, rfl⟩) hnodes
       ⟨cm, by rw [hci]; exact setInt_get?_self hc0, Or.inl (Nat.le_refl _)⟩

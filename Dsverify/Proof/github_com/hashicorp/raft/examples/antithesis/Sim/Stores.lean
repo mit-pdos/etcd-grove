@@ -200,6 +200,10 @@ theorem sim_stableSetAdopt : sim_stableSetAdopt.law := by
     · rw [annV_ne _ _ hji']; exact hS1.voteRec j' hj'
   · exact hS1.logs.annW (w := .term t) hann (fun _ => rfl) (by intro f es h; cases h)
       (by intro a b h; cases h) rfl
+  · exact hS1.com.ann rfl rfl rfl rfl rfl rfl (setInt_raise hN.2.2.1 (by rw [hcur]; omega)).1
+      (setInt_raise hN.2.2.1 (by rw [hcur]; omega)).2
+      (fun _ => annCut_stable (by intro f es h; cases h) (by intro a b h; cases h) (by intro a h; cases h))
+      (fun _ h => h) hann (by show (V i).dur.term ≤ t; omega)
 
 /-- A term not over: some server is at it. -/
 theorem not_over {S : State} {k : Nat} {T : Int} (hk : S.currentTerm[k]? = some T) : S.over T = false := by
@@ -331,6 +335,9 @@ theorem sim_stableSetVoteCand : sim_stableSetVoteCand.law := by
     · rw [annV_ne _ _ hji']; exact hS1.voteRec j' hj'
   · exact hS1.logs.annW (w := .vcand c) hann (fun _ => rfl) (by intro f es h; cases h)
       (by intro a b h; cases h) rfl
+  · exact hS1.com.ann rfl rfl rfl rfl rfl rfl rfl (terms_same rfl)
+      (fun _ => annCut_stable (by intro f es h; cases h) (by intro a b h; cases h) (by intro a h; cases h))
+      (fun _ h => h) hann (Nat.le_refl _)
 
 theorem nameOf_ne_nil {c : SID} (h : c ≠ []) : nameOf c ≠ [] := by
   unfold nameOf; simp [h]
@@ -481,6 +488,12 @@ theorem sim_stableSetVoteTerm : sim_stableSetVoteTerm.law := by
         rw [mem_votesAdd]; exact Or.inl hc'
     · exact hS1.logs.annW (w := .vterm (V i).dur.term) hann (fun _ => rfl) (by intro f es h; cases h)
         (by intro a b h; cases h) rfl
+    · exact hS1.com.ann rfl rfl rfl rfl rfl rfl rfl (terms_same rfl)
+        (fun _ => AnnCut.vterm rfl (by
+          have h1 := (hS1.voteRec i hi).1
+          rw [hcur] at h1
+          exact Nat.lt_of_le_of_ne h1 hvt))
+        (fun _ h => h) hann (Nat.le_refl _)
   obtain ⟨notes, hst⟩ := step_write (ns := S1.remember ns0 k (S1.pre k)) hE (Or.inl rfl) hn hidx hb
     (by
       simp (config := { decide := true }) only [State.notes, State.electing, hE, hK, hV, hn, hidx, hready,
@@ -647,6 +660,12 @@ theorem sim_stableSetElect : sim_stableSetElect.law := by
       · rw [annV_ne _ _ hji']; exact hS1.voteRec j' hj'
     · exact hS1.logs.annW (w := .term ((V i).dur.term + 1)) hann (fun _ => rfl) (by intro f es h; cases h)
         (by intro a b h; cases h) rfl
+    · exact hS1.com.ann rfl rfl rfl rfl rfl rfl (setInt_raise hct3 (by rw [hct]; omega)).1
+        (setInt_raise hct3 (by rw [hct]; omega)).2
+        (fun _ => annCut_stable (by intro f es h; cases h) (by intro a b h; cases h) (by intro a h; cases h))
+        (fun m hm => by
+          show m ∈ (S1.remember ns0 k (S1.pre k)).msgs
+          rw [hmsgs2, ev_mem_factsAdd]; exact Or.inl hm) hann (Nat.le_succ _)
   obtain ⟨notes, hst⟩ := step_write (ns := S1.remember ns0 k (S1.pre k)) hE (Or.inl rfl) hn hidx hb
     (by
       simp (config := { decide := true }) only [State.notes, State.electing, hE, hK, hV, hI, hn, hidx, hready,
@@ -671,6 +690,7 @@ theorem sim_stableSetElect : sim_stableSetElect.law := by
   show _ ∈ (S1.remember ns0 k (S1.pre k)).msgs
   rw [hmsgs2, ev_mem_factsAdd]; exact Or.inr rfl
 
+set_option maxHeartbeats 400000 in
 theorem sim_stableSetSame : sim_stableSetSame.law := by
   intro cfg S σ V i hS hP hi hrdy hann
   apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.term (V i).dur.term))) hS hP
@@ -753,6 +773,18 @@ theorem sim_stableSetSame : sim_stableSetSame.law := by
     · rw [annV_ne _ _ hji']; exact hS1.voteRec j' hj'
   · exact hS1.logs.annW (w := .term (V i).dur.term) hann (fun _ => rfl) (by intro f es h; cases h)
       (by intro a b h; cases h) rfl
+  · refine hS1.com.keep rfl rfl rfl (fun l hl ho => hS1.com.ledHas l hl ho) (fun j hj => ?_) rfl
+      (hS1.com.flight_keep (fun _ h => h) (fun j => ?_) (fun j _ => ?_))
+    · by_cases e : j = i
+      · subst e; rw [annV_self]
+        exact annCut_stable (by intro f es h; cases h) (by intro a b h; cases h) (by intro a h; cases h)
+      · rw [annV_ne _ _ e]; exact hS1.com.annCut j hj
+    · by_cases e : j = i
+      · subst e; rw [annV_self]
+      · rw [annV_ne _ _ e]
+    · by_cases e : j = i
+      · subst e; rw [annV_self, hc']; exact Nat.le_refl _
+      · rw [annV_ne _ _ e]; exact Nat.le_refl _
 
 end HraftSim
 end EtcdGrove

@@ -283,8 +283,16 @@ node has one report in flight; its previous write is made). By the binding's tex
     - a pure law `cp_step.law`: other steps keep `done[n]` for `m`, or the term passed.
 
     Not built.
-  - **Still open:** the raft side of the link (above); `sim_madeH` and `sim_sync` (statements only); the
-    `NodeV.cidx`/`xfer` view; the copy count; ip's (3) is answered by sc's `sim_init`.
+  - **Still open:** the raft side of the link (above); the copy count's Iris part; the own-state view
+    fields `NodeV.xfer`/`tnIn` and the `cidx`/`rec` tokens; `tok_stable.law` (see §8, helper se). Done (helper
+    se): `sim_madeH`, `sim_sync`; the copy count's pure part (`Sim.com.flightOk`, `sim_recvAppend`'s premise);
+    ip's (3) is answered by sc's `sim_init`.
+  - **Correction (helper se): `S.commitIndex[k]` can be a token.** Every binding step that moves a commit index
+    raises it (`SendAppendWithCommit`'s `Max`, `LateCommit` and `SeeCommit` only above the old value), but
+    `Restart` (B 119), which `tok_stable.law` excludes; so `Tok.cidx n c` (`commitIndex[pos n] ≥ c`) is stable
+    like the term token. `transfer` and `tn`'s membership are lowered by the node's own steps (`BecomeFollower`,
+    `StartElection`, `AdoptTerm`, `BecomeLeader` clear `transfer`; the role and reply reports remove `n` from
+    `tn`): they stay view fields.
 
 ## 5. Raft-side changes (the hooks), with estimates
 
@@ -590,3 +598,65 @@ role (`roleW`): where that quarter comes from at each report point is R6's accou
 Not done: `observe`, `Attach` (needs `filterOk` of the closure, hence `observe`/`flushReply`), `flushReply`,
 `reportReply`, `Boot`, the traced transport (`tracedTransport.*`, `deliver`/`deliverOne`, `Transport`, `beforeSend`) and
 the traced FSM (`Apply`, `Snapshot`, `Restore`).
+
+### Helper se (2026-11-30): consolidation
+
+Branch `hraft-antithesis-h2b-se/2026-11-30`; `Sim/Sync.lean`, `Sim/Laws.lean`, `Proto/Laws.lean` new; `Sim/Defs.lean`,
+`Commit`, `Logs`, `Stores`, `Role`, `Rpc`, `Step`, `Eval`, `Proto/Defs.lean` changed. Defs tier, VM-built (with the
+antithesis `Link`), no axiom, no `sorry`; `etc/tier-check.py --check` ok.
+
+**The statements, final.** `Sim/Defs.lean` holds every law: the superseded `sim_made.law` (over `Grows`) and the
+first statements of `sim_sendAppend`, `sim_fsmApply`, `sim_replyVoteMoved`, `sim_replyAppendOk` are deleted; the
+committing laws are sd's (`Sim/Commit.lean`'s `C.sim_<kind>`, now internal) without the separate `SimC`, with
+sd's `sim_replyAppendFail` and `sim_replyPrevote`; `NodeKeeps`, `MadeOk`, `sim_madeH.law`, `sim_sync.law` moved
+there from `Proto/Defs.lean`. `SimLaws` (`Proto/Defs.lean`) is a structure, one field per law naming its theorem;
+`Proto/Laws.lean`: **`simLaws (hT : tok_stable.law) : SimLaws`**.
+
+**`SimC` folded into `Sim`** (field `com`), sd's `leadAnn` dropped (`Sim.leadAnn`: `LogInv.annLead` with the cut).
+Its fields: `commitOk`, `ledHas`, `confLen` (sd's), and two changed or new:
+- `annCut` (`AnnCut`) in place of sd's `curDur` ("the announced write keeps `(σ.srv j).dur.1`"), which is not
+  stable under `σ`'s growth (a durable prefix grows between syncs). `AnnCut` is: a store appends at the end; a
+  delete is a truncation whose precondition (`truncatePre`, at the stores' term) holds; a `LastVoteTerm` write is
+  of a term above the stored vote term. It survives `GrowsH` + `NodeKeeps` (`AnnCut.growsH`: the term is pinned
+  between `GrowsH`'s lower bound and `NodeKeeps`' upper one), and gives `curDur` in every state with `PInv`
+  (`SimC.curDur'`, by `tr_gt_dur`). The vote-term clause is what `sim_sync` needs for `Sim.votes`' second disjunct:
+  a vote only announced stays unrecorded, since a recorded vote of `T` needs `T ≤` the vote term (`IVotes`), which
+  `NodeKeeps` keeps below `T`.
+- `flightOk` (gl's copy-count plan, its pure part): a node's request in flight is an append to it, and a fact or
+  of a term the node left. `GC` never removes a pending request (`gc_keeps_pending`; `sim_gc` moved to
+  `Sim/Step.lean` for it). So the four laws that took "the request is still a fact" (`replyAppendOk`, `fsmApply`'s
+  follower arm, `logStoreFollower`, `logDelete`) no longer do (`Sim.flight_msgs`), and **`sim_recvAppend` takes
+  instead: the request is a fact with a copy in flight (`0 < Count(done[pos n], m)`), or of a term the node left**
+  (`GC` keeps such a request until it is pending, `gc_keeps_counted`). That premise is the copy count's to give
+  (§4: the invariant's `#copies(n, m) ≤ Count(done[n], m) ∨ currentTerm[n] > m.term`, and "a counted request is a
+  fact or of a term left", both whole-step facts of the checker like `tok_stable`); `accOk_recvAppend` takes it as
+  `hcp`.
+
+**Proved.** `sim_sync` and `sim_madeH` (`Sim/Sync.lean`; madeH is sc's `sim_made` over `GrowsH`, `MadeOk`,
+`NodeKeeps`: exactly gl's statement), `sim_init` with `com`, every other law with `com` kept (the frame lemmas
+`SimC.keep`/`congr`/`terms`/`ann`/`flight_keep`/`flight_sub`).
+
+**What `simLaws` and the laws still need** (none is an axiom; each is named where it is taken):
+1. `tok_stable.law` (hypothesis of `simLaws`): not proved. It is a property of every non-`boot` step of the
+   checker (facts removed only by `GC`'s `Garbage`, leaders, votes and `ready` only grow, terms only rise), over
+   the binding's whole step function (`check/Tla/Binding.lean`, 1.1k lines); the same monotonicity lemma would
+   give the copy count's step law and the `cidx` token's stability. Estimate 1-2k lines.
+2. Law premises about the checker's state that are no token yet (the tracer cannot state them):
+   `c ≤ S.commitIndex[k]!` (`replyVote`, `replyAppendFail`, `replyPrevote`, `replyAppendOk`, `fsmApply`): a token
+   `Tok.cidx` (above), minted by the laws that move a commit index (their conclusions need it added);
+   `RecOk S T lci` (`sendAppend`): a token `Tok.rec T c` (`RecOk ∨ Over(T)`, stable: `chain` and `termLen` only
+   grow), minted by `sendAppend`'s conclusion; `S.transfer[k]!` (`stableSetElect`) and `nameOf i ∈ S.tn`
+   (`replyTimeoutNow`): view fields `NodeV.xfer`, `NodeV.tnIn` tied in `Sim.com`, set by the laws of the reports
+   that change them (`roleOther`, `roleLeader`, `stableSetAdopt`, `stableSetElect`, `noStep`'s `rpc.recv
+   timeoutnow`, `replyTimeoutNow`, `boot`); not done (every one of those laws' view update changes, and
+   `Proto`'s `accOk_*` with them). `replyVoteMoved`'s `S.commitIndex[k]! < cm` needs no token: the accept proof
+   splits on it (`sim_replyVote` below it). `fsmApply`'s follower arm's `S.ledCommit k c = .ok false` (sd's finding
+   3) does: the fixed-configuration invariant on `σ` removes it (sd's proof of that arm, reworked).
+3. Raft-side premises (law premises the Report proof discharges from raft's facts, R4/R5): `c ≤ (σ.srv i).dur.1`
+   for every reported commit (`durLb`, the R4 addendum: `sendAppend`, `replyAppendOk`, `fsmApply`,
+   `replyVoteMoved`); `σ.acked i T (prev + |ents|)` at a follower commit (`replyAppendOk`, `fsmApply`), which needs
+   `ackFollower` fired before `setCommitIndex` (sd's finding 1); `lci < c` for a leader commit at an append reply
+   (sd's finding 2); `LedOk` (R4's leader `cidxProv`).
+
+VM builds: `lake build …Proto.Laws …Proto.Hooks …Sim.Laws …Link` (5089 jobs, clean).
+
