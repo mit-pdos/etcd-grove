@@ -21,6 +21,7 @@ laws can become corollaries (the view is `pfxVH`'s first component).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVPfxDist
+public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVOpStepRev
 
 @[expose] public section
 
@@ -245,6 +246,14 @@ variable [sem : go.Semantics]
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
+/-- Fewer time receipts (R-a: a firing that commits no revision drops the surplus). -/
+theorem receipt_le {m n : Nat} (h : m ≤ n) : ⧗ n ⊢ (⧗ m : IProp GF) := by
+  have hn : n = m + (n - m) := by omega
+  rw [hn]
+  iintro H
+  icases (receipt_add (GF := GF) m (n - m)).1 $$ H with ⟨H, -⟩
+  iexact H
+
 /-- **The cluster's client KV, shared by the prefixes `ps`** (see the file header): the state's half, each
 prefix's view's half, the list of its changes (`γh`, append-only: every change of the KV is an owner's update
 firing in this invariant), the state extending the start's `σ₀` (`KVExt`: every update keeps the compaction
@@ -254,7 +263,7 @@ def kvPfxInvP (γk : KVNames) (ps : List (GoString × GName)) (ok : GoString →
     (γh : GName) (σ₀ : KVState) : IProp GF :=
   inv kvShareN iprop(∃ σ : KVState, etcdKV γk σ ∗
     ([∗list] _k ↦ e ∈ ps, ghostVar e.2 (1 : Qp).half (pfxVH e.1 σ)) ∗
-    monoListAuthOwn γh 1 σ.changes ∗
+    monoListAuthOwn γh 1 σ.changes ∗ ⧗ (σ.rev - σ₀.rev) ∗
     ⌜KVExt σ₀ σ ∧ ∀ e ∈ ps, PfxChOk e.1 (ok e.1) σ.changes⌝)
 
 /-- **The prefix `p` is owned at `γ` in the shared KV of `γk`, under the discipline `okp`, its history
@@ -354,18 +363,20 @@ theorem kvPfxP_au1HE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
     (W : PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
     (f : KVState → KVState) (hf : PfxLocal p f)
     (hok : ∀ σ new, (f σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ c ∈ cs, okp c)
+    (h1 : ∀ σ, (f σ).rev ≤ σ.rev + 1)
     (Q : KVState → IProp GF) :
     kvPfxHP γk p γ okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
-      monoListLbOwn γh l0 ∗
-      (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+      monoListLbOwn γh l0 ∗ ⧗ 1 ∗
+      (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+          σ.rev - σ₀.rev + 1 < receiptBound GF⌝ -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={E \ ↑client.kvClientN}=>
           (monoListAuthOwn γh 1 (f σ).changes ∗ W (pfxVH p (f σ)) ∗ Q σ)) ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ E, ∅
       <{ etcdKV γk (f σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }> := by
   have Hm := hE
   have Hm2 := kvShareN_maskE E hE s hs
-  iintro ⟨#Hpfx, #Hinv, #Hl0, Hstep⟩
+  iintro ⟨#Hpfx, #Hinv, #Hl0, Hr1, Hstep⟩
   iunfold kvPfxHP at Hpfx
   icases Hpfx with ⟨%ps, %i, %ok, %Hps, #Hsh⟩
   obtain ⟨Hap, Hi, Hok⟩ := Hps
@@ -375,7 +386,7 @@ theorem kvPfxP_au1HE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
   iinv Hinv with >Hw Hclosew
   icases Hw with ⟨%v, Hhalf, HW⟩
   iinv Hsh with >Hs Hcloses
-  icases Hs with ⟨%σ, Hσ, Hviews, Hh, %Hσok⟩
+  icases Hs with ⟨%σ, Hσ, Hviews, Hh, Hrc, %Hσok⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -384,14 +395,18 @@ theorem kvPfxP_au1HE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
   isplit
   · iintro Hσ
     imod Hmask with -
-    imod Hcloses $$ [Hσ Hviews Hh] with -
-    · inext; iexists σ; iframe Hσ Hviews Hh; ipureintro; exact Hσok
+    imod Hcloses $$ [Hσ Hviews Hh Hrc] with -
+    · inext; iexists σ; iframe Hσ Hviews Hh Hrc; ipureintro; exact Hσok
     imod Hclosew $$ [Hhalf HW] with -
     · inext; iexists v; iframe Hhalf HW
     imodintro
+    iframe Hr1
     itrivial
   · iintro ⟨Hσ, %Hroom⟩
     imod Hmask with -
+    ihave Hrc := (receipt_add (GF := GF) (σ.rev - σ₀.rev) 1).2 $$ [Hrc Hr1]
+    · iframe Hrc Hr1
+    ihave ⟨Hrc, %Hrb⟩ := persistent_entails_left (receipt_lt (GF := GF) _) $$ Hrc
     obtain ⟨hc, hb, new, hnew, hloc⟩ := hf.2 σ
     icases (viewsP_acc ps i p γ Hi σ).1 $$ Hviews with ⟨Hown, Hrest⟩
     ihave %Hv := ghostVar_agree γ v _ (pfxVH p σ) _ $$ Hhalf Hown
@@ -400,9 +415,10 @@ theorem kvPfxP_au1HE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
       with ⟨Hhalf, Hown⟩
     ihave %Hp := mono_list_auth_lb_valid (GF := GF) γh 1 σ.changes l0 $$ Hh Hl0
     have hpre : σ.changes <+: (f σ).changes := by rw [hnew]; exact List.prefix_append _ _
-    have hpre' : l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ :=
+    have hpre' : l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+        σ.rev - σ₀.rev + 1 < receiptBound GF :=
       ⟨Hp.2, Hσok.1, fun cs hcs c hc hpc =>
-        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc), Hroom⟩
+        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc), Hroom, Hrb⟩
     imod (fupd_mask_subseteq (kvPfxCbE_subE E s)) with Hclcb
     imod Hstep $$ %σ %hpre' Hh HW with ⟨Hh, HW, HQ⟩
     imod Hclcb with -
@@ -413,8 +429,10 @@ theorem kvPfxP_au1HE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
       rw [hnew]
       exact pfxChOk_step ps ok i p γ Hap Hi σ.changes new hloc
         (fun cs hcs c hc' => (Hok c).2 (hok σ new hnew cs hcs c hc')) Hσok.2
-    imod Hcloses $$ [Hσ Hown Hrest Hh] with -
-    · inext; iexists (f σ); iframe Hσ Hh
+    have hle : (f σ).rev - σ₀.rev ≤ σ.rev - σ₀.rev + 1 := by have := h1 σ; omega
+    ihave Hrc := receipt_le (GF := GF) hle $$ Hrc
+    imod Hcloses $$ [Hσ Hown Hrest Hh Hrc] with -
+    · inext; iexists (f σ); iframe Hσ Hh Hrc
       isplitl [Hown Hrest]
       · iapply (viewsP_acc ps i p γ Hi (f σ)).2
         iframe Hown Hrest
@@ -437,97 +455,18 @@ theorem kvPfxP_au1H (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Chan
     (W : PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
     (f : KVState → KVState) (hf : PfxLocal p f)
     (hok : ∀ σ new, (f σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ c ∈ cs, okp c)
+    (h1 : ∀ σ, (f σ).rev ≤ σ.rev + 1)
     (Q : KVState → IProp GF) :
     kvPfxHP γk p γ okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
-      monoListLbOwn γh l0 ∗
-      (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+      monoListLbOwn γh l0 ∗ ⧗ 1 ∗
+      (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+          σ.rev - σ₀.rev + 1 < receiptBound GF⌝ -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={kvPfxCbE}=>
           (monoListAuthOwn γh 1 (f σ).changes ∗ W (pfxVH p (f σ)) ∗ Q σ)) ⊢
     AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
       <{ etcdKV γk (f σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }> :=
-  kvPfxP_au1HE (((⊤ \ ↑srvRaftN) \ ↑kvN)) client.kvClientN_mask γk p γ okp γh σ₀ s hs W l0 f hf hok Q
-
-/-- **An owner's persistent update of the KV that may decline, reading the history** (K8-10; `k8sAuRW`'s
-share law): `kvPfxP_au1H`'s step, persistent, at the update `F b` the caller's commit chooses (`b`; e.g. `F true`
-a transaction's step and `F false` the identity, a declined firing), the caller handing `P b σ` to the step. -/
-theorem kvPfxP_auRWH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.Change → Prop) (γh : GName)
-    (σ₀ : KVState) (s : String) (hs : s ≠ "share")
-    (W : PfxV → IProp GF) [hW : ∀ v, Timeless (W v)] (l0 : List (List mvcc.Change))
-    (F : Bool → KVState → KVState) (hF : ∀ b, PfxLocal p (F b))
-    (hokF : ∀ b σ new, (F b σ).changes = σ.changes ++ new → ∀ cs ∈ new, ∀ c ∈ cs, okp c)
-    (P Q : Bool → KVState → IProp GF) :
-    kvPfxHP γk p γ okp γh σ₀ ∗
-      inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
-      monoListLbOwn γh l0 ∗
-      □ (∀ σ b, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗ P b σ -∗
-        monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={kvPfxCbE}=>
-          (monoListAuthOwn γh 1 (F b σ).changes ∗ W (pfxVH p (F b σ)) ∗ Q b σ)) ⊢
-    □ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
-      <{ ∀∀ (b : Bool), etcdKV γk (F b σ) ∗ ⌜kvRoom σ⌝ ∗ P b σ, COMM Q b σ }> := by
-  have Hm := client.kvClientN_mask
-  have Hm2 := kvShareN_mask s hs
-  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hstep⟩
-  iunfold kvPfxHP at Hpfx
-  icases Hpfx with ⟨%ps, %i, %ok, %Hps, #Hsh⟩
-  obtain ⟨Hap, Hi, Hok⟩ := Hps
-  iunfold kvPfxInvP at Hsh
-  iintro !>
-  iauintro
-  unfold atomic_acc
-  iinv Hinv with >Hw Hclosew
-  icases Hw with ⟨%v, Hhalf, HW⟩
-  iinv Hsh with >Hs Hcloses
-  icases Hs with ⟨%σ, Hσ, Hviews, Hh, %Hσok⟩
-  isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
-  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
-  iintro Hmask
-  iexists σ
-  iframe Hσ
-  isplit
-  · iintro Hσ
-    imod Hmask with -
-    imod Hcloses $$ [Hσ Hviews Hh] with -
-    · inext; iexists σ; iframe Hσ Hviews Hh; ipureintro; exact Hσok
-    imod Hclosew $$ [Hhalf HW] with -
-    · inext; iexists v; iframe Hhalf HW
-    imodintro
-    itrivial
-  · iintro %b ⟨Hσ, %Hroom, HP⟩
-    imod Hmask with -
-    have hf := hF b
-    have hok := hokF b
-    obtain ⟨hc, hb, new, hnew, hloc⟩ := hf.2 σ
-    icases (viewsP_acc ps i p γ Hi σ).1 $$ Hviews with ⟨Hown, Hrest⟩
-    ihave %Hv := ghostVar_agree γ v _ (pfxVH p σ) _ $$ Hhalf Hown
-    subst Hv
-    imod (ghostVar_update_halves (pfxVH p (F b σ)) γ (pfxVH p σ) (pfxVH p σ)) $$ Hhalf Hown
-      with ⟨Hhalf, Hown⟩
-    ihave %Hp := mono_list_auth_lb_valid (GF := GF) γh 1 σ.changes l0 $$ Hh Hl0
-    have hpre : σ.changes <+: (F b σ).changes := by rw [hnew]; exact List.prefix_append _ _
-    have hpre' : l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ :=
-      ⟨Hp.2, Hσok.1, fun cs hcs c hc hpc =>
-        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc), Hroom⟩
-    imod (fupd_mask_subseteq (kvPfxCbE_sub s)) with Hclcb
-    imod Hstep $$ %σ %b %hpre' HP Hh HW with ⟨Hh, HW, HQ⟩
-    imod Hclcb with -
-    ihave Hrest := viewsP_frame ps i σ (F b σ) (viewsP_local Hap Hi hf σ) $$ Hrest
-    have hnext : KVExt σ₀ (F b σ) ∧ ∀ e ∈ ps, PfxChOk e.1 (ok e.1) (F b σ).changes := by
-      refine ⟨⟨by rw [hc]; exact Hσok.1.1, by rw [hb]; exact Hσok.1.2.1,
-        Hσok.1.2.2.trans hpre⟩, ?_⟩
-      rw [hnew]
-      exact pfxChOk_step ps ok i p γ Hap Hi σ.changes new hloc
-        (fun cs hcs c hc' => (Hok c).2 (hok σ new hnew cs hcs c hc')) Hσok.2
-    imod Hcloses $$ [Hσ Hown Hrest Hh] with -
-    · inext; iexists (F b σ); iframe Hσ Hh
-      isplitl [Hown Hrest]
-      · iapply (viewsP_acc ps i p γ Hi (F b σ)).2
-        iframe Hown Hrest
-      ipureintro; exact hnext
-    imod Hclosew $$ [Hhalf HW] with -
-    · inext; iexists (pfxVH p (F b σ)); iframe Hhalf HW
-    imodintro
-    iexact HQ
+  kvPfxP_au1HE (((⊤ \ ↑srvRaftN) \ ↑kvN)) client.kvClientN_mask γk p γ okp γh σ₀ s hs W l0 f hf hok h1 Q
 
 /-- **`kvPfxP_readAuH` at a mask `E` holding the client's invariants** (K8-19), the step at `E \ kvClientN`. -/
 theorem kvPfxP_readAuHE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
@@ -556,7 +495,7 @@ theorem kvPfxP_readAuHE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
   iinv Hinv with >Hw Hclosew
   icases Hw with ⟨%v, Hhalf, HW⟩
   iinv Hsh with >Hs Hcloses
-  icases Hs with ⟨%σ, Hσ, Hviews, Hh, %Hσok⟩
+  icases Hs with ⟨%σ, Hσ, Hviews, Hh, Hrc, %Hσok⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -565,8 +504,8 @@ theorem kvPfxP_readAuHE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
   isplit
   · iintro Hσ
     imod Hmask with -
-    imod Hcloses $$ [Hσ Hviews Hh] with -
-    · inext; iexists σ; iframe Hσ Hviews Hh; ipureintro; exact Hσok
+    imod Hcloses $$ [Hσ Hviews Hh Hrc] with -
+    · inext; iexists σ; iframe Hσ Hviews Hh Hrc; ipureintro; exact Hσok
     imod Hclosew $$ [Hhalf HW] with -
     · inext; iexists v; iframe Hhalf HW
     imodintro
@@ -583,8 +522,8 @@ theorem kvPfxP_readAuHE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
     imod (fupd_mask_subseteq (kvPfxCbE_subE E s)) with Hclcb
     imod Hstep $$ %σ %hpre' Hh HW with ⟨Hh, HW, #HQ⟩
     imod Hclcb with -
-    imod Hcloses $$ [Hσ Hown Hrest Hh] with -
-    · inext; iexists σ; iframe Hσ Hh
+    imod Hcloses $$ [Hσ Hown Hrest Hh Hrc] with -
+    · inext; iexists σ; iframe Hσ Hh Hrc
       isplitl [Hown Hrest]
       · iapply (viewsP_acc ps i p γ Hi σ).2
         iframe Hown Hrest
@@ -624,7 +563,7 @@ theorem kvPfxP_readAuHET (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E
   iinv Hinv with >Hw Hclosew
   icases Hw with ⟨%v, Hhalf, HW⟩
   iinv Hsh with >Hs Hcloses
-  icases Hs with ⟨%σ, Hσ, Hviews, Hh, %Hσok⟩
+  icases Hs with ⟨%σ, Hσ, Hviews, Hh, Hrc, %Hσok⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -633,8 +572,8 @@ theorem kvPfxP_readAuHET (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E
   isplit
   · iintro Hσ
     imod Hmask with -
-    imod Hcloses $$ [Hσ Hviews Hh] with -
-    · inext; iexists σ; iframe Hσ Hviews Hh; ipureintro; exact Hσok
+    imod Hcloses $$ [Hσ Hviews Hh Hrc] with -
+    · inext; iexists σ; iframe Hσ Hviews Hh Hrc; ipureintro; exact Hσok
     imod Hclosew $$ [Hhalf HW] with -
     · inext; iexists v; iframe Hhalf HW
     imodintro
@@ -651,8 +590,8 @@ theorem kvPfxP_readAuHET (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E
     imod (fupd_mask_subseteq (kvPfxCbE_subE E s)) with Hclcb
     imod Hstep $$ %b %σ %hpre' Hh HW HT with ⟨Hh, HW, HQ⟩
     imod Hclcb with -
-    imod Hcloses $$ [Hσ Hown Hrest Hh] with -
-    · inext; iexists σ; iframe Hσ Hh
+    imod Hcloses $$ [Hσ Hown Hrest Hh Hrc] with -
+    · inext; iexists σ; iframe Hσ Hh Hrc
       isplitl [Hown Hrest]
       · iapply (viewsP_acc ps i p γ Hi σ).2
         iframe Hown Hrest
@@ -723,6 +662,7 @@ theorem kvPfxP_alloc (γk : KVNames) (σ₀ : KVState) (h0 : σ₀.kvs = [])
   ihave H := ghostVarsP_alloc (GF := GF) pfxs.length
   imod H with ⟨%γs, %hl, Hs⟩
   imod (mono_list_own_alloc (GF := GF) σ₀.changes) with ⟨%γh, Hh, #Hlb⟩
+  imod (receipt_zero (GF := GF)) with Hr0
   have hv : ∀ p : GoString, pfxVH p σ₀ = pfxV0 := pfxVH_init h0 hc0
   -- each whole variable as two halves: the invariant's and the owner's
   have hz : (pfxs.zip γs).map Prod.snd = γs := by
@@ -747,9 +687,9 @@ theorem kvPfxP_alloc (γk : KVNames) (σ₀ : KVState) (h0 : σ₀.kvs = [])
     ⟨⟨rfl, rfl, List.prefix_refl _⟩, fun _ _ cs hcs c hc _ => by rw [hc0 cs hcs] at hc; simp at hc⟩
   imod (inv_alloc kvShareN E iprop(∃ σ : KVState, etcdKV (GF := GF) γk σ ∗
       ([∗list] _k ↦ e ∈ pfxs.zip γs, ghostVar e.2 (1 : Qp).half (pfxVH e.1 σ)) ∗
-      monoListAuthOwn γh 1 σ.changes ∗
-      ⌜KVExt σ₀ σ ∧ ∀ e ∈ pfxs.zip γs, PfxChOk e.1 (ok e.1) σ.changes⌝)) $$ [Hσ Hinvs Hh] with #Hinv
-  · inext; iexists σ₀; iframe Hσ Hinvs Hh; ipureintro; exact hok0
+      monoListAuthOwn γh 1 σ.changes ∗ ⧗ (σ.rev - σ₀.rev) ∗
+      ⌜KVExt σ₀ σ ∧ ∀ e ∈ pfxs.zip γs, PfxChOk e.1 (ok e.1) σ.changes⌝)) $$ [Hσ Hinvs Hh Hr0] with #Hinv
+  · inext; iexists σ₀; rw [Nat.sub_self]; iframe Hσ Hinvs Hh Hr0; ipureintro; exact hok0
   have hall : □ kvPfxInvP (GF := GF) γk (pfxs.zip γs) ok γh σ₀ ⊢
       [∗list] e ∈ pfxs.zip γs, kvPfxHP (GF := GF) γk e.1 e.2 (ok e.1) γh σ₀ := by
     apply BigSepL.bigSepL_intro
@@ -797,7 +737,7 @@ theorem kvPfxP_seen [go_etcd_io.raft.v3.Assumptions] (γk : KVNames) (p : GoStri
   icases Hpfx with ⟨%ps, %i, %ok, -, #Hsh⟩
   iunfold kvPfxInvP at Hsh
   iinv Hsh with >Hs Hcloses
-  icases Hs with ⟨%σ, Hσ, Hviews, Hh, %Hσok⟩
+  icases Hs with ⟨%σ, Hσ, Hviews, Hh, Hrc, %Hσok⟩
   have hE : (↑kvN : CoPset) ⊆ ⊤ \ ↑kvShareN := by
     intro x hx
     rw [Std.LawfulSet.mem_diff]
@@ -807,8 +747,8 @@ theorem kvPfxP_seen [go_etcd_io.raft.v3.Assumptions] (γk : KVNames) (p : GoStri
     exact h2.2 hx
   imod (kv_revLbZ_le γr γk (⊤ \ ↑kvShareN) hE n σ) $$ Hkv Hlb Hσ with ⟨Hσ, %Hn⟩
   ihave #Hl := monoListLbOwn_get γh 1 σ.changes $$ Hh
-  imod Hcloses $$ [Hσ Hviews Hh] with -
-  · inext; iexists σ; iframe Hσ Hviews Hh; ipureintro; exact Hσok
+  imod Hcloses $$ [Hσ Hviews Hh Hrc] with -
+  · inext; iexists σ; iframe Hσ Hviews Hh Hrc; ipureintro; exact Hσok
   imodintro
   iexists σ.changes
   iframe Hl
