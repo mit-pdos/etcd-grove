@@ -1,0 +1,1 @@
+{"src": "traces/five.ndjson.gz", "a": 60, "mid": ["{\"boot\":\"1794758367288849576\",\"commit\":0,\"e\":\"rpc.reply\",\"k\":60,\"kind\":\"vote\",\"node\":\"raft5\",\"req\":{\"lastLogIndex\":1,\"lastLogTerm\":1,\"term\":2,\"transfer\":false},\"resp\":{\"granted\":true,\"term\":2},\"seq\":10,\"src\":\"raft3\"}"], "b": 60, "c": 359, "n": 360, "op": "dup"}

@@ -1,0 +1,1 @@
+{"src": "traces/chaos.ndjson.gz", "a": 626, "mid": ["{\"boot\":\"1794544431120681322\",\"e\":\"rpc.return\",\"k\":627,\"kind\":\"heartbeat\",\"node\":\"raft1\",\"peer\":\"raft2\",\"req\":{\"commit\":0,\"entries\":[],\"prevLogIndex\":0,\"prevLogTerm\":0,\"term\":2},\"resp\":{\"lastLog\":35,\"success\":true,\"term\":2},\"seq\":283}"], "b": 627, "c": 926, "n": 926, "op": "perturb"}

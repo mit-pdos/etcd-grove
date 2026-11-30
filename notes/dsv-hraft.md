@@ -597,6 +597,28 @@ names the same values.
 In-tree since (S0): inproc's `Reader`, `NewReader`, `ReadAll`, `copyBytes` moved into
 `examples/snapstore/reader.go`; the conversions' comments cite mit-pdos/perennial#713.
 
+## The follower commit index can move back (#68, 2026-11-29; a deviation of the fork's code)
+
+Found by the #68 design (`notes/hraft-antithesis-plan.md`), comparing the fork with Antithesis's patched
+model of hashicorp raft. Our fork's `39e0c82` (`appendEntries` commits only up to the index the request
+vouches for) guards on `LeaderCommitIndex > commitIndex` and then sets the commit index to
+`min(LeaderCommitIndex, lastVouched)`, which can be **below** the current commit index: a late request of
+the same term built when the leader's log was shorter (prev 1, no entries), carrying a commit index read
+later (3), moves a follower that had committed 2 back to 1. Antithesis's fix of the same bug (their R5)
+moves only forward (`if idx := min(LC, prev+len); idx > commitIndex`).
+
+- **Effect:** none visible. `lastApplied` already covers the old commit index, so nothing is re-applied,
+  and `hraft_robust`'s statements (linearizability, no panic) are unaffected: not a claim weakener. It is
+  not a behaviour of their model, though (the commit index of `HashicorpRaft.tla` never decreases), and
+  the binding only tolerates it (a reported commit at or below the model's is no step).
+- **Test:** `examples/dsverify/hraft/i68_commit_test.go` (build tag `i68regress`, since it fails until the
+  fix is made): `go test -tags i68regress -run TestI68 .` — `TestI68CommitIndexRegresses` fails on the
+  fork ("commit index moved back from 2 to 1"); `TestI68R5FollowerCommit`, their R5 reproducer ported to
+  the fork's stub transport, passes (it fails at upstream v1.8.0).
+- **Fix proposed, held** for the project lead (#68, question 3): R5's "only forward" form, which changes
+  `appendEntries` (a small re-proof of `Raft.appendEntries`, no statement change). This is our fork's
+  code, not upstream's, so it is recorded here, not in `issues/`.
+
 ## S5
 
 ### The state machine (batch 1)

@@ -1,0 +1,1 @@
+{"src": "traces/cuts.ndjson.gz", "a": 6711, "mid": ["{\"boot\":\"1794758508487620841\",\"e\":\"rpc.recv\",\"k\":6712,\"kind\":\"append\",\"node\":\"raft3\",\"req\":{\"commit\":343,\"prevLogIndex\":343,\"prevLogTerm\":15,\"term\":15},\"seq\":365,\"src\":\"raft1\"}"], "b": 6712, "c": 6732, "n": 6732, "op": "perturb"}

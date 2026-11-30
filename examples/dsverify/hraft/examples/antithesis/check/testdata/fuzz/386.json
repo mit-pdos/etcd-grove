@@ -1,0 +1,1 @@
+{"src": "traces/prevote.ndjson.gz", "a": 632, "mid": ["{\"boot\":\"1794618824499146992\",\"e\":\"rpc.send\",\"k\":633,\"kind\":\"append\",\"node\":\"raft3\",\"peer\":\"raft1\",\"req\":{\"entries\":[{\"term\":3,\"type\":\"barrier\",\"value\":\"\"}],\"prevLogIndex\":31,\"prevLogTerm\":3,\"term\":3},\"seq\":226}"], "b": 633, "c": 932, "n": 932, "op": "perturb"}

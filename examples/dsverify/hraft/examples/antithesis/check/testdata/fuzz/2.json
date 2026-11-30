@@ -1,0 +1,1 @@
+{"src": "traces/snap.ndjson.gz", "a": 1033, "mid": ["{\"boot\":\"1794853563419965768\",\"e\":\"rpc.recv\",\"k\":1034,\"kind\":\"append\",\"node\":\"raft1\",\"req\":{\"commit\":1,\"entries\":[],\"prevLogIndex\":0,\"prevLogTerm\":0,\"term\":2},\"seq\":285,\"src\":\"raft2\"}"], "b": 1034, "c": 1333, "n": 1333, "op": "perturb"}

@@ -1,0 +1,1 @@
+{"src": "traces/snap.ndjson.gz", "a": 4441, "mid": ["{\"boot\":\"1794853563419965768\",\"e\":\"log.store\",\"entries\":[{\"term\":5,\"type\":\"command\",\"value\":\"00000000000000c7fffffffffffffd03\"}],\"first\":262,\"k\":4442,\"node\":\"raft1\",\"seq\":1631}"], "b": 4442, "c": 4741, "n": 4442, "op": "perturb"}

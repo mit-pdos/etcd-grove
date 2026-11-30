@@ -17,6 +17,23 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `convert_underlying` lifted conversions to interface types (2026-11-29, #638 item 2b; etcd-grove#65)
+
+- **Limitation.** `CoreSemantics.convert_underlying` lifted any `under`-tagged `Convert` step at the underlying
+  types to a named type, including `convert_to_interface`'s at `U`, whose own rule at the named `N` keeps `N` as
+  the dynamic type: `any(N(x))` was both `mkOk N x` and `mkOk U x`, so `[go.Semantics]` proved `False` (at
+  `channel.Channel T`).
+- **Change.** Perennial `fix-2b/2026-11-30` (`f5be43244`, on `fc87579a1`; approved by Upamanyu): `convert_underlying`
+  takes `[NotInterface to_under]`, with `NotInterface` instances for the predeclared types
+  (`Theory/PostLifting.lean`); regression test `Perennial/Tests/NamedToInterface.lean`. Here: four proofs follow the
+  global instances (`AlarmType__String`, `Event_EventType__StringPtr`, `EtcdServer__adjustTicks`: a local instance
+  and the `wp_auto` it enabled removed; `healthNotifier__startServe`: `notInterface_int32` off in its section).
+- **Tags are not a semantic restriction.** `IsGoStepPureDetTagged` (`⤳[t]`) only directs instance search, and
+  anyone may tag a step (`EtcdErrorCmp`, uuid's `slice_array_step_under` do). So every step rule must be valid
+  when a lifting rule (`*_underlying`) applies it at a named type; the #65 audit checked this, and
+  `convert_to_interface` was the one exception, now excluded by `NotInterface`. A new step rule must keep it so.
+- **Status.** Prepared and gated; coordinator-E lands the Perennial side.
+
 ### `go.Semantics` proved `False`: `min`/`max` at every arity, builtins' `_underlying` equations (2026-11-29, mit-pdos/perennial#718, #719; etcd-grove#65)
 
 - **Limitation.** At Perennial `284d1037f`, `PredeclaredSemantics.min_unfold`/`max_unfold` held at every
