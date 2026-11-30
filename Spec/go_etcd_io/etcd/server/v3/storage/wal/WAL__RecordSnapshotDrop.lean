@@ -36,7 +36,7 @@ def walDropOps (pd : Option HardStateM) : List (WalOpG WalEnt) :=
 then `MustMarshalMessage(w.drop)`) encoded and synced, then `w.drop = nil`. The handle comes from
 `ReadAll` (`walOpenWFD … pd`, the pending drop its read decided). The update commits before the record is
 encoded (`walTail_append`). *Success*: the handle with no drop pending (`walOpenWFI`), `Q d`, and, for a
-drop written, the history `d.H ++ [.drop hs]` synced. *Error* (the encode's or the sync's): committed
+drop written, the history `d.H ++ [.drop hs]` synced and the handle's length bound at it (`walLenLb`). *Error* (the encode's or the sync's): committed
 (`Q d`), the handle lost, as `Save`'s. -/
 abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (P : WalPbIn GF) (Mr : WalMarshal) :
     Prop :=
@@ -50,7 +50,7 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (P : Wa
   {{ (err : GoInterface), RET #err;
       (⌜err = GoInterface.nil⌝ ∗ walOpenWFI P Mr w dir i ∗ ∃ d : WalDur, Q d ∗
           (match pd with
-           | some _ => WalFs.walSyncedLb dir i (d.H.length + 1)
+           | some _ => WalFs.walSyncedLb dir i (d.H.length + 1) ∗ WalFs.walLenLb w dir i (d.H.length + 1)
            | none => True)) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ ∃ d : WalDur, Q d) }}
 
