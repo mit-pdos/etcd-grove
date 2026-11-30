@@ -247,7 +247,7 @@ theorem server.wp_proof
   wp_start as ⟨#Hrepr, Hsh, Hboot, %Hb, Htt⟩
   iunfold antSrvShare at Hsh
   icases Hsh with ⟨%Hfacts, #Hra, #Hca, #Hlp, Hclaim⟩
-  obtain ⟨hss, hrun, hkit, hcss⟩ := Hfacts
+  obtain ⟨hss, hrun, hkit, hcss, harmP, hlawsP⟩ := Hfacts
   obtain ⟨hγK, hsrvs, hg, hcv, hfx⟩ := hrun
   iunfold srvBoot at Hboot
   icases Hboot with ⟨#Hmu, Hun, #Henv, #Hlog⟩
@@ -310,15 +310,19 @@ theorem server.wp_proof
   iapply wp_value'
   iapply fupd_wp
   iunfold drawClaim at Hclaim
-  imod Hclaim $$ [Hlc1 Hlc2 Hr1 Hr2] with ⟨#Hps, Hpc, #Hlaws⟩
+  imod Hclaim $$ [Hlc1 Hlc2 Hr1 Hr2] with ⟨#Hps, Hpc⟩
   · iframe Hlc1 Hlc2
     iapply (receipt_add 1 1).2
     iframe Hr1 Hr2
   imodintro
   iunfold srvPs at Hps
-  icases Hps with ⟨#Hinv, #Hch, #Hfr, #Hls⟩
+  icases Hps with ⟨#Hinv, #Hch, #Hfr, #Hls, #Hai, #Hext⟩
+  ihave Harm := harmP hG.goose_localGS.gooseExtsLocalGS hG.goose_localGS.goose_na_heapGS hG.goose_localGS.goose_go_stateGS hG.goose_localGS.goose_threadGS hG.goose_localGS.goose_crashGS $$ [Hinv Hai]
+  · iframe Hinv Hai
+  ihave #Hlaws := hlawsP hG.goose_localGS.gooseExtsLocalGS hG.goose_localGS.goose_na_heapGS hG.goose_localGS.goose_go_stateGS hG.goose_localGS.goose_threadGS hG.goose_localGS.goose_crashGS $$ [Hinv Hai Hext]
+  · iframe Hinv Hai Hext
   iunfold srvPiece at Hpc
-  icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, Harm, HR0, Hrole0, Hfl0, Hmir⟩
+  icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, HR0, Hrole0, Hfl0, Hmir⟩
   wp_auto
   -- the server's member of the deployment
   obtain ⟨mm, hmm⟩ : ∃ x, T.K.D.servers[j - 1]? = some x :=

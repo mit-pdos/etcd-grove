@@ -71,6 +71,8 @@ structure SrvT (GF : BundledGFunctors) [GooseExts] where
   R : SID → Nat → IProp GF
   roleR : SID → GoString → IProp GF
   flightR : SID → Loc → IProp GF
+  /-- (helper tp) what the start's laws' prover keeps of its choices, persistent (`srvLawsP`'s premise). -/
+  ext : IProp GF := iprop(True)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -173,14 +175,39 @@ def srvPiece (T : SrvT GF) (j : w64) : IProp GF :=
     durView T.γ (sidOf j) (1 : Qp).half 0 ∗
     termCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).term ∗
     logCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).log ∗ cidxCouple T.γ (sidOf j) 0 ∗
-    imgQ T.γ (sidOf j) (img0 T.γ.cv T.γ.g (sidOf j)) ∗ srvArm T j ∗
+    imgQ T.γ (sidOf j) (img0 T.γ.cv T.γ.g (sidOf j)) ∗
     T.R (sidOf j) 0 ∗ T.roleR (sidOf j) go!"follower" ∗ T.flightR (sidOf j) null ∗
     T.hk.elect.role (sidOf j) stFollower)
 
 /-- What every server learns of the draw: raft's invariant, the kit's draw at the whole cluster, the
 FSMs' frontier invariant and law. -/
 def srvPs (T : SrvT GF) : IProp GF :=
-  iprop(Inv T.γ ∗ chosen T.K.γc T.K.D.ns ∗ hraftnet.service.frInv T.γ T.fc ∗ hraftnet.service.linStep T.γ T.fc)
+  iprop(Inv T.γ ∗ chosen T.K.γc T.K.D.ns ∗ hraftnet.service.frInv T.γ T.fc ∗ hraftnet.service.linStep T.γ T.fc ∗
+    EtcdGrove.HraftAnt.antInv T.ac ∗ T.ext)
+
+/-- (helper tp) A machine's heap with the global ghost state and the Go local context of `hG`, and the given
+local ghost state (the start's shares are made at the start's heap; what mentions the heap is stated at every
+such heap instead of converted). -/
+abbrev heapAt (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
+    (Lthr : ThreadGS GF) (Lcr : CrashGS GF) : HeapGS HasLC.hasLC GF :=
+  ⟨hG.goose_globalGS, ⟨Lexts, hG.goose_localGS.goose_go_local_context, Lheap, Lgs, Lthr, Lcr⟩⟩
+
+/-- (helper tp) **The arm, at every heap** (`srvArm` from raft's invariant and the report protocol's): pure, so the
+start's share holds it at any machine's heap (the arm's resources are heap-local, so it cannot be converted). -/
+def srvArmP (T : SrvT GF) (j : w64) : Prop :=
+  ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
+    (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
+    (EtcdGrove.HraftAnt.antInv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T.ac ∗
+      Inv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T.γ ⊢ srvArm (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T j)
+
+/-- (helper tp) **The laws, at every heap** (`srvLaws` from raft's invariant, the report protocol's and the start's
+`ext`): pure, as `srvArmP` (the laws mention the heap: request points-to in the receive laws). -/
+def srvLawsP (T : SrvT GF) (j : w64) : Prop :=
+  ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
+    (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
+    (EtcdGrove.HraftAnt.antInv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T.ac ∗
+      Inv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T.γ ∗ □ T.ext ⊢
+      srvLaws (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T j)
 
 /-- **Server machine `j`'s share of the start** (`1 ≤ j ≤ n`), in the deployment `D` (its kit `T.K.D`):
 the world's services (`antSS`), the run's protocol (`runOk`), the collector's address serving the report
@@ -189,11 +216,12 @@ at `j`'s address; and its claim on the draw (`drawClaim`: two credits and two re
 of the draw, its piece, and the hypotheses on the start's choices, `srvLaws`, which hold of the drawn report
 protocol: helper tp). -/
 def antSrvShare (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) : IProp GF :=
-  iprop(⌜antSS T ∧ runOk T ∧ D.kit = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector⌝ ∗
+  iprop(⌜antSS T ∧ runOk T ∧ D.kit = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector ∧
+      srvArmP T (W64 (j : Int)) ∧ srvLawsP T (W64 (j : Int))⌝ ∗
     ([∗list] a ∈ T.K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W a) ∗
     net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W D.collector ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) T.K.W (T.K.D.srvA.getD (j - 1) go!"") [] [] ∗
-    drawClaim iprop(□ srvPs T ∗ srvPiece T (W64 (j : Int)) ∗ srvLaws T (W64 (j : Int))))
+    drawClaim iprop(□ srvPs T ∗ srvPiece T (W64 (j : Int))))
 
 end defs
 

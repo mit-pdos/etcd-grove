@@ -180,7 +180,7 @@ variable [tsem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumption
 variable (G : GooseGlobalGS .hasLC GF) (Lexts : Exts.LocalGS _ GooseInterp.interps GF)
   (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF)
 
-set_option maxHeartbeats 40000000 in
+set_option maxHeartbeats 4000000 in
 theorem antSrvShare_at (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) :
     antSrvShare (hG := atStart lctx G) T D j ⊢
       antSrvShare (hG := ⟨G, ⟨Lexts, lctx, Lheap, Lgs, Lthr, Lcr⟩⟩) T D j := by
