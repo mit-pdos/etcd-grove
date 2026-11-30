@@ -1020,3 +1020,17 @@ name `rvOfMsgL`):
 
 With (b), plan item 2's `rvOfMsgL y.ErrMsg'` clause needs no UID fact: on `invalidOutL`'s precondition answers
 it is `rvOfMsgL_preMsgL_cases`, so `0` or the stored object's revision (`≤ ks.rv`).
+
+### Handoff K10-23 (START HERE)
+
+1. Branch `k12a/2026-11-29`, head `86fa4a7df4` (option (b)) + this notes commit. Build of record `86fa4a7df4`:
+   fk-lean1, the 33 `etc/importers.py --leaves` of the changed files (incl. `k8s.all.TopLevelRobustness`,
+   `k8s.etcd3.Results`, `k8s.dist.Results`), exit 0, 0 errors, 13338 jobs; log `/shared/tmp/k10/build-k10-23.log`. No premise or exported statement changed; `Serve.spec`'s text unchanged; the single-process program
+   does not reach `rvOfMsg` (above).
+2. Next: plan items 2, 1, 3, 4, 5 (K10-21's list), none started in Lean beyond `rvOfMsgL_preMsgL_cases`.
+   Item 2 (pure, `etcd3/Inv` or a new defs module beside it): for `ks` whose item revisions are `≤ ks.rv`,
+   `OutRevsBelow (ks.rv + 2) x (kStep eD eU x ks).2`, case by case on `kStep` (Inv.lean:118) and `lOut`
+   (Inv.lean:153); the precondition answers (`invalidOutL`, `Err = 5`) by `rvOfMsgL_preMsgL_cases`, the
+   `preMsgL x o` clause by `rvStr` injectivity (both branches name `o`), `PreRV'.length < 32` from `RawOK`'s
+   / `RevsFrom`'s `≤ 8`.
+3. Stopped at the context budget (the coordinator's stop); no uncommitted work.
