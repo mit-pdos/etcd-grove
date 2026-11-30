@@ -891,9 +891,12 @@ the server's history invariant) and re-proves the two laws. -/
   -- the files' history `Hs` (the contract's pre, `srvFilesCH`), passed through: the reader's records
   -- (`walRead Hs = some σ`, what `ReadAll` computes; until then the eager fold `walOpenedH`'s), every
   -- record synced; the index bound and commit-le no longer asserted (the caller's, of `Hs`)
-  iprop((∃ (h : WalH GF), ⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ walHistH h Hs true ∗ ⌜walRead Hs = some σ⌝ ∗
-      walMetaIs h id cid ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
-      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length)) ∗
+  -- (R3-38, 2026-11-30, approved on #50 7265107536) the history after bootstrap's `RecordSnapshotDrop`
+  -- (`walRestartHist`: `Hs` with the drop record of the hard state read appended when the read left one
+  -- pending), synced; the read is `Hs`'s (`walRead_restartHist`)
+  iprop((∃ (h : WalH GF), ⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ walHistH h (walRestartHist Hs) true ∗
+      ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
+      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length)) ∗
     ⌜walReadFacts σ⌝)
 
 /-- **The read's pure facts** (I1-I4; the slot kept). -/

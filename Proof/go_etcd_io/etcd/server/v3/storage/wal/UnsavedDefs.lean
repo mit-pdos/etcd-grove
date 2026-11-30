@@ -39,6 +39,8 @@ one too). -/
 def walOpBlank : WalOp → Prop
   | .save h es => es = [] ∧ hsEmptyP h
   | .snap m _ => m.Index' = W64 0
+  -- (R3-38) a drop record makes `Unsaved` return `false` (unsaved.go:68)
+  | .drop _ => False
 
 /-- **A blank history**: every operation blank (`Unsaved`'s `true`). -/
 def walBlank (H : WalHist) : Prop := ∀ o ∈ H, walOpBlank o

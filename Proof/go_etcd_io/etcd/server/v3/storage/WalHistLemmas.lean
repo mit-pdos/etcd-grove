@@ -1494,7 +1494,7 @@ def walCommitLeFrom (τ : StorContents) (L : WalHist) (d : Bool := false) : Prop
 the kept records, folded from the start; raft's `committed ≤ lastIndex`, which every `Save`'s hard
 state keeps). -/
 def walCommitLe (I : WalHist) : Prop :=
-  walCommitLeFrom walFresh (I.filter (walKeep (uint.nat (walLastHS I).Commit')))
+  walCommitLeFrom walFresh ((walLive I).filter (walKeep (uint.nat (walLastHS I).Commit')))
 
 theorem walCommitLeFrom_append {τ τ1 : StorContents} {A B : WalHist} {d d1 : Bool}
     (h : walCommitLeFrom τ (A ++ B) d) (hA : walFoldChkD τ A d = some (τ1, d1)) :

@@ -41,6 +41,9 @@ structure WalMarshal where
   encState : HardStateM → List w8
   encSnap : SnapshotMetadataM → Bool → List w8
   snap0 : List w8
+  /-- (R3-38) a `SnapDropType` record's data, `snapDropMagic ++ MustMarshalMessage(h)`
+  (`RecordSnapshotDrop`, wal.go:979). -/
+  encDrop : HardStateM → List w8
 
 /-- **An operation's records**, as (type, data): `Save(h, es)` an entry record per entry, then the
 state record of `h` unless there are no entries and `h` is empty (the torn-`Save` fix, fork
@@ -52,6 +55,7 @@ def opDs (M : WalMarshal) : WalOp → List (w64 × List w8)
   | .save h es => es.map (fun e => (entryType, M.encEntry e)) ++
       (if es = [] ∧ hsEmptyP h then [] else [(stateType, M.encState h)])
   | .snap m al => [(snapshotType, M.encSnap m al)]
+  | .drop h => [(snapDropType, M.encDrop h)]
 
 /-- **The first file's header records** (`Create`, wal.go:174-183): the CRC record (data nil), the
 metadata `md`, the initial snapshot record. -/
@@ -134,6 +138,9 @@ theorem chainOk_recsOf {C : WalCodec} (hC : C.Ok) (M : WalMarshal) (md : List w8
     | snap m al =>
       simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at ho
       subst ho; exact absurd ht (by simp only; decide)
+    | drop h =>
+      simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at ho
+      subst ho; exact absurd ht (by simp only; decide)
 
 theorem length_chainRecs (C : WalCodec) (c : w32) (ds : List (w64 × List w8)) :
     (chainRecs C c ds).length = ds.length := by
@@ -213,6 +220,10 @@ theorem histCutRest_entry (M : WalMarshal) (H : WalHist) (n : Nat) :
         simp only [opDs, List.length_cons, List.length_nil] at hk
         have : n = 0 := by omega
         subst this; simp at hp
+      | drop h =>
+        simp only [opDs, List.length_cons, List.length_nil] at hk
+        have : n = 0 := by omega
+        subst this; simp at hp
 
 /-- **The entry records of `es`** (`(entryType, M.encEntry e)` each): a torn `Save`'s records before
 its state record (P6). -/
@@ -239,6 +250,10 @@ theorem histCutRest_pend (M : WalMarshal) (H : WalHist) (n : Nat) :
         rw [List.take_append_of_le_length (by simpa using hn), ← List.map_take]
         exact ⟨es.take n, rfl⟩
       | snap m al =>
+        simp only [opDs, List.length_cons, List.length_nil] at hk
+        have : n = 0 := by omega
+        subst this; exact ⟨[], by simp [pendDs]⟩
+      | drop h =>
         simp only [opDs, List.length_cons, List.length_nil] at hk
         have : n = 0 := by omega
         subst this; exact ⟨[], by simp [pendDs]⟩

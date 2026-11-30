@@ -91,8 +91,9 @@ needs only while `MaxWALFiles = 0` (the deployment's configuration, `srvMonitors
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
   iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walIdxLe (2 ^ 61 - 1) Hs ∧
-      d.metadata = walMetaEnc id cid ∧ d.sized = true ∧ (sized = true → walEntsSized d.H)⌝)
+    ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧
+      walIdxLe (2 ^ 61 - 1) Hs ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
+      (sized = true → walEntsSized d.H)⌝)
 
 instance walFilesC_timeless (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist)
     (sized : Bool) : Timeless (walFilesC (GF := GF) a id cid σ Hs sized) := by
