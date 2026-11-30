@@ -187,3 +187,4 @@ Run: NewChecker Checker__Next Checker__End =HraftCheck.State.step_within =HraftC
 
 # P4 (track)
 State__Replied: State__clone Event__e Event__kind Event__node State__pos Event__src Event__req AppendFact Bump setDone State__idx Event__peer State__Over Req__term State__SnapReq setPending State__SnapFacts compareAppend
+State__Step: Event__e State__Bind Event__node State__Replied State__Track Event__kind SetAdd Event__role SetRemove State__idx State__Replaces Event__index setInt Event__to BootSnapIndex Event__lastIndex State__JunkAt State__Notes Set__Minus Set__Union
