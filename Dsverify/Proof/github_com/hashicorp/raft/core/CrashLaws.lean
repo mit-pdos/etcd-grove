@@ -2642,13 +2642,12 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
   ihave ⟨%heq, Hpw, Hv, Hst, Htp, -, -, Hro, -⟩ := winRes_back γ rc i s s' (.term tp) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
-  ihave Hk := Hk $$ Hro Hpost
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.term tp)) $$ Hpw
   iapply (stableWrite_auH γ rc i (fun D0 => { D0 with ints := D0.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) })
     (.setU (go!"CurrentTerm" : List w8) (uint.nat (W64 tv)))
     iprop(srvV rc s' ∗ stVS rc D g ∗ pendHyps γ i s' (.term tp) ∗ (|==> ghostVar rc.dur.pw 1 (none : Option Pend)) ∗
       ghostVar rc.dur.role (1 : Qp).half st ∗
-      (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvVP rc s' (some tp) none -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ winPost rc.hk i s' (.term tp) -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvVP rc s' (some tp) none -∗
         stVS rc { D with ints := D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) } g ={⊤ \ ↑storeN}=∗ Ψ)) Ψ) $$ Hd [Hv Hst Htp Hpw Hro Hk]
   · iframe
   iintro %X Hc ⟨Hv, Hst, Htp, Hpw, Hro, Hk⟩ Har
@@ -2693,7 +2692,7 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
   -- (#68 H2b, helper lc) a term step is recorded by a role other than `Leader`
   ihave ⟨Htv, Hro⟩ := tvOwn_some γ rc i s'.term none tp (1 : Qp).half st hnl $$ [Htv Hro]
   · iframe
-  ihave Hk := Hk $$ Hro
+  ihave Hk := Hk $$ Hro Hpost
   imodintro
   iexists ({ X with D := { X.D with ints := X.D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) }, tp := some tp })
   isplitl [Ho Hdv Hlc Htc Hcc Hsv Hst0 Htv Hcv Hcomp Hpend Htp Hdp Hla Hbp Him]

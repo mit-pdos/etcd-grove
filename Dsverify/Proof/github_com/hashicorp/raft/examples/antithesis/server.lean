@@ -322,7 +322,7 @@ theorem server.wp_proof
   ihave #Hlaws := hlawsP hG.goose_localGS.gooseExtsLocalGS hG.goose_localGS.goose_na_heapGS hG.goose_localGS.goose_go_stateGS hG.goose_localGS.goose_threadGS hG.goose_localGS.goose_crashGS $$ [Hinv Hai Hext]
   · iframe Hinv Hai Hext
   iunfold srvPiece at Hpc
-  icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, HR0, Hrole0, Hfl0, Hmir, HrcI⟩
+  icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, HR0, Hrole0, Hfl0, Hmir, Hready, HrcI⟩
   wp_auto
   -- the server's member of the deployment
   obtain ⟨mm, hmm⟩ : ∃ x, T.K.D.servers[j - 1]? = some x :=
@@ -637,7 +637,7 @@ theorem server.wp_proof
   wp_apply (wp_NewRaft hTB cp c _ _ _ ⟨_, #snp⟩ _ ch T.γ (sidOf (W64 (j : Int)))
       (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) _ (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) t)
     $$ [$Hcp $HFSM $HLH $HSH $HSS $Hsnn $Heof $HT $Hinv $Himg $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
-      $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $Hmir] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, %Hrnn⟩
+      $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $Hmir $Hready] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, %Hrnn⟩
   · isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, hresp, hrole⟩
     isplitr; · ipureintro; exact tracer.tfsm_fsmNotBatching f
     isplitr; · ipureintro; go_type_set

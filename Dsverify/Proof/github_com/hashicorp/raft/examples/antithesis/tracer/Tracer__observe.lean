@@ -43,7 +43,7 @@ theorem Tracer.observe.wp_proof (wp_flushReply : Tracer.flushReply.spec (GF := G
   iStructNamed Hob
   wp_auto
   iunfold github_com.hashicorp.raft.obsRole at Hrole
-  icases Hrole with (%Hnot | ⟨%st, ⟨%Hd, %Hst⟩, Hw⟩)
+  icases Hrole with (%Hnot | ⟨%st, ⟨%Hd, %Hst⟩, Hw, %k, Hdue, Hk⟩)
   · cases d with
     | nil =>
       wp_auto
@@ -76,8 +76,8 @@ theorem Tracer.observe.wp_proof (wp_flushReply : Tracer.flushReply.spec (GF := G
     try wp_auto
     wp_apply wp_roleName st
     iunfold obsLaw at Hlaw
-    ihave Hstep := Hlaw $$ %s %st Harg Hw
-    wp_apply wp_reportRole t tc γa (roleNameV (uint.nat st)) _ $$ [$Ht $Hstep] as ⟨Harg, Hw⟩
+    ihave Hstep := Hlaw $$ %s %st %k Harg Hw Hdue Hk
+    wp_apply wp_reportRole t tc γa (roleNameV (uint.nat st)) _ $$ [$Ht $Hstep] as ⟨Harg, Hw, %k', Hdue, %hk'⟩
     try wp_auto
     iapply HΦ
     iframe Harg
@@ -89,7 +89,10 @@ theorem Tracer.observe.wp_proof (wp_flushReply : Tracer.flushReply.spec (GF := G
     iright
     iexists st
     iframe Hw
-    ipureintro; exact ⟨rfl, Hst⟩
+    isplitr
+    · ipureintro; exact ⟨rfl, Hst⟩
+    iexists k'; iframe Hdue
+    unfold github_com.hashicorp.raft.obsDueOk; ipureintro; exact hk'
 end proof
 
 end github_com.hashicorp.raft.examples.antithesis.tracer

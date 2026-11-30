@@ -199,7 +199,7 @@ def srvPiece (T : SrvT GF) (j : w64) : IProp GF :=
     logCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).log ∗ cidxCouple T.γ (sidOf j) 0 ∗
     imgQ T.γ (sidOf j) (img0 T.γ.cv T.γ.g (sidOf j)) ∗
     T.R (sidOf j) 0 ∗ T.roleR (sidOf j) go!"follower" ∗ T.flightR (sidOf j) null ∗
-    T.hk.elect.role (sidOf j) stFollower ∗ T.rcInit (sidOf j))
+    T.hk.elect.role (sidOf j) stFollower ∗ T.hk.elect.ready (sidOf j) ∗ T.rcInit (sidOf j))
 
 /-- What every server learns of the draw: raft's invariant, the kit's draw at the whole cluster, the
 FSMs' frontier invariant and law. -/

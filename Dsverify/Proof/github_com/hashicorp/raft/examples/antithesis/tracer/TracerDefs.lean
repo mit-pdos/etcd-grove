@@ -193,8 +193,8 @@ as `roleStep` does. (helper rp) The peek is also lent the `state` cell's half of
 window's. -/
 def syncStep (tc : TracerCtx GF) (Q : IProp GF) : IProp GF :=
   iprop(∀ old : GoString, tc.roleR old -∗ ∀ st : w32,
-    tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half st ={⊤ \ ↑stateN}=∗
-    tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half st ∗
+    tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st ={⊤ \ ↑stateN}=∗
+    tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st ∗
     roleStep1 tc old (roleNameV (uint.nat st)) Q)
 
 /-- (helper rp) **`Attach` has run** (persistent): the `attached` channel is closed (its broadcast `.Done`),
