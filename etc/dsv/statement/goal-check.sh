@@ -10,7 +10,9 @@
 #      examples/lib/, models/, the main tree's Spec/ and Proof/, etc/ but the kit file and its prophecy
 #      patches; the lakefile, manifest and toolchain) are the challenge commit's, byte for byte;
 #   2. `lake build` of the goal's module succeeds;
-#   3. `#print axioms` of the goal: Lean's three (propext, Classical.choice, Quot.sound), nothing else;
+#   3. `#print axioms` of the goal: Lean's three (propext, Classical.choice, Quot.sound) and, of the
+#      challenge's axiom allowlist (challenge.conf's `allowed_axioms=` lines, from KITGEN `allowed_axioms`;
+#      notes/dsv-kitgen.md, "The axiom allowlist"), any; nothing else;
 #   4. the non-vacuity module builds, if CLAUDE.md names one; the kitlibs-check (etc/kitlibs-check.py,
 #      or its old name etc/premcheck.py) accepts, if the challenge has one;
 #   5. every check CLAUDE.md lists passes (run from the project, whose etc/ step 1 holds to the export's).
@@ -46,10 +48,12 @@ challenge_done() {
     t=$(mktemp -d); printf 'import %s\n#print axioms %s\n' "$sol" "$thm" >"$t/Ax.lean"
     out=$(lake env lean "$t/Ax.lean" 2>&1); rm -rf "$t"; echo "$out" | sed 's/^/  /' | head -10
     local ax; ax=$(echo "$out" | tr -d '\n' | sed -n "s/.*depends on axioms: \[\([^]]*\)\].*/\1/p" | tr ',' '\n' | sed 's/ //g' | grep -v '^$' | sort)
+    local allowed extra; allowed=$(printf '%s\n' propext Classical.choice Quot.sound; sed -n 's/^allowed_axioms=//p' "$conf")
+    extra=$(echo "$ax" | grep -vxF -f <(echo "$allowed"))
     if echo "$out" | grep -q "does not depend on any axioms"; then echo "PASS $thm depends on no axioms"
-    elif [ -n "$ax" ] && [ -z "$(echo "$ax" | grep -vxE 'propext|Classical.choice|Quot.sound')" ]; then
-        echo "PASS $thm depends on Lean's axioms only: $(echo $ax)"
-    else echo "FAIL $thm's axioms: $(echo $ax) (only propext, Classical.choice, Quot.sound are allowed)"; fail=1; fi
+    elif [ -n "$ax" ] && [ -z "$extra" ]; then
+        echo "PASS $thm depends on allowed axioms only: $(echo $ax)"
+    else echo "FAIL $thm's axioms: $(echo $ax) (not allowed: $(echo $extra); allowed: $(echo $allowed))"; fail=1; fi
     # 4. non-vacuity, kitlibs-check
     local nv; nv=$(g show "$cc:CLAUDE.md" | sed -n 's/.*the non-vacuity module builds: `\([^`]*\)`.*/\1/p' | head -1)
     if [ -n "$nv" ]; then
