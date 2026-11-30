@@ -724,3 +724,31 @@ sessions, full builds (`Inv`/`Abs` in every WAL client's cone); TCB collections 
 must stay identical (no axiom, no trusted text: `CrashTo`/`Abs` are defs). Order: §15.0 (pure, with the coordinator's
 decision on `RestEnc`), §15.3 + §15.4 (invariant, build), then the ledger entry and the two specs with §15.5, then
 stage 4.
+
+## 16. W1T-10 (2026-11-30): stage 3 started (ledger, `tailStop`'s stage-3 form)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`. §15 approved by etcd-grove-03 (2026-11-30): `RestEnc` inside
+`PendStopW`; `TailMetaRT` for `ZeroToEnd.specWalTail`'s premise; the §15.2 spec changes. Done:
+
+- `a0a7734e4e` the §15.1 ledger entry in `notes/specs-only/ledger.md` (decision recorded).
+- `827f227a1d` §15.0's pure part: `RecEnc`, `RestEnc`, `PendStopW`, `restEnc_of_ne`, `PendStop.toW` (`Abs.lean`, after
+  `pendStop_nil`); `PendStopW.toT`, `pendStopW_dichotomy`, `PendStopW.strong` (`TailTorn.lean`). Checked; full build
+  (id in STATUS). `tailStop` itself is still the strong `PendStop`: switching it to `PendStopW` is the LAST step of
+  stage 3 (it breaks `WalAbsD.not_tailTorn`, which the scaffold uses until §15.5 replaces them).
+- **Stage-5 obligation (new, record kept here and in the ledger's decision):** `RestEnc` at the crash, from W1's
+  `W1Bytes` moment clause; fallback §4 option (E), the user's call.
+
+Not started, in order: (a) §15.3 `TornOk`: `walTornRes T M tt` / `walLentRes T Ls tt` (`Inv.lean:1026,1074`; 126
+mentions in `Inv`, ~80 in 22 other files: `grep -c 'walLentRes\|walTornRes'`), `walTailsRes` passing
+`tornIn C Mr s Ls`; each of the 19 `walTornRes_change` uses gets its side condition (key/kind-`false` holder:
+`dir ∉ Tc` by `TornReg`, and `tornIn` changes only at `dir`). Suggest a generic
+`walTornRes_change (h : ∀ Tc, TornReg T M Tc → (∀ d ∈ Tc, tt d) → TornReg T' M' Tc ∧ ∀ d ∈ Tc, tt' d)` first, then
+one specialised lemma per step kind. (b) §15.4 `TailMetaRT` + its discharge in `WAL__ReadAll`. (c) VSE's torn
+branch (riskiest: loop past the `Type`-0 head with `RestEnc` + `U.Ok Mr`), the insertion into `Tc`, the three specs
+per §15.2, the §15.5 scaffold replacements, `Link` (`etc/gen-link.py --walfs`), then `tailStop := PendStopW`.
+
+For `tornOk_repair` (§15.3, Repair's truncate) the pure `walDecodeFrom_take_stop` needs `decStep_of_append`
+(`decStep_append`'s converse: an accepted step within a prefix is accepted on the prefix). A first attempt timed
+out in `simp only at h hd` after `unfold decStep` (the `rcases hd :` form); WIP text
+`/shared/tmp/w1type/decStep_of_append-wip.lean`. Try instead proving it from a "decStep reads only
+`bs.take (off+len)`" lemma, or unfolding only `h` and rewriting `hd` with `decStep_eq`.
