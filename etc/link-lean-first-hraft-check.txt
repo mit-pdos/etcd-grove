@@ -175,6 +175,9 @@ State__SeeCommit: State__LedCommit State__clone setInt factsHas State__PrevOk St
 State__Send: Set__Has State__idx Event__kind Event__req VoteFact factsHas State__Over Req__term PreVoteFact State__PreVoteRequest Fact__Equal State__SendPreVote State__clone Event__peer TimeoutNowFact State__SendTimeoutNow State__FromLed State__SendAppendWithCommit State__SnapReq Req__index Req__lastTerm At
 State__Reply: Set__Has State__clone State__idx Event__kind Event__resp Resp__granted Event__req Req__term Event__src votesHas factsAdd State__commitMove Resp__term PreVoteFact State__UpToDate factsHas PreGrantFact State__TimeoutNow Resp__success AppendFact State__PrevOk State__HasFirst AckFact State__confirmAck State__moved Event__commit setInt State__LateCommit Installable Req__index
 
+# P2 (boot)
+State__FirstDiff: At
+
 # P3 (rep): the templates (TermAt .. State.BecomeFollower), binding.go's GC part and dispatch, check.go
 TermAt:
 SubSeq:
