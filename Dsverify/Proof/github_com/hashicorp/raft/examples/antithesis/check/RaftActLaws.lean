@@ -134,6 +134,16 @@ theorem adoptPred_lt (s : State) {k j : Nat} {t : Int} (hlt : s.currentTerm[j]! 
   have : ¬ (s.currentTerm[j]! ≥ t) := by omega
   rw [decide_eq_false this, Bool.and_false]
 
+/-- `SubSeq`'s result is no longer than the sequence. -/
+theorem subSeq_length_le {s r : List Entry} {m n : Int} (h : subSeq s m n = .ok r) : r.length ≤ s.length := by
+  unfold subSeq at h
+  split at h
+  · cases h; simp
+  · split at h
+    · exact absurd h (evalError_ne_ok _ _)
+    · cases h
+      simp only [List.length_take, List.length_drop]; omega
+
 end HraftCheck
 end EtcdGrove
 end Perennial
