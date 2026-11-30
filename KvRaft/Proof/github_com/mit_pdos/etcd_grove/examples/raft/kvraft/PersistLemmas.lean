@@ -93,7 +93,7 @@ def kdPendOut : Option (GName × RaftState × Qp) → IProp GF
 
 /-- The encoding of a file `openStorage` accepts, which holds `S`, holds `S`. -/
 theorem fileHolds_some (γ : KdNames) (S : RaftState) (M : StorFile) (hM : KdFileOk M)
-    (hS : StorageHolds S (kdContents (some M))) :
+    (hS : StorageHoldsTV S (kdContents (some M))) :
     kdSnapCert (GF := GF) γ M.snap ⊢ fileHolds γ S (some (encStor M)) := by
   iintro #Hcert
   iunfold fileHolds
@@ -111,7 +111,7 @@ its node existentially (`kdFileState`); the writer recognizes it by the saved pr
 at the rename (`γr`), which costs the sync a second later credit. -/
 theorem kd_writeAU (γ : KdNames) (id : w64) (n : NodeH) (ph : KdDmuNames) (q : Qp) (S : RaftState)
     (o : Option StorFile) (M : StorFile) (pb : Option (GName × RaftState × Qp)) (Ψ0 : IProp GF)
-    (hM : KdFileOk M) (hS : StorageHolds (pbTarget S pb) (kdContents (some M))) :
+    (hM : KdFileOk M) (hS : StorageHoldsTV (pbTarget S pb) (kdContents (some M))) :
     ⊢ kdFileInvK γ id ph.fl -∗ nodeArm n γ.r.cluster ph.fl.x -∗ kdWriter ph.fl S o -∗ £ 1 -∗ £ 1 -∗
       kdRunKeep γ n q pb -∗ kdSnapCert γ M.snap -∗ kdPendIn γ id n S pb -∗
       (kdWriter ph.fl (pbTarget S pb) (some M) -∗ nodeRunning n γ.r.cluster kdRaftN (pbQ q pb) -∗
@@ -418,7 +418,7 @@ theorem wp_kd_write (wp_Write : github_com.mit_pdos.etcd_grove.examples.lib.dura
     (γ : KdNames) (id : w64) (n : NodeH) (ph : KdDmuNames) (st st' : NodeDriverState) (ms : List QMsg)
     (w w' : KdWst) (mv : Option KdMove) (q qc : Qp) (I : StorFile) (o : Option StorFile)
     (Hstep : KdStepOk st st' w mv w') (hI : KdFileOk I)
-    (hS : StorageHolds (w'.S st st') (kdContents (some I)))
+    (hS : StorageHoldsTV (w'.S st st') (kdContents (some I)))
     (Hdf : ph.fl.df.Ok) (Hdl : (encStor I).length < 2 ^ 63) :
     ⊢ ∀ Φ : val → IProp GF,
       isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.durable -∗

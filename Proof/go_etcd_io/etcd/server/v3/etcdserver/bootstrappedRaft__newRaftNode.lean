@@ -209,8 +209,10 @@ theorem bootstrappedRaft.newRaftNode.wp_proof
       subst HSS
       iframe Hrst
       -- (2026-11-29) the records' commit is at least their base (`StorageHoldsHF`): raft restarts at
-      -- their own hard state
-      iExactEq Hdrv; rw [StorContents.rhs_of_le σ Hhold.2.2.2.2.2.1]; rfl
+      -- their own hard state (2026-11-30: with `S`'s term and vote, the records', `rhsAt_of_tv`)
+      iExactEq Hdrv
+      rw [StorContents.rhsAt_of_tv Hhold.2.2.2.1 Hhold.2.2.2.2.1, StorContents.rhs_of_le σ Hhold.2.2.2.2.2.1]
+      rfl
   (try wp_auto)
   -- `raftStatus = n.Status` under `raftStatusMu`
   iunfold rnRaftStatusOk at Hrs

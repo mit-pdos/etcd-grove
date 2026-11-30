@@ -36,10 +36,10 @@ variable [GooseExts]
 /-- **A commit-only batch on stored contents**: the durable state's term and vote kept, its commit
 moved to one at least the stored one; contents that held it hold the new one. -/
 theorem holds_commit_only (S : RaftState) (σ : StorContents) (h : HardStateM)
-    (Hh : StorageHolds S σ) (Ht : h.Term' = S.term) (Hv : h.Vote' = S.vote)
+    (Hh : StorageHoldsTV S σ) (Ht : h.Term' = S.term) (Hv : h.Vote' = S.vote)
     (Hc : σ.commit ≤ uint.nat h.Commit') (Hb : σ.b ≤ uint.nat h.Commit')
     (Hs : ∀ sv, σ.snap = some sv → uint.nat sv.Metadata'.Index' ≤ uint.nat h.Commit') :
-    StorageHolds (readyDurable S h none []) σ := by
+    StorageHoldsTV (readyDurable S h none []) σ := by
   obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩ := Hh
   unfold readyDurable
   simp only [Option.map_none, RaftState.next, appendEnts]
@@ -102,7 +102,7 @@ theorem contents_commit_only (S : RaftState) (o : Option StorFile) (M : StorFile
       uint.nat f.snap.Metadata'.Index' ≤ uint.nat M.snap.Metadata'.Index')
     (HMok : KdFileOk M) (Hmc : KdImgC M c) (Hc : uint.nat c.Commit' ≤ uint.nat h'.Commit')
     (Ht : h'.Term' = S.term) (Hv : h'.Vote' = S.vote) :
-    StorageHolds S (kdContents o) → StorageHolds (readyDurable S h' none []) (kdContents o) := by
+    StorageHoldsTV S (kdContents o) → StorageHoldsTV (readyDurable S h' none []) (kdContents o) := by
   intro Hh
   have Hsc := img_snap_le_c M c HMok Hmc
   obtain ⟨⟨-, -, Hmc1⟩, Hmc2, -⟩ := Hmc
@@ -148,7 +148,7 @@ theorem kd_claim_idle (γ : KdNames) (id : w64) (n : NodeH) (g : GName) (S S0 : 
     (M : StorFile) (pz : KdPhase) :
     ghostVar g (1 : Qp).half ((none : Option GName), S) ∗ kdPhaseInv (GF := GF) γ id n g S0 M pz ⊢
       ghostVar g (1 : Qp).half ((none : Option GName), S) ∗ ghostVar g (1 : Qp).half ((none : Option GName), S) ∗
-        ⌜pz = KdPhase.idle ∧ S0 = S ∧ StorageHolds S (kdContents (some M))⌝ := by
+        ⌜pz = KdPhase.idle ∧ S0 = S ∧ StorageHoldsTV S (kdContents (some M))⌝ := by
   cases pz with
   | idle =>
     simp only [kdPhaseInv]
@@ -165,7 +165,7 @@ half) without a write; the file kept, which holds the new state (`Hfile`: its co
 theorem kd_enter_now (γ : KdNames) (id : w64) (n : NodeH) (fl : KdFileNames) (S : RaftState)
     (o : Option StorFile) (stI stI' : NodeDriverState) (qs : List QMsg)
     (HS : stI.durable = S) (Ho : ∀ f, o = some f → StorWf f)
-    (Hfile : StorageHolds S (kdContents o) → StorageHolds stI'.durable (kdContents o)) :
+    (Hfile : StorageHoldsTV S (kdContents o) → StorageHoldsTV stI'.durable (kdContents o)) :
     £ 1 ∗ notCrashed ∗ kdFileInvK γ id fl ∗ kdWriter fl S o ∗
       readyEnter n γ.r.cluster kdRaftN id stI stI' qs ∗ nodeRunning n γ.r.cluster kdRaftN (1 : Qp).half
       ={⊤}=∗

@@ -658,7 +658,7 @@ theorem Replica.run.wp_proof
       rw [← HsA] at HA
       obtain ⟨AI, HAd⟩ : ∃ AI, saveAfter M none ch h k es = AI := ⟨_, rfl⟩
       rw [HAd] at HA HsA ⊢
-      have HAok : KdFileOk AI ∧ StorageHolds st0'.durable (kdContents (some AI)) := by rw [Hd0']; exact HA
+      have HAok : KdFileOk AI ∧ StorageHoldsTV st0'.durable (kdContents (some AI)) := by rw [Hd0']; exact HA
       have HAprev : AI.prev = M.prev := by rw [HsA, imgAppend_prev]; rfl
       have HAsnap : AI.snap = M.snap := by rw [HsA, imgAppend_snap]; rfl
       have HAhs : AI.hs = if ch then h else M.hs := by rw [HsA, imgAppend_hs]; rfl
@@ -1508,7 +1508,7 @@ theorem Replica.run.wp_proof
           (!decide (h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0)) h
           (uint.nat lo.snap.Metadata'.Index' + 1) es = AI := ⟨_, rfl⟩
       rw [HAd] at HA HsA ⊢
-      have HAok : KdFileOk AI ∧ StorageHolds st0'.durable (kdContents (some AI)) := by
+      have HAok : KdFileOk AI ∧ StorageHoldsTV st0'.durable (kdContents (some AI)) := by
         rw [Hd0', Hph1]; simpa [readyDurable] using HA
       have HAprev : AI.prev = lo.snap.Metadata'.Index' := by rw [HsA, imgAppend_prev]; rfl
       have HAsnap : AI.snap = lo.snap := by rw [HsA, imgAppend_snap]; rfl
