@@ -37,6 +37,31 @@ theorem pos_none {α : Type} (p : α → Bool) (xs : List α)
   have := List.all_eq_true.1 h y hy
   simpa using this
 
+/-- `setAdd` adds at most one element. -/
+theorem setAdd_len (s : SSet) (x : Str) : (setAdd s x).length ≤ s.length + 1 := by
+  unfold setAdd
+  simp only
+  split
+  · omega
+  · simp only [List.length_append, List.length_take, List.length_cons, List.length_drop]
+    omega
+
+/-- A fold that adds at most one element per step adds at most one per element. -/
+theorem fold_len_le {α : Type} (f : SSet → α → SSet) (hf : ∀ o x, (f o x).length ≤ o.length + 1) :
+    ∀ (l : List α) (init : SSet), (l.foldl f init).length ≤ init.length + l.length
+  | [], _ => by simp
+  | x :: l, init => by
+    simp only [List.foldl_cons, List.length_cons]
+    have h1 := fold_len_le f hf l (f init x)
+    have h2 := hf init x
+    omega
+
+/-- A fold over a prefix one longer. -/
+theorem fold_take_succ {α β : Type} (f : β → α → β) (b : β) (l : List α) (n : Nat) (y : α)
+    (h : l[n]? = some y) : (l.take (n + 1)).foldl f b = f ((l.take n).foldl f b) y := by
+  rw [List.take_add_one, h]
+  simp
+
 end HraftCheck
 end EtcdGrove
 end Perennial
