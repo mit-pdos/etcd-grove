@@ -736,72 +736,6 @@ theorem exists_max {α : Type} (P : α → Prop) (f : α → Int) :
 
 /-! ## The tokens survive `GC` -/
 
-theorem tokOk_gc {S S' : State} (hn : ∀ m ∈ S.msgs, Named S.cfg m) (h : S.gc = .ok S') (t : Tok)
-    (ht : TokOk S t) : TokOk S' t := by
-  obtain ⟨g, hg⟩ := garbage_ok S hn
-  rw [gc_eq hg] at h
-  cases h
-  have keep : ∀ m ∈ S.msgs, m ∈ (gcState S g).msgs ∨ S.isGarbage m = .ok true := by
-    intro m hm
-    by_cases hk : m ∈ (gcState S g).msgs
-    · exact Or.inl hk
-    · exact Or.inr (garbage_true hg hm hk)
-  cases t with
-  | term n x => exact ht
-  | leader n T => exact ht
-  | vote j T c => exact ht
-  | ready n => exact ht
-  | fact m =>
-    unfold TokOk at ht ⊢
-    by_cases h1 : m.type = go!"vote"
-    · simp only [h1, ↓reduceIte] at ht ⊢
-      rcases ht with hm | ho
-      · rcases keep m hm with hk | hk
-        · exact Or.inl hk
-        · have := isGarbage_vote (S := S) h1 hk
-          exact Or.inr this
-      · exact Or.inr ho
-    by_cases h2 : m.type = go!"timeoutnow"
-    · simp +decide only [h2, ↓reduceIte] at ht ⊢
-      exact gc_keeps_timeoutnow S _ (gc_eq hg) m ht h2
-    by_cases h3 : m.type = go!"grant"
-    · simp +decide only [h3, ↓reduceIte] at ht ⊢
-      rcases ht with hm | ho
-      · rcases keep m hm with hk | hk
-        · exact Or.inl hk
-        · have := isGarbage_grant (S := S) h3 hk
-          exact Or.inr this
-      · exact Or.inr ho
-    by_cases h4 : m.type = go!"pregrant"
-    · simp +decide only [h4, ↓reduceIte] at ht ⊢
-      rcases ht with hm | ho
-      · rcases keep m hm with hk | hk
-        · exact Or.inl hk
-        · have := isGarbage_pregrant (S := S) h4 hk
-          exact Or.inr this
-      · exact Or.inr ho
-    by_cases h5 : m.type = go!"ack"
-    · simp +decide only [h5, ↓reduceIte] at ht ⊢
-      rcases ht with ⟨a, ha, hat, has, had, hatm, hai⟩ | ho
-      · obtain ⟨b, hb, hPb, hab, hmax⟩ := exists_max (SameAck m) (fun x => x.index) S.msgs a ha
-          ⟨hat, has, had, hatm⟩
-        have hab' : a.index ≤ b.index := hab
-        rcases keep b hb with hk | hk
-        · exact Or.inl ⟨b, hk, hPb.1, hPb.2.1, hPb.2.2.1, hPb.2.2.2, by omega⟩
-        · rcases isGarbage_ack hPb.1 hk with ⟨hc, hl⟩ | ⟨c, hc, hPc, hci⟩
-          · right
-            rw [hPb.2.2.1] at hc hl
-            rw [hPb.2.2.2] at hl
-            have hc' : (gcState S g).commitIndex[posN (gcState S g) m.dst]! =
-                S.commitIndex[posN S m.dst]! := rfl
-            exact ⟨by omega, hl⟩
-          · have hPc' : SameAck m c := ⟨hPc.1, hPc.2.1.trans hPb.2.1, hPc.2.2.1.trans hPb.2.2.1,
-              hPc.2.2.2.trans hPb.2.2.2⟩
-            have : c.index ≤ b.index := hmax c hc hPc'
-            omega
-      · exact Or.inr ho
-    simp only [h1, h2, h3, h4, h5, ↓reduceIte] at ht
-
 /-! ## What `Sim` gives -/
 
 theorem nameOf_inj {i j : SID} (h : nameOf i = nameOf j) : i = j := by
@@ -991,6 +925,100 @@ theorem gcStar_keeps_counted {S S₁ : State} (h : GcStar S S₁) {m : Fact} {k 
     obtain ⟨h1, h2⟩ := gc_keeps_counted hgc ht hk hterm hm hc
     exact ih (by rw [hfr1]; exact hk) (by rw [hfr1]; exact hterm) h1 h2
 
+/-- `over t`: every term above `t`. -/
+theorem over_get {S : State} {t : Int} (h : S.over t = true) {k : Nat} (hk : k < S.currentTerm.length) :
+    S.currentTerm[k]! > t := by
+  unfold State.over at h
+  rw [List.all_eq_true] at h
+  have := h _ (List.getElem_mem hk)
+  rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hk]
+  simpa using this
+
+/-- A recorded leader's name is a server's, with its term. -/
+theorem leader_pos {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    (hP : PInv σ) {l : LeaderRec} (hl : l ∈ S.leaders) : posN S l.server < S.currentTerm.length := by
+  obtain ⟨ℓ, T, rfl, hT⟩ := hS.leaders l hl
+  have hP' := hP
+  unfold PInv at hP'
+  obtain ⟨-, hLead, -⟩ := hP'
+  unfold ILeaders at hLead
+  have hℓ : ℓ ∈ σ.srvs := (hLead.1 T ℓ hT).1
+  obtain ⟨k, hk⟩ := hS.nodes ℓ hℓ
+  show posN S (nameOf ℓ) < _
+  rw [posN_of_idx (idx_node hS hk.1)]
+  exact (List.getElem?_eq_some_iff.mp hk.2.2.1).1
+
+theorem tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    (hP : PInv σ) (h : S.gc = .ok S') (t : Tok) (ht : TokOk S t) : TokOk S' t := by
+  have hn := named_of_sim hS hP
+  obtain ⟨g, hg⟩ := garbage_ok S hn
+  rw [gc_eq hg] at h
+  cases h
+  have keep : ∀ m ∈ S.msgs, m ∈ (gcState S g).msgs ∨ S.isGarbage m = .ok true := by
+    intro m hm
+    by_cases hk : m ∈ (gcState S g).msgs
+    · exact Or.inl hk
+    · exact Or.inr (garbage_true hg hm hk)
+  cases t with
+  | term n x => exact ht
+  | leader n T => exact ht
+  | vote j T c => exact ht
+  | ready n => exact ht
+  | fact m =>
+    unfold TokOk at ht ⊢
+    by_cases h1 : m.type = go!"vote"
+    · simp only [h1, ↓reduceIte] at ht ⊢
+      rcases ht with hm | ho
+      · rcases keep m hm with hk | hk
+        · exact Or.inl hk
+        · have := isGarbage_vote (S := S) h1 hk
+          exact Or.inr this
+      · exact Or.inr ho
+    by_cases h2 : m.type = go!"timeoutnow"
+    · simp +decide only [h2, ↓reduceIte] at ht ⊢
+      exact gc_keeps_timeoutnow S _ (gc_eq hg) m ht h2
+    by_cases h3 : m.type = go!"grant"
+    · simp +decide only [h3, ↓reduceIte] at ht ⊢
+      rcases ht with hm | ho
+      · rcases keep m hm with hk | hk
+        · exact Or.inl hk
+        · have := isGarbage_grant (S := S) h3 hk
+          exact Or.inr this
+      · exact Or.inr ho
+    by_cases h4 : m.type = go!"pregrant"
+    · simp +decide only [h4, ↓reduceIte] at ht ⊢
+      rcases ht with hm | ho
+      · rcases keep m hm with hk | hk
+        · exact Or.inl hk
+        · have := isGarbage_pregrant (S := S) h4 hk
+          exact Or.inr this
+      · exact Or.inr ho
+    by_cases h5 : m.type = go!"ack"
+    · simp +decide only [h5, ↓reduceIte] at ht ⊢
+      obtain ⟨hL, ht⟩ := ht
+      refine ⟨hL, ?_⟩
+      rcases ht with ⟨a, ha, hat, has, had, hatm, hai⟩ | ho
+      · obtain ⟨b, hb, hPb, hab, hmax⟩ := exists_max (SameAck m) (fun x => x.index) S.msgs a ha
+          ⟨hat, has, had, hatm⟩
+        have hab' : a.index ≤ b.index := hab
+        rcases keep b hb with hk | hk
+        · exact Or.inl ⟨b, hk, hPb.1, hPb.2.1, hPb.2.2.1, hPb.2.2.2, by omega⟩
+        · rcases isGarbage_ack hPb.1 hk with ⟨hc, hl⟩ | ⟨c, hc, hPc, hci⟩
+          · right
+            rw [hPb.2.2.1] at hc hl
+            rw [hPb.2.2.2] at hl
+            have hov : S.over m.term = true := hl _ hL rfl (Int.le_refl _)
+            have hpos : posN S m.dst < S.currentTerm.length := leader_pos hS hP hL
+            have hci : S.commitIndex[posN S m.dst]! ≥ m.index := by omega
+            exact ⟨over_get hov hpos, hci, (hS.com.cidxRec _).mono_c hci,
+              fun l hl' hs ht' => Or.inl (hl l hl' hs ht')⟩
+          · have hPc' : SameAck m c := ⟨hPc.1, hPc.2.1.trans hPb.2.1, hPc.2.2.1.trans hPb.2.2.1,
+              hPc.2.2.2.trans hPb.2.2.2⟩
+            have : c.index ≤ b.index := hmax c hc hPc'
+            omega
+      · exact Or.inr ho
+    simp only [h1, h2, h3, h4, h5, ↓reduceIte] at ht
+
 /-! ## `GC` keeps `Sim` (helper se: moved here from `Sim/Defs.lean`, for `gc_keeps_pending`) -/
 
 /-- **`SimC` kept by a `GC` step** (it drops only facts and the leader logs of terms over; helper sd). -/
@@ -1000,7 +1028,7 @@ theorem SimC.gc {S S' : State} {σ : PState} {V : SID → NodeV} (h : SimC S σ 
   have hfr := gc_frame S S' hgc
   obtain ⟨_, _, hct, _, _, _, hci, hch, _, _, hcfg⟩ := gc_keeps S S' hgc
   have hl' : S'.leaders = S.leaders := (gc_keeps S S' hgc).1
-  refine ⟨?_, h.annCut, ?_, by rw [hcfg, hfr]; exact h.confLen, ?_⟩
+  refine ⟨?_, h.annCut, ?_, by rw [hcfg, hfr]; exact h.confLen, ?_, fun k => by rw [hfr]; exact h.cidxRec k, h.curTerm⟩
   rotate_left 2
   · intro j hj m hm
     obtain ⟨h1, h2, h3⟩ := h.flightOk j hj m hm
@@ -1071,19 +1099,21 @@ theorem sim_gc : sim_gc.law := by
 /-- What `GC` steps keep: `Sim` (`sim_gc`), the tokens (`tokOk_gc`), every field but `ledLog`,
 `msgs` and `done`, and a pending request's fact. -/
 theorem gcStar_props {S S₁ : State} (h : GcStar S S₁) (hn : ∀ m ∈ S.msgs, Named S.cfg m) :
-    (∀ cfg σ V, Sim cfg S σ V → Sim cfg S₁ σ V) ∧ (∀ t, TokOk S t → TokOk S₁ t) ∧
+    (∀ cfg σ V, Sim cfg S σ V → Sim cfg S₁ σ V) ∧
+    (∀ cfg σ V, Sim cfg S σ V → PInv σ → ∀ t, TokOk S t → TokOk S₁ t) ∧
     (∃ l ms d, S₁ = { S with ledLog := l, msgs := ms, done := d }) ∧ S₁.msgs ⊆ S.msgs ∧
     (∀ m k, m ∈ S.msgs → m.type = go!"append" → S.idx m.dst = .ok k → S.pending[k]! = some m →
       m ∈ S₁.msgs) := by
   induction h with
   | refl S =>
-    refine ⟨fun _ _ _ h => h, fun _ h => h, ⟨S.ledLog, S.msgs, S.done, rfl⟩, fun _ h => h,
+    refine ⟨fun _ _ _ h => h, fun _ _ _ _ _ _ h => h, ⟨S.ledLog, S.msgs, S.done, rfl⟩, fun _ h => h,
       fun _ _ h _ _ _ => h⟩
   | step S S₁ S₂ hgc _ ih =>
     obtain ⟨i1, i2, ⟨l, ms, d, hfr⟩, i4, i5⟩ := ih (named_gc hn hgc)
     have hfr1 := gc_frame S S₁ hgc
     refine ⟨fun cfg σ V hS => i1 cfg σ V (sim_gc cfg S S₁ σ V hS hgc).1,
-      fun t ht => i2 t (tokOk_gc hn hgc t ht), ⟨l, ms, d, ?_⟩,
+      fun cfg σ V hS hP t ht => i2 cfg σ V (sim_gc cfg S S₁ σ V hS hgc).1 hP t (tokOk_gc hS hP hgc t ht),
+      ⟨l, ms, d, ?_⟩,
       fun m hm => gc_msgs_sub S S₁ hgc (i4 hm), ?_⟩
     · rw [hfr, hfr1]
     · intro m k hm ht hk hp

@@ -35,11 +35,11 @@ theorem sim_sendAppend : sim_sendAppend.law := by
 
 /-- **`sim_replyAppendOk.law` holds.** -/
 theorem sim_replyAppendOk : sim_replyAppendOk.law := by
-  intro cfg S σ V i src prev pt ents lci c k hS hP h1 h2 h3 h4 h5 h7 h8 h9 h10 h11 h12
+  intro cfg S σ V i src prev pt ents lci c k hS hP h1 h2 h3 h4 h5 hL h7 h8 h9 h10 h11 h12
   have h6 : aeFact src i (V i).dur.term prev pt ents lci ∈ S.msgs :=
     hS.flight_msgs h1 h5 (by rw [NodeV.cur_none h3]; exact Int.le_refl _)
   obtain ⟨S', a, b, -, d⟩ :=
-    C.sim_replyAppendOk cfg S σ V i src prev pt ents lci c k hS hS.com hP h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12
+    C.sim_replyAppendOk cfg S σ V i src prev pt ents lci c k hS hS.com hP h1 h2 h3 h4 h5 h6 hL h7 h8 h9 h10 h11 h12
   exact ⟨S', a, b, d⟩
 
 /-- **`sim_fsmApply.law` holds.** -/
