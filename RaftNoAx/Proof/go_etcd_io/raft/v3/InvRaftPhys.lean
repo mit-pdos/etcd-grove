@@ -424,6 +424,14 @@ theorem OutTermOk.mono {t t' tc : w64} {m : MessageM}
 
 -- (2026-10-26, raft's signature, stage 1) `AppFrom` moved to `Proof.go_etcd_io.raft.v3.ApiVocab`.
 
+/-- (2026-11-24, the lifetime law: `notes/etcd-dist-d6.md`, T4 round 5) **The attachment's term
+floor** (`StorNames.t0`, the stored term `newRaft` loaded): the node's term is at least it, a leader's
+or candidate's past it (a candidate's term is one past a term at least the floor; a leader was a
+candidate at its term), and so is every queued `MsgSnap`'s (only a leader sends one, at its term). -/
+def LifeOk (s : NState) (l : List QMsg) : Prop :=
+  uint.Z s.gh.sn.t0 ≤ uint.Z s.term ∧
+  ((s.role = .leader ∨ s.role = .candidate) → uint.Z s.gh.sn.t0 < uint.Z s.term) ∧
+  (∀ m ∈ l, m.st.msg.Type' = MsgSnap → uint.Z s.gh.sn.t0 < uint.Z m.st.msg.Term')
 /-- (antithesis parity B1, Q3) **An untyped queued message's facts**: a `MsgTimeoutNow` is the node's
 own (`sendTimeoutNow`: `From` unset, so `send` puts the node's id) at a term past `0` (a leader's,
 `SendOk`'s transfer clause); a `MsgTimeoutNow` or a stamped `MsgTransferLeader` (a follower's
@@ -504,7 +512,10 @@ def XfOk (id : w64) (s : NState) (l : List QMsg) : Prop :=
   -- `MsgTransferLeader`) come only from a transfer request's step or a transferee
   (s.gh.xs = false → s.lt = W64 0 ∧ ∀ m ∈ l, mtypeOf m.st.msg.Type' ≠ none) ∧
   -- (antithesis parity B1, Q3) the untyped messages' sender, destination and term (`XQOk`)
-  (∀ m ∈ l, XQOk id s m.st)
+  (∀ m ∈ l, XQOk id s m.st) ∧
+  -- (2026-11-24, the lifetime law) the attachment's term floor (`LifeOk`). Kept last, and read only
+  -- through `XfOk.life` (2026-11-26): a new conjunct goes before it and changes only this file
+  LifeOk s l
 
 /-- No queued message has responses (`SentMsgShape`'s last clause): what `isRaftMsg` and a
 transport need. -/
@@ -512,17 +523,31 @@ theorem XfOk.resps {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) :
     ∀ m ∈ l, m.st.resps = [] :=
   fun m hm => (H.1 m hm).2.2.2.2.2.2.2
 
-/-- The empty queues, at a term past `0` if a leader or candidate. -/
+/-- The empty queues, at a term past `0` if a leader or candidate, at least the floor, and past it
+if a leader or candidate. -/
 theorem XfOk.nil {id : w64} {s : NState}
     (ht : (s.role = .leader ∨ s.role = .candidate) → s.term ≠ W64 0)
+    (h0 : uint.Z s.gh.sn.t0 ≤ uint.Z s.term)
+    (h1 : (s.role = .leader ∨ s.role = .candidate) → uint.Z s.gh.sn.t0 < uint.Z s.term)
     (hlt : s.gh.xs = false → s.lt = W64 0 := by first | (intro _; rfl) | simp_all) : XfOk id s [] :=
   ⟨fun _ hm => absurd hm List.not_mem_nil, fun _ hm => absurd hm List.not_mem_nil,
    fun _ hm => absurd hm List.not_mem_nil, ht, fun _ _ hm => absurd hm List.not_mem_nil,
-   fun h => ⟨hlt h, fun _ hm => absurd hm List.not_mem_nil⟩, fun _ hm => absurd hm List.not_mem_nil⟩
+   fun h => ⟨hlt h, fun _ hm => absurd hm List.not_mem_nil⟩, fun _ hm => absurd hm List.not_mem_nil,
+   h0, h1, fun _ hm => absurd hm List.not_mem_nil⟩
+
+/-- (2026-11-24) The attachment's term floor (`LifeOk`). -/
+theorem XfOk.life {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) : LifeOk s l :=
+  H.2.2.2.2.2.2.2
 
 /-- (2026-11-12, implementation step 3) A leader or candidate is past term `0`. -/
 theorem XfOk.term_nz {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) :
     (s.role = .leader ∨ s.role = .candidate) → s.term ≠ W64 0 := H.2.2.2.1
+
+/-- (2026-11-24) The queues drained (a `Ready`'s hand-out). Through the named accessors and `nil`'s
+named arguments, as every use outside this file, so that a new conjunct of `XfOk` changes only this
+file. -/
+theorem XfOk.drain {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) : XfOk id s [] :=
+  XfOk.nil (ht := H.term_nz) (h0 := H.life.1) (h1 := H.life.2.1) (hlt := fun h => (H.2.2.2.2.2.1 h).1)
 
 /-- (2026-11-12, implementation step 3) At a traced node, every queued message of a described type. -/
 theorem XfOk.typed {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) :
@@ -535,7 +560,7 @@ theorem XfOk.typed_xs {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) 
 
 /-- (Q3) Every queued message's `XQOk`. -/
 theorem XfOk.xq {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) :
-    ∀ m ∈ l, XQOk id s m.st := H.2.2.2.2.2.2
+    ∀ m ∈ l, XQOk id s m.st := H.2.2.2.2.2.2.1
 
 /-- (2026-11-24, #33 S4) A transferee only once a transfer request was stepped. -/
 theorem XfOk.xs_of_lt {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) :
@@ -566,23 +591,29 @@ theorem XfOk.set_xs {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) :
 theorem XfOk.of_fields {id : w64} {s s' : NState} {l : List QMsg} (H : XfOk id s l)
     (hx : s'.gh.xw = s.gh.xw) (hr : s'.role = s.role) (ht : s'.term = s.term)
     (htr : s'.gh.tr = s.gh.tr := by first | rfl | simp_all)
+    (ht0 : s'.gh.sn.t0 = s.gh.sn.t0 := by first | rfl | simp_all)
     (hxs : s'.gh.xs = s.gh.xs := by first | rfl | simp_all)
     (hlt : s'.lt = s.lt := by first | rfl | simp_all)
     (hxt : s'.gh.xt = s.gh.xt := by first | rfl | assumption)
     (hxsrc : s'.gh.xsrc = s.gh.xsrc := by first | rfl | assumption | simp_all) : XfOk id s' l := by
-  obtain ⟨H1, H2, H3, H4, H5, H6, H7⟩ := H
+  obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10⟩ := H
   refine ⟨H1, H2, fun m hm h1 => ?_, fun h => ?_, fun h => H5 (htr ▸ h),
     fun h => by rw [hlt]; exact H6 (hxs ▸ h),
     fun m hm => (H7 m hm).mono (by rw [ht]; exact Int.le_refl _) (fun _ h => by rw [hxt]; exact h)
-      (fun _ h => by rw [hxsrc]; exact h)⟩
+      (fun _ h => by rw [hxsrc]; exact h), ?_, fun h => ?_, fun m hm h => ?_⟩
   · rw [hx]; exact H3 m hm h1
   · rw [ht]; rw [hr] at h; exact H4 h
+  · rw [ht, ht0]; exact H8
+  · rw [ht, ht0]; rw [hr] at h; exact H9 h
+  · rw [ht0]; exact H10 m hm h
 
 /-- The term raised. -/
 theorem XfOk.term_le {id : w64} {s : NState} {l : List QMsg} {v : w64} (H : XfOk id s l)
     (Hle : uint.Z s.term ≤ uint.Z v) : XfOk id { s with term := v } l := by
-  obtain ⟨H1, H2, H3, H4, H5, H6, H7⟩ := H
-  refine ⟨H1, H2, H3, fun h => ?_, H5, H6, fun m hm => (H7 m hm).mono Hle⟩
+  obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10⟩ := H
+  refine ⟨H1, H2, H3, fun h => ?_, H5, H6, fun m hm => (H7 m hm).mono Hle,
+    show uint.Z s.gh.sn.t0 ≤ uint.Z v by omega,
+    fun h => show uint.Z s.gh.sn.t0 < uint.Z v by have := H9 h; omega, H10⟩
   intro hv
   have h0 := H4 h
   apply h0
@@ -592,10 +623,13 @@ theorem XfOk.term_le {id : w64} {s : NState} {l : List QMsg} {v : w64} (H : XfOk
   rw [show uint.Z (W64 0) = 0 by rfl] at Hle ⊢
   omega
 
-/-- A role stored: a leader or candidate past term `0` (`raft.wp_store_stateC`). -/
+/-- A role stored: a leader or candidate past term `0` (`raft.wp_store_stateC`), and (2026-11-24)
+past the attachment's term floor. -/
 theorem XfOk.role {id : w64} {s : NState} {l : List QMsg} {ro : PRole} (H : XfOk id s l)
-    (Hr : (ro = .leader ∨ ro = .candidate) → s.term ≠ W64 0) : XfOk id { s with role := ro } l :=
-  ⟨H.1, H.2.1, H.2.2.1, Hr, H.2.2.2.2⟩
+    (Hr : (ro = .leader ∨ ro = .candidate) → s.term ≠ W64 0)
+    (Hr0 : (ro = .leader ∨ ro = .candidate) → uint.Z s.gh.sn.t0 < uint.Z s.term) :
+    XfOk id { s with role := ro } l :=
+  ⟨H.1, H.2.1, H.2.2.1, Hr, H.typed, H.2.2.2.2.2.1, fun m hm => H.xq m hm, H.life.1, Hr0, H.life.2.2⟩
 
 /-- A record added (`ownRaftPhysC_xw_record`). -/
 theorem XfOk.xw_insert {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) (p : w64 × w64) :
@@ -611,12 +645,12 @@ theorem XfOk.xw_insert {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l)
 /-- (antithesis parity B1, option (b)) A timeout record added (`ownRaftPhysC_xt_record`). -/
 theorem XfOk.xt_insert {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) (p : w64 × w64) :
     XfOk id { s with gh := { s.gh with xt := insert p s.gh.xt } } l :=
-  ⟨H.1, H.2.1, H.2.2.1, H.2.2.2.1, H.2.2.2.2.1, H.2.2.2.2.2.1, fun m hm => (H.xq m hm).xt_insert p⟩
+  ⟨H.1, H.2.1, H.2.2.1, H.2.2.2.1, H.2.2.2.2.1, H.2.2.2.2.2.1, fun m hm => (H.xq m hm).xt_insert p, H.life⟩
 
 /-- (antithesis parity B1, transfer source) A sender record added (`ownRaftPhysC_xsrc_record`). -/
 theorem XfOk.xsrc_insert {id : w64} {s : NState} {l : List QMsg} (H : XfOk id s l) (f : w64) :
     XfOk id { s with gh := { s.gh with xsrc := insert f s.gh.xsrc } } l :=
-  ⟨H.1, H.2.1, H.2.2.1, H.2.2.2.1, H.2.2.2.2.1, H.2.2.2.2.2.1, fun m hm => (H.xq m hm).xsrc_insert f⟩
+  ⟨H.1, H.2.1, H.2.2.1, H.2.2.2.1, H.2.2.2.2.1, H.2.2.2.2.2.1, fun m hm => (H.xq m hm).xsrc_insert f, H.life⟩
 
 /-- A message queued: its own facts. -/
 theorem XfOk.snoc {id : w64} {s : NState} {l : List QMsg} {q : QMsg} (H : XfOk id s l)
@@ -626,10 +660,11 @@ theorem XfOk.snoc {id : w64} {s : NState} {l : List QMsg} {q : QMsg} (H : XfOk i
     (hty : s.gh.tr.isSome → mtypeOf q.st.msg.Type' ≠ none)
     (hxs : s.gh.xs = false → mtypeOf q.st.msg.Type' ≠ none)
     (hxq : XQOk id s q.st)
+    (hsnap : q.st.msg.Type' = MsgSnap → uint.Z s.gh.sn.t0 < uint.Z q.st.msg.Term')
     (l' : List QMsg) (hl : ∀ m ∈ l', m ∈ l ∨ m = q) : XfOk id s l' := by
-  obtain ⟨H1, H2, H3, H4, H5, H6, H7⟩ := H
+  obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10⟩ := H
   refine ⟨fun m hm => ?_, fun m hm => ?_, fun m hm => ?_, H4, fun h m hm => ?_,
-    fun h => ⟨(H6 h).1, fun m hm => ?_⟩, fun m hm => ?_⟩
+    fun h => ⟨(H6 h).1, fun m hm => ?_⟩, fun m hm => ?_, H8, H9, fun m hm => ?_⟩
   · rcases hl m hm with h | h
     · exact H1 m h
     · subst h; exact hsh
@@ -648,6 +683,9 @@ theorem XfOk.snoc {id : w64} {s : NState} {l : List QMsg} {q : QMsg} (H : XfOk i
   · rcases hl m hm with h' | h'
     · exact H7 m h'
     · subst h'; exact hxq
+  · rcases hl m hm with h | h
+    · exact H10 m h
+    · subst h; exact hsnap
 
 /-- (2026-10-17) The ceiling raised. -/
 theorem OutTermOk.mono_tc {t tc tc' : w64} {m : MessageM}
@@ -1976,6 +2014,19 @@ theorem ownRaftPhysC_term_nz (r : Loc) (id : w64) (s : NState) :
   · ipureintro; exact Hxf.term_nz
   resealC c s
 
+/-- (2026-11-24, the lifetime law) The attachment's term floor: the term at least it, past it at a
+leader or candidate (`LifeOk`). -/
+theorem ownRaftPhysC_t0 (r : Loc) (id : w64) (s : NState) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
+      ⌜uint.Z s.gh.sn.t0 ≤ uint.Z s.term ∧
+        ((s.role = .leader ∨ s.role = .candidate) → uint.Z s.gh.sn.t0 < uint.Z s.term)⌝ ∗
+      ownRaftPhysCV c V r id s := by
+  iintro H
+  iNamed_physC H
+  isplitr
+  · ipureintro; exact ⟨Hxf.life.1, Hxf.life.2.1⟩
+  resealC c s
+
 /-- (raft-final, 2026-10-29, U7: the design's §2.2) **Recording a stamped transfer request** (a
 ghost step, `NGhost.xw`): the physical state does not read it, and `XfOk` only gains a record. With
 `ownStepGhost_xw_record` (its witness), what `raft.Step`'s transfer arm does before `stepFollower`
@@ -2503,6 +2554,9 @@ theorem raft.wp_store_stateC (r : Loc) (id : w64) (s : NState) (ro : PRole)
     (Hpr : ro = .leader → ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p := by intro h; cases h)
     -- (raft-final, 2026-10-29, U7) a leader or candidate past term `0` (`XfOk`'s last clause)
     (Hrt : (ro = .leader ∨ ro = .candidate) → s.term ≠ W64 0 := by
+      intro h; rcases h with h | h <;> cases h)
+    -- (2026-11-24, the lifetime law) and past the attachment's term floor (`LifeOk`)
+    (Hrt0 : (ro = .leader ∨ ro = .candidate) → uint.Z s.gh.sn.t0 < uint.Z s.term := by
       intro h; rcases h with h | h <;> cases h) :
     {{ ownRaftPhysCV (GF := GF) c V r id s }}
       (App (Val (GoInstruction (GoStore StateType.ty)))
@@ -2518,7 +2572,7 @@ theorem raft.wp_store_stateC (r : Loc) (id : w64) (s : NState) (ro : PRole)
         ({ s with role := ro } : NState).prevote = true) := ⟨Hprevote.1, Hpc⟩
   iapply HΦ
   iapply ownRaftPhysCV_intro c _ _ _ { s with role := ro } _ msgs msgsAA lok
-    (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) Hvoter' Hpr Hnsl (Hxf.role Hrt) Hlq
+    (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) (by phys_pure) Hvoter' Hpr Hnsl (Hxf.role Hrt Hrt0) Hlq
     $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert
 
 theorem raft.wp_store_stepC (r : Loc) (id : w64) (s : NState) (f : GoFunc) :
@@ -2947,7 +3001,9 @@ theorem ownRaftPhysC_msgs (r : Loc) (id : w64) (s : NState) :
              -- (2026-11-24, #33 S4) until a transfer request is stepped, of a described type
              (s.gh.xs = false → mtypeOf st'.msg.Type' ≠ none) ∧
              -- (antithesis parity B1, Q3) an untyped message's sender, destination and term
-             XQOk id s st'⌝ -∗
+             XQOk id s st' ∧
+             -- (2026-11-24, the lifetime law) a `MsgSnap` past the attachment's term floor (`LifeOk`)
+             (st'.msg.Type' = MsgSnap → uint.Z s.gh.sn.t0 < uint.Z st'.msg.Term')⌝ -∗
            -- (2026-11-01, durability stage II (m)) not self-addressed (`send`'s panic); (2026-11-12,
            -- trace-check step 4) no append response (`send` routes responses to `msgsAfterAppend`)
            ⌜st'.msg.To' ≠ id ∧ st'.msg.Type' ≠ MsgAppResp⌝ -∗
@@ -2978,7 +3034,7 @@ theorem ownRaftPhysC_msgs (r : Loc) (id : w64) (s : NState) :
     iapply (BigSepL.bigSepL_singleton (Φ := fun _ q => qSrc (GF := GF) s.gh.sn q (· ∈ s.logst.ksn))).2
     unfold qSrc; iexact Hq
   have Hxf' : XfOk id s ((msgs ++ [(⟨l', st'⟩ : QMsg)]) ++ msgsAA) :=
-    Hxf.snoc (q := ⟨l', st'⟩) Hxq.1 Hxq.2.1 Hxq.2.2.1 Hxq.2.2.2.1 Hxq.2.2.2.2.1 Hxq.2.2.2.2.2 _ (fun m hm => by
+    Hxf.snoc (q := ⟨l', st'⟩) Hxq.1 Hxq.2.1 Hxq.2.2.1 Hxq.2.2.2.1 Hxq.2.2.2.2.1 Hxq.2.2.2.2.2.1 Hxq.2.2.2.2.2.2 _ (fun m hm => by
       simp only [List.mem_append, List.mem_singleton] at hm
       rcases hm with (hm | rfl) | hm
       · exact .inl (List.mem_append_left _ hm)
@@ -3034,7 +3090,9 @@ theorem ownRaftPhysC_msgsAA (r : Loc) (id : w64) (s : NState) :
              -- (2026-11-24, #33 S4) until a transfer request is stepped, of a described type
              (s.gh.xs = false → mtypeOf st'.msg.Type' ≠ none) ∧
              -- (antithesis parity B1, Q3) an untyped message's sender, destination and term
-             XQOk id s st'⌝ -∗
+             XQOk id s st' ∧
+             -- (2026-11-24, the lifetime law) a `MsgSnap` past the attachment's term floor (`LifeOk`)
+             (st'.msg.Type' = MsgSnap → uint.Z s.gh.sn.t0 < uint.Z st'.msg.Term')⌝ -∗
            -- (D22 S-b′3) the message's certificate's source
            tsSrc s.gh.sn st'.msg.Type' st'.snap (· ∈ s.logst.ksn) -∗
            -- (2026-11-09, Q8 stage 1 slice 5) the message recorded as just queued (`NGhost.lq`), for
@@ -3057,7 +3115,7 @@ theorem ownRaftPhysC_msgsAA (r : Loc) (id : w64) (s : NState) :
     iapply (BigSepL.bigSepL_singleton (Φ := fun _ q => qSrc (GF := GF) s.gh.sn q (· ∈ s.logst.ksn))).2
     unfold qSrc; iexact Hq
   have Hxf' : XfOk id s (msgs ++ (msgsAA ++ [(⟨l', st'⟩ : QMsg)])) :=
-    Hxf.snoc (q := ⟨l', st'⟩) Hxq.1 Hxq.2.1 Hxq.2.2.1 Hxq.2.2.2.1 Hxq.2.2.2.2.1 Hxq.2.2.2.2.2 _ (fun m hm => by
+    Hxf.snoc (q := ⟨l', st'⟩) Hxq.1 Hxq.2.1 Hxq.2.2.1 Hxq.2.2.2.1 Hxq.2.2.2.2.1 Hxq.2.2.2.2.2.1 Hxq.2.2.2.2.2.2 _ (fun m hm => by
       simp only [List.mem_append, List.mem_singleton] at hm
       rcases hm with hm | hm | rfl
       · exact .inl (List.mem_append_left _ hm)

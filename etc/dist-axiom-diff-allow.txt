@@ -682,3 +682,4 @@ dev Lease_TimeToLiveOn_dist.wp_proof <<< Q m ||| ks ↦*□ kbs ∗ ( [ ∗ list
 dev Lease_TimeToLiveOn_dist.wp_proof <<< ( |||  >>> layout: a parenthesis of the in-process grouping
 dev Lease_TimeToLiveOn_dist.wp_proof <<< clientErr err ∧ |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post)
 dev Lease_TimeToLiveOn_dist.wp_proof <<< ∗ go_etcd_io.etcd.cache.v3.statusErrOk err ) |||  >>> the error arm without `clientErr`/`statusErrOk` (nothing claimed of a remote call's error; a weaker post); its closing parenthesis
+

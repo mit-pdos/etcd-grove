@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.AuthApplyRes
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyFnKVL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.ApplyFnAdminL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StartOn
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.CIPairLog
 
 @[expose] public section
 
@@ -234,12 +235,12 @@ theorem srvAtomicsM_false (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
 
 /-- **The server's fields in the mode `on`** (`srvFieldsAt` at `false`): the wait in the mode
 (`waitInvM`, E3b: its results carry the auth layer's verdict). -/
-def srvFieldsAtM (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+def srvFieldsAtM (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) : IProp GF :=
   iprop(srvLgAddr s ↦□ v.lg ∗ zapLoggerOk v.lg ∗
       srvWAddr s ↦□ v.w ∗ waitInvM on v.w ρ E ∗
       ⌜E.Pk = (fun _ => batchLockInv γ TM) ∧ v.hook = #E.f ∧ E.f ≠ func.nil⌝ ∗ ⌜srvEnvOk s γ ci E v.cluster⌝ ∗
-      hookSpec γ ci TM v.hook ∗
+      hookSpec γ ci cl TM v.hook ∗
       srvLessorAddr s ↦□ v.lessor ∗ lessorOk E.lg E.authMode.isOn v.lessor ∗
       srvFirstCommitAddr s ↦□ v.firstCommit ∗ srvAlarmStoreAddr s ↦□ v.alarmStore ∗
       srvClusterAddr s ↦□ v.cluster ∗ membership.isRaftCluster v.cluster ∗
@@ -247,22 +248,22 @@ def srvFieldsAtM (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI
       srvLgMuAddr s ↦□ v.lgMu ∗ srvMemberIDAddr s ↦□ v.memberID ∗ srvLeadInv s ∗
       cfgElectionTicksAddr (srvCfgAddr s) ↦□ v.electionTicks ∗
       cfgTickMsAddr (srvCfgAddr s) ↦□ v.tickMs ∗
-      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci E)
+      isNotifier v.firstCommit ∗ isAlarmStore v.alarmStore ∗ srvBeHooked s γ ci cl E)
 
-instance srvFieldsAtM_persistent (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc)
+instance srvFieldsAtM_persistent (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster)
     (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
-    Persistent (srvFieldsAtM on s γ ci TM E ρ v) := by
+    Persistent (srvFieldsAtM on s γ ci cl TM E ρ v) := by
   unfold srvFieldsAtM; infer_instance
 
-theorem srvFieldsAtM_false (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+theorem srvFieldsAtM_false (s : Loc) (γ : ApplyNames) (ci : Loc) (cl : Cluster) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (v : SrvFields) :
-    srvFieldsAtM (GF := GF) false s γ ci TM E ρ v = srvFieldsAt s γ ci TM E ρ v := rfl
+    srvFieldsAtM (GF := GF) false s γ ci cl TM E ρ v = srvFieldsAt s γ ci cl TM E ρ v := rfl
 
 /-- **The apply thread's view of the server in the mode `on`** (`isServer` at `false`): the
 fields with the wait in the mode (`srvFieldsAtM`) and the atomics in the mode (`srvAtomicsM`). -/
 def isServerM (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) : IProp GF :=
-  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci ∗ (∃ v : SrvFields, srvFieldsAtM on s γ ci TM E ρ v) ∗
+  iprop(⌜ρ.rd = γr⌝ ∗ isServerCI s γ ci γr.raft.raft.cl ∗ (∃ v : SrvFields, srvFieldsAtM on s γ ci γr.raft.raft.cl TM E ρ v) ∗
     srvAtomicsM on s E γr ∗ srvGenAt s E ρ ∗ srvRaftNode s ρ.raft ∗
     -- (the backend-auth-split stage, 2026-11-02) `isServer`'s thread bound
     ⌜threadBound GF ≤ backend.rdPoolN⌝)
@@ -287,6 +288,56 @@ theorem isServerM_names (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM :
 theorem isServerM_false (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
     isServerM (GF := GF) false s γ ci TM E ρ γr = isServer s γ ci TM E ρ γr := rfl
+
+/-- (keepfix (c) step 1) **The hooks' `srvTermPos` at the server's cluster** (`srvRaftLogInv_termPos`, from the
+KV invariants' raft log invariant, in either auth mode). -/
+theorem isServerM_termPos (hTP : srvTermPos_of_cluster.law (GF := GF)) (on : Bool) (s : Loc) (γ : ApplyNames)
+    (ci : Loc) (TM : MetaCI → IProp GF) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) :
+    isServerM (GF := GF) on s γ ci TM E ρ γr ⊢ srvTermPos γr.raft.raft.cl := by
+  iintro #Hsrv
+  iunfold isServerM at Hsrv
+  icases Hsrv with ⟨-, -, -, #Hat, -⟩
+  iunfold srvAtomicsM at Hat
+  icases Hat with ⟨-, -, #Hkvi⟩
+  ihave #Hrl : srvRaftLogInv γr.raft $$ []
+  · cases on
+    · rw [srvKVInvsM_false] at *; iunfold srvKVInvs at Hkvi
+      icases Hkvi with ⟨-, -, #H, -⟩; iexact H
+    · ihave #Hkvi' : srvKVInvsOn E γr $$ []
+      · iapply srvKVInvsM_true; iexact Hkvi
+      iunfold srvKVInvsOn at Hkvi'
+      icases Hkvi' with ⟨-, -, #H, -⟩; iexact H
+  iapply srvRaftLogInv_termPos hTP γr.raft $$ Hrl
+
+/-- **A committed entry's pair, at the server's view** (keepfix-d, row 7h): the entry closing a committed
+prefix `L ++ [m]` of the server's log gives the consistent index's pair predicate of `(m.index, m.term)`
+(`srvRLogLb_ciPair`, the start index from the KV invariants' `srvRaftLogInv`). -/
+theorem isServerM_ciPair (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (L : List EntryModel) (m : EntryModel) :
+    isServerM (GF := GF) on s γ ci TM E ρ γr ⊢ srvRLogLb γr.raft (L ++ [m]) -∗
+      srvCIPair γr.raft.raft.cl m.index m.term := by
+  iintro #Hsrv #HL
+  iunfold isServerM at Hsrv
+  icases Hsrv with ⟨-, -, -, #Hat, -⟩
+  iunfold srvAtomicsM at Hat
+  icases Hat with ⟨-, -, #Hkvi⟩
+  ihave #Hrl : srvRaftLogInv γr.raft $$ []
+  · cases on
+    · rw [srvKVInvsM_false] at *; iunfold srvKVInvs at Hkvi
+      icases Hkvi with ⟨-, -, #H, -⟩; iexact H
+    · ihave #Hkvi' : srvKVInvsOn E γr $$ []
+      · iapply srvKVInvsM_true; iexact Hkvi
+      iunfold srvKVInvsOn at Hkvi'
+      icases Hkvi' with ⟨-, -, #H, -⟩; iexact H
+  ihave %hai := srvRaftLogInv_facts γr.raft $$ Hrl
+  iapply srvRLogLb_ciPair γr.raft L m hai $$ HL
+
+/-- `isServerM_ciPair` at `isServer` (the mode `false`). -/
+theorem isServer_ciPair (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : MetaCI → IProp GF)
+    (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (L : List EntryModel) (m : EntryModel) :
+    isServer (GF := GF) s γ ci TM E ρ γr ⊢ srvRLogLb γr.raft (L ++ [m]) -∗
+      srvCIPair γr.raft.raft.cl m.index m.term := by
+  rw [← isServerM_false]; exact isServerM_ciPair false s γ ci TM E ρ γr L m
 
 /-- **The server's atomics in the mode `on` from `start`'s construction premise** (E3k): the
 applied index's invariant over the mode's model is allocated at the boot (`srvIndices_allocM`), so

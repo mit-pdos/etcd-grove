@@ -76,6 +76,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 
 /-- **The alarm store `a`'s apply contract on whichever backend it is on** (persistent; D22 receiver
@@ -357,7 +358,7 @@ instance authCloseOk_persistent (ast : Loc) : Persistent (authCloseOk (GF := GF)
 -- `lessorLookupOk` deleted (prove-ps2-newlessor5, 2026-11-21): `isApplyLessor`'s `Lookup` clause is gone.
 
 /-- **The removal fact of the member's snapshot directory** (restart S6a, 2026-11-13, decided by
-etcd-grove-81 (b′); `snapDirInv`'s `Rm`): a `.snap.db` file of index `j` may be gone once the
+etcd-grove-81 (b′); `snapDirInvH`'s `Rm`): a `.snap.db` file of index `j` may be gone once the
 member-level removal counter `γm` is past `j` (at least `j + 1`). The apply thread holds the
 counter's authority at most its ghost applied index plus one (`srvSnapOwn`; restart S6's CP2 route
 (C), 2026-11-13: the ghost index `g`, until then Go's applied index `ai ≤ g`): `applySnapshot(i)` raises it
@@ -464,8 +465,8 @@ def srvSnapRO (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γm : GName) :
     -- the member's snapshot directory, at raft's names for the member (D22 J2), its images'
     -- certificate the cluster's auth mode's (the auth-on pair's F8, `srvNet`'s)
     srvMemberIDAddr s ↦□ idm ∗
-    inv snapDirN (snapDirInv (config.snapDirOf cfg.DataDir') γd (srvImageM γr.raft.raft.authOn γr.raft.raft)
-      (snapRmM γm)) ∗
+    snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γr.raft.raft.authOn γr.raft.raft)
+      (snapRmM γm) ∗
     -- the stores and their contracts on whichever backend
     srvAlarmStoreAddr s ↦□ al ∗ srvAuthStoreAddr s ↦□ auth.authIface ast ∗
     srvLessorAddr s ↦□ lease.lessorIface lp ∗ srvClusterAddr s ↦□ cl ∗
@@ -574,15 +575,16 @@ theorem srvSnapRO_succ {γ γ' : ApplyNames} {E E' : apply.AEnv GF} (s ci : Loc)
 R2b-3d stage 3; until then `backend.isStopChansE`, at some resources): the lock's resource
 `mvcc.api.mvccW d.gx` (the store's write invariant at its registration name; the mvcc merge,
 2026-11-06: until then `mvcc.lateWD d`, `bootstrap`'s `lateWB` or a walked backend's, F2's) and the
-batch lock's client resource at the apply thread's names `γA` (`batchLockInv γA (metaTM d.γB d.P)`),
+batch lock's client resource at the apply thread's names `γA` (`batchLockInv γA (metaTMR cl γA.ph d.γB d.P)`;
+keepfix (c): at the server's cluster `cl`, the resource `srvBeHooked` names; until then `metaTM d.γB d.P`),
 what `NewServer` and the snapshot walk open it with. `Cleanup`'s `backend.Close` gives the stopped
 lock's view at them (`bStopView`), which the apply thread's halves observe (the stop image). -/
-def srvStopChans (γA : ApplyNames) (d : mvcc.KBReal) : IProp GF :=
-  iprop(backend.isBackend d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTM d.γB d.P)) d.be ∗
-    backend.isStopChans d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTM d.γB d.P)) d.be)
+def srvStopChans (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) : IProp GF :=
+  iprop(backend.isBackend d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be ∗
+    backend.isStopChans d.γB d.P (mvcc.api.mvccW d.gx) (batchLockInv γA (metaTMR cl γA.ph d.γB d.P)) d.be)
 
-instance srvStopChans_persistent (γA : ApplyNames) (d : mvcc.KBReal) :
-    Persistent (srvStopChans (GF := GF) γA d) := by
+instance srvStopChans_persistent (cl : Cluster) (γA : ApplyNames) (d : mvcc.KBReal) :
+    Persistent (srvStopChans (GF := GF) cl γA d) := by
   unfold srvStopChans; infer_instance
 
 /-- **The snapshot path's own resources at the current backend** (D22 J1b, 2026-10-31; spatial):
@@ -597,11 +599,11 @@ backend's `Close` goroutine takes them), the alarm store's field (until 2026-11-
 (2026-11-04, the restart plan's R2b-3d) the backend's file there. (Until strict M1, 2026-11-06,
 also the KV's closer, `srvKVCloserW`, for `store.Restore`: over the API, `Restore` takes mvcc's
 open token, the apply thread's `apply.cmpOwn`.) -/
-def srvSnapRes (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) : IProp GF :=
+def srvSnapRes (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) (cl : Cluster) : IProp GF :=
   iprop(∃ (d : mvcc.KBReal) (al : Loc) (dd : GoString),
     ⌜E.BkTie = srvBkTie d⌝ ∗
     -- (2026-11-04, the restart plan's R2b-3d stage 3) at the server's own resources (`srvStopChans`)
-    srvStopChans γA d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
+    srvStopChans cl γA d ∗ backend.bOpen d.γB (srvOpenQ E.authMode) ∗
     srvAlarmStoreAddr s ↦□ al ∗
     -- MERGE-TODO(close): `lean`'s `srvKVCloserW s E` was here (see above)
     srvCfgFieldAddr s go!"DataDir" ↦□ dd ∗ backend.bPath d.γB.db (config.backendPathOf dd) ∗
@@ -612,7 +614,7 @@ def srvSnapRes (s : Loc) (E : apply.AEnv GF) (γA : ApplyNames) : IProp GF :=
 removal counter (restart S6a; until then the snapshot-taken counter), its authority at `0` (until J8a-6, 2026-11-01, the reader-slot stock);
 (D22 J1b) the backend's own resources (`srvSnapRes`). -/
 def srvSnapBoot (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) : IProp GF :=
-  iprop(∃ γm : GName, srvSnapRO s ci E γr γm ∗ monoNatAuthOwn γm 1 0 ∗ srvSnapRes s E γA)
+  iprop(∃ γm : GName, srvSnapRO s ci E γr γm ∗ monoNatAuthOwn γm 1 0 ∗ srvSnapRes s E γA γr.raft.raft.cl)
 
 /-- **The apply thread's snapshot resources at the applied index `ai`** (D22 J1b, 2026-10-31;
 `notes/snapshot-sj-plan.md`, J1b; spatial): the persistent bundle at the member's removal counter
@@ -628,7 +630,7 @@ raise stays below it (`applySnapshot(j)` at `j > g`, `snapshot`'s `Release(ai')`
 def srvSnapOwn (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames) (ai : w64) :
     IProp GF :=
   iprop(∃ (γm : GName) (c : Nat), srvSnapRO s ci E γr γm ∗ ⌜c ≤ uint.nat ai + 1⌝ ∗
-    monoNatAuthOwn γm 1 c ∗ srvSnapRes s E γA)
+    monoNatAuthOwn γm 1 c ∗ srvSnapRes s E γA γr.raft.raft.cl)
 
 /-- The resources hold at any larger applied index. -/
 theorem srvSnapOwn_mono (s ci : Loc) (E : apply.AEnv GF) (γr : ReadNames) (γA : ApplyNames)
@@ -717,7 +719,7 @@ def srvSnapApplied (s ep : Loc) (sv : SnapshotM) (γ : ApplyNames) (ci : Loc) (E
     srvApplyKV s E' ρ.wait x' ∗ srvRest E' γr A' ∗
     -- MERGE-TODO(close): `lean`'s `srvKVCloserW s E'` was here (the KV's closer; over the API, the
     -- apply thread's `mvccOpen E'.γ` in `srvApplyKV`)
-    srvStopChans γ' d' ∗ backend.bOpen d'.γB (1 : Qp).half ∗
+    srvStopChans γr.raft.raft.cl γ' d' ∗ backend.bOpen d'.γB (1 : Qp).half ∗
     monoNatAuthOwn γm 1 (uint.nat sv.Metadata'.Index' + 1) ∗
     backend.bPath d'.γB.db bp ∗ backend.bFile d'.γB bp ∗
     trLive γn t c L ∗

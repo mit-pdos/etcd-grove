@@ -35,11 +35,14 @@ waits for the read transactions (a `ConcurrentReadTx`'s). (2026-11-04, R2b-3c) T
 the data `D`: what the stopped batch lock held comes back at `D` (`bStopView`: its client resources
 `W ∗ Pk` and its ghost shares, which the stopped lock no longer holds; part 2), and on success the
 backend's file (`bFile`) holds `D` (bbolt's `DB.Close_kv`, the database taken from the stop's
-escrow, `bDoneEsc`). -/
+escrow, `bDoneEsc`). (G1 (β), 2026-11-28) At the backend's mode tag `t` (`isStopChansM`; `isStopChans` is the
+plain tag's): the file given back is `bClosedM γ.db t D`, the plain file at `none` and, in crash mode, the
+durable file of bbolt's crash-mode `DB.Close.specC` (the crash record, kept in the backend's commit invariant,
+handed to bbolt at its commit point). -/
 abbrev backend.backend.Close.spec : Prop :=
-  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (X Y : IProp GF),
+  ∀ (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) (X Y : IProp GF) (t : Option Fs.Ino),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.backend ∗ isBackend γ P W Pk b ∗
-      isStopChans γ P W Pk b ∗ bOpen γ 1 ∗
+      isStopChansM γ P W Pk b t ∗ bOpen γ 1 ∗
       -- (2026-11-04, the restart plan's R2b-3d stage 3) the caller's request `X ⇒ Y` of the stop's
       -- commit (`commitReq`; none: `commitReq_true`), its result `Y` given back
       X ∗ commitReq γ P Pk b X Y }}
@@ -50,7 +53,7 @@ abbrev backend.backend.Close.spec : Prop :=
       -- `bClosed`, which the claim `New` gave, `bPath`, joins into the file at its name,
       -- `bPath_join`; until then the file at its name, the claim kept by the open database)
       Y ∗ ∃ D : Data, bStopView γ P W Pk D ∗
-        ((⌜err = GoInterface.nil⌝ ∗ bClosed γ.db D) ∨ ⌜¬ dbCloseOk⌝) }}
+        ((⌜err = GoInterface.nil⌝ ∗ bClosedM γ.db t D) ∨ ⌜¬ dbCloseOk⌝) }}
 
 end spec
 

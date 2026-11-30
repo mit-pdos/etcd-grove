@@ -44,6 +44,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /- (2026-10-30, the repair, Stage F) The free certificate registry (`memCertReg`, `srvCertN`) is
 gone with the old storage contract (raft's `memCertAuth`); what replaces it for `CreateSnapshot`'s
@@ -104,7 +105,7 @@ def srvSnapDir (s : Loc) (γm : GName) : IProp GF :=
       go_etcd_io.etcd.server.v3.storage.storage.ty) #stp) h ss) ∗
     rnStorageAddr (srvRAddr s) ↦□ (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.storage.ty) #stp : GoInterface) ∗
-    snap.isSnapshotter ss sd ∗ inv snapDirN (snapDirInv sd γd img Rm) ∗
+    snap.isSnapshotter ss sd ∗ snapDirInvH sd γd img Rm ∗
     □ (∀ j : w64, monoNatLbOwn γm (uint.nat j + 1) -∗ Rm j))
 
 instance srvSnapDir_persistent (s : Loc) (γm : GName) :
@@ -119,6 +120,7 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- A Texan triple's later continuation used across the call's step (`MemstorageAU.lean`'s). -/
 theorem wp_later_frame_srv {e : Expr} {Φ : val → IProp GF} {R : IProp GF}

@@ -2,8 +2,8 @@
 Lean-first (no Rocq counterpart). #33 parity B1, driver group E: `DrainB1Phases.lean`'s
 `drainAdvanceB1.stmt` proved (`drainAdvanceB1`; `node.drain.tailE`: `reads`, `applyCommitted`,
 `Advance`, the `sent` loop), the loop head closed at the view after the reports (`nodeOwn_loop_close`:
-`Reach.advance` from `Advance`'s `AdvanceEndR`/`AdvanceEndRNoSnap`, whose premise of no undecided conf
-entry holds as the view's entries are normal; `n.applied` the delivered length as the log's indices
+`Reach.advance` from `Advance`'s `AdvanceEndR`/`AdvanceEndRNoSnap`, whose premise (the configuration kept,
+`CfgKeep`) holds as the view's entries are normal; `n.applied` the delivered length as the log's indices
 are its positions, `lastIdx_len`). The reports' pieces: The `read` reports (`readsAfter_intro`: per read state, `report_upd`
 at `readHstep`, the read's index past every committed length its context was asked at from
 `readsOwn` and raft's `readStateRaw`, `reads_fl`), the `apply` report's event (`applyEv_eq`,

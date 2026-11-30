@@ -71,7 +71,7 @@ theorem readAll_probe_segment {C : WalCodec} (hC : C.Ok) {M : WalMarshal} {U : W
   rw [hx.1] at hm
   have htd := mem_chainRecs hm
   have hall := dsDec_segsDs hU md first P [S] (x.typ, x.data) (by simpa [segsDs, D] using htd)
-  obtain ⟨p, hp⟩ := hall.2.2 hs
+  obtain ⟨p, hp⟩ := hall.2.2.1 hs
   refine ⟨p, hp, ?_⟩
   apply readAll_earlier_probe hU md first P S hb hpre _ hp
   simpa [hs, D] using htd

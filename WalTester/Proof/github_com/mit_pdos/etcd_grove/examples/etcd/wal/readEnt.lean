@@ -25,7 +25,7 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumptions]
 
 theorem readEnt.wp_proof : readEnt.spec (GF := GF) (hG := hG) := by
-  intro b s es e he
+  intro b s es d e he
   wp_start as #Hs
   ihave %Hlen := ownSlice_len $$ Hs
   wp_auto
@@ -38,17 +38,25 @@ theorem readEnt.wp_proof : readEnt.spec (GF := GF) (hG := hG) := by
     have h1 : uint.nat e.index' ≤ uint.nat b := by word
     simp only [tReadEnt, h1, ↓reduceIte, entsRes, List.replicate_zero]
     isplitl []
-    · itrivial
+    · ipureintro; simp
     · iexact Hr
   · have h1 : ¬ uint.nat e.index' ≤ uint.nat b := by intro h; apply Hif; word
     have hoff : uint.nat (e.index' - b - W64 1) = uint.nat e.index' - uint.nat b - 1 := by word
     wp_if_destruct
-    · wp_end
-      have h2 : es.length < uint.nat (e.index' - b - W64 1) := by
+    · have h2 : es.length < uint.nat (e.index' - b - W64 1) := by
         have : es.length = sint.nat s.len := Hlen.1
         word
-      simp only [tReadEnt, h1, h2, ↓reduceIte, entsRes]
-      ipureintro; trivial
+      cases d
+      · wp_auto
+        wp_end
+        simp only [tReadEnt, h1, h2, ↓reduceIte, entsRes, Bool.false_eq_true]
+        ipureintro; trivial
+      · wp_auto
+        wp_end
+        simp only [tReadEnt, h1, h2, ↓reduceIte, entsRes]
+        isplitl []
+        · ipureintro; simp
+        · iexact Hs
     · have h2 : uint.nat (e.index' - b - W64 1) ≤ es.length := by
         have : es.length = sint.nat s.len := Hlen.1
         word
@@ -105,7 +113,7 @@ theorem readEnt.wp_proof : readEnt.spec (GF := GF) (hG := hG) := by
         simp only [tReadEnt, h1, h3, ↓reduceIte, entsRes]
         rw [← hjn]
         isplitl []
-        · itrivial
+        · ipureintro; simp
         · iexact Hout
 
 end proof

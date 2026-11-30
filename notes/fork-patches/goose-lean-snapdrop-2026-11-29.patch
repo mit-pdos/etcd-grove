@@ -1,0 +1,1309 @@
+From bf537f1e4e0519cbd1a91399c4656e815b198f7d Mon Sep 17 00:00:00 2001
+From: etcd-grove draft <noreply@anthropic.com>
+Date: Sun, 29 Nov 2026 18:35:55 +0000
+Subject: [PATCH 1/2] wal, etcdserver: make a restart's drop of a snapshot
+ record above the commit permanent
+
+A received snapshot's record whose Save a crash kept from being written
+(raft's SaveSnap, then a crash before its Save) is above the last commit:
+the next restart leaves it out (ValidSnapshotEntries) and raft restarts
+with the log it had without it. A later Save whose commit reaches the
+record's index made it valid again, and the restart after it opened the
+WAL at it: ReadAll cleared the entries read before it (its index is above
+the commit saved before it) and raft.RestartNode panicked with "state.commit
+13 is out of range [10, 10]".
+
+The restart's decision is now recorded in the WAL. After its ReadAll,
+bootstrap calls the new WAL.RecordSnapshotDrop, which appends a
+SnapDropType record (6), synced, when the WAL holds a snapshot record above
+the commit read that no SnapDropType record dropped yet. Its data is a
+magic prefix (covered by the CRC, unlike the record type) and the hard
+state read. A snapshot record before a SnapDropType record and above its
+commit stays dropped: ValidSnapshotEntries leaves it out, and ReadAll, when
+it matched it as the start snapshot, undoes its clearing at the
+SnapDropType record and reads the log as if it were not there (a later
+record of the start snapshot matches again). A crash before the record is
+durable leaves the WAL as it was, and the next restart writes it again.
+
+ReadAll alone writes nothing and reads a WAL without SnapDropType records
+as before: the WAL package's tests open at snapshot records no hard state
+covers, which only etcd's bootstrap knows to be dropped. Repair, cut,
+ReleaseLockTo, Save and SaveSnapshot are unchanged: the record is written
+before raft and the apply loop start, after the records it drops (a purge
+removes them no later than it), and a torn one is a torn tail like any
+other.
+
+TestRestartAfterDroppedSnapshotRecord reproduces the panic end to end with
+bootstrap's restart steps and raft; snapdrop_test.go covers the record's
+crash points, repeated drops, purge, the stale-tail clearing and a dropped
+record saved again.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011mNTcG9tQ1UATXcrvQ3uK3
+---
+ server/etcdserver/bootstrap.go              |   4 +
+ server/storage/wal/snapdrop_restart_test.go | 268 +++++++++++++
+ server/storage/wal/snapdrop_test.go         | 395 ++++++++++++++++++++
+ server/storage/wal/unsaved.go               |   2 +-
+ server/storage/wal/wal.go                   | 166 +++++++-
+ tests/robustness/report/wal.go              |   2 +-
+ 6 files changed, 831 insertions(+), 6 deletions(-)
+ create mode 100644 server/storage/wal/snapdrop_restart_test.go
+ create mode 100644 server/storage/wal/snapdrop_test.go
+
+diff --git a/server/etcdserver/bootstrap.go b/server/etcdserver/bootstrap.go
+index e87013f..2d3c61f 100644
+--- a/server/etcdserver/bootstrap.go
++++ b/server/etcdserver/bootstrap.go
+@@ -852,6 +852,10 @@ func openWALFromSnapshot(cfg config.ServerConfig, snapshot *raftpb.Snapshot) (*w
+ 			}
+ 			continue
+ 		}
++		// The snapshot records above the commit the restart left out stay out (wal.SnapDropType).
++		if err = w.RecordSnapshotDrop(); err != nil {
++			cfg.Logger.Fatal("failed to record the dropped WAL snapshot records", zap.Error(err))
++		}
+ 		var metadata etcdserverpb.Metadata
+ 		pbutil.MustUnmarshalMessage(&metadata, wmetadata)
+ 		id := types.ID(metadata.GetNodeID())
+diff --git a/server/storage/wal/snapdrop_restart_test.go b/server/storage/wal/snapdrop_restart_test.go
+new file mode 100644
+index 0000000..436d9a3
+--- /dev/null
++++ b/server/storage/wal/snapdrop_restart_test.go
+@@ -0,0 +1,268 @@
++// Copyright 2026 The etcd Authors
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++package wal_test
++
++// TestRestartAfterDroppedSnapshotRecord: a received snapshot's record that a crash left without its
++// hard state (SaveSnap, then SIGKILL before Save) is dropped at the next restart (it is above the
++// commit, so not a valid snapshot entry). Before the drop was made durable, a later Save whose commit
++// passed the record's index revived it: the next restart opened the WAL at it, ReadAll cleared the
++// entries read before it (its index is above the commit saved before it) and raft.RestartNode panicked
++// ("state.commit 13 is out of range [10, 10]").
++//
++// Cluster: voters {1..5}; F = 1. Phases, each in a child process (this test binary re-run with
++// SNAPDROP_PHASE set); a crash is the child sending itself SIGKILL:
++//
++//	init: F's durable state after term 1: a WAL snapshot record 1@1 (conf {1..5}), entries 2..12 @t1,
++//	      HardState{Term 1, Commit 5}.
++//	run1: restart. F steps MsgApp from leader 3 of term 2 (prev 7@1, entries 8..10@2, commit 5) into its
++//	      unstable log, then MsgSnap 10@1 from leader 2 of term 3: matchTerm(10, 1) fails against the
++//	      unstable term 2 at 10, so raft restores. Ready: snapshot 10@1, HardState{3,0,10}, no entries.
++//	      etcd's raft loop: SaveSnap -> [SIGKILL, gofail raftAfterSaveSnap] -> Save.
++//	run2: restart: the record 10 > commit 5 is dropped; ReadAll = 2..12@1, commit 5. Leader 2 sends
++//	      MsgApp prev 10@1, entries 11@1 12@1 13@3, commit 13; F saves Save(hs{3,0,13}, [13@3]), SIGKILL.
++//	run3: restart: the record 10 must stay dropped; raft restarts at commit 13 with entries 2..13.
++
++import (
++	"fmt"
++	"os"
++	"os/exec"
++	"path/filepath"
++	"strings"
++	"syscall"
++	"testing"
++
++	"go.etcd.io/etcd/api/v3/etcdserverpb"
++	"go.etcd.io/etcd/pkg/v3/pbutil"
++	"go.etcd.io/etcd/server/v3/storage/wal"
++	"go.etcd.io/etcd/server/v3/storage/wal/walpb"
++	"go.etcd.io/raft/v3"
++	pb "go.etcd.io/raft/v3/raftpb"
++	"go.uber.org/zap"
++)
++
++func u(x uint64) *uint64 { return &x }
++
++func ent(i, t uint64) *pb.Entry {
++	return &pb.Entry{Index: u(i), Term: u(t), Type: pb.EntryNormal.Enum()}
++}
++
++func ents(lo, hi, t uint64) []*pb.Entry {
++	var es []*pb.Entry
++	for i := lo; i <= hi; i++ {
++		es = append(es, ent(i, t))
++	}
++	return es
++}
++
++var conf = &pb.ConfState{Voters: []uint64{1, 2, 3, 4, 5}}
++
++func must(err error) {
++	if err != nil {
++		panic(err)
++	}
++}
++
++var lg = zap.NewNop()
++
++func idx(es []*pb.Entry) string {
++	var s []string
++	for _, e := range es {
++		s = append(s, fmt.Sprintf("%d@%d", e.GetIndex(), e.GetTerm()))
++	}
++	return "[" + strings.Join(s, " ") + "]"
++}
++
++// bootstrap: recoverSnapshot (ValidSnapshotEntries, the newest record) + openWALFromSnapshot (wal.Open,
++// ReadAll) + bootstrappedWAL.MemoryStorage.
++func bootstrap(dir string) (*wal.WAL, *pb.HardState, *raft.MemoryStorage) {
++	ws, err := wal.ValidSnapshotEntries(lg, filepath.Join(dir, "wal"))
++	must(err)
++	rec := ws[newestRecord(ws)]
++	snap := &pb.Snapshot{Metadata: &pb.SnapshotMetadata{Index: u(rec.GetIndex()), Term: u(rec.GetTerm()), ConfState: rec.ConfState}}
++	w, err := wal.Open(lg, filepath.Join(dir, "wal"), &walpb.Snapshot{Index: u(rec.GetIndex()), Term: u(rec.GetTerm())})
++	must(err)
++	_, st, es, err := w.ReadAll()
++	must(err)
++	must(w.RecordSnapshotDrop())
++	fmt.Printf("  bootstrap: valid records %v, newest %d@%d; ReadAll: hardstate{term %d vote %d commit %d} entries %s\n",
++		recs(ws), rec.GetIndex(), rec.GetTerm(), st.GetTerm(), st.GetVote(), st.GetCommit(), idx(es))
++	ms := raft.NewMemoryStorage()
++	if rec.GetIndex() != 0 {
++		must(ms.ApplySnapshot(snap))
++	}
++	must(ms.SetHardState(st))
++	must(ms.Append(es))
++	return w, st, ms
++}
++
++func recs(ws []*walpb.Snapshot) string {
++	var s []string
++	for _, r := range ws {
++		s = append(s, fmt.Sprintf("%d@%d", r.GetIndex(), r.GetTerm()))
++	}
++	return strings.Join(s, ",")
++}
++
++func cfg(ms *raft.MemoryStorage) *raft.Config {
++	// etcdserver raftConfig
++	return &raft.Config{ID: 1, ElectionTick: 10, HeartbeatTick: 1, Storage: ms, MaxSizePerMsg: 1024 * 1024,
++		MaxInflightMsgs: 4096 / 8, CheckQuorum: true, PreVote: true}
++}
++
++// persist: raftNode.start's order for one Ready (non-leader): SaveSnap; [crash point]; Save(hs, ents);
++// Sync and MemoryStorage.ApplySnapshot if a snapshot; MemoryStorage.Append; Advance.
++func persist(dir string, w *wal.WAL, ms *raft.MemoryStorage, rn *raft.RawNode, rd raft.Ready, killAfterSaveSnap bool) {
++	fmt.Printf("  Ready: snapshot %d@%d, hardstate{term %d vote %d commit %d}, entries %s, committed %s\n",
++		rd.Snapshot.GetMetadata().GetIndex(), rd.Snapshot.GetMetadata().GetTerm(), rd.HardState.GetTerm(),
++		rd.HardState.GetVote(), rd.HardState.GetCommit(), idx(rd.Entries), idx(rd.CommittedEntries))
++	if !raft.IsEmptySnap(rd.Snapshot) {
++		must(saveSnap(dir, w, rd.Snapshot))
++		if killAfterSaveSnap {
++			fmt.Println("  SaveSnap done; SIGKILL before Save")
++			kill()
++		}
++	}
++	must(w.Save(rd.HardState, rd.Entries))
++	if !raft.IsEmptySnap(rd.Snapshot) {
++		must(w.Sync())
++		must(ms.ApplySnapshot(rd.Snapshot))
++	}
++	must(ms.Append(rd.Entries))
++	rn.Advance(rd)
++}
++
++func kill() {
++	os.Stdout.Sync()
++	syscall.Kill(os.Getpid(), syscall.SIGKILL)
++	select {}
++}
++
++func drain(dir string, w *wal.WAL, ms *raft.MemoryStorage, rn *raft.RawNode) {
++	for rn.HasReady() {
++		persist(dir, w, ms, rn, rn.Ready(), false)
++	}
++}
++
++func phase(name, dir string) {
++	switch name {
++	case "init":
++		md := pbutil.MustMarshalMessage(&etcdserverpb.Metadata{NodeID: u(1), ClusterID: u(1)})
++		w, err := wal.Create(lg, filepath.Join(dir, "wal"), md)
++		must(err)
++		must(saveSnap(dir, w, &pb.Snapshot{Metadata: &pb.SnapshotMetadata{Index: u(1), Term: u(1), ConfState: conf}}))
++		must(w.Save(&pb.HardState{Term: u(1), Vote: u(2), Commit: u(5)}, ents(2, 12, 1)))
++		must(w.Close())
++	case "run1":
++		w, _, ms := bootstrap(dir)
++		rn, err := raft.NewRawNode(cfg(ms))
++		must(err)
++		drain(dir, w, ms, rn)
++		must(rn.Step(&pb.Message{Type: pb.MsgApp.Enum(), From: u(3), To: u(1), Term: u(2), LogTerm: u(1), Index: u(7),
++			Entries: ents(8, 10, 2), Commit: u(5)}))
++		fmt.Printf("  stepped MsgApp(term 2, prev 7@1, 8..10@2, commit 5): status %v\n", st(rn))
++		must(rn.Step(&pb.Message{Type: pb.MsgSnap.Enum(), From: u(2), To: u(1), Term: u(3),
++			Snapshot: &pb.Snapshot{Metadata: &pb.SnapshotMetadata{Index: u(10), Term: u(1), ConfState: conf}}}))
++		fmt.Printf("  stepped MsgSnap(term 3, 10@1): status %v\n", st(rn))
++		rd := rn.Ready()
++		if raft.IsEmptySnap(rd.Snapshot) {
++			fmt.Println("  raft did NOT restore the snapshot")
++			os.Exit(3)
++		}
++		persist(dir, w, ms, rn, rd, true)
++	case "run2":
++		w, _, ms := bootstrap(dir)
++		rn, err := raft.NewRawNode(cfg(ms))
++		must(err)
++		drain(dir, w, ms, rn)
++		must(rn.Step(&pb.Message{Type: pb.MsgApp.Enum(), From: u(2), To: u(1), Term: u(3), LogTerm: u(1), Index: u(10),
++			Entries: []*pb.Entry{ent(11, 1), ent(12, 1), ent(13, 3)}, Commit: u(13)}))
++		fmt.Printf("  stepped MsgApp(term 3, prev 10@1, [11@1 12@1 13@3], commit 13): status %v\n", st(rn))
++		persist(dir, w, ms, rn, rn.Ready(), false)
++		fmt.Println("  Save done (synced); SIGKILL")
++		kill()
++	case "run3":
++		_, _, ms := bootstrap(dir)
++		fi, _ := ms.FirstIndex()
++		li, _ := ms.LastIndex()
++		fmt.Printf("  MemoryStorage: first %d last %d; raft.RestartNode...\n", fi, li)
++		n := raft.RestartNode(cfg(ms))
++		hs := n.Status().HardState
++		fmt.Printf("  restarted: status {%d %d %d}\n", hs.GetTerm(), hs.GetVote(), hs.GetCommit())
++		n.Stop()
++	}
++}
++
++func st(rn *raft.RawNode) string {
++	s := rn.Status()
++	return fmt.Sprintf("term %d commit %d", s.HardState.GetTerm(), s.HardState.GetCommit())
++}
++
++// storage.SaveSnap writes only the WAL record (storage/storage.go); recoverSnapshot takes the record of
++// the highest index (newestSnapshotEntry).
++func saveSnap(dir string, w *wal.WAL, s *pb.Snapshot) error {
++	return w.SaveSnapshot(&walpb.Snapshot{Index: s.Metadata.Index, Term: s.Metadata.Term, ConfState: s.Metadata.GetConfState()})
++}
++
++func newestRecord(ws []*walpb.Snapshot) int {
++	idx := 0
++	for i, s := range ws {
++		if s.GetIndex() >= ws[idx].GetIndex() {
++			idx = i
++		}
++	}
++	return idx
++}
++
++// What each phase must end with: a clean exit (""), a SIGKILL, or a clean restart with that status.
++var expect = []struct{ phase, want string }{
++	{"init", ""},
++	{"run1", "signal: killed"},
++	{"run2", "signal: killed"},
++	{"run3", "restarted: status {3 0 13}"},
++}
++
++func TestRestartAfterDroppedSnapshotRecord(t *testing.T) {
++	if p := os.Getenv("SNAPDROP_PHASE"); p != "" {
++		wal.SegmentSizeBytes = 64 * 1024 // keep the preallocated segments small
++		phase(p, os.Getenv("SNAPDROP_DIR"))
++		return
++	}
++	dir := t.TempDir()
++	for _, e := range expect {
++		cmd := exec.Command(os.Args[0], "-test.run=^TestRestartAfterDroppedSnapshotRecord$")
++		cmd.Env = append(os.Environ(), "SNAPDROP_PHASE="+e.phase, "SNAPDROP_DIR="+dir)
++		out, err := cmd.CombinedOutput()
++		t.Logf("== %s (exit: %v)", e.phase, err)
++		for _, l := range strings.Split(strings.TrimRight(string(out), "\n"), "\n") {
++			if strings.HasPrefix(l, "  ") || strings.HasPrefix(l, "raft") || strings.HasPrefix(l, "panic:") {
++				t.Log("  | " + strings.TrimPrefix(l, "  "))
++			}
++		}
++		switch e.want {
++		case "":
++			if err != nil {
++				t.Fatalf("phase %s failed: %v", e.phase, err)
++			}
++		case "signal: killed":
++			if err == nil || err.Error() != e.want {
++				t.Fatalf("phase %s: want the child SIGKILLed, got %v", e.phase, err)
++			}
++		default:
++			if err != nil || !strings.Contains(string(out), e.want) {
++				t.Fatalf("phase %s: want a clean restart (%q), got %v:\n%s", e.phase, e.want, err, out)
++			}
++		}
++	}
++}
+diff --git a/server/storage/wal/snapdrop_test.go b/server/storage/wal/snapdrop_test.go
+new file mode 100644
+index 0000000..72b196f
+--- /dev/null
++++ b/server/storage/wal/snapdrop_test.go
+@@ -0,0 +1,395 @@
++// Copyright 2026 The etcd Authors
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++package wal
++
++import (
++	"errors"
++	"io"
++	"os"
++	"path/filepath"
++	"testing"
++
++	"github.com/stretchr/testify/assert"
++	"github.com/stretchr/testify/require"
++	"go.uber.org/zap/zaptest"
++
++	"go.etcd.io/etcd/client/pkg/v3/fileutil"
++	"go.etcd.io/etcd/pkg/v3/pbutil"
++	"go.etcd.io/etcd/server/v3/storage/wal/walpb"
++	"go.etcd.io/raft/v3/raftpb"
++)
++
++var snapDropConf = &raftpb.ConfState{Voters: []uint64{1}}
++
++func snapAt(i, t uint64) *walpb.Snapshot {
++	return &walpb.Snapshot{Index: new(i), Term: new(t), ConfState: snapDropConf}
++}
++
++func hsAt(term, commit uint64) *raftpb.HardState {
++	return &raftpb.HardState{Term: new(term), Commit: new(commit)}
++}
++
++// restartWAL is bootstrap's restart: open the WAL in write mode at the valid snapshot record of the
++// highest index and read it out.
++func restartWAL(t *testing.T, dir string) (*WAL, *walpb.Snapshot, *raftpb.HardState, []*raftpb.Entry) {
++	t.Helper()
++	snaps, err := ValidSnapshotEntries(zaptest.NewLogger(t), dir)
++	require.NoError(t, err)
++	start := snaps[0]
++	for _, s := range snaps {
++		if s.GetIndex() >= start.GetIndex() {
++			start = s
++		}
++	}
++	w, err := Open(zaptest.NewLogger(t), dir, start)
++	require.NoError(t, err)
++	_, st, ents, err := w.ReadAll()
++	require.NoError(t, err)
++	require.NoError(t, w.RecordSnapshotDrop())
++	return w, start, st, ents
++}
++
++// records lists the WAL's records in order (type, and the index of a snapshot record or the commit
++// of a state or SnapDropType record).
++func records(t *testing.T, dir string) [][2]int64 {
++	t.Helper()
++	names, err := readWALNames(zaptest.NewLogger(t), dir)
++	require.NoError(t, err)
++	rs, _, closer, err := openWALFiles(zaptest.NewLogger(t), dir, names, 0, false)
++	require.NoError(t, err)
++	defer closer()
++	d := NewDecoder(rs...)
++	var out [][2]int64
++	rec := &walpb.Record{}
++	for err = d.Decode(rec); err == nil; err = d.Decode(rec) {
++		switch rec.GetType() {
++		case SnapshotType:
++			var s walpb.Snapshot
++			pbutil.MustUnmarshalMessage(&s, rec.Data)
++			out = append(out, [2]int64{SnapshotType, int64(s.GetIndex())})
++		case StateType:
++			out = append(out, [2]int64{rec.GetType(), int64(MustUnmarshalState(rec.Data).GetCommit())})
++		case SnapDropType:
++			h, err := unmarshalSnapDrop(rec.Data)
++			require.NoError(t, err)
++			out = append(out, [2]int64{rec.GetType(), int64(h.GetCommit())})
++		case CrcType:
++			d.UpdateCRC(rec.GetCrc())
++		}
++	}
++	require.True(t, errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF), err)
++	return out
++}
++
++func countType(rs [][2]int64, typ int64) int {
++	n := 0
++	for _, r := range rs {
++		if r[0] == typ {
++			n++
++		}
++	}
++	return n
++}
++
++func validIndexes(t *testing.T, dir string) []uint64 {
++	t.Helper()
++	snaps, err := ValidSnapshotEntries(zaptest.NewLogger(t), dir)
++	require.NoError(t, err)
++	var is []uint64
++	for _, s := range snaps {
++		is = append(is, s.GetIndex())
++	}
++	return is
++}
++
++// danglingWAL writes a member's WAL whose last record is a received snapshot's (10@1) that a crash
++// kept from its Save: entries 1..12@1, commit 5, then the record (Close stands for the crash: the
++// record is synced, as SaveSnapshot syncs it).
++func danglingWAL(t *testing.T) string {
++	t.Helper()
++	dir := t.TempDir()
++	w, err := Create(zaptest.NewLogger(t), dir, nil)
++	require.NoError(t, err)
++	require.NoError(t, w.Save(hsAt(1, 5), entsOf(1, 1, 12)))
++	require.NoError(t, w.SaveSnapshot(snapAt(10, 1)))
++	require.NoError(t, w.Close())
++	return dir
++}
++
++// The restart that drops the record writes one SnapDropType record; a restart with nothing more to
++// drop writes none; a later commit above the record's index does not make it valid again, and the
++// restart after it reads the log raft had (fork-readall-clearing-panic).
++func TestSnapDropIsPermanent(t *testing.T) {
++	dir := danglingWAL(t)
++	assert.Equal(t, []uint64{0}, validIndexes(t, dir))
++
++	w, start, st, ents := restartWAL(t, dir)
++	assert.Equal(t, uint64(0), start.GetIndex())
++	assert.Equal(t, uint64(5), st.GetCommit())
++	assert.Len(t, ents, 12)
++	require.NoError(t, w.Close())
++	assert.Equal(t, 1, countType(records(t, dir), SnapDropType))
++
++	// a second restart: the record is already dropped, nothing is written
++	w, _, _, ents = restartWAL(t, dir)
++	assert.Len(t, ents, 12)
++	require.NoError(t, w.Close())
++	assert.Equal(t, 1, countType(records(t, dir), SnapDropType))
++
++	// the leader re-sends 11, 12 and commits 13@3
++	w, _, _, _ = restartWAL(t, dir)
++	require.NoError(t, w.Save(hsAt(3, 13), []*raftpb.Entry{{Index: new(uint64(13)), Term: new(uint64(3))}}))
++	require.NoError(t, w.Close())
++	assert.Equal(t, []uint64{0}, validIndexes(t, dir), "the dropped record must not be valid again")
++
++	w, start, st, ents = restartWAL(t, dir)
++	defer w.Close()
++	assert.Equal(t, uint64(0), start.GetIndex())
++	assert.Equal(t, uint64(13), st.GetCommit())
++	require.Len(t, ents, 13)
++	assert.Equal(t, [2]uint64{13, 3}, entryIDs(ents)[12])
++}
++
++// markerOffset returns the offset of the WAL tail's (only file's) SnapDropType record.
++func markerOffset(t *testing.T, path string) int64 {
++	t.Helper()
++	f, err := os.Open(path)
++	require.NoError(t, err)
++	defer f.Close()
++	d := NewDecoder(fileutil.NewFileReader(f))
++	rec := &walpb.Record{}
++	off := int64(0)
++	for err = d.Decode(rec); err == nil; err = d.Decode(rec) {
++		if rec.GetType() == SnapDropType {
++			return off
++		}
++		if rec.GetType() == CrcType {
++			d.UpdateCRC(rec.GetCrc())
++		}
++		off = d.LastOffset()
++	}
++	t.Fatalf("no SnapDropType record: %v", err)
++	return 0
++}
++
++func onlyWALFile(t *testing.T, dir string) string {
++	t.Helper()
++	names, err := readWALNames(zaptest.NewLogger(t), dir)
++	require.NoError(t, err)
++	require.Len(t, names, 1)
++	return filepath.Join(dir, names[0])
++}
++
++// A crash before the SnapDropType record is durable (a power loss loses it: zeros where it was)
++// leaves the WAL as the crash before the restart left it: the next restart drops the record again and
++// writes the SnapDropType record again.
++func TestSnapDropLostIsWrittenAgain(t *testing.T) {
++	dir := danglingWAL(t)
++	w, _, _, _ := restartWAL(t, dir)
++	require.NoError(t, w.Close())
++	p := onlyWALFile(t, dir)
++	off := markerOffset(t, p)
++
++	f, err := os.OpenFile(p, os.O_RDWR, 0)
++	require.NoError(t, err)
++	_, err = f.Seek(off, io.SeekStart)
++	require.NoError(t, err)
++	require.NoError(t, fileutil.ZeroToEnd(f))
++	require.NoError(t, f.Close())
++	assert.Equal(t, 0, countType(records(t, dir), SnapDropType))
++
++	w, _, st, ents := restartWAL(t, dir)
++	assert.Equal(t, uint64(5), st.GetCommit())
++	assert.Len(t, ents, 12)
++	require.NoError(t, w.Save(hsAt(3, 13), []*raftpb.Entry{{Index: new(uint64(13)), Term: new(uint64(3))}}))
++	require.NoError(t, w.Close())
++	assert.Equal(t, 1, countType(records(t, dir), SnapDropType))
++	assert.Equal(t, []uint64{0}, validIndexes(t, dir))
++}
++
++// A SnapDropType record torn by a crash (the file ends inside it) is a torn tail as any other: the
++// read in write mode fails with io.ErrUnexpectedEOF, Repair cuts it, and the restart after the
++// repair drops the record again.
++func TestSnapDropTornIsRepairedAndWrittenAgain(t *testing.T) {
++	dir := danglingWAL(t)
++	w, _, _, _ := restartWAL(t, dir)
++	require.NoError(t, w.Close())
++	p := onlyWALFile(t, dir)
++	off := markerOffset(t, p)
++	require.NoError(t, os.Truncate(p, off+12))
++
++	snaps, err := ValidSnapshotEntries(zaptest.NewLogger(t), dir)
++	require.NoError(t, err)
++	w, err = Open(zaptest.NewLogger(t), dir, snaps[len(snaps)-1])
++	require.NoError(t, err)
++	_, _, _, err = w.ReadAll()
++	require.ErrorIs(t, err, io.ErrUnexpectedEOF)
++	require.NoError(t, w.Close())
++	require.True(t, Repair(zaptest.NewLogger(t), dir))
++
++	w, _, st, ents := restartWAL(t, dir)
++	assert.Equal(t, uint64(5), st.GetCommit())
++	assert.Len(t, ents, 12)
++	require.NoError(t, w.Close())
++	assert.Equal(t, 1, countType(records(t, dir), SnapDropType))
++}
++
++// Repeated drops: a second received snapshot (20@3) dropped at a later restart gets its own
++// SnapDropType record, and neither record becomes valid when the commit passes them; a snapshot
++// record whose Save followed (30@3) is valid as before.
++func TestSnapDropRepeated(t *testing.T) {
++	dir := danglingWAL(t)
++	w, _, _, _ := restartWAL(t, dir)
++	require.NoError(t, w.Save(hsAt(3, 13), []*raftpb.Entry{{Index: new(uint64(13)), Term: new(uint64(3))}}))
++	require.NoError(t, w.SaveSnapshot(snapAt(20, 3)))
++	require.NoError(t, w.Close())
++
++	w, start, st, ents := restartWAL(t, dir)
++	assert.Equal(t, uint64(0), start.GetIndex())
++	assert.Equal(t, uint64(13), st.GetCommit())
++	assert.Len(t, ents, 13)
++	require.NoError(t, w.Save(hsAt(3, 25), entsOf(3, 14, 25)))
++	require.NoError(t, w.SaveSnapshot(snapAt(30, 3)))
++	require.NoError(t, w.Save(hsAt(3, 30), nil))
++	require.NoError(t, w.Close())
++	assert.Equal(t, 2, countType(records(t, dir), SnapDropType))
++	assert.Equal(t, []uint64{0, 30}, validIndexes(t, dir))
++
++	w, start, st, ents = restartWAL(t, dir)
++	defer w.Close()
++	assert.Equal(t, uint64(30), start.GetIndex())
++	assert.Equal(t, uint64(30), st.GetCommit())
++	assert.Empty(t, ents)
++	assert.Equal(t, 2, countType(records(t, dir), SnapDropType))
++}
++
++// The received snapshot discarding a conflicting log (the stale-tail case): its record dropped at a
++// restart, then received again, saved again and followed by its Save. ReadAll at it matches the
++// dropped record first (it clears the log there), undoes that at the SnapDropType record, and clears
++// at the second record, which counts: none of the old log is returned.
++func TestSnapDropThenReceivedAgainStillClears(t *testing.T) {
++	dir := t.TempDir()
++	snap := snapAt(3, 2)
++	w, err := Create(zaptest.NewLogger(t), dir, nil)
++	require.NoError(t, err)
++	require.NoError(t, w.Save(hsAt(1, 2), entsOf(1, 1, 5)))
++	require.NoError(t, w.SaveSnapshot(snap))
++	require.NoError(t, w.Close())
++
++	w, _, st, ents := restartWAL(t, dir)
++	assert.Equal(t, uint64(2), st.GetCommit())
++	assert.Len(t, ents, 5)
++	require.NoError(t, w.SaveSnapshot(snap))
++	require.NoError(t, w.Save(hsAt(2, 3), nil))
++	require.NoError(t, w.Close())
++	assert.Equal(t, 1, countType(records(t, dir), SnapDropType))
++
++	w, start, st, ents := restartWAL(t, dir)
++	defer w.Close()
++	assert.Equal(t, uint64(3), start.GetIndex())
++	assert.Equal(t, uint64(3), st.GetCommit())
++	assert.Empty(t, entryIDs(ents))
++}
++
++// A dropped record whose snapshot the member later takes itself (its own applied log at 10, after the
++// commit reached 13): the restart at it reads the log raft had, 11..13, not the log cleared at the
++// dropped copy.
++func TestSnapDropThenOwnSnapshotAtSameIndex(t *testing.T) {
++	dir := danglingWAL(t)
++	w, _, _, _ := restartWAL(t, dir)
++	require.NoError(t, w.Save(hsAt(3, 13), []*raftpb.Entry{{Index: new(uint64(13)), Term: new(uint64(3))}}))
++	require.NoError(t, w.SaveSnapshot(snapAt(10, 1)))
++	require.NoError(t, w.Close())
++	assert.Equal(t, []uint64{0, 10}, validIndexes(t, dir))
++
++	w, start, st, ents := restartWAL(t, dir)
++	defer w.Close()
++	assert.Equal(t, uint64(10), start.GetIndex())
++	assert.Equal(t, uint64(13), st.GetCommit())
++	assert.Equal(t, [][2]uint64{{11, 1}, {12, 1}, {13, 3}}, entryIDs(ents))
++}
++
++// ReadAll alone writes nothing: opening at a record above the last commit reads it as before (the
++// entries before it cleared), and a restart's read without RecordSnapshotDrop leaves the WAL as it
++// was. Once a restart recorded the drop, opening at the dropped record finds no snapshot: the
++// entries read are those of the log without it.
++func TestOpenAtDroppedRecord(t *testing.T) {
++	dir := danglingWAL(t)
++	before := records(t, dir)
++	w, err := Open(zaptest.NewLogger(t), dir, snapAt(10, 1))
++	require.NoError(t, err)
++	_, _, ents, err := w.ReadAll()
++	require.NoError(t, err)
++	assert.Empty(t, entryIDs(ents))
++	require.NoError(t, w.Close())
++	w, err = Open(zaptest.NewLogger(t), dir, snapAt(0, 0))
++	require.NoError(t, err)
++	_, _, _, err = w.ReadAll()
++	require.NoError(t, err)
++	require.NoError(t, w.Close())
++	assert.Equal(t, before, records(t, dir))
++
++	w, _, _, _ = restartWAL(t, dir)
++	require.NoError(t, w.Close())
++	w, err = Open(zaptest.NewLogger(t), dir, snapAt(10, 1))
++	require.NoError(t, err)
++	_, _, ents, err = w.ReadAll()
++	require.ErrorIs(t, err, ErrSnapshotNotFound)
++	assert.Equal(t, [][2]uint64{{11, 1}, {12, 1}}, entryIDs(ents), "the log without the record")
++	require.NoError(t, w.Close())
++}
++
++// A SnapDropType record outlives the segment of the record it drops (a purge removes the oldest
++// segments first, and the drop record is never in an earlier segment than the records it drops): the
++// WAL from the later segments reads as before.
++func TestSnapDropAfterPurge(t *testing.T) {
++	defer func(old int64) { SegmentSizeBytes = old }(SegmentSizeBytes)
++	SegmentSizeBytes = 4 * 1024
++	// the record of the dropped snapshot ends the first segment (its SaveSnapshot cuts)
++	dir := t.TempDir()
++	w, err := Create(zaptest.NewLogger(t), dir, nil)
++	require.NoError(t, err)
++	big := entsOf(1, 1, 12)
++	for _, e := range big {
++		e.Data = make([]byte, 512)
++	}
++	require.NoError(t, w.Save(hsAt(1, 5), big))
++	require.NoError(t, w.SaveSnapshot(snapAt(10, 1)))
++	require.NoError(t, w.Close())
++	w, _, _, _ = restartWAL(t, dir)
++	for i := uint64(13); i < 200; i++ {
++		require.NoError(t, w.Save(hsAt(3, i), []*raftpb.Entry{{Index: new(i), Term: new(uint64(3)), Data: make([]byte, 64)}}))
++	}
++	require.NoError(t, w.SaveSnapshot(snapAt(150, 3)))
++	require.NoError(t, w.Save(hsAt(3, 199), nil))
++	require.NoError(t, w.Close())
++
++	names, err := readWALNames(zaptest.NewLogger(t), dir)
++	require.NoError(t, err)
++	require.Greater(t, len(names), 2)
++	// the dropped record is in the first segment, its SnapDropType record in the second
++	rs := records(t, dir)
++	assert.Equal(t, 1, countType(rs, SnapDropType))
++	require.NoError(t, os.Remove(filepath.Join(dir, names[0])))
++	assert.Equal(t, 1, countType(records(t, dir), SnapDropType))
++	assert.Zero(t, countType(records(t, dir), SnapshotType)-1, "only the record 150 is left")
++	assert.Equal(t, []uint64{150}, validIndexes(t, dir))
++
++	w, start, st, ents := restartWAL(t, dir)
++	defer w.Close()
++	assert.Equal(t, uint64(150), start.GetIndex())
++	assert.Equal(t, uint64(199), st.GetCommit())
++	assert.Len(t, ents, 49)
++}
+diff --git a/server/storage/wal/unsaved.go b/server/storage/wal/unsaved.go
+index bf7b1d9..150122b 100644
+--- a/server/storage/wal/unsaved.go
++++ b/server/storage/wal/unsaved.go
+@@ -65,7 +65,7 @@ func Unsaved(lg *zap.Logger, dirpath string) (bool, error) {
+ 		switch rec.GetType() {
+ 		case EntryType:
+ 			entries = true
+-		case StateType:
++		case StateType, SnapDropType:
+ 			return false, nil
+ 		case SnapshotType:
+ 			var snap walpb.Snapshot
+diff --git a/server/storage/wal/wal.go b/server/storage/wal/wal.go
+index def831b..a889ab3 100644
+--- a/server/storage/wal/wal.go
++++ b/server/storage/wal/wal.go
+@@ -22,6 +22,7 @@ import (
+ 	"io"
+ 	"os"
+ 	"path/filepath"
++	"slices"
+ 	"strings"
+ 	"sync"
+ 	"time"
+@@ -42,6 +43,13 @@ const (
+ 	StateType
+ 	CrcType
+ 	SnapshotType
++	// SnapDropType: a restart dropped the snapshot records before it above the commit index of the
++	// hard state it holds (its data: snapDropMagic, then the hard state the restart read). Such a record is one a
++	// SaveSnapshot wrote whose hard state a crash kept from being saved (raft's SaveSnap, then a
++	// crash before its Save): the restart was not at it, and raft restarted with the log it had
++	// without it. It must stay dropped when a later commit reaches its index: a restart at it would
++	// read back a log raft never had (ReadAll's clearing at a received snapshot).
++	SnapDropType
+ 
+ 	// warnSyncDuration is the amount of time allotted to an fsync before
+ 	// logging a warning
+@@ -96,9 +104,12 @@ type WAL struct {
+ 
+ 	unsafeNoSync bool // if set, do not fsync
+ 
+-	mu      sync.Mutex
+-	enti    uint64   // index of the last entry saved to the wal
+-	snapi   uint64   // the highest snapshot index saved to or read from the wal
++	mu    sync.Mutex
++	enti  uint64 // index of the last entry saved to the wal
++	snapi uint64 // the highest snapshot index saved to or read from the wal
++	// drop: the hard state a write-mode ReadAll read when the WAL holds a snapshot record above its
++	// commit that no SnapDropType record dropped (RecordSnapshotDrop writes it); nil otherwise.
++	drop    *raftpb.HardState
+ 	encoder *encoder // encoder to encode records
+ 
+ 	locks []*fileutil.LockedFile // the locked files the WAL holds (the name is increasing)
+@@ -528,6 +539,12 @@ func openWALFiles(lg *zap.Logger, dirpath string, names []string, nameIndex int,
+ // ReadAll may return uncommitted yet entries, that are subject to be overridden.
+ // Do not apply entries that have index > state.commit, as they are subject to change.
+ //
++// A start snapshot record above the commit saved before it (a snapshot raft received) clears the
++// entries read before it. A SnapDropType record after it whose commit is below its index (it is a
++// record a restart dropped, RecordSnapshotDrop) undoes that: the entries count as if the record
++// were not there, and ReadAll returns ErrSnapshotNotFound unless a later record of the start
++// snapshot matches.
++//
+ // ReadAll drops the entry records that no record follows: a Save that writes entries ends with a
+ // state record, so they are those of a Save a crash interrupted before its fsync, of which
+ // nothing was acknowledged. A Save torn by a crash reads back as no Save. In write mode they are
+@@ -556,6 +573,17 @@ func (w *WAL) readAll() (metadata []byte, state *raftpb.HardState, ents []*raftp
+ 	// belong to a log without the snapshot (a restart before the hard state after the snapshot was
+ 	// saved rebuilds raft's log without it), and one past the end of ents is dropped, not an error.
+ 	var discarded bool
++	// A start snapshot record above the commit saved before it is undecided until a state record
++	// with a commit at or above its index follows it (the Save after raft's SaveSnap): a SnapDropType
++	// record before that drops it, and the entries count as if it were not there. While undecided,
++	// alt and altDiscarded are the log without it.
++	var undecided bool
++	var alt []*raftpb.Entry
++	var altDiscarded bool
++	var altOK bool // false once an entry was past the end of alt
++	// The highest snapshot record since the last SnapDropType record: above the last commit, it is
++	// one that RecordSnapshotDrop drops after a write-mode read.
++	var snapSinceDrop uint64
+ 	segment := 0
+ 	// The entry records of a Save count only once a later record follows them: a Save that
+ 	// writes entries ends with a state record (Save), so entry records no record follows belong
+@@ -583,6 +611,14 @@ func (w *WAL) readAll() (metadata []byte, state *raftpb.HardState, ents []*raftp
+ 		}
+ 		// A record follows the pending entry records: they count.
+ 		for _, e := range pending {
++			if undecided && altOK {
++				var ok bool
++				if alt, altDiscarded, ok = appendEntry(alt, altDiscarded, w.start.GetIndex(), e); !ok {
++					// past the end of the log without the record: an entry of the record's own Save
++					// (whose state record then decides that it counts)
++					altOK = false
++				}
++			}
+ 			if e.GetIndex() <= w.start.GetIndex() {
+ 				ents = ents[:0]
+ 				discarded = false
+@@ -621,6 +657,25 @@ func (w *WAL) readAll() (metadata []byte, state *raftpb.HardState, ents []*raftp
+ 		switch rec.GetType() {
+ 		case StateType:
+ 			state = MustUnmarshalState(rec.Data)
++			if undecided && state.GetCommit() >= w.start.GetIndex() {
++				undecided, alt = false, nil
++			}
++
++		case SnapDropType:
++			drop, derr := unmarshalSnapDrop(rec.Data)
++			if derr != nil {
++				state.Reset()
++				return nil, state, nil, derr
++			}
++			snapSinceDrop = 0
++			if undecided && w.start.GetIndex() > drop.GetCommit() {
++				// the start snapshot's record matched before is dropped: the log is the one without it
++				if ents, discarded, err = dropStart(alt, altDiscarded, altOK, w.start); err != nil {
++					state.Reset()
++					return nil, state, nil, err
++				}
++				undecided, alt, match = false, nil, false
++			}
+ 
+ 		case MetadataType:
+ 			if metadata != nil && !bytes.Equal(metadata, rec.Data) {
+@@ -664,6 +719,9 @@ func (w *WAL) readAll() (metadata []byte, state *raftpb.HardState, ents []*raftp
+ 			if w.snapi < snap.GetIndex() {
+ 				w.snapi = snap.GetIndex()
+ 			}
++			if snapSinceDrop < snap.GetIndex() {
++				snapSinceDrop = snap.GetIndex()
++			}
+ 			if snap.GetIndex() == w.start.GetIndex() {
+ 				if snap.GetTerm() != w.start.GetTerm() {
+ 					state.Reset()
+@@ -671,6 +729,10 @@ func (w *WAL) readAll() (metadata []byte, state *raftpb.HardState, ents []*raftp
+ 				}
+ 				match = true
+ 				if snap.GetIndex() > state.GetCommit() {
++					if !undecided {
++						undecided = true
++						alt, altDiscarded, altOK = slices.Clone(ents), discarded, true
++					}
+ 					ents = ents[:0]
+ 					discarded = true
+ 				}
+@@ -776,6 +838,11 @@ func (w *WAL) readAll() (metadata []byte, state *raftpb.HardState, ents []*raftp
+ 		if err != nil {
+ 			return nil, state, nil, err
+ 		}
++		// A snapshot record above the last commit, not dropped yet: RecordSnapshotDrop drops it.
++		w.drop = nil
++		if match && snapSinceDrop > state.GetCommit() {
++			w.drop = proto.Clone(state).(*raftpb.HardState)
++		}
+ 	}
+ 	w.decoder = nil
+ 
+@@ -882,6 +949,54 @@ func segmentContainsSnapshot(lg *zap.Logger, dir, name string, index uint64) (bo
+ 	}
+ }
+ 
++// RecordSnapshotDrop makes a restart's drop of the snapshot records above the last commit durable.
++// A restart opens the WAL at a valid snapshot record (ValidSnapshotEntries: at or below the last
++// commit), so raft restarts without the records above the commit: records a SaveSnapshot wrote
++// whose Save a crash kept from being written (raft's SaveSnap of a received snapshot, then a crash
++// before its Save). Once a later commit reaches its index, such a record would be valid, and a
++// restart at it would read back a log raft never had (ReadAll clears the entries before a start
++// record above the commit saved before it). After the ReadAll of a restart (write mode), and before
++// anything else is written, RecordSnapshotDrop writes a SnapDropType record of the hard state read,
++// synced, when the WAL holds such a record that no SnapDropType record dropped yet; otherwise it
++// writes nothing. A crash before the record is durable leaves the WAL as it was, and the next
++// restart drops the records again.
++func (w *WAL) RecordSnapshotDrop() error {
++	w.mu.Lock()
++	defer w.mu.Unlock()
++	if w.drop == nil {
++		return nil
++	}
++	data := append([]byte(snapDropMagic), pbutil.MustMarshalMessage(w.drop)...)
++	if err := w.encoder.encode(&walpb.Record{Type: new(SnapDropType), Data: data}); err != nil {
++		return err
++	}
++	if err := w.sync(); err != nil {
++		return err
++	}
++	w.drop = nil
++	return nil
++}
++
++// snapDropMagic starts a SnapDropType record's data (covered by its CRC): the record type is not
++// (nonissues/etcd-wal-record-type-outside-crc.md), and a type byte a torn or stale write turns
++// into SnapDropType must fail the read, as an unknown type does, not drop snapshot records. The
++// leading 0xff is no protobuf tag, so the data is no other record's.
++const snapDropMagic = "\xffwal-snapdrop\x00"
++
++var errSnapDropData = errors.New("wal: SnapDropType record without its magic")
++
++// unmarshalSnapDrop returns the hard state of a SnapDropType record's data.
++func unmarshalSnapDrop(d []byte) (*raftpb.HardState, error) {
++	if !bytes.HasPrefix(d, []byte(snapDropMagic)) {
++		return nil, errSnapDropData
++	}
++	var s raftpb.HardState
++	if err := proto.Unmarshal(d[len(snapDropMagic):], &s); err != nil {
++		return nil, fmt.Errorf("wal: SnapDropType record: %w", err)
++	}
++	return &s, nil
++}
++
+ func (w *WAL) LatestSnapshotEntry() (*walpb.Snapshot, error) {
+ 	walSnaps, err := ValidSnapshotEntries(w.lg, w.dir)
+ 	if err != nil || len(walSnaps) == 0 {
+@@ -901,7 +1016,8 @@ func (w *WAL) LatestSnapshotEntry() (*walpb.Snapshot, error) {
+ }
+ 
+ // ValidSnapshotEntries returns all the valid snapshot entries in the wal logs in the given directory.
+-// Snapshot entries are valid if their index is less than or equal to the most recent committed hardstate.
++// Snapshot entries are valid if their index is less than or equal to the most recent committed hardstate,
++// and no SnapDropType record after them dropped them (a restart at which they were not valid).
+ func ValidSnapshotEntries(lg *zap.Logger, walDir string) ([]*walpb.Snapshot, error) {
+ 	const maxReadAttempts = 3
+ 
+@@ -963,6 +1079,20 @@ func validSnapshotEntries(lg *zap.Logger, walDir string) ([]*walpb.Snapshot, err
+ 			snaps = append(snaps, loadedSnap)
+ 		case StateType:
+ 			state = MustUnmarshalState(rec.Data)
++		case SnapDropType:
++			// a restart dropped the records before it above its commit
++			drop, err := unmarshalSnapDrop(rec.Data)
++			if err != nil {
++				return nil, err
++			}
++			n := 0
++			for _, s := range snaps {
++				if s.GetIndex() <= drop.GetCommit() {
++					snaps[n] = s
++					n++
++				}
++			}
++			snaps = snaps[:n]
+ 		case CrcType:
+ 			crc := decoder.LastCRC()
+ 			// current crc of decoder must match the crc of the record.
+@@ -1071,6 +1201,10 @@ func verifyRange(lg *zap.Logger, walDir string, snap *walpb.Snapshot, names []st
+ 		// We ignore all entry and state type records as these
+ 		// are not necessary for validating the WAL contents
+ 		case EntryType:
++		case SnapDropType:
++			if _, err := unmarshalSnapDrop(rec.Data); err != nil {
++				return nil, err
++			}
+ 		case StateType:
+ 			pbutil.MustUnmarshalMessage(state, rec.Data)
+ 		default:
+@@ -1479,3 +1613,27 @@ func closeAll(lg *zap.Logger, rcs ...io.ReadCloser) error {
+ 	}
+ 	return errors.New(strings.Join(stringArr, ", "))
+ }
++
++// appendEntry adds e to ents, the log above the start index si, as raft's log does: an entry at or
++// below si truncates the log there, one above it overwrites from its index. One past the end of
++// ents is dropped when the log was cleared at a received snapshot (discarded); otherwise ok is false.
++func appendEntry(ents []*raftpb.Entry, discarded bool, si uint64, e *raftpb.Entry) ([]*raftpb.Entry, bool, bool) {
++	if e.GetIndex() <= si {
++		return ents[:0], false, true
++	}
++	offset := e.GetIndex() - si - 1
++	if offset > uint64(len(ents)) {
++		return ents, discarded, discarded
++	}
++	return append(ents[:offset], e), discarded, true
++}
++
++// dropStart returns the log read without the start snapshot's dropped record (alt; not ok when an
++// entry was past its end).
++func dropStart(alt []*raftpb.Entry, altDiscarded, ok bool, start *walpb.Snapshot) ([]*raftpb.Entry, bool, error) {
++	if !ok {
++		return nil, false, fmt.Errorf("%w: an entry past the end of the log without the dropped snapshot record %d",
++			ErrSliceOutOfRange, start.GetIndex())
++	}
++	return alt, altDiscarded, nil
++}
+diff --git a/tests/robustness/report/wal.go b/tests/robustness/report/wal.go
+index f8510ef..cc0c412 100644
+--- a/tests/robustness/report/wal.go
++++ b/tests/robustness/report/wal.go
+@@ -407,7 +407,7 @@ func ReadAllWALEntries(lg *zap.Logger, dirpath string) (state *raftpb.HardState,
+ 				return state, nil, wal.ErrCRCMismatch
+ 			}
+ 			decoder.UpdateCRC(rec.GetCrc())
+-		case wal.SnapshotType:
++		case wal.SnapshotType, wal.SnapDropType:
+ 		default:
+ 			return state, nil, fmt.Errorf("unexpected block type %d", rec.GetType())
+ 		}
+-- 
+2.53.0
+
+
+From 9b9cc33f925b2313ff0a06c1e96592dd05101516 Mon Sep 17 00:00:00 2001
+From: etcd-grove draft <noreply@anthropic.com>
+Date: Sun, 29 Nov 2026 22:54:50 +0000
+Subject: [PATCH 2/2] wal: RecordSnapshotDrop writes nothing after a later
+ write; dump the record
+
+Review of the SnapDropType change (F1-F3):
+
+F1. ReadAll sets w.drop from its read, and nothing cleared it: ReadAll,
+then SaveSnapshot(12) and Save(commit 12), then RecordSnapshotDrop wrote a
+SnapDropType record of commit 5, which dropped the now valid record 12 for
+good. Save (when it writes), SaveSnapshot and cut now clear w.drop, so
+RecordSnapshotDrop records only a drop decided by the read right before
+it. Bootstrap calls it right after ReadAll, as before.
+TestRecordSnapshotDropAfterWriteWritesNothing fails without the clearing.
+
+F2. A binary without SnapDropType (upstream etcd, or this fork before it)
+refuses a WAL that holds one: ReadAll fails with "unexpected block type 6"
+and the member does not start (no panic, no wrong read). etcd's downgrade
+check looks only at entries, so a downgrade across this change is
+unsupported until the segments holding the records are purged, or the
+member is re-added with a fresh data directory. Documented at
+SnapDropType.
+
+F3. etcd-dump-logs -raw prints the record (the commit above which it drops
+snapshot records) instead of "Unexpected WAL log type: 6"; the WAL package
+exports UnmarshalSnapDrop for it.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_011mNTcG9tQ1UATXcrvQ3uK3
+---
+ server/storage/wal/snapdrop_test.go       | 47 ++++++++++++++++++++++-
+ server/storage/wal/wal.go                 | 25 +++++++++---
+ tools/etcd-dump-logs/raw.go               |  9 +++++
+ tools/etcd-dump-logs/raw_snapdrop_test.go | 36 +++++++++++++++++
+ 4 files changed, 110 insertions(+), 7 deletions(-)
+ create mode 100644 tools/etcd-dump-logs/raw_snapdrop_test.go
+
+diff --git a/server/storage/wal/snapdrop_test.go b/server/storage/wal/snapdrop_test.go
+index 72b196f..69032b9 100644
+--- a/server/storage/wal/snapdrop_test.go
++++ b/server/storage/wal/snapdrop_test.go
+@@ -82,7 +82,7 @@ func records(t *testing.T, dir string) [][2]int64 {
+ 		case StateType:
+ 			out = append(out, [2]int64{rec.GetType(), int64(MustUnmarshalState(rec.Data).GetCommit())})
+ 		case SnapDropType:
+-			h, err := unmarshalSnapDrop(rec.Data)
++			h, err := UnmarshalSnapDrop(rec.Data)
+ 			require.NoError(t, err)
+ 			out = append(out, [2]int64{rec.GetType(), int64(h.GetCommit())})
+ 		case CrcType:
+@@ -393,3 +393,48 @@ func TestSnapDropAfterPurge(t *testing.T) {
+ 	assert.Equal(t, uint64(199), st.GetCommit())
+ 	assert.Len(t, ents, 49)
+ }
++
++// RecordSnapshotDrop writes nothing once anything was written after the ReadAll whose read decided
++// the drop: a later record can make the snapshot record valid (review F1: ReadAll, then a received
++// snapshot at 12 and its Save, then RecordSnapshotDrop wrote a SnapDropType record of commit 5,
++// which dropped the valid record 12 for good).
++func TestRecordSnapshotDropAfterWriteWritesNothing(t *testing.T) {
++	for _, tc := range []struct {
++		name  string
++		write func(t *testing.T, w *WAL)
++		valid []uint64
++	}{
++		{"SaveSnapshot and Save", func(t *testing.T, w *WAL) {
++			require.NoError(t, w.SaveSnapshot(snapAt(12, 1)))
++			require.NoError(t, w.Save(hsAt(1, 12), nil))
++		}, []uint64{0, 10, 12}},
++		{"SaveSnapshot", func(t *testing.T, w *WAL) {
++			require.NoError(t, w.SaveSnapshot(snapAt(3, 1)))
++		}, []uint64{0, 3}},
++		{"Save", func(t *testing.T, w *WAL) {
++			require.NoError(t, w.Save(hsAt(3, 11), nil))
++		}, []uint64{0, 10}},
++	} {
++		t.Run(tc.name, func(t *testing.T) {
++			dir := danglingWAL(t)
++			w, err := Open(zaptest.NewLogger(t), dir, snapAt(0, 0))
++			require.NoError(t, err)
++			_, _, _, err = w.ReadAll()
++			require.NoError(t, err)
++			tc.write(t, w)
++			require.NoError(t, w.RecordSnapshotDrop())
++			require.NoError(t, w.Close())
++			assert.Equal(t, 0, countType(records(t, dir), SnapDropType))
++			assert.Equal(t, tc.valid, validIndexes(t, dir))
++		})
++	}
++}
++
++// RecordSnapshotDrop with nothing to drop, or called twice, writes nothing more.
++func TestRecordSnapshotDropOnce(t *testing.T) {
++	dir := danglingWAL(t)
++	w, _, _, _ := restartWAL(t, dir)
++	require.NoError(t, w.RecordSnapshotDrop())
++	require.NoError(t, w.Close())
++	assert.Equal(t, 1, countType(records(t, dir), SnapDropType))
++}
+diff --git a/server/storage/wal/wal.go b/server/storage/wal/wal.go
+index a889ab3..0900921 100644
+--- a/server/storage/wal/wal.go
++++ b/server/storage/wal/wal.go
+@@ -49,6 +49,13 @@ const (
+ 	// crash before its Save): the restart was not at it, and raft restarted with the log it had
+ 	// without it. It must stay dropped when a later commit reaches its index: a restart at it would
+ 	// read back a log raft never had (ReadAll's clearing at a received snapshot).
++	//
++	// A binary without SnapDropType (upstream etcd, or this fork before it) refuses a WAL that holds
++	// one: its ReadAll fails with "unexpected block type 6" and the member does not start (no
++	// panic, no wrong read). etcd's downgrade check (MinimalEtcdVersion) looks only at entries, so
++	// it does not see the record: a downgrade across this change is unsupported until the segments
++	// holding SnapDropType records are purged (after a snapshot above them, ReleaseLockTo and the
++	// WAL purge), or the member is removed and re-added with a fresh data directory.
+ 	SnapDropType
+ 
+ 	// warnSyncDuration is the amount of time allotted to an fsync before
+@@ -108,7 +115,9 @@ type WAL struct {
+ 	enti  uint64 // index of the last entry saved to the wal
+ 	snapi uint64 // the highest snapshot index saved to or read from the wal
+ 	// drop: the hard state a write-mode ReadAll read when the WAL holds a snapshot record above its
+-	// commit that no SnapDropType record dropped (RecordSnapshotDrop writes it); nil otherwise.
++	// commit that no SnapDropType record dropped (RecordSnapshotDrop writes it); nil otherwise, and
++	// nil again once anything is written after the read (Save, SaveSnapshot, cut): a drop decided
++	// from a read that later records extend could drop a snapshot record those records made valid.
+ 	drop    *raftpb.HardState
+ 	encoder *encoder // encoder to encode records
+ 
+@@ -662,7 +671,7 @@ func (w *WAL) readAll() (metadata []byte, state *raftpb.HardState, ents []*raftp
+ 			}
+ 
+ 		case SnapDropType:
+-			drop, derr := unmarshalSnapDrop(rec.Data)
++			drop, derr := UnmarshalSnapDrop(rec.Data)
+ 			if derr != nil {
+ 				state.Reset()
+ 				return nil, state, nil, derr
+@@ -959,7 +968,8 @@ func segmentContainsSnapshot(lg *zap.Logger, dir, name string, index uint64) (bo
+ // anything else is written, RecordSnapshotDrop writes a SnapDropType record of the hard state read,
+ // synced, when the WAL holds such a record that no SnapDropType record dropped yet; otherwise it
+ // writes nothing. A crash before the record is durable leaves the WAL as it was, and the next
+-// restart drops the records again.
++// restart drops the records again. It writes nothing either when anything was written since
++// ReadAll: the drop was decided from that read, and a later record can make a snapshot record valid.
+ func (w *WAL) RecordSnapshotDrop() error {
+ 	w.mu.Lock()
+ 	defer w.mu.Unlock()
+@@ -986,7 +996,7 @@ const snapDropMagic = "\xffwal-snapdrop\x00"
+ var errSnapDropData = errors.New("wal: SnapDropType record without its magic")
+ 
+ // unmarshalSnapDrop returns the hard state of a SnapDropType record's data.
+-func unmarshalSnapDrop(d []byte) (*raftpb.HardState, error) {
++func UnmarshalSnapDrop(d []byte) (*raftpb.HardState, error) {
+ 	if !bytes.HasPrefix(d, []byte(snapDropMagic)) {
+ 		return nil, errSnapDropData
+ 	}
+@@ -1081,7 +1091,7 @@ func validSnapshotEntries(lg *zap.Logger, walDir string) ([]*walpb.Snapshot, err
+ 			state = MustUnmarshalState(rec.Data)
+ 		case SnapDropType:
+ 			// a restart dropped the records before it above its commit
+-			drop, err := unmarshalSnapDrop(rec.Data)
++			drop, err := UnmarshalSnapDrop(rec.Data)
+ 			if err != nil {
+ 				return nil, err
+ 			}
+@@ -1202,7 +1212,7 @@ func verifyRange(lg *zap.Logger, walDir string, snap *walpb.Snapshot, names []st
+ 		// are not necessary for validating the WAL contents
+ 		case EntryType:
+ 		case SnapDropType:
+-			if _, err := unmarshalSnapDrop(rec.Data); err != nil {
++			if _, err := UnmarshalSnapDrop(rec.Data); err != nil {
+ 				return nil, err
+ 			}
+ 		case StateType:
+@@ -1229,6 +1239,7 @@ func verifyRange(lg *zap.Logger, walDir string, snap *walpb.Snapshot, names []st
+ // cut first creates a temp wal file and writes necessary headers into it.
+ // Then cut atomically rename temp wal file to a wal file.
+ func (w *WAL) cut() error {
++	w.drop = nil
+ 	// close old wal file; truncate to avoid wasting space if an early cut.
+ 	// Flush the encoder first, so that the offset is the end of the last frame: truncating at the
+ 	// flushed offset while the rest of a frame is still buffered would make the file hold that
+@@ -1491,6 +1502,7 @@ func (w *WAL) Save(st *raftpb.HardState, ents []*raftpb.Entry) error {
+ 	if raft.IsEmptyHardState(st) && len(ents) == 0 {
+ 		return nil
+ 	}
++	w.drop = nil
+ 	if st == nil {
+ 		st = &raftpb.HardState{}
+ 	}
+@@ -1550,6 +1562,7 @@ func (w *WAL) SaveSnapshot(e *walpb.Snapshot) error {
+ 	w.mu.Lock()
+ 	defer w.mu.Unlock()
+ 
++	w.drop = nil
+ 	rec := &walpb.Record{Type: new(SnapshotType), Data: b}
+ 	if err := w.encoder.encode(rec); err != nil {
+ 		return err
+diff --git a/tools/etcd-dump-logs/raw.go b/tools/etcd-dump-logs/raw.go
+index 48d051d..261d7b1 100644
+--- a/tools/etcd-dump-logs/raw.go
++++ b/tools/etcd-dump-logs/raw.go
+@@ -144,6 +144,15 @@ func printRec(rec *walpb.Record, fromIndex *uint64, out io.Writer) {
+ 		if fromIndex == nil || *state.Commit >= *fromIndex {
+ 			fmt.Fprintf(out, "HardState: %s\n", state.String())
+ 		}
++	case wal.SnapDropType:
++		state, err := wal.UnmarshalSnapDrop(rec.Data)
++		if err != nil {
++			log.Printf("Invalid SnapDropType record: %v", err)
++			return
++		}
++		if fromIndex == nil || state.GetCommit() >= *fromIndex {
++			fmt.Fprintf(out, "SnapDrop: snapshots above commit %d dropped (HardState: %s)\n", state.GetCommit(), state.String())
++		}
+ 	default:
+ 		log.Printf("Unexpected WAL log type: %d", rec.GetType())
+ 	}
+diff --git a/tools/etcd-dump-logs/raw_snapdrop_test.go b/tools/etcd-dump-logs/raw_snapdrop_test.go
+new file mode 100644
+index 0000000..6682878
+--- /dev/null
++++ b/tools/etcd-dump-logs/raw_snapdrop_test.go
+@@ -0,0 +1,36 @@
++// Copyright 2026 The etcd Authors
++//
++// Licensed under the Apache License, Version 2.0 (the "License");
++// you may not use this file except in compliance with the License.
++// You may obtain a copy of the License at
++//
++//     http://www.apache.org/licenses/LICENSE-2.0
++//
++// Unless required by applicable law or agreed to in writing, software
++// distributed under the License is distributed on an "AS IS" BASIS,
++// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
++// See the License for the specific language governing permissions and
++// limitations under the License.
++
++package main
++
++import (
++	"bytes"
++	"testing"
++
++	"github.com/stretchr/testify/assert"
++
++	"go.etcd.io/etcd/pkg/v3/pbutil"
++	"go.etcd.io/etcd/server/v3/storage/wal"
++	"go.etcd.io/etcd/server/v3/storage/wal/walpb"
++	"go.etcd.io/raft/v3/raftpb"
++)
++
++// The raw dump prints a SnapDropType record with the commit above which it drops snapshot records.
++func Test_printRecSnapDrop(t *testing.T) {
++	hs := &raftpb.HardState{Term: new(uint64(3)), Commit: new(uint64(5))}
++	data := append([]byte("\xffwal-snapdrop\x00"), pbutil.MustMarshalMessage(hs)...)
++	var out bytes.Buffer
++	printRec(&walpb.Record{Type: new(wal.SnapDropType), Data: data}, nil, &out)
++	assert.Contains(t, out.String(), "SnapDrop: snapshots above commit 5 dropped")
++}
+-- 
+2.53.0
+
