@@ -49,18 +49,21 @@ theorem tfsm_fsmNotBatching (f : Loc) :
     github_com.hashicorp.raft.fsmNotBatching (interface.mk (go.GoType.PointerType tracedFSM.ty) #f) :=
   (tfsm_types f).1
 
-/-- **The traced FSM `f` is server `i`'s FSM**, with the wrapped store's state, responses and snapshots. -/
+/-- **The traced FSM `f` is server `i`'s FSM**, with the wrapped store's responses and snapshots, (helper fa) its
+state the store's and the caller's FSM position `appH` (`applyLaw`'s), which the apply report moves. A restore,
+which no report follows, cannot move the position: raft restores only from a snapshot, which the hook `noSnap`
+excludes (`isFSM`'s `Restore` row is vacuous under it, helper ap). -/
 theorem tfsm_isFSM (wp_Apply : tracedFSM.Apply.spec (GF := GF))
-    (wp_Snapshot : tracedFSM.Snapshot.spec (GF := GF)) (wp_Restore : tracedFSM.Restore.spec (GF := GF))
-    (f t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (s : Loc) (fsmOwn : Nat → IProp GF)
-    (respP : Nat → GoInterface → IProp GF) (snapP : Nat → List w8 → IProp GF) :
+    (wp_Snapshot : tracedFSM.Snapshot.spec (GF := GF))
+    (f t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (s : Loc) (fsmOwn appH : Nat → IProp GF)
+    (respP : Nat → GoInterface → IProp GF) (snapP : Nat → List w8 → IProp GF) (hns : tc.rc.hk.noSnap = true) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗
       isTFSM f t tc γa s ∗
       isFSM (interface.mk (go.GoType.PointerType github_com.hashicorp.raft.examples.hraftnet.service.Store.ty) #s)
         tc.γ tc.rc.hk tc.i fsmOwn respP snapP (github_com.hashicorp.raft.cidxLb tc.rc) ∗ syncLaw tc ∗
-        applyLaw tc fsmOwn ⊢
-      isFSM (interface.mk (go.GoType.PointerType tracedFSM.ty) #f) tc.γ tc.rc.hk tc.i fsmOwn respP snapP
-        (github_com.hashicorp.raft.cidxLb tc.rc) := by
+        applyLaw tc appH ⊢
+      isFSM (interface.mk (go.GoType.PointerType tracedFSM.ty) #f) tc.γ tc.rc.hk tc.i
+        (fun k => iprop(fsmOwn k ∗ appH k)) respP snapP (github_com.hashicorp.raft.cidxLb tc.rc) := by
   iintro ⟨#Hinit, #Hf, #Hin, #Hsync, #Happ⟩
   ihave #Hin' := Hin
   iunfold isFSM at Hin'
@@ -72,28 +75,29 @@ theorem tfsm_isFSM (wp_Apply : tracedFSM.Apply.spec (GF := GF))
   · iexact Hsp
   isplitr
   · imodintro
-    iintro %l %k0 %k %e %Φ Hown #Hl %Hk #Hc #Hdur #HcL #Hnc HΦ
-    iapply (wp_Apply f t tc γa s fsmOwn respP snapP l k0 k e) $$ [Hown]
+    iintro %l %k0 %k %e %Φ ⟨Hown, HapH⟩ #Hl %Hk #Hc #Hdur #HcL #Hnc HΦ
+    iapply (wp_Apply f t tc γa s fsmOwn appH respP snapP l k0 k e) $$ [Hown HapH]
     · iframe; iframe #; ipureintro; exact Hk
     inext
-    iintro %r ⟨Hown, Hr⟩
-    iapply HΦ $$ Hown Hr
+    iintro %r ⟨Hown, HapH, Hr⟩
+    ihave Hb : iprop(fsmOwn k ∗ appH k) $$ [Hown HapH]
+    · iframe
+    iapply HΦ $$ Hb Hr
   isplitr
   · imodintro
-    iintro %k0 %x %r %Φ Hown %Hk0 #Hnc Hr HΦ
+    iintro %k0 %x %r %Φ ⟨Hown, HapH⟩ %Hk0 #Hnc Hr HΦ
     iapply (wp_Snapshot f t tc γa s fsmOwn respP snapP k0 x r) $$ [Hown Hr]
     · iframe; iframe #; ipureintro; exact Hk0
     inext
     iintro %sn ⟨Hown, #Hsv⟩
-    iapply HΦ $$ Hown Hsv
+    ihave Hb : iprop(fsmOwn k0 ∗ appH k0) $$ [Hown HapH]
+    · iframe
+    iapply HΦ $$ Hb Hsv
   isplitr
   · imodintro
-    iintro %k0 %x %rd %R %b %eof %Φ Hown %Hk0 %Hns #Heof #Hrd HR Hsp' HΦ
-    iapply (wp_Restore f t tc γa s fsmOwn respP snapP k0 x rd R b eof) $$ [Hown HR Hsp']
-    · iframe; iframe #; ipureintro; exact ⟨Hk0, Hns⟩
-    inext
-    iintro ⟨%k0', %r, Hown, %Hk0', #Hnc, Hr⟩
-    iapply HΦ $$ %k0' %r Hown %Hk0' Hnc Hr
+    iintro %k0 %x %rd %R %b %eof %Φ - %Hk0 %Hns
+    rw [hns] at Hns
+    cases Hns
   · imodintro
     iintro %hcs
     exfalso

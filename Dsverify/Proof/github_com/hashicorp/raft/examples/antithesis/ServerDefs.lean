@@ -132,11 +132,12 @@ def bootP (g : proto.Entry) (A : LogAbs) (B : StableAbs) (fi : w64) : Prop :=
   A = LogAbs.empty.store 1 [g] ∧ B = sstBoot ∧ fi = W64 1
 
 /-- **The laws at raft's context `rc`** (persistent): raft's response and role laws and the tracer's caller laws
-but the boot's (`bootLaw`). -/
+but the boot's (`bootLaw`); (helper fa) the apply's over the FSM position `appH` (the traced FSM's state carries
+its half beside the store's, `server.lean`'s `rcOf`). -/
 def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
   iprop(⌜respLaw T.γ rc (sidOf j) ∧ roleLaw T.γ rc (sidOf j)⌝ ∗
       syncLaw (tcOf T j rc) ∗ obsLaw (tcOf T j rc) ∗
-      applyLaw (tcOf T j rc) rc.fsmOwn ∗ txLaws (tcOf T j rc) T.wa ∗ rxLaws (tcOf T j rc) T.wa ∗
+      applyLaw (tcOf T j rc) (appH T.ac.γ (sidOf j)) ∗ txLaws (tcOf T j rc) T.wa ∗ rxLaws (tcOf T j rc) T.wa ∗
       stWriteLaw (tcOf T j rc) (W64 1) (stWin T.γ rc (sidOf j)) (stWinB T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
       logWriteLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
@@ -191,7 +192,8 @@ def srvArm (T : SrvT GF) (j : w64) : IProp GF :=
 
 /-- **Server `j`'s piece of the draw**: raft's (`gprot.alloc_init`'s bundle, with raft's quarter of its
 image), the arm, its tracer's ghost state at its start (no report, the role `"follower"` last reported, no
-request in flight), raft's role mirror at `Follower`. -/
+request in flight), raft's role mirror at `Follower`, (helper fa) the traced FSM's half of its FSM position at `0`
+(`appH`). -/
 def srvPiece (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(isSrv T.γ (sidOf j) ∗ srvOwn T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)) ∗
     durView T.γ (sidOf j) (1 : Qp).half 0 ∗
@@ -199,7 +201,7 @@ def srvPiece (T : SrvT GF) (j : w64) : IProp GF :=
     logCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).log ∗ cidxCouple T.γ (sidOf j) 0 ∗
     imgQ T.γ (sidOf j) (img0 T.γ.cv T.γ.g (sidOf j)) ∗
     T.R (sidOf j) 0 ∗ T.roleR (sidOf j) go!"follower" ∗ T.flightR (sidOf j) null ∗
-    T.hk.elect.role (sidOf j) stFollower ∗ T.hk.elect.ready (sidOf j) ∗ T.rcInit (sidOf j))
+    T.hk.elect.role (sidOf j) stFollower ∗ T.hk.elect.ready (sidOf j) ∗ T.rcInit (sidOf j) ∗ appH T.ac.γ (sidOf j) 0)
 
 /-- What every server learns of the draw: raft's invariant, the kit's draw at the whole cluster, the
 FSMs' frontier invariant and law. -/
@@ -234,13 +236,13 @@ def srvLawsP (T : SrvT GF) (j : w64) : Prop :=
 /-- **Server machine `j`'s share of the start** (`1 ≤ j ≤ n`), in the deployment `D` (its kit `T.K.D`):
 the world's services (`antSS`), the run's protocol (`runOk`), the collector's address serving the report
 protocol; the server addresses' and the collector's address's net/rpc protocols, net/rpc's listening protocol
-at `j`'s address; and its claim on the draw (`drawClaim`: two credits and two receipts give what it learns
+at `j`'s address; (helper fa) the hooks' `noSnap` (the traced FSM's position needs no restore); and its claim on the draw (`drawClaim`: two credits and two receipts give what it learns
 of the draw, its piece, and the hypotheses on the start's choices, `srvLaws`, which hold of the drawn report
 protocol: helper tp). -/
 def antSrvShare (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) : IProp GF :=
   iprop(⌜antSS T ∧ runOk T ∧ D.kit = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector ∧
       srvArmP T (W64 (j : Int)) ∧ srvLawsP T (W64 (j : Int)) ∧ T.ac.cfg.preVote = D.preVote ∧
-      ∀ k m γc, ⊢ (T.wa k).ch m γc⌝ ∗
+      (∀ k m γc, ⊢ (T.wa k).ch m γc) ∧ T.hk.noSnap = true⌝ ∗
     ([∗list] a ∈ T.K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W a) ∗
     net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W D.collector ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) T.K.W (T.K.D.srvA.getD (j - 1) go!"") [] [] ∗

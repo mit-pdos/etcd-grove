@@ -1538,6 +1538,8 @@ Helper la: ~~`PvSendH`~~ (raft's `pvOwn` transport premise, `rc.pvd = !preVote` 
 Helper mx: `AeSendH`'s `Tok.recd` proved from `lci`'s provenance but the follower case (`ant_aeWhy`: `0`, a leader commit
 of `T' ≤ T` by its quorum's acks, boot refuted); `AeSendH` keeps `Tok.leader`/`Tok.term` (lb's); the follower case is the
 open field `aeFol` (`AeFolH`, "Helper mx").
+Helper fa: ~~`applyLaw`~~ discharged (`ant_applyLaw`) but the follower case, `AntOpenAt.appFol` (`AppFolH`, the
+flight design's); the FSM position ghost `appH` built ("Helper fa").
 Helper ev: ~~`RvSendH`~~ (raft carries the election's tokens: the window given back, `stWinB`); the store law's election
 and own-vote windows proved (`ant_stElect`, pre-vote off or a pre-election won); `stWinRest` is now only the
 leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight design) ("Helper ev").
@@ -2556,3 +2558,31 @@ the deployment.
   see no outstanding answer.
 - `deliverOne` drops the old flight cell today, so `flushReply` must return the null cell's `flightR`.
 - Size with Q1: ~2-2.7k before the follower windows. fa's `AntOpenAt.appFol` is queued with `aeFol`.
+
+### Helper fa (2026-11-30): `applyLaw` discharged over one hypothesis (the follower case), the FSM position ghost
+
+Branch `hraft-antithesis-h2b-fa/2026-11-30` (shared changes `/shared/tmp/i68h2/fa/SHARED.md`). No axiom, premise of a
+top-level statement, `sorry` or `TopLevel*` text change; `hraft_robust`/`hraft_nocrash_robust` (and
+`hraft_antithesis_robust_nocrash_of(')`) print `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`; raft
+and the kits untouched. ~0.8k lines (TracerApply.lean 0.62k).
+
+1. **The FSM position ghost** (ap's shape, one change: no need to fix `rc.fsmOwn` in the per-context step). A new
+   `AntNames.app i` (allocated at the start with the other per-server names, `antSrvG`), `appH γ i k` its half:
+   `antRV` holds it at the view's `applied`, the traced FSM's state the other (`server.lean`'s `rcOf`: `fsmOwn k :=
+   service.fsmOwn alb k ∗ appH T.ac.γ i k`; `srvPiece` carries it at `0`). `applyLaw tc appH` is over the position
+   (takes `appH k0`, gives `appH k`), `rcLaws` states it at `appH T.ac.γ (sidOf j)`, so it names no `rc`.
+   `tracedFSM.Apply` takes the store's `fsmOwn` and `appH` apart; `tfsm_isFSM` gives `isFSM` over their product, its
+   `Restore` row vacuous by `noSnap` (ap's row; `antSrvShare` now states `T.hk.noSnap = true`). Every report wrapper
+   keeps the position (`antV_reportKeep`/`ant_wrStep`'s autoParam `f v`'s `applied` unchanged).
+2. **`ant_applyLaw`** (`TracerApply.lean`, linking by its imports): `antV_apply` (the report moving both halves, the
+   view lent to the acceptance); `apply_facts` (in one state of `gprot`: `c` within the durable prefix, the committed
+   entry `e` at `k`, no command between `k0` and `k`, `c` and `e.term` below `2^62`); `ant_viewNow` (the view's log
+   is raft's at a state later than given ones, the σ link's image quarter and `gprot.psLb_img`), so by `dur_C` the
+   view's log has `e` at `k` and no command between; `ant_applyWhy` by `cidxWhy`: `c = 0` and boot refuted; a
+   leader commit by mx's `matchJ_acks`/`ledCommit_get` (no `LeadAcc` needed: the leadership token comes from the first
+   ack, `ledOk_acks`; `T ≤` the view's term from `leaderIs` at the later state); a follower commit by the hypothesis
+   below; `accOk_applyW` (`sim_fsmApply.law` by `ApWhy`: `seen c'`, `led T Q`, `fol …`).
+3. **Left: `AntOpenAt.appFol : ctx ⊢ AppFolH`** (replaces `apply`): a follower commit `c` (`cidxFol`) applied finds,
+   at the view, either the commit already reported (`Tok.cidx i c'`, `c ≤ c'`: the request's reply was reported) or
+   the request in flight in the view covering `c`, with `sim_fsmApply`'s third arm's facts at a lower bound. Helper
+   fm's flight design should give it (both disjuncts: after the reply's report the flight is gone).

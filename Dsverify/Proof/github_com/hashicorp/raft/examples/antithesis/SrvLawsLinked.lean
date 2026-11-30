@@ -26,7 +26,7 @@ the rest an explicit bundle `antOpenLaws`:
   choices, per server and raft context, from the deployment's persistent context `antLawCtx`): `LeadAcc` and
   the hypothesis `TnSendH` (helper rl; `RvSendH`, `PvSendH` replaced by raft's transport premises, helpers ev, la),
   `AeSendH` (helper ae: `aeLaw` is
-  `ant_aeLaw` over it), `rxLaws`, `applyLaw` (helper
+  `ant_aeLaw` over it), `rxLaws`, `AppFolH` (helper fa: `applyLaw` is `ant_applyLaw` over it; was helper
   ap), `bootLaw` (at the readiness token), and the store laws `stWriteLaw`/`logWriteLaw`/`logDelLaw` (helper rp's
   route: `ant_syncDep`, `roleSI_withdraw`, `antV_write`, over rl's `winRole` per write kind).
 
@@ -37,6 +37,7 @@ module
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Deploy
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerTx
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerAe
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerApply
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerBoot
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerStores
 
@@ -133,7 +134,8 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
 * `aeFol`: helper mx's `AeFolH` (the record of a follower commit index such a request carries; the commit index's
   other cases are proved, `ant_aeWhy`; "Helper mx");
 * `rx`: `rxLaws` (the flight design: "Helper sr" 3; it may change the per-request hooks, now `True`);
-* `apply`: `applyLaw` at `rc.fsmOwn` (helper ap);
+* `appFol`: helper fa's `AppFolH` (`applyLaw` is `ant_applyLaw` over it: a follower commit applied is already
+  reported or within the request in flight; the leader case and the rest are proved, "Helper fa");
 * `stWrite`, `logWrite`: the store laws at the windows `TracerStores.lean` leaves (helper sl; helper ev: `stWinRest`,
   only the election's term write started by a leadership transfer, which needs the view's `xfer`, the flight
   design; `logWinRest`, the follower's append), the rest proved there
@@ -152,8 +154,8 @@ structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γ
     AeFolH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   rx : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     rxLaws (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ)
-  apply : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    applyLaw (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rc.fsmOwn
+  appFol : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
+    AppFolH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   stWrite : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     stWriteLaw (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (W64 1)
       (stWinRest N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int)))) (stWinB N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int))))
@@ -244,12 +246,12 @@ theorem ant_chInit (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = 
     (i : SID) :
     antRoleG3 (GF := GF) (γr i) (γo i) (γd i) ⊢ chInit N (antCh D N h γr γo γd) i := by
   unfold antRoleG3 chInit
-  iintro ⟨Hr, Ho, Hd⟩ ⟨Hv, Hs, Ha, Hbt⟩
+  iintro ⟨Hr, Ho, Hd⟩ ⟨Hv, Hs, Ha, Hbt, Happ⟩
   ihave ⟨Hr1, Hr2⟩ := (ghostVar_split_half (γr i) 1 follower).1 $$ Hr
   ihave ⟨Hq1, Hq2⟩ := (ghostVar_split_half (γr i) (1 : Qp).half follower).1 $$ Hr2
   ihave ⟨Ho1, Ho2⟩ := (ghostVar_split_half (γo i) 1 ((false, (0 : w32)) : Bool × w32)).1 $$ Ho
   dsimp only [antCh]
-  isplitl [Hv Hs Ha Hr1]
+  isplitl [Hv Hs Ha Hr1 Happ]
   · unfold antRV
     iexists HraftSim.bootV N.γg.g
     unfold idleTok
@@ -261,10 +263,13 @@ theorem ant_chInit (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = 
     isplitl [Hr1]; · unfold roleG; rw [show (HraftSim.bootV N.γg.g).role = follower from rfl]; iexact Hr1
     isplitr; · ipureintro; rfl
     isplitr; · ipureintro; exact ⟨Nat.le_refl 1, by show (1 : Nat) < 2 ^ 63; decide⟩
-    rw [viewToks_boot]
-    unfold tokSet
-    iintro !> %t %ht
-    simp at ht
+    isplitr
+    · rw [viewToks_boot]
+      unfold tokSet
+      iintro !> %t %ht
+      simp at ht
+    iapply (show appH (GF := GF) N.γ i 0 ⊢ appH (antACc D N h).γ i (HraftSim.bootV N.γg.g).applied from .rfl)
+    iexact Happ
   isplitl [Hq1 Ho1]
   · unfold antRoleR roleQ
     unfold follower at *
@@ -506,7 +511,15 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     rw [tcOf_rc]
     iframe Has Haf
   ihave #Hrx := O.rx $$ Hctx
-  ihave #Hap := O.apply $$ Hctx
+  ihave #HapF := O.appFol $$ Hctx
+  ihave #Hap := ant_applyLaw _ hL gprotN_antN N.γa γr rfl rfl k _ hik hk64 hsz
+    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl
+    (fun j m ok rt => by show rc.hk.net.resp j m ok rt = _; rw [hhk]; rfl) hns hboot hn2 $$ [Hai HI Hrd HapF]
+  · isplitr; · iexact Hai
+    isplitr; · iexact HI
+    isplitr; · iexact Hrd
+    rw [tcOf_rc]
+    iexact HapF
   have HS := antSlHyp K D N h γr γo γd k rc hhk O.lead hik hk64 hsz hpvd
   have hsw := ant_stWriteLaw _ N.γa γr _ _ k _ (antLF N) _ HS
   have hlw := ant_logWriteLaw _ N.γa γr _ _ k _ (antLF N) _ HS
