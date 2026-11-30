@@ -247,6 +247,7 @@ public import Proof.encoding.binary.WriteUint8
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapNewWAL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaft
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaftFromCluster
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapRaftFromWAL
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrapStorage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedBackend__Close
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.bootstrappedCluster__Finalize
@@ -408,6 +409,7 @@ public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftClus
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Member
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberByName
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MemberIDs
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__MembersOwned
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__Recover
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetBackend
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.membership.RaftCluster__SetID
@@ -1963,6 +1965,10 @@ theorem zap.wp_Uint :
     zap.Uint.spec (GF := GF) (hG := hG) :=
   zap.Uint.wp_proof
 
+theorem membership.RaftCluster.wp_MembersOwned :
+    membership.RaftCluster.Members.specOwned (GF := GF) (hG := hG) :=
+  membership.RaftCluster.Members.wp_proofOwned membership.Member.wp_Clone sort.wp_Sort membership.MembersByID.wp_Len membership.MembersByID.wp_Less membership.MembersByID.wp_Swap
+
 theorem proto.wp_MarshalRole :
     proto.MarshalRole.spec (GF := GF) (hG := hG) :=
   proto.MarshalRole.wp_proof
@@ -3510,6 +3516,10 @@ theorem bootstrappedWAL.wp_MemoryStorageFresh :
     bootstrappedWAL.MemoryStorage.specFresh (GF := GF) (hG := hG) :=
   bootstrappedWAL.MemoryStorage.wp_proofFresh srvApi_wp_NewMemoryStorage
 
+theorem bootstrappedWAL.wp_MemoryStorage :
+    bootstrappedWAL.MemoryStorage.spec (GF := GF) (hG := hG) :=
+  bootstrappedWAL.MemoryStorage.wp_proof srvApi_wp_NewMemoryStorage MemoryStorage.wp_ApplySnapshot srvApi_wp_MemSetHardState srvApi_wp_MemAppend
+
 theorem bootstrappedBackend.wp_Close :
     bootstrappedBackend.Close.spec (GF := GF) (hG := hG) :=
   bootstrappedBackend.Close.wp_proof backend.backend.wp_Close
@@ -3545,10 +3555,6 @@ theorem bootstrappedStorage.wp_Close :
 theorem bootstrappedServer.wp_Close :
     bootstrappedServer.Close.spec (GF := GF) (hG := hG) :=
   bootstrappedServer.Close.wp_proof bootstrappedStorage.wp_Close
-
-theorem bootstrappedWAL.wp_MemoryStorage :
-    bootstrappedWAL.MemoryStorage.spec (GF := GF) (hG := hG) :=
-  bootstrappedWAL.MemoryStorage.wp_proof srvApi_wp_NewMemoryStorage MemoryStorage.wp_ApplySnapshot srvApi_wp_MemSetHardState srvApi_wp_MemAppend
 
 theorem wp_buildConfStateFromV3store :
     buildConfStateFromV3store.spec (GF := GF) (hG := hG) :=
@@ -3916,6 +3922,10 @@ theorem wp_bootstrapRaftFromCluster [MemStorReg GF] :
 theorem wp_bootstrapRaft [MemStorReg GF] :
     bootstrapRaft.spec (GF := GF) (hG := hG) :=
   bootstrapRaft.wp_proof h_membership_RaftCluster__MemberIDs_Mem (wp_bootstrapRaftFromCluster h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterRows h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Member_Mem h_membership_RaftCluster__MemberByName_Mem h_membership_RaftCluster__MemberIDs_Mem h_pbutil_MustMarshalMessage_Meta h_wal_Create_Srv h_zap_Logger__Named)
+
+theorem wp_bootstrapRaftFromWAL :
+    bootstrapRaftFromWAL.spec (GF := GF) (hG := hG) :=
+  bootstrapRaftFromWAL.wp_proof bootstrappedWAL.wp_MemoryStorage (wp_raftConfig h_config_ServerConfig__advertiseMatchesCluster h_etcdserver_bootClusterRows h_etcdserver_bootFsTouchData h_etcdserver_bootFsTouchMember h_etcdserver_bootFsWalExist h_etcdserver_bootstrapBackendExistFree h_etcdserver_bootstrapBackendMetaSnap h_etcdserver_bootstrapSnapshot h_etcdserver_isMemberBootstrapped h_membership_RaftCluster__Member_Mem h_membership_RaftCluster__MemberByName_Mem h_membership_RaftCluster__MemberIDs_Mem h_pbutil_MustMarshalMessage_Meta h_wal_Create_Srv h_zap_Logger__Named)
 
 theorem wp_bootstrapStorage :
     bootstrapStorage.spec (GF := GF) (hG := hG) :=
