@@ -659,6 +659,86 @@ theorem sim_stableSetElect : sim_stableSetElect.law := by
   show _ ∈ (S1.remember ns0 k (S1.pre k)).msgs
   rw [hmsgs2, ev_mem_factsAdd]; exact Or.inr rfl
 
+theorem sim_stableSetSame : sim_stableSetSame.law := by
+  intro cfg S σ V i hS hP hi hann
+  apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.term (V i).dur.term))) hS hP
+  intro S1 hS1 _
+  obtain ⟨k, hN, hidx, _, _⟩ := hS1.node hi
+  have hcur := NodeV.cur_none hann
+  have hct : S1.currentTerm[k]! = ((V i).dur.term : Int) := by rw [get!_of hN.2.2.1, hcur]
+  have hh : (atNode (nameOf i) (evStableSetU go!"CurrentTerm" (V i).dur.term)).has =
+      fE ||| fKey ||| fValue ||| fNode := rfl
+  have hE : (atNode (nameOf i) (evStableSetU go!"CurrentTerm" (V i).dur.term)).e_ = .ok go!"stable.set" :=
+    e_ok (by rw [hh]; decide) rfl
+  have hn : (atNode (nameOf i) (evStableSetU go!"CurrentTerm" (V i).dur.term)).node_ = .ok (nameOf i) :=
+    node_ok (by rw [hh]; decide) rfl
+  have hK : (atNode (nameOf i) (evStableSetU go!"CurrentTerm" (V i).dur.term)).key_ = .ok go!"CurrentTerm" :=
+    key_ok (by rw [hh]; decide) rfl
+  have hV : (atNode (nameOf i) (evStableSetU go!"CurrentTerm" (V i).dur.term)).value_ =
+      .ok { isStr := false, int := (V i).dur.term } :=
+    value_ok (by rw [hh]; decide) rfl
+  have hI : Scalar.int_ { isStr := false, int := ((V i).dur.term : Int) } = .ok ((V i).dur.term : Int) := rfl
+  have hready : S1.ready.has (nameOf i) = true := by simp [SSet.has, hN.2.1]
+  have heq : (((V i).dur.term : Int) == S1.currentTerm[k]!) = true := by rw [hct]; simp
+  have hb : S1.bind (atNode (nameOf i) (evStableSetU go!"CurrentTerm" (V i).dur.term)) =
+      .ok (some (S1.remember S1 k (S1.pre k))) := by
+    simp (config := { decide := true }) only [State.bind, State.stableSet, hE, hn, hK, hV, hI, hidx, hready,
+      str_beq, ev_ok_bind, ev_pure, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    simp only [heq, ↓reduceIte]
+  obtain ⟨notes, hst⟩ := step_write (ns := S1.remember S1 k (S1.pre k)) hE (Or.inl rfl) hn hidx hb
+    (by
+      simp (config := { decide := true }) only [State.notes, State.electing, hE, hK, hV, hI, hn, hidx, hready,
+        replaces_false hE (by decide), str_beq, ev_ok_bind, ev_pure, andM_false, andM_true, Bool.false_eq_true,
+        ↓reduceIte, decide_false, ite_ok, decide_true, andM_ok_ok]
+      exact ⟨_, rfl⟩)
+    (by rw [get!_of hN.2.2.2.2.2.2.2.2.1]; decide)
+    (fun h => h.1 h.2)
+    (by rw [ne_false_of_log (k := k) (show (S1.remember S1 k (S1.pre k)).log = S1.log from rfl)]; rfl)
+    (by rw [ne_false_of_log (k := k) (show (S1.remember S1 k (S1.pre k)).log = S1.log from rfl)]; rfl)
+    (Int.lt_irrefl _)
+    (by rw [show (S1.remember S1 k (S1.pre k)).snap = S1.snap from rfl, get!_of hN.2.2.2.2.2.2.1]
+        exact ev_isPrefix_nil _)
+    (entriesEqual_refl _)
+    (by rw [show (S1.remember S1 k (S1.pre k)).snap = S1.snap from rfl,
+          show (S1.remember S1 k (S1.pre k)).base = S1.base from rfl,
+          get!_of hN.2.2.2.2.2.2.1, get!_of hN.2.2.2.2.2.2.2.1]; decide)
+    (Int.lt_irrefl _)
+  have hc' : ({ V i with ann := some (Write.term (V i).dur.term) } : NodeV).cur = (V i).cur := by
+    rw [hcur]; unfold NodeV.cur Dur.after Write.apply; rfl
+  refine ⟨_, _, hst, violated_keep hS1.violated rfl rfl rfl, ?_⟩
+  apply Sim.frame hS1
+  · rfl
+  · rfl
+  · rfl
+  · rfl
+  · rfl
+  · rfl
+  · rfl
+  · rfl
+  · intro n hn'; exact Or.inl hn'
+  · exact annV_dur V i _
+  · exact annV_ann _ hann
+  · intro j' hj'
+    by_cases hji' : j' = i
+    · subst hji'
+      refine ⟨k, ?_⟩
+      rw [annV_self]
+      obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩ := hN
+      exact ⟨a1, a2, hc' ▸ a3, hc' ▸ a4, hc' ▸ a5, hc' ▸ a6, a7, a8, a9, a10, a11, a12⟩
+    · obtain ⟨k', hN'⟩ := hS1.nodes j' hj'
+      refine ⟨k', ?_⟩
+      rw [annV_ne _ _ hji']
+      apply SimNode.frame hN' <;> rfl
+  · intro j' hj' hl
+    by_cases hji' : j' = i
+    · subst hji'; rw [annV_self] at hl ⊢; rw [hc']; exact hS1.leaderOk j' hj' hl
+    · rw [annV_ne _ _ hji'] at hl ⊢; exact hS1.leaderOk j' hj' hl
+  · exact hS1.srvLen
+  · intro j' hj'
+    by_cases hji' : j' = i
+    · subst hji'; rw [annV_self, hc']; exact hS1.voteRec j' hj'
+    · rw [annV_ne _ _ hji']; exact hS1.voteRec j' hj'
+
 end HraftSim
 end EtcdGrove
 end Perennial

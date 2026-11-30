@@ -336,6 +336,14 @@ abbrev sim_stableSetAdopt.law : Prop :=
     ∃ S', Takes S (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t)) S' ∧
       Sim cfg S' σ (annV V i (.term t))
 
+/-- **stable.set CurrentTerm, unchanged** (`NewRaft`'s write-back of the stored term, B 153
+`StableSet`'s first arm; 2026-11-30, helper sa): no step but the write's `undo`. -/
+abbrev sim_stableSetSame.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (V i).ann = none →
+    ∃ S', Takes S (atNode (nameOf i) (evStableSetU go!"CurrentTerm" (V i).dur.term)) S' ∧
+      Sim cfg S' σ (annV V i (.term (V i).dur.term))
+
 /-- **stable.set CurrentTerm, an election** (`electSelf`): the node is a reported candidate, the new
 term is its term plus one, and, with pre-vote on and no TimeoutNow (`transfer`), it holds pre-grant
 tokens of a quorum for that term (each, its `pregrant` fact or the node's term past it). -/
