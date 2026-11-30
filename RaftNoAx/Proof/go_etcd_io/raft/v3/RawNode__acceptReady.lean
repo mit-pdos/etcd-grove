@@ -834,7 +834,7 @@ theorem RawNode.acceptReady.wp_proof
     %rs' %({ s.rd with states := [] } : RdState)
     Hf_Term Hf_Vote Hf_readStates HreadStates' HreadStates_cap' %(⟨rfl, rfl, rfl⟩ : _ ∧ _ ∧ _)
     Hf_raftLog Hf_state Hf_lead Hf_msgs [] [] Hf_msgsAA [] []
-    [] [] [] [] [] [] [] [] [] %rfl %(by show LqOk s.gh.lq _ _; rw [Hglq]; exact LqOk.nil _ _) Hlog
+    [] [] [] [] [] [] [] [] [] [] %rfl %(by show LqOk s.gh.lq _ _; rw [Hglq]; exact LqOk.nil _ _) Hlog
   · rw [List.map_nil]; iapply ownSlice_nil
   · iapply ownSliceCap_nil
   · rw [List.map_nil]; iapply ownSlice_nil
@@ -854,6 +854,11 @@ theorem RawNode.acceptReady.wp_proof
     exact ⟨rfl, fun _ => ⟨by rw [a1, Hf_prev], by rw [a2, Hf_snap], by rw [a3, Hf_st],
       by rw [a4, Hf_cm]; exact Int.le_refl _⟩, fun _ h => by cases h⟩
   · ipureintro; intro _; rw [logLast_acceptApplying, logLast_acceptUnstable, HlL]; exact Int.le_refl _
+  · -- (2026-11-30, T2 stage 2: F2) the log's terms and the commit index unchanged, `NGhost.ak` too
+    ipureintro; intro _ _
+    refine ⟨TermsKept.of_eq (by rw [Haf.1, Hf_prev]) ?_ (by rw [Haf.2.2.2.1, Hf_cm]; exact Int.le_refl _), rfl⟩
+    rw [Haf.2.2.2.2.2.2.2.2.2.2.2.2.2, Haf.2.2.2.2.2.2.2.2.2.2.2.2.1]
+    exact congr (congrArg (· ++ ·) Hf_sents) Hf_uents
   · ipureintro
     exact Hxf.drain
   · rw [List.append_nil]; iapply qSrcs_nil

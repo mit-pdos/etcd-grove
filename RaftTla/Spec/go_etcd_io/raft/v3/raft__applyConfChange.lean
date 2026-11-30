@@ -204,6 +204,9 @@ abbrev raft.applyConfChange.spec : Prop :=
   (s.role = .candidate ∨ s.role = .preCandidate → id ∈ c'.cfg.voters) →
   (s.gh.ns = true → s.role = .leader →
     2 ≤ plogLastIndexZ s.logst.prev (s.logst.sents ++ s.logst.uents)) →
+  -- (2026-11-30, #66 tier 2, T2 stage 2: F2) a leader's last entry is of its term (`initProgress` puts a
+  -- new peer's `Next` at the last index)
+  (s.role = .leader → LastTermOk s.logst s.term) →
   -- (step 5) in place of `s.gh.tr = none`: at a traced node, a follower
   (s.gh.tr ≠ none → s.role = .follower) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
@@ -234,6 +237,9 @@ abbrev raft.applyConfChange.specU : Prop :=
   (s.role = .candidate ∨ s.role = .preCandidate → id ∈ c'.cfg.voters) →
   (s.gh.ns = true → s.role = .leader →
     2 ≤ plogLastIndexZ s.logst.prev (s.logst.sents ++ s.logst.uents)) →
+  -- (2026-11-30, #66 tier 2, T2 stage 2: F2) a leader's last entry is of its term (`initProgress` puts a
+  -- new peer's `Next` at the last index)
+  (s.role = .leader → LastTermOk s.logst s.term) →
   s.gh.tr = none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
@@ -260,6 +266,9 @@ abbrev raft.applyConfChange.specS : Prop :=
   (s.role = .leader → s.term ≠ W64 0) →
   (s.gh.ns = true → s.role = .leader →
     2 ≤ plogLastIndexZ s.logst.prev (s.logst.sents ++ s.logst.uents)) →
+  -- (2026-11-30, #66 tier 2, T2 stage 2: F2) a leader's last entry is of its term (`initProgress` puts a
+  -- new peer's `Next` at the last index)
+  (s.role = .leader → LastTermOk s.logst s.term) →
   -- (2026-10-25, T-M M2c) the node a voter (until then read off `ownRaftPhys` for a leader, which
   -- now need not be one)
   id ∈ cfg →
@@ -285,7 +294,7 @@ open Iris.ProofMode in
 theorem raft.applyConfChange.spec_simple
     (H : raft.applyConfChange.specU (GF := GF) (hG := hG)) :
     raft.applyConfChange.specS (GF := GF) (hG := hG) := by
-  intro cfg r id s cc ccm dq lrn' Hd' Hsz' Happ Hltz Hli2 Hin Htr
+  intro cfg r id s cc ccm dq lrn' Hd' Hsz' Happ Hltz Hli2 Hlt Hin Htr
   iintro %Φ ⟨#Hpkg, Hphys, Hccs⟩ HΦ
   ihave Hphys := ownRaftPhys_toC' $$ Hphys
   have Hv' : (cfgState cfg lrn').cfg.voters = cfg := CfgM.voters_simple cfg lrn'
@@ -294,7 +303,7 @@ theorem raft.applyConfChange.spec_simple
     unfold CfgM.ids; rw [CfgM.voters_simple]; rfl
   iapply H (CfgM.simple cfg (domSet s.progress \ cfg)) r id s cc ccm dq (cfgState cfg lrn')
       (by rw [cfgStateC_simple]; exact Happ) (by rw [Hids]; exact Hsz') Hltz
-      (fun _ => by rw [Hv']; exact Hin) Hli2 Htr
+      (fun _ => by rw [Hv']; exact Hin) Hli2 Hlt Htr
     $$ [$Hpkg $Hphys $Hccs]
   inext
   iintro %cs %xs %os %ls %lns %s' ⟨Hphys, Hccs, Hcs', %Hcs, %Hok⟩

@@ -112,6 +112,14 @@ theorem logStableTo_ksn (ls : LogState) (id : entryID) :
   unfold logStableTo
   split <;> rfl
 
+/-- (2026-11-30, T2 stage 2: F2) `stableTo` keeps the log's entries and commit index. -/
+theorem logStableTo_termsKept [GoGlobalContext] [GoSemanticsFunctions] (T : w64) (ls : LogState) (id : entryID) :
+    TermsKept T ls (logStableTo ls id) := by
+  unfold logStableTo
+  split
+  · exact TermsKept.of_eq rfl (by simp only [List.append_assoc, List.take_append_drop])
+  · exact TermsKept.of_eq rfl rfl
+
 /-- (2026-10-25, T-M M2b) `stableTo` moves entries from the unstable part to the stable one: their
 concatenation, the log, is unchanged. -/
 theorem logStableTo_concat (ls : LogState) (id : entryID) :

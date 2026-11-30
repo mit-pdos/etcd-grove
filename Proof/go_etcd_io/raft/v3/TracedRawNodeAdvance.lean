@@ -1607,6 +1607,7 @@ theorem RawNode.Advance.tracedSpec_proof
           exact ⟨_, Hsnp, Hs⟩
     ihave Hphys := Hback $$ %(logAbsorbSnap s.logst (snapId l.snap)) %false %s.gh.snp Hlog %HghN
       %(fun _ => Int.le_refl _)
+      %(fun _ _ => TermsKept.of_eq rfl rfl)
     generalize Hs0 : ({ s with
         logst := logAbsorbSnap s.logst (snapId l.snap)
         gh := { s.gh with slent := false, snp := s.gh.snp } } : NState) = s0
@@ -2118,6 +2119,7 @@ theorem RawNode.Advance.tracedSpec_proof
           fun _ => ⟨rfl, rfl, rfl, Int.le_refl _⟩, rfl, List.Subset.refl _⟩ :
           LogGhOk { s1 with gh := { s1.gh with slent := false, snp := none } } s1.logst)
         %(fun _ => Int.le_refl _)
+        %(fun _ _ => TermsKept.of_eq rfl rfl)
       ihave Hghost := ownStepGhost_congr γ _ cf1 id (s := s1)
         (s' := { s1 with logst := s1.logst, gh := { s1.gh with slent := false, snp := none } })
         rfl rfl rfl rfl $$ Hghost

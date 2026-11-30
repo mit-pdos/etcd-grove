@@ -80,6 +80,10 @@ abbrev raft.maybeSendSnapshot.spec : Prop :=
   -- hooks see a nil logger (`TraceLoggerOkS`); stage 1 replaces this premise by the traced
   -- capability (`trCapB s.gh.tr …`, `TracedHooksDraft.lean`)
   s.gh.tr = none →
+  -- (2026-11-30, #66 tier 2, T2 stage 2: F2) the peer's `Next` at most past the commit index:
+  -- `maybeSendAppend` falls back to a snapshot only when `Next - 1` is below the log's base (at most
+  -- `committed`) or below the floor (`fl ≤ committed`), so `BecomeSnapshot` keeps F2 (`PrAk`)
+  (∀ p, s.prvals !! to = some p → uint.Z p.next ≤ uint.Z s.logst.committed + 1) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗
       "Hphys" ∷ ownRaftPhysCV c c.voters r id s ∗
       -- (2026-10-16, stage R8a, D11) the log is compacted, so the storage's snapshot is

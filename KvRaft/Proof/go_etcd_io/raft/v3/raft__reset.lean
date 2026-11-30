@@ -368,7 +368,7 @@ theorem raft.reset.wp_proof
         rfl
       iapply ownRaftPhysC_eq c r id _ _ (by rfl) $$ Hphys
   -- `Visit` hands the field and the tracker back
-  ihave Hphys := HI $$ %tvfin %pvsfin Htrkf [Htrk] %(resetInv_prvalsOk _ _ _ _ _ Hinv Hok0 Hnw)
+  ihave Hphys := HI $$ %tvfin %pvsfin Htrkf [Htrk] %(resetInv_prvalsOk _ _ _ _ _ Hinv Hok0 Hnw Hrstep)
   · iapply ownTrackerC_cast _ _ _ _ ?_ $$ Htrk
     rfl
   -- `pendingConfIndex := 0`, `uncommittedSize := 0`

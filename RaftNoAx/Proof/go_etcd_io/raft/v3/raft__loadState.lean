@@ -32,7 +32,7 @@ theorem raft.loadState.wp_proof
     (wp_HardState_GetTerm : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
     (wp_HardState_GetVote : raftpb.HardState.GetVote.spec (GF := GF) (hG := hG)) :
     raft.loadState.spec (GF := GF) (hG := hG) := by
-  intro cfg r id s hp hs Hc Hle
+  intro cfg r id s hp hs Hc Hle HnlL
   wp_start as ⟨Hphys, #Hhs⟩
   wp_auto
   wp_apply wp_HardState_GetCommit.1 hp hs $$ [$Hhs]
@@ -75,9 +75,10 @@ theorem raft.loadState.wp_proof
       | word
   ihave Hphys := Hlogback $$ %_ HL %(LogGhOk.of_fields Hgh0 rfl rfl rfl rfl rfl (hcm := Hc.1))
     %(fun _ => logLast_le_of_fields rfl rfl rfl)
+    %(fun _ _ => TermsKept.of_eq rfl rfl Hc.1)
   wp_apply wp_HardState_GetTerm.1 hp hs $$ [$Hhs]
   wp_apply raft.wp_store_Term cfg r id { s with logst := { s.logst with committed := hs.Commit' } }
-    hs.Term' Hle $$ Hphys as Hphys
+    hs.Term' Hle (fun h => absurd h HnlL) $$ Hphys as Hphys
   wp_apply wp_HardState_GetVote.1 hp hs $$ [$Hhs]
   wp_apply raft.wp_store_Vote $$ Hphys as Hphys
   iapply HΦ

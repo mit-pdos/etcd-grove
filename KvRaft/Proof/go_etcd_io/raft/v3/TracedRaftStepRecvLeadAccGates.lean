@@ -41,7 +41,10 @@ response from an untracked peer, `ErrStepPeerNotFound`; the tracker's `Progress`
 its map's peers, `ownTrackerC_prvals_dom`). -/
 def LeadAcc (s : NState) (m : MessageM) : Prop :=
   m.Type' = MsgAppResp ∧ m.Reject' = false ∧ m.Term' = s.term ∧ s.role = .leader ∧
-    m.From' ∈ domSet s.progress ∧ m.From' ∈ domSet s.prvals ∧ PrvalsOk s
+    m.From' ∈ domSet s.progress ∧ m.From' ∈ domSet s.prvals ∧
+    -- (2026-11-30, T2 stage 2: F2) `PrvalsOk`'s bounds only: its F2 half reads `NGhost.ak`, which
+    -- `raft.Step` records before the step (`StepEnd.body_xt`)
+    (s.role = .leader → ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p)
 
 theorem lookup_prvalsMatch (pvs : GMap w64 Progress) (v : w64) :
     prvalsMatch pvs !! v = (pvs !! v).map Progress.matched := by
@@ -56,7 +59,7 @@ theorem prvalsMatch_some_of_dom {pvs : GMap w64 Progress} {v : w64} (h : v ∈ d
 /-- **Every `Match` after the response within the log** (`L` the log's last index): the others' by
 `PrvalsOk`, the sender's by the response's index. -/
 theorem appRespMatch_le (s : NState) (src idx : w64) (L : Int) (hrole : s.role = .leader)
-    (hpok : PrvalsOk s) (hL : uint.Z (logLast s.logst) = L) (hidx : uint.Z idx ≤ L) :
+    (hpok : s.role = .leader → ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p) (hL : uint.Z (logLast s.logst) = L) (hidx : uint.Z idx ≤ L) :
     ∀ v x, appRespMatch s src idx !! v = some x → uint.Z x ≤ L := by
   have hold : ∀ v x, prvalsMatch s.prvals !! v = some x → uint.Z x ≤ L := by
     intro v x h

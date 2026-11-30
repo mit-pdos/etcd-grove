@@ -702,6 +702,30 @@ theorem ownRaftPhysC_persistCut (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (
   iframe H
   ipureintro; exact Hb
 
+/-- (2026-11-30, #66 tier 2, T2 stage 2: F2) A leader's `LastTermOk` from its last entry's term (the
+caller's ghost state, `ownStepGhost_lastTerm`), the log well-formed. -/
+theorem ownRaftPhysC_lastTerm (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState)
+    (H : s.role = .leader → (plogLast s.logst.prev (s.logst.sents ++ s.logst.uents)).term' = s.term) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
+      ⌜s.role = .leader → LastTermOk s.logst s.term⌝ ∗ ownRaftPhysCV c V r id s := by
+  iintro Hp
+  icases ownRaftPhysC_log_same c r id s $$ Hp with ⟨Hlog, Hback⟩
+  icases ownRaftLog_wf _ _ $$ Hlog with ⟨%Hw, Hlog⟩
+  ihave Hp := Hback $$ Hlog
+  iframe Hp
+  ipureintro; exact fun hl => LastTermOk.of_plogLast Hw (H hl)
+
+theorem ownRaftPhys_lastTerm (cfg : GSet w64) (r : Loc) (id : w64) (s : NState)
+    (H : s.role = .leader → (plogLast s.logst.prev (s.logst.sents ++ s.logst.uents)).term' = s.term) :
+    ⊢ ownRaftPhys (GF := GF) cfg r id s -∗
+      ⌜s.role = .leader → LastTermOk s.logst s.term⌝ ∗ ownRaftPhys cfg r id s := by
+  iintro Hp
+  icases ownRaftPhys_log_same cfg r id s $$ Hp with ⟨Hlog, Hback⟩
+  icases ownRaftLog_wf _ _ $$ Hlog with ⟨%Hw, Hlog⟩
+  ihave Hp := Hback $$ Hlog
+  iframe Hp
+  ipureintro; exact fun hl => LastTermOk.of_plogLast Hw (H hl)
+
 -- (U8 v2, 2026-10-29) `ownRaftPhysC_last_bound` moved to `InvRaftPhys.lean` (`raft.appliedTo`'s).
 
 /-- The log's `applied ≤ applying ≤ committed`, read through the struct. -/
@@ -3789,6 +3813,7 @@ theorem ownRawNode_appended (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState
       omega) $$ Hlog Htok with Hlog
   ihave Hphys := Hlback $$ %_ Hlog %(LogGhOk.of_fields Hgh0 rfl rfl rfl rfl rfl)
     %(fun _ => logLast_le_of_fields rfl rfl rfl)
+    %(fun _ _ => TermsKept.of_eq rfl rfl)
   ihave Hghost := ownStepGhost_congr γ _ cf id (s := s)
     (s' := { s with logst := { s.logst with unpersisted := [] } }) rfl rfl rfl rfl $$ Hghost
   imodintro
@@ -3919,6 +3944,7 @@ theorem ownRawNode_raise_floor (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNSt
     have := uint_Z_nonneg s.logst.applying; rw [Hdlen]; omega
   ihave Hphys := Hlback $$ %_ Hlog %(LogGhOk.of_fields Hgh0 rfl rfl rfl rfl rfl)
     %(fun _ => logLast_le_of_fields rfl rfl rfl)
+    %(fun _ _ => TermsKept.of_eq rfl rfl)
   ihave Hghost := ownStepGhost_congr γ _ cf id (s := s)
     (s' := { s with logst := { s.logst with fl := s.logst.applying } }) rfl rfl rfl rfl $$ Hghost
   imodintro

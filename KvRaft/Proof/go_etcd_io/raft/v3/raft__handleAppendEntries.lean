@@ -210,6 +210,7 @@ theorem raft.handleAppendEntries.wp_proof
           Hmagh.2.2.1.2.2.2.2.2.2.2.1.trans Hgh0.1.2.2⟩,
          fun _ => Hkeep, Hkeep.2.2.1, by rw [Hmagh.2.2.1.2.2.2.1]; exact List.Subset.refl _⟩)
       %(fun h => absurd h Hnl)
+      %(fun h => absurd h Hnl)
     cases Hpm : plogMaybeAppend s.logst.prev (s.logst.sents ++ s.logst.uents)
         (entryID.mk m.LogTerm' m.Index') ents with
     | some res =>

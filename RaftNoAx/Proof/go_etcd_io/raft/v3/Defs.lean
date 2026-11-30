@@ -1369,19 +1369,26 @@ theorem TermFromL.past {ls : LogState} {T : w64} {x : Int} (Hnw : LogNoWrap ls)
   omega
 
 /-- (F2) **A new log keeps the old one's terms, or has `T`**: what a leader's log change keeps of F2
-(an append of entries of the term, stabilisation, a commit, compaction). -/
+(an append of entries of the term, stabilisation, a commit, compaction), with (F2 counts above the
+commit index, option (B)) the commit index not lower. -/
 def TermsKept (T : w64) (ls ls' : LogState) : Prop :=
-  ∀ (j t : w64), plogTermAt ls'.prev (ls'.sents ++ ls'.uents) j = some t →
-    plogTermAt ls.prev (ls.sents ++ ls.uents) j = some t ∨ t = T
+  (∀ (j t : w64), plogTermAt ls'.prev (ls'.sents ++ ls'.uents) j = some t →
+    plogTermAt ls.prev (ls.sents ++ ls.uents) j = some t ∨ t = T) ∧
+  uint.Z ls.committed ≤ uint.Z ls'.committed
 
 theorem TermsKept.of_eq {T : w64} {ls ls' : LogState} (hp : ls'.prev = ls.prev)
-    (he : ls'.sents ++ ls'.uents = ls.sents ++ ls.uents) : TermsKept T ls ls' := by
+    (he : ls'.sents ++ ls'.uents = ls.sents ++ ls.uents)
+    (hc : uint.Z ls.committed ≤ uint.Z ls'.committed := by first | exact Int.le_refl _ | word) :
+    TermsKept T ls ls' := by
+  refine ⟨?_, hc⟩
   intro j t h; left; rw [hp, he] at h; exact h
 
 /-- An append of entries of `T` (`appendEntry`'s stamped batch) keeps the old terms. -/
 theorem TermsKept.app {T : w64} {ls ls' : LogState} (es : List EntryM) (hp : ls'.prev = ls.prev)
-    (he : ls'.sents ++ ls'.uents = ls.sents ++ ls.uents ++ es) (hT : ∀ e ∈ es, e.Term' = T) :
+    (he : ls'.sents ++ ls'.uents = ls.sents ++ ls.uents ++ es) (hT : ∀ e ∈ es, e.Term' = T)
+    (hc : uint.Z ls.committed ≤ uint.Z ls'.committed := by first | exact Int.le_refl _ | word) :
     TermsKept T ls ls' := by
+  refine ⟨?_, hc⟩
   intro j t h
   rw [hp, he] at h
   unfold plogTermAt at h ⊢
@@ -1402,20 +1409,130 @@ theorem TermsKept.app {T : w64} {ls ls' : LogState} (es : List EntryM) (hp : ls'
 theorem TermFromL.kept {ls ls' : LogState} {T : w64} {x : Int} (H : TermFromL ls T x)
     (hk : TermsKept T ls ls') : TermFromL ls' T x := by
   intro j t hj ht
-  rcases hk j t ht with h | h
+  rcases hk.1 j t ht with h | h
   · exact H j t hj h
   · exact h
 
+/-- (F2, option (B), 2026-11-30) **The log's terms from `x` on, above the commit index, are `T`**:
+F3 accepts committed entries (`msgF3`), so F2 asks nothing at or below `committed`. -/
+def TermFromC (ls : LogState) (T : w64) (x : Int) : Prop :=
+  TermFromL ls T (max x (uint.Z ls.committed + 1))
+
+theorem TermFromC.mono {ls : LogState} {T : w64} {x y : Int} (H : TermFromC ls T x) (h : x ≤ y) :
+    TermFromC ls T y :=
+  TermFromL.mono H (by omega)
+
+theorem TermFromC.past {ls : LogState} {T : w64} {x : Int} (Hnw : LogNoWrap ls)
+    (h : uint.Z (logLast ls) < x) : TermFromC ls T x :=
+  TermFromL.past Hnw (by omega)
+
+/-- At or below the commit index, `x` does not matter. -/
+theorem TermFromC.of_le {ls : LogState} {T : w64} {x y : Int} (H : TermFromC ls T x)
+    (h : x ≤ uint.Z ls.committed + 1) : TermFromC ls T y :=
+  TermFromL.mono H (by omega)
+
+theorem TermFromC.kept {ls ls' : LogState} {T : w64} {x : Int} (H : TermFromC ls T x)
+    (hk : TermsKept T ls ls') : TermFromC ls' T x :=
+  (TermFromL.mono H (by have := hk.2; omega)).kept hk
+
 /-- (F2) **A leader's view of peer `v` keeps `Next` above the leader's own entries**, unless `v`'s
 append response at the term is recorded (`NGhost.ak`, with its entered acknowledgement): the entries
-from `Next` on are of the node's term; in `StateSnapshot` the whole log (base included); in
+from `Next` on are of the node's term; in `StateSnapshot` the whole log (`BecomeProbe` may put `Next`
+anywhere); in
 `StateReplicate` the entries from `Match + 1` on (where `BecomeProbe` puts `Next`). What lets
-`maybeSendAppend` send only entries of its term, or a snapshot of its term, to an unrecorded peer (F3). -/
+`maybeSendAppend` send only entries of its term to an unrecorded peer (F3). (Option (B), 2026-11-30:) all
+of it above the commit index only (`TermFromC`): F3 accepts committed entries, and `maybeSendSnapshot`'s
+paths (`Next ≤ committed + 1`) keep it. -/
 def PrAk (s : NState) (v : w64) (p : Progress) : Prop :=
   (s.gh.ak !! (v, s.term)).isSome ∨
-  (TermFromL s.logst s.term (uint.Z p.next) ∧
-   (p.state = .snapshot → TermFromL s.logst s.term 0) ∧
-   (p.state = .replicate → TermFromL s.logst s.term (uint.Z p.matched + 1)))
+  (TermFromC s.logst s.term (uint.Z p.next) ∧
+   (p.state = .snapshot → TermFromC s.logst s.term 0) ∧
+   (p.state = .replicate → TermFromC s.logst s.term (uint.Z p.matched + 1)))
+
+/-- (F2) A `Progress` write keeping `Next` (or raising it), `Match` and the state keeps `PrAk`. -/
+theorem PrAk.next_ge {s : NState} {v : w64} {p p' : Progress} (H : PrAk s v p)
+    (hn : uint.Z p.next ≤ uint.Z p'.next) (hm : p'.matched = p.matched) (hst : p'.state = p.state) :
+    PrAk s v p' := by
+  rcases H with h | ⟨h1, h2, h3⟩
+  · exact .inl h
+  · refine .inr ⟨h1.mono hn, fun hs => ?_, fun hs => ?_⟩
+    · exact h2 (by rw [← hst]; exact hs)
+    · rw [hm]; exact h3 (by rw [← hst]; exact hs)
+
+theorem PrAk.fields {s : NState} {v : w64} {p p' : Progress} (H : PrAk s v p)
+    (hn : p'.next = p.next) (hm : p'.matched = p.matched) (hst : p'.state = p.state) : PrAk s v p' :=
+  H.next_ge (by rw [hn]; exact Int.le_refl _) hm hst
+
+/-- (F2) `SentEntries` of entries within the log (`Next` only grows). -/
+theorem PrAk.sentEntries {s : NState} {v : w64} {p : Progress} {entries bytes : w64}
+    (H : PrAk s v p) (Hnw : LogNoWrap s.logst) (He : 0 ≤ sint.Z entries)
+    (Hb : uint.Z p.next + sint.Z entries ≤ uint.Z (logLast s.logst) + 1) :
+    PrAk s v (progressSentEntries p entries bytes) := by
+  have Hnw' := Hnw.logLast
+  have He' : uint.Z entries = sint.Z entries := by word
+  unfold progressSentEntries
+  cases hst : p.state with
+  | replicate =>
+    simp only
+    split
+    · exact H.next_ge (by simp only; word) rfl (by rw [hst])
+    · exact H.fields rfl rfl (by rw [hst])
+  | probe =>
+    simp only
+    split
+    · exact H.fields rfl rfl (by rw [hst])
+    · exact H
+  | snapshot => exact H
+
+/-- (F2) `BecomeSnapshot(i)`, with `Next` at most past the commit index (`maybeSendSnapshot`'s premise:
+the log no longer has `Next - 1`, below its base, at most `committed`; or the storage is compacted past it,
+below the floor, at most `committed`). -/
+theorem PrAk.becomeSnapshot {s : NState} {v : w64} {p : Progress} (H : PrAk s v p) (i : w64)
+    (hx : uint.Z p.next ≤ uint.Z s.logst.committed + 1) :
+    PrAk s v (progressBecomeSnapshot p i) := by
+  rcases H with h | ⟨h1, -, -⟩
+  · exact .inl h
+  · refine .inr ⟨h1.of_le hx, fun _ => h1.of_le hx, fun hs => ?_⟩
+    simp [progressBecomeSnapshot, progressResetState] at hs
+
+/-- (F2) `BecomeProbe()` from `StateReplicate` (`Next = Match + 1`) or `StateSnapshot` (anywhere: the
+snapshot clause holds above the commit index whatever `Next`). -/
+theorem PrAk.becomeProbe {s : NState} {v : w64} {p : Progress} (H : PrAk s v p)
+    (Hok : PrOk s.logst p) (Hnw : LogNoWrap s.logst) (hst : p.state ≠ .probe) :
+    PrAk s v (progressBecomeProbe p) := by
+  rcases H with h | ⟨h1, h2, h3⟩
+  · exact .inl h
+  · refine .inr ⟨?_, fun hs => by simp [progressBecomeProbe, progressResetState] at hs,
+      fun hs => by simp [progressBecomeProbe, progressResetState] at hs⟩
+    cases hs : p.state with
+    | snapshot => exact (h2 hs).of_le (by have := uint_Z_nonneg s.logst.committed; omega)
+    | replicate =>
+      have := Hok.2.2.1; have := Hnw.logLast
+      simp only [progressBecomeProbe, progressBecomeProbeNext, hs, reduceCtorEq, ↓reduceIte]
+      rw [show uint.Z (p.matched + W64 1) = uint.Z p.matched + 1 by word]
+      exact h3 hs
+    | probe => exact absurd hs hst
+
+/-- (F2) `BecomeReplicate()` at `Next = Match + 1` (the probe shortcut of `raft37-goose-lean-a2`). -/
+theorem PrAk.becomeReplicate_eq {s : NState} {v : w64} {p : Progress} (H : PrAk s v p)
+    (hn : p.next = p.matched + W64 1) : PrAk s v (progressBecomeReplicate p) := by
+  rcases H with h | ⟨h1, -, -⟩
+  · exact .inl h
+  · refine .inr ⟨?_, fun hs => by simp [progressBecomeReplicate, progressResetState] at hs, fun _ => ?_⟩
+    · simp only [progressBecomeReplicate]; rw [← hn]; exact h1
+    · simp only [progressBecomeReplicate, progressResetState]
+      exact h1.mono (by rw [hn]; word)
+
+/-- (F2) A peer in `StateSnapshot` that is not recorded has the leader's term everywhere above the
+commit index: any value keeps `PrAk` (`BecomeProbe` then `BecomeReplicate` at an acknowledgement past the
+first index). -/
+theorem PrAk.of_snapshot {s : NState} {v : w64} {p : Progress} (H : PrAk s v p)
+    (hs : p.state = .snapshot) (p' : Progress) : PrAk s v p' := by
+  rcases H with h | ⟨-, h2, -⟩
+  · exact .inl h
+  · have h0 := h2 hs
+    have hc := uint_Z_nonneg s.logst.committed
+    exact .inr ⟨h0.of_le (by omega), fun _ => h0, fun _ => h0.of_le (by omega)⟩
 
 /-- (F2) **Every peer of a leader stepping as one, but itself**: `PrAk`. The node is `s.lead` there
 (`HldOk`, a sibling conjunct of `ownRaftPhys`: `PrvalsOk` has no `id`); while `r.step` is not
@@ -1624,9 +1741,47 @@ theorem ResetPr.prAk {s : NState} {id v : w64} {p : Progress} (H : ResetPr id (l
   obtain ⟨hn, -, -, hst⟩ := H
   have h1 := Hnw.logLast
   have h2 : uint.Z (logLast s.logst) < uint.Z p.next := by rw [hn]; word
-  refine .inr ⟨TermFromL.past Hnw h2, ?_, ?_⟩
+  refine .inr ⟨TermFromC.past Hnw h2, ?_, ?_⟩
   · intro hs; rw [hst] at hs; cases hs
   · intro hs; rw [hst] at hs; cases hs
+
+/-- (2026-11-30, T2 stage 2: F2) **The leader's last entry is of its term**: the log's term at its last
+index (`applyConfChange.spec`'s premise, from the campaign's ghost state, `campOwn`). -/
+def LastTermOk (ls : LogState) (T : w64) : Prop :=
+  ∀ t, plogTermAt ls.prev (ls.sents ++ ls.uents) (logLast ls) = some t → t = T
+
+/-- (F2) `LastTermOk` from the last entry's term (`plogLast`), of a well-formed log. -/
+theorem LastTermOk.of_plogLast {ls : LogState} {T : w64} (Hwf : PlogWf ls.prev (ls.sents ++ ls.uents))
+    (H : (plogLast ls.prev (ls.sents ++ ls.uents)).term' = T) : LastTermOk ls T := by
+  intro t ht
+  have hi := plogLast_index _ _ Hwf
+  have he : logLast ls = (plogLast ls.prev (ls.sents ++ ls.uents)).index' := by
+    unfold plogLastIndexZ at hi; rw [List.length_append] at hi; unfold logLast; push_cast at hi
+    word
+  rw [he, plogTermAt_last _ _ Hwf] at ht
+  cases ht; exact H
+
+/-- (F2) With the last entry of `T`, the log's terms from its last index on are `T`. -/
+theorem TermFromL.of_last {ls : LogState} {T : w64} {x : Int} (Hnw : LogNoWrap ls)
+    (H : LastTermOk ls T) (hx : uint.Z (logLast ls) ≤ x) : TermFromL ls T x := by
+  intro j t hj ht
+  by_cases he : uint.Z j = uint.Z (logLast ls)
+  · have : j = logLast ls := by word
+    subst this; exact H t ht
+  · exact TermFromL.past Hnw (x := uint.Z j) (by omega) j t (Int.le_refl _) ht
+
+/-- (F2) `PrKept` at the log's last index keeps `PrAk`: a kept peer's fields are its old ones, a new
+one (`initProgress`: `Next = max(lastIndex, 1)`, `StateProbe`) sends from the last entry on, which is
+of the leader's term. -/
+theorem PrKept.prAk {s : NState} {pvs : GMap w64 Progress} (H : PrKept s.prvals pvs (logLast s.logst))
+    (Hold : PrAkOk s) (Hnw : LogNoWrap s.logst) (Hlast : s.role = .leader → LastTermOk s.logst s.term) :
+    s.role = .leader → s.stepfn = stepFuncOf .leader → ∀ v p, pvs !! v = some p → v ≠ s.lead →
+      PrAk s v p := by
+  intro Hl Hf v p Hv Hne
+  rcases H v p Hv with ⟨p0, Hp0, hm, hn, -, hst⟩ | ⟨-, hn, -, hst⟩
+  · exact (Hold Hl Hf v p0 Hp0 Hne).fields hn hm hst
+  · refine .inr ⟨TermFromL.of_last Hnw (Hlast Hl) (by omega), fun hs => ?_, fun hs => ?_⟩ <;>
+      (rw [hst] at hs; cases hs)
 
 end prvals_ok3
 

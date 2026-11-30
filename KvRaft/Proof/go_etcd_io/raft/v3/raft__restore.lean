@@ -359,6 +359,7 @@ theorem raft.restore.wp_proof
     ihave Hphys := Hlogback $$ Hlog %(LogGhOk.of_fields Hgh0 rfl rfl rfl rfl rfl
       (hcm := plogCommitTo_ge _ _))
       %(fun _ => logLast_le_of_fields rfl rfl rfl)
+      %(fun _ _ => TermsKept.of_eq rfl rfl (plogCommitTo_ge _ _))
     try wp_auto
     ihave Hcs : csOptA pc (DFrac.own 1) sv.Metadata'.ConfState' $$ []
     · iunfold csOptA; iright; iright; iexact Hcf
@@ -395,6 +396,7 @@ theorem raft.restore.wp_proof
     icases ownSnapM_tie sp pm pc _ _ sv $$ [HsA HrB] with ⟨HrA, HcsA, HrB⟩
     · iframe
     ihave Hphys := Hlogback $$ %_ Hlog %(LogGhOk.of_snap (by simp [logRestore]) Hns Hsnp1 Hgh1.1.2.2)
+      %(fun h => absurd (Hrole.symm.trans h) (by decide))
       %(fun h => absurd (Hrole.symm.trans h) (by decide))
     wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
     icases ownRaftPhysC_log_same $$ Hphys with ⟨Hlog, Hlogback⟩

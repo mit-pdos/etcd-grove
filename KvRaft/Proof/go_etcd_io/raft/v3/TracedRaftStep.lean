@@ -74,6 +74,21 @@ theorem outTyStep_voteEnd {id : w64} {s1 s' : NState} {m : MessageM} (hvt : m.Ty
 
 end voteEnd
 
+section stepNodeOk
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+
+/-- (2026-11-11, slice 30c) **What the traced paths read of the node's state beyond
+`stepBundle_traced.on`'s premises**, all the node API's, read off `ownRaftPhysC` before the call: the
+leader's `Match` values within its log (`PrvalsOk`, `ownRaftPhysC_prvals_ok`; a no-op commit's
+`advanceCommitIndex_noop` needs every `Match` within the log), the `Progress` values' domain the
+tracker's (`ownTrackerC_prvals_dom`), and an append response's sender tracked (`RawNode.Step`'s third
+guard, `ErrStepPeerNotFound`: a response from a node without a `Progress` is not stepped). What a
+leader's accepted `MsgAppResp` needs (the path `LeadAcc`, slice 29c). -/
+def StepNodeOk (s : NState) (m : MessageM) : Prop :=
+  PrvalsOk s ∧ domSet s.prvals = domSet s.progress ∧ (m.Type' = MsgAppResp → m.From' ∈ domSet s.progress)
+
+end stepNodeOk
+
 section traced
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -290,16 +305,6 @@ theorem outTyStep_gout_trans {s s2 : NState} (hg : s2.gh.tr = s.gh.tr) (h12 : Ou
   iintro ⟨%h, H⟩
   iframe H
   ipureintro; exact OutTyStep.trans hg h12 h
-
-/-- (2026-11-11, slice 30c) **What the traced paths read of the node's state beyond
-`stepBundle_traced.on`'s premises**, all the node API's, read off `ownRaftPhysC` before the call: the
-leader's `Match` values within its log (`PrvalsOk`, `ownRaftPhysC_prvals_ok`; a no-op commit's
-`advanceCommitIndex_noop` needs every `Match` within the log), the `Progress` values' domain the
-tracker's (`ownTrackerC_prvals_dom`), and an append response's sender tracked (`RawNode.Step`'s third
-guard, `ErrStepPeerNotFound`: a response from a node without a `Progress` is not stepped). What a
-leader's accepted `MsgAppResp` needs (the path `LeadAcc`, slice 29c). -/
-def StepNodeOk (s : NState) (m : MessageM) : Prop :=
-  PrvalsOk s ∧ domSet s.prvals = domSet s.progress ∧ (m.Type' = MsgAppResp → m.From' ∈ domSet s.progress)
 
 /-- **`raft.Step`'s resources from the capability, on every path** (2026-11-11, slice 30c: the assembly,
 `stepBundle_traced`, `TracedRaftStepBundle.lean`; until then `stepBundle_traced.on (fun _ _ => True)`).

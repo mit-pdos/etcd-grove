@@ -133,6 +133,11 @@ abbrev raft.switchToConfig.spec : Prop :=
   (s.role = .leader → s.term ≠ W64 0) →
   (s.role = .candidate ∨ s.role = .preCandidate → id ∈ c.voters) →
   (s.role = .leader → ∀ v p, pvs !! v = some p → PrOkN s.gh.ns s.logst p) →
+  -- (2026-11-30, #66 tier 2, T2 stage 2: F2) at a leader stepping as one, every new `Progress` but the
+  -- node's own (`s.lead` there) keeps `PrAk`: an unrecorded peer is sent no entry of an older term above
+  -- the commit index (`PrvalsOk`, which `"Hback"` takes)
+  (s.role = .leader → s.stepfn = stepFuncOf .leader → ∀ v p, pvs !! v = some p → v ≠ s.lead →
+    PrAk s v p) →
   -- (step 5) in place of step 4's traced premise: at a traced node, a follower
   (s.gh.tr ≠ none → s.role = .follower) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗

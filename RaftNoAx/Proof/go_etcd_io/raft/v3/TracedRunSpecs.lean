@@ -70,6 +70,8 @@ abbrev raft.applyConfChange.tracedSpec : Prop :=
   (s.role = .candidate ∨ s.role = .preCandidate → id ∈ c'.cfg.voters) →
   (s.gh.ns = true → s.role = .leader →
     2 ≤ plogLastIndexZ s.logst.prev (s.logst.sents ++ s.logst.uents)) →
+  -- (2026-11-30, #66 tier 2, T2 stage 2: F2) a leader's last entry is of its term
+  (s.role = .leader → LastTermOk s.logst s.term) →
   -- (step 4) in place of `s.gh.tr = none`: at a traced node, a follower whose change keeps its
   -- configuration, with the `ApplyConfChange` line's numbers
   (s.gh.tr ≠ none →

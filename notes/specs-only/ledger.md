@@ -8,6 +8,49 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-30: `raft.switchToConfig.spec` and `raft.applyConfChange.spec` take F2 of the new `Progress` values (#66 tier 2, T2 stage 2, step 2b)
+
+- **Spec.** `raft.switchToConfig.spec` (`Spec/go_etcd_io/raft/v3/raft__switchToConfig.lean`) gains, after the `PrOkN` premise,
+  `(s.role = .leader → s.stepfn = stepFuncOf .leader → ∀ v p, pvs !! v = some p → v ≠ s.lead → PrAk s v p)`;
+  `raft.applyConfChange.spec`, `.specU`, `.specS` (`Spec/go_etcd_io/raft/v3/raft__applyConfChange.lean`) and
+  `raft.applyConfChange.tracedSpec` (`Proof/go_etcd_io/raft/v3/TracedRunSpecs.lean`) gain, after the no-snapshot mode's
+  last-index premise, `(s.role = .leader → LastTermOk s.logst s.term)` (`LastTermOk ls T`: the log's term at its last index
+  is `T`). RaftTla's and RaftNoAx's copies follow.
+- **Defect.** F2 (`PrAk`, a conjunct of `PrvalsOk`) must hold of the `Progress` values `switchToConfig` installs, since its
+  `"Hback"` takes `PrvalsOk` of them; the spec gave only their bounds. The values come from `applyConfChange`'s `Changer`:
+  a kept peer's fields are its old ones (its old F2), a new one is `initProgress`'s (`Next = max(lastIndex, 1)`,
+  `StateProbe`), which keeps F2 only if the leader's last entry is of its term; `applyConfChange.spec` did not say so.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Step 2b" (items 3); `PrKept.prAk` (`Defs.lean`).
+- **Proposed change.** As above. Callers are raft's own: `applyConfChange` (`PrKept.prAk` from the old `PrvalsOk`);
+  `applyConfChange`'s are `RawNode.ApplyConfChange`, the node loop (`wp_applyConf_dyn`, `wp_rn_raft_applyConfChange`, the
+  traced `_g`), which read `LastTermOk` off the campaign's ghost state (`campOwn`: a leader's full log ends at its term,
+  `ownStepGhost_lastTerm`/`ownRaftGhost_lastTermN`, with `ownRaftPhysC_lastTerm`), and `Bootstrap` and `appliedSnap` (a
+  follower, vacuous). Not seen outside raft (nor its generated copies).
+- **Decision.** Taken under the brief's exception (premises of internal raft function specs, raft's own callers only);
+  reported to the lead. Untrusted; no axiom or `sorry`.
+
+## 2026-11-30: `raft.maybeSendSnapshot.spec` takes the peer's `Next` at most past the commit index (#66 tier 2, T2 stage 2, step 2b, option (B))
+
+- **Spec.** `raft.maybeSendSnapshot.spec` (`Spec/go_etcd_io/raft/v3/raft__maybeSendSnapshot.lean`) gains
+  `(∀ p, s.prvals !! to = some p → uint.Z p.next ≤ uint.Z s.logst.committed + 1)`.
+- **Defect.** Under option (B) F2 counts above the commit index (`TermFromC`); `BecomeSnapshot(i)` keeps it only when
+  `Next ≤ committed + 1`, which the spec did not give.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Step 2b under option (B)"; `PrAk.becomeSnapshot`.
+- **Proposed change.** As above. The only caller is `maybeSendAppend`, which falls back to a snapshot when `Next - 1` is
+  below the log's base (at most `committed`) or below the floor (`term`'s in-range error, `entries`' `ErrCompacted`; `fl ≤
+  committed`), and proves it on both paths.
+- **Decision.** Taken under the brief's exception; reported to the lead. Untrusted; no axiom or `sorry`.
+
+## 2026-11-30: `raft.loadState.spec` takes "not a leader" (#66 tier 2, T2 stage 2, step 2b)
+
+- **Spec.** `raft.loadState.spec` (`Spec/go_etcd_io/raft/v3/raft__loadState.lean`) gains `s.role ≠ .leader`.
+- **Defect.** `loadState` stores the term; at a leader the term store moves F2 (`PrAk` is over `s.term`), which the store
+  lemma (`wp_store_TermC`, premise `Hpt`) refuses.
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Step 2b" (`loadState`).
+- **Proposed change.** As above. The spec has no caller but `Link` (`newRaft` proves `loadState`'s body inline, at its
+  fresh follower struct).
+- **Decision.** Taken under the brief's exception; reported to the lead. Untrusted; no axiom or `sorry`.
+
 ## 2026-11-30: `raft.reset.spec` and `stepFollower.spec` take "not a leader stepping as one" (#66 tier 2, T2 stage 2, step 2a)
 
 - **Spec.** `raft.reset.spec` (`Spec/go_etcd_io/raft/v3/raft__reset.lean`) gains `(s.role = .leader → s.stepfn ≠

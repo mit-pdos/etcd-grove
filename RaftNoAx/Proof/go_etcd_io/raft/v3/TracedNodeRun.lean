@@ -811,6 +811,8 @@ theorem wp_applyConf_dyn_g
   icases ownStepGhost_deliv γ dec c0 h0 g cf id s D HDc $$ HDd Hghost
     with ⟨%Hdp, Hghost⟩
   icases ownStepGhost_ns_last γ _ cf id s $$ Hghost with ⟨%Hli2, Hghost⟩
+  icases ownStepGhost_lastTerm γ _ cf id s $$ Hghost with ⟨%Hlt0, Hghost⟩
+  icases ownRaftPhysC_lastTerm cf rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
   ihave %Hltz := ownStepGhost_leader_tnz γ _ cf id s $$ Hghost
   icases (ownStepGhost_dyn γ dec c0 h0 g cf id s).1 $$ Hghost with ⟨%HDc, #HM, Hgr, #Hcl⟩
   obtain ⟨HD, Hgc, Hnl⟩ := HDc
@@ -869,7 +871,7 @@ theorem wp_applyConf_dyn_g
       (fun h => by
         rcases h with h | h
         · exact absurd h Hnc
-        · exact absurd h Hnpc) Hli2
+        · exact absurd h Hnpc) Hli2 Hlt
       (fun hs => by
         have hγ : γ.reTrace ≠ none := Hgtr ▸ hs
         obtain ⟨Htcb, -, -⟩ := Htr hγ

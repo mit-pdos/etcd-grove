@@ -125,9 +125,11 @@ theorem RawNode.ApplyConfChange.wp_proof
       icases ownRaftPhys_progress_size γ.reCfg rnv.raft' id s $$ Hphys with ⟨%Hsz, Hphys⟩
       obtain ⟨lrn', Hd', Hsz', Hn, Hlp⟩ := applyCC_of_shrink γ.reCfg s.progress _ _ Hn0 Hsub Hsz
       icases ownRaftGhost_ns_last γ id s Hnl $$ Hghost with ⟨%Hli2, Hghost⟩
+      icases ownRaftGhost_lastTermN γ id s $$ Hghost with ⟨%Hlt0, Hghost⟩
+      icases ownRaftPhys_lastTerm γ.reCfg rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
       ihave %Hltz := ownRaftGhost_leader_tnz γ id s $$ Hghost
       wp_apply +noauto (raft.applyConfChange.spec_simple (raft.applyConfChange.untraced wp_raft_applyConfChange)) γ.reCfg rnv.raft'
-          id s v2 m.asV2 (DFrac.own 1) lrn' Hd' Hsz' Hn Hltz Hli2 Hin (by tr_none)
+          id s v2 m.asV2 (DFrac.own 1) lrn' Hd' Hsz' Hn Hltz Hli2 Hlt Hin (by tr_none)
         $$ [$Hphys $Hch] as %cs %xs %ls %s' ⟨Hphys, -, Hcs, %Hcs0, %Hok, %Hdom'⟩
       iapply (wp_ncfupd _ _ (by rfl))
       unfold ncfupd
@@ -177,10 +179,12 @@ theorem RawNode.ApplyConfChange.wp_proof
       have Happ' : ccApplyM (ccV2Of (.v1 m)).1 (ccV2Of (.v1 m)).2 (cfgState γ.reCfg (domSet s.progress \ γ.reCfg)) = some c' := Happ
       ihave Hphys := ownRaftPhys_toC' $$ Hphys
       icases ownRaftGhost_ns_last γ id s Hnl $$ Hghost with ⟨%Hli2, Hghost⟩
+      icases ownRaftGhost_lastTermN γ id s $$ Hghost with ⟨%Hlt0, Hghost⟩
+      icases ownRaftPhysC_lastTerm _ rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
       ihave %Hltz := ownRaftGhost_leader_tnz γ id s $$ Hghost
       wp_apply +noauto (raft.applyConfChange.untraced wp_raft_applyConfChange) (CfgM.simple γ.reCfg (domSet s.progress \ γ.reCfg))
           rnv.raft' id s v2 m.asV2 (DFrac.own 1) c' (by rw [cfgStateC_simple]; exact Happ) Hsz' Hltz
-          (fun _ => Hin') Hli2
+          (fun _ => Hin') Hli2 Hlt
         (by tr_none) $$ [$Hphys $Hch] as %cs %xs %os %ls %lns %s' ⟨Hphys, -, Hcs, %Hcs0, %Hok⟩
       try wp_auto
       iapply HΦ $$ %cs %(ConfStateM.mk xs ls os lns c'.cfg.autoLeave)
@@ -219,9 +223,11 @@ theorem RawNode.ApplyConfChange.wp_proof
       icases ownRaftPhys_progress_size γ.reCfg rnv.raft' id s $$ Hphys with ⟨%Hsz, Hphys⟩
       obtain ⟨lrn', Hd', Hsz', Hn, Hlp⟩ := applyCC_of_shrink γ.reCfg s.progress _ _ Hn0 Hsub Hsz
       icases ownRaftGhost_ns_last γ id s Hnl $$ Hghost with ⟨%Hli2, Hghost⟩
+      icases ownRaftGhost_lastTermN γ id s $$ Hghost with ⟨%Hlt0, Hghost⟩
+      icases ownRaftPhys_lastTerm γ.reCfg rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
       ihave %Hltz := ownRaftGhost_leader_tnz γ id s $$ Hghost
       wp_apply +noauto (raft.applyConfChange.spec_simple (raft.applyConfChange.untraced wp_raft_applyConfChange)) γ.reCfg rnv.raft'
-          id s p m dq lrn' Hd' Hsz' Hn Hltz Hli2 Hin (by tr_none)
+          id s p m dq lrn' Hd' Hsz' Hn Hltz Hli2 Hlt Hin (by tr_none)
         $$ [$Hphys $Hch] as %cs %xs %ls %s' ⟨Hphys, Hch, Hcs, %Hcs0, %Hok, %Hdom'⟩
       iapply (wp_ncfupd _ _ (by rfl))
       unfold ncfupd
@@ -271,10 +277,12 @@ theorem RawNode.ApplyConfChange.wp_proof
       have Happ' : ccApplyM (ccV2Of (.v2 m)).1 (ccV2Of (.v2 m)).2 (cfgState γ.reCfg (domSet s.progress \ γ.reCfg)) = some c' := Happ
       ihave Hphys := ownRaftPhys_toC' $$ Hphys
       icases ownRaftGhost_ns_last γ id s Hnl $$ Hghost with ⟨%Hli2, Hghost⟩
+      icases ownRaftGhost_lastTermN γ id s $$ Hghost with ⟨%Hlt0, Hghost⟩
+      icases ownRaftPhysC_lastTerm _ rnv.raft' id s Hlt0 $$ Hphys with ⟨%Hlt, Hphys⟩
       ihave %Hltz := ownRaftGhost_leader_tnz γ id s $$ Hghost
       wp_apply +noauto (raft.applyConfChange.untraced wp_raft_applyConfChange) (CfgM.simple γ.reCfg (domSet s.progress \ γ.reCfg))
           rnv.raft' id s p m dq c' (by rw [cfgStateC_simple]; exact Happ) Hsz' Hltz
-          (fun _ => Hin') Hli2
+          (fun _ => Hin') Hli2 Hlt
         (by tr_none) $$ [$Hphys $Hch] as %cs %xs %os %ls %lns %s' ⟨Hphys, Hch, Hcs, %Hcs0, %Hok⟩
       try wp_auto
       iapply HΦ $$ %cs %(ConfStateM.mk xs ls os lns c'.cfg.autoLeave)

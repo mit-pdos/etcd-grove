@@ -415,6 +415,7 @@ theorem RawNode.Bootstrap.wp_proof
       (by intro h; rw [Hs1gh, Hgh] at h; cases h), (by rw [Hs1ls]; rfl),
       (by rw [Hs1ls]; exact List.Subset.refl _)⟩)
     %(by intro h; rw [Hs1r] at h; cases h)
+    %(by intro h; rw [Hs1r] at h; cases h)
   generalize Hs2 : ({ s1 with logst := logAppend s.logst bootLog } : NState) = s2
   have Hs2ls : s2.logst = logAppend s.logst bootLog := by rw [← Hs2]
   have Hs2lg : s2.log = s1.log := by rw [← Hs2]
@@ -434,6 +435,7 @@ theorem RawNode.Bootstrap.wp_proof
   ihave Hphys := Hlogback $$ %_ Hlog
     %(LogGhOk.of_fields Hgh1 rfl rfl rfl rfl rfl
       (hcm := by simp only; rw [Hs2ls]; simp only [logAppend, Hcm0]; word))
+    %(by intro h; rw [← Hs2] at h; exact absurd h (by rw [Hs1r]; decide))
     %(by intro h; rw [← Hs2] at h; exact absurd h (by rw [Hs1r]; decide))
   generalize Hs3 : ({ s2 with logst := { s2.logst with committed := ents.len } } : NState) = s3
   have Hs3pr : s3.progress = s.progress := by rw [← Hs3, ← Hs2, ← Hs1]; rfl
@@ -588,6 +590,7 @@ theorem RawNode.Bootstrap.wp_proof
         (bootCC_apply _ _ Hp0) Hsz (by intro h; rw [Hskr] at h; cases h)
         (by intro h; rcases h with h | h <;> rw [Hskr] at h <;> cases h)
         (by intro _ h; rw [Hskr] at h; cases h)
+        (by intro h; rw [Hskr] at h; cases h)
       (fun _ => Hskr) $$ [$Hphys $Hcc2 $Hgate] as %cs %xs %os %ls %lns %sk' ⟨Hphys, -, -, -, %Hok, Hcap⟩
     obtain ⟨prs', pvs', Hsk'⟩ := applyCCOkC_nonleader _ _ _ _ Hok (by rw [Hskr]; decide)
     wp_for_post
@@ -738,6 +741,7 @@ theorem RawNode.Bootstrap.wp_proof
   icases ownRaftLog_fl _ _ $$ HL with ⟨%Hflk, HL⟩
   ihave Hphys := Hlogback $$ %_ HL %(LogGhOk.of_fields Hgh0 rfl rfl rfl rfl rfl)
     %(fun _ => logLast_le_of_fields rfl rfl rfl)
+    %(fun _ _ => TermsKept.of_eq rfl rfl)
   have Haa : ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).logst.applied =
       ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).logst.applying := by
     simp only; rw [HNls]; simp only [logAppend, Hap0, Hapg0]
