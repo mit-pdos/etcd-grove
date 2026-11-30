@@ -425,7 +425,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     iexists _, ct, X.D, X.A.staged
     unfold stVq
     iframe
-    ipureintro; exact ⟨rfl, hctv⟩
+    ipureintro; exact ⟨rfl, hctv, rfl⟩
   iintro HW
   iunfold stWin at HW
   icases HW with (⟨%s', %p', -, Hwr⟩ | ⟨%vb, %s0, %Hvb, -⟩ | ⟨%kb, %v, %D2, %g2, -, HstQ, HpwQ⟩)

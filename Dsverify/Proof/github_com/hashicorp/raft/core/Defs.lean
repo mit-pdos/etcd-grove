@@ -1725,14 +1725,15 @@ write and the term writes lend `winRes`; the vote's first write (`LastVoteCand`)
 goroutine's view at a state that has not voted in its term (hraft_robust lo, r6x R7: so a crash keeping the new
 candidate keeps `voteMatches`, `dead_voteCand`), (#68 H2b) with the candidate's election in that term, not
 behind the log, and the client's vote token (`pendAnn`), and (#68 H2 R6) a quarter of the role. The windows carry
-the client's tokens (`pendAnn`). -/
+the client's tokens (`pendAnn`). (#68 H2b, helper sl) The rewrite of a value already stored (the third disjunct) is
+`NewRaft`'s of `CurrentTerm` only (`setCurrentTerm(currentTerm)`): the tracer reports it as the checker's unchanged term. -/
 def stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
   iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winRes γ rc i s p) ∨
     (∃ (vb : List w8) (s : SState), ⌜op = .set (go!"LastVoteCand" : List w8) vb ∧ s.vterm < s.term⌝ ∗
       srvVq rc s ∗ (∃ li lt : Nat, candIs γ vb s.term li lt ∗ ⌜upToDate li lt s.log⌝ ∗
         pendAnn rc.hk i s (.vote vb li lt)) ∗ ∃ st : w32, roleW rc st) ∨
     (∃ (kb : List w8) (v : w64) (D : StableAbs) (g : w64),
-      ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v⌝ ∗ stVq rc D g ∗
+      ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v ∧ kb = (go!"CurrentTerm" : List w8)⌝ ∗ stVq rc D g ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
 
 /-- (hraft_robust, sw) **The snapshot goroutine's close obligation** (`takeSnapshot`'s sink) for the snapshot
@@ -1808,7 +1809,7 @@ def raftIfaces (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
       isStableStoreH stableI rc.ownS (stWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
     r.[Raft, go!"snapshots"] ↦□ (GoInterface.ok snapsI) ∗ isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗
     globalAddr io.EOF ↦□ eof ∗
-    r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.hk rc.snapP i rpcCh ∗
+    r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.hk rc.snapP i rpcCh rc.pvd ∗
     ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
     r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗
     r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fsmI) ∗ isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗

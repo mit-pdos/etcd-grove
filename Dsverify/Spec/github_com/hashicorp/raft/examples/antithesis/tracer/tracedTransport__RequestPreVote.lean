@@ -23,7 +23,7 @@ variable [rsem : github_com.hashicorp.raft.Assumptions]
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
 open EtcdGrove.HraftCheck EtcdGrove.HraftTrace EtcdGrove.HraftCollect github_com.hashicorp.raft.examples.antithesis.tracer
-open github_com.hashicorp.raft (aeReq aeResp rvReq rvResp pvReq pvResp tnReq respAnn ChanAnn isHb errNotIn unexpCmd)
+open github_com.hashicorp.raft (aeReq aeResp rvReq rvResp pvReq pvResp tnReq respAnn ChanAnn isHb errNotIn unexpCmd pvOwn)
 open github_com.hashicorp.raft.examples.hraftnet.rpctransport (errStr)
 
 /-- `tt.RequestPreVote(j, j, args, resp)` (#68 H2b, helper rf: the peer's ID is its address `j`, a server): as `AppendEntries` (`pvLaw`); the inner transport's errors
@@ -31,7 +31,7 @@ never contain `unexpected command`. -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.RequestPreVote.spec : Prop :=
   ∀ (tt t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (inner : Loc) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → ChanAnn GF) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc) (j : github_com.hashicorp.raft.proto.SID) (args resp : Loc) (rq : github_com.hashicorp.raft.RequestPreVoteRequest)
     (rp0 : github_com.hashicorp.raft.RequestPreVoteResponse) (dq : DFrac) (c : github_com.hashicorp.raft.proto.SID) (T : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTT tt t tc γa inner snapP wa W C ch ∗ txLaws tc wa ∗ github_com.hashicorp.raft.gprot.isSrv tc.γ j ∗ args ↦{dq} rq ∗ pvReq rq c T ∗ resp ↦ rp0 }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTT tt t tc γa inner snapP wa W C ch ∗ txLaws tc wa ∗ github_com.hashicorp.raft.gprot.isSrv tc.γ j ∗ args ↦{dq} rq ∗ pvReq rq c T ∗ ⌜pvOwn tc.rc.pvd rq⌝ ∗ resp ↦ rp0 }}
     (App (App (App (App (Val (tt @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.ty @!! go!"RequestPreVote")) (Val #(j : GoString))) (Val #(j : GoString))) (Val #args)) (Val #resp))
   {{ (err : GoInterface), RET #err; args ↦{dq} rq ∗
       ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.RequestPreVoteResponse, resp ↦ rp ∗
