@@ -8,6 +8,27 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-30: raft's restart contract -- `StorageHolds`' lag disjunct; the restart's hard state (#66/#67 S0)
+
+- **Spec.** `Spec/`: `StorageHolds` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`), `RestartNode.spec`
+  (`Spec/go_etcd_io/raft/v3/RestartNode.lean`), `NewRawNode.restartSpec`/`restartAtSpec`/`restartAtApiSpec`, raft-internal
+  `NewRawNode.spec` (`raisedHs`, `Spec/go_etcd_io/raft/v3/newRaft.lean`). Plan: `SpecPlan/Spec/go_etcd_io/raft/v3/Model.lean`
+  (`StorageHolds`).
+- **Defect.** `StorageHolds` pinned the stored term and vote to `S`'s, so a storage whose entries are past its hard state's
+  term (entries written before the hard state, the crash between: #66's order) could not be restarted from, although
+  raft's step 1 (`newRaft`) restarts it at the log's last term with no vote.
+- **Evidence.** The restart proofs (`RestartNode.lean`, `RawNodeStart.lean`) under both disjuncts: the raised term and vote
+  are `S.term`, `S.vote` (the log's terms are at most `S.term`, `ownRaftGhost_terms_le`).
+- **Proposed change.** `StorageHolds`: `(σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote) ∨ (uint.Z σ.hs.Term' <
+  uint.Z (plogLast σ.base σ.ents).term' ∧ (plogLast σ.base σ.ents).term' = S.term ∧ S.vote = W64 0)`, the rest unchanged
+  (the old form kept as `StorageHoldsTV`, which clients' invariants now name). The restart specs' post: the driver's hard
+  state `σ.rhsAt S` (`σ.rhs` with `S`'s term and vote: what raft restarts at; `σ.rhs` under the first disjunct,
+  `rhsAt_of_tv`). `NewRawNode.spec`: no premise that the raise does not fire; post at `raisedHs`. No live or crash law of
+  the node API produces the lag disjunct yet (#66's order with a term change is T1's).
+- **Decision.** Applied with #66/#67 S0 (the tier-2 plan's section 1.3; the post's hard state a consequence of the code),
+  2026-11-30. The plan's `StorageHolds` converges at its next pass.
+
+
 ## 2026-11-30: the node API's *enter* -- write points that write the term and vote, at a crash (#66/#67 S0)
 
 - **Spec.** `Spec/`: the node API (`Proof/go_etcd_io/raft/v3/InvNode.lean`): new `readyEnterAt_crashTV`; vocabulary

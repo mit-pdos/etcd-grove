@@ -158,6 +158,21 @@ the batch's vote **pending** (`durPersR`: the vote and the campaign records befo
 `readyCut`, `readyEnterAt`); no client premise. `promJust` now reads only the campaign records' fragments (all its
 producers already did). For clients: additive, nothing changes for kvraft, the server or Antithesis.
 
+### `StorageHolds`' lag disjunct, and the restart's hard state
+
+**Today.** `StorageHolds S σ` pins `σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote`; `RestartNode`'s post gives the driver the
+hard state `σ.rhs`; `NewRawNode.spec` (raft-internal) assumes the term raise does not fire.
+
+**With this change.** `((σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote) ∨ (uint.Z σ.hs.Term' < uint.Z (plogLast σ.base σ.ents).term'
+∧ (plogLast σ.base σ.ents).term' = S.term ∧ S.vote = W64 0))`, the rest unchanged (the old form `StorageHoldsTV`); the
+restart specs' post hard state `σ.rhsAt S` (= `σ.rhs` under the first disjunct); `NewRawNode.spec` without the premise, its
+post at `raisedHs`.
+
+**Why.** #66's order: entries durable before the hard state, raft's step 1 restarts at the log's last term with no vote.
+
+**Risk.** The premise is weaker. The post names `σ.rhsAt S`: clients rewrite with `rhsAt_of_tv` (kvraft, Antithesis and the
+server did; their invariants keep the old form as `StorageHoldsTV`). Nothing produces the lag disjunct yet: T1.
+
 ### What S0 enables, and what it does not
 
 - Enabled, at the node API: every `(snap, k, tv = true)` with `k = 0` or `k < len` (entries where `CutOk` allows), for any
