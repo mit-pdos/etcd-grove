@@ -1132,10 +1132,10 @@ the nodes' shares (D5). The member boot (`server.member_boot_dist` at `etcdDistG
 once (`MainDeployment`/`NodeDeployment`: `err ≠ nil` → return, their specs' posts need no share), so only the members
 need shares. The statement's premises give `etcd_dist.BootFacts d.cluster boot` and `ServerStart` per member, and
 `etcd_dist.WellFormed d.cluster` is checked by the members' `MainDeployment` too. **Recommendation**: a case split on
-`d.WellFormed` in `k8sBootNC_holds`: false → etcd-dist's `etcd_start` at `d.cluster` (class E, auth off: `WellFormed`'s
-cluster facts would be needed only in the true branch; the false branch needs `d.cluster.WellFormed`, else the members
-too exit (`etcd_dist`'s own `BootBad`-style branch, reused). Shares of the k8s machines: `True`. If etcd-dist's top-level has
-the cluster-malformed branch as a lemma, reuse it; else it is a 20-line copy of its member arm.
+`d.WellFormed` in `k8sBootNC_holds`. True: `k8s_start` (D6). False: the members alone, by etcd-dist's start at
+`d.cluster` (a workload-free cluster: class E, `etcd_start` with auth off gives only the members' shares; when
+`d.cluster` itself is malformed, the members exit too, as in etcd-dist's own malformed branch); the k8s machines'
+shares are `True`. Reuse etcd-dist's member arm as a lemma if it is one; else it is a ~20-line copy.
 
 ### What the remote library lacks: nothing for L1
 
