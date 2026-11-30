@@ -27,7 +27,7 @@ theorem github_com.hashicorp.raft.Raft.tryRestoreSingleSnapshot.wp_proof
     (wp_fsmRestoreAndMeasure : github_com.hashicorp.raft.fsmRestoreAndMeasure.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.tryRestoreSingleSnapshot.spec (GF := GF) (hG := hG) := by
   intro r c x fx own eof Qc γ hk i fsmOwn respP snapP mp m b P k0 tid
-  wp_start as ⟨#Hconf, %Hnsr, #Hsnaps, #Hsn, #Heof, #Hfsml, #Hfsm, Hmp, HP, Hacc, HsnapP, Hfo, %Hk0, Htok⟩
+  wp_start as ⟨#Hconf, %Hnsr, #Hsnaps, #Hsn, #Heof, #Hfsml, #Hfsm, Hmp, HP, Hacc, HsnapP, Hfo, %Hk0, %Hns, Htok⟩
   wp_auto
   -- r.config(), inlined
   rw [MethodUnfold.method_unfold (t := go.GoType.PointerType Raft.ty) (m := go!"config")]
@@ -70,7 +70,7 @@ theorem github_com.hashicorp.raft.Raft.tryRestoreSingleSnapshot.wp_proof
   wp_auto
   wp_apply (wp_fsmRestoreAndMeasure fx γ hk i fsmOwn respP snapP k0 (uint.nat m.Index') rd R b eof m.Size')
     $$ [$Hfo $HR $HsnapP] as ⟨%k0', %res, Hfo, %Hk0', #Hnc, Hres⟩
-  · iframe #; ipureintro; exact Hk0
+  · iframe #; ipureintro; exact ⟨Hk0, Hns⟩
   ihave #Hrd' := Hrd
   unfold readCloserOk
   icases Hrd' with ⟨-, #HClose⟩

@@ -86,9 +86,9 @@ theorem tfsm_isFSM (wp_Apply : tracedFSM.Apply.spec (GF := GF))
     iapply HΦ $$ Hown Hsv
   isplitr
   · imodintro
-    iintro %k0 %x %rd %R %b %eof %Φ Hown %Hk0 #Heof #Hrd HR Hsp' HΦ
+    iintro %k0 %x %rd %R %b %eof %Φ Hown %Hk0 %Hns #Heof #Hrd HR Hsp' HΦ
     iapply (wp_Restore f t tc γa s fsmOwn respP snapP k0 x rd R b eof) $$ [Hown HR Hsp']
-    · iframe; iframe #; ipureintro; exact Hk0
+    · iframe; iframe #; ipureintro; exact ⟨Hk0, Hns⟩
     inext
     iintro ⟨%k0', %r, Hown, %Hk0', #Hnc, Hr⟩
     iapply HΦ $$ %k0' %r Hown %Hk0' Hnc Hr

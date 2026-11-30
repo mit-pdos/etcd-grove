@@ -86,7 +86,10 @@ committed log up to `s` (the client's; the same for every server: snapshots trav
 * (stage 3) `Restore(rc)`: from a reader that never fails (`readCloserOk`) of a snapshot `b` of
   `s` (`snapP s b`), past the FSM's last command (`k0 ≤ s`: raft's restore moves the FSM forward,
   fix `db9dde4`; hr3's ghost index of the last command applied is monotone), the FSM's state becomes the snapshot's (its last command at some `k0' ≤ s`, no
-  command in `(k0', s]`), and it returns nil. -/
+  command in `(k0', s]`), and it returns nil; (#68 H2b, helper ap) only with the hook `noSnap` off (raft
+  restores only a snapshot its store holds, which `snapNone` excludes when it is on): a client whose
+  snapshot store holds none (H2's tracer) owes no `Restore`, so its FSM state may carry ghost state the
+  restore could not move. -/
 def isFSM (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (i : SID) (fsmOwn : Nat → IProp GF)
     (respP : Nat → GoInterface → IProp GF) (snapP : Nat → List w8 → IProp GF) : IProp GF :=
   iprop(
@@ -108,8 +111,8 @@ def isFSM (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (i : SID) (fsmOw
     -- `Restore(rc)`: from a snapshot of `s`
     □ (∀ (k0 s : Nat) (rd : GoInterfaceOk) (R : List w8 → IProp GF) (b : List w8)
           (eof : GoInterface) (Φ : val → IProp GF),
-        fsmOwn k0 -∗ ⌜k0 ≤ s⌝ -∗ globalAddr io.EOF ↦□ eof -∗ readCloserOk rd R eof -∗ R b -∗
-        snapP s b -∗
+        fsmOwn k0 -∗ ⌜k0 ≤ s⌝ -∗ ⌜hk.noSnap = false⌝ -∗ globalAddr io.EOF ↦□ eof -∗ readCloserOk rd R eof -∗
+        R b -∗ snapP s b -∗
         (∀ (k0' : Nat) (r : GoInterface), fsmOwn k0' -∗ ⌜k0' ≤ s⌝ -∗ noCmdBetween γ k0' (s + 1) -∗
           (⌜k0' = 0⌝ ∨ respP k0' r) -∗ Φ #interface.nil) -∗
         WP (App (Val #(methods x.ty go!"Restore" x.v)) (Val #(GoInterface.ok rd))) {{ Φ }}) ∗

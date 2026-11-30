@@ -78,7 +78,7 @@ theorem github_com.hashicorp.raft.fsmRestoreAndMeasure.wp_proof
       github_com.hashicorp.raft.snapshotRestoreMonitor.StopAndWait.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.fsmRestoreAndMeasure.spec (GF := GF) (hG := hG) := by
   intro fx γ hk i fsmOwn respP snapP k0 s rd R b eof size
-  wp_start as ⟨#HisFSM, Hown, %Hk0, #Heof, #Hrc, HR, HsP⟩
+  wp_start as ⟨#HisFSM, Hown, %Hk0, %Hns, #Heof, #Hrc, HR, HsP⟩
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
   wp_apply wp_newCountingReadCloser as %crc ⟨%cr, #Hcrc, #Hcr⟩
@@ -92,8 +92,9 @@ theorem github_com.hashicorp.raft.fsmRestoreAndMeasure.wp_proof
       GoInterface.ok ⟨go.GoType.PointerType countingReadCloser.ty, #crc⟩ := rfl
   rw [hrdv]
   iapply HRestore $$ %k0 %s %(⟨go.GoType.PointerType countingReadCloser.ty, #crc⟩ : GoInterfaceOk)
-    %R %b %eof %_ Hown [] Heof Hrcc HR HsP
+    %R %b %eof %_ Hown [] [] Heof Hrcc HR HsP
   · ipureintro; exact Hk0
+  · ipureintro; exact Hns
   iintro %k0' %r Hown %Hk0' #Hnc Hr
   wp_auto
   wp_apply wp_StopAndWait mon $$ [$Hmon]
