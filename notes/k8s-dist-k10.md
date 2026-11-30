@@ -893,3 +893,49 @@ the wrappers `kvPfxP_readAuHG`/`HRW`/`HTRW`) and 4 (`kInvD`'s bound, `OutRevsBel
 2. Do K10-19's items 3, 4 (above). Item 3 first in `KVPfxHist` (`receipt_lt` on `Hrc` as `au1HE` does, before
    the step), then its wrappers and 21 uses (`grep -n "kvPfxP_readAu" Proof -r`).
 3. No premise of an exported spec has changed; `Serve.spec`'s text changes only in its post (item 4).
+
+## K10-21 (2026-11-30): R-a item 3 done; item 4: `kInvD`'s bound done, `OutRevsBelow` NOT started (scoped below)
+
+**Done (commits `e6145e8256`, `0e4b0bc93a`, `074ea00a57`; every edited file `lean-check -a`, 0 errors):**
+- `kvPfxP_readAuHE`, `kvPfxP_readAuHET`, `kvPfxP_readAuH` (KVPfxHist, internal), before → after: the step fact
+  `⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝` →
+  `⌜… ∧ kvRoom σ ∧ σ.rev - σ₀.rev < receiptBound GF⌝` (proof: `persistent_entails_left (receipt_lt _)` on the
+  invariant's `Hrc`, as `au1HE`). Nothing else changes.
+- Wrappers `kvPfxP_readAuHG`, `kvPfxP_readAuHRW` (StoreRead), `kvPfxP_readAuHTRW` (CallD): the same change in their
+  step fact (statements otherwise unchanged).
+- Uses: the `obtain ⟨-, he, -, hroom⟩ := Hpre` of the read steps gain a fifth `-` (StoreRead ×2, StoreWatch,
+  StoreList ×2). The callbacks with their own 4-conjunct fact (`rwD_cb`, `pendD_cb`, `rwD_readCb`) are unchanged;
+  `rwD_handAu` (CallD) passes them the first four conjuncts (`replace Hpre := …`).
+- `kInvD` (StoreInv), before → after (decided by etcd-grove-03: inside the invariant):
+  `iprop(inv drvDInvN (kInvDBody γ c g0 γs γsh σ₀))` →
+  `iprop(inv drvDInvN (kInvDBody γ c g0 γs γsh σ₀) ∗ ⌜σ₀.rev + receiptBound GF ≤ 2 ^ 61⌝)`.
+  Its 14 consumers destructure `⟨#Hinv, %HbD⟩` (the bound is not used yet). `Serve.spec` and `runWatchD.spec`
+  name `kInvD` as before: their **text is unchanged**; the invariant they take is stronger, and nothing allocates
+  it yet (K12b's `StoreNode` will, from adequacy's `receiptBound GF` and `σ₀`).
+- `Serve.spec`'s post: **unchanged** (OutRevsBelow not added, see below).
+
+**Not done: `OutRevsBelow storeRevBound x y` in `Serve.spec`'s post.** Larger than one step: nothing in the tree
+derives an answer's revision bound from the store's state (`OutRevsBelow` is only consumed: `StoreDo`,
+`StoreDoOk`, `Record`, `RunStoreDefs`). The plan:
+1. The bound at a firing: write steps give `σ.rev - σ₀.rev + 1 < receiptBound GF`, read steps `σ.rev - σ₀.rev <
+   receiptBound GF`; with `kInvD`'s `HbD` (and `KVExt.rev_le`): `σ.rev + 1 < 2^61` resp. `σ.rev < 2^61`. Carry
+   it out of each firing (the `rdFacts`/`ansOk` conjuncts the families already return, or a new `⌜σ.rev < 2^61⌝`).
+2. A model lemma (pure, `etcd3/Inv` or a new defs module): on `ks` with every revision it names `≤ ks.rv` (an
+   `HWf`-style fact from `kvWf c σ`/`KRelH`, `ks.rv = σ.rev`), `OutRevsBelow (ks.rv + 2) x (kStep eD eU x ks).2`,
+   and the same for `lOut x σ` (lists: `y.RV'`, `ListRV'`, items, `decItemRVsL`) and the error outputs
+   (`rvOfMsgL`, `preMsgL x o`). `OutRevsBelow` is a function of `plainOut y` (`of_plain` in StoreDo), so the
+   lemma is about the model's answer and moves to `y` by the step equality.
+3. Watch (`x.Kind' = 5`): the events' objects' revisions `≤` the firing's `σ.rev`; from `runWatchD.spec`'s post
+   (strengthen it: an internal spec), via `consume`/`watchEvents`.
+4. EOther/unknown answers (`otherL`, zero outputs): every field 0 (StoreDo 217-247 does exactly this).
+5. Then `Serve.spec`'s post gains `⌜OutRevsBelow storeRevBound x y⌝` (post only; `storeRevBound` must be
+   reachable from the Spec file).
+
+### Handoff K10-21 (START HERE)
+
+1. Branch `k12a/2026-11-29`, head after `074ea00a57` (+ this notes commit). R-a items 1-3 and `kInvD`'s bound are
+   threaded and check. Build of record: see the line below (fk-lean1, K10-20's 11 leaves).
+2. Next: `OutRevsBelow` in `Serve.spec`'s post, plan items 1-5 above (model lemma first: it is pure and decides
+   how much the firing must carry).
+3. No premise of an exported spec has changed; `kInvD` is stronger (inside, as decided); `Serve.spec`'s text is
+   unchanged.
