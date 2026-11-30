@@ -1,41 +1,20 @@
 Title: `VerifyLeader` returns before the leader's FSM has applied the committed entries, so verify-then-read can return a fresh read and then a stale one
 
-`VerifyLeader` returns once a quorum confirms the leader. It does not wait for the leader's FSM to apply the entries
-committed before the call, and neither its doc comment nor `Barrier`'s says so. Consul's consistent reads use this
-order: a `Barrier` when a server becomes leader, then, for each read, `VerifyLeader` and a read of the FSM. With that
-order, a read can miss a write that an earlier read at another server already returned. In the test, there are three
-voters:
+`VerifyLeader` returns once a quorum confirms the leader. It does not wait for the leader's FSM to apply the entries committed before the call, and neither its doc comment nor `Barrier`'s says so. Consul's consistent reads use this order: a `Barrier` when a server becomes leader, then, for each read, `VerifyLeader` and a read of the FSM. With that order, a read can miss a write that an earlier read at another server already returned. In the test, there are three voters:
 
-1. Read 1 starts at the leader S1. S1 has applied a `Barrier` of its term, and `VerifyLeader` returns nil. Read 1
-   then pauses before it reads S1's FSM.
+1. Read 1 starts at the leader S1. S1 has applied a `Barrier` of its term, and `VerifyLeader` returns nil. Read 1 then pauses before it reads S1's FSM.
 2. S1 transfers leadership to S2. S2 applies a `Barrier` of its new term.
 3. S2 commits a write `w`. S2's FSM is slow and has not applied `w` yet. S1 is now a follower, and it applies `w`.
 4. Read 1 resumes. It reads S1's FSM and returns `w`.
-5. Read 2 starts at S2 after read 1 has returned. `VerifyLeader` returns nil, and S2's term has not changed. S2's FSM
-   has not applied `w`, so read 2 misses `w`.
+5. Read 2 starts at S2 after read 1 has returned. `VerifyLeader` returns nil, and S2's term has not changed. S2's FSM has not applied `w`, so read 2 misses `w`.
 
 Read 2 returns an older state than read 1, although read 1 finished first. So the two reads are not linearizable.
 
-#603 ([comment](https://github.com/hashicorp/raft/issues/603#issuecomment-2255962428)) discusses a read that pauses
-while another leader commits a write. That read may miss the write, because the write is concurrent with it. Here, read
-2 starts after read 1 has returned `w`, so read 2 must see `w`. The order suggested in #603 avoids this: read the FSM
-first, then call `VerifyLeader`. With that order, the problem here is that S1 shows `w` after it has stepped down,
-before the leader's FSM does. Reading first prevents that, because a read then only returns state from a server that
-was still the leader when it read. A `Barrier` before every read also avoids it, but it costs a log write.
+#603 ([comment](https://github.com/hashicorp/raft/issues/603#issuecomment-2255962428)) discusses a read that pauses while another leader commits a write. That read may miss the write, because the write is concurrent with it. Here, read 2 starts after read 1 has returned `w`, so read 2 must see `w`. The order suggested in #603 avoids this: read the FSM first, then call `VerifyLeader`. With that order, the problem here is that S1 shows `w` after it has stepped down, before the leader's FSM does. Reading first prevents that, because a read then only returns state from a server that was still the leader when it read. A `Barrier` before every read also avoids it, but it costs a log write.
 
-`VerifyLeader` does not wait for the leader's FSM. With a quorum of one,
-[`verifyLeader`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L966-L975)
-responds at once. Otherwise,
-[`leaderLoop`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L864-L870)
-responds when a quorum has answered the heartbeats. Neither waits for `runFSM` to apply the committed entries. In step
-5, S2 has committed `w`, and S2's `Barrier` finished before `w` was committed. So none of read 2's checks waits for
-`w`. `VerifyLeader`'s
-[doc comment](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/api.go#L928-L930) only
-promises that the peer is still the leader.
+`VerifyLeader` does not wait for the leader's FSM. With a quorum of one, [`verifyLeader`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L966-L975) responds at once. Otherwise, [`leaderLoop`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L864-L870) responds when a quorum has answered the heartbeats. Neither waits for `runFSM` to apply the committed entries. In step 5, S2 has committed `w`, and S2's `Barrier` finished before `w` was committed. So none of read 2's checks waits for `w`. `VerifyLeader`'s [doc comment](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/api.go#L928-L930) only promises that the peer is still the leader.
 
-`TestRaft_VerifyLeader_FSMLag`
-([`raft_test.go`](https://github.com/upamanyus/hashicorp-raft/blob/8118e39b5d6ca4d13e26ce99810360192b05d3f7/raft_test.go#L2173-L2277))
-runs these steps. On `main` (dd4346d, go1.27.3 linux/amd64) it fails:
+`TestRaft_VerifyLeader_FSMLag` ([`raft_test.go`](https://github.com/upamanyus/hashicorp-raft/blob/8118e39b5d6ca4d13e26ce99810360192b05d3f7/raft_test.go#L2173-L2277)) runs these steps. On `main` (dd4346d, go1.27.3 linux/amd64) it fails:
 
 ```
 --- FAIL: TestRaft_VerifyLeader_FSMLag (0.29s)
@@ -44,18 +23,7 @@ runs these steps. On `main` (dd4346d, go1.27.3 linux/amd64) it fails:
 
 Possible fixes:
 
-- A note in `VerifyLeader`'s doc comment saying that the FSM may lag the commit index when it returns, and which
-  order of calls gives a linearizable read. Consul's
-  [consistent reads](https://github.com/hashicorp/consul/blob/239fd096b832/agent/consul/rpc.go#L1090-L1099) would
-  then have to change: they could read the FSM before `VerifyLeader` (with the term check from #603), or issue a
-  `Barrier` before every read.
-- A call for linearizable reads that waits until the FSM has applied the entries committed when it was called. This is
-  step 4 of the read-only queries in Ongaro's dissertation, section 6.4. The call could also check the term, as
-  suggested in #603 ([comment](https://github.com/hashicorp/raft/issues/603#issuecomment-2256189288)). A formally
-  verified fork of this library does the waiting part: it answers `VerifyLeader` through the FSM goroutine, after the
-  committed entries are applied
-  ([`raft.go`](https://github.com/mit-pdos/etcd-grove/blob/277ab76d19b94ddd524619d90fb9f3f02544b466/examples/dsverify/hraft/raft.go#L820-L828),
-  [one-voter path](https://github.com/mit-pdos/etcd-grove/blob/277ab76d19b94ddd524619d90fb9f3f02544b466/examples/dsverify/hraft/raft.go#L931-L939),
-  [`fsm.go`](https://github.com/mit-pdos/etcd-grove/blob/277ab76d19b94ddd524619d90fb9f3f02544b466/examples/dsverify/hraft/fsm.go#L228-L230)).
+- A note in `VerifyLeader`'s doc comment saying that the FSM may lag the commit index when it returns, and which order of calls gives a linearizable read. Consul's [consistent reads](https://github.com/hashicorp/consul/blob/239fd096b832/agent/consul/rpc.go#L1090-L1099) would then have to change: they could read the FSM before `VerifyLeader` (with the term check from #603), or issue a `Barrier` before every read.
+- A call for linearizable reads that waits until the FSM has applied the entries committed when it was called. This is step 4 of the read-only queries in Ongaro's dissertation, section 6.4. The call could also check the term, as suggested in #603 ([comment](https://github.com/hashicorp/raft/issues/603#issuecomment-2256189288)). A formally verified fork of this library does the waiting part: it answers `VerifyLeader` through the FSM goroutine, after the committed entries are applied ([`raft.go`](https://github.com/mit-pdos/etcd-grove/blob/277ab76d19b94ddd524619d90fb9f3f02544b466/examples/dsverify/hraft/raft.go#L820-L828), [one-voter path](https://github.com/mit-pdos/etcd-grove/blob/277ab76d19b94ddd524619d90fb9f3f02544b466/examples/dsverify/hraft/raft.go#L931-L939), [`fsm.go`](https://github.com/mit-pdos/etcd-grove/blob/277ab76d19b94ddd524619d90fb9f3f02544b466/examples/dsverify/hraft/fsm.go#L228-L230)).
 
 Found while formally verifying a system built on this library. Written with the assistance of generative AI; I reproduced the bug and reviewed the report.
