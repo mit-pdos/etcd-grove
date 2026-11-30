@@ -41,11 +41,15 @@ runs these steps. On `main` (dd4346d, go1.27.3 linux/amd64) it fails:
     raft_test.go:2275: read 2 after VerifyLeader at the leader of term 3 missed w, which read 1 returned
 ```
 
-Would you take either of these changes?
+Possible fixes:
 
 - A note in `VerifyLeader`'s doc comment. It would say that the FSM may still lag the commit index when
   `VerifyLeader` returns. It would also say which order of `Barrier`, `VerifyLeader` and the FSM read gives a
-  linearizable read.
+  linearizable read. With this fix alone, Consul would have to change its consistent reads
+  ([`rpc.go`](https://github.com/hashicorp/consul/blob/239fd096b832/agent/consul/rpc.go#L1090-L1099)). They call
+  `VerifyLeader` and then read the FSM, with a `Barrier` only when the server becomes leader
+  ([`leader.go`](https://github.com/hashicorp/consul/blob/239fd096b832/agent/consul/leader.go#L164-L166)). They would
+  need to read the FSM before `VerifyLeader`, or issue a `Barrier` before every read.
 - A call for linearizable reads that waits until the FSM has applied the entries committed when it was called. This is
   step 4 of the read-only queries in Ongaro's dissertation, section 6.4. The call could also check the term, as
   suggested in #603 ([comment](https://github.com/hashicorp/raft/issues/603#issuecomment-2256189288)). A formally
