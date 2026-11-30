@@ -86,6 +86,19 @@ theorem post_same {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV}
     (by rw [htn, hm]; exact hS.tn)
   exact ⟨violated_nil h, h⟩
 
+/-- As `post_same`, the step adding true facts. -/
+theorem post_msgs {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    (hN : NodeEq S X) (hm : ∀ m ∈ X.msgs, FactOk σ m) (hsub : S.msgs ⊆ X.msgs)
+    (hl : X.leaders = S.leaders) (hv : X.votes = S.votes)
+    (hll : X.ledLog = S.ledLog) (hch : X.chain = S.chain) (hvi : X.viol = S.viol) (htn : X.tn = S.tn) :
+    violated X = [] ∧ Sim cfg X σ V := by
+  have h : Sim cfg X σ V := sim_post hS hN hm hl hv hll hch hvi (by
+    rw [htn]
+    intro n hn
+    obtain ⟨m, hm, h1, h2⟩ := hS.tn n hn
+    exact ⟨m, hsub hm, h1, h2⟩)
+  exact ⟨violated_nil h, h⟩
+
 /-- The node's snapshot and base, from `Sim`. -/
 theorem node_snap {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
     {i : SID} (hi : i ∈ σ.srvs) :
@@ -110,20 +123,47 @@ theorem quiet_parts {S ns : State} {ev : Event} {e n : Str} {k : Nat} (he : ev.e
     State.stepTn, State.stepJunk, State.replaces, State.notes, State.electing, he,
     HraftCheck.andM, bind, Except.bind, pure, Except.pure, ↓reduceIte]
 
-/-- **A step that changes nothing** (an `rpc.return` or `rpc.fail` whose guard holds): the successor
-is `S` with the next index, related by `Sim` as `S` is. -/
+/-- The parts of the step of an `rpc.send` of a vote or a pre-vote: nothing (notes aside). -/
+theorem send_parts {S ns : State} {ev : Event} {e n kd : Str} {k : Nat} (he : ev.e_ = .ok e)
+    (he' : e = go!"rpc.send") (hkd : ev.kind_ = .ok kd) (hkd' : kd = go!"vote" ∨ kd = go!"prevote") :
+    S.replied ns ev = .ok ns ∧ S.commitRecOf n ev = .ok {} ∧ S.stepTn n e ev = .ok S.tn ∧
+      S.stepJunk n e k ev = .ok S.junk ∧ ∃ notes, S.notes n ev = .ok notes := by
+  subst he'
+  rcases hkd' with rfl | rfl <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
+  simp +decide only [State.replied, State.repliedDone, State.repliedPending, State.commitRecOf,
+    State.stepTn, State.stepJunk, State.replaces, State.notes, State.electing, he, hkd,
+    HraftCheck.andM, HraftCheck.orM, bind, Except.bind, pure, Except.pure, ↓reduceIte] <;>
+  exact ⟨_, rfl⟩
+
+/-- **A step that changes no node field** (an `rpc.return`, an `rpc.fail`, an `rpc.send` of a vote
+or a pre-vote), its binding at most adding true facts: the successor is related by `Sim`. -/
 theorem quiet_step {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} {ev : Event} {e n : Str}
-    {k : Nat} (hS : Sim cfg S σ V) (he : ev.e_ = .ok e) (he' : e = go!"rpc.return" ∨ e = go!"rpc.fail")
-    (hb : S.bind ev = .ok (some S)) (hn : ev.node_ = .ok n) (hk : S.idx n = .ok k)
+    {k : Nat} {ms : List Fact} (hS : Sim cfg S σ V) (he : ev.e_ = .ok e)
+    (hne : e ≠ go!"fsm.apply" ∧ e ≠ go!"boot" ∧ e ≠ go!"End")
+    (hparts : S.replied { S with msgs := ms } ev = .ok { S with msgs := ms } ∧ S.commitRecOf n ev = .ok {} ∧
+      S.stepTn n e ev = .ok S.tn ∧ S.stepJunk n e k ev = .ok S.junk ∧ ∃ notes, S.notes n ev = .ok notes)
+    (hb : S.bind ev = .ok (some { S with msgs := ms })) (hms : ∀ m ∈ ms, FactOk σ m)
+    (hsub : S.msgs ⊆ ms) (hn : ev.node_ = .ok n) (hk : S.idx n = .ok k)
     (hsnap : S.snap[k]! = []) (hbase : S.base[k]! = 0) :
     ∃ S' notes, S.step ev = .ok (some (S', notes)) ∧ violated S' = [] ∧ Sim cfg S' σ V := by
-  obtain ⟨hr, hrec, htn, hj, hno⟩ := quiet_parts (S := S) (ns := S) (n := n) (k := k) he he'
-  have hne : e ≠ go!"fsm.apply" ∧ e ≠ go!"boot" ∧ e ≠ go!"End" := by
-    rcases he' with rfl | rfl <;> decide
-  have ht := track_quiet hrec hk he hne.1 hne.2.1 rfl rfl rfl hsnap hsnap hbase rfl
+  obtain ⟨hr, hrec, htn, hj, notes, hno⟩ := hparts
+  have ht := track_quiet (ns := { S with msgs := ms }) hrec hk he hne.1 hne.2.1 rfl rfl rfl hsnap hsnap
+    hbase rfl
   have hst := step_eq he hne.2.2 hb hn hr ht htn hk hj hno
   refine ⟨_, _, hst, ?_⟩
-  exact post_same hS ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl
+  exact post_msgs hS ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ hms hsub rfl rfl rfl rfl
+    rfl rfl
+
+theorem quiet_ne_ret : go!"rpc.return" ≠ go!"fsm.apply" ∧ go!"rpc.return" ≠ go!"boot" ∧
+    go!"rpc.return" ≠ go!"End" := by decide
+theorem quiet_ne_send : go!"rpc.send" ≠ go!"fsm.apply" ∧ go!"rpc.send" ≠ go!"boot" ∧
+    go!"rpc.send" ≠ go!"End" := by decide
+theorem quiet_ne_fail : go!"rpc.fail" ≠ go!"fsm.apply" ∧ go!"rpc.fail" ≠ go!"boot" ∧
+    go!"rpc.fail" ≠ go!"End" := by decide
+
+/-- `{ S with msgs := S.msgs }` is `S`. -/
+theorem with_msgs_self (S : State) : { S with msgs := S.msgs } = S := rfl
 
 /-- The `GC` states reachable from `S`, with `Sim` and the tokens. -/
 theorem gc_reach {cfg : Config} {S S₁ : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
@@ -169,7 +209,10 @@ theorem sim_returnVote : sim_returnVote.law := by
       rw [(factsHas_iff _ _).mpr h']
     · simp only [Bool.or_eq_true, decide_eq_true_eq]
       exact Or.inr h
-  refine quiet_step hS1 he (Or.inl rfl) ?_ hn hk hsnap hbase
+  have hparts := quiet_parts (S := S₁) (ns := S₁) (n := nameOf i) (k := k) he (Or.inl rfl)
+  refine quiet_step (ms := S₁.msgs) hS1 he quiet_ne_ret ⟨hparts.1, hparts.2.1, hparts.2.2.1,
+    hparts.2.2.2.1, _, hparts.2.2.2.2⟩ ?_ hS1.facts (fun _ h => h) hn hk hsnap hbase
+  show _ = Except.ok (some S₁)
   unfold State.bind State.return_
   simp +decide only [he, hkd, hrs, hg, hpe, hn, hrq, hrt, hk, bind, Except.bind, pure, Except.pure,
     ↓reduceIte]
@@ -252,7 +295,10 @@ theorem sim_returnAppend : sim_returnAppend.law := by
       right
       push_cast at hc ⊢
       exact ⟨hct, hc⟩
-  refine quiet_step hS1 he (Or.inl rfl) ?_ hn hk hsnap hbase
+  have hparts := quiet_parts (S := S₁) (ns := S₁) (n := nameOf i) (k := k) he (Or.inl rfl)
+  refine quiet_step (ms := S₁.msgs) hS1 he quiet_ne_ret ⟨hparts.1, hparts.2.1, hparts.2.2.1,
+    hparts.2.2.2.1, _, hparts.2.2.2.2⟩ ?_ hS1.facts (fun _ h => h) hn hk hsnap hbase
+  show _ = Except.ok (some S₁)
   have hk2 : (kind == go!"vote") = false ∧ ((kind == go!"append") || (kind == go!"heartbeat")) = true := by
     rcases hkind with rfl | rfl <;> decide
   unfold State.bind State.return_
@@ -260,6 +306,73 @@ theorem sim_returnAppend : sim_returnAppend.law := by
     Except.pure, ↓reduceIte, andM_ok]
   rw [foldlM_if]
   simp only [Bool.false_or, hguard, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+
+/-- **`sim_returnFree.law` holds.** -/
+theorem sim_returnFree : sim_returnFree.law := by
+  intro cfg S σ V i kind peer req resp hS hP hi hkind
+  refine takes_of_step (fun S' => Sim cfg S' σ V) hS hP ?_
+  intro S₁ hstar _
+  obtain ⟨hS1, -, -, -⟩ := gc_reach hS hP hstar
+  obtain ⟨k, -, hk, hsnap, hbase, -⟩ := node_snap hS1 hi
+  have he : (atNode (nameOf i) (evReturn kind peer req resp)).e_ = .ok go!"rpc.return" :=
+    Event.e_of _ rfl (by bits)
+  have hn : (atNode (nameOf i) (evReturn kind peer req resp)).node_ = .ok (nameOf i) :=
+    Event.node_of _ rfl (by bits)
+  have hkd : (atNode (nameOf i) (evReturn kind peer req resp)).kind_ = .ok kind :=
+    Event.kind_of _ rfl (by bits)
+  have hrs : (atNode (nameOf i) (evReturn kind peer req resp)).resp_ = .ok resp :=
+    Event.resp_of _ rfl (by bits)
+  have hparts := quiet_parts (S := S₁) (ns := S₁) (n := nameOf i) (k := k) he (Or.inl rfl)
+  refine quiet_step (ms := S₁.msgs) hS1 he quiet_ne_ret ⟨hparts.1, hparts.2.1, hparts.2.2.1,
+    hparts.2.2.2.1, _, hparts.2.2.2.2⟩ ?_ hS1.facts (fun _ h => h) hn hk hsnap hbase
+  show _ = Except.ok (some S₁)
+  unfold State.bind State.return_
+  rcases hkind with rfl | rfl | ⟨rfl, rt, rfl⟩ | ⟨hk', rt, rfl⟩
+  · simp +decide only [he, hkd, bind, Except.bind, pure, Except.pure, ↓reduceIte]
+  · simp +decide only [he, hkd, bind, Except.bind, pure, Except.pure, ↓reduceIte]
+  · have hg : (rvRespOf rt false).granted_ = .ok false := Resp.granted_of _ rfl (by bits)
+    simp +decide only [he, hkd, hrs, hg, bind, Except.bind, pure, Except.pure, ↓reduceIte]
+  · have hs : (aeRespOf rt false).success_ = .ok false := Resp.success_of _ rfl (by bits)
+    have hk2 : (kind == go!"vote") = false ∧ ((kind == go!"append") || (kind == go!"heartbeat")) = true := by
+      rcases hk' with rfl | rfl <;> decide
+    simp +decide only [he, hkd, hrs, hs, hk2, bind, Except.bind, pure, Except.pure, ↓reduceIte]
+
+/-- **`sim_sendVote.law` holds.** -/
+theorem sim_sendVote : sim_sendVote.law := by
+  intro cfg S σ V i j T li lt hS hP hi htok
+  refine takes_of_step (fun S' => Sim cfg S' σ V) hS hP ?_
+  intro S₁ hstar _
+  obtain ⟨hS1, htok1, -, -⟩ := gc_reach hS hP hstar
+  obtain ⟨k, -, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
+  have htk := htok1 _ htok
+  have he : (atNode (nameOf i) (evSend go!"vote" (nameOf j) (rvReqOf T li lt))).e_ = .ok go!"rpc.send" :=
+    Event.e_of _ rfl (by bits)
+  have hn : (atNode (nameOf i) (evSend go!"vote" (nameOf j) (rvReqOf T li lt))).node_ = .ok (nameOf i) :=
+    Event.node_of _ rfl (by bits)
+  have hkd : (atNode (nameOf i) (evSend go!"vote" (nameOf j) (rvReqOf T li lt))).kind_ = .ok go!"vote" :=
+    Event.kind_of _ rfl (by bits)
+  have hrq : (atNode (nameOf i) (evSend go!"vote" (nameOf j) (rvReqOf T li lt))).req_ =
+      .ok (rvReqOf T li lt) := Event.req_of _ rfl (by bits)
+  have hrt : (rvReqOf T li lt).term_ = .ok (T : Int) := Req.term_of _ rfl (by bits)
+  have hri : (rvReqOf T li lt).lastLogIndex_ = .ok (li : Int) := Req.lastLogIndex_of _ rfl (by bits)
+  have hrl : (rvReqOf T li lt).lastLogTerm_ = .ok (lt : Int) := Req.lastLogTerm_of _ rfl (by bits)
+  have hrd : S₁.ready.has (nameOf i) = true := by
+    unfold SSet.has; simpa using hnode.2.1
+  have hguard : (factsHas S₁.msgs (voteFactOf i T li lt) || S₁.over (T : Int)) = true := by
+    unfold TokOk at htk
+    simp +decide only [voteFactOf, ↓reduceIte] at htk
+    rcases htk with h | h
+    · have h' : voteFactOf i T li lt ∈ S₁.msgs := h
+      rw [(factsHas_iff _ _).mpr h']
+    · simp only [Bool.or_eq_true]; exact Or.inr h
+  have hparts := send_parts (S := S₁) (ns := S₁) (n := nameOf i) (k := k) he rfl hkd (Or.inl rfl)
+  refine quiet_step (ms := S₁.msgs) hS1 he quiet_ne_send ⟨hparts.1, hparts.2.1, hparts.2.2.1,
+    hparts.2.2.2.1, hparts.2.2.2.2⟩ ?_ hS1.facts (fun _ h => h) hn hk hsnap hbase
+  show _ = Except.ok (some S₁)
+  unfold State.bind State.send voteFact
+  unfold voteFactOf at hguard
+  simp +decide only [he, hkd, hn, hrq, hrt, hri, hrl, hk, hrd, hguard, bind, Except.bind, pure,
+    Except.pure, ↓reduceIte, Bool.not_true, Bool.false_eq_true]
 
 end HraftSim
 end EtcdGrove

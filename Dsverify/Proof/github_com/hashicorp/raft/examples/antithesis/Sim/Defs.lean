@@ -456,6 +456,26 @@ abbrev sim_returnAppend.law : Prop :=
     ∃ S', Takes S (atNode (nameOf i)
         (evReturn kind (nameOf j) (aeReqOf T prev pt ents lci) (aeRespOf rt true))) S' ∧ Sim cfg S' σ V
 
+/-- **rpc.return, unguarded** (B 416-437): a pre-vote's or a TimeoutNow's return (any request and
+response the tracer reports), a refused vote, a failed append or heartbeat. No step. -/
+abbrev sim_returnFree.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (kind peer : Str)
+    (req : Req) (resp : Resp),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs →
+    (kind = go!"prevote" ∨ kind = go!"timeoutnow" ∨
+      (kind = go!"vote" ∧ ∃ rt, resp = rvRespOf rt false) ∨
+      ((kind = go!"append" ∨ kind = go!"heartbeat") ∧ ∃ rt, resp = aeRespOf rt false)) →
+    ∃ S', Takes S (atNode (nameOf i) (evReturn kind peer req resp)) S' ∧ Sim cfg S' σ V
+
+/-- **rpc.send, a vote request** (B 311, the election goroutine): the request's fact is the node's
+reported election (its token, minted at `StartElection`: `sim_stableSetElect`), or its term is over.
+No step. -/
+abbrev sim_sendVote.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (T li lt : Nat),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → TokOk S (.fact (voteFactOf i T li lt)) →
+    ∃ S', Takes S (atNode (nameOf i) (evSend go!"vote" (nameOf j) (rvReqOf T li lt))) S' ∧
+      Sim cfg S' σ V
+
 /-- **GC keeps `Sim`, and breaks nothing** (B 622-629; `Checker.next`'s `gcLoop`): it forgets only
 facts (`msgs`, `done`) and leader logs of terms over; the per-node fields, leaders and votes stay, so
 the invariants `violated` tests are unchanged. -/
