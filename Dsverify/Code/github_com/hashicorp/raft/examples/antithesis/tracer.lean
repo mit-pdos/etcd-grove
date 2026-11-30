@@ -814,6 +814,7 @@ noncomputable def tracedFSM.Apply.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "l" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Log.ty)))) (Var "l"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Log.ty)))) (Var "l"))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.Store.ty) go!"Apply"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.Store.ty)))) (App (Val (GoInstruction (StructFieldRef tracedFSM.ty go!"inner"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedFSM.ty)))) (Var "f"))))) (Var "$a0")))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -829,13 +830,15 @@ noncomputable def tracedFSM.Apply.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (App (Val (GoInstruction (FuncResolve evApply []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sink.ty) go!"Emit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sink.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"sink"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedFSM.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedFSM.ty)))) (Var "f"))))))) (Var "$a0")))))))
   (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"syncRole"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedFSM.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedFSM.ty)))) (Var "f"))))) (Val #()))))))
+  (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"await"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedFSM.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedFSM.ty)))) (Var "f"))))) (Val #())))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.InterfaceType [])))) (Var "$res0"))))))
 
 /-- Snapshot is the state machine's. (With ScopeSnapshots off the snapshot store refuses to make
     one, so none is persisted.)
 
-    go: fsm.go:31:21 -/
+    go: fsm.go:32:21 -/
 noncomputable def tracedFSM.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam BAnon
@@ -861,7 +864,7 @@ noncomputable def tracedFSM.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Restore is not reported (W's). NewRaft calls it (restoreSnapshot) before Attach: it does not
     wait.
 
-    go: fsm.go:35:21 -/
+    go: fsm.go:36:21 -/
 noncomputable def tracedFSM.Restore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "f"
   (Lam "r"
@@ -939,7 +942,7 @@ noncomputable def RPCSender.Send.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- NewSink is the sink of server id's generation gen, delivering through out.
 
-    go: sink.go:65:6 -/
+    go: sink.go:67:6 -/
 noncomputable def NewSink.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "id"
   (Lam "name"
@@ -967,7 +970,7 @@ noncomputable def NewSink.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- Emit reports one step; it returns once the collector has it.
 
-    go: sink.go:70:16 -/
+    go: sink.go:72:16 -/
 noncomputable def Sink.Emit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ev"
@@ -988,7 +991,7 @@ noncomputable def Sink.Emit.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Begin announces a step that the caller then performs before End, as one unit with respect to
     every other report of the node: for durable writes (announced, acknowledged, then made).
 
-    go: sink.go:78:16 -/
+    go: sink.go:80:16 -/
 noncomputable def Sink.Begin.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ev"
@@ -1005,7 +1008,7 @@ noncomputable def Sink.Begin.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- End ends what Begin began.
 
-    go: sink.go:84:16 -/
+    go: sink.go:86:16 -/
 noncomputable def Sink.End.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
@@ -1015,7 +1018,7 @@ noncomputable def Sink.End.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef Sink.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sink.ty)))) (Var "s"))))) (Val #())))))
   (Val #()))))
 
-/-- go: sink.go:88:16 -/
+/-- go: sink.go:90:16 -/
 noncomputable def Sink.emit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "ev"
@@ -2056,9 +2059,11 @@ noncomputable def Tracer.reportRole.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"roleMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))))) (Val #())))))))
   (Val #()))))
 
-/-- syncRole reports the node's role as it is now (before a write: W's).
+/-- syncRole reports the node's role as it is now (before a write or a send: W's). The role is
+    read under roleMu, so that a change the observer reports meanwhile is not followed by a stale
+    one.
 
-    go: tracer.go:167:18 -/
+    go: tracer.go:169:18 -/
 noncomputable def Tracer.syncRole.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam BAnon
@@ -2068,10 +2073,29 @@ noncomputable def Tracer.syncRole.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty)))) (Var "r")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty)))) (Val UntypedNil))))))
-  (App (Val doExecute)
-  (Let "$a0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty) go!"State"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty)))) (Var "r"))) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty) go!"State"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty)))) (Var "r"))) (Val #()))
   (App (App (Val (GoInstruction (FuncResolve roleName []))) (Val #())) (Var "$a0")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"reportRole"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))) (Var "$a0"))))
+  (Let "role" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"roleMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))))) (Val #())))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "role")) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"lastRole"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.string))) (Var "role"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "role"))
+  (App (App (Val (GoInstruction (FuncResolve evRole []))) (Val #())) (Var "$a0")))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sink.ty) go!"Emit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sink.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"sink"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"lastRole"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))) (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "role") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"roleMu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))))) (Val #()))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -2081,7 +2105,7 @@ noncomputable def Tracer.syncRole.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Boot reports what the node recovered from its stores (before NewRaft): its term and vote, and
     its log's first and last index and last term (no snapshot: ScopeSnapshots).
 
-    go: tracer.go:178:18 -/
+    go: tracer.go:186:18 -/
 noncomputable def Tracer.Boot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "t"
   (Lam "stable"
@@ -2384,6 +2408,7 @@ noncomputable def tracedTransport.deliverOne.impl [GooseExts] [GoGlobalContext] 
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType inFlight.ty)))) (Var "f"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2434,6 +2459,8 @@ noncomputable def tracedTransport.deliverOne.impl [GooseExts] [GoGlobalContext] 
   (App (Val doExecute)
   (Val #()))))))))))))))
   (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"syncRole"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedTransport.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedTransport.ty)))) (Var "tt"))))) (Val #()))))))
+  (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.hashicorp.raft.RPC.ty))) (Pair (Var "handed") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType inFlight.ty)))) (Pair (Var "f") (Var "$r0")))))))))
@@ -2455,7 +2482,24 @@ noncomputable def tracedTransport.deliverOne.impl [GooseExts] [GoGlobalContext] 
   (Var "$r0"))))))))))))
   (Val #()))))
 
-/-- go: transport.go:83:28 -/
+/-- beforeSend is what every outgoing call does first: wait for Attach (raft may become a candidate
+    on its own goroutine before the role observer is registered: its sends must not be reported
+    before the role is), then report the node's role (W's syncRole).
+
+    go: transport.go:87:18 -/
+noncomputable def Tracer.beforeSend.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "t"
+  (Lam BAnon
+  (Seq (App (Val exceptionDo)
+  (Let "t" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Tracer.ty)))) (Var "t"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"syncRole"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))) (Val #())))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"await"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (Var "t"))) (Val #()))))))
+  (Val #()))))
+
+/-- go: transport.go:92:28 -/
 noncomputable def tracedTransport.AppendEntries.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tt"
   (Lam "id"
@@ -2469,6 +2513,7 @@ noncomputable def tracedTransport.AppendEntries.impl [GooseExts] [GoGlobalContex
   (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.AppendEntriesRequest.ty)))) (Var "args"))
   (Let "target" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.ServerAddress.ty))) (Var "target"))
   (Let "id" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.ServerID.ty))) (Var "id"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Val #(go!"append"))
   (Let "kind" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -2541,10 +2586,12 @@ noncomputable def tracedTransport.AppendEntries.impl [GooseExts] [GoGlobalContex
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "kind") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "kind") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"beforeSend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedTransport.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedTransport.ty)))) (Var "tt"))))) (Val #()))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
 
-/-- go: transport.go:100:28 -/
+/-- go: transport.go:110:28 -/
 noncomputable def tracedTransport.RequestVote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tt"
   (Lam "id"
@@ -2558,6 +2605,7 @@ noncomputable def tracedTransport.RequestVote.impl [GooseExts] [GoGlobalContext]
   (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.RequestVoteRequest.ty)))) (Var "args"))
   (Let "target" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.ServerAddress.ty))) (Var "target"))
   (Let "id" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.ServerID.ty))) (Var "id"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.ServerID.ty))) (Var "id"))
   (App (App (Val (GoInstruction (FuncResolve Name []))) (Val #())) (Var "$a0")))
   (Let "peer" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -2618,10 +2666,12 @@ noncomputable def tracedTransport.RequestVote.impl [GooseExts] [GoGlobalContext]
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (Pair (Var "req") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "peer") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "peer") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"beforeSend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedTransport.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedTransport.ty)))) (Var "tt"))))) (Val #()))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
 
-/-- go: transport.go:113:28 -/
+/-- go: transport.go:124:28 -/
 noncomputable def tracedTransport.RequestPreVote.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tt"
   (Lam "id"
@@ -2635,6 +2685,7 @@ noncomputable def tracedTransport.RequestPreVote.impl [GooseExts] [GoGlobalConte
   (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.RequestPreVoteRequest.ty)))) (Var "args"))
   (Let "target" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.ServerAddress.ty))) (Var "target"))
   (Let "id" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.ServerID.ty))) (Var "id"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.ServerID.ty))) (Var "id"))
   (App (App (Val (GoInstruction (FuncResolve Name []))) (Val #())) (Var "$a0")))
   (Let "peer" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -2695,10 +2746,12 @@ noncomputable def tracedTransport.RequestPreVote.impl [GooseExts] [GoGlobalConte
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.check.Req.ty))) (Pair (Var "req") (Var "$r0")))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "peer") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "peer") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"beforeSend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedTransport.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedTransport.ty)))) (Var "tt"))))) (Val #()))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
 
-/-- go: transport.go:126:28 -/
+/-- go: transport.go:138:28 -/
 noncomputable def tracedTransport.TimeoutNow.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tt"
   (Lam "id"
@@ -2712,6 +2765,7 @@ noncomputable def tracedTransport.TimeoutNow.impl [GooseExts] [GoGlobalContext] 
   (Let "args" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.TimeoutNowRequest.ty)))) (Var "args"))
   (Let "target" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.ServerAddress.ty))) (Var "target"))
   (Let "id" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.ServerID.ty))) (Var "id"))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.ServerID.ty))) (Var "id"))
   (App (App (Val (GoInstruction (FuncResolve Name []))) (Val #())) (Var "$a0")))
   (Let "peer" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -2764,13 +2818,15 @@ noncomputable def tracedTransport.TimeoutNow.impl [GooseExts] [GoGlobalContext] 
   (App (App (App (App (Val (GoInstruction (FuncResolve evSend []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Sink.ty) go!"Emit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Sink.ty)))) (App (Val (GoInstruction (StructFieldRef Tracer.ty go!"sink"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedTransport.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedTransport.ty)))) (Var "tt"))))))) (Var "$a0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "peer") (Var "$r0")))))))))))))
+  (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "peer") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Tracer.ty) go!"beforeSend"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Tracer.ty)))) (App (Val (GoInstruction (StructFieldRef tracedTransport.ty go!"t"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType tracedTransport.ty)))) (Var "tt"))))) (Val #()))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0")))))))))
 
 /-- InstallSnapshot sends nothing with ScopeSnapshots off (raft never asks: it has no snapshot to
     send).
 
-    go: transport.go:140:28 -/
+    go: transport.go:153:28 -/
 noncomputable def tracedTransport.InstallSnapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tt"
   (Lam "id"
@@ -2797,7 +2853,7 @@ noncomputable def tracedTransport.InstallSnapshot.impl [GooseExts] [GoGlobalCont
 /-- AppendEntriesPipeline offers no pipeline with ScopePipeline off: raft then replicates with
     AppendEntries.
 
-    go: transport.go:147:28 -/
+    go: transport.go:160:28 -/
 noncomputable def tracedTransport.AppendEntriesPipeline.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "tt"
   (Lam "id"
@@ -3314,7 +3370,7 @@ class Tracer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   get_flight : ∀ (x : Tracer), go.IsGoStepPureDetTagged under (StructFieldGet Tracer.underlying go!"flight") #x (Val #(x.flight'))
   set_flight : ∀ (x : Tracer) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Tracer.underlying go!"flight") (PairV #x #y) (Val #(({ x with flight' := y } : Tracer)))
   method_set : go.MethodSetIs Tracer.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Tracer.ty) [(go!"Attach", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty)] false []))), (go!"Boot", (some (go.signature.Signature [_root_.Perennial.github_com.hashicorp.raft.StableStore.ty, _root_.Perennial.github_com.hashicorp.raft.LogStore.ty] false []))), (go!"FSM", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.Store.ty)] false [_root_.Perennial.github_com.hashicorp.raft.FSM.ty]))), (go!"Logs", (some (go.signature.Signature [_root_.Perennial.github_com.hashicorp.raft.LogStore.ty] false [_root_.Perennial.github_com.hashicorp.raft.LogStore.ty]))), (go!"Stable", (some (go.signature.Signature [_root_.Perennial.github_com.hashicorp.raft.StableStore.ty] false [_root_.Perennial.github_com.hashicorp.raft.StableStore.ty]))), (go!"Transport", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.ty)] false [_root_.Perennial.github_com.hashicorp.raft.Transport.ty]))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.await", (some (go.signature.Signature [] false []))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.beforeWrite", (some (go.signature.Signature [go.bool] false []))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.commitIndex", (some (go.signature.Signature [] false [go.uint64]))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.flushReply", (some (go.signature.Signature [] false [go.bool]))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.observe", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Observation.ty)] false [go.bool]))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.raftOrNil", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty)]))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.reportReply", (some (go.signature.Signature [_root_.Perennial.github_com.hashicorp.raft.RPC.ty, _root_.Perennial.github_com.hashicorp.raft.RPCResponse.ty] false []))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.reportRole", (some (go.signature.Signature [go.string] false []))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.syncRole", (some (go.signature.Signature [] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Tracer.ty) [(go!"Attach", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty)] false []))), (go!"Boot", (some (go.signature.Signature [_root_.Perennial.github_com.hashicorp.raft.StableStore.ty, _root_.Perennial.github_com.hashicorp.raft.LogStore.ty] false []))), (go!"FSM", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.service.Store.ty)] false [_root_.Perennial.github_com.hashicorp.raft.FSM.ty]))), (go!"Logs", (some (go.signature.Signature [_root_.Perennial.github_com.hashicorp.raft.LogStore.ty] false [_root_.Perennial.github_com.hashicorp.raft.LogStore.ty]))), (go!"Stable", (some (go.signature.Signature [_root_.Perennial.github_com.hashicorp.raft.StableStore.ty] false [_root_.Perennial.github_com.hashicorp.raft.StableStore.ty]))), (go!"Transport", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.ty)] false [_root_.Perennial.github_com.hashicorp.raft.Transport.ty]))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.await", (some (go.signature.Signature [] false []))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.beforeSend", (some (go.signature.Signature [] false []))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.beforeWrite", (some (go.signature.Signature [go.bool] false []))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.commitIndex", (some (go.signature.Signature [] false [go.uint64]))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.flushReply", (some (go.signature.Signature [] false [go.bool]))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.observe", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Observation.ty)] false [go.bool]))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.raftOrNil", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.Raft.ty)]))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.reportReply", (some (go.signature.Signature [_root_.Perennial.github_com.hashicorp.raft.RPC.ty, _root_.Perennial.github_com.hashicorp.raft.RPCResponse.ty] false []))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.reportRole", (some (go.signature.Signature [go.string] false []))), (go!"github.com/hashicorp/raft/examples/antithesis/tracer.syncRole", (some (go.signature.Signature [] false [])))]
   ptr_Attach_unfold : MethodUnfold (go.GoType.PointerType Tracer.ty) go!"Attach" Tracer.Attach.impl
   ptr_Boot_unfold : MethodUnfold (go.GoType.PointerType Tracer.ty) go!"Boot" Tracer.Boot.impl
   ptr_FSM_unfold : MethodUnfold (go.GoType.PointerType Tracer.ty) go!"FSM" Tracer.FSM.impl
@@ -3322,6 +3378,7 @@ class Tracer.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   ptr_Stable_unfold : MethodUnfold (go.GoType.PointerType Tracer.ty) go!"Stable" Tracer.Stable.impl
   ptr_Transport_unfold : MethodUnfold (go.GoType.PointerType Tracer.ty) go!"Transport" Tracer.Transport.impl
   ptr_await_unfold : MethodUnfold (go.GoType.PointerType Tracer.ty) go!"await" Tracer.await.impl
+  ptr_beforeSend_unfold : MethodUnfold (go.GoType.PointerType Tracer.ty) go!"beforeSend" Tracer.beforeSend.impl
   ptr_beforeWrite_unfold : MethodUnfold (go.GoType.PointerType Tracer.ty) go!"beforeWrite" Tracer.beforeWrite.impl
   ptr_commitIndex_unfold : MethodUnfold (go.GoType.PointerType Tracer.ty) go!"commitIndex" Tracer.commitIndex.impl
   ptr_flushReply_unfold : MethodUnfold (go.GoType.PointerType Tracer.ty) go!"flushReply" Tracer.flushReply.impl
@@ -3358,6 +3415,7 @@ attribute [instance] Tracer.TypeAssumptions.type_repr
   Tracer.TypeAssumptions.ptr_Stable_unfold
   Tracer.TypeAssumptions.ptr_Transport_unfold
   Tracer.TypeAssumptions.ptr_await_unfold
+  Tracer.TypeAssumptions.ptr_beforeSend_unfold
   Tracer.TypeAssumptions.ptr_beforeWrite_unfold
   Tracer.TypeAssumptions.ptr_commitIndex_unfold
   Tracer.TypeAssumptions.ptr_flushReply_unfold

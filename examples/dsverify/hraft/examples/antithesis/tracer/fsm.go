@@ -20,6 +20,7 @@ func (t *Tracer) FSM(f *service.Store) raft.FSM { return &tracedFSM{inner: f, t:
 
 func (f *tracedFSM) Apply(l *raft.Log) interface{} {
 	f.t.await()
+	f.t.syncRole()
 	// Raft applies on a goroutine of its own, after its main loop has moved the commit index;
 	// the commit index is reported too (W's).
 	f.t.sink.Emit(evApply(l.Index, entryOf(l), f.t.r.CommitIndex()))

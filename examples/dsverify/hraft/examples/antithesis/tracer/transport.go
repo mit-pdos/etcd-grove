@@ -65,6 +65,7 @@ func (tt *tracedTransport) deliverOne(rpc raft.RPC) {
 	}
 	f := &inFlight{rpc: rpc, in: make(chan raft.RPCResponse, 1), out: rpc.RespChan}
 	handed := raft.RPC{Command: rpc.Command, Reader: rpc.Reader, RespChan: f.in}
+	tt.t.syncRole()
 	switch req := rpc.Command.(type) {
 	case *raft.AppendEntriesRequest:
 		tt.t.sink.Emit(evRecv("append", Name(string(req.ID)), appendReq(req)))
@@ -80,8 +81,17 @@ func (tt *tracedTransport) deliverOne(rpc raft.RPC) {
 	}
 }
 
+// beforeSend is what every outgoing call does first: wait for Attach (raft may become a candidate
+// on its own goroutine before the role observer is registered: its sends must not be reported
+// before the role is), then report the node's role (W's syncRole).
+func (t *Tracer) beforeSend() {
+	t.await()
+	t.syncRole()
+}
+
 func (tt *tracedTransport) AppendEntries(id raft.ServerID, target raft.ServerAddress,
 	args *raft.AppendEntriesRequest, resp *raft.AppendEntriesResponse) error {
+	tt.t.beforeSend()
 	kind := "append"
 	if isHeartbeat(args) {
 		kind = "heartbeat"
@@ -99,6 +109,7 @@ func (tt *tracedTransport) AppendEntries(id raft.ServerID, target raft.ServerAdd
 
 func (tt *tracedTransport) RequestVote(id raft.ServerID, target raft.ServerAddress,
 	args *raft.RequestVoteRequest, resp *raft.RequestVoteResponse) error {
+	tt.t.beforeSend()
 	peer := Name(string(id))
 	req := voteReq(args)
 	tt.t.sink.Emit(evSend("vote", peer, req))
@@ -112,6 +123,7 @@ func (tt *tracedTransport) RequestVote(id raft.ServerID, target raft.ServerAddre
 
 func (tt *tracedTransport) RequestPreVote(id raft.ServerID, target raft.ServerAddress,
 	args *raft.RequestPreVoteRequest, resp *raft.RequestPreVoteResponse) error {
+	tt.t.beforeSend()
 	peer := Name(string(id))
 	req := preVoteReq(args)
 	tt.t.sink.Emit(evSend("prevote", peer, req))
@@ -125,6 +137,7 @@ func (tt *tracedTransport) RequestPreVote(id raft.ServerID, target raft.ServerAd
 
 func (tt *tracedTransport) TimeoutNow(id raft.ServerID, target raft.ServerAddress,
 	args *raft.TimeoutNowRequest, resp *raft.TimeoutNowResponse) error {
+	tt.t.beforeSend()
 	peer := Name(string(id))
 	tt.t.sink.Emit(evSend("timeoutnow", peer, check.Req{}))
 	if err := tt.inner.TimeoutNow(id, target, args, resp); err != nil {

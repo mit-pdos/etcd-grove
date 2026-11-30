@@ -14,9 +14,11 @@
 //     process's start time).
 //   - No goroutine ids. The take/install kind of a stored snapshot is known from the state
 //     machine's snapshot marking the sink in its Persist (a snapshot raft takes itself), and the
-//     wrappers wait for Attach (instead of W's await) through a channel: the transport and the
-//     state machine always, the stores for every write but the ones NewRaft makes itself
-//     (Tracer.preAttach).
+//     wrappers wait for Attach (instead of W's await) through a channel: the transport (its
+//     delivery and every outgoing call) and the state machine always, the stores for every write
+//     but the ones NewRaft makes itself (beforeWrite); and every report point reports the node's
+//     role first (syncRole, under the role lock: a role change raft made before the observer was
+//     registered is reported before anything that depends on it).
 //   - Node and peer names are the checker's: kit server ID "k" is "raftk" (Name).
 //   - The code is in Goose's subset (it is translated and verified, #68 H2): no maps, no
 //     reflection, no text encoding.

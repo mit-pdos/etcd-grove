@@ -163,11 +163,19 @@ func (t *Tracer) reportRole(role string) {
 	t.roleMu.Unlock()
 }
 
-// syncRole reports the node's role as it is now (before a write: W's).
+// syncRole reports the node's role as it is now (before a write or a send: W's). The role is
+// read under roleMu, so that a change the observer reports meanwhile is not followed by a stale
+// one.
 func (t *Tracer) syncRole() {
 	r := t.raftOrNil()
 	if r != nil {
-		t.reportRole(roleName(r.State()))
+		t.roleMu.Lock()
+		role := roleName(r.State())
+		if role != t.lastRole {
+			t.lastRole = role
+			t.sink.Emit(evRole(role))
+		}
+		t.roleMu.Unlock()
 	}
 }
 
