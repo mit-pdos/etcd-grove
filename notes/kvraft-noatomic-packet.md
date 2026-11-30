@@ -376,6 +376,60 @@ since moved, item 1 of the remaining work says where).
    (`ownRaftGhost_cutQ`) takes the RawNode's half, agrees `D0 = rs.dur` (`nodeCrashInv_agree` on the two `cview`s and
    `genView`'s arm), and sets both to `S'`; its caller (`InvRawnodeReady`'s handout) passes the half and gets it back
    at `S'` = the new `rs.dur`.
+   **Step 2b attempt (2026-11-30, fourth session): stopped before any commit, for a decision.** The work is
+   saved as `/shared/tmp/i66/t2-step2b-wip.patch` (35 files; applies on `a2b0fd2681`). The protocol half of
+   it checks on the VM (`lean-check -a`: `GhostState`, `Refinement`, `Enter` clean; `CutWitV` not yet run).
+   That half holds:
+   - `CrashNames.d` (eight names, so `toList_inj` changed). `raftArmed` holds `∃ D, ghostVar x.d 1 D`
+     (whole, outside the crash invariant), and `raft_arm` allocates it. `dview_start`/`dview_update`/
+     `dview_join` (in `GhostState`, after `raftCrashTok`) set the two views, agree and set them, and join
+     them through `nodeCrashInv_agree`.
+   - `durWit` is spatial: `∃ D0, cview γ id CrashNames.d ½ D0 ∗ cutWitV … ∗ ⌜D0.term ≤ s.term⌝`, as
+     `ownRaftGhost`'s `"Hdw"`. Every step site from 2a works unchanged (the last `iapply` goal gets `Hdw`).
+     `durWit_reset` and `durWit_boot` take the view.
+   - `raft_stop` takes the `RawNode`'s half (`∃ D, cview … D`). `raft_restart` and `raft_start_boot`
+     return it, at `S` and at `RaftState.init`. `ownRaftGhost_cutQ`/`_cut` take it at `D`, agree
+     `D0 = D`, set both to `S'`, and hand out `cutWitV γ id D s.base s.log ∗ ⌜D.term ≤ s.term⌝` for
+     stage 3.
+   - **The boot gap: a boot case in `witE`** (`∨ ⌜b = false ∧ plogTermAt base0 γ.reBoot f.index' =
+     some f.term'⌝`), and `durWit_boot` against `RaftState.init`. `cutWitV_cut` gains (H0): without a
+     snapshot, the batch's first entry is not a bootstrap position. *Why this choice, not a cut-side
+     "not new":* `DNew` keeps its plain meaning, so reset, congruence and accept are unchanged. The boot
+     witness is `okL`'s existing third case (`X = γ.reBoot`), so the boot `Ready`'s lag cut (stage 3)
+     only needs `cutWit`/`cutWitM` to gain the same case, which `hist_wit` accepts at `j ≤ x ≤
+     |reBoot|`. Treating boot positions as not new would still leave the boot `Ready` with no witness.
+
+   The `RawNode` half is drafted and not checked:
+   - `"Hdd" ∷ cview γ id CrashNames.d ½ rs.dur` in `ownRawNode`, `ownRawNodeAt` and `ownRawNodeIdle`.
+     `ownRawNodeReadyS` holds it at the batch's state, `readyDurable rs.dur (mk s.term s.vote committed)
+     L es`: the handout's cut sets it, and `acceptReady` records it as `rs.dur`.
+   - It is the last premise of `ownRawNode_intro{,_tr,_static}` and `ownRawNodeAt_intro`, with about
+     60 pass-through sites.
+   - `RestartNode` and `RawNodeStart` take it from `raft_restart`.
+
+   **The blocker.** `RawNode.Bootstrap` (inside `setupNode`) builds `ownRawNode` from `bootInit`
+   (`ApiVocab.lean`: `ownRaftGhost γ id (bootPState bootLog)`, or the dynamic `ownRaftGhostR`). That is
+   the precondition vocabulary of the exported `RawNode.Bootstrap.spec` and `setupNode.spec`, and it has
+   no `RawNode` half. `D0` is existential in `ownRaftGhost`, so nothing in `bootInit` pins it to
+   `RaftState.init`. Putting the whole variable in `durWit` with a full-or-half disjunction does not help:
+   the cut cannot rule out a stray half when the `RawNode` holds none. Two ways on:
+   - (a) `bootInit` gains `∗ cview γ id CrashNames.d ½ RaftState.init` in both arms. Only raft's
+     `TracedStartNode` builds `bootInit` (from `raft_start_boot`'s new output), and no client outside
+     raft constructs it. But it strengthens two exported specs' preconditions in meaning, with their text
+     unchanged, so it needs the lead's approval.
+   - (b) Another binding that does not go through `ownRawNode` (none found).
+
+   *Left after (a):*
+   - apply the patch;
+   - `bootInit` and its two `RawNode__Bootstrap` sites;
+   - `TracedStartNode` (`raft_start_boot`'s new output into `bootInit`);
+   - `stopAns` (`InvNodeChan`; named in `node.run`'s spec docstring only; its definition gains the half),
+     `ownRawNode_ghost`, `node__Stop`, `node__run_gated`;
+   - `rawNode_vacate_holds` (`raft_stop`'s new argument, from the unfolded node; the law's statement is
+     kept);
+   - the `TracedRawNodeAdvance:2170` site;
+   - RaftTla's and RaftNoAx's own files;
+   - regenerate the copies (`etc/gen-raft-tla.py`, `etc/copy-part.py`), then build.
 3. Stage 3 (as planned): at the `Ready`, discharge H1/H2 and apply `cutWitV_cut` to the handed-out old clause; stage 2
    proves `isMessage_msgF3`.
 
