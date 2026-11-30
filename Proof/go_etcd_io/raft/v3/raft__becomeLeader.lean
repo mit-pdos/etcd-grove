@@ -41,13 +41,14 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 private theorem wp_store_state_leader (c : CfgM) (r : Loc) (id : w64) (s : NState)
     (Hcfg : id ∈ c.voters) (Hpr : ∀ v p, s.prvals !! v = some p → PrOkN s.gh.ns s.logst p)
     (Ht : s.term ≠ W64 0) (Ht0 : uint.Z s.gh.sn.t0 < uint.Z s.term)
-    (Hhs : s.stepfn = stepFuncOf .leader → s.lead = id) :
+    (Hhs : s.stepfn = stepFuncOf .leader → s.lead = id)
+    (Hpa : s.stepfn = stepFuncOf .leader → ∀ v p, s.prvals !! v = some p → v ≠ s.lead → PrAk s v p) :
     {{ ownRaftPhysCV (GF := GF) c c.voters r id s }}
       (App (Val (GoInstruction (GoStore StateType.ty)))
         (Val (PairV #(r.[raft, go!"state"]) go_etcd_io.raft.v3.StateLeader)))
     {{ RET #(); ownRaftPhysCV c c.voters r id { s with role := .leader } }} :=
   raft.wp_store_stateC c r id s .leader (fun _ _ => Hcfg) (Hpr := fun _ => Hpr)
-    (Hrt := fun _ => Ht) (Hrt0 := fun _ => Ht0) (Hhs := fun _ => Hhs)
+    (Hrt := fun _ => Ht) (Hrt0 := fun _ => Ht0) (Hhs := fun _ => Hhs) (Hpa := fun _ => Hpa)
 
 theorem raft.becomeLeader.wp_proof
     (wp_raft_reset : raft.reset.spec (GF := GF) (hG := hG))
@@ -82,7 +83,7 @@ theorem raft.becomeLeader.wp_proof
   -- `r.tick`, `r.lead := r.id`, `r.state := StateLeader`
   wp_apply raft.wp_store_tickC (Hf := .inr rfl) $$ Hphys as Hphys
   wp_apply raft.wp_load_idC $$ Hphys as Hphys
-  wp_apply raft.wp_store_leadC (Hhl := fun _ _ => rfl) $$ Hphys as Hphys
+  wp_apply raft.wp_store_leadC (Hhl := by intro h; exact absurd h Hnl) $$ Hphys as Hphys
   -- the state, named, so that the progress premise is stated at it
   ihave Hphys : ownRaftPhysCV c c.voters r id
       { resetTo { s with stepfn := functions stepLeader [] } s.term with
@@ -91,7 +92,8 @@ theorem raft.becomeLeader.wp_proof
   wp_apply wp_store_state_leader c r id
       { resetTo { s with stepfn := functions stepLeader [] } s.term with
           prvals := pvs, ticking := true, lead := id }
-      Hcfg (fun v p hv => (Hrp v p hv).prOkN Hnw Hli1) Hnz Hlt0 (fun _ => rfl) $$ Hphys as Hphys
+      Hcfg (fun v p hv => (Hrp v p hv).prOkN Hnw Hli1) Hnz Hlt0 (fun _ => rfl)
+      (by intro _ v p hv _; exact ResetPr.prAk (Hrp v p hv) Hnw) $$ Hphys as Hphys
   -- the state is now `becomeLeaderPre` up to the order of the record updates
   ihave Hphys : ownRaftPhysCV c c.voters r id { becomeLeaderPre id s with prvals := pvs } $$ [Hphys]
   · iapply ownRaftPhysC_eq c r id _ _ ?_ $$ Hphys
@@ -126,7 +128,9 @@ theorem raft.becomeLeader.wp_proof
         have Hp0 : pvs !! id = some p0 := by rw [← hs1] at Hpv0; exact Hpv0
         obtain ⟨-, hm, -, -⟩ := Hrp id p0 Hp0
         rw [hm, if_pos rfl]
-        exact Hli1 (by rw [← hs1] at hns; exact hns))))
+        exact Hli1 (by rw [← hs1] at hns; exact hns)))
+      -- (T2 stage 2: F2) the node's own `Progress` is exempt: `r.lead` is the node
+      (by intro _ _ hne; exact absurd (by rw [← hs1]; first | rfl | simp [becomeLeaderPre, resetTo, resetTo0]) hne))
   -- `r.pendingConfIndex = r.raftLog.lastIndex()`
   wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys
   icases ownRaftPhysC_log_same c r id _ $$ Hphys with ⟨Hlog, Hback⟩

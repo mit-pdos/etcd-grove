@@ -109,9 +109,10 @@ theorem raft.sendHeartbeat.wp_proof
     · iapply tsSrc_ne; exact (fun h => absurd h (by simp [MsgSnap]))
     simp only
     iexact Hgate
-  icases ownRaftPhysC_pr_upd _ _ _ _ _ _ p $$ Hphys %Hlk %Hpvs with ⟨%Hok, -, Hpa, Hpback⟩
+  icases ownRaftPhysC_pr_upd _ _ _ _ _ _ p $$ Hphys %Hlk %Hpvs with ⟨%Hok, %Hak, -, Hpa, Hpback⟩
   wp_apply wp_Progress_SentCommit $$ [$Hpa] as Hpa
   ihave Hphys := Hpback $$ %_ Hpa %rfl %(fun Hl => (Hok Hl).sentCommit _)
+    %(fun Hl Hf Hne => (Hak Hl Hf Hne).fields rfl rfl rfl)
   iapply HΦ $$ %cm %_
   iframe Hphys HQ
   ipureintro

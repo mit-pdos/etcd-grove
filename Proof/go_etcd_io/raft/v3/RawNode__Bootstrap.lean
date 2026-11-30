@@ -737,6 +737,7 @@ theorem RawNode.Bootstrap.wp_proof
   icases ownRaftLog_fl _ _ $$ HL with ⟨%Hflk, HL⟩
   ihave Hphys := Hlogback $$ %_ HL %(LogGhOk.of_fields Hgh0 rfl rfl rfl rfl rfl)
     %(fun _ => logLast_le_of_fields rfl rfl rfl)
+    %(fun _ _ => TermsKept.of_eq rfl rfl)
   have Haa : ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).logst.applied =
       ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).logst.applying := by
     simp only; rw [HNls]; simp only [logAppend, Hap0, Hapg0]

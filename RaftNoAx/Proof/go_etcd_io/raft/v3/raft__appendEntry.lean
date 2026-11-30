@@ -362,6 +362,8 @@ theorem raft.appendEntry.wp_proof
       push_cast at Hli2
       word
     ihave Hphys := Hlogback $$ %_ Hlog %(LogGhOk.append _ Hgh0) %Hle2
+      %(fun _ _ => TermsKept.app (ents.mapIdx (stamp s.term li)) rfl (by simp [logAppend, List.append_assoc])
+        (fun e he => by obtain ⟨i, hi, rfl⟩ := List.mem_mapIdx.1 he; rfl))
     -- the self-acknowledgement: `SendOk`'s `MsgAppResp` clause, with no entries
     try wp_auto
     wp_apply raft.wp_load_idC $$ Hphys as Hphys

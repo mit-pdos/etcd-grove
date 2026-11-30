@@ -110,6 +110,7 @@ theorem raft.appliedTo.wp_proof
             simp only; rw [w64Max_spec]
             first | omega | (simp only [decide_eq_true_eq, decide_eq_false_iff_not] at *; omega))))
       %(fun _ => logLast_le_of_fields rfl rfl rfl)
+    %(fun _ _ => TermsKept.of_eq rfl rfl)
     -- the state at the new `applied`, `s1`
     ihave Hphys := ownRaftPhysC_eq c _ _ _ s1 (by
         rw [← Hs1]; simp only [logAppliedTo, w64Max]
