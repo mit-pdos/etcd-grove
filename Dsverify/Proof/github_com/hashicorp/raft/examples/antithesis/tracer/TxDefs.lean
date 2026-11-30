@@ -109,6 +109,28 @@ def obsLaw (tc : TracerCtx GF) : IProp GF :=
 instance obsLaw_persistent (tc : TracerCtx GF) : Persistent (obsLaw (GF := GF) tc) := by
   unfold obsLaw; infer_instance
 
+/-- `Boot`'s last term: the term of the log's last entry (`hi`), `0` for an empty log or a missing entry. -/
+def bootLastTerm (A : github_com.hashicorp.raft.LogAbs) : w64 :=
+  if uint.nat A.hi = 0 then W64 0 else
+    match A.m.lookup (uint.nat A.hi) with
+    | some e => W64 (e.term : Int)
+    | none => W64 0
+
+/-- **The report of the node's boot** (the caller's step, before `NewRaft`, the stores owned): the stored
+term, vote term and vote (`Name`), the log's first index as the store answers it (any), its last index and
+last term (`bootLastTerm`); the stores are kept. -/
+def bootLaw (tc : TracerCtx GF) (ownL : github_com.hashicorp.raft.LogAbs → IProp GF)
+    (ownS : github_com.hashicorp.raft.StableAbs → IProp GF) : IProp GF :=
+  iprop(□ ∀ (A : github_com.hashicorp.raft.LogAbs) (B : github_com.hashicorp.raft.StableAbs) (first : w64) (r : Nat),
+    ownL A -∗ ownS B -∗
+    emitStep tc.sc (evBootV ((B.ints.lookup (go!"CurrentTerm" : List w8)).getD (W64 0))
+        ((B.ints.lookup (go!"LastVoteTerm" : List w8)).getD (W64 0))
+        (nameV ((B.bytes.lookup (go!"LastVoteCand" : List w8)).getD [])) first A.hi (bootLastTerm A)) r
+      (fun r' => iprop(tc.sc.R r' ∗ ownL A ∗ ownS B)))
+
+instance bootLaw_persistent (tc : TracerCtx GF) ownL ownS : Persistent (bootLaw (GF := GF) tc ownL ownS) := by
+  unfold bootLaw; infer_instance
+
 /-- **The report of `fsm.apply`** (the caller's step): raft applies the committed command `e` at `k`, the
 next after `k0` (`isFSM`'s `Apply` premises), the server's commit index read as `c` (with its
 provenance); the report `evApply(k, entOf e, c)` keeps the FSM's state. -/
