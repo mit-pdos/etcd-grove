@@ -569,3 +569,158 @@ forms. Nothing committed; the whole diff (Lean and these notes) is `/shared/tmp/
 `pendStop_of_tailLast` still uses the strong `tailStop`, so the premise has no user before stage 3. Its form is
 open: `walTailP` does not expose the tail's bytes, so a pure premise "no `Type`-0 record from `o0`" needs the
 bytes (or `old`/`z0`) as a new parameter of the spec, or the fact inside `TailMetaR`; decide before writing.
+
+## 15. W1T-9 (2026-11-30): stage 2 done; the stage-3 plan (review stop: the coordinator reviews before any Lean)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`. Stage 2 (option (b)) is committed and built: W1T-8's
+`RepairDecode` work checked unchanged (`etc/lean-check.py -a` on `TailTorn`, `RepairDecode`, `RepairPre`, `Repair`,
+`RepairReg`: 0 errors; no fix was needed) and the full build green (build id in STATUS's entry). Stage 3 is planned
+below and **not started**. `ZeroToEnd.specWalTail`'s premise was deferred to here (etcd-grove-03, 2026-11-30).
+
+### 15.0 A gap in §2.4 the plan must close first (the coordinator decides)
+
+§2.4 says VSE's torn branch returns "any list of snapshot objects". But VSE's loop does not stop at the `Type`-0
+record: it reads every record the reader accepts after it (wal.go:912-929), and its `SnapshotType` and `StateType`
+arms call `pbutil.MustUnmarshalMessage`/`MustUnmarshalState`, which panic unless the bytes are an encoding
+(`Spec/go_etcd_io/etcd/pkg/v3/pbutil/MustUnmarshalMessage.lean:30`). `PendStopT`/`StopAt` say nothing of the
+records after a `Type`-0 head, so with `tailStop` weakened to `PendStopT` the torn branch of VSE is **not provable**
+(the loop's `RecDec` premise, `ReadAllLoop.lean:38`, has no source past the head). `Unsaved` does not need it: its
+switch (`Code/.../storage/wal.lean:2184-2240`, unsaved.go) returns at an entry, state or drop record and errs in its
+`default` arm, so it never reads past a `Type`-0 record. Fix
+(recommended, decide): the invariant's weak tail carries what the records past the pending run are:
+
+```lean
+/-- Every record the reader accepts from `off` at `c` is an encoding of its type, or of type 0
+(a torn `Save`'s frames: their `Data` intact, a `Type` byte torn to the zero under it). -/
+def RestEnc (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32) : Prop :=
+  ∀ y ∈ (walDecodeFrom C true img off c).recs, y.typ = 0#64 ∨ RecEnc Mr y
+-- RecEnc Mr y: entry/state/snapshot/drop types have `data = Mr.enc… x` for some `x` (then `U.Ok Mr` gives `RecDec`)
+def PendStopW C Mr img off c : Prop :=          -- `tailStop`'s stage-3 form, replacing `PendStopT` there
+  ∃ es, RecsFit … ∧ recFrames … <+: img.drop off ∧ StopAt C true img off' c' ∧ RestEnc C Mr img off' c'
+```
+
+`PendStop → PendStopW` (the reader accepts nothing at `off'`: `RestEnc` vacuous), so every stage-3 producer that has
+the strong form today (the crash, `CrashTo`, still from the trusted W1 until stage 5) gives it by `.toW`. **Stage 5
+then owes `RestEnc` at the crash** from W1's `W1Bytes` moment clause (the torn `Save`'s frames, `Data` as of one
+moment, CRC-checked): a new stage-5 obligation the design did not list. If it cannot be proved there, (E) of §4 is
+the fallback. `TailTorn` and `TornAt` are unchanged.
+
+### 15.1 The ledger entry (for `notes/specs-only/ledger.md`, written before the spec edits)
+
+```markdown
+## 2026-11-30: `ValidSnapshotEntries` may return a torn `Save`'s snapshots; `ReadAll` fails on a torn incarnation (W1 bytes 8-9)
+
+- **Spec.** `Spec/go_etcd_io/etcd/server/v3/storage/wal/ValidSnapshotEntries.lean` (`wal.ValidSnapshotEntries.spec`'s
+  post), `validSnapshotEntries.lean` (`wal.validSnapshotEntries.spec`'s post, alike), `WAL__ReadAll.lean`
+  (`WAL.ReadAll.spec`'s atomic precondition); internally `FilesAt.lean`'s `filesAt_fail` (§28 option (A)).
+- **Defect.** W1 (trusted) claimed a frame's bytes 8-9 (the record's `Type`) as of one moment; the CRC evidence
+  does not cover them. Without that claim a crash can leave a record of type 0 (byte 8 intended, byte 9 the zero
+  under an unsynced frame) with intact CRC and `Data`, which the decoder accepts. Go's `validSnapshotEntries` has no
+  `default` arm and reads on past it: a torn `Save`'s state record can then keep a snapshot that `walValidSnaps` of
+  the history excludes (the `Save` is lost in `d.H`), so VSE's post is false; `ReadAll` fails at it (`default`:
+  "unexpected block type"), and `Repair` truncates after it, so the next `ReadAll` fails again.
+- **Evidence.** `notes/axiom-review/w1-typebytes-design.md` §1, §3 (the reachable case, read at `fc5c79be4`), §12.
+- **Change.** VSE's success post gains the alternative `WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L` (the
+  incarnation is torn, the list is any list of snapshot objects); `ReadAll`'s atomic precondition takes
+  `⌜some s = walNewestPair …⌝ ∨ WalFs.walTornI dir i` in place of the first conjunct, post unchanged.
+  `filesAt_fail` concludes the `Type`-0 head instead of the end. The invariant: `Tc = ∅` becomes `TornOk`, the tail's
+  stop `PendStopW`. Only client outside the package: WalTester's `restartRead` (its `TopLevelRobustness` statement
+  unchanged). Neither spec is trusted, exported or top-level.
+- **Decision.** (pending: etcd-grove-03's review of design §15.)
+```
+
+### 15.2 The spec texts, before/after (exactly §2.4/§2.5, checked against the files)
+
+- `ValidSnapshotEntries.lean:60-61` and `validSnapshotEntries.lean:64-65`. Before:
+  `(⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
+  walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut))`. After:
+  `(⌜err ≠ GoInterface.nil⌝ ∨ ∃ (d : WalDur) (ps : List Loc), ⌜o = some d⌝ ∗ sl ↦*□ ps ∗
+  (walSnapsAt ps (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∨ WalFs.walTornI dir ic ∗ ∃ L, walSnapsAt ps L))`,
+  and §2.4's docstring sentence.
+- `WAL__ReadAll.lean:71-73`. Before: `AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗ ⌜some s = walNewestPair
+  (walValidSnaps (d.H.map WalOpG.toM) d.cut) ∧ walOpenPos (d.H.map WalOpG.toM) s.1 ≤ d.unl ∧ walCommitMono
+  (d.H.map WalOpG.toM)⌝ }>`. After: `AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI dir i d ∗ ⌜walOpenPos (d.H.map
+  WalOpG.toM) s.1 ≤ d.unl ∧ walCommitMono (d.H.map WalOpG.toM)⌝ ∗ (⌜some s = walNewestPair (walValidSnaps
+  (d.H.map WalOpG.toM) d.cut)⌝ ∨ WalFs.walTornI dir i) }>`, and §2.5's docstring sentence.
+- `Link.lean` (WAL, `etc/gen-link.py --walfs`) regenerated; the WalTester link unchanged in text.
+
+### 15.3 The invariant: `TornOk` replaces `Tc = ∅`
+
+`walTornRes T M` (`Inv.lean:1026`) is inside `walLentRes T Ls`, which sees neither `s` nor `C Mr`. Form (decided
+here unless the coordinator prefers another): `walLentRes T Ls tt` with a predicate `tt : GoString → Prop` (the
+directories whose layout is torn), `walTornRes T M tt := ∃ Tc, walTornAuth Tc ∗ ⌜(∀ dir ∈ Tc, tt dir) ∧ TornReg T M Tc⌝`,
+and `walTailsRes C Mr s Ls F` passes `tt := tornIn C Mr s Ls`, `tornIn C Mr s Ls dir := ∃ d lay, s.wal !! dir = some d ∧
+Ls !! dir = some lay ∧ TailTorn C Mr d lay` (so `TornOk` is `∀ dir ∈ Tc, tornIn … dir`). Lemmas that do not move `s`
+or `Ls` take `tt` generically; the steps that do take `tornIn`'s change off `dir`. 169 mentions in 23 files gain one
+argument (mechanical). (Alternative: `walLentRes C Mr s T Ls`; same count, but every lemma then names `s`.)
+
+Preservation (each a `walTornRes_*` lemma replacing a `walTornRes_change` use: 15 in `Inv`, 1 each in `DiscardSInv`,
+`TailSyncPendE`, `UnregLent`, `ZteWalTail`):
+- key or kind-`false` holders (every write, `cut`, syncs, `Close`, purge, `ZeroToEnd`'s window): `dir ∉ Tc` by
+  `TornReg` (`walTailKey`: `T !! dir = some γ`, `M !! dir = none`; `walLentTok`: kind `false`); `tornIn` changes only
+  at `dir`.
+- registration (pending), unregistration: `TornReg` as §9.2; `tornIn` unchanged (no layout or `s` change).
+- `Create`/`Discard`: `walTornAuth_bump` (stage 1): `dir` leaves `Tc`.
+- crash: fresh `walTornAuth ∅`.
+- `Open`: `unl` only, `tornIn` unchanged.
+- `Repair`'s truncate (`RepairTruncate`/`RepairFsync`, pending kind throughout): `tornOk_repair` from
+  `walDecodeFrom_take_stop` (new, pure: the reader's records on `old.take lastOffset` are those on `old` when
+  `lastOffset` is at or past the reader's stop), `z0` unchanged.
+- **`ValidSnapshotEntries`' insertion** (the only producer, at its commit in `validSnapshotEntriesPinned`, invariant
+  open, `walUnlockedTok` gives `T = ∅`): classical case on `TailTorn d lay`; torn: insert `(dir, ic)` into `γtz`
+  (`walTornAuth_insert`, new), `TornReg` holds since `T = ∅`, return `walTornI dir ic`; not torn: return the pure
+  `¬ TailTorn d lay`.
+- **`ZteWalTail`'s pending-to-lent** (`walLentRes_pendStopZ`, `ZteWalTail.lean:196`): needs `dir ∉ Tc`, from
+  `¬ TailTorn` (contrapositive of `TornOk`), from `specWalTail`'s premise (§15.4); then `pendStop_of_tailLast`
+  gives today's strong `PendStop` by `pendStopT_dichotomy` (so the kind-`false` side, `TailSyncLayP`'s `hpv`,
+  `walInvBody_pendStop`'s post, keep `PendStop`).
+
+### 15.4 `ZeroToEnd.specWalTail`'s premise: inside the tail's metadata predicate (recommended)
+
+`walTailP` existentially quantifies the bytes (`HandlePend.lean:129`), so a pure premise over them cannot be a
+separate hypothesis of the spec without a new bytes parameter that `walTailP` would have to fix (a wider change).
+The repository's pattern for facts about those bytes is the `tm` argument (`TailMetaRP`, `TailMetaE` carry a
+`PendStop`). Recommended:
+
+```lean
+/-- `TailMetaR`, and the reader, from the write position `o0` at the chain value `c`, accepts no record of type 0. -/
+def TailMetaRT [GooseExts] (c : w32) (o0 : Nat) (m : Fs.OsMeta) (bs : List Fs.ByteG) : Prop :=
+  TailMetaR m bs ∧ ¬ TornAt walCodec (bs.map (·.1)) o0 c
+```
+
+and `specWalTail`'s pre takes `walTailP … [] k true (TailMetaRT (tailCrc Mr H md cuts) o0)` (`RepairTailDefs`
+beside `TailMetaRP`; an internal callee spec, its only caller `WAL__ReadAll:806`). Discharge there: the loop
+succeeded, so the fold met no `Type`-0 record (`readAllFoldP_typ0`) and the reader's records (at `:686`,
+`walReadFiles_running_end` without `_strong`) give `Y = []`, so `¬ TornAt lay.old lay.z0 _`; the handle's bytes
+from `wr = z0` are `old`'s (`drop_vals_of_tailLast`, as `pendStop_of_tailLast` uses). `ZteWalTail` turns it into
+`¬ TailTorn d lay` at its first step. Rejected: the bytes or `old`/`z0` as a spec parameter (needs `walTailP` to
+expose them: every user of `walTailP` changes).
+
+### 15.5 Each scaffold use to replace
+
+| site | stage-3 replacement |
+|---|---|
+| `ReadAllFiles:192` `walReadFiles_running_strong` (users `ReadAllLoop:148,236,252`, `ReadAllPure:113`, `ReadAllSegment:199`, `ReadAllWFPure:99`, `UnsavedDefs:133,202`, `VsePure:486`) | ReadAll's users: carry `Y` and close `Y ≠ []` by the fold's failure (`readAllFoldP_typ0`: the read errs); VSE's/`Unsaved`'s users: a `¬ TailTorn` hypothesis (VSE's not-torn branch; `Unsaved`: its `Type`-0 arm errs), then delete `_strong` |
+| `ReadAllEnd:407` `walReadFiles_running_end_strong` (users `ReadAllLoopP:291`, `WAL__ReadAll:686`) | the weak `_end` with `Z`; `Z = []` from the fold's success (also gives §15.4's discharge) |
+| `ReadAllLoop:231` `readFiles_typ`, `ReadAllInv:62` `readFiles_typ'` (users `validSnapshotEntriesPinned:196`, `Unsaved:359`) | VSE: from the commit's `¬ TailTorn` (not torn) or the torn branch (`hR0z` dropped there; the loop steps past type-0 records with `RestEnc`); `Unsaved`: its `Type`-0 exit returns an error |
+| `Repair:310` (`RepairTorn → TailTorn`, closed by `WalAbsD.not_tailTorn`) | the torn branch proved: truncation at the stop after the `Type`-0 record, `tornOk_repair`; `TailMetaRP`/`TailMetaRWP`/`TailMetaE` weaken their `PendStop` to `PendStopW` (the truncated tail of a torn file) |
+| `TailTorn:128` `WalAbsD.not_tailTorn`, `PendStop.toT` at `ReadAllFiles:133`, `ReadAllEnd:330`, `FilesAtRun:158`, `RepairDecode:299` | deleted; `tailStop` is `PendStopW` (`Abs.lean:566`), read directly |
+| `tailStop` producers (`CrashStart:121`, `TailCrashRep:572`, `CreateLay`, `CutLay`, `TailSync*`, `SaveAbs`, `PurgePure`, `OpenUnl`, `RzStepPure`, `TailStepPure`) | pass-throughs unchanged; `CrashTo`'s last clause (`Abs.lean:933`) and `pendStop_transfer` weaken to `PendStopW` (the pre-crash `tailStop` is weak), `CrashStart` passes it; the crash's own torn frames still excluded by W1 until stage 5 |
+| `vse_step`/`vse_exit_streams`' `hR0z` (`VseAttemptLemmas`, `VsePure`, `Unsaved` ×7) | the torn branch: a step lemma for a type-0 record (skip), and records past it decode by `RestEnc` + `U.Ok Mr`; post `∃ L, walSnapsAt ps L` |
+
+### 15.6 WalTester (stage 4) and sizes
+
+Stage 4 (`restartRead.lean`, 532 lines; `RestartAu.lean`): VSE's post splits at `:128-200`; torn: `pr` over `L`
+(the newest-pair loop is generic in the list), `Open` as today (its spec takes any `s`), `tInv_readAu` takes the
+`IProp` disjunction instead of the pure triple (`:303`), `ReadAll`'s premise from `walTornI dir 0` (persistent:
+kept across `Close`/`Repair` and the second `ReadAll`), both fail, `readFail` (the path an I/O error already
+takes); the empty-list case (`:193`, `hne`) handled as today's no-snapshot path. `TopLevelRobustness` unchanged.
+
+Sizes (estimates): §15.0 `RestEnc`/`PendStopW` and their pure lemmas (`.toW`, dichotomy, transfer, `take_stop`)
+~250 lines; §15.3 `walLentRes` argument (23 files, mechanical) + insertion/preservation lemmas ~300; §15.4
+`TailMetaRT` + discharge ~150; §15.5 ReadAll users ~300, VSE torn branch (loop past the head with `RestEnc`, post
+with `L`) ~400-600 (the riskiest part), `Unsaved` ~150, Repair torn branch ~200; Link and spec edits small. 2-3
+sessions, full builds (`Inv`/`Abs` in every WAL client's cone); TCB collections `wal-fsext`/`wal-safe`/`wal-tester`
+must stay identical (no axiom, no trusted text: `CrashTo`/`Abs` are defs). Order: §15.0 (pure, with the coordinator's
+decision on `RestEnc`), §15.3 + §15.4 (invariant, build), then the ledger entry and the two specs with §15.5, then
+stage 4.
