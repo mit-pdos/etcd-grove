@@ -10,9 +10,10 @@ obligation takes, says what each holds (`kdFileState`). `kd_boot_choose`
 turns it into the next generation's start (raft's vacancy, the durable state `S'`, and the found
 contents holding it):
 
-* the window held a batch to `S2` and the new contents survived: the batch is entered at the boot
-  (raft's `readyCrashEnter`, with the arm the node was started from, `nodeArm`, and the share of
-  `nodeRunning` that waited with the batch);
+* the window held a batch to `S2` and the new contents survived: the batch is moved at the boot, entered
+  (raft's `readyEnterAt_crash`) or cut (`readyEnterAt_crashCut`), with the arm the node was started
+  from, `nodeArm`, and the share of `nodeRunning` that waited with the batch (2026-11-29, #66: until
+  then always entered, `readyCrashEnter`);
 * otherwise: raft's `nodeCrash` (the batch, if any, dropped), at the durable state `S`.
 
 -/
@@ -86,18 +87,28 @@ theorem kd_boot_choose (γ : KdNames) (id : w64)
         simp only
         icases Hnew with ⟨%n, Hrec, -, Hfh⟩
         iunfold kdBatchRec at Hrec
-        icases Hrec with ⟨%st, %st', %ms, #Harm, Henter, Hrun, -, %Hst⟩
-        obtain ⟨Hst1, Hst2⟩ := Hst
-        ihave HrS : raftState γ.r.cluster id st.durable $$ [HrS]
+        icases Hrec with ⟨%st, %st', %ms, %wp, %mv, #Harm, Henter, Hrun, -, %Hst⟩
+        obtain ⟨Hst1, Hst2, Hmv⟩ := Hst
+        ihave HrS : raftState γ.r.cluster id (st.cutState st' wp) $$ [HrS]
         · rw [Hst1]; iexact HrS
-        imod readyCrashEnter n γ.r.cluster kdRaftN id st st' ms x q' E hE $$ Hcr Htok Harm Hrun
-          Henter HrS with ⟨HrS, Hvac⟩
+        ihave HrS2 : iprop(|={E}=> raftState γ.r.cluster id S2 ∗ nodeVacant γ.r.cluster id)
+          $$ [Htok Hrun Henter HrS]
+        · cases mv with
+          | live =>
+            simp only [kdMoveTo] at Hst2
+            rw [← Hst2]
+            iapply readyEnterAt_crash n γ.r.cluster kdRaftN id st st' ms wp x q' E hE $$ Hcr Htok Harm
+              Hrun Henter HrS
+          | cut wp' =>
+            simp only [kdMoveTo] at Hst2
+            obtain ⟨Hc, Hle⟩ := Hmv
+            rw [← Hst2]
+            iapply readyEnterAt_crashCut n γ.r.cluster kdRaftN id st st' ms wp wp' E x q' hE Hc Hle
+              $$ Hcr Htok Harm Hrun Henter HrS
+        imod HrS2 with ⟨HrS, Hvac⟩
         imodintro
         iexists S2
-        rw [← Hst2]
-        iframe HrS Hvac
-        rw [Hst2]
-        iexact Hfh
+        iframe HrS Hvac Hfh
     · -- the old contents survived: the batch, if any, dropped
       have hv' : v = old := (Option.some.inj h).symm
       subst hv'

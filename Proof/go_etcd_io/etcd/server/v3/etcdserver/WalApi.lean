@@ -641,7 +641,7 @@ def walReadFacts (σ : StorContents) : Prop :=
 /-- **The WAL's slot in the stopped member's image** (R2d review F7, 2026-11-06; DRAFT; the slot
 convention, `notes/spec-first-plan.md`, "The slot convention": the WAL's facts move into their slot
 as the WAL next changes the hub, which the certificate does). Sealed; `wal.stopImage_intro` builds
-it. The WAL's records `σ` hold the node's durable state `S` (`StorageHolds`, what `RestartNode`'s
+it. The WAL's records `σ` hold the node's durable state `S` (`StorageHoldsHF`, what `RestartNode`'s
 update checks); their snapshot is at or below the backend's consistent index `i` and `i` at or below
 their commit (etcd's order: a snapshot is of the applied state; and the raft loop, which hands a
 batch to the apply thread before it saves the batch's `HardState` (`r.applyc <- ap`,
@@ -657,7 +657,7 @@ the restarted storage applies it, so it certifies the restarted storage's snapsh
 two conf states agree: in a static cluster (HS2's caveat (ii), `notes/restart-plan.md`). -/
 @[no_expose] def wal.stopImage (cl : Cluster) (S : RaftState) (σ : StorContents) (i : w64) :
     IProp GF :=
-  iprop(⌜StorageHolds S σ ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit⌝ ∗
+  iprop(⌜StorageHoldsHF S σ ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit⌝ ∗
     -- (2026-11-27, the restart axiom's review R2) the records' read facts I1-I4, which the restart's
     -- `bootstrap` contract now takes as a premise
     ⌜walReadFacts σ⌝ ∗ walSnapCert cl σ ∗
@@ -667,7 +667,7 @@ two conf states agree: in a static cluster (HS2's caveat (ii), `notes/restart-pl
 
 /-- `wal.stopImage`'s intro, from the stop's facts. -/
 theorem wal.stopImage_intro (cl : Cluster) (S : RaftState) (σ : StorContents) (i : w64)
-    (hS : StorageHolds S σ) (hb : σ.b ≤ uint.nat i) (hc : uint.nat i ≤ σ.commit)
+    (hS : StorageHoldsHF S σ) (hb : σ.b ≤ uint.nat i) (hc : uint.nat i ≤ σ.commit)
     (hr : walReadFacts σ) :
     walSnapCert (GF := GF) cl σ ∗
         (∃ l', isCommittedLogLb cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝) ⊢
@@ -682,7 +682,7 @@ review's F5, for its R2d' consumer, the restart's `bootstrap`) and the committed
 state agrees with (restart S6). -/
 theorem wal.stopImage_elim (cl : Cluster) (S : RaftState) (σ : StorContents) (i : w64) :
     wal.stopImage (GF := GF) cl S σ i ⊢
-      ⌜StorageHolds S σ ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit⌝ ∗ walSnapCert cl σ ∗
+      ⌜StorageHoldsHF S σ ∧ σ.b ≤ uint.nat i ∧ uint.nat i ≤ σ.commit⌝ ∗ walSnapCert cl σ ∗
         (∃ l', isCommittedLogLb cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝) := by
   unfold wal.stopImage; iintro ⟨H, -, Hc⟩; iframe H Hc
 
@@ -742,7 +742,7 @@ theorem wal.restartOk_facts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig
 
 /-- **What the restarted server takes from `wal.restartOk`** (`wal.bootOk_start`'s restart form):
 the open WAL `h` at `w`, the WAL's durability allocated at the restart's view `⟨S, σ.hs, none, l₀⟩`, for the
-durable state `S` the stopped member's image holds (`wal.stopImage`: `StorageHolds S σ`, the records'
+durable state `S` the stopped member's image holds (`wal.stopImage`: `StorageHoldsHF S σ`, the records'
 certificate, a committed log the durable log agrees with) and a committed log `l₀` reaching the records'
 base (`rnDur_alloc_view`, `viewOk_restart`; `DurAgrees S l₀` by prefix); the image's WAL slot given back;
 and what `NewStorage` and `Close` take, as at a first start. -/

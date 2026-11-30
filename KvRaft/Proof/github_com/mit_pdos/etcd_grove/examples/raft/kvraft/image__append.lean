@@ -52,7 +52,7 @@ theorem image.append.wp_proof (wp_GetIndex : raftpb.Entry.GetIndex.spec (GF := G
     iunfold ownImage
     iexists hsp, sp, ie
     iframe # ∗
-    ipureintro; exact Hwf
+    ipureintro; exact ⟨Hwf, Hnn⟩
   wp_auto
   wp_if_destruct
   · -- no entries
@@ -220,6 +220,7 @@ theorem image.append.wp_proof (wp_GetIndex : raftpb.Entry.GetIndex.spec (GF := G
         iapply entsBig_app $$ [Ht Hbig2]
         iframe Ht Hbig2
       ipureintro
+      refine ⟨?_, Hnn⟩
       have h1 := List.length_take_le (k - (uint.nat I.prev + 1)) I.ents
       simp only [List.length_append, List.length_drop, List.length_cons]
       omega

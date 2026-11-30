@@ -45,7 +45,8 @@ attribute [local instance] kdStorageModel
 def runInv (γ : KdNames) (r : Loc) (n : NodeH) (st : Loc) (ρ : KdRepNames) (pp lp sp hp rp : Loc) : IProp GF :=
   iprop(∃ (D : List LogEntry) (hd : HardStateM) (S : RaftState) (role : StateType)
       (ap : List LogEntry) (csp mA : Loc) (m : Membership) (A : GMap (List w8) (List w8))
-      (snapIndex rafted : w64) (c : Nat) (pv : GoSlice) (ps : List ReadState) (lead : Bool) (hsp : Loc),
+      (snapIndex rafted : w64) (c : Nat) (pv : GoSlice) (ps : List ReadState) (lead : Bool) (hsp : Loc)
+      (hl : HardStateM),
     "Hdrv" ∷ nodeDriver n γ.r.cluster kdRaftN
       { storage := kdStorIface st, delivered := D, hardState := hd, handling := none,
         key := ρ.key, durable := S, role := role } ∗
@@ -63,7 +64,9 @@ def runInv (γ : KdNames) (r : Loc) (n : NodeH) (st : Loc) (ρ : KdRepNames) (pp
     "snapIndex" ∷ sp ↦ snapIndex ∗
     "rafted" ∷ rp ↦ rafted ∗
     "hs" ∷ hp ↦ hsp ∗
-    "#HhsO" ∷ hsOpt hsp hd ∗
+    -- (2026-11-29, #66) `run`'s `hs`: below the driver's (after a restart, the stored one, whose commit
+    -- raft raised to the log's start)
+    "#HhsO" ∷ hsOpt hsp hl ∗ "%Hhl" ∷ ⌜KdHsLe hl hd⌝ ∗
     "lead" ∷ lp ↦ lead ∗
     "#Hcp" ∷ memCompacted ρ.γs c ∗
     "#Hfz" ∷ raft_kvreconf.frozenTo ρ.γs c D ∗
@@ -98,16 +101,16 @@ theorem runInv_init (γ : KdNames) (id : w64) (r : Loc) (n : NodeH) (st : Loc) (
       runInv γ r n st ρ pp lp sp hp rp := by
   iintro ⟨Hs, Hpp, Hlp, Hsp, Hhp, #HhsO, Hrp⟩
   iunfold runStart at Hs
-  icases Hs with ⟨%csp, %mA, %A, Hdrv, Hcfg, Hrun, Hown, Hprod, Hclaim, Hcmh, %Htie, %Hla,
+  icases Hs with ⟨%csp, %mA, %A, %hd, Hdrv, Hcfg, Hrun, Hown, Hprod, Hclaim, Hcmh, %Hhl, %Htie, %Hla,
     ⟨%c, #Hcp, #Hfz, %Hc⟩, #Hicl⟩
   ihave ⟨Hdrv, #Hdl⟩ := nodeDriver_deliveredLogLb _ _ _ _ $$ Hdrv
   ihave %Hap61 : ⌜(ap.length : Int) < 2 ^ 61⌝ $$ [Hown]
   · iunfold repOwn at Hown; iNamed Hown; ipureintro; exact Hlen
   unfold runInv
-  iexists l, hs, S, StateFollower, ap, csp, mA, m, A, snapIndex, rafted, c, slice.nil, [], false, hsp
+  iexists l, hd, S, StateFollower, ap, csp, mA, m, A, snapIndex, rafted, c, slice.nil, [], false, hsp, hs
   iframe Hdrv Hrun Hclaim Hcmh Hprod Hown Hsp Hrp Hhp HhsO Hlp Hcp Hfz Hicl Hpp
   isplitr
-  · ipureintro; exact Htie
+  · ipureintro; rw [← Hhl.1, ← Hhl.2.1]; exact Htie
   isplitl [Hcfg]
   · rcases Nat.lt_or_eq_of_le Hla with hlt | heq
     · iright
@@ -117,6 +120,8 @@ theorem runInv_init (γ : KdNames) (id : w64) (r : Loc) (n : NodeH) (st : Loc) (
       isplitr
       · ipureintro; exact heq
       iapply appNode_snap γ n l ap.length m heq $$ [$Hcfg $Hdl]
+  isplitr
+  · ipureintro; exact Hhl
   isplitl []
   · ipureintro
     have Hsi' : ap.length ≤ uint.nat snapIndex := by

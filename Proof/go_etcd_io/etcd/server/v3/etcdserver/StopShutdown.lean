@@ -360,7 +360,7 @@ abbrev stopCleanupImage.spec : Prop :=
         (∃ x, nodeVacantA C.rn.node.cl C.rn.id x) ∗
         (∃ (S : RaftState) (σ : StorContents), raftState C.rn.node.cl C.rn.id S ∗
           rnWalClosed C.rn (srvRAddr C.s) σ ∗
-          ⌜StorageHolds S σ ∧ σ.b ≤ (C.rn.pre ++ A).length ∧
+          ⌜StorageHoldsHF S σ ∧ σ.b ≤ (C.rn.pre ++ A).length ∧
             (C.rn.pre ++ ghostOf rp A).length ≤ σ.commit⌝ ∗
           -- (R2d, Q14 (a), DRAFT) the records' snapshot certificate (`raftNode.stop`'s)
           walSnapCert C.rn.node.cl σ ∗

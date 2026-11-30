@@ -41,6 +41,7 @@ theorem newStorage.wp_proof (wp_NewMemoryStorage : NewMemoryStorage.spec (GF := 
     · simp only [memSnapEmpty]; iapply ownSlice_nil
     iunfold smOpt; ileft; ipureintro; exact ⟨rfl, rfl⟩
   imod ownSnapM_persist $$ Hsn with #Hsn
+  ihave %HnnI := typedPointsto_not_null $$ «$v2»
   iStructNamedPrefix «$v2» "I"
   iStructNamedPrefix «$r0» "S"
   imod (typedPointsto_dfractional (GF := GF) _ _).dfractional_persist _ $$ Sboot with #Sboot
@@ -60,7 +61,7 @@ theorem newStorage.wp_proof (wp_NewMemoryStorage : NewMemoryStorage.spec (GF := 
   · rw [show W64 0 = (0 : w64) from rfl]; iexact Iprev
   isplitl [IprevTerm]
   · rw [show W64 0 = (0 : w64) from rfl]; iexact IprevTerm
-  ipureintro; simp
+  ipureintro; exact ⟨by simp, HnnI⟩
 
 end proof
 

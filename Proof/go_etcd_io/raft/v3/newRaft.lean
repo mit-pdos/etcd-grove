@@ -303,18 +303,39 @@ private theorem wp_firstIndex_w (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (s
   iframe Hl HSto
   ipureintro; exact Hfi
 
+omit [GooseInterp] [GooseSemantics] [GoGlobalContext] [StorageModel GF] in
+/-- (2026-11-29) The id read off the storage's last index and its term there is the log's last
+(`plogLast`), for the step-1 term raise. -/
+private theorem plogLast_of_termAt (b : entryID) (es : List EntryM) (t li : w64)
+    (Hwf : LogIndicesOk b es) (Hli : uint.Z li = uint.Z b.index' + (es.length : Int))
+    (Ht : termAt b es li = some t) : entryID.mk t li = plogLast b es := by
+  have Hwf' : PlogWf b es := Hwf
+  have Hidx := plogLast_index b es Hwf'
+  have Hi : li = (plogLast b es).index' := by
+    apply BitVec.eq_of_toNat_eq; simp only [uint.Z, plogLastIndexZ] at Hli Hidx; omega
+  have Htl := plogTermAt_last b es Hwf'
+  have Hpt : plogTermAt b es li = termAt b es li := by
+    unfold plogTermAt termAt
+    rw [if_neg (by omega)]
+  rw [← Hi, Hpt, Ht] at Htl
+  cases Htl
+  rw [Hi]
+
 /-- `raftLog.lastEntryID` in the window: the storage's last index, and its term there, which the
-storage holds (the client compacts at most to the floor, at most the last index). -/
+storage holds (the client compacts at most to the floor, at most the last index): the log's last id
+(2026-11-29: until then unspecified; the step-1 term raise reads its term). -/
 private theorem wp_lastEntryID_w (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (sn : StorNames)
     (σ : StorState) (Hst : lv.storage' = interface.ok si) (Hsn : lv.unstable'.snapshot' = null)
     (Hen : lv.unstable'.entries'.len = W64 0) (Hpend : σ.pend = [])
     (Hoff : uint.Z lv.unstable'.offset' = uint.Z σ.prev.index' + (σ.ents.length : Int) + 1)
     (Hfl : uint.Z σ.fl ≤ uint.Z σ.prev.index' + (σ.ents.length : Int))
-    (Hnw : uint.Z σ.prev.index' + (σ.ents.length : Int) + 1 < 2 ^ 64) :
+    (Hnw : uint.Z σ.prev.index' + (σ.ents.length : Int) + 1 < 2 ^ 64)
+    (Hwf : LogIndicesOk σ.prev σ.ents) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ l ↦ lv ∗
         isStorageD sn (interface.ok si) ∗ ownStorage sn (interface.ok si) σ }}
       (App (Val (l @!! go.GoType.PointerType raftLog.ty @!! go!"lastEntryID")) (Val #()))
-    {{ (e : entryID), RET #e; l ↦ lv ∗ ownStorage sn (interface.ok si) σ }} := by
+    {{ (e : entryID), RET #e; l ↦ lv ∗ ownStorage sn (interface.ok si) σ ∗
+        ⌜e = plogLast σ.prev σ.ents⌝ }} := by
   wp_start as ⟨Hl, #HisSto, HSto⟩
   ihave #Hinit := isInitialized_access $$ Hpkg
   iNamed Hinit
@@ -356,10 +377,12 @@ private theorem wp_lastEntryID_w (l : Loc) (lv : raftLog) (si : GoInterfaceOk) (
     · ipureintro; intro e0 He0; rw [Hpend] at He0; cases He0
     iexact ErrCompacted
   icases Ht with (%Ht | ⟨%Ht, -⟩)
-  · obtain ⟨rfl, -⟩ := Ht
+  · obtain ⟨rfl, Htt⟩ := Ht
     wp_auto
-    iapply HΦ
+    iapply HΦ $$ %(entryID.mk t li)
     iframe Hl HSto
+    ipureintro
+    exact plogLast_of_termAt σ.prev σ.ents t li Hwf Hli Htt
   · exfalso; omega
 
 /-- `raftLog.appliedTo(i, 0)` in the window, from `applying ≤ i` with nothing applying: `applied`
@@ -766,12 +789,13 @@ theorem newRaft.wp_proof
     have HbZ := uint_nat_eq σ.prev.index'
     have HCle : uint.Z σ.prev.index' ≤ uint.Z (committedAfter σ.prev hs) ∧
         uint.Z (committedAfter σ.prev hs) ≤ uint.Z σ.prev.index' + (σ.ents.length : Int) := by
+      refine ⟨committedAfter_ge _ _, ?_⟩
       unfold committedAfter
       split
-      · constructor <;> omega
-      · rcases Hhs with h | h
-        · rename_i hn; exact absurd h hn
-        · exact h
+      · omega
+      · split
+        · omega
+        · exact Hhs.resolve_left ‹¬ HsEmpty hs›
     wp_start as ⟨Hc, #Hlg0, HR, #HFI, #HLI, #HInit, Hcs0⟩
     wp_auto
     wp_apply wp_Config_validate _ _ ⟨HvID, HvID1, HvID2, Hticks, HvSt, HvInfl, HvIB, HvLog, HvRO⟩
@@ -861,8 +885,8 @@ theorem newRaft.wp_proof
     -- `lastID := r.raftLog.lastEntryID()`
     wp_apply wp_lastEntryID_w l lv0 si sn σ1 Hlst Hlsn Hlen0 Hpend
         (by rw [Hloff, Hip0]; push_cast; show _ = uint.Z σ.prev.index' + (σ.ents.length : Int) + 1; omega)
-        HfE (by show uint.Z σ.prev.index' + (σ.ents.length : Int) + 1 < 2 ^ 64; omega)
-      $$ [$Hl $HisSto $HSto] as %lastID ⟨Hl, HSto⟩
+        HfE (by show uint.Z σ.prev.index' + (σ.ents.length : Int) + 1 < 2 ^ 64; omega) Hidx
+      $$ [$Hl $HisSto $HSto] as %lastID ⟨Hl, HSto, %HlID⟩
     -- `confchange.Restore` on the empty tracker: `Restore`'s configuration `cs'.cfg`
     have Hmi : 0 ≤ sint.Z tv0.MaxInflight' ∧ sint.Z tv0.MaxInflight' < 2 ^ 62 := by
       rw [Htv0mi, HpMI]; omega
@@ -892,12 +916,16 @@ theorem newRaft.wp_proof
       $$ [$Hcsw $Hcs2v] as ⟨-, -⟩
     have HbW : (W64 (uint.nat σ.prev.index' : Int)) = σ.prev.index' := by
       apply uint_Z_inj.1; rw [uint_Z_W64 _ (by omega) (by have := word.unsigned_range σ.prev.index'; omega)]
-    -- `if !IsEmptyHardState(hs) { r.loadState(hs) }`: both arms at the restored commit
+    -- `if !IsEmptyHardState(hs) { if hs.GetCommit() < raftlog.committed { hs = … }; r.loadState(hs) }`:
+    -- both arms at the restored commit (2026-11-29, the fork's fix 2: a stored commit below the base
+    -- raised to it)
     wp_join iprop(«$r0_ptr».[raft, go!"Term"] ↦ hs.Term' ∗ «$r0_ptr».[raft, go!"Vote"] ↦ hs.Vote' ∗
         «$r0_ptr».[raft, go!"raftLog"] ↦ l ∗
         l ↦ { lv0 with committed' := committedAfter σ.prev hs } ∗
-        ownStorage sn (interface.ok si) σ1 ∗ hs_ptr ↦ hp ∗ r_ptr ↦ «$r0_ptr») at next
-      with [H_Term H_Vote H_raftLog Hl HSto hs r] as ⟨H_Term, H_Vote, H_raftLog, Hl, HSto, hs, r⟩
+        ownStorage sn (interface.ok si) σ1 ∗ (∃ hp' : Loc, hs_ptr ↦ hp') ∗ r_ptr ↦ «$r0_ptr» ∗
+        raftlog_ptr ↦ l) at next
+      with [H_Term H_Vote H_raftLog Hl HSto hs r raftlog]
+      as ⟨H_Term, H_Vote, H_raftLog, Hl, HSto, ⟨%hp', hs⟩, r, raftlog⟩
     · wp_apply wp_IsEmptyHardState hp hs $$ []
       · simp only [named]; iexact Hhsp
       by_cases Hemp : HsEmpty hs
@@ -908,32 +936,97 @@ theorem newRaft.wp_proof
         obtain ⟨HT, HV, HC⟩ := Hemp
         isplitr
         · ipureintro; rfl
-        iframe HSto hs r H_raftLog
+        iframe HSto r H_raftLog raftlog
         isplitl [H_Term]
         · iExactEq H_Term; rw [HT]; rfl
         isplitl [H_Vote]
         · iExactEq H_Vote; rw [HV]; rfl
-        iExactEq Hl
-        rw [Hca, ← HbW, ← Hlcm]
+        isplitl [Hl]
+        · iExactEq Hl
+          rw [Hca, ← HbW, ← Hlcm]
+        iexists hp; iexact hs
       · rw [decide_eq_false (show ¬ (hs.Term' = W64 0 ∧ hs.Vote' = W64 0 ∧ hs.Commit' = W64 0) from Hemp)]
         wp_auto
         iunfold hsOpt at Hhsp
         icases Hhsp with (⟨%Hn, %Hz⟩ | #Hhro)
         · exfalso; apply Hemp; rw [Hz]; exact ⟨rfl, rfl, rfl⟩
-        have Hca : committedAfter σ.prev hs = hs.Commit' := by
-          unfold committedAfter; rw [ite_eq_right Hemp]
         have Hcr := Hhs.resolve_left Hemp
-        wp_apply wp_loadState_w wp_HardState_GetCommit wp_HardState_GetTerm wp_HardState_GetVote
-            «$r0_ptr» l lv0 _ _ si sn σ1 hp hs Hlst Hlsn Hlen0 Hpend
-            (by rw [Hlcm, HbW]; exact ⟨Hcr.1, Hcr.2⟩)
-          $$ [$H_raftLog $H_Term $H_Vote $Hl $HisSto $HSto $Hhro]
-          as ⟨H_raftLog, H_Term, H_Vote, Hl, HSto⟩
+        -- `if hs.GetCommit() < raftlog.committed`: the struct's commit is the base
+        wp_apply wp_HardState_GetCommit.1 hp hs $$ [$Hhro]
         try wp_auto
-        isplitr
-        · ipureintro; rfl
-        iframe HSto hs r H_raftLog H_Term H_Vote
-        iExactEq Hl
-        rw [Hca]
+        rw [Hlcm, HbW]
+        by_cases Hlt : uint.Z hs.Commit' < uint.Z σ.prev.index'
+        · -- raised: a fresh hard state at the stored term and vote, the base's commit
+          have Hca : committedAfter σ.prev hs = σ.prev.index' := by
+            unfold committedAfter; rw [if_neg Hemp, if_pos Hlt]
+          rw [decide_eq_true Hlt]
+          wp_auto
+          wp_apply wp_HardState_GetTerm.1 hp hs $$ [$Hhro]
+          try wp_auto
+          wp_apply wp_HardState_GetVote.1 hp hs $$ [$Hhro]
+          try wp_auto
+          -- the fresh `*pb.HardState`, read-only from here on (`hsROC_of_struct`)
+          irename «$r0» => Hp2
+          imod hsROC_of_struct «$r0_ptr»
+              (raftpb.HardState.mk zeroValDef «$v0_ptr» «$v1_ptr» «$v2_ptr» slice.nil 0)
+              (HardStateM.mk hs.Term' hs.Vote' σ.prev.index') ⊤ rfl
+            $$ [Hp2 «$v0» «$v1» «$v2»] with #Hhs2
+          · iframe Hp2 «$v0» «$v1»
+            iExactEq «$v2»; rw [Hlcm, HbW]
+          ihave #Hhro2 := hsROC_hsRO _ _ $$ Hhs2
+          wp_apply wp_loadState_w wp_HardState_GetCommit wp_HardState_GetTerm wp_HardState_GetVote
+              _ l lv0 _ _ si sn σ1 _ (HardStateM.mk hs.Term' hs.Vote' σ.prev.index') Hlst Hlsn Hlen0
+              Hpend (by simp only; rw [Hlcm, HbW]; exact ⟨Int.le_refl _,
+                show uint.Z σ.prev.index' ≤ uint.Z σ.prev.index' + (σ.ents.length : Int) by omega⟩)
+            $$ [$H_raftLog $H_Term $H_Vote $Hl $HisSto $HSto $Hhro2]
+            as ⟨H_raftLog, H_Term, H_Vote, Hl, HSto⟩
+          try wp_auto
+          isplitr
+          · ipureintro; rfl
+          iframe HSto r H_raftLog raftlog
+          isplitl [H_Term]
+          · iExactEq H_Term; rfl
+          isplitl [H_Vote]
+          · iExactEq H_Vote; rfl
+          isplitl [Hl]
+          · iExactEq Hl; rw [Hca]
+          iexists _; iexact hs
+        · have Hca : committedAfter σ.prev hs = hs.Commit' := by
+            unfold committedAfter; rw [if_neg Hemp, if_neg Hlt]
+          rw [decide_eq_false Hlt]
+          wp_auto
+          wp_apply wp_loadState_w wp_HardState_GetCommit wp_HardState_GetTerm wp_HardState_GetVote
+              _ l lv0 _ _ si sn σ1 hp hs Hlst Hlsn Hlen0 Hpend
+              (by rw [Hlcm, HbW]; exact ⟨by omega, Hcr⟩)
+            $$ [$H_raftLog $H_Term $H_Vote $Hl $HisSto $HSto $Hhro]
+            as ⟨H_raftLog, H_Term, H_Vote, Hl, HSto⟩
+          try wp_auto
+          isplitr
+          · ipureintro; rfl
+          iframe HSto r H_raftLog H_Term H_Vote raftlog
+          isplitl [Hl]
+          · iExactEq Hl
+            rw [Hca]
+          iexists hp; iexact hs
+    -- `if lastID.term > r.Term { r.Term, r.Vote = lastID.term, None }` (2026-11-29, the fork's step
+    -- 1): both arms at the raised term and vote
+    subst HlID
+    wp_join iprop(«$r0_ptr».[raft, go!"Term"] ↦ raisedTerm (plogLast σ.prev σ.ents) hs ∗
+        «$r0_ptr».[raft, go!"Vote"] ↦ raisedVote (plogLast σ.prev σ.ents) hs ∗ r_ptr ↦ «$r0_ptr» ∗
+        lastID_ptr ↦ plogLast σ.prev σ.ents)
+      with [H_Term H_Vote r lastID] as ⟨H_Term, H_Vote, r, lastID⟩
+    · have Hif' : uint.Z hs.Term' < uint.Z (plogLast σ.prev σ.ents).term' := Hif
+      rw [show raisedTerm (plogLast σ.prev σ.ents) hs = (plogLast σ.prev σ.ents).term' by
+          unfold raisedTerm; rw [if_pos Hif'],
+        show raisedVote (plogLast σ.prev σ.ents) hs = W64 0 by unfold raisedVote; rw [if_pos Hif']]
+      simp only [None']
+      wp_auto
+      iframe
+      ipureintro; rfl
+    · have Hif' : ¬ uint.Z hs.Term' < uint.Z (plogLast σ.prev σ.ents).term' := Hif
+      rw [raisedTerm_noop _ _ (by omega), raisedVote_noop _ _ (by omega)]
+      try wp_auto
+      iframe
     -- `if c.Applied > 0 { raftlog.appliedTo(c.Applied, 0) }`: both arms at the applied index `ap`
     let ap : w64 := if cv.Applied' = W64 0 then σ.prev.index' else cv.Applied'
     rw [HpAp]
@@ -997,7 +1090,8 @@ theorem newRaft.wp_proof
     ihave #Hsc0 : qSrcs (GF := GF) sn ([] ++ []) (· ∈ ([] : List SnapTrip)) $$ []
     · rw [List.append_nil]; iapply qSrcs_nil
     let rv2 : raft :=
-      { id' := cv'.ID', Term' := hs.Term', Vote' := hs.Vote', readStates' := slice.nil, raftLog' := l,
+      { id' := cv'.ID', Term' := raisedTerm (plogLast σ.prev σ.ents) hs,
+        Vote' := raisedVote (plogLast σ.prev σ.ents) hs, readStates' := slice.nil, raftLog' := l,
         maxMsgSize' := cv'.MaxSizePerMsg', maxUncommittedSize' := cv'.MaxUncommittedEntriesSize',
         trk' := { tv0 with Config' := cfgv, Progress' := prsm }, state' := StateFollower,
         isLearner' := bl, msgs' := slice.nil, msgsAfterAppend' := slice.nil, lead' := W64 0,
@@ -1035,7 +1129,8 @@ theorem newRaft.wp_proof
         storage := interface.ok si, ksn := [], sn := sn, fl := σ1.fl, sg := σ.sg,
         dtk := uint.nat (committedAfter σ.prev hs) }
     let s2 : NState :=
-      { term := hs.Term', vote := hs.Vote', lead := W64 0, role := .follower, votes := ∅,
+      { term := raisedTerm (plogLast σ.prev σ.ents) hs, vote := raisedVote (plogLast σ.prev σ.ents) hs,
+        lead := W64 0, role := .follower, votes := ∅,
         outbox := [], stepfn := func.nil, ticking := false, progress := prs, log := l, logst := ls2,
         prvals := pvs, prevote := cv.PreVote', gh := { sn := sn }, isLearner := bl,
         sdr := cv'.StepDownOnRemoval', cq := cv.CheckQuorum' }
@@ -1153,7 +1248,7 @@ theorem newRaft.wp_proof
     ipureintro
     refine ⟨⟨rfl, rfl⟩, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl,
       rfl, rfl, rfl, rfl, rfl, rfl, HpSDR, ?_, rfl, rfl⟩
-    · show (if s2.term = s2.term then s2.vote else W64 0) = hs.Vote'
+    · show (if s2.term = s2.term then s2.vote else W64 0) = raisedVote (plogLast σ.prev σ.ents) hs
       simp only [↓reduceIte]
       rfl
     · show ap = w64Max σ.prev.index' ap
@@ -1372,7 +1467,7 @@ theorem newRaft.wp_proof
     iunfold ownRaftCore at Hcore
     icases Hcore with ⟨-, H_Term, H_Vote, H_state, H_raftLog, HL⟩
     wp_auto
-    wp_apply wp_raftLog_lastEntryID l ls2 $$ [$HL] as %lastID ⟨HL, -⟩
+    wp_apply wp_raftLog_lastEntryID l ls2 $$ [$HL] as %lastID ⟨HL, %HlID⟩
     -- `confchange.Restore` on the empty tracker: the empty conf state, so the tracker's own
     -- configuration back (`spec_empty`)
     have Hmi : 0 ≤ sint.Z tv0.MaxInflight' ∧ sint.Z tv0.MaxInflight' < 2 ^ 62 := by
@@ -1460,10 +1555,17 @@ theorem newRaft.wp_proof
     · simp only [named]; iexact Hhsp
     rw [decide_eq_true (show hs.Term' = W64 0 ∧ hs.Vote' = W64 0 ∧ hs.Commit' = W64 0 from ⟨HT, HV, HC⟩)]
     wp_auto
-    rw [HpAp, HAz]
-    wp_auto
+    -- `if lastID.term > r.Term`: an empty log at the base `0`, of term `0`: skipped
+    have HlT : lastID.term' = W64 0 := by
+      rw [HlID]; simp only [ls2, Hp0, He0, List.append_nil]; rfl
     iunfold ownRaftCore at Hcore
     icases Hcore with ⟨-, H_Term, H_Vote, H_state, H_raftLog, HL⟩
+    wp_auto
+    wp_if_destruct
+    · exfalso; rw [HlT] at Hif; have : uint.Z (W64 0) = 0 := rfl
+      have := word.unsigned_range s0.term; omega
+    rw [HpAp, HAz]
+    wp_auto
     -- the struct, sealed at `Restore`'s configuration
     ihave Hmisc : ownRaftMisc (GF := GF) sn.sz slice.nil ro slice.nil ({} : RdState) $$ [Hro]
     · unfold ownRaftMisc
@@ -1563,8 +1665,6 @@ theorem newRaft.wp_proof
     · iExactEq Hcap; rfl
     have Hpl2 : plastIndex (toPState (becomeFollower s2 s2.term (W64 0))) = W64 0 := by
       rw [← Hli0]; rfl
-    try wp_auto
-    wp_apply raft.wp_load_TermC $$ Hphys as Hphys
     try wp_auto
     ihave Hphys : ownRaftPhysCV (GF := GF) (cfgM ∅ ∅) (cfgM ∅ ∅).voters «$r0_ptr» cv.ID' s2 $$ [Hphys]
     · iExactEq Hphys; rfl
@@ -1673,8 +1773,12 @@ theorem newRaft.wp_proof
     -- (step 5) the storage's no-compaction handed on, the capability after position 2
     iframe Hnc Hcap
     -- `becomeFollower(r.Term, None)` keeps the term, so `reset` keeps the
-    -- vote: the state is the persisted `HardState`'s
+    -- vote: the state is the persisted `HardState`'s (an empty log at term `0`: no raise)
     ipureintro
+    have HlT0 : uint.Z (plogLast σ.prev σ.ents).term' ≤ uint.Z hs.Term' := by
+      rw [Hp0, He0]; show uint.Z (W64 0) ≤ _; have := word.unsigned_range hs.Term'
+      have : uint.Z (W64 0) = 0 := rfl; omega
+    rw [raisedTerm_noop _ _ HlT0, raisedVote_noop _ _ HlT0]
     refine ⟨⟨rfl, rfl⟩, rfl, ?_, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, ?_, rfl, rfl,
       rfl, rfl, rfl, rfl, rfl, rfl, HpSDR, ?_, rfl, rfl⟩
     · show (if s2.term = s2.term then s2.vote else W64 0) = hs.Vote'

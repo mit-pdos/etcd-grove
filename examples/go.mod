@@ -13,7 +13,7 @@ replace (
 	go.etcd.io/etcd/pkg/v3 => github.com/upamanyus/etcd/pkg/v3 v3.0.0-20261127200926-18ab647b0277
 	go.etcd.io/etcd/server/v3 => github.com/upamanyus/etcd/server/v3 v3.0.0-20261127200926-18ab647b0277
 	go.etcd.io/etcd/tests/v3 => github.com/upamanyus/etcd/tests/v3 v3.0.0-20261127200926-18ab647b0277
-	go.etcd.io/raft/v3 => github.com/upamanyus/etcd/v3 v3.0.0-20261129083448-fab00c062c52
+	go.etcd.io/raft/v3 => github.com/upamanyus/etcd/v3 v3.0.0-20261129204741-f3888e784685
 )
 
 // The driver (a module of its own, which kvwitness shares), Remote (examples/lib/remote, a module
