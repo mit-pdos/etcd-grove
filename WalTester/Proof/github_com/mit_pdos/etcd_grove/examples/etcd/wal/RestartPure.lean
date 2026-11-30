@@ -52,15 +52,18 @@ theorem walReadAllOk_read0 {I : WalHist} {cut : Nat} {s : w64 × w64} {σ' : Sto
     obtain ⟨o, ho, hos⟩ := hmem
     cases o with
     | save _ _ => cases hos
+    | drop _ => cases hos
     | snap m al =>
       simp only at hos
       split at hos
       · rename_i hmc
         cases hos
-        obtain ⟨j, hj⟩ := List.getElem?_of_mem ho
+        obtain ⟨j, hj, hdj⟩ := walLive_getElem?_of_mem ho
         rw [List.getElem?_drop] at hj
+        rw [List.drop_drop] at hdj
         have ha : ∃ (i : Nat) (m' : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m' al) ∧
-            m'.Index' = m.Index' := ⟨k + j, m, _, hj, rfl⟩
+            m'.Index' = m.Index' ∧ walDropsAfter m' (I.drop (i + 1)) = false :=
+          ⟨k + j, m, _, hj, rfl, by rw [show k + j + 1 = k + (j + 1) by omega]; exact hdj⟩
         have hknb : k ≤ walNameBound I (uint.nat m.Index') false :=
           Nat.le_trans hk (Nat.min_le_right _ _)
         have heq := walReadCut_eq hknb hmax ha hmc hcl h0 hcutk
@@ -169,6 +172,8 @@ theorem tFoldChkFrom_ents_sub {P : TEnt → Prop} : ∀ (L : List TOp) (s s' : T
     intro s s' d h hs hL
     unfold tFoldChkFrom at h
     split at h
+    · exact ih _ s' h hs (fun o' ho' => hL o' (List.mem_cons_of_mem _ ho'))
+    split at h
     · exact ih _ s' h (tSaveSnap_ents_sub s o.idx o.term hs) (fun o' ho' => hL o' (List.mem_cons_of_mem _ ho'))
     · rename_i hsn
       simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
@@ -183,7 +188,7 @@ theorem tRead_ents_wf {h : List TOp} {c : TContents} (hw : tHistWf h) (hr : tRea
   unfold tRead tFoldChk at hr
   refine tFoldChkFrom_ents_sub _ tC0 c hr (fun x hx => by cases hx) ?_
   intro o ho hsn x hx
-  exact (hw o (List.mem_filter.1 ho).1).2.1 hsn x hx
+  exact (hw o (tFiltIdx_sub ho)).2.2.1 hsn x hx
 
 theorem absHs_inj {a b : THs} (h : absHs a = absHs b) : a = b := by
   cases a; cases b; simp only [absHs, HardStateM.mk.injEq] at h; obtain ⟨h1, h2, h3⟩ := h; subst h1 h2 h3; rfl

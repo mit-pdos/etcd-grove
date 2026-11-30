@@ -374,7 +374,7 @@ theorem tCheckWf_restart {o : TOracle} {c : TContents} (hw : tCheckWf o)
 /-! ## The read's hard state -/
 
 /-- The hard-state step of `walLastHS`'s fold. -/
-def tHsStep (p : THs) (o : TOp) : THs := if o.snap then p else tPhsNext p o.hs
+def tHsStep (p : THs) (o : TOp) : THs := if o.snap || o.drop then p else tPhsNext p o.hs
 
 theorem tSaveSnap_hs (s : TContents) (idx term : w64) : (tSaveSnap s idx term).hs = s.hs := by
   unfold tSaveSnap; split <;> rfl
@@ -389,14 +389,18 @@ theorem tFoldChkFrom_hs : ∀ (L : List TOp) (s s' : TContents) {d : Bool}, tFol
     unfold tFoldChkFrom at h
     simp only [List.foldl_cons]
     split at h
-    · rename_i hsn
+    · rename_i hdr
+      rw [ih _ s' h]
+      simp [tHsStep, hdr]
+    split at h
+    · rename_i hdr hsn
       rw [ih _ s' h, tSaveSnap_hs]
       simp [tHsStep, hsn]
-    · rename_i hsn
+    · rename_i hdr hsn
       simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨ents, -, h⟩ := h
       rw [ih _ s' h]
-      simp [tHsStep, hsn]
+      simp [tHsStep, hsn, hdr]
 
 theorem foldl_tHsStep_filter (c : w64) : ∀ (l : List TOp) (p : THs),
     (l.filter (tKeep c)).foldl tHsStep p = l.foldl tHsStep p := by
@@ -415,10 +419,32 @@ theorem foldl_tHsStep_filter (c : w64) : ∀ (l : List TOp) (p : THs),
       rw [ih]
       simp [tHsStep, hsn]
 
+theorem foldl_tHsStep_noDrop : ∀ (l : List TOp) (p : THs),
+    (l.filter (fun o => !o.drop)).foldl tHsStep p = l.foldl tHsStep p
+  | [], _ => rfl
+  | o :: l, p => by
+    cases hd : o.drop
+    · simp only [List.filter_cons, hd, Bool.not_false, ite_true, List.foldl_cons]
+      exact foldl_tHsStep_noDrop l _
+    · simp only [List.filter_cons, hd, Bool.not_true, Bool.false_eq_true, ite_false, List.foldl_cons]
+      rw [foldl_tHsStep_noDrop l p]; simp [tHsStep, hd]
+
+theorem foldl_tHsStep_live (c : w64) : ∀ (l : List TOp) (p : THs),
+    (tLiveR c l).foldl tHsStep p = l.foldl tHsStep p
+  | [], _ => rfl
+  | o :: l, p => by
+    unfold tLiveR
+    split
+    · rename_i hk
+      rw [foldl_tHsStep_live c l p, List.foldl_cons]
+      congr 1
+      cases hd : o.drop <;> cases hs : o.snap <;> simp_all [tHsStep]
+    · rw [List.foldl_cons, List.foldl_cons, foldl_tHsStep_live c l]
+
 /-- **The read's hard state is the history's last.** -/
 theorem tRead_hs {h : List TOp} {c : TContents} (hr : tRead h = some c) : c.hs = tLastHS h := by
   unfold tRead tFoldChk at hr
-  rw [tFoldChkFrom_hs _ _ _ hr, foldl_tHsStep_filter]
+  rw [tFoldChkFrom_hs _ _ _ hr, ← foldl_tHsStep_noDrop, tFiltIdx_read, foldl_tHsStep_live]
   rfl
 
 /-! ## The new oracle accounts for the WAL -/

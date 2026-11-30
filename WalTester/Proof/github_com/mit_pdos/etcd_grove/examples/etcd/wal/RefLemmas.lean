@@ -281,6 +281,19 @@ theorem tFiltIdx_cons (o : TOp) (r : List TOp) (keep : Nat → TOp → Bool) (n 
   · simp [hk, Function.comp_def]
   · simp [hk, Function.comp_def]
 
+theorem tFiltIdx_sub {h : List TOp} {keep : Nat → TOp → Bool} {n : Nat} {o : TOp}
+    (ho : o ∈ tFiltIdx h keep n) : o ∈ h := by
+  unfold tFiltIdx at ho
+  obtain ⟨i, -, hi⟩ := List.mem_filterMap.1 ho
+  cases hx : h[i]? with
+  | none => simp [hx] at hi
+  | some o' =>
+    rw [hx] at hi
+    simp only [Option.bind_some] at hi
+    split at hi
+    · cases hi; exact List.mem_of_getElem? hx
+    · cases hi
+
 theorem tFiltIdx_filter (h : List TOp) (k : Nat → TOp → Bool) (p : TOp → Bool) :
     ∀ n, tFiltIdx h (fun i o => k i o && p o) n = (tFiltIdx h k n).filter p
   | 0 => rfl

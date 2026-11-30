@@ -250,7 +250,7 @@ theorem member.opResend.wp_proof (wp_copyOps : copyOps.spec (GF := GF) (hG := hG
       intro x hx
       obtain ⟨op, hop, hsn, hxo⟩ := Hfe x hx
       have hcdm : cd ∈ o.cands := List.mem_of_getElem? Hcd
-      exact (hwf.2 cd hcdm).1 op hop |>.2.1 hsn x hxo
+      exact (hwf.2 cd hcdm).1 op hop |>.2.2.1 hsn x hxo
     ihave %Hfel := ownSlice_len $$ Hfe
     try wp_auto
     wp_if_destruct
