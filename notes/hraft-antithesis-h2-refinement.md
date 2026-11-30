@@ -2196,3 +2196,24 @@ Branch `hraft-antithesis-h2b-la/2026-11-30` (on rl's `cdd7b6a612`, bt's `e4855d2
   `Leader`, so the log store's `StoreLogs` post for `.app` windows can give a new persistent hook `hk.elect.led i T`
   (store law: `Tok.leader i s.term` from the view, role `leader` by `roleOkV`), carried by `runLeader` → `leaderLoop` →
   `leadershipTransfer` → `TimeoutNow`'s premise: est. 0.4-0.6k (both after sl's store laws, which produce the tokens).
+
+### Helper lb (2026-11-30): `LeadAcc` by route B, a gap found; stopped before building
+
+Branch `hraft-antithesis-h2b-lb/2026-11-30` (notes only; full text in `/shared/tmp/i68h2/lb/SHARED.md`).
+`LeadAcc` needs (a) raft's durable state at the first `leader` report (term `T`, no pending step, `leaderIs`,
+`voteIs`), which route B's `lt` ghost gives, and (b) the role reported is `candidate`. Route B plus a client
+record of the last election write does not give (b). The client must learn, at `roleLaw(Candidate→Leader)` or at
+the report, that an election write was reported **in the current Candidate stint**, and only raft's program order
+says so. Here is a run that every stated raft fact allows, B included: the election write of `T` is reported;
+then `setState(Follower)` and a follower report; then `setState(Candidate)`, with no observer report and no sync;
+then `setState(Leader)` at `T`. The durable facts hold, but the role reported is `follower`. A persistent client
+token can be reused in a later stint. The client cannot revoke an exclusive token that raft holds.
+
+What closes it is a raft-side certificate:
+- a ghost `cd` bundled with main's role half (`roleH`, in `mainOwnAt` and `setState`'s spec), so every step-down
+  hands it to `roleLaw`;
+- the election commit's `imgPost` sets it (from the report's `ar`);
+- `runCandidate`'s election phase carries it to `setState(Leader)`.
+
+That is ~1.2-1.6k lines raft-side, plus B (0.6-1k) and the client (0.8-1.2k): over the 2.3k budget.
+**Lead's decision.**
