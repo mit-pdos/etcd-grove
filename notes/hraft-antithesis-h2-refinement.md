@@ -43,8 +43,9 @@ Go = `examples/dsverify/hraft/examples/antithesis/` and the fork's `raft.go`.
    responder's state at a reply. Six client hooks close it (R1-R6), all generic (trivial for the kit):
    message annotations through the transport (R1, R2), the vote/pre-vote tallies and the commitment
    carrying the response annotations (R3, R4), the RPC's flight token and responder view at `Respond`
-   (R5), a role ghost seen by the observer and the windows (R6). Estimate **3.5-6k lines of raft-proof
-   edits** plus the kit's `rpctransport` generalized (0.5k), 3-5 days with helpers; R4 (commit
+   (R5), a role ghost seen by the observer and the windows (R6); and (found later) pre-vote off (R7) and a
+   snapshot `Create` that may fail (R8). Estimate **4-7k lines of raft-proof
+   edits** (R1-R6 3.5-6k, R7 0.3-0.8k, R8 0.2-0.4k) plus the kit's `rpctransport` generalized (0.5k), 3-5 days with helpers; R4 (commit
    provenance) and R5 (freshness) are the largest and riskiest.
 4. **The report protocol** (§4): the collector's invariant (namespace under `storeN`, so a store wrapper
    can open it inside raft's atomic update) holds the checker's state `S`, `Sim S σ V`'s Iris part (the
@@ -239,13 +240,13 @@ client; the kit instantiates it trivially (`True`), so the existing theorems onl
   role; `State()`'s spec returns the ghost's value. *Why:* `LogStore`'s choice between `LeaderAppend` and
   `StoreEntries`, and `AdoptTerm`/`StartElection`'s role test, read the role the checker holds, which
   must be raft's. ~0.4-0.8k.
-- **R7 Pre-vote off** (found by helper leaf; proposed, awaiting the coordinator). *Today:* raft's
+- **R7 Pre-vote off** (found by helper leaf; approved by the coordinator 2026-11-30: `PreVote` stays in the deployment). *Today:* raft's
   `cfgOk` (`core/Defs.lean`) requires `PreVoteDisabled = false`: `NewRaft`'s spec covers pre-vote on only
   (every kit runs `DefaultConfig`). *With:* the conjunct dropped; `runCandidate`'s `preVoteDisabled` branch
   (straight to `electSelf`) and the handlers' refusal of pre-votes proved. *Why:* the statement's
   deployments with `preVote = false` (Antithesis's `NoPV` configurations). ~0.3-0.8k. (Alternative, a
   statement change: the program always runs pre-vote on.)
-- **R8 Snapshot `Create` may fail** (found by helper leaf; proposed). *Today:* `isSnapStore`
+- **R8 Snapshot `Create` may fail** (found by helper leaf; approved 2026-11-30, on the condition that every implementer of `isSnapStore` still proves it and no client proof relies on `Create`'s success). *Today:* `isSnapStore`
   (`iface/Stores.lean`) has `Create` succeed. *With:* `Create` may return an error, which raft's
   `takeSnapshot`/`installSnapshot` already handle in Go (their proofs gain the branch); existing stores
   meet the stronger form. *Why:* H2's `tracer.NoSnapshots` refuses `Create` (how the program enforces "no
