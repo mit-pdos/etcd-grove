@@ -2011,7 +2011,7 @@ Branch head: `5c3243c54c` + this notes commit.
 - Checked `lc.sh -a` each file; tier ok. Build of record: fk-lean1 `k12a_2026-11-29-20261130-125619`
   (`k8s.dist.TopLevelRobustness`, `k8s.all.TopLevelRobustness`; 14019 jobs, exit 0; fk-lean1 free disk 21 GB).
 
-### START HERE (K12b-34 handoff)
+### (Done by K12b-35) START HERE (K12b-34 handoff)
 1. Baselines and accounting: `k8s_safe_nocrash` is not under a `Link`/`Results`, so `etc/proof_roots.py` does not see
    it: add a `Results.lean` (or list it) and `etc/tcb-collections/k8s-dist.txt` (roots `k8s_safe_nocrash`; needs a full
    `lake build` then `etc/tcb-report.py --collection … --check --update`); `etc/tcb-report.py --check` (no axiom added
@@ -2040,3 +2040,11 @@ Branch head: `85be590b93` + this notes commit.
   `exempt` regex). Fixed (proof edit): both come through `etcdstart`'s Link, already imported; `grpc.WithNoProxy.wp_proof`
   replaced by `etcdstart`'s linked `EtcdGrove.etcdstart.grpc.wp_WithNoProxy`. Gates run 2: see the START HERE.
 - Land request draft: `/shared/tmp/k12/queue.md` (not posted).
+- Gates run 2 at `fc72142df6`: **all passed** (`/shared/tmp/k12/gates.log`; build `20261130-151000-1993116`, 32410 jobs).
+
+### START HERE (K12b-35 handoff)
+1. Ready for the land stop: the coordinator reviews `/shared/tmp/k12/queue.md` (the land request draft) and runs
+   `etc/land.sh` (merge lean again first if it moved; a Perennial pin past `d76fe0fd5` needs the coordinator).
+2. To confirm: the `newKubeClient` bounds-allow entry (K12b-35, as K12a-8's `ConnectRetry`/`AwaitCluster`).
+3. Environment: this worktree builds on this machine (`.lake/packages` a link to /shared/etcd-grove's,
+   `--packages=/shared/tmp/manifest-d76f.json`, `PERENNIAL_DIR=/shared/perennial-d76fe0fd5`).
