@@ -305,6 +305,9 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
       iintro %h; ipureintro; exact ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.2⟩)
   have hQLP0 : ∀ (R : w64) (σ σ' : KVState), (fun (_ : w64) => k8s_dist.plainLD (GF := GF) c γ) R σ ∗
       listP σ σ' ⊢ ⌜kvSameHist σ σ' ∧ σ.rev ≤ σ'.rev⌝ := fun _ σ σ' => k8s_dist.plainLDP_pure c γ σ σ'
+  have hQLr0 : ∀ (R : w64) (σ : KVState), (fun (_ : w64) => k8s_dist.plainLD (GF := GF) c γ) R σ ⊢
+      ⌜σ.rev < 2 ^ 63⌝ := fun _ σ =>
+    (k8s_dist.plainLD_pure c γ σ).trans (by iintro %h; ipureintro; omega)
   by_cases Hok : xs.head? = some (W64 4)
   · -- the prophecy says `EOther`: commit now
     rcases Hgen.2.1 with h0 | h1 | h2 | h3 | h4
@@ -328,8 +331,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
       · iframe Htok Hr1 Hinv Hl0 Hpfxs
       wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True) (fun _ => iprop(True))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
-          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
-        $$ [Htt Hau] as %y ⟨Htt, Hy⟩
+          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0 hQLr0)
+        $$ [Htt Hau] as %y ⟨Htt, Hy, -⟩
       · iframe Htt
         iframe #
         isimp only [if_neg h4k]
@@ -375,8 +378,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iframe Hp Hinv Hl0
       wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(pendTok γ n x ∗ ⧗ 1) (fun _ => iprop(True))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
-          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
-        $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy⟩
+          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0 hQLr0)
+        $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy, -⟩
       · iframe Htt
         iframe #
         isimp only [if_neg h4k]
@@ -423,8 +426,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         iframe Hp Hinv Hl0
       wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(pendTok γ n x ∗ ⧗ 1) (fun _ => iprop(True))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
-          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
-        $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy⟩
+          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0 hQLr0)
+        $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy, -⟩
       · iframe Htt
         iframe #
         isimp only [if_neg h4k]
@@ -464,8 +467,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
       · iframe Hpfxs Hinv Hl0
       wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True) (fun _ => iprop(True))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
-          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
-        $$ [Htt Hmk] as %y ⟨Htt, Hy⟩
+          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0 hQLr0)
+        $$ [Htt Hmk] as %y ⟨Htt, Hy, -⟩
       · iframe Htt
         iframe #
         isimp only [if_neg h4k]
@@ -503,8 +506,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
       · iframe Hpfxs Hinv Hl0
       wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True) (fun _ => iprop(True))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
-          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
-        $$ [Htt HmkQ] as %y ⟨Htt, Hy⟩
+          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0 hQLr0)
+        $$ [Htt HmkQ] as %y ⟨Htt, Hy, -⟩
       · iframe Htt
         iframe #
         isimp only [if_pos h4]
@@ -551,8 +554,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
             ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 ∗
             ⌜OutRevsBelow (2 ^ 61) x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2⌝))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
-          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
-        $$ [Htt Hau] as %y ⟨Htt, Hy⟩
+          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0 hQLr0)
+        $$ [Htt Hau] as %y ⟨Htt, Hy, -⟩
       · iframe Htt
         iframe #
         isimp only [if_neg h4k]
@@ -608,8 +611,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
             ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 ∗
             ⌜OutRevsBelow (2 ^ 61) x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2⌝))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
-          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
-        $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy⟩
+          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0 hQLr0)
+        $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy, -⟩
       · iframe Htt
         iframe #
         isimp only [if_neg h4k]
@@ -666,8 +669,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
             ansOk c (kStep (sentV lD) (sentV lU) x (c.abs σ)).2 ∗
             ⌜OutRevsBelow (2 ^ 61) x (kStep (sentV lD) (sentV lU) x (c.abs σ)).2⌝))
           (fun _ _ => k8s_dist.plainLD c γ) (fun _ => k8s_dist.plainLD c γ) listP okS
-          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0)
-        $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy⟩
+          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp hQL0 hQLP0 hQLr0)
+        $$ [Htt Htok Hr1 Haus] as %y ⟨Htt, Hy, -⟩
       · iframe Htt
         iframe #
         isimp only [if_neg h4k]
@@ -727,8 +730,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
         ipureintro; exact h.1
       wp_apply (wp_callD sp c (sentV lD) (sentV lU) x iprop(True) (fun _ => iprop(True))
           (fun R _ σ => k8s_dist.readQD c γc R σ) (fun _ => k8s_dist.plainLD c γ) listP okS
-          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQr hQL0 hQLP0)
-        $$ [Htt Hmk] as %y ⟨Htt, Hy⟩
+          hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQr hQL0 hQLP0 hQLr0)
+        $$ [Htt Hmk] as %y ⟨Htt, Hy, -⟩
       · iframe Htt
         iframe #
         isimp only [if_neg h4k]
@@ -791,7 +794,8 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
           (fun _ _ => k8s_dist.plainLD c γ) (k8s_dist.listQD c γ γc x tl) listP okS
           hc hrp hdi hvi hAs hse htb hnr hokS hkey' hpp' hx Hgen.2.2.1 Hgen.2.2.2.1 hQp
           (fun R σ => k8s_dist.listQD_callPure c γ γc x tl R σ)
-          (fun R σ σ' => k8s_dist.listQDP_pure c γ γc x tl R σ σ')) $$ [Htt HmkQ] as %y ⟨Htt, Hy⟩
+          (fun R σ σ' => k8s_dist.listQDP_pure c γ γc x tl R σ σ')
+          (fun R σ => (k8s_dist.listQD_pure c γ γc x tl R σ).trans (by iintro %h; ipureintro; omega))) $$ [Htt HmkQ] as %y ⟨Htt, Hy, -⟩
       · iframe Htt
         iframe #
         isimp only [if_pos h4]

@@ -378,6 +378,26 @@ theorem listErr_comp (c : StoreCfg GF DObj) (hc : c.S = driverSpec) (x : Input) 
     · iunfold errCompOk; iright; iexists (.status st []); iframe Hw; ipureintro; simp [expiredV, Hst.1]
     ileft; ipureintro; intro _; right; simp [pinnedReadL, h4, hl]
 
+/-- **`compacted`'s answer with its provenance** (K10-38): `callCompOk` without the list-at-revision-0 disjunct,
+which a caller whose `QL` bounds the revision below `2 ^ 63` excludes (`callCompOk_room`): `callD.spec`'s post. -/
+def callCompP (x : Input) (y : Output) : IProp GF :=
+  iprop(∃ b, errCompOk y.Raw'.Err' b ∗ ⌜b = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝)
+
+instance callCompP_persistent (x : Input) (y : Output) : Persistent (callCompP (GF := GF) x y) := by
+  unfold callCompP; infer_instance
+
+theorem callCompOk_room (x : Input) (QL : w64 → KVState → IProp GF) (y : Output)
+    (hr : ∀ R σ, QL R σ ⊢ ⌜σ.rev < 2 ^ 63⌝) : callCompOk x QL y ⊢ callCompP x y := by
+  iunfold callCompOk
+  iintro ⟨%b, #He, #Hp⟩
+  iunfold callCompP
+  iexists b
+  iframe He
+  icases Hp with (%h | ⟨%h4, %R, %σ, #HQ, %hb⟩)
+  · ipureintro; exact h
+  · ihave %hr' := hr R σ $$ HQ
+    ipureintro; omega
+
 /-- **An error of the store whose outcome is unknown is `EOther`** (see the file header): the
 client's (`clientErrPlain_holds`), not an `InternalError` (the driver's transformer never
 fails: `trErr` is `False`) nor the codec's (none). -/

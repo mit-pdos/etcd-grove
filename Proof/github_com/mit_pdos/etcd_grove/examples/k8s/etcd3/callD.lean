@@ -32,7 +32,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 
 theorem callD.wp_proof (wp_callG : call.specG (GF := GF) (hG := hG)) :
     callD.spec (GF := GF) (hG := hG) := by
-  intro _ _ sp c eD eU x W _ Φu Q QL PL okS hc hrp hdi hvi hAs hse htb hnr hokS hkey hpp hx hvl hD1 hQ hQL hQLP
+  intro _ _ sp c eD eU x W _ Φu Q QL PL okS hc hrp hdi hvi hAs hse htb hnr hokS hkey hpp hx hvl hD1 hQ hQL hQLP hQLr
   have hpfx : c.pfx <+: mkeyL x.Key' := hpp ▸ prepareKeyM_prefix _ _ _ _ _ hkey
   rw [k8s_dist.callPreD_eq]
   iintro %Φ Hpre HΦ
@@ -42,11 +42,10 @@ theorem callD.wp_proof (wp_callG : call.specG (GF := GF) (hG := hG)) :
       (k8s_dist.regP_mkeyL _) hpfx (stepOk_create c (mkeyL x.Key') v (mkObj x) hpfx hdv) Φu)
     (k8s_dist.k8sAuRWD_laws c okS hokS (mkeyL x.Key') (k8s_dist.regP_mkeyL _) _ W Φu)
     (k8s_dist.k8sAuRWD_laws c okS hokS (mkeyL x.Key') (k8s_dist.regP_mkeyL _) _ W Φu)) $$ Hpre
-  iintro !> %y ⟨Htt, Hr, -⟩
+  iintro !> %y ⟨Htt, Hr, #Hc⟩
   iapply HΦ
-  isplitl [Htt]
-  · iexact Htt
-  iexact Hr
+  iframe Htt Hr
+  iapply callCompOk_room x QL y hQLr $$ Hc
 
 end proof
 

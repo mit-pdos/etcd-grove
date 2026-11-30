@@ -8,6 +8,8 @@ gives on the shared KV). A `Get`'s and a list's updates are `call.spec`'s. An in
 `call.specG` (K8-59: `callD.wp_proof`, `Proof/.../etcd3/callD.lean`); `Serve`'s dist proof takes it as its callee. The share admits every
 change (`∀ ch, okS ch`, K8-19): `OpOkD` asks it of each transaction the store fires, and the deployment's
 `/registry/` share has `okS = etcd_dist.pfxOk regP`, which holds of every change.
+K10-38: the post also fixes `compacted`'s answer on the output with its provenance (`callCompP`), from
+`call.specG`'s `callCompOk`, whose list-at-revision-0 disjunct the premise `QL R σ ⊢ ⌜σ.rev < 2 ^ 63⌝` excludes.
 -/
 module
 
@@ -53,6 +55,7 @@ abbrev callD.spec : Prop :=
   (∀ R m σ, Q R m σ ⊢ ⌜kvWf c σ⌝) →
   (∀ R σ, QL R σ ⊢ ⌜kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP regP σ ∧ valsOkP σ⌝) →
   (∀ R σ σ', QL R σ ∗ PL σ σ' ⊢ ⌜kvSameHist σ σ' ∧ σ.rev ≤ σ'.rev⌝) →
+  (∀ R σ, QL R σ ⊢ ⌜σ.rev < 2 ^ 63⌝) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗ k8s.isStore sp c ∗
       globalAddr github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.errDeleteRejected ↦□ eD ∗
@@ -67,7 +70,8 @@ abbrev callD.spec : Prop :=
       ∃ σ : KVState, (if x.Kind' = W64 4 then
           iprop(∃ R : w64, □ QL R σ ∗ ⌜plainOut y = tooLargeL ∨ R = W64 (σ.rev : Int)⌝)
         else callAt x Φ Q σ) ∗
-        ⌜plainOut y = callOut c eD eU x σ⌝ ∗ k8s_correctness.rawOk x y) }}
+        ⌜plainOut y = callOut c eD eU x σ⌝ ∗ k8s_correctness.rawOk x y) ∗
+      callCompP x y }}
 
 end spec
 

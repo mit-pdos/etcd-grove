@@ -46,11 +46,9 @@ theorem call.wp_proof (wp_callG : call.specG (GF := GF) (hG := hG)) :
         (fun σ hw => keysIn_optPut _ _ _ _ _ hpfx σ hw.1)
         (fun σ _ => kvOne_optPut _ _ _ _ σ)) $$ HAU)
     (k8sAuRW_laws c _ _ W Φu) (k8sAuRW_laws c _ _ W Φu)) $$ Hpre
-  iintro !> %y ⟨Htt, Hr, -⟩
+  iintro !> %y ⟨Htt, Hr, #Hc⟩
   iapply HΦ
-  isplitl [Htt]
-  · iexact Htt
-  iexact Hr
+  iframe Htt Hr Hc
 
 end proof
 
