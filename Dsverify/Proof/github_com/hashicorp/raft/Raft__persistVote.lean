@@ -31,7 +31,7 @@ open github_com.hashicorp.raft proto gprot
 theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
     github_com.hashicorp.raft.Raft.persistVote.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s sst g t cs c li lt => by
-  wp_start as ⟨#Hr, Hs, Hpw, Hst, #Hcs, #Hci, %Hpre⟩
+  wp_start as ⟨#Hr, Hs, Hpw, Hst, #Hcs, #Hci, #Ha, %Hpre⟩
   ihave #Hg := pkgGlobals_access $$ Hpkg
   unfold pkgGlobals
   icases Hg with ⟨-, -, ⟨%k1, #Hk1, #Hk1s⟩, ⟨%k2, #Hk2, #Hk2s⟩, -⟩
@@ -43,9 +43,9 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
   obtain ⟨Ht, Hv, Hup⟩ := Hpre
   have Hwt : (W64 (s.term : Int)) = t := by rw [← Ht]; word
   -- the first write: `Set(LastVoteCand, c)`, no step
-  ihave Hwin := set_voteCand_win γ rc i s sst g c Hv
+  ihave Hwin := set_voteCand_win γ rc i s sst g c li lt Hv Hup
     iprop(srvV rc s ∗ stVS rc { sst with bytes := sst.bytes.insert (go!"LastVoteCand" : List w8) c } g)
-    $$ Hdur Hs Hst
+    $$ Hdur Hs Hst Hci Ha
   ihave ⟨HW, HAU⟩ := Hwin $$ []
   · iintro Hs Hst; imodintro; iframe
   wp_auto
@@ -71,7 +71,7 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
     iprop(ghostVar rc.dur.pw 1 (none : Option Pend) ∗ srvV rc { s with vterm := s.term, vcand := c } ∗ voteIs γ i s.term c ∗
       stVS rc { ({ sst with bytes := sst.bytes.insert (go!"LastVoteCand" : List w8) c } : StableAbs) with
         ints := sst.ints.insert (go!"LastVoteTerm" : List w8) (W64 s.term) } g)
-    $$ HInv Hdur Hpw Hs Hst Hci
+    $$ HInv Hdur Hpw Hs Hst Hci Ha
   ihave Hwin2 := Hwin $$ []
   · iintro Hpw Hs Hst Hvo; imodintro; iframe
   imod Hwin2 with ⟨HW, HAU⟩

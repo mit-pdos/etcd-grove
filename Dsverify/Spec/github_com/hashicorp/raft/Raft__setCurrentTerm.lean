@@ -30,6 +30,7 @@ abbrev github_com.hashicorp.raft.Raft.setCurrentTerm.spec : Prop :=
     (tp : TermPend),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst g ∗ tpRes γ (some tp) ∗
+     pendAnn rc.hk i s (.term tp) ∗
      ⌜(tp = .set (uint.nat t) ∧ s.term ≤ uint.nat t) ∨ (tp = .elect ∧ uint.nat t = s.term + 1)⌝ }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setCurrentTerm")) (Val #t))
   {{ RET #(); srvV rc { s with term := uint.nat t } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗

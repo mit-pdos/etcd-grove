@@ -34,7 +34,8 @@ abbrev github_com.hashicorp.raft.Raft.requestVote.spec : Prop :=
      mainOwnAt r γ rc i s st ∗ rtok tid ∗ p ↦ rq ∗ rvReq γ rq c T li lt ∗
      isChanBag (V := RPCResponse) γc rpc.RespChan'
        (rpcRespP RequestVoteResponse.ty
-         (fun q => iprop(∃ rp : RequestVoteResponse, q ↦ rp ∗ rvResp γ rp i c T))) }}
+         (fun q => iprop(∃ rp : RequestVoteResponse, q ↦ rp ∗ rvResp γ rp i c T))) ∗
+     reqAnn rc.hk i (.rv c T li lt) }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"requestVote")) (Val #rpc)) (Val #p))
   {{ RET #(); ∃ (s' : SState) (st' : w32), mainOwnAt r γ rc i s' st' ∗ rtok tid ∗
       ⌜st' = stFollower ∨ (st' = st ∧ s'.term = s.term ∧ s'.log = s.log)⌝ }}

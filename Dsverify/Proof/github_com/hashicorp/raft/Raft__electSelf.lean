@@ -109,6 +109,8 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
   · iframe #; iframe Hsrv Hpw HownS
     isplitl [Hrc]
     · simp only [tpRes]; iexact Hrc
+    isplitl []
+    · unfold pendAnn; itrivial
     · ipureintro; right; exact ⟨rfl, ht⟩
   rw [ht]
   ihave #Himm := isRaft_imm r γ rc i $$ Hr
@@ -206,6 +208,9 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
       icases Hh2 with ⟨%Hhpv, #HhID, #HhAddr⟩
       iStructNamedSuffix RPCHeader "_h"
       wp_auto
+      ihave #HaV : pendAnn rc.hk sv.ID' { s with term := s.term + 1 } (.vote sv.ID' s.log.length (lastTerm s.log))
+        $$ []
+      · unfold pendAnn; ileft; ipureintro; rfl
       wp_apply (wp_persistVote r γ rc sv.ID' { s with term := s.term + 1 } _ g (W64 (s.term : Int) + W64 1)
           h.Addr' sv.ID' s.log.length (lastTerm s.log))
         $$ [Hsrv Hpw HownS] with ⟨Hsrv, Hpw, #Hvote, HownS⟩

@@ -644,10 +644,10 @@ theorem serverR.wp_proof
   -- the stores' contracts over raft's window families
   ihave #HLS0 := disk_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
     wp_DeleteRange wp_StageCommitIndex wp_GetCommitIndex g dp _ _ _ $$ Hd
-  ihave #HLS := rg_isLogStore K j n rg (rcOf K n g gs alb rg.dn) rfl rfl _ _ $$ [HLS0 Ha]
+  ihave #HLS := rg_isLogStore K j n rg (rcOf K n g gs alb rg.dn) rfl rfl rfl _ _ $$ [HLS0 Ha]
   · iframe #
   ihave #HST0 := disk_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set g dp _ _ _ $$ Hd
-  ihave #HST := rg_isStableStore K j n rg (rcOf K n g gs alb rg.dn) rfl _ _ $$ [HST0 Ha]
+  ihave #HST := rg_isStableStore K j n rg (rcOf K n g gs alb rg.dn) rfl rfl _ _ $$ [HST0 Ha]
   · iframe #
   ihave #HSS0 := snaps_isSnapStore wp_Create wp_List wp_SOpen wp_KWrite wp_KClose wp_KCancel wp_KID gs sp
     (rgQc K j n rg) (token rg.γFs) _ (rgQc_hQc K j n rg) $$ [Hsn Heof]

@@ -54,17 +54,17 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
   fun r γ rc i rpc s st tid => by
   wp_start as ⟨#Hr, Hm, Hrpc, Htok⟩
   unfold rpcP aeRpcP
-  icases Hrpc with (⟨%Hrd, (⟨%p, %rq, %snd, %T, %prev, %pt, %ents, %lci, %ss, %γc, %Hc, Hp, Hreq, -, #Hbag⟩ |
-    ⟨%p, %rq, %c, %T, %li, %lt, %γc, %Hc, Hp, Hreq, -, #Hbag⟩ |
-    ⟨%p, %rq, %c, %T, %γc, %Hc, Hp, Hreq, -, #Hbag⟩ |
-    ⟨%p, %rq, %c, %γc, %Hc, Hp, Hreq, -, #Hbag⟩)⟩ | Hisr)
+  icases Hrpc with (⟨%Hrd, (⟨%p, %rq, %snd, %T, %prev, %pt, %ents, %lci, %ss, %γc, %Hc, Hp, Hreq, Hann, #Hbag⟩ |
+    ⟨%p, %rq, %c, %T, %li, %lt, %γc, %Hc, Hp, Hreq, Hann, #Hbag⟩ |
+    ⟨%p, %rq, %c, %T, %γc, %Hc, Hp, Hreq, Hann, #Hbag⟩ |
+    ⟨%p, %rq, %c, %γc, %Hc, Hp, Hreq, Hann, #Hbag⟩)⟩ | Hisr)
   · ihave %Hv := aeReq_ver $$ Hreq
     wp_auto
     wp_apply wp_checkRPCHeader.1 r γ rc i rpc p rq $$ [$Hr $Hp] as Hp
     · ipureintro; exact ⟨Hc, Hv⟩
     rw [Hc]
     wp_auto
-    wp_apply wp_appendEntries $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag] as ⟨%s', %st', Hm, Htok, Hst'⟩
+    wp_apply wp_appendEntries $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag $Hann] as ⟨%s', %st', Hm, Htok, Hst'⟩
     wp_end
     iexists s', st'
     iframe
@@ -79,7 +79,7 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     · ipureintro; exact ⟨Hc, Hv⟩
     rw [Hc]
     wp_auto
-    wp_apply wp_requestVote $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag] as ⟨%s', %st', Hm, Htok, %Hst'⟩
+    wp_apply wp_requestVote $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag $Hann] as ⟨%s', %st', Hm, Htok, %Hst'⟩
     wp_end
     iexists s', st'
     iframe
@@ -92,7 +92,7 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     · ipureintro; exact ⟨Hc, Hv⟩
     rw [Hc]
     wp_auto
-    wp_apply wp_requestPreVote $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag] as ⟨%s', %st', Hm, Htok, %Hst'⟩
+    wp_apply wp_requestPreVote $$ [$Hr $Hm $Htok $Hp $Hreq $Hbag $Hann] as ⟨%s', %st', Hm, Htok, %Hst'⟩
     wp_end
     iexists s', st'
     iframe
@@ -107,7 +107,7 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     · ipureintro; exact ⟨Hc, Hv⟩
     rw [Hc]
     wp_auto
-    wp_apply wp_timeoutNow $$ [$Hr $Hm $Htok $Hp $Hbag] as ⟨Hm, Htok⟩
+    wp_apply wp_timeoutNow $$ [$Hr $Hm $Htok $Hp $Hbag $Hann] as ⟨Hm, Htok⟩
     wp_end
     iexists s, stCandidate
     iframe

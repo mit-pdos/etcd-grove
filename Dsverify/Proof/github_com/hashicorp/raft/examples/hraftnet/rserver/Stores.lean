@@ -164,14 +164,15 @@ theorem bootLend_armedP (rg : RG) : bootLend (GF := GF) rg ∗ armedP rg ⊢ Fal
   exact absurd H (by decide)
 
 /-- Raft's log window depends on its context only through `dur` and `fx`. -/
-theorem logWin_dur (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.dur = rc'.dur) (hfx : rc.fx = rc'.fx) :
+theorem logWin_dur (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.dur = rc'.dur) (hfx : rc.fx = rc'.fx)
+    (hhk : rc.hk = rc'.hk) :
     logWin γ rc i = logWin γ rc' i := by
-  cases rc; cases rc'; simp only at h hfx; subst h hfx; rfl
+  cases rc; cases rc'; simp only at h hfx hhk; subst h hfx hhk; rfl
 
 /-- Raft's stable window depends on its context only through `dur`. -/
-theorem stWin_dur (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.dur = rc'.dur) :
+theorem stWin_dur (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.dur = rc'.dur) (hhk : rc.hk = rc'.hk) :
     stWin γ rc i = stWin γ rc' i := by
-  cases rc; cases rc'; simp only at h; subst h; rfl
+  cases rc; cases rc'; simp only at h hhk; subst h hhk; rfl
 
 /-- Raft's snapshot close obligation depends on its context only through `snapP` and `dur` (sw's `snapWin`). -/
 theorem snapWin_snapP (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.snapP = rc'.snapP)
@@ -181,12 +182,13 @@ theorem snapWin_snapP (γ : GNames) (rc rc' : RCtx GF) (i : SID) (h : rc.snapP =
 /-- **The disk's log contract over raft's family**, once armed, at any raft context with the generation's `dur`
 and the exact `FirstIndex` (`fx`). -/
 theorem rg_isLogStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc : rc.dur = rg.dn) (hfx : rc.fx = true)
+    (hhk : rc.hk = RaftHooks.trivial)
     (x : GoInterfaceOk) (own : LogAbs → IProp GF) :
     isLogStore x own (rgWl K j n rg) ∗ armedP rg ⊢ isLogStore x own (logWin (K.γs n) rc (sidJ j)) := by
   iintro ⟨#H, #Ha⟩
   iapply isLogStore_conv $$ [H]
   iframe H
-  rw [logWin_dur (K.γs n) rc (rcW K n rg.dn) (sidJ j) hrc hfx]
+  rw [logWin_dur (K.γs n) rc (rcW K n rg.dn) (sidJ j) hrc hfx hhk]
   iintro !> %op
   unfold rgWl
   isplitr
@@ -197,12 +199,12 @@ theorem rg_isLogStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc : rc
 
 /-- **The disk's stable contract over raft's family**, once armed. -/
 theorem rg_isStableStore (K : HK GF) (j n : Nat) (rg : RG) (rc : RCtx GF) (hrc : rc.dur = rg.dn)
-    (x : GoInterfaceOk) (own : StableAbs → IProp GF) :
+    (hhk : rc.hk = RaftHooks.trivial) (x : GoInterfaceOk) (own : StableAbs → IProp GF) :
     isStableStore x own (rgWs K j n rg) ∗ armedP rg ⊢ isStableStore x own (stWin (K.γs n) rc (sidJ j)) := by
   iintro ⟨#H, #Ha⟩
   iapply isStableStore_conv $$ [H]
   iframe H
-  rw [stWin_dur (K.γs n) rc (rcW K n rg.dn) (sidJ j) hrc]
+  rw [stWin_dur (K.γs n) rc (rcW K n rg.dn) (sidJ j) hrc hhk]
   iintro !> %op
   unfold rgWs
   isplitr

@@ -1167,6 +1167,27 @@ def pendHyps (γ : GNames) (i : SID) (s : SState) : Pend → IProp GF
   | .vote c li lt => candIs γ c s.term li lt
   | .term tp => tpRes γ (some tp)
 
+/-- (#68 H2b, hook R1) **The client's tokens a write's window carries** (`hk.net`, from the message
+that justified the step), over the protocol state `s`: the vote for `c ≠ i` (both vote writes) the
+vote token of `c`'s election in `s.term`, a term step adopting `t > s.term` some server's term token of
+`t`. (A store wrapper that reports the write learns them from the window.) -/
+def pendAnn (hk : RaftHooks GF) (i : SID) (s : SState) : Pend → IProp GF
+  | .vote c li lt => iprop(⌜c = i⌝ ∨ hk.net.vote c s.term li lt)
+  | .term (.set t) => iprop(⌜t = s.term⌝ ∨ ∃ j : SID, hk.net.term j t)
+  | _ => iprop(True)
+
+instance pendAnn_persistent (hk : RaftHooks GF) i s p : Persistent (pendAnn (GF := GF) hk i s p) := by
+  unfold pendAnn; rcases p with _ | _ | _ | _ | _ | _ | (_ | _) <;> infer_instance
+
+/-- (#68 H2b) A step without client tokens. -/
+theorem pendAnn_true (hk : RaftHooks GF) (i : SID) (s : SState) (p : Pend)
+    (h : (∀ c li lt, p ≠ .vote c li lt) ∧ ∀ t, p ≠ .term (.set t)) : ⊢ pendAnn (GF := GF) hk i s p := by
+  rcases p with _ | _ | _ | _ | _ | ⟨c, li, lt⟩ | (⟨t⟩ | _)
+  all_goals first
+    | exact absurd rfl (h.1 _ _ _)
+    | exact absurd rfl (h.2 _)
+    | (unfold pendAnn; iintro; itrivial)
+
 /-- (hraft_robust, R2) A quarter of the main goroutine's view of its state (`srvV` is two of them). -/
 def srvVq (rc : RCtx GF) (s : SState) : IProp GF :=
   ghostVar rc.dur.sv (1 : Qp).half.half (s, (none : Option TermPend), (none : Option DiscPend))
@@ -1204,7 +1225,7 @@ changes it), and the law's premises over `s`. The write's caller lends it (the c
 write's atomic update gives it back, and the store's crash lemma, if the new contents survived. -/
 def winRes (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) : IProp GF :=
   iprop(ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
-    pendHyps γ i s p ∗ ⌜pendPre γ i s p⌝)
+    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝)
 
 /-- (stage 3) **The FSM goroutine's answer to a snapshot request** `f` (`fsmSnapshotCh`): nil with the
 request's fields set to the FSM's position `x ≥ 1` (the end of an item it processed, `batchEnd`), its
@@ -1358,11 +1379,13 @@ def logWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : LogOp) : IProp GF :=
 /-- (hraft_robust) **Raft's window family for its stable store** (`isStableStore`'s `Ws`): the vote's second
 write and the term writes lend `winRes`; the vote's first write (`LastVoteCand`) lends a quarter of the main
 goroutine's view at a state that has not voted in its term (hraft_robust lo, r6x R7: so a crash keeping the new
-candidate keeps `voteMatches`, `dead_voteCand`). -/
+candidate keeps `voteMatches`, `dead_voteCand`), (#68 H2b) with the candidate's election in that term, not
+behind the log, and the client's vote token (`pendAnn`). The windows carry the client's tokens (`pendAnn`). -/
 def stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
   iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winRes γ rc i s p) ∨
     (∃ (vb : List w8) (s : SState), ⌜op = .set (go!"LastVoteCand" : List w8) vb ∧ s.vterm < s.term⌝ ∗
-      srvVq rc s) ∨
+      srvVq rc s ∗ (∃ li lt : Nat, candIs γ vb s.term li lt ∗ ⌜upToDate li lt s.log⌝ ∗
+        pendAnn rc.hk i s (.vote vb li lt))) ∨
     (∃ (kb : List w8) (v : w64) (D : StableAbs) (g : w64),
       ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v⌝ ∗ stVq rc D g ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))

@@ -419,6 +419,10 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           have hgt : s0.term + 1 < uint.nat rp.Term' := by word
           icases Hterm with (%Heq | ⟨#Hok, #Hpann⟩)
           · exfalso; omega
+          icases Hpann with ⟨%pj, #Hpa⟩
+          iunfold respAnn at Hpa
+          icases Hpa with ⟨(%Hpeq | #HpT), -⟩
+          · exfalso; omega
           icases mainOwnAt_split r γ rc i s stCandidate $$ Hm with
             ⟨%cfg', %ccfg', %cidx', %li', Hcfgs, -, -, Hst, Hm⟩
           wp_apply (wp_setState r γ rc i stCandidate (W32 0) s) $$ [Hst Htok] with ⟨Hst, -, Htok⟩
@@ -434,6 +438,8 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           · iframe; iframe #
             isplitl []
             · simp only [tpRes]; iframe #
+            isplitl []
+            · unfold pendAnn; iright; iexists pj; iexact HpT
             · ipureintro; left; exact ⟨rfl, by omega⟩
           ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw
           · ipureintro; decide
@@ -507,7 +513,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
       inext
       iintro %v Hv
       unfold voteP
-      icases Hv with ⟨%rp, %j, Hrp, Htokj, %Hj, #Hto, Hgr, -⟩
+      icases Hv with ⟨%rp, %j, Hrp, Htokj, %Hj, #Hto, Hgr, #Hvann⟩
       wp_auto
       icases mainOwnAt_srv r γ rc i s stCandidate $$ Hm with ⟨Hsrv, Hm⟩
       iapply wp_ncfupd _ _ rfl
@@ -523,6 +529,10 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
       wp_if_destruct
       · -- a newer term: step down
         have hgt : s.term < uint.nat rp.Term' := by word
+        icases Hvann with (%Hvl | ⟨%vli, %vlt, #Hva⟩)
+        · exfalso; have := Hvl.1; omega
+        iunfold respAnn at Hva
+        icases Hva with ⟨#HvT, -⟩
         icases mainOwnAt_split r γ rc i s stCandidate $$ Hm with
           ⟨%cfg', %ccfg', %cidx', %li', Hcfgs, -, -, Hst, Hm⟩
         wp_apply (wp_setState r γ rc i stCandidate (W32 0) s) $$ [Hst Htok] with ⟨Hst, -, Htok⟩
@@ -538,6 +548,8 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         · iframe; iframe #
           isplitl []
           · simp only [tpRes]; iframe #
+          isplitl []
+          · unfold pendAnn; iright; iexists j; iexact HvT
           · ipureintro; left; exact ⟨rfl, by omega⟩
         ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw
         · ipureintro; decide
