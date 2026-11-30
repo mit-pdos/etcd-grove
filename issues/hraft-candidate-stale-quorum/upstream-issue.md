@@ -23,6 +23,10 @@ voters of the [latest configuration](https://github.com/hashicorp/raft/blob/dd43
 [check in `appendEntries`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L1480) does not make a candidate from a leadership transfer step down for an
 AppendEntries of its own term, so `c` stores the entry adding `n5` while it is in its pre-vote.
 
+That missing step-down is #759, which reports it for the disruption it causes. Fixing #759 would block this
+schedule, but not the stale `votesNeeded`: the votes should be counted against the configuration whose voters
+`electSelf` asks.
+
 `TestRaft_CandidateQuorumAfterConfigurationChange`
 ([`raft_test.go`](https://github.com/zeldovich/hashicorp-raft/blob/repro/hraft-candidate-stale-quorum/raft_test.go#L2356-L2438)) runs these
 steps on one server, answering its RPCs by hand. On `main` (dd4346d) it fails:
