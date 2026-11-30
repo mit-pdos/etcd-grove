@@ -173,7 +173,14 @@ func round(t *testing.T, i int, bin string) {
 			cmdEnv = append(cmdEnv, k+"="+v)
 		}
 	}
-	cfg := robust.Config{Crash: robust.CrashKill, CrashPause: ms("ANT_CRASH_MS", 4000), Downtime: ms("ANT_DOWN_MS", 1500),
+	// ANT_VERIFIED=1: the verified program's servers (antithesis.Server: in-memory stores, never
+	// crashed).
+	verified := os.Getenv("ANT_VERIFIED") == "1"
+	crashPause := ms("ANT_CRASH_MS", 4000)
+	if verified {
+		crashPause = 0
+	}
+	cfg := robust.Config{Crash: robust.CrashKill, CrashPause: crashPause, Downtime: ms("ANT_DOWN_MS", 1500),
 		Netns: true, NetPause: ms("ANT_PAUSE_MS", 1500), NetHold: ms("ANT_HOLD_MS", 1000),
 		Deadline: time.Duration(envInt("ANT_DEADLINE_S", 300)) * time.Second, FaultsAtStart: true}
 	r, err := robust.NewRun(cfg, robust.Command{Path: bin, Env: cmdEnv}, net, work)
@@ -190,6 +197,9 @@ func round(t *testing.T, i int, bin string) {
 			t.Fatal(err)
 		}
 		rs.Args = []string{names[k], rs.Dir}
+		if verified {
+			rs.Args = []string{names[k]}
+		}
 		groups = append(groups, g)
 	}
 	// The collector first (it serves until killed), then the servers, the clients, the

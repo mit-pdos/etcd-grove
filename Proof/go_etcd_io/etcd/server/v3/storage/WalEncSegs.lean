@@ -108,6 +108,9 @@ theorem opDs_noCrc (M : WalMarshal) (o : WalOp) : ∀ p ∈ opDs M o, p.1 ≠ cr
   | snap m al =>
     simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at hp
     subst hp; exact absurd ht (by simp only; decide)
+  | drop h =>
+    simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at hp
+    subst hp; exact absurd ht (by simp only; decide)
 
 theorem segsDs_crcOk (M : WalMarshal) (md : List w8) :
     ∀ (first : Bool) (P : WalHist) (Ss : List WalHist),

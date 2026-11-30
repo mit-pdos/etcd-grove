@@ -71,7 +71,7 @@ def leaderOwnM (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat)
       (rmap : GMap SID Loc) (nt : GoMap) (sd : GoChan) (n0 : Nat),
     leaderIs γ T i ∗ len0Is γ T n0 ∗
     r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ notifyChan cc ∗
-    r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ i T cm ∗
+    r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ rc i T cm ∗
     r.[Raft, go!"leaderState"].[leaderState, go!"inflight"] ↦ infl ∗
     infl ↦* fs.map InflightItem.f ∗ ownSliceCap Loc infl (DFrac.own 1) ∗
     ⌜(fs.map InflightItem.k).Pairwise (· < ·)⌝ ∗
@@ -104,7 +104,7 @@ theorem leaderOwnM_fields (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : 
     leaderOwnM r γ rc i T P L ⊢ ∃ (cc sd : GoChan) (cm : Loc),
       r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ notifyChan cc ∗
       r.[Raft, go!"leaderState"].[leaderState, go!"stepDown"] ↦ sd ∗ notifyChan sd ∗
-      r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ i T cm ∗
+      r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ rc i T cm ∗
       (r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc -∗
        r.[Raft, go!"leaderState"].[leaderState, go!"stepDown"] ↦ sd -∗
        r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm -∗ leaderOwnM r γ rc i T P L) := by
@@ -149,15 +149,15 @@ theorem ml_obs_ne_leader (st : w32) (h : st ≠ stLeader) :
   exact h (go.IntoValInj.intoVal_inj hv)
 
 include sem package_sem in
-theorem ml_obsArg_follower (γ : GNames) (i : SID) (s : SState) :
-    ⊢ obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #stFollower) := by
+theorem ml_obsArg_follower {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
+    ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #stFollower) := by
   have h := ml_obs_ne_leader (GF := GF) stFollower (by decide)
   exact obsArg_other γ i s _ h (fun v hv => ⟨_, ((interface_mkOk_inj _ _ _ _).1 hv).2.symm⟩)
 
 /-- `setState(Follower)` on `mainOwnAt`: the state half of `mainOwnAt` for any `st`. -/
 theorem ml_mainOwnAt_state' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
-    mainOwnAt r γ rc i s st ⊢ ghostVar rc.names.state (1 : Qp).half st ∗
-      (∀ st', ghostVar rc.names.state (1 : Qp).half st' -∗ ⌜st' ≠ stLeader⌝ -∗
+    mainOwnAt r γ rc i s st ⊢ ghostVar rc.dur.role (1 : Qp).half st ∗
+      (∀ st', ghostVar rc.dur.role (1 : Qp).half st' -∗ ⌜st' ≠ stLeader⌝ -∗
         mainOwnAt r γ rc i s st') := by
   unfold mainOwnAt
   iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, %H4, H5, Hst, -, H7⟩

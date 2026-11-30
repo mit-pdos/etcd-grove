@@ -6,14 +6,15 @@ the restart takes is `tRelW` (created, `cd`'s mark synced and the WAL named; or 
 newest valid pair `(idx, term)`, then at most two attempts (`Repair` once between them), each storing the
 oracle with `idx` appended to its opens (`storeOracle`; the open raises `d.unl` within the new opens bound,
 `tCandOk_open`) before `Open`, then `ReadAll`; a failed `ReadAll` is followed by `Close` (`Close.spec` (state `failed`))
-and `Repair`. Every update leaves `d`'s history and read position as they are.
+and `Repair`; a successful one by `RecordSnapshotDrop` (R3-38: the drop record the read left pending appended,
+`tInv_dropAu`; on its error the handle is dropped, as after a failed `Save`). No update moves `d`'s read position.
 
 The post, whatever the result: the oracle `tWithOpens o l` (at most two opens appended) stored and the
-program's halves of the ghost state at it and at the WAL state `od'` (`od` with `unl` raised), still accounted
-for by `cd`. On `readOK` (0): the WAL is there (`od = some d`), and the read `c`, which an image `img` of `cd`'s
-history, the WAL's model, reads from
-the purged prefix 0 (`tRead img = some c`); the open handle and the WAL's facts `ReadAll` gives; `Open`'s half
-of the call permission. On a failure: nothing more (the member is down).
+program's halves of the ghost state at it and at the WAL state `od'` (`od` with `unl` raised, perhaps the
+drop record appended), still accounted for by `cd`. On `readOK` (0): the WAL is there (`od' = some d`), the read `c`,
+which an image `img` of `cd`'s history reads from the purged prefix 0 (`tRead img = some c`), and the WAL's
+model is the image's restart history (`tRestartHist img`); the open handle and the WAL's facts at its new
+length; `Open`'s half of the call permission. On a failure: nothing more (the member is down).
 
 Premises: `m` is not nil (`restartRead`'s `if m != nil`; the caller allocated it); the paths are the
 area's (`tWalPathsOk`); the history `ReadAll` reads reads back
@@ -74,16 +75,16 @@ abbrev restartRead.spec : Prop :=
       m.[member, go!"orPath"] ↦ tOrPath e.orDir ∗
       ∃ (v' : oracle) (l : List w64) (od' : Option WalDur), m.[member, go!"o"] ↦ v' ∗
       oracleRep v' (tWithOpens o l) ∗ tOrOwn γ (tWithOpens o l) none ∗ tWalOwn γ od' ∗
-      ⌜l.length ≤ 2 ∧ Option.Rel (fun d d' => d'.H = d.H ∧ d'.cut = d.cut ∧
-        tCandOk (tWithOpens o l) cd d') od od'⌝ ∗
+      ⌜l.length ≤ 2 ∧ Option.Rel (fun d d' => d'.cut = d.cut ∧ tCandOk (tWithOpens o l) cd d') od od'⌝ ∗
       if st = W64 0 then
-        tPerm (GF := GF) e (1 : Qp).half ∗ ∃ (c : TContents) (d : WalDur), ⌜od = some d⌝ ∗
+        tPerm (GF := GF) e (1 : Qp).half ∗ ∃ (c : TContents) (d : WalDur), ⌜od' = some d⌝ ∗
         contentsRep vc c ∗
-        ⌜∃ img ∈ tImgs (tCandHist o cd) (tCandMark o cd), d.H.map WalOpG.toM = img.map absOp ∧
-          tRead img = some c⌝ ∗
-        walOpenWF (W := W) (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) ∗
-        WalFs.walPurgeW (W := W) w (tWalDir e.area) ∗ WalFs.walLenLb (W := W) w (tWalDir e.area) d.H.length ∗
-        WalFs.walSyncedLb (W := W) (tWalDir e.area) d.H.length ∗ WalFs.walNamed (W := W) (tWalDir e.area)
+        ⌜∃ img ∈ tImgs (tCandHist o cd) (tCandMark o cd),
+          walImg ((tCandHist o cd).map absOp) (tCandMark o cd) (img.map absOp) ∧
+          d.H.map WalOpG.toM = (tRestartHist img).map absOp ∧ tRead img = some c⌝ ∗
+        walOpenWFI (W := W) (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) 0 ∗
+        WalFs.walPurgeW (W := W) w (tWalDir e.area) ∗ WalFs.walLenLb (W := W) w (tWalDir e.area) 0 d.H.length ∗
+        WalFs.walSyncedLb (W := W) (tWalDir e.area) 0 d.H.length ∗ WalFs.walNamed (W := W) (tWalDir e.area) 0
       else True }}
 
 end spec

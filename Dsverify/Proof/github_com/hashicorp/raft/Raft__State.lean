@@ -29,6 +29,15 @@ open github_com.hashicorp.raft proto
 theorem github_com.hashicorp.raft.Raft.State.wp_proof
     (wp_getState : github_com.hashicorp.raft.raftState.getState.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.State.spec (GF := GF) (hG := hG) := by
+  constructor
+  · intro r γ rc i st
+    wp_start as ⟨#Hr, Hq⟩
+    ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
+    wp_auto
+    unfold roleW
+    wp_apply wp_getState.1 $$ [$Hsc $Hq] as Hq
+    iapply HΦ
+    iexact Hq
   intro r γ rc i
   wp_start as #Hr
   ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr

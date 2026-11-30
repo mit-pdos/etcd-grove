@@ -8,14 +8,24 @@ do not edit by hand.
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.Link
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.APITimeout
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.AddrOk
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.AdminTarget
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.BootConfiguration
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Client
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Deployment__Addrs
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.KitCodec
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.KitProof
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Listen
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Orch
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Peers
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Register
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.RemoteCheck
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Rnd
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Server
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.ServerAddr
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.ServerConns
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.ServerID
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Sys__op
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Sys__try
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.WellFormed
@@ -209,6 +219,21 @@ open github_com.mit_pdos.etcd_grove.examples.lib.remote (RemoteGS)
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+
+theorem hraftnet.wp_apiTimeout : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.apiTimeout.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.apiTimeout.wp_proof
+
+theorem hraftnet.wp_APITimeout : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.APITimeout.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.APITimeout.wp_proof hraftnet.wp_apiTimeout
+
+end link
+
+section link
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
@@ -221,11 +246,20 @@ theorem hraftnet.wp_decimal : _root_.Perennial.github_com.hashicorp.raft.example
 theorem hraftnet.wp_AddrOk : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.AddrOk.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.AddrOk.wp_proof hraftnet.wp_decimal
 
-theorem hraftnet.Deployment.wp_Addrs : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.Addrs.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.Addrs.wp_proof
+end link
 
-theorem hraftnet.wp_WellFormed : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.WellFormed.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.WellFormed.wp_proof hraftnet.Deployment.wp_Addrs hraftnet.wp_AddrOk
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+
+theorem hraftnet.wp_rnd : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rnd.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rnd.wp_proof
+
+theorem hraftnet.wp_serverID : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.serverID.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.serverID.wp_proof
 
 end link
 
@@ -254,9 +288,46 @@ variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 
-theorem hraftnet.wp_apiTimeout : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.apiTimeout.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.apiTimeout.wp_proof
+theorem hraftnet.wp_adminTarget : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.adminTarget.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.adminTarget.wp_proof hraftnet.wp_rnd hraftnet.wp_serverID hraftnet.wp_apiTimeout hraftnet.rpctransport.Conn.wp_Call
+
+theorem hraftnet.wp_AdminTarget : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.AdminTarget.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.AdminTarget.wp_proof hraftnet.wp_adminTarget
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+
+theorem hraftnet.wp_serverAddr : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.serverAddr.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.serverAddr.wp_proof
+
+theorem hraftnet.wp_bootConfiguration : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.bootConfiguration.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.bootConfiguration.wp_proof hraftnet.wp_serverID hraftnet.wp_serverAddr
+
+theorem hraftnet.wp_BootConfiguration : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.BootConfiguration.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.BootConfiguration.wp_proof hraftnet.wp_bootConfiguration
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+
+theorem hraftnet.Deployment.wp_Addrs : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.Addrs.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Deployment.Addrs.wp_proof
+
+theorem hraftnet.wp_WellFormed : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.WellFormed.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.WellFormed.wp_proof hraftnet.Deployment.wp_Addrs hraftnet.wp_AddrOk
 
 end link
 
@@ -344,9 +415,6 @@ variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
 theorem hraftnet.wp_attempt : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.attempt.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.attempt.wp_proof
 
-theorem hraftnet.wp_rnd : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rnd.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rnd.wp_proof
-
 end link
 
 section link
@@ -404,6 +472,21 @@ variable [NaInvG GF]
 
 theorem hraftnet.wp_Client : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Client.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Client.wp_proof hraftnet.wp_WellFormed hraftnet.wp_client
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+
+theorem hraftnet.wp_listen : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.listen.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.listen.wp_proof _root_.Perennial.net.Listen.wp_proof
+
+theorem hraftnet.wp_Listen : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Listen.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Listen.wp_proof hraftnet.wp_listen
 
 end link
 
@@ -469,53 +552,6 @@ variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
 theorem hraftnet.wp_adminMethods : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.adminMethods.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.adminMethods.wp_proof
 
-end link
-
-section link
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
-
-theorem hraftnet.wp_serverID : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.serverID.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.serverID.wp_proof
-
-end link
-
-section link
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
-variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
-
-theorem hraftnet.wp_adminTarget : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.adminTarget.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.adminTarget.wp_proof hraftnet.wp_rnd hraftnet.wp_serverID hraftnet.wp_apiTimeout hraftnet.rpctransport.Conn.wp_Call
-
-end link
-
-section link
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
-
-theorem hraftnet.wp_serverAddr : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.serverAddr.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.serverAddr.wp_proof
-
-end link
-
-section link
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
-variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
-
 theorem hraftnet.wp_admin : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.admin.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.admin.wp_proof hraftnet.wp_serverConns hraftnet.wp_adminMethods hraftnet.wp_rnd hraftnet.wp_adminTarget hraftnet.wp_serverID hraftnet.wp_serverAddr hraftnet.wp_apiTimeout hraftnet.rpctransport.Conn.wp_Call
 
@@ -573,8 +609,38 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
 
-theorem hraftnet.wp_listen : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.listen.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.listen.wp_proof _root_.Perennial.net.Listen.wp_proof
+theorem hraftnet.wp_peers : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.peers.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.peers.wp_proof hraftnet.wp_serverAddr
+
+theorem hraftnet.wp_Peers : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Peers.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Peers.wp_proof hraftnet.wp_peers
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+variable [π : NetProtoGS] [rsem : github_com.hashicorp.raft.Assumptions]
+variable [ρ : github_com.mit_pdos.etcd_grove.examples.lib.remote.RemoteGS]
+variable [NaInvG GF]
+
+theorem hraftnet.wp_RemoteCheck : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.RemoteCheck.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.RemoteCheck.wp_proof hraftnet.wp_remoteCheck
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+
+theorem hraftnet.wp_Rnd : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Rnd.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Rnd.wp_proof hraftnet.wp_rnd
 
 end link
 
@@ -602,9 +668,6 @@ variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
 theorem hraftnet.wp_raftConfig : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.raftConfig.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.raftConfig.wp_proof _root_.Perennial.EtcdGrove.raft.wp_DefaultConfig hraftnet.wp_rnd hraftnet.wp_serverID
 
-theorem hraftnet.wp_peers : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.peers.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.peers.wp_proof hraftnet.wp_serverAddr
-
 end link
 
 section link
@@ -620,18 +683,6 @@ theorem hraftnet.rpctransport.wp_New : _root_.Perennial.github_com.hashicorp.raf
 
 theorem hraftnet.rpctransport.Transport.wp_Receiver : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Receiver.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Receiver.wp_proof
-
-end link
-
-section link
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
-variable [go_gctx : GoGlobalContext]
-variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
-variable [sem : go.Semantics]
-variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
-
-theorem hraftnet.wp_bootConfiguration : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.bootConfiguration.spec (GF := GF) (hG := hG) :=
-  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.bootConfiguration.wp_proof hraftnet.wp_serverID hraftnet.wp_serverAddr
 
 end link
 
@@ -1080,6 +1131,43 @@ theorem hraftnet.wp_server : _root_.Perennial.github_com.hashicorp.raft.examples
 
 theorem hraftnet.wp_Server : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Server.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.Server.wp_proof hraftnet.wp_WellFormed hraftnet.wp_server
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+
+theorem hraftnet.wp_ServerAddr : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.ServerAddr.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.ServerAddr.wp_proof hraftnet.wp_serverAddr
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+variable [π : Net.NetProtoGS]
+
+theorem hraftnet.wp_ServerConns : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.ServerConns.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.ServerConns.wp_proof hraftnet.wp_serverConns
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
+
+theorem hraftnet.wp_ServerID : _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.ServerID.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.ServerID.wp_proof hraftnet.wp_serverID
 
 end link
 

@@ -88,25 +88,39 @@ instance aeReq_persistent γ rq snd T prev pt ents lci ss :
 instance aeResp_persistent γ rp j T k hb ss : Persistent (aeResp (GF := GF) γ rp j T k hb ss) := by
   unfold aeResp hdrOk respWit; infer_instance
 
-/-- The voters of `Q` (each with a match index `≥ k > 0`) acknowledged at least `k` in `T`, or
-received a valid install of `T` whose commit index is at least `k` (stage 3). -/
-theorem acks_of_matches (γ : GNames) (T : Nat) (mm : GMap SID w64) (Q : List SID) (k : Nat)
-    (hQ : ∀ j ∈ Q, ∃ m, mm.lookup j = some m ∧ k ≤ uint.nat m ∧ 0 < uint.nat m) :
-    ([∗map] j ↦ m ∈ mm, ⌜m = W64 0⌝ ∨ ackIs (GF := GF) γ j T (uint.nat m) ∨ lciOk γ T (uint.nat m)) ⊢
-      [∗list] j ∈ Q, ∃ m, ⌜k ≤ m⌝ ∗ (ackIs γ j T m ∨ lciOk γ T m) := by
+/-- The voters of `Q` (each with a match index `≥ k > 0`) have a justified match index (`matchJ`: an
+acknowledgement in `T`, or (stage 3) a valid install of `T`) of at least `k`. -/
+theorem acks_of_matches (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (mm : GMap SID w64) (Q : List SID)
+    (k : Nat) (hQ : ∀ j ∈ Q, ∃ m, mm.lookup j = some m ∧ k ≤ uint.nat m ∧ 0 < uint.nat m) :
+    ([∗map] j ↦ m ∈ mm, ⌜m = W64 0⌝ ∨ matchJ (GF := GF) γ rc i j T (uint.nat m)) ⊢
+      [∗list] j ∈ Q, ∃ m, ⌜k ≤ m⌝ ∗ matchJ γ rc i j T m := by
   iintro #H
-  iapply BigSepL.bigSepL_intro (P := iprop(□ ([∗map] j ↦ m ∈ mm, ⌜m = W64 0⌝ ∨ ackIs (GF := GF) γ j T (uint.nat m) ∨ lciOk γ T (uint.nat m))))
+  iapply BigSepL.bigSepL_intro (P := iprop(□ ([∗map] j ↦ m ∈ mm, ⌜m = W64 0⌝ ∨ matchJ (GF := GF) γ rc i j T (uint.nat m))))
   · intro idx j hj
     obtain ⟨m, hm, hkm, hpos⟩ := hQ j (List.mem_of_getElem? hj)
     iintro #H
-    ihave #Hj := BigSepM.bigSepM_lookup (Φ := fun j m => iprop(⌜m = W64 0⌝ ∨ ackIs (GF := GF) γ j T (uint.nat m) ∨ lciOk γ T (uint.nat m))) (m := mm) hm $$ H
-    icases Hj with (%h0 | #Ha | #Ha)
+    ihave #Hj := BigSepM.bigSepM_lookup (Φ := fun j m => iprop(⌜m = W64 0⌝ ∨ matchJ (GF := GF) γ rc i j T (uint.nat m))) (m := mm) hm $$ H
+    icases Hj with (%h0 | #Ha)
     · exfalso; subst h0; simp at hpos
     · iexists (uint.nat m); isplitr; · ipureintro; exact hkm
-      ileft; iexact Ha
-    · iexists (uint.nat m); isplitr; · ipureintro; exact hkm
-      iright; iexact Ha
+      iexact Ha
   iexact H
+
+/-- (#68 R4) A quorum's justified match indexes, as `gprot.commit_or_snap` takes them (an acknowledgement
+or (stage 3) a valid install's commit index). -/
+theorem ledQ_raft (γ : GNames) (rc : RCtx GF) (i : SID) (T k : Nat) (Q : List SID) :
+    ([∗list] j ∈ Q, ∃ m, ⌜k ≤ m⌝ ∗ matchJ (GF := GF) γ rc i j T m) ⊢
+      [∗list] j ∈ Q, ∃ m, ⌜k ≤ m⌝ ∗ (ackIs γ j T m ∨ lciOk γ T m) := by
+  apply BigSepL.bigSepL_mono
+  intro _ j _
+  iintro ⟨%m, %hm, H⟩
+  iexists m
+  isplitr; · ipureintro; exact hm
+  unfold matchJ
+  icases H with (⟨-, #H⟩ | ⟨#H, -⟩ | ⟨#H, -⟩)
+  · ileft; iexact H
+  · ileft; iexact H
+  · iright; iexact H
 
 set_option synthInstance.maxSize 10000 in
 set_option synthInstance.maxHeartbeats 2000000 in
@@ -118,8 +132,8 @@ theorem notifyChan_bag (ch : Loc) :
   unfold notifyChan; exact .rfl
 
 /-- An observation whose data is not a `RaftState` value carries no protocol facts. -/
-theorem obsArg_named (γ : GNames) (i : SID) (st : SState) (ty : go.GoType) (v : val)
-    (hty : ty ≠ RaftState.ty) : ⊢ obsArg (GF := GF) γ i st (interface.mkOk ty v) := by
+theorem obsArg_named {hk : RaftHooks GF} (γ : GNames) (i : SID) (st : SState) (ty : go.GoType) (v : val)
+    (hty : ty ≠ RaftState.ty) : ⊢ obsArg (GF := GF) γ hk i st (interface.mkOk ty v) := by
   apply obsArg_other
   · intro h; unfold leaderObs at h
     simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at h
@@ -167,7 +181,7 @@ theorem replShared_core (r : Loc) (γ : GNames) (i : SID) (T : Nat) (j : SID) (s
       s.[followerReplication, go!"currentTerm"] ↦□ (W64 T) ∗
       (∃ sf : ServerSuffrage, s.[followerReplication, go!"peer"] ↦□ Server.mk sf j j) ∗ isSrv γ j ∗
       rwLock peerLockN (s.[followerReplication, go!"peerLock"]) (fun _ => iprop(True)) ∗
-      (∃ cm : Loc, s.[followerReplication, go!"commitment"] ↦□ cm ∗ isCommitment γ i T cm) ∗
+      (∃ cm : Loc, s.[followerReplication, go!"commitment"] ↦□ cm ∗ isCommitment γ rc i T cm) ∗
       (∃ ch : Loc, s.[followerReplication, go!"triggerCh"] ↦□ ch ∗ notifyChan ch) ∗
       (∃ ch : Loc, s.[followerReplication, go!"notifyCh"] ↦□ ch ∗ notifyChan ch) ∗
       (∃ ch : Loc, s.[followerReplication, go!"stepDown"] ↦□ ch ∗ notifyChan ch) ∗

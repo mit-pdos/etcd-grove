@@ -51,7 +51,7 @@ theorem isBackend_bt (γ : BNames) (P : BParams) (W Pk : IProp GF) (b t : Loc) :
         bF go!"batchLimit" b ↦□ P.limit ∗ bF go!"hooks" b ↦□ h ∗ hooksSpec γ P Pk b t h ∗
         sync.isMutex (muOf t) (batchFree γ P W Pk b t) ∗ isDB db γ.db ∗ ⌜P.Wf⌝ := by
   iintro ⟨#Hb, #Ht⟩
-  unfold isBackend
+  unfold isBackend isBackendX
   icases Hb with ⟨%t', %rt, %tm, %db, %lg, %h, #Ht', #-, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-,
     #Hhs, #Hm, #-, #-, #-, #-, #-, #-, #Hdb, %HP, -⟩
   icombine Ht Ht' gives %Heq
@@ -69,7 +69,7 @@ theorem isBackend_dbFile (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc)
         sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
         isDB db γ.db ∗ bDBAt γ db path ∗ dbFile db γ.db path := by
   iintro #Hb
-  unfold isBackend
+  unfold isBackend isBackendX
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hmu,
     #Hdb, -, ⟨%path, #Hd, #Hf⟩, -⟩
   iexists db, path
@@ -86,7 +86,7 @@ theorem isBackend_b (γ : BNames) (P : BParams) (W Pk : IProp GF) (b : Loc) :
         sync.isRWMutexGuard (bF go!"mu" b) (fun q => bF go!"db" b ↦{DFrac.own q} db) ∗
         isDB db γ.db ∗ cacheInv γ ∗ ⌜P.Wf⌝ := by
   iintro #Hb
-  unfold isBackend
+  unfold isBackend isBackendX
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, #Ht, #Hrt, #Hl, #Hlg, #Hlgn, #Hh, #Hbe, #-,
     #Hhs, #Hm, #Hrm, #-, #-, #Hci, #Hmi, #Hmu, #Hdb, %HP, -⟩
   iexists t, rt, db, lg

@@ -658,7 +658,7 @@ theorem Replica.run.wp_proof
       rw [← HsA] at HA
       obtain ⟨AI, HAd⟩ : ∃ AI, saveAfter M none ch h k es = AI := ⟨_, rfl⟩
       rw [HAd] at HA HsA ⊢
-      have HAok : KdFileOk AI ∧ StorageHolds st0'.durable (kdContents (some AI)) := by rw [Hd0']; exact HA
+      have HAok : KdFileOk AI ∧ StorageHoldsTV st0'.durable (kdContents (some AI)) := by rw [Hd0']; exact HA
       have HAprev : AI.prev = M.prev := by rw [HsA, imgAppend_prev]; rfl
       have HAsnap : AI.snap = M.snap := by rw [HsA, imgAppend_snap]; rfl
       have HAhs : AI.hs = if ch then h else M.hs := by rw [HsA, imgAppend_hs]; rfl
@@ -1086,15 +1086,16 @@ theorem Replica.run.wp_proof
         iunfold kdCluster at HkC'
         icases HkC' with ⟨#Hic, -⟩
         ihave ⟨%v, Hcfg, #Hsk, Hback⟩ : iprop(∃ v : ConfigView, nodeConfig n γ.r.cluster kdRaftN v ∗
-            skippedIn γ.r.cluster (D ++ ce) v.applied (D ++ ce).length ∗
-            (nodeConfig n γ.r.cluster kdRaftN v -∗
+            confAt γ.r.cluster (max v.applied (D ++ ce).length) v.membership ∗
+            (nodeConfig n γ.r.cluster kdRaftN ⟨max v.applied (D ++ ce).length, v.membership⟩ -∗
               ((⌜(D ++ ce).length = ap'.length⌝ ∗ appNode γ n (D ++ ce) (D ++ ce).length m') ∨
                (⌜(D ++ ce).length < ap'.length⌝ ∗ nodeConfig n γ.r.cluster kdRaftN ⟨ap'.length, m'⟩ ∗
                  deliveredLogLb n γ.r.cluster kdRaftN (D ++ ce))))) $$ [Hview]
         · rw [Hfull]
           icases Hview with (⟨%Heq, Hv⟩ | ⟨%Hlt, Hc⟩)
           · rw [show (D ++ ce).length = ap'.length by omega]
-            icases appNode_open γ n (D ++ ce) ap'.length m' $$ Hv with ⟨%v, Hcfg, #Hsk, Hback⟩
+            icases appNode_open γ n (D ++ ce) ap'.length m' (by omega) $$ Hv
+              with ⟨%v, Hcfg, #Hsk, Hback⟩
             iexists v
             iframe Hcfg Hsk
             iintro Hc
@@ -1102,11 +1103,12 @@ theorem Replica.run.wp_proof
             isplitr
             · ipureintro; rfl
             iapply Hback $$ Hc
-          · iexists ⟨ap'.length, m'⟩
-            iframe Hc
-            isplitr
-            · iapply skippedIn_noConf
-              intro j e h1 h2; simp only at h1; omega
+          · -- (2026-11-24, option D) the view ahead of the committed log delivered: it stays
+            icases nodeConfig_confAt n γ.r.cluster kdRaftN ⟨ap'.length, m'⟩ $$ Hc with ⟨Hc, #Hca⟩
+            iexists ⟨ap'.length, m'⟩
+            simp only
+            rw [Nat.max_eq_left (show (D ++ ce).length ≤ ap'.length by omega)]
+            iframe Hc Hca
             iintro Hc
             iright
             iframe Hc Hdl
@@ -1508,7 +1510,7 @@ theorem Replica.run.wp_proof
           (!decide (h.Term' = W64 0 ∧ h.Vote' = W64 0 ∧ h.Commit' = W64 0)) h
           (uint.nat lo.snap.Metadata'.Index' + 1) es = AI := ⟨_, rfl⟩
       rw [HAd] at HA HsA ⊢
-      have HAok : KdFileOk AI ∧ StorageHolds st0'.durable (kdContents (some AI)) := by
+      have HAok : KdFileOk AI ∧ StorageHoldsTV st0'.durable (kdContents (some AI)) := by
         rw [Hd0', Hph1]; simpa [readyDurable] using HA
       have HAprev : AI.prev = lo.snap.Metadata'.Index' := by rw [HsA, imgAppend_prev]; rfl
       have HAsnap : AI.snap = lo.snap := by rw [HsA, imgAppend_snap]; rfl

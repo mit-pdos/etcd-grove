@@ -29,10 +29,10 @@ variable [sem : go.Semantics] [π : NetProtoGS] [rsem : github_com.hashicorp.raf
 /-- A transport's view of a wrapped world (`svcAt`, `rpctransport/Trans.lean`): who knows the draw `n`
 serves raft address `a`'s receiver of protocol `Sn n`'s. -/
 theorem svcAt_svcK (γc : GName) (Sn : Nat → net.rpc.MethodSpec GF) (n : Nat)
-    (γ : gprot.GNames) (snapP : Nat → List w8 → IProp GF) (W : net.rpc.RpcWorld GF) (a na : GoString)
+    (γ : gprot.GNames) (snapP : Nat → List w8 → IProp GF) (wan : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (W : net.rpc.RpcWorld GF) (a na : GoString)
     (hW : W.SS na rpctransport.svcName = some (svcK γc Sn))
-    (hS : Sn n = rpctransport.raftSvc γ snapP a) :
-    chosen (GF := GF) γc n ⊢ rpctransport.svcAt γ snapP W a na := by
+    (hS : Sn n = rpctransport.raftSvc γ snapP wan a) :
+    chosen (GF := GF) γc n ⊢ rpctransport.svcAt γ snapP wan W a na := by
   iintro #Hc
   unfold rpctransport.svcAt
   iexists svcK γc Sn
@@ -83,19 +83,19 @@ theorem rpcMeth_svcK {A R AV RV : Type} [TypedPointsto (GF := GF) A] [TypedPoint
 /-- **The transport's receiver laws for the wrapped spec**, to who knows the draw `n`: from those of
 `Sn n`, each size's spec a `raftSvc` (its deposits encodings). -/
 theorem raftRcvLaws_svcK (P : IProp GF) (s : Loc) (γc : GName)
-    (γs : Nat → gprot.GNames) (snapPs : Nat → Nat → List w8 → IProp GF) (a : GoString) (n : Nat)
-    (L : RaftRcvLaws (GF := GF) P s (rpctransport.raftSvc (γs n) (snapPs n) a)) :
+    (γs : Nat → gprot.GNames) (snapPs : Nat → Nat → List w8 → IProp GF) (wan : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (a : GoString) (n : Nat)
+    (L : RaftRcvLaws (GF := GF) P s (rpctransport.raftSvc (γs n) (snapPs n) wan a)) :
     RaftRcvLaws (GF := GF) iprop(P ∗ chosen γc n) s
-      (svcK γc (fun m => rpctransport.raftSvc (γs m) (snapPs m) a)) where
-  enc_AppendEntries := encOf_svcK _ γc _ _ (fun m => raftSvc_encOf_AppendEntries (γs m) (snapPs m) a)
+      (svcK γc (fun m => rpctransport.raftSvc (γs m) (snapPs m) wan a)) where
+  enc_AppendEntries := encOf_svcK _ γc _ _ (fun m => raftSvc_encOf_AppendEntries (γs m) (snapPs m) wan a)
   meth_AppendEntries := rpcMeth_svcK P s _ _ _ _ _ γc _ n L.meth_AppendEntries
-  enc_InstallSnapshot := encOf_svcK _ γc _ _ (fun m => raftSvc_encOf_InstallSnapshot (γs m) (snapPs m) a)
+  enc_InstallSnapshot := encOf_svcK _ γc _ _ (fun m => raftSvc_encOf_InstallSnapshot (γs m) (snapPs m) wan a)
   meth_InstallSnapshot := rpcMeth_svcK P s _ _ _ _ _ γc _ n L.meth_InstallSnapshot
-  enc_RequestPreVote := encOf_svcK _ γc _ _ (fun m => raftSvc_encOf_RequestPreVote (γs m) (snapPs m) a)
+  enc_RequestPreVote := encOf_svcK _ γc _ _ (fun m => raftSvc_encOf_RequestPreVote (γs m) (snapPs m) wan a)
   meth_RequestPreVote := rpcMeth_svcK P s _ _ _ _ _ γc _ n L.meth_RequestPreVote
-  enc_RequestVote := encOf_svcK _ γc _ _ (fun m => raftSvc_encOf_RequestVote (γs m) (snapPs m) a)
+  enc_RequestVote := encOf_svcK _ γc _ _ (fun m => raftSvc_encOf_RequestVote (γs m) (snapPs m) wan a)
   meth_RequestVote := rpcMeth_svcK P s _ _ _ _ _ γc _ n L.meth_RequestVote
-  enc_TimeoutNow := encOf_svcK _ γc _ _ (fun m => raftSvc_encOf_TimeoutNow (γs m) (snapPs m) a)
+  enc_TimeoutNow := encOf_svcK _ γc _ _ (fun m => raftSvc_encOf_TimeoutNow (γs m) (snapPs m) wan a)
   meth_TimeoutNow := rpcMeth_svcK P s _ _ _ _ _ γc _ n L.meth_TimeoutNow
 
 end rcv

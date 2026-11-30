@@ -811,7 +811,7 @@ private theorem durPers_init (γ : RaftNames) (id : w64) :
     refine ⟨⟨fun t h => by simp at h, by simp [RaftState.init]⟩, fun k h => by simp at h,
       fun T h => by simp at h,
       ⟨fun p1 p2 e1 e2 _ H1 _ => by simp at H1, fun e He => by simp at He,
-        fun t i Hi => by simp at Hi⟩,
+        fun t i Hi => by simp at Hi, fun T d F Hi => by simp at Hi⟩,
       FullOk_base0, fun k e h => by simp at h, ?_, by rw [base0_index]; exact Int.le_refl _, ?_⟩
     · intro j x Hx
       rw [List.nil_append] at Hx
@@ -848,7 +848,11 @@ private theorem durPers_init (γ : RaftNames) (id : w64) :
   isplitr
   · simp only [List.nil_append, List.take_nil]
     iexact Hc0
+  isplitr
   · imodintro; iintro -; iapply (BigSepM.bigSepM_empty).2; iempintro
+  isplitr
+  · iapply campLink_none γ id ∅ _ _ (by simp)
+  · iapply campSet_intro; left; rfl
 
 /-- (stage II helper) A fresh node's durable half at the initial state and its vacant slot, from
 its fresh authorities and slot: the slot invariant allocated with the other halves. -/
@@ -1341,7 +1345,7 @@ theorem ownRaftGhost_alloc_core_reg_tr (E : CoPset) (cfg ids : GSet w64)
         dyn, ccOk, L.map BootEntry.ofEntry, Hcne, trk, Htrk, ns,
         fun h he => Hns h (List.map_eq_nil_iff.1 he), nx,
         fun h he => Hnx h (List.map_eq_nil_iff.1 he), sok, sl, nsN, certN, reg, rdec, dup, tr, nsl, md,
-        γout⟩ :=
+        γout, GMap.not_elem_of_dom_1 _ _ (by rw [Hnv]; exact Hnz)⟩ :=
     ⟨_, rfl⟩
   have e1 : γ0.reVotes = nv := by rw [Hγ0]
   have e2 : γ0.reTerms = nt := by rw [Hγ0]

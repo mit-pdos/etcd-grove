@@ -83,6 +83,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --hraft > Dsverify/Proof/github_com/hashicorp/raft/Link.lean
        etc/gen-link.py --hraft-snapstore > Dsverify/Proof/github_com/hashicorp/raft/examples/snapstore/Link.lean
        etc/gen-link.py --hraft-kit > Dsverify/Proof/github_com/hashicorp/raft/examples/hraftnet/Link.lean
+       etc/gen-link.py --hraft-ant > Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/Link.lean
        etc/gen-link.py --bbolt --results > Proof/go_etcd_io/bbolt/Results.lean
 
 `--cache` links the proofs of etcd's `cache` package (`Proof/go_etcd_io/etcd/cache/v3/` and
@@ -764,6 +765,9 @@ EXTRA_IMPORTS["--k8setcd3"] += ["Proof.k8s_io.apiserver.pkg.storage.etcd3.InProc
 # (#26, 2026-11-24) `bytes.Buffer`'s `Write` and `Bytes` proved over Perennial's (`=_root_.Perennial.bytes.*`)
 EXTRA_IMPORTS["--k8setcd3"] += ["Perennial.Proof.bytes.Link"]
 EXTRA_IMPORTS["--server"] += ["Proof.bytes.BufferLinked"]
+# (pin e94f33b50, 2026-11-25) `storage.syncDir`'s callees, proofs passed as terms (`=`)
+EXTRA_IMPORTS["--server"] += ["Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.OpenDir",
+                              "Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.FsyncS", "Proof.os.File__SyncS"]
 # (#26, 2026-11-24) `WithCancel(TODO())` over Perennial's context proofs (`=_root_.Perennial.context.*`)
 EXTRA_IMPORTS["--client"] += ["Perennial.Proof.context.Link", "Perennial.Proof.sync.atomic.Link"]
 # (net-swap, etcd-dist D2, 2026-11-22) `net.Listen`'s proof takes the part `Net/`'s `Listen` spec, its
@@ -842,6 +846,12 @@ if sys.argv[1:2] == ["--hraft-kit"]:
     import subprocess  # noqa: E402
     _here = os.path.dirname(os.path.abspath(__file__))
     sys.exit(subprocess.call([sys.executable, os.path.join(_here, "dsv", "tools", "hraft-kit-link.py")]))
+if sys.argv[1:2] == ["--hraft-ant"]:
+    # (#68 H2) the traced hraft deployment's Link (examples/antithesis, tracer, collector; the checker's
+    # is --hraft-check): resolved as the kit's (`etc/dsv/tools/hraft-ant-link.py`)
+    import subprocess  # noqa: E402
+    _here = os.path.dirname(os.path.abspath(__file__))
+    sys.exit(subprocess.call([sys.executable, os.path.join(_here, "dsv", "tools", "hraft-ant-link.py")]))
 if sys.argv[1:2] == ["--bbolt"]:
     # bbolt's Link: the callees read off the proofs' binders (`etc/link_bbolt.py`)
     sys.dont_write_bytecode = True  # no etc/__pycache__

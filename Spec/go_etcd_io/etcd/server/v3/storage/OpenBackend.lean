@@ -1,5 +1,7 @@
 /-
-`storage.OpenBackend(cfg, hooks)` (`server/storage/backend.go`; names only): the backend over the
+`storage.OpenBackend(cfg, hooks)` (`server/storage/backend.go`; names only): (G1 (β), 2026-11-29) in the
+backend's mode `md`, as `backend.New.spec` — plain: the text below (`storage.OpenBackend.spec_plain`); crash
+mode: `New.spec`'s crash file and post (`notes/axiom-review/openbackend-crash.md`). The backend over the
 database file at `cfg.BackendPath()`, opened by `newBackend(cfg, hooks)` (`backend.New` of the
 configuration's backend settings) on a goroutine, the caller waiting for it (a log line if it
 takes over 10 s). The trust boundary (D22 S-f, 2026-10-19; an axiom in
@@ -30,12 +32,20 @@ claim on the name (`bPath γ.db`): the axiom creates nothing (`notes/bbolt-integ
 (#30, 2026-11-22, ledger 2026-11-22) Under `[ReceiptBoundLe GF (2 ^ 60)]`, `New`'s receipt bound
 (bbolt's `2 ^ 62` since S3e, the backend's buffers' `2 ^ 60` since #30's step 2): until then the axiom
 gave `New`'s post at any receipt bound, which `New`'s proof does not (false above that bound).
+(etcd-dist D6, C-I1, 2026-11-25) And, when `cfg.UnsafeNoFsync` is `false`, the crash laws' token
+`backend.dbOpts γ.db` (`DbOpts.lean`): the database was opened with `NoSync = false` and
+`NoGrowSync = false` (`server/storage/backend.go:38` copies `UnsafeNoFsync` into the backend's
+configuration, `backend/backend.go:230-231` into `bopts.NoSync`/`bopts.NoGrowSync`, which `bolt.Open`
+stores in the `DB`). The one thing the post holds that `New`'s proved post does not: `dbOpts`, bbolt's
+`boltSyncs γ.db` (the `DB`'s two fields persistently `false`), read by the C-I1 laws
+(`backend/CrashLaws.lean`; review `notes/axiom-review/openbackend-dbopts.md`).
 -/
 module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.InvOpen
 public import Perennial.ProgramLogic.Bounds
 public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.Image
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DbOpts
 
 @[expose] public section
 
@@ -53,21 +63,26 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : go_etcd_io.etcd.server.v3.storage.Assumptions]
 
-/-- `OpenBackend(cfg, hooks)` of the file holding `D`: the backend `backend.New` makes. -/
+/-- `OpenBackend(cfg, hooks)` of the file holding `D`: the backend `backend.New` makes. (G1 (β), 2026-11-29: in
+the backend's mode `md`, as `backend.New.spec`: at `.plain` the text as before, `storage.OpenBackend.spec_plain`;
+in crash mode `New.spec`'s crash file and post, `notes/axiom-review/openbackend-crash.md`.) -/
 abbrev storage.OpenBackend.spec : Prop :=
   ∀ [ThreadBoundLe GF (2 ^ 29)] [ReceiptBoundLe GF (2 ^ 60)] (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : GoInterface) (P : BParams)
-    (D : Data) (W Pk K : BNames → IProp GF),
+    (D : Data) (W Pk K : BNames → IProp GF) (md : BMode HasLC.hasLC GF) (Qc : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗
-      fileHolds (config.backendPathOf cfg.DataDir') D ∗ openPre cfg h P D W Pk K }}
+      newFileM (config.backendPathOf cfg.DataDir') cfg.UnsafeNoFsync' D Qc md ∗ openPre cfg h P D W Pk K }}
     (App (App (Val (@! go_etcd_io.etcd.server.v3.storage.OpenBackend)) (Val #cfg)) (Val #h))
   {{ (b : Loc) (γ : BNames),
       RET #(interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b);
-      newPostK γ P W Pk K b D ∗ hooksAt b h ∗
+      newPostKM γ P W Pk K b D md.tagOf ∗ hooksAt b h ∗
       -- (2026-11-04, R2b-3c part 2, the user's approval) the backend's file is the configuration's
       -- backend path
       bFile γ (config.backendPathOf cfg.DataDir') ∗
       -- (S5, 2026-11-18) and the claim on its name, `backend.New`'s (`bPath`)
-      bPath γ.db (config.backendPathOf cfg.DataDir') }}
+      bPath γ.db (config.backendPathOf cfg.DataDir') ∗
+      -- (etcd-dist D6, C-I1, 2026-11-25) the database syncs unless `UnsafeNoFsync`; (G1 (β)) in crash mode, the
+      -- commit invariant and `Qc` (`openOutM`)
+      openOutM γ P W Pk cfg.UnsafeNoFsync' Qc md }}
 
 end spec
 

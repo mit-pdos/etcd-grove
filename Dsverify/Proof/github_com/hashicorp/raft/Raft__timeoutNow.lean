@@ -13,6 +13,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.Raft__setState
 public import Dsverify.Spec.github_com.hashicorp.raft.RPC__Respond
 public import Dsverify.Proof.github_com.hashicorp.raft.main.MainCLemmas
 public import Dsverify.Proof.github_com.hashicorp.raft.handlers.Base
+public import Dsverify.Proof.github_com.hashicorp.raft.DurHelpers
 public import Perennial.Spec.sync.atomic.Bool__Store
 
 @[expose] public section
@@ -38,8 +39,8 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
     (wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG))
     (wp_Bool_Store : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.timeoutNow.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i rpc p rq γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, #Hbag⟩
+  fun r γ rc i rpc p rq γc s st tid c => by
+  wp_start as ⟨#Hr, Hm, Htok, Hp, #Hbag, Hann⟩
   ihave #Hcft := isRaft_cftCell r γ rc i $$ Hr
   wp_auto
   wp_apply wp_setLeader r γ rc i _ _ $$ [$Hr $Htok] as Htok
@@ -48,20 +49,36 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
   wp_apply wp_setState r γ rc i _ stCandidate s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
   · isplitr; · ipureintro; right; left; rfl
     iapply obsArg_state γ i s stCandidate (by decide)
-  wp_apply wp_cft_Store wp_Bool_Store r true $$ [$Hcft]
+  -- (#68 H2 R3) the transfer flag set with the TimeoutNow's token (`reqAnn`'s `hk.net.tn`)
+  iunfold reqAnn at Hann
+  icases Hann with ⟨#Htn, -, Hfl⟩
+  wp_apply wp_cft_Store wp_Bool_Store r _ true $$ [$Hcft]
+  · iright; iexact Htn
   wp_alloc q as Hq
   wp_auto
-  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hq] as rpc
+  -- (#68 H2b, R5) the answer's `done`, from the flight token (`respLaw`)
+  ihave %Hlaw := isRaft_respLaw r γ rc i $$ Hr
+  ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  ihave Hdn := respFire_any γ rc i (.tn c) true 0 Hlaw (fun _ _ => True.intro) $$ [$Hdur $Hfl]
+  imod Hdn $$ Hnc with ⟨Hnc, Hdone⟩
+  iframe Hnc
+  imodintro
+  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hq Hdone] as rpc
   · unfold rpcRespOkP
     iexists q
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
+    unfold tnRespQ
     iexists _
     iframe Hq
-    iexists [], []
-    isplitl
-    · iapply ownSlice_nil
-    · iapply ownSlice_nil
+    isplitr [Hdone]
+    · iexists [], []
+      isplitl
+      · iapply ownSlice_nil
+      · iapply ownSlice_nil
+    · simp only [raftAnn]; iexact Hdone
   iapply HΦ
   iframe Htok
   iapply Hm $$ %stCandidate [] [$Hc] [$Hst]

@@ -36,27 +36,31 @@ raft's window families (`logWin`, `stWin`, `snapWin`) of `rc`. (Stage 4) The pro
 configuration's voters is `DecodeConfiguration`'s (`γ.cv = cfgDec γ.srvs`; `isRaft` keeps it).
 (hraft_robust rcl) With `RestoreCommittedLogs` on, the log store is a `CommitTrackingLogStore` (else
 `restoreFromCommittedLogs` returns `ErrIncompatibleLogStore`), and the entries up to its written commit
-index are applied before the scan. A store holding a snapshot gives
+index are applied before the scan (#68 R4: that commit index's provenance is the client's `rc.hk.commit.boot`,
+which the caller gives for every index when the option is on). A store holding a snapshot gives
 `FirstIndex` as its smallest key (`isLogStoreFirst`, for fix 2); so does one of a server whose `rc.fx` is set
-(hraft_robust lo: `isRaft` keeps it, for the compactions, and then every stored key is at least `lo`). -/
+(hraft_robust lo: `isRaft` keeps it, for the compactions, and then every stored key is at least `lo`).
+(#68 H2b, R5) The client's response law `respLaw rc i` (`isRaft` keeps it: raft's handlers make each
+answer's `done` with it at `Respond`; the trivial hooks' holds, `respLaw_trivial`). -/
 abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
   ThreadBoundLe GF (2 ^ 28) →
   ∀ (cp : Loc) (c : Config) (fsmI logsI stableI snapsI transI : GoInterfaceOk) (rpcCh : Loc)
     (γ : GNames) (i : SID) (rc : RCtx GF) (eof : GoInterface) (X : SrvDur) (tid : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cp ↦ c ∗ ⌜cfgOk c i⌝ ∗
-     isFSM fsmI γ i rc.fsmOwn rc.respP rc.snapP ∗ ⌜fsmNotBatching fsmI⌝ ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cp ↦ c ∗ ⌜cfgOk c i ∧ c.PreVoteDisabled' = rc.pvd ∧ respLaw rc i⌝ ∗
+     isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ ⌜fsmNotBatching fsmI⌝ ∗
      isLogStore logsI rc.ownL (logWin γ rc i) ∗ ⌜go.typeSetContains logsI.ty MonotonicLogStore.ty = false⌝ ∗
      ⌜c.RestoreCommittedLogs' = false ∨ go.typeSetContains logsI.ty CommitTrackingLogStore.ty = true⌝ ∗
+     (⌜c.RestoreCommittedLogs' = false⌝ ∨ □ ∀ k : Nat, rc.hk.commit.boot k) ∗
      isStableStore stableI rc.ownS (stWin γ rc i) ∗ isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗
      globalAddr io.EOF ↦□ eof ∗
-     isTransport transI γ rc.snapP i rpcCh ∗ ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
+     isTransport transI γ rc.hk rc.snapP i rpcCh ∗ ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
      Inv γ ∗ isSrv γ i ∗ srvDurInvRaw γ rc i ∗
      srvVP rc X.s X.tp X.dp ∗ stVS rc X.D X.A.staged ∗ termV rc X.s.term ∗ cidxV rc X.s.cidx ∗
      monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∗
      (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
      monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
      ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-     ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+     (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar rc.dur.role 1 v) ∗
      dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) ∗
      ⌜RecOk X⌝ ∗ (⌜X.lat = none ∧ rc.fx = false⌝ ∨ isLogStoreFirst logsI rc.ownL) ∗
      ⌜γ.cv = cfgDec γ.srvs ∧ ∃ ss, srvsOk γ ss ∧ γ.g = genesisOf ss⌝ ∗ rc.fsmOwn 0 ∗ rtok tid }}

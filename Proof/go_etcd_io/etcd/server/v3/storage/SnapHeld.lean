@@ -44,6 +44,18 @@ theorem snapHeld_intro (p : GoString) (D : backend.Data) (R' : IProp GF) :
     backend.fileAt p D ∗ R' ⊢ snapHeld p D R' := by
   unfold snapHeld; exact .rfl
 
+/-- (R3-34 S2, 2026-11-29) **The token opened by a restart's `.snap.db` recovery**: `NewServer` at a
+restart whose WAL snapshot is above the backend's index takes the snapshot's file out of the
+directory (`snapDir_take`) and hands its `fileAt` at once to `bootstrap`'s contract, whose second case
+(`bootstrapRestartContract`, `bootstrapCrashContract`) renames it onto the backend's path
+(`OpenSnapshotBackend`); the counter `R'` goes to the restarted apply thread. No `Release` runs in
+between (the restarted incarnation has no apply thread yet, and a stopped or crashed one none), so the
+seal's purpose (no remover holds the file's removal fact while the file is held at its directory path)
+is kept. -/
+theorem snapHeld_restart (p : GoString) (D : backend.Data) (R' : IProp GF) :
+    snapHeld p D R' ⊢ backend.fileAt p D ∗ R' := by
+  unfold snapHeld; exact .rfl
+
 end defs
 
 end storage

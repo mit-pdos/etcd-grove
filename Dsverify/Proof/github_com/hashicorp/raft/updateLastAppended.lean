@@ -71,14 +71,18 @@ theorem github_com.hashicorp.raft.updateLastAppended.wp_proof
     iStructNamed Hpeer2
     wp_auto
     wp_apply wp_match $$ [$Hcmi]
-    · icases Hack with (%Hnil | #Hack)
+    · icases Hack with (%Hnil | ⟨#Hack, %rt, #Hra⟩)
       · exfalso
         have h0 : ptrs.length = 0 := by rw [Hplen, Hnil]; rfl
         omega
       iright
       have : uint.nat lv.Index' = prev + ents.length := by rw [Hlvf.1]; omega
       rw [this]
-      ileft; iexact Hack
+      unfold matchJ; iright; ileft
+      iframe Hack
+      iexists prev, pt, ents, lci, rt
+      iframe Hra
+      ipureintro; rfl
     iapply HΦ
     iframe
   iapply HΦ

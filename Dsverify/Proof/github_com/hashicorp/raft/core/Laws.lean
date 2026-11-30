@@ -46,7 +46,7 @@ theorem isRaft_proto : isRaft r γ rc i ⊢ Inv γ ∗ isSrv γ i := by
   rw [isRaft_unseal]; unfold isRaftDef
   iintro ⟨#H1, #H2, -⟩; iframe #
 
-theorem isRaft_imm : isRaft r γ rc i ⊢ raftImm r i := by
+theorem isRaft_imm : isRaft r γ rc i ⊢ raftImm r rc i := by
   rw [isRaft_unseal]; unfold isRaftDef
   iintro ⟨-, -, #H, -⟩; iexact H
 
@@ -99,7 +99,7 @@ theorem isRaftCore_proto : isRaftCore r γ rc i ⊢ Inv γ ∗ isSrv γ i := by
   rw [isRaftCore_unseal]; unfold isRaftCoreDef
   iintro ⟨#H1, #H2, -⟩; iframe #
 
-theorem isRaftCore_imm : isRaftCore r γ rc i ⊢ raftImm r i := by
+theorem isRaftCore_imm : isRaftCore r γ rc i ⊢ raftImm r rc i := by
   rw [isRaftCore_unseal]; unfold isRaftCoreDef
   iintro ⟨-, -, #H, -⟩; iexact H
 
@@ -155,7 +155,12 @@ theorem isRaftCore_shutdownCh : isRaftCore r γ rc i ⊢ deadField Unit r go!"sh
 /-- (stage 4) The protocol's decoding of a configuration's voters is `DecodeConfiguration`'s. -/
 theorem isRaft_cv : isRaft r γ rc i ⊢ ⌜γ.cv = cfgDec γ.srvs⌝ := by
   rw [isRaft_unseal]; unfold isRaftDef
-  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H
+  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.1
+
+/-- (#68 H2b, R5) The client's response law (`NewRaft`'s premise). -/
+theorem isRaft_respLaw : isRaft r γ rc i ⊢ ⌜respLaw rc i⌝ := by
+  rw [isRaft_unseal]; unfold isRaftDef
+  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.2
 
 theorem isRaft_logStore : isRaft r γ rc i ⊢
     ∃ x : GoInterfaceOk, r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗ isLogStore x rc.ownL (logWin γ rc i) ∗
@@ -195,7 +200,7 @@ theorem isRaft_snapshotStore : isRaft r γ rc i ⊢
 
 theorem isRaft_transport : isRaft r γ rc i ⊢
     ∃ (x : GoInterfaceOk) (rpcCh : Loc), r.[Raft, go!"trans"] ↦□ (GoInterface.ok x) ∗
-      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.snapP i rpcCh := by
+      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces
@@ -205,7 +210,7 @@ theorem isRaft_transport : isRaft r γ rc i ⊢
 /-- The transport implements `WithPreVote` (review R1). -/
 theorem isRaft_transport_withPreVote : isRaft r γ rc i ⊢
     ∃ (x : GoInterfaceOk) (rpcCh : Loc), r.[Raft, go!"trans"] ↦□ (GoInterface.ok x) ∗
-      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.snapP i rpcCh ∗
+      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh ∗
       ⌜go.typeSetContains x.ty WithPreVote.ty = true⌝ := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
@@ -215,7 +220,7 @@ theorem isRaft_transport_withPreVote : isRaft r γ rc i ⊢
 
 theorem isRaft_fsm : isRaft r γ rc i ⊢
     ∃ x : GoInterfaceOk, r.[Raft, go!"fsm"] ↦□ (GoInterface.ok x) ∗
-      isFSM x γ i rc.fsmOwn rc.respP rc.snapP ∗ ⌜fsmNotBatching x⌝ := by
+      isFSM x γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ ⌜fsmNotBatching x⌝ := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces
@@ -480,15 +485,15 @@ theorem isRaftErr_global (c : RaftErr) (e : GoInterface) :
 
 /-! ## Observers -/
 
-theorem obsArg_other (γ : GNames) (i : SID) (s : SState) (d : GoInterface) (h : d ≠ leaderObs)
+theorem obsArg_other {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (d : GoInterface) (h : d ≠ leaderObs)
     (h2 : ∀ v, d = interface.mkOk RaftState.ty v → ∃ st : w32, v = #st) :
-    ⊢ obsArg (GF := GF) γ i s d := by
+    ⊢ obsArg (GF := GF) γ hk i s d := by
   unfold obsArg
   rw [if_neg h]
   ipureintro; exact h2
 
-theorem obsArg_leader (γ : GNames) (i : SID) (s : SState) :
-    obsArg (GF := GF) γ i s leaderObs ⊣⊢ leaderIs γ s.term i := by
+theorem obsArg_leader {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) :
+    obsArg (GF := GF) γ hk i s leaderObs ⊣⊢ leaderIs γ s.term i ∗ voteQuorum γ hk i s.term := by
   unfold obsArg
   rw [if_pos rfl]
   exact ⟨.rfl, .rfl⟩

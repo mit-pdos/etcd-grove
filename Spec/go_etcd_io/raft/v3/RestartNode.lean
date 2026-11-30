@@ -36,7 +36,10 @@ applied index the node starts at (`max σ.b Applied`) and the restart commit; `A
 within the stored log's committed part. (2026-11-29) The restart commit `σ.rcommit` is the stored one
 raised to the base (the fork's fix 2 in `newRaft`; `StorageHolds` allows a stored commit below the
 base), and the hard state the node starts at `σ.rhs`, the stored one at that commit; until then the
-stored commit `σ.commit` and hard state `σ.hs`.
+stored commit `σ.commit` and hard state `σ.hs`. (2026-11-30, #66 tier 2) `StorageHolds` also accepts a
+stored term below the stored log's last term (its lag disjunct), which `newRaft` raises to: the hard
+state the node starts at is `σ.rhsAt S`, `σ.rhs` with `S`'s term and vote (`σ.rhs` itself when the
+storage holds `S`'s term and vote, `StorContents.rhsAt_of_tv`).
 
 The client's update (`AU`) fires inside `RestartNode`, when it reads the storage (its
 `InitialState`, before any step), and leaves the client's durable state `S` (`raftState`)
@@ -49,8 +52,9 @@ and the crash frame"); a client that needs no token passes a plain update (`rest
 Raft names the storage by a fresh key `K` at the attach (`restartStorage`'s continuation). The post:
 the node, its `Ready` loop's token at the committed log of the applied index it starts at
 (`max σ.b A`), the stored hard state, the durable state `S`, the follower's role, the storage's key;
-its view of the configuration at `(a, m)`; its running token whole; the update's `COMM`; and the
-storage's frame.
+its view of the configuration at `(a, m)`; its running token whole; (2026-11-24) its start term,
+the durable state's (`nodeStartTerm`: a client tells this run's `MsgSnap`s from an earlier run's);
+the update's `COMM`; and the storage's frame.
 
 Raft hands the committed log out again from `max σ.b Applied`, so the entries in
 `(max σ.b Applied, a]`, conf entries among them, come again; the view at `(a, m)` already reflects
@@ -136,10 +140,14 @@ abbrev RestartNode.spec : Prop :=
         -- entries up to its length (raft read them from the storage)
         ⌜(LogEntry.toEntries l 0).drop σ.b = σ.ents.take (l.length - σ.b)⌝ ∗
         -- ((2026-11-29) the hard state raft restarts at, `σ.rhs`: the stored one at the commit
-        -- `σ.rcommit`)
-        nodeDriver n γ N ⟨interface.ok si, l, σ.rhs, none, K, S, StateFollower⟩ ∗
+        -- `σ.rcommit`; (2026-11-30) with `S`'s term and vote, `σ.rhsAt S`: the stored ones, or
+        -- under `StorageHolds`' lag disjunct those `newRaft` raises to, `StorageHoldsTV.rhsAt`)
+        nodeDriver n γ N ⟨interface.ok si, l, σ.rhsAt S, none, K, S, StateFollower⟩ ∗
         nodeConfig n γ N ⟨a, m⟩ ∗
         nodeRunning n γ N 1 ∗ nodeTagPin γ n SV ∗ nodeArm n γ x ∗
+        -- (2026-11-24, the lifetime law) started at the durable state's term: every `MsgSnap` its
+        -- `Ready`s hand out is past it (`readySnapSources_startTerm`)
+        nodeStartTerm n S.term ∗
         Q S ∗ F K }}
 
 end spec

@@ -68,10 +68,10 @@ theorem store_isFSM
     (wp_Release : github_com.hashicorp.raft.examples.hraftnet.service.snapshot.Release.spec (GF := GF) (hG := hG))
     (wp_StoreConfiguration :
       github_com.hashicorp.raft.examples.hraftnet.service.Store.StoreConfiguration.spec (GF := GF) (hG := hG))
-    (γ : GNames) (fc : FCtx GF) (alb : GName) (i : SID) (s : Loc) :
+    (γ : GNames) (hk : RaftHooks GF) (fc : FCtx GF) (alb : GName) (i : SID) (s : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.service ∗
       isStore γ fc alb i s ⊢
-      isFSM (interface.mk (go.GoType.PointerType Store.ty) #s) γ i (fsmOwn alb) (respP γ fc alb)
+      isFSM (interface.mk (go.GoType.PointerType Store.ty) #s) γ hk i (fsmOwn alb) (respP γ fc alb)
         (snapP γ fc) := by
   iintro ⟨#Hinit, #Hst⟩
   unfold isFSM

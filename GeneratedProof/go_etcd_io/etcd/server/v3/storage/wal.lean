@@ -462,6 +462,7 @@ noncomputable instance WAL_typed_pointsto :
     "mu" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"mu" l) v.mu' dq ∗
     "enti" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"enti" l) v.enti' dq ∗
     "snapi" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"snapi" l) v.snapi' dq ∗
+    "drop" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" l) v.drop' dq ∗
     "encoder" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"encoder" l) v.encoder' dq ∗
     "locks" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"locks" l) v.locks' dq ∗
     "fp" ∷ typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"fp" l) v.fp' dq ∗
@@ -695,6 +696,22 @@ noncomputable instance WAL_access_store_snapi (l : Loc) (v : go_etcd_io.etcd.ser
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"snapi" l) v.snapi' (DFrac.own 1))
       (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"snapi" l) snapi' (DFrac.own 1))
       (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with snapi' := snapi' } : go_etcd_io.etcd.server.v3.storage.wal.WAL) (DFrac.own 1)) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance WAL_access_load_drop (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.wal.WAL) (dq : DFrac) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" l) v.drop' dq)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" l) v.drop' dq)
+      (typedPointsto l v dq) (typedPointsto l v dq) :=
+ by
+  solve_pointsto_access_struct
+
+noncomputable instance WAL_access_store_drop (l : Loc) (v : go_etcd_io.etcd.server.v3.storage.wal.WAL) (drop' : Loc) :
+    AccessStrict (PROP := IProp GF)
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" l) v.drop' (DFrac.own 1))
+      (typedPointsto (structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" l) drop' (DFrac.own 1))
+      (typedPointsto l v (DFrac.own 1)) (typedPointsto l ({ v with drop' := drop' } : go_etcd_io.etcd.server.v3.storage.wal.WAL) (DFrac.own 1)) :=
  by
   solve_pointsto_access_struct
 

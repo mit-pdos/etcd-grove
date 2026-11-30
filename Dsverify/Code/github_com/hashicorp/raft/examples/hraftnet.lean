@@ -614,6 +614,36 @@ noncomputable def Server [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def server [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/hashicorp/raft/examples/hraftnet.server"
 
+noncomputable def ServerID [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/hashicorp/raft/examples/hraftnet.ServerID"
+
+noncomputable def ServerAddr [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/hashicorp/raft/examples/hraftnet.ServerAddr"
+
+noncomputable def Peers [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/hashicorp/raft/examples/hraftnet.Peers"
+
+noncomputable def BootConfiguration [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/hashicorp/raft/examples/hraftnet.BootConfiguration"
+
+noncomputable def Listen [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/hashicorp/raft/examples/hraftnet.Listen"
+
+noncomputable def Rnd [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/hashicorp/raft/examples/hraftnet.Rnd"
+
+noncomputable def ServerConns [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/hashicorp/raft/examples/hraftnet.ServerConns"
+
+noncomputable def AdminTarget [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/hashicorp/raft/examples/hraftnet.AdminTarget"
+
+noncomputable def APITimeout [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/hashicorp/raft/examples/hraftnet.APITimeout"
+
+noncomputable def RemoteCheck [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/hashicorp/raft/examples/hraftnet.RemoteCheck"
+
 /-- Addrs is every address of d: the servers' net/rpc addresses, then their configuration
     addresses, then the client machines'.
 
@@ -14362,6 +14392,172 @@ noncomputable def server.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore Member.ty))) (Pair (Var "me") (Var "$r0"))))))))))
   (Val #()))))
 
+/-- ServerID is server s's raft ID (serverID).
+
+    go: share.go:15:6 -/
+noncomputable def ServerID.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.ServerID.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.hashicorp.raft.ServerID.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "s"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve serverID []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.hashicorp.raft.ServerID.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.ServerID.ty))) (Var "$res0")))))
+
+/-- ServerAddr is server s's raft address (serverAddr).
+
+    go: share.go:18:6 -/
+noncomputable def ServerAddr.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.ServerAddress.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.hashicorp.raft.ServerAddress.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "s"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "s"))
+  (App (App (Val (GoInstruction (FuncResolve serverAddr []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.hashicorp.raft.ServerAddress.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.ServerAddress.ty))) (Var "$res0")))))
+
+/-- Peers is every server's net/rpc address in d, by raft address (peers).
+
+    go: share.go:21:6 -/
+noncomputable def Peers.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "d"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.MapType _root_.Perennial.github_com.hashicorp.raft.ServerAddress.ty go.string)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.MapType _root_.Perennial.github_com.hashicorp.raft.ServerAddress.ty go.string)))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (FuncResolve peers []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.MapType _root_.Perennial.github_com.hashicorp.raft.ServerAddress.ty go.string)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.MapType _root_.Perennial.github_com.hashicorp.raft.ServerAddress.ty go.string)))) (Var "$res0")))))
+
+/-- BootConfiguration is servers 1..n0 as voters (bootConfiguration).
+
+    go: share.go:24:6 -/
+noncomputable def BootConfiguration.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "n0"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.github_com.hashicorp.raft.Configuration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.github_com.hashicorp.raft.Configuration.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "n0" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "n0"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n0"))
+  (App (App (Val (GoInstruction (FuncResolve bootConfiguration []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.github_com.hashicorp.raft.Configuration.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.github_com.hashicorp.raft.Configuration.ty))) (Var "$res0")))))
+
+/-- Listen listens at addr, retrying a failed Listen (listen).
+
+    go: share.go:27:6 -/
+noncomputable def Listen.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "addr"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "addr" (App (Val (GoInstruction (GoAlloc go.string))) (Var "addr"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (Var "addr"))
+  (App (App (Val (GoInstruction (FuncResolve listen []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.net.Listener.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.net.Listener.ty))) (Var "$res0")))))
+
+/-- Rnd is a number below n, at random (rnd).
+
+    go: share.go:30:6 -/
+noncomputable def Rnd.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "n"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "n"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n"))
+  (App (App (Val (GoInstruction (FuncResolve rnd []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")))))
+
+/-- ServerConns is a connection to every server's API in d (serverConns).
+
+    go: share.go:33:6 -/
+noncomputable def ServerConns.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "d"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.ty))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.ty))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (App (App (Val (GoInstruction (FuncResolve serverConns []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.ty))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.ty))))) (Var "$res0")))))
+
+/-- AdminTarget is the server the admin asks (adminTarget).
+
+    go: share.go:36:6 -/
+noncomputable def AdminTarget.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "conns"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "conns" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.ty))))) (Var "conns"))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Conn.ty))))) (Var "conns"))
+  (App (App (Val (GoInstruction (FuncResolve adminTarget []))) (Val #())) (Var "$a0")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res0")))))
+
+/-- APITimeout is a call's wait for a server's API answer (apiTimeout).
+
+    go: share.go:39:6 -/
+noncomputable def APITimeout.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV BAnon
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Duration.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Duration.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "$r0" (App (App (Val (GoInstruction (FuncResolve apiTimeout []))) (Val #())) (Val #()))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.time.Duration.ty))) (Pair (Var "$res0") (Var "$r0")))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.time.Duration.ty))) (Var "$res0")))))
+
+/-- RemoteCheck checks d's clients' operations, ops each (remoteCheck).
+
+    go: share.go:42:6 -/
+noncomputable def RemoteCheck.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "d"
+  (Lam "ops"
+  (Seq (App (Val exceptionDo)
+  (Let "ops" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "ops"))
+  (Let "d" (App (Val (GoInstruction (GoAlloc Deployment.ty))) (Var "d"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad Deployment.ty))) (Var "d"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "ops"))
+  (App (App (App (Val (GoInstruction (FuncResolve remoteCheck []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
+  (Val #()))))
+
 noncomputable instance info' : PkgInfo pkg_id.github_com.hashicorp.raft.examples.hraftnet where
   pkgImportedPkgs := [pkg_id.io, pkg_id.net, pkg_id.sync.atomic, pkg_id.time, pkg_id.github_com.anishathalye.porcupine, pkg_id.github_com.goose_lang.primitive, pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport, pkg_id.github_com.hashicorp.raft.examples.hraftnet.service, pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote, pkg_id.errors, pkg_id.github_com.hashicorp.raft, pkg_id.net.rpc, pkg_id.strconv, pkg_id.github_com.hashicorp.raft.examples.snapstore]
 
@@ -14924,6 +15120,16 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   listen_unfold : FuncUnfold listen [] listen.impl
   Server_unfold : FuncUnfold Server [] Server.impl
   server_unfold : FuncUnfold server [] server.impl
+  ServerID_unfold : FuncUnfold ServerID [] ServerID.impl
+  ServerAddr_unfold : FuncUnfold ServerAddr [] ServerAddr.impl
+  Peers_unfold : FuncUnfold Peers [] Peers.impl
+  BootConfiguration_unfold : FuncUnfold BootConfiguration [] BootConfiguration.impl
+  Listen_unfold : FuncUnfold Listen [] Listen.impl
+  Rnd_unfold : FuncUnfold Rnd [] Rnd.impl
+  ServerConns_unfold : FuncUnfold ServerConns [] ServerConns.impl
+  AdminTarget_unfold : FuncUnfold AdminTarget [] AdminTarget.impl
+  APITimeout_unfold : FuncUnfold APITimeout [] APITimeout.impl
+  RemoteCheck_unfold : FuncUnfold RemoteCheck [] RemoteCheck.impl
   import_io_Assumption : _root_.Perennial.io.Assumptions
   import_net_Assumption : _root_.Perennial.net.Assumptions
   import_atomic_Assumption : _root_.Perennial.sync.atomic.Assumptions
@@ -15112,6 +15318,16 @@ attribute [instance] Assumptions.Member_instance
   Assumptions.listen_unfold
   Assumptions.Server_unfold
   Assumptions.server_unfold
+  Assumptions.ServerID_unfold
+  Assumptions.ServerAddr_unfold
+  Assumptions.Peers_unfold
+  Assumptions.BootConfiguration_unfold
+  Assumptions.Listen_unfold
+  Assumptions.Rnd_unfold
+  Assumptions.ServerConns_unfold
+  Assumptions.AdminTarget_unfold
+  Assumptions.APITimeout_unfold
+  Assumptions.RemoteCheck_unfold
   Assumptions.import_io_Assumption
   Assumptions.import_net_Assumption
   Assumptions.import_atomic_Assumption

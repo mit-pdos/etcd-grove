@@ -1026,7 +1026,7 @@ theorem node.run.gated_of
     ihave #HhhO := hsOptC_hsOpt _ _ $$ Hhh
     imod ownRawNodeReady_handout ⊤ γ.raft nv.rn' id rs rdv' ce es ms L γ.cx (1 : Qp).half γ.gen h
       CoPset.subseteq_top CoPset.subseteq_top $$ HhhO Hnc Hsl Hfree Hrn
-      with ⟨Hnc, %W, %ss, Hrn, Happ, #Hcef, #Hdk, Hcr, Htk, #Hri, Hsl, Hpb, #Hss1, %Hssn1, Hmw, #Hlead, #Hmss, #Hsrcs, #Hobs, %Hrf⟩
+      with ⟨Hnc, %W, %ss, Hrn, Happ, #Hcef, #Hdk, Hcr, Htk, #Hri, Hsl, Hpb, #Hss1, %Hssn1, Hmw, #Hlead, #Hmss, #Hsrcs, #Hobs, %Hrf, %Hdtv⟩
     -- (step 4) the escrow's key for the handed-out messages (the driver's claim), at the commit
     imod rtk_keyG γ.raft γ.esc ms ⊤ (by solve_ndisj) $$ Hrtki Hrtk with ⟨Hrtk, Hel⟩
     imodintro
@@ -1122,7 +1122,9 @@ theorem node.run.gated_of
       -- (2026-11-02, durability stage II (q)) the hand-out's `ReadyFacts`
       isplitr
       · iapply termLB_le γ.bud rs.tc _ (by rw [readyDurable_term]; exact Htc) $$ Hlb'
-      ipureintro; exact Hrf
+      isplitr
+      · ipureintro; exact Hrf
+      ipureintro; exact Hdtv
     inext
     iintro -
     wp_auto
@@ -1213,12 +1215,12 @@ theorem node.run.gated_of
     icases Hret with ⟨Hret, Hrtk⟩
     iunfold advRet0 at Hret
     icases Hret with ⟨%rs1, %ca_d, Hrn, #Hlb1, Hcfg, Hdlv, Hrofs, #Hcamlb, Hlr, Hdur, Hbw, #Hfr,
-      Hfree, %Hr1, #HA⟩
+      Hfree, %Hr1, %HA⟩
     obtain ⟨Hstor1, Hunst1, Hunp1⟩ := Hr1
     wp_auto
     -- (2026-10-15, stage N) A1, from the driver's; (2026-10-28, stage U3d) dynamically after a
     -- snapshot `Ready`, its `ConfState` no auto-leave one (the driver's, `advanceP`)
-    icases runCfgR_a1 γ rs1 ca_d $$ Hcfg Hcamlb HA with ⟨#HA1, Hcfg⟩
+    icases runCfgR_a1 γ rs1 ca_d HA $$ Hcfg Hcamlb with ⟨#HA1, Hcfg⟩
     -- (2026-11-01, durability stage II (k)/(n)) the fragments *enter* minted, for `Advance`
     ihave #Hfr' : durFrags γ.raft id rs1.bw $$ []
     · rw [← Hgid]; iexact Hfr
@@ -1227,8 +1229,8 @@ theorem node.run.gated_of
     imod ownRawNode_trNoLoanG γ.raft nv.rn' id rs1 $$ Hrn with ⟨%Hnla, Hrn⟩
     wp_apply hAdv γ.raft nv.rn' id rs1 rdv' Hunp1 Hunst1
       (fun h => ⟨tc_bound Hrba (Hrb h), Hfit h, (Hnla h).1⟩)
-      $$ [$Hrn $Hlr $HA1 $Hfr'] as %t %ca ⟨Hrn, %Ht1, %Ht2, %Hca, -⟩
-    ihave Hcfg := runCfg_advance γ rs1 t ca Hca $$ HA1 Hcfg
+      $$ [$Hrn $Hlr $HA1 $Hfr'] as %t %ca ⟨Hrn, %Ht1, %Ht2, %Hca, %Hcm⟩
+    ihave Hcfg := runCfg_advance γ rs1 t ca Hca Hcm ca_d HA $$ Hcamlb Hcfg
     -- (D22 S-d4) the node after `Advance` (`advRS`): nothing queued, unpersisted or lent, the
     -- committed log handed out the driver's
     have Hadv : (advRS rs1 t ca).steps = [] ∧ (advRS rs1 t ca).unpersisted = [] ∧

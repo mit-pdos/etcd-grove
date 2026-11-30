@@ -36,14 +36,14 @@ variable [GooseExts]
 /-! ## `histN` -/
 
 theorem histN_snoc_le (l : List GSt) (g : GSt) (r : Nat) (h : r ≤ l.length) :
-    histN (l ++ [g]) r = histN l r := by
-  unfold histN; rw [List.take_append_of_le_length h]
+    k8s_etcd3.histN (l ++ [g]) r = k8s_etcd3.histN l r := by
+  unfold k8s_etcd3.histN; rw [List.take_append_of_le_length h]
 
-theorem histN_snoc_top (l : List GSt) (g : GSt) : histN (l ++ [g]) (l.length + 1) = g := by
-  unfold histN; rw [List.take_of_length_le (by simp)]; simp
+theorem histN_snoc_top (l : List GSt) (g : GSt) : k8s_etcd3.histN (l ++ [g]) (l.length + 1) = g := by
+  unfold k8s_etcd3.histN; rw [List.take_of_length_le (by simp)]; simp
 
-theorem histN_mem (hs : List GSt) (r : Nat) : histN hs r = zSt ∨ histN hs r ∈ hs := by
-  unfold histN
+theorem histN_mem (hs : List GSt) (r : Nat) : k8s_etcd3.histN hs r = zSt ∨ k8s_etcd3.histN hs r ∈ hs := by
+  unfold k8s_etcd3.histN
   cases h : (hs.take r).getLast? with
   | none => left; rfl
   | some g => right; exact List.mem_of_mem_take (List.mem_of_getLast? h)
@@ -176,24 +176,24 @@ structure HRel (A : List Nat) (n0 : Nat) (ρ : Nat → Nat) (W : List Nat) (s c 
   le : uint.nat s.st.rv ≤ uint.nat c.st.rv
   slen : s.hist.length = uint.nat s.st.rv
   clen : c.hist.length = uint.nat c.st.rv
-  slast : histN s.hist (uint.nat s.st.rv) = s.st
-  clast : histN c.hist (uint.nat c.st.rv) = c.st
-  shrv : ∀ x, n0 < x → x ≤ uint.nat s.st.rv → (histN s.hist x).rv = W64 (x : Int)
-  chrv : ∀ y, n0 < y → y ≤ uint.nat c.st.rv → (histN c.hist y).rv = W64 (y : Int)
+  slast : k8s_etcd3.histN s.hist (uint.nat s.st.rv) = s.st
+  clast : k8s_etcd3.histN c.hist (uint.nat c.st.rv) = c.st
+  shrv : ∀ x, n0 < x → x ≤ uint.nat s.st.rv → (k8s_etcd3.histN s.hist x).rv = W64 (x : Int)
+  chrv : ∀ y, n0 < y → y ≤ uint.nat c.st.rv → (k8s_etcd3.histN c.hist y).rv = W64 (y : Int)
   W_in : ∀ w ∈ W, n0 < w ∧ w ≤ uint.nat s.st.rv
   ρ_id : ∀ r ≤ n0, ρ r = r
   ρ_W : ∀ w ∈ W, w ≤ ρ w ∧ ρ w ≤ uint.nat c.st.rv
   ρ_mono : ∀ w ∈ W, ∀ w' ∈ W, w < w' → ρ w < ρ w'
   cut : ∀ w ∈ W, CutW A ρ w
-  stored : ∀ x ≤ uint.nat s.st.rv, ∀ it ∈ (histN s.hist x).items,
+  stored : ∀ x ≤ uint.nat s.st.rv, ∀ it ∈ (k8s_etcd3.histN s.hist x).items,
     StoredRv n0 W (uint.nat it.obj'.ResourceVersion')
   hist : ∀ x ≤ uint.nat s.st.rv, ∀ y ≤ uint.nat c.st.rv, PairW n0 ρ W x y →
-    (histN c.hist y).items = (histN s.hist x).items.map (renItem ρ)
-  seed : ∀ x ≤ n0, histN s.hist x = histN c.hist x
+    (k8s_etcd3.histN c.hist y).items = (k8s_etcd3.histN s.hist x).items.map (renItem ρ)
+  seed : ∀ x ≤ n0, k8s_etcd3.histN s.hist x = k8s_etcd3.histN c.hist x
   squiet : ∀ x, n0 < x → x ≤ uint.nat s.st.rv → x ∉ W →
-    (histN s.hist x).items = (histN s.hist (x - 1)).items
+    (k8s_etcd3.histN s.hist x).items = (k8s_etcd3.histN s.hist (x - 1)).items
   cquiet : ∀ y, n0 < y → y ≤ uint.nat c.st.rv → (∀ w ∈ W, ρ w ≠ y) →
-    (histN c.hist y).items = (histN c.hist (y - 1)).items
+    (k8s_etcd3.histN c.hist y).items = (k8s_etcd3.histN c.hist (y - 1)).items
 
 section rel
 variable {A : List Nat} {n0 : Nat} {ρ : Nat → Nat} {W : List Nat} {s c : HSt}
@@ -240,8 +240,8 @@ theorem HRel.init (h0 : HSt) (hlen : h0.hist.length = uint.nat h0.st.rv)
     (hlast : h0.hist.getLast? = some h0.st)
     (hseed : ∀ g ∈ h0.hist, ∀ it ∈ g.items, uint.nat it.obj'.ResourceVersion' ≤ uint.nat h0.st.rv) :
     HRel A (uint.nat h0.st.rv) id [] h0 h0 := by
-  have hl : histN h0.hist (uint.nat h0.st.rv) = h0.st := by
-    unfold histN; rw [List.take_of_length_le (by omega), hlast]; rfl
+  have hl : k8s_etcd3.histN h0.hist (uint.nat h0.st.rv) = h0.st := by
+    unfold k8s_etcd3.histN; rw [List.take_of_length_le (by omega), hlast]; rfl
   have hid : ∀ l : List item, l.map (renItem id) = l := fun l => by
     have : renItem id = id := by
       funext it; simp only [renItem, renObj, id]
@@ -270,9 +270,9 @@ theorem HRel.foreign_c (h : HRel A n0 ρ W s c) (hw : uint.nat c.st.rv + 1 < 2 ^
   have hrv : uint.nat (foreignL c).st.rv = uint.nat c.st.rv + 1 := foreignL_rv c hw
   have hh : (foreignL c).hist = c.hist ++ [⟨c.st.items, c.st.rv + W64 1⟩] := rfl
   have hlen := h.clen
-  have htop : histN (foreignL c).hist (uint.nat (foreignL c).st.rv) = (foreignL c).st := by
+  have htop : k8s_etcd3.histN (foreignL c).hist (uint.nat (foreignL c).st.rv) = (foreignL c).st := by
     rw [hh, hrv, ← hlen, histN_snoc_top]; rfl
-  have hlow : ∀ y ≤ uint.nat c.st.rv, histN (foreignL c).hist y = histN c.hist y := fun y hy => by
+  have hlow : ∀ y ≤ uint.nat c.st.rv, k8s_etcd3.histN (foreignL c).hist y = k8s_etcd3.histN c.hist y := fun y hy => by
     rw [hh, histN_snoc_le _ _ _ (by omega)]
   refine ⟨h.n0_le, by rw [hrv]; exact Nat.le_succ_of_le h.le, h.slen, by rw [hh, hrv]; simp [hlen],
     h.slast, htop, h.shrv, fun y h1 h2 => ?_, h.W_in, h.ρ_id,
@@ -309,9 +309,9 @@ theorem HRel.foreign_s (h : HRel A n0 ρ W s c) (hlt : uint.nat s.st.rv < uint.n
   have hrv : uint.nat (foreignL s).st.rv = uint.nat s.st.rv + 1 := foreignL_rv s hw
   have hh : (foreignL s).hist = s.hist ++ [⟨s.st.items, s.st.rv + W64 1⟩] := rfl
   have hlen := h.slen
-  have htop : histN (foreignL s).hist (uint.nat (foreignL s).st.rv) = (foreignL s).st := by
+  have htop : k8s_etcd3.histN (foreignL s).hist (uint.nat (foreignL s).st.rv) = (foreignL s).st := by
     rw [hh, hrv, ← hlen, histN_snoc_top]; rfl
-  have hlow : ∀ x ≤ uint.nat s.st.rv, histN (foreignL s).hist x = histN s.hist x := fun x hx => by
+  have hlow : ∀ x ≤ uint.nat s.st.rv, k8s_etcd3.histN (foreignL s).hist x = k8s_etcd3.histN s.hist x := fun x hx => by
     rw [hh, histN_snoc_le _ _ _ (by omega)]
   have hn0 := h.n0_le
   -- the new top pairs like the old one
@@ -380,8 +380,8 @@ theorem HRel.stored_le (h : HRel A n0 ρ W s c) (r : Nat) (hr : StoredRv n0 W r)
 
 /-- Renaming a store at or below the search's with the extended renaming is renaming it with `ρ`. -/
 theorem HRel.map_ext (h : HRel A n0 ρ W s c) (b x : Nat) (hx : x ≤ uint.nat s.st.rv) :
-    (histN s.hist x).items.map (renItem (extR ρ (uint.nat s.st.rv) b)) =
-      (histN s.hist x).items.map (renItem ρ) := by
+    (k8s_etcd3.histN s.hist x).items.map (renItem (extR ρ (uint.nat s.st.rv) b)) =
+      (k8s_etcd3.histN s.hist x).items.map (renItem ρ) := by
   refine List.map_congr_left fun it hi => ?_
   simp only [renItem, renObj, extR_old ρ _ b _ (h.stored_le _ (h.stored x hx it hi))]
 
@@ -448,14 +448,14 @@ theorem HRel.write (h : HRel A n0 ρ W s c) (x : Input)
   have ha : uint.nat (mstepL x s.st).1.rv = uint.nat s.st.rv + 1 := by rw [hS]; word
   have hb' : uint.nat (mstepL x c.st).1.rv = uint.nat c.st.rv + 1 := by rw [hC]; word
   have hsl := h.slen; have hcl := h.clen
-  have hstop : histN (s.hist ++ [(mstepL x s.st).1]) (uint.nat s.st.rv + 1) = (mstepL x s.st).1 := by
+  have hstop : k8s_etcd3.histN (s.hist ++ [(mstepL x s.st).1]) (uint.nat s.st.rv + 1) = (mstepL x s.st).1 := by
     rw [← hsl, histN_snoc_top]
-  have hctop : histN (c.hist ++ [(mstepL x c.st).1]) (uint.nat c.st.rv + 1) = (mstepL x c.st).1 := by
+  have hctop : k8s_etcd3.histN (c.hist ++ [(mstepL x c.st).1]) (uint.nat c.st.rv + 1) = (mstepL x c.st).1 := by
     rw [← hcl, histN_snoc_top]
   have hρold : ∀ r ≤ uint.nat s.st.rv, ρ' r = ρ r := fun r hr => by rw [← hρ', extR_old _ _ _ _ hr]
   have hρnew : ρ' (uint.nat s.st.rv + 1) = uint.nat c.st.rv + 1 := by rw [← hρ', extR_new]
-  have hmap : ∀ x' ≤ uint.nat s.st.rv, (histN s.hist x').items.map (renItem ρ') =
-      (histN s.hist x').items.map (renItem ρ) := fun x' hx' => by
+  have hmap : ∀ x' ≤ uint.nat s.st.rv, (k8s_etcd3.histN s.hist x').items.map (renItem ρ') =
+      (k8s_etcd3.histN s.hist x').items.map (renItem ρ) := fun x' hx' => by
     rw [← hρ']; exact h.map_ext _ x' hx'
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun x' hx' => ?_,
     fun x' h1 h2 hn => ?_, fun y h1 h2 hn => ?_⟩

@@ -76,11 +76,12 @@ theorem loadOracle.wp_proof
     imodintro
     iintro Hh Hperm
     ihave Hperm := osCallPerm_congr qc (show callKey e.R e.orFile.d = callKey e.R e.orDir from rfl) $$ Hperm
+    ihave %hsh := tRelI_shape (W := W) e.area o1 od1 $$ Hr1
     rcases hfile.1 with ⟨hc, hsm⟩ | ⟨hc, hfr⟩
     · rw [hc]
       simp only [DurFs.readRes, Option.getD_some, Option.isSome_some]
       wp_auto
-      wp_apply (wp_dec o1 hsm) as %v Hrep
+      wp_apply (wp_dec o1 hsm hsh) as %v Hrep
       iapply HΦ
       iframe
     · rw [hc]

@@ -72,7 +72,7 @@ theorem github_com.hashicorp.raft.Raft.setupLeaderState.wp_proof
   wp_apply (wp_getLastIndex.1 r γ rc i s a) $$ [$Hr $HlastLog $Hsrv $Happ]
     as %li' ⟨%Hli', HlastLog, Hsrv, Happ⟩
   · ipureintro; exact Ha.1
-  wp_apply (wp_newCommitment γ i s.term s.log.length (lastCfgIdx s.log) cc cfg ss ec (li' + W64 1))
+  wp_apply (wp_newCommitment γ rc i s.term s.log.length (lastCfgIdx s.log) cc cfg ss ec (li' + W64 1))
     $$ [$HInv $Hcv0 $He0 $Hcc2 $Hldr $Hlen0] as %cm #Hcmi
   · isplitr; · unfold notifyChan; iexists γcc; iexact Hccb
     ipureintro; exact ⟨⟨He0k, Hec.2.2.2, Hcv⟩, by word⟩

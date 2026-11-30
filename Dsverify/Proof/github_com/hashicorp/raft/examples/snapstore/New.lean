@@ -138,6 +138,7 @@ theorem github_com.hashicorp.raft.examples.snapstore.New.wp_proof
     iapply wp_Create st γ eof ver idx term cfgIdx cfg trans $$ [$Hpkg $Hstore]
     inext
     iintro %k %id ⟨#Hcore, Hopen⟩
+    icases HΦ with ⟨HΦ, -⟩
     iapply HΦ
     iintro %Qx %R Hcm
     imodintro

@@ -65,6 +65,7 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := GoSlice) emptyStorageVersion _ as HemptyStorageVersion
   wp_apply wp_GlobalAlloc (V := Loc) schemaChanges _ as HschemaChanges
+  wp_apply wp_GlobalAlloc (V := GoSlice) MetaConsistentIndexRaftTermName _ as HMetaConsistentIndexRaftTermName
   wp_apply wp_GlobalAlloc (V := GoSlice) MetaStorageVersionName _ as HMetaStorageVersionName
   wp_apply wp_GlobalAlloc (V := GoSlice) ClusterDowngradeKeyName _ as HClusterDowngradeKeyName
   wp_apply wp_GlobalAlloc (V := GoSlice) ClusterClusterVersionKeyName _ as HClusterClusterVersionKeyName
@@ -219,11 +220,14 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
   try wp_auto
   wp_apply wp_string_to_bytes go!"storageVersion" as %_ ⟨-, -⟩
   try wp_auto
+  wp_apply wp_string_to_bytes go!"consistentIndexRaftTerm" as %srtk ⟨Hsrtk, -⟩
+  try wp_auto
   wp_apply wp_string_to_bytes go!"" as %_ ⟨-, -⟩
   try wp_auto
   -- translated initializer of ClusterClusterVersionKeyName))
   -- translated initializer of ClusterDowngradeKeyName))
   -- translated initializer of MetaStorageVersionName))
+  -- translated initializer of MetaConsistentIndexRaftTermName))
   -- translated initializer of emptyStorageVersion))
   -- translated initializer of schemaChanges))
   try wp_auto
@@ -322,6 +326,8 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
   ipersist HCluster
   ipersist Hsalarm
   ipersist HAlarm
+  ipersist Hsrtk
+  ipersist HMetaConsistentIndexRaftTermName
   iframe Hown
   imodintro
   isplitr
@@ -329,7 +335,7 @@ theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → I
     exact isPanic_intoVal _
   is_pkg_init_finish
   imodintro
-  unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes keyName authName authUsersName authRolesName leaseName
+  unfold schemaInit bucketIs metaName ciKeyBytes termKeyBytes raftTermKeyBytes keyName authName authUsersName authRolesName leaseName
   iframe #
   repeat (first | (isplitl []; · (ipureintro; rfl)) | (ipureintro; rfl))
 

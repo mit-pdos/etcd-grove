@@ -56,11 +56,11 @@ theorem NewRawNode.wp_proof
     (wp_hardState : raft.hardState.spec (GF := GF) (hG := hG)) :
     NewRawNode.spec (GF := GF) (hG := hG) := by
   intro c cv lok si sn σ hs csm R R' cs' γ vs Hvalid Hlok Hsto Hmi Hdpf Hros Hdccv Hmcs Hmms
-    Hidx Hpend Hfr1 Hfr2 Hfl Hsg Hdt Hwrap Hrec Hhs HlT Happ Hres Hlen Hcsok Hfresh
+    Hidx Hpend Hfr1 Hfr2 Hfl Hsg Hdt Hwrap Hrec Hhs Happ Hres Hlen Hcsok Hfresh Ht0
   wp_start as ⟨Hc, #Hlg, HR, HFI, HLI, HInit, Hcs0⟩
   wp_auto
   wp_apply wp_newRaft c cv lok si sn σ hs csm R R' cs' γ vs Hvalid Hlok Hsto Hmi Hdpf Hros Hdccv Hmcs Hmms
-    Hidx Hpend Hfr1 Hfr2 Hfl Hsg Hdt Hwrap Hrec Hhs Happ Hres Hlen Hcsok Hfresh
+    Hidx Hpend Hfr1 Hfr2 Hfl Hsg Hdt Hwrap Hrec Hhs Happ Hres Hlen Hcsok Hfresh Ht0
     $$ [$Hc $Hlg $HR $HFI $HLI $HInit $Hcs0] as %r %s %cv' ⟨HR, Hphys, Hc, %HAW, %Hpost, #Hnc, Hcap⟩
   imod rawNodeOwn_of_pts «$r0_ptr» _ $$ «$r0» with «$r0»
   try wp_auto
@@ -71,11 +71,15 @@ theorem NewRawNode.wp_proof
   wp_apply wp_hardState r cv.ID' s $$ Hcore as %hp ⟨#Hhp, Hcore⟩
   ihave #Hhp := hsROC_hsRO _ _ $$ Hhp
   ihave Hphys := Hpb $$ Hcore
-  rw [raisedTerm_noop _ _ HlT, raisedVote_noop _ _ HlT] at Hpost
+  -- (2026-11-30) the node at the raised hard state (`raisedHs`), whose commit is the stored one's
+  rw [show raisedTerm (plogLast σ.prev σ.ents) hs = (raisedHs (plogLast σ.prev σ.ents) hs).Term' from rfl,
+    show raisedVote (plogLast σ.prev σ.ents) hs = (raisedHs (plogLast σ.prev σ.ents) hs).Vote' from rfl,
+    ← committedAfter_raisedHs σ.prev (plogLast σ.prev σ.ents) hs] at Hpost
+  generalize raisedHs (plogLast σ.prev σ.ents) hs = hs' at Hpost ⊢
   obtain ⟨Hwf, Ht, Hv, Hl, Hr, Hvs, Ho, Hpv, Hcq, Hp, Hse, Hue, Hsd, Hcm, Hap, Happ', Hun, Hsn, Hsg', Hlsn, Hgh,
     Hrst, Hrpd, Hsdr', Hdom, Hdtk, Hksn⟩ := Hpost
-  have Hrel : NStateRel s (restartPState hs σ) :=
-    newRaft_post_restart hs σ s ⟨Hwf, Ht, Hv, Hl, Hr, Hvs, Ho⟩ Hp Hse Hue Hcm Hrst Hrpd
+  have Hrel : NStateRel s (restartPState hs' σ) :=
+    newRaft_post_restart hs' σ s ⟨Hwf, Ht, Hv, Hl, Hr, Hvs, Ho⟩ Hp Hse Hue Hcm Hrst Hrpd
   icases ownRaftPhysC_logwf _ r cv.ID' s $$ Hphys with ⟨%Hlw, Hphys⟩
   icases ownRaftPhysC_log_same _ r cv.ID' s $$ Hphys with ⟨Hlog, Hback⟩
   icases ownRaftLog_ready_wf _ _ $$ Hlog with ⟨%Hrw, Hlog⟩

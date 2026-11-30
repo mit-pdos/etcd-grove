@@ -612,6 +612,172 @@ def campOwn (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) 
 instance campOwn_persistent (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64))
     (s : PState) (F : List EntryM) : Persistent (campOwn (GF := GF) γ id camps s F) := by
   unfold campOwn; split <;> infer_instance
+
+/-- (2026-11-30, #66 tier 2, T1) **Node `id`'s win mark of `T`**: `T`'s key in its winning-quorum map
+(`reWins`, which `id`'s win of `T` sets, `isWinCore`) holding the quorum `{0}`, which no win can have:
+the id `0` has no vote history (`RaftNames.reVotes_zero`). Minted at the vacancy for a node whose
+campaign of its durable term was never sent (#67's term-first order: the hard state written, the
+campaign's batch not), so that it never wins that term (`winMark_leader`). -/
+def winMark (γ : RaftNames) (id T : w64) : IProp GF :=
+  iprop(∃ γw : GName, ⌜γ.reWins !! id = some γw⌝ ∗ T ↪[γw]□ ({[W64 0]} : GSet w64))
+
+instance winMark_persistent (γ : RaftNames) (id T : w64) : Persistent (winMark (GF := GF) γ id T) := by
+  unfold winMark; infer_instance
+
+/-- A win mark excludes `id`'s win of `T`. -/
+theorem winMark_leader (γ : RaftNames) (id T : w64) :
+    ⊢ winMark (GF := GF) γ id T -∗ isLeader γ id T -∗ False := by
+  iintro #Hm #Hl
+  iunfold winMark at Hm
+  icases Hm with ⟨%γw, %Hn, #Hm⟩
+  iunfold isLeader at Hl
+  icases Hl with ⟨%q, #Hw⟩
+  icases isWin_core γ id T q $$ Hw with ⟨%c, #Hc⟩
+  iunfold isWinCore at Hc
+  icases Hc with ⟨%γw', %F0, %k, %M, %Hp, -, #Hq, #Hv, -⟩
+  rw [Hn] at Hp
+  obtain ⟨Hγ, -⟩ := Hp
+  cases Hγ
+  icases ghostMapElem_agree $$ Hm Hq with %Hqq
+  subst Hqq
+  ihave #Hv0 := BigSepM.bigSepM_lookup (Φ := fun v _ => isVote (GF := GF) γ v T id)
+    ((GMap.elem_of_gset _ _).mp (GMap.elem_of_singleton_2 (W64 0))) $$ Hv
+  iunfold isVote at Hv0
+  icases Hv0 with ⟨%γv, %Hγv, -⟩
+  rw [γ.reVotes_zero] at Hγv; cases Hγv
+
+/-- (2026-11-30, #66 tier 2, T1) **Node `id` does not lead `T`, for good**: another node does
+(`isLeader_unique`), or `T` is the bootstrap log's term, which no node leads
+(`isLeader_boot_false`). What the campaign link and the campaign map's closure fall back to where
+`id`'s record of `T` is not a prefix of its log, or not set: a node restarted at a term raised to its
+log's last entry's, which it never campaigned in (`durPers_cutLag`); or `id`'s win mark of `T`
+(`winMark`: a node whose campaign of its durable term was never sent). -/
+def noLead (γ : RaftNames) (id T : w64) : IProp GF :=
+  iprop((∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝) ∨ ⌜γ.reBoot ≠ [] ∧ T = W64 1⌝ ∨ winMark γ id T)
+
+instance noLead_persistent (γ : RaftNames) (id T : w64) : Persistent (noLead (GF := GF) γ id T) := by
+  unfold noLead; infer_instance
+
+/-- `id` does not lead a term it does not lead. -/
+theorem noLead_leader (γ : RaftNames) (id T : w64) :
+    ⊢ noLead (GF := GF) γ id T -∗ isLeader γ id T -∗ False := by
+  iintro #Hn #Hl
+  iunfold noLead at Hn
+  icases Hn with (⟨%L, #HL, %HLne⟩ | %Hb | #Hm)
+  · icases isLeader_unique γ L id T $$ HL Hl with %h
+    exact absurd h HLne
+  · obtain ⟨Hne, rfl⟩ := Hb
+    iapply isLeader_boot_false γ id Hne $$ Hl
+  · iapply winMark_leader γ id T $$ Hm Hl
+
+/-- Another node leading `T`. -/
+theorem noLead_other (γ : RaftNames) (id L T : w64) :
+    L ≠ id → isLeader (GF := GF) γ L T ⊢ noLead γ id T := by
+  intro Hne
+  iintro #Hl
+  unfold noLead
+  ileft; iexists L; iframe Hl; ipureintro; exact Hne
+
+/-- (2026-11-30, #66 tier 2, T1) **The campaign map's closure at a durable state**: its term's key
+set (a record, or closed), the initial state's term `0` excepted; or the node does not lead the
+term (`noLead`: a node restarted at a term raised to its log's last, which it never campaigned in). -/
+def campSet (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) (T : w64) : IProp GF :=
+  iprop(⌜uint.Z T = 0 ∨ (camps !! T).isSome⌝ ∨ noLead γ id T)
+
+instance campSet_persistent (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64))
+    (T : w64) : Persistent (campSet (GF := GF) γ id camps T) := by
+  unfold campSet; infer_instance
+
+theorem campSet_intro (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) (T : w64) :
+    (uint.Z T = 0 ∨ (camps !! T).isSome) → ⊢ campSet (GF := GF) γ id camps T := by
+  intro H
+  unfold campSet
+  ileft; ipureintro; exact H
+
+/-- A closure at a set key, or at the same term, moves to maps with that key. -/
+theorem campSet_mono (γ : RaftNames) (id : w64) (c1 c2 : GMap w64 (List EntryM × w64)) (T : w64) :
+    ((c1 !! T).isSome → (c2 !! T).isSome) →
+    campSet (GF := GF) γ id c1 T ⊢ campSet γ id c2 T := by
+  intro H
+  unfold campSet
+  iintro (%h | #h)
+  · ileft; ipureintro; rcases h with h | h
+    · exact .inl h
+    · exact .inr (H h)
+  · iright; iexact h
+
+/-- (2026-11-24, the leader-completeness law: `notes/etcd-dist-d6.md`, T4 round 4) **The campaign
+link**: node `id`'s campaign record of term `T` in `camps`, if any, is a prefix of its full log
+`F`, unless another node leads `T` (whose messages may have cut `F` since: a candidate that lost
+`T`). A node's full log changes within its term only by its own leader appends (which extend it)
+or by a message of the term's leader. -/
+def campLink (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) (T : w64)
+    (F : List EntryM) : IProp GF :=
+  iprop(⌜∀ F0 k, camps !! T = some (F0, k) → F0 <+: F⌝ ∨ noLead γ id T)
+
+instance campLink_persistent (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64))
+    (T : w64) (F : List EntryM) : Persistent (campLink (GF := GF) γ id camps T F) := by
+  unfold campLink; infer_instance
+
+/-- No record at `T`: the link holds of any log. -/
+theorem campLink_none (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) (T : w64)
+    (F : List EntryM) : camps !! T = none → ⊢ campLink (GF := GF) γ id camps T F := by
+  intro H
+  unfold campLink
+  ileft; ipureintro; intro F0 k Hk; rw [H] at Hk; cases Hk
+
+/-- The link of a log holds of its extensions. -/
+theorem campLink_prefix (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) (T : w64)
+    (F F' : List EntryM) : F <+: F' → campLink (GF := GF) γ id camps T F ⊢ campLink γ id camps T F' := by
+  intro Hp
+  unfold campLink
+  iintro (%H | H)
+  · ileft; ipureintro; intro F0 k Hk; exact (H F0 k Hk).trans Hp
+  · iright; iexact H
+
+/-- Another node leading `T`: the link holds of any log. -/
+theorem campLink_leader (γ : RaftNames) (id L : w64) (camps : GMap w64 (List EntryM × w64)) (T : w64)
+    (F : List EntryM) : L ≠ id → isLeader (GF := GF) γ L T ⊢ campLink γ id camps T F := by
+  intro Hne
+  unfold campLink
+  iintro #Hl
+  iright; iapply noLead_other γ id L T Hne $$ Hl
+
+/-- A candidate's record is its full log. -/
+theorem campLink_cand (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) (s : PState)
+    (F : List EntryM) : s.role = .candidate →
+    campOwn (GF := GF) γ id camps s F ⊢ campLink γ id camps s.term F := by
+  intro Hr
+  unfold campOwn campLink
+  rw [Hr]
+  iintro %H
+  ileft; ipureintro; intro F0 k Hk
+  rw [H] at Hk; cases Hk; exact List.prefix_refl _
+
+/-- (2026-11-24, the campaign map's closure) Closing a key keeps the link: the closing value's log
+is empty. -/
+theorem campLink_close (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) (T : w64)
+    (F : List EntryM) : campLink (GF := GF) γ id camps T F ⊢ campLink γ id (<[T := campNone]> camps) T F := by
+  unfold campLink
+  iintro (%H | #H)
+  · ileft; ipureintro; intro F0 k Hk
+    rw [GMap.lookup_insert_eq] at Hk
+    unfold campNone at Hk
+    simp only [Option.some.injEq, Prod.mk.injEq] at Hk
+    rw [← Hk.1]; exact List.nil_prefix
+  · iright; iexact H
+
+/-- (2026-11-24) Closing the key of the node's term, which has no record, keeps `campOwn`: the node
+is no candidate (a candidate has its term's record). -/
+theorem campOwn_close (γ : RaftNames) (id : w64) (camps : GMap w64 (List EntryM × w64)) (s : PState)
+    (F : List EntryM) : camps !! s.term = none →
+    campOwn (GF := GF) γ id camps s F ⊢ campOwn γ id (<[s.term := campNone]> camps) s F := by
+  intro Hn
+  unfold campOwn
+  cases hr : s.role with
+  | candidate => iintro %H; rw [Hn] at H; cases H
+  | leader => exact .rfl
+  | follower => exact .rfl
 /-- Node `v`'s `k`-th vote-time log: it voted in `T` with full log `F`, knowing the leader
 of `T` iff `d` (so its histories then are bounded by `vbnd T d`). -/
 def vbnd (T : w64) (d : Bool) : Int := uint.Z T + (if d then 1 else 0)
@@ -661,6 +827,8 @@ Completeness (`ev_pair`): an acknowledgement of an earlier term than the vote's 
 before it in the history, which is in term order. -/
 def voteEv (γ : RaftNames) (v T : w64) (d : Bool) (F : List EntryM) : IProp GF :=
   iprop(∃ γe L0, ⌜γ.reEvs !! v = some γe⌝ ∗ monoListLbOwn γe (L0 ++ [Aev.vote T d F]) ∗
+    -- (2026-11-24, the leader-completeness law) in term order
+    ⌜EvSorted (L0 ++ [Aev.vote T d F])⌝ ∗
     ∀ (t i : w64), ∀ (_ : Aev.ack t i ∈ L0 ∧ uint.Z t < uint.Z T), hist γ F t i (vbnd T d))
 
 instance voteEv_persistent (γ : RaftNames) (v T : w64) (d : Bool)
@@ -697,7 +865,7 @@ theorem ev_pair (γ : RaftNames) (v t i T : w64) (d : Bool) (F : List EntryM) :
     ⊢ ackEv (GF := GF) γ v t i -∗ voteEv γ v T d F -∗ hist γ F t i (vbnd T d) := by
   intro HtT
   unfold ackEv voteEv
-  iintro ⟨%γe, %La, %HLa, #Ha⟩ ⟨%γe', %L0, %Hγe', #Hv, #Hh⟩
+  iintro ⟨%γe, %La, %HLa, #Ha, -⟩ ⟨%γe', %L0, %Hγe', #Hv, -, #Hh⟩
   obtain ⟨Hγe, Hin, Hsort⟩ := HLa
   rw [Hγe] at Hγe'; cases Hγe'
   icases mono_list_lb_valid _ _ _ $$ Ha Hv with %Hp
@@ -745,66 +913,7 @@ theorem ownEvs_mono (γ : RaftNames) (id T T' : w64) (acks acks' : GMap (w64 × 
   refine ⟨Hs, fun e He => ?_, fun t i Hi => Hsub _ (Hk t i Hi)⟩
   have := Ht e He; omega
 
-theorem ownEvs_ack (γ : RaftNames) (id T : w64) (acks : GMap (w64 × w64) Unit) (i : w64) :
-    ⊢ ownEvs (GF := GF) γ id T acks ==∗ ownEvs γ id T (<[(T, i) := ()]> acks) ∗ ackEv γ id T i := by
-  unfold ownEvs ackEv
-  iintro ⟨%γe, %evs, %Hγe, Ha, %Hs, %Ht, %Hk⟩
-  imod monoListAuthOwn_update_app [Aev.ack T i] $$ Ha with ⟨Ha, #Hlb⟩
-  have Hs' : EvSorted (evs ++ [Aev.ack T i]) :=
-    EvSorted_snoc _ _ Hs (fun e He => Ht e He)
-  imodintro
-  isplitl [Ha]
-  · iexists γe, evs ++ [Aev.ack T i]
-    isplitr; · ipureintro; exact Hγe
-    isplitl [Ha]; · iexact Ha
-    ipureintro
-    refine ⟨Hs', fun e He => ?_, fun t i' Hi => ?_⟩
-    · rcases List.mem_append.mp He with He | He
-      · exact Ht e He
-      · simp only [List.mem_singleton] at He; subst He; simp [aevTerm]
-    · rcases List.mem_append.mp Hi with Hi | Hi
-      · by_cases Heq : (T, i) = (t, i')
-        · simp [Heq]
-        · simp only [GMap.lookup_insert_eq_iff, Heq, ↓reduceIte]; exact Hk t i' Hi
-      · simp only [List.mem_singleton, Aev.ack.injEq] at Hi
-        obtain ⟨rfl, rfl⟩ := Hi; simp
-  · iexists γe, evs ++ [Aev.ack T i]
-    isplitr; · ipureintro; exact ⟨Hγe, by simp, Hs'⟩
-    iexact Hlb
-
-theorem ownEvs_vote (γ : RaftNames) (id T T' : w64) (acks : GMap (w64 × w64) Unit)
-    (d : Bool) (F : List EntryM) :
-    uint.Z T ≤ uint.Z T' →
-    ⊢ ownEvs (GF := GF) γ id T acks -∗
-      ([∗map] k ↦ _u ∈ acks, ∀ (_ : uint.Z k.1 < uint.Z T'), hist γ F k.1 k.2 (vbnd T' d)) ==∗
-      ownEvs γ id T' acks ∗ voteEv γ id T' d F := by
-  intro HT
-  unfold ownEvs voteEv
-  iintro ⟨%γe, %evs, %Hγe, Ha, %Hs, %Ht, %Hk⟩ #Hh
-  imod monoListAuthOwn_update_app [Aev.vote T' d F] $$ Ha with ⟨Ha, #Hlb⟩
-  imodintro
-  isplitl [Ha]
-  · iexists γe, evs ++ [Aev.vote T' d F]
-    isplitr; · ipureintro; exact Hγe
-    isplitl [Ha]; · iexact Ha
-    ipureintro
-    refine ⟨EvSorted_snoc _ _ Hs (fun e He => ?_), fun e He => ?_, fun t i Hi => ?_⟩
-    · have := Ht e He; show _ ≤ uint.Z T'; omega
-    · rcases List.mem_append.mp He with He | He
-      · have := Ht e He; omega
-      · simp only [List.mem_singleton] at He; subst He; simp [aevTerm]
-    · rcases List.mem_append.mp Hi with Hi | Hi
-      · exact Hk t i Hi
-      · simp at Hi
-  · iexists γe, evs
-    isplitr; · ipureintro; exact Hγe
-    isplitr; · iexact Hlb
-    iintro %t %i %Hin2
-    obtain ⟨Hin, Hlt⟩ := Hin2
-    obtain ⟨u, Hu⟩ := Option.isSome_iff_exists.mp (Hk t i Hin)
-    ihave Hx := BigSepM.bigSepM_lookup (i := (t, i)) Hu $$ Hh
-    iapply Hx
-    exact Hlt
+-- (2026-11-24) `ownEvs_ack`/`ownEvs_vote` deleted: unused since the durable maps' minting (`mint_one`).
 
 /-! ### The commit invariant (2026-10-05)
 
@@ -2450,17 +2559,22 @@ inductive Prom where
   | vote (T c : w64) (d : Bool) (Fv : List EntryM)
   | ack (T i : w64)
   | camp (T : w64) (F : List EntryM) (k : w64)
+  /-- (2026-11-24, the campaign map's closure) closing the campaign map's key `T`: no campaign
+  record in `T`, for good (`campNone`, `isCampNone`); the cut makes it for the node's term. -/
+  | close (T : w64)
 
 instance Prom_countable : Pos.Countable Prom :=
   .ofInjective (fun
       | .vote T c d Fv => Pos.Countable.encode
-          (Sum.inl (T, c, d, Fv) : (w64 × w64 × Bool × List EntryM) ⊕ ((w64 × w64) ⊕ (w64 × List EntryM × w64)))
+          (Sum.inl (T, c, d, Fv) : (w64 × w64 × Bool × List EntryM) ⊕ ((w64 × w64) ⊕ ((w64 × List EntryM × w64) ⊕ w64)))
       | .ack T i => Pos.Countable.encode
-          (Sum.inr (Sum.inl (T, i)) : (w64 × w64 × Bool × List EntryM) ⊕ ((w64 × w64) ⊕ (w64 × List EntryM × w64)))
+          (Sum.inr (Sum.inl (T, i)) : (w64 × w64 × Bool × List EntryM) ⊕ ((w64 × w64) ⊕ ((w64 × List EntryM × w64) ⊕ w64)))
       | .camp T F k => Pos.Countable.encode
-          (Sum.inr (Sum.inr (T, F, k)) : (w64 × w64 × Bool × List EntryM) ⊕ ((w64 × w64) ⊕ (w64 × List EntryM × w64))))
+          (Sum.inr (Sum.inr (Sum.inl (T, F, k))) : (w64 × w64 × Bool × List EntryM) ⊕ ((w64 × w64) ⊕ ((w64 × List EntryM × w64) ⊕ w64)))
+      | .close T => Pos.Countable.encode
+          (Sum.inr (Sum.inr (Sum.inr T)) : (w64 × w64 × Bool × List EntryM) ⊕ ((w64 × w64) ⊕ ((w64 × List EntryM × w64) ⊕ w64))))
     (by
-      rintro (⟨_, _, _, _⟩ | ⟨_, _⟩ | ⟨_, _, _⟩) (⟨_, _, _, _⟩ | ⟨_, _⟩ | ⟨_, _, _⟩) h <;>
+      rintro (⟨_, _, _, _⟩ | ⟨_, _⟩ | ⟨_, _, _⟩ | _) (⟨_, _, _, _⟩ | ⟨_, _⟩ | ⟨_, _, _⟩ | _) h <;>
         have h := Pos.encode_inj h <;> simp_all)
 
 /-- The key a new vote-time log takes: past every key in use. -/
@@ -2473,6 +2587,7 @@ def DurMaps.add (W : DurMaps) : Prom → DurMaps
   | .ack T i => DurMaps.mk W.voted (<[(T, i) := ()]> W.acks) W.camps W.vlogs
       (W.evs ++ [Aev.ack T i])
   | .camp T F k => DurMaps.mk W.voted W.acks (<[T := (F, k)]> W.camps) W.vlogs W.evs
+  | .close T => DurMaps.mk W.voted W.acks (<[T := campNone]> W.camps) W.vlogs W.evs
 
 /-- The maps with the pending list applied in order. -/
 def virt (W : DurMaps) (π : List Prom) : DurMaps := π.foldl DurMaps.add W
@@ -2483,6 +2598,7 @@ def PromFresh (W : DurMaps) : Prom → Prop
   | .vote T _ _ _ => W.voted !! T = none
   | .ack _ _ => True
   | .camp T _ _ => W.camps !! T = none
+  | .close T => W.camps !! T = none
 
 /-- Every promise of `π` is new to the maps before it. -/
 def PromsFresh (W : DurMaps) (π : List Prom) : Prop :=
@@ -2557,6 +2673,12 @@ theorem DurLe_add (W : DurMaps) (p : Prom) : PromFresh W p → DurLe W (W.add p)
     have Ht : T ≠ t := by rintro rfl; rw [Hf] at h; cases h
     show (<[T := (F, k)]> W.camps) !! t = some x
     rw [GMap.lookup_insert_ne _ _ Ht]; exact h
+  | close T =>
+    simp only [PromFresh] at Hf
+    refine ⟨fun _ _ h => h, fun _ h => h, fun t x h => ?_, fun _ _ h => h, List.prefix_refl _⟩
+    have Ht : T ≠ t := by rintro rfl; rw [Hf] at h; cases h
+    show (<[T := campNone]> W.camps) !! t = some x
+    rw [GMap.lookup_insert_ne _ _ Ht]; exact h
 
 theorem PromsFresh_nil (W : DurMaps) : PromsFresh W [] := by
   intro k p h; simp at h
@@ -2618,6 +2740,7 @@ theorem virt_voted_isSome (W : DurMaps) (π : List Prom) (t : w64) :
       · rw [GMap.lookup_insert_ne _ _ h]; exact H
     | ack _ _ => exact H
     | camp _ _ _ => exact H
+    | close _ => exact H
 
 theorem virt_acks_isSome (W : DurMaps) (π : List Prom) (k : w64 × w64) :
     (W.acks !! k).isSome → ((virt W π).acks !! k).isSome := by
@@ -2635,6 +2758,7 @@ theorem virt_acks_isSome (W : DurMaps) (π : List Prom) (k : w64 × w64) :
       · rw [h, GMap.lookup_insert_eq]; rfl
       · rw [GMap.lookup_insert_ne _ _ h]; exact H
     | camp _ _ _ => exact H
+    | close _ => exact H
 
 theorem virt_camps_isSome (W : DurMaps) (π : List Prom) (t : w64) :
     (W.camps !! t).isSome → ((virt W π).camps !! t).isSome := by
@@ -2652,6 +2776,33 @@ theorem virt_camps_isSome (W : DurMaps) (π : List Prom) (t : w64) :
       by_cases h : T = t
       · rw [h, GMap.lookup_insert_eq]; rfl
       · rw [GMap.lookup_insert_ne _ _ h]; exact H
+    | close T =>
+      show ((<[T := campNone]> W.camps) !! t).isSome
+      by_cases h : T = t
+      · rw [h, GMap.lookup_insert_eq]; rfl
+      · rw [GMap.lookup_insert_ne _ _ h]; exact H
+
+/-- (2026-11-24, the campaign map's closure) A campaign map entry's fragment: a campaign record
+(`isCampK`), or the closed key (`campNone`, `isCampNone`). -/
+def campFrag (γ : RaftNames) (id t : w64) (x : List EntryM × w64) : IProp GF :=
+  iprop(isCampK γ id t x.1 x.2 ∨ (⌜x = campNone⌝ ∗ isCampNone γ id t))
+
+instance campFrag_persistent (γ : RaftNames) (id t : w64) (x : List EntryM × w64) :
+    Persistent (campFrag (GF := GF) γ id t x) := by
+  unfold campFrag; infer_instance
+
+instance campFrag_timeless (γ : RaftNames) (id t : w64) (x : List EntryM × w64) :
+    Timeless (campFrag (GF := GF) γ id t x) := by
+  unfold campFrag; infer_instance
+
+/-- A real record's entry (not the closing value) is a campaign record. -/
+theorem campFrag_campK (γ : RaftNames) (id t : w64) (x : List EntryM × w64) :
+    x ≠ campNone → campFrag (GF := GF) γ id t x ⊢ isCampK γ id t x.1 x.2 := by
+  intro hx
+  unfold campFrag
+  iintro (#H | ⟨%h, -⟩)
+  · iexact H
+  · exact absurd h hx
 
 /-- The fragments of node `id`'s maps `W` (persistent): its votes, acknowledgements, campaign
 records, vote-time logs and its event history's lower bound. What a message waiting for its
@@ -2659,7 +2810,7 @@ sender's promises to be entered needs (`outMsgOk`), and what *enter* gives. -/
 def durFrags (γ : RaftNames) (id : w64) (W : DurMaps) : IProp GF :=
   iprop(([∗map] t ↦ c ∈ W.voted, isVote γ id t c) ∗
     ([∗map] k ↦ _u ∈ W.acks, isAcked γ id k.1 k.2) ∗
-    ([∗map] t ↦ x ∈ W.camps, isCampK γ id t x.1 x.2) ∗
+    ([∗map] t ↦ x ∈ W.camps, campFrag γ id t x) ∗
     ([∗map] n ↦ x ∈ W.vlogs, isVlog γ id n x.1.1 x.1.2 x.2) ∗
     (∃ γe, ⌜γ.reEvs !! id = some γe⌝ ∗ monoListLbOwn γe W.evs))
 
@@ -2718,16 +2869,35 @@ def promNeed (γ : RaftNames) (id : w64) (W : DurMaps) : Prom → IProp GF
   | .ack T i => ackInF γ T i
   | .camp T F k => iprop(⌜CampOk T F ∧ uint.Z k ≤ plogLastIndexZ base0 F ∧
       γ.reBoot <+: F ∧ (γ.reBoot ≠ [] → 2 ≤ uint.Z T)⌝ ∗ isCommitted γ (F.take (uint.Z k).toNat))
+  | .close _ => iprop(True)
 
 instance promNeed_persistent (γ : RaftNames) (id : w64) (W : DurMaps) (p : Prom) :
     Persistent (promNeed (GF := GF) γ id W p) := by
   cases p <;> unfold promNeed <;> infer_instance
 
-/-- A pending promise's justification, captured at `Step` (persistent): given the fragments of the
-maps before it -- entered by the time it is (a self-vote's campaign record, say) -- what minting
-it needs. -/
+/-- (2026-11-30, #66/#67 S0) The campaign records' fragments of the maps `W` (`durFrags`' third
+part): all a pending promise's justification reads of the maps before it (`promJust`). -/
+def campFrags (γ : RaftNames) (id : w64) (W : DurMaps) : IProp GF :=
+  iprop([∗map] t ↦ x ∈ W.camps, campFrag γ id t x)
+
+instance campFrags_persistent (γ : RaftNames) (id : w64) (W : DurMaps) :
+    Persistent (campFrags (GF := GF) γ id W) := by
+  unfold campFrags; infer_instance
+
+/-- The campaign records' fragments, of the maps' fragments. -/
+theorem durFrags_campFrags (γ : RaftNames) (id : w64) (W : DurMaps) :
+    durFrags (GF := GF) γ id W ⊢ campFrags γ id W := by
+  unfold durFrags campFrags
+  iintro ⟨-, -, #Hc, -⟩
+  iexact Hc
+
+/-- A pending promise's justification, captured at `Step` (persistent): given the campaign records
+of the maps before it -- entered by the time it is (a self-vote's campaign record) -- what minting
+it needs. (2026-11-30, #66/#67 S0: of the campaign records only, `campFrags`, until then of all the
+maps' fragments: a restart from a durable state whose vote is pending mints the vote and the
+campaign records before it, not the batch's acknowledgements, `durPersR`.) -/
 def promJust (γ : RaftNames) (id : w64) (W : DurMaps) (p : Prom) : IProp GF :=
-  iprop(□ (durFrags γ id W -∗ promNeed γ id W p))
+  iprop(□ (campFrags γ id W -∗ promNeed γ id W p))
 
 instance promJust_persistent (γ : RaftNames) (id : w64) (W : DurMaps) (p : Prom) :
     Persistent (promJust (GF := GF) γ id W p) := by
@@ -2746,6 +2916,7 @@ def promFrag (γ : RaftNames) (id : w64) : Prom → IProp GF
   | .vote T c d Fv => iprop(isVote γ id T c ∗ (∃ n, isVlog γ id n T d Fv) ∗ voteEv γ id T d Fv)
   | .ack T i => isAcked γ id T i
   | .camp T F k => isCampK γ id T F k
+  | .close T => isCampNone γ id T
 
 instance promFrag_persistent (γ : RaftNames) (id : w64) (p : Prom) :
     Persistent (promFrag (GF := GF) γ id p) := by
@@ -2791,7 +2962,9 @@ acknowledgement in it in the acknowledgement map (`ownEvs`'s, as a pure fact of 
 maps). -/
 def EvsOk (T : w64) (W : DurMaps) : Prop :=
   EvSorted W.evs ∧ (∀ e, e ∈ W.evs → uint.Z (aevTerm e) ≤ uint.Z T) ∧
-    (∀ t i, Aev.ack t i ∈ W.evs → (W.acks !! (t, i)).isSome)
+    (∀ t i, Aev.ack t i ∈ W.evs → (W.acks !! (t, i)).isSome) ∧
+    -- (2026-11-24, the leader-completeness law) every vote in it is in the vote map
+    (∀ T' d F, Aev.vote T' d F ∈ W.evs → (W.voted !! T').isSome)
 
 /-! #### Fragments, justifications and outbox messages across a larger map state (stage II
 helpers) -/
@@ -2817,10 +2990,10 @@ theorem durFrags_mono (γ : RaftNames) (id : w64) (W W' : DurMaps) :
       isAcked (GF := GF) γ id k.1 k.2) hu') $$ Ha'
   isplitr
   · iapply (BigSepM.bigSepM_forall (Φ := fun (t : w64) (x : List EntryM × w64) =>
-      isCampK (GF := GF) γ id t x.1 x.2)).2
+      campFrag (GF := GF) γ id t x)).2
     iintro %t %x %h
     iapply (BigSepM.bigSepM_lookup (Φ := fun (t : w64) (x : List EntryM × w64) =>
-      isCampK (GF := GF) γ id t x.1 x.2) (Hc t x h)) $$ Hc'
+      campFrag (GF := GF) γ id t x) (Hc t x h)) $$ Hc'
   isplitr
   · iapply (BigSepM.bigSepM_forall (Φ := fun (n : Nat) (x : (w64 × Bool) × List EntryM) =>
       isVlog (GF := GF) γ id n x.1.1 x.1.2 x.2)).2
@@ -2927,12 +3100,17 @@ theorem outMsgOk_snapDst (γ : RaftNames) (id : w64) (s : PState) (πc : List Pr
 
 theorem EvsOk_mono (T T' : w64) (W : DurMaps) :
     uint.Z T ≤ uint.Z T' → EvsOk T W → EvsOk T' W := by
-  rintro HT ⟨Hs, Ht, Hk⟩
-  exact ⟨Hs, fun e He => by have := Ht e He; omega, Hk⟩
+  rintro HT ⟨Hs, Ht, Hk, Hvo⟩
+  exact ⟨Hs, fun e He => by have := Ht e He; omega, Hk, Hvo⟩
 
 theorem EvsOk_add_ack (T i : w64) (W : DurMaps) : EvsOk T W → EvsOk T (W.add (.ack T i)) := by
-  rintro ⟨Hs, Ht, Hk⟩
-  refine ⟨EvSorted_snoc _ _ Hs (fun e He => Ht e He), fun e He => ?_, fun t i' Hi => ?_⟩
+  rintro ⟨Hs, Ht, Hk, Hvo⟩
+  refine ⟨EvSorted_snoc _ _ Hs (fun e He => Ht e He), fun e He => ?_, fun t i' Hi => ?_,
+    fun T' d F Hi => ?_⟩
+  rotate_right
+  · rcases List.mem_append.mp Hi with Hi | Hi
+    · exact Hvo T' d F Hi
+    · simp at Hi
   · rcases List.mem_append.mp He with He | He
     · exact Ht e He
     · simp only [List.mem_singleton] at He; subst He; simp [aevTerm]
@@ -2946,8 +3124,17 @@ theorem EvsOk_add_ack (T i : w64) (W : DurMaps) : EvsOk T W → EvsOk T (W.add (
 
 theorem EvsOk_add_vote (T T' c : w64) (d : Bool) (F : List EntryM) (W : DurMaps) :
     uint.Z T ≤ uint.Z T' → EvsOk T W → EvsOk T' (W.add (.vote T' c d F)) := by
-  rintro HT ⟨Hs, Ht, Hk⟩
-  refine ⟨EvSorted_snoc _ _ Hs (fun e He => ?_), fun e He => ?_, fun t i Hi => ?_⟩
+  rintro HT ⟨Hs, Ht, Hk, Hvo⟩
+  refine ⟨EvSorted_snoc _ _ Hs (fun e He => ?_), fun e He => ?_, fun t i Hi => ?_,
+    fun T'' d' F' Hi => ?_⟩
+  rotate_right
+  · show ((<[T' := c]> W.voted) !! T'').isSome
+    by_cases Heq : T' = T''
+    · rw [Heq, GMap.lookup_insert_eq]; rfl
+    · rw [GMap.lookup_insert_ne _ _ Heq]
+      rcases List.mem_append.mp Hi with Hi | Hi
+      · exact Hvo T'' d' F' Hi
+      · simp only [List.mem_singleton, Aev.vote.injEq] at Hi; exact absurd Hi.1.symm Heq
   · have := Ht e He; show _ ≤ uint.Z T'; omega
   · rcases List.mem_append.mp He with He | He
     · have := Ht e He; omega
@@ -3010,7 +3197,13 @@ def durPers (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) : IProp GF
     raftCommitInv γ ∗
     -- (2026-11-01, stage II(d), approved repair 1) every acknowledgement's leader (`ackInF`), given
     -- the maps' fragments (a pending one's justification needs them, `promJust`)
-    □ (durFrags γ id E -∗ [∗map] k ↦ _u ∈ E.acks, ackInF γ k.1 k.2))
+    □ (durFrags γ id E -∗ [∗map] k ↦ _u ∈ E.acks, ackInF γ k.1 k.2) ∗
+    -- (2026-11-24, the leader-completeness law) the campaign link of `S`'s term (`campLink`)
+    campLink γ id E.camps S.term (fp ++ S.ents) ∗
+    -- (2026-11-24, the campaign map's closure) `S`'s term has its campaign map key set: a record,
+    -- or closed (`campNone`, which the cut adds); the initial state's term `0` excepted; (2026-11-30,
+    -- #66 tier 2) or the node does not lead it (`noLead`: a restart raised the term)
+    campSet γ id E.camps S.term)
 
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 2048 in
@@ -3383,6 +3576,21 @@ def pendBatch (γ : RaftNames) (id : w64) (g : Nat) (S' : RaftState) (W : DurMap
 theorem slotFree_split (γ : RaftNames) (id : w64) (g : Nat) :
     slotFree (GF := GF) γ id g ⊣⊢ iprop(∃ n : Nat, slotTail γ id g n ∗ slotHeadW γ id g n) := .rfl
 
+/-- (the B2 merge, 2026-11-29) A free generation's queue is empty: the next cut's place at `n`, with
+every batch below `n` entered. -/
+theorem SlotOk.queue_nil {Mq : GMap (Nat × Nat) SlotEnt} {g hd n : Nat} {Q : List RaftBatch}
+    (H : SlotOk Mq g hd Q) (hf : Mq !! (g, n) = some .free)
+    (hh : n = 0 ∨ Mq !! (g, n - 1) = some .entered) : Q = [] := by
+  have hn := H.free_at hf
+  rcases hh with h0 | he
+  · exact List.eq_nil_of_length_eq_zero (by omega)
+  · refine Classical.byContradiction fun hne => ?_
+    have hpos : 0 < Q.length := List.length_pos_iff.mpr hne
+    obtain ⟨_, _, Hqq, _, _⟩ := H
+    have hq := Hqq (Q.length - 1) (Q[Q.length - 1]'(by omega)) (List.getElem?_eq_getElem (by omega))
+    rw [show hd + (Q.length - 1) = n - 1 by omega] at hq
+    rw [hq] at he; cases he
+
 /-- (Lean helper) The head receipt against the queue's authority. -/
 theorem slotHeadW_lookup (γ : RaftNames) (id : w64) (γs : SlotNames) (g n : Nat)
     (Mq : GMap (Nat × Nat) SlotEnt) :
@@ -3406,6 +3614,78 @@ def ownDurGhost (γ : RaftNames) (id : w64) (S : RaftState) : IProp GF :=
     -- (2026-11-01, stage II(d), approved stage-I repair) the slot invariant, for *enter*
     -- (2026-11-02 to 2026-11-29, #64: also `durI1`, I1 of the log at `S.wcommit`)
     slotInv γ id)
+
+/-- (2026-11-30, #66/#67 S0) An acknowledgement promise. -/
+def Prom.isAck : Prom → Bool
+  | .ack _ _ => true
+  | _ => false
+
+/-- (2026-11-30, #66/#67 S0) **The durable invariants of `S` over the entered maps `E`, with
+promises pending**: `S`'s invariants (`durPers`) over `E` with the promises `πp` entered -- campaign
+records and votes, no acknowledgement -- each fresh after the ones before it and justified
+(`promsJust`), which a restart enters (`raft_restart`). With `πp = []`, `durPers` (`durPers_R`).
+What a client's durable state is after it wrote a `Ready`'s term and vote before its entries (#67's
+term-first order, `cutState` at a write point with `tv`): the batch's vote cannot be entered before
+the acknowledgements that precede it in the batch (the event history is in term order,
+`EvSorted`), whose entries are not written yet; the restart enters the vote with the campaign
+records before it, and the batch's acknowledgements, never sent, are lost. -/
+def durPersR (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) : IProp GF :=
+  iprop(∃ πp : List Prom, ⌜PromsFresh E πp ∧ (∀ p ∈ πp, p.isAck = false) ∧
+      (∀ T d F, Aev.vote T d F ∈ E.evs → (E.voted !! T).isSome)⌝ ∗
+    promsJust γ id E πp ∗
+    (durPers γ id S (virt E πp) ∨
+      -- (2026-11-30, #66 tier 2, T1) a campaign of `S.term` pending, never sent: the invariants given
+      -- the node's win mark of `S.term`, which the vacancy mints (`raft_vacant_mint`)
+      (⌜E.camps !! S.term = none ∧ (∃ x, (virt E πp).camps !! S.term = some x ∧ x ≠ campNone) ∧
+          EvsOk S.term (virt E πp)⌝ ∗
+        □ (winMark γ id S.term ={↑(raftLogN γ)}=∗ durPers γ id S (virt E πp)))))
+
+instance durPersR_persistent (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) :
+    Persistent (durPersR (GF := GF) γ id S E) := by
+  unfold durPersR; infer_instance
+
+/-- No promise pending. -/
+theorem durPers_R (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) :
+    durPers (GF := GF) γ id S E ⊢ durPersR γ id S E := by
+  unfold durPersR
+  iintro #H
+  ihave %Hv : ⌜∀ T d F, Aev.vote T d F ∈ E.evs → (E.voted !! T).isSome⌝ $$ []
+  · iunfold durPers at H
+    icases H with ⟨%kd, %fp, %Hp, -⟩
+    ipureintro; exact Hp.2.2.2.1.2.2.2
+  iexists []
+  isplitr; · ipureintro; exact ⟨PromsFresh_nil E, fun p h => (by cases h), Hv⟩
+  isplitr; · unfold promsJust; iapply (BigSepL.bigSepL_nil).2; iempintro
+  ileft; rw [virt_nil]; iexact H
+
+/-- (2026-11-30, #66/#67 S0) **The durable half at `S`, its vote possibly pending**
+(`ownDurGhost` with `durPersR`): what a node API client's durable state (`raftState`) holds, and
+a cut at a write point that writes the term and vote gives. -/
+def ownDurGhostR (γ : RaftNames) (id : w64) (S : RaftState) : IProp GF :=
+  iprop(∃ E : DurMaps, durShares γ id (1 : Qp).half E ∗ durPersR γ id S E ∗ slotInv γ id)
+
+theorem ownDurGhost_R (γ : RaftNames) (id : w64) (S : RaftState) :
+    ownDurGhost (GF := GF) γ id S ⊢ ownDurGhostR γ id S := by
+  unfold ownDurGhost ownDurGhostR
+  iintro ⟨%E, Hsh, #Hd, #Hs⟩
+  iexists E; iframe Hsh Hs
+  iapply durPers_R $$ Hd
+
+/-- (2026-11-30, #66/#67 S0) A pending list without acknowledgements keeps the maps'
+acknowledgements (`durPersR`'s pending promises). -/
+theorem virt_acks_noAck (W : DurMaps) (π : List Prom) :
+    (∀ p ∈ π, p.isAck = false) → (virt W π).acks = W.acks := by
+  induction π generalizing W with
+  | nil => intro _; rfl
+  | cons p π ih =>
+    intro H
+    rw [virt_cons, ih _ (fun q hq => H q (List.mem_cons_of_mem _ hq))]
+    have Hp := H p List.mem_cons_self
+    cases p with
+    | vote _ _ _ _ => rfl
+    | ack _ _ => simp [Prom.isAck] at Hp
+    | camp _ _ _ => rfl
+    | close _ => rfl
 
 /-- **No node of `id` runs** (I-1, R2, R6, R8; the protocol part of `nodeVacant`): the half of
 its virtual maps (the entered ones: its generation's queue is free), its whole generation with
@@ -3490,6 +3770,9 @@ def ownLogGhost (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : 
     "#Hfrecs"  ∷ logRecs γ base0 fp ∗
     "%Hcamps_ok" ∷ ⌜∀ T, (W.camps !! T).isSome → uint.Z T ≤ uint.Z s.term⌝ ∗
     "#Hcown"   ∷ campOwn γ id W.camps s (fp ++ s.log) ∗
+    -- 2026-11-24 (the leader-completeness law): the campaign record of the term, a prefix of the
+    -- full log unless another node leads the term
+    "#Hclink"  ∷ campLink γ id W.camps s.term (fp ++ s.log) ∗
     "#Hvlogs_ok" ∷ vlogsOk γ s W.acks W.vlogs ∗
     "#Hhists"  ∷ histsOk γ s kl (fp ++ s.log) W.acks ∗
     -- 2026-10-05: winning quorums and the known leader

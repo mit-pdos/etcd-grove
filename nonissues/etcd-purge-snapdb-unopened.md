@@ -49,6 +49,12 @@ after a received snapshot is opened and after a snapshot is taken, removes the o
 `purgeFile` no longer touches the snapshot directory, and `snapDirInv` is again true next to it. The
 bug still blocks the proof in this file's sense: the proof needs the fork's fix.
 
+(R3-34, 2026-11-29, the four-text review `rev-12`) At the pin today the fork's `purgeFile` purges WAL files only
+(`server/etcdserver/server.go:604-626`), and `ReleaseSnapDBs(k)` runs only after a WAL record at an index `≥ k` with
+a durable commit `≥ k`: so the `.snap.db` of a dangling snapshot record (above the WAL's last saved commit) is
+never removed, and a restart that revives the record (`walRead`, `snapRowB2`'s second case) finds it. The
+paragraphs above describe the purge before the fork removed it.
+
 ## Notes
 
 Regression tests (the fork's, `server/etcdserver/purge_snapdb_test.go` at a4d2bb172, copied as

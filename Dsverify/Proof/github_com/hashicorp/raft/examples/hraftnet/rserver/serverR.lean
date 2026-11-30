@@ -86,7 +86,7 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 theorem peers_okR (K : HK GF) (n : Nat) (hss : kitSS K) :
     □ (chosen K.γc n ∗ [∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ⊢
       [∗map] a ↦ na ∈ peersUpTo K.D.srvA K.D.ns, (net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W na ∗
-        svcAt (K.γs n) (snapP (K.γs n) (K.fcs n)) K.W a na) := by
+        svcAt (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) K.W a na) := by
   refine BigSepM.bigSepM_intro (fun {a na} hget => ?_)
   obtain ⟨k, hk, rfl, rfl⟩ := peersUpTo_lookup K.D.srvA K.D.ns a na hget
   iintro #⟨Hc, Hl⟩
@@ -98,8 +98,8 @@ theorem peers_okR (K : HK GF) (n : Nat) (hss : kitSS K) :
   · iapply (BigSepL.bigSepL_lookup (PROP := IProp GF)
       (Φ := fun _ a => net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) hget2) $$ Hl
   · iapply svcAt_svcK K.γc
-      (fun m => raftSvc (K.γs m) (snapP (K.γs m) (K.fcs m)) (sidOf (W64 ((k + 1 : Nat) : Int)))) n
-      (K.γs n) (snapP (K.γs n) (K.fcs n)) K.W _ _ ?_ rfl $$ Hc
+      (fun m => raftSvc (K.γs m) (snapP (K.γs m) (K.fcs m)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 ((k + 1 : Nat) : Int)))) n
+      (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) K.W _ _ ?_ rfl $$ Hc
     have h := hss (k + 1) svcName (by omega) (by omega)
     rw [show k + 1 - 1 = k by omega, if_pos rfl] at h
     exact h
@@ -255,11 +255,13 @@ theorem serverR.wp_proof
   · iframe Hun; iframe #
   icombine Hlc1 Hlc2 as HlcB
   -- raft's options
-  wp_apply (lc := 2) (wp_raftConfig (W64 (j : Int))) as %cp ⟨%c, Hcp, %Hcfg⟩
+  wp_apply (lc := 2) (wp_raftConfig (W64 (j : Int))) as %cp ⟨%c, Hcp, %Hcfg0⟩
+  obtain ⟨Hcfg, Hpvd0⟩ := Hcfg0
   icombine Hlc1 Hlc2 as HlcC
   wp_apply (wp_rnd (W64 2) (by decide)) as %rb %Hrb
   have hcfg' : cfgOk { c with RestoreCommittedLogs' := decide (rb = W64 0) } (sidOf (W64 (j : Int))) := Hcfg
-  generalize ({ c with RestoreCommittedLogs' := decide (rb = W64 0) } : Config) = c' at hcfg' ⊢
+  have hpvd' : ({ c with RestoreCommittedLogs' := decide (rb = W64 0) } : Config).PreVoteDisabled' = false := Hpvd0
+  generalize ({ c with RestoreCommittedLogs' := decide (rb = W64 0) } : Config) = c' at hcfg' hpvd' ⊢
   wp_apply (wp_ValidateConfig cp _ (DFrac.own 1) (sidOf (W64 (j : Int)))) $$ [Hcp] as Hcp
   · iframe Hcp; iframe #; ipureintro; exact hcfg'
   -- the marker: `pre` → `unm`, or `rstd` on a marker
@@ -390,21 +392,21 @@ theorem serverR.wp_proof
     pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport $$ []
   · iPkgInit
   wp_apply (wp_TNew (sidOf (W64 (j : Int))) pm (DFrac.own 1) (peersUpTo K.D.srvA K.D.ns) _ (K.γs n)
-    (snapP (K.γs n) (K.fcs n)) K.W hraftCodec) $$ [Hpm] as %tr ⟨Hpm, #Htr⟩
+    (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) K.W hraftCodec) $$ [Hpm] as %tr ⟨Hpm, #Htr⟩
   · iframe Hpm; iframe #
     ipureintro; exact ⟨Hb.1, hraftCodecLaws⟩
   -- the net/rpc server and the transport's receiver
   wp_apply wp_NewServer as %srv ⟨%γs, %γo, #Hsrv, Hso⟩
-  wp_apply (wp_Receiver tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (sidOf (W64 (j : Int))) K.W hraftCodec)
+  wp_apply (wp_Receiver tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 (j : Int))) K.W hraftCodec)
     as %rcv #Hrcv
   · iframe #
   ihave %Hrnn : ⌜rcv ≠ null⌝ $$ [Hrcv]
   · iunfold isRcv at Hrcv
     icases Hrcv with ⟨%t', #Hp, -⟩
     iapply typedPointsto_not_null $$ Hp
-  ihave HRr := raftRcv _ rcv _ (raftRcvLaws_svcK _ rcv K.γc K.γs (fun m => snapP (K.γs m) (K.fcs m))
+  ihave HRr := raftRcv _ rcv _ (raftRcvLaws_svcK _ rcv K.γc K.γs (fun m => snapP (K.γs m) (K.fcs m)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial)
       (sidOf (W64 (j : Int))) n (raftRcvLaws_of wpAE wpIS wpPV wpRV wpTN rcv (K.γs n)
-        (snapP (K.γs n) (K.fcs n)) (sidOf (W64 (j : Int))) K.W hraftCodec)) $$ []
+        (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) (sidOf (W64 (j : Int))) K.W hraftCodec)) $$ []
   · isplitr; · ipureintro; exact Hrnn
     isplitr; · iexact Hcs
     isplitr
@@ -622,7 +624,7 @@ theorem serverR.wp_proof
   wp_apply (wp_NewStore (K.γs n) (K.fcs n) (sidOf (W64 (j : Int)))) as %fsm ⟨%alb, #HisSt, Hfo⟩
   · iframe #
   ihave #HFSM := store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
-    wp_SStoreConfiguration (K.γs n) (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
+    wp_SStoreConfiguration (K.γs n) RaftHooks.trivial (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
   · iframe #
   -- raft armed at the generation's names (`marked`/`rst` → `armed`)
   iapply wp_ncfupd _ _ rfl
@@ -644,10 +646,10 @@ theorem serverR.wp_proof
   -- the stores' contracts over raft's window families
   ihave #HLS0 := disk_isLogStore wp_LastIndex wp_FirstIndex wp_GetLog wp_StoreLogs wp_StoreLog
     wp_DeleteRange wp_StageCommitIndex wp_GetCommitIndex g dp _ _ _ $$ Hd
-  ihave #HLS := rg_isLogStore K j n rg (rcOf K n g gs alb rg.dn) rfl rfl _ _ $$ [HLS0 Ha]
+  ihave #HLS := rg_isLogStore K j n rg (rcOf K n g gs alb rg.dn) rfl rfl rfl rfl _ _ $$ [HLS0 Ha]
   · iframe #
   ihave #HST0 := disk_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set g dp _ _ _ $$ Hd
-  ihave #HST := rg_isStableStore K j n rg (rcOf K n g gs alb rg.dn) rfl _ _ $$ [HST0 Ha]
+  ihave #HST := rg_isStableStore K j n rg (rcOf K n g gs alb rg.dn) rfl rfl rfl _ _ $$ [HST0 Ha]
   · iframe #
   ihave #HSS0 := snaps_isSnapStore wp_Create wp_List wp_SOpen wp_KWrite wp_KClose wp_KCancel wp_KID gs sp
     (rgQc K j n rg) (token rg.γFs) _ (rgQc_hQc K j n rg) $$ [Hsn Heof]
@@ -657,7 +659,7 @@ theorem serverR.wp_proof
   ihave #HLF := disk_isLogStoreFirst wp_FirstIndex g dp _ _ _ $$ Hd
   icases Transport_isTransport wp_TConsumer wp_TLocalAddr wp_TEncodePeer wp_TDecodePeer
     wp_TSetHeartbeatHandler wp_TAppendEntriesPipeline wp_TAppendEntries wp_TRequestVote
-    wp_TRequestPreVote wp_TInstallSnapshot wp_TTimeoutNow tr (K.γs n) (snapP (K.γs n) (K.fcs n))
+    wp_TRequestPreVote wp_TInstallSnapshot wp_TTimeoutNow tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) rfl
     (sidOf (W64 (j : Int))) K.W hraftCodec $$ [Htinit Htr] with ⟨%rpcCh, #HT⟩
   · iframe #
   unfold armPost
@@ -670,10 +672,11 @@ theorem serverR.wp_proof
   wp_apply hNR
     $$ [$Hcp $HFSM $HLS $HST $HSS $Heof $HT $HI $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $HLF] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
-  · isplitr; · ipureintro; exact hcfg'
+  · isplitr; · ipureintro; exact ⟨hcfg', hpvd', respLaw_trivial _ _ rfl⟩
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inr (by go_type_set)
+    isplitr; · iright; iapply boot_trivial
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact HRec
     ipureintro
@@ -683,12 +686,12 @@ theorem serverR.wp_proof
   try wp_auto
   -- the API
   wp_apply (wp_New r fsm _ _ (K.γs n) (⟨diskOwnL g, snapsOwn gs, snapP (K.γs n) (K.fcs n), diskOwnS g, fsmOwn alb,
-        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true, false, RaftHooks.trivial⟩ : RCtx GF) (sidOf (W64 (j : Int)))
       (K.fcs n) alb) as %api ⟨#Hapi, %Hann⟩
   · iframe #; ipureintro; rfl
   ihave HRa := apiRcv _ api _ (apiRcvLaws_svcK _ api K n (apiRcvLaws_of wpAp wpAV wpAN wpDV wpRS wpLT
       wpSn api (K.γs n) (⟨diskOwnL g, snapsOwn gs, snapP (K.γs n) (K.fcs n), diskOwnS g, fsmOwn alb,
-        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true, false, RaftHooks.trivial⟩ : RCtx GF) (sidOf (W64 (j : Int)))
       (K.fcs n) alb wpRd wpSt)) $$ []
   · isplitr; · ipureintro; exact Hann
     isplitr; · iexact Hcs

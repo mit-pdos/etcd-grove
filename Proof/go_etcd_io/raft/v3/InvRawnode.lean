@@ -2122,69 +2122,94 @@ theorem ownStepGhost_absorbM (γ : RaftNames) (mode : RNMode) (g : RGh) (c : Cfg
     iapply ownStepGhost_absorb γ dec c0 h0 g c id s M
     iframe HM H
 
+/-- (2026-11-24, option D of `notes/raft-restart-confpoint.md`) **The ghost configuration index jumps**
+to `b` (within the commit index) over entries that keep the configuration (`RInv_cidxJump`): only the
+invariant reads it. -/
+theorem ownStepGhost_cidxJump (γ : RaftNames) (dec : CCDec) (c0 : CCState) (h0 : CfgOk c0) (g : RGh)
+    (c : CfgM) (id : w64) (s : NState) (b : Nat) (hb1 : g.cidx ≤ b)
+    (hb2 : b ≤ uint.nat (rOf s g).p.commit)
+    (hk : CfgKeep (effDec dec g.decs) (rOf s g).full g.cidx b g.cfg) :
+    ownStepGhost (GF := GF) γ (.dyn dec c0 h0 g) c id s ⊢
+      ownStepGhost γ (.dyn dec c0 h0 { g with cidx := b }) c id s := by
+  iintro H
+  icases (ownStepGhost_dyn γ dec c0 h0 g c id s).1 $$ H with ⟨%Hp, #Hg, Hr, Hl⟩
+  iapply (ownStepGhost_dyn γ dec c0 h0 { g with cidx := b } c id s).2
+  iunfold ownRaftGhostR at Hr
+  icases Hr with ⟨Hr, %HI, #Hfr⟩
+  iframe Hg Hl
+  isplitr
+  · ipureintro; exact Hp
+  iunfold ownRaftGhostR
+  isplitl [Hr]
+  · iExactEq Hr; rfl
+  isplitr
+  · ipureintro
+    exact RInv_cidxJump b HI hb1 hb2 hk
+  iExactEq Hfr; rfl
+
 /-- (2026-10-28, the conf-change decision switch) **A1 over the client's decisions**: in the dynamic
-mode, every conf entry of `D` at the positions `[lo, hi)` is rejected by the mode's decoder over
-some decisions recorded (`NoUndecConfIn`, `decLb`): skipped. (Until then no conf entry at all,
+mode, the configuration `cfg` is kept over the positions `[lo, hi)` of `D` by the mode's decoder over
+some decisions recorded (`CfgKeep`, `decLb`). (Until 2026-11-24 `undecFree`, every conf entry there
+rejected, `NoUndecConfIn`: etcd's replayed conf entries after a restart are decided `.apply` and
+skipped, `notes/raft-restart-confpoint.md`, option D; until 2026-10-28 no conf entry at all,
 `NoConfIn`.) Nothing in the static mode. Persistent. -/
-def undecFree (γ : RaftNames) (md : RNMode) (D : List EntryM) (lo hi : Nat) : IProp GF :=
+def cfgKeepIn (γ : RaftNames) (md : RNMode) (D : List EntryM) (lo hi : Nat) (cfg : CCState) :
+    IProp GF :=
   iprop(∃ M : DecMap, decLb γ M ∗ ⌜∀ dec c0 h0 h1, md = .dyn dec c0 h0 h1 →
-    NoUndecConfIn (effDec dec M) D lo hi⌝)
+    CfgKeep (effDec dec M) D lo hi cfg⌝)
 
-instance undecFree_pers (γ : RaftNames) (md : RNMode) (D : List EntryM) (lo hi : Nat) :
-    Persistent (undecFree (GF := GF) γ md D lo hi) := by
-  unfold undecFree; infer_instance
+instance cfgKeepIn_pers (γ : RaftNames) (md : RNMode) (D : List EntryM) (lo hi : Nat)
+    (cfg : CCState) : Persistent (cfgKeepIn (GF := GF) γ md D lo hi cfg) := by
+  unfold cfgKeepIn; infer_instance
 
-theorem undecFree_noConf (γ : RaftNames) (md : RNMode) {D : List EntryM} {lo hi : Nat}
-    (h : NoConfIn D lo hi) : ⊢ undecFree (GF := GF) γ md D lo hi := by
-  unfold undecFree
+/-- Over an empty range. -/
+theorem cfgKeepIn_le (γ : RaftNames) (md : RNMode) (D : List EntryM) {lo hi : Nat} (cfg : CCState)
+    (h : hi ≤ lo) : ⊢ cfgKeepIn (GF := GF) γ md D lo hi cfg := by
+  unfold cfgKeepIn
   iexists ∅
   isplitr; · iapply decLb_empty
-  ipureintro; intro _ _ _ _ _; exact h.noUndec
+  ipureintro; intro _ _ _ _ _; exact CfgKeep.of_le h
 
-theorem undecFree_empty (γ : RaftNames) (md : RNMode) (D : List EntryM) (a : Nat) :
-    ⊢ undecFree (GF := GF) γ md D a a :=
-  undecFree_noConf γ md (fun _ _ _ h2 _ => absurd h2 (by omega))
+/-- (2026-11-27) Over a range with no conf entry (`CfgKeep.of_noConf`). -/
+theorem cfgKeepIn_noConf (γ : RaftNames) (md : RNMode) {D : List EntryM} {lo hi : Nat} (cfg : CCState)
+    (h : NoConfIn D lo hi) : ⊢ cfgKeepIn (GF := GF) γ md D lo hi cfg := by
+  unfold cfgKeepIn
+  iexists ∅
+  isplitr; · iapply decLb_empty
+  ipureintro; intro _ _ _ _ _; exact CfgKeep.of_noConf h
 
-theorem undecFree_static (γ : RaftNames) {md : RNMode} (h : md.isDyn = false) (D : List EntryM)
-    (lo hi : Nat) : ⊢ undecFree (GF := GF) γ md D lo hi := by
-  unfold undecFree
+theorem cfgKeepIn_static (γ : RaftNames) {md : RNMode} (h : md.isDyn = false) (D : List EntryM)
+    (lo hi : Nat) (cfg : CCState) : ⊢ cfgKeepIn (GF := GF) γ md D lo hi cfg := by
+  unfold cfgKeepIn
   iexists ∅
   isplitr; · iapply decLb_empty
   ipureintro; intro _ _ _ _ hm; rw [hm] at h; cases h
 
-theorem undecFree_mono (γ : RaftNames) (md : RNMode) {D : List EntryM} {lo hi lo' hi' : Nat}
-    (h1 : lo ≤ lo') (h2 : hi' ≤ hi) :
-    undecFree (GF := GF) γ md D lo hi ⊢ undecFree γ md D lo' hi' := by
-  unfold undecFree
-  iintro ⟨%M, #HM, %H⟩
-  iexists M
-  iframe HM
-  ipureintro; intro dec c0 h0 h1' hm; exact (H dec c0 h0 h1' hm).mono h1 h2
-
-theorem undecFree_prefix (γ : RaftNames) (md : RNMode) {D D' : List EntryM} {lo hi : Nat}
-    (hp : D <+: D') (hh : hi ≤ D.length) :
-    undecFree (GF := GF) γ md D lo hi ⊢ undecFree γ md D' lo hi := by
-  unfold undecFree
+theorem cfgKeepIn_prefix (γ : RaftNames) (md : RNMode) {D D' : List EntryM} {lo hi : Nat}
+    {cfg : CCState} (hp : D <+: D') (hh : hi ≤ D.length) :
+    cfgKeepIn (GF := GF) γ md D lo hi cfg ⊢ cfgKeepIn γ md D' lo hi cfg := by
+  unfold cfgKeepIn
   iintro ⟨%M, #HM, %H⟩
   iexists M
   iframe HM
   ipureintro; intro dec c0 h0 h1 hm; exact (H dec c0 h0 h1 hm).prefix hp hh
 
-theorem undecFree_of_prefix (γ : RaftNames) (md : RNMode) {D D' : List EntryM} {lo hi : Nat}
-    (hp : D <+: D') (hh : hi ≤ D.length) :
-    undecFree (GF := GF) γ md D' lo hi ⊢ undecFree γ md D lo hi := by
-  unfold undecFree
+theorem cfgKeepIn_of_prefix (γ : RaftNames) (md : RNMode) {D D' : List EntryM} {lo hi : Nat}
+    {cfg : CCState} (hp : D <+: D') (hh : hi ≤ D.length) :
+    cfgKeepIn (GF := GF) γ md D' lo hi cfg ⊢ cfgKeepIn γ md D lo hi cfg := by
+  unfold cfgKeepIn
   iintro ⟨%M, #HM, %H⟩
   iexists M
   iframe HM
   ipureintro; intro dec c0 h0 h1 hm; exact (H dec c0 h0 h1 hm).of_prefix hp hh
 
 /-- With more decisions recorded (`M`, which joins the witness). -/
-theorem undecFree_join (γ : RaftNames) (md : RNMode) (D : List EntryM) (lo hi : Nat) (M : DecMap) :
-    decLb (GF := GF) γ M ∗ undecFree γ md D lo hi ⊢
+theorem cfgKeepIn_join (γ : RaftNames) (md : RNMode) (D : List EntryM) (lo hi : Nat)
+    (cfg : CCState) (M : DecMap) :
+    decLb (GF := GF) γ M ∗ cfgKeepIn γ md D lo hi cfg ⊢
       ∃ M' : DecMap, decLb γ M' ∗ ⌜M ⊆ M'⌝ ∗
-        ⌜∀ dec c0 h0 h1, md = .dyn dec c0 h0 h1 → NoUndecConfIn (effDec dec M') D lo hi⌝ := by
-  unfold undecFree
+        ⌜∀ dec c0 h0 h1, md = .dyn dec c0 h0 h1 → CfgKeep (effDec dec M') D lo hi cfg⌝ := by
+  unfold cfgKeepIn
   iintro ⟨#HM, %M2, #HM2, %H⟩
   icases decLb_compat γ M M2 $$ [HM HM2] with %Hc
   · iframe HM HM2
@@ -2196,19 +2221,20 @@ theorem undecFree_join (γ : RaftNames) (md : RNMode) (D : List EntryM) (lo hi :
   refine ⟨DecCompat.sub_left M M2, fun dec c0 h0 h1 hm => ?_⟩
   exact (H dec c0 h0 h1 hm).mono_dec (effDec_mono dec (DecCompat.sub_right Hc))
 
-theorem undecFree_trans (γ : RaftNames) (md : RNMode) (D : List EntryM) (a b c : Nat) :
-    undecFree (GF := GF) γ md D a b ∗ undecFree γ md D b c ⊢ undecFree γ md D a c := by
+theorem cfgKeepIn_trans (γ : RaftNames) (md : RNMode) (D : List EntryM) (a b c : Nat)
+    (cfg : CCState) (hab : a ≤ b) (hbc : b ≤ c) :
+    cfgKeepIn (GF := GF) γ md D a b cfg ∗ cfgKeepIn γ md D b c cfg ⊢ cfgKeepIn γ md D a c cfg := by
   iintro ⟨H1, H2⟩
   ihave ⟨%M1, #HM1, %H1p⟩ : iprop(∃ M : DecMap, decLb γ M ∗ ⌜∀ dec c0 h0 h1, md = .dyn dec c0 h0 h1 →
-      NoUndecConfIn (effDec dec M) D a b⌝) $$ [H1]
-  · unfold undecFree; iexact H1
-  icases undecFree_join γ md D b c M1 $$ [HM1 H2] with ⟨%M', #HM', %Hsub, %H2p⟩
+      CfgKeep (effDec dec M) D a b cfg⌝) $$ [H1]
+  · unfold cfgKeepIn; iexact H1
+  icases cfgKeepIn_join γ md D b c cfg M1 $$ [HM1 H2] with ⟨%M', #HM', %Hsub, %H2p⟩
   · iframe HM1 H2
-  unfold undecFree
+  unfold cfgKeepIn
   iexists M'
   iframe HM'
   ipureintro; intro dec c0 h0 h1 hm
-  exact ((H1p dec c0 h0 h1 hm).mono_dec (effDec_mono dec Hsub)).trans (H2p dec c0 h0 h1 hm)
+  exact ((H1p dec c0 h0 h1 hm).mono_dec (effDec_mono dec Hsub)).trans (H2p dec c0 h0 h1 hm) hab hbc
 
 /-- `loanDec` of a loan, if any (what the driver holds of a `Ready`'s loan, `nodeDriverBusy`). -/
 def loanDecO (γ : RaftNames) : Option SnapLoan → IProp GF
@@ -2550,7 +2576,9 @@ instance (γ : RaftNames) (id : w64) (st : StorNames) (ms : List QMsg) :
     Persistent (readyMsgOrigins (GF := GF) γ id st ms) := by unfold readyMsgOrigins; infer_instance
 
 /-- The exact restore history at a Ready handout, witnessed at the node's
-current term and shared by all messages in this batch. -/
+current term and shared by all messages in this batch. (2026-11-24, the lifetime law) And every
+`MsgSnap` of the batch past the attachment's term floor (`StorNames.t0`, `LifeOk`): one sent in this
+attachment, by a leader of a term past the stored term it started from. -/
 def handoutOrigins (γ : RaftNames) (id : w64) (sn : StorNames) (term : w64)
     (ms : List QMsg) (bound : Nat) (installed : Option w64 := none) : IProp GF :=
   iprop(∃ ks : List SnapTrip, ⌜maxRestored ks ≤ bound⌝ ∗ snapHistoryMark sn (uint.nat term) (maxRestored ks) ∗
@@ -2561,7 +2589,8 @@ def handoutOrigins (γ : RaftNames) (id : w64) (sn : StorNames) (term : w64)
     (∀ i : w64, ⌜installed = some i⌝ -∗ installSeen sn.installs (uint.nat i)) ∗
     □ (∀ q : QMsg, ⌜q ∈ ms⌝ -∗ ∀ sv : SnapshotM,
       ⌜q.st.msg.Type' = MsgSnap ∧ q.st.snap = some sv⌝ -∗ installSeen sn.installs (uint.nat sv.Metadata'.Index') -∗
-      ∃ k : SnapTrip, ⌜k ∈ ks ∧ k.sid.index' = sv.Metadata'.Index'⌝))
+      ∃ k : SnapTrip, ⌜k ∈ ks ∧ k.sid.index' = sv.Metadata'.Index'⌝) ∗
+    ⌜∀ q : QMsg, q ∈ ms → q.st.msg.Type' = MsgSnap → uint.Z sn.t0 < uint.Z q.st.msg.Term'⌝)
 
 instance (γ : RaftNames) (id term : w64) (sn : StorNames) (ms : List QMsg) (bound : Nat) (installed : Option w64) :
     Persistent (handoutOrigins (GF := GF) γ id sn term ms bound installed) := by
@@ -2842,7 +2871,10 @@ index never move back, and a vote is never taken back within a term (`GMode.Step
 it a `Ready` computed from the node has the hard state after it the node's (`readyWithoutAccept`'s
 equation, `ownRawNodeIdle_ready`). And the commit index handed out is below the unstable entries
 not yet handed out, and below a pending snapshot not lent out (restored above the commit index):
-what a `Ready`'s entries and snapshot are past (`ReadyFacts`). -/
+what a `Ready`'s entries and snapshot are past (`ReadyFacts`). (2026-11-30, #66/#67 S0) And the durable
+state the next batch is cut from (`RNState.dur`) has its term and vote below the node's (`DurTVLe`):
+`acceptReady` sets it to the node's hard state then, a start to the node's, and a step only moves
+the node's up (`HsLe`); `readyCut` reads it, for a write point with the batch's term and vote. -/
 
 /-- The node's hard state (`r.hardState()`). -/
 def hsOf (s : NState) : HardStateM := HardStateM.mk s.term s.vote s.logst.committed
@@ -2912,7 +2944,43 @@ def PhsOk (rs : RNState) (s : NState) : Prop :=
   HsLe rs.phs (hsOf s) ∧ HsLe rs.hlb (hsOf s) ∧
   (SnapCond rs s → uint.Z rs.phs.Commit' < uint.Z s.logst.inprogress) ∧
   (∀ sid, s.logst.snap = some sid → (∀ l, rs.slent = some l → sid ≠ snapId l.snap) →
-    uint.Z rs.phs.Commit' < uint.Z sid.index')
+    uint.Z rs.phs.Commit' < uint.Z sid.index') ∧
+  DurTVLe rs.dur s.term s.vote
+
+/-- A durable state's own term and vote are past it. -/
+theorem DurTVLe.refl (S : RaftState) : DurTVLe S S.term S.vote :=
+  ⟨Int.le_refl _, fun _ => .inr rfl⟩
+
+/-- Past a hard state below `b` (`HsLe`): past `b`. -/
+theorem DurTVLe.trans_hs {S : RaftState} {a b : HardStateM} (h1 : DurTVLe S a.Term' a.Vote')
+    (h2 : HsLe a b) : DurTVLe S b.Term' b.Vote' := by
+  refine ⟨Int.le_trans h1.1 h2.1, fun hc => ?_⟩
+  have hab : S.term = a.Term' := by
+    have := h1.1; have := h2.1
+    have : uint.Z S.term = uint.Z b.Term' := by rw [hc]
+    apply word.unsigned_inj; omega
+  rcases h1.2 hab with h | h
+  · exact .inl h
+  · rcases h2.2.2 (hab.symm.trans hc) with h' | h'
+    · exact .inl (h.trans h')
+    · exact .inr (h.trans h')
+
+/-- Through a step (`HsLe` of the hard states). -/
+theorem DurTVLe.step {S : RaftState} {s s' : NState} (h : DurTVLe S s.term s.vote)
+    (hle : HsLe (hsOf s) (hsOf s')) : DurTVLe S s'.term s'.vote :=
+  DurTVLe.trans_hs (a := hsOf s) (b := hsOf s') h hle
+
+/-- The initial durable state's term and vote (zero) are below every term and vote. -/
+theorem DurTVLe.init (T V : w64) : DurTVLe RaftState.init T V :=
+  ⟨by have := uint_Z_nonneg T; exact this, fun _ => .inl rfl⟩
+
+/-- A batch's durable state has the batch's hard state's term and vote. -/
+theorem DurTVLe.readyDurable (S : RaftState) (h : HardStateM) (L : Option SnapLoan) (es : List EntryM) :
+    DurTVLe (readyDurable S h L es) h.Term' h.Vote' :=
+  DurTVLe.refl _
+
+theorem PhsOk.durTV {rs : RNState} {s : NState} (H : PhsOk rs s) : DurTVLe rs.dur s.term s.vote :=
+  H.2.2.2.2
 
 theorem PhsOk.commit_le {rs : RNState} {s : NState} (H : PhsOk rs s) :
     uint.Z rs.phs.Commit' ≤ uint.Z s.logst.committed := H.1.2.1
@@ -2923,11 +2991,12 @@ theorem PhsOk.keep {rs rs' : RNState} {s s' : NState} (H : PhsOk rs s)
     (hp : rs'.phs = rs.phs) (hh : rs'.hlb = rs.hlb) (hl : rs'.slent = rs.slent)
     (hle : HsLe (hsOf s) (hsOf s')) (hsn : s'.logst.snap = s.logst.snap)
     (hip : uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress ∨
-      uint.Z s.logst.committed < uint.Z s'.logst.inprogress) : PhsOk rs' s' := by
-  obtain ⟨H1, H2, H3, H4⟩ := H
+      uint.Z s.logst.committed < uint.Z s'.logst.inprogress)
+    (hd : rs'.dur = rs.dur := by first | rfl | assumption) : PhsOk rs' s' := by
+  obtain ⟨H1, H2, H3, H4, H5⟩ := H
   have hc := H1.2.1
   refine ⟨by rw [hp]; exact H1.trans hle, by rw [hh]; exact H2.trans hle, fun hcnd => ?_,
-    fun sid hs hn => ?_⟩
+    fun sid hs hn => ?_, by rw [hd]; exact H5.step hle⟩
   · have hcnd' : SnapCond rs s := by unfold SnapCond at hcnd ⊢; rw [hsn, hl] at hcnd; exact hcnd
     have := H3 hcnd'
     rw [hp]; rcases hip with h | h <;> simp only [hsOf] at hc <;> omega
@@ -2938,11 +3007,12 @@ theorem PhsOk.restore {rs rs' : RNState} {s s' : NState} {x : entryID} (H : PhsO
     (hp : rs'.phs = rs.phs) (hh : rs'.hlb = rs.hlb) (hl : rs'.slent = rs.slent)
     (hle : HsLe (hsOf s) (hsOf s')) (hsn : s'.logst.snap = some x)
     (hx : uint.Z s.logst.committed < uint.Z x.index')
-    (hnl : ∀ l, rs.slent = some l → x ≠ snapId l.snap) : PhsOk rs' s' := by
-  obtain ⟨H1, H2, -, -⟩ := H
+    (hnl : ∀ l, rs.slent = some l → x ≠ snapId l.snap)
+    (hd : rs'.dur = rs.dur := by first | rfl | assumption) : PhsOk rs' s' := by
+  obtain ⟨H1, H2, -, -, H5⟩ := H
   have hc := H1.2.1
   refine ⟨by rw [hp]; exact H1.trans hle, by rw [hh]; exact H2.trans hle, fun hcnd => ?_,
-    fun sid hs _ => ?_⟩
+    fun sid hs _ => ?_, by rw [hd]; exact H5.step hle⟩
   · exfalso
     rcases hcnd with h | ⟨l, h1, h2⟩
     · rw [hsn] at h; cases h
@@ -2953,9 +3023,10 @@ theorem PhsOk.restore {rs rs' : RNState} {s s' : NState} {x : entryID} (H : PhsO
 /-- **A fresh node's**: `prevHardSt`'s record and the lower bound the zero hard state, no snapshot
 pending (`offsetInProgress` past the boundary, `PersistCut`). -/
 theorem PhsOk.zero {rs : RNState} {s : NState} (hp : rs.phs = hsZero) (hh : rs.hlb = hsZero)
-    (hsn : s.logst.snap = none) (hpc : PersistCut s.logst) : PhsOk rs s := by
+    (hsn : s.logst.snap = none) (hpc : PersistCut s.logst)
+    (hd : rs.dur = RaftState.init := by first | rfl | assumption) : PhsOk rs s := by
   refine ⟨by rw [hp]; exact HsLe.zero _, by rw [hh]; exact HsLe.zero _, fun _ => ?_,
-    fun sid hs => by rw [hsn] at hs; cases hs⟩
+    fun sid hs => (by rw [hsn] at hs; cases hs), by rw [hd]; exact DurTVLe.init _ _⟩
   have h1 := (hpc hsn).2.1
   have h2 := uint_Z_nonneg s.logst.prev.index'
   unfold logOffset at h1
@@ -2979,11 +3050,12 @@ the commit index, so above a lent one's. -/
 theorem PhsOk.snapStep {rs rs' : RNState} {s s' : NState} {sv : SnapshotM} {m : MessageM}
     (H : PhsOk rs s) (hp : rs'.phs = rs.phs) (hh : rs'.hlb = rs.hlb) (hl : rs'.slent = rs.slent)
     (hle : HsLe (hsOf s) (hsOf s')) (Hsl : SnapLogStep sv m s s')
-    (hlc : ∀ l, rs.slent = some l → uint.Z l.snap.Metadata'.Index' ≤ uint.Z s.logst.committed) :
+    (hlc : ∀ l, rs.slent = some l → uint.Z l.snap.Metadata'.Index' ≤ uint.Z s.logst.committed)
+    (hd : rs'.dur = rs.dur := by first | rfl | assumption) :
     PhsOk rs' s' := by
   rcases Hsl with ⟨-, hsn, -, hip, -⟩ | ⟨-, -, hsn, -, hc, -⟩
-  · exact H.keep hp hh hl hle hsn (.inl (by rw [hip]; exact Int.le_refl _))
-  · refine H.restore hp hh hl hle hsn hc (fun l h heq => ?_)
+  · exact H.keep hp hh hl hle hsn (.inl (by rw [hip]; exact Int.le_refl _)) hd
+  · refine H.restore hp hh hl hle hsn hc (fun l h heq => ?_) hd
     have := hlc l h
     have : uint.Z (snapId sv).index' = uint.Z (snapId l.snap).index' := by rw [heq]
     simp only [snapId] at this

@@ -38,7 +38,7 @@ theorem tCandOk_crash {o : TOracle} {c : TCand} {d : WalDur} {I : List (WalOpG W
     tCandOk o c { d with H := I, cut := k, unl := min d.unl I.length, pur := min d.pur I.length } := by
   obtain ⟨himg, hpur, -, hunl, hsz, hwf⟩ := hc
   refine ⟨?_, ?_, ?_, ?_, hsz, hwf⟩
-  · exact walImg_trans himg (walImg_map WalOpG.toM WalEnt.toM (fun _ _ => rfl) hI)
+  · exact tImgR_crash himg (walImg_map WalOpG.toM WalEnt.toM (fun _ _ => rfl) hI)
   · exact Nat.le_trans (Nat.min_le_left _ _) hpur
   · exact Nat.le_trans (Nat.le_trans hk (Nat.min_le_left _ _)) hpur
   · exact Nat.le_trans (Nat.min_le_left _ _) hunl

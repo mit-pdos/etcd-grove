@@ -472,8 +472,8 @@ theorem pendStoreOk_log (p : Pend) (s : SState) (X : SrvDur) (o : LogOp) (hp : p
   cases p with
   | app es => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
   | cfg e k q => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
-  | trunc prev pt ents lci j => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
-  | fstore prev pt ents lci j lc =>
+  | trunc prev pt ents lci j snd => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
+  | fstore prev pt ents lci j lc snd =>
     simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
   | discard d => obtain ⟨mn, mx, ho⟩ := hp; subst ho; exact ⟨hdisc d rfl, rfl, rfl⟩
   | vote c li lt => exact absurd hp id
@@ -490,8 +490,8 @@ theorem pendStoreOk_stab (p : Pend) (s : SState) (X : SrvDur) (o : StableOp) (hp
     | elect => simp only [pendStOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
   | app es => exact absurd hp id
   | cfg e k q => exact absurd hp id
-  | trunc prev pt ents lci j => exact absurd hp id
-  | fstore prev pt ents lci j lc => exact absurd hp id
+  | trunc prev pt ents lci j snd => exact absurd hp id
+  | fstore prev pt ents lci j lc snd => exact absurd hp id
   | discard d => exact absurd hp id
 
 /-- A write of a stable integer to the value it reads as (`getD 0`) changes neither `voteMatches` nor `termDurOk`. -/
@@ -567,7 +567,7 @@ theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : 
     unfold winOf
     ihave Hw := stWin_rcOf K n g gs alb rg.dn (sidJ j) o $$ Hw
     unfold stWin
-    icases Hw with (⟨%s, %p, %hp, Hwr⟩ | ⟨%vb, %s, %ho, Hq⟩ | ⟨%kb, %w, %D, %gg, %hkw, Hsq, -⟩)
+    icases Hw with (⟨%s, %p, %hp, Hwr⟩ | ⟨%vb, %s, %ho, Hq, Hx, Hro⟩ | ⟨%kb, %w, %D, %gg, %hkw, Hsq, -⟩)
     · have hst := pendStoreOk_stab p s X o hp
       imod (dead_fire (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (E := ⊤) (fun _ _ => CoPset.mem_full) p s X _ _ hst)
         $$ [HI Hd Hwr] with ⟨%X', Hc, %hX'⟩
@@ -578,8 +578,8 @@ theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : 
     · obtain ⟨ho, hvt⟩ := ho
       subst ho
       ihave HW : iprop(stWin (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (.set (go!"LastVoteCand" : List w8) vb))
-        $$ [Hq]
-      · iunfold stWin; iright; ileft; iexists vb, s; iframe Hq; ipureintro; exact ⟨rfl, hvt⟩
+        $$ [Hq Hx Hro]
+      · iunfold stWin; iright; ileft; iexists vb, s; iframe Hq Hx Hro; ipureintro; exact ⟨rfl, hvt⟩
       ihave ⟨%X', Hc, %hX'⟩ := dead_voteCand (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X vb $$ [Hd HW]
       · iframe Hd HW
       imodintro; iexists X'; iframe Hc
@@ -643,7 +643,7 @@ theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (
     unfold winOf
     ihave Hw := stWin_rcOf K n g gs alb rg.dn (sidJ j) o $$ Hw
     unfold stWin
-    icases Hw with (⟨%s, %p, %hp, Hwr⟩ | ⟨%vb, %s, %ho, Hq⟩ | ⟨%kb, %w, %D, %gg, %hkw, Hsq, -⟩)
+    icases Hw with (⟨%s, %p, %hp, Hwr⟩ | ⟨%vb, %s, %ho, Hq, Hx, Hro⟩ | ⟨%kb, %w, %D, %gg, %hkw, Hsq, -⟩)
     · unfold winRes
       icases Hwr with ⟨Hpw', -⟩
       icombine Hpw Hpw' gives %hag
@@ -651,8 +651,8 @@ theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (
     · obtain ⟨ho, hvt⟩ := ho
       subst ho
       ihave HW : iprop(stWin (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (.set (go!"LastVoteCand" : List w8) vb))
-        $$ [Hq]
-      · iunfold stWin; iright; ileft; iexists vb, s; iframe Hq; ipureintro; exact ⟨rfl, hvt⟩
+        $$ [Hq Hx Hro]
+      · iunfold stWin; iright; ileft; iexists vb, s; iframe Hq Hx Hro; ipureintro; exact ⟨rfl, hvt⟩
       ihave ⟨%X', Hc, %hX'⟩ := dead_voteCandV (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X none vb $$ [Hc Hsv HW]
       · iframe Hc Hsv HW
       imodintro; iexists X'; iframe Hc

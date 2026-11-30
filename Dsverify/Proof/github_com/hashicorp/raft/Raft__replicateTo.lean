@@ -10,6 +10,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.Raft__replicateTo
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__setupAppendEntries
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__sendLatestSnapshot
 public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getCurrentTerm
+public import Dsverify.Spec.github_com.hashicorp.raft.raftState__getState
 public import Dsverify.Spec.github_com.hashicorp.raft.appendStats
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__handleStaleTerm
 public import Dsverify.Spec.github_com.hashicorp.raft.followerReplication__setLastContact
@@ -49,6 +50,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
     (wp_After : time.After.spec (GF := GF) (hG := hG))
     (wp_setupAppendEntries : github_com.hashicorp.raft.Raft.setupAppendEntries.spec (GF := GF) (hG := hG))
     (wp_sendLatestSnapshot : github_com.hashicorp.raft.Raft.sendLatestSnapshot.spec (GF := GF) (hG := hG))
+    (wp_getState : github_com.hashicorp.raft.raftState.getState.spec (GF := GF) (hG := hG))
     (wp_getCurrentTerm : github_com.hashicorp.raft.raftState.getCurrentTerm.spec (GF := GF) (hG := hG))
     (wp_appendStats : github_com.hashicorp.raft.appendStats.spec (GF := GF) (hG := hG))
     (wp_handleStaleTerm : github_com.hashicorp.raft.Raft.handleStaleTerm.spec (GF := GF) (hG := hG))
@@ -118,7 +120,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   ihave ⟨%x0, %Hx0⟩ := isRaftErr_ptr .logNotFound e0 $$ He0
   subst Hx0
   simp only [RaftErr.var] at *
-  icases Hres with (⟨%Herr, %c, #Hce⟩ | ⟨%Herr, %prev, %pt, %ents, %lci, #Hbody, #Hvalid⟩)
+  icases Hres with (⟨%Herr, %c, #Hce⟩ | ⟨%Herr, %prev, %pt, %ents, %lci, #Hbody, #Hvalid, #Hlprov⟩)
   · -- setupAppendEntries failed: no request is sent
     ihave ⟨%x, %Hx⟩ := isRaftErr_ptr c err $$ Hce
     subst Hx
@@ -188,6 +190,16 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   wp_auto
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
+  -- (patch R1) the node must still lead: `getState() != Leader` stops
+  ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
+  wp_apply wp_getState.2 $$ [$Hsc] as %st %Hst
+  wp_if_destruct
+  rotate_left
+  · -- not the leader: stop
+    wp_for_post
+    iapply HΦ
+    iframe Htok
+    iapply replFields_intro; iframe
   icases Hvalid with (#Hvalid | #Hstale)
   rotate_left
   · wp_apply wp_getCurrentTerm.2 $$ [$Htc $Hdur $Hstale] as %t ⟨#Hlbt, %Ht⟩
@@ -227,7 +239,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   wp_bind (App (App (App (App (Val #(methods x.ty _ x.v)) _) _) _) _)
   iapply HAE $$ Hvj req Haer resp Htok
   iintro %err req Htok Hres
-  icases Hres with (⟨%Herr, %rp1, resp, #Hresp⟩ | ⟨#Herro, %rp1, resp⟩)
+  icases Hres with (⟨%Herr, %rp1, resp, #Hresp, #Hra⟩ | ⟨#Herro, %rp1, resp⟩)
   rotate_left
   · -- the RPC failed
     ihave %Herr := errOk_ne_nil err $$ Herro
@@ -282,7 +294,10 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
       try (iexists _, _, _; iframe)
     wp_apply (wp_updateLastAppended r γ rc i T j s _ rq' i prev pt ents lci) $$ [$Hs Hn $req $Hbody] as ⟨Hn, req⟩
     · iframe; unfold nextHalf; isplitl [Hn]; · iexists _; iframe
-      iright; iexact Hack
+      iright; iframe Hack
+      iexists _
+      iunfold respAnn at Hra
+      iexact Hra
     iunfold nextHalf at Hn
     icases Hn with ⟨%nv', Hn⟩
     wp_join_done

@@ -73,7 +73,8 @@ def fsmSnapOk (snap : GoInterfaceOk) (snapP : Nat → List w8 → IProp GF) (s :
 instance fsmSnapOk_persistent snap snapP s : Persistent (fsmSnapOk (GF := GF) snap snapP s) := by
   unfold fsmSnapOk; infer_instance
 
-/-- **The FSM contract** of the interface value `x`, the FSM of server `i` in protocol `γ`. The
+/-- **The FSM contract** of the interface value `x`, the FSM of server `i` in protocol `γ` (#68 H2b: and
+the client's hooks `hk`, for the commit hooks' fields). The
 client's state `fsmOwn k0` (exclusive) tracks the index of the last applied command; `respP k r`
 (persistent, see `isFSM_respP_persistent`) is what the response `r` of the command at index `k`
 means; (stage 3) `snapP s b` (persistent) is what it means for the bytes `b` to be a snapshot of the
@@ -86,7 +87,7 @@ committed log up to `s` (the client's; the same for every server: snapshots trav
   `s` (`snapP s b`), past the FSM's last command (`k0 ≤ s`: raft's restore moves the FSM forward,
   fix `db9dde4`; hr3's ghost index of the last command applied is monotone), the FSM's state becomes the snapshot's (its last command at some `k0' ≤ s`, no
   command in `(k0', s]`), and it returns nil. -/
-def isFSM (x : GoInterfaceOk) (γ : GNames) (i : SID) (fsmOwn : Nat → IProp GF)
+def isFSM (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (i : SID) (fsmOwn : Nat → IProp GF)
     (respP : Nat → GoInterface → IProp GF) (snapP : Nat → List w8 → IProp GF) : IProp GF :=
   iprop(
     -- the responses' and snapshots' meanings are persistent
@@ -122,8 +123,8 @@ def isFSM (x : GoInterfaceOk) (γ : GNames) (i : SID) (fsmOwn : Nat → IProp GF
         WP (App (App (Val #(methods x.ty go!"StoreConfiguration" x.v)) (Val #(W64 k))) (Val #c))
           {{ Φ }}))
 
-instance isFSM_persistent x γ i fsmOwn respP snapP :
-    Persistent (isFSM (GF := GF) x γ i fsmOwn respP snapP) := by
+instance isFSM_persistent x γ hk i fsmOwn respP snapP :
+    Persistent (isFSM (GF := GF) x γ hk i fsmOwn respP snapP) := by
   unfold isFSM; infer_instance
 
 /-- The FSM's dynamic type does not implement `BatchingFSM` (so `runFSM`'s type assertion fails): a
@@ -132,19 +133,19 @@ fact about the client's type. (Stage 4, REPL4-1: it implements `ConfigurationSto
 def fsmNotBatching [GoLocalContext] [GoSemanticsFunctions] (x : GoInterfaceOk) : Prop :=
   go.typeSetContains x.ty BatchingFSM.ty = false ∧ go.typeSetContains x.ty ConfigurationStore.ty = true
 
-theorem isFSM_respP_persistent (x : GoInterfaceOk) (γ : GNames) (i : SID)
+theorem isFSM_respP_persistent (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (i : SID)
     (fsmOwn : Nat → IProp GF) (respP : Nat → GoInterface → IProp GF)
     (snapP : Nat → List w8 → IProp GF) (k : Nat) (r : GoInterface) :
-    isFSM x γ i fsmOwn respP snapP ∗ respP k r ⊢ □ respP k r := by
+    isFSM x γ hk i fsmOwn respP snapP ∗ respP k r ⊢ □ respP k r := by
   unfold isFSM
   iintro ⟨⟨#Hp, -⟩, Hr⟩
   iapply Hp $$ %k %r Hr
 
 /-- (stage 3) The snapshots' meaning is persistent. -/
-theorem isFSM_snapP_persistent (x : GoInterfaceOk) (γ : GNames) (i : SID)
+theorem isFSM_snapP_persistent (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (i : SID)
     (fsmOwn : Nat → IProp GF) (respP : Nat → GoInterface → IProp GF)
     (snapP : Nat → List w8 → IProp GF) (s : Nat) (b : List w8) :
-    isFSM x γ i fsmOwn respP snapP ∗ snapP s b ⊢ □ snapP s b := by
+    isFSM x γ hk i fsmOwn respP snapP ∗ snapP s b ⊢ □ snapP s b := by
   unfold isFSM
   iintro ⟨⟨-, #Hp, -⟩, Hr⟩
   iapply Hp $$ %s %b Hr

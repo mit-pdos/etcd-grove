@@ -25,12 +25,13 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- `(*commitment).recalculate`, with the lock held: raises the commit index to the quorum's
-match index when that is past the leader's election-time log (`commit_upd`). -/
+match index when that is past the leader's election-time log (`commit_upd`), (#68 R4) keeping the quorum
+(`ledCommit`). -/
 abbrev github_com.hashicorp.raft.commitment.recalculate.spec : Prop :=
-  ∀ (γ : GNames) (i : SID) (T : Nat) (cm : Loc),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ commitInv γ i T cm }}
+  ∀ (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (cm : Loc),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ commitInv γ rc i T cm }}
     (App (Val (cm @!! go.GoType.PointerType commitment.ty @!! go!"recalculate")) (Val #()))
-  {{ RET #(); commitInv γ i T cm }}
+  {{ RET #(); commitInv γ rc i T cm }}
 
 end spec
 

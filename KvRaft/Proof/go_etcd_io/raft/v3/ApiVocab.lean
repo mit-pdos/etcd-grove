@@ -249,6 +249,23 @@ def readyDurable [GooseExts] (S : RaftState) (h' : HardStateM) (L : Option SnapL
     RaftState :=
   S.next h'.Term' h'.Vote' h'.Commit' (L.map (·.snap)) es
 
+/-- (2026-11-30, S0's RawNode staging) **A durable state a crash may leave while a `Ready`'s batch is
+written** (the `RawNode` API's write points: `RawNode.Ready.form`'s crash law, the node API's
+`CutOkAt`/`CrashOkTV` over `S`, the hard state after the `Ready` `h'`, its snapshot's loan `L` and its
+entries `es`): the whole batch (`readyDurable`); a cut of landing point A (the `Ready` keeps the term
+and the vote, its snapshot written iff it has one, part way through its entries where `CutOk` allows:
+`RaftState.cutAt`); or a point that writes the `Ready`'s term and vote (#67's term-first order: with
+its snapshot, if any, and part way through its entries where `CutOk` allows, or nothing but the hard
+state: `RaftState.cutAtTV`), of every `Ready`, term changes included (2026-11-30, #66 tier 2; the node
+API's `CrashOkTV`). -/
+def ReadyCrashPt [GooseExts] (S : RaftState) (h' : HardStateM) (L : Option SnapLoan) (es : List EntryM)
+    (D : RaftState) : Prop :=
+  D = readyDurable S h' L es ∨
+  (h'.Term' = S.term ∧ h'.Vote' = S.vote ∧
+    ∃ k, CutOk S (L.map (·.snap)) es k ∧ D = S.cutAt (L.map (·.snap)) es k) ∨
+  (∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧ CutOk S snap es k ∧
+    D = S.cutAtTV h'.Term' h'.Vote' snap es k)
+
 /-- What the application sees of a `RawNode` (2026-10-09). -/
 structure RNState [GooseExts] where
   /-- The committed log handed out so far, from the start (as `isCommitted` takes it):
@@ -390,11 +407,13 @@ driver knows. (D43 M3, 2026-10-25) The change `op` applied need not be the decod
 have its effect on `cfg` (`ccStepB`): the ghost step folds `op'`, the code applies `op`, both
 giving `cs'` (etcd hands raft a failed validation's change with `NodeId` `0`, a no-op, in place
 of the entry's `AddNode` of a member, also a no-op). (2026-10-28, the decision switch) The conf
-entries between the view and `k` rejected by the decoder (skipped; until then none, `NoConfIn`). -/
+entries between the view and `k` rejected by the decoder (skipped; until then none, `NoConfIn`);
+(2026-11-24, option D of `notes/raft-restart-confpoint.md`) the view's configuration kept from the view
+to `k` (`CfgKeep`: the entries passed need not be skipped, only leave the configuration as it was). -/
 def DynCCPreOp (dec : CCDec) (D : List EntryM) (ca : Nat) (cfg : CCState) (op : CCOp)
     (k : Nat) (e : EntryM) (cs' : CCState) : Prop :=
   ca ≤ k ∧ k < D.length ∧ D[k]? = some e ∧ IsConfEnt e ∧
-  NoUndecConfIn dec D ca k ∧ (∃ op', dec (D.take k) e = some (.apply op') ∧ ccStepB op' cfg = some cs') ∧
+  CfgKeep dec D ca k cfg ∧ (∃ op', dec (D.take k) e = some (.apply op') ∧ ccStepB op' cfg = some cs') ∧
   ccStepB op cfg = some cs'
 
 /-- (2026-10-28, the decision switch) More decisions keep the premise. -/

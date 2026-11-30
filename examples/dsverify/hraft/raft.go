@@ -1258,8 +1258,21 @@ func (r *Raft) processLogs(index uint64, futures map[uint64]*logFuture) {
 	}
 
 	applyBatch := func(batch []*commitTuple) {
+		// Once the node is stopping, no batch is handed to the FSM. When
+		// both cases of the select below are ready it picks either, batch
+		// by batch, so a stopping node could drop one batch and hand over a
+		// later one, and the FSM would be given entries without the ones
+		// before them. The shutdown channel stays closed once it is closed,
+		// so after one batch has been dropped every later one is dropped
+		// here: a send on a nil channel is never ready.
+		fsmMutateCh := r.fsmMutateCh
 		select {
-		case r.fsmMutateCh <- interface{}(batch): // explicit conversion: goose translates a select send's value without converting it to the channel's element type (Perennial goose/goose.go:2448, `ctx.expr(c.Value)`; notes/dsv-hraft.md)
+		case <-r.shutdownCh:
+			fsmMutateCh = nil
+		default:
+		}
+		select {
+		case fsmMutateCh <- interface{}(batch): // explicit conversion: goose translates a select send's value without converting it to the channel's element type (Perennial goose/goose.go:2448, `ctx.expr(c.Value)`; notes/dsv-hraft.md)
 		case <-r.shutdownCh:
 			for _, cl := range batch {
 				if cl.future != nil {
@@ -1469,18 +1482,35 @@ func (r *Raft) appendEntries(rpc RPC, a *AppendEntriesRequest) {
 	// Verify the last log entry
 	if a.PrevLogEntry > 0 {
 		lastIdx, lastTerm := r.getLastEntry()
+		snapIdx, snapTerm := r.getLastSnapshot()
 
+		// A snapshot counts as log. The entry at the snapshot's index has
+		// the snapshot's term, and the entries before it are committed, so
+		// they are the leader's: neither is looked up in the log store,
+		// which may no longer have them.
 		var prevLogTerm uint64
 		if a.PrevLogEntry == lastIdx {
 			prevLogTerm = lastTerm
+		} else if a.PrevLogEntry == snapIdx {
+			prevLogTerm = snapTerm
+		} else if a.PrevLogEntry < snapIdx {
+			prevLogTerm = a.PrevLogTerm
 		} else {
 			var prevLog Log
-			if err := r.logs.GetLog(a.PrevLogEntry, &prevLog); err != nil {
+			if err := r.logs.GetLog(a.PrevLogEntry, &prevLog); err == nil {
+				prevLogTerm = prevLog.Term
+			} else if snapIdx, snapTerm = r.getLastSnapshot(); a.PrevLogEntry == snapIdx {
+				// The node has finished a snapshot of its own since the
+				// snapshot's index was read above, and has deleted the
+				// log that it covers.
+				prevLogTerm = snapTerm
+			} else if a.PrevLogEntry < snapIdx {
+				prevLogTerm = a.PrevLogTerm
+			} else {
 
 				resp.NoRetryBackoff = true
 				return
 			}
-			prevLogTerm = prevLog.Term
 		}
 
 		if a.PrevLogTerm != prevLogTerm {
@@ -1495,14 +1525,23 @@ func (r *Raft) appendEntries(rpc RPC, a *AppendEntriesRequest) {
 
 		// Delete any conflicting entries, skip any duplicates
 		lastLogIdx, _ := r.getLastLog()
+		snapIdx, _ := r.getLastSnapshot()
 		var newEntries []*Log
 		for i, entry := range a.Entries {
+			// The snapshot has this entry. The log store may not.
+			if entry.Index <= snapIdx {
+				continue
+			}
 			if entry.Index > lastLogIdx {
 				newEntries = a.Entries[i:]
 				break
 			}
 			var storeEntry Log
 			if err := r.logs.GetLog(entry.Index, &storeEntry); err != nil {
+				// As above: a snapshot finished meanwhile has this entry.
+				if snapIdx, _ = r.getLastSnapshot(); entry.Index <= snapIdx {
+					continue
+				}
 
 				return
 			}
@@ -1550,19 +1589,12 @@ func (r *Raft) appendEntries(rpc RPC, a *AppendEntriesRequest) {
 
 	}
 
-	// Update the commit index
-	if a.LeaderCommitIndex > 0 && a.LeaderCommitIndex > r.getCommitIndex() {
-		// Only commit up to the last index this request vouches is present in
-		// the leader's log: the last entry it sent, or the matched previous
-		// entry when it sent none (canonical Raft's "index of last new entry",
-		// Ongaro-Ousterhout Figure 2). Using r.getLastIndex() here would let a
-		// follower commit an uncommitted suffix of an older term that the leader
-		// never vouched for. See issues/follower-overcommit.md.
-		lastVouched := a.PrevLogEntry
-		if len(a.Entries) > 0 {
-			lastVouched = a.Entries[len(a.Entries)-1].Index
-		}
-		idx := min(a.LeaderCommitIndex, lastVouched)
+	// Update the commit index. Only the entries this request covers (up to
+	// PrevLogEntry plus its entries) are known to match the leader's log, so
+	// the commit index is capped there, not at the node's own last index: a
+	// tail beyond it may be left from an earlier term and never have been
+	// committed. The commit index never moves backwards.
+	if idx := min(a.LeaderCommitIndex, a.PrevLogEntry+uint64(len(a.Entries))); idx > r.getCommitIndex() {
 		r.setCommitIndex(idx)
 		if r.configurations.latestIndex <= idx {
 			r.setCommittedConfiguration(r.configurations.latest, r.configurations.latestIndex)
@@ -2133,6 +2165,12 @@ func (r *Raft) preElectSelf() <-chan *preVoteResult {
 // already given in this term; upstream's order left the new term with the older vote's candidate,
 // which requestVote granted again without the log check.
 func (r *Raft) persistVote(term uint64, candidate []byte) error {
+	// The candidate is written before the term. If only the first write
+	// happens, the record pairs an older term with the new candidate, and no
+	// request can match it: a request for an older term is rejected before
+	// the record is read. Written the other way round, the record would pair
+	// the new term with an older candidate, whose request for the new term
+	// would then be granted without comparing logs.
 	if err := r.stable.Set(keyLastVoteCand, candidate); err != nil {
 		return err
 	}

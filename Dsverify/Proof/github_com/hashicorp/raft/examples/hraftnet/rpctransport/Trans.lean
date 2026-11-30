@@ -45,28 +45,28 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- The transport's mutex holds the heartbeat handler: none (`nil`), or one with the contract
 `hbHandler γ i`. -/
-def hbInv (γ : GNames) (i : SID) (t : Loc) : IProp GF :=
-  iprop(∃ f : GoFunc, t.[Transport, go!"hb"] ↦ f ∗ (⌜f = func.nil⌝ ∨ hbHandler γ i f))
+def hbInv (γ : GNames) (ca : ChanAnn GF) (i : SID) (t : Loc) : IProp GF :=
+  iprop(∃ f : GoFunc, t.[Transport, go!"hb"] ↦ f ∗ (⌜f = func.nil⌝ ∨ hbHandler γ ca i f))
 
 /-- The net/rpc address `na` of the rpc world `W` serves raft address `a`'s receiver: its `RaftRPC`
-service's spec `S` accepts every deposit of `raftSvc γ snapP a` (persistent). `S` is `raftSvc γ snapP a`
+service's spec `S` accepts every deposit of `raftSvc γ snapP wa a` (persistent). `S` is `raftSvc γ snapP wa a`
 itself, or a wider spec the world fixed before `γ` was known (the hraft kit's: the protocol of the
 first configuration the orchestrator draws, S5d). -/
-def svcAt (γ : GNames) (snapP : Nat → List w8 → IProp GF) (W : net.rpc.RpcWorld GF) (a na : GoString) :
+def svcAt (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (W : net.rpc.RpcWorld GF) (a na : GoString) :
     IProp GF :=
   iprop(∃ S : net.rpc.MethodSpec GF, ⌜W.SS na svcName = some S⌝ ∗
     □ (∀ (M : GoString) (bs : List w8) (Φ : List w8 → GoString → IProp GF),
-        raftSvc γ snapP a M bs Φ -∗ S M bs Φ))
+        raftSvc γ snapP wa a M bs Φ -∗ S M bs Φ))
 
-instance svcAt_persistent γ snapP W a na : Persistent (svcAt (GF := GF) γ snapP W a na) := by
+instance svcAt_persistent γ snapP wa W a na : Persistent (svcAt (GF := GF) γ snapP wa W a na) := by
   unfold svcAt; infer_instance
 
-/-- `svcAt` of a world whose spec is `raftSvc γ snapP a` itself. -/
-theorem svcAt_of_eq (γ : GNames) (snapP : Nat → List w8 → IProp GF) (W : net.rpc.RpcWorld GF)
-    (a na : GoString) (h : W.SS na svcName = some (raftSvc γ snapP a)) :
-    ⊢ svcAt (GF := GF) γ snapP W a na := by
+/-- `svcAt` of a world whose spec is `raftSvc γ snapP wa a` itself. -/
+theorem svcAt_of_eq (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (W : net.rpc.RpcWorld GF)
+    (a na : GoString) (h : W.SS na svcName = some (raftSvc γ snapP wa a)) :
+    ⊢ svcAt (GF := GF) γ snapP wa W a na := by
   unfold svcAt
-  iexists raftSvc γ snapP a
+  iexists raftSvc γ snapP wa a
   isplitr; · ipureintro; exact h
   imodintro
   iintro %M %bs %Φ H
@@ -74,41 +74,41 @@ theorem svcAt_of_eq (γ : GNames) (snapP : Nat → List w8 → IProp GF) (W : ne
 
 /-- The peer of raft address `a` is the connection `p` to a net/rpc server of the rpc world `W`
 that serves `a`'s receiver (`svcAt`). -/
-def peerOk (γ : GNames) (snapP : Nat → List w8 → IProp GF) (W : net.rpc.RpcWorld GF) (a : GoString)
+def peerOk (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (W : net.rpc.RpcWorld GF) (a : GoString)
     (p : Loc) : IProp GF :=
-  iprop(∃ na : GoString, isConn p W na ∗ svcAt γ snapP W a na)
+  iprop(∃ na : GoString, isConn p W na ∗ svcAt γ snapP wa W a na)
 
-instance peerOk_persistent γ snapP W a p : Persistent (peerOk (GF := GF) γ snapP W a p) := by
+instance peerOk_persistent γ snapP wa W a p : Persistent (peerOk (GF := GF) γ snapP wa W a p) := by
   unfold peerOk; infer_instance
 
 /-- **Server `i`'s transport `t`** in protocol `γ` (persistent): its fields (never written after
 `New` but `hb`), its consumer channel (`i`'s RPC channel), its peers (`peerOk`), the heartbeat
 handler under its mutex (`hbInv`), and the registered codec `C` with the sender's laws. -/
-def isTrans (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (i : SID)
+def isTrans (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (i : SID)
     (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) : IProp GF :=
   iprop(∃ (d : w64) (ch pm : Loc) (P : GMap GoString Loc),
     "#Hlocal" ∷ t.[Transport, go!"local"] ↦□ (i : GoString) ∗
     "#Htimeout" ∷ t.[Transport, go!"timeout"] ↦□ d ∗
     "#Hconsumer" ∷ t.[Transport, go!"consumer"] ↦□ ch ∗
-    "#Hrpc" ∷ isRpcChan γ snapP i ch ∗
+    "#Hrpc" ∷ isRpcChan γ (wa i) snapP i ch ∗
     "#Hpeers" ∷ t.[Transport, go!"peers"] ↦□ pm ∗
     "#Hpm" ∷ pm ↦$□ P ∗
-    "#HP" ∷ ([∗map] a ↦ p ∈ P, peerOk γ snapP W a p) ∗
-    "#Hmu" ∷ sync.isMutex (t.[Transport, go!"mu"]) (hbInv γ i t) ∗
+    "#HP" ∷ ([∗map] a ↦ p ∈ P, peerOk γ snapP wa W a p) ∗
+    "#Hmu" ∷ sync.isMutex (t.[Transport, go!"mu"]) (hbInv γ (wa i) i t) ∗
     "#Hcodec" ∷ net.rpc.codecSet C ∗
     "%Hlaws" ∷ ⌜CodecLaws C⌝)
 
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 1000 in
-instance isTrans_persistent t γ snapP i W C : Persistent (isTrans (GF := GF) t γ snapP i W C) := by
+instance isTrans_persistent t γ snapP wa i W C : Persistent (isTrans (GF := GF) t γ snapP wa i W C) := by
   unfold isTrans; infer_instance
 
 /-- **The receiver** `s` (a `*RaftRPC`) of server `i`'s transport. -/
-def isRcv (s : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (i : SID)
+def isRcv (s : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (i : SID)
     (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) : IProp GF :=
-  iprop(∃ t : Loc, s ↦□ RaftRPC.mk t ∗ isTrans t γ snapP i W C)
+  iprop(∃ t : Loc, s ↦□ RaftRPC.mk t ∗ isTrans t γ snapP wa i W C)
 
-instance isRcv_persistent s γ snapP i W C : Persistent (isRcv (GF := GF) s γ snapP i W C) := by
+instance isRcv_persistent s γ snapP wa i W C : Persistent (isRcv (GF := GF) s γ snapP wa i W C) := by
   unfold isRcv; infer_instance
 
 /-! ## The transport's errors -/
@@ -134,6 +134,23 @@ theorem errStr_intro (x : Loc) (msg : GoString) :
   iexists x, msg
   iframe H
   ipureintro; rfl
+
+/-- (#68 H2b) An `errors.New` error whose message does not contain `sub`. -/
+theorem errNotIn_intro (x : Loc) (msg sub : GoString) (h : ¬ sub <:+: msg) :
+    (□ ∀ Φ : val → IProp GF, ▷ Φ #msg -∗
+      WP (App (Val #(methods (go.GoType.PointerType errors.errorString.ty) go!"Error" #x)) (Val #()))
+        {{ Φ }}) ⊢ errNotIn (interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x) sub := by
+  iintro #H
+  unfold errNotIn
+  iexists ⟨go.GoType.PointerType errors.errorString.ty, #x⟩
+  isplitr
+  · ipureintro; rfl
+  imodintro
+  iintro %Φ HΦ
+  iapply H
+  inext
+  iapply HΦ
+  ipureintro; exact h
 
 theorem errStr_errOk (err : GoInterface) : errStr (GF := GF) err ⊢ errOk err := by
   unfold errStr errOk
@@ -225,10 +242,10 @@ instance futDone_persistent f : Persistent (futDone (GF := GF) f) := by
 
 /-- **A queued future** `f` of a pipeline of term `T`: its read-only fields, the right to write its
 `err` and to close its `done`, the request (read-only, valid, of term `T`) and the lent response
-struct (`Success = false`). -/
-def futQ (γ : GNames) (T : Nat) (f : Loc) : IProp GF :=
+struct (`Success = false`); (#68 hook R4) the request is server `snd`'s (the pipeline's). -/
+def futQ (γ : GNames) (snd : SID) (T : Nat) (f : Loc) : IProp GF :=
   iprop(∃ (ts : time.Time) (args resp dc : Loc) (γd : ChanNames) (rq : AppendEntriesRequest)
-      (rp0 : AppendEntriesResponse) (snd : SID) (prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap),
+      (rp0 : AppendEntriesResponse) (prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap),
     "#Hstart" ∷ f.[appendFuture, go!"start"] ↦□ ts ∗
     "#Hreq" ∷ f.[appendFuture, go!"req"] ↦□ args ∗
     "#Hresp" ∷ f.[appendFuture, go!"resp"] ↦□ resp ∗
@@ -245,26 +262,27 @@ def pipLocked (p cc : Loc) (γcl : ChanNames) : IProp GF :=
   iprop(∃ b : Bool, p.[pipeline, go!"closed"] ↦ b ∗
     (⌜b = true⌝ ∨ ownBroadcastChan cc γcl iprop(True) .Pending))
 
-/-- **The pipeline `p` to `j`, of term `T`** (persistent), on a transport `t`: its fields, the
-queue (a bag of `futQ`), the consumer channel (a bag of `pipeFut`), its mutex and the close
+/-- **The pipeline `p` of server `i` to `j`, of term `T`** (persistent), on `i`'s transport `t`: its
+fields, the queue (a bag of `futQ`), the consumer channel (a bag of `pipeFut`), its mutex and the close
 channel. -/
-def isPip (p : Loc) (γ : GNames) (j : SID) (T : Nat) : IProp GF :=
-  iprop(∃ (t : Loc) (snapP : Nat → List w8 → IProp GF) (i : SID) (W : net.rpc.RpcWorld GF)
+def isPip (p : Loc) (γ : GNames) (i j : SID) (T : Nat) : IProp GF :=
+  iprop(∃ (t : Loc) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (W : net.rpc.RpcWorld GF)
       (C : net.rpc.CodecSpec GF) (q cons cc : Loc) (γq γc γcl : ChanNames),
     "#Ht" ∷ p.[pipeline, go!"t"] ↦□ t ∗
     "#Hj" ∷ p.[pipeline, go!"target"] ↦□ (j : GoString) ∗
     "#Hq" ∷ p.[pipeline, go!"queue"] ↦□ q ∗
     "#Hc" ∷ p.[pipeline, go!"consumer"] ↦□ cons ∗
     "#Hcc" ∷ p.[pipeline, go!"closeCh"] ↦□ cc ∗
-    "#Htr" ∷ isTrans t γ snapP i W C ∗
-    "#Hqb" ∷ isChanBag (V := Loc) γq q (futQ γ T) ∗
-    "#Hcb" ∷ isChanBag (V := GoInterface) γc cons (pipeFut γ j T) ∗
+    "#Htr" ∷ isTrans t γ snapP wa i W C ∗
+    "%Hwa" ∷ ⌜wa = raftAnn RaftHooks.trivial⌝ ∗
+    "#Hqb" ∷ isChanBag (V := Loc) γq q (futQ γ i T) ∗
+    "#Hcb" ∷ isChanBag (V := GoInterface) γc cons (pipeFut γ RaftHooks.trivial i j T) ∗
     "#Hlock" ∷ sync.isMutex (p.[pipeline, go!"mu"]) (pipLocked p cc γcl) ∗
     "#Hclose" ∷ ownBroadcastChan cc γcl iprop(True) .Unknown)
 
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 1000 in
-instance isPip_persistent p γ j T : Persistent (isPip (GF := GF) p γ j T) := by
+instance isPip_persistent p γ i j T : Persistent (isPip (GF := GF) p γ i j T) := by
   unfold isPip; infer_instance
 
 end defs
