@@ -58,10 +58,13 @@ lands.
 
 1. Graceful shutdown out of the plain name, as our choice (H5 only on request). **Pending.**
 2. Option B (collector machine) over Option A (one process). **Pending.**
-3. Fork patches for the harness: the monotone commit index, R4 (f)'s `advanceLastSnapshot`, R4 (a, b, g)'s
-   snapshot-aware lookups; R3 only with H5. **Pending** (H0 runs on the fork without them).
+3. Fork patches for the harness. **Decided 2026-11-30 (Upamanyu):** apply all five of Antithesis's patches
+   R1-R5 in their form (R5 "only forward"), so the raft we verify is the raft they tested (H2b).
 4. Keep porcupine in the antithesis program (the plain theorem also implies linearizability). **Pending.**
-5. Torn `StoreLogs` out (outside M and BoltDB). **Pending.**
+5. Torn `StoreLogs` out (outside M and BoltDB). **Decided 2026-11-30 (Upamanyu): out**, as Antithesis's
+   model's assumption (one store call, one atomic durable write); recorded in H2's docstring. The principle
+   for all of #68: we assume what Antithesis assumes, and the plain-named theorem covers what they cover
+   (so the pipeline, which their harness wraps, is in by H4).
 
 ## H0 (2026-11-29)
 

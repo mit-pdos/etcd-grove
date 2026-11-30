@@ -66,8 +66,15 @@ is a sequence of `HashicorpRaft` steps.
   AppendEntries with a call of its own (raft's documented fallback); W wraps the pipeline;
 - outside the model, not our choice (`HashicorpRaft.tla`, spec/README "Not covered"): membership changes
   and non-voters, the heartbeat fast path (heartbeats go through raft's main loop here),
-  `RestoreCommittedLogs`, a torn store write; and, as every theorem of the kit, graceful `Shutdown` (no
-  program calls it; notes/hraft-antithesis-plan.md, question 1).
+  `RestoreCommittedLogs`; and, as every theorem of the kit, graceful `Shutdown` (no program calls it;
+  notes/hraft-antithesis-plan.md, question 1).
+
+**Assumptions, Antithesis's** (the project lead's principle for #68, 2026-11-30: we make the assumptions
+Antithesis's model and harness make, and the plain-named theorem covers what they cover): **each store
+call is one atomic durable write**, in particular each `StoreLogs` (one `log.store` report, one model
+action; spec/README "Storage": BoltDB's transactions). A torn `StoreLogs` (a prefix of one batch durable)
+is outside their model and so outside ours; in this stage, whose servers never crash and keep their
+stores in memory, it does not arise.
 
 **Premises**: none. The deployment is checked by the programs (above); the configuration (each
 server's raft options) is chosen by the programs and validated in Go (`raft.ValidateConfig`; an invalid
