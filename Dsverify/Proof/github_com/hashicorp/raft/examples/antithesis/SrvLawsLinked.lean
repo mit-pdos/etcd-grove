@@ -365,6 +365,7 @@ theorem antSlHyp (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunName
   hLead := hLead
   hvote := by show rc.hk.net.vote = _; rw [hhk]; rfl
   hterm := by show rc.hk.net.term = _; rw [hhk]; rfl
+  hran := by show rc.hk.elect.ran = _; rw [hhk]
   har := by show rc.hk.img.ar = _; rw [hhk]
   hcl := by show rc.hk.img.cl = _; rw [hhk]
   hresp := by show rc.hk.net.resp = _; rw [hhk]; rfl

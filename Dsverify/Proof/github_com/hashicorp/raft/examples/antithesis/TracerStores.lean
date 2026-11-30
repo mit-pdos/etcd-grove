@@ -519,6 +519,7 @@ structure SlHyp (ac : AntCtx GF) (γa γr : SID → GName) (γo γd : GName) (k 
   hsz : AntSizes ac
   hLead : LeadAcc ac γr γo γd tc.rc i LF
   hvote : tc.rc.hk.net.vote = fun c T li lt => tokF ac.γ (.fact (voteFactOf c T li lt))
+  hran : tc.rc.hk.elect.ran = fun _ _ => iprop(True)
   hterm : tc.rc.hk.net.term = fun j (t : Nat) => tokF ac.γ (.term (nameOf j) (t : Int))
   har : tc.rc.hk.img.ar = antAr γa
   hcl : tc.rc.hk.img.cl = antCl γa
@@ -1451,7 +1452,7 @@ theorem ant_stElect (ac : AntCtx GF) (γa γr : SID → GName) (γo γd : GName)
     isplitr
     · ipureintro; rfl
     unfold winPost
-    simp only [H.hterm, H.hvote]
+    simp only [H.hterm, H.hvote, H.hran]
     iframe Htm Hvf
   iapply ant_wrStep ac γa γr γo γd k i LF tc H (stEvV (.setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))))
     (.term (uint.nat (W64 (s.term + 1))))

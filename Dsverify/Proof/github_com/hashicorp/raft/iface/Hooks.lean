@@ -94,6 +94,10 @@ structure NetHooks (GF : BundledGFunctors) where
   term_pers : ∀ j t, Persistent (term j t)
   vote_pers : ∀ c T li lt, Persistent (vote c T li lt)
   resp_pers : ∀ j m ok rt, Persistent (resp j m ok rt)
+  /-- (#68 H2b, helper lcc) the term and response annotations are timeless (a leader's crash state keeps its
+  election's, `core.ldrFacts`) -/
+  term_tl : ∀ j t, Timeless (term j t) := by intros; infer_instance
+  resp_tl : ∀ j m ok rt, Timeless (resp j m ok rt) := by intros; infer_instance
   tn_pers : ∀ j, Persistent (tn j)
   fseen_pers : ∀ j m, Persistent (fseen j m)
   /-- (R5) The flight token gives `fseen` (the client's flight token holds it). -/
@@ -118,6 +122,13 @@ structure ElectHooks (GF : BundledGFunctors) where
   (the role law then gives raft its registration, `core.obsRegW`), so a filter must run (`k ≠ 1` after it); `k ≠ 1`:
   settled (no observer was registered, or a filter ran). -/
   due : SID → w32 → Nat → IProp GF := fun _ _ _ => iprop(True)
+  /-- (#68 H2b, helper lcc) `ran j T` (persistent; `True` by default): **`j`'s election write of `T` was made**, as
+  the client saw it: the stable store gives it back with the election's term write (`core.winPost`), `electSelf`
+  returns it, the candidacy carries it to `setState(Leader)`, and the leader's observers and crash state hold it
+  (`core.obsArg`, `core.ldrFacts`). -/
+  ran : SID → Nat → IProp GF := fun _ _ => iprop(True)
+  ran_pers : ∀ j T, Persistent (ran j T) := by intros; infer_instance
+  ran_tl : ∀ j T, Timeless (ran j T) := by intros; infer_instance
 
 /-- **The commit hooks** (R4): `boot c`, a commit index `c` restored at boot (`RestoreCommittedLogs` on:
 `NewRaft`'s caller gives every `boot c` then; a client with the option off may take `False`). Persistent;
@@ -184,6 +195,17 @@ instance NetHooks.tn_persistent (h : NetHooks GF) (j : SID) : Persistent (h.tn j
 instance NetHooks.resp_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
     Persistent (h.resp j m ok rt) :=
   h.resp_pers j m ok rt
+
+instance ElectHooks.ran_persistent (h : ElectHooks GF) (j : SID) (T : Nat) : Persistent (h.ran j T) :=
+  h.ran_pers j T
+
+instance ElectHooks.ran_timeless (h : ElectHooks GF) (j : SID) (T : Nat) : Timeless (h.ran j T) :=
+  h.ran_tl j T
+
+instance NetHooks.term_timeless (h : NetHooks GF) (j : SID) (t : Nat) : Timeless (h.term j t) := h.term_tl j t
+
+instance NetHooks.resp_timeless (h : NetHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
+    Timeless (h.resp j m ok rt) := h.resp_tl j m ok rt
 
 instance CommitHooks.boot_persistent (h : CommitHooks GF) (c : Nat) : Persistent (h.boot c) :=
   h.boot_pers c

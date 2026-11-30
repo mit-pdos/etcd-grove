@@ -47,7 +47,8 @@ abbrev github_com.hashicorp.raft.Raft.electSelf.spec : Prop :=
       ⌜s1.term = s.term + 1 ∧ s1.log = s.log ∧
         (s1.vterm = s.term + 1 ∧ s1.vcand = i ∨ i ∉ cfgOfC γ.cv s.log)⌝ ∗
       candIs γ i (s.term + 1) s.log.length (lastTerm s.log) ∗
-      (voteIs γ i (s.term + 1) i ∨ ⌜i ∉ cfgOfC γ.cv s.log⌝) ∗ pubOwn γ i (s.term + 1) 0 ∗
+      (voteIs γ i (s.term + 1) i ∨ ⌜i ∉ cfgOfC γ.cv s.log⌝) ∗ rc.hk.elect.ran i (s.term + 1) ∗
+      pubOwn γ i (s.term + 1) 0 ∗
       llogPre γ (lastTerm s.log) s.log ∗ ccfgOwn γ i (s.term + 1) 0 ∗ ccfgOwn γ i (s.term + 1) 0 ∗
       isChanBag (V := Loc) γc ch (voteP γ rc.hk i (s.term + 1) (cfgOfC γ.cv s.log) γv) ∗ rtok tid }}
 
