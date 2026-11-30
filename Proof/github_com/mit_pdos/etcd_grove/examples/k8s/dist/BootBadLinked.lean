@@ -230,6 +230,77 @@ theorem nodeBootBad (d : Deployment) (Hd : ¬ d.WellFormed) (Hfips : crypto.fips
 
 end boot
 
+/-- `[∗list]` of `True`. -/
+theorem bigSepL_true {PROP : Type _} [BI PROP] [BIAffine PROP] {A : Type _} (l : List A) :
+    ⊢ ([∗list] _i ↦ _x ∈ l, (iprop(True) : PROP)) :=
+  BigSepL.bigSepL_intro (P := (emp : PROP)) fun _ _ _ => true_intro
+
+/-- **`K8sBootNCBad`** (see the file header): the k8s machines by `orchBootBad`/`nodeBootBad`; the members by
+etcd-dist's start and boots at `d.cluster` when it is well-formed (its orchestrators and client machines started
+in copies of the first orchestrator's state, their shares dropped), by `etcdBootNCBad_holds` otherwise. -/
+theorem k8sBootNCBad_holds : K8sBootNCBad := by
+  intro gctx lctx sem srvA k8sA logA d Hd σs σo σn Hp Hfips G hb
+  obtain ⟨boot, Hbf, Henv, Hσs, Hσo, Hσn, HEnv⟩ := Hp
+  have Hk : ∀ m : Expr × state, ((∃ j σ, m = (orchProg d j, σ)) ∨ (∃ n σ, m = (nodeProg d n, σ))) →
+      Net.DistBootWpSLT etcd_dist.etcdThreads 0 etcd_dist.etcdSteps m.1 m.2
+        (iprop(True) : IProp etcd_dist.etcdDistGF) := by
+    rintro m (⟨j, σ, rfl⟩ | ⟨n, σ, rfl⟩)
+    · exact orchBootBad d Hd Hfips j σ
+    · exact nodeBootBad d Hd Hfips n σ
+  by_cases Hc : d.cluster.WellFormed
+  · have hba : badAddrs d = d.cluster.addrs := by simp [badAddrs, Hc]
+    rw [hba]
+    have h0 : 0 < σo.length := by rw [Hσo.1]; decide
+    have Hσ0 : etcd_dist.ClientStart σo[0] := Hσo.2 _ (List.getElem_mem h0)
+    let σc := List.replicate d.cluster.workloads.length σo[0]
+    let σn' := List.replicate d.cluster.nodeList.length σo[0]
+    have HE := etcd_dist.etcdBootNC_of_split etcd_dist.etcdBootNCOff_holds etcd_dist.etcdAuthBootNC_holds
+      etcd_dist.etcdAuthLeaseBootNC_holds d.cluster Hc σs σc σn'
+      ⟨boot, Hbf, Henv, Hσs,
+        ⟨by simp [σc], fun σ hσ => by rw [List.eq_of_mem_replicate hσ]; exact Hσ0⟩,
+        ⟨by simp [σn'], fun σ hσ => by rw [List.eq_of_mem_replicate hσ]; exact Hσ0⟩, HEnv⟩ Hfips hb
+    have e1 : etcd_dist.machines d.cluster σs σc σn' =
+        etcd_dist.servers d.cluster σs ++ (etcd_dist.clients d.cluster σc ++ etcd_dist.nodeMachines d.cluster σn') := by
+      simp only [etcd_dist.machines, List.append_assoc]
+    have e2 : machines d σs σo σn = etcd_dist.servers d.cluster σs ++
+        (σo.mapIdx (fun j σ => (orchProg d j, σ)) ++ σn.mapIdx (fun n σ => (nodeProg d n, σ))) := by
+      simp only [machines, etcd_dist.servers, serverProg, List.append_assoc]
+    have Hsh := shares_prefix (PROP := IProp etcd_dist.etcdDistGF) (A := Expr × state)
+    iintro Hun
+    imod HE $$ Hun with ⟨%Ps, %HPs, HPsL⟩
+    imodintro
+    iexists (fun i => if i < σs.length then Ps i else iprop(True))
+    isplitr
+    · ipureintro
+      intro i m hm
+      rcases machines_split (σc := σc) (σn' := σn') hm with ⟨hi, hm'⟩ | ⟨hi, hk⟩
+      · simp only [hi, ite_true]
+        exact HPs i m hm'
+      · simp only [hi, ite_false]
+        exact Hk m hk
+    · rw [e2]
+      iapply (Hsh Ps _ _ _ σs.length (by simp [etcd_dist.servers]))
+      rw [← e1]
+      iexact HPsL
+  · have hba : badAddrs d = [] := by simp [badAddrs, Hc]
+    rw [hba]
+    iintro -
+    imodintro
+    iexists (fun _ => iprop(True))
+    isplitr
+    · ipureintro
+      intro i m hm
+      rcases machines_split (σc := []) (σn' := []) hm with ⟨_, hm'⟩ | ⟨_, hk⟩
+      · exact etcd_dist.etcdBootNCBad_holds d.cluster Hc σs [] [] Hfips hb i m hm'
+      · exact Hk m hk
+    · iapply bigSepL_true
+
+/-- **`k8s_safe_nocrash` from the well-formed deployment's boot WPs alone**: the skeleton
+`k8s_safe_nocrash_of_boot` with its malformed-deployment hypothesis discharged by `k8sBootNCBad_holds`.
+Left: `K8sBootNC`. -/
+theorem k8s_safe_nocrash_of_bootWF (HS : K8sBootNC) : k8s_robust_nocrash.spec :=
+  k8s_safe_nocrash_of_boot HS k8sBootNCBad_holds
+
 end k8s_dist
 end EtcdGrove
 end Perennial
