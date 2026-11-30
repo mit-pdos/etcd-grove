@@ -68,6 +68,22 @@ theorem State.installing_len {s : State} {k : Nat} {ev : Event} {m : Fact} {x : 
   rename_i hne
   simpa using hne
 
+/-- `a..b`, its first element. -/
+theorem intRange_cons {a b : Int} (h : a ≤ b) : intRange a b = a :: intRange (a + 1) b := by
+  unfold intRange
+  have : (b - a + 1).toNat = (b - (a + 1) + 1).toNat + 1 := by omega
+  rw [this, List.range_succ_eq_map]
+  simp only [List.map_cons, List.map_map]
+  congr 1
+  · omega
+  · apply List.map_congr_left; intro i _; simp only [Function.comp]; omega
+
+/-- `a..b`, empty. -/
+theorem intRange_nil {a b : Int} (h : b < a) : intRange a b = [] := by
+  unfold intRange
+  rw [show (b - a + 1).toNat = 0 by omega]
+  rfl
+
 /-- `wp_auto` with `goose.wp.extras` (composite literals, `len`), if it makes progress. The binding's
 proofs run with `goose.wp.extras false` otherwise, so that `wp_auto` stops at a method call (with the
 extras it would unfold the callee's body) and the callee's spec applies. -/
