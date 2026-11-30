@@ -983,6 +983,17 @@ rebuilds everything; no bump of its own).
   `stringslite.HasPrefix.spec` (`Spec/internal/stringslite/HasPrefix.lean`, a hypothesis with Perennial's
   statement), which goes once the pin reaches the branch.
 
+### `bytes.HasPrefix` without a body (2026-11-30, branch `row3-marker-impl-wip/2026-11-30`)
+
+- **Missing.** Perennial translates `bytes` with `HasPrefix` names-only. The WAL's `UnmarshalSnapDrop`
+  (R3-38, wal.go:1000 at the fork's `fc5c79be4`) calls `bytes.HasPrefix(d, []byte(snapDropMagic))`.
+- **Workaround here.** `Spec/bytes/HasPrefix.lean` states `bytes.HasPrefix.spec` (`RET #(decide (ps <+: bs))`,
+  both slices only read), a callee hypothesis of `walRaftHsO_unmarshalDrop` and so of `walRaftHsO_own`
+  (`RaftModel/Laws.lean`); no axiom. The WAL's own proofs take `WalHsOwn` (its new field `unmarshalDrop`).
+- **Proposed.** Translate `bytes.HasPrefix` with its body (`len(s) >= len(prefix) && Equal(s[:len(prefix)],
+  prefix)`), proved over `bytes.Equal.spec`, as `stringslite.HasPrefix` was; then the hypothesis goes.
+- **Status.** Open.
+
 ### `append` does not model `growslice`'s `maxAlloc` limit (2026-11-14, branch `wal-small14`)
 
 Go's `append` panics ("growslice: len out of range") once the new capacity times the element size

@@ -36,11 +36,14 @@ variable [GooseExts]
 /-- **The unmarshalling of the records' payloads** (parameters, as `WalMarshal`). `decEntry`:
 `MustUnmarshalEntry` (S/wal.go:525; `none` where it panics); `decState`: `MustUnmarshalState`
 (:546); `decSnap`: `pbutil.MustUnmarshalMessage(&snap, rec.Data)` into a `walpb.Snapshot`, its
-`(GetIndex(), GetTerm())` (:567-568). -/
+`(GetIndex(), GetTerm())` (:567-568); `decDrop` (R3-38): `UnmarshalSnapDrop` (wal.go:999-1009 at the
+fork's `fc5c79be4`), the hard state of a `SnapDropType` record's data (`none` without the magic or on a
+protobuf error). -/
 structure WalUnmarshal where
   decEntry : List w8 → Option EntryM
   decState : List w8 → Option HardStateM
   decSnap : List w8 → Option (w64 × w64)
+  decDrop : List w8 → Option HardStateM
 
 /-- **The round trips** the fold needs, against the marshalling `M`. -/
 structure WalUnmarshal.Ok (U : WalUnmarshal) (M : WalMarshal) : Prop where
@@ -48,6 +51,7 @@ structure WalUnmarshal.Ok (U : WalUnmarshal) (M : WalMarshal) : Prop where
   state : ∀ h, U.decState (M.encState h) = some h
   snap : ∀ m al, U.decSnap (M.encSnap m al) = some (m.Index', m.Term')
   snap0 : U.decSnap M.snap0 = some (W64 0, W64 0)
+  drop : ∀ h, U.decDrop (M.encDrop h) = some h
 
 /-- **What `ReadAll` returns an error for**, by the line that returns it. -/
 inductive ReadAllErr where
