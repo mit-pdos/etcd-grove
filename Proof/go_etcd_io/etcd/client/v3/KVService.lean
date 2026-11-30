@@ -2488,10 +2488,14 @@ check refuses it (`v3rpc.rangeCheck`, as `etcdRangeSpecEW`); at every descriptio
 otherwise; at the future revision's (`futureRevDesc`) only with the read's update fired at a state below the
 revision asked; at the compacted one's (`compactedDesc`; compacted half, form C1, review §"Compacted half",
 2026-11-30) only with the update fired at a state `σ` and a compaction revision `crev ≤ σ.rev` with the
-revision asked at most `σ.rev` and the revision read (`rangeRev`) below `crev`: so never for a request at
-revision `0` or below, which reads at `σ.rev ≥ crev`. The two error arms are alternatives (`∧`): one call
+revision asked at most `σ.rev` and the revision read (`rangeRev`) below `crev`. A request at revision `0` or
+below reads at `W64 σ.rev`, so the arm excludes it only when the fired state's revision is below `2^63` (e.g.
+when `Q` carries `kvRoom σ`, as a linearized read's update can); `W64 σ.rev` wraps for `σ.rev ≥ 2^63`, where
+the premise holds with `crev = 0` for every request (review `notes/axiom-review/k8s-rangeerr-packet.md` §7.9,
+finding F1: the arm then claims less, never more). The two error arms are alternatives (`∧`): one call
 answers one error. (With a serializable request `rangeUpdKV` forces `Q = True`: the arms then say only that
-some state is below the revision asked, or that `0 < o.rev < σ.rev` for some `σ`, nothing linearized.)
+some state is below the revision asked, or the compacted premise for some `σ`, nothing linearized: by F1 the
+compacted arm then says nothing.)
 
 The Go behind the arm (etcd fork at `etc/goose.py`'s pin `18ab647b0`): `server/storage/mvcc/kvstore_txn.go:73-77`
 (`rangeKeys`) returns `ErrFutureRev` iff `ro.Rev > curRev`, `curRev` the read transaction's `currentRev`

@@ -360,3 +360,37 @@ re-proved; `kubernetes.rangeErrReply_future` and `rangeErrReply_futureV` take th
   `kubernetes/KvGetFuture.lean` (`rangePre_VF`), `ServeDist.lean` (docstring only), the Go test restored.
 - Next: green build; the coordinator arranges the fresh `axiom`-skill re-review of §7.7's text; fill the draft's
   FILL lines (k8s roots from `etc/tcb-report.py --roots`); full gates; land-queue.
+
+### 7.9 Re-review of form C1 (2026-11-30) and what followed (agent GAP1-D)
+
+**Verdict: SOUND WITH FIXES** (fresh `axiom`-skill reviewer for etcd-grove-03, read-only, of `344970351a`;
+report `/shared/tmp/gap1c-review/review.md`, Go tests `/shared/tmp/gap1c-review/boundary_test.go`, output
+`test-output.txt` there). Every Go path answering `ErrCompacted` on `KV/Range` (only `rangeKeys`, under `s.mu`,
+`compactMainRev ≤ curRev`: revision 0, pinned revisions, racing compactions, serializable reads, lagging
+followers, pagination, restore after a tombstone) lies inside the arm; the arm is precondition-free; the `∧` of
+the two error arms is sound (one error per call). Its Go tests: `TestBoundary` (the strict boundary is exact:
+`o.rev = σ.rev = crev` is not compacted, `R-1` is) and `TestStrictRace` (25 s, 94,367 ok, 3 compacted at `ask`,
+each followed by a linearizable read with header `> ask`; 0 compacted at revision 0), both PASS.
+
+**F1 (precision, safe direction).** `W64 (σ.rev : Int)` wraps for `σ.rev ≥ 2^63`: with `σ.rev = 2^63`, `crev = 0`
+the premise holds for every `o` (for `o.rev ≤ 0`, `sint.Z (rangeRev (W64 2^63) o.rev) = -2^63 < 0`), so for
+`Q = True` (forced for serializable) the arm is vacuous: the caller owes `Ψe compactedDesc` unconditionally. The
+axiom then claims less, not more: no false triple follows. But the docstrings' "never at revision 0" was false of
+the Lean text there. With a linearized `kvReadAu`, the caller can put `kvRoom σ` (from `kvAu`'s commit,
+`InvRequest.lean:1088-1090`) into `Q` and exclude the wrap, so K8-5's linearizable need stays derivable.
+
+**The reviewer's alternative (offered to coordinator-E, not applied)**: the wrap-free premise
+`0 < sint.Z o.base.rev ∧ sint.Z o.base.rev < crev ∧ crev ≤ (σ.rev : Int)` (or the current form plus
+`σ.rev < 2^63`): the axiom would claim slightly more (true of Go: `ro.Rev ≤ 0` reads at `curRev ≥ compactMainRev`,
+`curRev` a positive `int64`; provable in process, `rangeCompactedAt_kvState` has `l.length + 3 ≤ 2^63`), and
+"never at revision 0" would hold for every `Q`. Also noted: `sint.Z o.base.rev ≤ σ.rev` is redundant without wrap.
+
+**Decided by etcd-grove-03 (2026-11-30): no trusted-text change.** Done on the branch: (1) the two docstrings
+(`etcdRangeSpecV`'s in `KVService.lean`, the C1 paragraph of `Serve_dist.wp_proof`'s in `ServeDist.lean`) say the
+arm excludes revision 0 only when the fired state's revision is below `2^63` (e.g. `Q` carrying `kvRoom σ`),
+citing F1; the Lean text outside docstrings is byte-identical (checked by comparing both files with the doc
+comments removed). (2) `TestCompactedStress`'s racing check is strict (refuted iff the linearizable read after the
+error has header `≤ ask`), as C1's `o.rev < σ.rev` (the reviewer's fix 3).
+Run (60 s, 3-member cluster, 27 partitions, 25 restarts, 1324 compactions; log `/shared/tmp/gap1c/compacted-stress.log`):
+PASS; revision 0: 231,399 linearizable and 116,133 serializable ok, 0 compacted; just above the committed
+revision: 3 compacted, 0 refuted under the strict check; positive control 32,381 compacted.

@@ -81,7 +81,8 @@ the in-process `etcdRangeSpecM`, whose future arm gives the read's facts at the 
 the remote member fires the caller's read update at the cluster's state (the Go: `etcdRangeSpecV`'s docstring).
 The compacted half (form C1, 2026-11-30, same packet §7 and review): the compacted description only with the
 update fired at a state `σ` and a compaction revision `crev ≤ σ.rev` above the revision read (so never at
-revision `0` or below); the member's compacted arm gives the read's facts with `crev` at most the log's revision
+revision `0` or below only when `σ.rev < 2^63`, e.g. when `Q` carries `kvRoom σ`: `W64 σ.rev` wraps above, and
+then the premise holds for every request, review finding F1, packet §7.9); the member's compacted arm gives the read's facts with `crev` at most the log's revision
 (proved from mvcc's reachable states, `txn.reach_crev`), and `etcdRangeSpecV_M` converts them
 (`rangeErrReply_compactedV`); the cross-machine content is again only the success arm's.
 

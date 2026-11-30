@@ -2,7 +2,8 @@
 
 // The compacted half (K8-5; notes/axiom-review/k8s-rangeerr-packet.md, section 7): the proposed
 // view arm says a Range failing with ErrGRPCCompacted ("etcdserver: mvcc: required revision has
-// been compacted") had a read at a state whose revision is at least the revision asked, and (the
+// been compacted") had a read at a state whose revision is above the revision asked (form C1:
+// o.rev < crev <= σ.rev, strict; review finding 3, packet section 7.9), and (the
 // target form, D2) that the revision asked was positive: a Range at revision 0 (the current one)
 // never fails as compacted, linearizable or serializable, whatever compaction races it.
 //
@@ -10,8 +11,8 @@
 //   - ErrCompacted on a Range at revision 0 (k8s's Get/List without a revision, and the
 //     serializable control);
 //   - ErrCompacted on a k8s Get at a revision ask, after which the cluster's revision (a
-//     linearizable read issued after the error returned) is still below ask: the cluster was
-//     below ask during the whole request, so no read at a state at or above ask exists.
+//     linearizable read issued after the error returned) is still at or below ask: the cluster
+//     was at or below ask during the whole request, so no read at a state above ask exists.
 //
 // Run as rangefuturerev_test.go says (copy both files); RFR_STRESS_SECONDS sets the length.
 package rangefuturerev
@@ -141,9 +142,9 @@ func TestCompactedStress(t *testing.T) {
 					c2, cc2 := context.WithTimeout(ctx, 5*time.Second)
 					r, err2 := writer.KV.Get(c2, "/k/1") // linearizable, after the error returned
 					cc2()
-					if err2 == nil && r.Header.Revision < ask {
+					if err2 == nil && r.Header.Revision <= ask { // C1 is strict: o.rev < σ.rev
 						nearRefuted.Add(1)
-						t.Errorf("REFUTED (o.rev <= σ.rev): ErrCompacted at revision %d while the cluster's revision after it was %d", ask, r.Header.Revision)
+						t.Errorf("REFUTED (o.rev < σ.rev): ErrCompacted at revision %d while the cluster's revision after it was %d", ask, r.Header.Revision)
 					}
 				}
 			case 4: // positive control: a committed revision, likely compacted
