@@ -245,13 +245,27 @@ challenge_lab() {
         die "no $d.lab/OFFLINE.txt or $d.lab/comparator/challenge.conf (kitgen writes them beside the export)"
     echo "$d.lab"
 }
-# lakepkgs_key DIR: the key of DIR's Lake packages (the manifest's packages and the toolchain)
+# lakepkgs_key DIR: the key of DIR's Lake packages: the manifest's packages, the toolchain, and the
+# package modules DIR's Lean imports. The last is part of the key because `lakepkgs` builds only those
+# modules: keyed by the packages alone, a second kit reused the first kit's build and missed the
+# modules only it imports (swiftpaxos after craq, Perennial.Proof.crypto.sha256, 2026-11-30).
 lakepkgs_key() {
-    python3 -I - "$1/lake-manifest.json" "$(cat "$1/lean-toolchain")" <<'EOF'
-import hashlib, json, sys
-m = json.load(open(sys.argv[1]))
+    python3 -I - "$1" "$(cat "$1/lean-toolchain")" <<'EOF'
+import hashlib, json, os, re, sys
+T = sys.argv[1]
+m = json.load(open(os.path.join(T, "lake-manifest.json")))
 s = sys.argv[2] + "\n" + "".join(f'{p["name"]} {p["url"]} {p["rev"]} {p.get("subDir")}\n'
                                  for p in sorted(m["packages"], key=lambda p: p["name"]))
+IMP = re.compile(r'^\s*(?:public\s+|private\s+)?(?:meta\s+)?import\s+(?:all\s+)?((?:\w+|«[^»\n]*»)(?:\.(?:\w+|«[^»\n]*»))*)', re.M)
+mods = set()
+for dp, ds, fs in os.walk(T):
+    ds[:] = [d for d in ds if d not in (".lake", ".git", ".claude")]
+    for f in fs:
+        if f.endswith(".lean"):
+            for i in IMP.findall(open(os.path.join(dp, f), errors="replace").read()):
+                if i.split(".")[0] in ("Perennial", "Iris", "Batteries", "Qq") and not os.path.exists(os.path.join(T, i.replace(".", "/") + ".lean")):
+                    mods.add(i)
+s += "".join(f"{i}\n" for i in sorted(mods))
 print(hashlib.sha256(s.encode()).hexdigest()[:12])
 EOF
 }
@@ -407,7 +421,7 @@ EOF
     mods=$(python3 -I - "$W/tree" <<'EOF'
 import os, re, sys
 T = sys.argv[1]; P = os.path.join(T, ".lake/packages")
-IMP = re.compile(r'^\s*(?:public\s+|private\s+)?(?:meta\s+)?import\s+(?:all\s+)?([\w.]+)', re.M)
+IMP = re.compile(r'^\s*(?:public\s+|private\s+)?(?:meta\s+)?import\s+(?:all\s+)?((?:\w+|«[^»\n]*»)(?:\.(?:\w+|«[^»\n]*»))*)', re.M)
 pkgmods = set()
 for dp, ds, fs in os.walk(T):
     ds[:] = [d for d in ds if d not in (".lake", ".git", ".claude")]

@@ -131,14 +131,16 @@ def replyStep (tc : TracerCtx GF) (rpc : RPC) (resp : RPCResponse) (Q : IProp GF
 
 open github_com.hashicorp.raft (RPC RPCResponse) in
 /-- (helper tx) **The request in flight `f`** (`replyMu`'s, with the deployment's ghost `flightR`): none, or
-an `*inFlight` (fields never written) whose `in` channel raft answers on (`Pin`) and whose `out` channel is
-the transport's (`Pout`), with the step from raft's answer to the wire's (`replyStep`, which leaves
+an `*inFlight` (fields never written) whose `in` channel raft answers on (`Pin`; (helper fl, C1) a single-producer
+channel whose consumer's token, at nothing received, the cell keeps) and whose `out` channel is the transport's
+(`Pout`, its producer's token at nothing sent), with the step from raft's answer to the wire's (`replyStep`, which leaves
 `flightR null`: the flight is over once its reply is reported). -/
 def flightCell (tc : TracerCtx GF) (f : Loc) : IProp GF :=
   iprop((⌜f = null⌝ ∗ tc.flightR null) ∨
-    ∃ (rpc : RPC) (inC outC : GoChan) (γi γo : ChanNames) (Pin Pout : RPCResponse → IProp GF),
+    ∃ (rpc : RPC) (inC outC : GoChan) (γi γo : SpscNames) (Pin Pout : RPCResponse → IProp GF),
       ⌜f ≠ null⌝ ∗ f ↦□ github_com.hashicorp.raft.examples.antithesis.tracer.inFlight.mk rpc inC outC ∗
-      isChanBag γi inC Pin ∗ isChanBag γo outC Pout ∗
+      isSpsc (V := RPCResponse) γi inC (fun _ v => Pin v) (fun _ => iprop(False)) ∗ spscConsumer (V := RPCResponse) γi [] ∗
+      github_com.hashicorp.raft.respCh γo outC Pout ∗
       (∀ resp, Pin resp -∗ |={⊤}=> replyStep tc rpc resp iprop(Pout resp ∗ tc.flightR null)))
 
 /-- `replyMu`'s invariant: the request in flight. -/

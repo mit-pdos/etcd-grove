@@ -70,7 +70,7 @@ theorem Transport_isTransport
     (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (pvd : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗
       isTrans t γ snapP wa i W C ⊢
-      ∃ ch, □ ∀ lciP : Nat → IProp GF,
+      ∃ ch, □ ∀ lciP : Nat → Nat → IProp GF,
         isTransport ⟨go.GoType.PointerType Transport.ty, #t⟩ γ RaftHooks.trivial snapP i ch pvd lciP := by
   subst hwa
   iintro ⟨#Hpkg, #Ht⟩
@@ -131,7 +131,7 @@ theorem Transport_isTransport
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %tid %Φ - Hargs Hrq - Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %T %li %lt %tid %Φ - Hargs Hrq - - - Hresp Htok HΦ
     ihave #Hwr := reqAnn_trivial (GF := GF) j (.rv c T li lt)
     iapply wp_RequestVote t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq c T li lt
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]

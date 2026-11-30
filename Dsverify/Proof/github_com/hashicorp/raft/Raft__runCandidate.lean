@@ -255,6 +255,9 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
   iintro Hnc
   ihave H2 := srvOwn_facts_R γ rc i gd_top s0 $$ [$HInv $Hdur $Hsrv]
   imod H2 $$ Hnc with ⟨Hnc, Hsrv, -, %Hsf0⟩
+  -- (#68 H2b, helper ev) the pre-election's log is known to the leader logs (`pvQuorum`'s `llogPre`)
+  ihave H3 := llogPre_srv_R γ rc i gd_top s0 $$ [$HInv $Hdur $Hsrv]
+  imod H3 $$ Hnc with ⟨Hnc, Hsrv, #Hlp0⟩
   iframe Hnc
   imodintro
   have hs0 : s0.term < 2 ^ 62 := Hsf0.2.2.2.2.2.1
@@ -529,7 +532,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
             -- (#68 H2 R3) the pre-election won, as reported
             unfold electWhy; iright; iright
             rw [Hst0]
-            iapply pvTally_quorum γ rc.hk i (s0.term + 1) γp' G' s0.log ?_ $$ Hpt
+            iapply pvTally_quorum γ rc.hk i (s0.term + 1) γp' G' s0.log ?_ $$ [$Hlp0 $Hpt]
             refine ⟨HG'.2, ?_⟩
             rw [hLq] at Hvn
             have := HG'.1; have := Hvn.1; have := Hvn.2; word

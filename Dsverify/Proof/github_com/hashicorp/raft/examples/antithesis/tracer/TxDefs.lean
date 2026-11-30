@@ -230,10 +230,11 @@ instance isTT_persistent tt t tc γa inner snapP wa W C ch :
   unfold isTT; infer_instance
 
 /-- (#68 H2b, helper ae) **The sender's premise of an AppendEntries** (raft's transport contract `isTransport`):
-the request the node's own, to another server, the node the leader of its term, its commit index's provenance. -/
+the request the node's own, to another server, the node the leader of its term, its commit index's provenance (a
+leader commit's term at most `T`, helper mx). -/
 def aeOwnP (tc : TracerCtx GF) (snd j : SID) (T lci : Nat) : IProp GF :=
   iprop(⌜snd = tc.i ∧ j ≠ tc.i⌝ ∗ github_com.hashicorp.raft.gprot.leaderIs tc.γ T tc.i ∗
-    github_com.hashicorp.raft.cidxProv tc.γ tc.rc tc.i lci)
+    github_com.hashicorp.raft.cidxProvLe tc.γ tc.rc tc.i T lci)
 
 instance aeOwnP_persistent tc snd j T lci : Persistent (aeOwnP (GF := GF) tc snd j T lci) := by
   unfold aeOwnP; infer_instance
@@ -273,7 +274,7 @@ def rvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
         (T li lt : Nat) (r : Nat),
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗
-      ⌜github_com.hashicorp.raft.rvOwn tc.i c T li lt⌝ -∗
+      ⌜github_com.hashicorp.raft.rvOwn tc.i c T li lt⌝ -∗ tc.rc.hk.net.term c T -∗ tc.rc.hk.net.vote c T li lt -∗
       emitStep tc.sc (evSendV go!"vote" (nameV j) (rvReqV rq)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.rv c T li lt)))) ∗
     (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
@@ -388,6 +389,103 @@ theorem bag_nb_recv_au_alt (γ : ChanNames) (ch : Loc) (P : V → IProp GF) (Φ 
     imodintro
     icases HΦ with ⟨-, HΦ⟩
     iexact HΦ
+
+
+/-- (helper fl, C1) **A non-blocking receive on a single-producer channel** that is never closed (`R` false):
+a value sent is received with its resource, the consumer's token moving past it; otherwise the not-ready
+resource `Pnr` (made from the consumer's token, which it keeps). -/
+theorem spsc_nb_recv_au_alt (γ : SpscNames) (ch : Loc) (P : Int → V → IProp GF) (received : List V)
+    (Φ : V → Bool → IProp GF) (Pnr : IProp GF) :
+    ⊢ £ 1 -∗ isSpsc γ ch P (fun _ => iprop(False)) -∗ spscConsumer γ received -∗
+      ((▷ ∀ v, P received.length v -∗ spscConsumer γ (received ++ [v]) -∗ Φ v true) ∧
+        (spscConsumer γ received -∗ Pnr)) -∗
+      nonblockingRecvAuAlt γ.chanName V Φ Pnr := by
+  unfold isSpsc nonblockingRecvAuAlt
+  iintro Hlc ⟨#Hchan, #Hinv⟩ Hcons HΦ
+  iapply ncfupd_of_fupd
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later (E := ⊤ \ ↑nroot) $$ Hlc Hi with Hi
+  icases spscInv_elim _ _ _ $$ Hi with ⟨%s, %sent, %recv, Hch, HsentI, HrecvI, %Hrel, Hm⟩
+  ihave %Heq := (show spscConsumer (GF := GF) γ received ∗ dghostVar γ.spscRecvName (DFrac.own (1 : Qp).half) recv ⊢
+      ⌜received = recv⌝ by unfold spscConsumer; iintro ⟨H1, H2⟩; iapply dghostVar_agree $$ H1 H2) $$ [Hcons HrecvI]
+  · iframe Hcons HrecvI
+  subst Heq
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  inext
+  iexists s
+  iframe Hch
+  cases s with
+  | Buffered b =>
+    cases b with
+    | nil =>
+      dsimp only
+      iintro Hoc
+      imod Hmask with -
+      imod Hclose $$ [Hoc HsentI HrecvI Hm] with -
+      · inext
+        iapply spscInv_intro γ P _ (.Buffered []) sent received Hrel $$ Hoc HsentI HrecvI Hm
+      imodintro
+      icases HΦ with ⟨-, HΦ⟩
+      iapply HΦ $$ Hcons
+    | cons v rest =>
+      dsimp only
+      iintro Hoc
+      unfold spscConsumer
+      imod dghostVar_update_halves (received ++ [v]) _ _ _ $$ Hcons HrecvI with ⟨Hcons, HrecvI⟩
+      simp only [spscInvMatch]
+      icases (spsc_pop P received v rest).1 $$ Hm with ⟨HPv, Hrest⟩
+      imod Hmask with -
+      imod Hclose $$ [Hoc HsentI HrecvI Hrest] with -
+      · inext
+        iapply spscInv_intro γ P _ (.Buffered rest) sent (received ++ [v]) (by simp [Hrel, inflight])
+          $$ Hoc HsentI HrecvI
+        simp only [spscInvMatch]
+        iexact Hrest
+      imodintro
+      icases HΦ with ⟨HΦ, -⟩
+      iapply HΦ $$ HPv Hcons
+  | SndPending v =>
+    dsimp only
+    iintro Hoc
+    unfold spscConsumer
+    imod dghostVar_update_halves (received ++ [v]) _ _ _ $$ Hcons HrecvI with ⟨Hcons, HrecvI⟩
+    simp only [spscInvMatch]
+    imod Hmask with -
+    imod Hclose $$ [Hoc HsentI HrecvI] with -
+    · inext
+      iapply spscInv_intro γ P _ .RcvCommit sent (received ++ [v]) (by simpa [inflight] using Hrel)
+        $$ Hoc HsentI HrecvI
+      simp only [spscInvMatch]
+      itrivial
+    imodintro
+    icases HΦ with ⟨HΦ, -⟩
+    iapply HΦ $$ Hm Hcons
+  | Closed d =>
+    simp only [spscInvMatch]
+    cases d with
+    | nil =>
+      icases Hm with ⟨-, (HF | Hc2)⟩
+      · iexfalso; iexact HF
+      · iexfalso
+        unfold spscConsumer
+        iapply dghostVar_three_halves $$ Hcons HrecvI Hc2
+    | cons v rest =>
+      icases Hm with ⟨-, -, (HF | Hc2)⟩
+      · iexfalso; iexact HF
+      · iexfalso
+        unfold spscConsumer
+        iapply dghostVar_three_halves $$ Hcons HrecvI Hc2
+  | _ =>
+    dsimp only
+    iintro Hoc
+    imod Hmask with -
+    imod Hclose $$ [Hoc HsentI HrecvI Hm] with -
+    · inext
+      iapply spscInv_intro γ P _ _ sent received Hrel $$ Hoc HsentI HrecvI Hm
+    imodintro
+    icases HΦ with ⟨-, HΦ⟩
+    iapply HΦ $$ Hcons
 
 end bag
 

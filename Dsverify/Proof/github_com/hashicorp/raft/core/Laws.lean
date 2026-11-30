@@ -195,7 +195,7 @@ theorem isRaft_snapNone : isRaft r γ rc i ⊢ snapNone rc.ownSS rc.hk.noSnap :=
   iexact Hns
 
 theorem isRaft_stableStore : isRaft r γ rc i ⊢
-    ∃ x : GoInterfaceOk, r.[Raft, go!"stable"] ↦□ (GoInterface.ok x) ∗ isStableStoreH x rc.ownS (stWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) := by
+    ∃ x : GoInterfaceOk, r.[Raft, go!"stable"] ↦□ (GoInterface.ok x) ∗ isStableStoreH x rc.ownS (stWin γ rc i) (stWinB γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces
@@ -213,7 +213,7 @@ theorem isRaft_snapshotStore : isRaft r γ rc i ⊢
 
 theorem isRaft_transport : isRaft r γ rc i ⊢
     ∃ (x : GoInterfaceOk) (rpcCh : Loc), r.[Raft, go!"trans"] ↦□ (GoInterface.ok x) ∗
-      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProv γ rc i) := by
+      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProvLe γ rc i) := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces
@@ -223,7 +223,7 @@ theorem isRaft_transport : isRaft r γ rc i ⊢
 /-- The transport implements `WithPreVote` (review R1). -/
 theorem isRaft_transport_withPreVote : isRaft r γ rc i ⊢
     ∃ (x : GoInterfaceOk) (rpcCh : Loc), r.[Raft, go!"trans"] ↦□ (GoInterface.ok x) ∗
-      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProv γ rc i) ∗
+      r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗ isTransport x γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProvLe γ rc i) ∗
       ⌜go.typeSetContains x.ty WithPreVote.ty = true⌝ := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H

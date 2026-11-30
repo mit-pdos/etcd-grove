@@ -31,11 +31,11 @@ open github_com.hashicorp.raft.proto (RLog)
 read-only, the caller's laws given). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.Stable.spec : Prop :=
   ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (b0 : w64) (x : GoInterfaceOk) (own : StableAbs → IProp GF)
-    (Ws Ar Cl : StableOp → IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ t.[Tracer, go!"bootTerm"] ↦□ b0 ∗ isStableStore x own Ws ∗ syncLaw tc ∗
-      stWriteLaw tc b0 Ws Ar Cl }}
+    (Ws Wb Ar Cl : StableOp → IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ t.[Tracer, go!"bootTerm"] ↦□ b0 ∗ isStableStore x own Wb ∗ syncLaw tc ∗
+      stWriteLaw tc b0 Ws Wb Ar Cl }}
     (App (Val (t @!! go.GoType.PointerType Tracer.ty @!! go!"Stable")) (Val #(GoInterface.ok x)))
-  {{ (s : Loc), RET #(interface.mkOk (go.GoType.PointerType tracedStable.ty) #s); isTStable s tc x own Ws Ar Cl }}
+  {{ (s : Loc), RET #(interface.mkOk (go.GoType.PointerType tracedStable.ty) #s); isTStable s tc x own Ws Wb Ar Cl }}
 
 end spec
 

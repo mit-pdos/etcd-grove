@@ -212,8 +212,11 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
       iapply HΦ
       iframe Htok
       iapply replFields_intro; iframe
-  -- every read was of term `T`: the request is valid
-  wp_apply wp_getCurrentTerm.2 $$ [$Htc $Hdur $Hlb] as %t ⟨#Hlbt, %Ht⟩
+  -- every read was of term `T`: the request is valid; (#68 H2b, helper mx) the read also bounds a leader commit's
+  -- term in the commit index's provenance (`cidxProv_bound`: the read is at least that term)
+  imod cidxProv_bound ⊤ (by solve_ndisj) γ rc i T lci $$ [HInv Hlb Hlprov] with ⟨%t0, #Hlb0, %hT0, #Hle⟩
+  · iframe #
+  wp_apply wp_getCurrentTerm.2 $$ [$Htc $Hdur $Hlb0] as %t ⟨#Hlbt, %Ht⟩
   wp_if_destruct
   rotate_left
   · -- the term moved on: stop
@@ -247,8 +250,12 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   ihave #Hs' := Hs
   iunfold replShared at Hs'
   icases Hs' with ⟨%cm0, %stopCh0, %trig0, %notif0, %sd0, %tde0, %γs0, -, -, -, %hji, -⟩
-  ihave #Hown : iprop(⌜i = i ∧ j ≠ i⌝ ∗ leaderIs γ T i ∗ cidxProv γ rc i lci) $$ []
-  · iframe Hl Hlprov; ipureintro; exact ⟨rfl, hji⟩
+  ihave #Hlprov' := Hle $$ []
+  · ipureintro
+    have h1 : uint.nat (W64 (T : Int)) ≤ T := by word
+    omega
+  ihave #Hown : iprop(⌜i = i ∧ j ≠ i⌝ ∗ leaderIs γ T i ∗ cidxProvLe γ rc i T lci) $$ []
+  · iframe Hl Hlprov'; ipureintro; exact ⟨rfl, hji⟩
   iapply HAE $$ Hvj req Haer Hpv Hown resp Htok
   iintro %err req Htok Hres
   icases Hres with (⟨%Herr, %rp1, resp, #Hresp, #Hfail, #Hra⟩ | ⟨#Herro, %rp1, resp⟩)

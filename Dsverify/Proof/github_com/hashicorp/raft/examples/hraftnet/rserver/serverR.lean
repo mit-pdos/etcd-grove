@@ -663,7 +663,7 @@ theorem serverR.wp_proof
   ihave #HLF := disk_isLogStoreFirst wp_FirstIndex g dp _ _ _ $$ Hd
   -- (#68 H2b, hook R9) the stores with the trivial hooks' tokens, and the kit's image law
   ihave #HLS := isLogStore_triv _ _ _ (sidOf (W64 (j : Int))) $$ HLS
-  ihave #HST := isStableStore_triv _ _ _ (sidOf (W64 (j : Int))) $$ HST
+  ihave #HST := isStableStore_trivW _ _ (K.γs n) (rcOf K n g gs alb rg.dn) (sidOf (W64 (j : Int))) rfl $$ HST
   ihave #HIL := imgLaw_inv (K.γs n) (snapsOwn gs) (sidOf (W64 (j : Int))) $$ Hii
   icases Transport_isTransport wp_TConsumer wp_TLocalAddr wp_TEncodePeer wp_TDecodePeer
     wp_TSetHeartbeatHandler wp_TAppendEntriesPipeline wp_TAppendEntries wp_TRequestVote
@@ -676,7 +676,7 @@ theorem serverR.wp_proof
       ⟨Disk.ty.PointerType, #dp⟩ ⟨Snaps.ty.PointerType, #sp⟩ ⟨rpctransport.Transport.ty.PointerType, #tr⟩ rpcCh
       (K.γs n) (sidOf (W64 (j : Int))) (rcOf K n g gs alb rg.dn) (interface.mkOk errors.errorString.ty.PointerType #eofl)
       X t
-  ihave #HT := HT $$ %(github_com.hashicorp.raft.cidxProv (K.γs n) (rcOf K n g gs alb rg.dn) (sidOf (W64 (j : Int))))
+  ihave #HT := HT $$ %(github_com.hashicorp.raft.cidxProvLe (K.γs n) (rcOf K n g gs alb rg.dn) (sidOf (W64 (j : Int))))
   simp only [rcOf] at hNR ⊢
   ihave #Hsnn : github_com.hashicorp.raft.snapNone (GF := GF) (snapsOwn gs) github_com.hashicorp.raft.RaftHooks.trivial.noSnap $$ []
   · rw [show (github_com.hashicorp.raft.RaftHooks.trivial (GF := GF)).noSnap = false from rfl]

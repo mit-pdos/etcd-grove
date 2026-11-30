@@ -519,12 +519,13 @@ theorem pvTally_add (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp :
 pre-election won, as reported. -/
 theorem pvTally_quorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (γp : GName) (G : List SID)
     (L : RLog) (hQ : (∀ j ∈ G, j ∈ cfgOfC γ.cv L) ∧ (cfgOfC γ.cv L).length < 2 * G.length) :
-    pvTally (GF := GF) γ hk i T γp G ⊢ pvQuorum γ hk i T := by
+    llogPre γ (lastTerm L) L ∗ pvTally (GF := GF) γ hk i T γp G ⊢ pvQuorum γ hk i T := by
   unfold pvTally pvQuorum
-  iintro ⟨HG, %hnd⟩
+  iintro ⟨#Hlp, HG, %hnd⟩
   iexists L, G
   isplitr
   · ipureintro; exact ⟨hnd, hQ.1, hQ.2⟩
+  iframe Hlp
   iapply BigSepL.bigSepL_mono (fun _ => sep_elim_right) $$ HG
 
 end election

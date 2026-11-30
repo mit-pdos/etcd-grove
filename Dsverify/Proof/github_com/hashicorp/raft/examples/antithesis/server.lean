@@ -600,15 +600,16 @@ theorem server.wp_proof
   rw [hb1]
   iintro #Hbt
   ihave #HST2 := inmem_isStableStore wp_GetUint64 wp_SetUint64 wp_Get wp_Set γs2 stb
-    (stWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int)))) $$ Hstb
+    (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int)))) $$ Hstb
   wp_apply (wp_TStable tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa _ ⟨_, #stb⟩
       (kvView γs2) (stWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int))))
+      (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int))))
       (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w))
     as %sb #Hsb
   · iframe #
   ihave #HSH := tracer.tst_isStableStoreH wp_tsGetUint64 wp_tsSetUint64 wp_tsGet wp_tsSet sb
     (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) ⟨_, #stb⟩ (kvView γs2)
-    (stWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int))))
+    (stWin T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int)))) (stWinB T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int))))
     (fun op => T.hk.img.ar (sidOf (W64 (j : Int))) op.w) (fun op => T.hk.img.cl (sidOf (W64 (j : Int))) op.w)
     $$ []
   · iframe #

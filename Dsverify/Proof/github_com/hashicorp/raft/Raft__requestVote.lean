@@ -71,7 +71,7 @@ macro "rv_fail" s':term:max st':term:max sst':term:max hvm:term:max hpost:term:m
     imodintro
     ihave Hdone : rc.hk.net.done i (.rv c T li lt) ($rvv).Granted' (uint.nat ($rvv).Term') $$ [Hdone]
     · rw [Hrv.2.1, Hrt]; iexact Hdone
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, -⟩
     · iframe rpc Hbag
       iapply rvRespP_intro
       iframe Hrsp Hrvt
@@ -107,7 +107,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
     (wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.requestVote.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq c T li lt γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag, Hann⟩
+  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, Hbag, Hann⟩
   unfold mainOwnAt
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %mli, %lch, %γl, %bs, %cmp, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hstl,
     -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hccfg, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
@@ -475,7 +475,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
     imodintro
     ihave Hdone : rc.hk.net.done i (.rv c T li lt) rvx.Granted' (uint.nat rvx.Term') $$ [Hdone]
     · rw [Hrvx.2.2, Hrt]; iexact Hdone
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hgr Hdone] as rpc
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hgr Hdone] as ⟨rpc, -⟩
     · iframe rpc Hbag
       iapply rvRespP_intro
       iframe Hrsp Hgr
@@ -534,7 +534,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
   wp_auto
   -- (8) grant: the protocol step `grantVote` at `persistVote`
   ihave #HaV : pendAnn rc.hk i { s with term := T } (.vote c li lt) $$ []
-  · unfold pendAnn; iright; iexact HannV
+  · unfold pendAnn; iexact HannV
   wp_apply wp_persistVote r γ rc i { s with term := T } sst1 g rq.Term' cb c li lt
     $$ [$Hr $Hs $Hpw $HS $Hcb $Hci $Hst $HaV] as ⟨Hs, Hpw, #Hvote, Hst, HS⟩
   · ipureintro; exact ⟨HTe, Hvlt, Hup⟩
@@ -556,7 +556,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
   imodintro
   ihave Hdone : rc.hk.net.done i (.rv c T li lt) true (uint.nat rv1.Term') $$ [Hdone]
   · rw [Hrt]; iexact Hdone
-  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
+  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, -⟩
   · iframe rpc Hbag
     iapply rvRespP_intro
     iframe Hrsp Hrvt

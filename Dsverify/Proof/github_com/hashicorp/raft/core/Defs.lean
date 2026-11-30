@@ -31,6 +31,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.iface.Img
 public import Dsverify.Proof.github_com.hashicorp.raft.iface.StoresH
 public import Dsverify.Proof.github_com.hashicorp.raft.gprot.Ops
 public import Dsverify.Proof.github_com.hashicorp.raft.gprot.Cfg
+public import Dsverify.Proof.github_com.hashicorp.raft.gprot.AeBounds
 public import Perennial.Golang.Theory.Chan.Idioms.Spsc
 public import Perennial.Proof.sync.RWMutexThreads
 public import Perennial.Proof.sync.WaitGroupDefs
@@ -363,12 +364,13 @@ def termCell (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
 leader `i` of `T`: `i`'s own acknowledgement (its log in `T`, `dispatchLogs`); `j`'s acknowledgement of
 `llog T [1..m]` in `T` with the client's annotation of `j`'s success response to `i`'s AppendEntries of
 `T` ending at `m` (`respAnn`'s `hk.net.resp`, R2); or (stage 3) a valid install of `T` with commit index
-`m` (`sendLatestSnapshot`) with the annotation of `j`'s success response to `i`'s InstallSnapshot. -/
+`m` (`sendLatestSnapshot`) with the annotation of `j`'s success response to `i`'s InstallSnapshot ((#68 H2b, helper
+mx) only with the hook `noSnap` off: a snapshot was sent). -/
 def matchJ (γ : GNames) (rc : RCtx GF) (i j : SID) (T m : Nat) : IProp GF :=
   iprop((⌜j = i⌝ ∗ ackIs γ j T m) ∨
     (ackIs γ j T m ∗ ∃ (prev pt : Nat) (ents : RLog) (lci rt : Nat), ⌜m = prev + ents.length⌝ ∗
       rc.hk.net.resp j (.ae i T prev pt ents lci) true rt) ∨
-    (lciOk γ T m ∗ ∃ st rt : Nat, rc.hk.net.resp j (.is i T m st) true rt))
+    (⌜rc.hk.noSnap = false⌝ ∗ lciOk γ T m ∗ ∃ st rt : Nat, rc.hk.net.resp j (.is i T m st) true rt))
 
 instance matchJ_persistent γ rc i j T m : Persistent (matchJ (GF := GF) γ rc i j T m) := by
   unfold matchJ; infer_instance
@@ -435,6 +437,66 @@ def cidxProv (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) : IProp GF :=
 
 instance cidxProv_persistent γ rc i c : Persistent (cidxProv (GF := GF) γ rc i c) := by
   unfold cidxProv; infer_instance
+
+/-- (#68 H2b, helper mx) **A follower commit** (`cidxWhy`'s second case, named). -/
+def cidxFol (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) : IProp GF :=
+  iprop(∃ (T prev pt : Nat) (ents : List Entry) (lci : Nat) (snd : SID), aeValid γ T prev pt ents lci ∗ termLb γ i T ∗
+    rc.hk.net.fseen i (.ae snd T prev pt ents lci) ∗ ackIs γ i T (prev + ents.length) ∗
+    ⌜c ≤ lci ∧ c ≤ prev + ents.length⌝)
+
+instance cidxFol_persistent γ rc i c : Persistent (cidxFol (GF := GF) γ rc i c) := by
+  unfold cidxFol; infer_instance
+
+/-- (#68 H2b, helper mx) **A commit index's provenance at a send of term `T`** (persistent): `cidxProv`, with a
+leader commit's term at most `T` (`replicateTo` reads the commit index before its term check, which finds `T`; a
+leader commit's `leaderIs` is a lower bound of the term, `leaderIs_termLb`). What raft's transport contract gives
+an AppendEntries of `T` (`isTransport`'s `lciP T lci`). -/
+def cidxProvLe (γ : GNames) (rc : RCtx GF) (i : SID) (T c : Nat) : IProp GF :=
+  iprop(⌜c = 0⌝ ∨ durLb γ i c ∗ ((∃ T' : Nat, ⌜T' ≤ T⌝ ∗ cidxLead γ rc i c T') ∨ cidxFol γ rc i c ∨ rc.hk.commit.boot c))
+
+instance cidxProvLe_persistent γ rc i T c : Persistent (cidxProvLe (GF := GF) γ rc i T c) := by
+  unfold cidxProvLe; infer_instance
+
+/-- (#68 H2b, helper mx) `cidxProvLe` forgets the bound. -/
+theorem cidxProvLe_prov (γ : GNames) (rc : RCtx GF) (i : SID) (T c : Nat) :
+    cidxProvLe (GF := GF) γ rc i T c ⊢ cidxProv γ rc i c := by
+  unfold cidxProvLe cidxProv cidxWhy cidxFol
+  iintro #H
+  icases H with (%h | ⟨#Hd, (⟨%T', -, #Hl⟩ | #Hf | #Hb)⟩)
+  · ileft; ipureintro; exact h
+  · iright; iframe Hd; ileft; iexists T'; iexact Hl
+  · iright; iframe Hd; iright; ileft; iexact Hf
+  · iright; iframe Hd; iright; iright; iexact Hb
+
+/-- (#68 H2b, helper mx) **The bound of a provenance, from a term read**: from `cidxProv` and a term lower bound `T`,
+a lower bound `t0 ≥ T` of `i`'s term such that a term read of `T` (at least `t0`) bounds the provenance by `T`. -/
+theorem cidxProv_bound (E : CoPset) (hE : ↑gprotN ⊆ E) (γ : GNames) (rc : RCtx GF) (i : SID) (T c : Nat) :
+    gprot.Inv γ ∗ termLb γ i T ∗ cidxProv (GF := GF) γ rc i c ⊢
+      |={E}=> ∃ t0 : Nat, termLb γ i t0 ∗ ⌜T ≤ t0⌝ ∗ □ (⌜t0 ≤ T⌝ -∗ cidxProvLe γ rc i T c) := by
+  iintro ⟨#Hg, #Ht, #H⟩
+  unfold cidxProv cidxWhy
+  icases H with (%h | ⟨#Hd, (⟨%T', #Hl⟩ | #Hf | #Hb)⟩)
+  · iexists T; imodintro; iframe Ht
+    isplitr; · ipureintro; omega
+    imodintro; iintro -; unfold cidxProvLe; ileft; ipureintro; exact h
+  · ihave #Hl' := Hl
+    iunfold cidxLead at Hl'
+    icases Hl' with ⟨%n0, #HlT, -⟩
+    imod gprot.leaderIs_termLb γ E hE T' i $$ [Hg HlT] with #Ht'
+    · iframe Hg HlT
+    by_cases hT : T' ≤ T
+    · iexists T; imodintro; iframe Ht
+      isplitr; · ipureintro; omega
+      imodintro; iintro -; unfold cidxProvLe; iright; iframe Hd; ileft; iexists T'; iframe Hl; ipureintro; exact hT
+    · iexists T'; imodintro; iframe Ht'
+      isplitr; · ipureintro; omega
+      imodintro; iintro %h; exact absurd h hT
+  · iexists T; imodintro; iframe Ht
+    isplitr; · ipureintro; omega
+    imodintro; iintro -; unfold cidxProvLe cidxFol; iright; iframe Hd; iright; ileft; iexact Hf
+  · iexists T; imodintro; iframe Ht
+    isplitr; · ipureintro; omega
+    imodintro; iintro -; unfold cidxProvLe; iright; iframe Hd; iright; iright; iexact Hb
 
 /-- (#68 H2b, helper rx) A commit index's provenance from its reason and its durability. -/
 theorem cidxProv_intro (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) :
@@ -1420,11 +1482,12 @@ def pendHyps (γ : GNames) (i : SID) (s : SState) : Pend → IProp GF
   | .term tp => tpRes γ (some tp)
 
 /-- (#68 H2b, hook R1) **The client's tokens a write's window carries** (`hk.net`, from the message
-that justified the step), over the protocol state `s`: the vote for `c ≠ i` (both vote writes) the
-vote token of `c`'s election in `s.term`, a term step adopting `t > s.term` some server's term token of
-`t`. (A store wrapper that reports the write learns them from the window.) -/
+that justified the step), over the protocol state `s`: the vote for `c` (both vote writes) the
+vote token of `c`'s election in `s.term` (helper ev: also for the server's own vote, `c = i`: `electSelf` has
+its election's token from its term write's window given back, `winPost`), a term step adopting `t > s.term`
+some server's term token of `t`. (A store wrapper that reports the write learns them from the window.) -/
 def pendAnn (hk : RaftHooks GF) (i : SID) (s : SState) : Pend → IProp GF
-  | .vote c li lt => iprop(⌜c = i⌝ ∨ hk.net.vote c s.term li lt)
+  | .vote c li lt => hk.net.vote c s.term li lt
   | .term (.set t) => iprop(⌜t = s.term⌝ ∨ ∃ j : SID, hk.net.term j t)
   | _ => iprop(True)
 
@@ -1484,9 +1547,11 @@ instance pgAnn_persistent hk i T j : Persistent (pgAnn (GF := GF) hk i T j) := b
 
 /-- (#68 H2 R3) **A pre-election of `i` for `T` won, as reported** (persistent): the voters `G` of the configuration
 of some log `L` (the log whose configuration `runCandidate` counted against) are a quorum of it, each granted its
-pre-vote and reported it (`pgAnn`). -/
+pre-vote and reported it (`pgAnn`). (#68 H2b, helper ev) `L` is known to the leader logs (`llogPre`: it was the
+candidate's log), so that a client knows its configuration (under a fixed one, `gprot.llogPre_fixed_quorum`). -/
 def pvQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
-  iprop(∃ (L : RLog) (G : List SID), ⌜isQuorumOf (cfgOfC γ.cv L) G⌝ ∗ [∗list] j ∈ G, pgAnn hk i T j)
+  iprop(∃ (L : RLog) (G : List SID), ⌜isQuorumOf (cfgOfC γ.cv L) G⌝ ∗ llogPre γ (lastTerm L) L ∗
+    [∗list] j ∈ G, pgAnn hk i T j)
 
 instance pvQuorum_persistent γ hk i T : Persistent (pvQuorum (GF := GF) γ hk i T) := by
   unfold pvQuorum; infer_instance
@@ -1843,6 +1908,64 @@ def stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
       ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v ∧ kb = (go!"CurrentTerm" : List w8)⌝ ∗ stVq rc D g ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
 
+/-- (#68 H2b, helper ev) **What a write's window carries back** from its store (`isStableStoreH`'s `Wb`): for
+an election's term write (`.term .elect`), the client's term and vote tokens of the election, at the window's
+state's last entry (the store wrapper's report minted them: `hk.net.term`, `hk.net.vote`); `electSelf` passes them
+to its own vote (`pendAnn`) and to its vote requests (`isTransport`'s `RequestVote`). Nothing for the other steps. -/
+def winPost (hk : RaftHooks GF) (i : SID) (s : SState) : Pend → IProp GF
+  | .term .elect => iprop(hk.net.term i (s.term + 1) ∗ hk.net.vote i (s.term + 1) s.log.length (lastTerm s.log))
+  | _ => iprop(True)
+
+instance winPost_persistent (hk : RaftHooks GF) i s p : Persistent (winPost (GF := GF) hk i s p) := by
+  unfold winPost; rcases p with _ | _ | _ | _ | _ | _ | (_ | _) <;> infer_instance
+
+/-- (helper ev) Under the trivial hooks (the kits) a window carries nothing back. -/
+theorem winPost_triv (i : SID) (s : SState) (p : Pend) : ⊢ winPost (GF := GF) RaftHooks.trivial i s p := by
+  rcases p with _ | _ | _ | _ | _ | _ | (_ | _) <;> simp only [winPost, RaftHooks.trivial, NetHooks.trivial] <;>
+    first | (iintro; itrivial) | (iintro; isplitr <;> itrivial)
+
+/-- (#68 H2b, helper ev) **Raft's window family for its stable store, as given back** (`isStableStoreH`'s `Wb`):
+`stWin`, its first disjunct with the step's `winPost`. -/
+def stWinB (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
+  iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winRes γ rc i s p ∗ winPost rc.hk i s p) ∨
+    (∃ (vb : List w8) (s : SState), ⌜op = .set (go!"LastVoteCand" : List w8) vb ∧ s.vterm < s.term⌝ ∗
+      srvVq rc s ∗ (∃ li lt : Nat, candIs γ vb s.term li lt ∗ ⌜upToDate li lt s.log⌝ ∗
+        pendAnn rc.hk i s (.vote vb li lt)) ∗ ∃ st : w32, roleW rc st) ∨
+    (∃ (kb : List w8) (v : w64) (D : StableAbs) (g : w64),
+      ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v ∧ kb = (go!"CurrentTerm" : List w8)⌝ ∗ stVq rc D g ∗
+      ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
+
+/-- (helper ev) The window given back, without what it carries back. -/
+theorem stWinB_stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) :
+    stWinB (GF := GF) γ rc i op ⊢ stWin γ rc i op := by
+  unfold stWinB stWin
+  iintro (⟨%s, %p, %h, HW, -⟩ | H | H)
+  · ileft; iexists s, p; iframe HW; ipureintro; exact h
+  · iright; ileft; iexact H
+  · iright; iright; iexact H
+
+/-- (helper ev) A window carrying nothing back (`winPost` holds of every step: the kits' hooks). -/
+theorem stWin_stWinB (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp)
+    (hP : ∀ s p, ⊢ winPost (GF := GF) rc.hk i s p) :
+    stWin (GF := GF) γ rc i op ⊢ stWinB γ rc i op := by
+  unfold stWinB stWin
+  iintro (⟨%s, %p, %h, HW⟩ | H | H)
+  · ileft; iexists s, p; iframe HW
+    isplitr
+    · ipureintro; exact h
+    iapply hP
+  · iright; ileft; iexact H
+  · iright; iright; iexact H
+
+/-- (helper ev) **A stable store, for raft with the trivial hooks** (the kits) at raft's windows: it gives back the
+window it was lent, which carries nothing back. -/
+theorem isStableStore_trivW
+    (x : GoInterfaceOk) (own : StableAbs → IProp GF) (γ : GNames) (rc : RCtx GF) (i : SID)
+    (hk : rc.hk = RaftHooks.trivial) :
+    isStableStore x own (stWin γ rc i) ⊢ isStableStoreH x own (stWin γ rc i) (stWinB γ rc i)
+      (fun op => (RaftHooks.trivial (GF := GF)).img.ar i op.w) (fun op => (RaftHooks.trivial (GF := GF)).img.cl i op.w) :=
+  isStableStore_triv x own _ _ (fun op => stWin_stWinB γ rc i op (fun s p => by rw [hk]; exact winPost_triv i s p)) i
+
 /-- (hraft_robust, sw) **The snapshot goroutine's close obligation** (`takeSnapshot`'s sink) for the snapshot
 `m`: its index `x` durable at `i`, at most `lastApplied` and the compaction frontier (persistent facts, so the
 FSM's `Persist` can be given it from `snapP`). At a crash in the Close's window, `applLb x` bounds the main
@@ -1913,10 +2036,10 @@ def raftIfaces (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
       isLogStoreH logsI rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
     ⌜go.typeSetContains logsI.ty MonotonicLogStore.ty = false⌝ ∗
     r.[Raft, go!"stable"] ↦□ (GoInterface.ok stableI) ∗
-      isStableStoreH stableI rc.ownS (stWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
+      isStableStoreH stableI rc.ownS (stWin γ rc i) (stWinB γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
     r.[Raft, go!"snapshots"] ↦□ (GoInterface.ok snapsI) ∗ isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗
     globalAddr io.EOF ↦□ eof ∗
-    r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProv γ rc i) ∗
+    r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProvLe γ rc i) ∗
     ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
     r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗
     r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fsmI) ∗ isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗

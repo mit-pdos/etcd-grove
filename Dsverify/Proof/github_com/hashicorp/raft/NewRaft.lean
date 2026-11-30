@@ -431,6 +431,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     iframe
     ipureintro; exact ⟨rfl, hctv, rfl⟩
   iintro HW
+  ihave HW := stWinB_stWin _ _ _ _ $$ HW
   iunfold stWin at HW
   icases HW with (⟨%s', %p', -, Hwr⟩ | ⟨%vb, %s0, %Hvb, -⟩ | ⟨%kb, %v, %D2, %g2, -, HstQ, HpwQ⟩)
   · unfold winRes
@@ -1224,10 +1225,11 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
           · iright; iframe #; ipureintro; rfl
       unfold raftIfaces
       rw [show logWin γ rc' i = logWin γ rc i from rfl, show stWin γ rc' i = stWin γ rc i from rfl,
+        show stWinB γ rc' i = stWinB γ rc i from rfl,
         show snapWin γ rc' i = snapWin γ rc i from rfl, show rc'.ownL = rc.ownL from rfl,
         show rc'.ownS = rc.ownS from rfl, show rc'.ownSS = rc.ownSS from rfl, show rc'.snapP = rc.snapP from rfl,
         show rc'.fsmOwn = rc.fsmOwn from rfl, show rc'.respP = rc.respP from rfl,
-        show cidxProv γ rc' i = cidxProv γ rc i from rfl]
+        show cidxProvLe γ rc' i = cidxProvLe γ rc i from rfl]
       iexists logsI, stableI, snapsI, transI, fsmI, rpcCh, eof
       iframe #
       repeat' (first

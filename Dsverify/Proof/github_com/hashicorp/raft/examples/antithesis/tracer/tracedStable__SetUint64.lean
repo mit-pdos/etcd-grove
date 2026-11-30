@@ -42,7 +42,7 @@ theorem tracedStable.SetUint64.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
     (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF))
     (wp_evStableSetU : evStableSetU.spec (GF := GF)) (wp_Begin : Sink.Begin.spec (GF := GF))
     (wp_End : Sink.End.spec (GF := GF)) : tracedStable.SetUint64.spec (GF := GF) := by
-  intro s tc x own Ws Ar Cl key kb v
+  intro s tc x own Ws Wb Ar Cl key kb v
   wp_start as ⟨#Hts, #Hk,  HW⟩
   iunfold isTStable at Hts
   icases Hts with ⟨%t, %γa, %b0, #Hin, #Ht, #Htr, #Hbt, #Hst, #Hsync, #Hlaw⟩
@@ -88,7 +88,7 @@ theorem tracedStable.SetUint64.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
     wp_apply (wp_bytes_to_string key kb DFrac.discard) $$ [$Hk] as -
     wp_apply wp_evStableSetU kb v as %p Hp
     wp_apply wp_Begin sk tc.sc p (evStableSetUV kb v)
-        (fun r => iprop(Ws (.setU kb v) ∗ Ar (.setU kb v) ∗ (Cl (.setU kb v) ={⊤}=∗ tc.sc.R r)))
+        (fun r => iprop(Wb (.setU kb v) ∗ Ar (.setU kb v) ∗ (Cl (.setU kb v) ={⊤}=∗ tc.sc.R r)))
         $$ [$Hsink $Hp HP Hrep] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
     · iintro %r
       rw [show evStableSetUV kb v = stEvV (.setU kb v) from rfl]

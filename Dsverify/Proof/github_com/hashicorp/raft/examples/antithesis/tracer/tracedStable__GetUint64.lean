@@ -34,7 +34,7 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 set_option goose.wp.extras true
 
 theorem tracedStable.GetUint64.wp_proof : tracedStable.GetUint64.spec (GF := GF) := by
-  intro s tc x own Ws Ar Cl key kb tid
+  intro s tc x own Ws Wb Ar Cl key kb tid
   wp_start as ⟨#Hts, #Hk, Htok⟩
   iunfold isTStable at Hts
   icases Hts with ⟨%t, %γa, %b0, #Hin, #Ht, #Htr, #Hbt, #Hst, #Hsync, #Hlaw⟩
