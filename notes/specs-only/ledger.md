@@ -8,7 +8,32 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-30: the node API's *enter* -- write points that write the term and vote, at a crash (#66/#67 S0)
+
+- **Spec.** `Spec/`: the node API (`Proof/go_etcd_io/raft/v3/InvNode.lean`): new `readyEnterAt_crashTV`; vocabulary
+  `NodeDriverState.CrashOkTV` (new), `NodeDriverState.cutState` (a `tv` branch: `RaftState.cutAtTV`, new),
+  `NodeDriverState.cutState_term` (now under `wp.tv = false`) (`NodeApiVocab.lean`, `Protocol/RaftState.lean`). Plan:
+  `SpecPlan/Spec/go_etcd_io/raft/v3/Api.lean` (`Durable.crashOk`).
+- **Defect.** A durable client could not write a `Ready`'s hard state (new term and vote, old commit) before its entries
+  (#67's term-first order, the Antithesis driver's Split): no restart state for the write that has the new term and vote
+  and not all of the entries (`/shared/tmp/i67-step0.md`).
+- **Evidence.** `durPersR_cut` (`Protocol/EnterCut.lean`) proves the durable invariants of every such point for a
+  `Ready` whose term and vote are past the durable state's (`DurTVLe`, now an internal fact of `readyEnterAt`, from the
+  node's `PhsOk`), with the batch's vote pending when it is new (`durPersR`: the vote and the campaign records before it,
+  not the acknowledgements, cannot be entered before the entries are durable, `EvSorted`); `raft_vacant_mint` enters the
+  pending vote at the vacancy after the crash.
+- **Proposed change.** Additive: the crash law `readyEnterAt_crashTV` moves the durable state from any recorded cut to a
+  point with `tv` (`CrashOkTV`: the `Ready`'s snapshot written iff it has one, or nothing but the hard state; part way
+  through the entries where `CutOk` allows). No live law reaches such a point: a client in this order enters the batch at
+  the write that completes the entries (`readyEnterAt_live`, the commit may lag) and calls nothing in between. Every A
+  law, `CutOkAt` and `raftState` unchanged; `cutState` unchanged at `tv = false`. #66's order with a term change (entries
+  durable, hard state not) stays unusable: `CutOkAt` keeps excluding it until T1. The plan's `Durable.crashOk` first case
+  stays specs-only for that case; its #67 case is now proved at the node API (the RawNode API's `RawNode.Ready.form` is not
+  staged yet).
+- **Decision.** Applied with #66/#67 S0 (coordinator-E: the pending vote, no premise), 2026-11-30.
+
 ## 2026-11-29: `kvraft_robust` -- its program now writes a `Ready` split; the contract driver and its theorem retired (#64)
+
 
 - **Spec.** `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/TopLevelRobustness.lean`,
   `kvraft_robust.spec` (no SpecPlan counterpart), through `kvraftReplicaProgram` (`RunNode`, `Replica.run`); and the
