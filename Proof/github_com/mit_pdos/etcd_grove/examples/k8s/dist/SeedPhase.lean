@@ -278,6 +278,27 @@ theorem seedW_swap (γA γB γh : GName) (fA fB : KVState → KVState) (p : GoSt
   iframe HA HB HlA HlB
   ipureintro; exact seedRec_swap Hr
 
+/-- **The seed record at the start**: both flags at `none` (one half each in the record, the other halves for
+the AUs), the view at the start's state. -/
+theorem seedW_init (γh : GName) (fA fB : KVState → KVState) (p : GoString) (σ₀ : KVState) :
+    ⊢ |==> ∃ γA γB : GName, seedW (GF := GF) γA γB γh fA fB p σ₀ (pfxVH p σ₀) ∗
+      ghostVar γA (1 : Qp).half (none : Option KVState) ∗ ghostVar γB (1 : Qp).half (none : Option KVState) := by
+  imod (ghostVar_alloc (GF := GF) (none : Option KVState)) with ⟨%γA, HA⟩
+  imod (ghostVar_alloc (GF := GF) (none : Option KVState)) with ⟨%γB, HB⟩
+  ihave ⟨HA1, HA2⟩ := (ghostVar_split_half (GF := GF) γA 1 (none : Option KVState)).1 $$ HA
+  ihave ⟨HB1, HB2⟩ := (ghostVar_split_half (GF := GF) γB 1 (none : Option KVState)).1 $$ HB
+  imodintro
+  iexists γA, γB
+  iframe HA2 HB2
+  iunfold seedW
+  iexists none, none
+  iframe HA1 HB1
+  isplit
+  · iunfold lbOpt; ipureintro; trivial
+  isplit
+  · iunfold lbOpt; ipureintro; trivial
+  · ipureintro; rfl
+
 /-- **A seed's post** (`storeOrchShare`'s `Q`, but the token): its flag at the state it fired at, its
 post-state's changes in the history, and the pure facts of the firing (the revision bound). -/
 def seedQ (γ1 γh : GName) (f : KVState → KVState) (σ₀ σ : KVState) : IProp GF :=
