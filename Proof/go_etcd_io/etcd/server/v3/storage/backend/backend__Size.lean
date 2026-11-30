@@ -29,7 +29,7 @@ theorem backend.backend.Size.wp_proof : backend.backend.Size.spec (GF := GF) (hG
   wp_start as #Hb
   ihave #Hat : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
-  unfold isBackend
+  unfold isBackend isBackendX
   icases Hb with ⟨%t, %rt, %tm, %db, %lg, %h, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hm, -⟩
   wp_auto
   wp_apply_core sync.atomic.wp_LoadInt64 _ (DFrac.own 1) $$ [] [HΦ «$res0»]

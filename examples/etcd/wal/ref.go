@@ -33,6 +33,7 @@ func entEq(a entry, b entry) bool {
 // walOp is one WAL operation of the history: Save(hs, ents) or SaveSnapshot(idx, term).
 type walOp struct {
 	snap bool
+	drop bool // SnapDropType: a restart's record, hs the hard state it read (snapdrop draft)
 	hs   hardState
 	ents []entry
 	idx  uint64
@@ -77,7 +78,7 @@ func copyOps(h []walOp) []walOp {
 }
 
 func opEq(a walOp, b walOp) bool {
-	if a.snap != b.snap || a.idx != b.idx || a.term != b.term || !hsEq(a.hs, b.hs) || len(a.ents) != len(b.ents) {
+	if a.snap != b.snap || a.drop != b.drop || a.idx != b.idx || a.term != b.term || !hsEq(a.hs, b.hs) || len(a.ents) != len(b.ents) {
 		return false
 	}
 	for i := 0; i < len(a.ents); i++ {
@@ -112,7 +113,7 @@ func phsNext(p hardState, h hardState) hardState {
 func walLastHS(h []walOp) hardState {
 	var p hardState
 	for i := 0; i < len(h); i++ {
-		if !h[i].snap {
+		if !h[i].snap && !h[i].drop {
 			p = phsNext(p, h[i].hs)
 		}
 	}
@@ -140,42 +141,63 @@ func walSaveSnap(s contents, idx uint64, term uint64) contents {
 	return contents{hs: s.hs, baseIdx: idx, baseTerm: term, ents: ents}
 }
 
-// readEnt is ReadAll's step on an entry e: at or below the base, nothing; else at e.index-b-1,
-// truncating what follows; past the end, a failure (ErrSliceOutOfRange).
-func readEnt(b uint64, ents []entry, e entry) ([]entry, bool) {
+// readEnt is ReadAll's step on an entry e, with ReadAll's flag `discarded` d (readEnt, WalHist.lean):
+// at or below the base, the entries cleared and the flag reset; else at e.index-b-1, truncating what
+// follows; past the end, dropped while the flag is set (ReadAll: `w.enti = e.Index`, `continue`),
+// else a failure (ErrSliceOutOfRange).
+func readEnt(b uint64, ents []entry, d bool, e entry) ([]entry, bool, bool) {
 	if e.index <= b {
 		// an entry at or below the base truncates the log there (ReadAll: ents[:0]; W3 fix of
 		// the W1.5 transliteration, which kept the entries; walref.ReadEnt had it right)
-		return make([]entry, 0), true
+		return make([]entry, 0), false, true
 	}
 	off := e.index - b - 1
 	if off > uint64(len(ents)) {
-		return ents, false
+		if d {
+			return ents, d, true
+		}
+		return ents, d, false
 	}
 	out := make([]entry, 0, off+1)
 	for i := uint64(0); i < off; i++ {
 		out = append(out, ents[i])
 	}
-	return append(out, e), true
+	return append(out, e), d, true
+}
+
+// walSnapDisc is walSnapDisc (WalHist.lean): the flag after a snapshot record of index idx, from the
+// contents s before it. Below the base, unchanged; else set if idx is above the commit read so far
+// (ReadAll: `discarded = true` with `ents = ents[:0]`), kept at the base's index, else cleared.
+func walSnapDisc(s contents, d bool, idx uint64) bool {
+	if idx < s.baseIdx {
+		return d
+	}
+	return s.hs.commit < idx || (idx == s.baseIdx && d)
 }
 
 // walFoldChk folds the history, entry by entry through readEnt; false once one fails.
 func walFoldChk(h []walOp) (contents, bool) {
 	var s contents
 	s.ents = make([]entry, 0)
+	d := false
 	for i := 0; i < len(h); i++ {
 		o := h[i]
+		if o.drop {
+			continue
+		}
 		if o.snap {
+			d = walSnapDisc(s, d, o.idx)
 			s = walSaveSnap(s, o.idx, o.term)
 			continue
 		}
 		s.hs = phsNext(s.hs, o.hs)
 		for j := 0; j < len(o.ents); j++ {
-			ents, ok := readEnt(s.baseIdx, s.ents, o.ents[j])
+			ents, d2, ok := readEnt(s.baseIdx, s.ents, d, o.ents[j])
 			if !ok {
 				return s, false
 			}
 			s.ents = ents
+			d = d2
 		}
 	}
 	return s, true
@@ -187,7 +209,7 @@ func walRead(h []walOp) (contents, bool) {
 	c := walLastHS(h).commit
 	f := make([]walOp, 0, len(h))
 	for i := 0; i < len(h); i++ {
-		if h[i].snap && h[i].idx > c {
+		if h[i].snap && (h[i].idx > c || dropped(h, i)) {
 			continue
 		}
 		f = append(f, h[i])
@@ -205,7 +227,7 @@ func walImgs(h []walOp, n int) [][]walOp {
 	// T-10: the counters stop at len(h) and len(h[j].ents) (a `<=` loop would wrap at MaxInt).
 	for j := n; ; j++ {
 		out = append(out, copyOps(h[:j]))
-		if j < len(h) && !h[j].snap {
+		if j < len(h) && !h[j].snap && !h[j].drop {
 			for k := 0; ; k++ {
 				if k == len(h[j].ents) && hsEmpty(h[j].hs) {
 					break
@@ -284,7 +306,10 @@ func walReadFrom(h []walOp, k int) (contents, bool) {
 	base.hs = walLastHS(h[:k])
 	f := make([]walOp, 0, len(s))
 	for i := 0; i < len(s); i++ {
-		if s[i].snap && s[i].idx > c {
+		if s[i].snap && (s[i].idx > c || dropped(h, k+i)) {
+			continue
+		}
+		if s[i].drop {
 			continue
 		}
 		if s[i].snap && (!found || s[i].idx >= base.baseIdx) {
@@ -298,22 +323,48 @@ func walReadFrom(h []walOp, k int) (contents, bool) {
 		return base, false
 	}
 	st := base
+	d := false
 	for i := 0; i < len(f); i++ {
 		o := f[i]
 		if o.snap {
+			d = walSnapDisc(st, d, o.idx)
 			st = walSaveSnap(st, o.idx, o.term)
 			continue
 		}
 		st.hs = phsNext(st.hs, o.hs)
 		for j := 0; j < len(o.ents); j++ {
-			ents, ok := readEnt(st.baseIdx, st.ents, o.ents[j])
+			ents, d2, ok := readEnt(st.baseIdx, st.ents, d, o.ents[j])
 			if !ok {
 				return st, false
 			}
 			st.ents = ents
+			d = d2
 		}
 	}
 	return st, true
+}
+
+// dropped: the snapshot record at position i is dropped by a later drop record (its index above the
+// drop's commit).
+func dropped(h []walOp, i int) bool {
+	for j := i + 1; j < len(h); j++ {
+		if h[j].drop && h[i].idx > h[j].hs.commit {
+			return true
+		}
+	}
+	return false
+}
+
+// needsDrop: a restart's read writes a drop record (a snapshot record after the last drop record is
+// above the last commit).
+func needsDrop(h []walOp) bool {
+	c := walLastHS(h).commit
+	for i := len(h) - 1; i >= 0 && !h[i].drop; i-- {
+		if h[i].snap && h[i].idx > c {
+			return true
+		}
+	}
+	return false
 }
 
 // walReadCut is the spec's relaxed reader (WalHist.lean): the whole history (k = 0), or the read
@@ -353,7 +404,8 @@ func cutPos(h []walOp, b int) bool {
 		return true
 	}
 	o := h[b-1]
-	return o.snap || !(hsEmpty(o.hs) && len(o.ents) == 0)
+	// a drop record is not a cut position: RecordSnapshotDrop does not cut (walCutPos, R3-38)
+	return !o.drop && (o.snap || !(hsEmpty(o.hs) && len(o.ents) == 0))
 }
 
 // nameBound is walNameBound h a false (WalDisk.lean), for histories with no index 2^64-1: the

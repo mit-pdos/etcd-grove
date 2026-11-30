@@ -413,12 +413,14 @@ def voteP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (V : List SID) (
 
 /-- A `*preVoteResult` on the pre-vote channel of a pre-election of term `T`: its response
 (owned), whose term is `T` or an existing one (#68 H2b, hook R2: then with its responder's
-annotation, `respAnn`, of candidate `i`'s pre-vote request). -/
+annotation, `respAnn`, of candidate `i`'s pre-vote request, unless it is the candidate's own pre-vote
+or a failed call's: term `T`, not granted). -/
 def pvP (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) (p : Loc) : IProp GF :=
-  iprop(∃ rp : RequestPreVoteResponse,
+  iprop(∃ (rp : RequestPreVoteResponse) (j : SID),
     p.[preVoteResult, go!"RequestPreVoteResponse"] ↦ rp ∗
-    (⌜uint.nat rp.Term' = T⌝ ∨ termOk γ (uint.nat rp.Term') ∗
-      ∃ j : SID, respAnn hk j (.pv i T) rp.Granted' (uint.nat rp.Term')))
+    (⌜uint.nat rp.Term' = T⌝ ∨ termOk γ (uint.nat rp.Term')) ∗
+    (⌜uint.nat rp.Term' = T ∧ (rp.Granted' = false ∨ j = i)⌝ ∨
+      respAnn hk j (.pv i T) rp.Granted' (uint.nat rp.Term')))
 
 /-- The granted votes counted so far by candidate `i` in term `T`: distinct voters (their
 tokens), each with its vote and (#68 H2 R3) its report (`voteAnn`: the candidate's own vote, or the voter's

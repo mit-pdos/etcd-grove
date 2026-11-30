@@ -56,12 +56,15 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
     iexists q
     isplitr
     · ipureintro; exact ⟨rfl, rfl⟩
+    unfold tnRespQ
     iexists _
     iframe Hq
-    iexists [], []
     isplitl
-    · iapply ownSlice_nil
-    · iapply ownSlice_nil
+    · iexists [], []
+      isplitl
+      · iapply ownSlice_nil
+      · iapply ownSlice_nil
+    · simp only [raftAnn]; itrivial
   iapply HΦ
   iframe Htok
   iapply Hm $$ %stCandidate [] [$Hc] [$Hst]

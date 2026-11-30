@@ -318,6 +318,26 @@ theorem vseSnaps_snoc_other {U : WalUnmarshal} (acc : List WalRec) {r : WalRec}
   rw [List.map_append, vseSnaps_append]
   simp [vseSnaps, hT]
 
+theorem vseColl_snoc_snap {U : WalUnmarshal} (acc : List WalRec) {r : WalRec} {p : w64 × w64}
+    (hT : r.typ = snapshotType) (hp : U.decSnap r.data = some p) :
+    vseColl U ((acc ++ [r]).map (fun r => (r.typ, r.data))) =
+      vseColl U (acc.map (fun r => (r.typ, r.data))) ++ [p] := by
+  simp [vseColl, List.foldl_append, vseCollStep, hT, hp]
+
+theorem vseColl_snoc_other {U : WalUnmarshal} (acc : List WalRec) {r : WalRec}
+    (hT : r.typ ≠ snapshotType) (hD : r.typ ≠ snapDropType) :
+    vseColl U ((acc ++ [r]).map (fun r => (r.typ, r.data))) = vseColl U (acc.map (fun r => (r.typ, r.data))) := by
+  simp [vseColl, List.foldl_append, vseCollStep, hT, hD]
+
+theorem vseColl_snoc_drop {U : WalUnmarshal} (acc : List WalRec) {r : WalRec} {h : HardStateM}
+    (hT : r.typ = snapDropType) (hh : U.decDrop r.data = some h) :
+    vseColl U ((acc ++ [r]).map (fun r => (r.typ, r.data))) =
+      (vseColl U (acc.map (fun r => (r.typ, r.data)))).filter
+        (fun p => decide (uint.nat p.1 ≤ uint.nat h.Commit')) := by
+  have hn : r.typ ≠ snapshotType := by rw [hT]; simp [snapDropType, snapshotType]
+  simp only [vseColl, List.map_append, List.map_cons, List.map_nil, List.foldl_append, List.foldl_cons,
+    List.foldl_nil, vseCollStep, if_neg hn, if_pos hT, hh]
+
 theorem vseHs_snoc_state {U : WalUnmarshal} (h0 : HardStateM) (acc : List WalRec) {r : WalRec}
     {h : HardStateM} (hT : r.typ = stateType) (hh : U.decState r.data = some h) :
     vseHs U h0 ((acc ++ [r]).map (fun r => (r.typ, r.data))) = h := by

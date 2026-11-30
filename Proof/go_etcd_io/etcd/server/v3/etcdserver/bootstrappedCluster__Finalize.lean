@@ -118,6 +118,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
         #d.be : GoInterface) : IProp GF) $$ []
   · rw [← Hbe]; iexact Hmblb
   iunfold backend.newPostK at Hnew
+  iunfold backend.newPostKM at Hnew
   icases Hnew with ⟨#HB, #HSC, HK, HV, HH, HRB, HRd, HDl, HFk, HSr, HTok⟩
   iunfold bootLeft at HK
   icases HK with ⟨Htoks, Ho⟩
@@ -188,6 +189,7 @@ theorem bootstrappedCluster.Finalize.wp_proof
   · iexact Hbw
   isplitl [Htoks Ho HV HH HRB HRd HDl HFk HSr HTok]
   · iunfold backend.newPostK
+    iunfold backend.newPostKM
     isplitr
     · iexact HB
     isplitr

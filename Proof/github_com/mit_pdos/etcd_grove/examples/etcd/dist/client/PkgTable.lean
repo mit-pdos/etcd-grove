@@ -922,7 +922,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove
   have h167 : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h22, h36, h47, h119, h155, h127, h134, h145, h9, h59, h161, h126, h123, h86, h120, h166, h165, True.intro⟩
+    exact ⟨h22, h36, h101, h47, h137, h119, h155, h127, h134, h145, h9, h59, h161, h126, h123, h86, h120, h166, h165, True.intro⟩
   have h168 : GetIsPkgInitProp pkg_id.k8s_io.utils.third_party.forked.golang.btree (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl

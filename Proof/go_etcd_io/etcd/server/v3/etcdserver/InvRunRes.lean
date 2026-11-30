@@ -402,40 +402,27 @@ instance srvRunFieldsAt_persistent (s : Loc) (γr : ReadNames) (γg : GoNames)
     Persistent (srvRunFieldsAt (GF := GF) s γr γg γcx v SP) := by
   unfold srvRunFieldsAt; infer_instance
 
-/-- **The apply thread's resources when `run` starts** (at the snapshot's index `ai₀`, the KV at
-`x₀`, the protocol at `st₀` with the consistent index `c₀`), but `ep`, which `run` makes: what
-`applyRes []` is once `ep` is built. -/
-def applyStart (s : Loc) (γ : ApplyNames) (ci : Loc) (b : GoInterface) (E : apply.AEnv GF)
-    (γr : ReadNames) (ai₀ c₀ : w64) (x₀ : apply.ApplyKV) (γw : GName) : IProp GF :=
-  iprop(∃ (st₀ : ApplyState) (a t : w64) (f : Bool),
-    applyThread γ st₀ ∗ ⌜loopOk γ st₀ ai₀ ∧ c₀ = ciEff γ st₀.k⌝ ∗ applyBackend γ ci b ∗
-    ciApplying ci a t ∗ srvLgReader s ∗ srvBemuReaderAt s E.γbe ∗ srvWgReader s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKV s E γw x₀ ∗
-    srvAppliedOwn γr ai₀ ∗ appliedLogAt γr ai₀ x₀.log ∗ kvRun γr ai₀ c₀ [] x₀ ∗ srvRest E γr [] ∗
-    srvApRes s γr [] ∗ srvForceSnapAddr s ↦ f ∗
-    -- (D22 J1b, 2026-10-31) what each snapshot install takes and gives back
-    srvSnapOwn s ci E γr γ ai₀)
-
 /-- (J8b, 2026-11-01) **The meta reads of the backends the apply thread opens** at the apply names
 `γ`: `bootOk`'s `#HmetaSnap` (J8a-4) by name, which `NewServer` passes to `run` through `start`'s
 construction premise (`srvBuilt`, `isServerBuilt`, `isServerRunC`'s `#HmetaSnap`) for
 `applyAll.specSnapM`'s premise of the same text. -/
-def srvMetaSnap (γ : ApplyNames) : IProp GF :=
+def srvMetaSnap (cl : Cluster) (γ : ApplyNames) : IProp GF :=
   iprop(□ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
-        ⌜ciKeys P ∧ metaIs D π.m0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
+        ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
         ∀ (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTM γB P)) b -∗ metaSlot γB P b -∗
+          backend.isBackend γB P W (batchLockInv (γ.withPh π) (metaTMR cl π γB P)) b -∗ metaSlot γB P b -∗
           applyMetaAt (γ.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
             go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)))
 
-instance srvMetaSnap_persistent (γ : ApplyNames) : Persistent (srvMetaSnap (GF := GF) γ) := by
+instance srvMetaSnap_persistent (cl : Cluster) (γ : ApplyNames) : Persistent (srvMetaSnap (GF := GF) cl γ) := by
   unfold srvMetaSnap; infer_instance
 
 /-- `srvMetaSnap` at the next backend's names: `beSucc` keeps the logical names, and the premise
 names only `γ.withPh π`. -/
-theorem srvMetaSnap_withPh (γ : ApplyNames) (ph : ApplyPhys) :
-    srvMetaSnap (GF := GF) (γ.withPh ph) = srvMetaSnap γ := by
+theorem srvMetaSnap_withPh (cl : Cluster) (γ : ApplyNames) (ph : ApplyPhys) :
+    srvMetaSnap (GF := GF) cl (γ.withPh ph) = srvMetaSnap cl γ := by
   unfold srvMetaSnap; rfl
 
 end defs

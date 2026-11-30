@@ -73,7 +73,7 @@ def pvReqW (v : PreVoteReqV) (c : SID) (T : Nat) : Prop := uint.nat v.term = T �
 
 /-- `pvResp` over the wire answer `r`. -/
 def pvRespW (γ : GNames) (r : PreVoteRespV) (T : Nat) : IProp GF :=
-  iprop(⌜r.failed = true⌝ ∨ ⌜r.failed = false⌝ ∗
+  iprop(⌜r.failed = true ∧ ¬ unexpCmd <:+: r.err⌝ ∨ ⌜r.failed = false⌝ ∗
     (⌜uint.nat r.term = T⌝ ∨ termOk γ (uint.nat r.term)) ∗ ⌜∃ snd : SID, hdrIs r.hdr snd⌝)
 
 /-- `isReq` over the wire request `v` (the snapshot's bytes `v.data`, with their meaning `snapP`). -/

@@ -192,6 +192,20 @@ def crashRest (Q : OsState → OsState → Prop) (hL hL' : OsGS GF) (D : List In
     gAuth hL hL.γt Γt ∗ tokRes hL Γt ∗ treeLeft hL' st.fs.roots V' tt ∗
     crashShared hL st V')
 
+/-- (C★, 2026-11-29) **The crash rest's premise, changed for the crash it records**: a premise `Q` the crash
+satisfies, whose new tree is `V'`'s, gives any `Q'` it implies there (so a premise scoped by the crashed tree,
+`BoltCrashDb`, can be used at a file the tree names). -/
+theorem crashRest_mono (Q Q' : OsState → OsState → Prop) (hL hL' : OsGS GF) (D : List Ino) (tt : Bool)
+    (V' : Hist) (h : ∀ st st', Q st st' → V' = (st'.fs.treeDur, []) → Q' st st') :
+    crashRest Q hL hL' D tt V' ⊢ crashRest Q' hL hL' D tt V' := by
+  unfold crashRest
+  iintro ⟨%Γb, %Γm, %F, %st, %st', %Γf, %Γt, %hp, H⟩
+  obtain ⟨h1, h2, h3, hq, h5, h6, h7, h8⟩ := hp
+  iexists Γb, Γm, F, st, st', Γf, Γt
+  iframe H
+  ipureintro
+  exact ⟨h1, h2, h3, h st st' hq h7, h5, h6, h7, h8⟩
+
 /-- The restart's resources, and the new generation's half of the cells' view (for
 `osInv_alloc`). -/
 def osCrashStart (Q : OsState → OsState → Prop) (hL hL' : OsGS GF) : IProp GF :=

@@ -1,0 +1,207 @@
+// NOT BUILT (a .txt file): the upstream comparison of readallclearpanic_test.go. The same phases against
+// upstream etcd server v3.7.2 and raft v3.7.0, where the last restart reads entries 11@1 12@1 13@3 and
+// raft restarts at term 3, commit 13 (no panic). With upstream_variant.go.txt (upstream's SaveSnap writes
+// the snap file then the WAL record; recoverSnapshot takes the last valid record) and upstream_go.mod.txt.
+//
+// Run (outside the repository's Go modules):
+//
+//	d=$(mktemp -d); s=examples/axiomcx/readallclearpanic
+//	cp $s/upstream_main.go.txt $d/main.go; cp $s/upstream_variant.go.txt $d/variant.go
+//	cp $s/upstream_go.mod.txt $d/go.mod; cp $s/upstream_go.sum.txt $d/go.sum
+//	(cd $d && GOTOOLCHAIN=go1.27.3 go run .)
+//
+// Expected run3: "bootstrap: valid records 0@0,1@1,10@1, newest 10@1; ReadAll: hardstate{term 3 vote 0
+// commit 13} entries [11@1 12@1 13@3]" then "restarted: status term:3 vote:0 commit:13".
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"syscall"
+
+	"go.etcd.io/etcd/api/v3/etcdserverpb"
+	"go.etcd.io/etcd/pkg/v3/pbutil"
+	"go.etcd.io/etcd/server/v3/storage/wal"
+	"go.etcd.io/etcd/server/v3/storage/wal/walpb"
+	"go.etcd.io/raft/v3"
+	pb "go.etcd.io/raft/v3/raftpb"
+	"go.uber.org/zap"
+)
+
+func u(x uint64) *uint64 { return &x }
+
+func ent(i, t uint64) *pb.Entry { return &pb.Entry{Index: u(i), Term: u(t), Type: pb.EntryNormal.Enum()} }
+
+func ents(lo, hi, t uint64) []*pb.Entry {
+	var es []*pb.Entry
+	for i := lo; i <= hi; i++ {
+		es = append(es, ent(i, t))
+	}
+	return es
+}
+
+var conf = &pb.ConfState{Voters: []uint64{1, 2, 3, 4, 5}}
+
+func must(err error) {
+	if err != nil {
+		panic(err)
+	}
+}
+
+var lg = zap.NewNop()
+
+func idx(es []*pb.Entry) string {
+	var s []string
+	for _, e := range es {
+		s = append(s, fmt.Sprintf("%d@%d", e.GetIndex(), e.GetTerm()))
+	}
+	return "[" + strings.Join(s, " ") + "]"
+}
+
+// bootstrap: recoverSnapshot (ValidSnapshotEntries, the newest record) + openWALFromSnapshot (wal.Open,
+// ReadAll) + bootstrappedWAL.MemoryStorage.
+func bootstrap(dir string) (*wal.WAL, *pb.HardState, *raft.MemoryStorage) {
+	ws, err := wal.ValidSnapshotEntries(lg, filepath.Join(dir, "wal"))
+	must(err)
+	rec := ws[newestRecord(ws)]
+	snap := &pb.Snapshot{Metadata: &pb.SnapshotMetadata{Index: u(rec.GetIndex()), Term: u(rec.GetTerm()), ConfState: rec.ConfState}}
+	w, err := wal.Open(lg, filepath.Join(dir, "wal"), &walpb.Snapshot{Index: u(rec.GetIndex()), Term: u(rec.GetTerm())})
+	must(err)
+	_, st, es, err := w.ReadAll()
+	must(err)
+	fmt.Printf("  bootstrap: valid records %v, newest %d@%d; ReadAll: hardstate{term %d vote %d commit %d} entries %s\n",
+		recs(ws), rec.GetIndex(), rec.GetTerm(), st.GetTerm(), st.GetVote(), st.GetCommit(), idx(es))
+	ms := raft.NewMemoryStorage()
+	if rec.GetIndex() != 0 {
+		must(ms.ApplySnapshot(snap))
+	}
+	must(ms.SetHardState(st))
+	must(ms.Append(es))
+	return w, st, ms
+}
+
+func recs(ws []*walpb.Snapshot) string {
+	var s []string
+	for _, r := range ws {
+		s = append(s, fmt.Sprintf("%d@%d", r.GetIndex(), r.GetTerm()))
+	}
+	return strings.Join(s, ",")
+}
+
+func cfg(ms *raft.MemoryStorage) *raft.Config {
+	// etcdserver raftConfig
+	return &raft.Config{ID: 1, ElectionTick: 10, HeartbeatTick: 1, Storage: ms, MaxSizePerMsg: 1024 * 1024,
+		MaxInflightMsgs: 4096 / 8, CheckQuorum: true, PreVote: true}
+}
+
+// persist: raftNode.start's order for one Ready (non-leader): SaveSnap; [crash point]; Save(hs, ents);
+// Sync and MemoryStorage.ApplySnapshot if a snapshot; MemoryStorage.Append; Advance.
+func persist(dir string, w *wal.WAL, ms *raft.MemoryStorage, rn *raft.RawNode, rd raft.Ready, killAfterSaveSnap bool) {
+	fmt.Printf("  Ready: snapshot %d@%d, hardstate{term %d vote %d commit %d}, entries %s, committed %s\n",
+		rd.Snapshot.GetMetadata().GetIndex(), rd.Snapshot.GetMetadata().GetTerm(), rd.HardState.GetTerm(),
+		rd.HardState.GetVote(), rd.HardState.GetCommit(), idx(rd.Entries), idx(rd.CommittedEntries))
+	if !raft.IsEmptySnap(rd.Snapshot) {
+		must(saveSnap(dir, w, rd.Snapshot))
+		if killAfterSaveSnap {
+			fmt.Println("  SaveSnap done; SIGKILL before Save")
+			kill()
+		}
+	}
+	must(w.Save(rd.HardState, rd.Entries))
+	if !raft.IsEmptySnap(rd.Snapshot) {
+		must(w.Sync())
+		must(ms.ApplySnapshot(rd.Snapshot))
+	}
+	must(ms.Append(rd.Entries))
+	rn.Advance(rd)
+}
+
+func kill() {
+	os.Stdout.Sync()
+	syscall.Kill(os.Getpid(), syscall.SIGKILL)
+	select {}
+}
+
+func drain(dir string, w *wal.WAL, ms *raft.MemoryStorage, rn *raft.RawNode) {
+	for rn.HasReady() {
+		persist(dir, w, ms, rn, rn.Ready(), false)
+	}
+}
+
+func phase(name, dir string) {
+	switch name {
+	case "init":
+		md := pbutil.MustMarshalMessage(&etcdserverpb.Metadata{NodeID: u(1), ClusterID: u(1)})
+		w, err := wal.Create(lg, filepath.Join(dir, "wal"), md)
+		must(err)
+		must(saveSnap(dir, w, &pb.Snapshot{Metadata: &pb.SnapshotMetadata{Index: u(1), Term: u(1), ConfState: conf}}))
+		must(w.Save(&pb.HardState{Term: u(1), Vote: u(2), Commit: u(5)}, ents(2, 12, 1)))
+		must(w.Close())
+	case "run1":
+		w, _, ms := bootstrap(dir)
+		rn, err := raft.NewRawNode(cfg(ms))
+		must(err)
+		drain(dir, w, ms, rn)
+		must(rn.Step(&pb.Message{Type: pb.MsgApp.Enum(), From: u(3), To: u(1), Term: u(2), LogTerm: u(1), Index: u(7),
+			Entries: ents(8, 10, 2), Commit: u(5)}))
+		fmt.Printf("  stepped MsgApp(term 2, prev 7@1, 8..10@2, commit 5): status %v\n", st(rn))
+		must(rn.Step(&pb.Message{Type: pb.MsgSnap.Enum(), From: u(2), To: u(1), Term: u(3),
+			Snapshot: &pb.Snapshot{Metadata: &pb.SnapshotMetadata{Index: u(10), Term: u(1), ConfState: conf}}}))
+		fmt.Printf("  stepped MsgSnap(term 3, 10@1): status %v\n", st(rn))
+		rd := rn.Ready()
+		if raft.IsEmptySnap(rd.Snapshot) {
+			fmt.Println("  raft did NOT restore the snapshot")
+			os.Exit(3)
+		}
+		persist(dir, w, ms, rn, rd, true)
+	case "run2":
+		w, _, ms := bootstrap(dir)
+		rn, err := raft.NewRawNode(cfg(ms))
+		must(err)
+		drain(dir, w, ms, rn)
+		must(rn.Step(&pb.Message{Type: pb.MsgApp.Enum(), From: u(2), To: u(1), Term: u(3), LogTerm: u(1), Index: u(10),
+			Entries: []*pb.Entry{ent(11, 1), ent(12, 1), ent(13, 3)}, Commit: u(13)}))
+		fmt.Printf("  stepped MsgApp(term 3, prev 10@1, [11@1 12@1 13@3], commit 13): status %v\n", st(rn))
+		persist(dir, w, ms, rn, rn.Ready(), false)
+		fmt.Println("  Save done (synced); SIGKILL")
+		kill()
+	case "run3":
+		_, _, ms := bootstrap(dir)
+		fi, _ := ms.FirstIndex()
+		li, _ := ms.LastIndex()
+		fmt.Printf("  MemoryStorage: first %d last %d; raft.RestartNode...\n", fi, li)
+		n := raft.RestartNode(cfg(ms))
+		fmt.Printf("  restarted: status %v\n", n.Status().HardState)
+		n.Stop()
+	}
+}
+
+func st(rn *raft.RawNode) string {
+	s := rn.Status()
+	return fmt.Sprintf("term %d commit %d", s.HardState.GetTerm(), s.HardState.GetCommit())
+}
+
+func main() {
+	wal.SegmentSizeBytes = 64 * 1024 // keep the preallocated segments small
+	if len(os.Args) == 3 {
+		phase(os.Args[1], os.Args[2])
+		return
+	}
+	dir, err := os.MkdirTemp("", "repro38-")
+	must(err)
+	defer os.RemoveAll(dir)
+	for _, p := range []string{"init", "run1", "run2", "run3"} {
+		fmt.Printf("== %s\n", p)
+		cmd := exec.Command(os.Args[0], p, dir)
+		out, err := cmd.CombinedOutput()
+		for _, l := range strings.Split(strings.TrimRight(string(out), "\n"), "\n") {
+			if l != "" && !strings.HasPrefix(l, "\t") && !strings.HasPrefix(l, "goroutine") && !strings.HasPrefix(l, "main.") && !strings.HasPrefix(l, "go.etcd.io") {
+				fmt.Println("  | " + strings.TrimPrefix(l, "  "))
+			}
+		}
+		fmt.Printf("  exit: %v\n", err)
+	}
+}

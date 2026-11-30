@@ -1093,6 +1093,55 @@ theorem api_committed_lb (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N 
   obtain ⟨r, rfl⟩ := HDP
   exact Hidx.1 k e (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp Hk).1]; exact Hk)
 
+/-- (2026-11-24, the leader-completeness law: `notes/etcd-dist-d6.md`, T4 round 4, (C)) **A committed
+lower bound's certificate**: `l` is empty, or a prefix of the global committed log `P` (at its
+indices, `IdxOk`), which is the bootstrap log or is justified by a commit quorum `cq γ t n G`
+(`P = G.take n`) of the leader `ldr` of `t` (`committedJust`). -/
+theorem api_committed_cert (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E)
+    (l : List LogEntry) :
+    ⊢ clusterInv (GF := GF) γ N -∗ isCommittedLogLb γ l ={E}=∗
+      ⌜l = []⌝ ∨ ∃ P, ⌜l <+: strip P ∧ IdxOk P⌝ ∗ isCommitted γ.raft P ∗
+        (⌜P = γ.raft.reBoot ∧ PlogWf base0 γ.raft.reBoot ∧ ∀ e ∈ γ.raft.reBoot, e.Term' = W64 1⌝ ∨
+          ∃ t n G ldr, cq γ.raft t n G ∗ ⌜P = G.take (uint.Z n).toNat⌝ ∗ isLeader γ.raft ldr t) := by
+  iintro #Hci Hlb
+  unfold isCommittedLogLb
+  icases Hlb with (%Hl | ⟨#Hflb, -⟩)
+  · imodintro; ileft; ipureintro; exact Hl
+  unfold clusterInv
+  icases Hci with ⟨%HNs, #Hcinv, #Hinv, -⟩
+  unfold apiInv apiInvBody
+  have Ha := apiN_sub N HE
+  iinv Hinv with ⟨%L, %F, %RF, %RL, >HrL, >%Hidx, >Hfull, >Hops, >HF, >#HFok, >#Hcf, >HRF, >#HRk, #HRFok, HRL⟩ Hclose
+  ihave #Hli := raftCommitInv_log γ.raft $$ Hcinv
+  have Hl : (↑(raftLogN γ.raft) : CoPset) ⊆ E \ ↑(apiN N) := by
+    unfold raftLogN raftN; rw [HNs]; exact raftN_api N HE "log"
+  unfold raftLogInv raftLogInvBody logRest
+  iinv Hli with ⟨%P, >HP, >#Hj, >Htbl, >Hwt, >#Hds, >Hq1⟩ Hclose1
+  iunfold rLog at HrL
+  ihave %HLeq := ghostVar_agree γ.raft.reRLog P rlq L (1 : Qp).half $$ Hq1 HrL
+  subst HLeq
+  ihave #HPc := ownCommitted_lb γ.raft P $$ HP
+  icases mono_list_auth_lb_valid $$ Hfull Hflb with %Hpre
+  imod Hclose1 $$ [HP Htbl Hwt Hq1] with -
+  · inext
+    iexists P
+    iframe HP Hj Htbl Hwt Hds Hq1
+  imod Hclose $$ [HrL Hfull Hops HF HRF HRL] with -
+  · inext
+    iexists P, F, RF, RL
+    unfold rLog
+    iframe HrL Hfull Hops HF HFok Hcf HRF HRk HRFok HRL
+    ipureintro; exact Hidx
+  imodintro
+  iright
+  iexists P
+  isplitr; · ipureintro; exact ⟨Hpre.2, Hidx.1⟩
+  iframe HPc
+  iunfold committedJust at Hj
+  icases Hj with (%Hb | ⟨%t, %n, %G, %ldr, #Hcq, %HG, #Hld, -⟩)
+  · ileft; ipureintro; exact Hb
+  · iright; iexists t, n, G, ldr; iframe Hcq Hld; ipureintro; exact HG
+
 /-- A log whose term at `c` is known is at least `c` long. -/
 theorem termAt_len (F : List EntryM) (c : w64) (h : plogTermAt base0 F c ≠ none) :
     uint.nat c ≤ F.length := by
@@ -1146,9 +1195,11 @@ theorem commitWit_len (γr : RaftNames) (t c : w64) :
 
 /-- (2026-10-27) **The log through index `c` was committed at term `t`** (the draft's
 `committedAtTerm`): raft's commit witness, and a committed log as long as its index, as the client
-knows it. -/
+knows it; (keepfix (c), 2026-11-28) and the term budget covers `t` (`termLB`): `t` is a term some node
+reached. -/
 def committedAtTerm (γ : Cluster) (_N : Namespace) (t c : w64) : IProp GF :=
-  iprop(commitWit γ.raft t c ∗ ∃ l, isCommittedLogLb γ l ∗ ⌜l.length = uint.nat c⌝)
+  iprop(commitWit γ.raft t c ∗ termLB γ.bud t ∗
+    ∃ l, isCommittedLogLb γ l ∗ ⌜l.length = uint.nat c⌝)
 
 instance committedAtTerm_persistent (γ : Cluster) (N : Namespace) (t c : w64) :
     Persistent (committedAtTerm (GF := GF) γ N t c) := by
@@ -1156,13 +1207,14 @@ instance committedAtTerm_persistent (γ : Cluster) (N : Namespace) (t c : w64) :
 
 theorem committedAtTerm_of_raft (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E)
     (t c : w64) :
-    ⊢ clusterInv (GF := GF) γ N -∗ commitWit γ.raft t c ={E}=∗ committedAtTerm γ N t c := by
-  iintro #Hci #Hw
+    ⊢ clusterInv (GF := GF) γ N -∗ commitWit γ.raft t c -∗ termLB γ.bud t ={E}=∗
+      committedAtTerm γ N t c := by
+  iintro #Hci #Hw #Htlb
   icases commitWit_len γ.raft t c $$ Hw with ⟨%L, #HL, %Hlen⟩
   imod api_committed_lb γ N E HE L $$ Hci HL with ⟨#Hlb, -⟩
   imodintro
   unfold committedAtTerm
-  iframe Hw
+  iframe Hw Htlb
   iexists strip L
   iframe Hlb
   ipureintro; rw [strip_length]; exact Hlen
@@ -1170,9 +1222,12 @@ theorem committedAtTerm_of_raft (γ : Cluster) (N : Namespace) (E : CoPset) (HE 
 /-- (2026-10-27) What a hard state says, the committed log delivered with it of length `n` (raft's
 `hsWit`, as the client sees it). (2026-10-28, stage U3d, until 2026-10-31: or nothing outside raft's
 no-snapshot mode, the witness of a snapshot `Ready` bounding the log before the snapshot; it now
-bounds the one delivered up to it, the snapshot's index being at most the commit index.) -/
+bounds the one delivered up to it, the snapshot's index being at most the commit index.) (keepfix (c),
+F1, 2026-11-27: the bound out of the disjunction, so a zero record bounds the delivered log by 0;
+F2': a nonzero commit index comes with a nonzero term once the bootstrap log is non-empty, `TermPos`.) -/
 def hsCommitted (γ : Cluster) (N : Namespace) (h : HardStateM) (n : Nat) : IProp GF :=
-  iprop(⌜h = hsZero⌝ ∨ committedAtTerm γ N h.Term' h.Commit' ∗ ⌜(n : Int) ≤ uint.Z h.Commit'⌝)
+  iprop(⌜(n : Int) ≤ uint.Z h.Commit'⌝ ∗ ⌜TermPos γ.raft h⌝ ∗
+    (⌜h = hsZero⌝ ∨ committedAtTerm γ N h.Term' h.Commit'))
 
 instance hsCommitted_persistent (γ : Cluster) (N : Namespace) (h : HardStateM) (n : Nat) :
     Persistent (hsCommitted (GF := GF) γ N h n) := by
@@ -1180,17 +1235,36 @@ instance hsCommitted_persistent (γ : Cluster) (N : Namespace) (h : HardStateM) 
 
 theorem hsCommitted_of_raft (γ : Cluster) (N : Namespace) (E : CoPset) (HE : ↑N ⊆ E)
     (h : HardStateM) (n : Nat) :
-    ⊢ clusterInv (GF := GF) γ N -∗ hsWit γ.raft h n ={E}=∗ hsCommitted γ N h n := by
-  iintro #Hci #Hw
+    ⊢ clusterInv (GF := GF) γ N -∗ hsWit γ.raft h n -∗ termLB γ.bud h.Term' ={E}=∗
+      hsCommitted γ N h n := by
+  iintro #Hci #Hw #Htlb
   iunfold hsWit at Hw
   unfold hsCommitted
-  icases Hw with (%H | ⟨#Hw, %Hn⟩)
-  · imodintro; ileft; ipureintro; exact H
-  imod committedAtTerm_of_raft γ N E HE _ _ $$ Hci Hw with #Hc
+  icases Hw with ⟨%Hn, %Hp, (%H | #Hw)⟩
+  · imodintro; isplitr; · ipureintro; exact Hn
+    isplitr; · ipureintro; exact Hp
+    ileft; ipureintro; exact H
+  imod committedAtTerm_of_raft γ N E HE _ _ $$ Hci Hw Htlb with #Hc
   imodintro
+  isplitr; · ipureintro; exact Hn
+  isplitr; · ipureintro; exact Hp
   iright
-  iframe Hc
-  ipureintro; exact Hn
+  iexact Hc
+
+/-- (keepfix (c), F1) `hsCommitted` with its bound inside the disjunction, as a received `Ready`
+states it (`readyGot`). -/
+theorem hsCommitted_disj (γ : Cluster) (N : Namespace) (h : HardStateM) (n : Nat) :
+    hsCommitted (GF := GF) γ N h n ⊢
+      ⌜h = hsZero ∧ (n : Int) ≤ uint.Z h.Commit'⌝ ∨ committedAtTerm γ N h.Term' h.Commit' ∗
+        ⌜(n : Int) ≤ uint.Z h.Commit' ∧
+          (0 < γ.raft.reBoot.length → 1 ≤ uint.Z h.Commit' → h.Term' ≠ W64 0)⌝ := by
+  unfold hsCommitted
+  iintro ⟨%Hn, %Hp, (%H | #H)⟩
+  · ileft; ipureintro; exact ⟨H, Hn⟩
+  · iright; iframe H; ipureintro
+    refine ⟨Hn, fun hb h1 h0 => ?_⟩
+    have := Hp (List.length_pos_iff.mp hb) h1
+    rw [h0] at this; revert this; word
 
 /-- **A read state** (persistent): raft's (`readOk`), its context committed (`γ.ctxs`) after a log
 no longer than its index. -/
@@ -1818,7 +1892,7 @@ the attach (`restartStorage`'s continuation, where raft allocates `K`). By this 
 `nodeAppliedLb γ K`/`nodeCommitLb γ K` are the floor's, the snapshot hand-out's and the certified
 terms' lower bounds of the one node attached to it. -/
 def storKeyNames (K : GName) (sn : StorNames) : IProp GF :=
-  dghostVar K DFrac.discard (sn.ga, sn.gg, sn.gsv, sn.gd, sn.gk, sn.a0, sn.c0, sn.ct, sn.sz, sn.history, sn.installs)
+  dghostVar K DFrac.discard (sn.ga, sn.gg, sn.gsv, sn.gd, sn.gk, sn.a0, sn.c0, sn.ct, sn.sz, sn.history, sn.installs, sn.t0)
 
 instance storKeyNames_persistent (K : GName) (sn : StorNames) :
     Persistent (storKeyNames (GF := GF) K sn) := by
@@ -1835,9 +1909,9 @@ theorem storKeyNames_agree (K : GName) (sn1 sn2 : StorNames) :
   ihave %H := dghostVar_agree _ _ _ _ _ $$ E1 E2
   ipureintro
   simp only [Prod.mk.injEq] at H
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ := H
-  cases sn1; cases sn2; simp only at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11
-  subst h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11; rfl
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := H
+  cases sn1; cases sn2; simp only at h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12
+  subst h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12; rfl
 
 /-- (U8 v2, 2026-10-29; 2026-11-01, durability stage I-4: keyed by the storage's key, with
 `snapGiven` merged in) **Compacting the storage of key `K` up to `k` is safe** (the API's
@@ -3032,7 +3106,14 @@ abbrev readyPost (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (st : Nod
     -- (2026-11-03, R2b-1 stage 1) the delivered log after the `Ready` and its hard state's
     -- committed fact, without *enter*: a client that enters at its disk write needs them before
     deliveredLogLb n γ N (st.afterReady ce es h L ss).delivered ∗
-    hsCommitted γ N (phsNext st.hardState h) (st.afterReady ce es h L ss).delivered.length)
+    -- (keepfix (c) step 1, 2026-11-28: F1's bound in the zero case too, and F2's nonzero term)
+    (⌜phsNext st.hardState h = hsZero ∧ ((st.afterReady ce es h L ss).delivered.length : Int) ≤
+        uint.Z (phsNext st.hardState h).Commit'⌝ ∨
+      committedAtTerm γ N (phsNext st.hardState h).Term' (phsNext st.hardState h).Commit' ∗
+      ⌜((st.afterReady ce es h L ss).delivered.length : Int) ≤
+        uint.Z (phsNext st.hardState h).Commit' ∧
+        (0 < γ.raft.reBoot.length → 1 ≤ uint.Z (phsNext st.hardState h).Commit' →
+          (phsNext st.hardState h).Term' ≠ W64 0)⌝))
 
 
 
@@ -3191,7 +3272,14 @@ abbrev readyPostT (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (st : No
     (⌜roleAfter st.role ss = StateLeader⌝ -∗ readyMsgs γ N id ms) ∗
     readyEnterAtI n γ N id st (st.afterReady ce es h L ss) ms WritePt.init ∗
     deliveredLogLb n γ N (st.afterReady ce es h L ss).delivered ∗
-    hsCommitted γ N (phsNext st.hardState h) (st.afterReady ce es h L ss).delivered.length ∗
+    -- (keepfix (c) step 1, 2026-11-28: F1's bound in the zero case too, and F2's nonzero term)
+    (⌜phsNext st.hardState h = hsZero ∧ ((st.afterReady ce es h L ss).delivered.length : Int) ≤
+        uint.Z (phsNext st.hardState h).Commit'⌝ ∨
+      committedAtTerm γ N (phsNext st.hardState h).Term' (phsNext st.hardState h).Commit' ∗
+      ⌜((st.afterReady ce es h L ss).delivered.length : Int) ≤
+        uint.Z (phsNext st.hardState h).Commit' ∧
+        (0 < γ.raft.reBoot.length → 1 ≤ uint.Z (phsNext st.hardState h).Commit' →
+          (phsNext st.hardState h).Term' ≠ W64 0)⌝) ∗
     readyToksClaim n γ N ms)
 
 
@@ -4409,8 +4497,11 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
     imod api_leaderMsgs γ N ⊤ CoPset.subseteq_top γn Hγr Hγb HU ms
       (roleAfter st.role ss = StateLeader) $$ Hci Hpool Hlead Htl with #Hlm
     -- (2026-10-31) the witness of the hard state handed out, bounding the log delivered
-    imod hsCommitted_of_raft γ N ⊤ CoPset.subseteq_top p' (ds ++ ce).length $$ Hci [Hhw] with #Hhc
+    -- (keepfix (c)) the budget covers its term: the entered term's (`readyCut`'s)
+    have HtP : S'.term = p'.Term' := by rw [HS']; simp [readyDurable, RaftState.next]
+    imod hsCommitted_of_raft γ N ⊤ CoPset.subseteq_top p' (ds ++ ce).length $$ Hci [Hhw] [] with #Hhc
     · rw [← Hγr]; iexact Hhw
+    · rw [← Hγb, ← HtP]; iexact HtS'
     iunfold readyIdx at Hidx
     icases Hidx with ⟨%Lx, #Hlr, %HLx⟩
     imod lastRec_receipt γn.raft Lx $$ Hlr with #Hrcp
@@ -4513,7 +4604,8 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
         iright; iexact Htab
       · iExactEq Hlb'; rfl
     · isplitl []
-      · iExactEq Hhc
+      · ihave #Hhc' := hsCommitted_disj γ N _ _ $$ Hhc
+        iExactEq Hhc'
         rw [Hp']
         simp only [NodeDriverState.afterReady, List.length_append, strip_length, Hlen]
       iexact Hcl
@@ -4544,8 +4636,11 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
     imod api_leaderMsgs γ N ⊤ CoPset.subseteq_top γn Hγr Hγb HU ms
       (roleAfter st.role ss = StateLeader) $$ Hci Hpool Hlead Htl with #Hlm
     -- (2026-10-31) the witness of the hard state handed out, bounding the log up to the snapshot
-    imod hsCommitted_of_raft γ N ⊤ CoPset.subseteq_top p' l.dlv.length $$ Hci [Hhw] with #Hhc
+    -- (keepfix (c)) the budget covers its term: the entered term's (`readyCut`'s)
+    have HtP : S'.term = p'.Term' := by rw [HS']; simp [readyDurable, RaftState.next]
+    imod hsCommitted_of_raft γ N ⊤ CoPset.subseteq_top p' l.dlv.length $$ Hci [Hhw] [] with #Hhc
     · rw [← Hγr]; iexact Hhw
+    · rw [← Hγb, ← HtP]; iexact HtS'
     imod snapshotCert_of_raft γ N ⊤ CoPset.subseteq_top _ $$ Hci [HD] with #Hcert
     · rw [← Hγr]; iexact HD
     iunfold readyIdx at Hidx
@@ -4647,7 +4742,8 @@ theorem readyRecv_open (n : NodeH) (ch : Loc) (γ : Cluster) (N : Namespace) (id
         iright; iexact Htab
       · iExactEq Hlbd; rfl
     · isplitl []
-      · iExactEq Hhc
+      · ihave #Hhc' := hsCommitted_disj γ N _ _ $$ Hhc
+        iExactEq Hhc'
         rw [Hp']
         simp only [NodeDriverState.afterReady, strip_length]
       iexact Hcl

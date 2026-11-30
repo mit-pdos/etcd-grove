@@ -36,6 +36,8 @@ def entryType : w64 := 2#64
 def stateType : w64 := 3#64
 def crcType : w64 := 4#64
 def snapshotType : w64 := 5#64
+/-- (R3-38) `SnapDropType` (wal.go:59 at the fork's `fc5c79be4`). -/
+def snapDropType : w64 := 6#64
 
 /-- **The codec the WAL's bytes are written in** (parameters: their models live elsewhere).
 `crc32c c p` is `crc32.Update(c, crcTable, p)` (Castagnoli; `pkg/crc`'s `Write`/`Sum32`).

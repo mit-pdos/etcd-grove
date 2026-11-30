@@ -73,9 +73,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
   have hpvw : w.Hdr'.ProtocolVersion' = W64 3 := by rw [Hpv]; exact hpv3
   wp_apply (wp_deliver t γ snapP i W C _ _ b
       (github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.AppendEntriesResponse.ty
-        (fun q => iprop(∃ rp : github_com.hashicorp.raft.AppendEntriesResponse, q ↦ rp ∗
-          github_com.hashicorp.raft.aeResp γ rp i T (prev + ents.length)
-            (github_com.hashicorp.raft.isHb prev ents lci) ss)))) $$ [$Ht Hp Hlp Hval Hhist]
+        (github_com.hashicorp.raft.aeRespQ γ (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial i) i snd T prev pt ents lci ss))) $$ [$Ht Hp Hlp Hval Hhist]
     as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
   · iintro %ch %γc #Hb
     isplit
@@ -126,8 +124,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
         ipureintro; rfl
       ipureintro; rfl
   subst Herr Hres
-  unfold github_com.hashicorp.raft.rpcRespP
-  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv⟩)
+  unfold github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.aeRespQ
+  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv, -⟩)
   · iunfold github_com.hashicorp.raft.errOk at Heok
     icases Heok with ⟨%x, %Hx, #HE⟩
     rw [Hx]

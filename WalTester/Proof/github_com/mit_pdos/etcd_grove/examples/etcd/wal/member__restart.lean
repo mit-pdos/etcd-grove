@@ -63,18 +63,15 @@ theorem member.restart.wp_proof
   by_cases hst : st = W64 0
   · subst hst
     simp only [↓reduceIte]
-    icases Hst with ⟨Hp1, %c, %d, %hod, #Hcr, %himg, Hwf, Hpw, #Hlen, #Hsl1, #Hnm1⟩
+    icases Hst with ⟨Hp1, %c, %d1, %hod, #Hcr, %himg, Hwf, Hpw, #Hlen, #Hsl1, #Hnm1⟩
     subst hod
-    obtain ⟨d1, hd1, hH, hcut, hok1⟩ : ∃ d1, od1 = some d1 ∧ d1.H = d.H ∧ d1.cut = d.cut ∧
-        tCandOk (tWithOpens o ls) cd d1 := by
+    have hok1 : tCandOk (tWithOpens o ls) cd d1 := by
       cases hrel with
-      | some h => exact ⟨_, rfl, h⟩
-    subst hd1
-    obtain ⟨img, himgm, hI, hr⟩ := himg
-    have hI1 : d1.H.map WalOpG.toM = img.map absOp := by rw [hH]; exact hI
-    obtain ⟨hsim, σ, hsa, hσb, hσl, hσc⟩ := tRestart_sim hok1 hI1 hr
+      | some h => exact h.2
+    obtain ⟨img, himgm, hw, hI, hr⟩ := himg
+    obtain ⟨hsim, σ, hsa, hσb, hσl, hσc⟩ := tRestart_sim hok1 hw hr
     obtain ⟨c', hc', hh', hmem, hmhs, hmark, hcok⟩ :=
-      tRestart_ok (o := tWithOpens o ls) hcd hok1 himgm hI1 hr hsim
+      tRestart_ok (o := tWithOpens o ls) hcd hok1 himgm hI hr hsim
     wp_if_destruct
     rotate_left
     · exact absurd trivial Hif
@@ -100,7 +97,7 @@ theorem member.restart.wp_proof
       · ipureintro; exact ⟨rfl, hc', hcok, tCheckWf_restart (tCheckWf_withOpens ls hwf) hsm2⟩
       isplitl
       · simp only [tCheckRestart] at hmark
-        rw [hmark, hH]; iexact Hsl1
+        rw [hmark]; iexact Hsl1
       · iexact Hnm1
     iunfold tPerm at Hp1
     icases Hp1 with ⟨Hpw_, Hp1⟩
@@ -127,7 +124,7 @@ theorem member.restart.wp_proof
       c.baseIdx, tResumeLast c, tm', tResumeTerms c, r, rv
     isplitl [Hh Hp1 Hop Hw Hov Hrep2 Ho Hwo Hwf]
     · iunfold memSaveRes
-      rw [hmark, hH]
+      rw [hmark]
       iframe
       iframe #
     iframe

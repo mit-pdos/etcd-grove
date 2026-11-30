@@ -59,7 +59,7 @@ theorem lastIdx.wp_proof : lastIdx.spec (GF := GF) (hG := hG) := by
     icases opsElems_lookup es h (sint.nat i) v Hv $$ Hel with ⟨%op, %Hop, #Hopr⟩
     iunfold opRep at Hopr
     icases Hopr with ⟨%Hf, #Hoe⟩
-    obtain ⟨hsn, -, hix, -⟩ := Hf
+    obtain ⟨hsn, hdr, -, hix, -⟩ := Hf
     ihave %Hoel := ownSlice_len $$ Hoe
     iStructNamed Hv
     have hi1 : sint.nat (i + W64 1) = sint.nat i + 1 := by word

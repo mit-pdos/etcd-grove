@@ -56,16 +56,20 @@ inductive NetMsg where
 - `req j m`: the rest of request `m`'s annotation as delivered to `j` (exclusive: an append's copy);
 - `resp j m ok rt` (persistent): the annotation of `j`'s response to `m` (success or grant `ok`, term
   `rt`), returned to the requester;
-- `flight j m`: the token of request `m` handed to `j`'s raft (exclusive; R5). -/
+- `flight j m`: the token of request `m` handed to `j`'s raft (exclusive; R5);
+- `tn j` (persistent): `j` received a TimeoutNow (carried by every TimeoutNow delivered to `j`). -/
 structure NetHooks (GF : BundledGFunctors) where
   term : SID → Nat → IProp GF
   vote : SID → Nat → Nat → Nat → IProp GF
   req : SID → NetMsg → IProp GF
   resp : SID → NetMsg → Bool → Nat → IProp GF
   flight : SID → NetMsg → IProp GF
+  /-- `tn j`: `j` received a TimeoutNow (persistent; the client reported its receipt). -/
+  tn : SID → IProp GF
   term_pers : ∀ j t, Persistent (term j t)
   vote_pers : ∀ c T li lt, Persistent (vote c T li lt)
   resp_pers : ∀ j m ok rt, Persistent (resp j m ok rt)
+  tn_pers : ∀ j, Persistent (tn j)
 
 /-- **The election hooks** (R3, R6; helper `re`'s): none yet. -/
 structure ElectHooks (GF : BundledGFunctors) where
@@ -90,6 +94,8 @@ instance NetHooks.vote_persistent (h : NetHooks GF) (c : SID) (T li lt : Nat) :
     Persistent (h.vote c T li lt) :=
   h.vote_pers c T li lt
 
+instance NetHooks.tn_persistent (h : NetHooks GF) (j : SID) : Persistent (h.tn j) := h.tn_pers j
+
 instance NetHooks.resp_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
     Persistent (h.resp j m ok rt) :=
   h.resp_pers j m ok rt
@@ -101,9 +107,11 @@ def NetHooks.trivial : NetHooks GF where
   req := fun _ _ => iprop(True)
   resp := fun _ _ _ _ => iprop(True)
   flight := fun _ _ => iprop(True)
+  tn := fun _ => iprop(True)
   term_pers := fun _ _ => by infer_instance
   vote_pers := fun _ _ _ _ => by infer_instance
   resp_pers := fun _ _ _ _ => by infer_instance
+  tn_pers := fun _ => by infer_instance
 
 /-- **The hooks of a client that watches nothing** (the kits). -/
 def RaftHooks.trivial : RaftHooks GF := ⟨NetHooks.trivial, {}, {}⟩

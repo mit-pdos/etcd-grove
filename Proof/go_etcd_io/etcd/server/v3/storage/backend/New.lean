@@ -28,26 +28,27 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.backend.Assumptions]
 theorem backend.New.wp_proof
     (hNB : backend.newBackend.spec (GF := GF) (hG := hG)) :
     backend.New.spec (GF := GF) (hG := hG) := by
-  intro _ _ cfg P D W Pk K
+  intro _ _ cfg P D W Pk K md Qc
   wp_start as ⟨#Hzl, Hfile, %HP, #Hhk, #Hvoff, Hmk, Htok⟩
   wp_auto
-  wp_apply (hNB cfg P D W Pk K) $$ [Hfile Hmk Htok] as %r Hr
+  wp_apply (hNB cfg P D W Pk K md Qc) $$ [Hfile Hmk Htok] as %r Hr
   · iframe
     iframe #
     ipureintro; exact HP
-  icases Hr with (⟨%b, %γ, %Hr, Hp, #Hhka, #Hbf, Hbp, Htok⟩ | %Hpan)
+  icases Hr with (⟨%b, %γ, %Hr, Hp, #Hhka, #Hbf, Hbp, Htok, Hout⟩ | %Hpan)
   · subst Hr
     wp_auto
     iapply HΦ
     ileft
     iexists b, γ
-    iframe Hp Hhka Hbf Hbp Htok
+    iframe Hp Hhka Hbf Hbp Htok Hout
     ipureintro; rfl
   · obtain ⟨Hno, pv, rfl⟩ := Hpan
     wp_auto
     iapply HΦ
     iright
     ipureintro; exact ⟨Hno, _, rfl⟩
+
 
 end proof
 

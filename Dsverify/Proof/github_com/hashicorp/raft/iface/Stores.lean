@@ -474,6 +474,20 @@ def errNoFmt (err : GoInterface) : Prop :=
   ∃ x : GoInterfaceOk, err = GoInterface.ok x ∧ methodSet x.ty !! go!"Format" = none ∧
     methodSet x.ty !! go!"Error" = some (go.signature.Signature [] false [go.string])
 
+/-- (#68 H2b) **An error whose message never contains `sub`** (persistent): its `Error()` returns a
+string of which `sub` is no substring. What the transport's pre-vote errors are, for `sub` raft's
+`rpcUnexpectedCommandError` (`preElectSelf` counts an error with it as a grant). -/
+def errNotIn (err : GoInterface) (sub : GoString) : IProp GF :=
+  iprop(∃ x : GoInterfaceOk, ⌜err = GoInterface.ok x⌝ ∗
+    □ ∀ Φ : val → IProp GF, (∀ s : GoString, ⌜¬ sub <:+: s⌝ -∗ Φ #s) -∗
+      WP (App (Val #(methods x.ty go!"Error" x.v)) (Val #())) {{ Φ }})
+
+instance errNotIn_persistent err sub : Persistent (errNotIn (GF := GF) err sub) := by
+  unfold errNotIn; infer_instance
+
+/-- (#68 H2b) raft's `rpcUnexpectedCommandError`. -/
+abbrev unexpCmd : GoString := go!"unexpected command"
+
 theorem errOk_ne_nil (err : GoInterface) : errOk (GF := GF) err ⊢ ⌜err ≠ interface.nil⌝ := by
   unfold errOk
   iintro ⟨%x, %h, -⟩

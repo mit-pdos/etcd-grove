@@ -38,12 +38,21 @@ def walRaftMr : WalMarshal where
   encState h := hsEnc (walHsCanon h)
   encSnap m al := snapEnc (walSnapCanon m al)
   snap0 := snapEnc snapC0
+  encDrop h := snapDropMagic ++ hsEnc (walHsCanon h)
+
+/-- (R3-38) `UnmarshalSnapDrop`'s decoding (wal.go:999-1009): the magic, then a hard state's bytes. -/
+def walDecDrop (bs : List w8) : Option HardStateM :=
+  if snapDropMagic <+: bs then walDecHs (bs.drop snapDropMagic.length) else none
 
 /-- **The raftpb instance's unmarshaller** (see the file header). -/
 def walRaftU : WalUnmarshal where
   decEntry := walDecEnt
   decState := walDecHs
   decSnap := walDecSnap
+  decDrop := walDecDrop
+
+/-- **The drop record's data is the magic, then the hard state's encoding** (`WalMarshal.DropOk`). -/
+theorem walRaftMr_dropOk : walRaftMr.DropOk := fun _ => rfl
 
 /-- **The round trips** (`WalUnmarshal.Ok`). -/
 theorem walRaftU_ok : walRaftU.Ok walRaftMr where
@@ -54,6 +63,11 @@ theorem walRaftU_ok : walRaftU.Ok walRaftMr where
     have := walDecSnap_enc snapC0.model true
     rw [walSnapCanon_snapC0] at this
     exact this
+  drop h := by
+    change walDecDrop (snapDropMagic ++ hsEnc (walHsCanon h)) = some h
+    unfold walDecDrop
+    rw [if_pos (List.prefix_append _ _), List.drop_left]
+    exact walDecHs_enc h
 
 /-- **The snapshot decoder is coherent with protobuf-go** (`WalUnmarshal.SnapCoh`). -/
 theorem walRaftU_snapCoh : walRaftU.SnapCoh := by

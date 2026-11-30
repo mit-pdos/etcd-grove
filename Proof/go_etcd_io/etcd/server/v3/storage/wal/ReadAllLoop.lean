@@ -39,13 +39,15 @@ variable [GooseExts]
 def RecDec (U : WalUnmarshal) (r : WalRec) : Prop :=
   (r.typ = entryType → ∃ e, U.decEntry r.data = some e) ∧
   (r.typ = stateType → ∃ h, U.decState r.data = some h) ∧
-  (r.typ = snapshotType → ∃ p, U.decSnap r.data = some p)
+  (r.typ = snapshotType → ∃ p, U.decSnap r.data = some p) ∧
+  (r.typ = snapDropType → ∃ h, U.decDrop r.data = some h)
 
 /-- A record type with a datum the arms decode. -/
 def DsDec (U : WalUnmarshal) (td : w64 × List w8) : Prop :=
   (td.1 = entryType → ∃ e, U.decEntry td.2 = some e) ∧
   (td.1 = stateType → ∃ h, U.decState td.2 = some h) ∧
-  (td.1 = snapshotType → ∃ p, U.decSnap td.2 = some p)
+  (td.1 = snapshotType → ∃ p, U.decSnap td.2 = some p) ∧
+  (td.1 = snapDropType → ∃ h, U.decDrop td.2 = some h)
 
 theorem mem_chainRecs {C : WalCodec} {r : WalRec} :
     ∀ {c : w32} {ds : List (w64 × List w8)}, r ∈ chainRecs C c ds → (r.typ, r.data) ∈ ds
@@ -65,18 +67,27 @@ theorem dsDec_opDs {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (o : WalOp)
     simp only [opDs, List.mem_append, List.mem_map] at htd
     rcases htd with ⟨e, -, rfl⟩ | htd
     · exact ⟨fun _ => ⟨e, hU.entry e⟩, fun h => by simp [entryType, stateType] at h,
-        fun h => by simp [entryType, snapshotType] at h⟩
+        fun h => by simp [entryType, snapshotType] at h,
+            fun h => by simp [entryType, snapDropType] at h⟩
     · split at htd
       · simp at htd
       · simp only [List.mem_singleton] at htd
         subst htd
         exact ⟨fun h => by simp [entryType, stateType] at h, fun _ => ⟨h, hU.state h⟩,
-          fun h => by simp [stateType, snapshotType] at h⟩
+          fun h => by simp [stateType, snapshotType] at h,
+            fun h => by simp [stateType, snapDropType] at h⟩
   | snap m al =>
     simp only [opDs, List.mem_singleton] at htd
     subst htd
     exact ⟨fun h => by simp [entryType, snapshotType] at h,
-      fun h => by simp [stateType, snapshotType] at h, fun _ => ⟨_, hU.snap m al⟩⟩
+      fun h => by simp [stateType, snapshotType] at h, fun _ => ⟨_, hU.snap m al⟩,
+      fun h => by simp [snapshotType, snapDropType] at h⟩
+  | drop h =>
+    simp only [opDs, List.mem_singleton] at htd
+    subst htd
+    exact ⟨fun h => by simp [entryType, snapDropType] at h,
+      fun h => by simp [stateType, snapDropType] at h, fun h => by simp [snapshotType, snapDropType] at h,
+      fun _ => ⟨h, hU.drop h⟩⟩
 
 theorem dsDec_segsDs {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md : List w8) :
     ∀ (first : Bool) (P : WalHist) (Ss : List WalHist),
@@ -91,26 +102,32 @@ theorem dsDec_segsDs {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md : Lis
       · simp only [hdrDs, List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at htd
         rcases htd with rfl | rfl | rfl
         · exact ⟨fun h => by simp [crcType, entryType] at h, fun h => by simp [crcType, stateType] at h,
-            fun h => by simp [crcType, snapshotType] at h⟩
+            fun h => by simp [crcType, snapshotType] at h,
+            fun h => by simp [crcType, snapDropType] at h⟩
         · exact ⟨fun h => by simp [metadataType, entryType] at h,
             fun h => by simp [metadataType, stateType] at h,
-            fun h => by simp [metadataType, snapshotType] at h⟩
+            fun h => by simp [metadataType, snapshotType] at h,
+            fun h => by simp [metadataType, snapDropType] at h⟩
         · exact ⟨fun h => by simp [snapshotType, entryType] at h,
-            fun h => by simp [snapshotType, stateType] at h, fun _ => ⟨_, hU.snap0⟩⟩
+            fun h => by simp [snapshotType, stateType] at h, fun _ => ⟨_, hU.snap0⟩,
+            fun h => by simp [snapshotType, snapDropType] at h⟩
       · simp only [cutHdrDs, List.mem_append, List.mem_cons, List.mem_singleton,
           List.not_mem_nil, or_false] at htd
         rcases htd with (rfl | rfl) | htd
         · exact ⟨fun h => by simp [crcType, entryType] at h, fun h => by simp [crcType, stateType] at h,
-            fun h => by simp [crcType, snapshotType] at h⟩
+            fun h => by simp [crcType, snapshotType] at h,
+            fun h => by simp [crcType, snapDropType] at h⟩
         · exact ⟨fun h => by simp [metadataType, entryType] at h,
             fun h => by simp [metadataType, stateType] at h,
-            fun h => by simp [metadataType, snapshotType] at h⟩
+            fun h => by simp [metadataType, snapshotType] at h,
+            fun h => by simp [metadataType, snapDropType] at h⟩
         · split at htd
           · simp at htd
           · simp only [List.mem_singleton] at htd
             subst htd
             exact ⟨fun h => by simp [entryType, stateType] at h, fun _ => ⟨_, hU.state _⟩,
-              fun h => by simp [stateType, snapshotType] at h⟩
+              fun h => by simp [stateType, snapshotType] at h,
+            fun h => by simp [stateType, snapDropType] at h⟩
     · simp only [List.mem_flatMap] at htd
       obtain ⟨o, -, ho⟩ := htd
       exact dsDec_opDs hU o td ho
@@ -128,9 +145,18 @@ theorem readFiles_dec {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmar
     (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
     (hkk : kk < lay.segs.length) :
     ∀ r ∈ (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs, RecDec U r := by
-  rw [walReadFiles_running hC hab hex hwr kk hkk]
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr kk hkk
+  rw [hrun]
   intro r hr
-  exact recsOfSegs_dec hU _ _ r (List.mem_of_mem_drop hr)
+  rcases List.mem_append.1 hr with hr | hr
+  · exact recsOfSegs_dec hU _ _ r (List.mem_of_mem_drop hr)
+  · have h := mem_chainRecs hr
+    simp only [pendDs, List.mem_map, Prod.mk.injEq] at h
+    obtain ⟨e, -, h1, h2⟩ := h
+    refine ⟨fun _ => ⟨e, by rw [← h2, hU.entry]⟩, fun h => ?_, fun h => ?_, fun h => ?_⟩
+    · rw [h] at h1; simp [entryType, stateType] at h1
+    · rw [h] at h1; simp [entryType, snapshotType] at h1
+    · rw [h] at h1; simp [entryType, snapDropType] at h1
 
 /-! ## The metadata records
 
@@ -158,6 +184,10 @@ theorem dsMd_opDs {M : WalMarshal} (md : List w8) (o : WalOp) :
     simp only [opDs, List.mem_singleton] at htd
     subst htd
     simp [snapshotType, metadataType] at ht
+  | drop h =>
+    simp only [opDs, List.mem_singleton] at htd
+    subst htd
+    simp [snapDropType, metadataType] at ht
 
 theorem dsMd_segsDs {M : WalMarshal} (md : List w8) :
     ∀ (first : Bool) (P : WalHist) (Ss : List WalHist),
@@ -202,9 +232,16 @@ theorem readFiles_md {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal}
     (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat)
     (hkk : kk < lay.segs.length) :
     ∀ r ∈ (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs, RecMd d.metadata r := by
-  rw [walReadFiles_running hC hab hex hwr kk hkk]
+  obtain ⟨es, -, hrun⟩ := walReadFiles_running hC hab hex hwr kk hkk
+  rw [hrun]
   intro r hr
-  exact recsOfSegs_md _ _ r (List.mem_of_mem_drop hr)
+  rcases List.mem_append.1 hr with hr | hr
+  · exact recsOfSegs_md _ _ r (List.mem_of_mem_drop hr)
+  · intro ht
+    have h := mem_chainRecs hr
+    simp only [pendDs, List.mem_map, Prod.mk.injEq] at h
+    obtain ⟨e, -, h1, -⟩ := h
+    rw [ht] at h1; simp [entryType, metadataType] at h1
 
 /-! ## The indices the loop writes -/
 

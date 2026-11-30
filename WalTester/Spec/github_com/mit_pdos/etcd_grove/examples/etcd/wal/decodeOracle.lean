@@ -29,7 +29,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.etcd.wal.Assumpt
 
 /-- See the file header. -/
 abbrev decodeOracle.spec : Prop :=
-  ∀ (o : TOracle), tOrSmall o →
+  ∀ (o : TOracle), tOrSmall o → tOrShape o →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.wal }}
     (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.wal.decodeOracle)) (Val #(tEncodeOracle o)))
   {{ (v : oracle), RET (PairV #v #true); oracleRep v o }}
