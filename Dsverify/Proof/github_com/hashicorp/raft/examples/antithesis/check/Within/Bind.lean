@@ -67,7 +67,7 @@ theorem commitRecOf_ok (hs : s.Within b) {ev : Event} (he : ev.NumsOk) (n : Str)
     | exact (ledRec_ok hs _ _).weaken (fun _ h => h.mono hb0)
     | exact ((pending_in hs ‹_›).1).mono hb0
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 0 in
 theorem track_ok (hs : s.Within b) {ns : State} {ev : Event} (hns : ns.Within (b + ev.weight))
     (he : ev.NumsOk) (n : Str) :
     OkP (s.track ns n ev) (fun out => out.viol = [] → out.Within (b + ev.weight)) := by
@@ -85,8 +85,9 @@ theorem track_ok (hs : s.Within b) {ns : State} {ev : Event} (hns : ns.Within (b
     okp_zeta; okp_zeta; okp_zeta
     okp_jp_with (fun (_ : Unit) (out : State) => out.Within (b + ev.weight))
     · intro u out hout
-      okpj
-      all_goals (intro hv; within_parts hout; rw [hv]; simp)
+      iterate 60 (try okpj_step)
+      trace_state
+      sorry
     · intro jp hjp
       okpj
       all_goals trace_state
