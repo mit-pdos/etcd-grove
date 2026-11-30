@@ -840,6 +840,114 @@ theorem sim_replyTimeoutNow : sim_replyTimeoutNow.law := by
     · exact hS1.tn n hn'
     · exact hS1.tn n (List.mem_filter.mp hn').1
 
+theorem getElem!_of_simNode_ct {S : State} {k : Nat} {i : SID} {v : NodeV} (hn : SimNode S k i v) :
+    S.currentTerm[k]! = (v.cur.term : Int) := getElem!_of hn.2.2.1
+
+/-- **`sim_replyVote.law` holds.** -/
+theorem sim_replyVote : sim_replyVote.law := by
+  intro cfg S σ V i c T li lt rt cm k0 g hS hP hi hk00 hcm hgv hgf
+  refine takes_of_step (fun S' => Sim cfg S' σ V ∧ (g = true → TokOk S' (.fact (grantFactOf i c T))))
+    hS hP ?_
+  intro S₁ hstar _
+  obtain ⟨hS1, -, ⟨l, ms0, d, hfr⟩, -⟩ := gc_reach hS hP hstar
+  obtain ⟨k, hk0, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
+  have hkk : k = k0 := by
+    have h1 : S₁.cfg.server[k0]? = some (nameOf i) := by rw [hfr]; exact hk00
+    have := (idx_node hS1 h1).symm.trans hk
+    exact (Except.ok.inj this).symm
+  subst hkk
+  have hcm1 : (cm : Int) ≤ S₁.commitIndex[k]! := by rw [hfr]; exact hcm
+  have he : (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)).e_ =
+      .ok go!"rpc.reply" := Event.e_of _ rfl (by bits)
+  have hn : (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)).node_ =
+      .ok (nameOf i) := Event.node_of _ rfl (by bits)
+  have hkd : (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)).kind_ =
+      .ok go!"vote" := Event.kind_of _ rfl (by bits)
+  have hsr : (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)).src_ =
+      .ok (nameOf c) := Event.src_of _ rfl (by bits)
+  have hrq : (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)).req_ =
+      .ok (rvReqOf T li lt) := Event.req_of _ rfl (by bits)
+  have hrs : (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)).resp_ =
+      .ok (rvRespOf rt g) := Event.resp_of _ rfl (by bits)
+  have hcmt : (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)).commit_ =
+      .ok (cm : Int) := Event.commit_of _ rfl (by bits)
+  have hrt : (rvReqOf T li lt).term_ = .ok (T : Int) := Req.term_of _ rfl (by bits)
+  have hgr : (rvRespOf rt g).granted_ = .ok g := Resp.granted_of _ rfl (by bits)
+  have hrsT : (rvRespOf rt g).term_ = .ok (rt : Int) := Resp.term_of _ rfl (by bits)
+  have hrd := readyHas hnode
+  have hmv : decide ((cm : Int) > S₁.commitIndex[k]!) = false := decide_eq_false (Int.not_lt.mpr hcm1)
+  cases g with
+  | true =>
+    have hvm : ⟨nameOf i, (T : Int), nameOf c⟩ ∈ S₁.votes := by rw [hfr]; exact hgv rfl
+    have hvh : votesHas S₁.votes ⟨nameOf i, (T : Int), nameOf c⟩ = true :=
+      List.any_eq_true.mpr ⟨_, hvm, beq_self_eq_true _⟩
+    have hfo : FactOk σ (grantFactOf i c T) := by
+      obtain ⟨j', c', T', heq, L, b, hv⟩ := hS1.votes _ hvm
+      simp only [VoteRec.mk.injEq] at heq
+      obtain ⟨h1, h2, h3⟩ := heq
+      have hj' : j' = i := (nameOf_inj h1).symm
+      have hc' : c' = c := (nameOf_inj h3).symm
+      have hT' : T' = T := by omega
+      subst hj' hc' hT'
+      exact Or.inr (Or.inr (Or.inl ⟨j', c', T', rfl, L, b, hv⟩))
+    have hb : S₁.bind (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt)
+        (rvRespOf rt true) cm)) = .ok (some { S₁ with msgs := factsAdd S₁.msgs (grantFactOf i c T) }) := by
+      unfold State.bind State.reply State.commitMove State.moved
+      simp +decide only [he, hkd, hn, hk, hrd, hsr, hrq, hrs, hcmt, hrt, hgr, hvh, hmv, bind,
+        Except.bind, pure, Except.pure, ↓reduceIte, Bool.not_true, Bool.false_eq_true]
+      rfl
+    obtain ⟨hr, hrec, htn, hj, notes, hno⟩ := reply_parts (S := S₁)
+      (ns := { S₁ with msgs := factsAdd S₁.msgs (grantFactOf i c T) }) he hkd (Or.inl rfl) hk hrd
+      (Or.inr ⟨_, hcmt, hcm1⟩)
+    have ht := track_quiet (ns := { S₁ with msgs := factsAdd S₁.msgs (grantFactOf i c T) }) hrec hk he
+      (by decide) (by decide) rfl rfl rfl hsnap hsnap hbase rfl
+    have hst := step_eq he (by decide) hb hn hr ht htn hk hj hno
+    refine ⟨_, _, hst, ?_⟩
+    have hms : ∀ m ∈ factsAdd S₁.msgs (grantFactOf i c T), FactOk σ m := by
+      intro m hm'
+      rcases (mem_factsAdd _ _ _).mp hm' with h | h
+      · exact hS1.facts m h
+      · rw [h]; exact hfo
+    have hsub : S₁.msgs ⊆ factsAdd S₁.msgs (grantFactOf i c T) :=
+      fun m hm' => (mem_factsAdd _ _ _).mpr (Or.inl hm')
+    have key : ∀ X : State, NodeEq S₁ X → X.msgs = factsAdd S₁.msgs (grantFactOf i c T) →
+        X.leaders = S₁.leaders → X.votes = S₁.votes → X.ledLog = S₁.ledLog → X.chain = S₁.chain →
+        X.viol = S₁.viol → X.tn = S₁.tn →
+        violated X = [] ∧ Sim cfg X σ V ∧ (true = true → TokOk X (.fact (grantFactOf i c T))) := by
+      intro X hN hm hl hv hll hch hvi htn
+      have hpost := post_msgs hS1 hN (by rw [hm]; exact hms) (by rw [hm]; exact hsub) hl hv hll hch
+        hvi htn
+      refine ⟨hpost.1, hpost.2, fun _ => ?_⟩
+      unfold TokOk grantFactOf
+      simp +decide only [↓reduceIte]
+      left
+      rw [hm]
+      exact (mem_factsAdd _ _ _).mpr (Or.inr rfl)
+    exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl
+  | false =>
+    obtain ⟨hann, hrt'⟩ := hgf rfl
+    have hct := getElem!_of_simNode_ct hnode
+    have hle : decide ((rt : Int) ≤ S₁.currentTerm[k]!) = true := by
+      rw [hct]; unfold NodeV.cur; rw [hann]; simp [Dur.after]; omega
+    have hb : S₁.bind (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt)
+        (rvRespOf rt false) cm)) = .ok (some { S₁ with msgs := S₁.msgs }) := by
+      unfold State.bind State.reply State.commitMove State.moved
+      simp +decide only [he, hkd, hn, hk, hrd, hsr, hrq, hrs, hcmt, hrt, hgr, hrsT, hmv, hle, bind,
+        Except.bind, pure, Except.pure, ↓reduceIte, Bool.not_true, Bool.false_eq_true]
+    obtain ⟨hr, hrec, htn, hj, notes, hno⟩ := reply_parts (S := S₁)
+      (ns := { S₁ with msgs := S₁.msgs }) he hkd (Or.inl rfl) hk hrd (Or.inr ⟨_, hcmt, hcm1⟩)
+    have ht := track_quiet (ns := { S₁ with msgs := S₁.msgs }) hrec hk he
+      (by decide) (by decide) rfl rfl rfl hsnap hsnap hbase rfl
+    have hst := step_eq he (by decide) hb hn hr ht htn hk hj hno
+    refine ⟨_, _, hst, ?_⟩
+    have key : ∀ X : State, NodeEq S₁ X → X.msgs = S₁.msgs → X.leaders = S₁.leaders →
+        X.votes = S₁.votes → X.ledLog = S₁.ledLog → X.chain = S₁.chain → X.viol = S₁.viol →
+        X.tn = S₁.tn → violated X = [] ∧ Sim cfg X σ V ∧ (false = true → TokOk X (.fact (grantFactOf i c T))) := by
+      intro X hN hm hl hv hll hch hvi htn
+      have hpost := post_same hS1 hN hm hl hv hll hch hvi htn
+      exact ⟨hpost.1, hpost.2, fun h => absurd h (by decide)⟩
+    exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl
+
 end HraftSim
 end EtcdGrove
 end Perennial
