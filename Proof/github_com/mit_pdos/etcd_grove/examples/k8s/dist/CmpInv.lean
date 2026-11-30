@@ -486,7 +486,7 @@ theorem cinvD_alloc (γk : KVNames) (γc γh : GName) (σ₀ : KVState) (E : CoP
 /-! ### The writer's prefix (`WriterAt`'s puts of `compactor.WriteKeyShared`) -/
 
 /-- **The writer's prefix** (`WriteKeyShared = "/k8sdist-compactor/w"` is under it). -/
-def cwP : GoString := "/k8sdist-compactor/"
+def cwP : GoString := go!"/k8sdist-compactor/"
 
 /-- The writer's owner invariant's name. -/
 abbrev cwS : String := "k8sw"

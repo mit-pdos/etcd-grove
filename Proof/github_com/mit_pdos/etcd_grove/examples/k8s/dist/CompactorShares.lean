@@ -63,7 +63,7 @@ instance cO_persistent (addrsL : List GoString) : Persistent (cO (hG := hG) addr
 def cN (c : w64) (addrsL epsL : List GoString) : IProp GF :=
   iprop(□ (∃ (π : NetProtoGS) (ρ : RemoteGS) (Γ : etcd_dist.DistView) (γr : ServerRaftNames),
       ⌜Γ.auth = false ∧ Γ.kv.cmp = true ∧ Γ.kv.cret = 0 ∧ plainEndpoints epsL ∧
-        threadBound GF ≤ 2 ^ 30⌝ ∗
+        threadBound GF ≤ 2 ^ 30 ∧ epsL.length < 2 ^ 32⌝ ∗
       (∀ a, ⌜addrsL[sint.nat c]? = some a⌝ → svcAddr (Gg := hG.goose_globalGS) (compSvcG (GF := GF)) a) ∗
       etcd_dist.membersAt (Gg := hG.goose_globalGS) epsL Γ ∗ kvInv γr Γ.kv ∗
       (⌜c = W64 0⌝ → ∃ γw, writerShare Γ.kv γw) ∗
