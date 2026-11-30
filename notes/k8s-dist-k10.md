@@ -440,3 +440,46 @@ first (`unfold inBytes; simp only [List.append_assoc]`), state the encoder's lef
 2. Next: `storeDo_post_known`/`storeDo_post_unk` (K10-9's chain, item 4) at `storeSvc (storeUpdD ...)`, then
    `Do.spec_svc` applied in `storeDoOk` with `StoreCodec.spec`'s `doCodecOk`; the codec's specs go to k8s/dist's
    linking (whatever module links `storeDoOk`) as callees.
+
+## K10-12 (2026-11-30): `Do`'s post gives `storeDoOk`'s (chain item 4); HARD STOP (no later credit for the choice)
+
+`Proof/.../k8s/dist/StoreDo.lean` (defs tier, checks with `-a`; commit a24512ff7f):
+- `ansPost c g0 x oc y cp`: `storeDoOk`'s post facts of an answer `y` (flag `cp`) committed at `oc`; `soFacts c g0 x oc o`:
+  some Go output with the model answer `o` has them; `srvAnsOk c g0 x oc o`: the server side's form (a Go output `y`,
+  `oc = boxOut y`, `o`'s plain fields, `k8setcd3S`'s `ioOk`, the other four facts).
+- `ansPost_plain` (facts move by equal plain values; the step by `decOp_box`/`step_plain`), `soFacts_out`,
+  `srvAnsOk_soFacts` (`storeIoOk` by `storeIoOk_of_k8s`), `unkSO_post` (`Unknown(in)`'s output has every fact, from
+  `GenInA`/`FloorOk`), `unkSO_choiceW`/`unkSO_choiceR` (`pendD_choice`'s side conditions at `ouOf x =
+  boxOut (unkSO x).Out'`).
+- `storeDo_post_known`: `srvAnsOk c g0 x oc o ∗ (storeSvc upd).ovRcv v o ⊢ ∃ so, ⌜v = mkOk so⌝ ∗ ansPost c g0 x oc
+  so.Out' so.Compacted'`; `storeDo_post_unk` (hypothesis `Hunk`): `Do`'s unknown disjunct ⊢ the same at `ouOf x`.
+
+Server-side hypotheses left (named, for the chain's final theorem; K10-4's stronger `Serve` post):
+- `Hsrv : ∀ x oc o, srvOk x oc o ⊢ srvAnsOk c g0 x oc o` (trivial if `storeUpdD`'s `srvOk := srvAnsOk c g0`);
+- `Hunk : ∀ x o, factsOf x o ⊢ ⌜SOut.isUnk o = true⌝ -∗ soFacts c g0 x (ouOf x) o` (a decoded `IsUnknown` answer is
+  step-equal to `Unknown(in)`'s: an `EOther` error, or a failed watch with `Err ≠ EOther`);
+- and `Do.spec_svc`'s resource premises: `isPkgInit remote`, `mapCtx (I := Input)`, `svcAddr (storeSvc (storeUpdD …)) a`
+  for each `a ∈ addrsL`, `ρ.bud a = none` (`budUnits_none`), `pendCtxD γ γl γp g0`, `doCodecOk` from `StoreCodec.spec`.
+
+### HARD STOP: `storeDoOk` from `Do.spec_svc` needs a later credit neither gives
+
+`pendD_choice` needs `£ 1` to strip the `▷` of lintest's update (`storeDoOk`'s atomic triple: `▷ |={⊤∖E,∅}=> …`) when
+no answer will come (it commits at the choice). `storeDoOk`'s triple is stated on `Do`'s application itself, so no
+step precedes `Do.spec_svc`'s choice, and `Do.spec_svc`'s choice `∀ known bs, |={⊤}=> …` gets no credit (DESIGN-K10-0
+§2 assumed "plus a credit"). Fixes (one text change, either):
+- (B, recommended; Net/ only) `Do.spec_svc`'s choice premise: before `(∀ (known : Bool) (bs : List w8), |={⊤}=> if
+  known then … else (Ψ ∗ S.upd i Fu))`, after `(∀ (known : Bool) (bs : List w8), £ 1 -∗ |={⊤}=> if known then … else
+  (Ψ ∗ S.upd i Fu))`. `Do.lean`: the `wp_auto` before the prophecies becomes `wp_auto_lc 1` and the credit goes to
+  `imod Hch`; `Do.wp_proof` (RBase) drops it. `Do.spec`, kvremote, counter, etcd-dist unchanged.
+- (A) `storeDoOk`'s pre: before `⌜GenInA x ∧ FloorOk g0.st.rv x⌝ ∗ cachedIn c x ∗ threadTok`, after the same `∗ £ 1`
+  (RunStore's apply closure takes it by `wp_auto_lc 1`); changes the exported `RunStore.spec` premise.
+
+### Handoff K10-12 (START HERE)
+
+1. Done: `StoreDo.lean` (above). Waiting for the coordinator's choice of fix (B) or (A).
+2. Next, after it: the chain's final theorem in `StoreDo.lean` (or a module beside it): `storeDoOk c g0 (pendDLib γl g0)
+   pendDE addrsL cd` from `wp_Do : Do.spec_svc`, the hypotheses above: `iintro`, `pendD_choice` with `K o_c := ∀ v,
+   Post o_c v -∗ Φ' #v` (the AU is `▷ linAUD` by unfolding), `Pk bs o := encOut o = bs ∧ isUnk o = false`,
+   `ou := ouOf x`; `wp_apply wp_Do (storeSvc U) a _ x (fun o => ∃ oc, srvOk x oc o ∗ K oc) (K (ouOf x)) (factsOf x)`;
+   the read's `□ upd` by `storeUpdD_read`; posts by `storeDo_post_known`/`storeDo_post_unk`, framing `threadTok`.
+   Then a `StoreCodec()` corollary (`doCodecOk` from `StoreCodec.spec`).
