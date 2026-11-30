@@ -249,6 +249,11 @@ client; the kit instantiates it trivially (`True`), so the existing theorems onl
   window carries `winElect` = `electWhy γ rc i T` = `⌜rc.pvd = true⌝ ∨ rc.hk.net.tn i ∨ pvQuorum ∨ ⌜pvTallyPending⌝`
   (`RCtx.pvd`, `NewRaft`'s premise `c.PreVoteDisabled' = rc.pvd`; the transfer flag's cell holds `hk.net.tn i` when
   true). Left: the pre-vote tally (voter tokens on `pvP`, `pvTally` in `runCandidate`), then drop `pvTallyPending`.
+  **Done (helper pv, 2026-11-30):** `pvP γ hk i T V γp` carries the voter's token `j ↪[γp] ()` and `⌜j ∈ V⌝`
+  (`preElectSelf` allocates `γp` and asks the voters `V = cfgOfC γ.cv s.log`, as `electSelf`); `runCandidate`'s
+  pre-election phase (`candPhase`, new argument `pg`) holds `Lq = s0.log` and `pvTally γ hk i T γp G` (distinct
+  voters, each with `pgAnn`) with `uint.nat pg = G.length`; a won pre-election gives `pvQuorum` (`pvTally_quorum`)
+  to `electSelf`. `electWhy` is `⌜rc.pvd = true⌝ ∨ rc.hk.net.tn i ∨ pvQuorum γ rc.hk i T`: no vacuous disjunct.
 - **R7 Pre-vote off** (found by helper leaf; approved by the coordinator 2026-11-30: `PreVote` stays in the deployment). *Today:* raft's
   `cfgOk` (`core/Defs.lean`) requires `PreVoteDisabled = false`: `NewRaft`'s spec covers pre-vote on only
   (every kit runs `DefaultConfig`). *With:* the conjunct dropped; `runCandidate`'s `preVoteDisabled` branch

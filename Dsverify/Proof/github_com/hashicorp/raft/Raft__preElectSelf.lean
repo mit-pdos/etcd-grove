@@ -65,7 +65,9 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   unfold mainOwnAt
   icases Hmain with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hsrv, Hpw, HS, %Hvm, Hll, Hst, Hldr,
     -, Hvreg, Hap, %Hale, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccfg, %Hcc, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
-  icases cfgAtIs_srvs γ s.log _ cfg $$ Hcfg with ⟨%ss, #Hss, %Hok⟩
+  ihave %hcv := isRaft_cv r γ rc sid $$ Hr
+  icases cfgAtIs_srvsV γ s.log _ cfg hcv Hcc.1 $$ Hcfg with ⟨%ss, #Hss, %Hok0⟩
+  obtain ⟨Hok, Hvs⟩ := Hok0
   ihave %Hsllen := ownSlice_len $$ Hss
   have Hssl : ss.length < 2 ^ 32 := Hok.2.1
   icases cfgsServers_acc' r ccfg cfg cidx li (DFrac.own 1) $$ Hcfgs with ⟨Hsv, Hcl⟩
@@ -76,7 +78,9 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
     have := Hok.2.1; have := Hsllen; word
   wp_apply (chan.wp_make2 (V := Loc) cfg.Servers'.len) with %ch %γch ⟨#Hch, %Hγcap, Hoch⟩
   · ipureintro; constructor <;> word
-  imod start_bag (pvP γ rc.hk sid (s.term + 1)) _ ch γch (chan_start_ok _) $$ Hch Hoch with #Hbag
+  imod (ghost_map_alloc_empty (GF := GF) (K := SID) (V := Unit)) with ⟨%γp, Hauth⟩
+  imod start_bag (pvP γ rc.hk sid (s.term + 1) (cfgOfC γ.cv s.log) γp) _ ch γch (chan_start_ok _) $$ Hch Hoch
+    with #Hbag
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
   ihave H2 := srvOwn_facts_R γ rc sid gd_top s $$ [$HI $Hdur $Hsrv]
@@ -97,12 +101,16 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
   iStructNamedPrefix Hrq "rq_"
   ipersist req
   ipersist askPeer
-  ihave HI : (∃ k : Nat, "Hctr" ∷ i_ptr ↦ W64 k ∗ "server" ∷ (∃ v : Server, server_ptr ↦ v) ∗
-      "%Hk" ∷ ⌜k ≤ ss.length⌝ : IProp GF) $$ [i server]
-  · iexists 0; iframe
+  ihave HI : (∃ (k : Nat) (M : GMap SID Unit), "Hctr" ∷ i_ptr ↦ W64 k ∗
+      "server" ∷ (∃ v : Server, server_ptr ↦ v) ∗ "%Hk" ∷ ⌜k ≤ ss.length⌝ ∗
+      "Hauth" ∷ ghostMapAuth γp 1 M ∗
+      "%HM" ∷ ⌜∀ j, (M.lookup j).isSome ↔ j ∈ srvVoters (ss.take k)⌝ : IProp GF) $$ [i server Hauth]
+  · iexists 0, ∅; iframe
     isplitl [server]
     · iexists _; iexact server
-    ipureintro; omega
+    ipureintro
+    refine ⟨by omega, ?_⟩
+    intro j; simp [srvVoters]
   wp_for HI
   split
   · rename_i Hc
@@ -123,38 +131,62 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
     · -- not a voter: skipped
       wp_for_post
       iframe
-      iexists (k + 1)
+      iexists (k + 1), M
       have hctr : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by word
       rw [hctr]
       iframe
       isplitl [server]
       · iexists _; iframe
-      ipureintro; omega
+      ipureintro
+      have hns := srvVoters_take_succ_not ss k sv Hsv_lookup Hif
+      exact ⟨by omega, fun j => by rw [hns j]; exact HM j⟩
+    have hnotin : (sv.ID' : SID) ∉ srvVoters (ss.take k) := srvVoters_not_take ss k sv Hok.2.2 Hsv_lookup
+    have hmemV : (sv.ID' : SID) ∈ cfgOfC γ.cv s.log := by
+      rw [Hvs]; exact srvVoters_mem ss k sv Hsv_lookup Hif
+    have hvk := srvVoters_take_succ ss k sv Hsv_lookup
+    have Hsuf := Hif
+    have hlk : M.lookup sv.ID' = none := by
+      cases h0 : M.lookup sv.ID' with
+      | none => rfl
+      | some _ => exact absurd ((HM sv.ID').1 (by rw [h0]; rfl)) hnotin
+    imod (ghost_map_insert (GF := GF) (γ := γp) sv.ID' () hlk) $$ Hauth with ⟨Hauth, Htokj⟩
+    have HM' : ∀ j, ((M.insert sv.ID' ()).lookup j).isSome ↔ j ∈ srvVoters (ss.take (k + 1)) := by
+      intro j
+      rw [hvk]
+      simp only [GMap.lookup_insert_eq_iff]
+      by_cases hj : sv.ID' = j
+      · subst hj; simp [Hsuf]
+      · rw [if_neg hj, HM j]; constructor
+        · intro h; exact Or.inl h
+        · rintro (h | h); exact h; exact absurd h.2.symm hj
     wp_if_destruct
     · -- our own pre-vote
       wp_apply (wp_getRPCHeader r γ rc _) $$ [$Hr] with %hdr2 #Hhdr2
       iStructNamed «$v»
-      wp_apply (wp_bag_send γch ch «$v_ptr» (pvP γ rc.hk _ (s.term + 1))) $$ [$Hbag RequestPreVoteResponse]
+      wp_apply (wp_bag_send γch ch «$v_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp))
+        $$ [$Hbag RequestPreVoteResponse Htokj]
       · unfold pvP
         iexists _, _
         iframe
+        isplitr
+        · ipureintro; exact hmemV
         have := Hsf.2.2.2.2.2.1
         isplitl
         · ileft; ipureintro; simp only; word
-        · ileft; ipureintro; simp only; exact ⟨by word, Or.inr rfl⟩
+        · ileft; ipureintro; simp only; exact ⟨by word, Or.inr trivial⟩
       wp_for_post
       iframe
-      iexists (k + 1)
+      iexists (k + 1), _
       have hctr : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by word
       rw [hctr]
       iframe
       isplitl [server]
       · iexists _; iframe
-      ipureintro; omega
+      ipureintro; exact ⟨by omega, HM'⟩
     · -- ask another voter
       have hj : sv.ID' ∈ γ.srvs := hsv.1
       imod isSrv_of_mem γ ⊤ (by solve_ndisj) sv.ID' hj $$ HI with #Hvj
-      wp_apply (wp_goFunc r γ rc sid) $$ [$Hr $Htok peer] with Htok
+      wp_apply (wp_goFunc r γ rc sid) $$ [$Hr $Htok peer Htokj] with Htok
       · iintro %tid' Htok
         wp_pures
         wp_auto
@@ -174,10 +206,13 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
         icases Hres with (⟨%Hnil, %rp, Hrp, Hpv, #Hann⟩ | ⟨Hne, #Hni, %rp, Hrp⟩)
         · subst Hnil
           wp_auto
-          wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1))) $$ [$Hbag Hrp Hpv]
+          wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp))
+            $$ [$Hbag Hrp Hpv Htokj]
           · unfold pvP pvResp
             icases Hpv with ⟨Hpv, -⟩
             iexists _, sv.ID'; iframe
+            isplitr
+            · ipureintro; exact hmemV
             have hT : uint.nat (W64 (s.term : Int) + W64 1) = s.term + 1 := by
               have := Hsf.2.2.2.2.2.1; word
             rw [← hT]
@@ -198,8 +233,11 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
           rw [decide_eq_false Hm]
           (try wp_auto)
           all_goals
-            wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1))) $$ [$Hbag Hrp]
+            wp_apply (wp_bag_send γch ch «$r0_ptr» (pvP γ rc.hk _ (s.term + 1) (cfgOfC γ.cv s.log) γp))
+              $$ [$Hbag Hrp Htokj]
             · unfold pvP; iexists _, sv.ID'; iframe
+              isplitr
+              · ipureintro; exact hmemV
               isplitl
               · ileft; ipureintro; exact hT
               · ileft; ipureintro; simp only; first | exact ⟨hT, trivial⟩ | exact ⟨hT, Or.inl rfl⟩ | simpa using hT
@@ -207,19 +245,19 @@ theorem github_com.hashicorp.raft.Raft.preElectSelf.wp_proof
             ipureintro; rfl
       wp_for_post
       iframe
-      iexists (k + 1)
+      iexists (k + 1), _
       have hctr : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by word
       rw [hctr]
       iframe
       isplitl [server]
       · iexists _; iframe
-      ipureintro; omega
+      ipureintro; exact ⟨by omega, HM'⟩
   rename_i Hc
   have hkn : k = ss.length := by simp only [decide_eq_true_eq] at Hc; word
   wp_auto
   ihave Hcfgs := Hcl $$ Hsv
   iapply HΦ
-  iexists γch
+  iexists γp, γch
   iframe
   iframe #
   iframe #

@@ -26,14 +26,17 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*Raft).preElectSelf()`. -/
+/-- `(*Raft).preElectSelf()`: asks each voter of its latest configuration (`cfgOfC γ.cv s.log`) for its
+pre-vote; the answers come on the returned channel (`pvP`), (#68 H2 R3) each with its voter's token of
+this pre-election (`γp`), which `runCandidate` counts (`pvTally`). -/
 abbrev github_com.hashicorp.raft.Raft.preElectSelf.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
       mainOwnAt r γ rc i s st ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"preElectSelf")) (Val #()))
-  {{ (ch : Loc), RET #ch; ∃ γc : ChanNames,
-      mainOwnAt r γ rc i s st ∗ isChanBag (V := Loc) γc ch (pvP γ rc.hk i (s.term + 1)) ∗ rtok tid }}
+  {{ (ch : Loc), RET #ch; ∃ (γp : GName) (γc : ChanNames),
+      mainOwnAt r γ rc i s st ∗
+      isChanBag (V := Loc) γc ch (pvP γ rc.hk i (s.term + 1) (cfgOfC γ.cv s.log) γp) ∗ rtok tid }}
 
 end spec
 
