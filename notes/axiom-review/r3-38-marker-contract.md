@@ -504,6 +504,46 @@ record, exactly when `walNeedsDrop Hs`".
 `.purge`, `.nonmono`) the review's long runs. Rerun 2026-11-30: default run 267 pre-images, 40 drops, 0 of every
 mismatch count; seed 3 with purges and 400 B segments, 150 sessions: 994 pre-images, 150 drops, 16 purges, 0.
 
+## §F4 `walFiles` (and `walRecs`) over `walLive` (2026-11-30; approved by coordinator-E, #50 7265599791)
+
+Found while putting §1-§8 in the tree (`WalRecs.lean`'s `walRecs_closeAU`). `walFiles` (`WalRecs.lean`, the
+graceful files of a closed WAL) and the sealed layer-2 records `walRecs` state the history's **eager fold**
+(every snapshot record applied). Once a history holds a drop record, the eager fold applies the snapshot
+record it dropped and `walRead` does not, so the two disagree and `walRecs_closeAU` (which gives `walFiles`'s
+`walRead` conjunct from `walRecs`' eager fold, `walRead_of_fold`) cannot be proved.
+
+Before (`walFiles`'s pure part; `walRecs`' likewise, with `h.md` for the metadata):
+
+```lean
+    ⌜walRead (walSrvHist d.H) = some σ ∧ walFoldChkFrom walFresh (walSrvHist d.H) = some σ ∧
+      d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
+      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walSrvHist d.H)⌝)
+```
+
+After (the `walRead` conjunct unchanged; `walLive` applied to the server's view, `walLive (walSrvHist d.H)`,
+since `walLive` is over the model's operations; `walSrvHist` is a map, so this is the coordinator's
+`walSrvHist (walLive d.H)`):
+
+```lean
+    ⌜walRead (walSrvHist d.H) = some σ ∧ walFoldChkFrom walFresh (walLive (walSrvHist d.H)) = some σ ∧
+      d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
+      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive (walSrvHist d.H))⌝)
+```
+
+Why not (a), `walNoDrop (walSrvHist d.H)` in `walRecs`: a dropping restart's history keeps its drop record
+(`walRestartHist`), so `walRecs` would be unreachable on exactly R3-38's path. Direction: the eager fold of the
+live history is what the restarted WAL's later `Save`s and `SaveSnapshot`s extend (`walLive_snoc_save`,
+`walLive_snoc_snap`: a record appended after every drop record is kept), and `walRead_of_fold` holds over it.
+With no drop record (every graceful history before R3-38) `walLive H = H` (`walLive_noDrop`): the text means
+what it did.
+
+`walBaseLb` (persistent, a prefix `H0` of the monoList history) folds `walLive (walSrvHist H0)` too. Base
+monotonicity from a prefix to the whole history fails across a later drop record (a prefix ending before it
+applies the record the drop removes), so `walFold_prefix_b` and `walRecs_baseLb_le` were removed: neither had a
+user (the posts that produce `walBaseLb`, `InvWal.lean`, have no consumer of it either). Restarting the monoList
+at a fresh ghost name is not needed for this; it would be if a client ever compares a base lower bound with
+records across a restart.
+
 ## Review (2026-11-30; `/home/ubuntu/.claude-C/jobs/3ed02d4d/tmp/rev-marker/review.md`, session-local)
 
 **Verdict: SOUND WITH FIXES.** F1 required (as drafted, the restart axiom was false for some `Hs` its pre

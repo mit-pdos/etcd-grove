@@ -108,7 +108,7 @@ instance walFilesC_timeless (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs
     WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
     ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
-      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh Hs⌝)
+      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive Hs)⌝)
 
 /-- **What a restart reads from closed files** (`walRead_readShape`). -/
 theorem walFilesAt_readShape (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (sized : Bool) :
@@ -126,14 +126,14 @@ theorem walFilesAt_readShape (a : WalA GF) (id cid : w64) (σ : StorContents) (H
 /-- **A closed WAL's files are files a crash may leave** (the synced mark forgotten), given the history's
 indices within raft's room (item 2) and its reader's fold's commit-le (R3-31, `walCommitLe`). -/
 theorem walFilesAt_walFilesC (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (sized : Bool)
-    (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hcl : walCommitLe Hs) :
+    (hidx : walIdxLe (2 ^ 61 - 1) Hs) (hcl : walCommitLe Hs) (hmono : walCommitMono Hs) :
     walFilesAt (GF := GF) a id cid σ Hs sized ⊢ walFilesC a id cid σ Hs sized := by
   unfold walFilesAt walFilesC
   iintro ⟨%i, %d, Hd, -, Hn, Hu, Hc, %hf⟩
   iexists i, d
   iframe Hd Hn Hu Hc
   ipureintro
-  exact ⟨hf.1, hf.2.1, hcl, hidx, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1⟩
+  exact ⟨hf.1, hf.2.1, hcl, hmono, hidx, hf.2.2.1, hf.2.2.2.1, hf.2.2.2.2.1⟩
 
 /-- **The files' history's indices are within raft's room** (item 2). -/
 theorem walFilesC_idxLe (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : WalHist) (sized : Bool) :
@@ -144,7 +144,7 @@ theorem walFilesC_idxLe (a : WalA GF) (id cid : w64) (σ : StorContents) (Hs : W
   · iexists i, d
     iframe Hd Hn Hu Hc
     ipureintro; exact hf
-  · ipureintro; exact hf.2.2.2.1
+  · ipureintro; exact hf.2.2.2.2.1
 
 /-- **The files' history's read has its commit within its last index** (`walCommitLe`, R3-31; for the
 restart's handover, `wal.restartOk_startRK`). -/
@@ -168,7 +168,8 @@ theorem walFilesC_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDu
       WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ⊢
       WalFs.walDiskAtI (W := a.W) a.dir i d ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ d.H.length⌝ ∗
         ∀ σ : StorContents, ⌜walRead ((walSrvHist d.H).take j) = some σ ∧
-            walCommitLe ((walSrvHist d.H).take j) ∧ walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j)⌝ -∗
+            walCommitLe ((walSrvHist d.H).take j) ∧ walCommitMono ((walSrvHist d.H).take j) ∧
+            walIdxLe (2 ^ 61 - 1) ((walSrvHist d.H).take j)⌝ -∗
           walFilesC { a with W := W' } id cid σ ((walSrvHist d.H).take j) true := by
   letI := a.ext; letI := a.semOk; letI := a.has
   iintro ⟨Hcs, Hd, #Hs, #Hn, Hu, Hc⟩
@@ -179,12 +180,12 @@ theorem walFilesC_crash (a : WalA GF) (W' : WalFs.WalGS GF) (i : Nat) (d : WalDu
   iexists j
   isplitr
   · ipureintro; exact ⟨hj1, hj2⟩
-  iintro %σ ⟨%hr, %hcl, %hidx⟩
+  iintro %σ ⟨%hr, %hcl, %hmono, %hidx⟩
   unfold walFilesC
   iexists 0, { d with H := d.H.take j, cut := k, unl := min d.unl (d.H.take j).length, pur := min d.pur (d.H.take j).length }
   iframe Hd' Hn' Hu Hc
   ipureintro
-  refine ⟨walSrvHist_take_eq d.H j, hr, hcl, hidx, hmd, hsz, fun _ => walEntsSized_take hes j⟩
+  refine ⟨walSrvHist_take_eq d.H j, hr, hcl, hmono, hidx, hmd, hsz, fun _ => walEntsSized_take hes j⟩
 
 end defs
 

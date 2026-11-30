@@ -459,7 +459,7 @@ theorem walSaveRnR_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInte
   have hc := walRecs_au_toHist h true
     (fun σ => WalSaveOk σ (es.map EntryModel.toM) ∧ WalSaveCommitLe σ hs (es.map EntryModel.toM))
     (fun σ => walSave σ hs (es.map EntryModel.toM)) (WalOpG.save hs (es.map EntryModel.toM))
-    WalFs.walAuMask Q (fun _ _ hf hcl hok =>
+    WalFs.walAuMask Q (fun _ h => by cases h) (fun _ _ hf hcl hok =>
       have hf' := walFoldChkFrom_snoc_save hf hok.1
       ⟨hf', walCommitLeFrom_snoc hcl hf' hok.2⟩)
   iintro #Hw
@@ -518,7 +518,7 @@ theorem walSaveSnap_spec (st : GoInterface) (h : WalH GF) (ss : Loc) (si : GoInt
           sn.[go_etcd_io.raft.v3.raftpb.Snapshot, go!"Metadata"] ↦{dq} mp ∗ Q ∗
           ∃ i : Nat, walSnapRec h i m.model }} := by
   have hc := walRecs_au_toHist h sized (fun σ => uint.nat m.model.Index' = σ.b → m.model.Term' = σ.base.term')
-    (fun σ => walSaveSnap σ m.model) (WalOpG.snap m.model al) WalFs.walAuMask Q
+    (fun σ => walSaveSnap σ m.model) (WalOpG.snap m.model al) WalFs.walAuMask Q (fun _ h => by cases h)
     (fun _ _ hf hcl _ => ⟨walFoldChkFrom_snoc_snap hf, walCommitLeFrom_snoc_snap hcl hf⟩)
   iintro #Hw
   iintro !> %Φ ⟨Ho, Hr, Hsn, #Hm, %h1, %h2, %h3, HAU⟩ HΦ
@@ -672,14 +672,14 @@ theorem walOpenedH_elim (h : WalH GF) (dir : GoString) (id cid : w64) (σ : Stor
 /-- `walOpenedH` forgets the history (B2, 2026-11-28: given its eager fold's commit-le, `walCommitLeFrom
 walFresh Hs`, which `walRecs` carries since walcommitle: `wal.restartOk`'s, or the empty history's). -/
 theorem walOpenedH_walOpened (h : WalH GF) (dir : GoString) (id cid : w64) (σ : StorContents)
-    (Hs : WalHist) (sized : Bool := false) (hcl : walCommitLeFrom walFresh Hs) :
+    (Hs : WalHist) (sized : Bool := false) (hcl : walCommitLeFrom walFresh Hs) (hnd : walNoDrop Hs) :
     walOpenedH (GF := GF) h dir id cid σ Hs sized ⊢ walOpened h dir id cid σ sized := by
   unfold walOpenedH walOpened
   iintro ⟨Ho, Hr, %Hf, Hm, %Hd⟩
   iframe Ho Hm
   isplitl [Hr]
   · iapply walHistH_walRecs h σ Hs sized
-    iframe Hr; ipureintro; exact ⟨Hf, hcl⟩
+    iframe Hr; ipureintro; rw [walLive_noDrop hnd]; exact ⟨Hf, hcl⟩
   · ipureintro; exact Hd
 
 /-! ### The WAL's slots in the boot hub
@@ -935,15 +935,15 @@ synced, the read's facts, and what `NewStorage` and `Close` take. -/
 theorem wal.restartOk_startK (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (id cid : w64)
     (w : Loc) (σ : StorContents) (Hs : WalHist) :
     wal.restartOk (GF := GF) cfg id cid w σ Hs ⊢
-      ∃ h : WalH GF, ⌜h.w = w⌝ ∗ walHistH h Hs true ∗
-        (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ∗
-        ⌜walRead Hs = some σ ∧ walReadFacts σ⌝ ∗
+      ∃ h : WalH GF, ⌜h.w = w⌝ ∗ walHistH h (walRestartHist Hs) true ∗
+        (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length) ∗
+        ⌜walRead (walRestartHist Hs) = some σ ∧ walReadFacts σ⌝ ∗
         storage.walOpen h 1 ∗ walMetaIs h id cid ∗ walPurgeRight h ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ := by
   unfold wal.restartOk
   iintro ⟨⟨%h, %Hw, Ho, Hr, %Hrd, Hm, %Hd, Hp, #Hsy⟩, %Hf⟩
   iexists h
   iframe Hr Hsy Ho Hm Hp
-  ipureintro; exact ⟨Hw, ⟨Hrd, Hf⟩, Hd⟩
+  ipureintro; exact ⟨Hw, ⟨by rw [walRead_restartHist]; exact Hrd, Hf⟩, Hd⟩
 
 end defs
 
