@@ -1704,3 +1704,50 @@ Build of record: fk-lean1 `k12a_2026-11-29-20261130-112732` (BootSkel, `k8s.all.
 2. Then D7 (`K8sBootNCBad`: members by etcd-dist's start/member boot at `d.cluster` when it is well-formed, its
    malformed branch otherwise; k8s machines return), the boots, `k8sBootNC_holds`, the Proof `TopLevelRobustness`.
 Branch head: `cee2558536` + this notes commit.
+
+## K12b-28 (2026-11-30): STOP: option A (`k8s_startG`) is false in Lean as designed
+
+### What was tried
+- `k8s_startG [G : GooseGlobalGS] (L₀ : GooseLocalGS GF)`: run `k8s_start`'s updates at `hG := ⟨G, {L₀ with goose_go_local_context
+  := lctx}⟩` (the section takes `[lctx : GoLocalContext] [sem : go.Semantics]`: `go.Semantics` depends on the local context, so each
+  share is at `⟨G, {L with goose_go_local_context := lctx}⟩`, `putget/Defs.lean`'s `heapAt` form; a boot destructures `L` and substs its
+  `hL`, as `etcd/dist/BootBad.lean`), then per machine `∀ L, ⌜threadBound ≤ 2^30-1⌝ → share` (per conjunct of the big-seps: `∀ L` does not
+  distribute over `∗`). WIP: `/shared/tmp/k12/Start.lean.wip28` (statement elaborates; proof errors below); with the defeq tests:
+  `/shared/tmp/k12/Start.lean.wip28-tests`.
+- `L₀` exists: `dist/LocalDummy.lean`'s `localDummy : GooseLocalGS etcdDistGF` (AllG + default names; committed, checks).
+
+### The finding
+`k8s.StoreCfg GF Obj` (`Store.lean:68`) is a structure indexed by `[HeapGS]` (its `S : ObjSpec`, `Contract.lean:170`, has the heap
+predicate `objAt` and `newObj`). The start's store objects are therefore terms at `L₀`, not at a machine's `L`:
+- `mk γS : StoreCfg (hG := ⟨G,L₀⟩)`: rejected where `storeContract_alloc (hG := ⟨G,L⟩)` takes a `StoreCfg (hG := ⟨G,L⟩)` (different types);
+- the store service `storeSvcLate (mk γS) …` (one `RSvc`, registered by `svcs_alloc` at the start, read by `sN` on every API-server
+  machine): `svcAddr S₀ a ⊢ svcAddr S_L a` by `.rfl`: `whnf` timeout at 3M heartbeats;
+- `shistOwn (storeCfgK … γS) σ` (`histAuth c.γh σ ∗ oneKeyRevs c σ.rev`): the elaborator accepts `.rfl`, the kernel times out;
+- the seed AUs (`seedQK`), `writerShare`/`cmpShare`/`epOf`: `iexact`/`iframe` refuse them (transparency); `writerShare` by `.rfl` passes.
+Semantically these predicates look global (`cachedObjOk`, `kInOk`, `kInvD` use `c` through its names and prefix), but no proof in Lean
+can move them from `L₀` to `L` cheaply. K12b-27's analysis (only `storeContract`'s triple and the `threadBound` facts depend on `L`) missed
+that the store's configuration type itself is `HeapGS`-indexed.
+
+### Options
+1. (recommended if the store vocabulary can take it) **A global store configuration for what crosses machines**: split `StoreCfg`
+   into its global part (`γh`, prefixes, `K`'s ghost names, the codec's pure part: what `shistOwn`, `kInvD`, `storeSvcLate`,
+   `cachedObjOk`, `versionAt` read) and the local `ObjSpec`; restate the shared predicates over the global part. Large: K10's store
+   vocabulary and its proofs (`StoreInv`, `StoreDo`, `StoreFar`, `Calls`, `Cache`, `Inv`), all internal (no spec text if `RunStore.spec`'s
+   form is kept via the projection). Several sessions.
+2. **Propositional transport lemmas**: per shared predicate, unfold until `c` occurs only through projections of `storeCfgK` (`.γh`,
+   `.pfx`, …), rewrite them (`rfl` lemmas), close with `.rfl` on the global leaves (as `writerShare`). Mechanical but the service's
+   chain is deep (`storeSvc`, `storeUpdLate`, `lateOk`, `kInvD`, `storeUpdD`, `srvAnsOk`, `k8setcd3S.ioOk`, `cachedObjOk`,
+   `versionAt`); the `RSvc` equality needs `funext` + `propext`-free IProp equalities of each field. Unknown size; the kernel timeouts on the
+   simplest case suggest the unfolding must stay explicit everywhere.
+3. **Option B** (K12b-27): shares local-free — but the store service's `RSvc` is still built from a `StoreCfg`, so B needs (1) as well.
+No commit changes a spec, statement, axiom or trusted text.
+
+### Committed (K12b-28)
+- `StartParts.lean`: `node_dist` (one client machine's `nodeShareK`), `nodes_dist` now by it (statement unchanged).
+- `dist/LocalDummy.lean` (defs): `localDummy`.
+
+### START HERE (K12b-28 handoff)
+1. Coordinator decides among options 1-3 above (or another way to give the start's store objects a machine-independent type).
+2. Under option 1 or 2, resume `k8s_startG` from `/shared/tmp/k12/Start.lean.wip28` (its statement elaborates; the distribute step is
+   written, only the transports are missing), then D7, the boots, `k8sBootNC_holds`, the Proof `TopLevelRobustness`.
+Branch head: K12b-28's commit.

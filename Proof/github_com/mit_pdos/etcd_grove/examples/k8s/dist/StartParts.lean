@@ -13,7 +13,7 @@ Helper lemmas of `k8s_start` (`Start.lean`), each one allocation step of the sha
 - `svcs_alloc`: a service's addresses at the start (a fresh slot map, no call budget, `addr_set_proto` per
   address), once for the store's (`storeSvcLate`) and once for the compactor's (`compSvcG`);
 - `eps_claim`: every endpoint's `epOf` from the registry's authority `regAuth ∅` (`epOf_alloc`);
-- `nodes_dist`: the client machines' shares (`nodeShareK`) from the persistent `sN`, `cN` of every index;
+- `node_dist`, `nodes_dist`: the client machines' shares (`nodeShareK`) from the persistent `sN`, `cN` of every index;
 - `writer_readAu`: `clusterShare`'s `kvReadAu` (read update, no change) from the writer's share.
 -/
 module
@@ -314,14 +314,13 @@ theorem eps_claim (γk : KVNames) (recorded : w64 → IProp GF) :
     iapply BigSepL.bigSepL_cons.2
     iframe He Hl
 
-/-- **The client machines' shares** (`nodeShareK`): the store's machines' `sN` and the compactor's machines'
-`cN`, persistent, from `S` and `C` holding them at every index (`nodeOf` only picks which). -/
-theorem nodes_dist (d : Deployment) (hks : d.storeW.kind = storeKind) (hkc : d.compW.kind = compactorKind)
+/-- **A client machine's share** (`nodeShareK` at index `x`): the store's machines' `sN` and the compactor's
+machines' `cN`, persistent, from `S` and `C` holding them at every index (`nodeOf` only picks which). -/
+theorem node_dist (d : Deployment) (hks : d.storeW.kind = storeKind) (hkc : d.compW.kind = compactorKind)
     (S C : IProp GF) (hS : ∀ a, S ⊢ sN d.storeW a d.storeAddrs d.eps)
-    (hC : ∀ c, C ⊢ cN c d.compAddrs d.eps) (k : Nat) :
-    □ (S ∗ C) ⊢ [∗list] n ∈ List.range k, nodeShareK sN cN d (W64 (Int.ofNat n)) := by
+    (hC : ∀ c, C ⊢ cN c d.compAddrs d.eps) (x : Nat) :
+    □ (S ∗ C) ⊢ nodeShareK sN cN d (W64 (Int.ofNat x)) := by
   have hne : ¬ (compactorKind = storeKind) := by unfold compactorKind storeKind; exact w1_ne_w0
-  refine BigSepL.bigSepL_intro (fun n x _ => ?_)
   unfold nodeShareK
   rcases d.nodeOf (W64 (Int.ofNat x)) with _ | ⟨j, c⟩
   · iintro -; iempintro
@@ -337,6 +336,13 @@ theorem nodes_dist (d : Deployment) (hks : d.storeW.kind = storeKind) (hkc : d.c
       rw [hkc, if_neg hne, if_pos rfl]
       iintro #⟨-, HC⟩
       iapply (hC c) $$ HC
+
+/-- **The client machines' shares** (`nodeShareK`), by `node_dist` at every index. -/
+theorem nodes_dist (d : Deployment) (hks : d.storeW.kind = storeKind) (hkc : d.compW.kind = compactorKind)
+    (S C : IProp GF) (hS : ∀ a, S ⊢ sN d.storeW a d.storeAddrs d.eps)
+    (hC : ∀ c, C ⊢ cN c d.compAddrs d.eps) (k : Nat) :
+    □ (S ∗ C) ⊢ [∗list] n ∈ List.range k, nodeShareK sN cN d (W64 (Int.ofNat n)) :=
+  BigSepL.bigSepL_intro (fun _ x _ => node_dist d hks hkc S C hS hC x)
 
 /-- The members' client endpoints are a sublist of the members' addresses. -/
 theorem eps_sublist (ms : List etcd_dist.Member) :
