@@ -35,12 +35,18 @@ theorem callD.wp_proof (wp_callG : call.specG (GF := GF) (hG := hG)) :
   intro _ _ sp c eD eU x W _ Φu Q QL PL okS hc hrp hdi hvi hAs hse htb hnr hokS hkey hpp hx hvl hD1 hQ hQL hQLP
   have hpfx : c.pfx <+: mkeyL x.Key' := hpp ▸ prepareKeyM_prefix _ _ _ _ _ hkey
   rw [k8s_dist.callPreD_eq]
-  exact wp_callG sp c eD eU x W Φu Q QL PL _ _ _ hc hrp hdi hvi hAs hse htb hnr hkey hpp hx hvl hD1
+  iintro %Φ Hpre HΦ
+  iapply (wp_callG sp c eD eU x W Φu Q QL PL _ _ _ hc hrp hdi hvi hAs hse htb hnr hkey hpp hx hvl hD1
     hQ hQL hQLP
     (fun v sv _ hdv => k8s_dist.k8sAu1D_optPut sv c okS hokS (createStep x) (mkeyL x.Key') v
       (k8s_dist.regP_mkeyL _) hpfx (stepOk_create c (mkeyL x.Key') v (mkObj x) hpfx hdv) Φu)
     (k8s_dist.k8sAuRWD_laws c okS hokS (mkeyL x.Key') (k8s_dist.regP_mkeyL _) _ W Φu)
-    (k8s_dist.k8sAuRWD_laws c okS hokS (mkeyL x.Key') (k8s_dist.regP_mkeyL _) _ W Φu)
+    (k8s_dist.k8sAuRWD_laws c okS hokS (mkeyL x.Key') (k8s_dist.regP_mkeyL _) _ W Φu)) $$ Hpre
+  iintro !> %y ⟨Htt, Hr, -⟩
+  iapply HΦ
+  isplitl [Htt]
+  · iexact Htt
+  iexact Hr
 
 end proof
 
