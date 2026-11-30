@@ -68,7 +68,10 @@ theorem Tracer.Attach.wp_proof (wp_observe : Tracer.observe.spec (GF := GF))
   · iunfold attP
     iexists r, nm
     iframe Hr Hraft
-    ipureintro; exact Hrnn
+    isplitr
+    · ipureintro; exact Hrnn
+    iapply obsRegW_names tc.rc nm
+    iexact Hreg
   wp_apply (wp_broadcast_chan_close ch γa (attP t tc)) $$ [$Hb $Hatt] as -
   try wp_auto
   ihave Hstep := syncLaw_open tc $$ Hsync

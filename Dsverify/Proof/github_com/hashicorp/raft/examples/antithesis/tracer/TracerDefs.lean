@@ -58,11 +58,12 @@ variable [rsem : github_com.hashicorp.raft.Assumptions]
 
 /-- **What `Attach` publishes** (the `attached` channel's close): `t.r`, the server's `*Raft`, at raft's
 context `tc.rc` with the names `NewRaft` allocated (helper sv: unknown when the tracer is made, before
-`NewRaft`; the client's predicates do not depend on them). -/
+`NewRaft`; the client's predicates do not depend on them); (helper lcd) with the role observer registered
+(`RegisterObserver`'s post, `obsRegW`). -/
 def attP (t : Loc) (tc : TracerCtx GF) : IProp GF :=
   iprop(∃ (r : Loc) (nm : github_com.hashicorp.raft.RNames),
     t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"r"] ↦□ r ∗ ⌜r ≠ null⌝ ∗
-    isRaft r tc.γ { tc.rc with names := nm } tc.i)
+    isRaft r tc.γ { tc.rc with names := nm } tc.i ∗ github_com.hashicorp.raft.obsRegW tc.rc)
 
 /-- (helper sv) A commit index's provenance does not depend on raft's internal names. -/
 theorem cidxProv_names (γ : GNames) (rc : RCtx GF) (i : github_com.hashicorp.raft.proto.SID)
@@ -75,6 +76,11 @@ theorem obsRole_names (rc : RCtx GF) (nm : github_com.hashicorp.raft.RNames) (i 
     (d : GoInterface) :
     github_com.hashicorp.raft.obsRole { rc with names := nm } i st0 b d ⊣⊢ github_com.hashicorp.raft.obsRole rc i st0 b d := by
   constructor <;> with_unfolding_all exact .rfl
+
+/-- (helper lcd) The observer registration does not depend on raft's internal names. -/
+theorem obsRegW_names (rc : RCtx GF) (nm : github_com.hashicorp.raft.RNames) :
+    github_com.hashicorp.raft.obsRegW { rc with names := nm } ⊢ github_com.hashicorp.raft.obsRegW rc := by
+  with_unfolding_all exact .rfl
 
 instance attP_persistent (t : Loc) (tc : TracerCtx GF) : Persistent (attP (GF := GF) t tc) := by
   unfold attP; infer_instance
@@ -190,9 +196,12 @@ role last reported `old`): raft's role `st` is peeked at the read (`Raft.State()
 mirror `rc.hk.elect.role`, at `⊤ ∖ stateN`, on any goroutine), with `roleR old` in hand, and then reported
 as `roleStep` does. (helper rp) The peek is also lent the `state` cell's half of raft's role ghost
 (`rc.dur.role`) at `st`: a caller holding a write window's quarter (`roleW`) learns the role read is the
-window's. -/
+window's. (helper lcd) It is given raft (`isRaft`, its `state` cell) and the observer's registration
+(`obsRegW`), which `Attach` publishes before any sync. -/
 def syncStep (tc : TracerCtx GF) (Q : IProp GF) : IProp GF :=
-  iprop(∀ old : GoString, tc.roleR old -∗ ∀ st : w32,
+  iprop(∀ old : GoString, tc.roleR old -∗
+    (∃ (r : Loc) (nm : github_com.hashicorp.raft.RNames), isRaft r tc.γ { tc.rc with names := nm } tc.i) -∗
+    github_com.hashicorp.raft.obsRegW tc.rc -∗ ∀ st : w32,
     tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st ={⊤ \ ↑stateN}=∗
     tc.rc.hk.elect.role tc.i st ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st ∗
     roleStep1 tc old (roleNameV (uint.nat st)) Q)

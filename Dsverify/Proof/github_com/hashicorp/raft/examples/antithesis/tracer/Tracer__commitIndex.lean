@@ -44,7 +44,7 @@ theorem Tracer.commitIndex.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF :=
   · iapply attDone_false
   wp_apply wp_raftOrNil t tc γa false $$ [$Ht $Hdf] as %r Hr
   (try wp_auto)
-  icases Hr with (%hn | ⟨%hrn, %nm, #Hraft⟩)
+  icases Hr with (%hn | ⟨%hrn, %nm, #Hraft, -⟩)
   · subst hn
     (try wp_auto)
     iapply HΦ

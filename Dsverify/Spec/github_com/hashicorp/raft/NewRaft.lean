@@ -49,7 +49,7 @@ abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
   ∀ (cp : Loc) (c : Config) (fsmI logsI stableI snapsI transI : GoInterfaceOk) (rpcCh : Loc)
     (γ : GNames) (i : SID) (rc : RCtx GF) (eof : GoInterface) (X : SrvDur) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cp ↦ c ∗ rc.hk.elect.role i stFollower ∗ rc.hk.elect.ready i ∗
-     ⌜cfgOk c i ∧ c.PreVoteDisabled' = rc.pvd ∧ respLaw γ rc i ∧ roleLaw γ rc i⌝ ∗
+     ⌜cfgOk c i ∧ c.PreVoteDisabled' = rc.pvd ∧ respLaw γ rc i⌝ ∗ roleLaw γ rc i ∗
      isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗ ⌜fsmNotBatching fsmI⌝ ∗
      isLogStoreH logsI rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
      ⌜go.typeSetContains logsI.ty MonotonicLogStore.ty = false⌝ ∗

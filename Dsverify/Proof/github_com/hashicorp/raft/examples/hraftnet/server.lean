@@ -493,7 +493,8 @@ theorem server.wp_proof
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, -⟩
   · isplitr; · iapply role_trivial
     isplitr; · iapply ready_trivial
-    isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, respLaw_trivial _ _ _ rfl, roleLaw_trivial _ _ _ rfl⟩
+    isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, respLaw_trivial _ _ _ rfl⟩
+    isplitr; · iapply roleLaw_trivial _ _ _ rfl
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inl HrclF

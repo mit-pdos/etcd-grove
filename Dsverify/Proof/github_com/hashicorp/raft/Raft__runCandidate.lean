@@ -715,6 +715,8 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
             iexists _, G'
             isplitr
             · ipureintro; exact hQ
+            isplitr
+            · iexact Hlp
             iapply (BigSepL.bigSepL_sep_eqv).2
             iframe #
           isplitr

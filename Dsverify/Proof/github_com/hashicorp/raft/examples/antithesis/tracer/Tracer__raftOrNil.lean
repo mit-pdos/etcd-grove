@@ -41,7 +41,7 @@ theorem Tracer.raftOrNil.wp_proof : Tracer.raftOrNil.spec (GF := GF) := by
     wp_auto_lc 1
     wp_apply_core (chan.wp_select_nonblocking_alt [iprop(True)]
       iprop((∀ r, ⌜r = null ∧ false = false⌝ ∨ ⌜r ≠ null⌝ ∗ (∃ nm : github_com.hashicorp.raft.RNames,
-          github_com.hashicorp.raft.isRaft r tc.γ { tc.rc with names := nm } tc.i) -∗ Φ #r) ∗
+          github_com.hashicorp.raft.isRaft r tc.γ { tc.rc with names := nm } tc.i ∗ github_com.hashicorp.raft.obsRegW tc.rc) -∗ Φ #r) ∗
         «$res0_ptr» ↦ (Perennial.zero_val Loc) ∗ t_ptr ↦ t ∗ £ 1)) $$ [] [HΦ «$res0» t Hlc1]
     · isplitl
       · iintro ⟨HΦ, Hres, Ht, Hlc1⟩
@@ -56,14 +56,14 @@ theorem Tracer.raftOrNil.wp_proof : Tracer.raftOrNil.spec (GF := GF) := by
         · iintro Hd
           imod broadcast_chan_done _ _ _ $$ Hlc1 Hd with #HQ
           iunfold attP at HQ
-          icases HQ with ⟨%r, %nm, #Hr, %Hrnn, #Hraft⟩
+          icases HQ with ⟨%r, %nm, #Hr, %Hrnn, #Hraft, #Hreg⟩
           wp_auto
           iapply HΦ
           iright
           isplitr
           · ipureintro; exact Hrnn
           iexists nm
-          iexact Hraft
+          iframe Hraft Hreg
         · iintro -
           iframe HΦ Hres Ht Hlc1
       · iapply BigSepL2.bigSepL2_nil.2
@@ -83,7 +83,7 @@ theorem Tracer.raftOrNil.wp_proof : Tracer.raftOrNil.spec (GF := GF) := by
     wp_auto_lc 1
     wp_apply_core (chan.wp_select_nonblocking_alt [iprop(False)]
       iprop((∀ r, ⌜r = null ∧ true = false⌝ ∨ ⌜r ≠ null⌝ ∗ (∃ nm : github_com.hashicorp.raft.RNames,
-          github_com.hashicorp.raft.isRaft r tc.γ { tc.rc with names := nm } tc.i) -∗ Φ #r) ∗
+          github_com.hashicorp.raft.isRaft r tc.γ { tc.rc with names := nm } tc.i ∗ github_com.hashicorp.raft.obsRegW tc.rc) -∗ Φ #r) ∗
         «$res0_ptr» ↦ (Perennial.zero_val Loc) ∗ t_ptr ↦ t ∗ £ 1)) $$ [] [HΦ «$res0» t Hlc1]
     · isplitl
       · iintro ⟨HΦ, Hres, Ht, Hlc1⟩
@@ -98,14 +98,14 @@ theorem Tracer.raftOrNil.wp_proof : Tracer.raftOrNil.spec (GF := GF) := by
         · iintro Hd2
           imod broadcast_chan_done _ _ _ $$ Hlc1 Hd2 with #HQ
           iunfold attP at HQ
-          icases HQ with ⟨%r, %nm, #Hr, %Hrnn, #Hraft⟩
+          icases HQ with ⟨%r, %nm, #Hr, %Hrnn, #Hraft, #Hreg⟩
           wp_auto
           iapply HΦ
           iright
           isplitr
           · ipureintro; exact Hrnn
           iexists nm
-          iexact Hraft
+          iframe Hraft Hreg
         · itrivial
       · iapply BigSepL2.bigSepL2_nil.2
         iempintro

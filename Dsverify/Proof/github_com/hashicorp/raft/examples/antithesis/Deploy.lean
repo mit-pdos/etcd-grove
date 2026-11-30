@@ -9,10 +9,10 @@ and the machines' vocabulary (`ServerDefs`, `OrchDefs`, `CollDefs`, `DrawDefs`; 
 
 * **the start's choices** (`antT`): the kit's names `K` (every size's protocol the run's one, `K.γs _ = γg`:
   the configuration fixed, every server a bootstrap voter), the report protocol's context `antAC` (the σ link
-  `lkC`), raft's hooks `antHooks` (the tracer's network hooks, **the role mirror** `antMirror` and **the image
+  `lkC`), raft's hooks `antHooks` (the tracer's network hooks, **the election hooks** (`LawCh.elect`: the role mirror) and **the image
   hooks** `antAr`/`antCl` under `antN`, `ant_imgLaw`'s), and the rest (each server's report state and role
   ghost too, after helper rp's role protocol), which only the tracer's caller laws constrain, **chosen by the laws'
-  prover** (`LawCh`: the leader facts `LF`, raft's per-request hooks, the wire's annotations, the request in
+  prover** (`LawCh`: raft's election hooks `elect`, raft's per-request hooks, the wire's annotations, the request in
   flight, the store wrappers' evidence, the link's mask);
 * **the remaining hypothesis** `antSrvLaws.law` (one `Prop`): after the start's names, the laws' prover picks
   `LawCh` (with each server's first request-in-flight content), and from the drawn report protocol's invariant
@@ -67,13 +67,14 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-! ## The start's choices -/
 
 /-- **What the tracer's caller laws' prover chooses** (`antSrvLaws.law`), after the start's names: the facts
-`LF` raft's election gives the role mirror at `Leader` (`antMirror`), raft's per-request hooks (`req`,
+raft's election hooks `elect` (helper lcd: the role mirror, the pending observation, the synced flag), raft's per-request hooks (`req`,
 `flight`, `done`), the wire's annotations `wa`, the tracer's request-in-flight content `flightR`, each
 server's report state `R` and role last reported `roleR` (helper tp, after helper rp's role protocol: the
 deployment's `antRV`/`antRoleR` and its role invariant `roleSI` are the prover's to set up), the store
 wrappers' evidence `fired` and the σ link's mask (`AntCtx`'s). -/
 structure LawCh (GF : BundledGFunctors) [GooseExts] where
-  LF : SID → IProp GF
+  /-- (helper lcd) raft's election hooks (the role mirror, the pending observation, the synced flag) -/
+  elect : ElectHooks GF
   req : SID → NetMsg → IProp GF
   flight : SID → NetMsg → IProp GF
   done : SID → NetMsg → Bool → Nat → IProp GF
@@ -104,12 +105,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics] [π : NetProtoGS] [package_sem : github_com.hashicorp.raft.Assumptions]
 variable [tsem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
 
-/-- **The deployment's raft hooks**: the tracer's network hooks (`tracerHooks`, no snapshot), the role
-mirror `antMirror` over the prover's `LF`, and the image hooks of `ant_imgLaw` (`antAr`, `antCl`, under
+/-- **The deployment's raft hooks**: the tracer's network hooks (`tracerHooks`, no snapshot), the
+election hooks `ch.elect`, and the image hooks of `ant_imgLaw` (`antAr`, `antCl`, under
 the report protocol's namespace). -/
 abbrev antHooks (γ : AntNames) (γa : SID → GName) (ch : LawCh GF) : RaftHooks GF :=
   { tracerHooks γ ch.req ch.flight ch.done with
-    elect := { role := antMirror ch.LF }
+    elect := ch.elect
     img := { N := antN, ar := antAr γa, cl := antCl γa, N_disj := by unfold antN; solve_ndisj } }
 
 /-- The report protocol's context of the run (`antCtxOf` at the deployment's checker configuration). -/
@@ -131,7 +132,8 @@ fa) its half of the FSM position at `0` (the other half is the traced FSM's, `sr
 def chInit (N : AntNm) (ch : LawCh GF) (i : SID) : IProp GF :=
   iprop(viewH N.γ i (HraftSim.bootV N.γg.g) ∗ slotH N.γ i 0 false ∗ armH N.γa i none ∗
       monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0 ∗ appH N.γ i 0 -∗
-    ch.R i 0 ∗ ch.roleR i go!"follower" ∗ ch.flightR i null ∗ ch.rcInit i)
+    ch.R i 0 ∗ ch.roleR i go!"follower" ∗ ch.flightR i null ∗ ch.rcInit i ∗ ch.elect.role i stFollower ∗
+      ch.elect.ready i)
 
 /-- **The tracer's caller laws at server `j`** (`srvLaws` but raft's image law, which `ant_imgLaw` proves). -/
 def antRcLaws (T : SrvT GF) (j : w64) : IProp GF :=
@@ -297,18 +299,13 @@ theorem ant_piece (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm)
   icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha, Hbt, Hap⟩
   ihave ⟨Hap1, Hap2⟩ := (ghostVar_split_half (N.γ.app (sidOf (W64 (j : Int)))) 1 (0 : Nat)).1 $$ Hap
   unfold chInit
-  ihave ⟨HR, Hro, Hfl, HrcI⟩ := Hini $$ [Hv Hs Ha Hbt Hap1]
+  ihave ⟨HR, Hro, Hfl, HrcI, Hmir, Hrdy⟩ := Hini $$ [Hv Hs Ha Hbt Hap1]
   · iframe Hv Hs Ha Hbt; unfold appH; iexact Hap1
   ihave Hap2 : appH N.γ (sidOf (W64 (j : Int))) 0 $$ [Hap2]
   · unfold appH; iexact Hap2
   unfold srvPiece
   dsimp only [antT, antAC, antHooks, SrvT.γ]
-  iframe Hisrv Hown Hdur Htc Hlc Hcc Hq Hfl HR Hro HrcI Hap2
-  unfold antMirror
-  isplitr
-  · ipureintro; unfold stFollower; word
-  iintro !> %hl
-  exfalso; revert hl; unfold stFollower stLeader; decide
+  iframe Hisrv Hown Hdur Htc Hlc Hcc Hq Hfl HR Hro HrcI Hap2 Hmir Hrdy
 
 /-- **Server `j`'s laws** (`srvLaws`), at any heap: raft's image law (`ant_imgLaw`: the image hooks inside the
 report protocol's invariant) and the tracer's caller laws (`antRcLaws`). Generic in `T`, as `ant_srvArm`. -/

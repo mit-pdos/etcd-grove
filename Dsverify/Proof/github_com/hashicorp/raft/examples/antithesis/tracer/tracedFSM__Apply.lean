@@ -70,7 +70,7 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   wp_auto
   wp_apply wp_entryOf l k e $$ [$Hl] as %g %Hg
   iunfold attP at Hatt
-  icases Hatt with ⟨%r, %nm, #Hr, -, #Hraft⟩
+  icases Hatt with ⟨%r, %nm, #Hr, -, #Hraft, -⟩
   wp_auto
   wp_apply wp_CommitIndex r tc.γ { tc.rc with names := nm } tc.i k $$ [$Hraft] as %c ⟨#Hcp, %Hkc⟩
   · iexact HcL
