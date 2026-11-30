@@ -29,7 +29,7 @@ set_option goose.wp.extras true
 
 theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.LocalAddr.wp_proof :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.LocalAddr.spec (GF := GF) (hG := hG) := by
-  intro t γ snapP i W C
+  intro t γ snapP wa i W C
   wp_start as #Ht
   unfold isTrans
   iNamed Ht

@@ -34,14 +34,15 @@ open github_com.hashicorp.raft.examples.hraftnet.rpctransport
 
 set_option goose.wp.extras true
 
-theorem raftSvc_AppendEntries (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF)
+theorem raftSvc_AppendEntries (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF)
     (j : github_com.hashicorp.raft.proto.SID) (bs : List w8) (Φ : List w8 → GoString → IProp GF) :
-    raftSvc (GF := GF) γ snapP j go!"AppendEntries" bs Φ ⊣⊢
+    raftSvc (GF := GF) γ snapP wa j go!"AppendEntries" bs Φ ⊣⊢
       iprop(∃ (v : AEReqV) (snd : github_com.hashicorp.raft.proto.SID) (T prev pt : Nat)
           (ents : github_com.hashicorp.raft.proto.RLog) (lci : Nat) (ss : github_com.hashicorp.raft.proto.Snap),
-        ⌜bs = encAEReq v⌝ ∗ aeReqW γ v snd T prev pt ents lci ss ∗
+        ⌜bs = encAEReq v⌝ ∗ aeReqW γ v snd T prev pt ents lci ss ∗ (wa j).req (.ae snd T prev pt ents lci) ∗
         answers (fun rep => iprop(∃ r : AERespV, ⌜rep = encAEResp r⌝ ∗
-          aeRespW γ r j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci) ss)) Φ) := by
+          aeRespW γ r j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci) ss ∗
+          wAnn (wa j) (.ae snd T prev pt ents lci) r.failed r.success (uint.nat r.term))) Φ) := by
   unfold raftSvc
   rw [if_pos rfl]
   exact .rfl
@@ -52,8 +53,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Appen
     (wp_fromAppendResp : github_com.hashicorp.raft.examples.hraftnet.rpctransport.fromAppendResp.spec (GF := GF) (hG := hG))
     (wp_AppendReqBound : github_com.hashicorp.raft.examples.hraftnet.rpctransport.AppendReqBound.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.AppendEntries.spec (GF := GF) (hG := hG) := by
-  intro t γ snapP i W C id j args resp rq rp0 dq snd T prev pt ents lci ss
-  wp_start as ⟨#Ht, Hargs, Hrq, Hresp⟩
+  intro t γ snapP wa i W C id j args resp rq rp0 dq snd T prev pt ents lci ss
+  wp_start as ⟨#Ht, Hargs, Hrq, Hresp, Hwr⟩
   ihave #Ht2 := Ht
   iunfold isTrans at Ht2
   iNamed Ht2
@@ -79,14 +80,16 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Appen
     iframe Hresp
     iapply errStr_intro $$ HE
   (try wp_auto)
-  wp_apply (wp_send t γ snapP i W C j go!"AppendEntries" _ _
+  wp_apply (wp_send t γ snapP wa i W C j go!"AppendEntries" _ _
       (okAns (fun rep => iprop(∃ r : AERespV, ⌜rep = encAEResp r⌝ ∗
-        aeRespW γ r j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci) ss))) iprop(True)
+        aeRespW γ r j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci) ss ∗
+        wAnn (wa j) (.ae snd T prev pt ents lci) r.failed r.success (uint.nat r.term)))) iprop(True)
       iprop(«$r0_ptr» ↦ (_root_.Perennial.zero_val AppendResp))
       (fun _ _ => iprop(∃ (w' : AppendResp) (r : AERespV), «$r0_ptr» ↦ w' ∗
         aeRespOwn w' (DFrac.own 1) r ∗
-        aeRespW γ r j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci) ss)))
-    $$ [$Ht $«$r0» Hw Hsi Hsa Hsl Hes Hav Hss] as %err Herr
+        aeRespW γ r j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci) ss ∗
+        wAnn (wa j) (.ae snd T prev pt ents lci) r.failed r.success (uint.nat r.term))))
+    $$ [$Ht $«$r0» Hw Hsi Hsa Hsl Hes Hav Hss Hwr] as %err Herr
   · isplitr
     · ipureintro
       refine ⟨by decide, by decide, by simp [interface.mkOk]⟩
@@ -108,7 +111,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Appen
           unfold maxReqN
           word
         isplitl
-        · iapply (raftSvc_AppendEntries γ snapP j _ _).2
+        · iapply (raftSvc_AppendEntries γ snapP wa j _ _).2
           iexists ⟨⟨rq.RPCHeader'.ProtocolVersion', snd, snd⟩, rq.Term', snd, rq.PrevLogEntry', rq.PrevLogTerm', vs,
             rq.LeaderCommitIndex'⟩, snd, T, prev, pt, ents, lci, ss
           isplitr
@@ -119,6 +122,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Appen
             ipureintro
             obtain ⟨h1, h2, h3, h4⟩ := HT
             exact ⟨h1, h2, h3, h4, ⟨Hpv, rfl, rfl⟩, rfl, Hm⟩
+          isplitl [Hwr]; · iexact Hwr
           iapply answers_okAns
         · itrivial
     · imodintro
@@ -132,7 +136,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Appen
         iintro %w' Hw' Hown
         iexists w', r
         iframe
-  icases Herr with (⟨%He, %rep, %w', %r, Hrep, Hown, HR⟩ | ⟨#He, -⟩)
+  icases Herr with (⟨%He, %rep, %w', %r, Hrep, Hown, HR, HA⟩ | ⟨#He, -⟩)
   · subst He
     wp_auto
     iunfold aeRespOwn at Hown
@@ -144,6 +148,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Appen
     · iunfold aeRespW at HR
       icases HR with (%Hft | ⟨-, HRt, HRs, %Hsnd⟩)
       · exfalso; rw [hfl] at Hft; exact Bool.false_ne_true Hft
+      iunfold wAnn at HA
+      icases HA with (%Hfa | HA)
+      · exfalso; first | exact Bool.false_ne_true Hfa | (rw [hfl] at Hfa; exact Bool.false_ne_true Hfa) | simp_all
       obtain ⟨snd', Hpv2, Hid2, Had2⟩ := Hsnd
       iunfold hdrOwn at Hhdr
       icases Hhdr with ⟨%Hpv3, Hi2, Ha2⟩
@@ -162,7 +169,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Appen
       iframe
       simp only [github_com.hashicorp.raft.aeResp, github_com.hashicorp.raft.hdrOk]
       rw [HTe, HSu, Hpv3, Hpv2]
-      iframe HRt HRs
+      iframe HRt HRs HA
       iexists snd'
       rw [← Hid2, Hid2.trans Had2.symm]
       iframe Hi3 Ha3

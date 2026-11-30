@@ -103,12 +103,14 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.run.wp
   iintro %fl Hf
   iNamed Hf
   wp_auto
-  wp_apply (lc := 4) (wp_AE t γ snapP i W C go!"" j args resp rq rp0 DfracDiscarded snd T prev pt ents lci ss)
-    $$ [$Htr $Hargs $Hrq $Hrp] as %err ⟨-, Hres⟩
+  ihave Hwr : (ChanAnn.req (wa j) (.ae snd T prev pt ents lci) : IProp GF) $$ []
+  · rw [Hwa]; iapply reqAnn_trivial
+  wp_apply (lc := 4) (wp_AE t γ snapP wa i W C go!"" j args resp rq rp0 DfracDiscarded snd T prev pt ents lci ss)
+    $$ [$Htr $Hargs $Hrq $Hrp $Hwr] as %err ⟨-, Hres⟩
   ihave Hdone : (∃ rp : github_com.hashicorp.raft.AppendEntriesResponse, resp ↦ rp ∗
       github_com.hashicorp.raft.pipeResp γ rp j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci)) ∗
       (⌜err = interface.nil⌝ ∨ github_com.hashicorp.raft.errOk err) $$ [Hres]
-  · icases Hres with (⟨%Herr, %rp, Hrp, Hae⟩ | ⟨#He, Hrp⟩)
+  · icases Hres with (⟨%Herr, %rp, Hrp, Hae, -⟩ | ⟨#He, Hrp⟩)
     · isplitl [Hrp Hae]
       · iexists rp
         iframe Hrp
