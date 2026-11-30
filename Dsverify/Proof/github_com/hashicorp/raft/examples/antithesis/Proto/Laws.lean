@@ -45,6 +45,20 @@ theorem cidx_of_tok {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV}
   have : S.commitIndex[posN S (nameOf i)]! ≥ c := ht
   rw [hpos] at this; exact this
 
+/-- (helper fo) **A node's commit token gives its record at the node's term** (`Sim`'s `cidxRec`: a node's commit
+index is recorded at a term within its term, here the view's). -/
+theorem reci_of_cidx {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    {i : SID} (hi : i ∈ σ.srvs) {c : Nat} (ht : TokOk S (.cidx (nameOf i) c)) :
+    TokOk S (.reci ((V i).cur.term : Int) c) := by
+  obtain ⟨k, hk, -, -, hpos⟩ := hS.node hi
+  have h1 : S.commitIndex[posN S (nameOf i)]! ≥ c := ht
+  rw [hpos] at h1
+  have ht' : S.currentTerm[k]! = ((V i).cur.term : Int) := by
+    rw [List.getElem!_eq_getElem?_getD, hk.2.2.1]; rfl
+  have h2 := hS.com.cidxRec k
+  rw [ht'] at h2
+  exact h2.mono_c h1
+
 /-- `RecOk` as the recorded commit of `RecI`. -/
 theorem RecOk.recI {S : State} {T c : Nat} (h : RecOk S T c) : RecI S T c := by
   rcases h with h | ⟨h1, p, hp, h2, h3⟩
@@ -216,7 +230,7 @@ theorem accOk_replyAppendOk (h : sim_replyAppendOk.law) (cfg : Config) (i src : 
     AccOk cfg i v (atNode (nameOf i) (evReply go!"append" (nameOf src) (aeReqOf v.dur.term prev pt ents lci)
         (aeRespOf v.dur.term true) c)) { v with flight := none }
       (.ready (nameOf i) :: .leader (nameOf src) v.dur.term :: w.toks i c)
-      [.fact (ackFactOf i src v.dur.term (prev + ents.length)), .cidx (nameOf i) c]
+      [.fact (ackFactOf i src v.dur.term (prev + ents.length)), .cidx (nameOf i) c, .reci v.dur.term c]
       (ReplyOkA i src v prev pt ents lci c w) := by
   intro S σ V hS hP hR hi hV htok hA
   subst hV
@@ -236,9 +250,16 @@ theorem accOk_replyAppendOk (h : sim_replyAppendOk.law) (cfg : Config) (i src : 
   refine ⟨S', hT, hS', ?_⟩
   intro t ht
   simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
-  rcases ht with rfl | rfl
+  rcases ht with rfl | rfl | rfl
   · exact ht1
   · exact ht2
+  · -- (helper fo) the follower's record at its term: the view's, nothing announced
+    have h3 := reci_of_cidx hS' hi ht2
+    rw [HraftSim.upd_self] at h3
+    have hc : ({ V i with flight := none } : NodeV).cur.term = (V i).dur.term := by
+      unfold NodeV.cur; rw [show ({ V i with flight := none } : NodeV).ann = none from hann]; rfl
+    rw [hc] at h3
+    exact h3
 
 theorem aStable_replyOk (i src : SID) (v : NodeV) (prev pt : Nat) (ents : RLog) (lci c : Nat) (w : CommitWhy) :
     AStableT i v (ReplyOkA i src v prev pt ents lci c w) := by

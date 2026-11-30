@@ -659,6 +659,10 @@ inductive Tok where
   | cidx (n : Str) (c : Int)
   /-- (helper sf) the commit `c` is recorded at a term `≤ T`, or `T` is over (`RecI`; `sendAppend`'s `RecOk`). -/
   | recd (T : Int) (c : Int)
+  /-- (helper fo) the commit `c` is recorded at a term `≤ T` (`RecI`, without `recd`'s "or `T` is over"): minted by a
+  follower's success reply at its term (`cidxRec` with the reply's `Tok.cidx`), so that the leader the follower later
+  becomes can send its commit index (`sendAppend`'s `RecOk`) even once the follower's term is over. -/
+  | reci (T : Int) (c : Int)
 
 /-- The position of the name `n` (`State.pos`, as a `Nat`; `0` off `Server`, never used there). -/
 def posN (S : State) (n : Str) : Nat := (S.pos n).toNat
@@ -691,6 +695,7 @@ def TokOk (S : State) : Tok → Prop
   | .ready n => n ∈ S.ready
   | .cidx n c => S.commitIndex[posN S n]! ≥ c
   | .recd T c => S.over T = true ∨ RecI S T c
+  | .reci T c => RecI S T c
 
 /-! ## Taking a report -/
 
