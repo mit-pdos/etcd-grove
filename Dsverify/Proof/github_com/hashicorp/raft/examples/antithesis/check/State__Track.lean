@@ -83,6 +83,50 @@ theorem vstep_len {V : SSet} {i : Nat} (h : V.length ≤ i) (b : Bool) (x : Str)
   · exact Nat.le_trans (WOps.setAdd_length V x) (by omega)
   · omega
 
+/-- `LeaderCompleteness`'s first loop's predicate (B 692-693). -/
+def lcF1 (o : State) (ct : Int) (newC : List Entry) (j : Nat) : EvalM Bool :=
+  andM (pure (o.role[j]! == leader && decide (ct < o.currentTerm[j]!))) (notM (isPrefix newC (o.log[j]!)))
+
+/-- `LeaderCompleteness`'s second loop's predicate (B 694-696). -/
+def lcF2 (s o : State) (k : Nat) (x : Int × Int) : EvalM Bool :=
+  andM (pure (decide (x.1 < o.currentTerm[k]!)))
+    (notM (do isPrefix (← subSeq s.chain 1 x.2) (o.log[k]!)))
+
+theorem lcb_eq (s o : State) (k : Nat) (adv : Bool) (ct : Int) (newC : List Entry) :
+    s.leaderCompletenessBad o k adv ct newC =
+      (do
+        let c1 ← (if adv then anyM (List.range s.cfg.server.length) (lcF1 o ct newC) else pure false :
+          EvalM Bool)
+        if (!c1 && s.role[k]! != leader && o.role[k]! == leader) = true then anyM s.termLen (lcF2 s o k)
+        else pure c1) := by
+  unfold State.leaderCompletenessBad lcF1 lcF2
+  cases adv <;> simp only [Bool.false_eq_true, ↓reduceIte, bind_pure, pure_bind]
+
+/-- `anyM` on a list's suffix: the next element evaluated, then the rest. -/
+theorem anyM_drop_cons {α : Type} {l : List α} {f : α → EvalM Bool} {n : Nat} {x : α} {r : Bool}
+    (h : anyM (l.drop n) f = .ok r) (hx : l[n]? = some x) :
+    ∃ y, f x = .ok y ∧ (y = true → r = true) ∧ (y = false → anyM (l.drop (n + 1)) f = .ok r) := by
+  rw [List.drop_eq_getElem_cons (List.getElem?_eq_some_iff.1 hx).1] at h
+  rw [(List.getElem?_eq_some_iff.1 hx).2] at h
+  unfold anyM at h
+  obtain ⟨y, hy, h⟩ := bind_ok h
+  refine ⟨y, hy, fun hy1 => ?_, fun hy0 => ?_⟩
+  · subst hy1; simp at h; exact h
+  · subst hy0; simpa using h
+
+theorem anyM_drop_end {α : Type} {l : List α} {f : α → EvalM Bool} {r : Bool}
+    (h : anyM (l.drop l.length) f = .ok r) : r = false := by
+  rw [List.drop_length] at h; unfold anyM at h; simp at h; exact h
+
+theorem trk_trackOut_cfg {s ns o : State} {rc : CommitRec} {k : Nat} {newC : List Entry}
+    (h : s.trackOut ns rc k newC = .ok o) : o.cfg = ns.cfg := by
+  unfold State.trackOut at h
+  simp only at h
+  split at h
+  · obtain ⟨old, -, h⟩ := bind_ok h
+    rw [WOps.pure_ok_eq h]
+  · rw [WOps.pure_ok_eq h]
+
 theorem stp_setInt_len (xs : List Int) (k v : Int) : (setInt xs k v).length = xs.length :=
   WOps.setAt_length xs k v
 
@@ -132,6 +176,7 @@ theorem State.Track.wp_proof
   obtain ⟨newC, hnewC, Ho⟩ := bind_ok Ho
   obtain ⟨ee, hee, Ho⟩ := bind_ok Ho
   obtain ⟨o, hout, Ho⟩ := bind_ok Ho
+  have hocfg : o.cfg = s.cfg := (trk_trackOut_cfg hout).trans Hcfg
   obtain ⟨v, hv, Ho⟩ := bind_ok Ho
   have hs' := WOps.pure_ok_eq Ho
   subst hs'
@@ -452,6 +497,124 @@ theorem State.Track.wp_proof
   have hV2 := vstep_len hV1 b2 go!"StateMachineSafety"
   unfold vstep at hV2
   generalize (if b2 = true then setAdd V1 go!"StateMachineSafety" else V1) = V2 at hV2 ⊢
+  rw [lcb_eq] at hb3
+  obtain ⟨c1, hc1, hb3⟩ := bind_ok hb3
+  iunfold configRO at HCfg
+  icases HCfg with ⟨%gc, #Hgc, #Hsrv, %Hgcr⟩
+  iStructNamedPrefix Hgc "C"
+  ihave %Hsrvl := strsRO_len _ _ $$ Hsrv
+  wpx
+  -- LeaderCompleteness, its first loop
+  wp_join iprop(lc_ptr ↦ c1 ∗ q ↦ go) at next with [lc Hgo] as ⟨lc, Hgo⟩
+  · wp_if_destruct
+    · simp only [decide_eq_true Hif, ite_true] at hc1
+      wpx
+      ihave IH : iprop(∃ (n : w64) (jv : w64), "i" ∷ i_ptr ↦ n ∗ "j" ∷ j_ptr ↦ jv ∗ "lc" ∷ lc_ptr ↦ false ∗
+          "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ s.cfg.server.length ∧
+            anyM ((List.range s.cfg.server.length).drop (sint.nat n)) (lcF1 o rc.t newC) = .ok c1⌝) $$ [i j lc]
+      · iexists _, _
+        iframe
+        ipureintro
+        refine ⟨by decide, by rw [show sint.Z (W64 0) = 0 from rfl]; omega, ?_⟩
+        rw [show sint.nat (W64 0) = 0 from rfl, List.drop_zero]; exact hc1
+      set_option goose.wp.extras true in wp_for IH
+      obtain ⟨hn0, hn1, hany⟩ := Hn
+      set_option goose.wp.extras true in wp_if_destruct
+      · rw [Hsrvl] at Hif
+        have hlt : sint.nat n < s.cfg.server.length := by word
+        have hn1' : sint.nat (n + W64 1) = sint.nat n + 1 := by word
+        have hp0 : 0 ≤ sint.Z (n + W64 1) := by word
+        have hp1 : sint.Z (n + W64 1) ≤ s.cfg.server.length := by word
+        obtain ⟨y, hy, hyt, hyf⟩ := anyM_drop_cons hany (List.getElem?_range hlt)
+        obtain ⟨sv, hsv⟩ : ∃ x, s.cfg.server[sint.nat n]? = some x := ⟨_, List.getElem?_eq_getElem hlt⟩
+        ihave #Hsrv' := Hsrv
+        iunfold strsRO at Hsrv'
+        wp_apply wp_load_index gc.Server' n s.cfg.server sv hn0 hsv $$ [Hsrv']
+        · iexact Hsrv'
+        wpx
+        unfold lcF1 at hy
+        have hro : 0 ≤ sint.Z n ∧ sint.Z n < o.role.length := ⟨hn0, by rw [HWfo.len_role, hocfg]; omega⟩
+        wp_apply wp_load_at go.Role' n _ hn0 $$ [HRoleo]
+        · iapply strsRO_at go.Role' o.role n hro; iexact HRoleo
+        wpx
+        by_cases hr : o.role[sint.nat n]! = leader
+        · rw [show decide (o.role[sint.nat n]! = go!"leader") = true from decide_eq_true hr]
+          wpx
+          icases intsRO_at go.CurrentTerm' o.currentTerm n ⟨hn0, by rw [HWfo.len_currentTerm, hocfg]; omega⟩
+            $$ HCurrentTermo with ⟨%wct, #Hwct, %Hwctv⟩
+          wp_apply wp_load_at go.CurrentTerm' n wct hn0 $$ [Hwct]
+          · iexact Hwct
+          wpx
+          by_cases hct : rc.t < o.currentTerm[sint.nat n]!
+          · rw [decide_eq_true (show sint.Z grc.T' < sint.Z wct by rw [Hgrc.2.1, Hwctv]; exact hct)]
+            simp only [hr, hct, beq_self_eq_true, decide_true, Bool.and_self, pure_ok, andM_ok_true] at hy
+            obtain ⟨ip, hip, hy⟩ := trl_notM hy
+            subst hy
+            wpx
+            icases logsRO_at go.Log' o.log n ⟨hn0, by rw [HWfo.len_log, hocfg]; omega⟩ $$ HLogo with ⟨%lj, #Hlj, #Hllj⟩
+            wp_apply wp_load_at go.Log' n lj hn0 $$ [Hlj]
+            · iexact Hlj
+            wpx
+            wp_apply wp_isPrefix nsl newC lj _ ip $$ [HnewC Hllj]
+            · iframe HnewC Hllj; ipureintro; exact hip
+            wpx
+            cases ip
+            · have hc1t := hyt rfl
+              subst hc1t
+              wpx
+              wp_for_post
+              isplitr
+              · ipureintro; first | rfl | trivial
+              iframe
+            · wpx
+              wp_for_post
+              iframe
+              iexists (n + W64 1), n
+              iframe
+              ipureintro
+              refine ⟨hp0, hp1, ?_⟩
+              rw [hn1']; exact hyf rfl
+          · rw [decide_eq_false (show ¬ sint.Z grc.T' < sint.Z wct by rw [Hgrc.2.1, Hwctv]; exact hct)]
+            simp only [hr, hct, beq_self_eq_true, decide_false, Bool.and_false, pure_ok, andM_ok_false,
+              Except.ok.injEq] at hy
+            subst hy
+            wpx
+            wp_for_post
+            iframe
+            iexists (n + W64 1), n
+            iframe
+            ipureintro
+            refine ⟨hp0, hp1, ?_⟩
+            rw [hn1']; exact hyf rfl
+        · rw [show decide (o.role[sint.nat n]! = go!"leader") = false from decide_eq_false hr]
+          have hr' : (o.role[sint.nat n]! == leader) = false := beq_eq_false_iff_ne.2 hr
+          simp only [hr', Bool.false_and, pure_ok, andM_ok_false, Except.ok.injEq] at hy
+          subst hy
+          wpx
+          wp_for_post
+          iframe
+          iexists (n + W64 1), n
+          iframe
+          ipureintro
+          refine ⟨hp0, hp1, ?_⟩
+          rw [hn1']; exact hyf rfl
+      · have hnx : sint.nat n = s.cfg.server.length := by rw [Hsrvl] at Hif; word
+        rw [hnx] at hany
+        have hc1f : c1 = false := by
+          rw [List.drop_eq_nil_of_le (by simp)] at hany; unfold anyM at hany; simp at hany
+          first | exact hany | exact hany.symm
+        subst hc1f
+        wpx
+        isplitr
+        · ipureintro; first | rfl | trivial
+        iframe
+    · simp only [decide_eq_false Hif, Bool.false_eq_true, ite_false] at hc1
+      have hc1' := WOps.pure_ok_eq hc1
+      subst hc1'
+      wpx
+      isplitr
+      · ipureintro; first | rfl | trivial
+      iframe
   sorry
 
 end proof
