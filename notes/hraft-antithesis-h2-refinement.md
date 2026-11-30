@@ -1555,6 +1555,10 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
 - (helper rxa, 2026-11-30) `rx`: the deployment's tie is real (`γt`, set to raft's `rc.dur.pw` by the per-context
   step) and the flusher's receive lemma with the producer's token is built; the flight invariant, the deposit, the
   idle cell and the reports are not (§8 "Helper rxa", plan `/shared/tmp/i68h2/rxa/PROGRESS.md`).
+- (helper rxb, 2026-11-30) `rx`: the idle cell (step 6) is built: the delivery laws take the idle token
+  `flightR null`, the deliverer holds it across deliveries in its token `dlTok` (a tracer ghost records whether the idle
+  cell's token was taken), `flushReply` takes `dl`. Steps 3b, 2, 4, 5, 7 left (§8 "Helper rxb", plan
+  `/shared/tmp/i68h2/rxb/PROGRESS.md`).
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2700,4 +2704,29 @@ net.http.wp_initialize'`. ~0.25k lines.
 
 **Left**: steps 2, 4-7 (the flight invariant, the deposit through `beforeWrite` to the store laws, the idle cell, the
 reports over `accOk_recv*`/`accOk_reply*`); fo's `aeFol` and fa's `appFol` after it. Estimate ~2k.
+
+### Helper rxb (2026-11-30): `rx` continued: the deliverer's idle token
+
+Branch `hraft-antithesis-h2b-rxb/2026-11-30` (from the lead's `3abb74909e`; shared changes `/shared/tmp/i68h2/rxb/SHARED.md`,
+plan `/shared/tmp/i68h2/rxb/PROGRESS.md`). No axiom, premise of a top-level statement, `sorry` or `TopLevel*` text
+change; kits untouched; `hraft_antithesis_robust_nocrash_of(')` print `propext, Classical.choice, Quot.sound,
+net.http.wp_initialize'`. ~0.2k lines net.
+
+**Built** (step 6, tracer specs, proof-internal):
+- The delivery laws (`aeRxLaw`, `rvRxLaw`, `pvRxLaw`, `tnRxLaw`) take the idle token `tc.flightR null`; the reply's
+  obligation already gives it back.
+- The record of "taken" is a tracer ghost Bool `γd`, not a law on `flightR` (the lead's sketch, the non-null cell holding
+  `flightR f`, cannot refute the deliverer's flush at an idle cell it took itself: in its flush loop the deliverer holds
+  nothing of `flightR`). `nullCell tc γd := ∃ b, γd ½ b ∗ (⌜b⌝ ∨ flightR null)`; the cell in flight holds `γd ½ false`;
+  `replyInv t tc γd`, `isTracer`'s mutex `∃ γd, isMutex fm (replyInv t tc γd)`.
+- `dlTok t tc b` (the deliverer's: `replyMu`, its mutex at `γd`, the other half at `b`, at `true` the idle token): `New`
+  returns it at `true` (the cell idle and taken), `Transport`/`deliver` take it, `deliverOne` takes and returns it (gives the
+  token to the delivery law; at the set, its half at `true` refutes a request in flight, `flightCell_set`).
+- `flushReply`'s spec `∀ dl`, pre `⌜dl = false⌝ ∨ dlTok t tc false`, post `⌜dl = false⌝ ∨ dlTok t tc b`; writers
+  (`beforeWrite`, `observe`) at `false`.
+
+**Left**: steps 3b (the writer's flush takes a sent answer's producer token before the select: a deployment step in
+`flushReply`'s spec at a non-null cell), 2 (the flight invariant, the `dur` pin in `antRV`/`antV_write`), 4-5 (the deposit
+through `beforeWrite` to the store laws), 7 (the reports over `accOk_recv*`/`accOk_reply*`). The deployment's `flightR`
+is still `True`; step 2 makes `flightR null` its idle token. Estimate ~1.8k.
 
