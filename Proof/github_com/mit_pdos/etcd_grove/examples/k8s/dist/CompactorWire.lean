@@ -18,6 +18,7 @@ the machine, `compactorCodec`):
 -/
 module
 
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.Base
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.compactor.LogDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.client.WriterCodecDefs
 
@@ -159,6 +160,90 @@ theorem logsBytes_dec {ls0 ls : List LogM} {n : w64}
   · rw [capped_of _ hl, logsBytes] at h
     obtain ⟨-, h⟩ := encU64_append_inj h
     refine ⟨(logsBody_inj ls0 ls h ?_).symm, hl⟩
+    unfold logsBytes at hl
+    simp only [List.length_append] at hl
+    omega
+  · exfalso
+    simp only [capped, hl, ↓reduceIte] at h
+    have := congrArg List.length h
+    simp only [List.length_nil, List.length_append, encU64_length] at this
+    omega
+
+/-! The decoder's side: `DecOut` reads each log's count `k` from the wire, which need not be its samples'
+number unless the bytes are an encoding (`kmsBody`, `KOk`, `logsBytes_decK`). -/
+
+/-- A log's bytes with the count `k` in place of its samples' number. -/
+def logBytesK (k : w64) (l : LogM) : List w8 :=
+  encU64 k ++ (samplesBody l.samples ++ (encU64 l.stopped ++ (encBool l.get1 ++
+    (encU64 l.rev1 ++ (encBool l.hasKey ++ (encStr l.value ++ (encBool l.get2 ++ encU64 l.rev2)))))))
+
+theorem logBytes_eq_K (l : LogM) : logBytes l = logBytesK (W64 l.samples.length) l := rfl
+
+/-- The decoded logs' bytes, each with the count read. -/
+def kmsBody (kms : List (w64 × LogM)) : List w8 := kms.flatMap (fun p => logBytesK p.1 p.2)
+
+/-- What the decoder knows of a count it read: negative (the loop read nothing), or the samples' number. -/
+def KOk (p : w64 × LogM) : Prop := sint.Z p.1 < 0 ∨ p.1 = W64 p.2.samples.length
+
+theorem kmsBody_nil : kmsBody [] = [] := rfl
+
+theorem kmsBody_snoc (kms : List (w64 × LogM)) (p : w64 × LogM) :
+    kmsBody (kms ++ [p]) = kmsBody kms ++ logBytesK p.1 p.2 := by
+  simp [kmsBody]
+
+theorem logBytesK_length (k : w64) (l : LogM) : (logBytesK k l).length = (logBytes l).length := by
+  simp only [logBytes, logBytesK, List.length_append, encU64_length]
+
+theorem logBytesK_append_inj {k : w64} {l m : LogM} {r r' : List w8} (hk : KOk (k, l))
+    (h : logBytes m ++ r = logBytesK k l ++ r') (hl : (logBytes m ++ r).length < 2 ^ 63) :
+    m = l ∧ r = r' := by
+  have hr : (logBytesK k l ++ r').length < 2 ^ 63 := by rw [← h]; exact hl
+  have hm := hl
+  rw [List.length_append, logBytes_length] at hm
+  rw [List.length_append, logBytesK_length, logBytes_length] at hr
+  have hn : W64 m.samples.length = k := by
+    have h' := h
+    simp only [logBytes, logBytesK, List.append_assoc] at h'
+    exact (encU64_append_inj h').1
+  have hkl : k = W64 l.samples.length := by
+    rcases hk with hk | hk
+    · exfalso; rw [← hn] at hk; simp only at hk; word
+    · exact hk
+  rw [hkl, ← logBytes_eq_K] at h
+  exact logBytes_append_inj h (by omega)
+
+theorem kmsBody_inj : ∀ (ms : List LogM) (kms : List (w64 × LogM)), (∀ p ∈ kms, KOk p) →
+    logsBody ms = kmsBody kms → (logsBody ms).length < 2 ^ 63 → kms.map Prod.snd = ms
+  | [], [], _, _, _ => rfl
+  | [], p :: kms, _, h, _ => by
+    exfalso
+    have := congrArg List.length h
+    simp only [logsBody, kmsBody, List.flatMap_nil, List.flatMap_cons, List.length_nil, List.length_append,
+      logBytesK_length] at this
+    have := logBytes_pos p.2
+    omega
+  | m :: ms, [], _, h, _ => by
+    exfalso
+    have := congrArg List.length h
+    simp only [logsBody, kmsBody, List.flatMap_nil, List.flatMap_cons, List.length_nil, List.length_append] at this
+    have := logBytes_pos m
+    omega
+  | m :: ms, p :: kms, hk, h, hl => by
+    simp only [logsBody, kmsBody, List.flatMap_cons] at h hl
+    obtain ⟨he, h'⟩ := logBytesK_append_inj (hk p List.mem_cons_self) h hl
+    have ih := kmsBody_inj ms kms (fun q hq => hk q (List.mem_cons_of_mem _ hq)) h'
+      (by simp only [List.length_append] at hl; simp only [logsBody]; omega)
+    simp only [List.map_cons, he, ih]
+
+/-- **A decoding of the logs' wire bytes** (`logsBytes_dec`'s, with the counts read). -/
+theorem logsBytes_decK {ls0 : List LogM} {kms : List (w64 × LogM)} {n : w64}
+    (h : capped (logsBytes ls0) = encU64 n ++ kmsBody kms ++ []) (hk : ∀ p ∈ kms, KOk p) :
+    kms.map Prod.snd = ls0 ∧ (logsBytes ls0).length < 2 ^ 63 := by
+  rw [List.append_nil] at h
+  by_cases hl : (logsBytes ls0).length < 2 ^ 63
+  · rw [capped_of _ hl, logsBytes] at h
+    obtain ⟨-, h⟩ := encU64_append_inj h
+    refine ⟨kmsBody_inj ls0 kms hk h ?_, hl⟩
     unfold logsBytes at hl
     simp only [List.length_append] at hl
     omega
