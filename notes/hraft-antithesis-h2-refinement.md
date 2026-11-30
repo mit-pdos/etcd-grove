@@ -1069,6 +1069,43 @@ So the remaining laws are blocked on raft-side exports (1., 2., 3.) and on two c
 kits trivial: `True` hooks), but 1. and 2. change `winRes`/`obsArg`, every write window's construction (~7 window laws and
 `runCandidate`), est. 0.8-1.5k lines raft-side; **the lead's decision**.
 
+### Helper rf (2026-11-30): `repFits`' inputs, and the fail and role reports' fit
+
+Branch `hraft-antithesis-h2b-rf/2026-11-30`. dl's three inputs and the stored candidate, approved by the coordinator
+(proof-internal raft; kits trivial); shared-definition changes listed in `/shared/tmp/i68h2/rf/SHARED.md`, the
+packet entries (Today/With/Why/Risk) in `/shared/tmp/i68h2/rf/PACKET.md`. No axiom, `sorry`, premise of a top-level
+statement or `TopLevel*` text change.
+
+1. **The peer is a server** (raft's transport contract, `iface/Net.lean`): `isTransport`'s `AppendEntries`,
+   `RequestVote`, `RequestPreVote`, `TimeoutNow` are at `(j, j)` (no `∀ id`): raft calls them with a configuration
+   server's `ID = Address` (`srvsOkIn`), and `leadershipTransfer` (whose spec lost its `id`) at `(j, j)`. The kit's
+   `isTransport` instantiates `id := j`; the tracer's four wrapper specs are at `(j, j)` with `isSrv tc.γ j`, and
+   `aeLaw`/`rvLaw`/`pvLaw`/`tnLaw` quantify over the server `j` (`isSrv tc.γ j -∗`, `nameV j`); the AE fail law
+   also takes the request's `aeReq` (for its entries).
+2. **The batch bound**: `gprot.aeValid` (so `aeReq`, and the follower's store window, whose `pendHyps` is
+   `aeValid`) carries `|ents| ≤ 64` (`setNewLogs`' post: its loop cuts at `MaxAppendEntries ≤ 64`); a leader's
+   store window carries `|es| ≤ 65` (`winPure`'s `.app`: Go's group commit takes `MaxAppendEntries` more futures
+   after the first, so a batch is `MaxAppendEntries + 1`; `dispatchLogs` takes `|fs| ≤ 65`, `leaderLoop` proves it).
+3. **The command data** (the coordinator's "client predicate on `Raft.Apply`'s commands", realized in the operation
+   token instead of a new `Raft.Apply` premise): `GNames.cp` (a pure parameter of the run, `alloc_names`' `cp`,
+   default `True`); `opTok γ d n` carries `⌜γ.cp d⌝` (`opTok_new` takes it); gprot's `OpsG` keeps `OpsCp` (every
+   token in the invariant satisfies `cp`), so `llogIdx_cp`: every command of every leader log does. The kit: `HK.cpLe
+   : ∀ n d, |d| ≤ 1000 → (γs n).cp d` (`True` for its protocols), `kit_register` takes `γ.cp d`, `apply_dep` the
+   datum's `|d| ≤ 1000` from `Sys.try`'s premise (Go's `command(c, seq, x)`: a byte, `opID`'s 8, a put's 8). The
+   deployment allocates with `antCp` (`|d| ≤ 1000`, `Proto/Defs.lean`; `antPre_start`'s `⌜γg.cp = antCp⌝`).
+   `Raft.Apply`'s, `ApplyLog`'s and `API.Apply`'s spec texts are unchanged (no API parameter needed).
+4. **The stored candidate**: `gprot.candIs_srv` (a candidate is a server; `stWin`'s `LastVoteCand` write carries
+   the candidate's `candIs`), beside `srvOwn_vcand`.
+5. **The fit** (`TracerLaws.lean`): `AntSizes ac` (servers' and nodes' IDs ≤ 64 bytes, `γg.cp d → |d| ≤ 1000`;
+   `antSizes_of` from `sidsUpTo`, `ids = srvs`, `cp = antCp`), size lemmas (`typeNameV_len`, `nameV_len`,
+   `entN_entOf`, `logN_entsOf`, `evBoundN_rpc`, `repFits_name`), `repFits_fail`, `repFits_role`, `isSrv_len`,
+   `aeReq_len`, `logWin_store_fit` (a `StoreLogs` window's batch: ≤ 65 entries, commands within `cp`), `emitStep_pre`.
+   **`ant_failLaws` no longer takes `repFits`** (it takes `AntSizes`, `tc.γ = ac.γg` and `gprot.Inv ac.γg`), nor
+   **tv's `ant_syncLaw`** (`AntSizes`). The other laws' fit follows the same way once they are discharged: a send or
+   return as the fail (`repFits_fail`'s pattern), a `log.store` from `logWin_store_fit`, a receive from the wire's
+   `aeReq` (its `snd`: the deployment's `wa` must say the sender is a server, open), a `LastVoteCand` set from
+   `candIs_srv`.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 Raft side (proof-internal, the approved hook class; no statement text change):
@@ -1092,7 +1129,9 @@ no `Shutdown` in `obsLaw`), the stores' own-ghost (replies, boot), the FSM posit
 Tracer laws (helper dl): ~~the sink counter's bound~~ (receipts, `antR`), the generic report step (`ant_emitStep(S)`),
 `repFits_of` (sizes), the `rpc.fail` laws (over `repFits`) done; left: the view-raft coupling in the report state (every
 other law), the boot path, and `repFits`' three inputs (peer `id = j`, the batch bound in `aeReq`/log windows, a command
-data bound): "Helper dl".
+data bound): "Helper dl". **repFits' inputs done (helper rf)**: the fail and role reports fit (`AntSizes`); the
+other reports' fit from rf's lemmas when their laws are discharged (a receive's sender name needs the wire `wa` to
+say `snd` is a server).
 Then: the server program (`Server`/`server`), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`), `Proof/.../antithesis/TopLevelRobustness.lean`.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); open: who draws (the start has no receipt: `collShare`'s `P.G` cannot come from the start), the admin's context over a fixed configuration (`γsOk`'s `cfgFixed = false`), the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4).
 

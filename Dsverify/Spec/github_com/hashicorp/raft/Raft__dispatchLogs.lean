@@ -34,7 +34,7 @@ abbrev github_com.hashicorp.raft.Raft.dispatchLogs.spec : Prop :=
     (fs : List Loc),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      mainOwnAt r γ rc i s stLeader ∗ leaderOwnC r γ rc i s.term s.log ∗
-     sl ↦*{dq} fs ∗ ⌜fs ≠ []⌝ ∗ ([∗list] f ∈ fs, dispP γ rc i f) }}
+     sl ↦*{dq} fs ∗ ⌜fs ≠ [] ∧ fs.length ≤ 65⌝ ∗ ([∗list] f ∈ fs, dispP γ rc i f) }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"dispatchLogs")) (Val #sl))
   {{ RET #(); ∃ s' : SState, mainOwnAt r γ rc i s' stLeader ∗
       ⌜s'.term = s.term ∧ s.log.length < s'.log.length⌝ ∗

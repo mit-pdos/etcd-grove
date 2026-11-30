@@ -564,6 +564,97 @@ theorem ant_failLaws (ac : AntCtx GF) (tc : TracerCtx GF) (k : Nat) (i : SID) (h
       (repFits_fail _ _ _ _ _ hn (by decide) (hpv j h1) hq0)
     iexact Hinv
 
+
+/-- (helper rf) **A log store write's batch fits**: the entries raft's window for a `StoreLogs` stores are at most
+65 (a leader's batch, `winPure`; a follower's at most 64, `aeValid`; a configuration entry alone), and each command
+among them satisfies the clients' predicate (a leader's from its operation token, `opTok`; a follower's from the
+leader log, `llogIdx_cp`). The window is given back. -/
+theorem logWin_store_fit (γ : gprot.GNames) (rc : github_com.hashicorp.raft.RCtx GF) (i : SID) (first : Nat)
+    (es : RLog) :
+    gprot.Inv (GF := GF) γ ∗ github_com.hashicorp.raft.logWin γ rc i (.store first es) ⊢
+      |={⊤}=> github_com.hashicorp.raft.logWin γ rc i (.store first es) ∗
+        ⌜es.length ≤ 65 ∧ ∀ e ∈ es, e.kind = github_com.hashicorp.raft.proto.kCommand → γ.cp e.data⌝ := by
+  iintro ⟨#Hg, Hw⟩
+  iunfold github_com.hashicorp.raft.logWin at Hw
+  icases Hw with (⟨%s, %p, %hp, Hd, Hr⟩ | ⟨%mn, %mx, %h, -⟩)
+  rotate_left
+  · cases h
+  cases p with
+  | app es' =>
+    simp only [github_com.hashicorp.raft.pendLogOk, github_com.hashicorp.raft.LogOp.store.injEq] at hp
+    obtain ⟨rfl, rfl⟩ := hp
+    iunfold github_com.hashicorp.raft.winRes at Hr
+    icases Hr with ⟨Hpw, Hv, ⟨%D, %g, Hst, %hw⟩, Hh, Hr⟩
+    iunfold github_com.hashicorp.raft.pendHyps at Hh
+    icases Hh with ⟨Hl, Hrc, Hops⟩
+    ihave ⟨Hops, %hc⟩ := gprot.opToks_cp γ _ $$ Hops
+    imodintro
+    isplitl
+    · iunfold github_com.hashicorp.raft.logWin
+      ileft
+      iexists s, .app es
+      iframe Hd
+      isplitr; · ipureintro; simp [github_com.hashicorp.raft.pendLogOk]
+      iunfold github_com.hashicorp.raft.winRes
+      iframe Hpw Hv Hr
+      isplitl [Hst]
+      · iexists D, g; iframe Hst; ipureintro; exact hw
+      simp only [github_com.hashicorp.raft.pendHyps]
+      iframe Hl Hrc Hops
+    · ipureintro
+      refine ⟨hw.2, fun e he hk => hc e (List.mem_filter.mpr ⟨he, by simp [hk]⟩)⟩
+  | cfg e k pp =>
+    simp only [github_com.hashicorp.raft.pendLogOk, github_com.hashicorp.raft.LogOp.store.injEq] at hp
+    obtain ⟨rfl, rfl⟩ := hp
+    iunfold github_com.hashicorp.raft.winRes at Hr
+    icases Hr with ⟨Hpw, Hv, HD, Hh, Ha, %hpre, Hr⟩
+    imodintro
+    isplitl
+    · iunfold github_com.hashicorp.raft.logWin
+      ileft
+      iexists s, .cfg e k pp
+      iframe Hd
+      isplitr; · ipureintro; simp [github_com.hashicorp.raft.pendLogOk]
+      iunfold github_com.hashicorp.raft.winRes
+      iframe
+      ipureintro; exact hpre
+    · ipureintro
+      refine ⟨by simp, fun e' he' hk => ?_⟩
+      simp only [List.mem_singleton] at he'
+      subst he'
+      have := hpre.2.1
+      rw [hk] at this
+      exact absurd this (by decide)
+  | fstore prev pt ents lci j lc snd =>
+    simp only [github_com.hashicorp.raft.pendLogOk, github_com.hashicorp.raft.LogOp.store.injEq] at hp
+    obtain ⟨rfl, rfl⟩ := hp
+    iunfold github_com.hashicorp.raft.winRes at Hr
+    icases Hr with ⟨Hpw, Hv, HD, Hh, Hr⟩
+    iunfold github_com.hashicorp.raft.pendHyps at Hh
+    ihave #Hv' : gprot.aeValid γ s.term prev pt ents lci $$ [Hh]
+    · iexact Hh
+    ihave %hl := gprot.aeValid_len γ s.term prev pt ents lci $$ Hv'
+    ihave #He := gprot.aeValid_ents γ s.term prev pt ents lci $$ Hv'
+    imod gprot.llogIdx_list_cp γ ⊤ CoPset.subseteq_top s.term ents (fun j => prev + 1 + j) $$ [Hg He] with %hc
+    · iframe Hg He
+    imodintro
+    isplitl
+    · iunfold github_com.hashicorp.raft.logWin
+      ileft
+      iexists s, .fstore prev pt ents lci j lc snd
+      iframe Hd
+      isplitr; · ipureintro; simp [github_com.hashicorp.raft.pendLogOk]
+      iunfold github_com.hashicorp.raft.winRes
+      iframe
+      simp only [github_com.hashicorp.raft.pendHyps]
+      iexact Hv'
+    · ipureintro
+      refine ⟨by simp only [List.length_drop]; omega, fun e he hk => hc e (List.mem_of_mem_drop he) hk⟩
+  | trunc => simp [github_com.hashicorp.raft.pendLogOk] at hp
+  | discard => simp [github_com.hashicorp.raft.pendLogOk] at hp
+  | vote => simp [github_com.hashicorp.raft.pendLogOk] at hp
+  | term => simp [github_com.hashicorp.raft.pendLogOk] at hp
+
 end laws
 
 end HraftAnt
