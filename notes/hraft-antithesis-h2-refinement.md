@@ -8,7 +8,9 @@ Go = `examples/dsverify/hraft/examples/antithesis/` and the fork's `raft.go`.
 
 ## 0. Conclusions
 
-1. **The statement is false for the tracer as translated today (two races; fix in Go before any proof).**
+1. **The statement was false for the tracer as first translated (two races), fixed in Go 2026-11-30
+   (lead, commit "the tracer's role races": every outgoing call waits for `Attach`, every report point
+   reports the role first, read under `roleMu`).**
    Both leave the checker with `role[n] = follower` while raft is a candidate, so with pre-vote on the
    candidate's `rpc.send prevote` adds no fact (B 319-321), its voters' grants add no `pregrant` (B 364),
    and its election's `stable.set CurrentTerm` is `StartElection` with `MayStartElection` false: REJECTED,
