@@ -24,7 +24,7 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*Raft).setCurrentTerm`: Persists the term (stable store) and stores it in the `currentTerm` atomic, where the protocol step happens. (hraft_robust L0, R1 §2.3) The step is `tp`, adopting `t` (`setTerm_upd`, with `termOk`) or an election (`electTerm_upd`, with a receipt); from `SetUint64`'s commit point to the atomic store it is pending in `srvDurInv` (fired by a crash). -/
+/-- `(*Raft).setCurrentTerm`: Persists the term (stable store) and stores it in the `currentTerm` atomic, where the protocol step happens. (hraft_robust L0, R1 §2.3) The step is `tp`, adopting `t` (`setTerm_upd`, with `termOk`) or an election (`electTerm_upd`, with a receipt); from `SetUint64`'s commit point to the atomic store it is pending in `srvDurInv` (fired by a crash). (#68 H2b, helper ev) An election gets back from the stable store the client's term and vote tokens of the election (`winPost`), which `electSelf` passes to its own vote and its vote requests. -/
 abbrev github_com.hashicorp.raft.Raft.setCurrentTerm.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (sst : StableAbs) (g : w64) (t : w64)
     (tp : TermPend) (st : w32),
@@ -42,7 +42,8 @@ abbrev github_com.hashicorp.raft.Raft.setCurrentTerm.spec : Prop :=
       (match tp with
         | .set _ => iprop(True)
         | .elect => iprop(candIs γ i (s.term + 1) s.log.length (lastTerm s.log) ∗
-            pubOwn γ i (s.term + 1) 0 ∗ ccfgOwn γ i (s.term + 1) 0 ∗ ccfgOwn γ i (s.term + 1) 0)) }}
+            pubOwn γ i (s.term + 1) 0 ∗ ccfgOwn γ i (s.term + 1) 0 ∗ ccfgOwn γ i (s.term + 1) 0 ∗
+            rc.hk.net.term i (s.term + 1) ∗ rc.hk.net.vote i (s.term + 1) s.log.length (lastTerm s.log))) }}
 
 end spec
 

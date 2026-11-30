@@ -8,7 +8,7 @@ The vocabulary of the specs of `tracer/stores.go`'s `tracedStable` and `tracedLo
 that the write is announced (`Ar op`) and give back the client's evidence that it was made (`Cl op`); the
 wrappers sit over the kit's stores (`isStableStore`, `isLogStore`: no tokens).
 
-* `isTStable s tc x own Ws Ar Cl` / `isTLogs s tc x own Wl Ar Cl` (persistent): a wrapper of the store `x`
+* `isTStable s tc x own Ws Wb Ar Cl` / `isTLogs s tc x own Wl Ar Cl` (persistent): a wrapper of the store `x`
   (whose contents raft sees as `own`, its writes lending raft's windows `Ws`/`Wl`), reporting through the
   tracer of `tc`, with the caller's laws;
 * **the caller's write laws** (helper tw's `emitStep` style; the hypotheses the protocol's `Proto/` lemmas
@@ -87,15 +87,16 @@ variable [rsem : github_com.hashicorp.raft.Assumptions]
 /-- **A stable store write's report** (the caller's step): with raft's window for `op`, (helper rp) first the
 wrapper's role sync (`beforeWrite`'s `syncArgPre`, made unless `pre`, `NewRaft`'s own writes; the caller's `P` after it:
 e.g. the window with the role reported pinned to it), then the report of `op` (`stEvV`), which gives back the
-window, the armed token, and the step from the made token back to the report state. (helper sl) A write not
-waiting for `Attach` (`pre`) is `CurrentTerm` set to the tracer's `bootTerm` `b0` (`SetUint64`'s condition). -/
-def stWriteLaw (tc : TracerCtx GF) (b0 : w64) (Ws Ar Cl : StableOp → IProp GF) : IProp GF :=
+window (helper ev: as raft takes it back, `Wb`), the armed token, and the step from the made token back to the report
+state. (helper sl) A write not waiting for `Attach` (`pre`) is `CurrentTerm` set to the tracer's `bootTerm` `b0`
+(`SetUint64`'s condition). -/
+def stWriteLaw (tc : TracerCtx GF) (b0 : w64) (Ws Wb Ar Cl : StableOp → IProp GF) : IProp GF :=
   iprop(□ ∀ (op : StableOp) (pre : Bool), ⌜pre = true → op = .setU (go!"CurrentTerm" : List w8) b0⌝ -∗
     Ws op -∗ ∃ P : IProp GF, syncArgPre tc pre P ∗
-    (P -∗ ∀ r : Nat, emitStep tc.sc (stEvV op) r (fun r' => iprop(Ws op ∗ Ar op ∗ (Cl op ={⊤}=∗ tc.sc.R r')))))
+    (P -∗ ∀ r : Nat, emitStep tc.sc (stEvV op) r (fun r' => iprop(Wb op ∗ Ar op ∗ (Cl op ={⊤}=∗ tc.sc.R r')))))
 
-instance stWriteLaw_persistent (tc : TracerCtx GF) (b0 : w64) (Ws Ar Cl : StableOp → IProp GF) :
-    Persistent (stWriteLaw (GF := GF) tc b0 Ws Ar Cl) := by
+instance stWriteLaw_persistent (tc : TracerCtx GF) (b0 : w64) (Ws Wb Ar Cl : StableOp → IProp GF) :
+    Persistent (stWriteLaw (GF := GF) tc b0 Ws Wb Ar Cl) := by
   unfold stWriteLaw; infer_instance
 
 /-- **A log store append's report** (the caller's step): with raft's window for a non-empty `StoreLogs` of
@@ -130,15 +131,15 @@ instance logDelLaw_persistent (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF
 /-- **A `*tracedStable`** over the store `x` (`isStableStore`), reporting through the tracer of `tc` (its
 `bootTerm` read-only, as `Boot` left it), with the caller's laws. -/
 def isTStable (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : StableAbs → IProp GF)
-    (Ws Ar Cl : StableOp → IProp GF) : IProp GF :=
+    (Ws Wb Ar Cl : StableOp → IProp GF) : IProp GF :=
   iprop(∃ (t : Loc) (γa : ChanNames) (b0 : w64),
     s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable, go!"inner"] ↦□ GoInterface.ok x ∗
     s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable, go!"t"] ↦□ t ∗
     isTracer t tc γa ∗
     t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"bootTerm"] ↦□ b0 ∗
-    isStableStore x own Ws ∗ syncLaw tc ∗ stWriteLaw tc b0 Ws Ar Cl)
+    isStableStore x own Wb ∗ syncLaw tc ∗ stWriteLaw tc b0 Ws Wb Ar Cl)
 
-instance isTStable_persistent s tc x own Ws Ar Cl : Persistent (isTStable (GF := GF) s tc x own Ws Ar Cl) := by
+instance isTStable_persistent s tc x own Ws Wb Ar Cl : Persistent (isTStable (GF := GF) s tc x own Ws Wb Ar Cl) := by
   unfold isTStable; infer_instance
 
 /-- **A `*tracedLogs`** over the store `x` (`isLogStore`), reporting through the tracer of `tc`, with the

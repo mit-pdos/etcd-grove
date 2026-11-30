@@ -2580,11 +2580,12 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗ tpRes γ (some tp) -∗
       pendAnn rc.hk i s (.term tp) -∗ winElect γ rc i s (.term tp) -∗
       ghostVar rc.dur.role (1 : Qp).half st -∗
-      (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvVP rc s (some tp) none -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ winPost rc.hk i s (.term tp) -∗
+        ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvVP rc s (some tp) none -∗
         stVS rc { D with ints := D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) } g
           ={⊤ \ ↑storeN}=∗ Ψ) -∗
       |==> (stWin γ rc i (.setU (go!"CurrentTerm" : List w8) (W64 tv)) ∗
-      (stWin γ rc i (.setU (go!"CurrentTerm" : List w8) (W64 tv)) -∗
+      (stWinB γ rc i (.setU (go!"CurrentTerm" : List w8) (W64 tv)) -∗
         |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ D0 : StableAbs, rc.ownS D0 ∗
           (rc.ownS { D0 with ints := D0.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) } ∗
             rc.hk.img.ar i (.setU (go!"CurrentTerm" : List w8) (uint.nat (W64 tv)))
@@ -2606,16 +2607,16 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
   · iunfold stWin; ileft; iexists s, (Pend.term tp); iframe HW; ipureintro
     rcases ht with ⟨rfl, _⟩ | ⟨rfl, rfl, -⟩ <;> rfl
   iintro HW
-  iunfold stWin at HW
-  icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%vb, %s0, %hop, -⟩ | ⟨%kb, %v, %D', %g', %hop, Hq3, Hpw3⟩)
+  iunfold stWinB at HW
+  icases HW with (⟨%s', %p', %hok, HW, #Hpost⟩ | ⟨%vb, %s0, %hop, -⟩ | ⟨%kb, %v, %D', %g', %hop, Hq3, Hpw3⟩)
   rotate_left
   · cases hop.1
   · icombine Hpw3 Hpw gives %h
     exact absurd h.2 (by simp)
   ihave ⟨%heq, Hpw, Hv, Hst, Htp, -, -, Hro, -⟩ := winRes_back γ rc i s s' (.term tp) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
-  ihave Hk := Hk $$ Hro
   obtain ⟨rfl, rfl⟩ := heq
+  ihave Hk := Hk $$ Hro Hpost
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.term tp)) $$ Hpw
   iapply (stableWrite_auH γ rc i (fun D0 => { D0 with ints := D0.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) })
     (.setU (go!"CurrentTerm" : List w8) (uint.nat (W64 tv)))
@@ -2700,7 +2701,7 @@ theorem set_voteCand_win {st : w32} (s : SState) (D : StableAbs) (g : w64) (c : 
       (ghostVar rc.dur.role (1 : Qp).half st -∗ srvV rc s -∗ stVS rc { D with bytes := D.bytes.insert (go!"LastVoteCand" : List w8) c } g
         ={⊤ \ ↑storeN}=∗ Ψ) -∗
       stWin γ rc i (.set (go!"LastVoteCand" : List w8) c) ∗
-      (stWin γ rc i (.set (go!"LastVoteCand" : List w8) c) -∗
+      (stWinB γ rc i (.set (go!"LastVoteCand" : List w8) c) -∗
         |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ D0 : StableAbs, rc.ownS D0 ∗
           (rc.ownS { D0 with bytes := D0.bytes.insert (go!"LastVoteCand" : List w8) c } ∗
             rc.hk.img.ar i (.set (go!"LastVoteCand" : List w8) c)
@@ -2717,6 +2718,7 @@ theorem set_voteCand_win {st : w32} (s : SState) (D : StableAbs) (g : w64) (c : 
     · iexists li, lt; iframe Hcand Ha; ipureintro; exact hu
     iexists st; iexact Hro2
   iintro HW
+  ihave HW := stWinB_stWin γ rc i _ $$ HW
   iunfold stWin at HW
   icases HW with (⟨%s', %p', %hok, -⟩ | ⟨%vb, %s', %hop, Hv2, -, %st', Hro2⟩ | ⟨%kb, %v, %D', %g', %hop, -⟩)
   · exfalso
@@ -2812,7 +2814,7 @@ theorem setUint64_vote_win {st : w32} (s : SState) (c : SID) (li lt : Nat) (D : 
         stVS rc { D with ints := D.ints.insert (go!"LastVoteTerm" : List w8) (W64 s.term) } g -∗
         voteIs γ i s.term c ={⊤ \ ↑storeN}=∗ Ψ) -∗
       |==> (stWin γ rc i (.setU (go!"LastVoteTerm" : List w8) (W64 s.term)) ∗
-      (stWin γ rc i (.setU (go!"LastVoteTerm" : List w8) (W64 s.term)) -∗
+      (stWinB γ rc i (.setU (go!"LastVoteTerm" : List w8) (W64 s.term)) -∗
         |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ D0 : StableAbs, rc.ownS D0 ∗
           (rc.ownS { D0 with ints := D0.ints.insert (go!"LastVoteTerm" : List w8) (W64 s.term) } ∗
             rc.hk.img.ar i (.setU (go!"LastVoteTerm" : List w8) (uint.nat (W64 s.term)))
@@ -2826,6 +2828,7 @@ theorem setUint64_vote_win {st : w32} (s : SState) (c : SID) (li lt : Nat) (D : 
   isplitl [HW]
   · iunfold stWin; ileft; iexists s, (Pend.vote c li lt); iframe HW; ipureintro; rfl
   iintro HW
+  ihave HW := stWinB_stWin γ rc i _ $$ HW
   iunfold stWin at HW
   icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%vb, %s0, %hop, -⟩ | ⟨%kb, %v, %D', %g', %hop, Hq3, Hpw3⟩)
   rotate_left

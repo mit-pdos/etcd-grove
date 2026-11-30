@@ -1538,6 +1538,9 @@ Helper la: ~~`PvSendH`~~ (raft's `pvOwn` transport premise, `rc.pvd = !preVote` 
 Helper mx: `AeSendH`'s `Tok.recd` proved from `lci`'s provenance but the follower case (`ant_aeWhy`: `0`, a leader commit
 of `T' ≤ T` by its quorum's acks, boot refuted); `AeSendH` keeps `Tok.leader`/`Tok.term` (lb's); the follower case is the
 open field `aeFol` (`AeFolH`, "Helper mx").
+Helper ev: ~~`RvSendH`~~ (raft carries the election's tokens: the window given back, `stWinB`); the store law's election
+and own-vote windows proved (`ant_stElect`, pre-vote off or a pre-election won); `stWinRest` is now only the
+leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight design) ("Helper ev").
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2425,3 +2428,39 @@ kits and the antithesis tree build; the axioms are unchanged. Left: C2'/C3'' (it
 `/shared/tmp/i68h2/fl/PROGRESS.md`; main holds `pw` whole at every `Respond`, so `respLaw` keeping half of it also
 stops raft's own windows until `sentLaw` gives it back), the compaction disjunct, the client.
 
+
+### Helper ev (2026-11-30): the election windows and `rvSend` discharged; the transfer's election left
+
+Branch `hraft-antithesis-h2b-ev/2026-11-30` (on the lead's `2fbcf5ef0c`; shared changes `/shared/tmp/i68h2/ev/SHARED.md`,
+hook-class packet `/shared/tmp/i68h2/ev/PACKET.md`). No axiom, premise of a top-level statement, `sorry` or `TopLevel*`
+text change; `hraft_robust`/`hraft_nocrash_robust` (and `hraft_antithesis_robust_nocrash_of(')`) print `propext,
+Classical.choice, Quot.sound, net.http.wp_initialize'`, as before. ~0.6k lines (594 inserted, 238 deleted, 39 files).
+VM-built: raft `Link`, hraftnet `TopLevelRobustness`/`TopLevelWitness`, snapstore `Link`, antithesis
+`Link`/`TopLevelRobustness`/`SrvLawsLinked`; `etc/tier-check.py --check` ok.
+
+**Done.**
+1. **The channel (la's §2, as the window given back).** `isStableStoreH x own Ws Wb Ar Cl`: a write lends `Ws op`, the
+   store gives back `Wb op`. Raft's `Wb` is `stWinB` (`stWin` whose first disjunct carries `winPost`: for `.term
+   .elect`, the client's `hk.net.term i (s.term+1) ∗ hk.net.vote i (s.term+1) |s.log| (lastTerm s.log)`, else `True`).
+   `setUint64_term_win` hands `winPost` to its continuation, `setCurrentTerm`'s `.elect` post returns the two tokens,
+   `electSelf` passes them to its own vote (`pendAnn`'s vote is now `hk.net.vote c s.term li lt` for every `c`, the
+   `⌜c = i⌝` disjunct gone) and to `RequestVote` (a transport premise after `rvOwn`). Kits: `isStableStore_trivW`
+   (trivial hooks: `winPost` is `True`); the kit transport ignores the tokens.
+2. **`rvSend` discharged**: `rvLaw`'s send step takes the two tokens, the traced `RequestVote` passes them;
+   `RvSendH` and `AntOpenAt.rvSend` deleted (`ant_rvSend` proves `sim_sendVote` from the vote fact itself).
+3. **The own vote's writes** are the other votes' (`ant_stVoteTerm`, `ant_stVoteCand` without `c ≠ i`).
+4. **The election's term write** (`ant_stElect`, `accOk_stableSetElectT`: also mints `Tok.term i (T)`): the role
+   reported candidate from the deposit (`winRoleOk`; a `pre` write is the boot term's `1`, never `s.term+1 ≥ 2`), and
+   the checker's guard from raft's `electWhy` (`ant_electQ`): pre-vote disabled (`rc.pvd = true`, so `preVote =
+   false` by the per-context premise, now `SlHyp.hpvd`), or a pre-election won: raft's `pvQuorum` now carries
+   `llogPre γ (lastTerm L) L` of its log (`runCandidate` reads it at its start), so under `cfgFixed` its quorum `G` is
+   among the servers and a majority (gprot `fixed_quorum_pre`, `llogPre_fixed_quorum`); `Q = G \ {i}` with each
+   pre-grant token from `pgAnn`'s response annotation (`SlHyp.hresp`). The minted vote fact and term token go back to
+   raft in the window (`stWinB`). Both values of `preVote` are covered.
+
+**Left.** `AntOpenAt.stWrite` at `stWinRest`, now only the election of a leadership transfer (`electWhy`'s TimeoutNow
+token `rc.hk.net.tn i`, pre-vote on): `sim_stableSetElect` needs the view's `xfer` (the binding's `transfer`), which
+only the TimeoutNow's `rpc.recv` report (`tnIn`) and the following `role candidate` report set, and nothing ties
+raft's `candidateFromLeadershipTransfer` to the stint the view is in: the receive's reports (`rxLaws`, helper fl's
+flight design). For lc: the election's acceptance (`ant_stElect`'s `hC`) is where a client record of the last
+election write could be set.

@@ -468,7 +468,9 @@ theorem server.wp_proof
     (stWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int)))) $$ Hstb
   ihave #HLS2 := isLogStore_triv _ _ _ (sidOf (W64 (j : Int))) $$ HLS2
-  ihave #HST2 := isStableStore_triv _ _ _ (sidOf (W64 (j : Int))) $$ HST2
+  ihave #HST2 := isStableStore_trivW _ _ (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn }
+    (sidOf (W64 (j : Int))) rfl $$ HST2
   -- the snapshot store's contract at raft's close obligation for the armed context
   ihave #HSS := HSS $$ %(snapWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int))))

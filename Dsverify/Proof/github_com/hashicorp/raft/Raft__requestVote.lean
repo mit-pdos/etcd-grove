@@ -534,7 +534,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
   wp_auto
   -- (8) grant: the protocol step `grantVote` at `persistVote`
   ihave #HaV : pendAnn rc.hk i { s with term := T } (.vote c li lt) $$ []
-  · unfold pendAnn; iright; iexact HannV
+  · unfold pendAnn; iexact HannV
   wp_apply wp_persistVote r γ rc i { s with term := T } sst1 g rq.Term' cb c li lt
     $$ [$Hr $Hs $Hpw $HS $Hcb $Hci $Hst $HaV] as ⟨Hs, Hpw, #Hvote, Hst, HS⟩
   · ipureintro; exact ⟨HTe, Hvlt, Hup⟩

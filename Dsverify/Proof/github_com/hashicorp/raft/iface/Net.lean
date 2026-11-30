@@ -803,7 +803,8 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
     □ (∀ (j : SID) (args resp : Loc) (rq : RequestVoteRequest)
           (rp0 : RequestVoteResponse) (dq : DFrac) (c : SID) (T li lt : Nat) (tid : Nat)
           (Φ : val → IProp GF),
-        isSrv γ j -∗ args ↦{dq} rq -∗ rvReq γ rq c T li lt -∗ ⌜rvOwn i c T li lt⌝ -∗ resp ↦ rp0 -∗ rtok tid -∗
+        isSrv γ j -∗ args ↦{dq} rq -∗ rvReq γ rq c T li lt -∗ ⌜rvOwn i c T li lt⌝ -∗
+        hk.net.term c T -∗ hk.net.vote c T li lt -∗ resp ↦ rp0 -∗ rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestVoteResponse, resp ↦ rp ∗ rvResp γ rp j c T ∗
               respAnn hk j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')) ∨

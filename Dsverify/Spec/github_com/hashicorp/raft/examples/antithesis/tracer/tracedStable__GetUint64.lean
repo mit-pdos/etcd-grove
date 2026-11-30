@@ -29,9 +29,9 @@ open github_com.hashicorp.raft.proto (RLog)
 
 /-- `s.GetUint64(key)`: the store's (`isStableStoreH`'s clause, passed through). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable.GetUint64.spec : Prop :=
-  ∀ (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws Ar Cl : StableOp → IProp GF) (key : GoSlice) (kb : List w8) (tid : Nat),
+  ∀ (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws Wb Ar Cl : StableOp → IProp GF) (key : GoSlice) (kb : List w8) (tid : Nat),
   ⊢ ∀ Φ : val → IProp GF,
-    iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTStable s tc x own Ws Ar Cl ∗ key ↦*□ kb ∗ rtok tid) -∗
+    iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTStable s tc x own Ws Wb Ar Cl ∗ key ↦*□ kb ∗ rtok tid) -∗
     (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ st, own st ∗
       (own st ={∅,⊤ \ ↑storeN}=∗ rtok tid -∗ Φ (PairV #((st.ints.lookup kb).getD (W64 0)) #interface.nil))) -∗
     WP (App (Val (s @!! go.GoType.PointerType tracedStable.ty @!! go!"GetUint64")) (Val #key)) {{ Φ }}

@@ -127,8 +127,10 @@ def isLogStoreH (x : GoInterfaceOk) (own : LogAbs → IProp GF) (Wl : LogOp → 
 instance isLogStoreH_persistent x own Wl Ar Cl : Persistent (isLogStoreH (GF := GF) x own Wl Ar Cl) := by
   unfold isLogStoreH; infer_instance
 
-/-- **The stable store contract with the image hooks' tokens.** -/
-def isStableStoreH (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws : StableOp → IProp GF)
+/-- **The stable store contract with the image hooks' tokens.** (#68 H2b, helper ev) A write's window is lent
+as `Ws op` and given back as `Wb op` (a store that knows nothing of it gives back what it was lent: `Wb = Ws`,
+`isStableStore_H`; the traced store gives back raft's window with the tokens its report minted, `stWinB`). -/
+def isStableStoreH (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws Wb : StableOp → IProp GF)
     (Ar Cl : StableOp → IProp GF) : IProp GF :=
   iprop(
     □ (∀ (key : GoSlice) (kb : List w8) (tid : Nat) (Φ : val → IProp GF),
@@ -138,7 +140,7 @@ def isStableStoreH (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws : Stab
         WP (App (Val #(methods x.ty go!"GetUint64" x.v)) (Val #key)) {{ Φ }}) ∗
     □ (∀ (key : GoSlice) (kb : List w8) (v : w64) (Φ : val → IProp GF),
         key ↦*□ kb -∗ Ws (.setU kb v) -∗
-        (Ws (.setU kb v) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ st, own st ∗
+        (Wb (.setU kb v) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ st, own st ∗
           (own { st with ints := st.ints.insert kb v } ∗ Ar (.setU kb v) ={∅,⊤ \ ↑storeN}=∗
             Cl (.setU kb v) ∗ Φ #interface.nil)) -∗
         WP (App (App (Val #(methods x.ty go!"SetUint64" x.v)) (Val #key)) (Val #v)) {{ Φ }}) ∗
@@ -154,12 +156,12 @@ def isStableStoreH (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws : Stab
         WP (App (Val #(methods x.ty go!"Get" x.v)) (Val #key)) {{ Φ }}) ∗
     □ (∀ (key vs : GoSlice) (kb vb : List w8) (Φ : val → IProp GF),
         key ↦*□ kb -∗ vs ↦*□ vb -∗ Ws (.set kb vb) -∗
-        (Ws (.set kb vb) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ st, own st ∗
+        (Wb (.set kb vb) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ st, own st ∗
           (own { st with bytes := st.bytes.insert kb vb } ∗ Ar (.set kb vb) ={∅,⊤ \ ↑storeN}=∗
             Cl (.set kb vb) ∗ Φ #interface.nil)) -∗
         WP (App (App (Val #(methods x.ty go!"Set" x.v)) (Val #key)) (Val #vs)) {{ Φ }}))
 
-instance isStableStoreH_persistent x own Ws Ar Cl : Persistent (isStableStoreH (GF := GF) x own Ws Ar Cl) := by
+instance isStableStoreH_persistent x own Ws Wb Ar Cl : Persistent (isStableStoreH (GF := GF) x own Ws Wb Ar Cl) := by
   unfold isStableStoreH; infer_instance
 
 /-! ## Every store is one with `Ar = True` -/
@@ -247,10 +249,11 @@ theorem isLogStore_H (x : GoInterfaceOk) (own : LogAbs → IProp GF) (Wl : LogOp
     iapply HAU $$ HW
   iexact H7
 
-/-- **A stable store** (`isStableStore`) is one with the image hooks' tokens, `Ar = True`. -/
-theorem isStableStore_H (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws : StableOp → IProp GF)
-    (Cl : StableOp → IProp GF) :
-    isStableStore x own Ws ⊢ isStableStoreH x own Ws (fun _ => iprop(True)) Cl := by
+/-- **A stable store** (`isStableStore`) is one with the image hooks' tokens, `Ar = True`; (#68 H2b, helper ev) it
+gives back the window it was lent, as any family `Wb` that window entails. -/
+theorem isStableStore_H (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws Wb : StableOp → IProp GF)
+    (Cl : StableOp → IProp GF) (hW : ∀ op, Ws op ⊢ Wb op) :
+    isStableStore x own Ws ⊢ isStableStoreH x own Ws Wb (fun _ => iprop(True)) Cl := by
   unfold isStableStore isStableStoreH
   iintro ⟨#H1, #H2, #H3, #H4⟩
   isplitr; · iexact H1
@@ -258,12 +261,14 @@ theorem isStableStore_H (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws :
   · iintro !> %key %kb %v %Φ Hk HW HAU
     iapply H2 $$ %key %kb %v %Φ Hk HW
     iintro HW
+    ihave HW := (hW (.setU kb v)) $$ HW
     iapply au_drop own (fun st => { st with ints := st.ints.insert kb v }) _ _
     iapply HAU $$ HW
   isplitr; · iexact H3
   iintro !> %key %vs %kb %vb %Φ Hk Hv HW HAU
   iapply H4 $$ %key %vs %kb %vb %Φ Hk Hv HW
   iintro HW
+  ihave HW := (hW (.set kb vb)) $$ HW
   iapply au_drop own (fun st => { st with bytes := st.bytes.insert kb vb }) _ _
   iapply HAU $$ HW
 
