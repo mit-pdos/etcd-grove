@@ -105,7 +105,7 @@ theorem store_isFSM
     iframe #
   isplitr
   · imodintro
-    iintro %k0 %x %rd %R %b %eof %Φ Hown %Hk0 #Heof #Hrd HR #Hsp HΦ
+    iintro %k0 %x %rd %R %b %eof %Φ Hown %Hk0 %_Hns #Heof #Hrd HR #Hsp HΦ
     iapply (wp_Restore γ fc alb i s k0 x rd R b eof) $$ [Hown HR]
     · iframe; iframe #; ipureintro; exact Hk0
     inext

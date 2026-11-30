@@ -71,6 +71,11 @@ structure SrvT (GF : BundledGFunctors) [GooseExts] where
   R : SID → Nat → IProp GF
   roleR : SID → GoString → IProp GF
   flightR : SID → Loc → IProp GF
+  /-- (helper tp) what the start's laws' prover keeps of its choices, persistent (`srvLawsP`'s premise). -/
+  ext : IProp GF := iprop(True)
+  /-- (helper lw) per server, what the laws' prover allocates its per-raft-context state from (one-shot, in the
+  server's piece: helper rp's role invariant `roleSI` names raft's context, which the server makes). -/
+  rcInit : SID → IProp GF := fun _ => iprop(True)
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -117,14 +122,11 @@ def sinkOf (T : SrvT GF) (j : w64) : SinkCtx GF :=
 def tcOf (T : SrvT GF) (j : w64) (rc : RCtx GF) : TracerCtx GF :=
   ⟨sinkOf T j, T.γ, rc, sidOf j, T.roleR (sidOf j), T.flightR (sidOf j)⟩
 
-/-- **The hypotheses on the start's choices** (persistent), at server `j`: for every raft context with the
-hooks `hk`, no snapshot and the kit's snapshots' `snapP`, raft's response and role laws and the tracer's
-caller laws; raft's image law. -/
-def srvLaws (T : SrvT GF) (j : w64) : IProp GF :=
-  iprop(imgLaw T.γ T.hk tracer.noSnapsOwn (sidOf j) ∗
-    □ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP⌝ -∗
-      ⌜respLaw rc (sidOf j) ∧ roleLaw T.γ rc (sidOf j)⌝ ∗
-      syncLaw (tcOf T j rc) ∗ obsLaw (tcOf T j rc) ∗ bootLaw (tcOf T j rc) rc.ownL rc.ownS ∗
+/-- **The laws at raft's context `rc`** (persistent): raft's response and role laws and the tracer's caller laws
+but the boot's (`bootLaw`). -/
+def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
+  iprop(⌜respLaw rc (sidOf j) ∧ roleLaw T.γ rc (sidOf j)⌝ ∗
+      syncLaw (tcOf T j rc) ∗ obsLaw (tcOf T j rc) ∗
       applyLaw (tcOf T j rc) rc.fsmOwn ∗ txLaws (tcOf T j rc) T.wa ∗ rxLaws (tcOf T j rc) T.wa ∗
       stWriteLaw (tcOf T j rc) (stWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
@@ -132,6 +134,20 @@ def srvLaws (T : SrvT GF) (j : w64) : IProp GF :=
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
       logDelLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w))
+
+instance rcLaws_persistent (T : SrvT GF) (j : w64) (rc : RCtx GF) : Persistent (rcLaws T j rc) := by
+  unfold rcLaws; infer_instance
+
+/-- **The hypotheses on the start's choices** (persistent), at server `j`: raft's image law, and for every raft
+context with the hooks `hk`, no snapshot and the kit's snapshots' `snapP`, (helper lw) **the per-raft-context
+step**: the boot's law (`bootLaw`, which gives some `Qb` back: the deployment's node's readiness), and from `Qb`,
+the server's one-shot `rcInit` and raft's crash token of the generation (`srvArm`'s), the other laws (`rcLaws`),
+after an update (the laws' prover allocates its per-`rc` state there: the role invariant, the crash token's). -/
+def srvLaws (T : SrvT GF) (j : w64) : IProp GF :=
+  iprop(imgLaw T.γ T.hk tracer.noSnapsOwn (sidOf j) ∗
+    □ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP⌝ -∗
+      ∃ Qb : IProp GF, bootLaw (tcOf T j rc) rc.ownL rc.ownS Qb ∗
+        (Qb -∗ T.rcInit (sidOf j) -∗ srvCrashTok rc -∗ |={⊤}=> rcLaws T j rc))
 
 instance srvLaws_persistent (T : SrvT GF) (j : w64) : Persistent (srvLaws T j) := by
   unfold srvLaws; infer_instance
@@ -153,15 +169,19 @@ def armedRes (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
     dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)))
 
 /-- **Server `j`'s first generation's arm** (one-shot; `core.raft_arm_at`): from its vacant state after the
-bootstrap (`freshDur … sstBoot`, at a raft context with the hooks `hk`) and the generation's crash-state
+bootstrap (`freshDur … sstBoot`, at a raft context with the hooks `hk`; raft's quarter of its image still the
+bootstrapped one, `img0`: `srvVacantI`) and the generation's crash-state
 names `dn` (allocated by the server, `core.durNames_alloc`: its tracer's raft context names them before the
 arm), the armed generation (`armedRes`). Raft's image hook moves the client's quarter of the image, which the
 report protocol's invariant holds (the σ link): the start makes the arm where that invariant is known (for a
-bootstrap voter, the stores' term and vote set the image to what it was: `img0`). -/
+bootstrap voter, the stores' term and vote set the image to what it was: `img0`). (helper lw) Also the
+generation's crash token (nothing crashes: the laws' prover keeps it in an invariant, `srvLaws`). -/
 def srvArm (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(∀ (rc0 : RCtx GF) (dn : DurNames), ⌜rc0.hk = T.hk⌝ -∗
-    srvVacant T.γ rc0 (sidOf j) (freshDur T.γ.cv T.γ.g (sidOf j) sstBoot) -∗ durNamesOwn dn -∗
-    |={⊤}=> armedRes T.γ { rc0 with dur := dn } (sidOf j) (freshDur T.γ.cv T.γ.g (sidOf j) sstBoot))
+    srvVacantI T.γ rc0 (sidOf j) (freshDur T.γ.cv T.γ.g (sidOf j) sstBoot) (img0 T.γ.cv T.γ.g (sidOf j)) -∗
+    durNamesOwn dn -∗
+    |={⊤}=> armedRes T.γ { rc0 with dur := dn } (sidOf j) (freshDur T.γ.cv T.γ.g (sidOf j) sstBoot) ∗
+      srvCrashTok { rc0 with dur := dn })
 
 /-- **Server `j`'s piece of the draw**: raft's (`gprot.alloc_init`'s bundle, with raft's quarter of its
 image), the arm, its tracer's ghost state at its start (no report, the role `"follower"` last reported, no
@@ -171,26 +191,52 @@ def srvPiece (T : SrvT GF) (j : w64) : IProp GF :=
     durView T.γ (sidOf j) (1 : Qp).half 0 ∗
     termCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).term ∗
     logCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).log ∗ cidxCouple T.γ (sidOf j) 0 ∗
-    imgQ T.γ (sidOf j) (img0 T.γ.cv T.γ.g (sidOf j)) ∗ srvArm T j ∗
+    imgQ T.γ (sidOf j) (img0 T.γ.cv T.γ.g (sidOf j)) ∗
     T.R (sidOf j) 0 ∗ T.roleR (sidOf j) go!"follower" ∗ T.flightR (sidOf j) null ∗
-    T.hk.elect.role (sidOf j) stFollower)
+    T.hk.elect.role (sidOf j) stFollower ∗ T.rcInit (sidOf j))
 
 /-- What every server learns of the draw: raft's invariant, the kit's draw at the whole cluster, the
 FSMs' frontier invariant and law. -/
 def srvPs (T : SrvT GF) : IProp GF :=
-  iprop(Inv T.γ ∗ chosen T.K.γc T.K.D.ns ∗ hraftnet.service.frInv T.γ T.fc ∗ hraftnet.service.linStep T.γ T.fc)
+  iprop(Inv T.γ ∗ chosen T.K.γc T.K.D.ns ∗ hraftnet.service.frInv T.γ T.fc ∗ hraftnet.service.linStep T.γ T.fc ∗
+    EtcdGrove.HraftAnt.antInv T.ac ∗ T.ext)
+
+/-- (helper tp) A machine's heap with the global ghost state and the Go local context of `hG`, and the given
+local ghost state (the start's shares are made at the start's heap; what mentions the heap is stated at every
+such heap instead of converted). -/
+abbrev heapAt (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
+    (Lthr : ThreadGS GF) (Lcr : CrashGS GF) : HeapGS HasLC.hasLC GF :=
+  ⟨hG.goose_globalGS, ⟨Lexts, hG.goose_localGS.goose_go_local_context, Lheap, Lgs, Lthr, Lcr⟩⟩
+
+/-- (helper tp) **The arm, at every heap** (`srvArm` from raft's invariant and the report protocol's): pure, so the
+start's share holds it at any machine's heap (the arm's resources are heap-local, so it cannot be converted). -/
+def srvArmP (T : SrvT GF) (j : w64) : Prop :=
+  ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
+    (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
+    (EtcdGrove.HraftAnt.antInv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T.ac ∗
+      Inv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T.γ ⊢ srvArm (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T j)
+
+/-- (helper tp) **The laws, at every heap** (`srvLaws` from raft's invariant, the report protocol's and the start's
+`ext`): pure, as `srvArmP` (the laws mention the heap: request points-to in the receive laws). -/
+def srvLawsP (T : SrvT GF) (j : w64) : Prop :=
+  ∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
+    (Lthr : ThreadGS GF) (Lcr : CrashGS GF),
+    (EtcdGrove.HraftAnt.antInv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T.ac ∗
+      Inv (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T.γ ∗ □ T.ext ⊢
+      srvLaws (hG := heapAt Lexts Lheap Lgs Lthr Lcr) T j)
 
 /-- **Server machine `j`'s share of the start** (`1 ≤ j ≤ n`), in the deployment `D` (its kit `T.K.D`):
 the world's services (`antSS`), the run's protocol (`runOk`), the collector's address serving the report
 protocol; the server addresses' and the collector's address's net/rpc protocols, net/rpc's listening protocol
-at `j`'s address; the hypotheses on the start's choices (`srvLaws`); and its claim on the draw
-(`drawClaim`: two credits and two receipts give what it learns of the draw and its piece). -/
+at `j`'s address; and its claim on the draw (`drawClaim`: two credits and two receipts give what it learns
+of the draw, its piece, and the hypotheses on the start's choices, `srvLaws`, which hold of the drawn report
+protocol: helper tp). -/
 def antSrvShare (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) : IProp GF :=
-  iprop(⌜antSS T ∧ runOk T ∧ D.kit = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector⌝ ∗
+  iprop(⌜antSS T ∧ runOk T ∧ D.kit = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector ∧
+      srvArmP T (W64 (j : Int)) ∧ srvLawsP T (W64 (j : Int))⌝ ∗
     ([∗list] a ∈ T.K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W a) ∗
     net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W D.collector ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) T.K.W (T.K.D.srvA.getD (j - 1) go!"") [] [] ∗
-    srvLaws T (W64 (j : Int)) ∗
     drawClaim iprop(□ srvPs T ∗ srvPiece T (W64 (j : Int))))
 
 end defs

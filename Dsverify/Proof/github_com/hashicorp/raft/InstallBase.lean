@@ -1291,18 +1291,19 @@ theorem install_cfgs (γ : GNames) (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID)
 /-- **The restore's `Open(id)`** (the FSM goroutine, holding the pending record's main-goroutine half,
 lent through the restore future; hraft_robust: over `srvDurInv`): the store's latest is the install's
 snapshot `(s, st)` with id `id` (`latestDur`'s pending case): `Open` returns its metadata and a reader
-over its bytes, a snapshot of `s`. -/
+over its bytes, a snapshot of `s`; (#68 H2b, helper ap) the store holding it, the hook `noSnap` is off
+(`snapNone`). -/
 theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk) (s st : Nat)
     (id : GoString) (eof : GoInterface) (Ψ : val → IProp GF) :
-    srvDurInv γ rc i ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗
+    srvDurInv γ rc i ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ snapNone rc.ownSS rc.hk.noSnap ∗
       ghostVar rc.dur.pend (1 : Qp).half (some (s, st, id)) ∗
       (∀ (m : SnapshotMeta) (b : List w8) (mp : Loc) (rd : GoInterfaceOk) (R : List w8 → IProp GF),
-        ⌜uint.nat m.Index' = s ∧ uint.nat m.Term' = st ∧ 1 ≤ s⌝ -∗ mp ↦ m -∗ readCloserOk rd R eof -∗ R b -∗
+        ⌜uint.nat m.Index' = s ∧ uint.nat m.Term' = st ∧ 1 ≤ s ∧ rc.hk.noSnap = false⌝ -∗ mp ↦ m -∗ readCloserOk rd R eof -∗ R b -∗
         rc.snapP s b -∗ ghostVar rc.dur.pend (1 : Qp).half (some (s, st, id)) -∗
         Ψ (PairV (PairV #mp #(GoInterface.ok rd)) #interface.nil)) ⊢
     |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ old, rc.ownSS old ∗
       (rc.ownSS old ={∅, ⊤ \ ↑storeN}=∗ ∀ v, openPost old id eof v -∗ Ψ v) := by
-  iintro ⟨#Hsc0, #HisFSM, Hpend, HΨ⟩ Hnc
+  iintro ⟨#Hsc0, #HisFSM, #HsnN, Hpend, HΨ⟩ Hnc
   iunfold srvDurInv at Hsc0
   icases Hsc0 with ⟨#Hsc, -⟩
   ihave Hacc := durAcc γ rc i (E := ⊤ \ ↑storeN) (by unfold durN raftN storeN; solve_ndisj) $$ Hsc
@@ -1325,6 +1326,13 @@ theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk)
   rw [← Hpdq]
   icases Hcase with ⟨%m, %b, %a', %Hm, #Hfol, Happ⟩
   obtain ⟨Hl, Hid, Hi, Ht, Ha⟩ := Hm
+  ihave HsnN' := HsnN
+  iunfold snapNone at HsnN'
+  ihave ⟨Hown, %Hns⟩ := HsnN' $$ %X.lat Hown
+  have Hns' : rc.hk.noSnap = false := by
+    cases h : rc.hk.noSnap
+    · rfl
+    · exact absurd (Hns h) (by rw [Hl]; simp)
   rw [Hl]
   unfold latestOk
   icases Hlat with ⟨#HCm, HsP, #Hcfgm, %Hmfacts⟩
@@ -1353,7 +1361,7 @@ theorem restore_open (γ : GNames) (rc : RCtx GF) (i : SID) (fx : GoInterfaceOk)
   subst Hv
   subst Hi
   iapply HΨ $$ %m %b %mp %rd %R [] Hmp Hrc HR HsP Hpend
-  ipureintro; exact ⟨rfl, Ht, He1.2⟩
+  ipureintro; exact ⟨rfl, Ht, He1.2, Hns'⟩
 
 
 /-- `install_cfgs` through the main goroutine's view. -/

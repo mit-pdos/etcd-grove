@@ -39,7 +39,7 @@ set_option goose.wp.extras true
 theorem Tracer.Boot.wp_proof (wp_Name : Name.spec (GF := GF)) (wp_evBoot : evBoot.spec (GF := GF))
     (wp_Emit : Sink.Emit.spec (GF := GF)) :
     Tracer.Boot.spec (GF := GF) := by
-  intro t tc γa xs xl ownS Ws ownL Wl A B b0 tid
+  intro t tc γa xs xl ownS Ws ownL Wl A B b0 tid Q
   wp_start as ⟨#Ht, #Hlaw, #Hst, #Hlog, HS, HL, Htok, Hbt⟩
   ihave #Ht' := Ht
   iunfold isTracer at Ht'
@@ -197,7 +197,7 @@ theorem Tracer.Boot.wp_proof (wp_Name : Name.spec (GF := GF)) (wp_evBoot : evBoo
   try wp_auto
   wp_apply wp_evBoot as %p Hp
   iunfold bootLaw at Hlaw
-  wp_apply wp_Emit sk tc.sc p _ iprop(ownL A ∗ ownS B) $$ [Hp HL HS] as ⟨-, HL, HS⟩
+  wp_apply wp_Emit sk tc.sc p _ iprop(ownL A ∗ ownS B ∗ Q) $$ [Hp HL HS] as ⟨-, HL, HS, HQ⟩
   · iframe Hsink Hp
     iintro %r
     iapply Hlaw $$ %A %B %first %r HL HS

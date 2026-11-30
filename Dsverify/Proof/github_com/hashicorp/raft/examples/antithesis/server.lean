@@ -246,8 +246,8 @@ theorem server.wp_proof
   intro hTB T dv D j hj1 hj2 hwf
   wp_start as ⟨#Hrepr, Hsh, Hboot, %Hb, Htt⟩
   iunfold antSrvShare at Hsh
-  icases Hsh with ⟨%Hfacts, #Hra, #Hca, #Hlp, #Hlaws, Hclaim⟩
-  obtain ⟨hss, hrun, hkit, hcss⟩ := Hfacts
+  icases Hsh with ⟨%Hfacts, #Hra, #Hca, #Hlp, Hclaim⟩
+  obtain ⟨hss, hrun, hkit, hcss, harmP, hlawsP⟩ := Hfacts
   obtain ⟨hγK, hsrvs, hg, hcv, hfx⟩ := hrun
   iunfold srvBoot at Hboot
   icases Hboot with ⟨#Hmu, Hun, #Henv, #Hlog⟩
@@ -316,9 +316,13 @@ theorem server.wp_proof
     iframe Hr1 Hr2
   imodintro
   iunfold srvPs at Hps
-  icases Hps with ⟨#Hinv, #Hch, #Hfr, #Hls⟩
+  icases Hps with ⟨#Hinv, #Hch, #Hfr, #Hls, #Hai, #Hext⟩
+  ihave Harm := harmP hG.goose_localGS.gooseExtsLocalGS hG.goose_localGS.goose_na_heapGS hG.goose_localGS.goose_go_stateGS hG.goose_localGS.goose_threadGS hG.goose_localGS.goose_crashGS $$ [Hinv Hai]
+  · iframe Hinv Hai
+  ihave #Hlaws := hlawsP hG.goose_localGS.gooseExtsLocalGS hG.goose_localGS.goose_na_heapGS hG.goose_localGS.goose_go_stateGS hG.goose_localGS.goose_threadGS hG.goose_localGS.goose_crashGS $$ [Hinv Hai Hext]
+  · iframe Hinv Hai Hext
   iunfold srvPiece at Hpc
-  icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, Harm, HR0, Hrole0, Hfl0, Hmir⟩
+  icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, HR0, Hrole0, Hfl0, Hmir, HrcI⟩
   wp_auto
   -- the server's member of the deployment
   obtain ⟨mm, hmm⟩ : ∃ x, T.K.D.servers[j - 1]? = some x :=
@@ -426,9 +430,7 @@ theorem server.wp_proof
   have hrcf : (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).hk = T.hk ∧
       (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).ownSS = tracer.noSnapsOwn ∧
       (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).snapP = T.snapP := ⟨rfl, rfl, rfl⟩
-  ihave ⟨%Hrr, #Hsyn, #Hobs, #Hbl, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld⟩ :=
-    Hall $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %hrcf
-  obtain ⟨hresp, hrole⟩ := Hrr
+  ihave ⟨%Qb, #Hbl, Hrest⟩ := Hall $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %hrcf
   -- the sink, its sender to the collector, the tracer
   wp_apply wp_ServerID
   wp_apply wp_Name
@@ -449,8 +451,8 @@ theorem server.wp_proof
   try wp_auto
   -- the boot report (the stores owned; their contracts at no window)
   wp_apply (wp_Boot tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa ⟨_, #stb⟩
-      ⟨_, #logs⟩ (kvView γs2) (fun _ => iprop(True)) (inmemLogs γs1) (fun _ => iprop(True)) _ _ _ t)
-    $$ [Hkv2 Hl1 Ht1 Hbt] as ⟨Hkv2, Hl1, Ht1, Hbt⟩
+      ⟨_, #logs⟩ (kvView γs2) (fun _ => iprop(True)) (inmemLogs γs1) (fun _ => iprop(True)) _ _ _ t Qb)
+    $$ [Hkv2 Hl1 Ht1 Hbt] as ⟨Hkv2, Hl1, Ht1, HQb, Hbt⟩
   · iframe Hkv2 Hl1 Ht1 Hbt; iframe #
   try wp_auto
   -- the store
@@ -471,9 +473,10 @@ theorem server.wp_proof
     unfold sstBoot; simp
   have h2 : sstBoot.ints.lookup (go!"LastVoteTerm" : List w8) = none := by
     unfold sstBoot; simp
-  ihave Hvac : srvVacant T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int)))
-      (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) $$ [Hown Hdur Hlcp Htc Hcc Hl1 Hkv2 Hq1]
-  · unfold srvVacant latestDurV freshDur
+  ihave Hvac : srvVacantI T.γ (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) (sidOf (W64 (j : Int)))
+      (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) (img0 T.γ.cv T.γ.g (sidOf (W64 (j : Int))))
+      $$ [Hown Hdur Hlcp Htc Hcc Hl1 Hkv2 Hq1]
+  · unfold srvVacantI latestDurV freshDur
     dsimp only
     rw [hid, hic, hinit]
     iframe
@@ -496,11 +499,17 @@ theorem server.wp_proof
       | (isplitr <;> itrivial)
       | (isplitr; · itrivial
          isplitr; · itrivial
-         iexists _; iexact Hq1)
+         iexact Hq1)
   iapply fupd_wp
   iunfold srvArm at Harm
   have hhk : (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).hk = T.hk := rfl
-  imod Harm $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %dn %hhk Hvac Hdn with Harmed
+  imod Harm $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %dn %hhk Hvac Hdn with ⟨Harmed, Hctok⟩
+  -- (helper lw) the laws at raft's context: the per-context step (the readiness the boot gave, the piece's
+  -- `rcInit`, the generation's crash token)
+  imod Hrest $$ HQb HrcI Hctok with Hrc
+  iunfold rcLaws at Hrc
+  icases Hrc with ⟨%Hrr, #Hsyn, #Hobs, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld⟩
+  obtain ⟨hresp, hrole⟩ := Hrr
   imodintro
   iunfold armedRes at Harmed
   icases Harmed with ⟨Hdi, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩

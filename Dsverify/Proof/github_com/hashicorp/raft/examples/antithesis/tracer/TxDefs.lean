@@ -115,17 +115,18 @@ def bootLastTerm (A : github_com.hashicorp.raft.LogAbs) : w64 :=
 
 /-- **The report of the node's boot** (the caller's step, before `NewRaft`, the stores owned): the stored
 term, vote term and vote (`Name`), the log's first index as the store answers it (any), its last index and
-last term (`bootLastTerm`); the stores are kept. -/
+last term (`bootLastTerm`); the stores are kept, and (helper lw) the caller gets `Q` (the deployment's: the node's
+`Tok.ready`, which the boot's acceptance mints and every other law needs). -/
 def bootLaw (tc : TracerCtx GF) (ownL : github_com.hashicorp.raft.LogAbs → IProp GF)
-    (ownS : github_com.hashicorp.raft.StableAbs → IProp GF) : IProp GF :=
+    (ownS : github_com.hashicorp.raft.StableAbs → IProp GF) (Q : IProp GF) : IProp GF :=
   iprop(□ ∀ (A : github_com.hashicorp.raft.LogAbs) (B : github_com.hashicorp.raft.StableAbs) (first : w64) (r : Nat),
     ownL A -∗ ownS B -∗
     emitStep tc.sc (evBootV ((B.ints.lookup (go!"CurrentTerm" : List w8)).getD (W64 0))
         ((B.ints.lookup (go!"LastVoteTerm" : List w8)).getD (W64 0))
         (nameV ((B.bytes.lookup (go!"LastVoteCand" : List w8)).getD [])) first A.hi (bootLastTerm A)) r
-      (fun r' => iprop(tc.sc.R r' ∗ ownL A ∗ ownS B)))
+      (fun r' => iprop(tc.sc.R r' ∗ ownL A ∗ ownS B ∗ Q)))
 
-instance bootLaw_persistent (tc : TracerCtx GF) ownL ownS : Persistent (bootLaw (GF := GF) tc ownL ownS) := by
+instance bootLaw_persistent (tc : TracerCtx GF) ownL ownS Q : Persistent (bootLaw (GF := GF) tc ownL ownS Q) := by
   unfold bootLaw; infer_instance
 
 /-- **The report of `fsm.apply`** (the caller's step): raft applies the committed command `e` at `k`, the
