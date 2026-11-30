@@ -2407,3 +2407,13 @@ exclusive and come back on every answer: raft's error answers (`rpcRespP`'s `err
 token dropped on an error leaves the client's half stranded and the next delivery cannot reset it. Needs `done` (or the
 token) on the error branch too, a raft contract change of the same class (small), or the flight ghost per delivery with
 the freeze's exclusivity above. Not built.
+
+**Revision (same day, after the lead's decision: C1, C2 approved, C3 replaced by "main holds `sv` through Respond").**
+That fact is true but unusable: no invariant holds raft's `sv` and a writer's quarter together. The packet's revision
+proposes C3'': `respLaw` keeps main's `pw` half (at `none`) in the client's flight invariant until a post-send client
+law `sentLaw` takes raft's spsc producer token in exchange; winRes windows (`pw` half at `some p`) then conflict both
+ways. Also found: a second gap (raft's state at Respond is never compared with the image, so the freeze alone does not
+give the view's facts at the reply): C2' lends `respLaw` durBody's image quarter and the couplings at A. Writes off the
+main goroutine: compaction (`logWin`'s `.del false`, snapshot goroutine), refutable only once that disjunct states
+`noSnap = false`. Nothing built; the lead's confirmation of C2'/C3'' asked.
+
