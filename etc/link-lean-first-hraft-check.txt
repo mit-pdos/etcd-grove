@@ -48,3 +48,38 @@ Resp__success: Resp__need
 Resp__term: Resp__need
 Scalar__int:
 Scalar__str:
+strLess:
+SetAdd: strLess
+SetRemove: Set__Has
+SetOf: SetAdd
+Set__Has:
+Set__Union: SetAdd
+Set__Minus: Set__Has
+Set__Equal:
+EntriesEqual:
+At:
+Concat:
+IsPrefix: SubSeq EntriesEqual
+Min:
+Max:
+cmpInt:
+cmpStr:
+compareEntries: cmpInt cmpStr
+Fact__Equal: EntriesEqual
+compareAppend: cmpInt cmpStr compareEntries
+factsHas: Fact__Equal
+factsAdd: factsHas
+factsMinus: factsHas
+votesHas:
+votesAdd: votesHas
+votesMinus: votesHas
+leadersHas:
+leadersAdd: leadersHas
+TermLogs__Has:
+TermLogs__Get:
+TermLogs__With:
+TermInts__Has:
+TermInts__Get:
+TermInts__With:
+Count: Fact__Equal
+Bump: Fact__Equal
