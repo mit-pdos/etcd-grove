@@ -627,7 +627,8 @@ theorem serverR.wp_proof
   wp_apply (wp_NewStore (K.γs n) (K.fcs n) (sidOf (W64 (j : Int))) alb) $$ [Halb] as %fsm ⟨#HisSt, Hfo⟩
   · iframe Halb; iframe #
   ihave #HFSM := store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
-    wp_SStoreConfiguration (K.γs n) RaftHooks.trivial (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
+    wp_SStoreConfiguration (K.γs n) RaftHooks.trivial (K.fcs n) alb (sidOf (W64 (j : Int))) fsm
+    (github_com.hashicorp.raft.cidxLb (rcOf K n g gs alb rg.dn)) $$ []
   · iframe #
   -- raft armed at the generation's names (`marked`/`rst` → `armed`)
   iapply wp_ncfupd _ _ rfl

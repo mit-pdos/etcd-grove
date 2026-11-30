@@ -57,8 +57,10 @@ theorem tfsm_isFSM (wp_Apply : tracedFSM.Apply.spec (GF := GF))
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗
       isTFSM f t tc γa s ∗
       isFSM (interface.mk (go.GoType.PointerType github_com.hashicorp.raft.examples.hraftnet.service.Store.ty) #s)
-        tc.γ tc.rc.hk tc.i fsmOwn respP snapP ∗ syncLaw tc ∗ applyLaw tc fsmOwn ⊢
-      isFSM (interface.mk (go.GoType.PointerType tracedFSM.ty) #f) tc.γ tc.rc.hk tc.i fsmOwn respP snapP := by
+        tc.γ tc.rc.hk tc.i fsmOwn respP snapP (github_com.hashicorp.raft.cidxLb tc.rc) ∗ syncLaw tc ∗
+        applyLaw tc fsmOwn ⊢
+      isFSM (interface.mk (go.GoType.PointerType tracedFSM.ty) #f) tc.γ tc.rc.hk tc.i fsmOwn respP snapP
+        (github_com.hashicorp.raft.cidxLb tc.rc) := by
   iintro ⟨#Hinit, #Hf, #Hin, #Hsync, #Happ⟩
   ihave #Hin' := Hin
   iunfold isFSM at Hin'
@@ -70,7 +72,7 @@ theorem tfsm_isFSM (wp_Apply : tracedFSM.Apply.spec (GF := GF))
   · iexact Hsp
   isplitr
   · imodintro
-    iintro %l %k0 %k %e %Φ Hown #Hl %Hk #Hc #Hdur #Hnc HΦ
+    iintro %l %k0 %k %e %Φ Hown #Hl %Hk #Hc #Hdur #HcL #Hnc HΦ
     iapply (wp_Apply f t tc γa s fsmOwn respP snapP l k0 k e) $$ [Hown]
     · iframe; iframe #; ipureintro; exact Hk
     inext

@@ -878,7 +878,7 @@ theorem electTerm_R (s : SState) (t0 : Nat) :
 `E = ⊤ \ ↑cidxN`; `setCidx_upd`). -/
 theorem setCidx_R (s : SState) (c c0 : Nat) (hc : c ≤ s.dur.1) :
     Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ∗ cidxV rc c0 ⊢
-      |NC={E}=> srvV rc { s with cidx := c } ∗ cidxV rc c := by
+      |NC={E}=> srvV rc { s with cidx := c } ∗ cidxV rc c ∗ ⌜c0 = s.cidx⌝ := by
   iintro ⟨#HI, #Hd, Hv, Ht⟩ Hnc
   imod (durOpen γ rc i (crash_hE_dur hE)) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
   ihave ⟨Hc, Hv, %Hag⟩ := durCore_srvV_agree γ rc i X s $$ [Hc Hv]
@@ -908,6 +908,7 @@ theorem setCidx_R (s : SState) (c c0 : Nat) (hc : c ≤ s.dur.1) :
     exact ⟨hlo, hlc, hvm, htd, ⟨hci.1, hci.2.1, hci.2.2.1, (by simp), (by simp)⟩⟩
   imodintro
   iframe
+  ipureintro; rw [← Hat, hs]
 
 /-- (R2) The term atomic's view is the main goroutine's term (was `termCouple_agree`). -/
 theorem termV_agree_R (s : SState) (tp : Option TermPend) (dp : Option DiscPend) (t : Nat) :

@@ -152,7 +152,7 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
   unfold leaderOwnM
   icases Hl with ⟨%cc, %cm, %infl, %fs, %rs, %rmap, %nt, %sd, %n0, #Hldr, #Hlen0, Hcc, #Hccn, Hcm',
     #Hcmi, Hinfl, Hinfls, Hinflc, %Hfs, Hfs, Hrs, Hrsm, Hrmap, Hnt, HNMp, Hsd, #Hsdn, %Hrm0, %pb,
-    #Hpb, %Hpbc⟩
+    #Hpb, %Hpbc, Hlc⟩
   ihave #Hchans := isRaft_chans r γ rc i $$ Hr
   unfold raftChans
   icases Hchans with ⟨-, ⟨%vch, #Hvch, -⟩, -⟩
@@ -485,6 +485,7 @@ theorem github_com.hashicorp.raft.Raft.startStopReplication.wp_proof
     unfold leaderOwnC leaderOwnM
     iexists cc, cm, infl, fs, rs, m', nt, sd, n0
     iframe; iframe #
+    try iframe Hlc
     ipureintro
     exact ⟨Hfs, hcov, Hpbc⟩
 

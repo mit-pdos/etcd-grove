@@ -406,9 +406,6 @@ theorem server.wp_proof
   imodintro
   wp_apply (wp_NewStore (K.γs n) (K.fcs n) (sidOf (W64 (j : Int))) alb) $$ [Halb] as %fsm ⟨#HisSt, Hfo⟩
   · iframe Halb; iframe #
-  ihave #HFSM := store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
-    wp_SStoreConfiguration (K.γs n) RaftHooks.trivial (K.fcs n) alb (sidOf (W64 (j : Int))) fsm $$ []
-  · iframe #
   -- the generation's crash state: the fresh server's (`freshDur`), armed (nothing crashes here: the
   -- crash token is dropped)
   have hid : (initSrv (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int)))).dur.1 = 0 := by
@@ -477,6 +474,10 @@ theorem server.wp_proof
   ihave #Hsnn : github_com.hashicorp.raft.snapNone (GF := GF) ownSS github_com.hashicorp.raft.RaftHooks.trivial.noSnap $$ []
   · rw [show (github_com.hashicorp.raft.RaftHooks.trivial (GF := GF)).noSnap = false from rfl]
     iapply github_com.hashicorp.raft.snapNone_false
+  ihave #HFSM := store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
+    wp_SStoreConfiguration (K.γs n) RaftHooks.trivial (K.fcs n) alb (sidOf (W64 (j : Int))) fsm
+    (monoNatLbOwn (GF := GF) dn.ci) $$ []
+  · iframe #
   wp_apply (wp_NewRaft hTB cp c _ ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ rpcCh (K.γs n) (sidOf (W64 (j : Int)))
       { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)

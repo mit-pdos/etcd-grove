@@ -276,10 +276,10 @@ theorem mainOwnAt_intro' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : S
     srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst g ∗
       ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
       ghostVar rc.dur.role (1 : Qp).half st ∗
-      (⌜st ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ (∃ m : Nat, pubOwn γ i s.term m ∗ ⌜m ≤ a⌝) ∗
+      (⌜st ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ (∃ m : Nat, pubHalf γ i s.term m ∗ ⌜m ≤ a⌝) ∗
         ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
         ∃ n0 : Nat, len0Is γ s.term n0 ∗
-          (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝) ∗
+          (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝ ∗ pubLe γ s.term s.cidx) ∗
           (⌜cidx ≠ li ∨ uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝)) ∗
       monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
       fsmProd γ rc a ∗ r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
@@ -448,8 +448,8 @@ theorem stateCell_val (r : Loc) (rc : RCtx GF) (i : SID) (st : w32) :
 open proto gprot in
 /-- The leader part of `mainOwnAt` survives handing more to the FSM. -/
 theorem stl_mono (γ : GNames) (i : SID) (st : w32) (T a a' : Nat) (h : a ≤ a') :
-    (⌜st ≠ stLeader⌝ ∨ leaderIs (GF := GF) γ T i ∗ ∃ m : Nat, pubOwn γ i T m ∗ ⌜m ≤ a⌝) ⊢
-      (⌜st ≠ stLeader⌝ ∨ leaderIs γ T i ∗ ∃ m : Nat, pubOwn γ i T m ∗ ⌜m ≤ a'⌝) := by
+    (⌜st ≠ stLeader⌝ ∨ leaderIs (GF := GF) γ T i ∗ ∃ m : Nat, pubHalf γ i T m ∗ ⌜m ≤ a⌝) ⊢
+      (⌜st ≠ stLeader⌝ ∨ leaderIs γ T i ∗ ∃ m : Nat, pubHalf γ i T m ∗ ⌜m ≤ a'⌝) := by
   iintro (%H | ⟨#Hl, %m, Hp, %Hm⟩)
   · ileft; ipureintro; exact H
   · iright; iframe Hl; iexists m; iframe; ipureintro; omega

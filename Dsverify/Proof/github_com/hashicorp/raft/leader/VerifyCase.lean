@@ -71,7 +71,7 @@ theorem leader_retire (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SSta
     #Hcmt, #Hlch, #Hlchan, Hlown, %Hlcap⟩,
     ⟨%cc, %cm, %infl, %fs, %rs, %rmap, %nt, %sd, %n0, #Hldr, #Hlen0, Hcc, #Hccn, Hcm,
       #Hcmi, Hinfl, Hinfls, Hinflc, %Hfs, Hfs, Hrs, Hrsm, Hrmap, Hnt,
-      ⟨%NM, %vch, Hntm, HNMa, #Hvch, HNMs⟩, Hsd, #Hsdn, %Hcov, %pb, #Hpb, %Hpbc⟩, Hback, #Hvreg⟩
+      ⟨%NM, %vch, Hntm, HNMa, #Hvch, HNMs⟩, Hsd, #Hsdn, %Hcov, %pb, #Hpb, %Hpbc, Hlc⟩, Hback, #Hvreg⟩
   imod vreg_retire γ rc i T vch v T' sv NM $$ [Hreg HNMa HNMs Hback] with ⟨Hreg, HNMa, HNMs, Hst⟩
   · iframe; iframe #
   imodintro
@@ -89,6 +89,7 @@ theorem leader_retire (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SSta
     iframe; iframe #
   iexists cc, cm, infl, fs, rs, rmap, nt, sd, n0
   iframe; iframe #
+  try iframe Hlc
   ipureintro; exact ⟨Hfs, Hcov, Hpbc⟩
 
 /-- **The read bound of a verify** (the leader `i` of `T`, registered at the snapshot `sv` with
@@ -100,9 +101,9 @@ theorem verify_item (E : CoPset) (hE : ↑gprotN ⊆ E) (γ : GNames) (i : SID) 
     (sc sv : Snap) (L : RLog) (Q : List SID) (hsc : snapLe sc sv) (hma : m ≤ a)
     (hL : L.length = sv.llen T) (hn0 : n0 < L.length) (hQ : isQuorumOf (cfgOfC γ.cv L) Q) :
     Inv (GF := GF) γ ∗ histLb γ sc ∗ histLb γ sv ∗ leaderIs γ T i ∗ len0Is γ T n0 ∗
-      llogPre γ T L ∗ pubOwn γ i T m ∗ respWit γ i T sv ∗
+      llogPre γ T L ∗ pubHalf γ i T m ∗ respWit γ i T sv ∗
       ([∗list] j ∈ Q, respWit γ j T sv) ⊢ |={E}=>
-      pubOwn γ i T m ∗ verifyItem γ i sc a := by
+      pubHalf γ i T m ∗ verifyItem γ i sc a := by
   iintro ⟨#HI, #Hsc, #Hsv, #Hldr, #Hlen0, #Hpre, Hpo, #Hiw, #HQ⟩
   ihave #HQ' : ([∗list] j ∈ Q, ∃ sq, histLb γ sq ∗ ⌜snapLe sv sq ∧ sq.term j ≤ T⌝ : IProp GF) $$ []
   · iapply (BigSepL.bigSepL_mono (fun {k j} _ => ?_)) $$ HQ
@@ -128,14 +129,14 @@ theorem verify_item (E : CoPset) (hE : ↑gprotN ⊆ E) (γ : GNames) (i : SID) 
 /-- `verify_item` on a responder state (pending at a quorum, or already answered). -/
 theorem verify_item_or (γ : GNames) (rc : RCtx GF) (i : SID) (T m a : Nat) (vf : Loc)
     (hma : m ≤ a) :
-    Inv γ ∗ leaderIs γ T i ∗ pubOwn γ i T m ∗
+    Inv γ ∗ leaderIs γ T i ∗ pubHalf γ i T m ∗
       ((∃ (sc sv : Snap) (L : RLog) (Q : List SID) (n0 : Nat), histLb γ sc ∗ histLb γ sv ∗
           llogPre γ T L ∗ len0Is γ T n0 ∗
           ⌜snapLe sc sv ∧ L.length = sv.llen T ∧ n0 < L.length ∧ isQuorumOf (cfgOfC γ.cv L) Q⌝ ∗
           respWit γ i T sv ∗ ([∗list] j ∈ Q, respWit γ j T sv) ∗
           deferResp (vf.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc)) ∨
         deferDone (vf.[verifyFuture, go!"deferError"])) ⊢ |={⊤}=>
-      pubOwn γ i T m ∗
+      pubHalf γ i T m ∗
       ((∃ sc : Snap, verifyItem γ i sc a ∗
           deferResp (vf.[verifyFuture, go!"deferError"]) (verifyQ γ rc i sc)) ∨
         deferDone (vf.[verifyFuture, go!"deferError"])) := by
@@ -235,9 +236,9 @@ theorem leader_verify_send (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s :
     · iright; iexact Hd
   iintro Hp
   ihave Hldr0 : (⌜stLeader ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗
-      (∃ m', pubOwn γ i s.term m' ∗ ⌜m' ≤ a⌝) ∗ ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
+      (∃ m', pubHalf γ i s.term m' ∗ ⌜m' ≤ a⌝) ∗ ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
       ∃ n0 : Nat, len0Is γ s.term n0 ∗
-        (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝) ∗
+        (⌜s.cidx ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜s.cidx ≤ k⌝ ∗ pubLe γ s.term s.cidx) ∗
         (⌜cidx ≠ li ∨ uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ s.term k p ∗ ⌜uint.nat li ≤ k⌝) :
         IProp GF) $$ [Hpo Hcc Hn0r]
   · iright; iframe #; iframe Hcc Hn0r; iexists m; iframe; ipureintro; exact Hma

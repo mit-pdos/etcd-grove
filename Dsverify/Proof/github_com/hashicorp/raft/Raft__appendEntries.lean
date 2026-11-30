@@ -61,10 +61,10 @@ namespace aeCfg
 `a`, the configurations' indexes `cidx`, `li`). -/
 def stArm (γ : GNames) (i : SID) (st : w32) (T : Nat) (L : RLog) (c a : Nat) (cidx li : w64) :
     IProp GF :=
-  iprop(⌜st ≠ stLeader⌝ ∨ leaderIs γ T i ∗ (∃ m : Nat, pubOwn γ i T m ∗ ⌜m ≤ a⌝) ∗
+  iprop(⌜st ≠ stLeader⌝ ∨ leaderIs γ T i ∗ (∃ m : Nat, pubHalf γ i T m ∗ ⌜m ≤ a⌝) ∗
       ccfgOwn γ i T (lastCfgIdx L) ∗
       ∃ n0 : Nat, len0Is γ T n0 ∗
-        (⌜c ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ T k p ∗ ⌜c ≤ k⌝) ∗
+        (⌜c ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ T k p ∗ ⌜c ≤ k⌝ ∗ pubLe γ T c) ∗
         (⌜cidx ≠ li ∨ uint.nat li ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ T k p ∗ ⌜uint.nat li ≤ k⌝))
 
 /-- The persistent facts of the `configurations` field over the log `L` scanned up to `n`
@@ -344,14 +344,26 @@ theorem stArm_final (γ : GNames) (i ℓ : SID) (st : w32) (T : Nat) (L L' : RLo
   iexists n0
   iframe Hn0
   -- the commit index
-  ihave Hcm' : (|={⊤}=> ⌜c' ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ T k p ∗ ⌜c' ≤ k⌝) $$ [Hcm]
+  ihave Hcm' : (|={⊤}=> ⌜c' ≤ n0⌝ ∨ ∃ k p : Nat, commitIs γ T k p ∗ ⌜c' ≤ k⌝ ∗ pubLe γ T c') $$ [Hcm]
   · rcases hc with hc | hc
     · subst hc; imodintro; iexact Hcm
     · by_cases hn : c' ≤ n0
       · imodintro; ileft; ipureintro; exact hn
       · imod lci_commit γ ⊤ (by simp) T c' lci n0 ℓ (by omega) hc $$ [$HI $Hl $Hn0 $Hlci]
           with ⟨%k', %p', %hk', #Hk'⟩
-        imodintro; iright; iexists k', p'; iframe Hk'; ipureintro; exact hk'
+        -- (#68 H2b, helper ci) the request's commit index is within a publication: of `T` (else of an earlier
+        -- term, within the election part)
+        ihave #Hlci' := Hlci
+        iunfold lciOk at Hlci'
+        icases Hlci' with (%h0 | ⟨-, %T'', %k'', %hTk, #Hpb⟩)
+        · exfalso; omega
+        by_cases hTT : T'' = T
+        · subst hTT
+          imodintro; iright; iexists k', p'; iframe Hk'
+          isplitr; · ipureintro; exact hk'
+          unfold pubLe; iexists k''; iframe Hpb; ipureintro; omega
+        · imod pubIs_old_len0 γ ⊤ (by simp) T T'' k'' n0 ℓ (by omega) $$ [$HI $Hl $Hn0 $Hpb] with %hle
+          exfalso; omega
   imod Hcm' with #Hcm'
   imodintro
   iframe Hcm'
@@ -359,7 +371,7 @@ theorem stArm_final (γ : GNames) (i ℓ : SID) (st : w32) (T : Nat) (L L' : RLo
   · have h1 := h1 hsf hℓ
     subst h1
     iexact Hcl
-  · icases Hcm' with (%h2 | ⟨%k, %p, #Hk, %hk⟩)
+  · icases Hcm' with (%h2 | ⟨%k, %p, #Hk, %hk, -⟩)
     · ileft; ipureintro; right; omega
     · iright; iexists k, p; iframe Hk; ipureintro; omega
 
@@ -1725,14 +1737,16 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         ipureintro; rw [hidx]
         constructor <;> (simp only [Nat.min_def]; split <;> omega)
       wp_apply wp_setCommitIndex r γ rc i idx
-        iprop(srvV rc { s with term := T, log := L5, dur := d, cidx := uint.nat idx }) $$ [$Hcc Hs] as Hs
+        iprop(srvV rc { s with term := T, log := L5, dur := d, cidx := uint.nat idx }) $$ [$Hcc Hs] as ⟨Hs, #HcL⟩
       · iintro %c0 Hc0
         iapply ncfupd_wand
         isplitl [Hs Hc0]
         · iapply setCidx_R γ rc i gd_diff_cidxN { s with term := T, log := L5, dur := d } (uint.nat idx) c0 Hd.1
             $$ [$HI $Hdur $Hs $Hc0]
-        iintro ⟨Hs, Hc0⟩
+        iintro ⟨Hs, Hc0, %hc0⟩
         iframe Hc0 Hs
+        isplitr
+        · ipureintro; rw [hc0]; simp only; have := Hif; word
         iapply cidxProv_intro γ rc i (uint.nat idx) $$ [$Hcwhy $Hdli]
       ihave %Hcf5p := cfgFacts_pure γ L5 L5.length a T cfg5 ccfg5 cidx5 li5 $$ Hcf5
       wp_join iprop(∃ (ccfg6 : Configuration) (cidx6 : w64),
@@ -1767,6 +1781,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       wp_apply wp_processLogs r γ rc i idx _ ∅ _ a cmp tid $$ [$Hr $Hs $Hprod $Happ $Htok $Hcomp]
         as ⟨Hs, Hprod, Happ, Hcomp, Htok, -⟩
       · isplitr; · ipureintro; exact Hd.1
+        isplitr; · iexact HcL
         isplitr; · ipureintro; exact Hcmp
         isplitr; · ileft; ipureintro; exact ⟨rfl, rfl⟩
         iapply BigSepM.bigSepM_empty.2; iempintro

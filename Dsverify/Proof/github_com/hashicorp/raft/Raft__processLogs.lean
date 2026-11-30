@@ -48,7 +48,7 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
     (wp_respond : github_com.hashicorp.raft.deferError.respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.processLogs.spec (GF := GF) (hG := hG) :=
   fun r γ rc i idx fm M s a cm tid => by
-  wp_start as ⟨#Hr, Hsrv, %Hidx, Hprod, Hap, Hcomp, %Hca, Htok, Hfm, HM⟩
+  wp_start as ⟨#Hr, Hsrv, %Hidx, #HcLb, Hprod, Hap, Hcomp, %Hca, Htok, Hfm, HM⟩
   ihave #Hcells := isRaftCore_cells r γ rc i $$ Hr
   unfold raftCellsCore
   icases Hcells with ⟨#HtermC, #HcidxC, #Hdurv, #HstateC, #HappC, -, -⟩
@@ -190,6 +190,7 @@ theorem github_com.hashicorp.raft.Raft.processLogs.wp_proof
     iframe Hnc
     imodintro
     ihave #Hdx := durLb_mono γ i s.dur.1 (uint.nat x) (by omega) $$ Hdur
+    ihave #HcLx := cidxLb_le rc (uint.nat idx) (uint.nat x) (by omega) $$ HcLb
     have Hkx := Hkinds _ _ Hev
     wp_apply wp_lookup_futs fm M x $$ [$Hfm] as Hfm
     wp_join iprop(∃ (tp : Loc) (Mr' : GMap w64 Loc),

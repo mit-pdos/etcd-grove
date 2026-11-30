@@ -42,7 +42,7 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
     (wp_evApply : evApply.spec (GF := GF)) (wp_Emit : Sink.Emit.spec (GF := GF)) :
     tracedFSM.Apply.spec (GF := GF) := by
   intro f t tc γa s fsmOwn respP snapP l k0 k e
-  wp_start as ⟨#Hf, #Hinner, #Hsync, #Happ, Hown, #Hl, %Hk, #Hc, #Hd, #Hnc⟩
+  wp_start as ⟨#Hf, #Hinner, #Hsync, #Happ, Hown, #Hl, %Hk, #Hc, #Hd, #HcL, #Hnc⟩
   ihave #Hpr : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft $$ []
   · iPkgInit
   iunfold isTFSM at Hf
@@ -72,7 +72,8 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   iunfold attP at Hatt
   icases Hatt with ⟨%r, %nm, #Hr, -, #Hraft⟩
   wp_auto
-  wp_apply wp_CommitIndex r tc.γ { tc.rc with names := nm } tc.i $$ [$Hraft] as %c #Hcp
+  wp_apply wp_CommitIndex r tc.γ { tc.rc with names := nm } tc.i k $$ [$Hraft] as %c ⟨#Hcp, %Hkc⟩
+  · iexact HcL
   ihave #Hcp := cidxProv_names _ _ _ _ _ $$ Hcp
   wp_apply wp_evApply lv.Index' g c (entOf e) $$ [] as %p Hp
   · ipureintro; exact Hg
@@ -87,7 +88,7 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   iunfold isFSM at Hinner
   icases Hinner with ⟨-, -, #HA, -⟩
   wp_bind (App (Val _) (Val #l))
-  iapply HA $$ %l %k0 %k %e Hown Hl %Hk Hc Hd Hnc
+  iapply HA $$ %l %k0 %k %e Hown Hl %Hk Hc Hd HcL Hnc
   iintro %rv Hown Hrv
   wp_auto
   iapply HΦ

@@ -233,7 +233,7 @@ theorem isRaft_transport_withPreVote : isRaft r γ rc i ⊢
 
 theorem isRaft_fsm : isRaft r γ rc i ⊢
     ∃ x : GoInterfaceOk, r.[Raft, go!"fsm"] ↦□ (GoInterface.ok x) ∗
-      isFSM x γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ ⌜fsmNotBatching x⌝ := by
+      isFSM x γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗ ⌜fsmNotBatching x⌝ := by
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces

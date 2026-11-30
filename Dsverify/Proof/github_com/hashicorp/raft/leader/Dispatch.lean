@@ -413,7 +413,7 @@ theorem github_com.hashicorp.raft.leader.dispatch_gen
   unfold leaderOwnM
   icases Hl with ⟨%cc, %cm, %infl, %fs0, %rs, %rmap, %nt, %sd, %n0, #Hldr', #Hlen0, Hcc, #Hccn, Hcm,
     #Hcmi, Hinfl, Hinfls, Hinflc, %Hfs0, Hfs0, Hrs, Hrsm, Hrmap, Hnt, HNMp, Hsd, #Hsdn, %Hcov, %pb,
-    #Hpb, %Hpbc⟩
+    #Hpb, %Hpbc, Hlc⟩
   imod receipt_zero with Hrc
   ihave HI : (∃ (k : Nat) (ds : List DItem) (lix : w64) (infl' : GoSlice) (pa : Loc) (pidx : w64),
       "i" ∷ i_ptr ↦ W64 k ∗

@@ -518,7 +518,8 @@ theorem server.wp_proof
     as %f #Hf
   · iframe #
   ihave #HFSMs := hraftnet.service.store_isFSM wp_SApply wp_SSnapshot wp_SRestore wp_SPersist wp_SRelease
-    wp_SStoreConfiguration T.γ T.hk T.fc alb (sidOf (W64 (j : Int))) fsm $$ []
+    wp_SStoreConfiguration T.γ T.hk T.fc alb (sidOf (W64 (j : Int))) fsm
+    (github_com.hashicorp.raft.cidxLb (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) $$ []
   · iframe #
   ihave #HFSM := tracer.tfsm_isFSM wp_tfApply wp_tfSnapshot wp_tfRestore f tr'
     (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa fsm

@@ -34,7 +34,7 @@ theorem github_com.hashicorp.raft.Raft.setupLeaderState.wp_proof
     (wp_getLastIndex : github_com.hashicorp.raft.raftState.getLastIndex.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.setupLeaderState.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s => by
-  wp_start as ⟨#Hr, Hm, #Hlen0, Hcc2, Hany⟩
+  wp_start as ⟨#Hr, Hm, #Hlen0, Hcc2, Hph, Hany⟩
   ihave ⟨#HInv, #Hvoter⟩ := isRaft_proto r γ rc i $$ Hr
   ihave %Hcv := isRaft_cv r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
@@ -68,13 +68,14 @@ theorem github_com.hashicorp.raft.Raft.setupLeaderState.wp_proof
   wp_auto
   wp_apply (chan.wp_make2 (V := Unit) (W64 1)) as %cc %γcc ⟨#Hccch, %Hγcc, Hccown⟩
   · ipureintro; word
-  imod (start_bag (fun _ => iprop(True)) _ cc γcc trivial) $$ Hccch Hccown with #Hccb
+  imod (mono_nat_own_alloc 0) with ⟨%γcm, Hcia, -⟩
+  imod (start_bag (fun _ => monoNatLbOwn γcm (s.log.length + 1)) _ cc γcc trivial) $$ Hccch Hccown with #Hccb
   wp_apply (wp_getLastIndex.1 r γ rc i s a) $$ [$Hr $HlastLog $Hsrv $Happ]
     as %li' ⟨%Hli', HlastLog, Hsrv, Happ⟩
   · ipureintro; exact Ha.1
-  wp_apply (wp_newCommitment γ rc i s.term s.log.length (lastCfgIdx s.log) cc cfg ss ec (li' + W64 1))
-    $$ [$HInv $Hcv0 $He0 $Hcc2 $Hldr $Hlen0] as %cm #Hcmi
-  · isplitr; · unfold notifyChan; iexists γcc; iexact Hccb
+  wp_apply (wp_newCommitment γ rc i s.term s.log.length (lastCfgIdx s.log) cc cfg ss ec (li' + W64 1) γcm)
+    $$ [$HInv $Hcv0 $He0 $Hcc2 $Hldr $Hlen0 $Hcia] as %cm #Hcmi
+  · isplitr; · unfold cmChan; iexists γcc; iexact Hccb
     ipureintro; exact ⟨⟨He0k, Hec.2.2.2, Hcv⟩, by word⟩
   wp_apply (wp_slice_make2 (V := Loc) (W64 0)) as %infl ⟨Hinfls, Hinflc⟩
   · ipureintro; word
@@ -102,16 +103,22 @@ theorem github_com.hashicorp.raft.Raft.setupLeaderState.wp_proof
   unfold leaderOwnM
   iexists cc, cm, infl, [], rs, ∅, nt, sd, s.log.length
   iframe; iframe #
-  unfold notifyChan
-  isplitr; · iexists γcc; iexact Hccb
+  isplitr; · unfold cmChanAny cmChan; iexists γcm, s.log.length, γcc; iexact Hccb
+  isplitr; · unfold isCommitment; iexists γcm; iexact Hcmi
   isplitr; · ipureintro; simp
   isplitr; · iapply BigSepL.bigSepL_nil.2; iempintro
   isplitr; · iapply BigSepM.bigSepM_empty.2; iempintro
-  isplitr; · iexists γsd; iexact Hsdb
+  isplitr; · unfold notifyChan; iexists γsd; iexact Hsdb
   isplitr; · ipureintro; rfl
   iexists 0
   isplitr; · ileft; ipureintro; rfl
-  ipureintro; refine ⟨Nat.le_refl _, fun k hk1 hk2 => ?_⟩; exfalso; simp at hk1; omega
+  isplitr
+  · ipureintro; refine ⟨Nat.le_refl _, fun k hk1 hk2 => ?_⟩; exfalso; simp at hk1; omega
+  unfold leaderCm leaderCmAt
+  iexists γcm, 0
+  iframe; iframe #
+  isplitr; · unfold cmChan; iexists γcc; iexact Hccb
+  ileft; ipureintro; omega
 
 end proof
 
