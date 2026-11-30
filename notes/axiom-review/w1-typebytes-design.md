@@ -1447,3 +1447,44 @@ internal; no spec text, axiom or trusted text. (G) of §30.2 would need the same
 
 1. etcd-grove-03 confirms (B') (or allows the `RepairCallees`/`ReadAllTailCallees`/`FdatasyncLentE` text change of (B)
    as written); then 31.2 in its order, and §22.1 steps 10-13.
+
+## 32. W1T-26 (2026-11-30): (B') begun (§31.2 items 1-2 in part); STOPPED: `TornReg`'s second half does not survive the bumps as §31.2 claims
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t26-wip.patch` (= W1T-25's patch plus this session's edits; still the `-- W1T-19 TEMP` `sorry` in
+`ReadAllFiles`, never to be committed). The tree does not build. Decision in force: (B') of §31.2 (etcd-grove-03).
+
+### 32.1 Done (WIP, checked with `etc/lean-check.py`)
+- **Item 1, `Ghost.lean`: done, checks.** Entry `GName × Nat × Bool × Bool`; `walLentTokB dir γ k p := ∃ b, walLentTokBB …`
+  (signature unchanged), `walLentTokBB dir γ k p b` the raw token, `walLentTokB_unfold` (rfl), timeless instances;
+  `walLentTok_lookup`/`_insert`/`_delete` are now over `walLentTokBB` (an extra `b`): a user first destructs
+  `walLentTokB` (`rw [walLentTokB_unfold]`, `⟨%b, Hl⟩`).
+- **Item 2, `Inv.lean`: in progress, 20 errors left** (from 1337 on: the `walLentRes_*` lemmas that look up, delete or
+  insert tokens, and `walTailsRes_bump`'s call at ~1916). Done: `LentOk` (`x.2.2.1`), `LentOk.kindFalse`, `NotPend`,
+  `TornReg` as §31.2 (both halves, `∀ dir, (…) ∧ (…)`), `TornReg.upd` (hypothesis over both halves),
+  `tornReg_empty T : TornReg T ∅ ∅` (was any `M`: false now), `walLentRes_mono`'s `walTornRes_change` argument,
+  `walTornRes_bump` (new premise `hM : ∀ d γ k, M !! d ≠ some (γ, k, true, true)`), `walLentRes_bump` (new premise
+  `hT : T = ∅`, from which `hM`: an entry's `LentOk` names `T`).
+
+### 32.2 The stop (a design step false as stated, small)
+§31.2 item 2 says "`Tc` only grows by VSE's insertion, at `T = ∅`, so a registered dir's membership is stable". False:
+`walTornAuth_bump` / `walTornRes_bump` (Discard's commits, `walKeysTails_bump`, `DiscardS:282`, `DiscardR:412`) filter
+`Tc` to the directories whose incarnation the bump kept, so a bumped `dir` with a kind-`true` bit-`true` entry would break
+`TornReg`'s second half. Repair (recommended, internal, no spec text): at both bumps no tail is registered,
+`walUnlockedTokX` holds `walTailsFrag ∅` (DiscardS has it as `Htf` at :280; DiscardR inside `Hu` after
+`walUnlockedTokX_open`), so `walTailsRes_bump` and `walKeysTails_bump` take `walTailsFrag ∅ Lk` (and give it back), get
+`T = ∅` by `walTails_agree`, and pass it to `walLentRes_bump` (done). Extra premises on internal lemmas, discharged by
+their two callers: within "Forms decided" of the common rules, but it changes §31.2's argument, so reported.
+
+### 32.3 Next, in order
+1. Confirm 32.2's repair; `walTailsRes_bump`/`walKeysTails_bump` + the two Discard callers.
+2. Finish `Inv.lean` (the token lemmas: destruct `walLentTokB`, carry `b`; insertions keep `b`, so `TornReg`'s
+   second half is `TornReg.upd` with the same entry), then the entry users of §31.2 (`TailSyncPendE`, `UnregLent`,
+   `ZteWalTail`, `Crash`), then items 3 (`TailReg`: `b := decide (dir ∈ Tc)`), 4/5, 6 and §22.1 steps 10-13.
+
+### 32.4 Per-file table (changes over §28.1)
+| file | state |
+|---|---|
+| `Ghost.lean` | item 1 done, checks |
+| `Inv.lean` | item 2 partial, 20 errors (from :1337) |
+| all others | as §28.1 (not touched this session) |
