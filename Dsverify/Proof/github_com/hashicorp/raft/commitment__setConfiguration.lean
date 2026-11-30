@@ -168,7 +168,7 @@ theorem github_com.hashicorp.raft.commitment.setConfiguration.wp_proof
     have h2 := Hssok.2.2.2.2
     omega
   wp_auto
-  wp_apply (wp_recalculate γ i s.term cm) $$ [Hch Hmi Hmm2 Hci Hcc'] as Hinv
+  wp_apply (wp_recalculate γ rc i s.term cm) $$ [Hch Hmi Hmm2 Hci Hcc'] as Hinv
   · unfold commitInv
     iexists ch, mi2, mm2, ci, si, n0, lastCfgIdx s.log, eN
     iframe; iframe #

@@ -36,6 +36,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.Raft__AddVoter
 public import Dsverify.Proof.github_com.hashicorp.raft.Raft__Apply
 public import Dsverify.Proof.github_com.hashicorp.raft.Raft__ApplyLog
 public import Dsverify.Proof.github_com.hashicorp.raft.Raft__Barrier
+public import Dsverify.Proof.github_com.hashicorp.raft.Raft__CommitIndex
 public import Dsverify.Proof.github_com.hashicorp.raft.Raft__CurrentTerm
 public import Dsverify.Proof.github_com.hashicorp.raft.Raft__DemoteVoter
 public import Dsverify.Proof.github_com.hashicorp.raft.Raft__GetConfiguration
@@ -732,6 +733,9 @@ theorem raft.Raft.wp_runSnapshots : github_com.hashicorp.raft.Raft.runSnapshots.
 
 theorem raft.Raft.wp_processHeartbeat : github_com.hashicorp.raft.Raft.processHeartbeat.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof raft.Raft.wp_getRPCHeader raft.raftState.wp_getLastIndex raft.raftState.wp_getState raft.Raft.wp_setLeader raft.Raft.wp_setLastContact raft.RPC.wp_Respond _root_.Perennial.errors.wp_New
+
+theorem raft.Raft.wp_CommitIndex : github_com.hashicorp.raft.Raft.CommitIndex.spec (GF := GF) (hG := hG) :=
+  github_com.hashicorp.raft.Raft.CommitIndex.wp_proof raft.raftState.wp_getCommitIndex
 
 theorem raft.Raft.wp_CurrentTerm : github_com.hashicorp.raft.Raft.CurrentTerm.spec (GF := GF) (hG := hG) :=
   github_com.hashicorp.raft.Raft.CurrentTerm.wp_proof raft.raftState.wp_getCurrentTerm

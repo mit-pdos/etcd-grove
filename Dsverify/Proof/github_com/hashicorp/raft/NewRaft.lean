@@ -216,10 +216,10 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     (wp_getCommitIndex : github_com.hashicorp.raft.raftState.getCommitIndex.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.NewRaft.spec (GF := GF) (hG := hG) := by
   intro htb cp c fsmI logsI stableI snapsI transI rpcCh γ i rc eof X tid
-  wp_start as ⟨Hcp, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #Hstable, #Hsnaps, #Heof, #Htrans, %Hpv,
+  wp_start as ⟨Hcp, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Heof, #Htrans, %Hpv,
     #Hinv, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, %vrole, Hgst⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
-  obtain ⟨Hcfg, Hpvdc⟩ := Hcfg
+  obtain ⟨Hcfg, Hpvdc, Hlaw⟩ := Hcfg
   obtain ⟨Hcv, ss, Hss, Hgss⟩ := Hg
   obtain ⟨htp, hci, hpend, hcl, hhi1, hhi2, habove, hdplat, hpref, hstg⟩ := Hrec
   ihave #Hglob := pkgGlobals_access $$ Hpkg
@@ -1104,11 +1104,15 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   · inext; iexists _; iframe FcurrentTerm
     rw [hct]; unfold termV; rw [hdur]; iexact HtermV
   imod inv_alloc cidxN ⊤ iprop(∃ c : w64,
-      r.[Raft, go!"raftState"].[raftState, go!"commitIndex"] ↦ c ∗ cidxV rc' (uint.nat c))
+      r.[Raft, go!"raftState"].[raftState, go!"commitIndex"] ↦ c ∗ cidxV rc' (uint.nat c) ∗
+      cidxProv γ rc' i (uint.nat c))
     $$ [FcommitIndex HcidxV] with #HcidxCell
   · inext; iexists _; iframe FcommitIndex
-    rw [show uint.nat (zeroValDef : raftState).commitIndex' = 0 from rfl, ← hci]; unfold cidxV; rw [hdur]
-    iexact HcidxV
+    rw [show uint.nat (zeroValDef : raftState).commitIndex' = 0 from rfl]
+    isplitl [HcidxV]
+    · rw [← hci]; unfold cidxV; rw [hdur]
+      iexact HcidxV
+    unfold cidxProv; ileft; ipureintro; rfl
   imod inv_alloc stateN ⊤ iprop(∃ st : w32,
       r.[Raft, go!"raftState"].[raftState, go!"state"] ↦ st ∗
       ghostVar rc'.dur.role (1 : Qp).half st ∗
@@ -1235,7 +1239,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     isplitr
     · unfold raftChans deadField deadChan
       iframe #
-    · ipureintro; exact Hcv
+    · ipureintro; exact ⟨Hcv, Hlaw⟩
   -- the FSM producer at the restored position
   ihave HfsmProd : (fsmProd γ rc' (latIdx X.lat) : IProp GF) $$ [HfsmProd Hgb]
   · unfold fsmProd; iexists [], ∅, (latIdx X.lat); iframe

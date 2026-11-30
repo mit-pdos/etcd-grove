@@ -46,7 +46,7 @@ theorem github_com.hashicorp.raft.Raft.pipelineSend.wp_proof
   wp_auto
   wp_apply (wp_setupAppendEntries r γ rc i T j s _ (Perennial.zero_val AppendEntriesRequest)) $$ [$Hr $Hs $Hl $Hlb $Htok «$r0»] as %err ⟨Htok, %rq', req, Hres⟩
   · iframe
-  icases Hres with (⟨%Herr, %c, #Hce⟩ | ⟨%Herr, %prev, %pt, %ents, %lci, #Hbody, #Hvalid⟩)
+  icases Hres with (⟨%Herr, %c, #Hce⟩ | ⟨%Herr, %prev, %pt, %ents, %lci, #Hbody, #Hvalid, #Hlprov⟩)
   · -- setupAppendEntries failed: stop
     ihave ⟨%x, %Hx⟩ := isRaftErr_ptr c err $$ Hce
     subst Hx

@@ -468,7 +468,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
             · unfold pendAnn; iright; iexists pj; iexact HpT
             isplitl []
             · unfold winElect; itrivial
-            · ipureintro; left; exact ⟨rfl, by omega⟩
+            · ipureintro; left; exact ⟨rfl, by omega, fun _ => rfl⟩
           ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw Hst
           · ipureintro; decide
           · ipureintro; omega
@@ -624,7 +624,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           · unfold pendAnn; iright; iexists j; iexact HvT
           isplitl []
           · unfold winElect; itrivial
-          · ipureintro; left; exact ⟨rfl, by omega⟩
+          · ipureintro; left; exact ⟨rfl, by omega, fun _ => rfl⟩
         ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw Hst
         · ipureintro; decide
         · ipureintro; omega

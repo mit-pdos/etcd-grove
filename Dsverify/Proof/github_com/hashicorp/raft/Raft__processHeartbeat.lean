@@ -221,6 +221,7 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
       wp_apply wp_setLastContact r γ rc i $$ [$Hr]
       wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag «$r0»] as rpc
       · iapply aeRespP_intro $$ [$«$r0»]
+        isplitr; · simp only [hbAnn]; itrivial
         unfold hdrOk
         iframe Htok_t Hh0
         iright
@@ -241,6 +242,7 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
     · exfalso; contradiction
     wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag «$r0»] as rpc
     · iapply aeRespP_intro $$ [$«$r0»]
+      isplitr; · simp only [hbAnn]; itrivial
       iframe Htok_t Hh0
       ileft; ipureintro; rfl
     wp_end

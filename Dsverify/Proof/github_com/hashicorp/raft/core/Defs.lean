@@ -345,11 +345,53 @@ def termCell (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   inv termN iprop(∃ t : w64,
     r.[Raft, go!"raftState"].[raftState, go!"currentTerm"] ↦ t ∗ termV rc (uint.nat t))
 
+/-- (#68 hook R4) **The justification of a match index** `m ≠ 0` of voter `j` in the commitment of the
+leader `i` of `T`: `i`'s own acknowledgement (its log in `T`, `dispatchLogs`); `j`'s acknowledgement of
+`llog T [1..m]` in `T` with the client's annotation of `j`'s success response to `i`'s AppendEntries of
+`T` ending at `m` (`respAnn`'s `hk.net.resp`, R2); or (stage 3) a valid install of `T` with commit index
+`m` (`sendLatestSnapshot`) with the annotation of `j`'s success response to `i`'s InstallSnapshot. -/
+def matchJ (γ : GNames) (rc : RCtx GF) (i j : SID) (T m : Nat) : IProp GF :=
+  iprop((⌜j = i⌝ ∗ ackIs γ j T m) ∨
+    (ackIs γ j T m ∗ ∃ (prev pt : Nat) (ents : RLog) (lci rt : Nat), ⌜m = prev + ents.length⌝ ∗
+      rc.hk.net.resp j (.ae i T prev pt ents lci) true rt) ∨
+    (lciOk γ T m ∗ ∃ st rt : Nat, rc.hk.net.resp j (.is i T m st) true rt))
+
+instance matchJ_persistent γ rc i j T m : Persistent (matchJ (GF := GF) γ rc i j T m) := by
+  unfold matchJ; infer_instance
+
+/-- (#68 R4) **A leader commit's quorum** (persistent): `c` is covered, in the commitment of the leader `i`
+of `T`, by a quorum `Q` of the voters of a configuration entry at `p` of `llog T`, each with a justified
+match index (`matchJ`) of at least `c` (the binding's `LedCommit`: `IsQuorum(Acked(i, T, c))`). -/
+def ledCommit (γ : GNames) (rc : RCtx GF) (i : SID) (T c : Nat) : IProp GF :=
+  iprop(∃ (p : Nat) (e : Entry) (Q : List SID), llogIdx γ T p e ∗
+    ⌜e.kind = kConfig ∧ isQuorumOf (γ.cv e.data) Q⌝ ∗
+    [∗list] j ∈ Q, ∃ m : Nat, ⌜c ≤ m⌝ ∗ matchJ γ rc i j T m)
+
+instance ledCommit_persistent γ rc i T c : Persistent (ledCommit (GF := GF) γ rc i T c) := by
+  unfold ledCommit; infer_instance
+
+/-- (#68 R4) **The provenance of a commit index** `c` of server `i` (persistent; the `commitIndex` cell keeps
+it for its value): `0`; a leader commit, by `i` as the leader of `T`, past the election-time log (`len0`),
+covered by a recorded commit of `T`, with its quorum (`ledCommit`); a follower commit, set while handling a
+valid `AppendEntries` of `T` (`i`'s term at least `T`), at most the request's commit index and its last
+index; or a commit index restored at boot (the client's `boot`). -/
+def cidxProv (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) : IProp GF :=
+  iprop(⌜c = 0⌝ ∨
+    (∃ (T n0 : Nat), leaderIs γ T i ∗ len0Is γ T n0 ∗ ⌜n0 < c⌝ ∗
+      (∃ k p, ⌜c ≤ k⌝ ∗ commitIs γ T k p) ∗ ledCommit γ rc i T c) ∨
+    (∃ (T prev pt : Nat) (ents : List Entry) (lci : Nat) (snd : SID), aeValid γ T prev pt ents lci ∗ termLb γ i T ∗
+      rc.hk.net.fseen i (.ae snd T prev pt ents lci) ∗ ⌜c ≤ lci ∧ c ≤ prev + ents.length⌝) ∨
+    rc.hk.commit.boot c)
+
+instance cidxProv_persistent γ rc i c : Persistent (cidxProv (GF := GF) γ rc i c) := by
+  unfold cidxProv; infer_instance
+
 /-- The `commitIndex` atomic, coupled with the protocol's `cidx` of `i` (hraft_robust L0: through the
-view `cidxV`; `cidxCouple` is in `srvDurInv`). -/
+view `cidxV`; `cidxCouple` is in `srvDurInv`); (#68 R4) with its value's provenance (`cidxProv`). -/
 def cidxCell (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   inv cidxN iprop(∃ c : w64,
-    r.[Raft, go!"raftState"].[raftState, go!"commitIndex"] ↦ c ∗ cidxV rc (uint.nat c))
+    r.[Raft, go!"raftState"].[raftState, go!"commitIndex"] ↦ c ∗ cidxV rc (uint.nat c) ∗
+    cidxProv γ rc i (uint.nat c))
 
 /-- (stage 3) The compaction frontier is at least `c` (persistent). -/
 def compLb (rc : RCtx GF) (c : Nat) : IProp GF := monoNatLbOwn rc.dur.comp c
@@ -1104,6 +1146,28 @@ def srvDurInv (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
 instance srvDurInv_persistent γ rc i : Persistent (srvDurInv (GF := GF) γ rc i) := by
   unfold srvDurInv; infer_instance
 
+/-! ### The client's response law (#68 H2b, R5) -/
+
+/-- (#68 H2b, R5) **The client's response law** at server `i`, `NewRaft`'s premise (`isRaft` keeps it):
+from the flight token of the request `m` raft answers (`Respond`), with the stores' client halves as they
+are then (`A`, `B`, which raft holds in `srvDurInv`) and their freshness (`respFresh`), the client makes
+its `done` token, which the answer carries (`raftAnn`), at the mask of `srvDurInv`'s opening. The stores'
+halves are under a later (as in the invariant); the client gives them back. A client that watches nothing
+takes `done := True` (`respLaw_trivial`). -/
+def respLaw (rc : RCtx GF) (i : SID) : Prop :=
+  ∀ (m : NetMsg) (ok : Bool) (rt : Nat) (A : LogAbs) (B : StableAbs), respFresh m ok rt A B →
+    (rc.hk.net.flight i m ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ⊢
+      |={⊤ \ ↑durN}=> rc.hk.net.done i m ok rt ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B)
+
+/-- (#68 H2b, R5) The trivial hooks' response law. -/
+theorem respLaw_trivial (rc : RCtx GF) (i : SID) (h : rc.hk = RaftHooks.trivial) : respLaw rc i := by
+  intro m ok rt A B _
+  rw [h]
+  simp only [RaftHooks.trivial, NetHooks.trivial]
+  iintro ⟨-, HL, HS⟩
+  imodintro
+  iframe
+
 /-! ### Window resources (R1 §3) -/
 
 /-- (hraft_robust L0, R1 §2.2) **A durable step pending at a store write's commit point**: the model
@@ -1111,8 +1175,8 @@ step that the write's atomic update fires, recorded in the window resource the w
 store (`winRes`), so that a crash that keeps the write's new contents can fire it (`pend_fire`).
 * `app es`: the leader's appends (`leaderAppendCmd_upd`: no-ops, barriers, commands), `StoreLogs`;
 * `cfg e k p`: a configuration entry (`leaderAppendCfg_upd`), `StoreLogs`;
-* `trunc prev pt ents lci j`: the follower's truncation (`truncate_upd`), `DeleteRange`;
-* `fstore prev pt ents lci j lc`: the follower's append (`followerStore_upd`), then, if `lc = some v`,
+* `trunc prev pt ents lci j snd`: the follower's truncation (`truncate_upd`), `DeleteRange`;
+* `fstore prev pt ents lci j lc snd`: the follower's append (`followerStore_upd`), then, if `lc = some v`,
   the commit learnt with it (`learnCommitFollower` of `min lci v`, the written commit index),
   `StoreLogs`;
 * `discard d`: an install's discard (`installDiscard_upd`), `DeleteRange`;
@@ -1121,8 +1185,8 @@ store (`winRes`), so that a crash that keeps the write's new contents can fire i
 inductive Pend where
   | app (es : RLog)
   | cfg (e : Entry) (k p : Nat)
-  | trunc (prev pt : Nat) (ents : RLog) (lci j : Nat)
-  | fstore (prev pt : Nat) (ents : RLog) (lci j : Nat) (lc : Option Nat)
+  | trunc (prev pt : Nat) (ents : RLog) (lci j : Nat) (snd : SID)
+  | fstore (prev pt : Nat) (ents : RLog) (lci j : Nat) (lc : Option Nat) (snd : SID)
   | discard (d : DiscPend)
   | vote (c : SID) (li lt : Nat)
   | term (tp : TermPend)
@@ -1131,8 +1195,8 @@ inductive Pend where
 def Pend.code : Pend → Nat × Pos
   | .app es => (0, Pos.Countable.encode es)
   | .cfg e k p => (1, Pos.Countable.encode (e, k, p))
-  | .trunc prev pt ents lci j => (2, Pos.Countable.encode (prev, pt, ents, lci, j))
-  | .fstore prev pt ents lci j lc => (3, Pos.Countable.encode (prev, pt, ents, lci, j, lc))
+  | .trunc prev pt ents lci j snd => (2, Pos.Countable.encode (prev, pt, ents, lci, j, snd))
+  | .fstore prev pt ents lci j lc snd => (3, Pos.Countable.encode (prev, pt, ents, lci, j, lc, snd))
   | .discard d => (4, Pos.Countable.encode d)
   | .vote c li lt => (5, Pos.Countable.encode (c, li, lt))
   | .term tp => (6, Pos.Countable.encode tp)
@@ -1150,9 +1214,9 @@ def pendPre (γ : GNames) (i : SID) (s : SState) : Pend → Prop
   | .app es => ∀ e ∈ es, e.term = s.term ∧ (e.kind = kCommand ∨ e.kind = kNoop ∨ e.kind = kBarrier)
   | .cfg e k _ => e.term = s.term ∧ e.kind = kConfig ∧ cfgValid γ.srvs (γ.cv e.data) ∧
       adjV (cfgOfC γ.cv s.log) (γ.cv e.data) ∧ lastCfgIdx s.log ≤ k
-  | .trunc prev pt ents _ j => prevMatch s.log prev pt ∧ matchedUpTo s.log prev ents j ∧
+  | .trunc prev pt ents _ j _ => prevMatch s.log prev pt ∧ matchedUpTo s.log prev ents j ∧
       j < ents.length ∧ prev + 1 + j ≤ s.log.length ∧ termAt s.log (prev + 1 + j) ≠ termAt ents (j + 1)
-  | .fstore prev pt ents lci j lc => prevMatch s.log prev pt ∧ matchedUpTo s.log prev ents j ∧
+  | .fstore prev pt ents lci j lc _ => prevMatch s.log prev pt ∧ matchedUpTo s.log prev ents j ∧
       ((j < ents.length ∧ s.log.length = prev + j) ∨ (j = ents.length ∧ prev + j ≤ s.log.length)) ∧
       (∀ v, lc = some v → v ≤ prev + ents.length ∧ 0 < Min.min lci v)
   | .discard d => d.ℓ ≠ i ∧ 1 ≤ d.x ∧ ¬ prevMatch s.log d.x d.st
@@ -1167,8 +1231,8 @@ def pendHyps (γ : GNames) (i : SID) (s : SState) : Pend → IProp GF
       ([∗list] e ∈ es.filter (fun e => decide (e.kind = kCommand)), ∃ n, opTok γ e.data n))
   | .cfg _ k p => iprop(leaderIs γ s.term i ∗ ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
       commitIs γ s.term k p ∗ receipt 1)
-  | .trunc prev pt ents lci _ => aeValid γ s.term prev pt ents lci
-  | .fstore prev pt ents lci _ _ => aeValid γ s.term prev pt ents lci
+  | .trunc prev pt ents lci _ _ => aeValid γ s.term prev pt ents lci
+  | .fstore prev pt ents lci _ _ _ => aeValid γ s.term prev pt ents lci
   | .discard d => iprop(aeValid γ s.term d.x d.st [] d.x ∗ leaderIs γ s.term d.ℓ)
   | .vote c li lt => candIs γ c s.term li lt
   | .term tp => tpRes γ (some tp)
@@ -1184,6 +1248,26 @@ def pendAnn (hk : RaftHooks GF) (i : SID) (s : SState) : Pend → IProp GF
 
 instance pendAnn_persistent (hk : RaftHooks GF) i s p : Persistent (pendAnn (GF := GF) hk i s p) := by
   unfold pendAnn; rcases p with _ | _ | _ | _ | _ | _ | (_ | _) <;> infer_instance
+
+/-- (#68 H2b, R5) **The flight token lent to the window of the step `p`** at the state `s`: a follower's
+append or truncation (`appendEntries`) is made for the request in flight, an append of term `s.term` from
+`snd` (the step records it, so that the window given back holds the same token), whose flight token the window holds until the write's commit point (the client's store
+wrapper sees which request the write is for); no token for the other steps. -/
+def winFlight (hk : RaftHooks GF) (i : SID) (s : SState) : Pend → IProp GF
+  | .fstore prev pt ents lci _ _ snd => hk.net.flight i (.ae snd s.term prev pt ents lci)
+  | .trunc prev pt ents lci _ snd => hk.net.flight i (.ae snd s.term prev pt ents lci)
+  | _ => iprop(True)
+
+/-- (#68 H2b, R5) A step that is no follower's write lends no flight token. -/
+theorem winFlight_true (hk : RaftHooks GF) (i : SID) (s : SState) (p : Pend)
+    (h : (∀ prev pt ents lci j lc snd, p ≠ .fstore prev pt ents lci j lc snd) ∧
+      ∀ prev pt ents lci j snd, p ≠ .trunc prev pt ents lci j snd) :
+    ⊢ winFlight (GF := GF) hk i s p := by
+  rcases p with _ | _ | ⟨prev, pt, ents, lci, j, snd⟩ | ⟨prev, pt, ents, lci, j, lc, snd⟩ | _ | _ | _
+  all_goals first
+    | exact absurd rfl (h.1 _ _ _ _ _ _ _)
+    | exact absurd rfl (h.2 _ _ _ _ _ _)
+    | (unfold winFlight; iintro; itrivial)
 
 /-- (#68 H2b) A step without client tokens. -/
 theorem pendAnn_true (hk : RaftHooks GF) (i : SID) (s : SState) (p : Pend)
@@ -1257,9 +1341,12 @@ def roleW (rc : RCtx GF) (st : w32) : IProp GF := ghostVar rc.dur.role (1 : Qp).
 
 /-- (#68 H2 R6) **The role in the window of the step `p`**: a quarter of it (`roleW`), held by the window until the
 write's commit point; for a discard (an install's, or `NewRaft`'s fix 2 at the boot, before the role exists) maybe
-none. -/
-def winRole (rc : RCtx GF) (p : Pend) : IProp GF :=
-  iprop((∃ st : w32, roleW rc st) ∨ ⌜∃ d, p = .discard d⌝)
+none. (#68 H2b, with R5) The term adopted from a message (`.term (.set t)` past `s.term`) is written as a
+follower: every such write follows raft's `setState(Follower)` (the binding's `AdoptTerm` makes the
+checker's role follower). -/
+def winRole (rc : RCtx GF) (s : SState) (p : Pend) : IProp GF :=
+  iprop((∃ st : w32, roleW rc st ∗ ⌜∀ t, p = .term (.set t) → s.term < t → st = stFollower⌝) ∨
+    ⌜∃ d, p = .discard d⌝)
 
 /-- (hraft_robust, R2) A quarter of the main goroutine's stable-store view (`stVS` is two of them). -/
 def stVq (rc : RCtx GF) (D : StableAbs) (g : w64) : IProp GF := ghostVar rc.dur.st (1 : Qp).half.half (D, g)
@@ -1270,7 +1357,7 @@ commit, at most the commit it learns); the vote's second write finds the candida
 def winPure (s : SState) (D : StableAbs) (g : w64) : Pend → Prop
   | .app _ => uint.nat g ≤ s.dur.1
   | .cfg _ _ _ => uint.nat g ≤ s.dur.1
-  | .fstore _ _ _ lci _ lc => (lc = none → uint.nat g ≤ s.dur.1) ∧
+  | .fstore _ _ _ lci _ lc _ => (lc = none → uint.nat g ≤ s.dur.1) ∧
       (∀ v, lc = some v → uint.nat g ≤ Min.min lci v)
   | .vote c _ _ => D.bytes.lookup (go!"LastVoteCand" : List w8) = some c
   | _ => True
@@ -1284,7 +1371,8 @@ changes it), and the law's premises over `s`. The write's caller lends it (the c
 write's atomic update gives it back, and the store's crash lemma, if the new contents survived. -/
 def winRes (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) : IProp GF :=
   iprop(ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
-    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc p ∗ winElect γ rc i s p)
+    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc s p ∗ winElect γ rc i s p ∗
+    winFlight rc.hk i s p)
 
 /-- (stage 3) **The FSM goroutine's answer to a snapshot request** `f` (`fsmSnapshotCh`): nil with the
 request's fields set to the FSM's position `x ≥ 1` (the end of an item it processed, `batchEnd`), its
@@ -1427,8 +1515,8 @@ index, so `appendEntries` never does). -/
 def pendLogOk (s : SState) : Pend → LogOp → Prop
   | .app es, op => op = .store (s.log.length + 1) es
   | .cfg e _ _, op => op = .store (s.log.length + 1) [e]
-  | .fstore prev _ ents _ j _, op => op = .store (prev + j + 1) (ents.drop j)
-  | .trunc prev _ _ _ j, op => op = .del true (prev + 1 + j) s.log.length
+  | .fstore prev _ ents _ j _ _, op => op = .store (prev + j + 1) (ents.drop j)
+  | .trunc prev _ _ _ j _, op => op = .del true (prev + 1 + j) s.log.length
   | .discard _, op => ∃ mn mx, op = .del true mn mx
   | _, _ => False
 
@@ -1661,7 +1749,7 @@ instance raftChans_persistent r γ rc i : Persistent (raftChans (GF := GF) r γ 
 /-- The body of `isRaft` (see `isRaft`). -/
 def isRaftDef (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(Inv γ ∗ isSrv γ i ∗ raftImm r rc i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
-    raftCells r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs⌝)
+    raftCells r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs ∧ respLaw rc i⌝)
 
 /-- **What every goroutine of server `i` knows about `r`** (persistent): the protocol (stage 4: whose
 decoding of a configuration's voters is `DecodeConfiguration`'s, `cfgDec`), the
@@ -1677,7 +1765,7 @@ instance isRaft_persistent r γ rc i : Persistent (isRaft (GF := GF) r γ rc i) 
 /-- The body of `isRaftCore` (see `isRaftCore`). -/
 def isRaftCoreDef (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(Inv γ ∗ isSrv γ i ∗ raftImm r rc i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
-    raftCellsCore r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs⌝)
+    raftCellsCore r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs ∧ respLaw rc i⌝)
 
 /-- (hraft_robust rcl) **`isRaft` but for the end of `NewRaft`'s `lastLock` pin**: `isRaft` is
 `isRaftCore` and `dghostVar rc.names.llb DFrac.discard none` (`isRaft_iff_core`). For what runs while
@@ -1700,18 +1788,20 @@ other: `commitment.setConfiguration` joins them, `gprot.installCfg_upd`), a conf
 index is `0`, acknowledged in `T`, or (stage 3) the commit index of a valid install of `T` the
 replication goroutine of `T` counted (`sendLatestSnapshot`'s `commitment.match`: `lciOk γ T m`); the
 commit index is `0`, or past the election part and covered by a recorded commit of `T`
-(`gprot.commit_upd`, `gprot.commit_or_snap`, by a quorum of the configuration at `p`); the start
+(`gprot.commit_upd`, `gprot.commit_or_snap`, by a quorum of the configuration at `p`), (#68 R4) with that
+quorum's justified match indexes (`ledCommit`; each match index's justification is `matchJ`); the start
 index is past the leader's log at its election; the commit channel is a notification bag. -/
-def commitInv (γ : GNames) (i : SID) (T : Nat) (cm : Loc) : IProp GF :=
+def commitInv (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (cm : Loc) : IProp GF :=
   iprop(∃ (ch : Loc) (mi : GoMap) (mm : GMap SID w64) (ci si : w64) (n0 p : Nat) (e : Entry),
     cm.[commitment, go!"commitCh"] ↦ ch ∗ notifyChan ch ∗
     cm.[commitment, go!"matchIndexes"] ↦ mi ∗ mi ↦$ mm ∗
     ccfgOwn γ i T p ∗ llogIdx γ T p e ∗
     ⌜e.kind = kConfig ∧ (∀ j, (mm.lookup j).isSome ↔ j ∈ γ.cv e.data) ∧
       (γ.cv e.data).length < 2 ^ 32⌝ ∗
-    ([∗map] j ↦ m ∈ mm, ⌜m = W64 0⌝ ∨ ackIs γ j T (uint.nat m) ∨ lciOk γ T (uint.nat m)) ∗
+    ([∗map] j ↦ m ∈ mm, ⌜m = W64 0⌝ ∨ matchJ γ rc i j T (uint.nat m)) ∗
     cm.[commitment, go!"commitIndex"] ↦ ci ∗
-    (⌜ci = W64 0⌝ ∨ (⌜n0 < uint.nat ci⌝ ∗ ∃ k p, ⌜uint.nat ci ≤ k⌝ ∗ commitIs γ T k p)) ∗
+    (⌜ci = W64 0⌝ ∨ (⌜n0 < uint.nat ci⌝ ∗ (∃ k p, ⌜uint.nat ci ≤ k⌝ ∗ commitIs γ T k p) ∗
+      ledCommit γ rc i T (uint.nat ci))) ∗
     cm.[commitment, go!"startIndex"] ↦□ si ∗ len0Is γ T n0 ∗ ⌜uint.nat si = n0 + 1⌝ ∗
     leaderIs γ T i ∗ Inv γ)
 
@@ -1719,12 +1809,12 @@ def commitInv (γ : GNames) (i : SID) (T : Nat) (cm : Loc) : IProp GF :=
 never written after `newCommitment`; `configurationChangeChIfStable` reads it without the lock),
 (review T1-2) `len0 + 1` (so a commit index `≥ startIndex` is past the election-time log and covered
 by a recorded commit of `T`, `mainOwnAt`'s leader arm), and its lock. -/
-def isCommitment (γ : GNames) (i : SID) (T : Nat) (cm : Loc) : IProp GF :=
+def isCommitment (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (cm : Loc) : IProp GF :=
   iprop((∃ (si : w64) (n0 : Nat), cm.[commitment, go!"startIndex"] ↦□ si ∗ len0Is γ T n0 ∗
       ⌜uint.nat si = n0 + 1⌝) ∗
-    sync.isMutex (cm.[commitment, go!"Mutex"]) (commitInv γ i T cm))
+    sync.isMutex (cm.[commitment, go!"Mutex"]) (commitInv γ rc i T cm))
 
-instance isCommitment_persistent γ i T cm : Persistent (isCommitment (GF := GF) γ i T cm) := by
+instance isCommitment_persistent γ rc i T cm : Persistent (isCommitment (GF := GF) γ rc i T cm) := by
   unfold isCommitment; infer_instance
 
 /-! ## Replication goroutines -/
@@ -1797,7 +1887,7 @@ def replShared (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (j : S
     (∃ sf : ServerSuffrage, s.[followerReplication, go!"peer"] ↦□ Server.mk sf j j) ∗
     isSrv γ j ∗ ⌜j ≠ i⌝ ∗
     rwLock peerLockN (s.[followerReplication, go!"peerLock"]) (fun _ => iprop(True)) ∗
-    s.[followerReplication, go!"commitment"] ↦□ cm ∗ isCommitment γ i T cm ∗
+    s.[followerReplication, go!"commitment"] ↦□ cm ∗ isCommitment γ rc i T cm ∗
     s.[followerReplication, go!"stopCh"] ↦□ stopCh ∗ stopChan γs stopCh ∗
     s.[followerReplication, go!"triggerCh"] ↦□ trig ∗ notifyChan trig ∗
     s.[followerReplication, go!"notifyCh"] ↦□ notif ∗ notifyChan notif ∗
@@ -1956,7 +2046,7 @@ def leaderOwn (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) : IProp
       (rmap : GMap SID Loc) (nt : GoMap) (sd : GoChan) (n0 : Nat),
     leaderIs γ T i ∗ len0Is γ T n0 ∗
     r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ notifyChan cc ∗
-    r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ i T cm ∗
+    r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ rc i T cm ∗
     r.[Raft, go!"leaderState"].[leaderState, go!"inflight"] ↦ infl ∗
     infl ↦* fs.map InflightItem.f ∗ ownSliceCap Loc infl (DFrac.own 1) ∗
     ⌜(fs.map InflightItem.k).Pairwise (· < ·)⌝ ∗

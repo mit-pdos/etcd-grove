@@ -472,8 +472,8 @@ theorem pendStoreOk_log (p : Pend) (s : SState) (X : SrvDur) (o : LogOp) (hp : p
   cases p with
   | app es => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
   | cfg e k q => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
-  | trunc prev pt ents lci j => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
-  | fstore prev pt ents lci j lc =>
+  | trunc prev pt ents lci j snd => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
+  | fstore prev pt ents lci j lc snd =>
     simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
   | discard d => obtain ⟨mn, mx, ho⟩ := hp; subst ho; exact ⟨hdisc d rfl, rfl, rfl⟩
   | vote c li lt => exact absurd hp id
@@ -490,8 +490,8 @@ theorem pendStoreOk_stab (p : Pend) (s : SState) (X : SrvDur) (o : StableOp) (hp
     | elect => simp only [pendStOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
   | app es => exact absurd hp id
   | cfg e k q => exact absurd hp id
-  | trunc prev pt ents lci j => exact absurd hp id
-  | fstore prev pt ents lci j lc => exact absurd hp id
+  | trunc prev pt ents lci j snd => exact absurd hp id
+  | fstore prev pt ents lci j lc snd => exact absurd hp id
   | discard d => exact absurd hp id
 
 /-- A write of a stable integer to the value it reads as (`getD 0`) changes neither `voteMatches` nor `termDurOk`. -/

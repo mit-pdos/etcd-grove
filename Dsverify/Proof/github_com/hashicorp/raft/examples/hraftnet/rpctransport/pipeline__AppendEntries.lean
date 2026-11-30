@@ -36,7 +36,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Append
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG))
     (wp_Now : time.Now.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.AppendEntries.spec (GF := GF) (hG := hG) := by
-  intro p γ j T args resp rq rp0 snd prev pt ents lci ss
+  intro p γ i j T args resp rq rp0 prev pt ents lci ss
   wp_start as ⟨#Hp, #Hargs, #Hrq, Hrp, %Hrp0⟩
   ihave #Hraft : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft $$ []
   · iPkgInit
@@ -75,7 +75,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Append
     isplitr; · iapply is_bag_is_chan $$ Hqb
     iapply bag_send_au $$ [$Hlc1 $Hlc2] Hqb [-HΦ «$res0» «$res1» f]
     · unfold futQ
-      iexists ts, args, resp, dc, γd, rq, rp0, snd, prev, pt, ents, lci, ss
+      iexists ts, args, resp, dc, γd, rq, rp0, prev, pt, ents, lci, ss
       iframe
       iframe start req resp done Hargs Hrq
       ipureintro; exact Hrp0

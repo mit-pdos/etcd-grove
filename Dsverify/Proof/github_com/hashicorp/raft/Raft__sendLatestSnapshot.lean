@@ -235,7 +235,7 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
     ipureintro; exact ⟨Hwt, Hblen⟩
   iintro %err req Htok Hres
   icases replFields_elim s $$ Hf with ⟨%fv, %ap, %nv, Hfl, Hap, Hn⟩
-  icases Hres with (⟨%Herr, %rp, resp, Hresp⟩ | ⟨%Herr, %rp, resp⟩)
+  icases Hres with (⟨%Herr, %rp, resp, Hresp, #Hra⟩ | ⟨%Herr, %rp, resp⟩)
   rotate_left
   · -- the RPC failed
     cases err with
@@ -277,7 +277,13 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
   wp_apply (wp_storeUint64_cell wp_StoreUint64 s nv _) $$ [Hn] as Hn
   · iframe; iframe #
   wp_apply wp_match $$ [$Hcmt]
-  · iright; iright; iapply aeValid_lciOk γ T _ _ [] _ $$ Hae
+  · iright; unfold matchJ; iright; iright
+    isplitr
+    · iapply aeValid_lciOk γ T _ _ [] _ $$ Hae
+    iexists (uint.nat m.Term'), _
+    iunfold respAnn at Hra
+    simp_all only [Bool.not_eq_true', Bool.not_eq_false]
+    iexact Hra
   wp_bind (App (Val #(methods rd.ty _ rd.v)) _)
   iapply HClose
   wp_auto
