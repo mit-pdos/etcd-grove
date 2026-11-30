@@ -210,6 +210,32 @@ theorem raEnt_of {b : Nat} {st : RAState} {ents : List EntryM} {dsc : Bool} (h1 
   rw [hre]
   rfl
 
+/-- The snapshot arm's state at a record of the start snapshot (`raSnap`'s matched case). -/
+def raSnapM (st : RAState) (p1 : w64) : RAState :=
+  if uint.nat st.hs.Commit' < uint.nat p1 then
+    if st.und then
+      { st with matched := true, ents := [], disc := true,
+                ssd := if uint.nat st.ssd < uint.nat p1 then p1 else st.ssd }
+    else
+      { st with matched := true, ents := [], disc := true, und := true, alt := st.ents,
+                altDisc := st.disc, altOk := true,
+                ssd := if uint.nat st.ssd < uint.nat p1 then p1 else st.ssd }
+  else { st with matched := true, ssd := if uint.nat st.ssd < uint.nat p1 then p1 else st.ssd }
+
+theorem raSnap_match (s : w64 × w64) (st : RAState) (p : w64 × w64) (h1 : p.1 = s.1) (h2 : p.2 = s.2) :
+    raSnap s st p = .ok (raSnapM st p.1) := by
+  obtain ⟨p1, p2⟩ := p
+  obtain ⟨s1, s2⟩ := s
+  simp only at h1 h2
+  subst h1 h2
+  unfold raSnap raSnapM
+  by_cases h3 : uint.nat st.hs.Commit' < uint.nat p1 <;> by_cases h4 : st.und = true <;> simp [h3, h4]
+
+theorem raSnapM_keep (st : RAState) (p1 : w64) :
+    (raSnapM st p1).md = st.md ∧ (raSnapM st p1).hs = st.hs ∧ (raSnapM st p1).matched = true ∧
+      (raSnapM st p1).ssd = if uint.nat st.ssd < uint.nat p1 then p1 else st.ssd := by
+  unfold raSnapM; split <;> (try split) <;> exact ⟨rfl, rfl, rfl, rfl⟩
+
 /-- What a state record keeps (`raSt`). -/
 theorem raSt_keep (s : w64 × w64) (st : RAState) (h : HardStateM) :
     (raSt s st h).md = st.md ∧ (raSt s st h).hs = h ∧ (raSt s st h).ents = st.ents ∧
@@ -2505,6 +2531,18 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           · have hc : ¬ uint.nat ix1.2 < uint.nat p.1 := by word
             simp only [hc, ↓reduceIte]
             iframe
+          -- `if snapSinceDrop < snap.GetIndex() { snapSinceDrop = snap.GetIndex() }`
+          wp_apply wp_SnapIndex snap_ptr p $$ Hsn
+          wp_join iprop(snapSinceDrop_ptr ↦ (if uint.nat st1.ssd < uint.nat p.1 then p.1 else st1.ssd))
+            with [snapSinceDrop] as snapSinceDrop
+          · wp_apply wp_SnapIndex snap_ptr p $$ Hsn
+            (try wp_auto)
+            have hc : uint.nat st1.ssd < uint.nat p.1 := by word
+            simp only [hc, ↓reduceIte]
+            wp_join_done
+          · have hc : ¬ uint.nat st1.ssd < uint.nat p.1 := by word
+            simp only [hc, ↓reduceIte]
+            iframe
           have hi1 : r.typ ≠ entryType := by rw [hT]; simp [snapshotType, entryType]
           have hi3 : r.typ ≠ crcType := by rw [hT]; simp [snapshotType, crcType]
           wp_apply wp_SnapIndex snap_ptr p $$ Hsn
@@ -2518,41 +2556,68 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             · -- matched
               have hpt : p.2 = s.2 := Hif
               (try wp_auto)
-              wp_join iprop(∃ (ev : GoSlice) (eL : List Loc), ents_ptr ↦ ev ∗ ev ↦* eL ∗
-                  ownSliceCap Loc ev (DFrac.own 1) ∗
-                  walEntsIn P eL (if uint.nat st1.hs.Commit' < uint.nat p.1 then [] else st1.ents) ∗
-                  HsO stp st1.hs ∗ state_ptr ↦ stp ∗
-                  discarded_ptr ↦ (if uint.nat st1.hs.Commit' < uint.nat p.1 then true else st1.disc))
-                at next with [ents Hents Hecap Hein Hhs state Hdisc]
-                as ⟨%ev, %eL, ents, Hents, Hecap, Hein, Hhs, state, Hdisc⟩
+              wp_join iprop(∃ (ev : GoSlice) (eL : List Loc) (av : GoSlice) (aL : List Loc), ents_ptr ↦ ev ∗
+                  ev ↦* eL ∗ ownSliceCap Loc ev (DFrac.own 1) ∗ walEntsIn P eL (raSnapM st1 p.1).ents ∗
+                  HsO stp st1.hs ∗ state_ptr ↦ stp ∗ discarded_ptr ↦ (raSnapM st1 p.1).disc ∗
+                  undecided_ptr ↦ (raSnapM st1 p.1).und ∗ alt_ptr ↦ av ∗ av ↦* aL ∗
+                  ownSliceCap Loc av (DFrac.own 1) ∗ walEntsIn P aL (raSnapM st1 p.1).alt ∗
+                  altDiscarded_ptr ↦ (raSnapM st1 p.1).altDisc ∗ altOK_ptr ↦ (raSnapM st1 p.1).altOk)
+                at next with [ents Hents Hecap Hein Hhs state Hdisc undecided alt Haltv Hacap Hain altDiscarded altOK]
+                as ⟨%ev, %eL, %av, %aL, ents, Hents, Hecap, Hein, Hhs, state, Hdisc, undecided, alt, Haltv, Hacap, Hain,
+                  altDiscarded, altOK⟩
               · (try wp_auto)
                 wp_apply wp_SnapIndex snap_ptr p $$ Hsn
                 wp_apply hHs.getCommit stp st1.hs $$ Hhs as Hhs
                 ihave %hcS := ownSliceCap_wf (GF := GF) (V := Loc) entsv _ $$ Hecap
                 wp_if_destruct
                 · have hc : uint.nat st1.hs.Commit' < uint.nat p.1 := by word
-                  have hb : (0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W64 0) ∧
-                      sint.Z (W64 0) ≤ sint.Z entsv.cap) := by
-                    refine ⟨by decide, Int.le_refl _, ?_⟩
-                    have : sint.Z (W64 0) = 0 := rfl
-                    omega
-                  simp only [hb]
-                  icases ownSlice_slice_with_cap (W64 0) (W64 0) entsv esL ⟨by decide, Int.le_refl _, by
+                  cases hu : st1.und
+                  · -- `!undecided`: `undecided = true; alt, altDiscarded, altOK = slices.Clone(ents), discarded, true`
+                    (try wp_auto)
+                    wp_apply (_root_.Perennial.slices.Clone.wp_proof (V := Loc) entsv (DFrac.own 1) esL) $$ [Hents]
+                      as %av ⟨Hents, Hav, Hacap2, -⟩
+                    · iexact Hents
+                    (try wp_auto)
+                    have hb : (0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W64 0) ∧
+                        sint.Z (W64 0) ≤ sint.Z entsv.cap) := by
+                      refine ⟨by decide, Int.le_refl _, ?_⟩
                       have : sint.Z (W64 0) = 0 := rfl
-                      omega⟩ $$ [Hents Hecap] with ⟨-, Hents, Hecap⟩
-                  · iframe
-                  rw [show subslice (sint.nat (W64 0)) (sint.nat (W64 0)) esL = [] by simp [subslice]]
-                  (try wp_auto)
-                  wp_join_done
-                  iexists _, []
-                  simp only [hc, ↓reduceIte]
-                  iframe
-                  simp only [walEntsIn]; iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2; iempintro
+                      omega
+                    simp only [hb]
+                    icases ownSlice_slice_with_cap (W64 0) (W64 0) entsv esL ⟨by decide, Int.le_refl _, by
+                        have : sint.Z (W64 0) = 0 := rfl
+                        omega⟩ $$ [Hents Hecap] with ⟨-, Hents, Hecap⟩
+                    · iframe
+                    rw [show subslice (sint.nat (W64 0)) (sint.nat (W64 0)) esL = [] by simp [subslice]]
+                    (try wp_auto)
+                    wp_join_done
+                    iexists _, [], av, esL
+                    simp only [raSnapM, hc, hu, Bool.false_eq_true, ↓reduceIte]
+                    iframe
+                    simp only [walEntsIn]; iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2; iempintro
+                  · (try wp_auto)
+                    have hb : (0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W64 0) ∧
+                        sint.Z (W64 0) ≤ sint.Z entsv.cap) := by
+                      refine ⟨by decide, Int.le_refl _, ?_⟩
+                      have : sint.Z (W64 0) = 0 := rfl
+                      omega
+                    simp only [hb]
+                    icases ownSlice_slice_with_cap (W64 0) (W64 0) entsv esL ⟨by decide, Int.le_refl _, by
+                        have : sint.Z (W64 0) = 0 := rfl
+                        omega⟩ $$ [Hents Hecap] with ⟨-, Hents, Hecap⟩
+                    · iframe
+                    rw [show subslice (sint.nat (W64 0)) (sint.nat (W64 0)) esL = [] by simp [subslice]]
+                    (try wp_auto)
+                    wp_join_done
+                    iexists _, [], altv, altL
+                    simp only [raSnapM, hc, hu, Bool.false_eq_true, ↓reduceIte]
+                    iframe
+                    simp only [walEntsIn]; iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2; iempintro
                 · have hc : ¬ uint.nat st1.hs.Commit' < uint.nat p.1 := by word
                   (try wp_auto)
                   wp_join_done
-                  iexists entsv, esL
-                  simp only [hc, ↓reduceIte]
+                  iexists entsv, esL, altv, altL
+                  simp only [raSnapM, hc, ↓reduceIte]
                   iframe
               wp_apply wp_SnapIndex snap_ptr p $$ Hsn
               wp_join iprop(w_ptr ↦ w ∗ structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"enti" w ↦
@@ -2565,11 +2630,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               · have hc : ¬ uint.nat ix1.1 < uint.nat p.1 := by word
                 simp only [hc, ↓reduceIte]
                 iframe
-              have hst : raStep U s st1 (r.typ, r.data) =
-                  .ok { st1 with matched := true,
-                                 ents := if uint.nat st1.hs.Commit' < uint.nat p.1 then [] else st1.ents,
-                                 disc := if uint.nat st1.hs.Commit' < uint.nat p.1 then true else st1.disc } := by
-                simp [raStep, hT, hp, hps, hpt, snapshotType, entryType, stateType, metadataType, crcType]
+              have hst : raStep U s st1 (r.typ, r.data) = .ok (raSnapM st1 p.1) := by
+                rw [← raSnap_match s st1 p hps hpt]
+                simp [raStep, hT, hp, snapshotType, entryType, stateType, metadataType, crcType]
+              obtain ⟨hkmd, hkhs, hkm, hkssd⟩ := raSnapM_keep st1 p.1
               have hix : raIdx U s ix1 r = ((if uint.nat ix1.1 < uint.nat p.1 then p.1 else ix1.1),
                   if uint.nat ix1.2 < uint.nat p.1 then p.1 else ix1.2) := by
                 simp [raIdx, hT, hp, hps, snapshotType, entryType]
@@ -2585,13 +2649,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                 $$ [Hdec Hl] as %e' Hpost
               · iframe Hdec Hdenv; unfold ownRecAny; iexists v; iexact Hl
               iframe
-              iexists (accA ++ accP) ++ [r], [], [], fsD.drop k, kD + k, off', c',
-                { st1 with matched := true,
-                           ents := if uint.nat st1.hs.Commit' < uint.nat p.1 then [] else st1.ents,
-                           disc := if uint.nat st1.hs.Commit' < uint.nat p.1 then true else st1.disc },
+              iexists (accA ++ accP) ++ [r], [], [], fsD.drop k, kD + k, off', c', raSnapM st1 p.1,
                 ((if uint.nat ix1.1 < uint.nat p.1 then p.1 else ix1.1),
-                  if uint.nat ix1.2 < uint.nat p.1 then p.1 else ix1.2), e', mdv, stp, ev, eL, _, [], pOff, pC
-              rw [List.append_nil, hcnt]
+                  if uint.nat ix1.2 < uint.nat p.1 then p.1 else ix1.2), e', mdv, stp, ev, eL, _, [], pOff, pC, av, aL
+              rw [List.append_nil, hcnt, hkmd, hkhs, hkm, hkssd]
+              iframe Hpv
               iframe
               ipureintro
               exact ⟨hL', by rw [hkD, List.drop_drop], hmdn1, hmdd1⟩
@@ -2634,8 +2696,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               iexact Hrf
           · -- another snapshot: nothing but `w.snapi`
             have hps : p.1 ≠ s.1 := Hif
-            have hst : raStep U s st1 (r.typ, r.data) = .ok st1 := by
-              simp [raStep, hT, hp, hps, snapshotType, entryType, stateType, metadataType, crcType]
+            have hst : raStep U s st1 (r.typ, r.data) =
+                .ok { st1 with ssd := if uint.nat st1.ssd < uint.nat p.1 then p.1 else st1.ssd } := by
+              simp [raStep, raSnap, hT, hp, hps, snapshotType, entryType, stateType, metadataType, crcType]
             have hix : raIdx U s ix1 r = (ix1.1, if uint.nat ix1.2 < uint.nat p.1 then p.1 else ix1.2) := by
               simp [raIdx, hT, hp, hps, snapshotType, entryType]
             have hL' := rdLoopP_rec hL hgd hTn hnc hf1 hxf1 hst pOff pC
@@ -2650,9 +2713,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               $$ [Hdec Hl] as %e' Hpost
             · iframe Hdec Hdenv; unfold ownRecAny; iexists v; iexact Hl
             iframe
-            iexists (accA ++ accP) ++ [r], [], [], fsD.drop k, kD + k, off', c', st1, (ix1.1, if uint.nat ix1.2 < uint.nat p.1 then p.1 else ix1.2),
-              e', mdv, stp, entsv, esL, _, [], pOff, pC
+            iexists (accA ++ accP) ++ [r], [], [], fsD.drop k, kD + k, off', c',
+              { st1 with ssd := if uint.nat st1.ssd < uint.nat p.1 then p.1 else st1.ssd },
+              (ix1.1, if uint.nat ix1.2 < uint.nat p.1 then p.1 else ix1.2),
+              e', mdv, stp, entsv, esL, _, [], pOff, pC, altv, altL
             rw [List.append_nil, hcnt]
+            iframe Hpv
             iframe
             ipureintro
             exact ⟨hL', by rw [hkD, List.drop_drop], hmdn1, hmdd1⟩
