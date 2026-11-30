@@ -127,6 +127,11 @@ theorem trk_trackOut_cfg {s ns o : State} {rc : CommitRec} {k : Nat} {newC : Lis
     rw [WOps.pure_ok_eq h]
   · rw [WOps.pure_ok_eq h]
 
+theorem any_drop_cons {α : Type} {l : List α} {f : α → Bool} {n : Nat} {x : α} (hx : l[n]? = some x) :
+    (l.drop n).any f = (f x || (l.drop (n + 1)).any f) := by
+  rw [List.drop_eq_getElem_cons (List.getElem?_eq_some_iff.1 hx).1, (List.getElem?_eq_some_iff.1 hx).2]
+  simp
+
 theorem stp_setInt_len (xs : List Int) (k v : Int) : (setInt xs k v).length = xs.length :=
   WOps.setAt_length xs k v
 
@@ -752,6 +757,136 @@ theorem State.Track.wp_proof
       isplitr
       · ipureintro; first | rfl | trivial
       iframe
+  -- LeaderCompleteness
+  wp_join iprop(∃ u, v_ptr ↦ u ∗ strsRO u (if b3 = true then setAdd V2 go!"LeaderCompleteness" else V2) ∗
+      q ↦ go) at next with [v Hgo] as ⟨%u3, v, #Hu3, Hgo⟩
+  · wpx
+    cases b3
+    · vskip u2
+    · vadd u2 V2
+  have hV3 := vstep_len hV2 b3 go!"LeaderCompleteness"
+  unfold vstep at hV3
+  generalize (if b3 = true then setAdd V2 go!"LeaderCompleteness" else V2) = V3 at hV3 ⊢
+  -- LogMatching
+  icases logsRO_at g.Log' s.log w ⟨Hk0, by rw [HWf.len_log]; exact Hk1⟩ $$ HLog with ⟨%skv, #Hskv, #Hsk⟩
+  wpx
+  wp_apply wp_load_at go.Log' w lk Hk0 $$ [Hlk]
+  · iexact Hlk
+  wpx
+  wp_apply wp_load_at g.Log' w skv Hk0 $$ [Hskv]
+  · iexact Hskv
+  wpx
+  wp_apply wp_ee lk _ skv _ $$ [Hllk Hsk]
+  · iframe Hllk Hsk
+  wpx
+  ipersist logChanged
+  unfold State.logMatchingBad
+  generalize hlch : (!entriesEqual o.log[sint.nat w]! s.log[sint.nat w]!) = lch
+  wp_join iprop(∃ u, v_ptr ↦ u ∗ strsRO u (if (lch && (List.range s.cfg.server.length).any
+      (fun b => b != sint.nat w && !matching o.log[sint.nat w]! s.log[b]!)) = true then
+        setAdd V3 go!"LogMatching" else V3) ∗ q ↦ go) at next with [v Hgo] as ⟨%u4, v, #Hu4, Hgo⟩
+  · wpx
+    cases lch
+    · simp only [Bool.false_and]
+      vskip u3
+    · simp only [Bool.true_and]
+      wpx
+      ihave IH : iprop(∃ (n : w64) (bv : w64), "i" ∷ i_ptr ↦ n ∗ "b" ∷ b_ptr ↦ bv ∗ "v" ∷ v_ptr ↦ u3 ∗
+          "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ s.cfg.server.length ∧
+            (List.range s.cfg.server.length).any
+              (fun b => b != sint.nat w && !matching o.log[sint.nat w]! s.log[b]!) =
+            ((List.range s.cfg.server.length).drop (sint.nat n)).any
+              (fun b => b != sint.nat w && !matching o.log[sint.nat w]! s.log[b]!)⌝) $$ [i b v]
+      · iexists _, _
+        iframe
+        ipureintro
+        refine ⟨by decide, by rw [show sint.Z (W64 0) = 0 from rfl]; omega, ?_⟩
+        rw [show sint.nat (W64 0) = 0 from rfl, List.drop_zero]
+      set_option goose.wp.extras true in wp_for IH
+      obtain ⟨hn0, hn1, hany⟩ := Hn
+      set_option goose.wp.extras true in wp_if_destruct
+      · rw [Hsrvl] at Hif
+        have hlt : sint.nat n < s.cfg.server.length := by word
+        have hn1' : sint.nat (n + W64 1) = sint.nat n + 1 := by word
+        have hp0 : 0 ≤ sint.Z (n + W64 1) := by word
+        have hp1 : sint.Z (n + W64 1) ≤ s.cfg.server.length := by word
+        obtain ⟨sv, hsv⟩ : ∃ x, s.cfg.server[sint.nat n]? = some x := ⟨_, List.getElem?_eq_getElem hlt⟩
+        ihave #Hsrv' := Hsrv
+        iunfold strsRO at Hsrv'
+        wp_apply wp_load_index gc.Server' n s.cfg.server sv hn0 hsv $$ [Hsrv']
+        · iexact Hsrv'
+        wpx
+        by_cases hnw : n = w
+        · subst hnw
+          rw [decide_eq_true rfl]
+          have hF : (sint.nat n != sint.nat n && !matching o.log[sint.nat n]! s.log[sint.nat n]!) = false := by simp
+          wpx
+          wp_for_post
+          iframe
+          iexists (n + W64 1), _
+          iframe
+          ipureintro
+          refine ⟨hp0, hp1, ?_⟩
+          rw [hany, any_drop_cons (List.getElem?_range hlt), hF, Bool.false_or, hn1']
+        · rw [decide_eq_false hnw]
+          have hnw' : sint.nat n ≠ sint.nat w := fun h => hnw (by
+            apply (sint_eq_iff _ _).2
+            have := sint_nat_cast hn0; have := sint_nat_cast Hk0; omega)
+          icases logsRO_at g.Log' s.log n ⟨hn0, by rw [HWf.len_log]; omega⟩ $$ HLog with ⟨%sbv, #Hsbv, #Hsb⟩
+          wpx
+          wp_apply wp_load_at go.Log' w lk Hk0 $$ [Hlk]
+          · iexact Hlk
+          wpx
+          wp_apply wp_load_at g.Log' n sbv hn0 $$ [Hsbv]
+          · iexact Hsbv
+          wpx
+          wp_apply wp_matching lk _ sbv _ $$ [Hllk Hsb]
+          · iframe Hllk Hsb; ipureintro
+            have := (WOps.log_in hW (sint.nat n)).1
+            have := Nat.min_le_right (o.log[sint.nat w]!).length (s.log[sint.nat n]!).length
+            omega
+          wpx
+          cases hm : matching o.log[sint.nat w]! s.log[sint.nat n]!
+          · have hF : (sint.nat n != sint.nat w && !matching o.log[sint.nat w]! s.log[sint.nat n]!) = true := by
+              rw [hm, Bool.not_false, Bool.and_true]; exact bne_iff_ne.2 hnw'
+            have hall : (List.range s.cfg.server.length).any
+                (fun b => b != sint.nat w && !matching o.log[sint.nat w]! s.log[b]!) = true := by
+              rw [hany, any_drop_cons (List.getElem?_range hlt), hF, Bool.true_or]
+            rw [hall]
+            wpx
+            wp_apply wp_setAdd u3 V3 _ $$ [] as %u' #Hu'
+            · iframe; isplitl
+              · iassumption
+              ipureintro; omega
+            wpx
+            wp_for_post
+            simp only [↓reduceIte]
+            isplitr
+            · ipureintro; first | rfl | trivial
+            iexists u'
+            iframe
+            iassumption
+          · have hF : (sint.nat n != sint.nat w && !matching o.log[sint.nat w]! s.log[sint.nat n]!) = false := by
+              rw [hm, Bool.not_true, Bool.and_false]
+            wpx
+            wp_for_post
+            iframe
+            iexists (n + W64 1), _
+            iframe
+            ipureintro
+            refine ⟨hp0, hp1, ?_⟩
+            rw [hany, any_drop_cons (List.getElem?_range hlt), hF, Bool.false_or, hn1']
+      · have hnx : sint.nat n = s.cfg.server.length := by rw [Hsrvl] at Hif; word
+        rw [hnx, List.drop_eq_nil_of_le (by simp)] at hany
+        simp only [List.any_nil] at hany
+        rw [hany]
+        vskip u3
+  have hV4 := vstep_len hV3 (lch && (List.range s.cfg.server.length).any
+      (fun b => b != sint.nat w && !matching o.log[sint.nat w]! s.log[b]!)) go!"LogMatching"
+  unfold vstep at hV4
+  generalize (if (lch && (List.range s.cfg.server.length).any
+      (fun b => b != sint.nat w && !matching o.log[sint.nat w]! s.log[b]!)) = true then
+        setAdd V3 go!"LogMatching" else V3) = V4 at hV4 ⊢
   sorry
 
 end proof
