@@ -3470,6 +3470,21 @@ theorem ownDurGhost_R (γ : RaftNames) (id : w64) (S : RaftState) :
   iexists E; iframe Hsh Hs
   iapply durPers_R $$ Hd
 
+/-- (2026-11-30, #66/#67 S0) A pending list without acknowledgements keeps the maps'
+acknowledgements (`durPersR`'s pending promises). -/
+theorem virt_acks_noAck (W : DurMaps) (π : List Prom) :
+    (∀ p ∈ π, p.isAck = false) → (virt W π).acks = W.acks := by
+  induction π generalizing W with
+  | nil => intro _; rfl
+  | cons p π ih =>
+    intro H
+    rw [virt_cons, ih _ (fun q hq => H q (List.mem_cons_of_mem _ hq))]
+    have Hp := H p List.mem_cons_self
+    cases p with
+    | vote _ _ _ _ => rfl
+    | ack _ _ => simp [Prom.isAck] at Hp
+    | camp _ _ _ => rfl
+
 /-- **No node of `id` runs** (I-1, R2, R6, R8; the protocol part of `nodeVacant`): the half of
 its virtual maps (the entered ones: its generation's queue is free), its whole generation with
 the free queue slot, the leader-side authorities with their keys' campaigns, and the invariants
