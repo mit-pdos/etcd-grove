@@ -507,3 +507,38 @@ Cost estimate: (1) and (2) touch `raft__Step.lean`, the traced receive files, `I
 `Defs.lean`, `stepLeader/Rest.lean`, `raft__maybeSendAppend`/`maybeSendSnapshot`/`sendHeartbeat`/`reset`/`becomeLeader`/
 `switchToConfig`, and the `PrvalsOk` readers (about 25 files). (3) rebuilds from `Protocol/Model.lean`. At least three
 full builds.
+
+**Stage 2, step 1: stopped before any code (2026-11-30, sixth session).** The record `ak` cannot be added without changing
+`Spec/` text, which this stage may not do. Nothing was built. The head is still F1 (`dbd17f433f`).
+
+- *In `NGhost` (the design's place):* `raft.Step.spec`'s `"%Hframe"` gives `NetFrame s s'`, so `s'.gh = s.gh`, for every
+  `MsgAppResp` from another node while `s.lt = 0`. That is exactly the leader's reject or accept the record must happen at.
+  `"%Hxwframe"` (`s.lt ≠ 0`) lists the `gh` fields a step may change (`xw`, `xt`, `xs`, `xsrc`), and `ak` is not one of them.
+  Both are text of `Spec/go_etcd_io/raft/v3/raft__Step.lean`.
+- *In a new `NState` field outside `gh`:* `raft.Step`'s frames leave it free. But F2 must be kept by `stepLeader`'s
+  code-level proof at `MaybeDecrTo`, which needs `(m.From', s.term)` recorded. `stepLeader.spec` has no such premise. The
+  `xt` precedent (`140481caa2`) added one as a Spec text change: `(s.gh.xt !! (m.From', s.term)).isSome`. Its post
+  (`LeaderStepResultC`, Spec text) also fixes the reject arm's `s' = { sendMsgs s ms with prvals := pvs }`, so `stepLeader`
+  cannot insert the record itself.
+- *F2 on the ghost side instead (out of `ownRaftPhys`):* `raft.Step` cannot re-prove it after the step. `LeaderNonpropResultC`
+  exposes the new `Progress` values only through `prvalsMatch` (`Next` is unconstrained), so F2 cannot be derived for the
+  peers other than `From`.
+- *`PState.ak`:* `StepOut` would see `ak` move at a `MsgAppResp`, so `StepC`'s receive constructors would have to allow it.
+  `StepC` is the model the Antithesis `Sim/` proofs case on.
+
+*Client grep (outside raft and its generated copies; `KvRaft/` is `copy-part.py`'s copy of RaftNoAx):*
+- No `PState.mk`/`NGhost.mk` and no anonymous constructor.
+- Antithesis `RunClusterBase.lean:35` (`rInit`) builds a `PState` literal. A defaulted field is fine there.
+- Antithesis `HarnessCountable.lean:77` (`hc_pstate_countable`) encodes every `PState` field in a tuple, a left inverse.
+  `ak` would have to be added to it (mechanical).
+- `Dsverify/`'s `PState`s are other types.
+
+*Ways on (the lead's decision):*
+- (a) Accept the Spec text changes, as for `xt`:
+  - `raft.Step.spec`: `"%Hframe"`/`"%Hxwframe"` allow `ak` to grow, by at most `(m.From', s.term)` at a leader's `MsgAppResp`.
+  - `stepLeader.spec`: a premise `m.Type' = MsgAppResp → (m.Reject' = true ∨ m.Index' ≠ 0) → (s.gh.ak !! (m.From', s.term)).isSome`.
+  - The traced `RaftTla` copies follow, and RaftNoAx's own `stepLeader` mirror.
+  - Clients of `raft.Step.spec` (the `RawNode`'s `Step`, `TracedUntracedRaftStep`, `TracedRawNode`) read the frames; `Api`/`Linked` laws are unaffected if `ak` is internal to `ownStepGhost`.
+- (b) Keep `PState` free of `ak`. F3 then reaches the ghost `sendApps`/`win` steps through the NState-level `ReplSends` (a
+  conjunct over `s.ak`, given `akW γ s.ak` in `ownStepGhost`), not through `StepC`'s `AppOk`. This avoids the `StepC` and
+  Antithesis changes, but still needs (a)'s two Spec edits.
