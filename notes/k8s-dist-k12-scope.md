@@ -1842,3 +1842,42 @@ So the fix is internal: no top-level statement, exported spec, remote-library or
 1. Coordinator: approve R1 (internal fix of the slot update; no Spec text) and R2's form (key forms; `Serve.spec`'s
    `kInvD` delegating to `kInvDK`).
 2. R1 first (it is independent of K12 S8 and makes the store service globalizable), then R2, then R3.
+
+## K12b-30 (2026-11-30): R1 done; R2 groups 1-4 (key forms) done
+
+Decided by etcd-grove-03 (2026-11-30): R1, R2 approved (brief of K12b-30).
+
+- **R1** (`bb30b42bff`): `storeUpdLate`'s `factsOf`/`srvOk` are `srvFacts` (`StoreDo.lean`), not `srvAnsOk`.
+  Form decided: `soFacts` alone does NOT suffice: `Hunk` (`srvAnsOk_unk`) needs `x.Kind' ≠ 5 → y.WFailed' = false`,
+  which `ansPost` lacks (and `ansPost` is `storeDoOk`'s text, so it is not changed). `srvFacts c g0 x oc o := ∃ y,
+  ⌜ofOut⌝ ∗ ⌜that fact⌝ ∗ ansPost …`: heap-free. Lemmas `srvAnsOk_srvFacts`, `srvFacts_soFacts`, `srvFacts_unk`;
+  `storeDoOk_of_Do*`'s `Hsrv` targets `soFacts`; `storeDo_post_known` takes `soFacts`; the far side
+  (`storeServe_op`) converts `Serve`'s `srvAnsOk` by `srvAnsOk_srvFacts`.
+- **R2** (`a02a9be1e5`, `9a86f4d4e8`): `dist/StoreKey.lean` (imports `StoreNodeShares`; nothing imports it yet; no
+  existing definition changed, so nothing rebuilt): `k8s.StoreKey Obj` (`C : ObjCodec Obj`, the two prefixes, `γh`;
+  no `GF`), `StoreKey.pfx`/`.abs`, `@[reducible] StoreCfg.key c := ⟨c.S.toObjCodec, …⟩`; key forms with their
+  equations `P_key : P c … = PK c.key …`: `versionAtK`, `kvWfK`, `kvWfHistK` (`k8s`); `oneKeyRevsK`, `shistOwnK`,
+  `cachedObjOkK`, `cachedInK`, `kInOkK` (`k8s_etcd3`); `ansPostK`, `soFactsK`, `srvFactsK`, `storeInOkK`, `KOkDK`
+  (a structure: `KOkD_key` by `propext`), `kInvDWK`/`kInvDVK`/`kInvDBodyK`/`kInvDK` (by unfolding + `simp only`),
+  `lateOkK`, `storeUpdLateK` (`k8s_dist`). All `rfl` but `KOkD`'s and the four that rewrite through it.
+  `kInvDBody` uses `pMF g0 decOp`, not `(k8setcd3S g0).M`: no `kSpecM` needed.
+- **Cross-L checks** (`/shared/tmp/k12/ScratchK30.lean`, not committed; `lc.sh -a`, kernel included): every key form
+  above at `heapAt G L₀` ⊢ at `heapAt G L` by `.rfl`, and `(storeCfgK … K₀ …).key` at `L₀` = `(storeCfgK … K …).key`
+  at `L` by `rfl`: whole file 6.4 s with imports, each instant. **No slow conversion**: no writer-style copy needed.
+- **Hazard found**: two `Pos.Countable Input` instances (`k8s_etcd3.Input.countable`, `Inv.lean:77`;
+  `k8s_dist.Input.countable`, `StoreWire.lean:98`); a term over `GMap Nat Input` elaborated where both are in scope
+  picks the dist one, which the kernel compares with the etcd3 one only by unfolding (a `whnf` timeout in `kInvDW_key`).
+  `StoreKey.lean`'s `kinv` section uses `attribute [local instance high] k8s_etcd3.Input.countable`; R3's start file
+  must do the same where it writes `ghostMapAuth`/`ghostMapElem` over `Input` (or use the key forms only).
+- `Serve.spec`'s text: unchanged (`git diff 6df9847bfc -- Spec 'Proof/**/TopLevel*'` empty); no definition it
+  names changed.
+
+### START HERE (K12b-30 handoff)
+1. `storeSvcG` (K12b-29's E5, the global service: values `True`, `storeSvc`'s bytes, `unkAns`, `encUnk`, the update)
+   in `StoreKey.lean`, with `svcAddr (storeSvcG (storeUpdLateK k …)) a = svcAddr (storeSvcLate c0 …).toRSvc a` at one
+   `hG` (`rw [storeUpdLate_key]` first, then `rfl`, as `svcAddr_compSvc`).
+2. R3 (`k8s_startG`, resume `/shared/tmp/k12/Start.lean.wip28`): every `mk γS` in a shared term becomes a key form at
+   `kS : StoreKey DObj := ⟨driverCodec, go!"/registry", go!"/objs", γS⟩`; each machine's share by `.rfl`; its
+   config forms by the `…_key` equations at its own `hG`; mind the `Input` countable hazard above.
+3. Builds: leaves `k8s.dist.{StoreKey,StoreNode,NodeLinked,RunStoreLinked,Start}`, `k8s.all.TopLevelRobustness`
+   built on fk-lean1 at `9a86f4d4e8` (exit 0; fk-lean1 has 21 GB free).
