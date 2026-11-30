@@ -929,7 +929,7 @@ theorem outboxRelP_isRaftMsg (γ : RaftNames) (id : w64) (s : NState) (o : List 
     iintro %Ht
     obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 (Hxt Ht)
     unfold xfW xtW
-    icases Hxf with ⟨-, #Hxt'⟩
+    icases Hxf with ⟨-, #Hxt', -⟩
     ihave #Hl := (BigSepM.bigSepM_lookup (Φ := fun (p : w64 × w64) _ =>
         iprop(∃ i : w64, ⌜uint.Z i ≠ 0⌝ ∗ isAcked (GF := GF) γ p.1 p.2 i))
       (i := (q.st.msg.To', q.st.msg.Term')) hu) $$ Hxt'
@@ -1034,7 +1034,7 @@ theorem outboxRelP_isRaftMsg_gen (γ : RaftNames) (id : w64) (s : NState) (o : L
     iintro %Ht
     obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 (Hxt Ht)
     unfold xfW xtW
-    icases Hxf with ⟨-, #Hxt'⟩
+    icases Hxf with ⟨-, #Hxt', -⟩
     ihave #Hl := (BigSepM.bigSepM_lookup (Φ := fun (p : w64 × w64) _ =>
         iprop(∃ i : w64, ⌜uint.Z i ≠ 0⌝ ∗ isAcked (GF := GF) γ p.1 p.2 i))
       (i := (q.st.msg.To', q.st.msg.Term')) hu) $$ Hxt'

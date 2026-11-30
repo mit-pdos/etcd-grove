@@ -209,6 +209,14 @@ instance ackFrag_timeless (γ : RaftNames) (v t i : w64) :
     Timeless (ackFrag (GF := GF) γ v t i) := by
   unfold ackFrag; infer_instance
 
+/-- (2026-11-30, #66 tier 2, T2 stage 2) An acknowledgement of a non-zero index holds its fragment. -/
+theorem isAcked_ackFrag (γ : RaftNames) (v t i : w64) (hi : uint.Z i ≠ 0) :
+    isAcked (GF := GF) γ v t i ⊢ ackFrag γ v t i := by
+  unfold isAcked ackFrag
+  iintro (%h | ⟨H, -⟩)
+  · exact absurd h hi
+  · iexact H
+
 
 /-- (restart S7.3, 2026-11-14; `notes/restart-s7-p2a.md`) **A snapshot's destination is tracked**:
 statically nothing (the tracked bound is `isMessage`'s own clause); dynamically a voter or learner

@@ -1211,6 +1211,13 @@ structure NGhost [GooseExts] where
   Pure (no witness); only grows. The Antithesis scope bounds it by the cluster's ids
   (`XScopeOk`'s last clause), which a `Ready` reads for a forward's sender (`XReadyOk`). -/
   xsrc : GMap w64 Unit := ∅
+  /-- (2026-11-30, #66 tier 2, T2 stage 2: F2/F3) **The append responses recorded**: the sender and
+  term `(From, Term)` of every `MsgAppResp` a leader stepped at its term that rejects or accepts a
+  non-zero index, each with the sender's entered acknowledgement at that term (`ghostRest`'s `xfW`,
+  its `akW` part: `ackFrag`, from the response's `isMessage`). `raft.Step` records it before the step
+  (`raft.Step.spec`'s frames: at most `(m.From', s.term)` added), so that `stepLeader` may lower a
+  peer's `Next` below the leader's own entries only for a recorded peer (F2). Only grows. -/
+  ak : GMap (w64 × w64) Unit := ∅
 
 -- (D22 S-d3a) classical: `SnapTrip`'s `entryID` has no decidable equality
 noncomputable instance [GooseExts] : DecidableEq NGhost := fun a b => Classical.propDecidable (a = b)

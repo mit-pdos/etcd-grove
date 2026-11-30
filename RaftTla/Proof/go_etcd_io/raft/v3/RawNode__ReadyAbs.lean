@@ -174,7 +174,7 @@ theorem isRaftMsg_of_noModel (γ : RaftNames) (id : w64) (s : NState) (st : MsgS
     iintro %Ht
     obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 (Hxt Ht)
     unfold xfW xtW
-    icases Hxf with ⟨-, #Hxt'⟩
+    icases Hxf with ⟨-, #Hxt', -⟩
     ihave #Hl := (BigSepM.bigSepM_lookup (Φ := fun (p : w64 × w64) _ =>
         iprop(∃ i : w64, ⌜uint.Z i ≠ 0⌝ ∗ isAcked (GF := GF) γ p.1 p.2 i))
       (i := (st.msg.To', st.msg.Term')) hu) $$ Hxt'
@@ -209,7 +209,7 @@ theorem ownRawNodeReadyS_xcerts (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNS
   ihave #Hxw : xfW (GF := GF) γ s $$ []
   · cases h
     · simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hxw0
-    · simp only [↓reduceIte]; unfold xfW xtW; iexact Hxw0
+    · simp only [↓reduceIte]; unfold xfW xtW akW; iexact Hxw0
   imodintro
   iapply (BigSepL.bigSepL_intro (P := iprop(□ xfW (GF := GF) γ s))
     (Φ := fun _ (q : QMsg) => iprop(⌜mtypeOf q.st.msg.Type' = none⌝ -∗ isRaftMsg (GF := GF) γ id q.st))

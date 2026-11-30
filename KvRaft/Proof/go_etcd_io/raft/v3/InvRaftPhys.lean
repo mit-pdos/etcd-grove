@@ -2058,6 +2058,21 @@ theorem ownRaftPhysC_xt_record (r : Loc) (id : w64) (s : NState) (p : w64 × w64
     Hvoter Hprok Hnsl (Hxf.xt_insert p) Hlq
     $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert
 
+/-- (2026-11-30, #66 tier 2, T2 stage 2) **An append response recorded** (a ghost step, `NGhost.ak`):
+the physical state does not read it (yet). `raft.Step` does it before a leader steps a rejecting
+`MsgAppResp`, or one accepting a non-zero index. -/
+theorem ownRaftPhysC_ak_record (r : Loc) (id : w64) (s : NState) (p : w64 × w64) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
+      ownRaftPhysCV c V r id { s with gh := { s.gh with ak := insert p s.gh.ak } } := by
+  iintro H
+  iNamed_physC H
+  iapply ownRaftPhysCV_intro c _ _ _ { s with gh := { s.gh with ak := insert p s.gh.ak } } _ msgs
+    msgsAA lok
+    Hid Hterm Hvote Hlead Hstate Hstepfn Hprevote HpropForward Hmms HnoCCV HnoCheckQuorum HnoLearner
+    HnoTransfer Hpci Hsdr Hid_nz HelectionTimeout Hlok Htl Hlogp Htick HmsgsAA_ok Hout_term Hgh_out Hgh_unst
+    Hvoter Hprok Hnsl Hxf Hlq
+    $$ Hr Hlogger Htrk Hlog Hmsgs Hmsgs_cap HmsgsAA HmsgsAA_cap Hmisc Houtbox Hnscap Hscert
+
 /-- (antithesis parity B1, transfer source) **A sender record added** (a ghost step, `NGhost.xsrc`):
 the physical state does not read it. `raft.Step`'s transfer arm does it before the step (the
 forward's `From`, `send`'s transfer clause). -/

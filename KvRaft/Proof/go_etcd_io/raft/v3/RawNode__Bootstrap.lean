@@ -762,11 +762,15 @@ theorem RawNode.Bootstrap.wp_proof
   · iapply leadW_none; exact Hlead0
   ihave #Hxw : xfW (GF := GF) γ ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState) $$ []
   · iunfold xfW
-    unfold xtW
+    unfold xtW akW
     rw [show ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).gh.xw = ∅ by
       show sk.gh.xw = ∅; rw [HNgh],
       show ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).gh.xt = ∅ by
-      show sk.gh.xt = ∅; rw [HNgh]]
+      show sk.gh.xt = ∅; rw [HNgh],
+      show ({ sk with gh := { sk.gh with tc := W64 1, ns := γ.reNoSnap } } : NState).gh.ak = ∅ by
+      show sk.gh.ak = ∅; rw [HNgh]]
+    isplitl []
+    · iapply BigSepM.bigSepM_empty.2; iempintro
     isplitl []
     · iapply BigSepM.bigSepM_empty.2; iempintro
     · iapply BigSepM.bigSepM_empty.2; iempintro

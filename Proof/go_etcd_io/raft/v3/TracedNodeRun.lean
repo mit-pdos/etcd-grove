@@ -938,7 +938,7 @@ theorem wp_applyConf_dyn_g
     · iapply leadW_applyCC' γ Hok $$ Hlw
     · iunfold xfW at Hxw
       iunfold xfW
-      unfold xtW
+      unfold xtW akW
       rw [Hok.gh]; iexact Hxw
   ihave Hghost : ownStepGhost γ (({ rs with cfg := cs', capplied := k + 1 } : RNState).mode.toG
       ⟨({ rs with cfg := cs', capplied := k + 1 } : RNState).capplied,
