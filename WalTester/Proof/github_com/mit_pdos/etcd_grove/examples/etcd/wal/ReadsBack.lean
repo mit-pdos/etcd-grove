@@ -1930,7 +1930,24 @@ of a later round hold drop records, which `Reach`/`tSim` above do not yet admit 
 lemmas carry the drop-free results over to a history through its live view (`walLive`): the reads and
 `walCommitLe` depend only on it (`walRead_live`, `walCommitLe_live`), a drop-free tail appends to it
 (`walLive_append_noDrop`), and the restart's drop record leaves the kept part (`walLive_snoc_drop`), on
-which the invariant holds again (`tInv_keptPart`). -/
+which the invariant holds again (`tInv_keptPart`).
+
+**`tInvG` does not carry over the same way** (2026-11-30, worked by hand; this is why `Reach` has no drop
+constructor yet). `tInvG (walLive (I ++ [.drop (walLastHS I)]))` is false for a reached `I`: from `[]`, the
+discipline `recv 3, Save(c3,[4]), recv 5, Save(c5,[6,7])`, imaged with the last `Save` torn (`hs` zero, both
+entries kept), gives `I = [snap 3, save(c3,[4]), snap 5, save0([6,7])]`, which reads back (`R = (c3, b3, [4])`,
+flag on, so the torn `6, 7` are dropped by the flag) and needs a drop (`5 > 3`). Its live view is
+`F = [snap 3, save(c3,[4]), save0([6,7])]`. At `c = 5`, `k = 0`, `M = s.1 = 5` (premises M1/M2 hold), `G`
+from `tG0 F 0 s` is `(c3, b5, [6,7])` (the record `3` below the base, `4` resets, `6, 7` taken) with its flag
+off, `R` is unchanged, and `tGR 5 R G` fails: not merged, `G.last = 7 > max 5 R.last`, `R.ents ≠ []`. The
+query is realized (round 2: `recv 5, Save(c5,[])`, `ReadAll` at `k = 0`, `s = (5, _)`), but there N2 holds:
+`G` is reset at the second record `5` (at its base, the commit below it). What fails is the round-level
+relation, not N2: the drop leaves orphaned torn entries above `M` that `R` dropped by its flag and `G` takes.
+The candidate fix (unchecked): a third disjunct of `tGE`, "pending": `dG = false ∧ R.b ≤ M ∧ G.b = M ∧
+R.last < M` (`G.ents` free). It is self-limiting: in a body, `tT R σ` gives `σ.commit ≤ σ.last ≤ R.last`, so
+the discipline reaches a commit `≥ M` only through an entry `≤ M` (resets `G`) or a received record `= M`
+(merges), and a torn tail (case 4 of packet R3-27) cannot start from it at the image's own commit. Every
+`tGE`/`tGRel` step lemma above then needs the case. -/
 
 theorem walNoDrop_live : ∀ (H : WalHist), walNoDrop (walLive H)
   | [] => fun h hm => by simp [walLive] at hm
