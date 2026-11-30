@@ -1788,3 +1788,22 @@ axiom/sorry/opaque change (a hypothesis left, nothing axiomatic added).
    changed files (incl. `k8s.all.TopLevelRobustness`, `k8s.etcd3.Results`, `k8s.dist.RunStoreLinked`, cache Link/Results).
 4. `etc/tcb-report.py --collection etc/tcb-collections/{k8s,clientgo-cache,clientgo-informers}.txt --check` on fk-lean1; expect no change.
 5. Optional: refresh `Spec/.../errors/IsResourceExpired.lean`'s header comment (not its statement).
+
+## K10-44 (2026-11-30): K10 complete
+
+**Commit.** `a8c4f7a488`: K10-43's cache Link patch (`/shared/tmp/k10/k10-43-cachelink.patch`) applied as generated:
+`etc/link-lean-first-k8scache.txt` and `Proof/k8s_io/client_go/tools/cache/Link.lean` (`h_errors_IsResourceExpired` gone;
+`isExpiredError`, `ListPager.list`/`ListWithAlloc`, `Reflector.list` gain `[HasExt reflectExt]`); the header comment of
+`Spec/.../errors/IsResourceExpired.lean` refreshed (proved, no longer a named hypothesis; comment only, statement untouched).
+
+**Build of record** (fk-lean1, branch at `a8c4f7a488`): `etc/importers.py --leaves --git a3583caa53~1` (132 leaves: K10-42/43's
+files, incl. `k8s.all.TopLevelRobustness`, `k8s.etcd3.Results`, `k8s.dist.RunStoreLinked`, the cache `Results`) plus the cache
+`Link`: 16298 jobs, exit 0 (513 s; log `~/eg/logs/k12a_2026-11-29-20261130-065940.log`). `etc/tcb-report.py` needs every root
+built, so then all `etc/proof_roots.py` roots (258): 28019 jobs, exit 0 (1318 s).
+
+**TCB** (`LAKE_OPTS=--packages=.lake/package-overrides.json`, on fk-lean1): `--collection etc/tcb-collections/<c>.txt --check`
+matches the baseline for `k8s` (54 axioms, 0 sorries, 26 opaques), `clientgo-cache` (3, 0, 0), `clientgo-informers` (8, 0, 0).
+No baseline updated; no axiom, `sorry`, opaque, top-level statement or exported premise changed.
+
+**K10 is complete**: `compacted`'s answer is proved end to end (`Serve.spec` → `wp_compacted` over `IsResourceExpired.wp_proof`
+and `ReasonForError.wp_proof`), no hypothesis left in `RunStoreLinked` or the cache Link.
