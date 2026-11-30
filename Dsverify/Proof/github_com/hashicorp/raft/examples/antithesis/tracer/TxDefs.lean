@@ -23,6 +23,7 @@ module
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.TracerDefs
 public import Dsverify.Proof.github_com.hashicorp.raft.iface.FSM
 public import Dsverify.Proof.github_com.hashicorp.raft.iface.Net
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rpctransport.Trans
 
 @[expose] public section
 
@@ -57,6 +58,25 @@ instance isTFSM_persistent (f t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (s 
     Persistent (isTFSM (GF := GF) f t tc γa s) := by
   unfold isTFSM; infer_instance
 
+/-- A report's step that gives back only the report state gives it with `True`. -/
+theorem emitStep_true (sc : SinkCtx GF) (ev : Event) (r : Nat) :
+    emitStep sc ev r (fun r' => sc.R r') ⊢ emitStep sc ev r (fun r' => iprop(sc.R r' ∗ True)) := by
+  iintro Hs
+  iunfold emitStep at Hs
+  iunfold emitStep
+  iintro HR
+  imod Hs $$ HR with ⟨%Hfit, Hsent, Hk⟩
+  imodintro
+  iframe Hsent
+  isplitr
+  · ipureintro; exact Hfit
+  iintro #Hok
+  imod Hk $$ Hok with HR
+  imodintro
+  isplitl [HR]
+  · iexact HR
+  · itrivial
+
 /-- **A report point off raft's main goroutine** (the caller's step; not dischargeable today, see the
 header): a quarter of raft's role ghost at some role `st`, borrowed until the report is made, and the
 report of that role. -/
@@ -66,6 +86,14 @@ def syncLaw (tc : TracerCtx GF) : IProp GF :=
 
 instance syncLaw_persistent (tc : TracerCtx GF) : Persistent (syncLaw (GF := GF) tc) := by
   unfold syncLaw; infer_instance
+
+/-- Using `syncLaw`: the role borrowed and its report's step. -/
+theorem syncLaw_open (tc : TracerCtx GF) :
+    syncLaw tc ⊢ |={⊤}=> ∃ st : w32, roleW tc.rc st ∗ roleStep tc (roleNameV (uint.nat st)) iprop(True) ∗
+      (roleW tc.rc st ={⊤}=∗ True) := by
+  iintro #H
+  iunfold syncLaw at H
+  iapply H $$ %()
 
 /-- **The report of `fsm.apply`** (the caller's step): raft applies the committed command `e` at `k`, the
 next after `k0` (`isFSM`'s `Apply` premises), the server's commit index read as `c` (with its
@@ -82,6 +110,152 @@ instance applyLaw_persistent (tc : TracerCtx GF) (fsmOwn : Nat → IProp GF) :
   unfold applyLaw; infer_instance
 
 end defs
+
+/-! ## The traced transport -/
+
+section transport
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions]
+variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
+
+open github_com.hashicorp.raft (aeReq aeResp rvReq rvResp pvReq pvResp tnReq hdrOk respAnn ChanAnn isHb NetMsg)
+open github_com.hashicorp.raft.proto (SID RLog Snap)
+
+instance tx_aeReq_persistent γ rq snd T prev pt ents lci ss :
+    Persistent (aeReq (GF := GF) γ rq snd T prev pt ents lci ss) := by
+  unfold aeReq hdrOk github_com.hashicorp.raft.gprot.aeValid; infer_instance
+
+instance tx_aeResp_persistent γ rp j T k hb ss : Persistent (aeResp (GF := GF) γ rp j T k hb ss) := by
+  unfold aeResp hdrOk github_com.hashicorp.raft.respWit; infer_instance
+
+instance tx_rvReq_persistent γ rq c T li lt : Persistent (rvReq (GF := GF) γ rq c T li lt) := by
+  unfold rvReq hdrOk; infer_instance
+
+instance tx_rvResp_persistent γ rp j c T : Persistent (rvResp (GF := GF) γ rp j c T) := by
+  unfold rvResp hdrOk; infer_instance
+
+instance tx_pvReq_persistent rq c T : Persistent (pvReq (GF := GF) rq c T) := by
+  unfold pvReq hdrOk; infer_instance
+
+instance tx_pvResp_persistent γ rp T : Persistent (pvResp (GF := GF) γ rp T) := by
+  unfold pvResp hdrOk; infer_instance
+
+instance tx_tnReq_persistent rq c : Persistent (tnReq (GF := GF) rq c) := by
+  unfold tnReq hdrOk; infer_instance
+
+/-- An AppendEntries request's entries, as `appendReq` reads them. -/
+theorem aeReq_logPtrs (γ : GNames) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
+    (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) :
+    aeReq (GF := GF) γ rq snd T prev pt ents lci ss ⊢ logPtrsAt rq.Entries' (prev + 1) ents := by
+  iintro #H
+  iunfold aeReq at H
+  icases H with ⟨-, -, -, ⟨%ptrs, #Hp, %Hl, #Hs⟩, -, -⟩
+  iunfold logPtrsAt
+  iexists ptrs
+  iframe Hp
+  isplitr
+  · ipureintro; exact Hl
+  iexact Hs
+
+/-- The kind an AppendEntries is reported as (`heartbeat` for a heartbeat, `isHeartbeat`). -/
+def aeKindV (rq : github_com.hashicorp.raft.AppendEntriesRequest) : Str :=
+  if isHbV rq = true then go!"heartbeat" else go!"append"
+
+/-- **A `*tracedTransport`** of server `tc.i` over the kit's transport `inner` (whose wire carries the
+annotations `wa`), reporting through the tracer `t`; its consumer `ch` is raft's RPC channel (with raft's
+annotations, `raftAnn`). -/
+def isTT (tt t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (inner : Loc) (snapP : Nat → List w8 → IProp GF)
+    (wa : SID → ChanAnn GF) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc) : IProp GF :=
+  iprop(tt.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport, go!"inner"] ↦□ inner ∗
+    tt.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport, go!"t"] ↦□ t ∗
+    tt.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport, go!"consumer"] ↦□ ch ∗
+    isTracer t tc γa ∗
+    github_com.hashicorp.raft.examples.hraftnet.rpctransport.isTrans inner tc.γ snapP wa tc.i W C ∗
+    github_com.hashicorp.raft.isRpcChan tc.γ (github_com.hashicorp.raft.raftAnn tc.rc.hk tc.i) snapP tc.i ch)
+
+set_option synthInstance.maxHeartbeats 400000 in
+set_option synthInstance.maxSize 1000 in
+instance isTT_persistent tt t tc γa inner snapP wa W C ch :
+    Persistent (isTT (GF := GF) tt t tc γa inner snapP wa W C ch) := by
+  unfold isTT; infer_instance
+
+/-- **An outgoing AppendEntries' reports** (the caller's steps, over the wire `wa`): its `rpc.send`
+gives the wire's request annotation; its `rpc.return` (the responder's facts and the wire's response
+annotation in hand) gives raft's (`respAnn`); its `rpc.fail` nothing. -/
+def aeLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
+  iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
+        (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (r : Nat),
+      aeReq tc.γ rq snd T prev pt ents lci ss -∗
+      emitStep tc.sc (evSendV (aeKindV rq) (nameV id) (aeReqV rq ents)) r
+        (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.ae snd T prev pt ents lci)))) ∗
+    (□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
+        (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (rp : github_com.hashicorp.raft.AppendEntriesResponse),
+      aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
+      (wa j).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗ ∀ r : Nat,
+      emitStep tc.sc (evReturnV (aeKindV rq) (nameV id) (aeReqV rq ents) (aeRespV rp)) r
+        (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term')))) ∗
+    (□ ∀ (id : GoString) (rq : github_com.hashicorp.raft.AppendEntriesRequest)
+        (ents : RLog) (r : Nat),
+      emitStep tc.sc (evFailV (aeKindV rq) (nameV id) (aeReqV rq ents)) r (fun r' => tc.sc.R r')))
+
+/-- An outgoing RequestVote's reports (as `aeLaw`). -/
+def rvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
+  iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
+        (T li lt : Nat) (r : Nat),
+      rvReq tc.γ rq c T li lt -∗
+      emitStep tc.sc (evSendV go!"vote" (nameV id) (rvReqV rq)) r
+        (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.rv c T li lt)))) ∗
+    (□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
+        (T li lt : Nat) (rp : github_com.hashicorp.raft.RequestVoteResponse),
+      rvReq tc.γ rq c T li lt -∗ rvResp tc.γ rp j c T -∗
+      (wa j).resp (.rv c T li lt) rp.Granted' (uint.nat rp.Term') -∗ ∀ r : Nat,
+      emitStep tc.sc (evReturnV go!"vote" (nameV id) (rvReqV rq) (voteRespV rp.Term' rp.Granted')) r
+        (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')))) ∗
+    (□ ∀ (id : GoString) (rq : github_com.hashicorp.raft.RequestVoteRequest) (r : Nat),
+      emitStep tc.sc (evFailV go!"vote" (nameV id) (rvReqV rq)) r (fun r' => tc.sc.R r')))
+
+/-- An outgoing pre-vote's reports (as `aeLaw`). -/
+def pvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
+  iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
+        (T : Nat) (r : Nat),
+      pvReq rq c T -∗
+      emitStep tc.sc (evSendV go!"prevote" (nameV id) (pvReqV rq)) r
+        (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.pv c T)))) ∗
+    (□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
+        (T : Nat) (rp : github_com.hashicorp.raft.RequestPreVoteResponse),
+      pvReq rq c T -∗ pvResp tc.γ rp T -∗
+      (wa j).resp (.pv c T) rp.Granted' (uint.nat rp.Term') -∗ ∀ r : Nat,
+      emitStep tc.sc (evReturnV go!"prevote" (nameV id) (pvReqV rq) (voteRespV rp.Term' rp.Granted')) r
+        (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.pv c T) rp.Granted' (uint.nat rp.Term')))) ∗
+    (□ ∀ (id : GoString) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (r : Nat),
+      emitStep tc.sc (evFailV go!"prevote" (nameV id) (pvReqV rq)) r (fun r' => tc.sc.R r')))
+
+/-- An outgoing TimeoutNow's reports (as `aeLaw`; raft asks nothing of the response). -/
+def tnLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
+  iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c : SID) (r : Nat),
+      tnReq rq c -∗
+      emitStep tc.sc (evSendV go!"timeoutnow" (nameV id) {}) r
+        (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.tn c)))) ∗
+    (□ ∀ (id : GoString) (j : SID) (c : SID),
+      (wa j).resp (.tn c) true 0 -∗ ∀ r : Nat,
+      emitStep tc.sc (evReturnV go!"timeoutnow" (nameV id) {} {}) r (fun r' => tc.sc.R r')) ∗
+    (□ ∀ (id : GoString) (r : Nat),
+      emitStep tc.sc (evFailV go!"timeoutnow" (nameV id) {}) r (fun r' => tc.sc.R r')))
+
+/-- **The outgoing calls' laws** (the caller's steps): the role report before each call (`syncLaw`), and
+each kind's reports. -/
+def txLaws (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
+  iprop(syncLaw tc ∗ aeLaw tc wa ∗ rvLaw tc wa ∗ pvLaw tc wa ∗ tnLaw tc wa)
+
+instance txLaws_persistent (tc : TracerCtx GF) (wa : SID → ChanAnn GF) :
+    Persistent (txLaws (GF := GF) tc wa) := by
+  unfold txLaws syncLaw aeLaw rvLaw pvLaw tnLaw; infer_instance
+
+end transport
 
 end HraftTrace
 end EtcdGrove
