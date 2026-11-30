@@ -69,12 +69,20 @@ theorem github_com.hashicorp.raft.Raft.compactLogsWithTrailing.wp_proof
     rw [Hmx]; split <;> word
   wp_if_destruct
   · iapply HΦ; iframe; ipureintro; rfl
+  -- (#68 H2b, helper fm) a snapshot exists (`latLb x`, `1 ≤ x`), so the hook `noSnap` is off
+  ihave #Hsnn := isRaft_snapNone r γ rc i $$ Hr
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  imod (latLb_noSnap γ rc i (uint.nat x) Hx.1) $$ [$HlogC $Hsnn $Hlx] Hnc with ⟨Hnc, %hns⟩
+  iframe Hnc
+  imodintro
   wp_bind
   ihave #Hpk := logPeek_dur γ rc i $$ HlogC
   iapply HDel $$ %false %mn %mx %tid %_ [] Htok Hpk []
   · ipureintro; omega
   · unfold logWin; iright; iexists (uint.nat mn), (uint.nat mx)
     isplitr; · ipureintro; rfl
+    isplitr; · ipureintro; exact hns
     unfold compLb latLb
     isplitr
     · iapply monoNatLbOwn_le (uint.nat mx) Hmxx $$ Hcx

@@ -158,7 +158,7 @@ theorem isRaft_cv : isRaft r γ rc i ⊢ ⌜γ.cv = cfgDec γ.srvs⌝ := by
   iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.1
 
 /-- (#68 H2b, R5) The client's response law (`NewRaft`'s premise). -/
-theorem isRaft_respLaw : isRaft r γ rc i ⊢ ⌜respLaw rc i⌝ := by
+theorem isRaft_respLaw : isRaft r γ rc i ⊢ ⌜respLaw γ rc i⌝ := by
   rw [isRaft_unseal]; unfold isRaftDef
   iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.2.1
 

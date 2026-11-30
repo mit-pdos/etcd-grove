@@ -567,10 +567,25 @@ set_option hygiene false in
 macro "ae_done" st':term:max ok':term:max hf':term:max : tactic => `(tactic| (
     iapply wp_ncfupd _ _ rfl
     iintro Hnc
-    ihave Hdn := respFire γ rc i (.ae snd T prev pt ents lci) $ok' (SState.term $st') $st' Hlaw $hf' $$ [Hs Hannf]
-    · iframe; iframe Hdur
-    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone⟩
+    ihave Hdn := respFire_pw γ rc i (.ae snd T prev pt ents lci) $ok' (SState.term $st') $st' γc Hlaw $hf' $$ [Hs Hannf Hch Hpw]
+    · iframe; iframe Hdur HI
+    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hw⟩
     iframe Hnc
+    imodintro))
+
+set_option hygiene false in
+/-- (#68 H2b, helper fm: C3'') The same, with the program over (`wp_fupd` taken before `Respond`). -/
+macro "ae_sentv" : tactic => `(tactic| (
+    imod (respSent_pw rc _ _ _ _) $$ [Hpw Hw Hsent] with Hpw
+    · iframe Hpw Hw Hsent
+    imodintro
+    wp_auto))
+
+set_option hygiene false in
+/-- (#68 H2b, helper fm: C3'') The same, the program's rest left to `wp_end`. -/
+macro "ae_sente" : tactic => `(tactic| (
+    imod (respSent_pw rc _ _ _ _) $$ [Hpw Hw Hsent] with Hpw
+    · iframe Hpw Hw Hsent
     imodintro))
 
 open github_com.hashicorp.raft.aeCfg in
@@ -603,7 +618,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     (wp_Bool_Load : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.appendEntries.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq snd T prev pt ents lci ss γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, #Hp, Hreq, Hbag, Hann⟩
+  wp_start as ⟨#Hr, Hm, Htok, #Hp, Hreq, Hbag, Hann, Hch⟩
   iStructNamed Hp
   iunfold reqAnn at Hann
   icases Hann with ⟨#HannT, Hannq, Hannf⟩
@@ -649,7 +664,8 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   · ae_done s false ⟨rfl, fun h => by cases h⟩
     ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) rv0.Success' (uint.nat rv0.Term') $$ [Hdone]
     · rw [Hrv0.2.1, Hrv0.2.2]; iexact Hdone
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as ⟨rpc, -⟩
+    iapply wp_fupd
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
     · iapply aeRespP_intro $$ [$Hrsp Hdone]
       isplitr
       · iapply aeFail_pure
@@ -658,6 +674,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       iframe Hrv0t
       isplitr; · ileft; ipureintro; exact Hrv0.2.1
       rw [Hrv0.1]; unfold hdrOk; iexact Hh0
+    ae_sente
     wp_end
     iexists s, st
     iframe Htok
@@ -1022,7 +1039,8 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     ae_done ({ s with term := T }) false ⟨rfl, fun h => by cases h⟩
     ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) rv.Success' (uint.nat rv.Term') $$ [Hdone]
     · rw [Hrv.2.1, Hrv.2.2]; iexact Hdone
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as ⟨rpc, -⟩
+    iapply wp_fupd
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
     · iapply aeRespP_intro $$ [$Hrsp Hdone]
       isplitr; · iexact Hfail
       isplitl [Hdone]; · iexact Hdone
@@ -1030,6 +1048,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       isplitr
       · ileft; ipureintro; exact Hrv.2.1
       rw [Hrv.1]; unfold hdrOk; iexact Hh0
+    ae_sentv
     iapply HΦ
     iexists { s with term := T }, st1
     iframe Htok
@@ -1638,7 +1657,8 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     ae_done ({ s with term := T, log := L5, dur := d5 }) false ⟨rfl, fun h => by cases h⟩
     ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) rv.Success' (uint.nat rv.Term') $$ [Hdone]
     · rw [Hrv.2.1, Hrv.2.2]; iexact Hdone
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as ⟨rpc, -⟩
+    iapply wp_fupd
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
     · iapply aeRespP_intro $$ [$Hrsp Hdone]
       isplitr; · iapply aeFail_pure; left; exact Hnsf5
       isplitl [Hdone]; · iexact Hdone
@@ -1646,6 +1666,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       isplitr
       · ileft; ipureintro; exact Hrv.2.1
       rw [Hrv.1]; unfold hdrOk; iexact Hh0
+    ae_sentv
     iapply HΦ
     iexists { s with term := T, log := L5, dur := d5 }, st1
     iframe Htok
@@ -1825,7 +1846,8 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   ae_done ({ s with term := T, log := L5, dur := d6, cidx := c6 }) true ⟨rfl, fun _ => ⟨rfl, Hm5.1, Hm5.2.1⟩⟩
   ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) true (uint.nat rv.Term') $$ [Hdone]
   · rw [Hrv.2.2]; iexact Hdone
-  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as ⟨rpc, -⟩
+  iapply wp_fupd
+  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
   · iapply aeRespP_intro $$ [$Hrsp Hdone]
     isplitr; · iapply aeFail_pure; right; right; left; rfl
     isplitl [Hdone]; · iexact Hdone
@@ -1839,6 +1861,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       iframe Hsq
       ipureintro; exact ⟨Hsq.1, Hsq.2.1⟩
     rw [Hrv.1]; unfold hdrOk; iexact Hh0
+  ae_sentv
   iapply HΦ
   iexists { s with term := T, log := L5, dur := d6, cidx := c6 }, st1
   iframe Htok

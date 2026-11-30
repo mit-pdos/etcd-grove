@@ -542,7 +542,7 @@ theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : 
     unfold winOf
     ihave Hw := logWin_rcOf K n g gs alb rg.dn (sidJ j) o $$ Hw
     unfold logWin
-    icases Hw with (⟨%s, %p, %hp, #Hdl, Hwr⟩ | ⟨%mn, %mx, %ho, #Hcl, #Hll, -, #Hmn⟩)
+    icases Hw with (⟨%s, %p, %hp, #Hdl, Hwr⟩ | ⟨%mn, %mx, %ho, -, #Hcl, #Hll, -, #Hmn⟩)
     · ihave ⟨Hd, Hwr, %hde⟩ := dead_discard_empty (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X s p o rfl hp
         $$ [Hd Hwr Hdl]
       · iframe Hd Hwr Hdl
@@ -629,7 +629,7 @@ theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (
     unfold winOf
     ihave Hw := logWin_rcOf K n g gs alb rg.dn (sidJ j) o $$ Hw
     unfold logWin
-    icases Hw with (⟨%s, %p, %hp, -, Hwr⟩ | ⟨%mn, %mx, %ho, #Hcl, #Hll, -, #Hmn⟩)
+    icases Hw with (⟨%s, %p, %hp, -, Hwr⟩ | ⟨%mn, %mx, %ho, -, #Hcl, #Hll, -, #Hmn⟩)
     · unfold winRes
       icases Hwr with ⟨Hpw', -⟩
       icombine Hpw Hpw' gives %hag

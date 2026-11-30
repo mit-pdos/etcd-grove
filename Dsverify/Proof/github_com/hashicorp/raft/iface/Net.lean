@@ -496,16 +496,27 @@ structure ChanAnn (GF : BundledGFunctors) where
   /-- (#68 H2b, helper rb) the responder's hook `noSnap` (`RaftHooks.noSnap`): with it, an AppendEntries
   answer carries its failure witness (`aeFail`). -/
   ns : Bool := false
+  /-- (#68 H2b, helper fm: C3'') what a delivered request carries about its response channel (spsc names
+  `γc`): raft's channel the client's `chan` token (`NetHooks.chan`), any other channel nothing. -/
+  ch : NetMsg → SpscNames → IProp GF := fun _ _ => iprop(True)
 
 /-- (#68 H2b) The annotations of raft's RPC channel, of server `j`: the client's request annotations
 (`reqAnn`), and (R5) of every response, the client's `done` (raft makes it from the flight token at
 `Respond`). -/
-abbrev raftAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF := ⟨reqAnn hk j, hk.net.done j, hk.noSnap⟩
+abbrev raftAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF := ⟨reqAnn hk j, hk.net.done j, hk.noSnap, hk.net.chan j⟩
 
 /-- (#68 H2b, R5) The annotations of the heartbeat handler's requests (`hbHandler`, `processHeartbeat`):
 nothing asked of the response (a heartbeat handed to the handler carries no flight token; the traced
 deployment registers no handler, so its heartbeats come through the RPC channel). -/
-abbrev hbAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF := ⟨reqAnn hk j, fun _ _ _ => iprop(True), hk.noSnap⟩
+abbrev hbAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF :=
+  ⟨reqAnn hk j, fun _ _ _ => iprop(True), hk.noSnap, fun _ _ => iprop(True)⟩
+
+/-- (#68 H2b, helper fm) The trivial hooks' channel token holds. -/
+theorem raftAnn_trivial_ch (j : SID) : ∀ m γc, ⊢ (raftAnn (GF := GF) RaftHooks.trivial j).ch m γc := by
+  intro m γc
+  simp only [raftAnn, RaftHooks.trivial, NetHooks.trivial]
+  iintro
+  itrivial
 
 /-- (#68 H2b, R5) The trivial hooks' heartbeat annotations are their channel's. -/
 theorem hbAnn_trivial (j : SID) : hbAnn (GF := GF) RaftHooks.trivial j = raftAnn RaftHooks.trivial j := rfl
@@ -586,7 +597,8 @@ def aeRpcP (γ : GNames) (ca : ChanAnn GF) (j : SID) (v : RPC) : IProp GF :=
         p ↦□ rq ∗ aeReq γ rq snd T prev pt ents lci ss ∗
         ca.req (.ae snd T prev pt ents lci) ∗
         respCh γc v.RespChan'
-          (rpcRespP AppendEntriesResponse.ty (aeRespQ γ ca j snd T prev pt ents lci ss)))
+          (rpcRespP AppendEntriesResponse.ty (aeRespQ γ ca j snd T prev pt ents lci ss)) ∗
+        ca.ch (.ae snd T prev pt ents lci) γc)
 
 /-- (stage 3) An InstallSnapshot `RPC` delivered to server `j`: the request (read-only),
 valid (`isReq`), its snapshot stream as the RPC's `Reader` (`snapStream`), and a response channel for
@@ -600,7 +612,8 @@ def isRpcP (γ : GNames) (ca : ChanAnn GF) (snapP : Nat → List w8 → IProp GF
         p ↦□ rq ∗ isReq γ rq snd j T s st b ∗ snapStream rd snapP s b ∗
         ca.req (.is snd T s st) ∗
         respCh γc v.RespChan'
-          (rpcRespAnyP InstallSnapshotResponse.ty (isRespQ γ ca snd T s st)))
+          (rpcRespAnyP InstallSnapshotResponse.ty (isRespQ γ ca snd T s st)) ∗
+        ca.ch (.is snd T s st) γc)
 
 /-- An `RPC` delivered to server `j`: a request (read-only) of one of the five kinds
 the program sends (stage 2: TimeoutNow too; stage 3: InstallSnapshot, with its snapshot stream as
@@ -618,17 +631,20 @@ def rpcP (γ : GNames) (ca : ChanAnn GF) (snapP : Nat → List w8 → IProp GF) 
         p ↦□ rq ∗ rvReq γ rq c T li lt ∗
         ca.req (.rv c T li lt) ∗
         respCh γc v.RespChan'
-          (rpcRespP RequestVoteResponse.ty (rvRespQ γ ca j c T li lt))) ∨
+          (rpcRespP RequestVoteResponse.ty (rvRespQ γ ca j c T li lt)) ∗
+        ca.ch (.rv c T li lt) γc) ∨
      (∃ (p : Loc) (rq : RequestPreVoteRequest) (c : SID) (T : Nat) (γc : SpscNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType RequestPreVoteRequest.ty) #p⌝ ∗
         p ↦□ rq ∗ pvReq rq c T ∗ ca.req (.pv c T) ∗
         respCh γc v.RespChan'
-          (rpcRespOkP RequestPreVoteResponse.ty (pvRespQ γ ca c T))) ∨
+          (rpcRespOkP RequestPreVoteResponse.ty (pvRespQ γ ca c T)) ∗
+        ca.ch (.pv c T) γc) ∨
      (∃ (p : Loc) (rq : TimeoutNowRequest) (c : SID) (γc : SpscNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType TimeoutNowRequest.ty) #p⌝ ∗
         p ↦□ rq ∗ tnReq rq c ∗ ca.req (.tn c) ∗
         respCh γc v.RespChan'
-          (rpcRespOkP TimeoutNowResponse.ty (tnRespQ ca c))))) ∨
+          (rpcRespOkP TimeoutNowResponse.ty (tnRespQ ca c)) ∗
+        ca.ch (.tn c) γc))) ∨
     isRpcP γ ca snapP j v)
 
 /-- Server `j`'s RPC channel. -/

@@ -247,7 +247,7 @@ theorem server.wp_proof
   wp_start as ⟨#Hrepr, Hsh, Hboot, %Hb, Htt⟩
   iunfold antSrvShare at Hsh
   icases Hsh with ⟨%Hfacts, #Hra, #Hca, #Hlp, Hclaim⟩
-  obtain ⟨hss, hrun, hkit, hcss, harmP, hlawsP, hpvD⟩ := Hfacts
+  obtain ⟨hss, hrun, hkit, hcss, harmP, hlawsP, hpvD, hwch⟩ := Hfacts
   obtain ⟨hγK, hsrvs, hg, hcv, hfx⟩ := hrun
   iunfold srvBoot at Hboot
   icases Hboot with ⟨#Hmu, Hun, #Henv, #Hlog⟩
@@ -368,7 +368,7 @@ theorem server.wp_proof
   wp_apply (wp_TNew (sidOf (W64 (j : Int))) pm (DFrac.own 1) (peersUpTo T.K.D.srvA T.K.D.ns) _ T.γ
     T.snapP T.wa T.K.W antCodec) $$ [Hpm] as %tr ⟨Hpm, #Htr⟩
   · iframe Hpm; iframe #
-    ipureintro; exact ⟨Hb.1, antCodecLaws⟩
+    ipureintro; exact ⟨Hb.1, antCodecLaws, hwch _⟩
   -- the net/rpc server and the transport's receiver
   wp_apply wp_NewServer as %srv ⟨%γs, %γo, #Hsrv, Hso⟩
   wp_apply (wp_Receiver tr T.γ T.snapP T.wa (sidOf (W64 (j : Int))) T.K.W antCodec) as %rcv #Hrcv
