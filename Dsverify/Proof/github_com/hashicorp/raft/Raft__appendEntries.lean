@@ -547,6 +547,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hcc := isRaft_cidxCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
+  ihave #Hpeek := logPeek_dur γ rc i $$ Hdur
   ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
   wp_apply wp_with_defer as %defer Hdefer
   wp_apply wp_getRPCHeader r γ rc i $$ [$Hr] as %h0 #Hh0
@@ -1113,7 +1114,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 have hmx : uint.nat lx = ({ s with term := T } : SState).log.length := Hlxy.1
                 ihave HW' : logWin γ rc i (LogOp.del true (uint.nat lv.Index') (uint.nat lx)) $$ [HW]
                 · rw [hmn, hmx]; iexact HW
-                wp_apply_core HdelRange $$ Hmn HW'
+                wp_apply_core HdelRange $$ Hmn Htok Hpeek HW'
                 rw [hmn, hmx]
                 iintro HW Hnc
                 imod HAU $$ HW Hnc with ⟨Hnc, HAU⟩
@@ -1128,6 +1129,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 · iframe
                 imodintro
                 iframe Hcli
+                iintro Htok
                 wp_auto
                 wp_join iprop(∃ (cfg' ccfg' : Configuration) (cidx' li' : w64),
                     r.[Raft, go!"configurations"] ↦ configurations.mk ccfg' cidx' cfg' li' ∗
@@ -1297,8 +1299,13 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       rw [show prev + j + 1 = prev + 1 + j by omega]
       have hEb : ents.length < 2 ^ 63 := by rw [← Hplen, Hentslen.1]; word
       ihave Hpre : (⌜1 ≤ prev + 1 + j ∧ (ptrs.drop j).length = (ents.drop j).length ∧
-          prev + 1 + j + (ents.drop j).length < 2 ^ 64⌝ : IProp GF) $$ []
-      · ipureintro; simp [Hplen]; omega
+          prev + 1 + j + (ents.drop j).length < 2 ^ 64 ∧ ents.drop j ≠ []⌝ : IProp GF) $$ []
+      · ipureintro
+        have hne : ents.drop j ≠ [] := by
+          intro h; have := congrArg List.length h; simp at this; omega
+        have h3 : 1 ≤ prev + 1 + j ∧ (ptrs.drop j).length = (ents.drop j).length ∧
+            prev + 1 + j + (ents.drop j).length < 2 ^ 64 := by simp [Hplen]; omega
+        exact ⟨h3.1, h3.2.1, h3.2.2, hne⟩
       wp_apply_core HstoreLogs $$ Hpre Hsub2 Hpd HW
       iintro HW Hnc
       imod HAU $$ HW Hnc with ⟨Hnc, HAU⟩

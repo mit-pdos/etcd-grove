@@ -27,16 +27,16 @@ open EtcdGrove.HraftCheck EtcdGrove.HraftTrace EtcdGrove.HraftCollect
 open github_com.hashicorp.raft (StableOp LogOp StableAbs LogAbs isStableStore isLogStore storeN logPtr getLogPost isNotFoundErr Log)
 open github_com.hashicorp.raft.proto (RLog)
 
-/-- `s.StoreLogs(logs)`: a non-empty append reported first (the caller's `logWriteLaw`, which arms it), then
-made by the store, raft's commit taking the armed token and giving back the made token (`isLogStoreH`'s
-clause); an empty one is passed through, with an armed token of the caller's (raft makes none). -/
+/-- `s.StoreLogs(logs)`: a non-empty append (raft never stores an empty one: `isLogStoreH`'s clause) reported
+first (the caller's `logWriteLaw`, which arms it), then made by the store, raft's commit taking the armed
+token and giving back the made token (`isLogStoreH`'s clause). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs.StoreLogs.spec : Prop :=
   ∀ (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : LogAbs → IProp GF) (Wl Ar Cl : LogOp → IProp GF) (sl : GoSlice) (dq : DFrac) (ptrs : List Loc) (first : Nat) (es : RLog),
   ⊢ ∀ Φ : val → IProp GF,
     iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTLogs s tc x own Wl Ar Cl ∗
-      ⌜1 ≤ first ∧ ptrs.length = es.length ∧ first + es.length < 2 ^ 64⌝ ∗ sl ↦*{dq} ptrs ∗
+      ⌜1 ≤ first ∧ ptrs.length = es.length ∧ first + es.length < 2 ^ 64 ∧ es ≠ []⌝ ∗ sl ↦*{dq} ptrs ∗
       ([∗list] k ↦ p ∈ ptrs, ∃ e, ⌜es[k]? = some e⌝ ∗ logPtr p (first + k) e) ∗
-      Wl (.store first es) ∗ (⌜es = []⌝ -∗ Ar (.store first es))) -∗
+      Wl (.store first es)) -∗
     (Wl (.store first es) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, own A ∗
       (own (A.store first es) ∗ Ar (.store first es) ={∅,⊤ \ ↑storeN}=∗
         Cl (.store first es) ∗ (sl ↦*{dq} ptrs -∗ Φ #interface.nil))) -∗

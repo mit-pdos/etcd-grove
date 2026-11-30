@@ -35,7 +35,7 @@ set_option goose.wp.extras true
 
 theorem Tracer.Logs.wp_proof : Tracer.Logs.spec (GF := GF) := by
   intro t tc γa x own Wl Ar Cl
-  wp_start as ⟨#Htr, #Hlog, #Hsync, #Hlaw⟩
+  wp_start as ⟨#Htr, #Hlog, #Hsync, #Hlaw, #Hdel⟩
   wp_auto
   wp_alloc s as Hs
   iStructNamed Hs

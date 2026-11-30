@@ -1411,6 +1411,37 @@ theorem logRead_au (R : IProp GF) (Ψ : LogAbs → IProp GF) :
   · iunfold durStores; inext; iframe
   iexact HΨ
 
+/-- (#68 H2b) **A peek at the log store** (`isLogStoreH`'s `DeleteRange` lends it): from the raw invariant
+alone (so also during the boot), its result discarded. -/
+theorem logPeek_raw : srvDurInvRaw γ rc i ⊢ logPeek rc.ownL := by
+  iintro #Hi
+  iunfold logPeek
+  iintro Hnc
+  imod (durAcc γ rc i crash_dur_storeN) $$ Hi Hnc with ⟨Hnc, HX, Hcl⟩
+  iapply fupd_mask_intro (show (∅ : CoPset) ⊆ (⊤ \ ↑storeN) \ ↑durN from Iris.Std.LawfulSet.empty_subset)
+  iintro Hmask
+  iframe Hnc
+  inext
+  icases HX with ⟨%X, HX⟩
+  iunfold durBody at HX
+  icases HX with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, HL, Hrest⟩
+  iexists X.A
+  iframe HL
+  iintro HL
+  imod Hmask
+  iapply Hcl
+  inext
+  iexists X
+  iunfold durBody
+  iframe
+
+/-- (#68 H2b) `logPeek_raw` after the boot. -/
+theorem logPeek_dur : srvDurInv γ rc i ⊢ logPeek rc.ownL := by
+  iintro #Hd
+  iunfold srvDurInv at Hd
+  icases Hd with ⟨#Hi, -⟩
+  iapply logPeek_raw γ rc i $$ Hi
+
 /-- (R2) A stable-store write (`f` the write's effect). -/
 theorem stableWrite_au (f : StableAbs → StableAbs) (R Ψ : IProp GF) :
     srvDurInv γ rc i -∗ R -∗

@@ -19,6 +19,15 @@ reports (`flushReply`, the flight cell's step) before passing it on to the wire'
   response annotation and ending the flight.
 
 `aeFlightStep`, ...: the flight cell's step (`flightCell`), built from the obligation.
+
+**The copy ticket** (helper cp's `cpAnn`, `Proto/Hooks.lean`; helper ls, 2026-11-30): an AppendEntries'
+ticket travels in the wire's request annotation (the deployment's `wa j` holds `cpAnn γ j` in its `req`;
+`aeLaw`'s send step gives it, `cpOut_send`), so `aeRxLaw` receives it with `(wa tc.i).req`. Its prover
+deposits it at the `rpc.recv` report (`cpAnn_ae`, `ant_register_syncC` with `cpOk_recv`), gets it back
+(`cpOut_recv`) and keeps it inside the reply's obligation it returns (`aeReplyObl` is a proposition its
+prover establishes, so it may hold the ticket), which the tracer keeps in the flight cell with the request
+in flight (`aeFlightStep`); the obligation's response case spends it at the `rpc.reply` report
+(`cpOk_reply`), its error case drops it. Nothing of the ticket is the tracer's: no spec here names it.
 -/
 module
 
