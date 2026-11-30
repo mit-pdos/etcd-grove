@@ -49,7 +49,9 @@ Possible fixes:
   ([`rpc.go`](https://github.com/hashicorp/consul/blob/239fd096b832/agent/consul/rpc.go#L1090-L1099)). They call
   `VerifyLeader` and then read the FSM, with a `Barrier` only when the server becomes leader
   ([`leader.go`](https://github.com/hashicorp/consul/blob/239fd096b832/agent/consul/leader.go#L164-L166)). They would
-  need to read the FSM before `VerifyLeader`, or issue a `Barrier` before every read.
+  need to read the FSM before `VerifyLeader`, so that a read only returns state from a server that was still the
+  leader when it read, and check that the term did not change in between, as #603 notes. Or they would need to issue
+  a `Barrier` before every read.
 - A call for linearizable reads that waits until the FSM has applied the entries committed when it was called. This is
   step 4 of the read-only queries in Ongaro's dissertation, section 6.4. The call could also check the term, as
   suggested in #603 ([comment](https://github.com/hashicorp/raft/issues/603#issuecomment-2256189288)). A formally
