@@ -695,3 +695,34 @@ START HERE (next agent):
 - Build of record (fk-lean1, head `b945a37d92`): `k8s.dist.CompactorLinked`, `k8s.dist.Results`,
   `k8s.all.TopLevelRobustness`: 12982 jobs, exit 0, `/shared/tmp/k12/build-k12b3.log`. No spec text, axiom or trusted
   text changed. STATUS entry added (oldest moved; status-history 20160 → 20161 lines).
+
+### K12b-4 (2026-11-30): D3 (a) done; P3 done; P4 not started (context budget)
+
+START HERE (next agent):
+- **D3 (a)** (decided by etcd-grove-03, 2026-11-30), `4fc8f602ea`: deleted `dist/Results.lean` (`realCheck_of_shared`,
+  its only content), `StoreCheck.lean`'s `storeLin_real`, `vals_histOf_box`, `filterMap_range_getElem?`, and
+  `dist/NoForeignErase.lean` (722 lines: `noForeign_erase`, `PRun`/`pRun_run`, `FailureFreeL`, and K8-1..K8-3's
+  `seedAt`/`runOk_seedShared`, which nothing used). Kept: `storeLin_shared` (RunStore's), etcd3's `NoForeignDefs`/
+  `Seeded.NoForeign` (etcd3's own). Comments citing it reworded in `Spec/.../dist/TopLevelRobustness.lean`,
+  `Spec/.../dist/RunStore.lean`, `RunStoreLinked.lean` (comments only, no statement changed); ledger D3 decided;
+  `k8s-dist-k8-scope.md` K8-8 row. The dist package has no `Results.lean` now (as before K12a-8).
+- **P3**, `9b7898ceef`: `dist/CompactorShares.lean` (defs), `cO addrsL` / `cN c addrsL epsL`, both `□`, persistent.
+  Forms decided: the net and remote ghost names are existentials inside the shares (`∃ (π : NetProtoGS) (ρ :
+  RemoteGS)`): `cN`/`cO`'s types are fixed outside the specs' `∀ [NetProtoGS]`, so the share chooses them and the
+  proofs take `Serve.spec`/`Report.spec`/`ConnectRetry.spec`/`cmpClient_of_new` at that `π`, `ρ` (the spec's own
+  `NetProtoGS` stays unused). `cO` adds `∀ a ∈ addrsL, ρ.bud a = none` (Report every round: `budUnit` = `True`).
+  `cN` has no `mapCtx` (`Serve` does not take it); its kv facts: `Γ.auth = false`, `Γ.kv.cmp`, `Γ.kv.cret = 0`,
+  `plainEndpoints epsL`, `membersAt epsL Γ`, `kvInv γr Γ.kv`, `threadBound ≤ 2^30`; arm shares under `c = 0` /
+  `1 ≤ c` / `c = compactorMachines - 1`. Not in `cN` (add if P4 needs): `Nonempty (WEnv GF)` (`ConnectRetry`'s
+  `V`), which a hypothesis of the proof can give as `RunStore.spec` does.
+- **P4 notes** (not started): the shared arm's goroutines get their tokens from the `go` itself (Perennial
+  `Lifting.wp_fork_tok`: a fresh `threadTok` per fork, back at exit; `threadTok_level0` gives `levelTok 0` for
+  `NewShared`/`Sample`), with `sync/WaitGroupTokJoinL.lean`'s `wp_fork`/`start_threadTok` for the `WaitGroup`;
+  `ls[i]` per goroutine is a disjoint slice cell. `NewOwn` takes no `levelTok`; `NewShared`/`Sample`/`WriterAt` thread
+  it. The CompactorNode spec gives `threadTok`: split with `threadTok_level0` for `ConnectRetry`'s `levelTok 0`.
+  Serve's `tok sys` := `levelTok 0 ∗` the arm's client facts (persistent ones can be in `svcOp`'s closure).
+- Build of record (fk-lean1, head `9b7898ceef`): `k8s.dist.{CompactorShares,CompactorLinked,RunStoreLinked,
+  TopLevelWitness,InitLinked}`, `k8s.all.TopLevelRobustness`: 13086 jobs, exit 0, `/shared/tmp/k12/build-k12b4.log`
+  (D3's alone: 13017 jobs, `/shared/tmp/k12/build-k12b4-d3.log`). No axiom, `sorry`, trusted text or spec premise
+  changed. STATUS entry added (oldest moved; status-history 20161 → 20162 lines).
+- **Next**: P4 `CompactorNode.wp_proof` (shared arm first), P5 `RunCompactor.wp_proof`, S8.
