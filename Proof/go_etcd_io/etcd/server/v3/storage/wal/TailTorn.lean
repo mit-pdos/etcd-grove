@@ -258,6 +258,104 @@ theorem tornAt_congr {C : WalCodec} {img img' : List w8} {off : Nat} {c : w32}
   rw [walDecodeFrom_congr_ge C true off c hlen hq]
   exact h
 
+/-! ### The reader on a truncated image (W1 Type bytes §15.3, `Repair`'s truncate) -/
+
+/-- **An accepted step's frame length is the frame header's** (`8 + recBytes + padBytes`). -/
+theorem decStep_accept_len {C : WalCodec} {last : Bool} {bs : List w8} {off : Nat} {c : w32}
+    {r : WalRec} {len : Nat} {c' : w32} (h : decStep C last bs off c = .accept r len c') :
+    len = 8 + (decodeFrameSize (leToU64 ((bs.drop off).take 8))).1 +
+      (decodeFrameSize (leToU64 ((bs.drop off).take 8))).2 := by
+  unfold decStep at h
+  simp only at h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  split at h
+  · split at h <;> cases h; rfl
+  · split at h; · cases h
+    cases h; rfl
+
+/-- **An accepted step within a prefix is accepted on the prefix** (`decStep_append`'s converse). -/
+theorem decStep_of_append {C : WalCodec} {last : Bool} {img zs : List w8} {off : Nat} {c : w32}
+    {r : WalRec} {len : Nat} {c' : w32} (h : decStep C last (img ++ zs) off c = .accept r len c')
+    (hle : off + len ≤ img.length) : decStep C last img off c = .accept r len c' := by
+  have hb := decStep_rec_bound h
+  have hlen := decStep_accept_len h
+  have hr : (img ++ zs).drop off = img.drop off ++ zs := List.drop_append_of_le_length (by omega)
+  have hl : (img.drop off).length = img.length - off := List.length_drop
+  have ht8 : (img.drop off ++ zs).take 8 = (img.drop off).take 8 :=
+    List.take_append_of_le_length (by omega)
+  rw [hr, ht8] at hlen
+  have hd8 : (img.drop off ++ zs).drop 8 = (img.drop off).drop 8 ++ zs :=
+    List.drop_append_of_le_length (by omega)
+  have hd : ((img.drop off ++ zs).drop 8).take
+        ((decodeFrameSize (leToU64 ((img.drop off).take 8))).1 +
+         (decodeFrameSize (leToU64 ((img.drop off).take 8))).2) =
+      ((img.drop off).drop 8).take
+        ((decodeFrameSize (leToU64 ((img.drop off).take 8))).1 +
+         (decodeFrameSize (leToU64 ((img.drop off).take 8))).2) := by
+    rw [hd8]; exact List.take_append_of_le_length (by simp only [List.length_drop]; omega)
+  unfold decStep at h ⊢
+  simp only at h ⊢
+  rw [hr, ht8] at h
+  split at h; · cases h
+  split at h; · cases h
+  split at h; · cases h
+  rename_i h3
+  split at h; · cases h
+  split at h; · cases h
+  rw [if_neg (by omega), if_neg (by omega), if_neg h3, if_neg (by omega), if_neg (by omega), ← hd]
+  exact h
+
+/-- **The reader's end offset is at or past its start.** -/
+theorem walDecodeFrom_off_ge (C : WalCodec) (last : Bool) (bs : List w8) (off : Nat) (c : w32) :
+    off ≤ (walDecodeFrom C last bs off c).off := by
+  rw [walDecodeFrom_unfold]
+  split
+  · exact Nat.le_refl _
+  · rename_i r len c' h
+    have hb := decStep_rec_bound h
+    have := walDecodeFrom_off_ge C last bs (off + len) c'
+    simp only; omega
+termination_by bs.length - off
+decreasing_by have := decStep_rec_bound ‹_›; omega
+
+/-- **Truncating the image at or past the reader's end keeps its records** (`Repair`'s truncate at
+`lastOffset`: `tornOk_repair`). -/
+theorem walDecodeFrom_take_stop (C : WalCodec) (last : Bool) (img : List w8) (off : Nat) (c : w32)
+    {t : Nat} (ht : (walDecodeFrom C last img off c).off ≤ t) :
+    (walDecodeFrom C last (img.take t) off c).recs = (walDecodeFrom C last img off c).recs := by
+  have hsplit : img = img.take t ++ img.drop t := (List.take_append_drop t img).symm
+  rw [walDecodeFrom_unfold C last img] at ht ⊢
+  cases hs : decStep C last img off c with
+  | stop s =>
+    -- `img` stops at `off`: the prefix accepts nothing there either
+    simp only
+    rw [walDecodeFrom_unfold]
+    cases ha : decStep C last (img.take t) off c with
+    | stop s' => rfl
+    | accept r len c' =>
+      exfalso
+      have := decStep_append (img.drop t) ha
+      rw [← hsplit, hs] at this
+      cases this
+  | accept r len c' =>
+    rw [hs] at ht
+    simp only at ht ⊢
+    have hb := decStep_rec_bound hs
+    have hge := walDecodeFrom_off_ge C last img (off + len) c'
+    have ha' : decStep C last (img.take t) off c = .accept r len c' := by
+      apply decStep_of_append (zs := img.drop t) (by rw [← hsplit]; exact hs)
+      simp only [List.length_take]; omega
+    rw [walDecodeFrom_unfold C last (img.take t), ha']
+    simp only
+    rw [walDecodeFrom_take_stop C last img (off + len) c' ht]
+termination_by img.length - off
+decreasing_by have := decStep_rec_bound ‹_›; omega
+
 /-- `ReadAll`'s loop step fails on a record of type 0 (`default`, wal.go:756). -/
 theorem raStep_typ0 (U : WalUnmarshal) (s : w64 × w64) (st : RAState) (d : List w8) :
     ∃ e, raStep U s st (0#64, d) = .error e := by
