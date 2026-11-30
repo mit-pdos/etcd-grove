@@ -1498,10 +1498,10 @@ view lent. -/
 theorem winRes_make (s : SState) (p : Pend) (D : StableAbs) (g : w64) (st : w32)
     (h : pendPre γ i s p ∧ winPure s D g p) (hp0 : pendDp p = none) :
     ghostVar rc.dur.pw 1 (none : Option Pend) ∗ srvV rc s ∗ stVS rc D g ∗ pendHyps γ i s p ∗
-      pendAnn rc.hk i s p ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢
+      pendAnn rc.hk i s p ∗ ghostVar rc.dur.role (1 : Qp).half st ∗ winElect γ rc i s p ⊢
       |==> (winRes γ rc i s p ∗ ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVq rc s ∗
         stVq rc D g ∗ roleW rc st) := by
-  iintro ⟨Hpw, Hv, Hst, Hh, Ha, Hro⟩
+  iintro ⟨Hpw, Hv, Hst, Hh, Ha, Hro, #Hwe⟩
   ihave Hpw := ghostVar_update (some p) rc.dur.pw (none : Option Pend) $$ Hpw
   imod Hpw
   ihave ⟨Hpw1, Hpw2⟩ := (ghostVar_split_half rc.dur.pw 1 (some p)).1 $$ Hpw
@@ -1512,7 +1512,7 @@ theorem winRes_make (s : SState) (p : Pend) (D : StableAbs) (g : w64) (st : w32)
   imodintro
   unfold winRes srvVq srvVPq stVq winRole roleW
   rw [hp0]
-  iframe Hpw2 Hv2 Hs2 Hro2
+  iframe Hpw2 Hv2 Hs2 Hro2 Hwe
   iframe
   isplitr
   · ipureintro; exact h.2
@@ -1531,7 +1531,7 @@ theorem winRes_back (s s' : SState) (p p' : Pend) (D : StableAbs) (g : w64) (st 
         ghostVar rc.dur.role (1 : Qp).half st := by
   iintro ⟨HW, Hpw, Hq, Hsq, Hro⟩
   unfold winRes srvVq srvVPq stVq winRole roleW
-  icases HW with ⟨Hpw', Hq', ⟨%D', %g', Hs', %hw⟩, Hh, Ha, %hp, Hro'⟩
+  icases HW with ⟨Hpw', Hq', ⟨%D', %g', Hs', %hw⟩, Hh, Ha, %hp, Hro', -⟩
   icombine Hpw' Hpw gives %h1
   icombine Hq' Hq gives %h2
   icombine Hs' Hsq gives %h3
@@ -1582,11 +1582,12 @@ theorem winRes_makeP (s : SState) (p : Pend) (D : StableAbs) (g : w64)
   iframe
   isplitr
   · ipureintro; exact h.2
-  first
-  | (ipureintro; exact h.1)
-  | (isplitr
-     · ipureintro; exact h.1
-     iright; ipureintro; exact hd)
+  obtain ⟨d, rfl⟩ := hd
+  isplitr
+  · ipureintro; exact h.1
+  isplitr
+  · iright; ipureintro; exact ⟨d, rfl⟩
+  unfold winElect; itrivial
 
 theorem winRes_backP (s s' : SState) (p p' : Pend) (D : StableAbs) (g : w64) :
     winRes γ rc i s' p' ∗ ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVPq rc s none (pendDp p) ∗
@@ -1640,6 +1641,7 @@ theorem storeLogs_app_win {st : w32} (s : SState) (es : RLog) (D : StableAbs) (g
         rc.ownL A ∗ (rc.ownL (A.store (s.log.length + 1) es) ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
   iintro #HI #Hd Hpw Hv Hst Hh Hro Hk
   ihave #Ha := pendAnn_true rc.hk i s (.app es) ⟨by simp, by simp⟩
+  ihave #We := winElect_other γ rc i s (.app es) (by simp)
   imod (winRes_make γ rc i s (.app es) D g st ⟨hpre, hg⟩ rfl) $$ [Hpw Hv Hst Hh Ha Hro] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
@@ -1717,6 +1719,7 @@ theorem storeLogs_cfg_win {st : w32} (s : SState) (e : Entry) (k p : Nat) (D : S
         rc.ownL A ∗ (rc.ownL (A.store (s.log.length + 1) [e]) ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
   iintro #HI #Hd Hpw Hv Hst Hh Hro Hk
   ihave #Ha := pendAnn_true rc.hk i s (.cfg e k p) ⟨by simp, by simp⟩
+  ihave #We := winElect_other γ rc i s (.cfg e k p) (by simp)
   imod (winRes_make γ rc i s (.cfg e k p) D g st ⟨hpre, hg⟩ rfl) $$ [Hpw Hv Hst Hh Ha Hro] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
@@ -1803,6 +1806,7 @@ theorem storeLogs_fstore_win_k {st : w32} (s : SState) (prev pt : Nat) (ents : R
         rc.ownL A ∗ (rc.ownL (A.store (prev + k + 1) (ents.drop k)) ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
   iintro #HI #Hd Hpw Hv Hst Hh Hro Hk
   ihave #Ha := pendAnn_true rc.hk i s (.fstore prev pt ents lci j lc) ⟨by simp, by simp⟩
+  ihave #We := winElect_other γ rc i s (.fstore prev pt ents lci j lc) (by simp)
   imod (winRes_make γ rc i s (.fstore prev pt ents lci j lc) D g st ⟨hpre, hg⟩ rfl) $$ [Hpw Hv Hst Hh Ha Hro] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
@@ -1957,6 +1961,7 @@ theorem deleteRange_trunc_win {st : w32} (s : SState) (prev pt : Nat) (ents : RL
   iunfold pendHyps at Hh
   icases Hh with #Hh
   ihave #Ha := pendAnn_true rc.hk i s (.trunc prev pt ents lci j) ⟨by simp, by simp⟩
+  ihave #We := winElect_other γ rc i s (.trunc prev pt ents lci j) (by simp)
   imod (winRes_make γ rc i s (.trunc prev pt ents lci j) D g st ⟨hpre, trivial⟩ rfl) $$ [Hpw Hv Hst Ha Hro] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iframe #
   imodintro
@@ -2163,7 +2168,7 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
     (ht : (tp = .set tv ∧ s.term ≤ tv) ∨ (tp = .elect ∧ tv = s.term + 1)) (h64 : tv < 2 ^ 64)
     (Ψ : IProp GF) :
     srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗ tpRes γ (some tp) -∗
-      pendAnn rc.hk i s (.term tp) -∗
+      pendAnn rc.hk i s (.term tp) -∗ winElect γ rc i s (.term tp) -∗
       ghostVar rc.dur.role (1 : Qp).half st -∗
       (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvVP rc s (some tp) none -∗
         stVS rc { D with ints := D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) } g
@@ -2173,13 +2178,13 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
         |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ D0 : StableAbs, rc.ownS D0 ∗
           (rc.ownS { D0 with ints := D0.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) }
             ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
-  iintro #Hd Hpw Hv Hst Htp Ha Hro Hk
+  iintro #Hd Hpw Hv Hst Htp Ha #We Hro Hk
   have hpre : pendPre γ i s (.term tp) := by
     rcases ht with ⟨rfl, h⟩ | ⟨rfl, _⟩
     · exact h
     · trivial
   imod (winRes_make γ rc i s (.term tp) D g st ⟨hpre, trivial⟩ rfl) $$ [Hpw Hv Hst Htp Ha Hro] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
-  · iunfold pendHyps; iframe
+  · iunfold pendHyps; iframe; iframe #
   imodintro
   isplitl [HW]
   · iunfold stWin; ileft; iexists s, (Pend.term tp); iframe HW; ipureintro
@@ -2352,8 +2357,9 @@ theorem setUint64_vote_win {st : w32} (s : SState) (c : SID) (li lt : Nat) (D : 
           (rc.ownS { D0 with ints := D0.ints.insert (go!"LastVoteTerm" : List w8) (W64 s.term) }
             ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
   iintro #HI #Hd Hpw Hv Hst Hcand Ha Hro Hk
+  ihave #We := winElect_other γ rc i s (.vote c li lt) (by simp)
   imod (winRes_make γ rc i s (.vote c li lt) D g st ⟨hpre, hc⟩ rfl) $$ [Hpw Hv Hst Hcand Ha Hro] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
-  · iunfold pendHyps; iframe
+  · iunfold pendHyps; iframe; iframe #
   imodintro
   isplitl [HW]
   · iunfold stWin; ileft; iexists s, (Pend.vote c li lt); iframe HW; ipureintro; rfl

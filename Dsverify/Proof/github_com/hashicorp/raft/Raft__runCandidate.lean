@@ -302,6 +302,8 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
   · wp_apply (wp_electSelf r γ rc i s0) $$ [Hm Htok]
       as %vch' ⟨%γv, %γc, %s2, Hm, %Hs2, #Hcand, Hpub, #Hlp, Hc1, Hc2, #Hvb, Htok⟩
     · iframe; iframe #
+      -- (#68 H2 R3) no pre-election: pre-vote disabled or a leadership transfer
+      unfold electWhy; iright; ipureintro; trivial
     obtain ⟨hs2t, hs2l, -⟩ := Hs2
     wp_join_done
     iexists s2, vch', _
@@ -442,6 +444,8 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
             · simp only [tpRes]; iframe #
             isplitl []
             · unfold pendAnn; iright; iexists pj; iexact HpT
+            isplitl []
+            · unfold winElect; itrivial
             · ipureintro; left; exact ⟨rfl, by omega⟩
           ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw Hst
           · ipureintro; decide
@@ -473,6 +477,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           wp_apply (wp_electSelf r γ rc i s) $$ [Hm Htok]
             as %vch' ⟨%γv, %γc, %s2, Hm, %Hs2, #Hcand, Hpub, #Hlp, Hc1, Hc2, #Hvb, Htok⟩
           · iframe; iframe #
+            unfold electWhy; iright; ipureintro; trivial
           obtain ⟨hs2t, hs2l, -⟩ := Hs2
           wp_if_destruct <;>
             (wp_for_post
@@ -553,6 +558,8 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           · simp only [tpRes]; iframe #
           isplitl []
           · unfold pendAnn; iright; iexists j; iexact HvT
+          isplitl []
+          · unfold winElect; itrivial
           · ipureintro; left; exact ⟨rfl, by omega⟩
         ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw Hst
         · ipureintro; decide

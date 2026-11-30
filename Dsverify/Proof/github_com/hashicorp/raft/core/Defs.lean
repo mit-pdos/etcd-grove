@@ -1204,6 +1204,46 @@ def pendDp : Pend → Option DiscPend
   | .discard d => some d
   | _ => none
 
+/-- (#68 H2 R3) **`j`'s pre-vote grant to candidate `i` for `T`, as reported** (persistent): the candidate's own, or
+a granted pre-vote response carrying its voter's annotation (`respAnn`, hook R2). -/
+def pgAnn (hk : RaftHooks GF) (i : SID) (T : Nat) (j : SID) : IProp GF :=
+  iprop(⌜j = i⌝ ∨ ∃ rt : Nat, respAnn hk j (.pv i T) true rt)
+
+instance pgAnn_persistent hk i T j : Persistent (pgAnn (GF := GF) hk i T j) := by
+  unfold pgAnn; infer_instance
+
+/-- (#68 H2 R3) **A pre-election of `i` for `T` won, as reported** (persistent): the voters `G` of the configuration
+of some log `L` (the log whose configuration `runCandidate` counted against) are a quorum of it, each granted its
+pre-vote and reported it (`pgAnn`). -/
+def pvQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
+  iprop(∃ (L : RLog) (G : List SID), ⌜isQuorumOf (cfgOfC γ.cv L) G⌝ ∗ [∗list] j ∈ G, pgAnn hk i T j)
+
+instance pvQuorum_persistent γ hk i T : Persistent (pvQuorum (GF := GF) γ hk i T) := by
+  unfold pvQuorum; infer_instance
+
+/-- (#68 H2 R3) **Why the main goroutine starts an election of `T`** (the window of its term write, `.term .elect`):
+a pre-election won (`pvQuorum`), or no pre-election was held (pre-vote disabled, or a candidate of a leadership
+transfer; raft's fact alone: tying it to the client's configuration and TimeoutNow is not done). -/
+def electWhy (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
+  iprop(pvQuorum γ hk i T ∨ ⌜True⌝)
+
+instance electWhy_persistent γ hk i T : Persistent (electWhy (GF := GF) γ hk i T) := by
+  unfold electWhy; infer_instance
+
+/-- (#68 H2 R3) The election's justification in the window of the step `p` (only an election's term write has
+one). -/
+def winElect (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) : Pend → IProp GF
+  | .term .elect => electWhy γ rc.hk i (s.term + 1)
+  | _ => iprop(True)
+
+instance winElect_persistent γ rc i s p : Persistent (winElect (GF := GF) γ rc i s p) := by
+  unfold winElect; rcases p with _ | _ | _ | _ | _ | _ | (_ | _) <;> infer_instance
+
+theorem winElect_other (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (h : p ≠ .term .elect) :
+    ⊢ winElect (GF := GF) γ rc i s p := by
+  rcases p with _ | _ | _ | _ | _ | _ | (_ | _)
+  all_goals first | exact absurd rfl h | (unfold winElect; iintro; itrivial)
+
 /-- (#68 H2 R6) **A quarter of the role** (`rc.dur.role`, the `state` cell's value: cell ½, main goroutine ½):
 what the main goroutine lends to its write windows (`winRole`) and to the observers of a role change (`obsRole`).
 While it is lent, the role is `st` (only the main goroutine changes it, `setState`, with its whole half), and
@@ -1239,7 +1279,7 @@ changes it), and the law's premises over `s`. The write's caller lends it (the c
 write's atomic update gives it back, and the store's crash lemma, if the new contents survived. -/
 def winRes (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) : IProp GF :=
   iprop(ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
-    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc p)
+    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc p ∗ winElect γ rc i s p)
 
 /-- (stage 3) **The FSM goroutine's answer to a snapshot request** `f` (`fsmSnapshotCh`): nil with the
 request's fields set to the FSM's position `x ≥ 1` (the end of an item it processed, `batchEnd`), its

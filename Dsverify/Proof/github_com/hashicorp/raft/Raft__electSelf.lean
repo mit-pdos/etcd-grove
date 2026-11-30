@@ -67,7 +67,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
     (wp_BoolLoad : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.electSelf.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s tid => by
-  wp_start as ⟨#Hr, Hmo, Htok⟩
+  wp_start as ⟨#Hr, Hmo, #Hwhy, Htok⟩
   unfold mainOwnAt
   icases Hmo with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hsrv, Hpw, ⟨%g, HownS, %Hg⟩, %Hvm, Hll, Hst,
     Hldr, -, Hvreg, Happ, %Ha, Hfsm, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hcc, #Hcmt, #Hlch, #Hlchan,
@@ -111,6 +111,8 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
     · simp only [tpRes]; iexact Hrc
     isplitl []
     · unfold pendAnn; itrivial
+    isplitl []
+    · unfold winElect; iexact Hwhy
     · ipureintro; right; exact ⟨rfl, ht⟩
   rw [ht]
   ihave #Himm := isRaft_imm r γ rc i $$ Hr
