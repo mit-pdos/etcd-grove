@@ -1564,6 +1564,8 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   set needs a deployment step before step 2 (§8 "Helper rxc", plan `/shared/tmp/i68h2/rxc/PROGRESS.md`).
 - (helper lcd, 2026-11-30) ~~`lead`~~: proved (`ant_leadObs`, `ant_leadSync`), out of `antOpenLaws` (§8 "Helper lcd");
   the registration window closed by `ran` (no H4 item). Left: `tnSend` (routes in §8 "Helper lcd").
+- (helper tn, 2026-11-30) ~~`tnSend`~~: discharged by raft's hook `led` (§8 "Helper tn"); `TnSendH` deleted, out of
+  `antOpenLaws`. Left in `antOpenLaws`: `aeSend`, `aeFol`, `rx`, `appFol`, the store laws' windows.
 - (helper rxd, 2026-11-30) `rx`: rxc's gap is fixed (the null cell's token `cellR`, the delivery laws' set step
   `rxSet`); a second gap found: `done` names no channel, so raft may carry a stale `done` (kept after an error answer)
   on a later channel of a request with the same contents; proposed: `done` (and `ChanAnn.resp`) take the channel's spsc names
@@ -2840,3 +2842,26 @@ token, minted by `rxSet`; `flight` `True`; `done` the record of `γc`'s answer w
 **Left**: the stale-`done` fix (above), then 2 (the flight invariant: phase per channel `γc`, `flightR null`/`cellR` its
 idle tokens, `respLaw` parking `pw ½ none`; the `dur` pin in `antRV`/`antV_writeV`), 4-5 (the deposit through
 `beforeWrite`: `flushArg tc (deposit)`), 7 (the reports), then `aeFol`/`appFol`. Estimate unchanged, ~1.8-2k.
+
+### Helper tn (2026-11-30): `tnSend` discharged, raft's hook `led`
+
+Branch `hraft-antithesis-h2b-tn/2026-11-30` (on the lead's 9ea92ec6a8). Packet `/shared/tmp/i68h2/tn/PACKET.md`, shared
+changes `/shared/tmp/i68h2/tn/SHARED.md`. No axiom, premise of a top-level statement, `TopLevel*` text change or `sorry`;
+kits mechanical (`led = True`); `hraft_robust`/`hraft_nocrash_robust`/`hraft_antithesis_robust_nocrash_of'` print the
+same axioms. ~0.25k lines net (24 files).
+
+- **Raft (hook class, lcd's route)**: `ElectHooks.led : SID → Nat → IProp` (persistent, default `True`). `roleLaw`'s second
+  part (the observation's return) gives `ready ∗ ledIf hk i st` (`st ≠ Leader`, or `∃ T, led i T`); `setState`'s post
+  carries it in its middle group (only `runCandidate` reads it); `mainOwn`'s leader arm keeps `∃ T, led i T`; `run` hands
+  it to `runLeader`, `runLeader` to `leaderLoop`, `leaderLoop` to each `leadershipTransfer` goroutine; `isTransport`'s
+  `TimeoutNow` clause takes `⌜c = i ∧ j ≠ i⌝ -∗ (∃ T, hk.elect.led i T) -∗` (`c = i` from `getRPCHeader`, `j ≠ i` from
+  `replShared`). The term is existential: raft never learns the client's term, and hashicorp's `TimeoutNowRequest`
+  carries none, so the checker's `⟨i, T⟩ ∈ leaders` needs only some `T`.
+- **Client**: `led i T := tokF γ (.leader (nameOf i) T)` (`antElect γ γd`; `ElAt rc i γ γd` gains `led`). The leader
+  reports (`ant_leadObs`, `ant_leadSync`) keep the token they mint (`ldTok_lead`, from the new view's `viewToks`); it is
+  stored in roleMu's content (`antRoleR γ …`: role reported `leader` → `ldTok`) and in the due hook (`antDueS`: settled at
+  `Leader`, `k ≠ 1` → `ldTok`). `ant_roleLaw` makes a change to `Leader` at `k = 1` (synced: `obsArg_ran` + `syn_or`), so
+  the observer must run: it reports `leader` (minting) or finds it reported already (roleMu's token, the frozen sync's).
+  The tokens ride on resources the reporter holds after the acknowledgement, not on `roleSI`, whose report-time steps
+  (`roleSI_setObs`/`setSync`) come before the minting.
+- `TracerTx`: `ant_tnSend`/`ant_tnLaw` over `hi`, `hld` (raft's premises); `TnSendH` and `AntOpenAt.tnSend` gone.
