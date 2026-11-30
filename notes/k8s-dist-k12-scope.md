@@ -1963,3 +1963,31 @@ Build of record: fk-lean1 `k12a_2026-11-29-20261130-123110` (`k8s.dist.Start`, `
    `regAuth_alloc` and passes the client machines' `regAuth ∅`), `k8sBootNC_holds`: 1-2 sessions.
 3. The Proof `TopLevelRobustness` (`k8s_safe_nocrash_of_boot`), Link/collection/tier/bounds baselines: ~0.5 session.
 Branch head: `fe2b59be25` + this notes commit.
+
+## K12b-33 (2026-11-30): D7 proved: `k8sBootNCBad_holds` (`dist/BootBadLinked.lean`, sorry-free)
+
+New linking module `dist/BootBadLinked.lean` (a `*Linked` name: it applies `dist`'s `wp_initialize'` and etcd-dist's
+linked boots):
+- (a) `orchBadWp`/`nodeBadWp` (+ `orchBootBad`/`nodeBootBad` at `DistBootWpSLT … True`), as etcd-dist's `BootBad`: the
+  machine allocates its prometheus rights (`dist_regQsOk`, by the kernel) and a compactor registry (`regAuth_alloc`, the
+  authority dropped: only the name is needed for `isPkgInit`), initializes `dist`, evaluates `deploymentLit`; `WellFormed`
+  is applied linked locally (`WellFormed.wp_proof` over etcd-dist's `wp_WellFormed`/`wp_AddrOk`, `AddrCount`,
+  `storeClients`, `NodeCount`, `ErrorfStrs`), its non-nil error returns (`Orchestrator` through `MainDeployment` and its
+  `ended`). The specs' `⌜d.WellFormed⌝ -∗ share` wands were not used: the direct proof needs no linked `Orchestrator`.
+- (b) the members: `d.cluster.WellFormed` → etcd-dist's `EtcdBootNC` (`etcdBootNC_of_split etcdBootNCOff_holds
+  etcdAuthBootNC_holds etcdAuthLeaseBootNC_holds`; every auth class, since `d.cluster` need not be auth-off when `d` is
+  malformed) at `d.cluster` from `badAddrs d = d.cluster.addrs`, its orchestrators' and client machines' start states
+  copies of `σo[0]` (a `ClientStart` state: `σo.length = 2`), their shares dropped (`shares_prefix`; the k8s list's
+  member prefix is definitionally etcd-dist's `servers d.cluster σs`, `machines_split`); otherwise `badAddrs d = []` and
+  `etcdBootNCBad_holds d.cluster`.
+- `k8s_safe_nocrash_of_bootWF (HS : K8sBootNC) : k8s_robust_nocrash.spec`.
+
+Commits: `ab58a096ad` (helpers), `5c3243c54c` (main). Checked `lc.sh -a`; tier ok (linking). Build of record: fk-lean1 `k12a_2026-11-29-20261130-124244` (BootBadLinked, `k8s.all.TopLevelRobustness`, `k8s.dist.NodeLinked`; 13995 jobs, exit 0).
+
+### START HERE (K12b-33 handoff)
+1. The boots (`K8sBootNC` from `k8s_startG` + `NodeLinked`/`MainReady`; each boot fixes `L := its local GS`, allocates
+   `regAuth_alloc` and passes a client machine's `regAuth ∅` to its share; the orchestrators need linked `Orchestrator`/
+   `MainDeployment` and the client machines linked `NodeDeployment`, not in `NodeLinked` yet), `k8sBootNC_holds`: 1-2 sessions.
+   The bad-boot proofs in `BootBadLinked.lean` show the initialization steps (prometheus rights, registry, `wp_initialize'`).
+2. The Proof `TopLevelRobustness` (`k8s_safe_nocrash_of_bootWF k8sBootNC_holds`), Link/collection/tier/bounds baselines.
+Branch head: `5c3243c54c` + this notes commit.
