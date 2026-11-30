@@ -1559,6 +1559,9 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   `flightR null`, the deliverer holds it across deliveries in its token `dlTok` (a tracer ghost records whether the idle
   cell's token was taken), `flushReply` takes `dl`. Steps 3b, 2, 4, 5, 7 left (§8 "Helper rxb", plan
   `/shared/tmp/i68h2/rxb/PROGRESS.md`).
+- (helper rxc, 2026-11-30) `rx`: step 3b is built (`flushReply` takes the flusher's step `flushArg tc P'`); a gap
+  found: a writer flushing at the idle cell the deliverer has taken holds nothing that refutes a sent answer, so the
+  set needs a deployment step before step 2 (§8 "Helper rxc", plan `/shared/tmp/i68h2/rxc/PROGRESS.md`).
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2729,4 +2732,35 @@ net.http.wp_initialize'`. ~0.2k lines net.
 `flushReply`'s spec at a non-null cell), 2 (the flight invariant, the `dur` pin in `antRV`/`antV_write`), 4-5 (the deposit
 through `beforeWrite` to the store laws), 7 (the reports over `accOk_recv*`/`accOk_reply*`). The deployment's `flightR`
 is still `True`; step 2 makes `flightR null` its idle token. Estimate ~1.8k.
+
+### Helper rxc (2026-11-30): `rx` continued: the flusher's step (3b); a gap at the taken idle cell
+
+Branch `hraft-antithesis-h2b-rxc/2026-11-30` (from the lead's `e4ae3832eb`; shared changes `/shared/tmp/i68h2/rxc/SHARED.md`,
+plan `/shared/tmp/i68h2/rxc/PROGRESS.md`). No axiom, premise of a top-level statement, `sorry` or `TopLevel*` text
+change; kits untouched; `hraft_antithesis_robust_nocrash_of(')` print `propext, Classical.choice, Quot.sound,
+net.http.wp_initialize'`. ~0.11k lines net.
+
+**Built** (step 3b, tracer specs, proof-internal):
+- `flushArg tc P'` (TracerDefs), the flusher's step ending in `P'`: at the idle cell, lent the cell's idle part (`⌜b⌝ ∨
+  flightR null`); at a request in flight with `in` names `γi`, before the select, `P'` or the producer's token
+  `spscProducer γi [r]` of an answer sent with the way back to `P'` once the reply is reported. TxDefs
+  `spsc_nb_recv_au_flush`: with the token the select is ready (rxa's `spsc_nb_recv_au_sent`), else the alternative.
+- `flushReply`'s spec `∀ … dl P'`, pre `… ∗ flushArg tc P'`, post `… ∗ P'`; its callers (`beforeWrite`, `observe`,
+  `deliverOne`) pass `True` (`flushArg_true`) until steps 4-5 give the writers their deposit.
+
+**Found: the taken idle cell gives a writer nothing.** A writer's flush at a null cell must show that no answer is
+outstanding. With the cell's idle token (`b = false`) the deployment sees phase idle. With `b = true` the deliverer
+has taken the token and is between its take and its set (`syncRole`, the `rpc.recv` report, `Lock`). It spent the
+token at its delivery law, which already minted raft's flight token (`reqAnn`'s `hk.net.flight`). The writer's window
+half of `pw` (at `some p`) does not refute a sent answer, since raft took its `pw` half back with the producer's
+token. In the code raft cannot have answered, because the request is handed to it after the set (`deliverOne`,
+`tt.consumer <- handed`), but no ghost records the set. Proposed fix: make the set a deployment step. The null cell
+always holds a second deployment token, "the cell is null" (a new `TracerCtx`/`SrvT`/`LawCh` field `cellR`, or a
+second fraction of `flightR null`). A new delivery-law member `setLaw` consumes it at the set and mints raft's flight
+token, so the delivery laws return `reqAnn` without `hk.net.flight`. The reply obligation gives it back. Then phase
+answered/sent ⇒ the token is in the invariant, and a writer holding the cell's copy refutes them. Estimate 0.2-0.3k
+lines (`deliverOne`'s four branches, the four delivery laws, `New`, the deployment's piece).
+
+**Left**: the gap's fix, then 2 (the flight invariant, the `dur` pin in `antRV`/`antV_writeV`), 4-5 (the deposit
+through `beforeWrite`: `flushArg tc (deposit)` from the store laws' window), 7 (the reports), then `aeFol`/`appFol`.
 

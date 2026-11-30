@@ -268,6 +268,62 @@ theorem flush_open (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (dl : Bool) :
     iframe Hfm Hfl
     iright; iexact Hg
 
+open github_com.hashicorp.raft (RPCResponse) in
+/-- (helper rxc, step 3b) **A flusher's step** (`flushReply`'s caller, under `replyMu`), ending in `P'`: at the idle
+cell, from its idle part (the taken flag `b`, at `false` the idle token `flightR null`, lent); at a request in flight
+whose `in` channel has the names `γi`, before the select, either `P'`, or the producer's token of `γi` at an
+answer sent (then the select is ready: `spsc_nb_recv_au_sent`), given back after the reply's report for `P'`.
+A writer's flush takes the sent answer's token out of the deployment's flight invariant this way; a flusher that
+needs nothing passes `flushArg tc True` (`flushArg_true`). -/
+def flushArg (tc : TracerCtx GF) (P' : IProp GF) : IProp GF :=
+  iprop((∀ b : Bool, (⌜b = true⌝ ∨ tc.flightR null) ={⊤}=∗ (⌜b = true⌝ ∨ tc.flightR null) ∗ P') ∧
+    (∀ γi : SpscNames, |={⊤}=> P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
+      (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P')))
+
+theorem flushArg_true (tc : TracerCtx GF) : ⊢ flushArg (GF := GF) tc iprop(True) := by
+  iunfold flushArg
+  isplit
+  · iintro %b Hb
+    imodintro
+    iframe Hb
+  · iintro %γi
+    imodintro
+    ileft; itrivial
+
+/-- (helper rxc) The flusher's step at the idle cell. -/
+theorem nullCell_step (tc : TracerCtx GF) (γd : GName) (P' : IProp GF) :
+    nullCell tc γd ∗ flushArg tc P' ⊢ |={⊤}=> nullCell tc γd ∗ P' := by
+  iintro ⟨Hn, Hf⟩
+  iunfold nullCell at Hn
+  icases Hn with ⟨%b, Hg, Hi⟩
+  iunfold flushArg at Hf
+  icases Hf with ⟨Hf, -⟩
+  imod Hf $$ %b Hi with ⟨Hi, HP⟩
+  imodintro
+  iframe HP
+  iunfold nullCell
+  iexists b
+  iframe Hg Hi
+
+open github_com.hashicorp.raft (RPCResponse) in
+/-- (helper rxc) The flusher's step at a request in flight, before the select. -/
+theorem flushArg_flight (tc : TracerCtx GF) (P' : IProp GF) (γi : SpscNames) :
+    flushArg tc P' ⊢ |={⊤}=> P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
+      (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P') := by
+  iintro Hf
+  iunfold flushArg at Hf
+  icases Hf with ⟨-, Hf⟩
+  iapply Hf
+
+open github_com.hashicorp.raft (RPCResponse) in
+/-- (helper rxc) After the select: `P'` (an answer sent: once its reply is reported). -/
+theorem flushArg_close (P' : IProp GF) (γi : SpscNames) :
+    (P' ∨ ∃ r : RPCResponse, spscProducer (V := RPCResponse) γi [r] ∗
+      (spscProducer (V := RPCResponse) γi [r] ={⊤}=∗ P')) ⊢ |={⊤}=> P' := by
+  iintro (HP | ⟨%r, Hpr, HK⟩)
+  · imodintro; iexact HP
+  · iapply HK $$ Hpr
+
 /-- **What `Attach` needs to publish**: the `r` field (nil), the channel's close. -/
 def attachTok (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) : IProp GF :=
   iprop(∃ ch : GoChan,
