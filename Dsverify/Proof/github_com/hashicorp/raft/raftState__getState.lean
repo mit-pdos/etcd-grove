@@ -93,7 +93,8 @@ theorem github_com.hashicorp.raft.raftState.getState.wp_proof :
     iframe Hpt
     iintro Hpt
     imod Hmask with -
-    imod Hpeek $$ %x Hro with ⟨Hro, HQ⟩
+    imod Hpeek $$ %x [Hro Hg'] with ⟨Hro, Hg', HQ⟩
+    · iframe Hro Hg'
     imod Hclose $$ [Hpt Hg' Hro] with -
     · inext; iexists x; iframe; ipureintro; exact hx
     imodintro

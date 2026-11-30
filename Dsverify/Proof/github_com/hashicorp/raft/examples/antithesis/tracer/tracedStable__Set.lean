@@ -51,7 +51,9 @@ theorem tracedStable.Set.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spec (GF 
   iunfold isStableStore at Hst
   icases Hst with ⟨-, #HSetU, -, #HSet⟩
   wp_auto
-  wp_apply wp_beforeWrite t tc γa false $$ [$Htr $Hsync]
+  iunfold stWriteLaw at Hlaw
+  ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %(.set kb vb) %false HW
+  wp_apply wp_beforeWrite t tc γa false P $$ [$Htr $Hsy] as HP
   try wp_auto
   wp_apply (wp_bytes_to_string key kb DFrac.discard) $$ [$Hk] as -
   wp_apply (wp_bytes_to_string vs vb DFrac.discard) $$ [$Hv] as -
@@ -59,11 +61,10 @@ theorem tracedStable.Set.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spec (GF 
   wp_apply wp_evStableSetS kb (nameV vb) as %p Hp
   wp_apply wp_Begin sk tc.sc p (evStableSetSV kb (nameV vb))
       (fun r => iprop(Ws (.set kb vb) ∗ Ar (.set kb vb) ∗ (Cl (.set kb vb) ={⊤}=∗ tc.sc.R r)))
-      $$ [$Hsink $Hp HW] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
+      $$ [$Hsink $Hp HP Hrep] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
   · iintro %r
-    iunfold stWriteLaw at Hlaw
     rw [show evStableSetSV kb (nameV vb) = stEvV (.set kb vb) from rfl]
-    iapply Hlaw $$ %(.set kb vb) %r HW
+    iapply Hrep $$ HP %r
   try wp_auto
   wp_bind (App (App (Val #(methods _ _ _)) _) _)
   iapply (wp_wand (Φ := fun w => iprop(⌜w = #interface.nil⌝ ∗ Cl (.set kb vb) ∗ Φ #interface.nil))) $$ [HW HAr HΦ]

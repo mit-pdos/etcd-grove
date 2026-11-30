@@ -52,10 +52,12 @@ theorem tracedStable.SetUint64.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
   iunfold isStableStore at Hst
   icases Hst with ⟨-, #HSetU, -, #HSet⟩
   wp_auto
+  ihave #Hdf : (⌜false = true⌝ -∗ attDone t tc γa) $$ []
+  · iapply attDone_false
   wp_bind (If _ _ _)
   iapply (wp_wand (Φ := fun w => iprop(∃ b : Bool, ⌜w = #b⌝ ∗ key_ptr ↦ key ∗ s_ptr ↦ s ∗ val_ptr ↦ v)))
     $$ [key s val]
-  · wp_apply wp_raftOrNil t tc γa $$ [$Htr] as %r -
+  · wp_apply wp_raftOrNil t tc γa false $$ [$Htr $Hdf] as %r -
     try wp_auto
     wp_if_destruct
     all_goals (try wp_auto)
@@ -71,17 +73,18 @@ theorem tracedStable.SetUint64.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
   subst Hw
   wp_auto
   all_goals
-    wp_apply wp_beforeWrite t tc γa _ $$ [$Htr $Hsync]
+    iunfold stWriteLaw at Hlaw
+    ihave ⟨%P, Hsy, Hrep⟩ := Hlaw $$ %(.setU kb v) %b HW
+    wp_apply wp_beforeWrite t tc γa b P $$ [$Htr $Hsy] as HP
     try wp_auto
     wp_apply (wp_bytes_to_string key kb DFrac.discard) $$ [$Hk] as -
     wp_apply wp_evStableSetU kb v as %p Hp
     wp_apply wp_Begin sk tc.sc p (evStableSetUV kb v)
         (fun r => iprop(Ws (.setU kb v) ∗ Ar (.setU kb v) ∗ (Cl (.setU kb v) ={⊤}=∗ tc.sc.R r)))
-        $$ [$Hsink $Hp HW] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
+        $$ [$Hsink $Hp HP Hrep] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
     · iintro %r
-      iunfold stWriteLaw at Hlaw
       rw [show evStableSetUV kb v = stEvV (.setU kb v) from rfl]
-      iapply Hlaw $$ %(.setU kb v) %r HW
+      iapply Hrep $$ HP %r
     try wp_auto
     wp_bind (App (App (Val #(methods _ _ _)) _) _)
     iapply (wp_wand (Φ := fun w => iprop(⌜w = #interface.nil⌝ ∗ Cl (.setU kb v) ∗ Φ #interface.nil))) $$ [HW HAr HΦ]

@@ -352,6 +352,8 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   try wp_auto
   irename «$r0» => Hr
   generalize «$r0_ptr» = r at *
+  -- (#68 H2b, helper rp) the `*Raft` returned is not nil
+  icases typedPointsto_not_null_dup _ _ _ $$ Hr with ⟨Hr, %Hrnn⟩
   iStructNamed Hr
   -- r.conf.Store(*conf)
   ihave Hconfv := (sync.atomic.ownValue_zero (GF := GF) _ (DFrac.own 1)).mp $$ conf
@@ -1532,5 +1534,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     iexfalso; iexact Hf
   wp_end
   iframe
-  iexists rc'.names
-  iexact Hraft
+  isplitl []
+  · iexists rc'.names
+    iexact Hraft
+  · ipureintro; exact Hrnn

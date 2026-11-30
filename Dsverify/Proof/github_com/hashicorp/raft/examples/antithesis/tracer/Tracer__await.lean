@@ -40,10 +40,13 @@ theorem Tracer.await.wp_proof : Tracer.await.spec (GF := GF) := by
   wp_apply_core chan.wp_receive (V := Unit) ch γa $$ His
   iintro ⟨Hlc1, Hlc2, Hlc3, Hlc4⟩
   iapply broadcast_chan_receive _ _ _ _ _ $$ Hb
-  iintro ⟨#HQ, -⟩
+  iintro ⟨#HQ, #Hd⟩
   wp_auto
   iapply HΦ
-  iexact HQ
+  iframe HQ
+  iunfold attDone
+  iexists ch
+  iframe Hch Hd
 
 end proof
 
