@@ -11,6 +11,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.SpecVocab
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.EvalLaws
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Within.Ops
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Within.Parts
 
 @[expose] public section
 
@@ -45,6 +46,27 @@ theorem State.acked_length (s : State) (k : Nat) (t c : Int) :
   · split
     · exact WOps.setAdd_length _ _
     · omega
+
+/-- A pending request of a state within budget `b` (`k` a position): its numbers within `b`. -/
+theorem State.Within.pending_at {b : Nat} {s : State} {k : Nat} {m : Fact} (h : s.Within b)
+    (hk : k < s.pending.length) (hp : s.pending[k]! = some m) : m.NumsIn b :=
+  h.pending _ (hp ▸ getElem!_mem hk) m rfl
+
+/-- `Installing` holds: the pending request's entries are as many as the report's index. -/
+theorem State.installing_len {s : State} {k : Nat} {ev : Event} {m : Fact} {x : Int}
+    (h : s.installing k ev = .ok true) (hp : s.pending[k]! = some m) (hx : ev.index_ = .ok x) :
+    (m.entries.length : Int) = x := by
+  unfold State.installing at h
+  rw [hp] at h
+  simp only at h
+  split at h
+  · cases h
+  obtain ⟨y, hy, h⟩ := bind_ok h
+  rw [hx] at hy; cases hy
+  split at h
+  · cases h
+  rename_i hne
+  simpa using hne
 
 /-- `wp_auto` with `goose.wp.extras` (composite literals, `len`), if it makes progress. The binding's
 proofs run with `goose.wp.extras false` otherwise, so that `wp_auto` stops at a method call (with the
