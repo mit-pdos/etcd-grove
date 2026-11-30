@@ -11098,4 +11098,9 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   answers `Illegal`. `notes/k8s-dist-k12-scope.md`, "K12b-3".
 - **Proposed change.** (a) delete `realCheck_of_shared` (recommended), or (b) keep it unchanged with a docstring saying
   it concerns histories whose outputs carry the raw responses, not the dist history.
-- **Decision.** Pending (coordinator etcd-grove-03). No Lean changed.
+- **Decision.** (a) deleted, etcd-grove-03, 2026-11-30; coordinator-E left restate-or-delete to us. Done by K12b-4:
+  `dist/Results.lean` (the theorem, its only content) and what existed only for it: `StoreCheck.lean`'s
+  `storeLin_real`, `vals_histOf_box`, `filterMap_range_getElem?`, and `dist/NoForeignErase.lean` (`noForeign_erase`,
+  `PRun`/`pRun_run`, `FailureFreeL`, and K8-1..K8-3's unused `seedAt`/`runOk_seedShared`); docstrings of
+  `TopLevelRobustness`/`RunStore` (spec) and `RunStoreLinked` reworded (comments only; no statement changed).
+  Kubernetes' own checker is no longer related to the dist history by any theorem.

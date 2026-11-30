@@ -6,7 +6,7 @@ Lean-first (no Rocq counterpart).
 The store workload's orchestrator: seeds the two keys through a client of `eps` (`SeedShared`), waits for its
 API server machines, then runs lintest's clients (`RunLin2`, checker `AcceptAll`) with each operation made at the
 API server of its client (`remote.Do` at `addrs[c]`), and checks the history (`CheckShared`; Kubernetes'
-checker `Seeded.RealCheck` no longer, 2026-11-29: `Results.lean`'s `realCheck_of_shared`). **The triple**: it
+checker `Seeded.RealCheck` no longer, 2026-11-29; ledger "2026-11-30 · D3"). **The triple**: it
 returns (post `True`: robustness is the absence of its two panics, the compacted-error one and porcupine's
 `Illegal`).
 

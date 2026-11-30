@@ -21,9 +21,9 @@ fewer than `etcdSteps` (`2 ^ 48`) steps along which every machine keeps fewer th
 **What panics** (the properties, stated in Go):
 - the store's orchestrator (`RunStore`): porcupine finding the history not linearizable against the
   driver's model with foreign revisions (`etcd3.SharedModel`: the compactor workload writes and compacts
-  the same cluster); a "compacted" error on an operation at no old revision. (On a history with no
-  failed call and no foreign revision, the store's model accepting it implies Kubernetes' own checker
-  accepting it: `realCheck_of_shared`, `Proof/.../k8s/dist/Results.lean`; `RunStore` does not run it);
+  the same cluster); a "compacted" error on an operation at no old revision. (`RunStore` does not run
+  Kubernetes' own checker, and no theorem relates it to this history: the dist wire carries no `Raw`
+  response, which that checker reads; ledger "2026-11-30 · D3" in `notes/specs-only/ledger.md`);
 - the compactor's orchestrator (`RunCompactor`, `compactor.CheckLog`): an API server's compactor
   revision decreasing, or running ahead of the cluster's.
 A porcupine check that times out (`CheckTimeout`) ends without a verdict, a safe run: such a run checks

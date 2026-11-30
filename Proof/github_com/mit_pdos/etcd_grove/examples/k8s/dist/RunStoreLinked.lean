@@ -6,7 +6,7 @@ Lean-first (no Rocq counterpart).
 `wp_RunStore`: `RunStore.wp_proof` over its callees' linked proofs: the k8s etcd3 driver's (`k8s/etcd3/Link.lean`:
 `SetFeatures`'s callees, `NewCache`, `Gen`, `Record`, `PastRead`, `PinnedRead`, `AcceptAll`, `HistoryRevs`,
 `CheckShared`; `FailureFree`, `NoForeign` and `RealCheck` no longer since Kubernetes' checker left `RunStore`,
-2026-11-29: `Results.lean`'s `realCheck_of_shared` instead), `SeedShared` (`SeedSharedLinked.lean`), etcdstart's
+2026-11-29), `SeedShared` (`SeedSharedLinked.lean`), etcdstart's
 `NewClients`, the client's `Close`, `etcd/dist/client`'s `AwaitAccept` (over `net.DialTimeout`, `Conn.Close`,
 `time.Sleep`; K8-49), lintest's `CounterClock` and `RunLin2` (checked), and this package's `ended`
 and `itoa`. Here, not in a generated `Link.lean`: `RunStore`'s spec is over the net extension (as
