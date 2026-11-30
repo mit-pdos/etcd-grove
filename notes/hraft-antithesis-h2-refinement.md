@@ -878,13 +878,61 @@ the client-facing statements: `/shared/tmp/i68h2/rx/SHARED.md`.
    of earlier terms, with `LastLog ≥ c` annotated on failure responses), est. 0.5-1k; until then the Report proof needs
    `c ≤ lci → c ≤ prev + |ents|` for that case.
 
+### Helper ty (2026-11-30): the receive path, the store wrappers, `syncLaw` over the role peek
+
+Branch `hraft-antithesis-h2b-ty/2026-11-30`. Proved (no axiom, no `sorry`; the antithesis `Link` regenerated and built
+on the VM with `tracer/StoresIface`, `FsmIface`, `TransportIface`), in `tracer/`:
+- **`syncLaw` restated over hook R6's mirror** (`TracerDefs.syncStep`, `TxDefs.syncLaw := □ syncStep tc True`): under
+  `roleMu`, with `roleR old` in hand, raft's role is peeked at the read (`Raft.State()`'s third form: `∀ st, rc.hk.elect.role
+  i st ={⊤ ∖ stateN}=∗ role i st ∗ roleStep1 tc old (roleNameV st) Q`) and reported as `roleStep` does. Any goroutine can make
+  it; the deployment keeps the mirror's other half in `roleR` (next to `lastRole`) and `roleLaw` keeps them in step.
+  `syncRole`'s spec takes `Q ∧ syncStep tc Q` (no `roleW`); `beforeSend`, `Attach`, `tracedFSM.Apply` re-proved.
+- **The receive path** (`RxDefs.lean`, defs): per kind the caller's delivery law (`aeRxLaw`/`tnRxLaw`: the `rpc.recv`
+  report; `rvRxLaw`/`pvRxLaw`: a step, no report), from raft's request facts and the wire's request annotation
+  `(wa i).req m`, giving raft's `reqAnn hk i m` (R1, R5's flight token) and **the reply's obligation**
+  (`aeReplyObl`/`rvReplyObl`/`pvReplyObl`/`tnReplyObl`: an error ends the flight, `flightR null`; a response, with the
+  responder's facts and R5's `done`, is reported as `rpc.reply` with the commit index read (`cidxProv`), giving the wire's
+  `(wa i).resp` and ending the flight). `aeFlightStep`/`rvFlightStep`/`pvFlightStep`/`tnFlightStep` build `flightCell`'s
+  step from it. Specs/proofs: `tracedTransport.deliverOne` (an install refused at once with `errRefused`; otherwise the
+  role, the report, the flight cell under `replyMu`, the request handed to raft on the traced consumer with
+  `rpcP … (raftAnn hk i)`, then `flushReply` until no request is in flight), `deliver` (never returns: post `False`),
+  `Tracer.Transport` (its consumer a new bag channel of `rpcP … raftAnn`, `deliver` forked with `wp_fork_rtok`).
+- **The store wrappers** (`StoreDefs.lean`, defs: `isTStable`/`isTLogs`, the caller's write laws `stWriteLaw`/`logWriteLaw`:
+  with raft's window for `op` in hand, the write's report (`Begin`), giving back the window, the armed token `Ar op`
+  (`ant_arm`) and the step `Cl op ={⊤}=∗ R r` (`ant_disarm`); `ncau_mono`, `ncau_arm`). Specs/proofs: `beforeWrite`,
+  `Tracer.Stable`/`Logs`, `tracedStable.{Get, GetUint64, Set, SetUint64}` (`SetUint64`'s `pre`: the boot's term rewrite),
+  `tracedLogs.{FirstIndex, LastIndex, GetLog, StoreLogs, StoreLog}`, each write: `beforeWrite`, `Begin` with the law, the
+  inner store's atomic update made from raft's with the armed token (`Cl` back), `End`. **`tst_isStableStoreH`**
+  (`StoresIface.lean`): the traced stable store meets raft's `isStableStoreH` at any `Ar`/`Cl`. `entriesOf`'s spec takes
+  the slice at any fraction (a store's `StoreLogs` lends it).
+
+**Hypotheses left** (the caller's laws, persistent, for `Proto/` to supply): `syncLaw` (now dischargeable: the mirror),
+`rxLaws` (the four delivery laws with their reply obligations: `ant_register_sync`/`ant_claim` for the reports, the
+copy and flight tokens, the reply's `rpc.reply` from `done`), `stWriteLaw`/`logWriteLaw` (the write's report, `ant_arm`,
+`ant_disarm`), and as before `repFits`/`r + 1 < 2^64` inside every `emitStep`.
+
+**Not done: the traced log store's `DeleteRange`, hence `isLogStoreH` for `tracedLogs`.** Two contract gaps, both of
+raft's `isLogStoreH` (`iface/StoresH.lean`), not of the tracer:
+1. `DeleteRange` reads the inner store (`FirstIndex()`, and `LastIndex()` to decide `FCommit`): both need a reader's
+   thread token (`rtok tid`), and `LastIndex` an atomic read of the store's contents (`own A`), which raft's
+   `DeleteRange` clause does not lend (it lends only `Wl op` and the delete's atomic update). Fix (raft-side, the
+   approved hook class): the clause takes `rtok tid` (raft's callers hold one) and lends a read accessor of `own` for
+   the call (raft builds its own `LastIndex` reads from `srvDurInv` the same way); or (Go, a behaviour change of the
+   tracer, needs approval) the wrapper decides `FCommit` without reading the store.
+2. An empty `StoreLogs`: the wrapper passes it through unreported, so raft's commit asks `Ar (.store first [])`, which
+   the wrapper does not hold (`tracedLogs.StoreLogs.spec` takes it as `⌜es = []⌝ -∗ Ar …`). Raft never stores an empty
+   batch (Go guards both call sites); fix: `⌜es ≠ []⌝` in `isLogStoreH`'s `StoreLogs` clause (raft's two call sites
+   know it), or the deployment's `ar`/`cl` trivial on an empty store (`antAr`, `ant_imgLaw`'s identity step).
+3. (minor) `StoreLog`'s clause asks only `first < 2^64`, `StoreLogs`' `first + 1 < 2^64`; the wrapper (Go: `StoreLog`
+   calls `StoreLogs`) needs the latter (`tracedLogs.StoreLog.spec`); raft never calls `StoreLog`.
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 Raft side (proof-internal, the approved hook class; no statement text change):
 - hook R9 call sites (helper im2, branch `hraft-antithesis-h2b-im/2026-11-30`: raft does not build there until done);
 - ~~requests read-only in `rpcP`/`aeRpcP`/`isRpcP` (`p ↦□ rq`)~~ done (helper rx);
 - ~~`runFSM`'s non-`ConfigurationStore` branch~~ done (helper rx: `batchLe`, `tfsm_fsmNotBatching`);
-- ~~the role readable at any report point~~ raft side done (helper rx: mirror `rc.hk.elect.role`, `roleLaw`, `State()`'s third form); left: restate tx's `syncLaw` over the peek (tracer);
+- ~~the role readable at any report point~~ done (helper rx: mirror `rc.hk.elect.role`, `roleLaw`, `State()`'s third form; helper ty: `syncLaw` over the peek);
 - ~~`durLb` on every reported commit, in `cidxProv`~~ done (helper rx);
 - ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved; sized by helper rn (below): 2-3k lines in general (the follower's failure analysis needs a compaction-frontier/`lastSnapshotIndex` coupling raft lacks, the leader's snapshot branch `ErrLogNotFound`, `aeReq` the receiver), ~1-1.5k with a `noSnap` hook (proposal B): **lead's decision**. Lead chose A; helper rr (below) worked A out and stopped over the bound: rn's `ownLC` is not stable (needs a snapshot time-stamp, `lcW`, and `cidxWhy`'s leader case a snapshot), and A has a second missing coupling (the replicator's `lastIndex ≤ |llog T|` for the snapshot branch: `getLastLog` gives the replicator no facts); A ≈ 3.3-4.2k, B (with `lcW`) ≈ 1.3-1.6k: **lead's decision again**.
 Pure/protocol: `tok_stable.law` with the corrected ack meaning, `Tok.cidx`/`Tok.rec`, `NodeV.xfer`/`tnIn`, the copy count's Iris part, the fixed-configuration invariant (helper sf, in progress).
@@ -892,6 +940,8 @@ Pure/protocol: `tok_stable.law` with the corrected ack meaning, `Tok.cidx`/`Tok.
 - ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved.
 Pure/protocol: ~~`tok_stable.law`, `Tok.cidx`/`Tok.recd`~~ (helper sf); ~~`Tok.cidx` minted, the committing `accOk`s, `NodeV.xfer`/`tnIn`~~ (helper sg); left: the copy count's Iris part and its step law `cp_step.law` (helper sg: pure interface only), the fixed-configuration invariant and the leader's self-ack as raft-side invariants on `σ` (helper sg: `FixedCfg`, `LeaderSelfAck` stated; `Sim.termLen` must then admit `committed ∧ cfgAdm`), sd's finding 2 (rx's 5b).
 Tracer: `deliver`/`deliverOne`/`Transport` (unblocked: requests are read-only, helper rx), the store wrappers and `beforeWrite` (after R9), the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
+
+Tracer: ~~`deliver`/`deliverOne`/`Transport`~~, ~~the store wrappers and `beforeWrite`~~ done (helper ty) but the log store's `DeleteRange` (two `isLogStoreH` gaps, "Helper ty"); the laws `rxLaws`/`stWriteLaw`/`logWriteLaw`, the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
 Then: the server program (`Server`/`server`), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`), `Proof/.../antithesis/TopLevelRobustness.lean`.
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens

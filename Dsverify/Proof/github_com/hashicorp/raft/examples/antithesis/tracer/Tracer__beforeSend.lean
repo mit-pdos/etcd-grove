@@ -40,9 +40,8 @@ theorem Tracer.beforeSend.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   wp_start as ⟨#Htr, #Hsync⟩
   wp_auto
   wp_apply wp_await t tc γa $$ [$Htr] as #Hatt
-  ihave Hs := syncLaw_open tc $$ Hsync
-  imod Hs with ⟨%st, Hw, Hstep, Hback⟩
-  wp_apply wp_syncRole t tc γa st iprop(True) $$ [$Htr $Hw Hstep] as ⟨Hw, -⟩
+  ihave Hstep := syncLaw_open tc $$ Hsync
+  wp_apply wp_syncRole t tc γa iprop(True) $$ [$Htr Hstep]
   · isplit
     · itrivial
     · iexact Hstep

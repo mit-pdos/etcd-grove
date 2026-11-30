@@ -11,9 +11,9 @@ The vocabulary of the specs of `tracer/fsm.go`, `tracer/transport.go` and `Trace
   helper tw's `emitStep` style: the tracer only orders and delivers, the law does the report protocol's
   work):
   - `syncLaw tc`: a report point outside raft's main goroutine (an outgoing call, a delivery, an
-    `Apply`) can borrow a quarter of raft's role ghost (`roleW`) and report that role. **Not
-    dischargeable today**: raft lends `roleW` only to its main goroutine's windows and to observers
-    (hook R6); the replication, election and FSM goroutines hold none;
+    `Apply`, a store write) peeks at raft's role through hook R6's mirror (`Raft.State()`'s third form)
+    and reports it (`syncStep`; helper ty, replacing tx's borrowed `roleW`, which no goroutine but the
+    main one holds);
   - `applyLaw tc fsmOwn`: the report of `fsm.apply` of a committed command, with the commit index raft
     returned (`cidxProv`);
   - the transport's send, return and fail laws (`TxLaws`, below).
@@ -77,23 +77,20 @@ theorem emitStep_true (sc : SinkCtx GF) (ev : Event) (r : Nat) :
   · iexact HR
   · itrivial
 
-/-- **A report point off raft's main goroutine** (the caller's step; not dischargeable today, see the
-header): a quarter of raft's role ghost at some role `st`, borrowed until the report is made, and the
-report of that role. -/
-def syncLaw (tc : TracerCtx GF) : IProp GF :=
-  iprop(□ ∀ _u : Unit, |={⊤}=> ∃ st : w32, roleW tc.rc st ∗ roleStep tc (roleNameV (uint.nat st)) iprop(True) ∗
-    (roleW tc.rc st ={⊤}=∗ True))
+/-- **A report point off raft's main goroutine** (the caller's step; helper ty: restated over hook R6's
+mirror, so that any goroutine can make it): under `roleMu`, raft's role is peeked at the read
+(`Raft.State()`'s third form) and reported (`syncStep`). The deployment keeps the mirror's other half with
+the role last reported (`roleR`), which `roleLaw` keeps in step with raft's. -/
+def syncLaw (tc : TracerCtx GF) : IProp GF := iprop(□ syncStep tc iprop(True))
 
 instance syncLaw_persistent (tc : TracerCtx GF) : Persistent (syncLaw (GF := GF) tc) := by
   unfold syncLaw; infer_instance
 
-/-- Using `syncLaw`: the role borrowed and its report's step. -/
-theorem syncLaw_open (tc : TracerCtx GF) :
-    syncLaw tc ⊢ |={⊤}=> ∃ st : w32, roleW tc.rc st ∗ roleStep tc (roleNameV (uint.nat st)) iprop(True) ∗
-      (roleW tc.rc st ={⊤}=∗ True) := by
+/-- Using `syncLaw`: the report's step. -/
+theorem syncLaw_open (tc : TracerCtx GF) : syncLaw tc ⊢ syncStep tc iprop(True) := by
   iintro #H
   iunfold syncLaw at H
-  iapply H $$ %()
+  iexact H
 
 /-- **The report of a role change raft announces** (the caller's step, from the role observer, `observe`):
 raft's main goroutine changes its role to `st` and lends the observer its role quarter at `st` and what it

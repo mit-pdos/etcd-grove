@@ -1,0 +1,145 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# The tracer's store wrappers, as the specs see them (#68 H2b, helper ty, 2026-11-30)
+
+The vocabulary of the specs of `tracer/stores.go`'s `tracedStable` and `tracedLogs` (hook R9's store side,
+`iface/StoresH.lean`): raft is given the wrappers as stores whose writes' commits take the store's evidence
+that the write is announced (`Ar op`) and give back the client's evidence that it was made (`Cl op`); the
+wrappers sit over the kit's stores (`isStableStore`, `isLogStore`: no tokens).
+
+* `isTStable s tc x own Ws Ar Cl` / `isTLogs s tc x own Wl Ar Cl` (persistent): a wrapper of the store `x`
+  (whose contents raft sees as `own`, its writes lending raft's windows `Ws`/`Wl`), reporting through the
+  tracer of `tc`, with the caller's laws;
+* **the caller's write laws** (helper tw's `emitStep` style; the hypotheses the protocol's `Proto/` lemmas
+  supply: `ant_register_sync`/`ant_claim` for the report, `ant_arm` after it, `ant_disarm` at the end):
+  `stWriteLaw tc Ws Ar Cl`, `logWriteLaw tc Wl Ar Cl`: with raft's window for the write `op` in hand, the
+  write's report (`Begin`), which gives back the window, the armed token `Ar op`, and the step that turns
+  the made token `Cl op` back into the report state (`End`).
+-/
+module
+
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.TxDefs
+public import Dsverify.Proof.github_com.hashicorp.raft.iface.StoresH
+
+@[expose] public section
+
+set_option linter.iris.style.nameCheck false
+
+noncomputable section
+
+set_option autoImplicit false
+
+namespace Perennial
+namespace EtcdGrove
+namespace HraftTrace
+
+open Iris Iris.BI HraftCheck HraftCollect
+open github_com.hashicorp.raft (StableOp LogOp StableAbs LogAbs isStableStore isLogStore)
+open github_com.hashicorp.raft.proto (RLog)
+
+/-- The event a stable store write is reported as (`evStableSetU(string(key), v)`,
+`evStableSetS(string(key), Name(string(val)))`). -/
+def stEvV : StableOp → Event
+  | .setU kb v => evStableSetUV kb v
+  | .set kb vb => evStableSetSV kb (nameV vb)
+
+section defs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions]
+
+/-- **A stable store write's report** (the caller's step): with raft's window for `op`, the report of `op`
+(`stEvV`), which gives back the window, the armed token, and the step from the made token back to the
+report state. -/
+def stWriteLaw (tc : TracerCtx GF) (Ws Ar Cl : StableOp → IProp GF) : IProp GF :=
+  iprop(□ ∀ (op : StableOp) (r : Nat), Ws op -∗
+    emitStep tc.sc (stEvV op) r (fun r' => iprop(Ws op ∗ Ar op ∗ (Cl op ={⊤}=∗ tc.sc.R r'))))
+
+instance stWriteLaw_persistent (tc : TracerCtx GF) (Ws Ar Cl : StableOp → IProp GF) :
+    Persistent (stWriteLaw (GF := GF) tc Ws Ar Cl) := by
+  unfold stWriteLaw; infer_instance
+
+/-- **A log store append's report** (the caller's step): with raft's window for a non-empty `StoreLogs` of
+`es` at `first..`, the report `log.store` (`evLogStore(first, entriesOf(logs))`), as `stWriteLaw`. -/
+def logWriteLaw (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF) : IProp GF :=
+  iprop(□ ∀ (first : Nat) (es : RLog) (r : Nat), ⌜es ≠ []⌝ -∗ Wl (.store first es) -∗
+    emitStep tc.sc (evLogStoreV (W64 (first : Int)) (entsOf es)) r
+      (fun r' => iprop(Wl (.store first es) ∗ Ar (.store first es) ∗ (Cl (.store first es) ={⊤}=∗ tc.sc.R r'))))
+
+instance logWriteLaw_persistent (tc : TracerCtx GF) (Wl Ar Cl : LogOp → IProp GF) :
+    Persistent (logWriteLaw (GF := GF) tc Wl Ar Cl) := by
+  unfold logWriteLaw; infer_instance
+
+/-- **A `*tracedStable`** over the store `x` (`isStableStore`), reporting through the tracer of `tc` (its
+`bootTerm` read-only, as `Boot` left it), with the caller's laws. -/
+def isTStable (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : StableAbs → IProp GF)
+    (Ws Ar Cl : StableOp → IProp GF) : IProp GF :=
+  iprop(∃ (t : Loc) (γa : ChanNames) (b0 : w64),
+    s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable, go!"inner"] ↦□ GoInterface.ok x ∗
+    s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable, go!"t"] ↦□ t ∗
+    isTracer t tc γa ∗
+    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"bootTerm"] ↦□ b0 ∗
+    isStableStore x own Ws ∗ syncLaw tc ∗ stWriteLaw tc Ws Ar Cl)
+
+instance isTStable_persistent s tc x own Ws Ar Cl : Persistent (isTStable (GF := GF) s tc x own Ws Ar Cl) := by
+  unfold isTStable; infer_instance
+
+/-- **A `*tracedLogs`** over the store `x` (`isLogStore`), reporting through the tracer of `tc`, with the
+caller's laws. -/
+def isTLogs (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : LogAbs → IProp GF)
+    (Wl Ar Cl : LogOp → IProp GF) : IProp GF :=
+  iprop(∃ (t : Loc) (γa : ChanNames),
+    s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs, go!"inner"] ↦□ GoInterface.ok x ∗
+    s.[github_com.hashicorp.raft.examples.antithesis.tracer.tracedLogs, go!"t"] ↦□ t ∗
+    isTracer t tc γa ∗ isLogStore x own Wl ∗ syncLaw tc ∗ logWriteLaw tc Wl Ar Cl)
+
+instance isTLogs_persistent s tc x own Wl Ar Cl : Persistent (isTLogs (GF := GF) s tc x own Wl Ar Cl) := by
+  unfold isTLogs; infer_instance
+
+/-- An atomic update of the stores' shape is monotone in what it commits to. -/
+theorem ncau_mono {α : Type} (own K P P' : α → IProp GF) :
+    (∀ A, P A -∗ P' A) ⊢ (|NC={⊤ \ ↑github_com.hashicorp.raft.storeN,∅}=> ▷ ∃ A, own A ∗
+        (K A ={∅,⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ P A)) -∗
+      |NC={⊤ \ ↑github_com.hashicorp.raft.storeN,∅}=> ▷ ∃ A, own A ∗
+        (K A ={∅,⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ P' A) := by
+  iintro Hw HAU
+  iapply ncfupd_wand
+  isplitl [HAU]; · iexact HAU
+  iintro H
+  inext
+  icases H with ⟨%A, Ho, Hc⟩
+  iexists A
+  iframe Ho
+  iintro Ho'
+  imod Hc $$ Ho' with HP
+  imodintro
+  iapply Hw $$ %A HP
+
+/-- **A write's atomic update with the tokens, run with the armed token in hand**: the store's plain
+atomic update, committing to the made token and the caller's continuation. -/
+theorem ncau_arm {α : Type} (own : α → IProp GF) (f : α → α) (Ar Cl Ψ : IProp GF) :
+    Ar ⊢ (|NC={⊤ \ ↑github_com.hashicorp.raft.storeN,∅}=> ▷ ∃ A, own A ∗
+        (own (f A) ∗ Ar ={∅,⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Cl ∗ Ψ)) -∗
+      |NC={⊤ \ ↑github_com.hashicorp.raft.storeN,∅}=> ▷ ∃ A, own A ∗
+        (own (f A) ={∅,⊤ \ ↑github_com.hashicorp.raft.storeN}=∗ Cl ∗ Ψ) := by
+  iintro HAr HAU
+  iapply ncfupd_wand
+  isplitl [HAU]; · iexact HAU
+  iintro H
+  inext
+  icases H with ⟨%A, Ho, Hc⟩
+  iexists A
+  iframe Ho
+  iintro Ho'
+  iapply Hc $$ [Ho' HAr]
+  iframe
+
+end defs
+
+end HraftTrace
+end EtcdGrove
+end Perennial

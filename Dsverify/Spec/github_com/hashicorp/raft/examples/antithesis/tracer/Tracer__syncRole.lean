@@ -25,14 +25,14 @@ open EtcdGrove.HraftCheck EtcdGrove.HraftTrace EtcdGrove.HraftCollect github_com
 open github_com.hashicorp.raft.examples.antithesis (ReportV encReport reportOwn)
 
 /-- `t.syncRole()`: before `Attach`, nothing (`Q`, the left of the caller's choice); after, under `roleMu`,
-the server's role `st` (read with the caller's quarter of it, `roleW`: raft's `State` strong spec) reported
-if it is not the one last reported (`roleStep`). -/
+the server's role `st`, read with `Raft.State()`'s peek at hook R6's mirror (`syncStep`: any goroutine),
+reported if it is not the one last reported. -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.syncRole.spec : Prop :=
-  ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (st : w32) (Q : IProp GF),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗ github_com.hashicorp.raft.roleW tc.rc st ∗
-      (Q ∧ roleStep tc (roleNameV (uint.nat st)) Q) }}
+  ∀ (t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (Q : IProp GF),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTracer t tc γa ∗
+      (Q ∧ syncStep tc Q) }}
     (App (Val (t @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.Tracer.ty @!! go!"syncRole")) (Val #()))
-  {{ RET #(); github_com.hashicorp.raft.roleW tc.rc st ∗ Q }}
+  {{ RET #(); Q }}
 
 end spec
 
