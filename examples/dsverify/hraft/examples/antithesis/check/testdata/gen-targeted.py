@@ -134,6 +134,22 @@ class S:
         self.exchange("raft1", "raft2", self.req("raft1", 2, commit=2), kind="heartbeat", fcommit=2)
         return self
 
+    def snap_install(self, l, f, index, store=True, reply=True, ret=True, commit=0):
+        """l sends f an InstallSnapshot request of its term at `index` (its log's prefix); f
+        receives it, installs it (store) and replies with success (reply, and l's return: ret)."""
+        lt = self.log[l][index - 1]["term"]
+        r = {"term": self.term[l], "index": index, "lastTerm": lt}
+        self.add(l, "rpc.send", kind="snapshot", peer=f, req=r)
+        self.add(f, "rpc.recv", kind="snapshot", src=l, req=r)
+        if store:
+            self.add(f, "snap.store", kind="install", index=index, term=lt, commit=commit)
+        if reply:
+            resp = {"term": self.term[l], "success": True}
+            self.add(f, "rpc.reply", kind="snapshot", src=l, req=r, resp=resp, commit=commit)
+            if ret:
+                self.add(l, "rpc.return", kind="snapshot", peer=f, req=r, resp=resp)
+        return r
+
 
 CASES = {}
 
@@ -386,6 +402,71 @@ def snapshot_reply_wrong_index():
     s = S()
     s.ev = L[:k + 1]
     s.ev[-1]["req"]["index"] += 1
+    return s
+
+
+@case()
+def install_below_applied():
+    """raft2 applies the command at index 3 (committed by raft1's heartbeat); raft1 then sends it
+    a snapshot at 3, which raft2's log continues, and raft2 reports installing it: REJECTED
+    (InstallSnapshot needs Len(m.entries) > lastApplied, M 402)."""
+    s = S().base()
+    s.lead_append("raft1", [E(2, "command", "v")])
+    s.exchange("raft1", "raft2", s.req("raft1", 2))
+    s.exchange("raft1", "raft2", s.req("raft1", 3, commit=3), kind="heartbeat", fcommit=3)
+    s.add("raft2", "fsm.apply", index=3, entry=E(2, "command", "v"), commit=3)
+    s.snap_install("raft1", "raft2", 3, commit=3)
+    return s
+
+
+@case()
+def late_apply_wrong_entry():
+    """raft3 installs raft1's snapshot at 2 and, before replying, reports applying at index 2 a
+    command the snapshot does not hold: REJECTED (LateApply needs snap[n][ev.index] = ev.entry,
+    B 476; FsmApply's own guard needs an index above lastApplied)."""
+    s = S().base()
+    s.snap_install("raft1", "raft3", 2, reply=False)
+    s.add("raft3", "fsm.apply", index=2, entry=E(2, "command", "x"), commit=0)
+    return s
+
+
+def replaced_log():
+    """raft1 leads term 2 and appends two noops alone; raft2 leads term 3 with raft3's vote,
+    appends a term-3 noop that raft3 stores, and commits it; raft1 adopts term 3 and installs
+    raft2's snapshot at 2, which replaces its conflicting log of 3 entries (junk 3, B 778)."""
+    s = S().boot_all()
+    s.elect("raft1", ["raft2"])
+    s.lead_append("raft1", [E(2), E(2)])
+    s.set("raft3", "CurrentTerm", 2)
+    s.add("raft3", "role", role="follower")
+    s.set("raft2", "CurrentTerm", 2)
+    s.add("raft2", "role", role="follower")
+    s.elect("raft2", ["raft3"])
+    s.lead_append("raft2", [E(3)])
+    s.exchange("raft2", "raft3", s.req("raft2", 1))
+    s.exchange("raft2", "raft3", s.req("raft2", 2, commit=2), kind="heartbeat", fcommit=2)
+    s.set("raft1", "CurrentTerm", 3)
+    s.add("raft1", "role", role="follower")
+    s.snap_install("raft2", "raft1", 2, reply=False)
+    # raft1 restarts before deleting the old log: its store still ends at index 3.
+    s.add("raft1", "boot", term=3, voteTerm=2, voteFor="raft1", lastIndex=3, lastTerm=2, snapIndex=2,
+          snapTerm=3, firstIndex=1)
+    return s
+
+
+@case()
+def boot_with_replaced_log():
+    """replaced_log: raft1's boot reports the old log's last index 3 beside the snapshot at 2:
+    ACCEPTED (Recovered's second disjunct, junk[n] # 0 and ev.lastIndex = JunkAt(n), B 107)."""
+    return replaced_log()
+
+
+@case()
+def boot_then_delete_replaced_log():
+    """replaced_log, then raft1 deletes the old log (1..3): the boot kept junk (B 782-785), so the
+    delete is the old log's: ACCEPTED (LogDelete's first disjunct, B 194)."""
+    s = replaced_log()
+    s.add("raft1", "log.delete", first=1, **{"from": 1, "to": 3})
     return s
 
 
