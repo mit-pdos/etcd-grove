@@ -149,22 +149,23 @@ def HistCommitMono (Hs : WalHist) (n : Nat) : Prop :=
 
 /-- **The history's crash facts** (the body's pure row besides the view's): the synced mark within the
 history, the pending `Save` record in it, every crash prefix reading as the view says, the read
-conditions, and (P5) the crash prefixes' saved commits at most the last (`HistCommitMono`). (P5 (b),
+conditions, (P5) the crash prefixes' saved commits at most the last (`HistCommitMono`), and (R3-38, review
+F1) the whole history's saved commits monotone (`walCommitMono`, what the restart contracts' `walFilesC` takes). (P5 (b),
 2026-11-26: no longer the eager fold's `committed ≤ lastIndex`, `walCommitLeFrom walFresh Hs`; the reads
 above the last commit, `HistReadsK`, give what the next `Save` needs.) -/
 def HistOkK (vk : WalViewK) (Hs : WalHist) (n : Nat) : Prop :=
   n ≤ Hs.length ∧ PosOkK vk Hs ∧ CrashReadsHold Hs n (crashOk vk) ∧ HistReadOk Hs n ∧
-    HistCommitMono Hs n
+    HistCommitMono Hs n ∧ walCommitMono Hs
 
 /-- (P5 (b)) **What a restart reads from the history `I` were the last saved commit `c`**: the snapshot
-records above `c` dropped, the rest folded (`walRead I` is `walReadAt I` at `I`'s last saved commit). -/
+records above `c` dropped, the rest of the live history (`walLive`, R3-38) folded (`walRead I` is `walReadAt I` at `I`'s last saved commit). -/
 def walReadAt (I : WalHist) (c : Nat) : Option StorContents :=
-  walFoldChkFrom walFresh (I.filter (walKeep c))
+  walFoldChkFrom walFresh ((walLive I).filter (walKeep c))
 
 /-- (P5 (b)) **`walCommitLe` at the commit `c`**: every prefix of the read's fold at `c` has its commit
 within its last index (`walCommitLe I` at `I`'s last saved commit). -/
 def walCommitLeAt (I : WalHist) (c : Nat) : Prop :=
-  walCommitLeFrom walFresh (I.filter (walKeep c))
+  walCommitLeFrom walFresh ((walLive I).filter (walKeep c))
 
 /-- (P5 (b)) **The records the view `v` describes at a commit `c`**, from the records `σ` before its
 pending received snapshot: `σ`, or the snapshot applied once `c` covers its index. -/
@@ -205,11 +206,14 @@ def SnapFrom (σ0 : StorContents) (X : WalHist) (τ : StorContents) : Prop :=
 commit from its last saved one on (`HistReads`), and every later prefix's last saved commit is at least
 that one (a `Save` never lowers the commit: `rnDurK_save.law`'s premise). Then every read of a prefix
 past `k` has its snapshot from `σ0` or from a record after `k` (`certBaseK_read`), so the body needs the
-certificate of `σ0` and those of the records after `k` only, not those of the restart's history. -/
+certificate of `σ0` and those of the records after `k` only, not those of the restart's history. (R3-38,
+2026-11-30) No drop record after `k` (only a restart writes one, at the end of its history), so the records
+after `k` drop none of the base's. -/
 def CertBaseK (σ0 : StorContents) (k : Nat) (Hs : WalHist) : Prop :=
   k ≤ Hs.length ∧ HistReads σ0 (Hs.take k) ∧
-    ∀ j, k ≤ j → j ≤ Hs.length →
-      uint.nat (walLastHS (Hs.take k)).Commit' ≤ uint.nat (walLastHS (Hs.take j)).Commit'
+    (∀ j, k ≤ j → j ≤ Hs.length →
+      uint.nat (walLastHS (Hs.take k)).Commit' ≤ uint.nat (walLastHS (Hs.take j)).Commit') ∧
+    walNoDrop (Hs.drop k)
 
 
 end pure
@@ -684,7 +688,9 @@ indices within raft's room (`HistReadOk`'s), for `Close`'s files at that history
 2026-11-29) And the reader's fold's commit-le of the whole history (`walCommitLe Hs`, `HistReadOk`'s at
 `j = |Hs|`), what the stop image's `walFilesC` takes; the eager one stays for `Close`'s precondition.
 (R3-37, 2026-11-29) The records' base within the handed log or its `.snap.db` saved (`walBaseIn`, the
-body's `rnBaseRowK`), in place of the base within the handed log. -/
+body's `rnBaseRowK`), in place of the base within the handed log. (R3-38, 2026-11-30) The eager fold over the
+live history (`walLive`, as `Close`'s), and the history's saved commits monotone (`walCommitMono`, `HistOkK`'s),
+what the stop image's `walFilesC` takes. -/
 abbrev rnDurK_take.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (v : WalView),
     v.pend = none →
@@ -692,8 +698,8 @@ abbrev rnDurK_take.law : Prop :=
       rnWalViewK νk (v, none) ={⊤}=∗
       notCrashed ∗ rnTakenK νk ∗ raftState γn.cl id v.S ∗ ∃ (σ : StorContents) (Hs : WalHist),
         walHistH h Hs true ∗
-        ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ walIdxLe (2 ^ 61 - 1) Hs ∧
-          walCommitLe Hs⌝ ∗
+        ⌜walFoldChkFrom walFresh (walLive Hs) = some σ ∧ walCommitLeFrom walFresh (walLive Hs) ∧
+          walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs ∧ walCommitMono Hs⌝ ∗
         ⌜StorageHolds v.S σ ∧ v.l.length ≤ σ.commit ∧ σ.hs = v.hs ∧
           DurAgrees v.S v.l⌝ ∗ walBaseIn (γn.snapLoc id) σ v.l.length ∗ walSnapCert γn.cl σ ∗
         walDanglingValid γn.cl (γn.snapLoc id) Hs
@@ -705,10 +711,12 @@ the eager fold's facts) what it reads as: the records `σ` (`walRead`), along a 
 its last index (`walCommitLe`). (Row 3, 2026-11-29: until then at every commit from its last saved one on,
 `HistReads`, which is false with a dangling snapshot record; the allocation derives it when there is none,
 `histReads_of_noDangling`.) (Item 3, 2026-11-28) Its dangling snapshot records valid in the cluster `cl`
-(`walDanglingValid`, the image's). -/
+(`walDanglingValid`, the image's). (R3-38, 2026-11-30) Its saved commits monotone (`walCommitMono`, the files'
+`walFilesC`'s, kept by the restart's drop record: `walCommitMono_restartHist`), for the invariant's `HistOkK`. -/
 def rnRestartWal (cl : Cluster) (sl : Option GName) (h : WalH GF) (σ : StorContents) : IProp GF :=
   iprop(∃ Hs : WalHist, walHistH h Hs true ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ∗
-    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs⌝ ∗ walDanglingValid cl sl Hs)
+    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs⌝ ∗
+    walDanglingValid cl sl Hs)
 
 /-- (P5) **The crash-aware durability's allocation at a restart** (the isolated restart step, pending
 the restart slot's decision on #50: `wal.restartOk` over the reader's fold): from the restart's handover
@@ -760,7 +768,8 @@ abbrev rnDurK_crash.law : Prop :=
         walHistH h Hs true -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ={E \ ↑rnDurKN}=∗
           walHistH h Hs true ∗
           ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
-            ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j)⌝ -∗
+            ∀ σ : StorContents, ⌜walRead (Hs.take j) = some σ ∧ walCommitLe (Hs.take j) ∧
+                walCommitMono (Hs.take j)⌝ -∗
               Φ (Hs.take j) σ) ={E}=∗
       (∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist), Φ Hc σ ∗
         raftState γn.cl id S ∗ nodeVacant γn.cl id ∗

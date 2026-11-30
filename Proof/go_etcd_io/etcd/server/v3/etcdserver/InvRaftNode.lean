@@ -2413,10 +2413,13 @@ records the durability invariant holds are (`walAsViewed`), and `Close` keeps th
 2026-11-28) At the history closed (`walFilesAt`), its indices within raft's room (the durability
 invariant's `HistReadOk`, at `Close`), and (R3-31, 2026-11-29) its reader's fold's commit-le (`walCommitLe`,
 `HistReadOk`'s at the whole history): what the stop image's `walFilesC` takes. (Item 3, 2026-11-28) Its
-dangling snapshot records valid snapshots of the cluster (`walDanglingValid`, the stop image's). -/
+dangling snapshot records valid snapshots of the cluster (`walDanglingValid`, the stop image's). (R3-38,
+2026-11-30) Its saved commits monotone (`walCommitMono`, the durability invariant's `HistOkK`), what the stop
+image's `walFilesC` takes. -/
 def rnWalClosedW (γ : RNNames GF) (σ : StorContents) : IProp GF :=
   iprop(∃ (cid : w64) (Hs : WalHist), walFilesAt γ.wal.h.toWalA γ.id cid σ Hs true ∗
-    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs⌝ ∗ walDanglingValid γ.node.cl (γ.node.snapLoc γ.id) Hs)
+    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs ∧ walCommitMono Hs⌝ ∗
+    walDanglingValid γ.node.cl (γ.node.snapLoc γ.id) Hs)
 
 /-- **The wrapper `r`'s WAL, closed, its records `σ`** (`raftNode.stop.spec`'s): `rnWalClosedW` at
 the WAL of `r`'s storage. -/
