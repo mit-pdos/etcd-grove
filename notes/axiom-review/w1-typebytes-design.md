@@ -864,3 +864,29 @@ Next, in order: (1) §15.5's Repair torn branch (`decStep_of_append` → `walDec
 `tornOk_repair`; `TailMetaRP`/`RWP`/`E` to `PendStopW`), which also removes the `p = true` scaffold above;
 (2) VSE's torn branch and its insertion into `Tc` (§16 (c)); (3) the remaining §15.5 replacements, `Link`,
 then `tailStop := PendStopW`.
+
+## 20. W1T-14 (2026-11-30): lean merged; `cutpe.py` and the Repair torn branch not started (context stop)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = the merge of lean `efa21ff170` (Perennial pin unchanged,
+d76fe0fd5). Merge clean; `notes/status-history.md` rebuilt as lean's text whole plus this branch's 11 extra `- `
+lines (STATUS keeps W1T-4..W1T-14's ten newest; lean's ten STATUS entries are among those lines). `gen-link --walfs`,
+`copy-part --check`, `gen-init --check`: no differences. Full build `20261130-202129-2620055` green;
+`etc/tier-check.py --check` ok; `etc/tcb-report.py --check` (355 axioms, 0 sorries, 86 opaques) and the collections `wal-fsext`/`wal-safe`/`wal-tester` (12/18/11 axioms, 0 sorries) match their baselines. Lean text unchanged since `3fb308c248`.
+
+Not applied (the session hit its context stop after the merge build), both unchecked, both in `/shared/tmp/w1type/`:
+- `cutpe.py`: §19.1's interim (`hnt : p = true → ¬ tornIn …`; `p = false` from `walLentRes_tt_lent`). Apply, then
+  `etc/lean-check.py -a` on `TailSyncPendE.lean`.
+- `pure.lean`: draft of the Repair torn branch's pure part, to append to `TailTorn.lean` (after `tornAt_congr`):
+  `decStep_accept_len` (an accepted frame's length is the header's `8 + rb + pad`), `decStep_of_append` (proved in
+  `decStep_append`'s style from `decStep_accept_len`, replacing the timed-out §16 attempt), `walDecodeFrom_off_ge`,
+  `walDecodeFrom_take_stop` (records unchanged on `img.take t` for `t` at or past the reader's end offset).
+  Notes for `tornOk_repair`: Go's `Repair` loop does not check `Type`, so in the torn case it reads past the
+  `Type`-0 record and truncates at the decoder's final `lastOffset`, which is the end offset of `walDecodeFrom`
+  from 0 (and so from `z0`): `walDecodeFrom_take_stop` with `t` equal to that offset keeps the `Type`-0 record, so
+  `TornAt` (and `tornIn`) survives the truncate. `RepairAt`, the Repair loop's invariant, must then cover records
+  past `rs` (today the scaffold at `Repair.lean:310`, `habs.not_tailTorn`, closes that case).
+
+Next, in order: (1) apply `cutpe.py`, check; (2) `pure.lean`, check, commit; (3) §19's list: `tornOk_repair`,
+`RepairAt` past `rs`, `TailMetaRP`/`RWP`/`E` → `PendStopW` (these are defs in `Proof/` that `Spec/.../RepairCallees.lean`
+names: the spec text does not change but its meaning does, as §15.5 planned; confirm with the coordinator that this is
+inside the approved §15); then VSE's torn branch (§16 (c)).
