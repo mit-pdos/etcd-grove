@@ -5,7 +5,8 @@ callee until K8-6**): a watcher's input (kind 5, one `Gen` may return, `GenInA`,
 through the API server's store `s` commits lintest's update over the model with foreign revisions (`linUD`, the
 store's invariant on the shared KV `kInvD` and the `/registry/` share) and returns an output `y` that the update's
 continuation accepts boxed (`Φ #(boxOut y)`: the model's observation and the output's `ioOk`), with at most 200
-events when the watch ran (`consume`'s `maxEvents`, through `watchEvents` and `runWatch`; k8s-dist K10-15). This is the
+events when the watch ran (`consume`'s `maxEvents`, through `watchEvents` and `runWatch`; k8s-dist K10-15), and every
+revision it names below `2^61` (`OutRevsBelow`: its events' are at most the read's revision, K10-28). This is the
 statement K8-6 (watches over the shared KV: a dist `clientWatchOk` over `Watch_dist`, `kOkD_obs`) proves; its
 premises are `Serve.spec`'s (the store's watcher at the share's KV names, `storeWatchOk`, as `NewStoreOnly`'s
 post gives it), so K8-6 may strengthen what it asks only by changing both.
@@ -58,7 +59,8 @@ abbrev runWatchD.spec : Prop :=
       (Val #(interface.mkOk (go.GoType.PointerType k8s_io.apiserver.pkg.storage.etcd3.store.ty)
         #sp))) (Val #x))
   {{ (y : Output) (o : Obj) (ok : Bool), RET (PairV (PairV #y #o) #ok);
-      Φ #(boxOut y) ∗ ⌜y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗ threadTok }}
+      Φ #(boxOut y) ∗ ⌜y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
+        ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗ threadTok }}
 
 end spec
 

@@ -202,7 +202,7 @@ variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 /-- **A watch's read update's result on the shared KV** (`watchQ`). -/
 def watchQD (γ : KNames) (c : StoreCfg GF DObj) (lb : Nat) (σ : KVState) : IProp GF :=
   iprop(⌜lb ≤ σ.rev ∧ kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP c.pfx σ ∧ kvWritesDec c σ ∧
-      kvRevFits σ.rev ∧ KHistID γ σ⌝ ∗ monoListLbOwn γ.ch σ.changes)
+      kvRevFits σ.rev ∧ KHistID γ σ⌝ ∗ ⌜σ.rev + 1 ≤ 2 ^ 61⌝ ∗ monoListLbOwn γ.ch σ.changes)
 
 instance watchQD_persistent (γ : KNames) (c : StoreCfg GF DObj) (lb : Nat) (σ : KVState) :
     Persistent (watchQD γ c lb σ) := by
@@ -220,7 +220,7 @@ theorem watchQD_pure (γ : KNames) (c : StoreCfg GF DObj) (lb : Nat) (σ : KVSta
 theorem watchQD_same (γ : KNames) (c : StoreCfg GF DObj) (lb lb' : Nat) (σ σ' : KVState) :
     watchQD γ c lb σ ∗ watchQD γ c lb' σ' ⊢ ⌜kvSameHist σ σ'⌝ := by
   unfold watchQD
-  iintro ⟨⟨%H, #Hl⟩, ⟨%H', #Hl'⟩⟩
+  iintro ⟨⟨%H, -, #Hl⟩, ⟨%H', -, #Hl'⟩⟩
   ihave %Hp := mono_list_lb_valid γ.ch σ.changes σ'.changes $$ Hl Hl'
   ipureintro
   obtain ⟨hc, hb, -⟩ := H.2.2.2.2.2.2
@@ -261,7 +261,7 @@ theorem watchD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : 
   isplitl []
   · iexact Hl0
   iintro !> %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom, -⟩ := Hpre
+  obtain ⟨-, he, -, hroom, hrcpt⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -284,6 +284,9 @@ theorem watchD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : 
   iunfold watchQD
   rw [← hs.2.2]
   iframe Hlbσ
+  isplitr
+  rotate_left
+  · ipureintro; omega
   ipureintro
   obtain ⟨er, -⟩ := at_congr hs.1.symm hs.2.1.symm hs.2.2.symm
   have hkhσ := khistID_sameL hs hkh
