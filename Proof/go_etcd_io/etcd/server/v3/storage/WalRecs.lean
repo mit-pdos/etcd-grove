@@ -167,7 +167,7 @@ lets the storages over `h.w` write it (`Save`, `SaveSnap`, `Sync`, `Release`), t
 def storage.walOpen (h : WalH GF) (q : Qp) : IProp GF :=
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W; letI := h.inj
   iprop(WalFs.walOpenWS h.Sio walSrvP walSrvMr h.w h.dir h.γ q ∗
-    WalFs.walAreaOk walCodec walSrvMr h.R h.jr h.r ∗ WalFs.walLenLb h.w h.dir 0)
+    WalFs.walAreaOk walCodec walSrvMr h.R h.jr h.r ∗ WalFs.walLenLb h.w h.dir h.γ.inc 0)
 
 /-- The shares of an open WAL are fractional. -/
 instance storage.walOpen_fractional (h : WalH GF) :
@@ -204,21 +204,21 @@ history's eager fold has its commit within its last index (`walCommitLeFrom walF
 keeps); what `walFiles` carries to a restart. -/
 @[no_expose] def walRecs (h : WalH GF) (σ : StorContents) (sized : Bool := false) : IProp GF :=
   letI := h.W
-  iprop(∃ d : WalDur, WalFs.walDiskAt h.dir d ∗ monoListAuthOwn h.γh 1 d.H ∗ WalFs.walNamed h.dir ∗
-    ⌜walFoldChkFrom walFresh (walSrvHist d.H) = some σ ∧ d.metadata = h.md ∧ d.sized = true ∧
-      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walSrvHist d.H)⌝)
+  iprop(∃ d : WalDur, WalFs.walDiskAtI h.dir h.γ.inc d ∗ monoListAuthOwn h.γh 1 d.H ∗ WalFs.walNamed h.dir h.γ.inc ∗
+    ⌜walFoldChkFrom walFresh (walLive (walSrvHist d.H)) = some σ ∧ d.metadata = h.md ∧ d.sized = true ∧
+      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive (walSrvHist d.H))⌝)
 
 /-- **The WAL `h`'s records' base is at least `i`** (persistent): a prefix of the history folds to records
 of base at least `i`. -/
 @[no_expose] def walBaseLb (h : WalH GF) (i : Nat) : IProp GF :=
   iprop(∃ H0 : List (WalOpG WalEnt), monoListLbOwn h.γh H0 ∗
-    ⌜∃ σ0 : StorContents, walFoldChkFrom walFresh (walSrvHist H0) = some σ0 ∧ i ≤ σ0.b⌝)
+    ⌜∃ σ0 : StorContents, walFoldChkFrom walFresh (walLive (walSrvHist H0)) = some σ0 ∧ i ≤ σ0.b⌝)
 
 /-- **Position `i` of the WAL `h`'s history is the snapshot record `m`, synced** (persistent): what
 `Release` at `m`'s index takes (`WAL.ReleaseLockTo`'s premise; made by `SaveSnap`'s law). -/
 @[no_expose] def walSnapRec (h : WalH GF) (i : Nat) (m : SnapshotMetadataM) : IProp GF :=
   letI := h.W
-  iprop(∃ H0 : List (WalOpG WalEnt), monoListLbOwn h.γh H0 ∗ WalFs.walSyncedLb h.dir (i + 1) ∗
+  iprop(∃ H0 : List (WalOpG WalEnt), monoListLbOwn h.γh H0 ∗ WalFs.walSyncedLb h.dir h.γ.inc (i + 1) ∗
     ⌜∃ al, H0[i]? = some (WalOpG.snap m al)⌝)
 
 /-- **The files of the closed WAL in the area and directory `a` hold the records `σ`, its metadata the
@@ -243,11 +243,12 @@ killed before `Save`; `ReadAll` skips the trailing snapshot record while the eag
 @[no_expose] def walFiles (a : WalA GF) (id cid : w64) (σ : StorContents) (sized : Bool := false) :
     IProp GF :=
   letI := a.ext; letI := a.semOk; letI := a.has; letI := a.W
-  iprop(∃ d : WalDur, WalFs.walDiskAt a.dir d ∗ WalFs.walSyncedLb a.dir d.H.length ∗ WalFs.walNamed a.dir ∗
+  iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walSyncedLb a.dir i d.H.length ∗
+    WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walRead (walSrvHist d.H) = some σ ∧ walFoldChkFrom walFresh (walSrvHist d.H) = some σ ∧
+    ⌜walRead (walSrvHist d.H) = some σ ∧ walFoldChkFrom walFresh (walLive (walSrvHist d.H)) = some σ ∧
       d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
-      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walSrvHist d.H)⌝)
+      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive (walSrvHist d.H))⌝)
 
 /-- **The right to close the WAL `h` with its files kept** (exclusive): layer 1's purge right
 (`WalFs.walPurgeW`): no purge of the WAL's files is running. -/
@@ -306,15 +307,6 @@ theorem walSrvHist_take {H0 H : List (WalOpG WalEnt)} (hp : H0 <+: H) :
   rw [List.take_left']
   simp
 
-/-- A prefix's fold has a base below the whole fold's. -/
-theorem walFold_prefix_b {H0 H : List (WalOpG WalEnt)} {σ0 σ : StorContents} (hp : H0 <+: H)
-    (h0 : walFoldChkFrom walFresh (walSrvHist H0) = some σ0)
-    (h : walFoldChkFrom walFresh (walSrvHist H) = some σ) : σ0.b ≤ σ.b := by
-  obtain ⟨τ', hτ, hd⟩ := walFoldChkFrom_prefix H0.length h
-  rw [walSrvHist_take hp, h0] at hτ
-  cases hτ
-  exact walFoldChkFrom_b_ge hd
-
 /-- The records' base is a lower bound of itself. -/
 theorem walRecs_baseLb (h : WalH GF) (σ : StorContents) (sized : Bool := false) :
     walRecs (GF := GF) h σ sized ⊢ walRecs h σ sized ∗ walBaseLb h σ.b := by
@@ -351,20 +343,6 @@ theorem walRecs_saveSnap_baseLb (h : WalH GF) (σ : StorContents) (m : SnapshotM
   obtain ⟨h1, h2⟩ := walSaveSnap_base_ge σ m
   omega
 
-/-- A lower bound of the base is below the records' base. -/
-theorem walRecs_baseLb_le (h : WalH GF) (σ : StorContents) (i : Nat) (sized : Bool := false) :
-    walRecs (GF := GF) h σ sized ∗ walBaseLb h i ⊢ walRecs h σ sized ∗ ⌜i ≤ σ.b⌝ := by
-  unfold walRecs walBaseLb
-  iintro ⟨⟨%d, Hd, Ha, Hn, %hf⟩, ⟨%H0, #Hl, %h0⟩⟩
-  obtain ⟨σ0, hσ0, hi⟩ := h0
-  ihave %hv := mono_list_auth_lb_valid h.γh 1 d.H H0 $$ Ha Hl
-  isplitl [Hd Ha Hn]
-  · iexists d
-    iframe Hd Ha Hn
-    ipureintro; exact hf
-  · ipureintro
-    exact Nat.le_trans hi (walFold_prefix_b hv.2 hσ0 hf.1)
-
 /-! ## The records' updates as layer 1's (wal-link L3: the storage's laws, `etcdserver/RnNewStorage.lean`) -/
 
 /-- The server's view of a history after a `save` record of wrapped contents: the contents' models. -/
@@ -393,8 +371,8 @@ theorem walRecs_saveAU (h : WalH GF) (sized : Bool) (hs : HardStateM) (cs : List
     (AU <{ ∃∃ (σ : StorContents), walRecs h σ sized ∗
           ⌜WalSaveOk σ (cs.map EntryC.model) ∧ WalSaveCommitLe σ hs (cs.map EntryC.model)⌝ }>
         @ WalFs.walAuMask, ∅ <{ walRecs h (walSave σ hs (cs.map EntryC.model)) sized, COMM Q }>) ⊢
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAt (W := h.W) h.dir d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
-        <{ WalFs.walDiskAt (W := h.W) h.dir { d with H := d.H ++ [(WalOpG.save hs (cs.map walEntW)).toRaw] },
+      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc { d with H := d.H ++ [(WalOpG.save hs (cs.map walEntW)).toRaw] },
           COMM Q }> := by
   iintro Hau
   iauintro
@@ -430,13 +408,13 @@ theorem walRecs_saveAU (h : WalH GF) (sized : Bool) (hs : HardStateM) (cs : List
     iframe Hd Ha Hn
     ipureintro
     have hsnoc := walSrvHist_snoc_save d.H hs cs (fun c hcm => ⟨(hc c hcm).1, (hc c hcm).2.1⟩)
-    have hfold : walFoldChkFrom walFresh (walSrvHist (d.H ++ [(WalOpG.save hs (cs.map walEntW)).toRaw])) =
+    have hfold : walFoldChkFrom walFresh (walLive (walSrvHist (d.H ++ [(WalOpG.save hs (cs.map walEntW)).toRaw]))) =
         some (walSave σ hs (cs.map EntryC.model)) := by
-      rw [hsnoc]
+      rw [hsnoc, walLive_snoc_save]
       exact walFoldChkFrom_snoc_save hf.1 hok.1
     refine ⟨hfold, hf.2.1, hf.2.2.1, ?_, ?_⟩
     rotate_left
-    · rw [hsnoc] at hfold ⊢
+    · rw [hsnoc, walLive_snoc_save] at hfold ⊢
       exact walCommitLeFrom_snoc hf.2.2.2.2 hfold hok.2
     · intro hsz hs' es' hmem e he
       have hmem' : WalOpG.save hs' es' ∈ d.H.map WalOpG.toM ∨
@@ -457,8 +435,8 @@ theorem walRecs_saveSnapAU (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM) 
     (AU <{ ∃∃ (σ : StorContents), walRecs h σ sized ∗
           ⌜uint.nat m.Index' = σ.b → m.Term' = σ.base.term'⌝ }>
         @ WalFs.walAuMask, ∅ <{ walRecs h (walSaveSnap σ m) sized, COMM Q }>) ⊢
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAt (W := h.W) h.dir d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
-        <{ WalFs.walDiskAt (W := h.W) h.dir { d with H := d.H ++ [WalOpG.snap m al] },
+      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d ∗ ⌜d.sized = true⌝ }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc { d with H := d.H ++ [WalOpG.snap m al] },
           COMM Q ∗ monoListLbOwn h.γh (d.H ++ [WalOpG.snap m al]) }> := by
   iintro Hau
   iauintro
@@ -494,12 +472,12 @@ theorem walRecs_saveSnapAU (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM) 
       iframe Hd Ha Hn
       ipureintro
       refine ⟨?_, hf.2.1, hf.2.2.1, ?_, ?_⟩
-      · show walFoldChkFrom walFresh (walSrvHist (d.H ++ _)) = _
-        rw [walSrvHist_snoc_snap]
+      · show walFoldChkFrom walFresh (walLive (walSrvHist (d.H ++ _))) = _
+        rw [walSrvHist_snoc_snap, walLive_snoc_snap]
         exact walFoldChkFrom_snoc_snap hf.1
       rotate_left
-      · show walCommitLeFrom walFresh (walSrvHist (d.H ++ _))
-        rw [walSrvHist_snoc_snap]
+      · show walCommitLeFrom walFresh (walLive (walSrvHist (d.H ++ _)))
+        rw [walSrvHist_snoc_snap, walLive_snoc_snap]
         exact walCommitLeFrom_snoc_snap hf.2.2.2.2 hf.1
       · intro hsz hs' es' hmem e he
         have hmem' : WalOpG.save hs' es' ∈ d.H.map WalOpG.toM ∨
@@ -515,7 +493,7 @@ theorem walRecs_saveSnapAU (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM) 
 /-- **The witness of a synced snapshot record**: a lower bound of the history ending in the record, the
 record synced. -/
 theorem walSnapRec_intro (h : WalH GF) (H : List (WalOpG WalEnt)) (m : SnapshotMetadataM) (al : Bool) :
-    monoListLbOwn h.γh (H ++ [WalOpG.snap m al]) ∗ WalFs.walSyncedLb (W := h.W) h.dir (H.length + 1) ⊢
+    monoListLbOwn h.γh (H ++ [WalOpG.snap m al]) ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc (H.length + 1) ⊢
       walSnapRec h H.length m := by
   iintro ⟨#Hl, #Hs⟩
   unfold walSnapRec
@@ -525,7 +503,7 @@ theorem walSnapRec_intro (h : WalH GF) (H : List (WalOpG WalEnt)) (m : SnapshotM
 
 /-- The witness's record is synced. -/
 theorem walSnapRec_synced (h : WalH GF) (i : Nat) (m : SnapshotMetadataM) :
-    walSnapRec h i m ⊢ WalFs.walSyncedLb (W := h.W) h.dir (i + 1) := by
+    walSnapRec h i m ⊢ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc (i + 1) := by
   unfold walSnapRec
   iintro ⟨%H0, -, #Hs, -⟩
   iexact Hs
@@ -536,10 +514,10 @@ theorem walRecs_releaseAU (h : WalH GF) (i : Nat) (m : SnapshotMetadataM) (Q : I
     walSnapRec h i m ∗
       (AU <{ ∃∃ (σ : StorContents) (s : Bool), walRecs h σ s }> @ WalFs.walAuMask, ∅
         <{ walRecs h σ s, COMM Q }>) ⊢
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAt (W := h.W) h.dir d ∗
+      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d ∗
           ⌜(∃ al, d.H[i]? = some (WalOpG.snap ⟨m.ConfState', m.Index', m.Term'⟩ al)) ∧ i < i + 1⌝ }>
         @ WalFs.walAuMask, ∅
-        <{ WalFs.walDiskAt (W := h.W) h.dir
+        <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc
             { d with unl := max d.unl (walReleasePos (d.H.map WalOpG.toM) m.Index') }, COMM Q }> := by
   iintro ⟨#Hw, Hau⟩
   iauintro
@@ -583,9 +561,9 @@ theorem walRecs_closeAU (h : WalH GF) (σ : StorContents) (sized : Bool) (id cid
     (hb : σ.b ≤ σ.commit) :
     letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
     walRecs h σ sized ∗ walMetaIs h id cid ⊢
-      AU <{ ∃∃ d : WalDur, WalFs.walDiskAt (W := h.W) h.dir d }> @ WalFs.walAuMask, ∅
-        <{ WalFs.walDiskAt (W := h.W) h.dir d,
-          COMM (WalFs.walSyncedLb (W := h.W) h.dir d.H.length ∗ WalFs.walUnlockedTok (W := h.W) ∗
+      AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d }> @ WalFs.walAuMask, ∅
+        <{ WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d,
+          COMM (WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc d.H.length ∗ WalFs.walUnlockedTok (W := h.W) ∗
               Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half -∗ walFiles h.toWalA id cid σ sized) }> := by
   letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
   iintro ⟨Hr, Hm⟩
@@ -610,7 +588,7 @@ theorem walRecs_closeAU (h : WalH GF) (σ : StorContents) (sized : Bool) (id cid
     imodintro
     iintro ⟨#Hs, Hu, Hp⟩
     unfold walFiles
-    iexists d
+    iexists h.γ.inc, d
     iframe Hd Hs Hn Hu Hp
     ipureintro
     refine ⟨?_, hf.1, hf.2.1.trans hm, hf.2.2.1, hf.2.2.2⟩
@@ -619,24 +597,29 @@ theorem walRecs_closeAU (h : WalH GF) (σ : StorContents) (sized : Bool) (id cid
 /-- **What a restart reads from closed files is consecutive from its base, and its snapshot record is
 at its base** (2026-11-27, the restart axiom's review R2: the WAL interface's I1 and I4 of `walReadFacts`,
 proved of `walRead`; I2 and I3 are not facts of the read, `walRead` checks neither). -/
+theorem walRead_readShape {Hs : WalHist} {σ : StorContents} (hr : walRead Hs = some σ) :
+    walEntsWf σ ∧ ((σ.snap = none ∧ σ.base = entryID.mk (W64 0) (W64 0)) ∨
+      ∃ m, σ.snap = some (SnapshotM.mk [] m) ∧ σ.base = entryID.mk m.Term' m.Index') := by
+  refine ⟨walReadCut_wf (k := 0) (by rw [walReadCut_zero]; exact hr), ?_⟩
+  unfold walRead at hr
+  exact walFoldChkFrom_snapInv
+    (fun sn b => (sn = none ∧ b = entryID.mk (W64 0) (W64 0)) ∨
+      ∃ m, sn = some (SnapshotM.mk [] m) ∧ b = entryID.mk m.Term' m.Index')
+    (fun m => Or.inr ⟨m, rfl, rfl⟩) (Or.inl ⟨rfl, rfl⟩) hr
+
+/-- `walFiles`' form of `walRead_readShape`. -/
 theorem walFiles_readShape (a : WalA GF) (id cid : w64) (σ : StorContents) (sized : Bool) :
     walFiles (GF := GF) a id cid σ sized ⊢ walFiles a id cid σ sized ∗
       ⌜walEntsWf σ ∧ ((σ.snap = none ∧ σ.base = entryID.mk (W64 0) (W64 0)) ∨
         ∃ m, σ.snap = some (SnapshotM.mk [] m) ∧ σ.base = entryID.mk m.Term' m.Index')⌝ := by
   unfold walFiles
-  iintro ⟨%d, H1, H2, H3, H4, H5, %hp⟩
+  iintro ⟨%inc, %d, H1, H2, H3, H4, H5, %hp⟩
   have hr := hp.1
   isplitl [H1 H2 H3 H4 H5]
-  · iexists d
+  · iexists inc, d
     iframe H1 H2 H3 H4 H5
     ipureintro; exact hp
-  · ipureintro
-    refine ⟨walReadCut_wf (k := 0) (by rw [walReadCut_zero]; exact hr), ?_⟩
-    unfold walRead at hr
-    exact walFoldChkFrom_snapInv
-      (fun sn b => (sn = none ∧ b = entryID.mk (W64 0) (W64 0)) ∨
-        ∃ m, sn = some (SnapshotM.mk [] m) ∧ b = entryID.mk m.Term' m.Index')
-      (fun m => Or.inr ⟨m, rfl, rfl⟩) (Or.inl ⟨rfl, rfl⟩) hr
+  · ipureintro; exact walRead_readShape hr
 
 end defs
 

@@ -238,7 +238,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
   cases stop
   · -- (backend-snapshot B2) not stopping: the commit point's inputs, a frame kept whole through it
     simp only [Bool.false_eq_true, ↓reduceIte]
-    icases isBackend_cmtInv γ P W Pk b $$ Hb with ⟨-, %path, %hns⟩
+    icases isBackend_cmtInvE γ P W Pk b $$ Hb with ⟨⟨%md, -, #Htag⟩, %path, %hns⟩
     have e1 : sData P st.S = sData P st'.S := by rw [hSs, setHw_S]
     have hA : armStep (GF := GF) γ P W Pk γ.db.ns
         (iprop((if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) ∗ rtCm γ P st'.C st'.R win ∗
@@ -389,7 +389,7 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     try wp_auto
     try simp only [↓reduceIte]
     -- (backend-snapshot B1) the stop's commit stopped the backend and took the commit invariant's half
-    icases Hrest with ⟨#Hbs, Hhalf⟩
+    icases Hrest with ⟨#Hbs, %tg, #Htg, Hhalf⟩
     ihave Hpre : (if win then thinV γ (vData P (st'.S, st'.R.reset)) L'
         else thinV γ (vData P (st'.S, st'.R.reset)) (vData P (st'.C, st'.R))) $$ [Hpre]
     · rw [(commit_final (tx' := tx') (cnt' := ⟨0, 0, 0, 0, false⟩) HP Hwf rfl HWe Hs Hwf' (Or.inl rfl)).2.2, hC, hR,
@@ -414,8 +414,11 @@ theorem backend.batchTxBuffered.unsafeCommit.wp_proof
     unfold payOut
     simp only [Bool.true_eq_false, _root_.false_and, ↓reduceIte]
     iframe Hown Hbs Hpend Htok
-    -- (R2b-3c part 2) the database, and the lock's ghost shares at the committed data
-    iunfold bDBOutG
+    -- (R2b-3c part 2) the database, and the lock's ghost shares at the committed data; (G1 (β)) at the tag
+    iexists tg
+    iframe Htg
+    iunfold bDBOutGM
+    iunfold bDBOutGX
     iexists db, st'.S
     iframe Hbdb Hdb Hhalf
     unfold bStopG fkHalf

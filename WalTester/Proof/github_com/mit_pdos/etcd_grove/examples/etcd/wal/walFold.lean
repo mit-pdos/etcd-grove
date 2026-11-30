@@ -85,7 +85,7 @@ theorem walFold.wp_proof (wp_walSaveSnap : walSaveSnap.spec (GF := GF) (hG := hG
     icases opsElems_lookup es h (sint.nat i) v Hv $$ Hel with ⟨%op, %Hop, Hopr⟩
     iunfold opRep at Hopr
     icases Hopr with ⟨%Hf, #Hoe⟩
-    obtain ⟨hsn, hhs, hix, htm⟩ := Hf
+    obtain ⟨hsn, hdr, hhs, hix, htm⟩ := Hf
     have hmem : op ∈ h := List.mem_of_getElem? Hop
     rw [hsn]
     cases hos : op.snap

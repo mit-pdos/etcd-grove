@@ -351,6 +351,7 @@ theorem member.opOwnSnap.wp_proof (wp_choose : rnd.choose.spec (GF := GF) (hG :=
         cases x with
         | snap m al => simp only [Option.map_some, Option.some.injEq] at h5; cases h5; rfl
         | save h es => simp [WalOpG.toM, absOp, tSnapOp] at h5
+        | drop h => simp [WalOpG.toM, absOp, tSnapOp] at h5
     ihave Hau := tInv_releaseAu W e γ (tRaiseNames (tSnapO o a ta) a) (tRaiseCand (tSnapO o a ta) a c) d1 a ta
       (tCandHist o c).length (tCandMark (tSnapO o a ta) c) ⟨[W64 1], [], [], [], false⟩ hok1.1
       (tRaiseNames_mem a hok1.2.1) (tMemOk_candOk0 hok2) hH1 (by omega) $$ [H12 H11]
@@ -360,9 +361,11 @@ theorem member.opOwnSnap.wp_proof (wp_choose : rnd.choose.spec (GF := GF) (hG :=
     -- the member's handle, shared for the call (the tester assumes nothing of I/O errors: `ioNone`) and
     -- taken back after it
     iapply fupd_wp
-    imod walOpenWS_alloc (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) ⊤ $$ [H14]
-      with ⟨%γs, H14⟩
-    · iapply walHdl_of_wf (W := W) ioNone _ _ _ _ walCov_ioNone $$ H14
+    imod walOpenWS_alloc (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) ⊤ 0 $$ [H14]
+      with ⟨%γs, H14, %hγ0⟩
+    · iapply walHdl_of_wf (W := W) ioNone _ _ _ _ 0 walCov_ioNone $$ H14
+    rcases γs with ⟨γs1, γs2, γsi⟩; dsimp only at hγ0; subst hγ0
+    let γs : WalShN := ⟨γs1, γs2, 0⟩
     imodintro
     wp_apply (lc := 1) (wp_Release W e.R e.jr e.area w (tWalDir e.area) γs 1 a ta (tCandHist o c).length
         (tCandMark (tSnapO o a ta) c) ⟨[W64 1], [], [], [], false⟩
@@ -493,7 +496,7 @@ theorem member.opOwnSnap.wp_proof (wp_choose : rnd.choose.spec (GF := GF) (hG :=
             · iexact Hel2
             ipureintro
             refine ⟨by word, by word, Hci.2.2⟩
-        · rw [if_neg (by simp [hlt])]
+        · rw [if_neg (by simp [hlt, false_neq_true])]
           simp only [hlt, decide_false, Bool.false_eq_true, ↓reduceIte]
           have hcin : sint.nat ci = o2.cands.length := by
             have : sint.nat ci = sint.nat v1.cands'.len := by word
@@ -535,7 +538,7 @@ theorem member.opOwnSnap.wp_proof (wp_choose : rnd.choose.spec (GF := GF) (hG :=
           iunfold WalFs.walAreaOk at H13c
           icases H13c with ⟨#Hwinv, -⟩
           ihave #Hacc := tInv_purgeAcc W e γ (tPurNames o2) (tPurCand c2) d2.H (tPurNames_all _) $$ H3
-          wp_apply (wp_purge W walRaftP walRaftMr e.R e.jr e.area lg w (tWalDir e.area) (W64 1 + k3)
+          wp_apply (wp_purge W walRaftP walRaftMr e.R e.jr e.area lg w (tWalDir e.area) 0 (W64 1 + k3)
               (tPurgeTok W γ (tPurNames o2) (tPurCand c2) d2.H) (by word)) $$ [H14 H11 H12] as ⟨H14, Htok⟩
           · iframe; iframe #
             unfold tPurgeTok

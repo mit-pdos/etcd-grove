@@ -74,7 +74,7 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proof
     try iframe Hlb0
     try iempintro
   try simp only [↓reduceIte]
-  icases Hpost with ⟨Hown, Hpend, #Hbs, Hout, Htok⟩
+  icases Hpost with ⟨Hown, Hpend, #Hbs, ⟨%tg, #Htg, Hout⟩, Htok⟩
   wp_method_call
   wp_call
   wp_auto
@@ -84,8 +84,10 @@ theorem backend.batchTxBuffered.CommitAndStop.wp_proof
     iframe
   iapply HΦ
   iframe Hbs HY Htok
-  -- (R2b-3c part 2) the stopped lock's client resources go with the database
-  unfold bDBOut
+  -- (R2b-3c part 2) the stopped lock's client resources go with the database; (G1 (β)) at the tag
+  iexists tg
+  iframe Htg
+  unfold bDBOutM
   iframe Hout HWv HWR
 
 end proof

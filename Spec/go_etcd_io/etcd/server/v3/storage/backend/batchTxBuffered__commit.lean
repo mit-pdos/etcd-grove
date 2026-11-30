@@ -43,7 +43,7 @@ abbrev backend.batchTxBuffered.commit.spec : Prop :=
       cntLb γ n ∗ (if stop then emp else if win then iprop(bView γ 1 L' -∗ W ∗ Qw) else W) }}
     (App (Val (t @!! go.GoType.PointerType batchTxBuffered.ty @!! go!"commit")) (Val #stop))
   {{ RET #(); Y ∗ Rr ∗ Pk ∗ payOut γ stop m ∗
-      (if stop then iprop(sync.ownMutex (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗ bDBOutG γ P ∗
+      (if stop then iprop(sync.ownMutex (muOf t) ∗ pendOf t ↦ W64 0 ∗ bStopped γ ∗ (∃ tg, bModeTag γ tg ∗ bDBOutGM γ P tg) ∗
          -- (2026-11-06, `notes/begin-tok-plan.md`) the rollback goroutine's fork token: no new
          -- read transaction takes it at the stop
          threadTok)

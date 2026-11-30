@@ -55,42 +55,51 @@ theorem cutPos.wp_proof (wp_hsEmpty : hsEmpty.spec (GF := GF) (hG := hG)) :
     icases opsElems_lookup es h (sint.nat b - 1) v Hv $$ Hel with ⟨%op, %Hop, #Hopr⟩
     iunfold opRep at Hopr
     icases Hopr with ⟨%Hf, #Hoe⟩
-    obtain ⟨hsn, hhs, -, -⟩ := Hf
+    obtain ⟨hsn, hdr, hhs, -, -⟩ := Hf
     ihave %Hoel := ownSlice_len $$ Hoe
     have hb0' : sint.nat b ≠ 0 := by intro h0; apply Hif; word
-    have htc : tCutPos h (sint.nat b) = (op.snap || !(tHsEmpty op.hs && op.ents.isEmpty)) := by
+    have htc : tCutPos h (sint.nat b) =
+        (!op.drop && (op.snap || !(tHsEmpty op.hs && op.ents.isEmpty))) := by
       simp only [tCutPos, hb0', decide_false, Bool.false_or, Hop]
     wp_auto
-    rw [hsn]
-    cases hos : op.snap
+    rw [hdr]
+    cases hod : op.drop
     · wp_auto
-      wp_apply wp_hsEmpty
-      rw [hhs]
-      cases he : tHsEmpty op.hs
+      rw [hsn]
+      cases hos : op.snap
+      · wp_auto
+        wp_apply wp_hsEmpty
+        rw [hhs]
+        cases he : tHsEmpty op.hs
+        · wp_auto
+          iapply HΦ
+          isplitl []
+          · ipureintro; rw [htc, hod, hos, he]; rfl
+          · itrivial
+        · wp_auto
+          iapply HΦ
+          isplitl []
+          · ipureintro; rw [htc, hod, hos, he]
+            have hz : (v.ents'.len = W64 0) ↔ op.ents.isEmpty = true := by
+              rw [List.isEmpty_iff, ← List.length_eq_zero_iff, Hoel.1]
+              constructor <;> intro h0 <;> word
+            by_cases hz' : v.ents'.len = W64 0
+            · simp [hz', hz.1 hz']
+            · have : op.ents.isEmpty = false := by
+                cases hh : op.ents.isEmpty
+                · rfl
+                · exact absurd (hz.2 hh) hz'
+              simp [this]; exact hz'
+          · itrivial
       · wp_auto
         iapply HΦ
         isplitl []
-        · ipureintro; rw [htc, hos, he]; rfl
-        · itrivial
-      · wp_auto
-        iapply HΦ
-        isplitl []
-        · ipureintro; rw [htc, hos, he]
-          have hz : (v.ents'.len = W64 0) ↔ op.ents.isEmpty = true := by
-            rw [List.isEmpty_iff, ← List.length_eq_zero_iff, Hoel.1]
-            constructor <;> intro h0 <;> word
-          by_cases hz' : v.ents'.len = W64 0
-          · simp [hz', hz.1 hz']
-          · have : op.ents.isEmpty = false := by
-              cases hh : op.ents.isEmpty
-              · rfl
-              · exact absurd (hz.2 hh) hz'
-            simp [this]; exact hz'
+        · ipureintro; rw [htc, hod, hos]; rfl
         · itrivial
     · wp_auto
       iapply HΦ
       isplitl []
-      · ipureintro; rw [htc, hos]
+      · ipureintro; rw [htc, hod]; rfl
       · itrivial
 
 end proof

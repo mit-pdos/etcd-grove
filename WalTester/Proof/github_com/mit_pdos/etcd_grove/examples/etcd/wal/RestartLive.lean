@@ -29,41 +29,23 @@ open Iris Iris.BI
 section pure
 variable [GooseExts]
 
-theorem foldl_tHsStep_term : ∀ (l : List TOp) (p : THs), uint.nat p.term' < 2 ^ 63 →
-    (∀ o ∈ l, tOpWf o) → uint.nat (l.foldl tHsStep p).term' < 2 ^ 63 := by
-  intro l
-  induction l with
-  | nil => intro p hp _; exact hp
-  | cons o l ih =>
-    intro p hp hl
-    simp only [List.foldl_cons]
-    apply ih _ _ (fun x hx => hl x (List.mem_cons_of_mem _ hx))
-    unfold tHsStep tPhsNext
-    split
-    · exact hp
-    · rename_i hsn
-      split
-      · exact hp
-      · exact (hl o (List.mem_cons_self ..)).2.2 (by simpa using hsn)
-
-theorem tLastHS_term {h : List TOp} (hw : tHistWf h) : uint.nat (tLastHS h).term' < 2 ^ 63 :=
-  foldl_tHsStep_term h tHs0 (by simp [tHs0]) hw
-
-theorem tFoldChkFrom_baseTerm : ∀ (L : List TOp) (s s' : TContents), tFoldChkFrom s L = some s' →
+theorem tFoldChkFrom_baseTerm : ∀ (L : List TOp) (s s' : TContents) {d : Bool}, tFoldChkFrom s L d = some s' →
     uint.nat s.baseTerm < 2 ^ 63 → (∀ o ∈ L, tOpWf o) → uint.nat s'.baseTerm < 2 ^ 63 := by
   intro L
   induction L with
-  | nil => intro s s' h hs _; simp [tFoldChkFrom] at h; subst h; exact hs
+  | nil => intro s s' d h hs _; simp [tFoldChkFrom] at h; subst h; exact hs
   | cons o L ih =>
-    intro s s' h hs hL
+    intro s s' d h hs hL
     unfold tFoldChkFrom at h
+    split at h
+    · exact ih _ s' h hs (fun x hx => hL x (List.mem_cons_of_mem _ hx))
     split at h
     · rename_i hsn
       refine ih _ s' h ?_ (fun x hx => hL x (List.mem_cons_of_mem _ hx))
       unfold tSaveSnap
       split
       · exact hs
-      · exact ((hL o (List.mem_cons_self ..)).1 hsn).2
+      · exact ((hL o (List.mem_cons_self ..)).2.1 hsn).2
     · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨ents, -, h⟩ := h
       exact ih _ s' h hs (fun x hx => hL x (List.mem_cons_of_mem _ hx))
@@ -71,7 +53,7 @@ theorem tFoldChkFrom_baseTerm : ∀ (L : List TOp) (s s' : TContents), tFoldChkF
 theorem tRead_baseTerm {h : List TOp} {c : TContents} (hw : tHistWf h) (hr : tRead h = some c) :
     uint.nat c.baseTerm < 2 ^ 63 := by
   unfold tRead tFoldChk at hr
-  exact tFoldChkFrom_baseTerm _ tC0 c hr (by simp [tC0]) (fun o ho => hw o (List.mem_filter.1 ho).1)
+  exact tFoldChkFrom_baseTerm _ tC0 c hr (by simp [tC0]) (fun o ho => hw o (tFiltIdx_sub ho))
 
 theorem tResumeTerms_ok_gen : ∀ (es : List TEnt) (M : GMap w64 w64), tTermsOk M →
     (∀ e ∈ es, tEntWf e) → tTermsOk (es.foldl (fun M e => <[e.index' := e.term']> M) M) := by
@@ -106,18 +88,20 @@ theorem tResumeLast_eq (l : List TEnt) (x : w64) :
     | nil => rfl
     | cons b l => simp [List.getLast?_eq_getLast (List.cons_ne_nil b l)]
 
-/-- **After a restart, the member's fields are the disciplined history's fold**: the image read,
-disciplined from its own read (`ReadsBack.tSim_restartRead`), with `resume`'s fields. -/
+/-- **After a restart, the member's fields are the disciplined history's fold**: the image read, its drop
+record appended when one is pending (`tRestartHist`), disciplined from its own read
+(`ReadsBack.tSim_restartRead`), with `resume`'s fields. -/
 theorem tRestart_sim {o : TOracle} {cd : TCand} {d : WalDur} {img : List TOp} {c : TContents}
-    (hok : tCandOk o cd d) (hI : d.H.map WalOpG.toM = img.map absOp) (hr : tRead img = some c) :
-    tSim (img.map absOp) img.length ∧ ∃ σ, tSimAt (img.map absOp) img.length σ ∧
+    (hok : tCandOk o cd d) (hw : walImg ((tCandHist o cd).map absOp) (tCandMark o cd) (img.map absOp))
+    (hr : tRead img = some c) :
+    tSim ((tRestartHist img).map absOp) (tRestartHist img).length ∧
+      ∃ σ, tSimAt ((tRestartHist img).map absOp) (tRestartHist img).length σ ∧
       σ.b = uint.nat c.baseIdx ∧ σ.last = uint.nat (tResumeLast c) ∧ σ.commit = uint.nat (tResumeCommit c) := by
-  have hw : walImg ((tCandHist o cd).map absOp) (tCandMark o cd) (img.map absOp) := hI ▸ hok.1
   have ha := tRead_abs img
   rw [hr, Option.map_some] at ha
   obtain ⟨σ, hσ, hpc⟩ := Option.map_eq_some_iff.1 ha.symm
   obtain ⟨-, hsa⟩ := tSim_restartRead hok.2.2.2.2.2.2 hw hσ
-  rw [List.length_map] at hsa
+  rw [← tRestartHist_abs, List.length_map] at hsa
   have hcl := tSimAt_commitLe hsa
   have hwf : walEntsWf σ := walReadCut_wf (k := 0) (by rw [walReadCut_zero]; exact hσ)
   simp only [projC, absC, Prod.mk.injEq] at hpc

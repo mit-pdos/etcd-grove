@@ -30,32 +30,32 @@ theorem consistentIndex.UnsafeConsistentIndex.wp_proof
     (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
     (hR : schema.UnsafeReadConsistentIndex.spec (GF := GF) (hG := hG)) :
     consistentIndex.UnsafeConsistentIndex.spec (GF := GF) (hG := hG) := by
-  intro ci γ b E View RT BL
-  wp_start as ⟨#Hci, Hown, #Hbe, HBL⟩
+  intro ci γ P b rtm E View RT BL
+  wp_start as ⟨#Hci, Hown, Hrtm, #Hbe, HBL⟩
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
   · iPkgInit
   ihave #Hsch : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema $$ []
   · iPkgInit
   iunfold isCI at Hci
-  icases Hci with ⟨#Hinv, #Hmu⟩
+  icases Hci with ⟨#Hinv, #Hmu, #Hpmu⟩
   (try wp_auto)
   -- the fast read: the first linearization point
-  wp_apply_core sync.atomic.wp_LoadUint64 $$ [] [HΦ Hown HBL ci «$res0»]
+  wp_apply_core sync.atomic.wp_LoadUint64 $$ [] [HΦ Hown Hrtm HBL ci «$res0»]
   · iPkgInit
   iinv Hinv with Hi Hclose
   imod HΦ with ⟨%k, Hk, HΦ⟩
   imodintro
   inext
   iunfold ciInv at Hi
-  icases Hi with ⟨%k0, %t0, Hidx, Hg, Hterm⟩
+  icases Hi with ⟨%k0, Hidx, Hg, Hpk⟩
   iexists k0
   iframe Hidx
   iintro Hidx
   ihave %Heq := ciIdx_agree $$ Hk Hg
   subst Heq
   imod HΦ $$ Hk with HΦ
-  imod Hclose $$ [Hidx Hg Hterm] with -
-  · inext; iunfold ciInv; iexists k, t0; iframe
+  imod Hclose $$ [Hidx Hg Hpk] with -
+  · inext; iunfold ciInv; iexists k; iframe
   imodintro
   (try wp_auto)
   wp_if_destruct
@@ -63,7 +63,7 @@ theorem consistentIndex.UnsafeConsistentIndex.wp_proof
     have hk : k ≠ W64 0 := by intro h; subst h; simp at Hif
     simp only [hk, ↓reduceIte]
     (try wp_auto)
-    iapply HΦ $$ Hown HBL
+    iapply HΦ $$ Hown Hrtm HBL
   -- k = 0: load the index from the backend, reading `be` with the owner's half
   have hk : k = W64 0 := by word
   subst hk
@@ -76,15 +76,16 @@ theorem consistentIndex.UnsafeConsistentIndex.wp_proof
   dsimp only
   wp_apply HReadTx as %rt ⟨-, #Hrd⟩
   (try wp_auto)
-  wp_apply_core (hR rt E View (fun _ => iprop(True)) BL) $$ [HBL] [HΦ Hown ci «$res0»]
+  wp_apply_core (hR rt E View (fun _ => iprop(True)) BL) $$ [HBL] [HΦ Hown Hrtm ci «$res0»]
   · iframe Hsch Hrd HBL
   iapply readCIAU_A
   iapply readCIAU_wand $$ HΦ
   iintro %m Hm HBL
+  icases Hm with ⟨#HPm, Hm⟩
   (try wp_auto)
   -- the store: the second linearization point
-  wp_apply_core (hS ci γ m.1 m.2) $$ [] [Hm Hown HBL v «$res0»]
-  · iframe Hpkg; iunfold isCI; iframe Hinv Hmu
+  wp_apply_core (hS ci γ P m.1 m.2 rtm) $$ [Hrtm] [Hm Hown HBL v «$res0»]
+  · iframe Hpkg Hrtm; iunfold isCI; iframe Hinv Hmu Hpmu HPm
   imod Hm with ⟨%k', Hk', Hm⟩
   imodintro
   iexists k'
@@ -92,8 +93,9 @@ theorem consistentIndex.UnsafeConsistentIndex.wp_proof
   iintro Hk'
   imod Hm $$ Hk' with Hm
   imodintro
+  iintro Hrtm
   (try wp_auto)
-  iapply Hm $$ [Hown] HBL
+  iapply Hm $$ [Hown] Hrtm HBL
   iunfold ciOwner
   iexact Hown
 
