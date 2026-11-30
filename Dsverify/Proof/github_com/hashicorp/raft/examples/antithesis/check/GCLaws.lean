@@ -102,6 +102,20 @@ theorem gcl_ct_lt {s : State} (h : s.Bounded) (k : Nat) : s.currentTerm[k]! < 2 
   have := (WOps.ct_in hs k).lt hb
   omega
 
+theorem gcl_doneRO_len (sl : GoSlice) (dss : List (List DoneItem)) :
+    doneRO (GF := GF) sl dss ⊢ ⌜sint.Z sl.len = dss.length⌝ := by
+  iintro #H
+  iunfold doneRO at H
+  icases H with ⟨%gs, #Hgs, #Hb⟩
+  iapply sliceRO_len (fun g d => doneItemsRO (GF := GF) g d) sl gs dss
+  iframe Hgs Hb
+
+theorem gcl_set_fill {α : Type} (Ds : List α) (z d : α) (m : Nat) (hm : 1 ≤ m) :
+    (Ds ++ List.replicate m z).set Ds.length d = (Ds ++ [d]) ++ List.replicate (m - 1) z := by
+  obtain ⟨m', rfl⟩ : ∃ m', m = m' + 1 := ⟨m - 1, by omega⟩
+  rw [List.set_append_right _ _ (by simp)]
+  simp [List.replicate_succ]
+
 end proof
 
 end HraftCheck
