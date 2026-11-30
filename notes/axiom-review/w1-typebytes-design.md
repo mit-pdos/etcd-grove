@@ -1379,3 +1379,71 @@ cannot be discharged without a spec-text change to `os.truncSup` (a hard stop), 
 
 1. etcd-grove-03 picks (B), (G) or another form; then item 3 in that form, step 8 (`walTailsRes_cutPE`,
    `walInvBody_syncPE`, `TailSyncPendE`, `FdatasyncLentE`, `RepairFsync`), and §22.1 steps 10-13.
+
+## 31. W1T-25 (2026-11-30): STOPPED before any Lean edit: (B) as written needs Repair spec text; a (B') form that does not
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t25-wip.patch` (identical to `w1t24-wip.patch`; it still holds the `-- W1T-19 TEMP` `sorry` in
+`ReadAllFiles`, never to be committed). The tree does not build: `TailSyncPendE:226` (step 8) and steps 10-11. Per-file
+status is §28.1's, unchanged. Decision (etcd-grove-03, 2026-11-30): option (B) of §30.2, internal, no spec text beyond
+§15.2/§15.4.
+
+### 31.1 The stop: where Repair would carry "bit → `TornAt`"
+
+(B) says Repair carries `b = true → TornAt walCodec (bs.map fst) o0 c` "in its metadata (`TailMetaR*`)", from the
+registration (bytes = `old`) to the truncate. Checked against the code, Repair holds its tail only as
+`walTailPO f fd name dir γ i H md cuts o0 sz k true off tm` between its specs, and the spec texts fix both pieces:
+- `Spec/.../wal/RepairCallees.lean:49-51,55,65-67` (`os.File.Truncate.specRepTail`, `fileutil.Fsync.specRepTail`):
+  `walTailPO … k true off (TailMetaRP Mr (tailCrc Mr H md cuts) o0 tg)` / `(TailMetaRWP Mr (tailCrc …) o0)`;
+  `:73` `∃ k', walLentTokB dir γ k' true`. Also `ReadAllTailCallees.lean:50` (`walTailP … k true (TailMetaRT …)`) and
+  `FdatasyncLentE.lean:45` (`walLentTokB … false`).
+- `tm` (`TailMetaRP`/`TailMetaRWP`) has `Mr`, `c`, `o0` but cannot see the token's bit; `walTailPO`'s body
+  (`RepairTailDefs:67`) sees the token and the bytes but has no `Mr`, so it cannot name `c = tailCrc Mr H md cuts`.
+  Storing `c` in the lend entry instead does not help: Repair then cannot tie the stored `c` to its own `c`.
+So the fact needs a new argument in those spec texts (`TailMetaRP … b`, or `walTailPO … b`): beyond §15.2/§15.4, a hard
+stop. Nothing else in (B) fails.
+
+### 31.2 (B'), recommended: the bit as the witness, the fact derived inside Repair's truncate proof
+
+No spec text changes (only definition bodies and proofs under `Proof/`):
+1. **Ghost** (`Ghost.lean`): the lend entry `GName × Nat × Bool × Bool` (the fourth: torn); `walLentTokB dir γ k p :=
+   ∃ b, dir ↪[γl] (γ, k, p, b)` (signature unchanged, so every spec text stays); `walLentTokBB … b` the raw token, with
+   the `_lookup`/`_insert`/`_delete` lemmas over it. `walAllG` takes any type: no `GFunctors` change.
+2. **Invariant** (`Inv.lean`): `TornReg T M Tc := ∀ dir, (dir ∈ Tc → T !! dir = none ∨ ∃ γ k, M !! dir = some
+   (γ, k, true, true)) ∧ (∀ γ k, M !! dir = some (γ, k, true, true) → dir ∈ Tc)` (the bit is `dir ∈ Tc`; `Tc` only grows
+   by VSE's insertion, at `T = ∅`, so a registered dir's membership is stable); `LentOk`/`NotPend`/`ZerosOk`/
+   `walLentRes` lemmas over the new entry; **(T)'s clause kept** in `tornIn` (`TornHandle C Mr d lay`: the last
+   segment's bytes `TornAt` at `z0`, §30.1), because the fsync (`walInvBody_syncPE`) still needs `TornAt` on the
+   handle's bytes and, with no spec text change, Repair cannot bring it there.
+3. **Registration** (`TailReg:135`, `walLentRes_regPend`): `b := decide (dir ∈ Tc)`.
+4. **Repair's truncate proof** (`RepairTruncate.lean`, the proof of `specRepTail`, which has `walAreaOk`): before the
+   `Truncate` step, open the invariant (a fupd, no step): the token gives `b`; both halves give `bs = g0.bs`; with (T)'s
+   clause and `TornReg`, `b = true ↔ dir ∈ Tc`, so `b = true → TornAt (bs.map fst) o0 c` (`c = tailCrc Mr H md cuts` by
+   `tailVar` agreement). With `RepairEnd` (from `TailMetaRP`'s bytes): torn case `TornAt ((bs.take tg).map fst) o0 c`
+   outright; non-torn case `¬ TornAt (bs …)` hence `b = false`. **`repTie`** (`TruncSupRep:98`, a `Proof` def) holds the
+   raw token with `b`, the whole prefix half (in place of `repNZ`'s one byte; the nonzero-byte fact pure on it) and
+   `b = true → TornAt ((bs.take tg).map fst) o0 c`.
+5. **The supply** (`walTail_truncSupR`, `TruncSupRep:171`; `truncFinP`, `:301`; `walTail_truncFin`'s continuation,
+   `TruncSup:219`, `TailAccW:275`): `dir ∈ Tc → b = true → TornAt` of Repair's prefix = `g0.bs.take tg`'s (prefix
+   agreement): `TornHandle` of the truncated layout. The suffix is not needed.
+6. **Step 8**: `walTailsRes_cutPE`'s `p = true` premise → the continuation's `TailTorn d lay → TailTorn d lay'`, from
+   `TornHandle` (`tornAt_congr`, `wr = z0`; F-Z arm `tailZeros_not_tailTorn`); `walInvBody_syncPE`, `TailSyncPendE`,
+   `FdatasyncLentE`, `RepairFsync`.
+7. **Step 11**: VSE's insertion (`T = ∅`, so no entry for `dir` and `TornReg`'s second half holds) owes `TornHandle` from
+   the exact tail (§29.1.2, first bullet).
+
+Files that match on the entry (`GName × Nat × Bool`, `(γ, k, p)` patterns): `Ghost`, `Inv`, `TailSyncPendE`,
+`UnregLent`, `ZteWalTail`, and the token users `FdatasyncPend`, `FdatasyncLentE`, `HandlePend`, `ReadAllFail`,
+`ReadAllRegCommit`, `ReadAllPend`, `ReadAllRegPend`, `TailSyncPend`, `RepairReg`, `RepairFsync`, `RepairTailDefs`,
+`TailLend`, `TailAccW`, `TailReg` (most only through `walLentTokB`, unchanged in signature). (T)'s `tornIn` call sites:
+`Append`, `CutAuLemmas`, `PurgeAuLemmas`, `TailAcc`, `TailAccW`, `TailSyncIdle`, `TailSyncPend`, `TailSyncPendE`, `Inv`.
+Order: 1 → 2 → 3 → 4/5 → 6 → steps 10-13.
+
+Difference from (B) as decided: the fact is derived in Repair's truncate proof by an invariant opening, not carried in
+`TailMetaR*`; (T)'s `tornIn` clause stays (not "tornIn unchanged"); the bit is an equivalence with `dir ∈ Tc`. All
+internal; no spec text, axiom or trusted text. (G) of §30.2 would need the same opening plus a new ghost fragment.
+
+### 31.3 Next
+
+1. etcd-grove-03 confirms (B') (or allows the `RepairCallees`/`ReadAllTailCallees`/`FdatasyncLentE` text change of (B)
+   as written); then 31.2 in its order, and §22.1 steps 10-13.
