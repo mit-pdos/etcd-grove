@@ -3153,25 +3153,26 @@ theorem toPState_rd_states (s : NState) : (toPState s).rd.states = s.rd.states :
 
 
 /-- (2026-11-30, S0's RawNode staging) **A `Ready`'s batch at a crash, to a point that writes its term
-and vote** (`readyEnterAtI_crashTV`'s core, from the batch as `RawNode.Ready` cuts it, `pendBatch`):
+and vote** (`readyEnterAtI_crashTV`'s core, from the batch as `RawNode.Ready` cuts it, `pendBatch`), for now of a
+`Ready` that keeps the durable term, a non-zero one (`raft_crash_cutQTV`'s premises):
 after the crash of the generation, the arm's token moves the durable half from `S` (the state the
 batch is cut from) to the point (`raft_crash_cutQTV`, its vote pending), the vacancy comes back
 (`raft_crash`) and enters the pending vote (`raft_vacant_mint`). -/
 theorem rawReady_crashTV (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames) (q : Qp) (g : Nat)
     (S : RaftState) (h' : HardStateM) (L : Option SnapLoan) (es : List EntryM) (W : DurMaps)
     (snap : Option SnapshotM) (k : Nat) :
-    ↑(raftN γ) ⊆ E → DurTVLe S h'.Term' h'.Vote' →
+    ↑(raftN γ) ⊆ E → DurTVLe S h'.Term' h'.Vote' → h'.Term' = S.term → S.term ≠ W64 0 →
     (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) → CutOk S snap es k →
     ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatch γ id g (readyDurable S h' L es) W ={E}=∗
       ownDurGhost γ id (S.cutAtTV h'.Term' h'.Vote' snap es k) ∗ raftIdSlot γ id := by
-  intro HE Htv Hsn Hcut
+  intro HE Htv HTT HT0 Hsn Hcut
   iintro #Hc Htok Hdur Hgv Hpb
   unfold pendBatch
   icases Hpb with ⟨%n, Hpa, #Hhd, -⟩
   icases (pendBatchAt_E γ id g n (readyDurable S h' L es) W).1 $$ Hpa with ⟨%E0, Hpa⟩
   imod raft_crash_cutQTV E γ id S S x q g n (readyDurable S h' L es) W E0 h'.Commit'
-      (L.map (·.snap)) es k h'.Term' h'.Vote' snap HE rfl Htv Hcut Hsn
+      (L.map (·.snap)) es k h'.Term' h'.Vote' snap HE rfl Htv HTT HT0 Hcut Hsn
     $$ Hc Htok Hdur Hgv Hpa Hhd [] with ⟨Htok, Hdur, -⟩
   · ileft; ipureintro; rfl
   imod raft_crash E γ id x HE $$ Hc Htok with Hslot
@@ -3181,8 +3182,8 @@ theorem rawReady_crashTV (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashName
 
 /-- (2026-11-30, S0's RawNode staging) **A `Ready`'s batch at a crash, to any of its write points**
 (`RawNode.Ready.form`'s crash law; `ReadyCrashPt`): the whole batch (`raft_crash_enter`), a cut of
-landing point A (the point that writes the `Ready`'s term and vote, which are the durable state's:
-`RaftState.cutAtTV_self`), or a point that writes them (`rawReady_crashTV`). -/
+landing point A (`raft_crash_cutQ`, `raft_crash`), or a point that writes the `Ready`'s term and vote
+(`rawReady_crashTV`). -/
 theorem rawReady_crash (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames) (q : Qp) (g : Nat)
     (S : RaftState) (h' : HardStateM) (L : Option SnapLoan) (es : List EntryM) (W : DurMaps)
     (D : RaftState) :
@@ -3190,12 +3191,21 @@ theorem rawReady_crash (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames)
     ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatch γ id g (readyDurable S h' L es) W ={E}=∗ ownDurGhost γ id D ∗ raftIdSlot γ id := by
   intro HE Htv Hpt
-  rcases Hpt with rfl | ⟨Ht, Hv, k, Hcut, rfl⟩ | ⟨snap, k, Hsn, Hcut, rfl⟩
+  rcases Hpt with rfl | ⟨Ht, Hv, k, Hcut, rfl⟩ | ⟨HTT, HT0, snap, k, Hsn, Hcut, rfl⟩
   · iintro #Hc Htok Hdur Hgv Hpb
     iapply raft_crash_enter E γ id S x q g _ W HE $$ Hc Htok Hdur Hgv Hpb
-  · rw [← RaftState.cutAtTV_self, ← Ht, ← Hv]
-    exact rawReady_crashTV E γ id x q g S h' L es W _ k HE Htv (Or.inl rfl) Hcut
-  · exact rawReady_crashTV E γ id x q g S h' L es W snap k HE Htv Hsn Hcut
+  · iintro #Hc Htok Hdur Hgv Hpb
+    unfold pendBatch
+    icases Hpb with ⟨%n, Hpa, #Hhd, -⟩
+    icases (pendBatchAt_E γ id g n (readyDurable S h' L es) W).1 $$ Hpa with ⟨%E0, Hpa⟩
+    imod raft_crash_cutQ E γ id S S x q g n (readyDurable S h' L es) W E0 h'.Commit'
+        (L.map (·.snap)) es k HE (by unfold readyDurable; rw [Ht, Hv]) Hcut
+      $$ Hc Htok Hdur Hgv Hpa Hhd [] with ⟨Htok, Hdur, -⟩
+    · ileft; ipureintro; rfl
+    imod raft_crash E γ id x HE $$ Hc Htok with Hslot
+    imodintro
+    iframe Hdur Hslot
+  · exact rawReady_crashTV E γ id x q g S h' L es W snap k HE Htv HTT HT0 Hsn Hcut
 
 end rawnodeReady
 

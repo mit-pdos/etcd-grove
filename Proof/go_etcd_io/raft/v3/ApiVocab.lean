@@ -255,13 +255,15 @@ entries `es`): the whole batch (`readyDurable`); a cut of landing point A (the `
 and the vote, its snapshot written iff it has one, part way through its entries where `CutOk` allows:
 `RaftState.cutAt`); or a point that writes the `Ready`'s term and vote (#67's term-first order: with
 its snapshot, if any, and part way through its entries where `CutOk` allows, or nothing but the hard
-state: `RaftState.cutAtTV`). -/
+state: `RaftState.cutAtTV`), for now only of a `Ready` that keeps the durable term, a non-zero one
+(the node API's `CrashOkTV`: a term change torn from its entries waits on a design decision). -/
 def ReadyCrashPt [GooseExts] (S : RaftState) (h' : HardStateM) (L : Option SnapLoan) (es : List EntryM)
     (D : RaftState) : Prop :=
   D = readyDurable S h' L es ∨
   (h'.Term' = S.term ∧ h'.Vote' = S.vote ∧
     ∃ k, CutOk S (L.map (·.snap)) es k ∧ D = S.cutAt (L.map (·.snap)) es k) ∨
-  (∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧ CutOk S snap es k ∧
+  (h'.Term' = S.term ∧ S.term ≠ W64 0 ∧
+    ∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧ CutOk S snap es k ∧
     D = S.cutAtTV h'.Term' h'.Vote' snap es k)
 
 /-- What the application sees of a `RawNode` (2026-10-09). -/

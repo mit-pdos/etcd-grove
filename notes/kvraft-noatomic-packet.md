@@ -208,13 +208,16 @@ lifetime premise (lean's `sn.t0 ≤ hs.Term`) now reads `sn.t0 ≤ raisedTerm �
       D = readyDurable S h' L es ∨                                     -- the whole batch
       (h'.Term' = S.term ∧ h'.Vote' = S.vote ∧ ∃ k, CutOk S (L.map (·.snap)) es k ∧
         D = S.cutAt (L.map (·.snap)) es k) ∨                           -- A's cuts
-      (∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧ CutOk S snap es k ∧
-        D = S.cutAtTV h'.Term' h'.Vote' snap es k)                     -- the term/vote points
+      (h'.Term' = S.term ∧ S.term ≠ W64 0 ∧                            -- the term/vote points,
+       ∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧     -- for now of a term-keeping
+         CutOk S snap es k ∧ D = S.cutAtTV h'.Term' h'.Vote' snap es k)  -- `Ready` (as `CrashOkTV`)
 
 the node API's `CutOkAt`/`CrashOkTV` restated over the `RawNode`'s data (`rs.dur`, `phsNext rs.phs h`, `L`, `es`), from
 the state before the batch (the RawNode API has no live cut). Proof: `rawReady_crash` (`InvRawnodeReady.lean`):
-`raft_crash_enter`; A's cut as the term/vote point at the durable state's own term and vote (`cutAtTV_self`);
-`raft_crash_cutQTV`, `raft_crash`, `raft_vacant_mint` (`rawReady_crashTV`). `DurTVLe` is the handout's last conjunct.
+`raft_crash_enter`; A's cut by `raft_crash_cutQ`, `raft_crash`; `raft_crash_cutQTV`, `raft_crash`, `raft_vacant_mint`
+(`rawReady_crashTV`). `DurTVLe` is the handout's last conjunct. The term/vote points are, for now, only those of a
+`Ready` that keeps the durable term, a non-zero one (S0's restriction of `CrashOkTV` and `raft_crash_cutQTV`: a term
+change torn from its entries breaks `durPers`' campaign link and closure, and waits on a design decision).
 
 **Why.** #67: Antithesis' driver writes a `Ready` term-first (hard state, entries, commit) as several durable writes;
 after a crash it needs to move raft's durable ghost to the point its storage kept, and to get the slot back for the

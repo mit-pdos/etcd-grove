@@ -90,7 +90,7 @@ and the batch's fragments `durFrags γ id W`, what `Advance` takes) and at role 
 Iris `∧`: the client fires one): the live one as before, and one at a crash (`crashed`, the arm's
 crash token `raftCrashTok`), which moves the durable half from `rs.dur` to a write point the storage
 kept (`ReadyCrashPt`: the whole batch, a cut of landing point A, or a point that writes the `Ready`'s
-term and vote, #67's term-first order) and gives the id's slot back (`raftIdSlot`), as the node API's
+term and vote, #67's term-first order, for now of a `Ready` that keeps the durable term) and gives the id's slot back (`raftIdSlot`), as the node API's
 crash laws do (`readyEnterAt_crash`/`_crashCut`/`_crashTV`). -/
 abbrev RawNode.Ready.spec : Prop :=
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (x : CrashNames) (rs : RNState) (q : Qp) (g : Nat),

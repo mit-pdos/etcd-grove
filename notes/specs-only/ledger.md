@@ -19,16 +19,19 @@ One entry per defect, newest first, in this format:
   term-first order, A's cuts) and restart from what the storage kept. The node API has such laws since A and S0
   (`readyEnterAt_crash`/`_crashCut`/`_crashTV`).
 - **Evidence.** `rawReady_crash` (`InvRawnodeReady.lean`) proves the crash law from the batch `Ready` cuts (`pendBatch`):
-  the whole batch by `raft_crash_enter`; a cut of A (the `Ready` keeps the term and vote) as the term/vote point at the
-  durable state's own term and vote (`RaftState.cutAtTV_self`); a term/vote point by `raft_crash_cutQTV`, `raft_crash`,
-  `raft_vacant_mint` (`rawReady_crashTV`). The `DurTVLe` it needs is `ownRawNodeReady_handout_at`'s last conjunct
+  the whole batch by `raft_crash_enter`; a cut of A (the `Ready` keeps the term and vote) by `raft_crash_cutQ`,
+  `raft_crash`; a term/vote point by `raft_crash_cutQTV`, `raft_crash`, `raft_vacant_mint` (`rawReady_crashTV`). The
+  `DurTVLe` it needs is `ownRawNodeReady_handout_at`'s last conjunct
   (until now dropped by `RawNode__ReadyAbs`/`TracedRawNodeReady`): no client premise.
 - **Proposed change.** `"Henter" ∷ (live ∧ crash)`, an Iris `∧` over the same queued batch (the client fires one): the
   live law unchanged; the crash law `∀ E q' D, ⌜↑(raftN γ) ⊆ E⌝ -∗ ⌜ReadyCrashPt rs.dur (phsNext rs.phs h) L es D⌝ -∗
   crashed -∗ raftCrashTok γ id x -∗ ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗ ownDurGhost γ id D ∗
   raftIdSlot γ id`, `ReadyCrashPt S h' L es D` := `D = readyDurable S h' L es` ∨ (A's cut: `h'`'s term and vote `S`'s,
-  `∃ k, CutOk S (L.map (·.snap)) es k ∧ D = S.cutAt (L.map (·.snap)) es k`) ∨ (a term/vote point: `∃ snap k, (snap =
-  L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧ CutOk S snap es k ∧ D = S.cutAtTV h'.Term' h'.Vote' snap es k`). Only crash
+  `∃ k, CutOk S (L.map (·.snap)) es k ∧ D = S.cutAt (L.map (·.snap)) es k`) ∨ (a term/vote point: `h'.Term' = S.term ∧ S.term
+  ≠ W64 0 ∧ ∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧ CutOk S snap es k ∧ D = S.cutAtTV h'.Term'
+  h'.Vote' snap es k`). The term/vote points are, for now, only those of a `Ready` that keeps the durable term (non-zero),
+  as the node API's `CrashOkTV` since S0's restriction (a term change torn from its entries breaks `durPers`'
+  `campLink`/campaign-map closure; it waits on a design decision). Only crash
   laws (S0's design: no live cut at the RawNode API; a client enters the batch whole, live). Clients project the live law
   (Antithesis' `node.drain`: `⟨Henter, -⟩`); no top-level statement changes.
 - **Decision.** Applied (S0's RawNode staging for #67, the S0 lead), 2026-11-30. The plan's `RawNode.Ready` gains the
