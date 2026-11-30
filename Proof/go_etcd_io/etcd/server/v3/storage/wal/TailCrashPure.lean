@@ -262,6 +262,44 @@ theorem getD_rep8 {i : Nat} (h : i < 8) : (List.replicate 8 (0#8)).getD i 0 = 0 
 theorem leToU64_zero8 : leToU64 (List.replicate 8 (0#8)) = 0#64 := by
   have := u64Le_to_word (W64 0); rw [u64Le_0] at this; exact this
 
+/-- A record of a type the WAL writes has at least two bytes (its `Type` field's tag and value):
+`dec_typ0` on a shorter encoding would read the record back with `Type` 0. -/
+theorem two_le_encRec {C : WalCodec} (hC : C.Ok) {r : WalRec} (ht : TypOk r)
+    (hfit : (C.encRec r).length < 2 ^ 56) : 2 ≤ (C.encRec r).length := by
+  apply Nat.le_of_not_lt; intro hlt
+  have h1 := hC.dec_typ0 r ht hfit
+  rw [List.set_eq_of_length_le (by omega), hC.dec_enc r hfit] at h1
+  injection h1 with h1
+  have h2 := congrArg WalRec.typ h1
+  simp only at h2
+  simp only [TypOk, h2] at ht; simp at ht
+
+theorem take_ext {img l : List w8} {p : Nat} (hp : p + l.length ≤ img.length)
+    (h : ∀ i, i < l.length → img.getD (p + i) 0 = l.getD i 0) : (img.drop p).take l.length = l := by
+  apply List.ext_getElem (by simp; omega)
+  intro i h1 h2
+  have := h i h2
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega),
+    List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h2] at this
+  simpa using this
+
+theorem frame_getD_core (d : List w8) {i : Nat} (hi : i < d.length) :
+    (frame d).getD (8 + i) 0 = d.getD i 0 := by
+  simp only [frame, List.append_assoc, List.getD_eq_getElem?_getD]
+  rw [List.getElem?_append_right (by rw [u64Le_length]; omega), u64Le_length,
+    List.getElem?_append_left (by omega), Nat.add_sub_cancel_left]
+
+/-- The frame of record bytes with their first two bytes set. -/
+theorem frame_set01 (d : List w8) (hd : 2 ≤ d.length) (b8 b9 : w8) :
+    frame ((d.set 0 b8).set 1 b9) = ((frame d).set 8 b8).set 9 b9 := by
+  simp only [frame, List.length_set, List.append_assoc]
+  rw [List.set_append_right _ _ (by rw [u64Le_length]; omega),
+    List.set_append_right _ _ (by rw [u64Le_length]; omega), u64Le_length,
+    List.set_append_left _ _ (by omega), List.set_append_left _ _ (by rw [List.length_set]; omega)]
+
+theorem set_getD_self (l : List w8) {i : Nat} (hi : i < l.length) : l.set i (l.getD i 0) = l := by
+  rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi, Option.getD_some, List.set_getElem_self]
+
 variable {C : WalCodec} {R : List WalRec} {Y : Nat → w8} {cs : Nat → Cands} {so z0 : Nat}
 
 /-- **A frame the reader accepts at a record boundary is the intended frame there** (see the file
