@@ -1285,6 +1285,62 @@ node's own `Progress` in the new progress map `prs` -- tracked, and outside the 
 def learnerOf (cfg : GSet w64) (prs : GMap w64 Loc) (id : w64) : Bool :=
   decide (id ∈ domSet prs ∧ id ∉ cfg)
 
+section step_func
+variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
+
+/-- Which of the three `stepX` functions `r.step` holds in each role. The `becomeX`
+functions assign these, and `Step` dispatches a message it does not handle inline
+through `r.step(m)`. (2026-11-30, T2 stage 2: moved before `PrvalsOk`, which reads it.) -/
+def stepFuncOf : PRole → GoFunc
+  | .follower => functions stepFollower []
+  | .candidate | .preCandidate => functions stepCandidate []
+  | .leader => functions stepLeader []
+
+/-- (2026-11-30, #66 tier 2, T2 stage 2: F2) **A leader that steps as one leads itself**: at the role
+`StateLeader` with `r.step = stepLeader`, `r.lead` is the node. A pure conjunct of `ownRaftPhys`
+(`InvRaftPhys.lean`). It reads neither `prvals` nor the log, so a wand that rebuilds `ownRaftPhys`
+at new `Progress` values (`switchToConfig`'s `Hback`) gives it back from the old state. With it
+`PrvalsOk`'s exemption `v = s.lead` is the node itself outside `becomeFollower` (which stores
+`r.step = stepFollower` before its `reset`, the window where the term moves under a leader). -/
+def HldOk (id : w64) (s : NState) : Prop :=
+  s.role = .leader → s.stepfn = stepFuncOf .leader → s.lead = id
+
+/-- `HldOk` depends on `role`, `stepfn` and `lead` only. -/
+theorem HldOk.of_fields {id : w64} {s s' : NState} (H : HldOk id s) (hr : s'.role = s.role)
+    (hf : s'.stepfn = s.stepfn) (hl : s'.lead = s.lead) : HldOk id s' := by
+  unfold HldOk at *; rw [hr, hf, hl]; exact H
+
+theorem HldOk.not_leader {id : w64} {s : NState} (h : s.role ≠ .leader) : HldOk id s :=
+  fun hl => absurd hl h
+
+end step_func
+
+section step_func_ne
+variable [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFunctions]
+variable [go_etcd_io.raft.v3.Assumptions]
+
+/-- (2026-11-30, #66 tier 2, T2 stage 2) **`r.step` tells a leader's function from the others'**:
+the context's `functions` resolve the three names to their generated bodies (`FuncUnfold`), which
+differ. What `becomeFollower`'s `r.step = stepFollower` before `reset` says to `PrvalsOk`/`HldOk`. -/
+theorem stepFuncOf_ne_leader {ro : PRole} (h : ro ≠ .leader) : stepFuncOf ro ≠ stepFuncOf .leader := by
+  intro hf
+  cases ro with
+  | follower =>
+    have e1 : #(functions stepFollower []) = stepFollower.impl := FuncUnfold.func_unfold
+    have e2 : #(functions stepLeader []) = stepLeader.impl := FuncUnfold.func_unfold
+    simp only [stepFuncOf] at hf
+    rw [hf, e2] at e1
+    simp [stepLeader.impl, stepFollower.impl] at e1
+  | candidate | preCandidate =>
+    have e1 : #(functions stepCandidate []) = stepCandidate.impl := FuncUnfold.func_unfold
+    have e2 : #(functions stepLeader []) = stepLeader.impl := FuncUnfold.func_unfold
+    simp only [stepFuncOf] at hf
+    rw [hf, e2] at e1
+    simp [stepLeader.impl, stepCandidate.impl] at e1
+  | leader => exact h rfl
+
+end step_func_ne
+
 /-! ### The leader's progress bound on a state (2026-10-16, stage R8a, D11) -/
 
 section prvals_ok
@@ -1437,14 +1493,6 @@ end prvals_ok
 
 section phys_state
 variable [GooseExts] [GoGlobalContext] [GoSemanticsFunctions]
-
-/-- Which of the three `stepX` functions `r.step` holds in each role. The `becomeX`
-functions assign these, and `Step` dispatches a message it does not handle inline
-through `r.step(m)`. -/
-def stepFuncOf : PRole → GoFunc
-  | .follower => functions stepFollower []
-  | .candidate | .preCandidate => functions stepCandidate []
-  | .leader => functions stepLeader []
 
 /-- The two functions `r.tick` holds once set: the method values `r.tickElection` (a
 non-leader's) and `r.tickHeartbeat` (a leader's). Which one is not tied to the role:

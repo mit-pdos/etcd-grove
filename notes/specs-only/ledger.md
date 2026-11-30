@@ -8,6 +8,22 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-30: `raft.reset.spec` and `stepFollower.spec` take "not a leader stepping as one" (#66 tier 2, T2 stage 2, step 2a)
+
+- **Spec.** `raft.reset.spec` (`Spec/go_etcd_io/raft/v3/raft__reset.lean`) gains `(s.role = .leader → s.stepfn ≠
+  stepFuncOf .leader)`; `stepFollower.spec` (`Spec/go_etcd_io/raft/v3/stepFollower.lean`) gains `s.role ≠ .leader` (its last
+  premise). RaftTla's and RaftNoAx's copies follow; `stepFollower.untracedTriple` restates it.
+- **Defect.** F2 (step 2) exempts the leader's own `Progress` as `v = s.lead` inside `PrvalsOk` (which has no `id`, and whose
+  text is in `switchToConfig.spec`'s `Hback`), so `ownRaftPhys` gains `HldOk id s` (a leader whose `r.step` is `stepLeader`
+  leads itself). `reset` stores `lead := None` and `stepFollower` stores `lead := m.From`; both specs allowed a leader with
+  `r.step = stepLeader`, where the store breaks `HldOk` (and, for `reset`, the term store breaks F2).
+- **Evidence.** `notes/kvraft-noatomic-packet.md`, T2, "Stage 2, step 2: the design corrected" (obstacles 2 and 3).
+- **Proposed change.** As above. Every caller is raft's own: `reset`'s are the `becomeX` (a non-leader, or `becomeFollower`
+  after its `r.step = stepFollower`, `stepFuncOf_ne_leader`); `stepFollower`'s are `raft.Step`'s arms at a follower (the
+  dispatch's `Hrole`, or the state after `becomeFollower`). Not seen outside raft.
+- **Decision.** Taken under the brief's exception (a premise of an internal raft function spec, raft's own callers only);
+  reported to the lead. Untrusted; no axiom or `sorry`.
+
 ## 2026-11-30: `stepLeader.spec` takes the append-response record `NGhost.ak` (#66 tier 2, T2 stage 2, approved option (b))
 
 - **Spec.** `stepLeader.spec` (`Spec/go_etcd_io/raft/v3/stepLeader.lean`) gains the premise

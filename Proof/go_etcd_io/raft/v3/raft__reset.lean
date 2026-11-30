@@ -155,7 +155,7 @@ theorem raft.reset.wp_proof
       raft.resetRandomizedElectionTimeout.spec (GF := GF) (hG := hG))
     (wp_raft_abortLeaderTransfer : raft.abortLeaderTransfer.spec (GF := GF) (hG := hG)) :
     raft.reset.spec (GF := GF) (hG := hG) := by
-  intro c V r id s term Hle
+  intro c V r id s term Hle Hrstep
   wp_start as Hphys
   -- `lastIndex()` does not wrap: the closure's `pr.Match = lastIndex()` is then `logLast`; and
   -- (stage R8a) the leader's progress bound of the values the `Visit` has not yet reset
@@ -175,7 +175,7 @@ theorem raft.reset.wp_proof
     iapply ownRaftPhysC_eq c r id _ _ ?_ $$ Hphys
     rw [ite_eq_right (Ne.symm Hif)]
   -- `lead := None`, `electionElapsed := 0`, `heartbeatElapsed := 0`
-  wp_apply raft.wp_store_leadC $$ Hphys as Hphys
+  wp_apply raft.wp_store_leadC (Hhl := by intro h hf; exact absurd hf (Hrstep h)) $$ Hphys as Hphys
   wp_apply raft.wp_store_electionElapsedC $$ Hphys as Hphys
   wp_apply raft.wp_store_heartbeatElapsedC $$ Hphys as Hphys
   wp_apply wp_raft_resetRandomizedElectionTimeout $$ [$Hphys] as Hphys

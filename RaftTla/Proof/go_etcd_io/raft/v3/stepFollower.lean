@@ -85,7 +85,7 @@ theorem stepFollower.wp_proof
     (wp_GetData : raftpb.Entry.GetData.spec (GF := GF) (hG := hG)) :
     stepFollower.spec (GF := GF) (hG := hG) := by
   -- (Q8 stage 1, slice 8) the gated specs, each arm consuming its gates; a `MsgSnap` untraced
-  intro nc c scfg r id s ml m ents sn rs sv cl G G' Hty Hri Hstz Hprop Happ Hhb Hrest Hsnap Hnors Hpinv Hidx Hxtr Hxs
+  intro nc c scfg r id s ml m ents sn rs sv cl G G' Hty Hri Hstz Hprop Happ Hhb Hrest Hsnap Hnors Hpinv Hidx Hxtr Hxs HnlF
   wp_start as H
   iNamed H
   ihave #Hinit := isInitialized_access $$ Hpkg
@@ -195,7 +195,7 @@ theorem stepFollower.wp_proof
     wp_auto
     wp_apply raft.wp_store_electionElapsedC $$ Hphys as Hphys
     wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
-    wp_apply raft.wp_store_leadC $$ Hphys as Hphys
+    wp_apply raft.wp_store_leadC (Hhl := fun h => absurd h HnlF) $$ Hphys as Hphys
     ihave Hga2 : ∀ (s1 : NState) (mm : Msg),
         ⌜HandleAppResult id ({ s with lead := m.From' } : NState) m ents (sendMsgs s1 [mm])⌝ -∗
         G s.outbox -∗ HookGateOpt ({ s with lead := m.From' } : NState).gh.tr r
@@ -228,7 +228,7 @@ theorem stepFollower.wp_proof
     wp_auto
     wp_apply raft.wp_store_electionElapsedC $$ Hphys as Hphys
     wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
-    wp_apply raft.wp_store_leadC $$ Hphys as Hphys
+    wp_apply raft.wp_store_leadC (Hhl := fun h => absurd h HnlF) $$ Hphys as Hphys
     ihave Hgh2 : G s.outbox -∗ HookGateOpt ({ s with lead := m.From' } : NState).gh.tr r
         (sendOutGate id { ({ s with lead := m.From' } : NState) with
             logst := { ({ s with lead := m.From' } : NState).logst with
@@ -283,7 +283,7 @@ theorem stepFollower.wp_proof
     wp_auto
     wp_apply raft.wp_store_electionElapsedC $$ Hphys as Hphys
     wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
-    wp_apply raft.wp_store_leadC $$ Hphys as Hphys
+    wp_apply raft.wp_store_leadC (Hhl := fun h => absurd h HnlF) $$ Hphys as Hphys
     ihave #Hcs : ksnCert (GF := GF) s.gh.sn (snapTrip sv sv.Metadata'.ConfState'.lists) $$ []
     · iunfold rcvSrc at Hcert
       icases Hcert with (%Hn | ⟨%sv', %Hsv', #Hc⟩)
@@ -526,7 +526,7 @@ theorem stepFollower.wp_proof
       wp_apply raft.wp_load_leadC $$ Hphys as Hphys
       wp_apply raft.wp_load_TermC $$ Hphys as Hphys
       wp_raft_logC
-      wp_apply raft.wp_store_leadC $$ Hphys as Hphys
+      wp_apply raft.wp_store_leadC (Hhl := fun h => absurd h HnlF) $$ Hphys as Hphys
       iapply HΦ $$ %GoInterface.nil %_ %false %c
       iframe Hphys
       simp only [Bool.false_eq_true, ↓reduceIte]
