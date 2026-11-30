@@ -84,6 +84,12 @@ theorem MainReady.wp_proof (cO : List GoString → IProp GF)
         by rw [ite_eq_left hk]]
     iunfold storeOrchShare at Harm
     icases Harm with ⟨%c, %Q, %E, %HE, Hap, Hseeds, Hcontract⟩
+    ihave #Pd : isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.dist $$ []
+    · iPkgInit
+    ihave Hcontract := storeContract_close c Q E addrsL
+      (isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.dist) $$ [Hcontract]
+    · iframe Pd Hcontract
+    iunfold storeContract at Hcontract
     have hsum : sint.Z (w.clients + w.watchers) = sint.Z w.clients + sint.Z w.watchers :=
       sum_nowrap _ _ hc hwt hsclt
     wp_if_destruct

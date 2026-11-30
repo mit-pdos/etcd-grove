@@ -131,20 +131,47 @@ def clusterShare (Γ : DistView) (epsL : List GoString) : IProp GF :=
   iprop(⌜Γ.auth = false⌝ ∗ membersAt (Gg := hG.goose_globalGS) epsL Γ ∗
     kvReadAu (Gg := hG.goose_globalGS) Γ.kv (fun _ => iprop(True)))
 
-/-- **The store orchestrator's share**: `RunStore.spec`'s precondition at `Γ` (see the file header). -/
+/-- **The store's contract** (`storeOrchShare`'s wand) at the configuration `c`, seed posts `Q` and mask `E`:
+after both seeds, the revision law and the API servers' contract `storeDoOk` for `StoreCodec()`'s codec, its
+triple under the precondition `P`. The start gives it at `P := isPkgInit dist` (the codec's own spec needs the
+package's fact, which exists only once the program initialized it); `storeContract_close` turns it into
+`RunStore.spec`'s form (`P := True`) where the package fact is known. -/
+def storeContract (c : StoreCfg GF DObj) (Q : GoString → KVState → IProp GF) (E : CoPset)
+    (addrsL : List GoString) (P : IProp GF) : IProp GF :=
+  iprop(∀ (r1 r2 : w64) (σ1 σ2 : KVState), Q kA σ1 -∗ Q kB σ2 -∗
+      ⌜uint.nat r1 = σ1.rev + 1 ∧ uint.nat r2 = σ2.rev + 1 ∧ 1 < uint.nat r1 ∧ uint.nat r1 < uint.nat r2⌝ ={⊤}=∗
+      ⌜uint.nat r2 < storeRevBound⌝ ∗ ∃ libState : linkv.PSet HSt Input → IProp GF,
+        libState (pMF (seedSharedL r1 r2) decOp).init ∗
+        {{ P }} (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreCodec)) (Val #()))
+        {{ (cd : github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec), RET #cd;
+            storeDoOk c (seedSharedL r1 r2) libState E addrsL cd }})
+
+/-- **The store orchestrator's share**: `RunStore.spec`'s precondition at `Γ` (see the file header), but the
+contract's codec triple under the package fact (`storeContract`). -/
 def storeOrchShare (Γ : DistView) (epsL addrsL : List GoString) : IProp GF :=
   iprop(∃ (c : StoreCfg GF DObj) (Q : GoString → KVState → IProp GF) (E : CoPset),
     ⌜(↑lintest.lintestN : CoPset) ⊆ ⊤ \ E⌝ ∗
     ([∗list] a ∈ addrsL, ∃ P Q, addrProto (Gg := hG.goose_globalGS) a P Q) ∗
     ([∗list] k ∈ [kA, kB], ⧗ 1 -∗ AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
       <{ etcdKV Γ.kv (kvOpStep (seedOp k) σ) ∗ ⌜kvRoom σ⌝, COMM Q k σ }>) ∗
-    (∀ (r1 r2 : w64) (σ1 σ2 : KVState), Q kA σ1 -∗ Q kB σ2 -∗
-      ⌜uint.nat r1 = σ1.rev + 1 ∧ uint.nat r2 = σ2.rev + 1 ∧ 1 < uint.nat r1 ∧ uint.nat r1 < uint.nat r2⌝ ={⊤}=∗
-      ⌜uint.nat r2 < storeRevBound⌝ ∗ ∃ libState : linkv.PSet HSt Input → IProp GF,
-        libState (pMF (seedSharedL r1 r2) decOp).init ∗
-        {{ True }} (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreCodec)) (Val #()))
-        {{ (cd : github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec), RET #cd;
-            storeDoOk c (seedSharedL r1 r2) libState E addrsL cd }}))
+    storeContract c Q E addrsL (isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.dist))
+
+/-- **The contract with the package fact known** (`RunStore.spec`'s form). -/
+theorem storeContract_close (c : StoreCfg GF DObj) (Q : GoString → KVState → IProp GF) (E : CoPset)
+    (addrsL : List GoString) (P : IProp GF) [Persistent P] :
+    P ∗ storeContract c Q E addrsL P ⊢ storeContract c Q E addrsL iprop(True) := by
+  iintro ⟨#HP, H⟩
+  iunfold storeContract at H
+  iunfold storeContract
+  iintro %r1 %r2 %σ1 %σ2 HA HB %Hr
+  imod H $$ HA HB %Hr with ⟨%Hb, %ls, Hls, #Ht⟩
+  imodintro
+  isplitr; · ipureintro; exact Hb
+  iexists ls
+  iframe Hls
+  imodintro
+  iintro %Φ - HΦ
+  iapply Ht $$ HP HΦ
 
 /-- **A workload orchestrator's share** (see the file header); `cO` is the compactor's (K11's). -/
 def wlShareK (cO : List GoString → IProp GF) (w : Workload) (epsL addrsL : List GoString) : IProp GF :=
