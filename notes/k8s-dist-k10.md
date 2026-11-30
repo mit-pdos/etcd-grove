@@ -940,3 +940,40 @@ derives an answer's revision bound from the store's state (`OutRevsBelow` is onl
    how much the firing must carry).
 3. No premise of an exported spec has changed; `kInvD` is stronger (inside, as decided); `Serve.spec`'s text is
    unchanged.
+
+## K10-22 (2026-11-30): HARD STOP at plan item 2: `OutRevsBelow`'s `rvOfMsgL` clause is false under `Serve.spec`'s premises
+
+No Lean changed. Checking the model lemma's cases before writing it: every clause of `OutRevsBelow storeRevBound x y`
+follows from the model's state (`ks.rv`, item revisions `≤ ks.rv`, the firing's `σ.rev + 1 < 2^61`) **except**
+`uint.nat (rvOfMsgL y.ErrMsg') < B` on a failed **UID** precondition (`invalidOutL`, `Err = 5`, `preMsgL`'s UID branch).
+
+**The case.** `parseRVD s` is `0` for `[]`, `bytesBE s` for 8 bytes, else none (Codec.lean:259). `preMsgL x o` on
+the UID branch is `"Precondition failed: UID in precondition: " ++ x.PreUID' ++ ", UID in object meta: " ++ o.UID'`.
+The pattern `rvPatL` has no `,` and the two fixed parts no `R`, so a match starts inside `x.PreUID'` (then the rest
+is `≥ 22` bytes: `rvOfMsgL = 0`) or inside the stored object's `o.UID'`. A stored UID `rvPatL ++ [0xff × 8]`
+(40 bytes: `InOk` only asks `x.UID'.length < 256`, so a `GenIn` `Create` may write it) and then a `Delete` with
+`HasPreUID`, `PreUID ≠` it, answers `y` with `rvOfMsgL y.ErrMsg' = 2^64 - 1`. So `⌜OutRevsBelow storeRevBound x y⌝`
+in `Serve.spec`'s post is false for that run (nothing in `kInOk`/`GenInA` or `kInvD` bounds stored UIDs).
+The rest is fine: on the RV branch `rvOfMsgL ∈ {0, o.ResourceVersion'}` for any `PreRV'` (a match inside `PreRV'`
+leaves `≥ 34` bytes; `preRVHeadL` has no match), the `preMsgL x o` clause reduces to it (`rvStr` injective; the
+UID and RV branches differ at byte 21), and the other fields are `ks.rv`, `ks.rv + 1`, item revisions, list
+revisions (`lOut`: `σ.rev` or `R ≤ σ.rev`), or `0`.
+
+**In the deployment it cannot happen** (`uidOf`: 2-byte UIDs; `withPre`: `PreUID` a cached object's), but
+`Serve.spec`'s premises do not say so. Options (need a decision; each changes an exported statement or Go):
+- (a) `InOk` gains `x.UID'.length < 40` (`uidOf`'s 2 suffice; `GenIn` is `Gen`'s post, so a stronger post there)
+  and `kInvDV` an invariant "every stored object's UID is shorter than 40" (kept by Create: `x.UID'`; Update: kept
+  or the zero object's; foreign writes: need checking: `okS` admits every change). Premise-side change: `kInOk`.
+- (b) `rvOfMsg` (export.go, our harness) reads only a message starting with `preRVHeadL` (the RV branch), else 0;
+  re-translate; `rvOfMsgL` changes with it; then the clause needs no UID fact. Smallest; changes Go and the
+  definition `rvOfMsgL` (`HistoryRevs`' spec vocabulary, `Spec/.../rvOfMsg.lean`).
+- (c) drop the clause from `OutRevsBelow` for the UID branch: `RecBelow`/`HistoryRevs` still record
+  `rvOfMsgL`, so the cache's bound breaks; not recommended.
+Recommendation: (b).
+
+### Handoff K10-22 (START HERE)
+
+1. Branch `k12a/2026-11-29`, head `807d11615b` + this notes commit; no Lean change since K10-21's build of record.
+2. Waiting on the coordinator's choice among (a)/(b)/(c) above. Then plan items 2 (model lemma; with (b), the
+   UID branch's `rvOfMsgL` is `0`), 1, 3, 4, 5 as in K10-20's list.
+3. No premise of an exported spec has changed; `Serve.spec`'s text is unchanged.
