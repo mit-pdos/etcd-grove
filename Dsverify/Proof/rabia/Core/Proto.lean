@@ -34,6 +34,7 @@ The network's protocols and the nodes' shares (interface, stages 1 and 2).
 module
 
 public import Dsverify.Proof.rabia.Core.Ghost
+public import Dsverify.Proof.rabia.examples.rabianet.Addrs
 public import GooseLang.Ext.Net.Proto
 public import Perennial.Ghost.MonoList
 
@@ -47,35 +48,13 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode model Net
 
 /-! ## Addresses -/
 
-/-- The number of server machines (the configuration's `n` of them run a server). -/
-def maxS : Nat := 5
-
-/-- The two decimal digits of `n < 100`. -/
-def digits2 (n : Nat) : GoString :=
-  [BitVec.ofNat 8 (48 + n / 10), BitVec.ofNat 8 (48 + n % 10)]
-
-/-- The kit's address with port `76nn` (`n < 100`): `127.0.0.1:76nn` (`kit.go`'s address lists;
-all the machines on one host, remote's deployment, as dsv-paxos's `74xx`). -/
-def kitAddr (n : Nat) : GoString := go!"127.0.0.1:76" ++ digits2 n
-
-/-- Server `k`'s proxy address (`ProxyAddrs()[k]`), network address (`NetAddrs()[k]`) and
-configuration address (`ServerConfAddrs()[k]`) (`k < maxS`). -/
-def proxyAddr (k : Nat) : GoString := kitAddr (1 + k)
-def netAddr (k : Nat) : GoString := kitAddr (11 + k)
-def cfgAddr (k : Nat) : GoString := kitAddr (21 + k)
-
-/-- Client machine `c`'s address for the orchestrator's calls (`ClientAddrs()[c]`, remote's
-`ServeClient`; its protocols are remote's) and its configuration address (`ClientConfAddrs()[c]`)
-(`c < nC`). -/
-def cliAddr (c : Nat) : GoString := kitAddr (31 + c)
-def cliCfgAddr (c : Nat) : GoString := kitAddr (41 + c)
+/- The deployment's addresses (`maxS`, `kitAddr`, `proxyAddr`, `netAddr`, `cfgAddr`, `cliAddr`,
+`cliCfgAddr`, `nC`, `serverAddrs`, `protoAddrs`) are in `examples/rabianet/Addrs.lean` (kitgen's
+`addrs_module`), so that the statement's definitions import no protocol vocabulary. -/
 
 /-- The handshake of a dialer with id `i` (`Command{CliId: i}`). -/
 def hsCmd (i : Nat) : CmdV := { cliId := BitVec.ofNat 32 i, cliSeq := 0, svrSeq := 0, commands := [] }
 def hsBytes (i : Nat) : List w8 := frame (encCmd (hsCmd i))
-
-/-- The number of clients. -/
-def nC : Nat := 6
 
 /-- A message's round by its type and phase (`0` the proposal, `2p` the state of phase `p ≥ 1`,
 `2p + 1` the vote of phase `p`); also the round a slot-queue notification stands for. -/
@@ -136,7 +115,6 @@ instance : Pos.Countable MsgV :=
     (fun m => (m.ty, m.phase, m.value, m.obj))
     (fun (a, b, c, d) => ⟨a, b, c, d⟩)
     (fun _ => rfl)
-
 
 /-! ## Messages' facts -/
 
@@ -305,15 +283,6 @@ def addrQ (γ : Names) (a : GoString) : Proto GF :=
     ((List.range nC).foldr (fun c P => if a = cliCfgAddr c then cfgQ else P) noneP)
 
 /-! ## The shared invariants and the shares -/
-
-/-- The 15 server addresses, node by node. -/
-def serverAddrs : List GoString :=
-  (List.range maxS).flatMap fun k => [proxyAddr k, netAddr k, cfgAddr k]
-
-/-- The addresses whose protocols the start sets: the server addresses and the client nodes'
-configuration addresses (the client nodes' `:7000` keep theirs unset: their claims of
-`config.Conf`; their request addresses are the harness's). -/
-def protoAddrs : List GoString := serverAddrs ++ (List.range nC).map cliCfgAddr
 
 /-- Everything shared, persistent: the facts' invariant, the broadcast logs', the established
 connections', the protocols of `protoAddrs`. -/

@@ -20,7 +20,7 @@ public import Dsverify.Proof.rabia.examples.rabianet.cmd.server2.Base
 public import Dsverify.Proof.rabia.examples.rabianet.cmd.server3.Base
 public import Dsverify.Proof.rabia.examples.rabianet.cmd.server4.Base
 public import Dsverify.Proof.rabia.examples.rabianet.cmd.server5.Base
-public import Dsverify.Proof.rabia.Core.Proto
+public import Dsverify.Proof.rabia.examples.rabianet.Addrs
 
 @[expose] public section
 
@@ -45,7 +45,7 @@ def system [GoGlobalContext] (σ : Nat → state) : List (Expr × state) :=
   [(boot cmd.orch.initialize' cmd.orch.main, σ 0), (boot cmd.client0.initialize' cmd.client0.main, σ 1), (boot cmd.client1.initialize' cmd.client1.main, σ 2), (boot cmd.client2.initialize' cmd.client2.main, σ 3), (boot cmd.client3.initialize' cmd.client3.main, σ 4), (boot cmd.client4.initialize' cmd.client4.main, σ 5), (boot cmd.client5.initialize' cmd.client5.main, σ 6), (boot cmd.server1.initialize' cmd.server1.main, σ 7), (boot cmd.server2.initialize' cmd.server2.main, σ 8), (boot cmd.server3.initialize' cmd.server3.main, σ 9), (boot cmd.server4.initialize' cmd.server4.main, σ 10), (boot cmd.server5.initialize' cmd.server5.main, σ 11)]
 
 /-- The deployment's addresses: the server machines' proxy, network and configuration addresses
-and the client machines' configuration addresses (`protoAddrs`, `Core/Proto.lean`), then the client
+and the client machines' configuration addresses (`protoAddrs`, `Addrs.lean`), then the client
 machines' addresses for the orchestrator's calls (`ClientAddrs()`). -/
 def rabiaKitAddrs : List GoString := protoAddrs ++ (List.range nC).map cliAddr
 
