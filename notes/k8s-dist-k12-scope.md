@@ -1320,3 +1320,27 @@ Options (internal only: no spec text, statement, axiom or trusted text; each nee
    `1 + receiptBound GF ≤ 1 + 2^48 ≤ 2^61`), `k8s_start` (D6 + K12b-16 (1)'s `clusterStartDC` arguments), D7, boots,
    `k8sBootNC_holds`.
 2. Branch head after this session: `e434facd4f` + this notes commit. No WIP under /shared/tmp/k12/ (nothing started past (1)).
+
+## K12b-18 plan (2026-11-30): option (T), the seed phase (decided by etcd-grove-03)
+
+Iris's `cinv` needs `CInvG GF`, which no `GF` here has (no `CInvG` in this repository or Perennial), so the
+cancelable invariant is built from a ghost variable, as `cinv`'s cancel needs only fractions: the token is
+`ghostVar γc q ()`, and the seed-phase invariant (new module `k8s/dist/SeedPhase.lean`, defs tier) is
+```
+inv (client.kvClientN .@ "seed") ((∃ v, ghostVar γs ½ v ∗ seedW v) ∨ ghostVar γc 1 ())
+seedW v := ∃ oA oB : Option KVState, ghostVar γA ½ oA ∗ ghostVar γB ½ oB ∗
+              lbOpt γsh fA oA ∗ lbOpt γsh fB oB ∗ ⌜seedRec regP σ₀ fA fB v oA oB⌝
+```
+(`f_k := kvOpStep (seedOp k)`, `lbOpt γsh f (some a) := monoListLbOwn γsh (f a).changes`; `seedRec` says which
+seeds fired, at which pre-states, in which order (`(f_first a).changes <+: b.changes`), and the view `v` after
+the last). Opening with a token fraction excludes the right disjunct (`q + 1 ≤ 1` false); cancelling with the
+whole token takes the left one and puts the token back.
+- The token split: `ghostVar γc 1 ()` at allocation, one half in each seed AU's private state (with that seed's
+  `ghostVar γk ½ none`); `Q k σ := ghostVar γc ½ () ∗ ghostVar γk ½ (some σ) ∗ monoListLbOwn γsh (f_k σ).changes
+  ∗ ⌜KVExt σ₀ σ ∧ kvRoom σ ∧ σ.rev - σ₀.rev + 1 < receiptBound GF⌝`.
+- The AU: `kvPfxP_au1HT`, `kvPfxP_au1HE` with the invariant above and the token fraction in the private state
+  (given back on abort, in the post on commit); the seed's step updates `γk` to `some σ` and `seedW`.
+- The wand: `Q kA σ1 ∗ Q kB σ2` gives the whole token; cancel; `γA`/`γB` agreement gives `oA = some σ1`,
+  `oB = some σ2`; `σ1.rev < σ2.rev` picks the A-then-B disjunct, so `v = pfxVH regP (f_B σ2)`,
+  `pfxVH regP σ2 = pfxVH regP (f_A σ1)`, `pfxVH regP σ1 = pfxVH regP σ₀`: regP's owner half at the seeded state,
+  for `kInvD_alloc`.
