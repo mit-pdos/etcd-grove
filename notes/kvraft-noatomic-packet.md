@@ -313,7 +313,8 @@ m.dst = id ∧ …⌝`), removed in stage 2 by `isMessage_msgF3`. `app_accept` m
 callers (to check).
 
 **Stage 1b, built (2026-11-30, second session; commits `a0fd9fecda`, `c4cd6ac379`).** No spec, top-level text,
-axiom, `sorry` or trusted code changed; nothing below is wired into `ownRaftGhost` yet.
+axiom, `sorry` or trusted code changed; wired into `ownRaftGhost` by step 2a (third session, below; the laws have
+since moved, item 1 of the remaining work says where).
 
 - `GhostState.lean` (before `ownLogGhost`): `ackFrag` (moved from `EnterCutLag`), `DNew D0 f`, `MsgCarries id L' f m`
   (the interim fourth case: `m.term = L'`, `m.dst = id`, `f` an entry of an `.app` or the id of a `.snap`), `msgF3 γ m`
@@ -336,23 +337,34 @@ axiom, `sorry` or trusted code changed; nothing below is wired into `ownRaftGhos
 
 **Remaining work of stage 1b (exact).**
 
-1. *The conjunct, without the ghost variable (step 2a; builds on its own).* `ownRaftGhost` gains `"#Hdw" ∷ durWit γ id
-   s` last; `ownRaftGhost_intro` gains the premise `durWit γ id s` last. Measured (scratch test, 2026-11-30): iris-lean's
-   `iapply … $$ specs` leaves an unspecified trailing premise as the **last** goal, after the bullets; `iexact` does
-   **not** see through `psendMsgs`/`padoptLeader` (`cutWitV … s.base` against `… (psendMsgs {s with …} []).base` fails),
-   so every rebuild needs `durWit_congr γ id s _ (by rfl) (by rfl) (…)` (`rfl` works). Sites: the 35
-   `ownRaftGhost_intro` calls of `Refinement.lean` (each: one more goal at the end, `iapply durWit_congr … $$ Hdw`, or
-   the step's law), the other intro calls (`Enter.lean` cut/restart/boot, `Facts.lean` alloc ×5, `GhostState.lean`,
-   `LemmasXt.lean` ×2, `StepGhostMode.lean`), and the ~95 unfold-and-rebuild sites (`iframe …` lists gain `Hdw`;
-   `grep -rn 'unfold ownRaftGhost\|iunfold ownRaftGhost'`). Per step: higherTerm/campaign raise the term
-   (`durWit_congr`, term `≤`); `propose`/`win`: `durWit_append_self` with the leader's `leadFull γ s.term (fp ++ log)`
-   from the new state's `ownLogGhost_lead_full` (and `PlogWf` lookups for the appended entries); `app_accept`:
-   `durWit_accept` (`plogMaybeAppend_mem … Happ`); `snap_restore`: `durWit_restore`; the cut (`ownRaftGhost_cutQ`):
-   output the old `durWit γ id s` (for stage 3's `cutWitV_cut`), rebuild with `durWit_reset S'` (its `DurFull` premise
-   is the cut's); boot/restart/alloc: `durWit_reset` against the started state (`raft_restart` already proves the
-   `DurFull`; alloc/boot from the bootstrap log, `RaftState.init`'s or the boot state's). The traced paths
-   (`Traced*.lean`, which rebuild `ownRaftGhost` themselves: RecvHb, RecvApp, RecvAppAcc, RecvLeadAccGates, RecvUTHb,
-   RecvUTResp, PropBundle, StartNode, NodeRun) need the same per-step reasoning as their untraced step.
+1. *The conjunct, without the ghost variable (step 2a): **done** (2026-11-30, third session, commit `3457bc791f`).*
+   `ownRaftGhost`'s last conjunct is `"#Hdw" ∷ durWit γ id s`, `ownRaftGhost_intro`'s last premise `durWit γ id s`.
+   The laws moved down (CutWitV imports `EnterCutLag`, above every step): the pure lemmas, `cutWitV_reset`/`_ext`/
+   `_append_self`, `witE_self`, `durWit_congr`/`_reset`/`_append_self` and the new `durWit_boot` and
+   `plogTermAt_full_mem` into `GhostState.lean` (end of `crash3`); `isMessage_snap_lead`, `witE_app`,
+   `cutWitV_accept`/`_restore`, `durWit_accept`/`_restore` into `Refinement.lean` (after `isMessage_app_inv`);
+   `CutWitV.lean` keeps `msgF3_app`/`_snap`, `witDis_elim`, `cutWitV_cut`. `durWit_append_self` takes the term `T`
+   (`s'.term = T`) so that `leadFull γ T X` matches the leader's fact. Per step: `durWit_congr` at every step keeping
+   the log and base (higherTerm: `Int.le_of_lt Hlt`; campaign: `word`); win (`ownRaftGhost_step_win_reg`'s last
+   phase) and propose: `durWit_append_self` with `Hfull2`/`HLf` (the new state's `leadFull`); `app_accept`:
+   `durWit_accept` (`plogMaybeAppend_mem … Happ`); `snap_restore`: `durWit_restore`; both now take `m.dst = id`
+   (second premise), which the dispatchers (`Refinement.lean`'s `StepC` one, `RefinementDyn.lean`'s `StepR` one) pass;
+   the cut (`ownRaftGhost_cutQ`): `durWit_reset S'` with the node's `fp` (`ownLogGhost_cmt`/`_wf` through
+   `persistent_entails_right`) and the cut's `DurFull`; `raft_restart`: `durWit_reset S` (its `HI1r`); `raft_start_boot`:
+   `durWit_boot` (against `{RaftState.init with ents := γ.reBoot}`). The same-state rebuilds (`Traced*`, `iframe …
+   Hrd Hdw`) and readers needed nothing else; no `Facts.lean` alloc site builds `ownRaftGhost`. **Tactic facts**
+   (corrects the earlier note): `durWit_congr γ id s _ (by rfl) …` does **not** work: the `by rfl` premise is elaborated
+   before `iapply` unifies the conclusion with the goal and assigns `?s' := s`; write the premises as `?_` and close them
+   after: `iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw` then `all_goals first | rfl | exact Int.le_refl _`. A
+   `ihave … := lemma $$ Hlg` consumes the spatial `Hlg` even for a pure conclusion; use
+   `icases persistent_entails_right (wand_entails (lemma …)) $$ Hlg with ⟨…, Hlg⟩`.
+   *Not done, for 2b/stage 3:* the cut does not yet output the old `durWit γ id s` (with `D0` free it carries
+   nothing; with the binding, `ownRaftGhost_cutQ` gives the old `cutWitV` against `rs.dur` for `cutWitV_cut`).
+   **The boot, a gap for 2b:** a booted node's `rs.dur` is `RaftState.init` (`raft_start_boot`'s `ownDurGhost γ id
+   RaftState.init`), but its log is the bootstrap log, whose entries are new to `init` and have no leader of term `1`
+   to witness them; 2a resets against the state holding them, which 2b's binding (`D0 = rs.dur`) does not allow. 2b
+   needs a boot case in `witE` (an entry of `γ.reBoot`: `isCommitted γ γ.reBoot`, `boot_facts`) or the cut-side lemma
+   to treat a bootstrap position as not new (the lag cut of the boot `Ready` restarts on a prefix of `γ.reBoot`).
 2. *The binding (step 2b).* `CrashNames.d : GName` (toList/toList_inj to eight names), allocated in `raft_arm`;
    `durWit` becomes `∃ D0, cview γ id CrashNames.d (1 : Qp).half D0 ∗ cutWitV … ∗ ⌜…⌝` (spatial); `ownRawNode`/
    `ownRawNodeAt` gain `cview γ id CrashNames.d (1 : Qp).half rs.dur` (a new last conjunct and `ownRawNode_intro_tr`
