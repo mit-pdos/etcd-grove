@@ -230,6 +230,18 @@ theorem outRevsBelow_kStep_next (eD eU : GoInterface) (x : Input) (ks : KSt DObj
     | omega
     | (have := hits _ _ ‹_›; omega)
 
+/-- **An unknown input's answer** (`otherL`) names only revisions below any positive `B` (K10-27, (e)). -/
+theorem outRevsBelow_otherL (B : Nat) (x : Input) (hB : 0 < B) : OutRevsBelow B x otherL := by
+  have h0 : uint.nat (W64 0) < B := by word
+  exact outRevsBelow_of_fields B x _ rfl rfl h0 h0 h0
+    (fun o h _ => absurd h.symm (preMsgL_ne_nil x o)) (by rw [show otherL.ErrMsg' = [] from rfl, rvOfMsgL_nil]; exact h0)
+
+/-- **A list above the store's revision** (`tooLargeL`) names only revisions below any positive `B`. -/
+theorem outRevsBelow_tooLargeL (B : Nat) (x : Input) (hB : 0 < B) : OutRevsBelow B x tooLargeL := by
+  have h0 : uint.nat (W64 0) < B := by word
+  exact outRevsBelow_of_fields B x _ rfl rfl h0 h0 h0
+    (fun o h _ => absurd h.symm (preMsgL_ne_nil x o)) (by rw [show tooLargeL.ErrMsg' = [] from rfl, rvOfMsgL_nil]; exact h0)
+
 end pure
 
 section abs
