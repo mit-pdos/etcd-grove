@@ -96,22 +96,23 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
     (wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.requestVote.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq c T li lt γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag⟩
+  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag, Hann⟩
   unfold mainOwnAt
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %mli, %lch, %γl, %bs, %cmp, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hstl,
     -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hccfg, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
   icases cfgAtIs_srvs γ s.log _ cfg $$ Hcfg with ⟨%ss, #Hss, %Hsok⟩
   unfold rvReq
   icases Hreq with ⟨⟨%HTe, %Hlie, %Hlte⟩, #Hhdr, #Hcand, #Hci⟩
+  iunfold reqAnn at Hann
+  icases Hann with ⟨#HannT, #HannV, -, -⟩
   ihave ⟨#HI, #Hvi⟩ := isRaft_proto r γ rc i $$ Hr
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   ipersist Hp
   iStructNamed Hp
   wp_apply wp_with_defer as %defer Hdefer
-  wp_apply wp_observe r γ rc i s _ tid $$ [$Hr $Htok] as ⟨-, Htok⟩
-  · iapply obsArg_other γ i s _ (mkOk_ne_leaderObs _ _ (by unfold RequestVoteRequest.ty RaftState.ty; simp))
-      (mkOk_not_raftState _ _ (by unfold RequestVoteRequest.ty RaftState.ty; simp))
+  wp_apply wp_observe r γ rc i s _ tid $$ [$Hr $Htok] as ⟨-, -, Htok⟩
+  · iapply (obsArgRole_other (st0 := W32 0)); unfold RequestVoteRequest.ty RaftState.ty; simp
   wp_apply wp_getRPCHeader r γ rc i $$ [$Hr] as %h0 #Hh0
   wp_apply wp_getCurrentTerm.1 r γ rc i s $$ [$HI $Htc $Hdur $Hs] as Hs
   irename «$r0» => Hrsp
@@ -224,7 +225,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
   wp_auto
   -- (4) a newer term: become a follower of it
   wp_join iprop(∃ (s1 : SState) (st1 : w32) (sst1 : StableAbs) (rv1 : RequestVoteResponse),
-      srvV rc s1 ∗ ⌜s1 = { s with term := T }⌝ ∗ ghostVar rc.names.state (1 : Qp).half st1 ∗
+      srvV rc s1 ∗ ⌜s1 = { s with term := T }⌝ ∗ ghostVar rc.dur.role (1 : Qp).half st1 ∗
       (⌜st1 ≠ stLeader⌝ ∨ leaderIs γ s1.term i ∗ (∃ m : Nat, pubOwn γ i s1.term m ∗ ⌜m ≤ a⌝) ∗
         ccfgOwn γ i s1.term (lastCfgIdx s1.log) ∗
         ∃ n0 : Nat, len0Is γ s1.term n0 ∗
@@ -242,9 +243,13 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
       · isplitr; · ipureintro; left; rfl
         iapply obsArg_state γ i s stFollower (by decide)
       ihave #HokT := termOk_of_candIs γ c T li lt $$ Hci
-      wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS] as ⟨Hs, Hpw, #HtlbT, HS, -⟩
+      wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst] as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
       · isplitl []
         · simp only [tpRes]; iexact HokT
+        isplitl []
+        · unfold pendAnn; iright; iexists c; iexact HannT
+        isplitl []
+        · unfold winElect; itrivial
         · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
       wp_join_done
       iexists _, stFollower, _, { rv with Term' := rq.Term' }
@@ -499,8 +504,10 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
   subst Hv10
   wp_auto
   -- (8) grant: the protocol step `grantVote` at `persistVote`
+  ihave #HaV : pendAnn rc.hk i { s with term := T } (.vote c li lt) $$ []
+  · unfold pendAnn; iright; iexact HannV
   wp_apply wp_persistVote r γ rc i { s with term := T } sst1 g rq.Term' cb c li lt
-    $$ [$Hr $Hs $Hpw $HS $Hcb $Hci] as ⟨Hs, Hpw, #Hvote, HS⟩
+    $$ [$Hr $Hs $Hpw $HS $Hcb $Hci $Hst $HaV] as ⟨Hs, Hpw, #Hvote, Hst, HS⟩
   · ipureintro; exact ⟨HTe, Hvlt, Hup⟩
   have Hvm2 : voteMatches (StableAbs.mk (sst1.ints.insert (go!"LastVoteTerm" : List w8) rq.Term')
       (sst1.bytes.insert (go!"LastVoteCand" : List w8) c))

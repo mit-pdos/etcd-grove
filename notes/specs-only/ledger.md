@@ -8,6 +8,111 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-30: the term/vote crash points of every `Ready` (`CrashOkTV`, `ReadyCrashPt`); `RaftNames.reVotes_zero` (#66 tier 2, T1)
+
+- **Spec.** The node API's vocabulary `NodeDriverState.CrashOkTV` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`) and the
+  RawNode API's `ReadyCrashPt`'s third case (`ApiVocab.lean`, and `RaftNoAx`'s own copy); the ghost names `RaftNames`
+  (`Protocol/Ghost.lean`, new field `reVotes_zero`). Plan: `SpecPlan/Spec/go_etcd_io/raft/v3/Api.lean` (`Durable.crashOk`).
+- **Defect.** S0 restricted the points that write a `Ready`'s term and vote to a `Ready` that keeps the durable term, a
+  non-zero one (`st'.hardState.Term' = st.durable.term ∧ st.durable.term ≠ 0`; `h'.Term' = S.term ∧ S.term ≠ 0`): after
+  lean 11e85fb3aa's campaign link and closure, a term change torn from its entries had no durable invariants (the link of a
+  self-campaign whose log is not yet durable; the closure of a term the node never closed). #67's term-first order writes
+  every `Ready` that way, term changes first of all.
+- **Evidence.** `durPersR_cut` (`Protocol/EnterCut.lean`) without the premises, through `durPersR_tail`: with the batch's
+  term's key unset in the entered maps, the cut closes it (`Prom.close`, pending) or, for a pending campaign of the term
+  (never sent), gives its invariants under the node's win mark (`durPersR`'s second disjunct), which `raft_vacant_mint`
+  mints at the next boot (`winMark`: the term's key in the node's winning-quorum map at the quorum `{0}`, which no win
+  has, since `0` has no vote history). `durPers`' link and closure fall back to `noLead` (another node leads the term, the
+  boot term, or the win mark); the leader-completeness laws' statements are unchanged.
+- **Proposed change.** `CrashOkTV st st' wp := wp.tv = true ∧ ∃ es L, …` (the two conjuncts dropped); `ReadyCrashPt`'s third
+  case `∃ snap k, …` (the two conjuncts dropped). Weaker premises of crash laws a client calls, so additive. `RaftNames`
+  gains `reVotes_zero : reVotes !! W64 0 = none`, proved at its constructions (`ownRaftGhost_alloc`'s from its
+  `W64 0 ∉ ids`, `RaftReadLend`'s fixed names); no allocation law's statement changes (the field is the names' own).
+- **Decision.** Option (a) approved by the coordinator (relayed by the #66 tier-2 lead), 2026-11-30. Untrusted; no axiom
+  or `sorry`.
+
+## 2026-11-30: the RawNode API's *enter* -- `RawNode.Ready`'s `Henter` a pair, live and at a crash (S0's RawNode staging, #67)
+
+- **Spec.** `Spec/`: `RawNode.Ready.spec` (`Spec/go_etcd_io/raft/v3/RawNode__Ready.lean`), `RawNode.Ready.form` (hence
+  `absSpec`, `apiSpec`; `Proof/go_etcd_io/raft/v3/RawNodeAbsSpecs.lean`), `RawNode.Ready.tracedTriple`
+  (`TracedRawNodeReady.lean`): `"Henter"`; vocabulary `ReadyCrashPt` (new, `ApiVocab.lean`). Plan:
+  `SpecPlan/Spec/go_etcd_io/raft/v3/RawNode__Ready.lean` (no crash law).
+- **Defect.** A `RawNode` client (Antithesis' driver) had only the live *enter*: no law for the durable state a crash
+  leaves while the `Ready`'s batch is written, so it could not write a `Ready` as several durable writes (#67's
+  term-first order, A's cuts) and restart from what the storage kept. The node API has such laws since A and S0
+  (`readyEnterAt_crash`/`_crashCut`/`_crashTV`).
+- **Evidence.** `rawReady_crash` (`InvRawnodeReady.lean`) proves the crash law from the batch `Ready` cuts (`pendBatch`):
+  the whole batch by `raft_crash_enter`; a cut of A (the `Ready` keeps the term and vote) by `raft_crash_cutQ`,
+  `raft_crash`; a term/vote point by `raft_crash_cutQTV`, `raft_crash`, `raft_vacant_mint` (`rawReady_crashTV`). The
+  `DurTVLe` it needs is `ownRawNodeReady_handout_at`'s last conjunct
+  (until now dropped by `RawNode__ReadyAbs`/`TracedRawNodeReady`): no client premise.
+- **Proposed change.** `"Henter" ∷ (live ∧ crash)`, an Iris `∧` over the same queued batch (the client fires one): the
+  live law unchanged; the crash law `∀ E q' D, ⌜↑(raftN γ) ⊆ E⌝ -∗ ⌜ReadyCrashPt rs.dur (phsNext rs.phs h) L es D⌝ -∗
+  crashed -∗ raftCrashTok γ id x -∗ ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗ ownDurGhost γ id D ∗
+  raftIdSlot γ id`, `ReadyCrashPt S h' L es D` := `D = readyDurable S h' L es` ∨ (A's cut: `h'`'s term and vote `S`'s,
+  `∃ k, CutOk S (L.map (·.snap)) es k ∧ D = S.cutAt (L.map (·.snap)) es k`) ∨ (a term/vote point: `h'.Term' = S.term ∧ S.term
+  ≠ W64 0 ∧ ∃ snap k, (snap = L.map (·.snap) ∨ (snap = none ∧ k = 0)) ∧ CutOk S snap es k ∧ D = S.cutAtTV h'.Term'
+  h'.Vote' snap es k`). The term/vote points are, for now, only those of a `Ready` that keeps the durable term (non-zero),
+  as the node API's `CrashOkTV` since S0's restriction (a term change torn from its entries breaks `durPers`'
+  `campLink`/campaign-map closure; it waits on a design decision). Only crash
+  laws (S0's design: no live cut at the RawNode API; a client enters the batch whole, live). Clients project the live law
+  (Antithesis' `node.drain`: `⟨Henter, -⟩`); no top-level statement changes.
+- **Decision.** Applied (S0's RawNode staging for #67, the S0 lead), 2026-11-30. The plan's `RawNode.Ready` gains the
+  crash law at its next pass.
+
+## 2026-11-30: raft's restart contract -- `StorageHolds`' lag disjunct; the restart's hard state (#66/#67 S0)
+
+- **Spec.** `Spec/`: `StorageHolds` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`), `RestartNode.spec`
+  (`Spec/go_etcd_io/raft/v3/RestartNode.lean`), `NewRawNode.restartSpec`/`restartAtSpec`/`restartAtApiSpec`, raft-internal
+  `NewRawNode.spec` (`raisedHs`, `Spec/go_etcd_io/raft/v3/newRaft.lean`). Plan: `SpecPlan/Spec/go_etcd_io/raft/v3/Model.lean`
+  (`StorageHolds`).
+- **Defect.** `StorageHolds` pinned the stored term and vote to `S`'s, so a storage whose entries are past its hard state's
+  term (entries written before the hard state, the crash between: #66's order) could not be restarted from, although
+  raft's step 1 (`newRaft`) restarts it at the log's last term with no vote.
+- **Evidence.** The restart proofs (`RestartNode.lean`, `RawNodeStart.lean`) under both disjuncts: the raised term and vote
+  are `S.term`, `S.vote` (the log's terms are at most `S.term`, `ownRaftGhost_terms_le`).
+- **Proposed change.** `StorageHolds`: `(σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote) ∨ (uint.Z σ.hs.Term' <
+  uint.Z (plogLast σ.base σ.ents).term' ∧ (plogLast σ.base σ.ents).term' = S.term ∧ S.vote = W64 0)`, the rest unchanged
+  (the old form kept as `StorageHoldsTV`, which clients' invariants now name). The restart specs' post: the driver's hard
+  state `σ.rhsAt S` (`σ.rhs` with `S`'s term and vote: what raft restarts at; `σ.rhs` under the first disjunct,
+  `rhsAt_of_tv`). `NewRawNode.spec`: no premise that the raise does not fire; post at `raisedHs`. No live or crash law of
+  the node API produces the lag disjunct yet (#66's order with a term change is T1's).
+- **Decision.** Applied with #66/#67 S0 (the tier-2 plan's section 1.3; the post's hard state a consequence of the code),
+  2026-11-30. The plan's `StorageHolds` converges at its next pass.
+  **Merge with lean 11e85fb3aa:** lean's lifetime law added `uint.Z sn.t0 ≤ uint.Z hs.Term'` to `newRaft.spec` and
+  `NewRawNode.spec` (raft-internal); it now reads `≤ raisedTerm (plogLast σ.prev σ.ents) hs`, the term `newRaft`
+  restarts at. `RestartNode` attaches its storage at `t0 := S.term` (until then the stored term, equal under the first
+  disjunct), so its post's `nodeStartTerm n S.term` holds under the lag disjunct too.
+
+
+## 2026-11-30: the node API's *enter* -- write points that write the term and vote, at a crash (#66/#67 S0)
+
+- **Spec.** `Spec/`: the node API (`Proof/go_etcd_io/raft/v3/InvNode.lean`): new `readyEnterAt_crashTV`; vocabulary
+  `NodeDriverState.CrashOkTV` (new), `NodeDriverState.cutState` (a `tv` branch: `RaftState.cutAtTV`, new),
+  `NodeDriverState.cutState_term` (now under `wp.tv = false`) (`NodeApiVocab.lean`, `Protocol/RaftState.lean`). Plan:
+  `SpecPlan/Spec/go_etcd_io/raft/v3/Api.lean` (`Durable.crashOk`).
+- **Defect.** A durable client could not write a `Ready`'s hard state (new term and vote, old commit) before its entries
+  (#67's term-first order, the Antithesis driver's Split): no restart state for the write that has the new term and vote
+  and not all of the entries (`/shared/tmp/i67-step0.md`).
+- **Evidence.** `durPersR_cut` (`Protocol/EnterCut.lean`) proves the durable invariants of every such point for a
+  `Ready` whose term and vote are past the durable state's (`DurTVLe`, now an internal fact of `readyEnterAt`, from the
+  node's `PhsOk`), with the batch's vote pending when it is new (`durPersR`: the vote and the campaign records before it,
+  not the acknowledgements, cannot be entered before the entries are durable, `EvSorted`); `raft_vacant_mint` enters the
+  pending vote at the vacancy after the crash.
+- **Proposed change.** Additive: the crash law `readyEnterAt_crashTV` moves the durable state from any recorded cut to a
+  point with `tv` (`CrashOkTV`: the `Ready`'s snapshot written iff it has one, or nothing but the hard state; part way
+  through the entries where `CutOk` allows). No live law reaches such a point: a client in this order enters the batch at
+  the write that completes the entries (`readyEnterAt_live`, the commit may lag) and calls nothing in between. Every A
+  law, `CutOkAt` and `raftState` unchanged; `cutState` unchanged at `tv = false`. #66's order with a term change (entries
+  durable, hard state not) stays unusable: `CutOkAt` keeps excluding it until T1. The plan's `Durable.crashOk` first case
+  stays specs-only for that case; its #67 case is now proved at the node API (the RawNode API's `RawNode.Ready.form` is not
+  staged yet).
+- **Decision.** Applied with #66/#67 S0 (coordinator-E: the pending vote, no premise), 2026-11-30.
+  **Merge with lean 11e85fb3aa (2026-11-30):** `durPers` gained the campaign link (`campLink`) and the campaign map's
+  closure. A term change torn from its entries is not supported by them: the link of a self-campaign whose log has
+  entries not yet durable, and the closure of a term the node never closed. So `CrashOkTV` is restricted to a `Ready`
+  that keeps the durable term, which must be non-zero (a vote at the same term). The term-changing points wait for the
+  link and closure to be relaxed for a node that can no longer lead its durable term; T1 waits for the same.
 ## 2026-11-29: `NewServer.specR` -- the `.snap.db` recovery restarts at the snapshot file's state, not the image's (row 3, R3-34 S2)
 
 - **Spec.** `Spec/go_etcd_io/etcd/server/v3/etcdserver/NewServerR.lean` (`NewServer.specR`), word for word in
@@ -27,6 +132,7 @@ One entry per defect, newest first, in this format:
   (#50 7258221404/7258317491). Untrusted; no axiom, `sorry` or top-level statement changes.
 
 ## 2026-11-29: `kvraft_robust` -- its program now writes a `Ready` split; the contract driver and its theorem retired (#64)
+
 
 - **Spec.** `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/TopLevelRobustness.lean`,
   `kvraft_robust.spec` (no SpecPlan counterpart), through `kvraftReplicaProgram` (`RunNode`, `Replica.run`); and the

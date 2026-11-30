@@ -3,9 +3,10 @@
 // Command machine is one machine of the traced deployment (package antithesis), for the runs of
 // examples/dsverify/hraftantithesis (tags antithesismachine and covmachine, the latter for disk.Describe: not in the kit's build):
 //
-//	machine server<i> DIR    server i (1..N) over its data directory DIR
-//	machine client<c>        client c (0..M-1): hraftnet.Client, unchanged
-//	machine collector FILE   the collector, its stream written to FILE
+//	machine server<i> DIR    server i (1..N) over its data directory DIR (ServerR, crash runs)
+//	machine server<i>        server i (1..N), the verified program's (Server: in-memory stores)
+//	machine client<c>        client c (0..M-1): the kit's client
+//	machine collector FILE   the collector, its stream also written to FILE (collector.FileDump)
 //	machine orch             the orchestrator
 //
 // The deployment is antithesis.NewDeployment(ANT_SERVERS, ANT_CLIENTS, ANT_PREVOTE=1); the
@@ -24,7 +25,6 @@ import (
 
 	"github.com/hashicorp/raft/examples/antithesis"
 	"github.com/hashicorp/raft/examples/antithesis/collector"
-	"github.com/hashicorp/raft/examples/hraftnet"
 	"github.com/hashicorp/raft/examples/hraftnet/disk"
 )
 
@@ -45,36 +45,42 @@ func main() {
 	w := os.Args[1]
 	switch {
 	case w == "orch":
-		antithesis.Orch(dep, uint64(envInt("ANT_OPS", 20)), uint64(envInt("ANT_WARM_MS", 500)),
+		antithesis.OrchRun(dep, uint64(envInt("ANT_OPS", 20)), uint64(envInt("ANT_WARM_MS", 500)),
 			uint64(envInt("ANT_ADMIN_MS", 1000)))
 		fmt.Println("orch: done")
 	case w == "collector" && len(os.Args) == 3:
-		s, err := collector.New(os.Args[2], collector.All{collector.NewSteps(), collector.NewChecker(dep.ServerNames(), dep.PreVote)})
+		d, err := collector.NewFileDump(os.Args[2])
 		if err != nil {
 			panic(err)
 		}
 		go func() {
 			for {
 				time.Sleep(time.Second)
-				fmt.Println("collector: " + collector.Stats(s))
+				fmt.Println("collector: " + d.Stats())
 			}
 		}()
-		if err := collector.Serve(dep.Collector, s); err != nil {
-			panic(err)
-		}
+		antithesis.Collect(dep, d)
+		panic("machine: the collector returned")
 	case strings.HasPrefix(w, "client"):
 		c, err := strconv.ParseUint(w[6:], 10, 64)
 		if err != nil {
 			panic(err)
 		}
-		hraftnet.Client(dep.Kit, c)
+		antithesis.Client(dep, c)
+	case strings.HasPrefix(w, "server") && len(os.Args) == 2:
+		i, err := strconv.ParseUint(w[6:], 10, 64)
+		if err != nil || i == 0 {
+			panic("machine: bad server " + w)
+		}
+		antithesis.Server(dep, i-1)
+		panic("machine: server returned")
 	case strings.HasPrefix(w, "server") && len(os.Args) == 3:
 		i, err := strconv.ParseUint(w[6:], 10, 64)
 		if err != nil || i == 0 {
 			panic("machine: bad server " + w)
 		}
 		fmt.Println("machine: " + w + " starts on " + os.Args[2] + ": " + disk.Describe(os.Args[2]))
-		antithesis.Server(dep, i-1, os.Args[2], tm)
+		antithesis.ServerR(dep, i-1, os.Args[2], tm)
 		panic("machine: server returned")
 	default:
 		panic("machine: no machine " + strings.Join(os.Args[1:], " "))

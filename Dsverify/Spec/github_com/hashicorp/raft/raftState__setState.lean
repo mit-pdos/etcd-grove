@@ -27,10 +27,10 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 /-- `(*raftState).setState`: The raw atomic store, called as `r.raftState.setState(s)` by `(*Raft).setState` (the receiver is the embedded `raftState`); the main goroutine owns the other half of the ghost variable. -/
 abbrev github_com.hashicorp.raft.raftState.setState.spec : Prop :=
   ∀ (r : Loc) (rc : RCtx GF) (st0 st : w32),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ stateCell r rc ∗ ghostVar rc.names.state (1 : Qp).half st0 ∗
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ stateCell r rc ∗ ghostVar rc.dur.role (1 : Qp).half st0 ∗
      ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ }}
     (App (Val ((r.[Raft, go!"raftState"]) @!! go.GoType.PointerType raftState.ty @!! go!"setState")) (Val #st))
-  {{ RET #(); ghostVar rc.names.state (1 : Qp).half st }}
+  {{ RET #(); ghostVar rc.dur.role (1 : Qp).half st }}
 
 end spec
 

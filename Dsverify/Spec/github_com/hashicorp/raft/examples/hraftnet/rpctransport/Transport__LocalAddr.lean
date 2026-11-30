@@ -25,8 +25,8 @@ open github_com.hashicorp.raft.examples.hraftnet.rpctransport
 
 /-- `t.LocalAddr()`: the server's address. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.LocalAddr.spec : Prop :=
-  ∀ (t : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (i : github_com.hashicorp.raft.proto.SID) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP i W C }}
+  ∀ (t : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (i : github_com.hashicorp.raft.proto.SID) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isTrans t γ snapP wa i W C }}
       (App (Val (t @!! go.GoType.PointerType Transport.ty @!! go!"LocalAddr")) (Val #()))
     {{ RET #(i : GoString); True }}
 

@@ -25,12 +25,12 @@ open github_com.hashicorp.raft.examples.hraftnet.rpctransport
 
 /-- `s.RequestPreVote(args, reply)`: as `AppendEntries`, for a pre-vote request. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.RequestPreVote.spec : Prop :=
-  ∀ (s : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (i : github_com.hashicorp.raft.proto.SID) (W : net.rpc.RpcWorld GF)
+  ∀ (s : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (i : github_com.hashicorp.raft.proto.SID) (W : net.rpc.RpcWorld GF)
     (C : net.rpc.CodecSpec GF) (args reply : Loc) (w : PreVoteReq) (v : PreVoteReqV) (c : github_com.hashicorp.raft.proto.SID) (T : Nat),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isRcv s γ snapP i W C ∗ args ↦ w ∗ preVoteReqOwn w (DFrac.own 1) v ∗ ⌜pvReqW v c T⌝ ∗
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isRcv s γ snapP wa i W C ∗ args ↦ w ∗ preVoteReqOwn w (DFrac.own 1) v ∗ ⌜pvReqW v c T⌝ ∗ (github_com.hashicorp.raft.ChanAnn.req (wa i) (.pv c T)) ∗
         reply ↦ (zeroValDef : PreVoteResp) }}
       (App (App (Val (s @!! go.GoType.PointerType RaftRPC.ty @!! go!"RequestPreVote")) (Val #args)) (Val #reply))
-    {{ RET #interface.nil; ∃ (w' : PreVoteResp) (r : PreVoteRespV), reply ↦ w' ∗ preVoteRespOwn w' (DFrac.own 1) r ∗ pvRespW γ r T }}
+    {{ RET #interface.nil; ∃ (w' : PreVoteResp) (r : PreVoteRespV), reply ↦ w' ∗ preVoteRespOwn w' (DFrac.own 1) r ∗ pvRespW γ r T ∗ wAnn (wa i) (.pv c T) r.failed r.granted (uint.nat r.term) }}
 
 end spec
 

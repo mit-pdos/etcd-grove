@@ -434,6 +434,10 @@ structure RaftNames where
   (`outObj`, `outEnt`, raft's `OutSet.lean`), its authority in the invariant `raftOutInv`, a third
   part of the commit invariant; elements persistent. -/
   out : GName
+  /-- **No node `0`** (2026-11-30, #66 tier 2, T1): the id `0`, which raft never gives a node, has no
+  vote history, so no quorum holding it wins (`winMark`). Allocation names the ids' maps only, and
+  takes `0` out of them (`ownRaftGhost_alloc*`'s `W64 0 ∉ ids`). -/
+  reVotes_zero : reVotes !! W64 0 = none
 
 /-- The configuration a step is taken at is the ghost state's (2026-10-14, reconfiguration
 stage B2): its incoming voters are `γ.reCfg` and it is not joint (learners, staged

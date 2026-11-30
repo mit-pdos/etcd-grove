@@ -2,7 +2,7 @@
 Ported from dsverify-lab examples/hraft/proof/HrVerify/Spec/github_com/hashicorp/raft/Raft__State.lean (241f27e).
 -/
 /-
-`raft.(*Raft).State`'s spec (raft-internal interface, notes/raft-iface.md). Some state.
+`raft.(*Raft).State`'s spec (raft-internal interface, notes/raft-iface.md). The role, exactly with a quarter of it (#68 H2 R6); some state otherwise.
 -/
 module
 
@@ -24,12 +24,17 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*Raft).State`: Some state. -/
+/-- `(*Raft).State`: (#68 H2 R6) with a quarter of the role (`roleW`: lent by the main goroutine to a write
+window or to an observer of a role change), the role itself; without, some state. -/
 abbrev github_com.hashicorp.raft.Raft.State.spec : Prop :=
-  ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID),
+  (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (st : w32),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗ roleW rc st }}
+    (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"State")) (Val #()))
+  {{ RET #st; roleW rc st }}) ∧
+  (∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"State")) (Val #()))
-  {{ (st : w32), RET #st; True }}
+  {{ (st : w32), RET #st; True }})
 
 end spec
 

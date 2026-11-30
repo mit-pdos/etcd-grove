@@ -152,8 +152,31 @@ only once its hard state is durable (README step 2: no message before it). (2026
 2026-11-29, #64: also a lower bound `S.wcommit`, the commit of the last batch that wrote the log,
 which the restart needed for I1 at its commit; since the campaign guard of the upstream
 stale-configuration fix (no two conf entries past `applied`) a restart needs no reconfiguration
-fact, `notes/decisions.md`, "A restart at any commit: the campaign guard instead of `wcommit`".) -/
+fact, `notes/decisions.md`, "A restart at any commit: the campaign guard instead of `wcommit`".)
+
+(2026-11-30, #66 tier 2, the lag disjunct) Or the stored term is below the stored log's last term
+(`plogLast σ.base σ.ents`: its last entry's, the base's on an empty log), which is `S`'s, and `S` has
+no vote: entries of a new term written before the hard state of that term, which `newRaft`'s step 1
+raises to (`raisedTerm`, `raisedVote`: the term the last entry's, no vote). Until then the stored
+term and vote were `S`'s, which a client that writes a term or vote change with (or before) its
+entries keeps (`StorageHoldsTV`). -/
 def StorageHolds (S : RaftState) (σ : StorContents) : Prop :=
+  uint.Z S.base.index' ≤ uint.Z σ.base.index' ∧
+  plogTermAt S.base S.ents σ.base.index' = some σ.base.term' ∧
+  σ.ents = S.entsFrom σ.base ∧
+  ((σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote) ∨
+    (uint.Z σ.hs.Term' < uint.Z (plogLast σ.base σ.ents).term' ∧
+      (plogLast σ.base σ.ents).term' = S.term ∧ S.vote = W64 0)) ∧
+  σ.b ≤ uint.nat S.commit ∧ σ.commit ≤ uint.nat S.commit ∧
+  (∀ sv, σ.snap = some sv →
+    σ.b ≤ uint.nat sv.Metadata'.Index' ∧ uint.nat sv.Metadata'.Index' ≤ uint.nat S.commit) ∧
+  (S.base.index' ≠ σ.base.index' → σ.snap.isSome)
+
+/-- (2026-11-30) **The term-and-vote form of `StorageHolds`**: `StorageHolds` with the stored term
+and vote `S`'s (its form until 2026-11-30), what a client keeps that writes a `Ready` changing the
+term or the vote atomically (kvraft, the Antithesis harness). It implies `StorageHolds`
+(`StorageHoldsTV.holds`). -/
+def StorageHoldsTV (S : RaftState) (σ : StorContents) : Prop :=
   uint.Z S.base.index' ≤ uint.Z σ.base.index' ∧
   plogTermAt S.base S.ents σ.base.index' = some σ.base.term' ∧
   σ.ents = S.entsFrom σ.base ∧
@@ -162,6 +185,32 @@ def StorageHolds (S : RaftState) (σ : StorContents) : Prop :=
   (∀ sv, σ.snap = some sv →
     σ.b ≤ uint.nat sv.Metadata'.Index' ∧ uint.nat sv.Metadata'.Index' ≤ uint.nat S.commit) ∧
   (S.base.index' ≠ σ.base.index' → σ.snap.isSome)
+
+theorem StorageHoldsTV.holds {S : RaftState} {σ : StorContents} (h : StorageHoldsTV S σ) :
+    StorageHolds S σ := by
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
+  exact ⟨h1, h2, h3, .inl ⟨h4, h5⟩, h6, h7, h8, h9⟩
+
+/-- (2026-11-30) **The hard state raft restarts at** on a storage holding `S`: the stored one at the
+restart commit (`σ.rhs`), with `S`'s term and vote (the stored ones, or under `StorageHolds`' lag
+disjunct those `newRaft` raises to). -/
+def StorContents.rhsAt (σ : StorContents) (S : RaftState) : HardStateM :=
+  { σ.rhs with Term' := S.term, Vote' := S.vote }
+
+theorem StorContents.rhsAt_commit (σ : StorContents) (S : RaftState) :
+    (σ.rhsAt S).Commit' = σ.rhs.Commit' := rfl
+
+theorem StorContents.rhsAt_term (σ : StorContents) (S : RaftState) : (σ.rhsAt S).Term' = S.term := rfl
+
+theorem StorContents.rhsAt_vote (σ : StorContents) (S : RaftState) : (σ.rhsAt S).Vote' = S.vote := rfl
+
+/-- With the stored term and vote `S`'s, the hard state raft restarts at is `σ.rhs`. -/
+theorem StorContents.rhsAt_of_tv {σ : StorContents} {S : RaftState} (ht : σ.hs.Term' = S.term)
+    (hv : σ.hs.Vote' = S.vote) : σ.rhsAt S = σ.rhs := by
+  unfold StorContents.rhsAt; rw [← ht, ← hv]; rfl
+
+theorem StorageHoldsTV.rhsAt {S : RaftState} {σ : StorContents} (h : StorageHoldsTV S σ) :
+    σ.rhsAt S = σ.rhs := StorContents.rhsAt_of_tv h.2.2.2.1 h.2.2.2.2.1
 
 /-- (2026-11-29) **The hard-state-first form of `StorageHolds`**: what a client whose stored commit
 never falls below its base keeps (it writes the hard state that covers a snapshot before, or with,
@@ -181,12 +230,12 @@ def StorageHoldsHF (S : RaftState) (σ : StorContents) : Prop :=
 theorem StorageHoldsHF.holds {S : RaftState} {σ : StorContents} (h : StorageHoldsHF S σ) :
     StorageHolds S σ := by
   obtain ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
-  exact ⟨h1, h2, h3, h4, h5, Nat.le_trans h6 h7, h7,
+  exact ⟨h1, h2, h3, .inl ⟨h4, h5⟩, Nat.le_trans h6 h7, h7,
     fun sv hs => ⟨(h8 sv hs).1, Nat.le_trans (h8 sv hs).2 h7⟩, h9⟩
 
-/-- A `StorageHolds` whose stored commit is at least the base, and whose snapshot is at most the
+/-- A `StorageHoldsTV` whose stored commit is at least the base, and whose snapshot is at most the
 stored commit, is the hard-state-first form. -/
-theorem StorageHoldsHF.of_holds {S : RaftState} {σ : StorContents} (h : StorageHolds S σ)
+theorem StorageHoldsHF.of_holds {S : RaftState} {σ : StorContents} (h : StorageHoldsTV S σ)
     (hb : σ.b ≤ σ.commit)
     (hs : ∀ sv, σ.snap = some sv → uint.nat sv.Metadata'.Index' ≤ σ.commit) :
     StorageHoldsHF S σ := by
@@ -231,11 +280,15 @@ def WritePt.le (wp wp' : WritePt) : Prop :=
 /-- (#66 landing point A) **The durable state at a write point** of the `Ready` that took the loop
 from `st` to `st'` (busy with its entries and snapshot's loan): the batch cut there
 (`RaftState.cutAt`: its snapshot, if written, and its first `k` entries, the term and vote
-`st`'s). At `WritePt.init`, `st.durable`. -/
+`st`'s; 2026-11-30, S0: with `tv`, the `Ready`'s term and vote, `RaftState.cutAtTV`). At
+`WritePt.init`, `st.durable`. -/
 def NodeDriverState.cutState (st st' : NodeDriverState) (wp : WritePt) : RaftState :=
   match st'.handling with
   | some (es, L) =>
-    st.durable.cutAt (if wp.snap then L.map (·.snap) else none) es wp.k
+    if wp.tv then
+      st.durable.cutAtTV st'.hardState.Term' st'.hardState.Vote'
+        (if wp.snap then L.map (·.snap) else none) es wp.k
+    else st.durable.cutAt (if wp.snap then L.map (·.snap) else none) es wp.k
   | none => st.durable
 
 theorem NodeDriverState.cutState_init (st st' : NodeDriverState) :
@@ -243,13 +296,11 @@ theorem NodeDriverState.cutState_init (st st' : NodeDriverState) :
   unfold NodeDriverState.cutState WritePt.init
   split <;> simp [RaftState.cutAt]
 
-theorem NodeDriverState.cutState_term (st st' : NodeDriverState) (wp : WritePt) :
-    (st.cutState st' wp).term = st.durable.term := by
-  unfold NodeDriverState.cutState RaftState.cutAt
+theorem NodeDriverState.cutState_term (st st' : NodeDriverState) (wp : WritePt)
+    (Htv : wp.tv = false) : (st.cutState st' wp).term = st.durable.term := by
+  unfold NodeDriverState.cutState
   split
-  · split
-    · rfl
-    · split <;> rfl
+  · rw [Htv]; exact RaftState.cutAt_term _ _ _ _
   · rfl
 
 /-- (#66 landing point A) **A write point the durable state may be cut at**: the `Ready` keeps
@@ -261,6 +312,24 @@ def NodeDriverState.CutOkAt (st st' : NodeDriverState) (wp : WritePt) : Prop :=
   wp.tv = false ∧ st'.hardState.Term' = st.durable.term ∧ st'.hardState.Vote' = st.durable.vote ∧
   ∃ es L, st'.handling = some (es, L) ∧ wp.snap = L.isSome ∧
     CutOk st.durable (L.map (·.snap)) es wp.k
+
+/-- (2026-11-30, #66/#67 S0) **A write point that writes the `Ready`'s term and vote, which a crash
+may leave** (#67's term-first order: the hard state with the new term and vote and the old commit
+first, then the entries, then the commit): its snapshot written iff the `Ready` has one, or nothing but
+the hard state; part way through its entries where `CutOk` allows. Only a crash moves the durable state
+there (`readyEnterAt_crashTV`). (2026-11-30, #66 tier 2: of every `Ready`, term changes included; a
+campaign of the new term pending at the point, never sent, is the node's, which the next boot marks
+as never won, `winMark`.) The
+`Ready`'s vote, at such a point, is not yet entered (an
+acknowledgement of an earlier term may precede it in the batch, its entries not written), and the next
+boot enters it. A client writing in this order needs no live law between the writes: it enters the
+batch at the write that holds all its entries (`readyEnterAt_live`; the commit may lag), and after a
+crash moves the durable state from its last recorded point to the one the storage kept. -/
+def NodeDriverState.CrashOkTV (st st' : NodeDriverState) (wp : WritePt) : Prop :=
+  wp.tv = true ∧
+  ∃ es L, st'.handling = some (es, L) ∧
+    (wp.snap = L.isSome ∨ (wp.snap = false ∧ wp.k = 0)) ∧
+    CutOk st.durable (if wp.snap then L.map (·.snap) else none) es wp.k
 
 /-- (2026-11-01, durability stage II (m); kvdurable's G4, G7–G10, G14, G17) **What a `Ready` is
 past, and within**, at the loop's state `st`, by its snapshot's loan: the commit index does not move

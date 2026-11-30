@@ -1340,7 +1340,7 @@ theorem RawNode.acceptReady.wp_proof
       unfold hsOf; rw [Hcm']; rfl
     have Hpn : rsN.phs = hsOf s := Hhseq
     refine ⟨by rw [Hhs', Hpn]; exact HsLe.refl _, by rw [Hhs']; exact Hphs.2.1, fun _ => ?_,
-      fun sid hs hn => ?_⟩
+      fun sid hs hn => ?_, ?_⟩
     · rw [Hpn]
       show uint.Z s.logst.committed < _
       have h1 := Hwf2.1.2.2
@@ -1359,6 +1359,11 @@ theorem RawNode.acceptReady.wp_proof
         rw [(Hrdp.2 l hl).2.1] at hs'
         obtain rfl := Option.some.inj hs'
         exact hn l hl rfl
+    · -- (2026-11-30, S0) the durable state the next batch is cut from: this one's hard state
+      show DurTVLe (readyDurable rs.dur (phsNext rs.phs hrd) L (nextUnstable s.logst))
+        (hsOf (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))).Term'
+        (hsOf (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))).Vote'
+      rw [Hhs', ← Hpn]; exact DurTVLe.readyDurable _ _ _ _
   iframe Htoks
   isplitl
   rotate_left

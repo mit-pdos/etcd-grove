@@ -46,7 +46,7 @@ variable [GooseExts]
 /-- **A disk's `StorageHolds` pins raft's durable state**: its base `base0` (no snapshot: the disk's
 base is `base0` and the durable base is at most it), its entries the disk's log, its term and vote the
 disk's. -/
-theorem storageHolds_disk {D : RaftState} {dk : AntSim.DurW} (h : StorageHolds D (diskContents dk)) :
+theorem storageHolds_disk {D : RaftState} {dk : AntSim.DurW} (h : StorageHoldsTV D (diskContents dk)) :
     D.base = base0 ∧ D.ents = dk.log ∧ D.term = dk.term ∧ D.vote = dk.vote := by
   obtain ⟨h1, h2, h3, h4, h5, -⟩ := h
   simp only [diskContents, base0_index] at h1 h2 h3 h4 h5
@@ -132,7 +132,7 @@ theorem diskContents_rhs (dk : AntSim.DurW) : (diskContents dk).rhs = (diskConte
 /-- **The restart state is the Sim's `RestartR`** at the disk `dk`, nothing applied, the initial
 configuration. -/
 theorem startR_restart (dec : CCDec) (R : AntSim.RunCfg) {D : RaftState} {dk : AntSim.DurW}
-    (h : StorageHolds D (diskContents dk)) : AntSim.RestartR dec R dk 0 R.c0 (startR R D dk) := by
+    (h : StorageHoldsTV D (diskContents dk)) : AntSim.RestartR dec R dk 0 R.c0 (startR R D dk) := by
   obtain ⟨-, -, ht, hv⟩ := storageHolds_disk h
   have h3 := h.2.2.1
   simp only [diskContents] at h3
@@ -142,7 +142,7 @@ theorem startR_restart (dec : CCDec) (R : AntSim.RunCfg) {D : RaftState} {dk : A
 
 /-- The restart state's log terms are at most its term, when the disk's are. -/
 theorem startR_logTerms (R : AntSim.RunCfg) {D : RaftState} {dk : AntSim.DurW}
-    (h : StorageHolds D (diskContents dk)) (ht : ∀ e ∈ dk.log, uint.Z e.Term' ≤ uint.Z dk.term) :
+    (h : StorageHoldsTV D (diskContents dk)) (ht : ∀ e ∈ dk.log, uint.Z e.Term' ≤ uint.Z dk.term) :
     AntSim.LogTermsLe (startR R D dk).p := by
   obtain ⟨r1, -, -, r4, -⟩ := startR_restart default R h
   intro e he
@@ -213,7 +213,7 @@ def addLogQ (R : AntSim.RunCfg) (l : List EntryM) (G0 G : AntSim.RaftFacts) : Pr
 disk's log added): the view restarted (`NodeView.boot`), nothing sent. -/
 theorem bootR_hstep (R : AntSim.RunCfg) (dec : CCDec) (j : Fin R.N) (v : AntSim.NodeView) (D : RaftState)
     (dk : AntSim.DurW) (hre : R.drv.restarts = true) (hal : v.alive = false) (hd : DiskRel v dk)
-    (hsh : StorageHolds D (diskContents dk)) (hlt : ∀ e ∈ dk.log, uint.Z e.Term' ≤ uint.Z dk.term)
+    (hsh : StorageHoldsTV D (diskContents dk)) (hlt : ∀ e ∈ dk.log, uint.Z e.Term' ≤ uint.Z dk.term)
     (hinm : ∀ S V net xnet, AntSim.AntSimD R dec S V net xnet → AntSim.InMask AntSim.mskB2 R net xnet) :
     ∀ (evs : List AntCheck.Event) (S : AntCheck.State) (V : Fin R.N → AntSim.NodeView)
       (net : List Msg) (xnet : List XMsg) (G0 G : AntSim.RaftFacts),
@@ -329,21 +329,21 @@ def StartStep (R : AntSim.RunCfg) (dec : CCDec) (j : Fin R.N) (v v' : AntSim.Nod
 
 /-- A start view's full log is the disk's. -/
 theorem startView_full {R : AntSim.RunCfg} {D : RaftState} {dk : AntSim.DurW} {v : AntSim.NodeView}
-    (h : StartView R D dk v) (hsh : StorageHolds D (diskContents dk)) : v.r.full = dk.log := by
+    (h : StartView R D dk v) (hsh : StorageHoldsTV D (diskContents dk)) : v.r.full = dk.log := by
   rw [h.1]
   obtain ⟨-, -, -, r4, -, r6, -⟩ := startR_restart default R hsh
   unfold RState.full; rw [r6, r4]; rfl
 
 /-- A start view is normal (`nodeOwnB2HD`'s `ViewNormal`). -/
 theorem startView_normal {R : AntSim.RunCfg} {D : RaftState} {dk : AntSim.DurW} {v : AntSim.NodeView}
-    (h : StartView R D dk v) (hsh : StorageHolds D (diskContents dk)) : ViewNormal v := by
+    (h : StartView R D dk v) (hsh : StorageHoldsTV D (diskContents dk)) : ViewNormal v := by
   refine ⟨?_, fun m hm => ?_⟩
   · rw [startView_full h hsh]; exact h.2.2.2.2.2.2.2.2.2.2.2.2.2.2
   · rw [h.2.2.2.2.2.1] at hm; cases hm
 
 /-- A start view's role is a follower's. -/
 theorem startView_role {R : AntSim.RunCfg} {D : RaftState} {dk : AntSim.DurW} {v : AntSim.NodeView}
-    (h : StartView R D dk v) (hsh : StorageHolds D (diskContents dk)) : AntSim.roleS v = go!"follower" := by
+    (h : StartView R D dk v) (hsh : StorageHoldsTV D (diskContents dk)) : AntSim.roleS v = go!"follower" := by
   obtain ⟨-, -, -, -, -, -, -, r8, -⟩ := startR_restart default R hsh
   unfold AntSim.roleS AntSim.NodeView.ps
   rw [h.2.2.2.2.2.2.2.2.2.2.1, h.1, r8]; rfl
@@ -358,7 +358,7 @@ after it, raft's durable state `D` at it (`StorageHolds`), the disk's numbers an
 the node runs from, and the `boot` report's Sim step at the facts' extension `Q`. -/
 def StartPlan (R : AntSim.RunCfg) (dec : CCDec) (j : Fin R.N) (v : AntSim.NodeView) (D : RaftState)
     (dk : AntSim.DurW) (v' : AntSim.NodeView) (Q : AntSim.RaftFacts → AntSim.RaftFacts → Prop) : Prop :=
-  StorageHolds D (diskContents dk) ∧ AntSim.LogIdx dk.log ∧ (∀ e ∈ dk.log, uint.Z e.Term' ≤ uint.Z dk.term) ∧
+  StorageHoldsTV D (diskContents dk) ∧ AntSim.LogIdx dk.log ∧ (∀ e ∈ dk.log, uint.Z e.Term' ≤ uint.Z dk.term) ∧
     uint.Z dk.term < 2 ^ 61 ∧ (dk.log.length : Int) < 2 ^ 61 ∧ uint.Z dk.commit ≤ dk.log.length ∧
     AntSim.BootLen R dk.log ∧ StartView R D dk v' ∧ StartStep R dec j v v' Q (startEv R (AntSim.nodeId j) dk)
 
@@ -451,7 +451,7 @@ theorem raftState_diskNums (h_dl : raftState_durLog.law (GF := GF))
     (h_bp : rnBudget_persistent.law (GF := GF) (hG := hG))
     (h_tlp : rnTermLB_persistent.law (GF := GF) (hG := hG))
     (γ : Cluster) (id : w64) (D : RaftState) (dk : AntSim.DurW)
-    (hsh : StorageHolds D (diskContents dk)) (hboot : γ.raftNames.reBoot.length ≤ 1)
+    (hsh : StorageHoldsTV D (diskContents dk)) (hboot : γ.raftNames.reBoot.length ≤ 1)
     (hfit : antRunFits GF) :
     raftState (GF := GF) γ id D ⊢ |={⊤}=>
       ⌜AntSim.LogIdx dk.log ∧ (∀ e ∈ dk.log, uint.Z e.Term' ≤ uint.Z dk.term) ∧

@@ -171,7 +171,7 @@ theorem node.start.wp_proofB2
       iunfold nodeDownRaft at Hdr0
       icases Hdr0 with ⟨Hvac, Hrs, -, -, -⟩
       imod nodeVacant_arm γ.raft (AntSim.nodeId j) ⊤ $$ Hvac with ⟨%x, Hvac, -⟩
-      have Hsh : StorageHolds (downDur γ.R) (diskContents (startDur γ.R)) := start_storageHolds γ.R _ rfl
+      have Hsh : StorageHoldsTV (downDur γ.R) (diskContents (startDur γ.R)) := start_storageHolds γ.R _ rfl
       imod raftState_diskNums h_dl h_rso h_rb h_bp h_tlp γ.raft (AntSim.nodeId j) _ _ Hsh Hbl1 Hfits $$ Hrs
         with ⟨%Hnums, -, Hrs⟩
       ihave #Hfx := factsExt_none (GF := GF) γ.toAntNames
@@ -573,7 +573,7 @@ theorem node.start.wp_proofB2
         memStorInvP ms γs (antJ γ.raft K))) (snapshotValid γ.raft)
       (fun _ => .rfl) Hcv rfl rfl (inflight_lt Hmi) rfl rfl rfl
       (Or.inl (by show W64 1048576 ≠ W64 0; decide)) (has.trans Hasy.symm) (fun h => absurd Hmd h) (Or.inl rfl)
-      Hb0 (Nat.zero_le _) Hbl' Hcsi Hns TraceLoggerOk_nil Htr Hsh Hrso x
+      Hb0 (Nat.zero_le _) Hbl' Hcsi Hns TraceLoggerOk_nil Htr Hsh.holds Hrso x
   wp_apply HNR
     $$ [«$a0» Hrst Hvac Hrs] as %rn' %err ⟨%Herr, %l, %sn, %g, %K, Hrn, Hcmt, %Hl, Hgv,
       Hsf, Hrs, HF⟩
@@ -584,6 +584,9 @@ theorem node.start.wp_proofB2
     · iExactEq Hrst; rfl
     iapply antStor_storCapF
   subst Herr
+  -- (2026-11-30) raft restarts at the disk's own hard state: its term and vote `D`'s (`StorageHoldsTV`)
+  rw [show (bootContents (HardStateM.mk dk'.term dk'.vote dk'.commit) dk'.log).rhsAt D =
+      HardStateM.mk dk'.term dk'.vote dk'.commit from (StorageHoldsTV.rhsAt Hsh).trans (diskContents_rhs dk')]
   try wp_auto
   -- the node at the drain's loop head: the start view, nothing reached yet
   have Hb00 := Nat.le_zero.mp Hb0

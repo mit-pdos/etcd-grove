@@ -1,0 +1,612 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# H2's refinement (#68): the checker's state against the traced deployment (definitions)
+
+`notes/hraft-antithesis-h2-refinement.md` is the design; this module holds its pure part: the
+values the tracer reports (`nameOf`, `entOf`, the event builders of `tracer/events.go`), a node's
+view as the tracers' ghost state holds it (`NodeV`: its stores' contents, its announced write, its
+last reported role, its FSM position, its request in flight), the simulation relation `Sim`
+between the checker's `HraftCheck.State` and raft's protocol state `proto.PState` with the nodes'
+views, the reports' tokens and their stable meaning (`TokOk`), and the statement of each event
+kind's law (`sim_<kind>.law`): from `Sim` and what the reporting thread knows (its token
+premises), the collector's `Checker.next` takes the event without a verdict, to a state related by
+`Sim` again (`Takes`).
+
+Defs tier: no proof module imports this file's laws as theorems; the collector's `Report` proof
+will take them as `=<lemma>_law_holds` callees (CLAUDE.md, "Import tiers: a proof takes a linked
+lemma as a law"). Only the GC frame lemmas, short, are proved here.
+-/
+module
+
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tla.Check
+public import Dsverify.Proof.github_com.hashicorp.raft.proto.Model
+
+@[expose] public section
+
+noncomputable section
+
+set_option autoImplicit false
+
+namespace Perennial
+namespace EtcdGrove
+namespace HraftSim
+
+open HraftCheck
+open github_com.hashicorp.raft.proto
+
+/-- Raft's protocol entry (`proto.Entry`; `Entry` alone is the checker's). -/
+abbrev PEntry := github_com.hashicorp.raft.proto.Entry
+
+/-! ## Reported values (`tracer/events.go`) -/
+
+/-- The checker's name of kit server `i` (`tracer.Name`: `"raft" ++ i`; `""`, the model's `Nil`, for
+none). -/
+def nameOf (i : SID) : Str := if i = [] then [] else go!"raft" ++ i
+
+/-- The report's name of an entry type (`tracer.typeName`), by raft's `LogType` number. -/
+def kindName (k : Nat) : Str :=
+  if k = kCommand then go!"command" else if k = kNoop then go!"noop"
+  else if k = kBarrier then go!"barrier" else if k = kConfig then go!"config"
+  else if k = 2 then go!"addpeerdeprecated" else if k = 3 then go!"removepeerdeprecated"
+  else go!"unknown"
+
+/-- A log entry as reported (`tracer.entryOf`): its term, its type, and its data for a command. -/
+def entOf (e : PEntry) : HraftCheck.Entry :=
+  { term := e.term, type := kindName e.kind, value := if e.kind = kCommand then e.data else [] }
+
+/-- A log as reported. -/
+def logOf (L : RLog) : List HraftCheck.Entry := L.map entOf
+
+/-- An append request's report fields (`tracer.appendReq`). -/
+def aeReqOf (T prev pt : Nat) (ents : RLog) (lci : Nat) : Req :=
+  { has := qTerm ||| qPrevLogIndex ||| qPrevLogTerm ||| qEntries ||| qCommit, term := T,
+    prevLogIndex := prev, prevLogTerm := pt, entries := logOf ents, commit := lci }
+
+/-- A vote or pre-vote request's report fields (`tracer.voteReq`, `tracer.preVoteReq`). -/
+def rvReqOf (T li lt : Nat) : Req :=
+  { has := qTerm ||| qLastLogIndex ||| qLastLogTerm, term := T, lastLogIndex := li, lastLogTerm := lt }
+
+/-- The append fact the model writes for `src`'s request to `dst` (B 36-39, `appendFact` of
+`aeReqOf`). -/
+def aeFact (src dst : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) : Fact :=
+  { type := go!"append", src := nameOf src, dst := nameOf dst, term := T, prevLogIndex := prev,
+    prevLogTerm := pt, entries := logOf ents, commit := lci }
+
+/-- The vote request fact (B 32-34). -/
+def voteFactOf (c : SID) (T li lt : Nat) : Fact :=
+  { type := go!"vote", src := nameOf c, term := T, lastLogIndex := li, lastLogTerm := lt }
+
+/-- The grant fact (B 351). -/
+def grantFactOf (j c : SID) (T : Nat) : Fact :=
+  { type := go!"grant", src := nameOf j, dst := nameOf c, term := T }
+
+/-- The pre-grant fact (B 45). -/
+def preGrantFactOf (j c : SID) (T : Nat) : Fact :=
+  { type := go!"pregrant", src := nameOf j, dst := nameOf c, term := T }
+
+/-- The ack fact (B 64-66). -/
+def ackFactOf (j ℓ : SID) (T k : Nat) : Fact :=
+  { type := go!"ack", src := nameOf j, dst := nameOf ℓ, term := T, index := k }
+
+/-! ## The reports (`tracer/events.go`'s builders, with the sink's `node` field) -/
+
+/-- A report of node `n`: `ev` with `FNode` and `node` set (`Sink.emit`). -/
+def atNode (n : Str) (ev : Event) : Event := { ev with has := ev.has ||| fNode, node := n }
+
+def evStableSetU (key : Str) (v : Nat) : Event :=
+  { has := fE ||| fKey ||| fValue, e := go!"stable.set", key, value := { isStr := false, int := v } }
+
+def evStableSetS (key : Str) (v : Str) : Event :=
+  { has := fE ||| fKey ||| fValue, e := go!"stable.set", key, value := { isStr := true, str := v } }
+
+def evLogStore (first : Nat) (es : RLog) : Event :=
+  { has := fE ||| fFirst ||| fEntries, e := go!"log.store", first := first, entries := logOf es }
+
+def evLogDelete (mn mx first : Nat) : Event :=
+  { has := fE ||| fFrom ||| fTo ||| fFirst, e := go!"log.delete", frm := mn, to := mx, first := first }
+
+def evRole (role : Str) : Event := { has := fE ||| fRole, e := go!"role", role }
+
+def evSend (kind peer : Str) (req : Req) : Event :=
+  { has := fE ||| fKind ||| fPeer ||| fReq, e := go!"rpc.send", kind, peer, req }
+
+def evFail (kind peer : Str) (req : Req) : Event :=
+  { has := fE ||| fKind ||| fPeer ||| fReq, e := go!"rpc.fail", kind, peer, req }
+
+def evReturn (kind peer : Str) (req : Req) (resp : Resp) : Event :=
+  { has := fE ||| fKind ||| fPeer ||| fReq ||| fResp, e := go!"rpc.return", kind, peer, req, resp }
+
+def evRecv (kind src : Str) (req : Req) : Event :=
+  { has := fE ||| fKind ||| fSrc ||| fReq, e := go!"rpc.recv", kind, src, req }
+
+def evReply (kind src : Str) (req : Req) (resp : Resp) (commit : Nat) : Event :=
+  { has := fE ||| fKind ||| fSrc ||| fReq ||| fResp ||| fCommit, e := go!"rpc.reply", kind, src, req,
+    resp, commit := commit }
+
+def evApply (index : Nat) (e : PEntry) (commit : Nat) : Event :=
+  { has := fE ||| fIndex ||| fEntry ||| fCommit, e := go!"fsm.apply", index := index,
+    entry := entOf e, commit := commit }
+
+/-- An append (or vote) response's report fields (`tracer.appendResp`, `tracer.voteResp`). -/
+def aeRespOf (term : Nat) (success : Bool) : Resp := { has := rTerm ||| rSuccess, term := term, success }
+def rvRespOf (term : Nat) (granted : Bool) : Resp := { has := rTerm ||| rGranted, term := term, granted }
+
+/-! ## A node's view (the tracers' ghost state) -/
+
+/-- What a node's stores hold (the tracer's store wrappers keep a ghost half of each; the stable
+store's three keys and the log store's entries from index 1). -/
+structure Dur where
+  term : Nat
+  vterm : Nat
+  /-- `LastVoteCand`'s bytes (`[]`: none). -/
+  vcand : List w8
+  log : RLog
+
+/-- A durable write, as announced (`Sink.Begin`): the report is taken, the write not yet made. -/
+inductive Write where
+  | term (t : Nat)
+  | vterm (t : Nat)
+  | vcand (c : List w8)
+  | store (first : Nat) (es : RLog)
+  | del (mn mx : Nat)
+
+/-- The stores after the write `w`. (A store at `first = |log| + 1` appends; a delete of `mn..|log|`
+truncates: the only writes raft makes in H2, `core.pendLogOk`.) -/
+def Write.apply : Write → Dur → Dur
+  | .term t, d => { d with term := t }
+  | .vterm t, d => { d with vterm := t }
+  | .vcand c, d => { d with vcand := c }
+  | .store first es, d => { d with log := d.log.take (first - 1) ++ es }
+  | .del mn _, d => { d with log := d.log.take (mn - 1) }
+
+/-- The stores once the announced write, if any, is made: what the checker holds of the node. -/
+def Dur.after (d : Dur) : Option Write → Dur
+  | none => d
+  | some w => w.apply d
+
+/-- **A node's view**: its stores' contents and announced write, the role it last reported
+(`Tracer.lastRole`), its FSM's last command (the `fsmOwn` index the FSM wrapper keeps a ghost half
+of), and the append request handed to raft whose reply is not reported (`Tracer.flight`; the
+binding's `pending`). -/
+structure NodeV where
+  dur : Dur
+  ann : Option Write
+  role : Str
+  applied : Nat
+  flight : Option Fact
+
+/-- The view's durable state as the checker holds it. -/
+def NodeV.cur (v : NodeV) : Dur := v.dur.after v.ann
+
+/-! ## The relation -/
+
+/-- **Node `k`'s fields of the checker's state are its view's** (`k` its position in `S.cfg.server`):
+the durable variables are its stores' after the announced write; no snapshot, nothing compacted, no
+junk (H2); the role, FSM position and pending request are the tracer's. -/
+def SimNode (S : State) (k : Nat) (i : SID) (v : NodeV) : Prop :=
+  S.cfg.server[k]? = some (nameOf i) ∧ nameOf i ∈ S.ready ∧
+  S.currentTerm[k]? = some (v.cur.term : Int) ∧ S.voteTerm[k]? = some (v.cur.vterm : Int) ∧
+  S.voteFor[k]? = some (nameOf v.cur.vcand) ∧ S.log[k]? = some (logOf v.cur.log) ∧
+  S.snap[k]? = some [] ∧ S.base[k]? = some 0 ∧ S.junk[k]? = some 0 ∧
+  S.role[k]? = some v.role ∧ S.lastApplied[k]? = some (v.applied : Int) ∧
+  S.pending[k]? = some v.flight
+
+/-- **A fact of `msgs` is true of the protocol** (`σ`): an append request is a valid AppendEntries
+of its term's leader (`AEok`); a vote request is its candidate's recorded election; a grant is a
+recorded vote; an ack is a recorded acknowledgement to its term's leader; a TimeoutNow is from a
+node that has led. Pre-votes and pre-grants carry nothing the safety argument reads; their names
+are servers. -/
+def FactOk (σ : PState) (m : Fact) : Prop :=
+  (∃ src dst T prev pt ents lci, m = aeFact src dst T prev pt ents lci ∧ σ.leader T = some src ∧
+      dst ∈ σ.srvs ∧ AEok σ T prev pt ents lci) ∨
+  (∃ c T li lt, m = voteFactOf c T li lt ∧ σ.cand c T = some (li, lt)) ∨
+  (∃ j c T, m = grantFactOf j c T ∧ ∃ L b, σ.votes j T = some (c, L, b)) ∨
+  (∃ j ℓ T k, m = ackFactOf j ℓ T k ∧ σ.leader T = some ℓ ∧ σ.acked j T k) ∨
+  (∃ i j, m = { type := go!"timeoutnow", src := nameOf i, dst := nameOf j } ∧
+      j ∈ σ.srvs ∧ ∃ T, σ.leader T = some i) ∨
+  (∃ c T li lt, m = { voteFactOf c T li lt with type := go!"prevote" } ∧ c ∈ σ.srvs) ∨
+  (∃ j c T, m = preGrantFactOf j c T ∧ j ∈ σ.srvs ∧ c ∈ σ.srvs)
+
+/-- **The simulation relation** between the checker's state `S` (the configuration `cfg`'s: the
+servers `σ.srvs`, by name), raft's protocol state `σ` (`gprot`'s authoritative value), and the
+nodes' views `V`:
+- every server's fields are its view's (`SimNode`), and its view's stores are raft's state: its log
+  is `σ`'s (a log write's ghost step fires at its store commit, `core.logWin`), its term and vote at
+  least `σ`'s (a term step fires at the `currentTerm` atomic's store, after the write: `TermPend`);
+- the facts of `msgs` are true of `σ` (`FactOk`), the leaders and votes are `σ`'s;
+- a term's leader log is `σ`'s, or `σ`'s with its leader's announced append (the checker's
+  `LeaderAppend` is taken at the report, the ghost step at the store's commit);
+- the longest committed prefix seen (`chain`) is a prefix of `σ`'s committed log, and every
+  `termLen` entry a committed prefix of that term or earlier;
+- nothing is violated, and each node in `tn` has a TimeoutNow fact (never garbage, B 610).
+The pending request, the copies in flight (`done`) and the reports' tokens are `Sim`'s Iris part
+(the collector's invariant, design note §4); `TokOk` is their meaning in `S`. -/
+structure Sim (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) : Prop where
+  cfg : S.cfg = cfg ∧ cfg.server = setOf (σ.srvs.map nameOf) ∧ cfg.nil = []
+  nodes : ∀ i ∈ σ.srvs, ∃ k, SimNode S k i (V i)
+  log : ∀ i ∈ σ.srvs, σ.log i = (V i).dur.log
+  term : ∀ i ∈ σ.srvs, σ.term i ≤ (V i).dur.term ∧ (σ.srv i).vterm ≤ (V i).dur.vterm
+  facts : ∀ m ∈ S.msgs, FactOk σ m
+  leaders : ∀ l ∈ S.leaders, ∃ (ℓ : SID) (T : Nat), l = ⟨nameOf ℓ, T⟩ ∧ σ.leader T = some ℓ
+  votes : ∀ v ∈ S.votes, ∃ (j c : SID) (T : Nat), v = ⟨nameOf j, T, nameOf c⟩ ∧ ∃ L b, σ.votes j T = some (c, L, b)
+  ledLog : ∀ p ∈ S.ledLog, ∃ (ℓ : SID) (T : Nat), p.1 = T ∧ σ.leader T = some ℓ ∧
+    (p.2 = logOf (σ.llog T) ∨ ∃ first es, (V ℓ).ann = some (.store first es) ∧
+      p.2 = logOf (σ.llog T ++ es))
+  chain : ∃ L, S.chain = logOf L ∧ L <+: σ.C
+  viol : S.viol = []
+  tn : ∀ n ∈ S.tn, ∃ m ∈ S.msgs, m.type = go!"timeoutnow" ∧ m.dst = n
+
+/-! ## The reports' tokens -/
+
+/-- **A token** a tracer holds (persistent, minted by the collector when it took a report): a fact
+it added (`fact`: a vote request at `StartElection`, a TimeoutNow at `rpc.send`, a grant, a
+pre-grant or an ack at `rpc.reply`), or a node's reported term (`term`). (The append request's
+token is not persistent: one per copy, design note §4.) -/
+inductive Tok where
+  | fact (m : Fact)
+  | term (n : Str) (t : Int)
+
+/-- The position of the name `n` (`State.pos`, as a `Nat`; `0` off `Server`, never used there). -/
+def posN (S : State) (n : Str) : Nat := (S.pos n).toNat
+
+/-- **A token's meaning in the checker's state**, stable under every later step and `GC` (design
+note §3): the fact is in `msgs`, or the condition under which `Garbage` removed it (B 598-617) holds
+and stays true (terms only grow; a later ack of the same pair and term covers an earlier one); a
+term token, the node's term at least `t`. -/
+def TokOk (S : State) : Tok → Prop
+  | .fact m =>
+    if m.type = go!"vote" then m ∈ S.msgs ∨ S.over m.term = true
+    else if m.type = go!"timeoutnow" then m ∈ S.msgs
+    else if m.type = go!"grant" then m ∈ S.msgs ∨ S.currentTerm[posN S m.dst]! > m.term
+    else if m.type = go!"pregrant" then m ∈ S.msgs ∨ S.currentTerm[posN S m.dst]! ≥ m.term
+    else if m.type = go!"ack" then
+      (∃ a ∈ S.msgs, a.type = go!"ack" ∧ a.src = m.src ∧ a.dst = m.dst ∧ a.term = m.term ∧
+        a.index ≥ m.index) ∨
+      (S.commitIndex[posN S m.dst]! ≥ m.index ∧
+        ∀ l ∈ S.leaders, l.server = m.dst → l.term ≥ m.term → S.over l.term = true)
+    else False
+  | .term n t => S.currentTerm[posN S n]! ≥ t
+
+/-! ## Taking a report -/
+
+/-- **The collector takes `ev`**: from the checker at `S` (no verdict yet), `Checker.next` returns
+a checker without a verdict, at `S'` (`collector.Report` panics otherwise). -/
+def Takes (S : State) (ev : Event) (S' : State) : Prop :=
+  ∃ c : Checker, ({ state := S } : Checker).next ev = .ok c ∧ c.done = false ∧ c.state = S'
+
+/-- Node `i`'s view with its announced write `w` (a report of `Sink.Begin` taken). -/
+def annV (V : SID → NodeV) (i : SID) (w : Write) : SID → NodeV :=
+  upd V i { V i with ann := some w }
+
+/-- Node `i`'s view after its announced write is made (the store's commit: the stores hold it). -/
+def madeV (V : SID → NodeV) (i : SID) : SID → NodeV :=
+  upd V i { V i with dur := (V i).cur, ann := none }
+
+/-! ## The laws (design note §2; one per event kind, stated, proved by the refinement's lemmas)
+
+Each law: from `Sim` at `S` (with `σ` and `V`) and what the reporting thread knows when it reports
+(its node's view, `ann = none`: the previous write is made; raft's facts at the report point,
+pure here; its tokens, `TokOk`), the event is taken, to a state related by `Sim` with the view
+updated as the report says. Raft's facts at a write are `core.pendPre`'s over `σ.srv i` (`s`, the
+window's state), stated here on `σ` directly. -/
+
+/-- **stable.set CurrentTerm, adopting** `t` (`setCurrentTerm` in a handler, or a response's term):
+`t` is above the node's term, some other node has reported `t` (a term token, from the message that
+carried `t`), and the node's reported role is not a candidate at `t - 1` (raft steps down first:
+`setState(Follower)` precedes every adopting `setCurrentTerm`, raft.go 309, 346, 1458, 1660, 1820). -/
+abbrev sim_stableSetAdopt.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (t : Nat),
+    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).dur.term < t →
+    j ≠ i → j ∈ σ.srvs → TokOk S (.term (nameOf j) t) →
+    ((V i).role ≠ candidate ∨ t ≠ (V i).dur.term + 1) →
+    ∃ S', Takes S (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t)) S' ∧
+      Sim cfg S' σ (annV V i (.term t))
+
+/-- **stable.set CurrentTerm, an election** (`electSelf`): the node is a reported candidate, the new
+term is its term plus one, and, with pre-vote on and no TimeoutNow (`transfer`), it holds pre-grant
+tokens of a quorum for that term (each, its `pregrant` fact or the node's term past it). -/
+abbrev sim_stableSetElect.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (k : Nat),
+    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).role = candidate →
+    S.cfg.server[k]? = some (nameOf i) →
+    (cfg.preVote = false ∨ S.transfer[k]! = true ∨
+      ∃ Q : List SID, Q.Nodup ∧ (∀ j ∈ Q, j ∈ σ.srvs ∧ j ≠ i ∧
+          TokOk S (.fact (preGrantFactOf j i ((V i).dur.term + 1)))) ∧
+        σ.srvs.length < 2 * (Q.length + 1)) →
+    ∃ S', Takes S (atNode (nameOf i) (evStableSetU go!"CurrentTerm" ((V i).dur.term + 1))) S' ∧
+      Sim cfg S' σ (annV V i (.term ((V i).dur.term + 1))) ∧
+      TokOk S' (.fact (voteFactOf i ((V i).dur.term + 1) (V i).dur.log.length (github_com.hashicorp.raft.proto.lastTerm (V i).dur.log)))
+
+/-- **stable.set LastVoteCand** (`persistVote`'s first write, a vote for `c` in the node's term): the
+node has not voted in its term, and `c`'s vote request of that term is a fact (its token) not behind
+the node's log (raft's check, `requestVote`; for its own vote, `electSelf`'s). -/
+abbrev sim_stableSetVoteCand.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i c : SID) (li lt : Nat),
+    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).dur.vterm ≠ (V i).dur.term →
+    TokOk S (.fact (voteFactOf c (V i).dur.term li lt)) → upToDate li lt (V i).dur.log →
+    ∃ S', Takes S (atNode (nameOf i) (evStableSetS go!"LastVoteCand" (nameOf c))) S' ∧
+      Sim cfg S' σ (annV V i (.vcand c))
+
+/-- **stable.set LastVoteTerm** (`persistVote`'s second write): as the first, `LastVoteCand` holding
+`c` (raft's `winPure`); the checker records the vote (`SetVoteTerm`). -/
+abbrev sim_stableSetVoteTerm.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i c : SID) (li lt : Nat),
+    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).dur.vterm ≠ (V i).dur.term →
+    (V i).dur.vcand = c → c ≠ [] →
+    TokOk S (.fact (voteFactOf c (V i).dur.term li lt)) → upToDate li lt (V i).dur.log →
+    ∃ S', Takes S (atNode (nameOf i) (evStableSetU go!"LastVoteTerm" (V i).dur.term)) S' ∧
+      Sim cfg S' σ (annV V i (.vterm (V i).dur.term))
+
+/-- **log.store, a leader's append** (`dispatchLogs`): the node is its term's leader (raft's
+`leaderIs`), reported as leader, and stores entries of its term at the end of its log. -/
+abbrev sim_logStoreLeader.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (es : RLog),
+    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).role = leader →
+    σ.leader (V i).dur.term = some i → σ.term i = (V i).dur.term → es ≠ [] →
+    (∀ e ∈ es, e.term = (V i).dur.term) →
+    ∃ S', Takes S (atNode (nameOf i) (evLogStore ((V i).dur.log.length + 1) es)) S' ∧
+      Sim cfg S' σ (annV V i (.store ((V i).dur.log.length + 1) es))
+
+/-- **log.store, a follower's append** (`appendEntries`): the request in flight (`flight`, the
+binding's `pending`) is valid in the node's term (`AEok`), its previous entry matches, its first `j`
+entries are in the log, which ends at `prev + j`; the node stores the rest. -/
+abbrev sim_logStoreFollower.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
+    (prev pt : Nat) (ents : RLog) (lci j : Nat),
+    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).role ≠ leader →
+    σ.term i = (V i).dur.term →
+    (V i).flight = some (aeFact src i (V i).dur.term prev pt ents lci) →
+    AEok σ (V i).dur.term prev pt ents lci → prevMatch (V i).dur.log prev pt →
+    matchedUpTo (V i).dur.log prev ents j → j < ents.length → (V i).dur.log.length = prev + j →
+    ∃ S', Takes S (atNode (nameOf i) (evLogStore (prev + j + 1) (ents.drop j))) S' ∧
+      Sim cfg S' σ (annV V i (.store (prev + j + 1) (ents.drop j)))
+
+/-- **log.delete, a follower's truncation** (`appendEntries`'s `DeleteRange(prev + 1 + j, |log|)`):
+as the follower's append, with a conflict at `prev + 1 + j`. -/
+abbrev sim_logDelete.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
+    (prev pt : Nat) (ents : RLog) (lci j : Nat) (commit : Option Nat),
+    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → σ.term i = (V i).dur.term →
+    (V i).flight = some (aeFact src i (V i).dur.term prev pt ents lci) →
+    AEok σ (V i).dur.term prev pt ents lci → prevMatch (V i).dur.log prev pt →
+    matchedUpTo (V i).dur.log prev ents j → j < ents.length →
+    prev + 1 + j ≤ (V i).dur.log.length →
+    github_com.hashicorp.raft.proto.termAt (V i).dur.log (prev + 1 + j) ≠ github_com.hashicorp.raft.proto.termAt ents (j + 1) →
+    let ev := evLogDelete (prev + 1 + j) (V i).dur.log.length 1
+    let ev := match commit with
+      | none => ev
+      | some c => { ev with has := ev.has ||| fCommit, commit := c }
+    ∃ S', Takes S (atNode (nameOf i) ev) S' ∧ Sim cfg S' σ (annV V i (.del (prev + 1 + j) (V i).dur.log.length))
+
+/-- **The write is made** (the store's commit, inside raft's atomic update): `Sim` follows the
+protocol's step (the ghost step raft's atomic update fires, `σ'`, whose node `i` now holds the
+written log) with the view's stores updated. No report: the checker's state is unchanged. -/
+abbrev sim_made.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ σ' : PState) (V : SID → NodeV) (i : SID) (w : Write),
+    Sim cfg S σ V → (V i).ann = some w → Grows σ σ' →
+    σ'.log i = (w.apply (V i).dur).log → (∀ j, j ≠ i → σ'.srv j = σ.srv j) →
+    σ'.term i ≤ (w.apply (V i).dur).term → (σ'.srv i).vterm ≤ (w.apply (V i).dur).vterm →
+    Sim cfg S σ' (madeV V i)
+
+/-- **role leader** (`setState(Leader)`, the observer): the node, a reported candidate, leads its
+term (raft's `leaderIs`, the observer's argument), with a quorum of grant tokens of that term (the
+vote tally's response tokens, design note §2, R-vote) and its own vote recorded. -/
+abbrev sim_roleLeader.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID),
+    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).role = candidate →
+    σ.leader (V i).dur.term = some i → σ.llog (V i).dur.term = (V i).dur.log →
+    ⟨nameOf i, ((V i).dur.term : Int), nameOf i⟩ ∈ S.votes →
+    (∃ Q : List SID, Q.Nodup ∧ (∀ j ∈ Q, j ∈ σ.srvs ∧ j ≠ i ∧
+        TokOk S (.fact (grantFactOf j i (V i).dur.term))) ∧ σ.srvs.length < 2 * (Q.length + 1)) →
+    ∃ S', Takes S (atNode (nameOf i) (evRole leader)) S' ∧
+      Sim cfg S' σ (upd V i { V i with role := leader })
+
+/-- **role follower / candidate** (the observer, or `syncRole`): no guard but, for a candidate the
+TimeoutNow's (`tn`, whose fact `Sim` keeps). -/
+abbrev sim_roleOther.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (r : Str),
+    Sim cfg S σ V → i ∈ σ.srvs → (r = follower ∨ r = candidate) →
+    ∃ S', Takes S (atNode (nameOf i) (evRole r)) S' ∧ Sim cfg S' σ (upd V i { V i with role := r })
+
+/-- **rpc.fail, rpc.recv of a TimeoutNow** (no step, B 565), and the TimeoutNow request's token. -/
+abbrev sim_noStep.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (ev : Event),
+    Sim cfg S σ V → i ∈ σ.srvs →
+    (ev.e = go!"rpc.fail" ∨ (ev.e = go!"rpc.recv" ∧ ev.kind = go!"timeoutnow" ∧
+      TokOk S (.fact { type := go!"timeoutnow", src := ev.src, dst := nameOf i }))) →
+    ev.has &&& fE ≠ 0 → ev.bad = 0 → ev.has &&& fKind ≠ 0 →
+    ∃ S', Takes S (atNode (nameOf i) ev) S' ∧ Sim cfg S' σ V
+
+/-- **rpc.reply, an append's success** (deliverOne or `flushReply`): the reply's request is the one in
+flight, raft answered it in the node's term with its log holding the request (raft's `ackIs` and the
+response's freshness, design note §2, R-fresh), and the commit reported is within the request's (or
+already the node's). The reply's token is the ack fact. -/
+abbrev sim_replyAppendOk.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
+    (prev pt : Nat) (ents : RLog) (lci c : Nat) (k : Nat),
+    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → S.cfg.server[k]? = some (nameOf i) →
+    (V i).flight = some (aeFact src i (V i).dur.term prev pt ents lci) →
+    σ.term i = (V i).dur.term → AEok σ (V i).dur.term prev pt ents lci →
+    agree (V i).dur.log (σ.llog (V i).dur.term) (prev + ents.length) →
+    (c ≤ lci ∧ c ≤ prev + ents.length ∨ (c : Int) ≤ S.commitIndex[k]!) →
+    ∃ S', Takes S (atNode (nameOf i)
+        (evReply go!"append" (nameOf src) (aeReqOf (V i).dur.term prev pt ents lci)
+          (aeRespOf (V i).dur.term true) c)) S' ∧
+      Sim cfg S' σ (upd V i { V i with flight := none }) ∧
+      TokOk S' (.fact (ackFactOf i src (V i).dur.term (prev + ents.length)))
+
+/-- **rpc.return, a granted vote** (the election goroutine): the voter's grant token, or the node past
+the request's term. -/
+abbrev sim_returnVote.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (T li lt rt : Nat),
+    Sim cfg S σ V → i ∈ σ.srvs → j ∈ σ.srvs → TokOk S (.fact (grantFactOf j i T)) →
+    ∃ S', Takes S (atNode (nameOf i)
+        (evReturn go!"vote" (nameOf j) (rvReqOf T li lt) (rvRespOf rt true))) S' ∧ Sim cfg S' σ V
+
+/-- **rpc.return, an append's success**: the follower's ack token covering the request. -/
+abbrev sim_returnAppend.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (kind : Str)
+    (T prev pt : Nat) (ents : RLog) (lci rt : Nat),
+    Sim cfg S σ V → i ∈ σ.srvs → j ∈ σ.srvs → (kind = go!"append" ∨ kind = go!"heartbeat") →
+    TokOk S (.fact (ackFactOf j i T (prev + ents.length))) →
+    ∃ S', Takes S (atNode (nameOf i)
+        (evReturn kind (nameOf j) (aeReqOf T prev pt ents lci) (aeRespOf rt true))) S' ∧ Sim cfg S' σ V
+
+/-- **GC keeps `Sim`, and breaks nothing** (B 622-629; `Checker.next`'s `gcLoop`): it forgets only
+facts (`msgs`, `done`) and leader logs of terms over; the per-node fields, leaders and votes stay, so
+the invariants `violated` tests are unchanged. -/
+abbrev sim_gc.law : Prop :=
+  ∀ (cfg : Config) (S S' : State) (σ : PState) (V : SID → NodeV),
+    Sim cfg S σ V → S.gc = .ok S' → Sim cfg S' σ V ∧ violated S' = violated S
+
+/-! ## GC's frame (proved) -/
+
+/-- `GC` changes only `ledLog`, `msgs` and `done`. -/
+theorem gc_frame (S S' : State) (h : S.gc = .ok S') :
+    S' = { S with ledLog := S'.ledLog, msgs := S'.msgs, done := S'.done } := by
+  unfold State.gc at h
+  cases hg : S.garbage with
+  | error e => rw [hg] at h; cases h
+  | ok g =>
+    rw [hg] at h
+    simp only [bind, Except.bind, pure, Except.pure] at h
+    cases h
+    rfl
+
+/-- `GC` keeps the invariants `violated` tests (`ElectionSafety`, `OneVotePerTerm`, `viol`). -/
+theorem violated_gc (S S' : State) (h : S.gc = .ok S') : violated S' = violated S := by
+  rw [gc_frame S S' h]
+  rfl
+
+/-- `GC` keeps the leaders, the votes and every node's fields. -/
+theorem gc_keeps (S S' : State) (h : S.gc = .ok S') :
+    S'.leaders = S.leaders ∧ S'.votes = S.votes ∧ S'.currentTerm = S.currentTerm ∧
+    S'.log = S.log ∧ S'.role = S.role ∧ S'.pending = S.pending ∧ S'.commitIndex = S.commitIndex ∧
+    S'.chain = S.chain ∧ S'.viol = S.viol ∧ S'.tn = S.tn ∧ S'.cfg = S.cfg := by
+  rw [gc_frame S S' h]
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- `GC`'s leader logs are a sublist of the old ones (it drops the terms that are over). -/
+theorem gc_ledLog_sub (S S' : State) (h : S.gc = .ok S') : S'.ledLog ⊆ S.ledLog := by
+  unfold State.gc at h
+  cases hg : S.garbage with
+  | error e => rw [hg] at h; cases h
+  | ok g =>
+    rw [hg] at h
+    simp only [bind, Except.bind, pure, Except.pure] at h
+    cases h
+    intro p hp
+    exact (List.mem_filter.mp hp).1
+
+/-- `GC`'s facts are a sublist of the old ones. -/
+theorem gc_msgs_sub (S S' : State) (h : S.gc = .ok S') : S'.msgs ⊆ S.msgs := by
+  unfold State.gc at h
+  cases hg : S.garbage with
+  | error e => rw [hg] at h; cases h
+  | ok g =>
+    rw [hg] at h
+    simp only [bind, Except.bind, pure, Except.pure] at h
+    cases h
+    intro m hm
+    exact (List.mem_filter.mp hm).1
+
+/-- An element of `filterM`'s result is in the accumulator or satisfies the filter. -/
+theorem foldlM_filter_mem {α : Type} (f : α → EvalM Bool) (y : α) :
+    ∀ (xs acc g : List α),
+      xs.foldlM (fun out x => do if (← f x) then pure (out ++ [x]) else pure out) acc = .ok g →
+      y ∈ g → y ∈ acc ∨ f y = .ok true := by
+  intro xs
+  induction xs with
+  | nil =>
+    intro acc g h hy
+    simp only [List.foldlM_nil, pure, Except.pure] at h
+    cases h
+    exact Or.inl hy
+  | cons x xs ih =>
+    intro acc g h hy
+    rw [List.foldlM_cons] at h
+    cases hfx : f x with
+    | error e =>
+      rw [hfx] at h
+      cases h
+    | ok b =>
+      rw [hfx] at h
+      cases b with
+      | true =>
+        rcases ih _ _ h hy with h1 | h1
+        · rcases List.mem_append.mp h1 with h2 | h2
+          · exact Or.inl h2
+          · rw [List.mem_singleton] at h2
+            subst h2
+            exact Or.inr hfx
+        · exact Or.inr h1
+      | false =>
+        exact ih _ _ h hy
+
+/-- A TimeoutNow fact is never garbage (B 610). -/
+theorem isGarbage_timeoutnow (S : State) (m : Fact) (h : m.type = go!"timeoutnow") :
+    S.isGarbage m = .ok false := by
+  unfold State.isGarbage
+  rw [h]
+  rfl
+
+/-- Equal facts (`Fact.equal`) have the same type. -/
+theorem Fact.equal_type {f g : Fact} (h : f.equal g = true) : f.type = g.type := by
+  unfold Fact.equal at h
+  simp only [Bool.and_eq_true, beq_iff_eq] at h
+  exact h.1.1.1.1.1.1.1.1.1.1
+
+/-- `GC` keeps every TimeoutNow fact. -/
+theorem gc_keeps_timeoutnow (S S' : State) (h : S.gc = .ok S') (m : Fact) (hm : m ∈ S.msgs)
+    (hty : m.type = go!"timeoutnow") : m ∈ S'.msgs := by
+  unfold State.gc at h
+  cases hg : S.garbage with
+  | error e => rw [hg] at h; cases h
+  | ok g =>
+    rw [hg] at h
+    simp only [bind, Except.bind, pure, Except.pure] at h
+    cases h
+    show m ∈ factsMinus S.msgs g
+    unfold factsMinus
+    refine List.mem_filter.mpr ⟨hm, ?_⟩
+    have hno : factsHas g m = false := by
+      unfold factsHas
+      rw [List.any_eq_false]
+      intro g' hg' heq
+      unfold State.garbage filterM at hg
+      have hmem := foldlM_filter_mem S.isGarbage g' S.msgs [] g hg hg'
+      have hty' : g'.type = go!"timeoutnow" := (Fact.equal_type heq).trans hty
+      rw [isGarbage_timeoutnow S g' hty'] at hmem
+      simp at hmem
+    simp [hno]
+
+/-- **`sim_gc.law` holds.** -/
+theorem sim_gc : sim_gc.law := by
+  intro cfg S S' σ V hS hgc
+  obtain ⟨hL, hV, _hT, _hLog, _hR, _hP, _hC, hCh, hVi, hTn, hCfg⟩ := gc_keeps S S' hgc
+  refine ⟨?_, violated_gc S S' hgc⟩
+  have hfr := gc_frame S S' hgc
+  constructor
+  · rw [hCfg]; exact hS.cfg
+  · intro i hi
+    obtain ⟨k, hk⟩ := hS.nodes i hi
+    refine ⟨k, ?_⟩
+    rw [hfr]
+    exact hk
+  · exact hS.log
+  · exact hS.term
+  · intro m hm; exact hS.facts m (gc_msgs_sub S S' hgc hm)
+  · rw [hL]; exact hS.leaders
+  · rw [hV]; exact hS.votes
+  · intro p hp; exact hS.ledLog p (gc_ledLog_sub S S' hgc hp)
+  · rw [hCh]; exact hS.chain
+  · rw [hVi]; exact hS.viol
+  · intro n hn
+    rw [hTn] at hn
+    obtain ⟨m, hm, hty, hdst⟩ := hS.tn n hn
+    exact ⟨m, gc_keeps_timeoutnow S S' hgc m hm hty, hty, hdst⟩
+
+end HraftSim
+end EtcdGrove
+end Perennial
