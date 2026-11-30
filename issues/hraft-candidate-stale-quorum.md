@@ -18,7 +18,7 @@ three other servers of the five-voter configuration elect one of them in the sam
 **Expected:** a candidate should win only with a majority of the voters it asked, the latest
 configuration's ([`configuration.go`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/configuration.go#L152-L153); Raft §5.2: election safety).
 
-**Impact:** a leadership transfer that times out, and a voter added while the transfer's target is
+**Impact:** a leadership transfer that the leader gives up on (it times out at the leader), and a voter added while the transfer's target is
 still in its pre-vote, with a network that loses the leader's AppendEntries to the target for a while
 and then delivers them again: two leaders in one term. The window is the target's pre-vote (a
 randomized one to two `ElectionTimeout`s with default timeouts). If the partition heals while the
