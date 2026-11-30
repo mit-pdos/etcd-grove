@@ -45,10 +45,16 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
   · iframe #
   wp_apply wp_getState.1 $$ [$Hst] as Hst
   · iframe #
+  -- (#68 H2b, helper rx) the client's mirror moves at the store (`roleLaw`, with the observers' `obsArg`)
+  ihave %Hrl := isRaft_roleLaw r γ rc i $$ His
+  ihave #Harg := Harg
   wp_apply wp_rsSetState $$ [$Hst] as Hst
-  · iframe #; ipureintro; exact Hok
+  · iframe #
+    isplitr; · ipureintro; exact Hok
+    iintro Hro
+    iapply (Hrl st0 st s Hok) $$ [$Harg $Hro]
   wp_if_destruct
-  · iapply HΦ; iframe
+  · iapply HΦ; iframe; try iframe #
   · -- (#68 H2 R6) the observers get a quarter of the new role
     ihave ⟨Hst, Hq⟩ := (ghostVar_split_half rc.dur.role (1 : Qp).half st).1 $$ Hst
     wp_apply (wp_observe r γ rc i s _ tid st0) $$ [$Harg $Htok Hq] as ⟨Harg, Hro, Htok⟩

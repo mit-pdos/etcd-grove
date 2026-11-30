@@ -531,7 +531,8 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     (wp_Bool_Load : sync.atomic.Bool.Load.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.appendEntries.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq snd T prev pt ents lci ss γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag, Hann⟩
+  wp_start as ⟨#Hr, Hm, Htok, #Hp, Hreq, #Hbag, Hann⟩
+  iStructNamed Hp
   iunfold reqAnn at Hann
   icases Hann with ⟨#HannT, Hannq, Hannf⟩
   ihave %Hlaw := isRaft_respLaw r γ rc i $$ Hr
@@ -591,8 +592,6 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   ipersist r
   ipersist a
   ipersist resp
-  ipersist Hp
-  iStructNamed Hp
   have HT : s.term ≤ T := by
     rw [← HTe]; have : uint.Z (W64 (s.term : Int)) = s.term := by word
     simp only [uint.nat]; word
@@ -639,7 +638,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       have HTs : T = s.term := by
         rw [← HTe]; have : uint.Z (W64 (s.term : Int)) = s.term := by word
         simp only [uint.nat]; word
-      wp_apply wp_getState.1 r rc st $$ [$Hsc $Hst] as Hst
+      wp_apply wp_getState.1 r rc i st $$ [$Hsc $Hst] as Hst
       wp_if_destruct
       · -- already a follower
         wp_join_done
@@ -704,7 +703,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           · ipureintro; exact ⟨Hrv0.1, Hrv0.2.1, by first | exact HTe | rfl⟩
           iapply termOk_of_termLb γ i T T (Nat.le_refl _) $$ [$Hvi $HtlbT]
         · -- a candidate from a leadership transfer: no step down
-          imod stateCell_val r rc st $$ [$Hsc $Hst] with ⟨Hst, %Hsv⟩
+          imod stateCell_val r rc i st $$ [$Hsc $Hst] with ⟨Hst, %Hsv⟩
           simp only [Bool.not_true]
           wp_auto
           ihave %Hcand : ⌜ℓ ≠ i → st = stCandidate⌝ $$ [Hstl]
@@ -1476,6 +1475,16 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     iapply ae_post γ i ℓ st st1 s { s with term := T, log := L5, dur := d5 } T Hcase rfl (fun h1 h2 => (Hl5 h1 h2).1) $$ Hlead_l
   subst Hv3
   wp_auto
+  -- (#68 H2b, helper rx: sd's finding 1) the follower's acknowledgement, before the commit index is set
+  -- (so a follower commit's provenance, `cidxWhy`, carries it)
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  ihave Hncl := ackFollower_R γ rc i gd_top { s with term := T, log := L5, dur := d5 } prev pt ents lci ⟨Hm5.1, Hm5.2.1⟩ $$ [$HI $Hdur $Hs $Hae]
+  imod Hncl $$ Hnc with ⟨Hnc, Hs, #Hack⟩
+  iframe Hnc
+  imodintro
+  ihave #HackT : ackIs γ i T (prev + ents.length) $$ [Hack]
+  · iexact Hack
   wp_join iprop(∃ (d : Nat × Nat) (c : Nat) (a6 : Nat) (ccfg6 : Configuration) (cidx6 : w64),
       srvV rc { s with term := T, log := L5, dur := d, cidx := c } ∗
       monoNatAuthOwn rc.dur.applied (1 : Qp).half a6 ∗
@@ -1540,26 +1549,32 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           iframe
           ipureintro; rw [hidx]; exact ⟨by have := Hsf5.2.2.1; omega, Nat.le_refl _⟩
       imod Hlearn $$ Hnc with ⟨Hnc, %d, Hs, %Hd⟩
+      -- (#68 H2b, helper rx) the new commit index is durable (`durLb`)
+      ihave Hdl := srvOwn_durLb_R γ rc i gd_top { s with term := T, log := L5, dur := d } $$ [$HI $Hdur $Hs]
+      imod Hdl $$ Hnc with ⟨Hnc, Hs, #Hdl⟩
       iframe Hnc
       imodintro
+      ihave #Hdli : durLb γ i (uint.nat idx) $$ [Hdl]
+      · iapply durLb_mono γ i d.1 (uint.nat idx) Hd.1 $$ Hdl
       -- (#68 hook R4) the commit index's provenance: a follower commit, within the request's
       -- (#68 hook R5) the request in flight's `fseen`, minted from its flight token
       ihave ⟨Hannf, #Hseen⟩ := rc.hk.net.fseen_mint i (.ae snd T prev pt ents lci) $$ Hannf
-      ihave #Hcprov : cidxProv γ rc i (uint.nat idx) $$ []
-      · unfold cidxProv; iright; iright; ileft
+      ihave #Hcwhy : ⌜uint.nat idx = 0⌝ ∨ cidxWhy γ rc i (uint.nat idx) $$ []
+      · unfold cidxWhy; iright; iright; ileft
         iexists T, prev, pt, ents, lci, snd
         iframe #
         ipureintro; rw [hidx]
         constructor <;> (simp only [Nat.min_def]; split <;> omega)
       wp_apply wp_setCommitIndex r γ rc i idx
-        iprop(srvV rc { s with term := T, log := L5, dur := d, cidx := uint.nat idx }) $$ [$Hcc $Hcprov Hs] as Hs
+        iprop(srvV rc { s with term := T, log := L5, dur := d, cidx := uint.nat idx }) $$ [$Hcc Hs] as Hs
       · iintro %c0 Hc0
         iapply ncfupd_wand
         isplitl [Hs Hc0]
         · iapply setCidx_R γ rc i gd_diff_cidxN { s with term := T, log := L5, dur := d } (uint.nat idx) c0 Hd.1
             $$ [$HI $Hdur $Hs $Hc0]
         iintro ⟨Hs, Hc0⟩
-        iframe
+        iframe Hc0 Hs
+        iapply cidxProv_intro γ rc i (uint.nat idx) $$ [$Hcwhy $Hdli]
       ihave %Hcf5p := cfgFacts_pure γ L5 L5.length a T cfg5 ccfg5 cidx5 li5 $$ Hcf5
       wp_join iprop(∃ (ccfg6 : Configuration) (cidx6 : w64),
           srvV rc { s with term := T, log := L5, dur := d, cidx := uint.nat idx } ∗
@@ -1615,12 +1630,6 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         · left; intro h1 h2; rw [h]; exact (Hm5.2.2 h1 h2).2.1
         · right; exact h) $$ [$HI $Hlead_l $Hlciok $Hstl] with Hstl
   wp_apply wp_setLastContact r γ rc i $$ [$Hr]
-  iapply wp_ncfupd _ _ rfl
-  iintro Hnc
-  ihave Hncl := ackFollower_R γ rc i gd_top { s with term := T, log := L5, dur := d6, cidx := c6 } prev pt ents lci ⟨Hm5.1, Hm5.2.1⟩ $$ [$HI $Hdur $Hs $Hae]
-  imod Hncl $$ Hnc with ⟨Hnc, Hs, #Hack⟩
-  iframe Hnc
-  imodintro
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
   ihave Hncl := srvOwn_now_R γ rc i gd_top _ ss $$ [$HI $Hdur $Hs $Hss]

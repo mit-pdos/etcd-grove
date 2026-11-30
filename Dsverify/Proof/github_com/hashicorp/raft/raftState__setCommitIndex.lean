@@ -32,7 +32,7 @@ open github_com.hashicorp.raft proto gprot
 theorem github_com.hashicorp.raft.raftState.setCommitIndex.wp_proof :
     github_com.hashicorp.raft.raftState.setCommitIndex.spec (GF := GF) (hG := hG) := by
   intro r γ rc i x Q
-  wp_start as ⟨#Hcell, #Hprov, Hupd⟩
+  wp_start as ⟨#Hcell, Hupd⟩
   (try (wp_method_call; wp_call))
   wp_auto
   wp_apply_core sync.atomic.wp_StoreUint64_nc _ _ $$ [] [-]
@@ -42,7 +42,7 @@ theorem github_com.hashicorp.raft.raftState.setCommitIndex.wp_proof :
   imod inv_acc (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hcell with ⟨Hi, Hclose⟩
   icases Hi with ⟨%t, >Hpt, >Hc, -⟩
   ihave Hu := Hupd $$ %(uint.nat t) Hc
-  imod Hu $$ Hnc with ⟨Hnc, Hc, HQ⟩
+  imod Hu $$ Hnc with ⟨Hnc, Hc, #Hprov, HQ⟩
   iframe Hnc
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
   iintro Hmask

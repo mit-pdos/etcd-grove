@@ -216,10 +216,10 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     (wp_getCommitIndex : github_com.hashicorp.raft.raftState.getCommitIndex.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.NewRaft.spec (GF := GF) (hG := hG) := by
   intro htb cp c fsmI logsI stableI snapsI transI rpcCh γ i rc eof X tid
-  wp_start as ⟨Hcp, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Heof, #Htrans, %Hpv,
+  wp_start as ⟨Hcp, Hrole0, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Heof, #Htrans, %Hpv,
     #Hinv, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, %vrole, Hgst⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
-  obtain ⟨Hcfg, Hpvdc, Hlaw⟩ := Hcfg
+  obtain ⟨Hcfg, Hpvdc, Hlaw, Hrlaw⟩ := Hcfg
   obtain ⟨Hcv, ss, Hss, Hgss⟩ := Hg
   obtain ⟨htp, hci, hpend, hcl, hhi1, hhi2, habove, hdplat, hpref, hstg⟩ := Hrec
   ihave #Hglob := pkgGlobals_access $$ Hpkg
@@ -1115,10 +1115,12 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     unfold cidxProv; ileft; ipureintro; rfl
   imod inv_alloc stateN ⊤ iprop(∃ st : w32,
       r.[Raft, go!"raftState"].[raftState, go!"state"] ↦ st ∗
-      ghostVar rc'.dur.role (1 : Qp).half st ∗
+      ghostVar rc'.dur.role (1 : Qp).half st ∗ rc'.hk.elect.role i st ∗
       ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝)
-    $$ [Fstate Hgst'] with #HstateCell
-  · inext; iexists _; iframe; ipureintro; left; rfl
+    $$ [Fstate Hgst' Hrole0] with #HstateCell
+  · inext; iexists _; iframe Fstate Hgst'
+    isplitl [Hrole0]; · rw [show (W32 0 : w32) = stFollower from rfl]; iexact Hrole0
+    ipureintro; left; rfl
   imod inv_alloc cftN ⊤ iprop(∃ b : Bool, sync.atomic.ownBool
       (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1) b ∗ (⌜b = false⌝ ∨ □ rc'.hk.net.tn i))
     $$ [candidateFromLeadershipTransfer] with #HcftCell
@@ -1239,7 +1241,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     isplitr
     · unfold raftChans deadField deadChan
       iframe #
-    · ipureintro; exact ⟨Hcv, Hlaw⟩
+    · ipureintro; exact ⟨Hcv, Hlaw, Hrlaw⟩
   -- the FSM producer at the restored position
   ihave HfsmProd : (fsmProd γ rc' (latIdx X.lat) : IProp GF) $$ [HfsmProd Hgb]
   · unfold fsmProd; iexists [], ∅, (latIdx X.lat); iframe

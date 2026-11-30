@@ -565,15 +565,15 @@ theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (s
   exact go.IntoValInj.intoVal_inj (V := w32) h2
 
 /-- The `state` cell holds one of the three states (the main goroutine's half agrees). -/
-theorem stateCell_val (r : Loc) (rc : RCtx GF) (st : w32) :
-    stateCell r rc ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢ |={⊤}=>
+theorem stateCell_val (r : Loc) (rc : RCtx GF) (i : SID) (st : w32) :
+    stateCell r rc i ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢ |={⊤}=>
       ghostVar rc.dur.role (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
   iintro ⟨#Hc, Hst⟩
   unfold stateCell
-  iinv Hc with ⟨%st', Hpt, >Hg, >%Hv⟩ Hclose
+  iinv Hc with ⟨%st', Hpt, >Hg, Hro, >%Hv⟩ Hclose
   ihave %he := ghostVar_agree _ _ _ _ _ $$ Hst Hg
   subst he
-  imod Hclose $$ [Hpt Hg] with -
+  imod Hclose $$ [Hpt Hg Hro] with -
   · inext; iexists st; iframe; ipureintro; exact Hv
   imodintro
   iframe; ipureintro; exact Hv

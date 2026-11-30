@@ -462,7 +462,8 @@ theorem server.wp_proof
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)
     $$ [$Hcp $HFSM $HLS2 $HST2 $HSS $Heof $HT $Hinv $Hvot $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
-  · isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, respLaw_trivial _ _ rfl⟩
+  · isplitr; · iapply role_trivial
+    isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, respLaw_trivial _ _ rfl, roleLaw_trivial _ _ _ rfl⟩
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inl HrclF

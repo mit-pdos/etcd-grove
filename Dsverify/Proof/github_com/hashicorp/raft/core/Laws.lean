@@ -160,7 +160,12 @@ theorem isRaft_cv : isRaft r γ rc i ⊢ ⌜γ.cv = cfgDec γ.srvs⌝ := by
 /-- (#68 H2b, R5) The client's response law (`NewRaft`'s premise). -/
 theorem isRaft_respLaw : isRaft r γ rc i ⊢ ⌜respLaw rc i⌝ := by
   rw [isRaft_unseal]; unfold isRaftDef
-  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.2
+  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.2.1
+
+/-- (#68 H2b, helper rx) The client's role law (`NewRaft`'s premise). -/
+theorem isRaft_roleLaw : isRaft r γ rc i ⊢ ⌜roleLaw γ rc i⌝ := by
+  rw [isRaft_unseal]; unfold isRaftDef
+  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.2.2
 
 theorem isRaft_logStore : isRaft r γ rc i ⊢
     ∃ x : GoInterfaceOk, r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗ isLogStore x rc.ownL (logWin γ rc i) ∗
@@ -255,7 +260,7 @@ theorem isRaft_durInv : isRaft r γ rc i ⊢ srvDurInv γ rc i := by
   unfold raftCells
   icases H2 with ⟨-, -, #H3, -⟩; iexact H3
 
-theorem isRaft_stateCell : isRaft r γ rc i ⊢ stateCell r rc := by
+theorem isRaft_stateCell : isRaft r γ rc i ⊢ stateCell r rc i := by
   iintro #H
   ihave #H2 := isRaft_cells r γ rc i $$ H
   unfold raftCells
