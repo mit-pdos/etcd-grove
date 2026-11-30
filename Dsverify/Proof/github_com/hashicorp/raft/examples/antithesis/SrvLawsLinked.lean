@@ -26,7 +26,7 @@ the rest an explicit bundle `antOpenLaws`:
   choices, per server and raft context, from the deployment's persistent context `antLawCtx`): `LeadAcc` and
   the hypothesis `TnSendH` (helper rl; `RvSendH`, `PvSendH` replaced by raft's transport premises, helpers ev, la),
   `AeSendH` (helper ae: `aeLaw` is
-  `ant_aeLaw` over it), `rxLaws`, `applyLaw` (helper
+  `ant_aeLaw` over it), `rxLaws`, `AppFolH` (helper fa: `applyLaw` is `ant_applyLaw` over it; was helper
   ap), `bootLaw` (at the readiness token), and the store laws `stWriteLaw`/`logWriteLaw`/`logDelLaw` (helper rp's
   route: `ant_syncDep`, `roleSI_withdraw`, `antV_write`, over rl's `winRole` per write kind).
 
@@ -37,6 +37,7 @@ module
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Deploy
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerTx
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerAe
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerApply
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerBoot
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.TracerStores
 
@@ -132,7 +133,8 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
 * `aeFol`: helper mx's `AeFolH` (the record of a follower commit index such a request carries; the commit index's
   other cases are proved, `ant_aeWhy`; "Helper mx");
 * `rx`: `rxLaws` (the flight design: "Helper sr" 3; it may change the per-request hooks, now `True`);
-* `apply`: `applyLaw` at `rc.fsmOwn` (helper ap);
+* `appFol`: helper fa's `AppFolH` (`applyLaw` is `ant_applyLaw` over it: a follower commit applied is already
+  reported or within the request in flight; the leader case and the rest are proved, "Helper fa");
 * `stWrite`, `logWrite`: the store laws at the windows `TracerStores.lean` leaves (helper sl; helper ev: `stWinRest`,
   only the election's term write started by a leadership transfer, which needs the view's `xfer`, the flight
   design; `logWinRest`, the follower's append), the rest proved there
@@ -151,8 +153,8 @@ structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γ
     AeFolH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   rx : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     rxLaws (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ)
-  apply : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    applyLaw (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (appH N.γ (sidOf (W64 ((k + 1 : Nat) : Int))))
+  appFol : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
+    AppFolH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   stWrite : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     stWriteLaw (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (W64 1)
       (stWinRest N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int)))) (stWinB N.γg rc (sidOf (W64 ((k + 1 : Nat) : Int))))
@@ -503,7 +505,15 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     rw [tcOf_rc]
     iframe Has Haf
   ihave #Hrx := O.rx $$ Hctx
-  ihave #Hap := O.apply $$ Hctx
+  ihave #HapF := O.appFol $$ Hctx
+  ihave #Hap := ant_applyLaw _ hL gprotN_antN N.γa γr rfl rfl k _ hik hk64 hsz
+    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl
+    (fun j m ok rt => by show rc.hk.net.resp j m ok rt = _; rw [hhk]; rfl) hns hboot hn2 $$ [Hai HI Hrd HapF]
+  · isplitr; · iexact Hai
+    isplitr; · iexact HI
+    isplitr; · iexact Hrd
+    rw [tcOf_rc]
+    iexact HapF
   have HS := antSlHyp K D N h γr γo γd k rc hhk O.lead hik hk64 hsz hpvd
   have hsw := ant_stWriteLaw _ N.γa γr _ _ k _ (antLF N) _ HS
   have hlw := ant_logWriteLaw _ N.γa γr _ _ k _ (antLF N) _ HS
