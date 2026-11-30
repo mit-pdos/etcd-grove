@@ -15,7 +15,9 @@ CHALLENGE=; [ "${1:-}" = --challenge ] && CHALLENGE=1
 pkg_imports() {
     python3 -I - "$1" <<'PYEOF'
 import os, re, sys
-IMP = re.compile(r'^\s*(?:public\s+|private\s+)?(?:meta\s+)?import\s+(?:all\s+)?([\w.]+)', re.M)
+# a module name's components may be quoted, Perennial.Code.«unsafe» (Lean's «» names: Go packages named
+# like Lean keywords); [\w.]+ alone stopped at «, giving the target Perennial.Code. (epaxos, gryff, 2026-11-30)
+IMP = re.compile(r'^\s*(?:public\s+|private\s+)?(?:meta\s+)?import\s+(?:all\s+)?((?:\w+|«[^»\n]*»)(?:\.(?:\w+|«[^»\n]*»))*)', re.M)
 seen, todo, pk = set(), [sys.argv[1]], set()
 while todo:
     m = todo.pop()
@@ -155,7 +157,10 @@ if [ -n "$CHALLENGE" ]; then
     done
     gd=$(sed -n 's/.*its Go in `\([^`]*\)`.*/\1/p' "$W/CLAUDE.md" | head -1)   # the kit's Go module (CLAUDE.md)
     [ -n "$gd" ] || gd=examples/dsverify/$kit
-    (cd "$W/$gd" && go build ./... && go vet ./...) >"$T/go.log" 2>&1 && ok "go build and vet of $gd, offline" || { bad "go build of $gd"; tail -5 "$T/go.log"; }
+    # build is the check; vet only reports: it flags the systems' own upstream Go (unkeyed composite literals,
+    # a printf arity in gryff), code the challenge fixes and the agent must not change (2026-11-30)
+    (cd "$W/$gd" && go build ./...) >"$T/go.log" 2>&1 && ok "go build of $gd, offline" || { bad "go build of $gd"; tail -5 "$T/go.log"; }
+    (cd "$W/$gd" && go vet ./...) >"$T/vet.log" 2>&1 || echo "NOTE go vet of $gd reports $(grep -c . "$T/vet.log") lines (the systems' own Go; not a failure): $(grep -v '^#' "$T/vet.log" | head -2 | tr '\n' ' ')"
     git -C "$W" status --porcelain | grep -q . && { bad "the Go check changed the work tree:"; git -C "$W" status --porcelain | head -5; }
     step "Lean: the packages built (lake build --no-build of the statement's package imports)"
     stmt=$(sed -n 's/^statement=//p' "$G/lab/comparator/challenge.conf")

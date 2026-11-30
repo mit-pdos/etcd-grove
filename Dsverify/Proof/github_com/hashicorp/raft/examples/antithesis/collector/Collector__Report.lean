@@ -80,14 +80,13 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
       iframe
       ipureintro; exact ⟨hdone, hwithin, hwlt⟩
     try wp_auto
-    wp_apply wp_errRefused as %x -
+    wp_apply wp_errRefused as %err #Herr
     try wp_auto
     iapply HΦ
     iexists a
     iframe Ha
     ileft
-    ipureintro
-    intro h; cases h
+    iexact Herr
   try wp_auto
   wp_if_destruct
   · wp_apply wp_Unlock cl.mu (collLockInv P p cl) $$ [Hown Hk Hw Hf Hn Hchk HG]
@@ -99,14 +98,13 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
       iframe
       ipureintro; exact ⟨hdone, hwithin, hwlt⟩
     try wp_auto
-    wp_apply wp_errRefused as %x -
+    wp_apply wp_errRefused as %err #Herr
     try wp_auto
     iapply HΦ
     iexists a
     iframe Ha
     ileft
-    ipureintro
-    intro h; cases h
+    iexact Herr
   have hN1 : 1 ≤ uint.nat R.Node' := by word
   have hN2 : uint.nat R.Node' ≤ cs.nodes.length := by rw [Hnl.1]; word
   have hidx : (sint.Z (R.Node' - W64 1)).toNat = uint.nat R.Node' - 1 := by word
@@ -212,14 +210,13 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
             iframe
             ipureintro; exact ⟨hdone, hwithin, hwlt⟩
           try wp_auto
-          wp_apply wp_errRefused as %x -
+          wp_apply wp_errRefused as %err #Herr
           try wp_auto
           iapply HΦ
           iexists a
           iframe Ha
           ileft
-          ipureintro
-          intro h; cases h
+          iexact Herr
         · have hfb' := hfb
           unfold fitsB at hfb'
           rw [Bool.and_eq_true, Bool.and_eq_true] at hfb'
@@ -311,14 +308,13 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
           iframe
           ipureintro; exact ⟨hdone, hwithin, hwlt⟩
         try wp_auto
-        wp_apply wp_errRefused as %x -
+        wp_apply wp_errRefused as %err #Herr
         try wp_auto
         iapply HΦ
         iexists a
         iframe Ha
         ileft
-        ipureintro
-        intro h; cases h
+        iexact Herr
   · have hGne := Hif
     try wp_auto
     rw [decide_eq_false hGne]
@@ -355,14 +351,13 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
           iframe
           ipureintro; exact ⟨hdone, hwithin, hwlt⟩
         try wp_auto
-        wp_apply wp_errRefused as %x -
+        wp_apply wp_errRefused as %err #Herr
         try wp_auto
         iapply HΦ
         iexists a
         iframe Ha
         ileft
-        ipureintro
-        intro h; cases h
+        iexact Herr
       · have hfb' := hfb
         unfold fitsB at hfb'
         rw [Bool.and_eq_true, Bool.and_eq_true] at hfb'
@@ -452,14 +447,13 @@ theorem Collector.Report.wp_proof (wp_fits : Collector.fits.spec (GF := GF))
         iframe
         ipureintro; exact ⟨hdone, hwithin, hwlt⟩
       try wp_auto
-      wp_apply wp_errRefused as %x -
+      wp_apply wp_errRefused as %err #Herr
       try wp_auto
       iapply HΦ
       iexists a
       iframe Ha
       ileft
-      ipureintro
-      intro h; cases h
+      iexact Herr
 
 
 end proof

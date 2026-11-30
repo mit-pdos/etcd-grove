@@ -24,11 +24,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*raftState).setState`: The raw atomic store, called as `r.raftState.setState(s)` by `(*Raft).setState` (the receiver is the embedded `raftState`); the main goroutine owns the other half of the ghost variable. -/
+/-- `(*raftState).setState`: The raw atomic store, called as `r.raftState.setState(s)` by `(*Raft).setState` (the receiver is the embedded `raftState`); the main goroutine owns the other half of the ghost variable; (#68 H2b, helper rx) the client's mirror of the role is moved at the store (the caller's step, from `roleLaw`). -/
 abbrev github_com.hashicorp.raft.raftState.setState.spec : Prop :=
-  ∀ (r : Loc) (rc : RCtx GF) (st0 st : w32),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ stateCell r rc ∗ ghostVar rc.dur.role (1 : Qp).half st0 ∗
-     ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ }}
+  ∀ (r : Loc) (rc : RCtx GF) (i : SID) (st0 st : w32),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ stateCell r rc i ∗ ghostVar rc.dur.role (1 : Qp).half st0 ∗
+     ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ ∗
+     (rc.hk.elect.role i st0 ={⊤ \ ↑stateN}=∗ rc.hk.elect.role i st) }}
     (App (Val ((r.[Raft, go!"raftState"]) @!! go.GoType.PointerType raftState.ty @!! go!"setState")) (Val #st))
   {{ RET #(); ghostVar rc.dur.role (1 : Qp).half st }}
 

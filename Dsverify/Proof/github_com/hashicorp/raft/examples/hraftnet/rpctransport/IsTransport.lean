@@ -100,6 +100,7 @@ theorem Transport_isTransport
   isplitr
   · imodintro
     iintro %cb %Φ #Hh HΦ
+    rw [hbAnn_trivial] -- (#68 H2b, R5) the heartbeat handler's annotations are the channel's here
     iapply wp_SetHeartbeatHandler t γ snapP (raftAnn RaftHooks.trivial) i W C cb $$ [$Hpkg $Ht $Hh]
     inext; iintro -; iexact HΦ
   isplitr
@@ -110,7 +111,7 @@ theorem Transport_isTransport
     inext; iintro %p %err Hr; iapply HΦ; ileft; iexact Hr
   isplitr
   · imodintro
-    iintro %id %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ - Hargs Hrq Hresp Htok HΦ
+    iintro %id %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ - Hargs Hrq - Hresp Htok HΦ
     ihave #Hwr := reqAnn_trivial (GF := GF) j (.ae snd T prev pt ents lci)
     iapply wp_AppendEntries t γ snapP (raftAnn RaftHooks.trivial) i W C id j args resp rq rp0 dq snd T prev pt ents lci ss
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
@@ -120,8 +121,11 @@ theorem Transport_isTransport
     · ileft
       icases Hok with ⟨%He, %rp, Hrp, Hae, -⟩
       ihave #Hann := respAnn_trivial (GF := GF) j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term')
+      ihave #Hfl : aeFail (GF := GF) γ RaftHooks.trivial.noSnap rp j T prev (isHb prev ents lci) $$ []
+      · rw [show (RaftHooks.trivial (GF := GF)).noSnap = false from rfl]; iapply aeFail_false
       isplitr; · ipureintro; exact He
-      iexists rp; iframe; try iexact Hann
+      iexists rp; iframe Hrp Hae; isplitr; · iexact Hfl
+      iexact Hann
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
@@ -162,7 +166,9 @@ theorem Transport_isTransport
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (⟨%He, %rp, Hrp, Hae, -⟩ | ⟨#He, Hrp⟩)
-    · ileft; iframe %He; iexists rp; iframe
+    · ileft
+      ihave #Hann := respAnn_trivial (GF := GF) j (.is snd T s st) rp.Success' (uint.nat rp.Term')
+      iframe %He; iexists rp; iframe; try iexact Hann
     · iright; iframe Hrp
       ihave #Hok := errStr_errOk err $$ He
       iapply errOk_ne_nil $$ Hok

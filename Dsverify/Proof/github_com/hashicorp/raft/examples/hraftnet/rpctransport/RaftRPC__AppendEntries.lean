@@ -66,6 +66,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
   (try (irename : ("_" ∷ True : IProp GF) => Hjunk; iclear Hjunk))
   (try wp_auto)
   wp_apply wp_isHeartbeat $$ [$Hp $Hd' $Hc' $Hptrs] as %b ⟨Hp, -, -, -, %Hb⟩
+  ipersist Hp
   (try wp_auto)
   have hnums : uint.nat w.Term' = T ∧ uint.nat w.PrevLogEntry' = prev ∧ uint.nat w.PrevLogTerm' = pt ∧
       uint.nat w.LeaderCommitIndex' = lci := by
@@ -124,7 +125,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
       ipureintro; rfl
   subst Herr Hres
   unfold github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.aeRespQ
-  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv, HA⟩)
+  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv, HA, -⟩)
   · iunfold github_com.hashicorp.raft.errOk at Heok
     icases Heok with ⟨%x, %Hx, #HE⟩
     rw [Hx]

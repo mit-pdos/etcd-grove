@@ -108,13 +108,14 @@ theorem github_com.hashicorp.raft.Raft.pipelineReplicate.wp_proof
     iframe; ipureintro; rfl
   iintro Htok
   wp_auto
-  wp_apply (wp_loadUint64_cell wp_LoadUint64 s) $$ [$Hcell] as %nv0 -
+  wp_apply (wp_loadUint64_cell wp_LoadUint64 γ rc.hk.noSnap j T s) $$ [$Hcell] as %nv0 #Hnok0
   ihave HI : iprop(∃ (b : Bool), "shouldStop" ∷ shouldStop_ptr ↦ b ∗
       "Hfs" ∷ (finTok γf ∨ finDone γf ∗ nextHalf s) ∗
-      "Hnx" ∷ (∃ v : w64, nextIndex_ptr ↦ v) ∗ "Htok" ∷ rtok tid) $$ [shouldStop Hftok nextIndex Htok]
+      "Hnx" ∷ (∃ v : w64, nextIndex_ptr ↦ v ∗ nextOk γ rc.hk.noSnap j T (uint.nat v)) ∗ "Htok" ∷ rtok tid)
+      $$ [shouldStop Hftok nextIndex Htok]
   · iexists false; iframe
     isplitl [Hftok]; · ileft; iexact Hftok
-    iexists _; iframe
+    iexists _; iframe; iexact Hnok0
   icases replStopCh_elim s γs $$ Hstop with ⟨%stc, #Hstc, #Hstopc⟩
   wp_for HI
   ihave #Hsd := isRaft_shutdownCh r γ rc i $$ Hr
@@ -165,7 +166,8 @@ theorem github_com.hashicorp.raft.Raft.pipelineReplicate.wp_proof
       inext
       iintro %mi %_ok
       wp_auto
-      wp_join iprop(∃ v : w64, nextIndex_ptr ↦ v ∗ rtok tid) with [Hnx Htok maxIndex]
+      wp_join iprop(∃ v : w64, (nextIndex_ptr ↦ v ∗ nextOk γ rc.hk.noSnap j T (uint.nat v)) ∗ rtok tid)
+        with [Hnx Htok maxIndex]
       · icases Hnx with ⟨%nv1, Hnx⟩
         wp_apply (wp_pipelineSend r γ rc i T j s pI nextIndex_ptr mi tid) $$ [$Hr $Hs $Hl $Hlb $Hpipe $Htok Hnx]
           as %b' ⟨Htok, Hnx⟩

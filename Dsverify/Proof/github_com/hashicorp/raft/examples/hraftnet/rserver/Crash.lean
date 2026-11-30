@@ -43,8 +43,11 @@ variable (γ : GNames) (i : SID)
 theorem bundle_deadCore (rc : RCtx GF) (sst : StableAbs)
     (hsst : sst.ints.lookup (go!"CurrentTerm" : List w8) = (if i ∈ γ.cv γ.g.data then some (W64 1) else none) ∧
       sst.ints.lookup (go!"LastVoteTerm" : List w8) = none) :
-    srvBundle γ i ⊢ isSrv γ i ∗ deadCore γ rc i (freshDur γ.cv γ.g i sst) := by
+    srvBundle γ i ⊢ isSrv γ i ∗ inv (nroot .@ "hraftimg") iprop(∃ m : Img, imgQ γ i m) ∗
+      deadCore γ rc i (freshDur γ.cv γ.g i sst) := by
   iintro Hb
+  ihave #Hii : inv (nroot .@ "hraftimg") iprop(∃ m : Img, imgQ γ i m) $$ [Hb]
+  · unfold srvBundle; icases Hb with ⟨-, -, -, -, -, -, -, #Hii⟩; iexact Hii
   ihave ⟨#Hs, Hv⟩ := fresh_vacant γ i
     { rc with ownL := fun _ => iprop(True), ownS := fun _ => iprop(True), ownSS := fun _ => iprop(True) } sst hsst
     $$ [Hb]
@@ -52,12 +55,12 @@ theorem bundle_deadCore (rc : RCtx GF) (sst : StableAbs)
     isplitl []; · itrivial
     isplitl []; · itrivial
     itrivial
-  iframe Hs
+  iframe Hs Hii
   iunfold srvVacant at Hv
-  icases Hv with ⟨Ho, Hdv, Hlc, Htc, Hcc, -, -, -, %Hp, -, Htp, Hdp⟩
+  icases Hv with ⟨Ho, Hdv, Hlc, Htc, Hcc, -, -, -, %Hp, -, Htp, Hdp, Him⟩
   obtain ⟨hlo, hlc, hvm, htd, hci, -, -, hrest⟩ := Hp
   unfold deadCore
-  iframe Ho Hdv Hlc Htc Hcc Htp Hdp
+  iframe Ho Hdv Hlc Htc Hcc Htp Hdp Him
   isplitl []
   · ipureintro; exact ⟨hlo, hlc, hvm, htd, hci, hrest⟩
   unfold latestDur latestOk freshDur
@@ -472,8 +475,8 @@ theorem pendStoreOk_log (p : Pend) (s : SState) (X : SrvDur) (o : LogOp) (hp : p
   cases p with
   | app es => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
   | cfg e k q => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
-  | trunc prev pt ents lci j => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
-  | fstore prev pt ents lci j lc =>
+  | trunc prev pt ents lci j snd => simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
+  | fstore prev pt ents lci j lc snd =>
     simp only [pendLogOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
   | discard d => obtain ⟨mn, mx, ho⟩ := hp; subst ho; exact ⟨hdisc d rfl, rfl, rfl⟩
   | vote c li lt => exact absurd hp id
@@ -490,8 +493,8 @@ theorem pendStoreOk_stab (p : Pend) (s : SState) (X : SrvDur) (o : StableOp) (hp
     | elect => simp only [pendStOk] at hp; subst hp; exact ⟨rfl, rfl, rfl⟩
   | app es => exact absurd hp id
   | cfg e k q => exact absurd hp id
-  | trunc prev pt ents lci j => exact absurd hp id
-  | fstore prev pt ents lci j lc => exact absurd hp id
+  | trunc prev pt ents lci j snd => exact absurd hp id
+  | fstore prev pt ents lci j lc snd => exact absurd hp id
   | discard d => exact absurd hp id
 
 /-- A write of a stable integer to the value it reads as (`getD 0`) changes neither `voteMatches` nor `termDurOk`. -/
@@ -528,12 +531,12 @@ theorem stWin_rcOf (K : HK GF) (n : Nat) (g : DiskGen) (gs : SnapGen) (alb : GNa
 `LastVoteCand`). -/
 theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
     (alb : GName) (X : SrvDur) (op : DiskOp) (v : Option GoString) (h : imgHolds v (op.apply ⟨X.A, X.D⟩)) :
-    Inv (K.γs n) ∗ srvDead (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X ∗
+    Inv (K.γs n) ∗ imgFree (K.γs n) (nroot .@ "hraftimg") (sidJ j) ∗ srvDead (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X ∗
       monoNatAuthOwn (rcOf K n g gs alb rg.dn).dur.comp (1 : Qp).half X.c ∗
       monoNatAuthOwn (rcOf K n g gs alb rg.dn).dur.lat 1 (latIdxD X.lat) ∗
       winOf (logWin (K.γs n) (rcW K n rg.dn) (sidJ j)) (stWin (K.γs n) (rcW K n rg.dn) (sidJ j)) op ⊢ |={⊤}=>
       ∃ X' : SrvDur, deadCore (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X' ∗ ⌜X'.lat = X.lat ∧ rstRaft v X'⌝ := by
-  iintro ⟨#HI, Hd, Hca, Hla, Hw⟩
+  iintro ⟨#HI, #HIF, Hd, Hca, Hla, Hw⟩
   cases op with
   | log o =>
     unfold winOf
@@ -545,9 +548,10 @@ theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : 
       · iframe Hd Hwr Hdl
       have hst := pendStoreOk_log p s X o hp
         (fun d hd => by obtain ⟨mn, mx, ho, he⟩ := hde d hd; subst ho; exact he)
-      imod (dead_fire (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (E := ⊤) (fun _ _ => CoPset.mem_full) p s X _ _ hst)
-        $$ [HI Hd Hwr] with ⟨%X', Hc, %hX'⟩
-      · iframe HI Hd Hwr
+      imod (dead_fire (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (E := ⊤) (fun _ _ => CoPset.mem_full)
+          (nroot .@ "hraftimg") ⟨fun _ _ => CoPset.mem_full, by unfold gprotN; solve_ndisj⟩ p s X _ _ hst)
+        $$ [HI HIF Hd Hwr] with ⟨%X', Hc, %hX'⟩
+      · iframe HI HIF Hd Hwr
       imodintro; iexists X'; iframe Hc
       ipureintro
       exact ⟨hX'.2.2.2, rstOk_raft v _ _ X' h hX'.1.symm hX'.2.1.symm hX'.2.2.1.symm⟩
@@ -569,9 +573,10 @@ theorem dead_winfire [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : 
     unfold stWin
     icases Hw with (⟨%s, %p, %hp, Hwr⟩ | ⟨%vb, %s, %ho, Hq, Hx, Hro⟩ | ⟨%kb, %w, %D, %gg, %hkw, Hsq, -⟩)
     · have hst := pendStoreOk_stab p s X o hp
-      imod (dead_fire (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (E := ⊤) (fun _ _ => CoPset.mem_full) p s X _ _ hst)
-        $$ [HI Hd Hwr] with ⟨%X', Hc, %hX'⟩
-      · iframe HI Hd Hwr
+      imod (dead_fire (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (E := ⊤) (fun _ _ => CoPset.mem_full)
+          (nroot .@ "hraftimg") ⟨fun _ _ => CoPset.mem_full, by unfold gprotN; solve_ndisj⟩ p s X _ _ hst)
+        $$ [HI HIF Hd Hwr] with ⟨%X', Hc, %hX'⟩
+      · iframe HI HIF Hd Hwr
       imodintro; iexists X'; iframe Hc
       ipureintro
       exact ⟨hX'.2.2.2, rstOk_raft v _ _ X' h hX'.1.symm hX'.2.1.symm hX'.2.2.1.symm⟩
@@ -680,7 +685,7 @@ theorem dead_winfire_inst [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (
 `dead_snapfire`'s install case. -/
 theorem disk_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
     (alb : GName) (X : SrvDur) (A : LogAbs) (S : StableAbs) (v : Option GoString) (hA : X.A = A) (hS : X.D = S) :
-    Inv (K.γs n) ∗
+    Inv (K.γs n) ∗ imgFree (K.γs n) (nroot .@ "hraftimg") (sidJ j) ∗
       (srvDead (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X ∨
         deadCore (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X ∗
           ghostVar (rcOf K n g gs alb rg.dn).dur.pw (1 : Qp).half (none : Option Pend) ∗
@@ -694,7 +699,7 @@ theorem disk_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) 
           ⌜imgHolds v (op.apply ⟨A, S⟩)⌝) ⊢ |={⊤}=>
       ∃ X1 : SrvDur, deadCore (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) X1 ∗ ⌜X1.lat = X.lat ∧ rstRaft v X1⌝ := by
   subst hA hS
-  iintro ⟨#HI, Hd, Hca, Hla, Hw⟩
+  iintro ⟨#HI, #HIF, Hd, Hca, Hla, Hw⟩
   icases Hw with (%hi | ⟨%op, Hw, %hi⟩)
   · imodintro
     iexists X
@@ -705,7 +710,7 @@ theorem disk_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) 
     ipureintro; exact ⟨rfl, rstOk_raft v X.A X.D X hi rfl rfl rfl⟩
   · icases Hd with (Hd | ⟨Hd, Hpw, Hst, Hsv, Hloa⟩)
     · iapply dead_winfire K j n rg g gs alb X op v hi
-      iframe HI Hd Hca Hla Hw
+      iframe HI HIF Hd Hca Hla Hw
     · iapply dead_winfire_inst K j n rg g gs alb X op v hi
       iframe Hd Hpw Hst Hsv Hloa Hca Hla Hw
 
@@ -714,7 +719,7 @@ crashes at its store views, a surviving window fired. -/
 theorem armed_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG) (g : DiskGen) (gs : SnapGen)
     (alb : GName) (L' : GooseLocalGS GF) (V' : Fs.Hist) (Dl : List Fs.Ino)
     (hwf : Fs.TreeWf rg.R V'.now) (ht : takenAt rg.J nN0 Dl V') :
-    Inv (K.γs n) ∗ srvDurInvRaw (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) ∗ srvCrashTok (rcOf K n g gs alb rg.dn) ∗
+    Inv (K.γs n) ∗ imgFree (K.γs n) (nroot .@ "hraftimg") (sidJ j) ∗ srvDurInvRaw (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) ∗ srvCrashTok (rcOf K n g gs alb rg.dn) ∗
       crashed (hC := hG.goose_localGS.goose_crashGS) ∗ £ 3 ∗ rgDisk K j n rg g ∗ rgSnaps K j n rg gs ∗
       DurFs.durInv (L := hG.goose_localGS) rg.dr (fRaft rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.dr ∗
       DurFs.durInv (L := hG.goose_localGS) rg.ds (fSnap rg.J) ∗ DurFs.durCrashTok (GF := GF) rg.ds ∗
@@ -722,7 +727,7 @@ theorem armed_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG)
       |={⊤}=> ∃ (vr vs : Option GoString) (D : List Fs.Ino), storesOut L' rg.J V' vr vs D ∗
         ∃ (X : SrvDur) (svs : List github_com.hashicorp.raft.Server),
           deadCoreH (K.γs n) (sidJ j) (rcOf K n g gs alb rg.dn) X svs ∗ ⌜rstOk vr vs X svs⌝ := by
-  iintro ⟨#HI, #Hdi, Hct, #Hcr, Hlc, Hdk, Hsn, #Hdir, Hdcr, #Hdis, Hdcs, #Hsh, Hrest, #Ha, HF, HFs⟩
+  iintro ⟨#HI, #HIF, #Hdi, Hct, #Hcr, Hlc, Hdk, Hsn, #Hdir, Hdcr, #Hdis, Hdcs, #Hsh, Hrest, #Ha, HF, HFs⟩
   icases (lc_split (n := 1) (m := 2)).1 $$ Hlc with ⟨Hl1, Hl⟩
   icases (lc_split (n := 1) (m := 1)).1 $$ Hl with ⟨Hl2, Hl3⟩
   have hc := raft_crash_snap (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (E := ⊤) (fun _ _ => CoPset.mem_full)
@@ -740,7 +745,7 @@ theorem armed_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG)
   -- the snapshot store's image: committed, or a close fired first (`dead_snapfire`); then the log and stable store's
   icases Hws with (⟨%svs, %hs, #Hl⟩ | ⟨%m, %b, Hq, %hb, %svs, %hs, #Hl⟩)
   · imod disk_out K j n rg g gs alb X X.A X.D vr rfl rfl $$ [Hdead Hcomp Hlat Hw] with ⟨%X1, Hc1, %hX1⟩
-    · iframe HI Hcomp Hlat Hw; ileft; iexact Hdead
+    · iframe HI HIF Hcomp Hlat Hw; ileft; iexact Hdead
     obtain ⟨hl1, hr1⟩ := hX1
     imod (deadCore_recPrefix (K.γs n) (rcOf K n g gs alb rg.dn) (sidJ j) (E := ⊤) (fun _ _ => CoPset.mem_full) X1 rfl)
       $$ [HI Hc1] with ⟨Hc1, %hrp⟩
@@ -761,7 +766,7 @@ theorem armed_out [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j n : Nat) (rg : RG)
     · iframe HI Hdead Hcomp Hlat Hpend HW
     obtain ⟨hl', -, hA', hD', -⟩ := hX'
     imod disk_out K j n rg g gs alb X' X.A X.D vr hA' hD' $$ [Hcase Hcomp Hlat Hw] with ⟨%X1, Hc1, %hX1⟩
-    · iframe HI Hcomp Hlat Hw
+    · iframe HI HIF Hcomp Hlat Hw
       icases Hcase with (⟨Hd, -⟩ | Hd)
       · ileft; iexact Hd
       · iright; iexact Hd
@@ -931,10 +936,10 @@ theorem rg_crash [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) (L
       isplitl []; · ipureintro; exact hm
       unfold rsrvM srvPkg
       icases Hpkg with ⟨#HI, Hbun, #Hfr', #Hls⟩
-      ihave ⟨#Hsv, Hdc⟩ := bundle_deadCore (K.γs n) (sidJ j) (rcW K n rg.dn) sst hsst $$ Hbun
+      ihave ⟨#Hsv, #Hii, Hdc⟩ := bundle_deadCore (K.γs n) (sidJ j) (rcW K n rg.dn) sst hsst $$ Hbun
       iframe Hch
       isplitl []; · ipureintro; exact hf.2
-      isplitl []; · unfold srvPkgP; iframe HI Hsv Hfr' Hls
+      isplitl []; · unfold srvPkgP; iframe HI Hsv Hfr' Hls Hii
       iexists (rcW K n rg.dn), (freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst), svs
       isplitl [Hdc]
       · iapply (deadCore_toH (K.γs n) (sidJ j) (rcW K n rg.dn) _ svs rfl (recPre_none _ rfl)); iframe Hdc
@@ -966,10 +971,10 @@ theorem rg_crash [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) (L
     isplitl []; · ipureintro; exact n0_marked hf.1 hvn
     unfold rsrvM srvPkg
     icases Hpkg with ⟨#HI, Hbun, #Hfr', #Hls⟩
-    ihave ⟨#Hsv, Hdc⟩ := bundle_deadCore (K.γs n) (sidJ j) (rcW K n rg.dn) sst hsst $$ Hbun
+    ihave ⟨#Hsv, #Hii, Hdc⟩ := bundle_deadCore (K.γs n) (sidJ j) (rcW K n rg.dn) sst hsst $$ Hbun
     iframe Hch
     isplitl []; · ipureintro; exact hf.2
-    isplitl []; · unfold srvPkgP; iframe HI Hsv Hfr' Hls
+    isplitl []; · unfold srvPkgP; iframe HI Hsv Hfr' Hls Hii
     iexists (rcW K n rg.dn), (freshDur (K.γs n).cv (K.γs n).g (sidJ j) sst), svs
     isplitl [Hdc]
     · iapply (deadCore_toH (K.γs n) (sidJ j) (rcW K n rg.dn) _ svs rfl (recPre_none _ rfl)); iframe Hdc
@@ -1049,10 +1054,11 @@ theorem rg_crash [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) (L
     · inext; iexists sn, RPh.armed n g gs alb; iframe Hdsn Hph; iunfold phRes; iright; iunfold rgCr
       iframe Hcr Htk
     iunfold srvPkgP at HpP
-    icases HpP with ⟨#HI, #Hsv, #Hfr', #Hls⟩
+    icases HpP with ⟨#HI, #Hsv, #Hfr', #Hls, #Hii⟩
+    ihave #HIF := imgFree_inv (K.γs n) (sidJ j) $$ Hii
     imod armed_out K j n rg g gs alb L' V' _ hwf ht0 $$ [Hct Hl3 Hdk Hsn Hdcr Hdcs Hrest HF HFs]
       with ⟨%vr, %vs, %D, Hout, %X, %svs, Hdh, %hrs⟩
-    · iframe HI Hdi Hct Hcr Hl3 Hdk Hsn Hdir Hdcr Hdis Hdcs Hsh Hrest Ha HF HFs
+    · iframe HI HIF Hdi Hct Hcr Hl3 Hdk Hsn Hdir Hdcr Hdis Hdcs Hsh Hrest Ha HF HFs
     unfold storesOut
     icases Hout with ⟨Hfr, Htr, Hfs, Hts, Hrest⟩
     iapply rgen_assemble K j rg.R rg.J L' V' _ vr vs vn hR hr
@@ -1065,7 +1071,7 @@ theorem rg_crash [ReceiptBoundLe GF (2 ^ 62)] (K : HK GF) (j : Nat) (rg : RG) (L
     unfold rsrvM
     iframe Hch
     isplitl []; · ipureintro; exact hf.2
-    isplitl []; · unfold srvPkgP; iframe HI Hsv Hfr' Hls
+    isplitl []; · unfold srvPkgP; iframe HI Hsv Hfr' Hls Hii
     iexists (rcOf K n g gs alb rg.dn), X, svs
     iframe Hdh
     ipureintro; exact ⟨rfl, hrs⟩

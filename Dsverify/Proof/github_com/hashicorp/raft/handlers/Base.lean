@@ -199,14 +199,15 @@ instance hdrOk_persistent (h : RPCHeader) (snd : proto.SID) : Persistent (hdrOk 
   unfold hdrOk; infer_instance
 
 open proto gprot in
-theorem aeRespP_intro (γ : GNames) (hk : RaftHooks GF) (i snd : SID) (T prev pt : Nat) (ents : RLog)
+theorem aeRespP_intro (γ : GNames) (ca : ChanAnn GF) (i snd : SID) (T prev pt : Nat) (ents : RLog)
     (lci : Nat) (ss : Snap) (l : Loc) (rpv : AppendEntriesResponse) :
-    l ↦ rpv ∗ termOk γ (uint.nat rpv.Term') ∗
+    l ↦ rpv ∗ aeFail γ ca.ns rpv i T prev (isHb prev ents lci) ∗
+      ca.resp (.ae snd T prev pt ents lci) rpv.Success' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗
       (⌜rpv.Success' = false⌝ ∨ (⌜isHb prev ents lci⌝ ∨ ackIs γ i T (prev + ents.length)) ∗ respWit γ i T ss) ∗
       hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ (raftAnn hk i) i snd T prev pt ents lci ss)
+    rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ ca i snd T prev pt ents lci ss)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType AppendEntriesResponse.ty) #l) interface.nil) := by
-  iintro ⟨Hl, #Hok, Hs, #Hh⟩
+  iintro ⟨Hl, #Hf, Hca, #Hok, Hs, #Hh⟩
   unfold rpcRespP
   iright
   iexists l
@@ -215,11 +216,11 @@ theorem aeRespP_intro (γ : GNames) (hk : RaftHooks GF) (i snd : SID) (T prev pt
   unfold aeRespQ
   iexists rpv
   iframe Hl
-  isplitl
+  isplitr [Hca]
   · unfold aeResp
     iframe Hok Hs
     iexists i; iexact Hh
-  · simp only [raftAnn]; itrivial
+  · iframe Hca; iexact Hf
 
 open proto gprot in
 /-- Writing the `CurrentTerm` key of the stable store keeps the last vote, for a term that does
@@ -318,13 +319,13 @@ theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (s
   exact go.IntoValInj.intoVal_inj (V := w32) h2
 
 open proto gprot in
-theorem rvRespP_intro (γ : GNames) (hk : RaftHooks GF) (i c : SID) (T li lt : Nat) (l : Loc)
+theorem rvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt : Nat) (l : Loc)
     (rpv : RequestVoteResponse) :
-    l ↦ rpv ∗ termOk γ (uint.nat rpv.Term') ∗ (⌜rpv.Granted' = false⌝ ∨ voteIs γ i T c) ∗
+    l ↦ rpv ∗ ca.resp (.rv c T li lt) rpv.Granted' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗ (⌜rpv.Granted' = false⌝ ∨ voteIs γ i T c) ∗
       (∃ b : List w8, rpv.Peers' ↦*□ b) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) RequestVoteResponse.ty (rvRespQ γ (raftAnn hk i) i c T li lt)
+    rpcRespP (GF := GF) RequestVoteResponse.ty (rvRespQ γ ca i c T li lt)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestVoteResponse.ty) #l) interface.nil) := by
-  iintro ⟨Hl, #Hok, Hs, #Hpe, #Hh⟩
+  iintro ⟨Hl, Hca, #Hok, Hs, #Hpe, #Hh⟩
   unfold rpcRespP
   iright
   iexists l
@@ -333,19 +334,19 @@ theorem rvRespP_intro (γ : GNames) (hk : RaftHooks GF) (i c : SID) (T li lt : N
   unfold rvRespQ
   iexists rpv
   iframe Hl
-  isplitl
+  isplitr [Hca]
   · unfold rvResp
     iframe Hok Hs Hpe
     iexists i; iexact Hh
-  · simp only [raftAnn]; itrivial
+  · iexact Hca
 
 open proto gprot in
-theorem pvRespP_intro (γ : GNames) (hk : RaftHooks GF) (i c : SID) (T : Nat) (l : Loc)
+theorem pvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T : Nat) (l : Loc)
     (rpv : RequestPreVoteResponse) :
-    l ↦ rpv ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ (raftAnn hk i) c T)
+    l ↦ rpv ∗ ca.resp (.pv c T) rpv.Granted' (uint.nat rpv.Term') ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
+    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ ca c T)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestPreVoteResponse.ty) #l) interface.nil) := by
-  iintro ⟨Hl, Hok, #Hh⟩
+  iintro ⟨Hl, Hca, Hok, #Hh⟩
   unfold rpcRespOkP
   iexists l
   isplitr
@@ -353,11 +354,11 @@ theorem pvRespP_intro (γ : GNames) (hk : RaftHooks GF) (i c : SID) (T : Nat) (l
   unfold pvRespQ
   iexists rpv
   iframe Hl
-  isplitl
+  isplitr [Hca]
   · unfold pvResp
     iframe Hok
     iexists i; iexact Hh
-  · simp only [raftAnn]; itrivial
+  · iexact Hca
 
 open proto gprot in
 theorem aeReq_ver (γ : GNames) (rq : AppendEntriesRequest) snd T prev pt ents lci ss :
@@ -396,21 +397,6 @@ instance cidxCouple_timeless (γ : GNames) (i : SID) (c : Nat) :
 
 
 open proto gprot in
-/-- The ghost update run at the `currentTerm` store (`raftState.setCurrentTerm`): the protocol
-step `setTerm`. -/
-theorem setTerm_step (γ : GNames) (i : SID) (s : SState) (t : Nat) (ht : s.term ≤ t) :
-    Inv (GF := GF) γ ∗ srvOwn γ i s ∗ termOk γ t ⊢
-      ∀ t0 : Nat, termCouple γ i t0 ={⊤ \ ↑termN}=∗ termCouple γ i t ∗
-        (srvOwn γ i { s with term := t } ∗ termLb γ i t) := by
-  iintro ⟨#HI, Hs, #Hok⟩ %t0 Hcp
-  imod termCouple_agree γ (⊤ \ ↑termN) gprotN_termN i s _ $$ [$HI $Hs $Hcp] with ⟨Hs, Hcp, %h0⟩
-  subst h0
-  imod setTerm_upd γ (⊤ \ ↑termN) gprotN_termN i s t ht $$ [$HI $Hs $Hcp $Hok] with ⟨Hs, Hcp, #Hlb⟩
-  imodintro
-  iframe
-  iexact Hlb
-
-open proto gprot in
 /-- The ghost update run at the `commitIndex` store (`setCommitIndex`): the protocol step
 `setCidx`. -/
 theorem setCidx_step (γ : GNames) (i : SID) (s : SState) (c : Nat) (hc : c ≤ s.dur.1) :
@@ -445,15 +431,15 @@ theorem durView_halves (γ : GNames) (i : SID) (d : Nat) :
 
 open proto gprot in
 /-- The `state` cell holds one of the three states (the main goroutine's half agrees). -/
-theorem stateCell_val (r : Loc) (rc : RCtx GF) (st : w32) :
-    stateCell r rc ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢ |={⊤}=>
+theorem stateCell_val (r : Loc) (rc : RCtx GF) (i : SID) (st : w32) :
+    stateCell r rc i ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢ |={⊤}=>
       ghostVar rc.dur.role (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
   iintro ⟨#Hc, Hst⟩
   unfold stateCell
-  iinv Hc with ⟨%st', Hpt, >Hg, >%Hv⟩ Hclose
+  iinv Hc with ⟨%st', Hpt, >Hg, Hro, >%Hv⟩ Hclose
   ihave %he := ghostVar_agree _ _ _ _ _ $$ Hst Hg
   subst he
-  imod Hclose $$ [Hpt Hg] with -
+  imod Hclose $$ [Hpt Hg Hro] with -
   · inext; iexists st; iframe; ipureintro; exact Hv
   imodintro
   iframe; ipureintro; exact Hv

@@ -24,11 +24,11 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*raftState).setCommitIndex`: Called through `*Raft` (promoted). The protocol step at the store (`setCidx_upd`) is the caller's ghost update. -/
+/-- `(*raftState).setCommitIndex`: Called through `*Raft` (promoted). The protocol step at the store (`setCidx_upd`) is the caller's ghost update. (#68 R4) The new value comes with its provenance (`cidxProv`), which the cell keeps; (#68 H2b, helper rx) the update makes it (a leader commit's `durLb` is the step's). -/
 abbrev github_com.hashicorp.raft.raftState.setCommitIndex.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (c : w64) (Q : IProp GF),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ cidxCell r γ rc i ∗
-     (∀ c0 : Nat, cidxV rc c0 -∗ |NC={⊤ \ ↑cidxN}=> cidxV rc (uint.nat c) ∗ Q) }}
+     (∀ c0 : Nat, cidxV rc c0 -∗ |NC={⊤ \ ↑cidxN}=> cidxV rc (uint.nat c) ∗ cidxProv γ rc i (uint.nat c) ∗ Q) }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"setCommitIndex")) (Val #c))
   {{ RET #(); Q }}
 

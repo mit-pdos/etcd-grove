@@ -10,8 +10,7 @@
 //     machines, each Kubernetes' etcd3 storage over its own kubernetes client, and an orchestrator
 //     that makes the clients' operations at them (remote.Do), records the history and checks it with
 //     porcupine against the driver's model with foreign revisions (the compactor workload's writes),
-//     accepting etcd's "compacted" error on the reads at an old revision, then, where it applies,
-//     with Kubernetes' checker;
+//     accepting etcd's "compacted" error on the reads at an old revision;
 //   - compactor (compactor.go): Kubernetes' compactor (examples/k8s/compactor's MainPartition): a
 //     writer machine, an API server machine per own compactor and one for the shared one, each API
 //     server's loop one remote.Report whose log the orchestrator checks.

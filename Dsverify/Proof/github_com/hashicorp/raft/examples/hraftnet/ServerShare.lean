@@ -86,16 +86,35 @@ def kitSS (K : HK GF) : Prop :=
       (if svc = rpctransport.svcName then some (raftSvcK K j)
        else if svc = go!"API" then some (apiSvcK K) else none)
 
-/-- The protocol of size `n`: the deployment's servers, the first configuration `bootSrvs n`. -/
+/-- The protocol of size `n`: the deployment's servers, the first configuration `bootSrvs n`, configuration
+changes allowed (`cfgFixed = false`: the kit's admin changes membership). -/
 def γsOk (K : HK GF) : Prop :=
   ∀ n, N0Ok K.D.ns n → (K.γs n).srvs = sidsUpTo K.D.ns ∧ (K.γs n).g = genesisOf (bootSrvs n) ∧
-    (K.γs n).cv = cfgDec (sidsUpTo K.D.ns)
+    (K.γs n).cv = cfgDec (sidsUpTo K.D.ns) ∧ (K.γs n).cfgFixed = false
 
-/-- Server `j`'s share of the protocol `γ` (`gprot.alloc_init`'s). -/
+/-- (#68 H2b, hook R9) **The kit's image invariants**: of each server's two quarters, the kit's goes in an
+invariant of its own. -/
+theorem imgInvs_alloc (γ : GNames) (E : CoPset) (L : List SID) :
+    ([∗list] i ∈ L, imgQ (GF := GF) γ i (img0 γ.cv γ.g i) ∗ imgQ γ i (img0 γ.cv γ.g i)) ⊢ |={E}=>
+      [∗list] i ∈ L, imgQ γ i (img0 γ.cv γ.g i) ∗ inv (nroot .@ "hraftimg") iprop(∃ m : Img, imgQ γ i m) := by
+  induction L with
+  | nil => iintro -; imodintro; iapply BigSepL.bigSepL_nil.2; itrivial
+  | cons a l ih =>
+    iintro H
+    ihave ⟨⟨Hq1, Hq2⟩, H⟩ := BigSepL.bigSepL_cons.1 $$ H
+    imod inv_alloc (nroot .@ "hraftimg") E iprop(∃ m : Img, imgQ γ a m) $$ [Hq2] with #Hinv
+    · inext; iexists _; iexact Hq2
+    imod ih $$ H with H
+    imodintro
+    iapply BigSepL.bigSepL_cons.2
+    iframe; iframe #
+
+/-- Server `j`'s share of the protocol `γ` (`gprot.alloc_init`'s; #68 H2b, hook R9: raft's quarter of its image,
+and the kit's quarter in an invariant of its own, `imgLaw_inv`, `imgFree_inv`). -/
 def srvBundle (γ : GNames) (i : SID) : IProp GF :=
   iprop(isSrv γ i ∗ srvOwn γ i (initSrv γ.cv γ.g i) ∗ durView γ i (1 : Qp).half 0 ∗
     termCouple γ i (initSrv γ.cv γ.g i).term ∗ logCouple γ i (initSrv γ.cv γ.g i).log ∗
-    cidxCouple γ i 0)
+    cidxCouple γ i 0 ∗ imgQ γ i (img0 γ.cv γ.g i) ∗ inv (nroot .@ "hraftimg") iprop(∃ m : Img, imgQ γ i m))
 
 /-- What server `j` runs raft with in the protocol of size `n`. -/
 def srvPkg (K : HK GF) (n j : Nat) : IProp GF :=

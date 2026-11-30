@@ -100,6 +100,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   iunfold raftAnn at Hann
   iunfold reqAnn at Hann
   icases Hann with ⟨#HannT, Hannq, Hannf⟩
+  ihave %Hlaw := isRaft_respLaw r γ rc i $$ Hr
   obtain ⟨Hrv1, Hrv2⟩ := Hrv
   have Hpr : p = req := by
     rw [Hrv1, interface_mkOk_inj] at Hcmd
@@ -118,7 +119,8 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #HstC := isRaft_stateCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
-  imod snapProof.stateCell_val r rc st $$ [$HstC $Hst] with ⟨Hst, %Hstv⟩
+  ihave #Hpeek := logPeek_dur γ rc i $$ Hdur
+  imod snapProof.stateCell_val r rc i st $$ [$HstC $Hst] with ⟨Hst, %Hstv⟩
   ipersist Hp
   iStructNamed Hp
   wp_apply wp_with_defer as %defer Hdefer
@@ -157,7 +159,16 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   wp_if_destruct
   · rw [Hrv2]
     wp_apply wp_Copy_Discard dw rd.ty rd.v R b eof HnWT Hb63 $$ [$Hdw $Heof $HR $HRs] as %n0 %e0 ⟨%k0, %Hk0, HR⟩
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp] as rpc
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    ihave Hdn := respFire γ rc i (.is snd T x stx) true (SState.term s) s Hlaw rfl $$ [Hs Hannf]
+    · iframe; iframe Hdur
+    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone⟩
+    iframe Hnc
+    imodintro
+    ihave Hdone : rc.hk.net.done i (.is snd T x stx) true (uint.nat (W64 (s.term : Int))) $$ [Hdone]
+    · rw [show uint.nat (W64 (s.term : Int)) = s.term by simp only [uint.nat]; word]; iexact Hdone
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
     · iframe rpc Hbag
       unfold rpcRespAnyP
       iright
@@ -167,10 +178,10 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
       unfold isRespQ
       iexists _
       iframe Hrsp
-      isplitl
+      isplitr [Hdone]
       · iapply snapProof.isResp_intro γ _ rfl
         iapply termOk_of_termLb γ i _ s.term (by word) $$ [$Hvi $Htlb0]
-      · simp only [raftAnn]; itrivial
+      · iexact Hdone
     iapply HΦ
     iexists s, st
     iframe Htok
@@ -199,7 +210,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
       ghostVar rc.dur.role (1 : Qp).half st1 ∗
       ⌜(st1 = stFollower ∨ (st1 = st ∧ T = s.term)) ∧ st1 ≠ stLeader⌝ ∗
       stVS rc sst1 g ∗ ⌜voteMatches sst1 { s with term := T }⌝ ∗ rsp ↦ rv ∗
-      ⌜rv.RPCHeader' = zeroValDef ∧ rv.Success' = false⌝ ∗ termOk γ (uint.nat rv.Term') ∗
+      ⌜rv.RPCHeader' = zeroValDef ∧ rv.Success' = false ∧ uint.nat rv.Term' = T⌝ ∗ termOk γ (uint.nat rv.Term') ∗
       termLb γ i T ∗ rtok tid) at next with [Hs Hpw Hst HS Hrsp Htok]
     as ⟨%st1, %sst1, %rv, Hs, Hpw, Hst, %Hst1, HS, %Hvm1, Hrsp, %Hrv, #Hrvt, #HtlbT, Htok⟩
   · wp_apply wp_getCurrentTerm.1 r γ rc i s $$ [$HI $Htc $Hdur $Hs] as Hs
@@ -217,7 +228,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
         · unfold pendAnn; iright; iexists snd; iexact HannT
         isplitl []
         · unfold winElect; itrivial
-        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
+        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT, fun _ => rfl⟩
       wp_join_done
       iexists stFollower, _, { RPCHeader' := zeroValDef, Term' := rq.Term', Success' := false }
       rw [HTe]
@@ -228,7 +239,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
       isplitr
       · ipureintro; exact snapProof.voteMatches_term sst s rq.Term' T HT Hvm
       isplitr
-      · ipureintro; exact ⟨rfl, rfl⟩
+      · ipureintro; exact ⟨rfl, rfl, by first | exact HTe | rfl⟩
       iapply termOk_of_termLb γ i T T (Nat.le_refl _) $$ [$Hvi $HtlbT]
     · have HTs : T = s.term := by
         rw [← HTe]; have : uint.Z (W64 (s.term : Int)) = s.term := by word
@@ -245,7 +256,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
       isplitr
       · ipureintro; exact Hvm
       isplitr
-      · ipureintro; exact ⟨rfl, rfl⟩
+      · ipureintro; refine ⟨rfl, rfl, ?_⟩; simp only [uint.nat]; word
       iapply termOk_of_termLb γ i _ s.term (by word) $$ [$Hvi $Htlb0]
   -- save the leader
   iStructNamed RPCHeader
@@ -273,7 +284,16 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   · wp_apply wp_setLastContact r γ rc i $$ [$Hr]
     rw [Hrv2]
     wp_apply wp_Copy_Discard dw rd.ty rd.v R b eof HnWT Hb63 $$ [$Hdw $Heof $HR $HRs] as %n0 %e0 ⟨%k0, %Hk0, HR⟩
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp] as rpc
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    ihave Hdn := respFire γ rc i (.is snd T x stx) true (SState.term { s with term := T }) { s with term := T } Hlaw rfl $$ [Hs Hannf]
+    · iframe; iframe Hdur
+    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone⟩
+    iframe Hnc
+    imodintro
+    ihave Hdone : rc.hk.net.done i (.is snd T x stx) true (uint.nat rv.Term') $$ [Hdone]
+    · rw [Hrv.2.2]; iexact Hdone
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
     · iframe rpc Hbag
       unfold rpcRespAnyP
       iright
@@ -283,9 +303,9 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
       unfold isRespQ
       iexists _
       iframe Hrsp
-      isplitl
+      isplitr [Hdone]
       · iapply snapProof.isResp_intro γ { rv with Success' := true } Hrv.1 $$ Hrvt
-      · simp only [raftAnn]; itrivial
+      · iexact Hdone
     iapply HΦ
     iexists { s with term := T }, st1
     iframe Htok
@@ -586,7 +606,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     wp_auto
     simp only [HnM]
     wp_auto
-    unfold isLogStore
+    unfold isLogStoreH
     icases Hls with ⟨-, -, #HGetLog, -, -, #HDel, -⟩
     wp_bind
     iapply HGetLog $$ %rq.LastLogIndex' %last_ptr %_ %tid %_ last Htok
@@ -654,7 +674,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
         · ipureintro; omega
         ihave HW' : logWin γ rc i (LogOp.del true (uint.nat (W64 1)) (uint.nat li0)) $$ [HW]
         · rw [show uint.nat (W64 1) = 1 from rfl]; iexact HW
-        wp_apply_core HDel $$ Hmn HW'
+        wp_apply_core HDel $$ Hmn Htok Hpeek HW'
         rw [show uint.nat (W64 1) = 1 from rfl]
         iintro HW Hnc
         imod HAU $$ HW Hnc with ⟨Hnc, HAU⟩
@@ -664,9 +684,12 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
         icases HAU with ⟨%A, Hown, Hcl⟩
         iexists A
         iframe Hown
-        iintro %hi' Hown
-        imod Hcl $$ %hi' Hown with ⟨Hpw, %s'', Hs, HS, Hpnd, Hcomp, #Hdlx, %Hf, %a', Happ, %Ha'⟩
+        iintro %hi' ⟨Hown, Har⟩
+        imod Hcl $$ %hi' [Hown Har] with ⟨Hcli, Hpw, %s'', Hs, HS, Hpnd, Hcomp, #Hdlx, %Hf, %a', Happ, %Ha'⟩
+        · iframe
         imodintro
+        iframe Hcli
+        iintro Htok
         wp_auto
         obtain ⟨hL1, hL2, hL3, hL4, hL5, hL6, hL7⟩ := Hf
         iapply wp_ncfupd _ _ rfl
@@ -864,7 +887,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
             rw [← h1]; word
           wp_auto
           wp_apply wp_compactLogs r γ rc i rq.LastLogIndex' tid $$ [$Hr $Htok] as %cerr ⟨%Hce, Htok⟩
-          · rw [Hxe]; iframe HcLb Hlatx HdLx; ipureintro; exact Hx62
+          · rw [Hxe]; iframe HcLb Hlatx HdLx; ipureintro; exact ⟨Hx1, Hx62⟩
           subst Hce
           wp_auto
           wp_join_done
@@ -915,7 +938,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
           · ipureintro; omega
           ihave HW' : logWin γ rc i (LogOp.del true (uint.nat (W64 1)) (uint.nat li0)) $$ [HW]
           · rw [show uint.nat (W64 1) = 1 from rfl]; iexact HW
-          wp_apply_core HDel $$ Hmn HW'
+          wp_apply_core HDel $$ Hmn Htok Hpeek HW'
           rw [show uint.nat (W64 1) = 1 from rfl]
           iintro HW Hnc
           imod HAU $$ HW Hnc with ⟨Hnc, HAU⟩
@@ -925,9 +948,12 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
           icases HAU with ⟨%A, Hown, Hcl⟩
           iexists A
           iframe Hown
-          iintro %hi' Hown
-          imod Hcl $$ %hi' Hown with ⟨Hpw, %s'', Hs, HS, Hpnd, Hcomp, #Hdlx, %Hf, %a', Happ, %Ha'⟩
+          iintro %hi' ⟨Hown, Har⟩
+          imod Hcl $$ %hi' [Hown Har] with ⟨Hcli, Hpw, %s'', Hs, HS, Hpnd, Hcomp, #Hdlx, %Hf, %a', Happ, %Ha'⟩
+          · iframe
           imodintro
+          iframe Hcli
+          iintro Htok
           wp_auto
           obtain ⟨hL1, hL2, hL3, hL4, hL5, hL6, hL7⟩ := Hf
           iapply wp_ncfupd _ _ rfl
@@ -960,7 +986,16 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     rw [Hrv2]
     wp_apply wp_Copy_Discard dw rd.ty rd.v R (b.drop b.length) eof HnWT (by simp)
       $$ [$Hdw $Heof $HR $HRs] as %n0 %e0 ⟨%k0, %Hk0, HR⟩
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp] as rpc
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    ihave Hdn := respFire γ rc i (.is snd T x stx) true (SState.term s') s' Hlaw rfl $$ [Hs Hannf]
+    · iframe; iframe Hdur
+    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone⟩
+    iframe Hnc
+    imodintro
+    ihave Hdone : rc.hk.net.done i (.is snd T x stx) true (uint.nat rv.Term') $$ [Hdone]
+    · rw [Hrv.2.2, ← Hs'T]; iexact Hdone
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
     · iframe rpc Hbag
       unfold rpcRespAnyP
       iright
@@ -970,9 +1005,9 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
       unfold isRespQ
       iexists _
       iframe Hrsp
-      isplitl
+      isplitr [Hdone]
       · iapply snapProof.isResp_intro γ { rv with Success' := true } Hrv.1 $$ Hrvt
-      · simp only [raftAnn]; itrivial
+      · iexact Hdone
     iapply HΦ
     iexists s', st1
     iframe Htok

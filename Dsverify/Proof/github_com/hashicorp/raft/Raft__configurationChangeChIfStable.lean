@@ -30,8 +30,8 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- `configurationChangeChIfStable` reads `commitment.startIndex` without the commitment's lock:
 `isCommitment` gives it read-only (MAIN-L 2), (review T1-2) with its value `len0 + 1`. -/
-theorem commitment_startIndex (γ : GNames) (i : SID) (T : Nat) (cm : Loc) :
-    isCommitment γ i T cm ⊢ (∃ (si : w64) (n0 : Nat), cm.[commitment, go!"startIndex"] ↦□ si ∗
+theorem commitment_startIndex (γ : GNames) {rc : RCtx GF} (i : SID) (T : Nat) (cm : Loc) :
+    isCommitment γ rc i T cm ⊢ (∃ (si : w64) (n0 : Nat), cm.[commitment, go!"startIndex"] ↦□ si ∗
       len0Is γ T n0 ∗ ⌜uint.nat si = n0 + 1⌝ : IProp GF) := by
   unfold isCommitment
   iintro ⟨H, -⟩
@@ -66,7 +66,7 @@ theorem github_com.hashicorp.raft.Raft.configurationChangeChIfStable.wp_proof
   ihave ⟨%a, Hsrv, Hpw, HlastLog, Happ, %Ha, #Hldr, Hrest, Hconf⟩ := mainOwnAt_lopen r γ rc i s $$ Hm
   iunfold confOwn at Hconf
   icases Hconf with ⟨%cfg, %ccfg, %cidx, %li, Hconfs, #Hcfg, #Hccfg, %Hli, #Hcmt, Hcc, %n0, #Hn0, #Hcix, #Hcl⟩
-  ihave ⟨%si, %n0', #Hsi, #Hn0', %Hsin⟩ := commitment_startIndex γ i s.term cm $$ Hcmi
+  ihave ⟨%si, %n0', #Hsi, #Hn0', %Hsin⟩ := commitment_startIndex γ (rc := rc) i s.term cm $$ Hcmi
   ihave %Hnn := len0Is_agree γ s.term n0 n0' $$ [Hn0 Hn0']
   · iframe #
   subst Hnn

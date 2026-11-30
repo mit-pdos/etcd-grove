@@ -26,13 +26,13 @@ open EtcdGrove.HraftCheck EtcdGrove.HraftTrace github_com.hashicorp.raft.example
 
 /-- `New(n, cfg, nil)` (`n < 2^63`: `make`'s length; `cfg` within the checker's bound), given the report
 protocol `P`'s ghost at the start (`n` nodes with no report, the checker of `cfg` at its start): a
-collector of `P` (`isCollector`: its lock holds `CollState.init n cfg`, within budget one). -/
+collector of `P`, not nil (`isCollector`: its lock holds `CollState.init n cfg`, within budget one). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.collector.New.spec : Prop :=
   ∀ (P : ReportProto GF) (n : w64) (cp : Loc) (cfg : EtcdGrove.HraftCheck.Config) (dump : github_com.hashicorp.raft.examples.antithesis.collector.Dump),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.collector ∗ configRO cp cfg ∗ P.G (List.replicate (uint.nat n) (W64 0, W64 0)) { state := init0 cfg } ∗
       ⌜Config.Bounded cfg ∧ uint.nat n < 2 ^ 63 ∧ dump = interface.nil⌝ }}
     (App (App (App (Val (@! github_com.hashicorp.raft.examples.antithesis.collector.New)) (Val #n)) (Val #cp)) (Val #dump))
-  {{ (p : Loc), RET #p; isCollector P p }}
+  {{ (p : Loc), RET #p; isCollector P p ∗ ⌜p ≠ null⌝ }}
 
 end spec
 

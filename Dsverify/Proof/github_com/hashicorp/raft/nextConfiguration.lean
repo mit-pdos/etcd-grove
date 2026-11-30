@@ -274,7 +274,7 @@ theorem github_com.hashicorp.raft.nextConfiguration.wp_proof
   iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ (c2 : Configuration) (ss2 : List Server),
       configuration_ptr ↦ c2 ∗ c2.Servers' ↦* ss2 ∗ change_ptr ↦ rq ∗
       ⌜nextConfiguration.okRes γ.srvs ss ss2⌝))) $$ [configuration Hc1 Hcap change] [-]
-  · obtain ⟨Hcmd, HS, Hadr, Hidok⟩ := Hrq
+  · obtain ⟨Hcmd, HS, Hadr, Hidok, -⟩ := Hrq
     ihave %Hsllen := ownSlice_len $$ Hc1
     wp_if_destruct
     · -- AddVoter

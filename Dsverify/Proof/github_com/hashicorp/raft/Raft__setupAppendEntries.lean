@@ -60,7 +60,7 @@ theorem github_com.hashicorp.raft.Raft.setupAppendEntries.wp_proof
   ihave #Hcc := isRaft_cidxCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   wp_auto
-  wp_apply wp_getCommitIndex.2 $$ [$Hinv $Hcc $Hdur $Hl $Hlb] as %ci #Hci
+  wp_apply wp_getCommitIndex.2.1 $$ [$Hinv $Hcc $Hdur $Hl $Hlb] as %ci ⟨#Hci, #Hcprov⟩
   wp_apply wp_setPreviousLog $$ [$Hr $Hl $Hlb $Hreq $Htok] as %err ⟨Htok, %prev, %pt, Hreq, Hres⟩
   icases Hres with (⟨%Herr, #Hce⟩ | ⟨⟨%Herr, %Hprev⟩, #Hpo⟩)
   · cases err with
@@ -103,8 +103,11 @@ theorem github_com.hashicorp.raft.Raft.setupAppendEntries.wp_proof
     iframe #
     ipureintro
     exact ⟨rfl, rfl, rfl, rfl⟩
-  iapply aeValid_of_reads γ i T (uint.nat prev) (uint.nat pt) ents (uint.nat ci)
-  iframe #
+  isplitr
+  · iapply aeValid_of_reads γ i T (uint.nat prev) (uint.nat pt) ents (uint.nat ci)
+    iframe #
+  iframe Hcprov
+  ipureintro; exact Hprev
 
 end proof
 

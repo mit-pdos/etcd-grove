@@ -112,15 +112,16 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   wp_apply (sync.RWMutex.wp_RLock _ _) $$ [$Hown] as ⟨Hrl, HP⟩
   wp_apply (sync.RWMutex.wp_RUnlock _ _) $$ [$Hrl $HP] as Hown
   imod qpool.giveBack peerLockN γpl _ ⊤ (by solve_ndisj) tid $$ [$Hplp $Hloan $Hown] with Htok
-  wp_apply (wp_loadUint64_own wp_LoadUint64 _ nv (DFrac.own (1 : Qp).half)) $$ [Hn] as Hn
-  · iframe
+  -- (#68 H2b, helper rb) the value read keeps `nextOk`
+  wp_apply (wp_loadUint64_cell_own wp_LoadUint64 γ rc.hk.noSnap j T s nv) $$ [Hn] as ⟨Hn, #Hnok⟩
+  · iframe; iframe #
   wp_apply wp_setupAppendEntries $$ [$Hr $Hs $Hl $Hlb $req $Htok] as %err ⟨Htok, %rq', req, Hres⟩
   ihave ⟨%e0, #He0⟩ := isRaftErr_of_init (GF := GF) .logNotFound $$ Hpkg
   ihave #Hg0 := isRaftErr_global .logNotFound e0 $$ He0
   ihave ⟨%x0, %Hx0⟩ := isRaftErr_ptr .logNotFound e0 $$ He0
   subst Hx0
   simp only [RaftErr.var] at *
-  icases Hres with (⟨%Herr, %c, #Hce⟩ | ⟨%Herr, %prev, %pt, %ents, %lci, #Hbody, #Hvalid⟩)
+  icases Hres with (⟨%Herr, %c, #Hce⟩ | ⟨%Herr, %prev, %pt, %ents, %lci, #Hbody, #Hvalid, #Hlprov, %Hpn⟩)
   · -- setupAppendEntries failed: no request is sent
     ihave ⟨%x, %Hx⟩ := isRaftErr_ptr c err $$ Hce
     subst Hx
@@ -192,7 +193,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   -- (patch R1) the node must still lead: `getState() != Leader` stops
   ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
-  wp_apply wp_getState.2 $$ [$Hsc] as %st %Hst
+  wp_apply wp_getState.2.1 $$ [$Hsc] as %st %Hst
   wp_if_destruct
   rotate_left
   · -- not the leader: stop
@@ -236,10 +237,16 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   unfold isTransport
   icases Htr with ⟨-, -, -, -, -, -, -, #HAE, -⟩
   wp_auto
+  ihave #Hbody' := Hbody
+  iunfold aeBody at Hbody'
+  icases Hbody' with ⟨%Hbn, -⟩
+  ihave #Hnok' : nextOk γ rc.hk.noSnap j T (prev + 1) $$ [Hnok]
+  · rw [Hpn]; iexact Hnok
+  ihave #Hpv := nextOk_aePrev γ rc.hk.noSnap j T prev ents lci $$ Hnok'
   wp_bind (App (App (App (App (Val #(methods x.ty _ x.v)) _) _) _) _)
-  iapply HAE $$ Hvj req Haer resp Htok
+  iapply HAE $$ Hvj req Haer Hpv resp Htok
   iintro %err req Htok Hres
-  icases Hres with (⟨%Herr, %rp1, resp, #Hresp, -⟩ | ⟨#Herro, %rp1, resp⟩)
+  icases Hres with (⟨%Herr, %rp1, resp, #Hresp, #Hfail, #Hra⟩ | ⟨#Herro, %rp1, resp⟩)
   rotate_left
   · -- the RPC failed
     ihave %Herr := errOk_ne_nil err $$ Herro
@@ -270,10 +277,15 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   wp_join iprop(∃ (nv' fv' : w64) (ap' : Bool), s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} nv' ∗
       s.[followerReplication, go!"failures"] ↦ fv' ∗ s.[followerReplication, go!"allowPipeline"] ↦ ap' ∗
       s_ptr ↦ s ∗ req_ptr ↦ rq' ∗ resp_ptr ↦ AppendEntriesResponse.mk hdr1 tm1 ll1 succ1 nrb1) with [Hn Hfl Hap s req resp]
-  · -- failure: back off `nextIndex`
+  · -- failure: back off `nextIndex` (#68 H2b, helper rb: below every own leader commit, `nextOk_fail`)
     wp_apply wp_min
     wp_apply wp_max
-    wp_apply (wp_storeUint64_cell wp_StoreUint64 s nv _) $$ [Hn] as Hn
+    ihave #Hnf := nextOk_fail γ rc.hk.noSnap j T prev ents lci nv (AppendEntriesResponse.mk hdr1 tm1 ll1 false nrb1)
+      Hpn rfl (by simp only; have := Hbn.1; have := hT; word)
+      $$ [Hnok Hfail]
+    · iframe #
+    unfold failNext
+    wp_apply (wp_storeUint64_cell wp_StoreUint64 γ rc.hk.noSnap j T s nv _) $$ [Hn] as Hn
     · iframe; iframe #
     dsimp only
     wp_if_destruct
@@ -285,16 +297,19 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
     unfold aeResp
     icases Hresp with ⟨-, (%Hf | ⟨(%Hhb | #Hack), -⟩), -⟩
     · exfalso; cases Hf
-    · wp_apply (wp_updateLastAppended r γ rc i T j s _ rq' i prev pt ents lci) $$ [$Hs Hn $req $Hbody] as ⟨Hn, req⟩
+    · wp_apply (wp_updateLastAppended r γ rc i T j s _ rq' i prev pt ents lci) $$ [$Hs Hn $req $Hbody $HInv $Hpv] as ⟨Hn, req⟩
       · iframe; unfold nextHalf; isplitl [Hn]; · iexists _; iframe
         ileft; ipureintro; exact Hhb.2.1
       iunfold nextHalf at Hn
       icases Hn with ⟨%nv', Hn⟩
       wp_join_done
       try (iexists _, _, _; iframe)
-    wp_apply (wp_updateLastAppended r γ rc i T j s _ rq' i prev pt ents lci) $$ [$Hs Hn $req $Hbody] as ⟨Hn, req⟩
+    wp_apply (wp_updateLastAppended r γ rc i T j s _ rq' i prev pt ents lci) $$ [$Hs Hn $req $Hbody $HInv $Hpv] as ⟨Hn, req⟩
     · iframe; unfold nextHalf; isplitl [Hn]; · iexists _; iframe
-      iright; iexact Hack
+      iright; iframe Hack
+      iexists _
+      iunfold respAnn at Hra
+      iexact Hra
     iunfold nextHalf at Hn
     icases Hn with ⟨%nv', Hn⟩
     wp_join_done

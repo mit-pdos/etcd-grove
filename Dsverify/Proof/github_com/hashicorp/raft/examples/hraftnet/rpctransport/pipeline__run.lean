@@ -43,14 +43,17 @@ theorem pipeFut_intro
       fl.[appendFuture, go!"start"] ↦□ ts ∗ fl.[appendFuture, go!"req"] ↦□ args ∗
       fl.[appendFuture, go!"resp"] ↦□ resp ∗ args ↦□ rq ∗ github_com.hashicorp.raft.aeReq γ rq snd T prev pt ents lci ss ∗
       resp ↦ rp ∗ github_com.hashicorp.raft.pipeResp γ rp j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci) ⊢
-      github_com.hashicorp.raft.pipeFut γ github_com.hashicorp.raft.RaftHooks.trivial j T (interface.mkOk (go.GoType.PointerType appendFuture.ty) #fl) := by
+      github_com.hashicorp.raft.pipeFut γ github_com.hashicorp.raft.RaftHooks.trivial snd j T (interface.mkOk (go.GoType.PointerType appendFuture.ty) #fl) := by
   iintro ⟨#Hpkg, #Hstart, #Hreq, #Hresp, #Hargs, #Hrq, Hrp, Hpr⟩
   unfold github_com.hashicorp.raft.pipeFut
   ihave #Hann := github_com.hashicorp.raft.respAnn_trivial (GF := GF) j (.ae snd T prev pt ents lci)
     rp.Success' (uint.nat rp.Term')
-  iexists (interface.mk (go.GoType.PointerType appendFuture.ty) #fl), args, resp, rq, snd, prev, pt,
+  iexists (interface.mk (go.GoType.PointerType appendFuture.ty) #fl), args, resp, rq, prev, pt,
     ents, lci, ss, rp
-  iframe Hargs Hrq Hrp Hpr Hann
+  ihave #Hpv : github_com.hashicorp.raft.aePrev (GF := GF) γ github_com.hashicorp.raft.RaftHooks.trivial.noSnap j T prev ents lci $$ []
+  · rw [show (github_com.hashicorp.raft.RaftHooks.trivial (GF := GF)).noSnap = false from rfl]
+    iapply github_com.hashicorp.raft.aePrev_false
+  iframe Hargs Hrq Hpv Hrp Hpr Hann
   isplitr
   · ipureintro; rfl
   isplitr
@@ -74,7 +77,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.run.wp
     (wp_Response : github_com.hashicorp.raft.examples.hraftnet.rpctransport.appendFuture.Response.spec (GF := GF) (hG := hG))
     (wp_Start : github_com.hashicorp.raft.examples.hraftnet.rpctransport.appendFuture.Start.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.run.spec (GF := GF) (hG := hG) := by
-  intro p γ j T
+  intro p γ i j T
   wp_start as #Hp
   iNamed Hp
   wp_auto_lc 2
@@ -103,9 +106,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.run.wp
   iintro %fl Hf
   iNamed Hf
   wp_auto
-  ihave Hwr : (ChanAnn.req (wa j) (.ae snd T prev pt ents lci) : IProp GF) $$ []
+  ihave Hwr : (ChanAnn.req (wa j) (.ae i T prev pt ents lci) : IProp GF) $$ []
   · rw [Hwa]; iapply reqAnn_trivial
-  wp_apply (lc := 4) (wp_AE t γ snapP wa i W C go!"" j args resp rq rp0 DfracDiscarded snd T prev pt ents lci ss)
+  wp_apply (lc := 4) (wp_AE t γ snapP wa i W C go!"" j args resp rq rp0 DfracDiscarded i T prev pt ents lci ss)
     $$ [$Htr $Hargs $Hrq $Hrp $Hwr] as %err ⟨-, Hres⟩
   ihave Hdone : (∃ rp : github_com.hashicorp.raft.AppendEntriesResponse, resp ↦ rp ∗
       github_com.hashicorp.raft.pipeResp γ rp j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci)) ∗
@@ -148,7 +151,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.run.wp
     wp_for_post
     iapply HΦ; itrivial
   -- the future, completed, to the consumer
-  ihave Hfut := pipeFut_intro wp_Request wp_Response wp_Start γ j T fl ts args resp rq snd
+  ihave Hfut := pipeFut_intro wp_Request wp_Response wp_Start γ j T fl ts args resp rq i
     prev pt ents lci ss rp $$ [$Hpkg $Hstart $Hreq $Hresp $Hargs $Hrq $Hrp $Hpr]
   simp only [chan.blockingClausePre]
   iexists GoInterface, inferInstance, inferInstance, inferInstance, inferInstance, cons, γc,

@@ -343,17 +343,20 @@ theorem opTok_new (M : GMap (List w8) Nat) (d : List w8) (L : RLog) (hd : M.look
 for entries that are commands, no-ops or (stage 2) barriers, each command's token going into the
 invariant (a barrier has none). -/
 theorem leaderAppendCmd_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) (es : RLog)
-    (hes : ∀ e ∈ es, e.term = s.term ∧ (e.kind = kCommand ∨ e.kind = kNoop ∨ e.kind = kBarrier)) :
+    (hes : ∀ e ∈ es, e.term = s.term ∧ (e.kind = kCommand ∨ e.kind = kNoop ∨ e.kind = kBarrier))
+    (m m1 : Img) :
     Inv (GF := GF) γ ∗ srvOwn γ i s ∗ logCouple γ i s.log ∗ leaderIs γ s.term i ∗
       receipt es.length ∗
-      ([∗list] e ∈ es.filter (fun e => decide (e.kind = kCommand)), ∃ n, opTok γ e.data n) ⊢
+      ([∗list] e ∈ es.filter (fun e => decide (e.kind = kCommand)), ∃ n, opTok γ e.data n) ∗
+      imgQ γ i m ∗ imgQ γ i m1 ⊢
       |={E}=>
       srvOwn γ i { s with log := s.log ++ es } ∗ logCouple γ i (s.log ++ es) ∗
-      ([∗list] k ↦ e ∈ es, llogIdx γ s.term (s.log.length + 1 + k) e) := by
+      ([∗list] k ↦ e ∈ es, llogIdx γ s.term (s.log.length + 1 + k) e) ∗
+      imgQ γ i (m.app s.term es) ∗ imgQ γ i (m.app s.term es) ∗ ⌜m1 = m⌝ := by
   apply Inv_upd γ E hE
   intro σ
   unfold InvBody
-  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ho, Hlc, #Hl, Hrs, Htoks⟩
+  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, Ho, Hlc, #Hl, Hrs, Htoks, Hq, Hq1⟩
   ihave ⟨Hh, %hl⟩ := H_leader_lookup γ σ s.term i $$ [Hh]
   · isplitl [Hh]; iexact Hh; iexact Hl
   ihave ⟨Hh, Hi, Hcl, Ho, %hh⟩ := srvOwn_open γ σ hg i s $$ [Hh Hs Ho]
@@ -419,16 +422,20 @@ theorem leaderAppendCmd_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : S
     (fun k => (σ.srv i).log.length + 1 + k) hnew $$ Hh
   ihave Hr := (receipt_add (GF := GF) (σ.maxT + σ.maxI) es.length).2 $$ [Hr Hrs]
   · iframe
+  imod CcfgG_appStep γ σ hg i hi hi' hl es m m1 $$ [Hcc Hq Hq1] with ⟨Hcc, Hq, Hq1, %hq⟩
+  · iframe
   imodintro
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (leaderAppend σ i es)
       (upd σ.srv i { σ.srv i with log := (σ.srv i).log ++ es }) (σ.maxT + σ.maxI + es.length) rfl
-      hrc (GInv_step hg hP' hGr (leaderAppend_kinds σ i es hP hpreA hg.2.2.2.2.1))
+      hrc (GInv_step hg hP' hGr (leaderAppend_kinds σ i es hP hpreA hg.2.2.2.2.1) (GX_leaderAppend hg i es hpreA.1 hpreA.2.1 (fun e he => by rcases (hpreA.2.2 e he).2 with h | h | h <;> rw [h] <;> decide)))
     iframe
-    iapply CcfgG_congr γ σ (leaderAppend σ i es) rfl rfl rfl $$ Hcc
   isplitl [Ho]; · iexact Ho
   isplitl [Hlc]; · iframe; iexact Hv
-  iexact Hents
+  isplitr; · iexact Hents
+  isplitl [Hq]; · iexact Hq
+  isplitl [Hq1]; · iexact Hq1
+  ipureintro; exact hq
 
 theorem cmd_not_committed (E : CoPset) (hE : ↑gprotN ⊆ E) (d : List w8) (n k : Nat) (e : Entry) :
     Inv (GF := GF) γ ∗ opTok γ d n ∗ CIdx γ k e ⊢ |={E}=>

@@ -215,7 +215,7 @@ theorem updFam_ne (γs : Nat → GNames) (k : Nat) (γ : GNames) (n : Nat) (h : 
 theorem alloc_family_succ (ns : Nat) (hns : ns < 2 ^ 63) : ∀ k : Nat,
     ⊢ |={⊤}=> ∃ γs : Nat → GNames,
       ⌜∀ n, 1 ≤ n ∧ n ≤ k + 1 → (γs n).srvs = sidsUpTo ns ∧ (γs n).g = genesisOf (bootSrvs n) ∧
-        (γs n).cv = cfgDec (sidsUpTo ns)⌝ ∗
+        (γs n).cv = cfgDec (sidsUpTo ns) ∧ (γs n).cfgFixed = false⌝ ∗
       [∗list] m ∈ List.range' 1 (k + 1), (opsAuth (GF := GF) (γs m) ∅ ∗ allocPre (γs m))
   | 0 => by
     imod alloc_names (GF := GF) ⊤ (sidsUpTo ns) (genesisOf (bootSrvs 1)) (cfgDec (sidsUpTo ns))
@@ -268,7 +268,7 @@ before their receipts. -/
 theorem alloc_family (ns : Nat) (hns : ns < 2 ^ 63) (k : Nat) (hk : 1 ≤ k) :
     ⊢ |={⊤}=> ∃ γs : Nat → GNames,
       ⌜∀ n, 1 ≤ n ∧ n ≤ k → (γs n).srvs = sidsUpTo ns ∧ (γs n).g = genesisOf (bootSrvs n) ∧
-        (γs n).cv = cfgDec (sidsUpTo ns)⌝ ∗
+        (γs n).cv = cfgDec (sidsUpTo ns) ∧ (γs n).cfgFixed = false⌝ ∗
       [∗list] m ∈ List.range' 1 k, (opsAuth (GF := GF) (γs m) ∅ ∗ allocPre (γs m)) := by
   obtain ⟨k', rfl⟩ : ∃ k', k = k' + 1 := ⟨k - 1, by omega⟩
   exact alloc_family_succ ns hns k'

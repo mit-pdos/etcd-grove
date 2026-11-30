@@ -68,7 +68,7 @@ theorem runWatch.wp_proof
   iintro -
   cases failed
   · rw [ite_eq_right Bool.false_ne_true]
-    icases Hr with ⟨%rs, %kes, Hsl, #Hrs, %Hrel, Hseen⟩
+    icases Hr with ⟨%rs, %kes, Hsl, #Hrs, ⟨%Hrel, %Hlen200⟩, Hseen⟩
     imod wevsOwnM_persist sl _ $$ Hsl with #Hs
     wp_auto
     wp_apply wp_lastObj $$ [$Hs] as %o %ok %Hlo
@@ -81,7 +81,7 @@ theorem runWatch.wp_proof
     iframe
     iframe #
     ipureintro
-    exact ⟨trivial, rfl, rfl, Hlo, Hrel, Hlen⟩
+    exact ⟨trivial, rfl, rfl, Hlo, Hrel, Hlen, Hlen200⟩
   · rw [ite_eq_left rfl]
     icases Hr with %Hr
     wp_auto

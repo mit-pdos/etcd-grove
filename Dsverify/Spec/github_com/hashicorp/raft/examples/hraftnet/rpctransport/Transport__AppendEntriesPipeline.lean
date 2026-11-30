@@ -30,7 +30,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Append
         ⌜wa = github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial⌝ }}
       (App (App (Val (t @!! go.GoType.PointerType Transport.ty @!! go!"AppendEntriesPipeline")) (Val #id)) (Val #(j : GoString)))
     {{ (p err : GoInterface), RET (PairV #p #err); ⌜err = interface.nil⌝ ∗
-        ∃ pI : GoInterfaceOk, ⌜p = GoInterface.ok pI⌝ ∗ github_com.hashicorp.raft.isPipeline pI γ github_com.hashicorp.raft.RaftHooks.trivial j T }}
+        ∃ pI : GoInterfaceOk, ⌜p = GoInterface.ok pI⌝ ∗ github_com.hashicorp.raft.isPipeline pI γ github_com.hashicorp.raft.RaftHooks.trivial i j T }}
 
 end spec
 

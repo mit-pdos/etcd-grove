@@ -29,7 +29,8 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 false, nothing): with `RestoreCommittedLogs` off, nothing; on (the log store then a `CommitTrackingLogStore`,
 else `ErrIncompatibleLogStore`), the commit index `k` the store wrote (`GetCommitIndex`, at most `LastIndex`),
 which is durable (`k ≤ s.dur.1`), becomes the main goroutine's commit index (`setCommitIndex`) and the
-entries up to it are applied (`processLogs`, from the applied index `a`). Over `isRaftCore`: `NewRaft` still
+entries up to it are applied (`processLogs`, from the applied index `a`); (#68 R4) its provenance is the
+client's `boot` (`cidxProv`), which the caller gives when the option is on. Over `isRaftCore`: `NewRaft` still
 pins `lastLock`'s fields. -/
 abbrev github_com.hashicorp.raft.Raft.restoreFromCommittedLogs.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (b : Bool) (x : GoInterfaceOk) (s : SState)
@@ -37,6 +38,7 @@ abbrev github_com.hashicorp.raft.Raft.restoreFromCommittedLogs.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaftCore r γ rc i ∗
      r.[Raft, go!"RestoreCommittedLogs"] ↦□ b ∗ r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗
      ⌜b = false ∨ go.typeSetContains x.ty CommitTrackingLogStore.ty = true⌝ ∗
+     (⌜b = false⌝ ∨ □ ∀ k : Nat, rc.hk.commit.boot k) ∗
      srvV rc s ∗ fsmProd γ rc a ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
      monoNatAuthOwn rc.dur.comp (1 : Qp).half c ∗ ⌜c ≤ a ∧ s.cidx ≤ a⌝ ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"restoreFromCommittedLogs")) (Val #()))

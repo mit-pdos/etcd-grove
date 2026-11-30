@@ -209,3 +209,16 @@ examples/antithesis/TopLevelRobustness.lean`, its header the packet; sent for th
   crash harness over the patched fork: 40 runs (kills and restarts, network faults), 409,748 events, all
   passed, **TLC accepted 40/40** (`/opt/i68p-streams` on the VM). In-tree only (not staged on
   dsverify-lab, the lead's interim decision).
+
+## H4: required work deferred from H2b (the coordinator's decision, 2026-11-30)
+
+H2b proves the binding's `lci < c` fact at a follower's reply (sd's finding 2) under the `noSnap` hook (route
+B: the snapshot store's latest index stays 0; the kits set it false, H2's `NoSnapshots` true). When H4 restores
+snapshots, `noSnap` must be removed or set false everywhere, and the general route A done first
+(`notes/hraft-antithesis-h2-refinement.md` §8 "Helper rn", "Helper rr"; `/shared/tmp/i68h2/rr/SHARED.md`):
+- **gap 1**: after a snapshot is sent, `nextIndex := meta.Index + 1` is safe only if `lastIndex ≤ |llog T|`; the
+  replicators read `lastIndex` with no facts (the cell can hold a pre-election value): a shared invariant
+  between the leader's goroutines (~0.5-0.9k lines);
+- **the compaction frontier**: the log store's first index tied to the `lastSnapshotIndex` cell across install,
+  compaction and restore (a ghost counter for the snapshot cell; ~0.6-0.8k lines).
+These are gaps of the internal proof of `lci < c` only; no existing theorem rests on them.

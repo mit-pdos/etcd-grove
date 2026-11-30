@@ -88,25 +88,39 @@ instance aeReq_persistent γ rq snd T prev pt ents lci ss :
 instance aeResp_persistent γ rp j T k hb ss : Persistent (aeResp (GF := GF) γ rp j T k hb ss) := by
   unfold aeResp hdrOk respWit; infer_instance
 
-/-- The voters of `Q` (each with a match index `≥ k > 0`) acknowledged at least `k` in `T`, or
-received a valid install of `T` whose commit index is at least `k` (stage 3). -/
-theorem acks_of_matches (γ : GNames) (T : Nat) (mm : GMap SID w64) (Q : List SID) (k : Nat)
-    (hQ : ∀ j ∈ Q, ∃ m, mm.lookup j = some m ∧ k ≤ uint.nat m ∧ 0 < uint.nat m) :
-    ([∗map] j ↦ m ∈ mm, ⌜m = W64 0⌝ ∨ ackIs (GF := GF) γ j T (uint.nat m) ∨ lciOk γ T (uint.nat m)) ⊢
-      [∗list] j ∈ Q, ∃ m, ⌜k ≤ m⌝ ∗ (ackIs γ j T m ∨ lciOk γ T m) := by
+/-- The voters of `Q` (each with a match index `≥ k > 0`) have a justified match index (`matchJ`: an
+acknowledgement in `T`, or (stage 3) a valid install of `T`) of at least `k`. -/
+theorem acks_of_matches (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (mm : GMap SID w64) (Q : List SID)
+    (k : Nat) (hQ : ∀ j ∈ Q, ∃ m, mm.lookup j = some m ∧ k ≤ uint.nat m ∧ 0 < uint.nat m) :
+    ([∗map] j ↦ m ∈ mm, ⌜m = W64 0⌝ ∨ matchJ (GF := GF) γ rc i j T (uint.nat m)) ⊢
+      [∗list] j ∈ Q, ∃ m, ⌜k ≤ m⌝ ∗ matchJ γ rc i j T m := by
   iintro #H
-  iapply BigSepL.bigSepL_intro (P := iprop(□ ([∗map] j ↦ m ∈ mm, ⌜m = W64 0⌝ ∨ ackIs (GF := GF) γ j T (uint.nat m) ∨ lciOk γ T (uint.nat m))))
+  iapply BigSepL.bigSepL_intro (P := iprop(□ ([∗map] j ↦ m ∈ mm, ⌜m = W64 0⌝ ∨ matchJ (GF := GF) γ rc i j T (uint.nat m))))
   · intro idx j hj
     obtain ⟨m, hm, hkm, hpos⟩ := hQ j (List.mem_of_getElem? hj)
     iintro #H
-    ihave #Hj := BigSepM.bigSepM_lookup (Φ := fun j m => iprop(⌜m = W64 0⌝ ∨ ackIs (GF := GF) γ j T (uint.nat m) ∨ lciOk γ T (uint.nat m))) (m := mm) hm $$ H
-    icases Hj with (%h0 | #Ha | #Ha)
+    ihave #Hj := BigSepM.bigSepM_lookup (Φ := fun j m => iprop(⌜m = W64 0⌝ ∨ matchJ (GF := GF) γ rc i j T (uint.nat m))) (m := mm) hm $$ H
+    icases Hj with (%h0 | #Ha)
     · exfalso; subst h0; simp at hpos
     · iexists (uint.nat m); isplitr; · ipureintro; exact hkm
-      ileft; iexact Ha
-    · iexists (uint.nat m); isplitr; · ipureintro; exact hkm
-      iright; iexact Ha
+      iexact Ha
   iexact H
+
+/-- (#68 R4) A quorum's justified match indexes, as `gprot.commit_or_snap` takes them (an acknowledgement
+or (stage 3) a valid install's commit index). -/
+theorem ledQ_raft (γ : GNames) (rc : RCtx GF) (i : SID) (T k : Nat) (Q : List SID) :
+    ([∗list] j ∈ Q, ∃ m, ⌜k ≤ m⌝ ∗ matchJ (GF := GF) γ rc i j T m) ⊢
+      [∗list] j ∈ Q, ∃ m, ⌜k ≤ m⌝ ∗ (ackIs γ j T m ∨ lciOk γ T m) := by
+  apply BigSepL.bigSepL_mono
+  intro _ j _
+  iintro ⟨%m, %hm, H⟩
+  iexists m
+  isplitr; · ipureintro; exact hm
+  unfold matchJ
+  icases H with (⟨-, #H⟩ | ⟨#H, -⟩ | ⟨#H, -⟩)
+  · ileft; iexact H
+  · ileft; iexact H
+  · iright; iexact H
 
 set_option synthInstance.maxSize 10000 in
 set_option synthInstance.maxHeartbeats 2000000 in
@@ -167,14 +181,15 @@ theorem replShared_core (r : Loc) (γ : GNames) (i : SID) (T : Nat) (j : SID) (s
       s.[followerReplication, go!"currentTerm"] ↦□ (W64 T) ∗
       (∃ sf : ServerSuffrage, s.[followerReplication, go!"peer"] ↦□ Server.mk sf j j) ∗ isSrv γ j ∗
       rwLock peerLockN (s.[followerReplication, go!"peerLock"]) (fun _ => iprop(True)) ∗
-      (∃ cm : Loc, s.[followerReplication, go!"commitment"] ↦□ cm ∗ isCommitment γ i T cm) ∗
+      (∃ cm : Loc, s.[followerReplication, go!"commitment"] ↦□ cm ∗ isCommitment γ rc i T cm) ∗
       (∃ ch : Loc, s.[followerReplication, go!"triggerCh"] ↦□ ch ∗ notifyChan ch) ∗
       (∃ ch : Loc, s.[followerReplication, go!"notifyCh"] ↦□ ch ∗ notifyChan ch) ∗
       (∃ ch : Loc, s.[followerReplication, go!"stepDown"] ↦□ ch ∗ notifyChan ch) ∗
       (∃ ch : Loc, s.[followerReplication, go!"triggerDeferErrorCh"] ↦□ ch ∗
         ∃ γt : ChanNames, isChanBag (V := Loc) γt ch (fun d => deferResp d (fun _ => iprop(True)))) ∗
       inv nextIdxN iprop(∃ v : w64,
-        s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v) := by
+        s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v ∗
+        nextOk γ rc.hk.noSnap j T (uint.nat v)) := by
   unfold replShared
   iintro ⟨%cm, %stopCh, %trig, %notif, %sd, %tde, %γs, #H1, #H2, #H3, -, #H5, #H6, #H7, -, -, #H10,
     #H11, #H12, #H13, #H14, #H15, #H16, #H17, #H18, -, -⟩
@@ -198,15 +213,16 @@ def nextHalf (s : Loc) : IProp GF :=
   iprop(∃ v : w64, s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v)
 
 /-- (stage 2) The shared half of `nextIndex` (`replShared`'s cell: atomic loads by any goroutine
-open it; a store needs it and the writer's half). -/
-def nextCell (s : Loc) : IProp GF :=
-  inv nextIdxN iprop(∃ v : w64, s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v)
+open it; a store needs it and the writer's half); (#68 H2b, helper rb) with `nextOk` of its value. -/
+def nextCell (γ : GNames) (ns : Bool) (j : SID) (T : Nat) (s : Loc) : IProp GF :=
+  inv nextIdxN iprop(∃ v : w64, s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v ∗
+    nextOk γ ns j T (uint.nat v))
 
-instance nextCell_persistent s : Persistent (nextCell (GF := GF) s) := by
+instance nextCell_persistent γ ns j T s : Persistent (nextCell (GF := GF) γ ns j T s) := by
   unfold nextCell; infer_instance
 
 theorem replShared_nextCell (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (j : SID)
-    (s : Loc) : replShared (GF := GF) r γ rc i T j s ⊢ nextCell s := by
+    (s : Loc) : replShared (GF := GF) r γ rc i T j s ⊢ nextCell γ rc.hk.noSnap j T s := by
   unfold replShared nextCell
   iintro ⟨%cm, %stopCh, %trig, %notif, %sd, %tde, %γs, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -,
     -, -, #H, -, -⟩
@@ -409,12 +425,14 @@ def getLogRepl (γ : GNames) (i : SID) (T : Nat) (ptr : Loc) (idx : Nat) (err : 
 
 theorem wp_getLog_repl (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (x : GoInterfaceOk)
     (idx : w64) (ptr : Loc) (lv0 : Log) (tid : Nat) :
-    {{ Inv γ ∗ srvDurInv γ rc i ∗ isLogStore x rc.ownL (logWin γ rc i) ∗ leaderIs γ T i ∗ termLb γ i T ∗
+    {{ Inv γ ∗ srvDurInv γ rc i ∗
+       isLogStoreH x rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
+       leaderIs γ T i ∗ termLb γ i T ∗
        ptr ↦ lv0 ∗ rtok tid }}
       (App (App (Val #(methods x.ty go!"GetLog" x.v)) (Val #idx)) (Val #ptr))
     {{ (err : GoInterface), RET #err; rtok tid ∗ getLogRepl γ i T ptr (uint.nat idx) err }} := by
   iintro %Φ ⟨#Hinv, #Hdur, #Hls, #Hl, #Hlb, Hptr, Htok⟩ HΦ
-  unfold isLogStore
+  unfold isLogStoreH
   icases Hls with ⟨-, -, #HGetLog, -⟩
   iapply HGetLog $$ Hptr Htok
   have hE : (↑gprotN : CoPset) ⊆ (⊤ \ ↑storeN) \ ↑durN := by
@@ -522,16 +540,16 @@ theorem wp_storeUint64_own (wp_StoreUint64 : sync.atomic.StoreUint64.spec (GF :=
   imodintro
   iapply HΦ $$ Ha
 
-/-- An atomic load of `nextIndex` (through the shared cell). -/
+/-- An atomic load of `nextIndex` (through the shared cell); (#68 H2b, helper rb) with `nextOk` of the value. -/
 theorem wp_loadUint64_cell (wp_LoadUint64 : sync.atomic.LoadUint64.spec (GF := GF) (hG := hG))
-    (s : Loc) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ nextCell s }}
+    (γ : GNames) (ns : Bool) (j : SID) (T : Nat) (s : Loc) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ nextCell γ ns j T s }}
       (App (Val (@! sync.atomic.LoadUint64)) (Val #(s.[followerReplication, go!"nextIndex"])))
-    {{ (v : w64), RET #v; True }} := by
+    {{ (v : w64), RET #v; nextOk γ ns j T (uint.nat v) }} := by
   iintro %Φ ⟨#Hpkg, #Hc⟩ HΦ
   iapply wp_LoadUint64 _ (DFrac.own (1 : Qp).half) $$ Hpkg
   unfold nextCell
-  iinv Hc with ⟨%x, >Hx⟩ Hclose
+  iinv Hc with ⟨%x, >Hx, #Hok⟩ Hclose
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
   inext
@@ -540,22 +558,93 @@ theorem wp_loadUint64_cell (wp_LoadUint64 : sync.atomic.LoadUint64.spec (GF := G
   iintro Hx
   imod Hmask with -
   imod Hclose $$ [Hx] with -
-  · inext; iexists x; iexact Hx
+  · inext; iexists x; iframe Hx; iexact Hok
   imodintro
-  iapply HΦ; itrivial
+  iapply HΦ; iexact Hok
 
-/-- An atomic store of `nextIndex` by its writer (its half and the shared cell). -/
+/-- (#68 H2b, helper rb) **An atomic load of `nextIndex` by its writer** (its half pins the cell's value), with
+`nextOk` of the value. -/
+theorem wp_loadUint64_cell_own (wp_LoadUint64 : sync.atomic.LoadUint64.spec (GF := GF) (hG := hG))
+    (γ : GNames) (ns : Bool) (j : SID) (T : Nat) (s : Loc) (v : w64) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ nextCell γ ns j T s ∗
+       s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v }}
+      (App (Val (@! sync.atomic.LoadUint64)) (Val #(s.[followerReplication, go!"nextIndex"])))
+    {{ RET #v; s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v ∗
+       nextOk γ ns j T (uint.nat v) }} := by
+  iintro %Φ ⟨#Hpkg, #Hc, Ha⟩ HΦ
+  iapply wp_LoadUint64 _ (DFrac.own (1 : Qp).half) $$ Hpkg
+  unfold nextCell
+  iinv Hc with ⟨%x, >Hx, #Hok⟩ Hclose
+  ihave ⟨%Heq, Hfull⟩ := typedPointsto_half_combine _ v x 1 $$ [Ha Hx]
+  · iframe
+  subst Heq
+  ihave ⟨Ha, Hx⟩ := (typedPointsto_half_split _ v 1).1 $$ Hfull
+  iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
+  iintro Hmask
+  inext
+  iexists v
+  iframe Ha
+  iintro Ha
+  imod Hmask with -
+  imod Hclose $$ [Hx] with -
+  · inext; iexists v; iframe Hx; iexact Hok
+  imodintro
+  iapply HΦ; iframe Ha; iexact Hok
+
+/-- (#68 H2b, helper rb) `replicateTo`'s back-off of `nextIndex` after a failure,
+`max(min(nextIndex-1, LastLog+1), 1)`. -/
+def failNext (nv ll : w64) : w64 :=
+  if uint.Z (if uint.Z (nv - W64 1) ≤ uint.Z (ll + W64 1) then nv - W64 1 else ll + W64 1) ≥ uint.Z (W64 1)
+  then (if uint.Z (nv - W64 1) ≤ uint.Z (ll + W64 1) then nv - W64 1 else ll + W64 1) else W64 1
+
+theorem failNext_ge_one (nv ll : w64) : 1 ≤ uint.nat (failNext nv ll) := by
+  unfold failNext
+  repeat' split
+  all_goals word
+
+theorem failNext_gt (nv ll : w64) (prev c : Nat) (hp : prev + 1 = uint.nat nv) (h1 : c < prev)
+    (h2 : c ≤ uint.nat ll) (h3 : uint.nat ll < 2 ^ 63) : c < uint.nat (failNext nv ll) := by
+  unfold failNext
+  repeat' split
+  all_goals word
+
+/-- (#68 H2b, helper rb) **`nextOk` after a failed AppendEntries** sent from `nextIndex = prev + 1`: the
+failure's witness bounds every own leader commit (`gprot.lcBelow_of_failW`); a heartbeat-shaped request has
+`prev = 0`, so the back-off stays at `1 = nextIndex`. -/
+theorem nextOk_fail [ReceiptBoundLe GF (2 ^ 62)] (γ : GNames) (ns : Bool) (j : SID) (T prev : Nat) (ents : RLog) (lci : Nat) (nv : w64)
+    (rp : AppendEntriesResponse) (hp : prev + 1 = uint.nat nv) (hs : rp.Success' = false)
+    (ht : ¬ T < uint.nat rp.Term') :
+    nextOk (GF := GF) γ ns j T (uint.nat nv) ∗ aeFail γ ns rp j T prev (isHb prev ents lci) ⊢
+      nextOk γ ns j T (uint.nat (failNext nv rp.LastLog')) := by
+  unfold aeFail
+  iintro ⟨#Hn, (%h | #Hw)⟩
+  · rcases h with hn | hhb | hsx | htx
+    · unfold nextOk; ileft; ipureintro; exact hn
+    · obtain ⟨h0, -, -⟩ := hhb
+      iapply nextOk_mono γ ns j T (uint.nat nv) _ ?_ $$ Hn
+      have := failNext_ge_one nv rp.LastLog'
+      omega
+    · rw [hs] at hsx; cases hsx
+    · exact absurd htx ht
+  · unfold nextOk
+    iright
+    iapply gprot.lcBelow_of_failW γ j T prev (uint.nat rp.LastLog') _ ?_ $$ Hw
+    intro c h1 h2 h3
+    exact failNext_gt nv rp.LastLog' prev c hp h1 h2 h3
+
+/-- An atomic store of `nextIndex` by its writer (its half and the shared cell), with (#68 H2b, helper rb)
+`nextOk` of the new value. -/
 theorem wp_storeUint64_cell (wp_StoreUint64 : sync.atomic.StoreUint64.spec (GF := GF) (hG := hG))
-    (s : Loc) (v0 v : w64) :
-    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ nextCell s ∗
-       s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v0 }}
+    (γ : GNames) (ns : Bool) (j : SID) (T : Nat) (s : Loc) (v0 v : w64) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.sync.atomic ∗ nextCell γ ns j T s ∗
+       s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v0 ∗ nextOk γ ns j T (uint.nat v) }}
       (App (App (Val (@! sync.atomic.StoreUint64)) (Val #(s.[followerReplication, go!"nextIndex"])))
         (Val #v))
     {{ RET #(); s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v }} := by
-  iintro %Φ ⟨#Hpkg, #Hc, Hh⟩ HΦ
+  iintro %Φ ⟨#Hpkg, #Hc, Hh, #Hok⟩ HΦ
   iapply wp_StoreUint64 _ v $$ Hpkg
   unfold nextCell
-  iinv Hc with ⟨%x, >Hx⟩ Hclose
+  iinv Hc with ⟨%x, >Hx, -⟩ Hclose
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
   inext
@@ -567,7 +656,7 @@ theorem wp_storeUint64_cell (wp_StoreUint64 : sync.atomic.StoreUint64.spec (GF :
   ihave ⟨Hh, Hx⟩ := (typedPointsto_half_split _ v 1).1 $$ Hfull
   imod Hmask with -
   imod Hclose $$ [Hx] with -
-  · inext; iexists v; iexact Hx
+  · inext; iexists v; iframe Hx; iexact Hok
   imodintro
   iapply HΦ $$ Hh
 

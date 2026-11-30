@@ -8,11 +8,14 @@ can learn, at its report points, what raft knows. One bundle `RaftHooks GF`, a f
 * `net` (R1, R2, R5): the annotations a message carries besides raft's protocol facts. A request
   delivered to `j` carries its sender's term token (`term`, for an append, a vote and an install
   request), a vote request its vote token (`vote`), every request its own annotation (`req`: an
-  append's copy token, a TimeoutNow's fact) and an exclusive flight token (`flight`); a response
-  returned to the requester carries its responder's annotation (`resp`; a vote or pre-vote response its
-  responder's term token, `term`).
-* `elect` (R3, R6) and `commit` (R4): empty here; the tallies, the role ghost and the commit's
-  provenance add their fields.
+  append's copy token, a TimeoutNow's fact) and an exclusive flight token (`flight`); `j`'s answer on
+  the request's response channel carries `done`, made from the flight token at `Respond` (R5); a
+  response returned to the requester carries its responder's annotation (`resp`; a vote or pre-vote
+  response its responder's term token, `term`).
+* `elect` (R3, R6): the client's mirror of the role (`role`, helper rx): raft keeps it in its `state`
+  cell's invariant, the client's law `core.roleLaw` moves it at every store of the cell (`setState`), and
+  `Raft.State()` lets the client read it with the cell (its third form);
+* `commit` (R4): the commit indexes restored at boot.
 
 A client that watches nothing instantiates `RaftHooks.trivial` (every predicate `True`): the kits.
 -/
@@ -20,6 +23,7 @@ module
 
 public import Perennial.Proof.ProofPrelude
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Model
+public import Perennial.Golang.Theory.IrisTactics
 
 @[expose] public section
 
@@ -56,7 +60,11 @@ inductive NetMsg where
 - `req j m`: the rest of request `m`'s annotation as delivered to `j` (exclusive: an append's copy);
 - `resp j m ok rt` (persistent): the annotation of `j`'s response to `m` (success or grant `ok`, term
   `rt`), returned to the requester;
-- `flight j m`: the token of request `m` handed to `j`'s raft (exclusive; R5);
+- `flight j m`: the token of request `m` handed to `j`'s raft (exclusive; R5): raft lends it to the
+  windows of the log writes it makes for `m` (`core.winFlight`) and spends it at its `Respond`;
+- `done j m ok rt`: what `j`'s response to `m` (success or grant `ok`, term `rt`) carries back to the
+  channel's owner (R5; `raftAnn`'s response annotation): raft makes it at its `Respond` from the flight
+  token, by the client's law `core.respLaw` (with the stores' contents then, `iface.respFresh`);
 - `tn j` (persistent): `j` received a TimeoutNow (carried by every TimeoutNow delivered to `j`). -/
 structure NetHooks (GF : BundledGFunctors) where
   term : SID → Nat → IProp GF
@@ -64,18 +72,59 @@ structure NetHooks (GF : BundledGFunctors) where
   req : SID → NetMsg → IProp GF
   resp : SID → NetMsg → Bool → Nat → IProp GF
   flight : SID → NetMsg → IProp GF
+  /-- (R5) `done j m ok rt`: `j`'s answer to `m`, made at its `Respond` from `flight j m` (`core.respLaw`). -/
+  done : SID → NetMsg → Bool → Nat → IProp GF
+  /-- (R5) `fseen j m` (persistent): `m` is a request handed to `j`'s raft as its request in flight, minted
+  from its flight token (`fseen_mint`); `appendEntries` records it in a follower commit's provenance
+  (`core.cidxProv`), so the client knows which request a commit index was learnt from. -/
+  fseen : SID → NetMsg → IProp GF
   /-- `tn j`: `j` received a TimeoutNow (persistent; the client reported its receipt). -/
   tn : SID → IProp GF
   term_pers : ∀ j t, Persistent (term j t)
   vote_pers : ∀ c T li lt, Persistent (vote c T li lt)
   resp_pers : ∀ j m ok rt, Persistent (resp j m ok rt)
   tn_pers : ∀ j, Persistent (tn j)
+  fseen_pers : ∀ j m, Persistent (fseen j m)
+  /-- (R5) The flight token gives `fseen` (the client's flight token holds it). -/
+  fseen_mint : ∀ j m, flight j m ⊢ flight j m ∗ fseen j m
 
-/-- **The election hooks** (R3, R6; helper `re`'s): none yet. -/
+/-- **The election hooks** (R3, R6). `role j st` (#68 H2b, helper rx; exclusive; `True` by default): the
+client's mirror of `j`'s role, `st` the value of `j`'s `state` cell. `NewRaft`'s caller gives it at `Follower`;
+raft keeps it in the cell's invariant (`core.stateCell`) and moves it at every store of the cell, by the
+client's law (`core.roleLaw`, `NewRaft`'s premise), in the same atomic step; `Raft.State()` hands it to the
+client at its read, with the value read (`Raft.State.spec`'s third form). -/
 structure ElectHooks (GF : BundledGFunctors) where
+  role : SID → w32 → IProp GF := fun _ _ => iprop(True)
 
-/-- **The commit hooks** (R4; helper `rc`'s): none yet. -/
+/-- **The commit hooks** (R4): `boot c`, a commit index `c` restored at boot (`RestoreCommittedLogs` on:
+`NewRaft`'s caller gives every `boot c` then; a client with the option off may take `False`). Persistent;
+`True` by default. The rest of a commit index's provenance (`core.cidxProv`) is written in raft's facts and
+the network hooks' response annotations (`respAnn`). -/
 structure CommitHooks (GF : BundledGFunctors) where
+  boot : Nat → IProp GF := fun _ => iprop(True)
+  boot_pers : ∀ c, Persistent (boot c) := by intros; infer_instance
+
+/-- (#68 H2b, hook R9) **A store write, as the image hooks see it**: a log store's `StoreLogs` at `first` of
+`es` or `DeleteRange(mn, mx)`, a stable store's `SetUint64(key, v)` or `Set(key, vb)`. -/
+inductive WOp where
+  | store (first : Nat) (es : RLog)
+  | del (mn mx : Nat)
+  | setU (key : List w8) (v : Nat)
+  | set (key vb : List w8)
+
+/-- (#68 H2b, hook R9) **The image hooks**: at each step of raft that moves its server's image
+(`gprot.imgQ`, the client's quarter), raft calls the client's image law (`core.imgLaw`), whose
+invariants are under `N`; at a store write's commit, the store hands raft `ar i op` (the client's
+evidence that the write is announced), and raft hands back `cl i op` (the evidence that its step was
+made), both through the store contracts (`iface/Stores.lean`). A client that watches nothing: `True`. -/
+structure ImgHooks (GF : BundledGFunctors) where
+  N : Namespace := nroot .@ "hraftimg"
+  ar : SID → WOp → IProp GF := fun _ _ => iprop(True)
+  cl : SID → WOp → IProp GF := fun _ _ => iprop(True)
+  /-- `N` is apart from raft's (`raftN`), the protocol's (`gprotN`) and the stores' (`storeN`)
+  namespaces, which raft holds open where it calls the law. -/
+  N_disj : (↑N : CoPset) ## ↑(nroot .@ "raft" : Namespace) ∧ (↑N : CoPset) ## ↑(nroot .@ "gprot" : Namespace) ∧
+    (↑N : CoPset) ## ↑(nroot .@ "hraftstore" : Namespace) := by solve_ndisj
 
 /-- **The client's hooks** of one raft deployment (the same at every server: a message's annotations are
 produced by its sender's side and consumed by its receiver's). -/
@@ -83,6 +132,16 @@ structure RaftHooks (GF : BundledGFunctors) where
   net : NetHooks GF
   elect : ElectHooks GF
   commit : CommitHooks GF
+  /-- (#68 H2b, hook R9) -/
+  img : ImgHooks GF := {}
+  /-- (#68 H2b, helper rb: sd's finding 2, route B) **No snapshot ever exists**: every server's snapshot
+  store keeps its latest snapshot `none` (its contract's `snapNone` clause, `iface/Stores.lean`), so its log
+  store is never compacted and the leaders never send one. Raft then proves the binding's `lci < c` at a
+  follower's reply (`gprot.lcW`): the failure answers carry `failW` and the requests `lcBelow`
+  (`iface/Net.lean`'s `aeFail`, `aePrev`). `false` (the default: the kits) asks nothing. **When H4 restores
+  snapshots, `noSnap` must go or be set `false` everywhere**, and route A's two gaps
+  (`notes/hraft-antithesis-plan.md`, "H4: required work deferred from H2b") be proved first. -/
+  noSnap : Bool := false
 
 section inst
 variable {GF : BundledGFunctors}
@@ -94,11 +153,17 @@ instance NetHooks.vote_persistent (h : NetHooks GF) (c : SID) (T li lt : Nat) :
     Persistent (h.vote c T li lt) :=
   h.vote_pers c T li lt
 
+instance NetHooks.fseen_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) : Persistent (h.fseen j m) :=
+  h.fseen_pers j m
+
 instance NetHooks.tn_persistent (h : NetHooks GF) (j : SID) : Persistent (h.tn j) := h.tn_pers j
 
 instance NetHooks.resp_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
     Persistent (h.resp j m ok rt) :=
   h.resp_pers j m ok rt
+
+instance CommitHooks.boot_persistent (h : CommitHooks GF) (c : Nat) : Persistent (h.boot c) :=
+  h.boot_pers c
 
 /-- The network hooks of a client that watches nothing: every annotation `True`. -/
 def NetHooks.trivial : NetHooks GF where
@@ -107,14 +172,18 @@ def NetHooks.trivial : NetHooks GF where
   req := fun _ _ => iprop(True)
   resp := fun _ _ _ _ => iprop(True)
   flight := fun _ _ => iprop(True)
+  done := fun _ _ _ _ => iprop(True)
+  fseen := fun _ _ => iprop(True)
   tn := fun _ => iprop(True)
   term_pers := fun _ _ => by infer_instance
   vote_pers := fun _ _ _ _ => by infer_instance
   resp_pers := fun _ _ _ _ => by infer_instance
   tn_pers := fun _ => by infer_instance
+  fseen_pers := fun _ _ => by infer_instance
+  fseen_mint := fun _ _ => by iintro H; isplitl [H] <;> itrivial
 
 /-- **The hooks of a client that watches nothing** (the kits). -/
-def RaftHooks.trivial : RaftHooks GF := ⟨NetHooks.trivial, {}, {}⟩
+def RaftHooks.trivial : RaftHooks GF := { net := NetHooks.trivial, elect := {}, commit := {} }
 
 end inst
 

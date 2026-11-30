@@ -85,13 +85,17 @@ variable [GooseExts]
 describe its inputs and outputs, and their bytes. `ivAt x i`: the Go value `x` describes the input
 `i`; `ovAt v o`: `v` describes the output `o`; both persistent, and may read memory (a slice with
 `↦*□` of its elements): several Go values may describe one model value (a decoded copy and the
-sender's). The bytes are functions of the model values (`encIn i`, `encOut o`). The fixed-value wire
-(`x = iv i`) is `RWire.ofValues`. -/
+sender's). `ovRcv v o`: `v`, a value the receiving side's `DecOut` returns, describes `o` (by default
+`ovAt`; a wire whose two sides use different Go types, the far side encoding one and the dialer
+decoding another, sets it apart: K10-9). The bytes are functions of the model values (`encIn i`,
+`encOut o`). The fixed-value wire (`x = iv i`) is `RWire.ofValues`. -/
 structure RWire (GF : BundledGFunctors) (I O : Type) where
   ivAt : GoInterface → I → IProp GF
   ovAt : GoInterface → O → IProp GF
   ivAt_persistent : ∀ x i, Persistent (ivAt x i)
   ovAt_persistent : ∀ v o, Persistent (ovAt v o)
+  ovRcv : GoInterface → O → IProp GF := ovAt
+  ovRcv_persistent : ∀ v o, Persistent (ovRcv v o) := by intros; infer_instance
   encIn : I → List w8
   encOut : O → List w8
   encIn_len : ∀ i, (encIn i).length < 2 ^ 63
@@ -101,6 +105,8 @@ instance RWire.ivAt_pers {GF : BundledGFunctors} {I O : Type} (W : RWire GF I O)
     (i : I) : Persistent (W.ivAt x i) := W.ivAt_persistent x i
 instance RWire.ovAt_pers {GF : BundledGFunctors} {I O : Type} (W : RWire GF I O) (v : GoInterface)
     (o : O) : Persistent (W.ovAt v o) := W.ovAt_persistent v o
+instance RWire.ovRcv_pers {GF : BundledGFunctors} {I O : Type} (W : RWire GF I O) (v : GoInterface)
+    (o : O) : Persistent (W.ovRcv v o) := W.ovRcv_persistent v o
 
 /-- **The fixed-value wire**: an input `i` is the Go value `iv i`, an output `o` the value `ov o`,
 their bytes those of the values (a report whose values are fixed, e.g. a string in, a bool out). -/
@@ -872,7 +878,8 @@ variable {St J I O : Type} [Pos.Countable I] [Pos.Countable O] (R : RBase GF St 
 /-- `cd`'s functions compute `S`'s encodings and decodings (persistent): all the serving side and
 `Report` use of a codec (§28). `EncIn` of a value describing `i` (`S.ivAt x i`, which may read memory)
 gives `i`'s bytes; `EncOut` of a value describing an output `o` gives `o`'s. A decoder may refuse
-an encoding; when it accepts, it returns a value describing the model value encoded. An answer that
+an encoding; when it accepts, it returns a value describing the model value encoded (`DecOut`: as the
+receiving side describes it, `S.ovRcv`). An answer that
 is not an output (`S.unkAns i v`) is a fixed value: its bytes are `S.encUnk v`, and its decoding
 returns `v`. -/
 def wireOk (cd : remote.Codec) : IProp GF :=
@@ -883,7 +890,7 @@ def wireOk (cd : remote.Codec) : IProp GF :=
     (∀ (v : GoInterface) (o : O), {{ S.ovAt v o }} (App (Val #cd.EncOut') (Val #v))
       {{ (b : GoSlice), RET #b; b ↦* S.encOut o }}) ∗
     (∀ (o : O) (b : GoSlice) (dq : DFrac), {{ b ↦*{dq} S.encOut o }} (App (Val #cd.DecOut') (Val #b))
-      {{ (x : GoInterface) (ok : Bool), RET (PairV #x #ok); ⌜ok = true⌝ -∗ S.ovAt x o }}) ∗
+      {{ (x : GoInterface) (ok : Bool), RET (PairV #x #ok); ⌜ok = true⌝ -∗ S.ovRcv x o }}) ∗
     (∀ (i : I) (v : GoInterface), ⌜S.unkAns i v⌝ -∗ {{ True }} (App (Val #cd.EncOut') (Val #v))
       {{ (b : GoSlice), RET #b; b ↦* S.encUnk v }}) ∗
     (∀ (i : I) (v : GoInterface) (b : GoSlice) (dq : DFrac), ⌜S.unkAns i v⌝ -∗

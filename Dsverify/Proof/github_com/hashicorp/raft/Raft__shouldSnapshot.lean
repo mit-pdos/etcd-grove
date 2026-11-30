@@ -37,7 +37,7 @@ theorem github_com.hashicorp.raft.Raft.shouldSnapshot.wp_proof
   wp_start as ⟨#Hr, Htok⟩
   ihave #Hls := isRaft_logStore r γ rc i $$ Hr
   icases Hls with ⟨%lsx, #Hlsp, #Hls, -⟩
-  iunfold isLogStore at Hls
+  iunfold isLogStoreH at Hls
   icases Hls with ⟨#HLast, -⟩
   wp_auto
   wp_apply wp_getLastSnapshot $$ [$Hr] as %si %st -

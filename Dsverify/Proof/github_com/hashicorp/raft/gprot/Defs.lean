@@ -21,6 +21,7 @@ module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Kinds
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Read
+public import Dsverify.Proof.github_com.hashicorp.raft.proto.RunInv
 public import Perennial.Proof.ProofPrelude
 public import Perennial.Ghost.GhostMap
 public import Perennial.Ghost.GhostVar
@@ -80,6 +81,55 @@ instance snap_countable : Pos.Countable Snap :=
       obtain ⟨h1, h2, h3, h4⟩ := h
       subst h1; subst h2; subst h3; subst h4; rfl)
 
+/-- (#68 H2b, hook R9) **A server's image**: what a client watching it needs to know is unchanged
+between two states (`ImgOk`): its log, vote term and votes (`vset`: the term and candidate of each
+vote, up to the vote term), and the leader logs of the terms it leads (`led`, up to `ub`); and two
+values of its stores that raft keeps in step with them: `ub` (the stored `CurrentTerm`, at least the
+server's term) and `sc` (the stored `LastVoteCand`). -/
+structure Img where
+  log : RLog
+  vterm : Nat
+  vset : List (Nat × SID)
+  led : List (Nat × RLog)
+  ub : Nat
+  sc : List w8
+
+instance img_countable : Pos.Countable Img :=
+  Pos.Countable.ofInjective
+    (fun m => Pos.Countable.encode (m.log, m.vterm, m.vset, m.led, m.ub, m.sc))
+    (by
+      intro a b h
+      have h := Pos.encode_inj h
+      cases a; cases b
+      simp only [Prod.mk.injEq] at h
+      obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+      subst h1; subst h2; subst h3; subst h4; subst h5; subst h6; rfl)
+
+/-- The image after a vote in term `T` for `c`. -/
+def Img.vote (m : Img) (T : Nat) (c : SID) : Img := { m with vterm := T, vset := m.vset ++ [(T, c)] }
+
+/-- The image after a leader's append of `es` in its term `T`: its log and `T`'s leader log extended. -/
+def Img.app (m : Img) (T : Nat) (es : RLog) : Img :=
+  { m with log := m.log ++ es, led := m.led.map (fun x => if x.1 = T then (x.1, x.2 ++ es) else x) }
+
+/-- A server's image in the bootstrapped protocol (`init`): its initial log and term, no vote, no led
+term, nothing stored as a candidate. -/
+def img0 (cv : List w8 → List SID) (g : Entry) (i : SID) : Img :=
+  { log := (initSrv cv g i).log, vterm := 0, vset := [], led := [], ub := (initSrv cv g i).term, sc := [] }
+
+/-- The votes of `j` in the terms `≤ n`, with their candidates. -/
+def vsetOf (σ : PState) (j : SID) (n : Nat) : List (Nat × SID) :=
+  (List.range (n + 1)).filterMap (fun T => (σ.votes j T).map (fun x => (T, x.1)))
+
+/-- The leader logs of the terms `≤ n` that `j` leads. -/
+def ledOf (σ : PState) (j : SID) (n : Nat) : List (Nat × RLog) :=
+  (List.range (n + 1)).filterMap (fun T => if σ.leader T = some j then some (T, σ.llog T) else none)
+
+/-- **`m` is server `j`'s image at `σ`.** (`sc` is free: only raft's crash state ties it.) -/
+def ImgOk (σ : PState) (j : SID) (m : Img) : Prop :=
+  m.log = σ.log j ∧ m.vterm = (σ.srv j).vterm ∧ m.vset = vsetOf σ j m.vterm ∧
+  m.led = ledOf σ j m.ub ∧ σ.term j ≤ m.ub
+
 /-! ## Ghost names -/
 
 /-- The ghost names of the protocol, and the pure parameters of the run: the servers (stage 4: the
@@ -121,6 +171,15 @@ structure GNames where
   `c` from its election of `T` (`ccfgOwn`; one in the leader's commitment lock, one in its main
   goroutine); when `c` leads `T` the value is `σ.ccfg T`. -/
   ccfg : GName
+  /-- (#68 H2b, hook R9) per server, its **image** (`Img`): `ghostVar`, half in the invariant (`ImgG`),
+  a quarter in raft's crash state, a quarter with the client (`imgQ`). -/
+  img : SID → GName
+  /-- (#68 H2b, helper fx) **The run fixes the configuration**: no configuration change is ever made
+  (`leaderAppendCfg_upd` needs `cfgFixed = false`, which raft's configuration-change entry points take as
+  their caller's permission, `core.cfgReqOk`), so the invariant keeps `proto.FixedCfg` (`GX`). A pure
+  parameter of the run, chosen at allocation (`alloc_names`): the kits, whose admin changes membership,
+  `false`; the traced deployment `true`. -/
+  cfgFixed : Bool
 
 def gprotN : Namespace := nroot.@"gprot"
 
@@ -164,10 +223,21 @@ def SnapG (γ : GNames) (σ : PState) : IProp GF :=
 
 /-- (stage 4) The commitments' configurations: a pair `(c, T)` has an entry iff `c` started an
 election of `T`; if `c` leads `T`, its entry is `ccfg T`. -/
-def CcfgG (γ : GNames) (σ : PState) : IProp GF :=
+def CcfgM (γ : GNames) (σ : PState) : IProp GF :=
   iprop(∃ CM : GMap (SID × Nat) Nat, ghostMapAuth γ.ccfg 1 CM ∗
     ⌜(∀ c T, (CM.lookup (c, T)).isSome ↔ σ.cand c T ≠ none) ∧
       ∀ c T p, CM.lookup (c, T) = some p → σ.leader T = some c → σ.ccfg T = p⌝)
+
+/-- (#68 H2b, hook R9) The invariant's half of server `j`'s image. -/
+def imgSlot (γ : GNames) (σ : PState) (j : SID) : IProp GF :=
+  iprop(∃ m : Img, ghostVar (γ.img j) (1 : Qp).half m ∗ ⌜ImgOk σ j m⌝)
+
+/-- (#68 H2b, hook R9) The servers' images. -/
+def ImgG (γ : GNames) (σ : PState) : IProp GF := iprop([∗list] j ∈ γ.srvs, imgSlot γ σ j)
+
+/-- (stage 4) The commitments' configurations (`CcfgM`) and (#68 H2b, hook R9) the servers' images
+(`ImgG`): the invariant's last part, which every step re-establishes at its new state. -/
+def CcfgG (γ : GNames) (σ : PState) : IProp GF := iprop(CcfgM γ σ ∗ ImgG γ σ)
 
 /-- The clients' operation tokens held by the invariant (`O`: data of each appended command, with
 its operation's call-snapshot length), and how they relate to `σ`: every command of a leader log
@@ -200,10 +270,15 @@ def srvG (γ : GNames) (i : SID) (s : SState) : IProp GF := iprop(
   ghostVar (γ.slog i) (1 : Qp).half s.log ∗
   ghostVar (γ.cidx i) (1 : Qp).half s.cidx)
 
+/-- (#68 H2b, helper fx) **What the run keeps besides `PInv`**: the fixed configuration when the run fixes
+it (`GNames.cfgFixed`), and the leaders' own acknowledgements (`proto.LeaderSelfAck`: a term step of a
+leader takes its ack first, `setTerm_upd`, `electTerm_upd`). -/
+def GX (γ : GNames) (σ : PState) : Prop := (γ.cfgFixed = true → FixedCfg σ) ∧ LeaderSelfAck σ
+
 /-- The pure part: `PInv`, the fixed parameters (stage 4: the servers, the configuration
 decoding, the genesis), the kinds. -/
 def GInv (γ : GNames) (σ : PState) : Prop :=
-  PInv σ ∧ σ.srvs = γ.srvs ∧ σ.g = γ.g ∧ σ.cv = γ.cv ∧ IKinds σ ∧ (∀ j ∈ γ.srvs, j ≠ [])
+  PInv σ ∧ σ.srvs = γ.srvs ∧ σ.g = γ.g ∧ σ.cv = γ.cv ∧ IKinds σ ∧ (∀ j ∈ γ.srvs, j ≠ []) ∧ GX γ σ
 
 /-- The invariant at state `σ`. -/
 def InvBody (γ : GNames) (σ : PState) : IProp GF := iprop(
@@ -244,6 +319,12 @@ holds one half, the invariant the other; exclusive per fraction, not persistent)
 /-- The `commitIndex` atomic's half (held by the cell's invariant). -/
 @[irreducible] def cidxCouple (γ : GNames) (i : SID) (c : Nat) : IProp GF :=
   ghostVar (γ.cidx i) (1 : Qp).half c
+
+/-- (#68 H2b, hook R9) **A quarter of server `i`'s image** `m`: raft's crash state holds one, the
+client the other. The laws that change the image take both (`ImgOk`'s fields); `setTerm`/`electTerm`
+read `ub` from one. -/
+@[irreducible] def imgQ (γ : GNames) (i : SID) (m : Img) : IProp GF :=
+  ghostVar (γ.img i) (1 : Qp).half.half m
 
 /-! ## Persistent facts about the history -/
 

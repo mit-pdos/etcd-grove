@@ -128,10 +128,11 @@ instance isFSM_persistent x γ hk i fsmOwn respP snapP :
   unfold isFSM; infer_instance
 
 /-- The FSM's dynamic type does not implement `BatchingFSM` (so `runFSM`'s type assertion fails): a
-fact about the client's type. (Stage 4, REPL4-1: it implements `ConfigurationStore`, `isFSM`'s
-`StoreConfiguration` row; stage 3: it implemented neither.) -/
+fact about the client's type. It may implement `ConfigurationStore` (`isFSM`'s `StoreConfiguration`
+row) or not (#68 H2b: `runFSM` then skips configuration entries; until then, stage 4's REPL4-1
+required it). -/
 def fsmNotBatching [GoLocalContext] [GoSemanticsFunctions] (x : GoInterfaceOk) : Prop :=
-  go.typeSetContains x.ty BatchingFSM.ty = false ∧ go.typeSetContains x.ty ConfigurationStore.ty = true
+  go.typeSetContains x.ty BatchingFSM.ty = false
 
 theorem isFSM_respP_persistent (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (i : SID)
     (fsmOwn : Nat → IProp GF) (respP : Nat → GoInterface → IProp GF)

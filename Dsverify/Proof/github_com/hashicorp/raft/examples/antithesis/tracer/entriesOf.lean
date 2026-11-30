@@ -30,10 +30,8 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Ass
 set_option goose.wp.extras true
 
 theorem entriesOf.wp_proof (wp_entryOf : entryOf.spec (GF := GF)) : entriesOf.spec (GF := GF) := by
-  intro sl k0 ents
-  wp_start as #Hs
-  iunfold logPtrsAt at Hs
-  icases Hs with ⟨%ptrs, #Hp, %Hpl, #Hents⟩
+  intro sl dq ptrs k0 ents
+  wp_start as ⟨Hp, %Hpl, #Hents⟩
   ihave %Hlen := ownSlice_len $$ Hp
   iapply wp_fupd
   wp_auto
@@ -41,9 +39,9 @@ theorem entriesOf.wp_proof (wp_entryOf : entryOf.spec (GF := GF)) : entriesOf.sp
   try wp_auto
   ihave IH : iprop(∃ (n : w64) (y : Loc) (osl : GoSlice) (L : List G.Entry),
       "i" ∷ i_ptr ↦ n ∗ "l" ∷ l_ptr ↦ y ∗ "out" ∷ out_ptr ↦ osl ∗
-      "Hout" ∷ osl ↦* L ∗ "Hcap" ∷ ownSliceCap G.Entry osl (DFrac.own 1) ∗
+      "Hout" ∷ osl ↦* L ∗ "Hcap" ∷ ownSliceCap G.Entry osl (DFrac.own 1) ∗ "Hp" ∷ sl ↦*{dq} ptrs ∗
       "%Hn" ∷ ⌜0 ≤ sint.Z n ∧ sint.Z n ≤ sint.Z sl.len ∧
-        List.Forall₂ entryRel L (entsOf (ents.take (sint.nat n)))⌝) $$ [i l out Ho Hocap]
+        List.Forall₂ entryRel L (entsOf (ents.take (sint.nat n)))⌝) $$ [i l out Ho Hocap Hp]
   · iexists _, _, _, _
     iframe
     ipureintro
@@ -56,9 +54,8 @@ theorem entriesOf.wp_proof (wp_entryOf : entryOf.spec (GF := GF)) : entriesOf.sp
   · have Hlt : sint.nat n < ptrs.length := by rw [Hlen.1]; word
     obtain ⟨p, Hpp⟩ : ∃ p, ptrs[sint.nat n]? = some p := ⟨_, List.getElem?_eq_getElem Hlt⟩
     rw [ite_eq_left_of_eq_true _ _ (eq_true (show 0 ≤ sint.Z n ∧ sint.Z n < sint.Z sl.len from ⟨hn0, Hif⟩))]
-    wp_apply wp_load_slice_index sl (sint.Z n) ptrs DFrac.discard p hn0 $$ [Hp] as -
-    · isplitr
-      · iexact Hp
+    wp_apply wp_load_slice_index sl (sint.Z n) ptrs dq p hn0 $$ [Hp] as Hp
+    · iframe Hp
       ipureintro; exact Hpp
     try wp_auto
     ihave #He := BigSepL.bigSepL_lookup (Φ := fun j p => iprop(∃ e, ⌜ents[j]? = some e⌝ ∗
@@ -89,6 +86,7 @@ theorem entriesOf.wp_proof (wp_entryOf : entryOf.spec (GF := GF)) : entriesOf.sp
     imod ownSlice_persist $$ Hout with #Hout
     imodintro
     iapply HΦ
+    iframe Hp
     iunfold logRO
     iexists L
     iframe Hout

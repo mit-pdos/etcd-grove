@@ -34,7 +34,7 @@ theorem github_com.hashicorp.raft.Raft.restoreFromCommittedLogs.wp_proof
     (wp_processLogs : github_com.hashicorp.raft.Raft.processLogs.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.restoreFromCommittedLogs.spec (GF := GF) (hG := hG) := by
   intro r γ rc i b x s a c tid
-  wp_start as ⟨#Hr, #Hrcl, #Hlogs, %Hct, Hsv, Hprod, Happ, Hcomp, %Hca, Htok⟩
+  wp_start as ⟨#Hr, #Hrcl, #Hlogs, %Hct, #HrclB, Hsv, Hprod, Happ, Hcomp, %Hca, Htok⟩
   wp_auto
   cases b
   · -- `RestoreCommittedLogs` off: nothing
@@ -47,6 +47,8 @@ theorem github_com.hashicorp.raft.Raft.restoreFromCommittedLogs.wp_proof
     ipureintro; exact Or.inl ⟨rfl, rfl⟩
   rcases Hct with h | hct
   · cases h
+  icases HrclB with (%hb | #Hboot)
+  · cases hb
   ihave ⟨%lsx, #Hlsf, #Hls, -⟩ := isRaftCore_logStore r γ rc i $$ Hr
   icombine Hlsf Hlogs gives %hx
   cases hx
@@ -54,7 +56,7 @@ theorem github_com.hashicorp.raft.Raft.restoreFromCommittedLogs.wp_proof
   unfold raftCellsCore
   icases Hcells with ⟨-, #HcidxC, #Hdur, -⟩
   ihave ⟨#Hinv, -⟩ := isRaftCore_proto r γ rc i $$ Hr
-  unfold isLogStore
+  unfold isLogStoreH
   icases Hls with ⟨#HLI, -, -, -, -, -, Hct'⟩
   icases Hct' with (%hn | ⟨-, -, #HGCI⟩)
   · rw [hct] at hn; cases hn
@@ -95,7 +97,15 @@ theorem github_com.hashicorp.raft.Raft.restoreFromCommittedLogs.wp_proof
     iintro %c0 Hcv Hnc
     ihave H := setCidx_R γ rc i gd_diff_cidxN s (uint.nat k) c0 hk $$ [$Hinv $Hdur $Hsv $Hcv]
     imod H $$ Hnc with ⟨Hnc, Hsv, Hcv⟩
-    imodintro; iframe
+    -- (#68 H2b, helper rx) the restored commit index is durable (`durLb`)
+    ihave Hdl := srvOwn_durLb_R γ rc i gd_diff_cidxN _ $$ [$Hinv $Hdur $Hsv]
+    imod Hdl $$ Hnc with ⟨Hnc, Hsv, #Hdl⟩
+    imodintro
+    iframe Hnc Hcv Hsv
+    iapply cidxProv_intro γ rc i (uint.nat k) $$ [Hdl]
+    isplitr
+    · unfold cidxWhy; iright; iright; iright; iapply Hboot
+    iapply durLb_mono γ i s.dur.1 (uint.nat k) hk $$ Hdl
   iintro Hsv
   wp_auto
   -- `processLogs(k, nil)`: the entries up to `k` applied

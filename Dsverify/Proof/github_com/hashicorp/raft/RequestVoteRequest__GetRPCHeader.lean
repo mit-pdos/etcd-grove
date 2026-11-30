@@ -28,6 +28,8 @@ open github_com.hashicorp.raft
 theorem github_com.hashicorp.raft.RequestVoteRequest.GetRPCHeader.wp_proof :
     github_com.hashicorp.raft.RequestVoteRequest.GetRPCHeader.spec (GF := GF) (hG := hG) :=
   fun p rq => by
-  wp_start as Hp
+  wp_start as #Hp
+  ihave #Hp' := Hp
+  iStructNamed Hp'
   wp_auto
   wp_end

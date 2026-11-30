@@ -1,0 +1,76 @@
+/-
+Lean-first (no Rocq counterpart). #68 H2b (2026-11-30): `tracer.Tracer.raftOrNil`'s proof.
+-/
+module
+
+public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.tracer.Tracer__raftOrNil
+
+@[expose] public section
+
+noncomputable section
+
+set_option linter.unusedSectionVars false
+
+namespace Perennial
+
+open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
+
+namespace github_com.hashicorp.raft.examples.antithesis.tracer
+
+open EtcdGrove.HraftCheck EtcdGrove.HraftTrace EtcdGrove.HraftCollect
+open github_com.hashicorp.raft.examples.antithesis (ReportV encReport reportOwn)
+
+section proof
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
+variable [rsem : github_com.hashicorp.raft.Assumptions]
+
+set_option goose.wp.extras true
+
+theorem Tracer.raftOrNil.wp_proof : Tracer.raftOrNil.spec (GF := GF) := by
+  intro t tc γa
+  wp_start as #Ht
+  iunfold isTracer at Ht
+  icases Ht with ⟨%s, %ch, %rm, %fm, -, -, #Hch, #Hb, -, -, -, -⟩
+  ihave #His := ownBroadcastChan_is_chan _ _ _ _ $$ Hb
+  wp_auto_lc 1
+  wp_apply_core (chan.wp_select_nonblocking_alt [iprop(True)]
+    iprop((∀ r, ⌜r = null⌝ ∨ github_com.hashicorp.raft.isRaft r tc.γ tc.rc tc.i -∗ Φ #r) ∗
+      «$res0_ptr» ↦ (Perennial.zero_val Loc) ∗ t_ptr ↦ t ∗ £ 1)) $$ [] [HΦ «$res0» t Hlc1]
+  · isplitl
+    · iintro ⟨HΦ, Hres, Ht, Hlc1⟩
+      simp only [chan.nonblockingAltClausePre]
+      iexists Unit, inferInstance, inferInstance, inferInstance, inferInstance, ch, γa
+      isplitr
+      · ipureintro; rfl
+      isplitr
+      · iexact His
+      iapply ownBroadcastChan_nonblocking_receive (cl := .Unknown) _ _ _ _ _ $$ Hb
+      isplit
+      · iintro Hd
+        imod broadcast_chan_done _ _ _ $$ Hlc1 Hd with #HQ
+        iunfold attP at HQ
+        icases HQ with ⟨%r, #Hr, #Hraft⟩
+        wp_auto
+        iapply HΦ
+        iright
+        iexact Hraft
+      · iintro -
+        iframe HΦ Hres Ht Hlc1
+    · iapply BigSepL2.bigSepL2_nil.2
+      iempintro
+  · iframe HΦ «$res0» t Hlc1
+  iintro ⟨HΦ, Hres, Ht, -⟩ -
+  wp_auto
+  iapply HΦ
+  ileft
+  ipureintro; rfl
+
+end proof
+
+end github_com.hashicorp.raft.examples.antithesis.tracer
+
+end Perennial

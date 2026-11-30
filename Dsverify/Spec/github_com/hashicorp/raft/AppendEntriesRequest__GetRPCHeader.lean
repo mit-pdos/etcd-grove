@@ -27,9 +27,9 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 /-- `(*AppendEntriesRequest).GetRPCHeader()`: the request's header. -/
 abbrev github_com.hashicorp.raft.AppendEntriesRequest.GetRPCHeader.spec : Prop :=
   ∀ (p : Loc) (rq : AppendEntriesRequest),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ p ↦ rq }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ p ↦□ rq }}
     (App (Val (p @!! go.GoType.PointerType AppendEntriesRequest.ty @!! go!"GetRPCHeader")) (Val #()))
-  {{ RET #rq.RPCHeader'; p ↦ rq }}
+  {{ RET #rq.RPCHeader'; p ↦□ rq }}
 
 end spec
 

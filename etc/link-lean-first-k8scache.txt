@@ -162,12 +162,14 @@ v2_FromContext: ?
 logr_Logger__V_ptr: ?
 logr_Logger__Info: ?
 logr_Logger__Info_ptr: ?
-errors_IsResourceExpired: ?
 errors_IsGone: ?
 # (prove-k8s2, 2026-11-20) over its body
 errors_AsNoMatch:
 errors_reasonAndCodeForError: errors_AsNoMatch
 errors_IsTooManyRequests: errors_reasonAndCodeForError
+# (K10-43, 2026-11-30) over its body
+errors_ReasonForError: errors_AsNoMatch
+errors_IsResourceExpired: errors_ReasonForError
 errors_IsInternalError: ?
 net_IsConnectionRefused: ?
 rand_Float64: ?

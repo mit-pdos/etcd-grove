@@ -191,7 +191,8 @@ instance srvShareP_persistent K j : Persistent (srvShareP (GF := GF) K j) := by
 
 /-- **The persistent part of server `j`'s package of the protocol `n`.** -/
 def srvPkgP (K : HK GF) (n j : Nat) : IProp GF :=
-  iprop(Inv (K.γs n) ∗ isSrv (K.γs n) (sidJ j) ∗ frInv (K.γs n) (K.fcs n) ∗ linStep (K.γs n) (K.fcs n))
+  iprop(Inv (K.γs n) ∗ isSrv (K.γs n) (sidJ j) ∗ frInv (K.γs n) (K.fcs n) ∗ linStep (K.γs n) (K.fcs n) ∗
+    inv (nroot .@ "hraftimg") iprop(∃ m : Img, imgQ (K.γs n) (sidJ j) m))
 
 instance srvPkgP_persistent K n j : Persistent (srvPkgP (GF := GF) K n j) := by
   unfold srvPkgP; infer_instance

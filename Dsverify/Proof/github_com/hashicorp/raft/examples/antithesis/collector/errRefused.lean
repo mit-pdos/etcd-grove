@@ -32,9 +32,13 @@ set_option goose.wp.extras true
 theorem errRefused.wp_proof : errRefused.spec (GF := GF) := by
   wp_start as -
   wp_auto
-  wp_apply errors.wp_New_errorString as %x -
+  wp_apply errors.wp_New_errorString as %x ⟨-, #HE⟩
   try wp_auto
-  iapply HΦ; itrivial
+  iapply HΦ
+  unfold newErr refusedMsg
+  iexists x
+  iframe HE
+  ipureintro; rfl
 
 end proof
 

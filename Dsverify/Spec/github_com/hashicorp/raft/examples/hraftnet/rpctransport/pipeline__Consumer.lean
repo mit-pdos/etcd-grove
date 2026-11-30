@@ -25,10 +25,10 @@ open github_com.hashicorp.raft.examples.hraftnet.rpctransport
 
 /-- `p.Consumer()`: the futures' channel. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.Consumer.spec : Prop :=
-  ∀ (p : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (j : github_com.hashicorp.raft.proto.SID) (T : Nat),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isPip p γ j T }}
+  ∀ (p : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (i j : github_com.hashicorp.raft.proto.SID) (T : Nat),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isPip p γ i j T }}
       (App (Val (p @!! go.GoType.PointerType pipeline.ty @!! go!"Consumer")) (Val #()))
-    {{ (ch : Loc), RET #ch; ∃ γc : ChanNames, isChanBag (V := GoInterface) γc ch (github_com.hashicorp.raft.pipeFut γ github_com.hashicorp.raft.RaftHooks.trivial j T) }}
+    {{ (ch : Loc), RET #ch; ∃ γc : ChanNames, isChanBag (V := GoInterface) γc ch (github_com.hashicorp.raft.pipeFut γ github_com.hashicorp.raft.RaftHooks.trivial i j T) }}
 
 end spec
 

@@ -91,7 +91,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
   wp_for HI
   icases (mainOwn_unfold r γ rc i).1 $$ Hm with ⟨%s, %st, Hm, Hl0⟩
   icases mainOwnAt_state' r γ rc i s st $$ Hm with ⟨Hst, Hm⟩
-  wp_apply (wp_getState.1 r rc st) $$ [$Hsc $Hst] with Hst
+  wp_apply (wp_getState.1 r rc i st) $$ [$Hsc $Hst] with Hst
   ihave Hm := Hm $$ Hst
   wp_if_destruct
   · have hst : st = stFollower := of_decide_eq_true (go.IntoValInj.intoVal_inj Hif)

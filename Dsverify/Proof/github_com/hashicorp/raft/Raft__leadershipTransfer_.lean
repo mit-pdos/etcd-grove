@@ -73,7 +73,7 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
     -, -, -, -, #Htdef, ⟨%γt, #Htdb⟩, -, -, -⟩
   wp_for
   wp_apply (wp_LoadUint64 _ (DFrac.own (1 : Qp).half))
-  iinv Hni with ⟨%x, Hx⟩ Hclose
+  iinv Hni with ⟨%x, Hx, Hxo⟩ Hclose
   iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑nextIdxN from Iris.Std.LawfulSet.empty_subset)
   iintro Hmask
   inext
@@ -81,7 +81,7 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
   iframe Hx
   iintro Hx
   imod Hmask
-  imod Hclose $$ [Hx]
+  imod Hclose $$ [Hx Hxo]
   · inext; iexists x; iframe
   imodintro
   wp_auto

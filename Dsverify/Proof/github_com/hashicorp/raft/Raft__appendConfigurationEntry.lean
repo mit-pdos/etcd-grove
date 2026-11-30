@@ -151,7 +151,8 @@ theorem github_com.hashicorp.raft.Raft.appendConfigurationEntry.wp_proof
         ((ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ commitIs γ s.term k p) ∗ ghostVar rc.dur.role (1 : Qp).half stLeader) ⊢
         |==> (logWin γ rc i (.store (s.log.length + 1) es) ∗
         (logWin γ rc i (.store (s.log.length + 1) es) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs,
-          rc.ownL A ∗ (rc.ownL (A.store (s.log.length + 1) es) ={∅, ⊤ \ ↑storeN}=∗
+          rc.ownL A ∗ (rc.ownL (A.store (s.log.length + 1) es) ∗ rc.hk.img.ar i (.store (s.log.length + 1) es)
+            ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.store (s.log.length + 1) es) ∗
             srvV rc { s with log := s.log ++ es } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc D g' ∗
             ([∗list] j ↦ e ∈ es, llogIdx γ s.term (s.log.length + 1 + j) e) ∗
             (ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ ghostVar rc.dur.role (1 : Qp).half stLeader))))) := by
@@ -163,7 +164,7 @@ theorem github_com.hashicorp.raft.Raft.appendConfigurationEntry.wp_proof
     have hadj : adjV (cfgOfC γ.cv s.log) (γ.cv e.data) := by
       rw [hcur, he.2.2, Hcv, cfgDec_encode _ _ Hss'.1]; exact Hss'.2
     iintro ⟨#HI, #Hd, Hsrv, Hpw, Hst, #Hl, Hrc, -, ⟨Hcc, #Hcm⟩, Hro⟩
-    ihave H := storeLogs_cfg_win γ rc i s e k p D g' ⟨he.1, he.2.1, hcv', hadj, Hk⟩ hg'
+    ihave H := storeLogs_cfg_win γ rc i s e k p D g' ⟨he.1, he.2.1, hcv', hadj, Hk, Hrq.2.2.2.2⟩ hg'
       iprop(srvV rc { s with log := s.log ++ [e] } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc D g' ∗
         ([∗list] j ↦ e' ∈ [e], llogIdx γ s.term (s.log.length + 1 + j) e') ∗
         ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ ghostVar rc.dur.role (1 : Qp).half stLeader)

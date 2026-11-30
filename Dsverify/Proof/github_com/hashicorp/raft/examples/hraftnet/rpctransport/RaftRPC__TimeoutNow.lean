@@ -56,6 +56,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Timeout
   (try (irename : ("_" ∷ True : IProp GF) => Hjunk; iclear Hjunk))
   (try wp_auto)
   wp_alloc p as Hp
+  ipersist Hp
   (try wp_auto)
   wp_apply (wp_deliver t γ snapP wa i W C _ _ false
       (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.TimeoutNowResponse.ty
