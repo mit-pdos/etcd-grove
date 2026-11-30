@@ -95,6 +95,20 @@ theorem syncLaw_open (tc : TracerCtx GF) :
   iunfold syncLaw at H
   iapply H $$ %()
 
+/-- **The report of a role change raft announces** (the caller's step, from the role observer, `observe`):
+raft's main goroutine changes its role to `st` and lends the observer its role quarter at `st` and what it
+knows of the change (`obsArg`: for `Leader`, the election won); the role is reported, keeping both. -/
+def obsLaw (tc : TracerCtx GF) : IProp GF :=
+  iprop(□ ∀ (s : github_com.hashicorp.raft.proto.SState) (st : w32),
+    github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s (interface.mkOk github_com.hashicorp.raft.RaftState.ty #st) -∗
+    roleW tc.rc st -∗
+    roleStep tc (roleNameV (uint.nat st))
+      iprop(github_com.hashicorp.raft.obsArg tc.γ tc.rc.hk tc.i s (interface.mkOk github_com.hashicorp.raft.RaftState.ty #st) ∗
+        roleW tc.rc st))
+
+instance obsLaw_persistent (tc : TracerCtx GF) : Persistent (obsLaw (GF := GF) tc) := by
+  unfold obsLaw; infer_instance
+
 /-- **The report of `fsm.apply`** (the caller's step): raft applies the committed command `e` at `k`, the
 next after `k0` (`isFSM`'s `Apply` premises), the server's commit index read as `c` (with its
 provenance); the report `evApply(k, entOf e, c)` keeps the FSM's state. -/
