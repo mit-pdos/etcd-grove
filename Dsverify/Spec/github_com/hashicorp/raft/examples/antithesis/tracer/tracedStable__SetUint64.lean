@@ -29,10 +29,10 @@ open github_com.hashicorp.raft.proto (RLog)
 
 /-- `s.SetUint64(key, v)`: as `Set` (the boot's term rewrite, before `Attach`, not waiting for it). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable.SetUint64.spec : Prop :=
-  ∀ (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws Ar Cl : StableOp → IProp GF) (key : GoSlice) (kb : List w8) (v : w64),
+  ∀ (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws Wb Ar Cl : StableOp → IProp GF) (key : GoSlice) (kb : List w8) (v : w64),
   ⊢ ∀ Φ : val → IProp GF,
-    iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTStable s tc x own Ws Ar Cl ∗ key ↦*□ kb ∗ Ws (.setU kb v)) -∗
-    (Ws (.setU kb v) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ st, own st ∗
+    iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTStable s tc x own Ws Wb Ar Cl ∗ key ↦*□ kb ∗ Ws (.setU kb v)) -∗
+    (Wb (.setU kb v) -∗ |NC={⊤ \ ↑storeN,∅}=> ▷ ∃ st, own st ∗
       (own { st with ints := st.ints.insert kb v } ∗ Ar (.setU kb v) ={∅,⊤ \ ↑storeN}=∗
         Cl (.setU kb v) ∗ Φ #interface.nil)) -∗
     WP (App (App (Val (s @!! go.GoType.PointerType tracedStable.ty @!! go!"SetUint64")) (Val #key)) (Val #v)) {{ Φ }}

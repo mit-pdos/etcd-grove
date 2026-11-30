@@ -48,7 +48,7 @@ theorem tracedTransport.RequestVote.wp_proof (wp_beforeSend : Tracer.beforeSend.
     (wp_inner : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.RequestVote.spec (GF := GF) (hG := hG)) :
     tracedTransport.RequestVote.spec (GF := GF) := by
   intro tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq c T li lt
-  wp_start as ⟨#Htt, #Hl, #Hvj, Hargs, #Hrq, %Hown, Hresp⟩
+  wp_start as ⟨#Htt, #Hl, #Hvj, Hargs, #Hrq, %Hown, #Hpt, #Hpv, Hresp⟩
   iunfold isTT at Htt
   icases Htt with ⟨#Hin, #Ht, #Hc, #Htr, #Htrans, #Hrpc⟩
   ihave #Hrpk : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport $$ []
@@ -72,7 +72,7 @@ theorem tracedTransport.RequestVote.wp_proof (wp_beforeSend : Tracer.beforeSend.
       ((wa j).req (.rv c T li lt)) $$ [Hp] as ⟨-, Hwreq⟩
   · iframe Hsink Hp
     iintro %r
-    iapply Hsend $$ %j %rq %c %T %li %lt %r Hvj Hrq %Hown
+    iapply Hsend $$ %j %rq %c %T %li %lt %r Hvj Hrq %Hown Hpt Hpv
   try wp_auto
   wp_apply wp_inner inner tc.γ snapP wa tc.i W C (j : GoString) j args resp rq rp0 dq c T li lt
     $$ [$Hrpk $Htrans $Hargs $Hrq $Hresp $Hwreq] as %err ⟨Hargs, Hr⟩

@@ -105,7 +105,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
   have ht : uint.nat (W64 (s.term : Int) + W64 1) = s.term + 1 := by
     have := Hsf.2.2.2.2.2.1; word
   wp_apply (wp_setCurrentTerm r γ rc i s sst g (W64 (s.term : Int) + W64 1) .elect) $$ [Hsrv Hpw HownS Hrc Hst]
-    with ⟨Hsrv, Hpw, Hst, #Hlb, HownS, #Hcand, Hpub, Hcc1, Hcc2⟩
+    with ⟨Hsrv, Hpw, Hst, #Hlb, HownS, #Hcand, Hpub, Hcc1, Hcc2, #Hetm, #Hevt⟩
   · iframe #; iframe Hsrv Hpw HownS Hst
     isplitl [Hrc]
     · simp only [tpRes]; iexact Hrc
@@ -219,7 +219,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
       wp_auto
       ihave #HaV : pendAnn rc.hk sv.ID' { s with term := s.term + 1 } (.vote sv.ID' s.log.length (lastTerm s.log))
         $$ []
-      · unfold pendAnn; ileft; ipureintro; rfl
+      · unfold pendAnn; iexact Hevt
       wp_apply (wp_persistVote r γ rc sv.ID' { s with term := s.term + 1 } _ g (W64 (s.term : Int) + W64 1)
           h.Addr' sv.ID' s.log.length (lastTerm s.log))
         $$ [Hsrv Hpw HownS Hst] with ⟨Hsrv, Hpw, #Hvote, Hst, HownS⟩
@@ -285,11 +285,13 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
         wp_auto
         iStructNamed «$r0»
         rw [hsv.2]
-        wp_apply HRV $$ [] [] [] [] [RequestVoteResponse] [Htok] as %err Hargs Htok Hres
+        wp_apply HRV $$ [] [] [] [] [] [] [RequestVoteResponse] [Htok] as %err Hargs Htok Hres
         · iexact Hvj
         · iexact Hreq
         · iexact Hrv
         · ipureintro; exact Hown
+        · iexact Hetm
+        · iexact Hevt
         · iexact RequestVoteResponse
         · iexact Htok
         icases Hres with (⟨%Herr, %rp, Hrp, Hrvr, #Hann⟩ | ⟨Herr, %rp, Hrp⟩)

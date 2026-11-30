@@ -137,7 +137,7 @@ def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
   iprop(⌜respLaw rc (sidOf j) ∧ roleLaw T.γ rc (sidOf j)⌝ ∗
       syncLaw (tcOf T j rc) ∗ obsLaw (tcOf T j rc) ∗
       applyLaw (tcOf T j rc) rc.fsmOwn ∗ txLaws (tcOf T j rc) T.wa ∗ rxLaws (tcOf T j rc) T.wa ∗
-      stWriteLaw (tcOf T j rc) (W64 1) (stWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
+      stWriteLaw (tcOf T j rc) (W64 1) (stWin T.γ rc (sidOf j)) (stWinB T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
       logWriteLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
         (fun op => rc.hk.img.cl (sidOf j) op.w) ∗

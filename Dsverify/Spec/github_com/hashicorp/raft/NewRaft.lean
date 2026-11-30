@@ -55,7 +55,7 @@ abbrev github_com.hashicorp.raft.NewRaft.spec : Prop :=
      ⌜go.typeSetContains logsI.ty MonotonicLogStore.ty = false⌝ ∗
      ⌜c.RestoreCommittedLogs' = false ∨ go.typeSetContains logsI.ty CommitTrackingLogStore.ty = true⌝ ∗
      (⌜c.RestoreCommittedLogs' = false⌝ ∨ □ ∀ k : Nat, rc.hk.commit.boot k) ∗
-     isStableStoreH stableI rc.ownS (stWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
+     isStableStoreH stableI rc.ownS (stWin γ rc i) (stWinB γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
      isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗ snapNone rc.ownSS rc.hk.noSnap ∗
      globalAddr io.EOF ↦□ eof ∗
      isTransport transI γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProvLe γ rc i) ∗ ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗

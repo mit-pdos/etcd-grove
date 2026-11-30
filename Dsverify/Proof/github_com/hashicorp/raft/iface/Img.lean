@@ -197,10 +197,11 @@ theorem isLogStore_triv [sem : go.Semantics] [package_sem : github_com.hashicorp
 
 /-- (#68 H2b, hook R9) **A stable store, for raft with the trivial hooks** (the kits). -/
 theorem isStableStore_triv [sem : go.Semantics] [package_sem : github_com.hashicorp.raft.Assumptions]
-    (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws : StableOp → IProp GF) (i : SID) :
-    isStableStore x own Ws ⊢ isStableStoreH x own Ws (fun op => (RaftHooks.trivial (GF := GF)).img.ar i op.w)
+    (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws Wb : StableOp → IProp GF) (hW : ∀ op, Ws op ⊢ Wb op)
+    (i : SID) :
+    isStableStore x own Ws ⊢ isStableStoreH x own Ws Wb (fun op => (RaftHooks.trivial (GF := GF)).img.ar i op.w)
       (fun op => (RaftHooks.trivial (GF := GF)).img.cl i op.w) :=
-  isStableStore_H x own Ws _
+  isStableStore_H x own Ws Wb _ hW
 
 end law
 

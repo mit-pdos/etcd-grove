@@ -29,9 +29,9 @@ open github_com.hashicorp.raft.proto (RLog)
 
 /-- `s.Get(key)`: the store's (`isStableStoreH`'s clause, passed through). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.tracedStable.Get.spec : Prop :=
-  ∀ (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws Ar Cl : StableOp → IProp GF) (key : GoSlice) (kb : List w8) (tid : Nat),
+  ∀ (s : Loc) (tc : TracerCtx GF) (x : GoInterfaceOk) (own : StableAbs → IProp GF) (Ws Wb Ar Cl : StableOp → IProp GF) (key : GoSlice) (kb : List w8) (tid : Nat),
   ⊢ ∀ Φ : val → IProp GF,
-    iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTStable s tc x own Ws Ar Cl ∗ key ↦*□ kb ∗ rtok tid) -∗
+    iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTStable s tc x own Ws Wb Ar Cl ∗ key ↦*□ kb ∗ rtok tid) -∗
     (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ st, own st ∗
       (own st ={∅,⊤ \ ↑storeN}=∗ rtok tid -∗
         ((∀ vb, ⌜st.bytes.lookup kb = some vb⌝ -∗ ∀ sl : GoSlice, sl ↦*□ vb -∗ Φ (PairV #sl #interface.nil)) ∧
