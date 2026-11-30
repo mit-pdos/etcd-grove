@@ -454,6 +454,38 @@ Lean's three, exactly the kit's allowlisted axioms.
   on `sorryAx`; on the paxos export the two-axiom goal FAILs (no allowlist). `comparator-check.sh` not
   run end to end (the lab's comparator tools).
 
+### rabia and quepaxa challenges (2026-11-30; branch `dsv-rabia-quepaxa/2026-11-30`)
+
+Taken over from dsverify-lab (#47). Both kits' proofs are finished; the math/rand vacuity fix (rabia's
+and quepaxa's `Intn` premise unsatisfiable while `isPkgInit math.rand` was `True`) landed with
+math-rand-isinit (`e6bfdf9ea8`, `notes/math-rand-isinit.md`): nothing left to do for it.
+- **rabia**: the address move, as paxos's: `maxS`, `digits2`, `kitAddr`, `proxyAddr`, `netAddr`,
+  `cfgAddr`, `cliAddr`, `cliCfgAddr`, `nC`, `serverAddrs`, `protoAddrs` from `Core/Proto.lean` to the
+  generated `examples/rabianet/Addrs.lean` (KITGEN `addrs_module`; names, namespace `rabia`, docs and
+  bodies unchanged; `Core/Proto.lean` imports it), so `TopLevelDefs` imports `Addrs`, not the protocol
+  (its `rabiaKitAddrs` docstring now says `Addrs.lean`). `challenge_allow` (63 modules: the statement,
+  `TopLevelDefs`, `Addrs`, every rabia package's and command's `Base`/`Init`, the `PkgTable`s; the
+  statement's closure has 27 of them), `title`, `prompt`.
+- **quepaxa**: KITGEN (the statement byte-identical to the landed text but kitgen's header line,
+  through `import_list`, `binders` (its `∀ (qv : QpVocab)` bound between premises), raw `premises`,
+  `heap_at='spec'`; `roles`, `challenge_allow` (51 modules), `prompt`, the Go paths, `proof_roots`).
+  The address move: `decStr` (`Ghost.lean`), `portAddr` .. `unusedAddrs` (`Proto.lean`), `clientAddrs`
+  (`Kit.lean`), `kitAddrs` (`StartAddr.lean`) into the generated `examples/quepaxanet/Addrs.lean`
+  (`Ghost.lean` imports it); the hand-written `TopLevelDefs` imports it instead of `StartAddr`. Its
+  Go mains, `TopLevelDefs`, proof and `Mains` stay hand-written.
+- **What a challenge can carry** (kitlibs-check probe, every axiom verbatim through each kit's conf):
+  rabia's gogo `Register*`, zerolog's `Event.*`, `Notify.wp_proofQuietSigs` are rule-1 specs; its two
+  gogo `wp_initialize'` (initializer triples) and `runtime.initFuncsOk` (a triple over `@! f`, `f` in a
+  list; accepted restated as nine explicit conjuncts, but runtime's shared `wp_initialize'` rests on
+  the axiom) are allowlist candidates; its landed premise (go-redis `InitHyp`) is admitted (rule 2).
+  quepaxa's `math.rand.Seed` (verbatim) and `fmt.Println` (restated over a copy of `printOk`) are
+  carriable; `gob`'s and `yaml_v2`'s `wp_initialize'` are allowlist candidates; protobuf's
+  `Marshal`/`Unmarshal` are stated over QuePaxa's message types (`msg.marshalPre`, `Msg.lean`: system
+  vocabulary). Its landed premises cannot be carried: `GrpcHyp` (over the codec of QuePaxa's
+  messages), `GrpcWorldHyp` (a ghost allocation law) and `MapHyp` (a `sync.Map` model instance and
+  ghost laws) are refused under any conf. So quepaxa's challenge exports but is not provable through
+  KitLibs; the allowlist (axioms) does not reach statement premises (the coordinator's decision pending).
+
 ### Builds and axioms
 
 - fk-lean1, head 489560bccf (paxos retrofit, before the address move): the five kits' statements
