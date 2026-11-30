@@ -1922,6 +1922,151 @@ theorem tSim_restart {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI :
   obtain ⟨h1, h2⟩ := tSim_restartRead hs hI hr
   exact ⟨σ, hr, h1, h2⟩
 
+
+/-! ## (R3-38) Toward reached restarts with drop records: the live view
+
+The tester's restart appends its drop record (`tRestartHist`, `RestartPure.lean`), so the reached restarts
+of a later round hold drop records, which `Reach`/`tSim` above do not yet admit (`Reach.noDrop`). These
+lemmas carry the drop-free results over to a history through its live view (`walLive`): the reads and
+`walCommitLe` depend only on it (`walRead_live`, `walCommitLe_live`), a drop-free tail appends to it
+(`walLive_append_noDrop`), and the restart's drop record leaves the kept part (`walLive_snoc_drop`), on
+which the invariant holds again (`tInv_keptPart`). -/
+
+theorem walNoDrop_live : ∀ (H : WalHist), walNoDrop (walLive H)
+  | [] => fun h hm => by simp [walLive] at hm
+  | o :: H => by
+    have ih := walNoDrop_live H
+    cases o with
+    | drop h => simpa [walLive] using ih
+    | save h es =>
+      intro h' hm
+      simp only [walLive, List.mem_cons, reduceCtorEq, false_or] at hm
+      exact ih h' hm
+    | snap m al =>
+      intro h' hm
+      simp only [walLive] at hm
+      split at hm
+      · exact ih h' hm
+      · simp only [List.mem_cons, reduceCtorEq, false_or] at hm
+        exact ih h' hm
+
+theorem walLive_live (H : WalHist) : walLive (walLive H) = walLive H :=
+  walLive_noDrop (walNoDrop_live H)
+
+theorem walRead_live (H : WalHist) : walRead (walLive H) = walRead H := by
+  unfold walRead; rw [walLive_live, walLastHS_walLive]
+
+theorem walCommitLe_live (H : WalHist) : walCommitLe (walLive H) ↔ walCommitLe H := by
+  unfold walCommitLe; rw [walLive_live, walLastHS_walLive]
+
+theorem walReadsBack_live (H : WalHist) : walReadsBack (walLive H) ↔ walReadsBack H := by
+  unfold walReadsBack; rw [walCommitLe_live, walRead_live]
+
+/-- The live view of a reached history followed by a drop-free tail. -/
+theorem walLive_live_append (A : WalHist) {I' : WalHist} (hI' : walNoDrop I') :
+    walLive (walLive A ++ I') = walLive (A ++ I') := by
+  rw [walLive_append_noDrop A hI', walLive_noDrop (walNoDrop_append (walNoDrop_live A) hI')]
+
+/-- What a drop record at the commit `c` leaves of `A`'s live part is kept at `c`. -/
+theorem walLiveP_drop_kept (h : HardStateM) : ∀ (A : WalHist),
+    (walLiveP [WalOpG.drop h] A).filter (walKeep (uint.nat h.Commit')) = walLiveP [WalOpG.drop h] A
+  | [] => rfl
+  | o :: A => by
+    have ih := walLiveP_drop_kept h A
+    cases o with
+    | save h' es => simp only [walLiveP, List.filter_cons, walKeep, ite_true, ih]
+    | drop h' => simp only [walLiveP, ih]
+    | snap m al =>
+      simp only [walLiveP, walDropsAfter_snoc_drop, List.append_assoc]
+      by_cases hd : walDropsAfter m A = true
+      · simp only [hd, Bool.true_or, ite_true, ih]
+      · by_cases hc : uint.nat h.Commit' < uint.nat m.Index'
+        · simp only [hd, hc, decide_true, Bool.or_true, ite_true, ih]
+        · simp only [hd, hc, decide_false, Bool.or_false, Bool.false_eq_true, ite_false,
+            List.filter_cons, walKeep, show uint.nat m.Index' ≤ uint.nat h.Commit' by omega,
+            decide_true, ite_true, ih]
+
+/-- **The live history after a drop record at the commit `c`** is the live history's part kept at `c`
+(the identity the F4 re-check confirmed). -/
+theorem walLive_snoc_drop (A : WalHist) (h : HardStateM) :
+    walLive (A ++ [WalOpG.drop h]) = (walLive A).filter (walKeep (uint.nat h.Commit')) := by
+  rw [walLive_append]
+  simp only [walLive, List.append_nil]
+  rw [← walLiveP_drop_filter, walLiveP_drop_kept]
+
+theorem filterKeep_idem (c : Nat) (H : WalHist) :
+    (H.filter (walKeep c)).filter (walKeep c) = H.filter (walKeep c) := by
+  rw [List.filter_filter]; congr 1; funext o; simp
+
+/-- **The restart's drop record (of the last hard state) changes no read.** -/
+theorem walRead_snoc_drop (A : WalHist) : walRead (A ++ [WalOpG.drop (walLastHS A)]) = walRead A := by
+  unfold walRead
+  rw [walLastHS_snoc_drop, walLive_snoc_drop, filterKeep_idem]
+
+theorem walCommitLe_snoc_drop (A : WalHist) :
+    walCommitLe (A ++ [WalOpG.drop (walLastHS A)]) ↔ walCommitLe A := by
+  unfold walCommitLe
+  rw [walLastHS_snoc_drop, walLive_snoc_drop, filterKeep_idem]
+
+theorem walReadsBack_snoc_drop (A : WalHist) :
+    walReadsBack (A ++ [WalOpG.drop (walLastHS A)]) ↔ walReadsBack A := by
+  unfold walReadsBack; rw [walCommitLe_snoc_drop, walRead_snoc_drop]
+
+/-- **The invariant holds of the part kept at the history's own commit** (the live view after the
+restart's drop record, `walLive_snoc_drop`): at every `c` above it, the kept part filtered is the kept
+part, which `tInv` gives at the commit itself. -/
+theorem tInv_keptPart {L : WalHist} {σ : StorContents} (hinv : tInv L σ) :
+    tInv (L.filter (walKeep (uint.nat (walLastHS L).Commit'))) σ := by
+  intro c hc
+  rw [walLastHS_filterKeep] at hc ⊢
+  have hff : (L.filter (walKeep (uint.nat (walLastHS L).Commit'))).filter (walKeep c) =
+      L.filter (walKeep (uint.nat (walLastHS L).Commit')) := by
+    rw [List.filter_filter]; congr 1; funext o
+    cases o with
+    | save _ _ => rfl
+    | drop _ => rfl
+    | snap m _ =>
+      simp only [walKeep]
+      by_cases hm : uint.nat m.Index' ≤ uint.nat (walLastHS L).Commit'
+      · simp [hm, show uint.nat m.Index' ≤ c by omega]
+      · simp [hm]
+  rw [hff]
+  obtain ⟨hcl, hA⟩ := hinv _ (Nat.le_refl _)
+  refine ⟨hcl, ?_⟩
+  rcases hA with ⟨-, m, al, -, h1, h2⟩ | h
+  · omega
+  · exact Or.inr h
+
+/-- `tInv` through the restart's drop record, on live views. -/
+theorem tInv_live_snoc_drop {A : WalHist} {σ : StorContents} (hinv : tInv (walLive A) σ) :
+    tInv (walLive (A ++ [WalOpG.drop (walLastHS A)])) σ := by
+  rw [walLive_snoc_drop, ← walLastHS_walLive]
+  exact tInv_keptPart hinv
+
+/-- **The invariant's step on live views**: a reached `A` (with drop records) and a drop-free image body. -/
+theorem tInv_step_live {A I' : WalHist} {σA σI : StorContents} (hinv : tInv (walLive A) σA)
+    (hhs : σA.hs = walLastHS A) (hb0 : tBody σA I') (hnd : walNoDrop I') (hb : walReadsBack (A ++ I'))
+    (hr : walRead (A ++ I') = some σI) : tInv (walLive (A ++ I')) σI := by
+  have hL := walLive_live_append A hnd
+  have hb' : walReadsBack (walLive A ++ I') := by
+    rw [← walReadsBack_live, hL, walReadsBack_live]; exact hb
+  have hr' : walRead (walLive A ++ I') = some σI := by
+    rw [← walRead_live, hL, walRead_live]; exact hr
+  have h := tInv_step hinv (by rw [walLastHS_walLive]; exact hhs) hb0
+    (walNoDrop_append (walNoDrop_live A) hnd) hb' hr'
+  rw [walLive_append_noDrop A hnd]; exact h
+
+/-- **N1's core on live views.** -/
+theorem tBody_commitLe_live {A I' : WalHist} {σA σ : StorContents} (hinv : tInv (walLive A) σA)
+    (hhs : σA.hs = walLastHS A) (hb0 : tBody σA I') (hnd : walNoDrop I') (hr : walRead (A ++ I') = some σ) :
+    walCommitLe (A ++ I') := by
+  have hL := walLive_live_append A hnd
+  have hr' : walRead (walLive A ++ I') = some σ := by
+    rw [← walRead_live, hL, walRead_live]; exact hr
+  have h := tBody_commitLe hinv (by rw [walLastHS_walLive]; exact hhs) hb0
+    (walNoDrop_append (walNoDrop_live A) hnd) hr'
+  rw [← walCommitLe_live, ← hL, walCommitLe_live]; exact h
+
 end pure
 
 end etcd_wal
