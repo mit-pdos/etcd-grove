@@ -662,7 +662,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   wp_apply wp_getCurrentTerm.1 r γ rc i s $$ [$HI $Htc $Hdur $Hs] as Hs
   wp_if_destruct
   · ae_done s false ⟨rfl, fun h => by cases h⟩
-    ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) rv0.Success' (uint.nat rv0.Term') $$ [Hdone]
+    ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) γc rv0.Success' (uint.nat rv0.Term') $$ [Hdone]
     · rw [Hrv0.2.1, Hrv0.2.2]; iexact Hdone
     iapply wp_fupd
     wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
@@ -1037,7 +1037,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         have hdl := Hsf.2.1
         refine ⟨Hsfw.2.1, by rw [Hsfw.2.2]; exact hd, by rw [Hsfw.2.2, Hllr]; exact hdl, by rw [Hllr]; omega⟩
     ae_done ({ s with term := T }) false ⟨rfl, fun h => by cases h⟩
-    ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) rv.Success' (uint.nat rv.Term') $$ [Hdone]
+    ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) γc rv.Success' (uint.nat rv.Term') $$ [Hdone]
     · rw [Hrv.2.1, Hrv.2.2]; iexact Hdone
     iapply wp_fupd
     wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
@@ -1655,7 +1655,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       (fun h1 h2 => ⟨(Hl5 h1 h2).1, (Hl5 h1 h2).2.2⟩) (Nat.le_refl _) (Or.inl rfl)
       (Or.inl fun h1 h2 => (Hl5 h1 h2).2.1) $$ [$HI $Hlead_l $Hlciok $Hstl] with Hstl
     ae_done ({ s with term := T, log := L5, dur := d5 }) false ⟨rfl, fun h => by cases h⟩
-    ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) rv.Success' (uint.nat rv.Term') $$ [Hdone]
+    ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) γc rv.Success' (uint.nat rv.Term') $$ [Hdone]
     · rw [Hrv.2.1, Hrv.2.2]; iexact Hdone
     iapply wp_fupd
     wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
@@ -1844,7 +1844,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
   iframe Hnc
   imodintro
   ae_done ({ s with term := T, log := L5, dur := d6, cidx := c6 }) true ⟨rfl, fun _ => ⟨rfl, Hm5.1, Hm5.2.1⟩⟩
-  ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) true (uint.nat rv.Term') $$ [Hdone]
+  ihave Hdone : rc.hk.net.done i (.ae snd T prev pt ents lci) γc true (uint.nat rv.Term') $$ [Hdone]
   · rw [Hrv.2.2]; iexact Hdone
   iapply wp_fupd
   wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩

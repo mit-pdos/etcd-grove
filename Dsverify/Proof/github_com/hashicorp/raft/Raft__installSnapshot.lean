@@ -169,7 +169,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hw⟩
     iframe Hnc
     imodintro
-    ihave Hdone : rc.hk.net.done i (.is snd T x stx) true (uint.nat (W64 (s.term : Int))) $$ [Hdone]
+    ihave Hdone : rc.hk.net.done i (.is snd T x stx) γc true (uint.nat (W64 (s.term : Int))) $$ [Hdone]
     · rw [show uint.nat (W64 (s.term : Int)) = s.term by simp only [uint.nat]; word]; iexact Hdone
     iapply wp_fupd
     wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
@@ -300,7 +300,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hw⟩
     iframe Hnc
     imodintro
-    ihave Hdone : rc.hk.net.done i (.is snd T x stx) true (uint.nat rv.Term') $$ [Hdone]
+    ihave Hdone : rc.hk.net.done i (.is snd T x stx) γc true (uint.nat rv.Term') $$ [Hdone]
     · rw [Hrv.2.2]; iexact Hdone
     iapply wp_fupd
     wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
@@ -1008,7 +1008,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hw⟩
     iframe Hnc
     imodintro
-    ihave Hdone : rc.hk.net.done i (.is snd T x stx) true (uint.nat rv.Term') $$ [Hdone]
+    ihave Hdone : rc.hk.net.done i (.is snd T x stx) γc true (uint.nat rv.Term') $$ [Hdone]
     · rw [Hrv.2.2, ← Hs'T]; iexact Hdone
     iapply wp_fupd
     wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩

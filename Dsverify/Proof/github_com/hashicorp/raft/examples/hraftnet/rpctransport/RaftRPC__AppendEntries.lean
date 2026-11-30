@@ -75,9 +75,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
     rw [hwT, hwprev, hwpt, hwlci]; exact ⟨hT, hprev, hpt, hlci⟩
   have hpvw : w.Hdr'.ProtocolVersion' = W64 3 := by rw [Hpv]; exact hpv3
   wp_apply (wp_deliver t γ snapP wa i W C _ _ b
-      (github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.AppendEntriesResponse.ty
-        (github_com.hashicorp.raft.aeRespQ γ (wa i) i snd T prev pt ents lci ss))) $$ [$Ht Hp Hlp Hval Hhist Hwr]
-    as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
+      (fun γi => github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.AppendEntriesResponse.ty
+        (github_com.hashicorp.raft.aeRespQ γ (wa i) i snd T prev pt ents lci ss γi))) $$ [$Ht Hp Hlp Hval Hhist Hwr]
+    as %res %err ⟨%γi, %r, ⟨%Hres, %Herr⟩, HQ⟩
   · iintro %ch %γc Hb
     isplit
     · unfold github_com.hashicorp.raft.rpcP
@@ -183,7 +183,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
         ipureintro
         exact ⟨snd', Hpv3, rfl, rfl⟩
       isplitl [HA]
-      · unfold wAnn; iright; iexact HA
+      · unfold wAnn; iright; iexists γi; iexact HA
       · iapply aeFail_W γ (wa i).ns rp _ i T prev _ rfl rfl rfl $$ Hfl
 
 end proof

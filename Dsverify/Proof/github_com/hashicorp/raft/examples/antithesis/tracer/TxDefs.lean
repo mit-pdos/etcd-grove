@@ -261,7 +261,7 @@ def aeLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
       aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeOwnP tc snd j T lci -∗
       aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
-      (wa j).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗
+      (∃ γo : SpscNames, (wa j).resp (.ae snd T prev pt ents lci) γo rp.Success' (uint.nat rp.Term')) -∗
       github_com.hashicorp.raft.aeFail tc.γ (wa j).ns rp j T prev (isHb prev ents lci) -∗ ∀ r : Nat,
       emitStep tc.sc (evReturnV (aeKindV rq) (nameV j) (aeReqV rq ents) (aeRespV rp)) r
         (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
@@ -283,7 +283,7 @@ def rvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
         (T li lt : Nat) (rp : github_com.hashicorp.raft.RequestVoteResponse),
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗
       ⌜github_com.hashicorp.raft.rvOwn tc.i c T li lt⌝ -∗ rvResp tc.γ rp j c T -∗
-      (wa j).resp (.rv c T li lt) rp.Granted' (uint.nat rp.Term') -∗ ∀ r : Nat,
+      (∃ γo : SpscNames, (wa j).resp (.rv c T li lt) γo rp.Granted' (uint.nat rp.Term')) -∗ ∀ r : Nat,
       emitStep tc.sc (evReturnV go!"vote" (nameV j) (rvReqV rq) (voteRespV rp.Term' rp.Granted')) r
         (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')))) ∗
     (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (r : Nat),
@@ -300,7 +300,7 @@ def pvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
     (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
         (T : Nat) (rp : github_com.hashicorp.raft.RequestPreVoteResponse),
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ pvReq rq c T -∗ pvResp tc.γ rp T -∗
-      (wa j).resp (.pv c T) rp.Granted' (uint.nat rp.Term') -∗ ∀ r : Nat,
+      (∃ γo : SpscNames, (wa j).resp (.pv c T) γo rp.Granted' (uint.nat rp.Term')) -∗ ∀ r : Nat,
       emitStep tc.sc (evReturnV go!"prevote" (nameV j) (pvReqV rq) (voteRespV rp.Term' rp.Granted')) r
         (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.pv c T) rp.Granted' (uint.nat rp.Term')))) ∗
     (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (r : Nat),
@@ -314,7 +314,7 @@ def tnLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
       emitStep tc.sc (evSendV go!"timeoutnow" (nameV j) {}) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.tn c)))) ∗
     (□ ∀ (j : SID) (c : SID),
-      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ (wa j).resp (.tn c) true 0 -∗ ∀ r : Nat,
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ (∃ γo : SpscNames, (wa j).resp (.tn c) γo true 0) -∗ ∀ r : Nat,
       emitStep tc.sc (evReturnV go!"timeoutnow" (nameV j) {} {}) r (fun r' => tc.sc.R r')) ∗
     (□ ∀ (j : SID) (r : Nat),
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗

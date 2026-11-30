@@ -64,9 +64,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
   (try (irename : ("_" ∷ True : IProp GF) => Hjunk; iclear Hjunk))
   wp_auto
   wp_apply (wp_deliver t γ snapP wa i W C _ _ false
-      (github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.RequestVoteResponse.ty
-        (github_com.hashicorp.raft.rvRespQ γ (wa i) i c T li lt))) $$ [$Ht Hp Hci Hwr]
-    as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
+      (fun γi => github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.RequestVoteResponse.ty
+        (github_com.hashicorp.raft.rvRespQ γ (wa i) i c T li lt γi))) $$ [$Ht Hp Hci Hwr]
+    as %res %err ⟨%γi, %r, ⟨%Hres, %Herr⟩, HQ⟩
   · iintro %ch %γc Hb
     isplit
     · unfold github_com.hashicorp.raft.rpcP
@@ -144,7 +144,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
         iframe Hterm Hg
         ipureintro
         exact ⟨snd, Hpv3, rfl, rfl⟩
-      · unfold wAnn; iright; iexact HA
+      · unfold wAnn; iright; iexists γi; iexact HA
 
 end proof
 

@@ -498,7 +498,8 @@ client's `done` asked of the response); a transport's wire may have others (the 
 token on the wire, the response annotation `respAnn` asked of the responder). -/
 structure ChanAnn (GF : BundledGFunctors) where
   req : NetMsg → IProp GF
-  resp : NetMsg → Bool → Nat → IProp GF
+  /-- (#68 H2b, helper da) the response's annotation, at the response channel's spsc names `γc`. -/
+  resp : NetMsg → SpscNames → Bool → Nat → IProp GF
   /-- (#68 H2b, helper rb) the responder's hook `noSnap` (`RaftHooks.noSnap`): with it, an AppendEntries
   answer carries its failure witness (`aeFail`). -/
   ns : Bool := false
@@ -515,7 +516,7 @@ abbrev raftAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF := ⟨reqAnn hk j, hk.
 nothing asked of the response (a heartbeat handed to the handler carries no flight token; the traced
 deployment registers no handler, so its heartbeats come through the RPC channel). -/
 abbrev hbAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF :=
-  ⟨reqAnn hk j, fun _ _ _ => iprop(True), hk.noSnap, fun _ _ => iprop(True)⟩
+  ⟨reqAnn hk j, fun _ _ _ _ => iprop(True), hk.noSnap, fun _ _ => iprop(True)⟩
 
 /-- (#68 H2b, helper fm) The trivial hooks' channel token holds. -/
 theorem raftAnn_trivial_ch (j : SID) : ∀ m γc, ⊢ (raftAnn (GF := GF) RaftHooks.trivial j).ch m γc := by
@@ -530,29 +531,29 @@ theorem hbAnn_trivial (j : SID) : hbAnn (GF := GF) RaftHooks.trivial j = raftAnn
 /-- (#68 H2b) The response asked of server `j` for an AppendEntries `m` (`ca.resp`, from the struct's
 `Success` and `Term`), after raft's facts (`aeResp`). -/
 def aeRespQ (γ : GNames) (ca : ChanAnn GF) (j snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
-    (ss : Snap) (q : Loc) : IProp GF :=
+    (ss : Snap) (γc : SpscNames) (q : Loc) : IProp GF :=
   iprop(∃ rp : AppendEntriesResponse, q ↦ rp ∗ aeResp γ rp j T (prev + ents.length) (isHb prev ents lci) ss ∗
-    ca.resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
+    ca.resp (.ae snd T prev pt ents lci) γc rp.Success' (uint.nat rp.Term') ∗
     aeFail γ ca.ns rp j T prev (isHb prev ents lci))
 
 /-- (#68 H2b) The response asked of server `j` for a RequestVote. -/
-def rvRespQ (γ : GNames) (ca : ChanAnn GF) (j c : SID) (T li lt : Nat) (q : Loc) : IProp GF :=
+def rvRespQ (γ : GNames) (ca : ChanAnn GF) (j c : SID) (T li lt : Nat) (γc : SpscNames) (q : Loc) : IProp GF :=
   iprop(∃ rp : RequestVoteResponse, q ↦ rp ∗ rvResp γ rp j c T ∗
-    ca.resp (.rv c T li lt) rp.Granted' (uint.nat rp.Term'))
+    ca.resp (.rv c T li lt) γc rp.Granted' (uint.nat rp.Term'))
 
 /-- (#68 H2b) The response asked of server `j` for a pre-vote. -/
-def pvRespQ (γ : GNames) (ca : ChanAnn GF) (c : SID) (T : Nat) (q : Loc) : IProp GF :=
+def pvRespQ (γ : GNames) (ca : ChanAnn GF) (c : SID) (T : Nat) (γc : SpscNames) (q : Loc) : IProp GF :=
   iprop(∃ rp : RequestPreVoteResponse, q ↦ rp ∗ pvResp γ rp T ∗
-    ca.resp (.pv c T) rp.Granted' (uint.nat rp.Term'))
+    ca.resp (.pv c T) γc rp.Granted' (uint.nat rp.Term'))
 
 /-- (#68 H2b) The response asked for a TimeoutNow (no fields: `true`, `0`). -/
-def tnRespQ (ca : ChanAnn GF) (c : SID) (q : Loc) : IProp GF :=
+def tnRespQ (ca : ChanAnn GF) (c : SID) (γc : SpscNames) (q : Loc) : IProp GF :=
   iprop(∃ rp : TimeoutNowResponse, q ↦ rp ∗
-    (∃ id ad : List w8, rp.RPCHeader'.ID' ↦*□ id ∗ rp.RPCHeader'.Addr' ↦*□ ad) ∗ ca.resp (.tn c) true 0)
+    (∃ id ad : List w8, rp.RPCHeader'.ID' ↦*□ id ∗ rp.RPCHeader'.Addr' ↦*□ ad) ∗ ca.resp (.tn c) γc true 0)
 
 /-- (#68 H2b) The response asked for an InstallSnapshot (`true`, its term). -/
-def isRespQ (γ : GNames) (ca : ChanAnn GF) (snd : SID) (T s st : Nat) (q : Loc) : IProp GF :=
-  iprop(∃ rp : InstallSnapshotResponse, q ↦ rp ∗ isResp γ rp ∗ ca.resp (.is snd T s st) true (uint.nat rp.Term'))
+def isRespQ (γ : GNames) (ca : ChanAnn GF) (snd : SID) (T s st : Nat) (γc : SpscNames) (q : Loc) : IProp GF :=
+  iprop(∃ rp : InstallSnapshotResponse, q ↦ rp ∗ isResp γ rp ∗ ca.resp (.is snd T s st) γc true (uint.nat rp.Term'))
 
 /-! ## The RPC channel of server `j` -/
 
@@ -567,6 +568,42 @@ def respCh (γc : SpscNames) (ch : Loc) (P : RPCResponse → IProp GF) : IProp G
 /-- (helper fl: C1) **The response sent**: the channel, its producer's token at the one value sent. -/
 def respSent (γc : SpscNames) (ch : Loc) (P : RPCResponse → IProp GF) (r : RPCResponse) : IProp GF :=
   iprop(isSpsc (V := RPCResponse) γc ch (fun _ v => P v) (fun _ => iprop(False)) ∗ spscProducer (V := RPCResponse) γc [r])
+
+/-- (#68 H2b, helper da: hook class (a)) **Starting a response channel whose predicate names the channel**:
+Perennial's `start_spsc` with the value predicate a function of the spsc names it allocates (a response
+annotation names its channel, `ChanAnn.resp`). The names keep the channel's `γ`. A candidate for Perennial
+(`notes/perennial-changes.md`). -/
+theorem respCh_start (ch : Loc) (P : SpscNames → Int → RPCResponse → IProp GF)
+    (R : SpscNames → List RPCResponse → IProp GF) (γ : ChanNames) :
+    ⊢ isChan ch γ RPCResponse -∗ (ownChan γ RPCResponse .Idle ∨ ownChan γ RPCResponse (.Buffered [])) ={⊤}=∗
+      ∃ γs : SpscNames, ⌜γs.chanName = γ⌝ ∗ isSpsc γs ch (P γs) (R γs) ∗ spscProducer γs ([] : List RPCResponse) ∗
+        spscConsumer γs ([] : List RPCResponse) := by
+  iintro #Hch Hoc
+  imod dghostVar_alloc ([] : List RPCResponse) with ⟨%γsent, Hsent⟩
+  icases dghostVar_halves _ _ $$ Hsent with ⟨HsentA, HsentF⟩
+  imod dghostVar_alloc ([] : List RPCResponse) with ⟨%γrecv, Hrecv⟩
+  icases dghostVar_halves _ _ $$ Hrecv with ⟨HrecvA, HrecvF⟩
+  iexists ⟨γ, γsent, γrecv⟩
+  unfold isSpsc spscProducer spscConsumer
+  imod inv_alloc nroot ⊤ (spscInv ⟨γ, γsent, γrecv⟩ (P ⟨γ, γsent, γrecv⟩) (R ⟨γ, γsent, γrecv⟩))
+    $$ [Hoc HsentA HrecvA] with #Hinv
+  · inext
+    icases Hoc with (Hoc | Hoc)
+    · iapply (spscInv_intro _ _ _ .Idle [] [] rfl) $$ [Hoc] [HsentA] [HrecvA]
+      · iexact Hoc
+      · iexact HsentA
+      · iexact HrecvA
+      · simp only [spscInvMatch]; itrivial
+    · iapply (spscInv_intro _ _ _ (.Buffered []) [] [] rfl) $$ [Hoc] [HsentA] [HrecvA]
+      · iexact Hoc
+      · iexact HsentA
+      · iexact HrecvA
+      · simp only [spscInvMatch]; iapply BigSepL.bigSepL_nil.2; iempintro
+  imodintro
+  isplitr
+  · ipureintro; rfl
+  iframe
+  iframe #
 
 
 /-- A response sent on an RPC's response channel: an error, or a response struct of the request's
@@ -603,7 +640,7 @@ def aeRpcP (γ : GNames) (ca : ChanAnn GF) (j : SID) (v : RPC) : IProp GF :=
         p ↦□ rq ∗ aeReq γ rq snd T prev pt ents lci ss ∗
         ca.req (.ae snd T prev pt ents lci) ∗
         respCh γc v.RespChan'
-          (rpcRespP AppendEntriesResponse.ty (aeRespQ γ ca j snd T prev pt ents lci ss)) ∗
+          (rpcRespP AppendEntriesResponse.ty (aeRespQ γ ca j snd T prev pt ents lci ss γc)) ∗
         ca.ch (.ae snd T prev pt ents lci) γc)
 
 /-- (stage 3) An InstallSnapshot `RPC` delivered to server `j`: the request (read-only),
@@ -618,7 +655,7 @@ def isRpcP (γ : GNames) (ca : ChanAnn GF) (snapP : Nat → List w8 → IProp GF
         p ↦□ rq ∗ isReq γ rq snd j T s st b ∗ snapStream rd snapP s b ∗
         ca.req (.is snd T s st) ∗
         respCh γc v.RespChan'
-          (rpcRespAnyP InstallSnapshotResponse.ty (isRespQ γ ca snd T s st)) ∗
+          (rpcRespAnyP InstallSnapshotResponse.ty (isRespQ γ ca snd T s st γc)) ∗
         ca.ch (.is snd T s st) γc)
 
 /-- An `RPC` delivered to server `j`: a request (read-only) of one of the five kinds
@@ -637,19 +674,19 @@ def rpcP (γ : GNames) (ca : ChanAnn GF) (snapP : Nat → List w8 → IProp GF) 
         p ↦□ rq ∗ rvReq γ rq c T li lt ∗
         ca.req (.rv c T li lt) ∗
         respCh γc v.RespChan'
-          (rpcRespP RequestVoteResponse.ty (rvRespQ γ ca j c T li lt)) ∗
+          (rpcRespP RequestVoteResponse.ty (rvRespQ γ ca j c T li lt γc)) ∗
         ca.ch (.rv c T li lt) γc) ∨
      (∃ (p : Loc) (rq : RequestPreVoteRequest) (c : SID) (T : Nat) (γc : SpscNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType RequestPreVoteRequest.ty) #p⌝ ∗
         p ↦□ rq ∗ pvReq rq c T ∗ ca.req (.pv c T) ∗
         respCh γc v.RespChan'
-          (rpcRespOkP RequestPreVoteResponse.ty (pvRespQ γ ca c T)) ∗
+          (rpcRespOkP RequestPreVoteResponse.ty (pvRespQ γ ca c T γc)) ∗
         ca.ch (.pv c T) γc) ∨
      (∃ (p : Loc) (rq : TimeoutNowRequest) (c : SID) (γc : SpscNames),
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType TimeoutNowRequest.ty) #p⌝ ∗
         p ↦□ rq ∗ tnReq rq c ∗ ca.req (.tn c) ∗
         respCh γc v.RespChan'
-          (rpcRespOkP TimeoutNowResponse.ty (tnRespQ ca c)) ∗
+          (rpcRespOkP TimeoutNowResponse.ty (tnRespQ ca c γc)) ∗
         ca.ch (.tn c) γc))) ∨
     isRpcP γ ca snapP j v)
 
@@ -672,7 +709,7 @@ def hbRpcP (γ : GNames) (ca : ChanAnn GF) (j : SID) (v : RPC) : IProp GF :=
         ⌜v.Command' = interface.mkOk (go.GoType.PointerType AppendEntriesRequest.ty) #p⌝ ∗
         p ↦□ rq ∗ aeReq γ rq snd T 0 pt [] lci ss ∗ ⌜lci = 0⌝ ∗
         respCh γc v.RespChan'
-          (rpcRespP AppendEntriesResponse.ty (aeRespQ γ ca j snd T 0 pt [] lci ss)))
+          (rpcRespP AppendEntriesResponse.ty (aeRespQ γ ca j snd T 0 pt [] lci ss γc)))
 
 /-- **The heartbeat handler contract** (persistent) of `cb`, server `j`'s handler
 (`Raft.processHeartbeat`, registered by `NewRaft` with `SetHeartbeatHandler`): called on any

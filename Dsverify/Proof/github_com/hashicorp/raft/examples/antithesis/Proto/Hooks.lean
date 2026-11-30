@@ -92,7 +92,7 @@ theorem cpOut_recv (γ : AntNames) (x : CpT) :
 resources; (#68 H2b, helper rxa) `chan`, `tie` the deployment's response-channel and pending-write ties, `True`
 by default). -/
 def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
-    (done : SID → NetMsg → Bool → Nat → IProp GF)
+    (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF)
     (chan : SID → NetMsg → SpscNames → IProp GF := fun _ _ _ => iprop(True))
     (tie : SID → GName → IProp GF := fun _ _ => iprop(True)) : RaftHooks GF where
   net := {
@@ -121,12 +121,12 @@ def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
 
 /-- (#68 H2b, helper rb) H2's hooks set `noSnap` (`tracer.NoSnapshots`, `noSnapshots_isSnapStore`). -/
 theorem tracerHooks_noSnap (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
-    (done : SID → NetMsg → Bool → Nat → IProp GF) : (tracerHooks γ req flight done).noSnap = true := rfl
+    (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF) : (tracerHooks γ req flight done).noSnap = true := rfl
 
 /-- (#68 H2b, helper mx) The commit hook's `boot` is `False`: `RestoreCommittedLogs` is off (`NewRaft`'s premise
 takes the option's disjunct), so no commit index is restored at boot. -/
 theorem tracerHooks_boot (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
-    (done : SID → NetMsg → Bool → Nat → IProp GF) (c : Nat) :
+    (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF) (c : Nat) :
     (tracerHooks γ req flight done).commit.boot c ⊢ iprop(False) := by
   show iprop(False) ⊢ iprop(False)
   exact .rfl

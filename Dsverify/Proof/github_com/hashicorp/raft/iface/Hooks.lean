@@ -63,8 +63,8 @@ inductive NetMsg where
   `rt`), returned to the requester;
 - `flight j m`: the token of request `m` handed to `j`'s raft (exclusive; R5): raft lends it to the
   windows of the log writes it makes for `m` (`core.winFlight`) and spends it at its `Respond`;
-- `done j m ok rt`: what `j`'s response to `m` (success or grant `ok`, term `rt`) carries back to the
-  channel's owner (R5; `raftAnn`'s response annotation): raft makes it at its `Respond` from the flight
+- `done j m γc ok rt`: what `j`'s response to `m` (success or grant `ok`, term `rt`) on the response
+  channel of spsc names `γc` carries back to the channel's owner (R5; `raftAnn`'s response annotation): raft makes it at its `Respond` from the flight
   token, by the client's law `core.respLaw` (with the stores' contents then, `iface.respFresh`);
 - `tn j` (persistent): `j` received a TimeoutNow (carried by every TimeoutNow delivered to `j`). -/
 structure NetHooks (GF : BundledGFunctors) where
@@ -73,8 +73,10 @@ structure NetHooks (GF : BundledGFunctors) where
   req : SID → NetMsg → IProp GF
   resp : SID → NetMsg → Bool → Nat → IProp GF
   flight : SID → NetMsg → IProp GF
-  /-- (R5) `done j m ok rt`: `j`'s answer to `m`, made at its `Respond` from `flight j m` (`core.respLaw`). -/
-  done : SID → NetMsg → Bool → Nat → IProp GF
+  /-- (R5) `done j m γc ok rt`: `j`'s answer to `m` on the channel `γc`, made at its `Respond` from `flight j m`
+  and `chan j m γc` (`core.respLaw`); it names the channel (#68 H2b, helper da: hook class (a)), so a `done` is
+  only ever carried by the answer on its own channel. -/
+  done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF
   /-- (R5) `fseen j m` (persistent): `m` is a request handed to `j`'s raft as its request in flight, minted
   from its flight token (`fseen_mint`); `appendEntries` records it in a follower commit's provenance
   (`core.cidxProv`), so the client knows which request a commit index was learnt from. -/
@@ -217,7 +219,7 @@ def NetHooks.trivial : NetHooks GF where
   req := fun _ _ => iprop(True)
   resp := fun _ _ _ _ => iprop(True)
   flight := fun _ _ => iprop(True)
-  done := fun _ _ _ _ => iprop(True)
+  done := fun _ _ _ _ _ => iprop(True)
   fseen := fun _ _ => iprop(True)
   tn := fun _ => iprop(True)
   term_pers := fun _ _ => by infer_instance

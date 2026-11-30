@@ -77,7 +77,7 @@ structure LawCh (GF : BundledGFunctors) [GooseExts] where
   elect : ElectHooks GF
   req : SID → NetMsg → IProp GF
   flight : SID → NetMsg → IProp GF
-  done : SID → NetMsg → Bool → Nat → IProp GF
+  done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF
   wa : SID → ChanAnn GF
   flightR : SID → Loc → IProp GF
   /-- (helper rxd) each server's tracer's null cell's token -/

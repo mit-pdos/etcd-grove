@@ -69,7 +69,7 @@ macro "rv_fail" s':term:max st':term:max sst':term:max hvm:term:max hpost:term:m
     imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hw⟩
     iframe Hnc
     imodintro
-    ihave Hdone : rc.hk.net.done i (.rv c T li lt) ($rvv).Granted' (uint.nat ($rvv).Term') $$ [Hdone]
+    ihave Hdone : rc.hk.net.done i (.rv c T li lt) γc ($rvv).Granted' (uint.nat ($rvv).Term') $$ [Hdone]
     · rw [Hrv.2.1, Hrt]; iexact Hdone
     iapply wp_fupd
     wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩
@@ -478,7 +478,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
     imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hw⟩
     iframe Hnc
     imodintro
-    ihave Hdone : rc.hk.net.done i (.rv c T li lt) rvx.Granted' (uint.nat rvx.Term') $$ [Hdone]
+    ihave Hdone : rc.hk.net.done i (.rv c T li lt) γc rvx.Granted' (uint.nat rvx.Term') $$ [Hdone]
     · rw [Hrvx.2.2, Hrt]; iexact Hdone
     iapply wp_fupd
     wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hgr Hdone] as ⟨rpc, Hsent⟩
@@ -564,7 +564,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
   imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone, Hpw, Hw⟩
   iframe Hnc
   imodintro
-  ihave Hdone : rc.hk.net.done i (.rv c T li lt) true (uint.nat rv1.Term') $$ [Hdone]
+  ihave Hdone : rc.hk.net.done i (.rv c T li lt) γc true (uint.nat rv1.Term') $$ [Hdone]
   · rw [Hrt]; iexact Hdone
   iapply wp_fupd
   wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, Hsent⟩

@@ -317,10 +317,10 @@ theorem matchJ_acks (γ : AntNames) (γg : gprot.GNames) (rc : RCtx GF) (i : SID
       · rw [hns] at h; cases h
 
 theorem antWa_ae_ack (γ : AntNames) (j i : SID) (T prev pt : Nat) (ents : RLog) (lci rt : Nat) :
-    (antWa (GF := GF) γ j).resp (.ae i T prev pt ents lci) true rt ⊢
+    (∃ γo : SpscNames, (antWa (GF := GF) γ j).resp (.ae i T prev pt ents lci) γo true rt) ⊢
       tokF γ (.fact (ackFactOf j i T (prev + ents.length))) := by
   simp only [antWa, antWaResp, respTok]
-  iintro H
+  iintro ⟨%γo, H⟩
   iexact H
 
 end hyp
@@ -507,7 +507,7 @@ whose network part is the tracer's and whose `noSnap` is the wire's. -/
 theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
-    (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → Bool → Nat → IProp GF)
+    (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF)
     {chan : SID → NetMsg → SpscNames → IProp GF} {tie : SID → GName → IProp GF}
     (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie).net) (hns : tc.rc.hk.noSnap = true)
     (hi : tc.i = i) :
@@ -517,7 +517,7 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
         gprot.isSrv tc.γ j -∗
         aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeOwnP tc snd j T lci -∗
         aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
-        (antWa ac.γ j).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗
+        (∃ γo : SpscNames, (antWa ac.γ j).resp (.ae snd T prev pt ents lci) γo rp.Success' (uint.nat rp.Term')) -∗
         aeFail tc.γ (antWa (GF := GF) ac.γ j).ns rp j T prev (isHb prev ents lci) -∗ ∀ r : Nat,
         emitStep tc.sc (evReturnV (aeKindV rq) (nameV j) (aeReqV rq ents) (aeRespV rp)) r
           (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
@@ -563,7 +563,7 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
       (cpOk_none (by show aeKindV rq ≠ go!"snapshot"; exact aeKindV_ne rq)
         (by show (go!"rpc.return" : Str) ≠ go!"rpc.send"; decide)
         (by show (go!"rpc.return" : Str) ≠ go!"rpc.reply"; decide))
-      iprop((antWa ac.γ j).resp (.ae snd T prev pt ents lci) false (uint.nat rp.Term') ∗
+      iprop((∃ γo : SpscNames, (antWa ac.γ j).resp (.ae snd T prev pt ents lci) γo false (uint.nat rp.Term')) ∗
         aeFail ac.γg true rp j T prev (isHb prev ents lci))
       iprop(respAnn tc.rc.hk j (.ae snd T prev pt ents lci) false (uint.nat rp.Term') ∗
         aeFail ac.γg true rp j T prev (isHb prev ents lci))
@@ -608,8 +608,8 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
         (by show (go!"rpc.return" : Str) ≠ go!"rpc.send"; decide)
         (by show (go!"rpc.return" : Str) ≠ go!"rpc.reply"; decide))
       iprop(gprot.Inv ac.γg ∗ gprot.isSrv ac.γg j ∗ tokF ac.γ (.leader (nameOf i) (T : Int)) ∗
-        (antWa ac.γ j).resp (.ae i T prev pt ents lci) true (uint.nat rp.Term'))
-      iprop((antWa ac.γ j).resp (.ae i T prev pt ents lci) true (uint.nat rp.Term') ∗
+        (∃ γo : SpscNames, (antWa ac.γ j).resp (.ae i T prev pt ents lci) γo true (uint.nat rp.Term')))
+      iprop((∃ γo : SpscNames, (antWa ac.γ j).resp (.ae i T prev pt ents lci) γo true (uint.nat rp.Term')) ∗
         aeFail ac.γg true rp j T prev (isHb prev ents lci))
       iprop(respAnn tc.rc.hk j (.ae i T prev pt ents lci) true (uint.nat rp.Term') ∗
         aeFail ac.γg true rp j T prev (isHb prev ents lci))
@@ -639,7 +639,7 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
 theorem ant_aeLaw (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
-    (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → Bool → Nat → IProp GF)
+    (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → SpscNames → Bool → Nat → IProp GF)
     {chan : SID → NetMsg → SpscNames → IProp GF} {tie : SID → GName → IProp GF}
     (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie).net) (hns : tc.rc.hk.noSnap = true)
     (hi : tc.i = i) (hboot : ∀ c, tc.rc.hk.commit.boot c ⊢ iprop(False)) (hn : 2 ≤ ac.γg.srvs.length) :

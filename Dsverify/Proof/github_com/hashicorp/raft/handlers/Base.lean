@@ -200,12 +200,12 @@ instance hdrOk_persistent (h : RPCHeader) (snd : proto.SID) : Persistent (hdrOk 
 
 open proto gprot in
 theorem aeRespP_intro (γ : GNames) (ca : ChanAnn GF) (i snd : SID) (T prev pt : Nat) (ents : RLog)
-    (lci : Nat) (ss : Snap) (l : Loc) (rpv : AppendEntriesResponse) :
+    (lci : Nat) (ss : Snap) (γc : SpscNames) (l : Loc) (rpv : AppendEntriesResponse) :
     l ↦ rpv ∗ aeFail γ ca.ns rpv i T prev (isHb prev ents lci) ∗
-      ca.resp (.ae snd T prev pt ents lci) rpv.Success' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗
+      ca.resp (.ae snd T prev pt ents lci) γc rpv.Success' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗
       (⌜rpv.Success' = false⌝ ∨ (⌜isHb prev ents lci⌝ ∨ ackIs γ i T (prev + ents.length)) ∗ respWit γ i T ss) ∗
       hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ ca i snd T prev pt ents lci ss)
+    rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ ca i snd T prev pt ents lci ss γc)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType AppendEntriesResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, #Hf, Hca, #Hok, Hs, #Hh⟩
   unfold rpcRespP
@@ -320,11 +320,11 @@ theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (s
   exact go.IntoValInj.intoVal_inj (V := w32) h2
 
 open proto gprot in
-theorem rvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt : Nat) (l : Loc)
+theorem rvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt : Nat) (γc : SpscNames) (l : Loc)
     (rpv : RequestVoteResponse) :
-    l ↦ rpv ∗ ca.resp (.rv c T li lt) rpv.Granted' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗ (⌜rpv.Granted' = false⌝ ∨ voteIs γ i T c) ∗
+    l ↦ rpv ∗ ca.resp (.rv c T li lt) γc rpv.Granted' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗ (⌜rpv.Granted' = false⌝ ∨ voteIs γ i T c) ∗
       (∃ b : List w8, rpv.Peers' ↦*□ b) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespP (GF := GF) RequestVoteResponse.ty (rvRespQ γ ca i c T li lt)
+    rpcRespP (GF := GF) RequestVoteResponse.ty (rvRespQ γ ca i c T li lt γc)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestVoteResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, Hca, #Hok, Hs, #Hpe, #Hh⟩
   unfold rpcRespP
@@ -342,10 +342,10 @@ theorem rvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T li lt : Nat
   · iexact Hca
 
 open proto gprot in
-theorem pvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T : Nat) (l : Loc)
+theorem pvRespP_intro (γ : GNames) (ca : ChanAnn GF) (i c : SID) (T : Nat) (γc : SpscNames) (l : Loc)
     (rpv : RequestPreVoteResponse) :
-    l ↦ rpv ∗ ca.resp (.pv c T) rpv.Granted' (uint.nat rpv.Term') ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
-    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ ca c T)
+    l ↦ rpv ∗ ca.resp (.pv c T) γc rpv.Granted' (uint.nat rpv.Term') ∗ (⌜uint.nat rpv.Term' = T⌝ ∨ termOk γ (uint.nat rpv.Term')) ∗ hdrOk rpv.RPCHeader' i ⊢
+    rpcRespOkP (GF := GF) RequestPreVoteResponse.ty (pvRespQ γ ca c T γc)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType RequestPreVoteResponse.ty) #l) interface.nil) := by
   iintro ⟨Hl, Hca, Hok, #Hh⟩
   unfold rpcRespOkP

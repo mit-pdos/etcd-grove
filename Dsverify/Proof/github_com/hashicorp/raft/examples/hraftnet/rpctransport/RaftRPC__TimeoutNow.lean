@@ -61,9 +61,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Timeout
   ipersist Hp
   (try wp_auto)
   wp_apply (wp_deliver t γ snapP wa i W C _ _ false
-      (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.TimeoutNowResponse.ty
-        (github_com.hashicorp.raft.tnRespQ (wa i) c))) $$ [$Ht Hp Hwr]
-    as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
+      (fun γi => github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.TimeoutNowResponse.ty
+        (github_com.hashicorp.raft.tnRespQ (wa i) c γi))) $$ [$Ht Hp Hwr]
+    as %res %err ⟨%γi, %r, ⟨%Hres, %Herr⟩, HQ⟩
   · iintro %ch %γc Hb
     isplit
     · unfold github_com.hashicorp.raft.rpcP
@@ -99,7 +99,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Timeout
     isplitr
     · ipureintro; rfl
     iframe Hi1 Hd1
-  · unfold wAnn; iright; iexact HA
+  · unfold wAnn; iright; iexists γi; iexact HA
 
 end proof
 

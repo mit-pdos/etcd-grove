@@ -34,7 +34,7 @@ abbrev github_com.hashicorp.raft.Raft.timeoutNow.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      mainOwnAt r γ rc i s st ∗ rtok tid ∗ p ↦□ rq ∗
      respCh γc rpc.RespChan'
-       (rpcRespOkP TimeoutNowResponse.ty (tnRespQ (raftAnn rc.hk i) c)) ∗
+       (rpcRespOkP TimeoutNowResponse.ty (tnRespQ (raftAnn rc.hk i) c γc)) ∗
      reqAnn rc.hk i (.tn c) ∗ rc.hk.net.chan i (.tn c) γc }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"timeoutNow")) (Val #rpc)) (Val #p))
   {{ RET #(); mainOwnAt r γ rc i s stCandidate ∗ rtok tid }}

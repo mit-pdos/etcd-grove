@@ -1507,8 +1507,7 @@ channel (`chan`, spsc names `γc`), with the stores' client halves as they are t
 the client makes its `done` token, which the answer carries (`raftAnn`), at the mask of `srvDurInv`'s opening.
 It gives back the stores' halves and the image quarter, keeps the `pw` half, and returns the way to get it
 back: once the answer is sent (the channel's producer token at the one value sent, `respSent`), raft calls
-the returned wand, handing the `done` back with the token if the value sent is an error (helper mz: an error
-answer carries no `done`, so the client never sees one outlive its answer, `respSent_err_pw`). While the client holds the half, no write window of raft can open (each lends a half at
+the returned wand. While the client holds the half, no write window of raft can open (each lends a half at
 `some p`), so the client sees raft's durable state frozen from the answer to the send. A client that watches
 nothing takes `done := True` and keeps nothing (`respLaw_trivial`). -/
 def respLaw (γ : GNames) (rc : RCtx GF) (i : SID) : Prop :=
@@ -1516,9 +1515,8 @@ def respLaw (γ : GNames) (rc : RCtx GF) (i : SID) : Prop :=
     respFresh m ok rt A B → respFreshImg m ok rt im →
     (rc.hk.net.tie i rc.dur.pw ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
         ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ⊢
-      |={⊤ \ ↑durN}=> rc.hk.net.done i m ok rt ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
-        (∀ r : RPCResponse, spscProducer γc [r] ∗ (⌜r.Error' ≠ interface.nil⌝ -∗ rc.hk.net.done i m ok rt) ={⊤}=∗
-        ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
+      |={⊤ \ ↑durN}=> rc.hk.net.done i m γc ok rt ∗ ▷ rc.ownL A ∗ ▷ rc.ownS B ∗ imgQ γ i im ∗
+        (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
 
 /-- (#68 H2b, R5) The trivial hooks' response law. -/
 theorem respLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = RaftHooks.trivial) : respLaw γ rc i := by

@@ -139,9 +139,10 @@ def answers (ok : List w8 → IProp GF) (Φ : List w8 → GoString → IProp GF)
   iprop((∀ rep, ok rep -∗ Φ rep []) ∗ (∀ msg : GoString, ⌜msg ≠ []⌝ -∗ Φ [] msg))
 
 /-- (#68 H2b) A wire answer's annotation: none for a failed call, else the channel's response
-annotation `(wa j).resp`. -/
+annotation `(wa j).resp`, at some response channel (helper da: the server's, `γi`; a wire's annotation
+ignores the channel's names, the net/rpc wire having no spsc channel of its own). -/
 def wAnn (ca : ChanAnn GF) (m : NetMsg) (failed ok : Bool) (rt : Nat) : IProp GF :=
-  iprop(⌜failed = true⌝ ∨ ca.resp m ok rt)
+  iprop(⌜failed = true⌝ ∨ ∃ γc : SpscNames, ca.resp m γc ok rt)
 
 /-- **The service spec of server `j`'s `RaftRPC` receiver** (`snapP`, the FSMs' snapshot meaning):
 per method, the deposit of a valid request's encoding, whose success answers are the encodings of

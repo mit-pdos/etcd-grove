@@ -69,7 +69,7 @@ variable [tsem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumption
 /-- The deployment's raft hooks without the role mirror and the image hooks (the tracer's network hooks, no
 per-request hook): what the leader's facts are stated over. -/
 abbrev antNetHooks (N : AntNm) : RaftHooks GF :=
-  tracerHooks N.γ (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ _ _ => iprop(True))
+  tracerHooks N.γ (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ _ _ _ => iprop(True))
 
 /-- The report protocol's context of the concrete choices (no `fired` evidence, the link's mask `gprotN`). -/
 abbrev antACc (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) : AntCtx GF :=
@@ -96,7 +96,7 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   elect := antElect γd
   req := fun _ _ => iprop(True)
   flight := fun _ _ => iprop(True)
-  done := fun _ _ _ _ => iprop(True)
+  done := fun _ _ _ _ _ => iprop(True)
   wa := antWa N.γ
   flightR := fun _ _ => iprop(True)
   cellR := fun _ => iprop(True)
@@ -322,7 +322,7 @@ theorem antRcInit_open (γr γo : SID → GName) (γd : SID → RoleD) (γt : SI
 
 /-- The concrete hooks' response law: no per-request hook. -/
 theorem antCh_respLaw (rc : RCtx GF) (i : SID)
-    (hdone : rc.hk.net.done = fun _ _ _ _ => iprop(True)) (γ : GNames) : respLaw γ rc i := by
+    (hdone : rc.hk.net.done = fun _ _ _ _ _ => iprop(True)) (γ : GNames) : respLaw γ rc i := by
   intro m ok rt A B im γc _ _
   rw [hdone]
   iintro ⟨-, -, -, HL, HS, Hq, Hpw⟩
@@ -457,7 +457,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   · rw [tcOf_rc]
     iframe Hai HI Hrd Hsi Hcr Hdi
   have hnet : (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc).rc.hk.net =
-      (tracerHooks N.γ (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ _ _ => iprop(True))
+      (tracerHooks N.γ (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ _ _ _ => iprop(True))
         (antCh D N h.2.2.2 γr γo γd γt).chan (antCh D N h.2.2.2 γr γo γd γt).tie).net := by
     show rc.hk.net = _
     rw [hhk]; rfl

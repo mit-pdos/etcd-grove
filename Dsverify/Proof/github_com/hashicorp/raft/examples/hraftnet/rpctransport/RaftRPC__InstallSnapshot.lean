@@ -67,9 +67,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
   ipersist Hc2
   wp_apply wp_deliver t γ snapP wa i W C (interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.InstallSnapshotRequest.ty) #p)
       (interface.mkOk (go.GoType.PointerType github_com.hashicorp.raft.examples.snapstore.Reader.ty) #rd) false
-      (github_com.hashicorp.raft.rpcRespAnyP github_com.hashicorp.raft.InstallSnapshotResponse.ty
-        (github_com.hashicorp.raft.isRespQ γ (wa i) snd T s0 st))
-      $$ [$Ht Hp HR HsP Hwr] as %res %err ⟨%r, ⟨%Hres, %Herr⟩, Hq⟩
+      (fun γi => github_com.hashicorp.raft.rpcRespAnyP github_com.hashicorp.raft.InstallSnapshotResponse.ty
+        (github_com.hashicorp.raft.isRespQ γ (wa i) snd T s0 st γi))
+      $$ [$Ht Hp HR HsP Hwr] as %res %err ⟨%γi, %r, ⟨%Hres, %Herr⟩, Hq⟩
   · iintro %ch %γc Hbag
     isplit
     · unfold github_com.hashicorp.raft.rpcP
@@ -156,7 +156,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
         isplitr
         · ipureintro; rfl
         iexact Hterm
-      · unfold wAnn; iright; iexact HA
+      · unfold wAnn; iright; iexists γi; iexact HA
 
 end proof
 
