@@ -303,9 +303,12 @@ theorem Resp.term__iff {r : Resp} {x : Int} : r.term_ = .ok x ↔ (r.need rTerm 
   · rintro ⟨h1, rfl⟩; unfold Resp.term_; rw [h1]; rfl
 
 
+theorem pure_ok_eq {α : Type} {x y : α} (h : (Pure.pure x : EvalM α) = .ok y) : y = x := by
+  cases h; rfl
+
 open Lean Elab Tactic Meta in
 /-- The accessor laws `ev_subst` uses. -/
-meta def evSubstLemmas : List Name := [``preGrantFact_eq, ``ackFact_eq, ``appendFact_eq, ``Event.e__eq, ``Event.node__eq, ``Event.term__eq, ``Event.voteTerm__eq, ``Event.voteFor__eq, ``Event.lastIndex__eq, ``Event.lastTerm__eq, ``Event.snapIndex__eq, ``Event.snapTerm__eq, ``Event.firstIndex__eq, ``Event.key__eq, ``Event.value__eq, ``Event.first__eq, ``Event.entries__eq, ``Event.to__eq, ``Event.role__eq, ``Event.kind__eq, ``Event.peer__eq, ``Event.src__eq, ``Event.req__eq, ``Event.resp__eq, ``Event.commit__eq, ``Event.index__eq, ``Event.entry__eq, ``Event.from__eq, ``Req.term__eq, ``Req.lastLogIndex__eq, ``Req.lastLogTerm__eq, ``Req.prevLogIndex__eq, ``Req.prevLogTerm__eq, ``Req.entries__eq, ``Req.commit__eq, ``Req.index__eq, ``Req.lastTerm__eq, ``Resp.granted__eq, ``Resp.success__eq, ``Resp.term__eq, ``Scalar.int__eq]
+meta def evSubstLemmas : List Name := [``pure_ok_eq, ``preGrantFact_eq, ``ackFact_eq, ``appendFact_eq, ``Event.e__eq, ``Event.node__eq, ``Event.term__eq, ``Event.voteTerm__eq, ``Event.voteFor__eq, ``Event.lastIndex__eq, ``Event.lastTerm__eq, ``Event.snapIndex__eq, ``Event.snapTerm__eq, ``Event.firstIndex__eq, ``Event.key__eq, ``Event.value__eq, ``Event.first__eq, ``Event.entries__eq, ``Event.to__eq, ``Event.role__eq, ``Event.kind__eq, ``Event.peer__eq, ``Event.src__eq, ``Event.req__eq, ``Event.resp__eq, ``Event.commit__eq, ``Event.index__eq, ``Event.entry__eq, ``Event.from__eq, ``Req.term__eq, ``Req.lastLogIndex__eq, ``Req.lastLogTerm__eq, ``Req.prevLogIndex__eq, ``Req.prevLogTerm__eq, ``Req.entries__eq, ``Req.commit__eq, ``Req.index__eq, ``Req.lastTerm__eq, ``Resp.granted__eq, ``Resp.success__eq, ``Resp.term__eq, ``Scalar.int__eq]
 
 open Lean Elab Tactic Meta in
 /-- One accessor hypothesis `h : ev.f_ = .ok x` (`x` a local) replaced: `x := ev.f`, `h` cleared. -/
