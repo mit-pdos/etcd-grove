@@ -1176,7 +1176,9 @@ No spec or internal statement changed.
 ### Handoff K10-27 (START HERE)
 
 1. Branch `k12a/2026-11-29`, head: this notes commit (Lean commits `f6c4accec5` (c), the (e) commit after it). Build of
-   record: see the line below (5 `--leaves` targets of `etcd3/OutRevsModel`).
+   record: fk-lean1 at `f8b24fc0e7`, the 5 `--leaves` targets of `etcd3/OutRevsModel` (`k8s.all.TopLevelRobustness`,
+   `k8s.dist.Results`, `k8s.dist.RunStoreLinked`, `k8s.dist.StoreDoOk`, `k8s.etcd3.Results`): exit 0, 0 errors, 12986
+   jobs, `/shared/tmp/k10/build-k10-27.log`. Statements of the results unchanged.
 2. Next, in order:
    - `listQD` (`dist/StoreRead.lean`:338, internal): append `∧ σc.rev + 1 ≤ 2 ^ 61` to its pure facts (after `valsOkP σc`);
      `listD_read_au` gets it from `Hpre`'s last conjunct `σ.rev - σ₀.rev < receiptBound GF` (now dropped by `obtain
