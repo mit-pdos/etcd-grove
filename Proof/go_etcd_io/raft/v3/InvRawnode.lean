@@ -701,6 +701,30 @@ theorem ownRaftPhysC_persistCut (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (
   iframe H
   ipureintro; exact Hb
 
+/-- (2026-11-30, #66 tier 2, T2 stage 2: F2) A leader's `LastTermOk` from its last entry's term (the
+caller's ghost state, `ownStepGhost_lastTerm`), the log well-formed. -/
+theorem ownRaftPhysC_lastTerm (c : CfgM) {V : GSet w64} (r : Loc) (id : w64) (s : NState)
+    (H : s.role = .leader → (plogLast s.logst.prev (s.logst.sents ++ s.logst.uents)).term' = s.term) :
+    ⊢ ownRaftPhysCV (GF := GF) c V r id s -∗
+      ⌜s.role = .leader → LastTermOk s.logst s.term⌝ ∗ ownRaftPhysCV c V r id s := by
+  iintro Hp
+  icases ownRaftPhysC_log_same c r id s $$ Hp with ⟨Hlog, Hback⟩
+  icases ownRaftLog_wf _ _ $$ Hlog with ⟨%Hw, Hlog⟩
+  ihave Hp := Hback $$ Hlog
+  iframe Hp
+  ipureintro; exact fun hl => LastTermOk.of_plogLast Hw (H hl)
+
+theorem ownRaftPhys_lastTerm (cfg : GSet w64) (r : Loc) (id : w64) (s : NState)
+    (H : s.role = .leader → (plogLast s.logst.prev (s.logst.sents ++ s.logst.uents)).term' = s.term) :
+    ⊢ ownRaftPhys (GF := GF) cfg r id s -∗
+      ⌜s.role = .leader → LastTermOk s.logst s.term⌝ ∗ ownRaftPhys cfg r id s := by
+  iintro Hp
+  icases ownRaftPhys_log_same cfg r id s $$ Hp with ⟨Hlog, Hback⟩
+  icases ownRaftLog_wf _ _ $$ Hlog with ⟨%Hw, Hlog⟩
+  ihave Hp := Hback $$ Hlog
+  iframe Hp
+  ipureintro; exact fun hl => LastTermOk.of_plogLast Hw (H hl)
+
 -- (U8 v2, 2026-10-29) `ownRaftPhysC_last_bound` moved to `InvRaftPhys.lean` (`raft.appliedTo`'s).
 
 /-- The log's `applied ≤ applying ≤ committed`, read through the struct. -/

@@ -1744,6 +1744,44 @@ theorem ResetPr.prAk {s : NState} {id v : w64} {p : Progress} (H : ResetPr id (l
   · intro hs; rw [hst] at hs; cases hs
   · intro hs; rw [hst] at hs; cases hs
 
+/-- (2026-11-30, T2 stage 2: F2) **The leader's last entry is of its term**: the log's term at its last
+index (`applyConfChange.spec`'s premise, from the campaign's ghost state, `campOwn`). -/
+def LastTermOk (ls : LogState) (T : w64) : Prop :=
+  ∀ t, plogTermAt ls.prev (ls.sents ++ ls.uents) (logLast ls) = some t → t = T
+
+/-- (F2) `LastTermOk` from the last entry's term (`plogLast`), of a well-formed log. -/
+theorem LastTermOk.of_plogLast {ls : LogState} {T : w64} (Hwf : PlogWf ls.prev (ls.sents ++ ls.uents))
+    (H : (plogLast ls.prev (ls.sents ++ ls.uents)).term' = T) : LastTermOk ls T := by
+  intro t ht
+  have hi := plogLast_index _ _ Hwf
+  have he : logLast ls = (plogLast ls.prev (ls.sents ++ ls.uents)).index' := by
+    unfold plogLastIndexZ at hi; rw [List.length_append] at hi; unfold logLast; push_cast at hi
+    word
+  rw [he, plogTermAt_last _ _ Hwf] at ht
+  cases ht; exact H
+
+/-- (F2) With the last entry of `T`, the log's terms from its last index on are `T`. -/
+theorem TermFromL.of_last {ls : LogState} {T : w64} {x : Int} (Hnw : LogNoWrap ls)
+    (H : LastTermOk ls T) (hx : uint.Z (logLast ls) ≤ x) : TermFromL ls T x := by
+  intro j t hj ht
+  by_cases he : uint.Z j = uint.Z (logLast ls)
+  · have : j = logLast ls := by word
+    subst this; exact H t ht
+  · exact TermFromL.past Hnw (x := uint.Z j) (by omega) j t (Int.le_refl _) ht
+
+/-- (F2) `PrKept` at the log's last index keeps `PrAk`: a kept peer's fields are its old ones, a new
+one (`initProgress`: `Next = max(lastIndex, 1)`, `StateProbe`) sends from the last entry on, which is
+of the leader's term. -/
+theorem PrKept.prAk {s : NState} {pvs : GMap w64 Progress} (H : PrKept s.prvals pvs (logLast s.logst))
+    (Hold : PrAkOk s) (Hnw : LogNoWrap s.logst) (Hlast : s.role = .leader → LastTermOk s.logst s.term) :
+    s.role = .leader → s.stepfn = stepFuncOf .leader → ∀ v p, pvs !! v = some p → v ≠ s.lead →
+      PrAk s v p := by
+  intro Hl Hf v p Hv Hne
+  rcases H v p Hv with ⟨p0, Hp0, hm, hn, -, hst⟩ | ⟨-, hn, -, hst⟩
+  · exact (Hold Hl Hf v p0 Hp0 Hne).fields hn hm hst
+  · refine .inr ⟨TermFromL.of_last Hnw (Hlast Hl) (by omega), fun hs => ?_, fun hs => ?_⟩ <;>
+      (rw [hst] at hs; cases hs)
+
 end prvals_ok3
 
 section phys_state

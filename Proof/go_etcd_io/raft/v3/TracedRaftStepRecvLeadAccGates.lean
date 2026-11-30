@@ -66,7 +66,7 @@ theorem appRespMatch_le (s : NState) (src idx : w64) (L : Int) (hrole : s.role =
       rw [E] at h
       simp only [Option.map_some, Option.some.injEq] at h
       subst h
-      have := (hpok hrole v p E).1.2.2.1
+      have := (hpok.1 hrole v p E).1.2.2.1
       omega
   intro v x h
   unfold appRespMatch at h

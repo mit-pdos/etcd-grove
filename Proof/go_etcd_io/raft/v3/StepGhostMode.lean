@@ -1241,6 +1241,32 @@ theorem ownStepGhost_ns_last (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64)
   ipureintro; exact H
 
 variable [CrashGS GF] in
+/-- (2026-11-30, #66 tier 2, T2 stage 2: F2) A leader's last entry is of its term (`campOwn`), on a
+node's state. -/
+theorem ownRaftGhost_lastTermN (γ : RaftNames) (id : w64) (s : NState) {md : Bool} :
+    ⊢ ownRaftGhost (GF := GF) γ id (toPState s) md -∗
+      ⌜s.role = .leader → (plogLast s.logst.prev (s.logst.sents ++ s.logst.uents)).term' = s.term⌝ ∗
+      ownRaftGhost γ id (toPState s) md := by
+  iintro Hg
+  icases ownRaftGhost_leader_lastTerm γ id (toPState s) $$ Hg with ⟨%H, Hg⟩
+  iframe Hg
+  ipureintro
+  intro hl
+  exact H (by rw [toPState_role]; exact (proleRole_leader _).2 hl)
+
+variable [CrashGS GF] in
+/-- (2026-11-30, #66 tier 2, T2 stage 2: F2) A leader's last entry is of its term (`campOwn`). -/
+theorem ownStepGhost_lastTerm (γ : RaftNames) (md : GMode) (c : CfgM) (id : w64) (s : NState) :
+    ⊢ ownStepGhost (GF := GF) γ md c id s -∗
+      ⌜s.role = .leader → (plogLast s.logst.prev (s.logst.sents ++ s.logst.uents)).term' = s.term⌝ ∗
+      ownStepGhost γ md c id s := by
+  unfold ownStepGhost
+  iintro ⟨Hg, Hr⟩
+  icases ownRaftGhost_lastTermN γ id s $$ Hg with ⟨%H, Hg⟩
+  iframe Hg Hr
+  ipureintro; exact H
+
+variable [CrashGS GF] in
 /-- In the dynamic mode, `ownStepGhost` is `ownRaftGhostR`, over the decisions the node witnessed
 (2026-10-28, the decision switch). -/
 theorem ownStepGhost_dyn (γ : RaftNames) (dec : CCDec) (c0 : CCState) (h0 : CfgOk c0) (g : RGh)

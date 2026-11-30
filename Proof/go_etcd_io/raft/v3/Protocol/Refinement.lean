@@ -2533,6 +2533,52 @@ theorem ownRaftGhost_leader_last (γ : RaftNames) (id : w64) (s : PState) :
     all_goals first | rfl | exact Int.le_refl _
 
 variable [CrashGS GF] in
+/-- (2026-11-30, #66 tier 2, T2 stage 2: F2) A leader's last entry is of its term: its full log's last
+entry is (`campOwn`), and the full log ends as the log (`full_last`). -/
+theorem ownLogGhost_leader_lastTerm (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (W : DurMaps) :
+    ⊢ ownLogGhost (GF := GF) γ id s kl W -∗
+      ⌜s.role = .leader → (plogLast s.base s.log).term' = s.term⌝ ∗
+      ownLogGhost γ id s kl W := by
+  iintro Hlg
+  unfold ownLogGhost
+  icases Hlg with ⟨%γm, %terms, %fp, %γw, %wins, H⟩
+  iNamed H
+  ihave %Hl : ⌜s.role = .leader → (plogLast s.base s.log).term' = s.term⌝ $$ []
+  · cases Hr : s.role with
+    | leader =>
+      iunfold campOwn at Hcown
+      rw [Hr]
+      icases Hcown with ⟨%F0, #Hc, %HF⟩
+      ipureintro
+      intro _
+      rw [← full_last s.base fp s.log Hfull.1]; exact HF.2.2
+    | _ => ipureintro; intro h; cases h
+  isplitr
+  · ipureintro; exact Hl
+  iexists γm, terms, fp, γw, wins
+  iframe % # ∗
+
+variable [CrashGS GF] in
+theorem ownRaftGhost_leader_lastTerm (γ : RaftNames) (id : w64) (s : PState) :
+    ⊢ ownRaftGhost (GF := GF) γ id s md -∗
+      ⌜s.role = .leader → (plogLast s.base s.log).term' = s.term⌝ ∗
+      ownRaftGhost γ id s md := by
+  iintro Hown
+  iunfold ownRaftGhost at Hown
+  icases Hown with ⟨%γs, %V, %πc, %kl, H⟩
+  iNamed H
+  icases ownLogGhost_leader_lastTerm γ id s kl _ $$ Hlg with ⟨%Ht1, Hlg⟩
+  isplitr
+  · ipureintro; exact Ht1
+  iapply ownRaftGhost_intro γ id s γs V πc kl Hsname Hidnz Hmode Hfresh $$ Hslot Hvirt Hpend [] Hout Htally Hlead Hlg [] [] [] Hlcm Hrd
+  · ipureintro; exact Hhist
+  · ipureintro; exact Hlead_ok
+  · ipureintro; exact Hfollower_votes
+  · ipureintro; exact Hrole_ok
+  · iapply durWit_congr γ id s _ ?_ ?_ ?_ $$ Hdw
+    all_goals first | rfl | exact Int.le_refl _
+
+variable [CrashGS GF] in
 /-- (stage II helper) The event history only grows with the pending list. -/
 theorem virt_evs_prefix (W : DurMaps) (π : List Prom) : W.evs <+: (virt W π).evs := by
   induction π generalizing W with

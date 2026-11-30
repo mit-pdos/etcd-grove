@@ -151,6 +151,7 @@ theorem raft.appliedSnap.wp_proof
   have Hrole2 : s2.role = .follower := by rw [← HS2]; exact Hrole
   icases ownRaftPhysC_log_at c r id s2 $$ Hphys with ⟨Hlog, %Hgh2, Hlogback⟩
   ihave Hphys := Hlogback $$ Hlog %Hgh2 %(fun h => absurd (Hrole2.symm.trans h) (by decide))
+    %(fun h => absurd (Hrole2.symm.trans h) (by decide))
   try wp_auto
   wp_apply wp_Snapshot_GetMetadata.1 sp _ sv $$ [$Hback] as %pm2 ⟨Hm, Hback⟩
   wp_apply wp_SnapshotMetadata_GetConfState pm2 _ _ $$ [$Hm] as %pc ⟨Hcs, Hmb⟩
@@ -223,6 +224,7 @@ theorem raft.appliedSnap.wp_proof
       (fun h => absurd (Hrole1.symm.trans h) (by decide))
       (fun h => absurd (Hrole1.symm.trans h) (by decide))
       (fun h => by rcases h with h | h <;> rw [Hrole1] at h <;> cases h)
+      (fun h => absurd (Hrole1.symm.trans h) (by decide))
       (fun h => absurd (Hrole1.symm.trans h) (by decide))
       (fun h => absurd Htr1 h) $$ [$Htrkf $Hcore $Hback2 $Hvotes $Hnew $Htl]
     as %cs2 %xs2 %os2 %ls2 %lns2 %s2 ⟨Hphys, Hcs2v, %Hcs2, %Hsw, -⟩

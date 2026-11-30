@@ -132,7 +132,7 @@ theorem raft.switchToConfig.wp_proof
   -- (Q8 stage 1, slice 6) the untraced instance (`TracedUntracedSend.lean`)
   have wp_raft_maybeSendAppend := raft.maybeSendAppend.untraced wp_raft_maybeSendAppend
   have wp_raft_bcastAppend := raft.bcastAppend.untraced wp_raft_bcastAppend
-  intro c r id s tv0 cfgv prsm prs pvs tl c0 Q Hlead Hltz Hcand Hpok Htrg
+  intro c r id s tv0 cfgv prsm prs pvs tl c0 Q Hlead Hltz Hcand Hpok Hpak Htrg
   wp_start as H
   iNamed H
   wp_auto
@@ -172,7 +172,7 @@ theorem raft.switchToConfig.wp_proof
     simp only [TypedPointsto.typedPointstoDef]
     iframe
   ihave Htrk := ownTrackerC_reconfig c tv0 s.votes cfgv prsm prs pvs Hmi $$ Hvotes Hnew
-  ihave Hphys := Hback $$ %_ %prs %pvs Hcore Htrkf Htrk %Hpok
+  ihave Hphys := Hback $$ %_ %prs %pvs Hcore Htrkf Htrk %(⟨Hpok, Hpak⟩ : PrvalsOk _)
   -- from here on the state is `s0`, and `s1` once `r.isLearner` is stored
   generalize Hs0 : ({ s with progress := prs, prvals := pvs } : NState) = s0
   have Hrole0 : s0.role = s.role := by rw [← Hs0]
