@@ -121,13 +121,12 @@ theorem github_com.hashicorp.raft.Raft.processRPC.wp_proof
     · ipureintro; exact ⟨Hc.1, Hv⟩
     rw [Hc.1]
     wp_auto
-    wp_apply wp_installSnapshot r γ rc i rpc p s st tid $$ [$Hr $Hm $Htok Hp Hreq Hstr Hann] as
+    wp_apply wp_installSnapshot r γ rc i rpc p s st tid $$ [$Hr $Hm $Htok Hp Hreq Hstr Hann Hbag] as
       ⟨%s', %st', Hm, Htok, Hst'⟩
     · isplitl
       · unfold isRpcP
         iexists p, rq, snd, T, s0, st0, b, rd, γc
         iframe
-        iframe Hbag
         ipureintro; exact Hc
       ipureintro; exact Hc.1
     wp_end

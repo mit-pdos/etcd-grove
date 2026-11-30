@@ -377,7 +377,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     try wp_auto
     rw [Hrv2]
     wp_apply wp_Copy_Discard dw rd.ty rd.v R b eof HnWT Hb63 $$ [$Hdw $Heof $HR $HRs] as %n0 %e0 ⟨%k0, %Hk0, HR⟩
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc] as ⟨rpc, -⟩
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag] as ⟨rpc, -⟩
     · iframe rpc Hbag
       unfold rpcRespAnyP
       ileft; ipureintro; simp
@@ -440,7 +440,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     rw [Hrv2]
     wp_apply wp_Copy_Discard dw rd.ty rd.v R (b.drop kr) eof HnWT (by simp; omega)
       $$ [$Hdw $Heof $HR $HRs] as %n0 %e0 ⟨%k0, %Hk0, HR⟩
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc] as ⟨rpc, -⟩
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag] as ⟨rpc, -⟩
     · iframe rpc Hbag
       unfold rpcRespAnyP
       ileft; ipureintro; simp
