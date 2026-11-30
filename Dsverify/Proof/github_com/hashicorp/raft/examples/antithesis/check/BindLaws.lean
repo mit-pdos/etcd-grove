@@ -43,6 +43,23 @@ theorem logRO_nil : ⊢ logRO (GF := GF) slice.nil [] := by
   · iapply ownSlice_nil
   ipureintro; exact .nil
 
+/-- The nil slice holds no facts. -/
+theorem factsRO_nil : ⊢ factsRO (GF := GF) slice.nil [] := by
+  iunfold factsRO
+  iexists []
+  isplitr
+  · iapply ownSlice_nil
+  iapply BigSepL2.bigSepL2_nil.2
+  iempintro
+
+/-- The nil slice holds no votes. -/
+theorem votesRO_nil : ⊢ votesRO (GF := GF) slice.nil [] := by
+  iunfold votesRO
+  iexists []
+  isplitr
+  · iapply ownSlice_nil
+  ipureintro; exact .nil
+
 /-- Element `k` of a slice, as a points-to (to read a field of a struct element: split it with
 `typedPointsto_split`), with `k` in bounds. -/
 theorem sliceAt_elem {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (sl : GoSlice) (k : w64) (x : V)
