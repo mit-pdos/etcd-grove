@@ -193,14 +193,16 @@ def SimNode (S : State) (k : Nat) (i : SID) (v : NodeV) : Prop :=
   S.pending[k]? = some v.flight
 
 /-- **A fact of `msgs` is true of the protocol** (`σ`): an append request is a valid AppendEntries
-of its term's leader (`AEok`); a vote request is its candidate's recorded election; a grant is a
-recorded vote; an ack is a recorded acknowledgement to its term's leader; a TimeoutNow is from a
+of its term's leader (`AEok`); a vote request is from a server (2026-11-30, helper sa: was "its
+candidate's recorded election", `σ.cand c T = some (li, lt)`; `StartElection` adds the fact at the
+`stable.set CurrentTerm` report, before raft's `recordCand`, and no guard reads more than the fact's
+presence, `MayVote`); a grant is a recorded vote; an ack is a recorded acknowledgement to its term's leader; a TimeoutNow is from a
 node that has led. Pre-votes and pre-grants carry nothing the safety argument reads; their names
 are servers. -/
 def FactOk (σ : PState) (m : Fact) : Prop :=
   (∃ src dst T prev pt ents lci, m = aeFact src dst T prev pt ents lci ∧ σ.leader T = some src ∧
       dst ∈ σ.srvs ∧ AEok σ T prev pt ents lci) ∨
-  (∃ c T li lt, m = voteFactOf c T li lt ∧ σ.cand c T = some (li, lt)) ∨
+  (∃ c T li lt, m = voteFactOf c T li lt ∧ c ∈ σ.srvs) ∨
   (∃ j c T, m = grantFactOf j c T ∧ ∃ L b, σ.votes j T = some (c, L, b)) ∨
   (∃ j ℓ T k, m = ackFactOf j ℓ T k ∧ σ.leader T = some ℓ ∧ σ.acked j T k) ∨
   (∃ i j, m = { type := go!"timeoutnow", src := nameOf i, dst := nameOf j } ∧
@@ -214,11 +216,13 @@ nodes' views `V`:
 - every server's fields are its view's (`SimNode`), and its view's stores are raft's state: its log
   is `σ`'s (a log write's ghost step fires at its store commit, `core.logWin`), its term and vote at
   least `σ`'s (a term step fires at the `currentTerm` atomic's store, after the write: `TermPend`);
-- the facts of `msgs` are true of `σ` (`FactOk`), the leaders and votes are `σ`'s;
+- the facts of `msgs` are true of `σ` (`FactOk`), the leaders are `σ`'s, the votes `σ`'s or the
+  node's announced `LastVoteTerm` write (`SetVoteTerm` is taken at its report, raft's vote at its
+  commit; 2026-11-30, helper sa);
 - a term's leader log is `σ`'s, or `σ`'s with its leader's announced append (the checker's
   `LeaderAppend` is taken at the report, the ghost step at the store's commit);
 - the longest committed prefix seen (`chain`) is a prefix of `σ`'s committed log, and every
-  `termLen` entry a committed prefix of that term or earlier;
+  `termLen` entry within it and covered by a recorded commit of that term or earlier;
 - nothing is violated, and each node in `tn` has a TimeoutNow fact (never garbage, B 610).
 The pending request, the copies in flight (`done`) and the reports' tokens are `Sim`'s Iris part
 (the collector's invariant, design note §4); `TokOk` is their meaning in `S`. -/
@@ -229,11 +233,17 @@ structure Sim (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) : Pro
   term : ∀ i ∈ σ.srvs, σ.term i ≤ (V i).dur.term ∧ (σ.srv i).vterm ≤ (V i).dur.vterm
   facts : ∀ m ∈ S.msgs, FactOk σ m
   leaders : ∀ l ∈ S.leaders, ∃ (ℓ : SID) (T : Nat), l = ⟨nameOf ℓ, T⟩ ∧ σ.leader T = some ℓ
-  votes : ∀ v ∈ S.votes, ∃ (j c : SID) (T : Nat), v = ⟨nameOf j, T, nameOf c⟩ ∧ ∃ L b, σ.votes j T = some (c, L, b)
+  votes : ∀ v ∈ S.votes, ∃ (j c : SID) (T : Nat), v = ⟨nameOf j, T, nameOf c⟩ ∧
+    ((∃ L b, σ.votes j T = some (c, L, b)) ∨
+      ((V j).ann = some (.vterm T) ∧ (V j).dur.vcand = c ∧ σ.votes j T = none))
   ledLog : ∀ p ∈ S.ledLog, ∃ (ℓ : SID) (T : Nat), p.1 = T ∧ σ.leader T = some ℓ ∧
     (p.2 = logOf (σ.llog T) ∨ ∃ first es, (V ℓ).ann = some (.store first es) ∧
       p.2 = logOf (σ.llog T ++ es))
   chain : ∃ L, S.chain = logOf L ∧ L <+: σ.C
+  /-- (2026-11-30, helper sa) every commit summary `termLen[x] = len` is within `chain` and covered by
+  a recorded commit of a term `≤ x` (`BecomeLeader`'s `LeaderCompleteness` check reads it). -/
+  termLen : ∀ x ∈ S.termLen, x.2 ≤ (S.chain.length : Int) ∧
+    ∃ (T0 k' p : Nat), (T0 : Int) ≤ x.1 ∧ x.2 ≤ (k' : Int) ∧ σ.commits T0 k' p
   viol : S.viol = []
   tn : ∀ n ∈ S.tn, ∃ m ∈ S.msgs, m.type = go!"timeoutnow" ∧ m.dst = n
 
@@ -486,9 +496,9 @@ theorem violated_gc (S S' : State) (h : S.gc = .ok S') : violated S' = violated 
 theorem gc_keeps (S S' : State) (h : S.gc = .ok S') :
     S'.leaders = S.leaders ∧ S'.votes = S.votes ∧ S'.currentTerm = S.currentTerm ∧
     S'.log = S.log ∧ S'.role = S.role ∧ S'.pending = S.pending ∧ S'.commitIndex = S.commitIndex ∧
-    S'.chain = S.chain ∧ S'.viol = S.viol ∧ S'.tn = S.tn ∧ S'.cfg = S.cfg := by
+    S'.chain = S.chain ∧ S'.viol = S.viol ∧ S'.tn = S.tn ∧ S'.cfg = S.cfg ∧ S'.termLen = S.termLen := by
   rw [gc_frame S S' h]
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
 /-- `GC`'s leader logs are a sublist of the old ones (it drops the terms that are over). -/
 theorem gc_ledLog_sub (S S' : State) (h : S.gc = .ok S') : S'.ledLog ⊆ S.ledLog := by
@@ -587,7 +597,7 @@ theorem gc_keeps_timeoutnow (S S' : State) (h : S.gc = .ok S') (m : Fact) (hm : 
 /-- **`sim_gc.law` holds.** -/
 theorem sim_gc : sim_gc.law := by
   intro cfg S S' σ V hS hgc
-  obtain ⟨hL, hV, _hT, _hLog, _hR, _hP, _hC, hCh, hVi, hTn, hCfg⟩ := gc_keeps S S' hgc
+  obtain ⟨hL, hV, _hT, _hLog, _hR, _hP, _hC, hCh, hVi, hTn, hCfg, hTL⟩ := gc_keeps S S' hgc
   refine ⟨?_, violated_gc S S' hgc⟩
   have hfr := gc_frame S S' hgc
   constructor
@@ -604,6 +614,7 @@ theorem sim_gc : sim_gc.law := by
   · rw [hV]; exact hS.votes
   · intro p hp; exact hS.ledLog p (gc_ledLog_sub S S' hgc hp)
   · rw [hCh]; exact hS.chain
+  · rw [hTL, hCh]; exact hS.termLen
   · rw [hVi]; exact hS.viol
   · intro n hn
     rw [hTn] at hn

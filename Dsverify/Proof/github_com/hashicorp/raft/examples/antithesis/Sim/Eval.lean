@@ -364,16 +364,21 @@ theorem Sim.oneVotePerTerm {cfg : Config} {S : State} {σ : PState} {V : SID →
   intro a ha
   rw [List.all_eq_true]
   intro b hb
-  obtain ⟨j, c, T, rfl, L, bb, hT⟩ := h.votes a ha
-  obtain ⟨j', c', T', rfl, L', bb', hT'⟩ := h.votes b hb
+  obtain ⟨j, c, T, rfl, hT⟩ := h.votes a ha
+  obtain ⟨j', c', T', rfl, hT'⟩ := h.votes b hb
   by_cases e1 : nameOf j = nameOf j'
   · by_cases e2 : (T : Int) = T'
     · have e2' : T = T' := by exact_mod_cast e2
       subst e2'
       have e1' := nameOf_inj e1
       subst e1'
-      rw [hT] at hT'
-      cases hT'
+      have hcc : c = c' := by
+        rcases hT with ⟨L, bb, hT⟩ | ⟨_, hc, hn⟩ <;> rcases hT' with ⟨L', bb', hT'⟩ | ⟨_, hc', hn'⟩
+        · rw [hT] at hT'; cases hT'; rfl
+        · rw [hn'] at hT; cases hT
+        · rw [hn] at hT'; cases hT'
+        · rw [← hc, ← hc']
+      subst hcc
       simp
     · simp [e2]
   · simp [e1]
@@ -605,7 +610,7 @@ also allows, which stays). -/
 theorem tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
     (hP : PInv σ) (h : S.gc = .ok S') (tok : Tok) (ht : TokOk S tok) : TokOk S' tok := by
   have hfr := gc_frame S S' h
-  obtain ⟨_, _, hCT, _, _, _, hCI, _, _, _, hCfg⟩ := gc_keeps S S' h
+  obtain ⟨_, _, hCT, _, _, _, hCI, _, _, _, hCfg, _⟩ := gc_keeps S S' h
   have hpos : ∀ n, posN S' n = posN S n := by
     intro n; unfold posN State.pos; rw [hCfg]
   have hover : ∀ t, S'.over t = S.over t := by
@@ -993,7 +998,7 @@ stores are kept, an announced write is kept, and every node's fields are its new
 theorem Sim.frame {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → NodeV} (hS : Sim cfg S σ V)
     (hcfg : S'.cfg = S.cfg) (hmsgs : S'.msgs = S.msgs) (hlead : S'.leaders = S.leaders)
     (hvotes : S'.votes = S.votes) (hll : S'.ledLog = S.ledLog) (hchain : S'.chain = S.chain)
-    (hviol : S'.viol = S.viol)
+    (htl : S'.termLen = S.termLen) (hviol : S'.viol = S.viol)
     (htn : ∀ n ∈ S'.tn, n ∈ S.tn ∨ ∃ m ∈ S.msgs, m.type = go!"timeoutnow" ∧ m.dst = n)
     (hdur : ∀ j, (V' j).dur = (V j).dur) (hann : ∀ j w, (V j).ann = some w → (V' j).ann = some w)
     (hnodes : ∀ j ∈ σ.srvs, ∃ k, SimNode S' k j (V' j)) : Sim cfg S' σ V' where
@@ -1003,7 +1008,14 @@ theorem Sim.frame {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → No
   term := by intro j hj; rw [hdur]; exact hS.term j hj
   facts := by rw [hmsgs]; exact hS.facts
   leaders := by rw [hlead]; exact hS.leaders
-  votes := by rw [hvotes]; exact hS.votes
+  votes := by
+    rw [hvotes]
+    intro v hv
+    obtain ⟨j, c, T, h1, h2⟩ := hS.votes v hv
+    refine ⟨j, c, T, h1, ?_⟩
+    rcases h2 with h2 | ⟨a, b, c'⟩
+    · exact Or.inl h2
+    · exact Or.inr ⟨hann j _ a, by rw [hdur]; exact b, c'⟩
   ledLog := by
     intro p hp
     rw [hll] at hp
@@ -1013,6 +1025,7 @@ theorem Sim.frame {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → No
     · exact Or.inl h3
     · exact Or.inr ⟨first, es, hann ℓ _ ha, he⟩
   chain := by rw [hchain]; exact hS.chain
+  termLen := by rw [htl, hchain]; exact hS.termLen
   viol := by rw [hviol]; exact hS.viol
   tn := by
     intro n hn

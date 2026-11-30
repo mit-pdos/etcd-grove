@@ -95,6 +95,7 @@ theorem sim_roleOther : sim_roleOther.law := by
     · rfl
     · rfl
     · rfl
+    · rfl
     · intro n hn'
       by_cases hc : r = candidate
       · simp only [hc, ↓reduceIte] at hn'
@@ -196,6 +197,7 @@ theorem sim_noStep : sim_noStep.law := by
     unfold HraftCheck.violated at h ⊢
     exact h
   · apply Sim.frame hS1
+    · rfl
     · rfl
     · rfl
     · rfl

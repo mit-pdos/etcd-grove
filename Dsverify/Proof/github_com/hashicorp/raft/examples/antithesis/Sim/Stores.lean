@@ -151,6 +151,7 @@ theorem sim_stableSetAdopt : sim_stableSetAdopt.law := by
   · rfl
   · rfl
   · rfl
+  · rfl
   · intro n hn'; exact Or.inl hn'
   · exact annV_dur V i _
   · exact annV_ann _ hann
@@ -250,6 +251,7 @@ theorem sim_stableSetVoteCand : sim_stableSetVoteCand.law := by
     (Int.lt_irrefl _)
   refine ⟨_, _, hst, violated_keep hS1.violated rfl rfl rfl, ?_⟩
   apply Sim.frame hS1
+  · rfl
   · rfl
   · rfl
   · rfl
