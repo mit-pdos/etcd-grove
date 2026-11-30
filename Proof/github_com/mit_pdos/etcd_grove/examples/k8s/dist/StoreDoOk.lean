@@ -154,6 +154,30 @@ theorem storeDoOk_of_Do (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) 
     iapply storeDoPost_intro
     iframe Hp Htt
 
+/-- **The contract for `StoreCodec()`'s codec**: `storeDoOk_of_Do` with `doCodecOk` from `StoreCodec.spec` (its
+codec is the store service's for every slot update, here `storeUpdD γ γl γp g0 factsOf srvOk`). -/
+theorem storeDoOk_of_StoreCodec [github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
+    (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := SOut))
+    (wp_StoreCodec : StoreCodec.spec (GF := GF) (hG := hG))
+    (c : StoreCfg GF DObj) (g0 : HSt) (γ : KNames) (γl γp : GName) (addrsL : List GoString)
+    (factsOf : Input → SOut → IProp GF) (srvOk : Input → GoInterface → SOut → IProp GF)
+    (Hsrv : ∀ x oc o, srvOk x oc o ⊢ srvAnsOk c g0 x oc o)
+    (Hunk : ∀ x o, factsOf x o ⊢ ⌜SOut.isUnk o = true⌝ -∗ soFacts c g0 x (ouOf x) o)
+    (Hbud : ∀ a ∈ addrsL, ρ.bud a = none) :
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.dist ∗
+        isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote ∗
+        mapCtx (Gg := hG.goose_globalGS) (I := Input) ∗
+        ([∗list] a ∈ addrsL, svcAddr (Gg := hG.goose_globalGS)
+          (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)).toRSvc a) ∗
+        pendCtxD γ γl γp g0 }}
+      (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreCodec)) (Val #()))
+    {{ (cd : github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec), RET #cd;
+        storeDoOk c g0 (pendDLib γl g0) pendDE addrsL cd }} := by
+  iintro %Φ ⟨#Hinitd, #Hinit, #Hm, #Has, #Hinv⟩ HΦ
+  wp_apply wp_StoreCodec (storeUpdD γ γl γp g0 factsOf srvOk) as %cd #Hcd
+  iapply HΦ
+  iapply (storeDoOk_of_Do wp_Do c g0 γ γl γp addrsL cd factsOf srvOk Hsrv Hunk Hbud) $$ Hinit Hm Has Hinv Hcd
+
 end proof
 
 end k8s_dist

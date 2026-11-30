@@ -483,3 +483,42 @@ step precedes `Do.spec_svc`'s choice, and `Do.spec_svc`'s choice `∀ known bs, 
    `ou := ouOf x`; `wp_apply wp_Do (storeSvc U) a _ x (fun o => ∃ oc, srvOk x oc o ∗ K oc) (K (ouOf x)) (factsOf x)`;
    the read's `□ upd` by `storeUpdD_read`; posts by `storeDo_post_known`/`storeDo_post_unk`, framing `threadTok`.
    Then a `StoreCodec()` corollary (`doCodecOk` from `StoreCodec.spec`).
+
+## K10-13 (2026-11-30): fix (B) and `storeDoOk` from `Do` (K10-9's chain closed)
+
+Fix (B), decided by etcd-grove-03 (not (A): `storeDoOk`'s and `RunStore.spec`'s texts unchanged). `Do.spec_svc`'s choice
+premise (`Net/Spec/.../lib/remote/Do.lean`):
+- before: `(∀ (known : Bool) (bs : List w8), |={⊤}=> if known then (∃ Φb, S.upd i Φb ∗ (∀ o, ⌜S.encOut o = bs ∧
+  S.isUnk o = false⌝ -∗ Φb o -∗ £ 1 ={⊤}=∗ Φ o)) else (Ψ ∗ S.upd i Fu))`;
+- after: `(∀ (known : Bool) (bs : List w8), £ 1 -∗ |={⊤}=> if known then … else (Ψ ∗ S.upd i Fu))` (the rest unchanged).
+
+`Do.lean`: `wp_auto_lc 1` before the two `NewProph` calls, its `Hlc1` passed to `imod Hch`; `Do.wp_proof` (the `RBase`
+instance) drops the credit (`iintro %known %bs -`). `Do.spec`'s text unchanged. Built on fk-lean1 (commit 823a7b3b62,
+`lake build` of `etc/importers.py --leaves` of both Do files plus `StoreDo`, exit 0): remote's `Link`, `counter`'s
+`Linked`/`TopLevelRobustness`, etcd-dist's and kvremote's `TopLevelRobustness`, the nine dsverify net kits'
+`TopLevelRobustness`.
+
+`Proof/.../k8s/dist/StoreDoOk.lean` (defs tier; checks with `-a`):
+- `storeDoPost c g0 x oc v` (`storeDoOk`'s post, by definition), `storeDoPost_intro` (from `storeDo_post_*`'s form and
+  `threadTok`);
+- `storeDoOk_of_Do (wp_Do : Do.spec_svc) c g0 γ γl γp addrsL cd factsOf srvOk Hsrv Hunk Hbud : ⊢ isPkgInit remote -∗
+  mapCtx (I := Input) -∗ ([∗list] a ∈ addrsL, svcAddr (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)).toRSvc a) -∗
+  pendCtxD γ γl γp g0 -∗ doCodecOk (storeSvc (storeUpdD …)) cd -∗ storeDoOk c g0 (pendDLib γl g0) pendDE addrsL cd`, with
+  `Hsrv : ∀ x oc o, srvOk x oc o ⊢ srvAnsOk c g0 x oc o`, `Hunk : ∀ x o, factsOf x o ⊢ ⌜SOut.isUnk o = true⌝ -∗ soFacts c
+  g0 x (ouOf x) o`, `Hbud : ∀ a ∈ addrsL, ρ.bud a = none`. Proof: `pendD_choice` with `K oc := ∀ v, storeDoPost c g0 x oc v
+  -∗ Φ' #v` and the choice's credit; the read's `□ upd` by `storeUpdD_read`; posts by `storeDo_post_known`/`_unk`.
+- `storeDoOk_of_StoreCodec [k8s.dist.Assumptions] (wp_Do) (wp_StoreCodec : StoreCodec.spec) … : {{ isPkgInit k8s.dist ∗
+  isPkgInit remote ∗ mapCtx ∗ [∗list] svcAddr … ∗ pendCtxD γ γl γp g0 }} StoreCodec #() {{ cd, RET #cd; storeDoOk c g0
+  (pendDLib γl g0) pendDE addrsL cd }}`.
+
+Forms decided: the final theorem in a module of its own (`StoreDoOk.lean`, beside `StoreDo.lean`: it imports `Do`'s and
+`StoreCodec`'s specs); its resources as wands (all persistent); `Hbud` pure (`budUnits_none`).
+
+### Handoff K10-13 (START HERE)
+
+1. Done: fix (B) (823a7b3b62), `storeDoOk_of_Do` and `storeDoOk_of_StoreCodec` (`StoreDoOk.lean`). Nothing links them yet.
+2. Next: discharge the named hypotheses where the deployment is assembled: `Hsrv`/`Hunk` from the server side (K10-4's
+   stronger `Serve` post; `Hsrv` is trivial if `srvOk := srvAnsOk c g0`), `Hbud` (the store addresses' budgets unlimited),
+   `svcAddr` of each store address at `storeSvc (storeUpdD …)` (the store nodes' `Serve`), `pendCtxD` (`pendD_alloc`),
+   `mapCtx`; then feed `storeDoOk` to `RunStore.spec` (`DispatchDefs`' `storeDoOk c (seedSharedL r1 r2) libState E addrsL
+   cd`: `libState := pendDLib γl g0`, `E := pendDE`) in k8s/dist's linking module.
