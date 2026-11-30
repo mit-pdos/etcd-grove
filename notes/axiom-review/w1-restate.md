@@ -789,8 +789,8 @@ proofs that destructure the stop facts with lean's extra `σ.b ≤` component.
 
 **Next:** (1) when the coordinator says gap1c's gates are done, seed `.lake/build` from
 `/shared/etcd-grove-gap1c/.lake/build` (`cp -a`, never `-al`; `df -h /shared` ≥ 40 GB first). (2) Rerun
-`etc/gen-link.py` (all modes, `LAKE_OPTS=--packages=/shared/tmp/manifest-f5be.json`) and `etc/goose.py --check`
-(its run in phase 1: see the report). (3) Build the WAL/W1 leaves (W1-S's target lists `/shared/tmp/w1-s/batch3.txt`,
+`etc/gen-link.py` (all modes, `LAKE_OPTS=--packages=/shared/tmp/manifest-f5be.json`) (`etc/goose.py --check --perennial /shared/perennial-f5be43244`
+passed in phase 1: 77 translations up to date, go.mod pins consistent). (3) Build the WAL/W1 leaves (W1-S's target lists `/shared/tmp/w1-s/batch3.txt`,
 `batch5.txt`, plus WAL `Link`, WalTester `TopLevel*`, etcdserver `Link`, raft `Link`) with
 `--packages=/shared/tmp/manifest-f5be.json` via `/shared/tmp/build-slot.sh`; fix. (4) W1 step 2 (§20 plan: the
 `Type` field proved, option (a)); note row 3's drop records now sit in the reader's fold.
