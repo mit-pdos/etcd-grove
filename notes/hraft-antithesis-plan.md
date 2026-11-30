@@ -177,3 +177,9 @@ examples/antithesis/TopLevelRobustness.lean`, its header the packet; sent for th
 - **Runs** (`examples/dsverify/hraftantithesis`, `ANT_VERIFIED=1`: the verified `Server`, no kills;
   network faults on): 40 runs (3/5 servers, pre-vote on/off, 400 operations per client), 861k events,
   the live Go checker accepted every report, porcupine passed, and **TLC accepted all 40 streams**.
+  After the role races' fix (C1/C2, `notes/hraft-antithesis-h2-refinement.md` §0; the program as it now
+  stands): 60 runs, 1,222,076 events, every run passed (live checker and porcupine), **TLC accepted all
+  60** (streams on the VM, `/opt/i68h2-streams`).
+- **The refinement** (`notes/hraft-antithesis-h2-refinement.md`, `Sim/Defs.lean`): stability holds;
+  the missing facts are raft-side, hooks R1-R6 (approved by the coordinator as proof-internal, on the
+  condition that no theorem's statement text changes), a separate helper round.
