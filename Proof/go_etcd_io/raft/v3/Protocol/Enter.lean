@@ -754,6 +754,14 @@ theorem AcksEvs_add (X : DurMaps) (p : Prom) : AcksEvs X → AcksEvs (X.add p) :
       · cases Hm; exact absurd rfl Hk
   | camp T F k => exact H t i Hm
 
+/-- (2026-11-30, #66/#67 S0) The acknowledgements of the maps under a pending list without any
+(`durPersR`'s): `AcksEvs` of the virtual maps gives it of the maps. -/
+theorem AcksEvs_of_virt (X : DurMaps) (π : List Prom) :
+    (∀ p ∈ π, p.isAck = false) → AcksEvs (virt X π) → AcksEvs X := by
+  intro Hna H t i Hi
+  have Hv := H t i ((virt_evs_prefix X π).subset Hi)
+  rwa [virt_acks_noAck X π Hna] at Hv
+
 theorem EvSorted_prefix (L1 L2 : List Aev) : L1 <+: L2 → EvSorted L2 → EvSorted L1 := by
   intro Hp H p1 p2 e1 e2 Hlt H1 H2
   obtain ⟨t, rfl⟩ := Hp
@@ -983,17 +991,17 @@ variable [CrashGS GF] in
 against the slot's by `Hag`, from a resource `R`. In `raft_enter`, `R` is the live generation's view
 with the crash token; in `raft_crash_enter`, the slot's generation itself, out of the arm's crash
 invariant. -/
-theorem raft_enter_core (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (g n : Nat)
+theorem raft_enter_coreR (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (g n : Nat)
     (S' : RaftState) (W : DurMaps) (R : IProp GF)
     (HsE : (↑(slotN γ id) : CoPset) ⊆ E) (HlE : (↑(raftLogN γ) : CoPset) ⊆ E \ ↑(slotN γ id))
     (Hag : ∀ (γs : SlotNames) (g0 : Nat), γ.reSlot !! id = some γs →
       ⊢ R -∗ ghostVar γs.2.2 (1 : Qp).half g0 ={E \ ↑(slotN γ id)}=∗
         R ∗ ghostVar γs.2.2 (1 : Qp).half g0 ∗ ⌜g = g0⌝) :
-    ⊢ R -∗ ownDurGhost (GF := GF) γ id S -∗ pendBatchAt γ id g n S' W -∗ slotHeadW γ id g n ={E}=∗
+    ⊢ R -∗ ownDurGhostR (GF := GF) γ id S -∗ pendBatchAt γ id g n S' W -∗ slotHeadW γ id g n ={E}=∗
       R ∗ ownDurGhost γ id S' ∗ slotHeadW γ id g (n + 1) ∗ durFrags γ id W := by
   iintro HR Hdur Hpend #Hhd
-  unfold ownDurGhost
-  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv⟩
+  unfold ownDurGhostR ownDurGhost
+  icases Hdur with ⟨%E1, Hsh1, #HdpR, #Hsinv⟩
   iunfold pendBatchAt at Hpend
   icases Hpend with ⟨%γs, %Ep, %Hγs, Hpf, #Hbo⟩
   ihave #Hsi := Hsinv
@@ -1021,10 +1029,13 @@ theorem raft_enter_core (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState)
   simp only at HW Hfresh
   icases durShares_agree γ id _ _ E0 E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
   subst HE1
-  ihave #Hdp0 := Hdp
+  -- (2026-11-30, S0) the durable state's invariants over the entered maps with its pending
+  -- promises entered, none an acknowledgement: the entered maps' acknowledgements
+  iunfold durPersR at HdpR
+  icases HdpR with ⟨%πp, %Hπp, -, #Hdp0⟩
   iunfold durPers at Hdp0
   icases Hdp0 with ⟨%kd, %fp0, %Hp0, -, -, -, -, -, -, -, -, -, #Hci, -⟩
-  have Hae : AcksEvs E0 := Hp0.2.2.2.1.2.2
+  have Hae : AcksEvs E0 := AcksEvs_of_virt E0 πp Hπp.2 Hp0.2.2.2.1.2.2
   ihave #Hdp'' := Hdp'
   iunfold durPers at Hdp''
   icases Hdp'' with ⟨%kd', %fp', %Hp', -, -, -, -, -, -, -, -, -, -, #HaiW⟩
@@ -1055,16 +1066,30 @@ theorem raft_enter_core (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState)
   iexact HfrW
 
 variable [CrashGS GF] in
+/-- `raft_enter_coreR` from the durable half with no promise pending. -/
+theorem raft_enter_core (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (g n : Nat)
+    (S' : RaftState) (W : DurMaps) (R : IProp GF)
+    (HsE : (↑(slotN γ id) : CoPset) ⊆ E) (HlE : (↑(raftLogN γ) : CoPset) ⊆ E \ ↑(slotN γ id))
+    (Hag : ∀ (γs : SlotNames) (g0 : Nat), γ.reSlot !! id = some γs →
+      ⊢ R -∗ ghostVar γs.2.2 (1 : Qp).half g0 ={E \ ↑(slotN γ id)}=∗
+        R ∗ ghostVar γs.2.2 (1 : Qp).half g0 ∗ ⌜g = g0⌝) :
+    ⊢ R -∗ ownDurGhost (GF := GF) γ id S -∗ pendBatchAt γ id g n S' W -∗ slotHeadW γ id g n ={E}=∗
+      R ∗ ownDurGhost γ id S' ∗ slotHeadW γ id g (n + 1) ∗ durFrags γ id W := by
+  iintro HR Hdur Hpend Hhd
+  iapply raft_enter_coreR E γ id S g n S' W R HsE HlE Hag $$ HR [Hdur] Hpend Hhd
+  iapply ownDurGhost_R $$ Hdur
+
+variable [CrashGS GF] in
 /-- **Entering the queue's head** (the client's *enter*, under the node's generation; 2026-11-27, B2:
 the batches of a generation enter in order, `slotHeadW`): its promises minted
 in order in the authorities (`vote_insert`, `ghost_map_insert_persist` of the acknowledgements,
 campaign records and vote-time logs, the event history's appends), from their justifications; the
 durable half moved to the batch's state; the batch's fragments out, which discharge its drained
 messages' wands; the receipt that it is entered. -/
-theorem raft_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames) (q : Qp)
+theorem raft_enterQR (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames) (q : Qp)
     (g n : Nat) (S' : RaftState) (W : DurMaps) :
     ↑(raftN γ) ⊆ E →
-    ⊢ notCrashed -∗ ownDurGhost (GF := GF) γ id S -∗ genView γ id x q g -∗ pendBatchAt γ id g n S' W -∗
+    ⊢ notCrashed -∗ ownDurGhostR (GF := GF) γ id S -∗ genView γ id x q g -∗ pendBatchAt γ id g n S' W -∗
       slotHeadW γ id g n ={E}=∗
       notCrashed ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotHeadW γ id g (n + 1) ∗
         durFrags γ id W := by
@@ -1078,7 +1103,7 @@ theorem raft_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x 
     have h1 := nclose_subseteq (raftN γ .@ "slot") id p h
     exact ndot_ne_disjoint (raftN γ) (show "log" ≠ "slot" by decide) p ⟨hp, h1⟩
   iintro Hnc Hdur Hlive Hpend #Hhd
-  imod raft_enter_core E γ id S g n S' W iprop(notCrashed ∗ genView γ id x q g) HsE HlE
+  imod raft_enter_coreR E γ id S g n S' W iprop(notCrashed ∗ genView γ id x q g) HsE HlE
       (fun γs g0 Hγs => by
         iintro ⟨Hnc, Hlive⟩ Hg0
         imod genView_slot_agree (E \ ↑(slotN γ id)) γ id x q g g0 γs Hγs
@@ -1092,8 +1117,41 @@ theorem raft_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x 
   iframe Hnc Hdur Hlive Hhd' Hfr
 
 variable [CrashGS GF] in
+/-- `raft_enterQR` from the durable half with no promise pending. -/
+theorem raft_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames) (q : Qp)
+    (g n : Nat) (S' : RaftState) (W : DurMaps) :
+    ↑(raftN γ) ⊆ E →
+    ⊢ notCrashed -∗ ownDurGhost (GF := GF) γ id S -∗ genView γ id x q g -∗ pendBatchAt γ id g n S' W -∗
+      slotHeadW γ id g n ={E}=∗
+      notCrashed ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotHeadW γ id g (n + 1) ∗
+        durFrags γ id W := by
+  intro HE
+  iintro Hnc Hdur Hlive Hpend Hhd
+  iapply raft_enterQR E γ id S x q g n S' W HE $$ Hnc [Hdur] Hlive Hpend Hhd
+  iapply ownDurGhost_R $$ Hdur
+
+variable [CrashGS GF] in
 /-- **Entering a batch** (the synchronous client's *enter*): `raft_enterQ` on the generation's one
 batch; the generation's queue free again. -/
+theorem raft_enterR (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames) (q : Qp)
+    (g : Nat) (S' : RaftState) (W : DurMaps) :
+    ↑(raftN γ) ⊆ E →
+    ⊢ notCrashed -∗ ownDurGhostR (GF := GF) γ id S -∗ genView γ id x q g -∗ pendBatch γ id g S' W ={E}=∗
+      notCrashed ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotFree γ id g ∗ durFrags γ id W := by
+  intro HE
+  iintro Hnc Hdur Hlive Hpend
+  unfold pendBatch
+  icases Hpend with ⟨%n, Hpa, #Hhd, Htl⟩
+  imod raft_enterQR E γ id S x q g n S' W HE $$ Hnc Hdur Hlive Hpa Hhd
+    with ⟨Hnc, Hdur, Hlive, #Hhd', #Hfr⟩
+  imodintro
+  iframe Hnc Hdur Hlive Hfr
+  unfold slotFree
+  iexists n + 1
+  iframe Htl Hhd'
+
+variable [CrashGS GF] in
+/-- `raft_enterR` from the durable half with no promise pending. -/
 theorem raft_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames) (q : Qp)
     (g : Nat) (S' : RaftState) (W : DurMaps) :
     ↑(raftN γ) ⊆ E →
@@ -1101,15 +1159,8 @@ theorem raft_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x :
       notCrashed ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotFree γ id g ∗ durFrags γ id W := by
   intro HE
   iintro Hnc Hdur Hlive Hpend
-  unfold pendBatch
-  icases Hpend with ⟨%n, Hpa, #Hhd, Htl⟩
-  imod raft_enterQ E γ id S x q g n S' W HE $$ Hnc Hdur Hlive Hpa Hhd
-    with ⟨Hnc, Hdur, Hlive, #Hhd', #Hfr⟩
-  imodintro
-  iframe Hnc Hdur Hlive Hfr
-  unfold slotFree
-  iexists n + 1
-  iframe Htl Hhd'
+  iapply raft_enterR E γ id S x q g S' W HE $$ Hnc [Hdur] Hlive Hpend
+  iapply ownDurGhost_R $$ Hdur
 
 /-- (stage II helper) **`durPers` re-based** at a base `b` within `S`'s log and a lower commit `c`:
 the same full log, cut at `b` (`fp ++ S.entsFrom b`), with `S.commit`'s certificate lowered to `c`
@@ -1377,22 +1428,21 @@ theorem restart_ack_one (γ : RaftNames) (S : RaftState) (F : List EntryM) (b : 
 stored commit `c` agrees with the restarted log -- above `S.commit` by `durPers`, in
 `(c, S.commit]` by Leader Completeness (the committed prefix is in the log of `S.term`'s leader,
 which the acknowledgement's `ackInF`, kept by `durPers`, names: repair 1, 2026-11-01). -/
-theorem durPers_restart_acks (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (Ed : DurMaps)
+theorem durPers_restart_acksA (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (Ed : DurMaps)
     (b : entryID) (c : w64) :
     ↑(raftN γ) ⊆ E →
     uint.Z S.base.index' ≤ uint.Z b.index' → uint.Z b.index' ≤ uint.Z c →
     uint.Z c ≤ uint.Z S.commit →
     plogTermAt S.base S.ents b.index' = some b.term' →
-    ⊢ durPers (GF := GF) γ id S Ed -∗ durFrags γ id Ed ={E}=∗
+    ⊢ durPers (GF := GF) γ id S Ed -∗ ([∗map] k ↦ _u ∈ Ed.acks, ackInF γ k.1 k.2) ={E}=∗
       [∗map] k ↦ _u ∈ Ed.acks, ∀ (_ : k.1 = S.term ∧ uint.Z c < uint.Z k.2),
         ackAgree γ b (S.entsFrom b) k.1 k.2 := by
   intro HE Hb1 Hb2 Hb3 Hbt
   have HlE : (↑(raftLogN γ) : CoPset) ⊆ E := raftLogN_of HE
-  iintro #Hd #Hfr
+  iintro #Hd #Hai
   iunfold durPers at Hd
-  icases Hd with ⟨%kd, %fp0, %Hp, #HrS, -, #Hfp0, -, -, -, #Hag, #Hci, -, #Hinv, #HaiW⟩
+  icases Hd with ⟨%kd, %fp0, %Hp, #HrS, -, #Hfp0, -, -, -, #Hag, #Hci, -, #Hinv, -⟩
   obtain ⟨-, -, -, -, HfullS, HwfS, -, HsC, HcL⟩ := Hp
-  ihave #Hai := HaiW $$ Hfr
   obtain ⟨fpb, Hfb, Hfeq⟩ := entsFrom_full S fp0 b HfullS HwfS Hb1 Hbt
   have HwF : PlogWf base0 (fp0 ++ S.ents) := full_wf _ _ _ HfullS HwfS
   ihave #HrF := logRecs_full γ S.base fp0 S.ents HfullS $$ Hfp0 HrS
@@ -1434,6 +1484,26 @@ theorem durPers_restart_acks (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftS
   · inext; unfold raftLogInvBody; iexists l; iframe Hauth Hjust Htbl Hwt Hrest
   imodintro
   iexact Hres
+
+
+/-- `durPers_restart_acksA`, the acknowledgements' leaders from the maps' fragments (`durPers`'
+wand). -/
+theorem durPers_restart_acks (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (Ed : DurMaps)
+    (b : entryID) (c : w64) :
+    ↑(raftN γ) ⊆ E →
+    uint.Z S.base.index' ≤ uint.Z b.index' → uint.Z b.index' ≤ uint.Z c →
+    uint.Z c ≤ uint.Z S.commit →
+    plogTermAt S.base S.ents b.index' = some b.term' →
+    ⊢ durPers (GF := GF) γ id S Ed -∗ durFrags γ id Ed ={E}=∗
+      [∗map] k ↦ _u ∈ Ed.acks, ∀ (_ : k.1 = S.term ∧ uint.Z c < uint.Z k.2),
+        ackAgree γ b (S.entsFrom b) k.1 k.2 := by
+  intro HE Hb1 Hb2 Hb3 Hbt
+  iintro #Hd #Hfr
+  ihave #Hd' := Hd
+  iunfold durPers at Hd'
+  icases Hd' with ⟨%kd, %fp0, -, -, -, -, -, -, -, -, -, -, -, #HaiW⟩
+  ihave #Hai := HaiW $$ Hfr
+  iapply durPers_restart_acksA E γ id S Ed b c HE Hb1 Hb2 Hb3 Hbt $$ Hd Hai
 
 variable [CrashGS GF] in
 /-- (stage II helper) Every key of a map whose fragments carry `campKey` is an entered campaign's
@@ -1491,7 +1561,7 @@ generation and its free queue slot. Amendment 1: the bootstrap log within the du
 (2026-11-26, #33 parity B1: `S.last`; until then within the stored commit, which now only a traced
 cluster needs). (2026-11-22, ledger `RestartNode`) The accessor (the client's update) is given the generation's
 `notCrashed` and gives it back, so that it may open a crash invariant. -/
-theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : CrashNames)
+theorem raft_restart_core (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : CrashNames)
     (b : entryID) (c : w64) (Φ : RaftState → Prop) (R : RaftState → IProp GF) :
     ↑(raftN γ) ⊆ E →
     γ.reDyn.isSome = md →
@@ -1502,8 +1572,9 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
       ((γ.reBoot.length : Int) ≤ uint.Z c ∨ γ.reBoot.length ≤ S.last)) →
     (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z c) →
     ⊢ notCrashed -∗ raftArmed (GF := GF) γ id x -∗
-      (notCrashed -∗ |={E \ ↑(slotN γ id), ∅}=> ∃ S, ownDurGhost γ id S ∗ ⌜Φ S⌝ ∗
-        (ownDurGhost γ id S ={∅, E \ ↑(slotN γ id)}=∗ notCrashed ∗ R S)) ={E}=∗
+      (notCrashed -∗ |={E \ ↑(slotN γ id), ∅}=> ∃ S Ed, durShares γ id (1 : Qp).half Ed ∗
+        durPersR γ id S Ed ∗ slotInv γ id ∗ ⌜Φ S⌝ ∗
+        (durShares γ id (1 : Qp).half Ed ={∅, E \ ↑(slotN γ id)}=∗ notCrashed ∗ R S)) ={E}=∗
       notCrashed ∗ ∃ S, ⌜Φ S⌝ ∗ R S ∗ ownRaftGhost γ id (restartP S b c) md ∗
         ∃ g, genView γ id x 1 g ∗ slotFree γ id g ∗
         -- (2026-11-02, stage II (p)) the restarted log is `S`'s full log (`durFull_rebase`;
@@ -1555,12 +1626,16 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
   · unfold cview; iexists x; iframe Hinv Hxq
   -- the durable half, through the accessor (the client's update: `RestartNode`'s), while the slot
   -- is open
-  imod Hacc $$ Hnc with ⟨%S, Hdur, %HS, Hcl⟩
+  imod Hacc $$ Hnc with ⟨%S, %E1, Hsh1, #HdpR, #Hsinv1, %HS, Hcl⟩
   obtain ⟨Hb1, Hb2, Hb3, Hbt, HbL⟩ := HΦ S HS
-  unfold ownDurGhost
-  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1⟩
   icases durShares_agree γ id _ _ V E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
   subst HE1
+  -- (2026-11-30, #66/#67 S0) the durable invariants over the entered maps with the pending
+  -- promises `πp` entered (no acknowledgement among them): the volatile half restarts with them
+  -- pending (`πc = πp`), nothing minted
+  iunfold durPersR at HdpR
+  icases HdpR with ⟨%πp, %Hπp, #Hjp, #Hdp⟩
+  obtain ⟨Hfp, Hna⟩ := Hπp
   -- the leader-side keys: entered campaigns' terms
   icases keys_camps γ id _ V (fun t (x : TermRec) => iprop(t ↪[γm]□ x)) terms $$ [$Hsh1 $Htf]
     with ⟨Hsh1, %Ktm⟩
@@ -1570,9 +1645,8 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     with ⟨Hsh1, %Kln⟩
   icases keys_camps γ id _ V (fun t (x : GName) => iprop(t ↪[γq]□ x)) rqm $$ [$Hsh1 $Hqf]
     with ⟨Hsh1, %Kqn⟩
-  ihave #HI1r := durFull_rebase γ id S V b Hb1 Hbt $$ Hdp
-  imod Hcl $$ [Hsh1] with ⟨Hnc, HR⟩
-  · iexists V; iframe Hsh1 Hdp Hsinv1
+  ihave #HI1r := durFull_rebase γ id S (virt V πp) b Hb1 Hbt $$ Hdp
+  imod Hcl $$ Hsh1 with ⟨Hnc, HR⟩
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
     unfold slotBody
@@ -1580,7 +1654,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     iframe Hsh0 Hfr0 Hai0 Hav Hv0 Hg0 Hq
     ipureintro; exact ⟨Hγs, Hok⟩
   -- the durable invariants, re-based at `b` and `c`
-  icases durPers_rebase γ id S V b c Hb1 Hb2 Hb3 Hbt $$ Hdp with
+  icases durPers_rebase γ id S (virt V πp) b c Hb1 Hb2 Hb3 Hbt $$ Hdp with
     ⟨%kd, %fp, %Hp, #Hrb, #Hbb, #Hfp, #Hvl, #Hhs, #Hkl, #Hci, #Hcm, -⟩
   obtain ⟨Hvh, Hak, Hcp, Hev, HfB, Hwfb, Hterms_le, HcL⟩ := Hp
   -- (2026-11-26, #33 parity B1) the restored full log is `S`'s, so it starts with the bootstrap log
@@ -1598,7 +1672,9 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     have := uint_nat_eq S.base.index'
     rcases HbL with HbL | HbL <;> omega
   iclear HrFb
-  imod durPers_restart_acks E γ id S V b c HE Hb1 Hb2 Hb3 Hbt $$ Hdp Hfr0 with #Hacks
+  have Hacks_eq : (virt V πp).acks = V.acks := virt_acks_noAck V πp Hna
+  imod durPers_restart_acksA E γ id S (virt V πp) b c HE Hb1 Hb2 Hb3 Hbt $$ Hdp [] with #Hacks
+  · rw [Hacks_eq]; iexact Hai0
   imod rdCred_zero (GF := GF) γ with Hcr0
   have Hterm : (restartP S b c).term = S.term := rfl
   have Hrole : (restartP S b c).role = .follower := rfl
@@ -1621,13 +1697,12 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     · unfold slotFree slotTail; iexists n; iframe Hhd; iexists γs; iframe Hfr; ipureintro; exact Hγs
     iexact HI1r
   unfold ownRaftGhost
-  iexists γs, V, [], kd
-  simp only [virt_nil]
+  iexists γs, V, πp, kd
   isplitr; · ipureintro; exact Hγs
   isplitr; · iexact Hsinv
   isplitl [Hvirt]; · iexact Hvirt
-  isplitr; · unfold promsJust; iapply (BigSepL.bigSepL_nil).2; iempintro
-  isplitr; · ipureintro; exact PromsFresh_nil V
+  isplitr; · iexact Hjp
+  isplitr; · ipureintro; exact Hfp
   isplitr; · ipureintro; exact Hnz
   isplitr
   · ipureintro; unfold VoteHistOk; rw [Hterm, Hvote]; exact Hvh
@@ -1644,7 +1719,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     iframe Hterms Hwins Htf Hwf Hcinv
     isplitr; · ipureintro; exact Htm
     isplitr
-    · ipureintro; intro t ht; exact key_ok_follower S V _ t Hcp Hterm Hrole (Ktm t ht)
+    · ipureintro; intro t ht; exact key_ok_follower S (virt V πp) _ t Hcp Hterm Hrole (virt_camps_isSome V πp t (Ktm t ht))
     isplitr; · unfold leadLogOwn; rw [Hrole]; iempintro
     isplitr; · ipureintro; intro k hk; rw [Hterm]; exact Hak k hk
     isplitr
@@ -1673,7 +1748,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
       rw [Hbnd]; iexact Hhs
     isplitr; · ipureintro; exact Hwn
     isplitr
-    · ipureintro; intro t ht; exact key_ok_follower S V _ t Hcp Hterm Hrole (Kwn t ht)
+    · ipureintro; intro t ht; exact key_ok_follower S (virt V πp) _ t Hcp Hterm Hrole (virt_camps_isSome V πp t (Kwn t ht))
     isplitr
     · unfold klOk
       cases kd with
@@ -1702,7 +1777,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     iframe Hlcm Hlf
     isplitr; · ipureintro; exact Hln
     isplitr
-    · ipureintro; intro t ht; exact key_ok_follower S V _ t Hcp Hterm Hrole (Kln t ht)
+    · ipureintro; intro t ht; exact key_ok_follower S (virt V πp) _ t Hcp Hterm Hrole (virt_camps_isSome V πp t (Kln t ht))
     unfold lcmLead; rw [Hrole]; iempintro
   isplitl [Hrqm Hcr0]
   · unfold rdOwn
@@ -1710,7 +1785,7 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     iframe Hrqm Hqf Hrci
     isplitr; · ipureintro; exact Hqn
     isplitr
-    · ipureintro; intro t ht; exact key_ok_follower S V _ t Hcp Hterm Hrole (Kqn t ht)
+    · ipureintro; intro t ht; exact key_ok_follower S (virt V πp) _ t Hcp Hterm Hrole (virt_camps_isSome V πp t (Kqn t ht))
     isplitr; · unfold rdLead; rw [Hrole]; ipureintro; rfl
     isplitr
     · rw [show (restartP S b c).rd.states = [] from rfl]; iapply (BigSepL.bigSepL_nil).2; iempintro
@@ -1721,6 +1796,79 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
       iexact Hcr0
     rw [show (restartP S b c).outbox = [] from rfl]; iapply msgsTks_nil
   ipureintro; exact Hmd
+
+variable [CrashGS GF] in
+/-- `raft_restart_core` over the durable half with no promise pending (`ownDurGhost`), given back. -/
+theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : CrashNames)
+    (b : entryID) (c : w64) (Φ : RaftState → Prop) (R : RaftState → IProp GF) :
+    ↑(raftN γ) ⊆ E →
+    γ.reDyn.isSome = md →
+    (∀ S, Φ S → uint.Z S.base.index' ≤ uint.Z b.index' ∧ uint.Z b.index' ≤ uint.Z c ∧
+      uint.Z c ≤ uint.Z S.commit ∧ plogTermAt S.base S.ents b.index' = some b.term' ∧
+      -- (2026-11-26, #33 parity B1) the durable log reaches the bootstrap log's end (or, as
+      -- until then, the commit `c` is past it, which the durable log reaches)
+      ((γ.reBoot.length : Int) ≤ uint.Z c ∨ γ.reBoot.length ≤ S.last)) →
+    (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z c) →
+    ⊢ notCrashed -∗ raftArmed (GF := GF) γ id x -∗
+      (notCrashed -∗ |={E \ ↑(slotN γ id), ∅}=> ∃ S, ownDurGhost γ id S ∗ ⌜Φ S⌝ ∗
+        (ownDurGhost γ id S ={∅, E \ ↑(slotN γ id)}=∗ notCrashed ∗ R S)) ={E}=∗
+      notCrashed ∗ ∃ S, ⌜Φ S⌝ ∗ R S ∗ ownRaftGhost γ id (restartP S b c) md ∗
+        ∃ g, genView γ id x 1 g ∗ slotFree γ id g ∗
+        -- (2026-11-02, stage II (p)) the restarted log is `S`'s full log (`durFull_rebase`;
+        -- 2026-11-29, #64: until then with I1 at the commit, from `S.wcommit ≤ c`)
+        □ (∀ fp, ⌜FullOk b fp⌝ -∗ logRecs γ base0 fp -∗ ⌜DurFull S (fp ++ S.entsFrom b)⌝) := by
+  intro HE Hmd HΦ Hboot
+  iintro Hnc Hslot Hacc
+  iapply raft_restart_core E γ id x b c Φ R HE Hmd HΦ Hboot $$ Hnc Hslot
+  iintro Hnc
+  imod Hacc $$ Hnc with ⟨%S, Hdur, %HS, Hcl⟩
+  unfold ownDurGhost
+  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1⟩
+  imodintro
+  iexists S, E1
+  iframe Hsh1 Hsinv1
+  isplitr; · iapply durPers_R $$ Hdp
+  isplitr; · ipureintro; exact HS
+  iintro Hsh1
+  iapply Hcl
+  iexists E1; iframe Hsh1 Hdp Hsinv1
+
+variable [CrashGS GF] in
+/-- (2026-11-30, #66/#67 S0) `raft_restart_core` over the durable half with its promises possibly
+pending (`ownDurGhostR`, the node API's `raftState`), given back unchanged: the restarted volatile
+half holds the pending promises. -/
+theorem raft_restartR (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : CrashNames)
+    (b : entryID) (c : w64) (Φ : RaftState → Prop) (R : RaftState → IProp GF) :
+    ↑(raftN γ) ⊆ E →
+    γ.reDyn.isSome = md →
+    (∀ S, Φ S → uint.Z S.base.index' ≤ uint.Z b.index' ∧ uint.Z b.index' ≤ uint.Z c ∧
+      uint.Z c ≤ uint.Z S.commit ∧ plogTermAt S.base S.ents b.index' = some b.term' ∧
+      -- (2026-11-26, #33 parity B1) the durable log reaches the bootstrap log's end (or, as
+      -- until then, the commit `c` is past it, which the durable log reaches)
+      ((γ.reBoot.length : Int) ≤ uint.Z c ∨ γ.reBoot.length ≤ S.last)) →
+    (γ.reTrace ≠ none → (γ.reBoot.length : Int) ≤ uint.Z c) →
+    ⊢ notCrashed -∗ raftArmed (GF := GF) γ id x -∗
+      (notCrashed -∗ |={E \ ↑(slotN γ id), ∅}=> ∃ S, ownDurGhostR γ id S ∗ ⌜Φ S⌝ ∗
+        (ownDurGhostR γ id S ={∅, E \ ↑(slotN γ id)}=∗ notCrashed ∗ R S)) ={E}=∗
+      notCrashed ∗ ∃ S, ⌜Φ S⌝ ∗ R S ∗ ownRaftGhost γ id (restartP S b c) md ∗
+        ∃ g, genView γ id x 1 g ∗ slotFree γ id g ∗
+        -- (2026-11-02, stage II (p)) the restarted log is `S`'s full log (`durFull_rebase`;
+        -- 2026-11-29, #64: until then with I1 at the commit, from `S.wcommit ≤ c`)
+        □ (∀ fp, ⌜FullOk b fp⌝ -∗ logRecs γ base0 fp -∗ ⌜DurFull S (fp ++ S.entsFrom b)⌝) := by
+  intro HE Hmd HΦ Hboot
+  iintro Hnc Hslot Hacc
+  iapply raft_restart_core E γ id x b c Φ R HE Hmd HΦ Hboot $$ Hnc Hslot
+  iintro Hnc
+  imod Hacc $$ Hnc with ⟨%S, Hdur, %HS, Hcl⟩
+  unfold ownDurGhostR
+  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1⟩
+  imodintro
+  iexists S, E1
+  iframe Hsh1 Hdp Hsinv1
+  isplitr; · ipureintro; exact HS
+  iintro Hsh1
+  iapply Hcl
+  iexists E1; iframe Hsh1 Hdp Hsinv1
 
 /-- (stage II helper) Every entry of the bootstrap log is of term `1`: the commit invariant's boot
 arm records it, and a commit fact's log starts with the boot log, whose records say so. -/
@@ -1840,13 +1988,14 @@ variable [CrashGS GF] in
 /-- **A first start from the bootstrap log** (`StartNode`, I-7): a node that has stored nothing
 starts at the cluster's bootstrap state (`bootPState`: term `1`, the bootstrap log committed), which
 its first `Ready` writes. -/
-theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : CrashNames)
+theorem raft_start_boot_core (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : CrashNames)
     (R : IProp GF) :
     ↑(raftN γ) ⊆ E →
     γ.reDyn.isSome = md →
     ⊢ notCrashed -∗ raftArmed (GF := GF) γ id x -∗
-      (|={E \ ↑(slotN γ id), ∅}=> ownDurGhost γ id RaftState.init ∗
-        (ownDurGhost γ id RaftState.init ={∅, E \ ↑(slotN γ id)}=∗ R)) ={E}=∗
+      (|={E \ ↑(slotN γ id), ∅}=> ∃ Ed, durShares γ id (1 : Qp).half Ed ∗
+        durPersR γ id RaftState.init Ed ∗ slotInv γ id ∗
+        (durShares γ id (1 : Qp).half Ed ={∅, E \ ↑(slotN γ id)}=∗ R)) ={E}=∗
       notCrashed ∗ R ∗ ownRaftGhost γ id (bootPState γ.reBoot) md ∗
       ∃ g, genView γ id x 1 g ∗ slotFree γ id g := by
   intro HE Hmd
@@ -1892,11 +2041,13 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
   · unfold cview; iexists x; iframe Hinv Hxq
   -- the durable half, through the accessor (the client's update: `StartNode`'s), while the slot
   -- is open
-  imod Hacc with ⟨Hdur, Hcl⟩
-  unfold ownDurGhost
-  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1⟩
+  imod Hacc with ⟨%E1, Hsh1, #HdpR, #Hsinv1, Hcl⟩
   icases durShares_agree γ id _ _ V E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
   subst HE1
+  -- (2026-11-30, #66/#67 S0) the pending promises `πp` restart with the volatile half
+  iunfold durPersR at HdpR
+  icases HdpR with ⟨%πp, %Hπp, #Hjp, #Hdp⟩
+  obtain ⟨Hfp, Hna⟩ := Hπp
   -- the leader-side keys: entered campaigns' terms
   icases keys_camps γ id _ V (fun t (x : TermRec) => iprop(t ↪[γm]□ x)) terms $$ [$Hsh1 $Htf]
     with ⟨Hsh1, %Ktm⟩
@@ -1906,8 +2057,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
     with ⟨Hsh1, %Kln⟩
   icases keys_camps γ id _ V (fun t (x : GName) => iprop(t ↪[γq]□ x)) rqm $$ [$Hsh1 $Hqf]
     with ⟨Hsh1, %Kqn⟩
-  imod Hcl $$ [Hsh1] with HR
-  · iexists V; iframe Hsh1 Hdp Hsinv1
+  imod Hcl $$ Hsh1 with HR
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
     unfold slotBody
@@ -1939,7 +2089,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
   have Hcommit : (bootPState γ.reBoot).commit = W64 (γ.reBoot.length : Int) := rfl
   have Hvote : (bootPState γ.reBoot).vote = W64 0 := rfl
   have H1 : uint.Z (W64 1) = 1 := rfl
-  have Hkey : ∀ t, (V.camps !! t).isSome →
+  have Hkey : ∀ t, ((virt V πp).camps !! t).isSome →
       uint.Z t < uint.Z (bootPState γ.reBoot).term ∨
         (t = (bootPState γ.reBoot).term ∧ (bootPState γ.reBoot).role ≠ .candidate) := by
     intro t ht; left; have := Hcp t ht; rw [Hi0] at this; rw [Hterm, H1]; omega
@@ -1952,13 +2102,12 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
     · unfold genView; iframe Hinv Hxg
     · unfold slotFree slotTail; iexists n; iframe Hhd; iexists γs; iframe Hfr; ipureintro; exact Hγs
   unfold ownRaftGhost
-  iexists γs, V, [], none
-  simp only [virt_nil]
+  iexists γs, V, πp, none
   isplitr; · ipureintro; exact Hγs
   isplitr; · iexact Hsinv
   isplitl [Hvirt]; · iexact Hvirt
-  isplitr; · unfold promsJust; iapply (BigSepL.bigSepL_nil).2; iempintro
-  isplitr; · ipureintro; exact PromsFresh_nil V
+  isplitr; · iexact Hjp
+  isplitr; · ipureintro; exact Hfp
   isplitr; · ipureintro; exact Hnz
   isplitr
   · ipureintro
@@ -1966,7 +2115,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
     refine ⟨fun t ht => ?_, ?_⟩
     · have := Hvh.1 t ht; rw [Hi0] at this; rw [H1]; omega
     · simp only [↓reduceIte]
-      cases h : V.voted !! W64 1 with
+      cases h : (virt V πp).voted !! W64 1 with
       | none => rfl
       | some _ => have := Hvh.1 (W64 1) (by rw [h]; rfl); rw [Hi0, H1] at this; omega
   isplitr
@@ -1981,7 +2130,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
     iexists γm, terms, [], γw, wins
     iframe Hterms Hwins Htf Hwf Hcinv
     isplitr; · ipureintro; exact Htm
-    isplitr; · ipureintro; intro t ht; exact Hkey t (Ktm t ht)
+    isplitr; · ipureintro; intro t ht; exact Hkey t (virt_camps_isSome V πp t (Ktm t ht))
     isplitr; · unfold leadLogOwn; rw [Hrole]; iempintro
     isplitr
     · ipureintro; intro k hk; have := Hak k hk; rw [Hi0] at this; rw [Hterm, H1]; omega
@@ -1992,7 +2141,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
       unfold ackOk
       iintro %Hc
       exfalso
-      have := Hak k (by rw [show V.acks !! k = some u from hk]; rfl)
+      have := Hak k (by rw [show (virt V πp).acks !! k = some u from hk]; rfl)
       rw [Hi0, Hc.1, Hterm, H1] at this; omega
     isplitr
     · ipureintro; unfold LogOk plogLastIndexZ; rw [Hbase, Hlog, Hcommit, base0_index, HWL]
@@ -2059,9 +2208,9 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
         rfl
       rw [Hn] at Hs; cases Hs
     isplitr; · ipureintro; exact Hwn
-    isplitr; · ipureintro; intro t ht; exact Hkey t (Kwn t ht)
+    isplitr; · ipureintro; intro t ht; exact Hkey t (virt_camps_isSome V πp t (Kwn t ht))
     isplitr; · unfold klOk; ipureintro; rw [Hrole]; decide
-    isplitr; · ipureintro; exact EvsOk_mono _ _ V (by rw [Hi0, Hterm, H1]; omega) Hev
+    isplitr; · ipureintro; exact EvsOk_mono _ _ (virt V πp) (by rw [Hi0, Hterm, H1]; omega) Hev
     isplitr
     · unfold cprefix; rw [Hlog, Hcommit, HWL]
       simp only [Int.toNat_natCast, List.nil_append, List.take_length]; iexact Hcb
@@ -2082,14 +2231,14 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
     iexists γl, lcm
     iframe Hlcm Hlf
     isplitr; · ipureintro; exact Hln
-    isplitr; · ipureintro; intro t ht; exact Hkey t (Kln t ht)
+    isplitr; · ipureintro; intro t ht; exact Hkey t (virt_camps_isSome V πp t (Kln t ht))
     unfold lcmLead; rw [Hrole]; iempintro
   isplitl [Hrqm Hcr0]
   · unfold rdOwn
     iexists γq, rqm
     iframe Hrqm Hqf Hrci
     isplitr; · ipureintro; exact Hqn
-    isplitr; · ipureintro; intro t ht; exact Hkey t (Kqn t ht)
+    isplitr; · ipureintro; intro t ht; exact Hkey t (virt_camps_isSome V πp t (Kqn t ht))
     isplitr; · unfold rdLead; rw [Hrole]; ipureintro; rfl
     isplitr
     · rw [show (bootPState γ.reBoot).rd.states = [] from rfl]
@@ -2103,6 +2252,56 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
       iexact Hcr0
     rw [show (bootPState γ.reBoot).outbox = [] from rfl]; iapply msgsTks_nil
   ipureintro; exact Hmd
+
+variable [CrashGS GF] in
+/-- `raft_start_boot_core` over the durable half with no promise pending (`ownDurGhost`). -/
+theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : CrashNames)
+    (R : IProp GF) :
+    ↑(raftN γ) ⊆ E →
+    γ.reDyn.isSome = md →
+    ⊢ notCrashed -∗ raftArmed (GF := GF) γ id x -∗
+      (|={E \ ↑(slotN γ id), ∅}=> ownDurGhost γ id RaftState.init ∗
+        (ownDurGhost γ id RaftState.init ={∅, E \ ↑(slotN γ id)}=∗ R)) ={E}=∗
+      notCrashed ∗ R ∗ ownRaftGhost γ id (bootPState γ.reBoot) md ∗
+      ∃ g, genView γ id x 1 g ∗ slotFree γ id g := by
+  intro HE Hmd
+  iintro Hnc Hslot Hacc
+  iapply raft_start_boot_core E γ id x R HE Hmd $$ Hnc Hslot
+  imod Hacc with ⟨Hdur, Hcl⟩
+  unfold ownDurGhost
+  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1⟩
+  imodintro
+  iexists E1
+  iframe Hsh1 Hsinv1
+  isplitr; · iapply durPers_R $$ Hdp
+  iintro Hsh1
+  iapply Hcl
+  iexists E1; iframe Hsh1 Hdp Hsinv1
+
+variable [CrashGS GF] in
+/-- (2026-11-30, #66/#67 S0) `raft_start_boot_core` over the durable half with its promises
+possibly pending (`ownDurGhostR`, the node API's `raftState`), given back unchanged. -/
+theorem raft_start_bootR (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : CrashNames)
+    (R : IProp GF) :
+    ↑(raftN γ) ⊆ E →
+    γ.reDyn.isSome = md →
+    ⊢ notCrashed -∗ raftArmed (GF := GF) γ id x -∗
+      (|={E \ ↑(slotN γ id), ∅}=> ownDurGhostR γ id RaftState.init ∗
+        (ownDurGhostR γ id RaftState.init ={∅, E \ ↑(slotN γ id)}=∗ R)) ={E}=∗
+      notCrashed ∗ R ∗ ownRaftGhost γ id (bootPState γ.reBoot) md ∗
+      ∃ g, genView γ id x 1 g ∗ slotFree γ id g := by
+  intro HE Hmd
+  iintro Hnc Hslot Hacc
+  iapply raft_start_boot_core E γ id x R HE Hmd $$ Hnc Hslot
+  imod Hacc with ⟨Hdur, Hcl⟩
+  unfold ownDurGhostR
+  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1⟩
+  imodintro
+  iexists E1
+  iframe Hsh1 Hdp Hsinv1
+  iintro Hsh1
+  iapply Hcl
+  iexists E1; iframe Hsh1 Hdp Hsinv1
 
 variable [CrashGS GF] in
 /-- **The slot moved to the next generation** (a stop's and a crash's): the virtual maps reset to
@@ -2328,10 +2527,10 @@ dead generation's `crashed` and the arm's token, with a share of the generation'
 batch's generation `g`) and the batch cut in it, enter the batch (as `raft_enter`, the generation checked against the slot's
 `slotLive` in the arm's crash invariant, which the token keeps live), keeping the token: a client
 whose storage kept a prefix of the queue enters it batch by batch, then `raft_crash`. -/
-theorem raft_crash_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames)
+theorem raft_crash_enterQR (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames)
     (q : Qp) (g n : Nat) (S' : RaftState) (W : DurMaps) :
     ↑(raftN γ) ⊆ E →
-    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
+    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhostR γ id S -∗ genView γ id x q g -∗
       pendBatchAt γ id g n S' W -∗ slotHeadW γ id g n ={E}=∗
       raftCrashTok γ id x ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotHeadW γ id g (n + 1) := by
   intro HE
@@ -2372,7 +2571,7 @@ theorem raft_crash_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftStat
   icases ghostVar_agree _ _ _ _ _ $$ Hgv Hxg with %Hg1
   subst Hg1
   -- enter, the generation checked against the slot's (`slotLive`, from the crash invariant)
-  imod raft_enter_core (E \ ↑(crashN γ id x)) γ id S g n S' W (slotLive γ id 1 g) HsE HlE
+  imod raft_enter_coreR (E \ ↑(crashN γ id x)) γ id S g n S' W (slotLive γ id 1 g) HsE HlE
       (fun γs' g0 Hγs' => by
         unfold slotLive
         iintro ⟨%γs'', %Hs'', Hl⟩ Hg0
@@ -2399,23 +2598,48 @@ theorem raft_crash_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftStat
   iframe Hgi Hgv
 
 variable [CrashGS GF] in
+/-- `raft_crash_enterQR` from the durable half with no promise pending. -/
+theorem raft_crash_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames)
+    (q : Qp) (g n : Nat) (S' : RaftState) (W : DurMaps) :
+    ↑(raftN γ) ⊆ E →
+    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
+      pendBatchAt γ id g n S' W -∗ slotHeadW γ id g n ={E}=∗
+      raftCrashTok γ id x ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotHeadW γ id g (n + 1) := by
+  intro HE
+  iintro Hc Htok Hdur Hgv Hpend Hhd
+  iapply raft_crash_enterQR E γ id S x q g n S' W HE $$ Hc Htok [Hdur] Hgv Hpend Hhd
+  iapply ownDurGhost_R $$ Hdur
+
+variable [CrashGS GF] in
 /-- **A crash that enters the pending batch** (2026-11-22, `readyCrashEnter`): `raft_crash_enterQ`
 on the generation's one batch, then the vacant slot given back (`raft_crash`). A client whose
 storage kept the batch's state after the crash restarts from it. -/
+theorem raft_crash_enterR (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames)
+    (q : Qp) (g : Nat) (S' : RaftState) (W : DurMaps) :
+    ↑(raftN γ) ⊆ E →
+    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhostR γ id S -∗ genView γ id x q g -∗
+      pendBatch γ id g S' W ={E}=∗ ownDurGhost γ id S' ∗ raftIdSlot γ id := by
+  intro HE
+  iintro #Hc Htok Hdur Hgv Hpend
+  unfold pendBatch
+  icases Hpend with ⟨%n, Hpa, #Hhd, -⟩
+  imod raft_crash_enterQR E γ id S x q g n S' W HE $$ Hc Htok Hdur Hgv Hpa Hhd
+    with ⟨Htok, Hdur, -, -⟩
+  imod raft_crash E γ id x HE $$ Hc Htok with Hslot'
+  imodintro
+  iframe Hdur Hslot'
+
+variable [CrashGS GF] in
+/-- `raft_crash_enterR` from the durable half with no promise pending. -/
 theorem raft_crash_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames)
     (q : Qp) (g : Nat) (S' : RaftState) (W : DurMaps) :
     ↑(raftN γ) ⊆ E →
     ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatch γ id g S' W ={E}=∗ ownDurGhost γ id S' ∗ raftIdSlot γ id := by
   intro HE
-  iintro #Hc Htok Hdur Hgv Hpend
-  unfold pendBatch
-  icases Hpend with ⟨%n, Hpa, #Hhd, -⟩
-  imod raft_crash_enterQ E γ id S x q g n S' W HE $$ Hc Htok Hdur Hgv Hpa Hhd
-    with ⟨Htok, Hdur, -, -⟩
-  imod raft_crash E γ id x HE $$ Hc Htok with Hslot'
-  imodintro
-  iframe Hdur Hslot'
+  iintro Hc Htok Hdur Hgv Hpend
+  iapply raft_crash_enterR E γ id S x q g S' W HE $$ Hc Htok [Hdur] Hgv Hpend
+  iapply ownDurGhost_R $$ Hdur
 
 end enter
 
