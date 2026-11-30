@@ -378,7 +378,7 @@ end paccessors
 
 /-- Closes `x.has.testBit j = true` for a report (or request, response) built by `Sim/Defs.lean`'s
 builders. -/
-macro "bits" : tactic => `(tactic| (simp only [atNode, evSend, evFail, evReturn, evRecv, evReply,
+macro "bits" : tactic => `(tactic| (simp only [atNode, evSend, evFail, evReturn, evRecv, evReply, evReplyTN,
   evApply, evRole, evStableSetU, evStableSetS, evLogStore, evLogDelete, aeReqOf, rvReqOf, aeRespOf,
   rvRespOf, Nat.testBit_or, testBit_fE, testBit_fNode, testBit_fTerm, testBit_fKey, testBit_fValue,
   testBit_fFirst, testBit_fEntries, testBit_fFrom, testBit_fTo, testBit_fRole, testBit_fKind,

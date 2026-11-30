@@ -738,6 +738,108 @@ theorem sim_recvAppend : sim_recvAppend.law := by
   exact sim_pend hS1 hi hnode ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
     (setAt_get_self S₁.pending k _ hlt) (fun k' h => setAt_get_ne _ _ _ _ h) rfl rfl rfl rfl rfl rfl rfl
 
+/-! ### rpc.reply -/
+
+theorem setAt_self {α : Type} (l : List α) (k : Nat) (v : α) (h : l[k]? = some v) :
+    setAt l (k : Int) v = l := by
+  unfold setAt
+  rw [if_neg (by omega)]
+  simp only [Int.toNat_natCast]
+  apply List.ext_getElem?
+  intro j
+  by_cases hj : j = k
+  · subst hj; rw [List.getElem?_set_self (List.getElem?_eq_some_iff.mp h).1, h]
+  · rw [List.getElem?_set_ne (Ne.symm hj)]
+
+/-- The parts of the step of an `rpc.reply` of a vote, a pre-vote or a TimeoutNow, the commit not
+moved: nothing but `tn` (a TimeoutNow's). -/
+theorem reply_parts {S ns : State} {ev : Event} {n kd : Str} {k : Nat}
+    (he : ev.e_ = .ok go!"rpc.reply") (hkd : ev.kind_ = .ok kd)
+    (hkd' : kd = go!"vote" ∨ kd = go!"prevote" ∨ kd = go!"timeoutnow") (hk : S.idx n = .ok k)
+    (hrd : S.ready.has n = true)
+    (hcm : kd = go!"timeoutnow" ∨ ∃ cm, ev.commit_ = .ok cm ∧ cm ≤ S.commitIndex[k]!) :
+    S.replied ns ev = .ok ns ∧ S.commitRecOf n ev = .ok {} ∧
+      S.stepTn n go!"rpc.reply" ev = .ok (if kd = go!"timeoutnow" then setRemove S.tn n else S.tn) ∧
+      S.stepJunk n go!"rpc.reply" k ev = .ok S.junk ∧ ∃ notes, S.notes n ev = .ok notes := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · rcases hkd' with rfl | rfl | rfl <;>
+    simp +decide only [State.replied, State.repliedDone, State.repliedPending, he, hkd,
+      HraftCheck.andM, HraftCheck.orM, bind, Except.bind, pure, Except.pure, ↓reduceIte]
+  · rcases hcm with rfl | ⟨cm, hc, hle⟩
+    · simp +decide only [State.commitRecOf, he, hkd, hrd, HraftCheck.andM, HraftCheck.orM, bind,
+        Except.bind, pure, Except.pure, ↓reduceIte, Bool.not_true]
+    · have hle' : decide (cm ≤ S.commitIndex[k]!) = true := decide_eq_true hle
+      rcases hkd' with rfl | rfl | rfl <;>
+      simp +decide only [State.commitRecOf, he, hkd, hrd, hc, hk, hle', HraftCheck.andM, HraftCheck.orM,
+        bind, Except.bind, pure, Except.pure, ↓reduceIte, Bool.not_true]
+  · rcases hkd' with rfl | rfl | rfl <;>
+    simp +decide only [State.stepTn, he, hkd, HraftCheck.andM, bind, Except.bind, pure, Except.pure,
+      ↓reduceIte]
+  · simp +decide only [State.stepJunk, State.replaces, he, HraftCheck.andM, bind, Except.bind, pure,
+      Except.pure, ↓reduceIte]
+  · rcases hkd' with rfl | rfl | rfl <;>
+    simp +decide only [State.notes, State.electing, he, hkd, HraftCheck.andM, bind, Except.bind,
+      pure, Except.pure, ↓reduceIte] <;>
+    exact ⟨_, rfl⟩
+
+/-- **`sim_replyTimeoutNow.law` holds.** -/
+theorem sim_replyTimeoutNow : sim_replyTimeoutNow.law := by
+  intro cfg S σ V i src hS hP hi hcand
+  refine takes_of_step (fun S' => Sim cfg S' σ V) hS hP ?_
+  intro S₁ hstar _
+  obtain ⟨hS1, -, ⟨l, ms0, d, hfr⟩, -⟩ := gc_reach hS hP hstar
+  obtain ⟨k, hk0, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
+  have he : (atNode (nameOf i) (evReplyTN src)).e_ = .ok go!"rpc.reply" := Event.e_of _ rfl (by bits)
+  have hn : (atNode (nameOf i) (evReplyTN src)).node_ = .ok (nameOf i) := Event.node_of _ rfl (by bits)
+  have hkd : (atNode (nameOf i) (evReplyTN src)).kind_ = .ok go!"timeoutnow" := Event.kind_of _ rfl (by bits)
+  have hrd := readyHas hnode
+  obtain ⟨hr, hrec, htn, hj, notes, hno⟩ := reply_parts (S := S₁)
+    (ns := if S₁.tn.has (nameOf i) = true then { S₁ with transfer := setBool S₁.transfer k true } else S₁)
+    he hkd (Or.inr (Or.inr rfl)) hk hrd (Or.inl rfl)
+  have hb : S₁.bind (atNode (nameOf i) (evReplyTN src)) =
+      .ok (some (if S₁.tn.has (nameOf i) = true then { S₁ with transfer := setBool S₁.transfer k true }
+        else S₁)) := by
+    unfold State.bind State.reply
+    simp +decide only [he, hkd, hn, hk, hrd, bind, Except.bind, pure, Except.pure, ↓reduceIte,
+      Bool.not_true, Bool.false_eq_true]
+    split
+    · rename_i htn1
+      have hin : nameOf i ∈ S₁.tn := by unfold SSet.has at htn1; simpa using htn1
+      have hin' : nameOf i ∈ S.tn := by rw [hfr] at hin; exact hin
+      have hrole : (V i).role = candidate := hcand hin'
+      obtain ⟨m, hm, hmt, hmd⟩ := hS1.tn _ hin
+      have hfound : S₁.msgs.any (fun m => m.type == go!"timeoutnow" && m.dst == S₁.name k) = true :=
+        List.any_eq_true.mpr ⟨m, hm, by simp [hmt, hmd, name_k hnode]⟩
+      have hset : setStr S₁.role k candidate = S₁.role :=
+        setAt_self _ _ _ (by rw [hnode.2.2.2.2.2.2.2.2.2.1, hrole])
+      unfold State.timeoutNow
+      simp only [hfound, hset, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+    · rfl
+  have ht := track_quiet (ns := if S₁.tn.has (nameOf i) = true then
+      { S₁ with transfer := setBool S₁.transfer k true } else S₁) hrec hk he (by decide) (by decide)
+    (by split <;> rfl) (by split <;> rfl) (by split <;> rfl) (by split <;> exact hsnap) hsnap
+    (by split <;> exact hbase) (by split <;> rfl)
+  have hst := step_eq he (by decide) hb hn hr ht htn hk hj hno
+  refine ⟨_, _, hst, ?_⟩
+  simp only [↓reduceIte]
+  split
+  · refine post_tn hS1 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl
+      rfl ?_
+    intro n hn'
+    change n ∈ setRemove S₁.tn (nameOf i) at hn'
+    unfold setRemove at hn'
+    split at hn'
+    · exact hS1.tn n hn'
+    · exact hS1.tn n (List.mem_filter.mp hn').1
+  · refine post_tn hS1 ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl
+      rfl ?_
+    intro n hn'
+    change n ∈ setRemove S₁.tn (nameOf i) at hn'
+    unfold setRemove at hn'
+    split at hn'
+    · exact hS1.tn n hn'
+    · exact hS1.tn n (List.mem_filter.mp hn').1
+
 end HraftSim
 end EtcdGrove
 end Perennial

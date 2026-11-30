@@ -125,6 +125,10 @@ def evReply (kind src : Str) (req : Req) (resp : Resp) (commit : Nat) : Event :=
   { has := fE ||| fKind ||| fSrc ||| fReq ||| fResp ||| fCommit, e := go!"rpc.reply", kind, src, req,
     resp, commit := commit }
 
+/-- A TimeoutNow's reply (`tracer.evReplyTN`): no response, no commit. -/
+def evReplyTN (src : Str) : Event :=
+  { has := fE ||| fKind ||| fSrc ||| fReq, e := go!"rpc.reply", kind := go!"timeoutnow", src, req := {} }
+
 def evApply (index : Nat) (e : PEntry) (commit : Nat) : Event :=
   { has := fE ||| fIndex ||| fEntry ||| fCommit, e := go!"fsm.apply", index := index,
     entry := entOf e, commit := commit }
@@ -503,6 +507,30 @@ abbrev sim_recvAppend.law : Prop :=
     Sim cfg S σ V → PInv σ → i ∈ σ.srvs →
     ∃ S', Takes S (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))) S' ∧
       Sim cfg S' σ (upd V i { V i with flight := some (aeFact src i T prev pt ents lci) })
+
+/-- **rpc.reply, a TimeoutNow** (B 369-371): `TimeoutNow` if the node is in `tn`, which it then is
+as a reported candidate (raft's handler makes it a candidate before `Respond`; the observer reports
+the change, and with it the `TimeoutNow` step, before the reply: `observe` flushes the reply only
+when raft changed role after answering, and then `tn` was cleared by the role report). -/
+abbrev sim_replyTimeoutNow.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (src : Str),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (nameOf i ∈ S.tn → (V i).role = candidate) →
+    ∃ S', Takes S (atNode (nameOf i) (evReplyTN src)) S' ∧ Sim cfg S' σ V
+
+/-- **rpc.reply, a vote** (B 349-357), the commit not moved (`cm` within the node's reported commit;
+the moved case, `LateCommit`, needs the leader's commit provenance, R4: `sim_replyVoteMoved`):
+granted, the node's own vote for `c` in `T` is recorded (`SetVoteTerm` was taken before raft
+answered: R5's freshness, the stored `LastVoteTerm`/`LastVoteCand`), and the grant fact is minted;
+refused, the response's term is the node's (R5). -/
+abbrev sim_replyVote.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i c : SID) (T li lt rt cm k : Nat)
+    (g : Bool),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → S.cfg.server[k]? = some (nameOf i) →
+    (cm : Int) ≤ S.commitIndex[k]! →
+    (g = true → ⟨nameOf i, (T : Int), nameOf c⟩ ∈ S.votes) →
+    (g = false → (V i).ann = none ∧ rt ≤ (V i).dur.term) →
+    ∃ S', Takes S (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) S' ∧
+      Sim cfg S' σ V ∧ (g = true → TokOk S' (.fact (grantFactOf i c T)))
 
 /-- **GC keeps `Sim`, and breaks nothing** (B 622-629; `Checker.next`'s `gcLoop`): it forgets only
 facts (`msgs`, `done`) and leader logs of terms over; the per-node fields, leaders and votes stay, so
