@@ -626,6 +626,9 @@ theorem ev_tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → Nod
   | vote j T c =>
     show _ ∈ S'.votes
     rw [(gc_keeps S S' h).2.1]; exact ht
+  | ready n =>
+    show n ∈ S'.ready
+    rw [congrArg State.ready (gc_frame S S' h)]; exact ht
   | fact m =>
     unfold TokOk at ht ⊢
     by_cases h1 : m.type = go!"vote"

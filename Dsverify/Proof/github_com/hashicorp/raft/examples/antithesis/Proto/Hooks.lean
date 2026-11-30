@@ -8,7 +8,8 @@ tokens (`Proto/Defs.lean`, `tokF`): a sender's term token is `Tok.term`, a vote 
 fact's, a granted vote's, pre-vote's or append's response the grant, pre-grant or ack fact's, a
 TimeoutNow delivered to `j` a TimeoutNow fact to `j`; the per-request resources (`req`: an append's copy
 token; `flight`: hook R5's flight token) are the tracer's own, parameters here; the commit hook's
-`boot` is `True` (`RestoreCommittedLogs` off). Hook R5's `done` (helper r5's) is not in `NetHooks` yet.
+`boot` is `True` (`RestoreCommittedLogs` off). Hook R5's `done` (the answer's token) is a parameter, `fseen`
+`True` (the tracer records the request in flight in its view, `NodeV.flight`).
 -/
 module
 
@@ -48,24 +49,31 @@ instance respTok_persistent (γ : AntNames) (j : SID) (m : NetMsg) (ok : Bool) :
 
 /-- **The tracer's hooks** (`γ` the report protocol's names; `req`, `flight` the tracer's per-request
 resources). -/
-def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF) : RaftHooks GF where
+def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
+    (done : SID → NetMsg → Bool → Nat → IProp GF) : RaftHooks GF where
   net := {
     term := fun j t => tokF γ (.term (nameOf j) (t : Int))
     vote := fun c T li lt => tokF γ (.fact (voteFactOf c T li lt))
     req := req
     resp := fun j m ok _ => respTok γ j m ok
     flight := flight
+    done := done
+    fseen := fun _ _ => iprop(True)
     tn := fun j => iprop(∃ c, tokF γ (.fact (tnFact c j)))
     term_pers := fun _ _ => by infer_instance
     vote_pers := fun _ _ _ _ => by infer_instance
     resp_pers := fun _ _ _ _ => by infer_instance
-    tn_pers := fun _ => by infer_instance }
+    tn_pers := fun _ => by infer_instance
+    fseen_pers := fun _ _ => by infer_instance
+    fseen_mint := fun _ _ => by iintro H; isplitl [H]; · iexact H
+                                itrivial }
   elect := {}
   commit := {}
 
 /-- The commit hook's `boot` is `True`. -/
-theorem tracerHooks_boot (γ : AntNames) (req flight : SID → NetMsg → IProp GF) (c : Nat) :
-    ⊢ (tracerHooks γ req flight).commit.boot c := by
+theorem tracerHooks_boot (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
+    (done : SID → NetMsg → Bool → Nat → IProp GF) (c : Nat) :
+    ⊢ (tracerHooks γ req flight done).commit.boot c := by
   show ⊢ iprop(True)
   iintro; itrivial
 

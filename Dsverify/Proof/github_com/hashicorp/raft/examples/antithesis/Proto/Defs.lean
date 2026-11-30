@@ -106,20 +106,26 @@ abbrev sim_sync.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ σ' : PState) (V : SID → NodeV),
     Sim cfg S σ V → PInv σ' → GrowsH σ σ' → (∀ i ∈ σ.srvs, NodeKeeps i (V i).dur σ σ') → Sim cfg S σ' V
 
+/-- **What raft's step for node `i`'s write `w` (its stores holding `d` before) made of `σ`** (`σ'`): `i`'s log
+is the write's, its term and vote term within it, no leader log moved but `i`'s own term's by `w`'s
+entries, no other node's vote appeared, and a `LastVoteTerm` write's vote is recorded (`sim_made.law`'s
+frame premises, helper sc). -/
+def MadeOk (σ σ' : PState) (i : SID) (w : Write) (d : Dur) : Prop :=
+  σ'.log i = (w.apply d).log ∧ σ'.term i ≤ (w.apply d).term ∧ (σ'.srv i).vterm ≤ (w.apply d).vterm ∧
+  (∀ T, σ'.llog T = σ.llog T ∨ (σ.leader T = some i ∧ T = d.term ∧
+    ∃ f es, w = .store f es ∧ σ'.llog T = σ.llog T ++ es)) ∧
+  (∀ j T, j ≠ i → σ.votes j T = none → σ'.votes j T = none) ∧
+  (∀ T, w = .vterm T → ∃ L b, σ'.votes i T = some (d.vcand, L, b))
+
 /-- **A write made, with the protocol's growth** (`sim_made.law` over `GrowsH`; the statement proposed to
 its prover, `/shared/tmp/i68h2/gl/SHARED.md`): node `i`'s announced write `w` is made (its stores hold
-it), raft's step fired, and `σ` grew to `σ'` keeping every other node; `i`'s log is the write's, its
-term and vote within it, no leader log moved but `i`'s own term's by `w`'s entries, no other node's vote
-appeared, and a `LastVoteTerm` write's vote is recorded. -/
+it), raft's step fired (`MadeOk`), and `σ` grew to `σ'` keeping every other node (`NodeKeeps`: the copy
+is synced at the commit, so other nodes' terms, durable prefixes and history may have moved; sc's
+`sim_made.law` has them unchanged, `σ'.srv j = σ.srv j`, and `Grows`). -/
 abbrev sim_madeH.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ σ' : PState) (V : SID → NodeV) (i : SID) (w : Write),
     Sim cfg S σ V → PInv σ' → i ∈ σ.srvs → (V i).ann = some w → GrowsH σ σ' →
-    σ'.log i = (w.apply (V i).dur).log → (∀ j, j ≠ i → σ'.srv j = σ.srv j) →
-    σ'.term i ≤ (w.apply (V i).dur).term → (σ'.srv i).vterm ≤ (w.apply (V i).dur).vterm →
-    (∀ T, σ'.llog T = σ.llog T ∨ (σ.leader T = some i ∧ T = (V i).dur.term ∧
-      ∃ f es, w = .store f es ∧ σ'.llog T = σ.llog T ++ es)) →
-    (∀ j T, j ≠ i → σ.votes j T = none → σ'.votes j T = none) →
-    (∀ T, w = .vterm T → ∃ L b, σ'.votes i T = some ((V i).dur.vcand, L, b)) →
+    MadeOk σ σ' i w (V i).dur → (∀ j ∈ σ.srvs, j ≠ i → NodeKeeps j (V j).dur σ σ') →
     Sim cfg S σ' (madeV V i)
 
 /-- **The refinement's laws, bundled** (each proved by the refinement's helpers; taken here as one
@@ -209,9 +215,10 @@ theorem aStable_srv (i j : SID) (v : NodeV) : AStable i v (fun σ => j ∈ σ.sr
 /-- **role follower / candidate** (`sim_roleOther.law`). -/
 theorem accOk_roleOther (h : sim_roleOther.law) (cfg : Config) (i : SID) (v : NodeV) (r : Str)
     (hr : r = follower ∨ r = candidate) :
-    AccOk cfg i v (atNode (nameOf i) (evRole r)) { v with role := r } [] [] (fun _ => True) := by
-  intro S σ V hS hP hi hV _ _
-  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i r hS hP hi hr
+    AccOk cfg i v (atNode (nameOf i) (evRole r)) { v with role := r } [.ready (nameOf i)] []
+      (fun _ => True) := by
+  intro S σ V hS hP hi hV htok _
+  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i r hS hP hi (htok _ List.mem_cons_self) hr
   subst hV
   exact ⟨S', hT, hS', by simp⟩
 
@@ -220,11 +227,12 @@ term token (hook R1, `net.term`). -/
 theorem accOk_stableSetAdopt (h : sim_stableSetAdopt.law) (cfg : Config) (i j : SID) (v : NodeV)
     (t : Nat) (hann : v.ann = none) (ht : v.dur.term < t) (hji : j ≠ i) (hrole : v.role = follower) :
     AccOk cfg i v (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t))
-      { v with ann := some (.term t) } [.term (nameOf j) t] [] (fun σ => j ∈ σ.srvs) := by
+      { v with ann := some (.term t) } [.ready (nameOf i), .term (nameOf j) t] [] (fun σ => j ∈ σ.srvs) := by
   intro S σ V hS hP hi hV htok hj
   subst hV
   obtain ⟨S', hT, hS'⟩ :=
-    h cfg S σ V i j t hS hP hi hann ht hji hj (htok _ (List.mem_singleton.mpr rfl)) hrole
+    h cfg S σ V i j t hS hP hi (htok _ List.mem_cons_self) hann ht hji hj
+      (htok _ (List.mem_cons_of_mem _ (List.mem_singleton.mpr rfl))) hrole
   exact ⟨S', hT, hS', by simp⟩
 
 /-- **stable.set LastVoteCand** (`sim_stableSetVoteCand.law`): the premise token is `c`'s vote fact
@@ -233,11 +241,13 @@ theorem accOk_stableSetVoteCand (h : sim_stableSetVoteCand.law) (cfg : Config) (
     (li lt : Nat) (hann : v.ann = none) (hvt : v.dur.vterm ≠ v.dur.term)
     (hup : upToDate li lt v.dur.log) :
     AccOk cfg i v (atNode (nameOf i) (evStableSetS go!"LastVoteCand" (nameOf c)))
-      { v with ann := some (.vcand c) } [.fact (voteFactOf c v.dur.term li lt)] [] (fun _ => True) := by
+      { v with ann := some (.vcand c) } [.ready (nameOf i), .fact (voteFactOf c v.dur.term li lt)] []
+      (fun _ => True) := by
   intro S σ V hS hP hi hV htok _
   subst hV
   obtain ⟨S', hT, hS'⟩ :=
-    h cfg S σ V i c li lt hS hP hi hann hvt (htok _ (List.mem_singleton.mpr rfl)) hup
+    h cfg S σ V i c li lt hS hP hi (htok _ List.mem_cons_self) hann hvt
+      (htok _ (List.mem_cons_of_mem _ (List.mem_singleton.mpr rfl))) hup
   exact ⟨S', hT, hS', by simp⟩
 
 /-- **stable.set LastVoteTerm** (`sim_stableSetVoteTerm.law`): the vote recorded is minted as a token
@@ -246,19 +256,20 @@ theorem accOk_stableSetVoteTerm (h : sim_stableSetVoteTerm.law) (cfg : Config) (
     (v : NodeV) (li lt : Nat) (hann : v.ann = none) (hvt : v.dur.vterm ≠ v.dur.term)
     (hc : v.dur.vcand = c) (hc0 : c ≠ []) (hup : upToDate li lt v.dur.log) (ht0 : 0 < v.dur.term) :
     AccOk cfg i v (atNode (nameOf i) (evStableSetU go!"LastVoteTerm" v.dur.term))
-      { v with ann := some (.vterm v.dur.term) } [.fact (voteFactOf c v.dur.term li lt)]
+      { v with ann := some (.vterm v.dur.term) } [.ready (nameOf i), .fact (voteFactOf c v.dur.term li lt)]
       [.vote (nameOf i) v.dur.term (nameOf c)] (fun _ => True) := by
   intro S σ V hS hP hi hV htok _
   subst hV
   obtain ⟨S', hT, hS'⟩ :=
-    h cfg S σ V i c li lt hS hP hi hann hvt hc hc0 (htok _ (List.mem_singleton.mpr rfl)) hup
+    h cfg S σ V i c li lt hS hP hi (htok _ List.mem_cons_self) hann hvt hc hc0
+      (htok _ (List.mem_cons_of_mem _ (List.mem_singleton.mpr rfl))) hup
   refine ⟨S', hT, hS', ?_⟩
   intro t ht
   rw [List.mem_singleton] at ht
   subst ht
   have hv := (hS'.voteRec i hi)
   unfold annV at hv
-  simp only [upd_eq] at hv
+  simp only [upd_same] at hv
   have hcur : ({ V i with ann := some (Write.vterm (V i).dur.term) } : NodeV).cur =
       { (V i).dur with vterm := (V i).dur.term } := rfl
   rw [hcur] at hv
@@ -274,11 +285,11 @@ theorem accOk_logStoreLeader (h : sim_logStoreLeader.law) (cfg : Config) (i : SI
     (es : RLog) (hann : v.ann = none) (hrole : v.role = leader) (hes : es ≠ [])
     (hterm : ∀ e ∈ es, e.term = v.dur.term) :
     AccOk cfg i v (atNode (nameOf i) (evLogStore (v.dur.log.length + 1) es))
-      { v with ann := some (.store (v.dur.log.length + 1) es) } [] []
+      { v with ann := some (.store (v.dur.log.length + 1) es) } [.ready (nameOf i)] []
       (fun σ => σ.leader v.dur.term = some i ∧ σ.term i = v.dur.term ∧ i ∈ σ.srvs) := by
-  intro S σ V hS hP hi hV _ hA
+  intro S σ V hS hP hi hV htok hA
   subst hV
-  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i es hS hP hi hann hrole hA.1 hA.2.1 hes hterm
+  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i es hS hP hi (htok _ List.mem_cons_self) hann hrole hA.1 hA.2.1 hes hterm
   exact ⟨S', hT, hS', by simp⟩
 
 theorem aStable_leader (i : SID) (v : NodeV) :
@@ -296,20 +307,21 @@ theorem aStable_leader (i : SID) (v : NodeV) :
 its election's report). -/
 theorem accOk_sendVote (h : sim_sendVote.law) (cfg : Config) (i j : SID) (v : NodeV) (T li lt : Nat) :
     AccOk cfg i v (atNode (nameOf i) (evSend go!"vote" (nameOf j) (rvReqOf T li lt))) v
-      [.fact (voteFactOf i T li lt)] [] (fun _ => True) := by
+      [.ready (nameOf i), .fact (voteFactOf i T li lt)] [] (fun _ => True) := by
   intro S σ V hS hP hi hV htok _
   subst hV
-  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i j T li lt hS hP hi (htok _ (List.mem_singleton.mpr rfl))
+  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i j T li lt hS hP hi (htok _ List.mem_cons_self)
+    (htok _ (List.mem_cons_of_mem _ (List.mem_singleton.mpr rfl)))
   exact ⟨S', hT, by rw [upd_self]; exact hS', by simp⟩
 
 /-- **rpc.send, a pre-vote request** (`sim_sendPrevote.law`). -/
 theorem accOk_sendPrevote (h : sim_sendPrevote.law) (cfg : Config) (i j : SID) (v : NodeV)
     (T li lt : Nat) (hpv : cfg.preVote = true) :
-    AccOk cfg i v (atNode (nameOf i) (evSend go!"prevote" (nameOf j) (rvReqOf T li lt))) v [] []
-      (fun _ => True) := by
-  intro S σ V hS hP hi hV _ _
+    AccOk cfg i v (atNode (nameOf i) (evSend go!"prevote" (nameOf j) (rvReqOf T li lt))) v
+      [.ready (nameOf i)] [] (fun _ => True) := by
+  intro S σ V hS hP hi hV htok _
   subst hV
-  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i j T li lt hS hP hi hpv
+  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i j T li lt hS hP hi (htok _ List.mem_cons_self) hpv
   exact ⟨S', hT, by rw [upd_self]; exact hS', by simp⟩
 
 /-- **rpc.return, a granted vote** (`sim_returnVote.law`): the token is the voter's grant (hook R2,
@@ -341,6 +353,72 @@ theorem accOk_fail (h : sim_noStep.law) (cfg : Config) (i : SID) (v : NodeV) (ev
   intro S σ V hS hP hi hV _ _
   subst hV
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i ev hS hP hi (Or.inl he) hE hb hK
+  exact ⟨S', hT, by rw [upd_self]; exact hS', by simp⟩
+
+/-- **role leader** (`sim_roleLeader.law`): the premise tokens are the node's own vote (`Tok.vote`,
+minted at its `LastVoteTerm` report) and a quorum's grants; the leadership is minted (`Tok.leader`, from
+`Sim`'s `leaderOk` at the new view). -/
+theorem accOk_roleLeader (h : sim_roleLeader.law) (cfg : Config) (i : SID) (v : NodeV) (Q : List SID)
+    (hann : v.ann = none) (hrole : v.role = candidate) (hQ : Q.Nodup) (hQi : ∀ j ∈ Q, j ≠ i) :
+    AccOk cfg i v (atNode (nameOf i) (evRole leader)) { v with role := leader }
+      (.ready (nameOf i) :: .vote (nameOf i) v.dur.term (nameOf i) ::
+        Q.map (fun j => .fact (grantFactOf j i v.dur.term)))
+      [.leader (nameOf i) v.dur.term]
+      (fun σ => σ.leader v.dur.term = some i ∧ σ.llog v.dur.term = v.dur.log ∧
+        (∀ j ∈ Q, j ∈ σ.srvs) ∧ σ.srvs.length < 2 * (Q.length + 1)) := by
+  intro S σ V hS hP hi hV htok hA
+  subst hV
+  obtain ⟨hl, hll, hQs, hlen⟩ := hA
+  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i hS hP hi (htok _ List.mem_cons_self) hann hrole hl hll
+    (htok _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    ⟨Q, hQ, fun j hj => ⟨hQs j hj, hQi j hj,
+      htok _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨j, hj, rfl⟩)))⟩, hlen⟩
+  refine ⟨S', hT, hS', ?_⟩
+  intro t ht
+  rw [List.mem_singleton] at ht
+  subst ht
+  have := (hS'.leaderOk i hi (by rw [upd_same])).1
+  rw [upd_same] at this
+  have hc : ({ V i with role := leader } : NodeV).cur = (V i).dur := by
+    unfold NodeV.cur Dur.after; rw [hann]
+  rw [hc] at this
+  exact this
+
+theorem aStable_roleLeader (i : SID) (v : NodeV) (Q : List SID) :
+    AStable i v (fun σ => σ.leader v.dur.term = some i ∧ σ.llog v.dur.term = v.dur.log ∧
+      (∀ j ∈ Q, j ∈ σ.srvs) ∧ σ.srvs.length < 2 * (Q.length + 1)) := by
+  intro σ σ' h hg hk
+  obtain ⟨hs, _, hl, _⟩ := hg
+  refine ⟨hl _ _ h.1, ?_, fun j hj => by rw [hs]; exact h.2.2.1 j hj, by rw [hs]; exact h.2.2.2⟩
+  rw [hk.2.1 _ h.1]; exact h.2.1
+
+/-- **rpc.send, a TimeoutNow** (`sim_sendTimeoutNow.law`): the premise token is the node's leadership
+(`Tok.leader`). -/
+theorem accOk_sendTimeoutNow (h : sim_sendTimeoutNow.law) (cfg : Config) (i j : SID) (v : NodeV)
+    (T : Int) (hji : j ≠ i) :
+    AccOk cfg i v (atNode (nameOf i) (evSend go!"timeoutnow" (nameOf j) {})) v
+      [.ready (nameOf i), .leader (nameOf i) T]
+      [.fact { type := go!"timeoutnow", src := nameOf i, dst := nameOf j }] (fun σ => j ∈ σ.srvs) := by
+  intro S σ V hS hP hi hV htok hj
+  subst hV
+  obtain ⟨S', hT, hS', ht⟩ := h cfg S σ V i j T hS hP hi (htok _ List.mem_cons_self) hj hji
+    (htok _ (List.mem_cons_of_mem _ (List.mem_singleton.mpr rfl)))
+  refine ⟨S', hT, by rw [upd_self]; exact hS', ?_⟩
+  intro t ht'
+  rw [List.mem_singleton] at ht'
+  subst ht'
+  exact ht
+
+/-- **rpc.return, an append's success** (`sim_returnAppend.law`): the premise tokens are the
+responder's ack (hook R2) and the node's leadership of the request's term (`Tok.leader`). -/
+theorem accOk_returnAppend (h : sim_returnAppend.law) (cfg : Config) (i j : SID) (v : NodeV) (kind : Str)
+    (T prev pt : Nat) (ents : RLog) (lci rt : Nat) (hk : kind = go!"append" ∨ kind = go!"heartbeat") :
+    AccOk cfg i v (atNode (nameOf i) (evReturn kind (nameOf j) (aeReqOf T prev pt ents lci) (aeRespOf rt true)))
+      v [.fact (ackFactOf j i T (prev + ents.length)), .leader (nameOf i) T] [] (fun σ => j ∈ σ.srvs) := by
+  intro S σ V hS hP hi hV htok hj
+  subst hV
+  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i j kind T prev pt ents lci rt hS hP hi hj hk
+    (htok _ List.mem_cons_self) (htok _ (List.mem_cons_of_mem _ List.mem_cons_self))
   exact ⟨S', hT, by rw [upd_self]; exact hS', by simp⟩
 
 /-! ## The ghost names and the deployment -/
@@ -464,7 +542,7 @@ theorem durs_upd (V : SID → NodeV) (i : SID) (v : NodeV) (h : v.dur = (V i).du
   funext j
   unfold durs
   by_cases e : j = i
-  · subst e; rw [upd_eq]; exact h
+  · subst e; rw [upd_same]; exact h
   · rw [upd_ne V i j v e]
 
 /-- **The σ link at `X`**: a persistent lower bound of the copy `σ` (the history part, `gprot.psLb`: so
@@ -1164,21 +1242,59 @@ theorem ant_claim (ac : AntCtx GF) (E : CoPset) (hE : ↑antN ⊆ E) (k : Nat) (
 /-- The view after the announced write `w` is made (`madeV`'s). -/
 def madeOf (v : NodeV) : NodeV := { v with dur := v.cur, ann := none }
 
-/-- **A write is made** (the store's commit, node `i` idle: its `Begin` report claimed, inside raft's
-atomic update): the invariant's `σ` moves to the protocol's state after the write's step (`hσ`: for
-the invariant's `σ`, a later state holding the written log, other servers unchanged, other leaders'
-logs unchanged), and `i`'s view to its stores after the write (`sim_made.law`). -/
-theorem made_step (ac : AntCtx GF) (hm : sim_made.law) (X : AntSt) (k : Nat) (i : SID)
-    (r : Nat) (v : NodeV) (w : Write) (hik : ac.ids[k]? = some i) (hann : v.ann = some w)
-    (hσ : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
-      V i = v → ∃ σ', PInv σ' ∧ Grows σ σ' ∧ σ'.log i = (w.apply v.dur).log ∧
-        (∀ j, j ≠ i → σ'.srv j = σ.srv j) ∧
-        (∀ T ℓ, σ.leader T = some ℓ → ℓ ≠ i → σ'.llog T = σ.llog T) ∧
-        σ'.term i ≤ (w.apply v.dur).term ∧ (σ'.srv i).vterm ≤ (w.apply v.dur).vterm) :
-    antAt (GF := GF) ac X ∗ idleTok ac i r v ⊢ |==> ((∃ X', antAt ac X') ∗ idleTok ac i r (madeOf v)) := by
-  iintro ⟨HX, Hidle⟩
+/-! ## The σ link (`notes/hraft-antithesis-h2-refinement.md` §4, "The σ link")
+
+The invariant's copy `σ` is moved by two laws of the per-server link `ac.lk` (the raft side's: a client
+fraction of each server's protocol image, `img`, which raft's steps of that server update through a
+hook; not built yet), each over `gprot`'s invariant and the copy's lower bound `psLb` (built,
+`gprot.psLb_now`). -/
+
+/-- **The link's sync law**: from the copy `σ` (its lower bound and link) and any lower bound `σ1` the
+caller holds, a current state `σ'` of `gprot` (its `GInv`) later than both, keeping every server (its log,
+vote term and own leader logs; its term within its stores', `D`). -/
+def LinkSync (ac : AntCtx GF) : Prop :=
+  ∀ (E : CoPset) (σ σ1 : PState) (D : SID → Dur), ac.linkMask ⊆ E →
+    github_com.hashicorp.raft.gprot.Inv ac.γg ∗ github_com.hashicorp.raft.gprot.psLb ac.γg σ ∗
+      github_com.hashicorp.raft.gprot.psLb ac.γg σ1 ∗ ac.lk σ D ⊢ |={E}=>
+      ∃ σ', ⌜github_com.hashicorp.raft.gprot.GInv ac.γg σ' ∧ GrowsH σ σ' ∧ GrowsH σ1 σ' ∧
+          ∀ j ∈ σ.srvs, NodeKeeps j (D j) σ σ'⌝ ∗
+        github_com.hashicorp.raft.gprot.psLb ac.γg σ' ∗ ac.lk σ' D
+
+/-- **The link's made law**: at node `i`'s commit of its write `w` (the wrapper's evidence `fired i w`),
+a current state `σ'` later than the copy, raft's step for `w` made (`MadeOk`), every other server kept;
+the link follows `i`'s stores to the write's contents. -/
+def LinkMade (ac : AntCtx GF) : Prop :=
+  ∀ (E : CoPset) (σ : PState) (D : SID → Dur) (i : SID) (w : Write), ac.linkMask ⊆ E → i ∈ σ.srvs →
+    github_com.hashicorp.raft.gprot.Inv ac.γg ∗ github_com.hashicorp.raft.gprot.psLb ac.γg σ ∗
+      ac.lk σ D ∗ ac.fired i w ⊢ |={E}=>
+      ∃ σ', ⌜github_com.hashicorp.raft.gprot.GInv ac.γg σ' ∧ GrowsH σ σ' ∧ MadeOk σ σ' i w (D i) ∧
+          ∀ j ∈ σ.srvs, j ≠ i → NodeKeeps j (D j) σ σ'⌝ ∗
+        github_com.hashicorp.raft.gprot.psLb ac.γg σ' ∗ ac.lk σ' (upd D i (w.apply (D i)))
+
+theorem durs_made (V : SID → NodeV) (i : SID) (v : NodeV) (w : Write) (hv : V i = v)
+    (hann : v.ann = some w) :
+    durs (upd V i (madeOf v)) = upd (durs V) i (w.apply ((durs V) i)) := by
+  funext j
+  unfold durs
+  by_cases e : j = i
+  · subst e
+    rw [upd_same, upd_same, hv]
+    unfold madeOf NodeV.cur Dur.after
+    rw [hann]
+  · rw [upd_ne V i j _ e, upd_ne _ i j _ e]
+
+/-- **A write is made**, on the invariant's state (the store's commit, node `i` idle: its `Begin`
+report claimed): the link moves the copy to raft's state after the write's step, and `i`'s view to its
+stores after the write (`sim_madeH.law`). -/
+theorem made_step (ac : AntCtx GF) (hm : sim_madeH.law) (hL : LinkMade ac) (X : AntSt) (k : Nat) (i : SID)
+    (r : Nat) (v : NodeV) (w : Write) (hik : ac.ids[k]? = some i) (hann : v.ann = some w) (E : CoPset)
+    (hE : ac.linkMask ⊆ E) :
+    antAt (GF := GF) ac X ∗ (idleTok ac i r v ∗ ac.fired i w ∗ github_com.hashicorp.raft.gprot.Inv ac.γg) ⊢
+      |={E}=> ((∃ X', antAt ac X') ∗ idleTok ac i r (madeOf v)) := by
+  iintro ⟨HX, Hidle, Hfd, #Hg⟩
   ihave ⟨Hcoll, Htok, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
   obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
+  have hi : i ∈ X.σ.srvs := by rw [hsrvs]; exact List.mem_of_getElem? hik
   ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
   ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
   unfold nodeInv idleTok viewH slotH
@@ -1190,12 +1306,16 @@ theorem made_step (ac : AntCtx GF) (hm : sim_made.law) (X : AntSt) (k : Nat) (i 
   obtain ⟨h1, h2⟩ := hsl
   subst h1; subst h2
   icases Hc with (%hw | ⟨%hw, -⟩)
-  · obtain ⟨σ', hP', hg, hlog, hsrv, hll, ht, hvt⟩ := hσ X.S X.σ X.V hsim hP hsrvs hvw
-    have hsim' : Sim ac.cfg X.S σ' (madeV X.V i) := by
-      refine hm ac.cfg X.S X.σ σ' X.V i w hsim (by rw [hvw]; exact hann) hg (by rw [hvw]; exact hlog)
-        hsrv (by rw [hvw]; exact ht) (by rw [hvw]; exact hvt)
+  · unfold antLk
+    icases Hlk with ⟨#Hlb, Hl⟩
+    imod hL E X.σ (durs X.V) i w hE hi $$ [Hg Hlb Hl Hfd] with ⟨%σ', %hσ', #Hlb', Hl'⟩
+    · iframe Hg Hlb Hl Hfd
+    obtain ⟨hgi, hg, hmade, hkeep⟩ := hσ'
+    have hann' : (X.V i).ann = some w := by rw [hvw]; exact hann
+    have hsim' : Sim ac.cfg X.S σ' (madeV X.V i) :=
+      hm ac.cfg X.S X.σ σ' X.V i w hsim hgi.1 hi hann' hg hmade hkeep
     imod ghostVar_update_halves (madeOf v) _ _ _ $$ Hview Hview' with ⟨Hview, Hview'⟩
-    have hmade : madeV X.V i = upd X.V i (madeOf v) := by unfold madeV madeOf; rw [hvw]
+    have hmadeV : madeV X.V i = upd X.V i (madeOf v) := by unfold madeV madeOf; rw [hvw]
     have hsrvs' : σ'.srvs = ac.ids := by rw [hg.1, hsrvs]
     ihave Hk : nodeInv ac i x (madeOf v) σ' $$ [Hslot Htk Hrm Hview]
     · unfold nodeInv viewH slotH
@@ -1206,54 +1326,55 @@ theorem made_step (ac : AntCtx GF) (hm : sim_made.law) (X : AntSt) (k : Nat) (i 
       ileft
       ipureintro; exact hw
     ihave Hk := nodeAt_mk ac ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm⟩ k i x (madeOf v) σ' hx (by simp) rfl $$ Hk
-    have hmv : ∀ j, j ∈ ac.ids → j ≠ i → Grows X.σ σ' ∧ NodeKeeps j (X.V j) X.σ σ' := by
+    have hmv : ∀ j, j ∈ ac.ids → j ≠ i → GrowsH X.σ σ' ∧ NodeKeeps j (X.V j).dur X.σ σ' := by
       intro j hj hji
       have hjs : j ∈ X.σ.srvs := by rw [hsrvs]; exact hj
-      refine ⟨hg, ?_, ?_, ?_, ?_⟩
-      · show (σ'.srv j).log = (X.σ.srv j).log
-        rw [hsrv j hji]
-      · intro T hT
-        exact hll T j hT hji
-      · show (σ'.srv j).term ≤ _
-        rw [hsrv j hji]; exact (hsim.term j hjs).1
-      · rw [hsrv j hji]; exact (hsim.term j hjs).2
+      exact ⟨hg, hkeep j hjs hji⟩
     ihave #Hf := nodes_frame_move (GF := GF) ac X ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm⟩ k i hik hnd rfl
       (fun j hj => upd_ne X.V i j _ hj) hmv
     ihave Hl := Hrest $$ %(nodeAt (GF := GF) ac ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm⟩) Hf Hk
+    ihave Hlk : antLk ac ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm⟩ $$ [Hl']
+    · unfold antLk
+      simp only
+      rw [durs_made X.V i v w hvw hann]
+      iframe Hlb' Hl'
     imodintro
-    isplitl [Hcoll Htok Hall Hl]
+    isplitl [Hcoll Htok Hall Hlk Hl]
     · iexists ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm⟩
       iapply antAt_intro ac ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm⟩
-        ⟨by rw [← hmade]; exact hsim', hP', hsrvs', hnd, hlen, htm⟩
-      iframe Hcoll Htok Hall Hl
+        ⟨by rw [← hmadeV]; exact hsim', hgi.1, hsrvs', hnd, hlen, htm⟩
+      iframe Hcoll Htok Hall Hlk Hl
     · iframe Hslot' Hview'
   · simp at hw
 
-/-- **A write is made** (the store's commit, node `i` idle: its `Begin` report claimed, inside raft's
-atomic update): the invariant's `σ` moves to the protocol's state after the write's step (`hσ`: for
-the invariant's `σ`, a later state holding the written log, other servers unchanged, other leaders'
-logs unchanged), and `i`'s view to its stores after the write (`sim_made.law`). Raft-side, still to
-provide: `hσ` (see `ant_sync`). -/
-theorem ant_made (ac : AntCtx GF) (hm : sim_made.law) (E : CoPset) (hE : ↑antN ⊆ E) (k : Nat) (i : SID)
-    (r : Nat) (v : NodeV) (w : Write) (hik : ac.ids[k]? = some i) (hann : v.ann = some w)
-    (hσ : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
-      V i = v → ∃ σ', PInv σ' ∧ Grows σ σ' ∧ σ'.log i = (w.apply v.dur).log ∧
-        (∀ j, j ≠ i → σ'.srv j = σ.srv j) ∧
-        (∀ T ℓ, σ.leader T = some ℓ → ℓ ≠ i → σ'.llog T = σ.llog T) ∧
-        σ'.term i ≤ (w.apply v.dur).term ∧ (σ'.srv i).vterm ≤ (w.apply v.dur).vterm) :
-    antInv (GF := GF) ac ∗ idleTok ac i r v ⊢ |={E}=> idleTok ac i r (madeOf v) :=
-  antInv_acc ac E hE _ _ (fun X => made_step ac hm X k i r v w hik hann hσ)
+/-- **A write is made** (the store's commit, node `i` idle: its `Begin` report claimed): with the link's
+evidence that raft's step fired (`fired i w`), the copy moves to raft's state and `i`'s view to its
+stores after the write. The mask: `gprot`'s and the link's invariants inside `antN`'s opening. -/
+theorem ant_made (ac : AntCtx GF) (hm : sim_madeH.law) (hL : LinkMade ac) (E : CoPset) (hE : ↑antN ⊆ E)
+    (hE' : ac.linkMask ⊆ E \ ↑antN) (k : Nat) (i : SID) (r : Nat) (v : NodeV) (w : Write)
+    (hik : ac.ids[k]? = some i) (hann : v.ann = some w) :
+    antInv (GF := GF) ac ∗ (idleTok ac i r v ∗ ac.fired i w ∗ github_com.hashicorp.raft.gprot.Inv ac.γg) ⊢
+      |={E}=> idleTok ac i r (madeOf v) :=
+  antInv_accF ac E hE _ _ (fun X => made_step ac hm hL X k i r v w hik hann (E \ ↑antN) hE')
 
-theorem sync_step (ac : AntCtx GF) (hs : sim_sync.law) (X : AntSt)
-    (hσ : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
-      ∃ σ', PInv σ' ∧ Grows σ σ' ∧ ∀ j ∈ σ.srvs, NodeKeeps j (V j) σ σ') :
-    antAt (GF := GF) ac X ∗ emp ⊢ |==> ((∃ X', antAt ac X') ∗ iprop(True)) := by
-  iintro ⟨HX, -⟩
+/-- **A sync**, on the invariant's state: the copy moves to a current state `σ'` of raft, later than the
+caller's lower bound `σ1` (`sim_sync.law`); every node kept. -/
+theorem sync_step (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (X : AntSt) (σ1 : PState)
+    (E : CoPset) (hE : ac.linkMask ⊆ E) :
+    antAt (GF := GF) ac X ∗ (github_com.hashicorp.raft.gprot.Inv ac.γg ∗
+      github_com.hashicorp.raft.gprot.psLb ac.γg σ1) ⊢
+      |={E}=> ∃ σ', ⌜GrowsH X.σ σ' ∧ GrowsH σ1 σ' ∧ ∀ j ∈ X.σ.srvs, NodeKeeps j (X.V j).dur X.σ σ'⌝ ∗
+        antAt ac ⟨X.nodes, X.S, σ', X.V, X.Tm⟩ := by
+  iintro ⟨HX, #Hg, #H1⟩
   ihave ⟨Hcoll, Htok, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
   obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
-  obtain ⟨σ', hP', hg, hkp⟩ := hσ X.S X.σ X.V hsim hP hsrvs
-  have hsim' := hs ac.cfg X.S X.σ σ' X.V hsim hP' hg hkp
-  ihave Hl : [∗list] k ↦ i ∈ ac.ids, nodeAt ac ⟨X.nodes, X.S, σ', X.V, X.Tm⟩ k i $$ [Hnodes]
+  unfold antLk
+  icases Hlk with ⟨#Hlb, Hl⟩
+  imod hL E X.σ σ1 (durs X.V) hE $$ [Hg Hlb H1 Hl] with ⟨%σ', %hσ', #Hlb', Hl'⟩
+  · iframe Hg Hlb H1 Hl
+  obtain ⟨hgi, hg, hg1, hkp⟩ := hσ'
+  have hsim' := hs ac.cfg X.S X.σ σ' X.V hsim hgi.1 hg hkp
+  ihave Hn : [∗list] k ↦ i ∈ ac.ids, nodeAt ac ⟨X.nodes, X.S, σ', X.V, X.Tm⟩ k i $$ [Hnodes]
   · iapply BigSepL.bigSepL_mono ?_ $$ Hnodes
     intro k y hy
     iintro H
@@ -1265,24 +1386,85 @@ theorem sync_step (ac : AntCtx GF) (hs : sim_sync.law) (X : AntSt)
     · iapply nodeInv_move ac y x (X.V y) X.σ σ' hg
         (hkp y (by rw [hsrvs]; exact List.mem_of_getElem? hy)) $$ H
   imodintro
-  isplitl
-  · iexists ⟨X.nodes, X.S, σ', X.V, X.Tm⟩
-    iapply antAt_intro ac ⟨X.nodes, X.S, σ', X.V, X.Tm⟩
-      ⟨hsim', hP', by rw [hg.1, hsrvs], hnd, hlen, htm⟩
-    iframe Hcoll Htok Hall Hl
-  · ipureintro; trivial
+  iexists σ'
+  isplitr
+  · ipureintro; exact ⟨hg, hg1, hkp⟩
+  iapply antAt_intro ac ⟨X.nodes, X.S, σ', X.V, X.Tm⟩ ⟨hsim', hgi.1, by rw [hg.1, hsrvs], hnd, hlen, htm⟩
+  unfold antLk
+  iframe Hcoll Htok Hall Hlb' Hl' Hn
 
-/-- **The invariant's `σ` follows the protocol** (`sim_sync.law`): to a later state that keeps every
-node (its log, the logs of the terms it leads, its term within its view). Raft-side, still to provide:
-the caller must know such a state for the invariant's `σ` (a lower bound of `gprot`'s state with every
-node's log pinned, which `gprot` does not export: `notes/hraft-antithesis-h2-refinement.md` §4,
-"σ read from gprot's invariant at the step"); the tracer then establishes a report's protocol premise
-`A` (`ant_register`'s `hA`) on the synced state. -/
-theorem ant_sync (ac : AntCtx GF) (hs : sim_sync.law) (E : CoPset) (hE : ↑antN ⊆ E)
-    (hσ : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
-      ∃ σ', PInv σ' ∧ Grows σ σ' ∧ ∀ j ∈ σ.srvs, NodeKeeps j (V j) σ σ') :
-    antInv (GF := GF) ac ∗ emp ⊢ |={E}=> True :=
-  antInv_acc ac E hE _ _ (fun X => sync_step ac hs X hσ)
+/-- **The invariant's `σ` follows the protocol** (`sim_sync.law`, the link's `LinkSync`): the collector's
+`Report` (or a tracer) refreshes the copy before applying a law. -/
+theorem ant_sync (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (E : CoPset) (hE : ↑antN ⊆ E)
+    (hE' : ac.linkMask ⊆ E \ ↑antN) (σ1 : PState) :
+    antInv (GF := GF) ac ∗ (github_com.hashicorp.raft.gprot.Inv ac.γg ∗
+      github_com.hashicorp.raft.gprot.psLb ac.γg σ1) ⊢ |={E}=> True := by
+  apply antInv_accF ac E hE _ _
+  intro X
+  iintro H
+  imod sync_step ac hs hL X σ1 (E \ ↑antN) hE' $$ H with ⟨%σ', -, HX⟩
+  imodintro
+  isplitl [HX]
+  · iexists _; iexact HX
+  · itrivial
+
+/-- **Registering a report on a synced state**: the tracer holds a lower bound `σ1` of raft's state
+with the report's premise `A σ1` (read from raft's persistent facts: `gprot.psLb_get` after them, or
+`psLb_now`), `A` stable from lower bounds (`AStableT`); the invariant syncs its copy past `σ1`, where
+`A` then holds, and takes the deposit. (Replaces `ant_register`'s premise `hA`, over every state.) -/
+theorem ant_register_sync (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (E : CoPset)
+    (hE : ↑antN ⊆ E) (hE' : ac.linkMask ⊆ E \ ↑antN) (k : Nat) (i : SID) (r : Nat)
+    (v : NodeV) (ev : Event) (v' : NodeV) (toks nt : List Tok) (A : PState → Prop) (σ1 : PState)
+    (hik : ac.ids[k]? = some i) (hr : r + 1 < 2 ^ 64) (hacc : AccOk ac.cfg i v ev v' toks nt A)
+    (hst : AStableT i v A) (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur) (hA1 : A σ1) :
+    antInv (GF := GF) ac ∗ idleTok ac i r v ∗ tokSet ac.γ toks ∗
+      (github_com.hashicorp.raft.gprot.Inv ac.γg ∗ github_com.hashicorp.raft.gprot.psLb ac.γg σ1) ⊢
+    |={E}=> (waitTok ac i (r + 1) ev v' nt ∗ antSent ac (k + 1) (W64 1) (W64 (r + 1)) ev) := by
+  iintro ⟨#Hinv, Hidle, #Hts, Hgs⟩
+  imod antInv_accF ac E hE
+    (iprop(idleTok ac i r v ∗ tokSet ac.γ toks ∗ (github_com.hashicorp.raft.gprot.Inv ac.γg ∗
+      github_com.hashicorp.raft.gprot.psLb ac.γg σ1)))
+    (iprop(slotH ac.γ i (r + 1) true ∗ regF ac.γ i (r + 1) (ev, v', nt)))
+    (fun X => by
+      iintro ⟨HX, Hidle, #Hts, Hgs⟩
+      imod sync_step ac hs hL X σ1 (E \ ↑antN) hE' $$ [HX Hgs] with ⟨%σ', %hσ', HX⟩
+      · iframe HX Hgs
+      obtain ⟨hg, hg1, hkp⟩ := hσ'
+      ihave ⟨Hcoll, Htok, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac ⟨X.nodes, X.S, σ', X.V, X.Tm⟩ $$ HX
+      obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩ := hp
+      ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl
+        (Φ := nodeAt (GF := GF) ac ⟨X.nodes, X.S, σ', X.V, X.Tm⟩) hik $$ Hnodes
+      ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac ⟨X.nodes, X.S, σ', X.V, X.Tm⟩ k i $$ Hk
+      have hi : i ∈ X.σ.srvs := by rw [← hg.1, hsrvs]; exact List.mem_of_getElem? hik
+      imod node_register ac i x (X.V i) σ' r v ev v' toks nt A hacc hst.aStable
+        (fun h => by
+          obtain ⟨_, _, ht, hvt, _⟩ := hkp i hi
+          subst h
+          exact hst σ1 σ' hA1 hg1 ht hvt) hboot hvd $$ [Hk Hidle Hts] with ⟨Hk, Hslot, #Hreg⟩
+      · iframe Hk Hidle Hts
+      ihave Hk := nodeAt_mk ac ⟨X.nodes, X.S, σ', X.V, X.Tm⟩ k i x (X.V i) σ' hx rfl rfl $$ Hk
+      ihave Hl := Hrest $$ %(nodeAt (GF := GF) ac ⟨X.nodes, X.S, σ', X.V, X.Tm⟩) [] Hk
+      · iintro !> %k' %y %_ %_ H
+        iexact H
+      imodintro
+      iframe Hslot Hreg
+      iexists ⟨X.nodes, X.S, σ', X.V, X.Tm⟩
+      iapply antAt_intro ac ⟨X.nodes, X.S, σ', X.V, X.Tm⟩ ⟨hsim, hP, hsrvs, hnd, hlen, htm⟩
+      iframe Hcoll Htok Hall Hlk Hl) $$ [Hinv Hidle Hgs] with ⟨Hslot, #Hreg⟩
+  · iframe Hinv Hidle Hts Hgs
+  imodintro
+  have hw : uint.nat (W64 (r + 1)) = r + 1 := by word
+  unfold waitTok antSent
+  iframe Hslot Hreg
+  isplitr
+  · ipureintro; exact hr
+  iexists i
+  isplitr
+  · ipureintro; exact ⟨by simpa using hik, by omega, rfl⟩
+  iexists (ev, v', nt)
+  rw [hw]
+  iframe Hreg
+  ipureintro; rfl
 
 end defs
 

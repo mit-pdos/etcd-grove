@@ -750,6 +750,7 @@ theorem tokOk_gc {S S' : State} (hn : ∀ m ∈ S.msgs, Named S.cfg m) (h : S.gc
   | term n x => exact ht
   | leader n T => exact ht
   | vote j T c => exact ht
+  | ready n => exact ht
   | fact m =>
     unfold TokOk at ht ⊢
     by_cases h1 : m.type = go!"vote"
