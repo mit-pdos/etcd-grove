@@ -5,9 +5,10 @@ Lean-first (no Rocq counterpart).
 
 The store workload's orchestrator: seeds the two keys through a client of `eps` (`SeedShared`), waits for its
 API server machines, then runs lintest's clients (`RunLin2`, checker `AcceptAll`) with each operation made at the
-API server of its client (`remote.Do` at `addrs[c]`), and checks the history (`CheckShared`, then Kubernetes'
-checker `Seeded.RealCheck` where it applies). **The triple**: it returns (post `True`: robustness is the absence of
-its three panics, the compacted-error one and the two checkers' `Illegal`).
+API server of its client (`remote.Do` at `addrs[c]`), and checks the history (`CheckShared`; Kubernetes'
+checker `Seeded.RealCheck` no longer, 2026-11-29; ledger "2026-11-30 · D3"). **The triple**: it
+returns (post `True`: robustness is the absence of its two panics, the compacted-error one and porcupine's
+`Illegal`).
 
 Premises, each with who discharges it in the dist composition (the table in `notes/k8s-dist-k8-scope.md`,
 "Handoff K8-32"):
@@ -19,7 +20,8 @@ Premises, each with who discharges it in the dist composition (the table in `not
   `MainDeployment` from `WellFormed` (K12)** (the Go check is in `WellFormed` since K8-33; its Lean spec, with
   `AddrCount`, `NodeCount`, `storeClients`, is K12's: coordinator's decision, K8-34);
 - the cluster: `eps` serves the one cluster's view `Γ` (`membersAt`, auth off) and its `/registry/` share gives
-  this machine the two seeds' atomic updates (committing `Q k σ`);
+  this machine the two seeds' atomic updates (committing `Q k σ`), each for a time receipt `⧗ 1` that
+  `SeedShared`'s steps pay (the boot has none; ledger 2026-11-30, K12b-17);
 - the API servers' contract (`storeDoOk`, `RunStoreDefs.lean`), for every seeded store: from the seeds' `Q`s at
   their revisions `r1 < r2`, the store `g0 = seedSharedL r1 r2` has its revision below `storeRevBound = 2^61`
   (**K10's revision law**, statement packet D7(a), one named bound: the store's revision stays below it, so
@@ -73,7 +75,7 @@ abbrev RunStore.spec : Prop :=
       context.isClosedchanInit ∗ levelTok 0 ∗ eps ↦*□ epsL ∗ addrs ↦*□ addrsL ∗
       membersAt (Gg := hG.goose_globalGS) epsL Γ ∗
       ([∗list] a ∈ addrsL, ∃ P Q, addrProto (Gg := hG.goose_globalGS) a P Q) ∗
-      ([∗list] k ∈ [kA, kB], AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+      ([∗list] k ∈ [kA, kB], ⧗ 1 -∗ AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
         <{ etcdKV Γ.kv (kvOpStep (seedOp k) σ) ∗ ⌜kvRoom σ⌝, COMM Q k σ }>) ∗
       (∀ (r1 r2 : w64) (σ1 σ2 : KVState), Q kA σ1 -∗ Q kB σ2 -∗
         ⌜uint.nat r1 = σ1.rev + 1 ∧ uint.nat r2 = σ2.rev + 1 ∧ 1 < uint.nat r1 ∧ uint.nat r1 < uint.nat r2⌝ ={⊤}=∗

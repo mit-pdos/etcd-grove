@@ -10,6 +10,9 @@ counterpart).
 `ErrCompacted` goes to `handleCompactedErrorForPaging`, given that the prefix encodes the continue
 key (`encOkL`, so that the untranslated `utilruntime.HandleError` is not reached); its post
 `listErrF` adds the status's `Failure` (the watcher's `sendError` needs it).
+
+(K10-32, 2026-11-30) The result is `err` itself, or `err` is an `EtcdError` of `ErrCompacted`'s description
+(what the caller's `readErrIs` relates to the read's revision).
 -/
 module
 
@@ -43,7 +46,10 @@ abbrev interpretListError.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗ kClientErr err }}
     (App (App (App (App (Val (@! k8s_io.apiserver.pkg.storage.etcd3.interpretListError)) (Val #err))
       (Val #paging)) (Val #ck)) (Val #kp))
-  {{ (e : GoInterface), RET #e; listErrF c e }}
+  {{ (e : GoInterface), RET #e; listErrF c e ∗
+      ⌜e = err ∨ ∃ y : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+        err = interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #y ∧
+        y.desc' = go_etcd_io.etcd.cache.v3.compactedDesc⌝ }}
 
 end spec
 

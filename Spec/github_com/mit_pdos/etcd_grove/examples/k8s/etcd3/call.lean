@@ -17,8 +17,9 @@ updates, the first page's result at the answer's state: for the revision `R` its
 bound `GetList` needs; for a list, the store's resource prefix, decoder and versioner the driver's
 (`driver_listContractOk`) and the feature gate's `EtcdRangeStream` off (`rangeStreamOff`, from
 `noStreaming`). Stage 7g step 5: the output's plain fields (`plainOut`) are as before, and its `Raw` (the
-store's own answer) is what they encode (`rawOk`) unless the output is `EOther`'s; a list's first page's
+store's own answer) is what they encode (`rawOk`) unless the output is `EOther`'s (then its `Raw` has no events, for an input other than a watch: K10-18); a list's first page's
 result also gives the state's values short (`valsOk`: the list's items are then `itemOk`).
+K10-38: the post also gives `compacted`'s answer on the output with its provenance (`callCompOk`, `call.specG`'s).
 -/
 module
 
@@ -72,11 +73,13 @@ abbrev call.spec : Prop :=
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.call))
       (Val #(interface.mkOk (go.GoType.PointerType k8s_io.apiserver.pkg.storage.etcd3.store.ty)
         #sp))) (Val #x))
-  {{ (y : Output), RET #y; threadTok ∗ (⌜plainOut y = otherL⌝ ∨
+  {{ (y : Output), RET #y; threadTok ∗
+      (⌜plainOut y = otherL ∧ (x.Kind' ≠ W64 5 → y.Raw'.Events' = slice.nil)⌝ ∨
       ∃ σ : KVState, (if x.Kind' = W64 4 then
           iprop(∃ R : w64, □ QL R σ ∗ ⌜plainOut y = tooLargeL ∨ R = W64 (σ.rev : Int)⌝)
         else callAt x Φ Q σ) ∗
-        ⌜plainOut y = callOut c eD eU x σ⌝ ∗ k8s_correctness.rawOk x y) }}
+        ⌜plainOut y = callOut c eD eU x σ⌝ ∗ k8s_correctness.rawOk x y) ∗
+      callCompOk x QL y }}
 
 end spec
 

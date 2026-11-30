@@ -116,7 +116,7 @@ theorem watchEvents.wp_proof
   iexists rs, kes
   iframe
   iframe #
-  ipureintro; exact Hrel
+  ipureintro; exact ⟨Hrel, Hlen200⟩
 
 end proof
 

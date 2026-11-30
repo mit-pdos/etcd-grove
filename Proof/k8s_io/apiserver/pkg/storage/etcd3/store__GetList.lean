@@ -295,7 +295,8 @@ theorem store.GetList.wp_proof
     iprop(∀ (e : GoInterface) (nfch nev : w64) (sl : GoSlice) (os : List (Obj × GoString)),
         «$res0_ptr» ↦ e -∗ numFetched_ptr ↦ nfch -∗ numEvald_ptr ↦ nev -∗ v_ptr ↦ rv -∗
         L.itemsRef pl ↦ sl -∗ L.itemsAt sl os -∗ threadTok -∗ ⌜0 ≤ sint.Z nfch ∧ 0 ≤ sint.Z nev⌝ -∗
-        (listErr c e ∨ ∃ (R' : w64) (σ : KVState), □ Q R' σ ∗ apierrors.tooLargeErrIs e ∗
+        ((listErr c e ∗ listErrSrc e R0 opts.Predicate'.Limit' Q) ∨
+          ∃ (R' : w64) (σ : KVState), □ Q R' σ ∗ apierrors.tooLargeErrIs e ∗
           ⌜if uint.Z R0 = 0 then σ.rev < uint.nat n else σ.rev < uint.nat R0⌝) -∗
         K (returnVal #()))) := ⟨_, rfl⟩
   ihave Hk : (HkP) $$ [HΦ Hmeta Hag defer]
@@ -443,9 +444,9 @@ theorem store.GetList.wp_proof
       (try wp_auto)
       iapply HΦ
       iframe Htt
-      icases Herr with (#Herr | ⟨%R', %σ, #HQσ, #Herr, %Hlt⟩)
+      icases Herr with (⟨#Herr, #Hsrc⟩ | ⟨%R', %σ, #HQσ, #Herr, %Hlt⟩)
       · ileft
-        iframe Herr
+        iframe Herr Hsrc
         iexists os, rv0, cont0, rem0
         unfold ListSpec.listAt ListSpec.listAtItems
         iexists pl
@@ -1078,7 +1079,7 @@ theorem store.GetList.wp_proof
       «$res0», withRev, lastKey, #Hlkb, hasMore, count, numFetched, numEvald, err, chunk, chunkErr, v,
       Hip, Hits, Ho⟩
     ihave %Hene : ⌜e ≠ GoInterface.nil⌝ $$ [Herr]
-    · icases Herr with (⟨#Htl, -⟩ | #Hle)
+    · icases Herr with (⟨#Htl, -⟩ | ⟨#Hle, -⟩)
       · ihave %Hp := apierrors.tooLargeErrIs_ptr e $$ Htl
         obtain ⟨l, rfl⟩ := Hp
         ipureintro; nofun

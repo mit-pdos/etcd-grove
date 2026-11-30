@@ -40,25 +40,31 @@ theorem interpretListError.wp_proof
   · iPkgInit
   ihave Hri : (go_etcd_io.etcd.cache.v3.rpctypesInit : IProp GF) $$ []
   · iapply isPkgInit_access $$ Prt
-  icases Hri with ⟨-, ⟨%eCP, #HeCP, -, -, %HtCP⟩, -⟩
-  obtain ⟨-, x, hx⟩ := HtCP
+  icases Hri with ⟨-, ⟨%eCP, #HeCP, -, #HdCP, -, %HtCP⟩, -⟩
+  obtain ⟨x, hx⟩ := HtCP
   ihave #Herr' := Herr
   iunfold kClientErr at Herr'
   icases Herr' with ⟨%hce, -, -⟩
   have hcp : eCP = ⟨go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty, #x⟩ := by
     cases eCP; simp only [interface.mkOk, GoInterface.ok.injEq] at hx; exact hx
   subst hcp
+  ihave %hxd := go_etcd_io.etcd.cache.v3.descIs_etcdError_eq x _ $$ HdCP
   obtain ⟨hne, hcl⟩ := hce
   cases err with
   | nil => exact absurd rfl hne
   | ok ii =>
   wp_auto
   -- the client's error as `listErr`
-  have hret : ⊢ kClientErr (GF := GF) (GoInterface.ok ii) -∗ listErrF c (GoInterface.ok ii) := by
+  have hret : ⊢ kClientErr (GF := GF) (GoInterface.ok ii) -∗ listErrF c (GoInterface.ok ii) ∗
+      ⌜GoInterface.ok ii = GoInterface.ok ii ∨ ∃ y : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError,
+        GoInterface.ok ii = interface.mkOk go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty #y ∧
+        y.desc' = go_etcd_io.etcd.cache.v3.compactedDesc⌝ := by
     iintro #H
-    iunfold listErrF
-    ileft
-    iexact H
+    isplitl
+    · iunfold listErrF
+      ileft
+      iexact H
+    · ipureintro; exact Or.inl rfl
   by_cases hty : ii.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty
   · have hv := (hcl.2 ii rfl).2.1
     unfold errors.AsTypeTyped at hv
@@ -87,6 +93,8 @@ theorem interpretListError.wp_proof
           ipersist Hp
           imodintro
           iapply HΦ
+          isplitl; rotate_left
+          · ipureintro; exact Or.inr ⟨y, rfl, hd.trans hxd.symm⟩
           iunfold listErrF
           iright
           iexists st
@@ -103,6 +111,8 @@ theorem interpretListError.wp_proof
         · wp_auto
           wp_apply wp_handle ck kp (henc rfl) as %e ⟨%st, #He, %Hst⟩
           iapply HΦ
+          isplitl; rotate_left
+          · ipureintro; exact Or.inr ⟨y, rfl, hd.trans hxd.symm⟩
           iunfold listErrF
           iright
           iexists st

@@ -13,6 +13,7 @@ public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.encodeV0
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.setItem
 public import Spec.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.splitKey
 public import Perennial.Proof.context.Link
+public import Proof.ReceiptTactics
 
 @[expose] public section
 
@@ -106,7 +107,7 @@ theorem SeedShared.wp_proof (wp_splitKey : splitKey.spec (GF := GF) (hG := hG))
       "Hhs" ∷ ([∗list] x;g ∈ hs;(seedPrefL (rOf ps 0) (rOf ps 1) (sint.nat j)).hist, storeOwn x g) ∗
       "HQ" ∷ ([∗list] p;k ∈ ps;[kA, kB].take (sint.nat j), Q k p.2) ∗
       "Haus" ∷ ([∗list] k ∈ [kA, kB].drop (sint.nat j),
-        AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+        ⧗ 1 -∗ AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV Γ.kv (kvOpStep (seedOp k) σ) ∗ ⌜kvRoom σ⌝, COMM Q k σ }>) ∗
       "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ 2 ∧ ps.length = sint.nat j ∧ SeedRevsOk ps⌝ : IProp GF)
       $$ [i k st h Hl1 Hc1 Haus]
@@ -159,7 +160,6 @@ theorem SeedShared.wp_proof (wp_splitKey : splitKey.spec (GF := GF) (hG := hG))
     generalize hkey : (if sint.nat j = 0 then kA else kB) = key at htake hkl
     (try wp_auto)
     wp_apply wp_splitKey
-    (try wp_auto)
     have hsl := splitKeyL_length key
     wp_apply context.wp_Background
     imod client.background_ctx (GF := GF) hAs with ⟨%cd, #Hctx, #Hce⟩
@@ -168,9 +168,13 @@ theorem SeedShared.wp_proof (wp_splitKey : splitKey.spec (GF := GF) (hG := hG))
     (try wp_auto)
     wp_apply wp_encodeV0 as %vsl Hvsl
     (try wp_auto)
-    wp_apply wp_bytes_to_string vsl _ _ $$ [Hvsl] as Hvsl
+    -- (`wp_apply_core`: no automation after, which would resolve `Put` and drop its receipt)
+    wp_apply_core wp_bytes_to_string vsl _ _ $$ [Hvsl]
     · iexact Hvsl
-    (try wp_auto)
+    iintro Hvsl
+    -- the put's receipt: `Put`'s resolution
+    wp_take_receipt as Hr
+    ispecialize Hau $$ Hr
     ihave #Hnil := EtcdGrove.optsAt_nil (GF := GF)
     wp_apply (etcd_dist_client.wp_cliPutR wp_Put cl api eps V Γ context.backgroundCtxVal cd
         (go!"/registry" ++ storeKeyL key)

@@ -323,7 +323,7 @@ theorem watchChan.syncPaginated.wp_proof
     | ok gi =>
     (try wp_auto)
     wp_apply (wp_interpretListError Obj c (GoInterface.ok gi) true pk kp
-        (fun _ => by simp [k8s_etcd3.encOkL, hkp, hkpk])) $$ [] as %e2 #He2
+        (fun _ => by simp [k8s_etcd3.encOkL, hkp, hkpk])) $$ [] as %e2 ⟨#He2, -⟩
     · iframe #
     (try wp_auto)
     wp_for_post

@@ -528,6 +528,25 @@ noncomputable def NewTimeoutError.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType StatusError.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType StatusError.ty)))) (Var "$res0"))))))
 
+/-- IsResourceExpired is true if the error indicates the resource has expired and the current action is
+    no longer possible.
+    It supports wrapped errors and returns false when the error is nil.
+
+    go: errors.go:588:6 -/
+noncomputable def IsResourceExpired.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "err"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (Var "err"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.StatusReason.ty))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (FuncResolve ReasonForError []))) (Val #())) (Var "$a0"))) (Val #(go!"Expired"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
 /-- IsTimeout determines if err is an error which indicates that request times out due to long
     processing.
     It supports wrapped errors and returns false when the error is nil.
@@ -715,6 +734,49 @@ noncomputable def SuggestsClientDelay.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore APIStatus.ty))) (Pair (Var "t") (Var "$r0"))))))))))))))
   (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))
+
+/-- ReasonForError returns the HTTP status for a particular error.
+    It supports wrapped errors and returns StatusReasonUnknown when
+    the error is nil or doesn't have a status.
+
+    go: errors.go:810:6 -/
+noncomputable def ReasonForError.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "err"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.StatusReason.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.StatusReason.ty))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (Var "err"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(go!""))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.StatusReason.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "__p" (App (Val (GoInstruction (TypeAssert2 APIStatus.ty))) (App (Val (GoInstruction (GoLoad go.error))) (Var "err")))
+  (Let "$ret0" (Fst (Var "__p"))
+  (Let "$ret1" (Snd (Var "__p"))
+  (Let "$r0" (Var "$ret0")
+  (Let "$r1" (Var "$ret1")
+  (Let "ok" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Let "status" (App (Val (GoInstruction (GoAlloc APIStatus.ty))) (App (Val (GoInstruction (GoZeroVal APIStatus.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")) (Val #true) (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.PointerType APIStatus.ty) go.any))) (Var "status"))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.errors.As []))) (Val #())) (Var "$a0")) (Var "$a1")))))
+  (Let "$r0" (App (Val (GoInstruction (StructFieldGet _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.Status.ty go!"Reason"))) (App (App (Val (GoInstruction (MethodResolve APIStatus.ty go!"Status"))) (App (Val (GoInstruction (GoLoad APIStatus.ty))) (Var "status"))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.StatusReason.ty))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ok") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore APIStatus.ty))) (Pair (Var "status") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.StatusReason.ty))) (Var "$res0")))))
 
 /-- go: errors.go:817:6 -/
 noncomputable def reasonAndCodeForError.impl [GooseExts] [GoGlobalContext] : val :=
@@ -946,9 +1008,11 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewBadRequest_unfold : FuncUnfold NewBadRequest [] NewBadRequest.impl
   NewInternalError_unfold : FuncUnfold NewInternalError [] NewInternalError.impl
   NewTimeoutError_unfold : FuncUnfold NewTimeoutError [] NewTimeoutError.impl
+  IsResourceExpired_unfold : FuncUnfold IsResourceExpired [] IsResourceExpired.impl
   IsTimeout_unfold : FuncUnfold IsTimeout [] IsTimeout.impl
   IsTooManyRequests_unfold : FuncUnfold IsTooManyRequests [] IsTooManyRequests.impl
   SuggestsClientDelay_unfold : FuncUnfold SuggestsClientDelay [] SuggestsClientDelay.impl
+  ReasonForError_unfold : FuncUnfold ReasonForError [] ReasonForError.impl
   reasonAndCodeForError_unfold : FuncUnfold reasonAndCodeForError [] reasonAndCodeForError.impl
   import_errors_Assumption : _root_.Perennial.errors.Assumptions
   import_fmt_Assumption : _root_.Perennial.fmt.Assumptions
@@ -969,9 +1033,11 @@ attribute [instance] Assumptions.StatusError_instance
   Assumptions.NewBadRequest_unfold
   Assumptions.NewInternalError_unfold
   Assumptions.NewTimeoutError_unfold
+  Assumptions.IsResourceExpired_unfold
   Assumptions.IsTimeout_unfold
   Assumptions.IsTooManyRequests_unfold
   Assumptions.SuggestsClientDelay_unfold
+  Assumptions.ReasonForError_unfold
   Assumptions.reasonAndCodeForError_unfold
   Assumptions.import_errors_Assumption
   Assumptions.import_fmt_Assumption

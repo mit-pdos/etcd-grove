@@ -136,6 +136,9 @@ ROOTS = ['go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc',
          # (2026-11-20, notes/k8s-unified-scope.md) the one closed Kubernetes theorem's program: the two
          # drivers at once; no package variable, its fact `True` (`Base.lean`), so no `SPECIAL`
          'github_com.mit_pdos.etcd_grove.examples.k8s.all',
+         # (2026-11-29, notes/k8s-dist-k12-scope.md S3) k8s_robust_nocrash's orchestrator and client
+         # machines' package; no package variable, its fact `True` (`Base.lean`), so no `SPECIAL`
+         'github_com.mit_pdos.etcd_grove.examples.k8s.dist',
          # (2026-11-21, notes/etcd-unified-scope.md) the one closed etcd theorem's program: eleven
          # drivers at once; no package variable, its fact `True` (`Base.lean`), so no `SPECIAL`
          'github_com.mit_pdos.etcd_grove.examples.etcd.all',
@@ -6148,6 +6151,10 @@ PROGRAMS['github_com.mit_pdos.etcd_grove.examples.etcd.dist.client'] = \
 # distributed theorem (notes/putget-dist-plan.md §13)
 PROGRAMS['github_com.mit_pdos.etcd_grove.examples.etcd.dist.putgetk'] = \
     'Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/putgetk/PkgTable.lean'
+# (2026-11-29, notes/k8s-dist-k12-scope.md S3) k8s_robust_nocrash's orchestrators' and client machines'
+# package (their boot programs run its initializer; the members' are etcd-dist's `server`)
+PROGRAMS['github_com.mit_pdos.etcd_grove.examples.k8s.dist'] = \
+    'Proof/github_com/mit_pdos/etcd_grove/examples/k8s/dist/PkgTable.lean'
 # (grpcdriver, 2026-11-24) gRPC's robustness driver's two commands (each machine's boot program runs its
 # command's initializer), for grpcdriver_robust
 for _c in ['server', 'client']:

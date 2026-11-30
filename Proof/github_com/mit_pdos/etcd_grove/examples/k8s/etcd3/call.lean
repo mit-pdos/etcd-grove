@@ -36,7 +36,8 @@ theorem call.wp_proof (wp_callG : call.specG (GF := GF) (hG := hG)) :
   intro _ _ sp c eD eU x W _ Φu Q QL PL hc hrp hdi hvi hAs hse htb hnr hkey hpp hx hvl hD1 hQ hQL hQLP
   have hpfx : c.pfx <+: mkeyL x.Key' := hpp ▸ prepareKeyM_prefix _ _ _ _ _ hkey
   rw [callPre_eq]
-  exact wp_callG sp c eD eU x W Φu Q QL PL _ _ _ hc hrp hdi hvi hAs hse htb hnr hkey hpp hx hvl hD1
+  iintro %Φ Hpre HΦ
+  iapply (wp_callG sp c eD eU x W Φu Q QL PL _ _ _ hc hrp hdi hvi hAs hse htb hnr hkey hpp hx hvl hD1
     hQ hQL hQLP
     (fun v sv _ hdv => by
       iintro HAU
@@ -44,7 +45,10 @@ theorem call.wp_proof (wp_callG : call.specG (GF := GF) (hG := hG)) :
       iapply (k8sAu1_kvAu1 sv c _ _ Φu (stepOk_create c _ v (mkObj x) hpfx hdv) trivial
         (fun σ hw => keysIn_optPut _ _ _ _ _ hpfx σ hw.1)
         (fun σ _ => kvOne_optPut _ _ _ _ σ)) $$ HAU)
-    (k8sAuRW_laws c _ _ W Φu) (k8sAuRW_laws c _ _ W Φu)
+    (k8sAuRW_laws c _ _ W Φu) (k8sAuRW_laws c _ _ W Φu)) $$ Hpre
+  iintro !> %y ⟨Htt, Hr, #Hc, -⟩
+  iapply HΦ
+  iframe Htt Hr Hc
 
 end proof
 

@@ -35,7 +35,11 @@ future revision's description comes with a state of the read's update `Q` below 
 (`etcdRangeSpecV`'s future arm). -/
 def futureΨ (o : OpFull) (Q : KVState → IProp GF) (d : GoString) : IProp GF :=
   iprop(□ (⌜v3rpc.rangeCheck o = none⌝ -∗ ⌜d = go_etcd_io.etcd.cache.v3.futureRevDesc⌝ -∗
-    ∃ σ : KVState, □ Q σ ∗ ⌜(σ.rev : Int) < sint.Z o.base.rev⌝))
+    ∃ σ : KVState, □ Q σ ∗ ⌜(σ.rev : Int) < sint.Z o.base.rev⌝) ∗
+    □ (⌜v3rpc.rangeCheck o = none⌝ -∗ ⌜d = go_etcd_io.etcd.cache.v3.compactedDesc⌝ -∗
+      ∃ (σ : KVState) (crev : Int), □ Q σ ∗
+        ⌜crev ≤ (σ.rev : Int) ∧ sint.Z o.base.rev ≤ (σ.rev : Int) ∧
+          sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) o.base.rev) < crev⌝))
 
 instance futureΨ_persistent (o : OpFull) (Q : KVState → IProp GF) (d : GoString) :
     Persistent (futureΨ (GF := GF) o Q d) := by
@@ -53,16 +57,24 @@ theorem rangePre_VF (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : 
     imodintro
     iintro %d
     unfold futureΨ
-    imodintro
-    iintro %hc'
-    exact absurd hc' hc
+    isplitl []
+    · imodintro
+      iintro %hc'
+      exact absurd hc' hc
+    · imodintro
+      iintro %hc'
+      exact absurd hc' hc
   isplitr
   · imodintro
-    iintro %d %hd %_
+    iintro %d %hd %hd2
     unfold futureΨ
-    imodintro
-    iintro - %hd'
-    exact absurd hd' hd
+    isplitl []
+    · imodintro
+      iintro - %hd'
+      exact absurd hd' hd
+    · imodintro
+      iintro - %hd'
+      exact absurd hd' hd2
   iexists Q
   isplitl [Hu]
   · iapply (rangeUpdK_V γ o Q) $$ Hu
@@ -70,14 +82,22 @@ theorem rangePre_VF (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : 
   · isplit
     · iintro #H
       unfold futureΨ
-      imodintro
-      iintro - -
-      iexact H
-    · iintro -
+      isplitl []
+      · imodintro
+        iintro - -
+        iexact H
+      · imodintro
+        iintro - %hd'
+        exact absurd hd' (Ne.symm compactedDesc_ne_futureRevDesc)
+    · iintro #H
       unfold futureΨ
-      imodintro
-      iintro - %hd'
-      exact absurd hd' compactedDesc_ne_futureRevDesc
+      isplitl []
+      · imodintro
+        iintro - %hd'
+        exact absurd hd' compactedDesc_ne_futureRevDesc
+      · imodintro
+        iintro - -
+        iexact H
   iintro %m Hm
   iapply (rangeStOkV_K o Q m) $$ Hm
 
@@ -170,26 +190,42 @@ theorem kvGetFuture.law_of_specG (wp_GetG : kv.Get.specG (GF := GF) (hG := hG)) 
     by_cases hm : d ∈ handlerDescs
     · ihave #Hψ := Heo $$ %kvMethod_range HnrR %hm
       unfold futureΨ
-      imodintro
-      iintro %hd -
-      ihave ⟨%σ, #HQ, %Hlt⟩ := Hψ $$ %hc.1 %hd
-      iexists W64 0, σ
-      iframe HQ
-      ipureintro
-      have e : sint.Z (rangeWireOf (opGetModel key gs)).base.rev =
-          BitVec.toInt (rangeWireOf (opGetModel key gs)).base.rev := rfl
-      simp only [sint.nat]
-      omega
-    · imodintro
-      iintro %hd
-      exfalso; apply hm; rw [hd]; simp [handlerDescs]
+      icases Hψ with ⟨#Hψf, #Hψc⟩
+      isplitl []
+      · imodintro
+        iintro %hd -
+        ihave ⟨%σ, #HQ, %Hlt⟩ := Hψf $$ %hc.1 %hd
+        iexists W64 0, σ
+        iframe HQ
+        ipureintro
+        have e : sint.Z (rangeWireOf (opGetModel key gs)).base.rev =
+            BitVec.toInt (rangeWireOf (opGetModel key gs)).base.rev := rfl
+        simp only [sint.nat]
+        omega
+      · imodintro
+        iintro %hd -
+        ihave ⟨%σ, %crev, #HQ, %Hlt⟩ := Hψc $$ %hc.1 %hd
+        iexists W64 0, σ, crev
+        iframe HQ
+        ipureintro; exact Hlt
+    · isplitl []
+      · imodintro
+        iintro %hd
+        exfalso; apply hm; rw [hd]; simp [handlerDescs]
+      · imodintro
+        iintro %hd
+        exfalso; apply hm; rw [hd]; simp [handlerDescs]
   · ihave ⟨%d, #Hd⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse
     iexists d
     iframe Hd
-    imodintro
-    iintro - %hty
     obtain ⟨e, he, hsh⟩ := Hctxe
-    exact absurd (hty e he hsh.2) hsh.1
+    isplitl []
+    · imodintro
+      iintro - %hty
+      exact absurd (hty e he hsh.2) hsh.1
+    · imodintro
+      iintro - %hty
+      exact absurd (hty e he hsh.2) hsh.1
 
 end defs
 
