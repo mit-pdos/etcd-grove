@@ -506,6 +506,91 @@ theorem accOk_replyTimeoutNow (h : sim_replyTimeoutNow.law) (cfg : Config) (i : 
   obtain ⟨S', hT, hS'⟩ := h cfg S σ V i src hS hP hi (htok _ List.mem_cons_self) hc
   exact ⟨S', hT, hS', by simp⟩
 
+/-! ## The copy count, its pure part (helper sg, 2026-11-30; design note §4, item 4)
+
+An append request's copies in flight are exclusive **tickets** `(j, m, id)` of a ghost map `Cm` in the
+collector's invariant (one per reported `rpc.send` of `m` to `j`, handed to the receiver with the request,
+returned at its `rpc.reply`). `CopyOk S Cm`: the tickets of `m` to `j` are at most `Count(done[j], m)` with
+`m` a fact, or `j` has left `m`'s term. A ticket held gives `sim_recvAppend.law`'s premise (`copy_hcp`), so the
+receive's acceptance (`accOkC_recvAppend`) takes the ticket instead of `accOk_recvAppend`'s `hcp`. What the
+Iris part still needs: the invariant's `Cm` with `CopyOk` (beside `Sim`), deposits carrying a ticket (the
+receive's shown, the reply's surrendered) and the send's answer minting one, and the step law `cp_step.law`
+(stated below, not proved) at every take. -/
+
+/-- The number of tickets of `m` to `j`. -/
+def cpN (Cm : GMap (SID × Fact × Nat) Unit) (j : SID) (m : Fact) : Nat :=
+  (Cm.domList.filter (fun x => decide (x.1 = j ∧ x.2.1 = m))).length
+
+/-- **The copy count's invariant**: every ticket of `m` to `j` is a counted copy of a fact, or `j` has left
+`m`'s term. -/
+def CopyOk (S : State) (Cm : GMap (SID × Fact × Nat) Unit) : Prop :=
+  ∀ j m, 0 < cpN Cm j m →
+    (((cpN Cm j m : Nat) : Int) ≤ count (S.done[posN S (nameOf j)]!) m ∧ m ∈ S.msgs) ∨
+      S.currentTerm[posN S (nameOf j)]! > m.term
+
+theorem cpN_pos {Cm : GMap (SID × Fact × Nat) Unit} {j : SID} {m : Fact} {id : Nat}
+    (h : Cm.lookup (j, m, id) = some ()) : 0 < cpN Cm j m := by
+  unfold cpN
+  apply List.length_pos_of_mem (a := (j, m, id))
+  rw [List.mem_filter]
+  refine ⟨(GMap.mem_dom_list Cm _).mpr (by show (Cm.lookup _).isSome; rw [h]; rfl), by simp⟩
+
+/-- **A ticket gives the receive's premise** (`sim_recvAppend.law`'s): the request is a fact with a copy
+counted, or of a term the node has left. -/
+theorem copy_hcp {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    {Cm : GMap (SID × Fact × Nat) Unit} (hC : CopyOk S Cm) {j src : SID} (hj : j ∈ σ.srvs)
+    {T prev pt : Nat} {ents : RLog} {lci id : Nat}
+    (h : Cm.lookup (j, aeFact src j T prev pt ents lci, id) = some ()) :
+    (T : Int) < (V j).cur.term ∨ (aeFact src j T prev pt ents lci ∈ S.msgs ∧
+      0 < count (S.done[posN S (nameOf j)]!) (aeFact src j T prev pt ents lci)) := by
+  have hp := cpN_pos h
+  rcases hC j _ hp with ⟨h1, h2⟩ | h1
+  · right; exact ⟨h2, by omega⟩
+  · left
+    obtain ⟨k, hk⟩ := hS.nodes j hj
+    rw [posN_of_idx (idx_node hS hk.1), get!_of hk.2.2.1] at h1
+    have : (aeFact src j T prev pt ents lci).term = (T : Int) := rfl
+    rw [this] at h1
+    exact h1
+
+/-- **rpc.recv, an append request, with its ticket** (`sim_recvAppend.law`): the acceptance in every checker
+state where the copy count holds and the reporter holds a ticket of the request (`C`), which the invariant
+and the deposit give at the take. -/
+theorem accOkC_recvAppend (h : sim_recvAppend.law) (cfg : Config) (i src : SID) (v : NodeV)
+    (T prev pt : Nat) (ents : RLog) (lci : Nat) :
+    ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim cfg S σ V → PInv σ → i ∈ σ.srvs → V i = v →
+      (∃ (Cm : GMap (SID × Fact × Nat) Unit) (id : Nat), CopyOk S Cm ∧
+        Cm.lookup (i, aeFact src i T prev pt ents lci, id) = some ()) →
+      ∃ S', Takes S (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))) S' ∧
+        Sim cfg S' σ (upd V i { v with flight := some (aeFact src i T prev pt ents lci) }) := by
+  intro S σ V hS hP hi hV ⟨Cm, id, hC, hl⟩
+  subst hV
+  exact h cfg S σ V i src T prev pt ents lci hS hP hi (copy_hcp hS hC hi hl)
+
+/-- `ev` sends the append request `m` to `j` (a reported `rpc.send` of an append or heartbeat, B 583-588's
+`done` bump). -/
+def SendsAE (ev : Event) (j : SID) (m : Fact) : Prop :=
+  ev.e = go!"rpc.send" ∧ (ev.kind = go!"append" ∨ ev.kind = go!"heartbeat") ∧ ev.peer = nameOf j ∧
+    appendFact ev.node ev.peer ev.req = .ok m
+
+/-- `ev` is node `j`'s reply to the append request `m` (B 583-584's `done` decrement). -/
+def RepliesAE (ev : Event) (j : SID) (m : Fact) : Prop :=
+  ev.e = go!"rpc.reply" ∧ ev.kind = go!"append" ∧ ev.node = nameOf j ∧ appendFact ev.src ev.node ev.req = .ok m
+
+open Classical in
+/-- **The copy count's step law** (not proved; design note §4's `cp_step`): a take (no boot, no snapshot)
+keeps `CopyOk` for tickets that only grow by the send's one and shrink by the reply's one. What it rests on:
+`done` is written only by `Replied` (the send's bump, the reply's decrement) and `GC` (which drops a counted
+copy only of a term its node has left, `gc_keeps_counted`), and terms only rise (`StepMono`). -/
+abbrev cp_step.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (ev : Event) (S' : State)
+    (Cm Cm' : GMap (SID × Fact × Nat) Unit),
+    Sim cfg S σ V → PInv σ → ev.e ≠ go!"boot" → ev.kind ≠ go!"snapshot" → Takes S ev S' → CopyOk S Cm →
+    (∀ j m, cpN Cm' j m + (if RepliesAE ev j m then 1 else 0) ≤
+      cpN Cm j m + (if SendsAE ev j m then 1 else 0)) →
+    (∀ j m, RepliesAE ev j m → 0 < cpN Cm j m) →
+    CopyOk S' Cm'
+
 end HraftAnt
 end EtcdGrove
 end Perennial
