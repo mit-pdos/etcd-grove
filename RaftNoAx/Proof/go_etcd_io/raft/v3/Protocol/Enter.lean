@@ -1097,12 +1097,15 @@ theorem mint_one (Em : CoPset) (γ : RaftNames) (id : w64) (X : DurMaps) (p : Pr
       iframe Hfv Hfc Hfl
       isplitr
       · iapply (BigSepM.bigSepM_insert (Φ := fun (k : w64 × w64) (_ : Unit) =>
-          isAcked (GF := GF) γ id k.1 k.2) hk).2
+          iprop(isAcked (GF := GF) γ id k.1 k.2 ∗ ackFrag γ id k.1 k.2)) hk).2
         iframe Hfa
-        unfold isAcked
-        iright
-        iframe Hackn
-        iexists γa; iframe Hf; ipureintro; exact Hγa
+        isplitl
+        · unfold isAcked
+          iright
+          iframe Hackn
+          iexists γa; iframe Hf; ipureintro; exact Hγa
+        · unfold ackFrag
+          iexists γa; iframe Hf; ipureintro; exact Hγa
       iexists γe; iframe Hlbn; ipureintro; exact Hγe
     | some u =>
       have Hid : Std.insert X.acks (T, i) () = X.acks := by

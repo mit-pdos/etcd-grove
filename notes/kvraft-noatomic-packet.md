@@ -439,3 +439,71 @@ since moved, item 1 of the remaining work says where).
 3. Stage 3 (as planned): at the `Ready`, discharge H1/H2 and apply `cutWitV_cut` to the handed-out old clause; stage 2
    proves `isMessage_msgF3`.
 
+
+**Stage 2 (2026-11-30, fifth session): F1 built; F2/F3 designed, not built.**
+
+*F1, built.* No spec, top-level text, axiom, `sorry` or trusted code changed.
+- `isMessage .appResp`'s reject branch is `⌜…⌝ ∗ ackFrag γ m.src m.term (W64 0)`. `ackFrag` (and its `Timeless`
+  instance) moved before `isMessage`. Readers: `isMessage_appResp_rej_inv` (pure part, unchanged statement) and the new
+  `isMessage_appResp_rej_ack`.
+- `durFrags`' acknowledgement map is `isAcked γ id k.1 k.2 ∗ ackFrag γ id k.1 k.2` (an entered `(t, 0)` has a fragment
+  too; `mint_one` builds both). New `durFrags_ackFrag : W.acks !! (t, i) = some () → durFrags γ id W ⊢ ackFrag γ id t i`.
+- `ownRaftGhost_step_app_reject` mints the promise `.ack s.term 0` (as `_step_stale`: `ownLogGhost_ack_at` on
+  `padoptLeader s m.src`; `ackInF`, `ackOk` and `hist` are vacuous at `0`; `PromsFresh_snoc` is trivial), and the
+  rejection's `outMsgOk` is pending behind it (`outMsgOk_pend`, `durFrags_ackFrag`). Risk 4: `EvSorted` is
+  `ownLogGhost_ack`'s, unchanged (an `.ack` at the node's term); `LeadAcksOk` holds (the state is a follower).
+
+*F2/F3: why the planned shape does not fit, and the design that does.* The code-level proofs (`stepLeader`,
+`maybeSendAppend`, `reset`, ...) are γ-free: `ownRaftPhys` and its accessors are pure in the `NState`, and a message's
+`isMessage` is built by the protocol step (`StepC.sendApps`/`.win`, `ReplOk` = `AppOk ∨ SnapOk`, pure over `PState`),
+which knows `matched` but not `Next`. So F2 cannot hold `ackFrag` itself, and F3 cannot be proved by the step from F2
+unless the protocol state names the acknowledged peers. The analysis also showed which acknowledgements are needed:
+- `Match ≥ 1` is already witnessed (`matchedOk`: `isAcked` at a non-zero index contains the fragment);
+- an accept at index `0` is not, but `MaybeUpdate` then fails, and the probe shortcut (fork fix: only at
+  `Next = Match + 1`) keeps `Next`, so no record is needed;
+- **only a rejection** (`MaybeDecrTo`) lowers `Next` below the leader's own entries without a `Match` witness. It must be
+  recorded at the leader.
+
+Design (to build, in this order):
+1. **The record.** `NGhost.ak : GMap (w64 × w64) Unit := ∅` (pairs `(peer, term)`, only grows) and `PState.ak` (the same
+   field, default `∅`; `toPState`'s `ak := s.gh.ak`). Every `{ s with … }` keeps it; check `PState` literal builders.
+   Its witness, `akW γ X := [∗map] p ↦ _ ∈ X, ∃ i, ackFrag γ p.1 p.2 i`, is persistent, a third part of `ghostRest`'s
+   `xfW` (as `xtW`).
+   `raft.Step` records `(m.From', s.term)` at a leader receiving an `MsgAppResp` of its term that is a rejection (F1) or
+   an accept at a non-zero index (`isAcked`'s fragment), before the step, as `dispatch_AppRespX` records `xt := Y`.
+   This needs `ownRaftPhysC_ak_record`, `stepGates_ak`, `ownStepGhost_ak_record`, and `ownRaftGhost` moved from
+   `toPState s` to the recorded state (it reads no `ak`: a defeq lemma). Unlike `xt`, it must come before the ghost
+   steps, because the arm's own `sendAppend` needs it. The traced receive paths (`TracedRaftStepRecvLead*`) take the
+   same record.
+2. **F2, pure.** `PrvalsOk` (or a sibling conjunct `"%Hprak"` of `ownRaftPhys`; its builders are only in
+   `InvRaftPhys.lean`, 28 sites, and `ownRaftPhysC_pr_upd` has 5 callers). Let `TermFrom s x := ∀ j t, x ≤ uint.Z j →
+   plogTermAt s.logst.prev (sents ++ uents) j = some t → t = s.term` (the base included). Per tracked peer `v` of a
+   leader:
+   `(s.gh.ak !! (v, s.term)).isSome ∨ (uint.Z p.matched ≠ 0 …witnessed…) ∨ (TermFrom s (uint.Z p.next) ∧
+   (p.state = .snapshot → TermFrom s 0) ∧ (p.state = .replicate → TermFrom s (uint.Z p.matched + 1)))`.
+   The `Match ≠ 0` disjunct is needed only if the record of non-zero accepts is dropped.
+   It is kept:
+   - by `reset` (`Next = lastIndex + 1`: vacuous) and `becomeLeader` (self `BecomeReplicate`: vacuous; the appended
+     entry has the term);
+   - by the log's leader changes (`ownRaftPhysC_log_at`: an append of the term's entries; compaction keeps `TermFrom`);
+   - by `SentEntries` (`Next` grows), `MaybeUpdate` (an accept at a non-zero index is recorded), the probe shortcut
+     (`Next = Match + 1`), `MaybeDecrTo` (recorded), and `BecomeProbe` from Replicate (`Next = Match + 1`) and from
+     Snapshot (`TermFrom s 0`; this covers risk 5, the failed snapshot's `Next = Match + 1`);
+   - by `BecomeSnapshot` (sent only when `Next ≤ base`, so `TermFrom s 0` follows from `TermFrom s Next`; needs the
+     storage snapshot at or above the base);
+   - by confchange's `initProgress` (`Next = max(LastIndex, 1)`; risk 6). This needs the leader's last entry to be of
+     its term, from the ghost (`campOwn`: `(plogLast …).term' = s.term`) at `applyConfChange`, since inside
+     `becomeLeader` the code-level invariant cannot state it before the append.
+3. **F3.** `AppOk`/`SnapOk` gain `(∀ e ∈ m.entries, e.Term' = m.term) ∨ (s.ak !! (m.dst, m.term)).isSome` (resp.
+   `m.logterm = m.term ∨ …`). `maybeSendAppend` proves it from F2 (entries from `Next`). `maybeSendSnapshot` proves it
+   from F2 and `sindex ≥ base ≥ Next`. `isMessage .app`/`.snap` gain `msgF3 γ m` as a last conjunct (fix the readers'
+   patterns). The `sendApps`/`win` ghost steps build it from the premise and `akW γ s.ak`.
+   `ownRaftGhost_stepC` (and the dynamic dispatcher) take `akW γ s.ak` as a persistent premise. Every `StepC`
+   constructor keeps `ak` (lemma by cases), so it holds along `trans`. Then `isMessage_msgF3` is an unfold.
+4. **Elimination.** With `isMessage_msgF3`, `witE_app`/`durWit_accept`/`durWit_restore` produce `cutWitM`'s disjunct
+   directly; drop `MsgCarries` and `witE`'s fourth case, and drop `cutWitV_cut`'s `□ ∀ m, …` hypothesis.
+
+Cost estimate: (1) and (2) touch `raft__Step.lean`, the traced receive files, `InvRaftPhys.lean`, `StepGhostMode.lean`,
+`Defs.lean`, `stepLeader/Rest.lean`, `raft__maybeSendAppend`/`maybeSendSnapshot`/`sendHeartbeat`/`reset`/`becomeLeader`/
+`switchToConfig`, and the `PrvalsOk` readers (about 25 files). (3) rebuilds from `Protocol/Model.lean`. At least three
+full builds.

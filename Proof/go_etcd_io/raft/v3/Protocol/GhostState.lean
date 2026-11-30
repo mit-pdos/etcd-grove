@@ -193,6 +193,23 @@ theorem campI1_static (γ : RaftNames) (s : PState) (h : γ.reDyn = none) :
 
 /-! ### Messages -/
 
+/-- (2026-11-30, #66 tier 2, T2) **An acknowledgement of node `v` minted** (entered): its fragment in
+`v`'s acknowledgement map, `(t, i)` included even at `i = 0` (where `isAcked` is trivial). What a
+rejection carries (F1: a rejecting `MsgAppResp` at term `t` is sent once its batch, which mints the
+trivial acknowledgement `(t, 0)`, is entered) and what a leader that sends a truncating message of
+its term to `v` knows (F3). -/
+def ackFrag (γ : RaftNames) (v t i : w64) : IProp GF :=
+  iprop(∃ γa, ⌜γ.reAcks !! v = some γa⌝ ∗ (t, i) ↪[γa]□ ())
+
+instance ackFrag_persistent (γ : RaftNames) (v t i : w64) :
+    Persistent (ackFrag (GF := GF) γ v t i) := by
+  unfold ackFrag; infer_instance
+
+instance ackFrag_timeless (γ : RaftNames) (v t i : w64) :
+    Timeless (ackFrag (GF := GF) γ v t i) := by
+  unfold ackFrag; infer_instance
+
+
 /-- (restart S7.3, 2026-11-14; `notes/restart-s7-p2a.md`) **A snapshot's destination is tracked**:
 statically nothing (the tracked bound is `isMessage`'s own clause); dynamically a voter or learner
 of the configuration `c` of a committed log `L` under recorded decisions (`CfgAt`): the sender's
@@ -264,8 +281,11 @@ def isMessage (γ : RaftNames) (m : Msg) : IProp GF :=
       -- (2026-10-19, D21 M3) A rejection, in a cluster with a non-empty bootstrap log: of an
       -- index past it, with a hint in `[1, index]` (`ownLogGhost_reject_ok`), for the leader's
       -- `MaybeDecrTo` to keep `Next ≥ 2` in the no-snapshot mode
+      -- (2026-11-30, #66 tier 2, T2: F1) and the trivial acknowledgement `(term, 0)`, entered
+      -- (`ackFrag`): the rejecting node's restart term is at least the rejection's
       if m.reject then iprop(⌜γ.reBoot ≠ [] → (γ.reBoot.length : Int) < uint.Z m.index ∧
-        1 ≤ uint.Z m.rejecthint ∧ uint.Z m.rejecthint ≤ uint.Z m.index⌝)
+        1 ≤ uint.Z m.rejecthint ∧ uint.Z m.rejecthint ≤ uint.Z m.index⌝ ∗
+        ackFrag γ m.src m.term (W64 0))
       else iprop(isAcked γ m.src m.term m.index ∗ ackIn γ m.term m.index)
   | .heartbeat =>
       iprop(isLeader γ m.src m.term ∗
@@ -415,7 +435,16 @@ theorem isMessage_appResp_rej_inv (γ : RaftNames) (m : Msg) :
         uint.Z m.rejecthint ≤ uint.Z m.index⌝ := by
   intro Hty Hrej
   unfold isMessage; rw [Hty]; simp only [Hrej, ↓reduceIte]
-  iintro H; iexact H
+  iintro ⟨H, -⟩; iexact H
+
+/-- (2026-11-30, #66 tier 2, T2: F1) A rejecting `MsgAppResp` carries its sender's trivial
+acknowledgement of the message's term, entered. -/
+theorem isMessage_appResp_rej_ack (γ : RaftNames) (m : Msg) :
+    m.ty = .appResp → m.reject = true →
+    ⊢ isMessage (GF := GF) γ m -∗ ackFrag γ m.src m.term (W64 0) := by
+  intro Hty Hrej
+  unfold isMessage; rw [Hty]; simp only [Hrej, ↓reduceIte]
+  iintro ⟨-, H⟩; iexact H
 
 /-- The message types that carry nothing. -/
 def MsgFree (ty : MsgType) : Bool :=
@@ -2812,7 +2841,7 @@ records, vote-time logs and its event history's lower bound. What a message wait
 sender's promises to be entered needs (`outMsgOk`), and what *enter* gives. -/
 def durFrags (γ : RaftNames) (id : w64) (W : DurMaps) : IProp GF :=
   iprop(([∗map] t ↦ c ∈ W.voted, isVote γ id t c) ∗
-    ([∗map] k ↦ _u ∈ W.acks, isAcked γ id k.1 k.2) ∗
+    ([∗map] k ↦ _u ∈ W.acks, isAcked γ id k.1 k.2 ∗ ackFrag γ id k.1 k.2) ∗
     ([∗map] t ↦ x ∈ W.camps, campFrag γ id t x) ∗
     ([∗map] n ↦ x ∈ W.vlogs, isVlog γ id n x.1.1 x.1.2 x.2) ∗
     (∃ γe, ⌜γ.reEvs !! id = some γe⌝ ∗ monoListLbOwn γe W.evs))
@@ -2972,6 +3001,17 @@ def EvsOk (T : w64) (W : DurMaps) : Prop :=
 /-! #### Fragments, justifications and outbox messages across a larger map state (stage II
 helpers) -/
 
+/-- (2026-11-30, #66 tier 2, T2: F1) **An acknowledgement of the maps `W` minted**: its fragment, out
+of `W`'s fragments (`durFrags`), at `i = 0` too. -/
+theorem durFrags_ackFrag (γ : RaftNames) (id : w64) (W : DurMaps) (t i : w64) :
+    W.acks !! (t, i) = some () → durFrags (GF := GF) γ id W ⊢ ackFrag γ id t i := by
+  intro Hk
+  unfold durFrags
+  iintro ⟨-, #Ha, -⟩
+  icases (BigSepM.bigSepM_lookup (Φ := fun (k : w64 × w64) (_ : Unit) =>
+      iprop(isAcked (GF := GF) γ id k.1 k.2 ∗ ackFrag γ id k.1 k.2)) Hk) $$ Ha with ⟨-, #H⟩
+  iexact H
+
 /-- The fragments of larger maps give the smaller maps' ones. -/
 theorem durFrags_mono (γ : RaftNames) (id : w64) (W W' : DurMaps) :
     DurLe W W' → durFrags (GF := GF) γ id W' ⊢ durFrags γ id W := by
@@ -2986,11 +3026,11 @@ theorem durFrags_mono (γ : RaftNames) (id : w64) (W W' : DurMaps) :
       (Hv t c h)) $$ Hv'
   isplitr
   · iapply (BigSepM.bigSepM_forall (Φ := fun (k : w64 × w64) (_ : Unit) =>
-      isAcked (GF := GF) γ id k.1 k.2)).2
+      iprop(isAcked (GF := GF) γ id k.1 k.2 ∗ ackFrag γ id k.1 k.2))).2
     iintro %k %u %h
     obtain ⟨u', hu'⟩ := Option.isSome_iff_exists.mp (Ha k (Option.isSome_iff_exists.mpr ⟨u, h⟩))
     iapply (BigSepM.bigSepM_lookup (Φ := fun (k : w64 × w64) (_ : Unit) =>
-      isAcked (GF := GF) γ id k.1 k.2) hu') $$ Ha'
+      iprop(isAcked (GF := GF) γ id k.1 k.2 ∗ ackFrag γ id k.1 k.2)) hu') $$ Ha'
   isplitr
   · iapply (BigSepM.bigSepM_forall (Φ := fun (t : w64) (x : List EntryM × w64) =>
       campFrag (GF := GF) γ id t x)).2
@@ -3819,18 +3859,6 @@ entry, which either is of `L'`'s own term (or `L'` is `D0`'s term), or follows a
 node entered at `L'` (F1/F3), or (until stage 2's F2/F3, `msgF3`) the message that carried it. The
 cut (`cutWitV_cut`, `Protocol/CutWitV.lean`) turns the witness of a batch's first new position into
 `cutWitM`, what the lag cut laws take (`/shared/tmp/i66/tier2-plan.md` 2.4; the packet's "T2"). -/
-
-/-- (2026-11-30, #66 tier 2, T2) **An acknowledgement of node `v` minted** (entered): its fragment in
-`v`'s acknowledgement map, `(t, i)` included even at `i = 0` (where `isAcked` is trivial). What a
-rejection carries (F1: a rejecting `MsgAppResp` at term `t` is sent once its batch, which mints the
-trivial acknowledgement `(t, 0)`, is entered) and what a leader that sends a truncating message of
-its term to `v` knows (F3). -/
-def ackFrag (γ : RaftNames) (v t i : w64) : IProp GF :=
-  iprop(∃ γa, ⌜γ.reAcks !! v = some γa⌝ ∗ (t, i) ↪[γa]□ ())
-
-instance ackFrag_persistent (γ : RaftNames) (v t i : w64) :
-    Persistent (ackFrag (GF := GF) γ v t i) := by
-  unfold ackFrag; infer_instance
 
 /-- (2026-11-30, #66 tier 2, T2) **A position `f` new to the durable state `D0`**: above its base,
 and not in its log with `f`'s term. -/

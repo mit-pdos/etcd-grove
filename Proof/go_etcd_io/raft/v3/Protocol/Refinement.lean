@@ -360,8 +360,12 @@ private theorem isMessage_appResp (γ : RaftNames) (src dst term idx : w64) :
 private theorem isMessage_appResp_rej (γ : RaftNames) (src dst term idx a b c : w64)
     (H : γ.reBoot ≠ [] → (γ.reBoot.length : Int) < uint.Z idx ∧ 1 ≤ uint.Z c ∧
       uint.Z c ≤ uint.Z idx) :
-    ⊢ isMessage (GF := GF) γ (Msg.mk .appResp src dst term true idx a b c []) := by
-  unfold isMessage; simp only [↓reduceIte]; iintro; ipureintro; exact H
+    ⊢ ackFrag (GF := GF) γ src term (W64 0) -∗
+      isMessage (GF := GF) γ (Msg.mk .appResp src dst term true idx a b c []) := by
+  unfold isMessage; simp only [↓reduceIte]; iintro #Ha
+  isplitr
+  · ipureintro; exact H
+  · iexact Ha
 
 private theorem matchedOk_leader (γ : RaftNames) (id : w64) (s : PState) (fp : List EntryM) :
     s.role = .leader →
@@ -2328,19 +2332,47 @@ theorem ownRaftGhost_step_app_reject (γ : RaftNames) (id : w64) (s : PState) (m
   icases Hown with ⟨%γs, %V, %πc, %kl, H⟩
   iNamed H
   icases ownLogGhost_reject_ok γ id s kl _ m hint Hty Hle Hnm Hh $$ Hm Hlg with ⟨%Hrok, Hlg⟩
+  -- (2026-11-30, #66 tier 2, T2: F1) the trivial acknowledgement of the term, a pending promise
+  -- whose fragment the rejection carries
+  ihave Hlg := ownLogGhost_mono γ id s (padoptLeader s m.src) kl (virt V πc) rfl rfl rfl
+    (by intro h; cases h) (by intro h; cases h) (by intro h; exact absurd h Hrole) rfl (fun h => h) $$ Hlg
+  icases ownLogGhost_ack_at γ id (padoptLeader s m.src) kl (virt V πc)
+    (W64 0) s.term rfl (by simp [padoptLeader]) (by intro h; simp [padoptLeader] at h)
+    $$ [] [] [] Hlg with ⟨Hlg, #Hj, -⟩
+  · unfold ackInF; ileft; ipureintro; rfl
+  · unfold ackOk
+    iintro %H
+    exfalso; have := H.2; have := word.unsigned_range (padoptLeader s m.src).commit
+    simp only [show uint.Z (W64 0) = 0 from rfl] at *; omega
+  · iintro %fp %_ - -
+    unfold hist
+    iintro %j %Hj
+    exfalso; have := Hj.1; have := Hj.2; simp only [show uint.Z (W64 0) = 0 from rfl] at *; omega
+  have Hsnoc := virt_snoc V πc (.ack s.term (W64 0))
+  have Hfresh' : PromsFresh V (πc ++ [.ack s.term (W64 0)]) :=
+    PromsFresh_snoc V πc _ Hfresh trivial
   imodintro
-  iapply ownRaftGhost_intro γ id _ γs V πc kl Hsname Hidnz Hmode Hfresh $$ Hslot Hvirt Hpend [] [] [] [] [Hlg] [] [] [] [Hlcm] [Hrd]
-  · ipureintro; exact Hhist
-  · rw [psendMsgs_outbox]; simp only [padoptLeader]
-    iapply outbox_snoc $$ [] []
-    · iapply outbox_re γ id s _ πc _ _ (by role_tac) (by role_tac) $$ Hout
-    iapply outMsgOk_intro
-    iapply isMessage_appResp_rej _ _ _ _ _ _ _ _ Hrok
+  iapply ownRaftGhost_intro γ id _ γs V (πc ++ [.ack s.term (W64 0)]) kl Hsname Hidnz Hmode Hfresh'
+    $$ Hslot Hvirt [] [] [] [] [] [Hlg] [] [] [] [Hlcm] [Hrd]
+  · iapply promsJust_snoc $$ Hpend Hj
+  · ipureintro; rw [Hsnoc]; exact Hhist
+  · rw [psendMsgs_outbox, padoptLeader_outbox]
+    iapply outbox_snoc $$ []
+    · iapply outbox_add γ id s _ V πc (.ack s.term (W64 0)) s.outbox trivial
+        (by intro h; cases h) (by intro h; cases h) $$ Hout
+    · iapply (outMsgOk_pend γ id (psendMsgs (padoptLeader s m.src) _) _ _ _
+        (fun _ => OutPend_follower _ _ _ rfl) (by first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl)))
+      rw [Hsnoc]
+      imodintro
+      iintro #Hf
+      iapply isMessage_appResp_rej _ _ _ _ _ _ _ _ Hrok
+      iapply durFrags_ackFrag γ id _ s.term (W64 0) (GMap.lookup_insert_eq _ _ _) $$ Hf
   · iapply tally_empty γ id _ (by rfl)
   · iapply leaderWit_nonleader γ id _ (by intro h; cases h)
-  · iapply ownLogGhost_mono γ id s _ kl _ (by rfl) (by rfl) (by rfl)
-      (by intro h; cases h) (by intro h; cases h) (by intro h; exact absurd h Hrole) (by rfl)
-      (by exact fun h => h) $$ Hlg
+  · rw [Hsnoc]
+    iapply ownLogGhost_mono γ id (padoptLeader s m.src) _ kl _ (by rfl) (by rfl) (by rfl)
+      (by intro h; cases h) (by intro h; cases h) (by intro h; cases h) (by rfl) (by exact fun h => h)
+      $$ Hlg
   · ipureintro; intro _; exact Hfid
   · ipureintro; intro _; rfl
   · ipureintro; exact ⟨fun h => absurd rfl h, fun h => by cases h⟩
