@@ -136,7 +136,7 @@ def storeOrchShare (Γ : DistView) (epsL addrsL : List GoString) : IProp GF :=
   iprop(∃ (c : StoreCfg GF DObj) (Q : GoString → KVState → IProp GF) (E : CoPset),
     ⌜(↑lintest.lintestN : CoPset) ⊆ ⊤ \ E⌝ ∗
     ([∗list] a ∈ addrsL, ∃ P Q, addrProto (Gg := hG.goose_globalGS) a P Q) ∗
-    ([∗list] k ∈ [kA, kB], AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+    ([∗list] k ∈ [kA, kB], ⧗ 1 -∗ AU <{ ∃∃ (σ : KVState), etcdKV Γ.kv σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
       <{ etcdKV Γ.kv (kvOpStep (seedOp k) σ) ∗ ⌜kvRoom σ⌝, COMM Q k σ }>) ∗
     (∀ (r1 r2 : w64) (σ1 σ2 : KVState), Q kA σ1 -∗ Q kB σ2 -∗
       ⌜uint.nat r1 = σ1.rev + 1 ∧ uint.nat r2 = σ2.rev + 1 ∧ 1 < uint.nat r1 ∧ uint.nat r1 < uint.nat r2⌝ ={⊤}=∗

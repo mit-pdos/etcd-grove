@@ -11186,3 +11186,20 @@ origin/lean -- '*TopLevelRobustness.lean' '*TopLevelDefs.lean' 'Net/Statement/*'
   x r b }} compacted #r {{ RET #b; True }}`; `srvAnsOk_of_serve` takes `rawCompOk x y.Raw' o.Compacted` for `hcp`; the
   far op takes `o := SOut.ofOut y b`. Posts only; no new premise on an exported spec.
 - **Decision.** Approved, etcd-grove-03, 2026-11-30 (brief of K10-35). In progress: `notes/k8s-dist-k10.md`, "K10-35".
+
+### 2026-11-30 · the seed AUs take a receipt (`RunStore.spec`, `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/dist/RunStore.lean`; `SeedShared.spec`, `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/etcd3/SeedShared.lean`; k8s-dist K12b-16/K12b-17)
+
+- **Spec.** `RunStore.spec`'s and `SeedShared.spec`'s preconditions: the two seeds' atomic updates
+  `[∗list] k ∈ [kA, kB], AU <{ ∃∃ σ, etcdKV Γ.kv σ }> @ (⊤∖srvRaftN)∖kvN, ∅ <{ etcdKV Γ.kv (kvOpStep (seedOp k) σ) ∗
+  ⌜kvRoom σ⌝, COMM Q k σ }>`.
+- **Defect.** No start can build these AUs once the shared KV's prefix invariant exists (and it must exist at boot:
+  the compactor writer writes the same cluster from boot). `kvPfxP_alloc` puts `etcdKV Γ.kv σ` in `kvPfxInvP`, which
+  holds `⧗ (σ.rev - σ₀.rev)`; every AU over it that raises the revision (`kvPfxP_au1H`/`_au1HE`) takes `⧗ 1` in hand,
+  and receipts are minted only by program steps: the boot's `={⊤}=∗` has none.
+- **Evidence.** `notes/k8s-dist-k12-scope.md`, "K12b-16" (2); `KVPfxHist.lean` (the AU constructors);
+  `RunStore.wp_proof` passes the AUs whole to `SeedShared` (the only consumer, at `wp_cliPutR`).
+- **Proposed change.** Each seed AU becomes `⧗ 1 -∗ AU <{…}>` in both preconditions; `SeedShared.wp_proof` mints the
+  receipt at a program step before each put (`wp_take_receipt`/`wp_go_step_receipt`, as `Serve` does). A weaker
+  precondition: both specs get stronger; posts unchanged. (B) (prepaid tokens in the prefix invariant) was the
+  alternative: internal only but weakens every k8s revision bound.
+- **Decision.** (A), etcd-grove-03, 2026-11-30 (brief of K12b-17).
