@@ -753,3 +753,32 @@ For `tornOk_repair` (§15.3, Repair's truncate) the pure `walDecodeFrom_take_sto
 out in `simp only at h hd` after `unfold decStep` (the `rcases hd :` form); WIP text
 `/shared/tmp/w1type/decStep_of_append-wip.lean`. Try instead proving it from a "decStep reads only
 `bs.take (off+len)`" lemma, or unfolding only `h` and rewriting `hd` with `decStep_eq`.
+
+## 17. W1T-11 (2026-11-30): §15.3 begun, `Inv.lean` ported (WIP patch, not committed)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, Lean unchanged since `e60e0779d7` (builds as
+`20261130-155615-2139252`). The §15.3 work is the patch `/shared/tmp/w1type/w1t11-tt-inv.patch` (Inv.lean only;
+`git apply` it): `etc/lean-check.py -a` on `Inv.lean` gives 0 errors; its importers are not ported, so it was not
+committed. What it does:
+
+- `tornIn C Mr s Ls dir` (§15.3's), `tornIn_of_eq`, `TailTorn.congr` (H and metadata), `TornReg.upd dir` (the
+  generic one-directory update of `TornReg`), a section `variable {tt : GoString → Prop}`.
+- `walTornRes T M tt := ∃ Tc, walTornAuth Tc ∗ ⌜(∀ d ∈ Tc, tt d) ∧ TornReg T M Tc⌝`; `walLentRes T Ls tt`;
+  `walTailsRes` passes `tornIn C Mr s Ls`. `walTornRes_change T T' M M' tt' (h : ∀ Tc, TornReg T M Tc → (∀ d ∈ Tc,
+  tt d) → TornReg T' M' Tc ∧ ∀ d ∈ Tc, tt' d)`, `walTornRes_same`; `walTornRes_bump` over any `Tc` (the filter of
+  `Tc` by unchanged incarnation).
+- Every `walLentRes_*` keeps `tt` fixed (the `Ls`/`T`/`M` change only); new hypotheses: `walLentRes_mono`
+  `(hTT : ∀ d, T !! d = none → T' !! d = none)`; `walLentRes_reg (htt : ¬ tt dir)` (caller `TailReg.lean:90`);
+  `walLentRes_unpend (htt : p = true → ¬ tt dir)` (callers pass `p = false` today: `fun h => nomatch h`);
+  `walLentRes_pendStop (htt : ¬ tt dir)` (caller `ZteWalTail`, from §15.4's `TailMetaRT`).
+- Retargets for the `walTailsRes` level (where `s`/`Ls` change, so `tornIn s Ls` becomes `tornIn s' Ls'`):
+  `walLentRes_tt tt' (h : ∀ d, tt d → tt' d)`; `walLentRes_tt_key dir γ (hT : T !! dir ≠ none) tt' (h : ∀ d ≠ dir, …)`
+  (key held); `walLentRes_tt_lent dir γ k hT tt' h` (kind-`false` token held). `walTailsRes_mono` uses
+  `walLentRes_tt` with `TailTorn.congr`.
+
+Next, in order: (1) port the 22 importers (`grep -rln 'walLentRes\|walTornRes' Proof/.../wal`): helper lemmas
+generic in `Ls` take `{tt}` (run `/shared/tmp/w1type/addtt.py tt FILE` to insert the argument after
+`walLentRes (W := W) A B`, then add `variable {tt : GoString → Prop}`); at each of the ~30 `unfold walTailsRes`
+sites that change `s` or `Ls` at `dir`, call `walLentRes_tt_key`/`_tt_lent` (or `walLentRes_tt` with
+`tornIn_of_eq` where nothing changes at a torn directory: crash = fresh `∅`, `Create`/`Discard` after the bump);
+then a full build and commit. (2) §15.4 `TailMetaRT`. (3) `decStep_of_append`, VSE's torn branch (§16).
