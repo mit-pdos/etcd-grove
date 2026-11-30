@@ -288,10 +288,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.wp_proof
       icases HQ with ⟨%d0, HQ, %hd0⟩
       iexists d0
       iframe HQ
-      rw [hd0, ← hi, ← einc]
-      simp only at hlenH ⊢
-      rw [← hlenH]
-      iexact Hsyn
+      rw [hd0]
+      isplitl []
+      · rw [← hi, ← einc]
+        simp only at hlenH ⊢
+        rw [← hlenH]
+        iexact Hsyn
+      · iexact Hlb
     · -- the sync failed: the handle lost
       rcases err with ei | _
       rotate_left

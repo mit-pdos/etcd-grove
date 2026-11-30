@@ -378,7 +378,7 @@ theorem walClose_law (h : WalH GF) (hS : walStorSpecs h) (p ss : Loc) (sized : B
     (id cid : w64) (Hs : WalHist) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage ∗ storage.storageOver p h.w ss ⊢
       {{ storage.walOpen h 1 ∗ walHistH h Hs sized ∗ walMetaIs h id cid ∗ walPurgeRight h ∗
-          ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ σ.b ≤ σ.commit⌝ }}
+          ⌜walFoldChkFrom walFresh (walLive Hs) = some σ ∧ walCommitLeFrom walFresh (walLive Hs) ∧ σ.b ≤ σ.commit⌝ }}
         (App (Val #(methods (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.storage.ty) go!"Close" #p))
           (Val #()))
       {{ (err : GoInterface), RET #err; ⌜err = GoInterface.nil⌝ ∗ walFilesAt h.toWalA id cid σ Hs sized }} := by

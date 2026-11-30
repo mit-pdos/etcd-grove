@@ -97,9 +97,11 @@ theorem walMaxSnapIdx_normFrom (p : HardStateM) (H : WalHist) :
   unfold walMaxSnapIdx
   suffices ∀ x, (normFrom p H).foldl (fun (x : Nat) (o : WalOp) => match o with
       | .save _ _ => x
-      | .snap m _ => max x (uint.nat m.Index')) x = H.foldl (fun (x : Nat) (o : WalOp) => match o with
+      | .snap m _ => max x (uint.nat m.Index')
+      | .drop _ => x) x = H.foldl (fun (x : Nat) (o : WalOp) => match o with
       | .save _ _ => x
-      | .snap m _ => max x (uint.nat m.Index')) x from this 0
+      | .snap m _ => max x (uint.nat m.Index')
+      | .drop _ => x) x from this 0
   induction H generalizing p with
   | nil => intro x; rfl
   | cons o H ih =>
@@ -109,6 +111,7 @@ theorem walMaxSnapIdx_normFrom (p : HardStateM) (H : WalHist) :
       obtain ⟨h', he, -⟩ := normOp_save p h es
       simp only [normFrom, he, List.foldl_cons]; exact ih _ _
     | snap m al => simp only [normFrom, normOp_snap, List.foldl_cons]; exact ih _ _
+    | drop h => simp only [normFrom, normOp, List.foldl_cons]; exact ih _ _
 
 /-- No stop's error is `nil` (`io.EOF` and `io.ErrUnexpectedEOF` are not). -/
 theorem stopErr_nil {eof ueof : GoInterface} (h1 : eof ≠ GoInterface.nil) (h2 : ueof ≠ GoInterface.nil)
@@ -283,6 +286,7 @@ theorem readAll_success1 {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr) {d1
     (hghd : ∀ g, gs.head? = some g → ∀ sq ix, g.name = walFileName sq ix → ix < 2 ^ 64 →
       ix ≤ uint.nat s.1)
     (hpre : some s = walNewestPair (walValidSnaps (dc.H.map WalOpG.toM) dc.cut)) (hle : walDurLe dc d1)
+    (hmono : walCommitMono (dc.H.map WalOpG.toM))
     {r : List w8 × HardStateM × List EntryM}
     (hok : readAllFoldP U s true (walDecodeFiles walCodec ((lay1.segs.drop kk1).map segImg) 0#32).recs
       .eof = .ok r) :
@@ -295,7 +299,8 @@ theorem readAll_success1 {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr) {d1
     rw [← hg, ← hgs, List.head?_drop]
   have hs : some s = walNewestPair (walValidSnaps (histM d1) d1.cut) := by
     rw [histM, histN, walValidSnaps_normH, ← hle.1, ← hle.2.2.2.1]; exact hpre
-  obtain ⟨σ, h1, h2⟩ := readAll_success walCodec_ok hU hab hex hwr kk1 g hg1 s (hghd g hg) hs .eof r hok
+  obtain ⟨σ, h1, h2⟩ := readAll_success walCodec_ok hU hab hex hwr kk1 g hg1 s (hghd g hg) hs
+    (by rw [← hle.1]; exact hmono) .eof r hok
   refine ⟨σ, ?_, ?_⟩
   · rw [hle.1, hle.2.2.2.1]; exact (walReadAllOk_histN _ _ _ _).1 h1
   · rw [h2, hle.2.2.2.2.1]
@@ -343,7 +348,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
   icases Hrh with ⟨⟨%lg, %sp, Hlg, #Hzap, Hdir, Hstart, #Hsp⟩, %dec, %IoE, %eof, %ueof, %fs, %locks,
     %lfs, %fp, %rc, %j, %qs, Hdecf, Hdec, ⟨#Hdenv, %hIoN⟩, ⟨%X, %hj, %gs, %fls, Hn, Hout, ⟨Htf, Hnf⟩, #Hk, %Hgs,
     %Hfs, Hfallback, #Hlks⟩, Hlocks, Hls, Hcap, Hrc, Hfp, ⟨%hrc, Hpipe⟩, He, Hst, Hmd, Henti, Hsnapi, Hns,
-    #Hmu, #Henv, #Hcrc, Hbefore⟩
+    #Hmu, #Henv, #Hcrc, Hbefore, Hdropf⟩
   -- the handle's one loan, the pipeline's (P6b fix A): of the WAL's name `nm`
   icases walPipeH_pinLoan fp dir j 0 qs $$ Hpipe with ⟨%qpp, %hqs, Hpipe⟩
   subst hqs
@@ -402,7 +407,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
         simp only [histM, histN, walOpenPos_normH] at h1
         rw [← hle'.1] at h1
         rw [← hle'.2.1]
-        exact Nat.le_trans h1 hp'.2)
+        exact Nat.le_trans h1 hp'.2.1)
       $$ Hinv Hsi Hnc Hk Hn Htf Hnf Hh Hgh Hau
     with ⟨Hnc, Hn, Hh, Hgh, %dc, %d0, %lay, %kk, %γt, %s1, %nmw, %qn, %hnw, HQ, #Hp1, ⟨%I1, #HpI1, %hI1⟩, #Hlen,
       Hnw, Hnf, #Hlbw, Htf, Htk, Htv, %hcm⟩
@@ -432,9 +437,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
   · iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
   ihave Hpv0 := ownSlice_nil (V := Loc) (GF := GF) (DFrac.own 1)
   ihave Hpc0 := ownSliceCap_nil (V := Loc) (GF := GF)
+  ihave Ha0 := ownSlice_nil (V := Loc) (GF := GF) (DFrac.own 1)
+  ihave Hac0 := ownSliceCap_nil (V := Loc) (GF := GF)
   ihave HI : (∃ (accA accP : List WalRec) (pend : List EntryM) (fsD : List (DecFile GF)) (kD : Nat) (off : Nat)
       (c : w32) (st : RAState) (ix : w64 × w64) (e : GoInterface) (mdv : GoSlice) (stp : Loc) (entsv : GoSlice)
-      (esL : List Loc) (pv : GoSlice) (pendL : List Loc) (pOff : Nat) (pC : w32),
+      (esL : List Loc) (pv : GoSlice) (pendL : List Loc) (pOff : Nat) (pC : w32) (altv : GoSlice)
+      (altL : List Loc),
       "segment" ∷ segment_ptr ↦ W64 (min (segmentCount (accA ++ accP)) lfs.length : Nat) ∗
       "err" ∷ err_ptr ↦ e ∗
       "Hpost" ∷ decPost walCodec dec «$r0_ptr» IoE eof ueof fsD off c e ∗
@@ -450,13 +458,17 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
       "Hpcap" ∷ ownSliceCap Loc pv (DFrac.own 1) ∗ "Hpin" ∷ walEntsIn P pendL pend ∗
       "pendOff" ∷ pendOff_ptr ↦ W64 pOff ∗ "pendCRC" ∷ pendCRC_ptr ↦ pC ∗
       "lastOff" ∷ lastOff_ptr ↦ W64 off ∗ "lastCRC" ∷ lastCRC_ptr ↦ c ∗
+      "undecided" ∷ undecided_ptr ↦ st.und ∗ "alt" ∷ alt_ptr ↦ altv ∗ "Haltv" ∷ altv ↦* altL ∗
+      "Hacap" ∷ ownSliceCap Loc altv (DFrac.own 1) ∗ "Hain" ∷ walEntsIn P altL st.alt ∗
+      "altDiscarded" ∷ altDiscarded_ptr ↦ st.altDisc ∗ "altOK" ∷ altOK_ptr ↦ st.altOk ∗
+      "snapSinceDrop" ∷ snapSinceDrop_ptr ↦ st.ssd ∗
       "%hinv" ∷ ⌜RdLoopP walCodec U s (fs.map (·.bs)) accA accP pend (fsD.map (·.bs)) off c st ix pOff pC ∧
         fsD = fs.drop kD ∧ (st.md = none → mdv = slice.nil) ∧
         (∀ dd, st.md = some dd → dd = d0.metadata)⌝ : IProp GF)
       $$ [segment err Hpost Hl0 metadata Hmd0 state Hhs ents He0 Hec0 «match» discarded Henti Hsnapi pending Hpv0 Hpc0
-          pendOff pendCRC lastOff lastCRC]
+          pendOff pendCRC lastOff lastCRC undecided alt Ha0 Hac0 altDiscarded altOK snapSinceDrop]
   · iexists [], [], [], fs, 0, 0, 0#32, raInit, (W64 0, W64 0), err0, slice.nil, _, slice.nil, [], slice.nil, [],
-      0, 0#32
+      0, 0#32, slice.nil, []
     simp only [List.append_nil, show segmentCount [] = 0 from rfl, Nat.zero_min, raInit, Option.getD_none,
       walEntsIn, List.take_zero]
     iframe
@@ -472,6 +484,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
     · iexact Hpv0
     isplitr
     · iexact Hpc0
+    isplitr
+    · iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2; iempintro
+    isplitr
+    · iexact Ha0
+    isplitr
+    · iexact Hac0
     isplitr
     · iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2; iempintro
     ipureintro
@@ -509,7 +527,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
       have hL' := hL
       rw [hfs0] at hr hL'
       obtain ⟨es, hA, -⟩ := rdLoopP_eof_wal walCodec_ok hab hex hwr kk hkk hL' hr
-      apply readAll_eof_matched walCodec_ok hU hab hex hwr kk g hkg s (hghd g hg) hA.symm hL.fold
+      refine readAll_eof_matched walCodec_ok hU hab hex hwr kk g hkg s (hghd g hg) hA.symm hL.fold ?_
+        (cmonoFrom_normFrom (walCommitMono_cmono (by rw [← hle1.1]; exact hpre1.2.2)))
       rw [histM, histN, walValidSnaps_normH, ← hle1.1, ← hle1.2.2.2.1]
       exact hpre1.1.symm
     -- `w.tail() != nil` (write mode)
@@ -1068,7 +1087,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               rw [rdRest_start, decFiles_bs hfl (fun k F g h1 h2 => (hfk k F g h1 h2).1), hgs]
             have hfold := rdLoopP_foldP_eof hL hR0r hmt (fun r hr ht => (hR0 r hr).1.1 ht)
             rw [hR0eq1] at hfold
-            obtain ⟨σ, hσ, hrσ⟩ := readAll_success1 hU hab hex hwr hgs hgne hghd hpre1.1 hle1 hfold
+            obtain ⟨σ, hσ, hrσ⟩ := readAll_success1 hU hab hex hwr hgs hgne hghd hpre1.1 hle1 hpre1.2.2 hfold
             simp only [Prod.mk.injEq] at hrσ
             obtain ⟨hmdσ, hhsσ, hentsσ⟩ := hrσ
             (try wp_auto)
@@ -1450,7 +1469,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             · iframe; iexact Hel
             iframe
             iexists accA, accP ++ [r], pend ++ [e], fsD.drop k, kD + k, off', c', st, ix, e', mdv, stp, entsv, esL,
-              pv', pendL ++ [el], _, _
+              pv', pendL ++ [el], _, _, altv, altL
             rw [← List.append_assoc, hcnt]
             iframe
             ipureintro
