@@ -107,6 +107,7 @@ theorem SimC.growsH {S : State} {σ σ' : PState} {V : SID → NodeV} (h : SimC 
     exact (h.annCut j hj).growsH hG hj (hk j hj).1 (hk j hj).2
   ledHas := h.ledHas
   confLen := h.confLen
+  flightOk := fun j hj => h.flightOk j (by rw [hG.1] at hj; exact hj)
 
 /-! ## `sim_sync` -/
 
@@ -421,7 +422,16 @@ theorem sim_madeH : sim_madeH.law := by
         · rw [madeV_ne _ hji]
           exact (hS.com.annCut j hj).growsH hG hj (hoth j hj hji).1 (hoth j hj hji).2.2.1
       ledHas := hS.com.ledHas
-      confLen := hS.com.confLen }
+      confLen := hS.com.confLen
+      flightOk := by
+        intro j hj m hm
+        rw [hsrv] at hj
+        rw [madeV_cur]
+        have hm' : (V j).flight = some m := by
+          by_cases hji : j = i
+          · subst hji; rw [madeV_self] at hm; exact hm
+          · rw [madeV_ne _ hji] at hm; exact hm
+        exact hS.com.flightOk j hj m hm' }
 
 end HraftSim
 end EtcdGrove

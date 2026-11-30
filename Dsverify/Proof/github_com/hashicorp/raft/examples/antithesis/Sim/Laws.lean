@@ -35,14 +35,27 @@ theorem sim_sendAppend : sim_sendAppend.law := by
 
 /-- **`sim_replyAppendOk.law` holds.** -/
 theorem sim_replyAppendOk : sim_replyAppendOk.law := by
-  intro cfg S σ V i src prev pt ents lci c k hS hP h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12
+  intro cfg S σ V i src prev pt ents lci c k hS hP h1 h2 h3 h4 h5 h7 h8 h9 h10 h11 h12
+  have h6 : aeFact src i (V i).dur.term prev pt ents lci ∈ S.msgs :=
+    hS.flight_msgs h1 h5 (by rw [NodeV.cur_none h3]; exact Int.le_refl _)
   obtain ⟨S', a, b, -, d⟩ :=
     C.sim_replyAppendOk cfg S σ V i src prev pt ents lci c k hS hS.com hP h1 h2 h3 h4 h5 h6 h7 h8 h9 h10 h11 h12
   exact ⟨S', a, b, d⟩
 
 /-- **`sim_fsmApply.law` holds.** -/
 theorem sim_fsmApply : sim_fsmApply.law := by
-  intro cfg S σ V i idx c k e hS hP h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
+  intro cfg S σ V i idx c k e hS hP h1 h2 h3 h4 h5 h6 h7 h8 h9 h10'
+  have h10 : (c : Int) ≤ S.commitIndex[k]! ∨ (∃ T', T' ≤ (V i).cur.term ∧ LedOk S σ i T' c) ∨
+      (S.ledCommit k c = .ok false ∧ ∃ src prev pt ents lci,
+        (V i).flight = some (aeFact src i (V i).cur.term prev pt ents lci) ∧
+        aeFact src i (V i).cur.term prev pt ents lci ∈ S.msgs ∧ c ≤ lci ∧ c ≤ prev + ents.length ∧
+        σ.leader (V i).cur.term = some src ∧ σ.acked i (V i).cur.term (prev + ents.length) ∧
+        AEok σ (V i).cur.term prev pt ents lci ∧
+        agree (V i).cur.log (σ.llog (V i).cur.term) (prev + ents.length)) := by
+    rcases h10' with h | h | ⟨hl, src, prev, pt, ents, lci, hf, hrest⟩
+    · exact Or.inl h
+    · exact Or.inr (Or.inl h)
+    · exact Or.inr (Or.inr ⟨hl, src, prev, pt, ents, lci, hf, hS.flight_msgs h1 hf (Int.le_refl _), hrest⟩)
   obtain ⟨S', a, b, -⟩ :=
     C.sim_fsmApply cfg S σ V i idx c k e hS hS.com hP h1 h2 h3 h4 h5 h6 h7 h8 h9 h10
   exact ⟨S', a, b⟩

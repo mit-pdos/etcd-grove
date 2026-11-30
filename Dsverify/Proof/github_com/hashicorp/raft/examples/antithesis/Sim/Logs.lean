@@ -567,6 +567,7 @@ theorem sim_logWrite {cfg : Config} {S X : State} {σ : PState} {V : SID → Nod
     · rw [annV_ne _ _ hji, hX.votes]; exact hS.voteRec j hj
   · exact hLI
   · refine hS.com.keep hX.cfg hci hX.chain ?_ ?_ hcf
+      (hS.com.flight_keep (fun m hm => by rw [hX.msgs]; exact hm) (fun j => ?_) (fun j _ => ?_))
     · intro l hl ho
       rw [hX.leaders] at hl
       rw [over_congr hX.currentTerm] at ho
@@ -575,6 +576,12 @@ theorem sim_logWrite {cfg : Config} {S X : State} {σ : PState} {V : SID → Nod
       by_cases e : j = i
       · subst e; rw [annV_self]; exact hcut hj
       · rw [annV_ne _ _ e]; exact hS.com.annCut j hj
+    · by_cases e : j = i
+      · subst e; rw [annV_self]
+      · rw [annV_ne _ _ e]
+    · by_cases e : j = i
+      · subst e; rw [annV_cur, (hw _).1, hcur]; exact Nat.le_refl _
+      · rw [annV_ne _ _ e]; exact Nat.le_refl _
 
 /-- The cut of an append at the end of the stores' log. -/
 theorem annCut_store {σ : PState} {i : SID} {v : NodeV} {f : Nat} {es : RLog} (hf : f = v.dur.log.length + 1) :
@@ -827,7 +834,9 @@ theorem fstore_not_leader {σ : PState} (hP : PInv σ) {i : SID} (hi : i ∈ σ.
 
 /-- **`sim_logStoreFollower.law` holds.** -/
 theorem sim_logStoreFollower : sim_logStoreFollower.law := by
-  intro cfg S σ V i src prev pt ents lci j hS hP hi hrdy hann hrole hterm hfl hmem hae hpm hmu hj hlenj
+  intro cfg S σ V i src prev pt ents lci j hS hP hi hrdy hann hrole hterm hfl hae hpm hmu hj hlenj
+  have hmem : aeFact src i (V i).dur.term prev pt ents lci ∈ S.msgs :=
+    hS.flight_msgs hi hfl (by rw [NodeV.cur_none hann]; exact Int.le_refl _)
   refine takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.store (prev + j + 1) (ents.drop j)))) hS hP ?_
   intro S1 hstar _
   obtain ⟨k0, hN0, hidx0, _, _⟩ := hS.node hi
@@ -1214,7 +1223,9 @@ theorem sim_logDelete_core {cfg : Config} {S : State} {σ : PState} {V : SID →
 
 /-- **`sim_logDelete.law` holds.** -/
 theorem sim_logDelete : sim_logDelete.law := by
-  intro cfg S σ V i src prev pt ents lci j commit hS hP hi hrdy hann hterm hfl hmem hae hpm hmu hj hle hconf
+  intro cfg S σ V i src prev pt ents lci j commit hS hP hi hrdy hann hterm hfl hae hpm hmu hj hle hconf
+  have hmem : aeFact src i (V i).dur.term prev pt ents lci ∈ S.msgs :=
+    hS.flight_msgs hi hfl (by rw [NodeV.cur_none hann]; exact Int.le_refl _)
   cases commit with
   | none =>
     have hh : (atNode (nameOf i) (evLogDelete (prev + 1 + j) (V i).dur.log.length 1)).has =
@@ -1472,7 +1483,7 @@ theorem sim_boot' (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (
     · exact hS1.srvLen
     · exact hS1.voteRec
     · exact hS1.logs.ledLog_sub (List.Sublist.refl _)
-    · exact hS1.com.congr rfl rfl rfl rfl rfl rfl rfl (fun _ => rfl) (fun _ => rfl)
+    · exact hS1.com.congr rfl rfl rfl rfl rfl rfl rfl (fun _ => rfl) (fun _ => rfl) (fun _ h => h) (fun _ => rfl)
   exact ⟨_, _, hst, violated_keep hS1.violated rfl rfl rfl, hSim, hrd⟩
 
 /-- **`sim_boot.law` holds.** -/
@@ -1530,7 +1541,8 @@ theorem sim_init (cfg : Config) (srvs : List SID) (g : PEntry) (cv : List w8 →
         simp [init0, List.getElem?_replicate, hkl]
       annCut := fun j _ => AnnCut.none rfl
       ledHas := by intro l hl; cases hl
-      confLen := by simp [init0] } }
+      confLen := by simp [init0]
+      flightOk := by intro j _ m h; cases h } }
   · intro i hi
     have hm : nameOf i ∈ cfg.server := by rw [hcfg, mem_setOf]; exact List.mem_map_of_mem hi
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hm

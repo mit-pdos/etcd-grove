@@ -14,6 +14,7 @@ Defs tier (pure lemmas).
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Sim.Defs
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Sim.Step
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Invariant
 public import Perennial.Golang.Theory.String
 
@@ -1262,11 +1263,23 @@ theorem SimC.ann {S S' : State} {σ : PState} {V : SID → NodeV} {i : SID} {w :
     (hl : S'.leaders = S.leaders) (hll : S'.ledLog = S.ledLog)
     (hlen : S'.currentTerm.length = S.currentTerm.length)
     (hle : ∀ (k : Nat) (a b : Int), S.currentTerm[k]? = some a → S'.currentTerm[k]? = some b → a ≤ b)
-    (hcut : i ∈ σ.srvs → AnnCut σ i { V i with ann := some w }) : SimC S' σ (annV V i w) :=
+    (hcut : i ∈ σ.srvs → AnnCut σ i { V i with ann := some w })
+    (hmsg : ∀ m ∈ S.msgs, m ∈ S'.msgs) (hnone : (V i).ann = none)
+    (hterm : (V i).dur.term ≤ (w.apply (V i).dur).term) : SimC S' σ (annV V i w) :=
   h.terms hcfg hci hcf hch hl hll hlen hle (fun j hj => by
     by_cases e : j = i
     · subst e; rw [annV_self]; exact hcut hj
-    · rw [annV_ne _ _ e]; exact h.annCut j hj)
+    · rw [annV_ne _ _ e]; exact h.annCut j hj) hmsg
+    (fun j => by
+      by_cases e : j = i
+      · subst e; rw [annV_self]
+      · rw [annV_ne _ _ e])
+    (fun j _ => by
+      by_cases e : j = i
+      · subst e; rw [annV_self, NodeV.cur_none hnone]
+        show (V j).dur.term ≤ (w.apply (V j).dur).term
+        exact hterm
+      · rw [annV_ne _ _ e]; exact Nat.le_refl _)
 
 /-- A stable-store write's cut (it moves no log). -/
 theorem annCut_stable {σ : PState} {i : SID} {v : NodeV} {w : Write} (hw : ∀ f es, w ≠ .store f es)

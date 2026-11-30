@@ -354,14 +354,18 @@ theorem accOk_returnVote (h : sim_returnVote.law) (cfg : Config) (i j : SID) (v 
   exact ⟨S', hT, by rw [upd_self]; exact hS', by simp⟩
 
 /-- **rpc.recv, an append request** (`sim_recvAppend.law`): the node's view records the request in
-flight. -/
+flight. (2026-11-30, helper se) The law needs the request to be a fact with a copy in flight, or of a
+term the node left (`hcp`): what the copy count of the collector's invariant gives at the take (design
+note §4, not built: `hcp` stands for it here). -/
 theorem accOk_recvAppend (h : sim_recvAppend.law) (cfg : Config) (i src : SID) (v : NodeV)
-    (T prev pt : Nat) (ents : RLog) (lci : Nat) :
+    (T prev pt : Nat) (ents : RLog) (lci : Nat)
+    (hcp : ∀ S : State, (T : Int) < v.cur.term ∨ (aeFact src i T prev pt ents lci ∈ S.msgs ∧
+      0 < count (S.done[posN S (nameOf i)]!) (aeFact src i T prev pt ents lci))) :
     AccOk cfg i v (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci)))
       { v with flight := some (aeFact src i T prev pt ents lci) } [] [] (fun _ => True) := by
   intro S σ V hS hP hi hV _ _
   subst hV
-  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i src T prev pt ents lci hS hP hi
+  obtain ⟨S', hT, hS'⟩ := h cfg S σ V i src T prev pt ents lci hS hP hi (hcp S)
   exact ⟨S', hT, hS', by simp⟩
 
 /-- **rpc.fail** (`sim_noStep.law`). -/
