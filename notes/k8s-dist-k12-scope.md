@@ -905,3 +905,28 @@ START HERE (next agent):
 - **Next** (on (A)): change `storeUpdD` and its two lemmas, re-check `PendD.lean`, `StoreDoOk.lean` (and importers:
   `etc/importers.py --uses storeUpdD`), then (a) `storeOp_svcOp` in a new proof-adjacent defs file, then `sN`, then
   `StoreNode.wp_proof`. No spec text change, axiom, `sorry` or trusted text so far; `StoreNode.spec` unchanged.
+
+### K12b-11 (2026-11-30): option (A) done; the far op's pieces proved (`StoreFar.lean`); stopped at the context budget
+
+START HERE (next agent):
+- **Committed** (branch `k12a/2026-11-29`): `5365ceec15` option (A) (decided by etcd-grove-03): `storeUpdD` takes
+  `inOk : Input → IProp GF` with the conjunct `□ inOk i`; `storeUpdD_read`/`pendD_choice` take `□ inOk i`;
+  `storeDoOk_of_Do` keeps `cachedIn c x` and builds `storeInOk c g0 x := kInOk c g0.st.rv (boxIn x)`
+  (`storeInOk_intro`). `19838639cb` `dist/StoreFar.lean` (defs tier): `pMF_step_dec`, `pendDN_drvED`,
+  `storeUpdD_au` (all three branches turned into `Serve`'s linearization point over `kStateD` at `drvED`; landing
+  and no-commit outputs go through `Hf : srvOk i oc o ⊢ factsOf i o`), `storeServe_ans` (`Serve`'s post gives
+  `storeSvc.ovAt (mkOk Output #y) (SOut.ofOut y b)`, the `compacted` triple from `compacted.spec`, and
+  `srvAnsOk`), `serveOk γ sp c g0` (`Serve.spec`'s per-input triple, persistent), and **`storeServe_op`**:
+  `{{ threadTok ∗ storeUpdD … (fun x o => ∃ oc, srvAnsOk c g0 x oc o) (storeInOk c g0) (srvAnsOk c g0) x Φ }}
+  Serve(sp, x) {{ y, RET #y; threadTok ∗ ∃ o, (storeSvc upd).ovAt (mkOk Output #y) o ∗ Φ o }}`, given
+  `serveOk γ sp (cfgWith c kc cl K mt lt) g0` (the machine's config) and `isPkgInit dist`. `PendD.lean` gains
+  `pendD_fire_read` (L2 on the invariant). `storeInOk` moved from `StoreDoOk` to `StoreFar` (StoreDoOk imports it).
+- **Exported text**: `git diff 87f783abcc HEAD -- Spec Proof/.../dist/RunStoreDefs.lean Proof/.../k8s/all` is empty;
+  only `PendD`, `StoreDoOk`, `StoreFar` changed. No axiom, `sorry`, trusted text or premise of an exported spec.
+- **Builds**: fk-lean1, `RunStoreLinked StoreDoOk StoreFar StoreShares all.TopLevelRobustness` (12993 jobs, exit 0).
+- **Next**: (a) is done but for the closure: in `StoreNode.wp_proof`, `svcOp` of the closure `op` is
+  `wp_auto` through `in.(Input)` (`ivAt` gives `x = mkOk Input #i`) and `Convert Output any`, then
+  `storeServe_op` (tok sys := `threadTok`; the `budUnit` dropped; `factsOf := fun x o => ∃ oc, srvAnsOk c g0 x oc o`,
+  so `Hunk` = `srvAnsOk_unk`, `Hsrv` = id). Then (b) `sN` in `StoreShares.lean` (plan (b): its store pieces now
+  include what `serveOk` needs from `Serve.spec`: `kvPfxHP`, `kInvD`, `monoListLbOwn`, `pendCtxD`, the feature
+  gates per machine), then (c) `StoreNode.wp_proof` (WIP under /shared/tmp/k12/; commit only sorry-free).
