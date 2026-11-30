@@ -504,7 +504,8 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → Bool → Nat → IProp GF)
-    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done).net) (hns : tc.rc.hk.noSnap = true)
+    {chan : SID → NetMsg → SpscNames → IProp GF} {tie : SID → GName → IProp GF}
+    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie).net) (hns : tc.rc.hk.noSnap = true)
     (hi : tc.i = i) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeSendH ac tc.rc i ⊢
       □ ∀ (j : SID) (rq : AppendEntriesRequest) (snd : SID)
@@ -635,7 +636,8 @@ theorem ant_aeLaw (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → Bool → Nat → IProp GF)
-    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done).net) (hns : tc.rc.hk.noSnap = true)
+    {chan : SID → NetMsg → SpscNames → IProp GF} {tie : SID → GName → IProp GF}
+    (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done chan tie).net) (hns : tc.rc.hk.noSnap = true)
     (hi : tc.i = i) (hboot : ∀ c, tc.rc.hk.commit.boot c ⊢ iprop(False)) (hn : 2 ≤ ac.γg.srvs.length) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeSendH ac tc.rc i ∗ AeFolH ac tc.rc i ⊢
       aeLaw tc (antWa ac.γ) := by

@@ -89,9 +89,12 @@ theorem cpOut_recv (γ : AntNames) (x : CpT) :
   iexact H
 
 /-- **The tracer's hooks** (`γ` the report protocol's names; `req`, `flight` the tracer's per-request
-resources). -/
+resources; (#68 H2b, helper rxa) `chan`, `tie` the deployment's response-channel and pending-write ties, `True`
+by default). -/
 def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
-    (done : SID → NetMsg → Bool → Nat → IProp GF) : RaftHooks GF where
+    (done : SID → NetMsg → Bool → Nat → IProp GF)
+    (chan : SID → NetMsg → SpscNames → IProp GF := fun _ _ _ => iprop(True))
+    (tie : SID → GName → IProp GF := fun _ _ => iprop(True)) : RaftHooks GF where
   net := {
     term := fun j t => tokF γ (.term (nameOf j) (t : Int))
     vote := fun c T li lt => tokF γ (.fact (voteFactOf c T li lt))
@@ -100,6 +103,8 @@ def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
     flight := flight
     done := done
     fseen := fun _ _ => iprop(True)
+    chan := chan
+    tie := tie
     tn := fun j => iprop(∃ c, tokF γ (.fact (tnFact c j)))
     term_pers := fun _ _ => by infer_instance
     vote_pers := fun _ _ _ _ => by infer_instance

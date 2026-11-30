@@ -91,6 +91,10 @@ structure LawCh (GF : BundledGFunctors) [GooseExts] where
   /-- (#68 H2b, helper fm) the wire carries nothing about a response channel (`ChanAnn.ch`: the kit's
   transport hands raft's requests on with it, `rpctransport.isTrans`) -/
   wa_ch : ∀ j m γc, ⊢ (wa j).ch m γc
+  /-- (#68 H2b, helper rxa) the response channel's token (`NetHooks.chan`) and the tie of raft's pending-write
+  name (`NetHooks.tie`) -/
+  chan : SID → NetMsg → SpscNames → IProp GF
+  tie : SID → GName → IProp GF
 
 /-- The start's ghost names: raft's protocol `γg`, the report protocol's `γ`, the arm slots `γa`. -/
 structure AntNm where
@@ -108,7 +112,7 @@ variable [tsem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumption
 mirror `antMirror` over the prover's `LF`, and the image hooks of `ant_imgLaw` (`antAr`, `antCl`, under
 the report protocol's namespace). -/
 abbrev antHooks (γ : AntNames) (γa : SID → GName) (ch : LawCh GF) : RaftHooks GF :=
-  { tracerHooks γ ch.req ch.flight ch.done with
+  { tracerHooks γ ch.req ch.flight ch.done ch.chan ch.tie with
     elect := { role := antMirror ch.LF }
     img := { N := antN, ar := antAr γa, cl := antCl γa, N_disj := by unfold antN; solve_ndisj } }
 
