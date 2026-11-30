@@ -1555,3 +1555,26 @@ declarations only; imports `ExportL` now; checked with `-a`):
      the setRaw); `list_tl`/`list_ok`: split off `callCompOk` from the final `rawOk` (`rawOk_callCompOk`).
    (b) `call.spec` (in process) and `callD.spec`: pass/close the disjunct (`callD`: `kvRoom` gives `σ.rev < 2^63`);
    (c) `runWatchD`'s Error events; (d) `rawCompOk`, `compacted.spec`, `Serve.spec`, `srvAnsOk_of_serve`.
+
+## K10-37 (2026-11-30): `call.specG`'s post gains `callCompOk`, proved and linked (context)
+
+**Commit `67f1fac657`**, following K10-36's plan:
+- `call.specG` (`Spec/.../etcd3/callG.lean`): post `threadTok ∗ (…as before…) ∗ callCompOk x QL y`.
+- `call.wp_proofG` takes `wp_Unwrap : storage.StorageError.Unwrap.spec` last (`etc/link-lean-first-k8setcd3.txt`'s
+  `etcd3_call+G` line gains `StorageError__Unwrap`; Link regenerated with `LAKE_OPTS=--packages=/shared/tmp/manifest-f5be.json`).
+- New private lemmas in `Proof/.../etcd3/callG.lean`: `rawRel_flatE` (a `RawRel` error is `flatE`),
+  `errRep_errCompOk` (a flat error answers `false`: `.plain` by `deepRO_plain`, or the too-large status of reason
+  `Timeout`), `rawOk_callCompOk`, `tooLarge_callCompOk`, `callCompOk_nil`, `respIs_callC` (`respIs_call` plus
+  `⌜outOf r ≠ otherL⌝`). `call_post` takes `⌜y ≠ otherL⌝ ∨ errCompOk y'.Raw'.Err' false` and gives `callCompOk`.
+- `call.spec`/`callD.spec` unchanged: their instances (`call.lean`, `callD.lean`) now weaken (`iintro %Φ Hpre HΦ`,
+  `iapply wp_callG … $$ Hpre`, drop the conjunct). Passing it through is (b).
+- Build of record: fk-lean1, `fklean1-check.sh` of the 11 leaves `etc/importers.py --leaves` lists for callG/Calls/call/callD (incl. `k8s.all.TopLevelRobustness`, `k8s.etcd3.Results`, `k8s.dist.RunStoreLinked`, `k8s.dist.StoreDoOk`): 13079 jobs, exit 0 (log `/shared/tmp/k10/build1.log`).
+
+### Handoff K10-37 (START HERE)
+
+1. Branch `k12a/2026-11-29` at `67f1fac657` + this note. Lean not merged. `call.specG` gives `callCompOk x QL y`.
+2. Next, (b) `call.spec` and `callD.spec`: add `∗ callCompOk x QL y` to their posts (instances: `iexact` the third
+   conjunct instead of `-`); for `callD`, close the list-at-0 disjunct (`x.Kind' = 4 ∗ ∃ R σ, □ QL R σ ∗ ⌜2^63 ≤
+   σ.rev⌝`) with its `QL`'s `kvRoom` (`σ.rev < 2^63`), giving the provenance form without it; then follow the
+   callers (`etc/importers.py --uses call.spec`/`callD.spec`) whose `icases` of the post may need a pattern change.
+   (c) `runWatchD`'s Error events; (d) `rawCompOk`, `compacted.spec`, `Serve.spec`, `srvAnsOk_of_serve`.
