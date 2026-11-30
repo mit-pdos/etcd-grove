@@ -127,6 +127,42 @@ State__InstallSnapshot: factsHas Installable State__name State__HasFirst State__
 State__DeleteSuffix: factsHas State__name State__PrevOk State__HasFirst At SubSeq State__clone setLog setConfirmed
 State__StoreEntries: factsHas State__name State__PrevOk State__HasFirst State__clone SubSeq Concat setLog setConfirmed
 
+# P2 (bind)
+AckFact: Req__term Req__prevLogIndex Req__entries
+AppendFact: Req__term Req__prevLogIndex Req__prevLogTerm Req__entries Req__commit
+PreGrantFact: Req__term
+PreVoteFact: Req__term Req__lastLogIndex Req__lastLogTerm
+TimeoutNowFact:
+VoteFact: Req__term Req__lastLogIndex Req__lastLogTerm
+BootFirst: Event__has Event__firstIndex
+BootSnapIndex: Event__has Event__snapIndex
+BootSnapTerm: Event__has Event__snapTerm
+Comparable: IsPrefix
+EffLog:
+State__JunkAt:
+State__LedRec: At
+State__moved: Event__commit
+State__confirmAck: Max setConfirmed
+State__Pre:
+State__Over:
+State__RecordedIn: SubSeq EntriesEqual
+State__SendCommits: State__RecordedIn
+State__LedCommit: At State__name leadersHas State__Acked State__IsQuorum
+State__ApplyFollows: State__LedCommit
+State__Installing: Installable Event__index At Event__term
+State__LateApply: Installable Event__index At Event__entry
+State__Replaces: Event__e Event__kind Set__Has State__idx State__Installing Event__index State__HasFirst
+State__Skipped: At
+State__Remember: factsMinus votesMinus State__clone setUndo
+State__LateCommit: State__LedCommit State__clone setInt
+State__commitMove: State__moved State__LateCommit Event__commit
+State__SnapReq: Req__term Req__index TermLogs__Has TermLogs__Get SubSeq
+State__FromLed: Req__term leadersHas TermLogs__Has Event__peer TermLogs__Get Req__prevLogIndex Req__entries Req__prevLogTerm TermAt SubSeq EntriesEqual Req__commit State__SendCommits State__idx State__LedCommit At
+State__SendAppendWithCommit: Req__term Req__commit TermLogs__Get State__clone State__SendCommits State__idx Max setInt AppendFact factsAdd
+State__SeeCommit: State__LedCommit State__clone setInt factsHas State__PrevOk State__HasFirst State__name factsAdd State__confirmAck
+State__Send: Set__Has State__idx Event__kind Event__req VoteFact factsHas State__Over Req__term PreVoteFact State__PreVoteRequest Fact__Equal State__SendPreVote State__clone Event__peer TimeoutNowFact State__SendTimeoutNow State__FromLed State__SendAppendWithCommit State__SnapReq Req__index Req__lastTerm At
+State__Reply: Set__Has State__clone State__idx Event__kind Event__resp Resp__granted Event__req Req__term Event__src votesHas factsAdd State__commitMove Resp__term PreVoteFact State__UpToDate factsHas PreGrantFact State__TimeoutNow Resp__success AppendFact State__PrevOk State__HasFirst AckFact State__confirmAck State__moved Event__commit setInt State__LateCommit Installable Req__index
+
 # P3 (rep): the templates (TermAt .. State.BecomeFollower), binding.go's GC part and dispatch, check.go
 TermAt:
 SubSeq:
