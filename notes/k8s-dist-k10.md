@@ -1096,7 +1096,7 @@ has only `σ.rev - σ₀.rev < receiptBound GF`, i.e. `σ.rev + 1 ≤ 2^61`. The
 
 ### Handoff K10-25 (START HERE)
 
-1. Branch `k12a/2026-11-29`, head `a5adad20e7` + this notes commit. Build of record: see the line below.
+1. Branch `k12a/2026-11-29`, head `a5adad20e7` + this notes commit. Build of record: fk-lean1 at `a9fe6ba13c`, the 12 `etc/importers.py --leaves` targets (incl. `k8s.all.TopLevelRobustness`, `k8s.dist.Results`, `k8s.etcd3.Results`): exit 0, 0 errors, 13021 jobs, `/shared/tmp/k10/build-k10-25.log`.
 2. Next, item (b) of K10-24's list, the families' posts (all in one commit: `Serve.lean` names the families' `Q`
    texts at lines ~489/499/544/553/599/608/651, so it must follow):
    - `createD_au` (`StoreFire`:220): post `(contAt … ∗ ansOk c (kStep …).2 ∗ ⌜OutRevsBelow (2^61) x (kStep … (c.abs σ)).2⌝)`;
