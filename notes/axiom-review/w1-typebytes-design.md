@@ -1103,3 +1103,41 @@ internal (invariant and internal specs `TailMetaE`/`wp_tailFsyncPE`/`wp_Trunc`; 
 1. The coordinator decides 24.2's fix (recommended as written) and 24.3's form.
 2. Then 24.2 (1)-(3) in `RepairDecode`/`RepairLoop`/`RepairReg`/`RepairTailDefs`/`Repair`, the chosen step-8 form, then
    §22.1 steps 10-13.
+
+## 25. W1T-19 (2026-11-30): §24.2 implemented in the Repair files (decided by etcd-grove-03); step 8 not started
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head `78732480b7` + this section and STATUS. Every Lean edit since
+W1T-16 is uncommitted, in `/shared/tmp/w1type/w1t19-wip.patch` (`git apply` on the head; it contains W1T-18's
+`w1t18-wip.patch`). The tree does not build until steps 10-11 are done. Machine: `LAKE_OPTS=--packages=/shared/tmp/manifest-d76f.json`
+for `etc/lean-check.py` (no `--packages` flag of its own).
+
+Decisions (etcd-grove-03, 2026-11-30): §24.2 as written; §24.3's recommended form (an invariant clause for kind-`true`
+tokens: the handle's bytes are `lay.old` truncated at a path point, kept by `wp_Trunc` alone). Both internal.
+
+### 25.1 Status per file (checked = `etc/lean-check.py -a --fast`, 0 errors; no `lake build` yet)
+
+| file | status |
+|---|---|
+| `TailTorn` | checked: `RepPath` (inductive, front step; `snoc`, `le`), `decStep_end_ne`, `walDecodeFrom_take_path` (the prefix's records are a prefix of the image's), `StopAt.take`, `PendStopW.take_path` |
+| `ReadAllFiles` | checked over a **TEMP `sorry`** in the scaffold `walReadFiles_running_strong` (`-- W1T-19 TEMP`), there only so that its importers elaborate; step 10 deletes the scaffold. Never commit it |
+| `RepairDecode` | checked: `RepairAt C bs rs off c` = prefix form ∨ (`RepairTorn` ∧ `RepPath` from the frames' end); `RepairEnd` (off = frames' end ∨ torn path); `repairAt_ok` (no torn exit), `repairAt_stop`/`repairAt_fail` → `RepairEnd`; `RepairEnd.path`/`.le`/`.nz`, `RepPath.nz`; `walRepairFile`'s `PendStop` conjunct → `∀ tg c', RepPath … tg c' → PendStopW … (take tg) wr c` (from the layout's `PendStopW`, `RestEnc` now kept) |
+| `RepairLoop` | checked: `repair_decNorm`'s `errUeAns … (RepairEnd F.bs rs off c)` |
+| `RepairReg` | checked: `repair_register` takes `tg ctg (htg : RepairEnd …)`, post `wr ≤ tg ∧ TailMetaRP … wr tg …` |
+| `RepairTailDefs` | unchanged (already generic in `tg`) |
+| `Repair` | checked: the loop's `hnext` without `not_tailTorn`; the truncate at `off` (`RepairEnd`), `hle` from `RepairEnd.le` |
+| `RepairPre`, `RzRep`, `FilesAt`, `ReadAllPrefixDecode` (importers of `RepairDecode`) | not checked (use only `repairAt_next`/`walRepairFile`'s other conjuncts as far as grep shows) |
+| everything else | as §23.1/§24.1 |
+
+Forms decided (internal): `repairAt_stop` gives `RepairEnd`, not "off = the reader's end" (§24.2 said `off = E`; nothing
+needs `E`: the truncate's target only has to be a path point); the path invariant is one `RepPath` from the frames' end at
+the chain's CRC (not from `wr`); `PendStopW` on the truncated image is derived per path point inside `walRepairFile`.
+
+### 25.2 Next
+
+1. §24.3 (step 8): the clause on kind-`true` lent tails. Where: `LentOk`'s kind-`true` arm (`Inv.lean:958`) or the tail's
+   `tailG … (F !! g.ino)` record in `walTailsRes` (`Inv.lean:1820`); it must name the handle's bytes, so first find where the
+   invariant relates `F !! g.ino` to the file's `osBytes` (the fsync's `syncLayP` reads `g0.bs`). Then `wp_Trunc` keeps it
+   (`PendStopW.take_path` / `walDecodeFrom_take_path` give `TornAt` on `take tg`: the path's first step is the torn head,
+   `decStep_of_append`, then `tornAt_of_pend`); `walTailsRes_cutPE`'s `p = true` premise → the continuation's
+   `TailTorn d lay → TailTorn d lay'` (§23.2), `walInvBody_syncPE`, `TailSyncPendE`, `FdatasyncLentE`, `RepairFsync`.
+2. §22.1 steps 10-13 (the TEMP `sorry` goes with step 10).
