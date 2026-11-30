@@ -19,6 +19,8 @@ public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Record__Validate
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.walpb.Snapshot__GetIndex
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__saveEntry
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__tail
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.appendEntry
+public import Spec.go_etcd_io.etcd.server.v3.storage.wal.dropStart
 public import Spec.fmt.ErrorfErrs
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllSegment
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.ReadAllLockNames
@@ -195,6 +197,27 @@ theorem raStep_md {U : WalUnmarshal} {s : w64 × w64} {st : RAState} {r : WalRec
     subst this
     simp [raStep, hT, metadataType, entryType, stateType]
 
+/-- The flush loop's state after an entry: `alt` updated by `raAlt`, `ents` and `discarded` by `readEnt`. -/
+abbrev raFlush (b : Nat) (st : RAState) (e : EntryM) (r : List EntryM × Bool) : RAState :=
+  { raAlt b st e with ents := r.1, disc := r.2 }
+
+/-- The flush loop's step on `ents` (`readEnt`) is `raEnt`'s, with `alt` updated by `raAlt`. -/
+theorem raEnt_of {b : Nat} {st : RAState} {ents : List EntryM} {dsc : Bool} (h1 : st.ents = ents)
+    (h2 : st.disc = dsc) {e : EntryM} {r : List EntryM × Bool} (hre : readEnt b (ents, dsc) e = some r) :
+    raEnt b st e = some (raFlush b st e r) := by
+  subst h1 h2
+  unfold raEnt
+  rw [hre]
+  rfl
+
+/-- What the flush loop keeps of the state before it. -/
+theorem flush_keep {b : Nat} {stj st st' : RAState} {e : EntryM} (h : raEnt b stj e = some st')
+    (hk : stj.md = st.md ∧ stj.hs = st.hs ∧ stj.matched = st.matched ∧ stj.und = st.und ∧ stj.ssd = st.ssd) :
+    st'.md = st.md ∧ st'.hs = st.hs ∧ st'.matched = st.matched ∧ st'.und = st.und ∧ st'.ssd = st.ssd := by
+  obtain ⟨a1, a2, a3, a4, a5⟩ := raEnt_keep h
+  obtain ⟨b1, b2, b3, b4, b5⟩ := hk
+  exact ⟨a1.trans b1, a2.trans b2, a3.trans b3, a4.trans b4, a5.trans b5⟩
+
 instance walEntsIn_persistent (P : WalPbIn GF) (esL : List Loc) (es : List EntryM) :
     Persistent (walEntsIn P esL es) := by
   unfold walEntsIn; infer_instance
@@ -337,7 +360,9 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
     (wp_Base : filepath.Base.spec (GF := GF) (hG := hG))
     (wp_parse : go_etcd_io.etcd.server.v3.storage.wal.parseWALName.spec (GF := GF) (hG := hG))
     (wp_Dir : filepath.Dir.spec (GF := GF) (hG := hG))
-    (wp_newFileEncoder : go_etcd_io.etcd.server.v3.storage.wal.newFileEncoder.spec (GF := GF) (hG := hG)) :
+    (wp_newFileEncoder : go_etcd_io.etcd.server.v3.storage.wal.newFileEncoder.spec (GF := GF) (hG := hG))
+    (wp_appendEntry : go_etcd_io.etcd.server.v3.storage.wal.appendEntry.spec (GF := GF) (hG := hG) P)
+    (wp_dropStart : go_etcd_io.etcd.server.v3.storage.wal.dropStart.spec (GF := GF) (hG := hG)) :
     go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.spec (W := W) P Mr := by
   intro R jr rt dir nm w s qp qc Q ic hin hcl
   wp_start as ⟨#Harea, Hp, Hperm, Hop, Hau⟩
@@ -1092,7 +1117,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             obtain ⟨hmdσ, hhsσ, hentsσ⟩ := hrσ
             (try wp_auto)
             -- `w.state = proto.Clone(state)`
-            wp_apply wp_CloneSt stp st.hs $$ [Hhs] as %m ⟨%p', %hm', #Hhs, #Hhs'0, #Hmar⟩
+            wp_apply wp_CloneSt stp st.hs $$ [Hhs] as %m ⟨%p', %hm', #Hhs, #Hhs'0, #Hmar, #Hsrc⟩
             · iexact Hhs
             obtain ⟨hm', hp'n⟩ := hm'
             subst hm'
@@ -1149,6 +1174,38 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               (if pend = [] then c' else pC) hfdl
               (by simpa using hso1) (by simpa using hso2)) $$ [Hf Hoff] as %e ⟨Henc, Hf, Hoff, %hne⟩
             · iframe; iframe #
+            (try wp_auto)
+            -- `w.drop = nil; if match && snapSinceDrop > state.GetCommit() { w.drop = proto.Clone(state) }`
+            iunfold walStSrc at Hsrc
+            icases Hsrc with ⟨#Hcl, #Hgc⟩
+            ihave #Hpr : isPkgInit (PROP := IProp GF) pkg_id.google_golang_org.protobuf.proto $$ []
+            · iPkgInit
+            wp_bind (If _ _ _)
+            iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗
+              walDropPend P Mr w (if uint.nat st.hs.Commit' < uint.nat st.ssd then some st.hs else none) ∗
+              state_ptr ↦ stp ∗ w_ptr ↦ w)))
+              $$ [Hdropf state w]
+            · wp_bind (App (Val _) (Val #()))
+              iapply Hgc
+              (try wp_auto)
+              wp_if_destruct
+              · have hcd : uint.nat st.hs.Commit' < uint.nat st.ssd := by have := Hif; word
+                rw [if_pos hcd]
+                (try wp_auto)
+                wp_bind (App (Val _) (Val _))
+                iapply Hcl $$ Hpr
+                iintro %p2 %hp2 Hp2 Hm2
+                (try wp_auto)
+                simp only [walDropPend]
+                iframe
+                ipureintro; exact hp2
+              · have hcd : ¬ uint.nat st.hs.Commit' < uint.nat st.ssd := by have := Hif; word
+                rw [if_neg hcd]
+                (try wp_auto)
+                simp only [walDropPend]
+                iframe
+            iintro %v ⟨%hv, Hdrop, state, w⟩
+            subst hv
             (try wp_auto)
             -- the ghost handle `append`; the directory's path; the files before the tail given back
             obtain ⟨rfl, rfl⟩ := hjd
@@ -1243,6 +1300,22 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
             have hhist : histM d' = histM d0 := by unfold histM; rw [hH']
             rw [hmd'] at hmdl hmdne
             rw [hhist] at hnmx
+            -- the drop the read decided: `walPendDrop` (`readAll_drop`)
+            have hpd : (if uint.nat st.hs.Commit' < uint.nat st.ssd then some st.hs else none) =
+                walPendDrop (dc.H.map WalOpG.toM) := by
+              obtain ⟨g0, hg0⟩ : ∃ g0, gs.head? = some g0 := by
+                cases gs with
+                | nil => exact absurd rfl hgne
+                | cons g0 _ => exact ⟨g0, rfl⟩
+              have hg0k : lay.segs[kk]? = some g0 := by rw [← hgs, List.head?_drop] at hg0; exact hg0
+              have hs0 : walNewestPair (walValidSnaps (histM d0) d0.cut) = some s := by
+                rw [histM, histN, walValidSnaps_normH, ← hle1.1, ← hle1.2.2.2.1]
+                exact hpre1.1.symm
+              obtain ⟨h1, h2⟩ := readAll_drop walCodec_ok hU hab kk g0 hg0k s (hghd g0 hg0) hA.symm hL.fold hs0
+                (absD_segStart_le_openPos hab hgs hgne hghd) hnmx
+              simp only [histM, histN, walNeedsDrop_normH, walLastHS_normH] at h1 h2
+              rw [walPendDrop, hle1.1, ← h2, h1]
+              by_cases h : uint.nat (walLastHS (d0.H.map WalOpG.toM)).Commit' < uint.nat st.ssd <;> simp [h]
             -- (d) the indices
             obtain ⟨g0, hg0⟩ : ∃ g0, gs.head? = some g0 := by
               cases gs with
@@ -1300,8 +1373,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               apply hmdne
               apply List.eq_nil_of_length_eq_zero
               rw [hmdvl.1]; rfl
-            iapply (walOpenWFI_iff P Mr w dir ic).2
+            rw [← hpd]
+            iapply (walOpenWFD_iff P Mr w dir ic _).2
             iexists (WalHS.mk d0.H d0.metadata lay.cuts gl.ino lay.wr [] [] 0 st.hs γt sz' ix.1 ix.2 0 false ic qpp)
+            iframe Hdrop
             ihave Hpipe := walPipeH_mono _ _ _ _ _ (fun _ dq => True ∧ dq = DFrac.own qpp)
               (fun _ _ h => ⟨trivial, h⟩) $$ Hpipe
             iframe Hr0
@@ -1482,20 +1557,25 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
         ihave %hlPS := ownSlice_len (GF := GF) pv _ pendL $$ Hpv
         (try wp_auto)
         ihave HF : (∃ (jf : Nat) (ev : Loc) (ents : List EntryM) (entsv : GoSlice) (esL : List Loc) (ij : w64)
-            (dsc : Bool),
+            (dsc : Bool) (st1 : RAState) (altv : GoSlice) (altL : List Loc),
             "i" ∷ i_ptr ↦ W64 jf ∗ "e" ∷ e_ptr ↦ ev ∗ "Hdisc" ∷ discarded_ptr ↦ dsc ∗
             "ents" ∷ ents_ptr ↦ entsv ∗ "Hents" ∷ entsv ↦* esL ∗
             "Hecap" ∷ ownSliceCap Loc entsv (DFrac.own 1) ∗ "Hein" ∷ walEntsIn P esL ents ∗
             "Henti" ∷ structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"enti" w ↦ ij ∗
+            "alt" ∷ alt_ptr ↦ altv ∗ "Haltv" ∷ altv ↦* altL ∗
+            "Hacap" ∷ ownSliceCap Loc altv (DFrac.own 1) ∗ "Hain" ∷ walEntsIn P altL st1.alt ∗
+            "altDiscarded" ∷ altDiscarded_ptr ↦ st1.altDisc ∗ "altOK" ∷ altOK_ptr ↦ st1.altOk ∗
             "%hF" ∷ ⌜jf ≤ pend.length ∧
-              ((accA ++ accP.take jf).map (fun r => (r.typ, r.data))).foldlM (raStep U s) raInit =
-                .ok { st with ents := ents, disc := dsc } ∧
-              (accA ++ accP.take jf).foldl (raIdx U s) (W64 0, W64 0) = (ij, ix.2)⌝ : IProp GF)
-          $$ [i e Hdisc ents Hents Hecap Hein Henti]
-        · iexists 0, _, st.ents, entsv, esL, ix.1, st.disc
+              ((accA ++ accP.take jf).map (fun r => (r.typ, r.data))).foldlM (raStep U s) raInit = .ok st1 ∧
+              (accA ++ accP.take jf).foldl (raIdx U s) (W64 0, W64 0) = (ij, ix.2) ∧
+              st1.ents = ents ∧ st1.disc = dsc ∧
+              (st1.md = st.md ∧ st1.hs = st.hs ∧ st1.matched = st.matched ∧ st1.und = st.und ∧
+                st1.ssd = st.ssd)⌝ : IProp GF)
+          $$ [i e Hdisc ents Hents Hecap Hein Henti alt Haltv Hacap Hain altDiscarded altOK]
+        · iexists 0, _, st.ents, entsv, esL, ix.1, st.disc, st, altv, altL
           iframe
           ipureintro
-          exact ⟨Nat.zero_le _, hfl0.1, hfl0.2⟩
+          exact ⟨Nat.zero_le _, hfl0.1, hfl0.2, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
         wp_for HF
         by_cases hjf : jf < pend.length
         · have hc : sint.Z (W64 (jf : Int)) < sint.Z pv.len := by have := hF.1; word
@@ -1511,6 +1591,73 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           · iframe; ipureintro; rw [hsj]; exact hel
           icases persistent_entails_left (walEntsIn_lookup P pendL pend jf el e hel hej) $$ Hpin with ⟨Hpin, #Hel⟩
           (try wp_auto)
+          -- `if undecided && altOK { alt, altDiscarded, ok = appendEntry(alt, altDiscarded, w.start.GetIndex(), e);
+          -- if !ok { altOK = false } }` (`raAlt`)
+          obtain ⟨stA, hstA⟩ : ∃ stA, stA = raAlt (uint.nat s.1) st1 e := ⟨_, rfl⟩
+          wp_bind (If (If _ _ _) _ _)
+          iapply (wp_wand (Φ := fun v => iprop(⌜v = executeVal⌝ ∗ ∃ (altv' : GoSlice) (altL' : List Loc),
+              alt_ptr ↦ altv' ∗ altv' ↦* altL' ∗ ownSliceCap Loc altv' (DFrac.own 1) ∗ walEntsIn P altL' stA.alt ∗
+              altDiscarded_ptr ↦ stA.altDisc ∗ altOK_ptr ↦ stA.altOk ∗ w_ptr ↦ w ∗
+              structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"start" w ↦ sp ∗ e_ptr ↦ el)))
+            $$ [alt Haltv Hacap Hain altDiscarded altOK w Hstart e]
+          · cases hu : st.und
+            · -- not undecided
+              have hA1 : stA = st1 := by
+                rw [hstA, raAlt, if_neg (by rw [hF.2.2.2.2.2.2.2.2.1, hu]; simp)]
+              rw [hA1]
+              (try wp_auto)
+              isplitr
+              · ipureintro; simp
+              iexists altv, altL
+              iframe
+            · (try wp_auto)
+              cases hao : st1.altOk
+              · have hA1 : stA = st1 := by
+                  rw [hstA, raAlt, if_neg (by rw [hao]; simp)]
+                rw [hA1, hao]
+                (try wp_auto)
+                isplitr
+                · ipureintro; simp
+                iexists altv, altL
+                iframe
+              · have hcond : (st1.und && st1.altOk) = true := by rw [hF.2.2.2.2.2.2.2.2.1, hu, hao]
+                (try wp_auto)
+                wp_apply wp_SnapIndex sp s $$ Hsp
+                (try wp_auto)
+                wp_apply wp_appendEntry altv altL st1.alt st1.altDisc s.1 el e $$ [Haltv Hacap Hain]
+                  as %sl' %d' %okb ⟨%esL', %es', Haltv, Hacap, Hain, %hae⟩
+                · iframe; iexact Hel
+                rcases hr : readEnt (uint.nat s.1) (st1.alt, st1.altDisc) e with _ | r
+                · have hA1 : stA = { st1 with altOk := false } := by
+                    subst hstA; simp only [raAlt, hcond, hr, ↓reduceIte]
+                  rw [hr] at hae
+                  obtain ⟨rfl, rfl, rfl⟩ := hae
+                  rw [hA1]
+                  (try wp_auto)
+                  (try simp only [Bool.not_false, Bool.not_true, ↓reduceIte])
+                  (try wp_auto)
+                  isplitr
+                  · ipureintro; simp
+                  iexists sl', esL'
+                  try simp only
+                  iframe
+                · have hA1 : stA = { st1 with alt := r.1, altDisc := r.2 } := by
+                    subst hstA; simp only [raAlt, hcond, hr, ↓reduceIte]
+                  rw [hr] at hae
+                  obtain ⟨rfl, rfl, rfl⟩ := hae
+                  rw [hA1]
+                  (try wp_auto)
+                  (try simp only [Bool.not_false, Bool.not_true, ↓reduceIte])
+                  (try wp_auto)
+                  isplitr
+                  · ipureintro; simp
+                  iexists sl', esL'
+                  try simp only [hao]
+                  iframe
+          iintro %v ⟨%hv, %altv', %altL', alt, Haltv, Hacap, Hain, altDiscarded, altOK, w, Hstart, e⟩
+          subst hv
+          subst hstA
+          (try wp_auto)
           ihave %hlE := walEntsIn_len P esL ents $$ Hein
           ihave %hlS := ownSlice_len (GF := GF) entsv _ esL $$ Hents
           ihave %hcS := ownSliceCap_wf (GF := GF) (V := Loc) entsv _ $$ Hecap
@@ -1519,7 +1666,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           by_cases hle : uint.nat e.Index' ≤ uint.nat s.1
           · -- at or below the start: `ents = ents[:0]`
             have hre : readEnt (uint.nat s.1) (ents, dsc) e = some ([], false) := by simp [readEnt, hle]
-            have hstep := rdLoopP_flushStep hL.pendT hL.pendD hF.2.1 hF.2.2 hej hre
+            have hraE := raEnt_of hF.2.2.2.1 hF.2.2.2.2.1 hre
+            have hstep := rdLoopP_flushStep hL.pendT hL.pendD hF.2.1 hF.2.2.1 hej hraE
             wp_if_destruct
             · have hb : (0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W64 0) ∧
                   sint.Z (W64 0) ≤ sint.Z entsv.cap) := by
@@ -1541,13 +1689,14 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
               (try wp_auto)
               wp_for_post
               iframe
-              iexists jf + 1, el, [], _, [], e.Index', false
+              iexists jf + 1, el, [], _, [], e.Index', false,
+                raFlush (uint.nat s.1) st1 e ([], false), altv', altL'
               rw [show W64 (jf : Int) + W64 1 = W64 ((jf + 1 : Nat) : Int) by word]
               iframe
               isplitr
               · simp only [walEntsIn]; iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2; iempintro
               ipureintro
-              exact ⟨hjf, hstep.1, hstep.2⟩
+              exact ⟨hjf, hstep.1, hstep.2, rfl, rfl, flush_keep hraE hF.2.2.2.2.2⟩
             · exfalso; apply Hif; word
           · -- above the start: the offset
             have hlt : uint.nat s.1 < uint.nat e.Index' := by omega
@@ -1570,17 +1719,19 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                     rw [← hoff]; word
                   have hre : readEnt (uint.nat s.1) (ents, true) e = some (ents, true) := by
                     simp only [readEnt, hle, h2, ↓reduceIte]
-                  have hstep := rdLoopP_flushStep hL.pendT hL.pendD hF.2.1 hF.2.2 hej hre
+                  have hraE := raEnt_of hF.2.2.2.1 hF.2.2.2.2.1 hre
+                  have hstep := rdLoopP_flushStep hL.pendT hL.pendD hF.2.1 hF.2.2.1 hej hraE
                   (try wp_auto)
                   wp_apply wp_EntIndex el e $$ Hel
                   (try wp_auto)
                   wp_for_post
                   iframe
-                  iexists jf + 1, el, ents, entsv, esL, e.Index', true
+                  iexists jf + 1, el, ents, entsv, esL, e.Index', true,
+                    raFlush (uint.nat s.1) st1 e (ents, true), altv', altL'
                   rw [show W64 (jf : Int) + W64 1 = W64 ((jf + 1 : Nat) : Int) by word]
                   iframe
                   ipureintro
-                  exact ⟨hjf, hstep.1, hstep.2⟩
+                  exact ⟨hjf, hstep.1, hstep.2, rfl, rfl, flush_keep hraE hF.2.2.2.2.2⟩
                 (try wp_auto)
                 simp only [decide_eq_true Hif, ↓reduceIte]
                 (try wp_auto)
@@ -1744,7 +1895,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                     some (ents.take (uint.nat e.Index' - uint.nat s.1 - 1) ++ [e], dsc) := by
                   have h2 : uint.nat e.Index' - uint.nat s.1 - 1 ≤ ents.length := by omega
                   simp only [readEnt, hle, h2, ↓reduceIte]
-                have hstep := rdLoopP_flushStep hL.pendT hL.pendD hF.2.1 hF.2.2 hej hre
+                have hraE := raEnt_of hF.2.2.2.1 hF.2.2.2.2.1 hre
+                have hstep := rdLoopP_flushStep hL.pendT hL.pendD hF.2.1 hF.2.2.1 hej hraE
                 have hsZ : sint.Z (e.Index' - s.1 - W64 1) ≤ sint.Z entsv.len := by word
                 have hb : (0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (e.Index' - s.1 - W64 1) ∧
                     sint.Z (e.Index' - s.1 - W64 1) ≤ sint.Z entsv.cap) := by
@@ -1782,11 +1934,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
                   · iexact Hein'
                   · iexact Hel
                 iframe
-                iexists jf + 1, el, ents.take (uint.nat e.Index' - uint.nat s.1 - 1) ++ [e], sl', _, e.Index', dsc
+                iexists jf + 1, el, ents.take (uint.nat e.Index' - uint.nat s.1 - 1) ++ [e], sl', _, e.Index', dsc,
+                  raFlush (uint.nat s.1) st1 e (ents.take (uint.nat e.Index' - uint.nat s.1 - 1) ++ [e], dsc),
+                  altv', altL'
                 rw [show W64 (jf : Int) + W64 1 = W64 ((jf + 1 : Nat) : Int) by word]
                 iframe
                 ipureintro
-                exact ⟨hjf, hstep.1, hstep.2⟩
+                exact ⟨hjf, hstep.1, hstep.2, rfl, rfl, flush_keep hraE hF.2.2.2.2.2⟩
             · exfalso; apply Hif; word
         have hc : ¬ sint.Z (W64 (jf : Int)) < sint.Z pv.len := by have := hF.1; word
         simp only [decide_eq_false hc, intoVal_eq_iff, decide_false, Bool.false_eq_true, ↓reduceIte]
@@ -1813,16 +1967,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
         irename Hpin0 => Hpin
         -- the state after the flush
         rw [hjl, ← hlenP, List.take_length] at hF
-        obtain ⟨st1, hst1⟩ : ∃ st1, st1 = { st with ents := ents, disc := dsc } := ⟨_, rfl⟩
+        obtain ⟨-, hf1, hxf0, hFe, hFd, hk1, hk2, hk3, hk4, hk5⟩ := hF
         obtain ⟨ix1, hix1⟩ : ∃ ix1 : w64 × w64, ix1 = (ij, ix.2) := ⟨_, rfl⟩
-        have hf1 : ((accA ++ accP).map (fun r => (r.typ, r.data))).foldlM (raStep U s) raInit = .ok st1 := by
-          rw [hst1]; exact hF.2.1
-        have hxf1 : (accA ++ accP).foldl (raIdx U s) (W64 0, W64 0) = ix1 := by rw [hix1]; exact hF.2.2
-        have hmdn1 : st1.md = none → mdv = slice.nil := by rw [hst1]; exact hmdn
-        have hmdd1 : ∀ dd, st1.md = some dd → dd = d0.metadata := by rw [hst1]; exact hmdd
-        rw [show st.md = st1.md by rw [hst1], show st.hs = st1.hs by rw [hst1],
-          show st.matched = st1.matched by rw [hst1], show ents = st1.ents by rw [hst1],
-          show ij = ix1.1 by rw [hix1], show dsc = st1.disc by rw [hst1], show ix.2 = ix1.2 by rw [hix1]]
+        have hxf1 : (accA ++ accP).foldl (raIdx U s) (W64 0, W64 0) = ix1 := by rw [hix1]; exact hxf0
+        have hmdn1 : st1.md = none → mdv = slice.nil := by rw [hk1]; exact hmdn
+        have hmdd1 : ∀ dd, st1.md = some dd → dd = d0.metadata := by rw [hk1]; exact hmdd
+        rw [← hk1, ← hk2, ← hk3, ← hk4, ← hk5, ← hFe, show ij = ix1.1 by rw [hix1], ← hFd,
+          show ix.2 = ix1.2 by rw [hix1]]
         wp_apply wp_GetType $$ Hr as Hr
         wp_if_destruct
         · -- StateType
