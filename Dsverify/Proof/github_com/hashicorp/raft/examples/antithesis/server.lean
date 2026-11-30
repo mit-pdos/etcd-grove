@@ -247,7 +247,7 @@ theorem server.wp_proof
   wp_start as ⟨#Hrepr, Hsh, Hboot, %Hb, Htt⟩
   iunfold antSrvShare at Hsh
   icases Hsh with ⟨%Hfacts, #Hra, #Hca, #Hlp, Hclaim⟩
-  obtain ⟨hss, hrun, hkit, hcss, harmP, hlawsP⟩ := Hfacts
+  obtain ⟨hss, hrun, hkit, hcss, harmP, hlawsP, hpvD⟩ := Hfacts
   obtain ⟨hγK, hsrvs, hg, hcv, hfx⟩ := hrun
   iunfold srvBoot at Hboot
   icases Hboot with ⟨#Hmu, Hun, #Henv, #Hlog⟩
@@ -435,7 +435,9 @@ theorem server.wp_proof
   icases Hlaws with ⟨#Himg, #Hall⟩
   have hrcf : (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).hk = T.hk ∧
       (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).ownSS = tracer.noSnapsOwn ∧
-      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).snapP = T.snapP := ⟨rfl, rfl, rfl⟩
+      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).snapP = T.snapP ∧
+      (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).pvd = !T.ac.cfg.preVote :=
+    ⟨rfl, rfl, rfl, by show (!dv.PreVote') = _; rw [hpvD, hpv]⟩
   ihave ⟨%Qb, #Hbl, Hrest⟩ := Hall $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %hrcf
   -- the sink, its sender to the collector, the tracer
   wp_apply wp_ServerID

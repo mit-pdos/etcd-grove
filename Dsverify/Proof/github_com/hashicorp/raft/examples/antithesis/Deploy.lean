@@ -131,7 +131,7 @@ def chInit (N : AntNm) (ch : LawCh GF) (i : SID) : IProp GF :=
 
 /-- **The tracer's caller laws at server `j`** (`srvLaws` but raft's image law, which `ant_imgLaw` proves). -/
 def antRcLaws (T : SrvT GF) (j : w64) : IProp GF :=
-  iprop(□ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP⌝ -∗
+  iprop(□ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP ∧ rc.pvd = !T.ac.cfg.preVote⌝ -∗
       ∃ Qb : IProp GF, bootLaw (tcOf T j rc) (bootP T.γ.g) (T.rcInit (sidOf j)) Qb ∗
         (Qb -∗ srvCrashTok rc -∗ |={⊤}=> rcLaws T j rc))
 
@@ -723,7 +723,8 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
     · ipureintro
       exact ⟨hss, ⟨rfl, hγ.1, hγ.2.1, hγ.2.2.1, hγ.2.2.2⟩, rfl, hcss,
         ant_srvArmP D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr _ sh j hj,
-        ant_srvLawsP D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr _ _ sh hrc j hj⟩
+        ant_srvLawsP D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr _ _ sh hrc j hj,
+        by simp [antT, antAC, antCtxOf, hraft_ant.checkCfg, EtcdGrove.HraftCheck.newConfig]⟩
     iframe Hra Hrac
     isplitr
     · iapply (BigSepL.bigSepL_lookup (Φ := fun _ a => net.rpc.rpcLisP (Gg := hG.goose_globalGS)

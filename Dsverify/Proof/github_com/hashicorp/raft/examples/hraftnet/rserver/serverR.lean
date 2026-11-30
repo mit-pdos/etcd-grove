@@ -668,7 +668,7 @@ theorem serverR.wp_proof
   icases Transport_isTransport wp_TConsumer wp_TLocalAddr wp_TEncodePeer wp_TDecodePeer
     wp_TSetHeartbeatHandler wp_TAppendEntriesPipeline wp_TAppendEntries wp_TRequestVote
     wp_TRequestPreVote wp_TInstallSnapshot wp_TTimeoutNow tr (K.γs n) (snapP (K.γs n) (K.fcs n)) (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial) rfl
-    (sidOf (W64 (j : Int))) K.W hraftCodec $$ [Htinit Htr] with ⟨%rpcCh, #HT⟩
+    (sidOf (W64 (j : Int))) K.W hraftCodec false $$ [Htinit Htr] with ⟨%rpcCh, #HT⟩
   · iframe #
   unfold armPost
   icases Hap with ⟨Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩

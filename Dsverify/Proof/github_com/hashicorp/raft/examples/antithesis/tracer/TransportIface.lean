@@ -66,7 +66,7 @@ theorem tt_isTransport
     (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗
       isTT tt t tc γa inner snapP wa W C ch ∗ txLaws tc wa ⊢
-      isTransport (interface.mk (go.GoType.PointerType tracedTransport.ty) #tt) tc.γ tc.rc.hk snapP tc.i ch := by
+      isTransport (interface.mk (go.GoType.PointerType tracedTransport.ty) #tt) tc.γ tc.rc.hk snapP tc.i ch tc.rc.pvd := by
   iintro ⟨#Hpkg, #Htt, #Hl⟩
   ihave #Htt' := Htt
   iunfold isTT at Htt'
@@ -126,9 +126,10 @@ theorem tt_isTransport
     · iright; iframe Hrp; iapply errStr_errOk $$ He
   isplitr
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %T %tid %Φ #Hvj Hargs #Hrq Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %T %tid %Φ #Hvj Hargs #Hrq %Hown Hresp Htok HΦ
     iapply wp_RequestPreVote tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq c T
       $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hresp]
+    · ipureintro; exact Hown
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, #Hni, Hrp⟩)
