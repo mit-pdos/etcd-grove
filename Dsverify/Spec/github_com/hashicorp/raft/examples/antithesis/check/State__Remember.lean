@@ -29,7 +29,7 @@ abbrev State.Remember.spec : Prop :=
       stateRO p s ∗
       stateOwn np ns ∗
       undoOwn up u ∗
-      ⌜0 ≤ sint.Z k ∧ sint.Z k < s.cfg.server.length⌝ }}
+      ⌜0 ≤ sint.Z k ∧ sint.Z k < s.cfg.server.length ∧ ns.cfg = s.cfg⌝ }}
     (App (App (App (Val (p @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.check.State.ty @!! go!"Remember")) (Val #np)) (Val #k)) (Val #up))
   {{ (q : Loc), RET #q; stateOwn q (s.remember ns (sint.nat k) u) }}
 

@@ -29,7 +29,7 @@ abbrev State.commitMove.spec : Prop :=
       stateRO p s ∗
       stateOwn np ns ∗
       eventRO e ev ∗
-      ⌜0 ≤ sint.Z k ∧ sint.Z k < s.cfg.server.length ∧ Config.Bounded s.cfg ∧ s.commitMove ns (sint.nat k) ev = .ok o⌝ }}
+      ⌜0 ≤ sint.Z k ∧ sint.Z k < s.cfg.server.length ∧ ns.cfg = s.cfg ∧ Config.Bounded s.cfg ∧ s.commitMove ns (sint.nat k) ev = .ok o⌝ }}
     (App (App (App (Val (p @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.check.State.ty @!! go!"commitMove")) (Val #np)) (Val #k)) (Val #e))
   {{ (q : Loc) (ok : Bool), RET (PairV #q #ok); succOwn q ok o }}
 
