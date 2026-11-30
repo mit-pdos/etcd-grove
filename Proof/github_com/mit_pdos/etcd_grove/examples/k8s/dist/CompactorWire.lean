@@ -78,6 +78,43 @@ theorem logsBody_nil : logsBody [] = [] := rfl
 theorem logsBody_snoc (ls : List LogM) (l : LogM) : logsBody (ls ++ [l]) = logsBody ls ++ logBytes l := by
   simp [logsBody]
 
+/-- **A log `Sample` returns is short** (`LogOk` and `LogShape`: `10` samples, and `Value` empty or a
+`FormatInt`, at most 66 bytes): at most 189 bytes. -/
+theorem logBytes_length_le (l : LogM) (hok : k8s_compactor.LogOk l) (hsh : LogShape l) :
+    (logBytes l).length ≤ 189 := by
+  have hv : l.value.length ≤ 66 := by
+    cases hk : l.hasKey
+    · rw [hsh.2 hk]; simp
+    · obtain ⟨c, hc, -⟩ := hok.2.2 hk
+      rw [hc]; exact fmtInt_length_le _ _
+  simp only [logBytes, List.length_append, encU64_length, samplesBody_length, encBool, List.length_singleton,
+    encStr_length, hsh.1]
+  omega
+
+/-- Logs of that kind: at most 189 bytes each, after the 8 of their count. -/
+theorem logsBytes_length_le (ls : List LogM) (h : ∀ l ∈ ls, k8s_compactor.LogOk l ∧ LogShape l) :
+    (logsBytes ls).length ≤ 8 + 189 * ls.length := by
+  have hb : ∀ ls : List LogM, (∀ l ∈ ls, k8s_compactor.LogOk l ∧ LogShape l) →
+      (logsBody ls).length ≤ 189 * ls.length := by
+    intro ls h
+    induction ls with
+    | nil => simp [logsBody]
+    | cons x xs ih =>
+      have hx := logBytes_length_le x (h x List.mem_cons_self).1 (h x List.mem_cons_self).2
+      have := ih (fun l hl => h l (List.mem_cons_of_mem _ hl))
+      simp only [logsBody, List.flatMap_cons, List.length_append, List.length_cons] at this ⊢
+      omega
+  have := hb ls h
+  simp only [logsBytes, List.length_append, encU64_length]
+  omega
+
+/-- **`compWire.ovAt`'s byte bound** for logs `Sample` returned, fewer than `2^50` of them. -/
+theorem logsBytes_length_lt (ls : List LogM) (h : ∀ l ∈ ls, k8s_compactor.LogOk l ∧ LogShape l)
+    (hn : ls.length < 2 ^ 50) :
+    (logsBytes ls).length < 2 ^ 63 := by
+  have := logsBytes_length_le ls h
+  omega
+
 theorem logsBody_take_succ (ls : List LogM) (j : Nat) (l : LogM) (h : ls[j]? = some l) :
     logsBody (ls.take (j + 1)) = logsBody (ls.take j) ++ logBytes l := by
   rw [List.take_add_one, h]

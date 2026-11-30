@@ -172,7 +172,9 @@ theorem Sample.wp_proof
   ihave IH : (∃ (n : w64) (sl : GoSlice) (ss : List w64) (last : w64), "i" ∷ i_ptr ↦ n ∗
       "l" ∷ l_ptr ↦ ({ (zero_val github_com.mit_pdos.etcd_grove.examples.k8s.compactor.Log) with Samples' := sl }) ∗
       "Hss" ∷ sl ↦* ss ∗ "Hcap" ∷ ownSliceCap w64 sl (DFrac.own 1) ∗
-      "#Hl" ∷ compactRevLb γc last ∗ "%Hm" ∷ ⌜MonoFrom 0 ss last ∧ 0 ≤ sint.Z last⌝ : IProp GF) $$ [i l]
+      "#Hl" ∷ compactRevLb γc last ∗
+      "%Hm" ∷ ⌜MonoFrom 0 ss last ∧ 0 ≤ sint.Z last ∧ (ss.length : Int) = sint.Z n ∧ sint.Z n ≤ 10⌝ : IProp GF)
+      $$ [i l]
   · iexists _, slice.nil, [], (W64 0)
     iframe i
     simp only [named]
@@ -209,7 +211,11 @@ theorem Sample.wp_proof
     iframe
     iframe #
     ipureintro
-    exact ⟨MonoFrom.snoc (Hm.1.mono (by omega)) (Int.le_refl _), hr0⟩
+    obtain ⟨hm1, -, hn1, hn2⟩ := Hm
+    refine ⟨MonoFrom.snoc (hm1.mono (by omega)) (Int.le_refl _), hr0, ?_⟩
+    have h10 : sint.Z (W64 10) = 10 := by decide
+    have hn : sint.Z (n + W64 1) = sint.Z n + 1 := by word
+    simp only [List.length_append, List.length_singleton]; push_cast; omega
   · imod ownSlice_persist sl _ ss $$ Hss with #Hss
     (try wp_auto)
     wp_apply (wp_Stop c cl' γkS (fun _ => iprop(True)) γc) $$ [$Hlt] as Hlt
@@ -224,6 +230,10 @@ theorem Sample.wp_proof
       · subst H; ipureintro; simp
       · ipureintro; omega
     have hmono : MonoFrom 0 ss r := Hm.1.mono (by omega)
+    have hlen : ss.length = 10 := by
+      obtain ⟨-, -, hn1, hn2⟩ := Hm
+      have h10 : sint.Z (W64 10) = 10 := by decide
+      omega
     (try wp_auto)
     -- `r`'s reached bound, below a lower bound of the history
     ihave #Hrok : k8s.revOk γkS r $$ [Hrr]
@@ -261,7 +271,7 @@ theorem Sample.wp_proof
       isplitl
       · iapply logAt_ofLog; iexact Hss
       ipureintro
-      exact ⟨hmono, by simp [LogM.ofLog], by simp [LogM.ofLog]⟩
+      exact ⟨⟨hmono, by simp [LogM.ofLog], by simp [LogM.ofLog]⟩, hlen, by simp [LogM.ofLog]⟩
     subst Herr
     obtain ⟨hkvs, hrev, hb⟩ := Hσ
     iunfold rangeRespMsg at Hm
@@ -286,7 +296,7 @@ theorem Sample.wp_proof
       isplitl
       · iapply logAt_ofLog; iexact Hss
       ipureintro
-      exact ⟨hmono, by simp [LogM.ofLog]; exact hrev1, by simp [LogM.ofLog]⟩
+      exact ⟨⟨hmono, by simp [LogM.ofLog]; exact hrev1, by simp [LogM.ofLog]⟩, hlen, by simp [LogM.ofLog]⟩
     obtain ⟨p0, Hp0⟩ : ∃ p0, ps[0]? = some p0 := by
       have : 0 < ps.length := by
         rw [Hsll.1]; exact Sample.len_pos_nat ksl.len Hif Hsll.2
@@ -355,7 +365,8 @@ theorem Sample.wp_proof
       isplitl
       · iapply logAt_ofLog; iexact Hss
       ipureintro
-      exact ⟨hmono, by simp [LogM.ofLog]; exact hrev1, by simp [LogM.ofLog]; exact ⟨c, rfl⟩⟩
+      exact ⟨⟨hmono, by simp [LogM.ofLog]; exact hrev1, by simp [LogM.ofLog]; exact ⟨c, rfl⟩⟩, hlen,
+        by simp [LogM.ofLog]⟩
     subst Herr2
     obtain ⟨-, hrev2, hb2⟩ := Hσ2
     iunfold rangeRespMsg at Hm2
@@ -375,7 +386,8 @@ theorem Sample.wp_proof
     isplitl
     · iapply logAt_ofLog; iexact Hss
     ipureintro
-    exact ⟨hmono, by simp [LogM.ofLog]; exact hrev1, by simp [LogM.ofLog]; exact ⟨c, rfl, hrev2'⟩⟩
+    exact ⟨⟨hmono, by simp [LogM.ofLog]; exact hrev1, by simp [LogM.ofLog]; exact ⟨c, rfl, hrev2'⟩⟩, hlen,
+      by simp [LogM.ofLog]⟩
 
 end proof
 

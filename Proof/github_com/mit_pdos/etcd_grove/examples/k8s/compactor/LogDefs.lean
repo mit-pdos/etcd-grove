@@ -60,6 +60,13 @@ def LogOk (l : LogM) : Prop :=
   (l.hasKey = true → ∃ c : w64, l.value = fmtInt c (W64 10) ∧
     (l.get2 = true → sint.Z c ≤ sint.Z l.rev2))
 
+/-- **A log's shape** (what `Sample` makes true beyond `LogOk`, for the log's encoding to fit): `samples` (`10`,
+`compactor.go`) samples, the loop's fixed count, and `Value` empty unless `HasKey` (`Sample` sets it only with
+`HasKey`). With `LogOk` (`Value = FormatInt c` when `HasKey`) it bounds the log's bytes
+(`k8s_dist.logBytes_length_le`). -/
+def LogShape (l : LogM) : Prop :=
+  l.samples.length = 10 ∧ (l.hasKey = false → l.value = [])
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]

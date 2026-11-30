@@ -8,6 +8,23 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-30: `k8s_compactor.Sample.spec` -- its post bounds nothing of the log's size (K12 S7 P4)
+
+- **Spec.** `Spec/github_com/mit_pdos/etcd_grove/examples/k8s/compactor/Sample.lean`, `Sample.spec` (internal; no
+  SpecPlan counterpart, nothing exported).
+- **Defect.** The post `∃ m, logAt v m ∗ ⌜LogOk m⌝` is too weak for its caller: the dist compactor node returns the
+  logs over `compWire`, whose `ovAt` needs `(logsBytes o).length < 2^63`, and `LogOk` bounds neither
+  `m.samples.length` (only `< 2^63` from the slice; 8 bytes per sample) nor `m.value` when `hasKey = false`.
+- **Evidence.** `Sample` (`examples/k8s/compactor/export.go`) appends exactly `samples` (= 10) samples and sets
+  `Value` only together with `HasKey`; the shared and own arms of `CompactorNode` (K12b-6 handoff,
+  `notes/k8s-dist-k12-scope.md`) cannot discharge `ovAt`'s premise.
+- **Proposed change.** Post `∃ m, logAt v m ∗ ⌜LogOk m ∧ LogShape m⌝`, with `LogShape m := m.samples.length = 10 ∧
+  (m.hasKey = false → m.value = [])` (`compactor/LogDefs.lean`); `Sample`'s proof keeps the sample count in its loop
+  invariant. Pure lemmas in `dist/CompactorWire.lean`: `logBytes_length_le` (≤ 189 bytes, using `fmtInt_length_le`
+  for `Value` when `HasKey`), `logsBytes_length_le`, `logsBytes_length_lt` (fewer than `2^50` logs: `< 2^63`).
+  `compWire`/`ovAt` unchanged.
+- **Decision.** Approved by etcd-grove-03, 2026-11-30; done by K12b-7.
+
 ## 2026-11-29: `kvraft_robust` -- its program now writes a `Ready` split; the contract driver and its theorem retired (#64)
 
 - **Spec.** `KvRaft/Spec/github_com/mit_pdos/etcd_grove/examples/raft/kvraft/TopLevelRobustness.lean`,

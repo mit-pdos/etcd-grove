@@ -8,7 +8,8 @@ returned the key, a second one; it records the values in a `Log` and compares no
 the client's KV handle at `dup = false` (`k8s_dist.clientKvOkNR`) at a member's KV names, a compactor machine's
 share (`k8s_dist.cmpShare`, at the cluster's KV names) and the cluster's KV invariant (`kvInv`, for the read-side
 law: a reached revision is at most a later read's), `Sample` returns a `Log` modelled by some `m`
-(`k8s_compactor.logAt`) that `CheckLog` accepts (`LogOk m`).
+(`k8s_compactor.logAt`) that `CheckLog` accepts (`LogOk m`), of the shape the code gives it (`LogShape m`:
+`samples` samples, `Value` empty unless `HasKey`), which bounds its encoding (`k8s_dist.logBytes_length_le`).
 -/
 module
 
@@ -46,7 +47,7 @@ abbrev Sample.spec : Prop :=
       (Val #(interface.mkOk (go.GoType.PointerType k8s_io.apiserver.pkg.storage.etcd3.compactor.ty)
         #c : GoInterface)))
   {{ (v : github_com.mit_pdos.etcd_grove.examples.k8s.compactor.Log), RET #v; levelTok 0 ∗
-      (∃ m : LogM, logAt v m ∗ ⌜LogOk m⌝) }}
+      (∃ m : LogM, logAt v m ∗ ⌜LogOk m ∧ LogShape m⌝) }}
 
 end spec
 
