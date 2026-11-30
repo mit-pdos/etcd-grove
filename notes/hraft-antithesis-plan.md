@@ -183,3 +183,13 @@ examples/antithesis/TopLevelRobustness.lean`, its header the packet; sent for th
 - **The refinement** (`notes/hraft-antithesis-h2-refinement.md`, `Sim/Defs.lean`): stability holds;
   the missing facts are raft-side, hooks R1-R6 (approved by the coordinator as proof-internal, on the
   condition that no theorem's statement text changes), a separate helper round.
+- **Proved (2026-11-30, linked: `antithesis/Link.lean`, `etc/gen-link.py --hraft-ant`; collection
+  `etc/tcb-collections/hraft-antithesis.txt`, 0 axioms, 0 sorries):** the tracer's event builders and
+  `NoSnapshots` (with `noSnapshots_isSnapStore`, over R8), the collector (`New`, `fits`, `Report` over the
+  abstract report protocol `collector/Proto.lean`: laws Accept/Dup/Stale, which the refinement will
+  prove), `WellFormed`/`CheckConfig`/`raftConfig`, the kit's exported wrappers, the deployment's codec
+  (generated, `hraft-codec.py`) and `Register`. Raft-side R7 (pre-vote off) and R8 (`Create` may fail).
+- **Left (the next round):** raft's hooks R1-R6 (refinement note §5), then the refinement's laws
+  (`Sim/Defs.lean`), the tracer's wrappers (stores, FSM, transport, observer, `Sink`, `RPCSender`), the
+  machine programs (`Server`, `Collector`/`Collect`, `Orch`/`OrchRun`, `admin`, `Client`) and
+  `TopLevelRobustness` (`theorem hraft_antithesis_robust_nocrash`).
