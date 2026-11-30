@@ -33,10 +33,9 @@ theorem State.SendPreVote.wp_proof
     (wp_PreVoteRequest : State.PreVoteRequest.spec (GF := GF) (hG := hG))
     (wp_factsAdd : factsAdd.spec (GF := GF) (hG := hG)) :
     State.SendPreVote.spec (GF := GF) (hG := hG) := by
-  intro p s k o
+  intro p s k
   wp_start as ⟨#Hs, %Hk⟩
-  obtain ⟨hk0, hkn, hB, Ho⟩ := Hk
-  subst Ho
+  obtain ⟨hk0, hkn, hB⟩ := Hk
   ihave #Hs0 := Hs
   iunfold stateRO at Hs0
   iNamed Hs0

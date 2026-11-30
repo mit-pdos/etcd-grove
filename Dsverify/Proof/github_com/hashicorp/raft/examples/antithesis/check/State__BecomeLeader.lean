@@ -43,10 +43,9 @@ theorem State.BecomeLeader.wp_proof
     (wp_With : TermLogs.With.spec (GF := GF) (hG := hG))
     (wp_setBool : setBool.spec (GF := GF) (hG := hG)) :
     State.BecomeLeader.spec (GF := GF) (hG := hG) := by
-  intro p s k o
+  intro p s k
   wp_start as ⟨#Hs, %Hk⟩
-  obtain ⟨hk0, hkn, hB, Ho⟩ := Hk
-  subst Ho
+  obtain ⟨hk0, hkn, hB⟩ := Hk
   ihave #Hs0 := Hs
   iunfold stateRO at Hs0
   iNamed Hs0
@@ -73,7 +72,8 @@ theorem State.BecomeLeader.wp_proof
     · iframe Hs; ipureintro; exact ⟨hk0, hkn, hB.cfg⟩
     try wp_auto
     wp_apply wp_IsQuorum p s gs _ $$ [Hs Hgs]
-    · iframe Hs Hgs; ipureintro; exact hgl
+    · iframe Hs Hgs; ipureintro; have hgl2 : ((s.granted (sint.nat k)).length : Int) < 2 ^ 62 := by omega
+      exact hgl2
     cases hm : s.isQuorum (s.granted (sint.nat k))
     · try iintro -
       try wp_auto
