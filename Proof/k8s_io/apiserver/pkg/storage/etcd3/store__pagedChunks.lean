@@ -87,11 +87,11 @@ theorem pagesL_succ (s : KVStore) (kp : GoString) (recur : Bool) (lim0 i : Nat) 
         else (pagesL s kp recur lim0 i).2) := rfl
 
 /-- The iterator's state before page `i ≥ 1` (pure): the first page's state `σ` and revision `R`,
-the limit and continue key of page `i` (`pagesL`). -/
+the limit and continue key of page `i` (`pagesL`); a later page means a positive limit (K10-33). -/
 def pageInv (kp : GoString) (recur : Bool) (rev0 lim0 : w64) (σ : KVState) (R lm : w64)
     (ck : GoString) (i : Nat) : Prop :=
   R = (if uint.Z rev0 = 0 then W64 (σ.rev : Int) else rev0) ∧ 0 < sint.Z R ∧
-    uint.nat R ≤ σ.rev ∧ σ.rev + 1 < 2 ^ 63 ∧ recur = true ∧
+    uint.nat R ≤ σ.rev ∧ σ.rev + 1 < 2 ^ 63 ∧ recur = true ∧ 0 < sint.Z lim0 ∧
     ck = (pagesL (σ.at (uint.nat R)) kp recur (limN lim0) i).1 ∧ ck ≠ [] ∧
     ck.length ≤ opKeyMax ∧
     lm = W64 ((pagesL (σ.at (uint.nat R)) kp recur (limN lim0) i).2 : Int) ∧
@@ -310,19 +310,26 @@ theorem store.pagedChunks.wp_proof
         have hck : (pagesL (σ.at (uint.nat R0)) kp opts.Recursive' (limN lim0) 1).1 =
             kl.key ++ [W8 0] := by
           simp only [pagesL, hpgdef, hkl]; rfl
-        unfold pageInv
-        refine ⟨hR0.symm, ?_, hRle, hσb, ?_, rfl, ?_, ?_, ?_, ?_⟩
-        · obtain ⟨kv0, hkv0⟩ := List.exists_mem_of_ne_nil _ hne
-          have h1 := (hwh (uint.nat R0) hRle kv0 (hmem kv0 hkv0)).2
-          rw [← hR0] at h1 ⊢
-          split at h1 <;> split <;> word
-        · cases hr : opts.Recursive'
+        have hrec0 : opts.Recursive' = true := by
+          cases hr : opts.Recursive'
           · exfalso
             rw [hr] at hpgdef
             apply pageKvsL_key_nomore (σ.at (uint.nat R0)) kp
             rw [show (if false = true then limN lim0 else 1) = 1 from rfl] at hpgdef
             rw [hpgdef]; exact hm
           · rfl
+        unfold pageInv
+        refine ⟨hR0.symm, ?_, hRle, hσb, hrec0, ?_, rfl, ?_, ?_, ?_, ?_⟩
+        · obtain ⟨kv0, hkv0⟩ := List.exists_mem_of_ne_nil _ hne
+          have h1 := (hwh (uint.nat R0) hRle kv0 (hmem kv0 hkv0)).2
+          rw [← hR0] at h1 ⊢
+          split at h1 <;> split <;> word
+        · refine (Classical.em (0 < sint.Z lim0)).elim id fun hl => ?_
+          exfalso
+          have h0 : limN lim0 = 0 := by unfold limN; rw [if_neg hl]
+          rw [hrec0, h0] at hpgdef
+          rw [← hpgdef] at hm
+          simp [pageKvsL] at hm
         · rw [hck]; simp
         · rw [hck]
           have := (hks (uint.nat R0) hRle).2 kl (hmem kl hklm)
@@ -358,7 +365,7 @@ theorem store.pagedChunks.wp_proof
         iapply (wp_wand (Φ := fun v => iprop(∃ b : Bool, ⌜v = #b⌝ ∗ (threadTok -∗ Φ' #()))))
           $$ [HJ He]
         · iapply Herr $$ %none %0 %e HJ
-          icases He with (⟨He, %R', %σ, #HQσ, %Hlt⟩ | ⟨He, -⟩)
+          icases He with (⟨He, %R', %σ, #HQσ, %Hlt⟩ | ⟨#He, #Hsrc⟩)
           · ileft
             iframe He
             isplitr
@@ -366,7 +373,12 @@ theorem store.pagedChunks.wp_proof
             iexists R', σ
             iframe HQσ
             ipureintro; word
-          · iright; iexact He
+          · iright
+            iframe He
+            iunfold listErrSrc
+            icases Hsrc with (#Hk | #Hc)
+            · ileft; iexact Hk
+            · iright; ileft; iexact Hc
         iintro %v ⟨%b, %hv, Hfin⟩
         subst hv
         (try wp_auto)
@@ -376,7 +388,7 @@ theorem store.pagedChunks.wp_proof
   | succ n =>
     simp only [Nat.succ_ne_zero, ↓reduceIte]
     icases Hi with ⟨%σ, %R, #HQσ, %Hinv⟩
-    obtain ⟨rfl, hwr, hR0, hRpos, hRle, hσb, hrec, hck, hckne, hckl, hlm, hlb⟩ := Hinv
+    obtain ⟨rfl, hwr, hR0, hRpos, hRle, hσb, hrec, hlpos, hck, hckne, hckl, hlm, hlb⟩ := Hinv
     subst wr ck lm
     ihave %Hwf := (hQ _ σ) $$ HQσ
     obtain ⟨-, hwh, hks⟩ := Hwf
@@ -547,7 +559,7 @@ theorem store.pagedChunks.wp_proof
             kl.key ++ [W8 0] := by
           rw [pagesL_succ, hL]; simp only [hpgdef, hkl]; rfl
         unfold pageInv
-        refine ⟨hR0, hRpos, hRle, hσb, hrec, rfl, ?_, ?_, ?_, ?_⟩
+        refine ⟨hR0, hRpos, hRle, hσb, hrec, hlpos, rfl, ?_, ?_, ?_, ?_⟩
         · rw [hck]; simp
         · rw [hck]
           have := (hks (uint.nat R) hRle).2 kl (hmem kl hklm)
@@ -584,14 +596,18 @@ theorem store.pagedChunks.wp_proof
         iapply (wp_wand (Φ := fun v => iprop(∃ b : Bool, ⌜v = #b⌝ ∗ (threadTok -∗ Φ' #()))))
           $$ [HJ He]
         · iapply Herr $$ %(some (σ, R)) %(n + 1) %e HJ
-          icases He with (⟨-, %R'', %σ'', #HPσ, %Hlt⟩ | ⟨He, -⟩)
+          icases He with (⟨-, %R'', %σ'', #HPσ, %Hlt⟩ | ⟨#He, -⟩)
           · ihave %Hh := (hP _ σ σ'') $$ [HQσ HPσ]
             · iframe HQσ HPσ
             exfalso
             obtain ⟨-, hle⟩ := Hh
             have : sint.nat R = uint.nat R := by word
             omega
-          · iright; iexact He
+          · iright
+            iframe He
+            iunfold listErrSrc
+            iright; iright
+            ipureintro; exact hlpos
         iintro %v ⟨%b, %hv, Hfin⟩
         subst hv
         (try wp_auto)

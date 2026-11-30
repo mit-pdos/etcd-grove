@@ -421,6 +421,15 @@ def compRead (rev : w64) (Q : w64 → KVState → IProp GF) : IProp GF :=
 instance compRead_persistent rev Q : Persistent (compRead (GF := GF) rev Q) := by
   unfold compRead; infer_instance
 
+/-- **Where a list's failed read comes from** (K10-33): the client's error (`kClientErr`), a compacted read at the
+first page's revision `rev` (`compRead`), or a later page of a paged list (`0 < lim`: only a positive limit
+pages). -/
+def listErrSrc (err : GoInterface) (rev lim : w64) (Q : w64 → KVState → IProp GF) : IProp GF :=
+  iprop(kClientErr err ∨ compRead rev Q ∨ ⌜0 < sint.Z lim⌝)
+
+instance listErrSrc_persistent err rev lim Q : Persistent (listErrSrc (GF := GF) err rev lim Q) := by
+  unfold listErrSrc; infer_instance
+
 /-- **The pages** (Draft §3.5): page `0` reads from `kp` with limit `lim0`; page `i + 1` from page
 `i`'s last key and `"\x00"` (`store.go:903`), with the limit doubled up to `maxLimit` (10000,
 `store.go:907-915`). -/
@@ -483,7 +492,7 @@ mutates): for any `yield` and consumer invariant `J` (`J o i` before page `i`, `
 state and revision once known), `f(yield)` calls `yield(page 0, nil)` with the state `σ` `Q` fired
 at and `R` (`σ`'s revision, or `rev0`), then `yield(page i+1, nil)` while `yield` returned `true`
 and page `i` had more (`pageMore`), each page of `σ`'s store at `R`; or `yield(zero, e)` once, on
-an error (`listReadError`'s: too large only at the first page). `f` returns after a `yield` that
+an error (`listReadError`'s: too large only at the first page; `listErrSrc`, K10-33). `f` returns after a `yield` that
 returned `false`, or after page `i` without more (the consumer's `J` after it). The thread token is
 lent for the reads. -/
 def pagesOk (c : StoreCfg GF Obj) (f : GoFunc) (kp : GoString) (recur : Bool) (rev0 lim0 : w64)
@@ -505,7 +514,8 @@ def pagesOk (c : StoreCfg GF Obj) (f : GoFunc) (kp : GoString) (recur : Bool) (r
             if b then J (some (σ, R)) (i + 1) else (threadTok -∗ Φ #()) }}) -∗
     (□ ∀ (o : Option (KVState × w64)) (i : Nat) (e : GoInterface), J o i -∗
         ((apierrors.tooLargeErrIs e ∗ ⌜o = none⌝ ∗
-            ∃ (R : w64) (σ : KVState), □ Q R σ ∗ ⌜σ.rev < uint.nat rev0⌝) ∨ listErr c e) -∗
+            ∃ (R : w64) (σ : KVState), □ Q R σ ∗ ⌜σ.rev < uint.nat rev0⌝) ∨
+          (listErr c e ∗ listErrSrc e rev0 lim0 Q)) -∗
         WP (App (App (Val #y)
             (Val #(zero_val k8s_io.apiserver.pkg.storage.etcd3.listChunk))) (Val #e))
           {{ v, ∃ b : Bool, ⌜v = #b⌝ ∗ (threadTok -∗ Φ #()) }}) -∗
