@@ -559,8 +559,8 @@ theorem raftRcv (P : IProp GF) [Persistent P] (s : Loc) (S : net.rpc.MethodSpec 
 /-! ## The service spec `raftSvc`: its deposits are encodings -/
 
 theorem raftSvc_encOf_AppendEntries (γ : github_com.hashicorp.raft.gprot.GNames)
-    (snapP : Nat → List w8 → IProp GF) (j : github_com.hashicorp.raft.proto.SID) :
-    encOf (GF := GF) encAEReq (raftSvc γ snapP j go!"AppendEntries") := by
+    (snapP : Nat → List w8 → IProp GF) (wan : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (j : github_com.hashicorp.raft.proto.SID) :
+    encOf (GF := GF) encAEReq (raftSvc γ snapP wan j go!"AppendEntries") := by
   intro args Φ
   unfold raftSvc
   rw [ if_pos rfl]
@@ -569,8 +569,8 @@ theorem raftSvc_encOf_AppendEntries (γ : github_com.hashicorp.raft.gprot.GNames
   exact ⟨v, Hbs⟩
 
 theorem raftSvc_encOf_RequestVote (γ : github_com.hashicorp.raft.gprot.GNames)
-    (snapP : Nat → List w8 → IProp GF) (j : github_com.hashicorp.raft.proto.SID) :
-    encOf (GF := GF) encVoteReq (raftSvc γ snapP j go!"RequestVote") := by
+    (snapP : Nat → List w8 → IProp GF) (wan : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (j : github_com.hashicorp.raft.proto.SID) :
+    encOf (GF := GF) encVoteReq (raftSvc γ snapP wan j go!"RequestVote") := by
   intro args Φ
   unfold raftSvc
   rw [if_neg (by decide), if_pos rfl]
@@ -579,8 +579,8 @@ theorem raftSvc_encOf_RequestVote (γ : github_com.hashicorp.raft.gprot.GNames)
   exact ⟨v, Hbs⟩
 
 theorem raftSvc_encOf_RequestPreVote (γ : github_com.hashicorp.raft.gprot.GNames)
-    (snapP : Nat → List w8 → IProp GF) (j : github_com.hashicorp.raft.proto.SID) :
-    encOf (GF := GF) encPreVoteReq (raftSvc γ snapP j go!"RequestPreVote") := by
+    (snapP : Nat → List w8 → IProp GF) (wan : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (j : github_com.hashicorp.raft.proto.SID) :
+    encOf (GF := GF) encPreVoteReq (raftSvc γ snapP wan j go!"RequestPreVote") := by
   intro args Φ
   unfold raftSvc
   rw [if_neg (by decide), if_neg (by decide), if_pos rfl]
@@ -589,8 +589,8 @@ theorem raftSvc_encOf_RequestPreVote (γ : github_com.hashicorp.raft.gprot.GName
   exact ⟨v, Hbs⟩
 
 theorem raftSvc_encOf_InstallSnapshot (γ : github_com.hashicorp.raft.gprot.GNames)
-    (snapP : Nat → List w8 → IProp GF) (j : github_com.hashicorp.raft.proto.SID) :
-    encOf (GF := GF) encSnapReq (raftSvc γ snapP j go!"InstallSnapshot") := by
+    (snapP : Nat → List w8 → IProp GF) (wan : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (j : github_com.hashicorp.raft.proto.SID) :
+    encOf (GF := GF) encSnapReq (raftSvc γ snapP wan j go!"InstallSnapshot") := by
   intro args Φ
   unfold raftSvc
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
@@ -599,8 +599,8 @@ theorem raftSvc_encOf_InstallSnapshot (γ : github_com.hashicorp.raft.gprot.GNam
   exact ⟨v, Hbs⟩
 
 theorem raftSvc_encOf_TimeoutNow (γ : github_com.hashicorp.raft.gprot.GNames)
-    (snapP : Nat → List w8 → IProp GF) (j : github_com.hashicorp.raft.proto.SID) :
-    encOf (GF := GF) encTimeoutReq (raftSvc γ snapP j go!"TimeoutNow") := by
+    (snapP : Nat → List w8 → IProp GF) (wan : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (j : github_com.hashicorp.raft.proto.SID) :
+    encOf (GF := GF) encTimeoutReq (raftSvc γ snapP wan j go!"TimeoutNow") := by
   intro args Φ
   unfold raftSvc
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]

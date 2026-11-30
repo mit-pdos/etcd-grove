@@ -7,7 +7,7 @@ The lemmas every `sim_<kind>` law's proof uses (`notes/hraft-antithesis-h2-refin
 the checker's sets (`setOf` sorted, so the server names have one position each), the names of the
 servers (`nameOf` injective, its position), the reports' fields (`Event.need` on a builder's bits),
 `violated` empty under `Sim`, `gcLoop` taken under `Sim` (it ends, keeps `Sim` and every token), and
-`Checker.next` taken apart into the step's parts (`takes_of_step`).
+`Checker.next` taken apart into the step's parts (`ev_takes_of_step`).
 
 Defs tier (pure lemmas).
 -/
@@ -85,7 +85,7 @@ theorem setAdd_split (s : SSet) (x : Str) :
       (s.takeWhile p ++ s.dropWhile p).drop (s.takeWhile p).length := by rw [h]
   rw [e, List.drop_left]
 
-theorem mem_setAdd (s : SSet) (x y : Str) : y ∈ setAdd s x ↔ y ∈ s ∨ y = x := by
+theorem ev_mem_setAdd (s : SSet) (x y : Str) : y ∈ setAdd s x ↔ y ∈ s ∨ y = x := by
   unfold setAdd
   simp only
   split
@@ -110,7 +110,7 @@ theorem mem_setAdd (s : SSet) (x y : Str) : y ∈ setAdd s x ↔ y ∈ s ∨ y =
         · exact List.mem_append_right _ (List.mem_cons_of_mem _ h2)
       · exact List.mem_append_right _ List.mem_cons_self
 
-theorem setAdd_sorted {s : SSet} (hs : SSorted s) (x : Str) : SSorted (setAdd s x) := by
+theorem ev_setAdd_sorted {s : SSet} (hs : SSorted s) (x : Str) : SSorted (setAdd s x) := by
   unfold setAdd
   simp only
   obtain ⟨ht, hd⟩ := setAdd_split s x
@@ -164,10 +164,10 @@ theorem setOf_aux (xs : List Str) : ∀ (s : SSet), SSorted s →
   | nil => intro s hs; simp [hs]
   | cons x xs ih =>
     intro s hs
-    obtain ⟨h1, h2⟩ := ih (setAdd s x) (setAdd_sorted hs x)
+    obtain ⟨h1, h2⟩ := ih (setAdd s x) (ev_setAdd_sorted hs x)
     refine ⟨h1, fun y => ?_⟩
     simp only [List.foldl_cons]
-    rw [h2, mem_setAdd]
+    rw [h2, ev_mem_setAdd]
     simp only [List.mem_cons, or_assoc]
 
 theorem setOf_sorted (xs : List Str) : SSorted (setOf xs) :=
@@ -182,11 +182,11 @@ theorem SSorted.nodup {s : SSet} (h : SSorted s) : s.Nodup := by
   unfold List.Nodup
   exact h.imp (fun {a b} hab e => by subst e; exact go.goStringLt_irrefl _ hab)
 
-theorem setOf_nodup (xs : List Str) : (setOf xs).Nodup := (setOf_sorted xs).nodup
+theorem ev_setOf_nodup (xs : List Str) : (setOf xs).Nodup := (setOf_sorted xs).nodup
 
 /-! ## Server names and positions -/
 
-theorem nameOf_inj {i j : SID} (h : nameOf i = nameOf j) : i = j := by
+theorem ev_nameOf_inj {i j : SID} (h : nameOf i = nameOf j) : i = j := by
   unfold nameOf at h
   by_cases hi : i = [] <;> by_cases hj : j = [] <;> simp only [hi, hj, ↓reduceIte] at h
   · rw [hi, hj]
@@ -225,7 +225,7 @@ theorem posN_of {S : State} (hnd : S.cfg.server.Nodup) {k : Nat} {x : Str} (h : 
 /-- The servers' names, under `Sim`, have one position each. -/
 theorem Sim.nodup {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (h : Sim cfg S σ V) :
     S.cfg.server.Nodup := by
-  rw [h.cfg.1, h.cfg.2.1]; exact setOf_nodup _
+  rw [h.cfg.1, h.cfg.2.1]; exact ev_setOf_nodup _
 
 theorem Sim.mem_server {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (h : Sim cfg S σ V)
     {i : SID} (hi : i ∈ σ.srvs) : nameOf i ∈ S.cfg.server := by
@@ -241,7 +241,7 @@ theorem Sim.node {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (h
 /-- Two servers' positions differ. -/
 theorem pos_ne {S : State} {k k' : Nat} {i j : SID} (h : S.cfg.server[k]? = some (nameOf i))
     (h' : S.cfg.server[k']? = some (nameOf j)) (hij : j ≠ i) : k' ≠ k := by
-  intro e; subst e; rw [h] at h'; exact hij (nameOf_inj (Option.some.inj h')).symm
+  intro e; subst e; rw [h] at h'; exact hij (ev_nameOf_inj (Option.some.inj h')).symm
 
 /-- Every name of the servers is a server's. -/
 theorem Sim.server_name {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (h : Sim cfg S σ V)
@@ -294,20 +294,20 @@ theorem entry_ok {ev : Event} (h : ev.has &&& fEntry ≠ 0) (hb : ev.bad = 0) : 
 
 /-! ## Facts -/
 
-theorem entriesEqual_iff (a b : List HraftCheck.Entry) : entriesEqual a b = true ↔ a = b := by
+theorem ev_entriesEqual_iff (a b : List HraftCheck.Entry) : entriesEqual a b = true ↔ a = b := by
   unfold entriesEqual
   by_cases h : a.length = b.length
   · simp [h]
   · simp only [h, ne_eq, not_false_eq_true, ↓reduceIte, Bool.false_eq_true, false_iff]
     intro e; exact h (e ▸ rfl)
 
-theorem entriesEqual_refl (a : List HraftCheck.Entry) : entriesEqual a a = true := (entriesEqual_iff a a).2 rfl
+theorem entriesEqual_refl (a : List HraftCheck.Entry) : entriesEqual a a = true := (ev_entriesEqual_iff a a).2 rfl
 
-theorem Fact.equal_iff (f g : Fact) : f.equal g = true ↔ f = g := by
+theorem Fact.ev_equal_iff (f g : Fact) : f.equal g = true ↔ f = g := by
   constructor
   · intro h
     unfold Fact.equal at h
-    simp only [Bool.and_eq_true, beq_iff_eq, entriesEqual_iff] at h
+    simp only [Bool.and_eq_true, beq_iff_eq, ev_entriesEqual_iff] at h
     obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, h5⟩, h6⟩, h7⟩, h8⟩, h9⟩, h10⟩, h11⟩ := h
     cases f; cases g; simp_all
   · rintro rfl
@@ -315,27 +315,27 @@ theorem Fact.equal_iff (f g : Fact) : f.equal g = true ↔ f = g := by
     simp only [beq_self_eq_true, Bool.and_true, Bool.true_and]
     exact entriesEqual_refl _
 
-theorem factsHas_iff (l : List Fact) (m : Fact) : factsHas l m = true ↔ m ∈ l := by
+theorem ev_factsHas_iff (l : List Fact) (m : Fact) : factsHas l m = true ↔ m ∈ l := by
   unfold factsHas
   rw [List.any_eq_true]
   constructor
-  · rintro ⟨g, hg, he⟩; rw [(Fact.equal_iff g m).1 he] at hg; exact hg
-  · intro hm; exact ⟨m, hm, (Fact.equal_iff m m).2 rfl⟩
+  · rintro ⟨g, hg, he⟩; rw [(Fact.ev_equal_iff g m).1 he] at hg; exact hg
+  · intro hm; exact ⟨m, hm, (Fact.ev_equal_iff m m).2 rfl⟩
 
-theorem mem_factsAdd (l : List Fact) (m x : Fact) : x ∈ factsAdd l m ↔ x ∈ l ∨ x = m := by
+theorem ev_mem_factsAdd (l : List Fact) (m x : Fact) : x ∈ factsAdd l m ↔ x ∈ l ∨ x = m := by
   unfold factsAdd
   split
   · rename_i h
-    rw [factsHas_iff] at h
+    rw [ev_factsHas_iff] at h
     constructor
     · exact Or.inl
     · rintro (h' | rfl); exact h'; exact h
   · simp
 
-theorem mem_factsMinus (l t : List Fact) (x : Fact) : x ∈ factsMinus l t ↔ x ∈ l ∧ x ∉ t := by
+theorem ev_mem_factsMinus (l t : List Fact) (x : Fact) : x ∈ factsMinus l t ↔ x ∈ l ∧ x ∉ t := by
   unfold factsMinus
   rw [List.mem_filter]
-  have := factsHas_iff t x
+  have := ev_factsHas_iff t x
   cases hft : factsHas t x <;> simp_all
 
 /-! ## `violated` under `Sim` -/
@@ -370,7 +370,7 @@ theorem Sim.oneVotePerTerm {cfg : Config} {S : State} {σ : PState} {V : SID →
   · by_cases e2 : (T : Int) = T'
     · have e2' : T = T' := by exact_mod_cast e2
       subst e2'
-      have e1' := nameOf_inj e1
+      have e1' := ev_nameOf_inj e1
       subst e1'
       have hcc : c = c' := by
         rcases hT with ⟨L, bb, hT⟩ | ⟨_, hc, hn⟩ <;> rcases hT' with ⟨L', bb', hT'⟩ | ⟨_, hc', hn'⟩
@@ -391,7 +391,7 @@ theorem Sim.violated {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV
 /-! ## `GC` under `Sim` -/
 
 /-- The members of `filterM`'s result. -/
-theorem filterM_mem {α : Type} (f : α → EvalM Bool) (y : α) :
+theorem ev_filterM_mem {α : Type} (f : α → EvalM Bool) (y : α) :
     ∀ (xs acc g : List α),
       xs.foldlM (fun out x => do if (← f x) then pure (out ++ [x]) else pure out) acc = .ok g →
       y ∈ g → y ∈ acc ∨ (y ∈ xs ∧ f y = .ok true) := by
@@ -424,7 +424,7 @@ theorem filterM_mem {α : Type} (f : α → EvalM Bool) (y : α) :
         · exact Or.inr ⟨List.mem_cons_of_mem _ h1, h2⟩
 
 /-- `filterM` evaluates where its predicate does. -/
-theorem filterM_ok {α : Type} (f : α → EvalM Bool) :
+theorem ev_filterM_ok {α : Type} (f : α → EvalM Bool) :
     ∀ (xs acc : List α), (∀ x ∈ xs, ∃ b, f x = .ok b) →
       ∃ g, xs.foldlM (fun out x => do if (← f x) then pure (out ++ [x]) else pure out) acc = .ok g := by
   intro xs
@@ -460,14 +460,14 @@ theorem isGarbage_append {S : State} {m : Fact} (h : m.type = go!"append") {k : 
   | none => simp
   | some p => cases hq : p.equal m <;> simp [hq]
 
-theorem isGarbage_vote {S : State} {m : Fact} (h : m.type = go!"vote") :
+theorem ev_isGarbage_vote {S : State} {m : Fact} (h : m.type = go!"vote") :
     S.isGarbage m = .ok (S.over m.term) := by
   unfold State.isGarbage
   rw [h]
   simp (config := { decide := true }) only [↓reduceIte]
   rfl
 
-theorem isGarbage_grant {S : State} {m : Fact} (h : m.type = go!"grant") {k : Nat}
+theorem ev_isGarbage_grant {S : State} {m : Fact} (h : m.type = go!"grant") {k : Nat}
     (hk : S.idx m.dst = .ok k) : S.isGarbage m = .ok (decide (S.currentTerm[k]! > m.term)) := by
   unfold State.isGarbage
   rw [h]
@@ -481,7 +481,7 @@ theorem isGarbage_prevote {S : State} {m : Fact} (h : m.type = go!"prevote") {k 
   simp (config := { decide := true }) only [↓reduceIte, hk, ev_ok_bind]
   rfl
 
-theorem isGarbage_pregrant {S : State} {m : Fact} (h : m.type = go!"pregrant") {k : Nat}
+theorem ev_isGarbage_pregrant {S : State} {m : Fact} (h : m.type = go!"pregrant") {k : Nat}
     (hk : S.idx m.dst = .ok k) : S.isGarbage m = .ok (decide (S.currentTerm[k]! ≥ m.term)) := by
   unfold State.isGarbage
   rw [h]
@@ -495,7 +495,7 @@ theorem isGarbage_timeoutnow' {S : State} {m : Fact} (h : m.type = go!"timeoutno
   simp (config := { decide := true }) only [↓reduceIte]
   rfl
 
-theorem isGarbage_ack {S : State} {m : Fact} (h : m.type = go!"ack") {k : Nat}
+theorem ev_isGarbage_ack {S : State} {m : Fact} (h : m.type = go!"ack") {k : Nat}
     (hk : S.idx m.dst = .ok k) :
     ∃ b, S.isGarbage m = .ok b ∧ (b = true →
       (S.commitIndex[k]! ≥ m.index ∧
@@ -525,27 +525,27 @@ theorem Sim.isGarbage_ok {cfg : Config} {S : State} {σ : PState} {V : SID → N
     ⟨j, c, T, rfl, _, hc⟩
   · obtain ⟨k, hk⟩ := h.idx_srv hdst
     exact isGarbage_append (m := aeFact src dst T prev pt ents lci) rfl hk
-  · rw [isGarbage_vote (m := voteFactOf c T li lt) rfl]; exact ⟨_, rfl⟩
+  · rw [ev_isGarbage_vote (m := voteFactOf c T li lt) rfl]; exact ⟨_, rfl⟩
   · have hc : c ∈ σ.srvs := by
       obtain ⟨li, lt, hcand, _⟩ := (hVo.1 j T c L b hv).2.2.2.1
       exact (hVo.2.2 c T _ hcand).1
     obtain ⟨k, hk⟩ := h.idx_srv hc
-    rw [isGarbage_grant (m := grantFactOf j c T) rfl hk]; exact ⟨_, rfl⟩
+    rw [ev_isGarbage_grant (m := grantFactOf j c T) rfl hk]; exact ⟨_, rfl⟩
   · have hℓ : ℓ ∈ σ.srvs := (hLd.1 T ℓ hl).1
     obtain ⟨k', hk⟩ := h.idx_srv hℓ
-    obtain ⟨b, hb, _⟩ := isGarbage_ack (S := S) (m := ackFactOf j ℓ T k) rfl hk
+    obtain ⟨b, hb, _⟩ := ev_isGarbage_ack (S := S) (m := ackFactOf j ℓ T k) rfl hk
     exact ⟨b, hb⟩
   · rw [isGarbage_timeoutnow' (m := { type := go!"timeoutnow", src := nameOf i, dst := nameOf j }) rfl]
     exact ⟨_, rfl⟩
   · obtain ⟨k, hk⟩ := h.idx_srv hc
     rw [isGarbage_prevote (m := { voteFactOf c T li lt with type := go!"prevote" }) rfl hk]; exact ⟨_, rfl⟩
   · obtain ⟨k, hk⟩ := h.idx_srv hc
-    rw [isGarbage_pregrant (m := preGrantFactOf j c T) rfl hk]; exact ⟨_, rfl⟩
+    rw [ev_isGarbage_pregrant (m := preGrantFactOf j c T) rfl hk]; exact ⟨_, rfl⟩
 
 theorem Sim.garbage_ok {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (h : Sim cfg S σ V)
     (hP : PInv σ) : ∃ g, S.garbage = .ok g := by
   unfold State.garbage filterM
-  exact filterM_ok _ _ _ (fun x hx => h.isGarbage_ok hP hx)
+  exact ev_filterM_ok _ _ _ (fun x hx => h.isGarbage_ok hP hx)
 
 
 /-- A fact removed by `GC` was garbage. -/
@@ -559,12 +559,12 @@ theorem gc_removed {S S' : State} (h : S.gc = .ok S') {m : Fact} (hm : m ∈ S.m
     simp only [ev_ok_bind, ev_pure] at h
     cases h
     have hmg : m ∈ g := by
-      rw [mem_factsMinus] at hm'
+      rw [ev_mem_factsMinus] at hm'
       by_cases hx : m ∈ g
       · exact hx
       · exact absurd ⟨hm, hx⟩ hm'
     unfold State.garbage filterM at hg
-    rcases filterM_mem S.isGarbage m S.msgs [] g hg hmg with h1 | ⟨_, h2⟩
+    rcases ev_filterM_mem S.isGarbage m S.msgs [] g hg hmg with h1 | ⟨_, h2⟩
     · simp at h1
     · exact h2
 
@@ -607,10 +607,10 @@ theorem filter_length_lt {α : Type} (A : List α) (q q' : α → Bool) (hq : �
 
 /-- **`GC` keeps every token** (design note §3: a fact is removed only under the condition its token
 also allows, which stays). -/
-theorem tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+theorem ev_tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
     (hP : PInv σ) (h : S.gc = .ok S') (tok : Tok) (ht : TokOk S tok) : TokOk S' tok := by
   have hfr := gc_frame S S' h
-  obtain ⟨_, _, hCT, _, _, _, hCI, _, _, _, hCfg, _⟩ := gc_keeps S S' h
+  obtain ⟨_, _, hCT, _, _, _, hCI, _, _, _, hCfg⟩ := gc_keeps S S' h
   have hpos : ∀ n, posN S' n = posN S n := by
     intro n; unfold posN State.pos; rw [hCfg]
   have hover : ∀ t, S'.over t = S.over t := by
@@ -629,7 +629,7 @@ theorem tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV}
       · by_cases hm' : m ∈ S'.msgs
         · exact Or.inl hm'
         · have := gc_removed h hm hm'
-          rw [isGarbage_vote h1] at this
+          rw [ev_isGarbage_vote h1] at this
           exact Or.inr (Except.ok.inj this)
       · exact Or.inr ho
     by_cases h2 : m.type = go!"timeoutnow"
@@ -649,7 +649,7 @@ theorem tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV}
           obtain ⟨k, _, hk, _, hpk⟩ := hS.node hc
           rw [← hd] at hk hpk
           have := gc_removed h hm hm'
-          rw [isGarbage_grant h3 hk] at this
+          rw [ev_isGarbage_grant h3 hk] at this
           have := Except.ok.inj this
           rw [hpk]
           exact Or.inr (of_decide_eq_true this)
@@ -664,7 +664,7 @@ theorem tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV}
           obtain ⟨k, _, hk, _, hpk⟩ := hS.node hc
           rw [← hd] at hk hpk
           have := gc_removed h hm hm'
-          rw [isGarbage_pregrant h4 hk] at this
+          rw [ev_isGarbage_pregrant h4 hk] at this
           have := Except.ok.inj this
           rw [hpk]
           exact Or.inr (of_decide_eq_true this)
@@ -698,7 +698,7 @@ theorem tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV}
               obtain ⟨c, hc, hd⟩ := hS.fact_dst hP ha (Or.inr (Or.inr hty))
               obtain ⟨k, _, hk, _, hpk⟩ := hS.node hc
               rw [← hd] at hk hpk
-              obtain ⟨b, hb, himp⟩ := isGarbage_ack hty hk
+              obtain ⟨b, hb, himp⟩ := ev_isGarbage_ack hty hk
               rw [hg] at hb
               cases hb
               rcases himp rfl with ⟨hci, hall⟩ | hany
@@ -746,7 +746,7 @@ theorem GCFrame.trans {S S1 S2 : State} (h1 : GCFrame S S1) (h2 : GCFrame S1 S2)
   rw [e2]; conv => lhs; rw [e1]
 
 /-- `GC`'s successor for the garbage `g` (B 622-629). -/
-def gcState (S : State) (g : List Fact) : State :=
+def ev_gcState (S : State) (g : List Fact) : State :=
   let ll := S.ledLog.filter (fun p => !intsHas S.staleLed p.1)
   let msgs := factsMinus S.msgs g
   { S with ledLog := ll, msgs, done := S.done.map (fun d => d.filter (fun p => factsHas msgs p.m)) }
@@ -757,9 +757,9 @@ theorem Sim.gc_step {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV}
     ∃ S', S.gc = .ok S' ∧ GCFrame S S' ∧
       S'.msgs.length + S'.ledLog.length < S.msgs.length + S.ledLog.length := by
   obtain ⟨g, hg⟩ := hS.garbage_ok hP
-  have hgc : S.gc = .ok (gcState S g) := by
-    unfold State.gc gcState; rw [hg]; rfl
-  refine ⟨_, hgc, ⟨rfl, ?_, ?_, fun tok ht => tokOk_gc hS hP hgc tok ht⟩, ?_⟩
+  have hgc : S.gc = .ok (ev_gcState S g) := by
+    unfold State.gc ev_gcState; rw [hg]; rfl
+  refine ⟨_, hgc, ⟨rfl, ?_, ?_, fun tok ht => ev_tokOk_gc hS hP hgc tok ht⟩, ?_⟩
   · intro x hx; exact (List.mem_filter.1 hx).1
   · intro x hx; exact (List.mem_filter.1 hx).1
   · have hm : (factsMinus S.msgs g).length ≤ S.msgs.length := List.length_filter_le _ _
@@ -774,14 +774,14 @@ theorem Sim.gc_step {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV}
         intro e; rw [e] at h32; simp [gcBatch] at h32
       obtain ⟨g0, hg0⟩ := List.exists_mem_of_ne_nil g hne
       unfold State.garbage filterM at hg
-      rcases filterM_mem S.isGarbage g0 S.msgs [] g hg hg0 with h1 | ⟨h1, _⟩
+      rcases ev_filterM_mem S.isGarbage g0 S.msgs [] g hg hg0 with h1 | ⟨h1, _⟩
       · simp at h1
       have hlt : (factsMinus S.msgs g).length < S.msgs.length := by
         unfold factsMinus
         apply List.length_filter_lt_length_iff_exists.2
         refine ⟨g0, h1, ?_⟩
-        simp [(factsHas_iff g g0).2 hg0]
-      simp only [gcState]
+        simp [(ev_factsHas_iff g g0).2 hg0]
+      simp only [ev_gcState]
       omega
     · simp only [h32, decide_false, orM_false] at hdue
       have hs : S.staleLed.length ≠ 0 := by
@@ -800,7 +800,7 @@ theorem Sim.gc_step {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV}
         have hin : intsHas S.staleLed p.1 = true := by
           unfold intsHas; rw [List.any_eq_true]; exact ⟨t, ht, by simp [hpt']⟩
         simp [hin]
-      simp only [gcState]
+      simp only [ev_gcState]
       omega
 
 /-- **`gcLoop` under `Sim`**: it ends without a verdict, at a state related by `Sim`, a `GC` frame of
@@ -838,7 +838,7 @@ theorem Sim.gcLoop {cfg : Config} {σ : PState} {V : SID → NodeV} (hP : PInv �
 /-- **`Checker.next` taken apart**: under `Sim` (and raft's invariant), the collector takes `ev` if,
 from every state the `GC` steps can reach (`Sim`, a `GC` frame), the step takes it to a state where
 nothing is violated. -/
-theorem takes_of_step {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} {ev : Event}
+theorem ev_takes_of_step {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} {ev : Event}
     (P : State → Prop) (hS : Sim cfg S σ V) (hP : PInv σ)
     (hstep : ∀ S1, Sim cfg S1 σ V → GCFrame S S1 →
       ∃ S2 notes, S1.step ev = .ok (some (S2, notes)) ∧ violated S2 = [] ∧ P S2) :
@@ -907,7 +907,7 @@ theorem commitRecOf_none {s : State} {n : Str} {ev : Event} {e : Str} (hE : ev.e
   simp only [hE, ev_ok_bind, beq_false_of_ne h1, beq_false_of_ne h2, beq_false_of_ne h3, beq_false_of_ne h4,
     andM_false, Bool.false_eq_true, ↓reduceIte, Bool.or_self, ev_pure]
 
-theorem isPrefix_nil (l : List HraftCheck.Entry) : isPrefix [] l = .ok true := by
+theorem ev_isPrefix_nil (l : List HraftCheck.Entry) : isPrefix [] l = .ok true := by
   unfold isPrefix subSeq
   simp [entriesEqual]
 
@@ -1024,11 +1024,23 @@ theorem Sim.frameG {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → N
     (hchain : S'.chain = S.chain) (htl : S'.termLen = S.termLen) (hviol : S'.viol = S.viol)
     (htn : ∀ n ∈ S'.tn, n ∈ S.tn ∨ ∃ m ∈ S.msgs, m.type = go!"timeoutnow" ∧ m.dst = n)
     (hdur : ∀ j, (V' j).dur = (V j).dur) (hann : ∀ j w, (V j).ann = some w → (V' j).ann = some w)
-    (hnodes : ∀ j ∈ σ.srvs, ∃ k, SimNode S' k j (V' j)) : Sim cfg S' σ V' where
+    (hnodes : ∀ j ∈ σ.srvs, ∃ k, SimNode S' k j (V' j))
+    (hI3 : ∀ j ∈ σ.srvs, (V' j).role = leader →
+      ⟨nameOf j, ((V' j).cur.term : Int)⟩ ∈ S'.leaders ∧ σ.leader (V' j).cur.term = some j ∧
+        (V' j).dur.log = σ.llog (V' j).cur.term)
+    (hI4 : ∀ j ∈ σ.srvs, ∀ k : Nat, S'.cfg.server[k]? = some (nameOf j) →
+      ∃ n : Nat, S'.srvLen[k]? = some (n : Int) ∧ n ≤ S'.chain.length ∧ n ≤ (σ.srv j).dur.1)
+    (hI6 : ∀ j ∈ σ.srvs, (V' j).cur.vterm ≤ (V' j).cur.term ∧ (0 < (V' j).cur.vterm →
+      ∃ c : SID, ⟨nameOf j, ((V' j).cur.vterm : Int), nameOf c⟩ ∈ S'.votes ∧
+        ((V' j).cur.vterm = (V' j).cur.term → c = (V' j).cur.vcand)))
+    : Sim cfg S' σ V' where
   cfg := by rw [hcfg]; exact hS.cfg
   nodes := hnodes
   log := by intro j hj; rw [hdur]; exact hS.log j hj
   term := by intro j hj; rw [hdur]; exact hS.term j hj
+  leaderOk := hI3
+  srvLen := hI4
+  voteRec := hI6
   facts := by
     intro m hm
     rcases hmsgs m hm with h | h
@@ -1075,9 +1087,19 @@ theorem Sim.frame {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → No
     (htl : S'.termLen = S.termLen) (hviol : S'.viol = S.viol)
     (htn : ∀ n ∈ S'.tn, n ∈ S.tn ∨ ∃ m ∈ S.msgs, m.type = go!"timeoutnow" ∧ m.dst = n)
     (hdur : ∀ j, (V' j).dur = (V j).dur) (hann : ∀ j w, (V j).ann = some w → (V' j).ann = some w)
-    (hnodes : ∀ j ∈ σ.srvs, ∃ k, SimNode S' k j (V' j)) : Sim cfg S' σ V' :=
+    (hnodes : ∀ j ∈ σ.srvs, ∃ k, SimNode S' k j (V' j))
+    (hI3 : ∀ j ∈ σ.srvs, (V' j).role = leader →
+      ⟨nameOf j, ((V' j).cur.term : Int)⟩ ∈ S'.leaders ∧ σ.leader (V' j).cur.term = some j ∧
+        (V' j).dur.log = σ.llog (V' j).cur.term)
+    (hI4 : ∀ j ∈ σ.srvs, ∀ k : Nat, S'.cfg.server[k]? = some (nameOf j) →
+      ∃ n : Nat, S'.srvLen[k]? = some (n : Int) ∧ n ≤ S'.chain.length ∧ n ≤ (σ.srv j).dur.1)
+    (hI6 : ∀ j ∈ σ.srvs, (V' j).cur.vterm ≤ (V' j).cur.term ∧ (0 < (V' j).cur.vterm →
+      ∃ c : SID, ⟨nameOf j, ((V' j).cur.vterm : Int), nameOf c⟩ ∈ S'.votes ∧
+        ((V' j).cur.vterm = (V' j).cur.term → c = (V' j).cur.vcand)))
+    : Sim cfg S' σ V' :=
   hS.frameG hcfg (fun m hm => Or.inl (hmsgs ▸ hm)) (fun m hm => hmsgs ▸ hm) (fun l hl => Or.inl (hlead ▸ hl))
     (fun v hv => Or.inl (hvotes ▸ hv)) (fun p hp => Or.inl (hll ▸ hp)) hchain htl hviol htn hdur hann hnodes
+    hI3 hI4 hI6
 
 /-- Another node's fields, kept. -/
 theorem SimNode.frame {S S' : State} {k : Nat} {j : SID} {v : NodeV} (h : SimNode S k j v)
@@ -1208,9 +1230,9 @@ theorem foldl_cond_setAdd (p : Str → Bool) (xs : List Str) : ∀ (init : SSet)
     simp only [List.foldl_cons]
     by_cases hp : p x = true
     · simp only [hp, ↓reduceIte]
-      obtain ⟨h1, h2⟩ := ih (setAdd init x) (setAdd_sorted hi x)
+      obtain ⟨h1, h2⟩ := ih (setAdd init x) (ev_setAdd_sorted hi x)
       refine ⟨h1, fun y => ?_⟩
-      rw [h2, mem_setAdd]
+      rw [h2, ev_mem_setAdd]
       constructor
       · rintro ((h | rfl) | ⟨h, h'⟩)
         · exact Or.inl h
@@ -1239,10 +1261,10 @@ theorem foldl_cond_setAdd (p : Str → Bool) (xs : List Str) : ∀ (init : SSet)
 theorem Sim.server_length {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (h : Sim cfg S σ V)
     (hP : PInv σ) : S.cfg.server.length = σ.srvs.length := by
   have hnd : σ.srvs.Nodup := hP.1.2.2.1
-  have hmapnd : (σ.srvs.map nameOf).Nodup := List.Pairwise.map nameOf (fun _ _ h e => h (nameOf_inj e)) hnd
+  have hmapnd : (σ.srvs.map nameOf).Nodup := List.Pairwise.map nameOf (fun _ _ h e => h (ev_nameOf_inj e)) hnd
   rw [h.cfg.1, h.cfg.2.1]
   apply Nat.le_antisymm
-  · have := List.Nodup.length_le_of_subset (setOf_nodup (σ.srvs.map nameOf))
+  · have := List.Nodup.length_le_of_subset (ev_setOf_nodup (σ.srvs.map nameOf))
       (fun y hy => (mem_setOf _ y).1 hy)
     simpa using this
   · have := List.Nodup.length_le_of_subset hmapnd (fun y hy => (mem_setOf _ y).2 hy)
@@ -1255,10 +1277,10 @@ theorem quorum_of {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (
     (hQX : ∀ j ∈ Q, nameOf j ∈ X) : S.isQuorum X = true := by
   unfold State.isQuorum
   have hnd : (nameOf i :: Q.map nameOf).Nodup := by
-    refine List.nodup_cons.2 ⟨?_, List.Pairwise.map nameOf (fun _ _ h e => h (nameOf_inj e)) hQ⟩
+    refine List.nodup_cons.2 ⟨?_, List.Pairwise.map nameOf (fun _ _ h e => h (ev_nameOf_inj e)) hQ⟩
     intro hm
     obtain ⟨j, hj, e⟩ := List.mem_map.1 hm
-    exact hQi j hj (nameOf_inj e)
+    exact hQi j hj (ev_nameOf_inj e)
   have hsub : (nameOf i :: Q.map nameOf) ⊆ X := by
     intro y hy
     rcases List.mem_cons.1 hy with rfl | hy

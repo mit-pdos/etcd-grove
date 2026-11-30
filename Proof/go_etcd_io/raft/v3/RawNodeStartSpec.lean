@@ -221,7 +221,7 @@ then, as `RestartNode.spec`, within the stored commit). The post: `err` nil; the
 `rawNodeRestarted` (its committed log `l` handed out: committed, as long as the applied index it
 starts at, the stored entries from the base; (2026-11-29) its hard state `σ.rhs`, the stored one at
 the restart commit `σ.rcommit`, which with `Applied` and `a` replaces the stored commit, as in
-`RestartNode.spec`); the id's generation `g` whole with its free queue;
+`RestartNode.spec`; (2026-11-30) with `S`'s term and vote, `σ.rhsAt S`, as there); the id's generation `g` whole with its free queue;
 the durable state back; the storage's frame. -/
 abbrev NewRawNode.restartSpec : Prop :=
   ∀ (γ : Cluster) (N : Namespace) (c : Loc) (cv : Config) (lok si : GoInterfaceOk)
@@ -259,7 +259,7 @@ abbrev NewRawNode.restartSpec : Prop :=
   {{ (rn : Loc) (err : GoInterface), RET (PairV #rn #err);
       ⌜err = interface.nil⌝ ∗
       ∃ (l : List EntryM) (sn : StorNames) (g : Nat) (K : GName),
-        ownRawNode γ.raftNames rn cv.ID' (rawNodeRestarted γ l (interface.ok si) sn σ.rhs S m a) ∗
+        ownRawNode γ.raftNames rn cv.ID' (rawNodeRestarted γ l (interface.ok si) sn (σ.rhsAt S) S m a) ∗
         isCommitted γ.raftNames l ∗
         ⌜l.length = max σ.b (uint.nat cv.Applied') ∧ l.drop σ.b = σ.ents.take (l.length - σ.b)⌝ ∗
         genView γ.raftNames cv.ID' x 1 g ∗ slotFree γ.raftNames cv.ID' g ∗

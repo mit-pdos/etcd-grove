@@ -57,7 +57,8 @@ def RestartScopeOk (γ : Cluster) (cv : Config) (σ : StorContents) (m : Members
 off; (antithesis parity B2 round 3) synchronous or asynchronous storage writes, the `Config`'s
 `AsyncStorageWrites` the mode's `async`): `NewRawNode.restartAtSpec (some md)`'s text over the sealed node, the scope premises
 `RestartScopeOk … md`, the storage never compacted (`storCapF … 0`), the post's node at the
-restarted state `restartR` with no ghost prefix. -/
+restarted state `restartR` with no ghost prefix; (2026-11-30) its hard state `σ.rhsAt S` (until then `σ.hs`,
+which it is when the storage holds `S`'s term and vote: `StorageHoldsTV.rhsAt`, the base `base0`). -/
 abbrev NewRawNode.restartAtApiSpec : Prop :=
   ∀ (md : RnMode), md.snapshots = false → md.confChanges = false →
   ∀ (γ : Cluster) (N : Namespace) (c : Loc) (cv : Config) (lok si : GoInterfaceOk)
@@ -97,7 +98,7 @@ abbrev NewRawNode.restartAtApiSpec : Prop :=
       ⌜err = interface.nil⌝ ∗
       ∃ (l : List EntryM) (sn : StorNames) (g : Nat) (K : GName),
         rawNode γ.raftNames md rn cv.ID'
-          { rawNodeRestarted γ l (interface.ok si) sn σ.hs S m a with k := cfgK cv }
+          { rawNodeRestarted γ l (interface.ok si) sn (σ.rhsAt S) S m a with k := cfgK cv }
           (restartR S σ (max σ.b (uint.nat cv.Applied')) a (ApiImpl.stOf m) []) []
           (σ.b + σ.ents.length) ∗
         isCommitted γ.raftNames l ∗

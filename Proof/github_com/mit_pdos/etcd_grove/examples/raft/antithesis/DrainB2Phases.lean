@@ -93,7 +93,7 @@ def loopRestB2 (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (v : AntSim.NodeView
     nodeStor si ms (votersW γ.toAntNames) hn ∗
     ⌜rs.storage = interface.ok ⟨go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.bootStorage.ty, #si⟩⌝ ∗
     rnTermLB γ.raft rs.tc ∗ rnBudget γ.raft ∗
-    ⌜StorageHolds D (diskContents dk) ∧ uint.Z D.term ≤ uint.Z rs.tc⌝ ∗
+    ⌜StorageHoldsTV D (diskContents dk) ∧ uint.Z D.term ≤ uint.Z rs.tc⌝ ∗
     nodeMemB2 γ j n v x g rs.phs rs.dur D false none ∗
     hsRO hsl hn ∗
     ⌜v.alive = true ∧ role = AntSim.roleS v ∧ uint.nat applied = v.delivered.length ∧ rs.k = γ.R.k j ∧

@@ -34,11 +34,11 @@ durable state `D` (`StorageHolds`), the write of the hard state `oh` (none: the 
 leaves the disk at `readyDurable D H none es`, given the write's commit at least the disk's. -/
 theorem storageHolds_saveW (D : RaftState) (dk : AntSim.DurW) (H : HardStateM)
     (oh : Option HardStateM) (es : List EntryM)
-    (h0 : StorageHolds D (diskContents dk))
+    (h0 : StorageHoldsTV D (diskContents dk))
     (hoh : oh.getD (HardStateM.mk dk.term dk.vote dk.commit) = H)
     (hok : SaveOk dk es)
     (hc : uint.Z dk.commit ≤ uint.Z H.Commit') :
-    StorageHolds (readyDurable D H none es) (diskContents (saveW dk oh es)) := by
+    StorageHoldsTV (readyDurable D H none es) (diskContents (saveW dk oh es)) := by
   obtain ⟨hb, ht, he, hT, hV, -, -, -, -⟩ := h0
   simp only [diskContents, base0, StorContents.commit] at hb ht he hT hV
   have hbz : uint.Z D.base.index' = 0 := by
@@ -67,7 +67,7 @@ theorem storageHolds_saveW (D : RaftState) (dk : AntSim.DurW) (H : HardStateM)
     have hsave : saveW dk oh [] = ⟨H.Term', H.Vote', H.Commit', dk.log⟩ :=
       saveW_ready dk oh [] H _ hoh (fun _ => rfl) (fun _ h => by simp at h)
     rw [hsave]
-    unfold StorageHolds readyDurable RaftState.next
+    unfold StorageHoldsTV readyDurable RaftState.next
     simp only [Option.map_none, diskContents, StorContents.b, StorContents.commit,
       Option.isSome_none, Bool.false_or, List.isEmpty_nil, Bool.not_true, Bool.false_eq_true, ite_false]
     refine ⟨by unfold base0; omega, by unfold base0; rw [hterm, hbt], ?_, trivial, trivial,
@@ -82,7 +82,7 @@ theorem storageHolds_saveW (D : RaftState) (dk : AntSim.DurW) (H : HardStateM)
     rw [hsave]
     have h1 := (hok e0 (by simp)).1
     have hi : uint.Z e0.Index' = (uint.nat e0.Index' : Int) := rfl
-    unfold StorageHolds readyDurable RaftState.next
+    unfold StorageHoldsTV readyDurable RaftState.next
     simp only [Option.map_none, diskContents, StorContents.b, StorContents.commit,
       Option.isSome_none, Bool.false_or, List.isEmpty_cons, Bool.not_false, ite_true]
     refine ⟨by unfold base0; omega, by unfold base0; rw [hterm, hbt], ?_, trivial, trivial,
@@ -101,11 +101,11 @@ loop head's disk at the loop head's durable state, the `Ready`'s write (`oh` the
 ceiling, given the `Ready`'s commit at least the disk's (`AntSim.commit_reachD`) and its term within the
 ceiling (`rawNode_term_tc`). -/
 theorem DrainIterB1.holds_saveW (γ : AntNames) (j : Fin γ.R.N) (I : DrainIterB1) (oh : Option HardStateM)
-    (hok : I.OkB2 γ j) (h0 : StorageHolds I.rs.dur (diskContents I.v.dur))
+    (hok : I.OkB2 γ j) (h0 : StorageHoldsTV I.rs.dur (diskContents I.v.dur))
     (hoh : oh.getD (HardStateM.mk I.v.dur.term I.v.dur.vote I.v.dur.commit) = phsNext I.rs.phs I.h)
     (hsv : SaveOk I.v.dur I.es) (hc : uint.Z I.v.dur.commit ≤ uint.Z I.r.p.commit)
     (htc : uint.Z I.r.p.term ≤ uint.Z I.rs.tc) :
-    StorageHolds I.rs₂.dur (diskContents (saveW I.v.dur oh I.es)) ∧
+    StorageHoldsTV I.rs₂.dur (diskContents (saveW I.v.dur oh I.es)) ∧
       uint.Z I.rs₂.dur.term ≤ uint.Z I.rs₂.tc := by
   have hph : phsNext I.rs.phs I.h = HardStateM.mk I.r.p.term I.r.p.vote I.r.p.commit :=
     hok.2.2.2.2.1.2.1

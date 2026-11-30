@@ -2199,7 +2199,8 @@ theorem RawNode.Advance.tracedSpec_proof
           Hrole
           (by
             have Hhs := Hs0v.1.trans Hph1.1
-            refine ⟨Hphs.1.trans Hhs, Hphs.2.1.trans Hhs, fun hc => ?_, fun sid hs _ => ?_⟩
+            refine ⟨Hphs.1.trans Hhs, Hphs.2.1.trans Hhs, fun hc => ?_, fun sid hs _ => ?_,
+              Hphs.durTV.step Hhs⟩
             · have hsn1 : s1.logst.snap = none := by
                 rcases hc with h | ⟨l', h, -⟩
                 · exact h
@@ -2217,7 +2218,7 @@ theorem RawNode.Advance.tracedSpec_proof
               rcases Hsk1 with ⟨h, hh⟩ | ⟨h, -⟩
               · rw [h] at hs
                 rw [hs] at hh
-                apply Hphs.2.2.2 sid hs
+                apply Hphs.2.2.2.1 sid hs
                 intro l' hl' heq
                 rw [hsl] at hl'; cases hl'
                 subst heq

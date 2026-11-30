@@ -34,7 +34,7 @@ set_option goose.wp.extras true
 theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.wp_proof
     (wp_NewConn : github_com.hashicorp.raft.examples.hraftnet.rpctransport.NewConn.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.spec (GF := GF) (hG := hG) := by
-  intro lc peers dq M d γ snapP W C
+  intro lc peers dq M d γ snapP wa W C
   wp_start as ⟨Hpm, #HM, %Hrb, #Hcodec, %Hlaws⟩
   wp_auto
   wp_apply (wp_map_make1 (K := GoString) (V := Loc) github_com.hashicorp.raft.ServerAddress.ty
@@ -44,7 +44,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.wp_proof
   wp_bind (App (App (Val (map.forRange _ _)) _) _)
   iapply (wp_map_for_range (K := GoString) (V := GoString)
     (fun _ _ => iprop(∃ (Mc : GMap GoString Loc) (k0 v0 : GoString), conns_ptr ↦ cm ∗ cm ↦$ Mc ∗
-      a_ptr ↦ k0 ∗ addr_ptr ↦ v0 ∗ [∗map] a ↦ p ∈ Mc, peerOk γ snapP W a p))
+      a_ptr ↦ k0 ∗ addr_ptr ↦ v0 ∗ [∗map] a ↦ p ∈ Mc, peerOk γ snapP wa W a p))
     _ _ _ peers M dq) $$ Hpm
   iintro %keys %Hkeys
   isplitl [conns Hcm a addr]
@@ -57,7 +57,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.wp_proof
     iintro %idx %key %v ⟨%hk, %hv⟩ ⟨%Mc, %k0, %v0, conns, Hcm, a, addr, HMc⟩
     wp_auto
     ihave #Hv := (BigSepM.bigSepM_lookup (Φ := fun a na => iprop(net.rpc.rpcAddr (Gg := hG.goose_globalGS) W na ∗
-      svcAt γ snapP W a na)) (show get? M key = some v from hv)) $$ HM
+      svcAt γ snapP wa W a na)) (show get? M key = some v from hv)) $$ HM
     icases Hv with ⟨#Hra, #HS⟩
     wp_apply wp_NewConn W v $$ [$Hra] as %p #Hp
     · ipureintro; exact Hrb
@@ -67,7 +67,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.wp_proof
     isplitr; · ipureintro; rfl
     iexists _, key, v
     iframe conns Hcm a addr
-    ihave #Hpk : peerOk γ snapP W key p $$ []
+    ihave #Hpk : peerOk γ snapP wa W key p $$ []
     · unfold peerOk; iexists v; iframe Hp; iexact HS
     cases hMc : Mc !! key with
     | none =>
@@ -80,7 +80,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.wp_proof
   iapply wp_fupd
   wp_auto
   wp_apply (chan.wp_make1 (V := github_com.hashicorp.raft.RPC)) as %ch %γc ⟨#Hch, -, Hoc⟩
-  imod start_bag (github_com.hashicorp.raft.rpcP γ (raftAnn RaftHooks.trivial lc) snapP lc) _ ch γc (by simp) $$ Hch Hoc with #Hbag
+  imod start_bag (github_com.hashicorp.raft.rpcP γ (wa lc) snapP lc) _ ch γc (by simp) $$ Hch Hoc with #Hbag
   (try wp_auto)
   irename «$r0» => Ht
   iStructNamed Ht
@@ -89,13 +89,13 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.New.wp_proof
   ipersist consumer
   ipersist peers
   ipersist Hcm
-  imod sync.init_Mutex (hbInv γ lc «$r0_ptr») ⊤ _ $$ mu [hb] with #Hmu
+  imod sync.init_Mutex (hbInv γ (wa lc) lc «$r0_ptr») ⊤ _ $$ mu [hb] with #Hmu
   · inext
     unfold hbInv
     iexists _
     iframe hb
     ileft; ipureintro; rfl
-  ihave #Hrpc : github_com.hashicorp.raft.isRpcChan γ (raftAnn RaftHooks.trivial lc) snapP lc ch $$ []
+  ihave #Hrpc : github_com.hashicorp.raft.isRpcChan γ (wa lc) snapP lc ch $$ []
   · unfold github_com.hashicorp.raft.isRpcChan; iexists γc; iexact Hbag
   imodintro
   iapply HΦ

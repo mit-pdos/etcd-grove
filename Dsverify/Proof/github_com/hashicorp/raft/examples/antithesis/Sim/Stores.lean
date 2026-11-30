@@ -78,7 +78,7 @@ theorem upToDate_logOf {S : State} {k : Nat} {L : RLog} (hL : S.log[k]! = logOf 
 
 theorem sim_stableSetAdopt : sim_stableSetAdopt.law := by
   intro cfg S σ V i j t hS hP hi hann hlt hji hj htok hrole
-  apply takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.term t))) hS hP
+  apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.term t))) hS hP
   intro S1 hS1 hfr
   obtain ⟨k, hN, hidx, _, _⟩ := hS1.node hi
   obtain ⟨kj, hNj, _, _, hposNj⟩ := hS1.node hj
@@ -136,7 +136,7 @@ theorem sim_stableSetAdopt : sim_stableSetAdopt.law := by
       show ¬ (setInt S1.currentTerm k t)[k]! < S1.currentTerm[k]!
       rw [get!_of (setInt_get?_self hN.2.2.1), hct]; omega)
     (by rw [show (S1.remember ns0 k (S1.pre k)).snap = S1.snap from rfl, get!_of hN.2.2.2.2.2.2.1]
-        exact isPrefix_nil _)
+        exact ev_isPrefix_nil _)
     (entriesEqual_refl _)
     (by rw [show (S1.remember ns0 k (S1.pre k)).snap = S1.snap from rfl,
           show (S1.remember ns0 k (S1.pre k)).base = S1.base from rfl,
@@ -179,6 +179,24 @@ theorem sim_stableSetAdopt : sim_stableSetAdopt.law := by
         | rfl
         | exact setInt_get?_ne _ _ hne
         | exact setStr_get?_ne _ _ hne
+  · intro j' hj' hl
+    by_cases hji' : j' = i
+    · subst hji'; rw [annV_self] at hl; rw [hrole] at hl; exact absurd hl (by decide)
+    · rw [annV_ne _ _ hji'] at hl ⊢; exact hS1.leaderOk j' hj' hl
+  · exact hS1.srvLen
+  · intro j' hj'
+    by_cases hji' : j' = i
+    · subst hji'
+      rw [annV_self]
+      have hc' : ({ V j' with ann := some (Write.term t) } : NodeV).cur = { (V j').dur with term := t } := by
+        unfold NodeV.cur Dur.after Write.apply; rfl
+      rw [hc']
+      obtain ⟨h1, h2⟩ := hS1.voteRec j' hj'
+      rw [hcur] at h1 h2
+      refine ⟨by simp only; omega, fun h0 => ?_⟩
+      obtain ⟨c, hc, _⟩ := h2 h0
+      exact ⟨c, hc, fun e => by simp only at e; omega⟩
+    · rw [annV_ne _ _ hji']; exact hS1.voteRec j' hj'
 
 /-- A term not over: some server is at it. -/
 theorem not_over {S : State} {k : Nat} {T : Int} (hk : S.currentTerm[k]? = some T) : S.over T = false := by
@@ -188,7 +206,7 @@ theorem not_over {S : State} {k : Nat} {T : Int} (hk : S.currentTerm[k]? = some 
 
 theorem sim_stableSetVoteCand : sim_stableSetVoteCand.law := by
   intro cfg S σ V i c li lt hS hP hi hann hvt htok hup
-  apply takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.vcand c))) hS hP
+  apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.vcand c))) hS hP
   intro S1 hS1 hfr
   obtain ⟨k, hN, hidx, _, _⟩ := hS1.node hi
   have hcur := NodeV.cur_none hann
@@ -243,7 +261,7 @@ theorem sim_stableSetVoteCand : sim_stableSetVoteCand.law := by
     (by rw [ne_false_of_log (k := k) (show (S1.remember ns0 k (S1.pre k)).log = S1.log from rfl)]; rfl)
     (Int.lt_irrefl _)
     (by rw [show (S1.remember ns0 k (S1.pre k)).snap = S1.snap from rfl, get!_of hN.2.2.2.2.2.2.1]
-        exact isPrefix_nil _)
+        exact ev_isPrefix_nil _)
     (entriesEqual_refl _)
     (by rw [show (S1.remember ns0 k (S1.pre k)).snap = S1.snap from rfl,
           show (S1.remember ns0 k (S1.pre k)).base = S1.base from rfl,
@@ -283,6 +301,30 @@ theorem sim_stableSetVoteCand : sim_stableSetVoteCand.law := by
       all_goals first
         | rfl
         | exact setStr_get?_ne _ _ hne
+  · intro j' hj' hl
+    by_cases hji' : j' = i
+    · subst hji'; rw [annV_self] at hl
+      rw [annV_self]
+      have hc' : ({ V j' with ann := some (Write.vcand c) } : NodeV).cur = { (V j').dur with vcand := c } := by
+        unfold NodeV.cur Dur.after Write.apply; rfl
+      have := hS1.leaderOk j' hj' hl
+      rw [hcur] at this
+      rw [hc']; exact this
+    · rw [annV_ne _ _ hji'] at hl ⊢; exact hS1.leaderOk j' hj' hl
+  · exact hS1.srvLen
+  · intro j' hj'
+    by_cases hji' : j' = i
+    · subst hji'
+      rw [annV_self]
+      have hc' : ({ V j' with ann := some (Write.vcand c) } : NodeV).cur = { (V j').dur with vcand := c } := by
+        unfold NodeV.cur Dur.after Write.apply; rfl
+      rw [hc']
+      obtain ⟨h1, h2⟩ := hS1.voteRec j' hj'
+      rw [hcur] at h1 h2
+      refine ⟨h1, fun h0 => ?_⟩
+      obtain ⟨c', hc, _⟩ := h2 h0
+      exact ⟨c', hc, fun e => absurd e hvt⟩
+    · rw [annV_ne _ _ hji']; exact hS1.voteRec j' hj'
 
 end HraftSim
 end EtcdGrove

@@ -382,7 +382,7 @@ def kdWriter (fl : KdFileNames) (S : RaftState) (o : Option StorFile) : IProp GF
 storage's. -/
 def fileHolds (γ : KdNames) (S : RaftState) (v : Option GoString) : IProp GF :=
   iprop(∃ o : Option StorFile,
-    ⌜v = kdFileVal o ∧ (∀ f, o = some f → KdFileOk f) ∧ StorageHolds S (kdContents o)⌝ ∗
+    ⌜v = kdFileVal o ∧ (∀ f, o = some f → KdFileOk f) ∧ StorageHoldsTV S (kdContents o)⌝ ∗
     (∀ f, ⌜o = some f⌝ -∗ kdSnapCert γ f.snap))
 
 /-- **A pending batch's record** in the file's invariant, for the node `n` started from arm `x`: the
@@ -442,7 +442,7 @@ the storage's contents `M`, for the node `n` of replica `id`, `ph` the claim's v
 def kdPhaseInv (_γ : KdNames) (_id : w64) (_n : NodeH) (ph : GName) (S : RaftState) (M : StorFile) :
     KdPhase → IProp GF
   | .idle => iprop(ghostVar ph (1 : Qp).half ((none : Option GName), S) ∗
-      ⌜StorageHolds S (kdContents (some M))⌝)
+      ⌜StorageHoldsTV S (kdContents (some M))⌝)
 
 /-- **An incarnation's `dmu` lock invariant** (see the file header): replica `id`'s incarnation at
 `r`, its node `n`, its storage `st` (the `MemoryStorage` `ms`, names `γs`), whose image holds `M`

@@ -624,10 +624,6 @@ theorem NewRawNode.wp_proofRestartAtApi
   · iframe Hc Hlg Hcl Hvac Hfits HrS Hconf Hrs
     iintro !> %md' %h %hs; iexact Hcap
   obtain rfl : fp = [] := Hfp (Hsc.2.2.2.2 Hsn)
-  -- (2026-11-29) at the boundary `base0` the restart commit is the stored one: `σ.rhs = σ.hs`
-  have Hrhs : σ.rhs = σ.hs := σ.rhs_of_le (by
-    unfold StorContents.b; rw [Hsc.2.2.2.2 Hsn]; exact Nat.zero_le _)
-  rw [Hrhs] at *
   iapply HΦ
   isplitr; · ipureintro; exact Herr
   iexists l, sn, g, K
@@ -639,7 +635,7 @@ theorem NewRawNode.wp_proofRestartAtApi
 it, conjunct by conjunct (the base's term at the base, `entsFrom` at its own base the whole log). -/
 theorem StorageHolds_durContents_holds : StorageHolds_durContents.law := by
   intro S hb
-  refine ⟨Int.le_refl _, plogTermAt_base _ _, ?_, rfl, rfl, hb, Nat.le_refl _, ?_, ?_⟩
+  refine ⟨Int.le_refl _, plogTermAt_base _ _, ?_, .inl ⟨rfl, rfl⟩, hb, Nat.le_refl _, ?_, ?_⟩
   · show S.ents = S.ents.drop _
     simp [durContents]
   · intro sv h

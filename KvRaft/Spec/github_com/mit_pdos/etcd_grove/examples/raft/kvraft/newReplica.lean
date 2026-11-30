@@ -43,7 +43,7 @@ abbrev newReplica.spec : Prop :=
     (ap l : List LogEntry) (m : Membership) (cfg : ConfStateM) (ip : Loc) (hs hd : HardStateM) (S : RaftState)
     (o : Option StorFile) (M : StorFile) (rafted : w64) (tick : time.Duration) (f : GoFunc)
     (fl : KdFileNames) (qc : Qp),
-  0 < sint.Z tick → M.hs = hs → KdFileOk M → StorageHolds S (kdContents (some M)) →
+  0 < sint.Z tick → M.hs = hs → KdFileOk M → StorageHoldsTV S (kdContents (some M)) →
   -- (2026-11-29, #66) the driver's hard state `hd`: the stored one with its commit index raised to
   -- the log's start (`StorContents.rhs`), which the image is below (`KdImgC`)
   KdImgC M hd →

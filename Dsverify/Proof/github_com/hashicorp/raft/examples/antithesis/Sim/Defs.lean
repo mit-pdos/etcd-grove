@@ -20,6 +20,7 @@ lemma as a law"). Only the GC frame lemmas, short, are proved here.
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tla.Check
+public import Dsverify.Proof.github_com.hashicorp.raft.proto.Model
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Invariant
 
 @[expose] public section
@@ -123,6 +124,10 @@ def evRecv (kind src : Str) (req : Req) : Event :=
 def evReply (kind src : Str) (req : Req) (resp : Resp) (commit : Nat) : Event :=
   { has := fE ||| fKind ||| fSrc ||| fReq ||| fResp ||| fCommit, e := go!"rpc.reply", kind, src, req,
     resp, commit := commit }
+
+/-- A TimeoutNow's reply (`tracer.evReplyTN`): no response, no commit. -/
+def evReplyTN (src : Str) : Event :=
+  { has := fE ||| fKind ||| fSrc ||| fReq, e := go!"rpc.reply", kind := go!"timeoutnow", src, req := {} }
 
 def evApply (index : Nat) (e : PEntry) (commit : Nat) : Event :=
   { has := fE ||| fIndex ||| fEntry ||| fCommit, e := go!"fsm.apply", index := index,
@@ -245,6 +250,21 @@ structure Sim (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) : Pro
   termLen : ∀ x ∈ S.termLen, x.2 ≤ (S.chain.length : Int) ∧
     ∃ (T0 k' p : Nat), (T0 : Int) ≤ x.1 ∧ x.2 ≤ (k' : Int) ∧ σ.commits T0 k' p
   viol : S.viol = []
+  /-- (I3, 2026-11-30, helper sa) a node reported as leader is a recorded leader of its term, raft's,
+  and its stores hold that term's leader log (its announced append, if any, not yet made). -/
+  leaderOk : ∀ j ∈ σ.srvs, (V j).role = leader →
+    ⟨nameOf j, ((V j).cur.term : Int)⟩ ∈ S.leaders ∧ σ.leader (V j).cur.term = some j ∧
+      (V j).dur.log = σ.llog (V j).cur.term
+  /-- (I4) a node's committed length `srvLen` is within `chain` and within raft's durable (committed,
+  never truncated) prefix of its log (`IDur`; so `chain[1..srvLen]` is a prefix of its log). -/
+  srvLen : ∀ j ∈ σ.srvs, ∀ k : Nat, S.cfg.server[k]? = some (nameOf j) →
+    ∃ n : Nat, S.srvLen[k]? = some (n : Int) ∧ n ≤ S.chain.length ∧ n ≤ (σ.srv j).dur.1
+  /-- (I6) a node's vote term is at most its term, and a vote term is a recorded vote, for the node's
+  `LastVoteCand` when it is of the node's term (`SetVoteFor` precedes `SetVoteTerm` only in a term not
+  yet voted in). -/
+  voteRec : ∀ j ∈ σ.srvs, (V j).cur.vterm ≤ (V j).cur.term ∧ (0 < (V j).cur.vterm →
+    ∃ c : SID, ⟨nameOf j, ((V j).cur.vterm : Int), nameOf c⟩ ∈ S.votes ∧
+      ((V j).cur.vterm = (V j).cur.term → c = (V j).cur.vcand))
   tn : ∀ n ∈ S.tn, ∃ m ∈ S.msgs, m.type = go!"timeoutnow" ∧ m.dst = n
 
 /-! ## The reports' tokens -/
@@ -438,7 +458,7 @@ already the node's). The reply's token is the ack fact. -/
 abbrev sim_replyAppendOk.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
     (prev pt : Nat) (ents : RLog) (lci c : Nat) (k : Nat),
-    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → S.cfg.server[k]? = some (nameOf i) →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (V i).ann = none → S.cfg.server[k]? = some (nameOf i) →
     (V i).flight = some (aeFact src i (V i).dur.term prev pt ents lci) →
     σ.term i = (V i).dur.term → AEok σ (V i).dur.term prev pt ents lci →
     agree (V i).dur.log (σ.llog (V i).dur.term) (prev + ents.length) →
@@ -453,18 +473,156 @@ abbrev sim_replyAppendOk.law : Prop :=
 the request's term. -/
 abbrev sim_returnVote.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (T li lt rt : Nat),
-    Sim cfg S σ V → i ∈ σ.srvs → j ∈ σ.srvs → TokOk S (.fact (grantFactOf j i T)) →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → j ∈ σ.srvs → TokOk S (.fact (grantFactOf j i T)) →
     ∃ S', Takes S (atNode (nameOf i)
         (evReturn go!"vote" (nameOf j) (rvReqOf T li lt) (rvRespOf rt true))) S' ∧ Sim cfg S' σ V
 
-/-- **rpc.return, an append's success**: the follower's ack token covering the request. -/
+/-- **rpc.return, an append's success**: the follower's ack token covering the request, and the node
+led the request's term (its send was taken, `FromLed`: leaders only grow; needed where `GC` removed
+the ack, whose fallback, the node past the term, follows from `Over` of the node's own term). -/
 abbrev sim_returnAppend.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (kind : Str)
     (T prev pt : Nat) (ents : RLog) (lci rt : Nat),
-    Sim cfg S σ V → i ∈ σ.srvs → j ∈ σ.srvs → (kind = go!"append" ∨ kind = go!"heartbeat") →
-    TokOk S (.fact (ackFactOf j i T (prev + ents.length))) →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → j ∈ σ.srvs → (kind = go!"append" ∨ kind = go!"heartbeat") →
+    TokOk S (.fact (ackFactOf j i T (prev + ents.length))) → ⟨nameOf i, (T : Int)⟩ ∈ S.leaders →
     ∃ S', Takes S (atNode (nameOf i)
         (evReturn kind (nameOf j) (aeReqOf T prev pt ents lci) (aeRespOf rt true))) S' ∧ Sim cfg S' σ V
+
+/-- **rpc.return, unguarded** (B 416-437): a pre-vote's or a TimeoutNow's return (any request and
+response the tracer reports), a refused vote, a failed append or heartbeat. No step. -/
+abbrev sim_returnFree.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (kind peer : Str)
+    (req : Req) (resp : Resp),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs →
+    (kind = go!"prevote" ∨ kind = go!"timeoutnow" ∨
+      (kind = go!"vote" ∧ ∃ rt, resp = rvRespOf rt false) ∨
+      ((kind = go!"append" ∨ kind = go!"heartbeat") ∧ ∃ rt, resp = aeRespOf rt false)) →
+    ∃ S', Takes S (atNode (nameOf i) (evReturn kind peer req resp)) S' ∧ Sim cfg S' σ V
+
+/-- **rpc.send, a vote request** (B 311, the election goroutine): the request's fact is the node's
+reported election (its token, minted at `StartElection`: `sim_stableSetElect`), or its term is over.
+No step. -/
+abbrev sim_sendVote.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (T li lt : Nat),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → TokOk S (.fact (voteFactOf i T li lt)) →
+    ∃ S', Takes S (atNode (nameOf i) (evSend go!"vote" (nameOf j) (rvReqOf T li lt))) S' ∧
+      Sim cfg S' σ V
+
+/-- **rpc.send, a pre-vote request** (B 317-321, `preElectSelf`'s goroutines): unguarded with
+pre-vote on (raft sends pre-votes only then); the fact is added iff it is the node's current
+pre-vote request (a late send of an abandoned round adds none). -/
+abbrev sim_sendPrevote.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (T li lt : Nat),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → cfg.preVote = true →
+    ∃ S', Takes S (atNode (nameOf i) (evSend go!"prevote" (nameOf j) (rvReqOf T li lt))) S' ∧
+      Sim cfg S' σ V
+
+/-- **rpc.send, a TimeoutNow** (B 324, `leadershipTransfer`, run only by a leader): the node has a
+reported leadership (`FromLed`'s record; stable, leaders only grow: raft's `leaderIs` with the role
+reported, R6), to another server. The token is the TimeoutNow fact (never garbage). -/
+abbrev sim_sendTimeoutNow.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (T : Int),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → j ∈ σ.srvs → j ≠ i → ⟨nameOf i, T⟩ ∈ S.leaders →
+    ∃ S', Takes S (atNode (nameOf i) (evSend go!"timeoutnow" (nameOf j) {})) S' ∧ Sim cfg S' σ V ∧
+      TokOk S' (.fact { type := go!"timeoutnow", src := nameOf i, dst := nameOf j })
+
+/-- **rpc.recv, an append request** (deliverOne, B 590): no step; the request is the node's pending
+one (`flight`). (That it is still a fact, while its reply is pending, is the Iris part's copy
+token, design note §1.) -/
+abbrev sim_recvAppend.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
+    (T prev pt : Nat) (ents : RLog) (lci : Nat),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs →
+    ∃ S', Takes S (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))) S' ∧
+      Sim cfg S' σ (upd V i { V i with flight := some (aeFact src i T prev pt ents lci) })
+
+/-- **rpc.reply, a TimeoutNow** (B 369-371): `TimeoutNow` if the node is in `tn`, which it then is
+as a reported candidate (raft's handler makes it a candidate before `Respond`; the observer reports
+the change, and with it the `TimeoutNow` step, before the reply: `observe` flushes the reply only
+when raft changed role after answering, and then `tn` was cleared by the role report). -/
+abbrev sim_replyTimeoutNow.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (src : Str),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (nameOf i ∈ S.tn → (V i).role = candidate) →
+    ∃ S', Takes S (atNode (nameOf i) (evReplyTN src)) S' ∧ Sim cfg S' σ V
+
+/-- **rpc.reply, a vote** (B 349-357), the commit not moved (`cm` within the node's reported commit;
+the moved case, `LateCommit`, needs the leader's commit provenance, R4: `sim_replyVoteMoved`):
+granted, the node's own vote for `c` in `T` is recorded (`SetVoteTerm` was taken before raft
+answered: R5's freshness, the stored `LastVoteTerm`/`LastVoteCand`), and the grant fact is minted;
+refused, the response's term is the node's (R5). -/
+abbrev sim_replyVote.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i c : SID) (T li lt rt cm k : Nat)
+    (g : Bool),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → S.cfg.server[k]? = some (nameOf i) →
+    (cm : Int) ≤ S.commitIndex[k]! →
+    (g = true → ⟨nameOf i, (T : Int), nameOf c⟩ ∈ S.votes ∧ ∃ L b, σ.votes i T = some (c, L, b)) →
+    (g = false → (V i).ann = none ∧ rt ≤ (V i).dur.term) →
+    ∃ S', Takes S (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) S' ∧
+      Sim cfg S' σ V ∧ (g = true → TokOk S' (.fact (grantFactOf i c T)))
+
+/-! ### The laws that commit (stated; their proofs need `Track`'s safety argument and more of
+`Sim`, see `/shared/tmp/i68h2/sb/SHARED.md`: not proved yet) -/
+
+/-- **A leader's commit, as the binding sees it** (`LedCommit(n, c)`, B 225-228), from the tokens R4
+gives (`ledCommit γ rc i T c`: a quorum of the configuration whose members other than the leader
+acknowledged `≥ c` in `T`, each with its response annotation, which is the ack fact's token). The
+leader counts itself (`Acked` starts with `[i]`). -/
+def AckQuorum (S : State) (σ : PState) (i : SID) (T c : Nat) : Prop :=
+  ∃ Q : List SID, Q.Nodup ∧
+    (∀ j ∈ Q, j ∈ σ.srvs ∧ j ≠ i ∧ ∃ m, c ≤ m ∧ TokOk S (.fact (ackFactOf j i T m))) ∧
+    σ.srvs.length < 2 * (Q.length + 1)
+
+/-- **rpc.send, an append or heartbeat** (B 327, `FromLed` + `SendAppendWithCommit`; the replicator
+and the heartbeat goroutine): the node leads `T` (reported, and raft's `leaderIs`), the request is a
+valid AppendEntries of `T` (`aeValid`, which with `Sim.ledLog` makes it a slice of `ledLog[T]`), and
+its `LeaderCommitIndex` is `0`, or already the node's reported commit, or a leader commit of `T`
+with a quorum of acks (R4's `cidxProv` of `setupAppendEntries`, leader disjunct). The send's copy
+token (the `done` count) is the Iris part's. -/
+abbrev sim_sendAppend.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (kind : Str)
+    (T prev pt : Nat) (ents : RLog) (lci k : Nat),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → j ∈ σ.srvs → j ≠ i →
+    (kind = go!"append" ∨ kind = go!"heartbeat") → S.cfg.server[k]? = some (nameOf i) →
+    ⟨nameOf i, (T : Int)⟩ ∈ S.leaders → σ.leader T = some i → AEok σ T prev pt ents lci →
+    (lci = 0 ∨ (lci : Int) ≤ S.commitIndex[k]! ∨
+      (github_com.hashicorp.raft.proto.termAt (σ.llog T) lci = T ∧ AckQuorum S σ i T lci)) →
+    ∃ S', Takes S (atNode (nameOf i) (evSend kind (nameOf j) (aeReqOf T prev pt ents lci))) S' ∧
+      Sim cfg S' σ V
+
+/-- **fsm.apply** (B 478, the FSM goroutine): the entry `idx` of the node's log is a command, the
+next command after the last one applied (raft's `isFSM.Apply`: `k0 < k`, `noCmdBetween`, `durLb`),
+within the commit `c` the tracer reads (`CommitIndex()`, R4's `cidxProv`): `c` is already the
+node's reported commit, or a leader commit of the node's term with a quorum of acks, or a follower
+commit within the pending request's `LeaderCommitIndex` (`SeeCommit`'s third arm, which also needs
+the request's entries in the log: R5's flight identity in the follower disjunct). -/
+abbrev sim_fsmApply.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (idx c k : Nat) (e : PEntry),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → S.cfg.server[k]? = some (nameOf i) →
+    (V i).applied < idx → idx ≤ c → ent (V i).cur.log idx = some e → e.kind = kCommand →
+    (∀ q, (V i).applied < q → q < idx → ∀ e', ent (V i).cur.log q = some e' → e'.kind ≠ kCommand) →
+    ((c : Int) ≤ S.commitIndex[k]! ∨
+      (github_com.hashicorp.raft.proto.termAt (V i).cur.log c = (V i).cur.term ∧
+        ⟨nameOf i, ((V i).cur.term : Int)⟩ ∈ S.leaders ∧ AckQuorum S σ i (V i).cur.term c) ∨
+      (∃ src T prev pt ents lci, (V i).flight = some (aeFact src i T prev pt ents lci) ∧
+        aeFact src i T prev pt ents lci ∈ S.msgs ∧ T = (V i).cur.term ∧ c ≤ lci ∧
+        AEok σ T prev pt ents lci ∧ agree (V i).cur.log (σ.llog T) (prev + ents.length))) →
+    ∃ S', Takes S (atNode (nameOf i) (evApply idx e c)) S' ∧
+      Sim cfg S' σ (upd V i { V i with applied := idx })
+
+/-- **rpc.reply, a vote or pre-vote whose commit moved** (B 353 `LateCommit`): as the unmoved laws,
+the reported commit `cm` above the node's, a leader commit of its term (R4: a leader's `cidxProv`). -/
+abbrev sim_replyVoteMoved.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i c : SID) (kind : Str)
+    (T li lt rt cm k : Nat) (g : Bool),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → S.cfg.server[k]? = some (nameOf i) →
+    (kind = go!"vote" ∨ kind = go!"prevote") →
+    (g = true → kind = go!"vote" → ⟨nameOf i, (T : Int), nameOf c⟩ ∈ S.votes) →
+    (g = true → kind = go!"prevote" → c ≠ i ∧ (V i).dur.term ≤ T ∧ upToDate li lt (V i).cur.log) →
+    (V i).ann = none → rt ≤ (V i).dur.term →
+    github_com.hashicorp.raft.proto.termAt (V i).cur.log cm = (V i).cur.term →
+    ⟨nameOf i, ((V i).cur.term : Int)⟩ ∈ S.leaders → AckQuorum S σ i (V i).cur.term cm →
+    ∃ S', Takes S (atNode (nameOf i) (evReply kind (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) S' ∧
+      Sim cfg S' σ V
 
 /-- **GC keeps `Sim`, and breaks nothing** (B 622-629; `Checker.next`'s `gcLoop`): it forgets only
 facts (`msgs`, `done`) and leader logs of terms over; the per-node fields, leaders and votes stay, so
@@ -496,9 +654,13 @@ theorem violated_gc (S S' : State) (h : S.gc = .ok S') : violated S' = violated 
 theorem gc_keeps (S S' : State) (h : S.gc = .ok S') :
     S'.leaders = S.leaders ∧ S'.votes = S.votes ∧ S'.currentTerm = S.currentTerm ∧
     S'.log = S.log ∧ S'.role = S.role ∧ S'.pending = S.pending ∧ S'.commitIndex = S.commitIndex ∧
-    S'.chain = S.chain ∧ S'.viol = S.viol ∧ S'.tn = S.tn ∧ S'.cfg = S.cfg ∧ S'.termLen = S.termLen := by
+    S'.chain = S.chain ∧ S'.viol = S.viol ∧ S'.tn = S.tn ∧ S'.cfg = S.cfg := by
   rw [gc_frame S S' h]
-  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+  exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
+
+/-- `GC` keeps the commit summaries. -/
+theorem gc_keeps_termLen (S S' : State) (h : S.gc = .ok S') : S'.termLen = S.termLen := by
+  rw [gc_frame S S' h]
 
 /-- `GC`'s leader logs are a sublist of the old ones (it drops the terms that are over). -/
 theorem gc_ledLog_sub (S S' : State) (h : S.gc = .ok S') : S'.ledLog ⊆ S.ledLog := by
@@ -597,7 +759,8 @@ theorem gc_keeps_timeoutnow (S S' : State) (h : S.gc = .ok S') (m : Fact) (hm : 
 /-- **`sim_gc.law` holds.** -/
 theorem sim_gc : sim_gc.law := by
   intro cfg S S' σ V hS hgc
-  obtain ⟨hL, hV, _hT, _hLog, _hR, _hP, _hC, hCh, hVi, hTn, hCfg, hTL⟩ := gc_keeps S S' hgc
+  obtain ⟨hL, hV, _hT, _hLog, _hR, _hP, _hC, hCh, hVi, hTn, hCfg⟩ := gc_keeps S S' hgc
+  have hTL := gc_keeps_termLen S S' hgc
   refine ⟨?_, violated_gc S S' hgc⟩
   have hfr := gc_frame S S' hgc
   constructor
@@ -616,6 +779,10 @@ theorem sim_gc : sim_gc.law := by
   · rw [hCh]; exact hS.chain
   · rw [hTL, hCh]; exact hS.termLen
   · rw [hVi]; exact hS.viol
+  · rw [hL]; exact hS.leaderOk
+  · have hSL : S'.srvLen = S.srvLen := by rw [hfr]
+    rw [hSL, hCfg, hCh]; exact hS.srvLen
+  · rw [hV]; exact hS.voteRec
   · intro n hn
     rw [hTn] at hn
     obtain ⟨m, hm, hty, hdst⟩ := hS.tn n hn

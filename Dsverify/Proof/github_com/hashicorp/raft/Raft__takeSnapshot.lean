@@ -8,7 +8,7 @@ configurations, the sink's commit (`snapProof.own_commit`), the last snapshot, t
 module
 
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__takeSnapshot
-public import Dsverify.Spec.github_com.hashicorp.raft.raftState__setLastSnapshot
+public import Dsverify.Spec.github_com.hashicorp.raft.raftState__advanceLastSnapshot
 public import Dsverify.Spec.github_com.hashicorp.raft.Raft__compactLogs
 public import Dsverify.Spec.github_com.hashicorp.raft.getSnapshotVersion
 public import Dsverify.Proof.github_com.hashicorp.raft.InstallBase
@@ -36,7 +36,7 @@ open github_com.hashicorp.raft proto gprot
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 100000 in
 theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
-    (wp_setLastSnapshot : github_com.hashicorp.raft.raftState.setLastSnapshot.spec (GF := GF) (hG := hG))
+    (wp_advanceLastSnapshot : github_com.hashicorp.raft.raftState.advanceLastSnapshot.spec (GF := GF) (hG := hG))
     (wp_compactLogs : github_com.hashicorp.raft.Raft.compactLogs.spec (GF := GF) (hG := hG))
     (wp_getSnapshotVersion : github_com.hashicorp.raft.getSnapshotVersion.spec (GF := GF) (hG := hG))
     (wp_Error : github_com.hashicorp.raft.deferError.Error.spec (GF := GF) (hG := hG)) :
@@ -246,7 +246,7 @@ theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
           wp_auto
           have hx' : uint.nat (W64 (x : Int)) = x := by word
           have htx' : uint.nat (W64 (tx : Int)) = tx := by rw [← Hex]; word
-          wp_apply wp_setLastSnapshot r γ rc i (W64 x) (W64 tx) $$ [$Hr]
+          wp_apply wp_advanceLastSnapshot r γ rc i (W64 x) (W64 tx) $$ [$Hr]
           · iright; iexists ex
             rw [hx', htx']
             iframe HCx Hax

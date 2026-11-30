@@ -56,7 +56,7 @@ def drainDeadB2 (γ : AntNamesB2) (j : Fin γ.R.N) (n : Loc) (I : DrainIterB1) :
     rawNode γ.raft.raftNames γ.R.md I.rn (AntSim.nodeId j) I.rs₂ (rAccepted I.r) I.qs I.ip ∗
     genView γ.raft.raftNames (AntSim.nodeId j) x 1 g ∗
     ownDurGhost γ.raft.raftNames (AntSim.nodeId j) D ∗ rnTermLB γ.raft I.rs₂.tc ∗ rnBudget γ.raft ∗
-    ⌜StorageHolds D (diskContents dk) ∧ uint.Z D.term ≤ uint.Z I.rs₂.tc⌝ ∗
+    ⌜StorageHoldsTV D (diskContents dk) ∧ uint.Z D.term ≤ uint.Z I.rs₂.tc⌝ ∗
     nodeMemB2 γ j n v x g I.rs₂.phs I.rs₂.dur D true none ∗ hsRO hsl hn ∗
     durFrags γ.raft.raftNames (AntSim.nodeId j) I.W ∗
     entsRO I.rd.CommittedEntries' I.ce ∗
