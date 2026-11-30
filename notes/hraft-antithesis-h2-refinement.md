@@ -886,7 +886,7 @@ Raft side (proof-internal, the approved hook class; no statement text change):
 - ~~`runFSM`'s non-`ConfigurationStore` branch~~ done (helper rx: `batchLe`, `tfsm_fsmNotBatching`);
 - ~~the role readable at any report point~~ raft side done (helper rx: mirror `rc.hk.elect.role`, `roleLaw`, `State()`'s third form); left: restate tx's `syncLaw` over the peek (tracer);
 - ~~`durLb` on every reported commit, in `cidxProv`~~ done (helper rx);
-- ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved; sized by helper rn (below): 2-3k lines in general (the follower's failure analysis needs a compaction-frontier/`lastSnapshotIndex` coupling raft lacks, the leader's snapshot branch `ErrLogNotFound`, `aeReq` the receiver), ~1-1.5k with a `noSnap` hook (proposal B): **lead's decision**.
+- ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved; sized by helper rn (below): 2-3k lines in general (the follower's failure analysis needs a compaction-frontier/`lastSnapshotIndex` coupling raft lacks, the leader's snapshot branch `ErrLogNotFound`, `aeReq` the receiver), ~1-1.5k with a `noSnap` hook (proposal B): **lead's decision**. Lead chose A; helper rr (below) worked A out and stopped over the bound: rn's `ownLC` is not stable (needs a snapshot time-stamp, `lcW`, and `cidxWhy`'s leader case a snapshot), and A has a second missing coupling (the replicator's `lastIndex ≤ |llog T|` for the snapshot branch: `getLastLog` gives the replicator no facts); A ≈ 3.3-4.2k, B (with `lcW`) ≈ 1.3-1.6k: **lead's decision again**.
 Pure/protocol: `tok_stable.law` with the corrected ack meaning, `Tok.cidx`/`Tok.rec`, `NodeV.xfer`/`tnIn`, the copy count's Iris part, the fixed-configuration invariant (helper sf, in progress).
 
 - ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved.
@@ -1018,4 +1018,25 @@ c 1` (then `ILC` gives `LeaderCompleteness`), which needs two facts about `σ` (
 With both, the arm also needs `Sim.termLen` (and `commit_post`'s `hcom`, `lc_ok`) to admit `committed σ T0 k p ∧ cfgAdm
 σ T0 k p` in place of `σ.commits T0 k p` (`ICommits` gives the former from the latter; `ILC` reads only it). Until
 then `accOk_fsmApply`'s follower case takes `hLC`.
+
+### Helper rr (2026-11-30): sd's finding 2, option A worked out, stopped over the bound
+
+Branch `hraft-antithesis-h2b-rr/2026-11-30`, notes only; the full design is in `/shared/tmp/i68h2/rr/SHARED.md`.
+**rn's `ownLC` is not stable.** The leader's invariant over it must hold for facts made later: `durLb γ j c` can be
+gained after the failure that lowered `nextIndex`, and a stale replicator of `T'` can record a commit of `T'` late. A
+failure at `prev ≤ c` then says nothing about `c`. The fix is to time-stamp it with a snapshot:
+`lcW γ j T c := ∃ s T' k p, histLb γ s ∗ ⌜s.term j < T ∧ c ≤ s.dur j ∧ T' < T ∧ c ≤ k⌝ ∗ commitIs γ T' k p`. A failed
+response carries `failW` (a snapshot `sf`, `sf.term j = T`, `sf.dur j < prev ≤ ...`, `sf.dur j ≤ LastLog`), and the
+leader's failure update is a pure snapshot comparison. The Report then needs `cidxWhy`'s leader case to carry the
+snapshot of its setting.
+**A second missing coupling (gap 1).** After `sendLatestSnapshot` succeeds, `nextIndex := meta.Index + 1` keeps the
+invariant only if the index `setupAppendEntries` missed was compacted, so the latest snapshot covers it. In
+`setNewLogs` that index is `≤ lastIndex`, which the replicator reads with `getLastLog`'s second form, without facts.
+A value above the leader's log gives nothing, and that is exactly sd's bad case. Raft knows `li ≤ |llog T|` only in
+the main goroutine (the `lastLog` ghost halves); the replicator can read a value set before the election of `T`.
+Closing this needs a new shared coupling: 500-900 lines.
+**Gap 2** (rn's compaction frontier vs `lastSnapshotIndex`): a `DurNames` mono_nat whose authority is in
+`lastLockInv`, with `durBody`'s post-boot `snapcLb (lo − 1)`: 600-800 lines.
+**Size**: A ≈ 3.3-4.2k over ~35 files. B (rn's `noSnap` hook, with `lcW`) ≈ 1.3-1.6k: no snapshot means `lo ≤ 1`, so
+gap 2 disappears, and `List` is empty, so gap 1 disappears. Recommendation: B for H2; gaps 1-2 when snapshots enter (H4).
 
