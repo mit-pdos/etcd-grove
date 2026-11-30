@@ -87,34 +87,18 @@ def tRestartG (A : WalHist) : List (WalOp × Bool) :=
 
 /-- **The restart states the tester reaches** (design (e), packet "R3-21"): the empty history, or an
 image, at the mark, of a disciplined history since a reached restart (`B`, or `B` and a received
-snapshot's record whose `Save` has not come), which reads back, with its read. -/
+snapshot's record whose `Save` has not come), which reads back, with its read; the restart's history is
+the image with its drop record appended when one is pending (`walRestartHist`, R3-38: bootstrap's
+`RecordSnapshotDrop`), so a reached restart may hold drop records. -/
 inductive Reach : WalHist → StorContents → Prop
   | nil : Reach [] walFresh
   | restart {A B I : WalHist} {σA σ σI : StorContents} {n : Nat} :
       Reach A σA → A.length ≤ n → TDisc σA B σ → walImg (A ++ B) n I → walReadsBack I →
-      walRead I = some σI → Reach I σI
+      walRead I = some σI → Reach (walRestartHist I) σI
   | restartT {A B I : WalHist} {σA σ σI : StorContents} {n : Nat} {m : SnapshotMetadataM} {al : Bool} :
       Reach A σA → A.length ≤ n → TDisc σA B σ → σ.last < uint.nat m.Index' →
-      walImg (A ++ B ++ [.snap m al]) n I → walReadsBack I → walRead I = some σI → Reach I σI
-
-/-- (R3-38) **A reached restart has no drop record** (this file's histories are the tester's before the
-restart's drop record; see `notes/STATUS.md`). -/
-theorem Reach.noDrop {A : WalHist} {σA : StorContents} (h : Reach A σA) : walNoDrop A := by
-  induction h with
-  | nil => intro x hm; simp at hm
-  | restart _ _ hD hI _ _ ih => exact walImg_noDrop (walNoDrop_append ih hD.noDrop) hI
-  | restartT _ _ hD _ hI _ _ ih =>
-    exact walImg_noDrop (walNoDrop_append (walNoDrop_append ih hD.noDrop) (by intro x hm; simp at hm)) hI
-
-theorem Reach.read {A : WalHist} {σA : StorContents} (h : Reach A σA) :
-    walReadsBack A ∧ walRead A = some σA := by
-  cases h with
-  | nil =>
-    refine ⟨⟨fun k τ' hk => ?_, walFresh, rfl⟩, rfl⟩
-    simp only [walLive, List.filter_nil, List.take_nil, walFoldChkFrom, Option.some.injEq] at hk
-    subst hk; simp [walFresh, StorContents.commit, StorContents.last]
-  | restart _ _ _ _ hb hr => exact ⟨hb, hr⟩
-  | restartT _ _ _ _ _ hb hr => exact ⟨hb, hr⟩
+      walImg (A ++ B ++ [.snap m al]) n I → walReadsBack I → walRead I = some σI →
+      Reach (walRestartHist I) σI
 
 /-- **The history since the last restart is disciplined**, ending at `σ`: a reached restart `A` (at
 most the mark long) with its read `σA`, then `B` disciplined from `σA` (see the file header). -/
@@ -125,15 +109,6 @@ def tSimAt (H : WalHist) (n : Nat) (σ : StorContents) : Prop :=
 def tSim (H : WalHist) (n : Nat) : Prop :=
   (∃ σ, tSimAt H n σ) ∨
     ∃ H0 σ m al, H = H0 ++ [.snap m al] ∧ tSimAt H0 n σ ∧ σ.last < uint.nat m.Index'
-
-theorem tSimAt.noDrop {H : WalHist} {n : Nat} {σ : StorContents} (h : tSimAt H n σ) : walNoDrop H := by
-  obtain ⟨A, B, σA, rfl, -, hR, hD⟩ := h
-  exact walNoDrop_append hR.noDrop hD.noDrop
-
-theorem tSim.noDrop {H : WalHist} {n : Nat} (h : tSim H n) : walNoDrop H := by
-  rcases h with ⟨σ, h⟩ | ⟨H0, σ, m, al, rfl, h, -⟩
-  · exact h.noDrop
-  · exact walNoDrop_append h.noDrop (by intro x hm; simp at hm)
 
 /-! ## Steps -/
 
@@ -1020,41 +995,6 @@ theorem tInv_step {A I' : WalHist} {σA σI : StorContents} (hinv : tInv A σA) 
     obtain ⟨d, hd⟩ := walFoldChkD_of_from hr
     exact ⟨hclI, Or.inr ⟨σI, d, hd, tT_refl _⟩⟩
 
-/-- **Every reached restart satisfies the invariant**, with commit ≤ last and its hard state. -/
-theorem Reach.inv {A : WalHist} {σA : StorContents} (h : Reach A σA) :
-    tInv A σA ∧ σA.commit ≤ σA.last ∧ σA.hs = walLastHS A := by
-  induction h with
-  | nil =>
-    have h0 : walFresh.commit ≤ walFresh.last := by simp [walFresh, StorContents.commit, StorContents.last]
-    exact ⟨fun c _ => ⟨walCommitLeFrom_nilD walFresh false h0, Or.inr ⟨walFresh, false, rfl, tT_refl _⟩⟩,
-      h0, rfl⟩
-  | @restart A B I σA σ σI n hA hn hD hI hb hr ih =>
-    have hnd := (Reach.restart hA hn hD hI hb hr).noDrop
-    obtain ⟨hinv, h0, hhs⟩ := ih
-    obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hn hI
-    exact ⟨tInv_step hinv hhs (tBody_img hD h0 hI') hnd hb hr, walReadsBack_commitLe hb hr, walRead_hs hr⟩
-  | @restartT A B I σA σ σI n m al hA hn hD hl hI hb hr ih =>
-    have hnd := (Reach.restartT hA hn hD hl hI hb hr).noDrop
-    obtain ⟨hinv, h0, hhs⟩ := ih
-    rw [List.append_assoc] at hI
-    obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hn hI
-    exact ⟨tInv_step hinv hhs (tBody_imgT hD h0 hl hI') hnd hb hr, walReadsBack_commitLe hb hr,
-      walRead_hs hr⟩
-
-/-- **N1 (R3-21): an image at the mark whose read succeeds has `walCommitLe`** (packet "R3-24": the
-invariant of the round's start `A`, `Reach.inv`, then the body of the image, `tBody_commitLe`). -/
-theorem tSim_commitLe {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
-    {σ : StorContents} (hr : walRead I = some σ) : walCommitLe I := by
-  have hnd := walImg_noDrop hs.noDrop hI
-  rcases hs with ⟨σ0, A, B, σA, rfl, hA, hR, hD⟩ | ⟨H0, σ0, m, al, rfl, ⟨A, B, σA, rfl, hA, hR, hD⟩, hl⟩
-  · obtain ⟨hinv, h0, hhs⟩ := hR.inv
-    obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hA hI
-    exact tBody_commitLe hinv hhs (tBody_img hD h0 hI') hnd hr
-  · obtain ⟨hinv, h0, hhs⟩ := hR.inv
-    rw [List.append_assoc] at hI
-    obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hA hI
-    exact tBody_commitLe hinv hhs (tBody_imgT hD h0 hl hI') hnd hr
-
 /-- The fixed-base fold's start (`walReadAt`'s first state). -/
 def tG0 (I : WalHist) (k : Nat) (s : w64 × w64) : StorContents :=
   ⟨walLastHS (I.take k), none, entryID.mk s.2 s.1, []⟩
@@ -1136,7 +1076,7 @@ theorem tLemmaA {I : WalHist} {k : Nat} {s : w64 × w64} (hk : k ≤ walOpenPos 
     simp only [StorContents.last] at hlast
     omega
 
-/-! ## N2: the read's fold against the fixed-base fold (packet "R3-27", `tGRel`) -/
+/-! ## N2: the read's fold against the fixed-base fold (packets "R3-27", "R3-29"; R3-38's pending case) -/
 
 /-- **`R` against `G`, non-risky** (bases and entries): merged (same base, entries and flag), or `G`
 at base `M` with its flag off, `R`'s base at most `M`, and `G`'s last at most `max M R.last`. -/
@@ -1144,77 +1084,72 @@ def tGEn (M Rb : Nat) (Rents : List EntryM) (dR : Bool) (Gb : Nat) (Gents : List
   (Rb = Gb ∧ Rents = Gents ∧ dR = dG) ∨
     (dG = false ∧ Rb ≤ M ∧ Gb = M ∧ Gb + Gents.length ≤ max M (Rb + Rents.length))
 
-/-- **`R` against `G`** (packet "R3-27"): `tGEn`, or risky: `R` empty at a base below `M` with its flag
-on, at or above the discipline's last `σl`, and `G` at base `M` with its flag off. -/
+/-- **`R` against `G`** (packets "R3-27", R3-38): `tGEn`; or risky: `R` empty at a base below `M` with its
+flag on, at or above `σl`, and `G` at base `M` with its flag off; or pending (R3-38): `G` at base `M` with
+its flag off, `R`'s base at most `M` and its last below `M` (`G`'s entries free). Pending is what a restart's
+drop record leaves: `G`'s fold at a base `M` above the restart's commit takes the torn entries above `R`'s
+last that `R`'s flag dropped (`ReadsBack`'s live-view section). It closes itself: an entry at most `M`
+resets `G`, a record at `M` merges, and the commit cannot reach `M` while `R`'s last is below it. -/
 def tGE (M σl Rb : Nat) (Rents : List EntryM) (dR : Bool) (Gb : Nat) (Gents : List EntryM) (dG : Bool) : Prop :=
   tGEn M Rb Rents dR Gb Gents dG ∨
-    (dG = false ∧ Rb ≤ M ∧ Gb = M ∧ dR = true ∧ Rents = [] ∧ Rb < M ∧ σl ≤ Rb)
+    (dG = false ∧ Rb ≤ M ∧ Gb = M ∧ dR = true ∧ Rents = [] ∧ Rb < M ∧ σl ≤ Rb) ∨
+    (dG = false ∧ Rb ≤ M ∧ Gb = M ∧ Rb + Rents.length < M)
 
-/-- **`tGRel M σ R G dR dG`**: the same hard state and `tGE` against the discipline state `σ`. -/
-def tGRel (M : Nat) (σ R G : StorContents) (dR dG : Bool) : Prop :=
-  R.hs = G.hs ∧ tGE M σ.last R.b R.ents dR G.b G.ents dG
+/-- **`R` against `G`**: the same hard state, and `tGE` with `R`'s own last as `σl`. -/
+def tGR (M : Nat) (R G : StorContents) (dR dG : Bool) : Prop :=
+  R.hs = G.hs ∧ tGE M R.last R.b R.ents dR G.b G.ents dG
 
-theorem tGE_of_n {M σl Rb Gb : Nat} {Rents Gents : List EntryM} {dR dG : Bool}
-    (h : tGEn M Rb Rents dR Gb Gents dG) : tGE M σl Rb Rents dR Gb Gents dG := Or.inl h
+theorem tGR_refl (M : Nat) (R : StorContents) (d : Bool) : tGR M R R d d :=
+  ⟨rfl, Or.inl (Or.inl ⟨rfl, rfl, rfl⟩)⟩
 
-/-- **One entry `σ` takes with its flag off**: where `R` and `G` take it, they end non-risky. -/
-theorem tGE_readEnt {M σb Rb Gb : Nat} {σents Rents Gents : List EntryM} {dR dG : Bool} {e : EntryM}
-    {σst Rst Gst : List EntryM × Bool} (hσ : readEnt σb (σents, false) e = some σst)
-    (hj : tJ Rb (Rb + Rents.length) σb (σb + σents.length))
-    (hg : tGE M (σb + σents.length) Rb Rents dR Gb Gents dG)
+/-- `omega` after the list lengths a relation's lists bring in. -/
+local macro "len_omega" : tactic => `(tactic| ((try simp only [List.length_drop, List.length_nil,
+  List.length_append, List.length_take, List.length_singleton] at *); omega))
+
+/-- **One entry both folds take keeps `tGE`** (no discipline: only that both succeed). -/
+theorem tGE_ent {M Rb Gb : Nat} {Rents Gents : List EntryM} {dR dG : Bool} {e : EntryM}
+    {Rst Gst : List EntryM × Bool} (hg : tGE M (Rb + Rents.length) Rb Rents dR Gb Gents dG)
     (hR : readEnt Rb (Rents, dR) e = some Rst) (hG : readEnt Gb (Gents, dG) e = some Gst) :
-    tGEn M Rb Rst.1 Rst.2 Gb Gst.1 Gst.2 := by
-  obtain ⟨hb, hl, -⟩ := hj
-  rcases hg with (⟨rfl, rfl, rfl⟩ | ⟨rfl, hRb, rfl, hGl⟩) | ⟨rfl, hRb, rfl, rfl, rfl, hRM, hσl⟩
-  · rw [hR] at hG; cases hG; exact Or.inl ⟨rfl, rfl, rfl⟩
+    tGE M (Rb + Rst.1.length) Rb Rst.1 Rst.2 Gb Gst.1 Gst.2 := by
+  rcases hg with (⟨rfl, rfl, rfl⟩ | ⟨rfl, hRb, rfl, hGl⟩) | ⟨rfl, hRb, rfl, rfl, rfl, hRM, -⟩ |
+    ⟨rfl, hRb, rfl, hRl⟩
+  · rw [hR] at hG; cases hG; exact Or.inl (Or.inl ⟨rfl, rfl, rfl⟩)
   all_goals
-    unfold readEnt at hσ hR hG
-    simp only [Bool.false_eq_true, ↓reduceIte] at hσ hR hG
-    right
-    repeat' (first | split at hσ | split at hR | split at hG)
+    unfold readEnt at hR hG
+    simp only [Bool.false_eq_true, ↓reduceIte] at hR hG
+    repeat' (first | split at hR | split at hG)
     all_goals
-      simp only [Option.some.injEq, reduceCtorEq] at hσ hR hG <;>
-      (try subst hσ) <;> (try subst hR) <;> (try subst hG) <;>
+      simp only [Option.some.injEq, reduceCtorEq] at hR hG <;>
+      (try subst hR) <;> (try subst hG) <;>
       (try simp only [List.length_nil, List.length_append, List.length_take, List.length_singleton]) <;>
-      (refine ⟨?_, ?_, ?_, ?_⟩ <;> first | trivial | rfl | omega)
+      first
+      | (refine Or.inl (Or.inr ⟨?_, ?_, ?_, ?_⟩) <;> first | rfl | len_omega)
+      | (refine Or.inr (Or.inl ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩) <;> first | rfl | len_omega)
+      | (refine Or.inr (Or.inr ⟨?_, ?_, ?_, ?_⟩) <;> first | rfl | len_omega)
 
-/-- **The entries of a `Save` `σ` folds with its flag off**: where `R` and `G` take them all, `tGE`
-holds against `σ`'s new last (`R` always does: `tJ_readEnts`). -/
-theorem tGE_readEnts {M σb Rb Gb : Nat} (es : List EntryM) {σents Rents Gents : List EntryM} {dR dG : Bool}
-    {σst Rst Gst : List EntryM × Bool} (hσ : es.foldlM (readEnt σb) (σents, false) = some σst)
-    (hj : tJ Rb (Rb + Rents.length) σb (σb + σents.length))
-    (hg : tGE M (σb + σents.length) Rb Rents dR Gb Gents dG)
-    (hR : es.foldlM (readEnt Rb) (Rents, dR) = some Rst) (hG : es.foldlM (readEnt Gb) (Gents, dG) = some Gst) :
-    tGE M (σb + σst.1.length) Rb Rst.1 Rst.2 Gb Gst.1 Gst.2 := by
-  induction es generalizing Rents σents Gents dR dG with
-  | nil =>
-    simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at hσ hR hG
-    subst hσ hR hG; exact hg
-  | cons e es ih =>
-    simp only [List.foldlM_cons, Option.bind_eq_bind] at hσ hR hG
-    obtain ⟨σ1, h1, h2⟩ := Option.bind_eq_some_iff.1 hσ
-    obtain ⟨R1, hR1, hR2⟩ := Option.bind_eq_some_iff.1 hR
-    obtain ⟨G1, hG1, hG2⟩ := Option.bind_eq_some_iff.1 hG
-    obtain ⟨hf, R1', hR1', hj1⟩ := tJ_readEnt (dR := dR) h1 hj
-    rw [hR1] at hR1'; cases hR1'
-    obtain ⟨σ1e, σ1d⟩ := σ1
-    simp only at hf; subst hf
-    exact ih h2 hj1 (tGE_of_n (tGE_readEnt h1 ⟨hj.1, hj.2.1, hj.2.2⟩ hg hR1 hG1)) hR2 hG2
+theorem tGE_ents {M Rb Gb : Nat} : ∀ (es : List EntryM) {Rents Gents : List EntryM} {dR dG : Bool}
+    {Rst Gst : List EntryM × Bool}, tGE M (Rb + Rents.length) Rb Rents dR Gb Gents dG →
+    es.foldlM (readEnt Rb) (Rents, dR) = some Rst → es.foldlM (readEnt Gb) (Gents, dG) = some Gst →
+    tGE M (Rb + Rst.1.length) Rb Rst.1 Rst.2 Gb Gst.1 Gst.2
+  | [], _, _, _, _, _, _, hg, hR, hG => by
+    simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at hR hG; subst hR hG; exact hg
+  | e :: es, Rents, Gents, dR, dG, Rst, Gst, hg, hR, hG => by
+    simp only [List.foldlM_cons, Option.bind_eq_bind] at hR hG
+    obtain ⟨⟨R1e, R1d⟩, hR1, hR2⟩ := Option.bind_eq_some_iff.1 hR
+    obtain ⟨⟨G1e, G1d⟩, hG1, hG2⟩ := Option.bind_eq_some_iff.1 hG
+    exact tGE_ents es (tGE_ent hg hR1 hG1) hR2 hG2
 
-/-- **A `Save` `σ` folds with its flag off keeps `tGRel`** (where `R` and `G` take it). -/
-theorem tGRel_save {M : Nat} {R G σ1 σ2 R' G' : StorContents} {dR dG dR' dG' : Bool} {h : HardStateM}
-    {es : List EntryM} (hσ : walFoldChkFrom σ1 [.save h es] = some σ2) (hT : tT R σ1)
-    (hg : tGRel M σ1 R G dR dG) (hR : walFoldChkD R [.save h es] dR = some (R', dR'))
-    (hG : walFoldChkD G [.save h es] dG = some (G', dG')) : tGRel M σ2 R' G' dR' dG' := by
-  rw [walFoldChkFrom_save1] at hσ
-  obtain ⟨st, hst, rfl⟩ := Option.map_eq_some_iff.1 hσ
+/-- **A `Save` both folds take keeps `tGR`.** -/
+theorem tGR_save {M : Nat} {R G R' G' : StorContents} {dR dG dR' dG' : Bool} {h : HardStateM}
+    {es : List EntryM} (hg : tGR M R G dR dG) (hR : walFoldChkD R [.save h es] dR = some (R', dR'))
+    (hG : walFoldChkD G [.save h es] dG = some (G', dG')) : tGR M R' G' dR' dG' := by
   rw [walFoldChkD_save1] at hR hG
   obtain ⟨Rst, hRst, hR⟩ := Option.map_eq_some_iff.1 hR
   obtain ⟨Gst, hGst, hG⟩ := Option.map_eq_some_iff.1 hG
   simp only [Prod.mk.injEq] at hR hG
   obtain ⟨rfl, rfl⟩ := hR
   obtain ⟨rfl, rfl⟩ := hG
-  exact ⟨by simp only [hg.1], tGE_readEnts es hst hT.2 hg.2 hRst hGst⟩
+  exact ⟨by simp only [hg.1], tGE_ents es hg.2 hRst hGst⟩
 
 theorem walSaveSnap_congr {X Y : StorContents} {m : SnapshotMetadataM} (d : Bool) (hh : X.hs = Y.hs)
     (hb : X.b = Y.b) (he : X.ents = Y.ents) :
@@ -1229,115 +1164,125 @@ theorem walSaveSnap_congr {X Y : StorContents} {m : SnapshotMetadataM} (d : Bool
     rw [walSaveSnap_b h, walSaveSnap_b h', walSaveSnap_ents h, walSaveSnap_ents h']
     simp only [walSnapDisc, h, h', ↓reduceIte, hc, he, hb]; exact ⟨trivial, trivial, trivial⟩
 
-/-- A record at or below the base and within the commit changes nothing the relation reads. -/
-theorem walSaveSnap_atBase {X : StorContents} {m : SnapshotMetadataM} (d : Bool) (hm : uint.nat m.Index' ≤ X.b)
-    (hc : uint.nat m.Index' ≤ X.commit) :
-    (walSaveSnap X m).b = X.b ∧ (walSaveSnap X m).ents = X.ents ∧ walSnapDisc X d m = d := by
-  by_cases h : uint.nat m.Index' < X.b
-  · rw [walSaveSnap_noop h]; simp only [walSnapDisc, h, ↓reduceIte]; exact ⟨trivial, trivial, trivial⟩
-  · have he : uint.nat m.Index' = X.b := by omega
-    have hcb : ¬ X.commit < X.b := by omega
-    rw [walSaveSnap_b h, walSaveSnap_ents h, if_pos hc, he, Nat.sub_self, List.drop_zero]
-    refine ⟨rfl, rfl, ?_⟩
-    simp only [walSnapDisc, h, ↓reduceIte, he, hcb, decide_false, decide_true, Bool.true_and, Bool.false_or, ite_self]
-
-/-- A record above the commit, at or above the base: the records start empty at it, the flag on. -/
-theorem walSaveSnap_hi {X : StorContents} {m : SnapshotMetadataM} (d : Bool) (hc : X.commit < uint.nat m.Index')
-    (hb : X.b ≤ uint.nat m.Index') :
-    (walSaveSnap X m).b = uint.nat m.Index' ∧ (walSaveSnap X m).ents = [] ∧ walSnapDisc X d m = true := by
-  have h : ¬ uint.nat m.Index' < X.b := by omega
-  rw [walSaveSnap_b h, walSaveSnap_ents h]
-  simp only [walSnapDisc, h, show ¬ uint.nat m.Index' ≤ X.commit by omega, ↓reduceIte, hc, decide_true,
-    Bool.true_or]
-  exact ⟨trivial, trivial, trivial⟩
-
 theorem walSnapDisc_noop {X : StorContents} {m : SnapshotMetadataM} (d : Bool) (h : uint.nat m.Index' < X.b) :
     walSnapDisc X d m = d := by simp only [walSnapDisc, h, ↓reduceIte]
 
-/-- The merged case of `tGE` survives any record. -/
-theorem tGE_snap_merged {M σl : Nat} {R G : StorContents} {dR : Bool} {m : SnapshotMetadataM}
-    (hh : R.hs = G.hs) (hb : R.b = G.b) (he : R.ents = G.ents) :
-    tGE M σl (walSaveSnap R m).b (walSaveSnap R m).ents (walSnapDisc R dR m)
-      (walSaveSnap G m).b (walSaveSnap G m).ents (walSnapDisc G dR m) := by
-  obtain ⟨h1, h2, h3⟩ := walSaveSnap_congr (m := m) dR hh hb he
-  exact Or.inl (Or.inl ⟨h1, h2, h3⟩)
+theorem walSnapDisc_at {X : StorContents} {m : SnapshotMetadataM} (d : Bool) (h : ¬ uint.nat m.Index' < X.b) :
+    walSnapDisc X d m = (decide (X.commit < uint.nat m.Index') || (decide (uint.nat m.Index' = X.b) && d)) := by
+  simp only [walSnapDisc, h, ↓reduceIte]
 
-/-- **An own record** (at or below the discipline's commit, at most `M`) keeps `tGRel`. -/
-theorem tGRel_own {M : Nat} {R G σ : StorContents} {dR dG : Bool} {m : SnapshotMetadataM} (hT : tT R σ)
-    (hσ : σ.commit ≤ σ.last) (hm : uint.nat m.Index' ≤ σ.commit) (hmM : uint.nat m.Index' ≤ M)
-    (hg : tGRel M σ R G dR dG) :
-    tGRel M (walSaveSnap σ m) (walSaveSnap R m) (walSaveSnap G m) (walSnapDisc R dR m) (walSnapDisc G dG m) := by
-  have hc := tT_commit hT
-  have hRl := tT_commitLe hT hσ
+/-- **A record at most `M` both folds take keeps `tGR`**, where `R`'s commit is at most its last (the
+read's `walCommitLe`, or `T` against a disciplined state). -/
+theorem tGR_snap {M : Nat} {R G : StorContents} {dR dG : Bool} {m : SnapshotMetadataM}
+    (hg : tGR M R G dR dG) (hmM : uint.nat m.Index' ≤ M) (hcl : R.commit ≤ R.last) :
+    tGR M (walSaveSnap R m) (walSaveSnap G m) (walSnapDisc R dR m) (walSnapDisc G dG m) := by
   obtain ⟨hh, hg⟩ := hg
   have hcG : G.commit = R.commit := by simp only [StorContents.commit, hh]
   refine ⟨by simp only [walSaveSnap_hs, hh], ?_⟩
-  have hσl : (walSaveSnap σ m).last = σ.last := by
-    by_cases h : uint.nat m.Index' < σ.b
-    · rw [walSaveSnap_noop h]
-    · simp only [StorContents.last, walSaveSnap_b h, walSaveSnap_ents h, hm, ↓reduceIte, List.length_drop]
-      simp only [StorContents.last, StorContents.commit] at hσ hm h ⊢; omega
-  rw [hσl]
-  obtain ⟨-, hlR, -⟩ := hT.2
-  rcases hg with (⟨hb, he, rfl⟩ | ⟨rfl, hRb, hGb, hGl⟩) | ⟨rfl, hRb, hGb, rfl, hRe, hRM, hσlR⟩
-  · exact tGE_snap_merged hh hb he
-  · obtain ⟨hG1, hG2, hG3⟩ := walSaveSnap_atBase (X := G) (m := m) false (by omega) (by omega)
-    rw [hG1, hG2, hG3]
-    refine Or.inl (Or.inr ⟨rfl, ?_, hGb, ?_⟩)
-    all_goals
-      by_cases h : uint.nat m.Index' < R.b
-      · rw [walSaveSnap_noop h]; omega
-      · simp only [StorContents.last, walSaveSnap_b h, walSaveSnap_ents h,
-          show uint.nat m.Index' ≤ R.commit by omega, ↓reduceIte, List.length_drop] at hGl ⊢
-        simp only [StorContents.last, StorContents.commit] at hRl hGl hlR hσ hm hc h ⊢; omega
-  · obtain ⟨hG1, hG2, hG3⟩ := walSaveSnap_atBase (X := G) (m := m) false (by omega) (by omega)
-    obtain ⟨hR1, hR2, hR3⟩ := walSaveSnap_atBase (X := R) (m := m) true
-      (by simp only [StorContents.last] at hσlR hσ; omega) (by omega)
-    rw [hG1, hG2, hG3, hR1, hR2, hR3]
-    exact Or.inr ⟨rfl, hRb, hGb, rfl, hRe, hRM, hσlR⟩
-
-/-- **A received record** (above the discipline's last, at most `M`) keeps `tGRel` (Fact S at `M`:
-both start empty at it, flag on). -/
-theorem tGRel_recv {M : Nat} {R G σ : StorContents} {dR dG : Bool} {m : SnapshotMetadataM} (hT : tT R σ)
-    (hσ : σ.commit ≤ σ.last) (hl : σ.last < uint.nat m.Index') (hmM : uint.nat m.Index' ≤ M)
-    (hg : tGRel M σ R G dR dG) :
-    tGRel M (walSaveSnap σ m) (walSaveSnap R m) (walSaveSnap G m) (walSnapDisc R dR m) (walSnapDisc G dG m) := by
-  have hc := tT_commit hT
-  obtain ⟨hh, hg⟩ := hg
-  have hcG : G.commit = R.commit := by simp only [StorContents.commit, hh]
-  refine ⟨by simp only [walSaveSnap_hs, hh], ?_⟩
-  have hσb : σ.b ≤ σ.last := by simp only [StorContents.last]; omega
-  have hσl : (walSaveSnap σ m).last = uint.nat m.Index' := by
-    obtain ⟨h1, h2, -⟩ := walSaveSnap_hi (X := σ) (m := m) false (by omega) (by omega)
-    simp only [StorContents.last, h1, h2, List.length_nil, Nat.add_zero]
-  rw [hσl]
-  rcases hg with (⟨hb, he, rfl⟩ | ⟨rfl, hRb, hGb, hGl⟩) | ⟨rfl, hRb, hGb, hdR, hRe, hRM, hσlR⟩
-  · exact tGE_snap_merged hh hb he
+  rcases hg with (⟨hb, he, rfl⟩ | hn) | hr | hp
+  · obtain ⟨h1, h2, h3⟩ := walSaveSnap_congr (m := m) dR hh hb he
+    exact Or.inl (Or.inl ⟨h1, h2, h3⟩)
   all_goals
-    by_cases hmG : uint.nat m.Index' < M
-    · rw [walSaveSnap_noop (show uint.nat m.Index' < G.b by omega), walSnapDisc_noop _ (show uint.nat m.Index' < G.b by omega)]
+    have hk : dG = false ∧ R.b ≤ M ∧ G.b = M := by
+      first
+      | exact ⟨hn.1, hn.2.1, hn.2.2.1⟩
+      | exact ⟨hr.1, hr.2.1, hr.2.2.1⟩
+      | exact ⟨hp.1, hp.2.1, hp.2.2.1⟩
+    obtain ⟨rfl, hRb, hGb⟩ := hk
+    simp only [StorContents.last] at hcl
+  -- the three non-merged cases
+  all_goals
+    by_cases hm : uint.nat m.Index' < M
+    · -- `G` unchanged (the record below its base)
+      have hmG : uint.nat m.Index' < G.b := by omega
+      rw [walSaveSnap_noop hmG, walSnapDisc_noop _ hmG]
       by_cases hmR : uint.nat m.Index' < R.b
       · rw [walSaveSnap_noop hmR, walSnapDisc_noop _ hmR]
+        first | exact Or.inl (Or.inr hn) | exact Or.inr (Or.inl hr) | exact Or.inr (Or.inr hp)
+      · simp only [StorContents.last, walSaveSnap_b hmR, walSaveSnap_ents hmR, walSnapDisc_at _ hmR]
+        by_cases hmc : uint.nat m.Index' ≤ R.commit
+        · simp only [hmc, ↓reduceIte, List.length_drop, show ¬ R.commit < uint.nat m.Index' by omega,
+            decide_false, Bool.false_or]
+          first
+          | (obtain ⟨-, -, -, hGl⟩ := hn
+             exact Or.inl (Or.inr ⟨rfl, by omega, hGb, by len_omega⟩))
+          | (obtain ⟨-, -, -, rfl, hRe, hRM, -⟩ := hr
+             have hmb : uint.nat m.Index' = R.b := by simp only [hRe, List.length_nil] at hcl; omega
+             refine Or.inr (Or.inl ⟨rfl, by omega, hGb, by simp [hmb], by simp [hRe], hm, ?_⟩)
+             simp [hRe])
+          | (obtain ⟨-, -, -, hRl⟩ := hp
+             exact Or.inr (Or.inr ⟨rfl, by omega, hGb, by len_omega⟩))
+        · simp only [hmc, ↓reduceIte, List.length_nil, show R.commit < uint.nat m.Index' by omega,
+            decide_true, Bool.true_or]
+          exact Or.inr (Or.inl ⟨rfl, by omega, hGb, rfl, rfl, hm, by len_omega⟩)
+    · -- the record at `G`'s base `M`
+      have hmM' : uint.nat m.Index' = M := by omega
+      have hmG : ¬ uint.nat m.Index' < G.b := by omega
+      have hmR : ¬ uint.nat m.Index' < R.b := by omega
+      simp only [StorContents.last, walSaveSnap_b hmR, walSaveSnap_ents hmR, walSnapDisc_at _ hmR,
+        walSaveSnap_b hmG, walSaveSnap_ents hmG, walSnapDisc_at _ hmG, hcG]
+      by_cases hmc : uint.nat m.Index' ≤ R.commit
+      · simp only [hmc, ↓reduceIte, List.length_drop, show ¬ R.commit < uint.nat m.Index' by omega,
+          decide_false, Bool.false_or, Bool.and_false, show uint.nat m.Index' - G.b = 0 by omega,
+          List.drop_zero]
         first
-        | exact Or.inl (Or.inr ⟨rfl, hRb, hGb, hGl⟩)
-        | exact Or.inr ⟨rfl, hRb, hGb, hdR, hRe, hRM, by omega⟩
-      · obtain ⟨hR1, hR2, hR3⟩ := walSaveSnap_hi (X := R) (m := m) dR (by omega) (by omega)
-        rw [hR1, hR2, hR3]
-        exact Or.inr ⟨rfl, by omega, hGb, rfl, rfl, hmG, Nat.le_refl _⟩
-    · obtain ⟨hG1, hG2, hG3⟩ := walSaveSnap_hi (X := G) (m := m) false (by omega) (by omega)
-      obtain ⟨hR1, hR2, hR3⟩ := walSaveSnap_hi (X := R) (m := m) dR (by omega) (by omega)
-      rw [hG1, hG2, hG3, hR1, hR2, hR3]
-      exact Or.inl (Or.inl ⟨rfl, rfl, rfl⟩)
+        | (obtain ⟨-, -, -, hGl⟩ := hn
+           exact Or.inl (Or.inr ⟨rfl, by omega, by omega, by len_omega⟩))
+        | (obtain ⟨-, -, -, -, hRe, hRM, -⟩ := hr
+           simp only [hRe, List.length_nil] at hcl; omega)
+        | (obtain ⟨-, -, -, hRl⟩ := hp
+           omega)
+      · simp only [hmc, ↓reduceIte, show R.commit < uint.nat m.Index' by omega, decide_true, Bool.true_or]
+        exact Or.inl (Or.inl ⟨rfl, rfl, rfl⟩)
 
-/-- **An entry above `M + 1` and above `σ`'s next index** (a filtered tail record's torn entries): where `G`
-takes it, `R` does too, and `tGE` holds against the same `σl`. -/
+/-- **A history both folds take**, its records at most `M`, `R`'s commit at most its last on every prefix
+(R3-38, the round's relation from any start: no discipline needed once `R`'s fold is known to succeed). -/
+theorem tGR_fold {M : Nat} : ∀ (L : WalHist) {R G R' G' : StorContents} {dR dG dR' dG' : Bool},
+    (∀ m al, WalOpG.snap m al ∈ L → uint.nat m.Index' ≤ M) → walCommitLeFrom R L dR →
+    tGR M R G dR dG → walFoldChkD R L dR = some (R', dR') → walFoldChkD G L dG = some (G', dG') →
+    tGR M R' G' dR' dG'
+  | [], _, _, _, _, _, _, _, _, _, _, hg, hR, hG => by
+    simp only [walFoldChkD, Option.some.injEq, Prod.mk.injEq] at hR hG
+    obtain ⟨rfl, rfl⟩ := hR; obtain ⟨rfl, rfl⟩ := hG; exact hg
+  | o :: L, R, G, R', G', dR, dG, dR', dG', hM, hcl, hg, hR, hG => by
+    have e : o :: L = [o] ++ L := rfl
+    rw [e, walFoldChkD_append] at hR hG
+    cases hR1 : walFoldChkD R [o] dR with
+    | none => rw [hR1] at hR; cases hR
+    | some p =>
+      obtain ⟨R1, dR1⟩ := p
+      cases hG1 : walFoldChkD G [o] dG with
+      | none => rw [hG1] at hG; cases hG
+      | some q =>
+        obtain ⟨G1, dG1⟩ := q
+        rw [hR1, Option.bind_some] at hR
+        rw [hG1, Option.bind_some] at hG
+        rw [e] at hcl
+        have hcl1 := walCommitLeFrom_append hcl hR1
+        have hR0 : R.commit ≤ R.last := hcl 0 R (by simp [walFoldChkFrom])
+        have hg1 : tGR M R1 G1 dR1 dG1 := by
+          cases o with
+          | save h es => exact tGR_save hg hR1 hG1
+          | snap m al =>
+            rw [walFoldChkD_snap1] at hR1 hG1; cases hR1; cases hG1
+            exact tGR_snap hg (hM m al (List.mem_cons_self ..)) hR0
+          | drop h =>
+            simp only [walFoldChkD, Option.some.injEq, Prod.mk.injEq] at hR1 hG1
+            obtain ⟨rfl, rfl⟩ := hR1; obtain ⟨rfl, rfl⟩ := hG1; exact hg
+        exact tGR_fold L (fun m al hm => hM m al (List.mem_cons_of_mem _ hm)) hcl1 hg1 hR hG
+
+/-- **An entry above `M + 1` and above `σ`'s next index** (a filtered tail record's torn entries), with `M`
+at most `σ`'s last: where `G` takes it, `R` does too, and `tGE` holds (pending is excluded: `R`'s last is at
+least `σ`'s, which is at least `M`). -/
 theorem tGE_readEntHi {M σl Rb Gb : Nat} {Rents Gents : List EntryM} {dR dG : Bool} {e : EntryM}
     {Gst : List EntryM × Bool} (heM : M + 1 < uint.nat e.Index') (heσ : σl + 1 < uint.nat e.Index')
-    (hj : tJ Rb (Rb + Rents.length) 0 σl) (hg : tGE M σl Rb Rents dR Gb Gents dG)
+    (hMσ : M ≤ σl) (hj : tJ Rb (Rb + Rents.length) 0 σl)
+    (hg : tGE M (Rb + Rents.length) Rb Rents dR Gb Gents dG)
     (hG : readEnt Gb (Gents, dG) e = some Gst) :
-    ∃ Rst, readEnt Rb (Rents, dR) e = some Rst ∧ tGE M σl Rb Rst.1 Rst.2 Gb Gst.1 Gst.2 := by
+    ∃ Rst, readEnt Rb (Rents, dR) e = some Rst ∧ tGE M (Rb + Rst.1.length) Rb Rst.1 Rst.2 Gb Gst.1 Gst.2 := by
   obtain ⟨-, hl, -⟩ := hj
-  rcases hg with (⟨rfl, rfl, rfl⟩ | ⟨rfl, hRb, rfl, hGl⟩) | ⟨rfl, hRb, rfl, rfl, rfl, hRM, hσl⟩
+  rcases hg with (⟨rfl, rfl, rfl⟩ | ⟨rfl, hRb, rfl, hGl⟩) | ⟨rfl, hRb, rfl, rfl, rfl, hRM, -⟩ |
+    ⟨rfl, hRb, rfl, hRl⟩
   · exact ⟨Gst, hG, Or.inl (Or.inl ⟨rfl, rfl, rfl⟩)⟩
   · unfold readEnt at hG ⊢
     simp only [Bool.false_eq_true, ↓reduceIte] at hG ⊢
@@ -1362,15 +1307,17 @@ theorem tGE_readEntHi {M σl Rb Gb : Nat} {Rents Gents : List EntryM} {dR dG : B
         repeat' (first | split at hG)
         all_goals simp only [Option.some.injEq, reduceCtorEq] at hG
         all_goals subst hG; rfl
-      exact Or.inr ⟨hf, hRb, rfl, rfl, rfl, hRM, hσl⟩
+      exact Or.inr (Or.inl ⟨hf, hRb, rfl, rfl, rfl, hRM, by simp⟩)
+  · exfalso; omega
 
 /-- **Torn entries above `M` and `σ`'s next index**: where `G` takes them all, `R` does, and `tGE` holds. -/
-theorem tGE_readEntsHi {M σl Rb Gb : Nat} : ∀ (es : List EntryM) {Rents Gents : List EntryM} {dR dG : Bool}
-    {Gst : List EntryM × Bool}, (∀ e ∈ es, M + 1 < uint.nat e.Index' ∧ σl + 1 < uint.nat e.Index') →
-    tJ Rb (Rb + Rents.length) 0 σl → tGE M σl Rb Rents dR Gb Gents dG →
+theorem tGE_readEntsHi {M σl Rb Gb : Nat} (hMσ : M ≤ σl) : ∀ (es : List EntryM) {Rents Gents : List EntryM}
+    {dR dG : Bool} {Gst : List EntryM × Bool},
+    (∀ e ∈ es, M + 1 < uint.nat e.Index' ∧ σl + 1 < uint.nat e.Index') →
+    tJ Rb (Rb + Rents.length) 0 σl → tGE M (Rb + Rents.length) Rb Rents dR Gb Gents dG →
     es.foldlM (readEnt Gb) (Gents, dG) = some Gst →
     ∃ Rst, es.foldlM (readEnt Rb) (Rents, dR) = some Rst ∧ tJ Rb (Rb + Rst.1.length) 0 σl ∧
-      tGE M σl Rb Rst.1 Rst.2 Gb Gst.1 Gst.2
+      tGE M (Rb + Rst.1.length) Rb Rst.1 Rst.2 Gb Gst.1 Gst.2
   | [], _, _, _, _, _, _, hj, hg, hG => by
     simp only [List.foldlM_nil, Option.pure_def, Option.some.injEq] at hG ⊢; subst hG
     exact ⟨_, rfl, hj, hg⟩
@@ -1378,59 +1325,32 @@ theorem tGE_readEntsHi {M σl Rb Gb : Nat} : ∀ (es : List EntryM) {Rents Gents
     simp only [List.foldlM_cons, Option.bind_eq_bind] at hG ⊢
     obtain ⟨⟨G1e, G1d⟩, hG1, hG2⟩ := Option.bind_eq_some_iff.1 hG
     have he0 := he e (List.mem_cons.2 (Or.inl rfl))
-    obtain ⟨⟨R1e, R1d⟩, hR1, hg1⟩ := tGE_readEntHi he0.1 he0.2 hj hg hG1
+    obtain ⟨⟨R1e, R1d⟩, hR1, hg1⟩ := tGE_readEntHi he0.1 he0.2 hMσ hj hg hG1
     have hj1 := tJ_readEntHi hR1 he0.2 hj
     obtain ⟨R2, hR2, hj2, hg2⟩ :=
-      tGE_readEntsHi es (fun x hx => he x (List.mem_cons_of_mem _ hx)) hj1 hg1 hG2
+      tGE_readEntsHi hMσ es (fun x hx => he x (List.mem_cons_of_mem _ hx)) hj1 hg1 hG2
     exact ⟨R2, by rw [hR1, Option.bind_some]; exact hR2, hj2, hg2⟩
 
-/-- **A torn `Save` (no state) of entries above `M` and `σ`'s next index**: where `G` folds it, `R`
-does, with `T` and `tGRel` against the same `σ`. -/
-theorem tGRel_tornHi {M : Nat} {R G σ G' : StorContents} {dR dG dG' : Bool} {es : List EntryM}
-    (hT : tT R σ) (hg : tGRel M σ R G dR dG)
+/-- **A torn `Save` (no state) of entries above `M` and `σ`'s next index**, `M` at most `σ`'s last: where
+`G` folds it, `R` does, with `T` against the same `σ` and `tGR`. -/
+theorem tGR_tornHi {M : Nat} {R G σ G' : StorContents} {dR dG dG' : Bool} {es : List EntryM}
+    (hT : tT R σ) (hg : tGR M R G dR dG) (hMσ : M ≤ σ.last)
     (he : ∀ e ∈ es, M + 1 < uint.nat e.Index' ∧ σ.last + 1 < uint.nat e.Index')
     (hG : walFoldChkD G [.save ⟨W64 0, W64 0, W64 0⟩ es] dG = some (G', dG')) :
     ∃ R' dR', walFoldChkD R [.save ⟨W64 0, W64 0, W64 0⟩ es] dR = some (R', dR') ∧ tT R' σ ∧
-      tGRel M σ R' G' dR' dG' := by
+      tGR M R' G' dR' dG' := by
   rw [walFoldChkD_save1] at hG
   obtain ⟨Gst, hGst, hG⟩ := Option.map_eq_some_iff.1 hG
   simp only [Prod.mk.injEq] at hG
   obtain ⟨rfl, rfl⟩ := hG
   obtain ⟨hh, hb, hl, hj⟩ := hT
-  obtain ⟨Rst, hRst, hj', hg'⟩ := tGE_readEntsHi es he ⟨Nat.zero_le _, hl, hj⟩ hg.2 hGst
+  obtain ⟨Rst, hRst, hj', hg'⟩ := tGE_readEntsHi hMσ es he ⟨Nat.zero_le _, hl, hj⟩ hg.2 hGst
   refine ⟨{ R with hs := phsNext R.hs ⟨W64 0, W64 0, W64 0⟩, ents := Rst.1 }, Rst.2,
     by rw [walFoldChkD_save1, hRst]; rfl,
     ⟨by simp only [phsNext_zero, hh], tJ_readEntsHi (σb := σ.b) es hRst (fun e he' => (he e he').2) ⟨hb, hl, hj⟩⟩,
     by simp only [phsNext_zero, hg.1], hg'⟩
 
 /-! ## N2: the body from any start (packet "R3-29") -/
-
-/-- **`tGRel` without the discipline state**: the risky disjunct's `σ.last ≤ R.b` read as `R.last ≤ R.b`
-(equivalent under `tT R σ`, since a risky `R` is empty: `tGR_of_tGRel`, `tGRel_of_tGR`). -/
-def tGR (M : Nat) (R G : StorContents) (dR dG : Bool) : Prop :=
-  R.hs = G.hs ∧ tGE M R.last R.b R.ents dR G.b G.ents dG
-
-theorem tGR_of_tGRel {M : Nat} {σ R G : StorContents} {dR dG : Bool} (h : tGRel M σ R G dR dG) :
-    tGR M R G dR dG := by
-  obtain ⟨hh, hg⟩ := h
-  refine ⟨hh, ?_⟩
-  rcases hg with hg | ⟨h1, h2, h3, h4, h5, h6, -⟩
-  · exact Or.inl hg
-  · refine Or.inr ⟨h1, h2, h3, h4, h5, h6, ?_⟩
-    simp only [StorContents.last, h5, List.length_nil, Nat.add_zero, Nat.le_refl]
-
-theorem tGRel_of_tGR {M : Nat} {σ R G : StorContents} {dR dG : Bool} (hT : tT R σ) (h : tGR M R G dR dG) :
-    tGRel M σ R G dR dG := by
-  obtain ⟨hh, hg⟩ := h
-  refine ⟨hh, ?_⟩
-  rcases hg with hg | ⟨h1, h2, h3, h4, h5, h6, -⟩
-  · exact Or.inl hg
-  · refine Or.inr ⟨h1, h2, h3, h4, h5, h6, ?_⟩
-    have := hT.2.2.1
-    simp only [StorContents.last, h5, List.length_nil, Nat.add_zero] at this ⊢; exact this
-
-theorem tGR_refl (M : Nat) (R : StorContents) (d : Bool) : tGR M R R d d :=
-  ⟨rfl, Or.inl (Or.inl ⟨rfl, rfl, rfl⟩)⟩
 
 /-- **One operation, from any `R` with `T`**: it folds and keeps `T`. -/
 def tStepR (σ1 : StorContents) (o : WalOp) (σ2 : StorContents) : Prop :=
@@ -1447,7 +1367,7 @@ theorem tStep_save {σ1 σ2 : StorContents} {h : HardStateM} {es : List EntryM} 
     (hσ : walFoldChkFrom σ1 [.save h es] = some σ2) : tStepR σ1 (.save h es) σ2 ∧ tStepG M σ1 (.save h es) σ2 := by
   refine ⟨fun R dR hT => tT_save hσ hT dR, fun R dR G dG hT hg _ G' dG' hG => ?_⟩
   obtain ⟨R', dR', hR, hT'⟩ := tT_save hσ hT dR
-  exact ⟨R', dR', hR, hT', tGR_of_tGRel (tGRel_save hσ hT (tGRel_of_tGR hT hg) hR hG)⟩
+  exact ⟨R', dR', hR, hT', tGR_save hg hR hG⟩
 
 theorem tStep_own {σ1 : StorContents} {m : SnapshotMetadataM} {al : Bool} (M : Nat)
     (hσ : σ1.commit ≤ σ1.last) (hm : uint.nat m.Index' ≤ σ1.commit) :
@@ -1456,7 +1376,7 @@ theorem tStep_own {σ1 : StorContents} {m : SnapshotMetadataM} {al : Bool} (M : 
     fun R dR G dG hT hg hM G' dG' hG => ?_⟩
   rw [walFoldChkD_snap1] at hG; cases hG
   exact ⟨_, _, walFoldChkD_snap1 R m al dR, tT_own hT hm hσ,
-    tGR_of_tGRel (tGRel_own hT hσ hm (hM m al rfl) (tGRel_of_tGR hT hg))⟩
+    tGR_snap hg (hM m al rfl) (tT_commitLe hT hσ)⟩
 
 theorem tStep_recv {σ1 : StorContents} {m : SnapshotMetadataM} {al : Bool} (M : Nat)
     (hσ : σ1.commit ≤ σ1.last) (hl : σ1.last < uint.nat m.Index') :
@@ -1465,14 +1385,13 @@ theorem tStep_recv {σ1 : StorContents} {m : SnapshotMetadataM} {al : Bool} (M :
     fun R dR G dG hT hg hM G' dG' hG => ?_⟩
   rw [walFoldChkD_snap1] at hG; cases hG
   exact ⟨_, _, walFoldChkD_snap1 R m al dR, (tT_hi hT hl hσ).2.2,
-    tGR_of_tGRel (tGRel_recv hT hσ hl (hM m al rfl) (tGRel_of_tGR hT hg))⟩
+    tGR_snap hg (hM m al rfl) (tT_commitLe hT hσ)⟩
 
-theorem tStepG_tornHi {σ1 : StorContents} {es : List EntryM} {M : Nat}
+theorem tStepG_tornHi {σ1 : StorContents} {es : List EntryM} {M : Nat} (hMσ : M ≤ σ1.last)
     (he : ∀ e ∈ es, M + 1 < uint.nat e.Index' ∧ σ1.last + 1 < uint.nat e.Index') :
     tStepG M σ1 (.save ⟨W64 0, W64 0, W64 0⟩ es) σ1 := by
   intro R dR G dG hT hg _ G' dG' hG
-  obtain ⟨R', dR', hR, hT', hg'⟩ := tGRel_tornHi hT (tGRel_of_tGR hT hg) he hG
-  exact ⟨R', dR', hR, hT', tGR_of_tGRel hg'⟩
+  exact tGR_tornHi hT hg hMσ he hG
 
 /-- **The body against `G` from any position `j`** of `L` (at the commit `c`, `G`'s base `M`): where the
 records before `j` are kept, `R`'s fold reaches `j`, and from any `G` related to it there, where `G`'s fold
@@ -1585,17 +1504,20 @@ theorem tPair_disc {σ0 σ : StorContents} {B : WalHist} (hD : TDisc σ0 B σ) (
       (Or.inl hS1) hG1) rfl (Or.inl hS2) hG2
 
 /-- **What the body of an image gives against `G`** (packet "R3-29"): the image's commit is at least the
-round start's, and at every commit `c` at least the image's and every `M ≤ c`, `tPair` from the start. -/
+round start's, and at the image's commit `c` and every `M ≤ c`, `tPair` from the start. (Only the image's
+own commit: at a higher one a pending relation could meet a dropped tail's torn entries; the round's
+relation at other bases is `tGR_fold`'s, R3-38.) -/
 def tBody2 (σ0 : StorContents) (I' : WalHist) : Prop :=
   σ0.commit ≤ uint.nat (I'.foldl walHsStep σ0.hs).Commit' ∧
-    ∀ c, uint.nat (I'.foldl walHsStep σ0.hs).Commit' ≤ c → ∀ M, M ≤ c → ∃ σ, tPair M c σ0 I' σ
+    ∀ M, M ≤ uint.nat (I'.foldl walHsStep σ0.hs).Commit' →
+      ∃ σ, tPair M (uint.nat (I'.foldl walHsStep σ0.hs).Commit') σ0 I' σ
 
 theorem tBody2_full {σ0 σ : StorContents} {B : WalHist} (hD : TDisc σ0 B σ) (h0 : σ0.commit ≤ σ0.last) :
     tBody2 σ0 B := by
   obtain ⟨-, c0, -, -⟩ := tT_disc hD h0
   have hcs : uint.nat (B.foldl walHsStep σ0.hs).Commit' = σ.commit := by rw [tDisc_hs hD h0]; rfl
   unfold tBody2; rw [hcs]
-  exact ⟨c0, fun c hc M _ => ⟨σ, tPair_disc hD h0 M hc⟩⟩
+  exact ⟨c0, fun M _ => ⟨σ, tPair_disc hD h0 M (Nat.le_refl _)⟩⟩
 
 theorem tBody2_torn {σ0 σ1 σ2 : StorContents} {B : WalHist} {h : HardStateM} {es : List EntryM}
     (hD : TDisc σ0 B σ1) (h0 : σ0.commit ≤ σ0.last) (hd : tDSave σ1 h es σ2) (k : Nat) :
@@ -1606,9 +1528,9 @@ theorem tBody2_torn {σ0 σ1 σ2 : StorContents} {B : WalHist} {h : HardStateM} 
       σ1.commit := by
     simp only [List.foldl_append, List.foldl_cons, List.foldl_nil, walHsStep, phsNext_zero, tDisc_hs hD h0]; rfl
   unfold tBody2; rw [hcs]
-  refine ⟨c0, fun c hc M _ => ⟨τ, ?_⟩⟩
+  refine ⟨c0, fun M _ => ⟨τ, ?_⟩⟩
   obtain ⟨hS, hG⟩ := tStep_save M hτ
-  exact tPair_snoc (tPair_disc hD h0 M hc) rfl (Or.inl hS) hG
+  exact tPair_snoc (tPair_disc hD h0 M (Nat.le_refl _)) rfl (Or.inl hS) hG
 
 theorem tBody2_tail {σ0 σ1 : StorContents} {B : WalHist} {m : SnapshotMetadataM} {al : Bool}
     (hD : TDisc σ0 B σ1) (h0 : σ0.commit ≤ σ0.last) (hl : σ1.last < uint.nat m.Index') :
@@ -1617,15 +1539,16 @@ theorem tBody2_tail {σ0 σ1 : StorContents} {B : WalHist} {m : SnapshotMetadata
   have hcs : uint.nat ((B ++ [WalOpG.snap m al]).foldl walHsStep σ0.hs).Commit' = σ1.commit := by
     simp only [List.foldl_append, List.foldl_cons, List.foldl_nil, walHsStep, tDisc_hs hD h0]; rfl
   unfold tBody2; rw [hcs]
-  refine ⟨c0, fun c hc M _ => ?_⟩
-  by_cases hmc : uint.nat m.Index' ≤ c
+  refine ⟨c0, fun M _ => ?_⟩
+  by_cases hmc : uint.nat m.Index' ≤ σ1.commit
   · obtain ⟨hS, hG⟩ := tStep_recv (al := al) M c1 hl
-    exact ⟨_, tPair_snoc (tPair_disc hD h0 M hc) (by simp only [walKeep, decide_eq_true_eq]; omega)
-      (Or.inl hS) hG⟩
-  · exact ⟨_, tPair_snocDrop (tPair_disc hD h0 M hc) (by omega)⟩
+    exact ⟨_, tPair_snoc (tPair_disc hD h0 M (Nat.le_refl _))
+      (by simp only [walKeep, decide_eq_true_eq]; omega) (Or.inl hS) hG⟩
+  · exact ⟨_, tPair_snocDrop (tPair_disc hD h0 M (Nat.le_refl _)) (by omega)⟩
 
 /-- A received record then its `Save` torn (R3-28's correction 2: kept, the torn entries are the
-disciplined `Save`'s; dropped, they are above `M + 1` and `σ1`'s next index). -/
+disciplined `Save`'s; dropped, they are above `M + 1` and `σ1`'s next index, and `M` is at most the
+commit, so at most `σ1`'s last). -/
 theorem tBody2_tailTorn {σ0 σ1 σ2 : StorContents} {B : WalHist} {m : SnapshotMetadataM} {al : Bool}
     {h : HardStateM} {es : List EntryM} (hD : TDisc σ0 B σ1) (h0 : σ0.commit ≤ σ0.last)
     (hl : σ1.last < uint.nat m.Index') (hd : tDSave (walSaveSnap σ1 m) h es σ2)
@@ -1639,15 +1562,15 @@ theorem tBody2_tailTorn {σ0 σ1 σ2 : StorContents} {B : WalHist} {m : Snapshot
   have e : B ++ [WalOpG.snap m al, WalOpG.save ⟨W64 0, W64 0, W64 0⟩ (es.take k)] =
       (B ++ [.snap m al]) ++ [.save ⟨W64 0, W64 0, W64 0⟩ (es.take k)] := by simp
   rw [e]
-  refine ⟨c0, fun c hc M hM => ?_⟩
-  by_cases hmc : uint.nat m.Index' ≤ c
+  refine ⟨c0, fun M hM => ?_⟩
+  by_cases hmc : uint.nat m.Index' ≤ σ1.commit
   · obtain ⟨hS1, hG1⟩ := tStep_recv (al := al) M c1 hl
     obtain ⟨τ, hτ, -, -⟩ := tDSave_torn hd (walSaveSnap_commitLe m c1) k
     obtain ⟨hS2, hG2⟩ := tStep_save M hτ
-    exact ⟨τ, tPair_snoc (tPair_snoc (tPair_disc hD h0 M hc) (by simp only [walKeep, decide_eq_true_eq]; omega)
-      (Or.inl hS1) hG1) rfl (Or.inl hS2) hG2⟩
-  · refine ⟨σ1, tPair_snoc (tPair_snocDrop (tPair_disc hD h0 M hc) (by omega)) rfl
-      (Or.inr ⟨m, al, by simp, by omega⟩) (tStepG_tornHi fun e he => ?_)⟩
+    exact ⟨τ, tPair_snoc (tPair_snoc (tPair_disc hD h0 M (Nat.le_refl _))
+      (by simp only [walKeep, decide_eq_true_eq]; omega) (Or.inl hS1) hG1) rfl (Or.inl hS2) hG2⟩
+  · refine ⟨σ1, tPair_snoc (tPair_snocDrop (tPair_disc hD h0 M (Nat.le_refl _)) (by omega)) rfl
+      (Or.inr ⟨m, al, by simp, by omega⟩) (tStepG_tornHi (by omega) fun e he => ?_)⟩
     have := hes e (List.mem_of_mem_take he)
     constructor <;> omega
 
@@ -1723,9 +1646,9 @@ theorem tInvG_nil : tInvG [] := by
   exact ⟨walFresh, false, rfl, tGR_fresh false (by simp [walFresh, StorContents.b]) rfl⟩
 
 /-- **The step of `tInvG` over a round's body** (packet "R3-27": `k` inside `A`, then the body related;
-`k` past `A`, then a fresh `G` inside the body), for any commit at least the image's. -/
+`k` past `A`, then a fresh `G` inside the body), at the image's commit. -/
 theorem tGBody {A I' : WalHist} {σA : StorContents} (hG : tInvG A) (hinv : tInv A σA)
-    (hhs : σA.hs = walLastHS A) (hb : tBody2 σA I') {c : Nat} (hc : uint.nat (walLastHS (A ++ I')).Commit' ≤ c)
+    (hhs : σA.hs = walLastHS A) (hb : tBody2 σA I') {c : Nat} (hc : uint.nat (walLastHS (A ++ I')).Commit' = c)
     {k : Nat} {s : w64 × w64} (hk : k ≤ (A ++ I').length) (hsc : uint.nat s.1 ≤ c)
     (hM1 : ∀ m al, WalOpG.snap m al ∈ ((A ++ I').drop k).filter (walKeep c) → uint.nat m.Index' ≤ uint.nat s.1)
     (hM2 : ∀ m al, WalOpG.snap m al ∈ (A ++ I').take k → uint.nat m.Index' ≤ uint.nat s.1)
@@ -1739,7 +1662,8 @@ theorem tGBody {A I' : WalHist} {σA : StorContents} (hG : tInvG A) (hinv : tInv
   have hcA' : uint.nat (walLastHS A).Commit' = σA.commit := by rw [← hhs]; rfl
   rw [hcI] at hc
   have hcAc : uint.nat (walLastHS A).Commit' ≤ c := by omega
-  obtain ⟨σ, hP⟩ := hbody c hc (uint.nat s.1) hsc
+  obtain ⟨σ, hP⟩ := hbody (uint.nat s.1) (by omega)
+  rw [hc] at hP
   have hRA : ∀ R dR, walFoldChkD walFresh (A.filter (walKeep c)) false = some (R, dR) → tT R σA := by
     intro R dR hR
     obtain ⟨-, hA⟩ := hinv c hcAc
@@ -1797,24 +1721,6 @@ theorem tGBody {A I' : WalHist} {σA : StorContents} (hG : tInvG A) (hinv : tInv
       rw [← List.filter_append, List.take_append_drop]
     rw [e, ← List.append_assoc, walFoldChkD_append, hAj, Option.bind_some]; exact hR'
 
-theorem tInvG_step {A I' : WalHist} {σA : StorContents} (hG : tInvG A) (hinv : tInv A σA)
-    (hhs : σA.hs = walLastHS A) (hb : tBody2 σA I') : tInvG (A ++ I') :=
-  fun _ hc _ _ hk hsc hM1 hM2 _ _ hGf => tGBody hG hinv hhs hb hc hk hsc hM1 hM2 hGf
-
-/-- **Every reached restart satisfies `tInvG`.** -/
-theorem Reach.invG {A : WalHist} {σA : StorContents} (h : Reach A σA) : tInvG A := by
-  induction h with
-  | nil => exact tInvG_nil
-  | @restart A B I σA σ σI n hA hn hD hI hb hr ih =>
-    obtain ⟨hinv, h0, hhs⟩ := hA.inv
-    obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hn hI
-    exact tInvG_step ih hinv hhs (tBody2_img hD h0 hI')
-  | @restartT A B I σA σ σI n m al hA hn hD hl hI hb hr ih =>
-    obtain ⟨hinv, h0, hhs⟩ := hA.inv
-    rw [List.append_assoc] at hI
-    obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hn hI
-    exact tInvG_step ih hinv hhs (tBody2_imgT hD h0 hl hI')
-
 /-- **`ReadAll`'s start bounds the records before its position** (`tLemmaA`'s first half): from
 `k ≤ walOpenPos I s.1`, every record of `I.take k` is below `s.1`. -/
 theorem tReadAt_M2 {I : WalHist} {k : Nat} {s : w64 × w64} (hk : k ≤ walOpenPos I s.1)
@@ -1861,93 +1767,25 @@ theorem tReadAt_M1 {I : WalHist} {k : Nat} {s : w64 × w64} (hs : some s = walNe
     refine List.mem_append_right _ (List.mem_filterMap.2 ⟨_, hm1, ?_⟩)
     simp only [hm2, ↓reduceIte]
 
-/-- **N2 (R3-21): an image at the mark `ReadAll` succeeds on has a read** (packet "R3-27"/"R3-29": the
-round start's `tInvG`, `Reach.invG`, then the image's body against the fixed-base fold, `tGBody`; `ReadAll`'s
-start gives `M = s.1 ≤ c_I` and the records' bounds, `tReadAt_M1`/`tReadAt_M2`). -/
-theorem tSim_readOk {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
-    (hmax : ¬ walHasMaxIdx I) {cut : Nat} {s : w64 × w64} {σ' : StorContents} (hok : walReadAllOk I cut s σ') :
-    ∃ σ, walRead I = some σ := by
-  have hnd := walImg_noDrop hs.noDrop hI
-  obtain ⟨k, -, hk, hs', hat⟩ := hok
-  obtain ⟨hsc, hM1⟩ := tReadAt_M1 hs'
-  rw [walLive_noDrop (walNoDrop_drop hnd k)] at hM1
-  unfold walReadAt at hat
-  rw [walLive_noDrop (walNoDrop_drop hnd k)] at hat
-  have hM2 := tReadAt_M2 hk hmax
-  have hkI : k ≤ I.length := Nat.le_trans hk (walOpenPos_le_length I s.1)
-  obtain ⟨dG, hGf⟩ := walFoldChkD_of_from (show walFoldChkFrom (tG0 I k s)
-    ((I.drop k).filter (walKeep (uint.nat (walLastHS I).Commit'))) false = some σ' from hat)
-  have key : ∀ {A I' : WalHist} {σA : StorContents}, I = A ++ I' → Reach A σA → tBody2 σA I' →
-      ∃ σ, walRead I = some σ := by
-    intro A I' σA hI hR hb
-    subst hI
-    obtain ⟨hinv, -, hhs⟩ := hR.inv
-    obtain ⟨R, dR, hR', -⟩ := tGBody hR.invG hinv hhs hb (Nat.le_refl _) hkI hsc hM1 hM2 hGf
-    refine ⟨R, ?_⟩
-    unfold walRead; rw [walLive_noDrop hnd]
-    exact walFoldChkD_from hR'
-  rcases hs with ⟨σ0, A, B, σA, rfl, hA, hR, hD⟩ | ⟨H0, σ0, m, al, rfl, ⟨A, B, σA, rfl, hA, hR, hD⟩, hl⟩
-  · obtain ⟨-, h0, -⟩ := hR.inv
-    obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hA hI
-    exact key rfl hR (tBody2_img hD h0 hI')
-  · obtain ⟨-, h0, -⟩ := hR.inv
-    rw [List.append_assoc] at hI
-    obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hA hI
-    exact key rfl hR (tBody2_imgT hD h0 hl hI')
+/-! ## (R3-38) Reached restarts with drop records: the live view
 
-/-- **A restart from an image whose restart read succeeds** starts the discipline again from that read,
-at the image's length. -/
-theorem tSim_restartRead {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
-    {σ : StorContents} (hr : walRead I = some σ) : walReadsBack I ∧ tSimAt I I.length σ := by
-  have hb : walReadsBack I := ⟨tSim_commitLe hs hI hr, σ, hr⟩
-  refine ⟨hb, I, [], σ, by simp, Nat.le_refl _, ?_, .nil _⟩
-  rcases hs with ⟨σ0, A, B, σA, rfl, hA, hR, hD⟩ | ⟨H0, σ0, m, al, rfl, ⟨A, B, σA, rfl, hA, hR, hD⟩, hl⟩
-  · exact .restart hR hA hD hI hb hr
-  · exact .restartT hR hA hD hl hI hb hr
+The tester's restart appends its drop record (`tRestartHist`, `RestartPure.lean`; `Reach`'s constructors end
+at `walRestartHist`), so the reached restarts of a later round hold drop records. These lemmas carry the
+drop-free results over to a history through its live view (`walLive`): the reads and `walCommitLe` depend
+only on it (`walRead_live`, `walCommitLe_live`), a drop-free tail appends to it (`walLive_append_noDrop`), and
+the restart's drop record leaves the kept part (`walLive_snoc_drop`).
 
-/-- **`tReadsBackOk` of every image at the mark.** -/
-theorem tSim_readsBack {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
-    (hmax : ¬ walHasMaxIdx I) :
-    ∀ cut s σ', walReadAllOk I cut s σ' → walReadsBack I := by
-  intro cut s σ' hok
-  obtain ⟨σ, hr⟩ := tSim_readOk hs hI hmax hok
-  exact (tSim_restartRead hs hI hr).1
-
-/-- **A restart from an image `ReadAll` succeeds on** starts the discipline again from the image's read,
-at the image's length. -/
-theorem tSim_restart {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
-    (hmax : ¬ walHasMaxIdx I) {cut : Nat} {s : w64 × w64} {σ' : StorContents} (hok : walReadAllOk I cut s σ') :
-    ∃ σR, walRead I = some σR ∧ walReadsBack I ∧ tSimAt I I.length σR := by
-  obtain ⟨σ, hr⟩ := tSim_readOk hs hI hmax hok
-  obtain ⟨h1, h2⟩ := tSim_restartRead hs hI hr
-  exact ⟨σ, hr, h1, h2⟩
-
-
-/-! ## (R3-38) Toward reached restarts with drop records: the live view
-
-The tester's restart appends its drop record (`tRestartHist`, `RestartPure.lean`), so the reached restarts
-of a later round hold drop records, which `Reach`/`tSim` above do not yet admit (`Reach.noDrop`). These
-lemmas carry the drop-free results over to a history through its live view (`walLive`): the reads and
-`walCommitLe` depend only on it (`walRead_live`, `walCommitLe_live`), a drop-free tail appends to it
-(`walLive_append_noDrop`), and the restart's drop record leaves the kept part (`walLive_snoc_drop`), on
-which the invariant holds again (`tInv_keptPart`).
-
-**`tInvG` does not carry over the same way** (2026-11-30, worked by hand; this is why `Reach` has no drop
-constructor yet). `tInvG (walLive (I ++ [.drop (walLastHS I)]))` is false for a reached `I`: from `[]`, the
-discipline `recv 3, Save(c3,[4]), recv 5, Save(c5,[6,7])`, imaged with the last `Save` torn (`hs` zero, both
-entries kept), gives `I = [snap 3, save(c3,[4]), snap 5, save0([6,7])]`, which reads back (`R = (c3, b3, [4])`,
-flag on, so the torn `6, 7` are dropped by the flag) and needs a drop (`5 > 3`). Its live view is
-`F = [snap 3, save(c3,[4]), save0([6,7])]`. At `c = 5`, `k = 0`, `M = s.1 = 5` (premises M1/M2 hold), `G`
-from `tG0 F 0 s` is `(c3, b5, [6,7])` (the record `3` below the base, `4` resets, `6, 7` taken) with its flag
-off, `R` is unchanged, and `tGR 5 R G` fails: not merged, `G.last = 7 > max 5 R.last`, `R.ents ≠ []`. The
-query is realized (round 2: `recv 5, Save(c5,[])`, `ReadAll` at `k = 0`, `s = (5, _)`), but there N2 holds:
-`G` is reset at the second record `5` (at its base, the commit below it). What fails is the round-level
-relation, not N2: the drop leaves orphaned torn entries above `M` that `R` dropped by its flag and `G` takes.
-The candidate fix (unchecked): a third disjunct of `tGE`, "pending": `dG = false ∧ R.b ≤ M ∧ G.b = M ∧
-R.last < M` (`G.ents` free). It is self-limiting: in a body, `tT R σ` gives `σ.commit ≤ σ.last ≤ R.last`, so
-the discipline reaches a commit `≥ M` only through an entry `≤ M` (resets `G`) or a received record `= M`
-(merges), and a torn tail (case 4 of packet R3-27) cannot start from it at the image's own commit. Every
-`tGE`/`tGRel` step lemma above then needs the case. -/
+**`tInvG` with drops** (2026-11-30). With R3-29's `tGE` (merged, non-risky, risky), `tInvG (walLive (I ++
+[.drop (walLastHS I)]))` was false for a reached `I`: from `[]`, the discipline `recv 3, Save(c3,[4]), recv 5,
+Save(c5,[6,7])`, imaged with the last `Save` torn (`hs` zero, both entries kept), gives `I = [snap 3,
+save(c3,[4]), snap 5, save0([6,7])]`, which reads back (`R = (c3, b3, [4])`, flag on, so the torn `6, 7` are
+dropped by the flag) and needs a drop (`5 > 3`). Its live view is `F = [snap 3, save(c3,[4]), save0([6,7])]`.
+At `c = 5`, `k = 0`, `M = s.1 = 5`, `G` from `tG0 F 0 s` is `(c3, b5, [6,7])` with its flag off, and `tGR 5 R
+G` failed: not merged, `G.last = 7 > max 5 R.last`, `R.ents ≠ []`. The fix: `tGE`'s fourth case, pending
+(`dG = false ∧ R.b ≤ M ∧ G.b = M ∧ R.last < M`), which this `G` meets (`3 ≤ 5`, `G.b = 5`, `4 < 5`). The
+round-start invariants are now proved from the restart's read alone (the section after this one), and
+`tPair` runs only at the image's own commit, where pending meets neither a record at `M` within the commit
+nor a dropped tail's torn entries. -/
 
 theorem walNoDrop_live : ∀ (H : WalHist), walNoDrop (walLive H)
   | [] => fun h hm => by simp [walLive] at hm
@@ -2083,6 +1921,282 @@ theorem tBody_commitLe_live {A I' : WalHist} {σA σ : StorContents} (hinv : tIn
   have h := tBody_commitLe hinv (by rw [walLastHS_walLive]; exact hhs) hb0
     (walNoDrop_append (walNoDrop_live A) hnd) hr'
   rw [← walCommitLe_live, ← hL, walCommitLe_live]; exact h
+
+/-! ## (R3-38) Reached restarts with drop records
+
+A reached restart's live view keeps no record above its commit (`tLiveLe`): the restart's drop record
+removes those of the image (`walLive_snoc_drop`), and without one the image's body has none (it is after
+the image's last drop record, `walNeedsDrop_of_tail`) while the round start's live view has none above
+its own, lower, commit. So at every commit at least the restart's, its kept live records are its live
+view, and the round-start invariants follow from its read alone: `tInv` (`tInv_of_read`) and `tInvG`
+(`tInvG_of_read`: from any position, the fixed-base fold and the read's are related by `tGR_fold`, since
+both succeed and the read's commit is at most its last on every prefix, whatever the base `M`).
+
+The counterexample of the live-view section (`F = [snap 3, save(c3,[4]), save0([6,7])]`, `R = (c3, b3,
+[4])` with its flag on, `G = (c3, b5, [6,7])` with its flag off at `M = 5`) is the pending case of `tGE`:
+`G`'s flag off, `R.b = 3 ≤ 5`, `G.b = 5`, `R.last = 4 < 5`. In the next round's body (`tPair`, at the
+image's own commit `c ≥ M`) the discipline's commit reaches `M` only through an entry at most `M`
+(resetting `G`, non-risky) or a record at `M` (merged): `tGR_snap` at `M ≤ R.commit ≤ R.last` excludes
+pending, and a dropped tail's torn entries come only at `M ≤ σ.commit ≤ σ.last ≤ R.last`
+(`tGE_readEntHi`'s `hMσ`). -/
+
+/-- **No live record above the commit.** -/
+def tLiveLe (A : WalHist) : Prop :=
+  ∀ m al, WalOpG.snap m al ∈ walLive A → uint.nat m.Index' ≤ uint.nat (walLastHS A).Commit'
+
+theorem filterKeep_of_le {F : WalHist} {c : Nat} (hnd : walNoDrop F)
+    (h : ∀ m al, WalOpG.snap m al ∈ F → uint.nat m.Index' ≤ c) : F.filter (walKeep c) = F := by
+  rw [List.filter_eq_self]
+  intro o ho
+  cases o with
+  | save _ _ => rfl
+  | drop h' => exact absurd ho (hnd h')
+  | snap m al => simp only [walKeep, decide_eq_true_eq]; exact h m al ho
+
+/-- **`tInv` from a read**: a drop-free history with no record above its commit whose fold succeeds with
+commit ≤ last on every prefix. -/
+theorem tInv_of_read {F : WalHist} {σ : StorContents} (hnd : walNoDrop F)
+    (hle : ∀ m al, WalOpG.snap m al ∈ F → uint.nat m.Index' ≤ uint.nat (walLastHS F).Commit')
+    (hcl : walCommitLeFrom walFresh F) (hr : walFoldChkFrom walFresh F = some σ) : tInv F σ := by
+  intro c hc
+  rw [filterKeep_of_le hnd (fun m al hm => Nat.le_trans (hle m al hm) hc)]
+  obtain ⟨d, hd⟩ := walFoldChkD_of_from hr
+  exact ⟨hcl, Or.inr ⟨σ, d, hd, tT_refl _⟩⟩
+
+/-- **`tInvG` from a read** (R3-38): as `tInv_of_read`; from position `k`, the read's fold there is related
+to the fresh fixed-base fold (`tGR_fresh`), and on to the end (`tGR_fold`). -/
+theorem tInvG_of_read {F : WalHist} {σ : StorContents} (hnd : walNoDrop F)
+    (hle : ∀ m al, WalOpG.snap m al ∈ F → uint.nat m.Index' ≤ uint.nat (walLastHS F).Commit')
+    (hcl : walCommitLeFrom walFresh F) (hr : walFoldChkFrom walFresh F = some σ) : tInvG F := by
+  intro c hc k s _ _ hM1 hM2 G dG hGf
+  have hF : ∀ L : WalHist, L.Sublist F → L.filter (walKeep c) = L := fun L hL =>
+    filterKeep_of_le (fun h hm => hnd h (hL.subset hm))
+      (fun m al hm => Nat.le_trans (hle m al (hL.subset hm)) hc)
+  rw [hF _ (List.drop_sublist k F)] at hGf hM1
+  rw [hF F (List.Sublist.refl F)]
+  obtain ⟨dR, hRD0⟩ := walFoldChkD_of_from hr
+  have hsplit := List.take_append_drop k F
+  have hRD := hRD0
+  rw [← hsplit, walFoldChkD_append] at hRD
+  cases hK : walFoldChkD walFresh (F.take k) false with
+  | none => rw [hK] at hRD; cases hRD
+  | some p =>
+    obtain ⟨Rk, dk⟩ := p
+    rw [hK, Option.bind_some] at hRD
+    have hKF := walFoldChkD_from hK
+    have hRkb : Rk.b ≤ uint.nat s.1 :=
+      walFoldChkFrom_b_le hM2 (by simp [walFresh, StorContents.b]) hKF
+    have hRkh : Rk.hs = (tG0 F k s).hs := by
+      show Rk.hs = walLastHS (F.take k)
+      rw [walFoldChkFrom_hs hKF, walLastHS_eq]; rfl
+    have hcl' : walCommitLeFrom Rk (F.drop k) dk := by
+      have hcl2 := hcl
+      rw [← hsplit] at hcl2; exact walCommitLeFrom_append hcl2 hK
+    exact ⟨σ, dR, hRD0, tGR_fold (F.drop k) hM1 hcl' (tGR_fresh dk hRkb hRkh) hRD hGf⟩
+
+/-- `walNeedsDrop` sees a record above the commit in a drop-free tail. -/
+theorem walNeedsDrop_of_tail {A I' : WalHist} (hI' : walNoDrop I') {m : SnapshotMetadataM} {al : Bool}
+    (hm : WalOpG.snap m al ∈ I') (hlt : uint.nat (walLastHS (A ++ I')).Commit' < uint.nat m.Index') :
+    walNeedsDrop (A ++ I') = true := by
+  unfold walNeedsDrop walNeedsDropFrom
+  rw [List.drop_zero, List.reverse_append, List.takeWhile_append_of_pos]
+  · rw [List.any_append, Bool.or_eq_true]
+    left
+    rw [List.any_eq_true]
+    exact ⟨_, List.mem_reverse.2 hm, by simp [hlt]⟩
+  · intro o ho
+    cases o with
+    | drop h => exact absurd (List.mem_reverse.1 ho) (hI' h)
+    | save _ _ => rfl
+    | snap _ _ => rfl
+
+/-- **The restart's history keeps no live record above its commit.** -/
+theorem tLiveLe_restart {A I' : WalHist} (hA : tLiveLe A) (hI' : walNoDrop I')
+    (hc : uint.nat (walLastHS A).Commit' ≤ uint.nat (walLastHS (A ++ I')).Commit') :
+    tLiveLe (walRestartHist (A ++ I')) := by
+  unfold walRestartHist
+  split
+  · intro m al hm
+    rw [walLive_snoc_drop] at hm
+    rw [walLastHS_snoc_drop]
+    have := (List.mem_filter.1 hm).2
+    simpa [walKeep] using this
+  · rename_i hnd
+    intro m al hm
+    rw [walLive_append_noDrop A hI'] at hm
+    rcases List.mem_append.1 hm with hm | hm
+    · exact Nat.le_trans (hA m al hm) hc
+    · refine Nat.le_of_not_lt fun hlt => hnd ?_
+      exact walNeedsDrop_of_tail hI' hm hlt
+
+theorem walReadsBack_nil : walReadsBack ([] : WalHist) := by
+  refine ⟨fun k τ' hk => ?_, walFresh, rfl⟩
+  simp only [walLive, List.filter_nil, List.take_nil, walFoldChkFrom, Option.some.injEq] at hk
+  subst hk; simp [walFresh, StorContents.commit, StorContents.last]
+
+/-- **What a reached restart is**: it reads back with its read, keeps no live record above its commit,
+and its read has commit ≤ last and its hard state. -/
+theorem Reach.facts {A : WalHist} {σA : StorContents} (h : Reach A σA) :
+    walReadsBack A ∧ walRead A = some σA ∧ tLiveLe A ∧ σA.commit ≤ σA.last ∧ σA.hs = walLastHS A := by
+  have step : ∀ {A B I : WalHist} {σA σI : StorContents} {n : Nat}, A.length ≤ n →
+      walReadsBack A ∧ walRead A = some σA ∧ tLiveLe A ∧ σA.commit ≤ σA.last ∧ σA.hs = walLastHS A →
+      walNoDrop B → (∀ I', walImg B 0 I' → tBody σA I') → walImg (A ++ B) n I → walReadsBack I →
+      walRead I = some σI →
+      walReadsBack (walRestartHist I) ∧ walRead (walRestartHist I) = some σI ∧ tLiveLe (walRestartHist I) ∧
+        σI.commit ≤ σI.last ∧ σI.hs = walLastHS (walRestartHist I) := by
+    intro A B I σA σI n hn ih hndB hbody hI hb hr
+    obtain ⟨-, -, hle, -, hhs⟩ := ih
+    obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hn hI
+    obtain ⟨σ', -, hcI, hcA, -⟩ := hbody I' hI'
+    have hc : uint.nat (walLastHS A).Commit' ≤ uint.nat (walLastHS (A ++ I')).Commit' := by
+      have e : uint.nat (walLastHS (A ++ I')).Commit' = uint.nat (I'.foldl walHsStep σA.hs).Commit' := by
+        rw [walLastHS_eq, List.foldl_append, ← walLastHS_eq, ← hhs]
+      have e2 : uint.nat (walLastHS A).Commit' = σA.commit := by rw [← hhs]; rfl
+      omega
+    have hfin : walReadsBack (walRestartHist (A ++ I')) ∧ walRead (walRestartHist (A ++ I')) = some σI ∧
+        walLastHS (walRestartHist (A ++ I')) = walLastHS (A ++ I') := by
+      unfold walRestartHist; split
+      · exact ⟨(walReadsBack_snoc_drop _).2 hb, by rw [walRead_snoc_drop]; exact hr, walLastHS_snoc_drop _ _⟩
+      · exact ⟨hb, hr, rfl⟩
+    exact ⟨hfin.1, hfin.2.1, tLiveLe_restart hle (walImg_noDrop hndB hI') hc, walReadsBack_commitLe hb hr,
+      by rw [hfin.2.2]; exact walRead_hs hr⟩
+  induction h with
+  | nil =>
+    refine ⟨walReadsBack_nil, rfl, fun m al hm => by simp [walLive] at hm, ?_, rfl⟩
+    simp [walFresh, StorContents.commit, StorContents.last]
+  | @restart A B I σA σ σI n hA hn hD hI hb hr ih =>
+    have h0 := ih.2.2.2.1
+    exact step hn ih hD.noDrop (fun I' hI' => tBody_img hD h0 hI') hI hb hr
+  | @restartT A B I σA σ σI n m al hA hn hD hl hI hb hr ih =>
+    have h0 := ih.2.2.2.1
+    rw [List.append_assoc] at hI
+    exact step hn ih (walNoDrop_append hD.noDrop (by intro x hm; simp at hm))
+      (fun I' hI' => tBody_imgT hD h0 hl hI') hI hb hr
+
+theorem Reach.read {A : WalHist} {σA : StorContents} (h : Reach A σA) :
+    walReadsBack A ∧ walRead A = some σA :=
+  ⟨h.facts.1, h.facts.2.1⟩
+
+/-- A reached restart's live view: drop-free, no record above its commit, its fold the read with commit ≤
+last on every prefix. -/
+theorem Reach.live {A : WalHist} {σA : StorContents} (h : Reach A σA) :
+    walNoDrop (walLive A) ∧
+      (∀ m al, WalOpG.snap m al ∈ walLive A → uint.nat m.Index' ≤ uint.nat (walLastHS (walLive A)).Commit') ∧
+      walCommitLeFrom walFresh (walLive A) ∧ walFoldChkFrom walFresh (walLive A) = some σA := by
+  obtain ⟨hb, hr, hle, -, -⟩ := h.facts
+  have hnd := walNoDrop_live A
+  have hF := filterKeep_of_le hnd hle
+  refine ⟨hnd, by rw [walLastHS_walLive]; exact hle, ?_, ?_⟩
+  · have := hb.1; unfold walCommitLe at this; rw [hF] at this; exact this
+  · unfold walRead at hr; rw [hF] at hr; exact hr
+
+/-- **Every reached restart satisfies the invariant** on its live view, with commit ≤ last and its hard
+state. -/
+theorem Reach.inv {A : WalHist} {σA : StorContents} (h : Reach A σA) :
+    tInv (walLive A) σA ∧ σA.commit ≤ σA.last ∧ σA.hs = walLastHS A := by
+  obtain ⟨hnd, hle, hcl, hr⟩ := h.live
+  exact ⟨tInv_of_read hnd hle hcl hr, h.facts.2.2.2.1, h.facts.2.2.2.2⟩
+
+/-- **Every reached restart satisfies `tInvG`** on its live view. -/
+theorem Reach.invG {A : WalHist} {σA : StorContents} (h : Reach A σA) : tInvG (walLive A) := by
+  obtain ⟨hnd, hle, hcl, hr⟩ := h.live
+  exact tInvG_of_read hnd hle hcl hr
+
+/-- **N1 (R3-21): an image at the mark whose read succeeds has `walCommitLe`** (the round start's
+`Reach.inv` on its live view, then the image's body, `tBody_commitLe_live`). -/
+theorem tSim_commitLe {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
+    {σ : StorContents} (hr : walRead I = some σ) : walCommitLe I := by
+  rcases hs with ⟨σ0, A, B, σA, rfl, hA, hR, hD⟩ | ⟨H0, σ0, m, al, rfl, ⟨A, B, σA, rfl, hA, hR, hD⟩, hl⟩
+  · obtain ⟨hinv, h0, hhs⟩ := hR.inv
+    obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hA hI
+    exact tBody_commitLe_live hinv hhs (tBody_img hD h0 hI') (walImg_noDrop hD.noDrop hI') hr
+  · obtain ⟨hinv, h0, hhs⟩ := hR.inv
+    rw [List.append_assoc] at hI
+    obtain ⟨I', rfl, hI'⟩ := walImg_append_mark hA hI
+    exact tBody_commitLe_live hinv hhs (tBody_imgT hD h0 hl hI')
+      (walImg_noDrop (walNoDrop_append hD.noDrop (by intro x hm; simp at hm)) hI') hr
+
+/-- **N2 (R3-21): an image at the mark `ReadAll` succeeds on has a read** (packets "R3-27"/"R3-29": the
+round start's `tInvG` on its live view, `Reach.invG`, then the image's body against the fixed-base fold,
+`tGBody`; `ReadAll`'s position `k` in the image is the position of the live part before it in the image's
+live view, R3-38). -/
+theorem tSim_readOk {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
+    (hmax : ¬ walHasMaxIdx I) {cut : Nat} {s : w64 × w64} {σ' : StorContents} (hok : walReadAllOk I cut s σ') :
+    ∃ σ, walRead I = some σ := by
+  obtain ⟨k, -, hk, hs', hat⟩ := hok
+  obtain ⟨hsc, hM1⟩ := tReadAt_M1 hs'
+  have hM2 := tReadAt_M2 hk hmax
+  have hsplit : walLive I = walLiveP (I.drop k) (I.take k) ++ walLive (I.drop k) := by
+    conv => lhs; rw [← List.take_append_drop k I]
+    exact walLive_append _ _
+  have hdrop : (walLive I).drop (walLiveP (I.drop k) (I.take k)).length = walLive (I.drop k) := by
+    rw [hsplit, List.drop_left]
+  have htake : (walLive I).take (walLiveP (I.drop k) (I.take k)).length = walLiveP (I.drop k) (I.take k) := by
+    rw [hsplit, List.take_left]
+  have hk' : (walLiveP (I.drop k) (I.take k)).length ≤ (walLive I).length := by rw [hsplit]; simp
+  have hg0 : tG0 (walLive I) (walLiveP (I.drop k) (I.take k)).length s = tG0 I k s := by
+    simp only [tG0, htake, walLastHS_eq, walHsStep_walLiveP]
+  have hM2' : ∀ m al, WalOpG.snap m al ∈ (walLive I).take (walLiveP (I.drop k) (I.take k)).length →
+      uint.nat m.Index' ≤ uint.nat s.1 := by
+    rw [htake]; exact fun m al hm => hM2 m al (walLiveP_mem hm)
+  have hcL : uint.nat (walLastHS (walLive I)).Commit' = uint.nat (walLastHS I).Commit' := by
+    rw [walLastHS_walLive]
+  rw [← hdrop, ← hcL] at hM1
+  rw [← hcL] at hsc
+  obtain ⟨dG, hGf⟩ := walFoldChkD_of_from (show walFoldChkFrom (tG0 (walLive I)
+      (walLiveP (I.drop k) (I.take k)).length s) (((walLive I).drop (walLiveP (I.drop k) (I.take k)).length).filter
+      (walKeep (uint.nat (walLastHS (walLive I)).Commit'))) false = some σ' by
+    rw [hg0, hdrop, hcL]; exact hat)
+  have key : ∀ {A I' : WalHist} {σA : StorContents}, walLive I = walLive A ++ I' → Reach A σA →
+      tBody2 σA I' → ∃ σ, walRead I = some σ := by
+    intro A I' σA hL hR hb
+    obtain ⟨hinv, -, hhs⟩ := hR.inv
+    rw [hL] at hk' hsc hM1 hM2' hGf
+    obtain ⟨R, dR, hR', -⟩ := tGBody hR.invG hinv (by rw [walLastHS_walLive]; exact hhs) hb rfl hk' hsc
+      hM1 hM2' hGf
+    refine ⟨R, ?_⟩
+    unfold walRead
+    rw [← hcL, hL]
+    exact walFoldChkD_from hR'
+  rcases hs with ⟨σ0, A, B, σA, rfl, hA, hR, hD⟩ | ⟨H0, σ0, m, al, rfl, ⟨A, B, σA, rfl, hA, hR, hD⟩, hl⟩
+  · obtain ⟨-, h0, -⟩ := hR.inv
+    obtain ⟨I', hIe, hI'⟩ := walImg_append_mark hA hI
+    exact key (by rw [hIe, walLive_append_noDrop A (walImg_noDrop hD.noDrop hI')]) hR
+      (tBody2_img hD h0 hI')
+  · obtain ⟨-, h0, -⟩ := hR.inv
+    rw [List.append_assoc] at hI
+    obtain ⟨I', hIe, hI'⟩ := walImg_append_mark hA hI
+    exact key (by rw [hIe, walLive_append_noDrop A
+      (walImg_noDrop (walNoDrop_append hD.noDrop (by intro x hm; simp at hm)) hI')]) hR (tBody2_imgT hD h0 hl hI')
+
+/-- **A restart from an image whose restart read succeeds** starts the discipline again from that read,
+at the restart history's length (the image, its drop record appended when one is pending). -/
+theorem tSim_restartRead {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
+    {σ : StorContents} (hr : walRead I = some σ) :
+    walReadsBack I ∧ tSimAt (walRestartHist I) (walRestartHist I).length σ := by
+  have hb : walReadsBack I := ⟨tSim_commitLe hs hI hr, σ, hr⟩
+  refine ⟨hb, walRestartHist I, [], σ, by simp, Nat.le_refl _, ?_, .nil _⟩
+  rcases hs with ⟨σ0, A, B, σA, rfl, hA, hR, hD⟩ | ⟨H0, σ0, m, al, rfl, ⟨A, B, σA, rfl, hA, hR, hD⟩, hl⟩
+  · exact .restart hR hA hD hI hb hr
+  · exact .restartT hR hA hD hl hI hb hr
+
+/-- **`tReadsBackOk` of every image at the mark.** -/
+theorem tSim_readsBack {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
+    (hmax : ¬ walHasMaxIdx I) :
+    ∀ cut s σ', walReadAllOk I cut s σ' → walReadsBack I := by
+  intro cut s σ' hok
+  obtain ⟨σ, hr⟩ := tSim_readOk hs hI hmax hok
+  exact (tSim_restartRead hs hI hr).1
+
+/-- **A restart from an image `ReadAll` succeeds on** starts the discipline again from the image's read,
+at the restart history's length. -/
+theorem tSim_restart {H : WalHist} {n : Nat} (hs : tSim H n) {I : WalHist} (hI : walImg H n I)
+    (hmax : ¬ walHasMaxIdx I) {cut : Nat} {s : w64 × w64} {σ' : StorContents} (hok : walReadAllOk I cut s σ') :
+    ∃ σR, walRead I = some σR ∧ walReadsBack I ∧ tSimAt (walRestartHist I) (walRestartHist I).length σR := by
+  obtain ⟨σ, hr⟩ := tSim_readOk hs hI hmax hok
+  obtain ⟨h1, h2⟩ := tSim_restartRead hs hI hr
+  exact ⟨σ, hr, h1, h2⟩
+
 
 end pure
 

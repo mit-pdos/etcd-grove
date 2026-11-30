@@ -88,18 +88,20 @@ theorem tResumeLast_eq (l : List TEnt) (x : w64) :
     | nil => rfl
     | cons b l => simp [List.getLast?_eq_getLast (List.cons_ne_nil b l)]
 
-/-- **After a restart, the member's fields are the disciplined history's fold**: the image read,
-disciplined from its own read (`ReadsBack.tSim_restartRead`), with `resume`'s fields. -/
+/-- **After a restart, the member's fields are the disciplined history's fold**: the image read, its drop
+record appended when one is pending (`tRestartHist`), disciplined from its own read
+(`ReadsBack.tSim_restartRead`), with `resume`'s fields. -/
 theorem tRestart_sim {o : TOracle} {cd : TCand} {d : WalDur} {img : List TOp} {c : TContents}
     (hok : tCandOk o cd d) (hI : d.H.map WalOpG.toM = img.map absOp) (hr : tRead img = some c) :
-    tSim (img.map absOp) img.length ∧ ∃ σ, tSimAt (img.map absOp) img.length σ ∧
+    tSim ((tRestartHist img).map absOp) (tRestartHist img).length ∧
+      ∃ σ, tSimAt ((tRestartHist img).map absOp) (tRestartHist img).length σ ∧
       σ.b = uint.nat c.baseIdx ∧ σ.last = uint.nat (tResumeLast c) ∧ σ.commit = uint.nat (tResumeCommit c) := by
   have hw : walImg ((tCandHist o cd).map absOp) (tCandMark o cd) (img.map absOp) := hI ▸ hok.1
   have ha := tRead_abs img
   rw [hr, Option.map_some] at ha
   obtain ⟨σ, hσ, hpc⟩ := Option.map_eq_some_iff.1 ha.symm
   obtain ⟨-, hsa⟩ := tSim_restartRead hok.2.2.2.2.2.2 hw hσ
-  rw [List.length_map] at hsa
+  rw [← tRestartHist_abs, List.length_map] at hsa
   have hcl := tSimAt_commitLe hsa
   have hwf : walEntsWf σ := walReadCut_wf (k := 0) (by rw [walReadCut_zero]; exact hσ)
   simp only [projC, absC, Prod.mk.injEq] at hpc
