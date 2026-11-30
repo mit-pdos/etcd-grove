@@ -1203,3 +1203,71 @@ S8, from D4-D7 above, with L1's names: the start's wand chooses `v := ⟨γ, γl
 `storeSvcLate (storeCfgK kc0 cl0 K0 mt0 lt0 γh) γs γsh σ₀`; `sN`'s witnesses are start-time only (`π ρS Γ`, the
 `c0` parameters, `γh γs γsh σ₀ l0`). Then `k8s_start` (D6), the `BootBad` branch (D7), the boots over `NodeLinked`'s
 results, `k8sBootNC_holds`, `k8s_safe_nocrash`.
+
+## K12b-16 (2026-11-30): S8 task 1 answered (cmp = true works); STOP at D4/D6: the seed AUs need receipts at boot
+
+### (1) D6's open question: the members' boot at `cmp = true`, `cret = 0`, `lm = none`, auth off, retention 0: **yes, no generalization**
+
+- `server.member_boot_dist` (`server/AdequacyMember.lean:71`) takes the share `∃ c, memberShareD c lm d …`, generic in
+  the names `c`; `memberShareD` (`server/MemberDefs.lean:184`) itself quantifies `∃ cmp cret` with
+  `ClusterOk c … lm cmp cret d.ids d.cfg.auth` (so `c.γk.cmp = cmp`) and `v3compactor.bootCfg d.cfg.compactorMode
+  d.cfg.retention cmp cret`. Nothing in the member's boot fixes `cmp = false`.
+- `clusterStartDC` (`server/ClusterStartD.lean:484`) takes any `cmp cret` with `Hcmp : bootCfg mode ret cmp cret` and
+  `Hon : auth = true → cmp = false ∧ cret = 0`. At the k8s settings: `Hcmp := v3compactor.bootCfg_off _ _ true 0 hret`
+  where `hret : d.cluster.cfg.retention = W64 0` from `Deployment.WellFormed`'s `sint.Z retention = 0` (a one-line word
+  lemma); `Hon` vacuous (`auth = false`, also from `WellFormed`); `hap` vacuous at `lm = .none`; `Hrb : receiptBound ≤
+  2^60` from `2^48`. Its post's auth-off, `lm = none` arm gives the client's `etcdKV c.γk (kvModelSt c.γk (bootEntries
+  …))` (what `kvPfxP_alloc` needs, D4) and `c.γk.cmp = true`, `c.γk.cret = 0` (what `cN` needs).
+- `ClusterOk`'s `on = true → cmp = false` vacuous; `kvInv_of_clusterFacts` is generic in `cmp`.
+So `k8s_start` calls `clusterStartDC d.cluster … .none (fun h => nomatch h) true 0 (bootCfg_off …) (by simp [hau])` and the
+members boot by `member_boot_dist` at `lm := .none` unchanged. No trusted or exported text moves.
+
+### (2) FINDING (design step false as written): `storeOrchShare`'s seed AUs cannot be built at boot from the prefix share
+
+`RunStore.spec`'s precondition (`Spec/.../k8s/dist/RunStore.lean:77`; `storeOrchShare`, `DispatchDefs.lean`) holds, at the
+orchestrator's boot, two AUs `AU <{∃∃ σ, etcdKV Γ.kv σ}> @ (⊤∖srvRaftN)∖kvN, ∅ <{etcdKV Γ.kv (kvOpStep (seedOp k) σ) ∗
+⌜kvRoom σ⌝, COMM Q k σ}>` (k ∈ [kA, kB]). After `kvPfxP_alloc` (D4) `etcdKV Γ.kv σ` lives in `kvPfxInvP`, which holds
+`⧗ (σ.rev - σ₀.rev)` (the receipts that bound the shared KV's revision); every update raising the revision must add one
+receipt, so the only AU constructor, `kvPfxP_au1H`/`_au1HE` (`KVPfxHist.lean:449/352`), takes `⧗ 1` in hand. Receipts
+are minted only by program steps (`wp_go_step_receipt`); the boot (`Robust`'s one `={⊤}=∗`, `DistBootWpSLT`'s
+obligation) has none (`receipt_zero` only). So no start produces `storeOrchShare` once the prefix invariant exists, and
+the prefix invariant must exist at boot (the compactor writer's `cN` writes the same cluster concurrently). D4/D6 did not
+check this (D4 named the `Q` revision fact, not the receipt). Not a soundness issue: a gap in the start's design.
+
+Options (each needs a decision; none touches a top-level statement or an axiom):
+- **(A) `RunStore.spec`'s seed AUs take a receipt**: `⧗ 1 -∗ AU <{…}>` for each seed (or the list under one wand).
+  `RunStore.wp_proof` mints the receipt at a step before each seed's `Put` (`wp_go_step_receipt`; lintest's clock already
+  mints receipts in this package's proofs). Changes the text of `RunStore.spec` (exported between the orchestrator and the
+  start: hard stop) and `storeOrchShare` (defs), and `RunStore.wp_proof`'s seed arm (where `HAU` is consumed,
+  `RunStore.lean:369-392`, and the callee that takes the AUs, likely `SeedShared`'s spec in `k8s/etcd3`, whose AUs may also
+  need the `⧗ 1 -∗` form: a second exported-ish spec). The faithful reading of the program: the seeds are puts the
+  orchestrator makes, after steps of its own. Recommended if `SeedShared.spec` can mint inside (it makes the puts).
+- **(B) prepaid updates in the prefix invariant**: `kvPfxP_alloc'` hands out `pre` tokens (a ghost counter) and the
+  invariant holds `⧗ (σ.rev - σ₀.rev - pre_used…)`, with an AU constructor spending a token instead of `⧗ 1`. Internal
+  only (etcd-dist's `KVPfxHist` defs, k8s internals), no exported text; but every law's revision bound weakens to
+  `σ.rev - σ₀.rev < receiptBound + 2` and the k8s firings' arithmetic (`StoreFire`, `StoreRW`, `StoreRead`, `StoreList`,
+  `CallD`, `CmpInv`) and `kInvD`'s `σ₀.rev + receiptBound (+2) ≤ 2^61` follow. Larger (≈1 session) and touches a shared
+  etcd-dist module other parts use (putget/durable use `KVPfxDist`, not `KVPfxHist`, so only k8s is affected).
+- (C) allocate the shared KV's prefix invariant late (after the seeds): refuted, `cN`'s writer/compactors write the cluster
+  from boot, and an AU over `etcdKV` held outside the invariant cannot be shared with them.
+Recommendation: (A) if `SeedShared.spec` (or whatever consumes the AUs in `RunStore.wp_proof`) is internal enough to
+take `⧗ 1 -∗ AU` and mint at its step, else (B).
+
+### What was not done (stopped at (2), per the brief's hard stop)
+
+`kInvD_alloc` (D4) is not written: its premises are what `Q kA σ1`, `Q kB σ2` carry, and `Q` is fixed by how the seed
+AUs are built (the open decision above). What it will need (for whoever writes it): `σl := kvOpStep (seedOp kB) σ2`,
+`v := pfxVH regP σl` with the owner's half `ghostVar γs ½ v` (from `Q kB`), `monoListLbOwn γsh σl.changes`, fresh
+`γ.h` (`ghostVar` 1 split), `γ.p` (`ghostMapAuth ∅`), `revOwnD γ σl` (fresh `γ.r` map with `σl.rev ↦□ σl`, `γ.ch`
+mono list at `σl.changes`, `KHistID γ σl`: the regP changes are exactly the two seeds, from `pfxChs regP` agreement
+through the seeds), `shistOwn c σl` (from the history auth at `γh` at `σ₀`, `shistOwn_catchup`), and the pure
+`KVExt σ₀ σl`, `run (pMF g0 decOp) (fInit g0) [] = some (fInit g0)`, `KOkD c g0 (fInit g0) σl ∅ 0` by `kOkD_init`
+(its `KRelH (seedSharedL r1 r2) σl`, `keysOkP`, `valsOkP`, `kvWf`, `kvWfHist`, `hist.length = σl.rev`: the dist analogs
+of `k8s/etcd3/Seed.lean`'s `seed_krel`/`seed_keys`/`seed_vals`/`seed_wf`, with foreign revisions in between, padded as
+`seedSharedL`'s `padL`). The bound: `σ₀.rev = 1` (`bootSt_facts`), `1 + receiptBound GF ≤ 1 + 2^48 ≤ 2^61`.
+
+### START HERE (K12b-16 handoff)
+
+1. Decide the seed-AU receipt gap ((2) above; recommend (A) after checking the AUs' consumer in `RunStore.wp_proof`).
+2. Then `kInvD_alloc` (spec in "What was not done"), `k8s_start` (D6, with (1)'s arguments), D7, the boots, `k8sBootNC_holds`.
+No Lean changed in K12b-16; no build needed (notes only).
