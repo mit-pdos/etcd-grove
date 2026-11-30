@@ -21,10 +21,12 @@ up to the snapshot's index, keeping the entries after it. Their configuration en
 again: [`appendEntries`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L1526-L1532)
 skips the entries the follower already holds, and only
 [`NewRaft`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/api.go#L610-L622)
-scans the log after the snapshot for them.
+scans the log after the snapshot for them. #735 (the fix proposed for #721) does not change this case: it keeps the
+log when the log holds the snapshot's last entry, as here, and the kept log still gets the snapshot's
+configuration.
 
 `TestRaft_InstallSnapshot_KeepsLatestConfiguration`
-([`raft_test.go`](https://github.com/zeldovich/hashicorp-raft/blob/repro/hraft-installsnapshot-drops-newer-configuration/raft_test.go#L1893-L1958))
+([`raft_test.go`](https://github.com/upamanyus/hashicorp-raft/blob/c60d39debb481f69a09daa667145327e8621fa74/raft_test.go#L1893-L1958))
 plays the leader by hand, since the in-memory transport cannot lose a response. On `main` (dd4346d) it fails
 (output trimmed):
 
@@ -50,10 +52,15 @@ plays the leader by hand, since the in-memory transport cannot lose a response. 
         	Test:       	TestRaft_InstallSnapshot_KeepsLatestConfiguration
 ```
 
-A cluster that changes its membership while a follower whose AppendEntries responses were lost is sent
-a snapshot. The follower then counts votes and commitment in the older configuration: with a voter added, as here,
-it can be elected by a majority of the old configuration that is not one of the new. In a longer test with four
-servers, such a follower became leader on the minority side of a partition and committed a different
+This happens when a cluster changes its membership and a follower whose AppendEntries responses were lost is sent
+a snapshot: the leader must have compacted its log past the follower's next index, so with the default
+`TrailingLogs` (10240) the follower must be that many entries behind (the test uses a small log). The follower then counts votes and commitment in the older configuration: with a voter added,
+as here, it can be elected by a majority of the old configuration that is not one of the new. In a longer test with
+four servers, such a follower became leader on the minority side of a partition and committed a different
 command at an index where the majority side's leader had already committed one.
+
+A possible fix, from a formally verified fork of this library: when `installSnapshot` keeps the log, process the
+configuration entries after the snapshot's index, as `NewRaft` does
+([`raft.go`](https://github.com/mit-pdos/etcd-grove/blob/277ab76d19b94ddd524619d90fb9f3f02544b466/examples/dsverify/hraft/raft.go#L1968-L1981)).
 
 Found while formally verifying a system built on this library. Written with the assistance of generative AI; I reproduced the bug and reviewed the report.
