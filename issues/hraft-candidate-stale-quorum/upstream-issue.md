@@ -7,8 +7,9 @@ three votes of six voters:
 2. `n1`'s AppendEntries to `c`, `n2`, `n3` and `n4` are lost for a while. `c` times out first and becomes a
    candidate, still in term 1 until it wins the pre-vote; it sets `votesNeeded` to three (a majority of its five
    voters) and sends pre-vote requests for term 2, which are delayed.
-3. `n1` calls `LeadershipTransferToServer(c)`. Its `TimeoutNow` reaches `c` during the pre-vote, but `c` cannot win
-   yet (its requests are delayed).
+3. Independently, `n1` is asked to transfer leadership to `c` (`LeadershipTransferToServer(c)`). Its `TimeoutNow`
+   arrives while `c` is already in its own pre-vote: `c` stays in that candidacy, now with the leadership-transfer
+   flag set, and since its pre-vote requests are still delayed, it does not win within the transfer's time limit.
 4. `n1`, still leader after an `ElectionTimeout`, gives up on the transfer (the future returns "leadership transfer
    timeout") and calls `AddVoter(n5)`. The entry reaches only `c` and `n5`; `c`, still a candidate in term 1, appends it, so
    its latest configuration has six voters (a majority is four).
