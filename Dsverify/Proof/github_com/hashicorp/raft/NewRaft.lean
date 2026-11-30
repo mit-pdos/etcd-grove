@@ -216,7 +216,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     (wp_getCommitIndex : github_com.hashicorp.raft.raftState.getCommitIndex.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.NewRaft.spec (GF := GF) (hG := hG) := by
   intro htb cp c fsmI logsI stableI snapsI transI rpcCh γ i rc eof X tid
-  wp_start as ⟨Hcp, Hrole0, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Heof, #Htrans, %Hpv,
+  wp_start as ⟨Hcp, Hrole0, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Hsnn, #Heof, #Htrans, %Hpv,
     #Hinv, #HIL, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, %vrole, Hgst⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
   obtain ⟨Hcfg, Hpvdc, Hlaw, Hrlaw⟩ := Hcfg
@@ -1228,6 +1228,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
         | iexact HtransC
         | (unfold isTransport; iexact HtransC)
         | iexact Hfx
+        | iexact Hsnn
         | (ipureintro; first | exact Hnmono | exact Hpv | exact Hnb | exact ⟨Hpv, Hnb⟩)
         | isplitr)
     isplitr

@@ -550,6 +550,27 @@ def isSnapStore (x : GoInterfaceOk) (own : SnapLatest → IProp GF) (eof : GoInt
 instance isSnapStore_persistent x own eof Qc : Persistent (isSnapStore (GF := GF) x own eof Qc) := by
   unfold isSnapStore; infer_instance
 
+/-- (#68 H2b, helper rb: the hook `noSnap`, `RaftHooks.noSnap`, sd's finding 2 route B) **The snapshot
+store's no-snapshot clause** (persistent), part of its contract with `isSnapStore`: when `ns` is set, the
+store's latest snapshot, as its view `own` holds it, is always `none` (its `Create` can then only fail, since
+a sink's commit would make it `some`). raft takes it at `rc.hk.noSnap` (`NewRaft`). A store with `ns = false`
+promises nothing (`snapNone_false`: the kits); H2's `tracer.NoSnapshots` sets it. When H4 restores snapshots,
+`noSnap` must go or be set `false` everywhere (route A's gaps: `notes/hraft-antithesis-plan.md`, "H4: required
+work deferred from H2b"). -/
+def snapNone (own : SnapLatest → IProp GF) (ns : Bool) : IProp GF :=
+  iprop(□ ∀ lat : SnapLatest, own lat -∗ own lat ∗ ⌜ns = true → lat = none⌝)
+
+instance snapNone_persistent own ns : Persistent (snapNone (GF := GF) own ns) := by
+  unfold snapNone; infer_instance
+
+/-- A store that does not set the hook. -/
+theorem snapNone_false (own : SnapLatest → IProp GF) : ⊢ snapNone (GF := GF) own false := by
+  unfold snapNone
+  imodintro
+  iintro %lat H
+  iframe H
+  ipureintro; intro h; cases h
+
 end contracts
 
 end github_com.hashicorp.raft

@@ -106,7 +106,8 @@ theorem github_com.hashicorp.raft.Raft.setupAppendEntries.wp_proof
   isplitr
   · iapply aeValid_of_reads γ i T (uint.nat prev) (uint.nat pt) ents (uint.nat ci)
     iframe #
-  iexact Hcprov
+  iframe Hcprov
+  ipureintro; exact Hprev
 
 end proof
 

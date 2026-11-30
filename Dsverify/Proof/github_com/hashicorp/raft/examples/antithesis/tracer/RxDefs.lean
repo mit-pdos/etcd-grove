@@ -82,10 +82,12 @@ def aeReplyObl (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rq : github_com.ha
   iprop((|={⊤}=> tc.flightR null) ∧
     (∀ rp : github_com.hashicorp.raft.AppendEntriesResponse,
       aeResp tc.γ rp tc.i T (prev + ents.length) (isHb prev ents lci) ss -∗
+      github_com.hashicorp.raft.aeFail tc.γ tc.rc.hk.noSnap rp tc.i T prev (isHb prev ents lci) -∗
       tc.rc.hk.net.done tc.i (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗
       ∀ c : w64, cidxProv tc.γ tc.rc tc.i (uint.nat c) -∗ ∀ r : Nat,
       emitStep tc.sc (evReplyV go!"append" (nameV snd) (aeReqV rq ents) (aeRespV rp) c) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa tc.i).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
+          github_com.hashicorp.raft.aeFail tc.γ (wa tc.i).ns rp tc.i T prev (isHb prev ents lci) ∗
           tc.flightR null))))
 
 /-- A RequestVote's reply obligation. -/
@@ -189,7 +191,7 @@ theorem aeFlightStep (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rpc : RPC) (
     ileft; iexact Herr
   · obtain ⟨he, hr⟩ := Hq
     iunfold aeRespQ at Hq
-    icases Hq with ⟨%rp, Hq, #Hresp, Hdone⟩
+    icases Hq with ⟨%rp, Hq, #Hresp, Hdone, #Hfl⟩
     icases HK with ⟨-, HK⟩
     ihave #Hl := aeReq_logPtrs tc.γ rq snd T prev pt ents lci ss $$ Hrq
     ihave #Hrq' := Hrq
@@ -206,9 +208,9 @@ theorem aeFlightStep (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rpc : RPC) (
     · ipureintro; exact ⟨hc, hr⟩
     iframe Hp Hh Hl Hq
     iintro Hq %c #Hc %r
-    ihave Hs := HK $$ %rp Hresp Hdone %c Hc %r
+    ihave Hs := HK $$ %rp Hresp Hfl Hdone %c Hc %r
     iapply emitStep_wand $$ Hs
-    iintro %r' ⟨HR, Hw, HF⟩
+    iintro %r' ⟨HR, Hw, #Hwf, HF⟩
     iframe HR HF
     iunfold rpcRespP
     iright
@@ -217,7 +219,7 @@ theorem aeFlightStep (tc : TracerCtx GF) (wa : SID → ChanAnn GF) (rpc : RPC) (
     · ipureintro; exact ⟨he, hr⟩
     iunfold aeRespQ
     iexists rp
-    iframe Hq Hresp Hw
+    iframe Hq Hresp Hw Hwf
 
 theorem rx_rvReq_persistent γ rq c T li lt : Persistent (rvReq (GF := GF) γ rq c T li lt) := by
   unfold rvReq hdrOk; infer_instance

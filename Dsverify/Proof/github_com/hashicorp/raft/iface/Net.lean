@@ -14,6 +14,7 @@ responder `j`. Request and response structs are deep copies, owned by their rece
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.iface.Stores
+public import Dsverify.Proof.github_com.hashicorp.raft.gprot.Lc
 public import Dsverify.Proof.github_com.hashicorp.raft.iface.Hooks
 public import Perennial.Golang.Theory.Chan.Idioms.Bag
 
@@ -257,6 +258,63 @@ def aeResp (γ : GNames) (rp : AppendEntriesResponse) (j : SID) (T k : Nat) (hb 
     (⌜rp.Success' = false⌝ ∨ (⌜hb⌝ ∨ ackIs γ j T k) ∗ respWit γ j T ss) ∗
     (∃ snd : SID, hdrOk rp.RPCHeader' snd))
 
+/-- (#68 H2b, helper rb: sd's finding 2, under the hook `noSnap` `ns`) **An AppendEntries' previous entry
+against the receiver's own leader commits** (persistent): with `ns`, unless the request is a heartbeat, every
+own leader commit of the receiver `j` from before `T` is at most `prev` (`gprot.lcBelow`: the sender's
+`nextIndex` for `j` was `prev + 1`). What the Antithesis binding's `LateCommit` needs at `j`'s reply. -/
+def aePrev (γ : GNames) (ns : Bool) (j : SID) (T prev : Nat) (ents : RLog) (lci : Nat) : IProp GF :=
+  iprop(⌜ns = false ∨ isHb prev ents lci⌝ ∨ lcBelow γ j T (prev + 1))
+
+instance aePrev_persistent γ ns j T prev ents lci : Persistent (aePrev (GF := GF) γ ns j T prev ents lci) := by
+  unfold aePrev; infer_instance
+
+/-- (#68 H2b, helper rb: sd's finding 2, under the hook `noSnap` `ns`) **A failed AppendEntries' witness**
+(persistent): with `ns`, an answer of responder `j` to a request of term `T` with previous entry `prev` that
+is no success in `T` (not a heartbeat's, `hb`) carries `gprot.failW` (at a snapshot of `j` in `T`, its durable
+prefix below `prev` and at most the answer's `LastLog`), from which the leader lowers `nextIndex`. -/
+def aeFail (γ : GNames) (ns : Bool) (rp : AppendEntriesResponse) (j : SID) (T prev : Nat) (hb : Prop) :
+    IProp GF :=
+  iprop(⌜ns = false ∨ hb ∨ rp.Success' = true ∨ T < uint.nat rp.Term'⌝ ∨
+    failW γ j T prev (uint.nat rp.LastLog'))
+
+instance aeFail_persistent γ ns rp j T prev hb : Persistent (aeFail (GF := GF) γ ns rp j T prev hb) := by
+  unfold aeFail; infer_instance
+
+theorem aePrev_false (γ : GNames) (j : SID) (T prev : Nat) (ents : RLog) (lci : Nat) :
+    ⊢ aePrev (GF := GF) γ false j T prev ents lci := by
+  unfold aePrev; ileft; ipureintro; exact Or.inl rfl
+
+theorem aePrev_hb (γ : GNames) (ns : Bool) (j : SID) (T prev : Nat) (ents : RLog) (lci : Nat)
+    (h : isHb prev ents lci) : ⊢ aePrev (GF := GF) γ ns j T prev ents lci := by
+  unfold aePrev; ileft; ipureintro; exact Or.inr h
+
+theorem aeFail_pure (γ : GNames) (ns : Bool) (rp : AppendEntriesResponse) (j : SID) (T prev : Nat) (hb : Prop)
+    (h : ns = false ∨ hb ∨ rp.Success' = true ∨ T < uint.nat rp.Term') :
+    ⊢ aeFail (GF := GF) γ ns rp j T prev hb := by
+  unfold aeFail; ileft; ipureintro; exact h
+
+theorem aeFail_false (γ : GNames) (rp : AppendEntriesResponse) (j : SID) (T prev : Nat) (hb : Prop) :
+    ⊢ aeFail (GF := GF) γ false rp j T prev hb := by
+  unfold aeFail; ileft; ipureintro; exact Or.inl rfl
+
+/-- (#68 H2b, helper rb) **The receiver's own leader commits against a request** (sd's finding 2): with the
+hook set, an own leader commit of `j` from before `T` covered by the request's commit index is within its
+last index. -/
+theorem aePrev_lcW (γ : GNames) (j : SID) (T prev : Nat) (ents : RLog) (lci c : Nat) :
+    aePrev (GF := GF) γ true j T prev ents lci ∗ lcW γ j T c ⊢
+      |={↑gprotN}=> ⌜c ≤ lci → c ≤ prev + ents.length⌝ := by
+  unfold aePrev lcBelow
+  iintro ⟨(%h | #Hb), #Hw⟩
+  · imodintro
+    ipureintro
+    rcases h with h | ⟨h1, h2, h3⟩
+    · cases h
+    · intro hc; subst h1 h2 h3; simp only [List.length_nil]; omega
+  · ihave Hx := Hb $$ %c Hw
+    imod Hx with %hc
+    imodintro
+    ipureintro; intro _; omega
+
 /-- A RequestVote of term `T` from candidate `c` with last entry `(li, lt)`, as recorded
 (`LeadershipTransfer` any: stage 2, a candidate from a leadership transfer sets it). -/
 def rvReq (γ : GNames) (rq : RequestVoteRequest) (c : SID) (T li lt : Nat) : IProp GF :=
@@ -422,16 +480,19 @@ token on the wire, the response annotation `respAnn` asked of the responder). -/
 structure ChanAnn (GF : BundledGFunctors) where
   req : NetMsg → IProp GF
   resp : NetMsg → Bool → Nat → IProp GF
+  /-- (#68 H2b, helper rb) the responder's hook `noSnap` (`RaftHooks.noSnap`): with it, an AppendEntries
+  answer carries its failure witness (`aeFail`). -/
+  ns : Bool := false
 
 /-- (#68 H2b) The annotations of raft's RPC channel, of server `j`: the client's request annotations
 (`reqAnn`), and (R5) of every response, the client's `done` (raft makes it from the flight token at
 `Respond`). -/
-abbrev raftAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF := ⟨reqAnn hk j, hk.net.done j⟩
+abbrev raftAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF := ⟨reqAnn hk j, hk.net.done j, hk.noSnap⟩
 
 /-- (#68 H2b, R5) The annotations of the heartbeat handler's requests (`hbHandler`, `processHeartbeat`):
 nothing asked of the response (a heartbeat handed to the handler carries no flight token; the traced
 deployment registers no handler, so its heartbeats come through the RPC channel). -/
-abbrev hbAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF := ⟨reqAnn hk j, fun _ _ _ => iprop(True)⟩
+abbrev hbAnn (hk : RaftHooks GF) (j : SID) : ChanAnn GF := ⟨reqAnn hk j, fun _ _ _ => iprop(True), hk.noSnap⟩
 
 /-- (#68 H2b, R5) The trivial hooks' heartbeat annotations are their channel's. -/
 theorem hbAnn_trivial (j : SID) : hbAnn (GF := GF) RaftHooks.trivial j = raftAnn RaftHooks.trivial j := rfl
@@ -441,7 +502,8 @@ theorem hbAnn_trivial (j : SID) : hbAnn (GF := GF) RaftHooks.trivial j = raftAnn
 def aeRespQ (γ : GNames) (ca : ChanAnn GF) (j snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
     (ss : Snap) (q : Loc) : IProp GF :=
   iprop(∃ rp : AppendEntriesResponse, q ↦ rp ∗ aeResp γ rp j T (prev + ents.length) (isHb prev ents lci) ss ∗
-    ca.resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term'))
+    ca.resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
+    aeFail γ ca.ns rp j T prev (isHb prev ents lci))
 
 /-- (#68 H2b) The response asked of server `j` for a RequestVote. -/
 def rvRespQ (γ : GNames) (ca : ChanAnn GF) (j c : SID) (T li lt : Nat) (q : Loc) : IProp GF :=
@@ -613,6 +675,7 @@ def pipeFut (γ : GNames) (hk : RaftHooks GF) (snd j : SID) (T : Nat) (fi : GoIn
   iprop(∃ (fI : GoInterfaceOk) (args resp : Loc) (rq : AppendEntriesRequest)
       (prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (rp : AppendEntriesResponse),
     ⌜fi = GoInterface.ok fI⌝ ∗ args ↦□ rq ∗ aeReq γ rq snd T prev pt ents lci ss ∗
+    aePrev γ hk.noSnap j T prev ents lci ∗
     resp ↦ rp ∗ pipeResp γ rp j T (prev + ents.length) (isHb prev ents lci) ∗
     respAnn hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
     □ (∀ Φ : val → IProp GF, Φ #args -∗
@@ -636,7 +699,8 @@ def isPipeline (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snd j : SI
   iprop(
     □ (∀ (args resp : Loc) (rq : AppendEntriesRequest) (rp0 : AppendEntriesResponse)
           (prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (Φ : val → IProp GF),
-        args ↦□ rq -∗ aeReq γ rq snd T prev pt ents lci ss -∗ resp ↦ rp0 -∗ ⌜rp0.Success' = false⌝ -∗
+        args ↦□ rq -∗ aeReq γ rq snd T prev pt ents lci ss -∗ aePrev γ hk.noSnap j T prev ents lci -∗
+        resp ↦ rp0 -∗ ⌜rp0.Success' = false⌝ -∗
         (∀ (fi err : GoInterface), (⌜err = interface.nil⌝ ∨ errOk err) -∗ Φ (PairV #fi #err)) -∗
         WP (App (App (Val #(methods x.ty go!"AppendEntries" x.v)) (Val #args)) (Val #resp))
           {{ Φ }}) ∗
@@ -692,11 +756,13 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
     □ (∀ (id : GoString) (j : SID) (args resp : Loc) (rq : AppendEntriesRequest)
           (rp0 : AppendEntriesResponse) (dq : DFrac) (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
           (ss : Snap) (tid : Nat) (Φ : val → IProp GF),
-        isSrv γ j -∗ args ↦{dq} rq -∗ aeReq γ rq snd T prev pt ents lci ss -∗ resp ↦ rp0 -∗
+        isSrv γ j -∗ args ↦{dq} rq -∗ aeReq γ rq snd T prev pt ents lci ss -∗
+        aePrev γ hk.noSnap j T prev ents lci -∗ resp ↦ rp0 -∗
         rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : AppendEntriesResponse, resp ↦ rp ∗
               aeResp γ rp j T (prev + ents.length) (isHb prev ents lci) ss ∗
+              aeFail γ hk.noSnap rp j T prev (isHb prev ents lci) ∗
               respAnn hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term')) ∨
            (errOk err ∗ ∃ rp : AppendEntriesResponse, resp ↦ rp)) -∗ Φ #err) -∗
         WP (App (App (App (App (Val #(methods x.ty go!"AppendEntries" x.v)) (Val #id))

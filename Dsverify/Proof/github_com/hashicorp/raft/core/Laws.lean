@@ -183,8 +183,16 @@ theorem isRaft_logStoreFx : isRaft r γ rc i ⊢
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces
-  icases H2 with ⟨%l, %s, %sn, %t, %f, %ch, %eof, #Hl, #Hli, %Hm, -, -, -, -, -, -, -, -, -, -, -, -, #Hfx⟩
+  icases H2 with ⟨%l, %s, %sn, %t, %f, %ch, %eof, #Hl, #Hli, %Hm, -, -, -, -, -, -, -, -, -, -, -, -, #Hfx, -⟩
   iexists l; iframe #
+
+/-- (#68 H2b, helper rb) The snapshot store's no-snapshot clause at the hook `noSnap`. -/
+theorem isRaft_snapNone : isRaft r γ rc i ⊢ snapNone rc.ownSS rc.hk.noSnap := by
+  iintro #H
+  ihave #H2 := isRaft_ifaces r γ rc i $$ H
+  unfold raftIfaces
+  icases H2 with ⟨%l, %s, %sn, %t, %f, %ch, %eof, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hns⟩
+  iexact Hns
 
 theorem isRaft_stableStore : isRaft r γ rc i ⊢
     ∃ x : GoInterfaceOk, r.[Raft, go!"stable"] ↦□ (GoInterface.ok x) ∗ isStableStoreH x rc.ownS (stWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) := by

@@ -471,10 +471,13 @@ theorem server.wp_proof
   -- the snapshot store's contract at raft's close obligation for the armed context
   ihave #HSS := HSS $$ %(snapWin (K.γs n) { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } (sidOf (W64 (j : Int))))
+  ihave #Hsnn : github_com.hashicorp.raft.snapNone (GF := GF) ownSS github_com.hashicorp.raft.RaftHooks.trivial.noSnap $$ []
+  · rw [show (github_com.hashicorp.raft.RaftHooks.trivial (GF := GF)).noSnap = false from rfl]
+    iapply github_com.hashicorp.raft.snapNone_false
   wp_apply (wp_NewRaft hTB cp c _ ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ rpcCh (K.γs n) (sidOf (W64 (j : Int)))
       { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)
-    $$ [$Hcp $HFSM $HLS2 $HST2 $HSS $Heof $HT $Hinv $HIL $Hvot $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+    $$ [$Hcp $HFSM $HLS2 $HST2 $HSS $Hsnn $Heof $HT $Hinv $HIL $Hvot $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
   · isplitr; · iapply role_trivial
     isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, respLaw_trivial _ _ rfl, roleLaw_trivial _ _ _ rfl⟩

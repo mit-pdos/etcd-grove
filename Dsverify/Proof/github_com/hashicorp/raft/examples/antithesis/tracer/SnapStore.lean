@@ -46,16 +46,29 @@ theorem noSnaps_errNoFmt (x : Loc) :
   · have h := go.MethodSetIs.method_set_is (t := go.GoType.PointerType errors.errorString.ty) go!"Error"
     simpa [go.methodSetLookup] using h
 
+/-- (#68 H2b, helper rb) **`NoSnapshots` sets the hook `noSnap`** (`snapNone`): its view is always `none`. -/
+theorem noSnapshots_snapNone : ⊢ snapNone (GF := GF) noSnapsOwn true := by
+  unfold snapNone noSnapsOwn
+  imodintro
+  iintro %lat %h
+  isplitl
+  · ipureintro; exact h
+  · ipureintro; intro _; exact h
+
 /-- **`*noSnapshots` is a snapshot store** (`isSnapStore`) with the view `noSnapsOwn` (no snapshot), for
-any `io.EOF` value and any close obligation (`Create` never makes a sink). -/
+any `io.EOF` value and any close obligation (`Create` never makes a sink); (#68 H2b, helper rb) with the hook
+`noSnap` set (`snapNone`, raft's `rc.hk.noSnap = true`). -/
 theorem noSnapshots_isSnapStore
     (wp_Create : noSnapshots.Create.spec (GF := GF) (hG := hG))
     (wp_List : noSnapshots.List.spec (GF := GF) (hG := hG))
     (wp_Open : noSnapshots.Open.spec (GF := GF) (hG := hG))
     (s : Loc) (eof : GoInterface) (Qc : SnapshotMeta → List w8 → IProp GF) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ⊢
-      isSnapStore ⟨go.GoType.PointerType noSnapshots.ty, #s⟩ noSnapsOwn eof Qc := by
+      isSnapStore ⟨go.GoType.PointerType noSnapshots.ty, #s⟩ noSnapsOwn eof Qc ∗ snapNone noSnapsOwn true := by
   iintro #Hpkg
+  isplitl []
+  rotate_left
+  · iapply noSnapshots_snapNone
   unfold isSnapStore
   isplitr
   · imodintro

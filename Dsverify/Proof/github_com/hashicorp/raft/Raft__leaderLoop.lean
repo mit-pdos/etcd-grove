@@ -762,12 +762,13 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         · ihave %He := len0Is_agree γ s.term n0m n0' $$ [$Hlen0 $Hn0']
           ipureintro; right; omega
       -- (#68 R4) the commit index's provenance: a leader commit of `s.term` with its quorum
-      ihave #Hcwhy : ⌜uint.nat c = 0⌝ ∨ cidxWhy γ rc i (uint.nat c) $$ []
-      · unfold cidxWhy
-        icases Hc with (%Hc | ⟨%n0', %k, %pk, #Hn0', %Hk, #Hck, #Hlq⟩)
+      ihave #Hcl0 : ⌜uint.nat c = 0⌝ ∨ ∃ n0 : Nat, leaderIs γ s.term i ∗ len0Is γ s.term n0 ∗
+          ⌜n0 < uint.nat c⌝ ∗ (∃ k p, ⌜uint.nat c ≤ k⌝ ∗ commitIs γ s.term k p) ∗
+          ledCommit γ rc i s.term (uint.nat c) $$ []
+      · icases Hc with (%Hc | ⟨%n0', %k, %pk, #Hn0', %Hk, #Hck, #Hlq⟩)
         · ileft; ipureintro; rw [Hc]; rfl
-        · iright; ileft
-          iexists s.term, n0'
+        · iright
+          iexists n0'
           iframe #
           isplitr; · ipureintro; exact Hk.1
           ipureintro; exact Hk.2
@@ -791,6 +792,25 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         -- (#68 H2b, helper rx) the commit index is durable after the step (`durLb`)
         ihave Hdl := srvOwn_durLb_R γ rc i gd_diff_cidxN s1 $$ [$HInv $HlogC $Hsrv]
         imod Hdl $$ Hnc with ⟨Hnc, Hsrv, #Hdl⟩
+        -- (#68 H2b, helper rb: sd's finding 2) the snapshot of the commit's setting (`cidxLead`)
+        ihave HS0 : iprop([∗list] s0 ∈ ([] : List Snap), histLb (GF := GF) γ s0) $$ []
+        · iapply BigSepL.bigSepL_nil.2; iempintro
+        ihave Hds0 : iprop([∗list] p ∈ ([] : List (SID × Nat)), durLb (GF := GF) γ p.1 p.2) $$ []
+        · iapply BigSepL.bigSepL_nil.2; iempintro
+        imod histLb_now γ (⊤ \ ↑cidxN) (by unfold gprotN cidxN raftN; solve_ndisj) [] [] (by simp)
+          $$ [HInv HS0 Hds0] with ⟨%s0, #Hs0, -⟩
+        · iframe #; iframe
+        ihave Hsnw := srvOwn_now_R γ rc i gd_diff_cidxN s1 s0 $$ [$HInv $HlogC $Hsrv $Hs0]
+        imod Hsnw $$ Hnc with ⟨Hnc, Hsrv, %sn, #Hsn, %Hsn⟩
+        ihave #Hcwhy : ⌜uint.nat c = 0⌝ ∨ cidxWhy γ rc i (uint.nat c) $$ []
+        · icases Hcl0 with (%h | ⟨%n0', #Hx1, #Hx2, %Hx3, #Hx4, #Hx5⟩)
+          · ileft; ipureintro; exact h
+          · iright; unfold cidxWhy; ileft; iexists s'.term; unfold cidxLead; iexists n0'
+            iframe Hx1 Hx2 Hx4 Hx5
+            isplitr; · ipureintro; exact Hx3
+            iexists sn; iframe Hsn
+            ipureintro
+            exact ⟨by rw [Hsn.2.1, Hs1.1], by rw [Hsn.2.2]; exact Hs1.2.2.2.2.2.1⟩
         imodintro
         iframe Hnc Hcc
         isplitr

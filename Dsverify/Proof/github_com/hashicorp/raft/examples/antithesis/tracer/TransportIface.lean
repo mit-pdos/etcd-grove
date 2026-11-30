@@ -105,9 +105,9 @@ theorem tt_isTransport
     inext; iintro %p %err ⟨#Hok, #He⟩; iapply HΦ; iright; iframe Hok; iexists _; iexact He
   isplitr
   · imodintro
-    iintro %id %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ - Hargs #Hrq Hresp Htok HΦ
+    iintro %id %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ - Hargs #Hrq #Hpv Hresp Htok HΦ
     iapply wp_AppendEntries tt t tc γa inner snapP wa W C ch id j args resp rq rp0 dq snd T prev pt ents lci ss
-      $$ [$Hpkg $Htt $Hl $Hargs $Hrq $Hresp]
+      $$ [$Hpkg $Htt $Hl $Hargs $Hrq $Hpv $Hresp]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, Hrp⟩)
