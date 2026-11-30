@@ -52,16 +52,11 @@ theorem tracedFSM.Apply.wp_proof (wp_await : Tracer.await.spec (GF := GF))
   icases Htr' with ⟨%sk, %ch, %rm, %fm, #Hsk, #Hsink, -, -, -, -, -, -⟩
   wp_auto
   wp_apply wp_await t tc γa $$ [$Htr] as #Hatt
-  ihave Hs : iprop(|={⊤}=> ∃ st : w32, github_com.hashicorp.raft.roleW tc.rc st ∗
-      roleStep tc (roleNameV (uint.nat st)) iprop(True) ∗ (github_com.hashicorp.raft.roleW tc.rc st ={⊤}=∗ True)) $$ []
-  · iunfold syncLaw at Hsync
-    iapply Hsync $$ %()
-  imod Hs with ⟨%st, Hw, Hstep, Hback⟩
-  wp_apply wp_syncRole t tc γa st iprop(True) $$ [$Htr $Hw Hstep] as ⟨Hw, -⟩
+  ihave Hstep := syncLaw_open tc $$ Hsync
+  wp_apply wp_syncRole t tc γa iprop(True) $$ [$Htr Hstep]
   · isplit
     · itrivial
     · iexact Hstep
-  imod Hback $$ Hw with -
   ihave #Hl' := Hl
   iunfold github_com.hashicorp.raft.logPtr at Hl'
   icases Hl' with ⟨%lv, #Hlv, #His⟩

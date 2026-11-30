@@ -65,9 +65,8 @@ theorem Tracer.Attach.wp_proof (wp_observe : Tracer.observe.spec (GF := GF))
     iframe Hr Hraft
   wp_apply (wp_broadcast_chan_close ch γa (attP t tc)) $$ [$Hb $Hatt] as -
   try wp_auto
-  ihave Hs := syncLaw_open tc $$ Hsync
-  imod Hs with ⟨%st, Hw, Hstep, -⟩
-  wp_apply wp_syncRole t tc γa st iprop(True) $$ [$Ht $Hw Hstep] as -
+  ihave Hstep := syncLaw_open tc $$ Hsync
+  wp_apply wp_syncRole t tc γa iprop(True) $$ [$Ht Hstep]
   · isplit
     · itrivial
     · iexact Hstep

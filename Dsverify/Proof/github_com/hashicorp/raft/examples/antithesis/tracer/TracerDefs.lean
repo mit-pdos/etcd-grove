@@ -162,6 +162,20 @@ def roleStep (tc : TracerCtx GF) (role : GoString) (Q : IProp GF) : IProp GF :=
     ((⌜old = role⌝ -∗ |={⊤}=> tc.roleR old ∗ Q) ∧
      (⌜old ≠ role⌝ -∗ ∀ r, emitStep tc.sc (evRoleV role) r (fun r' => iprop(tc.sc.R r' ∗ tc.roleR role ∗ Q)))))
 
+/-- (helper ty) `roleStep`'s body at the role last reported `old` (its `roleR old` already taken). -/
+def roleStep1 (tc : TracerCtx GF) (old role : GoString) (Q : IProp GF) : IProp GF :=
+  iprop((⌜old = role⌝ -∗ |={⊤}=> tc.roleR old ∗ Q) ∧
+     (⌜old ≠ role⌝ -∗ ∀ r, emitStep tc.sc (evRoleV role) r (fun r' => iprop(tc.sc.R r' ∗ tc.roleR role ∗ Q))))
+
+open github_com.hashicorp.raft (stateN) in
+/-- (helper ty) **A role report off raft's main goroutine** (`syncRole`'s step, under `roleMu`, from the
+role last reported `old`): raft's role `st` is peeked at the read (`Raft.State()`'s third form, hook R6's
+mirror `rc.hk.elect.role`, at `⊤ ∖ stateN`, on any goroutine), with `roleR old` in hand, and then reported
+as `roleStep` does. -/
+def syncStep (tc : TracerCtx GF) (Q : IProp GF) : IProp GF :=
+  iprop(∀ old : GoString, tc.roleR old -∗ ∀ st : w32, tc.rc.hk.elect.role tc.i st ={⊤ \ ↑stateN}=∗
+    tc.rc.hk.elect.role tc.i st ∗ roleStep1 tc old (roleNameV (uint.nat st)) Q)
+
 end defs
 
 end HraftTrace

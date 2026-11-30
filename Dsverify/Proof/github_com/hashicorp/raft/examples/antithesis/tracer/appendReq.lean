@@ -36,8 +36,12 @@ theorem appendReq.wp_proof (wp_entriesOf : entriesOf.spec (GF := GF)) : appendRe
   iStructNamed Ha
   (try (irename : ("_" ∷ True : IProp GF) => Hjunk; iclear Hjunk))
   wp_auto
-  wp_apply wp_entriesOf rq.Entries' k0 ents $$ [He] as %out #Hout
-  · iexact He
+  ihave #He' := He
+  iunfold logPtrsAt at He'
+  icases He' with ⟨%ptrs, #Hp, %Hpl, #Hents⟩
+  wp_apply wp_entriesOf rq.Entries' DFrac.discard ptrs k0 ents $$ [Hp Hents] as %out ⟨-, #Hout⟩
+  · iframe Hp Hents
+    ipureintro; exact Hpl
   try wp_auto
   ihave Ha : (a ↦{dq} rq : IProp GF) $$ [RPCHeader Term Leader PrevLogEntry PrevLogTerm Entries LeaderCommitIndex]
   · iapply typedPointsto_combine _ _ _ Hnn; simp only [TypedPointsto.typedPointstoDef]; iframe

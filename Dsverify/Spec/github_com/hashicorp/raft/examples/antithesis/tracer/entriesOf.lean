@@ -23,12 +23,15 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Ass
 open EtcdGrove.HraftCheck EtcdGrove.HraftTrace github_com.hashicorp.raft.examples.antithesis.tracer 
 
 /-- `entriesOf(logs)` of a `[]*raft.Log` holding the protocol entries `ents` (at raft indexes
-`k0, ...`): a new slice holding `entsOf ents` (read-only from then on). -/
+`k0, ...`, the slice at any fraction `dq`, given back; helper ty: a store's `StoreLogs` lends its slice): a
+new slice holding `entsOf ents` (read-only from then on). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.entriesOf.spec : Prop :=
-  ∀ (sl : GoSlice) (k0 : Nat) (ents : List github_com.hashicorp.raft.proto.Entry),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ logPtrsAt sl k0 ents }}
+  ∀ (sl : GoSlice) (dq : DFrac) (ptrs : List Loc) (k0 : Nat) (ents : List github_com.hashicorp.raft.proto.Entry),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ sl ↦*{dq} ptrs ∗
+      ⌜ptrs.length = ents.length⌝ ∗
+      [∗list] j ↦ p ∈ ptrs, ∃ e, ⌜ents[j]? = some e⌝ ∗ github_com.hashicorp.raft.logPtr p (k0 + j) e }}
     (App (Val (@! github_com.hashicorp.raft.examples.antithesis.tracer.entriesOf)) (Val #sl))
-  {{ (out : GoSlice), RET #out; logRO out (entsOf ents) }}
+  {{ (out : GoSlice), RET #out; sl ↦*{dq} ptrs ∗ logRO out (entsOf ents) }}
 
 end spec
 

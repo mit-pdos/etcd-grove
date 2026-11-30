@@ -44,8 +44,8 @@ theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF
     (wp_Lock : sync.Mutex.Lock.spec (GF := GF) (hG := hG))
     (wp_Unlock : sync.Mutex.Unlock.spec (GF := GF) (hG := hG)) :
     Tracer.syncRole.spec (GF := GF) := by
-  intro t tc γa st Q
-  wp_start as ⟨#Ht, Hw, HQs⟩
+  intro t tc γa Q
+  wp_start as ⟨#Ht, HQs⟩
   ihave #Ht' := Ht
   iunfold isTracer at Ht'
   icases Ht' with ⟨%s, %ch, %rm, %fm, #Hs, #Hsink, -, -, #Hrm, #Hrl, -, -⟩
@@ -72,12 +72,15 @@ theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF
   wp_apply wp_Lock rm (roleInv t tc) as ⟨Hown, Hinv⟩
   · iexact Hrl
   (try wp_auto)
-  wp_apply wp_State.1 r tc.γ tc.rc tc.i st $$ [$Hraft $Hw] as Hw
-  wp_apply wp_roleName st
   iunfold roleInv at Hinv
   icases Hinv with ⟨%old, Hlr, HR⟩
-  iunfold roleStep at Hstep
-  ihave Hst := Hstep $$ %old HR
+  iunfold syncStep at Hstep
+  ihave Hpk := Hstep $$ %old HR
+  wp_apply wp_State.2.2 r tc.γ tc.rc tc.i (fun st => roleStep1 tc old (roleNameV (uint.nat st)) Q)
+    $$ [$Hraft Hpk] as %st Hst
+  · iexact Hpk
+  wp_apply wp_roleName st
+  iunfold roleStep1 at Hst
   (try wp_auto)
   wp_if_destruct
   · icases Hst with ⟨Hst, -⟩
