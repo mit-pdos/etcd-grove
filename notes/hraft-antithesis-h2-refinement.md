@@ -563,3 +563,30 @@ Report proof):
    `flushReply` (the flight's reply, with its commit, is reported before any later reply): the Report proof.
 
 VM builds: `lake build …Sim.Commit` (1515 jobs, clean), `etc/tier-check.py --check` ok (Commit: defs).
+
+### Helper tw (2026-11-30): the tracer's sender, sink and basics
+
+Proved (no axiom, no `sorry`; `antithesis/Link.lean` regenerated and built), in `tracer/`:
+- **Vocabulary** (`SinkDefs.lean`, defs): `isSender x P` (an interface value delivering reports of an abstract
+  `ReportProto` `P`: `p ↦□ w`, `reportOwn w □ va`, `P.sent`, `repFits va` ⊢ returns `sendOk P va` = `taken ∨ stale`);
+  `isRPCSender s P` (connection to an address serving `collSvc P`, `antCodec` installed); `SinkCtx` (`P`, node `id`,
+  `name`, `gen`, report state `R : Nat → IProp`); `isTraceSink s sc` (lock holds `seq = r` and `R r`); `sinkHeld s r`;
+  **`emitStep sc ev r Q`**: `R r ={⊤}=∗ ⌜r+1 < 2^64 ∧ repFits (repOf sc (r+1) ev)⌝ ∗ P.sent … (atNode name ev) ∗
+  (sendOk ={⊤}=∗ Q (r+1))` — the caller registers (`ant_register_sync`) and claims (`ant_claim`) inside it; the sink
+  only numbers, orders and delivers. `SenderLaws.isSender_rpc`: an `*RPCSender` is a `Sender`.
+- **Specs/proofs**: `NewRPCSender`, `RPCSender.Send` (loops until `CallOK`; the report read-only so a resend reuses
+  it), `NewSink`, `Sink.emit`/`Emit`/`Begin`/`End`.
+- **Tracer basics** (`TracerDefs.lean`: `TracerCtx` = sink, raft's `γ rc i`, ghost contents `roleR` of `lastRole`
+  and `flightR` of `flight`; `isTracer t tc γa` with `attached` a broadcast channel publishing `t.r ↦□ r ∗ isRaft r`;
+  `attachTok`; `roleStep tc role Q`): `New`, `await`, `raftOrNil`, `commitIndex` (`cidxProv`; `0` before Attach),
+  `reportRole`, `syncRole` (with the caller's `roleW rc st`: `Raft.State`'s strong spec).
+
+Hypotheses left to the callers (not yet dischargeable here): `repFits` of every report (frame ≤ `maxFrameN`,
+weight < 2^64: a report of a large `log.store` can exceed net/rpc's 1 GiB frame, which `Send` does not check; bounded by
+the deployment's command sizes, to be shown), and `r + 1 < 2^64` (the sink's lifetime counter: a receipt bound,
+`notes/bounds-plan.md`); both are outputs of the caller's `emitStep`. `syncRole` asks the caller for a quarter of the
+role (`roleW`): where that quarter comes from at each report point is R6's accounting, not settled here.
+
+Not done: `observe`, `Attach` (needs `filterOk` of the closure, hence `observe`/`flushReply`), `flushReply`,
+`reportReply`, `Boot`, the traced transport (`tracedTransport.*`, `deliver`/`deliverOne`, `Transport`, `beforeSend`) and
+the traced FSM (`Apply`, `Snapshot`, `Restore`).
