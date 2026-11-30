@@ -801,3 +801,21 @@ START HERE (next agent):
   literal; `logsBytes_length_lt` with one log).
 - Then: commit `CompactorNode.lean` when sorry-free with `-a`; build of record (`etc/importers.py --leaves`, incl.
   `k8s.all.TopLevelRobustness`); STATUS entry.
+
+### K12b-8 (2026-11-30): `CompactorNode.wp_proof` (S7 P4) done, sorry-free (`7bb34e43ce`)
+
+START HERE (next agent):
+- **Committed** `7bb34e43ce`: `dist/CompactorNode.lean` (proof tier; not linked: S8 passes its callees). All three arms:
+  writer (`WriterAt`, then `wp_slice_literal` for `[]comp.Log{}`, `ovAt` at `o = []`), own compactor (`Rotate`,
+  `ConnectRetry` over `rotateL epsL c`, `membersAt_rotateL` (local lemma), `cmpClient_of_new`, `NewOwn`, `Sample`, a
+  one-element literal), shared (K12b-7's). Checks with `lc.sh -a` (kernel included).
+- **`cwP`** (`CmpInv`) is now `go!"/k8sdist-compactor/"` (option B, decided by etcd-grove-03): `importers.py --uses cwP`
+  reaches only `CmpInv`, `Spec/.../compactor/WriterAt.lean` (K11's internal spec), its proof and `CompactorNode`; no
+  TopLevel, axiom or trusted text. `cwP_writeKeyShared` is `rfl`. WriterAt spec/proof re-checked.
+- **`cN`** (`CompactorShares`) gains `epsL.length < 2 ^ 32` (last conjunct of its pure part): `Rotate.spec` needs
+  `c + len(eps) ≤ 2^63`, and `eps ↦*□ epsL` gives no bound (Perennial's `ownSlice_string_length_lt_maxAddr` needs full
+  ownership). No constructor of `cN` exists yet; the start proof discharges it from `members.length ≤ maxMembers` (1000).
+- **Build of record**: fk-lean1, `CompactorNode`, `compactor.DistLinked`, `k8s.all.TopLevelRobustness` at `7bb34e43ce`:
+  exit 0 (log `/home/ubuntu/eg/logs/k12a_2026-11-29-20261130-041519.log`; local copy `/shared/tmp/k12/build-k12b8.log`).
+- **Next**: P5 `RunCompactor.wp_proof` (not started), then S8 (link `CompactorNode`/`RunCompactor` with
+  `DistLinked`'s `wp_*`, construct `cN`/`cO` in the start proof).
