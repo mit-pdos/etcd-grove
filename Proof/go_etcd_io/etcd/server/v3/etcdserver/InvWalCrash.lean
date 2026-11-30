@@ -189,9 +189,11 @@ def HistReads (σ : StorContents) (Hs : WalHist) : Prop :=
   ∀ c, uint.nat (walLastHS Hs).Commit' ≤ c → walReadAt Hs c = some σ ∧ walCommitLeAt Hs c
 
 /-- (Row 3, 2026-11-29) **The history has no dangling snapshot record**: none above its last saved commit
-(the records a restart's read drops and a later commit's read revives, `walDanglingValid`). -/
+(the records a restart's read drops and a later commit's read revives, `walDanglingValid`). (R3-38,
+2026-11-30) Among the live records (`walLive`, what every read folds): a restart's history, after its drop
+record, has none (`walNoDangling_restartHist`). -/
 def walNoDangling (Hs : WalHist) : Prop :=
-  ∀ (m : SnapshotMetadataM) (al : Bool), WalOpG.snap m al ∈ Hs →
+  ∀ (m : SnapshotMetadataM) (al : Bool), WalOpG.snap m al ∈ walLive Hs →
     uint.nat m.Index' ≤ uint.nat (walLastHS Hs).Commit'
 
 /-- (P5-RESTART, option (B), 2026-11-26) **A read's snapshot comes from the base `σ0` or from `X`**: the
@@ -712,10 +714,13 @@ its last index (`walCommitLe`). (Row 3, 2026-11-29: until then at every commit f
 `HistReads`, which is false with a dangling snapshot record; the allocation derives it when there is none,
 `histReads_of_noDangling`.) (Item 3, 2026-11-28) Its dangling snapshot records valid in the cluster `cl`
 (`walDanglingValid`, the image's). (R3-38, 2026-11-30) Its saved commits monotone (`walCommitMono`, the files'
-`walFilesC`'s, kept by the restart's drop record: `walCommitMono_restartHist`), for the invariant's `HistOkK`. -/
+`walFilesC`'s, kept by the restart's drop record: `walCommitMono_restartHist`), for the invariant's `HistOkK`,
+and (R3-38, item 3 closed) no dangling live snapshot record (`walNoDangling`: the drop record drops every
+one, `walNoDangling_restartHist`), so the reads above the last saved commit are the read (`HistReads`). -/
 def rnRestartWal (cl : Cluster) (sl : Option GName) (h : WalH GF) (σ : StorContents) : IProp GF :=
   iprop(∃ Hs : WalHist, walHistH h Hs true ∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length) ∗
-    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs⌝ ∗
+    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧
+      walNoDangling Hs⌝ ∗
     walDanglingValid cl sl Hs)
 
 /-- (P5) **The crash-aware durability's allocation at a restart** (the isolated restart step, pending

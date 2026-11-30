@@ -468,13 +468,108 @@ theorem histReads_of_noDangling {σ : StorContents} {Hs : WalHist} (hrd : walRea
     | save _ _ => rfl
     | drop _ => rfl
     | snap m al =>
-      have := hnd m al (walLive_mem ho)
+      have := hnd m al ho
       simp only [walKeep, decide_eq_true_eq]
       have h1 : uint.nat m.Index' ≤ c := by omega
       simp [h1, this]
   refine ⟨?_, ?_⟩
   · unfold walReadAt; rw [hf]; exact hrd
   · unfold walCommitLeAt; rw [hf]; exact hcl
+
+/-- (R3-38) **A record keeps or raises the last saved commit** (`walCommitMono`). -/
+theorem walCommitMono_take_succ {I : WalHist} (h : walCommitMono I) {k : Nat} (hk : k < I.length) :
+    uint.nat (walLastHS (I.take k)).Commit' ≤ uint.nat (walLastHS (I.take (k + 1))).Commit' := by
+  have hm := h k hk
+  rw [List.take_succ_eq_append_getElem hk]
+  generalize I[k] = o at hm ⊢
+  cases o with
+  | save hs es =>
+    rw [walLastHS_snoc_saveP]
+    by_cases he : hsEmptyP hs
+    · exact Nat.le_of_eq (by rw [phsNext_empty _ _ he])
+    · have hp : phsNext (walLastHS (I.take k)) hs = hs := by unfold phsNext; exact if_neg he
+      rw [hp]
+      rcases hm with he' | hle
+      · exact absurd he' he
+      · exact hle
+  | snap m al => exact Nat.le_of_eq (by rw [walLastHS_snoc_snapP])
+  | drop hd => exact Nat.le_of_eq (by rw [walLastHS_snoc_drop])
+
+/-- (R3-38) **Every prefix's last saved commit is at most the history's** (`walCommitMono`). -/
+theorem walCommitMono_take_le {I : WalHist} (h : walCommitMono I) {j : Nat} (hj : j ≤ I.length) :
+    uint.nat (walLastHS (I.take j)).Commit' ≤ uint.nat (walLastHS I).Commit' := by
+  suffices hs : ∀ d, j + d ≤ I.length →
+      uint.nat (walLastHS (I.take j)).Commit' ≤ uint.nat (walLastHS (I.take (j + d))).Commit' by
+    have := hs (I.length - j) (by omega)
+    rwa [show j + (I.length - j) = I.length by omega, List.take_of_length_le (Nat.le_refl _)] at this
+  intro d
+  induction d with
+  | zero => intro _; exact Nat.le_refl _
+  | succ d ih =>
+    intro hd
+    exact Nat.le_trans (ih (by omega)) (by
+      have := walCommitMono_take_succ h (k := j + d) (by omega)
+      rwa [show j + d + 1 = j + (d + 1) by omega] at this)
+
+/-- (R3-38, item 3) **A restart's history has no dangling live snapshot record** (`walNoDangling`): when the
+restart writes its drop record (`walNeedsDrop`), at the last saved commit `c`, that record drops every earlier
+snapshot record above `c`; when it writes none, no snapshot record after the last drop record is above `c`,
+and one before a drop record is live only at or below that record's commit, which is a saved commit
+(`walCommitMono`), so at most `c`. -/
+theorem walNoDangling_restartHist {I : WalHist} (hm : walCommitMono I) : walNoDangling (walRestartHist I) := by
+  intro m al hl
+  have hc : walLastHS (walRestartHist I) = walLastHS I := by
+    unfold walRestartHist; split
+    · exact walLastHS_snoc_drop _ _
+    · rfl
+  rw [hc]
+  obtain ⟨j, hj, hd⟩ := walLive_getElem?_of_mem hl
+  by_cases hn : walNeedsDrop I = true
+  · simp only [walRestartHist, hn, ite_true] at hj hd
+    have hjl : j < I.length := by
+      rcases Nat.lt_or_ge j I.length with h | h
+      · exact h
+      · exfalso
+        rw [List.getElem?_append_right h] at hj
+        generalize j - I.length = k at hj
+        cases k <;> simp at hj
+    rw [List.drop_append_of_le_length (by omega), walDropsAfter_snoc_drop, Bool.or_eq_false_iff] at hd
+    have := hd.2
+    simp only [decide_eq_false_iff_not] at this
+    omega
+  · simp only [walRestartHist, hn, Bool.false_eq_true, ite_false] at hj hd
+    obtain ⟨hjl, hjm⟩ := List.getElem?_eq_some_iff.1 hj
+    by_cases hex : ∃ x, WalOpG.drop x ∈ I.drop (j + 1)
+    · obtain ⟨x, hx⟩ := hex
+      unfold walDropsAfter at hd
+      rw [List.any_eq_false] at hd
+      have hmx := hd _ hx
+      simp only [decide_eq_true_eq, Nat.not_lt] at hmx
+      obtain ⟨i, hi, hxi⟩ := List.getElem_of_mem hx
+      rw [List.getElem_drop] at hxi
+      have hi' : j + 1 + i < I.length := by simp at hi; omega
+      have hmi := hm (j + 1 + i) hi'
+      simp only [hxi] at hmi
+      have hle := walCommitMono_take_le hm (Nat.le_of_lt hi')
+      rw [← hmi] at hle
+      omega
+    · have hI : I = I.take j ++ (WalOpG.snap m al :: I.drop (j + 1)) := by
+        have := List.take_append_drop j I
+        rw [List.drop_eq_getElem_cons hjl, hjm] at this
+        exact this.symm
+      unfold walNeedsDrop walNeedsDropFrom at hn
+      rw [List.drop_zero, Bool.not_eq_true, List.any_eq_false] at hn
+      refine Nat.le_of_not_lt fun hlt => ?_
+      refine hn (WalOpG.snap m al) ?_ (by simp only [decide_eq_true_eq]; omega)
+      rw [hI]
+      simp only [List.reverse_append, List.reverse_cons, List.append_assoc, List.singleton_append]
+      rw [List.takeWhile_append_of_pos]
+      · exact List.mem_append_right _ (by rw [List.takeWhile_cons_of_pos rfl]; exact List.mem_cons_self ..)
+      · intro a ha
+        cases a with
+        | drop x => exact absurd ⟨x, List.mem_reverse.1 ha⟩ hex
+        | save _ _ => rfl
+        | snap _ _ => rfl
 
 /-- **With nothing pending, the reads give the eager fold** (at a commit keeping every record). -/
 theorem histReadsK_fold {v : WalView} {σ : StorContents} {Hs : WalHist} (h : HistReadsK v σ Hs)

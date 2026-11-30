@@ -2269,3 +2269,24 @@ restores `10@1` over a conflicting unstable log. A `Save(hs{3,0,13}, [13@3])` re
 panics with "state.commit 13 is out of range [10, 10]". The test is `examples/axiomcx/readallclearpanic`, which passes
 by asserting the panic. Upstream v3.7.2 restarts cleanly from the same sequence. The note also has the fix options:
 (ii-a), a durable marker for a dropped record, is proposed in #50.
+
+## R3-39 (2026-11-30): item 3 closed by the drop marker; `rnRestartAllocK_dangling` deleted
+
+With the snapshot-drop marker (R3-38 fix (ii-a), `notes/axiom-review/r3-38-marker-contract.md`) the restart hands
+over the history after its drop record (`walRestartHist Hs`), and every read folds the live history (`walLive`). A
+restart's history then has **no dangling live snapshot record**, so the case `rnRestartAllocK_dangling` covered is
+empty, and the generalization of `recsAt`/`HistReadsK`/`CertBaseK` that R3-33 planned is not needed.
+
+- `walNoDangling Hs` (`InvWalCrash.lean`) now quantifies over `walLive Hs`, the records a read folds (the restart was
+  its only user).
+- `walNoDangling_restartHist` (`InvWalCrashPure.lean`): `walCommitMono I → walNoDangling (walRestartHist I)`. With the
+  drop record written (`walNeedsDrop I`), its commit is `c = (walLastHS I).Commit'` and it drops every earlier record
+  above `c`. Without it, no record after the last drop record is above `c` (what `¬ walNeedsDrop I` says), and a
+  record before a drop record `d` is live only at or below `d`'s commit, a saved commit (`walCommitMono`), so at most
+  `c` (`walCommitMono_take_le`). The drop record keeps `walLastHS`.
+- `rnRestartWal` carries `walNoDangling Hs` among its pure facts, proved in `wal.restartOk_startRK` from the files'
+  `walCommitMono` (the history before the drop record). `histReads_of_noDangling` takes the live form; its proof
+  is unchanged in substance (the reads fold `walLive`).
+- `rnRestartAllocK_law_holds` takes `HistReads` from `histReads_of_noDangling` in every case; the `by_cases` and the
+  `sorry` lemma `rnRestartAllocK_dangling` are deleted. No trusted text or axiom changed. `walDanglingValid` stays
+  as it is (the images' conjunct and its producers are unchanged; the restart no longer needs it for the reads).
