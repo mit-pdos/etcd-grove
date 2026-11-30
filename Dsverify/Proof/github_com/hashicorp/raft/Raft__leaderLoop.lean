@@ -636,7 +636,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
               iapply wp_fork_rtok
               · inext
                 iintro %t Htk
-                wp_apply (wp_leadershipTransfer r γ rc i s.term j j st stc dch γst γd iprop(True) t)
+                wp_apply (wp_leadershipTransfer r γ rc i s.term j st stc dch γst γd iprop(True) t)
                   $$ [$Hr $Hsh $HstU $Hdb $Htk] as Htk
                 iframe; ipureintro; simp
               inext
@@ -703,7 +703,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             iapply wp_fork_rtok
             · inext
               iintro %t Htk
-              wp_apply (wp_leadershipTransfer r γ rc i s.term j j st stc dch γst γd iprop(True) t)
+              wp_apply (wp_leadershipTransfer r γ rc i s.term j st stc dch γst γd iprop(True) t)
                 $$ [$Hr $Hsh $HstU $Hdb $Htk] as Htk
               iframe; ipureintro; simp
             inext
@@ -1438,21 +1438,21 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         iintro %rsl ⟨Hrsl, Hrcap⟩
         wp_auto
         wp_join iprop(∃ (sl : GoSlice) (fs1 : List Loc),
-            ready_ptr ↦ sl ∗ sl ↦* fs1 ∗ ownSliceCap Loc sl (DFrac.own 1) ∗ ⌜fs1 ≠ []⌝ ∗
+            ready_ptr ↦ sl ∗ sl ↦* fs1 ∗ ownSliceCap Loc sl (DFrac.own 1) ∗ ⌜fs1 ≠ [] ∧ fs1.length ≤ 65⌝ ∗
             ([∗list] f ∈ fs1, applyP γ rc i f))
           at next with [ready Hrsl Hrcap Hv i]
           as ⟨%sl, %fs1, ready, Hsl, Hslc, %Hfs1, Hfs1⟩
         · ihave HI3 : (∃ (j : Nat) (sl : GoSlice) (fs1 : List Loc),
               "i" ∷ i_ptr ↦ W64 j ∗ "ready" ∷ ready_ptr ↦ sl ∗ "Hsl" ∷ sl ↦* fs1 ∗
-              "Hslc" ∷ ownSliceCap Loc sl (DFrac.own 1) ∗ "%Hfs1" ∷ ⌜fs1 ≠ [] ∧ j ≤ 64⌝ ∗
+              "Hslc" ∷ ownSliceCap Loc sl (DFrac.own 1) ∗ "%Hfs1" ∷ ⌜fs1 ≠ [] ∧ j ≤ 64 ∧ fs1.length = j + 1⌝ ∗
               "Hfs1" ∷ ([∗list] f ∈ fs1, applyP γ rc i f) : IProp GF) $$ [i ready Hrsl Hrcap Hv]
           · iexists 0, _, [v]; iframe
-            isplitr; · ipureintro; exact ⟨by simp, by omega⟩
+            isplitr; · ipureintro; exact ⟨by simp, by omega, by simp⟩
             iapply BigSepL.bigSepL_nil.2; iempintro
           wp_for HI3
           wp_apply (wp_config r γ rc i) $$ [$Hr] as %c2 %Hc2
           wp_if_destruct
-          · obtain ⟨Hfs1ne, Hj⟩ := Hfs1
+          · obtain ⟨Hfs1ne, Hj, Hjl⟩ := Hfs1
             have hP := of_decide_eq_true (go.intoVal_inj Hif)
             have hmax : uint.nat c2.MaxAppendEntries' ≤ 64 := Hc2.2.2.2.2.2.2.2.2.1
             wp_apply_core chan.wp_select_nonblocking
@@ -1480,18 +1480,18 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
                 rw [show W64 (j : Int) + W64 1 = W64 ((j + 1 : Nat) : Int) by word]
                 iframe
                 isplitr
-                · ipureintro; refine ⟨by simp, ?_⟩; word
+                · ipureintro; refine ⟨by simp, ?_, by simp [Hjl]⟩; word
                 iapply BigSepL.bigSepL_nil.2; iempintro
               · iapply BigAndL.bigAndL_nil.2; itrivial
             · wp_auto
               wp_for_post
               isplitr; · ipureintro; rfl
-              iexists sl, fs1; iframe; ipureintro; exact Hfs1ne
+              iexists sl, fs1; iframe; ipureintro; exact ⟨Hfs1ne, by omega⟩
           · have hnP : ¬ (sint.Z (W64 (j : Int)) < sint.Z c2.MaxAppendEntries') := by
               intro h; apply Hif; rw [decide_eq_true h]
             simp only [decide_eq_false hnP, _root_.decide_true, Bool.false_eq_true, ↓reduceIte]
             isplitr; · ipureintro; trivial
-            iexists sl, fs1; iframe; ipureintro; exact Hfs1.1
+            iexists sl, fs1; iframe; ipureintro; exact ⟨Hfs1.1, by have := Hfs1.2.1; have := Hfs1.2.2; omega⟩
         wp_apply (wp_dispatchLogs r γ rc i s' sl (DFrac.own 1) fs1)
           $$ [$Hr $Hm $Hsl Hl Hfs1] as ⟨%s2, Hm, %Hs2, Hl, -⟩
         · rw [Hterm]; iframe

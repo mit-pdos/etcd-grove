@@ -1947,7 +1947,7 @@ section commits
 /-- (R2) **The leader's appends** (no-ops, barriers, commands) at `StoreLogs`' commit
 (`leaderAppendCmd_upd`), at `first = |s.log| + 1`, the staged index durable. -/
 theorem storeLogs_app_win {st : w32} (s : SState) (es : RLog) (D : StableAbs) (g : w64)
-    (hpre : pendPre γ i s (.app es)) (hg : uint.nat g ≤ s.dur.1) (Ψ : IProp GF) :
+    (hpre : pendPre γ i s (.app es)) (hg : uint.nat g ≤ s.dur.1) (hlen : es.length ≤ 65) (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗ pendHyps γ i s (.app es) -∗
       ghostVar rc.dur.role (1 : Qp).half st -∗
       (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ es } -∗ stVS rc D g -∗
@@ -1960,7 +1960,7 @@ theorem storeLogs_app_win {st : w32} (s : SState) (es : RLog) (D : StableAbs) (g
   ihave #Ha := pendAnn_true rc.hk i s (.app es) ⟨by simp, by simp⟩
   ihave #We := winElect_other γ rc i s (.app es) (by simp)
   ihave Wf := winFlight_true rc.hk i s (.app es) ⟨by simp, by simp⟩
-  imod (winRes_make γ rc i s (.app es) D g st ⟨hpre, hg⟩ rfl (by simp)) $$ [Hpw Hv Hst Hh Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.app es) D g st ⟨hpre, hg, hlen⟩ rfl (by simp)) $$ [Hpw Hv Hst Hh Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
   isplitl [HW]
@@ -2988,7 +2988,7 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E) (N : Namespace) (hEN : ↑
     refine ⟨⟨?_, hlc, hvm, htd, ?_, by simpa using And.intro (q2_step X.lo X.lat X.pend none s.log (s.log ++ es) s.dur.1 (s.dur.1) (Nat.le_refl _) (fun x st _ h => prevMatch_append _ _ _ _ h) hgrp.1) hgrp.2⟩, by simp, by simp, by simp, by simp⟩
     · have := logOk_store _ X.A s.log es X.lo hlo (hlL hdp)
       rw [hm]; exact this
-    · rw [hc, hg]; exact hwp
+    · rw [hc, hg]; exact hwp.1
   | cfg e k p' =>
     simp only [pendDp] at hdp
     rw [hdp] at hgrp ⊢

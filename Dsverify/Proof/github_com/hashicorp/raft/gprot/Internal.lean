@@ -1097,11 +1097,11 @@ theorem HistG_grow_with (σ σ' : PState) (hP : PInv σ) (hGr : Grows σ σ')
   · iframe
   ihave Hs := SnapG_grow γ σ σ' hP hGr0 $$ Hs
   unfold OpsG
-  icases HO with ⟨%O, %hO, HO⟩
+  icases HO with ⟨%O, %hO, %hOc, HO⟩
   imodintro
   isplitr [HR]
   · iframe
-    ipureintro; exact OpsOK_mono hLc gCC hO
+    ipureintro; exact ⟨OpsOK_mono hLc gCC hO, hOc⟩
   · iexact HR
 
 theorem HistG_grow (σ σ' : PState) (hP : PInv σ) (hGr : Grows σ σ')
@@ -1583,7 +1583,7 @@ theorem H_AEok (σ : PState) (T prev pt : Nat) (ents : RLog) (lci : Nat) :
     HistG (GF := GF) γ σ ∗ aeValid γ T prev pt ents lci ⊢
       HistG γ σ ∗ ⌜AEok σ T prev pt ents lci⌝ := by
   unfold aeValid lciOk
-  iintro ⟨H, ⟨%ℓ, #Hl⟩, #Hp, #He, #Hc⟩
+  iintro ⟨H, ⟨%ℓ, #Hl⟩, #Hp, #He, #Hc, -⟩
   ihave ⟨H, %hl⟩ := H_leader_lookup γ σ T ℓ $$ [H]
   · isplitl [H]; iexact H; iexact Hl
   ihave ⟨H, %he⟩ := H_llog_lookup_list γ σ T ents (fun j => prev + 1 + j) $$ [H]

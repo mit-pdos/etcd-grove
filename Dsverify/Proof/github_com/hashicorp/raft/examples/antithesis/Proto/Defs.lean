@@ -640,6 +640,12 @@ structure AntNames where
   /-- (helper cp) the copy tickets (`CpT`, exclusive elements `cpTk`). -/
   cp : GName
 
+/-- (#68 H2b, helper rf) **The deployment's clients' predicate on commands** (raft's `GNames.cp`, chosen at
+`alloc_names`): at most 1000 bytes, which the kit's clients meet (`hraftnet.HK.cpLe`, from `Sys.try`'s premise:
+Go's `command(c, seq, x)` is a byte, an 8-byte id and, for a put, an 8-byte value), so that every entry a report
+carries fits net/rpc's frame (`TracerLaws.lean`'s `repFits` lemmas). -/
+def antCp (d : List w8) : Prop := d.length ≤ 1000
+
 /-- One deployment's protocol: the names, the checker's configuration, the servers (node `k + 1` is
 `ids[k]`; the tracers' generation is `1`: no restart). -/
 structure AntCtx (GF : BundledGFunctors) where

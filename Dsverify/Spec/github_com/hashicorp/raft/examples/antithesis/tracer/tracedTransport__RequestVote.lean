@@ -26,12 +26,12 @@ open EtcdGrove.HraftCheck EtcdGrove.HraftTrace EtcdGrove.HraftCollect github_com
 open github_com.hashicorp.raft (aeReq aeResp rvReq rvResp pvReq pvResp tnReq respAnn ChanAnn isHb errNotIn unexpCmd)
 open github_com.hashicorp.raft.examples.hraftnet.rpctransport (errStr)
 
-/-- `tt.RequestVote(id, j, args, resp)`: as `AppendEntries` (`rvLaw`). -/
+/-- `tt.RequestVote(j, j, args, resp)` (#68 H2b, helper rf: the peer's ID is its address `j`, a server): as `AppendEntries` (`rvLaw`). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.RequestVote.spec : Prop :=
-  ∀ (tt t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (inner : Loc) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → ChanAnn GF) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc) (id : GoString) (j : github_com.hashicorp.raft.proto.SID) (args resp : Loc) (rq : github_com.hashicorp.raft.RequestVoteRequest)
+  ∀ (tt t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (inner : Loc) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → ChanAnn GF) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc) (j : github_com.hashicorp.raft.proto.SID) (args resp : Loc) (rq : github_com.hashicorp.raft.RequestVoteRequest)
     (rp0 : github_com.hashicorp.raft.RequestVoteResponse) (dq : DFrac) (c : github_com.hashicorp.raft.proto.SID) (T li lt : Nat),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTT tt t tc γa inner snapP wa W C ch ∗ txLaws tc wa ∗ args ↦{dq} rq ∗ rvReq tc.γ rq c T li lt ∗ resp ↦ rp0 }}
-    (App (App (App (App (Val (tt @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.ty @!! go!"RequestVote")) (Val #id)) (Val #(j : GoString))) (Val #args)) (Val #resp))
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTT tt t tc γa inner snapP wa W C ch ∗ txLaws tc wa ∗ github_com.hashicorp.raft.gprot.isSrv tc.γ j ∗ args ↦{dq} rq ∗ rvReq tc.γ rq c T li lt ∗ resp ↦ rp0 }}
+    (App (App (App (App (Val (tt @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.ty @!! go!"RequestVote")) (Val #(j : GoString))) (Val #(j : GoString))) (Val #args)) (Val #resp))
   {{ (err : GoInterface), RET #err; args ↦{dq} rq ∗
       ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.RequestVoteResponse, resp ↦ rp ∗
           rvResp tc.γ rp j c T ∗ respAnn tc.rc.hk j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')) ∨

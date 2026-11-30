@@ -33,13 +33,13 @@ replicate (a `*deferError` on `triggerDeferErrorCh`) and waits for its answer or
 through the transport (with its thread token); it ends by sending one error on `doneCh` (any
 value). -/
 abbrev github_com.hashicorp.raft.Raft.leadershipTransfer.spec : Prop :=
-  ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (j : SID) (id : ServerID)
+  ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (j : SID)
     (repl stopCh doneCh : Loc) (γst γd : ChanNames) (Pst : IProp GF) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      replShared r γ rc i T j repl ∗ ownBroadcastChan stopCh γst Pst .Unknown ∗
      isChanBag (V := GoInterface) γd doneCh (fun _ => iprop(True)) ∗ rtok tid }}
     (App (App (App (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"leadershipTransfer"))
-      (Val #id)) (Val #(j : ServerAddress))) (Val #repl)) (Val #stopCh)) (Val #doneCh))
+      (Val #(j : ServerID))) (Val #(j : ServerAddress))) (Val #repl)) (Val #stopCh)) (Val #doneCh))
   {{ RET #(); rtok tid }}
 
 end spec
