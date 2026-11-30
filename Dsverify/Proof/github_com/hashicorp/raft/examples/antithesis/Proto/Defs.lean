@@ -20,7 +20,7 @@ the servers `ids`, node `k + 1` being `ids[k]`):
 - `reg i`: node `i`'s registered reports, `s ↦ (ev, v', nt)` (persistent elements: `sent`);
 - `tok`: the tokens minted (`Tok`, persistent elements `tokF`), each `TokOk` in the checker's state.
 
-**The invariant** `antInv` (namespace `antN`, under `storeN`, so a store wrapper may open it inside raft's
+**The invariant** `antInv` (namespace `antN`, outside `storeN`, so raft's image law may open it inside a store's
 atomic update): some `X : AntSt` (the nodes table, the checker's state `S`, a protocol state `σ`, the
 views `V`, the tokens `Tm`) with `Sim cfg S σ V` and `PInv σ`; per node, its slot: idle, a **deposit** (a
 registered report not yet taken: the tracer's view half, its token premises, and the report's
@@ -452,9 +452,11 @@ structure AntCtx (GF : BundledGFunctors) where
   /-- the mask the link's laws need (`gprot`'s and the link's own invariants), disjoint from `antN` -/
   linkMask : CoPset
 
-/-- The invariant's namespace: under the stores' (`storeN`), so a store wrapper can open it inside
-raft's atomic update (which runs at `⊤ ∖ ↑storeN`), disjoint from the disk's (`storeN.@"disk"`). -/
-def antN : Namespace := storeN .@ "coll"
+/-- The invariant's namespace: outside the stores' (`storeN`), raft's crash state's (`durN`) and `gprot`'s,
+so that raft's image law (`iface/Img.lean`, hook R9), which raft opens inside a store's atomic update with
+its crash state open, can open it (2026-11-30, helper im: was `storeN.@"coll"`, which no atomic update can
+open: the store keeps `storeN` for itself). -/
+def antN : Namespace := nroot .@ "hraftant"
 
 /-- The invariant's state. -/
 structure AntSt where
