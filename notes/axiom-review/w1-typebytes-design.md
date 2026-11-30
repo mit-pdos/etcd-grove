@@ -733,7 +733,8 @@ stage 4.
 - `a0a7734e4e` the §15.1 ledger entry in `notes/specs-only/ledger.md` (decision recorded).
 - `827f227a1d` §15.0's pure part: `RecEnc`, `RestEnc`, `PendStopW`, `restEnc_of_ne`, `PendStop.toW` (`Abs.lean`, after
   `pendStop_nil`); `PendStopW.toT`, `pendStopW_dichotomy`, `PendStopW.strong` (`TailTorn.lean`). Checked; full build
-  (id in STATUS). `tailStop` itself is still the strong `PendStop`: switching it to `PendStopW` is the LAST step of
+  `20261130-155615-2139252` green, `etc/tier-check.py --check` ok, `etc/tcb-report.py --check` and the collections
+  `wal-fsext`/`wal-safe`/`wal-tester` match their baselines (355/12/18/11 axioms, 0 sorries). No spec text changed yet. `tailStop` itself is still the strong `PendStop`: switching it to `PendStopW` is the LAST step of
   stage 3 (it breaks `WalAbsD.not_tailTorn`, which the scaffold uses until §15.5 replaces them).
 - **Stage-5 obligation (new, record kept here and in the ledger's decision):** `RestEnc` at the crash, from W1's
   `W1Bytes` moment clause; fallback §4 option (E), the user's call.
