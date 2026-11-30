@@ -80,7 +80,7 @@ macro "save_main" : tactic => `(tactic| (
       iframe Hel
       unfold opRep tSaveOp
       iframe Hes
-      ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+      ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
     · iexact Hop
   ihave #Hrel := tRelI_save1 W e.area o c d h es hok.1 hok.2.1 (tCandOk_save1 hok h es hes ht hsim)
     (tCheckWf_saveO1 hcwf h es hes ht hsm1)
@@ -161,9 +161,11 @@ macro "save_main" : tactic => `(tactic| (
     · -- (fix 0009) a batch past `MaxSaveBatchBytes`: refused before anything is committed (`Save`'s update
       -- vacuous, its `Q` false), the member stops
       iapply fupd_wp
-      imod walOpenWS_alloc (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) ⊤ $$ [Hwf]
-        with ⟨%γs, Hws⟩
-      · iapply walHdl_of_wf (W := W) ioNone _ _ _ _ walCov_ioNone $$ Hwf
+      imod walOpenWS_alloc (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) ⊤ 0 $$ [Hwf]
+        with ⟨%γs, Hws, %hγ0⟩
+      · iapply walHdl_of_wf (W := W) ioNone _ _ _ _ 0 walCov_ioNone $$ Hwf
+      rcases γs with ⟨γs1, γs2, γsi⟩; dsimp only at hγ0; subst hγ0
+      let γs : WalShN := ⟨γs1, γs2, 0⟩
       imodintro
       wp_apply (lc := 1) (wp_Save W e.R e.jr (e.area) w (tWalDir e.area) γs 1 hp (absHs h) rs ls
           (es.map absEnt) true (fun _ => iprop(False)) (fun hc => absurd hc walCov_ioNone)) $$ [Hws Hents]
@@ -200,9 +202,11 @@ macro "save_main" : tactic => `(tactic| (
     -- the member's handle, shared for the call (the tester assumes nothing of I/O errors: `ioNone`) and
     -- taken back after it
     iapply fupd_wp
-    imod walOpenWS_alloc (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) ⊤ $$ [Hwf]
-      with ⟨%γs, Hws⟩
-    · iapply walHdl_of_wf (W := W) ioNone _ _ _ _ walCov_ioNone $$ Hwf
+    imod walOpenWS_alloc (W := W) ioNone (walRaftP (GF := GF)) walRaftMr w (tWalDir e.area) ⊤ 0 $$ [Hwf]
+      with ⟨%γs, Hws, %hγ0⟩
+    · iapply walHdl_of_wf (W := W) ioNone _ _ _ _ 0 walCov_ioNone $$ Hwf
+    rcases γs with ⟨γs1, γs2, γsi⟩; dsimp only at hγ0; subst hγ0
+    let γs : WalShN := ⟨γs1, γs2, 0⟩
     imodintro
     wp_apply (lc := 1) (wp_Save W e.R e.jr (e.area) w (tWalDir e.area) γs 1 hp (absHs h) rs ls
         (es.map absEnt) true _ (fun hc => absurd hc walCov_ioNone)) $$ [Hws Hents Hau]

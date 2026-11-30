@@ -1,0 +1,67 @@
+From fff4e9f0605621bf4e02c53e2c9ae66107c46ace Mon Sep 17 00:00:00 2001
+From: Frans Kaashoek <fkaashoek@gmail.com>
+Date: Sat, 28 Nov 2026 23:50:34 +0000
+Subject: [PATCH] wal: ReadAll drops an entry past the end after a received
+ snapshot cleared the log
+
+6293455e0 clears the entries at the start snapshot's record when the
+snapshot is above the commit (a received snapshot). A member killed after
+SaveSnap and before the Save of the hard state restarts with its old log
+(the snapshot record is above its commit) and may append entries above the
+snapshot's index from its old term's leader; once a later leader overwrites
+from at or below the snapshot's index and commits past it, the snapshot is
+the start, and those entries come after the clear with a gap: ReadAll
+returned ErrSliceOutOfRange where upstream reads the WAL. Until an entry at
+or below the start truncates the log, an entry past the end of the entries
+read is now dropped.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01T1GHUsUNLbfieL6np75V2q
+---
+ server/storage/wal/wal.go | 11 +++++++++++
+ 1 file changed, 11 insertions(+)
+
+diff --git a/server/storage/wal/wal.go b/server/storage/wal/wal.go
+index 2a0000596..076f3e995 100644
+--- a/server/storage/wal/wal.go
++++ b/server/storage/wal/wal.go
+@@ -551,6 +551,11 @@ func (w *WAL) readAll() (metadata []byte, state *raftpb.HardState, ents []*raftp
+ 	decoder := w.decoder
+ 
+ 	var match bool
++	// discarded: the entries were cleared at the start snapshot's record (a received snapshot, above
++	// the commit). Until an entry at or below the start index truncates the log, the entry records
++	// belong to a log without the snapshot (a restart before the hard state after the snapshot was
++	// saved rebuilds raft's log without it), and one past the end of ents is dropped, not an error.
++	var discarded bool
+ 	segment := 0
+ 	// The entry records of a Save count only once a later record follows them: a Save that
+ 	// writes entries ends with a state record (Save), so entry records no record follows belong
+@@ -580,11 +585,16 @@ func (w *WAL) readAll() (metadata []byte, state *raftpb.HardState, ents []*raftp
+ 		for _, e := range pending {
+ 			if e.GetIndex() <= w.start.GetIndex() {
+ 				ents = ents[:0]
++				discarded = false
+ 			}
+ 			// 0 <= e.GetIndex()-w.start.GetIndex() - 1 < len(ents)
+ 			if e.GetIndex() > w.start.GetIndex() {
+ 				// prevent "panic: runtime error: slice bounds out of range [:13038096702221461992] with capacity 0"
+ 				offset := e.GetIndex() - w.start.GetIndex() - 1
++				if offset > uint64(len(ents)) && discarded {
++					w.enti = e.GetIndex()
++					continue
++				}
+ 				if offset > uint64(len(ents)) {
+ 					// return error before append call causes runtime panic.
+ 					// We still return the continuous WAL entries that have already been read.
+@@ -662,6 +672,7 @@ func (w *WAL) readAll() (metadata []byte, state *raftpb.HardState, ents []*raftp
+ 				match = true
+ 				if snap.GetIndex() > state.GetCommit() {
+ 					ents = ents[:0]
++					discarded = true
+ 				}
+ 				// The log's last index is at least the snapshot's: a cut names its next file after
+ 				// it, and a file named below the start snapshot would make a later Open start
+-- 
+2.53.0
+

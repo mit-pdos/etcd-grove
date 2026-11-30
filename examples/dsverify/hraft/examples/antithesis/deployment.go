@@ -1,15 +1,19 @@
 // Package antithesis is the hraft kit's deployment traced for Antithesis's TLA+ model of
-// hashicorp raft (issue #68, stage H0; design note §3 Option B, §4): server machines running
-// rserver's program with every report of package tracer sent to a collector machine (package
-// collector), the kit's clients (hraftnet.Client, unchanged), and an orchestrator whose admin
-// only transfers leadership and takes snapshots (the model has a fixed voter set). Go only for
-// now: not in the Goose translation (etc/dsv/hraft.py lists its packages).
+// hashicorp raft (issue #68; design note §3 Option B, §4): server machines running raft with
+// every step reported (package tracer) to a collector machine (package collector, which runs the
+// checker, package check, on each report as it arrives), the kit's clients (hraftnet.Client,
+// unchanged), and an orchestrator whose admin only transfers leadership (the model has a fixed
+// voter set) before the kit's linearizability check.
+//
+// Stage H2 (the verified program: Server, Client, Collector, Orch over a Deployment): servers that
+// never crash, over in-memory stores, no snapshots (tracer.ScopeSnapshots) and no pipelined
+// replication (tracer.ScopePipeline). The runner's crash runs use ServerR (serverr.go, not
+// translated: stage H3's).
 package antithesis
 
 import (
 	"strconv"
 
-	"github.com/hashicorp/raft/examples/antithesis/tracer"
 	"github.com/hashicorp/raft/examples/hraftnet"
 )
 
@@ -19,6 +23,25 @@ type Deployment struct {
 	Kit       hraftnet.Deployment
 	Collector string
 	PreVote   bool
+}
+
+// MinServers is the fewest servers a deployment has: the model's scope (HashicorpRaft.tla's
+// header, "three or more fixed voters").
+const MinServers uint64 = 3
+
+// WellFormed says whether d is a deployment the programs run: the kit's (hraftnet.WellFormed: at
+// most MaxServers servers and 1 to MaxClients clients, every address valid and distinct), at least
+// MinServers servers, and the collector's address valid and distinct from the kit's.
+func WellFormed(d Deployment) bool {
+	if !hraftnet.WellFormed(d.Kit) || uint64(len(d.Kit.Servers)) < MinServers || !hraftnet.AddrOk(d.Collector) {
+		return false
+	}
+	for _, a := range d.Kit.Addrs() {
+		if a == d.Collector {
+			return false
+		}
+	}
+	return true
 }
 
 // Port is every machine's port (the server's configuration listener, unused here, at Port+1).
@@ -45,15 +68,6 @@ func NewDeployment(n, m int, preVote bool) Deployment {
 	return d
 }
 
-// ServerNames is the checker's names of d's servers (tracer.Name of raft IDs 1..n).
-func (d Deployment) ServerNames() []string {
-	var ns []string
-	for i := range d.Kit.Servers {
-		ns = append(ns, tracer.Name(strconv.Itoa(i+1)))
-	}
-	return ns
-}
-
 // ConfigName is the TLC configuration of Antithesis's spec/ that d's stream is checked with
 // (their Server sets are raft1..raft3 and raft1..raft5), "" for another size.
 func (d Deployment) ConfigName() string {
@@ -61,10 +75,10 @@ func (d Deployment) ConfigName() string {
 	if !d.PreVote {
 		pv = "NoPV"
 	}
-	switch len(d.Kit.Servers) {
-	case 3:
+	if len(d.Kit.Servers) == 3 {
 		return "RaftBinding" + pv + ".cfg"
-	case 5:
+	}
+	if len(d.Kit.Servers) == 5 {
 		return "RaftBinding" + pv + "5.cfg"
 	}
 	return ""

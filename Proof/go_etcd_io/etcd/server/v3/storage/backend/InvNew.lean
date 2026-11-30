@@ -163,23 +163,55 @@ def hooksAt (b : Loc) (h : GoInterface) : IProp GF := iprop(bF go!"hooks" b ↦�
 instance hooksAt_persistent (b : Loc) (h : GoInterface) : Persistent (hooksAt (GF := GF) b h) := by
   unfold hooksAt; infer_instance
 
+/-- (G1 (β)) **`newPostK` at the backend's mode tag `t`**: its stop channels at `t` (`isStopChansM`). The
+plain constructor's `newPostK` is the tag `none`'s (`newPostK_eq`); the crash-mode one's is `some i0`. -/
+def newPostKM (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data)
+    (t : Option Fs.Ino) : IProp GF :=
+  iprop(isBackend γ P (W γ) (Pk γ) b ∗ isStopChansM γ P (W γ) (Pk γ) b t ∗ K γ ∗
+    bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
+    rbOwn γ (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
+    dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True))
+
 /-- **What the constructor gives, the fresh backend's payment rights traded** (D22 receiver epochs,
 S8a, 2026-10-24): `newPost` with the creator's batch-lock step having taken `bFresh γ` (every
 write-back token and the clients' whole open token) and given `K γ` in its place. A creator that
 keeps them takes `K := bFresh` (`newPost_of_K`); `applySnapshot` deposits them with the apply
 protocol until the new backend becomes current, so that no hook can run on it before
-(`hook_fresh_false`). -/
+(`hook_fresh_false`).
+(The bounds gate, 2026-11-29: it is `newPostKM` at the tag `none`, `isStopChansM … none` being
+`isStopChans`, so the body and its stock of `rdSlotsN` reader slots are written once.) -/
 def newPostK (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
     IProp GF :=
-  iprop(isBackend γ P (W γ) (Pk γ) b ∗ isStopChans γ P (W γ) (Pk γ) b ∗ K γ ∗
-    bViewC γ 1 (vData P (D, ⟨∅, W64 0⟩)) true ∗ plHook γ func.nil ∗
-    rbOwn γ (rbData P D) ∗ ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok γ P b) ∗
-    dlInit γ ∗ fkCl γ P D ∗ srSlot b ∗ rbClaimToks γ P (fun _ => True))
+  newPostKM γ P W Pk K b D none
+
+theorem newPostK_eq (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
+    newPostK (GF := GF) γ P W Pk K b D = newPostKM γ P W Pk K b D none := rfl
+
+/-- (G1 (β), 2026-11-29) **The file a constructor in the mode `md` takes**, at the path `path`:
+- plain: the file at `path` holding `D` (`fileHolds`);
+- crash mode (`crash i0 KB …`): the database syncing (`noFsync = false`, bbolt's `Open.specC` needs it); the
+  claim on the name `path` naming the file `i0` (`nameAtF`); the file itself, held in the caller's own invariant
+  as bbolt's settled durable file of `D`, reached through the caller's atomic update, whose commit gives `Qc`
+  (bbolt's `Open` takes the file at its commit point); and the client's crash payload at `(D, D)`, which goes
+  beside bbolt's crash record in the backend's commit invariant. -/
+def newFileM (path : GoString) (noFsync : Bool) (D : Data) (Qc : IProp GF) :
+    BMode HasLC.hasLC GF → IProp GF
+  | .plain => fileHolds path D
+  | .crash i0 KB _ _ _ => iprop(⌜noFsync = false⌝ ∗ onFs (nameAtF path i0) ∗
+      AU <{ onFs (bbolt.fileHoldsMDurC i0 D) }> @ ⊤ \ ↑(dbNs path), ∅ <{ ⌜True⌝, COMM Qc }> ∗ KB D D)
+
+/-- (G1 (β)) **What a constructor in the mode `md` gives beyond `newPostKM`**: nothing (plain); in crash mode the
+commit invariant holding bbolt's crash record and the payload (`cmtInvK`, for the opener's keep), and the caller's
+`Qc`. -/
+def newOutM (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (Qc : IProp GF) :
+    BMode HasLC.hasLC GF → IProp GF
+  | .plain => iprop(True)
+  | .crash i0 KB _ _ _ => iprop(cmtInvK γ P (W γ) (Pk γ) i0 KB ∗ Qc)
 
 /-- The constructor's post with the payment rights kept is `newPost`. -/
 theorem newPost_of_K (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (b : Loc) (D : Data) :
     newPostK (GF := GF) γ P W Pk bFresh b D ⊢ newPost γ P W Pk b D := by
-  unfold newPostK bFresh
+  unfold newPostK newPostKM bFresh
   iintro ⟨Hb, Hs, ⟨Ht, Ho⟩, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, -⟩
   unfold newPost
   iframe Hb Hs Ho Hv Hh Ht Hr Hrd Hdl Hfk Hsr

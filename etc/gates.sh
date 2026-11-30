@@ -227,7 +227,7 @@ else
   echo "kitgen: FAILED"; tail -10 "$tmp/kitgen.log"; fail=1
 fi
 # the hraft kit's codec proofs (Dsverify/Proof/.../hraftnet/Codec{Enc,Dec,LawsProof,Rcv}.lean, generated
-# from rpc_gen.go's structs by etc/dsv/tools/hraft-codec.py)
+# from rpc_gen.go's structs by etc/dsv/tools/hraft-codec.py; and the traced deployment's, examples/antithesis)
 if python3 etc/dsv/tools/hraft-codec.py --check > "$tmp/hraftcodec.log" 2>&1; then
   echo "hraft-codec: ok"
 else

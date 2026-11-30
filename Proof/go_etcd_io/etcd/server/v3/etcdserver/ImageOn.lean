@@ -124,8 +124,9 @@ instance dbImageOn_persistent (γ : ServerRaftNames) (γk : KVNames)
 runs auth on, `srvImageM`): `srvImage`'s, the
 start's chain the mode `on`'s and the model's start state `srvAuthSt0`. -/
 def srvImageOn (γ : SrvRaft) (i : w64) (D : backend.Data) : IProp GF :=
-  iprop(∃ γk : KVNames, ⌜γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-    γk.log0 = [[], []]⌝ ∗ dbImageOn ⟨γ, [], W64 0⟩ γk i D)
+  iprop((∃ γk : KVNames, ⌜γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧
+    γk.log0 = [[], []]⌝ ∗ dbImageOn ⟨γ, [], W64 0⟩ γk i D) ∗
+    (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)))
 
 /-- **The image certificate in the cluster's auth mode** (decision 7; #7-on (b), the user's go-ahead
 of 2026-11-03 after review R1's F8): `srvImageOn` when the cluster runs auth on, `srvImage`
@@ -155,6 +156,34 @@ instance srvImageM_persistent (on : Bool) (γ : SrvRaft) (i : w64) (D : backend.
 theorem srvImageM_on (γ : SrvRaft) : srvImageM (GF := GF) true γ = srvImageOn γ := rfl
 
 end defs
+
+section gen
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext] [lctx : GoLocalContext]
+variable {GF : BundledGFunctors}
+variable [sem : go.Semantics]
+variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
+
+/-- **The image certificate is the same at every generation** (D6-T7, 2026-11-25): its parts are
+global ghost state (the log's lower bound) and pure facts, and mvcc's `mvccImage`, by
+`mvcc.api.mvccImage_gen`. What the member's crash law (`memberGen_crash_law_holds`) gives T6's
+`snapDir_crash.law` as its `img → img'`. Both generations at the Go context `lctx` of the program's
+instances. -/
+theorem srvImageM_gen (G : GooseGlobalGS HasLC.hasLC GF) (L L' : GooseLocalGS GF) (on : Bool)
+    (γ : SrvRaft) (i : w64) (D : backend.Data) :
+    srvImageM (hG := ⟨G, { L with goose_go_local_context := lctx }⟩) on γ i D ⊢
+      srvImageM (hG := ⟨G, { L' with goose_go_local_context := lctx }⟩) on γ i D := by
+  cases on
+  · unfold srvImageM srvImage dbImage
+    -- (keepfix-d, 7i) the term row: raft's committed log, the same at every generation
+    exact sep_mono (exists_mono fun γk => sep_mono .rfl <| exists_mono fun A => exists_mono fun u =>
+      sep_mono .rfl <| sep_mono .rfl (mvcc.api.mvccImage_gen G L L' ..).1) .rfl
+  · unfold srvImageM srvImageOn dbImageOn
+    -- (keepfix-d, 7i) the term row: raft's committed log, the same at every generation
+    exact sep_mono (exists_mono fun γk => sep_mono .rfl <| exists_mono fun A => exists_mono fun u =>
+      sep_mono .rfl <| sep_mono .rfl (mvcc.api.mvccImage_gen G L L' ..).1) .rfl
+
+end gen
 
 end EtcdGrove
 end Perennial

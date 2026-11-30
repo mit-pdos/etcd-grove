@@ -137,7 +137,7 @@ theorem walImgs.wp_proof (wp_copyOps : copyOps.spec (GF := GF) (hG := hG))
       icases opsElems_lookup es h (sint.nat j) v Hv $$ Hel with ⟨%op, %Hop, #Hopr⟩
       iunfold opRep at Hopr
       icases Hopr with ⟨%Hf, #Hoe⟩
-      obtain ⟨hsn, hhs, -, -⟩ := Hf
+      obtain ⟨hsn, hdr, hhs, -, -⟩ := Hf
       ihave %Hoel := ownSlice_len $$ Hoe
       iStructNamed Hv
       simp only [hlt, decide_true]
@@ -146,6 +146,15 @@ theorem walImgs.wp_proof (wp_copyOps : copyOps.spec (GF := GF) (hG := hG))
       rw [hsn]
       cases hos : op.snap
       · wp_auto
+        repeat (simp only [hb, _root_.and_self, ↓reduceIte]; try wp_auto)
+        rw [hdr]
+        cases hod : op.drop
+        case true =>
+          try wp_auto
+          have ht : tTornImgs h (sint.nat j) = [] := by simp [tTornImgs, Hop, hos, hod]
+          rw [ht]
+          wp_join_done
+        try wp_auto
         ihave HI2 : (∃ (k : w64) (o2 : GoSlice) (ovs2 : List GoSlice),
             "k" ∷ k_ptr ↦ k ∗ "out" ∷ out_ptr ↦ o2 ∗
             "Ho2" ∷ o2 ↦*□ ovs2 ∗ "Hocap" ∷ ownSliceCap GoSlice o2 (DFrac.own 1) ∗
@@ -167,7 +176,7 @@ theorem walImgs.wp_proof (wp_copyOps : copyOps.spec (GF := GF) (hG := hG))
         · subst hk
           have htorn : tTornImgs h (sint.nat j) = tornAcc h (sint.nat j) op.ents
               (if tHsEmpty op.hs then op.ents.length else op.ents.length + 1) := by
-            simp [tTornImgs, Hop, hos, tornAcc]
+            simp [tTornImgs, Hop, hos, hod, tornAcc]
           simp only [decide_true]
           wp_auto
           repeat (simp only [hb, _root_.and_self, ↓reduceIte]; try wp_auto)
@@ -219,7 +228,7 @@ theorem walImgs.wp_proof (wp_copyOps : copyOps.spec (GF := GF) (hG := hG))
             · iexact Hie
             iunfold opRep
             isplitl []
-            · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+            · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
             rw [show subslice (sint.nat (W64 0)) (sint.nat v.ents'.len) op.ents = op.ents.take (sint.nat v.ents'.len) by
               rw [show sint.nat (W64 0) = 0 from rfl]; simp [subslice]]
             dsimp only [tTornOp]
@@ -286,7 +295,7 @@ theorem walImgs.wp_proof (wp_copyOps : copyOps.spec (GF := GF) (hG := hG))
             · iexact Hie
             iunfold opRep
             isplitl []
-            · ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+            · ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
             rw [show subslice (sint.nat (W64 0)) (sint.nat k) op.ents = op.ents.take (sint.nat k) by
               rw [show sint.nat (W64 0) = 0 from rfl]; simp [subslice]]
             dsimp only [tTornOp]

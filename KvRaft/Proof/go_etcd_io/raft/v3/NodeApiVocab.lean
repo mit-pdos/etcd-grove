@@ -90,6 +90,14 @@ def BootLog (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) : Pro
       -- `Bootstrap`'s `ConfChange{Type: ConfChangeAddNode, NodeID: id, Context: ctx}`
       MarshalsConfChange (some (.v1 ⟨W32 0, id, ctx, W64 0⟩)) e.data
 
+/-- (keepfix (c), F2', 2026-11-27) A bootstrap log of a non-empty member list is non-empty: with
+`cluster_alloc_bootG`'s `γ.bootLen = boot.length`, a cluster's `0 < γ.bootLen`
+(`nodeDriver_hardStateTerm`'s premise). -/
+theorem BootLog_length_pos (ps : List w64) (ctxs : List (List w8)) (boot : List LogEntry) :
+    BootLog ps ctxs boot → ps ≠ [] → 0 < boot.length := by
+  intro ⟨h, _, _⟩ hne
+  rw [h]; exact List.length_pos_iff.mpr hne
+
 /-- The Go entries of the log entries `l`, at the indices after `base`. -/
 def LogEntry.toEntries (l : List LogEntry) (base : Nat) : List EntryM :=
   l.mapIdx fun i e => e.toEntryM (W64 (base + i + 1))
@@ -309,13 +317,17 @@ def NodeDriverState.CutOkAt (st st' : NodeDriverState) (wp : WritePt) : Prop :=
 may leave** (#67's term-first order: the hard state with the new term and vote and the old commit
 first, then the entries, then the commit): its snapshot written iff the `Ready` has one, or nothing but
 the hard state; part way through its entries where `CutOk` allows. Only a crash moves the durable state
-there (`readyEnterAt_crashTV`): the `Ready`'s vote, at such a point, is not yet entered (an
+there (`readyEnterAt_crashTV`). (2026-11-30, merged with the campaign link and closure of `durPers`:
+for now only a `Ready` that keeps the durable term, not `0`, i.e. a vote at the same term; a term
+change torn from its entries needs the link relaxed for a node that can no longer lead the term.) The
+`Ready`'s vote, at such a point, is not yet entered (an
 acknowledgement of an earlier term may precede it in the batch, its entries not written), and the next
 boot enters it. A client writing in this order needs no live law between the writes: it enters the
 batch at the write that holds all its entries (`readyEnterAt_live`; the commit may lag), and after a
 crash moves the durable state from its last recorded point to the one the storage kept. -/
 def NodeDriverState.CrashOkTV (st st' : NodeDriverState) (wp : WritePt) : Prop :=
-  wp.tv = true ∧ ∃ es L, st'.handling = some (es, L) ∧
+  wp.tv = true ∧ st'.hardState.Term' = st.durable.term ∧ st.durable.term ≠ W64 0 ∧
+  ∃ es L, st'.handling = some (es, L) ∧
     (wp.snap = L.isSome ∨ (wp.snap = false ∧ wp.k = 0)) ∧
     CutOk st.durable (if wp.snap then L.map (·.snap) else none) es wp.k
 

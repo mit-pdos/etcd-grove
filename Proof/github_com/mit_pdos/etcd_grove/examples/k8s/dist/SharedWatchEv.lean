@@ -109,13 +109,13 @@ theorem toEventL_ren (ρ : Nat → Nat) (x : Input) (ch : Chg) (r' : Nat) (hr : 
 are renamed and the renaming tells their items apart. -/
 theorem evAtL_ren (ρ : Nat → Nat) (x : Input) (hs hc : List GSt) (r r' : Nat) (hr : 2 ≤ r)
     (hr' : 2 ≤ r') (hlt : r < 2 ^ 64) (hρ : ρ r = r')
-    (h1 : (histN hc (r' - 1)).items = (histN hs (r - 1)).items.map (renItem ρ))
-    (h2 : (histN hc r').items = (histN hs r).items.map (renItem ρ))
-    (hinj : ∀ p ∈ (histN hs (r - 1)).items, ∀ q ∈ (histN hs r).items, renItem ρ p = renItem ρ q → p = q) :
+    (h1 : (k8s_etcd3.histN hc (r' - 1)).items = (k8s_etcd3.histN hs (r - 1)).items.map (renItem ρ))
+    (h2 : (k8s_etcd3.histN hc r').items = (k8s_etcd3.histN hs r).items.map (renItem ρ))
+    (hinj : ∀ p ∈ (k8s_etcd3.histN hs (r - 1)).items, ∀ q ∈ (k8s_etcd3.histN hs r).items, renItem ρ p = renItem ρ q → p = q) :
     evAtL x hc r' = (evAtL x hs r).map (renEv ρ) := by
   unfold evAtL
   rw [if_pos hr, if_pos hr', h1, h2, changeAtL_ren ρ r r' _ _ hinj]
-  cases hch : changeAtL (histN hs (r - 1)).items (histN hs r).items r with
+  cases hch : changeAtL (k8s_etcd3.histN hs (r - 1)).items (k8s_etcd3.histN hs r).items r with
   | none => rfl
   | some ch =>
     have hrv := changeAtL_rv' _ _ _ _ hch

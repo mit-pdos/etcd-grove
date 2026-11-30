@@ -80,3 +80,38 @@ etcd=<checkout>`), and `goose.py --check` of etcd fails on these branches.
   `TestWALByteMix`, failing by design as at 0006; `walpb` passes. `etc/goose.py` pins `d3feef9bc`; the examples'
   `go.mod`/`go.sum` are at its pseudo-version `v3.0.0-20261119013048-d3feef9bcddd` (`bump-go-mod.sh`);
   `etc/goose.py --check --project etcd --project etcd-wal` passes without `--src`.
+
+## Later WAL fixes on the fork (2026-11-28/29), on `goose-lean-crashsync2/2026-11-28` (`be2e2542f`)
+
+Not kept as patches here (the branches are pushed; `etc/goose.py`'s comment at the etcd project's `rev` lists
+them too):
+
+- `fff4e9f06` (row 3 R3-11, 2026-11-28): `ReadAll` drops an entry one past the end of the log after a received
+  snapshot's record cleared it (`discarded`), instead of failing with `ErrSliceOutOfRange`
+  (`readEnt`'s third branch, `WalHist.lean`).
+- `7de60dd3c` (2026-11-29, branch `goose-lean-cut-flush/2026-11-29`): `cut` flushes the encoder before it truncates
+  the old tail at its offset, so the truncate never zeroes the buffered rest of a frame (the crash premise W1: an
+  accepted frame's bytes are as of one moment). The final file is the same. Test `TestCutTruncatesAfterFlush`.
+- **The snapshot-drop marker (R3-38)**, `43a39056b` and the review's fixes `fc5c79be4` (branch
+  `goose-lean-snapdrop/2026-11-29`, on `7de60dd3c`; pseudo-version `v3.0.0-20261129225450-fc5c79be47b2`, which
+  `etc/goose.py` and the examples' `go.mod`/`go.sum` pin): a restart's drop of a snapshot record above the commit
+  (a received snapshot whose `SaveSnap` reached the WAL and whose `Save` a crash cut off) is recorded in the WAL,
+  so that a later commit reaching its index does not make it valid again (`notes/fork-readall-clearing-panic.md`:
+  the restart after that opened at it, `ReadAll` cleared the entries before it, and `raft.RestartNode` panicked).
+  A new record type `SnapDropType` (6), data `"\xffwal-snapdrop\x00"` then the hard state read (the magic is
+  under the CRC; the type is not, `nonissues/etcd-wal-record-type-outside-crc.md`), written and synced by the new
+  `WAL.RecordSnapshotDrop`, which bootstrap's `openWALFromSnapshot` calls right after `ReadAll` (`Fatal` on its
+  error); it writes only when a snapshot record after the last drop record is above the commit read
+  (`w.drop`, set by a write-mode `ReadAll`, cleared by `Save` when it writes, `SaveSnapshot` and `cut`: the
+  review's F1). `ValidSnapshotEntries` leaves out the snapshot records before a drop record above its commit;
+  `ReadAll` undoes the start record's clearing at a drop record that drops it (the log as if it were absent;
+  `ErrSnapshotNotFound` unless a later record of the start matches); `verifyRange` checks the magic; `Unsaved`
+  counts the record as saved state. `etcd-dump-logs -raw` prints it (F3). The Lean contract's changes:
+  `notes/axiom-review/r3-38-marker-contract.md`.
+  - **Caveat (the review's F2): no downgrade across it.** A binary without `SnapDropType` (upstream etcd, or the
+    fork before it) refuses a WAL holding one: `ReadAll` fails with "unexpected block type 6" and the member does
+    not start (no panic, no wrong read; its `ValidSnapshotEntries` ignores the record and would revive the
+    dropped record, but the read fails first). etcd's downgrade check (`MinimalEtcdVersion`) looks only at
+    entries and does not see it. A downgrade works again once the segments holding drop records are purged (a
+    snapshot above them, `ReleaseLockTo`, the WAL purge) or the member is re-added with a fresh data directory.
+    A fork-only change: upstreaming it would need a WAL format or version gate.

@@ -37,6 +37,7 @@ public import GeneratedProof.go_etcd_io.etcd.server.v3.storage
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.apply.Base
 public import Proof.go_etcd_io.etcd.client.pkg.v3.verify.Env
 public import Spec.go_uber_org.zap.Defs
+public import Proof.go_etcd_io.etcd.server.v3.storage.backend.DbOpts
 
 @[expose] public section
 
@@ -134,6 +135,14 @@ theorem openPre_keep (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (h : 
   imod Hmk $$ %γ Hk with ⟨HW, HPk⟩
   imodintro
   iframe HW HPk Hf
+
+/-- (G1 (β), 2026-11-29) **What `OpenBackend` gives beyond `newPostKM`, in the backend's mode `md`**: plain, the
+crash laws' token when the database syncs (`dbOpts`, as before); in crash mode, the commit invariant holding
+bbolt's crash record and the payload (`cmtInvK`), and the caller's `Qc` (`backend.New.spec`'s `newOutM`). -/
+def openOutM (γ : BNames) (P : BParams) (W Pk : BNames → IProp GF) (noFsync : Bool) (Qc : IProp GF) :
+    BMode HasLC.hasLC GF → IProp GF
+  | .plain => iprop(⌜noFsync = false⌝ -∗ backend.dbOpts γ.db)
+  | .crash i0 KB _ _ _ => iprop(cmtInvK γ P (W γ) (Pk γ) i0 KB ∗ Qc)
 
 end preds
 

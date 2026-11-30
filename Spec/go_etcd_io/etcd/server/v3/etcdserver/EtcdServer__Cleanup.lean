@@ -63,7 +63,7 @@ close each of what it closes (`server.go`'s `Cleanup`; each field's `nil` check 
 abbrev EtcdServer.Cleanup.spec : Prop :=
   ∀ (s lp : Loc) (kv : GoInterface) (γ : mvcc.api.MvccName) (q : Qp) (Pkm : IProp GF) (stl : Loc)
     (K : IProp GF) (γbe : GName) (d : mvcc.KBReal) (dq : DFrac) (W Pk : IProp GF) (cp : GoInterface)
-    (X Y : IProp GF),
+    (X Y : IProp GF) (tg : Option Fs.Ino),
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
       srvLessorAddr s ↦□ lease.lessorIface lp ∗ lease.lessorStopTok lp ∗
       srvKVAddr s ↦□ kv ∗ mvcc.api.isMvcc kv γ ∗ mvcc.api.mvccOpen γ ∗
@@ -72,7 +72,7 @@ abbrev EtcdServer.Cleanup.spec : Prop :=
       srvAuthStoreAddr s ↦□ auth.authIface stl ∗ authCloser stl K ∗ K ∗
       srvBemuReaderAt s γbe ∗ srvBeAddr s ↦{DFrac.own (1 : Qp).half} srvBeIface d.be ∗
       dghostVar γbe dq (bkKey d) ∗
-      backend.isBackend d.γB d.P W Pk d.be ∗ backend.isStopChans d.γB d.P W Pk d.be ∗
+      backend.isBackend d.γB d.P W Pk d.be ∗ backend.isStopChansM d.γB d.P W Pk d.be tg ∗
       (mvcc.api.mvccClosed γ ∗ mvcc.api.mvccReaders γ mvcc.api.mvccReaderN ∗
         mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm ={⊤}=∗
         backend.bOpen d.γB 1 ∗ mvcc.api.mvccBackend γ q (mvcc.api.etcdStorage d) Pkm) ∗
@@ -85,8 +85,9 @@ abbrev EtcdServer.Cleanup.spec : Prop :=
       dghostVar γbe dq (bkKey d) ∗ Y ∗
       ∃ D : backend.Data, backend.bStopView d.γB d.P W Pk D ∗
         -- (S5, 2026-11-18) the closed backend's file (`backend.Close`'s `bClosed`: its inode, which
-        -- the caller's claim on the name, `bPath`, joins back; until then the file at its path)
-        (backend.bClosed d.γB.db D ∨ ⌜¬ backend.dbCloseOk⌝) }}
+        -- the caller's claim on the name, `bPath`, joins back; until then the file at its path);
+        -- (G1 (β), 2026-11-29) at the backend's mode tag `tg` (`bClosedM`: in crash mode the durable file)
+        (backend.bClosedM d.γB.db tg D ∨ ⌜¬ backend.dbCloseOk⌝) }}
 
 end spec
 

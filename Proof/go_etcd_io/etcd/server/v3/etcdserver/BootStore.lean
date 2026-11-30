@@ -105,6 +105,7 @@ theorem boot_storage
       backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk := by
   iintro ⟨Hnew, Hreg, #Hsz, Hq⟩
   iunfold backend.newPostK at Hnew
+  iunfold backend.newPostKM at Hnew
   icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
   iunfold bootLeft at HK
   icases HK with ⟨HnWb, Ho⟩
@@ -189,6 +190,7 @@ theorem boot_storageR
       backend.bOpen bk.γB (1 : Qp).half ∗ apply.bkRT bk ∗ ownToks bk.γB.wb 5 ∗ apply.bkRT bk := by
   iintro ⟨Him, Hnew, Hreg, #Hsz, Hq⟩
   iunfold backend.newPostK at Hnew
+  iunfold backend.newPostKM at Hnew
   icases Hnew with ⟨#HnB, #HnSC, HK, HnV, HnH, HnRB, HnRd, HnDl, HnFk, HnSr, HnTok⟩
   iunfold bootLeft at HK
   icases HK with ⟨HnWb, Ho⟩
