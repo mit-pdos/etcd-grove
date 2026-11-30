@@ -1349,3 +1349,37 @@ Build of record: fk-lean1 at `1d2ddc52af`, targets (`Proof.github_com.mit_pdos.e
 
 1. Branch `k12a/2026-11-29`: merge `1d2ddc52af`, notes commit after it. Lean unchanged since the merge.
 2. Next: the plan above, starting with `/shared/tmp/k10/k10-31-provenance-wip.patch`.
+
+## K10-32 (2026-11-30): plan step (1) done and built (`rangeErrSound`'s compacted half); step (2) drafted, not checked
+
+**Step (1), commit `b890a11ae0`** (K10-31's patch, one fix: `store__getList` instantiates `rangeErrSound_mono`'s
+`Q` with `_`). Posts only, no premise, no top-level or trusted text touched; the single-process proofs re-prove
+unchanged. Spec change (`k8s.rangeErrSound`, `client/v3/kubernetes/Defs.lean`), so every post naming it
+(`Client.List/Get.specV`, `Client.List/Get.spec`, `kvGetFuture.law`, `store.getList`'s inputs):
+- before: `∃ d, descIs err d ∗ □ (d = futureRevDesc -∗ isCond -∗ ∃ R σ, □ Q R σ ∗ ⌜σ.rev < o⌝)`
+- after: the same `∗ □ (d = compactedDesc -∗ isCond -∗ ∃ R σ crev, □ Q R σ ∗ ⌜crev ≤ σ.rev ∧ o ≤ σ.rev ∧
+  rangeRev(σ.rev, o) < crev⌝)` (C1's premise). New lemma `rangeErrSound_mono`. `futureΨ` gains the same conjunct.
+Build of record: fk-lean1 at `b890a11ae0`, the 24 leaves of the changed files (`/shared/tmp/k10/k10-32-leaves.txt`:
+incl. `k8s.all.TopLevelRobustness`, `k8s.etcd3.Results`, `k8s.dist.RunStoreLinked`, `k8s.dist.StoreDoOk`,
+`k8s.dist.EtcdClientDistLinked`; no etcd-dist/putget leaf imports the changed files): exit 0, 13118 jobs, 335 s;
+log `/shared/tmp/k10/build-k10-32-a.log`.
+
+**Step (2), drafted, NEVER CHECKED (context stop): `/shared/tmp/k10/k10-32-step2-wip.patch`** (`git apply`):
+- `readErrIs` (`ListDefs.lean`) gains `rangeErrSound`'s compacted half at `rev`; `store__getList` keeps it
+  (`#Hrs2c` instead of `-`). New defs `compRead rev Q` (= `∃ R σ crev, □ Q R σ ∗ ⌜C1 at rev⌝`).
+- `interpretListError.spec`'s post: `listErrF c e ∗ ⌜e = err ∨ ∃ y, err = mkOk EtcdError #y ∧ y.desc' =
+  compactedDesc⌝` (proof: `descIs_etcdError_eq` on rpctypesInit's `ErrCompacted` description; may need
+  `EtcdError.TypeAssumptions` in scope); `syncPaginated` drops the new conjunct.
+- `store.listReadError.spec`'s `listErr c e` arm: `listErr c e ∗ (kClientErr e ∨ compRead withRev Q)` (the
+  kClientErr arm is `.plain`, so not `Expired`, by `clientErrPlain_holds` + `apiErrAt_plain_status_excl` in k8s/etcd3).
+
+### Handoff K10-32 (START HERE)
+
+1. Branch `k12a/2026-11-29` at `b890a11ae0` + this notes commit; step (1) built. Lean not merged again.
+2. Next: apply `/shared/tmp/k10/k10-32-step2-wip.patch`, lc.sh `-a` on ListDefs, getList, interpretListError,
+   listReadError, syncPaginated; fix; commit.
+3. Then `pagesOk`'s error-yield clause (`ListDefs.lean` ~505: `listErr c e` → `listErr c e ∗ (kClientErr e ∨
+   (⌜o = none⌝ ∗ compRead rev0 Q) ∨ ⌜o ≠ none⌝ …)`: a later page reads at the pinned `R`, a paged list), its
+   prover `pagedChunks` and its consumer `GetList`, then `GetList.spec`'s `listErr` arm; `call.specG`'s `EOther`
+   `rawCompOk` (`σ.rev < 2^63` from the dist read updates' `kvRoom σ`); `compacted.spec`; `Serve.spec`'s conjunct;
+   `srvAnsOk_of_serve` without `hcp` (K10-14/K10-16 texts).
