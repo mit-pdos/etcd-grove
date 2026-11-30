@@ -1562,6 +1562,8 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
 - (helper rxc, 2026-11-30) `rx`: step 3b is built (`flushReply` takes the flusher's step `flushArg tc P'`); a gap
   found: a writer flushing at the idle cell the deliverer has taken holds nothing that refutes a sent answer, so the
   set needs a deployment step before step 2 (§8 "Helper rxc", plan `/shared/tmp/i68h2/rxc/PROGRESS.md`).
+- (helper lcd, 2026-11-30) ~~`lead`~~: proved (`ant_leadObs`, `ant_leadSync`), out of `antOpenLaws` (§8 "Helper lcd");
+  the registration window closed by `ran` (no H4 item). Left: `tnSend` (routes in §8 "Helper lcd").
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2764,3 +2766,31 @@ lines (`deliverOne`'s four branches, the four delivery laws, `New`, the deployme
 **Left**: the gap's fix, then 2 (the flight invariant, the `dur` pin in `antRV`/`antV_writeV`), 4-5 (the deposit
 through `beforeWrite`: `flushArg tc (deposit)` from the store laws' window), 7 (the reports), then `aeFol`/`appFol`.
 
+### Helper lcd (2026-11-30): `LeadAcc` proved, `lead` out of `antOpenLaws`; `tnSend` not started
+
+Branch `hraft-antithesis-h2b-lcd/2026-11-30` (6dabc5a390, on the lead's 100249cb46). Packet `/shared/tmp/i68h2/lcd/PACKET.md`,
+shared changes `/shared/tmp/i68h2/lcd/SHARED.md`. No axiom, premise of a top-level statement, `TopLevel*` text change or
+`sorry`; kits mechanical; `hraft_robust`/`hraft_nocrash_robust` print the same axioms. ~1.1k lines net.
+
+- **Raft (hook class)**: `roleLaw` is a persistent `IProp` kept in `isRaft` (a pure law cannot open the client's role
+  invariant, which names raft's context: the hooks are fixed before it exists); `voteQuorum` carries its election
+  log's `llogPre` (under a fixed configuration the quorum is one of every server: `gprot.quorum_fixed`).
+- **The role protocol** (`TracerInv.lean`): the election hooks `antElect γd` over per-server names `RoleD` (deposits,
+  raft's role mirror `m`, the pending observation `p`, the synced flag `sy`; `ran` = `sy ≥ 1`); `roleSI` keeps
+  `RInv`: a pending change is to the mirror (a leader's from a candidate) and awaits an observer (`k = 1`) only once
+  synced; once synced, the role reported is the mirror's or, while an observer must run, the changed-from role
+  (`REq`); a sync between its read and its report (`roleMu`'s half of the sync record at `pk = none`, the sync's at
+  `pk = some (st, f)`) keeps `PWin` (frozen at `k = 1` if `f`). The sync's read sets the flag (its `syncStep` is given
+  `obsRegW` and `isRaft`, through `attP`/`raftOrNil`).
+- **`LeadAcc`** (`TracerLead.lean`): the observer (its role quarter at `Leader`, the change's observation) and the sync
+  (a frozen read of `Leader`: the mirror, hence the `state` cell's quarter, still at `Leader`) read raft's crash
+  state against the view (`ant_ldrView`: the view a candidate's at the term `i` leads, the quorum, `ran`); `ran` ⇒
+  synced ⇒ the role reported `candidate`; `sim_roleLeader` with its log premise from the term reached
+  (`accOk_roleLeader'`), the grants from the quorum's response tokens. The sync's read of `Leader` before synced is
+  refuted by `ran` too (`ant_ldrOr`): the registration window is closed by `ran`, not the first boot.
+- **Left: `tnSend`** (`TnSendH`, not started). Raft must carry a leadership fact from after `setState(Leader)` to the
+  transfer goroutine's `TimeoutNow` (the send may follow a step-down): e.g. a hook `led i` returned by the role law's
+  observation step (`roleLaw`'s second part at `Leader`, the client having recorded the minted `Tok.leader` once the
+  observer's or a frozen sync's leader report is acknowledged), through `setState`'s post, the main goroutine's
+  leader facts, `runLeader`/`leaderLoop`, `replShared`/`leadershipTransfer`, to `isTransport`'s `TimeoutNow` premise;
+  or la's route (the noop append's window given back, which needs a log-store `Wb` family as the stable store's).

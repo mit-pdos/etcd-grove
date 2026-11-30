@@ -7,8 +7,8 @@ The hypothesis of tp's composition (`Deploy.lean`'s `antSrvLaws.law`: the laws' 
 from the drawn invariants every server's caller laws hold), discharged as far as the laws proved so far allow,
 the rest an explicit bundle `antOpenLaws`:
 
-* **the concrete choices** (`antCh`): the leader facts `antLF` (all raft's `setState(Leader)` gives: `obsArg`'s
-  leader case), no per-request hook (`req`/`flight`/`done`/`flightR` are `True`), the wire `antWa` (helper sr),
+* **the concrete choices** (`antCh`): (helper lcd) the election hooks `antElect` (the role mirror, the pending
+  observation, the synced flag, over the packed per-server names `γd`), no per-request hook (`req`/`flight`/`done`/`flightR` are `True`), the wire `antWa` (helper sr),
   the report state `antRV` (helper tv), `roleMu`'s ghost `antRoleR` over per-server names `γr`/`γo` (helper rp),
   no `fired` evidence, the σ link's mask `gprotN`, and per server the one-shot piece `rcInit` (the role
   invariant's quarter of the role reported, its half of the sync record, its empty deposit map);
@@ -23,8 +23,8 @@ the rest an explicit bundle `antOpenLaws`:
   (`ant_rvLaw`, `ant_pvLaw`, `ant_tnLaw`, their fail laws `ant_failLawsV`), raft's image law (`ant_imgLaw`, in
   `ant_srvLaws`), the arm (`ant_srvArm`);
 * **open** (`AntOpenAt`, one field per law, each stated in the form its prover discharges, at the concrete
-  choices, per server and raft context, from the deployment's persistent context `antLawCtx`): `LeadAcc` and
-  the hypothesis `TnSendH` (helper rl; `RvSendH`, `PvSendH` replaced by raft's transport premises, helpers ev, la),
+  choices, per server and raft context, from the deployment's persistent context `antLawCtx`): (helper lcd:
+  `LeadAcc` is proved, `ant_leadObs`/`ant_leadSync`) the hypothesis `TnSendH` (helper rl; `RvSendH`, `PvSendH` replaced by raft's transport premises, helpers ev, la),
   `AeSendH` (helper ae: `aeLaw` is
   `ant_aeLaw` over it), `rxLaws`, `AppFolH` (helper fa: `applyLaw` is `ant_applyLaw` over it; was helper
   ap), `bootLaw` (at the readiness token), and the store laws `stWriteLaw`/`logWriteLaw`/`logDelLaw` (helper rp's
@@ -71,27 +71,29 @@ per-request hook): what the leader's facts are stated over. -/
 abbrev antNetHooks (N : AntNm) : RaftHooks GF :=
   tracerHooks N.γ (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ _ _ => iprop(True))
 
-/-- **The leader's facts** (`LawCh.LF`, what the role mirror holds at `Leader`): everything raft's
-`setState(Leader)` gives its observers (`obsArg`'s leader case: the election won, `leaderIs`, `voteQuorum`). -/
-def antLF (N : AntNm) (i : SID) : IProp GF :=
-  iprop(∃ s : SState, obsArg N.γg (antNetHooks N) i s leaderObs)
-
 /-- The report protocol's context of the concrete choices (no `fired` evidence, the link's mask `gprotN`). -/
 abbrev antACc (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) : AntCtx GF :=
   antCtxOf N.γ (hraft_ant.checkCfg D) N.γg N.γa (fun _ _ => iprop(True)) ↑gprotN h
 
 /-- **The per-raft-context step's piece** of server `i` (`LawCh.rcInit`): the role invariant's quarter of the
-role reported (at `follower`), its half of the sync record (closed), its deposit map (empty); (helper rxa) the tie
+role reported (at `follower`), its half of the sync record (closed), its deposit map (empty), (helper lcd) its halves
+of the role mirror (at `Follower`) and of the pending observation (none), the synced flag (unset); (helper rxa) the tie
 of raft's pending-write name, not yet set (`γt`, set by the per-raft-context step to raft's `rc.dur.pw`). -/
-def antRcInit (γr γo γd γt : SID → GName) (i : SID) : IProp GF :=
-  iprop(roleQ γr i follower ∗ ghostVar (γo i) (1 : Qp).half ((false, (0 : w32)) : Bool × w32) ∗
-    ghostMapAuth (γd i) 1 (∅ : GMap Nat Nat) ∗ dghostVar (γt i) (DFrac.own 1) (none : Option GName))
+def antRcInit0 (γr γo : SID → GName) (γd : SID → RoleD) (i : SID) : IProp GF :=
+  iprop(roleQ γr i follower ∗ ghostVar (γo i) (1 : Qp).half ((false, (0 : w32), none) : SyncRec) ∗
+    ghostMapAuth (depN (γd i)) 1 (∅ : GMap Nat Nat) ∗ ghostVar (mirN (γd i)) (1 : Qp).half stFollower ∗
+    ghostVar (pndN (γd i)) (1 : Qp).half (none : PendObs) ∗ monoNatAuthOwn (synN (γd i)) 1 0)
+
+/-- The piece with the tie. -/
+def antRcInit (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GName) (i : SID) : IProp GF :=
+  iprop(antRcInit0 γr γo γd i ∗ dghostVar (γt i) (DFrac.own 1) (none : Option GName))
 
 /-- **The concrete `LawCh`**, over the per-server names `γr` (the role reported), `γo` (the sync record),
-`γd` (the deposits). -/
-def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γr γo γd γt : SID → GName) :
+`γd` (the deposits, the role mirror, the pending observation, the synced flag: `packD`), `γt` (the tie). -/
+def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γr γo : SID → GName) (γd : SID → RoleD)
+    (γt : SID → GName) :
     LawCh GF where
-  LF := antLF N
+  elect := antElect γd
   req := fun _ _ => iprop(True)
   flight := fun _ _ => iprop(True)
   done := fun _ _ _ _ => iprop(True)
@@ -109,14 +111,14 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
 
 /-- The start's choices at the concrete `LawCh`. -/
 abbrev antTc (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
-    (γr γo γd γt : SID → GName) : SrvT GF :=
+    (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GName) : SrvT GF :=
   antT K D N (antCh D N h γr γo γd γt) h
 
 /-- **The deployment's persistent context at server `i` and raft context `rc`**, which the open laws are proved
 in: the report protocol's invariant, raft's, the node's readiness (`Tok.ready`, minted by its boot), its role
 invariant (`roleSI`, helper rp) and raft's crash token's invariant (`antCrN`, helper rw's `ant_winView`), (helper sl)
 with raft's crash invariant (`srvDurInvRaw`, which `ant_winView` opens). -/
-def antLawCtx (T : SrvT GF) (γr γo γd γt : SID → GName) (rc : RCtx GF) (i : SID) : IProp GF :=
+def antLawCtx (T : SrvT GF) (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GName) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(antInv T.ac ∗ gprot.Inv T.γ ∗ tokF T.ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI γr (γo i) (γd i) rc i) ∗
     inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw T.γ rc i)
 
@@ -127,7 +129,6 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 /-- **The open laws at server `k + 1` and raft context `rc`** (one field per law, each in the form its prover
 discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context, `ctx` the context `antLawCtx`):
-* `lead`: `LeadAcc` (the leader report's acceptance, helper rl);
 * `tnSend`: helper sr's hypothesis `TnSendH` (`RvRetH` proved, `antRvRetH`; helper la: `PvSendH` replaced by
   raft's transport premise `pvOwn`, with the step's `rc.pvd = !preVote`; helper ev: `RvSendH` replaced by raft's
   transport premises, the election's term and vote tokens, `hk.net.term`/`hk.net.vote`, which raft gets back from
@@ -147,9 +148,7 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
   flight, as the follower's append; the install's discard and the compaction need raft's `noSnap` in their
   windows). -/
 structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
-    (γr γo γd γt : SID → GName) (k : Nat) (rc : RCtx GF) : Prop where
-  lead : LeadAcc (antTc K D N h γr γo γd γt).ac γr (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
-    (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc (sidOf (W64 ((k + 1 : Nat) : Int))) (antLF N)
+    (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GName) (k : Nat) (rc : RCtx GF) : Prop where
   tnSend : antLawCtx (antTc K D N h γr γo γd γt) γr γo γd γt rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     TnSendH (antTc K D N h γr γo γd γt).ac (sidOf (W64 ((k + 1 : Nat) : Int)))
   aeSend : antLawCtx (antTc K D N h γr γo γd γt) γr γo γd γt rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
@@ -196,7 +195,7 @@ def antOpenLaws : Prop :=
     [GoGlobalContext] [hG : HeapGS HasLC.hasLC GF] [go.Semantics] [NetProtoGS]
     [github_com.hashicorp.raft.Assumptions] [github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
     [ReceiptBoundLe GF (2 ^ 62)]
-    (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg) (γr γo γd γt : SID → GName)
+    (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg) (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GName)
     (k : Nat) (rc : RCtx GF),
     hraft_ant.wellFormed D → D.kit = K.D → N.γg = K.γs K.D.ns → N.γg.cp = antCp → k < K.D.ns →
     rc.hk = (antTc K D N h.2.2.2 γr γo γd γt).hk → rc.ownSS = tracer.noSnapsOwn →
@@ -213,48 +212,56 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 /-! ## The allocation -/
 
 /-- One server's role names, fully owned at their first values (the role reported `follower`, the sync
-record closed, no deposit). -/
-def antRoleG3 (a b c t : GName) : IProp GF :=
-  iprop(ghostVar a 1 follower ∗ ghostVar b 1 ((false, (0 : w32)) : Bool × w32) ∗
-    ghostMapAuth (K := Nat) (V := Nat) c 1 ∅ ∗ dghostVar t (DFrac.own 1) (none : Option GName))
+record closed, no deposit; helper lcd: the role mirror at `Follower`, nothing pending, not synced; helper rxa: the
+tie unset). -/
+def antRoleG3 (a b : GName) (c : RoleD) (t : GName) : IProp GF :=
+  iprop(ghostVar a 1 follower ∗ ghostVar b 1 ((false, (0 : w32), none) : SyncRec) ∗
+    ghostMapAuth (K := Nat) (V := Nat) (depN c) 1 ∅ ∗ ghostVar (mirN c) 1 stFollower ∗
+    ghostVar (pndN c) 1 (none : PendObs) ∗ monoNatAuthOwn (synN c) 1 0 ∗ dghostVar t (DFrac.own 1) (none : Option GName))
 
-/-- The same, of a triple of names. -/
-def antRoleG (n : GName × GName × GName × GName) : IProp GF := antRoleG3 n.1 n.2.1 n.2.2.1 n.2.2.2
+/-- The same, of a tuple of names. -/
+def antRoleG (n : GName × GName × RoleD × GName) : IProp GF := antRoleG3 n.1 n.2.1 n.2.2.1 n.2.2.2
 
 theorem antRole_alloc (vs : List SID) (hnd : vs.Nodup) :
-    ⊢ |==> ∃ M : SID → GName × GName × GName × GName, [∗list] i ∈ vs, antRoleG (GF := GF) (M i) := by
+    ⊢ |==> ∃ M : SID → GName × GName × RoleD × GName, [∗list] i ∈ vs, antRoleG (GF := GF) (M i) := by
   induction vs with
   | nil =>
-    iexists (fun _ => (0, 0, 0, 0))
+    iexists (fun _ => ((0 : GName), (0 : GName), packD 0 0 0 0, (0 : GName)))
     imodintro
     iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
   | cons j rest ih =>
     rw [List.nodup_cons] at hnd
     obtain ⟨hj, hrest⟩ := hnd
     imod ghostVar_alloc (GF := GF) follower with ⟨%a, Ha⟩
-    imod ghostVar_alloc (GF := GF) ((false, (0 : w32)) : Bool × w32) with ⟨%b, Hb⟩
-    imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Nat) with ⟨%c, Hc⟩
+    imod ghostVar_alloc (GF := GF) ((false, (0 : w32), none) : SyncRec) with ⟨%b, Hb⟩
+    imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Nat) with ⟨%c1, Hc1⟩
+    imod ghostVar_alloc (GF := GF) stFollower with ⟨%c2, Hc2⟩
+    imod ghostVar_alloc (GF := GF) (none : PendObs) with ⟨%c3, Hc3⟩
+    imod mono_nat_own_alloc (GF := GF) 0 with ⟨%c4, Hc4, -⟩
     imod dghostVar_alloc (GF := GF) (none : Option GName) with ⟨%d, Hd⟩
     imod (ih hrest) with ⟨%M, HM⟩
-    iexists (fun y => if y = j then (a, b, c, d) else M y)
+    iexists (fun y => if y = j then (a, b, packD c1 c2 c3 c4, d) else M y)
     imodintro
     iapply BigSepL.bigSepL_cons.2
-    isplitl [Ha Hb Hc Hd]
-    · simp only [if_true]; unfold antRoleG antRoleG3; iframe
+    isplitl [Ha Hb Hc1 Hc2 Hc3 Hc4 Hd]
+    · simp only [if_true]; unfold antRoleG antRoleG3
+      rw [packD_dep, packD_mir, packD_pnd, packD_syn]; iframe
     · iapply bigSepL_congr_mem rest (fun i => antRoleG (GF := GF) (M i)) _ ?_ $$ HM
       intro i hi
       have : i ≠ j := fun h => hj (h ▸ hi)
       simp only [if_neg this]
 
 /-- **Server `i`'s first tracer state** (`chInit` at the concrete choices), from its role names. -/
-theorem ant_chInit (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γr γo γd γt : SID → GName)
+theorem ant_chInit (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GName)
     (i : SID) :
     antRoleG3 (GF := GF) (γr i) (γo i) (γd i) (γt i) ⊢ chInit N (antCh D N h γr γo γd γt) i := by
   unfold antRoleG3 chInit
-  iintro ⟨Hr, Ho, Hd, Ht⟩ ⟨Hv, Hs, Ha, Hbt, Happ⟩
+  iintro ⟨Hr, Ho, Hd, Hm, Hp, Hsy, Ht⟩ ⟨Hv, Hs, Ha, Hbt, Happ⟩
   ihave ⟨Hr1, Hr2⟩ := (ghostVar_split_half (γr i) 1 follower).1 $$ Hr
   ihave ⟨Hq1, Hq2⟩ := (ghostVar_split_half (γr i) (1 : Qp).half follower).1 $$ Hr2
-  ihave ⟨Ho1, Ho2⟩ := (ghostVar_split_half (γo i) 1 ((false, (0 : w32)) : Bool × w32)).1 $$ Ho
+  ihave ⟨Ho1, Ho2⟩ := (ghostVar_split_half (γo i) 1 ((false, (0 : w32), none) : SyncRec)).1 $$ Ho
+  ihave ⟨Hm1, Hm2⟩ := (ghostVar_split_half (mirN (γd i)) 1 stFollower).1 $$ Hm
+  ihave ⟨Hp1, Hp2⟩ := (ghostVar_split_half (pndN (γd i)) 1 (none : PendObs)).1 $$ Hp
   dsimp only [antCh]
   isplitl [Hv Hs Ha Hr1 Happ]
   · unfold antRV
@@ -279,50 +286,38 @@ theorem ant_chInit (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = 
   · unfold antRoleR roleQ
     unfold follower at *
     isplitl [Hq1]; · iexact Hq1
-    iexists _; iexact Ho1
+    iexists _, _; iexact Ho1
   isplitr; · itrivial
-  isplitl [Hq2 Ho2 Hd Ht]
-  · unfold antRcInit roleQ
-    isplitl [Hq2]; · iexact Hq2
-    isplitl [Ho2]; · iexact Ho2
-    iframe Hd Ht
-  iexact Hbt
+  isplitl [Hq2 Ho2 Hd Hm1 Hp1 Hsy Hbt Ht]
+  · unfold antRcInit antRcInit0 roleQ
+    iframe Hq2 Ho2 Hd Hm1 Hp1 Hsy Hbt Ht
+  isplitl [Hm2]
+  · dsimp only [antElect, antRoleS]
+    iframe Hm2
+    ipureintro; unfold stFollower; word
+  dsimp only [antElect, antReadyS]
+  iexact Hp2
 
 /-! ## The per-raft-context step -/
 
-/-- (the body of `roleSI_init`) -/
-theorem roleSI_body (γr : SID → GName) (γo γd : GName) (rc : RCtx GF) (i : SID) :
-    roleQ γr i follower ∗ ghostVar γo (1 : Qp).half ((false, (0 : w32)) : Bool × w32) ∗
-      ghostMapAuth γd 1 (∅ : GMap Nat Nat) ⊢ roleSI γr γo γd rc i := by
-  iintro ⟨Hq, Ho, Hd⟩
-  unfold roleSI
-  iexists follower, false, (0 : w32), 0, (∅ : GMap Nat Nat)
-  iframe Hq Ho Hd
-  isplitr
-  · iapply BigSepM.bigSepM_empty.2; iempintro
-  ipureintro
-  intro j s h
-  simp at h
-
 /-- **The role invariant at raft's context `rc`** (helper rp's `roleSI`), from the piece `rcInit`. -/
-theorem roleSI_init (γr : SID → GName) (γo γd : GName) (rc : RCtx GF) (i : SID) (E : CoPset) :
-    roleQ γr i follower ∗ ghostVar γo (1 : Qp).half ((false, (0 : w32)) : Bool × w32) ∗
-      ghostMapAuth γd 1 (∅ : GMap Nat Nat) ⊢ |={E}=> inv roleRN (roleSI γr γo γd rc i) := by
-  iintro ⟨Hq, Ho, Hd⟩
-  imod inv_alloc roleRN E (roleSI γr γo γd rc i) $$ [Hq Ho Hd] with #Hi
+theorem roleSI_init (γr γo : SID → GName) (γd : SID → RoleD) (rc : RCtx GF) (i : SID) (E : CoPset) :
+    antRcInit0 (GF := GF) γr γo γd i ⊢ |={E}=> inv roleRN (roleSI γr (γo i) (γd i) rc i) := by
+  iintro H
+  imod inv_alloc roleRN E (roleSI γr (γo i) (γd i) rc i) $$ [H] with #Hi
   · inext
-    iapply roleSI_body γr γo γd rc i
-    iframe Hq Ho Hd
+    unfold antRcInit0
+    iapply roleSI_intro
+    iexact H
   imodintro
   iexact Hi
 
-theorem antRcInit_open (γr γo γd γt : SID → GName) (i : SID) :
+theorem antRcInit_open (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GName) (i : SID) :
     antRcInit (GF := GF) γr γo γd γt i ⊢
-      (roleQ γr i follower ∗ ghostVar (γo i) (1 : Qp).half ((false, (0 : w32)) : Bool × w32) ∗
-        ghostMapAuth (γd i) 1 (∅ : GMap Nat Nat)) ∗ dghostVar (γt i) (DFrac.own 1) (none : Option GName) := by
+      antRcInit0 γr γo γd i ∗ dghostVar (γt i) (DFrac.own 1) (none : Option GName) := by
   unfold antRcInit
-  iintro ⟨Hq, Ho, Hd, Ht⟩
-  iframe
+  iintro H
+  iexact H
 
 /-- The concrete hooks' response law: no per-request hook. -/
 theorem antCh_respLaw (rc : RCtx GF) (i : SID)
@@ -338,7 +333,7 @@ theorem antCh_respLaw (rc : RCtx GF) (i : SID)
   iexact Hpw
 
 theorem antTc_wa (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
-    (γr γo γd γt : SID → GName) : (antTc K D N h γr γo γd γt).wa = antWa N.γ := rfl
+    (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GName) : (antTc K D N h γr γo γd γt).wa = antWa N.γ := rfl
 
 theorem tcOf_rc (T : SrvT GF) (j : w64) (rc : RCtx GF) : (tcOf T j rc).rc = rc := rfl
 
@@ -346,15 +341,13 @@ theorem gprotN_antN : (↑gprotN : CoPset) ⊆ ⊤ \ ↑antN := by
   unfold gprotN antN; solve_ndisj
 
 /-- (helper sl) The store laws' hypotheses at server `k + 1` and raft context `rc` with the deployment's hooks. -/
-theorem antSlHyp (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg) (γr γo γd γt : SID → GName)
+theorem antSlHyp (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg) (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GName)
     (k : Nat) (rc : RCtx GF) (hhk : rc.hk = (antTc K D N h.2.2.2 γr γo γd γt).hk)
-    (hLead : LeadAcc (antTc K D N h.2.2.2 γr γo γd γt).ac γr (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
-      (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc (sidOf (W64 ((k + 1 : Nat) : Int))) (antLF N))
     (hik : (antTc K D N h.2.2.2 γr γo γd γt).ac.ids[k]? = some (sidOf (W64 ((k + 1 : Nat) : Int))))
     (hk64 : k + 1 < 2 ^ 64) (hsz : AntSizes (antTc K D N h.2.2.2 γr γo γd γt).ac)
     (hpvd : rc.pvd = !(antTc K D N h.2.2.2 γr γo γd γt).ac.cfg.preVote) :
     SlHyp (antTc K D N h.2.2.2 γr γo γd γt).ac N.γa γr (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
-      (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k (sidOf (W64 ((k + 1 : Nat) : Int))) (antLF N)
+      (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k (sidOf (W64 ((k + 1 : Nat) : Int))) (fun _ => iprop(True))
       (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc) where
   hs := sim_sync
   hL := lkC_linkSync _ N.γa rfl rfl (fun _ hp => hp)
@@ -364,14 +357,13 @@ theorem antSlHyp (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunName
   hk := hk64
   hsc := rfl
   hrR := rfl
-  hmir := by show rc.hk.elect.role = _; rw [hhk]; rfl
+  hel := elAt_of rc _ γd (by rw [hhk]; rfl)
+  hfx := h.2.2.2
   hi := rfl
   hγ := rfl
   hsz := hsz
-  hLead := hLead
   hvote := by show rc.hk.net.vote = _; rw [hhk]; rfl
   hterm := by show rc.hk.net.term = _; rw [hhk]; rfl
-  hran := by show rc.hk.elect.ran = _; rw [hhk]
   har := by show rc.hk.img.ar = _; rw [hhk]
   hcl := by show rc.hk.img.cl = _; rw [hhk]
   hresp := by show rc.hk.net.resp = _; rw [hhk]; rfl
@@ -381,7 +373,7 @@ theorem antSlHyp (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunName
 the readiness token; from it, `rcInit` and the crash token, the role invariant and the crash token's invariant
 allocated, and every other law, proved or open. -/
 theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg)
-    (γr γo γd γt : SID → GName) (hD : hraft_ant.wellFormed D) (hkit : D.kit = K.D) (hγK : N.γg = K.γs K.D.ns)
+    (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GName) (hD : hraft_ant.wellFormed D) (hkit : D.kit = K.D) (hγK : N.γg = K.γs K.D.ns)
     (hcp : N.γg.cp = antCp) (k : Nat) (hk : k < K.D.ns) :
     antInv (antTc K D N h.2.2.2 γr γo γd γt).ac ∗ gprot.Inv N.γg ⊢
       antRcLaws (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) := by
@@ -417,10 +409,8 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   · iapply hbl
     iexact Hai
   iintro ⟨#Hrd, HrcI⟩ Hctok #Hdi
-  ihave ⟨⟨Hq, Ho, Hd⟩, Htie⟩ := antRcInit_open γr γo γd γt (sidOf (W64 ((k + 1 : Nat) : Int))) $$ HrcI
-  imod roleSI_init γr (γo (sidOf (W64 ((k + 1 : Nat) : Int)))) (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc
-    (sidOf (W64 ((k + 1 : Nat) : Int))) ⊤ $$ [Hq Ho Hd] with #Hsi
-  · iframe Hq Ho Hd
+  ihave ⟨HrcI, Htie⟩ := antRcInit_open γr γo γd γt (sidOf (W64 ((k + 1 : Nat) : Int))) $$ HrcI
+  imod roleSI_init γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊤ $$ HrcI with #Hsi
   imod dghostVar_update (some rc.dur.pw) (γt (sidOf (W64 ((k + 1 : Nat) : Int)))) none $$ Htie with Htie
   imod dghostVar_persist (γt (sidOf (W64 ((k + 1 : Nat) : Int)))) 1 (some rc.dur.pw) $$ Htie with #Htie
   imod inv_alloc antCrN ⊤ (srvCrashTok rc) $$ [Hctok] with #Hcr
@@ -434,21 +424,11 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     isplitr; · iexact Hcr
     iexact Hdi
   imodintro
-  have hmir : rc.hk.elect.role = antMirror (antLF N) := by rw [hhk]; rfl
-  have hready : rc.hk.elect.ready = fun _ => iprop(True) := by rw [hhk]
-  have hdue : rc.hk.elect.due = fun _ _ _ => iprop(True) := by rw [hhk]
-  have hLF : ∀ s : SState, obsArg N.γg rc.hk (sidOf (W64 ((k + 1 : Nat) : Int))) s
-      (interface.mkOk RaftState.ty #stLeader) ⊢ antLF (GF := GF) N (sidOf (W64 ((k + 1 : Nat) : Int))) := by
-    intro s
-    rw [hhk]
-    have e : obsArg N.γg (antTc K D N h.2.2.2 γr γo γd γt).hk (sidOf (W64 ((k + 1 : Nat) : Int))) s
-        (interface.mkOk RaftState.ty #stLeader) ⊢
-        obsArg N.γg (antNetHooks N) (sidOf (W64 ((k + 1 : Nat) : Int))) s leaderObs := .rfl
-    iintro #H
-    unfold antLF
-    iexists s
-    iapply e
-    iexact H
+  have hel : ElAt rc (sidOf (W64 ((k + 1 : Nat) : Int))) (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) :=
+    elAt_of rc _ γd (by rw [hhk]; rfl)
+  have hresp : (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc).rc.hk.net.resp =
+      fun j m ok _ => respTok (antTc K D N h.2.2.2 γr γo γd γt).ac.γ j m ok := by
+    show rc.hk.net.resp = _; rw [hhk]; rfl
   have hfit : ∀ (role : Str) (r : Nat), (role = follower ∨ role = candidate ∨ role = leader) →
       repFits (repOf (antSCV (antTc K D N h.2.2.2 γr γo γd γt).ac N.γa γr k (sidOf (W64 ((k + 1 : Nat) : Int))))
         (r + 1) (evRoleV role)) := by
@@ -458,25 +438,23 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   unfold rcLaws
   isplitr
   · ipureintro
-    exact ⟨antCh_respLaw rc _ (by rw [hhk]; rfl) _,
-      ant_roleLaw N.γg rc _ (antLF N) hmir hready hdue hLF⟩
-  ihave #Hsync := ant_syncLaw _ sim_sync hL gprotN_antN N.γa γr (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
-    (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k _ hik hk64 (antLF N)
-    (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl hmir rfl hsz O.lead $$ [Hai HI Hrd Hsi]
-  · isplitr; · iexact Hai
-    isplitr; · iexact HI
-    isplitr; · iexact Hrd
-    rw [tcOf_rc]
+    exact antCh_respLaw rc _ (by rw [hhk]; rfl) _
+  isplitr
+  · iapply ant_roleLaw N.γg γr (γo (sidOf (W64 ((k + 1 : Nat) : Int)))) (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc _
+      hel
     iexact Hsi
-  ihave #Hobs := ant_obsLaw _ sim_sync hL gprotN_antN N.γa γr (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
-    (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k _ hik hk64 (antLF N)
-    (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl rfl hLF hfit O.lead hdue
-    $$ [Hai HI Hrd Hsi]
-  · isplitr; · iexact Hai
-    isplitr; · iexact HI
-    isplitr; · iexact Hrd
-    rw [tcOf_rc]
-    iexact Hsi
+  ihave #Hsync := ant_syncLaw _ sim_sync hL gprotN_antN N.γa γr rfl h.2.2.2 (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
+    (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k _ hik hk64
+    (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl hel rfl hresp hsz
+    $$ [Hai HI Hrd Hsi Hcr Hdi]
+  · rw [tcOf_rc]
+    iframe Hai HI Hrd Hsi Hcr Hdi
+  ihave #Hobs := ant_obsLaw _ sim_sync hL gprotN_antN N.γa γr rfl h.2.2.2 (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
+    (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k _ hik hk64
+    (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl hel rfl rfl hresp hfit
+    $$ [Hai HI Hrd Hsi Hcr Hdi]
+  · rw [tcOf_rc]
+    iframe Hai HI Hrd Hsi Hcr Hdi
   have hnet : (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc).rc.hk.net =
       (tracerHooks N.γ (fun _ _ => iprop(True)) (fun _ _ => iprop(True)) (fun _ _ _ _ => iprop(True))
         (antCh D N h.2.2.2 γr γo γd γt).chan (antCh D N h.2.2.2 γr γo γd γt).tie).net := by
@@ -531,9 +509,9 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     isplitr; · iexact Hrd
     rw [tcOf_rc]
     iexact HapF
-  have HS := antSlHyp K D N h γr γo γd γt k rc hhk O.lead hik hk64 hsz hpvd
-  have hsw := ant_stWriteLaw _ N.γa γr _ _ k _ (antLF N) _ HS
-  have hlw := ant_logWriteLaw _ N.γa γr _ _ k _ (antLF N) _ HS
+  have HS := antSlHyp K D N h γr γo γd γt k rc hhk hik hk64 hsz hpvd
+  have hsw := ant_stWriteLaw _ N.γa γr _ _ k _ (fun _ => iprop(True)) _ HS
+  have hlw := ant_logWriteLaw _ N.γa γr _ _ k _ (fun _ => iprop(True)) _ HS
   unfold slCtx at hsw hlw
   rw [show (antTc K D N h.2.2.2 γr γo γd γt).ac.γg = N.γg from rfl, tcOf_rc] at hsw hlw
   ihave #Hswr := O.stWrite $$ Hctx
@@ -576,7 +554,7 @@ set_option maxHeartbeats 2000000 in
 /-- The concrete choices made at the start's heap are those made at any machine's (they name no heap-local
 state). -/
 theorem antTc_heap (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
-    (γr γo γd γt : SID → GName) (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
+    (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GName) (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF)
     (Lgs : GoStateGS GF) (Lthr : ThreadGS GF) (Lcr : CrashGS GF) :
     antTc (hG := heapAt Lexts Lheap Lgs Lthr Lcr) K D N h γr γo γd γt = antTc (hG := hG) K D N h γr γo γd γt := by
   with_unfolding_all rfl

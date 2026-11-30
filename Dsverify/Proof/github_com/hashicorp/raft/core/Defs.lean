@@ -1336,9 +1336,11 @@ instance voteAnn_persistent hk i T j : Persistent (voteAnn (GF := GF) hk i T j) 
 
 /-- (#68 H2 R3) **The election `i` won in `T`, as reported** (persistent): the voters `G` of the configuration of
 some log `L` (the election log) are a quorum of it, each voted for `i` in `T` (`voteIs`) and reported it
-(`voteAnn`). What the observers of `setState(Leader)` get (`obsArg`). -/
+(`voteAnn`). What the observers of `setState(Leader)` get (`obsArg`). (#68 H2b, helper lcd) The election log is a
+prefix of a leader log (`llogPre` at its last term): under a fixed configuration its configuration is the bootstrap's,
+so the quorum is one of every server. -/
 def voteQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
-  iprop(∃ (L : RLog) (G : List SID), ⌜isQuorumOf (cfgOfC γ.cv L) G⌝ ∗
+  iprop(∃ (L : RLog) (G : List SID), ⌜isQuorumOf (cfgOfC γ.cv L) G⌝ ∗ llogPre γ (lastTerm L) L ∗
     [∗list] j ∈ G, voteIs γ j T i ∗ voteAnn hk i T j)
 
 instance voteQuorum_persistent γ hk i T : Persistent (voteQuorum (GF := GF) γ hk i T) := by
@@ -1350,6 +1352,8 @@ instance voteAnn_timeless hk i T j : Timeless (voteAnn (GF := GF) hk i T j) := b
 instance voteQuorum_timeless γ hk i T : Timeless (voteQuorum (GF := GF) γ hk i T) := by
   unfold voteQuorum
   have : ∀ j, Timeless (voteIs (GF := GF) γ j T i) := by intro j; unfold voteIs; infer_instance
+  have : ∀ T k e, Timeless (llogIdx (GF := GF) γ T k e) := by intro T k e; unfold llogIdx; infer_instance
+  have : ∀ L, Timeless (llogPre (GF := GF) γ (lastTerm L) L) := by intro L; unfold llogPre; infer_instance
   infer_instance
 
 /-- (#68 H2b, helper lc) **What a leader's role says of the crash state**: as `Leader`, no term step is pending
@@ -1802,23 +1806,32 @@ observers of the change get (`obsArg`, persistent: for `Leader`, the election wo
 of the role (`rc.hk.elect.role i`, in the cell's invariant) from `st0` to `st`, in the same atomic step (at the
 mask of the cell's invariant opening). So the mirror is always the cell's value, and `Raft.State()` hands it to
 the client at its read (`Raft.State.spec`'s third form). A client that watches nothing takes `role := True`
-(`roleLaw_trivial`). -/
-def roleLaw (γ : GNames) (rc : RCtx GF) (i : SID) : Prop :=
-  (∀ (st0 st : w32) (s : SState), (st = stFollower ∨ st = stCandidate ∨ st = stLeader) →
-    (st = stLeader → st0 = stCandidate) →
-    (obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rc.hk.elect.role i st0 ∗ rc.hk.elect.ready i ⊢
+(`roleLaw_trivial`). (#68 H2b, helper lcd) Persistent, not pure: the client proves it in its invariants' context
+(the deployment's role invariant names raft's context, which the hooks cannot). -/
+def roleLaw (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
+  iprop((□ ∀ (st0 st : w32) (s : SState), ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ -∗
+    ⌜st = stLeader → st0 = stCandidate⌝ -∗
+    obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rc.hk.elect.role i st0 ∗ rc.hk.elect.ready i -∗
       |={(⊤ \ ↑stateN) \ ↑durN}=> rc.hk.elect.role i st ∗
-        ∃ k : Nat, rc.hk.elect.due i st k ∗ obsDueOk rc false k ∗ ⌜st0 = st → k ≠ 1⌝)) ∧
-  (∀ (st : w32) (k : Nat), k ≠ 1 → (rc.hk.elect.due i st k ⊢ |={⊤}=> rc.hk.elect.ready i))
+        ∃ k : Nat, rc.hk.elect.due i st k ∗ obsDueOk rc false k ∗ ⌜st0 = st → k ≠ 1⌝) ∗
+  (□ ∀ (st : w32) (k : Nat), ⌜k ≠ 1⌝ -∗ rc.hk.elect.due i st k -∗ |={⊤}=> rc.hk.elect.ready i))
+
+instance roleLaw_persistent γ rc i : Persistent (roleLaw (GF := GF) γ rc i) := by
+  unfold roleLaw; infer_instance
+
+/-- (#68 H2b, helper lcd) The role law does not depend on raft's internal names. -/
+theorem roleLaw_names (γ : GNames) (rc : RCtx GF) (i : SID) (nm : RNames) :
+    roleLaw γ rc i ⊢ roleLaw γ { rc with names := nm } i := by
+  with_unfolding_all exact .rfl
 
 /-- (#68 H2b, helper rx) The trivial hooks' role law. -/
 theorem roleLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = RaftHooks.trivial) :
-    roleLaw γ rc i := by
-  refine ⟨?_, ?_⟩
-  · intro st0 st s _ _
-    rw [h]
-    simp only [RaftHooks.trivial]
-    iintro -
+    ⊢ roleLaw γ rc i := by
+  unfold roleLaw
+  rw [h]
+  simp only [RaftHooks.trivial]
+  isplitl
+  · iintro !> %st0 %st %s %_ %_ -
     imodintro
     isplitr; · itrivial
     iexists 0
@@ -1827,10 +1840,7 @@ theorem roleLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = Raft
     isplitr
     · iintro %h0; exact absurd h0 (by decide)
     ipureintro; intro _ h0; exact absurd h0 (by decide)
-  · intro st k _
-    rw [h]
-    simp only [RaftHooks.trivial]
-    iintro -
+  · iintro !> %st %k %_ -
     imodintro
     itrivial
 
@@ -2213,7 +2223,7 @@ instance raftChans_persistent r γ rc i : Persistent (raftChans (GF := GF) r γ 
 /-- The body of `isRaft` (see `isRaft`). -/
 def isRaftDef (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(Inv γ ∗ isSrv γ i ∗ raftImm r rc i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
-    raftCells r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs ∧ respLaw γ rc i ∧ roleLaw γ rc i⌝)
+    raftCells r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs ∧ respLaw γ rc i⌝ ∗ roleLaw γ rc i)
 
 /-- **What every goroutine of server `i` knows about `r`** (persistent): the protocol (stage 4: whose
 decoding of a configuration's voters is `DecodeConfiguration`'s, `cfgDec`), the
@@ -2229,7 +2239,7 @@ instance isRaft_persistent r γ rc i : Persistent (isRaft (GF := GF) r γ rc i) 
 /-- The body of `isRaftCore` (see `isRaftCore`). -/
 def isRaftCoreDef (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(Inv γ ∗ isSrv γ i ∗ raftImm r rc i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
-    raftCellsCore r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs ∧ respLaw γ rc i ∧ roleLaw γ rc i⌝)
+    raftCellsCore r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs ∧ respLaw γ rc i⌝ ∗ roleLaw γ rc i)
 
 /-- (hraft_robust rcl) **`isRaft` but for the end of `NewRaft`'s `lastLock` pin**: `isRaft` is
 `isRaftCore` and `dghostVar rc.names.llb DFrac.discard none` (`isRaft_iff_core`). For what runs while

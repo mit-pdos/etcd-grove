@@ -49,8 +49,9 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
   · iframe #
   -- (#68 H2b, helper rx) the client's mirror moves at the store (`roleLaw`, with the observers' `obsArg`);
   -- (helper lc) with the crash state's role quarter and the observation token
-  ihave %Hrl := isRaft_roleLaw r γ rc i $$ His
-  obtain ⟨Hrl1, Hrl2⟩ := Hrl
+  ihave #Hrl := isRaft_roleLaw r γ rc i $$ His
+  iunfold roleLaw at Hrl
+  icases Hrl with ⟨#Hrl1, #Hrl2⟩
   ihave #Harg := Harg
   ihave ⟨Hldr, %hst2⟩ := ldrArg_valid rc s st0 st $$ Hldr
   obtain ⟨hst, hlc⟩ := hst2
@@ -80,7 +81,7 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
     subst hy
     ihave ⟨Hready, Hob, Hw⟩ := cellObs_ready rc i y y $$ [Hob Hw]
     · iframe
-    imod (Hrl1 y st s hst hlc) $$ [Harg Hro Hready] with ⟨Hro, %k, Hdue, #Hk, %hk⟩
+    imod Hrl1 $$ %y %st %s %hst %hlc [Harg Hro Hready] with ⟨Hro, %k, Hdue, #Hk, %hk⟩
     · iframe; iframe #
     imod (ghostVar_update st rc.dur.role y) $$ Hw with Hw
     ihave ⟨Hw1, Hw2⟩ := (ghostVar_split_half rc.dur.role 1 st).1 $$ Hw
@@ -113,7 +114,7 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
   -- the observers (if the role changed), which settle the observation token; then the client takes it back
   wp_if_destruct
   · have hk1 : k ≠ 1 := hk (by assumption)
-    imod (Hrl2 st k hk1) $$ Hdue with Hready
+    imod Hrl2 $$ %st %k %hk1 Hdue with Hready
     imod (cellObs_close rc i r st) $$ [Hq Hobm Hready] with Hst
     · iframe; iframe #
     iapply HΦ; iframe; try iframe #
@@ -136,7 +137,7 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
       simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, true_and] at h
       exact (go.intoVal_inj h).symm
     subst hst'
-    imod (Hrl2 st' k' hk') $$ Hdue with Hready
+    imod Hrl2 $$ %st' %k' %hk' Hdue with Hready
     imod (cellObs_close rc i r st') $$ [Hq Hobm Hready] with Hst
     · iframe; iframe #
     iapply HΦ; iframe; try iframe #

@@ -81,7 +81,7 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
     iframe Htok Hp s max ev r
     iintro %c0 %h
     cases h
-  · icases Hr with (%Hrn | ⟨%hrn, %nm, #Hraft⟩)
+  · icases Hr with (%Hrn | ⟨%hrn, %nm, #Hraft, -⟩)
     · exact absurd Hrn Hif
     wp_bind (App (Val #(methods _ _ _)) _)
     iapply HLast $$ Htok

@@ -220,10 +220,10 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     (wp_getCommitIndex : github_com.hashicorp.raft.raftState.getCommitIndex.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.NewRaft.spec (GF := GF) (hG := hG) := by
   intro htb cp c fsmI logsI stableI snapsI transI rpcCh γ i rc eof X tid
-  wp_start as ⟨Hcp, Hrole0, Hready, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Hsnn, #Heof, #Htrans, %Hpv,
+  wp_start as ⟨Hcp, Hrole0, Hready, %Hcfg, #Hrlaw, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #HrclB, #Hstable, #Hsnaps, #Hsnn, #Heof, #Htrans, %Hpv,
     #Hinv, #HIL, #Htie, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, Hgst, Hgst', HciA, HregA⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
-  obtain ⟨Hcfg, Hpvdc, Hlaw, Hrlaw⟩ := Hcfg
+  obtain ⟨Hcfg, Hpvdc, Hlaw⟩ := Hcfg
   obtain ⟨Hcv, ss, Hss, Hgss⟩ := Hg
   obtain ⟨htp, hci, hpend, hcl, hhi1, hhi2, habove, hdplat, hpref, hstg⟩ := Hrec
   ihave #Hglob := pkgGlobals_access $$ Hpkg
@@ -1265,7 +1265,9 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     isplitr
     · unfold raftChans deadField deadChan
       iframe #
-    · ipureintro; exact ⟨Hcv, Hlaw, Hrlaw⟩
+    · isplitr; · ipureintro; exact ⟨Hcv, Hlaw⟩
+      iapply roleLaw_names γ rc i _
+      iexact Hrlaw
   -- the FSM producer at the restored position
   ihave HfsmProd : (fsmProd γ rc' (latIdx X.lat) : IProp GF) $$ [HfsmProd Hgb]
   · unfold fsmProd; iexists [], ∅, (latIdx X.lat); iframe

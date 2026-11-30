@@ -77,9 +77,9 @@ theorem isRaft_iff_core : isRaft r γ rc i ⊣⊢
     isRaftCore r γ rc i ∗ dghostVar rc.names.llb DFrac.discard (none : Option (w64 × w64 × w64 × w64)) := by
   rw [isRaft_unseal, isRaftCore_unseal]; unfold isRaftDef isRaftCoreDef raftCells raftCellsCore
   constructor
-  · iintro ⟨#H1, #H2, #H3, #H4, #H5, ⟨#C1, #C2, #C3, #C4, #C5, #C6, #C7, #C8⟩, #H7, #H8, %H9⟩
+  · iintro ⟨#H1, #H2, #H3, #H4, #H5, ⟨#C1, #C2, #C3, #C4, #C5, #C6, #C7, #C8⟩, #H7, #H8, %H9, #H10⟩
     iframe #; ipureintro; exact H9
-  · iintro ⟨⟨#H1, #H2, #H3, #H4, #H5, ⟨#C1, #C2, #C3, #C4, #C5, #C6, #C7⟩, #H7, #H8, %H9⟩, #C8⟩
+  · iintro ⟨⟨#H1, #H2, #H3, #H4, #H5, ⟨#C1, #C2, #C3, #C4, #C5, #C6, #C7⟩, #H7, #H8, %H9, #H10⟩, #C8⟩
     iframe #; ipureintro; exact H9
 
 theorem isRaft_core : isRaft r γ rc i ⊢ isRaftCore r γ rc i :=
@@ -155,17 +155,17 @@ theorem isRaftCore_shutdownCh : isRaftCore r γ rc i ⊢ deadField Unit r go!"sh
 /-- (stage 4) The protocol's decoding of a configuration's voters is `DecodeConfiguration`'s. -/
 theorem isRaft_cv : isRaft r γ rc i ⊢ ⌜γ.cv = cfgDec γ.srvs⌝ := by
   rw [isRaft_unseal]; unfold isRaftDef
-  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.1
+  iintro ⟨-, -, -, -, -, -, -, -, %H, -⟩; ipureintro; exact H.1
 
 /-- (#68 H2b, R5) The client's response law (`NewRaft`'s premise). -/
 theorem isRaft_respLaw : isRaft r γ rc i ⊢ ⌜respLaw γ rc i⌝ := by
   rw [isRaft_unseal]; unfold isRaftDef
-  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.2.1
+  iintro ⟨-, -, -, -, -, -, -, -, %H, -⟩; ipureintro; exact H.2
 
 /-- (#68 H2b, helper rx) The client's role law (`NewRaft`'s premise). -/
-theorem isRaft_roleLaw : isRaft r γ rc i ⊢ ⌜roleLaw γ rc i⌝ := by
+theorem isRaft_roleLaw : isRaft r γ rc i ⊢ roleLaw γ rc i := by
   rw [isRaft_unseal]; unfold isRaftDef
-  iintro ⟨-, -, -, -, -, -, -, -, %H⟩; ipureintro; exact H.2.2
+  iintro ⟨-, -, -, -, -, -, -, -, -, #H⟩; iexact H
 
 theorem isRaft_logStore : isRaft r γ rc i ⊢
     ∃ x : GoInterfaceOk, r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗ isLogStoreH x rc.ownL (logWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗

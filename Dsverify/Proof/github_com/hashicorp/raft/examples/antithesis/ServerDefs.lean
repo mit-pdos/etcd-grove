@@ -135,7 +135,7 @@ def bootP (g : proto.Entry) (A : LogAbs) (B : StableAbs) (fi : w64) : Prop :=
 but the boot's (`bootLaw`); (helper fa) the apply's over the FSM position `appH` (the traced FSM's state carries
 its half beside the store's, `server.lean`'s `rcOf`). -/
 def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
-  iprop(⌜respLaw T.γ rc (sidOf j) ∧ roleLaw T.γ rc (sidOf j)⌝ ∗
+  iprop(⌜respLaw T.γ rc (sidOf j)⌝ ∗ roleLaw T.γ rc (sidOf j) ∗
       syncLaw (tcOf T j rc) ∗ obsLaw (tcOf T j rc) ∗
       applyLaw (tcOf T j rc) (appH T.ac.γ (sidOf j)) ∗ txLaws (tcOf T j rc) T.wa ∗ rxLaws (tcOf T j rc) T.wa ∗
       stWriteLaw (tcOf T j rc) (W64 1) (stWin T.γ rc (sidOf j)) (stWinB T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
