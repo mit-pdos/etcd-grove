@@ -403,10 +403,45 @@ elab "okp_jp" : tactic => okpJp none
 to it must prove and its body may assume. -/
 elab "okp_jp_with " q:term : tactic => okpJp (some q)
 
-/-- A jump to an abstract join point: `OkP (jp x) P` from its hypothesis. -/
-macro "okp_jump" : tactic => `(tactic| first
-  | exact ‹∀ _, True → OkP _ _› _ trivial
-  | exact ‹∀ _ _, True → OkP _ _› _ _ trivial)
+open Lean Elab Tactic Meta in
+/-- `okp_jump`: a jump `OkP (jp xs) P` to an abstract join point `jp` (a local): applies the join
+point's hypothesis, its invariants left as goals (`True` closed). -/
+elab "okp_jump" : tactic => do
+  let g ← getMainGoal
+  g.withContext do
+    let tgt := (← instantiateMVars (← g.getType)).consumeMData
+    unless tgt.isAppOfArity ``OkP 3 do throwError "okp_jump: not an OkP goal"
+    let f := (tgt.getArg! 1).consumeMData.headBeta.getAppFn
+    unless f.isFVar do throwError "okp_jump: not a jump"
+    for d in ← getLCtx do
+      if d.isImplementationDetail || d.fvarId == f.fvarId! then continue
+      unless d.type.containsFVar f.fvarId! do continue
+      if let some gs ← observing? (g.apply d.toExpr) then
+        let mut rest := #[]
+        for g' in gs do
+          if ← g'.isAssigned then continue
+          let ty ← instantiateMVars (← g'.getType)
+          if ty.isConstOf ``True then g'.assign (mkConst ``True.intro) else rest := rest.push g'
+        replaceMainGoal rest.toList
+        return
+    throwError "okp_jump: no join point hypothesis"
+
+open Lean Elab Tactic Meta in
+/-- `okp_head`: on a goal `OkP m P`, `m` a beta-redex: reduced; `m` a `match`: split (only the head
+`match`, never one deeper in the block). -/
+elab "okp_head" : tactic => do
+  let g ← getMainGoal
+  g.withContext do
+    let tgt := (← instantiateMVars (← g.getType)).consumeMData
+    unless tgt.isAppOfArity ``OkP 3 do throwError "okp_head: not an OkP goal"
+    let m := (tgt.getArg! 1).consumeMData
+    if m.isHeadBetaTarget then
+      let g' ← g.replaceTargetDefEq
+        (mkApp3 (mkConst ``OkP) (tgt.getArg! 0) m.headBeta (tgt.getArg! 2))
+      replaceMainGoal [g']
+    else if ← isMatcherApp m then
+      evalTactic (← `(tactic| split))
+    else throwError "okp_head: nothing to do"
 
 /-- One step of taking a `do` block apart from the goal `OkP m P`. -/
 macro "okp_step" : tactic => `(tactic| first
@@ -434,8 +469,7 @@ macro "okpj_step" : tactic => `(tactic| first
   | okp_zeta
   | (okp_jp <;> intros)
   | okp_jump
-  | split
-  | (dsimp (config := { zeta := false }) only))
+  | okp_head)
 
 /-- Takes a `do` block apart as far as it goes: the goals left are the `P x` of its results. -/
 macro "okp" : tactic => `(tactic| repeat' okp_step)
