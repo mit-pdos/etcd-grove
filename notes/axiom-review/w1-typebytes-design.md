@@ -1250,3 +1250,35 @@ off`, `TornHead.not_recFail`, `TornHead.accept_typ`. Internal plan (no spec text
    path, the pending frames are encodings and the head is `TornHead`, so neither a failure nor a stop happens before the
    head's end; then `walDecodeFrom_take_path`).
 3. §25.2 step 1 (the kind-`true` clause in `LentOk` next to `RepOld`), then §22.1 steps 10-13.
+
+## 28. W1T-22 (2026-11-30): §27.3 items 1-2 done (WIP patch); item 3 (step 8) and steps 10-13 not started
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, head = this commit (notes only). Lean is uncommitted,
+`/shared/tmp/w1type/w1t22-wip.patch` (`git apply` on the head; = W1T-21's WIP + items 1-2; it still holds the
+`-- W1T-19 TEMP` `sorry` in `ReadAllFiles`, never to be committed). The tree does not build: `TailSyncPendE:226` (step 8)
+and steps 10-11. Decisions (etcd-grove-03, 2026-11-30): §27.3 items 1-3 approved as written, all internal.
+
+### 28.1 What changed (checked = `etc/lean-check.py -a --fast`, 0 errors; no `lake build` yet)
+
+| file | status |
+|---|---|
+| `Abs` | checked: `TornHead` moved here from `RepairDecode`; new `HeadAt C img off c` (a record accepted at `off` is a `TornHead`), `HeadAt.of_ne`; `PendStopW`'s fifth conjunct `HeadAt` at the stop point; `PendStop.toW` (vacuous), `pendStopW_congr` (the frame lies past `off`) |
+| `TailTorn` | checked: `HeadAt.take` (an accept on the prefix is one on the image, and the head's frame, `len` long by `decStep_accept_len`, fits the prefix); `PendStopW.take_path` takes `hhead` |
+| `TailCrashRep` | checked: `headAt_transfer` (the image agrees with `old` on the frame's core, `hag`; its padding is zero in `old`, so `hvals` makes it the image's); `pendStopW_transfer` carries `HeadAt` (premise after `RestEnc`); its caller passes the layout's |
+| `RepairDecode` | checked: `RepairFile.head : HeadAt bs fe c0`; `RepairEnd` = `(off = fe ∧ ¬ RepairTorn) ∨ (RepairTorn ∧ RepPath fe c0 off c ∧ TornAt (bs.take off) fe c0)` (stronger than §27.3 item 2's implication: torn means the truncated file is torn); `repairFile_tornAt_path`, `repairTorn_not_stop`, `repairEnd_of_path`; `repairAt_stop`/`_fail` refute a stop/failure at a torn frames' end (`TornHead.not_recFail` on `RepairFile.head`); `walRepairFile` threads `HeadAt` from the layout's `PendStopW` |
+| `TailCrashPend`, `HandlePend`, `RepairTailDefs`, `ZteWalTail`, `TailSyncLayP`, `CutSynced`, `CutLay`, `TailSyncWin`, `TailCrash`, `TailCrashW`, `CrashStart`, `RepairPre`, `RepairLoop`, `RepairReg`, `Repair`, `RzRep`, `FilesAt`, `ReadAllPrefixDecode`, `FilesAtRun`, `ReadAllFiles` (TEMP sorry), `ReadAllEnd` | checked, no edit needed this session |
+| `TailSyncPendE` | fails only at `:226` (`WalsOk.not_tornIn`, deleted in W1T-16): item 3 / step 8. `FdatasyncLentE` waits on it |
+
+Forms decided (internal): `HeadAt` as a named predicate (not an inline `∀`); `RepairEnd`'s torn disjunct states `TornAt` on
+the truncated file outright; the head fact enters `Repair` as a `RepairFile` field. Stage 5 owes `HeadAt` at the crash
+with `RestEnc` (W1's byte-9 tear: a Save record's frame read back with byte 9 = 0 is `frame ((encRec r).set 1 0)`, an
+entry or state record, so not a CRC record without data); today every producer is `PendStop.toW` (vacuous) or the transfer.
+
+### 28.2 Next
+
+1. Item 3 (§25.2 step 1, §24.3's form): the kind-`true` clause in `LentOk` (`Inv.lean`, next to `RepOld`): the handle's
+   bytes are `lay.old.take tg` with `tg` a `RepairEnd` point; kept by `wp_Trunc` (Repair writes nothing in the window).
+   Then `walTailsRes_cutPE`'s `p = true` premise → the continuation's `TailTorn d lay → TailTorn d lay'` (§23.2),
+   `walInvBody_syncPE` (`TornAt` on `g0` from `RepairEnd`'s torn disjunct, `TailTorn`'s `z0 = |stream|`), `TailSyncPendE`,
+   `FdatasyncLentE`, `RepairFsync`.
+2. §22.1 steps 10-13 (the TEMP `sorry` goes with step 10).
