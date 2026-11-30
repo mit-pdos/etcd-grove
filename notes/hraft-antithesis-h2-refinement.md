@@ -1573,6 +1573,9 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   `respLaw`), raft can fire two `respLaw`s and swap the `done`s. Under (b) the client needs epoch history and a
   frozen-forever flag; under (a) (`done` names `γc`) a per-channel invariant suffices. Recommended: (a)
   (**decided: (a)**, not yet built; §8 "Helper mz"). Then steps 2, 4, 5, 7.
+- (helper da, 2026-11-30) Hook class (a) built (`8de70db2aa`): `done` and `ChanAnn.resp` name the response channel's
+  spsc names; option (b) reverted. All hraft and antithesis targets built, same axioms (§8 "Helper da"). Steps 2, 4, 5,
+  7 left (the flight invariant can now be per channel).
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2886,3 +2889,33 @@ is not needed. **Recommendation: (a)** (rxd's estimate: ~25 files, 0.2-0.4k mech
 TODAY/WITH/WHY/RISK and the file list in `/shared/tmp/i68h2/mz/PACKET.md`, "Hook class (a)".
 
 **Left**: the lead's choice above, then 2 (the flight invariant), 4-5 (the deposit), 7 (`rx`), then `aeFol`/`appFol`.
+
+### Helper da (2026-11-30): hook class (a) built: the answer's `done` names its channel
+
+Branch `hraft-antithesis-h2b-da/2026-11-30` (mz's, merged with the lead's `9ea92ec6a8`), commit `8de70db2aa`. Plan
+`/shared/tmp/i68h2/da/PROGRESS.md`, shared changes `/shared/tmp/i68h2/da/SHARED.md`. No axiom, premise of a top-level
+statement, `sorry` or `TopLevel*` text change; kits trivial; `hraft_robust`, `hraft_nocrash_robust`,
+`hraft_antithesis_robust_nocrash_of(')` print `propext, Classical.choice, Quot.sound, net.http.wp_initialize'`. 34 files,
++244/-223 (with (b)'s revert).
+
+**The hook (mz's packet, "Hook class (a)").** `NetHooks.done : SID → NetMsg → SpscNames → Bool → Nat → IProp`
+(`respLaw` makes it at the `chan`'s `γc`); `ChanAnn.resp` takes the channel's names; the `*RespQ` take `γc` before `q`,
+and `rpcP`/`aeRpcP`/`isRpcP`/`hbRpcP` pass the `γc` of their `respCh γc`. `hbAnn`, `antWa` and the kits' (`trivial`)
+ignore it. Option (b) (`cf7e230906`) is reverted: under (a) a `done` kept after an error answer names a channel whose
+producer token is spent, so it can go in no other answer.
+
+**What (a) needed beyond the renaming.**
+- A response channel's predicate now names the channel, but Perennial's `start_spsc` fixes the predicate before it
+  allocates the names: `respCh_start` (`iface/Net.lean`), the same proof with the predicate a function of the names
+  (recorded in `notes/perennial-changes.md`). The hraftnet transport's `deliver` and the tracer's `deliverOne` make
+  their channels with it.
+- hraftnet: `Transport.deliver.spec`'s `Q` takes the channel's names (post `∃ γc`); the net/rpc wire has no spsc
+  channel, so a wire answer carries the annotation at some channel (`wAnn`: `failed ∨ ∃ γc, ca.resp m γc …`; the
+  `Transport__*` specs' post likewise). The kits use `raftAnn trivial`, so nothing is lost.
+- The tracer relays raft's channel `γi` to the wire's `γo`: the reply obligations (`aeReplyObl` …) take `γi γo`
+  (`done … γi` in, `(wa tc.i).resp … γo` out), the delivery laws (`rxLaws`) quantify both, the flight steps take both;
+  `flightCell` and `replyStep` are unchanged (its `Pin`/`Pout` are abstract: `deliverOne` instantiates them at `γi`/`γo`).
+  The send side (`TxDefs`' laws, `ant_*Return`, `antWa_resp`) takes the wire's annotation as `∃ γo, (wa j).resp m γo …`.
+
+**Left**: 2 (the flight invariant, now per channel: no epoch history, no frozen flag), 4-5 (the deposit), 7 (`rx`),
+then `aeFol`/`appFol`.
