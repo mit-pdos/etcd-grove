@@ -1,6 +1,7 @@
-# R3-38: the WAL contract's text for the snapshot-drop marker (DRAFT, 2026-11-29)
+# R3-38: the WAL contract's text for the snapshot-drop marker (DRAFT, 2026-11-29; review fixes 2026-11-30)
 
-Status: **draft, not in the tree.** The etcd pin is `fc5c79be47b2` (upamanyus/etcd branch
+Status: **draft, not in the tree** (waiting on the coordinator's approval of the trusted text, #50). Reviewed:
+SOUND WITH FIXES, F1-F3 folded in below ("Review" at the end). The etcd pin is `fc5c79be47b2` (upamanyus/etcd branch
 `goose-lean-snapdrop/2026-11-29`: `7de60dd3c` cut flush, `43a39056b` the marker, `fc5c79be4` the review's
 fixes; `notes/wal-fsext-fork/README.md`, "Later WAL fixes"). The bug it fixes:
 `notes/fork-readall-clearing-panic.md`. Below, `wal.go` = `server/storage/wal/wal.go`, `unsaved.go` =
@@ -17,7 +18,8 @@ not a mechanical edit. The text below is what those changes should be.
 - **Trusted meaning** (they appear in trust-boundary statements: `bootstrap.wp_proofRestart`'s contract
   `bootstrapRestartContract` through `srvFilesCH`/`walFilesC`/`wal.restartOk`, the crash contract, and the
   WAL tester's top-level result through its reference): `WalOpG`, `WalHist`, `walLastHS`, `readEnt`,
-  `walSnapDisc`, `walFoldChkFrom`, `walKeep`, `walRead`, `walReadFrom`, `walReadCut`, `walReadR`
+  `walSnapDisc`, `walFoldChkFrom`, `walKeep`, `walRead`, `walReadFrom`, `walReadCut`, `walReadR`, and the new
+  `walLive`, `walCommitMono` (§7a), `walNeedsDrop`, `walRestartHist` (§11)
   (`WalHist.lean`'s "[trusted meaning]" tags), `walCommitLe` and `walIdxLe` (premises of the restart axiom,
   via `walFilesC`).
 - **Vocabulary of proved specs** (the WAL's specs over `fsExt` are proved; a wrong text there makes a proof
@@ -173,9 +175,11 @@ Why each is true of Go:
   record were absent (`alt`, kept beside `ents` by `appendEntry`, :623-630, :1633-1643; restored at
   :680-687 by `dropStart`, :1646-1652) and resets `match`, so a later record of the start matches again
   (else `ErrSnapshotNotFound`, :862-866). Removing the dropped record from the history (`walLive`) and
-  folding the rest is that computation. A decided start record is never dropped by a later drop record
-  when the commits the history saves do not decrease (the drop's commit is the last commit read, at or
-  above the deciding one): **condition**, see "Open points" (1).
+  folding the rest is that computation, **under `walCommitMono` (§7a, review F1)**: a decided start record
+  is never dropped by a later drop record when the saved commits do not decrease and a drop's commit is the
+  last saved one (the drop's commit is then at or above the deciding one), so every record a drop covers was
+  undecided when the drop came, and `ValidSnapshotEntries` uses the same test (`drop.Commit < index`).
+  Without it the reader and Go part ways (the review's counterexample, §7a).
 - Non-start snapshot records: Go's `readAll` reads only the start's index; the reference model folds every
   kept record (`walSaveSnap`), which the existing proof (`walReadR_eq_openPos`, `walReadAllOk_walRead`)
   relates to Go's read from the start under `walCommitLe`. A dropped record is above the commit at its
@@ -250,6 +254,40 @@ Why: it is the reader's fold's `committed ≤ lastIndex` (R3-31); the reader is 
 the history `Hs ++ [.drop {commit 5}]` keeps the record out of every extension's read, so `walCommitLe` of
 the later prefixes (commit 13) holds, which R3-38 showed false without the marker.
 
+## 7a. `walCommitMono` (new, `WalHist.lean`; review F1, required)
+
+```lean
+/-- **The saved commits never decrease, and a drop record's commit is the last saved one** (raft's `HardState`
+commit never decreases; `RecordSnapshotDrop` writes the hard state `ReadAll` read). [trusted meaning] -/
+def walCommitMono (I : WalHist) : Prop :=
+  ∀ j (hj : j < I.length), match I[j] with
+    | .save h _ => hsEmptyP h ∨ uint.nat (walLastHS (I.take j)).Commit' ≤ uint.nat h.Commit'
+    | .drop h => h.Commit' = (walLastHS (I.take j)).Commit'
+    | .snap _ _ => True
+```
+
+Where: a conjunct of `walFilesC`'s pure part, beside `walCommitLe Hs` (`WalRecsCrash.lean`), so that both
+`bootstrapRestartContract` (`InvRestart.lean`, both cases) and `bootstrapCrashContract` (`InvCrashImage.lean:160`,
+both cases), which take the files through `srvFilesCH`, get it; and in `HistReadOk` per prefix
+(`∀ j, n ≤ j → j ≤ Hs.length → walCommitLe (Hs.take j) ∧ walCommitMono (Hs.take j)`, prefix-closed anyway), for the
+durability invariant to carry it. `ReadAll`'s proved relation (`walReadAllOk` with `walReadAt`) needs the same
+premise to be provable.
+
+Counterexample without it (the review's `TestTraces`, "decr: decided start dropped"; it meets the contract's
+pre, `walCommitLe`, `walReadFacts`, `walRead I = some`):
+`I = [Save(C1; 1..6@1), Snap(4@1), Save(C4), Save(C2), Drop(C2), Save(C5), Snap(4@1)]` (the `Drop(C2)` the one
+Go's own restart wrote). The drafted `walRead`: base 4, entries `[5, 6]`, commit 5; Go: base 4, entries `[]` (the
+first `4@1` was decided by `C4`, so `ReadAll`, wal.go:675-687, does not undo its clearing, while `walLive`
+removes it). Modelling "undecided" exactly in `walLive` fails the other trace ("…, no 2nd rec": Go starts at 0
+and the model would fold the decided `4@1`), because `ValidSnapshotEntries` removes every record above a drop's
+commit, decided or not: no reader text agrees with Go on such histories, so the premise excludes them.
+
+Why raft's writes satisfy it: raft never lowers the commit in a `HardState` (`raftLog.commitTo` only raises it;
+an empty hard state is not written, `hsEmptyP`); a restart resumes from `walLastHS` (`RestartNode` from the
+read hard state, `loadState`); the contracts exclude `ForceNewCluster` (which rewrites the log); and
+`RecordSnapshotDrop` writes the hard state `ReadAll` read, `walLastHS` of the history before it (wal.go:850-854,
+`proto.Clone(state)`; §10). The callers prove it from raft's invariant and `RecordSnapshotDrop`'s post.
+
 ## 8. Encoding and the ReadAll fold (proved models; `WalEncRecs.lean`, `WalEncFold.lean`)
 
 - `WalMarshal` gains `encDrop : HardStateM → List w8` (= `snapDropMagic ++ encState h`, wal.go:979;
@@ -285,9 +323,30 @@ def walNeedsDropFrom (I : WalHist) (k : Nat) : Bool :=
       | _ => false
 ```
 
+```lean
+/-- **A restart's read leaves a drop pending** (review F3: from the start of the history). -/
+def walNeedsDrop (I : WalHist) : Bool := walNeedsDropFrom I 0
+```
+
 Post (success arm), added: `walDropPend w (if walNeedsDropFrom (d.H.map WalOpG.toM) k then some
 (walLastHS (d.H.map WalOpG.toM)) else none)` for the `k` of `walReadAllOk` (the post's `∃ k` has to be
-named for it: Go's `snapSinceDrop` runs over the files read, from the start's file). The handle's
+named for it: Go's `snapSinceDrop` runs over the files read, from the start's file; `k = 0` is not provable in
+general). This is a proved spec, so the `k` adds no trust. Clients use the bridging lemma (the naming
+invariant; review (2b)):
+
+```lean
+theorem walNeedsDropFrom_open (I : WalHist) (k : Nat) (s : w64 × w64) :
+    k ≤ walOpenPos I s.1 → some s = walNewestPair (walValidSnaps I k) → ¬ walHasMaxIdx I →
+    walNeedsDropFrom I k = walNeedsDrop I
+```
+
+Why `k` does not matter for the histories the WAL writes: a cut names its next file `max(w.enti, w.snapi) + 1`
+(wal.go:1266-1272), `w.snapi` covering every snapshot record written or read, so every snapshot record before
+the read file `F` has an index below `name(F) ≤ s.Index ≤ c` and is not above the commit. The review tried to
+break it (`TestEarlierFile`: a dangling `8@1`, then an overwrite lowering `enti`, a cut, `Snap(7)`, segments of
+200-600 bytes): the next file is named 9, `Open` at 7 reads the file holding `8@1`, and Go writes the drop.
+Measured: `walNeedsDropFrom I k ≠ walNeedsDropFrom I 0` on no image (`needsKNeq = 0`), purges included (a purge
+removes a prefix; a drop only looks back). The handle's
 representation (`walOpenWF`'s field list) gains the `drop` field: `w.drop ↦ p` with `p = null` iff the
 pending drop is `none`, else `p ↦ hs` (`proto.Clone(state)`, a fresh `HardState`).
 
@@ -319,44 +378,65 @@ abbrev go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.spec (P : Wa
 
 (The binders follow `WAL__Save.lean`'s; the error arm's history follows how `Save`'s spec states a failed
 sync, which this draft did not re-check.) `Save` (when it writes, wal.go:1505), `SaveSnapshot` (:1565) and
-`cut` (:1242) end with `walDropPend w none`: they take `walDropPend w _` and clear it.
+`cut` (:1242) end with `walDropPend w none`: they take `walDropPend w _` and clear it. (Review, proof-only:
+`Save`'s early `ErrSaveBatchTooLarge`, wal.go:1492, and `SaveSnapshot`'s `ValidateSnapshotForWrite` error
+return before the clear, so state the `walDropPend w none` on success, or after the write point; harmless,
+nothing is written on those arms.)
 
-## 11. bootstrap (`openWALFromSnapshot`, bootstrap.go:826-866): the restart contract
+## 11. bootstrap (`openWALFromSnapshot`, bootstrap.go:826-866): the restart and crash contracts
 
 `openWALFromSnapshot` is not translated (the restart branch is the axiom `bootstrap.wp_proofRestart`,
 `Proof/go_etcd_io/etcd/server/v3/etcdserver/bootstrapRestart.lean`), so the change is to the axiom's text.
-New definition (`WalHist.lean`):
+New definition (`WalHist.lean`; review F3: no read position):
 
 ```lean
 /-- **The history after a restart's read** (R3-38): bootstrap's `RecordSnapshotDrop` appends the drop
 record of the hard state read when the read left one pending (bootstrap.go:856-858). -/
-def walRestartHist (I : WalHist) (k : Nat) : WalHist :=
-  if walNeedsDropFrom I k then I ++ [.drop (walLastHS I)] else I
+def walRestartHist (I : WalHist) : WalHist :=
+  if walNeedsDrop I then I ++ [.drop (walLastHS I)] else I
 ```
 
-`bootstrapRestartContract` (`InvRestart.lean`): both cases' posts `bootOkR cfg γ id N dir σ Hs …` become
-`∃ k, bootOkR cfg γ id N dir σ (walRestartHist Hs k) …` (the read position Go read from; or state it with
-`walOpenPos Hs s.1` for the start `s`, which is what `Open` selects), and `wal.restartOk`'s body
-(`WalApi.lean`) holds the WAL at that history, synced to its length:
+It is written once, in `wal.restartOk`'s body (`WalApi.lean`), so that every contract whose post is `bootOkR`
+gets it: `bootstrapRestartContract` (`InvRestart.lean`, both cases) and, review F2 (required),
+`bootstrapCrashContract` (`InvCrashImage.lean:160`, both cases: crash images are exactly where a dangling record
+arises, so Go writes the drop there; left as it was, that contract claimed the history `Hs` where Go leaves
+`Hs ++ [drop]`). Their posts' text `bootOkR cfg γ id N dir σ Hs …` stays; `wal.restartOk`, before:
 
 ```lean
-iprop((∃ (h : WalH GF), ⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ walHistH h Hs' true ∗ ⌜walRead Hs' = some σ⌝ ∗
-    walMetaIs h id cid ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
-    (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs'.length)) ∗ ⌜walReadFacts σ⌝)
+  iprop((∃ (h : WalH GF), ⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ walHistH h Hs true ∗ ⌜walRead Hs = some σ⌝ ∗
+      walMetaIs h id cid ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
+      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc Hs.length)) ∗
+    ⌜walReadFacts σ⌝)
 ```
 
-(`Hs'` = `walRestartHist Hs k`.) The read is the same (lemma to prove, pure):
+After:
 
 ```lean
-theorem walRead_restartHist (I : WalHist) (k : Nat) : walRead (walRestartHist I k) = walRead I
+  iprop((∃ (h : WalH GF), ⌜h.w = w⌝ ∗ storage.walOpen h 1 ∗ walHistH h (walRestartHist Hs) true ∗
+      ⌜walRead Hs = some σ⌝ ∗ walMetaIs h id cid ∗ ⌜h.dir = cfg.DedicatedWALDir'⌝ ∗ walPurgeRight h ∗
+      (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc (walRestartHist Hs).length)) ∗
+    ⌜walReadFacts σ⌝)
+```
+
+The read is the same (pure lemma to prove; true for every `I`):
+
+```lean
+theorem walRead_restartHist (I : WalHist) : walRead (walRestartHist I) = walRead I
 ```
 
 since the drop's commit is `walLastHS I`'s, so it drops only records `walKeep c` already removes, and
-`walLastHS` ignores it. The `Fatal` on `RecordSnapshotDrop`'s error is an exit (`AngelicExit`), as the
-read's. A crash between `ReadAll` and the drop record's sync leaves `Hs` or `Hs'` (the crash contract's
-`walFilesC` at either; the next restart writes the record again when it is still needed, DESIGN "Crash
-points"). The contract's docstring sentence "`bootstrap` writes no record on this contract's images"
-becomes "writes at most the drop record".
+`walLastHS` ignores it; the same argument gives `walCommitLe (walRestartHist I) ↔ walCommitLe I`, keeps
+`walIdxLe`, and `walCommitMono (walRestartHist I)` from `walCommitMono I`. Why not `∃ k` (the first draft's
+`walRestartHist Hs k`): under `∃ k` the post says only `Hs' = Hs ∨ Hs' = Hs ++ [.drop (walLastHS Hs)]`
+(`k = |Hs|` always witnesses `Hs`), so row 3 could not conclude that the dangling record was dropped, which is
+the point; and Go writes exactly when `walNeedsDrop Hs` (§9's naming argument; 0 disagreements measured).
+
+The `Fatal` on `RecordSnapshotDrop`'s error is an exit (`AngelicExit`), as the read's. A crash between
+`ReadAll` and the drop record's sync leaves `Hs` or `walRestartHist Hs` (the crash contract's `walFilesC` at
+either; the next restart writes the record again when it is still needed). A second restart in a row writes
+nothing (`snapSinceDrop` resets at the drop; `walNeedsDropFrom`'s `takeWhile` stops there). Both contracts'
+docstring sentence "`bootstrap` writes no record on this contract's images" becomes "writes at most the drop
+record, exactly when `walNeedsDrop Hs`".
 
 ## 12. `Unsaved` (`Spec/.../wal/Unsaved.lean`), `verifyRange`, `cut`
 
@@ -367,20 +447,13 @@ becomes "writes at most the drop record".
   final file is the same); the proof's steps change (`WAL__cut.lean`, `WAL__cutTail.lean`), and the crash
   premise W1 loses the case of a torn frame at the truncate's moment.
 
-## Open points
+## Open points (resolved by the review)
 
-1. **Monotone commits.** `walLive` drops a record at a later drop record whose commit is below its index;
-   Go undoes only an *undecided* start record. They agree when no state record with a commit at or above the
-   record's index comes between it and the drop record, which holds when the saved commits never decrease
-   (the drop's commit is the last read). Raft's `Save`s never lower the commit, but `walLastHS` (`phsNext`)
-   does not enforce it: the restart contract needs it as a fact of `Hs` (from the durability invariant,
-   like `walCommitLe`), or `walLive` must model "undecided" exactly.
-2. **The read position of `walNeedsDropFrom`.** Go's `snapSinceDrop` runs over the files `Open` selected
-   (from the start's file). A snapshot record above the commit in an earlier, unread file is not seen.
-   The spec has to name the `k` of `walReadAllOk` (the post's existential) for it.
-3. The tester's reference (`examples/etcd/wal/ref.go`, this commit) computes `needsDrop` over the whole
-   image (`needsDrop(im)`), not from the read position; it agreed with Go on every run, but (2) says where
-   they could differ (a purge between the dangling record and the start).
+1. **Monotone commits**: the premise `walCommitMono` (§7a, F1).
+2. **The read position of `walNeedsDropFrom`**: named in `ReadAll`'s proved post, bridged to `walNeedsDrop`
+   by `walNeedsDropFrom_open` (§9); the trusted text uses no `k` (§11, F3).
+3. **The tester's `needsDrop` over the whole image**: agrees with Go on every image the WAL writes, by the same
+   naming argument (`needs0Neq = 0` in every run, purges included).
 
 ## What is left
 
@@ -388,8 +461,49 @@ becomes "writes at most the drop record".
   `ValidSnapshotEntries` (the drop branch), `Unsaved`, `Save`/`SaveSnapshot`/`cut` (the `drop` field
   cleared; `cut`'s flush), the WAL's ownership predicates (the struct's new `drop` field: every
   `WAL` points-to and allocation), and prove `RecordSnapshotDrop` (§10).
-- Change the restart axiom's text (§11), with `walRead_restartHist`, and review it (the `axiom` skill).
+- Change the trusted text (§7a `walCommitMono` in `walFilesC`/`HistReadOk`, §11 `wal.restartOk`), with
+  `walRead_restartHist`, once the coordinator approves it (#50); the callers prove `walCommitMono`.
 - Re-prove the WAL tester's reference against the new `walRead`/`walReadFrom` (`WalTester/Proof/.../walRead.lean`
   and the oracle's encoding: `walOp` has a new field `drop`, `oracle.go`'s kind 2).
 - Row 3: `rnRestartAllocK_dangling` / `rnDurK_save.law` over the history with the drop record (DESIGN,
   "What it buys").
+
+## Review (2026-11-30; `/home/ubuntu/.claude-C/jobs/3ed02d4d/tmp/rev-marker/review.md`, session-local)
+
+**Verdict: SOUND WITH FIXES.** F1 required (as drafted, the restart axiom was false for some `Hs` its pre
+admits), F2 required, F3 strongly advised; all three folded in above (§7a, §9, §11). Method: the `axiom` skill's
+steps 1-4 (step 5, a Lean counterexample, does not apply to a draft), with a Go transcription of the drafted
+Lean (`walLive`, `walDropsAfter`, `walRead`, `walCommitLe`, `walNeedsDropFrom`, `walRestartHist`,
+`walFoldChkFrom`/`walLastHS` skipping `.drop`) run against the real WAL at `fc5c79be47b2`, restarted as
+`openWALFromSnapshot` does (the newest of `ValidSnapshotEntries`, `Open`, `ReadAll`, `Repair` once,
+`RecordSnapshotDrop`), every prefix image restarted on a copy.
+
+Differential runs (per image meeting the pre: Go's read = `walRead I`; history after the restart `I` or
+`I ++ [.drop (walLastHS I)]`; Go's decision = `walNeedsDropFrom I 0` = `walNeedsDropFrom I k`;
+`walRead I' = walRead I`; `walCommitLe I'`):
+
+| run (seed) | sessions | restarts | pre-images | Go err | drops written | read mism | hist/needs/lemma/cle | torn (bad) | drop-torn (bad) |
+|---|---|---|---|---|---|---|---|---|---|
+| mono, torn (38) | 600 | 830 | 3925 | 59 | 545 | 0 | 0/0/0/0 | 2733 (0) | 1090 (0) |
+| mono, torn, 400 B segments (2) | 600 | 872 | 4067 | 49 | 624 | 0 | 0/0/0/0 | 2778 (0) | 1248 (0) |
+| mono, 400 B segments, purge (3) | 600 | 815 | 3953 | 43 | 545 | 0 | 0/0/0/0 | n/a | 1090 (0) |
+| non-mono, torn (4) | 600 | 857 | 3230 | 27 | 511 | 0 | 0/0/0/0 | 2710 (0) | 1022 (0) |
+| non-mono, 400 B segments (9) | 1500 | 2033 | 8033 | 57 | 1272 | 0 | 0/0/0/0 | n/a | 2544 (0) |
+
+("Go err" is allowed: bootstrap's `Fatal`. The random non-mono generator never hit F1's narrow pattern; the fixed
+trace does.)
+
+Traces (`TestTraces`, at the fixed text):
+- **R3-38**: `[Save(C5; 1..6@1), Snap(10@1), R, Save(C6; 7..13@2), Save(C13), R]`: the first restart writes
+  `Drop(C5)`; the second reads base 0, entries 1..13, commit 13 = `walRead`; `walCommitLe` holds.
+- **R3-34**: `[Save(C5; 1..12@1), Snap(10@2), R, Save(C15; 8..15@3), R]` reads base 0, entries 1..15 (8..15@3),
+  in agreement: the revived record of R3-34 no longer arises.
+- Pass: a dangling record re-received and then decided (`…Drop(C5), Snap(10@2), Save(C10), Save(C12; 11..12)`);
+  a drop then a valid re-save of the same index; two restarts in a row; R3-34's crash-restart-crash.
+- **F1's counterexample** (decreasing commits, §7a): fails without `walCommitMono`, excluded with it.
+- Old F1 (R3-31): the pre still fails, as before. Old F1 (stale `w.drop`): fixed in Go by `fc5c79be4`
+  (`Save` wal.go:1505, `SaveSnapshot` :1565, `cut` :1242 clear `w.drop`).
+- A crash inside `RecordSnapshotDrop` (its record truncated or zeroed, twice per drop written): every image
+  restarted to `walRead I`, history `I` or `I ++ [drop]`.
+- A drop record whose covered snapshot was purged: the same in Go and in `walLive` (a drop only looks back, a
+  purge removes a prefix); 0 mismatches in the purge run.
