@@ -690,3 +690,40 @@ continue. What it holds:
 
 *Steps 3 and 4 unchanged from the plan above* (F3 on `ReplSends` under the two guards, discharged in `raft.Step` by `NStateWf`,
 `HldOk` and `AppOk`'s `m.dst ≠ id`; `msgF3` in `isMessage .app/.snap`; then the elimination).
+
+**Step 2b: stopped for a decision (2026-11-30, ninth session).** The WIP is branch `raft-tier2-t2-wip2/2026-11-30` (the
+eighth session's `263c5a2505` cherry-picked onto `232eecd4b9`, plus: `PrAk`'s snapshot clause `TermFromL … (pendingSnapshot +
+1)`, `PrAk.becomeSnapshot` restated with `uint.Z p.next ≤ uint.Z i + 1`, `TermFromL.zero` dropped, `PrAk.next_ge`/`.fields`
+taking `pendingSnapshot` kept, `PrAk.sentEntries` fixed). `Defs.lean` and `InvRaftPhys.lean` check (lean-check on the VM);
+nothing else is patched yet (the list above stands). The eighth session's branch is kept until its content lands here.
+
+*The blocker: F2 as a pure predicate of the log is false on the snapshot paths.* Item 1's plan (snapshot clause `TermFromL
+(PendingSnapshot + 1)`) does not survive `MsgSnapStatus` with `Reject`: `PendingSnapshot = 0; BecomeProbe()` puts `Next =
+Match + 1`, and an unrecorded peer has `Match = 0` (only a recorded acceptance raises it), so F2 then needs `TermFromL … 1`:
+every term the log has from its base on is the leader's. The eighth session's clause `TermFromL … 0` says that, and holds
+when `term(Next - 1)` fails *below the log's base*, but not on the two D19i paths, where the failure is the *storage's*
+compaction (`storPast storage Next`: `term`'s in-range error, `entries`' `ErrCompacted`) with `Next > prev.index`: the log
+may hold older-term entries between its base and `Next`. Reachable: a peer added by `applyConfChange` (`Next = lastIndex`)
+after the application compacted the storage to `fl = lastIndex`, beyond the log's base; a snapshot (index `≥ lastIndex`,
+the leader's term); a failed `ReportSnapshot`; now `Next = 1`, and the log's entries `prev.index+1 .. lastIndex-1` may be of
+older terms. The Go code never sends them (the storage stays compacted, `term`/`entries` keep failing, it sends a snapshot
+again), so F3 holds of Go; but F2 must know the storage's compaction to say so, which `PrvalsOk` (pure, and handed whole
+through `switchToConfig`'s `Hback`) cannot. The same knowledge is what `maybeSendSnapshot` needs to put its snapshot at or
+past `Next` on these paths (F2's `BecomeSnapshot`, and F3's `.snap` `logterm = term`): `raftLog.snapshot`'s post says only
+`prev.index ≤ index`; the storage's `Snapshot` gives `c ≤ index` for `storCompacted c`, which `raftLog.snapshot` does not pass
+on. That is a post change of `raftLog.snapshot.spec` (and, for a pending snapshot, `raftLog.entries.spec`'s `ErrCompacted`
+disjunct gaining `ls.snap = none`, or an invariant giving it): Spec text beyond a premise, so not done.
+
+*Ways on (the lead's decision):*
+- **(A) A pure compaction mark in the ghost state.** `NGhost.cmp : w64`, `ownRaftPhys` holding `storPast s.logst.storage
+  (uint.Z s.gh.cmp)` (persistent); `maybeSendAppend` raises it on the two D19i paths (a ghost step: the posts of
+  `maybeSendAppend`/`maybeSendSnapshot` and their callers' frames gain `cmp`: Spec text); F2's clauses use `TermFromL …
+  (max x cmp)`; F3 at `maybeSendAppend` needs that a read below `cmp` fails (a law of the storage contract: `storCompacted c`
+  against a successful `term`/`entries` below `c`, to check), and `raftLog.snapshot`'s post its `c ≤ index`.
+- **(B) Let F3 accept committed entries.** `msgF3 .app` also holds when every entry not of `m.term` is at or below the
+  leader's commit (`commitIn`), and `witE` gains the matching case (a committed entry cannot diverge): T1's/stage 1b's
+  vocabulary (`witE`, `cutWitM`, the lag cut laws' `cutWit`), not raft's specs. F2's clauses then read `TermFromL … (max x
+  (committed + 1))`: the D19i paths have `Next ≤ fl ≤ committed`, so they keep it, and `MsgSnapStatus` too. `.snap` still
+  needs the snapshot at or past `Next` (`raftLog.snapshot`'s `c ≤ index`, a post change), or `msgF3 .snap` the same
+  committed case (the snapshot is committed: `SnapOk`), with no Spec change.
+- (C) Exempting the snapshot state from F2 is not viable: a snapshot to an unrecorded peer is sent (the example above).
