@@ -64,6 +64,9 @@ func holds(m *image, i uint64, term uint64) bool {
 // it, or has another term there). Raft hands a snapshot in a Ready only in that case (a follower
 // restores a snapshot whose index is above its commit and whose entry its log does not match), so
 // that installing it, which drops m's log, drops no entry the snapshot covers.
+// At this milestone (#66 landing point A) the driver writes a Ready's snapshot alone only when this
+// holds and with its entries otherwise; tier 2's T1 removes this check (the proof gets the divergence
+// witness from raft's restore path), and the end state has no such check in the driver.
 func snapSplit(m *image, snap *pb.Snapshot) bool {
 	md := snap.GetMetadata()
 	return m.prev < md.GetIndex() && !holds(m, md.GetIndex(), md.GetTerm())
@@ -74,7 +77,9 @@ func snapSplit(m *image, snap *pb.Snapshot) bool {
 // is above m's log start, and m does not hold an entry at that index with that entry's term. Raft
 // appends a Ready's entries at the log's end or at a conflict; a cut image truncates m's log at the
 // first entry's index, as MemoryStorage.Append does, which drops only conflicting stored entries in
-// that case.
+// that case. At this milestone (#66 landing point A) the driver splits a Ready's entries only when
+// this holds and writes them whole otherwise; tier 2's T1 removes this check (the proof gets the
+// divergence witness from raft's append path), and the end state has no such check in the driver.
 func entsSplit(m *image, ents []*pb.Entry) bool {
 	if len(ents) == 0 {
 		return false

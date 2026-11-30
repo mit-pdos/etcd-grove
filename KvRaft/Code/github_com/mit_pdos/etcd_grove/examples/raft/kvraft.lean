@@ -7703,8 +7703,11 @@ noncomputable def holds.impl [GooseExts] [GoGlobalContext] : val :=
     it, or has another term there). Raft hands a snapshot in a Ready only in that case (a follower
     restores a snapshot whose index is above its commit and whose entry its log does not match), so
     that installing it, which drops m's log, drops no entry the snapshot covers.
+    At this milestone (#66 landing point A) the driver writes a Ready's snapshot alone only when this
+    holds and with its entries otherwise; tier 2's T1 removes this check (the proof gets the divergence
+    witness from raft's restore path), and the end state has no such check in the driver.
 
-    go: split.go:67:6 -/
+    go: split.go:70:6 -/
 noncomputable def snapSplit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "snap"
@@ -7733,9 +7736,11 @@ noncomputable def snapSplit.impl [GooseExts] [GoGlobalContext] : val :=
     is above m's log start, and m does not hold an entry at that index with that entry's term. Raft
     appends a Ready's entries at the log's end or at a conflict; a cut image truncates m's log at the
     first entry's index, as MemoryStorage.Append does, which drops only conflicting stored entries in
-    that case.
+    that case. At this milestone (#66 landing point A) the driver splits a Ready's entries only when
+    this holds and writes them whole otherwise; tier 2's T1 removes this check (the proof gets the
+    divergence witness from raft's append path), and the end state has no such check in the driver.
 
-    go: split.go:78:6 -/
+    go: split.go:83:6 -/
 noncomputable def entsSplit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "ents"
@@ -7775,7 +7780,7 @@ noncomputable def entsSplit.impl [GooseExts] [GoGlobalContext] : val :=
     after the image with the Ready applied, snap the Ready's snapshot (nil if it has none), ents its
     entries, and changed whether it changes the hard state. It counts the writes 1, 2 and 3 in st.
 
-    go: split.go:90:6 -/
+    go: split.go:95:6 -/
 noncomputable def splitImages.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "before"
   (Lam "after"
@@ -7930,7 +7935,7 @@ noncomputable def splitImages.impl [GooseExts] [GoGlobalContext] : val :=
     dmu, and writes the images in the same hold, so that no other write (the snapshotter's) comes
     between them.
 
-    go: split.go:127:19 -/
+    go: split.go:132:19 -/
 noncomputable def Storage.saveReady.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "snap"

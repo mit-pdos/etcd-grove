@@ -75,7 +75,9 @@ One entry per defect, newest first, in this format:
   (a prefix of a batch's entries with the old state record) is now proved **for a batch that keeps the term and
   vote**; a term/vote change torn from its entries stays specs-only (tier 2).
 - **Decision.** Applied with #66 landing point A (the coordinator's brief: the per-write law, at A only points that
-  keep the term).
+  keep the term). A splits only `CutOk` Readys (checked in Go by `entsSplit`/`snapSplit` on the image before the
+  Ready; a whole write otherwise): approved by coordinator-E as a milestone, 2026-11-29. Tier 2's T1 removes the Go
+  check (the proof gets the divergence witness from raft's append and restore paths).
 
 ## 2026-11-29: raft's restart contract -- the stored commit may lag below `wcommit`; the WAL crash law's term/vote lag is specs-only (#64)
 

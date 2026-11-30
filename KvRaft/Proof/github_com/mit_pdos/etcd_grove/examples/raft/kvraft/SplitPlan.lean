@@ -101,7 +101,8 @@ theorem imgHoldsAt_iff (S : RaftState) (M : StorFile) (Hh : StorageHolds S (kdCo
     · omega
     · rw [List.getElem?_eq_none hl] at h; cases h
 
-/-- **`snapSplit` is raft's `CutOk` for the snapshot.** -/
+/-- **`snapSplit` is raft's `CutOk` for the snapshot.** At #66 landing point A the driver splits only
+`CutOk` Readys (this Go check; a whole write otherwise); tier 2's T1 removes the check. -/
 theorem cutOk_snap (S : RaftState) (M : StorFile) (Hh : StorageHolds S (kdContents (some M)))
     (sv : SnapshotM) (es : List EntryM) (c : Nat) (hc : c = 0 ∨ c < es.length)
     (Hs : SnapSplitP M sv) : CutOk S (some sv) es c := by
@@ -110,7 +111,9 @@ theorem cutOk_snap (S : RaftState) (M : StorFile) (Hh : StorageHolds S (kdConten
   · have := Hh.1; simp only [kdContents] at this; word
   · intro h; exact Hn ((imgHoldsAt_iff S M Hh _ _ Hp).2 h)
 
-/-- **`entsSplit` is raft's `CutOk` for the entries.** -/
+/-- **`entsSplit` is raft's `CutOk` for the entries.** At #66 landing point A the driver splits only
+`CutOk` Readys (this Go check; a whole write otherwise); tier 2's T1 removes the check (the divergence
+witness from raft's append path). -/
 theorem cutOk_ents (S : RaftState) (M : StorFile) (Hh : StorageHolds S (kdContents (some M)))
     (es : List EntryM) (c : Nat) (hc : c = 0 ∨ c < es.length)
     (He : EntsSplitP M es) (G9 : ∀ e0, es.head? = some e0 → uint.nat e0.Index' ≤ S.last + 1) :
