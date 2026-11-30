@@ -1250,8 +1250,10 @@ Options (each needs a decision; none touches a top-level statement or an axiom):
   etcd-dist module other parts use (putget/durable use `KVPfxDist`, not `KVPfxHist`, so only k8s is affected).
 - (C) allocate the shared KV's prefix invariant late (after the seeds): refuted, `cN`'s writer/compactors write the cluster
   from boot, and an AU over `etcdKV` held outside the invariant cannot be shared with them.
-Recommendation: (A) if `SeedShared.spec` (or whatever consumes the AUs in `RunStore.wp_proof`) is internal enough to
-take `⧗ 1 -∗ AU` and mint at its step, else (B).
+Checked: `RunStore.wp_proof` passes the AUs whole to `wp_SeedShared` (`RunStore.lean:292`, hypothesis `SeedShared.spec`,
+k8s etcd3's Spec), which consumes them at `wp_cliPutR`; so (A) changes two spec texts (`RunStore.spec`, `SeedShared.spec`)
+and `SeedShared.wp_proof` mints `⧗ 1` at a step before each put. Recommendation: (A) (faithful to the program, small
+proof change, no shared-module arithmetic), subject to approval of the two spec texts; (B) if those specs are frozen.
 
 ### What was not done (stopped at (2), per the brief's hard stop)
 
