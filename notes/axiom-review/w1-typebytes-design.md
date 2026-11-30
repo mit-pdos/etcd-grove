@@ -348,3 +348,114 @@ package-spec changes, ledger entry first, stage 3); Q2 merged into `walDirKeysAu
   is a structure, its users that build it with `⟨…⟩` still break; with field access they do not). Check
   `DirKeysOk`'s shape first. Rebuild breadth: `Ghost`/`Inv` are in every WAL client's cone (the WAL, etcdserver,
   etcdstart, WalTester, the fs tests): a full build.
+
+## 9. Amendment (W1T-4, 2026-11-30): the writers' `dir ∉ Tc`
+
+Supersedes §2.3's "writes by a handle ... vacuous" and §2.2/§7's placement of `Tc` (Q2: "merged into
+`walDirKeysAuth`"). Found by W1T-3 (read-only): §2.3 gives a writer nothing to prove `dir ∉ Tc` from, and once a
+write grows `d.H`, `TailTorn`'s first conjunct fails, so every step that changes `TailTorn`'s inputs on a member of
+`Tc` breaks `TornOk`. Verified against the code below. **No trusted text, top-level statement, axiom or `sorry` is
+needed to close it**; one internal spec gains a pure premise its only caller discharges.
+
+### 9.1 No layout field says "this generation has written"
+
+`TailTorn` reads `d.H`, `d.metadata`, `lay.cuts`, `lay.old`, `lay.z0`. Where they change (grep `old :=`/`z0 :=` over
+the WAL proofs): `z0` only at the crash (`CrashPure.lean:59`) and at a cut (`Cut.lean:213`, `z0 := 0`, a fresh
+segment); `old` at the crash, the cut (`Cut.lean:210`) and the fdatasyncs (`syncLayP`, `TailSyncLayP.lean:41`, the
+fdatasync after `ZeroToEnd`; `syncLay` keeps it); `d.H`/`cuts` by `Save`/`SaveSnapshot`/`cut`/`RecordSnapshotDrop`.
+`ZeroToEnd`'s truncate and growth change neither `old` nor `z0` (a window, `WinZero`). So "already written" is not a
+field: `z0` stays the generation-start value until a cut, and the step that would make `old` zeros past `z0` is the
+fdatasync *after* `ZeroToEnd`, itself a step on `dir` that needs `dir ∉ Tc`. Tying `Tc` to a layout field cannot work.
+
+### 9.2 The fact: the tail registry's phase (`TornReg`)
+
+The tails registry already records the phase. `walTailsRes`'s `T` (registered tails, `Inv.lean:1561`) and
+`walLentRes`'s `M` (lent tails with their kind, `Inv.lean:1014`): `ReadAll` registers its tail *pending* (kind
+`true`, `walPendTok`, at the commit opening `walInv_readCommitReg`, `WAL__ReadAll.lean:461`, before the read loop);
+`ZeroToEnd`'s first step turns it into a lent token of kind `false` (`walLentRes_pendStopZ`, **its only use**:
+`ZteWalTail.lean:196`; `walLentRes_pendStop` has no user); the fdatasync after `ZeroToEnd` gives the key
+(`walLentRes_unpend`, `TailSyncPend.lean`). Every step that changes `TailTorn`'s inputs on `dir` holds `dir`'s key
+or a kind-`false` lent token (the appends, `cut` and its resize, `Close`, the syncs, `ZeroToEnd`'s window, the
+`ReadAll`/`ZeroToEnd` error exits after its first step, `TailSyncLayP.lean`), except the crash (resets `Tc`) and
+`Repair` (keeps `TailTorn`, §2.3, `walDecodeFrom_take_stop`). The new invariant fact:
+
+```lean
+/-- A directory whose incarnation is torn has no tail registered, or only `ReadAll`'s pending one. -/
+def TornReg (T : GMap GoString GName) (M : GMap GoString (GName × Nat × Bool)) (Tc : GSet GoString) : Prop :=
+  ∀ dir ∈ Tc, T !! dir = none ∨ ∃ γ k, M !! dir = some (γ, k, true)
+```
+
+with §2.3's `TornOk` (`dir ∈ Tc → TailTorn` of its `d`, `lay`). How each site gets what it needs:
+
+- **Key or kind-`false` holders** (every write): `walTailKey dir γ` gives `T !! dir = some γ` and `M !! dir = none`;
+  `walLentTok` gives `M !! dir = some (γ, k, false)`; so `dir ∉ Tc` by `TornReg`, and `TornOk` says nothing of
+  `dir` after the step. `TornReg` is kept: `T`/`M` change only on `dir`, which stays out of `Tc`.
+- **`ValidSnapshotEntries`' insertion** (the only step adding to `Tc`): its caller holds `walUnlockedTok`, whose
+  `walTailsFrag ∅` (`Ghost.lean:713-717`, `walTails_agree` `:941`) gives `T = ∅`: `TornReg` holds for the new member.
+  (`Repair` holds `walUnlockedTok` too, `Spec/.../wal/Repair.lean:56`: `T = ∅` there as well.)
+- **Registration** (`walTailsRes_registerPend`: `ReadAllRegPend`, `ReadAllRegCommit`, `HandlePend`, `TailCrashPend`):
+  pending, allowed by `TornReg`.
+- **Unregistration** (`Close`, `ReadAll`'s failure exits, `walFailIdle`): `T !! dir = none` after.
+- **`Create`/`Discard`**: bump the incarnation, `dir` leaves `Tc` (§2.3).
+- **The one proof obligation: pending to kind `false`** (`ZteWalTail.lean:196`). It needs `dir ∉ Tc`, i.e. (by
+  `TornOk`) `¬ TailTorn d lay`. Evidence: `ReadAll`'s read loop succeeded, so the records it read hold no `Type`-0
+  record (`readAllFoldP_typ0`, `TailTorn.lean`). `ZeroToEnd.specWalTail` (`Spec/.../wal/ReadAllTailCallees.lean`)
+  gains a pure premise: the reader on the handle's exact tail bytes (`TailMetaR`) from the write position `o0`, at
+  the chain value there, accepts no record of type 0. Its first step relates those bytes to `old` from `wr = z0` as
+  it does today for `pendStop_of_tailLast` (`TailLast`'s `ByteOk.val_unw`), so `¬ TornAt lay.old lay.z0 _`, so
+  `¬ TailTorn` and, with `pendStopT_dichotomy`, the `PendStop` that step derives today. Stage 2 needs this premise
+  anyway (its `tailStop` gives only `PendStopT`). The premise is an internal callee spec's extra premise, discharged
+  by its only caller `WAL__ReadAll` from its loop's success and the decoder's last file being the tail: a form the
+  coordinator's rules let me decide.
+
+Ruled out on the way: a persistent "clean" token `ReadAll` mints at its commit (an incarnation torn but not yet seen
+by `ValidSnapshotEntries` would be minted clean, its read then fails, and a later `ValidSnapshotEntries` could not
+insert it: VSE's post needs the torn branch); `TornOk` with an alternative "or written" (`ReadAll`'s premise needs
+`TailTorn` itself, and the fdatasync after `ZeroToEnd` makes `old` zeros without any append); carrying a pure
+`¬ TailTorn d lay` in `ReadAll` (the tail record `tailG`, `Inv.lean:201`, pins `d.H`, `cuts`, `wr`, not `old`/`z0`).
+
+### 9.3 Placement: `Tc` goes with `T` and `M`, not with the claim keys
+
+`TornReg` names `T`, `M` and `Tc` together; `T` is `walTailsRes`'s existential, `M` `walLentRes`'s, while §7/Q2 put
+`Tc` in the claim-key bundle (`∃ K c`, `walInvBody`, `Inv.lean:2325`). Recommended (supersedes Q2):
+
+- `walTailsRes C Mr s Ls F := ∃ T Tc, walTailsAuth T ∗ walTornAuth Tc ∗ ⌜TailsOnly …⌝ ∗ ⌜WalTailIdle …⌝ ∗
+  ⌜TornOk C Mr s Ls Tc⌝ ∗ [∗map] … ∗ walLentRes T Ls Tc`, and `walLentRes T Ls Tc` adds `⌜TornReg T M Tc⌝`.
+  `walInvBody`'s patterns and `DirKeysOk` are untouched.
+- `walTornAuth` needs the incarnations to project `(dir, i)` to the current `Tc` (§2.2): its own share of `γI`.
+  Split the keys' eighth (`walIncE`, `Ghost.lean:462`, also the pipeline reserve's) into two sixteenths for
+  `walDirKeysAuth` and `walTornAuth` (a `walIncS`), adjusting `walDirKeysAuth`'s bump lemmas.
+- Size: `walTailsRes`/`walLentRes` unfolded or passed in 23 files (51 unfolds), `walLentRes` named 162 times in 23
+  files (one more argument, mechanical); `walIncE` 53 times in 15 files (only `walDirKeysAuth`'s uses change);
+  `walDirKeysAuth`'s 8 files for the share. Against §7's count for the claim-key bundle (`DirKeysOk`, 46 files):
+  fewer files, and no file that only opens the claim keys changes.
+
+### 9.4 `DirKeysOk` as a structure
+
+Not needed for this work (§9.3 adds nothing to it). If done anyway: anonymous constructors `⟨a, b, c⟩` and
+`obtain ⟨a, b, c⟩ := h` keep working on a three-field structure; only `.1`/`.2.1`/`.2.2` projections of a
+`DirKeysOk` hypothesis break (123 mentions in `Proof/`, `HDK` named in 13 files, mostly destructured whole). A fourth
+field would break every constructor and pattern either way; named fields help only readers. Recommendation: leave
+it.
+
+### 9.5 Stage 1 as amended
+
+`walTornI`/`walTornAuth`/`walIncS` (`Ghost.lean`, `WalGS.γtz` allocated per generation with the other names),
+`TornOk`/`TornReg` (`Inv.lean`), `walTailsRes`/`walLentRes` reshaped, every `tornOk_*`/`tornReg_*` preservation
+lemma (all trivial but the crash's reset and `Repair`'s, which waits for stage 2), `TailZeros → ¬ TailTorn`
+(pure: `walDecodeFrom_zeros`, `WalEncDecode.lean:393`). With `Tc = ∅` at every insertion site until stage 3 (no
+producer yet), stage 1 needs no `specWalTail` premise: `ZteWalTail`'s obligation is `dir ∉ ∅`. The premise comes
+with stage 2 (where `PendStop` becomes `PendStopT`). Full build, TCB collections unchanged.
+
+## 10. W1T-4 (2026-11-30)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`.
+
+- Stage 0 committed (`67867ed80d`): `TailTorn.lean` (W1T-2's text unchanged) checks (`etc/lean-check.py -a`; `lake
+  build` of the module); `etc/tier-check.py --check` ok. Imported by nothing yet.
+- Q5: its pure part is `histRec_typ_ne_zero` (checked). The rest (the full read = the history's records ++ the
+  reader from `z0` on `old`) is W1-G's `walReadFiles_running` with `Y` (`/shared/tmp/w1/g-wip.patch`): stage 2, not
+  cheap here.
+- The design gap: closed on paper (§9): `TornReg` (the tail registry's phase) in place of a layout field; `Tc` moves
+  to `walTailsRes`; one internal premise (`ZeroToEnd.specWalTail`, stage 2). No trusted text or statement change.
+- Not started: stage 1 (§9.5). Decide first: §9.3's placement (supersedes Q2) and the `γI` sixteenth split.
