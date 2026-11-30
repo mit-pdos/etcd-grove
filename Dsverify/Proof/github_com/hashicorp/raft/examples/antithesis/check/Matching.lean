@@ -46,7 +46,7 @@ theorem Matching.wp_proof (wp_Min : Min.spec (GF := GF) (hG := hG)) :
     rcases Nat.le_total a.length b.length with h | h
     · left; exact Nat.min_eq_left h
     · right; exact Nat.min_eq_right h
-  generalize hL : min a.length b.length = L at hL1 hL2 hL3
+  generalize hL : min a.length b.length = L at hL1 hL2 hL3 Hlen
   wp_auto
   ihave IH : iprop(∃ (kk : w64),
       "k" ∷ k_ptr ↦ kk ∗

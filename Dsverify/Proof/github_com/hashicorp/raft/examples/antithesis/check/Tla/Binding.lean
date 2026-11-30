@@ -725,58 +725,71 @@ def State.bind (s : State) (ev : Event) : EvalM (Option State) := do
 
 /-! ## Forgetting facts (B 569-629) -/
 
-/-- B 580-596 (Go: `State.Replied`): `ns` with `done'` and `pending'` (from `s`, the state before
-the step). `s.pos` is `-1` off `Server`, where the Go's setters leave the list unchanged. -/
-def State.replied (s : State) (ns : State) (ev : Event) : EvalM State := do
-  let mut out := ns
-  let e ← ev.e_
+/-- B 583-588 `done'` (Go: `Replied`'s first `if` chain, `out.Done`), `e` the report's event:
+`ns.done` where no branch writes it. `s.pos` is `-1` off `Server`, where the Go writes nothing. -/
+def State.repliedDone (s ns : State) (e : Str) (ev : Event) : EvalM (List (List DoneItem)) := do
   if (← andM (pure (e == go!"rpc.reply")) (do pure ((← ev.kind_) == go!"append"))) then
     let k := s.pos (← ev.node_)
     if k ≥ 0 then
-      let d := bump (s.done[k.toNat]!) (← appendFact (← ev.src_) (← ev.node_) (← ev.req_)) (0 - 1)
-      out := { out with done := setDone s.done k d }
+      return setDone s.done k
+        (bump (s.done[k.toNat]!) (← appendFact (← ev.src_) (← ev.node_) (← ev.req_)) (0 - 1))
+    return ns.done
   else if (← andM (pure (e == go!"rpc.reply")) <| andM (do pure ((← ev.kind_) == go!"snapshot"))
       (do pure (s.pending[← s.idx (← ev.node_)]!).isSome)) then
     let k ← s.idx (← ev.node_)
     match s.pending[k]! with
-    | some p => out := { out with done := setDone s.done k (bump (s.done[k]!) p (0 - 1)) }
-    | none => pure () -- unreachable: tested above
+    | some p => return setDone s.done k (bump (s.done[k]!) p (0 - 1))
+    | none => return ns.done -- unreachable: tested above
   else if (← andM (pure (e == go!"rpc.send"))
       (orM (do pure ((← ev.kind_) == go!"append")) (do pure ((← ev.kind_) == go!"heartbeat")))) then
     let k := s.pos (← ev.peer_)
     if k ≥ 0 then
-      let d := bump (s.done[k.toNat]!) (← appendFact (← ev.node_) (← ev.peer_) (← ev.req_)) 1
-      out := { out with done := setDone s.done k d }
+      return setDone s.done k
+        (bump (s.done[k.toNat]!) (← appendFact (← ev.node_) (← ev.peer_) (← ev.req_)) 1)
+    return ns.done
   else if (← andM (pure (e == go!"rpc.send")) <| andM (do pure ((← ev.kind_) == go!"snapshot"))
       (do pure !(s.over (← (← ev.req_).term_)))) then
     let k := s.pos (← ev.peer_)
     if k ≥ 0 then
-      let d := bump (s.done[k.toNat]!)
-        (← appendFact (← ev.node_) (← ev.peer_) (← s.snapReq (← ev.req_))) 1
-      out := { out with done := setDone s.done k d }
+      return setDone s.done k (bump (s.done[k.toNat]!)
+        (← appendFact (← ev.node_) (← ev.peer_) (← s.snapReq (← ev.req_))) 1)
+    return ns.done
+  else return ns.done
+
+/-- B 589-596 `pending'` (Go: `Replied`'s second `if` chain, `out.Pending`): `ns.pending` where no
+branch writes it. Off `Server` (`pos` is `-1`) the Go's setters, and the EXCEPT, leave `s`'s. -/
+def State.repliedPending (s ns : State) (e : Str) (ev : Event) : EvalM (List (Option Fact)) := do
   if (← andM (pure (e == go!"rpc.recv")) (do pure ((← ev.kind_) == go!"append"))) then
     let k := s.pos (← ev.node_)
     if k ≥ 0 then
       let m ← appendFact (← ev.src_) (← ev.node_) (← ev.req_)
-      out := { out with pending := setPending s.pending k (some m) }
+      return setPending s.pending k (some m)
+    return ns.pending
   else if (← andM (pure (e == go!"rpc.recv")) (do pure ((← ev.kind_) == go!"snapshot"))) then
     let k := s.pos (← ev.node_)
     if k ≥ 0 then
       -- CHOOSE m \in SnapFacts(..) : TRUE, the least in TLC's order.
       let fs ← s.snapFacts (← ev.node_) (← ev.src_) (← ev.req_)
       match fs with
-      | [] => out := { out with pending := setPending s.pending k none }
+      | [] => return setPending s.pending k none
       | f0 :: rest =>
         let best := rest.foldl (fun best f => if compareAppend f best < 0 then f else best) f0
-        out := { out with pending := setPending s.pending k (some best) }
+        return setPending s.pending k (some best)
+    return ns.pending
   else if (← andM (pure (e == go!"rpc.reply"))
       (orM (do pure ((← ev.kind_) == go!"append")) (do pure ((← ev.kind_) == go!"snapshot")))) then
-    let k := s.pos (← ev.node_)
-    if k ≥ 0 then out := { out with pending := setPending s.pending k none }
+    return setPending s.pending (s.pos (← ev.node_)) none
   else if e == go!"boot" then
-    let k := s.pos (← ev.node_)
-    if k ≥ 0 then out := { out with pending := setPending s.pending k none }
-  return out
+    return setPending s.pending (s.pos (← ev.node_)) none
+  else return ns.pending
+
+/-- B 580-596 (Go: `State.Replied`): `ns` with `done'` (`repliedDone`) and `pending'`
+(`repliedPending`), from `s`, the state before the step. -/
+def State.replied (s : State) (ns : State) (ev : Event) : EvalM State := do
+  let e ← ev.e_
+  let done ← s.repliedDone ns e ev
+  let pending ← s.repliedPending ns e ev
+  return { ns with done, pending }
 
 /-- B 599-617, `Garbage`'s predicate for fact `m` (Go: `State.isGarbage`). -/
 def State.isGarbage (s : State) (m : Fact) : EvalM Bool := do
@@ -890,30 +903,36 @@ def State.commitRecOf (s : State) (n : Str) (ev : Event) : EvalM CommitRec := do
     return (← s.ledRec k (← ev.commit_))
   return {}
 
-/-- B 670-712 (Go: `State.Track`): `ns` (the successor so far) with `chain'`, `termLen'`,
-`srvLen'` and `viol'`. -/
-def State.track (s : State) (ns : State) (n : Str) (ev : Event) : EvalM State := do
-  let rec_ ← s.commitRecOf n ev
-  let k ← s.idx n
+/-- B 680-685, `Track`'s successor before its violations (Go: `Track` up to `v := s.Viol`): `ns`
+with `chain'`, `termLen'`, `srvLen'`, for the step's commit `rec_` at server `k`, `newC` the log
+prefix it commits (empty where no commit advances: `rec_.c ≤ 0`). -/
+def State.trackOut (s : State) (ns : State) (rec_ : CommitRec) (k : Nat) (newC : List Entry) :
+    EvalM State := do
   let adv := decide (rec_.c > 0)
-  let newC ← if adv then subSeq (ns.log[k]!) 1 rec_.c else pure []
   let ct := rec_.t
-  let restarted := (← ev.e_) == go!"boot"
   let chain := if adv && decide (newC.length > s.chain.length) then newC else s.chain
-  let mut out := { ns with chain }
+  let out := { ns with chain }
   if adv then
-    let old ← if s.termLen.has ct then s.termLen.get ct else pure 0
-    out := { out with termLen := s.termLen.with ct (imax old newC.length),
+    let old ← (if s.termLen.has ct then s.termLen.get ct else pure 0 : EvalM Int)
+    return { out with termLen := s.termLen.with ct (imax old newC.length),
                       srvLen := setInt s.srvLen k (imax (s.srvLen[k]!) newC.length) }
   else
-    out := { out with termLen := s.termLen, srvLen := s.srvLen }
-  let mut v := s.viol
-  if (← andM (pure adv) (notM (comparable s.chain newC))) then v := setAdd v go!"CommitSafety"
-  -- Each apply is compared with chain, which covers the commit index.
-  if (← andM (do pure ((← ev.e_) == go!"fsm.apply"))
-        (notM (andM (do pure (decide ((← ev.index_) ≤ out.chain.length)))
-          (do pure ((← atE out.chain (← ev.index_)) == (← ev.entry_)))))) then
-    v := setAdd v go!"StateMachineSafety"
+    return { out with termLen := s.termLen, srvLen := s.srvLen }
+
+/-- B 687 `CommitSafety` broken (Go: `Track`'s `adv && !Comparable(s.Chain, newC)`). -/
+def State.commitSafetyBad (s : State) (adv : Bool) (newC : List Entry) : EvalM Bool :=
+  andM (pure adv) (notM (comparable s.chain newC))
+
+/-- B 690-691 `StateMachineSafety` broken: an apply not on `chain'`. -/
+def State.stateMachineSafetyBad (out : State) (ev : Event) : EvalM Bool :=
+  andM (do pure ((← ev.e_) == go!"fsm.apply"))
+    (notM (andM (do pure (decide ((← ev.index_) ≤ out.chain.length)))
+      (do pure ((← atE out.chain (← ev.index_)) == (← ev.entry_)))))
+
+/-- B 692-697 `LeaderCompleteness` broken: a leader of a later term without the new commit, or a
+server just elected without a commit of an earlier term. -/
+def State.leaderCompletenessBad (s out : State) (k : Nat) (adv : Bool) (ct : Int)
+    (newC : List Entry) : EvalM Bool := do
   let mut lc := false
   if adv then
     lc ← anyM (List.range s.cfg.server.length) (fun j =>
@@ -923,23 +942,56 @@ def State.track (s : State) (ns : State) (n : Str) (ev : Event) : EvalM State :=
     lc ← anyM s.termLen (fun x =>
       andM (pure (decide (x.1 < out.currentTerm[k]!)))
         (notM (do isPrefix (← subSeq s.chain 1 x.2) (out.log[k]!))))
-  if lc then v := setAdd v go!"LeaderCompleteness"
+  return lc
+
+/-- B 698-699 `LogMatching` broken: `k`'s changed log not matching another server's. -/
+def State.logMatchingBad (s out : State) (k : Nat) (logChanged : Bool) : Bool :=
+  logChanged &&
+    (List.range s.cfg.server.length).any (fun b => b != k && !matching (out.log[k]!) (s.log[b]!))
+
+/-- B 700-701 `CommittedEntriesPreserved` broken: `k`'s log without its committed prefix. -/
+def State.committedEntriesPreservedBad (out : State) (k : Nat) (adv logChanged : Bool) : EvalM Bool :=
+  andM (pure (logChanged || adv))
+    (notM (do isPrefix (← subSeq out.chain 1 (out.srvLen[k]!)) (out.log[k]!)))
+
+/-- `v` with the names of `l` whose condition holds, in order (Go: `Track`'s
+`v = SetAdd(v, ..)` under each condition). -/
+def violAdd (v : SSet) (l : List (Bool × Str)) : SSet :=
+  l.foldl (fun v p => if p.1 then setAdd v p.2 else v) v
+
+/-- B 686-712, the violations of `Track` (Go: `Track` from `v := s.Viol`): `viol'` for the
+successor `out` (`trackOut`'s), each property's condition evaluated in the Go's order. -/
+def State.trackViol (s out : State) (ev : Event) (rec_ : CommitRec) (k : Nat) (newC : List Entry)
+    (restarted : Bool) : EvalM SSet := do
+  let adv := decide (rec_.c > 0)
+  let b1 ← s.commitSafetyBad adv newC
+  -- Each apply is compared with chain, which covers the commit index.
+  let b2 ← out.stateMachineSafetyBad ev
+  let b3 ← s.leaderCompletenessBad out k adv rec_.t newC
   let logChanged := !entriesEqual (out.log[k]!) (s.log[k]!)
-  if logChanged then
-    if (List.range s.cfg.server.length).any (fun b => b != k && !matching (out.log[k]!) (s.log[b]!)) then
-      v := setAdd v go!"LogMatching"
-  if (← andM (pure (logChanged || adv))
-        (notM (do isPrefix (← subSeq out.chain 1 (out.srvLen[k]!)) (out.log[k]!)))) then
-    v := setAdd v go!"CommittedEntriesPreserved"
-  if !restarted && out.currentTerm[k]! < s.currentTerm[k]! then v := setAdd v go!"TermMonotonic"
-  if adv && rec_.follower && rec_.c > (out.confirmed[k]!).index then
-    v := setAdd v go!"CommitBeyondConfirmed"
+  let b4 := s.logMatchingBad out k logChanged
+  let b5 ← out.committedEntriesPreservedBad k adv logChanged
+  let b6 := !restarted && decide (out.currentTerm[k]! < s.currentTerm[k]!)
+  let b7 := adv && rec_.follower && decide (rec_.c > (out.confirmed[k]!).index)
   -- Snapshot properties.
-  if !(← isPrefix (out.snap[k]!) (out.log[k]!)) then v := setAdd v go!"SnapshotWithinLog"
-  if (← andM (pure !(entriesEqual (out.snap[k]!) (s.snap[k]!))) (notM (isPrefix (out.snap[k]!) out.chain))) then
-    v := setAdd v go!"SnapshotCommitted"
-  if out.base[k]! > (out.snap[k]!).length then v := setAdd v go!"BaseWithinSnapshot"
-  if !restarted && out.lastApplied[k]! < s.lastApplied[k]! then v := setAdd v go!"AppliedMonotonic"
+  let b8 := !(← isPrefix (out.snap[k]!) (out.log[k]!))
+  let b9 ← andM (pure !(entriesEqual (out.snap[k]!) (s.snap[k]!))) (notM (isPrefix (out.snap[k]!) out.chain))
+  let b10 := decide (out.base[k]! > (out.snap[k]!).length)
+  let b11 := !restarted && decide (out.lastApplied[k]! < s.lastApplied[k]!)
+  return violAdd s.viol [(b1, go!"CommitSafety"), (b2, go!"StateMachineSafety"),
+    (b3, go!"LeaderCompleteness"), (b4, go!"LogMatching"), (b5, go!"CommittedEntriesPreserved"),
+    (b6, go!"TermMonotonic"), (b7, go!"CommitBeyondConfirmed"), (b8, go!"SnapshotWithinLog"),
+    (b9, go!"SnapshotCommitted"), (b10, go!"BaseWithinSnapshot"), (b11, go!"AppliedMonotonic")]
+
+/-- B 670-712 (Go: `State.Track`): `ns` (the successor so far) with `chain'`, `termLen'`,
+`srvLen'` (`trackOut`) and `viol'` (`trackViol`). -/
+def State.track (s : State) (ns : State) (n : Str) (ev : Event) : EvalM State := do
+  let rec_ ← s.commitRecOf n ev
+  let k ← s.idx n
+  let newC ← (if decide (rec_.c > 0) then subSeq (ns.log[k]!) 1 rec_.c else pure [] : EvalM (List Entry))
+  let restarted := (← ev.e_) == go!"boot"
+  let out ← s.trackOut ns rec_ k newC
+  let v ← s.trackViol out ev rec_ k newC restarted
   return { out with viol := v }
 
 /-! ## Notes (B 729-763) -/
@@ -995,6 +1047,32 @@ def State.notes (s : State) (n : Str) (ev : Event) : EvalM SSet := do
 
 /-! ## The step (B 765-790) -/
 
+/-- B 773-777 `tn'` (Go: `Step`'s `ns.Tn`), `e` the report's event. -/
+def State.stepTn (s : State) (n e : Str) (ev : Event) : EvalM SSet := do
+  if (← andM (pure (e == go!"rpc.recv")) (do pure ((← ev.kind_) == go!"timeoutnow"))) then
+    pure (setAdd s.tn n)
+  else if (← andM (pure (e == go!"role")) (do pure ((← ev.role_) == go!"candidate"))) then
+    pure (setRemove s.tn n)
+  else if (← andM (pure (e == go!"rpc.reply")) (do pure ((← ev.kind_) == go!"timeoutnow"))) then
+    pure (setRemove s.tn n)
+  else if e == go!"boot" then pure (setRemove s.tn n)
+  else pure s.tn
+
+/-- B 778-786 `junk'` (Go: `Step`'s `ns.Junk`), `k` the position of `n`. -/
+def State.stepJunk (s : State) (n e : Str) (k : Nat) (ev : Event) : EvalM (List Int) := do
+  if (← andM (s.replaces n ev) (do pure (decide ((s.log[k]!).length ≥ (← ev.index_))))) then
+    pure (setInt s.junk k (s.log[k]!).length)
+  else if (← andM (pure (e == go!"log.delete")) <| andM (pure (decide (s.junk[k]! > 0)))
+      (do pure ((← ev.to_) == s.junk[k]!))) then
+    pure (setInt s.junk k (0 - s.junk[k]!))
+  else if e == go!"boot" then do
+    let j ← (if (← andM (pure (s.junk[k]! != 0)) <|
+          andM (do pure ((← bootSnapIndex ev) == (s.snap[k]!).length))
+          (do pure ((← ev.lastIndex_) == s.junkAt k))) then pure (s.junkAt k)
+      else pure 0 : EvalM Int)
+    pure (setInt s.junk k j)
+  else pure s.junk
+
 /-- B 765-790 (Go: `State.Step`) for event `ev`, from a state where `GC` is not due: its successor
 and the step's notes (coverage notes, then the properties it violated), or `none` where no
 successor takes `ev`. -/
@@ -1006,33 +1084,10 @@ def State.step (s : State) (ev : Event) : EvalM (Option (State × SSet)) := do
     let n ← ev.node_
     let ns ← s.replied ns ev
     let ns ← s.track ns n ev
-    -- tn'
     let e ← ev.e_
-    let tn ←
-      if (← andM (pure (e == go!"rpc.recv")) (do pure ((← ev.kind_) == go!"timeoutnow"))) then
-        pure (setAdd s.tn n)
-      else if (← andM (pure (e == go!"role")) (do pure ((← ev.role_) == go!"candidate"))) then
-        pure (setRemove s.tn n)
-      else if (← andM (pure (e == go!"rpc.reply")) (do pure ((← ev.kind_) == go!"timeoutnow"))) then
-        pure (setRemove s.tn n)
-      else if e == go!"boot" then pure (setRemove s.tn n)
-      else pure s.tn
-    -- junk'
+    let tn ← s.stepTn n e ev
     let k ← s.idx n
-    let junk ←
-      if (← andM (s.replaces n ev) (do pure (decide ((s.log[k]!).length ≥ (← ev.index_))))) then
-        pure (setInt s.junk k (s.log[k]!).length)
-      else if (← andM (pure (e == go!"log.delete")) <| andM (pure (decide (s.junk[k]! > 0)))
-          (do pure ((← ev.to_) == s.junk[k]!))) then
-        pure (setInt s.junk k (0 - s.junk[k]!))
-      else if e == go!"boot" then do
-        let j ←
-          if (← andM (pure (s.junk[k]! != 0)) <|
-                andM (do pure ((← bootSnapIndex ev) == (s.snap[k]!).length))
-                (do pure ((← ev.lastIndex_) == s.junkAt k))) then pure (s.junkAt k)
-          else pure 0
-        pure (setInt s.junk k j)
-      else pure s.junk
+    let junk ← s.stepJunk n e k ev
     let notes ← s.notes n ev
     -- Name each property violated at this step.
     let notes := notes.union (ns.viol.minus s.viol)
