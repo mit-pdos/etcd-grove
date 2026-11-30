@@ -473,7 +473,8 @@ theorem kvPfxP_readAuHE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
     kvPfxHP γk p γ okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
       monoListLbOwn γh l0 ∗
-      □ (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+      □ (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+          σ.rev - σ₀.rev < receiptBound GF⌝ -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={E \ ↑client.kvClientN}=>
           (monoListAuthOwn γh 1 σ.changes ∗ W (pfxVH p σ) ∗ □ Q σ)) ⊢
     □ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ E, ∅
@@ -508,13 +509,15 @@ theorem kvPfxP_readAuHE (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E)
     itrivial
   · iintro ⟨Hσ, %Hroom⟩
     imod Hmask with -
+    ihave ⟨Hrc, %Hrb⟩ := persistent_entails_left (receipt_lt (GF := GF) _) $$ Hrc
     ihave %Hp := mono_list_auth_lb_valid (GF := GF) γh 1 σ.changes l0 $$ Hh Hl0
     icases (viewsP_acc ps i p γ Hi σ).1 $$ Hviews with ⟨Hown, Hrest⟩
     ihave %Hv := ghostVar_agree γ v _ (pfxVH p σ) _ $$ Hhalf Hown
     subst Hv
-    have hpre' : l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ :=
+    have hpre' : l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+        σ.rev - σ₀.rev < receiptBound GF :=
       ⟨Hp.2, Hσok.1, fun cs hcs c hc hpc =>
-        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc), Hroom⟩
+        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc), Hroom, Hrb⟩
     imod (fupd_mask_subseteq (kvPfxCbE_subE E s)) with Hclcb
     imod Hstep $$ %σ %hpre' Hh HW with ⟨Hh, HW, #HQ⟩
     imod Hclcb with -
@@ -541,7 +544,8 @@ theorem kvPfxP_readAuHET (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E
     kvPfxHP γk p γ okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
       monoListLbOwn γh l0 ∗
-      □ (∀ b σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+      □ (∀ b σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+          σ.rev - σ₀.rev < receiptBound GF⌝ -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ T b σ -∗ |={E \ ↑client.kvClientN}=>
           (monoListAuthOwn γh 1 σ.changes ∗ W (pfxVH p σ) ∗ Q b σ)) ⊢
     □ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ E, ∅
@@ -576,13 +580,15 @@ theorem kvPfxP_readAuHET (E : CoPset) (hE : (↑client.kvClientN : CoPset) ⊆ E
     itrivial
   · iintro %b ⟨Hσ, %Hroom, HT⟩
     imod Hmask with -
+    ihave ⟨Hrc, %Hrb⟩ := persistent_entails_left (receipt_lt (GF := GF) _) $$ Hrc
     ihave %Hp := mono_list_auth_lb_valid (GF := GF) γh 1 σ.changes l0 $$ Hh Hl0
     icases (viewsP_acc ps i p γ Hi σ).1 $$ Hviews with ⟨Hown, Hrest⟩
     ihave %Hv := ghostVar_agree γ v _ (pfxVH p σ) _ $$ Hhalf Hown
     subst Hv
-    have hpre' : l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ :=
+    have hpre' : l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+        σ.rev - σ₀.rev < receiptBound GF :=
       ⟨Hp.2, Hσok.1, fun cs hcs c hc hpc =>
-        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc), Hroom⟩
+        (Hok c).1 (Hσok.2 (p, γ) (List.mem_of_getElem? Hi) cs hcs c hc hpc), Hroom, Hrb⟩
     imod (fupd_mask_subseteq (kvPfxCbE_subE E s)) with Hclcb
     imod Hstep $$ %b %σ %hpre' Hh HW HT with ⟨Hh, HW, HQ⟩
     imod Hclcb with -
@@ -610,7 +616,8 @@ theorem kvPfxP_readAuH (γk : KVNames) (p : GoString) (γ : GName) (okp : mvcc.C
     kvPfxHP γk p γ okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ (1 : Qp).half v ∗ W v) ∗
       monoListLbOwn γh l0 ∗
-      □ (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+      □ (∀ σ, ⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+          σ.rev - σ₀.rev < receiptBound GF⌝ -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (pfxVH p σ) -∗ |={kvPfxCbE}=>
           (monoListAuthOwn γh 1 σ.changes ∗ W (pfxVH p σ) ∗ □ Q σ)) ⊢
     kvReadAu γk Q := by
