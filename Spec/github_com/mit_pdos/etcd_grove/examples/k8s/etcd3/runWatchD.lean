@@ -9,7 +9,8 @@ events when the watch ran (`consume`'s `maxEvents`, through `watchEvents` and `r
 revision it names below `2^61` (`OutRevsBelow`: its events' are at most the read's revision, K10-28). This is the
 statement K8-6 (watches over the shared KV: a dist `clientWatchOk` over `Watch_dist`, `kOkD_obs`) proves; its
 premises are `Serve.spec`'s (the store's watcher at the share's KV names, `storeWatchOk`, as `NewStoreOnly`'s
-post gives it), so K8-6 may strengthen what it asks only by changing both.
+post gives it), so K8-6 may strengthen what it asks only by changing both. K10-38: the output's `Raw` has no error, and
+its events fix `compacted`'s answer (`evsComp`: the Error events' `*metav1.Status` reasons).
 -/
 module
 
@@ -60,7 +61,8 @@ abbrev runWatchD.spec : Prop :=
         #sp))) (Val #x))
   {{ (y : Output) (o : Obj) (ok : Bool), RET (PairV (PairV #y #o) #ok);
       Φ #(boxOut y) ∗ ⌜y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
-        ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗ threadTok }}
+        ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗ threadTok ∗
+        ⌜y.Raw'.Err' = GoInterface.nil⌝ ∗ ∃ b, evsComp y.Raw'.Events' b }}
 
 end spec
 

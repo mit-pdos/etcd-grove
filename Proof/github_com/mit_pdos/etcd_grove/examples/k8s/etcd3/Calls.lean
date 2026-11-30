@@ -1043,6 +1043,77 @@ theorem kStep_err (eD eU : GoInterface) (x : Input) (ks : KSt DObj)
   repeat' split at h
   all_goals cases h
 
+
+/-- **`compacted`'s answer on one watch event is `b`** (K10-38; persistent): not an Error event's
+(`false`); an object's (`false`: not a `*metav1.Status`); or an Error event's `*metav1.Status`, whose reason
+says (`Expired`: `true`). -/
+def evCompAt (v : k8s_io.apimachinery.pkg.watch.Event) (b : Bool) : IProp GF :=
+  iprop(⌜v.Type' ≠ k8s_correctness.evError ∧ b = false⌝ ∨
+    (∃ o, k8s_correctness.deepRO v.Object' (.obj o) ∗ ⌜b = false⌝) ∨
+    ∃ (p : Loc) (st : k8s_io.apimachinery.pkg.apis.«meta».v1.Status),
+      ⌜v.Type' = k8s_correctness.evError ∧
+        v.Object' = interface.mkOk (go.GoType.PointerType k8s_io.apimachinery.pkg.apis.«meta».v1.Status.ty) #p ∧
+        b = decide (st.Reason' = go!"Expired")⌝ ∗ p ↦□ st)
+
+instance evCompAt_persistent (v : k8s_io.apimachinery.pkg.watch.Event) (b : Bool) :
+    Persistent (evCompAt (GF := GF) v b) := by
+  unfold evCompAt; infer_instance
+
+/-- **`compacted`'s answer on a watch's events `sl` is `b`** (K10-38; persistent): `true` iff one event's is. -/
+def evsComp (sl : GoSlice) (b : Bool) : IProp GF :=
+  iprop(∃ (vs : List k8s_io.apimachinery.pkg.watch.Event) (bs : List Bool), sl ↦*□ vs ∗
+    ([∗list] v;c ∈ vs;bs, evCompAt v c) ∗ ⌜b = bs.any id⌝)
+
+instance evsComp_persistent (sl : GoSlice) (b : Bool) : Persistent (evsComp (GF := GF) sl b) := by
+  unfold evsComp; infer_instance
+
+theorem evRep_comp (v : k8s_io.apimachinery.pkg.watch.Event) (r : k8s_correctness.REv) :
+    k8s_correctness.evRep (GF := GF) v r ⊢ ∃ b, evCompAt v b := by
+  iintro #H
+  iunfold k8s_correctness.evRep at H
+  icases H with ⟨%hty, #Ho⟩
+  by_cases he : v.Type' = k8s_correctness.evError
+  · rcases r with ⟨ty, o | s | _⟩
+    · iexists false; iunfold evCompAt; iright; ileft; iexists o; iunfold k8s_correctness.evObjRep at Ho
+      iframe Ho; ipureintro; rfl
+    · iunfold k8s_correctness.evObjRep at Ho
+      icases Ho with ⟨%p, %st, %hp, #Hp⟩
+      iexists (decide (st.Reason' = go!"Expired")); iunfold evCompAt; iright; iright
+      iexists p, st; iframe Hp; ipureintro; exact ⟨he, hp.1, rfl⟩
+    · iunfold k8s_correctness.evObjRep at Ho; icases Ho with ⟨⟩
+  · iexists false; iunfold evCompAt; ileft; ipureintro; exact ⟨he, rfl⟩
+
+theorem evsRO_comp (sl : GoSlice) (rs : List k8s_correctness.REv) :
+    k8s_correctness.evsRO (GF := GF) sl rs ⊢ ∃ b, evsComp sl b := by
+  iintro #H
+  iunfold k8s_correctness.evsRO at H
+  icases H with ⟨%vs, #Hsl, #Hl⟩
+  have key : ∀ (vs : List k8s_io.apimachinery.pkg.watch.Event) (rs : List k8s_correctness.REv),
+      ([∗list] v;r ∈ vs;rs, k8s_correctness.evRep (GF := GF) v r) ⊢
+        ∃ bs : List Bool, [∗list] v;c ∈ vs;bs, evCompAt v c := by
+    intro vs
+    induction vs with
+    | nil => intro rs; iintro -; iexists []; iapply BigSepL2.bigSepL2_nil.2; itrivial
+    | cons v vs ih =>
+      intro rs
+      cases rs with
+      | nil =>
+        iintro H
+        ihave %h := BigSepL2.bigSepL2_length $$ H
+        simp at h
+      | cons r rs =>
+        iintro H
+        icases H with ⟨Hv, Ht⟩
+        ihave ⟨%b, Hb⟩ := evRep_comp v r $$ Hv
+        ihave ⟨%bs, Hbs⟩ := ih rs $$ Ht
+        iexists (b :: bs)
+        iframe Hb Hbs
+  ihave ⟨%bs, #Hbs⟩ := key vs rs $$ Hl
+  iexists (bs.any id)
+  iunfold evsComp
+  iexists vs, bs
+  iframe Hsl Hbs
+  ipureintro; rfl
 end defs
 
 end k8s_etcd3

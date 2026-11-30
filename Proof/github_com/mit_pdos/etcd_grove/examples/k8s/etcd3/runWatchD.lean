@@ -157,17 +157,19 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
       exact ⟨rfl, rfl, fun h => ⟨hy h, hrv5 h⟩, HgenA, hfl⟩
   have hfinD : ∀ y : Output, y.Err' ≠ W64 4 →
       (y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200) → OutRevsBelow (2 ^ 61) x y →
-      contAt g0 x y Φ ∗ threadTok ∗
+      y.Raw'.Err' = GoInterface.nil →
+      (∃ b, evsComp y.Raw'.Events' b) ∗ contAt g0 x y Φ ∗ threadTok ∗
         (⌜x.Kind' = W64 5 ∨ plainOut y = otherL⌝ ∨ k8s_correctness.rawOk x y) ∗
         (⌜x.Kind' ≠ W64 5⌝ ∨ k8s_correctness.wrawOk g0.st.rv x y) ⊢
         Φ #(boxOut y) ∗ ⌜y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
-          ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗ threadTok := by
-    intro y hy hcap hrb
-    iintro ⟨HΦc, Htt, Hr, Hw⟩
-    iframe Htt
+          ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗ threadTok ∗
+          ⌜y.Raw'.Err' = GoInterface.nil⌝ ∗ ∃ b, evsComp y.Raw'.Events' b := by
+    intro y hy hcap hrb hre
+    iintro ⟨#Hc, HΦc, Htt, Hr, Hw⟩
+    iframe Htt Hc
     isplitl [HΦc Hr Hw]
     rotate_left
-    · ipureintro; exact ⟨hcap, hrb⟩
+    · ipureintro; exact ⟨hcap, hrb, hre⟩
     iapply HΦc $$ %y %rfl
     iapply hioOk y (fun _ => hy)
     iframe
@@ -246,7 +248,10 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
     imodintro
     (try wp_auto)
     iapply HΦ
-    iapply (hfinD _ hE (fun h => by simp [wFailedOut] at h) (outRevsBelow_wFailed x hk5))
+    iapply (hfinD _ hE (fun h => by simp [wFailedOut] at h) (outRevsBelow_wFailed x hk5) rfl)
+    isplitr
+    · rw [show wFailedOut.Raw'.Events' = slice.nil from rfl]
+      iapply (evsRO_comp slice.nil []); iapply k8s_correctness.evsRO_nil
     iframe HΦc Htt
     isplitr
     · ileft; ipureintro; exact Or.inl hk5
@@ -298,7 +303,9 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
       all_goals (try wp_auto)
       all_goals
         iapply HΦ
-        iapply (hfinD _ hE hcap hrb)
+        iapply (hfinD _ hE hcap hrb rfl)
+        isplitr
+        · iapply (evsRO_comp _ rs); iExactEq Hrs; rfl
         iframe HΦc Htt
         isplitr
         · ileft; ipureintro; exact Or.inl hk5
@@ -372,7 +379,9 @@ theorem runWatchD.wp_proof (wp_runWatch : runWatch.spec (GF := GF) (hG := hG)) :
       all_goals (try wp_auto)
       all_goals
         iapply HΦ
-        iapply (hfinD _ hE hcap hrb)
+        iapply (hfinD _ hE hcap hrb rfl)
+        isplitr
+        · iapply (evsRO_comp _ rs); iExactEq Hrs; rfl
         iframe HΦc Htt
         isplitr
         · ileft; ipureintro; exact Or.inl hk5

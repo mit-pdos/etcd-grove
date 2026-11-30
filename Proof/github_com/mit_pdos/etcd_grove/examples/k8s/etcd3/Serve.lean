@@ -234,7 +234,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
   wp_if_destruct
   · -- a watcher's watch: `runWatch` on the shared KV (`runWatchD.spec`)
     wp_apply (wp_runWatchD γ sp c g0 γk γs γsh okS σ₀ l0 x Φt hc hpfx hrp hdi hvi htb hnr hmem hg
-      Hif HgenA hfl) $$ [Htt HU] as %y %o %ok ⟨HΦ, %Hcap, %Hrb, Htt⟩
+      Hif HgenA hfl) $$ [Htt HU] as %y %o %ok ⟨HΦ, %Hcap, %Hrb, Htt, %Hre, #Hcmp⟩
     · iframe #
       iframe
     subst hΦt
