@@ -1246,7 +1246,7 @@ private theorem entsFrom_full (S : RaftState) (fp0 : List EntryM) (b : entryID) 
   exact ⟨F.take m, HfB, by rw [← Hdrop, List.take_append_drop]⟩
 
 /-- (stage II helper) A resource threaded through a map of persistent facts, element by element. -/
-private theorem bigSepM_keep (R : IProp GF) (Φ Ψ : w64 × w64 → Unit → IProp GF)
+theorem bigSepM_keep (R : IProp GF) (Φ Ψ : w64 × w64 → Unit → IProp GF)
     [∀ k x, Persistent (Φ k x)] [∀ k x, Persistent (Ψ k x)] :
     ∀ m : GMap (w64 × w64) Unit, (∀ k x, R ∗ Φ k x ⊢ R ∗ Ψ k x) →
       R ∗ ([∗map] k ↦ x ∈ m, Φ k x) ⊢ R ∗ [∗map] k ↦ x ∈ m, Ψ k x := by
@@ -1271,7 +1271,7 @@ log `F`): above `S.commit` by `durPers`'s `ackAgree`; in `(c, S.commit]` because
 (`ackInF`) holds the committed prefix up to `S.commit` -- by `S.commit`'s certificate: the
 bootstrap log; a commit fact of `S.term` (the same leader's log, `leadPrefix_agree`); or a commit
 fact of an earlier term, which Leader Completeness (`lc_core`, the vote table) puts in it. -/
-private theorem restart_ack_one (γ : RaftNames) (S : RaftState) (F : List EntryM) (b : entryID)
+theorem restart_ack_one (γ : RaftNames) (S : RaftState) (F : List EntryM) (b : entryID)
     (es : List EntryM) (c : w64) (k : w64 × w64) :
     PlogWf base0 F → uint.Z S.commit ≤ plogLastIndexZ base0 F →
     uint.Z S.base.index' ≤ uint.Z S.commit →

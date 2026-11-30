@@ -80,14 +80,15 @@ GO_TOOLCHAIN = "go1.27.3"
 BUILD_TAGS = ["netgo"]
 
 # Project raft's pin (projects raft and raft-tla translate two builds of it).
-RAFT_REV = "fab00c062c52d63cfd8ef1caf920136db6c14b19"
+RAFT_REV = "f3888e784685edc6dbafbe4c1b963f1fcb6c0cdf"
 
 # The part RaftNoAx (raft without hand-written axioms, notes/raft-noax-part.md): project raft-noax's
 # pin (the fork's branch raft37-goose-lean-noax-wire-core, notes/raft-noax.md, plus, 2026-11-29, #63,
 # the upstream raft fix for campaigning in a stale configuration after losing the commit index,
 # cherry-picked as on project raft's branch: branch raft37-goose-lean-noax-wire-core-stalecc,
-# 8f8a8e6f3 on e98d79586).
-RAFT_NOAX_REV = "8f8a8e6f3b82cab08c033256389fef2a38ddd95e"
+# 8f8a8e6f3 on e98d79586; and, 2026-11-29, #66, step 1 and fix 2 as on project raft's branch:
+# branch raft37-goose-lean-noax-wire-core-commitraise, 9dfd492ee then 099a772b7 on 8f8a8e6f3).
+RAFT_NOAX_REV = "099a772b76c33081efb887279a25e9594b0ca91a"
 
 
 @dataclass
@@ -196,7 +197,10 @@ PROJECTS = [
         # a2; and (2026-11-29, #63) a fifth, the upstream raft fix for campaigning in a stale
         # configuration after losing the commit index (its test and fix cherry-picked from
         # upstream: `hasUnappliedConfChanges` scans to the end of the log): branch
-        # raft37-goose-lean-a2-stalecc, fab00c062 on d2c16c5.
+        # raft37-goose-lean-a2-stalecc, fab00c062 on d2c16c5; and (2026-11-29, #66) a sixth and a
+        # seventh, the restart raises: the term to the log's last term (step 1, 53467f770 on
+        # fab00c062) and the commit to the storage's first index - 1 (fix 2, a snapshot durable
+        # before its HardState): branch raft37-goose-lean-a2-commitraise, f3888e784 on 53467f770.
         # (The raft proof was ported to it in a parallel tree, the module root Raft37,
         # stages R0-R5 of notes/raft-retarget-plan.md; stage R6 made it the raft tree, 2026-10-16.)
         # Modules Code.go_etcd_io.raft.v3*, GeneratedProof.go_etcd_io.raft.v3*.

@@ -645,7 +645,7 @@ theorem srvMem_restartStorage
   isplitr
   · ipureintro; rfl
   isplitr
-  · ipureintro; exact ⟨Nat.le_refl _, Hbc⟩
+  · ipureintro; exact ⟨Nat.le_refl _, Nat.le_trans Hbc σ.commit_le_rcommit⟩
   isplitl [Hfresh Hmeta Hents Hend Hval Hsn HF]
   · iframe Hfresh Hmeta Hents Hend Hval Hsn HF
   isplitr
@@ -694,7 +694,7 @@ theorem srvMem_restartStorage
         iunfold srvStoredOrigin
         ileft; ipureintro; rw [walSnapCS_index]; exact Nat.le_refl _
       rw [walSnapCS_index]
-      iapply nodeCommitLb_mono γr.cl K _ _ Hbc $$ HD
+      iapply nodeCommitLb_mono γr.cl K _ _ (Nat.le_trans Hbc σ.commit_le_rcommit) $$ HD
   imod memStorInvP_alloc ms γs (memStorJT γr.cl K (srvStoredOrigin γr.cl applied pin σ.b)) ⊤ σ.b (walSnapCS σ cs) $$ Hl Hfresh HB Hsv
     with #Hinv
   ihave #Hinv' : memStorInvT ms γs γr.cl K (srvStoredOrigin γr.cl applied pin σ.b) $$ []
@@ -861,7 +861,7 @@ abbrev NodeStartSpecR : Prop :=
         -- base's, the backend's conf state the voters' (D4, S6's) within raft's bounds
         "%Hraft" ∷ ⌜rnRestartCfg bv cv lok pv ∧ 0 < sint.Z bv.heartbeat' ∧ wal = ν.h.w ∧
           receiptBound GF + γr.boot.length ≤ 2 ^ 61 ∧ W64 0 ∉ γr.cfg ∧ GMap.size γr.cfg < 2 ^ 62 ∧
-          σ.b ≤ A₀.length ∧ A₀.length ≤ σ.commit ∧ γr.cl.bootLen ≤ σ.commit ∧ StorageHolds S σ ∧
+          σ.b ≤ A₀.length ∧ A₀.length ≤ σ.commit ∧ γr.cl.bootLen ≤ σ.commit ∧ StorageHoldsHF S σ ∧
           (∀ m' : SnapshotMetadataM, σ.snap = some (SnapshotM.mk [] m') → m'.Term' = σ.base.term') ∧
           confStateIs cs (Membership.simple γr.cfg) ∧
           (cs.Voters'.length + cs.Learners'.length + cs.VotersOutgoing'.length +
