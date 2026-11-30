@@ -1,29 +1,29 @@
-// Deterministic schedule: a server restarted over a snapshot whose log store is empty (after an
-// InstallSnapshot discarded its log) re-processes the configuration entries of a delayed
-// AppendEntries that its snapshot covers, and its latest configuration rolls back.
+// A follower whose log store ends below its snapshot (after an InstallSnapshot discarded its log) re-applies the
+// configuration entries of a delayed AppendEntries that its snapshot covers. Its latest configuration rolls back to
+// an old one, and it can then be elected, and commit, with servers that are not a majority of the current voters.
 //
-// Server F (real raft) with peers played by this test: A (leader of term 2), B, D.
+// Server F (real raft); the test plays the others: A (leader of term 2), B, and X.
 //
-//  1. F is bootstrapped with C1 = {F, A, B} (entry 1, term 1).
-//  2. A, leader of term 2, has the log 1: C1, 2: Cx = {F, A}, 3: C2 = {F, A, B, D}, 4: command,
-//     all committed, and has compacted it; it sends F its snapshot at (4, 2) with C2 (index 3). F's
-//     log does not hold (4, 2), so F discards it (up to the store's own last index); F's latest
-//     configuration is C2.
-//  3. F restarts from its stores: the snapshot at (4, 2) and a log store whose last index is below
-//     the snapshot's. NewRaft restores the snapshot (configurations: C2 at 3) but sets lastLog from
-//     the log store, below 4.
-//  4. A's AppendEntries sent before step 2 (prev = 0, entries 1-2, a reordered message of term 2)
-//     arrives. prev = 0 is not checked; entry 2's index exceeds lastLogIdx, so F stores it again and
-//     processConfigurationLogEntry re-applies it: latest := Cx at 2, older than its snapshot's C2.
+//  1. A's log: 1 (term 1) {A, X} (bootstrap); 2 (term 2) A's no-op as leader; 3 (term 2) {A, X, F} (AddVoter F);
+//     4 (term 2) {A, X, F, B} (AddVoter B); 5 (term 2) voters {A, F, B}, X a non-voter (DemoteVoter X). F joined
+//     with an empty log, so A's retry after F rejected its first AppendEntries has prev = 0 and entries 1-3; that
+//     message is delayed in the network.
+//  2. A sends F a snapshot at (5, 2) with the configuration at 5. F's log does not hold (5, 2), so F discards it;
+//     installSnapshot leaves lastLog at 0.
+//  3. A's delayed AppendEntries arrives. prev = 0 is not checked, entries 1-3 are past lastLog, so F stores them and
+//     processConfigurationLogEntry re-applies them: F's latest configuration becomes {A, X, F}.
+//  4. F hears nothing more from A and campaigns among {A, X, F}. X, a non-voter with no leader and the same log, grants
+//     (requestVote checks that the candidate is a voter in X's configuration, which F is, not that X is one).
 //
-// The test fails when F's latest configuration after step 4 is not C2 (it holds the committed C2
-// in its snapshot; Cx is an older configuration that its log replaces).
+// F becomes leader with the votes of F and X and commits with them, though the voters are {A, F, B}: A and B, a
+// majority, can elect A without F's entries. The test fails if F becomes leader.
 package repro
 
 import (
 	"bytes"
 	"errors"
 	"io"
+	"sync"
 	"testing"
 	"time"
 
@@ -36,7 +36,15 @@ func (f *fsm) Apply(*raft.Log) interface{}         { return nil }
 func (f *fsm) Snapshot() (raft.FSMSnapshot, error) { return nil, errors.New("no") }
 func (f *fsm) Restore(r io.ReadCloser) error       { _, err := io.ReadAll(r); _ = r.Close(); return err }
 
-type trans struct{ consumer chan raft.RPC }
+var errUnreachable = errors.New("peer unreachable")
+
+// trans is F's transport. Requests to A and B are lost. X answers as a server whose log ends at (5, 2), like F's,
+// and that has no leader.
+type trans struct {
+	consumer chan raft.RPC
+	mu       sync.Mutex
+	xLast    uint64 // X's last log index
+}
 
 func (t *trans) Consumer() <-chan raft.RPC                                { return t.consumer }
 func (t *trans) LocalAddr() raft.ServerAddress                            { return "F" }
@@ -46,22 +54,48 @@ func (t *trans) DecodePeer(b []byte) raft.ServerAddress                   { retu
 func (t *trans) AppendEntriesPipeline(raft.ServerID, raft.ServerAddress) (raft.AppendPipeline, error) {
 	return nil, raft.ErrPipelineReplicationNotSupported
 }
-func (t *trans) AppendEntries(raft.ServerID, raft.ServerAddress, *raft.AppendEntriesRequest, *raft.AppendEntriesResponse) error {
-	return errors.New("peer unreachable")
+func (t *trans) AppendEntries(_ raft.ServerID, to raft.ServerAddress, req *raft.AppendEntriesRequest,
+	resp *raft.AppendEntriesResponse) error {
+	if to != "X" {
+		return errUnreachable
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if req.PrevLogEntry > t.xLast {
+		*resp = raft.AppendEntriesResponse{Term: req.Term, LastLog: t.xLast}
+		return nil
+	}
+	if n := req.PrevLogEntry + uint64(len(req.Entries)); n > t.xLast {
+		t.xLast = n
+	}
+	*resp = raft.AppendEntriesResponse{Term: req.Term, LastLog: t.xLast, Success: true}
+	return nil
 }
-func (t *trans) RequestPreVote(raft.ServerID, raft.ServerAddress, *raft.RequestPreVoteRequest, *raft.RequestPreVoteResponse) error {
-	return errors.New("peer unreachable")
+func (t *trans) RequestPreVote(_ raft.ServerID, to raft.ServerAddress, req *raft.RequestPreVoteRequest,
+	resp *raft.RequestPreVoteResponse) error {
+	if to != "X" {
+		return errUnreachable
+	}
+	*resp = raft.RequestPreVoteResponse{Term: req.Term, Granted: req.LastLogTerm >= 2 && req.LastLogIndex >= 5}
+	return nil
 }
-func (t *trans) RequestVote(raft.ServerID, raft.ServerAddress, *raft.RequestVoteRequest, *raft.RequestVoteResponse) error {
-	return errors.New("peer unreachable")
+func (t *trans) RequestVote(_ raft.ServerID, to raft.ServerAddress, req *raft.RequestVoteRequest,
+	resp *raft.RequestVoteResponse) error {
+	if to != "X" {
+		return errUnreachable
+	}
+	*resp = raft.RequestVoteResponse{Term: req.Term, Granted: req.LastLogTerm >= 2 && req.LastLogIndex >= 5}
+	return nil
 }
-func (t *trans) InstallSnapshot(raft.ServerID, raft.ServerAddress, *raft.InstallSnapshotRequest, *raft.InstallSnapshotResponse, io.Reader) error {
-	return errors.New("peer unreachable")
+func (t *trans) InstallSnapshot(raft.ServerID, raft.ServerAddress, *raft.InstallSnapshotRequest,
+	*raft.InstallSnapshotResponse, io.Reader) error {
+	return errUnreachable
 }
 func (t *trans) TimeoutNow(raft.ServerID, raft.ServerAddress, *raft.TimeoutNowRequest, *raft.TimeoutNowResponse) error {
-	return errors.New("peer unreachable")
+	return errUnreachable
 }
 
+// deliver hands F an RPC from A and waits for F's answer.
 func deliver(t *testing.T, tr *trans, cmd interface{}, data io.Reader) raft.RPCResponse {
 	resp := make(chan raft.RPCResponse, 1)
 	tr.consumer <- raft.RPC{Command: cmd, Reader: data, RespChan: resp}
@@ -74,86 +108,68 @@ func deliver(t *testing.T, tr *trans, cmd interface{}, data io.Reader) raft.RPCR
 	return raft.RPCResponse{}
 }
 
-func servers(ids ...string) raft.Configuration {
+func config(voters []string, nonvoters ...string) raft.Configuration {
 	c := raft.Configuration{}
-	for _, s := range ids {
+	for _, s := range voters {
 		c.Servers = append(c.Servers, raft.Server{Suffrage: raft.Voter, ID: raft.ServerID(s), Address: raft.ServerAddress(s)})
+	}
+	for _, s := range nonvoters {
+		c.Servers = append(c.Servers, raft.Server{Suffrage: raft.Nonvoter, ID: raft.ServerID(s), Address: raft.ServerAddress(s)})
 	}
 	return c
 }
 
-func latest(t *testing.T, r *raft.Raft) raft.Configuration {
-	f := r.GetConfiguration()
-	if err := f.Error(); err != nil {
-		t.Fatal(err)
-	}
-	return f.Configuration()
-}
-
-func TestRestartOverSnapshotWithEmptyLogRollsBackConfiguration(t *testing.T) {
+func TestDelayedAppendEntriesAfterInstallSnapshotElectsWithoutMajority(t *testing.T) {
 	conf := raft.DefaultConfig()
 	conf.LocalID = "F"
-	// F stays a follower for the whole test
-	conf.HeartbeatTimeout = time.Minute
-	conf.ElectionTimeout = time.Minute
-	conf.LeaderLeaseTimeout = time.Minute
+	conf.HeartbeatTimeout = 500 * time.Millisecond
+	conf.ElectionTimeout = 500 * time.Millisecond
+	conf.LeaderLeaseTimeout = 500 * time.Millisecond
 	logs, stable, snaps := raft.NewInmemStore(), raft.NewInmemStore(), raft.NewInmemSnapshotStore()
-	c1 := servers("F", "A", "B")
-	cx := servers("F", "A")
-	c2 := servers("F", "A", "B", "D")
-	tr := &trans{consumer: make(chan raft.RPC)}
-	// 1. bootstrap with C1
-	if err := raft.BootstrapCluster(conf, logs, stable, snaps, tr, c1); err != nil {
-		t.Fatal(err)
-	}
+	c1 := config([]string{"A", "X"})
+	c3 := config([]string{"A", "X", "F"})
+	c5 := config([]string{"A", "F", "B"}, "X")
+
+	// F joins with an empty log
+	tr := &trans{consumer: make(chan raft.RPC), xLast: 5}
 	r, err := raft.NewRaft(conf, &fsm{}, logs, stable, snaps, tr)
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 2. A's snapshot at (4, 2), configuration C2 at 3
+
+	// 2. A's snapshot at (5, 2), with the configuration at 5: voters {A, F, B}, X a non-voter
 	hdrA := raft.RPCHeader{ProtocolVersion: raft.ProtocolVersionMax, ID: []byte("A"), Addr: []byte("A")}
-	snap := []byte("state after entries 1-4")
-	rr := deliver(t, tr, &raft.InstallSnapshotRequest{RPCHeader: hdrA, SnapshotVersion: raft.SnapshotVersionMax, Term: 2,
-		Leader: []byte("A"), LastLogIndex: 4, LastLogTerm: 2, Configuration: raft.EncodeConfiguration(c2),
-		ConfigurationIndex: 3, Size: int64(len(snap))}, bytes.NewReader(snap))
+	snap := []byte("state after entries 1-5")
+	rr := deliver(t, tr, &raft.InstallSnapshotRequest{RPCHeader: hdrA, SnapshotVersion: raft.SnapshotVersionMax,
+		Term: 2, Leader: []byte("A"), LastLogIndex: 5, LastLogTerm: 2, Configuration: raft.EncodeConfiguration(c5),
+		ConfigurationIndex: 5, Size: int64(len(snap))}, bytes.NewReader(snap))
 	if is, ok := rr.Response.(*raft.InstallSnapshotResponse); rr.Error != nil || !ok || !is.Success {
 		t.Fatalf("F did not install A's snapshot: %v %+v", rr.Error, rr.Response)
 	}
-	if n := len(latest(t, r).Servers); n != 4 {
-		t.Fatalf("after the install F's latest configuration has %d servers, not C2's 4", n)
-	}
-	if err := r.Shutdown().Error(); err != nil {
-		t.Fatal(err)
-	}
-	if last, _ := logs.LastIndex(); last != 0 {
-		t.Logf("note: F's log store's last index after the install is %d", last)
-	}
+	defer r.Shutdown()
 
-	// 3. restart from the same stores
-	tr2 := &trans{consumer: make(chan raft.RPC)}
-	r2, err := raft.NewRaft(conf, &fsm{}, logs, stable, snaps, tr2)
-	if err != nil {
-		t.Fatal(err)
+	// 3. A's delayed AppendEntries of term 2: prev = 0, entries 1-3
+	rr = deliver(t, tr, &raft.AppendEntriesRequest{RPCHeader: hdrA, Term: 2, Leader: []byte("A"),
+		Entries: []*raft.Log{
+			{Index: 1, Term: 1, Type: raft.LogConfiguration, Data: raft.EncodeConfiguration(c1)},
+			{Index: 2, Term: 2, Type: raft.LogNoop},
+			{Index: 3, Term: 2, Type: raft.LogConfiguration, Data: raft.EncodeConfiguration(c3)},
+		}, LeaderCommitIndex: 3}, nil)
+	if rr.Error != nil {
+		t.Fatal(rr.Error)
 	}
-	defer r2.Shutdown()
-	if n := len(latest(t, r2).Servers); n != 4 {
-		t.Fatalf("after the restart F's latest configuration has %d servers, not C2's 4", n)
-	}
+	t.Logf("F's latest configuration after the delayed AppendEntries: %v", r.GetConfiguration().Configuration().Servers)
 
-	// 4. A's delayed AppendEntries of term 2: prev = 0, entries 1 (C1, term 1) and 2 (Cx, term 2)
-	es := []*raft.Log{
-		{Index: 1, Term: 1, Type: raft.LogConfiguration, Data: raft.EncodeConfiguration(c1)},
-		{Index: 2, Term: 2, Type: raft.LogConfiguration, Data: raft.EncodeConfiguration(cx)},
+	// 4. F hears nothing more from A; X is the only server it reaches
+	deadline := time.Now().Add(5 * time.Second)
+	for r.State() != raft.Leader {
+		if time.Now().After(deadline) {
+			return // F was not elected: it cannot reach a majority of {A, F, B}
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
-	rr = deliver(t, tr2, &raft.AppendEntriesRequest{RPCHeader: hdrA, Term: 2, Leader: []byte("A"), PrevLogEntry: 0,
-		PrevLogTerm: 0, Entries: es, LeaderCommitIndex: 2}, nil)
-	ae, ok := rr.Response.(*raft.AppendEntriesResponse)
-	if rr.Error != nil || !ok {
-		t.Fatalf("F's response: %v %+v", rr.Error, rr.Response)
-	}
-	got := latest(t, r2)
-	if len(got.Servers) != 4 {
-		t.Fatalf("F (snapshot at (4, 2) with the committed C2 = {F, A, B, D}) took A's delayed entries 1-2 (success %v) "+
-			"and rolled its latest configuration back to %v", ae.Success, got.Servers)
-	}
+	err = r.Apply([]byte("x"), time.Second).Error()
+	t.Errorf("F was elected leader of term %d with only its own vote and X's, though the voters are {A, F, B} and X "+
+		"is a non-voter; F then committed x (Apply returned %v) with only F and X storing it, so A and B, a majority, "+
+		"can elect A without x", r.CurrentTerm(), err)
 }

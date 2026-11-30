@@ -9,56 +9,72 @@ links:
   - hashicorp/raft#748 pr open: related, not this bug: the same state (last log index below the snapshot's) underflows `shouldSnapshot`
 blocks-proof: yes
 ---
-# raft: after a restart whose log ends below the snapshot, a delayed AppendEntries rolls the latest configuration back
+# raft: a delayed AppendEntries after InstallSnapshot rolls the follower's configuration back, and the follower can be elected and commit without a majority of the voters
 
 `appendEntries` decides which of a request's entries are new by comparing each index with the raw
 last log index, `lastLogIdx, _ := r.getLastLog()`, not with the last index the server holds, which
-includes its snapshot (`getLastEntry`). Every entry past that raw index is stored again, and
-`processConfigurationLogEntry` is run on it: `setCommittedConfiguration(latest)`, then
-`setLatestConfiguration(entry)`. A running server keeps `lastLog` at or above its snapshot, because
-`installSnapshot` sets it to the snapshot's last entry. A restarted server does not: `NewRaft` sets
-`lastLog` from the log store and only restores the snapshot. After an `InstallSnapshot` that
-discarded the log, followed by a restart, the raw last index is below the snapshot's. A reordered
-`AppendEntries` of the same term that carries entries the snapshot covers (prev = 0 is not
-checked) is then accepted. Its configuration entries are re-applied, and the server's latest
-configuration rolls back to an older one, below its snapshot's configuration.
+includes its snapshot (`getLastEntry`). `installSnapshot` discards a log that does not hold the
+snapshot's last entry but leaves `lastLog` as it was, so a follower that joined with an empty log and
+installed a snapshot has a raw last index of 0 (a restarted server whose log store ends below its
+snapshot is the same: `NewRaft` sets `lastLog` from the log store). The leader's retry to such a
+follower, after its first AppendEntries was rejected, has prev = 0 and the whole log; if that request is
+delayed past the snapshot, the follower accepts it, stores its entries again and applies their
+configurations: its latest configuration rolls back to the one it had when it joined. With that
+configuration it campaigns, and a server demoted to non-voter since then grants its vote: it becomes
+leader, and commits, with servers that are not a majority of the current voters.
 
 **Expected:** entries at or below the server's last index (its snapshot's included) are not new, so
-they should not be stored or applied as configuration changes again. Equivalently, `NewRaft` should
-set `lastLog` to the snapshot's last entry when the log store's last index is below it, as
-`installSnapshot` does.
+they should not be stored or applied as configuration changes again (Raft, Figure 2, AppendEntries
+step 4; §7).
 
-**Impact:** the server's latest configuration (what `GetConfiguration` returns, and what its
-elections and replication use) becomes an older configuration than the committed one in its
-snapshot. In the test, it becomes `{F, A}` while the committed configuration is `{F, A, B, D}`: as a
-candidate it would count a quorum of the wrong configuration. Present in v1.8.0 and `main`.
+**Impact:** a follower that installs a snapshot while an old AppendEntries to it is still in the network
+(a request queued on an old connection after the leader retried on a new one); we have seen it only in
+the test. Its latest configuration (`GetConfiguration`, and what its elections and replication use)
+becomes an older one than the committed configuration in its snapshot, until the next configuration
+entry. If a voter has been demoted since the follower joined (autopilot does this) and the follower is
+cut off from the leader together with that non-voter, the follower is elected with the non-voter's vote
+and commits writes (`Apply` returns nil) that a majority of the voters never stored; that majority
+keeps committing on its side, and the writes are lost. Present in v1.8.0 and `main`.
 
-**Reproduction:** `TestRestartOverSnapshotWithEmptyLogRollsBackConfiguration` in
-[`issues/hraft-restart-empty-log-config-rollback/rollback_test.go`](hraft-restart-empty-log-config-rollback/rollback_test.go).
-It runs one real server F; the test plays the leader A, delivering RPCs through F's transport
-consumer, and the schedule is deterministic:
-1. F is bootstrapped with `{F, A, B}`.
-2. A sends F a snapshot at (4, 2) with the configuration `{F, A, B, D}` at index 3; A's log is
-   1: `{F, A, B}`, 2: `{F, A}`, 3: `{F, A, B, D}`, 4: a command.
-3. F shuts down and restarts from its stores.
-4. A's earlier `AppendEntries` of term 2 arrives: prev = 0, entries 1-2.
+**Reproduction:** for upstream, `TestRaft_InstallSnapshot_DelayedAppendEntries` in hashicorp/raft's own
+`raft_test.go` (one follower, the leader played by hand; it checks the configuration rollback; see
+Upstream draft). Here, `TestDelayedAppendEntriesAfterInstallSnapshotElectsWithoutMajority` in
+[`issues/hraft-restart-empty-log-config-rollback/rollback_test.go`](hraft-restart-empty-log-config-rollback/rollback_test.go)
+shows the election and commit without a majority: one real server F; the test plays the leader A,
+delivering RPCs through F's transport consumer, and answers F's requests as X (a non-voter with the same
+log and no leader, as `requestVote` and `requestPreVote` would); requests to A and B are lost.
+1. A's log is 1: `{A, X}` (bootstrap), 2: A's no-op (term 2), 3: `{A, X, F}` (AddVoter F),
+   4: `{A, X, F, B}` (AddVoter B), 5: voters `{A, F, B}`, X a non-voter (DemoteVoter X). F joins with
+   an empty log.
+2. A sends F a snapshot at (5, 2) with the configuration at 5.
+3. A's retry to F from before the snapshot arrives late: prev = 0, entries 1-3. F's latest
+   configuration becomes `{A, X, F}`.
+4. F hears nothing more from A, campaigns, and X grants its vote.
 
-Run by [`issues/hraft-harness/run.sh`](hraft-harness/README.md) against hashicorp/raft v1.8.0
-(`0f543c0`), `main` (`dd4346dbb127`, 2026-11-23) and the verification fork with R0's fixes
-(`examples/dsverify/hraft`), go1.26.0 linux/amd64. All three fail, 3 of 3 runs:
+Run by [`issues/hraft-harness/run.sh`](hraft-harness/README.md) against hashicorp/raft `main`
+(`dd4346dbb127`, 2026-11-23), go1.27.3 linux/amd64:
 
 ```
-$ issues/hraft-harness/run.sh <raft> 3 hraft-restart-empty-log-config-rollback
-hraft-restart-empty-log-config-rollback: 3 failed, 0 passed
-    rollback_test.go:156: F (snapshot at (4, 2) with the committed C2 = {F, A, B, D}) took A's delayed
-      entries 1-2 (success true) and rolled its latest configuration back to [{Voter F F} {Voter A A}]
+$ issues/hraft-harness/run.sh ../raft 5 hraft-restart-empty-log-config-rollback
+hraft-restart-empty-log-config-rollback: 5 failed, 0 passed
+$ go test -v ./hraft-restart-empty-log-config-rollback/
+    rollback_test.go:161: F's latest configuration after the delayed AppendEntries: [{Voter A A} {Voter X X} {Voter F F}]
+    rollback_test.go:172: F was elected leader of term 3 with only its own vote and X's, though the voters are {A, F, B} and X is a non-voter; F then committed x (Apply returned <nil>) with only F and X storing it, so A and B, a majority, can elect A without x
+--- FAIL: TestDelayedAppendEntriesAfterInstallSnapshotElectsWithoutMajority (0.88s)
 ```
 
-**Cause:** [`appendEntries`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L1527-L1533)
-uses `getLastLog`'s raw index to find the new entries.
-[`NewRaft`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/api.go#L599-L602)
-sets `lastLog` from the log store before restoring the snapshot, and never raises it to the
-snapshot's.
+It passes on the verification fork (`examples/dsverify/hraft`, 3 of 3).
+
+**Cause:** [`appendEntries`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L1527-L1533) uses `getLastLog`'s raw index to find the new
+entries; [`installSnapshot`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L1959-L1971) discards the log without raising `lastLog`, and
+[`NewRaft`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/api.go#L599-L602) sets `lastLog` from the log store before restoring the snapshot.
+[`requestVote`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L1701-L1706) checks that the candidate is a voter in the voter's
+configuration, not that the voter is one, so a non-voter's vote counts for a candidate whose
+configuration still lists it as a voter.
+
+**Possible fix** (the verification fork): set `lastLog` to the snapshot's last entry when
+`installSnapshot` discards the log ([`raft.go`](https://github.com/mit-pdos/etcd-grove/blob/277ab76d19b94ddd524619d90fb9f3f02544b466/examples/dsverify/hraft/raft.go#L1985-L1990)), and in `NewRaft` when the log
+store ends below the restored snapshot ([`api.go`](https://github.com/mit-pdos/etcd-grove/blob/277ab76d19b94ddd524619d90fb9f3f02544b466/examples/dsverify/hraft/api.go#L604-L611)).
 
 ## Proof
 
@@ -70,18 +86,18 @@ sets `lastLog` to `(snapIdx, snapTerm)` when `lastLog.Index < snapIdx` after the
 
 ## Upstream status
 
-Searched hashicorp/raft's issues and PRs on 2026-11-28 ("snapshot restart", "lastLog", "NewRaft lastLog
-snapshot index", "configuration rollback restart snapshot", "getLastLog appendEntries snapshot"): no report
-of this bug. The nearest are #741 (a matching predecessor at the snapshot boundary rejected), #728, #697 and
-#721, each a different bug.
+Searched hashicorp/raft's issues and PRs on 2026-11-28 and 2026-11-30: no report of this bug. The nearest are
+#741 (a matching predecessor at the snapshot boundary rejected), #728, #697 and #721, each a different bug.
 
-## Fix (the verification fork, fix 4; approved by coordinator-E, #48)
+## Fix (the verification fork)
 
-`NewRaft`, after the snapshot restore and fix 2: if `lastLog.Index` is below the restored snapshot's index,
-set `lastLog` (and `setLastLog`) to the snapshot's last entry, as `installSnapshot` does
-(`examples/dsverify/hraft/api.go`). With it the test passes (3/3), and so do the other three R0 issue tests
-on the fork; the fork's own `go test .` passes.
+`installSnapshot` sets `lastLog` to the snapshot's last entry when it discards the log, and `NewRaft`, after
+the snapshot restore, raises `lastLog` to the snapshot's last entry when the log store ends below it (fix 4)
+(`examples/dsverify/hraft/raft.go`, `api.go`). With them the test here passes (3/3).
 
 ## Upstream draft
 
-The issue text to file, by Nickolai Zeldovich (2026-11-30, from https://es.csail.mit.edu/hashicorp-raft-issues/hraft-restart-empty-log-config-rollback.md), copied unchanged: [`hraft-restart-empty-log-config-rollback/upstream-issue.md`](hraft-restart-empty-log-config-rollback/upstream-issue.md). Its regression test, `TestRaft_InstallSnapshot_DelayedAppendEntries` in hashicorp/raft's own `raft_test.go`, is on branch `repro/hraft-restart-empty-log-config-rollback` of zeldovich/hashicorp-raft (head `6d2cef98eb26`). Not filed yet.
+The issue text to file: [`hraft-restart-empty-log-config-rollback/upstream-issue.md`](hraft-restart-empty-log-config-rollback/upstream-issue.md), first drafted by Nickolai
+Zeldovich, revised 2026-11-30 after review. Its regression test, `TestRaft_InstallSnapshot_DelayedAppendEntries` in hashicorp/raft's own `raft_test.go`,
+is on branch `repro/hraft-restart-empty-log-config-rollback` of upamanyus/hashicorp-raft (`9b5a8fb12d15`: Nickolai's commit, plus one giving the leader's log a reachable history: bootstrap, no-op, AddVoter); `go test -run '^TestRaft_InstallSnapshot_DelayedAppendEntries$' .` there
+fails on `main`. Not filed yet.

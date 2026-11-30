@@ -7,7 +7,7 @@ links:
   - hashicorp/raft#758 issue open: related, not this bug: a delayed TimeoutNow (no term) forces any server to campaign
 blocks-proof: yes
 ---
-# raft: a candidate counts its votes against the quorum of the configuration it had before its pre-vote, and two leaders win one term
+# raft: a candidate counts its votes against the voters it had before its pre-vote, and can win with a minority of the voters it asks
 
 `runCandidate` fixes the number of votes it needs before the pre-vote, but asks for votes from the
 configuration latest when the election starts. A candidate that received `TimeoutNow` during its
@@ -16,22 +16,25 @@ entry meanwhile (`AddVoter`: five voters become six). It then wins with three vo
 three other servers of the five-voter configuration elect one of them in the same term.
 
 **Expected:** a candidate should win only with a majority of the voters it asked, the latest
-configuration's (Raft, §4.1; election safety, §5.2: at most one leader per term).
+configuration's ([`configuration.go`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/configuration.go#L152-L153); Raft §5.2: election safety).
 
-**Impact:** a cluster whose leader is asked for a leadership transfer that times out (the target
-in its pre-vote: its vote requests held up) and then for a membership change, both of which an
-operator can ask through the API; a split brain in one term, and a lost write: one leader's `Apply`
-returns nil, and the other leader then overwrites the entry, so a later consistent read (after
-`VerifyLeader`) at that leader misses it. Rare: the schedule needs the transfer's timeout and the
-change to meet in one candidate's pre-vote. Present in v1.8.0 and `main`.
+**Impact:** a leadership transfer that times out, and a voter added while the transfer's target is
+still in its pre-vote, with a network that loses the leader's AppendEntries to the target for a while
+and then delivers them again: two leaders in one term. The window is the target's pre-vote (a
+randomized one to two `ElectionTimeout`s with default timeouts). If the partition heals while the
+stale leader still holds its lease, a write the other leader acknowledged can be lost
+(`TestCandidateStaleQuorumLostWrite` below). The missing step-down is reported upstream as #759, for
+the disruption it causes. Present in v1.8.0 and `main`.
 
-**Reproduction:** `TestCandidateStaleQuorum` and `TestCandidateStaleQuorumLostWrite` in
+**Reproduction:** for upstream, `TestRaft_CandidateQuorumAfterConfigurationChange` in hashicorp/raft's
+own `raft_test.go` (one real server, the others played by hand; see Upstream draft). Here,
+`TestCandidateStaleQuorum` and `TestCandidateStaleQuorumLostWrite` in
 [`issues/hraft-candidate-stale-quorum/stalequorum_test.go`](hraft-candidate-stale-quorum/stalequorum_test.go)
-(six servers over an in-process transport; a leadership transfer that times out at the leader, then
-`AddVoter`; the second test continues the schedule: the other leader of the term commits `x`, the
-partition heals one way, the candidate's leadership commits `y` and overwrites `x`), run by
-[`issues/hraft-harness/run.sh`](hraft-harness/README.md) against hashicorp/raft@dd4346dbb127 (`main`,
-2026-11-23) and v1.8.0 (`0f543c0`), go1.27.3 linux/amd64:
+run six real servers over an in-process transport (names: C = `c`, L = `n1`, S6 = `n5`, S3..S5 =
+`n2`..`n4` in the upstream test; term t+1 is its term 2); the second continues the schedule: the other
+leader of the term commits `x`, the partition heals one way, and the candidate's leadership commits `y`
+and overwrites `x`. Run by [`issues/hraft-harness/run.sh`](hraft-harness/README.md) against
+hashicorp/raft@dd4346dbb127 (`main`, 2026-11-23), go1.27.3 linux/amd64:
 
 ```
 $ issues/hraft-harness/run.sh ../raft 5 hraft-candidate-stale-quorum
@@ -50,6 +53,9 @@ the pre-vote; [`electSelf`](https://github.com/hashicorp/raft/blob/dd4346dbb1276
 [`appendEntries`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L1480) does not make a candidate from a leadership transfer step down for
 an AppendEntries of its own term.
 
+**Possible fix** (the verification fork): recompute `votesNeeded` when the pre-vote is won, just
+before `electSelf` ([`raft.go`](https://github.com/mit-pdos/etcd-grove/blob/277ab76d19b94ddd524619d90fb9f3f02544b466/examples/dsverify/hraft/raft.go#L330-L335)).
+
 ## Proof
 
 yes: the verification fork recomputes `votesNeeded` from the latest configuration after the pre-vote
@@ -57,4 +63,7 @@ yes: the verification fork recomputes `votesNeeded` from the latest configuratio
 
 ## Upstream draft
 
-The issue text to file, by Nickolai Zeldovich (2026-11-30, from https://es.csail.mit.edu/hashicorp-raft-issues/hraft-candidate-stale-quorum.md), copied with one paragraph added after its cause (2026-11-30: the relation to hashicorp/raft#759, filed the day before): [`hraft-candidate-stale-quorum/upstream-issue.md`](hraft-candidate-stale-quorum/upstream-issue.md). Its regression test, `TestRaft_CandidateQuorumAfterConfigurationChange` in hashicorp/raft's own `raft_test.go`, is on branch `repro/hraft-candidate-stale-quorum` of zeldovich/hashicorp-raft (head `9a3520b97b6a`). Not filed yet.
+The issue text to file: [`hraft-candidate-stale-quorum/upstream-issue.md`](hraft-candidate-stale-quorum/upstream-issue.md), first drafted by Nickolai
+Zeldovich, revised 2026-11-30 after review. Its regression test, `TestRaft_CandidateQuorumAfterConfigurationChange` in hashicorp/raft's own `raft_test.go`,
+is on branch `repro/hraft-candidate-stale-quorum` of upamanyus/hashicorp-raft (`5e61618cced3`: Nickolai's commit, plus one making the hand-played vote and pre-vote replies match a real server's); `go test -run '^TestRaft_CandidateQuorumAfterConfigurationChange$' .` there
+fails on `main`. Not filed yet.
