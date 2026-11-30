@@ -9,7 +9,7 @@ relate the states to `m`'s). Lean-first.
 module
 
 public import Proof.os.ForLoeb
-public import Spec.os.File__TruncateAu
+public import Spec.os.File__TruncateAuT
 public import Proof.os.ErrorOk
 
 @[expose] public section
@@ -132,7 +132,7 @@ def ftStateH (p : Ino) (m : OsMeta) (tg : Nat) (xs : List ByteG) : IProp GF :=
       osMeta p (DFrac.own (1 : Qp).half) m0 ∗ osBytes p (min m.size tg) (DFrac.own (1 : Qp).half) xs0) ∨
     ∃ zs, os.ftDoneH p m tg zs)
 
-theorem os.File.Truncate.wp_proofAu : os.File.Truncate.specAu (GF := GF) (hG := hG) := by
+theorem os.File.Truncate.wp_proofAuT : os.File.Truncate.specAuT (GF := GF) (hG := hG) := by
   intro f fd name dqf sz dq d m xs K P hfd0 hwr hsz hmaps hxs hP hPa
   unfold os.truncSup
   unfold os.ownFile
@@ -229,9 +229,10 @@ theorem os.File.Truncate.wp_proofAu : os.File.Truncate.specAu (GF := GF) (hG := 
         simp only [Bool.not_true]
         try wp_auto
         ihave #Hokn := (EtcdGrove.fmtErrorOkOrNil_nil (GF := GF))
+        ihave #Hk := (osErrKnown_nil (GF := GF))
         wp_for_post
         iapply HΦ
-        iframe Hokn
+        iframe Hokn Hk
         iframe
         isplitl []
         · (repeat' isplitl []) <;> iassumption
@@ -241,17 +242,20 @@ theorem os.File.Truncate.wp_proofAu : os.File.Truncate.specAu (GF := GF) (hG := 
       · have he0' : ¬ e = W64 0 := he
         rw [decide_eq_false he0']
         try wp_auto
-        wp_apply os.wp_wrapErrno_ok _ inner name e he0' $$ Hn Hsys as %pe #Hok
+        wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %err #Herr
+        ihave #Hok := os.errnoPathErr_fmtErrorOk err e he0' $$ Hsys Herr
+        ihave %hne0 := os.errnoPathErr_ne err e $$ Herr
+        ihave #Hk := osErrKnown_pathErr err e he0' $$ Herr
         ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
         wp_for_post
         iapply HΦ
-        iframe Hokn
+        iframe Hokn Hk
         iframe
         isplitl []
         · (repeat' isplitl []) <;> iassumption
         iright
         isplitr
-        · ipureintro; exact ⟨fun h => (by cases h), hne he0'⟩
+        · ipureintro; exact ⟨hne0, hne he0'⟩
         icases HS with (H | ⟨%xs1, %tc, %rz, %hxs1, Hm, Hb⟩)
         · ileft; iexact H
         · iright; unfold os.ftUndoneH; iexists xs1
@@ -294,9 +298,10 @@ theorem os.File.Truncate.wp_proofAu : os.File.Truncate.specAu (GF := GF) (hG := 
         simp only [Bool.not_true]
         try wp_auto
         ihave #Hokn := (EtcdGrove.fmtErrorOkOrNil_nil (GF := GF))
+        ihave #Hk := (osErrKnown_nil (GF := GF))
         wp_for_post
         iapply HΦ
-        iframe Hokn
+        iframe Hokn Hk
         iframe
         isplitl []
         · (repeat' isplitl []) <;> iassumption
@@ -304,16 +309,28 @@ theorem os.File.Truncate.wp_proofAu : os.File.Truncate.specAu (GF := GF) (hG := 
         ipureintro; rfl
       · rw [decide_eq_false he0]
         try wp_auto
-        wp_apply os.wp_wrapErrno_ok _ inner name e he0 $$ Hn Hsys as %pe #Hok
+        wp_apply os.wp_wrapErrno_errno _ inner name e $$ Hn as %err #Herr
+        ihave #Hok := os.errnoPathErr_fmtErrorOk err e he0 $$ Hsys Herr
+        ihave %hne0 := os.errnoPathErr_ne err e $$ Herr
+        ihave #Hk := osErrKnown_pathErr err e he0 $$ Herr
         ihave #Hokn := EtcdGrove.fmtErrorOkOrNil_of _ $$ Hok
         wp_for_post
         iapply HΦ
-        iframe Hokn
+        iframe Hokn Hk
         iframe
         isplitl []
         · (repeat' isplitl []) <;> iassumption
         iright
-        ipureintro; exact ⟨fun h => (by cases h), hne he0⟩
+        ipureintro; exact ⟨hne0, hne he0⟩
+
+/-- `specAu`, from `specAuT` (the error's tree dropped). -/
+theorem os.File.Truncate.wp_proofAu : os.File.Truncate.specAu (GF := GF) (hG := hG) := by
+  intro f fd name dqf sz dq d m xs K P hfd0 hwr hsz hmaps hxs hP hPa
+  iintro %Φ H HΦ
+  iapply (os.File.Truncate.wp_proofAuT f fd name dqf sz dq d m xs K P hfd0 hwr hsz hmaps hxs hP hPa) $$ H
+  iintro !> %err ⟨Hf, Hfd, HK, Hr, Hok, -⟩
+  iapply HΦ
+  iframe
 
 end proof
 

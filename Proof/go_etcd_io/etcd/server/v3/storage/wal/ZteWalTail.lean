@@ -25,6 +25,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.GrowSup
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ReadAllTailCallees
 public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEndAu
+public import Spec.go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEndAuT
 
 @[expose] public section
 
@@ -371,6 +372,125 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTail (Mr : Wa
     isplitr
     · ipureintro; exact he
     icases Hr with ⟨%o', %m', %ys, %hm', Hoff, Hm', Hys⟩
+    obtain ⟨hom, hmp', hys, hv⟩ := hm'
+    rw [hT] at hom hys
+    ihave Hys : osBytes i (bs.take o0).length (DFrac.own (1 : Qp).half) ys $$ [Hys]
+    · iapply (osBytes_off_eq (by rw [List.length_take, hT]; omega)) $$ Hys
+    unfold growTie
+    icases HK with ⟨Hk, Hv⟩
+    unfold walTailPE
+    iframe Hof
+    isplitl [Hfd Hlkt]
+    · iexists rd, lo, lk; iframe
+    isplitl [Hoff]
+    · iexists o'; iexact Hoff
+    isplitl [Hk]
+    · rw [← walTailKeyL_some]; iexact Hk
+    iexists m', bs.take o0 ++ ys
+    iframe Hm'
+    isplitl [Hbt Hys]
+    · iapply osBytes_app0; iframe
+    isplitr
+    · ipureintro
+      refine ⟨hfd, ?_, hmp'.trans hmaps, hom, pendStop_of_vals bs ys o0 (by omega) hv hPS⟩
+      simp only [List.length_append, List.length_take]; omega
+    unfold tailVar; iexact Hv
+
+/-- **`wp_specWalTail` with the error's tree** (`specWalTailT`, over `ZeroToEnd.specAuT`). -/
+theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTailT (Mr : WalMarshal)
+    (wp_zte : go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.specAuT (GF := GF) (hG := hG)) :
+    go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.specWalTailT (W := W) Mr := by
+  intro R jr r f fd name dir γ i H md cuts o0 sz k ho0 hS
+  iintro %Φ ⟨#Harea, #Herr, Hw⟩ HΦ
+  unfold walTailP
+  rw [show ((o0 : Int) + (([] : List w8).length : Int)) = (o0 : Int) by simp]
+  icases Hw with ⟨Hof, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, Hoff, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩
+  obtain ⟨hmsz, ⟨hlen, hmaps, hlo, hhi⟩, hsz62, hfd, hlw⟩ := hp
+  simp only [List.length_nil, Nat.add_zero] at hlw
+  ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0, i, none) : TailG) $$ [Hv]
+  · unfold tailVar; iexact Hv
+  unfold WalFs.walAreaOk
+  icases Harea with ⟨#Hinv, #Hos, -⟩
+  iapply wp_notCrashed_acc _ _ rfl
+  iintro Hnc
+  imod walInv_pendStop walCodec Mr R jr r dir γ k H md cuts o0 i m bs hlo hhi hlen
+      (fun d h1 h2 => by rw [hS, ← h1, ← h2]; rfl)
+    $$ Hinv Hnc Hk Hv Hm Hb with ⟨%hkP, Hnc, Hk, Hv, Hm, Hb⟩
+  obtain ⟨hk, hPS⟩ := hkP
+  iframe Hnc
+  imodintro
+  iapply Fs.wp_osMeta_size _ _ rfl i _ m $$ Hm
+  iintro %hmx Hm
+  have hmx' : m.size ≤ 0xffffffff000 := hmx
+  have hT : (W64 (o0 : Int)).toNat = o0 := by word
+  have hI : 0 ≤ (W64 (o0 : Int)).toInt := by word
+  icases (osBytes_takeDrop i _ bs o0 (by omega)).1 $$ Hb with ⟨Hbt, Hbd⟩
+  ihave #Hts : os.truncSup (growTie (W := W) dir γ k H md cuts o0 i) i (W64 (o0 : Int)).toNat
+      (fun m => LoWr m o0) $$ []
+  · rw [hT]; unfold growTie
+    iapply walTail_truncSup Mr R jr r dir γ (some (k, false)) H md cuts o0 i
+      (fun _ _ => hS) $$ Hinv
+  ihave #Hgs : os.truncSup (growTie (W := W) dir γ k H md cuts o0 i) i m.size
+      (fun m' => m'.lo ≤ o0 ∧ m'.size ≤ m.size) $$ []
+  · iapply walTail_truncSupG Mr R jr r dir γ k H md cuts o0 i m.size (by omega) $$ Hinv
+  ihave #Hfs : fallocSup (growTie (W := W) dir γ k H md cuts o0 i) i m.size
+      (fun m' => m'.lo ≤ o0 ∧ m'.size ≤ m.size) $$ []
+  · iapply walTail_fallocSup Mr R jr r dir γ k H md cuts o0 i m.size (by omega) $$ Hinv
+  ihave HK : growTie (W := W) dir γ k H md cuts o0 i $$ [Hk Hv]
+  · unfold growTie; rw [walTailKeyL_some]; iframe
+  ihave Hbd : osBytes i (W64 (o0 : Int)).toNat (DFrac.own (1 : Qp).half) (bs.drop o0) $$ [Hbd]
+  · iapply (osBytes_off_eq hT.symm) $$ Hbd
+  wp_apply wp_zte f fd name (DFrac.own 1) (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ m (W64 (o0 : Int)) (bs.drop o0)
+      (growTie (W := W) dir γ k H md cuts o0 i) (fun m => LoWr m o0)
+      (fun m' => m'.lo ≤ o0 ∧ m'.size ≤ m.size)
+      hfd rfl hmaps hI (by rw [hT]; omega) hmx' (by rw [List.length_drop, hT]; omega) hlw
+      (fun m' h h' => ⟨.inr (by rw [hT] at h; omega), by rw [hT] at h; omega, h'⟩)
+    $$ [Hof Hoff Hfd Hm Hbd HK] as %err ⟨Hof, Hfd, HK, Hr⟩
+  · iframe; iframe #
+  icases Hr with (⟨%he, Hoff, %m', %hm', Hm', Hz⟩ | ⟨%he, Hr⟩)
+  · iapply HΦ
+    ileft
+    isplitr
+    · ipureintro; exact he
+    iexists m.size
+    isplitr
+    · ipureintro; exact ⟨by omega, hmsz⟩
+    icases (osZerosA_unfold _ _ _ _).1 $$ Hz with ⟨%zs, %hzs, Hz⟩
+    have htl : (bs.take o0).length = o0 := by rw [List.length_take]; omega
+    ihave Hz : osBytes i (bs.take o0).length (DFrac.own (1 : Qp).half) (zs.map (fun c => ((0 : w8), c)))
+      $$ [Hz]
+    · iapply (osBytes_off_eq (by rw [htl, hT])) $$ Hz
+    unfold growTie
+    icases HK with ⟨Hk, Hv⟩
+    iframe Hof Hoff
+    isplitl [Hfd Hlkt]
+    · iexists rd, lo, lk; iframe
+    isplitl [Hk]
+    · rw [← walTailKeyL_some]; iexact Hk
+    iexists m', bs.take o0 ++ zs.map (fun c => ((0 : w8), c))
+    iframe Hm'
+    isplitl [Hbt Hz]
+    · iapply osBytes_app0; iframe
+    isplitr
+    · ipureintro
+      rw [hT] at hzs
+      obtain ⟨hs', hmp', hcz', -, hlo'⟩ := hm'
+      refine ⟨by rw [hs', hmsz], ⟨⟨?_, hmp'.trans hmaps, ?_⟩, ?_⟩, by omega, hfd, ?_⟩
+      · simp only [List.length_append, List.length_map]; rw [hs']; omega
+      · rw [hs']; exact Nat.le_trans hcz' (Nat.le_max_right _ _)
+      · intro b x hb hx
+        rw [List.getElem?_append_right (by omega)] at hx
+        simp only [List.getElem?_map] at hx
+        obtain ⟨c, -, rfl⟩ := Option.map_eq_some_iff.1 hx
+        rfl
+      · exact .inr (by rw [hT] at hlo'; simp only [List.length_nil, Nat.add_zero]; omega)
+    unfold tailVar; iexact Hv
+  · iapply HΦ
+    iright
+    isplitr
+    · ipureintro; exact he
+    icases Hr with ⟨%o', %m', %ys, %hm', Hoff, Hm', Hys, #Hk⟩
+    iframe Hk
     obtain ⟨hom, hmp', hys, hv⟩ := hm'
     rw [hT] at hom hys
     ihave Hys : osBytes i (bs.take o0).length (DFrac.own (1 : Qp).half) ys $$ [Hys]

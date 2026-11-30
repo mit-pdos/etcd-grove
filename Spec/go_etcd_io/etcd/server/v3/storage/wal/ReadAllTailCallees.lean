@@ -17,6 +17,7 @@ module
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandlePend
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.CloseHandle
 public import Proof.syscall.Base
+public import Proof.errors.ErrKnown
 
 @[expose] public section
 
@@ -53,6 +54,22 @@ abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.specWalTail (Mr : WalMar
         walTailP f fd name dir γ i H md cuts o0 sz' [] k false
           (fun m bs => TailMetaZ m bs ∧ ∀ b x, o0 ≤ b → bs[b]? = some x → x.1 = 0)) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ walTailPE (W := W) Mr f fd name dir γ i H md cuts o0 k) }}
+
+/-- **`specWalTail` with the error's tree known** (`osErrKnown err`, `Proof/errors/ErrKnown.lean`; bootstrap restart,
+2026-11-30: `ReadAll`'s error arm gives `errIsTerm`). Proved (`ZeroToEnd.wp_specWalTailT`, `ZteWalTail.lean`, over
+`ZeroToEnd.specAuT`). -/
+abbrev go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.specWalTailT (Mr : WalMarshal) : Prop :=
+  ∀ (R : Roots) (jr : Ino) (r : GoString) (f : Loc) (fd : w64) (name dir : GoString) (γ : GName)
+    (i : Ino) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (o0 sz k : Nat),
+  o0 ≤ sz → o0 = (tailStream Mr H md cuts).length →
+  {{ WalFs.walAreaOk walCodec Mr R jr r ∗ isPkgInit (PROP := IProp GF) pkg_id.errors ∗
+      walTailP (W := W) f fd name dir γ i H md cuts o0 sz [] k true TailMetaR }}
+    (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd)) (Val #f))
+  {{ (err : GoInterface), RET #err;
+      (⌜err = GoInterface.nil⌝ ∗ ∃ sz' : Nat, ⌜o0 ≤ sz' ∧ sz' = sz⌝ ∗
+        walTailP f fd name dir γ i H md cuts o0 sz' [] k false
+          (fun m bs => TailMetaZ m bs ∧ ∀ b x, o0 ≤ b → bs[b]? = some x → x.1 = 0)) ∨
+      (⌜err ≠ GoInterface.nil⌝ ∗ walTailPE (W := W) Mr f fd name dir γ i H md cuts o0 k ∗ osErrKnown err) }}
 
 /-- **`fileutil.Fdatasync` of the zeroed pending tail** (`wal-tc18`'s pending form): the window closed
 and the zeros durable, the key back (`walLentRes_unpend` at its commit), the tail exact and synced
