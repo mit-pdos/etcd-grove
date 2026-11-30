@@ -1234,3 +1234,42 @@ the watch arm passes `runWatchD`'s. Commit `bd93ba5fad`.
 2. Next: `Serve.spec`'s new conjunct is to be carried to `Record` (`RunStoreDefs.lean`'s header: over `remote.Serve`/
    `remote.Do` and the codec), K10's plan.
 3. No premise or exported statement changed; no axiom, sorry or trusted text.
+
+## K10-29 (2026-11-30): the client side already carries `OutRevsBelow`; `srvAnsOk` fixed to `Serve.spec`'s form
+
+**What was there.** The client half of the chain was already threaded before this session: `storeDoOk`'s post has
+`⌜OutRevsBelow storeRevBound x so.Out'⌝`; `storeDoOk_of_Do`/`storeDoOk_of_StoreCodec` (StoreDoOk) prove it from
+`Do.spec_svc` given the server side's facts as hypotheses `Hsrv : srvOk x oc o ⊢ srvAnsOk c g0 x oc o` and `Hunk`;
+`srvAnsOk`/`soFacts`/`ansPost` (StoreDo) carry `OutRevsBelow` of the far output `y`, and it crosses the wire by
+equal plain fields (the far `ovAt`'s `SOut.ofOut y o.Compacted = o`, the dialer's `ovRcv`, `ofOut_plain`,
+`ansPost_plain` with `of_plain`: `OutRevsBelow` reads only plain fields); the unknown answer's zeros have it
+(`unkSO_post`); `RunStore` passes it to `Record` (`wp_Record … storeRevBound x so.Out' Hob`, three sites). PendD/PendRel
+need no revision bound (their liveness is `NoWrap`, from `Serve`'s atomic post).
+
+**The defect found (internal).** `srvAnsOk` said `oc = boxOut y` (the committed answer is the far output itself), but
+`Serve.spec`'s post gives only `∀ s, step s (boxIn x, boxOut y) = step s (boxIn x, o)`: `Hsrv` could not have been
+discharged from `Serve.spec`. Fixed (commit `5d5d95f1c8`), before → after:
+- `srvAnsOk c g0 x oc o`: `∃ y, ⌜oc = boxOut y ∧ SOut.ofOut y o.Compacted = o⌝ ∗ ioOk (boxIn x) oc ∗ …` →
+  `∃ y, ⌜SOut.ofOut y o.Compacted = o⌝ ∗ ⌜∀ s, step s (boxIn x, boxOut y) = step s (boxIn x, oc)⌝ ∗
+  ioOk (boxIn x) (boxOut y) ∗ …` (the rest unchanged). `srvAnsOk_soFacts` follows (ansPost's step conjunct is it).
+- New `srvAnsOk_of_serve`: `Serve.spec`'s post conjuncts at `y` (step at `oc`, `ioOk`, 200 cap, `OutRevsBelow (2 ^ 61)`,
+  cache fact) with the far `ovAt` fact and the `Compacted` provenance (a pure premise: not in `Serve`'s post, K10-17's
+  hard stop) give `srvAnsOk`. So `OutRevsBelow` runs end to end from `Serve.spec` to `Record`, modulo that provenance.
+
+No exported spec changed (`storeDoOk`, `RunStore.spec`, `Serve.spec`, `Record.spec`: text unchanged); no axiom, `sorry`
+or trusted text.
+
+**Left for the far op (`storeOp_svcOp`, StoreNode's, K12b):** instantiate `srvOk := srvAnsOk c g0` (`Hsrv` = refl)
+and prove the op from `Serve.spec` with `srvAnsOk_of_serve`; the `Compacted` provenance (K10-17); and `factsOf`/`Hunk`
+for the no-commit/landing firings, where `soFacts` needs the far output's step equal to `ouOf x`'s (true for an `EOther`
+write's error by `ansOf`; for a failed watch it needs the failed output's plain fields to be `unkSO`'s, which
+`Serve.spec` does not state: check before relying on it).
+
+### Handoff K10-29 (START HERE)
+
+1. Branch `k12a/2026-11-29`, Lean commit `5d5d95f1c8` (StoreDo, StoreDoOk `lean-check -a` 0 errors).
+2. Build of record: fk-lean1 at `5d5d95f1c8`, targets `k8s.dist.StoreDoOk` (the only `--leaves` of StoreDo),
+   `k8s.all.TopLevelRobustness`, `k8s.etcd3.Results`, `k8s.dist.Results`, `k8s.dist.RunStoreLinked`: exit 0, 0 errors,
+   12986 jobs (StoreDo compiled by Lake for the lean-check of StoreDoOk in the same host worktree, StoreDoOk here),
+   `/shared/tmp/k10/build-k10-29.log`. Statements of the results unchanged.
+3. Next: the far op (above), or K10-17's `Compacted` provenance once `gap1-compacted` lands.
