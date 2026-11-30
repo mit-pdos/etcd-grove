@@ -1,7 +1,7 @@
 /-
 What a crash leaves of a byte, from its crash candidates (`Impl.lean`, `CrashFile`): one of their
-values, or zero at or past the smallest size since the last sync (`crash_byte`); a byte below that
-size whose candidates all hold `x` and that the crash's size covers comes back as `x`
+values, or zero at or past one of its crash sizes (`crash_byte`); a byte below all of them
+whose candidates all hold `x` and that the crash's size covers comes back as `x`
 (`crash_keeps`). And the arithmetic of the file effects the specs use. Untrusted.
 -/
 module
@@ -44,30 +44,31 @@ theorem contents_getElem? (f : OsFile) (b : Nat) :
 theorem contents_getElem?_of_lt {f : OsFile} {b : Nat} (h : b < f.size) :
     f.contents[b]? = some (f.cache b) := by rw [contents_getElem?, if_pos h]
 
-/-- **A crash leaves each byte one of its candidates' values, or zero at or past the smallest size
-since the last sync** (below the crash's size: past it, the file of a crash holds no byte). -/
+/-- **A crash leaves each byte one of its candidates' values, or zero at or past one of its crash
+sizes** (below the crash's size: past it, the file of a crash holds no byte). -/
 theorem crash_byte {st : OsState} {i : Ino} {f f' : OsFile} {b : Nat}
     (hc : CrashFile st i f f') (hb : b < f'.size) :
-    (∃ s, (f'.cache b, s) ∈ f.cand b) ∨ (f.sizeLo ≤ b ∧ f'.cache b = 0) := by
+    (∃ s, (f'.cache b, s) ∈ f.cand b) ∨ ((∃ s, f.crashSizes s ∧ s ≤ b) ∧ f'.cache b = 0) := by
   obtain ⟨sz, img, -, -, hcand, rfl⟩ := hc
   simp only [OsFile.ofDisk] at hb ⊢
   rw [diskByte_of_lt hb]; exact hcand b
 
-/-- **A crash keeps a byte whose candidates all hold `x`**, below the smallest size since the last
-sync, if its size covers it. -/
+/-- **A crash keeps a byte whose candidates all hold `x`**, below every crash size, if its size covers it. -/
 theorem crash_keeps {st : OsState} {i : Ino} {f f' : OsFile} {b : Nat} {x : w8}
-    (hc : CrashFile st i f f') (hv : ∀ p ∈ f.cand b, p.1 = x) (hlo : b < f.sizeLo)
+    (hc : CrashFile st i f f') (hv : ∀ p ∈ f.cand b, p.1 = x) (hlo : ∀ s, f.crashSizes s → b < s)
     (hsz : b < f'.size) : f'.contents[b]? = some x := by
-  rcases crash_byte hc hsz with ⟨s, hs⟩ | ⟨h, -⟩
+  rcases crash_byte hc hsz with ⟨s, hs⟩ | ⟨⟨s, hs, h⟩, -⟩
   · rw [contents_getElem?_of_lt hsz, ← hv _ hs]
-  · omega
+  · have := hlo s hs; omega
 
-/-- The size a crash leaves the file with: between the smallest and the largest since the last
-sync, or the target of the change in flight. -/
+/-- The size a crash leaves the file with: one of its crash sizes, or the target of an
+`ftruncate` in flight, or between a crash size and the target of another change in flight. -/
 theorem crash_size {st : OsState} {i : Ino} {f f' : OsFile} (hc : CrashFile st i f f') :
-    (f.sizeLo ≤ f'.size ∨ ∃ t c, st.proc.inflight !! t = some c ∧ c.ino = i ∧ c.target ≤ f'.size) ∧
-    (f'.size ≤ f.sizeHi ∨ ∃ t c, st.proc.inflight !! t = some c ∧ c.ino = i ∧ f'.size ≤ c.target) := by
-  obtain ⟨sz, img, hsz, -, -, rfl⟩ := hc; exact ⟨hsz.1, hsz.2.1⟩
+    f.crashSizes f'.size ∨
+      ∃ t c, st.proc.inflight !! t = some c ∧ c.ino = i ∧
+        (if c.kind.isTrunc then f'.size = c.target
+         else ∃ s, f.crashSizes s ∧ min s c.target ≤ f'.size ∧ f'.size ≤ max s c.target) := by
+  obtain ⟨sz, img, hsz, -, -, rfl⟩ := hc; exact hsz
 
 /-- **A crash leaves no file larger than `maxBytes`** (the model's bound, `Impl.lean`). -/
 theorem crash_size_max {st : OsState} {i : Ino} {f f' : OsFile} (hc : CrashFile st i f f') :

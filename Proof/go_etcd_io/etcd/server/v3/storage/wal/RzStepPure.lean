@@ -134,7 +134,7 @@ the step announces at most `wr` (`min lo tg ≤ wr`: so for `cut`'s and `ZeroToE
 wr`): the bytes below the write position are untouched. From an exact tail or a window (`wal-tc7`).
 The target at most `hi` (a truncate to `wr`, a growth back to the size) and `segBytesX` across the step
 as `segBytesX_rzSeg`/`segBytesX_rzGrow` give it (`hX`): the window's candidates (`WinCands`) gain the
-step's zero. The new window's `WinZero` given F-Z is the old tail's (`WalAbsD.zeroPast`; `wal-tc17`,
+step's zero, the stream ending at `wr` (`hS`, W1-K: the zeros lie past it). The new window's `WinZero` given F-Z is the old tail's (`WalAbsD.zeroPast`; `wal-tc17`,
 finding A: no `WinZero` premise, a pending tail's truncate keeps `old`'s torn values past `wr`). -/
 theorem walAbsD_rzStartH {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     {pre : List SegG} {g0 : SegG} {tr : Bool} {tg n : Nat}
@@ -142,7 +142,8 @@ theorem walAbsD_rzStartH {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : Wa
     (hwr : lay.wr ≤ tg) (hHd : WinHead lay (rzSeg g0 tr tg n)) (htg : tg ≤ g0.om.hi)
     (hX : (segBytesX (rzSeg g0 tr tg n)).length = (segBytesX g0).length ∧
       ∀ b, b < (segBytesX g0).length → RzCands (rzSeg g0 tr tg n).om.rz
-        ((segBytesX g0).getD b (0, [])).2 ((segBytesX (rzSeg g0 tr tg n)).getD b (0, [])).2) :
+        ((segBytesX g0).getD b (0, [])).2 ((segBytesX (rzSeg g0 tr tg n)).getD b (0, [])).2)
+    (hS : (segStream C Mr d lay.cuts lay.cuts.length).length ≤ lay.wr) :
     WalAbsD C Mr d (tailLay lay pre (rzSeg g0 tr tg n) lay.wr) ents := by
   have hg0 : lay.segs.getLast? = some g0 := by rw [hs]; simp
   obtain ⟨hsz, hcut, hlo0, hhi0, -⟩ := habs.metas g0 (List.mem_of_getLast? hg0)
@@ -175,6 +176,7 @@ theorem walAbsD_rzStartH {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : Wa
       exact hB b x hb (by omega)
     · exact hWC.rz (by simp only [rzSeg, rzMeta_hi]; omega) hX.1 hX.2
         (fun s hs => by simp [rzSeg, rzMeta, hs])
+        (fun b hb => by rw [List.getD_eq_getElem?_getD, List.getElem?_eq_none (by omega)]; rfl)
     · obtain ⟨y, hy, hy1⟩ := rzSeg_getElem?_fst hx
       rw [← hy1]; exact habs.zeroPast g0 hg0 hZ b y hb hy
     · have := habs.oldHi_any g0 hg0
@@ -197,9 +199,10 @@ theorem walAbsD_rzStart {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : Wal
     (hwr : lay.wr ≤ tg) (hlo : min g0.om.lo tg ≤ lay.wr) (htg : tg ≤ g0.om.hi)
     (hX : (segBytesX (rzSeg g0 tr tg n)).length = (segBytesX g0).length ∧
       ∀ b, b < (segBytesX g0).length → RzCands (rzSeg g0 tr tg n).om.rz
-        ((segBytesX g0).getD b (0, [])).2 ((segBytesX (rzSeg g0 tr tg n)).getD b (0, [])).2) :
+        ((segBytesX g0).getD b (0, [])).2 ((segBytesX (rzSeg g0 tr tg n)).getD b (0, [])).2)
+    (hS : (segStream C Mr d lay.cuts lay.cuts.length).length ≤ lay.wr) :
     WalAbsD C Mr d (tailLay lay pre (rzSeg g0 tr tg n) lay.wr) ents :=
-  walAbsD_rzStartH habs hs hwr (WinHead.of_lo (by simp only [rzSeg, rzMeta_lo]; omega)) htg hX
+  walAbsD_rzStartH habs hs hwr (WinHead.of_lo (by simp only [rzSeg, rzMeta_lo]; omega)) htg hX hS
 
 end pure
 

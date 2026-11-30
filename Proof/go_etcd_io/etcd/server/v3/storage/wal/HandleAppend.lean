@@ -159,7 +159,7 @@ theorem walHandleIn_append (P : WalPbIn GF) (Mr : WalMarshal) (R : Roots) (jr : 
         max (uint.nat h.enti) (uint.nat h.snapi)) ∧
       walMaxSnapIdx ((h.H ++ [o]).map WalOpG.toM) ≤ uint.nat h.snapi)
     (hox : ¬ walHasMaxIdx [o.toM]) (i : Nat) (hi : h.inc = i)
-    (tm : Fs.OsMeta → List Fs.ByteG → Prop := TailMeta) :
+    (tm : Fs.OsMeta → List Fs.ByteG → Prop := TailMeta) (htm : ∀ m bs, tm m bs → NoRzW m) :
     ⊢ walAreaOk walCodec Mr R jr r -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       walHandleIn (W := W) P Mr w dir h tm -∗
       (AU <{ ∃∃ d : WalDur, walDiskAtI (W := W) dir i d ∗ ⌜d.sized = sized⌝ }> @ walAuMask, ∅
@@ -198,7 +198,8 @@ theorem walHandleIn_append (P : WalPbIn GF) (Mr : WalMarshal) (R : Roots) (jr : 
     · exact hfit _ x hx
   imod walTail_append walCodec Mr R jr r w dir h.inc h.γ
     ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG) o sized Q hfit' hox
-    $$ Hinv Hnc Hk [Hv] Hw Hau Hst with ⟨Hnc, Hk, Hv, Hw, Hlb, HQ, %hcp⟩
+    h.ino m rfl rfl (htm m bs hm.2.1)
+    $$ Hinv Hnc Hk [Hv] Hw Hm Hau Hst with ⟨Hnc, Hk, Hv, Hw, Hlb, HQ, %hcp, Hm⟩
   · unfold tailVar; iexact Hv
   have hc : ∀ b ∈ h.cuts, b ≤ h.H.length := fun b hb => by
     simpa using walCutPos_le (hcp.1 b hb)

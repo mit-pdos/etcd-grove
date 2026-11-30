@@ -38,7 +38,7 @@ variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.A
 theorem wp_tailFsync (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
     (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
     (m : OsMeta) (bs : List ByteG) (fd : w64) (dq : DFrac) (d : OsFd) (Φ : val → IProp GF)
-    (i : Nat) (hm : TailMetaW m bs) (hwr : wr = (tailStream Mr H md cuts).length) :
+    (i : Nat) (hm : TailMetaT m bs) (hwr : wr = (tailStream Mr H md cuts).length) :
     ⊢ walAreaOk walCodec Mr R jr r -∗ walIncLb (W := W) dir i -∗ osFd fd dq d -∗ walTailKey (W := W) dir γ -∗
       tailVar (W := W) γ ((H, md, cuts, wr, d.ino, none) : TailG) -∗ walCutFrag (W := W) none -∗
       osMeta d.ino (DFrac.own (1 : Qp).half) m -∗ osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs -∗

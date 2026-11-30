@@ -75,13 +75,14 @@ theorem createSeg_tailMeta (Mr : WalMarshal) (md : List w8) (hMr : WalMarshalCre
     TailMeta (createSeg i mS ysS).om (createSeg i mS ysS).bs := by
   obtain ⟨-, hmeta, -⟩ := createSeg_facts Mr md hMr i m2 mS zs2 ysS hok hm2s hm2c
   have hzS : ZeroPg mS := metaChain_zeroPg hok.2.1 (Nat.zero_le _) hzp
-  refine ⟨hmeta.1.symm, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨hmeta.1.symm, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · show mS.synced.maps = ∅
     simp only [OsMeta.synced]; rw [hok.2.2.2.1, hmaps]
   · exact TailZ.synced_of hzS.pageEnd_size
   · rw [hmeta.2.2.1, hmeta.1]
   · rw [hmeta.2.2.2, hmeta.1]
   · exact PastZ.synced mS
+  · exact NoRzW.synced mS
 
 /-- The synced segment's size: the preallocated 64 MB, or the stream if longer. -/
 theorem createSeg_size (Mr : WalMarshal) (md : List w8) (hMr : WalMarshalCreateOk Mr) (hmd : md.length < 2 ^ 41)

@@ -155,10 +155,15 @@ theorem LoWr.pwK {m : OsMeta} {off : Nat} {data : List w8} {k n E : Nat} (h : Lo
     · right; rw [hlo]; omega
   · right; rw [hlo]; omega
 
+/-- **A write keeps `NoRzW`** (`pwPostK_rz`). -/
+theorem NoRzW.pwK {m : OsMeta} (h : NoRzW m) (off : Nat) (data : List w8) (k n : Nat) :
+    NoRzW (pwPostK true m off data k n) := by
+  unfold NoRzW at *; rw [pwPostK_rz]; exact h
+
 /-- **What the program knows of the tail between the attempts of a `WriteAt` ending at `E`**: `TailMetaW`
 with `TailZE`. -/
 def TailMetaL (m : OsMeta) (bs : List ByteG) (E : Nat) : Prop :=
-  bs.length = m.size ∧ m.maps = ∅ ∧ TailZE m E ∧ m.lo ≤ m.size ∧ m.size ≤ m.hi ∧ PastZ m
+  bs.length = m.size ∧ m.maps = ∅ ∧ TailZE m E ∧ m.lo ≤ m.size ∧ m.size ≤ m.hi ∧ PastZ m ∧ NoRzW m
 
 theorem TailMetaW.tailMetaL {m : OsMeta} {bs : List ByteG} (h : TailMetaW m bs) (E : Nat) :
     TailMetaL m bs E :=
@@ -172,7 +177,7 @@ theorem TailMetaL.fin {m : OsMeta} {bs : List ByteG} {off : Nat} {data : List w8
     TailMetaL (pwPostK true m off data k n) (finBytes m bs off data k n zs) E ∧
       (k = data.length → off + data.length = E →
         TailMetaW (pwPostK true m off data k n) (finBytes m bs off data k n zs)) := by
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := h
   have hz := h3.pwK (n := n) hoff hd hE hk
   have hl : (finBytes m bs off data k n zs).length = (pwPostK true m off data k n).size := by
     rw [pwPostK_size]; exact finBytes_length h1 hoff hk
@@ -183,8 +188,8 @@ theorem TailMetaL.fin {m : OsMeta} {bs : List ByteG} {off : Nat} {data : List w8
   have hhi : (pwPostK true m off data k n).size ≤ (pwPostK true m off data k n).hi := by
     rw [pwPostK_hi, pwPostK_size]; omega
   have hmp : (pwPostK true m off data k n).maps = ∅ := by rw [pwPostK_maps]; exact h2
-  exact ⟨⟨hl, hmp, hz.1, hlo, hhi, h6.pwK _ _ _ _⟩,
-    fun hk1 hk2 => ⟨hl, hmp, hz.2 hk1 hk2, hlo, hhi, h6.pwK _ _ _ _⟩⟩
+  exact ⟨⟨hl, hmp, hz.1, hlo, hhi, h6.pwK _ _ _ _, h7.pwK _ _ _ _⟩,
+    fun hk1 hk2 => ⟨hl, hmp, hz.2 hk1 hk2, hlo, hhi, h6.pwK _ _ _ _, h7.pwK _ _ _ _⟩⟩
 
 end pure
 

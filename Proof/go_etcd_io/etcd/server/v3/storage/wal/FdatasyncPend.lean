@@ -168,7 +168,7 @@ theorem syscall.Fdatasync.wp_tailP (Mr : WalMarshal) (R : Roots) (jr : Ino) (r :
 fact). -/
 theorem TailMetaZ.synced {m : OsMeta} {bs : List ByteG} (h : TailMetaZ m bs) :
     TailMeta m.synced (bs.map (fun x => durB x.1)) :=
-  ⟨by simp [OsMeta.synced, h.1], h.2.1, TailZ.synced_of h.2.2, rfl, rfl, PastZ.synced m⟩
+  ⟨by simp [OsMeta.synced, h.1], h.2.1, TailZ.synced_of h.2.2, rfl, rfl, PastZ.synced m, NoRzW.synced m⟩
 
 end tail
 

@@ -4,7 +4,7 @@ spec takes at most `maxRW`, 1 GiB, for which Go's `poll.FD.Pwrite` makes one `pw
 past 1 GiB, `Pwrite` (and the model, `TrustedCode/os.lean`'s `File.WriteAt.impl`) writes in chunks of
 at most `maxRW` bytes from where the last attempt stopped, each attempt announcing only its chunk.
 The pre is `File__WriteAt.lean`'s, with the crash low bound of the size at most the size
-(`m.lo ≤ m.size`, which every file's `MetaOk` has: `lo ≤ sizeLo ≤ size`), so that the chunks'
+(`m.lo ≤ m.size`, which every file's `MetaOk` has: `lo` at most every crash size, the size among them), so that the chunks'
 announcements compose into one.
 
 After it, the file is as a write of the first `j` bytes of `b` that announced its first `A`

@@ -6,8 +6,8 @@ the tail's preallocated size); `wp_proof` (`sync.spec`) the same over the writer
 (`wal.tailWriterW`, `walTailWS`; the pending bytes at most the page writer's buffer, `ownEncoder_pend_le`) and
 the window's fdatasync (`fileutil.Fdatasync.wp_tailW`) (W6 log, twenty-fifth session), from one core,
 `wp_core` (what `sync` reads of the handle), which also proves `specC` (`wp_proofC`, the handle after `Close`
-closed the pipeline, the tail synced: `TailMetaS`) and, through `sync.spec`, `specCut` (`wp_proofCut`, W6 log,
-twenty-sixth session). The leaf calls: `time.Now`/`Since` (Perennial's), `Duration.Seconds` (part copy), zap's
+closed the pipeline, the tail synced: `TailMetaS`). (`specCut`, after `cut`'s truncate, has its own route:
+`WAL__syncCut.lean`, W1-I.) The leaf calls: `time.Now`/`Since` (Perennial's), `Duration.Seconds` (part copy), zap's
 `Duration`/`Warn` (part copies), `walFsyncSec.Observe` (`wal.histSpec`, from `encEnv`). The lock
 token's pending-cut flag (`walCutFrag none`, which the fdatasync's commit needs) comes out of the
 sealed `walOpenW` by `walOpenW_cut`. Lean-first.
@@ -16,7 +16,6 @@ module
 
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__sync
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__syncC
-public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__cutTail
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.WAL__syncNoErr
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.HandleLaws
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.OpenWLocked
@@ -285,6 +284,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_core
       walTailW (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0
       (max h.sz (h.o0 + h.out.length + h.pend.length)) (h.out ++ h.pend) TailMetaW by
     rw [List.length_append, Nat.add_assoc]) $$ Htw
+  ihave Htw := walTailW_mono f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 _ _ TailMetaW TailMetaT
+    (fun _ _ hm => hm.winT) $$ Htw
   wp_apply (fileutil.Fdatasync.wp_tailW wp_Fd Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts
       h.o0 (max h.sz (h.o0 + h.out.length + h.pend.length)) (h.out ++ h.pend) hwr h.inc) $$ [Htw Hcf]
       as %en ⟨Hcf, Hsy⟩
@@ -456,42 +457,6 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofC
     icases Htf with ⟨%rd, %lo, %lk, Hf, Hfd, Hlkt⟩
     iexists f, fd, name, ⟨h.ino, rd, true, lo, lk⟩, Rd, qd
     iframe Hnmd Hf Hfd Hlkt
-
-/-- **`WAL.sync.specCut`**: `sync.spec` at a handle whose size is its write position
-(`h.sz = o0 + |out|`, `cut`'s truncate), so the size after the flush is the stream's end
-(`cutSynced`), the window closed: `walHandleIn`'s `TailMeta` weakened to `TailMetaW`; `sync.specNoErr`
-when `Sio` covers every inode. -/
-theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCut
-    {Sio : IoSet} [FsStepSat (NoIoErr Sio)] (P : WalPbIn GF) (Mr : WalMarshal)
-    (wp_sync : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.spec (W := W) P Mr)
-    (wp_syncNE : go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specNoErr (Sio := Sio) (W := W) P Mr) :
-    go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specCut (Sio := Sio) (W := W) P Mr := by
-  intro R jr r w dir h hrest hsz hroom
-  have hc : cutSynced h =
-      { h with out := h.out ++ h.pend, pend := [], sz := max h.sz (h.o0 + h.out.length + h.pend.length) } := by
-    unfold cutSynced; rw [hsz, Nat.max_eq_right (by omega)]
-  wp_start_folded as ⟨#Harea, Hh⟩
-  by_cases hcov : walCov Sio
-  · wp_apply (wp_syncNE hcov R jr r w dir h hrest (hroom hcov)) $$ [Hh] as %err ⟨%H0, Hh, #HS⟩
-    · iframe; iexact Harea
-    iapply HΦ
-    ileft
-    iframe HS
-    isplitr
-    · ipureintro; exact H0
-    rw [hc]
-    iexact Hh
-  wp_apply (wp_sync R jr r w dir h hrest) $$ [Hh] as %err Hr
-  · iframe; iexact Harea
-  iapply HΦ
-  icases Hr with (⟨%H0, Hh, #HS⟩ | %H0)
-  · ileft
-    iframe HS
-    isplitr
-    · ipureintro; exact H0
-    rw [hc]
-    iexact Hh
-  · iright; ipureintro; exact ⟨H0, hcov⟩
 
 end proof
 
