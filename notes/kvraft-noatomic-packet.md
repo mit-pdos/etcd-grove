@@ -287,3 +287,27 @@ construction (about 80) carries the new conjunct; the log-changing steps (`app_a
 compaction, the cut, the boot) re-establish the clause. F1: `isAcked` at index `0` is trivial and `durFrags` gives
 acknowledgements as `isAcked`, so the rejection's `isMessage` must carry `ackFrag` itself. F2/F3 as planned (the leader's
 per-peer `Next` companion of `PrvalsOk`; `msgF3` a conjunct `True` but for `.app`/`.snap`).
+
+**Stage 1b design, refined (2026-11-30, approved by the lead; not started).** The volatile clause is per entry, with no
+quantification over full prefixes or batch decompositions. Let `new D0 f := uint.Z D0.base.index' < uint.Z f.index' ∧
+plogTermAt D0.base D0.ents f.index' ≠ some f.term'`. `cutWitV γ id D0 b l` is persistent and says two things:
+- (A) `new D0 b → witE γ id D0 b true`;
+- (B) `∀ e ∈ l, new D0 (entId e) → witE γ id D0 (entId e) false`.
+
+`witE` is `cutWitM`'s body for one entry: a leader's full log `X` of a term `L'` with `D0.term ≤ L'` holding the entry,
+F3's disjunct, and `commitIn γ X f.index' L'` when the entry is the base. It is maintained as follows:
+- a step that keeps `s.base`/`s.log`: by congruence (the clause reads only them and `D0`);
+- a leader's append (`propose`, `win`): self-witness of term `s.term`;
+- `app_accept`: the message's leader log (its entries are in `l'` of `leadPrefix`; `L' = m.term = s.term ≥ D0.term`);
+- `snap_restore`: (A) from `.snap`'s `commitIn`; the log becomes empty;
+- the cut: reset to `D0 := S'` (both (A) and (B) are vacuous for the batch's own state).
+
+The cut-side lemma gives `cutWitM γ id D0 snap es` from `cutWitV`, `DurFull (D0.next T V c snap es) (fp ++ l)`, `CutOk`
+and `snap.isSome ∨ 0 < k`, under two facts the `RawNode` discharges at its `Ready` (stage 3):
+- (H1) a pending snapshot is the volatile base;
+- (H2) without one, the batch's first entry is above the volatile base (the unstable entries are above `prev`).
+
+**F3 entanglement.** `app_accept`/`snap_restore` need F3's disjunct, which needs F2 at the sender. To keep stage 1b green
+without F2, `witE`'s disjunct gets a fourth case, the received message itself (`∃ m, isMessage γ m ∗ ⌜m.term = L' ∧
+m.dst = id ∧ …⌝`), removed in stage 2 by `isMessage_msgF3`. `app_accept` may then need a hypothesis `m.dst = id` from its Go
+callers (to check).
