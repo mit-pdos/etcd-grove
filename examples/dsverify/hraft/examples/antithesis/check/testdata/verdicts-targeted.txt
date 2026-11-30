@@ -1,0 +1,22 @@
+targeted targeted/commit-beyond-confirmed.ndjson.gz RaftBindingNoPV.cfg 0 VIOLATED 50 CommitBeyondConfirmed
+targeted targeted/election-safety-lying-boot.ndjson.gz RaftBindingNoPV.cfg 0 VIOLATED 28 ElectionSafety
+targeted targeted/leader-from-follower.ndjson.gz RaftBindingNoPV.cfg 0 REJECTED 19 {"e":"role","k":19,"node":"raft1","role":"leader"}
+targeted targeted/vote-for-shorter-log.ndjson.gz RaftBindingNoPV.cfg 0 REJECTED 33 {"e":"stable.set","k":33,"key":"LastVoteCand","node":"raft2","value":"raft3"}
+targeted targeted/vote-twice-same-candidate.ndjson.gz RaftBindingNoPV.cfg 0 REJECTED 18 {"e":"stable.set","k":18,"key":"LastVoteCand","node":"raft2","value":"raft1"}
+targeted targeted/ack-past-log.ndjson.gz RaftBindingNoPV.cfg 0 REJECTED 37 {"commit":0,"e":"rpc.reply","k":37,"kind":"append","node":"raft3","req":{"commit":0,"entries":[],"prevLogIndex":3,"prevLogTerm":2,"term":2},"resp":{"lastLog":2,"success":true,"term":2},"src":"raft1"}
+targeted targeted/ack-conflicting-entry.ndjson.gz RaftBindingNoPV.cfg 0 REJECTED 39 {"commit":0,"e":"rpc.reply","k":39,"kind":"append","node":"raft1","req":{"commit":0,"entries":[{"term":3,"type":"noop","value":""}],"prevLogIndex":1,"prevLogTerm":1,"term":3},"resp":{"lastLog":2,"success":true,"term":3},"src":"raft2"}
+targeted targeted/repeat-take-after-restart.ndjson.gz RaftBindingNoPV.cfg 0 ERROR Loading StreamEvent operator override from file:/opt/i68-hrf/antithesis-fm/tracekit/stream/classes/TraceKit.class with signature: <Java Method: public static synchronized tlc2.value.impl.Value TraceKit.StreamEvent(tlc2.value.impl.IntValue) throws java.io.IOException,java.lang.InterruptedExcept
+targeted targeted/adopt-unreached-term.ndjson.gz RaftBindingNoPV.cfg 0 REJECTED 34 {"e":"stable.set","k":34,"key":"CurrentTerm","node":"raft2","value":5}
+targeted targeted/late-vote-send.ndjson.gz RaftBindingNoPV.cfg 0 ACCEPTED 34
+targeted targeted/vote-refusal-later-term.ndjson.gz RaftBindingNoPV.cfg 0 REJECTED 14 {"commit":0,"e":"rpc.reply","k":14,"kind":"vote","node":"raft2","req":{"lastLogIndex":1,"lastLogTerm":1,"term":2},"resp":{"granted":false,"term":4},"src":"raft1"}
+targeted targeted/return-forgotten-ack.ndjson.gz RaftBindingNoPV.cfg 0 ACCEPTED 38
+targeted targeted/boot-undoes-last-write.ndjson.gz RaftBindingNoPV.cfg 0 ACCEPTED 15
+targeted targeted/boot-lower-term-undo.ndjson.gz RaftBindingNoPV.cfg 0 ACCEPTED 20
+targeted targeted/apply-past-pending-commit.ndjson.gz RaftBindingNoPV.cfg 0 REJECTED 38 {"commit":3,"e":"fsm.apply","entry":{"term":2,"type":"command","value":"v"},"index":3,"k":38,"node":"raft2"}
+targeted targeted/leader-lacking-commit.ndjson.gz RaftBindingNoPV.cfg 0 VIOLATED 38 LeaderCompleteness
+targeted targeted/snapshot-send-wrong-last-term.ndjson.gz RaftBinding.cfg 0 REJECTED 3425 {"boot":"1794853563469248329","e":"rpc.send","k":3425,"kind":"snapshot","node":"raft2","peer":"raft1","req":{"index":181,"lastTerm":3,"term":4},"seq":1262}
+targeted targeted/snapshot-reply-wrong-index.ndjson.gz RaftBinding.cfg 0 REJECTED 3595 {"boot":"1794853563419965768","commit":171,"e":"rpc.reply","k":3595,"kind":"snapshot","node":"raft1","req":{"index":182,"lastTerm":4,"term":4},"resp":{"success":true,"term":4},"seq":1225,"src":"raft2"}
+targeted targeted/install-below-applied.ndjson.gz RaftBindingNoPV.cfg 0 REJECTED 47 {"commit":3,"e":"snap.store","index":3,"k":47,"kind":"install","node":"raft2","term":2}
+targeted targeted/late-apply-wrong-entry.ndjson.gz RaftBindingNoPV.cfg 0 REJECTED 37 {"commit":0,"e":"fsm.apply","entry":{"term":2,"type":"command","value":"x"},"index":2,"k":37,"node":"raft3"}
+targeted targeted/boot-with-replaced-log.ndjson.gz RaftBindingNoPV.cfg 0 ACCEPTED 51
+targeted targeted/boot-then-delete-replaced-log.ndjson.gz RaftBindingNoPV.cfg 0 ACCEPTED 52

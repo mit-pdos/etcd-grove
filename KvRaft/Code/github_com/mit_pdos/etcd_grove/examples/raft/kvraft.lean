@@ -353,8 +353,20 @@ attribute [irreducible] udpTransport.ty
 @[reducible] noncomputable def StUDPReceivedDropped [GooseExts] [GoGlobalContext] : val :=
   #(38 : Int)
 
-@[reducible] noncomputable def NumStats [GooseExts] [GoGlobalContext] : val :=
+/-- Readys' snapshots written alone (split.go, write 1) -/
+@[reducible] noncomputable def StSnapshotsWrittenApart [GooseExts] [GoGlobalContext] : val :=
   #(39 : Int)
+
+/-- Readys' entries written cut part way (split.go, write 2) -/
+@[reducible] noncomputable def StEntryChunksWritten [GooseExts] [GoGlobalContext] : val :=
+  #(40 : Int)
+
+/-- Readys' entries written apart from their hard state (split.go, write 3) -/
+@[reducible] noncomputable def StEntriesWrittenApart [GooseExts] [GoGlobalContext] : val :=
+  #(41 : Int)
+
+@[reducible] noncomputable def NumStats [GooseExts] [GoGlobalContext] : val :=
+  #(42 : Int)
 
 @[reducible] noncomputable def queueLen [GooseExts] [GoGlobalContext] : val :=
   #(256 : Int)
@@ -610,11 +622,17 @@ noncomputable def encodeWith [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def splitAllowed [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.splitAllowed"
 
-noncomputable def entriesHardState [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.entriesHardState"
+noncomputable def holds [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.holds"
 
-noncomputable def persistEntries [GooseExts] [GoGlobalContext] : GoString :=
-  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.persistEntries"
+noncomputable def snapSplit [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.snapSplit"
+
+noncomputable def entsSplit [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.entsSplit"
+
+noncomputable def splitImages [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.splitImages"
 
 noncomputable def FormatStats [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.FormatStats"
@@ -1810,9 +1828,9 @@ noncomputable def PutStatus.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 39 go.uint64)))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"Stats"))) (Var "s")))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 42 go.uint64)))) (App (Val (GoInstruction (StructFieldRef Status.ty go!"Stats"))) (Var "s")))
   (Let "x" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
-  (App (App (Val (array.forRange 39 go.uint64)) (Var "$range"))
+  (App (App (Val (array.forRange 42 go.uint64)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1949,7 +1967,7 @@ noncomputable def GetStatus.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore Status.ty))) (Pair (Var "$res0") (Var "$r0")))))))))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (Val (array.forRangeIndex 39))
+  (App (Val (array.forRangeIndex 42))
   (Lam "$key"
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "__p" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "rest"))
@@ -1973,7 +1991,7 @@ noncomputable def GetStatus.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "rest") (Var "$r0")))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 39 go.uint64)))) (Pair (App (Val (GoInstruction (StructFieldRef Status.ty go!"Stats"))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 42 go.uint64)))) (Pair (App (Val (GoInstruction (StructFieldRef Status.ty go!"Stats"))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (Var "$r0"))))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")))
   (Let "$r0" (App (Val (GoInstruction (GoLoad Status.ty))) (Var "s"))
   (Let "$r1" (Val #false)
@@ -3953,11 +3971,11 @@ noncomputable def listen.impl [GooseExts] [GoGlobalContext] : val :=
     safe run, so the top-level theorem needs no premise that the configuration is valid. Otherwise it
     never returns (Run).
 
-    Its file is written as Replica.run says (split.go): a Ready with no snapshot whose term and vote
-    are unchanged is always written split, in raft's README order (its entries with the previous hard
-    state, then the new hard state: two durable writes), and a Ready that changes the term or the vote
-    or installs a snapshot atomically (one write). Not exercised: a torn prefix of a Ready's entries, a
-    term or vote change torn from its entries, and a snapshot written apart from its hard state.
+    Its file is written as Replica.run says (split.go): a Ready whose term and vote are unchanged is
+    written split, in etcd's order (its snapshot alone, its entries in whole-entry chunks, all its
+    entries, each with the previous hard state, then the new hard state: several durable writes), and
+    a Ready that changes the term or the vote atomically (one write). Not exercised: a term or vote
+    change torn from its entries, and a torn record within an entry.
 
     go: node.go:157:6 -/
 noncomputable def RunNode.impl [GooseExts] [GoGlobalContext] : val :=
@@ -5122,7 +5140,7 @@ noncomputable def Node.status.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$v5" (App (Val (GoInstruction (GoLoad _root_.Perennial.go_etcd_io.raft.v3.StateType.ty))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.SoftState.ty go!"RaftState"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.BasicStatus.ty go!"SoftState"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Status.ty go!"BasicStatus"))) (Var "st")))))
   (Let "$v6" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetCommit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.BasicStatus.ty go!"HardState"))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Status.ty go!"BasicStatus"))) (Var "st"))))) (Val #()))
   (Let "$v7" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stats.ty) go!"Snapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (App (Val (GoInstruction (StructFieldRef Node.ty go!"stats"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Node.ty)))) (Var "n"))))) (Val #()))
-  (App (Val (GoInstruction (CompositeLiteral Status.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Index")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"Conf")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"Contents")) (ElementExpression (go.GoType.MapType go.string go.string) (Var "$v2"))), (KeyedElement (some (KeyField go!"Lead")) (ElementExpression go.uint64 (Var "$v3"))), (KeyedElement (some (KeyField go!"Term")) (ElementExpression go.uint64 (Var "$v4"))), (KeyedElement (some (KeyField go!"Role")) (ElementExpression go.uint64 (Var "$v5"))), (KeyedElement (some (KeyField go!"Commit")) (ElementExpression go.uint64 (Var "$v6"))), (KeyedElement (some (KeyField go!"Stats")) (ElementExpression (go.GoType.ArrayType 39 go.uint64) (Var "$v7")))]))))))))))
+  (App (Val (GoInstruction (CompositeLiteral Status.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Index")) (ElementExpression go.uint64 (Var "$v0"))), (KeyedElement (some (KeyField go!"Conf")) (ElementExpression (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.ty) (Var "$v1"))), (KeyedElement (some (KeyField go!"Contents")) (ElementExpression (go.GoType.MapType go.string go.string) (Var "$v2"))), (KeyedElement (some (KeyField go!"Lead")) (ElementExpression go.uint64 (Var "$v3"))), (KeyedElement (some (KeyField go!"Term")) (ElementExpression go.uint64 (Var "$v4"))), (KeyedElement (some (KeyField go!"Role")) (ElementExpression go.uint64 (Var "$v5"))), (KeyedElement (some (KeyField go!"Commit")) (ElementExpression go.uint64 (Var "$v6"))), (KeyedElement (some (KeyField go!"Stats")) (ElementExpression (go.GoType.ArrayType 42 go.uint64) (Var "$v7")))]))))))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -6085,10 +6103,10 @@ noncomputable def Replica.persist.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"dmu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Val #()))))))
   (Val #()))))
 
-/-- run handles the node's Readys, as kvdurable's Replica.run does: install the snapshot, if any
-    (in the storage and its image, then as the replicated state: install); save the hard state
-    and append the entries (in both); write the image to the file if raft needs it durable, and
-    send the messages; note the read states; apply the committed entries in order (a
+/-- run handles the node's Readys, as kvdurable's Replica.run does: install the snapshot, if any,
+    save the hard state and append the entries (in the storage and its image), and write the file
+    if raft needs it durable, all in one hold of dmu (saveReady); install the snapshot as the
+    replicated state (install); send the messages; note the read states; apply the committed entries in order (a
     configuration change to the node, Node.ApplyConfChange, before the Advance that acknowledges
     it); answer the reads whose index is applied; Advance. A Ready whose entries would take the
     log past maxIndex stops the loop (it does not happen).
@@ -6101,19 +6119,23 @@ noncomputable def Replica.persist.impl [GooseExts] [GoGlobalContext] : val :=
     handing the messages to the transport (send), which writes them to the network from other
     goroutines: a message may reach its target after a later write of this replica, or never.
 
-    How a Ready is written (split.go): a Ready that installs no snapshot and keeps the term and the
-    vote (splitAllowed) is always written split, as raft's README orders it: first its entries with
-    the hard state before it (persistEntries, skipped when it has none), then the image with its hard
-    state (persist), two durable writes of the file; a crash between them keeps the entries and loses
-    the new commit. A Ready that changes the term or the vote, or installs a snapshot, is written
-    atomically, as the one image (persist). Not exercised: a prefix of a Ready's entries made durable
-    without the rest, a term or vote change torn from its entries (which can make raft panic after
-    the restart), and a snapshot written apart from its hard state.
+    How a Ready is written (split.go): it is applied to the storage and written to the file in one
+    hold of dmu (saveReady), so that the snapshotter's writes never come between a Ready's writes. A
+    Ready that keeps the term and the vote (splitAllowed) is written split, in etcd's order, as
+    several whole images of the file: its snapshot alone (with the hard state before it, and no
+    entries above it), then its entries in random whole-entry chunks, then all its entries (still
+    with the hard state before it), then the image with its hard state, each step taken only when
+    raft's proof covers the partial image (snapSplit, entsSplit) or the step adds something. A crash
+    between them keeps a prefix. A Ready that changes the term or the vote is written atomically, as
+    the one image. Exercised: a snapshot written apart from its entries and hard state, torn
+    whole-entry prefixes of a Ready's entries, the entries apart from the hard state. Not exercised:
+    a term or vote change torn from its entries (which can make raft panic after the restart), and a
+    torn record within an entry.
 
     Snapshots and compaction are asked of the snapshot goroutine (request), as in kvdurable. It
     returns when the incarnation stops (stop), between two Readys.
 
-    go: replica.go:145:19 -/
+    go: replica.go:149:19 -/
 noncomputable def Replica.run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "send"
@@ -6158,24 +6180,32 @@ noncomputable def Replica.run.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "prev" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "snap"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))
-  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "prev"))
-  (App (App (App (App (Val (GoInstruction (FuncResolve splitAllowed []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))
-  (Let "split" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "sync"))
   (Let "write" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "prev"))
+  (App (App (App (Val (GoInstruction (FuncResolve splitAllowed []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (Let "split" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "lead")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "sync")) (Val #false)) (Let "$a0" (Val #(W64 2))
   (App (App (Val (GoInstruction (FuncResolve oneIn []))) (Val #())) (Var "$a0"))) (Val #false))
   (Let "first" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad go.bool))) (Var "snap"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"Snapshot"))) (Var "rd")))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad go.bool))) (Var "changed"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"HardState"))) (Var "rd")))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"Entries"))) (Var "rd")))
+  (Let "$a5" (App (Val (GoInstruction (GoLoad go.bool))) (Var "write"))
+  (Let "$a6" (App (Val (GoInstruction (GoLoad go.bool))) (Var "split"))
+  (Let "$a7" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"stats"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))
+  (App (App (App (App (App (App (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Storage.ty) go!"saveReady"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"storage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5")) (Var "$a6")) (Var "$a7"))))))))))
+  (Let "imgs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -6250,48 +6280,6 @@ noncomputable def Replica.run.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty))] false []))))) (Var "send")) (Var "$a0"))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "write"))
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "split")))
-  (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"persist"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Replica.ty) go!"persist"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))) (Val #())))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"Entries"))) (Var "rd")))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 0))))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))
-  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetCommit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "prev"))) (Val #()))
-  (App (App (App (Val (GoInstruction (FuncResolve persistEntries []))) (Val #())) (Var "$a0")) (Var "$a1")))))
-  (App (Val doExecute)
-  (Val #())))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "first"))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"Messages"))) (Var "rd")))
-  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty))] false []))))) (Var "send")) (Var "$a0"))))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StLeaderSentFirst))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stats.ty) go!"add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"stats"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "first") (Var "$r0")))))))))
-  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "sync"))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "changed")) (Val #false))
-  (If (Let "$a0" (Val #(W64 2))
-  (App (App (Val (GoInstruction (FuncResolve oneIn []))) (Val #())) (Var "$a0")))
-  (Let "$r0" (Val #true)
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "write") (Var "$r0")))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StCommitUnwritten))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stats.ty) go!"add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"stats"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "write") (Var "$r0")))))))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "snap"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty) go!"GetIndex"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty) go!"GetMetadata"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"Snapshot"))) (Var "rd")))) (Val #()))) (Val #()))
@@ -6310,29 +6298,62 @@ noncomputable def Replica.run.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"dmu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "split") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"Entries"))) (Var "rd")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Storage.ty) go!"Append"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"storage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
-  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "changed"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "imgs"))
+  (Let "b" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
+  (App (App (Val (slice.forRange (go.GoType.SliceType go.byte))) (Var "$range"))
+  (Lam "$key"
+  (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"HardState"))) (Var "rd")))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Pair (Var "hs") (Var "$r0")))))))
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StFileWrites))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stats.ty) go!"add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"stats"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0"))))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"HardState"))) (Var "rd")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Storage.ty) go!"SetHardState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"storage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))
+  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"file"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))
+  (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b")))
+  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.durable.Write []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
   (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "snap"))
+  (Var "$key")))))
   (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"Snapshot"))) (Var "rd")))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Storage.ty) go!"ApplySnapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"storage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0"))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$value")))))))))))))
   (App (Val doExecute)
-  (Val #()))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Pair (Var "imgs") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"dmu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "first"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty))))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"Messages"))) (Var "rd")))
+  (App (App (Val (GoInstruction (GoLoad (go.GoType.FunctionType (go.signature.Signature [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Message.ty))] false []))))) (Var "send")) (Var "$a0"))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StLeaderSentFirst))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stats.ty) go!"add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"stats"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "first") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "split") (Var "$r0")))))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "sync"))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "changed")) (Val #false))
+  (If (Let "$a0" (Val #(W64 2))
+  (App (App (Val (GoInstruction (FuncResolve oneIn []))) (Val #())) (Var "$a0")))
+  (Let "$r0" (Val #true)
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "write") (Var "$r0")))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StCommitUnwritten))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stats.ty) go!"add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"stats"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "write") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "changed"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef _root_.Perennial.go_etcd_io.raft.v3.Ready.ty go!"HardState"))) (Var "rd")))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Pair (Var "hs") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Pair (Var "prev") (Var "$r0")))))))))
   (App (Val doExecute)
@@ -6424,7 +6445,7 @@ noncomputable def Replica.run.impl [GooseExts] [GoGlobalContext] : val :=
     least of the applied index and bound, unless bound is 0; a request is dropped if the goroutine
     has one pending. It returns the index of the latest snapshot asked for.
 
-    go: replica.go:256:19 -/
+    go: replica.go:246:19 -/
 noncomputable def Replica.request.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "snapIndex"
@@ -6516,7 +6537,7 @@ noncomputable def Replica.request.impl [GooseExts] [GoGlobalContext] : val :=
     stops; known is the least index the stored snapshot is known to have reached (the storage's at
     start).
 
-    go: replica.go:286:19 -/
+    go: replica.go:276:19 -/
 noncomputable def Replica.snapshotter.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "known"
@@ -6556,7 +6577,7 @@ noncomputable def Replica.snapshotter.impl [GooseExts] [GoGlobalContext] : val :
     known, if there is one. Neither needs to be durable: it writes the image to the file afterwards
     one time in two. It returns what is known of the stored snapshot's index after it.
 
-    go: replica.go:303:19 -/
+    go: replica.go:293:19 -/
 noncomputable def Replica.snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "req"
@@ -6691,7 +6712,7 @@ noncomputable def Replica.snapshot.impl [GooseExts] [GoGlobalContext] : val :=
     and answers each operation waiting here that the snapshot covers with the answer the snapshot
     records.
 
-    go: replica.go:347:19 -/
+    go: replica.go:337:19 -/
 noncomputable def Replica.install.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "md"
@@ -6794,7 +6815,7 @@ noncomputable def Replica.install.impl [GooseExts] [GoGlobalContext] : val :=
     the applied index -- one a restarted incarnation's snapshot covers, which raft hands back when
     Config.Applied is below the snapshot's index -- is skipped.
 
-    go: replica.go:373:19 -/
+    go: replica.go:363:19 -/
 noncomputable def Replica.applyEntry.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "e"
@@ -6883,7 +6904,7 @@ noncomputable def Replica.applyEntry.impl [GooseExts] [GoGlobalContext] : val :=
     configuration (validConf), and rejects it otherwise by not applying it, as raft allows; every
     replica applies the same entries from the same configuration, so they all decide the same.
 
-    go: replica.go:405:19 -/
+    go: replica.go:395:19 -/
 noncomputable def Replica.applyConf.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "cc"
@@ -6963,7 +6984,7 @@ noncomputable def Replica.applyConf.impl [GooseExts] [GoGlobalContext] : val :=
     operations applied records. An operation already applied (retried, so committed more than
     once) does not take effect again: it is answered with its recorded answer.
 
-    go: replica.go:428:19 -/
+    go: replica.go:418:19 -/
 noncomputable def Replica.applyOp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "data"
@@ -7083,7 +7104,7 @@ noncomputable def Replica.applyOp.impl [GooseExts] [GoGlobalContext] : val :=
     they read, and returns the others. A read nobody waits for any more (timed out, or issued by
     an earlier incarnation) is dropped.
 
-    go: replica.go:456:19 -/
+    go: replica.go:446:19 -/
 noncomputable def Replica.answer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "pending"
@@ -7192,7 +7213,7 @@ noncomputable def Replica.answer.impl [GooseExts] [GoGlobalContext] : val :=
     clients never propose the same operation at once (the client that issued it waits for its
     answer before it retries), so at most one waits for it here.
 
-    go: replica.go:482:19 -/
+    go: replica.go:472:19 -/
 noncomputable def Replica.propose.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "op"
@@ -7347,7 +7368,7 @@ noncomputable def Replica.propose.impl [GooseExts] [GoGlobalContext] : val :=
 /-- read reads key by a read index here, as the read of sequence number seq (the client's: never
     reused), waiting up to timeout; ok is false if no answer came.
 
-    go: replica.go:518:19 -/
+    go: replica.go:508:19 -/
 noncomputable def Replica.read.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "seq"
@@ -7496,7 +7517,7 @@ noncomputable def Replica.read.impl [GooseExts] [GoGlobalContext] : val :=
 /-- contents is a copy of the store's contents and its applied index and configuration, read at
     once.
 
-    go: replica.go:552:19 -/
+    go: replica.go:542:19 -/
 noncomputable def Replica.contents.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -7553,20 +7574,17 @@ noncomputable def Replica.contents.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Val #())))))))
   (Pair (Pair (App (Val (GoInstruction (GoLoad (go.GoType.MapType go.string go.string)))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "$res1"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.ty)))) (Var "$res2")))))))))
 
-/-- encodeWith is encode with the hard state hs in place of the image's. The caller holds the
-    replica's dmu.
+/-- encodeWith is the encoding of the image m (encode's) with the hard state hs in place of m's. The
+    caller holds the replica's dmu if m is the storage's image.
 
-    go: split.go:19:6 -/
+    go: split.go:33:6 -/
 noncomputable def encodeWith.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "s"
+  (LamV "m"
   (Lam "hs"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "hs" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))
-  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Storage.ty)))) (Var "s"))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (App (Val (GoInstruction (StructFieldRef Storage.ty go!"img"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (Var "s"))))
-  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType image.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType image.ty)))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType image.ty)))) (Var "m"))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.SliceType go.byte)))) (Val UntypedNil))
   (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))) (Val #()))
   (App (App (App (Val (GoInstruction (FuncResolve putUint64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -7633,29 +7651,45 @@ noncomputable def encodeWith.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "buf") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "buf") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType image.ty)))) (Pair (Var "m") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "buf") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- splitAllowed is tier 1's condition for persisting a Ready as two writes (its entries, then its
-    hard state): the Ready installs no snapshot (snap false), and the hard state after it (hs) has
-    the term and the vote of the one before it (prev). A Ready that changes the term or the vote and
-    is torn from its entries (the entries durable, the term lost) can make raft panic after a
+/-- splitAllowed is the condition for persisting a Ready as several writes: the hard state after it
+    (hs) has the term and the vote of the one before it (prev). A Ready that changes the term or the
+    vote and is torn from its entries (the entries durable, the term lost) can make raft panic after a
     restart, so such a Ready is always written whole. The term and the vote before a Ready are the
     durable ones: a Ready that changes them is MustSync, so it is written before the next Ready.
 
-    go: split.go:40:6 -/
+    go: split.go:52:6 -/
 noncomputable def splitAllowed.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "snap"
-  (Lam "hs"
+  (LamV "hs"
   (Lam "prev"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "prev" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "prev"))
   (Let "hs" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))
-  (Let "snap" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "snap"))
-  (Let "$r0" (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "snap"))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "prev"))) (Val #())))) (Val #false)) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetVote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetVote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "prev"))) (Val #())))) (Val #false))
+  (Let "$r0" (If (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "prev"))) (Val #())))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetVote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))) (Val #())) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetVote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "prev"))) (Val #())))) (Val #false))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- holds says whether the image m's log holds an entry at index i (above its start) at term term.
+
+    go: split.go:57:6 -/
+noncomputable def holds.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "i"
+  (Lam "term"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "term" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "term"))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "i"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType image.ty)))) (Var "m"))
+  (Let "$r0" (If (If (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef image.ty go!"prev"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m")))))) (App (Val (GoInstruction (GoOp GoLe go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef image.ty go!"prev"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m")))))) (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef image.ty go!"ents"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m"))))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0")))))) (Val #false)) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (App (Val (GoInstruction (StructFieldRef image.ty go!"ents"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m")))) (App (Val (GoInstruction (Convert go.uint64 go.int))) (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef image.ty go!"prev"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m")))))) (Val #(W64 1))))))))) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "term")))) (Val #false))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
@@ -7663,105 +7697,333 @@ noncomputable def splitAllowed.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- entriesHardState is the hard state a split Ready's first write (its entries) holds, on the image
-    m (the storage's, at the write): m's term and vote (those of the hard state before the Ready, when
-    the split is allowed), and the commit before the Ready (prevCommit), raised to m's snapshot index
-    and log start if they are above it, as a restart needs (openStorage's checks: both at or below the
-    commit), and capped at m's own commit. The cap makes the result at most the current commit
-    whatever prevCommit is, and it does not undo the raise: m's snapshot index and log start are at
-    most m's commit (a snapshot is taken, and a compaction made, at or below the applied index, which
-    is at most the commit; an installed snapshot's Ready commits its index; a restarted storage has
-    both at or below its commit, openStorage's checks). (prevCommit is itself at most m's commit: raft
-    never lowers the commit.)
+/-- snapSplit is the condition under which raft's proof covers the image of a Ready's snapshot written
+    alone (write 1), on the image m the Ready starts from: m's log starts below the snapshot's index,
+    and m does not hold an entry at the snapshot's index with the snapshot's term (its log ends before
+    it, or has another term there). Raft hands a snapshot in a Ready only in that case (a follower
+    restores a snapshot whose index is above its commit and whose entry its log does not match), so
+    that installing it, which drops m's log, drops no entry the snapshot covers.
+    At this milestone (#66 landing point A) the driver writes a Ready's snapshot alone only when this
+    holds and with its entries otherwise; tier 2's T1 removes this check (the proof gets the divergence
+    witness from raft's restore path), and the end state has no such check in the driver.
 
-    go: split.go:54:6 -/
-noncomputable def entriesHardState.impl [GooseExts] [GoGlobalContext] : val :=
+    go: split.go:70:6 -/
+noncomputable def snapSplit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
-  (Lam "prevCommit"
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Val #())))
+  (Lam "snap"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "prevCommit" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "prevCommit"))
+  (Let "snap" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Var "snap"))
   (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType image.ty)))) (Var "m"))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "prevCommit"))
-  (Let "commit" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty) go!"GetMetadata"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Var "snap"))) (Val #()))
+  (Let "md" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty) go!"GetIndex"))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty) go!"GetMetadata"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (App (Val (GoInstruction (StructFieldRef image.ty go!"snap"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m"))))) (Val #()))) (Val #()))
-  (Let "si" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty))) (Let "$v0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef image.ty go!"hs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m"))))) (Val #())))
-  (Let "$v1" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetVote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef image.ty go!"hs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m"))))) (Val #())))
-  (Let "$v2" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "commit")))
-  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Term")) (ElementExpression (go.GoType.PointerType go.uint64) (Var "$v0"))), (KeyedElement (some (KeyField go!"Vote")) (ElementExpression (go.GoType.PointerType go.uint64) (Var "$v1"))), (KeyedElement (some (KeyField go!"Commit")) (ElementExpression (go.GoType.PointerType go.uint64) (Var "$v2")))]))))))
+  (Let "$r0" (If (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef image.ty go!"prev"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m")))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty)))) (Var "md"))) (Val #())))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m"))
+  (Let "$a1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty)))) (Var "md"))) (Val #()))
+  (Let "$a2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty)))) (Var "md"))) (Val #()))
+  (App (App (App (App (Val (GoInstruction (FuncResolve holds []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))) (Val #false))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "commit")) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetCommit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef image.ty go!"hs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m"))))) (Val #())))))
-  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetCommit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef image.ty go!"hs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m"))))) (Val #()))
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "commit") (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "commit")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef image.ty go!"prev"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m")))))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef image.ty go!"prev"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m"))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "commit") (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "commit")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "si")))))
-  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "si"))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "commit") (Var "$r0")))))
-  (App (Val doExecute)
-  (Val #()))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "si") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "commit") (Var "$r0"))))))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.SnapshotMetadata.ty)))) (Pair (Var "md") (Var "$r0"))))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- persistEntries is persist with the hard state entriesHardState(img, prevCommit) in place of the
-    image's, computed under the same hold of dmu as the write (so that it is of the image written,
-    after any snapshot or compaction the snapshotter made since the Ready): a split Ready's first
-    write, its entries without its commit.
+/-- entsSplit is the condition under which raft's proof covers the images of a Ready's entries cut
+    part way (write 2), on the image m the Ready starts from: there are entries, the first one's index
+    is above m's log start, and m does not hold an entry at that index with that entry's term. Raft
+    appends a Ready's entries at the log's end or at a conflict; a cut image truncates m's log at the
+    first entry's index, as MemoryStorage.Append does, which drops only conflicting stored entries in
+    that case. At this milestone (#66 landing point A) the driver splits a Ready's entries only when
+    this holds and writes them whole otherwise; tier 2's T1 removes this check (the proof gets the
+    divergence witness from raft's append path), and the end state has no such check in the driver.
 
-    go: split.go:73:6 -/
-noncomputable def persistEntries.impl [GooseExts] [GoGlobalContext] : val :=
-  (LamV "r"
-  (Lam "prevCommit"
+    go: split.go:83:6 -/
+noncomputable def entsSplit.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "m"
+  (Lam "ents"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "prevCommit" (App (Val (GoInstruction (GoAlloc go.uint64))) (Var "prevCommit"))
-  (Let "r" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Replica.ty)))) (Var "r"))
+  (Let "ents" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
+  (Let "m" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType image.ty)))) (Var "m"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (App (Val (GoInstruction (StructFieldRef Storage.ty go!"img"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"storage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "prevCommit"))
-  (App (App (App (Val (GoInstruction (FuncResolve entriesHardState []))) (Val #())) (Var "$a0")) (Var "$a1"))))
-  (Let "hs" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Val #())))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents")) (Val #(W64 0)))))) (Val #()))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (If (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef image.ty go!"prev"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m")))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "m"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i"))
+  (Let "$a2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents")) (Val #(W64 0)))))) (Val #()))
+  (App (App (App (App (Val (GoInstruction (FuncResolve holds []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")))))) (Val #false))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (App (App (Val exceptionSeq) (Lam BAnon
-  (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"dmu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Val #())))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StFileWrites))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stats.ty) go!"add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"stats"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))) (Var "$a0")))))))
-  (App (Val doExecute)
-  (Let "$a0" (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"file"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))
-  (Let "$a1" (App (Val (GoInstruction (Convert (go.GoType.SliceType go.byte) go.string))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"storage"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r"))))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))
-  (App (App (App (Val (GoInstruction (FuncResolve encodeWith []))) (Val #())) (Var "$a0")) (Var "$a1")))))
-  (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.github_com.mit_pdos.etcd_grove.examples.lib.durable.Write []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))
-  (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Pair (Var "hs") (Var "$r0")))))))))
-  (App (Val doExecute)
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Replica.ty go!"dmu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Replica.ty)))) (Var "r")))) (Val #())))))))
+  (App (Val doReturn)
   (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "i") (Var "$r0")))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: stats.go:75:17 -/
+/-- splitImages is the writes 1 to 3 of a split Ready (the file comment), each the encoding of an
+    image with the hard state before the Ready, before.hs: before is the image the Ready starts from,
+    after the image with the Ready applied, snap the Ready's snapshot (nil if it has none), ents its
+    entries, and changed whether it changes the hard state. It counts the writes 1, 2 and 3 in st.
+
+    go: split.go:95:6 -/
+noncomputable def splitImages.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "before"
+  (Lam "after"
+  (Lam "snap"
+  (Lam "ents"
+  (Lam "changed"
+  (Lam "st"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "st" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Stats.ty)))) (Var "st"))
+  (Let "changed" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "changed"))
+  (Let "ents" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
+  (Let "snap" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Var "snap"))
+  (Let "after" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType image.ty)))) (Var "after"))
+  (Let "before" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType image.ty)))) (Var "before"))
+  (Let "imgs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Var "snap")) (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Val UntypedNil)))))
+  (Let "hasSnap" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "hasSnap")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "before"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Var "snap"))
+  (App (App (App (Val (GoInstruction (FuncResolve snapSplit []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #false))
+  (Let "ss" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "before"))
+  (Let "base" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType image.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType image.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "imgs"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "changed")) (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "hasSnap")) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0"))) (Val #(W64 0)))))) (Val #false))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "imgs"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "after"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef image.ty go!"hs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "before"))))
+  (App (App (App (Val (GoInstruction (FuncResolve encodeWith []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.SliceType go.byte) (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.SliceType go.byte))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StEntriesWrittenApart))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stats.ty) go!"add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "st"))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Pair (Var "imgs") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "hasSnap"))) (Val #true) (App (Val (GoInstruction (GoLoad go.bool))) (Var "ss"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "before"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
+  (App (App (App (Val (GoInstruction (FuncResolve entsSplit []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #false))
+  (Let "$r0" (App (Val (GoInstruction (Convert go.int go.uint64))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))]))) (Val #())) (Var "$a0"))))
+  (Let "n" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Val #(W64 4))
+  (App (App (Val (GoInstruction (FuncResolve below []))) (Val #())) (Var "$a0")))
+  (Let "k" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "c" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #(W64 0))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (If (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "k")))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")) (Val #(W64 1)))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")))) (Val #false)))) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")) (Val #(W64 1)))) (Let "$a0" (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoOp GoSub go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")) (Val #(W64 1)))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c"))))
+  (App (App (Val (GoInstruction (FuncResolve below []))) (Val #())) (Var "$a0")))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoLoad image.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "base")))
+  (Let "m" (App (Val (GoInstruction (GoAlloc image.ty))) (App (Val (GoInstruction (GoZeroVal image.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "imgs"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Var "m")
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef image.ty go!"hs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "before"))))
+  (App (App (App (Val (GoInstruction (FuncResolve encodeWith []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.SliceType go.byte) (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.SliceType go.byte))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StEntryChunksWritten))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stats.ty) go!"add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "st"))) (Var "$a0"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Pair (Var "imgs") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (Let "$s" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
+  (App (Val (GoInstruction (Slice (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Pair (Pair (Var "$s") (Val #(W64 0))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType image.ty) go!"append"))) (Var "m")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore image.ty))) (Pair (Var "m") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "c") (Var "$r0"))))))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "j") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "j")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "j") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "c") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "k") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ss"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad image.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "before")))
+  (Let "m" (App (Val (GoInstruction (GoAlloc image.ty))) (App (Val (GoInstruction (GoZeroVal image.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "imgs"))
+  (Let "$a1" (Let "$sl0" (Let "$a0" (Var "m")
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (App (Val (GoInstruction (StructFieldRef image.ty go!"hs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (Var "before"))))
+  (App (App (App (Val (GoInstruction (FuncResolve encodeWith []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.SliceType go.byte) (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.SliceType go.byte))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Var "m")
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType image.ty)))) (Pair (Var "base") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (Convert go.untypedInt go.int))) (Val StSnapshotsWrittenApart))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Stats.ty) go!"add"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "st"))) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Pair (Var "imgs") (Var "$r0"))))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Var "snap"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType image.ty) go!"applySnapshot"))) (Var "m")) (Var "$a0")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore image.ty))) (Pair (Var "m") (Var "$r0")))))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType image.ty)))) (Pair (Var "base") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "ss") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "hasSnap") (Var "$r0")))))))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "$res0"))))))))))
+
+/-- saveReady applies a Ready to the storage and its image -- its snapshot sn if snap, its hard state
+    hs if changed, its entries ents -- and returns the images of the replica's file to write for it,
+    in order: none if write is false; otherwise, if split, splitImages's (on the image before the
+    Ready and the one after), then the image after the Ready (encode). The caller holds the replica's
+    dmu, and writes the images in the same hold, so that no other write (the snapshotter's) comes
+    between them.
+
+    go: split.go:132:19 -/
+noncomputable def Storage.saveReady.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "s"
+  (Lam "snap"
+  (Lam "sn"
+  (Lam "changed"
+  (Lam "hs"
+  (Lam "ents"
+  (Lam "write"
+  (Lam "split"
+  (Lam "st"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Storage.ty)))) (Var "s"))
+  (Let "st" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Stats.ty)))) (Var "st"))
+  (Let "split" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "split"))
+  (Let "write" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "write"))
+  (Let "ents" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
+  (Let "hs" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))
+  (Let "changed" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "changed"))
+  (Let "sn" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Var "sn"))
+  (Let "snap" (App (Val (GoInstruction (GoAlloc go.bool))) (Var "snap"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad image.ty))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (App (Val (GoInstruction (StructFieldRef Storage.ty go!"img"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (Var "s")))))
+  (Let "before" (App (Val (GoInstruction (GoAlloc image.ty))) (App (Val (GoInstruction (GoZeroVal image.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "imgs" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "imgs"))
+  (Let "$a1" (Let "$sl0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Storage.ty) go!"encode"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (Var "s"))) (Val #()))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (LiteralValue [(KeyedElement none (ElementExpression (go.GoType.SliceType go.byte) (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType (go.GoType.SliceType go.byte))]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "split"))
+  (Let "rs" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Let "$a0" (Var "before")
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType image.ty)))) (App (Val (GoInstruction (StructFieldRef Storage.ty go!"img"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (Var "s"))))
+  (Let "$a2" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Var "rs"))
+  (Let "$a3" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
+  (Let "$a4" (App (Val (GoInstruction (GoLoad go.bool))) (Var "changed"))
+  (Let "$a5" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "st"))
+  (App (App (App (App (App (App (App (Val (GoInstruction (FuncResolve splitImages []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3")) (Var "$a4")) (Var "$a5"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Pair (Var "imgs") (Var "$r0")))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "snap"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Var "sn"))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Pair (Var "rs") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #())))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (Var "write")))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "imgs"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))))) (Var "ents"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Storage.ty) go!"Append"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (Var "s"))) (Var "$a0")))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "changed"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Storage.ty) go!"SetHardState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (Var "s"))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "snap"))
+  (App (Val doExecute)
+  (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)))) (Var "sn"))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType Storage.ty) go!"ApplySnapshot"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Storage.ty)))) (Var "s"))) (Var "$a0"))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore image.ty))) (Pair (Var "before") (Var "$r0")))))))))))))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType go.byte))))) (Var "$res0")))))))))))))
+
+/-- go: stats.go:79:17 -/
 noncomputable def Stats.add.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "i"
@@ -7773,47 +8035,47 @@ noncomputable def Stats.add.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef Stats.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s")))) (Val #())))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 39 go.uint64)))) (Pair (App (Val (GoInstruction (StructFieldRef Stats.ty go!"c"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 39 go.uint64)))) (Pair (App (Val (GoInstruction (StructFieldRef Stats.ty go!"c"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))) (Val #(W64 1))))))))))
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 42 go.uint64)))) (Pair (App (Val (GoInstruction (StructFieldRef Stats.ty go!"c"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))) (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 42 go.uint64)))) (Pair (App (Val (GoInstruction (StructFieldRef Stats.ty go!"c"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s"))) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))) (Val #(W64 1))))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Stats.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s")))) (Val #())))))))
   (Val #()))))
 
 /-- Snapshot is the counters' values.
 
-    go: stats.go:82:17 -/
+    go: stats.go:86:17 -/
 noncomputable def Stats.Snapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam BAnon
-  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 39 go.uint64)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 39 go.uint64)))) (Val #())))
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 42 go.uint64)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 42 go.uint64)))) (Val #())))
   (Seq (App (Val exceptionDo)
   (Let "s" (App (Val (GoInstruction (GoAlloc (go.GoType.PointerType Stats.ty)))) (Var "s"))
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 39 go.uint64)))) (App (Val (GoInstruction (StructFieldRef Stats.ty go!"c"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s"))))
-  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 39 go.uint64)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 39 go.uint64)))) (Val #())))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 42 go.uint64)))) (App (Val (GoInstruction (StructFieldRef Stats.ty go!"c"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s"))))
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 42 go.uint64)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.ArrayType 42 go.uint64)))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
-  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 39 go.uint64)))) (Var "v"))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 42 go.uint64)))) (Var "v"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
   (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 39 go.uint64)))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 42 go.uint64)))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Unlock"))) (App (Val (GoInstruction (StructFieldRef Stats.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s")))) (Val #()))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 39 go.uint64)))) (Pair (Var "v") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 42 go.uint64)))) (Pair (Var "v") (Var "$r0")))))))))
   (App (Val doExecute)
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.sync.Mutex.ty) go!"Lock"))) (App (Val (GoInstruction (StructFieldRef Stats.ty go!"mu"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType Stats.ty)))) (Var "s")))) (Val #()))))))
-  (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 39 go.uint64)))) (Var "$res0"))))))
+  (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 42 go.uint64)))) (Var "$res0"))))))
 
 /-- FormatStats describes counters' values, by name, leaving out the zero ones.
 
-    go: stats.go:90:6 -/
+    go: stats.go:94:6 -/
 noncomputable def FormatStats.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "v"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (Seq (App (Val exceptionDo)
-  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 39 go.uint64)))) (Var "v"))
+  (Let "v" (App (Val (GoInstruction (GoAlloc (go.GoType.ArrayType 42 go.uint64)))) (Var "v"))
   (Let "$r0" (Val #(go!""))
   (Let "s" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -7824,10 +8086,10 @@ noncomputable def FormatStats.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "$res0") (Var "$r0"))))))))
-  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 39 go.uint64)))) (Var "v"))
+  (Let "$range" (App (Val (GoInstruction (GoLoad (go.GoType.ArrayType 42 go.uint64)))) (Var "v"))
   (Let "n" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
   (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
-  (App (App (Val (array.forRange 39 go.uint64)) (Var "$range"))
+  (App (App (Val (array.forRange 42 go.uint64)) (Var "$range"))
   (Lam "$key"
   (Lam "$value"
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -7836,7 +8098,7 @@ noncomputable def FormatStats.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.string))) (Pair (Var "s") (App (Val (GoInstruction (GoOp GoPlus go.string))) (Pair (App (Val (GoInstruction (GoLoad go.string))) (Var "s")) (Let "$a0" (Val #(go!"%s %d"))
-  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 39 go.string)))) (Pair (App (Val (GoInstruction (GlobalVarAddr StatNames))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
+  (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (Convert go.string go.any))) (App (Val (GoInstruction (GoLoad go.string))) (App (Val (GoInstruction (IndexRef (go.GoType.ArrayType 42 go.string)))) (Pair (App (Val (GoInstruction (GlobalVarAddr StatNames))) (Val #())) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
   (Let "$sl1" (App (Val (GoInstruction (Convert go.uint64 go.any))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any)))) (LiteralValue [(KeyedElement none (ElementExpression go.any (Var "$sl0"))), (KeyedElement none (ElementExpression go.any (Var "$sl1")))]))))
   (App (App (App (Val (GoInstruction (FuncResolve _root_.Perennial.fmt.Sprintf []))) (Val #())) (Var "$a0")) (Var "$a1")))))))))))
@@ -9201,9 +9463,12 @@ noncomputable def Storage.encode.impl [GooseExts] [GoGlobalContext] : val :=
     contents. good is false for bytes encode did not write, or contents raft would not restart from:
     entries not consecutive from the log's start, an index at or past maxIndex, a snapshot below the
     log's start or past its end, or at another term than the log's at its index, a log starting at
-    index 0 at a term other than 0, a commit index outside the log.
+    index 0 at a term other than 0, a commit index past the log's end. A commit index below the
+    log's start is accepted: a split Ready's snapshot written apart from its hard state leaves one
+    (split.go, write 1), and raft raises it to the log's start at the restart (the storage's first
+    index - 1, which is committed).
 
-    go: storage.go:326:6 -/
+    go: storage.go:329:6 -/
 noncomputable def openStorage.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "boot"
   (Lam "b"
@@ -9414,8 +9679,8 @@ noncomputable def openStorage.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "st") (Var "$r0")))))))))
-  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "rest"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 0))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "si")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "prev"))))) (Val #true) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "si")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "last"))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "commit")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "prev"))))) (Val #true) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "commit")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "last"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "rest"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType go.byte)]))) (Val #())) (Var "$a0"))) (Val #(W64 0))))) (Val #true) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "si")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "prev"))))) (Val #true) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "si")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "last"))))) (Val #true) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "commit")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "last"))))))
   (Let "$r0" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType Storage.ty)))) (Val UntypedNil))
   (Let "$r1" (Val #false)
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -12817,9 +13082,12 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (Let "$v36" (Val #(go!"udp acks sent"))
   (Let "$v37" (Val #(go!"udp acks received"))
   (Let "$v38" (Val #(go!"udp received dropped"))
-  (App (Val (GoInstruction (CompositeLiteral (go.GoType.ArrayType 39 go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1"))), (KeyedElement none (ElementExpression go.string (Var "$v2"))), (KeyedElement none (ElementExpression go.string (Var "$v3"))), (KeyedElement none (ElementExpression go.string (Var "$v4"))), (KeyedElement none (ElementExpression go.string (Var "$v5"))), (KeyedElement none (ElementExpression go.string (Var "$v6"))), (KeyedElement none (ElementExpression go.string (Var "$v7"))), (KeyedElement none (ElementExpression go.string (Var "$v8"))), (KeyedElement none (ElementExpression go.string (Var "$v9"))), (KeyedElement none (ElementExpression go.string (Var "$v10"))), (KeyedElement none (ElementExpression go.string (Var "$v11"))), (KeyedElement none (ElementExpression go.string (Var "$v12"))), (KeyedElement none (ElementExpression go.string (Var "$v13"))), (KeyedElement none (ElementExpression go.string (Var "$v14"))), (KeyedElement none (ElementExpression go.string (Var "$v15"))), (KeyedElement none (ElementExpression go.string (Var "$v16"))), (KeyedElement none (ElementExpression go.string (Var "$v17"))), (KeyedElement none (ElementExpression go.string (Var "$v18"))), (KeyedElement none (ElementExpression go.string (Var "$v19"))), (KeyedElement none (ElementExpression go.string (Var "$v20"))), (KeyedElement none (ElementExpression go.string (Var "$v21"))), (KeyedElement none (ElementExpression go.string (Var "$v22"))), (KeyedElement none (ElementExpression go.string (Var "$v23"))), (KeyedElement none (ElementExpression go.string (Var "$v24"))), (KeyedElement none (ElementExpression go.string (Var "$v25"))), (KeyedElement none (ElementExpression go.string (Var "$v26"))), (KeyedElement none (ElementExpression go.string (Var "$v27"))), (KeyedElement none (ElementExpression go.string (Var "$v28"))), (KeyedElement none (ElementExpression go.string (Var "$v29"))), (KeyedElement none (ElementExpression go.string (Var "$v30"))), (KeyedElement none (ElementExpression go.string (Var "$v31"))), (KeyedElement none (ElementExpression go.string (Var "$v32"))), (KeyedElement none (ElementExpression go.string (Var "$v33"))), (KeyedElement none (ElementExpression go.string (Var "$v34"))), (KeyedElement none (ElementExpression go.string (Var "$v35"))), (KeyedElement none (ElementExpression go.string (Var "$v36"))), (KeyedElement none (ElementExpression go.string (Var "$v37"))), (KeyedElement none (ElementExpression go.string (Var "$v38")))])))))))))))))))))))))))))))))))))))))))))
+  (Let "$v39" (Val #(go!"snapshots written apart"))
+  (Let "$v40" (Val #(go!"entry chunks written"))
+  (Let "$v41" (Val #(go!"entries written apart"))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.ArrayType 42 go.string)))) (LiteralValue [(KeyedElement none (ElementExpression go.string (Var "$v0"))), (KeyedElement none (ElementExpression go.string (Var "$v1"))), (KeyedElement none (ElementExpression go.string (Var "$v2"))), (KeyedElement none (ElementExpression go.string (Var "$v3"))), (KeyedElement none (ElementExpression go.string (Var "$v4"))), (KeyedElement none (ElementExpression go.string (Var "$v5"))), (KeyedElement none (ElementExpression go.string (Var "$v6"))), (KeyedElement none (ElementExpression go.string (Var "$v7"))), (KeyedElement none (ElementExpression go.string (Var "$v8"))), (KeyedElement none (ElementExpression go.string (Var "$v9"))), (KeyedElement none (ElementExpression go.string (Var "$v10"))), (KeyedElement none (ElementExpression go.string (Var "$v11"))), (KeyedElement none (ElementExpression go.string (Var "$v12"))), (KeyedElement none (ElementExpression go.string (Var "$v13"))), (KeyedElement none (ElementExpression go.string (Var "$v14"))), (KeyedElement none (ElementExpression go.string (Var "$v15"))), (KeyedElement none (ElementExpression go.string (Var "$v16"))), (KeyedElement none (ElementExpression go.string (Var "$v17"))), (KeyedElement none (ElementExpression go.string (Var "$v18"))), (KeyedElement none (ElementExpression go.string (Var "$v19"))), (KeyedElement none (ElementExpression go.string (Var "$v20"))), (KeyedElement none (ElementExpression go.string (Var "$v21"))), (KeyedElement none (ElementExpression go.string (Var "$v22"))), (KeyedElement none (ElementExpression go.string (Var "$v23"))), (KeyedElement none (ElementExpression go.string (Var "$v24"))), (KeyedElement none (ElementExpression go.string (Var "$v25"))), (KeyedElement none (ElementExpression go.string (Var "$v26"))), (KeyedElement none (ElementExpression go.string (Var "$v27"))), (KeyedElement none (ElementExpression go.string (Var "$v28"))), (KeyedElement none (ElementExpression go.string (Var "$v29"))), (KeyedElement none (ElementExpression go.string (Var "$v30"))), (KeyedElement none (ElementExpression go.string (Var "$v31"))), (KeyedElement none (ElementExpression go.string (Var "$v32"))), (KeyedElement none (ElementExpression go.string (Var "$v33"))), (KeyedElement none (ElementExpression go.string (Var "$v34"))), (KeyedElement none (ElementExpression go.string (Var "$v35"))), (KeyedElement none (ElementExpression go.string (Var "$v36"))), (KeyedElement none (ElementExpression go.string (Var "$v37"))), (KeyedElement none (ElementExpression go.string (Var "$v38"))), (KeyedElement none (ElementExpression go.string (Var "$v39"))), (KeyedElement none (ElementExpression go.string (Var "$v40"))), (KeyedElement none (ElementExpression go.string (Var "$v41")))]))))))))))))))))))))))))))))))))))))))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 39 go.string)))) (Pair (App (Val (GoInstruction (GlobalVarAddr StatNames))) (Val #())) (Var "$r0")))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.ArrayType 42 go.string)))) (Pair (App (Val (GoInstruction (GlobalVarAddr StatNames))) (Val #())) (Var "$r0")))))))
   (App (Val doExecute)
   (App (Val _root_.Perennial.net.initialize') (Val #()))))))
   (App (Val doExecute)
@@ -12847,7 +13115,7 @@ noncomputable def initialize' [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val _root_.Perennial.context.initialize') (Val #()))))))
   (App (Val doExecute)
-  (App (Val (go.GlobalAlloc StatNames (go.GoType.ArrayType 39 go.string))) (Val #()))))))))
+  (App (Val (go.GlobalAlloc StatNames (go.GoType.ArrayType 42 go.string))) (Val #()))))))))
 
 abbrev Dialer [GooseExts] : Type := GoFunc
 
@@ -13244,7 +13512,7 @@ structure Status [GooseExts] where
   Term' : w64
   Role' : w64
   Commit' : w64
-  Stats' : (GoArray w64 39)
+  Stats' : (GoArray w64 42)
 
 noncomputable instance Status.zero_val [GooseExts] : ZeroVal Status :=
   ⟨Status.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
@@ -13257,7 +13525,7 @@ noncomputable instance Status.zero_val [GooseExts] : ZeroVal Status :=
 (go.field_decl.FieldDecl go!"Term" go.uint64),
 (go.field_decl.FieldDecl go!"Role" go.uint64),
 (go.field_decl.FieldDecl go!"Commit" go.uint64),
-(go.field_decl.FieldDecl go!"Stats" (go.GoType.ArrayType 39 go.uint64))]
+(go.field_decl.FieldDecl go!"Stats" (go.GoType.ArrayType 42 go.uint64))]
 
 @[irreducible] noncomputable def Status.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Status.fieldsUnsealed
@@ -13287,7 +13555,7 @@ class Status.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoS
   get_Commit : ∀ (x : Status), go.IsGoStepPureDetTagged under (StructFieldGet Status.underlying go!"Commit") #x (Val #(x.Commit'))
   set_Commit : ∀ (x : Status) (y : w64), go.IsGoStepPureDetTagged under (StructFieldSet Status.underlying go!"Commit") (PairV #x #y) (Val #(({ x with Commit' := y } : Status)))
   get_Stats : ∀ (x : Status), go.IsGoStepPureDetTagged under (StructFieldGet Status.underlying go!"Stats") #x (Val #(x.Stats'))
-  set_Stats : ∀ (x : Status) (y : (GoArray w64 39)), go.IsGoStepPureDetTagged under (StructFieldSet Status.underlying go!"Stats") (PairV #x #y) (Val #(({ x with Stats' := y } : Status)))
+  set_Stats : ∀ (x : Status) (y : (GoArray w64 42)), go.IsGoStepPureDetTagged under (StructFieldSet Status.underlying go!"Stats") (PairV #x #y) (Val #(({ x with Stats' := y } : Status)))
   method_set : go.MethodSetIs Status.ty []
   ptr_method_set : go.MethodSetIs (go.GoType.PointerType Status.ty) []
 
@@ -13600,14 +13868,14 @@ attribute [instance] snapReq.TypeAssumptions.type_repr
 structure Stats [GooseExts] where
   mk ::
   mu' : _root_.Perennial.sync.Mutex
-  c' : (GoArray w64 39)
+  c' : (GoArray w64 42)
 
 noncomputable instance Stats.zero_val [GooseExts] : ZeroVal Stats :=
   ⟨Stats.mk zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def Stats.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"mu" _root_.Perennial.sync.Mutex.ty),
-(go.field_decl.FieldDecl go!"c" (go.GoType.ArrayType 39 go.uint64))]
+(go.field_decl.FieldDecl go!"c" (go.GoType.ArrayType 42 go.uint64))]
 
 @[irreducible] noncomputable def Stats.fields [GooseExts] [GoGlobalContext] : List go.field_decl :=
   Stats.fieldsUnsealed
@@ -13625,9 +13893,9 @@ class Stats.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   get_mu : ∀ (x : Stats), go.IsGoStepPureDetTagged under (StructFieldGet Stats.underlying go!"mu") #x (Val #(x.mu'))
   set_mu : ∀ (x : Stats) (y : _root_.Perennial.sync.Mutex), go.IsGoStepPureDetTagged under (StructFieldSet Stats.underlying go!"mu") (PairV #x #y) (Val #(({ x with mu' := y } : Stats)))
   get_c : ∀ (x : Stats), go.IsGoStepPureDetTagged under (StructFieldGet Stats.underlying go!"c") #x (Val #(x.c'))
-  set_c : ∀ (x : Stats) (y : (GoArray w64 39)), go.IsGoStepPureDetTagged under (StructFieldSet Stats.underlying go!"c") (PairV #x #y) (Val #(({ x with c' := y } : Stats)))
+  set_c : ∀ (x : Stats) (y : (GoArray w64 42)), go.IsGoStepPureDetTagged under (StructFieldSet Stats.underlying go!"c") (PairV #x #y) (Val #(({ x with c' := y } : Stats)))
   method_set : go.MethodSetIs Stats.ty []
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Stats.ty) [(go!"Snapshot", (some (go.signature.Signature [] false [(go.GoType.ArrayType 39 go.uint64)]))), (go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.add", (some (go.signature.Signature [go.int] false [])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Stats.ty) [(go!"Snapshot", (some (go.signature.Signature [] false [(go.GoType.ArrayType 42 go.uint64)]))), (go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.add", (some (go.signature.Signature [go.int] false [])))]
   ptr_Snapshot_unfold : MethodUnfold (go.GoType.PointerType Stats.ty) go!"Snapshot" Stats.Snapshot.impl
   ptr_add_unfold : MethodUnfold (go.GoType.PointerType Stats.ty) go!"add" Stats.add.impl
 
@@ -13676,7 +13944,7 @@ class Storage.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   get_img : ∀ (x : Storage), go.IsGoStepPureDetTagged under (StructFieldGet Storage.underlying go!"img") #x (Val #(x.img'))
   set_img : ∀ (x : Storage) (y : Loc), go.IsGoStepPureDetTagged under (StructFieldSet Storage.underlying go!"img") (PairV #x #y) (Val #(({ x with img' := y } : Storage)))
   method_set : go.MethodSetIs Storage.ty [(go!"Entries", (some (go.signature.Signature [go.uint64, go.uint64, go.uint64] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)), go.error]))), (go!"FirstIndex", (some (go.signature.Signature [] false [go.uint64, go.error]))), (go!"LastIndex", (some (go.signature.Signature [] false [go.uint64, go.error]))), (go!"Lock", (some (go.signature.Signature [] false []))), (go!"Term", (some (go.signature.Signature [go.uint64] false [go.uint64, go.error]))), (go!"TryLock", (some (go.signature.Signature [] false [go.bool]))), (go!"Unlock", (some (go.signature.Signature [] false []))), (go!"go.etcd.io/raft/v3.firstIndex", (some (go.signature.Signature [] false [go.uint64]))), (go!"go.etcd.io/raft/v3.lastIndex", (some (go.signature.Signature [] false [go.uint64])))]
-  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Storage.ty) [(go!"Append", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))] false []))), (go!"ApplySnapshot", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)] false [go.error]))), (go!"Compact", (some (go.signature.Signature [go.uint64] false [go.error]))), (go!"CreateSnapshot", (some (go.signature.Signature [go.uint64, (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.ty), (go.GoType.SliceType go.byte)] false [go.error]))), (go!"Entries", (some (go.signature.Signature [go.uint64, go.uint64, go.uint64] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)), go.error]))), (go!"FirstIndex", (some (go.signature.Signature [] false [go.uint64, go.error]))), (go!"InitialState", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty), (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.ty), go.error]))), (go!"LastIndex", (some (go.signature.Signature [] false [go.uint64, go.error]))), (go!"Lock", (some (go.signature.Signature [] false []))), (go!"SetHardState", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)] false []))), (go!"Snapshot", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty), go.error]))), (go!"Term", (some (go.signature.Signature [go.uint64] false [go.uint64, go.error]))), (go!"TryLock", (some (go.signature.Signature [] false [go.bool]))), (go!"Unlock", (some (go.signature.Signature [] false []))), (go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.encode", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.snapIndex", (some (go.signature.Signature [] false [go.uint64]))), (go!"go.etcd.io/raft/v3.firstIndex", (some (go.signature.Signature [] false [go.uint64]))), (go!"go.etcd.io/raft/v3.lastIndex", (some (go.signature.Signature [] false [go.uint64])))]
+  ptr_method_set : go.MethodSetIs (go.GoType.PointerType Storage.ty) [(go!"Append", (some (go.signature.Signature [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty))] false []))), (go!"ApplySnapshot", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty)] false [go.error]))), (go!"Compact", (some (go.signature.Signature [go.uint64] false [go.error]))), (go!"CreateSnapshot", (some (go.signature.Signature [go.uint64, (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.ty), (go.GoType.SliceType go.byte)] false [go.error]))), (go!"Entries", (some (go.signature.Signature [go.uint64, go.uint64, go.uint64] false [(go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)), go.error]))), (go!"FirstIndex", (some (go.signature.Signature [] false [go.uint64, go.error]))), (go!"InitialState", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty), (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.ty), go.error]))), (go!"LastIndex", (some (go.signature.Signature [] false [go.uint64, go.error]))), (go!"Lock", (some (go.signature.Signature [] false []))), (go!"SetHardState", (some (go.signature.Signature [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)] false []))), (go!"Snapshot", (some (go.signature.Signature [] false [(go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty), go.error]))), (go!"Term", (some (go.signature.Signature [go.uint64] false [go.uint64, go.error]))), (go!"TryLock", (some (go.signature.Signature [] false [go.bool]))), (go!"Unlock", (some (go.signature.Signature [] false []))), (go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.encode", (some (go.signature.Signature [] false [(go.GoType.SliceType go.byte)]))), (go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.saveReady", (some (go.signature.Signature [go.bool, (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Snapshot.ty), go.bool, (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty), (go.GoType.SliceType (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.Entry.ty)), go.bool, go.bool, (go.GoType.PointerType Stats.ty)] false [(go.GoType.SliceType (go.GoType.SliceType go.byte))]))), (go!"github.com/mit-pdos/etcd-grove/examples/raft/kvraft.snapIndex", (some (go.signature.Signature [] false [go.uint64]))), (go!"go.etcd.io/raft/v3.firstIndex", (some (go.signature.Signature [] false [go.uint64]))), (go!"go.etcd.io/raft/v3.lastIndex", (some (go.signature.Signature [] false [go.uint64])))]
   Entries_unfold : MethodUnfold Storage.ty go!"Entries" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.MemoryStorage.ty) go!"Entries"))) (App (Val (GoInstruction (StructFieldGet Storage.ty go!"MemoryStorage"))) (Var "$r"))))
   FirstIndex_unfold : MethodUnfold Storage.ty go!"FirstIndex" (LamV "$r"
@@ -13717,6 +13985,7 @@ class Storage.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [Go
   ptr_Unlock_unfold : MethodUnfold (go.GoType.PointerType Storage.ty) go!"Unlock" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.MemoryStorage.ty) go!"Unlock"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.MemoryStorage.ty)))) (App (Val (GoInstruction (StructFieldRef Storage.ty go!"MemoryStorage"))) (Var "$r")))))
   ptr_encode_unfold : MethodUnfold (go.GoType.PointerType Storage.ty) go!"encode" Storage.encode.impl
+  ptr_saveReady_unfold : MethodUnfold (go.GoType.PointerType Storage.ty) go!"saveReady" Storage.saveReady.impl
   ptr_snapIndex_unfold : MethodUnfold (go.GoType.PointerType Storage.ty) go!"snapIndex" Storage.snapIndex.impl
   ptr_firstIndex_unfold : MethodUnfold (go.GoType.PointerType Storage.ty) go!"firstIndex" (LamV "$r"
 (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.MemoryStorage.ty) go!"firstIndex"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.MemoryStorage.ty)))) (App (Val (GoInstruction (StructFieldRef Storage.ty go!"MemoryStorage"))) (Var "$r")))))
@@ -13757,6 +14026,7 @@ attribute [instance] Storage.TypeAssumptions.type_repr
   Storage.TypeAssumptions.ptr_TryLock_unfold
   Storage.TypeAssumptions.ptr_Unlock_unfold
   Storage.TypeAssumptions.ptr_encode_unfold
+  Storage.TypeAssumptions.ptr_saveReady_unfold
   Storage.TypeAssumptions.ptr_snapIndex_unfold
   Storage.TypeAssumptions.ptr_firstIndex_unfold
   Storage.TypeAssumptions.ptr_lastIndex_unfold
@@ -14591,8 +14861,10 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   newReplica_unfold : FuncUnfold newReplica [] newReplica.impl
   encodeWith_unfold : FuncUnfold encodeWith [] encodeWith.impl
   splitAllowed_unfold : FuncUnfold splitAllowed [] splitAllowed.impl
-  entriesHardState_unfold : FuncUnfold entriesHardState [] entriesHardState.impl
-  persistEntries_unfold : FuncUnfold persistEntries [] persistEntries.impl
+  holds_unfold : FuncUnfold holds [] holds.impl
+  snapSplit_unfold : FuncUnfold snapSplit [] snapSplit.impl
+  entsSplit_unfold : FuncUnfold entsSplit [] entsSplit.impl
+  splitImages_unfold : FuncUnfold splitImages [] splitImages.impl
   FormatStats_unfold : FuncUnfold FormatStats [] FormatStats.impl
   newStorage_unfold : FuncUnfold newStorage [] newStorage.impl
   putUint64_unfold : FuncUnfold putUint64 [] putUint64.impl
@@ -14727,8 +14999,10 @@ attribute [instance] Assumptions.Dialer_instance
   Assumptions.newReplica_unfold
   Assumptions.encodeWith_unfold
   Assumptions.splitAllowed_unfold
-  Assumptions.entriesHardState_unfold
-  Assumptions.persistEntries_unfold
+  Assumptions.holds_unfold
+  Assumptions.snapSplit_unfold
+  Assumptions.entsSplit_unfold
+  Assumptions.splitImages_unfold
   Assumptions.FormatStats_unfold
   Assumptions.newStorage_unfold
   Assumptions.putUint64_unfold

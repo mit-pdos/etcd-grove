@@ -1,0 +1,214 @@
+# The functions linked in `Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/check/Link.lean`
+# (the checker of Antithesis's model of hashicorp raft, #68 H1, as etcd's in
+# etc/link-lean-first-antcheck.txt; all Lean-first, no Rocq counterpart): `<fn>: <callees in the
+# order of <fn>.wp_proof's hypotheses>`. Every function of the checker with a proof
+# (`check/<fn>.lean`); none takes the spec of another package's function as a hypothesis.
+
+# P1 (ops)
+Event__need:
+Event__has:
+Event__e: Event__need
+Event__node: Event__need
+Event__term: Event__need
+Event__voteTerm: Event__need
+Event__voteFor: Event__need
+Event__lastIndex: Event__need
+Event__lastTerm: Event__need
+Event__snapIndex: Event__need
+Event__snapTerm: Event__need
+Event__firstIndex: Event__need
+Event__key: Event__need
+Event__value: Event__need
+Event__first: Event__need
+Event__entries: Event__need
+Event__from: Event__need
+Event__to: Event__need
+Event__role: Event__need
+Event__kind: Event__need
+Event__peer: Event__need
+Event__src: Event__need
+Event__req: Event__need
+Event__resp: Event__need
+Event__commit: Event__need
+Event__index: Event__need
+Event__entry: Event__need
+Req__need:
+Req__term: Req__need
+Req__lastLogIndex: Req__need
+Req__lastLogTerm: Req__need
+Req__prevLogIndex: Req__need
+Req__prevLogTerm: Req__need
+Req__entries: Req__need
+Req__commit: Req__need
+Req__index: Req__need
+Req__lastTerm: Req__need
+Resp__need:
+Resp__granted: Resp__need
+Resp__success: Resp__need
+Resp__term: Resp__need
+Scalar__int:
+Scalar__str:
+strLess:
+SetAdd: strLess
+SetRemove: Set__Has
+SetOf: SetAdd
+Set__Has:
+Set__Union: SetAdd
+Set__Minus: Set__Has
+Set__Equal:
+EntriesEqual:
+At:
+Concat:
+IsPrefix: SubSeq EntriesEqual
+Min:
+Max:
+cmpInt:
+cmpStr:
+compareEntries: cmpInt cmpStr
+Fact__Equal: EntriesEqual
+compareAppend: cmpInt cmpStr compareEntries
+factsHas: Fact__Equal
+factsAdd: factsHas
+factsMinus: factsHas
+votesHas:
+votesAdd: votesHas
+votesMinus: votesHas
+leadersHas:
+leadersAdd: leadersHas
+TermLogs__Has:
+TermLogs__Get:
+TermLogs__With:
+TermInts__Has:
+TermInts__Get:
+TermInts__With:
+Count: Fact__Equal
+Bump: Fact__Equal
+setInt:
+setLog:
+setConfirmed:
+setUndo:
+setDone:
+setPending:
+State__pos:
+State__idx: State__pos
+NewConfig: SetOf
+ConfigByName: NewConfig
+Init0:
+State__name:
+State__LastTerm: TermAt
+State__IsQuorum:
+Installable:
+State__UpToDate: State__LastTerm
+State__VoteRequest: State__name State__LastTerm
+State__PreVoteRequest: State__name State__LastTerm
+State__PrevOk: At
+State__Granted: State__name factsHas SetAdd votesHas
+State__Acked: State__name SetAdd
+State__PreGranted: State__name factsHas SetAdd
+State__MayStartElection: State__PreGranted State__IsQuorum
+State__MayVote: State__UpToDate
+State__HasFirst: At
+State__Machine: SubSeq Concat
+State__ElectionSafety:
+State__OneVotePerTerm:
+State__BecomeCandidate: State__clone setStr
+State__Restart: State__clone setStr setInt setBool
+State__SendPreVote: State__clone State__PreVoteRequest factsAdd
+State__CompactLog: State__clone setInt
+State__StartElection: State__clone State__MayStartElection setInt State__VoteRequest factsAdd setBool
+State__SetVoteFor: State__clone State__MayVote setStr
+State__SetVoteTerm: State__clone State__MayVote setInt State__name votesAdd
+State__BecomeLeader: State__clone State__Granted State__IsQuorum setStr State__name leadersAdd TermLogs__With setBool
+State__TimeoutNow: State__name State__clone setStr setBool
+State__AdoptTerm: State__clone setInt setStr setBool
+State__SendTimeoutNow: State__name State__clone factsAdd
+State__LeaderAppend: State__clone Concat setLog TermLogs__With
+State__InstallSnapshot: factsHas Installable State__name State__HasFirst State__clone setLog setInt
+State__DeleteSuffix: factsHas State__name State__PrevOk State__HasFirst At SubSeq State__clone setLog setConfirmed
+State__StoreEntries: factsHas State__name State__PrevOk State__HasFirst State__clone SubSeq Concat setLog setConfirmed
+
+# P2 (ops)
+recoveredHead: Event__term Event__voteTerm Event__voteFor BootSnapIndex BootSnapTerm At
+State__Recovered: recoveredHead State__recoveredTail
+State__recoveredTail: Event__lastIndex BootSnapIndex Event__lastTerm BootSnapTerm EffLog TermAt BootFirst State__JunkAt
+State__Role_: Set__Has State__clone State__idx Event__role State__BecomeFollower State__TimeoutNow State__BecomeCandidate State__BecomeLeader
+State__setVoteForValue: State__SetVoteFor
+State__StableSet: Set__Has State__clone State__idx Event__key Event__value Scalar__int State__StartElection State__AdoptTerm State__SetVoteTerm State__setVoteForValue State__Pre State__Remember
+State__RestartAs: State__clone setInt setStr setLog EffLog setConfirmed setBool factsMinus votesMinus TermLogs__Has TermLogs__With
+Matching: Min
+State__SnapFacts: Installable Req__term Req__index
+State__FsmApply: Set__Has State__idx State__LateApply State__clone Event__index Event__entry At State__Skipped Event__commit State__SeeCommit setInt
+
+# P2 (bind)
+AckFact: Req__term Req__prevLogIndex Req__entries
+AppendFact: Req__term Req__prevLogIndex Req__prevLogTerm Req__entries Req__commit
+PreGrantFact: Req__term
+PreVoteFact: Req__term Req__lastLogIndex Req__lastLogTerm
+TimeoutNowFact:
+VoteFact: Req__term Req__lastLogIndex Req__lastLogTerm
+BootFirst: Event__has Event__firstIndex
+BootSnapIndex: Event__has Event__snapIndex
+BootSnapTerm: Event__has Event__snapTerm
+Comparable: IsPrefix
+EffLog:
+State__JunkAt:
+State__LedRec: At
+State__moved: Event__commit
+State__confirmAck: Max setConfirmed
+State__Pre:
+State__Over:
+State__RecordedIn: SubSeq EntriesEqual
+State__SendCommits: State__RecordedIn
+State__LedCommit: At State__name leadersHas State__Acked State__IsQuorum
+State__ApplyFollows: State__LedCommit
+State__Installing: Installable Event__index At Event__term
+State__LateApply: Installable Event__index At Event__entry
+State__Replaces: Event__e Event__kind Set__Has State__idx State__Installing Event__index State__HasFirst
+State__Skipped: At
+State__Remember: factsMinus votesMinus State__clone setUndo
+State__LateCommit: State__LedCommit State__clone setInt
+State__commitMove: State__moved State__LateCommit Event__commit
+State__SnapReq: Req__term Req__index TermLogs__Has TermLogs__Get SubSeq
+State__FromLed: Req__term leadersHas TermLogs__Has Event__peer TermLogs__Get Req__prevLogIndex Req__entries Req__prevLogTerm TermAt SubSeq EntriesEqual Req__commit State__SendCommits State__idx State__LedCommit At
+State__SendAppendWithCommit: Req__term Req__commit TermLogs__Get State__clone State__SendCommits State__idx Max setInt AppendFact factsAdd
+State__SeeCommit: State__LedCommit State__clone setInt factsHas State__PrevOk State__HasFirst State__name factsAdd State__confirmAck
+State__Send: Set__Has State__idx Event__kind Event__req VoteFact factsHas State__Over Req__term PreVoteFact State__PreVoteRequest Fact__Equal State__SendPreVote State__clone Event__peer TimeoutNowFact State__SendTimeoutNow State__FromLed State__SendAppendWithCommit State__SnapReq Req__index Req__lastTerm At
+
+# P2 (reply)
+State__Reply: Set__Has State__clone State__idx Event__kind Event__resp Resp__granted Event__req Req__term Event__src votesHas factsAdd State__commitMove Resp__term PreVoteFact State__UpToDate factsHas PreGrantFact State__TimeoutNow Resp__success AppendFact State__PrevOk State__HasFirst AckFact State__confirmAck State__moved Event__commit setInt State__LateCommit Installable Req__index
+State__Return: State__clone State__idx Event__kind Event__resp Resp__granted Resp__success Event__req Req__term Req__prevLogIndex Req__entries Req__index Event__peer Event__node factsHas
+State__SnapStore: Set__Has State__idx Event__kind State__Installing State__Replaces factsHas Event__index State__FirstDiff State__clone setLog setInt setConfirmed State__InstallSnapshot State__Pre State__Remember At Event__term State__Skipped Event__commit State__SeeCommit Max State__Machine
+State__LogDelete: Set__Has State__idx Event__to Event__from State__clone State__CompactLog State__Pre State__Remember State__DeleteSuffix EntriesEqual SubSeq
+State__LogStore: Set__Has State__idx Event__first Event__entries EntriesEqual State__clone SetAdd State__LeaderAppend SubSeq State__StoreEntries State__Pre State__Remember
+
+# P2 (boot)
+State__FirstDiff: At
+State__Boot: Set__Has Event__lastIndex SetAdd State__idx State__Recovered State__clone setUndo State__Restart recoveredHead SubSeq Concat State__recoveredTail State__RestartAs
+State__CommitRecOf: Event__e Event__kind State__Over Event__req Req__term TermLogs__Get Req__commit State__SendCommits State__idx State__LedRec State__SnapReq Set__Has Event__commit Event__resp Resp__success Req__index State__LateApply State__ApplyFollows
+
+# P3 (rep): the templates (TermAt .. State.BecomeFollower), binding.go's GC part and dispatch, check.go
+TermAt:
+SubSeq:
+State__clone:
+setStr:
+setBool:
+State__BecomeFollower: State__clone setStr setBool
+intsHas:
+violated: State__ElectionSafety State__OneVotePerTerm
+State__StaleLed: State__Over
+State__isGarbage: State__idx Fact__Equal Count State__Over
+State__Garbage: State__isGarbage
+State__GCDue: State__Garbage State__StaleLed
+State__GC: State__Garbage State__StaleLed State__clone intsHas factsMinus factsHas
+State__Electing: Event__e Event__key Set__Has State__idx Event__value Scalar__int
+State__Bind: Event__e Event__node State__clone State__Boot State__StableSet State__LogStore State__LogDelete State__Role_ State__Send State__Reply State__Return State__FsmApply State__SnapStore
+State__Notes: Event__e Event__kind Event__role Event__index Event__to Event__from Event__resp Event__req Resp__success Req__term Req__prevLogIndex Req__prevLogTerm State__idx State__Electing State__Replaces BootSnapIndex Set__Has SetAdd At
+NewChecker: Init0
+Checker__End: violated State__GCDue State__GC =HraftCheck.State.gc_within
+Checker__Next: violated State__GCDue State__GC State__Step =HraftCheck.State.gc_within
+Run: NewChecker Checker__Next Checker__End =HraftCheck.State.step_within =HraftCheck.State.gc_within =HraftCheck.State.init0_within
+
+# P4 (track)
+State__Track: State__CommitRecOf State__idx SubSeq Event__e State__clone TermInts__Has TermInts__Get TermInts__With Max setInt Comparable Event__index At Event__entry IsPrefix EntriesEqual Matching SetAdd
+State__Replied: State__clone Event__e Event__kind Event__node State__pos Event__src Event__req AppendFact Bump setDone State__idx Event__peer State__Over Req__term State__SnapReq setPending State__SnapFacts compareAppend
+State__Step: Event__e State__Bind Event__node State__Replied State__Track Event__kind SetAdd Event__role SetRemove State__idx State__Replaces Event__index setInt Event__to BootSnapIndex Event__lastIndex State__JunkAt State__Notes Set__Minus Set__Union

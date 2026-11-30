@@ -4773,6 +4773,7 @@ noncomputable def newRaft.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r"))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doReturn)
@@ -4801,11 +4802,33 @@ noncomputable def newRaft.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftLog.ty) go!"appliedTo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "raftlog"))) (Var "$a0")) (Var "$a1")))))
   (App (Val doExecute)
   (Val #()))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef entryID.ty go!"term"))) (Var "lastID"))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef raft.ty go!"Term"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r")))))))
+  (Let "$l0" (App (Val (GoInstruction (StructFieldRef raft.ty go!"Term"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r")))
+  (Let "$l1" (App (Val (GoInstruction (StructFieldRef raft.ty go!"Vote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r")))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef entryID.ty go!"term"))) (Var "lastID")))
+  (Let "$r1" (Val None')
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l1") (Var "$r1"))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$l0") (Var "$r0")))))))))
+  (App (Val doExecute)
+  (Val #()))))))
   (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))
   (App (App (Val (GoInstruction (FuncResolve IsEmptyHardState []))) (Val #())) (Var "$a0"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doExecute)
   (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))
-  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raft.ty) go!"loadState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r"))) (Var "$a0"))))
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raft.ty) go!"loadState"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r"))) (Var "$a0"))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetCommit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))) (Val #())) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"committed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "raftlog")))))))
+  (Let "$r0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty))) (Let "$v0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))) (Val #())))
+  (Let "$v1" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetVote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "hs"))) (Val #())))
+  (Let "$v2" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef raftLog.ty go!"committed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (Var "raftlog")))))
+  (App (Val (GoInstruction (CompositeLiteral _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"Term")) (ElementExpression (go.GoType.PointerType go.uint64) (Var "$v0"))), (KeyedElement (some (KeyField go!"Vote")) (ElementExpression (go.GoType.PointerType go.uint64) (Var "$v1"))), (KeyedElement (some (KeyField go!"Commit")) (ElementExpression (go.GoType.PointerType go.uint64) (Var "$v2")))]))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Pair (Var "hs") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -4861,7 +4884,7 @@ noncomputable def newRaft.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.error))) (Pair (Var "err") (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "$res0")))))
 
-/-- go: raft.go:493:16 -/
+/-- go: raft.go:511:16 -/
 noncomputable def raft.hasLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -4876,7 +4899,7 @@ noncomputable def raft.hasLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: raft.go:495:16 -/
+/-- go: raft.go:513:16 -/
 noncomputable def raft.softState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -4893,7 +4916,7 @@ noncomputable def raft.softState.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore SoftState.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad SoftState.ty))) (Var "$res0"))))))
 
-/-- go: raft.go:497:16 -/
+/-- go: raft.go:515:16 -/
 noncomputable def raft.hardState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -4914,7 +4937,7 @@ noncomputable def raft.hardState.impl [GooseExts] [GoGlobalContext] : val :=
 /-- send schedules persisting state to a stable storage and AFTER that
     sending the message (as part of next Ready message processing).
 
-    go: raft.go:507:16 -/
+    go: raft.go:525:16 -/
 noncomputable def raft.send.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "m"
@@ -4991,7 +5014,7 @@ noncomputable def raft.send.impl [GooseExts] [GoGlobalContext] : val :=
 /-- sendAppend sends an append RPC with new entries (if any) and the
     current commit index to the given peer.
 
-    go: raft.go:598:16 -/
+    go: raft.go:616:16 -/
 noncomputable def raft.sendAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "to"
@@ -5014,7 +5037,7 @@ noncomputable def raft.sendAppend.impl [GooseExts] [GoGlobalContext] : val :=
     struct contains all the state necessary for deciding whether to send a
     message.
 
-    go: raft.go:611:16 -/
+    go: raft.go:629:16 -/
 noncomputable def raft.maybeSendAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "to"
@@ -5142,7 +5165,7 @@ noncomputable def raft.maybeSendAppend.impl [GooseExts] [GoGlobalContext] : val 
 /-- maybeSendSnapshot fetches a snapshot from Storage, and sends it to the given
     node. Returns true iff the snapshot message has been emitted successfully.
 
-    go: raft.go:659:16 -/
+    go: raft.go:677:16 -/
 noncomputable def raft.maybeSendSnapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "to"
@@ -5264,7 +5287,7 @@ noncomputable def raft.maybeSendSnapshot.impl [GooseExts] [GoGlobalContext] : va
 
 /-- sendHeartbeat sends a heartbeat RPC to the given peer.
 
-    go: raft.go:687:16 -/
+    go: raft.go:705:16 -/
 noncomputable def raft.sendHeartbeat.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "to"
@@ -5301,7 +5324,7 @@ noncomputable def raft.sendHeartbeat.impl [GooseExts] [GoGlobalContext] : val :=
 /-- bcastAppend sends RPC, with entries to all peers that are not up-to-date
     according to the progress recorded in r.trk.
 
-    go: raft.go:707:16 -/
+    go: raft.go:725:16 -/
 noncomputable def raft.bcastAppend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -5327,7 +5350,7 @@ noncomputable def raft.bcastAppend.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- bcastHeartbeat sends RPC, without entries to all the peers.
 
-    go: raft.go:717:16 -/
+    go: raft.go:735:16 -/
 noncomputable def raft.bcastHeartbeat.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -5338,7 +5361,7 @@ noncomputable def raft.bcastHeartbeat.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raft.ty) go!"bcastHeartbeatWithCtx"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r"))) (Var "$a0"))))))
   (Val #()))))
 
-/-- go: raft.go:721:16 -/
+/-- go: raft.go:739:16 -/
 noncomputable def raft.bcastHeartbeatWithCtx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "ctx"
@@ -5364,7 +5387,7 @@ noncomputable def raft.bcastHeartbeatWithCtx.impl [GooseExts] [GoGlobalContext] 
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.tracker.ProgressTracker.ty) go!"Visit"))) (App (Val (GoInstruction (StructFieldRef raft.ty go!"trk"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r")))) (Var "$a0")))))))
   (Val #()))))
 
-/-- go: raft.go:730:16 -/
+/-- go: raft.go:748:16 -/
 noncomputable def raft.appliedTo.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "index"
@@ -5434,7 +5457,7 @@ noncomputable def raft.appliedTo.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "oldApplied") (Var "$r0")))))))))))
   (Val #())))))
 
-/-- go: raft.go:759:16 -/
+/-- go: raft.go:777:16 -/
 noncomputable def raft.appliedSnap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "snap"
@@ -5514,7 +5537,7 @@ noncomputable def raft.appliedSnap.impl [GooseExts] [GoGlobalContext] : val :=
     index changed (in which case the caller should call r.bcastAppend). This can
     only be called in StateLeader.
 
-    go: raft.go:786:16 -/
+    go: raft.go:804:16 -/
 noncomputable def raft.maybeCommit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -5541,7 +5564,7 @@ noncomputable def raft.maybeCommit.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Var "$oldf") (Val #()))))))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: raft.go:792:16 -/
+/-- go: raft.go:810:16 -/
 noncomputable def raft.reset.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "term"
@@ -5619,7 +5642,7 @@ noncomputable def raft.reset.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #()))))
 
-/-- go: raft.go:823:16 -/
+/-- go: raft.go:841:16 -/
 noncomputable def raft.appendEntry.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "es"
@@ -5704,7 +5727,7 @@ noncomputable def raft.appendEntry.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- tickElection is run by followers and candidates after r.electionTimeout.
 
-    go: raft.go:861:16 -/
+    go: raft.go:879:16 -/
 noncomputable def raft.tickElection.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -5740,7 +5763,7 @@ noncomputable def raft.tickElection.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- tickHeartbeat is run by leaders to send a MsgBeat after r.heartbeatTimeout.
 
-    go: raft.go:873:16 -/
+    go: raft.go:891:16 -/
 noncomputable def raft.tickHeartbeat.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -5816,7 +5839,7 @@ noncomputable def raft.tickHeartbeat.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef raft.ty go!"heartbeatElapsed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r"))) (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (App (Val (GoInstruction (StructFieldRef raft.ty go!"heartbeatElapsed"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r")))) (Val #(W64 1))))))))))
   (Val #()))))
 
-/-- go: raft.go:902:16 -/
+/-- go: raft.go:920:16 -/
 noncomputable def raft.becomeFollower.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "term"
@@ -5857,7 +5880,7 @@ noncomputable def raft.becomeFollower.impl [GooseExts] [GoGlobalContext] : val :
   (App (Val (GoInstruction (GoStore stepFunc.ty))) (Pair (App (Val (GoInstruction (StructFieldRef raft.ty go!"step"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r"))) (Var "$r0"))))))))))
   (Val #())))))
 
-/-- go: raft.go:913:16 -/
+/-- go: raft.go:931:16 -/
 noncomputable def raft.becomeCandidate.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -5902,7 +5925,7 @@ noncomputable def raft.becomeCandidate.impl [GooseExts] [GoGlobalContext] : val 
   (Val #()))))))
   (Val #()))))
 
-/-- go: raft.go:928:16 -/
+/-- go: raft.go:946:16 -/
 noncomputable def raft.becomePreCandidate.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -5942,7 +5965,7 @@ noncomputable def raft.becomePreCandidate.impl [GooseExts] [GoGlobalContext] : v
   (Val #()))))))
   (Val #()))))
 
-/-- go: raft.go:944:16 -/
+/-- go: raft.go:962:16 -/
 noncomputable def raft.becomeLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -6019,7 +6042,7 @@ noncomputable def raft.becomeLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (Val #()))))
 
-/-- go: raft.go:984:16 -/
+/-- go: raft.go:1002:16 -/
 noncomputable def raft.hup.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "t"
@@ -6075,7 +6098,7 @@ noncomputable def raft.hup.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #()))))
 
-/-- go: raft.go:1006:16 -/
+/-- go: raft.go:1024:16 -/
 noncomputable def raft.hasUnappliedConfChanges.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -6192,7 +6215,7 @@ noncomputable def raft.hasUnappliedConfChanges.impl [GooseExts] [GoGlobalContext
 /-- campaign transitions the raft instance to candidate state. This must only be
     called after verifying that this is a legitimate transition.
 
-    go: raft.go:1048:16 -/
+    go: raft.go:1066:16 -/
 noncomputable def raft.campaign.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "t"
@@ -6321,7 +6344,7 @@ noncomputable def raft.campaign.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (Val #()))))
 
-/-- go: raft.go:1098:16 -/
+/-- go: raft.go:1116:16 -/
 noncomputable def raft.poll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "id"
@@ -6386,7 +6409,7 @@ noncomputable def raft.poll.impl [GooseExts] [GoGlobalContext] : val :=
     Callers must treat m as immutable after passing it to Step. Mutating it
     concurrently can lead to unexpected behavior.
 
-    go: raft.go:1112:16 -/
+    go: raft.go:1130:16 -/
 noncomputable def raft.Step.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "m"
@@ -6703,7 +6726,7 @@ noncomputable def raft.Step.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: raft.go:1298:6 -/
+/-- go: raft.go:1316:6 -/
 noncomputable def stepLeader.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "m"
@@ -7375,7 +7398,7 @@ noncomputable def stepLeader.impl [GooseExts] [GoGlobalContext] : val :=
 /-- stepCandidate is shared by StateCandidate and StatePreCandidate; the difference is
     whether they respond to MsgVoteResp or MsgPreVoteResp.
 
-    go: raft.go:1693:6 -/
+    go: raft.go:1711:6 -/
 noncomputable def stepCandidate.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "m"
@@ -7504,7 +7527,7 @@ noncomputable def stepCandidate.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore _root_.Perennial.go_etcd_io.raft.v3.raftpb.MessageType.ty))) (Pair (Var "myVoteRespType") (Var "$r0")))))))))))
   (App (Val (GoInstruction (GoLoad go.error))) (Var "$res0"))))))
 
-/-- go: raft.go:1738:6 -/
+/-- go: raft.go:1756:6 -/
 noncomputable def stepFollower.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "m"
@@ -7723,7 +7746,7 @@ noncomputable def stepFollower.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- logSliceFromMsgApp extracts the appended logSlice from a MsgApp message.
 
-    go: raft.go:1802:6 -/
+    go: raft.go:1820:6 -/
 noncomputable def logSliceFromMsgApp.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc logSlice.ty))) (App (Val (GoInstruction (GoZeroVal logSlice.ty))) (Val #())))
@@ -7742,7 +7765,7 @@ noncomputable def logSliceFromMsgApp.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore logSlice.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad logSlice.ty))) (Var "$res0")))))
 
-/-- go: raft.go:1811:16 -/
+/-- go: raft.go:1829:16 -/
 noncomputable def raft.handleAppendEntries.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "m"
@@ -7845,7 +7868,7 @@ noncomputable def raft.handleAppendEntries.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore logSlice.ty))) (Pair (Var "a") (Var "$r0"))))))))))
   (Val #()))))
 
-/-- go: raft.go:1855:16 -/
+/-- go: raft.go:1873:16 -/
 noncomputable def raft.handleHeartbeat.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "m"
@@ -7864,7 +7887,7 @@ noncomputable def raft.handleHeartbeat.impl [GooseExts] [GoGlobalContext] : val 
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raftLog.ty) go!"commitTo"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raftLog.ty)))) (App (Val (GoInstruction (StructFieldRef raft.ty go!"raftLog"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r"))))) (Var "$a0"))))))))
   (Val #()))))
 
-/-- go: raft.go:1860:16 -/
+/-- go: raft.go:1878:16 -/
 noncomputable def raft.handleSnapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "m"
@@ -7930,7 +7953,7 @@ noncomputable def raft.handleSnapshot.impl [GooseExts] [GoGlobalContext] : val :
     method returns false, the snapshot was ignored, either because it was obsolete
     or because of an error.
 
-    go: raft.go:1881:16 -/
+    go: raft.go:1899:16 -/
 noncomputable def raft.restore.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "s"
@@ -8109,7 +8132,7 @@ noncomputable def raft.restore.impl [GooseExts] [GoGlobalContext] : val :=
 /-- promotable indicates whether state machine can be promoted to leader,
     which is true when its own id is in progress list.
 
-    go: raft.go:1952:16 -/
+    go: raft.go:1970:16 -/
 noncomputable def raft.promotable.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -8129,7 +8152,7 @@ noncomputable def raft.promotable.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.tracker.Progress.ty)))) (Pair (Var "pr") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: raft.go:1957:16 -/
+/-- go: raft.go:1975:16 -/
 noncomputable def raft.applyConfChange.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "cc"
@@ -8267,7 +8290,7 @@ noncomputable def raft.applyConfChange.impl [GooseExts] [GoGlobalContext] : val 
 
     The inputs usually result from restoring a ConfState or applying a ConfChange.
 
-    go: raft.go:1985:16 -/
+    go: raft.go:2003:16 -/
 noncomputable def raft.switchToConfig.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "cfg"
@@ -8395,7 +8418,7 @@ noncomputable def raft.switchToConfig.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (App (Val (GoInstruction (FuncResolve traceConfChangeEvent []))) (Val #())) (Var "$a0")) (Var "$a1"))))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.ConfState.ty)))) (Var "$res0")))))))
 
-/-- go: raft.go:2043:16 -/
+/-- go: raft.go:2061:16 -/
 noncomputable def raft.loadState.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "state"
@@ -8431,7 +8454,7 @@ noncomputable def raft.loadState.impl [GooseExts] [GoGlobalContext] : val :=
     than or equal to the randomized election timeout in
     [electiontimeout, 2 * electiontimeout - 1].
 
-    go: raft.go:2055:16 -/
+    go: raft.go:2073:16 -/
 noncomputable def raft.pastElectionTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -8446,7 +8469,7 @@ noncomputable def raft.pastElectionTimeout.impl [GooseExts] [GoGlobalContext] : 
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: raft.go:2059:16 -/
+/-- go: raft.go:2077:16 -/
 noncomputable def raft.resetRandomizedElectionTimeout.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -8458,7 +8481,7 @@ noncomputable def raft.resetRandomizedElectionTimeout.impl [GooseExts] [GoGlobal
   (App (Val (GoInstruction (GoStore go.int))) (Pair (App (Val (GoInstruction (StructFieldRef raft.ty go!"randomizedElectionTimeout"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r"))) (Var "$r0")))))))
   (Val #()))))
 
-/-- go: raft.go:2063:16 -/
+/-- go: raft.go:2081:16 -/
 noncomputable def raft.sendTimeoutNow.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "to"
@@ -8472,7 +8495,7 @@ noncomputable def raft.sendTimeoutNow.impl [GooseExts] [GoGlobalContext] : val :
   (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType raft.ty) go!"send"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r"))) (Var "$a0")))))))
   (Val #()))))
 
-/-- go: raft.go:2067:16 -/
+/-- go: raft.go:2085:16 -/
 noncomputable def raft.abortLeaderTransfer.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -8485,7 +8508,7 @@ noncomputable def raft.abortLeaderTransfer.impl [GooseExts] [GoGlobalContext] : 
 
 /-- committedEntryInCurrentTerm return true if the peer has committed an entry in its term.
 
-    go: raft.go:2072:16 -/
+    go: raft.go:2090:16 -/
 noncomputable def raft.committedEntryInCurrentTerm.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam BAnon
@@ -8509,7 +8532,7 @@ noncomputable def raft.committedEntryInCurrentTerm.impl [GooseExts] [GoGlobalCon
 /-- responseToReadIndexReq constructs a response for `req`. If `req` comes from the peer
     itself, a blank value will be returned.
 
-    go: raft.go:2080:16 -/
+    go: raft.go:2098:16 -/
 noncomputable def raft.responseToReadIndexReq.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "req"
@@ -8559,7 +8582,7 @@ noncomputable def raft.responseToReadIndexReq.impl [GooseExts] [GoGlobalContext]
     Empty payloads are never refused. This is used both for appending an empty
     entry at a new leader's term, as well as leaving a joint configuration.
 
-    go: raft.go:2104:16 -/
+    go: raft.go:2122:16 -/
 noncomputable def raft.increaseUncommittedSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "ents"
@@ -8597,7 +8620,7 @@ noncomputable def raft.increaseUncommittedSize.impl [GooseExts] [GoGlobalContext
 /-- reduceUncommittedSize accounts for the newly committed entries by decreasing
     the uncommitted entry size limit.
 
-    go: raft.go:2122:16 -/
+    go: raft.go:2140:16 -/
 noncomputable def raft.reduceUncommittedSize.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "s"
@@ -8612,7 +8635,7 @@ noncomputable def raft.reduceUncommittedSize.impl [GooseExts] [GoGlobalContext] 
   (App (Val (GoInstruction (GoStore entryPayloadSize.ty))) (Pair (App (Val (GoInstruction (StructFieldRef raft.ty go!"uncommittedSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r"))) (App (Val (GoInstruction (GoOp GoSub entryPayloadSize.ty))) (Pair (App (Val (GoInstruction (GoLoad entryPayloadSize.ty))) (App (Val (GoInstruction (StructFieldRef raft.ty go!"uncommittedSize"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType raft.ty)))) (Var "r")))) (App (Val (GoInstruction (GoLoad entryPayloadSize.ty))) (Var "s")))))))))))
   (Val #()))))
 
-/-- go: raft.go:2133:6 -/
+/-- go: raft.go:2151:6 -/
 noncomputable def releasePendingReadIndexMessages.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Seq (App (Val exceptionDo)
@@ -8661,7 +8684,7 @@ noncomputable def releasePendingReadIndexMessages.impl [GooseExts] [GoGlobalCont
   (Val #()))))))
   (Val #())))
 
-/-- go: raft.go:2152:6 -/
+/-- go: raft.go:2170:6 -/
 noncomputable def sendMsgReadIndexResponse.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "r"
   (Lam "m"
@@ -10917,8 +10940,11 @@ noncomputable def MemoryStorage.ApplySnapshot.impl [GooseExts] [GoGlobalContext]
     can be used to reconstruct the state at that point.
     If any configuration changes have been made since the last compaction,
     the result of the last ApplyConfChange must be passed in.
+    It is the application's responsibility to snapshot only at an index raft
+    has handed back as committed (at most raftLog.applied): at a restart, raft
+    takes every entry up to the snapshot as committed.
 
-    go: storage.go:241:26 -/
+    go: storage.go:244:26 -/
 noncomputable def MemoryStorage.CreateSnapshot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ms"
   (Lam "i"
@@ -11011,9 +11037,10 @@ noncomputable def MemoryStorage.CreateSnapshot.impl [GooseExts] [GoGlobalContext
 
 /-- Compact discards all log entries prior to compactIndex.
     It is the application's responsibility to not attempt to compact an index
-    greater than raftLog.applied.
+    greater than raftLog.applied: at a restart, raft takes every entry up to
+    FirstIndex()-1 as committed.
 
-    go: storage.go:266:26 -/
+    go: storage.go:270:26 -/
 noncomputable def MemoryStorage.Compact.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ms"
   (Lam "compactIndex"
@@ -11097,7 +11124,7 @@ noncomputable def MemoryStorage.Compact.impl [GooseExts] [GoGlobalContext] : val
     TODO (xiangli): ensure the entries are continuous and
     entries[0].Index > ms.entries[0].Index
 
-    go: storage.go:291:26 -/
+    go: storage.go:295:26 -/
 noncomputable def MemoryStorage.Append.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "ms"
   (Lam "entries"

@@ -1,8 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
-`splitAllowed(snap, hs, prev)` (`examples/raft/kvraft/split.go`, #64): tier 1's condition for
-writing a `Ready` as two writes, its entries then its hard state: no snapshot, and the hard state after
-it with the term and the vote of the one before it.
+`splitAllowed(hs, prev)` (`examples/raft/kvraft/split.go`, #64): the condition for writing a `Ready`
+as several writes: the hard state after it has the term and the vote of the one before it. (2026-11-29,
+#66: a `Ready` with a snapshot is split too; until then also no snapshot.)
 -/
 module
 
@@ -31,12 +31,12 @@ attribute [local instance] kdStorageModel
 
 /-- See the file header. -/
 abbrev splitAllowed.spec : Prop :=
-  ∀ (snap : Bool) (hsp prevp : Loc) (hs prev : HardStateM),
+  ∀ (hsp prevp : Loc) (hs prev : HardStateM),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvraft ∗
       hsOpt hsp hs ∗ hsOpt prevp prev }}
-    (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.raft.kvraft.splitAllowed)) (Val #snap))
-      (Val #hsp)) (Val #prevp))
-  {{ (b : Bool), RET #b; ⌜b = (!snap && decide (hs.Term' = prev.Term') && decide (hs.Vote' = prev.Vote'))⌝ }}
+    (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.raft.kvraft.splitAllowed)) (Val #hsp))
+      (Val #prevp))
+  {{ (b : Bool), RET #b; ⌜b = (decide (hs.Term' = prev.Term') && decide (hs.Vote' = prev.Vote'))⌝ }}
 
 end spec
 

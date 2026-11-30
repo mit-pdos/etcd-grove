@@ -7,19 +7,19 @@ its write fails (the incarnation crashed), then handing `run`'s half of `nodeRun
 the stored snapshot's prefix `ap`), `snapIndex` the stored snapshot's index, `hs` the storage's hard
 state, `rafted` raft's applied index at start.
 
-Per `Ready` (`readyGot`): its storage changes under `dmu`, which records its batch's *enter*
-(`readyEnter`, `KdPhase.waiting`), or applies it at once for a commit-only batch (it moves only the
-durable state's commit index, which the file may lag); a batch raft needs durable is written
-(`persist`, whose `durable.Write` fires the *enter* in its atomic update, with `run`'s share of
-`nodeRunning`) before its messages are sent (`readyMsgs`), except at role leader
-(`readyLeaderMsgs`), applied, or advanced. Nothing is promised of its end: the loop's results are the
-store invariant's.
+Per `Ready` (`readyGot`): its storage changes and its writes are all in one hold of `dmu`
+(`saveReady`, then a `durable.Write` per image it returns): a commit-only batch is entered at once
+(`readyEnterAt_init`; it moves only the durable state's commit index, which the file may lag); a cut
+batch is written, its messages sent after its writes, except at role leader (`readyLeaderMsgs`),
+then applied and advanced. Nothing is promised of its end: the loop's results are the store
+invariant's.
 
-The write (2026-11-29, #64): a `Ready` that must be written and installs no snapshot and keeps the term
-and the vote (`splitAllowed`) is always written in two, in raft's README order: its entries with the
-commit before it (`persistEntries`, skipped if it has none; its `durable.Write` enters a pending batch
-and leaves it `fired`), then the image with its hard state (`persist`); any other is the atomic image
-(`persist`). The spec does not change: both orders keep the store invariant.
+The write (2026-11-29, #66): a `Ready` that keeps the term and the vote (`splitAllowed`) is written as
+several images, in etcd's order (`split.go`): its snapshot alone, chunks of its entries, all its
+entries, each with the hard state before it, then the image after it; each write either moves the
+batch's durable state to a cut (`readyEnterAt_cut`) or enters it (`readyEnterAt_live`), or moves
+nothing once it is entered (`SplitPlan.lean`). Any other `Ready` is the one image. (#64, until
+2026-11-29: entries then hard state, `persistEntries` then `persist`.) The spec does not change.
 -/
 module
 

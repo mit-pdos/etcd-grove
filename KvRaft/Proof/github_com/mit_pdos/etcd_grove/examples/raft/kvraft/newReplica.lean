@@ -68,8 +68,8 @@ theorem newReplica.wp_proof (wp_run : Replica.run.spec (GF := GF) (hG := hG))
     (wp_snapshotter : Replica.snapshotter.spec (GF := GF) (hG := hG))
     (wp_Clone : raftpb.CloneConfState.spec (GF := GF) (hG := hG)) :
     newReplica.spec (GF := GF) (hG := hG) := by
-  intro γ vs dir id n st sts ms γs K mK mA csp Kv A ap l m cfg ip hs S o M rafted tick f fl qc
-    Htick HMhs Hok Hholds Hap61 Hrafted Ho Hlap Hpl Hlc Hid1 Hid9 Hsz Hapsi HKfit HAfit Hdfok Hdfn
+  intro γ vs dir id n st sts ms γs K mK mA csp Kv A ap l m cfg ip hs hd S o M rafted tick f fl qc
+    Htick HMhs Hok Hholds HMc Hap61 Hrafted Ho Hlap Hpl Hlc Hid1 Hid9 Hsz Hapsi HKfit HAfit Hdfok Hdfn
   wp_start as ⟨#Hcci, #Hcl, #Hstats, #Hos, #HosS, #Hdi, #HfInv, Hdh, Hcpm, #Harm, #HisNode, Hdrv, Hcfg, Hrun,
     #Hrec, #HmsInv, Hmeta, #Himg, Himage, #Hcert, Hwr, #Hcomp, #Hfz, #Hfro, #HsnLbM, HK, HA, #Hcs0,
     %Hcsm, #Hap, #Hca, %Hval, %HAok, #Hsend, %Hmd⟩
@@ -78,14 +78,14 @@ theorem newReplica.wp_proof (wp_run : Replica.run.spec (GF := GF) (hG := hG))
   -- the `dmu` names
   imod ghostVar_alloc (GF := GF) ((none : Option GName), S) with ⟨%γph, Hph⟩
   icases (ghostVar_split_half (GF := GF) γph 1 ((none : Option GName), S)).1 $$ Hph with ⟨Hph1, Hph2⟩
-  imod ghostVar_alloc (GF := GF) hs with ⟨%γcm, Hcm⟩
-  icases (ghostVar_split_half (GF := GF) γcm 1 hs).1 $$ Hcm with ⟨Hcm1, Hcm2⟩
+  imod ghostVar_alloc (GF := GF) hd with ⟨%γcm, Hcm⟩
+  icases (ghostVar_split_half (GF := GF) γcm 1 hd).1 $$ Hcm with ⟨Hcm1, Hcm2⟩
   imod mono_nat_own_alloc (GF := GF) l.length with ⟨%γic, Hic, #HicLb⟩
   imod mono_nat_own_alloc (GF := GF) (uint.nat M.snap.Metadata'.Index') with ⟨%γis, His, #HisLb⟩
   -- the image's hard state, `run`'s argument
   iunfold ownImage at Himage
   icases Himage with ⟨%hsp, %sp, %es, Hhs, #HhsO, Hsnap, #HsnapO, Hprev, HprevTerm, Hents, #HentsO,
-    %Hwf⟩
+    %Hwf, %Hnn⟩
   try wp_auto
   -- the channels
   wp_apply chan.wp_make1 (V := Unit) as %sc %γsc ⟨#Hsc, %_, Hsoc⟩
@@ -173,15 +173,15 @@ theorem newReplica.wp_proof (wp_run : Replica.run.spec (GF := GF) (hG := hG))
       simp only [named]
       iframe
       iframe HhsO HsnapO HentsO
-      ipureintro; exact Hwf
+      ipureintro; exact ⟨Hwf, Hnn⟩
     isplitl [Hmeta]
     · rw [HMhs]; iexact Hmeta
     isplitr
     · iexact Hfz
     isplitr
-    · ipureintro; left; exact Hlc
+    · ipureintro; omega
     isplitl [Hcm1]
-    · rw [HMhs]; iexact Hcm1
+    · iexists hd; iframe Hcm1; ipureintro; exact HMc
     isplitl [Hcpm]
     · iexists qc; iexact Hcpm
     iexists S, o, KdPhase.idle
@@ -189,7 +189,8 @@ theorem newReplica.wp_proof (wp_run : Replica.run.spec (GF := GF) (hG := hG))
     isplitr
     · ipureintro; exact Hok
     isplitr
-    · ipureintro; intro f' hf; rw [Ho f' hf]; exact Nat.le_refl _
+    · ipureintro; intro f' hf; rw [Ho f' hf]
+      exact ⟨Hok.1, Nat.le_refl _, Nat.le_refl _, Nat.le_refl _⟩
     simp only [kdPhaseInv]
     iframe Hph1
     ipureintro; exact Hholds
@@ -215,7 +216,7 @@ theorem newReplica.wp_proof (wp_run : Replica.run.spec (GF := GF) (hG := hG))
       hsp S m (W64 ap.length) rafted Hrafted (Or.inr rfl)
       $$ [$HR $Hsend $HhsO' Hdrv Hcfg Hrun1 kv1 HK1 applied1 HA1 cs1 index1 HrdP Hph2 Hcm2]
     · unfold runStart
-      iexists csp', mA, A
+      iexists csp', mA, A, hd
       iframe Hdrv Hcfg Hrun1 HrdP Hph2 Hcm2 HicLb
       isplitl [kv1 HK1 applied1 HA1 cs1 index1]
       · unfold repOwn
@@ -224,6 +225,8 @@ theorem newReplica.wp_proof (wp_run : Replica.run.spec (GF := GF) (hG := hG))
         iframe kv1 HK1 applied1 HA1 cs1 index1 Hap HcsO Hca
         ipureintro
         exact ⟨Hap61, Hval, HKfit, HAok, Hcsm, Hsz⟩
+      isplitr
+      · ipureintro; rw [← HMhs]; exact HMc.1
       isplitr
       · ipureintro; exact Hterm
       isplitr

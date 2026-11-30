@@ -1,0 +1,1 @@
+{"src": "traces/kills.ndjson.gz", "a": 7481, "mid": ["{\"boot\":\"1794544907740124582\",\"e\":\"rpc.send\",\"k\":7481,\"kind\":\"append\",\"node\":\"raft3\",\"peer\":\"raft1\",\"req\":{\"commit\":274,\"entries\":[{\"term\":11,\"type\":\"barrier\",\"value\":\"\"}],\"prevLogIndex\":274,\"prevLogTerm\":11,\"term\":11},\"seq\":277}"], "b": 7481, "c": 7780, "n": 7781, "op": "dup"}

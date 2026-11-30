@@ -1,0 +1,1 @@
+{"src": "traces/happy.ndjson.gz", "a": 1849, "mid": ["{\"boot\":\"1794544154513914289\",\"e\":\"rpc.recv\",\"k\":1850,\"kind\":\"timeoutnow\",\"node\":\"raft2\",\"req\":{\"commit\":0,\"entries\":[],\"prevLogIndex\":0,\"prevLogTerm\":0,\"term\":2},\"seq\":509,\"src\":\"raft1\"}"], "b": 1850, "c": 2149, "n": 2149, "op": "perturb"}

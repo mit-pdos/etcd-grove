@@ -1,0 +1,1 @@
+{"src": "traces/prevote.ndjson.gz", "a": 542, "mid": ["{\"boot\":\"1794618824499146992\",\"e\":\"rpc.return\",\"k\":543,\"kind\":\"heartbeat\",\"node\":\"raft3\",\"peer\":\"raft2\",\"req\":{\"commit\":0,\"entries\":[],\"prevLogIndex\":0,\"term\":3},\"resp\":{\"lastLog\":26,\"success\":true,\"term\":3},\"seq\":184}"], "b": 543, "c": 842, "n": 842, "op": "perturb"}

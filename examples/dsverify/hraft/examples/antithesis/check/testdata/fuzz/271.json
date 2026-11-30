@@ -1,0 +1,1 @@
+{"src": "traces/five.ndjson.gz", "a": 6765, "mid": ["{\"boot\":\"1794758367288849576\",\"e\":\"rpc.recv\",\"k\":6766,\"kind\":\"append\",\"node\":\"raft5\",\"req\":{\"commit\":199,\"entries\":[{\"term\":5,\"type\":\"barrier\",\"value\":\"\"}],\"prevLogIndex\":199,\"prevLogTerm\":5,\"term\":5},\"seq\":974}"], "b": 6766, "c": 7065, "n": 7065, "op": "perturb"}

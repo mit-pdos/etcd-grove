@@ -1,0 +1,1 @@
+{"src": "traces/kills.ndjson.gz", "a": 82, "mid": ["{\"boot\":\"1794544839646823325\",\"e\":\"rpc.send\",\"k\":83,\"kind\":\"timeoutnow\",\"node\":\"raft3\",\"peer\":\"raft1\",\"req\":{\"commit\":0,\"entries\":[],\"prevLogIndex\":0,\"prevLogTerm\":0,\"term\":2},\"seq\":39}"], "b": 83, "c": 382, "n": 382, "op": "perturb"}

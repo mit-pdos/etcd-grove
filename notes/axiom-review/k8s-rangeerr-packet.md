@@ -271,3 +271,126 @@ EXIT 0, worktree `wt/gap1-rangeerr/2026-11-28`); vocabulary diff (no statement c
 queue draft `/shared/tmp/gap1b/queue.md` (review link and approval in). Left: `etc/tcb-report.py --check` on fk-lean2
 (queued behind row3-integ's full build, `/shared/tmp/gap1b/tcb.log`; may need a full `lake build` of the
 worktree first, since only the cone was built), then fill the draft's TCB line. Compacted half: §7.5.
+
+### 7.7 The compacted half in form C1 (session GAP1-C, 2026-11-30, branch `gap1-compacted-c1/2026-11-30`)
+
+Approved by coordinator-E (#50 2026-11-30 00:34Z) to land on its own, under conditions: D2 proved in process
+first; a fresh `axiom`-skill re-review of the exact final text; the land post states the direction and the
+top-level theorems over `Serve_dist.wp_proof`; full gates. This section is the text to review.
+
+**D2, proved (no new trust).** `crev ≤ log.length - 1` at a failed range, from mvcc's API: `txn.reach_crev`
+(`txn/ApiLemmas.lean:36`, a theorem over `MvccReachable`: `-1 ≤ σ.crev ∧ σ.crev ≤ σ.rev`; the `compact` step
+needs `r ≤ σ.rev`, Go's `updateCompactRev` refusing `rev > currentRev`), at the state `σ` whose log
+`EtcdServer.Range`'s read returns (`srvApi.kvReadAtG`'s `Hσ`). Threaded, as a new pure conjunct
+`crev ≤ (log.length : Int) - 1` after `-1 ≤ crev`, through: the dispatch post in
+`EtcdServer__Range.lean` (both modes, `range_tail` and the auth-on `hDS`), `hlL` and
+`rangeErrOut_of_result`'s `hl`; `rangeErrAt` (`ReadOn.lean`, defs: the server spec's vocabulary, a stronger
+post); `rangeErrReply` (`KVService.lean`, defs: the in-process member specs' error facts, the caller's
+premise, so callers get more). No mvcc spec changes; no axiom touches `rangeErrAt`/`rangeErrReply`.
+
+**C1, before** (`lean` @ `035831ea2e`, `etcdRangeSpecV`, `Proof/go_etcd_io/etcd/client/v3/KVService.lean`):
+
+```lean
+    iprop((⌜v3rpc.rangeCheck o ≠ none⌝ -∗ □ ∀ d, Ψe d) ∗
+      (□ ∀ d, ⌜d ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ → Ψe d) ∗
+      ∃ Q : KVState → IProp GF, rangeUpdKV γk o Q ∗
+        ((∃ σ : KVState, □ Q σ ∗ ⌜(σ.rev : Int) < sint.Z o.base.rev⌝) -∗
+          Ψe go_etcd_io.etcd.cache.v3.futureRevDesc) ∗
+        ∀ m : RangeRespM, rangeStOkV o Q m -∗ Φ m)
+```
+
+**C1, after** (the review's C1 text, `notes/axiom-review/k8s-rangeerr-review.md` §"Compacted half"):
+
+```lean
+    iprop((⌜v3rpc.rangeCheck o ≠ none⌝ -∗ □ ∀ d, Ψe d) ∗
+      (□ ∀ d, ⌜d ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ →
+        ⌜d ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ → Ψe d) ∗
+      ∃ Q : KVState → IProp GF, rangeUpdKV γk o Q ∗
+        (((∃ σ : KVState, □ Q σ ∗ ⌜(σ.rev : Int) < sint.Z o.base.rev⌝) -∗
+            Ψe go_etcd_io.etcd.cache.v3.futureRevDesc) ∧
+          ((∃ (σ : KVState) (crev : Int), □ Q σ ∗
+              ⌜crev ≤ (σ.rev : Int) ∧ sint.Z o.base.rev ≤ (σ.rev : Int) ∧
+                sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) o.base.rev) < crev⌝) -∗
+            Ψe go_etcd_io.etcd.cache.v3.compactedDesc)) ∗
+        ∀ m : RangeRespM, rangeStOkV o Q m -∗ Φ m)
+```
+
+Three changes: the other-descriptions arm also excludes `compactedDesc`; the compacted arm (C1: non-strict
+`crev ≤ σ.rev`, `crev` existential, never `σ.compacted`); the future arm and the compacted arm joined by `∧`
+(alternatives, as `etcdRangeSpecEW`/`MW`), where the future arm was in `∗` with the success arm. No
+precondition: the arm has no premise of its own beyond the caller's `Q` (`rangeUpdKV`).
+
+**Direction: the axiom claims more.** The spec is what the caller hands the server: the caller now owes
+`Ψe compactedDesc` only given a fired read update at a state `σ` and a `crev ≤ σ.rev` with
+`o.rev ≤ σ.rev` and `rangeRev(σ.rev, o.rev) < crev` (equivalently `0 < o.rev < σ.rev` for some fired `σ`),
+where before it owed it unconditionally; and it owes one resource for both error arms (`∧`), where the future
+arm was separate (`∗`). Callers get more; `Serve_dist.wp_proof` (`ServeDist.lean`, the cross-machine member
+claim) claims more: that the remote member answers `ErrCompacted` on `KV/Range` only after such a read. In
+process the claim is proved: `rangeErrReply_compactedV` (`KVService.lean`, beside `rangeErrReply_futureV`, from
+D2 and `rangeCompactedAt_kvState`), used by `etcdRangeSpecV_E` and `etcdRangeSpecV_M` (`KVServiceV.lean`).
+`Serve_dist`'s docstring gains a paragraph on the compacted half; its statement text is unchanged (it names
+`etcdRangeSpecV`, whose body changes).
+
+**Go paths that answer `ErrCompacted` on `KV/Range`** (fork @ `18ab647b0`; for the re-review): only
+`rangeKeys` (`kvstore_txn.go:73-83`), after the future check, at `rangeRev(curRev, ro.Rev) < compactMainRev`;
+`compactMainRev ≤ curRev` during the read (`s.mu` shared from `Read` to `End`; `Compact` under `s.mu.Lock`, after
+`updateCompactRev` refused `rev > currentRev`; `restore` raises `currentRev`). A compaction racing the read: before
+`Read`'s snapshot it is seen whole (`crev ≤ curRev`), after it not at all. A pinned or past revision
+(`0 < ro.Rev < compactMainRev ≤ curRev`): the arm's premise holds at `σ` the state read, `crev` the compaction
+revision. Revision `≤ 0`: reads at `curRev ≥ compactMainRev`, never compacted (§7.3: 0 in 550,197 such reads).
+Go test: `examples/axiomcx/rangefuturerev/rangecompacted_test.go` (`TestCompactedStress`, §7.3), restored on this
+branch from `63b69b3165` (lean's merge of `gap1-compacted` had dropped it).
+
+**Downstream** (no statement change): the callers' preconditions `rangePre_V` (`KVService.lean`) and
+`kubernetes.rangePre_VF` (`KvGetFuture.lean`, the compacted arm discharged by `compactedDesc_ne_futureRevDesc`)
+re-proved; `kubernetes.rangeErrReply_future` and `rangeErrReply_futureV` take the new conjunct.
+
+### 7.8 START HERE (GAP1-C handoff, 2026-11-30, context limit)
+
+- Branch `gap1-compacted-c1/2026-11-30` (worktree `/shared/etcd-grove-gap1c`, Perennial f5be43244, manifest
+  `/shared/tmp/manifest-f5be.json`). All Lean of D2, C1 and the downstream re-proofs is written (§7.7 lists it);
+  the C1 before/after text and the direction are in §7.7; the land-request draft is `/shared/tmp/gap1c/queue.md`.
+- Build: the 43 library leaves of `ReadOn.lean`/`KVService.lean` (`/shared/tmp/gap1c/leaves-all.txt`), log
+  `/shared/tmp/gap1c/b2.log`. If it was not green when the session ended, the uncommitted work is the patch
+  `/shared/tmp/gap1c/wip.patch` (apply with `git apply`): fix the first error (`etc/lean-check.py
+  --packages=/shared/tmp/manifest-f5be.json FILE`), rebuild the leaves, commit.
+- Touched: `EtcdServer__Range.lean` (D2 conjunct, `refine … rotate_left`), `ReadOn.lean` (`rangeErrAt`),
+  `KVService.lean` (`rangeErrReply`, `rangeCompactedAt_kvState`, `rangeErrReply_compactedV`, `etcdRangeSpecV`,
+  `etcdRangeSpecV_E`, `rangePre_V`), `KVServiceV.lean` (`etcdRangeSpecV_M`), `kubernetes/Defs.lean`,
+  `kubernetes/KvGetFuture.lean` (`rangePre_VF`), `ServeDist.lean` (docstring only), the Go test restored.
+- Next: green build; the coordinator arranges the fresh `axiom`-skill re-review of §7.7's text; fill the draft's
+  FILL lines (k8s roots from `etc/tcb-report.py --roots`); full gates; land-queue.
+
+### 7.9 Re-review of form C1 (2026-11-30) and what followed (agent GAP1-D)
+
+**Verdict: SOUND WITH FIXES** (fresh `axiom`-skill reviewer for etcd-grove-03, read-only, of `344970351a`;
+report `/shared/tmp/gap1c-review/review.md`, Go tests `/shared/tmp/gap1c-review/boundary_test.go`, output
+`test-output.txt` there). Every Go path answering `ErrCompacted` on `KV/Range` (only `rangeKeys`, under `s.mu`,
+`compactMainRev ≤ curRev`: revision 0, pinned revisions, racing compactions, serializable reads, lagging
+followers, pagination, restore after a tombstone) lies inside the arm; the arm is precondition-free; the `∧` of
+the two error arms is sound (one error per call). Its Go tests: `TestBoundary` (the strict boundary is exact:
+`o.rev = σ.rev = crev` is not compacted, `R-1` is) and `TestStrictRace` (25 s, 94,367 ok, 3 compacted at `ask`,
+each followed by a linearizable read with header `> ask`; 0 compacted at revision 0), both PASS.
+
+**F1 (precision, safe direction).** `W64 (σ.rev : Int)` wraps for `σ.rev ≥ 2^63`: with `σ.rev = 2^63`, `crev = 0`
+the premise holds for every `o` (for `o.rev ≤ 0`, `sint.Z (rangeRev (W64 2^63) o.rev) = -2^63 < 0`), so for
+`Q = True` (forced for serializable) the arm is vacuous: the caller owes `Ψe compactedDesc` unconditionally. The
+axiom then claims less, not more: no false triple follows. But the docstrings' "never at revision 0" was false of
+the Lean text there. With a linearized `kvReadAu`, the caller can put `kvRoom σ` (from `kvAu`'s commit,
+`InvRequest.lean:1088-1090`) into `Q` and exclude the wrap, so K8-5's linearizable need stays derivable.
+
+**The reviewer's alternative (offered to coordinator-E, not applied)**: the wrap-free premise
+`0 < sint.Z o.base.rev ∧ sint.Z o.base.rev < crev ∧ crev ≤ (σ.rev : Int)` (or the current form plus
+`σ.rev < 2^63`): the axiom would claim slightly more (true of Go: `ro.Rev ≤ 0` reads at `curRev ≥ compactMainRev`,
+`curRev` a positive `int64`; provable in process, `rangeCompactedAt_kvState` has `l.length + 3 ≤ 2^63`), and
+"never at revision 0" would hold for every `Q`. Also noted: `sint.Z o.base.rev ≤ σ.rev` is redundant without wrap.
+
+**Decided by etcd-grove-03 (2026-11-30): no trusted-text change.** Done on the branch: (1) the two docstrings
+(`etcdRangeSpecV`'s in `KVService.lean`, the C1 paragraph of `Serve_dist.wp_proof`'s in `ServeDist.lean`) say the
+arm excludes revision 0 only when the fired state's revision is below `2^63` (e.g. `Q` carrying `kvRoom σ`),
+citing F1; the Lean text outside docstrings is byte-identical (checked by comparing both files with the doc
+comments removed). (2) `TestCompactedStress`'s racing check is strict (refuted iff the linearizable read after the
+error has header `≤ ask`), as C1's `o.rev < σ.rev` (the reviewer's fix 3).
+Run (60 s, 3-member cluster, 27 partitions, 25 restarts, 1324 compactions; log `/shared/tmp/gap1c/compacted-stress.log`):
+PASS; revision 0: 231,399 linearizable and 116,133 serializable ok, 0 compacted; just above the committed
+revision: 3 compacted, 0 refuted under the strict check; positive control 32,381 compacted.

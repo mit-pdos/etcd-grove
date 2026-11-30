@@ -224,6 +224,9 @@ importable Proof.go_etcd_io.raft.v3.ClusterAllocRun
 # (2026-11-26) the restart over the sealed RawNode at a mode (NewRawNode.restartAtApiSpec)
 importable Proof.go_etcd_io.raft.v3.RawNodeStartApi
 importable Proof.go_etcd_io.raft.v3.Protocol.Enter
+# (2026-11-29, #66) the cut laws, which the node API's implementation states readyEnterAt over
+importable Proof.go_etcd_io.raft.v3.Protocol.EnterCut
+importable Proof.go_etcd_io.raft.v3.Protocol.EnterCutLaws
 importable Proof.go_etcd_io.raft.v3.Protocol.RnMode
 importable Spec.go_etcd_io.raft.v3.RawNode__Campaign
 importable Spec.go_etcd_io.raft.v3.raft__appendEntry

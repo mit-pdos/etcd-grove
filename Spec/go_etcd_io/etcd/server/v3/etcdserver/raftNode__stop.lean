@@ -31,7 +31,7 @@ the WAL with its token (`rnWalTokA`, for `onStop`'s `Close`), with the claim on 
 apply side's token at the committed log `A` handed to it (`rnApplyTok`, `run`'s once the scheduler
 has run every job), giving back what the loop's `onStop` left: the node's id vacant (`node.Stop`'s
 `nodeVacant`), its durable state `S` (`raftState`) and the WAL closed with records `σ` holding it
-(`StorageHolds`, R2b-1: the loop's `Save` moves the records to the entered state; the stop is at an
+(`StorageHoldsHF`, R2b-1: the loop's `Save` moves the records to the entered state; the stop is at an
 idle loop, where they hold the node's durable state), between the WAL's snapshot
 record and its stored commit the log handed to the apply thread (R2b-1: every snapshot record is
 of an index the apply thread was handed, and the loop saves a `Ready`'s hard state after handing
@@ -52,7 +52,7 @@ abbrev raftNode.stop.spec : Prop :=
     (App (Val (r @!! go.GoType.PointerType raftNode.ty @!! go!"stop")) (Val #()))
   {{ RET #(); (∃ x, nodeVacantA γ.node.cl γ.id x) ∗
       ∃ (S : RaftState) (σ : StorContents), raftState γ.node.cl γ.id S ∗ rnWalClosed γ r σ ∗
-        ⌜StorageHolds S σ ∧ σ.b ≤ (γ.pre ++ A).length ∧ (γ.pre ++ A).length ≤ σ.commit ∧
+        ⌜StorageHoldsHF S σ ∧ σ.b ≤ (γ.pre ++ A).length ∧ (γ.pre ++ A).length ≤ σ.commit ∧
           -- (S1, r2db §4.1) the restart point's backend log at or below the stored commit (the
           -- loop's fact `commit0 ≤ p.Commit'` with the restart data's `|a0| ≤ commit0`)
           γ.a0.length ≤ σ.commit⌝ ∗

@@ -71,6 +71,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --tracecheck > Proof/github_com/mit_pdos/etcd_grove/examples/raft/tracecheck/etcdraft/Link.lean
        etc/gen-link.py --antcheck > Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/check/Link.lean
        etc/gen-link.py --antithesis > Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/Link.lean
+       etc/gen-link.py --hraft-check > Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/check/Link.lean
        etc/gen-link.py --walfs > Proof/go_etcd_io/etcd/server/v3/storage/wal/Link.lean
        etc/gen-link.py --durable > WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/lib/durable/Link.lean
        etc/gen-link.py --wal-tester > WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/Link.lean
@@ -194,6 +195,9 @@ and `Result.TLCOK`'s results from it.
 `--antcheck` links the proofs of Antithesis's model's checker (`examples/raft/antithesis/check`,
 #33 S3b, `notes/antithesis-check-design.md` §10), from etc/link-lean-first-antcheck.txt: every
 callee is in the package.
+`--hraft-check` links the proofs of the checker of Antithesis's model of hashicorp raft
+(`examples/dsverify/hraft/examples/antithesis/check`, #68 H1, `notes/hraft-antithesis-plan.md`) in
+the part `Dsverify/`, from etc/link-lean-first-hraft-check.txt: every callee is in the package.
 `--antithesis` links the Antithesis harness's proofs (`examples/raft/antithesis`, #33 S4,
 `notes/antithesis-s4-design.md`), from etc/link-lean-first-antithesis.txt: the checker's results
 (`@`, `--antcheck`'s Link), raft's storage and getters (`@`), Perennial's `sync`, `time` and
@@ -597,6 +601,14 @@ LEAN_FIRST = {
                    "github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions",
                    "The proofs of the checker of Antithesis's model of raft (`examples/raft/antithesis/"
                    "check`, the Go transcription of `EtcdRaft.tla` and `EtcdBinding.tla`)", [""]),
+    # (#68 H1) the checker of Antithesis's model of hashicorp raft (examples/dsverify/hraft/examples/
+    # antithesis/check, the part Dsverify/): every proof over its callees', all in the package
+    "--hraft-check": ("link-lean-first-hraft-check.txt",
+                      "github_com.hashicorp.raft.examples.antithesis.check",
+                      "github_com.hashicorp.raft.examples.antithesis.check.Assumptions",
+                      "The proofs of the checker of Antithesis's model of hashicorp raft (`examples/"
+                      "antithesis/check` of the hraft fork, the Go transcription of `HashicorpRaft.tla` and "
+                      "`RaftBinding.tla`; `Dsverify/`)", ["Dsverify"]),
     # the Antithesis harness (examples/raft/antithesis, #33 S4): over the checker's results, raft's
     # and Perennial's
     "--antithesis": ("link-lean-first-antithesis.txt",
