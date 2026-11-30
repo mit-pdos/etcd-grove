@@ -35,7 +35,59 @@ Kept by a round (`KeyHistV_cas`, `C ↦ rev :: C`): a lost round is the identity
 `σ.commit [put k (fmtInt rev) 0]`, whose view's key value is `fmtInt rev` (`casTxn_win_value`, `keyValue_view`) and
 whose history is `pfxChs σ ++ chsFrom … [[put …]]` (`chsFrom_append`), the new entry's only change that put.
 
-## START HERE (K11-3 handoff, 2026-11-30)
+## START HERE (K11-4 handoff, 2026-11-30)
+
+- Done: `Sample.spec` and its proof (`Spec/.../compactor/Sample.lean`, `Proof/.../compactor/Sample.lean`), commit
+  805e9a90a5. Checks (`lean-check -a`, kernel on, 0 errors, no sorry); `LogDefs` gains `MonoFrom.mono`/`.snoc`.
+  - Spec: pre `clientKvOkNR cl γk ∗ cmpShare γkS γ ∗ kvInv γr γkS ∗ isCompactor c cl' γkS (fun _ => True) γc ∗
+    compactRevLb γc 0`, `kvSame γk γkS` (as `WriterAt`: client at a member's names, share at the cluster's); post
+    `∃ m, logAt v m ∗ ⌜LogOk m⌝`. Callees: `CompactRevision`, `Stop`, `Background`, `WithTimeoutBackground`,
+    `ErrAny`, `kv.Get.spec` (no ParseInt: `Sample` compares nothing).
+  - Proof-local helpers (proof tier, names unique in `k8s_compactor`): `kvReadAu_same` (read update across
+    `kvSame`), `wp_cliGetNR` (the client's `Get` with no options through `kv.Get.spec` at `dup = false`, post as
+    `client_Get_st`'s), `LogM.ofLog`/`logAt_ofLog`, `Sample.len_pos(_nat)`.
+- Next: the Link plan below ("K12: linking WriterAt, CheckLog, Sample"), starting with its step 0 (`NewOwn`/`NewShared`
+  specs, the one K11-2 item not done) and step 1 (`clientKvOkNR_of_kvClientAt`).
+
+## K12: linking WriterAt, CheckLog, Sample (plan, K11-4; no Lean yet)
+
+No generated `Link.lean` covers `k8s/dist` or the compactor package's export.go: both link by hand in `*Linked.lean`
+modules (linking tier by name), as `compactor/MainLinked.lean` and `dist/RunStoreLinked.lean` do.
+
+0. **`NewOwn.spec`/`NewShared.spec`** (`compactor/export.go`'s wrappers, design table row K11-2, not done): from
+   `k8s.NewCompactor.spec`/`k8s.StartCompactorPerEndpoint.spec` (as `apiserver.lean` calls them), post the
+   interface value `interface.mkOk (PointerType etcd3.compactor.ty) #c` with `isCompactor c cl γk (fun _ => True)
+   γc ∗ compactRevLb γc 0`, what `Sample.spec` takes. Spec/Proof pair each under `compactor/`; the shared arm's
+   registry claims (`epOf`, from the machine's `regAuth`) as `apiserver.lean` threads them.
+1. **`clientKvOkNR_of_kvClientAt`** (defs, `dist/CmpInv.lean` beside `clientKvOkNR`): `Γ.auth = false →
+   kvClientAt cl api eps V Γ ⊢ clientKvOkNR cl Γ.kv` (the field from `kvClientAt`'s third conjunct,
+   `isKv_of_kvClientAt`). With it, `CompactorNode`'s arms meet `WriterAt`/`Sample` at `γk = γkS = Γ.kv`
+   (`kvSame_refl`).
+2. **`compactor/DistLinked.lean`** (new, linking tier by its name; imports `WriterAt`, `CheckLog`, `Sample`, the
+   NewOwn/NewShared proofs, `etcd3/Link`, `client/v3/Link`, `ClientPutGet`, `strconv.{Itoa,ParseInt}`, `time.Link`):
+   - `k8s_compactor.wp_WriterAt := WriterAt.wp_proof context.wp_Background context.WithTimeoutBackground.wp_proof
+     context.wp_ErrAny strconv.Itoa.wp_proof client.client_Put_kv_law_holds` (`wp_writer`'s callees);
+   - `k8s_compactor.wp_CheckLog := CheckLog.wp_proof strconv.ParseInt.wp_proof`;
+   - `k8s_compactor.wp_Sample := Sample.wp_proof k8s.compactor.wp_CompactRevision k8s.compactor.wp_Stop
+     context.wp_Background context.WithTimeoutBackground.wp_proof context.wp_ErrAny v3.kv.wp_Get`
+     (`client/v3/Link.lean:983`, needs `[HasExt reflectExt]`);
+   - `wp_NewOwn`, `wp_NewShared` over `k8s.wp_NewCompactor`, `k8s.wp_StartCompactorPerEndpoint`.
+   To check when writing it: the instances the three proofs' sections take (`HasExt idIssueExt`,
+   `k8s.CompactorRegistry`, `compactor.Assumptions`, `sync.Assumptions`, `raft.v3.Assumptions`, `v3rpc.Assumptions`)
+   are all in the dist assembly's context (K12 S8; `RunStoreLinked.lean`'s variable list is the model: it has
+   `v3rpc`/`client` but no `compactor.Assumptions`, so S8 adds it).
+3. **K12 S7 proofs take the specs, not the linked theorems** (import tiers): `CompactorNode.wp_proof` takes
+   `WriterAt.spec`, `Sample.spec`, `NewOwn.spec`, `NewShared.spec` (and `ConnectRetry.spec`, `remote.Serve.spec`,
+   `CallAll`'s); `RunCompactor.wp_proof` takes `CheckLog.spec`. The service's `Q i o := ⌜∀ l ∈ o, LogOk l⌝`
+   (design §4.1) is what `Sample`'s post gives per log; `Wc.ovAt v o` must carry `logAt` of each element of the
+   `[]comp.Log` (the decoded slice, `DecOut`), so `CheckLog.spec`'s `logAt v m` comes from the codec's decode spec
+   (`compactorCodec.spec`, K12) and `LogOk m` from `Q`.
+4. **S8** (`dist/CompactorLinked.lean` or the dist `Results`): `wp_CompactorNode := CompactorNode.wp_proof
+   k8s_compactor.wp_WriterAt k8s_compactor.wp_Sample wp_NewOwn wp_NewShared …`, `wp_RunCompactor :=
+   RunCompactor.wp_proof k8s_compactor.wp_CheckLog …`; then `MainReady`/`NodeMain`'s `cN`/`cO` hypotheses.
+- Trust: none of this adds an axiom; `etc/tcb-report.py --check` should be unchanged until S8 links into a result.
+
+## K11-3 handoff (superseded by K11-4, 2026-11-30)
 
 - Merged k12a at its green `807d11615b` (K10-21: R-a receipts in `kvPfxInvP`, `au1H`/`readAuH`, `kInvD`'s bound):
   merge commit `9bdb4a09ea`, no conflicts; rebuild of K10-20's 11 leaves: see "Builds" below.
