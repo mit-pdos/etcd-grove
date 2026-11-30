@@ -67,7 +67,7 @@ theorem tt_isTransport
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗
       isTT tt t tc γa inner snapP wa W C ch ∗ txLaws tc wa ⊢
       isTransport (interface.mk (go.GoType.PointerType tracedTransport.ty) #tt) tc.γ tc.rc.hk snapP tc.i ch tc.rc.pvd
-        (github_com.hashicorp.raft.cidxProv tc.γ tc.rc tc.i) := by
+        (github_com.hashicorp.raft.cidxProvLe tc.γ tc.rc tc.i) := by
   iintro ⟨#Hpkg, #Htt, #Hl⟩
   ihave #Htt' := Htt
   iunfold isTT at Htt'

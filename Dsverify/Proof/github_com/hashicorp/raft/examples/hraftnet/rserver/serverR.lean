@@ -676,7 +676,7 @@ theorem serverR.wp_proof
       ⟨Disk.ty.PointerType, #dp⟩ ⟨Snaps.ty.PointerType, #sp⟩ ⟨rpctransport.Transport.ty.PointerType, #tr⟩ rpcCh
       (K.γs n) (sidOf (W64 (j : Int))) (rcOf K n g gs alb rg.dn) (interface.mkOk errors.errorString.ty.PointerType #eofl)
       X t
-  ihave #HT := HT $$ %(github_com.hashicorp.raft.cidxProv (K.γs n) (rcOf K n g gs alb rg.dn) (sidOf (W64 (j : Int))))
+  ihave #HT := HT $$ %(github_com.hashicorp.raft.cidxProvLe (K.γs n) (rcOf K n g gs alb rg.dn) (sidOf (W64 (j : Int))))
   simp only [rcOf] at hNR ⊢
   ihave #Hsnn : github_com.hashicorp.raft.snapNone (GF := GF) (snapsOwn gs) github_com.hashicorp.raft.RaftHooks.trivial.noSnap $$ []
   · rw [show (github_com.hashicorp.raft.RaftHooks.trivial (GF := GF)).noSnap = false from rfl]

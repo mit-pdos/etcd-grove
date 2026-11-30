@@ -110,6 +110,123 @@ theorem accOk_sendAe (cfg : HraftCheck.Config) (i j : SID) (v : NodeV) (kind : S
   fun S σ V hS hP hR hi hV htok hA =>
     accOk_sendAppend simLaws.sendAppend cfg i j v kind T prev pt ents lci hji hk S σ V hS hP hR hi hV htok hA.2
 
+
+/-- `SendAeA` survives the history's growth. -/
+theorem SendAeA.growsH {i j : SID} {T prev pt : Nat} {ents : RLog} {lci : Nat} {σ σ' : PState}
+    (h : SendAeA i j T prev pt ents lci σ) (hg : GrowsH σ σ') : SendAeA i j T prev pt ents lci σ' := by
+  obtain ⟨hi, hj, hl, hae, hcd⟩ := h
+  have hg' := hg
+  obtain ⟨hs, _, hlg, _, _, _, _, _, _, _, hdur, _⟩ := hg
+  exact ⟨by rw [hs]; exact hi, by rw [hs]; exact hj, hlg _ _ hl, AEok_growsH hg' hae,
+    Nat.le_trans hcd (hdur i hi)⟩
+
+/-! ### Why a sent commit index is accepted (helper mx)
+
+`sim_sendAppend` takes the commit index `lci` recorded (`RecOk`: `0`, or `Tok.recd`), or a leader commit of a
+term `T' ≤ T` (`LedOk`). From raft's provenance `cidxProvLe` (the transport's premise): `0`; a leader commit
+(`cidxLead`), whose quorum's acks (`matchJ`'s, the responders' `respTok`) are tokens; a follower commit, whose
+record is `AeFolH`'s. (The boot case is refuted: the tracer's `boot` hook is `False`.) -/
+
+/-- The case of a sent commit index. -/
+inductive AeWhy where
+  | recd
+  | zeroC
+  | led (T' : Nat) (Q : List (SID × Nat))
+
+/-- The tokens of a case: the record, nothing, the quorum's acks. -/
+def AeWhy.toks (i : SID) (T lci : Nat) : AeWhy → List Tok
+  | .recd => [.recd T lci]
+  | .zeroC => []
+  | .led T' Q => Q.map (fun jm => .fact (ackFactOf jm.1 i T' jm.2))
+
+/-- The protocol premise of a case. -/
+def AeWhy.A (i : SID) (T lci : Nat) : AeWhy → PState → Prop
+  | .recd => fun _ => True
+  | .zeroC => fun _ => lci = 0
+  | .led T' Q => fun σ => T' ≤ T ∧ Q ≠ [] ∧ LedA i T' lci Q σ
+
+theorem AeWhy.A_growsH {i : SID} {T lci : Nat} {σ σ' : PState} (w : AeWhy) (h : w.A i T lci σ)
+    (hg : GrowsH σ σ') : w.A i T lci σ' := by
+  cases w with
+  | recd => trivial
+  | zeroC => exact h
+  | led T' Q => exact ⟨h.1, h.2.1, LedA.growsH h.2.2 hg⟩
+
+/-- An ack's token says its leader's leadership is reported. -/
+theorem ackTok_leader {S : State} {j i : SID} {T m : Nat} (h : TokOk S (.fact (ackFactOf j i T m))) :
+    TokOk S (.leader (nameOf i) T) := by
+  unfold TokOk at h
+  simp only [ackFactOf] at h
+  rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide)] at h
+  simp only [ite_true] at h
+  exact h.1
+
+/-- `LedOk` from a nonempty quorum's acks (the first ack gives the leadership). -/
+theorem ledOk_acks {S : State} {σ : PState} {i : SID} {T c : Nat} {Q : List (SID × Nat)}
+    (ht : ∀ jm ∈ Q, TokOk S (.fact (ackFactOf jm.1 i T jm.2))) (hQ : Q ≠ []) (hA : LedA i T c Q σ) :
+    LedOk S σ i T c := by
+  apply ledOk_of _ hA
+  intro t ht'
+  unfold ledToks at ht'
+  rcases List.mem_cons.mp ht' with h | h
+  · subst h
+    obtain ⟨jm, Q', rfl⟩ := List.exists_cons_of_ne_nil hQ
+    exact ackTok_leader (ht jm List.mem_cons_self)
+  · obtain ⟨jm, hjm, rfl⟩ := List.mem_map.mp h
+    exact ht jm hjm
+
+/-- **rpc.send, an append or heartbeat, by the case of its commit index** (`sim_sendAppend.law`). -/
+theorem accOk_sendAeW (cfg : HraftCheck.Config) (i j : SID) (v : NodeV) (kind : Str) (T prev pt : Nat)
+    (ents : RLog) (lci : Nat) (w : AeWhy) (hji : j ≠ i) (hk : kind = go!"append" ∨ kind = go!"heartbeat") :
+    AccOk cfg i v (atNode (nameOf i) (evSend kind (nameOf j) (aeReqOf T prev pt ents lci))) v
+      (.ready (nameOf i) :: .leader (nameOf i) T :: w.toks i T lci) [.recd T lci]
+      (fun σ => SendAeA i j T prev pt ents lci σ ∧ w.A i T lci σ) := by
+  intro S σ V hS hP hR hi hV htok hA
+  subst hV
+  obtain ⟨⟨-, hj, hl, hae, hcd⟩, hw⟩ := hA
+  have hwt : ∀ t ∈ w.toks i T lci, TokOk S t :=
+    fun t ht => htok t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht))
+  have hwhy : S.over T = true ∨ RecOk S T lci ∨ ∃ T', T' ≤ T ∧ LedOk S σ i T' lci := by
+    cases w with
+    | recd =>
+      rcases hwt (.recd T lci) (by simp [AeWhy.toks]) with h1 | h1
+      · exact Or.inl h1
+      · exact Or.inr (Or.inl (RecI.recOk h1))
+    | zeroC => exact Or.inr (Or.inl (Or.inl hw))
+    | led T' Q =>
+      refine Or.inr (Or.inr ⟨T', hw.1, ledOk_acks (fun jm hjm => hwt _ ?_) hw.2.1 hw.2.2⟩)
+      exact List.mem_map.mpr ⟨jm, hjm, rfl⟩
+  obtain ⟨S', hT, hS', hpost⟩ := simLaws.sendAppend cfg S σ V i j kind T prev pt ents lci hS hP hi
+    (htok (.ready (nameOf i)) (by simp)) hj hji hk (htok (.leader (nameOf i) T) (by simp)) hl hae hcd hwhy
+  refine ⟨S', hT, by rw [HraftAnt.upd_self]; exact hS', ?_⟩
+  intro t ht
+  simp only [List.mem_singleton] at ht
+  subst ht
+  rcases hpost with h1 | h1
+  · exact Or.inl h1
+  · exact Or.inr (RecOk.recI h1)
+
+theorem aStable_sendAeW (i j : SID) (v : NodeV) (T prev pt : Nat) (ents : RLog) (lci : Nat) (w : AeWhy) :
+    AStableT i v (fun σ => SendAeA i j T prev pt ents lci σ ∧ w.A i T lci σ) :=
+  fun _ _ h hg _ _ => ⟨SendAeA.growsH h.1 hg, w.A_growsH h.2 hg⟩
+
+/-- A nodup list but one element. -/
+theorem length_le_filter_ne (Q : List SID) (i : SID) (h : Q.Nodup) :
+    Q.length ≤ (Q.filter (fun x => x ≠ i)).length + 1 := by
+  induction Q with
+  | nil => simp
+  | cons j Q ih =>
+    rw [List.nodup_cons] at h
+    by_cases hji : j = i
+    · subst hji
+      have : Q.filter (fun x => x ≠ j) = Q :=
+        List.filter_eq_self.2 (fun x hx => by simp only [ne_eq, decide_eq_true_eq]; exact fun e => h.1 (e ▸ hx))
+      rw [List.filter_cons_of_neg (by simp), this, List.length_cons]
+      omega
+    · have := ih h.2
+      rw [List.filter_cons_of_pos (by simpa using hji), List.length_cons, List.length_cons]
+      omega
+
 end pure
 
 /-! ## The hypothesis -/
@@ -120,17 +237,80 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **(hypothesis) The tracer's tokens for an AppendEntries the node `i` sends** as the leader of `T` with the
-commit index `lci` (raft's premise `aeOwnP`: the request its own, `leaderIs`, `lci`'s provenance `cidxProv`): `i`'s
+commit index `lci` (raft's premise `aeOwnP`: the request its own, `leaderIs`, `lci`'s provenance `cidxProvLe`): `i`'s
 leadership of `T` reported (`Tok.leader`: helper la's route, a hook carrying the leader report's token to the
 replication; **as stated it is false between the election and the leader report**, when no request is sent:
-the hook will replace `leaderIs` here), its term token, and the commit's record (`Tok.recd T lci`, from `lci`'s
-provenance: notes §8, "Helper ae"). -/
+the hook will replace `leaderIs` here) and its term token. (Helper mx: the commit's record is no longer here:
+`ant_aeWhy` proves it from `lci`'s provenance, but the follower case, `AeFolH`.) -/
 def AeSendH (ac : AntCtx GF) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(□ ∀ (T lci : Nat), gprot.leaderIs ac.γg T i -∗ cidxProv ac.γg rc i lci -∗
-    |={⊤}=> tokF ac.γ (.leader (nameOf i) (T : Int)) ∗ tokF ac.γ (.term (nameOf i) (T : Int)) ∗
-      tokF ac.γ (.recd (T : Int) (lci : Int)))
+  iprop(□ ∀ (T lci : Nat), gprot.leaderIs ac.γg T i -∗ cidxProvLe ac.γg rc i T lci -∗
+    |={⊤}=> tokF ac.γ (.leader (nameOf i) (T : Int)) ∗ tokF ac.γ (.term (nameOf i) (T : Int)))
+
+/-- **(hypothesis, helper mx) The record of a follower commit index the leader `i` of `T` sends** (`cidxFol`: `i`
+set it as a follower, before leading `T`): `Tok.recd T lci`. What is left of `AeSendH`'s former `Tok.recd` (notes
+§8, "Helper mx": it needs a Sim-side invariant, a node's commit index recorded at its term, and the tokens that
+reach it). -/
+def AeFolH (ac : AntCtx GF) (rc : RCtx GF) (i : SID) : IProp GF :=
+  iprop(□ ∀ (T lci : Nat), gprot.leaderIs ac.γg T i -∗ gprot.durLb ac.γg i lci -∗ cidxFol ac.γg rc i lci -∗
+    |={⊤}=> tokF ac.γ (.recd (T : Int) (lci : Int)))
+
+instance AeFolH_persistent ac rc i : Persistent (AeFolH (GF := GF) ac rc i) := by unfold AeFolH; infer_instance
 
 instance AeSendH_persistent ac rc i : Persistent (AeSendH (GF := GF) ac rc i) := by unfold AeSendH; infer_instance
+
+/-- (helper mx) A list's tokens, two lists'. -/
+theorem tokSet_app (γ : AntNames) (l1 l2 : List Tok) :
+    tokSet (GF := GF) γ l1 ∗ tokSet γ l2 ⊢ tokSet γ (l1 ++ l2) := by
+  unfold tokSet
+  iintro ⟨#H1, #H2⟩ !> %t %ht
+  rcases List.mem_append.mp ht with h | h
+  · iapply H1; ipureintro; exact h
+  · iapply H2; ipureintro; exact h
+
+/-- (helper mx) **A leader commit's quorum, as ack tokens**: with the tracer's response hook and `noSnap`, each
+member of `ledCommit`'s quorum but the leader acknowledged at least `c`, by its success response (`matchJ`'s
+second case; its install case needs a snapshot, its first is the leader). -/
+theorem matchJ_acks (γ : AntNames) (γg : gprot.GNames) (rc : RCtx GF) (i : SID) (T c : Nat)
+    (hresp : ∀ j m ok rt, rc.hk.net.resp j m ok rt = respTok γ j m ok) (hns : rc.hk.noSnap = true) :
+    ∀ Q : List SID, ([∗list] j ∈ Q, ∃ m : Nat, ⌜c ≤ m⌝ ∗ matchJ γg rc i j T m) ⊢
+      ∃ Q' : List (SID × Nat), ⌜Q'.map Prod.fst = Q.filter (fun x => x ≠ i) ∧ ∀ jm ∈ Q', c ≤ jm.2⌝ ∗
+        tokSet γ (Q'.map (fun jm => Tok.fact (ackFactOf jm.1 i T jm.2)))
+  | [] => by
+    iintro -
+    iexists []
+    isplitr; · ipureintro; simp
+    iapply tokSet_sub γ [] _ (by simp)
+    iapply tokSet_nil
+  | j :: Q => by
+    refine BigSepL.bigSepL_cons.1.trans ?_
+    iintro ⟨⟨%m, %hm, #Hj⟩, H⟩
+    ihave ⟨%Q', %hQ', #Hts⟩ := matchJ_acks γ γg rc i T c hresp hns Q $$ H
+    by_cases hji : j = i
+    · iexists Q'
+      isplitr
+      · ipureintro; exact ⟨by simp [hji, hQ'.1], hQ'.2⟩
+      iexact Hts
+    · unfold matchJ
+      icases Hj with (⟨%h, -⟩ | ⟨-, %prev, %pt, %ents, %lci, %rt, %hm', #Hr⟩ | ⟨%h, -⟩)
+      · exact absurd h hji
+      · subst hm'
+        iexists (j, prev + ents.length) :: Q'
+        isplitr
+        · ipureintro
+          refine ⟨by simp [hji, hQ'.1], fun jm hjm => ?_⟩
+          rcases List.mem_cons.mp hjm with e | e
+          · subst e; exact hm
+          · exact hQ'.2 jm e
+        iapply tokSet_sub γ (Tok.fact (ackFactOf j i T (prev + ents.length)) ::
+          Q'.map (fun jm => Tok.fact (ackFactOf jm.1 i T jm.2))) _ (by intro t ht; simpa using ht)
+        iapply tokSet_cons
+        iframe Hts
+        have hr : rc.hk.net.resp j (.ae i T prev pt ents lci) true rt ⊢
+            tokF γ (.fact (ackFactOf j i T (prev + ents.length))) := by
+          rw [hresp]; simp only [respTok]; exact .rfl
+        iapply hr
+        iexact Hr
+      · rw [hns] at h; cases h
 
 theorem antWa_ae_ack (γ : AntNames) (j i : SID) (T prev pt : Nat) (ents : RLog) (lci rt : Nat) :
     (antWa (GF := GF) γ j).resp (.ae i T prev pt ents lci) true rt ⊢
@@ -152,12 +332,82 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Ass
 variable [rsem : github_com.hashicorp.raft.Assumptions]
 variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
+/-- (helper mx) **The case of a sent commit index, from its provenance** (`cidxProvLe`, raft's transport premise):
+`0` (`zeroC`); a leader commit of `T' ≤ T` (`led`: the quorum's acks, `matchJ_acks`, against a state later than `σ1`,
+`gprot.ledCommit_get`; the quorum but the leader is not empty, with at least two servers); a follower commit (`recd`,
+`AeFolH`); a commit index restored at boot is refuted (the tracer's `boot` hook, `hboot`). -/
+theorem ant_aeWhy (ac : AntCtx GF) (rc : RCtx GF) (i : SID) (T lci : Nat) (σ1 : PState)
+    (hresp : ∀ j m ok rt, rc.hk.net.resp j m ok rt = respTok ac.γ j m ok) (hns : rc.hk.noSnap = true)
+    (hboot : ∀ c, rc.hk.commit.boot c ⊢ iprop(False)) (hn : 2 ≤ ac.γg.srvs.length) :
+    gprot.Inv ac.γg ∗ gprot.psLb ac.γg σ1 ∗ AeFolH ac rc i ∗ gprot.leaderIs ac.γg T i ∗
+        cidxProvLe ac.γg rc i T lci ⊢
+      |={⊤}=> ∃ (w : AeWhy) (σ2 : PState), ⌜GrowsH σ1 σ2 ∧ w.A i T lci σ2⌝ ∗ tokSet ac.γ (w.toks i T lci) ∗
+        gprot.psLb ac.γg σ2 := by
+  iintro ⟨#Hg, #H1, #Hfol, #Hl, #Hc⟩
+  iunfold cidxProvLe at Hc
+  icases Hc with (%h0 | ⟨#Hd, (⟨%T', %hT', #Hld⟩ | #Hf | #Hb)⟩)
+  · -- `0`
+    iexists AeWhy.zeroC, σ1
+    imodintro
+    iframe H1
+    isplitr; · ipureintro; exact ⟨GrowsH.refl σ1, h0⟩
+    iapply tokSet_sub ac.γ [] _ (by simp [AeWhy.toks])
+    iapply tokSet_nil
+  · -- a leader commit of `T' ≤ T`
+    iunfold cidxLead at Hld
+    icases Hld with ⟨%n0, #HlT, #Hn0, %hn0, ⟨%k, %p, %hk, #Hcm⟩, #HlC, -⟩
+    iunfold ledCommit at HlC
+    icases HlC with ⟨%p', %e, %Q, #Hll, %hQ, #HQ⟩
+    have hresp' := hresp
+    ihave ⟨%Q', %hQ', #Hts⟩ := matchJ_acks ac.γ ac.γg rc i T' lci hresp' hns Q $$ HQ
+    imod gprot.ledCommit_get ac.γg ⊤ CoPset.subseteq_top σ1 i T' lci n0 k p p' e Q hn0 hQ.1 hQ.2 ac.fixed
+      $$ [Hg H1 HlT Hn0 Hcm Hll] with ⟨%σ2, %hσ, #H2⟩
+    · iframe Hg H1 HlT Hn0 Hcm Hll
+    obtain ⟨hg, hgr, hl, hlen0, hcm, hQsrv, hQlen⟩ := hσ
+    have hnd : Q.Nodup := hQ.2.1
+    have hsrvs : σ2.srvs = ac.γg.srvs := hg.2.1
+    have hle := length_le_filter_ne Q i hnd
+    have hlen' : (Q'.map Prod.fst).length = (Q.filter (fun x => x ≠ i)).length := by rw [hQ'.1]
+    rw [List.length_map] at hlen'
+    have hQne : Q' ≠ [] := by
+      intro e; rw [e, List.length_nil] at hlen'
+      rw [hsrvs] at hQlen; omega
+    have hA : LedA i T' lci Q' σ2 := by
+      refine ⟨hl, hlen0, ⟨k, p, hk, hcm⟩, ?_, fun jm hjm => ?_, by omega⟩
+      · rw [hQ'.1]; exact hnd.filter _
+      · have hm : jm.1 ∈ Q.filter (fun x => x ≠ i) := by
+          rw [← hQ'.1]; exact List.mem_map_of_mem hjm
+        rw [List.mem_filter] at hm
+        exact ⟨hQsrv _ hm.1, by simpa using hm.2, hQ'.2 jm hjm⟩
+    iexists AeWhy.led T' Q', σ2
+    imodintro
+    iframe H2
+    isplitr; · ipureintro; exact ⟨hgr, hT', hQne, hA⟩
+    have hsub : tokSet (GF := GF) ac.γ (Q'.map (fun jm => Tok.fact (ackFactOf jm.1 i T' jm.2))) ⊢
+        tokSet ac.γ (AeWhy.toks i T lci (AeWhy.led T' Q')) := .rfl
+    iapply hsub
+    iexact Hts
+  · -- a follower commit: `AeFolH`
+    iunfold AeFolH at Hfol
+    imod Hfol $$ Hl Hd Hf with #Ht
+    iexists AeWhy.recd, σ1
+    imodintro
+    iframe H1
+    isplitr; · ipureintro; exact ⟨GrowsH.refl σ1, trivial⟩
+    iapply tokSet_sub ac.γ [Tok.recd (T : Int) (lci : Int)] _ (by simp [AeWhy.toks])
+    iapply tokSet_one; iexact Ht
+  · -- restored at boot: none
+    iexfalso
+    iapply hboot lci $$ Hb
+
 /-- **An AppendEntries' `rpc.send`** (`aeLaw`'s first part; `sim_sendAppend`), over `AeSendH`. -/
 theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
-    (hi : tc.i = i) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeSendH ac tc.rc i ⊢
+    (hi : tc.i = i) (hresp : ∀ j m ok rt, tc.rc.hk.net.resp j m ok rt = respTok ac.γ j m ok)
+    (hns : tc.rc.hk.noSnap = true) (hboot : ∀ c, tc.rc.hk.commit.boot c ⊢ iprop(False))
+    (hn : 2 ≤ ac.γg.srvs.length) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeSendH ac tc.rc i ∗ AeFolH ac tc.rc i ⊢
       □ ∀ (j : SID) (rq : AppendEntriesRequest) (snd : SID)
           (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (r : Nat),
         gprot.isSrv tc.γ j -∗
@@ -165,7 +415,7 @@ theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
         aeOwnP tc snd j T lci -∗ emitStep tc.sc (evSendV (aeKindV rq) (nameV j) (aeReqV rq ents)) r
           (fun r' => iprop(tc.sc.R r' ∗ (antWa ac.γ j).req (.ae snd T prev pt ents lci))) := by
   rw [hsc, hγ, antSCV_R]
-  iintro #⟨Hinv, Hg, Hrd, HH⟩ !> %j %rq %snd %T %prev %pt %ents %lci %ss %r #Hj #Hrq - #Hown
+  iintro #⟨Hinv, Hg, Hrd, HH, HF⟩ !> %j %rq %snd %T %prev %pt %ents %lci %ss %r #Hj #Hrq - #Hown
   iunfold aeOwnP at Hown
   icases Hown with ⟨%hown, #Hl, #Hcp⟩
   rw [hi] at hown
@@ -175,35 +425,38 @@ theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
         (uint.nat rq.Term' = T ∧ uint.nat rq.PrevLogEntry' = prev ∧ uint.nat rq.PrevLogTerm' = pt ∧
           uint.nat rq.LeaderCommitIndex' = lci)⌝ ∗
       tokF ac.γ (.leader (nameOf i) (T : Int)) ∗ tokF ac.γ (.term (nameOf i) (T : Int)) ∗
-      tokF ac.γ (.recd (T : Int) (lci : Int)) ∗
-      ∃ σ1 : PState, ⌜SendAeA i j T prev pt ents lci σ1 ∧ gprot.AeBnd T prev pt ents lci⌝ ∗ gprot.psLb ac.γg σ1)
+      ∃ (w : AeWhy) (σ1 : PState), ⌜(SendAeA i j T prev pt ents lci σ1 ∧ w.A i T lci σ1) ∧
+        gprot.AeBnd T prev pt ents lci⌝ ∗ tokSet ac.γ (w.toks i T lci) ∗ gprot.psLb ac.γg σ1)
   isplitl
   · imod isSrv_len ac hsz j $$ [Hg Hj] with %h1
     · iframe Hg Hj
     imod aeReq_len ac hsz rq snd T prev pt ents lci ss $$ [Hg Hrq] with %h2
     · iframe Hg Hrq
     iunfold AeSendH at HH
-    imod HH $$ Hl Hcp with ⟨#Htl, #Htt, #Htr⟩
+    imod HH $$ Hl Hcp with ⟨#Htl, #Htt⟩
     ihave #Hrq' := Hrq
     iunfold aeReq at Hrq'
     icases Hrq' with ⟨%h4, -, -, -, #Hv, -⟩
     ihave #Hd : iprop(⌜lci = 0⌝ ∨ gprot.durLb ac.γg i lci) $$ []
-    · iunfold cidxProv at Hcp
-      icases Hcp with (%h0 | ⟨#Hd, -⟩)
+    · ihave #Hcp' := Hcp
+      iunfold cidxProvLe at Hcp'
+      icases Hcp' with (%h0 | ⟨#Hd, -⟩)
       · ileft; ipureintro; exact h0
       · iright; iexact Hd
     imod gprot.aeValid_get_send ac.γg ⊤ CoPset.subseteq_top T prev pt ents lci i j lci $$ [Hg Hv Hl Hj Hd]
       with ⟨%σ1, %hσ, #Hlb⟩
     · iframe Hg Hv Hl Hj Hd
     obtain ⟨-, hae, hb, hl, hi, hj, hd⟩ := hσ
+    imod ant_aeWhy ac tc.rc i T lci σ1 hresp hns hboot hn $$ [Hg Hlb HF Hl Hcp] with ⟨%w, %σ2, %hw, #Hw, #Hlb2⟩
+    · iframe Hg Hlb HF Hl Hcp
     imodintro
-    iframe Htl Htt Htr
+    iframe Htl Htt
     isplitr
     · ipureintro; exact ⟨h1, h2, hown, h4⟩
-    iexists σ1
-    iframe Hlb
-    ipureintro; exact ⟨⟨hi, hj, hl, hae, hd⟩, hb⟩
-  iintro ⟨%h, #Htl, #Htt, #Htr, %σ1, %hA, #Hlb⟩
+    iexists w, σ2
+    iframe Hw Hlb2
+    ipureintro; exact ⟨⟨SendAeA.growsH ⟨hi, hj, hl, hae, hd⟩ hw.1, hw.2⟩, hb⟩
+  iintro ⟨%h, #Htl, #Htt, %w, %σ1, %hA, #Htw, #Hlb⟩
   obtain ⟨h1, h2, ⟨hsi, hji⟩, hf⟩ := h
   obtain ⟨hA, hb⟩ := hA
   subst snd
@@ -215,13 +468,14 @@ theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
     rw [aeReqV_eq rq ents T prev pt lci hf hb]; rfl
   rw [hev] at hfit ⊢
   iapply antV_keep ac hL hE' γa γr k i hik hk _ (by show go!"rpc.send" ≠ go!"boot"; decide)
-    [.ready (nameOf i), .leader (nameOf i) T, .recd T lci] [.recd T lci] (SendAeA i j T prev pt ents lci)
+    (.ready (nameOf i) :: .leader (nameOf i) T :: w.toks i T lci) [.recd T lci]
+    (fun σ => SendAeA i j T prev pt ents lci σ ∧ w.A i T lci σ)
     (none, true, some (j, aeFact i j T prev pt ents lci))
-    (fun v => (accOk_sendAe ac.cfg i j v (aeKindV rq) T prev pt ents lci hji hkd).c _)
-    (fun v => aStable_sendAe i j v T prev pt ents lci)
+    (fun v => (accOk_sendAeW ac.cfg i j v (aeKindV rq) T prev pt ents lci w hji hkd).c _)
+    (fun v => aStable_sendAeW i j v T prev pt ents lci w)
     (cpOk_send (sendsAE_send i j (aeKindV rq) hkd T prev pt ents lci))
     iprop(tokF ac.γ (.ready (nameOf i)) ∗ tokF ac.γ (.leader (nameOf i) (T : Int)) ∗
-      tokF ac.γ (.term (nameOf i) (T : Int)) ∗ tokF ac.γ (.recd (T : Int) (lci : Int)) ∗ gprot.psLb ac.γg σ1)
+      tokF ac.γ (.term (nameOf i) (T : Int)) ∗ tokSet ac.γ (w.toks i T lci) ∗ gprot.psLb ac.γg σ1)
     ((antWa ac.γ j).req (.ae i T prev pt ents lci))
     (by iintro ⟨#Hrd, #Htl, #Htt, #Htr, #Hlb⟩
         imodintro
@@ -230,7 +484,7 @@ theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
         isplitr
         · ipureintro; exact hA
         isplitr
-        · iapply tokSet_cons; iframe Hrd; iapply tokSet_cons; iframe Htl; iapply tokSet_one; iexact Htr
+        · iapply tokSet_cons; iframe Hrd; iapply tokSet_cons; iframe Htl; iexact Htr
         isplitr
         · simp only [cpTkO]; itrivial
         iintro - Hout
@@ -238,7 +492,7 @@ theorem ant_aeSend (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ �
         iframe Htt
         iapply cpOut_send $$ Hout)
     r hfit
-  iframe Hinv Hg Hrd Htl Htt Htr Hlb
+  iframe Hinv Hg Hrd Htl Htt Htw Hlb
   iintro %r' HR Ha
   imodintro
   iframe HR Ha
@@ -375,19 +629,23 @@ theorem ant_aeReturn (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ 
     icases Ha with ⟨Ha1, Ha2⟩
     iframe HR Ha1
 
-/-- **The deployment's `aeLaw`** (over the wire `antWa`): its send and return (`AeSendH`) and fail. -/
+/-- **The deployment's `aeLaw`** (over the wire `antWa`): its send (`AeSendH`'s tokens; the commit index's case,
+`ant_aeWhy`, with `AeFolH` for a follower commit) and return (`AeSendH`) and fail. -/
 theorem ant_aeLaw (ac : AntCtx GF) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (hsz : AntSizes ac) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i) (hγ : tc.γ = ac.γg)
     (req flight : SID → NetMsg → IProp GF) (done : SID → NetMsg → Bool → Nat → IProp GF)
     (hnet : tc.rc.hk.net = (tracerHooks ac.γ req flight done).net) (hns : tc.rc.hk.noSnap = true)
-    (hi : tc.i = i) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeSendH ac tc.rc i ⊢ aeLaw tc (antWa ac.γ) := by
-  iintro #⟨Hinv, Hg, Hrd, Hs⟩
+    (hi : tc.i = i) (hboot : ∀ c, tc.rc.hk.commit.boot c ⊢ iprop(False)) (hn : 2 ≤ ac.γg.srvs.length) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ AeSendH ac tc.rc i ∗ AeFolH ac tc.rc i ⊢
+      aeLaw tc (antWa ac.γ) := by
+  have hresp : ∀ j m ok rt, tc.rc.hk.net.resp j m ok rt = respTok ac.γ j m ok := by
+    intro j m ok rt; rw [hnet]; rfl
+  iintro #⟨Hinv, Hg, Hrd, Hs, Hfo⟩
   ihave ⟨#Hf, -, -, -⟩ := ant_failLawsV ac hL hE' γa γr k i hik hk hsz tc hsc hγ $$ [Hinv Hg Hrd]
   · iframe Hinv Hg Hrd
-  ihave #H1 := ant_aeSend ac hL hE' γa γr k i hik hk hsz tc hsc hγ hi $$ [Hinv Hg Hrd Hs]
-  · iframe Hinv Hg Hrd Hs
+  ihave #H1 := ant_aeSend ac hL hE' γa γr k i hik hk hsz tc hsc hγ hi hresp hns hboot hn $$ [Hinv Hg Hrd Hs Hfo]
+  · iframe Hinv Hg Hrd Hs Hfo
   ihave #H2 := ant_aeReturn ac hL hE' γa γr k i hik hk hsz tc hsc hγ req flight done hnet hns hi $$ [Hinv Hg Hrd Hs]
   · iframe Hinv Hg Hrd Hs
   unfold aeLaw

@@ -117,7 +117,7 @@ theorem ledQ_raft (γ : GNames) (rc : RCtx GF) (i : SID) (T k : Nat) (Q : List S
   iexists m
   isplitr; · ipureintro; exact hm
   unfold matchJ
-  icases H with (⟨-, #H⟩ | ⟨#H, -⟩ | ⟨#H, -⟩)
+  icases H with (⟨-, #H⟩ | ⟨#H, -⟩ | ⟨-, #H, -⟩)
   · ileft; iexact H
   · ileft; iexact H
   · iright; iexact H

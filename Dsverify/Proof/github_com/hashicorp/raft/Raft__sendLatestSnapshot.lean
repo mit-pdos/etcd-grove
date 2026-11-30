@@ -288,6 +288,7 @@ theorem github_com.hashicorp.raft.Raft.sendLatestSnapshot.wp_proof
     unfold nextOk; ileft; ipureintro; exact hns
   wp_apply wp_match $$ [$Hcmt]
   · iright; unfold matchJ; iright; iright
+    isplitr; · ipureintro; exact hns
     isplitr
     · iapply aeValid_lciOk γ T _ _ [] _ $$ Hae
     iexists (uint.nat m.Term'), _

@@ -1218,7 +1218,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
         show snapWin γ rc' i = snapWin γ rc i from rfl, show rc'.ownL = rc.ownL from rfl,
         show rc'.ownS = rc.ownS from rfl, show rc'.ownSS = rc.ownSS from rfl, show rc'.snapP = rc.snapP from rfl,
         show rc'.fsmOwn = rc.fsmOwn from rfl, show rc'.respP = rc.respP from rfl,
-        show cidxProv γ rc' i = cidxProv γ rc i from rfl]
+        show cidxProvLe γ rc' i = cidxProvLe γ rc i from rfl]
       iexists logsI, stableI, snapsI, transI, fsmI, rpcCh, eof
       iframe #
       repeat' (first
