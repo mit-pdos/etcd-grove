@@ -1196,3 +1196,39 @@ No spec or internal statement changed.
      under `plainOut`/`setRaw`, it reads no `Raw'`), the list arm (782: `outRevsBelow_lOut` at `σc` from `listQD`, then
      `lOut_sameL`, `Hy`), the watch arm (from (d)).
 3. No premise or exported statement changed; no axiom, sorry or trusted text.
+
+## K10-28 (2026-11-30): listQD's bound, (d) and (f) done
+
+**(1)** `listQD`'s pure facts end `∧ valsOkP σc ∧ σc.rev + 1 ≤ 2 ^ 61` (`listD_read_au`: from `Hpre`'s receipt conjunct,
+`HbD` and `hs.kvs_rev.2`, as `getD_read_au`); `StoreList.listQD_pure` passes the first five on. Commit `2f78099e10`.
+
+**(d) scoping.** No lemma bounded a stream event's revision from above (`WatchFromL`/`watchFromL_of_kStreamOk` give
+lower bounds; `kRawTail_revOk`/`kRawIdealL_revOk` are at the raw level, which `runWatchD` does not see). The facts
+were all there, internal: `KTail`'s `r ≤ σ.rev`/`p ≤ σ.rev`, `kRangeEvsL_mem` + `sint_nat_W64_le` for the tail's
+events, `kStreamRel`'s `forceInit → st ≤ σ.rev` for the annotated bookmark, `crOk` (through `khistW_ofD`, from
+`watchQD`'s `kvWfHist`/`KHistID`) for the initial events' mod revisions. Only new content: `watchQD` (dist-internal)
+gains `⌜σ.rev + 1 ≤ 2 ^ 61⌝` (a separate pure conjunct; `watchD_read_au` gets it as `listD_read_au` does). No premise,
+nothing visible outside k8s/dist and etcd3. New lemmas (`etcd3/runWatchD.lean`): `sint_nat_le_uint_nat`, `kEvOfL_rv`,
+`kTail_rv_le`, `kIdealL_rv_le` (every ideal-stream event `≤ σ.rev`), `outRevsBelow_wFailed`, `outRevsBelow_wEvents`.
+Commit `810b95541d`.
+
+**(f)** `Serve.lean`: `outRevsBelow_plain'` (it reads no `Raw'`); `Φt` takes `⌜OutRevsBelow (2^61) x y⌝`; `hfin`'s right
+disjunct carries it (its left, `plainOut y = otherL`, gives it by `outRevsBelow_otherL`), so the five otherL arms are
+unchanged; the four `%_Hob` arms and the list arm (`outRevsBelow_lOut` at `σc` from `listQD`, `lOut_sameL`) prove it;
+the watch arm passes `runWatchD`'s. Commit `bd93ba5fad`.
+
+**Posts, before → after** (stronger posts only, no premise changed):
+- `runWatchD.spec`: `Φ #(boxOut y) ∗ ⌜y.WFailed' = false → … ≤ 200⌝ ∗ threadTok` →
+  `Φ #(boxOut y) ∗ ⌜y.WFailed' = false → … ≤ 200⌝ ∗ ⌜OutRevsBelow (2 ^ 61) x y⌝ ∗ threadTok`.
+- `Serve.spec`: `… ∗ ⌜x.Kind' = W64 5 → y.WFailed' = false → … ≤ 200⌝ ∗ (⌜x.Kind' ≠ W64 5 ∧ …⌝ -∗ cachedObjOk c (objOfL y))
+  ∗ threadTok` → the same with `⌜OutRevsBelow (2 ^ 61) x y⌝ ∗` after the 200-events conjunct.
+- Internal: `listQD`'s facts (+ `σc.rev + 1 ≤ 2 ^ 61`), `watchQD` (+ `⌜σ.rev + 1 ≤ 2 ^ 61⌝`).
+
+### Handoff K10-28 (START HERE)
+
+1. Branch `k12a/2026-11-29`, Lean commits `2f78099e10` (1), `810b95541d` (d), `bd93ba5fad` (f), each `lean-check -a`
+   0 errors (StoreRead, StoreList, StoreListCase, StoreWatch, etcd3/Serve (both trees' users), runWatchD).
+   Build of record: see the line below.
+2. Next: `Serve.spec`'s new conjunct is to be carried to `Record` (`RunStoreDefs.lean`'s header: over `remote.Serve`/
+   `remote.Do` and the codec), K10's plan.
+3. No premise or exported statement changed; no axiom, sorry or trusted text.
