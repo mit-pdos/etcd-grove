@@ -3746,7 +3746,8 @@ theorem respFire (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (γc : SpscNam
     srvDurInv γ rc i ∗ gprot.Inv γ ∗ srvV rc s ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ⊢
     |NC={⊤}=> srvV rc s ∗ rc.hk.net.done i m ok rt ∗
-      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
+      (∀ r : RPCResponse, spscProducer γc [r] ∗ (⌜r.Error' ≠ interface.nil⌝ -∗ rc.hk.net.done i m ok rt) ={⊤}=∗
+        ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
   iintro ⟨#Hd, #HI, Hv, Hfl, Hch, Hpw⟩ Hnc
   ihave #Htie := srvDurInv_tie γ rc i $$ Hd
   imod (durOpen γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full)) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
@@ -3790,7 +3791,8 @@ theorem respFire_any (m : NetMsg) (ok : Bool) (rt : Nat) (γc : SpscNames) (hlaw
     srvDurInv γ rc i ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ⊢
     |NC={⊤}=> rc.hk.net.done i m ok rt ∗
-      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
+      (∀ r : RPCResponse, spscProducer γc [r] ∗ (⌜r.Error' ≠ interface.nil⌝ -∗ rc.hk.net.done i m ok rt) ={⊤}=∗
+        ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
   iintro ⟨#Hd, Hfl, Hch, Hpw⟩ Hnc
   ihave #Htie := srvDurInv_tie γ rc i $$ Hd
   imod (durOpen γ rc i (E := ⊤) (fun _ _ => CoPset.mem_full)) $$ Hd Hnc with ⟨Hnc, %X, Hc, Hs, Hcl⟩
@@ -3816,7 +3818,8 @@ theorem respFire_pw (m : NetMsg) (ok : Bool) (rt : Nat) (s : SState) (γc : Spsc
     srvDurInv γ rc i ∗ gprot.Inv γ ∗ srvV rc s ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗
       ghostVar rc.dur.pw 1 (none : Option Pend) ⊢
     |NC={⊤}=> srvV rc s ∗ rc.hk.net.done i m ok rt ∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
-      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
+      (∀ r : RPCResponse, spscProducer γc [r] ∗ (⌜r.Error' ≠ interface.nil⌝ -∗ rc.hk.net.done i m ok rt) ={⊤}=∗
+        ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
   iintro ⟨#Hd, #HI, Hv, Hfl, Hch, Hpw⟩
   ihave ⟨Hpw1, Hpw2⟩ := (ghostVar_split_half rc.dur.pw 1 (none : Option Pend)).1 $$ Hpw
   iintro Hnc
@@ -3832,7 +3835,8 @@ theorem respFire_any_pw (m : NetMsg) (ok : Bool) (rt : Nat) (γc : SpscNames) (h
     (hf : ∀ A B, respFresh m ok rt A B) (hfi : ∀ im, respFreshImg m ok rt im) :
     srvDurInv γ rc i ∗ rc.hk.net.flight i m ∗ rc.hk.net.chan i m γc ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ⊢
     |NC={⊤}=> rc.hk.net.done i m ok rt ∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
-      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
+      (∀ r : RPCResponse, spscProducer γc [r] ∗ (⌜r.Error' ≠ interface.nil⌝ -∗ rc.hk.net.done i m ok rt) ={⊤}=∗
+        ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) := by
   iintro ⟨#Hd, Hfl, Hch, Hpw⟩
   ihave ⟨Hpw1, Hpw2⟩ := (ghostVar_split_half rc.dur.pw 1 (none : Option Pend)).1 $$ Hpw
   iintro Hnc
@@ -3844,15 +3848,40 @@ theorem respFire_any_pw (m : NetMsg) (ok : Bool) (rt : Nat) (γc : SpscNames) (h
 
 omit hRB in
 /-- (#68 H2b, helper fm: C3'') **After the answer is sent**: the client's wand gives the lent half of the
-pending-write record back for the channel's producer token at the value sent (`respSent`). -/
-theorem respSent_pw (γc : SpscNames) (ch : Loc) (P : RPCResponse → IProp GF) (r : RPCResponse) :
+pending-write record back for the channel's producer token at the value sent (`respSent`), a success (`herr`:
+the answer's `done` went with it; an error would give the `done` back, `respSent_err_pw`). -/
+theorem respSent_pw {m : NetMsg} {ok : Bool} {rt : Nat} (γc : SpscNames) (ch : Loc) (P : RPCResponse → IProp GF)
+    (resp : GoInterface) :
     ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
-      (∀ r : RPCResponse, spscProducer γc [r] ={⊤}=∗ ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) ∗
-      respSent γc ch P r ⊢ |={⊤}=> ghostVar rc.dur.pw 1 (none : Option Pend) := by
+      (∀ r : RPCResponse, spscProducer γc [r] ∗ (⌜r.Error' ≠ interface.nil⌝ -∗ rc.hk.net.done i m ok rt) ={⊤}=∗
+        ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) ∗
+      respSent γc ch P (RPCResponse.mk resp interface.nil) ⊢ |={⊤}=> ghostVar rc.dur.pw 1 (none : Option Pend) := by
   iintro ⟨Hpw1, Hw, Hs⟩
   unfold respSent
   icases Hs with ⟨-, Hp⟩
-  imod Hw $$ %r Hp with Hpw2
+  ihave Hb : (⌜(RPCResponse.mk resp interface.nil).Error' ≠ interface.nil⌝ -∗ rc.hk.net.done i m ok rt) $$ []
+  · iintro %h; exfalso; exact h rfl
+  imod Hw $$ %(RPCResponse.mk resp interface.nil) [Hp Hb] with Hpw2
+  · iframe
+  imodintro
+  iapply (ghostVar_split_half rc.dur.pw 1 (none : Option Pend)).2
+  iframe
+
+omit hRB in
+/-- (#68 H2b, helper mz) **After an error answer is sent**: the answer carried no `done`, so raft gives it back
+to the client with the producer's token (`respLaw`'s wand), getting back the lent half of the pending-write
+record. -/
+theorem respSent_err_pw {m : NetMsg} {ok : Bool} {rt : Nat} (γc : SpscNames) (ch : Loc)
+    (P : RPCResponse → IProp GF) (r : RPCResponse) :
+    ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend) ∗
+      (∀ r : RPCResponse, spscProducer γc [r] ∗ (⌜r.Error' ≠ interface.nil⌝ -∗ rc.hk.net.done i m ok rt) ={⊤}=∗
+        ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)) ∗
+      rc.hk.net.done i m ok rt ∗ respSent γc ch P r ⊢ |={⊤}=> ghostVar rc.dur.pw 1 (none : Option Pend) := by
+  iintro ⟨Hpw1, Hw, Hdn, Hs⟩
+  unfold respSent
+  icases Hs with ⟨-, Hp⟩
+  imod Hw $$ %r [Hp Hdn] with Hpw2
+  · iframe Hp; iintro -; iexact Hdn
   imodintro
   iapply (ghostVar_split_half rc.dur.pw 1 (none : Option Pend)).2
   iframe
