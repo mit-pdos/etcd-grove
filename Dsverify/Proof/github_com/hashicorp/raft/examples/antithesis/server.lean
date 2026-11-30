@@ -322,7 +322,7 @@ theorem server.wp_proof
   ihave #Hlaws := hlawsP hG.goose_localGS.gooseExtsLocalGS hG.goose_localGS.goose_na_heapGS hG.goose_localGS.goose_go_stateGS hG.goose_localGS.goose_threadGS hG.goose_localGS.goose_crashGS $$ [Hinv Hai Hext]
   · iframe Hinv Hai Hext
   iunfold srvPiece at Hpc
-  icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, HR0, Hrole0, Hfl0, Hmir⟩
+  icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, HR0, Hrole0, Hfl0, Hmir, HrcI⟩
   wp_auto
   -- the server's member of the deployment
   obtain ⟨mm, hmm⟩ : ∃ x, T.K.D.servers[j - 1]? = some x :=
@@ -430,9 +430,7 @@ theorem server.wp_proof
   have hrcf : (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).hk = T.hk ∧
       (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).ownSS = tracer.noSnapsOwn ∧
       (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).snapP = T.snapP := ⟨rfl, rfl, rfl⟩
-  ihave ⟨%Hrr, #Hsyn, #Hobs, #Hbl, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld⟩ :=
-    Hall $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %hrcf
-  obtain ⟨hresp, hrole⟩ := Hrr
+  ihave ⟨%Qb, #Hbl, Hrest⟩ := Hall $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %hrcf
   -- the sink, its sender to the collector, the tracer
   wp_apply wp_ServerID
   wp_apply wp_Name
@@ -453,8 +451,8 @@ theorem server.wp_proof
   try wp_auto
   -- the boot report (the stores owned; their contracts at no window)
   wp_apply (wp_Boot tr' (tcOf T (W64 (j : Int)) (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote'))) γa ⟨_, #stb⟩
-      ⟨_, #logs⟩ (kvView γs2) (fun _ => iprop(True)) (inmemLogs γs1) (fun _ => iprop(True)) _ _ _ t)
-    $$ [Hkv2 Hl1 Ht1 Hbt] as ⟨Hkv2, Hl1, Ht1, Hbt⟩
+      ⟨_, #logs⟩ (kvView γs2) (fun _ => iprop(True)) (inmemLogs γs1) (fun _ => iprop(True)) _ _ _ t Qb)
+    $$ [Hkv2 Hl1 Ht1 Hbt] as ⟨Hkv2, Hl1, Ht1, HQb, Hbt⟩
   · iframe Hkv2 Hl1 Ht1 Hbt; iframe #
   try wp_auto
   -- the store
@@ -505,7 +503,13 @@ theorem server.wp_proof
   iapply fupd_wp
   iunfold srvArm at Harm
   have hhk : (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')).hk = T.hk := rfl
-  imod Harm $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %dn %hhk Hvac Hdn with Harmed
+  imod Harm $$ %(rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote')) %dn %hhk Hvac Hdn with ⟨Harmed, Hctok⟩
+  -- (helper lw) the laws at raft's context: the per-context step (the readiness the boot gave, the piece's
+  -- `rcInit`, the generation's crash token)
+  imod Hrest $$ HQb HrcI Hctok with Hrc
+  iunfold rcLaws at Hrc
+  icases Hrc with ⟨%Hrr, #Hsyn, #Hobs, #Happ, #Htx, #Hrx, #Hsw, #Hlw, #Hld⟩
+  obtain ⟨hresp, hrole⟩ := Hrr
   imodintro
   iunfold armedRes at Harmed
   icases Harmed with ⟨Hdi, Hsvp, Hstvs, Htv, Hcv, Hap1, Hap2, Hcomp, Hpend, Hpw, Hboot⟩
