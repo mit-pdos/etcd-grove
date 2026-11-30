@@ -307,3 +307,44 @@ path); stage 3 is the only one with a review stop on a non-trusted spec; stage 5
 5. Is `TailTorn`'s view only of the last segment enough everywhere? It is if no synced frame can have a torn
    type: a synced byte has one candidate (its synced value, written with the intended type), which the
    stage-0 lemma must confirm against `WalAbsD.intact` (`Abs.lean:546`) and `TailLast`'s synced part.
+
+## 7. W1T-2 (2026-11-30): nonissue, stage 0
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`. Decided by etcd-grove-03 (2026-11-30): Q1 yes (the two
+package-spec changes, ledger entry first, stage 3); Q2 merged into `walDirKeysAuth`; Q3 a nonissue.
+
+- **Nonissue** written: `nonissues/etcd-wal-torn-type-byte-unbootable.md` (`blocks-proof: no`, liveness,
+  needs a sub-word tear; indexes regenerated, `--check` clean).
+- **Build**: none finished. The WAL leaves build (`/shared/tmp/w1/targets1.txt`, log
+  `/shared/tmp/w1type/build1.log`) was still queued for a build slot when W1T-2 hit its context stop; the
+  worktree's `.lake` is set up (`packages` symlink, `package-overrides.json` = manifest-d76f).
+- **Stage 0, written but NOT CHECKED** (no build to check against): `/shared/tmp/w1type/TailTorn.lean.wip`, to
+  go to `Proof/go_etcd_io/etcd/server/v3/storage/wal/TailTorn.lean` (new defs module, imports `Abs` and
+  `WalEncFoldPend`, imported by nothing yet; not in the tree, not committed). First step for the next agent:
+  copy it in, `etc/lean-check.py --packages=/shared/tmp/manifest-d76f.json -a` it, fix, commit. Contents: `PendStopT` (i-wip item 1's `StopAt` form of `PendStop`, kept
+  apart so nothing else changes until stage 2 replaces `PendStop` by it), `PendStop.toT`, `TornAt`,
+  `TailTorn` (§2.1's text, over `TornAt`), `walDecodeFrom_pend`, **`pendStopT_dichotomy`** (`PendStopT →
+  TornAt ∨ PendStop`), `pendStop_not_tornAt`, `WalAbsD.not_tailTorn` (today's invariant: never torn, so
+  stage 1 can start with `Tc = ∅` everywhere), `histRec_typ_ne_zero`, `foldlM_except_error`,
+  `raStepP_typ0`, **`readAllFoldP_typ0`** (the fold fails on any record list holding a type-0 record: the
+  design's "fold success ⇒ `Y = []`", contrapositive).
+- **Q5: true.** A torn type is never among the history's frames: non-last segments are their streams,
+  durable (`intact`, `lastSynced`); the last segment below `z0` is its stream (`TailLast`/`WinLast`'s
+  `S.take z0 = old.take z0`); every history record is `TypOk` (`histRec_typ_ne_zero`); and an unsynced
+  history frame that survived a crash was accepted with a nonzero type, so byte 8 is the tag (`dec_zero`)
+  and byte 9 nonzero (`dec_typ0`), i.e. intended. So `TailTorn`'s view (the last segment from `z0`) is the
+  only place a type-0 record can be. (The crash lemma's side of this is W1-G's `TailAsOf` over `W1Bytes`,
+  stage 2/5; nothing here depends on it.)
+- **Not done in stage 0**: `walDecodeFrom_take_stop` (Repair's truncation keeps the reader's records; no
+  existing lemma about `decStep` on a truncated image: write it in stage 2 beside `RepairDecode`, where
+  §29 finding 1 needs the same fact).
+- **Stage 1 cost (the count)**: `walDirKeysAuth` is used in 8 files (47 occurrences: `Ghost`, `Inv`,
+  `Crash`, `CreateKeys`, `DiscardS*`, ...), `DirKeysOk` in 46 files (138 occurrences): every proof that
+  opens the invariant's claim-key bundle. Adding `Tc` to the bundle as §2.3 has it (`∃ K c Tc`,
+  `⌜DirKeysOk … ∧ TornOk …⌝`) touches all 46 (each destructuring of the pure conjunct, each re-close);
+  the 8 `walDirKeysAuth` files change for the extra map. To keep the 46 files' patterns, fold `TornOk`
+  into the bundle **without** changing its arity: e.g. make `TornOk`'s map part of `walDirKeysAuth`'s
+  existential and put `TornOk` inside `DirKeysOk` as a new last conjunct of its structure (if `DirKeysOk`
+  is a structure, its users that build it with `⟨…⟩` still break; with field access they do not). Check
+  `DirKeysOk`'s shape first. Rebuild breadth: `Ghost`/`Inv` are in every WAL client's cone (the WAL, etcdserver,
+  etcdstart, WalTester, the fs tests): a full build.
