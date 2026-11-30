@@ -1712,7 +1712,7 @@ theorem EtcdServer.run.wp_proofG
     -- then `|A₀|` from the restart data's false row 3, `rnRestartOk_commit`)
     ihave Hrst : iprop(∃ (S : RaftState) (σ : StorContents), raftState γn.node.cl γn.id S ∗
         rnWalClosed γn (srvRAddr s) σ ∗
-        ⌜StorageHolds S σ ∧ (γn.pre ++ ghostOf ⟨P.length, A₀⟩ A).length ≤ σ.commit⌝ ∗
+        ⌜StorageHoldsHF S σ ∧ (γn.pre ++ ghostOf ⟨P.length, A₀⟩ A).length ≤ σ.commit⌝ ∗
         walBaseIn (γn.node.snapLoc γn.id) σ (γn.pre ++ A).length ∗
         walSnapCert γn.node.cl σ ∗
         (∃ l', isCommittedLogLb γn.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝)) $$ [HrS Hwc]

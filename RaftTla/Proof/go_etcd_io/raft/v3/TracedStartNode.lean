@@ -403,7 +403,7 @@ private theorem wp_StartNode_impl
   cases Hi
   have Hf0 : f = 0 := by
     have h0 : uint.nat (W64 0) = 0 := rfl
-    simp only [StorContents.b, StorContents.commit, h0] at Hf; omega
+    simp only [StorContents.b, StorContents.rcommit, StorContents.commit, h0, Nat.max_self] at Hf; omega
   subst Hf0
   -- raft's storage names, fresh: the floor, the snapshot handed out, the certified terms, the
   -- contract's `SV` and the received snapshots' certificate (no attach record: nothing stored)

@@ -1317,6 +1317,9 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
   iunfold readyGot at Hgot
   icases Hgot with ⟨%ce, %es, %h, %Lo, %ms, %ss, #Hsource, #Hce, #Hcom, ⟨%sts, #Hrs, #Hrsok⟩, Hrest, Hlead,
     Henter, #Hdlb0, #Hhsc⟩
+  -- (2026-11-29, #66) the server writes the batch in one write: *enter* at the write point
+  -- `WritePt.init`
+  ihave Henter := readyEnterAt_init γ.nl γ.node.cl srvClusterN γ.id _ _ ms $$ Henter
   ihave #HmsgSrc : □ (∀ q : QMsg, ⌜q ∈ ms⌝ -∗ rnMessageSource γ q) $$ []
   · iintro !> %q %hq
     iunfold rnMessageSource
@@ -2433,7 +2436,7 @@ def rnStopImage (γ : RNNames GF) : IProp GF :=
     ∃ (S : RaftState) (σ : StorContents) (sent : List toApply) (L : List EntryModel),
       raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
       sspscProducer γ.ap sent ∗ monoListIdxOwn γ.cum sent.length L ∗
-      ⌜StorageHolds S σ ∧ (γ.pre ++ L).length ≤ σ.commit ∧
+      ⌜StorageHoldsHF S σ ∧ (γ.pre ++ L).length ≤ σ.commit ∧
         -- (S1) the restart point's backend log at or below the records' commit (`rnRestartOk_a0_le`)
         γ.a0.length ≤ σ.commit⌝ ∗
       -- (R3-37, 2026-11-29) the records' base within the handed log or its `.snap.db` saved
@@ -2538,7 +2541,7 @@ theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryMo
     ⊢ isRNApplyc E γ c -∗ rnDoneEsc γ -∗ rnStopClaim γ -∗ rnApplyTok γ A -∗ £ 1 -∗ £ 1 ={⊤}=∗
       (∃ x, nodeVacantA γ.node.cl γ.id x) ∗ ∃ (S : RaftState) (σ : StorContents),
         raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
-        ⌜StorageHolds S σ ∧ (γ.pre ++ A).length ≤ σ.commit ∧ γ.a0.length ≤ σ.commit⌝ ∗
+        ⌜StorageHoldsHF S σ ∧ (γ.pre ++ A).length ≤ σ.commit ∧ γ.a0.length ≤ σ.commit⌝ ∗
         walBaseIn (γ.node.snapLoc γ.id) σ (γ.pre ++ A).length ∗ walSnapCert γ.node.cl σ ∗
         (∃ l', isCommittedLogLb γ.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝) := by
   iintro #Hapc #Hesc Hsc Happ Hlc1 Hlc2

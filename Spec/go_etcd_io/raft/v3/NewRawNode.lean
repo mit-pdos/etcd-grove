@@ -114,8 +114,11 @@ abbrev NewRawNode.spec : Prop :=
   uint.Z σ.prev.index' + (σ.ents.length : Int) + 1 < 2 ^ 64 →
   AttachRec sn σ.prev σ.ents (uint.nat (committedAfter σ.prev hs))
     (max (uint.nat σ.prev.index') (uint.nat cv.Applied')) →
-  (HsEmpty hs ∨ uint.Z σ.prev.index' ≤ uint.Z hs.Commit' ∧
-    uint.Z hs.Commit' ≤ uint.Z σ.prev.index' + (σ.ents.length : Int)) →
+  -- (2026-11-29) `newRaft`'s: a stored commit below the base is raised to it (`committedAfter`)
+  (HsEmpty hs ∨ uint.Z hs.Commit' ≤ uint.Z σ.prev.index' + (σ.ents.length : Int)) →
+  -- (2026-11-29) `newRaft`'s term raise (`raisedTerm`) does not fire: the last entry's term is at
+  -- most the stored one (a restart's, from `durPers`; a fresh storage's, `0`)
+  uint.Z (plogLast σ.prev σ.ents).term' ≤ uint.Z hs.Term' →
   (cv.Applied' = W64 0 ∨ uint.Z σ.prev.index' ≤ uint.Z cv.Applied' ∧
     uint.Z cv.Applied' ≤ uint.Z (committedAfter σ.prev hs)) →
   restoreM csm.VotersOutgoing' csm.Voters' csm.Learners' csm.LearnersNext' csm.AutoLeave' =

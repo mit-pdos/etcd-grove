@@ -632,7 +632,7 @@ noncomputable instance Status_access_load_Stats (l : Loc) (v : github_com.mit_pd
  by
   solve_pointsto_access_struct
 
-noncomputable instance Status_access_store_Stats (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Status) (Stats' : (GoArray w64 39)) :
+noncomputable instance Status_access_store_Stats (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Status) (Stats' : (GoArray w64 42)) :
     AccessStrict (PROP := IProp GF)
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Status go!"Stats" l) v.Stats' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Status go!"Stats" l) Stats' (DFrac.own 1))
@@ -1234,7 +1234,7 @@ noncomputable instance Stats_access_load_c (l : Loc) (v : github_com.mit_pdos.et
  by
   solve_pointsto_access_struct
 
-noncomputable instance Stats_access_store_c (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Stats) (c' : (GoArray w64 39)) :
+noncomputable instance Stats_access_store_c (l : Loc) (v : github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Stats) (c' : (GoArray w64 42)) :
     AccessStrict (PROP := IProp GF)
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Stats go!"c" l) v.c' (DFrac.own 1))
       (typedPointsto (structFieldRef github_com.mit_pdos.etcd_grove.examples.raft.kvraft.Stats go!"c" l) c' (DFrac.own 1))

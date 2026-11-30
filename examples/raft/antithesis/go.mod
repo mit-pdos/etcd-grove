@@ -4,7 +4,7 @@ go 1.27
 
 // raft: the fork at the pin of etc/goose.py's project raft (RAFT_REV, as examples/go.mod's), in its
 // main build (no build tags): the raft every theorem outside RaftTla/ is about.
-replace go.etcd.io/raft/v3 => github.com/upamanyus/etcd/v3 v3.0.0-20261129083448-fab00c062c52
+replace go.etcd.io/raft/v3 => github.com/upamanyus/etcd/v3 v3.0.0-20261129204741-f3888e784685
 
 require (
 	github.com/goose-lang/primitive v0.2.1

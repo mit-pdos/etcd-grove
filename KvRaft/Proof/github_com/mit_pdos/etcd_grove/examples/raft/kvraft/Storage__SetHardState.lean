@@ -43,7 +43,7 @@ theorem Storage.SetHardState.wp_proof
   iexists p, sp, es
   simp only [imgSetHardState]
   iframe # ∗
-  ipureintro; exact Hwf
+  ipureintro; exact ⟨Hwf, Hnn⟩
 
 end proof
 

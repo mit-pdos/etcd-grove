@@ -300,7 +300,7 @@ theorem NewServer.wp_proofRG
   icases srvRaftLogInv_bootLen_pos _ $$ Hsrl with %Hbp
   icases raftState_termPos γ.cl _ S (by rw [HρRaft] at Hbp; exact Hbp) $$ HrS with ⟨HrS, %Htp⟩
   -- (A-1) the records' hard state has a non-zero term at a non-zero index at or below the commit:
-  -- `σ.commit ≤ S.commit` (`StorageHolds`), `σ.hs.Term' = S.term`, raft's `TermPos` of `S`
+  -- `σ.commit ≤ S.commit` (`StorageHoldsHF`), `σ.hs.Term' = S.term`, raft's `TermPos` of `S`
   have Hterm : ∀ k : w64, uint.nat k ≤ σ.commit → uint.nat k = 0 ∨ σ.hs.Term' ≠ W64 0 := by
     intro k hk
     by_cases hi : uint.nat k = 0

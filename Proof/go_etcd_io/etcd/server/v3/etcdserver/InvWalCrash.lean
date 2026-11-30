@@ -91,13 +91,13 @@ def durOf (vk : WalViewK) : RaftState :=
   | none => vk.1.S
   | some (v0, _, _) => v0.S
 
-/-- **Records `σ` a restart may start node of durable state `S` from**: they hold `S` (`StorageHolds`).
+/-- **Records `σ` a restart may start node of durable state `S` from**: they hold `S` (`StorageHoldsHF`).
 (R3-36, 2026-11-29: until then also "their base within the handed log `l`", false once a restart's dangling
 snapshot record is revived above the handed log (R3-34); the crash law takes the committed log
 `wal.crashImage` needs from raft's durable log, `raftState_commitLog`. The handed log `l` stays an
 argument, for the laws' statements, and constrains nothing.) -/
 def ImgOk (S : RaftState) (_l : List LogEntry) (σ : StorContents) : Prop :=
-  StorageHolds S σ
+  StorageHoldsHF S σ
 
 /-- **What the crash image of prefix `j` holds at the view `vk`**: the view's durable state within its
 handed log; while a batch whose `Save` is record `pos` is pending, the state before it for the
@@ -141,7 +141,7 @@ complete prefix from the synced mark `n` on has its last saved hard state's comm
 history's (raft's hard state's commit never decreases: each `Save`'s is at least the one before,
 `ReadyRestFacts`). What a commit-only batch's *enter* needs: the crash images it leaves unsynced have
 their commit at or below the entered state's (`rnDurK_enter.law`'s second case). A restart may enter a
-durable commit index above the stored one (`StorageHolds`), so the durable state's commit does not
+durable commit index above the stored one (`StorageHoldsHF`), so the durable state's commit does not
 bound them. -/
 def HistCommitMono (Hs : WalHist) (n : Nat) : Prop :=
   ∀ j, n ≤ j → j ≤ Hs.length →
@@ -694,7 +694,7 @@ abbrev rnDurK_take.law : Prop :=
         walHistH h Hs true ∗
         ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ walIdxLe (2 ^ 61 - 1) Hs ∧
           walCommitLe Hs⌝ ∗
-        ⌜StorageHolds v.S σ ∧ v.l.length ≤ σ.commit ∧ σ.hs = v.hs ∧
+        ⌜StorageHoldsHF v.S σ ∧ v.l.length ≤ σ.commit ∧ σ.hs = v.hs ∧
           DurAgrees v.S v.l⌝ ∗ walBaseIn (γn.snapLoc id) σ v.l.length ∗ walSnapCert γn.cl σ ∗
         walDanglingValid γn.cl (γn.snapLoc id) Hs
 
@@ -764,7 +764,7 @@ abbrev rnDurK_crash.law : Prop :=
               Φ (Hs.take j) σ) ={E}=∗
       (∃ (S : RaftState) (σ : StorContents) (l : List LogEntry) (Hc : WalHist), Φ Hc σ ∗
         raftState γn.cl id S ∗ nodeVacant γn.cl id ∗
-        ⌜StorageHolds S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ ∧ walRead Hc = some σ⌝ ∗
+        ⌜StorageHoldsHF S σ ∧ σ.b ≤ l.length ∧ DurAgrees S l ∧ walReadFacts σ ∧ walRead Hc = some σ⌝ ∗
         walSnapCert γn.cl σ ∗ walSnapDur νk.sd σ ∗ walDanglingValid γn.cl (γn.snapLoc id) Hc ∗
         isCommittedLogLb γn.cl l) ∨
       rnTakenK νk)

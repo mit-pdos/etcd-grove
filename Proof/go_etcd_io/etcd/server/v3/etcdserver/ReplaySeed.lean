@@ -37,7 +37,7 @@ theorem replayDurAgrees (S : RaftState) (fp : List EntryM) (l : List LogEntry)
 
 /-- Every retained log index above the bootstrap base has a term in the initial slice. -/
 theorem replaySeed_pending (S : RaftState) (σ : StorContents) (A : List EntryModel)
-    (hold : StorageHolds S σ) (hw : PlogWf S.base S.ents)
+    (hold : StorageHoldsHF S σ) (hw : PlogWf S.base S.ents)
     (ordered : (σ.ents.map EntryModel.ofM).Pairwise (fun a b => uint.nat a.index < uint.nat b.index))
     (agree : DurAgrees S (A.map EntryModel.toLE)) :
     replayPending ((σ.ents.map EntryModel.ofM).foldl replayAddEntry []) A σ.b := by
@@ -70,7 +70,7 @@ variable [sem : go.Semantics] [package_sem : go_etcd_io.raft.v3.Assumptions]
 /-- Extract the order required by the physical startup scan and identify every represented
 term of an already committed image through the durable commit. -/
 theorem replaySeed_facts (cl : Cluster) (id : w64) (N : Namespace) (S : RaftState)
-    (σ : StorContents) (l : List LogEntry) (holds : StorageHolds S σ)
+    (σ : StorContents) (l : List LogEntry) (holds : StorageHoldsHF S σ)
     (hc : l.length ≤ uint.nat S.commit) :
     isCluster (GF := GF) cl N ∗ raftState cl id S ∗ isCommittedLogLb cl l ⊢ |={⊤}=>
       raftState cl id S ∗ ⌜(σ.ents.map EntryModel.ofM).Pairwise

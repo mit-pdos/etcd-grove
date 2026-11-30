@@ -54,12 +54,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **The WAL's slot of a crash image** (D6; `wal.stopImage` without `σ.b ≤ i ≤ σ.commit`, with the
-WAL's read facts): the records `σ` hold the durable state `S` (`StorageHolds`), they meet the WAL
+WAL's read facts): the records `σ` hold the durable state `S` (`StorageHoldsHF`), they meet the WAL
 interface's I1-I4 (`walReadFacts`), the records' snapshot certificate, and a committed log reaching
 the records' base that the durable state's log agrees with. (T10, 2026-11-25: `wal.crashImage` until
 then, with `σ.b ≤ i`; the snapshot's position relative to the backend's index is `snapRowB2`'s.) -/
 def wal.crashImageR (cl : Cluster) (S : RaftState) (σ : StorContents) : IProp GF :=
-  iprop(⌜StorageHolds S σ ∧ walReadFacts σ⌝ ∗ walSnapCert cl σ ∗
+  iprop(⌜StorageHoldsHF S σ ∧ walReadFacts σ⌝ ∗ walSnapCert cl σ ∗
     (∃ l', isCommittedLogLb cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝))
 
 /-- **The membership row of a crash image** (T10, 2026-11-25; ledger "the backend's stored `confState`

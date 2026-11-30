@@ -474,9 +474,9 @@ theorem walSaveSnap_own_pend {σ : StorContents} {md m : SnapshotMetadataM} (hb 
 /-! ## Raft's `committed ≤ lastIndex` passes to the records -/
 
 /-- Records holding a durable state whose commit is within its last index have their commit within
-their last index (`StorageHolds`: the records' entries are the state's from their base on, their
+their last index (`StorageHoldsHF`: the records' entries are the state's from their base on, their
 commit at most the state's). -/
-theorem storageHolds_commit_le_last {S : RaftState} {σ : StorContents} (h : StorageHolds S σ)
+theorem storageHolds_commit_le_last {S : RaftState} {σ : StorContents} (h : StorageHoldsHF S σ)
     (hS : uint.nat S.commit ≤ S.last) : σ.commit ≤ σ.last := by
   obtain ⟨hb, -, he, -, -, hbc, hc, -⟩ := h
   have hbn : uint.nat S.base.index' ≤ uint.nat σ.base.index' := by word

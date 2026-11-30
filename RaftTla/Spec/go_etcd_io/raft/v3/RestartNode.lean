@@ -33,8 +33,11 @@ stage I; candidate 12 §4; until then from a founder's or a newcomer's token on 
 starts node `cv.ID'` of the cluster (`isCluster`), whose id is vacant (`nodeVacant`: no node of it
 runs), from a storage holding the contents `σ` (`restartStorage`), at the configuration `m` after
 the first `a` committed entries (`confAt`), which the storage's `ConfState` reports, `a` between the
-applied index the node starts at (`max σ.b Applied`) and the stored commit; `Applied` is `0` or
-within the stored log's committed part.
+applied index the node starts at (`max σ.b Applied`) and the restart commit; `Applied` is `0` or
+within the stored log's committed part. (2026-11-29) The restart commit `σ.rcommit` is the stored one
+raised to the base (the fork's fix 2 in `newRaft`; `StorageHolds` allows a stored commit below the
+base), and the hard state the node starts at `σ.rhs`, the stored one at that commit; until then the
+stored commit `σ.commit` and hard state `σ.hs`.
 
 The client's update (`AU`) fires inside `RestartNode`, when it reads the storage (its
 `InitialState`, before any step), and leaves the client's durable state `S` (`raftState`)
@@ -65,7 +68,7 @@ state's four lists had at most `2^62` ids together, a premise raft now derives f
 membership's validity (`newRaft` needs fewer than `2^62` ids tracked).
 
 Scope (to file when adopted): a cluster with a bootstrap log restarts a node only once its stored commit covers
-the bootstrap log (`γ.bootLen ≤ σ.commit`, review 3's A2); a `MemoryStorage` is attached once.
+the bootstrap log (`γ.bootLen ≤ σ.rcommit`; until 2026-11-29 `σ.commit`, review 3's A2); a `MemoryStorage` is attached once.
 (2026-11-01: `isCluster` taken, which until then the founder's or newcomer's token held: `nodeVacant`
 names no namespace.) -/
 abbrev RestartNode.spec : Prop :=
@@ -88,11 +91,12 @@ abbrev RestartNode.spec : Prop :=
   -- cut at `MaxSizePerMsg ≤ entsCutMax` (`2^20`, the size law's)
   (γ.maxData ≠ none → uint.Z cv.MaxSizePerMsg' ≤ entsCutMax) →
   -- `Applied` (raft's `appliedTo` panics otherwise; `0`: from the base)
-  (uint.nat cv.Applied' = 0 ∨ σ.b ≤ uint.nat cv.Applied' ∧ uint.nat cv.Applied' ≤ σ.commit) →
-  -- the configuration point, from the applied index the node starts at to the stored commit
-  max σ.b (uint.nat cv.Applied') ≤ a → a ≤ σ.commit →
-  -- the bootstrap log within the stored commit [scope]
-  γ.bootLen ≤ σ.commit →
+  -- ((2026-11-29) the restart commit `σ.rcommit`: the stored one raised to the base)
+  (uint.nat cv.Applied' = 0 ∨ σ.b ≤ uint.nat cv.Applied' ∧ uint.nat cv.Applied' ≤ σ.rcommit) →
+  -- the configuration point, from the applied index the node starts at to the restart commit
+  max σ.b (uint.nat cv.Applied') ≤ a → a ≤ σ.rcommit →
+  -- the bootstrap log within the restart commit [scope]
+  γ.bootLen ≤ σ.rcommit →
   confStateIs csm m →
   -- (auth-lease S4, 2026-11-16) outside the cluster's no-snapshot mode (`clusterNoSnap`; until then
   -- every cluster's names, `UniNames`): a restarted node may hold a snapshot
@@ -133,7 +137,9 @@ abbrev RestartNode.spec : Prop :=
         -- (2026-11-01, durability stage II (k), addendum S1b) the delivered log is the stored
         -- entries up to its length (raft read them from the storage)
         ⌜(LogEntry.toEntries l 0).drop σ.b = σ.ents.take (l.length - σ.b)⌝ ∗
-        nodeDriver n γ N ⟨interface.ok si, l, σ.hs, none, K, S, StateFollower⟩ ∗
+        -- ((2026-11-29) the hard state raft restarts at, `σ.rhs`: the stored one at the commit
+        -- `σ.rcommit`)
+        nodeDriver n γ N ⟨interface.ok si, l, σ.rhs, none, K, S, StateFollower⟩ ∗
         nodeConfig n γ N ⟨a, m⟩ ∗
         nodeRunning n γ N 1 ∗ nodeTagPin γ n SV ∗ nodeArm n γ x ∗
         -- (2026-11-24, the lifetime law) started at the durable state's term: every `MsgSnap` its

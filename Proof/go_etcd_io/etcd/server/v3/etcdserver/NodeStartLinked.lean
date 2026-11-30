@@ -511,7 +511,7 @@ theorem raftNode_of_RestartNode
       · ipureintro; rw [Hwpre, Hws0, Hwa0, Hwc0]; exact ⟨rfl, Hba, Hac, by rw [Hwnode]; exact Hnsm⟩
       isplitr
       · rw [Hsrv, Hwa0]; iexact HA0
-      -- (2026-11-24, the lifetime law) the node's start term, the restored term (`StorageHolds`)
+      -- (2026-11-24, the lifetime law) the node's start term, the restored term (`StorageHoldsHF`)
       isplitr
       · rw [Hwnl, Hwt0, Hhold.2.2.2.1]; iexact Hst0
       rw [Hwnode, Hwid, Hwt0, Hhold.2.2.2.1, Hwa0]; iexact Hcb
