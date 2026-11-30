@@ -276,7 +276,7 @@ def rvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
 def pvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)
         (T : Nat) (r : Nat),
-      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ pvReq rq c T -∗
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ pvReq rq c T -∗ ⌜github_com.hashicorp.raft.pvOwn tc.rc.pvd rq⌝ -∗
       emitStep tc.sc (evSendV go!"prevote" (nameV j) (pvReqV rq)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.pv c T)))) ∗
     (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestPreVoteRequest) (c : SID)

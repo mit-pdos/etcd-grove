@@ -222,6 +222,25 @@ theorem srvOwn_facts (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) 
     fun k e h1 => log_kinds σ i k e hP hg.2.2.2.2.1 hi' h1⟩
   rw [← hg.2.2.1]; exact log_genesis σ i hP hi'
 
+/-- (#68 H2b, helper la) **A server's last entry's term is at most its term** (`lastTerm_le_term`). -/
+theorem srvOwn_lastTerm (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) :
+    Inv (GF := GF) γ ∗ srvOwn γ i s ⊢ |={E}=> srvOwn γ i s ∗ ⌜lastTerm s.log ≤ s.term⌝ := by
+  apply Inv_read γ E hE
+  intro σ
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr⟩, Ho⟩
+  ihave ⟨Hh, Hi, Hcl, Ho, %hh⟩ := srvOwn_peek γ σ hg i s $$ [Hh Hs Ho]
+  · iframe
+  obtain ⟨hi, hs⟩ := hh
+  subst hs
+  ihave Hs := Hcl $$ Hi
+  have hi' : i ∈ σ.srvs := by rw [hg.2.1]; exact hi
+  isplitl [Hh Hs Hr]
+  · iframe; ipureintro; exact hg
+  iframe Ho
+  ipureintro
+  exact lastTerm_le_term σ i hg.1 hi'
+
 /-- (#68 H2b, helper rl) **A term from `termOk` is below `2^62`** (an adopted term, from a message): it is at most
 `maxT` (`H_termOk`), which the invariant's receipts bound. -/
 theorem termOk_lt (E : CoPset) (hE : ↑gprotN ⊆ E) (t : Nat) :

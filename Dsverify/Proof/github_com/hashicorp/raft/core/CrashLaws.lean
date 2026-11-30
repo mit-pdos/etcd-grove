@@ -361,6 +361,18 @@ theorem srvOwn_facts_R :
   iapply (gprot.srvOwn_facts γ _ (crash_hE_gprot hE) i s) $$ [HI Ho]
   iframe HI Ho
 
+/-- (#68 H2b, helper la) The last entry's term is at most the server's term. -/
+theorem srvOwn_lastTerm_R :
+    Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ⊢ |NC={E}=> srvV rc s ∗ ⌜lastTerm s.log ≤ s.term⌝ := by
+  iintro ⟨#HI, #Hd, Hv⟩
+  iapply (durPeekV γ rc i (crash_hE_dur hE) s iprop(True) _)
+  iframe Hd Hv
+  isplitl []
+  · itrivial
+  iintro Ho -
+  iapply (gprot.srvOwn_lastTerm γ _ (crash_hE_gprot hE) i s) $$ [HI Ho]
+  iframe HI Ho
+
 theorem srvOwn_durLb_R :
     Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ⊢ |NC={E}=> srvV rc s ∗ durLb γ i s.dur.1 := by
   iintro ⟨#HI, #Hd, Hv⟩
