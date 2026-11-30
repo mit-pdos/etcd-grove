@@ -225,7 +225,7 @@ theorem last_noLead (γ : RaftNames) (id : w64) (q : Qp) (E : DurMaps) (F : List
     · iframe Hsh
       iapply noLead_other γ id l e.Term' Hid $$ Hl
   · iframe Hsh
-    unfold noLead; iright; ipureintro
+    unfold noLead; iright; ileft; ipureintro
     exact ⟨BootRec_ne _ _ _ Hb, Hb.2.2.1⟩
 
 /-- (2026-11-30, #66 tier 2, T1) **`durPers` of a cut restarted at its log's last term, generic**:

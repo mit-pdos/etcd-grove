@@ -8,6 +8,29 @@ plan stays the target the real proofs converge toward: no silent edits.
 One entry per defect, newest first, in this format:
 
 ```
+## 2026-11-30: the term/vote crash points of every `Ready` (`CrashOkTV`, `ReadyCrashPt`); `RaftNames.reVotes_zero` (#66 tier 2, T1)
+
+- **Spec.** The node API's vocabulary `NodeDriverState.CrashOkTV` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`) and the
+  RawNode API's `ReadyCrashPt`'s third case (`ApiVocab.lean`, and `RaftNoAx`'s own copy); the ghost names `RaftNames`
+  (`Protocol/Ghost.lean`, new field `reVotes_zero`). Plan: `SpecPlan/Spec/go_etcd_io/raft/v3/Api.lean` (`Durable.crashOk`).
+- **Defect.** S0 restricted the points that write a `Ready`'s term and vote to a `Ready` that keeps the durable term, a
+  non-zero one (`st'.hardState.Term' = st.durable.term ∧ st.durable.term ≠ 0`; `h'.Term' = S.term ∧ S.term ≠ 0`): after
+  lean 11e85fb3aa's campaign link and closure, a term change torn from its entries had no durable invariants (the link of a
+  self-campaign whose log is not yet durable; the closure of a term the node never closed). #67's term-first order writes
+  every `Ready` that way, term changes first of all.
+- **Evidence.** `durPersR_cut` (`Protocol/EnterCut.lean`) without the premises, through `durPersR_tail`: with the batch's
+  term's key unset in the entered maps, the cut closes it (`Prom.close`, pending) or, for a pending campaign of the term
+  (never sent), gives its invariants under the node's win mark (`durPersR`'s second disjunct), which `raft_vacant_mint`
+  mints at the next boot (`winMark`: the term's key in the node's winning-quorum map at the quorum `{0}`, which no win
+  has, since `0` has no vote history). `durPers`' link and closure fall back to `noLead` (another node leads the term, the
+  boot term, or the win mark); the leader-completeness laws' statements are unchanged.
+- **Proposed change.** `CrashOkTV st st' wp := wp.tv = true ∧ ∃ es L, …` (the two conjuncts dropped); `ReadyCrashPt`'s third
+  case `∃ snap k, …` (the two conjuncts dropped). Weaker premises of crash laws a client calls, so additive. `RaftNames`
+  gains `reVotes_zero : reVotes !! W64 0 = none`, proved at its constructions (`ownRaftGhost_alloc`'s from its
+  `W64 0 ∉ ids`, `RaftReadLend`'s fixed names); no allocation law's statement changes (the field is the names' own).
+- **Decision.** Option (a) approved by the coordinator (relayed by the #66 tier-2 lead), 2026-11-30. Untrusted; no axiom
+  or `sorry`.
+
 ## 2026-11-30: the RawNode API's *enter* -- `RawNode.Ready`'s `Henter` a pair, live and at a crash (S0's RawNode staging, #67)
 
 - **Spec.** `Spec/`: `RawNode.Ready.spec` (`Spec/go_etcd_io/raft/v3/RawNode__Ready.lean`), `RawNode.Ready.form` (hence

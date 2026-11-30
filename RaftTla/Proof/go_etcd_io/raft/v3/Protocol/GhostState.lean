@@ -614,13 +614,47 @@ instance campOwn_persistent (γ : RaftNames) (id : w64) (camps : GMap w64 (List 
     (s : PState) (F : List EntryM) : Persistent (campOwn (GF := GF) γ id camps s F) := by
   unfold campOwn; split <;> infer_instance
 
+/-- (2026-11-30, #66 tier 2, T1) **Node `id`'s win mark of `T`**: `T`'s key in its winning-quorum map
+(`reWins`, which `id`'s win of `T` sets, `isWinCore`) holding the quorum `{0}`, which no win can have:
+the id `0` has no vote history (`RaftNames.reVotes_zero`). Minted at the vacancy for a node whose
+campaign of its durable term was never sent (#67's term-first order: the hard state written, the
+campaign's batch not), so that it never wins that term (`winMark_leader`). -/
+def winMark (γ : RaftNames) (id T : w64) : IProp GF :=
+  iprop(∃ γw : GName, ⌜γ.reWins !! id = some γw⌝ ∗ T ↪[γw]□ ({[W64 0]} : GSet w64))
+
+instance winMark_persistent (γ : RaftNames) (id T : w64) : Persistent (winMark (GF := GF) γ id T) := by
+  unfold winMark; infer_instance
+
+/-- A win mark excludes `id`'s win of `T`. -/
+theorem winMark_leader (γ : RaftNames) (id T : w64) :
+    ⊢ winMark (GF := GF) γ id T -∗ isLeader γ id T -∗ False := by
+  iintro #Hm #Hl
+  iunfold winMark at Hm
+  icases Hm with ⟨%γw, %Hn, #Hm⟩
+  iunfold isLeader at Hl
+  icases Hl with ⟨%q, #Hw⟩
+  icases isWin_core γ id T q $$ Hw with ⟨%c, #Hc⟩
+  iunfold isWinCore at Hc
+  icases Hc with ⟨%γw', %F0, %k, %M, %Hp, -, #Hq, #Hv, -⟩
+  rw [Hn] at Hp
+  obtain ⟨Hγ, -⟩ := Hp
+  cases Hγ
+  icases ghostMapElem_agree $$ Hm Hq with %Hqq
+  subst Hqq
+  ihave #Hv0 := BigSepM.bigSepM_lookup (Φ := fun v _ => isVote (GF := GF) γ v T id)
+    ((GMap.elem_of_gset _ _).mp (GMap.elem_of_singleton_2 (W64 0))) $$ Hv
+  iunfold isVote at Hv0
+  icases Hv0 with ⟨%γv, %Hγv, -⟩
+  rw [γ.reVotes_zero] at Hγv; cases Hγv
+
 /-- (2026-11-30, #66 tier 2, T1) **Node `id` does not lead `T`, for good**: another node does
 (`isLeader_unique`), or `T` is the bootstrap log's term, which no node leads
 (`isLeader_boot_false`). What the campaign link and the campaign map's closure fall back to where
 `id`'s record of `T` is not a prefix of its log, or not set: a node restarted at a term raised to its
-log's last entry's, which it never campaigned in (`durPers_cutLag`). -/
+log's last entry's, which it never campaigned in (`durPers_cutLag`); or `id`'s win mark of `T`
+(`winMark`: a node whose campaign of its durable term was never sent). -/
 def noLead (γ : RaftNames) (id T : w64) : IProp GF :=
-  iprop((∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝) ∨ ⌜γ.reBoot ≠ [] ∧ T = W64 1⌝)
+  iprop((∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝) ∨ ⌜γ.reBoot ≠ [] ∧ T = W64 1⌝ ∨ winMark γ id T)
 
 instance noLead_persistent (γ : RaftNames) (id T : w64) : Persistent (noLead (GF := GF) γ id T) := by
   unfold noLead; infer_instance
@@ -630,11 +664,12 @@ theorem noLead_leader (γ : RaftNames) (id T : w64) :
     ⊢ noLead (GF := GF) γ id T -∗ isLeader γ id T -∗ False := by
   iintro #Hn #Hl
   iunfold noLead at Hn
-  icases Hn with (⟨%L, #HL, %HLne⟩ | %Hb)
+  icases Hn with (⟨%L, #HL, %HLne⟩ | %Hb | #Hm)
   · icases isLeader_unique γ L id T $$ HL Hl with %h
     exact absurd h HLne
   · obtain ⟨Hne, rfl⟩ := Hb
     iapply isLeader_boot_false γ id Hne $$ Hl
+  · iapply winMark_leader γ id T $$ Hm Hl
 
 /-- Another node leading `T`. -/
 theorem noLead_other (γ : RaftNames) (id L T : w64) :
@@ -3598,7 +3633,13 @@ records before it, and the batch's acknowledgements, never sent, are lost. -/
 def durPersR (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) : IProp GF :=
   iprop(∃ πp : List Prom, ⌜PromsFresh E πp ∧ (∀ p ∈ πp, p.isAck = false) ∧
       (∀ T d F, Aev.vote T d F ∈ E.evs → (E.voted !! T).isSome)⌝ ∗
-    promsJust γ id E πp ∗ durPers γ id S (virt E πp))
+    promsJust γ id E πp ∗
+    (durPers γ id S (virt E πp) ∨
+      -- (2026-11-30, #66 tier 2, T1) a campaign of `S.term` pending, never sent: the invariants given
+      -- the node's win mark of `S.term`, which the vacancy mints (`raft_vacant_mint`)
+      (⌜E.camps !! S.term = none ∧ (∃ x, (virt E πp).camps !! S.term = some x ∧ x ≠ campNone) ∧
+          EvsOk S.term (virt E πp)⌝ ∗
+        □ (winMark γ id S.term ={↑(raftLogN γ)}=∗ durPers γ id S (virt E πp)))))
 
 instance durPersR_persistent (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) :
     Persistent (durPersR (GF := GF) γ id S E) := by
@@ -3616,7 +3657,7 @@ theorem durPers_R (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) :
   iexists []
   isplitr; · ipureintro; exact ⟨PromsFresh_nil E, fun p h => (by cases h), Hv⟩
   isplitr; · unfold promsJust; iapply (BigSepL.bigSepL_nil).2; iempintro
-  rw [virt_nil]; iexact H
+  ileft; rw [virt_nil]; iexact H
 
 /-- (2026-11-30, #66/#67 S0) **The durable half at `S`, its vote possibly pending**
 (`ownDurGhost` with `durPersR`): what a node API client's durable state (`raftState`) holds, and

@@ -234,14 +234,14 @@ theorem raft_cut_coreTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftSta
     (Hag : ∀ (γs : SlotNames) (g0 : Nat), γ.reSlot !! id = some γs →
       ⊢ R -∗ ghostVar γs.2.2 (1 : Qp).half g0 ={E \ ↑(slotN γ id)}=∗
         R ∗ ghostVar γs.2.2 (1 : Qp).half g0 ∗ ⌜g = g0⌝) :
-    S' = S0.next T1 V1 c snap es → DurTVLe S0 T1 V1 → T1 = S0.term → S0.term ≠ W64 0 →
+    S' = S0.next T1 V1 c snap es → DurTVLe S0 T1 V1 →
     CutOk S0 snap' es k →
     (snap' = snap ∨ (snap' = none ∧ k = 0)) →
     ⊢ R -∗ ownDurGhost (GF := GF) γ id S -∗ pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗
       (⌜S = S0⌝ ∨ durPers γ id S0 E0) ={E}=∗
       R ∗ ownDurGhostR γ id (S0.cutAtTV T1 V1 snap' es k) ∗ pendBatchAtE γ id g n S' W E0 ∗
         durPers γ id S0 E0 := by
-  intro HS' HTV HTT HT0 Hcut Hsn'
+  intro HS' HTV Hcut Hsn'
   subst HS'
   iintro HR Hdur Hpend #Hhd Hbase
   unfold ownDurGhost
@@ -276,7 +276,7 @@ theorem raft_cut_coreTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftSta
   ihave #Hbo2 := Hbo
   iunfold batchOk at Hbo2
   icases Hbo2 with ⟨%π, %Hπ, #Hj, #Hdp'⟩
-  imod durPersR_cut (E \ ↑(slotN γ id)) γ id S0 E0 W π c snap snap' es k T1 V1 HlE Hπ.1 Hπ.2 HTV HTT HT0
+  imod durPersR_cut (E \ ↑(slotN γ id)) γ id S0 E0 W π c snap snap' es k T1 V1 HlE Hπ.1 Hπ.2 HTV
       Hcut Hsn' $$ Hd0 Hdp' Hj Hai0 with #Hdc
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
@@ -305,13 +305,13 @@ theorem raft_crash_cutQTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftS
     (q : Qp) (g n : Nat) (S' : RaftState) (W E0 : DurMaps) (c : w64) (snap : Option SnapshotM)
     (es : List EntryM) (k : Nat) (T1 V1 : w64) (snap' : Option SnapshotM) :
     ↑(raftN γ) ⊆ E →
-    S' = S0.next T1 V1 c snap es → DurTVLe S0 T1 V1 → T1 = S0.term → S0.term ≠ W64 0 →
+    S' = S0.next T1 V1 c snap es → DurTVLe S0 T1 V1 →
     CutOk S0 snap' es k →
     (snap' = snap ∨ (snap' = none ∧ k = 0)) →
     ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
       pendBatchAtE γ id g n S' W E0 -∗ slotHeadW γ id g n -∗ (⌜S = S0⌝ ∨ durPers γ id S0 E0) ={E}=∗
       raftCrashTok γ id x ∗ ownDurGhostR γ id (S0.cutAtTV T1 V1 snap' es k) ∗ genView γ id x q g := by
-  intro HE HS' HTV HTT HT0 Hcut Hsn'
+  intro HE HS' HTV Hcut Hsn'
   have HC : (↑(crashN γ id x) : CoPset) ⊆ E :=
     fun p hp => HE p (crashNs_raftN γ id p (crashN_sub γ id x p hp))
   have Hdisj : ∀ {s : String}, s ≠ "crash" → ∀ p, p ∈ (↑(raftN γ .@ s) : CoPset) →
@@ -358,7 +358,7 @@ theorem raft_crash_cutQTV (E : CoPset) (γ : RaftNames) (id : w64) (S S0 : RaftS
         iframe Hg0
         isplitl [Hl]
         · iexists γs'; iframe Hl; ipureintro; exact Hγs'
-        ipureintro; exact Hgg) HS' HTV HTT HT0 Hcut Hsn'
+        ipureintro; exact Hgg) HS' HTV Hcut Hsn'
     $$ Hl1 Hdur Hpend Hhd Hb with ⟨Hl1, Hdur, -, -⟩
   imod Hclose $$ [Hxv Hsv Hxg Hl1 Hlt Hlw Hll Hlq] with -
   · inext; ileft

@@ -476,9 +476,8 @@ theorem durPers_cut_gen (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState
     DurTVLe S0 T1 V1 →
     VoteHistOkD Y.voted ({ S0 with term := T1, vote := V1 } : RaftState) →
     (∀ T, (Y.camps !! T).isSome → uint.Z T ≤ uint.Z T1) → EvsOk T1 Y →
-    ((X0.camps !! T1).isSome → (Y.camps !! T1).isSome) →
-    (T1 = S0.term ∧ ((X0.camps !! T1).isSome ∨ uint.Z T1 = 0 → ∀ F0 k, Y.camps !! T1 = some (F0, k) →
-      X0.camps !! T1 = some (F0, k) ∧ W.camps !! T1 = some (F0, k))) →
+    ((T1 = S0.term ∧ ((X0.camps !! T1).isSome → (Y.camps !! T1).isSome)) ∨
+      (Y.camps !! T1).isSome) →
     esH <+: es' →
     (uint.Z S0.base.index' ≤ uint.Z S0.commit → uint.Z b'.index' ≤ uint.Z cH) →
     uint.Z cH ≤ plogLastIndexZ b' esH →
@@ -491,11 +490,14 @@ theorem durPers_cut_gen (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState
       uint.Z cH ≤ uint.Z b'.index') →
     ⊢ durPers (GF := GF) γ id S0 X0 -∗
       durPers γ id ({ S0 with term := T1, vote := V1, base := b', ents := es', commit := c' } : RaftState) W -∗
+      (⌜(T1 = S0.term ∧ ((X0.camps !! T1).isSome ∨ uint.Z T1 = 0 → ∀ F0 k, Y.camps !! T1 = some (F0, k) →
+          X0.camps !! T1 = some (F0, k) ∧ W.camps !! T1 = some (F0, k))) ∨
+        (∀ F0 k, Y.camps !! T1 = some (F0, k) → F0 = [])⌝ ∨ noLead γ id T1) -∗
       ([∗map] k ↦ _u ∈ Y.acks, ackInF γ k.1 k.2) -∗
       vlogsD γ Y.vlogs Y.acks T1 ={E}=∗
       durPers γ id ({ S0 with term := T1, vote := V1, base := b', ents := esH, commit := cH } : RaftState) Y := by
-  intro HlE HXY HYW HTV HvhY HcpY HevY HclY HlkY Hpre HbcH HcHL Hb0 Hx0 Hxb HxL Hconf Hsrc
-  iintro #Hd0 #Hd' #HaiY #HvlY
+  intro HlE HXY HYW HTV HvhY HcpY HevY HclY Hpre HbcH HcHL Hb0 Hx0 Hxb HxL Hconf Hsrc
+  iintro #Hd0 #Hd' #Hlk #HaiY #HvlY
   iunfold vlogsD at HvlY
   iunfold durPers at Hd0 Hd'
   icases Hd0 with ⟨%kd0, %fp0, %Hp0, #HrS0, -, #Hfp0, -, #Hhs0, #Hkl0, #Hag0, #Hci0, #Hc0,
@@ -704,7 +706,12 @@ theorem durPers_cut_gen (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState
   isplitr; · imodintro; iintro -; iexact HaiY
   -- the campaign link of the (same) term over the cut log: `S0`'s record, the batch's too
   isplitr
-  · obtain ⟨HTT, HlkY⟩ := HlkY
+  · icases Hlk with (%HlkY | #HnL)
+    rotate_left
+    · unfold campLink; iright; iexact HnL
+    rcases HlkY with ⟨HTT, HlkY⟩ | Hnil
+    rotate_left
+    · unfold campLink; ileft; ipureintro; intro F0 k Hk; rw [Hnil F0 k Hk]; exact List.nil_prefix
     iunfold campSet at Hst0
     unfold campLink
     icases Hst0 with (%Hs0 | #Hn0)
@@ -719,9 +726,10 @@ theorem durPers_cut_gen (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState
         · iright; iexact Hl'
       · iright; rw [HTT]; iexact Hl0
     · iright; rw [HTT]; iexact Hn0
-  · obtain ⟨HTT, -⟩ := HlkY
-    iapply campSet_mono γ id X0.camps Y.camps T1 HclY
-    rw [HTT]; iexact Hst0
+  · rcases HclY with ⟨HTT, HclY⟩ | Hs
+    · iapply campSet_mono γ id X0.camps Y.camps T1 HclY
+      rw [HTT]; iexact Hst0
+    · iapply campSet_intro γ id Y.camps T1 (.inr Hs)
 
 /-- (2026-11-30, S0) **The durable invariants at a later term and vote, the log kept** (#67's
 term-first order, before any entry: the hard state written first): `S0`'s state at the batch's
@@ -731,15 +739,17 @@ theorem durPers_raise (γ : RaftNames) (id : w64) (S0 S' : RaftState) (X0 Y W : 
     X0.acks = Y.acks → DurTVLe S0 T1 V1 → S'.term = T1 → S'.vote = V1 →
     VoteHistOkD Y.voted ({ S0 with term := T1, vote := V1 } : RaftState) →
     (∀ T, (Y.camps !! T).isSome → uint.Z T ≤ uint.Z T1) → EvsOk T1 Y →
-    ((X0.camps !! T1).isSome → (Y.camps !! T1).isSome) →
-    (T1 = S0.term ∧ ((X0.camps !! T1).isSome ∨ uint.Z T1 = 0 → ∀ F0 k, Y.camps !! T1 = some (F0, k) →
-      X0.camps !! T1 = some (F0, k) ∧ W.camps !! T1 = some (F0, k))) →
+    ((T1 = S0.term ∧ ((X0.camps !! T1).isSome → (Y.camps !! T1).isSome)) ∨
+      (Y.camps !! T1).isSome) →
     ⊢ durPers (GF := GF) γ id S0 X0 -∗ durPers γ id S' W -∗
+      (⌜(T1 = S0.term ∧ ((X0.camps !! T1).isSome ∨ uint.Z T1 = 0 → ∀ F0 k, Y.camps !! T1 = some (F0, k) →
+          X0.camps !! T1 = some (F0, k) ∧ W.camps !! T1 = some (F0, k))) ∨
+        (∀ F0 k, Y.camps !! T1 = some (F0, k) → F0 = [])⌝ ∨ noLead γ id T1) -∗
       ([∗map] k ↦ _u ∈ Y.acks, ackInF γ k.1 k.2) -∗
       vlogsD γ Y.vlogs Y.acks T1 -∗
       durPers γ id ({ S0 with term := T1, vote := V1 } : RaftState) Y := by
-  intro HXY HTV Ht' Hv' HvhY HcpY HevY HclY HlkY
-  iintro #Hd0 #Hd' #HaiY #HvlY
+  intro HXY HTV Ht' Hv' HvhY HcpY HevY HclY
+  iintro #Hd0 #Hd' #Hlk #HaiY #HvlY
   iunfold vlogsD at HvlY
   iunfold durPers at Hd0 Hd'
   icases Hd0 with ⟨%kd0, %fp0, %Hp0, #HrS0, #Hbo0, #Hfp0, -, #Hhs0, #Hkl0, #Hag0, #Hci0, #Hc0,
@@ -804,7 +814,12 @@ theorem durPers_raise (γ : RaftNames) (id : w64) (S0 S' : RaftState) (X0 Y W : 
   isplitr; · iexact Hc0
   isplitr; · imodintro; iintro -; iexact HaiY
   isplitr
-  · obtain ⟨HTT, HlkY⟩ := HlkY
+  · icases Hlk with (%HlkY | #HnL)
+    rotate_left
+    · unfold campLink; iright; iexact HnL
+    rcases HlkY with ⟨HTT, HlkY⟩ | Hnil
+    rotate_left
+    · unfold campLink; ileft; ipureintro; intro F0 k Hk; rw [Hnil F0 k Hk]; exact List.nil_prefix
     iunfold campSet at Hst0
     unfold campLink
     icases Hst0 with (%Hs0 | #Hn0)
@@ -816,9 +831,10 @@ theorem durPers_raise (γ : RaftNames) (id : w64) (S0 S' : RaftState) (X0 Y W : 
         exact Hl0 F0 k HkX
       · iright; rw [HTT]; iexact Hl0
     · iright; rw [HTT]; iexact Hn0
-  · obtain ⟨HTT, -⟩ := HlkY
-    iapply campSet_mono γ id X0.camps Y.camps T1 HclY
-    rw [HTT]; iexact Hst0
+  · rcases HclY with ⟨HTT, HclY⟩ | Hs
+    · iapply campSet_mono γ id X0.camps Y.camps T1 HclY
+      rw [HTT]; iexact Hst0
+    · iapply campSet_intro γ id Y.camps T1 (.inr Hs)
 
 /-- (2026-11-30, S0) **The durable invariants of a batch cut part way, at its term and vote**
 (`RaftState.cutAtTV`): the batch's snapshot (`snap'`: the batch's, or none at a point before any
@@ -837,26 +853,31 @@ theorem durPers_cutY (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState) (
     CutOk S0 snap' es k → (snap' = snap ∨ (snap' = none ∧ k = 0)) →
     VoteHistOkD Y.voted ({ S0 with term := T1, vote := V1 } : RaftState) →
     (∀ T, (Y.camps !! T).isSome → uint.Z T ≤ uint.Z T1) → EvsOk T1 Y →
-    ((X0.camps !! T1).isSome → (Y.camps !! T1).isSome) →
-    (T1 = S0.term ∧ ((X0.camps !! T1).isSome ∨ uint.Z T1 = 0 → ∀ F0 k, Y.camps !! T1 = some (F0, k) →
-      X0.camps !! T1 = some (F0, k) ∧ W.camps !! T1 = some (F0, k))) →
+    ((T1 = S0.term ∧ ((X0.camps !! T1).isSome → (Y.camps !! T1).isSome)) ∨
+      (Y.camps !! T1).isSome) →
     ⊢ durPers (GF := GF) γ id S0 X0 -∗ durPers γ id (S0.next T1 V1 c snap es) W -∗
+      (⌜(T1 = S0.term ∧ ((X0.camps !! T1).isSome ∨ uint.Z T1 = 0 → ∀ F0 k, Y.camps !! T1 = some (F0, k) →
+          X0.camps !! T1 = some (F0, k) ∧ W.camps !! T1 = some (F0, k))) ∨
+        (∀ F0 k, Y.camps !! T1 = some (F0, k) → F0 = [])⌝ ∨ noLead γ id T1) -∗
       ([∗map] k ↦ _u ∈ Y.acks, ackInF γ k.1 k.2) -∗ vlogsD γ Y.vlogs Y.acks T1 ={E}=∗
       durPers γ id (S0.cutAtTV T1 V1 snap' es k) Y := by
-  intro HlE HXY HYW HTV Hcut Hsn' HvhY HcpY HevY HclY HlkY
+  intro HlE HXY HYW HTV Hcut Hsn' HvhY HcpY HevY HclY
   -- before any entry or snapshot: `S0`'s log at the batch's term and vote
   have Hraise : snap' = none → k = 0 →
       ⊢ durPers (GF := GF) γ id S0 X0 -∗ durPers γ id (S0.next T1 V1 c snap es) W -∗
+        (⌜(T1 = S0.term ∧ ((X0.camps !! T1).isSome ∨ uint.Z T1 = 0 → ∀ F0 k, Y.camps !! T1 = some (F0, k) →
+            X0.camps !! T1 = some (F0, k) ∧ W.camps !! T1 = some (F0, k))) ∨
+          (∀ F0 k, Y.camps !! T1 = some (F0, k) → F0 = [])⌝ ∨ noLead γ id T1) -∗
         ([∗map] k ↦ _u ∈ Y.acks, ackInF γ k.1 k.2) -∗ vlogsD γ Y.vlogs Y.acks T1 ={E}=∗
         durPers γ id (S0.cutAtTV T1 V1 snap' es k) Y := by
     intro hs hk
     subst hs hk
     rw [show S0.cutAtTV T1 V1 none es 0 = ({ S0 with term := T1, vote := V1 } : RaftState) by
       simp [RaftState.cutAtTV, RaftState.cutAt]]
-    iintro #Hd0 #Hd' #HaiY #HvlY
+    iintro #Hd0 #Hd' #Hlk #HaiY #HvlY
     imodintro
     iapply durPers_raise γ id S0 (S0.next T1 V1 c snap es) X0 Y W T1 V1 HXY HTV rfl rfl HvhY HcpY
-      HevY HclY HlkY $$ Hd0 Hd' HaiY HvlY
+      HevY HclY $$ Hd0 Hd' Hlk HaiY HvlY
   rcases Hsn' with Hss | ⟨hs, hk⟩
   rotate_left
   · exact Hraise hs hk
@@ -917,7 +938,7 @@ theorem durPers_cutY (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState) (
         (S0.ents.take (uint.Z e0.Index' - uint.Z S0.base.index' - 1).toNat).length e0
         (by rw [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self]; rfl)
         (by push_cast; omega)
-    apply durPers_cut_gen E γ id S0 X0 Y W T1 V1 _ _ _ _ _ e0.Index' HlE HXY HYW HTV HvhY HcpY HevY HclY HlkY
+    apply durPers_cut_gen E γ id S0 X0 Y W T1 V1 _ _ _ _ _ e0.Index' HlE HXY HYW HTV HvhY HcpY HevY HclY
     · exact (List.prefix_append_right_inj _).mpr
         (List.cons_prefix_cons.mpr ⟨rfl, List.take_prefix _ _⟩)
     · intro Hsc; split <;> omega
@@ -949,7 +970,7 @@ theorem durPers_cutY (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState) (
             commit := c } : RaftState) := rfl
     rw [HH, HS']
     apply durPers_cut_gen E γ id S0 X0 Y W T1 V1 _ _ _ _ _ sn.Metadata'.Index' HlE HXY HYW HTV HvhY
-      HcpY HevY HclY HlkY
+      HcpY HevY HclY
     · exact appendEnts_nil_take_prefix _ _ _
     · intro _; exact Int.le_refl _
     · unfold plogLastIndexZ; simp only; omega
@@ -961,6 +982,118 @@ theorem durPers_cutY (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState) (
         from rfl, plogTermAt_base]
       exact Hst
     · right; exact Int.le_refl _
+
+/-- (2026-11-30, #66 tier 2, T1) **The cut at the batch's term and vote, over the pending list `πY`**
+(`durPersR_cut`'s last step): the cut state's invariants over `virt E0 πY` (`durPers_cutY`), its campaign
+link and closure at `T1` by the entered key (then `T1` is `S0`'s term, the records `S0`'s and the
+batch's), or with no key entered: a closed key (`campNone`, a `Prom.close T1` added to the pending
+list when nothing pending sets it), or a pending campaign of `T1`, never sent, whose invariants wait
+for the node's win mark (`durPersR`'s second disjunct, which the vacancy mints). -/
+theorem durPersR_tail (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState) (X0 W E0 : DurMaps)
+    (πY : List Prom) (c : w64) (snap snap' : Option SnapshotM) (es : List EntryM) (k : Nat)
+    (T1 V1 : w64) :
+    ↑(raftLogN γ) ⊆ E → X0.acks = (virt E0 πY).acks →
+    (∀ k, ((virt E0 πY).acks !! k).isSome → (W.acks !! k).isSome) →
+    DurTVLe S0 T1 V1 → CutOk S0 snap' es k → (snap' = snap ∨ (snap' = none ∧ k = 0)) →
+    VoteHistOkD (virt E0 πY).voted ({ S0 with term := T1, vote := V1 } : RaftState) →
+    (∀ T, ((virt E0 πY).camps !! T).isSome → uint.Z T ≤ uint.Z T1) → EvsOk T1 (virt E0 πY) →
+    PromsFresh E0 πY → (∀ p ∈ πY, p.isAck = false) →
+    (∀ T d F, Aev.vote T d F ∈ E0.evs → (E0.voted !! T).isSome) →
+    (∀ r0, E0.camps !! T1 = some r0 → T1 = S0.term ∧ (X0.camps !! T1).isSome ∧
+      ∀ F0 k, (virt E0 πY).camps !! T1 = some (F0, k) →
+        X0.camps !! T1 = some (F0, k) ∧ W.camps !! T1 = some (F0, k)) →
+    ⊢ durPers (GF := GF) γ id S0 X0 -∗ durPers γ id (S0.next T1 V1 c snap es) W -∗
+      promsJust γ id E0 πY -∗ ([∗map] k ↦ _u ∈ (virt E0 πY).acks, ackInF γ k.1 k.2) -∗
+      vlogsD γ (virt E0 πY).vlogs (virt E0 πY).acks T1 ={E}=∗
+      durPersR γ id (S0.cutAtTV T1 V1 snap' es k) E0 := by
+  intro HlE HXY HYW HTV Hcut Hsn' HvhY HcpY HevY HfrY HnaY HvvE0 Hold
+  iintro #Hd0 #Hd' #HjY #HaiY #HvlY
+  have Hterm : (S0.cutAtTV T1 V1 snap' es k).term = T1 := rfl
+  cases HE0 : E0.camps !! T1 with
+  | some r0 =>
+    -- the key entered: `S0.term`'s, its records `S0`'s and the batch's
+    obtain ⟨HTT, HsX, Hrec⟩ := Hold r0 HE0
+    have HsY : ((virt E0 πY).camps !! T1).isSome := by
+      obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp HsX
+      cases h : (virt E0 πY).camps !! T1 with
+      | some _ => rfl
+      | none => exfalso; have := (DurLe_virt E0 πY HfrY).2.2.1 _ _ HE0; rw [h] at this; cases this
+    imod durPers_cutY E γ id S0 X0 (virt E0 πY) W c snap snap' es k T1 V1 HlE HXY HYW HTV Hcut Hsn'
+      HvhY HcpY HevY (.inr HsY) $$ Hd0 Hd' [] HaiY HvlY with #Hd
+    · ileft; ipureintro; left; exact ⟨HTT, fun _ => Hrec⟩
+    imodintro
+    unfold durPersR
+    iexists πY
+    isplitr; · ipureintro; exact ⟨HfrY, HnaY, HvvE0⟩
+    iframe HjY
+    ileft; iexact Hd
+  | none =>
+    cases HY : (virt E0 πY).camps !! T1 with
+    | some x =>
+      by_cases Hxn : x = campNone
+      · -- closed by a pending close
+        subst Hxn
+        imod durPers_cutY E γ id S0 X0 (virt E0 πY) W c snap snap' es k T1 V1 HlE HXY HYW HTV Hcut
+          Hsn' HvhY HcpY HevY (.inr (by rw [HY]; rfl)) $$ Hd0 Hd' [] HaiY HvlY with #Hd
+        · ileft; ipureintro; right; intro F0 k' Hk; rw [HY] at Hk; cases Hk; rfl
+        imodintro
+        unfold durPersR
+        iexists πY
+        isplitr; · ipureintro; exact ⟨HfrY, HnaY, HvvE0⟩
+        iframe HjY
+        ileft; iexact Hd
+      · -- a pending campaign of `T1`, never sent: given the win mark
+        imodintro
+        unfold durPersR
+        iexists πY
+        isplitr; · ipureintro; exact ⟨HfrY, HnaY, HvvE0⟩
+        iframe HjY
+        iright
+        isplitr
+        · ipureintro; rw [Hterm]; exact ⟨HE0, ⟨x, HY, Hxn⟩, HevY⟩
+        iintro !> #Hm
+        rw [Hterm]
+        iapply durPers_cutY (↑(raftLogN γ)) γ id S0 X0 (virt E0 πY) W c snap snap' es k T1 V1
+          (fun _ h => h) HXY HYW HTV Hcut Hsn' HvhY HcpY HevY (.inr (by rw [HY]; rfl))
+          $$ Hd0 Hd' [] HaiY HvlY
+        iright; unfold noLead; iright; iright; iexact Hm
+    | none =>
+      -- nothing sets the key: close it, at the end of the pending list
+      have HYc : virt E0 (πY ++ [.close T1]) = (virt E0 πY).add (.close T1) := virt_snoc _ _ _
+      have HfrC : PromsFresh E0 (πY ++ [.close T1]) := PromsFresh_snoc _ _ _ HfrY HY
+      have HnaC : ∀ p ∈ πY ++ [.close T1], p.isAck = false := by
+        intro p hp
+        rcases List.mem_append.mp hp with h | h
+        · exact HnaY p h
+        · simp only [List.mem_singleton] at h; subst h; rfl
+      ihave #HjC : promsJust γ id E0 (πY ++ [.close T1]) $$ []
+      · iapply promsJust_snoc $$ HjY
+        unfold promJust promNeed
+        iintro !> -; itrivial
+      have HcN : (virt E0 (πY ++ [.close T1])).camps !! T1 = some campNone := by
+        rw [HYc]; exact GMap.lookup_insert_eq _ _ _
+      imod durPers_cutY E γ id S0 X0 (virt E0 (πY ++ [.close T1])) W c snap snap' es k T1 V1 HlE
+        (by rw [HYc]; exact HXY) (by rw [HYc]; exact HYW) HTV Hcut Hsn' (by rw [HYc]; exact HvhY)
+        (fun T hT => by
+          rw [HYc] at hT
+          show uint.Z T ≤ uint.Z T1
+          by_cases e : T1 = T
+          · rw [e]; exact Int.le_refl _
+          · have hT' : ((<[T1 := campNone]> (virt E0 πY).camps) !! T).isSome := hT
+            rw [GMap.lookup_insert_ne _ _ e] at hT'; exact HcpY T hT')
+        (by rw [HYc]; exact HevY) (.inr (by rw [HcN]; rfl)) $$ Hd0 Hd' [] [] [] with #Hd
+      · ileft; ipureintro; right; intro F0 k' Hk; rw [HcN] at Hk; cases Hk; rfl
+      · have Ha : ((virt E0 πY).add (.close T1)).acks = (virt E0 πY).acks := rfl
+        rw [HYc, Ha]; iexact HaiY
+      · have Ha : ((virt E0 πY).add (.close T1)).acks = (virt E0 πY).acks := rfl
+        have Hl : ((virt E0 πY).add (.close T1)).vlogs = (virt E0 πY).vlogs := rfl
+        rw [HYc, Ha, Hl]; iexact HvlY
+      imodintro
+      unfold durPersR
+      iexists πY ++ [.close T1]
+      isplitr; · ipureintro; exact ⟨HfrC, HnaC, HvvE0⟩
+      iframe HjC
+      ileft; iexact Hd
 
 /-- (2026-11-30, S0) **The durable invariants of a batch cut part way, its term and vote written or
 not** (`RaftState.cutAtTV` at the batch's term `T1` and vote `V1`; at A's points `S0`'s): from those
@@ -975,12 +1108,11 @@ theorem durPersR_cut (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState) (
     (π : List Prom) (c : w64) (snap snap' : Option SnapshotM) (es : List EntryM) (k : Nat)
     (T1 V1 : w64) :
     ↑(raftLogN γ) ⊆ E → W = virt E0 π → PromsFresh E0 π → DurTVLe S0 T1 V1 →
-    T1 = S0.term → S0.term ≠ W64 0 →
     CutOk S0 snap' es k → (snap' = snap ∨ (snap' = none ∧ k = 0)) →
     ⊢ durPers (GF := GF) γ id S0 E0 -∗ durPers γ id (S0.next T1 V1 c snap es) W -∗
       promsJust γ id E0 π -∗ ([∗map] k ↦ _u ∈ E0.acks, ackInF γ k.1 k.2) ={E}=∗
       durPersR γ id (S0.cutAtTV T1 V1 snap' es k) E0 := by
-  intro HlE HW Hfr HTV HTT HT0 Hcut Hsn'
+  intro HlE HW Hfr HTV Hcut Hsn'
   iintro #Hd00 #Hd' #Hj #Hai
   -- `S0`'s maps: the entered ones (`πp0 = []`)
   obtain ⟨πp0, Hπp0⟩ : ∃ πp0 : List Prom, πp0 = [] := ⟨[], rfl⟩
@@ -997,6 +1129,15 @@ theorem durPersR_cut (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState) (
   · iunfold durPers at Hd0
     icases Hd0 with ⟨%kd, %fp, %Hp, -⟩
     ipureintro; exact ⟨Hp.2.2.2.1, Hp.2.1⟩
+  ihave %HcpE0 : ⌜∀ T, (E0.camps !! T).isSome → uint.Z T ≤ uint.Z S0.term⌝ $$ []
+  · iunfold durPers at Hd00
+    icases Hd00 with ⟨%kd, %fp, %Hp, -⟩
+    ipureintro; exact Hp.2.2.1
+  -- an entered key at `T1` is `S0.term`'s
+  have HTTk : ∀ r0, E0.camps !! T1 = some r0 → T1 = S0.term := by
+    intro r0 hr
+    have h1 := HcpE0 T1 (by rw [hr]; rfl)
+    exact uint_Z_inj.mp (by have := HTV.1; omega)
   ihave %HpW : ⌜VoteHistOkD W.voted (S0.next T1 V1 c snap es) ∧
       (∀ k, (W.acks !! k).isSome → uint.Z k.1 ≤ uint.Z T1) ∧
       (∀ T, (W.camps !! T).isSome → uint.Z T ≤ uint.Z T1) ∧ EvsOk T1 W⌝ $$ []
@@ -1028,18 +1169,19 @@ theorem durPersR_cut (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState) (
     exact HvhW.1 t (by rw [HleW.1 t v hv]; rfl)
   by_cases Hstd : E0.voted !! T1 = (if V1 = W64 0 then none else some V1)
   · -- the vote entered (or none): no promise pending
-    imod durPers_cutY E γ id S0 (virt E0 πp0) E0 W c snap snap' es k T1 V1 HlE HX0a HaW HTV Hcut
-      Hsn' ⟨HvdE0, Hstd⟩ (fun T hT => HcpW T (by
+    iapply durPersR_tail E γ id S0 (virt E0 πp0) W E0 [] c snap snap' es k T1 V1 HlE HX0a HaW HTV
+      Hcut Hsn' ⟨HvdE0, Hstd⟩ (fun T hT => HcpW T (by
         obtain ⟨x, hx⟩ := Option.isSome_iff_exists.mp hT
-        rw [HleW.2.2.1 T x hx]; rfl)) HevE0
-      (fun h => by rw [Hπp0, virt_nil] at h; exact h)
-      ⟨HTT, fun _ F0 k Hk => ⟨HleX.2.2.1 _ _ Hk, HleW.2.2.1 _ _ Hk⟩⟩ $$ Hd0 Hd' Hai [] with #Hd
-    · iapply vlogsD_sub γ (virt E0 πp0).vlogs E0.vlogs (virt E0 πp0).acks E0.acks S0.term T1
+        rw [HleW.2.2.1 T x hx]; rfl)) HevE0 (PromsFresh_nil E0) (fun p h => by cases h) HvvE0
+      (fun r0 hr => ⟨HTTk r0 hr, by rw [HleX.2.2.1 _ _ hr]; rfl,
+        fun F0 k Hk => ⟨HleX.2.2.1 _ _ Hk, HleW.2.2.1 _ _ Hk⟩⟩) $$ Hd0 Hd' [] [] []
+    · unfold promsJust; iapply (BigSepL.bigSepL_nil).2; iempintro
+    · rw [virt_nil]; iexact Hai
+    · rw [virt_nil]
+      iapply vlogsD_sub γ (virt E0 πp0).vlogs E0.vlogs (virt E0 πp0).acks E0.acks S0.term T1
         (fun n x hx => ⟨n, HleX.2.2.2.1 n x hx⟩) (fun k hk => by rw [HX0a]; exact hk) HT01
         $$ [HvlX]
       unfold vlogsD; iexact HvlX
-    imodintro
-    iapply durPers_R $$ Hd
   -- the vote pending: the batch's, with the campaign records before it
   have Hnone : E0.voted !! T1 = none ∧ V1 ≠ W64 0 := by
     have hW : W.voted !! T1 = (if V1 = W64 0 then none else some V1) := HvhW.2
@@ -1165,32 +1307,19 @@ theorem durPersR_cut (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState) (
         (fun n x hx => ⟨n, HleX.2.2.2.1 n x hx⟩) (fun k hk => by rw [HX0a]; exact hk) HT01 $$ [HvlX]
       · unfold vlogsD; iexact HvlX
       iunfold vlogsD at Hv; iexact Hv
-  imod durPers_cutY E γ id S0 (virt E0 πp0)
-      (DurMaps.mk (<[T1 := V1]> E0.voted) E0.acks (virt E0 (π.take kv)).camps
-        (<[vlogKey E0.vlogs := ((T1, d), Fv)]> E0.vlogs) (E0.evs ++ [Aev.vote T1 d Fv]))
-      W c snap snap' es k T1 V1 HlE HX0a HaW HTV Hcut Hsn' HvhY HcpY HevY
-      (fun h => by
-        rw [Hπp0, virt_nil] at h
-        obtain ⟨r0, Hr0⟩ := Option.isSome_iff_exists.mp h
-        show ((virt E0 (π.take kv)).camps !! T1).isSome
-        rw [(DurLe_virt E0 (π.take kv) HfrA1).2.2.1 _ _ Hr0]; rfl)
-      ⟨HTT, fun Hs F0 k Hk => by
-        obtain ⟨r0, Hr0⟩ : ∃ r0, E0.camps !! S0.term = some r0 := by
-          rcases Hs with h | h
-          · rw [Hπp0, virt_nil, HTT] at h; exact Option.isSome_iff_exists.mp h
-          · exfalso; apply HT0; apply uint_Z_inj.mp; rw [← HTT, h]; rfl
+  iapply durPersR_tail E γ id S0 (virt E0 πp0) W E0 (campsOf (π.take kv) ++ [.vote T1 V1 d Fv]) c snap
+      snap' es k T1 V1 HlE (by rw [HYeq]; exact HX0a) (by rw [HYeq]; exact HaW) HTV Hcut Hsn'
+      (by rw [HYeq]; exact HvhY) (by rw [HYeq]; exact HcpY) (by rw [HYeq]; exact HevY) HfrP HnaP HvvE0
+      (fun r0 Hr0 => by
+        have HTT := HTTk r0 Hr0
+        refine ⟨HTT, by rw [HleX.2.2.1 _ _ Hr0]; rfl, fun F0 k Hk => ?_⟩
+        rw [HYeq] at Hk
         have Hk' : (virt E0 (π.take kv)).camps !! T1 = some (F0, k) := Hk
-        rw [HTT, (DurLe_virt E0 (π.take kv) HfrA1).2.2.1 _ _ Hr0] at Hk'
+        rw [(DurLe_virt E0 (π.take kv) HfrA1).2.2.1 _ _ Hr0] at Hk'
         cases Hk'
-        rw [HTT]
-        exact ⟨HleX.2.2.1 _ _ Hr0, HleW.2.2.1 _ _ Hr0⟩⟩ $$ Hd0 Hd' Hai HvlY
-    with #Hd
-  imodintro
-  unfold durPersR
-  iexists campsOf (π.take kv) ++ [.vote T1 V1 d Fv]
-  isplitr; · ipureintro; exact ⟨HfrP, HnaP, HvvE0⟩
-  iframe HjP
-  rw [HYeq]; iexact Hd
+        exact ⟨HleX.2.2.1 _ _ Hr0, HleW.2.2.1 _ _ Hr0⟩) $$ Hd0 Hd' HjP [] []
+  · rw [HYeq]; iexact Hai
+  · rw [HYeq]; iexact HvlY
 
 /-- (#66 landing point A) **The durable invariants of a batch cut part way** (`RaftState.cutAt`), for a
 batch that keeps the term and the vote: `durPers_cutY` at `S0`'s term and vote, over the entered
@@ -1222,8 +1351,10 @@ theorem durPers_cut (E : CoPset) (γ : RaftNames) (id : w64) (S0 : RaftState) (E
   rw [← RaftState.cutAtTV_self]
   iapply durPers_cutY E γ id S0 E0 E0 W c snap snap es k S0.term S0.vote HlE rfl HDle.2.1
     ⟨Int.le_refl _, fun _ => .inr rfl⟩ Hcut (.inl rfl) ⟨Hp0.1.1, Hp0.1.2⟩ Hp0.2.1 Hp0.2.2
-    (fun h => h) ⟨rfl, fun _ F0 k Hk => ⟨Hk, HDle.2.2.1 _ _ Hk⟩⟩
-    $$ Hd0 Hd' Hai Hvl
+    (.inl ⟨rfl, fun h => h⟩)
+    $$ Hd0 Hd' [] Hai Hvl
+  ileft; ipureintro; left
+  exact ⟨rfl, fun _ F0 k Hk => ⟨Hk, HDle.2.2.1 _ _ Hk⟩⟩
 
 end cut
 
