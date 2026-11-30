@@ -65,12 +65,13 @@ instance lateOk_persistent (c0 : StoreCfg GF DObj) (γs γsh : GName) (σ₀ : K
     Persistent (lateOk (hG := hG) c0 γs γsh σ₀ v) := by
   unfold lateOk; infer_instance
 
-/-- **The late slot update** (D1's L1): `storeUpdD` at late values `v` the dialer chooses per call, with their facts. -/
+/-- **The late slot update** (D1's L1): `storeUpdD` at late values `v` the dialer chooses per call, with their facts;
+the server side's facts are the heap-free `srvFacts` (K12b-30, R1: the registered service reads no machine's memory). -/
 def storeUpdLate (c0 : StoreCfg GF DObj) (γs γsh : GName) (σ₀ : KVState) (x : Input) (Φ : SOut → IProp GF) :
     IProp GF :=
   iprop(∃ v : StoreLate, □ lateOk c0 γs γsh σ₀ v ∗
-    storeUpdD v.γ v.γl v.γp v.g0 (fun x o => iprop(∃ oc, srvAnsOk c0 v.g0 x oc o)) (storeInOk c0 v.g0)
-      (srvAnsOk c0 v.g0) x Φ)
+    storeUpdD v.γ v.γl v.γp v.g0 (fun x o => iprop(∃ oc, srvFacts c0 v.g0 x oc o)) (storeInOk c0 v.g0)
+      (srvFacts c0 v.g0) x Φ)
 
 /-- The store service with the late slot update (what every store address serves). -/
 abbrev storeSvcLate (c0 : StoreCfg GF DObj) (γs γsh : GName) (σ₀ : KVState) : DoSvc GF Input SOut :=
@@ -98,9 +99,9 @@ theorem storeDoOk_of_DoLate (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Inp
   iunfold lateOk at Hl'
   icases Hl' with ⟨-, #Hinv, -⟩
   iapply (storeDoOk_of_Do_upd wp_Do c0 v.g0 v.γ v.γl v.γp addrsL cd
-    (fun x o => iprop(∃ oc, srvAnsOk c0 v.g0 x oc o)) (srvAnsOk c0 v.g0) (storeUpdLate c0 γs γsh σ₀)
-    (fun x oc o => by iintro H; iexact H)
-    (fun x o => by iintro ⟨%oc, H⟩; iapply srvAnsOk_unk c0 v.g0 x oc o $$ H) Hbud) $$ Hinit Hm Has Hinv Hcd
+    (fun x o => iprop(∃ oc, srvFacts c0 v.g0 x oc o)) (srvFacts c0 v.g0) (storeUpdLate c0 γs γsh σ₀)
+    (fun x oc o => srvFacts_soFacts c0 v.g0 x oc o)
+    (fun x o => by iintro ⟨%oc, H⟩; iapply srvFacts_unk c0 v.g0 x oc o $$ H) Hbud) $$ Hinit Hm Has Hinv Hcd
   imodintro
   iintro %i %Φ H
   iunfold storeUpdLate

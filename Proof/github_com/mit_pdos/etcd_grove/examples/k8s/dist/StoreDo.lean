@@ -135,6 +135,13 @@ def srvAnsOk (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o
     ⌜o.Compacted = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝ ∗
     (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)))
 
+/-- **The server side's heap-free facts** (K12b-30, R1): `srvAnsOk` with `k8setcd3S`'s `ioOk` (points-to facts on the
+far side's heap) weakened to `storeIoOk`: what the store service's slot update carries (`storeUpdLate`), so that the
+registered service reads no machine's memory. `soFacts` and the unary-answer fact (`Hunk` needs it). -/
+def srvFacts (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o : SOut) : IProp GF :=
+  iprop(∃ y : Output, ⌜SOut.ofOut y o.Compacted = o⌝ ∗ ⌜x.Kind' ≠ W64 5 → y.WFailed' = false⌝ ∗
+    ansPost c g0 x oc y o.Compacted)
+
 /-- **`Serve.spec`'s post gives the server side's facts** (K10-29): its conjuncts at the far side's output `y` (the
 step at the committed `oc`, `ioOk`, the 200-event cap, `OutRevsBelow (2 ^ 61)`, the cache fact), the far side's
 description of the model answer `o` (`storeSvc`'s `ovAt`: `SOut.ofOut y o.Compacted = o`) and the `Compacted`
@@ -218,6 +225,26 @@ theorem srvAnsOk_soFacts (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoI
   ipureintro
   exact ⟨hy, hs, hio, hrb, hcap, hcp⟩
 
+/-- The server side's facts give its heap-free ones (`storeIoOk` by `storeIoOk_of_k8s`). -/
+theorem srvAnsOk_srvFacts (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o : SOut) :
+    srvAnsOk c g0 x oc o ⊢ srvFacts c g0 x oc o := by
+  unfold srvAnsOk srvFacts ansPost
+  iintro ⟨%y, %hy, %hs, Hio, %hwf, %hrb, %hcap, %hcp, Hc⟩
+  ihave %hio := storeIoOk_of_k8s (GF := GF) g0 x y $$ Hio
+  iexists y
+  iframe Hc
+  ipureintro
+  exact ⟨hy, hwf, hs, hio, hrb, hcap, hcp⟩
+
+/-- The heap-free facts are a model answer's. -/
+theorem srvFacts_soFacts (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o : SOut) :
+    srvFacts c g0 x oc o ⊢ soFacts c g0 x oc o := by
+  unfold srvFacts soFacts
+  iintro ⟨%y, %hy, -, H⟩
+  iexists y
+  iframe H
+  ipureintro; exact hy
+
 /-- For a watch, the model cannot tell two failed watches' answers apart: it observes them at every
 configuration (`watchOkL` passes a failed watch) and moves nowhere. -/
 theorem pstep_watch_failed {g0 : HSt} {c c₁ : linkv.PCfg HSt Input} {x : Input} {p q : Output}
@@ -266,6 +293,23 @@ theorem srvAnsOk_unk (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInter
   unfold srvAnsOk soFacts ansPost
   iintro ⟨%y, %hy, -, Hio, %hwf, %hrb, %hcap, %hcp, Hc⟩ %hu
   ihave %hio := storeIoOk_of_k8s (GF := GF) g0 x y $$ Hio
+  iexists y
+  iframe Hc
+  ipureintro
+  refine ⟨hy, fun s => step_ouOf (sem := sem) (package_sem := package_sem) g0 s x y ?_, hio, hrb, hcap, hcp⟩
+  have hu' : Bool.or (y.Err' == W64 4) y.WFailed' = true := by
+    rw [← hy] at hu; exact hu
+  have hu2 : y.Err' = W64 4 ∨ y.WFailed' = true := by simpa using hu'
+  by_cases hk : x.Kind' = W64 5
+  · have he := (hio.1 hk).1
+    exact Or.inl ⟨hk, hu2.resolve_left he, he⟩
+  · exact Or.inr ⟨hk, hu2.resolve_right (by rw [hwf hk]; decide)⟩
+
+/-- `srvAnsOk_unk` for the heap-free facts (`Hunk` of the late service's `factsOf x o := ∃ oc, srvFacts c g0 x oc o`). -/
+theorem srvFacts_unk (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc : GoInterface) (o : SOut) :
+    srvFacts c g0 x oc o ⊢ ⌜SOut.isUnk o = true⌝ -∗ soFacts c g0 x (ouOf x) o := by
+  unfold srvFacts soFacts ansPost
+  iintro ⟨%y, %hy, %hwf, %hs, %hio, %hrb, %hcap, %hcp, Hc⟩ %hu
   iexists y
   iframe Hc
   ipureintro
@@ -355,15 +399,14 @@ theorem unkSO_post (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (hg : GenInA x 
     exact (by decide : ¬ (W64 4 : w64) = W64 0) hp.2.1
 
 /-- **`Do`'s known post gives `storeDoOk`'s** (K10-9's chain, item 4): the server side's facts at the committed
-answer `oc` (`srvAnsOk`, from `srvOk` by `Hsrv`), and the decoded `StoreOut` (`ovRcv`), give the facts of the
+answer `oc` (`soFacts`, from `srvOk` by `Hsrv`), and the decoded `StoreOut` (`ovRcv`), give the facts of the
 returned output. -/
 theorem storeDo_post_known (upd : Input → (SOut → IProp GF) → IProp GF) (c : StoreCfg GF DObj) (g0 : HSt)
     (x : Input) (oc v : GoInterface) (o : SOut) :
-    srvAnsOk c g0 x oc o ∗ (storeSvc upd).ovRcv v o ⊢
+    soFacts c g0 x oc o ∗ (storeSvc upd).ovRcv v o ⊢
       ∃ so : StoreOut, ⌜v = interface.mkOk github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOut.ty #so⌝ ∗
         ansPost c g0 x oc so.Out' so.Compacted' := by
-  iintro ⟨Hs, Hv⟩
-  ihave Hf := srvAnsOk_soFacts c g0 x oc o $$ Hs
+  iintro ⟨Hf, Hv⟩
   dsimp only [storeSvc]
   icases Hv with ⟨%so, %hv, %hso⟩
   iexists so

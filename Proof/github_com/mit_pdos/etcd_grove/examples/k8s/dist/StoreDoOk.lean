@@ -110,7 +110,7 @@ theorem storeDoOk_of_Do_upd (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Inp
     (cd : github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec)
     (factsOf : Input → SOut → IProp GF) (srvOk : Input → GoInterface → SOut → IProp GF)
     (upd : Input → (SOut → IProp GF) → IProp GF)
-    (Hsrv : ∀ x oc o, srvOk x oc o ⊢ srvAnsOk c g0 x oc o)
+    (Hsrv : ∀ x oc o, srvOk x oc o ⊢ soFacts c g0 x oc o)
     (Hunk : ∀ x o, factsOf x o ⊢ ⌜SOut.isUnk o = true⌝ -∗ soFacts c g0 x (ouOf x) o)
     (Hbud : ∀ a ∈ addrsL, ρ.bud a = none) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote -∗
@@ -190,7 +190,7 @@ theorem storeDoOk_of_Do (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) 
     (c : StoreCfg GF DObj) (g0 : HSt) (γ : KNames) (γl γp : GName) (addrsL : List GoString)
     (cd : github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec)
     (factsOf : Input → SOut → IProp GF) (srvOk : Input → GoInterface → SOut → IProp GF)
-    (Hsrv : ∀ x oc o, srvOk x oc o ⊢ srvAnsOk c g0 x oc o)
+    (Hsrv : ∀ x oc o, srvOk x oc o ⊢ soFacts c g0 x oc o)
     (Hunk : ∀ x o, factsOf x o ⊢ ⌜SOut.isUnk o = true⌝ -∗ soFacts c g0 x (ouOf x) o)
     (Hbud : ∀ a ∈ addrsL, ρ.bud a = none) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote -∗
@@ -214,7 +214,7 @@ theorem storeDoOk_of_StoreCodec [github_com.mit_pdos.etcd_grove.examples.k8s.dis
     (wp_StoreCodec : StoreCodec.spec (GF := GF) (hG := hG))
     (c : StoreCfg GF DObj) (g0 : HSt) (γ : KNames) (γl γp : GName) (addrsL : List GoString)
     (factsOf : Input → SOut → IProp GF) (srvOk : Input → GoInterface → SOut → IProp GF)
-    (Hsrv : ∀ x oc o, srvOk x oc o ⊢ srvAnsOk c g0 x oc o)
+    (Hsrv : ∀ x oc o, srvOk x oc o ⊢ soFacts c g0 x oc o)
     (Hunk : ∀ x o, factsOf x o ⊢ ⌜SOut.isUnk o = true⌝ -∗ soFacts c g0 x (ouOf x) o)
     (Hbud : ∀ a ∈ addrsL, ρ.bud a = none) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.dist ∗

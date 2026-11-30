@@ -13,7 +13,7 @@ Lean-first (no Rocq counterpart).
   `srvOk` into `factsOf` for the other two branches).
 - `storeServe_op`: `Serve(sp, x)` at a machine's configuration `cfgWith c …` (its triple, `Serve.spec`'s
   conclusion, a hypothesis) runs the slot update `storeUpdD` at the orchestrator's `c` (`inOk := storeInOk c g0`,
-  `srvOk := srvAnsOk c g0`) and returns a boxed answer with `storeSvc`'s `ovAt` and `Φ`: the body of `StoreNode`'s
+  `srvOk := srvFacts c g0`, the heap-free facts `Serve`'s `srvAnsOk` gives, K12b-30) and returns a boxed answer with `storeSvc`'s `ovAt` and `Φ`: the body of `StoreNode`'s
   operation (`svcOp`), but the closure's own steps.
 - `storeServe_ans`: `Serve`'s post at the far side's output `y` (with `rawCompOk`'s `b`) gives `storeSvc`'s
   `ovAt` of `SOut.ofOut y b` (its `compacted` triple from `compacted.spec`) and `srvAnsOk` at the committed `o`.
@@ -245,16 +245,16 @@ theorem storeServe_op [github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumpti
     (upd : Input → (SOut → IProp GF) → IProp GF) (sp : Loc) (x : Input) (Φ : SOut → IProp GF) :
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.dist -∗
       serveOk γ sp (cfgWith c kc cl K mt lt) g0 -∗
-      {{ threadTok ∗ storeUpdD γ γl γp g0 (fun x o => iprop(∃ oc, srvAnsOk c g0 x oc o)) (storeInOk c g0)
-          (srvAnsOk c g0) x Φ }}
+      {{ threadTok ∗ storeUpdD γ γl γp g0 (fun x o => iprop(∃ oc, srvFacts c g0 x oc o)) (storeInOk c g0)
+          (srvFacts c g0) x Φ }}
         (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Serve))
           (Val #(interface.mkOk (go.GoType.PointerType
             k8s_io.apiserver.pkg.storage.etcd3.store.ty) #sp))) (Val #x))
       {{ (y : Output), RET #y; threadTok ∗ ∃ o, (storeSvc upd).ovAt
           (interface.mkOk github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Output.ty #y) o ∗ Φ o }} := by
   iintro #Hinit #HS !> %Φr ⟨Htt, Hu⟩ HΦr
-  ihave ⟨#Hin, HAU⟩ := storeUpdD_au γ γl γp g0 (fun x o => iprop(∃ oc, srvAnsOk c g0 x oc o)) (storeInOk c g0)
-    (srvAnsOk c g0) x Φ (fun oc o => by iintro H; iexists oc; iexact H) $$ Hu
+  ihave ⟨#Hin, HAU⟩ := storeUpdD_au γ γl γp g0 (fun x o => iprop(∃ oc, srvFacts c g0 x oc o)) (storeInOk c g0)
+    (srvFacts c g0) x Φ (fun oc o => by iintro H; iexists oc; iexact H) $$ Hu
   iunfold serveOk at HS
   iapply HS $$ %x [Htt] [HAU HΦr]
   · iframe Htt
@@ -278,6 +278,7 @@ theorem storeServe_op [github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumpti
   iexists o'
   iframe Hov
   iapply HR
+  iapply srvAnsOk_srvFacts c g0 x o o'
   rw [srvAnsOk_cfgWith c g0 x o o' kc cl K mt lt]
   iexact Hsrv
 
