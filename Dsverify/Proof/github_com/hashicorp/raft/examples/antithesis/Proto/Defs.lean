@@ -21,6 +21,8 @@ the servers `ids`, node `k + 1` being `ids[k]`):
 - `tok`: the tokens minted (`Tok`, persistent elements `tokF`), each `TokOk` in the checker's state.
 - `cp`: the append requests' copy tickets (`CpT`, exclusive elements `cpTk`), counted against the checker's
   `done` (`CopyOk`; helper cp).
+- `app i` (helper fa): node `i`'s FSM position, one half in its report state (`v.applied`), the other in the
+  traced FSM's state (`appH`).
 
 **The invariant** `antInv` (namespace `antN`, outside `storeN`, so raft's image law may open it inside a store's
 atomic update): some `X : AntSt` (the nodes table, the checker's state `S`, a protocol state `σ`, the
@@ -654,6 +656,9 @@ structure AntNames where
   tok : GName
   /-- (helper cp) the copy tickets (`CpT`, exclusive elements `cpTk`). -/
   cp : GName
+  /-- (#68 H2b, helper fa) node `i`'s FSM position (`appH`): the index of the last command its tracer reported
+  applied, one half in the report state (`antRV`, the view's `applied`), the other in the traced FSM's state. -/
+  app : SID → GName
 
 /-- (#68 H2b, helper rf) **The deployment's clients' predicate on commands** (raft's `GNames.cp`, chosen at
 `alloc_names`): at most 1000 bytes, which the kit's clients meet (`hraftnet.HK.cpLe`, from `Sys.try`'s premise:
@@ -725,6 +730,12 @@ def tokAll (γ : AntNames) (Tm : GMap Tok Unit) : IProp GF :=
 
 /-- Half of node `i`'s view. -/
 def viewH (γ : AntNames) (i : SID) (v : NodeV) : IProp GF := ghostVar (γ.view i) (1 : Qp).half v
+
+/-- (helper fa) **Half of node `i`'s FSM position** (`AntNames.app`): the index of the last command applied (the
+report state's half is the view's `applied`, the traced FSM's half its state's). -/
+def appH (γ : AntNames) (i : SID) (k : Nat) : IProp GF := ghostVar (γ.app i) (1 : Qp).half k
+
+instance appH_timeless γ i k : Timeless (appH (GF := GF) γ i k) := by unfold appH; infer_instance
 
 /-- Half of node `i`'s slot. -/
 def slotH (γ : AntNames) (i : SID) (r : Nat) (w : Bool) : IProp GF :=
