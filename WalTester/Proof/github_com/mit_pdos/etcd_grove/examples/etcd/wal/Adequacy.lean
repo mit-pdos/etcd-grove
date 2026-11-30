@@ -38,6 +38,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Laws
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.LawsHsMarshal
 public import Proof.google_golang_org.protobuf.proto.ClonePb
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.DecEnvSupply
+public import Perennial.Proof.bytes.Link
 
 @[expose] public section
 
@@ -221,11 +222,11 @@ variable [_root_.Perennial.go_uber_org.zap.Assumptions]
 
 /-- **`Main.spec`, linked**: the tester Link's `wp_Main` at the raftpb model (`walRaftP`, `walRaftU`,
 `walRaftHsO`), its laws proved. -/
-theorem tMain_linked (wp_HasPrefix : bytes.HasPrefix.spec (GF := GF) (hG := hG)) :
+theorem tMain_linked :
     Main.spec (GF := GF) (hG := hG) :=
   walTester.etcd_wal.wp_Main walRaftP walRaftU walRaftHsO walRaftU_ok walRaftU_snapCoh
-    wal_decEnvSupply (walRaftHsO_own proto.UnmarshalPb.wp_proof wp_HasPrefix)
-    (walRaftHsO_own proto.UnmarshalPb.wp_proof wp_HasPrefix)
+    wal_decEnvSupply (walRaftHsO_own proto.UnmarshalPb.wp_proof bytes.wp_HasPrefix)
+    (walRaftHsO_own proto.UnmarshalPb.wp_proof bytes.wp_HasPrefix)
     (walRaftP_cloneSt proto.ClonePb.wp_proof proto.MarshalPb.wp_proof) walPb_laws.getIndex walPb_laws.getTerm
     walPb_laws.isEmpty walPb_laws.marshalEnt
     (walRaftP_marshalHs proto.MarshalPb.wp_proof) walPb_laws.mustSync walPb_laws.nil walPb_laws.size
@@ -263,7 +264,6 @@ theorem etcd_wal_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantic
     [_root_.Perennial.time.Assumptions] [_root_.Perennial.io.Assumptions]
     [_root_.Perennial.internal.stringslite.Assumptions] [_root_.Perennial.log.NewModel]
     [hPre : GooseGpreS GF] (hAbs : AbsDiskGpreS GF)
-    (wp_HasPrefix : ∀ [hG : HeapGS HasLC.hasLC GF], bytes.HasPrefix.spec (GF := GF) (hG := hG))
     (N T : Nat) (hN : N ≤ 2 ^ 62) (σ : state) (g : GlobalState) (e : TEnv)
     (Hlctx : σ.goState.goLctx = lctx) (Hpkgs : σ.goState.packageState = ∅)
     (Hinit : FsInit (extLocal fsExt σ.world)) (hRe : (extLocal fsExt σ.world).fs.roots = e.R)
@@ -318,7 +318,7 @@ theorem etcd_wal_crash_safety_bounded [lctx : GoLocalContext] [sem : go.Semantic
     subst Hlctx'
     letI hG : HeapGS .hasLC GF := ⟨G, ⟨Lexts, Llctx, Lheap, Lgs, Lthr, Lcr⟩⟩
     have hrb : ReceiptBoundLe GF (2 ^ 62) := ⟨by rw [HN]; omega⟩
-    exact tGen_wp hAbs (tMain_linked wp_HasPrefix) e hR hr ho hne hf hpaths (tWalFsOk_of e.area hfit) hrb
+    exact tGen_wp hAbs tMain_linked e hR hr ho hne hf hpaths (tWalFsOk_of e.area hfit) hrb
 
 end bounded
 
