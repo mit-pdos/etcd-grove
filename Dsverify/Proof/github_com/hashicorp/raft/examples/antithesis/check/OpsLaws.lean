@@ -65,6 +65,32 @@ theorem take_succ_eq {α : Type} {a b : List α} {n : Nat} (hn : n < a.length) (
     (ht : a.take n = b.take n) (he : a[n] = b[n]) : a.take (n + 1) = b.take (n + 1) := by
   rw [List.take_add_one, List.take_add_one, ht, List.getElem?_eq_getElem hn, List.getElem?_eq_getElem hnb, he]
 
+/-- `votesHas` is `contains`. -/
+theorem votesHas_eq (s : List VoteRec) (v : VoteRec) : votesHas s v = s.contains v := by
+  unfold votesHas; induction s with
+  | nil => rfl
+  | cons a t ih =>
+    simp only [List.any_cons, List.contains_cons, ih]
+    rw [show (a == v) = (v == a) from Bool.eq_iff_iff.2 (by simp only [beq_iff_eq]; exact eq_comm)]
+
+theorem votesAdd_eq (s : List VoteRec) (v : VoteRec) :
+    votesAdd s v = if s.contains v then s else s ++ [v] := by
+  unfold votesAdd; rw [votesHas_eq]
+
+theorem votesMinus_eq (s t : List VoteRec) : votesMinus s t = s.filter (fun x => !t.contains x) := by
+  unfold votesMinus; simp only [votesHas_eq]
+
+theorem leadersHas_eq (s : List LeaderRec) (v : LeaderRec) : leadersHas s v = s.contains v := by
+  unfold leadersHas; induction s with
+  | nil => rfl
+  | cons a t ih =>
+    simp only [List.any_cons, List.contains_cons, ih]
+    rw [show (a == v) = (v == a) from Bool.eq_iff_iff.2 (by simp only [beq_iff_eq]; exact eq_comm)]
+
+theorem leadersAdd_eq (s : List LeaderRec) (v : LeaderRec) :
+    leadersAdd s v = if s.contains v then s else s ++ [v] := by
+  unfold leadersAdd; rw [leadersHas_eq]
+
 end laws
 
 end HraftCheck
