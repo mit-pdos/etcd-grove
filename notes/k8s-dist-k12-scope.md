@@ -601,3 +601,40 @@ review: `storeDoOk`'s before/after (K12a-9 item 3) and the Go diff `git diff 206
 examples/k8s/dist/storecodec.go` (the trusted program shrinks by about 280 lines). Next: whatever coordinator-E and
 etcd-grove-03 decide (K10 step 3, `StoreCodec` ⇒ `storeDoOk`, now has no `Raw` to carry; `storeIoOk_of_k8s` turns
 `Serve`'s `k8setcd3S.ioOk` into `storeIoOk`). Not merged with lean (still Perennial 284d1037f).
+
+### K12b-1 (2026-11-30): K11 merged; S7 plan; the client arm
+
+START HERE (next agent):
+- **Merge**: K11 (`k11/2026-11-30` at f2429f5640) merged, `dc11d9354a`, no conflicts (STATUS.md by the merge driver;
+  `status-history.md` 20158 lines, as K11's). Build of record of the merged leaves (`k8s.dist.{Results,RunStoreLinked,
+  StoreDoOk,TopLevelWitness,InitLinked}`, `compactor.{DistLinked,Results}`, `k8s.all.TopLevelRobustness`,
+  `k8s.etcd3.Results`) on fk-lean1: 13062 jobs, exit 0, `/shared/tmp/k12/build-merge.log`.
+- **Done (S7 P1)**: `b89d908838` `dist/CompactorArms.lean` (defs): `cmpClient_of_new` — `isNewClient cl eps V ∗
+  clientNoProxy cl ∗ membersAt eps Γ` (+ the client/etcdserverpb/context inits; `Γ.auth = false`) ⊢ `k8sClient
+  (distEtcd eps V Γ) cl ∗ clientKvOk cl Γ.kv ∗ clientKvOkNR cl Γ.kv ∗ clientWatchOk cl Γ.kv`, over `distEtcd_laws.law`,
+  `Watch_dist.spec`, `context.ErrAny.spec`, `errors.AsTarget EtcdError`; `distEtcd_kvSame` (`∀ x ∈ K.kvs, kvSame x
+  Γ.kv`), `clientKvOk_of_NR`; `(distEtcd eps V Γ).eps = eps` is `rfl`. `lc.sh -a`: 0 errors, no sorry, no axiom.
+  So the "riskiest" arm is composition of existing lemmas: it was not a risk.
+- **The S7 plan** (pieces in order; each a commit at `lc.sh -a`):
+  - P2 **`compSvc` and the codec wire** (DESIGN-K11-0 §4.1, the K11-3 item K11 did not do): `Wc : RWire GF Nat (List
+    LogM)` (`RWire.ofValues`; `ovAt v o` = `v` an interface holding a `[]comp.Log` slice whose elements are
+    `logAt`-modelled by `o`), `compSvc := reportSvc Wc (fun _ => True) (fun _ o => ⌜∀ l ∈ o, LogOk l⌝)`;
+    `compactorCodec.spec` (`wireOk compSvc cd`) and its proof over `enc`'s `Int/I64/Bool/Str` and `Dec`'s specs, the
+    pattern `etcd/dist/client/WriterWire.lean` (296 lines; `capped` for the 2^63 length bound). The biggest piece
+    (~1 session): the nested `Samples` loop in `DecOut`, `logAt` per element.
+  - P3 **`cN`/`cO`** (defs module `dist/CompactorShares.lean`, DESIGN §4.2): `cO addrsL := □ ∃ ρc, mapCtx ∗ [∗list] a ∈
+    addrsL, svcAddr compSvc a` ∗ `⌜threadBound GF ≤ 2^30⌝`; `cN c addrsL epsL := □ (∃ ρc, mapCtx ∗ svcAddr compSvc
+    addrsL[c])` ∗ `□` cluster facts (∃ Γ, `Γ.auth = false`, `Γ.kv.cmp`, `Γ.kv.cret = 0`, `membersAt epsL Γ`,
+    `plainEndpoints epsL`, `kvInv γr Γ.kv`, `threadBound ≤ 2^30`) ∗ `(c = 0 → □ writerShare Γ.kv γw)` ∗ `(1 ≤ c → □ ∃ γ,
+    cmpShare Γ.kv γ)` ∗ `(c = compactorMachines - 1 → □ [∗list] ep ∈ epsL, epOf ep Γ.kv True)`: `epOf` is persistent (`CompactorDefs.lean:294`), so the machine's boot (S8) claims each endpoint once from its own `regAuth ∅` (`epOf_alloc`, needs `epsL` `Nodup`: `WellFormed`'s members' addresses) and `cN` carries only the claims; every round's `NewShared` reuses them (`K.eps = epsL`).
+  - P4 **`CompactorNode.wp_proof`** (proof tier; callees as hypotheses: `ConnectRetry.spec`, `Rotate.spec`,
+    `WriterAt.spec`, `Sample.spec`, `NewOwn.spec`, `NewShared.spec`, `remote.Serve.spec`, `compactorCodec.spec`,
+    `distEtcd_laws.law`, `Watch_dist.spec`, `ErrAny.spec`, `hAs`): per arm `cmpClient_of_new` after `ConnectRetry`
+    (`membersAt_sub` + `mem_rotateL` for the rotated endpoints), the op as `reportOp` then `reportOp_svcOp`
+    (`tok := levelTok 0 ∗` the arm's client facts); shared arm: the `clis` append loop, the `go`/`WaitGroup` as
+    `CallAll`'s `tokJoinL` at `threadBound ≤ 2^30`.
+  - P5 **`RunCompactor.wp_proof`** (callees `AwaitAccept`, `CallAll`, `remote.Report.spec`, `compactorCodec.spec`,
+    `CheckLog.spec`, `itoa`, `ended`): `go Report` token-free (`wp_fork`, DESIGN §3), `CallAll`'s post per answered
+    index gives `Q i o` and `ovAt`, the type assertion `outs[i].([]comp.Log)` from `ovAt`, `CheckLog` per element.
+  - Then a `dist/CompactorLinked.lean` (S8) and `MainReady`/`NodeMain`'s `cN`/`cO` instantiated.
+- Not started: P2-P5 (context budget). No spec text, axiom or trusted text changed.
