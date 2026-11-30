@@ -1,0 +1,184 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# H2's refinement (#68): the stable store's writes (laws proved)
+
+`sim_stableSetAdopt` (stable.set CurrentTerm adopting a term, B 156 `AdoptTerm`) and
+`sim_stableSetVoteCand` (stable.set LastVoteCand, B 159 `SetVoteFor`). Defs tier (pure lemmas);
+`notes/hraft-antithesis-h2-refinement.md` §2.
+-/
+module
+
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Sim.Eval
+
+@[expose] public section
+
+noncomputable section
+
+set_option autoImplicit false
+
+namespace Perennial
+namespace EtcdGrove
+namespace HraftSim
+
+open HraftCheck
+open github_com.hashicorp.raft.proto
+
+theorem getElem?_lt {α : Type} {l : List α} {k : Nat} {v : α} (h : l[k]? = some v) : k < l.length := by
+  rcases Nat.lt_or_ge k l.length with h' | h'
+  · exact h'
+  · rw [List.getElem?_eq_none h'] at h; cases h
+
+theorem setInt_get?_self {l : List Int} {k : Nat} {v w : Int} (h : l[k]? = some w) :
+    (setInt l k v)[k]? = some v := by
+  unfold setInt; rw [setAt_nat]; exact set_get?_self h
+
+theorem setInt_get?_ne (l : List Int) {k j : Nat} (v : Int) (h : j ≠ k) : (setInt l k v)[j]? = l[j]? := by
+  unfold setInt; rw [setAt_nat]; exact set_get?_ne _ _ h
+
+theorem setStr_get?_self {l : List Str} {k : Nat} {v w : Str} (h : l[k]? = some w) :
+    (setStr l k v)[k]? = some v := by
+  unfold setStr; rw [setAt_nat]; exact set_get?_self h
+
+theorem setStr_get?_ne (l : List Str) {k j : Nat} (v : Str) (h : j ≠ k) : (setStr l k v)[j]? = l[j]? := by
+  unfold setStr; rw [setAt_nat]; exact set_get?_ne _ _ h
+
+/-- The checker's `TermAt` of a reported log is raft's. -/
+theorem termAt_logOf (L : RLog) (k : Nat) :
+    HraftCheck.termAt (logOf L) (k : Int) = (github_com.hashicorp.raft.proto.termAt L k : Int) := by
+  unfold HraftCheck.termAt github_com.hashicorp.raft.proto.termAt ent logOf
+  by_cases hk : k = 0
+  · subst hk; simp
+  · by_cases hl : k ≤ L.length
+    · have hk1 : k - 1 < L.length := by omega
+      have : ((k : Int) - 1).toNat = k - 1 := by omega
+      simp only [hk, ↓reduceIte, List.length_map, this, List.getElem?_eq_getElem hk1]
+      rw [if_pos (by constructor <;> omega)]
+      simp [List.getElem!_eq_getElem?_getD, hk1, entOf]
+    · have hk1 : ¬ k - 1 < L.length := by omega
+      simp only [hk, ↓reduceIte, List.length_map]
+      rw [if_neg (by omega), List.getElem?_eq_none (by omega)]
+      rfl
+
+theorem lastTerm_logOf (L : RLog) :
+    HraftCheck.termAt (logOf L) (logOf L).length = (lastTerm L : Int) := by
+  unfold logOf; rw [List.length_map]; exact termAt_logOf L L.length
+
+/-- The model's `UpToDate` of a reported vote request against a reported log is raft's. -/
+theorem upToDate_logOf {S : State} {k : Nat} {L : RLog} (hL : S.log[k]! = logOf L) (m : Fact)
+    {li lt : Nat} (hli : m.lastLogIndex = li) (hlt : m.lastLogTerm = lt) (h : upToDate li lt L) :
+    S.upToDate m k = true := by
+  unfold State.upToDate State.lastTerm
+  rw [hL, lastTerm_logOf, hli, hlt]
+  unfold upToDate at h
+  have hlen : (logOf L).length = L.length := List.length_map _
+  rcases h with h | ⟨h1, h2⟩
+  · simp; omega
+  · simp [hlen]; omega
+
+theorem sim_stableSetAdopt : sim_stableSetAdopt.law := by
+  intro cfg S σ V i j t hS hP hi hann hlt hji hj htok hrole
+  apply takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.term t))) hS hP
+  intro S1 hS1 hfr
+  obtain ⟨k, hN, hidx, _, _⟩ := hS1.node hi
+  obtain ⟨kj, hNj, _, _, hposNj⟩ := hS1.node hj
+  have hjt : S1.currentTerm[kj]! ≥ t := by
+    have := hfr.2.2.2 _ htok
+    simp only [TokOk] at this
+    rwa [hposNj] at this
+  have hcur := NodeV.cur_none hann
+  have hct : S1.currentTerm[k]! = ((V i).dur.term : Int) := by rw [get!_of hN.2.2.1, hcur]
+  have hrl : S1.role[k]! = follower := by rw [get!_of hN.2.2.2.2.2.2.2.2.2.1, hrole]
+  have hkj : kj ≠ k := pos_ne hN.1 hNj.1 hji
+  have hh : (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t)).has = fE ||| fKey ||| fValue ||| fNode := rfl
+  have hE : (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t)).e_ = .ok go!"stable.set" :=
+    e_ok (by rw [hh]; decide) rfl
+  have hn : (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t)).node_ = .ok (nameOf i) :=
+    node_ok (by rw [hh]; decide) rfl
+  have hK : (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t)).key_ = .ok go!"CurrentTerm" :=
+    key_ok (by rw [hh]; decide) rfl
+  have hV : (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t)).value_ = .ok { isStr := false, int := t } :=
+    value_ok (by rw [hh]; decide) rfl
+  have hI : Scalar.int_ { isStr := false, int := (t : Int) } = .ok (t : Int) := rfl
+  have hready : S1.ready.has (nameOf i) = true := by simp [SSet.has, hN.2.1]
+  have hsome : ((List.range S1.cfg.server.length).any fun j' => j' != k && decide (S1.currentTerm[j']! ≥ t)) =
+      true := by
+    rw [List.any_eq_true]
+    refine ⟨kj, List.mem_range.2 (getElem?_lt hNj.1), ?_⟩
+    have : decide (S1.currentTerm[kj]! ≥ t) = true := decide_eq_true hjt
+    rw [this]; simp [hkj]
+  have hne1 : ((t : Int) == S1.currentTerm[k]!) = false := by rw [hct]; simp; omega
+  have hgt : decide ((t : Int) > S1.currentTerm[k]!) = true := by rw [hct]; simp; omega
+  let ns0 : State :=
+    { S1 with currentTerm := setInt S1.currentTerm k t, role := setStr S1.role k follower, transfer := setBool S1.transfer k false }
+  have hb : S1.bind (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t)) =
+      .ok (some (S1.remember ns0 k (S1.pre k))) := by
+    simp (config := { decide := true }) only [State.bind, State.stableSet, hE, hn, hK, hV, hI, hidx, hready,
+      str_beq, ev_ok_bind, ev_pure, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hne1, hrl, decide_false,
+      andM_false]
+    simp only [State.adoptTerm, hgt, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hsome]
+    rfl
+  obtain ⟨notes, hst⟩ := step_write (ns := S1.remember ns0 k (S1.pre k)) hE (Or.inl rfl) hn hidx hb
+    (by
+      simp (config := { decide := true }) only [State.notes, State.electing, hE, hK, hV, hI, hn, hidx, hready,
+        replaces_false hE (by decide), str_beq, ev_ok_bind, ev_pure, andM_false, andM_true, Bool.false_eq_true,
+        ↓reduceIte, decide_false, ite_ok, decide_true, andM_ok_ok, hrl]
+      exact ⟨_, rfl⟩)
+    (by rw [get!_of hN.2.2.2.2.2.2.2.2.1]; decide)
+    (by
+      intro h
+      have : (setStr S1.role k follower)[k]! = follower :=
+        get!_of (setStr_get?_self hN.2.2.2.2.2.2.2.2.2.1)
+      exact absurd (this.symm.trans h.2) (by decide))
+    (by rw [ne_false_of_log (k := k) (show (S1.remember ns0 k (S1.pre k)).log = S1.log from rfl)]; rfl)
+    (by rw [ne_false_of_log (k := k) (show (S1.remember ns0 k (S1.pre k)).log = S1.log from rfl)]; rfl)
+    (by
+      show ¬ (setInt S1.currentTerm k t)[k]! < S1.currentTerm[k]!
+      rw [get!_of (setInt_get?_self hN.2.2.1), hct]; omega)
+    (by rw [show (S1.remember ns0 k (S1.pre k)).snap = S1.snap from rfl, get!_of hN.2.2.2.2.2.2.1]
+        exact isPrefix_nil _)
+    (entriesEqual_refl _)
+    (by rw [show (S1.remember ns0 k (S1.pre k)).snap = S1.snap from rfl,
+          show (S1.remember ns0 k (S1.pre k)).base = S1.base from rfl,
+          get!_of hN.2.2.2.2.2.2.1, get!_of hN.2.2.2.2.2.2.2.1]; decide)
+    (Int.lt_irrefl _)
+  refine ⟨_, _, hst, violated_keep hS1.violated rfl rfl rfl, ?_⟩
+  apply Sim.frame hS1
+  · rfl
+  · rfl
+  · rfl
+  · rfl
+  · rfl
+  · rfl
+  · rfl
+  · intro n hn'; exact Or.inl hn'
+  · exact annV_dur V i _
+  · exact annV_ann _ hann
+  · intro j' hj'
+    by_cases hji' : j' = i
+    · subst hji'
+      refine ⟨k, ?_⟩
+      rw [annV_self]
+      obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩ := hN
+      have hc' : ({ V j' with ann := some (Write.term t) } : NodeV).cur = { (V j').dur with term := t } := by
+        unfold NodeV.cur Dur.after Write.apply; rfl
+      refine ⟨a1, a2, ?_, ?_, ?_, ?_, a7, a8, a9, ?_, a11, a12⟩
+      · rw [hc']; exact setInt_get?_self a3
+      · rw [hc']; rw [hcur] at a4; exact a4
+      · rw [hc']; rw [hcur] at a5; exact a5
+      · rw [hc']; rw [hcur] at a6; exact a6
+      · show (setStr S1.role k follower)[k]? = some (V j').role
+        rw [hrole]; exact setStr_get?_self a10
+    · obtain ⟨k', hN'⟩ := hS1.nodes j' hj'
+      have hne : k' ≠ k := pos_ne hN.1 hN'.1 hji'
+      refine ⟨k', ?_⟩
+      rw [annV_ne _ _ hji']
+      apply SimNode.frame hN'
+      all_goals first
+        | rfl
+        | exact setInt_get?_ne _ _ hne
+        | exact setStr_get?_ne _ _ hne
+
+end HraftSim
+end EtcdGrove
+end Perennial

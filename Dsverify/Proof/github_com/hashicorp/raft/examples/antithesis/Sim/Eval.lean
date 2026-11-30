@@ -1067,6 +1067,76 @@ theorem atNode_need {ev : Event} {n : Str} {f : Nat} (h : ev.has &&& f ≠ 0) : 
 theorem atNode_node (ev : Event) (n : Str) : (atNode n ev).has &&& fNode ≠ 0 :=
   lor_land_ne_right (by decide)
 
+
+/-! ## A node's own write report (stable.set, log.store, log.delete) -/
+
+/-- The state after a node's own write report: the binding's successor with `Track`'s frame. -/
+def writeSucc (S1 ns : State) : State :=
+  { { keepTrack S1 ns with viol := S1.viol } with tn := S1.tn, junk := S1.junk, i := S1.i + 1 }
+
+/-- **The step of a write report** that commits nothing: the binding's successor `ns`, `Track`'s frame
+(given each property), `tn` and `junk` kept. -/
+theorem step_write {S1 : State} {ev : Event} {e n : Str} {k : Nat} {ns : State}
+    (hE : ev.e_ = .ok e) (he : e = go!"stable.set" ∨ e = go!"log.store" ∨ e = go!"log.delete")
+    (hn : ev.node_ = .ok n) (hidx : S1.idx n = .ok k) (hb : S1.bind ev = .ok (some ns))
+    (hno : ∃ notes, S1.notes n ev = .ok notes) (hjunk : S1.junk[k]! ≤ 0)
+    (hb3 : ¬ (S1.role[k]! ≠ leader ∧ ns.role[k]! = leader))
+    (hb4 : S1.logMatchingBad (keepTrack S1 ns) k (!entriesEqual (ns.log[k]!) (S1.log[k]!)) = false)
+    (hb5 : (keepTrack S1 ns).committedEntriesPreservedBad k false (!entriesEqual (ns.log[k]!) (S1.log[k]!)) =
+      .ok false)
+    (hb6 : ¬ ns.currentTerm[k]! < S1.currentTerm[k]!)
+    (hb8 : isPrefix (ns.snap[k]!) (ns.log[k]!) = .ok true)
+    (hb9 : entriesEqual (ns.snap[k]!) (S1.snap[k]!) = true)
+    (hb10 : ¬ ns.base[k]! > (ns.snap[k]!).length)
+    (hb11 : ¬ ns.lastApplied[k]! < S1.lastApplied[k]!) :
+    ∃ notes, S1.step ev = .ok (some (writeSucc S1 ns, notes)) := by
+  obtain ⟨notes, hno⟩ := hno
+  have hne : ∀ x, x ∈ [go!"End", go!"boot", go!"rpc.send", go!"rpc.reply", go!"rpc.recv", go!"role",
+      go!"fsm.apply", go!"snap.store"] → e ≠ x := by
+    intro x hx h
+    rcases he with h' | h' | h' <;> rw [h'] at h <;> subst h <;> revert hx <;> decide
+  have htrack := track_noCommit (ns := ns) (n := n) hE
+    (commitRecOf_none hE (hne _ (by simp)) (hne _ (by simp)) (hne _ (by simp)) (hne _ (by simp))) hidx
+    (hne _ (by simp)) (hne _ (by simp)) hb3 hb4 hb5 hb6 hb8 hb9 hb10 hb11
+  have hst := step_ok hE (hne _ (by simp)) hb hn
+    (replied_local hE (hne _ (by simp)) (hne _ (by simp)) (hne _ (by simp)) (hne _ (by simp)))
+    htrack (stepTn_same (hne _ (by simp)) (hne _ (by simp)) (hne _ (by simp)) (hne _ (by simp))) hidx
+    (stepJunk_same hE (hne _ (by simp)) (hne _ (by simp)) (fun _ => hjunk)) hno
+  exact ⟨_, hst⟩
+
+/-- `violated` after a step that keeps the leaders, the votes and `viol`. -/
+theorem violated_keep {S1 S2 : State} (hS : violated S1 = []) (hl : S2.leaders = S1.leaders)
+    (hv : S2.votes = S1.votes) (hvi : S2.viol = S1.viol) : violated S2 = [] := by
+  unfold HraftCheck.violated State.electionSafety State.oneVotePerTerm at hS ⊢
+  rw [hl, hv, hvi]; exact hS
+
+/-- A node's durable state is its stores' when nothing is announced. -/
+theorem NodeV.cur_none {v : NodeV} (h : v.ann = none) : v.cur = v.dur := by
+  unfold NodeV.cur Dur.after; rw [h]
+
+theorem annV_dur (V : SID → NodeV) (i : SID) (w : Write) (j : SID) : (annV V i w j).dur = (V j).dur := by
+  unfold annV upd; split
+  · rename_i e; subst e; rfl
+  · rfl
+
+theorem annV_ann {V : SID → NodeV} {i : SID} (w : Write) (hi : (V i).ann = none) (j : SID) (w' : Write)
+    (h : (V j).ann = some w') : (annV V i w j).ann = some w' := by
+  unfold annV upd
+  split
+  · rename_i e; subst e; rw [hi] at h; cases h
+  · exact h
+
+theorem annV_self (V : SID → NodeV) (i : SID) (w : Write) : annV V i w i = { V i with ann := some w } := by
+  unfold annV; exact upd_self _ _ _
+
+theorem annV_ne (V : SID → NodeV) {i j : SID} (w : Write) (h : j ≠ i) : annV V i w j = V j := by
+  unfold annV; exact upd_ne _ _ h
+
+
+theorem ne_false_of_log {ns S1 : State} {k : Nat} (h : ns.log = S1.log) :
+    (!entriesEqual (ns.log[k]!) (S1.log[k]!)) = false := by
+  rw [h]; exact entriesEqual_ne_false rfl
+
 end HraftSim
 end EtcdGrove
 end Perennial
