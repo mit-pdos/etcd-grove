@@ -4,11 +4,14 @@ A leader that has removed itself, before the removal commits, still counts its o
 is not a voter of its latest configuration. So `VerifyLeader` can succeed after another leader has been elected. In
 the test, with four voters L, V, A and B and L leading term 2:
 
-1. L removes itself: its latest configuration is V, A and B, so a quorum is two. A and B append the entry, but their
-   responses to L are lost, so the entry does not commit and L stays leader.
+1. L removes itself. The change takes effect at L when it is appended: L's latest configuration is V, A and B (a
+   quorum is two), with no vote for L. But a leader that removes itself keeps leading until the removal commits
+   ([`raft.go`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L795-L800)),
+   so L is still in the `Leader` state of term 2. A and B append the entry, but their responses to L are lost, so
+   it does not commit.
 2. A and B, cut off from L and V, elect a leader of term 3 under the configuration without L, which commits a new
-   entry.
-3. `VerifyLeader` at L returns nil: L's own vote and V's response make two.
+   entry. L, not hearing of it, is still in the `Leader` state of term 2.
+3. `VerifyLeader` at L returns nil: L counts its own vote and V's response, two.
 
 A read of L's FSM after step 3 misses the entry committed in step 2. `VerifyLeader` should fail here: it exists "to
 prevent returning stale data from the FSM after the peer has lost leadership"
@@ -17,11 +20,9 @@ prevent returning stale data from the FSM after the peer has lost leadership"
 [`verifyLeader`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L966-L975)
 starts every check with `v.votes = 1`, whatever the leader's suffrage in the latest configuration, while the
 [lease check](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L1047-L1054)
-counts the leader only if it is a voter. The leader steps down only once its removal
-[commits](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L792-L800). Likewise,
-a leader that removed itself leaving one voter passes the quorum-of-one shortcut at once, and `DemoteVoter` of the
-leader leaves it in the same state (not in this test). This is not covered by #740 (for #725), which skips non-voting followers: the
-leader is not one of them.
+counts the leader only if it is a voter. Likewise, a leader that removed itself leaving one voter passes the
+quorum-of-one shortcut at once, and `DemoteVoter` of the leader leaves it in the same state (not in this test). This
+is not covered by #740 (for #725), which skips non-voting followers: the leader is not one of them.
 
 `TestRaft_VerifyLeader_RemovedLeader`
 ([`raft_test.go`](https://github.com/upamanyus/hashicorp-raft/blob/e75738568b5ef3b06171a90900b221c8732394ab/raft_test.go#L2173-L2253))
