@@ -1546,3 +1546,38 @@ Branch head: `be558499cc` + this notes commit. No WIP under /shared/tmp/k12/ (on
    Split into helper lemmas (prefix step, store orchestrator share, compactor shares, node distribution) committed one by one.
 2. Then D7 (BootBad), the boots over NodeLinked, `k8sBootNC_holds`, the Proof `TopLevelRobustness`, link/collection/tier/bounds.
 Branch head: `253cd8a361` + this notes commit.
+
+## K12b-24 (2026-11-30): `k8s_start`'s step-4 helpers, part 1 (`dist/StartParts.lean`); `k8s_start` not started
+
+New defs module `Proof/.../k8s/dist/StartParts.lean` (imports `CmpInv`, `etcd3.InvP`, `StoreOrchStart`), sorry-free,
+checked with `lean-check -a`:
+- `pfx3_apart`, `pfx3Ok`, `pfx3_alloc γk σ₀ h0 hc0 E`: `etcdKV γk σ₀ ={E}=∗ ∃ γh γr γw γc, monoListLbOwn γh σ₀.changes ∗
+  (regP share ∗ γr half pfxV0) ∗ (cwP share at okW ∗ γw half) ∗ (cmpP share at okC ∗ γc half)` (`0f669b51fb`).
+- `cmpShares_alloc γk γh γw γc σ₀ (1 ≤ σ₀.rev) E`: Lb ∗ cwP part ∗ cmpP part ⊢ |={E}=> (∃ γ, writerShare γk γ) ∗
+  ∃ γ, cmpShare γk γ (`0f669b51fb`).
+- `seed_alloc γk γr γh σ₀ h0 hc0 E`: regP share ∗ γr half pfxV0 ∗ Lb ⊢ |={E}=> ∃ γc γA γB, inv (kvClientN .@ "seed")
+  (seedInvBody γr γc (seedW γA γB γh fA fB regP σ₀)) ∗ the two `⧗ 1 -∗ AU` exactly as `storeOrchShare` (COMM
+  `seedQK γc γA γB γh σ₀ k σ`) (`3b8fb30ca8`). Its inv is `storeContract_alloc`'s first premise at `γs := γr`,
+  `γsh := γh`, `N := kvClientN .@ "seed"`.
+- `shist_alloc mk hmk σ₀ h0 (σ₀.rev = 1)`: `⊢ |==> ∃ γh, shistOwn (mk γh) σ₀` (`62b9d38aea`): use
+  `mk := storeCfgK kc cl K mt lt` (any values; `K` from `hV`, e.g. `inProcEtcd [] V`), `hmk := fun _ => rfl`.
+Pitfall (cost two rounds): mvcc's two `Pos.Countable Change` instances. A statement elaborated in a k8s/dist file
+carries the API instance; `SeedPhase`/`kvPfxP_alloc`/`winvD_alloc` the other. Symptom: `iframe` "cannot frame
+ghostVar …"/`monoListLbOwn …`, or "IntoWand synthesis failed" on identical-looking terms. Fix: `rw
+[← change_countable_eq]` on the goal first (done in `pfx3_alloc`, `cmpShares_alloc`, `seed_alloc`). Also `open
+k8s_etcd3` (else `regP`/`seedOp` are auto-bound as variables), and unfold `seedQK` with `simp only [seedQK, ↓reduceIte]`
+(rewriting `seedQK_A` inside an AU fails on the telescope).
+
+### START HERE (K12b-24 handoff)
+
+1. Remaining helpers: (b) `ρS`/`ρC`: `mapCtx_alloc E addrs 0 hnd` (`Net/.../lib/remote/Defs.lean:535`) at
+   `ρS : Input` over `d.storeAddrs`, `ρC : Nat` over `d.compAddrs`, then `addr_set_proto` per address (svcAddr);
+   (e') `epOf_alloc` per endpoint from `regAuth ∅` (`CompactorDefs.lean:299`); (f) the node distribution by
+   `nodeOf` (pattern `etcd/dist/Start.lean` `distribute`, `nodes_of_sole`).
+2. `k8s_start` (WIP `/shared/tmp/k12/Start.lean.wip`, now importing `StartParts`): steps 0–3 as `etcd_start`
+   (`clusterStartDC … .none (nomatch ·) true 0 (bootCfg_off …)`, `bootSt_facts`, `membersAt_of_members`,
+   `kvInv_of_clusterFacts`); then `pfx3_alloc` on the client half `etcdKV c.γk σ₀`; `seed_alloc`; `shist_alloc`;
+   `storeContract_alloc` (needs `CfgD (storeCfgK …)`, `1 + receiptBound ≤ 2^61` from `Hrb`); `cmpShares_alloc`;
+   assemble `clusterShare`/`storeOrchShare`/`cO`/`sN`/`cN` and distribute. Commit only sorry-free.
+3. Then D7, boots, `k8sBootNC_holds`, Proof `TopLevelRobustness`.
+Branch head: `62b9d38aea` + this notes commit. Build of record: in the STATUS entry.
