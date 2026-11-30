@@ -145,6 +145,12 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
     iframe #
     ipureintro
     exact ⟨ht, Hlilt.1, Hlilt.2⟩
+  -- (#68 H2b, helper rl) the request is `i`'s own, its fields below `2^63` (`rvOwn`, the transport's premise)
+  imod (candIs_lt γ ⊤ (by solve_ndisj) i (s.term + 1) s.log.length (lastTerm s.log)) $$ [HInv Hcand] with %Hcb
+  · iframe #
+  have Hown : rvOwn i i (s.term + 1) s.log.length (lastTerm s.log) := by
+    have := Hsf.2.2.2.2.2.1; have := Hsf.2.2.2.2.2.2.1; have := Hcb.2
+    unfold rvOwn; exact ⟨rfl, by omega, by omega, by omega⟩
   imod (ghost_map_alloc_empty (GF := GF) (K := SID) (V := Unit)) with ⟨%γv, Hauth⟩
   imod (start_bag_make (voteP γ rc.hk i (s.term + 1) (cfgOfC γ.cv s.log) γv) cfg.Servers'.len respCh γc) $$ Hrch Hrown
     with #Hbag
@@ -279,10 +285,11 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
         wp_auto
         iStructNamed «$r0»
         rw [hsv.2]
-        wp_apply HRV $$ [] [] [] [RequestVoteResponse] [Htok] as %err Hargs Htok Hres
+        wp_apply HRV $$ [] [] [] [] [RequestVoteResponse] [Htok] as %err Hargs Htok Hres
         · iexact Hvj
         · iexact Hreq
         · iexact Hrv
+        · ipureintro; exact Hown
         · iexact RequestVoteResponse
         · iexact Htok
         icases Hres with (⟨%Herr, %rp, Hrp, Hrvr, #Hann⟩ | ⟨Herr, %rp, Hrp⟩)

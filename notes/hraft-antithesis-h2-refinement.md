@@ -1261,9 +1261,33 @@ No axiom, premise of a top-level statement, statement-text change or `sorry`; no
   X.s.vterm = X.s.term ∗ candD X.D = i ∗ llog X.s.term = X.s.log until the first append` — raft's main goroutine
   already knows all four at `setState(Leader)`; the client still needs the role reported `candidate`, which the
   election's vote write's deposit gives only with a client record of "no view change since", i.e. one of (a)/(b)).
-- **sr's hypotheses** (`RvSendH`, `RvRetH`, `PvSendH`, `TnSendH`, asked after the three items): not started (the
-  three items exceeded the bound with `LeadAcc`); `RvRetH`'s answer-term bound is `termOk_lt` once raft's `rvResp`
-  carries `termOk` of the answer's term; `TnSendH`'s leadership token needs `LeadAcc`.
+- **Round 2 (lw merged, `d07ddf567a`): `RvRetH` discharged, field `rvRet` dropped from `AntOpenAt`.** Raft's transport
+  contract (`isTransport`, `iface/Net.lean`) gives `RequestVote` the sender's premise `⌜rvOwn i c T li lt⌝` (`c = i`,
+  term and last entry below `2^63`; `electSelf` proves it from `srvOwn_facts` and the new gprot law `candIs_lt`:
+  `T < 2^62 ∧ lt < T`); the kit's transport ignores it (one intro pattern), the traced transport's spec takes it and
+  hands it to `rvLaw`'s send and return clauses. `RvRetH`/`RvSendH` take it as a premise; `antRvRetH : gprot.Inv ⊢
+  RvRetH` (`rvResp`'s `termOk` and `termOk_lt`); `ant_rvLaw` no longer takes `RvRetH`. `rvResp` already carried
+  `termOk` of the answer's term.
+- **Left in `AntOpenAt` after rl**: `lead` (`LeadAcc`), `rvSend` (its `c = i` and bounds now from `rvOwn`; its two
+  tokens, the election's vote fact and term token, must be carried by raft from the election's `CurrentTerm` commit
+  to `askPeer`), `pvSend` (needs raft's `pvd = false` at `preElectSelf` tied to the checker's flag: the transport
+  contract has no `rc`), `tnSend` (its leadership token is `LeadAcc`'s record), and the others' (`ae`, `rx`, `apply`,
+  `boot`, the store laws).
+- **`LeadAcc`, the lead's go-ahead (route (b) preferred): stopped, over the budget, with what a second look found.**
+  The pieces that are cheap: the client can read raft's durable state at the report (crash token, as `ant_durPeek`,
+  if the leader report's acceptance is also lent the node's `viewH`: a variant of `antV_reportKeep`, ~60 lines);
+  gprot's `ICurrent` gives `log = llog T` once `term = T` and `leader T = i`; `IVotes` gives the vote once raft adds
+  `voteIs γ i T i` to `obsArg`'s leader case. The two pieces that are not: (1) raft must say that while its role is
+  `Leader` its term is the led term with no term step pending (`X.s.term = T`, `tp = none`): neither `obsArg`
+  (persistent, at the `setState`'s state `s`, which the client cannot tie to `X.s` later) nor the role mirror (keyed
+  on the role only) can carry it without lending the main goroutine's view quarters through `roleLaw` or adding a
+  role-conditioned conjunct to the crash body; (2) the client must know the role reported is `candidate` at the
+  first leader report, which needs a client protocol over role changes (the observer of `setState(Candidate)`
+  reports before the next `setState`, except before `Attach`, when no observer is registered) that rp's deposit
+  protocol does not give. The write token of route (b) answers neither directly (it would ride the vote write's `cl`
+  to `setState(Leader)`, but the view can still change after that write: the transfer candidate's append at `T`,
+  which election safety excludes only at `setState(Leader)`, and role reports). Estimate, all pieces: 2-2.5k lines,
+  raft-side ~1k (mainOwnAt and the leader loop's invariants), client ~1-1.5k; over the 1.8k budget.
 ### Helper sr (2026-11-30): the outgoing calls' laws (vote, pre-vote, TimeoutNow), the deployment's wire; what blocks the rest
 
 Branch `hraft-antithesis-h2b-sr/2026-11-30`. New `antithesis/TracerTx.lean` (linking, listed in `etc/tier-linking.txt`:

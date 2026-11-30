@@ -280,6 +280,23 @@ theorem candIs_pos (E : CoPset) (hE : ↑gprotN ⊆ E) (c : SID) (T li lt : Nat)
   ipureintro
   exact ((PInv.votes hg.1).2.2 c T _ hc).2.1
 
+/-- (#68 H2b, helper rl) **A candidacy's term is below `2^62`, its last entry's term below it** (`IVotes`; `T ≤
+maxT`, the receipts). -/
+theorem candIs_lt (E : CoPset) (hE : ↑gprotN ⊆ E) (c : SID) (T li lt : Nat) :
+    Inv (GF := GF) γ ∗ candIs γ c T li lt ⊢ |={E}=> ⌜T < 2 ^ 62 ∧ lt < T⌝ := by
+  apply Inv_read γ E hE
+  intro σ
+  unfold InvBody
+  iintro ⟨⟨%hg, Hh, Hs, Hr, Hcc⟩, #Hc⟩
+  ihave ⟨Hh, %hc⟩ := H_cand_lookup γ σ c T li lt $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hc
+  ihave ⟨Hr, %hb⟩ := receipt_bound _ $$ Hr
+  isplitl [Hh Hs Hr Hcc]
+  · iframe; ipureintro; exact hg
+  ipureintro
+  have h1 := cand_le_maxT σ c T _ hg.1 hc
+  exact ⟨by omega, ((PInv.votes hg.1).2.2 c T _ hc).2.2.2.2⟩
+
 theorem isSrv_mem (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) :
     Inv (GF := GF) γ ∗ isSrv γ i ⊢ |={E}=> ⌜i ∈ γ.srvs⌝ := by
   apply Inv_read γ E hE

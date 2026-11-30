@@ -247,11 +247,13 @@ def rvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
         (T li lt : Nat) (r : Nat),
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗
+      ⌜github_com.hashicorp.raft.rvOwn tc.i c T li lt⌝ -∗
       emitStep tc.sc (evSendV go!"vote" (nameV j) (rvReqV rq)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.rv c T li lt)))) ∗
     (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
         (T li lt : Nat) (rp : github_com.hashicorp.raft.RequestVoteResponse),
-      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗ rvResp tc.γ rp j c T -∗
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗
+      ⌜github_com.hashicorp.raft.rvOwn tc.i c T li lt⌝ -∗ rvResp tc.γ rp j c T -∗
       (wa j).resp (.rv c T li lt) rp.Granted' (uint.nat rp.Term') -∗ ∀ r : Nat,
       emitStep tc.sc (evReturnV go!"vote" (nameV j) (rvReqV rq) (voteRespV rp.Term' rp.Granted')) r
         (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')))) ∗

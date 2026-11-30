@@ -117,7 +117,7 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 /-- **The open laws at server `k + 1` and raft context `rc`** (one field per law, each in the form its prover
 discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context, `ctx` the context `antLawCtx`):
 * `lead`: `LeadAcc` (the leader report's acceptance, helper rl);
-* `rvSend`, `rvRet`, `pvSend`, `tnSend`: helper sr's hypotheses `RvSendH`, `RvRetH`, `PvSendH`, `TnSendH`
+* `rvSend`, `pvSend`, `tnSend`: helper sr's hypotheses `RvSendH`, `PvSendH`, `TnSendH` (`RvRetH` proved, `antRvRetH`)
   (raft's transport exports, helper rl);
 * `ae`: `aeLaw` (its return needs the kit transport to carry `aeFail`, its send the commit record: "Helper sr");
 * `rx`: `rxLaws` (the flight design: "Helper sr" 3; it may change the per-request hooks, now `True`);
@@ -131,8 +131,6 @@ structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γ
     (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc (sidOf (W64 ((k + 1 : Nat) : Int))) (antLF N)
   rvSend : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     RvSendH (antTc K D N h γr γo γd).ac (sidOf (W64 ((k + 1 : Nat) : Int)))
-  rvRet : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    RvRetH (antTc K D N h γr γo γd).ac (sidOf (W64 ((k + 1 : Nat) : Int)))
   pvSend : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     PvSendH (antTc K D N h γr γo γd).ac
   tnSend : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
@@ -408,16 +406,14 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     show rc.hk.net = _
     rw [hhk]; rfl
   ihave #Hrs := O.rvSend $$ Hctx
-  ihave #Hrr := O.rvRet $$ Hctx
   ihave #Hps := O.pvSend $$ Hctx
   ihave #Hts := O.tnSend $$ Hctx
   ihave #Hrv := ant_rvLaw _ hL gprotN_antN N.γa γr k _ hik hk64 hsz
-    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl _ _ _ hnet $$ [Hai HI Hrd Hrs Hrr]
+    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl _ _ _ hnet rfl $$ [Hai HI Hrd Hrs]
   · isplitr; · iexact Hai
     isplitr; · iexact HI
     isplitr; · iexact Hrd
-    isplitr; · iexact Hrs
-    iexact Hrr
+    iexact Hrs
   ihave #Hpv := ant_pvLaw _ hL gprotN_antN N.γa γr k _ hik hk64 hsz
     (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl _ _ _ hnet $$ [Hai HI Hrd Hps]
   · isplitr; · iexact Hai
