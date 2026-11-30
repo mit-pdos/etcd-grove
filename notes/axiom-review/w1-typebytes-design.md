@@ -814,3 +814,53 @@ beyond §17's lemmas:
 Next, in order: (1) §15.4 `TailMetaRT` (`RepairTailDefs`), `specWalTail`'s pre, the discharge at `WAL__ReadAll:806`,
 and `ZteWalTail`'s `htt` from it (removing the `hC` scaffold there). (2) `decStep_of_append` and VSE's torn branch
 (§16 (c)); the `walTailsRes_cutPE` scaffold with the other §15.5 replacements.
+
+## 19. W1T-13 (2026-11-30): §15.4 `TailMetaRT` done, `ZteWalTail`'s scaffold gone; the `cutPE` scaffold designed
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`, one commit (see STATUS's entry); full build
+`20261130-172555-2571206` green.
+
+Done (§15.4, as approved; forms decided):
+- `TailMetaRT c o0 m bs := TailMetaR m bs ∧ ¬ TornAt walCodec (bs.map (·.1)) o0 c` is in `HandlePend.lean`
+  (beside `TailMetaR`, which the spec already imports), not `RepairTailDefs` (the spec would need a new import).
+- `ZeroToEnd.specWalTail` (internal: its only user is `WAL.ReadAll`'s proof through `Link`; not exported).
+  Before: `walTailP … o0 sz [] k true TailMetaR`. After: `walTailP … o0 sz [] k true (TailMetaRT (tailCrc Mr H md
+  cuts) o0)` (and the docstring sentence). Nothing else in the spec changed.
+- Discharge at `WAL__ReadAll` (the EOF branch, before `ZeroToEnd`): the weak `walReadFiles_running_end` gives
+  `Zt`; `Zt = []` because every record the loop read has a non-zero type (`foldlM_raStep_typ_ne` on
+  `RdLoopP.fold` for `accA`, `pendT` for `accP`), and the new clause of `walReadFiles_running_end`
+  (`Y = [] → ∀ g, lay.segs.getLast? = some g → ¬ TornAt C (segImg g) lay.wr c`, from the new
+  `Z = walDecodeFrom …` clause of `walDecodeFiles_running_end` and `walDecodeFrom_pend`) gives `¬ TornAt`.
+  `walTailP_ofRead` is generic in `tm` now. The `_strong` use beside it stays (§15.5).
+- `ZteWalTail`: `walInvBody_pendStop`/`walInv_pendStop` take `hnt : ¬ TornAt C (bs.map (·.1)) wr c` instead
+  of `hC`; `¬ tornIn` from it by `tornAt_of_tailLast` (new; `TailLast` + `TailTorn` give `TornAt` on the handle's
+  bytes at `wr`). New pure lemmas in `TailTorn.lean`: `walDecodeFrom_congr_ge`, `tornAt_congr`, `raStep_typ0`,
+  `foldlM_raStep_typ_ne`.
+
+### 19.1 The `walTailsRes_cutPE` scaffold (`hnt : ¬ tornIn C Mr s Ls dir`): its argument
+
+`walTailsRes_cutPE` is used once, by `walInvBody_syncPE` (`TailSyncPendE.lean`), whose callers are
+`wp_tailFsyncPE` with `p = false` (`FdatasyncLentE`: `Close` of a failed `ReadAll`'s tail, `walTailPE`'s token
+is of kind `false`) and with `p = true` (`RepairFsync`: `Repair`'s fsync, pending token).
+
+- **`p = false`**: no premise needed. The kind-`false` token gives `dir ∉ Tc` (`TornReg`), which is
+  `walLentRes_tt_lent` (already in `Inv.lean`): retarget to `fun d => d ≠ dir ∧ tornIn …` with the token
+  in hand, as `TailAcc`/`Append` do.
+- **`p = true`** (Repair): `dir ∈ Tc` is possible (a torn incarnation is registered pending), and the step
+  changes the layout to `syncLay_anyE`'s (`syncLayP` changes `old` to the synced tail's values). What is
+  needed is `tornIn` preserved: `TailTorn d lay → TailTorn d lay'`. With `syncPE`'s commit premise as today
+  (the strong `PendStop` on `g0`'s values at `wr`) the new layout is never torn, so a torn `dir` could not
+  stay in `Tc` (fragments are persistent): the premise must be §15.5's `PendStopW` (Repair's truncate keeps the
+  `Type`-0 record, `TailMetaRWP` weakened), and then `TornAt lay.old z0 c → TornAt lay'.old z0 c` follows from
+  `lay'.old`'s values from `wr` being `lay.old`'s (`RepairTruncate` already replaced `old` by the truncated
+  image, `tornOk_repair`) by `tornAt_congr`. So the `p = true` half is part of §15.5's Repair torn branch,
+  not a separate design step: no change beyond §15.
+- **Interim (internal, NOT applied: the session hit its context stop):** `hnt` becomes `p = true → ¬ tornIn
+  C Mr s Ls dir`; the `p = false` case uses `walLentRes_tt_lent`, so the scaffold (`HW.not_tornIn`) remains only
+  on Repair's path. Script, unchecked: `python3 /shared/tmp/w1type/cutpe.py` (edits `TailSyncPendE.lean`);
+  then `etc/lean-check.py -a` on that file.
+
+Next, in order: (1) §15.5's Repair torn branch (`decStep_of_append` → `walDecodeFrom_take_stop` →
+`tornOk_repair`; `TailMetaRP`/`RWP`/`E` to `PendStopW`), which also removes the `p = true` scaffold above;
+(2) VSE's torn branch and its insertion into `Tc` (§16 (c)); (3) the remaining §15.5 replacements, `Link`,
+then `tailStop := PendStopW`.

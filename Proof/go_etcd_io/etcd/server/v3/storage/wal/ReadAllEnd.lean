@@ -155,7 +155,9 @@ theorem walDecodeFiles_running_end {C : WalCodec} (hC : C.Ok) (M : WalMarshal) (
     (hpre : recFrames C (lastRecs C M md A Sl ++ Y) <+: last)
     (hend : StopAt C true last (recFrames C (lastRecs C M md A Sl ++ Y)).length
       (chainEnd C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) Y)) :
-    ∃ Z : List WalRec, (∀ z ∈ Z.head?, z.typ = 0#64) ∧
+    ∃ Z : List WalRec, Z = (walDecodeFrom C true last (recFrames C (lastRecs C M md A Sl ++ Y)).length
+        (chainEnd C (chainEnd C 0#32 (recsOfSegs C M md (A ++ [Sl]))) Y)).recs ∧
+      (∀ z ∈ Z.head?, z.typ = 0#64) ∧
     (walDecodeFiles C (((chainSegs C 0#32 (segsDs M md true [] A)).drop p).map (recFrames C) ++ [last])
         0#32).recs =
       (recsOfSegs C M md (A ++ [Sl])).drop (recsOfSegs C M md (A.take p)).length ++ Y ++ Z ∧
@@ -246,7 +248,7 @@ theorem walDecodeFiles_running_end {C : WalCodec} (hC : C.Ok) (M : WalMarshal) (
   have hR := reach_files hC last _ hLne (L.drop p) 0#32 hfitX ((chainOk_append C _ _ _).2 hchX) hpreL
   rw [chainEnd_append, hendX, ← List.length_append, hcnt] at hR
   rw [hint] at hrecs
-  refine ⟨Z, hZ0, hrecs, fun hZ => ⟨(hE.2 hZ).1, by simp only; rw [(hE.2 hZ).2]⟩, ?_⟩
+  refine ⟨Z, rfl, hZ0, hrecs, fun hZ => ⟨(hE.2 hZ).1, by simp only; rw [(hE.2 hZ).2]⟩, ?_⟩
   exact hR
 
 /-- **Where `ReadAll`'s reader ends on the named segments from the `kk`-th on**
@@ -271,6 +273,8 @@ theorem walReadFiles_running_end {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d
           (pendDs Mr es))).length ∧
       (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).crc =
         crcAfter C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (pendDs Mr es)) ∧
+      (Y = [] → ∀ g, lay.segs.getLast? = some g → ¬ TornAt C (segImg g) lay.wr
+        (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))) ∧
       ∃ fl, Reach C ((lay.segs.drop kk).map segImg) 0 0#32 fl lay.wr
         (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
         ((recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)).drop
@@ -375,10 +379,23 @@ theorem walReadFiles_running_end {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d
   subst hc
   have hE := walDecodeFiles_running_end hC Mr d.metadata A Sl (lay.first + kk) (by omega) (segImg gL) _
     hfit hfE (hchE es) hpX hendX
-  obtain ⟨Z, hZ0, hrecs, hoc, hR⟩ := hE
-  refine ⟨es, hes, Z, hZ0, hrecs, fun hZ => ⟨?_, ?_⟩, ?_⟩
+  obtain ⟨Z, hZd, hZ0, hrecs, hoc, hR⟩ := hE
+  refine ⟨es, hes, Z, hZ0, hrecs, fun hZ => ⟨?_, ?_⟩, ?_, ?_⟩
   · rw [(hoc hZ).1, recFrames_append, List.length_append, ← hstreamL, hwr]
   · rw [(hoc hZ).2, chainEnd_chainRecs]
+  · -- W1 Type bytes §15.4: the last file read from `wr`: the pending run, then `Z`
+    intro hZ g hg
+    rw [hgL'] at hg; cases hg
+    rintro ⟨y, hy, h0⟩
+    obtain ⟨t, ht⟩ := hpX
+    have hrest : (segImg gL).drop lay.wr = recFrames C (chainRecs C (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (A ++ [Sl]))) (pendDs Mr es)) ++ t := by
+      rw [← ht, recFrames_append, List.append_assoc, hwr, hstreamL, List.drop_left]
+    rw [walDecodeFrom_pend hC hfE hrest] at hy
+    rw [recFrames_append, List.length_append, ← hstreamL, ← hwr, chainEnd_chainRecs, hZ] at hZd
+    rw [← hZd, List.append_nil] at hy
+    have htk := typOk_chainRecs C _ (pendDs Mr es) (dsTyp_pendDs Mr es) y hy
+    simp only [TypOk, h0] at htk
+    simp at htk
   · refine ⟨[segImg gL], ?_⟩
     have h := hR
     rw [← hstreamL, ← hwr] at h
@@ -424,7 +441,7 @@ theorem walReadFiles_running_end_strong {C : WalCodec} (hC : C.Ok) {Mr : WalMars
         (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
         ((recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)).drop
           (recsOfSegs C Mr d.metadata ((segsOf (histM d) lay.cuts).take (lay.first + kk))).length).length := by
-  obtain ⟨es, hes, Z, hZ0, hrec, hoc, hR⟩ := walReadFiles_running_end hC hab hex hwr kk hkk
+  obtain ⟨es, hes, Z, hZ0, hrec, hoc, -, hR⟩ := walReadFiles_running_end hC hab hex hwr kk hkk
   obtain ⟨es', -, hrec'⟩ := walReadFiles_running_strong hC hab hex hwr kk hkk
   have hZ : Z = [] := by
     rw [hrec', List.append_assoc] at hrec

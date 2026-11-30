@@ -225,6 +225,56 @@ theorem readAllFoldP_typ0 (U : WalUnmarshal) (s : w64 × w64) (write : Bool) (re
     ⟨(y.typ, y.data), List.mem_map.mpr ⟨y, hy, rfl⟩, h0⟩
   exact ⟨e, by unfold readAllFoldP; rw [he]; rfl⟩
 
+/-- **The reader from `off` reads the image from `off` on only** (`decStep` at `p ≥ off` reads
+`bs.drop p` and `bs.length`). -/
+theorem walDecodeFrom_congr_ge (C : WalCodec) (last : Bool) {img img' : List w8} (off : Nat) (c : w32)
+    (hlen : img'.length = img.length) (hq : ∀ q, off ≤ q → img'.drop q = img.drop q) :
+    walDecodeFrom C last img' off c = walDecodeFrom C last img off c := by
+  have e : decStep C last img' off c = decStep C last img off c := by
+    unfold decStep; rw [hq off (Nat.le_refl _), hlen]
+  rw [walDecodeFrom_unfold, walDecodeFrom_unfold C last img, e]
+  split
+  · rfl
+  · rename_i r len c' h
+    have hb := decStep_rec_bound h
+    rw [walDecodeFrom_congr_ge C last (off + len) c' hlen (fun q hq' => hq q (by omega))]
+termination_by img.length - off
+decreasing_by omega
+
+/-- **`TornAt` reads the image from `off` on only.** -/
+theorem tornAt_congr {C : WalCodec} {img img' : List w8} {off : Nat} {c : w32}
+    (hd : img'.drop off = img.drop off) (hl : off ≤ img.length) (hl' : off ≤ img'.length)
+    (h : TornAt C img off c) : TornAt C img' off c := by
+  have hlen : img'.length = img.length := by
+    have h1 := congrArg List.length hd
+    simp only [List.length_drop] at h1; omega
+  have hq : ∀ q, off ≤ q → img'.drop q = img.drop q := fun q hq => by
+    have e1 : img'.drop q = (img'.drop off).drop (q - off) := by
+      rw [List.drop_drop]; congr 1; omega
+    have e2 : img.drop q = (img.drop off).drop (q - off) := by
+      rw [List.drop_drop]; congr 1; omega
+    rw [e1, e2, hd]
+  unfold TornAt
+  rw [walDecodeFrom_congr_ge C true off c hlen hq]
+  exact h
+
+/-- `ReadAll`'s loop step fails on a record of type 0 (`default`, wal.go:756). -/
+theorem raStep_typ0 (U : WalUnmarshal) (s : w64 × w64) (st : RAState) (d : List w8) :
+    ∃ e, raStep U s st (0#64, d) = .error e := by
+  refine ⟨.unexpectedType, ?_⟩
+  unfold raStep
+  simp [entryType, stateType, metadataType, crcType, snapshotType, snapDropType]
+
+/-- **A successful run of `ReadAll`'s loop met no record of type 0.** -/
+theorem foldlM_raStep_typ_ne {U : WalUnmarshal} {s : w64 × w64} {recs : List WalRec} {b st : RAState}
+    (h : (recs.map (fun r => (r.typ, r.data))).foldlM (raStep U s) b = .ok st) :
+    ∀ r ∈ recs, r.typ ≠ 0#64 := by
+  intro y hy h0
+  obtain ⟨e, he⟩ := foldlM_except_error (raStep U s) (fun p => p.1 = 0#64)
+    (fun sp p hp => by obtain ⟨t, dd⟩ := p; simp only at hp; subst hp; exact raStep_typ0 U s sp dd)
+    (recs.map (fun r => (r.typ, r.data))) b ⟨(y.typ, y.data), List.mem_map.mpr ⟨y, hy, rfl⟩, h0⟩
+  rw [h] at he; cases he
+
 end torn
 
 end WalFs

@@ -9,7 +9,8 @@ entry records).
 
 * *The first step* (`walInv_pendStop`, before any step of the call, `wp_notCrashed_acc`): the registered
   tail's F-Z or `RepOld` (`LentOk`) is F-Z or `TailPend` (the same, P6 item 2), which turns the pending token
-  into the lent one (`walLentRes_pendStopZ`). The handle's tail is exact (`TailMetaR`), so its bytes are the
+  into the lent one (`walLentRes_pendStopZ`, its directory not torn: `TailMetaRT`'s `¬ TornAt` at `wr` is
+  the layout's `¬ TailTorn` by `tornAt_of_tailLast`). The handle's tail is exact (`TailMetaR`), so its bytes are the
   invariant's last segment's, whose values at and past the write position are `old`'s (`TailLast`'s
   `ByteOk`, `ByteOk.val_unw`): the reader stops on them at `wr` after a run of entry records
   (`pendStop_of_tailLast`, from the layout's `tailStop`), which the error post keeps (`TailMetaE`,
@@ -56,6 +57,19 @@ theorem drop_vals_of_tailLast {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay
     rw [decide_eq_false (show ¬ (lay.wr + i < lay.wr) by omega),
       decide_eq_false (show ¬ (lay.wr + i < lay.so) by omega)] at h
     rw [h.val_unw, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by omega)]; rfl
+
+/-- **A torn layout's last file is torn at the write position** (`TailLast`: its values from `wr` on
+are `old`'s; `TailTorn`'s `z0` is the stream's end, `wr`). -/
+theorem tornAt_of_tailLast {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {g : SegG}
+    (hT : TailLast C Mr d lay g) (hS : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length)
+    (ht : TailTorn C Mr d lay) :
+    TornAt C (g.bs.map (·.1)) lay.wr
+      (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) := by
+  obtain ⟨hz0, htn⟩ := ht
+  have hdv := drop_vals_of_tailLast hT
+  obtain ⟨-, -, hlen, hwo, -⟩ := hT
+  rw [hz0, ← hS] at htn
+  exact tornAt_congr hdv (by omega) (by simp; omega) htn
 
 /-- **The reader stops on an exact tail's values at `wr` after a run of entry records** (P6 item 2): with
 `RepOld` the layout's `tailStop` (`z0 = wr = |S|`) on `old`, whose values from `wr` on the handle's are
@@ -132,11 +146,13 @@ theorem walLentRes_pendStopZ (T : GMap GoString GName) (Ls : GMap GoString WalLa
 /-- **The pending tail's first step** (see the file header): the handle's exact tail at its write position
 (the stream's end); the pending token becomes the lent one, of `|old|` the size; the reader stops on the
 handle's values at `wr` after a run of entry records (`pendStop_of_tailLast`). -/
-theorem walInvBody_pendStop (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
+theorem walInvBody_pendStop (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (s : AbsDiskState) (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8)
     (cuts : List Nat) (wr : Nat) (i : Ino) (m : OsMeta) (bs : List ByteG)
     (hlo : m.lo = m.size) (hhi : m.hi = m.size) (hbs : bs.length = m.size)
-    (hS : ∀ d : WalDur, d.H = H → d.metadata = md → wr = (segStream C Mr d cuts cuts.length).length) :
+    (hS : ∀ d : WalDur, d.H = H → d.metadata = md → wr = (segStream C Mr d cuts cuts.length).length)
+    (hnt : ¬ TornAt C (bs.map (·.1)) wr
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr md (segsOf (histN H) cuts)))) :
     ⊢ walInvBody (W := W) C Mr R jr r s -∗ walPendTok (W := W) dir γ k -∗
       tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) -∗
       osMeta i (DFrac.own (1 : Qp).half) m -∗ osBytes i 0 (DFrac.own (1 : Qp).half) bs ==∗
@@ -199,10 +215,12 @@ theorem walInvBody_pendStop (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Ro
   have hPS := pendStop_of_tailLast habs hTL hZR (by rw [← hwr, ← hcuts]; exact hS d hH.symm hmd.symm)
   rw [← hwr, ← hcuts, ← hmd, show histM d = histN H by rw [histM, hH]] at hPS
   have hold : lay.old.length = g0.om.size := walAbsD_old_exact habs hg hlo hhi
-  -- not torn: today's invariant (`WalAbsD.not_tailTorn`; W1 Type bytes §15.4: `TailMetaRT` replaces it)
+  -- not torn: the handle's values from `wr` on are `old`'s (W1 Type bytes §15.4, `TailMetaRT`)
   imod walLentRes_pendStopZ T Ls dir γ k (fun la' hla' => by rw [hl] at hla'; cases hla'; exact hZP)
     (by rintro ⟨d', la', h1, h2, h3⟩; rw [hd] at h1; cases h1; rw [hl] at h2; cases h2
-        exact WalAbsD.not_tailTorn hC habs h3)
+        have ht := tornAt_of_tailLast hTL (by rw [← hwr, ← hcuts]; exact hS d hH.symm hmd.symm) h3
+        rw [← hwr, ← hcuts, ← hmd, show histM d = histN H by rw [histM, hH]] at ht
+        exact hnt ht)
     $$ Hk HL with ⟨Hlt, HL⟩
   imodintro
   isplitr
@@ -240,11 +258,13 @@ theorem walInvBody_pendStop (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Ro
   ipureintro; exact Hbd
 
 /-- **The pending tail's first step, at a program step** (`walInvBody_pendStop` under `walInv`). -/
-theorem walInv_pendStop (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
+theorem walInv_pendStop (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8)
     (cuts : List Nat) (wr : Nat) (i : Ino) (m : OsMeta) (bs : List ByteG)
     (hlo : m.lo = m.size) (hhi : m.hi = m.size) (hbs : bs.length = m.size)
-    (hS : ∀ d : WalDur, d.H = H → d.metadata = md → wr = (segStream C Mr d cuts cuts.length).length) :
+    (hS : ∀ d : WalDur, d.H = H → d.metadata = md → wr = (segStream C Mr d cuts cuts.length).length)
+    (hnt : ¬ TornAt C (bs.map (·.1)) wr
+      (WalEnc.chainEnd C 0#32 (recsOfSegs C Mr md (segsOf (histN H) cuts)))) :
     ⊢ walInv (W := W) C Mr R jr r -∗ notCrashed (hC := hG.goose_localGS.goose_crashGS) -∗
       walPendTok (W := W) dir γ k -∗ tailVar (W := W) γ ((H, md, cuts, wr, i, none) : TailG) -∗
       osMeta i (DFrac.own (1 : Qp).half) m -∗ osBytes i 0 (DFrac.own (1 : Qp).half) bs ={⊤}=∗
@@ -254,7 +274,7 @@ theorem walInv_pendStop (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Roots)
         osBytes i 0 (DFrac.own (1 : Qp).half) bs := by
   iintro #Hinv Hnc Hk Hv Hm Hbs
   imod walInv_open C Mr R jr r ⊤ (fun _ _ => CoPset.mem_full) $$ Hinv Hnc with ⟨⟨%s, Hb⟩, Hnc, Hcl⟩
-  imod walInvBody_pendStop C hC Mr R jr r s dir γ k H md cuts wr i m bs hlo hhi hbs hS
+  imod walInvBody_pendStop C Mr R jr r s dir γ k H md cuts wr i m bs hlo hhi hbs hS hnt
     $$ Hb Hk Hv Hm Hbs with ⟨%hk, Hb, Hlt, Hv, Hm, Hbs⟩
   imod Hcl $$ [Hb]
   · iexists s; iexact Hb
@@ -295,7 +315,7 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTail (Mr : Wa
   unfold walTailP
   rw [show ((o0 : Int) + (([] : List w8).length : Int)) = (o0 : Int) by simp]
   icases Hw with ⟨Hof, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, Hoff, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩
-  obtain ⟨hmsz, ⟨hlen, hmaps, hlo, hhi⟩, hsz62, hfd, hlw⟩ := hp
+  obtain ⟨hmsz, ⟨⟨hlen, hmaps, hlo, hhi⟩, hnt⟩, hsz62, hfd, hlw⟩ := hp
   simp only [List.length_nil, Nat.add_zero] at hlw
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
@@ -303,8 +323,8 @@ theorem go_etcd_io.etcd.client.pkg.v3.fileutil.ZeroToEnd.wp_specWalTail (Mr : Wa
   icases Harea with ⟨#Hinv, #Hos, -⟩
   iapply wp_notCrashed_acc _ _ rfl
   iintro Hnc
-  imod walInv_pendStop walCodec walCodec_ok Mr R jr r dir γ k H md cuts o0 i m bs hlo hhi hlen
-      (fun d h1 h2 => by rw [hS, ← h1, ← h2]; rfl)
+  imod walInv_pendStop walCodec Mr R jr r dir γ k H md cuts o0 i m bs hlo hhi hlen
+      (fun d h1 h2 => by rw [hS, ← h1, ← h2]; rfl) hnt
     $$ Hinv Hnc Hk Hv Hm Hb with ⟨%hkP, Hnc, Hk, Hv, Hm, Hb⟩
   obtain ⟨hk, hPS⟩ := hkP
   iframe Hnc
