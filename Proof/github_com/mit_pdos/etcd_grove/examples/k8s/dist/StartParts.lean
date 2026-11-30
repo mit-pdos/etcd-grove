@@ -9,12 +9,17 @@ Helper lemmas of `k8s_start` (`Start.lean`), each one allocation step of the sha
   `seedInv_alloc`, `seedAU`;
 - `shist_alloc`: the store's history `shistOwn` at the boot state, at a fresh name;
 - `cmpShares_alloc`: from `cwP`'s and `cmpP`'s, the compactor machines' persistent shares (`writerShare`,
-  `cmpShare`), by `winvD_alloc` and `cinvD_alloc`.
+  `cmpShare`), by `winvD_alloc` and `cinvD_alloc`;
+- `svcs_alloc`: a service's addresses at the start (a fresh slot map, no call budget, `addr_set_proto` per
+  address), once for the store's (`storeSvcLate`) and once for the compactor's (`compSvcG`);
+- `eps_claim`: every endpoint's `epOf` from the registry's authority `regAuth ∅` (`epOf_alloc`);
+- `nodes_dist`: the client machines' shares (`nodeShareK`) from the persistent `sN`, `cN` of every index.
 -/
 module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.CmpInv
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.InvP
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreOrchStart
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.CompactorShares
 @[expose] public section
 set_option linter.unusedSectionVars false
 set_option synthInstance.maxSize 4096
@@ -204,6 +209,116 @@ theorem shist_alloc (mk : GName → StoreCfg GF DObj) (hmk : ∀ γ, (mk γ).γh
   · ipureintro; simp
 
 end seed
+
+section svc
+open github_com.mit_pdos.etcd_grove.examples.lib.remote Net
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [π : NetProtoGS]
+
+/-- Every address of `addrs` serves `S` (`addr_set_proto` per address). -/
+theorem svcAddrs_set [ρ : RemoteGS] {I O : Type} [Pos.Countable I] [Pos.Countable O] (S : RSvc GF I O)
+    (E : CoPset) : ∀ addrs : List GoString,
+    ⊢ regCtx (Gg := hG.goose_globalGS) -∗ ([∗list] a ∈ addrs, addrUnset (Gg := hG.goose_globalGS) a) ={E}=∗
+      [∗list] a ∈ addrs, svcAddr (Gg := hG.goose_globalGS) S a
+  | [] => by
+    iintro - -
+    imodintro
+    iapply BigSepL.bigSepL_nil.2
+    iempintro
+  | a :: l => by
+    iintro #Hreg Hu
+    icases BigSepL.bigSepL_cons.1 $$ Hu with ⟨Ha, Hu⟩
+    imod (addr_set_proto (Gg := hG.goose_globalGS) E a (reqP S a) (repP S)) $$ Hreg Ha with #Hp
+    imod (svcAddrs_set S E l) $$ Hreg Hu with Hl
+    imodintro
+    iapply BigSepL.bigSepL_cons.2
+    isplitl []
+    · iunfold svcAddr; iexact Hp
+    · iexact Hl
+
+/-- **A service's addresses at the start**: a fresh slot map (`mapCtx_alloc` at no budgeted address), no
+call budget at any address, and every address of `addrs` serving `S`. -/
+theorem svcs_alloc {I O : Type} [Pos.Countable I] [Pos.Countable O] (S : RSvc GF I O) (E : CoPset)
+    (addrs : List GoString) :
+    ⊢ regCtx (Gg := hG.goose_globalGS) -∗ ([∗list] a ∈ addrs, addrUnset (Gg := hG.goose_globalGS) a) ={E}=∗
+      ∃ ρ : RemoteGS, ⌜∀ a ∈ addrs, ρ.bud a = none⌝ ∗ mapCtx (Gg := hG.goose_globalGS) (ρ := ρ) (I := I) ∗
+        [∗list] a ∈ addrs, svcAddr (Gg := hG.goose_globalGS) (ρ := ρ) S a := by
+  iintro #Hreg Hu
+  imod (mapCtx_alloc (Gg := hG.goose_globalGS) (I := I) E [] 0 List.nodup_nil) with ⟨%ρ, %hb, #Hm, -⟩
+  imod (svcAddrs_set (ρ := ρ) S E addrs) $$ Hreg Hu with Hs
+  imodintro
+  iexists ρ
+  iframe Hm Hs
+  ipureintro
+  intro a _
+  rw [hb a]
+  simp
+
+end svc
+
+section dist
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [reg : EtcdGrove.k8s.CompactorRegistry]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
+variable [go_etcd_io.etcd.client.v3.Assumptions]
+variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions]
+variable [github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
+variable [sync.Assumptions]
+variable [π : Net.NetProtoGS]
+
+/-- **Every endpoint's claim** for the cluster `γk` (`epOf`, `epOf_alloc` per endpoint), from the registry's
+authority at a map holding none of them. -/
+theorem eps_claim (γk : KVNames) (recorded : w64 → IProp GF) :
+    ∀ (eps : List GoString) (M : GMap GoString GName), eps.Nodup → (∀ ep ∈ eps, M.lookup ep = none) →
+    k8s.regAuth (GF := GF) M ⊢ |==> [∗list] ep ∈ eps, epOf ep γk recorded
+  | [], _, _, _ => by
+    iintro -
+    imodintro
+    iapply BigSepL.bigSepL_nil.2
+    iempintro
+  | ep :: l, M, hnd, hM => by
+    obtain ⟨hn, hl⟩ := List.nodup_cons.1 hnd
+    have hM' : ∀ e ∈ l, ∀ γa, (M.insert ep γa).lookup e = none := by
+      intro e he γa
+      have hne : ep ≠ e := by rintro rfl; exact hn he
+      rw [GMap.lookup_insert_ne _ _ hne]
+      exact hM e (List.mem_cons_of_mem _ he)
+    iintro HA
+    imod (epOf_alloc M ep γk recorded (hM ep List.mem_cons_self)) $$ HA with ⟨%γa, HA, #He⟩
+    imod (eps_claim γk recorded l (M.insert ep γa) hl (fun e he => hM' e he γa)) $$ HA with Hl
+    imodintro
+    iapply BigSepL.bigSepL_cons.2
+    iframe He Hl
+
+/-- **The client machines' shares** (`nodeShareK`): the store's machines' `sN` and the compactor's machines'
+`cN`, persistent, from `S` and `C` holding them at every index (`nodeOf` only picks which). -/
+theorem nodes_dist (d : Deployment) (hks : d.storeW.kind = storeKind) (hkc : d.compW.kind = compactorKind)
+    (S C : IProp GF) (hS : ∀ a, S ⊢ sN d.storeW a d.storeAddrs d.eps)
+    (hC : ∀ c, C ⊢ cN c d.compAddrs d.eps) (k : Nat) :
+    □ (S ∗ C) ⊢ [∗list] n ∈ List.range k, nodeShareK sN cN d (W64 (Int.ofNat n)) := by
+  have hne : ¬ (compactorKind = storeKind) := by unfold compactorKind storeKind; exact w1_ne_w0
+  refine BigSepL.bigSepL_intro (fun n x _ => ?_)
+  unfold nodeShareK
+  rcases d.nodeOf (W64 (Int.ofNat x)) with _ | ⟨j, c⟩
+  · iintro -; iempintro
+  · simp only
+    by_cases hj : j = W64 0
+    · rw [if_pos hj]
+      unfold nodeArmK
+      rw [if_pos hks]
+      iintro #⟨HS, -⟩
+      iapply (hS c) $$ HS
+    · rw [if_neg hj]
+      unfold nodeArmK
+      rw [hkc, if_neg hne, if_pos rfl]
+      iintro #⟨-, HC⟩
+      iapply (hC c) $$ HC
+
+end dist
 
 end k8s_dist
 end EtcdGrove
