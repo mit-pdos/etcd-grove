@@ -152,7 +152,7 @@ theorem store.getList.wp_proof
           iunfold readErrIs
           iunfold kClientErr
           iunfold rangeErrSound at Hrs2
-          icases Hrs2 with ⟨%d2, #Hd2, #Hrs2, -⟩
+          icases Hrs2 with ⟨%d2, #Hd2, #Hrs2, #Hrs2c⟩
           iframe #
           try (iexists d2; iframe #)
           ipureintro; exact ⟨Hge, Hce'⟩)
@@ -198,7 +198,7 @@ theorem store.getList.wp_proof
         iunfold readErrIs
         iunfold kClientErr
         iunfold rangeErrSound at Hrs2
-        icases Hrs2 with ⟨%d2, #Hd2, #Hrs2, -⟩
+        icases Hrs2 with ⟨%d2, #Hd2, #Hrs2, #Hrs2c⟩
         iframe #
         try (iexists d2; iframe #)
         ipureintro; exact ⟨Hle, Hce'⟩)

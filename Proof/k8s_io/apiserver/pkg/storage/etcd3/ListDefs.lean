@@ -388,7 +388,8 @@ theorem listErrF_listErr (c : StoreCfg GF Obj) (err : GoInterface) :
 
 /-- **A failed read's error** (Draft §3.5): the client's error (`kClientErr`, so `unkErr`; D1), and,
 by its description (`descIs`, D29; the pure `errDesc` until errdesc stage 2b), a future revision only if the state `Q` fired at (for some
-revision argument `R`, R1) is below `rev` (`rangeErrSound`'s future half). -/
+revision argument `R`, R1) is below `rev` (`rangeErrSound`'s future half); a compacted revision only with
+`rangeErrSound`'s compacted half (C1's premise at `rev`; K10-32). -/
 def readErrIs (c : StoreCfg GF Obj) (rev : w64) (Q : w64 → KVState → IProp GF)
     (err : GoInterface) : IProp GF :=
   iprop(kClientErr err ∗ ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
@@ -396,11 +397,29 @@ def readErrIs (c : StoreCfg GF Obj) (rev : w64) (Q : w64 → KVState → IProp G
       ⌜∀ e : GoInterfaceOk, err = GoInterface.ok e →
         methodSet e.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool]) →
         e.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty⌝ -∗
-      ∃ (R : w64) (σ : KVState), □ Q R σ ∗ ⌜σ.rev < sint.nat rev⌝))
+      ∃ (R : w64) (σ : KVState), □ Q R σ ∗ ⌜σ.rev < sint.nat rev⌝) ∗
+    □ (⌜d = go_etcd_io.etcd.cache.v3.compactedDesc⌝ -∗
+      ⌜∀ e : GoInterfaceOk, err = GoInterface.ok e →
+        methodSet e.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool]) →
+        e.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty⌝ -∗
+      ∃ (R : w64) (σ : KVState) (crev : Int), □ Q R σ ∗
+        ⌜crev ≤ (σ.rev : Int) ∧ sint.Z rev ≤ (σ.rev : Int) ∧
+          sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) rev) < crev⌝))
 
 instance readErrIs_persistent (c : StoreCfg GF Obj) rev Q err :
     Persistent (readErrIs c rev Q err) := by
   unfold readErrIs; infer_instance
+
+/-- **A compacted read's provenance** (K10-32): the read's update `Q` fired (for some revision argument `R`) at a
+state `σ` with a compaction revision `crev ≤ σ.rev`, the revision asked `rev ≤ σ.rev` and `rangeRev(σ.rev, rev) <
+crev` (`readErrIs`'s compacted half; with `σ.rev < 2^63` it excludes `rev ≤ 0`). -/
+def compRead (rev : w64) (Q : w64 → KVState → IProp GF) : IProp GF :=
+  iprop(∃ (R : w64) (σ : KVState) (crev : Int), □ Q R σ ∗
+    ⌜crev ≤ (σ.rev : Int) ∧ sint.Z rev ≤ (σ.rev : Int) ∧
+      sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) rev) < crev⌝)
+
+instance compRead_persistent rev Q : Persistent (compRead (GF := GF) rev Q) := by
+  unfold compRead; infer_instance
 
 /-- **The pages** (Draft §3.5): page `0` reads from `kp` with limit `lim0`; page `i + 1` from page
 `i`'s last key and `"\x00"` (`store.go:903`), with the limit doubled up to `maxLimit` (10000,
