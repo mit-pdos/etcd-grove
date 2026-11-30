@@ -106,11 +106,12 @@ def roleG (γr : SID → GName) (i : SID) (role : Str) : IProp GF := ghostVar (�
 /-- **Node `i`'s report state after `r` reports** (the deployment's sink `R`): idle at a view `v` that
 announces no write, its arm slot empty, the role it reported, (helper sl) a stored term of at least `1` (the
 boot's; terms only grow, the writes' laws show it of the view they make) and below `2^63` (raft's terms are
-below `2^62`, gprot's receipts), the tokens it is entitled to, and a time
-receipt per report. -/
+below `2^62`, gprot's receipts), the tokens it is entitled to, a time
+receipt per report, and (helper fa) its half of the FSM position at the view's `applied` (`appH`: the traced
+FSM's state holds the other half, so an apply report knows the view's last command applied). -/
 def antRV (ac : AntCtx GF) (γa γr : SID → GName) (i : SID) (r : Nat) : IProp GF :=
   iprop(∃ v : NodeV, idleTok ac i r v ∗ ⧗ r ∗ armH γa i none ∗ roleG γr i v.role ∗ ⌜v.ann = none⌝ ∗
-    ⌜1 ≤ v.dur.term ∧ v.dur.term < 2 ^ 63⌝ ∗ tokSet ac.γ (viewToks i v))
+    ⌜1 ≤ v.dur.term ∧ v.dur.term < 2 ^ 63⌝ ∗ tokSet ac.γ (viewToks i v) ∗ appH ac.γ i v.applied)
 
 /-- **The sink's context of raft server `i`** (`antSC` over `antRV`). -/
 def antSCV (ac : AntCtx GF) (γa γr : SID → GName) (k : Nat) (i : SID) : SinkCtx GF :=
@@ -160,7 +161,8 @@ and the caller's resources `P`), to a view `f v` with the same stores: the repor
 premises, its tickets, a lower bound `σ1` of raft's state with the protocol premise, and what the caller
 keeps once the tokens minted are in (`Post`). The report is registered on a synced state
 (`ant_register_syncC`) and claimed on its acknowledgment; the continuation gets the registration's
-record, the view idle at `f v`, the receipts, the empty arm slot and `Post`. -/
+record, the view idle at `f v`, the receipts, the empty arm slot, (helper fa) the FSM position's half at `v`'s
+`applied` and `Post`. -/
 theorem antV_report (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
     (γa γr : SID → GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (ev : Event) (f : NodeV → NodeV) (hboot : ev.e ≠ go!"boot") (P : IProp GF) (Post : NodeV → IProp GF)
@@ -168,14 +170,15 @@ theorem antV_report (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗
       (∀ (r' : Nat) (v : NodeV) (x : RegV), regF ac.γ i r' x -∗ ⌜x.2.1 = f v⌝ -∗ idleTok ac i r' (f v) -∗
-        ⧗ r' -∗ armH γa i none -∗ ⌜1 ≤ (f v).dur.term ∧ (f v).dur.term < 2 ^ 63⌝ -∗ Post v ={⊤}=∗ Q r') ⊢
+        ⧗ r' -∗ armH γa i none -∗ appH ac.γ i v.applied -∗ ⌜1 ≤ (f v).dur.term ∧ (f v).dur.term < 2 ^ 63⌝ -∗
+        Post v ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
   iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iunfold emitStep
   rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
   iintro HR Hrc
   iunfold antRV at HR
-  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt⟩
+  icases HR with ⟨%v, Hidle, Hrs, Harm, Hrole, %hann, %ht1, #Hvt, Happ⟩
   ihave ⟨%hb, Hrs⟩ := receipt_add_one_lt r $$ [Hrc Hrs]
   · iframe Hrc Hrs
   have hle := ReceiptBoundLe.le (GF := GF) (2 ^ 62)
@@ -203,7 +206,7 @@ theorem antV_report (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     unfold waitTokC
     iframe Hsl Hreg
     ipureintro; exact hr'
-  iapply Hk $$ %(r + 1) %v %((atNode (nameOf i) ev, f v, nt, c) : RegV) Hreg [] Hidle Hrs Harm [] [HPost Hout]
+  iapply Hk $$ %(r + 1) %v %((atNode (nameOf i) ev, f v, nt, c) : RegV) Hreg [] Hidle Hrs Harm Happ [] [HPost Hout]
   · ipureintro; rfl
   · ipureintro; rw [hvd]; exact ht1
   iapply HPost $$ Hnt Hout
@@ -216,17 +219,19 @@ theorem antV_reportKeep (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
     (Post : IProp GF)
     (hC : RepAcc ac γr i ev f P
       (fun v => iprop(⌜(f v).ann = none⌝ ∗ roleG γr i (f v).role ∗ tokSet ac.γ (viewToks i (f v)) ∗ Post)))
-    (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF) :
+    (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF)
+    (hap : ∀ v, (f v).applied = v.applied := by intro v; rfl) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗ (∀ r' : Nat, antRV ac γa γr i r' -∗ Post ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
   iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iapply antV_report ac hs hL hE' γa γr k i hik hk ev f hboot P _ hC r hfit Q
   iframe Hinv Hg Hrdy HP
-  iintro %r' %v %x - - Hidle Hrs Harm %ht1 ⟨%hann, Hrole, #Hvt, HPo⟩
-  iapply Hk $$ %r' [Hidle Hrs Harm Hrole] HPo
+  iintro %r' %v %x - - Hidle Hrs Harm Happ %ht1 ⟨%hann, Hrole, #Hvt, HPo⟩
+  iapply Hk $$ %r' [Hidle Hrs Harm Hrole Happ] HPo
   iunfold antRV
   iexists f v
-  iframe Hidle Hrs Harm Hrole Hvt
+  rw [hap v]
+  iframe Hidle Hrs Harm Hrole Hvt Happ
   isplitr
   · ipureintro; exact hann
   ipureintro; exact ht1
