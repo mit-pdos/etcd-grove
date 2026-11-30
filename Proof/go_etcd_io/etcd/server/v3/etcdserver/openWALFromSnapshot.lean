@@ -244,7 +244,7 @@ theorem openWALFromSnapshot.wp_proof
     simp only at hC
     wp_apply hC $$ [Hfail] as %cerr Hc
     · iframe; iframe #
-    wp_auto
+    (try wp_auto)
     cases rp
     rotate_left
     · -- repaired already: `Fatal`
@@ -277,7 +277,72 @@ theorem openWALFromSnapshot.wp_proof
       · iframe #
       iexfalso; iexact Hf
     wp_auto
-    all_goals sorry
+    -- `Repair(cfg.Logger, cfg.WALDir())`
+    wp_apply hWALDir cfg_ptr DFrac.discard a.dir hdne $$ [] as -
+    · iframe #
+    icases Hc with (⟨Htok, Hc2⟩ | ⟨%hcne, Hleft⟩)
+    rotate_left
+    · -- `Close` failed with the last segment's lock held: `Repair` fails
+      wp_apply (wal.Repair.wp_afterCloseFailed hRepairH cfg.Logger' a.dir hpf) $$ Hwpkg Hzap Hosi Hleft [Hcp]
+        as %brep %hbf Hleft Hcp
+      · rw [hroots, hkw]; iexact Hcp
+      subst hbf
+      wp_auto
+      wp_apply hErr as %f0 -
+      wp_apply wp_slice_literal
+      isplitr
+      · ipureintro; rfl
+      iintro %fsl -
+      wp_auto
+      wp_apply hFatal as %r Hf
+      · iframe #
+      iexfalso; iexact Hf
+    ihave Hc2 := Fs.osCallPerm_congr _ hkw $$ Hc2
+    ihave Hcp := WalFs.osCallPerm_halfJoin _ 1 $$ Hc2 Hcp
+    iunfold WalFs.walDiskAtI at Hdisk
+    ihave Hau := au_own (WalFs.walDirIsI a.dir i) (some d1) (fun x => x) WalFs.walAuMask $$ Hdisk
+    wp_apply (hRepair cfg.Logger' a.R a.jr a.r a.dir go!"wal" qp
+        (fun o => iprop(⌜o = some d1⌝ ∗ WalFs.walDirIsI a.dir i (some d1))) i hia hnm hca hpf)
+      $$ [Hpath Hres Hcp Htok Hau] as %brep ⟨Hpath, Hres, Hcp, Htok, %o2, ⟨%ho2, Hdisk⟩⟩
+    · iframe; iframe #
+    cases brep
+    · -- not repaired: `Fatal`
+      wp_auto
+      wp_apply hErr as %f0 -
+      wp_apply wp_slice_literal
+      isplitr
+      · ipureintro; rfl
+      iintro %fsl -
+      wp_auto
+      wp_apply hFatal as %r Hf
+      · iframe #
+      iexfalso; iexact Hf
+    icases Htok with (Htok | %hbf)
+    rotate_left
+    · cases hbf
+    -- repaired: `Info`, `repaired = true`, again
+    wp_auto
+    wp_apply hErr as %f0 -
+    wp_apply wp_slice_literal
+    isplitr
+    · ipureintro; rfl
+    iintro %fsl -
+    wp_auto
+    wp_apply hInfo
+    · iframe #
+    iapply wp_for_post_continue
+    wp_auto
+    ihave Hdisk : WalFs.walDiskAtI a.dir i d1 $$ [Hdisk]
+    · iunfold WalFs.walDiskAtI; iexact Hdisk
+    iframe
+    iexists true, d1
+    isplitl [repaired]
+    · iexact repaired
+    isplitl [Hdisk]
+    · iexact Hdisk
+    iframe
+    ipureintro; exact hf0
+  all_goals sorry
   all_goals sorry
 
 end proof
