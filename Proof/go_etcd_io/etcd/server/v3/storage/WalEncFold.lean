@@ -1413,6 +1413,112 @@ theorem walLive_drop_mono {I : WalHist} {cut k : Nat} (hck : cut ≤ k) {o : Wal
   rw [e, walLive_append]
   exact List.mem_append_right _ h
 
+/-! ## `snapSinceDrop`: the pending drop (R3-38) -/
+
+/-- **`snapSinceDrop` after an operation**: a snapshot record raises it to its index, a drop record
+resets it (wal.go:669-672, :719-721). -/
+def ssdStep (x : w64) : WalOp → w64
+  | .save _ _ => x
+  | .snap m _ => if uint.nat x < uint.nat m.Index' then m.Index' else x
+  | .drop _ => W64 0
+
+theorem goOp_ssd {s : w64 × w64} {st st' : RAState} {o : WalOp} (h : goOp s st o = .ok st') :
+    st'.ssd = ssdStep st.ssd o := by
+  cases o with
+  | save hh es =>
+    simp only [goOp] at h
+    split at h
+    · cases h
+    · next st1 hf =>
+      have hk := raEnts_keep hf
+      cases h
+      split
+      · exact hk.2.2.2.2
+      · unfold raSt; split <;> exact hk.2.2.2.2
+  | snap m al =>
+    simp only [goOp, raSnap] at h
+    show st'.ssd = (if uint.nat st.ssd < uint.nat m.Index' then m.Index' else st.ssd)
+    generalize (if uint.nat st.ssd < uint.nat m.Index' then m.Index' else st.ssd) = v at h ⊢
+    repeat' split at h
+    all_goals cases h
+    all_goals rfl
+  | drop hd =>
+    simp only [goOp, raDrop] at h
+    repeat' split at h
+    all_goals cases h
+    all_goals rfl
+
+theorem goOps_ssd {s : w64 × w64} : ∀ {L : WalHist} {st st' : RAState},
+    L.foldlM (goOp s) st = .ok st' → st'.ssd = L.foldl ssdStep st.ssd
+  | [], st, st', h => by
+    simp only [List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at h; subst h; rfl
+  | o :: L, st, st', h => by
+    rw [List.foldlM_cons, except_bind_ok] at h
+    obtain ⟨st1, h1, h⟩ := h
+    rw [goOps_ssd h, goOp_ssd h1]; rfl
+
+/-- Not a drop record. -/
+def notDropB : WalOp → Bool
+  | .drop _ => false
+  | _ => true
+
+/-- A snapshot record above `c`. -/
+def snapAboveB (c : Nat) : WalOp → Bool
+  | .snap m _ => decide (c < uint.nat m.Index')
+  | _ => false
+
+theorem ssdStep_snap_gt (c : Nat) (v : w64) (m : SnapshotMetadataM) (al : Bool) :
+    decide (c < uint.nat (ssdStep v (.snap m al))) =
+      (decide (c < uint.nat m.Index') || decide (c < uint.nat v)) := by
+  by_cases hv : uint.nat v < uint.nat m.Index'
+  · have e : ssdStep v (.snap m al) = m.Index' := by simp [ssdStep, hv]
+    rw [e]
+    by_cases h1 : c < uint.nat m.Index' <;> by_cases h2 : c < uint.nat v <;> simp [h1, h2] <;> omega
+  · have e : ssdStep v (.snap m al) = v := by simp [ssdStep, hv]
+    rw [e]
+    by_cases h1 : c < uint.nat m.Index' <;> by_cases h2 : c < uint.nat v <;> simp [h1, h2] <;> omega
+
+theorem ssd_foldr (c : Nat) : ∀ (M : WalHist) (x : w64),
+    decide (c < uint.nat (M.foldr (fun o v => ssdStep v o) x)) =
+      ((M.takeWhile notDropB).any (snapAboveB c) || (M.all notDropB && decide (c < uint.nat x)))
+  | [], x => by
+    simp only [List.foldr_nil, List.takeWhile_nil, List.any_nil, List.all_nil, Bool.true_and,
+      Bool.false_or]
+    try exact rfl
+  | o :: M, x => by
+    have ih := ssd_foldr c M x
+    simp only [List.foldr_cons, List.takeWhile_cons, List.all_cons]
+    cases o with
+    | drop hd =>
+      simp [ssdStep, notDropB]
+      try word
+    | save hh es => simp only [ssdStep, notDropB, ite_true, List.any_cons, snapAboveB, Bool.false_or,
+        Bool.true_and]; exact ih
+    | snap m al =>
+      simp only [notDropB, ite_true, List.any_cons, snapAboveB, Bool.true_and]
+      rw [Bool.or_assoc, ← ih]
+      exact ssdStep_snap_gt c _ m al
+
+/-- **`snapSinceDrop` above `c`**: a snapshot record above `c` after the last drop record (or the start
+value above `c`, no drop record). -/
+theorem ssd_fold (c : Nat) (L : WalHist) (x : w64) :
+    decide (c < uint.nat (L.foldl ssdStep x)) =
+      ((L.reverse.takeWhile notDropB).any (snapAboveB c) || (L.all notDropB && decide (c < uint.nat x))) := by
+  rw [List.foldl_eq_foldr_reverse, ssd_foldr, List.all_reverse]
+
+theorem walNeedsDropFrom_eq (I : WalHist) (k : Nat) :
+    walNeedsDropFrom I k =
+      ((I.drop k).reverse.takeWhile notDropB).any (snapAboveB (uint.nat (walLastHS I).Commit')) := by
+  unfold walNeedsDropFrom
+  congr 1
+
+theorem ssd_needs (I : WalHist) (k : Nat) :
+    decide (uint.nat (walLastHS I).Commit' < uint.nat ((I.drop k).foldl ssdStep (W64 0))) =
+      walNeedsDropFrom I k := by
+  rw [ssd_fold, walNeedsDropFrom_eq]
+  have h0 : uint.nat (W64 0) = 0 := by word
+  simp [h0]
+
 /-! ## The tail of `ReadAll` -/
 
 /-- What a successful `ReadAll` returns: a match, and the loop's variables. -/
@@ -1590,7 +1696,7 @@ theorem raStep_zero (U : WalUnmarshal) (M : WalMarshal) (hU : U.Ok M) (md : List
     {st : RAState} (hfold : (segsDs M md true [] Ss).flatten.foldlM (raStep U s) raInit = .ok st) :
     ∃ st0, st0.und = false ∧ st0.md = some md ∧ st0.hs = hsZero ∧ st0.ents = [] ∧ st0.disc = false ∧
       (st0.matched = true → s.1 = W64 0) ∧ (s.1 = W64 0 → s.2 = W64 0 → st0.matched = true) ∧
-      Ss.flatten.foldlM (goOp s) st0 = .ok st := by
+      st0.ssd = W64 0 ∧ Ss.flatten.foldlM (goOp s) st0 = .ok st := by
   obtain ⟨S, Ss', rfl⟩ : ∃ S Ss', Ss = S :: Ss' := by
     cases Ss with
     | nil => exact absurd rfl hne
@@ -1603,21 +1709,21 @@ theorem raStep_zero (U : WalUnmarshal) (M : WalMarshal) (hU : U.Ok M) (md : List
   rw [raStep_hdr U M hU] at h1
   have hst1 : st1.und = false ∧ st1.md = some md ∧ st1.hs = hsZero ∧ st1.ents = [] ∧
       st1.disc = false ∧ (st1.matched = true → s.1 = W64 0) ∧
-      (s.1 = W64 0 → s.2 = W64 0 → st1.matched = true) := by
+      (s.1 = W64 0 → s.2 = W64 0 → st1.matched = true) ∧ st1.ssd = W64 0 := by
     split at h1
     · next hs1 =>
       split at h1
       · simp only [Except.ok.injEq] at h1; subst h1
-        exact ⟨rfl, rfl, rfl, rfl, rfl, fun _ => hs1, fun _ _ => rfl⟩
+        exact ⟨rfl, rfl, rfl, rfl, rfl, fun _ => hs1, fun _ _ => rfl, rfl⟩
       · next hs2 => exact absurd h1 (by simp)
     · next hs1 =>
       simp only [Except.ok.injEq] at h1; subst h1
-      exact ⟨rfl, rfl, rfl, rfl, rfl, fun h0 => (by cases h0), fun h0 => absurd h0 hs1⟩
+      exact ⟨rfl, rfl, rfl, rfl, rfl, fun h0 => (by cases h0), fun h0 => absurd h0 hs1, rfl⟩
   rw [List.flatten_cons] at hNo
   obtain ⟨hNS, hNSs⟩ := normFrom_append_fix hNo
   rw [raStep_flatMap U M hU s S st1 (by rw [hst1.2.2.1]; exact hNS)] at h2
   refine ⟨st1, hst1.1, hst1.2.1, hst1.2.2.1, hst1.2.2.2.1, hst1.2.2.2.2.1, hst1.2.2.2.2.2.1,
-    hst1.2.2.2.2.2.2, ?_⟩
+    hst1.2.2.2.2.2.2.1, hst1.2.2.2.2.2.2.2, ?_⟩
   rw [List.flatten_cons, List.foldlM_append, h2, except_ok_bind]
   have hJ1 : RAJ s st1 := fun h0 => by rw [hst1.1] at h0; cases h0
   obtain ⟨g1, g2⟩ := goOps_hs h2
@@ -1649,7 +1755,7 @@ theorem readAllFold_zero {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU 
   · subst hne
     simp only [segsDs, List.flatten_nil, List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hfold
     subst hfold; simp [raInit] at hm
-  obtain ⟨st0, hu, hmd, hh0, he0, hd0, hm0, -, hf⟩ := raStep_zero U M hU md s Ss hNo hne hfold
+  obtain ⟨st0, hu, hmd, hh0, he0, hd0, hm0, -, -, hf⟩ := raStep_zero U M hU md s Ss hNo hne hfold
   obtain ⟨σ', hf', he, hh, -⟩ := goOps_read (σ0 := ⟨hsZero, none, entryID.mk s.2 s.1, []⟩) hc hu he0.symm
     hh0.symm rfl (fun h0 => by rw [hm0 h0]; simp) (by rw [hh0]; exact hmono) hle hf
   refine ⟨σ', ?_, ?_⟩
