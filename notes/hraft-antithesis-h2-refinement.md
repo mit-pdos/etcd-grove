@@ -285,6 +285,51 @@ node has one report in flight; its previous write is made). By the binding's tex
     Not built.
   - **Still open:** the raft side of the link (above); `sim_madeH` and `sim_sync` (statements only); the
     `NodeV.cidx`/`xfer` view; the copy count; ip's (3) is answered by sc's `sim_init`.
+- **Review of the per-server design before building it (helper im, 2026-11-30; nothing built).** Three gaps; the
+  route below closes them. It needs one change the design did not have: the store contracts (`iface/Stores.lean`).
+  - *Gap 1: the fired state can be seen.* The wrapper runs `ant_made` after the inner store returns. That cannot
+    happen inside the commit: the inner store's atomic update runs at `⊤ ∖ ↑storeN` and `antN` is under `storeN`.
+    Between raft's image step and `ant_made`, another node's tracer can open `antInv` and sync. For that server the
+    image has moved and the copy has not, so `NodeKeeps` fails and `LinkSync` is false in that state.
+    - An `mbTok` cannot rule the state out: an invariant's body must admit every state that other openers can
+      find. Only helping (the opener makes the fired write itself) or never exposing the state works.
+    - The state cannot be avoided by moving the made inside the wrapper's commit either. The wrapper cannot hold
+      `antInv` open across raft's atomic update (that update must start at exactly `⊤ ∖ ↑storeN`). And with `antN`
+      outside `storeN` it still could not open `antInv` between the steps of one commit and keep other openers out.
+  - *Gap 2: the wrapper cannot know the step fired.* Under the store contract, raft's atomic update gives the
+    store nothing at its commit. It returns `own A'` and runs raft's continuation `Φ`. So after `inner.StoreLogs`
+    returns, the wrapper cannot tell "armed, raft fired" from "armed, raft did not fire". Raft's contracts never
+    promise that the step happens at the commit (only `srvDurInv` knows it).
+    - Without that promise, a wrapper that still finds itself armed is stuck: it cannot update `i`'s view.
+    - R5 solves the same problem for answers. The channel's contract demands `done`, which only `respLaw` makes.
+      The analogue here is a commit token in the store contracts. The commit of `isLogStore`/`isStableStore`'s
+      atomic update gives the store `Cl op` (a parameter beside `Wl`). Raft instantiates it as
+      `hk.img.fired i op`, which only the client's image law makes, together with the image step. Every store
+      implementer passes it through (kits: `True`).
+  - *Gap 3: `MadeOk` needs more image than `(log, vterm, term bound, led logs)`.*
+    - Item 5 (no other node's new vote) is not a two-state fact of `vterm` alone. A vote at `T < vterm` that is
+      absent in `σ` is not excluded. The image needs `j`'s vote set: `T ≤ vterm` for every vote (`IVotes`), so it
+      can be stored as `(range (vterm+1)).filter (votes j · ≠ none)` with the candidates.
+    - Item 4 (no other leader log moved, over every `T`) fails if `becomeLeader` is free: a term led since the copy
+      had `llog T = []` (`ILeaders`) and now has the leader's log. So either every `becomeLeader` syncs the copy
+      (an accessor call, as at a commit), or item 4 is weakened to the terms led in `σ` (`sim_madeH` is not proved
+      yet; `sim_sync` must already take new leaders).
+    - The led logs fit in a list over `range (ub+1)`: a leader's term is at most its term, by `cand` in `IVotes`.
+  - *Proposed route.*
+    - **gprot:** image `(log, vote set, vterm, ub, led logs)` per server, with ½ in `InvBody` (a new component, kept
+      by about 100 law closures with `imgOf σ' = imgOf σ`), ¼ in `durBody`, and ¼ for the client. The laws that
+      change it take ½. `setTerm`/`electTerm` read `ub` from `durBody`'s ¼. A new law raises `ub` at the
+      `CurrentTerm` commit.
+    - **Store contracts:** the commit token `Cl` (above).
+    - **Raft:** the client's image law `imgLaw rc i` (a `NewRaft` premise like `respLaw`): its quarter, stepped by
+      the store op, gives `fired`. Raft calls it at the seven window laws, at `dead_fire`, and at `becomeLeader`
+      (2 sites).
+    - **Client:** `svInv` per server holds the client's quarter and the mirror (idle, armed `(w, idleTok)`, fired).
+      `LinkSync`/`LinkMade` help every fired server first (`sim_madeH` with its deposited `idleTok`), then read the
+      images. `lk` is the mirror's other half, plus `⌜term/vterm ≤ D⌝`.
+    - **Estimate:** gprot 0.6–0.8k, store contracts and implementers 0.3–0.5k, raft 1.2–1.8k, kits 0.2k,
+      client 0.8–1k: **3.1–4.3k** (the design said 2.1–2.6k), and a contract change it did not plan. Stopped for
+      the lead's decision.
 
 ## 5. Raft-side changes (the hooks), with estimates
 
