@@ -1,0 +1,266 @@
+/-
+Lean-first (no Rocq counterpart).
+
+# H2's refinement (#68): the RPCs' laws
+
+The `sim_<kind>` laws of the RPC reports (`rpc.send`, `rpc.recv`, `rpc.reply`, `rpc.return`,
+`rpc.fail`) whose step commits nothing (`CommitRec = {}`: no `Track` property is tested beyond the
+node's own unchanged fields). Each is `Sim/Step.lean`'s `takes_of_step` with the event's step
+computed. The design note is `notes/hraft-antithesis-h2-refinement.md` (§2's table); the premises
+each law takes are what raft's hooks give at the report point (`/shared/tmp/i68h2/rt/PLUMBING.md`),
+noted at each law.
+-/
+module
+
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Sim.Step
+
+@[expose] public section
+
+noncomputable section
+
+set_option autoImplicit false
+
+namespace Perennial
+namespace EtcdGrove
+namespace HraftSim
+
+open HraftCheck
+open github_com.hashicorp.raft.proto
+
+/-! ## A step that changes no node field -/
+
+/-- `S'` has `S`'s per-node fields (what `SimNode` reads). -/
+structure NodeEq (S S' : State) : Prop where
+  cfg : S'.cfg = S.cfg
+  ready : S'.ready = S.ready
+  currentTerm : S'.currentTerm = S.currentTerm
+  voteTerm : S'.voteTerm = S.voteTerm
+  voteFor : S'.voteFor = S.voteFor
+  log : S'.log = S.log
+  snap : S'.snap = S.snap
+  base : S'.base = S.base
+  junk : S'.junk = S.junk
+  role : S'.role = S.role
+  lastApplied : S'.lastApplied = S.lastApplied
+  pending : S'.pending = S.pending
+
+theorem simNode_of_eq {S S' : State} (h : NodeEq S S') {k : Nat} {i : SID} {v : NodeV}
+    (hn : SimNode S k i v) : SimNode S' k i v := by
+  unfold SimNode at *
+  rw [h.cfg, h.ready, h.currentTerm, h.voteTerm, h.voteFor, h.log, h.snap, h.base, h.junk, h.role,
+    h.lastApplied, h.pending]
+  exact hn
+
+/-- `Sim` after a step that changes no node field and keeps the leaders, votes, leader logs,
+`chain` and `viol`: its facts true of `σ`, its `tn` each with a TimeoutNow fact. -/
+theorem sim_post {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    (hN : NodeEq S S') (hfacts : ∀ m ∈ S'.msgs, FactOk σ m) (hl : S'.leaders = S.leaders)
+    (hv : S'.votes = S.votes) (hll : S'.ledLog = S.ledLog) (hch : S'.chain = S.chain)
+    (hvi : S'.viol = S.viol)
+    (htn : ∀ n ∈ S'.tn, ∃ m ∈ S'.msgs, m.type = go!"timeoutnow" ∧ m.dst = n) : Sim cfg S' σ V where
+  cfg := by rw [hN.cfg]; exact hS.cfg
+  nodes := fun i hi => by
+    obtain ⟨k, hk⟩ := hS.nodes i hi
+    exact ⟨k, simNode_of_eq hN hk⟩
+  log := hS.log
+  term := hS.term
+  facts := hfacts
+  leaders := by rw [hl]; exact hS.leaders
+  votes := by rw [hv]; exact hS.votes
+  ledLog := by rw [hll]; exact hS.ledLog
+  chain := by rw [hch]; exact hS.chain
+  viol := by rw [hvi]; exact hS.viol
+  tn := htn
+
+theorem getElem!_of {α : Type} [Inhabited α] {l : List α} {k : Nat} {x : α} (h : l[k]? = some x) :
+    l[k]! = x := by
+  simp [h]
+
+/-- `Sim` and no violation after a step that changes only bookkeeping (`i`, `done`, `confirmed`,
+`commitIndex`, `transfer`, ...). -/
+theorem post_same {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    (hN : NodeEq S X) (hm : X.msgs = S.msgs) (hl : X.leaders = S.leaders) (hv : X.votes = S.votes)
+    (hll : X.ledLog = S.ledLog) (hch : X.chain = S.chain) (hvi : X.viol = S.viol) (htn : X.tn = S.tn) :
+    violated X = [] ∧ Sim cfg X σ V := by
+  have h : Sim cfg X σ V := sim_post hS hN (by rw [hm]; exact hS.facts) hl hv hll hch hvi
+    (by rw [htn, hm]; exact hS.tn)
+  exact ⟨violated_nil h, h⟩
+
+/-- The node's snapshot and base, from `Sim`. -/
+theorem node_snap {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    {i : SID} (hi : i ∈ σ.srvs) :
+    ∃ k, S.cfg.server[k]? = some (nameOf i) ∧ S.idx (nameOf i) = .ok k ∧ S.snap[k]! = [] ∧
+      S.base[k]! = 0 ∧ SimNode S k i (V i) := by
+  obtain ⟨k, hk⟩ := hS.nodes i hi
+  refine ⟨k, hk.1, idx_node hS hk.1, ?_, ?_, hk⟩
+  · exact getElem!_of hk.2.2.2.2.2.2.1
+  · exact getElem!_of hk.2.2.2.2.2.2.2.1
+
+/-! ## rpc.return, rpc.fail: no field read but the event's -/
+
+/-- The parts of the step of an `rpc.return` or `rpc.fail` (`replied`, `CommitRec`, `tn`, `junk`,
+the notes): nothing. -/
+theorem quiet_parts {S ns : State} {ev : Event} {e n : Str} {k : Nat} (he : ev.e_ = .ok e)
+    (he' : e = go!"rpc.return" ∨ e = go!"rpc.fail") :
+    S.replied ns ev = .ok ns ∧ S.commitRecOf n ev = .ok {} ∧ S.stepTn n e ev = .ok S.tn ∧
+      S.stepJunk n e k ev = .ok S.junk ∧ S.notes n ev = .ok [] := by
+  rcases he' with rfl | rfl <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
+  simp +decide only [State.replied, State.repliedDone, State.repliedPending, State.commitRecOf,
+    State.stepTn, State.stepJunk, State.replaces, State.notes, State.electing, he,
+    HraftCheck.andM, bind, Except.bind, pure, Except.pure, ↓reduceIte]
+
+/-- **A step that changes nothing** (an `rpc.return` or `rpc.fail` whose guard holds): the successor
+is `S` with the next index, related by `Sim` as `S` is. -/
+theorem quiet_step {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} {ev : Event} {e n : Str}
+    {k : Nat} (hS : Sim cfg S σ V) (he : ev.e_ = .ok e) (he' : e = go!"rpc.return" ∨ e = go!"rpc.fail")
+    (hb : S.bind ev = .ok (some S)) (hn : ev.node_ = .ok n) (hk : S.idx n = .ok k)
+    (hsnap : S.snap[k]! = []) (hbase : S.base[k]! = 0) :
+    ∃ S' notes, S.step ev = .ok (some (S', notes)) ∧ violated S' = [] ∧ Sim cfg S' σ V := by
+  obtain ⟨hr, hrec, htn, hj, hno⟩ := quiet_parts (S := S) (ns := S) (n := n) (k := k) he he'
+  have hne : e ≠ go!"fsm.apply" ∧ e ≠ go!"boot" ∧ e ≠ go!"End" := by
+    rcases he' with rfl | rfl <;> decide
+  have ht := track_quiet hrec hk he hne.1 hne.2.1 rfl rfl rfl hsnap hsnap hbase rfl
+  have hst := step_eq he hne.2.2 hb hn hr ht htn hk hj hno
+  refine ⟨_, _, hst, ?_⟩
+  exact post_same hS ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl
+
+/-- The `GC` states reachable from `S`, with `Sim` and the tokens. -/
+theorem gc_reach {cfg : Config} {S S₁ : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    (hP : PInv σ) (h : GcStar S S₁) :
+    Sim cfg S₁ σ V ∧ (∀ t, TokOk S t → TokOk S₁ t) ∧
+    (∃ l ms d, S₁ = { S with ledLog := l, msgs := ms, done := d }) ∧
+    (∀ m k, m ∈ S.msgs → m.type = go!"append" → S.idx m.dst = .ok k → S.pending[k]! = some m →
+      m ∈ S₁.msgs) := by
+  obtain ⟨h1, h2, h3, -, h5⟩ := gcStar_props h (named_of_sim hS hP)
+  exact ⟨h1 cfg σ V hS, h2, h3, h5⟩
+
+/-! ### The laws -/
+
+/-- **`sim_returnVote.law` holds.** -/
+theorem sim_returnVote : sim_returnVote.law := by
+  intro cfg S σ V i j T li lt rt hS hP hi _hj htok
+  refine takes_of_step (fun S' => Sim cfg S' σ V) hS hP ?_
+  intro S₁ hstar _
+  obtain ⟨hS1, htok1, -, -⟩ := gc_reach hS hP hstar
+  obtain ⟨k, -, hk, hsnap, hbase, -⟩ := node_snap hS1 hi
+  have htk := htok1 _ htok
+  have he : (atNode (nameOf i) (evReturn go!"vote" (nameOf j) (rvReqOf T li lt) (rvRespOf rt true))).e_ =
+      .ok go!"rpc.return" := Event.e_of _ rfl (by bits)
+  have hn : (atNode (nameOf i) (evReturn go!"vote" (nameOf j) (rvReqOf T li lt) (rvRespOf rt true))).node_ =
+      .ok (nameOf i) := Event.node_of _ rfl (by bits)
+  have hkd : (atNode (nameOf i) (evReturn go!"vote" (nameOf j) (rvReqOf T li lt) (rvRespOf rt true))).kind_ =
+      .ok go!"vote" := Event.kind_of _ rfl (by bits)
+  have hpe : (atNode (nameOf i) (evReturn go!"vote" (nameOf j) (rvReqOf T li lt) (rvRespOf rt true))).peer_ =
+      .ok (nameOf j) := Event.peer_of _ rfl (by bits)
+  have hrq : (atNode (nameOf i) (evReturn go!"vote" (nameOf j) (rvReqOf T li lt) (rvRespOf rt true))).req_ =
+      .ok (rvReqOf T li lt) := Event.req_of _ rfl (by bits)
+  have hrs : (atNode (nameOf i) (evReturn go!"vote" (nameOf j) (rvReqOf T li lt) (rvRespOf rt true))).resp_ =
+      .ok (rvRespOf rt true) := Event.resp_of _ rfl (by bits)
+  have hrt : (rvReqOf T li lt).term_ = .ok (T : Int) := Req.term_of _ rfl (by bits)
+  have hg : (rvRespOf rt true).granted_ = .ok true := Resp.granted_of _ rfl (by bits)
+  have hguard : (factsHas S₁.msgs (grantFactOf j i T) ||
+      decide (S₁.currentTerm[k]! > (T : Int))) = true := by
+    unfold TokOk at htk
+    simp +decide only [grantFactOf, ↓reduceIte] at htk
+    rw [posN_of_idx hk] at htk
+    rcases htk with h | h
+    · have h' : grantFactOf j i T ∈ S₁.msgs := h
+      rw [(factsHas_iff _ _).mpr h']
+    · simp only [Bool.or_eq_true, decide_eq_true_eq]
+      exact Or.inr h
+  refine quiet_step hS1 he (Or.inl rfl) ?_ hn hk hsnap hbase
+  unfold State.bind State.return_
+  simp +decide only [he, hkd, hrs, hg, hpe, hn, hrq, hrt, hk, bind, Except.bind, pure, Except.pure,
+    ↓reduceIte]
+  unfold grantFactOf at hguard
+  simp only [hguard, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+
+theorem andM_ok (a b : Bool) : HraftCheck.andM (.ok a) (.ok b) = .ok (a && b) := by
+  cases a <;> rfl
+
+theorem foldlM_if {α : Type} (p : α → Bool) :
+    ∀ (xs : List α) (b : Bool),
+      xs.foldlM (fun (a : Bool) m => if p m = true then Except.ok true else Except.ok a) b =
+        (.ok (b || xs.any p) : EvalM Bool) := by
+  intro xs
+  induction xs with
+  | nil => intro b; simp; rfl
+  | cons x xs ih =>
+    intro b
+    rw [List.foldlM_cons]
+    cases hx : p x
+    · simp only [hx, Bool.false_eq_true, ↓reduceIte, List.any_cons, Bool.false_or]
+      exact ih b
+    · simp only [hx, ↓reduceIte, List.any_cons, Bool.true_or, Bool.or_true]
+      show List.foldlM _ true xs = _
+      rw [ih]
+
+theorem over_lt {S : State} {t : Int} (h : S.over t = true) {k : Nat} {x : Int}
+    (hk : S.currentTerm[k]? = some x) : S.currentTerm[k]! > t := by
+  unfold State.over at h
+  rw [getElem!_of hk]
+  exact of_decide_eq_true (List.all_eq_true.mp h x (List.mem_of_getElem? hk))
+
+/-- **`sim_returnAppend.law` holds.** -/
+theorem sim_returnAppend : sim_returnAppend.law := by
+  intro cfg S σ V i j kind T prev pt ents lci rt hS hP hi _hj hkind htok hled
+  refine takes_of_step (fun S' => Sim cfg S' σ V) hS hP ?_
+  intro S₁ hstar _
+  obtain ⟨hS1, htok1, ⟨l, ms, d, hfr⟩, -⟩ := gc_reach hS hP hstar
+  obtain ⟨k, -, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
+  have htk := htok1 _ htok
+  have hled1 : ⟨nameOf i, (T : Int)⟩ ∈ S₁.leaders := by rw [hfr]; exact hled
+  have he : (atNode (nameOf i) (evReturn kind (nameOf j) (aeReqOf T prev pt ents lci) (aeRespOf rt true))).e_ =
+      .ok go!"rpc.return" := Event.e_of _ rfl (by bits)
+  have hn : (atNode (nameOf i) (evReturn kind (nameOf j) (aeReqOf T prev pt ents lci) (aeRespOf rt true))).node_ =
+      .ok (nameOf i) := Event.node_of _ rfl (by bits)
+  have hkd : (atNode (nameOf i) (evReturn kind (nameOf j) (aeReqOf T prev pt ents lci) (aeRespOf rt true))).kind_ =
+      .ok kind := Event.kind_of _ rfl (by bits)
+  have hpe : (atNode (nameOf i) (evReturn kind (nameOf j) (aeReqOf T prev pt ents lci) (aeRespOf rt true))).peer_ =
+      .ok (nameOf j) := Event.peer_of _ rfl (by bits)
+  have hrq : (atNode (nameOf i) (evReturn kind (nameOf j) (aeReqOf T prev pt ents lci) (aeRespOf rt true))).req_ =
+      .ok (aeReqOf T prev pt ents lci) := Event.req_of _ rfl (by bits)
+  have hrs : (atNode (nameOf i) (evReturn kind (nameOf j) (aeReqOf T prev pt ents lci) (aeRespOf rt true))).resp_ =
+      .ok (aeRespOf rt true) := Event.resp_of _ rfl (by bits)
+  have hrt : (aeReqOf T prev pt ents lci).term_ = .ok (T : Int) := Req.term_of _ rfl (by bits)
+  have hrp : (aeReqOf T prev pt ents lci).prevLogIndex_ = .ok (prev : Int) := Req.prevLogIndex_of _ rfl (by bits)
+  have hre : (aeReqOf T prev pt ents lci).entries_ = .ok (logOf ents) := Req.entries_of _ rfl (by bits)
+  have hsu : (aeRespOf rt true).success_ = .ok true := Resp.success_of _ rfl (by bits)
+  have hlen : (logOf ents).length = ents.length := List.length_map ..
+  -- the guard: an ack of the request's term covering it, or the node past the term with its commit
+  have hguard : (S₁.msgs.any (fun m => m.type == go!"ack" && (m.src == nameOf j && (m.dst == nameOf i &&
+        (m.term == (T : Int) && decide (m.index ≥ (prev : Int) + ((logOf ents).length : Int)))))) ||
+      (decide (S₁.currentTerm[k]! > (T : Int)) &&
+        decide (S₁.commitIndex[k]! ≥ (prev : Int) + ((logOf ents).length : Int)))) = true := by
+    unfold TokOk at htk
+    simp +decide only [ackFactOf, ↓reduceIte] at htk
+    rw [posN_of_idx hk] at htk
+    rw [hlen]
+    rcases htk with ⟨a, ha, h1, h2, h3, h4, h5⟩ | ⟨hc, hl⟩
+    · have : S₁.msgs.any (fun m => m.type == go!"ack" && (m.src == nameOf j && (m.dst == nameOf i &&
+          (m.term == (T : Int) && decide (m.index ≥ (prev : Int) + (ents.length : Int)))))) = true := by
+        rw [List.any_eq_true]
+        refine ⟨a, ha, ?_⟩
+        simp only [h1, h2, h3, h4, beq_self_eq_true, Bool.true_and, decide_eq_true_eq]
+        push_cast at h5 ⊢
+        omega
+      rw [this]
+    · have hov := hl _ hled1 rfl (Int.le_refl _)
+      have hct := over_lt hov hnode.2.2.1
+      simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
+      right
+      push_cast at hc ⊢
+      exact ⟨hct, hc⟩
+  refine quiet_step hS1 he (Or.inl rfl) ?_ hn hk hsnap hbase
+  have hk2 : (kind == go!"vote") = false ∧ ((kind == go!"append") || (kind == go!"heartbeat")) = true := by
+    rcases hkind with rfl | rfl <;> decide
+  unfold State.bind State.return_
+  simp +decide only [he, hkd, hrs, hsu, hpe, hn, hrq, hrt, hrp, hre, hk, hk2, bind, Except.bind, pure,
+    Except.pure, ↓reduceIte, andM_ok]
+  rw [foldlM_if]
+  simp only [Bool.false_or, hguard, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+
+end HraftSim
+end EtcdGrove
+end Perennial

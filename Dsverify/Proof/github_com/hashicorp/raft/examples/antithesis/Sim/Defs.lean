@@ -21,6 +21,7 @@ module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tla.Check
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Model
+public import Dsverify.Proof.github_com.hashicorp.raft.proto.Invariant
 
 @[expose] public section
 
@@ -412,7 +413,7 @@ abbrev sim_roleOther.law : Prop :=
 /-- **rpc.fail, rpc.recv of a TimeoutNow** (no step, B 565), and the TimeoutNow request's token. -/
 abbrev sim_noStep.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (ev : Event),
-    Sim cfg S σ V → i ∈ σ.srvs →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs →
     (ev.e = go!"rpc.fail" ∨ (ev.e = go!"rpc.recv" ∧ ev.kind = go!"timeoutnow" ∧
       TokOk S (.fact { type := go!"timeoutnow", src := ev.src, dst := nameOf i }))) →
     ev.has &&& fE ≠ 0 → ev.bad = 0 → ev.has &&& fKind ≠ 0 →
@@ -425,7 +426,7 @@ already the node's). The reply's token is the ack fact. -/
 abbrev sim_replyAppendOk.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
     (prev pt : Nat) (ents : RLog) (lci c : Nat) (k : Nat),
-    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → S.cfg.server[k]? = some (nameOf i) →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (V i).ann = none → S.cfg.server[k]? = some (nameOf i) →
     (V i).flight = some (aeFact src i (V i).dur.term prev pt ents lci) →
     σ.term i = (V i).dur.term → AEok σ (V i).dur.term prev pt ents lci →
     agree (V i).dur.log (σ.llog (V i).dur.term) (prev + ents.length) →
@@ -440,16 +441,18 @@ abbrev sim_replyAppendOk.law : Prop :=
 the request's term. -/
 abbrev sim_returnVote.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (T li lt rt : Nat),
-    Sim cfg S σ V → i ∈ σ.srvs → j ∈ σ.srvs → TokOk S (.fact (grantFactOf j i T)) →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → j ∈ σ.srvs → TokOk S (.fact (grantFactOf j i T)) →
     ∃ S', Takes S (atNode (nameOf i)
         (evReturn go!"vote" (nameOf j) (rvReqOf T li lt) (rvRespOf rt true))) S' ∧ Sim cfg S' σ V
 
-/-- **rpc.return, an append's success**: the follower's ack token covering the request. -/
+/-- **rpc.return, an append's success**: the follower's ack token covering the request, and the node
+led the request's term (its send was taken, `FromLed`: leaders only grow; needed where `GC` removed
+the ack, whose fallback, the node past the term, follows from `Over` of the node's own term). -/
 abbrev sim_returnAppend.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (kind : Str)
     (T prev pt : Nat) (ents : RLog) (lci rt : Nat),
-    Sim cfg S σ V → i ∈ σ.srvs → j ∈ σ.srvs → (kind = go!"append" ∨ kind = go!"heartbeat") →
-    TokOk S (.fact (ackFactOf j i T (prev + ents.length))) →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → j ∈ σ.srvs → (kind = go!"append" ∨ kind = go!"heartbeat") →
+    TokOk S (.fact (ackFactOf j i T (prev + ents.length))) → ⟨nameOf i, (T : Int)⟩ ∈ S.leaders →
     ∃ S', Takes S (atNode (nameOf i)
         (evReturn kind (nameOf j) (aeReqOf T prev pt ents lci) (aeRespOf rt true))) S' ∧ Sim cfg S' σ V
 
