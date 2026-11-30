@@ -1,8 +1,9 @@
 /-
-`apierrors.IsResourceExpired(err)` (`k8s.io/apimachinery/pkg/api/errors`, names-only): whether the
-error's status reason is `Expired`. **A named hypothesis, boundary pending approval** (one of the
-`apierrors` predicates the reflector's `list` and `watch` call; phase 4 of
-`notes/k8s-daemonset-plan.md`, fifth round): `?` in `etc/link-lean-first-k8scache.txt`.
+`apierrors.IsResourceExpired(err)` (`k8s.io/apimachinery/pkg/api/errors`): whether the
+error's status reason is `Expired` (one of the `apierrors` predicates the reflector's `list` and
+`watch` call; phase 4 of `notes/k8s-daemonset-plan.md`, fifth round). Proved (K10-43, 2026-11-30;
+`notes/k8s-dist-k10.md`) over `ReasonForError.spec`, now translated: no longer a named hypothesis
+(`etc/link-lean-first-k8scache.txt` links it to `ReasonForError`).
 
 (apierrors-fix, 2026-11-17; `notes/apierrors-typednil-hypotheses.md`) Restated in place: the former
 statement, some boolean with no precondition, was false: on a typed-nil `*StatusError`, bare or
