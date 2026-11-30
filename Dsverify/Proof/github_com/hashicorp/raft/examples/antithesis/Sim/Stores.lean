@@ -326,6 +326,172 @@ theorem sim_stableSetVoteCand : sim_stableSetVoteCand.law := by
       exact ⟨c', hc, fun e => absurd e hvt⟩
     · rw [annV_ne _ _ hji']; exact hS1.voteRec j' hj'
 
+theorem nameOf_ne_nil {c : SID} (h : c ≠ []) : nameOf c ≠ [] := by
+  unfold nameOf; simp [h]
+
+theorem sim_stableSetVoteTerm : sim_stableSetVoteTerm.law := by
+  intro cfg S σ V i c li lt hS hP hi hann hvt hvc hc htok hup
+  apply ev_takes_of_step (fun S2 => Sim cfg S2 σ (annV V i (.vterm (V i).dur.term))) hS hP
+  intro S1 hS1 hfr
+  obtain ⟨k, hN, hidx, _, _⟩ := hS1.node hi
+  have hcur := NodeV.cur_none hann
+  have hvle : (V i).dur.vterm < (V i).dur.term := by
+    have := (hS1.voteRec i hi).1; rw [hcur] at this; omega
+  have hct3 : S1.currentTerm[k]? = some ((V i).dur.term : Int) := by rw [hN.2.2.1, hcur]
+  have hct : S1.currentTerm[k]! = ((V i).dur.term : Int) := get!_of hct3
+  have hvt' : S1.voteTerm[k]! = ((V i).dur.vterm : Int) := by rw [get!_of hN.2.2.2.1, hcur]
+  have hvf : S1.voteFor[k]! = nameOf c := by rw [get!_of hN.2.2.2.2.1, hcur, hvc]
+  have hlog : S1.log[k]! = logOf (V i).dur.log := by rw [get!_of hN.2.2.2.2.2.1, hcur]
+  have hname : S1.name k = nameOf i := get!_of hN.1
+  have hnil : S1.cfg.nil = [] := by rw [hS1.cfg.1]; exact hS1.cfg.2.2
+  have hmem : voteFactOf c (V i).dur.term li lt ∈ S1.msgs := by
+    have := hfr.2.2.2 _ htok
+    simp (config := { decide := true }) only [TokOk, voteFactOf, ↓reduceIte] at this
+    rcases this with h | h
+    · exact h
+    · rw [not_over hct3] at h; cases h
+  have hh : (atNode (nameOf i) (evStableSetU go!"LastVoteTerm" (V i).dur.term)).has =
+      fE ||| fKey ||| fValue ||| fNode := rfl
+  have hE : (atNode (nameOf i) (evStableSetU go!"LastVoteTerm" (V i).dur.term)).e_ = .ok go!"stable.set" :=
+    e_ok (by rw [hh]; decide) rfl
+  have hn : (atNode (nameOf i) (evStableSetU go!"LastVoteTerm" (V i).dur.term)).node_ = .ok (nameOf i) :=
+    node_ok (by rw [hh]; decide) rfl
+  have hK : (atNode (nameOf i) (evStableSetU go!"LastVoteTerm" (V i).dur.term)).key_ = .ok go!"LastVoteTerm" :=
+    key_ok (by rw [hh]; decide) rfl
+  have hV : (atNode (nameOf i) (evStableSetU go!"LastVoteTerm" (V i).dur.term)).value_ =
+      .ok { isStr := false, int := (V i).dur.term } :=
+    value_ok (by rw [hh]; decide) rfl
+  have hI : Scalar.int_ { isStr := false, int := ((V i).dur.term : Int) } = .ok ((V i).dur.term : Int) := rfl
+  have hready : S1.ready.has (nameOf i) = true := by simp [SSet.has, hN.2.1]
+  have hne1 : (S1.voteTerm[k]! == S1.currentTerm[k]!) = false := by
+    rw [hct, hvt']; simp; omega
+  have heq1 : (((V i).dur.term : Int) == S1.currentTerm[k]!) = true := by rw [hct]; simp
+  have hne2 : (S1.voteFor[k]! == S1.cfg.nil) = false := by
+    rw [hvf, hnil]; simp [nameOf_ne_nil hc]
+  have hmay : S1.mayVote k (S1.voteFor[k]!) = true := by
+    rw [hvf]
+    unfold State.mayVote
+    rw [List.any_eq_true]
+    refine ⟨_, hmem, ?_⟩
+    have hu := upToDate_logOf hlog (voteFactOf c (V i).dur.term li lt) rfl rfl hup
+    simp only [voteFactOf] at hu
+    simp [voteFactOf, hct, hu]
+  let ns0 : State := { S1 with voteTerm := setInt S1.voteTerm k S1.currentTerm[k]!, votes := votesAdd S1.votes { voter := S1.name k, term := S1.currentTerm[k]!, cand := S1.voteFor[k]! } }
+  have hb : S1.bind (atNode (nameOf i) (evStableSetU go!"LastVoteTerm" (V i).dur.term)) =
+      .ok (some (S1.remember ns0 k (S1.pre k))) := by
+    simp (config := { decide := true }) only [State.bind, State.stableSet, hE, hn, hK, hV, hI, hidx, hready,
+      str_beq, ev_ok_bind, ev_pure, Bool.not_true, Bool.false_eq_true, ↓reduceIte, decide_false]
+    simp only [heq1, ↓reduceIte, State.setVoteTerm, hne1, hne2, hmay, Bool.not_true, Bool.false_eq_true]
+    rfl
+  have hvotes2 : ∀ v ∈ (S1.remember ns0 k (S1.pre k)).votes, v ∈ S1.votes ∨
+      v = { voter := nameOf i, term := ((V i).dur.term : Int), cand := nameOf c } := by
+    intro v hv
+    have : v ∈ votesAdd S1.votes { voter := S1.name k, term := S1.currentTerm[k]!, cand := S1.voteFor[k]! } := hv
+    rw [mem_votesAdd, hname, hct, hvf] at this
+    exact this
+  have hσv : σ.votes i (V i).dur.term = none := by
+    cases hx : σ.votes i (V i).dur.term with
+    | none => rfl
+    | some x =>
+      obtain ⟨c', L, b⟩ := x
+      have h1 := (hP.2.2.2.2.1.1 i _ c' L b hx).2.2.1
+      have h2 := (hS1.term i hi).2
+      omega
+  have hSim : Sim cfg (writeSucc S1 (S1.remember ns0 k (S1.pre k))) σ (annV V i (.vterm (V i).dur.term)) := by
+    apply Sim.frameG hS1
+    · rfl
+    · intro m hm; exact Or.inl hm
+    · intro m hm; exact hm
+    · intro l hl; exact Or.inl hl
+    · intro v hv
+      rcases hvotes2 v hv with h | rfl
+      · exact Or.inl h
+      · refine Or.inr ⟨i, c, (V i).dur.term, rfl, Or.inr ⟨?_, ?_, hσv⟩⟩
+        · rw [annV_self]
+        · rw [annV_dur]; exact hvc
+    · intro p hp; exact Or.inl hp
+    · rfl
+    · rfl
+    · rfl
+    · intro n hn'; exact Or.inl hn'
+    · exact annV_dur V i _
+    · exact annV_ann _ hann
+    · intro j' hj'
+      by_cases hji' : j' = i
+      · subst hji'
+        refine ⟨k, ?_⟩
+        rw [annV_self]
+        obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩ := hN
+        have hc' : ({ V j' with ann := some (Write.vterm (V j').dur.term) } : NodeV).cur =
+            { (V j').dur with vterm := (V j').dur.term } := by
+          unfold NodeV.cur Dur.after Write.apply; rfl
+        refine ⟨a1, a2, ?_, ?_, ?_, ?_, a7, a8, a9, a10, a11, a12⟩
+        · rw [hc']; rw [hcur] at a3; exact a3
+        · rw [hc']
+          show (setInt S1.voteTerm k S1.currentTerm[k]!)[k]? = _
+          rw [hct]; exact setInt_get?_self a4
+        · rw [hc']; rw [hcur] at a5; exact a5
+        · rw [hc']; rw [hcur] at a6; exact a6
+      · obtain ⟨k', hN'⟩ := hS1.nodes j' hj'
+        have hne : k' ≠ k := pos_ne hN.1 hN'.1 hji'
+        refine ⟨k', ?_⟩
+        rw [annV_ne _ _ hji']
+        apply SimNode.frame hN'
+        all_goals first
+          | rfl
+          | exact setInt_get?_ne _ _ hne
+    · intro j' hj' hl
+      by_cases hji' : j' = i
+      · subst hji'
+        rw [annV_self] at hl ⊢
+        have hc' : ({ V j' with ann := some (Write.vterm (V j').dur.term) } : NodeV).cur =
+            { (V j').dur with vterm := (V j').dur.term } := by
+          unfold NodeV.cur Dur.after Write.apply; rfl
+        have := hS1.leaderOk j' hj' hl
+        rw [hcur] at this
+        rw [hc']
+        exact ⟨this.1, this.2.1, this.2.2⟩
+      · rw [annV_ne _ _ hji'] at hl ⊢; exact hS1.leaderOk j' hj' hl
+    · exact hS1.srvLen
+    · intro j' hj'
+      by_cases hji' : j' = i
+      · subst hji'
+        rw [annV_self]
+        have hc' : ({ V j' with ann := some (Write.vterm (V j').dur.term) } : NodeV).cur =
+            { (V j').dur with vterm := (V j').dur.term } := by
+          unfold NodeV.cur Dur.after Write.apply; rfl
+        rw [hc']
+        refine ⟨Nat.le_refl _, fun _ => ⟨c, ?_, fun _ => hvc.symm⟩⟩
+        show _ ∈ votesAdd S1.votes { voter := S1.name k, term := S1.currentTerm[k]!, cand := S1.voteFor[k]! }
+        rw [mem_votesAdd, hname, hct, hvf]
+        exact Or.inr rfl
+      · rw [annV_ne _ _ hji']
+        obtain ⟨h1, h2⟩ := hS1.voteRec j' hj'
+        refine ⟨h1, fun h0 => ?_⟩
+        obtain ⟨c', hc', h3⟩ := h2 h0
+        refine ⟨c', ?_, h3⟩
+        show _ ∈ votesAdd S1.votes { voter := S1.name k, term := S1.currentTerm[k]!, cand := S1.voteFor[k]! }
+        rw [mem_votesAdd]; exact Or.inl hc'
+  obtain ⟨notes, hst⟩ := step_write (ns := S1.remember ns0 k (S1.pre k)) hE (Or.inl rfl) hn hidx hb
+    (by
+      simp (config := { decide := true }) only [State.notes, State.electing, hE, hK, hV, hn, hidx, hready,
+        replaces_false hE (by decide), str_beq, ev_ok_bind, ev_pure, andM_false, andM_true, Bool.false_eq_true,
+        ↓reduceIte, decide_false, ite_ok, decide_true, andM_ok_ok]
+      exact ⟨_, rfl⟩)
+    (by rw [get!_of hN.2.2.2.2.2.2.2.2.1]; decide)
+    (fun h => h.1 h.2)
+    (by rw [ne_false_of_log (k := k) (show (S1.remember ns0 k (S1.pre k)).log = S1.log from rfl)]; rfl)
+    (by rw [ne_false_of_log (k := k) (show (S1.remember ns0 k (S1.pre k)).log = S1.log from rfl)]; rfl)
+    (Int.lt_irrefl _)
+    (by rw [show (S1.remember ns0 k (S1.pre k)).snap = S1.snap from rfl, get!_of hN.2.2.2.2.2.2.1]
+        exact ev_isPrefix_nil _)
+    (entriesEqual_refl _)
+    (by rw [show (S1.remember ns0 k (S1.pre k)).snap = S1.snap from rfl,
+          show (S1.remember ns0 k (S1.pre k)).base = S1.base from rfl,
+          get!_of hN.2.2.2.2.2.2.1, get!_of hN.2.2.2.2.2.2.2.1]; decide)
+    (Int.lt_irrefl _)
+  exact ⟨_, _, hst, hSim.violated, hSim⟩
+
 end HraftSim
 end EtcdGrove
 end Perennial
