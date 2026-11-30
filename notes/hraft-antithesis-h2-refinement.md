@@ -1069,6 +1069,64 @@ So the remaining laws are blocked on raft-side exports (1., 2., 3.) and on two c
 kits trivial: `True` hooks), but 1. and 2. change `winRes`/`obsArg`, every write window's construction (~7 window laws and
 `runCandidate`), est. 0.8-1.5k lines raft-side; **the lead's decision**.
 
+### Helper rw (2026-11-30): raft's exports for the tracer's view, what is client-side, what remains
+
+Branch `hraft-antithesis-h2b-rw/2026-11-30` (shared-definition changes: `/shared/tmp/i68h2/rw/SHARED.md`). No axiom,
+premise of a top-level statement, spec text change or `sorry`; the kits are untouched.
+
+**Done.**
+1. **No `Shutdown` observed** (tv's item 3; raft side): `obsArg`'s non-leader clause says the observed `RaftState` is
+   `Follower` or `Candidate` (every producer is raft's `setState(Follower|Candidate)`; `stateCell` stores only roles;
+   no program calls `Shutdown`). `core/ObsHelpers.obsArg_role`: an observation is of a role. Client:
+   **`ant_obsLaw`** (`TracerInv.lean`): `obsLaw` for the deployment (`antSCV`, `antRoleR`), follower/candidate
+   reports proved (`antV_roleOther`), the leader report by `LeadAcc` (a hypothesis, as in `ant_syncLaw`), the
+   observation's argument and raft's role quarter kept (`repAcc_frame`).
+2. **The window's state against the view, without a raft export** (tv's item 1, its state half): the deployment
+   keeps raft's crash token (`srvCrashTok rc`, `raft_arm`'s: nothing crashes) in an invariant `inv antCrN (srvCrashTok
+   rc)`, so it opens raft's crash state itself (`srvDurInvRaw`: the crashed disjunct holds the token) and reads the
+   halves a window's quarters agree with. **`ant_winView`**: from a window's quarters (`srvVPq rc s tp dp`, `stVq rc D
+   g`: both in `winRes`; the vote-candidate window has `srvVq` = `srvVPq … none none`) and the tracer's view half
+   `viewH v` (idle), `v.dur.log = s.log`, `v.dur.vterm = s.vterm`, `v.dur.term = curTermD D`, `v.dur.vcand = candD D`,
+   `termDurOk D s tp` (so, with no term step pending, `v.dur.term = s.term`) and `voteMatches D s`
+   (`ant_durPeek`: the same against the client's image quarter; `durBody_peek`). This gives every store law its view
+   premises from the window's `pendPre`/`winPure` (adopt `v.dur.term < t` from `s.term < t`; vote `v.dur.vterm ≠
+   v.dur.term` and `upToDate li lt v.dur.log`; candidate stored `v.dur.vcand = c`; leader append `first = |v.dur.log|
+   + 1`; follower append/truncate `prevMatch`/`matchedUpTo` on `v.dur.log`). **For helper sv**: the server program
+   allocates `inv antCrN (srvCrashTok rc)` after `raft_arm` and passes `srvDurInvRaw γ rc i` to the laws.
+
+**Not done, and why** (each is the lead's decision: a raft-side refactor in the approved hook class, or a client design).
+3. **The window's role against the role reported** (tv's item 1, its role half). The store laws need `v.role` (the
+   role last reported) to be the window's `roleW rc st`. Go guarantees it: the wrapper's `beforeWrite` syncs the role
+   after raft made the window, and raft cannot change its role while a window holds its quarter. A proof needs (a)
+   to compare `roleW` with the mirror (raft's `stateCell` holds both: export `∃ r, stateCell r rc i` in `winRole`, or
+   `Raft.State()`'s third form hands the agreement), and (b) to know that no role change came between the wrapper's
+   sync and its report, i.e. an exclusive client resource that raft's `roleLaw` needs and that the window carries
+   (`ElectHooks.roleM i st`: the client's piece travelling with the main goroutine's role half, lent in `winRole` and
+   `obsRole`, `roleLaw` taking and giving it back; or `roleLaw` handing the client raft's whole role ghost, with the
+   wrapper depositing the window's quarter in `antInv` from its sync to its report). Client side then: a sync record
+   in `antInv` (the role reported at the mirror's epoch; `roleG` split three ways). Estimate: raft 0.6-1k (the main
+   goroutine's role half is threaded through ~20 files), tracer/client 0.4-0.6k. Not started.
+4. **The leader report** (`LeadAcc`, tv's item 2). `sim_roleLeader` needs, of the view at the report, `role =
+   candidate`, the term `T` of the election, the own vote at `T` and `σ.llog T = v.dur.log`. Raft's state at
+   `setState(Leader)` has them (`s.term = T`, `candIs γ i T |s.log| …`, `becomeLeader` sets `llog T := s.log`), and the
+   client can read raft's current crash state (2.), but the image's `led` and raft's crash state say nothing of the
+   role, and between the election and the report the view may move only by the leader's appends, which a client
+   must exclude by the role protocol of 3. So `LeadAcc` waits for 3.; what raft should export then: at `ImgEv.lead`,
+   `m.vterm = m.ub ∧ m.sc = i ∧ (m.ub, m.log) ∈ m'.led` (the image's step promises the election's durable state; raft
+   has it in `becomeLeader_upd_R`, `X.s` and `termDurOk`), so the client's image law records it while the role
+   mirror moves to `Leader`.
+5. **Terms and indices below `2^63`** (new; every value-carrying report). The tracer reports `int(v)` of a `uint64`
+   (`evStableSetUV`'s `sint.Z v`, `evLogStoreV`'s `first`, `evApplyV`'s index and commit), the `sim_*` laws use the
+   `Nat`s: a report is the law's event only when the term or index is below `2^63`. Nothing bounds them today.
+   Raft-side export (hook class): `gprot`'s term and log steps consume receipts (`electTerm`'s `receipt 1`,
+   `pendHyps .app`'s `receipt |es|`), so under `ReceiptBoundLe GF (2^62)` gprot can keep `σ.term j < 2^62` and
+   `|σ.log j| < 2^62`, exported through `ImgOk` or `psLb`. Est. 0.2-0.4k.
+6. tv's items 4-7 (sends' leader token at the request's term, the reply obligations, `applyLaw`'s FSM position,
+   `bootLaw`): client-side as tv wrote them; item 4's coupling at the replicator is 3.'s role protocol plus the term
+   (2. reads raft's term only at a window, not at a replicator's send: `aeReq` carries `leaderIs γ T i`, and
+   `viewToks` holds `Tok.leader` at `v.dur.term`, so the send law needs `T = v.dur.term` or the token per led term:
+   minting `Tok.leader` at every led term is client-side, `viewToks` over the image's `led`).
+
 ## 9. Open items (lead, 2026-11-30), for whoever continues
 
 Raft side (proof-internal, the approved hook class; no statement text change):
@@ -1089,6 +1147,10 @@ Tracer laws (helper tv): the per-node invariant `antRV` (role reported, no write
 write step `antV_write` (arm slot fixed: `slotQ`/`armRec`), `ant_roleLaw`, `ant_syncLaw` but its leader case; left: raft's
 state at the report point (window against the image, `roleW` against the mirror, the election's state at `Leader`,
 no `Shutdown` in `obsLaw`), the stores' own-ghost (replies, boot), the FSM position ghost: "Helper tv".
+Tracer laws (helper rw): `obsArg` excludes `Shutdown` (raft), `ant_obsLaw` (but its leader case), the window's state
+against the view client-side (`ant_winView`, the deployment keeps raft's crash token); left: the role protocol (raft's
+exclusive role piece in the windows, a client sync record), then `LeadAcc` and the store laws; terms/indices below
+`2^63` for the value-carrying reports (gprot from receipts): "Helper rw".
 Tracer laws (helper dl): ~~the sink counter's bound~~ (receipts, `antR`), the generic report step (`ant_emitStep(S)`),
 `repFits_of` (sizes), the `rpc.fail` laws (over `repFits`) done; left: the view-raft coupling in the report state (every
 other law), the boot path, and `repFits`' three inputs (peer `id = j`, the batch bound in `aeReq`/log windows, a command

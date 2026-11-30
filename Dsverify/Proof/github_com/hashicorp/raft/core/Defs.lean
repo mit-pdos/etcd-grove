@@ -1541,11 +1541,14 @@ instance voteQuorum_persistent γ hk i T : Persistent (voteQuorum (GF := GF) γ 
 server's protocol state `s`: for the `Leader` state (`setState(Leader)`, by the main goroutine as
 it becomes leader), the server's `leaderIs` witness (hraft_robust L0: no longer its protocol state,
 which is in `srvDurInv`) and (#68 H2 R3) the election it won, as reported (`voteQuorum`); otherwise only
-that a `RaftState` observation carries a `uint32` (`s` is then irrelevant). -/
+that a `RaftState` observation carries a `uint32` (`s` is then irrelevant), (#68 H2b, helper rw) and that
+it is `Follower` or `Candidate` (`setState` stores only a role, `stateCell`; no program calls `Shutdown`,
+so no observation of `Shutdown`: the tracer's observer reports only roles the checker knows). -/
 def obsArg (γ : GNames) (hk : RaftHooks GF) (i : SID) (s : SState) (d : GoInterface) : IProp GF := by
   classical
   exact if d = leaderObs then iprop(leaderIs γ s.term i ∗ voteQuorum γ hk i s.term)
-    else iprop(⌜∀ v, d = interface.mkOk RaftState.ty v → ∃ st : w32, v = #st⌝)
+    else iprop(⌜∀ v, d = interface.mkOk RaftState.ty v →
+      ∃ st : w32, v = #st ∧ (st = stFollower ∨ st = stCandidate)⌝)
 
 instance obsArg_persistent γ hk i s d : Persistent (obsArg (GF := GF) γ hk i s d) := by
   unfold obsArg; split <;> infer_instance
