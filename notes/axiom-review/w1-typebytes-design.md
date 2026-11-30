@@ -929,7 +929,7 @@ the invariant's `tailStop := PendStopW` (with its `RestEnc`) can give: one more 
 
 ## 22. W1T-16 (2026-11-30): option (a)'s plan, `tailStop := PendStopW` with the scaffold removal (decided by etcd-grove-03)
 
-**START HERE.** Branch `w1-typebytes/2026-11-30`. Option (a) of §21.1 (decided by etcd-grove-03, 2026-11-30): one
+Superseded as the starting point by §23 (W1T-17). Branch `w1-typebytes/2026-11-30`. Option (a) of §21.1 (decided by etcd-grove-03, 2026-11-30): one
 change, kept as a WIP patch (`/shared/tmp/w1type/w1t16-wip.patch`, against the branch head) until the full build is
 green. The status of each step is in §22.2.
 
@@ -997,3 +997,59 @@ Checked = `etc/lean-check.py -a --fast` 0 errors (not yet `lake build`).
 Next: finish step 3/5's checks, then 7 → 8 (`tornIn` preservation in `walTailsRes_cutPE` for `p = true`) → 9 (Repair) →
 10 → 11 (VSE) → 12. The `_strong` scaffolds (`ReadAllFiles:192`, `ReadAllEnd:407`, `readFiles_typ(')`) no longer
 compile once `not_tailTorn` is gone: their users are steps 10-11, so the tree does not build until step 11 is done.
+
+## 23. W1T-17 (2026-11-30): steps 3-7 checked; step 8 stopped at `walTailsRes_cutPE`'s `p = true` premise
+
+**START HERE.** Branch `w1-typebytes/2026-11-30` (Lean as of `4e4aa62e20`). Every Lean edit of option (a) so far is
+uncommitted, in `/shared/tmp/w1type/w1t17-wip.patch` (`git apply` on the branch head; it supersedes W1T-16's
+`w1t16-wip.patch`, which it contains). The tree does not build until steps 8-11 are done. Machine: `LAKE_OPTS=
+--packages=/shared/tmp/manifest-d76f.json` for `etc/lean-check.py` (it takes no `--packages` flag).
+
+### 23.1 Status per file (checked = `etc/lean-check.py -a --fast`, 0 errors; no `lake build` yet)
+
+| step | file | status |
+|---|---|---|
+| 1-2 | `Abs`, `TailTorn`, `Inv` | checked (W1T-16) |
+| 3 | `PurgePure`, `PurgeFull`, `SaveAbs`, `OpenUnl`, `RzStepPure`, `TailStepPure`, `TailSyncIdle`, `CreateLay`, `BootStart0`, `Cut` | checked, unchanged |
+| 3 | `CutSynced` (`:180`), `CutLay` (`:209`), `TailSyncWin` (`:168`) | checked: `(pendStop_nil …).toW` |
+| 3 | `TailCrash` (`:580`), `TailCrashW` (`:392`) | checked: `PendStop.toW ⟨es, …⟩` (the `CrashTo` last clause) |
+| 3/5 | `TailCrashPend` (`:117`, `:122`), `TailCrashRep` (`:527`; W1T-16's `restEnc_transfer`/`pendStopW_transfer`), `CrashStart` | checked |
+| 4 | `ReadAllFiles:133`, `ReadAllEnd:334`, `FilesAtRun:158`, `RepairDecode:299` | comments only; the files themselves are steps 9-10 (they still use `not_tailTorn`) |
+| 6 | `HandlePend`, `RepairTailDefs` | checked |
+| 7 | `ZteWalTail` | checked: `pendStop_of_tailLast` → `PendStopW` (`PendStop.toW` on the F-Z arm, `pendStopW_congr`); `walInvBody_pendStop`/`walInv_pendStop`'s post weakened to `PendStopW` (internal; its one user is the error arm, `pendStopW_of_vals`), so no strengthening by `PendStopW.strong` is needed |
+| 8 | `TailSyncLayP` | checked (W1T-16's edits) |
+| 8 | `FdatasyncLentE:88` (`hpv` → `PendStopW`), `TailSyncPendE:212` (`walInvBody_syncPE`'s premise → `PendStopW`) | edited, not checkable: `TailSyncPendE` imports `ReadAllFiles` (step 10), and `:226` still calls the deleted `WalsOk.not_tornIn` (§23.2) |
+| not checked | `CleanupMoved`, `TailSyncPure` (named as `CrashTo` producers; not reached before the stop) | unknown |
+| 9-12 | `Repair*`, ReadAll/VSE/`Unsaved` users, specs | not started |
+
+### 23.2 The stop: §22.1 step 8's preservation premise (needs a decision)
+
+`walTailsRes_cutPE` (`TailSyncPendE:99`) takes `hnt : p = true → ¬ tornIn C Mr s Ls dir`, discharged at `:226` by the
+deleted `WalsOk.not_tornIn`. The plan replaces it by preservation, `TailTorn C Mr d lay → TailTorn C Mr d lay'`, for the
+new layout `lay'` (`walTailsRes` needs `walLentRes T Ls' (tornIn s Ls')`; `walLentRes_tt` is monotone in `tt`, so
+from `tornIn s Ls` the only missing case is `dir` itself). In `walTailsRes_cutPE` that is easy: add to the
+continuation's premise `p = true → TailTorn C Mr d lay → TailTorn C Mr d lay'` and convert through
+`fun d => tornIn s Ls d ∧ (d = dir → TailTorn C Mr d₀ lay')` (for `p = false` the token's `walLentRes_tt_lent` as now).
+The gap is one level up: `walInvBody_syncPE` must prove it for `syncLay_anyE`'s layout, and
+- F-Z arm: `tailZeros_not_tailTorn` (no torn source layout), fine;
+- `TailPend` arm (`syncLayP`: `z0` and `cuts` kept, `old` = `old.take wr ++ (g0.bs.drop wr).map fst`): `TornAt` at
+  `wr` carries over by `tornAt_congr` only if the handle's values from `wr` on are `old`'s (or at least still torn).
+  `walInvBody_syncPE` knows only `PendStopW` of the handle's bytes; for the kind-`false` token (`ZeroToEnd` partway)
+  the length word at `wr` may be zeroed, so the claim is false there, which is why it is `p = true` only.
+  For `p = true` (Repair, `RepairFsync:80` → `wp_tailFsyncPE`, `FdatasyncLentE:42`, generic in `p`) the fact must
+  come from Repair's truncate (`TailMetaRWP`, step 9: "the truncate keeps `TornAt`").
+
+Options: (A) a premise of `wp_tailFsyncPE` for `p = true` relating the handle's `TornAt` at `wr` to the layout's: not
+expressible there without the layout, so it would need the registry; (B) carry Repair's fact in the token:
+for `p = true`, `LentOk`/`TornReg` records whether `dir` is torn, and `walInvBody_syncPE` gets the handle's `TornAt`
+from `TailMetaRWP` (Repair's `PendStopW` on `bs.take tg` plus `walDecodeFrom_take_stop`) by a new conjunct of
+`TailMetaE` for `p = true` (`TornAt (bs.map fst) wr c` when torn); (C) design step 9 first (Repair's torn branch) and
+state step 8's premise in whatever form `tornOk_repair` naturally gives. The coordinator decides; recommended: (C), the cheapest
+to try, since step 9 has to produce the fact anyway.
+
+### 23.3 Next
+
+1. Decide §23.2; then `walTailsRes_cutPE` (continuation premise), `walInvBody_syncPE`, `syncLay_anyE` (a conjunct
+   `TailTorn d lay → … → TailTorn d L`), `FdatasyncLentE`, `RepairFsync`.
+2. Check `CleanupMoved`, `TailSyncPure`.
+3. Steps 9 → 12 of §22.1, then the full build and the checks of step 13.
