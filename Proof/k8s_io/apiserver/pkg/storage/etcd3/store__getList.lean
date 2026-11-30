@@ -142,23 +142,17 @@ theorem store.getList.wp_proof
           have hg := And.intro hkne hnr
           ihave #Hrs1 := Hrs $$ %hg
           ihave #Hrs2 : rangeErrSound lo.Revision' Q gerr $$ []
-          · iunfold rangeErrSound at Hrs1
-            iunfold rangeErrSound
-            icases Hrs1 with ⟨%dd, #Hdd, #Hrs1⟩
-            iexists dd
-            iframe Hdd
+          · iapply (rangeErrSound_mono lo.Revision' _ Q gerr)
+            iframe Hrs1
             imodintro
-            iintro %Hd %Hty
-            ihave Hx := Hrs1 $$ %Hd %Hty
-            icases Hx with ⟨%R, %σ, #HQ', %Hlt⟩
+            iintro %R %σ #HQ'
             icases HQ' with ⟨%m, #HQm⟩
-            iexists R, σ
-            iframe HQm
-            ipureintro; exact Hlt
+            iexists R
+            iexact HQm
           iunfold readErrIs
           iunfold kClientErr
           iunfold rangeErrSound at Hrs2
-          icases Hrs2 with ⟨%d2, #Hd2, #Hrs2⟩
+          icases Hrs2 with ⟨%d2, #Hd2, #Hrs2, -⟩
           iframe #
           try (iexists d2; iframe #)
           ipureintro; exact ⟨Hge, Hce'⟩)
@@ -204,7 +198,7 @@ theorem store.getList.wp_proof
         iunfold readErrIs
         iunfold kClientErr
         iunfold rangeErrSound at Hrs2
-        icases Hrs2 with ⟨%d2, #Hd2, #Hrs2⟩
+        icases Hrs2 with ⟨%d2, #Hd2, #Hrs2, -⟩
         iframe #
         try (iexists d2; iframe #)
         ipureintro; exact ⟨Hle, Hce'⟩)
