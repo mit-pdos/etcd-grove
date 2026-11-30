@@ -5,6 +5,7 @@
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.ServerDefs
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.DeployDefs
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rserver.Base
 
 @[expose] public section
@@ -24,11 +25,14 @@ variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.rserver.Assu
 
 open github_com.hashicorp.raft.examples.hraftnet
 
-/-- `peers()`: a new map of every server's raft address to its net/rpc address (`peersUpTo 6`). -/
+/-- `peers(d)`: a new map of every server's raft address to its net/rpc address in the deployment
+`D` the Go value `v` holds (`peersUpTo D.srvA D.ns`). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.rserver.peers.spec : Prop :=
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rserver }}
-    (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.rserver.peers)) (Val #()))
-  {{ (m : Loc), RET #m; m ↦$ peersUpTo 6 }}
+  ∀ (v : github_com.hashicorp.raft.examples.hraftnet.Deployment) (D : hraft_dist.Deployment),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rserver ∗
+      hraft_dist.deployRepr v D }}
+    (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.rserver.peers)) (Val #v))
+  {{ (m : Loc), RET #m; m ↦$ peersUpTo D.srvA D.ns }}
 
 end spec
 

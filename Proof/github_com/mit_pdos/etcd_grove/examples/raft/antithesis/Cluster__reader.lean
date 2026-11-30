@@ -9,12 +9,14 @@ receipt of `deliver`'s resolution).
 -/
 module
 
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__reader
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
 public import Perennial.Spec.strconv.FormatUint
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__running
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__pick
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__deliver
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessPersist
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__deliver
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__pick
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__reader
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Cluster__running
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 public import Proof.ReceiptTactics
 public import Perennial.Proof.internal.strconv.FormatBasics
 public import Proof.go_etcd_io.raft.v3.RawNodeStartSpec
@@ -82,15 +84,17 @@ private theorem gset_insert_eq (c : List w8) (U : GSet (List w8)) :
 private theorem kv_bound {B : Nat} (hB : B + 3 ≤ 2 ^ 61) (n : Nat) (h : n - 1 + 1 < B) (h1 : 1 ≤ n) :
     n < 2 ^ 61 := by omega
 
-theorem Cluster.reader.wp_proof (wp_FormatUint : strconv.FormatUint.spec (GF := GF) (hG := hG))
-    (wp_running : Cluster.running.spec (GF := GF) (hG := hG))
-    (wp_pick : Cluster.pick.spec (GF := GF) (hG := hG))
-    (wp_deliver : Cluster.deliver.spec (GF := GF) (hG := hG)) :
-    Cluster.reader.spec (GF := GF) (hG := hG) := by
+/-- (#33 parity B2, harness round 32) **Under B2** (`Cluster.reader.specB2`): `Cluster.reader.wp_proof` over
+the B2 callees (`running`, `pick`, `deliver`), its inputs `inputOkB2`'s B1 arm. -/
+theorem Cluster.reader.wp_proofB2 (wp_FormatUint : strconv.FormatUint.spec (GF := GF) (hG := hG))
+    (wp_running : Cluster.running.specB2 (GF := GF) (hG := hG))
+    (wp_pick : Cluster.pick.specB2 (GF := GF) (hG := hG))
+    (wp_deliver : Cluster.deliver.specB2 (GF := GF) (hG := hG)) :
+    Cluster.reader.specB2 (GF := GF) (hG := hG) := by
   intro c γ
   wp_start as ⟨#Hc, Htok, Hro, %Hreads⟩
   ihave #Hc' := Hc
-  iunfold antCluster at Hc'
+  iunfold antClusterB2 at Hc'
   icases Hc' with ⟨%cfg, %r, %ns, %stop, #Hcfg, %Hcok, %Hmode, #Hr, #Hrec, #Hro', #Hnodes, #Hstop, #Hbc,
     #Hnj, #Hmu, #Hinv, %Hfits, #Hpm⟩
   ihave Hcf := Hcfg
@@ -99,7 +103,7 @@ theorem Cluster.reader.wp_proof (wp_FormatUint : strconv.FormatUint.spec (GF := 
   wp_auto
   ihave #Hsc : isPkgInit (PROP := IProp GF) pkg_id.strconv $$ []
   · iPkgInit
-  ihave IH : iprop(∃ kv : w64, "c" ∷ c_ptr ↦ c ∗ "k" ∷ k_ptr ↦ kv ∗ "Hrd" ∷ readerOwn γ kv ∗
+  ihave IH : iprop(∃ kv : w64, "c" ∷ c_ptr ↦ c ∗ "k" ∷ k_ptr ↦ kv ∗ "Hrd" ∷ readerOwn γ.toAntNames kv ∗
       "Hrk" ∷ ⧗ (uint.nat kv - 1) ∗ "%Hk1" ∷ ⌜1 ≤ uint.nat kv⌝) $$ [c k Hro Hr0]
   · iexists (W64 1)
     iframe
@@ -123,7 +127,9 @@ theorem Cluster.reader.wp_proof (wp_FormatUint : strconv.FormatUint.spec (GF := 
       %(rctx_fresh kv Hk1) with ⟨HU, Hfr, #Hau⟩
     wp_take_receipt as Hr2
     wp_apply wp_deliver c γ n j _ $$ [$Hpkg $Hc $Hn Hds Hok Hfr Hr2]
-    · iunfold inputOk
+    · iunfold inputOkB2
+      ileft
+      iunfold inputOk
       iright; iright; ileft
       isplitr
       · ipureintro; exact ⟨rfl, Hreads⟩

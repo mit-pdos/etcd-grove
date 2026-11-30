@@ -183,6 +183,22 @@ theorem github_com.hashicorp.raft.Raft.takeSnapshot.wp_proof
           wp_auto
           wp_bind
           iapply HCreate
+          isplit
+          rotate_left
+          · -- (#68 H2 R8) the store refuses to create the sink: the error, formatted
+            iintro %sk %cerr #Herr %Hnf
+            obtain ⟨e, rfl, hF, hE⟩ := Hnf
+            wp_auto
+            wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any))))
+              (Val (LiteralValueV _)))
+            iapply wp_slice_literal (V := GoInterface) (t := go.any) [GoInterface.ok e]
+            wp_auto
+            isplitl []; · ipureintro; rfl
+            iintro %asl ⟨Hasl, -⟩
+            wp_auto
+            wp_apply (fmt.wp_Errorf_snapCreateErr _ e hF hE) $$ [$Hasl $Herr] as %ex2 -
+            wp_apply HRelease
+            iapply HΦ; iframe; iright; iright; iright; ipureintro; exact ⟨ex2, rfl⟩
           iintro %k %sid Hcont
           have hxw : uint.nat (W64 (x : Int)) = x := by word
           imod Hcont $$ %(fun _ => compLb rc x) %(fun _ => latLb rc x) [] with ⟨%own, #Hsink, Hown⟩

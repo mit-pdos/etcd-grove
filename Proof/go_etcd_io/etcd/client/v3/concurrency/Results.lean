@@ -83,14 +83,14 @@ theorem mutex_NewMutex : NewMutex.spec (GF := GF) (hG := hG) := wp_NewMutex
 theorem mutex_TryLock : Mutex.TryLock.spec (GF := GF) (hG := hG) := Mutex.wp_TryLock
 
 /-- `m.Lock(ctx)` (`Spec/go_etcd_io/etcd/client/v3/concurrency/Mutex__Lock.lean`). -/
-theorem mutex_Lock : Mutex.Lock.spec (GF := GF) (hG := hG) := Mutex.wp_Lock
+theorem mutex_Lock [HasExt reflectExt] : Mutex.Lock.spec (GF := GF) (hG := hG) := Mutex.wp_Lock
 
 /-- `m.Unlock(ctx)` (`Spec/go_etcd_io/etcd/client/v3/concurrency/Mutex__Unlock.lean`). -/
 theorem mutex_Unlock : Mutex.Unlock.spec (GF := GF) (hG := hG) := Mutex.wp_Unlock
 
 /-- `lm.Lock()` of `NewLocker`'s locker
 (`Spec/go_etcd_io/etcd/client/v3/concurrency/lockerMutex__Lock.lean`). -/
-theorem locker_Lock : lockerMutex.Lock.spec (GF := GF) (hG := hG) := lockerMutex.wp_Lock
+theorem locker_Lock [HasExt reflectExt] : lockerMutex.Lock.spec (GF := GF) (hG := hG) := lockerMutex.wp_Lock
 
 /-- `lm.Unlock()` of `NewLocker`'s locker
 (`Spec/go_etcd_io/etcd/client/v3/concurrency/lockerMutex__Unlock.lean`). -/
@@ -132,7 +132,7 @@ theorem election_NewElection : NewElection.spec (GF := GF) (hG := hG) := wp_NewE
 theorem election_ResumeElection : ResumeElection.spec (GF := GF) (hG := hG) := wp_ResumeElection
 
 /-- `e.Campaign(ctx, val)` (`Spec/go_etcd_io/etcd/client/v3/concurrency/Election__Campaign.lean`). -/
-theorem election_Campaign : Election.Campaign.spec (GF := GF) (hG := hG) := Election.wp_Campaign
+theorem election_Campaign [HasExt reflectExt] : Election.Campaign.spec (GF := GF) (hG := hG) := Election.wp_Campaign
 
 /-- `e.Proclaim(ctx, val)` (`Spec/go_etcd_io/etcd/client/v3/concurrency/Election__Proclaim.lean`). -/
 theorem election_Proclaim : Election.Proclaim.spec (GF := GF) (hG := hG) := Election.wp_Proclaim
@@ -144,7 +144,7 @@ theorem election_Resign : Election.Resign.spec (GF := GF) (hG := hG) := Election
 theorem election_Leader : Election.Leader.spec (GF := GF) (hG := hG) := Election.wp_Leader
 
 /-- `e.Observe(ctx)` (`Spec/go_etcd_io/etcd/client/v3/concurrency/Election__Observe.lean`). -/
-theorem election_Observe : Election.Observe.spec (GF := GF) (hG := hG) := Election.wp_Observe
+theorem election_Observe [HasExt reflectExt] : Election.Observe.spec (GF := GF) (hG := hG) := Election.wp_Observe
 
 /-- **Election exclusion.** Two leaders on `pfx` (what `Campaign` returns on `nil` in its first
 case, or a `Leader`/`Observe` leader fact through `leaderKvAt_leaderAt`), `(k1, c1)` at `R1` and

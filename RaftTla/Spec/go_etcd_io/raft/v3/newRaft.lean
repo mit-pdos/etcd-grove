@@ -37,9 +37,10 @@ are, in order:
   expose it). This is a
   premise, not a clause of `isStorageD`: it is a fact about one storage at one moment,
   and nothing else calls the method.
-- `hs.Commit` lies in `[prev.index, lastIndex]` unless `hs` is empty (else `loadState`
-  panics), and `Applied` is `0` or lies in `[prev.index, committed]` (else `appliedTo`
-  panics).
+- `hs.Commit` is at most `lastIndex` unless `hs` is empty (else `loadState` panics), and
+  `Applied` is `0` or lies in `[prev.index, committed]` (else `appliedTo` panics). (Until
+  2026-11-29 also `prev.index ≤ hs.Commit`: the fork's fix 2 raises a stored commit below the
+  base to it before `loadState`, `committedAfter`.)
 - the `ConfState` is **voters-only**, with a list of **distinct, non-zero** voters. Each
   clause is needed: learners/joint configurations are out of scope; `Restore` skips a zero
   id and de-duplicates, after which `assertConfStatesEquivalent` panics. (Until 2026-10-16,
@@ -55,7 +56,10 @@ are, in order:
 
 `ownRaftPhys` over the voter set, at a state that is `NStateWf` (ready for `Step`), a
 follower with no leader, an empty tally and an empty outbox, whose `term` and `vote` are
-the persisted `HardState`'s. For a fresh storage (`hs` empty) that is
+the persisted `HardState`'s, raised to the last entry's term with no vote when that is above it
+(`raisedTerm`, `raisedVote`: the fork's step 1, 2026-11-29); its commit the stored one raised to the
+base (`committedAfter`). A caller that knows the raises do not fire rewrites with
+`raisedTerm_noop`, `raisedVote_noop`, `committedAfter_noop`. For a fresh storage (`hs` empty) that is
 `NStateRel s initPState` (`newRaft_post_init`, Rocq `election.v`): the struct `newRaft`
 builds refines the protocol state `ownRaftGhost_alloc` starts every node in.
 
@@ -106,9 +110,75 @@ instance HsEmpty.decidable (hs : HardStateM) : Decidable (HsEmpty hs) := by
   unfold HsEmpty; infer_instance
 
 /-- `raftLog.committed` after `newRaft`'s `loadState` (skipped for an empty
-`HardState`). -/
+`HardState`): the stored commit, raised to the storage's base `prev.index` (= `FirstIndex() - 1`)
+when below it (2026-11-29, the fork's fix 2: a snapshot written before the `HardState` that covers
+it; until then a premise excluded a stored commit below the base). -/
 def committedAfter (prev : entryID) (hs : HardStateM) : w64 :=
-  if HsEmpty hs then prev.index' else hs.Commit'
+  if HsEmpty hs then prev.index'
+  else if uint.Z hs.Commit' < uint.Z prev.index' then prev.index' else hs.Commit'
+
+/-- (2026-11-29, the fork's step 1) The term `newRaft` restarts at: the persisted `HardState`'s,
+raised to the last entry's term `last.term` (`lastEntryID()`, the base's on an empty log) when
+below it (entries written, the `HardState` of their term lost). -/
+def raisedTerm (last : entryID) (hs : HardStateM) : w64 :=
+  if uint.Z hs.Term' < uint.Z last.term' then last.term' else hs.Term'
+
+/-- (2026-11-29) The vote `newRaft` restarts with: none (`0`) when the term is raised
+(`raisedTerm`), else the persisted `HardState`'s. -/
+def raisedVote (last : entryID) (hs : HardStateM) : w64 :=
+  if uint.Z hs.Term' < uint.Z last.term' then W64 0 else hs.Vote'
+
+/-- The term raise does not fire when the last entry's term is at most the stored one. -/
+theorem raisedTerm_noop (last : entryID) (hs : HardStateM)
+    (h : uint.Z last.term' ≤ uint.Z hs.Term') : raisedTerm last hs = hs.Term' := by
+  unfold raisedTerm; rw [if_neg (by omega)]
+
+/-- The vote is kept when the term raise does not fire. -/
+theorem raisedVote_noop (last : entryID) (hs : HardStateM)
+    (h : uint.Z last.term' ≤ uint.Z hs.Term') : raisedVote last hs = hs.Vote' := by
+  unfold raisedVote; rw [if_neg (by omega)]
+
+/-- (2026-11-30) The hard state `newRaft` restarts at, before the commit raise: the stored one with the
+term and vote raised (`raisedTerm`, `raisedVote`). -/
+def raisedHs (last : entryID) (hs : HardStateM) : HardStateM :=
+  { hs with Term' := raisedTerm last hs, Vote' := raisedVote last hs }
+
+/-- The raised hard state is the stored one when the term raise does not fire. -/
+theorem raisedHs_noop (last : entryID) (hs : HardStateM)
+    (h : uint.Z last.term' ≤ uint.Z hs.Term') : raisedHs last hs = hs := by
+  unfold raisedHs; rw [raisedTerm_noop _ _ h, raisedVote_noop _ _ h]
+
+/-- `committedAfter` reads only the commit: an empty hard state's is `0`, which the raise to the base
+gives the base too. -/
+theorem committedAfter_eq (prev : entryID) (hs : HardStateM) :
+    committedAfter prev hs =
+      if uint.Z hs.Commit' < uint.Z prev.index' then prev.index' else hs.Commit' := by
+  unfold committedAfter
+  by_cases he : HsEmpty hs
+  · rw [if_pos he]
+    have hc : hs.Commit' = W64 0 := he.2.2
+    by_cases h : uint.Z hs.Commit' < uint.Z prev.index'
+    · rw [if_pos h]
+    · rw [if_neg h, hc]
+      rw [hc] at h; have : uint.Z (W64 0) = 0 := rfl
+      apply word.unsigned_inj; have := word.unsigned_range prev.index'; omega
+  · rw [if_neg he]
+
+theorem committedAfter_raisedHs (prev last : entryID) (hs : HardStateM) :
+    committedAfter prev (raisedHs last hs) = committedAfter prev hs := by
+  rw [committedAfter_eq, committedAfter_eq]; rfl
+
+/-- The commit raise does not fire for a stored commit at or above the base. -/
+theorem committedAfter_noop (prev : entryID) (hs : HardStateM) (hn : ¬ HsEmpty hs)
+    (h : uint.Z prev.index' ≤ uint.Z hs.Commit') : committedAfter prev hs = hs.Commit' := by
+  unfold committedAfter; rw [if_neg hn, if_neg (by omega)]
+
+/-- The restored commit is at least the base. -/
+theorem committedAfter_ge (prev : entryID) (hs : HardStateM) :
+    uint.Z prev.index' ≤ uint.Z (committedAfter prev hs) := by
+  unfold committedAfter; split
+  · omega
+  · split <;> omega
 
 -- (2026-11-02) `AttachRec` moved to `Proof.go_etcd_io.raft.v3.InvStorage`, `ConfStateOk` to
 -- `Proof.go_etcd_io.raft.v3.InvRestore` (a spec file exposes only its `newRaft.spec`).
@@ -161,8 +231,8 @@ abbrev newRaft.spec : Prop :=
   uint.Z σ.prev.index' + (σ.ents.length : Int) + 1 < 2 ^ 64 →
   AttachRec sn σ.prev σ.ents (uint.nat (committedAfter σ.prev hs))
     (max (uint.nat σ.prev.index') (uint.nat cv.Applied')) →
-  (HsEmpty hs ∨ uint.Z σ.prev.index' ≤ uint.Z hs.Commit' ∧
-    uint.Z hs.Commit' ≤ uint.Z σ.prev.index' + (σ.ents.length : Int)) →
+  -- (2026-11-29) the stored commit within the log; below the base it is raised (`committedAfter`)
+  (HsEmpty hs ∨ uint.Z hs.Commit' ≤ uint.Z σ.prev.index' + (σ.ents.length : Int)) →
   (cv.Applied' = W64 0 ∨ uint.Z σ.prev.index' ≤ uint.Z cv.Applied' ∧
     uint.Z cv.Applied' ≤ uint.Z (committedAfter σ.prev hs)) →
   restoreM csm.VotersOutgoing' csm.Voters' csm.Learners' csm.LearnersNext' csm.AutoLeave' =
@@ -173,8 +243,9 @@ abbrev newRaft.spec : Prop :=
   -- (step 5) in place of `TraceLoggerOk cv.TraceLogger'` (now in `trCapStart`): a traced node is fresh
   (γ.reTrace ≠ none → BootFresh σ hs csm) →
   -- (2026-11-24, the lifetime law) the attachment's term floor (`StorNames.t0`) at most the loaded
-  -- term (`LifeOk`; `RestartNode`: the stored term, `StartNode`: `0`)
-  uint.Z sn.t0 ≤ uint.Z hs.Term' →
+  -- term (`LifeOk`; `RestartNode`: the stored term, `StartNode`: `0`; 2026-11-30, S0: the term
+  -- `newRaft` restarts at, `raisedTerm`, `RestartNode`'s durable term)
+  uint.Z sn.t0 ≤ uint.Z (raisedTerm (plogLast σ.prev σ.ents) hs) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ c ↦ cv ∗ isLogger lok ∗ R ∗
       (□ {{ R }} (App (Val #(methods si.ty go!"FirstIndex" si.v)) (Val #()))
          {{ RET (PairV #(W64 (uint.nat σ.prev.index' + 1)) #interface.nil); R }}) ∗
@@ -193,8 +264,9 @@ abbrev newRaft.spec : Prop :=
       R' ∗ ownRaftPhysC cs'.cfg r cv.ID' s ∗
       c ↦ cv' ∗ ⌜cv'.AsyncStorageWrites' = cv.AsyncStorageWrites'⌝ ∗
       ⌜NStateWf s ∧
-        s.term = hs.Term' ∧
-        s.vote = hs.Vote' ∧
+        -- (2026-11-29) the stored term and vote, raised to the last entry's term (`raisedTerm`)
+        s.term = raisedTerm (plogLast σ.prev σ.ents) hs ∧
+        s.vote = raisedVote (plogLast σ.prev σ.ents) hs ∧
         s.lead = W64 0 ∧ s.role = .follower ∧
         s.votes = ∅ ∧ s.outbox = [] ∧
         s.prevote = cv.PreVote' ∧

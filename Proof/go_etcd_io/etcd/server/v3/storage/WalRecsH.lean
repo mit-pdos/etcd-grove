@@ -63,7 +63,7 @@ which every prefix's eager fold has its commit within its last index, `walCommit
 theorem walRecs_iff_hist (h : WalH GF) (σ : StorContents) (sized : Bool) :
     walRecs (GF := GF) h σ sized ⊣⊢
       ∃ Hs : WalHist, walHistH h Hs sized ∗
-        ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs⌝ := by
+        ⌜walFoldChkFrom walFresh (walLive Hs) = some σ ∧ walCommitLeFrom walFresh (walLive Hs)⌝ := by
   unfold walRecs walHistH
   constructor
   · iintro ⟨%d, Hd, Ha, Hn, %hf⟩
@@ -82,7 +82,8 @@ theorem walRecs_iff_hist (h : WalH GF) (σ : StorContents) (sized : Bool) :
 /-- **The history with its eager fold, commit-le along it, is the records.** -/
 theorem walHistH_walRecs (h : WalH GF) (σ : StorContents) (Hs : WalHist) (sized : Bool) :
     walHistH (GF := GF) h Hs sized ∗
-        ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs⌝ ⊢ walRecs h σ sized := by
+        ⌜walFoldChkFrom walFresh (walLive Hs) = some σ ∧ walCommitLeFrom walFresh (walLive Hs)⌝ ⊢
+          walRecs h σ sized := by
   iintro H
   iapply (walRecs_iff_hist h σ sized).2
   iexists Hs
@@ -112,7 +113,8 @@ theorem walHistH_synced0 (h : WalH GF) (Hs : WalHist) (sized : Bool) :
 what makes the WAL's files at the history `Hs` (`walFilesAt`) once the history is synced and the lock and
 call permission are back. -/
 theorem walHistH_closeAU (h : WalH GF) (σ : StorContents) (Hs : WalHist) (sized : Bool) (id cid : w64)
-    (hfold : walFoldChkFrom walFresh Hs = some σ) (hcl : walCommitLeFrom walFresh Hs) (hb : σ.b ≤ σ.commit) :
+    (hfold : walFoldChkFrom walFresh (walLive Hs) = some σ) (hcl : walCommitLeFrom walFresh (walLive Hs))
+    (hb : σ.b ≤ σ.commit) :
     letI := h.ext; letI := h.semOk; letI := h.has; letI := h.W
     walHistH h Hs sized ∗ walMetaIs h id cid ⊢
       AU <{ ∃∃ d : WalDur, WalFs.walDiskAtI (W := h.W) h.dir h.γ.inc d }> @ WalFs.walAuMask, ∅
@@ -160,8 +162,8 @@ theorem walHistH_crash (h : WalH GF) (W' : WalFs.WalGS GF) (Hs : WalHist) (n : N
     WalFs.walCrashWal h.W W' ∗ walHistH h Hs true ∗ WalFs.walSyncedLb (W := h.W) h.dir h.γ.inc n ∗
       WalFs.walUnlockedTok (W := W') ∗ Fs.osCallPerm (Fs.callKey h.R h.dir) (1 : Qp).half ⊢
       walHistH h Hs true ∗ ∃ j : Nat, ⌜n ≤ j ∧ j ≤ Hs.length⌝ ∗
-        ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ' ∧ walCommitLeFrom walFresh (Hs.take j) ∧
-            walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
+        ∀ σ' : StorContents, ⌜walRead (Hs.take j) = some σ' ∧ walCommitLe (Hs.take j) ∧
+            walCommitMono (Hs.take j) ∧ walIdxLe (2 ^ 61 - 1) (Hs.take j)⌝ -∗
           walFilesC { h.toWalA with W := W' } id cid σ' (Hs.take j) true := by
   letI := h.ext; letI := h.semOk; letI := h.has
   unfold walHistH
@@ -302,6 +304,7 @@ independent of the history. (B2, 2026-11-28) `hstep` also carries the eager fold
 (`walCommitLeFrom walFresh`, `walRecs`' since walcommitle) across `o`. -/
 theorem walRecs_au_toHist (h : WalH GF) (sized : Bool) (P : StorContents → Prop)
     (f : StorContents → StorContents) (o : WalOp) (E : CoPset) (Q : IProp GF)
+    (ho : ∀ hd, o ≠ WalOpG.drop hd)
     (hstep : ∀ (Hs : WalHist) (σ : StorContents), walFoldChkFrom walFresh Hs = some σ →
       walCommitLeFrom walFresh Hs → P σ →
       walFoldChkFrom walFresh (Hs ++ [o]) = some (f σ) ∧ walCommitLeFrom walFresh (Hs ++ [o])) :
@@ -340,7 +343,10 @@ theorem walRecs_au_toHist (h : WalH GF) (sized : Bool) (P : StorContents → Pro
     iapply walHistH_walRecs h (f σ) (Hs ++ [o]) sized
     isplitl [Hr]
     · iexact Hr
-    · ipureintro; exact hstep Hs σ hf.1 hf.2 hok
+    · ipureintro
+      have hl : walLive (Hs ++ [o]) = walLive Hs ++ [o] :=
+        walLive_append_noDrop Hs (fun hd hm => ho hd (List.mem_singleton.1 hm).symm)
+      rw [hl]; exact hstep (walLive Hs) σ hf.1 hf.2 hok
 
 /-- (P5) **`Release`'s read of the history** (`walRecs_releaseAU`'s): layer 1's lock update at the
 snapshot record the witness names, the history unchanged. -/

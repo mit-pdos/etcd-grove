@@ -1,10 +1,10 @@
 /-
-`hraftnet.serverConns`'s proof: `NewConn` of each of `ServerAddrs()`, appended.
+`hraftnet.serverConns`'s proof: `NewConn` of each server's net/rpc address in `d` (a range loop over
+`d.Servers`), appended.
 -/
 module
 
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.serverConns
-public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.ServerAddrs
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.hraftnet.rpctransport.NewConn
 
 @[expose] public section
@@ -31,22 +31,21 @@ variable [rpcsem : rpctransport.Assumptions] [net.rpc.Assumptions] [net.Assumpti
 set_option goose.wp.extras true
 
 theorem serverConns.wp_proof
-    (wp_ServerAddrs : ServerAddrs.spec (GF := GF))
     (wp_NewConn : rpctransport.NewConn.spec (GF := GF) (hG := hG)) :
     serverConns.spec (GF := GF) (hG := hG) := by
-  intro W
-  wp_start as ⟨#Has, %Hrb⟩
+  intro W v D
+  wp_start as ⟨#Hd, #Has, %Hrb⟩
   wp_auto
-  wp_apply wp_ServerAddrs as %asl ⟨%L, Hasl, %HL⟩
-  subst HL
-  ihave %Hasll := ownSlice_len _ _ _ $$ Hasl
-  have hl6 : serverAddrs.length = 6 := rfl
-  ihave HI : (∃ k : Nat, "Hctr" ∷ i_ptr ↦ W64 k ∗
+  iunfold hraft_dist.deployRepr at Hd
+  icases Hd with ⟨#Hs, -⟩
+  ihave %Hls := ownSlice_len _ _ _ $$ Hs
+  rw [List.length_map] at Hls
+  ihave HI : (∃ (k : Nat) (mv : Member), "i" ∷ i_ptr ↦ W64 k ∗ "s" ∷ s_ptr ↦ mv ∗
       "Hcs" ∷ (∃ (cs : GoSlice) (ps : List Loc), cs_ptr ↦ cs ∗ cs ↦* ps ∗
         ownSliceCap Loc cs (DFrac.own 1) ∗ ⌜ps.length = k⌝ ∗
-        [∗list] k ↦ p ∈ ps, rpctransport.isConn p W (serverAddrs.getD k go!"")) ∗
-      "a" ∷ (∃ av : GoString, a_ptr ↦ av) ∗ "%Hk" ∷ ⌜k ≤ 6⌝ : IProp GF) $$ [i cs a]
-  · iexists 0
+        [∗list] k ↦ p ∈ ps, rpctransport.isConn p W (D.srvA.getD k go!"")) ∗
+      "%Hk" ∷ ⌜k ≤ D.servers.length⌝ : IProp GF) $$ [i s cs]
+  · iexists 0, _
     iframe
     isplitl [cs]
     · iexists slice.nil, []
@@ -58,26 +57,24 @@ theorem serverConns.wp_proof
       isplitr
       · ipureintro; rfl
       iapply BigSepL.bigSepL_nil.2; itrivial
-    isplitl [a]
-    · iexists _; iexact a
     ipureintro; omega
   wp_for HI
-  split
-  · rename_i Hc
-    icases Hcs with ⟨%cs, %ps, Hcp, Hps, Hcap, %Hpl, #Hpcs⟩
-    icases a with ⟨%av, a⟩
-    have hk : k < 6 := by simp only [decide_eq_true_eq] at Hc; rw [hl6] at Hasll; word
-    list_elem serverAddrs k as ad
+  wp_if_destruct
+  · icases Hcs with ⟨%cs, %ps, Hcp, Hps, Hcap, %Hpl, #Hpcs⟩
+    have hk : k < D.servers.length := by word
+    have hc : sint.Z (W64 (k : Int)) < sint.Z v.Servers'.len := by word
+    have h0 : 0 ≤ sint.Z (W64 (k : Int)) := by word
+    simp only [h0, hc, and_self, ↓reduceIte]
+    have hsk : (sint.Z (W64 (k : Int))).toNat = k := by word
+    obtain ⟨mm, hmm⟩ : ∃ mm, D.servers[k]? = some mm := ⟨_, List.getElem?_eq_getElem hk⟩
+    wp_apply (wp_load_slice_index v.Servers' (sint.Z (W64 (k : Int))) (D.servers.map hraft_dist.Member.val)
+      DFrac.discard mm.val h0) $$ [] as -
+    · iframe #; ipureintro; rw [hsk, List.getElem?_map, hmm]; rfl
+    have had : D.srvA[k]? = some mm.rpc := by
+      simp [hraft_dist.Deployment.srvA, hmm]
+    ihave #Hra := BigSepL.bigSepL_lookup had $$ Has
     (try wp_auto)
-    rw [ite_eq_left_iff.mpr (by intro h; exfalso; apply h; constructor <;> word)]
-    wp_apply (wp_load_slice_index asl (sint.Z (W64 k)) serverAddrs (DFrac.own 1) ad (by word))
-      $$ [$Hasl] as Hasl
-    · ipureintro
-      have : (sint.Z (W64 (k : Int))).toNat = k := by word
-      rw [this]; exact Had_lookup
-    (try wp_auto)
-    ihave #Hra := BigSepL.bigSepL_lookup Had_lookup $$ Has
-    wp_apply (wp_NewConn W ad) $$ [$Hra] as %p #Hp
+    wp_apply (wp_NewConn W mm.rpc) $$ [$Hra] as %p #Hp
     · ipureintro; exact Hrb
     wp_apply wp_slice_literal (V := Loc) [p]
     isplitr
@@ -85,11 +82,12 @@ theorem serverConns.wp_proof
     iintro %lp ⟨Hl, -⟩
     wp_apply wp_slice_append (V := Loc) $$ [$Hps $Hcap $Hl] as %cs2 ⟨Hcs2, Hcap2, -⟩
     (try wp_auto)
+    have hwk : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by
+      rw [show ((k + 1 : Nat) : Int) = (k : Int) + 1 by omega, W64, W64, W64, BitVec.ofInt_add]
     wp_for_post
     iframe
-    iexists (k + 1)
-    have hctr : W64 (k : Int) + W64 1 = W64 ((k + 1 : Nat) : Int) := by word
-    rw [hctr]
+    iexists (k + 1), _
+    rw [hwk]
     iframe
     isplitl [Hcp Hcs2 Hcap2]
     · iexists cs2, ps ++ [p]
@@ -99,20 +97,17 @@ theorem serverConns.wp_proof
       iapply BigSepL.bigSepL_snoc.2
       iframe Hpcs
       rw [Hpl]
-      have ha : ad = serverAddrs.getD k go!"" := by simp [List.getD_eq_getElem?_getD, Had_lookup]
+      have ha : mm.rpc = D.srvA.getD k go!"" := by simp [List.getD_eq_getElem?_getD, had]
       rw [← ha]
       iexact Hp
-    isplitl [a]
-    · iexists _; iexact a
     ipureintro; omega
-  · rename_i Hc
-    icases Hcs with ⟨%cs, %ps, Hcp, Hps, Hcap, %Hpl, #Hpcs⟩
-    have hk : k = 6 := by simp only [decide_eq_true_eq] at Hc; rw [hl6] at Hasll; word
+  · icases Hcs with ⟨%cs, %ps, Hcp, Hps, Hcap, %Hpl, #Hpcs⟩
+    have hkl : k = D.servers.length := by word
     (try wp_auto)
     iapply HΦ
     iexists ps
     iframe Hps Hpcs
-    ipureintro; omega
+    ipureintro; rw [Hpl, hkl]
 
 end proof
 

@@ -1,0 +1,195 @@
+# #66 landing point A packet for Upamanyu: kvraft writes a `Ready` as several durable writes
+
+Branch `kvraft-noatomic/2026-11-29` (mit-pdos/etcd-grove). Design and what was built:
+`notes/kvraft-noatomic-design.md` (section A at its end). Ledger: `notes/specs-only/ledger.md`, the two
+2026-11-29 #66 entries.
+
+## 0. The raft fork
+
+`RAFT_REV` = `f3888e784` (`raft37-goose-lean-a2-commitraise`), `RAFT_NOAX_REV` = `099a772b7`
+(`raft37-goose-lean-noax-wire-core-commitraise`): on the previous pins, step 1 (`newRaft` raises the term to the
+log's last entry's term, dropping the vote) and fix 2 (`newRaft` raises a loaded HardState's commit below the
+storage's first index − 1 to it), each with its tests. Only `newRaft`'s translation changes.
+
+## 1. `newRaft` (`Spec/go_etcd_io/raft/v3/newRaft.lean`)
+
+**Today.** The loaded hard state is restored as is: `s.term = hs.Term`, `s.vote = hs.Vote`, the commit
+`committedAfter prev hs` (`prev.index` for an empty hs, else `hs.Commit`), under the premise
+`prev.index ≤ hs.Commit ≤ last`.
+
+**With this change.**
+
+    committedAfter prev hs := if HsEmpty hs then prev.index'
+      else if uint.Z hs.Commit' < uint.Z prev.index' then prev.index' else hs.Commit'
+    raisedTerm last hs := if uint.Z hs.Term' < uint.Z last.term' then last.term' else hs.Term'
+    raisedVote last hs := if uint.Z hs.Term' < uint.Z last.term' then W64 0 else hs.Vote'
+    -- premise: (HsEmpty hs ∨ uint.Z hs.Commit' ≤ prev.index + |ents|)   (the `prev ≤ hs.Commit` half dropped)
+    -- post: s.term = raisedTerm (plogLast σ.prev σ.ents) hs ∧ s.vote = raisedVote (plogLast σ.prev σ.ents) hs
+
+`NewRawNode.spec` (raft-internal: only raft's own proofs call it) gains the premise
+`(plogLast σ.prev σ.ents).term ≤ hs.Term` (the term raise does not fire), proved by each caller: from the fresh
+storage (`setupNode`), and at a restart from the restarted ghost's term bound (`ownRaftGhost_terms_le`) and
+`σ.hs.Term = S.term`; `restartSpec`, `RestartNode.spec` and the `emptyStart*` specs take no new premise.
+
+**Why.** The code does this (step 1, fix 2).
+
+**Risk.** None for clients: the premise is weaker; the post states what the code does. Every caller that
+starts from a fresh or bootstrap storage, or (RestartNode) from a storage that holds `S`, shows the term raise
+does not fire.
+
+## 2. raft's restart contract, `StorageHolds` (`Proof/go_etcd_io/raft/v3/NodeApiVocab.lean`)
+
+**Today** (after #64):
+
+    σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote ∧
+    σ.b ≤ σ.commit ∧ σ.commit ≤ uint.nat S.commit ∧
+    (∀ sv, σ.snap = some sv → σ.b ≤ sv.Index ∧ sv.Index ≤ σ.commit) ∧ …
+
+**With this change.**
+
+    σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote ∧
+    σ.b ≤ uint.nat S.commit ∧ σ.commit ≤ uint.nat S.commit ∧
+    (∀ sv, σ.snap = some sv → σ.b ≤ sv.Index ∧ sv.Index ≤ uint.nat S.commit) ∧ …
+
+(the log conjuncts unchanged). `RestartNode.spec`: the premises on `Applied`, the configuration point `a` and the
+bootstrap log read `σ.rcommit = max σ.b σ.commit` in place of `σ.commit`; the post's `nodeDriver` hard state is
+`σ.rhs` (`σ.hs` with its commit raised to `σ.rcommit`), what raft restarts at.
+
+**Why.** In etcd's order a `Ready`'s snapshot is durable before the HardState that covers it; a crash between them
+leaves a stored commit below the log's start, which raft now raises (fix 2). The bound `σ.b ≤ S.commit` holds
+because the base is a committed snapshot or a compaction at or below the applied index.
+
+**Risk.** A premise of `RestartNode`'s update, so weaker is easier for clients (KvRaft, Antithesis, the server's
+WAL proved the old conjuncts, from which the new ones follow). Some clients also *read* the dropped conjuncts out
+of their own `StorageHolds` invariants (the server's WAL laws; kvraft's image lemmas): the server keeps the old
+form as `StorageHoldsHF` (the hard-state-first form, implying `StorageHolds`) in its internal invariants (its
+statements' text changes, not their meaning, e.g. `Spec/.../etcdserver/raftNode__stop.lean`); kvraft no longer
+has it (its snapshot write leaves the commit below the base) and its invariants say what it keeps instead.
+`restartStorage`'s freeze point is now at most `σ.rcommit`, and it gives `nodeCommitLb γ K σ.rcommit`. On raft's side the restart starts at commit
+`σ.rcommit`, within `[base, S.commit]`, which `raft_restart` already handled for any commit in that range.
+
+## 3. The node API's *enter* (`Proof/go_etcd_io/raft/v3/InvNode.lean`)
+
+**Today.** The receive (`readyGot`) gives `readyEnter n γ N id st st' ms`: the durable state moves from
+`st.durable` to `st'.durable` in one step (live, or at a crash).
+
+**With this change.** The receive gives `readyEnterAt n γ N id st st' ms WritePt.init` (sealed), the batch at a
+write point `wp = (snap, k, tv)`, with the client's durable state `st.cutState st' wp` (the batch cut there:
+`RaftState.cutAt`, its snapshot if written and its first `k` entries, the term and vote not written). Laws:
+
+- `readyEnterAt_init`: at `WritePt.init`, the old `readyEnter` (clients that write a `Ready` at once are unchanged
+  but for this line);
+- `readyEnterAt_cut` / `readyEnterAt_crashCut`: at a durable write that stops short of the batch, the durable state
+  moves from the cut at `wp` to the cut at a later `wp'` (live; or at a crash, giving the id's vacancy back), if
+  `CutOkAt wp'`: the `Ready` keeps the term and the vote, `wp'` writes neither, its snapshot is written iff the
+  `Ready` has one, and `CutOk` (part way through the entries; the first new entry not held by the stored log with
+  its term — raft appends at the log's end or at a conflict; a snapshot whose id the stored log does not hold);
+- `readyEnterAt_live` / `readyEnterAt_crash`: the batch entered from any cut, at the write that completes it.
+
+**Why.** A client writing a `Ready` as several durable writes (snapshot, entry chunks, entries, HardState) needs a
+restart state at each. Nothing of the batch (acknowledgements, votes, campaigns) is minted until it is entered
+whole, before any of its messages leaves.
+
+**Risk.** The cut states' durable invariants are new reasoning (`durPers_cut`, `Protocol/EnterCut.lean`): below the
+cut the stored log or the batch's; above it, the conflict at the first new entry (or the snapshot) gives a
+divergence for every history, and no acknowledgement of the current term lies above it. `CutOk`'s conflict
+condition is one raft meets but the proof does not carry: the client checks it (kvraft: on its image before the
+`Ready`) and writes the entries whole otherwise; dropping it would need a stronger divergence witness in raft's
+invariant (the WAL's replay produces such cuts: tier 2). The trust base is unchanged.
+
+## 4. `kvraft_robust` / `kvraft_udp_robust`
+
+Names and statement texts byte-identical. The program they verify changed (`Replica.run`, `split.go`): a `Ready`
+that keeps the term and the vote is written in etcd's order as several durable writes of the replica's file, each a
+whole image — the snapshot alone (if the stored log does not hold it), entry chunks at random cut points (whole
+entries; if the entries start at a conflict or at the log's end), all the entries, each with the HardState before
+the `Ready`, then the new HardState — all in the `dmu` hold that applies the `Ready`. A `Ready` that changes the term
+or the vote is written atomically.
+
+**New coverage:** a snapshot durable apart from its entries and HardState (fix 2's state); torn whole-entry
+prefixes of a `Ready`'s entries; with #64's, the entries apart from the HardState.
+
+**Not covered:** a term or vote change torn from its entries (tier 2: the lag disjunct, the message fact); a cut
+whose `CutOk` fails (written whole); a torn record within an entry (out of scope, as decided).
+
+## 5. kvraft's own invariants (internal; for review)
+
+`KdFileOk`'s `prev ≤ commit` became `snap ≤ max prev commit` (a file left after write 1 has its commit below the log's
+start); `dmu`'s hard-state ghost holds the driver's hard state with the image's below it (after a restart raft's is
+`σ.rhs`, the image keeps the stored commit); the file record of a write's window holds `readyEnterAt … wp` and the
+write's move (cut further or enter), which the boot after a crash applies (`readyEnterAt_crash`/`_crashCut`) or
+discards (`nodeCrash`); the `dmu` phase is `idle` only. Proofs: `SplitDefs`/`SplitPlan` (each image's durable state),
+`splitImages`, `Storage.saveReady`, `Replica.run`; `persistEntries`/`entriesHardState`/`ContractLemmas` deleted.
+
+## S0 (2026-11-30): write points that write the term and vote (#67's order), one API with A's
+
+Branch `raft-staged-enter-s0/2026-11-29`. Ledger: the 2026-11-30 S0 entry. Design decision (lead, S0): the points
+with `tv` are **crash-only**. A client writing a `Ready` term-first (hard state with the new term and vote and the
+old commit, then the entries, then the commit) needs no live law: it enters the batch at the write that completes its
+entries (`readyEnterAt_live`; the commit may lag, #64), and after a crash moves the durable state from its last
+recorded point to the point the storage kept. So the pending vote never sits in a live `raftState`, and the RawNode
+API's `raftState_open`/`rawNode_vote` stay as they are.
+
+### `readyEnterAt_crashTV` (new law, `InvNode.lean`) and `CrashOkTV` (new, `NodeApiVocab.lean`)
+
+**Today.** Only `readyEnterAt_crashCut` moves the durable state at a crash, to points with `tv = false`, and only for a
+`Ready` that keeps the term and the vote (`CutOkAt`).
+
+**With this change.**
+
+    def NodeDriverState.CrashOkTV st st' wp := wp.tv = true ∧ ∃ es L, st'.handling = some (es, L) ∧
+      (wp.snap = L.isSome ∨ (wp.snap = false ∧ wp.k = 0)) ∧
+      CutOk st.durable (if wp.snap then L.map (·.snap) else none) es wp.k
+    theorem readyEnterAt_crashTV : ↑N ⊆ E → st.CrashOkTV st' wp' → wp.le wp' →
+      ⊢ crashed -∗ nodeCrashTok γ id x -∗ nodeArm n γ x -∗ nodeRunning n γ N q -∗
+        readyEnterAt n γ N id st st' ms wp -∗ raftState γ id (st.cutState st' wp) ={E}=∗
+        raftState γ id (st.cutState st' wp') ∗ nodeVacant γ id
+
+`cutState` at a `tv` point is `RaftState.cutAtTV` (the cut, with the `Ready`'s term and vote); at `tv = false` it is
+unchanged.
+
+**Why.** #67's Split leaves, after its first write, the new term and vote with the old log (`/shared/tmp/i67-step0.md`);
+any write in between (a prefix of the entries) is covered too.
+
+**Risk.** New reasoning in raft only: `durPersR_cut` (`Protocol/EnterCut.lean`) gives the point's durable invariants,
+the batch's vote **pending** (`durPersR`: the vote and the campaign records before it in the batch are entered by
+`raft_vacant_mint` at the vacancy after the crash; the batch's acknowledgements, never sent, are lost). It needs the
+`Ready`'s term and vote past the durable state's (`DurTVLe`), which raft now carries internally (`PhsOk`, the handout,
+`readyCut`, `readyEnterAt`); no client premise. `promJust` now reads only the campaign records' fragments (all its
+producers already did). For clients: additive, nothing changes for kvraft, the server or Antithesis.
+
+### `StorageHolds`' lag disjunct, and the restart's hard state
+
+**Today.** `StorageHolds S σ` pins `σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote`; `RestartNode`'s post gives the driver the
+hard state `σ.rhs`; `NewRawNode.spec` (raft-internal) assumes the term raise does not fire.
+
+**With this change.** `((σ.hs.Term' = S.term ∧ σ.hs.Vote' = S.vote) ∨ (uint.Z σ.hs.Term' < uint.Z (plogLast σ.base σ.ents).term'
+∧ (plogLast σ.base σ.ents).term' = S.term ∧ S.vote = W64 0))`, the rest unchanged (the old form `StorageHoldsTV`); the
+restart specs' post hard state `σ.rhsAt S` (= `σ.rhs` under the first disjunct); `NewRawNode.spec` without the premise, its
+post at `raisedHs`.
+
+**Why.** #66's order: entries durable before the hard state, raft's step 1 restarts at the log's last term with no vote.
+
+**Risk.** The premise is weaker. The post names `σ.rhsAt S`: clients rewrite with `rhsAt_of_tv` (kvraft, Antithesis and the
+server did; their invariants keep the old form as `StorageHoldsTV`). Nothing produces the lag disjunct yet: T1.
+
+### Merged with lean 11e85fb3aa: the campaign link and closure
+
+Lean's `durPers` now has the campaign link (`campLink`: the campaign record of the durable term is a prefix of the
+durable log, unless another node leads that term) and the closure (the durable term has a campaign key). At a term
+change torn from its entries they fail: a self-campaign whose campaign log has entries not yet durable, and a term the
+node never closed (the restart's raise, T1). Raft is safe there (a restarted node can never lead its durable term again),
+but the invariant rejects it. **So, until the link and closure are relaxed for such a node, `CrashOkTV` covers only a
+`Ready` that keeps the durable term (non-zero): a new vote at the same term.** `newRaft.spec`/`NewRawNode.spec`'s
+lifetime premise (lean's `sn.t0 ≤ hs.Term`) now reads `sn.t0 ≤ raisedTerm …`; `RestartNode` attaches at `t0 := S.term`.
+
+### What S0 enables, and what it does not
+
+- Enabled, at the node API: every `(snap, k, tv = true)` with `k = 0` or `k < len` (entries where `CutOk` allows), for any
+  `Ready` (term/vote change or not), at a crash; with `(tv, len)` the full enter (live or at a crash, as at A).
+- Unchanged from A: the live cuts and crash cuts with `tv = false` for a `Ready` that keeps the term and the vote.
+- Not enabled: #66's order with a term change (entries durable, hard state not): `CutOkAt` still excludes it; it needs T1
+  (torn-state lemma, F1–F4).
+- Not staged: the RawNode API (`RawNode.Ready.form`'s `Henter`, which Antithesis uses). Its crash-TV form needs `Henter`
+  to become a conjunction (live ∧ crash), touching Antithesis' and the server's `Henter` uses; the raft lemmas it needs
+  are in place (`raft_crash_cutQTV`, `raft_vacant_mint`, the handout's `DurTVLe`).

@@ -394,7 +394,8 @@ theorem statusErrOk_of_leafMsg (e : GoInterfaceOk) (hl : _root_.Perennial.errors
     (hG : methodSet e.ty !! go!"GRPCStatus" = none)
     (hF : methodSet e.ty !! go!"Format" = none ∧
       methodSet e.ty !! go!"Error" = some (go.signature.Signature [] false [go.string]))
-    (hst : go_etcd_io.etcd.cache.v3.stTypedErr e) :
+    (hst : go_etcd_io.etcd.cache.v3.stTypedErr e)
+    (hr : go_etcd_io.etcd.cache.v3.errReflOk (GF := GF) e) :
     errMsgOk (GF := GF) e ⊢ go_etcd_io.etcd.cache.v3.statusErrOk (GoInterface.ok e) := by
   iintro #Hm
   unfold go_etcd_io.etcd.cache.v3.statusErrOk
@@ -406,7 +407,7 @@ theorem statusErrOk_of_leafMsg (e : GoInterfaceOk) (hl : _root_.Perennial.errors
   · ipureintro; exact hl
   isplitr
   rotate_left
-  · ipureintro; exact ⟨hF, hst⟩
+  · ipureintro; exact ⟨hF, hst, hr⟩
   unfold go_etcd_io.etcd.cache.v3.grpcErrMethodsOk
   isplitl
   · iintro %h
@@ -478,7 +479,7 @@ theorem applyErrIs_leaf [_root_.Perennial.errors.Assumptions] (e : GoInterfaceOk
     · ileft
       iapply go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk
       iapply statusErrOk_of_leafMsg e h.2.1 h.2.2.1 h.2.2.2.1 h.2.2.2.2
-        (go_etcd_io.etcd.cache.v3.stTypedErr_ptr e h.1) $$ Hm
+        (go_etcd_io.etcd.cache.v3.stTypedErr_ptr e h.1) (go_etcd_io.etcd.cache.v3.errReflOk_of_ptr e h.1) $$ Hm
   iintro !> %target
   iexists (· = GoInterface.ok e), (fun _ b => b = false), (fun _ cs => cs = [])
   isplitl
@@ -514,6 +515,46 @@ theorem stTypedErr_of_valKey (e : GoInterfaceOk) (hty : ∀ T, e.ty ≠ go.GoTyp
       go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty at h
     simp at h
 
+/-- A key of `togRPCError`'s map is `errReflOk` (reflect-ext): a pointer, `deadlineExceededError`
+(an empty struct), `bcrypt.InvalidCostError` (an `int`) or protobuf's `errInvalidUTF8` (an empty
+struct). -/
+theorem errReflOk_of_valKey [_root_.Perennial.errors.Assumptions] [_root_.Perennial.context.Assumptions]
+    [_root_.Perennial.golang_org.x.crypto.bcrypt.Assumptions]
+    [google_golang_org.protobuf.internal.impl.Assumptions] (e : GoInterfaceOk)
+    (hkey : errKeyOk (GoInterface.ok e)) :
+    go_etcd_io.etcd.cache.v3.errReflOk (GF := GF) e := by
+  rcases hkey with hn | ⟨t, l, hk⟩ | hk | ⟨c, hk⟩ | hk
+  · cases hn
+  · simp only [interface.mkOk] at hk; injection hk with hk; subst hk
+    exact go_etcd_io.etcd.cache.v3.errReflOk_ptr _ _
+  · simp only [interface.mkOk] at hk; injection hk with hk; subst hk
+    exact go_etcd_io.etcd.cache.v3.errReflOk_deadline _
+  · simp only [interface.mkOk] at hk; injection hk with hk; subst hk
+    refine ⟨?_, w64, inferInstance, inferInstance, ⟨inferInstance⟩⟩
+    have hu : underlying _root_.Perennial.golang_org.x.crypto.bcrypt.InvalidCostError.ty = go.int := by
+      rw [go.is_underlying (t := _root_.Perennial.golang_org.x.crypto.bcrypt.InvalidCostError.ty)] <;> rfl
+    haveI : _root_.Perennial.golang_org.x.crypto.bcrypt.InvalidCostError.ty ↓u go.int := ⟨hu⟩
+    have hm : go.layoutModelled _root_.Perennial.golang_org.x.crypto.bcrypt.InvalidCostError.ty = false := by
+      unfold _root_.Perennial.golang_org.x.crypto.bcrypt.InvalidCostError.ty; decide
+    haveI : go.NotLayoutModelled _root_.Perennial.golang_org.x.crypto.bcrypt.InvalidCostError.ty := ⟨hm⟩
+    have hk : go.kindOf go.int = some 2 := by
+      simp [go.kindOf, List.find?, go.bool, go.int, go.int8, go.int16, go.int32, go.int64, go.uint, go.uint8, go.uint16, go.uint32, go.uint64, go.uintptr, go.float32, go.float64, go.complex64, go.complex128, go.string, «unsafe».Pointer]
+    refine ⟨by simp [hu, go.isInterfaceType, go.int], by simp [hu, go.isUntypedNil, go.int],
+      ⟨2, by rw [hu]; exact hk⟩, hm, 1, _, reflect.directIfaceN_of_kind 0 hk (by omega) (by omega)⟩
+  · simp only [interface.mkOk] at hk; injection hk with hk; subst hk
+    refine ⟨?_, google_golang_org.protobuf.internal.impl.errInvalidUTF8, inferInstance, inferInstance,
+      ⟨inferInstance⟩⟩
+    have hu : underlying google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty =
+        go.GoType.StructType [] := by
+      rw [go.is_underlying (t := google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty)]
+      unfold google_golang_org.protobuf.internal.impl.errInvalidUTF8.underlying
+        google_golang_org.protobuf.internal.impl.errInvalidUTF8.fields
+      rfl
+    have hm : go.layoutModelled google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty = false := by
+      unfold google_golang_org.protobuf.internal.impl.errInvalidUTF8.ty; decide
+    refine ⟨by rw [hu]; rfl, by rw [hu]; rfl, ⟨25, by rw [hu]; rfl⟩, hm, 1, false, ?_⟩
+    simp [reflect.directIfaceN, hu, hm]
+
 /-- **A leaf error that is not a pointer** (as `context.DeadlineExceeded`'s
 `deadlineExceededError{}`): no `Is`, `As` or `Unwrap` method, a dynamic type that is not a pointer
 type (so no pointer target has its type: `TreeTyped` holds of every target `wp_Is` takes), a
@@ -529,7 +570,7 @@ theorem applyErrIs_valLeaf [_root_.Perennial.errors.Assumptions] (e : GoInterfac
     (hG : methodSet e.ty !! go!"GRPCStatus" = none)
     (hF : methodSet e.ty !! go!"Format" = none ∧
       methodSet e.ty !! go!"Error" = some (go.signature.Signature [] false [go.string]))
-    (hde : deTypedErr e) :
+    (hde : deTypedErr e) (hr : go_etcd_io.etcd.cache.v3.errReflOk (GF := GF) e) :
     errMsgOk (GF := GF) e ⊢ applyErrIs (GoInterface.ok e) := by
   iintro #Hm
   iunfold applyErrIs
@@ -542,7 +583,8 @@ theorem applyErrIs_valLeaf [_root_.Perennial.errors.Assumptions] (e : GoInterfac
       iexists e; iframe Hm; ipureintro; rfl
     · ileft
       iapply go_etcd_io.etcd.cache.v3.srvErrOk_of_statusErrOk
-      iapply statusErrOk_of_leafMsg e hleaf hIs hG hF (stTypedErr_of_valKey e hty hkey hde) $$ Hm
+      iapply statusErrOk_of_leafMsg e hleaf hIs hG hF (stTypedErr_of_valKey e hty hkey hde)
+        hr $$ Hm
   iintro !> %target
   iexists (· = GoInterface.ok e), (fun _ b => b = false), (fun _ cs => cs = [])
   isplitl

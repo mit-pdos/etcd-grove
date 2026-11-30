@@ -179,7 +179,7 @@ abbrev work_commit.law : Prop :=
       (hp : TxnModel.plain (txnWireOf b.model)) (hin : txnModelIn (txnWireOf b.model))
       (hsz : txnSizeOk (txnWireOf b.model))
       (hro : txn.txnReadonly (txnWireOf b.model) = false)
-      (hpl : txn.txnPlain (txnWireOf b.model) ∧ txnNoZeroEnd (txnWireOf b.model))
+      (hpl : txn.txnPlain (txnWireOf b.model))
       (hop : akOpGranted who (.txn (txnWireOf b.model)) → opHistOk (.txn (txnWireOf b.model))),
     {{ levelTok 0 ∗ (akCallEnv cl api conn addr s E ρ cid mid γa Lset n who ∗ txnObjAt tp [addr] ci cd b ∗
           metadata.outMD ci (akOut who) ∗

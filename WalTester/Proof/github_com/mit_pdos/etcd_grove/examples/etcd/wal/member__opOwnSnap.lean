@@ -351,6 +351,7 @@ theorem member.opOwnSnap.wp_proof (wp_choose : rnd.choose.spec (GF := GF) (hG :=
         cases x with
         | snap m al => simp only [Option.map_some, Option.some.injEq] at h5; cases h5; rfl
         | save h es => simp [WalOpG.toM, absOp, tSnapOp] at h5
+        | drop h => simp [WalOpG.toM, absOp, tSnapOp] at h5
     ihave Hau := tInv_releaseAu W e γ (tRaiseNames (tSnapO o a ta) a) (tRaiseCand (tSnapO o a ta) a c) d1 a ta
       (tCandHist o c).length (tCandMark (tSnapO o a ta) c) ⟨[W64 1], [], [], [], false⟩ hok1.1
       (tRaiseNames_mem a hok1.2.1) (tMemOk_candOk0 hok2) hH1 (by omega) $$ [H12 H11]
@@ -495,7 +496,7 @@ theorem member.opOwnSnap.wp_proof (wp_choose : rnd.choose.spec (GF := GF) (hG :=
             · iexact Hel2
             ipureintro
             refine ⟨by word, by word, Hci.2.2⟩
-        · rw [if_neg (by simp [hlt])]
+        · rw [if_neg (by simp [hlt, false_neq_true])]
           simp only [hlt, decide_false, Bool.false_eq_true, ↓reduceIte]
           have hcin : sint.nat ci = o2.cands.length := by
             have : sint.nat ci = sint.nat v1.cands'.len := by word

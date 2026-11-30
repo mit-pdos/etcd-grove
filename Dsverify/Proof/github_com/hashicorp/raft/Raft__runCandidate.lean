@@ -253,7 +253,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
   ihave #Hcft := isRaft_cftCell r γ rc i $$ Hr
   ihave #Himm := isRaft_imm r γ rc i $$ Hr
   unfold raftImm
-  icases Himm with ⟨-, #HlocalID, #HlocalAddr, #Hpvd, -⟩
+  icases Himm with ⟨-, #HlocalID, #HlocalAddr, ⟨%pvd, #Hpvd⟩, -⟩
   wp_apply wp_with_defer as %defer Hdefer
   icases mainOwnAt_srv r γ rc i s0 stCandidate $$ Hm with ⟨Hsrv, Hm⟩
   iapply wp_ncfupd _ _ rfl
@@ -266,11 +266,21 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
   wp_apply (wp_getCurrentTerm.1 r γ rc i s0) $$ [Hsrv] with Hsrv
   · iframe; iframe #
   ihave Hm := Hm $$ Hsrv
-  wp_apply (wp_cft_Load wp_BoolLoad r) $$ [Hcft] as %bc -
-  · iexact Hcft
-  -- a candidate from a leadership transfer skips the pre-vote (stage 2)
-  rw [show (!bc) = decide (bc = false) by cases bc <;> rfl]
+  -- a candidate from a leadership transfer (stage 2), or one with pre-vote off (#68 H2 R7), skips
+  -- the pre-vote: the condition's value is some `b`, either branch proved
   ipersist r
+  wp_join (Q := fun v => iprop(⌜∃ b : Bool, v = #b⌝ : IProp GF)) at (If _ _ (Val #false)) as %Hv
+  · cases pvd
+    · wp_auto
+      wp_apply (wp_cft_Load wp_BoolLoad r) $$ [Hcft] as %bc -
+      · iexact Hcft
+      try wp_auto
+      ipureintro; exact ⟨_, rfl⟩
+    · wp_auto
+      ipureintro; exact ⟨_, rfl⟩
+  obtain ⟨b, rfl⟩ := Hv
+  try wp_auto
+  rw [show b = decide (b = true) by cases b <;> rfl]
   ihave %hcv := isRaft_cv r γ rc i $$ Hr
   wp_join iprop(∃ (s1 : SState) (vch1 pch1 : Loc), mainOwnAt r γ rc i s1 stCandidate ∗
       voteCh_ptr ↦ vch1 ∗ prevoteCh_ptr ↦ pch1 ∗ rtok tid ∗ candPhase γ i s0 s1 vch1 pch1 (W64 0) s0.log ∗

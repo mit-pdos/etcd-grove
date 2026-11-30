@@ -41,8 +41,10 @@ abbrev openStorage.spec : Prop :=
   ∀ (bp : Loc) (boot : ConfStateM) (b : GoSlice) (f : StorFile),
   KdFileOk f →
   -- (2026-11-01, round 5) the snapshot at most the commit index (`StorageHolds`, the file's
-  -- invariant): the freeze point raft's `restartStorage` takes
-  uint.nat f.snap.Metadata'.Index' ≤ uint.nat f.hs.Commit' →
+  -- invariant): the freeze point raft's `restartStorage` takes; (2026-11-29, #66) at most the restart
+  -- commit, the larger of the log's start and the commit index (a split `Ready`'s snapshot written
+  -- before its hard state)
+  uint.nat f.snap.Metadata'.Index' ≤ max (uint.nat f.prev) (uint.nat f.hs.Commit') →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvraft ∗ kdStorInv ∗ ownCSM bp DFrac.discard boot ∗
       b ↦* encStor f }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.raft.kvraft.openStorage)) (Val #bp)) (Val #b))

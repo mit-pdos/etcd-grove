@@ -3,18 +3,19 @@ The swiftpaxos kit's common base (notes/dsv-swiftpaxos.md), in place of the lab'
 `SwiftNetSpec.lean` (dsverify-lab examples/swiftpaxos/proof, run swift-n2nofast-1) and its
 `Harness/SafeDistSha.lean`:
 
-* the extension list of the kit's machines, `netShaExts`: this repository's net extension
-  (`Net.netExt`) and Perennial's SHA-256 extension with `sha256NoCollisionFilter` (a hash step that
-  would return the hash of another input hashed before is an `AngelicExit`), with its semantics,
-  ghost state and `HasExt`/`HasSha256` instances, under the lab's names (namespace `Dsv`), so the
-  lab's files keep their `attribute [local instance] netShaExts ...` lines. (`Net/Statement`'s
-  bridge is for `[netExt]` alone: `notes/dsv-swiftpaxos.md`, "Design findings".)
+* the extension list of the kit's machines, `netShaExts`, and their ghost state `netDistGF`
+  (`Exts.lean`, imported): this repository's net extension (`Net.netExt`) and Perennial's SHA-256
+  extension with `sha256NoCollisionFilter`, under the lab's names (namespace `Dsv`), so the lab's
+  files keep their `attribute [local instance] netShaExts ...` lines. (`Net/Statement`'s bridge is
+  for `[netExt]` alone: `notes/dsv-swiftpaxos.md`, "Design findings".)
 * `SwiftNetPkgState`: the libraries' representation hypotheses (`SwiftLibs`). The packages'
   post-initialization facts are their `Base.lean` instances, imported here (the lab's
   `SwiftNetPkgState` held them as a run-level choice).
 -/
 module
 
+public import Dsverify.Proof.github_com.imdea_software.swiftpaxos.Exts
+public import Perennial.GooseLang.Ext.Reflect.Specs
 public import Dsverify.GeneratedProof.github_com.imdea_software.swiftpaxos.examples.swiftnet
 public import GooseLang.Ext.Net.Adequacy
 public import GooseLang.Ext.Net.Proto
@@ -82,85 +83,6 @@ noncomputable section
 
 namespace Perennial
 
-namespace Dsv
-
-open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net
-
-/-! ## The extension list: TCP and SHA-256 -/
-
-/-- The extensions of the kit's machines: TCP, and SHA-256 with `sha256NoCollisionFilter`. -/
-@[reducible] def netShaExts : GooseExts := ⟨[netExt, sha256Ext sha256NoCollisionFilter]⟩
-
-/-- The semantics of `netShaExts`. -/
-@[reducible] def netShaExtsSemantics : @GooseSemantics netShaExts :=
-  letI := netShaExts
-  ⟨(net_semantics, sha256_semantics sha256NoCollisionFilter, ⟨⟩)⟩
-
-/-- The ghost state of `netShaExts`. -/
-@[reducible] def netShaExtsInterp : @GooseInterp netShaExts :=
-  letI := netShaExts
-  ⟨(net_interp, sha256_interp sha256NoCollisionFilter, ⟨⟩)⟩
-
-set_option linter.defProp false in
-/-- `netShaExts` has the TCP extension. -/
-@[reducible] def netShaExts_has :
-    @HasExt netShaExts netShaExtsSemantics netShaExtsInterp netExt _ _ :=
-  letI := netShaExts; letI := netShaExtsSemantics; letI := netShaExtsInterp
-  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
-
-set_option linter.defProp false in
-/-- `netShaExts` has the SHA-256 extension. -/
-@[reducible] def netShaExts_hasSha :
-    @HasExt netShaExts netShaExtsSemantics netShaExtsInterp (sha256Ext sha256NoCollisionFilter) _ _ :=
-  letI := netShaExts; letI := netShaExtsSemantics; letI := netShaExtsInterp
-  { registered := rfl, sem_eq := rfl, interp_eq := rfl }
-
-/-- The kit's SHA-256 extension has the filter `sha256NoCollisionFilter`. -/
-theorem netShaExts_hasSha256 :
-    @HasSha256 netShaExts netShaExtsSemantics netShaExtsInterp sha256NoCollisionFilter :=
-  letI := netShaExts; letI := netShaExtsSemantics; letI := netShaExtsInterp
-  ⟨netShaExts_hasSha⟩
-
-/-- Collision resistance holds of the filter (Perennial's). -/
-theorem netSha_noCollision : Sha256NoCollision sha256NoCollisionFilter :=
-  sha256NoCollisionFilter_noCollision
-
-section gf
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
-
-/-- The ghost state of a machine of the deployment (the lab's `netDistGF`): remote's `remoteGF`
-(`Net`'s `netGF` with iris-lean's non-atomic invariants at slot 8, which remote's `Check` needs,
-`NaInvG`) over the values of `netShaExts` (the heap's and the prophecies' slots name `val`, which
-depends on the extension list, so `remoteGF`, over `netExts`'s, does not do), whose universal slot
-holds the ghost state of both extensions. -/
-def netDistGF : BundledGFunctors := fun
-  | 0 => ⟨AllURF, inferInstance⟩
-  | 1 => ⟨InvMapF, inferInstance⟩
-  | 2 => ⟨constOF CoPsetDisjL, inferInstance⟩
-  | 3 => ⟨constOF (DisjointLeibnizSet PosSet), inferInstance⟩
-  | 4 => ⟨Auth.AuthURF (constOF Credit), inferInstance⟩
-  | 5 => ⟨constOF (NaHeapUR Loc val), inferInstance⟩
-  | 6 => ⟨constOF (HeapView proph_id (Agree (DiscreteO (List val))) (GMap proph_id)), inferInstance⟩
-  | 7 => ⟨GhostVarF (GMap GoString Bool), inferInstance⟩
-  | 8 => ⟨NaInvF, inferInstance⟩
-  | _ => ⟨constOF Unit, inferInstance⟩
-
-/-- `netDistGF`'s slots for `netShaExts`: both extensions' ghost state in the universal slot 0. -/
-instance netShaGpreS : GooseGpreS netDistGF where
-  goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
-  goose_preG_heap := ⟨⟨5, rfl⟩⟩
-  goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨allGOfSlot 0 rfl⟩, allGOfSlot 0 rfl, PUnit.unit)
-  goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
-  goosePreGAllG := allGOfSlot 0 rfl
-
-/-- Its non-atomic invariants (remote's `Check`). -/
-instance netDistGF_naInvG : NaInvG netDistGF := ⟨⟨8, rfl⟩⟩
-
-end gf
-
-end Dsv
-
 namespace net.rpc
 
 open Iris Iris.BI
@@ -180,7 +102,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std ProofMode Net Dsv
 
 namespace github_com.imdea_software.swiftpaxos
 
-attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp
+attribute [local instance] netShaExts netShaExtsSemantics netShaExtsInterp netShaExts_hasReflect
   GooseGlobalGS.gooseInvGS netShaExts_has netShaExts_hasSha256
 
 section defs

@@ -611,7 +611,9 @@ set_option pp.fullNames true
 """)
         print("\n".join(f"#print axioms {NS}.{short(s)}" for s in sorted(pub, key=short)))
         return
-    print("\n".join(out))
+    # the extensions the imported results need (`etc/link_exts.py`)
+    import link_exts  # noqa: E402
+    print(link_exts.add_ext_binders("\n".join(out), root, perennial))
     unlinked = sorted(s for s in specs if s.startswith(NS + ".") and s not in proofs
                       and not re.search(r"_kv[rw]?\.spec$", s)
                       and specs[s]["mod"].startswith(("Spec.go_etcd_io.bbolt", "Proof.go_etcd_io.bbolt")))

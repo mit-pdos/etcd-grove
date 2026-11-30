@@ -23,7 +23,7 @@ variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.service.Assu
 open github_com.hashicorp.raft.examples.hraftnet.service github_com.hashicorp.raft
   github_com.hashicorp.raft.proto github_com.hashicorp.raft.gprot
 
-/-- `s.read()` (S6, a read of the FSM's state outside the log): the register after a committed prefix
+/-- `s.read()` (S6, a read of the FSM's state outside the log): the list after a committed prefix
 `es` the frontier has passed, ending with a command, at least as long as an index the store had applied
 (`k0`, or `0`). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.service.Store.read.spec : Prop :=
@@ -32,7 +32,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.service.Store.read.spec : Pro
       isStore γ fc alb i s ∗ (⌜k0 = 0⌝ ∨ appliedLb alb k0) }}
     (App (Val (s @!! go.GoType.PointerType Store.ty @!! go!"read")) (Val #()))
   {{ (res : result), RET #res; ∃ es : RLog, frLb fc es ∗
-      ⌜lastCmd es ∧ k0 ≤ es.length ∧ res = result.mk (regOf es).isSome ((regOf es).getD [])⌝ }}
+      ⌜lastCmd es ∧ k0 ≤ es.length ∧ res = result.mk true (regOf es)⌝ }}
 
 end spec
 

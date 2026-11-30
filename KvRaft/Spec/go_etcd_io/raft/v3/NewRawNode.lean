@@ -5,8 +5,9 @@
 
 `NewRawNode(config)` is `newRaft(config)` in a new `RawNode` that records the config's
 `AsyncStorageWrites` and the node's initial `SoftState` and `HardState`. Specified for a
-node of a new cluster: an empty storage (no entries, no `HardState`, nothing applied),
-synchronous storage writes. The premises on the `Config` and the storage are `newRaft`'s
+node of a new cluster: an empty storage (no entries, no `HardState`, nothing applied).
+(antithesis parity B2 round 3) Either storage-write mode: the node's `asyncStorageWrites` the
+`Config`'s (`rawNodeAt`'s last argument; until then synchronous writes only, a premise). The premises on the `Config` and the storage are `newRaft`'s
 (`Spec/newRaft.lean`).
 
 Since 2026-10-16 (stage R8b, D12) the result is the node **open** (`rawNodeFresh`,
@@ -91,7 +92,7 @@ variable [package_sem : go_etcd_io.raft.v3.Assumptions]
 decision (B); until then raft's view of an empty storage with an `InitialState` closure.) (2026-11-01,
 durability stage I-6: `newRaft`'s generalized premises -- a storage holding a log from a base, a
 hard state, `Applied`, any `ConfState` `Restore` accepts -- and the node open at it, `rawNodeAt`;
-until then an empty storage, `rawNodeFresh`, which `rawNodeAt_fresh` gives back.) (2026-11-12, trace-check step 5) Both modes, `newRaft`'s changes; the node `rawNodeAt` at the struct `r`, with the trace mode, `s.cq`, `trNoCut` and the capability after positions 0-2 beside it. -/
+until then an empty storage, `rawNodeFresh`, which `rawNodeAt_fresh` gives back.) (2026-11-12, trace-check step 5) Both modes, `newRaft`'s changes; the node `rawNodeAt` at the struct `r`, with the trace mode, `s.cq`, `trNoCut` and the capability after positions 0-2 beside it. (2026-11-30, #66 tier 2) The node at the hard state `newRaft` restarts at, its term raise included (`raisedHs`); 2026-11-29 to 2026-11-30 a premise said the raise does not fire. -/
 abbrev NewRawNode.spec : Prop :=
   ∀ (c : Loc) (cv : Config) (lok si : GoInterfaceOk)
     (sn : StorNames) (σ : StorState)
@@ -107,7 +108,6 @@ abbrev NewRawNode.spec : Prop :=
   (cv.MaxCommittedSizePerReady' ≠ W64 0 ∨ cv.MaxSizePerMsg' ≠ W64 0) →
   -- (out_size C3) in a sized node, `MaxSizePerMsg` at most `entsCutMax` (`newRaft`'s premise)
   (sn.sz = true → uint.nat cv.MaxSizePerMsg' ≤ entsCutMax) →
-  cv.AsyncStorageWrites' = false →
   LogIndicesOk σ.prev σ.ents → σ.pend = [] →
   uint.nat σ.prev.index' ≤ σ.fr → σ.fr ≤ uint.nat (committedAfter σ.prev hs) →
   uint.Z σ.fl ≤ uint.Z σ.prev.index' → σ.sg ≤ uint.nat σ.prev.index' →
@@ -115,8 +115,8 @@ abbrev NewRawNode.spec : Prop :=
   uint.Z σ.prev.index' + (σ.ents.length : Int) + 1 < 2 ^ 64 →
   AttachRec sn σ.prev σ.ents (uint.nat (committedAfter σ.prev hs))
     (max (uint.nat σ.prev.index') (uint.nat cv.Applied')) →
-  (HsEmpty hs ∨ uint.Z σ.prev.index' ≤ uint.Z hs.Commit' ∧
-    uint.Z hs.Commit' ≤ uint.Z σ.prev.index' + (σ.ents.length : Int)) →
+  -- (2026-11-29) `newRaft`'s: a stored commit below the base is raised to it (`committedAfter`)
+  (HsEmpty hs ∨ uint.Z hs.Commit' ≤ uint.Z σ.prev.index' + (σ.ents.length : Int)) →
   (cv.Applied' = W64 0 ∨ uint.Z σ.prev.index' ≤ uint.Z cv.Applied' ∧
     uint.Z cv.Applied' ≤ uint.Z (committedAfter σ.prev hs)) →
   restoreM csm.VotersOutgoing' csm.Voters' csm.Learners' csm.LearnersNext' csm.AutoLeave' =
@@ -127,8 +127,9 @@ abbrev NewRawNode.spec : Prop :=
   -- (step 5) in place of `TraceLoggerOk cv.TraceLogger'`: a traced node is fresh
   (γ.reTrace ≠ none → BootFresh σ hs csm) →
   -- (2026-11-24, the lifetime law) the attachment's term floor (`StorNames.t0`) at most the loaded
-  -- term (`LifeOk`; `RestartNode`: the stored term, `StartNode`: `0`)
-  uint.Z sn.t0 ≤ uint.Z hs.Term' →
+  -- term (`LifeOk`; `RestartNode`: the stored term, `StartNode`: `0`; 2026-11-30, S0: the term
+  -- `newRaft` restarts at, `raisedTerm`, `RestartNode`'s durable term)
+  uint.Z sn.t0 ≤ uint.Z (raisedTerm (plogLast σ.prev σ.ents) hs) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3 ∗ c ↦ cv ∗ isLogger lok ∗ R ∗
       (□ {{ R }} (App (Val #(methods si.ty go!"FirstIndex" si.v)) (Val #()))
          {{ RET (PairV #(W64 (uint.nat σ.prev.index' + 1)) #interface.nil); R }}) ∗
@@ -144,7 +145,10 @@ abbrev NewRawNode.spec : Prop :=
   {{ (rn : Loc) (err : GoInterface), RET (PairV #rn #err);
       R' ∗ trNoCut γ.reTrace (interface.ok si) ∗
       ∃ (s : NState) (r : Loc),
-        rawNodeAt rn r cv.ID' si cs' cv.StepDownOnRemoval' cv.PreVote' hs σ cv.Applied' s ∗
+        -- (2026-11-30) at the hard state with `newRaft`'s term raise (`raisedHs`: the stored one
+        -- when the stored log's last term is at most its term, `raisedHs_noop`)
+        rawNodeAt rn r cv.ID' si cs' cv.StepDownOnRemoval' cv.PreVote'
+          (raisedHs (plogLast σ.prev σ.ents) hs) σ cv.Applied' s cv.AsyncStorageWrites' ∗
         ⌜err = interface.nil⌝ ∗
         ⌜s.logst.sn = sn ∧ s.gh.sn = sn ∧ s.gh.tr = γ.reTrace ∧ s.cq = cv.CheckQuorum'⌝ ∗
         trCapB γ.reTrace γ r cv.ID' (bootCfg vs) false (bootPhase vs cv.ID') (bootAt vs cv.ID' 2) }}

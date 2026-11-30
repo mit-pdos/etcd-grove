@@ -47,11 +47,14 @@ boot log. Go evidence: `examples/etcd/restart1` and `examples/etcd/restartN` (`T
 build it again on its data directory through this branch.
 
 **Commit within the last index** (C1 of the review of 2026-11-28, after walfiles-fold): Go's restart read and
-`σ` agree only for WALs whose every saved `HardState` has commit ≤ the last index (otherwise
-`Save(hs{T1,C1}, ents 1..6)`, `SaveSnapshot(3)`, `Save(hs{T1,C4}, [])`, `SaveSnapshot(4)` gives `σ` no entries,
-Go `[5 6]`). `walFiles` carries it (`walCommitLeFrom`, walcommitle 2026-11-28): every `Save` requires
-`WalSaveCommitLe`, which raft's node driver supplies from raft's `committed ≤ lastIndex` in every `Ready`
-(`notes/axiom-review/bootstrap-restart-commitle.md`), so it is no longer a condition of this axiom. -/
+`σ` agree only for WALs whose reader's fold (the records `ReadAll` keeps, from the start) has its commit ≤ its
+last index at every prefix (otherwise `Save(hs{T1,C1}, ents 1..6)`, `SaveSnapshot(3)`, `Save(hs{T1,C4}, [])`,
+`SaveSnapshot(4)` gives `σ` no entries, Go `[5 6]`). The precondition carries it: `walFilesC`'s `walCommitLe Hs`
+(R3-31, 2026-11-29, approved by coordinator-E on #50), which excludes that history, and with it the reviewer's
+variant with a dangling `SaveSnapshot(20@2)` inserted before `Save(C4)` (`/shared/tmp/r3-review/review.md` F1, Go
+test `TestR3EagerCommitLe`), which the eager fold's `walCommitLeFrom walFresh Hs`, the condition until then,
+admitted. The callers prove it from the durability invariant's `HistReadOk` (the stop at the whole history, a
+crash at its prefix), so it is a condition of this axiom that every caller discharges. -/
 axiom bootstrap.wp_proofRestart : bootstrap.specRestart (GF := GF) (hG := hG)
 
 end proof

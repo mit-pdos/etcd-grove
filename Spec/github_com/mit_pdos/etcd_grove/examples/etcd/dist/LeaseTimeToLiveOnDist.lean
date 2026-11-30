@@ -21,7 +21,7 @@ namespace authd
 open Iris Iris.BI Net client go_etcd_io.etcd.api.v3 go_etcd_io.etcd.server.v3.etcdserver
 
 section spec
-variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt] [HasExt reflectExt]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
@@ -55,7 +55,7 @@ the fork's readability claim below.
 **Strengthened before approval** (F7 S5, 2026-11-26, the lead's approval #50 06:35Z; needs a fresh review: done, `f9-auth-combined-review.md`, SOUND): `leaseCheckD`'s binding is `P = some info.Username'` (`requireAuthInfo`'s condition), no longer `userOk P`; the no-keys arm's `principalOf cfg = some info.Username'` is now implied by it (kept, redundant).
 
 **The reply's keys** (F7 fork, 2026-11-26, SPECULATIVE: branch `etcd-safe-f7-fork/2026-11-26` only, approved there by
-the lead and the coordinator, pending Upamanyu's decision; review `notes/axiom-review/f7fork-ttl-dist-keys.md`):
+the lead and the coordinator, pending the project lead's decision; review `notes/axiom-review/f7fork-ttl-dist-keys.md`):
 with attached keys, the reply's `Keys` (`ks`, read-only: the client's `LeaseTimeToLiveResponse` holds the decoded
 `pb` response's slice, `lease.go:257`, which protobuf-go decodes into fresh copies, `consumeBytesSlice`) are the
 byte lists `kss`, each readable (`IsRangePermitted(k, [])`, `permVerdictFrom`) by the caller's principal at

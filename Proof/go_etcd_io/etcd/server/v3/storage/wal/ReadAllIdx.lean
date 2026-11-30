@@ -27,7 +27,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace WalFs
 
-open Fs WalEnc
+open Fs WalEnc go_etcd_io.raft.v3
 
 section pure
 variable [GooseExts]
@@ -125,6 +125,7 @@ def lastEntF (x : Nat) (o : WalOp) : Nat :=
   match o with
   | .save _ es => (es.getLast?.map (fun e => uint.nat e.Index')).getD x
   | .snap _ _ => x
+  | .drop _ => x
 
 theorem walLastIdx_eq (P : WalHist) :
     walLastIdx P = max (P.foldl lastEntF 0) (walMaxSnapIdx P) := rfl
@@ -164,6 +165,9 @@ theorem entG_opDs {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (o : WalOp) 
   | snap m al =>
     simp only [opDs, List.foldl_cons, List.foldl_nil, lastEntF]
     unfold entG; rw [if_neg (by simp [entryType, stateType, snapshotType, metadataType, crcType])]
+  | drop h =>
+    simp only [opDs, List.foldl_cons, List.foldl_nil, lastEntF]
+    unfold entG; rw [if_neg (by simp [entryType, snapDropType])]
 
 theorem entG_hdr (M : WalMarshal) (U : WalUnmarshal) (md : List w8) (first : Bool) (P : WalHist)
     (v : Nat) : (segHdrDs M md first P).foldl (entG U) v = v := by
@@ -235,7 +239,8 @@ theorem snapMax_le : ∀ (P : WalHist) (x X : Nat), x ≤ X →
     (∀ m al, WalOpG.snap m al ∈ P → uint.nat m.Index' ≤ X) →
     P.foldl (fun x o => match o with
       | .save _ _ => x
-      | .snap m _ => max x (uint.nat m.Index')) x ≤ X
+      | .snap m _ => max x (uint.nat m.Index')
+      | .drop _ => x) x ≤ X
   | [], _, _, h, _ => h
   | o :: P, x, X, h, hm => by
     simp only [List.foldl_cons]
@@ -243,6 +248,7 @@ theorem snapMax_le : ∀ (P : WalHist) (x X : Nat), x ≤ X →
     cases o with
     | save _ _ => exact h
     | snap m al => exact Nat.max_le.2 ⟨h, hm m al (List.mem_cons_self ..)⟩
+    | drop _ => exact h
 
 theorem walMaxSnapIdx_append (P Q : WalHist) (X : Nat) (hP : walMaxSnapIdx P ≤ X)
     (hQ : ∀ m al, WalOpG.snap m al ∈ Q → uint.nat m.Index' ≤ X) : walMaxSnapIdx (P ++ Q) ≤ X := by
@@ -255,7 +261,8 @@ snapshot index seen by the fold. -/
 private theorem snapMax_ge : ∀ (P : WalHist) (x : Nat),
     let y := P.foldl (fun n op => match op with
       | .save _ _ => n
-      | .snap m _ => max n (uint.nat m.Index')) x
+      | .snap m _ => max n (uint.nat m.Index')
+      | .drop _ => n) x
     x ≤ y ∧ ∀ m al, WalOpG.snap m al ∈ P → uint.nat m.Index' ≤ y
   | [], _ => ⟨Nat.le_refl _, by simp⟩
   | op :: P, x => by
@@ -269,6 +276,9 @@ private theorem snapMax_ge : ∀ (P : WalHist) (x : Nat),
       rcases List.mem_cons.1 h with h | h
       · cases h; exact Nat.le_trans (Nat.le_max_right ..) hx
       · exact hm _ _ h
+    | drop hs =>
+      obtain ⟨hx, hm⟩ := snapMax_ge P x
+      exact ⟨hx, fun m al h => hm m al (by simpa using h)⟩
 
 /-- With the current cut naming rule, every snapshot in the skipped prefix is
 strictly below the index used for `Open`. Legacy segment names can violate
@@ -284,10 +294,11 @@ theorem readAll_prefix_snap_lt {I : WalHist} {k start : Nat}
 chosen by `ValidSnapshotEntries` survives in the suffix. Index zero can also
 be the creation header, which a read starting at the first segment sees. -/
 theorem readAll_selected_start {I : WalHist} {k cut : Nat} {s : w64 × w64}
-    (hs : walNewestPair (walValidSnaps I cut) = some s)
+    (hs : walNewestPair (walValidSnaps I cut) = some s) (hck : cut ≤ k)
     (hb : k = 0 ∨ walLastIdx (I.take k) < uint.nat s.1) :
     (k = 0 ∧ cut = 0 ∧ s = (W64 0, W64 0)) ∨
-      ∃ m al, WalOpG.snap m al ∈ I.drop k ∧ (m.Index', m.Term') = s := by
+      ∃ m al, WalOpG.snap m al ∈ walLive (I.drop k) ∧ (m.Index', m.Term') = s ∧
+        uint.nat m.Index' ≤ uint.nat (walLastHS I).Commit' := by
   have hm := walNewestPair_mem hs
   unfold walValidSnaps at hm
   rcases List.mem_append.1 hm with h | h
@@ -299,19 +310,28 @@ theorem readAll_selected_start {I : WalHist} {k cut : Nat} {s : w64 × w64}
   · obtain ⟨op, hop, hp⟩ := List.mem_filterMap.1 h
     cases op with
     | save hs es => cases hp
+    | drop hs => cases hp
     | snap m al =>
       change (if uint.nat m.Index' ≤ uint.nat (walLastHS I).Commit' then some (m.Index', m.Term') else none) = some s at hp
       split at hp
-      · have he := Option.some.inj hp
-        have hall : WalOpG.snap m al ∈ I := List.mem_of_mem_drop hop
-        refine Or.inr ⟨m, al, ?_, he⟩
-        rcases hb with rfl | hb
-        · simpa using hall
-        rw [← List.take_append_drop k I] at hall
-        rcases List.mem_append.1 hall with hpre | hpost
-        · have ha := readAll_prefix_snap_lt hb hpre
-          rw [← he] at ha
-          exact absurd ha (Nat.lt_irrefl _)
+      · next hmc =>
+        have he := Option.some.inj hp
+        refine Or.inr ⟨m, al, ?_, he, hmc⟩
+        have e : I.drop cut = (I.drop cut).take (k - cut) ++ I.drop k := by
+          conv => lhs; rw [← List.take_append_drop (k - cut) (I.drop cut)]
+          rw [List.drop_drop]; congr 2; omega
+        rw [e, walLive_append] at hop
+        rcases List.mem_append.1 hop with hpre | hpost
+        · have hpre' := walLiveP_mem hpre
+          rcases hb with rfl | hb
+          · have : cut = 0 := by omega
+            subst this; simp at hpre'
+          · have hx : (I.drop cut).take (k - cut) = (I.take k).drop cut := by
+              rw [List.take_drop, Nat.add_sub_cancel' hck]
+            rw [hx] at hpre'
+            have ha := readAll_prefix_snap_lt hb (List.mem_of_mem_drop hpre')
+            rw [← he] at ha
+            exact absurd ha (Nat.lt_irrefl _)
         · exact hpost
       · cases hp
 
@@ -421,6 +441,8 @@ theorem readAll_idxD {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md : Lis
             · simp only [List.mem_singleton] at h; subst h; exact absurd ht (by simp [entryType, stateType, snapshotType, metadataType, crcType])
         | snap m al =>
           simp only [opDs, List.mem_singleton] at h; subst h; exact absurd ht (by simp [entryType, stateType, snapshotType, metadataType, crcType])
+        | drop hd =>
+          simp only [opDs, List.mem_singleton] at h; subst h; exact absurd ht (by simp [entryType, snapDropType])
     · intro td htd ht p hp
       rw [← hD] at htd
       rcases segsDs_mem M md first P Ss td htd with h | ⟨hs, h⟩ | ⟨o, ho, h⟩
@@ -454,37 +476,112 @@ theorem readAll_idxD {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M) (md : Lis
           have : uint.nat m.Index' < 2 ^ 64 := (show uint.nat m.Index' < 2 ^ 64 from m.Index'.isLt)
           simp only
           omega
+        | drop hd =>
+          simp only [opDs, List.mem_singleton] at h; subst h; exact absurd ht (by simp [snapshotType, snapDropType])
 
-private theorem raStep_keeps_match {U : WalUnmarshal} {s : w64 × w64} {st st' : RAState}
-    {td : w64 × List w8} (h : raStep U s st td = .ok st') (hm : st.matched = true) :
-    st'.matched = true := by
+theorem raSnap_sets_match {s : w64 × w64} {st st' : RAState} {p : w64 × w64}
+    (h : raSnap s st p = .ok st') (h0 : st.matched = false) (h1 : st'.matched = true) : p.1 = s.1 := by
+  simp only [raSnap] at h
+  by_cases hp : p.1 = s.1
+  · exact hp
+  · rw [if_neg hp] at h; cases h; simp [h0] at h1
+
+/-- Only a snapshot record of the start's index sets `match`. -/
+theorem raStep_sets_match {U : WalUnmarshal} {s : w64 × w64} {st st' : RAState} {td : w64 × List w8}
+    (h : raStep U s st td = .ok st') (h0 : st.matched = false) (h1 : st'.matched = true) :
+    td.1 = snapshotType ∧ ∃ p, U.decSnap td.2 = some p ∧ p.1 = s.1 := by
   unfold raStep at h
-  repeat' first | split at h | contradiction
-  all_goals cases h <;> first | exact hm | rfl
+  by_cases ha : td.1 = entryType
+  · rw [if_pos ha] at h
+    split at h
+    · cases h
+    · split at h
+      · cases h
+      · next st2 h2 => cases h; rw [(raEnt_keep h2).2.2.1, h0] at h1; cases h1
+  rw [if_neg ha] at h
+  by_cases hb : td.1 = stateType
+  · rw [if_pos hb] at h
+    split at h
+    · cases h
+    · cases h; unfold raSt at h1; split at h1 <;> simp [h0] at h1
+  rw [if_neg hb] at h
+  by_cases hc : td.1 = metadataType
+  · rw [if_pos hc] at h
+    split at h
+    · split at h
+      · cases h; rw [h0] at h1; cases h1
+      · cases h
+    · cases h; simp [h0] at h1
+  rw [if_neg hc] at h
+  by_cases hd : td.1 = crcType
+  · rw [if_pos hd] at h; cases h; rw [h0] at h1; cases h1
+  rw [if_neg hd] at h
+  by_cases he : td.1 = snapshotType
+  · rw [if_pos he] at h
+    split at h
+    · cases h
+    · next p hp => exact ⟨he, p, hp, raSnap_sets_match h h0 h1⟩
+  rw [if_neg he] at h
+  by_cases hf : td.1 = snapDropType
+  · rw [if_pos hf] at h
+    split at h
+    · cases h
+    · simp only [raDrop] at h
+      repeat' split at h
+      all_goals cases h
+      all_goals simp [h0] at h1
+  rw [if_neg hf] at h; cases h
 
-/-- A successful read through a matching record remembers that match until EOF. -/
-theorem raFold_match {U : WalUnmarshal} {s : w64 × w64} (ds : List (w64 × List w8))
-    {st0 st : RAState} (hf : ds.foldlM (raStep U s) st0 = .ok st)
-    (hm : st0.matched = true ∨ ∃ bytes, (snapshotType, bytes) ∈ ds ∧ U.decSnap bytes = some s) :
-    st.matched = true := by
-  induction ds generalizing st0 with
-  | nil =>
-    simp only [List.foldlM_nil, pure, Except.pure, Except.ok.injEq] at hf
-    subst st; simpa using hm
-  | cons td ds ih =>
-    simp only [List.foldlM_cons, bind, Except.bind] at hf
-    cases h : raStep U s st0 td with
-    | error e => rw [h] at hf; cases hf
-    | ok st1 =>
-      rw [h] at hf
-      apply ih hf
-      rcases hm with hm | ⟨bytes, hb, hd⟩
-      · exact Or.inl (raStep_keeps_match h hm)
-      rcases List.mem_cons.1 hb with ht | hb
-      · subst td
-        simp [raStep, snapshotType, entryType, stateType, metadataType, crcType, hd] at h
-        subst st1; exact Or.inl rfl
-      · exact Or.inr ⟨bytes, hb, hd⟩
+/-- (R3-38) **The pending drop does not depend on the read's position** (the contract's §9, review
+(2b)): a read from a position `k` at or before `Open`'s at the newest valid pair `s` sees, before `k`,
+only snapshot records below `s`'s index (a cut names its next file above every snapshot record before
+it, wal.go:1266-1272), so none above the commit. -/
+theorem walNeedsDropFrom_open (I : WalHist) (k : Nat) (s : w64 × w64) :
+    k ≤ walOpenPos I s.1 → some s = walNewestPair (walValidSnaps I k) → ¬ walHasMaxIdx I →
+    walNeedsDropFrom I k = walNeedsDrop I := by
+  intro hk hs hnm
+  obtain ⟨hc, -⟩ := validSnaps_bounds hs
+  rcases Nat.eq_zero_or_pos k with rfl | hk0
+  · rfl
+  -- the last file start named at most `s.1` is at or after `k`
+  have hnb : k ≤ walNameBound I (uint.nat s.1) false := Nat.le_trans hk (Nat.min_le_right _ _)
+  unfold walNameBound at hnb
+  rw [if_neg hnm] at hnb
+  have aux : ∀ (l : List Nat), 0 < k → k ≤ l.getLast?.getD 0 → ∃ b ∈ l, k ≤ b := by
+    intro l h1 h2
+    cases h : l.getLast? with
+    | none => rw [h] at h2; simp at h2; omega
+    | some b => rw [h] at h2; exact ⟨b, List.mem_of_getLast? h, h2⟩
+  obtain ⟨b, hbm, hnb⟩ := aux _ hk0 hnb
+  rw [List.mem_filter] at hbm
+  have hbl : walLastIdx (I.take b) + 1 ≤ uint.nat s.1 := by have h2 := hbm.2; simp at h2; exact h2.2
+  -- every snapshot record before `k` is below `s.1`, so not above the commit
+  have hpre : ∀ o ∈ (I.take k).reverse, snapAboveB (uint.nat (walLastHS I).Commit') o = false := by
+    intro o ho
+    cases o with
+    | snap m al =>
+      have hm : WalOpG.snap m al ∈ I.take b := by
+        rw [List.mem_reverse] at ho
+        have : I.take k = (I.take b).take k := by rw [List.take_take, Nat.min_eq_left hnb]
+        rw [this] at ho; exact List.mem_of_mem_take ho
+      have := readAll_prefix_snap_lt (I := I) (k := b) (start := uint.nat s.1) (by omega) hm
+      simp only [snapAboveB, decide_eq_false_iff_not]; omega
+    | _ => rfl
+  have key : ∀ (A Bl : WalHist) (q pr : WalOp → Bool), (∀ o ∈ Bl, pr o = false) →
+      ((A ++ Bl).takeWhile q).any pr = (A.takeWhile q).any pr := by
+    intro A Bl q pr hB
+    induction A with
+    | nil =>
+      simp only [List.nil_append, List.takeWhile_nil, List.any_nil, List.any_eq_false]
+      intro o ho; simp [hB o ((List.takeWhile_sublist q).subset ho)]
+    | cons a A ih =>
+      simp only [List.cons_append, List.takeWhile_cons]
+      split
+      · simp only [List.any_cons, ih]
+      · rfl
+  have hrev : I.reverse = (I.drop k).reverse ++ (I.take k).reverse := by
+    rw [← List.reverse_append, List.take_append_drop]
+  rw [walNeedsDrop, walNeedsDropFrom_eq, walNeedsDropFrom_eq, List.drop_zero, hrev, key _ _ _ _ hpre]
 
 /-- **A matched start has its snapshot record among those read** (`raStep`'s only `matched := true`). -/
 theorem raStep_matched (U : WalUnmarshal) (s : w64 × w64) :
@@ -502,36 +599,7 @@ theorem raStep_matched (U : WalUnmarshal) (s : w64 × w64) :
       rw [hst] at h
       by_cases hm : st1.matched = true
       · -- the step set it
-        refine ⟨td, List.mem_cons_self .., ?_⟩
-        unfold raStep at hst
-        split at hst
-        · split at hst
-          · cases hst
-          · split at hst
-            · cases hst
-            · cases hst; simp [h0] at hm
-        · split at hst
-          · split at hst
-            · cases hst
-            · cases hst; simp [h0] at hm
-          · split at hst
-            · split at hst
-              · split at hst
-                · cases hst; simp [h0] at hm
-                · cases hst
-              · cases hst; simp [h0] at hm
-            · split at hst
-              · cases hst; simp [h0] at hm
-              · split at hst
-                · rename_i hts
-                  split at hst
-                  · cases hst
-                  · rename_i p hp
-                    split at hst
-                    · rename_i hps
-                      exact ⟨hts, p, hp, hps⟩
-                    · cases hst; simp [h0] at hm
-                · cases hst
+        exact ⟨td, List.mem_cons_self .., raStep_sets_match hst h0 hm⟩
       · obtain ⟨td', h', rest⟩ := raStep_matched U s L st1 st h (by simpa using hm) h1
         exact ⟨td', List.mem_cons_of_mem _ h', rest⟩
 
@@ -606,7 +674,8 @@ theorem readAll_idx {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmarsh
     omega
 
 /-- A read of all the filename-selected segments of a WAL written with the
-current naming rule matches the requested valid snapshot before EOF. -/
+current naming rule matches the requested valid snapshot before EOF (the commits monotone: a live
+record of the start, `walLive`, is read and not dropped). -/
 theorem readAll_eof_matched {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr)
     {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
     (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (kk : Nat) (g : SegG)
@@ -615,18 +684,23 @@ theorem readAll_eof_matched {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : Wa
     {acc : List WalRec} (hacc : (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)).drop
       (recsOfSegs C Mr d.metadata ((segsOf (histM d) lay.cuts).take (lay.first + kk))).length = acc)
     {st : RAState} (hf : (acc.map (fun r => (r.typ, r.data))).foldlM (raStep U s) raInit = .ok st)
-    (hs : walNewestPair (walValidSnaps (histM d) d.cut) = some s) : st.matched = true := by
-  apply raFold_match _ hf
-  right
+    (hs : walNewestPair (walValidSnaps (histM d) d.cut) = some s)
+    (hmono : cmonoFrom hsZero (histM d)) : st.matched = true := by
   have hkk : kk < lay.segs.length := (List.getElem?_eq_some_iff.1 hg).1
   obtain ⟨hcp, hlt, hfl⟩ := hab.cuts
+  obtain ⟨hcut, -⟩ := hab.cut
   have hle : ∀ b ∈ lay.cuts, b ≤ (histM d).length := fun b hb => cut_le_length (hcp b hb)
   have hp : lay.first + kk ≤ lay.cuts.length := by omega
+  have hck : d.cut ≤ segStart lay.cuts (lay.first + kk) := by
+    rw [hcut]; exact segStart_mono hlt (by omega) hp
   have hk := length_flatten_take_segsOf (I := histM d) hlt hle hp
   have hflat : (segsOf (histM d) lay.cuts).flatten = histM d :=
     segsOf_flatten _ _ (hlt.imp Nat.le_of_lt) hle
+  have hNo : normFrom hsZero (histM d) = histM d := normFrom_idem _ _
+  obtain ⟨hc, hbd⟩ := validSnaps_bounds hs.symm
   generalize hSs : segsOf (histM d) lay.cuts = Ss at hk hflat hacc
-  generalize hpp : lay.first + kk = p at hk hp hacc
+  generalize hpp : lay.first + kk = p at hk hp hacc hck
+  have hne : Ss ≠ [] := by rintro rfl; simp [segsOf] at hSs
   rcases Nat.eq_zero_or_pos p with h0 | h0
   · subst h0
     have hmap : acc.map (fun r => (r.typ, r.data)) = (segsDs Mr d.metadata true [] Ss).flatten := by
@@ -634,21 +708,29 @@ theorem readAll_eof_matched {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : Wa
       simp only [List.take_zero]
       have e0 : (recsOfSegs C Mr d.metadata []).length = 0 := rfl
       rw [e0, List.drop_zero, recsOfSegs_map]
-    rw [hmap]
-    rcases readAll_selected_start (k := 0) hs (Or.inl rfl) with ⟨-, -, rfl⟩ | ⟨m, al, hm, he⟩
-    · refine ⟨Mr.snap0, ?_, hU.snap0⟩
-      cases Ss with
-      | nil => simp [segsOf] at hSs
-      | cons S Ss => simp [segsDs, segHdrDs, hdrDs]
-    · refine ⟨Mr.encSnap m al, snap_mem_segsDs Mr d.metadata true [] Ss m al ?_, ?_⟩
-      · simpa [hflat] using hm
-      · rw [hU.snap m al, he]
+    rw [hmap] at hf
+    have hk0 : segStart lay.cuts 0 = 0 := rfl
+    rw [hk0] at hck
+    obtain ⟨st0, hu, -, hh0, he0, -, hm0, hm0', -, hf'⟩ :=
+      raStep_zero U Mr hU d.metadata s Ss (by rw [hflat]; exact hNo) hne hf
+    obtain ⟨-, -, -, -, hmt⟩ := goOps_read (σ0 := ⟨hsZero, none, entryID.mk s.2 s.1, []⟩) hc hu
+      he0.symm hh0.symm rfl (fun h0 => by rw [hm0 h0]; simp) (by rw [hh0, hflat]; exact hmono)
+      (by rw [hflat]; intro m al hm hmc; exact hbd m al (walLive_drop_mono hck hm) hmc) hf'
+    rw [hmt]
+    rcases readAll_selected_start (k := 0) hs hck (Or.inl rfl) with ⟨-, -, rfl⟩ | ⟨m, al, hm, he, hmc⟩
+    · rw [hm0' rfl rfl]
+    · rw [List.drop_zero] at hm
+      simp only [Bool.or_eq_true, List.any_eq_true]
+      right
+      refine ⟨WalOpG.snap m al, List.mem_filter.2 ⟨by rw [hflat]; exact hm, by simp [walKeep, hmc]⟩, ?_⟩
+      have h1 : m.Index' = s.1 := by rw [← he]
+      simp [snapAt, h1]
   · have hpre : Ss.take p ≠ [] := by
       intro h
       rw [List.take_eq_nil_iff] at h
       rcases h with h | h
       · omega
-      · subst h; simp [segsOf] at hSs
+      · exact hne h
     have hmap : acc.map (fun r => (r.typ, r.data)) =
         (segsDs Mr d.metadata false (Ss.take p).flatten (Ss.drop p)).flatten := by
       rw [← hacc]
@@ -659,18 +741,133 @@ theorem readAll_eof_matched {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : Wa
       rw [← hflat, ← List.flatten_append, List.take_append_drop]
     have hP : (Ss.take p).flatten = (histM d).take (segStart lay.cuts p) := by
       rw [← hk, hI, List.take_left]
+    have hD : (Ss.drop p).flatten = (histM d).drop (segStart lay.cuts p) := by
+      rw [← hk, hI, List.drop_left]
     obtain ⟨sq, ix, hname, hix, hbound⟩ := hab.nameBound kk g hg
     rw [hpp] at hbound
     have hb := hbound h0
     have hi := hsel sq ix hname hix
     have hb' : walLastIdx ((histM d).take (segStart lay.cuts p)) < uint.nat s.1 := by omega
-    rcases readAll_selected_start hs (Or.inr hb') with ⟨-, -, he⟩ | ⟨m, al, hm, he⟩
+    rcases readAll_selected_start hs hck (Or.inr hb') with ⟨-, -, he⟩ | ⟨m, al, hm, he, hmc⟩
     · rw [he] at hb'; simp at hb'
-    · rw [hmap]
-      refine ⟨Mr.encSnap m al, snap_mem_segsDs Mr d.metadata false _ _ m al ?_, ?_⟩
-      · rw [← hk, hI, List.drop_left] at hm
-        exact hm
-      · rw [hU.snap m al, he]
+    rw [hmap, raStep_segs U Mr hU s d.metadata (Ss.drop p) (Ss.take p).flatten raInit
+      (fun h0 => by cases h0) (Or.inr ⟨rfl, rfl⟩) (Or.inl rfl)
+      (normFrom_suffix_fix (by rw [← List.flatten_append, List.take_append_drop, hflat]; exact hNo))] at hf
+    have hDne : Ss.drop p ≠ [] := by
+      intro h1; rw [← hD, h1] at hm; simp [walLive] at hm
+    rw [if_neg hDne] at hf
+    have hcm := cmonoFrom_suffix hmono (segStart lay.cuts p)
+    rw [← hP, ← hD] at hcm
+    obtain ⟨-, -, -, -, hmt⟩ := goOps_read
+      (σ0 := ⟨walLastHS (Ss.take p).flatten, none, entryID.mk s.2 s.1, []⟩) hc rfl rfl rfl rfl
+      (fun h0 => by cases h0) hcm
+      (by rw [hD]; intro m al hm hmc; exact hbd m al (walLive_drop_mono hck hm) hmc) hf
+    rw [hmt]
+    simp only [Bool.or_eq_true, List.any_eq_true]
+    right
+    refine ⟨WalOpG.snap m al, List.mem_filter.2 ⟨by rw [hD]; exact hm, by simp [walKeep, hmc]⟩, ?_⟩
+    have h1 : m.Index' = s.1 := by rw [← he]
+    simp [snapAt, h1]
+
+/-- (R3-38) **The drop `ReadAll` leaves pending** (wal.go:850-854: `match && snapSinceDrop >
+state.Commit`, `match` holding): after the read of the WAL's records from its segment `kk`, a snapshot
+record above the last commit after the last drop record, from the read's position, which is the whole
+history's (`walNeedsDropFrom_open`). -/
+theorem readAll_drop {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnmarshal} (hU : U.Ok Mr)
+    {d : WalDur} {lay : WalLay} {ents : Ents} (hab : WalAbsD C Mr d lay ents) (kk : Nat) (g : SegG)
+    (hg : lay.segs[kk]? = some g) (s : w64 × w64)
+    (hsel : ∀ sq ix, g.name = walFileName sq ix → ix < 2 ^ 64 → ix ≤ uint.nat s.1)
+    {acc : List WalRec} (hacc : (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)).drop
+      (recsOfSegs C Mr d.metadata ((segsOf (histM d) lay.cuts).take (lay.first + kk))).length = acc)
+    {st : RAState} (hf : (acc.map (fun r => (r.typ, r.data))).foldlM (raStep U s) raInit = .ok st)
+    (hs : walNewestPair (walValidSnaps (histM d) d.cut) = some s)
+    (hpos : segStart lay.cuts (lay.first + kk) ≤ walOpenPos (histM d) s.1)
+    (hnmx : ¬ walHasMaxIdx (histM d)) :
+    st.hs = walLastHS (histM d) ∧
+      decide (uint.nat st.hs.Commit' < uint.nat st.ssd) = walNeedsDrop (histM d) := by
+  have hkk : kk < lay.segs.length := (List.getElem?_eq_some_iff.1 hg).1
+  obtain ⟨hcp, hlt, hfl⟩ := hab.cuts
+  obtain ⟨hcut, -⟩ := hab.cut
+  have hle : ∀ b ∈ lay.cuts, b ≤ (histM d).length := fun b hb => cut_le_length (hcp b hb)
+  have hp : lay.first + kk ≤ lay.cuts.length := by omega
+  have hck : d.cut ≤ segStart lay.cuts (lay.first + kk) := by
+    rw [hcut]; exact segStart_mono hlt (by omega) hp
+  have hk := length_flatten_take_segsOf (I := histM d) hlt hle hp
+  have hflat : (segsOf (histM d) lay.cuts).flatten = histM d :=
+    segsOf_flatten _ _ (hlt.imp Nat.le_of_lt) hle
+  have hNo : normFrom hsZero (histM d) = histM d := normFrom_idem _ _
+  generalize hSs : segsOf (histM d) lay.cuts = Ss at hk hflat hacc
+  generalize hpp : lay.first + kk = p at hk hp hacc hck hpos
+  have hne : Ss ≠ [] := by rintro rfl; simp [segsOf] at hSs
+  rcases Nat.eq_zero_or_pos p with h0 | h0
+  · subst h0
+    have hmap : acc.map (fun r => (r.typ, r.data)) = (segsDs Mr d.metadata true [] Ss).flatten := by
+      rw [← hacc]
+      simp only [List.take_zero]
+      have e0 : (recsOfSegs C Mr d.metadata []).length = 0 := rfl
+      rw [e0, List.drop_zero, recsOfSegs_map]
+    rw [hmap] at hf
+    obtain ⟨st0, -, -, hh0, -, -, -, -, hss0, hf'⟩ :=
+      raStep_zero U Mr hU d.metadata s Ss (by rw [hflat]; exact hNo) hne hf
+    have hhs : st.hs = walLastHS (histM d) := by
+      rw [(goOps_hs hf').1, hh0, hflat, walLastHS_eq_foldl]
+    refine ⟨hhs, ?_⟩
+    rw [goOps_ssd hf', hss0, hflat, hhs]
+    exact ssd_needs (histM d) 0
+  · have hpre : Ss.take p ≠ [] := by
+      intro h
+      rw [List.take_eq_nil_iff] at h
+      rcases h with h | h
+      · omega
+      · exact hne h
+    have hmap : acc.map (fun r => (r.typ, r.data)) =
+        (segsDs Mr d.metadata false (Ss.take p).flatten (Ss.drop p)).flatten := by
+      rw [← hacc]
+      have := recsOfSegs_drop_map C Mr d.metadata hpre (Ss.drop p)
+      rw [List.take_append_drop] at this
+      exact this
+    have hI : histM d = (Ss.take p).flatten ++ (Ss.drop p).flatten := by
+      rw [← hflat, ← List.flatten_append, List.take_append_drop]
+    have hP : (Ss.take p).flatten = (histM d).take (segStart lay.cuts p) := by
+      rw [← hk, hI, List.take_left]
+    have hD : (Ss.drop p).flatten = (histM d).drop (segStart lay.cuts p) := by
+      rw [← hk, hI, List.drop_left]
+    obtain ⟨sq, ix, hname, hix, hbound⟩ := hab.nameBound kk g hg
+    rw [hpp] at hbound
+    have hb := hbound h0
+    have hi := hsel sq ix hname hix
+    have hb' : walLastIdx ((histM d).take (segStart lay.cuts p)) < uint.nat s.1 := by omega
+    rcases readAll_selected_start hs hck (Or.inr hb') with ⟨-, -, he⟩ | ⟨m, al, hm, he, hmc⟩
+    · rw [he] at hb'; simp at hb'
+    rw [hmap, raStep_segs U Mr hU s d.metadata (Ss.drop p) (Ss.take p).flatten raInit
+      (fun h0 => by cases h0) (Or.inr ⟨rfl, rfl⟩) (Or.inl rfl)
+      (normFrom_suffix_fix (by rw [← List.flatten_append, List.take_append_drop, hflat]; exact hNo))] at hf
+    have hDne : Ss.drop p ≠ [] := by
+      intro h1; rw [← hD, h1] at hm; simp [walLive] at hm
+    rw [if_neg hDne] at hf
+    have hhs : st.hs = walLastHS (histM d) := by
+      rw [(goOps_hs hf).1, walLastHS_eq_foldl, walLastHS_eq_foldl, hI, List.foldl_append]
+    refine ⟨hhs, ?_⟩
+    rw [goOps_ssd hf, hD, hhs]
+    show decide (_ < uint.nat (((histM d).drop (segStart lay.cuts p)).foldl ssdStep (W64 0))) = _
+    rw [ssd_needs]
+    have hk0 : segStart lay.cuts p ≠ 0 := by
+      intro h1
+      obtain ⟨q, hq⟩ : ∃ q, p = q + 1 := ⟨p - 1, by omega⟩
+      have hq' : q < lay.cuts.length := by omega
+      rw [hq, segStart_succ hq'] at h1
+      have := hab.cutPos _ (List.getElem_mem hq')
+      omega
+    apply walNeedsDropFrom_open _ _ s hpos _ hnmx
+    obtain ⟨l1, hl1⟩ := walValidSnaps_suffix (histM d) hck hk0
+    rw [hl1] at hs
+    symm
+    apply walNewestPair_suffix hs (x := (m.Index', m.Term')) _ (by rw [he])
+    unfold walValidSnaps
+    rw [if_neg hk0, List.nil_append]
+    apply List.mem_filterMap.2 ⟨WalOpG.snap m al, hm, ?_⟩
+    simp only
+    rw [if_pos hmc]
 
 end pure
 

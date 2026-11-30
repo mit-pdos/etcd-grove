@@ -115,10 +115,10 @@ func (r *Replica) persist() {
 	r.dmu.Unlock()
 }
 
-// run handles the node's Readys, as kvdurable's Replica.run does: install the snapshot, if any
-// (in the storage and its image, then as the replicated state: install); save the hard state
-// and append the entries (in both); write the image to the file if raft needs it durable, and
-// send the messages; note the read states; apply the committed entries in order (a
+// run handles the node's Readys, as kvdurable's Replica.run does: install the snapshot, if any,
+// save the hard state and append the entries (in the storage and its image), and write the file
+// if raft needs it durable, all in one hold of dmu (saveReady); install the snapshot as the
+// replicated state (install); send the messages; note the read states; apply the committed entries in order (a
 // configuration change to the node, Node.ApplyConfChange, before the Advance that acknowledges
 // it); answer the reads whose index is applied; Advance. A Ready whose entries would take the
 // log past maxIndex stops the loop (it does not happen).
@@ -130,6 +130,19 @@ func (r *Replica) persist() {
 // index is written one time in two; one that changes nothing is not written. Sending here is
 // handing the messages to the transport (send), which writes them to the network from other
 // goroutines: a message may reach its target after a later write of this replica, or never.
+//
+// How a Ready is written (split.go): it is applied to the storage and written to the file in one
+// hold of dmu (saveReady), so that the snapshotter's writes never come between a Ready's writes. A
+// Ready that keeps the term and the vote (splitAllowed) is written split, in etcd's order, as
+// several whole images of the file: its snapshot alone (with the hard state before it, and no
+// entries above it), then its entries in random whole-entry chunks, then all its entries (still
+// with the hard state before it), then the image with its hard state, each step taken only when
+// raft's proof covers the partial image (snapSplit, entsSplit) or the step adds something. A crash
+// between them keeps a prefix. A Ready that changes the term or the vote is written atomically, as
+// the one image. Exercised: a snapshot written apart from its entries and hard state, torn
+// whole-entry prefixes of a Ready's entries, the entries apart from the hard state. Not exercised:
+// a term or vote change torn from its entries (which can make raft panic after the restart), and a
+// torn record within an entry.
 //
 // Snapshots and compaction are asked of the snapshot goroutine (request), as in kvdurable. It
 // returns when the incarnation stops (stop), between two Readys.
@@ -163,20 +176,9 @@ func (r *Replica) run(send func([]*pb.Message), snapIndex uint64, hs *pb.HardSta
 		}
 		changed := !raft.IsEmptyHardState(rd.HardState)
 		sync := snap || len(rd.Entries) != 0 || (changed && raft.MustSync(rd.HardState, hs, 0))
-		r.dmu.Lock()
-		if snap {
-			r.storage.ApplySnapshot(rd.Snapshot)
-		}
+		prev := hs
 		if changed {
-			r.storage.SetHardState(rd.HardState)
 			hs = rd.HardState
-		}
-		r.storage.Append(rd.Entries)
-		r.dmu.Unlock()
-		if snap {
-			r.install(rd.Snapshot.GetMetadata(), kv, ops)
-			snapIndex = rd.Snapshot.GetMetadata().GetIndex()
-			rafted = snapIndex
 		}
 		write := sync
 		if !sync && changed {
@@ -186,13 +188,24 @@ func (r *Replica) run(send func([]*pb.Message), snapIndex uint64, hs *pb.HardSta
 				r.stats.add(StCommitUnwritten)
 			}
 		}
+		split := splitAllowed(hs, prev)
 		first := lead && sync && oneIn(2)
 		if first {
 			r.stats.add(StLeaderSentFirst)
 			send(rd.Messages)
 		}
-		if write {
-			r.persist()
+		// the Ready applied to the storage and written, in one hold of dmu (saveReady)
+		r.dmu.Lock()
+		imgs := r.storage.saveReady(snap, rd.Snapshot, changed, rd.HardState, rd.Entries, write, split, r.stats)
+		for _, b := range imgs {
+			durable.Write(r.file, string(b))
+			r.stats.add(StFileWrites)
+		}
+		r.dmu.Unlock()
+		if snap {
+			r.install(rd.Snapshot.GetMetadata(), kv, ops)
+			snapIndex = rd.Snapshot.GetMetadata().GetIndex()
+			rafted = snapIndex
 		}
 		if !first {
 			send(rd.Messages)

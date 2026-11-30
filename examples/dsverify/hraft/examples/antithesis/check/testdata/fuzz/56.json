@@ -1,0 +1,1 @@
+{"src": "traces/cuts.ndjson.gz", "a": 4698, "mid": ["{\"boot\":\"1794758495991417255\",\"commit\":242,\"e\":\"fsm.apply\",\"entry\":{\"term\":5,\"type\":\"command\",\"value\":\"000000000000006d00000000000000fb\"},\"index\":104,\"k\":4698,\"node\":\"raft2\",\"seq\":79}"], "b": 4698, "c": 4997, "n": 4699, "op": "dup"}

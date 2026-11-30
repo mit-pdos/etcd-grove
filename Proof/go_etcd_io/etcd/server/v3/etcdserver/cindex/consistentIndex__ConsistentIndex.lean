@@ -30,8 +30,8 @@ theorem consistentIndex.ConsistentIndex.wp_proof
     (hS : consistentIndex.SetConsistentIndex.spec (GF := GF) (hG := hG))
     (hR : schema.ReadConsistentIndex.spec (GF := GF) (hG := hG)) :
     consistentIndex.ConsistentIndex.spec (GF := GF) (hG := hG) := by
-  intro ci γ P b rtm E View
-  wp_start as ⟨#Hci, Hown, Hrtm, #Hbe⟩
+  intro ci γ P b rtm E View RT BL
+  wp_start as ⟨#Hci, Hown, Hrtm, #Hbe, HRT⟩
   ihave #Hsync : isPkgInit (PROP := IProp GF) pkg_id.sync $$ []
   · iPkgInit
   ihave #Hatomic : isPkgInit (PROP := IProp GF) pkg_id.sync.atomic $$ []
@@ -44,7 +44,7 @@ theorem consistentIndex.ConsistentIndex.wp_proof
   icases Hci with ⟨#Hinv, #Hmu, #Hpmu⟩
   (try wp_auto)
   -- the fast read: the first linearization point
-  wp_apply_core sync.atomic.wp_LoadUint64 $$ [] [HΦ Hown Hrtm ci defer «$res0»]
+  wp_apply_core sync.atomic.wp_LoadUint64 $$ [] [HΦ Hown Hrtm HRT ci defer «$res0»]
   · iPkgInit
   iinv Hinv with Hi Hclose
   imod HΦ with ⟨%k, Hk, HΦ⟩
@@ -67,7 +67,7 @@ theorem consistentIndex.ConsistentIndex.wp_proof
     have hk : k ≠ W64 0 := by intro h; subst h; simp at Hif
     simp only [hk, ↓reduceIte]
     (try wp_auto)
-    iapply HΦ $$ Hown Hrtm
+    iapply HΦ $$ Hown Hrtm HRT
   -- k = 0: load the index from the backend, under the mutex
   have hk : k = W64 0 := by word
   subst hk
@@ -83,16 +83,16 @@ theorem consistentIndex.ConsistentIndex.wp_proof
   icases Hbe with ⟨%bi, %Hbi, #HReadTx⟩
   subst Hbi
   dsimp only
-  wp_apply HReadTx as %rt #Hrt
+  wp_apply HReadTx as %rt ⟨#Hrt, -⟩
   (try wp_auto)
-  wp_apply_core (hR rt E View) $$ [] [HΦ Hown Hrtm Hb1 Hlocked defer ci «$res0»]
-  · iframe Hsch Hrt
+  wp_apply_core (hR rt E View RT) $$ [HRT] [HΦ Hown Hrtm Hb1 Hlocked defer ci «$res0»]
+  · iframe Hsch Hrt HRT
   iapply readCIAU_wand $$ HΦ
-  iintro %m Hm
+  iintro %m Hm HRT
   icases Hm with ⟨#HPm, Hm⟩
   (try wp_auto)
   -- the store: the second linearization point
-  wp_apply_core (hS ci γ P m.1 m.2 rtm) $$ [Hrtm] [Hm Hown Hb1 Hlocked defer v «$res0»]
+  wp_apply_core (hS ci γ P m.1 m.2 rtm) $$ [Hrtm] [Hm Hown HRT Hb1 Hlocked defer v «$res0»]
   · iframe Hpkg Hrtm; iunfold isCI; iframe Hinv Hmu Hpmu HPm
   imod Hm with ⟨%k', Hk', Hm⟩
   imodintro
@@ -105,7 +105,7 @@ theorem consistentIndex.ConsistentIndex.wp_proof
   (try wp_auto)
   wp_apply sync.Mutex.wp_Unlock $$ [$Hmu $Hlocked Hb1]
   · inext; iunfold ciLockInv; iexists (GoInterface.ok bi); iexact Hb1
-  iapply Hm $$ [Hown] Hrtm
+  iapply Hm $$ [Hown] Hrtm HRT
   iunfold ciOwner
   iexact Hown
 

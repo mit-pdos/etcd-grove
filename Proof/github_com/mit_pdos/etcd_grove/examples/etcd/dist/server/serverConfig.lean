@@ -4,7 +4,8 @@ counterpart); etcd-dist N5 (`notes/etcd-dist-plan.md` §19). The initial cluster
 `c.Cluster` (read-only), with the whole context as the loop's invariant (`wp_for`): after `j` iterations its keys
 are the names of the first `j` entries, each slice (persisted) the one peer URL of its entry, which is `iuP`'s since
 the names are distinct (`iuP_at`, `name_fresh`); then `mode`, the two URL slice literals, the feature gate, the
-`ServerConfig` literal and the `if c.Auth` field stores, whose value is `memberCfg`'s.
+`ServerConfig` literal (the simple token provider in it, with auth on or off, since no-mode N3's milestone 2), whose
+value is `memberCfg`'s.
 -/
 module
 
@@ -182,21 +183,19 @@ theorem serverConfig.wp_proof
     -- the feature gate
     wp_apply wp_FG as %fgp ⟨%Hfgp, #Hfg, #Hfgc, #Hflc⟩
     (try wp_auto)
-    -- `if c.Auth`
-    cases ha : cv.Auth'
-    all_goals (
-      (try wp_auto)
-      iapply HΦ
-      iexists pm, M, _, _, fgp
-      isplitr
-      · ipureintro
-        refine ⟨?_, Hfgp, Hdom⟩
-        simp only [memberCfg, ha, hr, ↓reduceIte, Bool.false_eq_true]
-        rfl
-      iframe Hpm Hsls
-      isplitr; · iExactEq Hpu; rfl
-      isplitr; · iExactEq Hcu; rfl
-      iframe Hfg Hfgc Hflc))
+    -- the literal
+    (try wp_auto)
+    iapply HΦ
+    iexists pm, M, _, _, fgp
+    isplitr
+    · ipureintro
+      refine ⟨?_, Hfgp, Hdom⟩
+      simp only [memberCfg, hr, ↓reduceIte]
+      rfl
+    iframe Hpm Hsls
+    isplitr; · iExactEq Hpu; rfl
+    isplitr; · iExactEq Hcu; rfl
+    iframe Hfg Hfgc Hflc)
 
 end proof
 

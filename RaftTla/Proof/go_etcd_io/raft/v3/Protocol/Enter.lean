@@ -356,7 +356,7 @@ theorem acksInF_virt (γ : RaftNames) (id : w64) (W : DurMaps) :
     | ack T i =>
       iunfold promJust at Hj1
       ihave #Hn := Hj1 $$ []
-      · iapply durFrags_mono γ id V W HleV $$ Hf
+      · iapply durFrags_campFrags; iapply durFrags_mono γ id V W HleV $$ Hf
       iunfold promNeed at Hn
       rw [show (V.add (.ack T i)).acks = <[(T, i) := ()]> V.acks from rfl]
       iapply (BigSepM.bigSepM_insert_elim (Φ := fun (k : w64 × w64) (_ : Unit) =>
@@ -528,55 +528,28 @@ theorem cut_durPers (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (
   · rw [Ht, ← HF]; iexact Hclink
   · ipureintro; right; rw [Ht]; exact Hset
 
-/-- (2026-11-02, stage II (p)) `durI1` reads only the state's base and entries, and the commit. -/
-theorem durI1_congr (γ : RaftNames) {S S' : RaftState} {c c' : w64} (hb : S'.base = S.base)
-    (he : S'.ents = S.ents) (hc : c' = c) : durI1 (GF := GF) γ S c ⊢ durI1 γ S' c' := by
-  unfold durI1; rw [hb, he, hc]
-
 /-- (2026-11-02, stage II (p)) `ConfI1` is monotone in the commit. -/
 theorem ConfI1.mono {l : List EntryM} {c c' : Nat} (H : ConfI1 l c) (h : c ≤ c') : ConfI1 l c' :=
   fun k1 k2 e1 e2 hlt h1 h2 c1 c2 => Nat.lt_of_lt_of_le (H k1 k2 e1 e2 hlt h1 h2 c1 c2) h
 
-/-- (2026-11-02, stage II (p)) **`durI1` of a state whose full log is `F`** (`DurFull`), from I1 of
-`F` and `F`'s records: every full prefix of the state's base with records is `F`'s
-(`FullOk_unique`). -/
-theorem durI1_of_full (γ : RaftNames) (S : RaftState) (F : List EntryM) (c : w64) :
-    DurFull S F → (γ.reDyn.isSome = true → ConfI1 F (uint.nat c)) →
-    ⊢ logRecs (GF := GF) γ base0 F -∗ durI1 γ S c := by
-  intro Hdf HI
-  iintro #HrF
-  unfold durI1
-  iintro !> %fp %Hfp #Hr
-  obtain ⟨He, Hfo⟩ := Hdf
-  ihave #Ht := logRecs_take γ F (uint.nat S.base.index') $$ HrF
-  icases FullOk_unique γ S.base fp _ Hfp Hfo $$ Hr Ht with %Hfe
-  ipureintro
-  rw [Hfe, He, List.take_append_drop]
-  exact HI
-
 variable [CrashGS GF] in
-/-- (2026-11-02, stage II (p)) **I1 at a restart**: the durable half's I1 at `S.wcommit`
-(`durI1`), re-based at a base `b` within `S`'s log, at a commit `c ≥ S.wcommit` (`ConfI1.mono`);
-and the re-based log is `S`'s full log (`DurFull`). -/
-theorem durI1_rebase (γ : RaftNames) (id : w64) (S : RaftState) (Ed : DurMaps) (b : entryID)
-    (c : w64) :
+/-- (2026-11-02, stage II (p)) **The restarted log is `S`'s full log** (`DurFull`), re-based at a base
+`b` within `S`'s log. (2026-11-29, #64: until then `durI1_rebase`, also I1 at the restart's commit,
+from the durable half's at `S.wcommit`; a restart needs no I1 since the campaign guard of the
+upstream stale-configuration fix.) -/
+theorem durFull_rebase (γ : RaftNames) (id : w64) (S : RaftState) (Ed : DurMaps) (b : entryID) :
     uint.Z S.base.index' ≤ uint.Z b.index' → plogTermAt S.base S.ents b.index' = some b.term' →
-    uint.nat S.wcommit ≤ uint.nat c →
-    ⊢ durPers (GF := GF) γ id S Ed -∗ durI1 γ S S.wcommit -∗
-      □ ∀ fp, ⌜FullOk b fp⌝ -∗ logRecs γ base0 fp -∗
-        ⌜DurFull S (fp ++ S.entsFrom b) ∧
-          (γ.reDyn.isSome = true → ConfI1 (fp ++ S.entsFrom b) (uint.nat c))⌝ := by
-  intro Hb1 Hbt Hwc
-  iintro #Hd #HI
+    ⊢ durPers (GF := GF) γ id S Ed -∗
+      □ ∀ fp, ⌜FullOk b fp⌝ -∗ logRecs γ base0 fp -∗ ⌜DurFull S (fp ++ S.entsFrom b)⌝ := by
+  intro Hb1 Hbt
+  iintro #Hd
   unfold durPers
   icases Hd with ⟨%kd, %fp0, %Hp, #HrS, -, #Hfp0, -⟩
   obtain ⟨-, -, -, -, HfullS, HwfS, -⟩ := Hp
   have HwfF : PlogWf base0 (fp0 ++ S.ents) := full_wf _ _ _ HfullS HwfS
-  iunfold durI1 at HI
-  ihave %HI0 := HI $$ %fp0 %HfullS Hfp0
   have Hbt' : plogTermAt base0 (fp0 ++ S.ents) b.index' = some b.term' := by
     rw [full_term_at _ _ _ _ HfullS Hb1]; exact Hbt
-  generalize HF : fp0 ++ S.ents = F at HwfF Hbt' HI0
+  generalize HF : fp0 ++ S.ents = F at HwfF Hbt'
   ihave #HrF : logRecs γ base0 F $$ []
   · rw [← HF]; iapply logRecs_full γ S.base fp0 S.ents HfullS $$ Hfp0 HrS
   have HbZ := uint_Z_nonneg b.index'
@@ -597,7 +570,7 @@ theorem durI1_rebase (γ : RaftNames) (id : w64) (S : RaftState) (Ed : DurMaps) 
   rw [Hfe, ← Hdrop, List.take_append_drop]
   have hbn := uint_nat_eq S.base.index'
   have Hn0 : uint.nat S.base.index' = fp0.length := by omega
-  refine ⟨⟨?_, ?_⟩, fun hd => (HI0 hd).mono Hwc⟩
+  refine ⟨?_, ?_⟩
   · rw [← HF, Hn0, List.drop_left]
   · rw [← HF, Hn0, List.take_left]
     exact HfullS
@@ -710,8 +683,8 @@ drained to `o'`, its messages `out` with their read credits and tickets, and the
 the last cut queued in generation `g`'s free slot, as a batch entering `S'` -- the cut state's term,
 vote and commit, its full log (`DurFull`, given the node's full prefix `fp`) -- with the node's
 virtual maps `W`, behind whose fragments the drained messages' facts are. -/
-theorem ownRaftGhost_cut (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {md : Bool}
-    (x : CrashNames) (q : Qp) (g : Nat) (S' : RaftState) (o' out : List Msg) :
+theorem ownRaftGhost_cutQ (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {md : Bool}
+    (x : CrashNames) (q : Qp) (g n : Nat) (S' : RaftState) (o' out : List Msg) :
     ↑(slotN γ id) ⊆ E → ↑(crashNs γ id) ⊆ E →
     (o' ++ out).Perm s.outbox →
     S'.term = s.term → S'.vote = s.vote → S'.commit = s.commit →
@@ -721,15 +694,13 @@ theorem ownRaftGhost_cut (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {
     -- `Advance`)
     uint.Z S'.base.index' ≤ uint.Z s.commit → (∀ m ∈ o', m.dst = id) →
     ⊢ (□ ∀ fp, ⌜FullOk s.base fp⌝ -∗ logRecs (GF := GF) γ base0 fp -∗ ⌜DurFull S' (fp ++ s.log)⌝) -∗
-      -- (2026-11-02, stage II (p)) I1 of the batch's log at its commit
-      durI1 γ S' S'.commit -∗
-      notCrashed -∗ genView γ id x q g -∗ slotFree γ id g -∗ ownRaftGhost γ id s md ={E}=∗
-      notCrashed ∗ genView γ id x q g ∗ ∃ W, pendBatch γ id g S' W ∗
+      notCrashed -∗ genView γ id x q g -∗ slotTail γ id g n -∗ ownRaftGhost γ id s md ={E}=∗
+      notCrashed ∗ genView γ id x q g ∗ ∃ W, pendBatchAt γ id g n S' W ∗ slotTail γ id g (n + 1) ∗
         ownRaftGhost γ id { s with outbox := o' } md ∗
         ([∗list] m ∈ out, □ (durFrags γ id W -∗ isMessage γ m)) ∗
         rdCred γ (rdCount s.outbox - rdCount o') ∗ msgsTks γ out := by
   intro HE HC Hp Ht Hv Hc Hbc Hself
-  iintro #Hdf #HI1 Hnc Hlive Hfree Hown
+  iintro #Hdf Hnc Hlive Hfree Hown
   iunfold ownRaftGhost at Hown
   icases Hown with ⟨%γs, %V, %πc, %kl, H⟩
   iNamed H
@@ -774,61 +745,58 @@ theorem ownRaftGhost_cut (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {
   ihave Hlg := ownLogGhost_cutClose γ id s kl V πc $$ Hlg
   -- the slot: the batch queued in the free generation (2026-11-21: the slot's half of the
   -- virtual maps and the whole generation in the crash invariant, read and set through the views)
-  iunfold slotFree at Hfree
+  iunfold slotTail at Hfree
   icases Hfree with ⟨%γs2, %H2, Hfr⟩
   rw [Hsname] at H2; cases H2
   ihave #Hsi := Hslot
   iunfold slotInv at Hsi
   iinv Hsi with H Hclose
   iunfold slotBody at H
-  icases H with ⟨%γs', %E0, %g0, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai, >Hv0, >Hg0, >Hq, >%Hdom, >%Hcur, >%Hb⟩
+  icases H with ⟨%γs', %E0, %g0, %hd, %Q, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai, #>Hav, >Hv0, >Hg0, >Hq,
+    >%Hok⟩
   rw [Hsname] at Hγs'; cases Hγs'
-  imod crash_virt_set (E \ ↑(slotN γ id)) γ id x q g g0 γs V (virtQ E0 (Mq !! g0))
+  imod crash_virt_set (E \ ↑(slotN γ id)) γ id x q g g0 γs V (virtL E0 Q)
       (virt V (cutClose V πc s.term)) Hsname
       (crashNs_diff_slot E γ id HC) $$ Hnc Hlive Hvirt Hv0 Hg0
     with ⟨Hnc, Hlive, Hvirt, Hv0, Hg0, %Heqs⟩
   obtain ⟨Hgg, HV⟩ := Heqs
   subst Hgg
-  icombine Hq Hfr gives %HMq
-  have HMq' : Mq !! g = some none := HMq
-  rw [HMq'] at HV
-  simp only [virtQ] at HV
   subst HV
-  -- the batch's durable invariants (the acknowledgements' leaders: the entered ones' from the
+  icombine Hq Hfr gives %HMq
+  have HMq' : Mq !! (g, n) = some SlotEnt.free := HMq
+  obtain ⟨Hok1, Hch⟩ := Hok
+  obtain ⟨Hfr1, Hok'⟩ := Hok1.cut HMq'
+    ((S', virt (virtL E0 Q) (cutClose (virtL E0 Q) πc s.term), virtL E0 Q) : RaftBatch)
+  -- the batch's durable invariants (the acknowledgements' leaders: the virtual maps' from the
   -- slot, the pending ones' from their justifications)
-  ihave #HaiW := acksInF_virt γ id (virt V (cutClose V πc s.term)) (cutClose V πc s.term) V Hfresh'
-    (DurLe_refl _) $$ Hpend' []
-  · imodintro; iintro -; iexact Hai
-  icases cut_durPers γ id s kl (virt V (cutClose V πc s.term)) S' Ht Hv Hc Hbc Hhist'
-    (cutClose_set V πc s.term) $$ Hdf Hlead Hlg HaiW
+  ihave #HaiW := acksInF_virt γ id (virt (virtL E0 Q) (cutClose (virtL E0 Q) πc s.term))
+    (cutClose (virtL E0 Q) πc s.term) (virtL E0 Q) Hfresh' (DurLe_refl _) $$ Hpend' []
+  · imodintro; iintro #Hf; iapply Hav
+    iapply durFrags_mono γ id _ _ (DurLe_virt _ (cutClose (virtL E0 Q) πc s.term) Hfresh') $$ Hf
+  icases cut_durPers γ id s kl (virt (virtL E0 Q) (cutClose (virtL E0 Q) πc s.term)) S' Ht Hv Hc Hbc
+    Hhist' (cutClose_set (virtL E0 Q) πc s.term) $$ Hdf Hlead Hlg HaiW
     with ⟨Hlg, #Hdp⟩
-  imod ghost_map_update (some ((S', virt V (cutClose V πc s.term), V) : RaftBatch)) $$ Hq Hfr
-    with ⟨Hq, Hpf⟩
+  imod ghost_map_update (SlotEnt.queued ((S', virt (virtL E0 Q) (cutClose (virtL E0 Q) πc s.term),
+      virtL E0 Q) : RaftBatch)) $$ Hq Hfr with ⟨Hq, Hpf⟩
+  imod ghost_map_insert (g, n + 1) SlotEnt.free (by exact Hfr1) $$ Hq with ⟨Hq, Htl⟩
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
     unfold slotBody
-    iexists γs, V, g, Mq.insert g (some ((S', virt V (cutClose V πc s.term), V) : RaftBatch))
-    have Hl0 : (Mq.insert g (some ((S', virt V (cutClose V πc s.term), V) : RaftBatch))) !! g =
-        some (some ((S', virt V (cutClose V πc s.term), V) : RaftBatch)) := GMap.lookup_insert _ _ _
-    rw [Hl0]
-    simp only [virtQ]
-    iframe Hsh0 Hfr0 Hai Hv0 Hg0 Hq
+    iexists γs, E0, g, hd,
+      Q ++ [((S', virt (virtL E0 Q) (cutClose (virtL E0 Q) πc s.term), virtL E0 Q) : RaftBatch)],
+      ((Mq.insert (g, n) (SlotEnt.queued ((S', virt (virtL E0 Q) (cutClose (virtL E0 Q) πc s.term),
+        virtL E0 Q) : RaftBatch))).insert (g, n + 1) SlotEnt.free)
+    rw [virtL_snoc]
+    iframe Hsh0 Hfr0 Hai HaiW Hv0 Hg0 Hq
     ipureintro
-    refine ⟨Hsname, ?_, rfl, fun b hb => ?_⟩
-    · intro k hk
-      by_cases hkg : k = g
-      · omega
-      · have : (Mq.insert g (some ((S', virt V (cutClose V πc s.term), V) : RaftBatch))) !! k =
-            Mq !! k := GMap.lookup_insert_ne _ _ (Ne.symm hkg)
-        rw [this] at hk
-        exact Hdom k hk
-    · cases hb; exact ⟨rfl, DurLe_virt V _ Hfresh'⟩
-  ihave #Houtw' : ([∗list] m ∈ out, □ (durFrags (GF := GF) γ id (virt V (cutClose V πc s.term)) -∗
-      isMessage γ m)) $$ []
+    exact ⟨Hsname, Hok', QChain_snoc _ _ _ Hch rfl
+      (DurLe_virt _ (cutClose (virtL E0 Q) πc s.term) Hfresh')⟩
+  ihave #Houtw' : ([∗list] m ∈ out, □ (durFrags (GF := GF) γ id
+      (virt (virtL E0 Q) (cutClose (virtL E0 Q) πc s.term)) -∗ isMessage γ m)) $$ []
   · iapply BigSepL.bigSepL_forall_elim
     iintro %k %m %Hk
     ihave #Hm := BigSepL.bigSepL_lookup (Φ := fun _ m =>
-      iprop(□ (durFrags (GF := GF) γ id (virt V πc) -∗ isMessage γ m))) Hk $$ Houtw
+      iprop(□ (durFrags (GF := GF) γ id (virt (virtL E0 Q) πc) -∗ isMessage γ m))) Hk $$ Houtw
     imodintro
     iintro #Hf
     iapply Hm
@@ -836,19 +804,21 @@ theorem ownRaftGhost_cut (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {
   imodintro
   iframe Hnc
   isplitl [Hlive]; · iexact Hlive
-  iexists virt V (cutClose V πc s.term)
+  iexists virt (virtL E0 Q) (cutClose (virtL E0 Q) πc s.term)
   iframe Hcr Htk Houtw'
   isplitl [Hpf]
-  · unfold pendBatch
-    iexists γs, V
+  · unfold pendBatchAt
+    iexists γs, virtL E0 Q
     iframe Hpf
     isplitr; · ipureintro; exact Hsname
     unfold batchOk
-    iexists cutClose V πc s.term
-    iframe Hpend' Hdp HI1
+    iexists cutClose (virtL E0 Q) πc s.term
+    iframe Hpend' Hdp
     ipureintro; exact ⟨rfl, Hfresh'⟩
-  iapply ownRaftGhost_intro γ id _ γs (virt V (cutClose V πc s.term)) [] kl Hsname Hidnz Hmode
-    (PromsFresh_nil _)
+  isplitl [Htl]
+  · unfold slotTail; iexists γs; iframe Htl; ipureintro; exact Hsname
+  iapply ownRaftGhost_intro γ id _ γs (virt (virtL E0 Q) (cutClose (virtL E0 Q) πc s.term)) [] kl
+    Hsname Hidnz Hmode (PromsFresh_nil _)
     $$ Hslot Hvirt [] [] [] [] [] [Hlg] [] [] [] [Hlcm] [Hrd]
   · unfold promsJust; iapply (BigSepL.bigSepL_nil).2; iempintro
   · ipureintro; rw [virt_nil]; exact Hhist'
@@ -866,6 +836,35 @@ theorem ownRaftGhost_cut (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {
   · rw [show lcmOwn (GF := GF) γ id { s with outbox := o' } = lcmOwn γ id s from rfl]
     iexact Hlcm
   · iexact Hrd
+
+variable [CrashGS GF] in
+/-- **The cut**, in a free generation (the synchronous client's): `ownRaftGhost_cutQ` with the
+queue empty before and after it but for the batch. -/
+theorem ownRaftGhost_cut (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {md : Bool}
+    (x : CrashNames) (q : Qp) (g : Nat) (S' : RaftState) (o' out : List Msg) :
+    ↑(slotN γ id) ⊆ E → ↑(crashNs γ id) ⊆ E →
+    (o' ++ out).Perm s.outbox →
+    S'.term = s.term → S'.vote = s.vote → S'.commit = s.commit →
+    uint.Z S'.base.index' ≤ uint.Z s.commit → (∀ m ∈ o', m.dst = id) →
+    ⊢ (□ ∀ fp, ⌜FullOk s.base fp⌝ -∗ logRecs (GF := GF) γ base0 fp -∗ ⌜DurFull S' (fp ++ s.log)⌝) -∗
+      notCrashed -∗ genView γ id x q g -∗ slotFree γ id g -∗ ownRaftGhost γ id s md ={E}=∗
+      notCrashed ∗ genView γ id x q g ∗ ∃ W, pendBatch γ id g S' W ∗
+        ownRaftGhost γ id { s with outbox := o' } md ∗
+        ([∗list] m ∈ out, □ (durFrags γ id W -∗ isMessage γ m)) ∗
+        rdCred γ (rdCount s.outbox - rdCount o') ∗ msgsTks γ out := by
+  intro HE HC Hp Ht Hv Hc Hbc Hself
+  iintro #Hdf Hnc Hlive Hfree Hown
+  unfold slotFree
+  icases Hfree with ⟨%n, Htl, #Hhd⟩
+  imod ownRaftGhost_cutQ E γ id s x q g n S' o' out HE HC Hp Ht Hv Hc Hbc Hself
+    $$ Hdf Hnc Hlive Htl Hown with ⟨Hnc, Hlive, %W, Hpb, Htl, Hown, Hout, Hcr, Htk⟩
+  imodintro
+  iframe Hnc Hlive
+  iexists W
+  iframe Hown Hout Hcr Htk
+  unfold pendBatch
+  iexists n
+  iframe Hpb Hhd Htl
 
 /-! ### Entering a batch: minting its promises (stage II helpers) -/
 
@@ -912,6 +911,16 @@ theorem AcksEvs_add (X : DurMaps) (p : Prom) : AcksEvs X → AcksEvs (X.add p) :
       · cases Hm
     | camp T F k => exact Hv T' d' F' Hm
     | close T => exact Hv T' d' F' Hm
+
+/-- (2026-11-30, #66/#67 S0) The acknowledgements of the maps under a pending list without any
+(`durPersR`'s): `AcksEvs` of the virtual maps gives it of the maps. -/
+theorem AcksEvs_of_virt (X : DurMaps) (π : List Prom) :
+    (∀ p ∈ π, p.isAck = false) → AcksEvs (virt X π) →
+    (∀ T d F, Aev.vote T d F ∈ X.evs → (X.voted !! T).isSome) → AcksEvs X := by
+  intro Hna H Hvv
+  refine ⟨fun t i Hi => ?_, Hvv⟩
+  have Hv := H.1 t i ((virt_evs_prefix X π).subset Hi)
+  rwa [virt_acks_noAck X π Hna] at Hv
 
 theorem EvSorted_prefix (L1 L2 : List Aev) : L1 <+: L2 → EvSorted L2 → EvSorted L1 := by
   intro Hp H p1 p2 e1 e2 Hlt H1 H2
@@ -975,7 +984,8 @@ theorem mint_one (Em : CoPset) (γ : RaftNames) (id : w64) (X : DurMaps) (p : Pr
   intro HlE Hfresh Hae Hsort
   iintro #Hci Hsh #Hfr #Hj
   iunfold promJust at Hj
-  ihave #Hneed := Hj $$ Hfr
+  ihave #Hneed := Hj $$ []
+  · iapply durFrags_campFrags $$ Hfr
   unfold durShares
   icases Hsh with ⟨%γv, %γa, %γc, %γl, %γe, %Hn, Hv, Ha, Hc, Hl, He⟩
   obtain ⟨Hγv, Hγa, Hγc, Hγl, Hγe⟩ := Hn
@@ -1176,35 +1186,40 @@ variable [CrashGS GF] in
 against the slot's by `Hag`, from a resource `R`. In `raft_enter`, `R` is the live generation's view
 with the crash token; in `raft_crash_enter`, the slot's generation itself, out of the arm's crash
 invariant. -/
-theorem raft_enter_core (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (g : Nat)
+theorem raft_enter_core (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (g n : Nat)
     (S' : RaftState) (W : DurMaps) (R : IProp GF)
     (HsE : (↑(slotN γ id) : CoPset) ⊆ E) (HlE : (↑(raftLogN γ) : CoPset) ⊆ E \ ↑(slotN γ id))
     (Hag : ∀ (γs : SlotNames) (g0 : Nat), γ.reSlot !! id = some γs →
       ⊢ R -∗ ghostVar γs.2.2 (1 : Qp).half g0 ={E \ ↑(slotN γ id)}=∗
-        R ∗ ghostVar γs.2.2 (1 : Qp).half g0 ∗ ⌜g = g0⌝)
-    (HwS : S'.wcommit = S'.commit ∨ (S'.wcommit = S.wcommit ∧ S'.base = S.base ∧ S'.ents = S.ents)) :
-    ⊢ R -∗ ownDurGhost (GF := GF) γ id S -∗ pendBatch γ id g S' W ={E}=∗
-      R ∗ ownDurGhost γ id S' ∗ slotFree γ id g ∗ durFrags γ id W := by
-  iintro HR Hdur Hpend
+        R ∗ ghostVar γs.2.2 (1 : Qp).half g0 ∗ ⌜g = g0⌝) :
+    ⊢ R -∗ ownDurGhost (GF := GF) γ id S -∗ pendBatchAt γ id g n S' W -∗ slotHeadW γ id g n ={E}=∗
+      R ∗ ownDurGhost γ id S' ∗ slotHeadW γ id g (n + 1) ∗ durFrags γ id W := by
+  iintro HR Hdur Hpend #Hhd
   unfold ownDurGhost
-  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv, #HI1⟩
-  iunfold pendBatch at Hpend
+  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv⟩
+  iunfold pendBatchAt at Hpend
   icases Hpend with ⟨%γs, %Ep, %Hγs, Hpf, #Hbo⟩
   ihave #Hsi := Hsinv
   iunfold slotInv at Hsi
   iinv Hsi with H Hclose
   iunfold slotBody at H
-  icases H with ⟨%γs', %E0, %g0, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, >Hv0, >Hg0, >Hq, >%Hdom, >%Hcur, >%Hb⟩
+  icases H with ⟨%γs', %E0, %g0, %hd, %Q, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, #>Hav, >Hv0, >Hg0, >Hq,
+    >%Hok⟩
   rw [Hγs] at Hγs'; cases Hγs'
   imod Hag γs g0 Hγs $$ HR Hg0 with ⟨HR, Hg0, %Hgg⟩
   subst Hgg
   icombine Hq Hpf gives %HMq
-  have HMq' : Mq !! g = some (some ((S', W, Ep) : RaftBatch)) := HMq
-  obtain ⟨HEp, -⟩ := Hb _ HMq'
-  simp only at HEp
+  have HMq' : Mq !! (g, n) = some (SlotEnt.queued ((S', W, Ep) : RaftBatch)) := HMq
+  icases slotHeadW_lookup γ id γs g n Mq Hγs $$ Hq Hhd with ⟨Hq, %Hh⟩
+  obtain ⟨Hok1, Hch⟩ := Hok
+  obtain ⟨Hnh, Q', HQ⟩ := Hok1.queued_head HMq' Hh
+  subst HQ
+  rw [← Hnh] at Hok1
+  have Hch' : Ep = E0 ∧ DurLe E0 W ∧ QChain W Q' := Hch
+  obtain ⟨HEp, -, HchQ⟩ := Hch'
   subst Ep
   iunfold batchOk at Hbo
-  icases Hbo with ⟨%π, %Hπ, #Hj, #Hdp', #HI1'⟩
+  icases Hbo with ⟨%π, %Hπ, #Hj, #Hdp'⟩
   obtain ⟨HW, Hfresh⟩ := Hπ
   simp only at HW Hfresh
   icases durShares_agree γ id _ _ E0 E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
@@ -1224,52 +1239,39 @@ theorem raft_enter_core (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState)
   rw [← HW]
   ihave #HaiW' := HaiW $$ HfrW
   icases (durShares_combine γ id W).2 $$ Hsh with ⟨Hsh0, Hsh1⟩
-  imod ghost_map_update (none : Option RaftBatch) $$ Hq Hpf with ⟨Hq, Hfree⟩
-  have HvQ : virtQ E0 (Mq !! g) = W := by rw [HMq']; rfl
-  rw [HvQ]
+  imod ghost_map_update SlotEnt.entered $$ Hq Hpf with ⟨Hq, Hent⟩
+  imod ghostMapElem_persist $$ Hent with #Hent
+  rw [show virtL E0 (((S', W, E0) : RaftBatch) :: Q') = virtL W Q' from rfl]
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
     unfold slotBody
-    iexists γs, W, g, Mq.insert g none
-    have Hl0 : (Mq.insert g (none : Option RaftBatch)) !! g = some none := GMap.lookup_insert _ _ _
-    rw [Hl0]
-    simp only [virtQ]
-    iframe Hsh0 HfrW HaiW' Hv0 Hg0 Hq
+    iexists γs, W, g, n + 1, Q', Mq.insert (g, n) SlotEnt.entered
+    iframe Hsh0 HfrW HaiW' Hav Hv0 Hg0 Hq
     ipureintro
-    refine ⟨Hγs, ?_, rfl, fun b hb => by cases hb⟩
-    intro k hk
-    by_cases hkg : k = g
-    · omega
-    · have : (Mq.insert g (none : Option RaftBatch)) !! k = Mq !! k :=
-        GMap.lookup_insert_ne _ _ (Ne.symm hkg)
-      rw [this] at hk
-      exact Hdom k hk
+    exact ⟨Hγs, Hok1.enter, HchQ⟩
   imodintro
   iframe HR
   isplitl [Hsh1]
   · iexists W; iframe Hsh1 Hdp' Hsinv
-    rcases HwS with hw | ⟨hw, hb, he⟩
-    · iapply durI1_congr γ rfl rfl hw $$ HI1'
-    · iapply durI1_congr γ hb he hw $$ HI1
-  isplitl [Hfree]
-  · unfold slotFree; iexists γs; iframe Hfree; ipureintro; exact Hγs
+  isplitr
+  · unfold slotHeadW; iright; iexists γs; rw [Nat.add_sub_cancel]; iframe Hent; ipureintro; exact Hγs
   iexact HfrW
 
 variable [CrashGS GF] in
-/-- **Entering a batch** (the client's *enter*, under the node's generation): its promises minted
+/-- **Entering the queue's head** (the client's *enter*, under the node's generation; 2026-11-27, B2:
+the batches of a generation enter in order, `slotHeadW`): its promises minted
 in order in the authorities (`vote_insert`, `ghost_map_insert_persist` of the acknowledgements,
 campaign records and vote-time logs, the event history's appends), from their justifications; the
 durable half moved to the batch's state; the batch's fragments out, which discharge its drained
-messages' wands; the generation's queue free again. -/
-theorem raft_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames) (q : Qp)
-    (g : Nat) (S' : RaftState) (W : DurMaps) :
+messages' wands; the receipt that it is entered. -/
+theorem raft_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames) (q : Qp)
+    (g n : Nat) (S' : RaftState) (W : DurMaps) :
     ↑(raftN γ) ⊆ E →
-    -- (2026-11-02, stage II (p)) the batch moves `wcommit` to its commit, or writes nothing
-    -- (`RaftState.next_wcommit`)
-    (S'.wcommit = S'.commit ∨ (S'.wcommit = S.wcommit ∧ S'.base = S.base ∧ S'.ents = S.ents)) →
-    ⊢ notCrashed -∗ ownDurGhost (GF := GF) γ id S -∗ genView γ id x q g -∗ pendBatch γ id g S' W ={E}=∗
-      notCrashed ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotFree γ id g ∗ durFrags γ id W := by
-  intro HE HwS
+    ⊢ notCrashed -∗ ownDurGhost (GF := GF) γ id S -∗ genView γ id x q g -∗ pendBatchAt γ id g n S' W -∗
+      slotHeadW γ id g n ={E}=∗
+      notCrashed ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotHeadW γ id g (n + 1) ∗
+        durFrags γ id W := by
+  intro HE
   have HsE : (↑(slotN γ id) : CoPset) ⊆ E := fun p hp => HE p (slotN_raftN γ id p hp)
   have HC : (↑(crashNs γ id) : CoPset) ⊆ E := fun p hp => HE p (crashNs_raftN γ id p hp)
   have HlE : (↑(raftLogN γ) : CoPset) ⊆ E \ ↑(slotN γ id) := by
@@ -1278,19 +1280,39 @@ theorem raft_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x :
     refine ⟨raftLogN_of HE p hp, fun h => ?_⟩
     have h1 := nclose_subseteq (raftN γ .@ "slot") id p h
     exact ndot_ne_disjoint (raftN γ) (show "log" ≠ "slot" by decide) p ⟨hp, h1⟩
-  iintro Hnc Hdur Hlive Hpend
-  imod raft_enter_core E γ id S g S' W iprop(notCrashed ∗ genView γ id x q g) HsE HlE
+  iintro Hnc Hdur Hlive Hpend #Hhd
+  imod raft_enter_core E γ id S g n S' W iprop(notCrashed ∗ genView γ id x q g) HsE HlE
       (fun γs g0 Hγs => by
         iintro ⟨Hnc, Hlive⟩ Hg0
         imod genView_slot_agree (E \ ↑(slotN γ id)) γ id x q g g0 γs Hγs
           (crashNs_diff_slot E γ id HC) $$ Hnc Hlive Hg0 with ⟨Hnc, Hlive, Hg0, %Hgg⟩
         imodintro
         iframe Hnc Hlive Hg0
-        ipureintro; exact Hgg) HwS
-    $$ [Hnc Hlive] Hdur Hpend with ⟨⟨Hnc, Hlive⟩, Hdur, Hfree, #Hfr⟩
+        ipureintro; exact Hgg)
+    $$ [Hnc Hlive] Hdur Hpend Hhd with ⟨⟨Hnc, Hlive⟩, Hdur, #Hhd', #Hfr⟩
   · iframe Hnc Hlive
   imodintro
-  iframe Hnc Hdur Hlive Hfree Hfr
+  iframe Hnc Hdur Hlive Hhd' Hfr
+
+variable [CrashGS GF] in
+/-- **Entering a batch** (the synchronous client's *enter*): `raft_enterQ` on the generation's one
+batch; the generation's queue free again. -/
+theorem raft_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames) (q : Qp)
+    (g : Nat) (S' : RaftState) (W : DurMaps) :
+    ↑(raftN γ) ⊆ E →
+    ⊢ notCrashed -∗ ownDurGhost (GF := GF) γ id S -∗ genView γ id x q g -∗ pendBatch γ id g S' W ={E}=∗
+      notCrashed ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotFree γ id g ∗ durFrags γ id W := by
+  intro HE
+  iintro Hnc Hdur Hlive Hpend
+  unfold pendBatch
+  icases Hpend with ⟨%n, Hpa, #Hhd, Htl⟩
+  imod raft_enterQ E γ id S x q g n S' W HE $$ Hnc Hdur Hlive Hpa Hhd
+    with ⟨Hnc, Hdur, Hlive, #Hhd', #Hfr⟩
+  imodintro
+  iframe Hnc Hdur Hlive Hfr
+  unfold slotFree
+  iexists n + 1
+  iframe Htl Hhd'
 
 /-- (2026-11-24, the campaign map's closure) **The entered maps' fragments**, from the durable half's
 share of the authorities and the slot, which holds them. -/
@@ -1304,15 +1326,16 @@ theorem durShares_frags (E : CoPset) (γ : RaftNames) (id : w64) (E1 : DurMaps) 
   iunfold slotInv at Hsi
   iinv Hsi with H Hclose
   iunfold slotBody at H
-  icases H with ⟨%γs', %E0, %g0, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, >Hv0, >Hg0, >Hq, >%Hdom, >%Hcur, >%Hb⟩
+  icases H with ⟨%γs', %E0, %g0, %hd, %Q, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, #>Hav, >Hv0, >Hg0,
+    >Hq, >%Hok⟩
   icases durShares_agree γ id _ _ E0 E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
   subst HE1
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
     unfold slotBody
-    iexists γs', E0, g0, Mq
-    iframe Hsh0 Hfr0 Hai0 Hv0 Hg0 Hq
-    ipureintro; exact ⟨Hγs', Hdom, Hcur, Hb⟩
+    iexists γs', E0, g0, hd, Q, Mq
+    iframe Hsh0 Hfr0 Hai0 Hav Hv0 Hg0 Hq
+    ipureintro; exact ⟨Hγs', Hok⟩
   imodintro
   iframe Hsh1 Hfr0
 
@@ -1454,7 +1477,7 @@ private theorem entsFrom_full (S : RaftState) (fp0 : List EntryM) (b : entryID) 
   exact ⟨F.take m, HfB, by rw [← Hdrop, List.take_append_drop]⟩
 
 /-- (stage II helper) A resource threaded through a map of persistent facts, element by element. -/
-private theorem bigSepM_keep (R : IProp GF) (Φ Ψ : w64 × w64 → Unit → IProp GF)
+theorem bigSepM_keep (R : IProp GF) (Φ Ψ : w64 × w64 → Unit → IProp GF)
     [∀ k x, Persistent (Φ k x)] [∀ k x, Persistent (Ψ k x)] :
     ∀ m : GMap (w64 × w64) Unit, (∀ k x, R ∗ Φ k x ⊢ R ∗ Ψ k x) →
       R ∗ ([∗map] k ↦ x ∈ m, Φ k x) ⊢ R ∗ [∗map] k ↦ x ∈ m, Ψ k x := by
@@ -1479,7 +1502,7 @@ log `F`): above `S.commit` by `durPers`'s `ackAgree`; in `(c, S.commit]` because
 (`ackInF`) holds the committed prefix up to `S.commit` -- by `S.commit`'s certificate: the
 bootstrap log; a commit fact of `S.term` (the same leader's log, `leadPrefix_agree`); or a commit
 fact of an earlier term, which Leader Completeness (`lc_core`, the vote table) puts in it. -/
-private theorem restart_ack_one (γ : RaftNames) (S : RaftState) (F : List EntryM) (b : entryID)
+theorem restart_ack_one (γ : RaftNames) (S : RaftState) (F : List EntryM) (b : entryID)
     (es : List EntryM) (c : w64) (k : w64 × w64) :
     PlogWf base0 F → uint.Z S.commit ≤ plogLastIndexZ base0 F →
     uint.Z S.base.index' ≤ uint.Z S.commit →
@@ -1705,8 +1728,6 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     γ.reDyn.isSome = md →
     (∀ S, Φ S → uint.Z S.base.index' ≤ uint.Z b.index' ∧ uint.Z b.index' ≤ uint.Z c ∧
       uint.Z c ≤ uint.Z S.commit ∧ plogTermAt S.base S.ents b.index' = some b.term' ∧
-      -- (2026-11-02, stage II (p)) at or above the commit of the last batch that wrote the log
-      uint.nat S.wcommit ≤ uint.nat c ∧
       -- (2026-11-26, #33 parity B1) the durable log reaches the bootstrap log's end (or, as
       -- until then, the commit `c` is past it, which the durable log reaches)
       ((γ.reBoot.length : Int) ≤ uint.Z c ∨ γ.reBoot.length ≤ S.last)) →
@@ -1716,10 +1737,9 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
         (ownDurGhost γ id S ={∅, E \ ↑(slotN γ id)}=∗ notCrashed ∗ R S)) ={E}=∗
       notCrashed ∗ ∃ S, ⌜Φ S⌝ ∗ R S ∗ ownRaftGhost γ id (restartP S b c) md ∗
         ∃ g, genView γ id x 1 g ∗ slotFree γ id g ∗
-        -- (2026-11-02, stage II (p)) the restarted log is `S`'s full log, with I1 at the commit
-        -- (`durI1_rebase`)
-        □ (∀ fp, ⌜FullOk b fp⌝ -∗ logRecs γ base0 fp -∗
-          ⌜DurFull S (fp ++ S.entsFrom b) ∧ (md = true → ConfI1 (fp ++ S.entsFrom b) (uint.nat c))⌝) := by
+        -- (2026-11-02, stage II (p)) the restarted log is `S`'s full log (`durFull_rebase`;
+        -- 2026-11-29, #64: until then with I1 at the commit, from `S.wcommit ≤ c`)
+        □ (∀ fp, ⌜FullOk b fp⌝ -∗ logRecs γ base0 fp -∗ ⌜DurFull S (fp ++ S.entsFrom b)⌝) := by
   intro HE Hmd HΦ Hboot
   have HC : (↑(crashNs γ id) : CoPset) ⊆ E := fun p hp => HE p (crashNs_raftN γ id p hp)
   iintro Hnc Hslot Hacc
@@ -1727,7 +1747,9 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
   icases Hslot with ⟨%V, %g, %terms, %wins, %lcm, %rqm, %Hnz, Hxv, Hxg, Hxt, Hxw, Hxl, Hxq, Hfree,
     #Hinv, #Hsinv, #Hcinv, #Hrci⟩
   iunfold slotFree at Hfree
-  icases Hfree with ⟨%γs, %Hγs, Hfr⟩
+  icases Hfree with ⟨%n, Htl, #Hhd⟩
+  iunfold slotTail at Htl
+  icases Htl with ⟨%γs, %Hγs, Hfr⟩
   -- the slot: the queue is free, so the virtual half is the entered maps, the durable half's
   -- (2026-11-21: the slot's halves of the virtual maps and the generation, with the leader-side
   -- maps, in the crash invariant: read through the views)
@@ -1736,7 +1758,8 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
   iunfold slotInv at Hsi
   iinv Hsi with H Hclose
   iunfold slotBody at H
-  icases H with ⟨%γs', %E0, %g0, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, >Hv0, >Hg0, >Hq, >%Hdom, >%Hcur, >%Hb⟩
+  icases H with ⟨%γs', %E0, %g0, %hd, %Q, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, #>Hav, >Hv0, >Hg0, >Hq,
+    >%Hok⟩
   rw [Hγs] at Hγs'; cases Hγs'
   imod armed_read (E \ ↑(slotN γ id)) γ id x V g terms wins lcm rqm γs _ _ Hγs
       (crashNs_diff_slot E γ id HC) $$ Hnc Hinv Hxv Hxg Hxt Hxw Hxl Hxq Hv0 Hg0
@@ -1745,9 +1768,11 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
   obtain ⟨HV, Hgg⟩ := Heq
   subst Hgg
   icombine Hq Hfr gives %HMq
-  have HMq' : Mq !! g = some none := HMq
-  rw [HMq'] at HV
-  simp only [virtQ] at HV
+  have HMq' : Mq !! (g, n) = some SlotEnt.free := HMq
+  icases slotHeadW_lookup γ id γs g n Mq Hγs $$ Hq Hhd with ⟨Hq, %Hh⟩
+  obtain ⟨HQ, -⟩ := Hok.1.free_head HMq' Hh
+  subst HQ
+  rw [virtL_nil] at HV
   subst HV
   ihave Hvirt : cview γ id CrashNames.v (1 : Qp).half V $$ [Hxv]
   · unfold cview; iexists x; iframe Hinv Hxv
@@ -1762,9 +1787,9 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
   -- the durable half, through the accessor (the client's update: `RestartNode`'s), while the slot
   -- is open
   imod Hacc $$ Hnc with ⟨%S, Hdur, %HS, Hcl⟩
-  obtain ⟨Hb1, Hb2, Hb3, Hbt, Hwc, HbL⟩ := HΦ S HS
+  obtain ⟨Hb1, Hb2, Hb3, Hbt, HbL⟩ := HΦ S HS
   unfold ownDurGhost
-  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1, #HI1⟩
+  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1⟩
   icases durShares_agree γ id _ _ V E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
   subst HE1
   -- the leader-side keys: entered campaigns' terms
@@ -1776,15 +1801,15 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     with ⟨Hsh1, %Kln⟩
   icases keys_camps γ id _ V (fun t (x : GName) => iprop(t ↪[γq]□ x)) rqm $$ [$Hsh1 $Hqf]
     with ⟨Hsh1, %Kqn⟩
-  ihave #HI1r := durI1_rebase γ id S V b c Hb1 Hbt Hwc $$ Hdp HI1
+  ihave #HI1r := durFull_rebase γ id S V b Hb1 Hbt $$ Hdp
   imod Hcl $$ [Hsh1] with ⟨Hnc, HR⟩
-  · iexists V; iframe Hsh1 Hdp Hsinv1 HI1
+  · iexists V; iframe Hsh1 Hdp Hsinv1
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
     unfold slotBody
-    iexists γs, V, g, Mq
-    iframe Hsh0 Hfr0 Hai0 Hv0 Hg0 Hq
-    ipureintro; exact ⟨Hγs, Hdom, Hcur, Hb⟩
+    iexists γs, V, g, hd, ([] : List RaftBatch), Mq
+    iframe Hsh0 Hfr0 Hai0 Hav Hv0 Hg0 Hq
+    ipureintro; exact ⟨Hγs, Hok⟩
   -- the durable invariants, re-based at `b` and `c`
   icases durPers_rebase γ id S V b c Hb1 Hb2 Hb3 Hbt $$ Hdp with
     ⟨%kd, %fp, %Hp, #Hrb, #Hbb, #Hfp, #Hvl, #Hhs, #Hkl, #Hci, #Hcm, -, #Hcl⟩
@@ -1824,8 +1849,8 @@ theorem raft_restart (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x : C
     isplitl [Hxg]
     · unfold genView; iframe Hinv Hxg
     isplitl [Hfr]
-    · unfold slotFree; iexists γs; iframe Hfr; ipureintro; exact Hγs
-    rw [← Hmd]; iexact HI1r
+    · unfold slotFree slotTail; iexists n; iframe Hhd; iexists γs; iframe Hfr; ipureintro; exact Hγs
+    iexact HI1r
   unfold ownRaftGhost
   iexists γs, V, [], kd
   simp only [virt_nil]
@@ -2063,13 +2088,16 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
   icases Hslot with ⟨%V, %g, %terms, %wins, %lcm, %rqm, %Hnz, Hxv, Hxg, Hxt, Hxw, Hxl, Hxq, Hfree,
     #Hinv, #Hsinv, #Hcinv, #Hrci⟩
   iunfold slotFree at Hfree
-  icases Hfree with ⟨%γs, %Hγs, Hfr⟩
+  icases Hfree with ⟨%n, Htl, #Hhd⟩
+  iunfold slotTail at Htl
+  icases Htl with ⟨%γs, %Hγs, Hfr⟩
   have HsE : (↑(slotN γ id) : CoPset) ⊆ E := fun p hp => HE p (slotN_raftN γ id p hp)
   ihave #Hsi := Hsinv
   iunfold slotInv at Hsi
   iinv Hsi with H Hclose
   iunfold slotBody at H
-  icases H with ⟨%γs', %E0, %g0, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, >Hv0, >Hg0, >Hq, >%Hdom, >%Hcur, >%Hb⟩
+  icases H with ⟨%γs', %E0, %g0, %hd, %Q, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, #>Hav, >Hv0, >Hg0, >Hq,
+    >%Hok⟩
   rw [Hγs] at Hγs'; cases Hγs'
   imod armed_read (E \ ↑(slotN γ id)) γ id x V g terms wins lcm rqm γs _ _ Hγs
       (crashNs_diff_slot E γ id HC) $$ Hnc Hinv Hxv Hxg Hxt Hxw Hxl Hxq Hv0 Hg0
@@ -2078,9 +2106,11 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
   obtain ⟨HV, Hgg⟩ := Heq
   subst Hgg
   icombine Hq Hfr gives %HMq
-  have HMq' : Mq !! g = some none := HMq
-  rw [HMq'] at HV
-  simp only [virtQ] at HV
+  have HMq' : Mq !! (g, n) = some SlotEnt.free := HMq
+  icases slotHeadW_lookup γ id γs g n Mq Hγs $$ Hq Hhd with ⟨Hq, %Hh⟩
+  obtain ⟨HQ, -⟩ := Hok.1.free_head HMq' Hh
+  subst HQ
+  rw [virtL_nil] at HV
   subst HV
   ihave Hvirt : cview γ id CrashNames.v (1 : Qp).half V $$ [Hxv]
   · unfold cview; iexists x; iframe Hinv Hxv
@@ -2096,7 +2126,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
   -- is open
   imod Hacc with ⟨Hdur, Hcl⟩
   unfold ownDurGhost
-  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1, #HI1⟩
+  icases Hdur with ⟨%E1, Hsh1, #Hdp, #Hsinv1⟩
   icases durShares_agree γ id _ _ V E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
   subst HE1
   -- the leader-side keys: entered campaigns' terms
@@ -2109,13 +2139,13 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
   icases keys_camps γ id _ V (fun t (x : GName) => iprop(t ↪[γq]□ x)) rqm $$ [$Hsh1 $Hqf]
     with ⟨Hsh1, %Kqn⟩
   imod Hcl $$ [Hsh1] with HR
-  · iexists V; iframe Hsh1 Hdp Hsinv1 HI1
+  · iexists V; iframe Hsh1 Hdp Hsinv1
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
     unfold slotBody
-    iexists γs, V, g, Mq
-    iframe Hsh0 Hfr0 Hai0 Hv0 Hg0 Hq
-    ipureintro; exact ⟨Hγs, Hdom, Hcur, Hb⟩
+    iexists γs, V, g, hd, ([] : List RaftBatch), Mq
+    iframe Hsh0 Hfr0 Hai0 Hav Hv0 Hg0 Hq
+    ipureintro; exact ⟨Hγs, Hok⟩
   -- the initial state's durable invariants: every promise at term `0`
   ihave #Hdp' := Hdp
   iunfold durPers at Hdp'
@@ -2152,7 +2182,7 @@ theorem raft_start_boot (E : CoPset) (γ : RaftNames) (id : w64) {md : Bool} (x 
   · iexists g
     isplitl [Hxg]
     · unfold genView; iframe Hinv Hxg
-    · unfold slotFree; iexists γs; iframe Hfr; ipureintro; exact Hγs
+    · unfold slotFree slotTail; iexists n; iframe Hhd; iexists γs; iframe Hfr; ipureintro; exact Hγs
   unfold ownRaftGhost
   iexists γs, V, [], none
   simp only [virt_nil]
@@ -2318,51 +2348,42 @@ theorem slot_bump (E : CoPset) (γ : RaftNames) (id : w64) (γs : SlotNames) (V 
     γ.reSlot !! id = some γs → ↑(slotN γ id) ⊆ E →
     ⊢ slotInv (GF := GF) γ id -∗ ghostVar γs.1 (1 : Qp).half V -∗ ghostVar γs.2.2 (1 : Qp).half g ={E}=∗
       ∃ E0 : DurMaps, ghostVar γs.1 (1 : Qp).half E0 ∗ ghostVar γs.2.2 (1 : Qp).half (g + 1) ∗
-        (g + 1) ↪[γs.2.1] (none : Option RaftBatch) := by
+        slotFree γ id (g + 1) := by
   intro Hsname HsE
   iintro #Hslot Hvirt Hgen
   unfold slotInv
   iinv Hslot with H Hclose
   unfold slotBody
-  icases H with ⟨%γs', %E0, %g0, %Mq, >%Hγs', >Hsh, #Hfr, #Hai, >Hv', >Hg', >Hq, >%Hdom, >%Hcur, -⟩
+  icases H with ⟨%γs', %E0, %g0, %hd, %Q, %Mq, >%Hγs', >Hsh, #>Hfr, #>Hai, -, >Hv', >Hg', >Hq,
+    >%Hok⟩
   rw [Hsname] at Hγs'; cases Hγs'
   ihave %Hgg := ghostVar_agree _ _ _ _ _ $$ Hgen Hg'
   subst Hgg
   imod ghostVar_update_halves E0 γs.1 _ _ $$ Hvirt Hv' with ⟨Hvirt, Hv'⟩
   imod ghostVar_update_halves (g + 1) γs.2.2 _ _ $$ Hgen Hg' with ⟨Hgen, Hg'⟩
-  have Hfresh : Mq.lookup (g + 1) = none := by
-    cases h : Mq.lookup (g + 1) with
-    | none => rfl
-    | some x =>
-      have := Hdom (g + 1) (by
-        show (Mq !! (g + 1)).isSome = true
-        rw [show Mq !! (g + 1) = Mq.lookup (g + 1) from rfl, h]; rfl)
-      omega
-  imod ghost_map_insert (g + 1) (none : Option RaftBatch) Hfresh $$ Hq with ⟨Hq, Hfree⟩
+  obtain ⟨Hfresh, Hok'⟩ := Hok.1.bump
+  imod ghost_map_insert (g + 1, 0) SlotEnt.free (by exact Hfresh) $$ Hq with ⟨Hq, Hfree⟩
   imod Hclose $$ [Hsh Hv' Hg' Hq] with -
   · inext
-    iexists γs, E0, g + 1, Mq.insert (g + 1) none
-    have Hl : (Mq.insert (g + 1) (none : Option RaftBatch)) !! (g + 1) = some none :=
-      GMap.lookup_insert _ _ _
-    rw [Hl]
-    iframe Hsh Hfr Hai Hg' Hq
+    iexists γs, E0, g + 1, 0, ([] : List RaftBatch), Mq.insert (g + 1, 0) SlotEnt.free
+    rw [virtL_nil]
     isplitr; · ipureintro; exact Hsname
-    isplitl [Hv']; · simp only [virtQ]; iexact Hv'
-    isplitr
-    · ipureintro
-      intro k hk
-      by_cases hkg : k = g + 1
-      · omega
-      · have : (Mq.insert (g + 1) (none : Option RaftBatch)) !! k = Mq !! k :=
-          GMap.lookup_insert_ne _ _ (Ne.symm hkg)
-        rw [this] at hk
-        have := Hdom k hk
-        omega
-    isplitr; · ipureintro; rfl
-    ipureintro; intro b hb; cases hb
+    isplitl [Hsh]; · iexact Hsh
+    isplitr; · iexact Hfr
+    isplitr; · iexact Hai
+    isplitr; · imodintro; iintro -; iexact Hai
+    isplitl [Hv']; · iexact Hv'
+    isplitl [Hg']; · iexact Hg'
+    isplitl [Hq]; · iexact Hq
+    ipureintro; exact ⟨Hok', trivial⟩
   imodintro
   iexists E0
-  iframe Hvirt Hgen Hfree
+  iframe Hvirt Hgen
+  unfold slotFree slotTail slotHeadW
+  iexists 0
+  isplitl [Hfree]
+  · iexists γs; iframe Hfree; ipureintro; exact Hsname
+  ileft; ipureintro; rfl
 
 variable [CrashGS GF] in
 variable [CrashGS GF] in
@@ -2433,7 +2454,7 @@ theorem raft_stop (E : CoPset) (γ : RaftNames) (id : w64) (s : PState) {md : Bo
     iexists E0
     isplitl [Hvirt]; · iexact Hvirt
     isplitl [Hgv]; · iexact Hgv
-    unfold slotFree; iexists γs; iframe Hfree; ipureintro; exact Hsname
+    iexact Hfree
   imodintro
   iframe Hnc
   unfold raftArmed
@@ -2530,7 +2551,7 @@ theorem raft_crash (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames) :
   isplitr; · ipureintro; exact Hnz
   isplitl [Hsv]; · iexact Hsv
   isplitl [Hl1]; · unfold slotLive; iexists γs; iframe Hl1; ipureintro; exact Hs
-  isplitl [Hfree]; · unfold slotFree; iexists γs; iframe Hfree; ipureintro; exact Hs
+  isplitl [Hfree]; · iexact Hfree
   iframe Hslot Hcinv Hrci
   isplitl [Hterms]; · iexists γm, terms; iframe Hterms Htf; ipureintro; exact Htm
   isplitl [Hwins]; · iexists γw, wins; iframe Hwins Hwf; ipureintro; exact Hwn
@@ -2538,18 +2559,18 @@ theorem raft_crash (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNames) :
   iexists γq, rqm; iframe Hrqm Hqf; ipureintro; exact Hqn
 
 variable [CrashGS GF] in
-/-- **A crash that enters the pending batch** (2026-11-22, `readyCrashEnter`): the dead generation's
-`crashed` and the arm's token, with a share of the generation's view (at the batch's generation `g`)
-and the batch cut in it, enter the batch (as `raft_enter`, the generation checked against the slot's
-`slotLive` in the arm's crash invariant, which the token keeps live), then give the vacant slot back
-(`raft_crash`). A client whose storage kept the batch's state after the crash restarts from it. -/
-theorem raft_crash_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames)
-    (q : Qp) (g : Nat) (S' : RaftState) (W : DurMaps) :
+/-- **A crash that enters the queue's head** (2026-11-27, B2; `raft_crash_enter`'s first half): the
+dead generation's `crashed` and the arm's token, with a share of the generation's view (at the
+batch's generation `g`) and the batch cut in it, enter the batch (as `raft_enter`, the generation checked against the slot's
+`slotLive` in the arm's crash invariant, which the token keeps live), keeping the token: a client
+whose storage kept a prefix of the queue enters it batch by batch, then `raft_crash`. -/
+theorem raft_crash_enterQ (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames)
+    (q : Qp) (g n : Nat) (S' : RaftState) (W : DurMaps) :
     ↑(raftN γ) ⊆ E →
-    (S'.wcommit = S'.commit ∨ (S'.wcommit = S.wcommit ∧ S'.base = S.base ∧ S'.ents = S.ents)) →
     ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
-      pendBatch γ id g S' W ={E}=∗ ownDurGhost γ id S' ∗ raftIdSlot γ id := by
-  intro HE HwS
+      pendBatchAt γ id g n S' W -∗ slotHeadW γ id g n ={E}=∗
+      raftCrashTok γ id x ∗ ownDurGhost γ id S' ∗ genView γ id x q g ∗ slotHeadW γ id g (n + 1) := by
+  intro HE
   have HC : (↑(crashN γ id x) : CoPset) ⊆ E :=
     fun p hp => HE p (crashNs_raftN γ id p (crashN_sub γ id x p hp))
   -- the slot's and the log's namespaces are outside the crash invariant's
@@ -2569,7 +2590,7 @@ theorem raft_crash_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState
     refine ⟨⟨raftLogN_of HE p hp, Hdisj (show "log" ≠ "crash" by decide) p hp⟩, fun h => ?_⟩
     have h1 := nclose_subseteq (raftN γ .@ "slot") id p h
     exact ndot_ne_disjoint (raftN γ) (show "log" ≠ "slot" by decide) p ⟨hp, h1⟩
-  iintro #Hc Htok Hdur Hgv Hpend
+  iintro #Hc Htok Hdur Hgv Hpend #Hhd
   unfold raftCrashTok
   icases Htok with ⟨Htok, #Hinv, #Hslot, #Hcinv, #Hrci, %Hnz⟩
   ihave #Hinv0 := Hinv
@@ -2583,11 +2604,11 @@ theorem raft_crash_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState
   iunfold crashLeft at Hcl
   icases Hcl with ⟨%γs, %V, %g1, %Hs, Hxv, Hsv, Hxg, Hl1, Hlt, Hlw, Hll, Hlq⟩
   unfold genView
-  icases Hgv with ⟨-, Hgv⟩
+  icases Hgv with ⟨#Hgi, Hgv⟩
   icases ghostVar_agree _ _ _ _ _ $$ Hgv Hxg with %Hg1
   subst Hg1
   -- enter, the generation checked against the slot's (`slotLive`, from the crash invariant)
-  imod raft_enter_core (E \ ↑(crashN γ id x)) γ id S g S' W (slotLive γ id 1 g) HsE HlE
+  imod raft_enter_core (E \ ↑(crashN γ id x)) γ id S g n S' W (slotLive γ id 1 g) HsE HlE
       (fun γs' g0 Hγs' => by
         unfold slotLive
         iintro ⟨%γs'', %Hs'', Hl⟩ Hg0
@@ -2597,48 +2618,177 @@ theorem raft_crash_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState
         iframe Hg0
         isplitl [Hl]
         · iexists γs'; iframe Hl; ipureintro; exact Hγs'
-        ipureintro; exact Hgg) HwS
-    $$ Hl1 Hdur Hpend with ⟨Hl1, Hdur, -, -⟩
+        ipureintro; exact Hgg)
+    $$ Hl1 Hdur Hpend Hhd with ⟨Hl1, Hdur, #Hhd', -⟩
   imod Hclose $$ [Hxv Hsv Hxg Hl1 Hlt Hlw Hll Hlq] with -
   · inext; ileft
     iunfold crashLeft
     iexists γs, V, g
     isplitr; · ipureintro; exact Hs
     iframe Hxv Hsv Hxg Hl1 Hlt Hlw Hll Hlq
-  imod raft_crash E γ id x HE $$ Hc [Htok] with Hslot'
-  · unfold raftCrashTok
-    iframe Htok Hslot Hcinv Hrci
+  imodintro
+  iframe Hdur Hhd'
+  isplitl [Htok]
+  · iframe Htok Hslot Hcinv Hrci
     isplitr; · iexact Hinv
     ipureintro; exact Hnz
+  iframe Hgi Hgv
+
+variable [CrashGS GF] in
+/-- **A crash that enters the pending batch** (2026-11-22, `readyCrashEnter`): `raft_crash_enterQ`
+on the generation's one batch, then the vacant slot given back (`raft_crash`). A client whose
+storage kept the batch's state after the crash restarts from it. -/
+theorem raft_crash_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) (x : CrashNames)
+    (q : Qp) (g : Nat) (S' : RaftState) (W : DurMaps) :
+    ↑(raftN γ) ⊆ E →
+    ⊢ crashed -∗ raftCrashTok (GF := GF) γ id x -∗ ownDurGhost γ id S -∗ genView γ id x q g -∗
+      pendBatch γ id g S' W ={E}=∗ ownDurGhost γ id S' ∗ raftIdSlot γ id := by
+  intro HE
+  iintro #Hc Htok Hdur Hgv Hpend
+  unfold pendBatch
+  icases Hpend with ⟨%n, Hpa, #Hhd, -⟩
+  imod raft_crash_enterQ E γ id S x q g n S' W HE $$ Hc Htok Hdur Hgv Hpa Hhd
+    with ⟨Htok, Hdur, -, -⟩
+  imod raft_crash E γ id x HE $$ Hc Htok with Hslot'
   imodintro
   iframe Hdur Hslot'
 
+variable [CrashGS GF] in
+/-- (2026-11-30, #66/#67 S0) **The pending promises minted at the vacancy**: with no node of `id`
+running (`raftIdSlot`: the generation's queue free), the durable half with promises pending
+(`ownDurGhostR`, `durPersR`'s `πp`: campaign records and votes) becomes the standard one
+(`ownDurGhost`): `πp` minted in the promise authorities from their justifications (`mint_list`, the
+vote through the vote table), the entered maps and the virtual maps (the slot's and the vacancy's
+halves) moved to `virt E πp`, whose acknowledgements are `E`'s. What the crash cut at a write point
+with the term and vote (`readyEnterAtI_crashCut`) does after `raft_crash`. -/
+theorem raft_vacant_mint (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) :
+    ↑(raftN γ) ⊆ E →
+    ⊢ raftIdSlot (GF := GF) γ id -∗ ownDurGhostR γ id S ={E}=∗ raftIdSlot γ id ∗ ownDurGhost γ id S := by
+  intro HE
+  have HsE : (↑(slotN γ id) : CoPset) ⊆ E := fun p hp => HE p (slotN_raftN γ id p hp)
+  have HlE : (↑(raftLogN γ) : CoPset) ⊆ E \ ↑(slotN γ id) := by
+    intro p hp
+    rw [Iris.Std.LawfulSet.mem_diff]
+    refine ⟨raftLogN_of HE p hp, fun h => ?_⟩
+    have h1 := nclose_subseteq (raftN γ .@ "slot") id p h
+    exact ndot_ne_disjoint (raftN γ) (show "log" ≠ "slot" by decide) p ⟨hp, h1⟩
+  iintro Hslot Hdur
+  unfold raftIdSlot
+  icases Hslot with ⟨%γs, %V, %g, %Hγs, %Hnz, Hv, Hlive, Hfree, #Hsinv, #Hci, #Hrci, Ht, Hw, Hl, Hq'⟩
+  iunfold slotFree at Hfree
+  icases Hfree with ⟨%n, Htl, #Hhd⟩
+  iunfold slotTail at Htl
+  icases Htl with ⟨%γs1, %Hγs1, Hfr⟩
+  rw [Hγs] at Hγs1; cases Hγs1
+  iunfold slotLive at Hlive
+  icases Hlive with ⟨%γs2, %Hγs2, Hlv⟩
+  rw [Hγs] at Hγs2; cases Hγs2
+  unfold ownDurGhostR
+  icases Hdur with ⟨%E1, Hsh1, #HdpR, -⟩
+  ihave #Hsi := Hsinv
+  iunfold slotInv at Hsi
+  iinv Hsi with H Hclose
+  iunfold slotBody at H
+  icases H with ⟨%γs', %E0, %g0, %hd, %Q, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, #>Hav, >Hv0, >Hg0, >Hq,
+    >%Hok⟩
+  rw [Hγs] at Hγs'; cases Hγs'
+  icases ghostVar_agree _ _ _ _ _ $$ Hlv Hg0 with %Hgg
+  subst Hgg
+  icombine Hq Hfr gives %HMq
+  have HMq' : Mq !! (g, n) = some SlotEnt.free := HMq
+  icases slotHeadW_lookup γ id γs g n Mq Hγs $$ Hq Hhd with ⟨Hq, %Hh⟩
+  obtain ⟨HQ, -⟩ := Hok.1.free_head HMq' Hh
+  subst HQ
+  icases ghostVar_agree _ _ _ _ _ $$ Hv Hv0 with %HV
+  rw [virtL_nil] at HV
+  subst HV
+  icases durShares_agree γ id _ _ V E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
+  subst HE1
+  -- the pending promises, none an acknowledgement, and the durable invariants over them
+  iunfold durPersR at HdpR
+  icases HdpR with ⟨%πp, %Hπp, #Hj, #Hdp⟩
+  obtain ⟨Hfp, Hna, Hvv⟩ := Hπp
+  ihave #Hdp0 := Hdp
+  iunfold durPers at Hdp0
+  icases Hdp0 with ⟨%kd, %fp0, %Hp0, -, -, -, -, -, -, -, -, -, -, -⟩
+  have Hsort : EvSorted (virt V πp).evs := Hp0.2.2.2.1.1
+  have Hae : AcksEvs V := AcksEvs_of_virt V πp Hna Hp0.2.2.2.1.2.2 Hvv
+  have Hacks : (virt V πp).acks = V.acks := virt_acks_noAck V πp Hna
+  -- mint
+  icases (durShares_combine γ id V).1 $$ [Hsh0 Hsh1] with Hsh
+  · iframe Hsh0 Hsh1
+  imod mint_list (E \ ↑(slotN γ id)) γ id πp V HlE Hfp Hae Hsort $$ Hci Hsh Hfr0 Hj
+    with ⟨Hsh, #HfrW⟩
+  icases (durShares_combine γ id (virt V πp)).2 $$ Hsh with ⟨Hsh0, Hsh1⟩
+  imod ghostVar_update_halves (virtL (virt V πp) ([] : List RaftBatch)) γs.1 _ _ $$ Hv Hv0
+    with ⟨Hv, Hv0⟩
+  have HacksL : (virtL (virt V πp) ([] : List RaftBatch)).acks = V.acks := Hacks
+  ihave #HaiW : ([∗map] k ↦ _u ∈ (virt V πp).acks, ackInF (GF := GF) γ k.1 k.2) $$ []
+  · rw [Hacks]; iexact Hai0
+  imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
+  · inext
+    unfold slotBody
+    iexists γs, (virt V πp), g, hd, ([] : List RaftBatch), Mq
+    isplitr; · ipureintro; exact Hγs
+    isplitl [Hsh0]; · iexact Hsh0
+    isplitr; · iexact HfrW
+    isplitr; · iexact HaiW
+    isplitr; · imodintro; iintro -; rw [HacksL]; iexact Hai0
+    isplitl [Hv0]; · iexact Hv0
+    iframe Hg0 Hq
+    ipureintro; exact ⟨Hok.1, trivial⟩
+  imodintro
+  isplitl [Hv Hlv Hfr Ht Hw Hl Hq']
+  · iexists γs, (virtL (virt V πp) ([] : List RaftBatch)), g
+    iframe Hv Ht Hw Hl Hq' Hsinv Hci Hrci
+    isplitr; · ipureintro; exact Hγs
+    isplitr; · ipureintro; exact Hnz
+    isplitl [Hlv]; · unfold slotLive; iexists γs; iframe Hlv; ipureintro; exact Hγs
+    unfold slotFree slotTail; iexists n; iframe Hhd; iexists γs; iframe Hfr; ipureintro; exact Hγs
+  unfold ownDurGhost
+  iexists (virt V πp)
+  iframe Hsh1 Hdp Hsinv
 
 /-- (keepfix (c), N2, 2026-11-27) **Closing a campaign key in the slot, its queue free**: with the
 generation `g`'s queue free (`g ↪ none`), the slot's virtual maps are its entered ones `Ed`; the key
 `T`, not in `Ed.camps`, is closed (`Prom.close`) in the promise authorities (both halves), the
 fragments and the virtual maps (the slot's half and the caller's `V`, returned equal to `Ed`). -/
-theorem slot_close (E : CoPset) (γ : RaftNames) (id : w64) (γs : SlotNames) (V : DurMaps) (g : Nat)
+theorem slot_close (E : CoPset) (γ : RaftNames) (id : w64) (γs : SlotNames) (V : DurMaps) (g n : Nat)
     (Ed : DurMaps) (T : w64) :
     γ.reSlot !! id = some γs → ↑(slotN γ id) ⊆ E → Ed.camps !! T = none →
     ⊢ slotInv (GF := GF) γ id -∗ ghostVar γs.1 (1 : Qp).half V -∗ ghostVar γs.2.2 (1 : Qp).half g -∗
-      g ↪[γs.2.1] (none : Option RaftBatch) -∗ durShares γ id (1 : Qp).half Ed ={E}=∗
+      (g, n) ↪[γs.2.1] SlotEnt.free -∗ slotHeadW γ id g n -∗ durShares γ id (1 : Qp).half Ed ={E}=∗
       ⌜V = Ed⌝ ∗ ghostVar γs.1 (1 : Qp).half (Ed.add (.close T)) ∗ ghostVar γs.2.2 (1 : Qp).half g ∗
-      g ↪[γs.2.1] (none : Option RaftBatch) ∗ durShares γ id (1 : Qp).half (Ed.add (.close T)) ∗
+      (g, n) ↪[γs.2.1] SlotEnt.free ∗ durShares γ id (1 : Qp).half (Ed.add (.close T)) ∗
       isCampNone γ id T := by
   intro Hsname HsE Hfresh
-  iintro #Hslot Hvirt Hgen Hfree Hsh1
+  iintro #Hslot Hvirt Hgen Hfree #Hhd Hsh1
   unfold slotInv
   iinv Hslot with H Hclose
   unfold slotBody
-  icases H with ⟨%γs', %E0, %g0, %Mq, >%Hγs', >Hsh0, #>Hfr, #>Hai, >Hv', >Hg', >Hq, >%Hdom, >%Hcur, >%Hb⟩
+  icases H with ⟨%γs', %E0, %g0, %hd, %Q, %Mq, >%Hγs', >Hsh0, #>Hfr, #>Hai, #>Hav, >Hv', >Hg', >Hq,
+    >%Hok⟩
   rw [Hsname] at Hγs'; cases Hγs'
   ihave %Hgg := ghostVar_agree _ _ _ _ _ $$ Hgen Hg'
   subst Hgg
   icombine Hq Hfree gives %HMq
-  have HMq' : Mq !! g = some (none : Option RaftBatch) := HMq
-  have HvQ : virtQ E0 (Mq !! g) = E0 := by rw [HMq']; rfl
-  rw [HvQ]
+  have HMq' : Mq !! (g, n) = some SlotEnt.free := HMq
+  icases slotHeadW_lookup γ id γs g n Mq Hsname $$ Hq Hhd with ⟨Hq, %Hhd'⟩
+  have hn := Hok.1.free_at HMq'
+  -- (the B2 merge) the queue free: the next cut's place right after the entered ones
+  have hQ : Q = [] := by
+    rcases Hhd' with h0 | he
+    · exact List.eq_nil_of_length_eq_zero (by omega)
+    · refine Classical.byContradiction fun hne => ?_
+      have hpos : 0 < Q.length := List.length_pos_iff.mpr hne
+      obtain ⟨_, _, Hqq, _, _⟩ := Hok.1
+      have hq := Hqq (Q.length - 1) (Q[Q.length - 1]'(by omega))
+        (List.getElem?_eq_getElem (by omega))
+      rw [show hd + (Q.length - 1) = n - 1 by omega] at hq
+      rw [hq] at he; cases he
+  subst hQ
+  have Hok1 := Hok.1
+  rw [virtL_nil]
   ihave %HV := ghostVar_agree _ _ _ _ _ $$ Hvirt Hv'
   icases durShares_agree γ id _ _ E0 Ed $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE⟩
   subst E0
@@ -2676,15 +2826,15 @@ theorem slot_close (E : CoPset) (γ : RaftNames) (id : w64) (γs : SlotNames) (V
   imod ghostVar_update_halves (Ed.add (.close T)) γs.1 _ _ $$ Hvirt Hv' with ⟨Hvirt, Hv'⟩
   imod Hclose $$ [Hsh0 Hv' Hg' Hq] with -
   · inext
-    iexists γs, Ed.add (.close T), g, Mq
-    rw [HMq']
-    simp only [virtQ]
+    iexists γs, Ed.add (.close T), g, hd, ([] : List RaftBatch), Mq
+    rw [virtL_nil]
     rw [show (Ed.add (.close T)).acks = Ed.acks from rfl]
     iframe Hsh0 Hfr' Hai Hv' Hg' Hq
     isplitr; · ipureintro; exact Hsname
-    isplitr; · ipureintro; exact Hdom
-    isplitr; · ipureintro; rfl
-    ipureintro; intro b hb; cases hb
+    isplitr
+    · iintro !> -
+      first | itrivial | iexact Hai
+    ipureintro; exact ⟨Hok1, trivial⟩
   imodintro
   isplitr; · ipureintro; rfl
   iframe Hvirt Hgen Hfree Hsh1 Hcn
@@ -2708,9 +2858,11 @@ theorem raft_vacant_close (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNam
   icases Harm with ⟨%V, %g, %terms, %wins, %lcm, %rqm, %Hidnz, Hxv0, Hxg0, Hxt, Hxw, Hxl, Hxq,
     Hfree, #Hinv, #Hslot, #Hcinv, #Hrci⟩
   unfold slotFree
+  icases Hfree with ⟨%n, Hfree, #Hhd⟩
+  iunfold slotTail at Hfree
   icases Hfree with ⟨%γs, %Hsname, Hfree⟩
   imod nodeCrashInv_acc E γ id x iprop(ghostVar x.v (1 : Qp).half (Ed.add (.close T)) ∗
-      ghostVar x.g (1 : Qp).half g ∗ g ↪[γs.2.1] (none : Option RaftBatch) ∗
+      ghostVar x.g (1 : Qp).half g ∗ (g, n) ↪[γs.2.1] SlotEnt.free ∗
       durShares γ id (1 : Qp).half (Ed.add (.close T)) ∗ isCampNone γ id T) HC
       $$ Hnc Hinv [Hxv0 Hxg0 Hfree Hsh] with ⟨Hnc, Hxv0, Hxg0, Hfree, Hsh, #Hcn⟩
   · iintro Hcl
@@ -2721,9 +2873,9 @@ theorem raft_vacant_close (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNam
     icases ghostVar_agree _ _ _ _ _ $$ Hxv0 Hxv with %HV1
     icases ghostVar_agree _ _ _ _ _ $$ Hxg0 Hxg with %Hg1
     subst HV1 Hg1
-    imod slot_close (E \ ↑(crashN γ id x)) γ id γs V g Ed T Hsname
+    imod slot_close (E \ ↑(crashN γ id x)) γ id γs V g n Ed T Hsname
         (fun p hp => crashNs_diff_sub E γ id x p (slotN_diff_crash E γ id HsE p hp)) Hfresh
-        $$ Hslot Hsv Hl1 Hfree Hsh with ⟨%HVE, Hsv, Hl1, Hfree, Hsh, #Hcn⟩
+        $$ Hslot Hsv Hl1 Hfree Hhd Hsh with ⟨%HVE, Hsv, Hl1, Hfree, Hsh, #Hcn⟩
     subst V
     imod ghostVar_update_halves (Ed.add (.close T)) x.v _ _ $$ Hxv0 Hxv with ⟨Hxv0, Hxv⟩
     imodintro
@@ -2741,6 +2893,9 @@ theorem raft_vacant_close (E : CoPset) (γ : RaftNames) (id : w64) (x : CrashNam
   iexists Ed.add (.close T), g, terms, wins, lcm, rqm
   isplitr; · ipureintro; exact Hidnz
   iframe Hxv0 Hxg0 Hxt Hxw Hxl Hxq Hinv Hslot Hcinv Hrci
+  iexists n
+  iframe Hhd
+  unfold slotTail
   iexists γs; iframe Hfree; ipureintro; exact Hsname
 
 end enter

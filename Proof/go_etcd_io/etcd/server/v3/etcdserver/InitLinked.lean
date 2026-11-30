@@ -26,7 +26,7 @@ public import Proof.github_com.prometheus.client_golang.prometheus.Init
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InitLinked
 public import Proof.go_etcd_io.etcd.api.v3.version.InitLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.fileutil.InitLinked
-public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.Init
+public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.InitLinked
 public import Proof.go_etcd_io.etcd.client.pkg.v3.types.Init
 public import Proof.go_etcd_io.etcd.pkg.v3.contention.Init
 public import Proof.go_etcd_io.etcd.pkg.v3.featuregate.InitLinked
@@ -115,7 +115,7 @@ variable [_root_.Perennial.log.NewModel]
 namespace go_etcd_io.etcd.server.v3.etcdserver
 
 set_option maxHeartbeats 8000000 in
-theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver get_is_pkg_init) :
     {{ EtcdGrove.ownInitResL get_is_pkg_init (EtcdGrove.regResL (GF := GF) regQs) }}
       (App (Val initialize') (Val #()))
@@ -622,7 +622,7 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
 
 /-- Perennial's form with the rights to register the closure's metric names (decision D16),
 from `wp_initialize'_res`. -/
-theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.etcdserver get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init ∗ EtcdGrove.prometheus.regsFree (GF := GF) regQs }}
       (App (Val initialize') (Val #()))

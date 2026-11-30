@@ -1,11 +1,11 @@
 /-
-Lean-first (no Rocq counterpart). #33 parity B1, specs first (`notes/antithesis-parity-design.md` §3;
-the vocabulary is `HarnessRun.lean`'s).
-`(*node).sendEv(by, m)`: a fresh report `sendEvM by st`.
+Lean-first (no Rocq counterpart). #33 parity B2 (`notes/antithesis-parity-design.md` §3.5, §4; the
+vocabulary is `HarnessDur.lean`'s): the spec of `(*node).sendEv(by, m)`, `node.sendEv.specB2`.
+(Until 2026-11-28 it was in `SpecsB2.lean`, beside B1's spec of this file, removed with B1's proofs.)
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessDur
 
 @[expose] public section
 
@@ -28,12 +28,12 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- See the file header. -/
-abbrev node.sendEv.spec : Prop :=
-  ∀ (c : Loc) (γ : AntNames) (n : Loc) (j : Fin γ.R.N) (by_ : GoString) (ml : Loc) (dq dqe : DFrac)
+/-- **`(*node).sendEv(by, m)` under B2** (`node.sendEv.spec`'s text over the B2 vocabulary). -/
+abbrev node.sendEv.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N) (by_ : GoString) (ml : Loc) (dq dqe : DFrac)
     (cap : Bool) (st : MsgSt), st.msg.Type' ≠ MsgSnap → AllNormal st.ents →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antCluster c γ ∗ nodeRO c γ n j ∗ msgPtsC ml dq dqe cap st }}
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ msgPtsC ml dq dqe cap st }}
     (App (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"sendEv")) (Val #by_)) (Val #ml))
   {{ (p : Loc), RET #p; msgPtsC ml dq dqe cap st ∗ eventOwn p (sendEvM by_ st) ∗ ⧗ st.ents.length }}
 

@@ -1338,7 +1338,6 @@ theorem modelReadMIMEHeader.wp_proof
   icases Henv' with ⟨-, -, #Hfmt, -⟩
   wp_start as Hb
   wp_auto
-  rw [go.make1_underlying, go.is_underlying (t := net.textproto.MIMEHeader.ty)]
   wp_apply (wp_map_make1 (K := GoString) (V := GoSlice)) as %mp Hmp
   try wp_auto
   ihave #HPk := wp_Peek b ri S E r $$ Hrd HSb

@@ -45,7 +45,7 @@ The states:
 **The rows.** `bootOk`'s rows by the callee that makes them:
 
 - `bootstrapSnapshot`: `Hss`, `Hsfree`, `Hsdo`;
-- `bootstrapBackend`: `bootBackendRows` (`Hci HisCI Hcons Hbh Hthr Happ Hown Hmeta HmetaSnap Hbe HhkAt
+- `bootstrapBackend`: `bootBackendRows` (`Hci HisCI Hcons Hbh Hthr Happ Hown HmetaB HmetaSnap Hbe HhkAt
   Hlate Hpath Hbfile`), `Hnew` at the data `D` after `CreateMetaBucket` (`bootBackendData`: `Hm0`,
   `HD`, the rest buckets empty, `HmEmpty`), and one write-back token for `Finalize`;
 - `bootstrapCluster`: `Hbc`, `Hid`, the remotes nil (`Hrms Hrmsi Hrms0`) and `clusterBuilt`;
@@ -427,7 +427,7 @@ def bootBackendNew (cl : Cluster) (N : Nat) (γA : ApplyNames) (d : mvcc.KBReal)
     (fun γB => batchLockInv γA (metaTMR cl γA.ph γB d.P)) (bootLeft N) d.be D
 
 /-- **The rows of `bootOk` that `bootstrapBackend` makes, but `Hnew`** (`bootstrap.go:259-309`):
-`Hci HisCI Hcons Hbh Hthr Happ Hown Hrt Hmeta HmetaSnap Hbe HhkAt Hlate Hpath Hbfile`, verbatim (keepfix (c): at
+`Hci HisCI Hcons Hbh Hthr Happ Hown Hrt HmetaB HγB HmetaSnap Hbe HhkAt Hlate Hpath Hbfile`, verbatim (keepfix (c): at
 the cluster `cl`, the triple predicate `srvCITriple0 cl`, the raft-term mirror `Hrt`). -/
 def bootBackendRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : bootstrappedBackend)
     (γA : ApplyNames) (cil : Loc) (d : mvcc.KBReal) (cl : Cluster)
@@ -440,16 +440,20 @@ def bootBackendRows (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (bk : 
     "Hthr" ∷ applyThread γA ⟨γA.m0.1, γA.m0.1, W64 0, false⟩ ∗
     "Happ" ∷ ciApplying cil (W64 0) (W64 0) ∗ "Hown" ∷ ciOwner cil bk.be' ∗
     "Hrt" ∷ ciRaftTerm γA.ci (W64 0) ∗
-    "#Hmeta" ∷ isMetaBackend bk.be' (⊤ \ ↑applyN) (readView γA) ∗
+    "HmetaB" ∷ (metaSlot d.γB d.P d.be -∗ applyMeta γA bk.be') ∗
+    -- (2026-11-29, the meta-read fix) the protocol's physical names carry the boot backend's open
+    -- token's names (`bootstrap` makes `γA` as `γ0.withPh (futPhys π0 γB)`, `bootstrapBackend.lean`,
+    -- and `futPhys` sets them from `γB`): what a `Close` of the backend needs to take the meta
+    -- reader's open share back (`applyMeta_share`)
+    "%HγB" ∷ ⌜γA.ph.bopn = d.γB.opn ∧ γA.ph.bcls = d.γB.cls⌝ ∗
     "#HmetaSnap" ∷ □ (∀ (π : ApplyPhys) (γB : backend.BNames) (P : backend.BParams) (D : backend.Data),
         ⌜ciKeys P ∧ metaIs D π.m0 ∧ metaRaftTermOf D = π.rk0 ∧ π.bwb = γB.wb ∧ π.bopn = γB.opn⌝ -∗
         backend.hkOwn γB (backend.hkData P D) -∗ backend.bFresh γB -∗
         backend.hkOwn γB (backend.hkData P D) ∗ backend.bFresh γB ∗
-        □ ∀ (W : IProp GF) (b : Loc),
-          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P)) b -∗
-          isMetaBackend (interface.mkOk (go.GoType.PointerType
-            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b) (⊤ \ ↑applyN)
-            (readView (γA.withPh π))) ∗
+        ∀ (W : IProp GF) (b : Loc),
+          backend.isBackend γB P W (batchLockInv (γA.withPh π) (metaTMR cl π γB P)) b -∗ metaSlot γB P b -∗
+          applyMetaAt (γA.withPh π) γB P b (interface.mkOk (go.GoType.PointerType
+            go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #b)) ∗
     "%Hbe" ∷ ⌜bk.be' = interface.mkOk
         (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be ∧
       mvcc.bridgeParams d.P ∧ ciKeys d.P ∧ storage.hooksParams d.P ∧
@@ -613,7 +617,7 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
   iunfold srvMembersDir at Hmembers
   iframe Hb Hsto Hbk Hbw Hbc Hbv Hwal Hss Hsdo Hsfree Hc Hlok Hreg Hrauth Hmlock Hlog0 Hend Hsnone
     Hfresh Hpeers Hctx Hcl Hrc Hcid Hclg Hvcn Hrms Hmembers Hisc HclBe Hmem HisCI
-    Hcons Hbh Hthr Happ Hown Hrt Hmeta HmetaSnap HhkAt Hnew Hlate Hpath Hbfile Hsmeta
+    Hcons Hbh Hthr Happ Hown Hrt HmetaB HmetaSnap HhkAt Hnew Hlate Hpath Hbfile Hsmeta
   obtain ⟨hcfg, hhb, hlg, hcid⟩ := Hraft
   isplitr
   · ipureintro; exact Hprt
@@ -630,6 +634,8 @@ theorem bootOk_of_parts (cfg : go_etcd_io.etcd.server.v3.config.ServerConfig) (U
   · ipureintro; rfl
   isplitr
   · ipureintro; exact Hci
+  isplitr
+  · ipureintro; exact HγB
   isplitr
   · ipureintro; exact Hbe
   isplitr

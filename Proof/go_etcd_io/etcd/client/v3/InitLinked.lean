@@ -21,7 +21,7 @@ public import Proof.go_etcd_io.etcd.api.v3.authpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.etcdserverpb.InitLinked
 public import Proof.go_etcd_io.etcd.api.v3.mvccpb.Init
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.InitLinked
-public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.Init
+public import Proof.go_etcd_io.etcd.client.pkg.v3.logutil.InitLinked
 public import Proof.go_etcd_io.etcd.client.v3.credentials.InitLinked
 public import Proof.go_etcd_io.etcd.client.v3.internal.endpoint.Init
 public import Proof.go_etcd_io.etcd.client.v3.internal.resolver.Init
@@ -68,7 +68,7 @@ variable [package_sem : _root_.Perennial.go_etcd_io.etcd.client.v3.Assumptions]
 namespace go_etcd_io.etcd.client.v3
 
 set_option maxHeartbeats 8000000 in
-theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3 get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -225,7 +225,7 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   rcases hv with rfl | rfl | rfl <;> exact ⟨_, _, rfl, by simp⟩
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.client.v3 get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))

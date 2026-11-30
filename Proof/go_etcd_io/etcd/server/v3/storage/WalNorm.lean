@@ -34,12 +34,14 @@ instance : DecidablePred hsEmptyP := fun h => by unfold hsEmptyP; infer_instance
 def opHS (p : HardStateM) : WalOp → HardStateM
   | .save h _ => phsNext p h
   | .snap _ _ => p
+  | .drop _ => p
 
 /-- **The operation `Save` writes after a history whose last hard state is `p`**: a `Save` of
 entries with an empty state writes `p`'s state record (`encodeState(w.state)`). -/
 def normOp (p : HardStateM) : WalOp → WalOp
   | .save h es => if es ≠ [] ∧ hsEmptyP h then .save p es else .save h es
   | .snap m al => .snap m al
+  | .drop h => .drop h
 
 /-- **The history as written**, from the running hard state `p`. -/
 def normFrom : HardStateM → WalHist → WalHist
@@ -67,6 +69,7 @@ theorem opHS_normOp (p : HardStateM) (o : WalOp) : opHS p (normOp p o) = opHS p 
     · simp only [normOp, if_pos hc, opHS]; rw [phsNext_self', phsNext_of_hsEmptyP hc.2]
     · simp only [normOp, if_neg hc]
   | snap m al => rfl
+  | drop h => rfl
 
 @[simp] theorem normFrom_length (p : HardStateM) (H : WalHist) : (normFrom p H).length = H.length := by
   induction H generalizing p with
@@ -83,6 +86,43 @@ theorem foldl_opHS_normFrom (p : HardStateM) (H : WalHist) :
 
 theorem walLastHS_normH (H : WalHist) : walLastHS (normH H) = walLastHS H := by
   rw [walLastHS_eq_foldl, walLastHS_eq_foldl]; exact foldl_opHS_normFrom _ _
+
+/-- An op's kind for `walNeedsDropFrom`: a drop (`none`), a snapshot's index, a save. -/
+def opDropK : WalOp → Option (Option w64)
+  | .drop _ => none
+  | .snap m _ => some (some m.Index')
+  | .save _ _ => some none
+
+theorem normFrom_opDropK : ∀ (p : HardStateM) (H : WalHist), (normFrom p H).map opDropK = H.map opDropK
+  | _, [] => rfl
+  | p, o :: H => by
+    simp only [normFrom, List.map_cons, normFrom_opDropK _ H]
+    cases o with
+    | save h es => simp only [normOp]; split <;> rfl
+    | snap m al => rfl
+    | drop h => rfl
+
+theorem needsDrop_kind {c : Nat} : ∀ (A B : WalHist), A.map opDropK = B.map opDropK →
+    (A.takeWhile (fun o => match o with | .drop _ => false | _ => true)).any
+      (fun o => match o with | .snap m _ => decide (c < uint.nat m.Index') | _ => false) =
+    (B.takeWhile (fun o => match o with | .drop _ => false | _ => true)).any
+      (fun o => match o with | .snap m _ => decide (c < uint.nat m.Index') | _ => false)
+  | [], [], _ => rfl
+  | [], _ :: _, h => by simp at h
+  | _ :: _, [], h => by simp at h
+  | a :: A, b :: B, h => by
+    simp only [List.map_cons, List.cons.injEq] at h
+    obtain ⟨hab, h⟩ := h
+    have ih := needsDrop_kind (c := c) A B h
+    cases a <;> cases b <;> simp_all [opDropK, List.takeWhile_cons]
+
+/-- (R3-38) **The normalization keeps the pending drop** (`walNeedsDrop`: kinds, snapshot indices and the
+last hard state kept). -/
+theorem walNeedsDrop_normH (H : WalHist) : walNeedsDrop (normH H) = walNeedsDrop H := by
+  unfold walNeedsDrop walNeedsDropFrom
+  rw [walLastHS_normH, List.drop_zero, List.drop_zero]
+  apply needsDrop_kind
+  rw [List.map_reverse, List.map_reverse, normH, normFrom_opDropK]
 
 theorem normFrom_append (p : HardStateM) (A B : WalHist) :
     normFrom p (A ++ B) = normFrom p A ++ normFrom (A.foldl opHS p) B := by
@@ -112,6 +152,7 @@ theorem normOp_idem (p : HardStateM) (o : WalOp) : normOp p (normOp p o) = normO
     · simp only [normOp, if_pos hc, ite_self]
     · simp only [normOp, if_neg hc]
   | snap m al => rfl
+  | drop h => rfl
 
 /-- **The normalization is idempotent**: a written history is its own normalization. -/
 theorem normFrom_idem (p : HardStateM) (H : WalHist) : normFrom p (normFrom p H) = normFrom p H := by
@@ -165,6 +206,7 @@ theorem normFrom_getElem? (p : HardStateM) (H : WalHist) (i : Nat) :
 def opShape : WalOp → Option (List EntryM)
   | .save _ es => some es
   | .snap _ _ => none
+  | .drop _ => none
 
 theorem normOp_save (p h : HardStateM) (es : List EntryM) :
     ∃ h', normOp p (.save h es) = .save h' es ∧ (hsEmptyP h' ∧ es = [] ↔ hsEmptyP h ∧ es = []) := by
@@ -192,11 +234,12 @@ theorem normFrom_filter_walKeep (c : Nat) (p : HardStateM) (H : WalHist) :
     | snap m al =>
       by_cases hk : uint.nat m.Index' ≤ c <;>
         simp [normFrom, normOp_snap, List.filter_cons, walKeep, opHS, hk, ih]
+    | drop h => simp [normFrom, normOp, List.filter_cons, walKeep, opHS, ih]
 
 /-- **The reader's fold is unchanged by the normalization** (from the running state `σ.hs`). -/
-theorem walFoldChkFrom_normFrom (σ : StorContents) (H : WalHist) :
-    walFoldChkFrom σ (normFrom σ.hs H) = walFoldChkFrom σ H := by
-  induction H generalizing σ with
+theorem walFoldChkFrom_normFrom (σ : StorContents) (H : WalHist) (d : Bool := false) :
+    walFoldChkFrom σ (normFrom σ.hs H) d = walFoldChkFrom σ H d := by
+  induction H generalizing σ d with
   | nil => rfl
   | cons o H ih =>
     cases o with
@@ -204,21 +247,22 @@ theorem walFoldChkFrom_normFrom (σ : StorContents) (H : WalHist) :
       simp only [normFrom, normOp_snap, walFoldChkFrom, opHS]
       have hhs : (walSaveSnap σ m).hs = σ.hs := by unfold walSaveSnap; split <;> rfl
       rw [← hhs, ih]
+    | drop h => simp only [normFrom, normOp, walFoldChkFrom, opHS]; exact ih _ _
     | save h es =>
       by_cases hc : es ≠ [] ∧ hsEmptyP h
       · simp only [normFrom, opHS, normOp, if_pos hc, walFoldChkFrom, phsNext_self',
           phsNext_of_hsEmptyP hc.2]
-        cases es.foldlM (fun ents e => readEnt σ.b ents e) σ.ents with
+        cases es.foldlM (readEnt σ.b) (σ.ents, d) with
         | none => rfl
-        | some ents =>
+        | some st =>
           simp only [Option.bind_eq_bind, Option.bind_some]
-          exact ih _
+          exact ih _ _
       · simp only [normFrom, opHS, normOp, if_neg hc, walFoldChkFrom]
-        cases es.foldlM (fun ents e => readEnt σ.b ents e) σ.ents with
+        cases es.foldlM (readEnt σ.b) (σ.ents, d) with
         | none => rfl
-        | some ents =>
+        | some st =>
           simp only [Option.bind_eq_bind, Option.bind_some]
-          exact ih _
+          exact ih _ _
 
 theorem walNewest_normFrom (p : HardStateM) (H : WalHist) : walNewest (normFrom p H) = walNewest H := by
   unfold walNewest
@@ -231,15 +275,49 @@ theorem walNewest_normFrom (p : HardStateM) (H : WalHist) : walNewest (normFrom 
       obtain ⟨h', he, -⟩ := normOp_save p h es
       simp only [normFrom, he, List.foldl_cons]; exact ih _ _
     | snap m al => simp only [normFrom, normOp_snap, List.foldl_cons]; exact ih _ _
+    | drop h => simp only [normFrom, normOp, List.foldl_cons]; exact ih _ _
+
+/-- (R3-38) A later drop record drops `m` in the written history iff in the history. -/
+theorem walDropsAfter_normFrom (m : SnapshotMetadataM) (p : HardStateM) (H : WalHist) :
+    walDropsAfter m (normFrom p H) = walDropsAfter m H := by
+  induction H generalizing p with
+  | nil => rfl
+  | cons o H ih =>
+    unfold walDropsAfter at ih ⊢
+    cases o with
+    | save h es =>
+      obtain ⟨h', he, -⟩ := normOp_save p h es
+      simp only [normFrom, he, List.any_cons, ih]
+    | snap m' al => simp only [normFrom, normOp, List.any_cons, ih]
+    | drop h => simp only [normFrom, normOp, List.any_cons, ih]
+
+/-- (R3-38) **The live history commutes with the normalization** (drop and snapshot records do not move
+the running state). -/
+theorem walLive_normFrom (p : HardStateM) (H : WalHist) :
+    walLive (normFrom p H) = normFrom p (walLive H) := by
+  induction H generalizing p with
+  | nil => rfl
+  | cons o H ih =>
+    cases o with
+    | save h es =>
+      obtain ⟨h', he, -⟩ := normOp_save p h es
+      simp only [normFrom, he, walLive, ih]
+    | snap m al =>
+      by_cases hd : walDropsAfter m H
+      · simp only [normFrom, normOp, opHS, walLive, walDropsAfter_normFrom, hd, if_true, ih]
+      · simp only [normFrom, normOp, opHS, walLive, walDropsAfter_normFrom, hd, if_false,
+          Bool.false_eq_true, ih]
+    | drop h => simp only [normFrom, normOp, walLive, opHS, ih]
 
 theorem walRead_normH (H : WalHist) : walRead (normH H) = walRead H := by
   unfold walRead
-  rw [walLastHS_normH, normH, normFrom_filter_walKeep]
+  rw [walLastHS_normH, normH, walLive_normFrom, normFrom_filter_walKeep]
   exact walFoldChkFrom_normFrom walFresh _
 
 theorem walReadFrom_normH (H : WalHist) (k : Nat) : walReadFrom (normH H) k = walReadFrom H k := by
   unfold walReadFrom
-  simp only [walLastHS_normH, normH_take, normH_drop, normFrom_filter_walKeep, walNewest_normFrom]
+  simp only [walLastHS_normH, normH_take, normH_drop, walLive_normFrom, normFrom_filter_walKeep,
+    walNewest_normFrom]
   split
   · rfl
   · exact walFoldChkFrom_normFrom ⟨walLastHS (H.take k), _, _, []⟩ _

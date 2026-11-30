@@ -126,12 +126,12 @@ instance configRepr_persistent (cv : server.Config) (d : Deployment) (i : Nat) :
 directory and WAL directory under `etcdstart`'s bases, the initial cluster's map `cluster`, its peer and client
 URL slices `pu`, `cu`, the token, a new cluster, raft's clock (`TickMs` 100, `ElectionTicks` 10), the snapshot
 settings, etcd's default request limits (`MaxTxnOps` 128, `MaxRequestBytes` 1.5 MiB), the auto-compactor (its
-mode `""` when the retention is `0`), the logger `lg`, the feature gate `fg`, and with `c.Auth` the simple token
-provider with a TTL of 300 s; every other field zero. (Its form is the literal's as GooseLang evaluates it.) -/
+mode `""` when the retention is `0`), the logger `lg`, the feature gate `fg`, and the simple token provider with a
+TTL of 300 s, etcd's default, with auth on or off (no-mode N3, milestone 2; until then only with `c.Auth`); every
+other field zero. (Its form is the literal's as GooseLang evaluates it.) -/
 def memberCfg (c : server.Config) (lg : Loc) (cluster : Loc) (pu cu : GoSlice) (fg : GoInterface) :
     go_etcd_io.etcd.server.v3.config.ServerConfig :=
-  let base : go_etcd_io.etcd.server.v3.config.ServerConfig :=
-    { (zeroValDef : go_etcd_io.etcd.server.v3.config.ServerConfig) with
+  { (zeroValDef : go_etcd_io.etcd.server.v3.config.ServerConfig) with
       Name' := c.Name'
       DataDir' := go!"/tmp/etcd-grove-data/" ++ c.Name' ++ go!".etcd"
       DedicatedWALDir' := go!"/tmp/etcd-grove-wal/" ++ c.Name' ++ go!".etcd" ++ go!"/wal"
@@ -149,8 +149,9 @@ def memberCfg (c : server.Config) (lg : Loc) (cluster : Loc) (pu cu : GoSlice) (
       AutoCompactionMode' := if c.Retention' = W64 0 then go!"" else c.CompactorMode'
       AutoCompactionRetention' := c.Retention'
       Logger' := lg
-      ServerFeatureGate' := fg }
-  if c.Auth' then { base with AuthToken' := go!"simple", TokenTTL' := W64 300 } else base
+      ServerFeatureGate' := fg
+      AuthToken' := go!"simple"
+      TokenTTL' := W64 300 }
 
 end values
 

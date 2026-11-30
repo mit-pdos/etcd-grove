@@ -11,6 +11,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashPure
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.SrvCrash
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.ReplaySeed
 
 @[expose] public section
 
@@ -32,13 +33,13 @@ def SnapSrc (A : WalHist) (σ : StorContents) : Prop :=
   (σ.b = 0 ∧ σ.snap = none) ∨ ∃ m al, WalOpG.snap m al ∈ A ∧ σ.snap = some (SnapshotM.mk [] m) ∧ uint.nat m.Index' = σ.b
 
 theorem walFold_snapSrc (A : WalHist) :
-    ∀ (H : WalHist) (τ σ : StorContents), (∀ o ∈ H, o ∈ A) → SnapSrc A τ →
-      walFoldChkFrom τ H = some σ → SnapSrc A σ := by
+    ∀ (H : WalHist) (τ σ : StorContents) {d : Bool}, (∀ o ∈ H, o ∈ A) → SnapSrc A τ →
+      walFoldChkFrom τ H d = some σ → SnapSrc A σ := by
   intro H
   induction H with
-  | nil => intro τ σ _ hτ h; simp only [walFoldChkFrom, Option.some.injEq] at h; subst h; exact hτ
+  | nil => intro τ σ d _ hτ h; simp only [walFoldChkFrom, Option.some.injEq] at h; subst h; exact hτ
   | cons o H ih =>
-    intro τ σ hA hτ h
+    intro τ σ d hA hτ h
     have hA' : ∀ o' ∈ H, o' ∈ A := fun o' ho' => hA o' (List.mem_cons_of_mem _ ho')
     cases o with
     | snap m al =>
@@ -54,11 +55,14 @@ theorem walFold_snapSrc (A : WalHist) :
       obtain ⟨ents, -, h⟩ := h
       refine ih _ _ hA' ?_ h
       exact hτ
+    | drop hd =>
+      simp only [walFoldChkFrom] at h
+      exact ih _ _ hA' hτ h
 
 /-- **What a restart reads has a snapshot from the history read** (`SnapSrc`). -/
 theorem walRead_snapSrc {I : WalHist} {σ : StorContents} (h : walRead I = some σ) : SnapSrc I σ := by
   unfold walRead at h
-  refine walFold_snapSrc I _ walFresh σ (fun o ho => (List.mem_filter.1 ho).1) (Or.inl ⟨rfl, rfl⟩) h
+  refine walFold_snapSrc I _ walFresh σ (fun o ho => walLive_mem (List.mem_filter.1 ho).1) (Or.inl ⟨rfl, rfl⟩) h
 
 end pure
 
@@ -132,9 +136,9 @@ theorem snapFrom_snapCert (cl : Cluster) (sd : w64 → IProp GF) (σ0 τ : StorC
 
 /-- (P5-RESTART, option (B), 2026-11-26) **The body's certificates give each crash prefix's**: the read of
 a prefix from the synced lower bound on is certified (`certBaseK_read`, `snapFrom_snapCert`). -/
-theorem walHistCertsK_snapCert (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) (n j : Nat)
+theorem walHistCertsK_snapCert (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist) (n j : Nat)
     (τ : StorContents) (hnj : n ≤ j) (hj : j ≤ Hs.length) (hrd : walRead (Hs.take j) = some τ) :
-    walHistCertsK (GF := GF) cl sd Hs n ⊢ walSnapCert cl τ ∗ walSnapDur sd τ := by
+    walHistCertsK (GF := GF) cl sl sd Hs n ⊢ walSnapCert cl τ ∗ walSnapDur sd τ := by
   iintro #Hk
   iunfold walHistCertsK at Hk
   icases Hk with ⟨%σ0, %k, %Hb, #Hc0, #Hd0, #Hc, -⟩
@@ -155,7 +159,7 @@ theorem walHistCerts_take (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) 
   iexact Hc1
 
 /-- (Item 3, 2026-11-28) The empty history has no dangling snapshot record. -/
-theorem walDanglingValid_nil (cl : Cluster) : ⊢ walDanglingValid (GF := GF) cl [] := by
+theorem walDanglingValid_nil (cl : Cluster) (sl : Option GName) : ⊢ walDanglingValid (GF := GF) cl sl [] := by
   iunfold walDanglingValid
   imodintro
   iintro %m %al %hm
@@ -165,14 +169,14 @@ theorem walDanglingValid_nil (cl : Cluster) : ⊢ walDanglingValid (GF := GF) cl
 dangling snapshot record of a prefix `Hs.take j` (`n ≤ j`) is in the base's history `Hs.take k`, where it
 is dangling too (the base's last commit is at most the prefix's, `CertBaseK`), or after `k`, where it is
 certified (`walHistCerts`). The producer of the stop image's and the crash image's `walDanglingValid`. -/
-theorem walHistCertsK_dangling (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) (n j : Nat)
+theorem walHistCertsK_dangling (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist) (n j : Nat)
     (hnj : n ≤ j) (hj : j ≤ Hs.length) :
-    walHistCertsK (GF := GF) cl sd Hs n ⊢ walDanglingValid cl (Hs.take j) := by
+    walHistCertsK (GF := GF) cl sl sd Hs n ⊢ walDanglingValid cl sl (Hs.take j) := by
   iintro #Hk
   iunfold walHistCertsK at Hk
-  icases Hk with ⟨%σ0, %k, %Hb, -, -, #Hc, #Hdk⟩
+  icases Hk with ⟨%σ0, %k, %Hb, -, -, #Hc, #Hdk, #Hrs⟩
   obtain ⟨hkn, hb⟩ := Hb
-  have hmono := hb.2.2 j (by omega) hj
+  have hmono := hb.2.2.1 j (by omega) hj
   iunfold walDanglingValid at Hdk
   iunfold walHistCerts at Hc
   iunfold walDanglingValid
@@ -186,18 +190,31 @@ theorem walHistCertsK_dangling (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalH
   · iapply Hdk
     ipureintro
     exact ⟨h1, by omega⟩
-  · obtain ⟨i, hi⟩ := List.mem_iff_getElem?.1 (List.mem_of_mem_take h2)
+  · obtain ⟨i, hi0⟩ := List.mem_iff_getElem?.1 h2
+    have hid : i < d := by
+      have := (List.getElem?_eq_some_iff.1 hi0).1
+      simp only [List.length_take] at this
+      omega
+    have hi : (Hs.drop k)[i]? = some (WalOpG.snap m al) := by
+      rw [List.getElem?_take_of_lt hid] at hi0; exact hi0
     ihave #Hv := BigSepL.bigSepL_lookup (Φ := fun _ (o : WalOp) => walOpCert (GF := GF) cl sd o) hi $$ Hc
     iunfold walOpCert at Hv
     icases Hv with ⟨#Hv, -⟩
-    iexact Hv
+    iframe Hv
+    -- (R3-35, S1) a record after the base above the prefix's commit: its `.snap.db` saved (`walRecvSaved`)
+    iunfold walRecvSaved at Hrs
+    ihave H := Hrs $$ %(k + i) %m %al %j []
+    · ipureintro
+      refine ⟨by omega, ?_, by omega, hj, hlt⟩
+      rw [← List.getElem?_drop]; exact hi
+    iexact H
 
 /-- (Item 3) `walHistCertsK_dangling` at the whole history (the stop's). -/
-theorem walHistCertsK_dangling_all (cl : Cluster) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat)
+theorem walHistCertsK_dangling_all (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat)
     (hn : n ≤ Hs.length) :
-    walHistCertsK (GF := GF) cl sd Hs n ⊢ walDanglingValid cl Hs := by
+    walHistCertsK (GF := GF) cl sl sd Hs n ⊢ walDanglingValid cl sl Hs := by
   iintro #Hk
-  ihave #H := walHistCertsK_dangling cl sd Hs n Hs.length hn (Nat.le_refl _) $$ Hk
+  ihave #H := walHistCertsK_dangling cl sl sd Hs n Hs.length hn (Nat.le_refl _) $$ Hk
   rw [List.take_length]
   iexact H
 
@@ -216,6 +233,31 @@ theorem rnLogLbsK_some (cl : Cluster) (v v0 : WalView) (γb : GName) (pos : Nat)
 theorem rnLogLbsK_none (cl : Cluster) (v : WalView) :
     rnLogLbsK (GF := GF) cl (v, none) = iprop(isCommittedLogLb cl v.l ∗ True) := rfl
 
+/-- (R3-36, 2026-11-29) **A committed log reaching the records' base, from raft's durable log**: records
+`σ` holding raft's durable state `S` have their base at or below their commit, at or below `S`'s; raft's
+durable log through `S`'s commit is committed (`raftState_logViewE`) and agrees with `S` (`replayDurAgrees`).
+What the crash law's image takes (`wal.crashImage`'s committed-log row), in place of the handed log, which
+a revived dangling snapshot record can be above (R3-34). -/
+theorem raftState_commitLog [StorageModel GF] (cl : Cluster) (id : w64) (S : RaftState) (σ : StorContents)
+    (N : Namespace) (Em : CoPset) (hEm : ↑N ⊆ Em) (hS : StorageHoldsHF S σ) :
+    isCluster (GF := GF) cl N ∗ raftState cl id S ⊢ |={Em}=>
+      raftState cl id S ∗ ∃ l : List LogEntry, isCommittedLogLb cl l ∗ ⌜σ.b ≤ l.length ∧ DurAgrees S l⌝ := by
+  iintro ⟨#Hcl, HrS⟩
+  imod raftState_logViewE cl id S N Em hEm $$ [Hcl HrS] with ⟨HrS, %fp, %hf, -, #Hc⟩
+  · iframe Hcl HrS
+  imodintro
+  iframe HrS
+  iexists strip ((fp ++ S.ents).take (uint.nat S.commit))
+  iframe Hc
+  ipureintro
+  have hlen : (strip ((fp ++ S.ents).take (uint.nat S.commit))).length = uint.nat S.commit := by
+    simp only [strip, List.length_map, List.length_take, Nat.min_eq_left hf.2.2]
+  refine ⟨?_, replayDurAgrees S fp _ hf.1 hf.2.1 (List.prefix_refl _)⟩
+  rw [hlen]
+  have h1 := hS.2.2.2.2.2.1
+  have h2 := hS.2.2.2.2.2.2.1
+  omega
+
 /-- **The crash** (`rnDurK_crash.law`; see its statement). -/
 theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   intro γn id νk h E Φ hE hE2
@@ -232,10 +274,10 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
     · inext; iright; iframe Hs Ha Ho Htn
     imodintro; iright; iunfold rnTakenK; iexact Htn
   iunfold rnDurBodyK at Hb
-  icases Hb with ⟨%vk, %σ, %Hs, %n, Hv, Hcm, Htn, Hr, #Hsc, #Hsy, #Hhc, #Hlb, %Hp, Hraft⟩
+  icases Hb with ⟨%vk, %σ, %Hs, %n, Hv, Hcm, Htn, Hr, #Hsc, #Hsy, #Hhc, #Hlb, #Hbr, %Hp, Hraft⟩
   obtain ⟨Hview, Hpo, Hho, Hrk⟩ := Hp
   have Hho0 := Hho
-  obtain ⟨-, -, Hcrh, Hhr, -⟩ := Hho0
+  obtain ⟨-, -, Hcrh, Hhr, -, Hcm⟩ := Hho0
   icases Hraft with (⟨HrS, Hpend⟩ | ⟨-, Htk'⟩)
   rotate_left
   · iexfalso; iapply token_exclusive $$ Htk Htk'
@@ -243,21 +285,22 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   imod Hwal $$ %Hs %n Hr Hsy with ⟨Hr, %j, %Hj, HΦ⟩
   obtain ⟨hnj, hjl⟩ := Hj
   obtain ⟨σ'', hrd, hok⟩ := Hcrh j hnj hjl
-  -- (row 3's F1, 2026-11-28) the crash prefix's commit-le, from the reads (`histReadsK_commitLe`)
-  have hrd2 : walRead (Hs.take j) = some σ'' ∧ walCommitLeFrom walFresh (Hs.take j) :=
-    ⟨hrd, walCommitLeFrom_take (histReadsK_commitLe Hrk) j⟩
+  -- (row 3's F1, R3-31 2026-11-29) the crash prefix's reader commit-le, `HistReadOk`'s at `j`
+  -- (R3-38) and its saved commits monotone, `HistOkK`'s of the whole history, prefix-closed
+  have hrd2 : walRead (Hs.take j) = some σ'' ∧ walCommitLe (Hs.take j) ∧ walCommitMono (Hs.take j) :=
+    ⟨hrd, Hhr.2 j hnj hjl, walCommitMono_take Hcm j⟩
   ihave HΦ := HΦ $$ %σ'' %hrd2
   have hrf : walReadFacts σ'' :=
     walReadFacts_of_read hrd (walIdxLe_take Hhr.1 j) (Hhr.2 j hnj hjl)
   -- the image's certificate
-  ihave ⟨#Hcert, #Hsdur⟩ := walHistCertsK_snapCert γn.cl νk.sd Hs n j σ'' hnj hjl hrd $$ Hhc
+  ihave ⟨#Hcert, #Hsdur⟩ := walHistCertsK_snapCert γn.cl (γn.snapLoc id) νk.sd Hs n j σ'' hnj hjl hrd $$ Hhc
   -- (item 3, 2026-11-28) the crashed prefix's dangling snapshot records valid, for the crash image
-  ihave #Hdg := walHistCertsK_dangling γn.cl νk.sd Hs n j hnj hjl $$ Hhc
+  ihave #Hdg := walHistCertsK_dangling γn.cl (γn.snapLoc id) νk.sd Hs n j hnj hjl $$ Hhc
   -- close with the crash's side
   imod Hclose $$ [Hv Hcm Htn Hr Htk] with -
   · inext; ileft; iunfold rnDurBodyK
     iexists vk, σ, Hs, n
-    iframe Hv Hcm Htn Hr Hsc Hsy Hhc Hlb
+    iframe Hv Hcm Htn Hr Hsc Hsy Hhc Hlb Hbr
     isplitr
     · ipureintro; exact ⟨Hview, Hpo, Hho, Hrk⟩
     iright; iframe Hcr Htk
@@ -267,18 +310,15 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
   | none =>
     dsimp only [durOf]
     imod nodeCrash γn.cl srvClusterN id νk.x E hN $$ Hcl Hcr Hct with Hvac
+    have hS : ImgOk v.S v.l σ'' := hok
+    imod raftState_commitLog γn.cl id v.S σ'' srvClusterN E hN hS $$ [Hcl HrS] with ⟨HrS, %l, #Hl, %Hla⟩
+    · iframe Hcl HrS
     imodintro
     ileft
-    have hS : ImgOk v.S v.l σ'' := hok
-    iexists v.S, σ'', v.l, Hs.take j
-    iframe HΦ Hvac Hcert Hsdur Hdg
-    rw [rnLogLbsK_none]
-    icases Hlb with ⟨Hl, -⟩
-    iframe Hl
-    isplitl [HrS]
-    · iexact HrS
+    iexists v.S, σ'', l, Hs.take j
+    iframe HΦ Hvac Hcert Hsdur Hdg Hl HrS
     ipureintro
-    exact ⟨hS.1, hS.2, Hview.2.2.2.2.1, hrf, hrd⟩
+    exact ⟨hS, Hla.1, Hla.2, hrf, hrd⟩
   | some p =>
     obtain ⟨v0, γb, pos⟩ := p
     dsimp only [durOf]
@@ -298,25 +338,27 @@ theorem rnDurK_crash_law_holds : rnDurK_crash.law (GF := GF) := by
       · rw [Hst1]; iexact HrS
       imod readyCrashEnter nd γn.cl srvClusterN id st st' ms νk.x q E hN $$ Hcr Hct Harm Hrun Hent HrS
         with ⟨HrS, Hvac⟩
+      ihave HrS : raftState γn.cl id v.S $$ [HrS]
+      · rw [← Hst2]; iexact HrS
+      imod raftState_commitLog γn.cl id v.S σ'' srvClusterN E hN hok $$ [Hcl HrS] with ⟨HrS, %l, #Hl', %Hla⟩
+      · iframe Hcl HrS
       imodintro
       ileft
-      iexists v.S, σ'', v.l, Hs.take j
-      iframe HΦ Hvac Hcert Hsdur Hdg Hl
-      isplitl [HrS]
-      · rw [← Hst2]; iexact HrS
+      iexists v.S, σ'', l, Hs.take j
+      iframe HΦ Hvac Hcert Hsdur Hdg Hl' HrS
       ipureintro
-      exact ⟨hok.1, hok.2, Hview.2.2.2.2.1, hrf, hrd⟩
+      exact ⟨hok, Hla.1, Hla.2, hrf, hrd⟩
     · -- the image holds the state before it: a crash drops it
       rw [if_pos hjp] at hok
       imod nodeCrash γn.cl srvClusterN id νk.x E hN $$ Hcl Hcr Hct with Hvac
+      imod raftState_commitLog γn.cl id v0.S σ'' srvClusterN E hN hok $$ [Hcl HrS] with ⟨HrS, %l, #Hl', %Hla⟩
+      · iframe Hcl HrS
       imodintro
       ileft
-      iexists v0.S, σ'', v0.l, Hs.take j
-      iframe HΦ Hvac Hcert Hsdur Hdg Hl0
-      isplitl [HrS]
-      · iexact HrS
+      iexists v0.S, σ'', l, Hs.take j
+      iframe HΦ Hvac Hcert Hsdur Hdg Hl' HrS
       ipureintro
-      exact ⟨hok.1, hok.2, Hpo v0 γb pos rfl, hrf, hrd⟩
+      exact ⟨hok, Hla.1, Hla.2, hrf, hrd⟩
 
 end defs
 

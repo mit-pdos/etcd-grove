@@ -1051,7 +1051,15 @@ def readyRest (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready) (st : NodeD
     readySnap γ N id rd st ce es L ∗
     -- (2026-11-01, durability stage II (m)) what it is past, and within (`ReadyRestFacts`; the
     -- laws `readyRest_commit_mono` ... below)
-    ⌜ReadyRestFacts st ce es h L⌝)
+    ⌜ReadyRestFacts st ce es h L⌝ ∗
+    -- (2026-11-29) the batch's durable log through its commit index, committed (the law
+    -- `readyRest_durCommitted`)
+    (∃ fp : List EntryM,
+      ⌜FullOk (readyDurable st.durable (phsNext st.hardState h) L es).base fp ∧
+        uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit ≤
+          (fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).length⌝ ∗
+      isCommittedLogLb γ (strip ((fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).take
+        (uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit)))))
 
 /-- The implementation's rest of a `Ready` is the draft's. -/
 private theorem readyRest_of_impl (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready)
@@ -1158,6 +1166,117 @@ theorem readyCrashEnter (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
   icases Hent with ⟨-, Hent⟩
   unfold readyEnterCrash
   iapply Hent $$ %E %x %q %HE Hc Htok Harm Hrun Hrs
+
+/-- (2026-11-29, #66 landing point A) **A `Ready`'s batch at write point `wp`** (exclusive; sealed):
+what a durable client that writes the batch as several durable writes holds between them. The
+receive gives it at `WritePt.init` (`readyGot`), where it is *enter* (`readyEnterAt_init`); the
+client's durable state is the batch cut at `wp` (`NodeDriverState.cutState`). Per durable write
+that stops short of the whole batch (its snapshot, a prefix of its entries, both with the hard
+state before the batch), the cut law moves the durable state to the cut there
+(`readyEnterAt_cut`, at a crash `readyEnterAt_crashCut`); the write that completes the batch
+enters it from the cut (`readyEnterAt_live`, at a crash `readyEnterAt_crash`). -/
+@[no_expose] def readyEnterAt (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp : WritePt) : IProp GF :=
+  ApiImpl.readyEnterAtI n γ N id st st' ms wp
+
+/-- (#66 landing point A) At `WritePt.init`, the batch's *enter*. -/
+theorem readyEnterAt_init (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) :
+    readyEnterAt (GF := GF) n γ N id st st' ms WritePt.init ⊢ readyEnter n γ N id st st' ms := by
+  unfold readyEnterAt
+  exact ApiImpl.readyEnterAtI_init n γ N id st st' ms
+
+/-- (#66 landing point A) The batch at `wp` is *enter* from the durable state cut there. -/
+theorem readyEnterAt_from (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp : WritePt) :
+    readyEnterAt (GF := GF) n γ N id st st' ms wp ⊢
+      readyEnter n γ N id { st with durable := st.cutState st' wp } st' ms := by
+  unfold readyEnterAt
+  exact ApiImpl.readyEnterAtI_from n γ N id st st' ms wp
+
+/-- (#66 landing point A) **Entering the batch from a cut** (the write that completes it):
+`readyEnterLive` from the durable state cut at `wp`. -/
+theorem readyEnterAt_live (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp : WritePt) (E : CoPset) (q : Qp) :
+    ↑N ⊆ E →
+    ⊢ readyEnterAt (GF := GF) n γ N id st st' ms wp -∗ notCrashed -∗
+      raftState γ id (st.cutState st' wp) ∗ nodeRunning n γ N q ={E}=∗
+      notCrashed ∗ raftState γ id st'.durable ∗ nodeRunning n γ N q ∗ nodeDriver n γ N st' ∗
+      readyMsgs γ N id ms := by
+  intro HE
+  iintro Hent Hnc Hrs
+  ihave Hent := readyEnterAt_from n γ N id st st' ms wp $$ Hent
+  iunfold readyEnter at Hent
+  icases Hent with ⟨Hent, -⟩
+  iunfold readyEnterLive at Hent
+  iapply Hent $$ %E %q %HE Hnc Hrs
+
+/-- (#66 landing point A) **Entering the batch from a cut at a crash**: `readyEnterCrash` from the
+durable state cut at `wp`. -/
+theorem readyEnterAt_crash (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp : WritePt) (x : CrashNames) (q : Qp)
+    (E : CoPset) :
+    ↑N ⊆ E →
+    ⊢ crashed -∗ nodeCrashTok (GF := GF) γ id x -∗ nodeArm n γ x -∗ nodeRunning n γ N q -∗
+      readyEnterAt n γ N id st st' ms wp -∗ raftState γ id (st.cutState st' wp) ={E}=∗
+        raftState γ id st'.durable ∗ nodeVacant γ id := by
+  intro HE
+  iintro #Hc Htok #Harm Hrun Hent Hrs
+  ihave Hent := readyEnterAt_from n γ N id st st' ms wp $$ Hent
+  iunfold readyEnter at Hent
+  icases Hent with ⟨-, Hent⟩
+  iunfold readyEnterCrash at Hent
+  iapply Hent $$ %E %x %q %HE Hc Htok Harm Hrun Hrs
+
+/-- (#66 landing point A) **The cut law**: at a durable write that stops short of the batch, the
+durable state moves from the cut at `wp` to the cut at a later point `wp'` (`CutOkAt`: a batch that
+keeps the term and the vote, cut part way through its entries, which start at a conflict with the
+stored log or at its end, after its snapshot, which the stored log does not hold); nothing of the
+batch is minted, and it stays to be entered. -/
+theorem readyEnterAt_cut (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp wp' : WritePt) (E : CoPset) (q : Qp) :
+    ↑N ⊆ E → st.CutOkAt st' wp' → wp.le wp' →
+    ⊢ readyEnterAt (GF := GF) n γ N id st st' ms wp -∗ notCrashed -∗
+      raftState γ id (st.cutState st' wp) ∗ nodeRunning n γ N q ={E}=∗
+      notCrashed ∗ readyEnterAt n γ N id st st' ms wp' ∗
+        raftState γ id (st.cutState st' wp') ∗ nodeRunning n γ N q := by
+  intro HE Hc Hle
+  unfold readyEnterAt raftState
+  exact ApiImpl.readyEnterAtI_cut n γ N id st st' ms wp wp' E q HE Hc Hle
+
+/-- (#66 landing point A) **The cut law at a crash**: after the crash of the generation, the durable
+state moves to the cut the storage kept (`wp'`), and the id's vacancy comes back (the batch dead,
+as at `nodeCrash`). -/
+theorem readyEnterAt_crashCut (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp wp' : WritePt) (E : CoPset) (x : CrashNames)
+    (q : Qp) :
+    ↑N ⊆ E → st.CutOkAt st' wp' → wp.le wp' →
+    ⊢ crashed -∗ nodeCrashTok (GF := GF) γ id x -∗ nodeArm n γ x -∗ nodeRunning n γ N q -∗
+      readyEnterAt n γ N id st st' ms wp -∗ raftState γ id (st.cutState st' wp) ={E}=∗
+      raftState γ id (st.cutState st' wp') ∗ nodeVacant γ id := by
+  intro HE Hc Hle
+  unfold readyEnterAt raftState nodeCrashTok nodeArm nodeVacant
+  exact ApiImpl.readyEnterAtI_crashCut n γ N id st st' ms wp wp' E x q HE Hc Hle
+
+/-- (2026-11-30, #66/#67 S0) **The cut law at a crash, at a point that writes the term and vote**
+(#67's term-first order: the hard state with the `Ready`'s term and vote, and the old commit, written
+before its entries): after the crash of the generation, the durable state moves from the cut at `wp`
+to the point `wp'` the storage kept (`CrashOkTV`: the `Ready`'s term and vote, its snapshot if written,
+part way through its entries), and the id's vacancy comes back (the batch dead, as at `nodeCrash`). The
+`Ready`'s vote is entered there (with the campaign records before it in the batch), not its
+acknowledgements, which were never sent. Only a crash reaches such a point: a client that writes in
+this order enters the batch at the write that completes its entries (`readyEnterAt_live`, the commit
+may lag) and calls no live law in between. -/
+theorem readyEnterAt_crashTV (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp wp' : WritePt) (E : CoPset) (x : CrashNames)
+    (q : Qp) :
+    ↑N ⊆ E → st.CrashOkTV st' wp' → wp.le wp' →
+    ⊢ crashed -∗ nodeCrashTok (GF := GF) γ id x -∗ nodeArm n γ x -∗ nodeRunning n γ N q -∗
+      readyEnterAt n γ N id st st' ms wp -∗ raftState γ id (st.cutState st' wp) ={E}=∗
+      raftState γ id (st.cutState st' wp') ∗ nodeVacant γ id := by
+  intro HE Hc Hle
+  unfold readyEnterAt raftState nodeCrashTok nodeArm nodeVacant
+  exact ApiImpl.readyEnterAtI_crashTV n γ N id st st' ms wp wp' E x q HE Hc Hle
 
 end apiHeap
 
@@ -1296,8 +1415,28 @@ theorem readyRest_facts (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready) (
       ⌜ReadyRestFacts st ce es h L⌝ := by
   refine (persistent_entails_left ?_).trans .rfl
   unfold readyRest
-  iintro ⟨-, -, -, -, -, -, -, -, %H⟩
+  iintro ⟨-, -, -, -, -, -, -, -, %H, -⟩
   ipureintro; exact H
+
+/-- (2026-11-29) **The batch's durable log is committed through its new commit index**: once the
+client has persisted this `Ready` (its entries `es`, its snapshot `L`, its hard state after `h`), every
+entry of its durable log (`readyDurable`: the full log, `fp` below its base) at an index up to the
+hard state's commit index is in the committed log. As `raftState_logView` gives it of a `raftState`,
+but of the batch, before *enter*: from the batch raft cut (its durable invariants). -/
+theorem readyRest_durCommitted (γ : Cluster) (N : Namespace) (id : w64) (rd : Ready)
+    (st : NodeDriverState) (ce : List LogEntry) (es : List EntryM) (h : HardStateM)
+    (L : Option SnapLoan) (ms : List QMsg) (ss : Option (w64 × StateType)) :
+    readyRest (GF := GF) γ N id rd st ce es h L ms ss ⊢ readyRest γ N id rd st ce es h L ms ss ∗
+      ∃ fp : List EntryM,
+        ⌜FullOk (readyDurable st.durable (phsNext st.hardState h) L es).base fp ∧
+          uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit ≤
+            (fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).length⌝ ∗
+        isCommittedLogLb γ (strip ((fp ++ (readyDurable st.durable (phsNext st.hardState h) L es).ents).take
+          (uint.nat (readyDurable st.durable (phsNext st.hardState h) L es).commit))) := by
+  refine (persistent_entails_left ?_).trans .rfl
+  unfold readyRest
+  iintro ⟨-, -, -, -, -, -, -, -, -, #H⟩
+  iexact H
 
 /-- (restart S7.3, 2026-11-14; `notes/restart-s7-p2a.md`) **A `Ready`'s messages' `MsgSnap` facts**
 (`snapToOk`), at its receive, before the batch is durable: each `MsgSnap` is not to the node `id`
@@ -1784,7 +1923,7 @@ def readyGot (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (st : NodeDri
       [∗list] s ∈ rs, readStateOk γ N s.RequestCtx' s.Index') ∗
     readyRest γ N id rd st ce es h L ms ss ∗
     readyLeaderMsgs γ N id st ms ss ∗
-    readyEnter n γ N id st (st.afterReady ce es h L ss) ms ∗
+    readyEnterAt n γ N id st (st.afterReady ce es h L ss) ms WritePt.init ∗
     -- (2026-11-03, the restart plan's R2b-1 stage 1) the delivered log after the `Ready` and its
     -- hard state's committed fact, without *enter* (as `nodeDriver_deliveredLogLb` and
     -- `nodeDriver_hardStateCommitted` give them after it): a client that enters the batch at its
@@ -1832,7 +1971,7 @@ def readyGotT (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64) (st : NodeDr
       [∗list] s ∈ rs, readStateOk γ N s.RequestCtx' s.Index') ∗
     readyRest γ N id rd st ce es h L ms ss ∗
     readyLeaderMsgs γ N id st ms ss ∗
-    readyEnter n γ N id st (st.afterReady ce es h L ss) ms ∗
+    readyEnterAt n γ N id st (st.afterReady ce es h L ss) ms WritePt.init ∗
     deliveredLogLb n γ N (st.afterReady ce es h L ss).delivered ∗
     -- (keepfix (c) step 1, 2026-11-28: F1's bound in the zero case too, and F2's nonzero term)
     (⌜phsNext st.hardState h = hsZero ∧ ((st.afterReady ce es h L ss).delivered.length : Int) ≤
@@ -1898,10 +2037,10 @@ theorem readyRest_fits [StorageModel GF] [go.Semantics] (γ : Cluster) (N : Name
       readyRest γ N id rd st ce es h L ms ss ∗
         ⌜∀ e0, es.head? = some e0 → uint.Z e0.Index' + (es.length : Int) ≤ 2 ^ 61⌝ := by
   unfold readyFits readyRest
-  iintro ⟨%Hf, Hes, Hm, Hms, #Hst, Hh, Hss, %Hx, Hsn, %Hrf⟩
+  iintro ⟨%Hf, Hes, Hm, Hms, #Hst, Hh, Hss, %Hx, Hsn, %Hrf, #Hdc⟩
   obtain ⟨Lx, H1, Hhd, H3, HLx⟩ := Hx
   isplitl
-  · iframe Hes Hm Hms Hst Hh Hss Hsn
+  · iframe Hes Hm Hms Hst Hh Hss Hsn Hdc
     ipureintro; exact ⟨⟨Lx, H1, Hhd, H3, HLx⟩, Hrf⟩
   · ipureintro
     intro e0 he0

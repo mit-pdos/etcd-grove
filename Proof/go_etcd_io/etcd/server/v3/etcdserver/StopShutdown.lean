@@ -361,8 +361,9 @@ abbrev stopCleanupImage.spec : Prop :=
         (∃ x, nodeVacantA C.rn.node.cl C.rn.id x) ∗
         (∃ (S : RaftState) (σ : StorContents), raftState C.rn.node.cl C.rn.id S ∗
           rnWalClosed C.rn (srvRAddr C.s) σ ∗
-          ⌜StorageHolds S σ ∧ σ.b ≤ (C.rn.pre ++ A).length ∧
-            (C.rn.pre ++ ghostOf rp A).length ≤ σ.commit⌝ ∗
+          ⌜StorageHoldsHF S σ ∧ (C.rn.pre ++ ghostOf rp A).length ≤ σ.commit⌝ ∗
+          -- (R3-37, 2026-11-29) the records' base within the handed log, or its `.snap.db` saved
+          walBaseIn (C.rn.node.snapLoc C.rn.id) σ (C.rn.pre ++ A).length ∗
           -- (R2d, Q14 (a), DRAFT) the records' snapshot certificate (`raftNode.stop`'s)
           walSnapCert C.rn.node.cl σ ∗
           -- (restart S6) the committed log the durable state agrees with (`raftNode.stop`'s)
@@ -408,7 +409,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
     stopCleanupImage.spec (GF := GF) (hG := hG) := by
   intro K C rp A Er γg γcx v SP TM cfg dd hM hoff hEr hdisk hcmp
   iintro %Φ ⟨#Hpkg, #Hsrv0, #Hrn, #Hmidr, #Hrf, Hres, Hclp, Hcsp, Himp, #Hdd, Hrds, #Hba, Hvac,
-    ⟨%S, %σ, Hrst, Hwc, %hσ, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
+    ⟨%S, %σ, Hrst, Hwc, %hσ, #Hbi, #Hσc, #Hdag⟩, #Hpool, #Hsa, Hlc, #Hreg, Hwd⟩ HΦ
   -- auth off
   cases K with
   | on γa =>
@@ -417,7 +418,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   | off => ?_
   unfold applyResStopR
   icases Hres with ⟨%B, %st, %ai0g, %at', %a, %t, %cs, %x, %sa, %ai, %hB, #Hsrv, -, -, -, -, -, Hst,
-    -, -, -, Hbr, -, Hrdk, HKV, Hao, #Hlog, Hkr, HRs, #HlbA0, #Hkv, -, -, Hso, %hp⟩
+    Hab, -, -, Hbr, -, Hrdk, HKV, Hao, #Hlog, Hkr, HRs, #HlbA0, #Hkv, -, -, Hso, %hp⟩
   have hoffR : srvRestRM (GF := GF) AuthC.off.isOn B.E C.γr rp A = srvRestR B.E C.γr rp A :=
     srvRestRM_false _ _ _ _
   ihave HRs : srvRestR B.E C.γr rp A $$ [HRs]
@@ -467,7 +468,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hf with ⟨-, -, -, -, -, %Henv, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hbh⟩
   iunfold srvBeHooked at Hbh
   icases Hbh with ⟨%d, %bh, %lgh, %gx, %Hd, -, #Hbhk, #HhkAt, -⟩
-  obtain ⟨hBT, hcK, hhP, hPk⟩ := Hd
+  obtain ⟨hBT, hcK, hhP, hPk, hbo, hbc⟩ := Hd
   obtain ⟨-, -, -, γB, HH, hRO, -, d', _al, _stl, _lp, hBT', hγB, -⟩ := Henv
   have hdd' : d' = d := srvBkTie_inj d' d (hBT'.symm.trans hBT)
   subst d' γB
@@ -530,7 +531,12 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icases Hbo with ⟨%d3, %hd3, Hbe, Hg, -, HbPl, Hrt⟩
   have hd3' : d3 = d := srvBkTie_inj d3 d (hd3.symm.trans hBT)
   subst d3
-  iunfold backend.bkRPool at HbPl
+  -- (2026-11-29, the meta-read fix) with the apply thread's meta reader's share (`applyMeta`)
+  iunfold applyBackend at Hab
+  icases Hab with ⟨-, Hmo⟩
+  ihave HoMeta := applyMeta_share B.γ B.b d.γB hbo hbc $$ Hmo
+  ihave HbPl := backend.bkRPool_shares _ _ _ $$ [HbPl HoMeta]
+  · iframe HbPl HoMeta
   icases HbPl with ⟨-, HoPs⟩
   iunfold apply.bkRT at Hrt
   icases Hrt with ⟨-, HoA⟩
@@ -685,7 +691,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   iunfold rnWalClosedW at Hw
   icombine Hst' Hst2 gives %hsteq
   subst hsteq
-  icases Hw with ⟨%cidw, %Hsw, Hw, %Hidx, #Hdang⟩
+  icases Hw with ⟨%cidw, %Hsw, Hw, ⟨%Hidx, %Hcl, %Hcm⟩, #Hdang⟩
   -- (2026-11-27, the restart axiom's review R2) the records' read facts I1-I4 (`walReadFacts`), which
   -- the restart's contract takes: I1, I4 of the files' read; I3 from raft's durable log at `S`
   -- (`raftState_logView`); I2 from the cluster's room (`raftState_lastFits`; `StopReadFacts.lean`)
@@ -702,7 +708,7 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · rw [← hγ]; iexact Hrst
   -- (wal-link L3) the WAL's files at its directory, (P2) the data directory's dedicated one (`srvFiles`' form)
   -- (P8, 2026-11-25) as the image takes them (`srvFilesC`: the WAL's files without the synced mark)
-  ihave Hw := walFilesAt_walFilesC _ _ _ _ _ _ Hidx $$ Hw
+  ihave Hw := walFilesAt_walFilesC _ _ _ _ _ _ Hidx Hcl Hcm $$ Hw
   ihave Hw : iprop(∃ (a : WalA GF) (cid : w64), ⌜a.dir = srvWalDirOf dd⌝ ∗
       walFilesC a C.rn.id cid σ Hsw true) $$ [Hw]
   · iexists C.rn.wal.h.toWalA, cidw
@@ -723,7 +729,8 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   · iframe Hpath Hcd
   -- (row 3, 2026-11-28) the files at their history
   -- (item 3, 2026-11-28) with the history's dangling snapshot records valid (`rnWalClosedW`'s)
-  ihave Hfc : iprop(∃ Hs : WalHist, srvFilesCH dd C.rn.id σ Hs D ∗ walDanglingValid C.rn.node.cl Hs)
+  ihave Hfc : iprop(∃ Hs : WalHist, srvFilesCH dd C.rn.id σ Hs D ∗
+    walDanglingValid C.rn.node.cl (C.rn.node.snapLoc C.rn.id) Hs)
     $$ [Hw Hfh]
   · iexists Hsw; iframe Hdang; iunfold srvFilesCH; iframe Hw Hfh
   -- the image
@@ -735,10 +742,9 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   rw [hρ] at *
   rw [← hγ]
   have h1 := hp.2.2.2.2.2.1
-  have h2 := hσ.2.1
-  have h3 := hσ.2.2
-  rw [hpre] at h2 h3
-  ihave Hσc := wal.stopImage_intro _ S σ ai hσ.1 (by simp at h2; omega) (by simp at h3; omega) hwrf
+  have h3 := hσ.2
+  rw [hpre] at h3
+  ihave Hσc := wal.stopImage_intro _ S σ ai hσ.1 (by simp at h3; omega) hwrf
     $$ [Hσc Hdag]
   · iframe Hσc Hdag
   iframe Hvac Hrst HA HM Hfc Hconf Hσc
@@ -762,7 +768,28 @@ theorem stop_cleanup_image (hCl : EtcdServer.Cleanup.spec (GF := GF) (hG := hG))
   icombine Hdd1 Hddo gives %hddo
   iexists γdo, γm, cm
   isplitr
-  · ipureintro; exact ⟨hloc, by omega⟩
+  · ipureintro; exact hloc
+  -- (R3-34) the snapshot row's first case: the WAL's snapshot at or below the backend's index;
+  -- (R3-37) or, its base above the backend's index, the second: its `.snap.db` saved (`walBaseIn`)
+  isplitr
+  · iunfold snapRowB2
+    iunfold walBaseIn at Hbi
+    icases Hbi with (%hb | #Hss)
+    · ileft; ipureintro
+      try rw [hpre] at hb
+      exact ⟨by simp at hb; omega, by omega⟩
+    · by_cases hbi : σ.b ≤ uint.nat ai
+      · ileft; ipureintro; exact ⟨hbi, by omega⟩
+      · iright
+        iunfold snapSavedAt at Hss
+        have hlocA : C.γr.raft.raft.snapLoc C.rn.id = some γdo := by
+          first | exact hloc | (rw [hγ]; exact hloc) | (rw [← hγ]; exact hloc) | simpa [hγ] using hloc
+        ihave #Hsv := Hss $$ %γdo %hlocA
+        iexists σ.base.index'
+        isplitr
+        · ipureintro; exact ⟨rfl, by omega⟩
+        iframe Hsv
+        ileft; ipureintro; omega
   isplitr
   · rw [show (fun j : w64 => monoNatLbOwn (GF := GF) γm (uint.nat j + 1)) = snapRmM γm from rfl]
     first | (rw [hddo]; iexact Hsdinv) | (rw [← hddo]; iexact Hsdinv)

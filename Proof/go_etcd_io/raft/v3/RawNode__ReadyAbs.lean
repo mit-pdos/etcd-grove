@@ -138,6 +138,87 @@ theorem ownRawNodeReadyS_xq (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState
   exact ⟨Hxf.xq q hq', Hxf.1 q hq', Hxf.2.2.1 q hq', fun hx => Hxf.typed_xs hx q hq',
     absMsgOf_isSome_of_rel Houtbox q hq'⟩
 
+/-- (antithesis parity B2, the early transfer certificates) **A queued message the model does not
+describe** (`mtypeOf … = none`: a `MsgTimeoutNow` or a `MsgTransferLeader`) **is legitimately sent
+outright**: its `isRaftMsg` reads only the queue's facts (`XfOk`'s shape, origin and transfer records) and
+the transfer records' witnesses (`xfW`), none of the outbox's `isMessage`s nor the batch's durable state. -/
+theorem isRaftMsg_of_noModel (γ : RaftNames) (id : w64) (s : NState) (st : MsgSt)
+    (Hm : mtypeOf st.msg.Type' = none) (Hsh : SentMsgShape st) (Hfr : replicationFrom id st)
+    (Hxw : st.msg.Type' = MsgTransferLeader → (s.gh.xw !! (st.msg.To', st.msg.Term')).isSome)
+    (Hxt : st.msg.Type' = MsgTimeoutNow → (s.gh.xt !! (st.msg.To', st.msg.Term')).isSome) :
+    xfW (GF := GF) γ s ⊢ isRaftMsg γ id st := by
+  have Hns : st.msg.Type' ≠ MsgSnap := fun h => by rw [h, mtypeOf_MsgSnap] at Hm; cases Hm
+  iintro #Hxf
+  unfold isRaftMsg
+  isplitr
+  · ipureintro; exact Hsh
+  isplitr
+  · iexists none
+    isplitr
+    · ipureintro; exact .inl ⟨Hm, rfl⟩
+    simp only [Option.toList_none]; iapply BigSepL.bigSepL_nil.2; iempintro
+  isplitr
+  · unfold msgDat
+    iintro !> %sv0 %Hsv0
+    exact absurd Hsv0.1 Hns
+  isplitr
+  · ipureintro; exact Hfr
+  isplitr
+  rotate_left
+  · isplitr
+    · ipureintro; exact fun h => absurd h Hns
+    isplitr
+    · ipureintro; exact fun _ => Hns
+    imodintro
+    iintro %Ht
+    obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 (Hxt Ht)
+    unfold xfW xtW
+    icases Hxf with ⟨-, #Hxt'⟩
+    ihave #Hl := (BigSepM.bigSepM_lookup (Φ := fun (p : w64 × w64) _ =>
+        iprop(∃ i : w64, ⌜uint.Z i ≠ 0⌝ ∗ isAcked (GF := GF) γ p.1 p.2 i))
+      (i := (st.msg.To', st.msg.Term')) hu) $$ Hxt'
+    iexact Hl
+  imodintro
+  iintro %Ht
+  obtain ⟨u, hu⟩ := Option.isSome_iff_exists.1 (Hxw Ht.1)
+  unfold xfW
+  icases Hxf with ⟨#Hxw', -⟩
+  ihave #Hl := (BigSepM.bigSepM_lookup (Φ := fun (p : w64 × w64) _ => isLeader (GF := GF) γ p.1 p.2)
+    (i := (st.msg.To', st.msg.Term')) hu) $$ Hxw'
+  iexact Hl
+
+/-- (antithesis parity B2, the early transfer certificates) **The handed-out transfer messages'
+certificates at the named state**, outright (`isRaftMsg_of_noModel`): what `RawNode.Ready.form`'s
+`#HearlyX` gives before the write is entered. -/
+theorem ownRawNodeReadyS_xcerts (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (rd : Ready)
+    (ce es : List EntryM) (ms : List QMsg) (h : Bool) (L : Option SnapLoan) (s : NState) :
+    ownRawNodeReadyS (GF := GF) γ rn id rs rd ce es ms h L s ⊢
+      □ ([∗list] q ∈ ms, ⌜mtypeOf q.st.msg.Type' = none⌝ -∗ isRaftMsg γ id q.st) ∗
+      ownRawNodeReadyS γ rn id rs rd ce es ms h L s := by
+  apply persistent_entails_right
+  iintro H
+  icases H with ⟨%cf, %fp, %ds, %rnv, %sv, %hprev, H⟩
+  iNamed H
+  iunfold ownRaftPhysReady at Hphys
+  icases Hphys with ⟨%rsl, %sl1, %sl2, %ms1, %ms2, Hv⟩
+  iNamed Hv
+  iunfold ownStepGhost at Hghost
+  icases Hghost with ⟨-, Hrest⟩
+  icases ghostRest_xfW γ _ _ id _ $$ Hrest with ⟨#Hxw0, -⟩
+  ihave #Hxw : xfW (GF := GF) γ s $$ []
+  · cases h
+    · simp only [Bool.false_eq_true, ↓reduceIte]; iexact Hxw0
+    · simp only [↓reduceIte]; unfold xfW xtW; iexact Hxw0
+  imodintro
+  iapply (BigSepL.bigSepL_intro (P := iprop(□ xfW (GF := GF) γ s))
+    (Φ := fun _ (q : QMsg) => iprop(⌜mtypeOf q.st.msg.Type' = none⌝ -∗ isRaftMsg (GF := GF) γ id q.st))
+    fun k q hk => by
+      have hq' : q ∈ ms1 ++ ms2 := Hmslen.subset (List.mem_append_left _ (List.mem_of_getElem? hk))
+      iintro #Hx %Hm
+      iapply isRaftMsg_of_noModel γ id s q.st Hm (Hxf.1 q hq') (Hxf.2.1 q hq') (Hxf.2.2.1 q hq')
+        ((Hxf.xq q hq').2.2.1) $$ Hx)
+  iexact Hxw
+
 /-- (antithesis parity B1, step C4) **At each mode without snapshots the scope names, the `RState`'s ghost
 prefix is empty** (and its log's boundary `base0`): `ownRawNodeAt_fp_nil` at an `Option RnMode`. -/
 theorem ownRawNodeAt_fp_nilOpt (γ : RaftNames) (rn : Loc) (id : w64) (rs : RNState) (r : RState)
@@ -181,6 +262,8 @@ theorem RawNode.Ready.wp_absProof
   icases Hrn with ⟨%s, Hrn, Hsc, %Hrw, %ss1, #Hss1, %Hrole1⟩
   -- (antithesis parity B1, step C4) the handed-out messages' facts, and the scope's transfer facts
   icases ownRawNodeReadyS_xq γ rn id rs rd ce es ms false L s $$ Hrn with ⟨%Hxq, Hrn⟩
+  -- (antithesis parity B2) the transfer messages' certificates, outright
+  icases ownRawNodeReadyS_xcerts γ rn id rs rd ce es ms false L s $$ Hrn with ⟨#HxC, Hrn⟩
   icases rnScopeAt_pureOpt sc rs s $$ Hsc with ⟨%Hscope1, Hsc⟩
   have Hty1 : ∀ q ∈ ms, (absMsgOf q.st).isSome ∨ (xmsgOf q.st).isSome := fun q hq => by
     by_cases hm : mtypeOf q.st.msg.Type' = none
@@ -201,7 +284,7 @@ theorem RawNode.Ready.wp_absProof
   iintro Hnc
   imod ownRawNodeReady_handout_at ⊤ γ rn id rs rd ce es ms L x q g h s CoPset.subseteq_top
     CoPset.subseteq_top $$ HhardO Hnc Hlive Hfree Hrn
-    with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, -, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml,
+    with ⟨Hnc, %W, %ss0, Hrn, Happ, #Hfrz, #Hdk, Hcr, Htks, -, Hlive, Hpb, #Hss0, %Hssn0, #Hmw, #Hml,
       #Hmss, #Hsrcs, -⟩
   imodintro
   iframe Hnc
@@ -224,14 +307,14 @@ theorem RawNode.Ready.wp_absProof
   iapply HΦ $$ %rd %ce %es %ms %sts %h %steps %L %ss1 %W
     %({ toRState rs fp2 s with
         p := { toPState s with outbox := [], rd := { (toPState s).rd with states := [] } } }) %qs' %ip'
-  iframe Hss Hce Hcommitted Hents Hmsgs Hmsgs_cap Hmsgs_own Hcr Happ Hrs Hrs_ok Hhard Hhsw
+  iframe Hss Hce Hcommitted Hents Hmsgs Hmsgs_cap Hmsgs_own Hcr Htks Happ Hrs Hrs_ok Hhard Hhsw
     Hsnapz Hfrz Hdk Hlive
   isplitl [Hrn]
   · iExactEq Hrn; rfl
   isplitl [Hpb]
   · iintro %E %q' %HE Hnc ⟨Hd, Hl⟩
     imod raft_enter E γ id rs.dur x q' g (readyDurable rs.dur (phsNext rs.phs h) L es) W HE
-      (RaftState.next_wcommit _ _ _ _ _ _) $$ Hnc Hd Hl Hpb
+      $$ Hnc Hd Hl Hpb
       with ⟨Hnc, Hd, Hl, Hf, #Hfr⟩
     imodintro
     iframe Hnc Hd Hl Hf Hfr
@@ -239,6 +322,14 @@ theorem RawNode.Ready.wp_absProof
       $$ Hmw Hfr
   isplitr
   · iexact Hml
+  isplitr
+  · iapply (BigSepL.bigSepL_mono (Φ := fun _ (q : QMsg) =>
+        iprop(⌜mtypeOf q.st.msg.Type' = none⌝ -∗ isRaftMsg (GF := GF) γ id q.st))
+      (Ψ := fun _ (q : QMsg) => iprop(⌜(xmsgOf q.st).isSome⌝ -∗ isRaftMsg (GF := GF) γ id q.st))
+      fun {_ q} _ => by
+        iintro #H %hx
+        obtain ⟨x, hx'⟩ := Option.isSome_iff_exists.1 hx
+        iapply H; ipureintro; exact mtypeOf_none_of_xmsgOf hx') $$ HxC
   isplitr
   · iexact Hmss
   isplitr

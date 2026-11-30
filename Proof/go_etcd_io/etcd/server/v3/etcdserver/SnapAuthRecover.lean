@@ -52,9 +52,9 @@ history `hs` at the applied log `A` (its latest state `A`'s) and a committed `A'
 theorem authHistTie_catchup (E : apply.AEnv GF) (γr : ReadNames) (γa : auth.AuthNames)
     (A A' : List EntryModel) (hs : List auth.AuthState) (E' : CoPset) (hM : E.authMode = .on γa)
     (hpre : A <+: A')
-    (hl : hs.getLast? = some (srvAuthAtLog γr.kv (auth.bump auth.bootState) A))
+    (hl : hs.getLast? = some (kvAuth γr.kv A))
     (hE1 : ↑authTieN ⊆ E') (hE2 : ↑(nroot.@"authRev") ⊆ E') :
-    authHistTie E γr (auth.bump auth.bootState) ∗ srvRLogLb γr.raft A' ∗
+    authHistTie E γr ∗ srvRLogLb γr.raft A' ∗
         auth.authOwn (.on γa) hs ={E'}=∗
       auth.authOwn (.on γa) hs ∗ ⌜hs <+: srvHist γr.kv A'⌝ ∗ auth.capLb γa (srvHist γr.kv A') := by
   have hne : hs ≠ [] := by intro he; rw [he] at hl; cases hl
@@ -104,7 +104,7 @@ theorem catchup_list (γk : KVNames) (A' : List EntryModel) (hs : List auth.Auth
     (h : hs <+: srvHist γk A') :
     hs ++ (srvHist γk A').drop hs.length = srvHist γk A' ∧
       (hs ++ (srvHist γk A').drop hs.length).getLast? =
-        some (srvAuthAtLog γk (auth.bump auth.bootState) A') := by
+        some (kvAuth γk A') := by
   obtain ⟨t, ht⟩ := h
   have hd : (srvHist γk A').drop hs.length = t := by
     rw [← ht, List.drop_left]
@@ -296,7 +296,7 @@ theorem plainEntryOn_userAdd {lm : lease.Mode} (m : EntryModel) (hm : plainEntry
     ∀ u, rq.authUserAdd = some u → apply.dispatchKind rq = .authUserAdd →
       u.name.length ≤ backend.maxKeySize := by
   intro u hu hk
-  rcases hm h0 hd rq hdec with ((⟨hp, -⟩ | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩)
+  rcases hm h0 hd rq hdec with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩)
   · have hp := (plainReqL_facts _ rq hp).2.2
     rw [hk] at hp; simp [putgetKind] at hp
   · rw [hk] at hg; cases hg
@@ -311,7 +311,7 @@ theorem plainEntryOn_roleAdd {lm : lease.Mode} (m : EntryModel) (hm : plainEntry
     ∀ n, rq.authRoleAdd = some n → apply.dispatchKind rq = .authRoleAdd →
       n.length ≤ backend.maxKeySize := by
   intro n hn hk
-  rcases hm h0 hd rq hdec with ((⟨hp, -⟩ | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩)
+  rcases hm h0 hd rq hdec with ((hp | ⟨-, hg, -⟩ | ⟨-, hr, -⟩) | ⟨ha, -⟩)
   · have hp := (plainReqL_facts _ rq hp).2.2
     rw [hk] at hp; simp [putgetKind] at hp
   · rw [hk] at hg; cases hg
@@ -390,14 +390,14 @@ F3: `< 2^61` is false of `2^61 - 1` distinct `UserAdd`s). -/
 theorem srvHist_wf  {lm : lease.Mode} (γk : KVNames) (A' : List EntryModel) (hlen : A'.length < 2 ^ 61)
     (hp : plainLogOn lm A') :
     (∀ x ∈ srvHist γk A', auth.permKeysOk x) ∧
-      auth.permsFit (srvAuthAtLog γk srvAuthSt0 A') ∧
-      auth.authSmall (srvAuthAtLog γk srvAuthSt0 A') ∧
-      (srvAuthAtLog γk srvAuthSt0 A').revision ≤ A'.length + 1 := by
+      auth.permsFit (kvAuth γk A') ∧
+      auth.authSmall (kvAuth γk A') ∧
+      (kvAuth γk A').revision ≤ A'.length + 1 := by
   have h₀ : histWf (auth.bump auth.bootState) :=
     ⟨auth.permKeysOk_bump _ auth.bootState_permKeysOk, auth.authSmall_bump _ auth.bootState_small⟩
   obtain ⟨hall, hlast, hrev⟩ :=
     admStatesR_wf γk.c0 γk.ch0 (auth.bump auth.bootState, γk.log0, []) h₀ A' hp
-  have hrev' : (srvAuthAtLog γk srvAuthSt0 A').revision ≤ A'.length + 1 := by
+  have hrev' : (kvAuth γk A').revision ≤ A'.length + 1 := by
     have h1 : ((auth.bump auth.bootState, γk.log0, []) : OnState).1.revision = 1 := rfl
     rw [h1] at hrev
     show (kvRaftOfOn γk.c0 γk.ch0 (auth.bump auth.bootState, γk.log0, []) A').1.revision ≤ A'.length + 1
@@ -503,19 +503,19 @@ abbrev authRecoverOn.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.auth ∗
       authBeOn ast dO.be ∗ authApplyResB (.on γa) ast sa dO PkO fO RD ∗
       auth.authInv ast R (.on γa) ∗ authSchemaSnap γa R ∗ ⌜RD = auth.authRd ast R (.on γa)⌝ ∗
-      authHistTie E γr srvAuthSt0 ∗ srvRLogLb γr.raft A' ∗
+      authHistTie E γr ∗ srvRLogLb γr.raft A' ∗
       -- (review R1's F2) the image's committed log a mode-on log (`kvInvOn`'s), whose admin entries
       -- are bounded (`adminKindOk`)
-      ⌜A <+: A' ∧ sa = srvAuthAtLog γr.kv srvAuthSt0 A ∧ A'.length < 2 ^ 61 ∧ plainLogOn γr.kv.lm A'⌝ ∗
+      ⌜A <+: A' ∧ sa = kvAuth γr.kv A ∧ A'.length < 2 ^ 61 ∧ plainLogOn γr.kv.lm A'⌝ ∗
       ⌜lg ≠ null⌝ ∗ ablOn abl dn.be lg ∗
       ⌜dn.P.has mvcc.authBI ∧ dn.P.has mvcc.authUsersBI ∧ dn.P.has mvcc.authRolesBI⌝ ∗
       backend.isBackend dn.γB dn.P W Pk dn.be ∗ backend.plHookRO dn.γB f ∗ ⌜f ≠ func.nil⌝ ∗
       backend.rbOwnIn dn.γB authBkts r ∗ authRdSlots dn ∗
-      backend.bOpen dn.γB authOpenQ ∗ ⌜authBucketsAt (srvAuthAtLog γr.kv srvAuthSt0 A') r⌝ }}
+      backend.bOpen dn.γB authOpenQ ∗ ⌜authBucketsAt (kvAuth γr.kv A') r⌝ }}
     (App (Val (ast @!! go.GoType.PointerType go_etcd_io.etcd.server.v3.auth.authStore.ty @!!
       go!"Recover")) (Val #(authBkIface abl)))
   {{ RET #(); |={⊤}=> (authBeOn ast dn.be ∗
-      authApplyResB (.on γa) ast (srvAuthAtLog γr.kv srvAuthSt0 A') dn Pk f RD ∗
+      authApplyResB (.on γa) ast (kvAuth γr.kv A') dn Pk f RD ∗
       backend.bOpen dO.γB authOpenQ) }}
 
 end premise
@@ -551,9 +551,9 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
   iunfold auth.authWHeld at HTh
   icases HTh with ⟨HT, Hbk0⟩
   -- the tie's half: the history a prefix of the image's, the cap at it
-  imod authHistTie_catchup E γr γa A A' hs ⊤ hM hpre (by rw [Hlast, hsa]; rfl) (by simp) (by simp)
+  imod authHistTie_catchup E γr γa A A' hs ⊤ hM hpre (by rw [Hlast, hsa] <;> rfl) (by simp) (by simp)
     $$ [Hown] with ⟨Hown, %Hpfx, #Hcap⟩
-  · simp only [srvAuthSt0] at *; iframe Htie HA' Hown
+  · iframe Htie HA' Hown
   obtain ⟨hcat, hcl⟩ := catchup_list γr.kv A' hs Hpfx
   -- the old backend's token retired: the lock's share, joined with the admin side's
   iunfold auth.authBkLife at Hlife
@@ -565,14 +565,14 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
   · rw [hcat]; iexact Hcap
   -- the history caught up before the call
   imod auth.authCatchUpFirst ast R γa hs ((srvHist γr.kv A').drop hs.length)
-      (srvAuthAtLog γr.kv srvAuthSt0 A') ⊤ (by simp)
+      (kvAuth γr.kv A') ⊤ (by simp)
       (fun x hx => hk x (List.mem_of_mem_drop hx)) hcl $$ [Hinv HoF Hcap']
     with ⟨HoP, Hlk, -⟩
   · iframe Hinv HoF Hcap'
   -- the snapshot clause at the new backend
   ihave #Hsn := Hsnap
   iunfold authSchemaSnap at Hsn
-  imod Hsn $$ %lg %abl %dn %W %Pk %f %r %(srvAuthAtLog γr.kv srvAuthSt0 A') [] [] [] Habl [] HisB Hhk
+  imod Hsn $$ %lg %abl %dn %W %Pk %f %r %(kvAuth γr.kv A') [] [] [] Habl [] HisB Hhk
       [] Hrb Hslots HbO Hlk Hsucc
     with ⟨%γc, #HokH, HCu, #HwR, #HwH, #HLend, HT', #Hlife'⟩
   · ipureintro; exact Hlg
@@ -593,7 +593,7 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
   · iframe Hfl Hev
   ihave Hch := auth.cacheHalf_of_at ast (.on γa) sc $$ Hca Hsc
   wp_apply (hRec ast R (.on γa) hs ((srvHist γr.kv A').drop hs.length)
-      (srvAuthAtLog γr.kv srvAuthSt0 A') (authBkIface abl) γc₀ γc)
+      (kvAuth γr.kv A') (authBkIface abl) γc₀ γc)
       $$ [Hbe Hen Hch Htp HR HoP HT' HCu Hbk0]
     as ⟨Htp, HR, Hbe, ⟨Hown, Htr⟩, Hout⟩
   · iframe Hinv Hen Hch Htp HR HokH
@@ -638,7 +638,7 @@ theorem authRecoverOn_glue (hRec : auth.authStore.Recover.spec (GF := GF) (hG :=
     intro x hx
     rw [hcl] at hx
     cases hx
-    exact ⟨by simp only [srvAuthSt0] at *; omega, hsmall⟩
+    exact ⟨by (try simp only [srvAuthSt0] at *); omega, hsmall⟩
   iframe Htr Hw Hpub Htp
   isplitl [HT' Hbk']
   · iunfold auth.authWHeld; iframe HT' Hbk'
@@ -701,7 +701,7 @@ def snapAuthImgM (M : auth.AuthMode) (γr : ReadNames) (P : backend.BParams) (D 
       ((backend.rbData P D).lookup go!"authUsers").getD ∅ = ∅ ∧
       ((backend.rbData P D).lookup go!"authRoles").getD ∅ = ∅
   | .on _ => (P.has mvcc.authBI ∧ P.has mvcc.authUsersBI ∧ P.has mvcc.authRolesBI) ∧
-      authBucketsAt (srvAuthAtLog γr.kv srvAuthSt0 A') (backend.rbData P D) ∧
+      authBucketsAt (kvAuth γr.kv A') (backend.rbData P D) ∧
       A'.length < 2 ^ 61
   | .any => True
 

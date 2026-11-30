@@ -340,37 +340,6 @@ def snapStream (rd : GoInterfaceOk) (snapP : Nat → List w8 → IProp GF) (s : 
     globalAddr io.EOF ↦□ eof ∗ ⌜go.typeSetContains rd.ty io.WriterTo.ty = false⌝ ∗ snapP s b ∗
     ⌜b.length < 2 ^ 63⌝)
 
-/-! ## Errors -/
-
-/-- **An error value with a callable `Error()`** (persistent): non-nil, and its `Error()` method
-returns some string (e.g. an `errors.New` or `fmt.Errorf` value). What the transport returns as
-an error, and what a responder sends as an error response. -/
-def errOk (err : GoInterface) : IProp GF :=
-  iprop(∃ x : GoInterfaceOk, ⌜err = GoInterface.ok x⌝ ∗
-    □ ∀ Φ : val → IProp GF, (∀ s : GoString, Φ #s) -∗
-      WP (App (Val #(methods x.ty go!"Error" x.v)) (Val #())) {{ Φ }})
-
-instance errOk_persistent err : Persistent (errOk (GF := GF) err) := by
-  unfold errOk; infer_instance
-
-/-- (stage 2, D25, D26) **An error value that implements `error` and has no `Format` method**
-(pure): its `Error` method has Go's `error` signature `Error() string` (`errOk` asks only for a
-method named `Error`; fmt treats a value as an error only with that exact signature, D26) and it has
-no `Format` method (which fmt would call instead, and which `errOk` says nothing about, D25); so
-`fmt`'s `%v` calls its `Error()`. What `leadershipTransfer` needs of the transport's TimeoutNow error to format it
-(`fmt.Errorf.spec_tnErr`). True of inproc's errors (`errors.New` values, `*errors.errorString`,
-whose method set is `{Error}`). -/
-def errNoFmt (err : GoInterface) : Prop :=
-  ∃ x : GoInterfaceOk, err = GoInterface.ok x ∧ methodSet x.ty !! go!"Format" = none ∧
-    methodSet x.ty !! go!"Error" = some (go.signature.Signature [] false [go.string])
-
-theorem errOk_ne_nil (err : GoInterface) : errOk (GF := GF) err ⊢ ⌜err ≠ interface.nil⌝ := by
-  unfold errOk
-  iintro ⟨%x, %h, -⟩
-  ipureintro
-  subst h
-  simp
-
 /-! ## The RPC channel of server `j` -/
 
 /-- A response sent on an RPC's response channel: an error, or a response struct of the request's

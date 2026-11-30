@@ -25,12 +25,12 @@ open Robustness
 
 theorem kv_porcupine_robust.premisesSat : premise_sat% kv_porcupine_robust.spec := by
   intros
-  exact ⟨freshState ((∅ : IdIssueState), ()), ⟨((), ()), ∅⟩,
+  exact ⟨freshState ((∅ : IdIssueState), ((), ())), ⟨((), ((), ())), ∅⟩,
     (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 theorem raft_kvwitness_porcupine_robust.premisesSat : premise_sat% raft_kvwitness_porcupine_robust.spec := by
   intros
-  exact ⟨freshState ((∅ : IdIssueState), ()), ⟨((), ()), ∅⟩,
+  exact ⟨freshState ((∅ : IdIssueState), ((), ())), ⟨((), ((), ())), ∅⟩,
     (robustStart_one (fresh_freshState _) (by exts_init) (by exts_init)).1⟩
 
 end EtcdGrove

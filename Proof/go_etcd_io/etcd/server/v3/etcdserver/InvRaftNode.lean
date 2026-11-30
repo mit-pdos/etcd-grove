@@ -515,6 +515,9 @@ def rnReadyData (E : RNEnv GF) (γ : RNNames GF) (rd : Ready) (d ce es : List En
     ⌜es.Pairwise (fun a b => uint.nat a.term ≤ uint.nat b.term ∧ uint.nat a.index < uint.nat b.index) ∧
       (∀ e, es.head? = some e → uint.nat p.Commit' < uint.nat e.index)⌝ ∗
     ⌜rd.Snapshot' = null⌝ ∗
+    -- (R3-38) the entered durable log committed through its commit (raft's `readyRest_durCommitted`;
+    -- `rnDurK_save.law`'s premise)
+    durCommitted γ.node.cl S' ∗
     -- (2026-10-30, the repair, stage P) the committed entries as the node API freezes them
     rnCeFrozen γ d ce es ∗
     -- (2026-11-03, R2b-1 stage 4) the batch a WAL `Save` step, from the loop's view at the driver's
@@ -873,6 +876,8 @@ def rnReadySnap (E : RNEnv GF) (γ : RNNames GF) (rd : Ready) (d es A' : List En
         hs.toM (es.map EntryModel.toM) ∧
       -- (P5) the entered state raft's, its commit within its log (`rnDurK_save.law`'s premise)
       S' = readyDurable S p' (some l) (es.map EntryModel.toM) ∧ uint.nat S'.commit ≤ S'.last⌝ ∗
+    -- (R3-38) the entered durable log committed through its commit (raft's `readyRest_durCommitted`)
+    durCommitted γ.node.cl S' ∗
     -- (2026-10-31, #3) no committed entries
     rd.CommittedEntries' ↦*□ ceL ∗ entriesAt ceL [] ∗
     ⌜srvLE γ.srv A' = strip l.dlv ∧ d.length < A'.length ∧
@@ -1312,6 +1317,9 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
   iunfold readyGot at Hgot
   icases Hgot with ⟨%ce, %es, %h, %Lo, %ms, %ss, #Hsource, #Hce, #Hcom, ⟨%sts, #Hrs, #Hrsok⟩, Hrest, Hlead,
     Henter, #Hdlb0, #Hhsc⟩
+  -- (2026-11-29, #66) the server writes the batch in one write: *enter* at the write point
+  -- `WritePt.init`
+  ihave Henter := readyEnterAt_init γ.nl γ.node.cl srvClusterN γ.id _ _ ms $$ Henter
   ihave #HmsgSrc : □ (∀ q : QMsg, ⌜q ∈ ms⌝ -∗ rnMessageSource γ q) $$ []
   · iintro !> %q %hq
     iunfold rnMessageSource
@@ -1353,7 +1361,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
     · iframe Hfits Hrest
     simp only [readyRest, readySnap]
     icases Hrest with ⟨#HesO, Hmsgs, Hmo, -, #Hhs, #Hss, -, ⟨%Hsp, Hown, #Hcom2, #Hcert, Hold,
-      Hgiv⟩, %Hrrf⟩
+      Hgiv⟩, %Hrrf, #Hdc⟩
     icases readyEnts_rn _ _ _ _ Hmd' $$ HesO with ⟨%esL, #HesL, #Hesz, #Hesro⟩
     obtain ⟨Hdlv, Hptr, Hce0, Hpfx, Hlt, Hdl, Hpos, H61, Hfl, Hli⟩ := Hsp
     subst Hce0
@@ -1492,6 +1500,8 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
             | some m => rw [h1] at hlastA; exact ⟨m, rfl, Option.some.inj hlastA⟩
           simp [hm, ht, EntryModel.toLE]
       isplitr
+      · iunfold durCommitted; iexact Hdc
+      isplitr
       · have h0 : (LogEntry.toEntries [] (srvLE γ.srv L).length).map EntryModel.ofM = [] := by
           simp [LogEntry.toEntries]
         rw [← h0]
@@ -1550,7 +1560,7 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
     with ⟨Hrest, %Hfit61⟩
   · iframe Hfits Hrest
   simp only [readyRest, readySnap]
-  icases Hrest with ⟨#HesO, Hmsgs, Hmo, -, #Hhs, #Hss, %Hbnd, ⟨%Hsnap, Happ, #Hcf, %Hidx⟩, %Hrrf⟩
+  icases Hrest with ⟨#HesO, Hmsgs, Hmo, -, #Hhs, #Hss, %Hbnd, ⟨%Hsnap, Happ, #Hcf, %Hidx⟩, %Hrrf, #Hdc⟩
   icases readyEnts_rn _ _ _ _ Hmd' $$ HesO with ⟨%esL, #HesL, #Hesz, #Hesro⟩
   obtain ⟨Lx, HLx, Hes0, Hdl, -⟩ := Hbnd
   obtain ⟨ce', Hce'def⟩ : ∃ ce', ce' = rnCe (srvLE γ.srv L).length ce := ⟨_, rfl⟩
@@ -1679,6 +1689,8 @@ theorem rn_ready_recv [go_etcd_io.raft.v3.Assumptions] (E : RNEnv GF) (γ : RNNa
         exact Hrrf.2.2.2.2.2.1 x hx
     isplitr
     · ipureintro; exact Hsnap
+    isplitr
+    · iunfold durCommitted; iexact Hdc
     iunfold rnCeFrozen
     rw [EntryModel.map_toM_ofM, Hce'LE]
     iframe Hcf
@@ -2402,11 +2414,15 @@ def rnStopN : Namespace := nroot.@"rnStop"
 the stop image's `srvFiles` is made of (R2b-3c). (out_size C3, MAJ-2) Sized (`walFiles … true`): the
 records the durability invariant holds are (`walAsViewed`), and `Close` keeps the flag. (Item 2,
 2026-11-28) At the history closed (`walFilesAt`), its indices within raft's room (the durability
-invariant's `HistReadOk`, at `Close`): what the stop image's `walFilesC` takes. (Item 3, 2026-11-28) Its
-dangling snapshot records valid snapshots of the cluster (`walDanglingValid`, the stop image's). -/
+invariant's `HistReadOk`, at `Close`), and (R3-31, 2026-11-29) its reader's fold's commit-le (`walCommitLe`,
+`HistReadOk`'s at the whole history): what the stop image's `walFilesC` takes. (Item 3, 2026-11-28) Its
+dangling snapshot records valid snapshots of the cluster (`walDanglingValid`, the stop image's). (R3-38,
+2026-11-30) Its saved commits monotone (`walCommitMono`, the durability invariant's `HistOkK`), what the stop
+image's `walFilesC` takes. -/
 def rnWalClosedW (γ : RNNames GF) (σ : StorContents) : IProp GF :=
   iprop(∃ (cid : w64) (Hs : WalHist), walFilesAt γ.wal.h.toWalA γ.id cid σ Hs true ∗
-    ⌜walIdxLe (2 ^ 61 - 1) Hs⌝ ∗ walDanglingValid γ.node.cl Hs)
+    ⌜walIdxLe (2 ^ 61 - 1) Hs ∧ walCommitLe Hs ∧ walCommitMono Hs⌝ ∗
+    walDanglingValid γ.node.cl (γ.node.snapLoc γ.id) Hs)
 
 /-- **The wrapper `r`'s WAL, closed, its records `σ`** (`raftNode.stop.spec`'s): `rnWalClosedW` at
 the WAL of `r`'s storage. -/
@@ -2423,9 +2439,12 @@ def rnStopImage (γ : RNNames GF) : IProp GF :=
     ∃ (S : RaftState) (σ : StorContents) (sent : List toApply) (L : List EntryModel),
       raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
       sspscProducer γ.ap sent ∗ monoListIdxOwn γ.cum sent.length L ∗
-      ⌜StorageHolds S σ ∧ σ.b ≤ (γ.pre ++ L).length ∧ (γ.pre ++ L).length ≤ σ.commit ∧
+      ⌜StorageHoldsHF S σ ∧ (γ.pre ++ L).length ≤ σ.commit ∧
         -- (S1) the restart point's backend log at or below the records' commit (`rnRestartOk_a0_le`)
         γ.a0.length ≤ σ.commit⌝ ∗
+      -- (R3-37, 2026-11-29) the records' base within the handed log or its `.snap.db` saved
+      -- (`rnDurK_take.law`'s `walBaseIn`)
+      walBaseIn (γ.node.snapLoc γ.id) σ (γ.pre ++ L).length ∗
       -- (R2d, Q14 (a), DRAFT) the records' snapshot certificate (`rnDur_take`'s)
       walSnapCert γ.node.cl σ ∗
       -- (S1, r2db §4.1) a committed log reaching the records' base, which their durable state's log
@@ -2525,9 +2544,8 @@ theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryMo
     ⊢ isRNApplyc E γ c -∗ rnDoneEsc γ -∗ rnStopClaim γ -∗ rnApplyTok γ A -∗ £ 1 -∗ £ 1 ={⊤}=∗
       (∃ x, nodeVacantA γ.node.cl γ.id x) ∗ ∃ (S : RaftState) (σ : StorContents),
         raftState γ.node.cl γ.id S ∗ rnWalClosedW γ σ ∗
-        ⌜StorageHolds S σ ∧ σ.b ≤ (γ.pre ++ A).length ∧ (γ.pre ++ A).length ≤ σ.commit ∧
-          γ.a0.length ≤ σ.commit⌝ ∗
-        walSnapCert γ.node.cl σ ∗
+        ⌜StorageHoldsHF S σ ∧ (γ.pre ++ A).length ≤ σ.commit ∧ γ.a0.length ≤ σ.commit⌝ ∗
+        walBaseIn (γ.node.snapLoc γ.id) σ (γ.pre ++ A).length ∗ walSnapCert γ.node.cl σ ∗
         (∃ l', isCommittedLogLb γ.node.cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝) := by
   iintro #Hapc #Hesc Hsc Happ Hlc1 Hlc2
   iunfold rnStopClaim at Hsc
@@ -2540,7 +2558,7 @@ theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryMo
   imod Hclose $$ [Hsc] with -
   · inext; iright; iexact Hsc
   iunfold rnStopImage at Himg
-  icases Himg with ⟨Hvac, %S, %σ, %sent, %L, HrS, Hcl, Hprod, #Hidx, %Hord, #Hσc, #Hl'⟩
+  icases Himg with ⟨Hvac, %S, %σ, %sent, %L, HrS, Hcl, Hprod, #Hidx, %Hord, #Hbi, #Hσc, #Hl'⟩
   iunfold rnApplyTok at Happ
   icases Happ with ⟨%rcv, Hcons, #HidxA⟩
   iunfold isRNApplyc at Hapc
@@ -2551,7 +2569,7 @@ theorem rn_esc_take (E : RNEnv GF) (γ : RNNames GF) (c : Loc) (A : List EntryMo
   imodintro
   iframe Hvac
   iexists S, σ
-  iframe HrS Hcl Hσc Hl'
+  iframe HrS Hcl Hbi Hσc Hl'
   ipureintro; exact Hord
 
 end defs

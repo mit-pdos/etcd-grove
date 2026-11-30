@@ -1,6 +1,7 @@
 /-
-**The KV model in either auth mode** (`kvModelM`, `logShapeM`; moved out of `ServerOn.lean`,
-strict M1, 2026-11-05, so that the server's store invariant over mvcc's API, `KVStoreApi.lean`,
+**The committed log's shapes and the apply thread's rest buckets in either auth mode** (`logShapeM`,
+`appliedTableM`, `srvRestM`; moved out of `ServerOn.lean`, strict M1, 2026-11-05; the mode's KV model
+`kvModelM` merged into `kvModel` in N2, 2026-11-29: `kvModelM_merged`, so that the server's store invariant over mvcc's API, `KVStoreApi.lean`,
 imports the model without the server's proofs). Lean-first (no Rocq counterpart).
 -/
 module
@@ -49,17 +50,17 @@ theorem logShapeM_append (on : Bool) (lm : lease.Mode) (A B : List EntryModel) (
 
 /-- **`srvRest`'s lease table in the auth mode `on`** (auth-lease S3a, Draft rev 5 §4): the off table
 `appliedTable` (`kvLeases` over the raft prefix and the applied entries, which ignores the auth layer)
-off; with auth on the mode-`on` model's table over the same entries (`kvLeasesOn … srvAuthSt0`), which
+off; with auth on the mode-`on` model's table over the same entries (`kvLeases`), which
 keeps the table at a revocation the auth layer refused. -/
 def appliedTableM (on : Bool) (γr : ReadNames) (A : List EntryModel) : LeaseTable :=
-  if on then kvLeasesOn γr.kv srvAuthSt0 (γr.raft.pre ++ A) else appliedTable γr A
+  if on then kvLeases γr.kv (γr.raft.pre ++ A) else appliedTable γr A
 
 theorem appliedTableM_false (γr : ReadNames) (A : List EntryModel) :
     appliedTableM false γr A = appliedTable γr A := by
   simp [appliedTableM]
 
 theorem appliedTableM_true (γr : ReadNames) (A : List EntryModel) :
-    appliedTableM true γr A = kvLeasesOn γr.kv srvAuthSt0 (γr.raft.pre ++ A) := by
+    appliedTableM true γr A = kvLeases γr.kv (γr.raft.pre ++ A) := by
   simp [appliedTableM]
 
 /-- **The model's table and `srvRest`'s agree at an empty raft prefix** (Draft rev 5 §3, review r4 N1
@@ -70,18 +71,28 @@ theorem appliedTableM_eq_model (γr : ReadNames) (A : List EntryModel) (h : γr.
       (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).2.2.ids := by
   rw [appliedTableM_true, h, List.nil_append]; rfl
 
-/-- **The KV model of the committed log `L` in the auth mode `on`**: `kvModel` off, the mode-`on`
-model from the server's start state (`kvModelOn … srvAuthSt0`) on. -/
-def kvModelM (on : Bool) (γk : KVNames) (L : List EntryModel) : mvcc.Log :=
-  match on with
-  | false => kvModel γk L
-  | true => kvModelOn γk srvAuthSt0 L
+/-- **`kvModelM` merged into `kvModel`** (the no-mode plan's N2, 2026-11-29): the KV model of the
+committed log `L` in the auth mode `on` was `kvModelM on γk L := match on with | false => kvModel γk L
+| true => kvModelOn γk srvAuthSt0 L` (`kvModelOn`, the fold from `srvAuthSt0`, is `kvModel` since N3's milestone 1); both cases are `kvModel γk L` by definition (`kvModel` is the fold
+from `srvAuthSt0` since N1b-2), so every use now names `kvModel` and `kvModelM` is gone. The old
+definition's body, inlined, is `kvModel` in both modes: -/
+theorem kvModelM_merged (on : Bool) (γk : KVNames) (L : List EntryModel) :
+    (match on with
+      | false => kvModel γk L
+      | true => (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1) = kvModel γk L := by
+  cases on <;> rfl
 
-theorem kvModelM_false (γk : KVNames) (L : List EntryModel) :
-    kvModelM false γk L = kvModel γk L := rfl
+/-- The old `kvModelM false γk L` (`kvModel γk L`) is `kvModel γk L`. -/
+theorem kvModelM_merged_false (γk : KVNames) (L : List EntryModel) :
+    (match false with
+      | false => kvModel γk L
+      | true => (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1) = kvModel γk L := rfl
 
-theorem kvModelM_true (γk : KVNames) (L : List EntryModel) :
-    kvModelM true γk L = kvModelOn γk srvAuthSt0 L := rfl
+/-- The old `kvModelM true γk L` (`kvModelOn γk srvAuthSt0 L`) is `kvModel γk L`. -/
+theorem kvModelM_merged_true (γk : KVNames) (L : List EntryModel) :
+    (match true with
+      | false => kvModel γk L
+      | true => (kvRaftOfOn γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) L).2.1) = kvModel γk L := rfl
 
 /-- **The models an image of a committed prefix `A` is of, in the mode `on`** (T10 step 3;
 `srvImgModel`'s twin, what `dbImageOn`/`imageRestAtOn` are of): the mode-`on` KV model, its compaction
@@ -89,7 +100,7 @@ revision, the mode-`on` lease table and the rest buckets of the full log `pre ++
 after `A` (`srvAuthAtLog γr.kv srvAuthSt0 A`, the image's auth buckets). -/
 def srvImgModelOn (γr : ReadNames) (A : List EntryModel) :
     mvcc.Log × Int × LeaseTable × apply.RestM × auth.AuthState :=
-  (kvModelOn γr.kv srvAuthSt0 A, crevOf γr.kv A, kvLeasesOn γr.kv srvAuthSt0 (γr.raft.pre ++ A),
+  (kvModel γr.kv A, crevOf γr.kv A, kvLeases γr.kv (γr.raft.pre ++ A),
     restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A),
     (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A).1)
 
@@ -131,7 +142,7 @@ theorem srvRestM_nil (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (h : γr.
     srvRestM (GF := GF) on E γr [] = srvRest E γr [] := by
   cases on
   · rfl
-  · unfold srvRestM; rw [srvRest_eq_T]; unfold srvRestT appliedTableM appliedTable kvLeasesOn
+  · unfold srvRestM; rw [srvRest_eq_T]; unfold srvRestT appliedTableM appliedTable kvLeases
     simp only [h, List.append_nil, ↓reduceIte]; rfl
 
 /-- A conf change (a non-normal entry) leaves the mode's table (`appliedTable_cc`'s). -/
@@ -140,7 +151,7 @@ theorem appliedTableM_cc (on : Bool) (γr : ReadNames) (A : List EntryModel) (m 
   cases on
   · simp only [appliedTableM_false]; exact appliedTable_cc γr A m ht
   · simp only [appliedTableM_true]
-    unfold kvLeasesOn
+    unfold kvLeases kvFold
     rw [← List.append_assoc, kvRaftOfOn_snoc]
     unfold kvEntryOn
     rw [if_neg (fun h => ht h.1)]

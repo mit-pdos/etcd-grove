@@ -10,6 +10,8 @@ module
 
 public import Dsverify.Proof.gryff.examples.gryffnet.cmd.server4.PkgTable
 public import Dsverify.Proof.gryff.Boot.Defs
+public import Dsverify.Proof.gryff.src.masterlib.InitLinked
+public import Net.Proof.net.rpc.InitLinked
 
 @[expose] public section
 
@@ -35,17 +37,32 @@ variable (wp_NewServer : net.rpc.NewServer.spec_owned (GF := GF) (hG := hG))
 
 /-! The program table's facts, for `getIsPkgInit` and for the excluded sets' tables. -/
 
-theorem wf_errors : GetIsPkgInitProp pkg_id.errors (getIsPkgInit (GF := GF)) := by
-  refine And.intro ?_ ?_
-  · rfl
-  exact True.intro
-
-theorem wf_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (getIsPkgInit (GF := GF)) := by
+theorem wf_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
   exact True.intro
 
 theorem wf_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact True.intro
+
+theorem wf_internal_reflectcore : GetIsPkgInitProp pkg_id.internal.reflectcore (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact True.intro
+
+theorem wf_internal_reflectlite : GetIsPkgInitProp pkg_id.internal.reflectlite (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact ⟨wf_internal_abi, wf_internal_gomodel, wf_internal_reflectcore, True.intro⟩
+
+theorem wf_errors : GetIsPkgInitProp pkg_id.errors (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact ⟨wf_internal_reflectlite, True.intro⟩
+
+theorem wf_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
   exact True.intro
@@ -110,21 +127,6 @@ theorem wf_math : GetIsPkgInitProp pkg_id.math (getIsPkgInit (GF := GF)) := by
   · rfl
   exact ⟨wf_internal_gomodel, True.intro⟩
 
-theorem wf_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (getIsPkgInit (GF := GF)) := by
-  refine And.intro ?_ ?_
-  · rfl
-  exact True.intro
-
-theorem wf_reflect : GetIsPkgInitProp pkg_id.reflect (getIsPkgInit (GF := GF)) := by
-  refine And.intro ?_ ?_
-  · rfl
-  exact ⟨wf_internal_abi, True.intro⟩
-
-theorem wf_cmp : GetIsPkgInitProp pkg_id.cmp (getIsPkgInit (GF := GF)) := by
-  refine And.intro ?_ ?_
-  · rfl
-  exact True.intro
-
 theorem wf_iter : GetIsPkgInitProp pkg_id.iter (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
@@ -139,6 +141,26 @@ theorem wf_math_bits : GetIsPkgInitProp pkg_id.math.bits (getIsPkgInit (GF := GF
   refine And.intro ?_ ?_
   · rfl
   exact ⟨wf_unsafe, True.intro⟩
+
+theorem wf_internal_strconv : GetIsPkgInitProp pkg_id.internal.strconv (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact ⟨wf_math_bits, True.intro⟩
+
+theorem wf_strconv : GetIsPkgInitProp pkg_id.strconv (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact ⟨wf_errors, wf_internal_strconv, wf_internal_stringslite, wf_unicode_utf8, True.intro⟩
+
+theorem wf_reflect : GetIsPkgInitProp pkg_id.reflect (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact ⟨wf_internal_gomodel, wf_internal_reflectcore, wf_iter, wf_strconv, wf_unsafe, True.intro⟩
+
+theorem wf_cmp : GetIsPkgInitProp pkg_id.cmp (getIsPkgInit (GF := GF)) := by
+  refine And.intro ?_ ?_
+  · rfl
+  exact True.intro
 
 theorem wf_slices : GetIsPkgInitProp pkg_id.slices (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -180,11 +202,6 @@ theorem wf_io_fs : GetIsPkgInitProp pkg_id.io.fs (getIsPkgInit (GF := GF)) := by
   · rfl
   exact ⟨wf_time, wf_internal_oserror, wf_errors, wf_io, True.intro⟩
 
-theorem wf_internal_strconv : GetIsPkgInitProp pkg_id.internal.strconv (getIsPkgInit (GF := GF)) := by
-  refine And.intro ?_ ?_
-  · rfl
-  exact ⟨wf_math_bits, True.intro⟩
-
 theorem wf_syscall : GetIsPkgInitProp pkg_id.syscall (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
   · rfl
@@ -224,11 +241,6 @@ theorem wf_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (getIsPkgInit (GF := 
   refine And.intro ?_ ?_
   · rfl
   exact True.intro
-
-theorem wf_strconv : GetIsPkgInitProp pkg_id.strconv (getIsPkgInit (GF := GF)) := by
-  refine And.intro ?_ ?_
-  · rfl
-  exact ⟨wf_errors, wf_internal_strconv, wf_internal_stringslite, wf_unicode_utf8, True.intro⟩
 
 theorem wf_fmt : GetIsPkgInitProp pkg_id.fmt (getIsPkgInit (GF := GF)) := by
   refine And.intro ?_ ?_
@@ -415,17 +427,32 @@ theorem wf_gryff_examples_gryffnet_cmd_server4 : GetIsPkgInitProp pkg_id.gryff.e
   · rfl
   exact ⟨wf_gryff_examples_gryffnet, True.intro⟩
 
-theorem wfNo_errors : GetIsPkgInitProp pkg_id.errors (gNo (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gNo_ne _ _ (by decide)]; rfl
-  exact True.intro
-
-theorem wfNo_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (gNo (getIsPkgInit (GF := GF))) := by
+theorem wfNo_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact True.intro
 
 theorem wfNo_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfNo_internal_reflectcore : GetIsPkgInitProp pkg_id.internal.reflectcore (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfNo_internal_reflectlite : GetIsPkgInitProp pkg_id.internal.reflectlite (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact ⟨wfNo_internal_abi, wfNo_internal_gomodel, wfNo_internal_reflectcore, True.intro⟩
+
+theorem wfNo_errors : GetIsPkgInitProp pkg_id.errors (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact ⟨wfNo_internal_reflectlite, True.intro⟩
+
+theorem wfNo_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact True.intro
@@ -490,21 +517,6 @@ theorem wfNo_math : GetIsPkgInitProp pkg_id.math (gNo (getIsPkgInit (GF := GF)))
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact ⟨wfNo_internal_gomodel, True.intro⟩
 
-theorem wfNo_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gNo (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gNo_ne _ _ (by decide)]; rfl
-  exact True.intro
-
-theorem wfNo_reflect : GetIsPkgInitProp pkg_id.reflect (gNo (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_internal_abi, True.intro⟩
-
-theorem wfNo_cmp : GetIsPkgInitProp pkg_id.cmp (gNo (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gNo_ne _ _ (by decide)]; rfl
-  exact True.intro
-
 theorem wfNo_iter : GetIsPkgInitProp pkg_id.iter (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
@@ -519,6 +531,26 @@ theorem wfNo_math_bits : GetIsPkgInitProp pkg_id.math.bits (gNo (getIsPkgInit (G
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact ⟨wfNo_unsafe, True.intro⟩
+
+theorem wfNo_internal_strconv : GetIsPkgInitProp pkg_id.internal.strconv (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact ⟨wfNo_math_bits, True.intro⟩
+
+theorem wfNo_strconv : GetIsPkgInitProp pkg_id.strconv (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact ⟨wfNo_errors, wfNo_internal_strconv, wfNo_internal_stringslite, wfNo_unicode_utf8, True.intro⟩
+
+theorem wfNo_reflect : GetIsPkgInitProp pkg_id.reflect (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact ⟨wfNo_internal_gomodel, wfNo_internal_reflectcore, wfNo_iter, wfNo_strconv, wfNo_unsafe, True.intro⟩
+
+theorem wfNo_cmp : GetIsPkgInitProp pkg_id.cmp (gNo (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gNo_ne _ _ (by decide)]; rfl
+  exact True.intro
 
 theorem wfNo_slices : GetIsPkgInitProp pkg_id.slices (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -560,11 +592,6 @@ theorem wfNo_io_fs : GetIsPkgInitProp pkg_id.io.fs (gNo (getIsPkgInit (GF := GF)
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact ⟨wfNo_time, wfNo_internal_oserror, wfNo_errors, wfNo_io, True.intro⟩
 
-theorem wfNo_internal_strconv : GetIsPkgInitProp pkg_id.internal.strconv (gNo (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_math_bits, True.intro⟩
-
 theorem wfNo_syscall : GetIsPkgInitProp pkg_id.syscall (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
@@ -604,11 +631,6 @@ theorem wfNo_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (gNo (getIsPkgInit 
   refine And.intro ?_ ?_
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact True.intro
-
-theorem wfNo_strconv : GetIsPkgInitProp pkg_id.strconv (gNo (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gNo_ne _ _ (by decide)]; rfl
-  exact ⟨wfNo_errors, wfNo_internal_strconv, wfNo_internal_stringslite, wfNo_unicode_utf8, True.intro⟩
 
 theorem wfNo_fmt : GetIsPkgInitProp pkg_id.fmt (gNo (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -780,17 +802,32 @@ theorem wfNo_gryff_src_serverlib : GetIsPkgInitProp pkg_id.gryff.src.serverlib (
   · rw [gNo_ne _ _ (by decide)]; rfl
   exact ⟨wfNo_gryff_src_masterproto, wfNo_net_rpc, wfNo_log, wfNo_time, wfNo_net, wfNo_fmt, wfNo_net_http, True.intro⟩
 
-theorem wfS2_errors : GetIsPkgInitProp pkg_id.errors (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
-
-theorem wfS2_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+theorem wfS2_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
 
 theorem wfS2_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfS2_internal_reflectcore : GetIsPkgInitProp pkg_id.internal.reflectcore (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfS2_internal_reflectlite : GetIsPkgInitProp pkg_id.internal.reflectlite (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS2_internal_abi, wfS2_internal_gomodel, wfS2_internal_reflectcore, True.intro⟩
+
+theorem wfS2_errors : GetIsPkgInitProp pkg_id.errors (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS2_internal_reflectlite, True.intro⟩
+
+theorem wfS2_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
@@ -855,21 +892,6 @@ theorem wfS2_math : GetIsPkgInitProp pkg_id.math (gEx noPkgsS2 (getIsPkgInit (GF
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS2_internal_gomodel, True.intro⟩
 
-theorem wfS2_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
-
-theorem wfS2_reflect : GetIsPkgInitProp pkg_id.reflect (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_internal_abi, True.intro⟩
-
-theorem wfS2_cmp : GetIsPkgInitProp pkg_id.cmp (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
-
 theorem wfS2_iter : GetIsPkgInitProp pkg_id.iter (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
@@ -884,6 +906,26 @@ theorem wfS2_math_bits : GetIsPkgInitProp pkg_id.math.bits (gEx noPkgsS2 (getIsP
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS2_unsafe, True.intro⟩
+
+theorem wfS2_internal_strconv : GetIsPkgInitProp pkg_id.internal.strconv (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS2_math_bits, True.intro⟩
+
+theorem wfS2_strconv : GetIsPkgInitProp pkg_id.strconv (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS2_errors, wfS2_internal_strconv, wfS2_internal_stringslite, wfS2_unicode_utf8, True.intro⟩
+
+theorem wfS2_reflect : GetIsPkgInitProp pkg_id.reflect (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS2_internal_gomodel, wfS2_internal_reflectcore, wfS2_iter, wfS2_strconv, wfS2_unsafe, True.intro⟩
+
+theorem wfS2_cmp : GetIsPkgInitProp pkg_id.cmp (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
 
 theorem wfS2_slices : GetIsPkgInitProp pkg_id.slices (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -925,11 +967,6 @@ theorem wfS2_io_fs : GetIsPkgInitProp pkg_id.io.fs (gEx noPkgsS2 (getIsPkgInit (
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS2_time, wfS2_internal_oserror, wfS2_errors, wfS2_io, True.intro⟩
 
-theorem wfS2_internal_strconv : GetIsPkgInitProp pkg_id.internal.strconv (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_math_bits, True.intro⟩
-
 theorem wfS2_syscall : GetIsPkgInitProp pkg_id.syscall (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
@@ -969,11 +1006,6 @@ theorem wfS2_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (gEx noPkgsS2 (getI
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
-
-theorem wfS2_strconv : GetIsPkgInitProp pkg_id.strconv (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS2_errors, wfS2_internal_strconv, wfS2_internal_stringslite, wfS2_unicode_utf8, True.intro⟩
 
 theorem wfS2_fmt : GetIsPkgInitProp pkg_id.fmt (gEx noPkgsS2 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1140,17 +1172,32 @@ theorem wfS2_gryff_src_masterlib : GetIsPkgInitProp pkg_id.gryff.src.masterlib (
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS2_sync, wfS2_net_rpc, wfS2_net, wfS2_gryff_src_masterproto, wfS2_net_http, wfS2_time, wfS2_fmt, wfS2_log, wfS2_gryff_src_genericsmrproto, True.intro⟩
 
-theorem wfS1_errors : GetIsPkgInitProp pkg_id.errors (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
-
-theorem wfS1_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+theorem wfS1_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
 
 theorem wfS1_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfS1_internal_reflectcore : GetIsPkgInitProp pkg_id.internal.reflectcore (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfS1_internal_reflectlite : GetIsPkgInitProp pkg_id.internal.reflectlite (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS1_internal_abi, wfS1_internal_gomodel, wfS1_internal_reflectcore, True.intro⟩
+
+theorem wfS1_errors : GetIsPkgInitProp pkg_id.errors (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS1_internal_reflectlite, True.intro⟩
+
+theorem wfS1_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
@@ -1215,21 +1262,6 @@ theorem wfS1_math : GetIsPkgInitProp pkg_id.math (gEx noPkgsS1 (getIsPkgInit (GF
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS1_internal_gomodel, True.intro⟩
 
-theorem wfS1_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
-
-theorem wfS1_reflect : GetIsPkgInitProp pkg_id.reflect (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_internal_abi, True.intro⟩
-
-theorem wfS1_cmp : GetIsPkgInitProp pkg_id.cmp (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
-
 theorem wfS1_iter : GetIsPkgInitProp pkg_id.iter (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
@@ -1244,6 +1276,26 @@ theorem wfS1_math_bits : GetIsPkgInitProp pkg_id.math.bits (gEx noPkgsS1 (getIsP
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS1_unsafe, True.intro⟩
+
+theorem wfS1_internal_strconv : GetIsPkgInitProp pkg_id.internal.strconv (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS1_math_bits, True.intro⟩
+
+theorem wfS1_strconv : GetIsPkgInitProp pkg_id.strconv (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS1_errors, wfS1_internal_strconv, wfS1_internal_stringslite, wfS1_unicode_utf8, True.intro⟩
+
+theorem wfS1_reflect : GetIsPkgInitProp pkg_id.reflect (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS1_internal_gomodel, wfS1_internal_reflectcore, wfS1_iter, wfS1_strconv, wfS1_unsafe, True.intro⟩
+
+theorem wfS1_cmp : GetIsPkgInitProp pkg_id.cmp (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
 
 theorem wfS1_slices : GetIsPkgInitProp pkg_id.slices (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1285,11 +1337,6 @@ theorem wfS1_io_fs : GetIsPkgInitProp pkg_id.io.fs (gEx noPkgsS1 (getIsPkgInit (
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS1_time, wfS1_internal_oserror, wfS1_errors, wfS1_io, True.intro⟩
 
-theorem wfS1_internal_strconv : GetIsPkgInitProp pkg_id.internal.strconv (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_math_bits, True.intro⟩
-
 theorem wfS1_syscall : GetIsPkgInitProp pkg_id.syscall (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
@@ -1329,11 +1376,6 @@ theorem wfS1_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (gEx noPkgsS1 (getI
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
-
-theorem wfS1_strconv : GetIsPkgInitProp pkg_id.strconv (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS1_errors, wfS1_internal_strconv, wfS1_internal_stringslite, wfS1_unicode_utf8, True.intro⟩
 
 theorem wfS1_fmt : GetIsPkgInitProp pkg_id.fmt (gEx noPkgsS1 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1490,17 +1532,32 @@ theorem wfS1_gryff_src_masterproto : GetIsPkgInitProp pkg_id.gryff.src.masterpro
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
 
-theorem wfS0_errors : GetIsPkgInitProp pkg_id.errors (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
-
-theorem wfS0_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+theorem wfS0_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
 
 theorem wfS0_internal_gomodel : GetIsPkgInitProp pkg_id.internal.gomodel (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfS0_internal_reflectcore : GetIsPkgInitProp pkg_id.internal.reflectcore (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
+
+theorem wfS0_internal_reflectlite : GetIsPkgInitProp pkg_id.internal.reflectlite (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS0_internal_abi, wfS0_internal_gomodel, wfS0_internal_reflectcore, True.intro⟩
+
+theorem wfS0_errors : GetIsPkgInitProp pkg_id.errors (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS0_internal_reflectlite, True.intro⟩
+
+theorem wfS0_sync_atomic : GetIsPkgInitProp pkg_id.sync.atomic (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
@@ -1565,21 +1622,6 @@ theorem wfS0_math : GetIsPkgInitProp pkg_id.math (gEx noPkgsS0 (getIsPkgInit (GF
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS0_internal_gomodel, True.intro⟩
 
-theorem wfS0_internal_abi : GetIsPkgInitProp pkg_id.internal.abi (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
-
-theorem wfS0_reflect : GetIsPkgInitProp pkg_id.reflect (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_internal_abi, True.intro⟩
-
-theorem wfS0_cmp : GetIsPkgInitProp pkg_id.cmp (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact True.intro
-
 theorem wfS0_iter : GetIsPkgInitProp pkg_id.iter (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
@@ -1594,6 +1636,26 @@ theorem wfS0_math_bits : GetIsPkgInitProp pkg_id.math.bits (gEx noPkgsS0 (getIsP
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS0_unsafe, True.intro⟩
+
+theorem wfS0_internal_strconv : GetIsPkgInitProp pkg_id.internal.strconv (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS0_math_bits, True.intro⟩
+
+theorem wfS0_strconv : GetIsPkgInitProp pkg_id.strconv (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS0_errors, wfS0_internal_strconv, wfS0_internal_stringslite, wfS0_unicode_utf8, True.intro⟩
+
+theorem wfS0_reflect : GetIsPkgInitProp pkg_id.reflect (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact ⟨wfS0_internal_gomodel, wfS0_internal_reflectcore, wfS0_iter, wfS0_strconv, wfS0_unsafe, True.intro⟩
+
+theorem wfS0_cmp : GetIsPkgInitProp pkg_id.cmp (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
+  refine And.intro ?_ ?_
+  · rw [gEx_ne _ _ _ (by decide)]; rfl
+  exact True.intro
 
 theorem wfS0_slices : GetIsPkgInitProp pkg_id.slices (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1635,11 +1697,6 @@ theorem wfS0_io_fs : GetIsPkgInitProp pkg_id.io.fs (gEx noPkgsS0 (getIsPkgInit (
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact ⟨wfS0_time, wfS0_internal_oserror, wfS0_errors, wfS0_io, True.intro⟩
 
-theorem wfS0_internal_strconv : GetIsPkgInitProp pkg_id.internal.strconv (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_math_bits, True.intro⟩
-
 theorem wfS0_syscall : GetIsPkgInitProp pkg_id.syscall (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
@@ -1679,11 +1736,6 @@ theorem wfS0_crypto_tls : GetIsPkgInitProp pkg_id.crypto.tls (gEx noPkgsS0 (getI
   refine And.intro ?_ ?_
   · rw [gEx_ne _ _ _ (by decide)]; rfl
   exact True.intro
-
-theorem wfS0_strconv : GetIsPkgInitProp pkg_id.strconv (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
-  refine And.intro ?_ ?_
-  · rw [gEx_ne _ _ _ (by decide)]; rfl
-  exact ⟨wfS0_errors, wfS0_internal_strconv, wfS0_internal_stringslite, wfS0_unicode_utf8, True.intro⟩
 
 theorem wfS0_fmt : GetIsPkgInitProp pkg_id.fmt (gEx noPkgsS0 (getIsPkgInit (GF := GF))) := by
   refine And.intro ?_ ?_
@@ -1837,7 +1889,7 @@ theorem wfS0_gryff_src_masterproto : GetIsPkgInitProp pkg_id.gryff.src.masterpro
 
 /-- `gryff`'s initialization, not yet initialized (`ownInitializing (gNo g)`): its fact, its
 package variables (`gryffGlobals`) and the trace prophecy its `init()` creates. -/
-theorem wp_gryff_own :
+theorem wp_gryff_own [HasExt reflectExt] :
     {{ ownInitializing (gNo (getIsPkgInit (GF := GF))) }}
       (App (Val _root_.Perennial.gryff.src.gryff.initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -1947,7 +1999,7 @@ include hT wp_NewServer in
 /-- `serverlib`'s initialization, with neither it nor net/http nor net/rpc initialized
 (`gEx noPkgsS0`): net/http's and net/rpc's initializations are the first (Net's
 `wp_init_first`, on a machine of at most `2 ^ 30` threads), and leave the machine's `serverBoot`. -/
-theorem wp_serverlib_own :
+theorem wp_serverlib_own [HasExt reflectExt] :
     {{ ownInitializing (gEx noPkgsS0 (getIsPkgInit (GF := GF))) }}
       (App (Val _root_.Perennial.gryff.src.serverlib.initialize') (Val #()))
     {{ RET #(); ownInitializing (gNo (getIsPkgInit (GF := GF))) ∗
@@ -1985,7 +2037,7 @@ theorem wp_serverlib_own :
 include hT wp_NewServer in
 /-- `gryffnet`'s initialization, not yet initialized, keeping `gryff`'s variables and prophecy
 and the machine's `serverBoot`. -/
-theorem wp_gryffnet_own :
+theorem wp_gryffnet_own [HasExt reflectExt] :
     {{ ownInitializing (gEx noPkgsS0 (getIsPkgInit (GF := GF))) }}
       (App (Val _root_.Perennial.gryff.examples.gryffnet.initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗
@@ -2043,7 +2095,7 @@ theorem wp_gryffnet_own :
 include hT wp_NewServer in
 /-- **The server machine's boot**: its program's initialization from a fresh process, keeping
 `gryff`'s variables and trace prophecy and the machine's `serverBoot`. -/
-theorem wp_initialize'_own :
+theorem wp_initialize'_own [HasExt reflectExt] :
     {{ ownGoState ∅ }}
       (App (Val initialize') (Val #()))
     {{ RET #(); ownInitializing (getIsPkgInit (GF := GF)) ∗

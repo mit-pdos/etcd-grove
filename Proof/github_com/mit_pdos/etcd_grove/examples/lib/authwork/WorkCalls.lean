@@ -810,11 +810,10 @@ theorem txnReplied_Q (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64) (F : mv
   icases H with ⟨%_, %_, %_, %_, %_, %_, %_, %_, -, -, -, -, -, %HP⟩
   ipureintro; exact HP.choose_spec.2
 
-/-- **A writing transaction's reply, read as itself** (no range end `[0]`, `irrNoZeroEnd_txn`): its
+/-- **A writing transaction's reply, read as itself**: its
 update's result, and its responses those of its branch run on some state. -/
 theorem txnReplied_facts (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64) (F : mvcc.Log)
-    (t : TxnModel) (P : Prop) (cid mid : w64) (m : TxnRespM) (hro : txn.txnReadonly t = false)
-    (hz : txnNoZeroEnd t) :
+    (t : TxnModel) (P : Prop) (cid mid : w64) (m : TxnRespM) (hro : txn.txnReadonly t = false) :
     txnReplied E γw γr c F t (fun _ => iprop(⌜P⌝)) cid mid m ⊢
       ⌜P ∧ ∃ (r : w64) (s0 : List EtcdKv) (skip : Bool), m.succeeded = (txn.srvRunTxn r s0 t).1 ∧
         opRespsRel skip (t.branch m.succeeded) (txn.srvRunTxn r s0 t).2.2 m.resps⌝ := by
@@ -824,7 +823,7 @@ theorem txnReplied_facts (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64) (F 
   simp only [Bool.false_eq_true, ↓reduceIte]
   icases H with ⟨%tw, %_, %_, %t', %x, %_, %_, %skip, %Hp, -, -, -, -, %HP⟩
   obtain ⟨htw, -, -, hzt, -, -, -, -, -, -, -, hsucc, hrel, -⟩ := Hp
-  have ht : t' = t := hzt (irrNoZeroEnd_txn tw t htw hz)
+  have ht : t' = t := hzt
   subst ht
   ipureintro
   exact ⟨HP.choose_spec.2, _, _, skip, hsucc, hrel⟩

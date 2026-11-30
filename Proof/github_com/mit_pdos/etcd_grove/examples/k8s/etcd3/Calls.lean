@@ -18,6 +18,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.InvSteps
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Cache
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.KWatchStream
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.HistRevsDefs
 
 @[expose] public section
 
@@ -154,6 +155,60 @@ theorem drvInit_sents :
   · iexact CD'
   · iexact CU'
 
+/-- The model's reflection on an `rpctypes.EtcdError` is defined (as `k8s.asModelled_etcdError`). -/
+private theorem asModelled_etcdError' :
+    _root_.Perennial.errors.asModelled go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty := by
+  have hu : underlying go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty =
+      go.GoType.StructType [go.field_decl.FieldDecl go!"code" google_golang_org.grpc.codes.Code.ty,
+        go.field_decl.FieldDecl go!"desc" go.string] := by
+    rw [go.is_underlying (t := go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty)]
+    unfold go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.underlying
+      go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.fields
+    rfl
+  haveI : go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty ↓u
+      go.GoType.StructType [go.field_decl.FieldDecl go!"code" google_golang_org.grpc.codes.Code.ty,
+        go.field_decl.FieldDecl go!"desc" go.string] := ⟨hu⟩
+  have hm : go.layoutModelled go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty = false := by
+    unfold go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty; decide
+  haveI : go.NotLayoutModelled go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty := ⟨hm⟩
+  refine ⟨by rw [hu]; rfl, by rw [hu]; rfl, ⟨25, by rw [hu]; rfl⟩, hm, 2, false, ?_⟩
+  exact reflect.directIfaceN_struct_last (f := go.field_decl.FieldDecl go!"desc" go.string)
+    (u := go.string) (k := 24) 0 (by simp) (by simp)
+    (show underlying go.string = go.string from go.is_underlying) (by decide)
+    (by simp [go.kindOf, List.find?, go.bool, go.int, go.int8, go.int16, go.int32, go.int64, go.uint, go.uint8, go.uint16, go.uint32, go.uint64, go.uintptr, go.float32, go.float64, go.complex64, go.complex128, go.string, «unsafe».Pointer])
+    (by omega) (by omega) (by decide)
+
+/-- The model's reflection on a `context.deadlineExceededError` (an empty struct) is defined. -/
+private theorem asModelled_deadlineExceeded' :
+    _root_.Perennial.errors.asModelled _root_.Perennial.context.deadlineExceededError.ty := by
+  have hu : underlying _root_.Perennial.context.deadlineExceededError.ty = go.GoType.StructType [] := by
+    rw [go.is_underlying (t := _root_.Perennial.context.deadlineExceededError.ty)]
+    unfold _root_.Perennial.context.deadlineExceededError.underlying
+      _root_.Perennial.context.deadlineExceededError.fields
+    rfl
+  have hm : go.layoutModelled _root_.Perennial.context.deadlineExceededError.ty = false := by
+    unfold _root_.Perennial.context.deadlineExceededError.ty; decide
+  refine ⟨by rw [hu]; rfl, by rw [hu]; rfl, ⟨25, by rw [hu]; rfl⟩, hm, 1, false, ?_⟩
+  simp [reflect.directIfaceN, hu, hm]
+
+/-- The model's reflection on a client error's dynamic type (one of `clientErrTys`) is defined, and
+the type has a Lean representation (`*status.Error`, `*errorString`: `Loc`; `EtcdError` and
+`deadlineExceededError`: their structs). -/
+theorem clientErrTy_modelled (ii : GoInterfaceOk) (ht : ii.ty ∈ clientErrTys) :
+    _root_.Perennial.errors.asModelled ii.ty ∧
+    _root_.Perennial.errors.asTyRepr (GF := GF) k8s_io.apimachinery.pkg.api.errors.APIStatus.ty ii := by
+  obtain ⟨ty, v⟩ := ii
+  simp only [clientErrTys, List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with ht | ht | ht | ht <;> (try simp only at ht) <;> subst ht
+  · exact ⟨_root_.Perennial.errors.asModelled_pointer (GF := GF) (hG := hG) _,
+      _root_.Perennial.errors.asTyRepr_pointer _ _ _⟩
+  · exact ⟨asModelled_etcdError',
+      _root_.Perennial.errors.asTyRepr_of (W := go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError) _ _⟩
+  · exact ⟨_root_.Perennial.errors.asModelled_pointer (GF := GF) (hG := hG) _,
+      _root_.Perennial.errors.asTyRepr_pointer _ _ _⟩
+  · exact ⟨asModelled_deadlineExceeded',
+      _root_.Perennial.errors.asTyRepr_of (W := _root_.Perennial.context.deadlineExceededError) _ _⟩
+
 /-- A client error is no too-large one (`clientErrPlain`, and `clientErr`'s leaf). -/
 theorem clientErr_notTooLarge (err : GoInterface)
     (hn : err ≠ GoInterface.nil) (hc : clientErr err) : ⊢ notTooLarge (GF := GF) err := by
@@ -166,7 +221,8 @@ theorem clientErr_notTooLarge (err : GoInterface)
   unfold apierrors.apiErrAt
   isplitl
   · ileft; ipureintro
-    exact Or.inr ⟨ii, rfl, clientErrPlain_holds ii hc, hl.2.1, hl.2.2, hl.1⟩
+    have hm := clientErrTy_modelled (GF := GF) ii ((hc.2 ii rfl).2.2)
+    exact Or.inr ⟨ii, rfl, clientErrPlain_holds ii hc, ⟨hl.2.1, hl.2.2, hl.1⟩, hm.1, hm.2⟩
   · ipureintro; rfl
 
 /-- **An error of the store whose outcome is unknown is `EOther`** (see the file header): the
@@ -256,7 +312,8 @@ theorem sentV_plain [_root_.Perennial.errors.Assumptions]
   simp only [go.methodSetLookup_cons, go.methodSetLookup_nil, gooseReduceIteDecide] at hU hA
   unfold apierrors.apiErrAt
   ileft; ipureintro
-  refine Or.inr ⟨_, rfl, ?_, ?_, ?_, ?_⟩
+  refine Or.inr ⟨_, rfl, ?_, ⟨?_, ?_, ?_⟩, _root_.Perennial.errors.asModelled_pointer (GF := GF) (hG := hG) _,
+    _root_.Perennial.errors.asTyRepr_pointer _ _ _⟩
   · simp only
     go_type_set
   all_goals simp only [hU, hA, ne_eq, reduceCtorEq, not_false_eq_true]
@@ -476,6 +533,26 @@ def callPre (c : StoreCfg GF DObj) (eD eU : GoInterface) (x : Input) (W : IProp 
   else iprop(∀ R m, |==> □ [∧list] sv ∈ c.K.kvs,
     ⌜Q R m = fun _ => iprop(True)⌝ ∨ kvReadAu sv (Q R m))
 
+/-- **What `call` needs for the input `x`, over any update families** (`call.specG`): `callPre`'s shape,
+with the caller's update at each member an abstract `UC γv` (a `Create`'s, one-shot), `UD γv` (a
+`Delete`'s) or `UU γv` (a `GuaranteedUpdate`'s); a `Get`'s maker of read updates as `callPre`'s. In process
+the families are `k8sAu1`/`k8sAuRW` (`callPre_eq`); on the shared KV `k8s_dist.k8sAu1D`/`k8sAuRWD`. -/
+def callPreG (c : StoreCfg GF DObj) (x : Input) (W : IProp GF) (Q : w64 → w64 → KVState → IProp GF)
+    (UC UD UU : KVNames → IProp GF) : IProp GF :=
+  if x.Kind' = W64 0 then iprop([∧list] sv ∈ c.K.kvs, UC sv)
+  else if x.Kind' = W64 1 then iprop(W ∗ [∗list] sv ∈ c.K.kvs, UD sv)
+  else if x.Kind' = W64 2 then iprop(W ∗ [∗list] sv ∈ c.K.kvs, UU sv)
+  else iprop(∀ R m, |==> □ [∧list] sv ∈ c.K.kvs,
+    ⌜Q R m = fun _ => iprop(True)⌝ ∨ kvReadAu sv (Q R m))
+
+/-- `callPre` is `callPreG` at the in-process families. -/
+theorem callPre_eq (c : StoreCfg GF DObj) (eD eU : GoInterface) (x : Input) (W : IProp GF)
+    (Φ : KVState → IProp GF) (Q : w64 → w64 → KVState → IProp GF) :
+    callPre c eD eU x W Φ Q = callPreG c x W Q (fun sv => k8sAu1 sv c (createStep x) Φ)
+      (fun sv => k8sAuRW sv c (delStep (mkeyL x.Key') (preD x) (rejD eD x.HasReject' x.Reject')) W Φ)
+      (fun sv => k8sAuRW sv c
+        (updStep (mkeyL x.Key') x.IgnoreNotFound' dzero (preD x) (updD eU x)) W Φ) := rfl
+
 /-- **What the caller learns at the state `σ` the answer comes from**: its update's result (a
 write), or the read's (a `Get`, at `σ`'s revision and the key's mod revision). -/
 def callAt (x : Input) (Φ : KVState → IProp GF) (Q : w64 → w64 → KVState → IProp GF)
@@ -573,6 +650,144 @@ theorem minRVL_floor (m d : w64) (c : Obj) (hasC : Bool) (f : w64) (q : w64)
     | (left; cases h; rfl)
     | exact hfl _ h
     | (rw [parseRVD_rvBytes] at h; cases h; left; rfl)
+
+/-- The cached object's revision, or `0` without one (K8-36, I2: the input revisions' bound). -/
+def cRV (c : Obj) (hasC : Bool) : Nat := if hasC then uint.nat c.ResourceVersion' else 0
+
+/-- **Every string `minRV` returns parses to at most `max(floor, cached revision) + 200`** (K8-36, I2),
+for an offset `d` of at most `200` (the generator's `d + 1`, `d < 200`). -/
+theorem minRVL_le (m d : w64) (c : Obj) (hasC : Bool) (f : w64) (q : w64) (hd : uint.nat d ≤ 200)
+    (h : parseRVD (minRVL m d c hasC f) = some q) : uint.nat q ≤ max (uint.nat f) (cRV c hasC) + 200 := by
+  have hfl : ∀ r : w64, uint.nat r ≤ max (uint.nat f) (cRV c hasC) + 200 →
+      parseRVD (rvBytes (flooredL r f)) = some q → uint.nat q ≤ max (uint.nat f) (cRV c hasC) + 200 :=
+    fun r hr hq => by
+      rw [parseRVD_rvBytes] at hq; cases hq
+      rcases flooredL_floor r f with h | ⟨-, h⟩
+      · rw [h]; simp
+      · omega
+  unfold minRVL at h
+  repeat' split at h
+  all_goals first
+    | (rw [parseRVD_rvBytes] at h; cases h; simp; done)
+    | (refine hfl _ ?_ h; simp only [cRV, *]; word)
+    | (refine hfl _ ?_ h; simp_all [cRV]; word)
+    | (simp [parseRVD] at h; subst h; simp)
+    | (simp [parseRVD] at h)
+
+/-- **`withPre`'s precondition revision** (K8-36, I2): the cached object's, or the input's own. -/
+theorem withPreL_pre (x : Input) (uid rv : Bool) (c : Obj) (hasC : Bool) (q : w64)
+    (hh : (withPreL x uid rv c hasC).HasPreRV' = true)
+    (h : parseRVD (withPreL x uid rv c hasC).PreRV' = some q) :
+    (x.HasPreRV' = true ∧ parseRVD x.PreRV' = some q) ∨ uint.nat q ≤ cRV c hasC := by
+  unfold withPreL at hh h
+  by_cases hc : hasC = true
+  · subst hc
+    simp only [ite_true] at hh h
+    subst hh
+    simp only [ite_true, rvStr] at h
+    right
+    split at h
+    · simp [parseRVD] at h; subst h; simp
+    · rw [parseRVD_rvBytes] at h; cases h; simp [cRV]
+  · simp only [hc, Bool.false_eq_true, ite_false] at hh h
+    exact Or.inl ⟨hh, h⟩
+
+/-- **The input revisions `Gen`'s helpers draw** (K8-36's plan, I2): the minimum resource version at most
+`max(floor, cached revision) + 200`, the precondition's at most the cached revision; (K8-41, I2) the
+precondition's string at most eight bytes (`rvStr`'s, or none). -/
+def RevsFrom (f : w64) (c : Obj) (hasC : Bool) (x : Input) : Prop :=
+  (∀ q, parseRVD x.MinRV' = some q → uint.nat q ≤ max (uint.nat f) (cRV c hasC) + 200) ∧
+  (x.HasPreRV' = true → ∀ q, parseRVD x.PreRV' = some q → uint.nat q ≤ cRV c hasC) ∧
+  x.PreRV'.length ≤ 8
+
+/-- Every revision the answer `y` to `x` names is below `B` (the output half of `RevsBelow`'s `OpAnchors`, and
+`y.RV'`; K8-41: moved here from `k8s.dist.RunStoreDefs` for `Record`, and every watch event's object but an
+error's, so that it covers what `Record` caches, `lastObj`'s: neither an error nor a bad event; K8-46, ledger
+2026-11-28 "`HistoryRevs` / `CheckShared`: `RevsLBelow`": the revision any error message names, `rvOfMsg`'s,
+and a successful list's items as `HistoryRevs` decodes them, the revisions it records). -/
+def OutRevsBelow (B : Nat) (x : Input) (y : Output) : Prop :=
+  uint.nat y.RV' < B ∧
+  (x.Kind' = W64 5 → y.WFailed' = false → ∀ evs, decWEventsL y.WEvents' = some evs → ∀ e ∈ evs,
+    e.t ≠ 4 → uint.nat e.o.ResourceVersion' < B) ∧
+  (x.Kind' ≠ W64 5 →
+    uint.nat y.ErrRV' < B ∧ uint.nat y.ListRV' < B ∧
+    (x.Kind' = W64 4 → y.Err' = W64 0 → ∀ os : List Obj, y.Items' = encItemsL os → ∀ o ∈ os,
+      uint.nat o.ResourceVersion' < B) ∧
+    (∀ o : Obj, y.ErrMsg' = preMsgL x o → (x.HasPreUID' && !decide (x.PreUID' = o.UID')) = false →
+      uint.nat o.ResourceVersion' < B) ∧
+    uint.nat (rvOfMsgL y.ErrMsg') < B ∧
+    (x.Kind' = W64 4 → y.Err' = W64 0 → ∀ os, decItemRVsL y.Items' = some os → ∀ o ∈ os,
+      uint.nat o.ResourceVersion' < B))
+
+/-- Every revision the input `x` names is below `B` (the input half of `RevsBelow`'s `OpAnchors`). -/
+def InRevsBelow (B : Nat) (x : Input) (y : Output) : Prop :=
+  ((x.Kind' = W64 5 ∨ y.Err' ≠ W64 6) → ∀ r, parseRVD x.MinRV' = some r → uint.nat r < B) ∧
+  (∀ r, x.HasPreRV' = true → parseRVD x.PreRV' = some r → uint.nat r < B)
+
+/-- **`Gen`'s input revisions** (K8-41, I2): from `RevsFrom` and the cached object's revision below `B` (the
+cache's bound), every revision the input names is below `max(floor, B) + 201`. -/
+theorem inRevsBelow_of_revsFrom (f : w64) (c : Obj) (hasC : Bool) (B : Nat) (x : Input)
+    (hc : hasC = true → uint.nat c.ResourceVersion' < B) (hr : RevsFrom f c hasC x) (y : Output) :
+    InRevsBelow (max (uint.nat f) B + 201) x y := by
+  have hcr : cRV c hasC ≤ B := by
+    cases hasC
+    · simp [cRV]
+    · simp only [cRV, ite_true]; exact Nat.le_of_lt (hc rfl)
+  have hm : max (uint.nat f) (cRV c hasC) ≤ max (uint.nat f) B :=
+    Nat.max_le.2 ⟨Nat.le_max_left _ _, Nat.le_trans hcr (Nat.le_max_right _ _)⟩
+  have hb : B ≤ max (uint.nat f) B := Nat.le_max_right _ _
+  refine ⟨fun _ r h => ?_, fun r hh h => ?_⟩
+  · have := hr.1 r h; omega
+  · have := hr.2.1 hh r h; omega
+
+/-- The empty resource version parses to `0`, below any bound. -/
+theorem parseRVD_nil_le {q : w64} (B : Nat) (h : parseRVD [] = some q) : uint.nat q ≤ B := by
+  simp [parseRVD] at h; subst h; simp
+
+/-- The cached object's resource version string parses to at most the cached revision. -/
+theorem parseRVD_rvStr_le (c : Obj) {q : w64} (h : parseRVD (rvStr c.ResourceVersion') = some q) :
+    uint.nat q ≤ cRV c true := by
+  simp only [rvStr] at h
+  split at h
+  · simp [parseRVD] at h; subst h; simp
+  · rw [parseRVD_rvBytes] at h; cases h; simp [cRV]
+
+/-- **`RevsFrom` of a record without a minimum resource version** whose precondition string is empty or
+the cached object's (`genFrom`'s create, delete and update). -/
+theorem revsFrom_lit (f : w64) (c : Obj) (hasC : Bool) (x : Input) (hm : x.MinRV' = [])
+    (hp : x.HasPreRV' = true → ∀ q, parseRVD x.PreRV' = some q → uint.nat q ≤ cRV c hasC)
+    (hl : x.PreRV'.length ≤ 8) : RevsFrom f c hasC x :=
+  ⟨fun q hq => parseRVD_nil_le _ (hm ▸ hq), hp, hl⟩
+
+/-- `rvStr`'s string is at most eight bytes. -/
+theorem rvStr_length (n : w64) : (rvStr n).length ≤ 8 := by
+  unfold rvStr; split <;> simp [rvBytes]
+
+/-- `withPre` keeps a precondition string of at most eight bytes. -/
+theorem withPreL_preLen (x : Input) (uid rv : Bool) (c : Obj) (hasC : Bool) (hl : x.PreRV'.length ≤ 8) :
+    (withPreL x uid rv c hasC).PreRV'.length ≤ 8 := by
+  unfold withPreL; split
+  · simp only []; split
+    · exact rvStr_length _
+    · exact hl
+  · exact hl
+
+/-- `floored` keeps a revision at most `B + 200` at most `max(floor, B) + 200` (I2: `genWatchFrom`). -/
+theorem flooredL_leB (r f : w64) (B : Nat) (hr : uint.nat r ≤ B + 200) :
+    uint.nat (flooredL r f) ≤ max (uint.nat f) B + 200 := by
+  unfold flooredL; split
+  · exact Nat.le_trans (Nat.le_max_left _ _) (Nat.le_add_right _ _)
+  · exact Nat.le_trans hr (Nat.add_le_add_right (Nat.le_max_right _ _) _)
+
+/-- `withPre` keeps `RevsFrom`'s precondition half (with the input's own). -/
+theorem withPreL_revsPre (x : Input) (uid rv : Bool) (c : Obj) (hasC : Bool)
+    (hx : x.HasPreRV' = true → ∀ q, parseRVD x.PreRV' = some q → uint.nat q ≤ cRV c hasC) :
+    (withPreL x uid rv c hasC).HasPreRV' = true →
+      ∀ q, parseRVD (withPreL x uid rv c hasC).PreRV' = some q → uint.nat q ≤ cRV c hasC := by
+  intro hh q h
+  rcases withPreL_pre x uid rv c hasC q hh h with ⟨h1, h2⟩ | h
+  · exact hx h1 q h2
+  · exact h
 
 /-- `Apply`'s input (`lintest`'s `inOk`): a boxed `Input` `Gen` may return, its resource version
 floored at `f` (k8s 7g, D7g-1: `Gen`'s post), with its cached object one of the store `c`

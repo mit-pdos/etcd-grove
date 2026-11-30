@@ -26,6 +26,11 @@ pointer is set, which the record's bytes depend on (a nil pointer and one to `fa
 inductive WalOpG (E : Type) where
   | save (h : HardStateM) (es : List E)
   | snap (m : SnapshotMetadataM) (al : Bool)
+  /-- (R3-38, 2026-11-30, approved on #50 7265107536) `RecordSnapshotDrop`'s `SnapDropType` record (6), `h`
+  the hard state the restart's `ReadAll` read (its data: `snapDropMagic` then `h`'s encoding, wal.go:979-980
+  at the fork's `fc5c79be4`): every snapshot record before it whose index is above `h`'s commit was dropped
+  by a restart. -/
+  | drop (h : HardStateM)
 
 /-! Injective encodings (the abstract disk's steps' arguments, `walCode`; the ghost state's values). -/
 
@@ -44,8 +49,9 @@ instance : Pos.Countable SnapshotMetadataM :=
 
 instance {E : Type} [Pos.Countable E] : Pos.Countable (WalOpG E) :=
   .ofInjective (fun o => Pos.Countable.encode (match o with
-      | .save h es => (Sum.inl (h, es) : (HardStateM × List E) ⊕ (SnapshotMetadataM × Bool))
-      | .snap m al => Sum.inr (m, al)))
+      | .save h es => (Sum.inl (h, es) : (HardStateM × List E) ⊕ (SnapshotMetadataM × Bool) ⊕ HardStateM)
+      | .snap m al => Sum.inr (Sum.inl (m, al))
+      | .drop h => Sum.inr (Sum.inr h)))
     (by intro a b h; cases a <;> cases b <;> simp_all)
 
 end Perennial

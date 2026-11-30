@@ -4,7 +4,7 @@
 
 `etcdNetExts` (`NetExts.lean`: `[idIssueExt, fsExt at etcdFsSem, netExt]`) with a crash interpretation,
 for deployments whose machines crash and restart (`notes/etcd-dist-plan.md` §12): the file extension's
-at `etcdFsSem` (`Fs.fs_crash_interpS etcdSQ etcdCQ`: `etcdFsSem`'s crash is `OsCrash ∧ etcdCQ`, `etcdCQ` unrestricted), the net
+at `etcdFsSem` (`Fs.fs_crash_interpS etcdSQ etcdCQ`: `etcdFsSem`'s crash is `OsCrash ∧ etcdCQ`, `etcdCQ` bbolt's `BoltCrashDb` since C★, 2026-11-29), the net
 extension's (`Net.net_crash_interp`: nothing), and **any** crash interpretation `C` of the issue record
 (D4b designs the one the proofs will use: the record keyed by incarnation). Over it, `DistCrashAdequacy.lean`'s
 general corollary with `Robust`'s thread bound applies (`robust_of_dist_crash_adequacy_etcdNet`, over
@@ -18,6 +18,7 @@ D4b's `idIssue_crash_interp` (`etcdNetExtsCrashInterpD4b`), whose crash rest is 
 -/
 module
 
+public import Perennial.GooseLang.Ext.Reflect.CrashInterp
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.NetExts
 public import Net.Statement.DistCrashAdequacy
 public import GooseLang.Ext.Fs.FilteredSem
@@ -34,11 +35,7 @@ namespace EtcdGrove
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode Robustness
 
-/-- `etcdFsSem`'s crash premise, by name: none (`fun _ _ => True`, `FsExts.lean`). The proofs that need a crash to
-leave no torn WAL frame the reader accepts (the WAL's `W1`, `walInv_crash`'s `hQ`) take it as a premise at
-`etcdCQ`, which nothing discharges here; making `etcdCQ` `W1 walCodec` (D6 Q2, pending the owner's review) is
-branch `etcd-safe-crash-w1/2026-11-27`. -/
-abbrev etcdCQ : Fs.OsState → Fs.OsState → Prop := fun _ _ => True
+-- `etcdFsSem`'s crash premise `etcdCQ` (C★: `bbolt.BoltCrashDb`) and `etcdCQ_exists` are in `FsExts.lean`.
 
 attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp etcdFsSem
   etcdNetExts_hasIdIssue etcdNetExts_hasFs etcdNetExts_hasNet etcdFsSemOk GooseGlobalGS.gooseInvGS
@@ -47,7 +44,7 @@ attribute [local instance] etcdNetExts etcdNetExtsSemantics etcdNetExtsInterp et
 the file extension's at `etcdFsSem`, the net extension's. -/
 @[reducible] def etcdNetExtsCrashInterp
     (C : @ExtCrashInterp idIssueExt idIssue_semantics idIssue_interp) : GooseCrashInterp :=
-  ⟨(C, Fs.fs_crash_interpS etcdSQ etcdCQ, Net.net_crash_interp, ⟨⟩)⟩
+  ⟨(C, Fs.fs_crash_interpS etcdSQ etcdCQ, Net.net_crash_interp, reflect_crash_interp, ⟨⟩)⟩
 
 /-- The issue record's crash resources of the generations `L` and `L'`, under `C`. -/
 def etcdIdCrashRest (C : @ExtCrashInterp idIssueExt idIssue_semantics idIssue_interp)
@@ -67,7 +64,7 @@ theorem etcdNet_crashStart_split (C : @ExtCrashInterp idIssueExt idIssue_semanti
     letI := etcdNetExtsCrashInterp C
     show iprop(etcdIdCrashRest C L L' ∗
       (Fs.osCrashStart etcdCQ (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) ∗
-        (iprop(emp) ∗ iprop(emp)))) ⊢ _
+        (iprop(emp) ∗ (iprop(emp) ∗ iprop(emp))))) ⊢ _
     iintro ⟨Hi, Hf, -⟩
     isplitl [Hf]
     · iexact Hf

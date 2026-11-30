@@ -7,13 +7,15 @@ FCommit | FFirst | FEntries`: every other field absent).
 module
 
 public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessPersist
-public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__stateEv
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__entries
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.firstIndex
 public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Name
 public import Spec.go_etcd_io.raft.v3.raftpb.HardState__GetTerm
 public import Spec.go_etcd_io.raft.v3.raftpb.HardState__GetVote
 public import Spec.go_etcd_io.raft.v3.raftpb.HardState__GetCommit
+public import Spec.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node__stateEv
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessReportB2
 
 @[expose] public section
 
@@ -34,12 +36,14 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-theorem node.stateEv.wp_proof (wp_entries : node.entries.spec (GF := GF) (hG := hG))
+/-- **`node.stateEv.specB2`** (#33 parity B2; staged beside B1's `wp_proof`): B1's proof over B2's
+cluster and node records. -/
+theorem node.stateEv.wp_proofB2 (wp_entries : node.entries.spec (GF := GF) (hG := hG))
     (wp_firstIndex : firstIndex.spec (GF := GF) (hG := hG)) (wp_Name : Name.spec (GF := GF) (hG := hG))
     (wp_GetTerm : raftpb.HardState.GetTerm.spec (GF := GF) (hG := hG))
     (wp_GetVote : raftpb.HardState.GetVote.spec (GF := GF) (hG := hG))
     (wp_GetCommit : raftpb.HardState.GetCommit.spec (GF := GF) (hG := hG)) :
-    node.stateEv.spec (GF := GF) (hG := hG) := by
+    node.stateEv.specB2 (GF := GF) (hG := hG) := by
   intro c γ n j e hp hs sl dq els es hn
   wp_start as ⟨#Hc, #Hn, #Hhs, Hsl, #Hents⟩
   ihave #Hpb : isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.raft.v3.raftpb $$ []
@@ -55,7 +59,15 @@ theorem node.stateEv.wp_proof (wp_entries : node.entries.spec (GF := GF) (hG := 
   try wp_auto
   wp_apply wp_firstIndex sl dq els es $$ [$Hpkg $Hsl $Hents] as ⟨Hsl, -⟩
   try wp_auto
-  wp_apply wp_entries c γ n j sl dq els es hn $$ [$Hpkg $Hc $Hn $Hsl $Hents] as %out ⟨Hsl, -, #Hlog, Hr⟩
+  ihave #Hc' := Hc
+  iunfold antClusterB2 at Hc'
+  icases Hc' with ⟨%cfg, %r, %ns, %stop, -, -, -, -, -, #Hro, -⟩
+  iunfold clusterRO at Hro
+  icases Hro with ⟨%nsl, %ivl, -, -, -, #Hm, -⟩
+  ihave #Hn' := Hn
+  iunfold nodeROB2 at Hn'
+  icases Hn' with ⟨%ch, %d, #Hnc, -⟩
+  wp_apply wp_entries c n γ.mode sl dq els es hn $$ [$Hpkg $Hnc $Hm $Hsl $Hents] as %out ⟨Hsl, -, #Hlog, Hr⟩
   try wp_auto
   iapply HΦ
   iframe Hsl Hents Hr

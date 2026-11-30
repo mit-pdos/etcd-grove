@@ -479,7 +479,7 @@ theorem raftState_cmtBefore (γ : Cluster) (N : Namespace) (E : CoPset) (HE : �
   iunfold ApiImpl.raftStateU at Hst
   icases Hst with ⟨Hdur, #Hterm, #Hbudget⟩
   iunfold ownDurGhost at Hdur
-  icases Hdur with ⟨%E', Hsh, #Hpers, Hslot, Hi1⟩
+  icases Hdur with ⟨%E', Hsh, #Hpers, Hslot⟩
   ihave #Hfacts := Hpers
   iunfold durPers at Hfacts
   icases Hfacts with ⟨%kd, %fp, %hf, -⟩
@@ -488,16 +488,16 @@ theorem raftState_cmtBefore (γ : Cluster) (N : Namespace) (E : CoPset) (HE : �
   imod ApiImpl.api_committed_cert γ N E HE l $$ Hci Hlb with
     (%Hnil | ⟨%P, %Hp, -, Hc⟩)
   · imodintro
-    isplitl [Hsh Hslot Hi1]
+    isplitl [Hsh Hslot]
     · iunfold raftState; iunfold ApiImpl.raftStateU; iframe Hterm Hbudget
-      iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot Hi1
+      iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot
     unfold cmtBefore cmtBeforeR
     ileft; ipureintro; exact Hnil
   icases Hc with (%Hboot | ⟨%t, %n, %G, %ldr, #Hcq, %HPG, #Hldr⟩)
   · imodintro
-    isplitl [Hsh Hslot Hi1]
+    isplitl [Hsh Hslot]
     · iunfold raftState; iunfold ApiImpl.raftStateU; iframe Hterm Hbudget
-      iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot Hi1
+      iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot
     unfold cmtBefore cmtBeforeR
     iright; ileft; ipureintro
     obtain ⟨hP, hw, -⟩ := Hboot
@@ -505,9 +505,9 @@ theorem raftState_cmtBefore (γ : Cluster) (N : Namespace) (E : CoPset) (HE : �
     exact ⟨Hp.1, hw⟩
   by_cases hn0 : uint.Z n = 0
   · imodintro
-    isplitl [Hsh Hslot Hi1]
+    isplitl [Hsh Hslot]
     · iunfold raftState; iunfold ApiImpl.raftStateU; iframe Hterm Hbudget
-      iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot Hi1
+      iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot
     unfold cmtBefore cmtBeforeR
     ileft; ipureintro
     have h := Hp.1
@@ -541,9 +541,9 @@ theorem raftState_cmtBefore (γ : Cluster) (N : Namespace) (E : CoPset) (HE : �
     iexists P'
     iframe HP' Hj Htbl Hwt Hds Hq1
   imodintro
-  isplitl [Hsh Hslot Hi1]
+  isplitl [Hsh Hslot]
   · iunfold raftState; iunfold ApiImpl.raftStateU; iframe Hterm Hbudget
-    iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot Hi1
+    iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot
   unfold cmtBefore cmtBeforeR
   iright; iright
   iexists t, n, G, a, c, q, ldr
@@ -566,7 +566,7 @@ theorem raftState_cmtBefore_agree (γ : Cluster) (N : Namespace) (E : CoPset) (H
   iunfold ApiImpl.raftStateU at Hst
   icases Hst with ⟨Hdur, #Hterm, #Hbudget⟩
   iunfold ownDurGhost at Hdur
-  icases Hdur with ⟨%E', Hsh, #Hpers, Hslot, Hi1⟩
+  icases Hdur with ⟨%E', Hsh, #Hpers, Hslot⟩
   ihave #Hfacts := Hpers
   iunfold durPers at Hfacts
   icases Hfacts with ⟨%kd, %fp, %hf, #Hents, -, #Hpre, -, -, -, -, -, -, -, -, #Hlink, -⟩
@@ -585,9 +585,9 @@ theorem raftState_cmtBefore_agree (γ : Cluster) (N : Namespace) (E : CoPset) (H
   imod cmtBefore_core γ N E HE m0 id T0 S.term l (fp ++ S.ents) F0 kw HT0 hwX hF0
     $$ Hcl Hfix Hcb Hsl HcK HrX with %Hag
   imodintro
-  isplitl [Hsh Hslot Hi1]
+  isplitl [Hsh Hslot]
   · iunfold raftState; iunfold ApiImpl.raftStateU; iframe Hterm Hbudget
-    iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot Hi1
+    iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot
   ipureintro
   rcases Hag with Hnil | ⟨P, hl, hP, hag⟩
   · subst Hnil; intro i e _ h; simp at h
@@ -622,7 +622,7 @@ theorem raftState_leadAgree (γ : Cluster) (N : Namespace) (E : CoPset) (HE : �
   iunfold ApiImpl.raftStateU at Hst
   icases Hst with ⟨Hdur, #Hterm, #Hbudget⟩
   iunfold ownDurGhost at Hdur
-  icases Hdur with ⟨%E', Hsh, #Hpers, #Hslot, Hi1⟩
+  icases Hdur with ⟨%E', Hsh, #Hpers, #Hslot⟩
   ihave #Hfacts := Hpers
   iunfold durPers at Hfacts
   icases Hfacts with ⟨%kd, %fp, %hf, #Hents, -, #Hpre, -, -, -, -, -, -, -, -, #Hlink, %Hset⟩
@@ -641,9 +641,9 @@ theorem raftState_leadAgree (γ : Cluster) (N : Namespace) (E : CoPset) (HE : �
   ihave #Hx := BigSepM.bigSepM_lookup (Φ := fun (t : w64) (x : List EntryM × w64) =>
     campFrag (GF := GF) (ApiImpl.Cluster.raft γ) id t x) hx $$ Hfc
   imodintro
-  isplitl [Hsh Hi1]
+  isplitl [Hsh]
   · iunfold raftState; iunfold ApiImpl.raftStateU; iframe Hterm Hbudget
-    iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot Hi1
+    iunfold ownDurGhost; iexists E'; iframe Hsh Hpers Hslot
   iintro !> #Hsl
   iunfold snapshotLeader at Hsl
   icases isLeader_campK (ApiImpl.Cluster.raft γ) id S.term $$ Hsl with ⟨%F0, %kw, #HcK⟩

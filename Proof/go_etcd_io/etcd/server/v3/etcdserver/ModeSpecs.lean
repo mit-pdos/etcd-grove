@@ -154,7 +154,7 @@ abbrev EtcdServer.applyEntryNormal.specOn : Prop :=
         entryRegd ρ.wait ρ.ids m ot ∗ entryAt e m ∗ applyThread γ st ∗ applyBackend γ ci b ∗
         srvLgReader s ∗ srvGoRes s ∗ mvcc.api.mvccReaders E.γ 1 ∗ srvApplyKVOn s E ρ.wait x sa ∗ srvWT E ∗ srvFS s ∗
         ⧗ 1 ∗ apply.adminWTs E ∗ srvAppliedOwn γr v ∗ appliedLogAt γr v x.log ∗ committedAtLeast γr m.index ∗
-        kvAppliedOn γr.raft γr.kv srvAuthSt0 A x sa (kvLeasesOn γr.kv srvAuthSt0 A) ∗ srvRestM true E γr A ∗
+        kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ srvRestM true E γr A ∗
         ⌜srvMemCover γr.raft γr.kv.c0 A⌝ ∗ srvRLogLb γr.raft (A ++ [m]) ∗
         ⌜uint.Z v = uint.Z γr.raft.ai0 + A.length ∧ uint.Z γr.kv.c0 < uint.Z m.index⌝ ∗
         ⌜uint.Z m.index = uint.Z v + 1⌝ ∗
@@ -179,7 +179,7 @@ abbrev EtcdServer.applyEntryNormal.specOn : Prop :=
         (∃ (x' : apply.ApplyKV) (out : apply.ApplyOut) (sa' : auth.AuthState),
           srvApplyKVOn s E ρ.wait x' sa' ∗ ⌜entryStep m true x x' out⌝ ∗
           entryDelivered ρ.wait m ot out ∗ srvAppliedPre γr v m.index x'.log ∗
-          kvAppliedOn γr.raft γr.kv srvAuthSt0 (A ++ [m]) x' sa' (kvLeasesOn γr.kv srvAuthSt0 (A ++ [m])) ∗ srvRestM true E γr (A ++ [m])) ∗
+          kvAppliedOn γr.raft γr.kv (A ++ [m]) x' sa' (kvLeases γr.kv (A ++ [m])) ∗ srvRestM true E γr (A ++ [m])) ∗
         (ciApplying ci m.index m.term ∗
           ∃ eff : w64, applyThread γ ⟨m.index, m.index, eff, false⟩) ∗
         srvTokRights E m.index)
@@ -286,7 +286,7 @@ theorem isServerM_c0_le (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM :
     imod Hclose $$ [HL Hσ HG] with -
     · inext; iexists L; iframe HL Hσ Hw HG; ipureintro; exact Hok
     imodintro; ipureintro; exact Hok.2.2.1
-  · ihave #Hkvi : srvKVInvsOn E γr srvAuthSt0 $$ []
+  · ihave #Hkvi : srvKVInvsOn E γr $$ []
     · iapply srvKVInvsM_true; iexact Hkvi
     iunfold srvKVInvsOn at Hkvi
     icases Hkvi with ⟨#HkI, -⟩
@@ -314,7 +314,7 @@ auth info's user name and revision), with no `ID` (the server's requests have no
 the header's), one id credit, a reader slot of `s.leadTimeMu` and (2026-10-14, unit A2) the auth store's reader
 resource `E.RD` (`AuthInfoFromCtx`):
 * success (`err = nil`): `res` is the apply thread's result of applying `rq'`, the request the
-  proposed data decode to (`irrWireOf`: `rq` with its header, up to the model's `[0]` range ends):
+  proposed data decode to (`rq` with its header, `proto.MarshalIRR`):
   `resultIs E rq' res` (the apply package's `applyStep` and `applyResultIs` at the KV state the
   entry met, and mvcc's certificate of the log after; 2026-10-14, unit C2a: `resultIsW E ρ.rd`, with
   the witness that the log after is applied through an index of the committed log, `appliedWit`);
@@ -350,7 +350,7 @@ abbrev EtcdServer.processInternalRaftRequestOnce.specOff : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #p))
   {{ (res : Loc) (err : GoInterface), RET (PairV #res #err); srvLeadTimeReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
-          ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ apply.resTrace res ∗
+          ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
           ∃ lb : mvcc.Log, resultIsW E ρ.rd rq' F res lb ∗
             ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜kvModel ρ.kv L = lb⌝ ∗ □ Qr L) ∨
        (⌜res = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗ srvMaybeDeposited ρ rq)) }}
@@ -382,11 +382,11 @@ abbrev EtcdServer.raftRequest.specOff : Prop :=
       (Val #(GoInterface.ok ctx))) (Val #p))
   {{ (resp err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel) (lb : mvcc.Log),
-          ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ appliedOk E ρ.rd rq' F resp lb ∗
+          ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedOk E ρ.rd rq' F resp lb ∗
           ∃ L : List EntryModel, srvRLogLb ρ.raft L ∗ ⌜kvModel ρ.kv L = lb⌝ ∗ □ Qr L) ∨
        (⌜resp = GoInterface.nil ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
-            ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ appliedErr E rq' F err) ∨
+            ⌜rq' = apply.withHeader rq hm⌝ ∗ appliedErr E rq' F err) ∨
           srvMaybeDeposited ρ rq))) }}
 
 /-- **`s.doSerialize(ctx, chk, get)`** at a context, with the permission check `chk` (a triple:
@@ -692,7 +692,7 @@ theorem EtcdServer.AuthEnable.spec_on
   ihave #Hc : authRaftOk s ctx irrAuthEnable etcdserverpb.AuthEnableResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok irrAuthEnable F (adminQh ρ.kv irrAuthEnable Qa) etcdserverpb.AuthEnableResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd irrAuthEnable F _ _ Qa _ rfl rfl adminPropOk_authEnable
-      (irrNoZeroEnd_admin _ rfl rfl rfl) rfl .rfl (fun _ _ => .rfl)
+      rfl .rfl (fun _ _ => .rfl)
   wp_apply h s ctx r (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok irrAuthEnable F (adminQh ρ.kv irrAuthEnable Qa) etcdserverpb.AuthEnableResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
@@ -744,7 +744,7 @@ theorem EtcdServer.UserAdd.spec_on
     iintro %m %Hm
     obtain ⟨Hmn, Hmb, Hms⟩ := Hm
     iapply authRaftOk_on hRR s E ρ ctx tok cd (irrUserAdd m) F _ _ Qa _ rfl rfl
-      (adminPropOk_userAdd m (Hmn ▸ Hn) Hms) (irrNoZeroEnd_admin _ rfl rfl rfl) rfl
+      (adminPropOk_userAdd m (Hmn ▸ Hn) Hms) rfl
       (by
         unfold userAddHistAu
         iintro #Hu
@@ -794,7 +794,7 @@ theorem EtcdServer.RoleAdd.spec_on
   ihave #Hc : authRaftOk s ctx (irrRoleAdd name) etcdserverpb.AuthRoleAddResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQh ρ.kv (irrRoleAdd name) Qa) etcdserverpb.AuthRoleAddResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrRoleAdd name) F _ _ Qa _ rfl rfl (adminPropOk_roleAdd name Hn)
-      (irrNoZeroEnd_admin _ rfl rfl rfl) rfl .rfl (fun _ _ => .rfl)
+      rfl .rfl (fun _ _ => .rfl)
   wp_apply h s ctx r name (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleAdd name) F (adminQh ρ.kv (irrRoleAdd name) Qa) etcdserverpb.AuthRoleAddResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
@@ -832,7 +832,7 @@ theorem EtcdServer.UserGrantRole.spec_on
   ihave #Hc : authRaftOk s ctx (irrUserGrantRole user role) etcdserverpb.AuthUserGrantRoleResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQh ρ.kv (irrUserGrantRole user role) Qa) etcdserverpb.AuthUserGrantRoleResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrUserGrantRole user role) F _ _ Qa _ rfl rfl (adminPropOk_userGrantRole user role)
-      (irrNoZeroEnd_admin _ rfl rfl rfl) rfl .rfl (fun _ _ => .rfl)
+      rfl .rfl (fun _ _ => .rfl)
   wp_apply h s ctx r user role (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrUserGrantRole user role) F (adminQh ρ.kv (irrUserGrantRole user role) Qa) etcdserverpb.AuthUserGrantRoleResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP
@@ -870,7 +870,7 @@ theorem EtcdServer.RoleGrantPermission.spec_on
   ihave #Hc : authRaftOk s ctx (irrRoleGrantPermission name w) etcdserverpb.AuthRoleGrantPermissionResponse.ty (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQh ρ.kv (irrRoleGrantPermission name w) Qa) etcdserverpb.AuthRoleGrantPermissionResponse.ty) $$ []
   · iapply authRaftOk_on hRR s E ρ ctx tok cd (irrRoleGrantPermission name w) F _ _ Qa _ rfl rfl (adminPropOk_roleGrantPermission name w)
-      (irrNoZeroEnd_admin _ rfl rfl rfl) rfl .rfl (fun _ _ => .rfl)
+      rfl .rfl (fun _ _ => .rfl)
   wp_apply h s ctx r name w (adminPreOn s E ρ ctx tok cd F Hh)
       (adminOutOn s E ρ tok (irrRoleGrantPermission name w) F (adminQh ρ.kv (irrRoleGrantPermission name w) Qa) etcdserverpb.AuthRoleGrantPermissionResponse.ty) $$ [HP] as %resp %err H
   · iframe # HP

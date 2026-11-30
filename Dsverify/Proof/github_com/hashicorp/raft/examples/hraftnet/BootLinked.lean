@@ -19,6 +19,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Init
 public import Net.Proof.net.rpc.InitFirst
 public import Net.Proof.net.rpc.Results
 public import Proof.runtime.PkgInitFirst
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.rpctransport.InitLinked
 
 @[expose] public section
 
@@ -62,7 +63,7 @@ include hk
 
 set_option maxHeartbeats 8000000 in
 /-- **`hraftnet`'s first initialization**: through net/rpc's first run, net/rpc's codec unregistered. -/
-theorem boot_hraftnet :
+theorem boot_hraftnet [HasExt reflectExt] :
     {{ ownInitializing (gOff bootS1 G) }}
       (App (Val examples.hraftnet.initialize') (Val #()))
     {{ RET #(); ownInitializing G ∗ isPkgInit (PROP := IProp GF) hraftPkg ∗ net.rpc.codecUnset }} := by
@@ -75,6 +76,8 @@ theorem boot_hraftnet :
   try wp_auto
   wp_apply github_com.hashicorp.raft.examples.snapstore.wp_initialize' _
     (wfO_github_com_hashicorp_raft_examples_snapstore hk bootSR (by decide)) $$ Hown as ⟨Hown, #Hn0⟩
+  try wp_auto
+  wp_apply strconv.wp_initialize' _ (wfO_strconv hk bootSR (by decide)) $$ Hown as ⟨Hown, #Hs0⟩
   try wp_auto
   wp_apply (net.rpc.wp_init_first net.rpc.NewServer.wp_owned (gOff bootSR G) G
       (gOff_off _ _ _ (by decide)) (wf_net_rpc hk)
@@ -102,7 +105,7 @@ theorem boot_hraftnet :
   try wp_auto
   wp_apply time.wp_initialize' _ (wf_time hk) $$ Hown as ⟨Hown, #Hg7⟩
   try wp_auto
-  wp_apply strconv.wp_initialize' _ (wf_strconv hk) $$ Hown as ⟨Hown, #Hg8⟩
+  wp_apply sync.atomic.wp_initialize' _ (wf_sync_atomic hk) $$ Hown as ⟨Hown, #Hg8⟩
   try wp_auto
   wp_apply net.wp_initialize' _ (wf_net hk) $$ Hown as ⟨Hown, #Hg9⟩
   try wp_auto

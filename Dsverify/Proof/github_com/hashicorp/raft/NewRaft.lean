@@ -313,7 +313,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   wp_bind (App (Val #(methods _ _ _)) _)
   iapply HLocalAddr
   wp_auto
-  obtain ⟨hPV, hLID, hi, hNC, hBA, hPVD, hSkip, hNSR, hMA1, hMA2, hHB1, hHB2, hCT,
+  obtain ⟨hPV, hLID, hi, hNC, hBA, hSkip, hNSR, hMA1, hMA2, hHB1, hHB2, hCT,
     hSI, hLL1, hLL2, hET, hHT, hCT2, hSI2⟩ := Hcfg
   rw [hPV]
   wp_auto
@@ -344,8 +344,11 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   · ipureintro; decide
   wp_apply (chan.wp_make2 (V := Unit) (W64 1)) as %fnCh %γfn ⟨#HfnCh, %HfnCap, HfnOwn⟩
   · ipureintro; decide
-  rw [hPVD, Hpv]
-  wp_auto
+  rw [Hpv]
+  -- (#68 H2 R7) `preVoteDisabled` is the configuration's (the transport supports pre-vote)
+  wp_join (v := #c.PreVoteDisabled') at (If _ (Val #true) _) with [transportSupportPreVote]
+  · cases hpvd : c.PreVoteDisabled' <;> wp_auto <;> wp_join_done
+  try wp_auto
   irename «$r0» => Hr
   generalize «$r0_ptr» = r at *
   iStructNamed Hr
@@ -422,12 +425,12 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     ipureintro; exact ⟨rfl, hctv⟩
   iintro HW
   iunfold stWin at HW
-  icases HW with (⟨%s', %p', -, Hwr⟩ | ⟨%vb, %Hvb⟩ | ⟨%kb, %v, %D2, %g2, -, HstQ, HpwQ⟩)
+  icases HW with (⟨%s', %p', -, Hwr⟩ | ⟨%vb, %s0, %Hvb, -⟩ | ⟨%kb, %v, %D2, %g2, -, HstQ, HpwQ⟩)
   · unfold winRes
     icases Hwr with ⟨HpwQ, -⟩
     icombine Hpw HpwQ gives %Hag
     cases Hag.2
-  · cases Hvb
+  · cases Hvb.1
   iunfold stVq at HstQ
   icombine HstV HstQ gives %Hag
   obtain ⟨-, Hag⟩ := Hag
@@ -568,6 +571,9 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   ihave H1 := bootDpRes (GF := GF) γ rc' i (E := ⊤) (fun _ _ => CoPset.mem_full) X.A X.lat X.s X.tp X.dp
     $$ [$Hdi' $Hboot $Hsv]
   imod H1 $$ Hnc with ⟨Hnc, Hboot, Hsv, #Hdpr, #Hlatlb⟩
+  ihave H1' := bootLoLb (GF := GF) γ rc' i (E := ⊤) (fun _ _ => CoPset.mem_full) X.A X.lat X.s X.tp X.dp
+    $$ [$Hdi' $Hboot $Hsv]
+  imod H1' $$ Hnc with ⟨Hnc, Hboot, Hsv, %lo0, #Hlo0, %hlog0⟩
   ihave H2 := bootPeek (GF := GF) γ rc' i (E := ⊤) (fun _ _ => CoPset.mem_full) X.A X.lat X.s X.tp X.dp
     iprop(⌜bootF γ X.s X.lat X.dp⌝) $$ [$Hdi' $Hboot $Hsv $Hpend]
   · iintro %X3 %HX3 #Hdl Hown
@@ -636,7 +642,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
       rotate_left
       · exfalso; apply Hif; have := He.2; word
       icases Hfirst with (%hn | #HFI)
-      · cases hn
+      · cases hn.1
       iunfold isLogStoreFirst at HFI
       simp only [Hif, decide_true]
       wp_auto
@@ -826,7 +832,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
             rcases Nat.lt_or_ge X.s.log.length d.x with hlt | hge'
             · have := (proto.ent_le_length (hlog2.1 _ _ he0)).2; omega
             · obtain ⟨e3, he3⟩ := proto.ent_isSome X.s.log d.x Hdpp.2.1 hge'
-              have h3 := hlog2.2 d.x hlo hge'
+              have h3 := hlog2.2.1 d.x hlo hge'
               rw [he3] at h3
               exact hr0m _ _ h3
           wp_if_destruct
@@ -884,6 +890,33 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
             · exact (proto.ent_le_length (hlog2.1 _ _ h)).2
           have hall : ∀ k e, X.A.m !! k = some e → uint.nat r0 ≤ k ∧ k ≤ uint.nat lv.Index' := by
             intro k e h; rw [hlvhi]; exact ⟨hr0m _ _ h, hhi1 _ _ h⟩
+          -- the range covers the store (`discLo`): with an exact `FirstIndex` (`fx`), every key is in
+          -- `max lo 1..|log|`, both ends stored, so `first ≤ max lo 1` and `|log| ≤ lastLog.Index`
+          have hcov : rc'.fx = false ∨ (X.s.log.length ≤ uint.nat lv.Index' ∧
+              (uint.nat r0 ≤ 1 ∨ uint.nat r0 ≤ lo0)) := by
+            rcases hfx : rc'.fx with _ | _
+            · exact Or.inl rfl
+            · right
+              rw [hfx] at hlog0
+              have hlr : lo0 ≤ uint.nat r0 := hlog0.2.2 rfl _ _ he0
+              have hrL := proto.ent_le_length (hlog0.1 _ _ he0)
+              obtain ⟨eL, heL⟩ := proto.ent_isSome X.s.log X.s.log.length (by omega) (Nat.le_refl _)
+              have hkL := hlog0.2.1 X.s.log.length (by omega) (Nat.le_refl _)
+              rw [heL] at hkL
+              obtain ⟨ej, hej⟩ := proto.ent_isSome X.s.log (Max.max lo0 1) (by omega) (by omega)
+              have hkj := hlog0.2.1 (Max.max lo0 1) (by omega) (by omega)
+              rw [hej] at hkj
+              have h1 := (hall _ _ hkL).2
+              have h2 := (hall _ _ hkj).1
+              exact ⟨h1, by omega⟩
+          ihave #Hdlo : (discLo rc' X.s (.discard d) (.del true (uint.nat r0) (uint.nat lv.Index')) : IProp GF) $$ []
+          · simp only [discLo]
+            rcases hcov with hf | ⟨hmx, hmn | hmn⟩
+            · ileft; ipureintro; exact hf
+            · iright; isplitl []; · ipureintro; exact hmx
+              ileft; ipureintro; exact hmn
+            · iright; isplitl []; · ipureintro; exact hmx
+              iright; unfold loLb at *; iapply monoNatLbOwn_le _ hmn $$ Hlo0
           wp_bind (App (App (Val #(methods _ _ _)) _) _)
           iapply (wp_wand (Φ := fun v => iprop(⌜v = #interface.nil⌝ ∗
               ∃ (s' : SState) (hi' : w64) (a : Nat), ghostVar rc'.dur.pw 1 (none : Option Pend) ∗ srvV rc' s' ∗
@@ -904,7 +937,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
                 ⌜s'.log.length = d.x ∧ lastTerm s'.log = d.st ∧ s'.dur.1 = d.x ∧ s'.term = X.s.term ∧
                   s'.vterm = X.s.vterm ∧ s'.vcand = X.s.vcand ∧ s'.cidx = X.s.cidx⌝ ∗
                 bootV rc' (X.A.delete (uint.nat r0) (uint.nat lv.Index') hi') (some (m, b))))
-              $$ Hinv Hdi' Hboot Hpw Hsv HstV Hph Hpend Hcomp Hll Hlb' []
+              $$ Hinv Hdi' Hboot Hpw Hsv HstV Hph Hpend Hcomp Hll Hlb' Hdlo []
               with ⟨HW, Hau⟩
             · iintro Hpw %s' %hi' Hsv HstV Hpend Hcomp #Hdx %Hs' #HCs ⟨%a, Happ, %ha⟩ Hboot
               imodintro
@@ -1154,7 +1187,13 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     · unfold raftImm; rw [hLID] at *; iframe #
       try (iexists _; iexact RestoreCommittedLogs)
     isplitr
-    · unfold raftIfaces
+    · ihave #Hfx : (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst logsI rc.ownL) $$ []
+      · icases Hfirst with (%hn | #HFI)
+        · ileft; ipureintro; exact hn.2
+        · rcases hfx : rc.fx
+          · ileft; ipureintro; rfl
+          · iright; iframe #; ipureintro; rfl
+      unfold raftIfaces
       rw [show logWin γ rc' i = logWin γ rc i from rfl, show stWin γ rc' i = stWin γ rc i from rfl,
         show snapWin γ rc' i = snapWin γ rc i from rfl, show rc'.ownL = rc.ownL from rfl,
         show rc'.ownS = rc.ownS from rfl, show rc'.ownSS = rc.ownSS from rfl, show rc'.snapP = rc.snapP from rfl,
@@ -1172,13 +1211,14 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
         | (rw [show (stWin γ rc i) = (fun op => stWin γ rc i op) from rfl]; unfold stWin; iexact HstableC)
         | iexact HtransC
         | (unfold isTransport; iexact HtransC)
+        | iexact Hfx
         | (ipureintro; first | exact Hnmono | exact Hpv | exact Hnb | exact ⟨Hpv, Hnb⟩)
         | isplitr)
     isplitr
     · unfold raftConf
       iexists c
       iframe #
-      ipureintro; exact ⟨hPV, hLID, hi, hNC, hBA, hPVD, hSkip, hNSR, hMA1, hMA2,
+      ipureintro; exact ⟨hPV, hLID, hi, hNC, hBA, hSkip, hNSR, hMA1, hMA2,
         hHB1, hHB2, hCT, hSI, hLL1, hLL2, hET, hHT, hCT2, hSI2⟩
     isplitr
     · unfold raftCellsCore termCell cidxCell stateCell appliedCell cftCell ltipCell

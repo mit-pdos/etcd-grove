@@ -58,8 +58,7 @@ def irrMemberAttrSet (m : apply.MemberAttrModel) : apply.IRRModel :=
 theorem monitorReq_irrMemberAttrSet (lid : w64) (name : GoString) (urls : List GoString) :
     monitorReq lid (irrMemberAttrSet ⟨lid, name, urls⟩) := by
   unfold monitorReq irrMemberAttrSet
-  refine ⟨⟨?_, ?_, ?_, Or.inl ?_⟩, ?_, ?_⟩
-  · refine ⟨?_, ?_, ?_⟩ <;> intro _ h <;> simp_all [apply.irrEmpty, apply.IRRModel.txn]
+  refine ⟨⟨?_, ?_, Or.inl ?_⟩, ?_, ?_⟩
   · simp [apply.needAdminPermission, apply.irrEmpty]
   · simp [apply.noSideEffect, apply.irrEmpty]
   · simp [apply.dispatchKind, apply.irrEmpty]

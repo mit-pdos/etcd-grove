@@ -1,9 +1,11 @@
 /-
-Proof of `Spec/go_etcd_io/etcd/client/v3/kv__Get.lean`. Lean-first (no Rocq counterpart).
+Proof of `Spec/go_etcd_io/etcd/client/v3/kv__Get.lean` and `kv__GetO.lean` (one proof, `kv.Get.wp_proofO`;
+`kv.Get.wp_proof` is its corollary). Lean-first (no Rocq counterpart).
 -/
 module
 
 public import Spec.go_etcd_io.etcd.client.v3.kv__Get
+public import Spec.go_etcd_io.etcd.client.v3.kv__GetO
 public import Spec.go_etcd_io.etcd.client.v3.kv__Do
 public import Proof.go_etcd_io.etcd.client.v3.OpGetRes
 public import Spec.go_etcd_io.etcd.client.v3.ContextError
@@ -198,11 +200,13 @@ theorem kv.Get.wp_members
     iexact Heo'
   · iright; ipureintro; exact hctx
 
-theorem kv.Get.wp_proof
+/-- **The one proof of `kv.Get`** (K8-25, K8-58): the reply's message owned (`kv.Get.specO`, what `kv.Do.spec`
+gives); `kv.Get.spec` is its corollary (`kv.Get.spec_of_specO`, below). -/
+theorem kv.Get.wp_proofO
     (wp_NewOp : NewOp.spec (GF := GF) (hG := hG))
     (wp_Do : kv.Do.spec (GF := GF) (hG := hG))
     (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
-    kv.Get.spec (GF := GF) (hG := hG) := by
+    kv.Get.specO (GF := GF) (hG := hG) := by
   intro api γ dup ci cd key sl gs R Q
   wp_start as ⟨Hlt, #Hkv, #Hctx, #Hce, #Hopts, HR, #Hsn, %Hnp, #Hrun, %Hsz⟩
   obtain ⟨Hnp, Ht⟩ := Hnp
@@ -227,8 +231,7 @@ theorem kv.Get.wp_proof
         rangeCallOut (rangeStOk (rangeWireOf (opGetModel key gs)) Q) r.get' err := by
       unfold doOut; rw [Ht]; simp only [↓reduceIte]
     rw [← Heq]; iexact Hout
-  imod rangeCallOut_persist _ _ _ $$ Hout' with Hout'
-  iunfold rangeCallOutP at Hout'
+  iunfold rangeCallOut at Hout'
   icases Hout' with (⟨%Herr, Hm⟩ | ⟨%Herr, #Hse, #Hcl⟩)
   · subst Herr
     ihave #Hse0 := go_etcd_io.etcd.cache.v3.statusErrOk_nil (GF := GF)
@@ -240,11 +243,14 @@ theorem kv.Get.wp_proof
     iapply HΦ
     iframe Hlt
     iframe HR
-    iapply rangeCallOut_st
-    unfold rangeCallOutP
     ileft
-    iframe
-    ipureintro; rfl
+    isplitl []
+    · ipureintro; rfl
+    iunfold rangeStOk at Hm
+    icases Hm with ⟨%m, Hm, %σ, HQ, %Hs⟩
+    iexists m, σ
+    iframe Hm HQ
+    ipureintro; exact Hs
   · obtain ⟨Hne, Hce', Hnull⟩ := Herr
     ihave ⟨%mC, #HmC⟩ := go_etcd_io.etcd.cache.v3.statusErrOk_descIs _ $$ Hse
     wp_apply wp_ContextError ci cd err mC $$ [$Hse $HmC] as %err' ⟨%Herr', #Hse', #Hclw, -⟩
@@ -253,12 +259,20 @@ theorem kv.Get.wp_proof
     iapply HΦ
     iframe Hlt
     iframe HR
-    iapply rangeCallOut_st
-    unfold rangeCallOutP
     iright
+    isplitl []
+    · ipureintro; exact ⟨(Herr'.2 Hne).1, Hnull⟩
+    unfold kvErr
     iframe #
-    ipureintro
-    exact ⟨(Herr'.2 Hne).1, (Herr'.2 Hne).2, Hnull⟩
+    ipureintro; exact (Herr'.2 Hne).2
+
+/-- `kv.Get.spec`: `kv.Get.wp_proofO` through `kv.Get.spec_of_specO` (the reply's message persisted). -/
+theorem kv.Get.wp_proof
+    (wp_NewOp : NewOp.spec (GF := GF) (hG := hG))
+    (wp_Do : kv.Do.spec (GF := GF) (hG := hG))
+    (wp_ContextError : ContextError.spec (GF := GF) (hG := hG)) :
+    kv.Get.spec (GF := GF) (hG := hG) :=
+  kv.Get.spec_of_specO (kv.Get.wp_proofO wp_NewOp wp_Do wp_ContextError)
 
 end proof
 

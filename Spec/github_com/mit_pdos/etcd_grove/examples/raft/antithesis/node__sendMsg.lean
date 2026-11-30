@@ -1,12 +1,11 @@
 /-
-Lean-first (no Rocq counterpart). #33 parity B1, specs first (`notes/antithesis-parity-design.md` §3;
-the vocabulary is `HarnessRun.lean`'s).
-`(*node).sendMsg(m)`: a node not dead hands a clone of `m` to the network (`Cluster.send`). The message
-has no responses (`proto.Clone`'s premise; a `Ready`'s message has none, `isRaftMsg`'s `SentMsgShape`).
+Lean-first (no Rocq counterpart). #33 parity B2 (`notes/antithesis-parity-design.md` §3.5, §4; the
+vocabulary is `HarnessDur.lean`'s): the spec of `(*node).sendMsg(m)`, `node.sendMsg.specB2`.
+(Until 2026-11-28 it was in `SpecsB2.lean`, beside B1's spec of this file, removed with B1's proofs.)
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessDur
 
 @[expose] public section
 
@@ -29,16 +28,17 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- See the file header. -/
-abbrev node.sendMsg.spec : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNames) (n : Loc) (j : Fin γ.R.N) (ml : Loc)
-    (cap : Bool) (st : MsgSt) (q : Qp),
+/-- **`(*node).sendMsg(m)` under B2**: to the network when alive (B1's); nothing when dead. -/
+abbrev node.sendMsg.specB2 : Prop :=
+  ∀ [ThreadBoundLe GF (2 ^ 31)] (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N) (ml : Loc)
+    (cap : Bool) (st : MsgSt) (q : Qp) (dead : Bool) (fuse : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antCluster c γ ∗ nodeRO c γ n j ∗ emitOk n ∗ netAdder c γ q ∗ threadTok ∗
-      msgPtsC ml DFrac.discard DFrac.discard cap st ∗ sendFacts γ st ∗ ⌜γ.mode.SnapStatus' = false⌝ ∗
-      ⌜st.resps = []⌝ }}
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ killOwn n dead fuse ∗ netAdder c γ.toAntNames q ∗ threadTok ∗
+      msgPtsC ml DFrac.discard DFrac.discard cap st ∗ (⌜dead = true⌝ ∨ sendFacts γ.toAntNames st) ∗
+      ⌜γ.mode.SnapStatus' = false⌝ ∗ ⌜st.resps = []⌝ }}
     (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"sendMsg")) (Val #ml))
-  {{ RET #(); emitOk n ∗ netAdder c γ q ∗ threadTok ∗ msgPtsC ml DFrac.discard DFrac.discard cap st }}
+  {{ RET #(); killOwn n dead fuse ∗ netAdder c γ.toAntNames q ∗ threadTok ∗
+      msgPtsC ml DFrac.discard DFrac.discard cap st }}
 
 end spec
 

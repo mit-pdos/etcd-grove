@@ -6,8 +6,10 @@ applied) carries the clients' state `kitQ γ g es` at the frontier `es`, and mov
 fires that command's operation (`linStep`, proved here: `kitQ_linStep`):
 
 * the model's state, the clients' half of the ghost variable `g.st` whose other half is the far side's
-  store's (`Kit.lean`, `regR g.st`), at the register after `es` (`regOf es`), whose value is an
-  input's (shorter than 256 bytes);
+  store's (`Kit.lean`, `regR g.st`), at the list after `es` (`regOf es`), within the outputs' bound
+  (`putsOk`: every committed put appends an 8-byte element, the committed puts' data are distinct and
+  registered, with distinct ids of the `g.nc ≤ 8` clients, so at most `8 · g.nc · 2 ^ 56 ≤ 2 ^ 62` bytes:
+  `regOf_bound`);
 * gprot's authority over the commands' data `opsAuth γ M` (E1: a client creates its command's token
   `opTok` from it) and gprot's invariant;
 * **the escrow**, one entry per datum a client registered (`g.esc`, a ghost map from the datum to the
@@ -23,7 +25,7 @@ fires that command's operation (`linStep`, proved here: `kitQ_linStep`):
 
 A command first moves past the frontier at one index only (gprot's `cmd_unique`), and its datum is
 registered (`cmd_committed_ops`), so its entry is pending when the frontier moves past it: the update
-fires there, with the register after the frontier, which is the FSM's answer (`respAt_step`).
+fires there, with the list after the frontier, which is the FSM's answer (`respAt_step`).
 -/
 module
 
@@ -62,6 +64,8 @@ structure KG where
   seq : GName
   ids : GName
   rd : GName
+  /-- the client count: the clients are `0 .. nc - 1` (at most 8: the list's bound, `regOf_bound`) -/
+  nc : Nat
 
 /-- A read escrow entry's names and data: the reader's token, its saved continuation, its input, the
 frontier's length at its registration. -/
@@ -74,9 +78,13 @@ def idOf (d : List w8) : Nat × Nat :=
   let x := ((d.drop 1).take 8).foldl (fun a b => a * 256 + uint.nat b) 0
   (x / 2 ^ 56, x % 2 ^ 56)
 
-/-- Every put command of `es` has a value shorter than 256 bytes (an input's). -/
-def putsShort (es : RLog) : Prop :=
-  ∀ e ∈ es, e.kind = kCommand → isPut e.data → (putVal e.data).length < 256
+/-- Every put command of `es` appends an element (8 bytes: an input's). -/
+def putsElem (es : RLog) : Prop :=
+  ∀ e ∈ es, e.kind = kCommand → isPut e.data → (putVal e.data).length = elemLen
+
+/-- The data of `es`'s put commands, in order. -/
+def cmdPuts (es : RLog) : List (List w8) :=
+  (es.filter (fun e => decide (e.kind = kCommand ∧ isPut e.data))).map (·.data)
 
 /-- The datum `d` is the command of an operation on input `i`: a put iff `i` is, with `i`'s value. -/
 def datumOf (i : HIn) (d : List w8) : Prop :=
@@ -85,10 +93,10 @@ def datumOf (i : HIn) (d : List w8) : Prop :=
 /-- `d` is the datum of a command of `es`. -/
 def cmdIn (d : List w8) (es : RLog) : Prop := ∃ e ∈ es, e.kind = kCommand ∧ e.data = d
 
-/-- The register holds an input's value, if any. -/
-def regShort (st : service.Reg) : Prop := ∀ v, st = some v → v.length < 256
+/-- The list is within an output's bound (`outBound`). -/
+def regShort (st : service.Reg) : Prop := st.length ≤ outBound
 
-/-- The output of the operation on `i` whose command ends `es1`: the store's step from the register
+/-- The output of the operation on `i` whose command ends `es1`: the store's step from the list
 before it. -/
 def firedOut (i : HIn) (es1 : RLog) : HOut := (regB.step i (regOf es1.dropLast)).2
 
@@ -101,7 +109,7 @@ theorem cmdIn_append (d : List w8) (es ns : RLog) (e : Entry) (h : ¬ cmdIn d es
   · exact hns x hx hk
   · exact he hd
 
-/-- The register after a command of input `i` (with its datum) is the store's. -/
+/-- The list after a command of input `i` (with its datum) is the store's. -/
 theorem regOf_fire (es ns : RLog) (e : Entry) (i : HIn) (hns : ∀ x ∈ ns, x.kind ≠ kCommand)
     (he : e.kind = kCommand) (hd : datumOf i e.data) :
     regOf (es ++ ns ++ [e]) = (regB.step i (regOf es)).1 := by
@@ -114,34 +122,214 @@ theorem regOf_fire (es ns : RLog) (e : Entry) (i : HIn) (hns : ∀ x ∈ ns, x.k
   · have hpe : ¬ isPut e.data := fun h => hp (hd.1.1 h)
     rw [if_neg (fun h => hpe h.2), if_neg hp]
 
-theorem regShort_foldl : ∀ (es : RLog) (st : service.Reg), regShort st → putsShort es →
-    regShort (es.foldl service.applyEnt st)
-  | [], _, h, _ => h
-  | e :: es, st, h, hp => by
+/-- The list after more entries extends the list before. -/
+theorem foldl_applyEnt_ext : ∀ (es : RLog) (st : service.Reg), ∃ r, es.foldl service.applyEnt st = st ++ r
+  | [], st => ⟨[], by simp⟩
+  | e :: es, st => by
     rw [List.foldl_cons]
-    apply regShort_foldl es _ _ (fun x hx => hp x (List.mem_cons_of_mem _ hx))
+    obtain ⟨r, hr⟩ := foldl_applyEnt_ext es (service.applyEnt st e)
+    rw [hr]
     unfold service.applyEnt
+    by_cases hc : e.kind = kCommand ∧ isPut e.data
+    · exact ⟨putVal e.data ++ r, by rw [if_pos hc, List.append_assoc]⟩
+    · exact ⟨r, by rw [if_neg hc]⟩
+
+/-- **The list of a prefix is a prefix of the list.** -/
+theorem regOf_prefix {a b : RLog} (h : a <+: b) : regOf a <+: regOf b := by
+  obtain ⟨t, rfl⟩ := h
+  obtain ⟨r, hr⟩ := foldl_applyEnt_ext t (regOf a)
+  refine ⟨r, ?_⟩
+  unfold regOf at hr ⊢
+  rw [List.foldl_append, hr]
+
+theorem regShort_prefix {a b : RLog} (h : a <+: b) (hb : regShort (regOf b)) : regShort (regOf a) :=
+  Nat.le_trans (regOf_prefix h).length_le hb
+
+/-- The list's length: an element per put command, when every put appends an element. -/
+theorem foldl_applyEnt_length : ∀ (es : RLog) (st : service.Reg), putsElem es →
+    (es.foldl service.applyEnt st).length = st.length + elemLen * (cmdPuts es).length
+  | [], st, _ => by simp [cmdPuts]
+  | e :: es, st, h => by
+    rw [List.foldl_cons, foldl_applyEnt_length es _ (fun x hx => h x (List.mem_cons_of_mem _ hx))]
+    unfold service.applyEnt cmdPuts
+    by_cases hc : e.kind = kCommand ∧ isPut e.data
+    · rw [if_pos hc, List.filter_cons_of_pos (by simpa using hc)]
+      have := h e List.mem_cons_self hc.1 hc.2
+      simp only [List.length_append, List.map_cons, List.length_cons, this]
+      rw [Nat.mul_add]; omega
+    · rw [if_neg hc, List.filter_cons_of_neg (by simpa using hc)]
+
+theorem regOf_length (es : RLog) (h : putsElem es) :
+    (regOf es).length = elemLen * (cmdPuts es).length := by
+  unfold regOf; rw [foldl_applyEnt_length es [] h]; simp
+
+/-- The pairs below `(m, 2 ^ 56)`, as a list. -/
+def idBox (m : Nat) : List (Nat × Nat) :=
+  (List.range m).flatMap (fun c => (List.range (2 ^ 56)).map (fun s => (c, s)))
+
+theorem idBox_length (m : Nat) : (idBox m).length = m * 2 ^ 56 := by
+  induction m with
+  | zero => rfl
+  | succ m ih =>
+    unfold idBox at ih ⊢
+    rw [List.range_succ (n := m), List.flatMap_append, List.length_append, ih]
+    simp [Nat.succ_mul]
+
+theorem mem_idBox {m : Nat} {p : Nat × Nat} (h1 : p.1 < m) (h2 : p.2 < 2 ^ 56) : p ∈ idBox m := by
+  unfold idBox
+  simp only [List.mem_flatMap, List.mem_range, List.mem_map]
+  exact ⟨p.1, h1, p.2, h2, rfl⟩
+
+/-- **Distinct ids of `m` clients number at most `m · 2 ^ 56`.** -/
+theorem ids_count (m : Nat) (l : List (Nat × Nat)) (hnd : l.Nodup)
+    (hb : ∀ p ∈ l, p.1 < m ∧ p.2 < 2 ^ 56) : l.length ≤ m * 2 ^ 56 := by
+  rw [← idBox_length m]
+  exact hnd.length_le_of_subset (fun p hp => mem_idBox (hb p hp).1 (hb p hp).2)
+
+theorem idOf_snd_lt (d : List w8) : (idOf d).2 < 2 ^ 56 := by
+  unfold idOf; exact Nat.mod_lt _ (by decide)
+
+/-- **The list's bound** (R1), for any client count `m ≤ 8`: if every put appends an element, the put
+commands' data are distinct, their ids are distinct and name clients below `m`, the list is at most
+`8 · m · 2 ^ 56 ≤ 2 ^ 62` bytes. -/
+theorem regOf_bound (m : Nat) (hm : m ≤ 8) (es : RLog) (hel : putsElem es) (hnd : (cmdPuts es).Nodup)
+    (hinj : ∀ d ∈ cmdPuts es, ∀ d' ∈ cmdPuts es, idOf d = idOf d' → d = d')
+    (hc : ∀ d ∈ cmdPuts es, (idOf d).1 < m) : regShort (regOf es) := by
+  unfold regShort
+  rw [regOf_length es hel]
+  have hl := ids_count m ((cmdPuts es).map idOf) (List.pairwise_map.2 (hnd.imp_of_mem fun ha hb hne h => hne (hinj _ ha _ hb h)))
+    (by
+      intro p hp
+      obtain ⟨d, hd, rfl⟩ := List.mem_map.1 hp
+      exact ⟨hc d hd, idOf_snd_lt d⟩)
+  rw [List.length_map] at hl
+  have : m * 2 ^ 56 ≤ 8 * 2 ^ 56 := Nat.mul_le_mul_right _ hm
+  simp only [elemLen, outBound]
+  omega
+
+/-- The escrow's ids: the client count at most 8, every registered datum's id names a client below it,
+and distinct data have distinct ids. -/
+def idsOk (g : KG) (E : GMap (List w8) (GName × GName × HIn)) : Prop :=
+  g.nc ≤ 8 ∧ (∀ d x, E.lookup d = some x → (idOf d).1 < g.nc) ∧
+    ∀ d d' x x', E.lookup d = some x → E.lookup d' = some x' → idOf d = idOf d' → d = d'
+
+/-- **The frontier's puts** (kitQ's): each appends an element, their data are distinct and
+registered in the escrow, whose ids are `idsOk`. So the list is within the bound (`putsOk_regShort`). -/
+def putsOk (g : KG) (E : GMap (List w8) (GName × GName × HIn)) (es : RLog) : Prop :=
+  putsElem es ∧ (cmdPuts es).Nodup ∧ (∀ d ∈ cmdPuts es, ∃ x, E.lookup d = some x) ∧ idsOk g E
+
+theorem putsOk_regShort {g : KG} {E : GMap (List w8) (GName × GName × HIn)} {es : RLog}
+    (h : putsOk g E es) : regShort (regOf es) := by
+  obtain ⟨hel, hnd, hreg, hm, hc, hinj⟩ := h
+  refine regOf_bound g.nc hm es hel hnd ?_ ?_
+  · intro d hd d' hd' hid
+    obtain ⟨x, hx⟩ := hreg d hd
+    obtain ⟨x', hx'⟩ := hreg d' hd'
+    exact hinj d d' x x' hx hx' hid
+  · intro d hd
+    obtain ⟨x, hx⟩ := hreg d hd
+    exact hc d x hx
+
+theorem putsOk_init (g : KG) (h : g.nc ≤ 8) : putsOk g ∅ [] := by
+  refine ⟨?_, ?_, ?_, h, ?_, ?_⟩
+  · intro e he; cases he
+  · simp [cmdPuts]
+  · intro d hd; simp [cmdPuts] at hd
+  · intro d x hx; cases hx
+  · intro d d' x x' hx; cases hx
+
+/-- A datum registered with a fresh id keeps the frontier's puts. -/
+theorem putsOk_insert {g : KG} {E : GMap (List w8) (GName × GName × HIn)} {es : RLog} {d : List w8}
+    (x : GName × GName × HIn) (h : putsOk g E es) (hc : (idOf d).1 < g.nc)
+    (hinj : ∀ d' x', E.lookup d' = some x' → idOf d' ≠ idOf d) :
+    putsOk g (E.insert d x) es := by
+  obtain ⟨hel, hnd, hreg, hm, hcs, hinjE⟩ := h
+  have hE : E.lookup d = none := by
+    cases hx : E.lookup d with
+    | none => rfl
+    | some y => exact absurd rfl (hinj d y hx)
+  refine ⟨hel, hnd, ?_, hm, ?_, ?_⟩
+  · intro d' hd'
+    obtain ⟨y, hy⟩ := hreg d' hd'
+    by_cases hdd : d' = d
+    · subst hdd; rw [hE] at hy; cases hy
+    · exact ⟨y, by rw [GMap.lookup_insert_ne _ _ (Ne.symm hdd)]; exact hy⟩
+  · intro d' y hy
+    by_cases hdd : d' = d
+    · subst hdd; exact hc
+    · rw [GMap.lookup_insert_ne _ _ (Ne.symm hdd)] at hy; exact hcs d' y hy
+  · intro d1 d2 y1 y2 h1 h2 hid
+    by_cases e1 : d1 = d <;> by_cases e2 : d2 = d
+    · rw [e1, e2]
+    · subst e1
+      rw [GMap.lookup_insert_ne _ _ (Ne.symm e2)] at h2
+      exact absurd hid.symm (hinj d2 y2 h2)
+    · subst e2
+      rw [GMap.lookup_insert_ne _ _ (Ne.symm e1)] at h1
+      exact absurd hid (hinj d1 y1 h1)
+    · rw [GMap.lookup_insert_ne _ _ (Ne.symm e1)] at h1
+      rw [GMap.lookup_insert_ne _ _ (Ne.symm e2)] at h2
+      exact hinjE d1 d2 y1 y2 h1 h2 hid
+
+theorem cmdPuts_step (es ns : RLog) (e : Entry) (hns : ∀ x ∈ ns, x.kind ≠ kCommand)
+    (he : e.kind = kCommand) :
+    cmdPuts (es ++ ns ++ [e]) = cmdPuts es ++ (if isPut e.data then [e.data] else []) := by
+  unfold cmdPuts
+  have hn : ns.filter (fun e => decide (e.kind = kCommand ∧ isPut e.data)) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro x hx; simp [hns x hx]
+  simp only [List.filter_append, hn, List.filter_cons, List.filter_nil, List.append_nil]
+  by_cases hp : isPut e.data
+  · simp [he, hp]
+  · simp [he, hp]
+
+/-- **The frontier's puts after a step** past the command `e` of input `i` (its datum fresh in the
+prefix, registered). -/
+theorem putsOk_fire {g : KG} {E : GMap (List w8) (GName × GName × HIn)} {es ns : RLog} {e : Entry}
+    {i : HIn} (h : putsOk g E es) (hns : ∀ x ∈ ns, x.kind ≠ kCommand) (he : e.kind = kCommand)
+    (hd : datumOf i e.data) (hnot : ¬ cmdIn e.data es) (hx : ∃ x, E.lookup e.data = some x) :
+    putsOk g E (es ++ ns ++ [e]) := by
+  obtain ⟨hel, hnd, hreg, hids⟩ := h
+  have hne : e.data ∉ cmdPuts es := by
+    intro hm
+    unfold cmdPuts at hm
+    obtain ⟨x, hx, hxd⟩ := List.mem_map.1 hm
+    have := (List.mem_filter.1 hx)
+    simp only [decide_eq_true_eq] at this
+    exact hnot ⟨x, this.1, this.2.1, hxd⟩
+  refine ⟨?_, ?_, ?_, hids⟩
+  · intro x hx hk hp
+    simp only [List.mem_append, List.mem_singleton] at hx
+    rcases hx with (hx | hx) | rfl
+    · exact hel x hx hk hp
+    · exact absurd hk (hns x hx)
+    · have hi : i.1.1 = true := hd.1.1 hp
+      rw [hd.2 hi]; exact (i.2.2.2 hi).1
+  · rw [cmdPuts_step es ns e hns he]
     split
-    · rename_i hc
-      intro v hv; cases hv
-      exact hp e List.mem_cons_self hc.1 hc.2
-    · exact h
+    · exact List.nodup_append.2 ⟨hnd, by simp, by
+        intro a ha b hb; simp at hb; subst hb; intro h; subst h; exact hne ha⟩
+    · simpa using hnd
+  · rw [cmdPuts_step es ns e hns he]
+    intro d hd
+    simp only [List.mem_append] at hd
+    rcases hd with hd | hd
+    · exact hreg d hd
+    · split at hd
+      · simp at hd; subst hd; exact hx
+      · simp at hd
 
-/-- The register after puts with short values is short. -/
-theorem regShort_of_putsShort (es : RLog) (h : putsShort es) : regShort (service.regOf es) :=
-  regShort_foldl es none (fun _ hv => by cases hv) h
+/-- The clients' counters `S` are of clients below `nc`. -/
+def SeqBound (nc : Nat) (S : GMap Nat Nat) : Prop := ∀ c m, S.lookup c = some m → c < nc
 
-theorem putsShort_prefix {a b : RLog} (h : a <+: b) (hb : putsShort b) : putsShort a :=
-  fun e he => hb e (h.subset he)
+theorem seqBound_empty (nc : Nat) : SeqBound nc ∅ := by intro c m h; cases h
 
-theorem putsShort_fire (es ns : RLog) (e : Entry) (i : HIn) (h : putsShort es)
-    (hns : ∀ x ∈ ns, x.kind ≠ kCommand) (hd : datumOf i e.data) : putsShort (es ++ ns ++ [e]) := by
-  intro x hx hk hp
-  simp only [List.mem_append, List.mem_singleton] at hx
-  rcases hx with (hx | hx) | rfl
-  · exact h x hx hk hp
-  · exact absurd hk (hns x hx)
-  · rw [hd.2 (hd.1.1 hp)]; exact i.2.2
+theorem seqBound_insert {nc c m : Nat} {S : GMap Nat Nat} (hc : c < nc) (h : SeqBound nc S) :
+    SeqBound nc (S.insert c m) := by
+  intro c' m' h'
+  by_cases hcc : c' = c
+  · subst hcc; exact hc
+  · rw [GMap.lookup_insert_ne _ _ (Ne.symm hcc)] at h'; exact h c' m' h'
 
 theorem firedOut_eq (es ns : RLog) (e : Entry) (i : HIn) (hns : ∀ x ∈ ns, x.kind ≠ kCommand) :
     firedOut i (es ++ ns ++ [e]) = (regB.step i (regOf es)).2 := by
@@ -184,7 +372,8 @@ variable [sem : go.Semantics]
 /-- **The reservation of the operation id `p`** (client, count): exclusive; the client takes it from
 `idInv` (`id_reserve`) and the escrow keeps it with the entry of a datum of that id, so a datum is
 registered at most once (`kit_register`). -/
-def idTok (g : KG) (p : Nat × Nat) : IProp GF := ghostMapElem (K := Nat × Nat) (V := Unit) g.ids p (DFrac.own 1) ()
+def idTok (g : KG) (p : Nat × Nat) : IProp GF :=
+  iprop(ghostMapElem (K := Nat × Nat) (V := Unit) g.ids p (DFrac.own 1) () ∗ ⌜p.1 < g.nc⌝)
 
 /-- **The escrow's entry of the datum `d`**, at the frontier `es` (see the file header). -/
 def escEnt (γ : GNames) (g : KG) (es : RLog) (d : List w8) (γt γΦ : GName) (i : HIn) : IProp GF :=
@@ -212,7 +401,7 @@ def kitQ (γ : GNames) (g : KG) (es : RLog) : IProp GF :=
   iprop(∃ (M : GMap (List w8) Nat) (E : GMap (List w8) (GName × GName × HIn)),
     Inv γ ∗ opsAuth γ M ∗ ghostMapAuth g.esc 1 E ∗
     ghostVar (A := service.Reg) g.st (1 : Qp).half (regOf es) ∗
-    ⌜(∀ d n, M.lookup d = some n → ∃ x, E.lookup d = some x) ∧ putsShort es⌝ ∗
+    ⌜(∀ d n, M.lookup d = some n → ∃ x, E.lookup d = some x) ∧ putsOk g E es⌝ ∗
     ([∗map] d ↦ x ∈ E, ⌜datumOf x.2.2 d⌝ ∗ idTok g (idOf d) ∗ escEnt γ g es d x.1 x.2.1 x.2.2) ∗
     rdsQ g es)
 
@@ -397,7 +586,7 @@ theorem kitQ_linStep (γ : GNames) (g : KG) (fr : GName) :
     iframe Hst
     isplitr
     · ipureintro
-      exact ⟨hME, putsShort_fire es ns e i hsh hns hd⟩
+      exact ⟨hME, putsOk_fire hsh hns he hd hnot ⟨_, hx⟩⟩
     iapply Hrest
     · imodintro
       iintro %d %x %_ %hne ⟨%hdx, Hidd, Hd⟩
@@ -446,9 +635,9 @@ section pure2
 variable [GooseExts]
 
 /-- **The output of a fired operation is the FSM's answer** to its command (`respAt`, which `API.Apply`'s
-reply carries): nothing found for a put, the register for a get. -/
+reply carries): nothing found for a put, the list for a get. -/
 theorem firedOut_respAt (i : HIn) (es : RLog) (e : Entry) (hl : es.getLast? = some e)
-    (hd : datumOf i e.data) (hs : putsShort es) :
+    (hd : datumOf i e.data) (hs : regShort (regOf es)) :
     (firedOut i es).1 =
       if i.1.1 then (false, []) else ((service.respAt es).found', (service.respAt es).value') := by
   unfold firedOut service.respAt
@@ -459,13 +648,8 @@ theorem firedOut_respAt (i : HIn) (es : RLog) (e : Entry) (hl : es.getLast? = so
     rw [bndO_of (by simp)]
   · have hpe : ¬ service.isPut e.data := fun h => hp (hd.1.1 h)
     simp only [hp, hpe, Bool.false_eq_true, ↓reduceIte, service.resOf]
-    have hsh := regShort_of_putsShort _ (putsShort_prefix (List.dropLast_prefix es) hs)
-    have hlen : (regOut (service.regOf es.dropLast)).2.length < 256 := by
-      unfold regOut
-      cases h : service.regOf es.dropLast with
-      | none => simp
-      | some v => exact hsh v h
-    rw [bndO_of hlen]
+    have hsh : regShort (regOf es.dropLast) := regShort_prefix (List.dropLast_prefix es) hs
+    rw [bndO_of (o := regOut (regOf es.dropLast)) hsh]
     rfl
 
 end pure2
@@ -491,7 +675,8 @@ not know the drawn protocol, can reserve ids): every reserved id `(c, s)` has `s
 counter. -/
 def idInv (g : KG) : IProp GF :=
   inv idN iprop(∃ (S : GMap Nat Nat) (I : GMap (Nat × Nat) Unit), ghostMapAuth g.seq 1 S ∗
-    ghostMapAuth g.ids 1 I ∗ ⌜∀ c s, I.lookup (c, s) = some () → ∃ m, S.lookup c = some m ∧ s < m⌝)
+    ghostMapAuth g.ids 1 I ∗ ⌜(∀ c s, I.lookup (c, s) = some () → ∃ m, S.lookup c = some m ∧ s < m) ∧
+      SeqBound g.nc S⌝)
 
 instance idInv_persistent (g : KG) : Persistent (idInv (GF := GF) g) := by
   unfold idInv; infer_instance
@@ -506,32 +691,37 @@ def kitTicket (g : KG) (d : List w8) (i : HIn) (Φ : HOut → IProp GF) : IProp 
 the read escrow's list (empty). -/
 def kitPre (g : KG) : IProp GF :=
   iprop(ghostMapAuth (K := List w8) (V := GName × GName × HIn) g.esc 1 ∅ ∗
-    ghostVar (A := service.Reg) g.st (1 : Qp).half none ∗ monoListAuthOwn (A := RdX) g.rd 1 [])
+    ghostVar (A := service.Reg) g.st (1 : Qp).half [] ∗ monoListAuthOwn (A := RdX) g.rd 1 [] ∗
+    ⌜g.nc ≤ 8⌝)
 
 /-- **The kit's ghost state at the deployment's start**: `kitPre` (for the draw, `kitQ_init`), the
-model's other half (for the far side's store), the ids' invariant and the clients' counters `S`. -/
-theorem kit_start (S : GMap Nat Nat) :
-    ⊢ |={⊤}=> ∃ g : KG, kitPre (GF := GF) g ∗ ghostVar (A := service.Reg) g.st (1 : Qp).half none ∗
+model's other half (for the far side's store), the ids' invariant and the clients' counters `S`, of
+`nc ≤ 8` clients (`g.nc = nc`). -/
+theorem kit_start (nc : Nat) (S : GMap Nat Nat) (hnc : nc ≤ 8) (hS : SeqBound nc S) :
+    ⊢ |={⊤}=> ∃ g : KG, ⌜g.nc = nc⌝ ∗ kitPre (GF := GF) g ∗ ghostVar (A := service.Reg) g.st (1 : Qp).half [] ∗
       idInv g ∗ [∗map] c ↦ m ∈ S, seqOwn g c m := by
-  imod ghostVar_alloc (GF := GF) (none : service.Reg) with ⟨%γs, Hs⟩
+  imod ghostVar_alloc (GF := GF) ([] : service.Reg) with ⟨%γs, Hs⟩
   imod ghost_map_alloc_empty (GF := GF) (K := List w8) (V := GName × GName × HIn) with ⟨%γe, HE⟩
   imod ghost_map_alloc (GF := GF) S with ⟨%γq, HS, Hfr⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat × Nat) (V := Unit) with ⟨%γi, HI⟩
   imod mono_list_own_alloc (GF := GF) (A := RdX) [] with ⟨%γr, Hrd, -⟩
-  icases (ghostVar_split_half (GF := GF) γs 1 (none : service.Reg)).1 $$ Hs with ⟨Hs1, Hs2⟩
+  icases (ghostVar_split_half (GF := GF) γs 1 ([] : service.Reg)).1 $$ Hs with ⟨Hs1, Hs2⟩
   imod inv_alloc idN ⊤ iprop(∃ (S' : GMap Nat Nat) (I : GMap (Nat × Nat) Unit),
       ghostMapAuth (GF := GF) γq 1 S' ∗ ghostMapAuth γi 1 I ∗
-      ⌜∀ c s, I.lookup (c, s) = some () → ∃ m, S'.lookup c = some m ∧ s < m⌝) $$ [HS HI] with #Hinv
+      ⌜(∀ c s, I.lookup (c, s) = some () → ∃ m, S'.lookup c = some m ∧ s < m) ∧ SeqBound nc S'⌝)
+      $$ [HS HI] with #Hinv
   · inext
     iexists S, ∅
     iframe HS HI
     ipureintro
-    intro c s h; cases h
+    exact ⟨fun c s h => (by cases h), hS⟩
   imodintro
-  iexists ⟨γs, γe, γq, γi, γr⟩
+  iexists ⟨γs, γe, γq, γi, γr, nc⟩
   iframe Hs2
+  isplitr
+  · ipureintro; rfl
   isplitl [HE Hs1 Hrd]
-  · iunfold kitPre; iframe HE Hs1 Hrd
+  · iunfold kitPre; iframe HE Hs1 Hrd; ipureintro; exact hnc
   isplitr [Hfr]
   · unfold idInv; iexact Hinv
   unfold seqOwn
@@ -543,19 +733,18 @@ theorem kitQ_init (γ : GNames) (g : KG) :
     Inv (GF := GF) γ ∗ opsAuth γ ∅ ∗ kitPre g ⊢ kitQ γ g [] := by
   iintro ⟨#Hinv, Hops, Hpre⟩
   iunfold kitPre at Hpre
-  icases Hpre with ⟨HE, Hs1, Hrd⟩
+  icases Hpre with ⟨HE, Hs1, Hrd, %hnc⟩
   unfold kitQ
   iexists ∅, ∅
   iframe Hinv Hops HE
   isplitl [Hs1]
-  · have h0 : service.regOf ([] : RLog) = none := rfl
+  · have h0 : service.regOf ([] : RLog) = [] := rfl
     rw [h0]
     iexact Hs1
   isplitr
   · ipureintro
-    refine ⟨?_, ?_⟩
-    · intro d n h; cases h
-    · intro e he; cases he
+    refine ⟨?_, putsOk_init g hnc⟩
+    intro d n h; cases h
   isplitr [Hrd]
   · iapply BI.BigSepM.bigSepM_empty.2
     itrivial
@@ -595,7 +784,8 @@ theorem id_reserve (g : KG) (c m : Nat) :
     idInv (GF := GF) g ∗ seqOwn g c m ⊢ |={⊤}=> seqOwn g c (m + 1) ∗ idTok g (c, m) := by
   iintro ⟨#Hi, Hseq⟩
   unfold idInv
-  iinv Hi with ⟨%S, %I, >HS, >HI, >%h⟩ Hclose
+  iinv Hi with ⟨%S, %I, >HS, >HI, >%hh⟩ Hclose
+  obtain ⟨h, hSB⟩ := hh
   unfold seqOwn
   ihave %hS := ghost_map_lookup $$ HS Hseq
   have hI : I.lookup (c, m) = none := by
@@ -612,6 +802,7 @@ theorem id_reserve (g : KG) (c m : Nat) :
     iexists S.insert c (m + 1), I.insert (c, m) ()
     iframe HS HI
     ipureintro
+    refine ⟨?_, seqBound_insert (hSB c m hS) hSB⟩
     intro c' s' h'
     by_cases hcs : (c', s') = (c, m)
     · cases hcs
@@ -627,7 +818,8 @@ theorem id_reserve (g : KG) (c m : Nat) :
   imodintro
   iframe Hseq
   unfold idTok
-  iexact Hel
+  iframe Hel
+  ipureintro; exact hSB c m hS
 
 /-- The datum of an unregistered operation is no command of a committed prefix. -/
 theorem not_cmdIn_ops (γ : GNames) (es : RLog) (M : GMap (List w8) Nat) (d : List w8)
@@ -661,16 +853,27 @@ theorem kit_register (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn)
   unfold kitQ
   icases HQ with ⟨%M, %E, #Hinv, Hops, HE, Hst, %hpure, Hents, HR⟩
   obtain ⟨hME, hsh⟩ := hpure
-  ihave %hE : ⌜E.lookup d = none⌝ $$ [Hents Hid]
-  · cases hx : E.lookup d with
-    | none => ipureintro; rfl
-    | some x =>
-      ihave ⟨⟨-, Hid2, -⟩, -⟩ := (BI.BigSepM.bigSepM_lookup_acc hx).1 $$ Hents
+  ihave %hc : ⌜(idOf d).1 < g.nc⌝ $$ [Hid]
+  · unfold idTok; icases Hid with ⟨-, %h⟩; ipureintro; exact h
+  ihave %hinj : ⌜∀ d' x', E.lookup d' = some x' → idOf d' ≠ idOf d⌝ $$ [Hents Hid]
+  · by_cases hcl : ∃ d' x', E.lookup d' = some x' ∧ idOf d' = idOf d
+    · obtain ⟨d', x', hx', hid'⟩ := hcl
+      ihave ⟨⟨-, Hid2, -⟩, -⟩ := (BI.BigSepM.bigSepM_lookup_acc hx').1 $$ Hents
       unfold idTok
+      icases Hid with ⟨Hid, -⟩
+      icases Hid2 with ⟨Hid2, -⟩
+      rw [hid']
       ihave %hv := ghostMapElem_valid_2 _ _ _ _ _ _ $$ Hid Hid2
       exfalso
       have := DFrac.valid_op_own hv.1
       simp at this
+    · ipureintro
+      intro d' x' h1 h2
+      exact hcl ⟨d', x', h1, h2⟩
+  have hE : E.lookup d = none := by
+    cases hx : E.lookup d with
+    | none => rfl
+    | some y => exact absurd rfl (hinj d y hx)
   have hM : M.lookup d = none := by
     cases hx : M.lookup d with
     | none => rfl
@@ -694,7 +897,7 @@ theorem kit_register (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn)
     iframe Hinv Hops HE Hst HR
     isplitr
     · ipureintro
-      refine ⟨?_, hsh⟩
+      refine ⟨?_, putsOk_insert _ hsh hc hinj⟩
       intro d' n' h'
       by_cases hdd : d' = d
       · subst hdd; exact ⟨_, GMap.lookup_insert_eq _ _ _⟩
@@ -751,7 +954,7 @@ theorem kit_claim (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn) (�
     (k : Nat) (e : Entry) (es' : RLog) (he : e.kind = kCommand ∧ e.data = d ∧ es'.length = k) :
     service.frInv γ (kitFC γ g fr) ∗ £ 1 ∗ £ 1 ∗ kitTicket g d i Φ ∗ CIdx γ k e ∗ cIdxs γ es' ∗
       service.frLb (kitFC γ g fr) es' ⊢
-      |={⊤}=> Φ (firedOut i es') ∗ ⌜datumOf i d ∧ es'.getLast? = some e ∧ putsShort es'⌝ := by
+      |={⊤}=> Φ (firedOut i es') ∗ ⌜datumOf i d ∧ es'.getLast? = some e ∧ regShort (regOf es')⌝ := by
   iintro ⟨#Hfr, Hlc1, Hlc2, Htk, #He, #Hc', #Hlb⟩
   obtain ⟨hk, hed, hlen⟩ := he
   unfold kitTicket
@@ -825,7 +1028,7 @@ theorem kit_claim (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn) (�
     imodintro
     iframe HΦ1
     ipureintro
-    exact ⟨hed ▸ hd, hlast', putsShort_prefix hpre1 hsh⟩
+    exact ⟨hed ▸ hd, hlast', regShort_prefix hpre1 (putsOk_regShort hsh)⟩
   · iexfalso
     iapply token_exclusive $$ Ht Ht'
 

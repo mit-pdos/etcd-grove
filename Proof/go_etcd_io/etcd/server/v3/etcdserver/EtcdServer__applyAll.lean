@@ -425,7 +425,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
         epAppliedIAddr ep ↦ ai' -∗ epAppliedTAddr ep ↦ at' -∗ epConfStateAddr ep ↦ cs' -∗
         applyThread γ stF -∗ applyBackend γ ci b -∗ ciApplying ci a' t' -∗ srvLgReader s -∗
         srvGoRes s -∗ mvcc.api.mvccReaders E.γ 1 -∗ srvApplyKVC C s E ρ.wait x' sa' -∗
-        kvAppliedM C.isOn γr.raft γr.kv srvAuthSt0 (ghostOf rp (A ++ unapplied ai ms)) x' sa' -∗
+        kvAppliedM C.isOn γr.raft γr.kv (ghostOf rp (A ++ unapplied ai ms)) x' sa' -∗
         srvRestRM C.isOn E γr rp (A ++ unapplied ai ms) -∗ monoNatAuthOwn γr.cursor 1 n -∗ epReplayConfAddr ep ↦ boot -∗ srvAppliedOwn γr g' -∗ Φ #()) $$ [HΦ Hss Hbr HAR Hrun HwalT HtokR Hso Hrtm]
     · iintro %stF %HF Hai Hat Hcs Hst Hbe Happ Hlr Hgr Hmr HKV Hka HRS Hcursor HbootField Hao
       ihave Hcs : epConfState ep cs' $$ [Hcs]
@@ -630,7 +630,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
                 $$ [Hrli' HlbB Hsm Hct] with #Hsm'
               · iframe Hrli' HlbB Hsm Hct
               -- (`merged_imageC`) the image's certificate: the component's buckets the lent part's
-              ihave Hmi : |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv srvAuthSt0 (A ++ unapplied ai ms) x' sa' ∗
+              ihave Hmi : |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv (A ++ unapplied ai ms) x' sa' ∗
                   □ (srvNet (GF := GF) γr.raft.raft).img ai' D $$ [Hka]
               · iapply (merged_imageC C s γ ci TM E ρ γr ai' (A ++ unapplied ai ms) x' sa' D hM hlenZ
                   Hkv0 Hcr)
@@ -738,7 +738,7 @@ theorem EtcdServer.applyAll.wp_proofBatch
                     (by omega) hsz hciLen hlast hconf Hty hsn (by omega) hdurableCommit
                     $$ [Hrli' HlbDisk Hsm Hct] with #Hsent
                 · iframe Hrli' HlbDisk Hsm Hct
-                ihave Hmi : |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv srvAuthSt0 rp.A₀ x' sa' ∗
+                ihave Hmi : |={⊤}=> kvAppliedM C.isOn γr.raft γr.kv rp.A₀ x' sa' ∗
                     □ (srvNet (GF := GF) γr.raft.raft).img (ciEff γ st''.k) D $$ [Hka]
                 · iapply merged_imageC C s γ ci TM E ρ γr (ciEff γ st''.k) rp.A₀ x' sa' D hM hciLen Hkv0 Hcr
                   iframe Hsrv Hka Hmimg

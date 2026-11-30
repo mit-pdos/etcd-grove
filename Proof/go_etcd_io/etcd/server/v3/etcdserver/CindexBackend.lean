@@ -588,10 +588,10 @@ theorem hookTM_range (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) 
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.schema ∗
       isBackend γ P W Pk b ∗ bF go!"batchTx" b ↦□ t ⊢
       metaRangeSpec (btIface t) kn sel ⊤ (fun m => hookTM γ P b st0 γi γt γr m r)
-        (fun m => hookTM γ P b st0 γi γt γr m r) := by
+        (fun m => hookTM γ P b st0 γi γt γr m r) iprop(True) := by
   iintro ⟨#Hpkg, #Hsch, #Hb, #Ht⟩
   unfold metaRangeSpec
-  iintro %bk %key %Φ #HM #Hkey HAU
+  iintro %bk %key %Φ #HM #Hkey - HAU
   unfold readAU
   imod HAU with ⟨%m, HTM, Hclose⟩
   dsimp only
@@ -618,6 +618,9 @@ theorem hookTM_range (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) 
     ipureintro; exact ⟨hm, hrt, hr⟩
   imodintro
   iapply HΨ
+  isplitr
+  rotate_left
+  · itrivial
   unfold metaValsA metaRdVals
   by_cases h0 : sel m = W64 0
   · simp only [h0, ↓reduceIte]
@@ -626,7 +629,7 @@ theorem hookTM_range (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) 
     icases Hkv2 with ⟨%vsl, #Hvs, #Hrd⟩
     iexists vsl
     iframe Hvs
-    iintro !> HTM
+    iintro !> ⟨HTM, -⟩
     icases HTM with ⟨%st', %ui', %ut', %ur', Hl', Hhk', Hti', Htt', Htr', %Hm'⟩
     have htx : st'.tx = st.tx := by rw [Hm'.2.2.2.2.2.2.2.2.2.1, hr.2.2.2.2.2.2.2.1]
     ihave Hc := Hcap $$ %vsl %(u64Be (sel m)) %st' Hrd Hl'
@@ -637,9 +640,11 @@ theorem hookTM_range (hUR : backend.batchTxBuffered.UnsafeRange.spec (GF := GF) 
     iframe Hsl
     iintro Hsl
     ihave Hl' := Hcl $$ Hsl
-    iexists st', ui', ut', ur'
-    iframe
-    ipureintro; exact Hm'
+    isplitl
+    · iexists st', ui', ut', ur'
+      iframe
+      ipureintro; exact Hm'
+    · itrivial
 
 /-- The batch transaction in a run of the hook is a `metaWriter` of the run's resource. -/
 theorem hookTM_writer (hPut : backend.batchTxBuffered.UnsafePut.spec (GF := GF) (hG := hG))

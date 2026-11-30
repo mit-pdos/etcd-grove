@@ -35,7 +35,7 @@ theorem raftState_logViewE (γ : Cluster) (id : w64) (S : RaftState) (N : Namesp
   iunfold ApiImpl.raftStateU at Hstate
   icases Hstate with ⟨Hdur, #Hterm, #Hbudget⟩
   iunfold ownDurGhost at Hdur
-  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot, Hi1⟩
+  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot⟩
   ihave #Hfacts := Hpers
   iunfold durPers at Hfacts
   icases Hfacts with ⟨%kd, %fp, %hf, #Hents, -, #Hpre, -, -, -, -, -, #Hcommit, -⟩
@@ -48,13 +48,13 @@ theorem raftState_logViewE (γ : Cluster) (id : w64) (S : RaftState) (N : Namesp
   imod ApiImpl.api_committed_lb γ N Em hEm
       ((fp ++ S.ents).take (uint.nat S.commit)) $$ Hci Hcommit with ⟨Hlb, -⟩
   imodintro
-  isplitl [Hshares Hslot Hi1]
+  isplitl [Hshares Hslot]
   · iunfold raftState
     iunfold ApiImpl.raftStateU
     iframe Hterm Hbudget
     iunfold ownDurGhost
     iexists E
-    iframe Hshares Hpers Hslot Hi1
+    iframe Hshares Hpers Hslot
   iexists fp
   iunfold isCommittedLogLb
   iframe Hlb
@@ -85,7 +85,7 @@ theorem raftState_committedAtTerm (γ : Cluster) (id : w64) (S : RaftState) (N :
   iunfold ApiImpl.raftStateU at Hstate
   icases Hstate with ⟨Hdur, #Hterm, #Hbudget⟩
   iunfold ownDurGhost at Hdur
-  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot, Hi1⟩
+  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot⟩
   ihave #Hfacts := Hpers
   iunfold durPers at Hfacts
   icases Hfacts with ⟨%kd, %fp, %hf, #Hents, -, #Hpre, -, -, -, -, #HcIn, #Hcommit, -⟩
@@ -99,15 +99,46 @@ theorem raftState_committedAtTerm (γ : Cluster) (id : w64) (S : RaftState) (N :
     ipureintro; exact hfw
   imod ApiImpl.committedAtTerm_of_raft γ N Em hEm S.term S.commit $$ Hci Hw Hterm with Hcat
   imodintro
-  isplitl [Hshares Hslot Hi1]
+  isplitl [Hshares Hslot]
   · iunfold raftState
     iunfold ApiImpl.raftStateU
     iframe Hterm Hbudget
     iunfold ownDurGhost
     iexists E
-    iframe Hshares Hpers Hslot Hi1
+    iframe Hshares Hpers Hslot
   iunfold committedAtTerm
   iexact Hcat
+
+/-- (A-1, 2026-11-28) **A node's durable state has a nonzero term once its commit index is nonzero**,
+in a cluster started from a non-empty bootstrap log (raft's `TermPos` of the durable hard state): the
+entry at `S.commit` has a record (term `≥ 1`) and a term at most `S.term` (`durPers`). What the restart's
+`bootstrap` contract takes of the records' hard state (`bootstrapAtR`'s A-1 premise). -/
+theorem raftState_termPos (γ : Cluster) (id : w64) (S : RaftState) (hb : 0 < γ.bootLen) :
+    raftState (GF := GF) γ id S ⊢
+      raftState γ id S ∗ ⌜1 ≤ uint.Z S.commit → 1 ≤ uint.Z S.term⌝ := by
+  have hb' : (ApiImpl.Cluster.raft γ).reBoot ≠ [] := by
+    unfold Cluster.bootLen at hb; exact List.length_pos_iff.mp hb
+  iintro Hstate
+  iunfold raftState at Hstate
+  iunfold ApiImpl.raftStateU at Hstate
+  icases Hstate with ⟨Hdur, #Hterm, #Hbudget⟩
+  iunfold ownDurGhost at Hdur
+  icases Hdur with ⟨%E, Hshares, #Hpers, Hslot⟩
+  ihave #Hfacts := Hpers
+  iunfold durPers at Hfacts
+  icases Hfacts with ⟨%kd, %fp, %hf, #Hents, -, #Hpre, -⟩
+  obtain ⟨-, -, -, -, hfull, -, hT, -, hc⟩ := hf
+  ihave #Hlog := logRecs_full (ApiImpl.Cluster.raft γ) S.base fp S.ents hfull $$ Hpre Hents
+  icases termPos_of_full (ApiImpl.Cluster.raft γ) (fp ++ S.ents) S.commit S.term
+    (by rw [full_last_index _ _ _ hfull]; exact hc) hT $$ Hlog with %Hp
+  isplitl [Hshares Hslot]
+  · iunfold raftState
+    iunfold ApiImpl.raftStateU
+    iframe Hterm Hbudget
+    iunfold ownDurGhost
+    iexists E
+    iframe Hshares Hpers Hslot
+  ipureintro; exact Hp hb'
 
 omit [StorageModel GF] in
 /-- (keepfix (c), 2026-11-27) Every entry of a log with records has a term `≥ 1`, once the

@@ -64,7 +64,7 @@ def rangeRequestOwn (r : Loc) (o : OpFull) : IProp GF :=
     structFieldRef etcdserverpb.RangeRequest go!"MinCreateRevision" r ↦□ minC ∗
     structFieldRef etcdserverpb.RangeRequest go!"MaxCreateRevision" r ↦□ maxC ∗
     ⌜o = txn.rangeOpOf k (txn.rangeEndOf esl e) rev limit order target ser ko co minM maxM minC maxC⌝ ∗
-    ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝)
+    ⌜sint.Z ksl.len < 2 ^ 63 - 1⌝ ∗ ⌜esl = slice.nil ∨ e ≠ []⌝)
 
 /-- **The request `r` as `rangeStream` gives it back**: its three rewritten fields owned, at some
 values; not the new key's contents (the fork's `4416a5786` makes the next page's key a fresh copy,

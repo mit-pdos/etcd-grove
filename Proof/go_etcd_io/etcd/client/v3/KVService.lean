@@ -256,8 +256,8 @@ def txnReplied (E : apply.AEnv GF) (γw γr : ReadNames) (c : w64) (F : mvcc.Log
   else
     iprop(∃ (tw : txn.TxnModelW) (hm : apply.HeaderModel) (rq' : apply.IRRModel) (t' : TxnModel)
         (x x' : apply.ApplyKV) (l : mvcc.Log) (skip : Bool),
-      ⌜tw.toModel = t ∧ irrWireOf (apply.withHeader (irrTxn tw) hm) rq' ∧ rq'.txn = some t' ∧
-        (irrNoZeroEnd (irrTxn tw) → t' = t) ∧
+      ⌜tw.toModel = t ∧ rq' = apply.withHeader (irrTxn tw) hm ∧ rq'.txn = some t' ∧
+        t' = t ∧
         apply.applyStep rq' true x x' (.dispatched (.applied l false) skip) ∧
         m.hdr.revision = W64 (mvcc.writeRev x.log
           (txn.srvRunTxn (W64 (x.log.length : Int)) (mvcc.stateAfter x.log) t').2.1 : Int) ∧
@@ -314,7 +314,7 @@ transaction: what the client's builder sends) within the txn package's model (`t
 read-only, gets at the transaction's revision, no sort cut early by a limit), who knows the
 committed index `c` and has the floor `F`, gets a reply message `m` with `txnReplied`. A writing
 transaction (2026-10-15, unit T2) is plain in the KV model (`txn.txnPlain`: its gets at revision
-`0`, its puts with no lease and no `IgnoreLease`), no range end `[0]` (`txnNoZeroEnd`), with the
+`0`, its puts with no lease and no `IgnoreLease`), with the
 caller's update over the whole state `kvOpAu1 (.txn t) Q` (fired at most once, since
 2026-10-20, linkv-txn stage A; persistent `kvOpAu` until then), whose `Q` of the state it
 linearized at the reply carries (unit W-M3: in `txnReplied`, at the state of the log the write
@@ -327,7 +327,7 @@ def etcdTxnSpecW (E : apply.AEnv GF) (γw γr : ReadNames) (cid mid : w64) :
     iprop(⌜TxnModel.plain t ∧ txnModelIn t⌝ ∗ ∃ Q : KVState → IProp GF,
       (⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
         (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-        (⌜txn.txnReadonly t = false ∧ txn.txnPlain t ∧ txnNoZeroEnd t⌝ ∗
+        (⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗
           kvOpAu1 γw.kv (.txn t) Q)) ∗
       ∃ (c : w64) (F : mvcc.Log), committedAtLeast γr c ∗
       srvApi.kvLogLb E.γs F ∗
@@ -552,8 +552,8 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 /-- **A failed `Range`'s reply facts** (persistent; k8s etcd3 7c-2 part 2, S6, 2026-11-06): what
 the caller learns when `Range` fails with mvcc's future-revision or compacted error, `P` the
 condition (`rangeFutureAt`, `rangeCompactedAt`): `rangeReplyOk`'s facts of the log read without a
-reply, a certified log `log` extending the floor `F`, the compaction revision `crev` read with it
-(its permit `E.Cp crev`; R8, 2026-11-08, the second `lean` merge: over mvcc's API as
+reply, a certified log `log` extending the floor `F`, the compaction revision `crev` read with it,
+at most the log's last revision (GAP-1 D2, 2026-11-30, as `rangeErrAt`) (its permit `E.Cp crev`; R8, 2026-11-08, the second `lean` merge: over mvcc's API as
 `rangeReplyOk`, in place of `lean`'s `idxCert`/`certOk`/`crevLb`), read after the read index unless
 serializable, the read's `□ Q` there. -/
 def rangeErrReply (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log) (o : OpFull)
@@ -561,7 +561,7 @@ def rangeErrReply (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
   iprop(∃ (log : mvcc.Log) (crev : Int), srvApi.kvLogLb E.γs log ∗ □ E.Nx log ∗
     ⧖ (mvcc.logCh log) ∗ □ E.Cp crev ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧ -1 ≤ crev ∧
-      P log crev⌝ ∗
+      crev ≤ (log.length : Int) - 1 ∧ P log crev⌝ ∗
     (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
     (if o.base.serializable then iprop(True) else (∃ lt, ⌜E.authOn = false ∨ γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt))))
 
@@ -569,6 +569,88 @@ instance rangeErrReply_persistent (E : apply.AEnv GF) (γr : ReadNames) (c : w64
     (o : OpFull) (Q : KVState → IProp GF) (P : mvcc.Log → Int → Prop) :
     Persistent (rangeErrReply E γr c F o Q P) := by
   unfold rangeErrReply; split <;> infer_instance
+
+/-- **A range's future-revision error at the view** (GAP-1): with the read's update `Q` trivial or the
+request linearizable (what `rangeUpdKV` gives), the update fired at a state below the revision asked
+(serializable: `Q = True`, at the log read). (k8s's `rangeErrReply_future` is its linearizable case.) -/
+theorem rangeErrReply_futureV (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+    (o : OpFull) (Q : KVState → IProp GF)
+    (hq : Q = (fun _ => iprop(True)) ∨ o.base.serializable = false) :
+    rangeErrReply E γr c F o Q (rangeFutureAt o) ⊢
+      ∃ σ : KVState, □ Q σ ∗ ⌜(σ.rev : Int) < sint.Z o.base.rev⌝ := by
+  iintro #H
+  iunfold rangeErrReply at H
+  icases H with ⟨%l, %crev, -, -, -, -, %Hl, -, #HQ⟩
+  obtain ⟨-, hlen, hlen', -, -, -, hfut⟩ := Hl
+  unfold rangeFutureAt at hfut
+  have h2 : sint.Z (W64 ((l.length : Int) - 1)) = (l.length : Int) - 1 := by word
+  cases hs : o.base.serializable
+  · simp only [hs, Bool.false_eq_true, ↓reduceIte]
+    icases HQ with ⟨%ltq, -, #HQ⟩
+    iexists kvStateOf l ltq
+    iframe HQ
+    ipureintro
+    rw [kvStateOf_rev]
+    omega
+  · have hQ : Q = fun _ => iprop(True) := hq.resolve_right (by simp [hs])
+    subst hQ
+    iexists kvStateOf l []
+    isplitr
+    · imodintro; itrivial
+    ipureintro
+    rw [kvStateOf_rev]
+    omega
+
+/-- mvcc's two read errors have different descriptions. -/
+theorem compactedDesc_ne_futureRevDesc :
+    go_etcd_io.etcd.cache.v3.compactedDesc ≠ go_etcd_io.etcd.cache.v3.futureRevDesc := by
+  decide
+
+/-- **A compacted read at a log's state** (GAP-1, compacted half, form C1): the compacted condition at
+the log `l` and a compaction revision `crev` at most its last revision (D2), at the state of `l`: `crev`
+at most the state's revision, the revision asked at most it, and the revision read below `crev`. -/
+theorem rangeCompactedAt_kvState (o : OpFull) (l : mvcc.Log) (crev : Int) (lt : LeaseTable)
+    (hlen : 2 ≤ l.length) (hlen' : l.length + 3 ≤ 2 ^ 63) (hc : crev ≤ (l.length : Int) - 1)
+    (h : rangeCompactedAt o l crev) :
+    crev ≤ ((kvStateOf l lt).rev : Int) ∧ sint.Z o.base.rev ≤ ((kvStateOf l lt).rev : Int) ∧
+      sint.Z (mvcc.rangeRev (W64 ((kvStateOf l lt).rev : Int)) o.base.rev) < crev := by
+  unfold rangeCompactedAt at h
+  have h2 : sint.Z (W64 ((l.length : Int) - 1)) = (l.length : Int) - 1 := by word
+  have hr : (((kvStateOf l lt).rev : Nat) : Int) = (l.length : Int) - 1 := by
+    rw [kvStateOf_rev]; omega
+  rw [hr]
+  exact ⟨hc, by omega, h.2⟩
+
+/-- **A range's compacted error at the view** (GAP-1, compacted half, form C1): with the read's update
+`Q` trivial or the request linearizable (what `rangeUpdKV` gives), the update fired at a state whose
+revision is at least the compaction revision `crev` read and the revision asked, the revision read
+below `crev` (serializable: `Q = True`, at the log read). With `crev` at most the state's revision this
+excludes a request at revision `0` or below (`rangeRev` then reads at the state's revision). -/
+theorem rangeErrReply_compactedV (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
+    (o : OpFull) (Q : KVState → IProp GF)
+    (hq : Q = (fun _ => iprop(True)) ∨ o.base.serializable = false) :
+    rangeErrReply E γr c F o Q (rangeCompactedAt o) ⊢
+      ∃ (σ : KVState) (crev : Int), □ Q σ ∗
+        ⌜crev ≤ (σ.rev : Int) ∧ sint.Z o.base.rev ≤ (σ.rev : Int) ∧
+          sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) o.base.rev) < crev⌝ := by
+  iintro #H
+  iunfold rangeErrReply at H
+  icases H with ⟨%l, %crev, -, -, -, -, %Hl, -, #HQ⟩
+  obtain ⟨-, hlen, hlen', -, -, hc, hcmp⟩ := Hl
+  cases hs : o.base.serializable
+  · simp only [hs, Bool.false_eq_true, ↓reduceIte]
+    icases HQ with ⟨%ltq, -, #HQ⟩
+    iexists kvStateOf l ltq, crev
+    iframe HQ
+    ipureintro
+    exact rangeCompactedAt_kvState o l crev ltq hlen hlen' hc hcmp
+  · have hQ : Q = fun _ => iprop(True) := hq.resolve_right (by simp [hs])
+    subst hQ
+    iexists kvStateOf l [], crev
+    isplitr
+    · imodintro; itrivial
+    ipureintro
+    exact rangeCompactedAt_kvState o l crev [] hlen hlen' hc hcmp
 
 /-- **etcd's `Range` with the caller's error outcome** (the metadata form; k8s 7e-1, registration
 (A), 2026-11-10): `etcdRangeSpec`'s, and the error outcome at every description when the request's
@@ -641,8 +723,8 @@ def deleteReplyOk (E : apply.AEnv GF) (γr : ReadNames) (F : mvcc.Log) (o : OpFu
     (m : DelRespM) : IProp GF :=
   iprop(∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel) (op' : OpFull) (x x' : apply.ApplyKV)
       (l : mvcc.Log) (skip : Bool),
-    ⌜irrWireOf (apply.withHeader (irrDeleteRange o) hm) rq' ∧ rq'.deleteRange = some op' ∧
-      (irrNoZeroEnd (irrDeleteRange o) → op' = o) ∧
+    ⌜rq' = apply.withHeader (irrDeleteRange o) hm ∧ rq'.deleteRange = some op' ∧
+      op' = o ∧
       apply.applyStep rq' true x x' (.dispatched (.applied l false) skip) ∧
       m.hdr.revision =
         W64 ((mvcc.writeRev x.log (txn.delChanges (mvcc.stateAfter x.log) op') : Nat) : Int) ∧
@@ -664,8 +746,8 @@ def deleteReplied (E : apply.AEnv GF) (γr : ReadNames) (F : mvcc.Log) (o : OpFu
     (Q : KVState → IProp GF) (cid mid : w64) (m : DelRespM) : IProp GF :=
   iprop(∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel) (op' : OpFull) (x x' : apply.ApplyKV)
       (l : mvcc.Log) (skip : Bool),
-    ⌜irrWireOf (apply.withHeader (irrDeleteRange o) hm) rq' ∧ rq'.deleteRange = some op' ∧
-      (irrNoZeroEnd (irrDeleteRange o) → op' = o) ∧
+    ⌜rq' = apply.withHeader (irrDeleteRange o) hm ∧ rq'.deleteRange = some op' ∧
+      op' = o ∧
       apply.applyStep rq' true x x' (.dispatched (.applied l false) skip) ∧
       m.hdr.revision =
         W64 ((mvcc.writeRev x.log (txn.delChanges (mvcc.stateAfter x.log) op') : Nat) : Int) ∧
@@ -725,7 +807,7 @@ def etcdDeleteSpecW (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) :
     OpFull → (DelRespM → IProp GF) → IProp GF :=
   fun (o : OpFull) (Φ : DelRespM → IProp GF) =>
     iprop(∃ F : mvcc.Log, srvApi.kvLogLb E.γs F ∗
-      ∃ Q : KVState → IProp GF, ⌜o.base.rangeEnd ≠ [W8 0]⌝ ∗ kvOpAu1 γr.kv (.deleteRange o) Q ∗
+      ∃ Q : KVState → IProp GF, kvOpAu1 γr.kv (.deleteRange o) Q ∗
       ∀ m : DelRespM, deleteReplied E γr F o Q cid mid m -∗ Φ m)
 
 end defsHF
@@ -1116,7 +1198,7 @@ def rangeUpd (ms : List (SrvAt GF)) (o : OpFull) (Q : KVState → IProp GF) : IP
 def txnUpdAt (γw γr : ReadNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
     (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γr.kv Q) ∨
-    (⌜txn.txnReadonly t = false ∧ txn.txnPlain t ∧ txnNoZeroEnd t⌝ ∗ kvOpAu1 γw.kv (.txn t) Q))
+    (⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗ kvOpAu1 γw.kv (.txn t) Q))
 
 /-- **A transaction's update at the members** (`txnUpdAt` at each member's names). -/
 def txnUpd (ms : List (SrvAt GF)) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
@@ -1285,8 +1367,10 @@ theorem rangeErrΨ_of_ifc (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (o : O
   iframe Hd
   by_cases hm : d ∈ handlerDescs
   · iapply H
-    · ipureintro
-      refine ⟨kvMethod_range, ?_⟩
+    · ipureintro; exact kvMethod_range
+    · unfold noRefusalFor
+      ileft
+      ipureintro
       intro a ha
       obtain ⟨x, hx, rfl⟩ := List.mem_map.1 ha
       exact h x hx
@@ -1342,10 +1426,8 @@ theorem rangeSpecE_of (ms : List (SrvAt GF)) (c : w64) (F : mvcc.Log) (o : OpFul
   iframe Hm
   ipureintro; exact hx
 
-/-- **A delete's request meets the members' spec**, with the answer `delAns`: a delete whose
-range end is not `[0]`. -/
-theorem deleteSpec_of (ms : List (SrvAt GF)) (F : mvcc.Log) (o : OpFull) (Q : KVState → IProp GF)
-    (hz : o.base.rangeEnd ≠ [W8 0]) :
+/-- **A delete's request meets the members' spec**, with the answer `delAns`. -/
+theorem deleteSpec_of (ms : List (SrvAt GF)) (F : mvcc.Log) (o : OpFull) (Q : KVState → IProp GF) :
     floorsAt ms F ∗ delUpd ms o Q ⊢ kvDeleteSpec ms o (delAns ms F o Q) := by
   unfold floorsAt delUpd kvDeleteSpec
   exact anySpec_intro _ _ _ _ (fun x : SrvAt GF => srvApi.kvLogLb x.E.γs F)
@@ -1355,8 +1437,6 @@ theorem deleteSpec_of (ms : List (SrvAt GF)) (F : mvcc.Log) (o : OpFull) (Q : KV
       iexists F
       iframe HFx
       iexists Q
-      isplitr
-      · ipureintro; exact hz
       iframe Haux
       iintro %m Hm
       unfold delAns
@@ -1586,12 +1666,12 @@ theorem kvs_put_applied_log (o : OpFull) (hm : apply.HeaderModel) (x x' : apply.
 /-- **A delete's log**: the delete `op'` of the decoded request committed. -/
 theorem kvs_delete_applied_log (op op' : OpFull) (hm : apply.HeaderModel) (rq' : apply.IRRModel)
     (x x' : apply.ApplyKV) (l : mvcc.Log) (skip : Bool)
-    (hw : irrWireOf (apply.withHeader (irrDeleteRange op) hm) rq')
+    (hw : rq' = apply.withHeader (irrDeleteRange op) hm)
     (hop : rq'.deleteRange = some op')
     (h : apply.applyStep rq' true x x' (.dispatched (.applied l false) skip)) :
     x'.log = mvcc.commitLog x.log (txn.delChanges (mvcc.stateAfter x.log) op') := by
   have hk : apply.dispatchKind rq' = .deleteRange := by
-    rw [hw.2.2.1]
+    rw [hw]
     simp [apply.dispatchKind, apply.withHeader, irrDeleteRange, apply.irrEmpty]
   obtain ⟨-, hd, hl, -⟩ := h
   rw [hl]
@@ -1611,12 +1691,12 @@ theorem kvs_delete_applied_log (op op' : OpFull) (hm : apply.HeaderModel) (rq' :
 /-- **A transaction's log**: its run's changes committed. -/
 theorem kvs_txn_applied_log (tw : txn.TxnModelW) (t' : TxnModel) (hm : apply.HeaderModel) (rq' : apply.IRRModel)
     (x x' : apply.ApplyKV) (l : mvcc.Log) (skip : Bool)
-    (hw : irrWireOf (apply.withHeader (irrTxn tw) hm) rq') (ht : rq'.txn = some t')
+    (hw : rq' = apply.withHeader (irrTxn tw) hm) (ht : rq'.txn = some t')
     (h : apply.applyStep rq' true x x' (.dispatched (.applied l false) skip)) :
     x'.log = mvcc.commitLog x.log
       (txn.srvRunTxn (W64 (x.log.length : Int)) (mvcc.stateAfter x.log) t').2.1 := by
   have hk : apply.dispatchKind rq' = .txn := by
-    rw [hw.2.2.1]
+    rw [hw]
     simp [apply.dispatchKind, apply.withHeader, irrTxn, apply.irrEmpty]
   obtain ⟨-, hd, hl, -⟩ := h
   rw [hl]
@@ -1742,7 +1822,7 @@ or a write's update (writing). -/
 def txnUpdK (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
     (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γ Q) ∨
-    (⌜txn.txnReadonly t = false ∧ txn.txnPlain t ∧ txnNoZeroEnd t⌝ ∗ kvOpAu1 γ (.txn t) Q))
+    (⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗ kvOpAu1 γ (.txn t) Q))
 
 /-- **What a put's reply says** (`m`): the state `σ` the update fired at (`Q σ`), the reply's
 revision `σ`'s next, its previous key-value the key's record in `σ`'s current store if asked;
@@ -1847,7 +1927,7 @@ theorem txnAu_upd (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → IP
       (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗
         □ AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ σ ∗ ⌜kvRoom σ⌝, COMM □ Q σ }>) ∨
-      (⌜txn.txnReadonly t = false ∧ txn.txnPlain t ∧ txnNoZeroEnd t⌝ ∗
+      (⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗
         AU <{ ∃∃ (σ : KVState), etcdKV γ σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
           <{ etcdKV γ (kvOpStep (.txn t) σ) ∗ ⌜kvRoom σ⌝, COMM Q σ }>))) ⊢
       writeUpd (!dup) (txnUpdK γ t Q) :=
@@ -1863,36 +1943,6 @@ theorem txnAu_upd (dup : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → IP
       isplitr
       · ipureintro; exact H
       iexact Ha)
-
-/-- A transaction's update says whether its range ends are `[0]` (a writing one's are not). -/
-theorem txnUpdK_nz (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) :
-    txnUpdK γ t Q ⊢ ⌜txn.txnReadonly t = false → txnNoZeroEnd t⌝ ∗ txnUpdK γ t Q := by
-  unfold txnUpdK
-  iintro (%H | ⟨%H, #Ha⟩ | ⟨%H, Ha⟩)
-  · isplitr
-    · ipureintro; intro h; rw [H.1] at h; cases h
-    ileft; ipureintro; exact H
-  · isplitr
-    · ipureintro; intro h; rw [H.1] at h; cases h
-    iright; ileft; iframe Ha; ipureintro; exact H
-  · isplitr
-    · ipureintro; intro _; exact H.2.2
-    iright; iright; iframe Ha; ipureintro; exact H
-
-/-- A write's update, by the client's kind, says what its update says. -/
-theorem writeUpd_txn_nz (rf : Bool) (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) :
-    writeUpd rf (txnUpdK γ t Q) ⊢
-      ⌜txn.txnReadonly t = false → txnNoZeroEnd t⌝ ∗ writeUpd rf (txnUpdK γ t Q) := by
-  unfold writeUpd
-  iintro (#H | ⟨%Hr, H⟩)
-  · ihave ⟨%Hz, -⟩ := txnUpdK_nz γ t Q $$ H
-    isplitr
-    · ipureintro; exact Hz
-    ileft; iexact H
-  · ihave ⟨%Hz, H⟩ := txnUpdK_nz γ t Q $$ H
-    isplitr
-    · ipureintro; exact Hz
-    iright; iframe H; ipureintro; exact Hr
 
 /-- A write's update, by the client's kind, is a `*kv`'s precondition at the endpoints `addrs`. -/
 theorem kvReqPre_of_upd (api : Loc) (addrs : List GoString) (dup : Bool) (P P' : IProp GF)
@@ -1921,24 +1971,6 @@ theorem txnReqPre_of_upd (tp : Loc) (addrs : List GoString) (dup : Bool) (P P' :
     inext; iapply h; iexact HP
 
 /-! ### From the members' replies to `γ`'s -/
-
-/-- A delete of a range whose end is not `[0]` is read as itself. -/
-theorem irrNoZeroEnd_delete (o : OpFull) (hz : o.base.rangeEnd ≠ [W8 0]) :
-    irrNoZeroEnd (irrDeleteRange o) := by
-  refine ⟨fun o' h => by simp [irrDeleteRange, apply.irrEmpty] at h, fun o' h => ?_,
-    fun t h => by simp [irrDeleteRange, apply.irrEmpty] at h⟩
-  simp only [irrDeleteRange, Option.some.injEq] at h
-  subst h
-  exact hz
-
-/-- A transaction with no range end `[0]` is read as itself. -/
-theorem irrNoZeroEnd_txn (tw : txn.TxnModelW) (t : TxnModel) (htw : tw.toModel = t)
-    (hz : txnNoZeroEnd t) : irrNoZeroEnd (irrTxn tw) := by
-  refine ⟨fun o h => by simp [irrTxn, apply.irrEmpty] at h,
-    fun o h => by simp [irrTxn, apply.irrEmpty] at h, fun t' h => ?_⟩
-  simp only [irrTxn_txn, Option.some.injEq] at h
-  subst h htw
-  exact hz
 
 /-- The state of a write's log, the certified log after it extending it, is well formed. -/
 theorem kvLogOk_of_step {rq : apply.IRRModel} {v3 : Bool} {x x' : apply.ApplyKV} {out : apply.ApplyOut}
@@ -2033,7 +2065,7 @@ theorem rangeAns_st (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (c
 /-- Some member's delete reply says what `delStOk` says (a range end not `[0]`). -/
 theorem delAns_st (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (F : mvcc.Log)
     (o : OpFull) (Q : KVState → IProp GF)
-    (m : DelRespM) (hz : o.base.rangeEnd ≠ [W8 0]) : delAns ms F o Q m ⊢ delStOk o Q m := by
+    (m : DelRespM) : delAns ms F o Q m ⊢ delStOk o Q m := by
   unfold delAns delStOk
   iintro ⟨%x, -, H⟩
   iunfold deleteReplied at H
@@ -2042,7 +2074,7 @@ theorem delAns_st (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (F :
   have Hl := And.intro Hl0.1 (And.intro Hl0.2.1 (And.intro Hl0.2.2 Hk))
   obtain ⟨hw, hop', Hz, hst, hrev, -, -, hdel, hprevs, -, hlen, hb⟩ := Hp
   have hlog := kvs_delete_applied_log _ _ hm rq' y y' l skip hw hop' hst
-  have hop : op' = o := Hz (irrNoZeroEnd_delete o hz)
+  have hop : op' = o := Hz
   subst hop
   have hne : y.log ≠ [] := by intro he; rw [he] at hlen; simp at hlen
   have hs := kvStateOf_kvs y.log (lt := lt)
@@ -2061,13 +2093,11 @@ theorem delAns_st (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (F :
     refine kvLogOk_commit _ ?_ hne Hl
     rw [hlog]; try exact List.prefix_refl _
 
-/-- Some member's transaction reply says what `txnStOk` says (a writing one's range ends not
-`[0]`). -/
+/-- Some member's transaction reply says what `txnStOk` says. -/
 theorem txnAns_st (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (γ : KVNames)
     (hn : ∀ x ∈ ms, kvSame x.γr.kv γ) (c : w64)
     (F : mvcc.Log) (t : TxnModel)
-    (Q : KVState → IProp GF) (m : TxnRespM)
-    (hz : txn.txnReadonly t = false → txnNoZeroEnd t) :
+    (Q : KVState → IProp GF) (m : TxnRespM) :
     txnAns ms c F t Q m ⊢ txnStOk γ t Q m := by
   unfold txnAns txnStOk
   iintro ⟨%x, %hx, H, #Hrv⟩
@@ -2081,7 +2111,7 @@ theorem txnAns_st (hrb : receiptBound GF ≤ 2 ^ 62) (ms : List (SrvAt GF)) (γ 
     have Hl := And.intro Hl0.1 (And.intro Hl0.2.1 (And.intro Hl0.2.2 Hk))
     obtain ⟨htw, hw, ht', Hz, hst, hrev, -, -, -, hlen, hb4, hok, hrel, hsk⟩ := Hp
     have hlog := kvs_txn_applied_log _ _ hm rq' y y' l skip hw ht' hst
-    have ht : t' = t := Hz (irrNoZeroEnd_txn tw t htw (hz hro))
+    have ht : t' = t := Hz
     subst ht hsk
     have hne : y.log ≠ [] := by intro he; rw [he] at hlen; simp at hlen
     have hr : ((kvStateOf y.log lt).rev + 1 : Nat) = y.log.length := kvStateOf_rev_succ _ hlen
@@ -2440,7 +2470,7 @@ instance rangeUpdKV_persistent (γ : KVNames) (o : OpFull) (Q : KVState → IPro
 def txnUpdKV (γ : KVNames) (t : TxnModel) (Q : KVState → IProp GF) : IProp GF :=
   iprop(⌜txn.txnReadonly t = true ∧ Q = fun _ => iprop(True)⌝ ∨
     (⌜txn.txnReadonly t = true ∧ txn.txnSerializable t = false⌝ ∗ kvReadAu γ Q) ∨
-    (⌜txn.txnReadonly t = false ∧ txn.txnPlain t ∧ txnNoZeroEnd t⌝ ∗ kvOpAu1 γ (.txn t) Q))
+    (⌜txn.txnReadonly t = false ∧ txn.txnPlain t⌝ ∗ kvOpAu1 γ (.txn t) Q))
 
 /-- **etcd's `Put` at the view** (the KV names `γk`; any metadata): a caller asking a put with no
 lease, with its update at `γk` fired at most once (`kvOpAu1`), gets a reply `m` with `putStOkV`;
@@ -2452,20 +2482,60 @@ def etcdPutSpecV (γk : KVNames) :
       kvOpAu1 γk (.put o) Q ∗ ∀ m : PutRespM, putStOkV γk o Q m -∗ Φ m)
 
 /-- **etcd's `Range` at the view**: a caller with a read update at `γk` or none (`rangeUpdKV`)
-gets a reply `m` with `rangeStOkV`; the error outcome at every description. -/
+gets a reply `m` with `rangeStOkV`. The error outcome (GAP-1, future half, `notes/axiom-review/k8s-rangeerr-packet.md`,
+reviewed in `notes/axiom-review/k8s-rangeerr-review.md`, 2026-11-28): at every description when the request's
+check refuses it (`v3rpc.rangeCheck`, as `etcdRangeSpecEW`); at every description but mvcc's two read errors
+otherwise; at the future revision's (`futureRevDesc`) only with the read's update fired at a state below the
+revision asked; at the compacted one's (`compactedDesc`; compacted half, form C1, review §"Compacted half",
+2026-11-30) only with the update fired at a state `σ` and a compaction revision `crev ≤ σ.rev` with the
+revision asked at most `σ.rev` and the revision read (`rangeRev`) below `crev`. A request at revision `0` or
+below reads at `W64 σ.rev`, so the arm excludes it only when the fired state's revision is below `2^63` (e.g.
+when `Q` carries `kvRoom σ`, as a linearized read's update can); `W64 σ.rev` wraps for `σ.rev ≥ 2^63`, where
+the premise holds with `crev = 0` for every request (review `notes/axiom-review/k8s-rangeerr-packet.md` §7.9,
+finding F1: the arm then claims less, never more). The two error arms are alternatives (`∧`): one call
+answers one error. (With a serializable request `rangeUpdKV` forces `Q = True`: the arms then say only that
+some state is below the revision asked, or the compacted premise for some `σ`, nothing linearized: by F1 the
+compacted arm then says nothing.)
+
+The Go behind the arm (etcd fork at `etc/goose.py`'s pin `18ab647b0`): `server/storage/mvcc/kvstore_txn.go:73-77`
+(`rangeKeys`) returns `ErrFutureRev` iff `ro.Rev > curRev`, `curRev` the read transaction's `currentRev`
+(`kvstore_txn.go:47-63`); it is the only producer of the description on `KV/Range` (the others answer
+`HashKV`, `Compact`, `Txn`'s `checkRange`, the corruption checker, the client's watch). `v3rpc/key.go:48-56`,
+`v3rpc/util.go:46` map it to `rpctypes.ErrGRPCFutureRev` (`api/v3rpc/rpctypes/error.go:33`, `codes.OutOfRange`:
+the client's `isSafeRetryImmutableRPC`, `client/v3/retry.go:54-73`, does not retry it). A linearizable read
+(`EtcdServer.Range`, `server/etcdserver/v3_server.go:139-145`) first waits for a read index confirmed by the
+leader after the request arrived, and for the member to apply up to it (`read/read.go:74-137`), so `curRev` is
+the cluster's revision at a point of the request's window. The compacted arm: `rangeKeys`
+(`kvstore_txn.go:78-83`) sets `rev = curRev` for `ro.Rev <= 0` and answers `ErrCompacted` iff
+`rev < tr.s.compactMainRev`, after the future check (so `ro.Rev ≤ curRev`); `compactMainRev ≤ curRev` during the
+read, since `store.Read` holds `s.mu` shared until `End` (`kvstore_txn.go:47-63,161-164`) and `Compact` sets
+`compactMainRev` under `s.mu.Lock` only after `updateCompactRev` refused `rev > currentRev` (`kvstore.go:204-211,
+272-281`); `restore` raises `currentRev` to `compactMainRev` (`kvstore.go:367-385`). It is the only producer of
+`ErrCompacted` on `KV/Range` (`v3rpc/util.go:45`, `rpctypes.ErrGRPCCompacted`, `codes.OutOfRange`, not retried).
+In process the arms are proved (`etcdRangeSpecV_E`, `etcdRangeSpecV_M`, from `rangeErrReply_futureV`,
+`rangeErrReply_compactedV`; `crev ≤` the log's revision from mvcc's reachable states, `txn.reach_crev`, through
+`rangeErrAt`/`rangeErrReply`); across machines `Serve_dist` claims them (`ServeDist.lean`). -/
 def etcdRangeSpecV (γk : KVNames) :
     GrpcMd → OpFull → (RangeRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ (o : OpFull) (Φ : RangeRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : KVState → IProp GF, rangeUpdKV γk o Q ∗
-      ∀ m : RangeRespM, rangeStOkV o Q m -∗ Φ m)
+    iprop((⌜v3rpc.rangeCheck o ≠ none⌝ -∗ □ ∀ d, Ψe d) ∗
+      (□ ∀ d, ⌜d ≠ go_etcd_io.etcd.cache.v3.futureRevDesc⌝ →
+        ⌜d ≠ go_etcd_io.etcd.cache.v3.compactedDesc⌝ → Ψe d) ∗
+      ∃ Q : KVState → IProp GF, rangeUpdKV γk o Q ∗
+        (((∃ σ : KVState, □ Q σ ∗ ⌜(σ.rev : Int) < sint.Z o.base.rev⌝) -∗
+            Ψe go_etcd_io.etcd.cache.v3.futureRevDesc) ∧
+          ((∃ (σ : KVState) (crev : Int), □ Q σ ∗
+              ⌜crev ≤ (σ.rev : Int) ∧ sint.Z o.base.rev ≤ (σ.rev : Int) ∧
+                sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) o.base.rev) < crev⌝) -∗
+            Ψe go_etcd_io.etcd.cache.v3.compactedDesc)) ∗
+        ∀ m : RangeRespM, rangeStOkV o Q m -∗ Φ m)
 
-/-- **etcd's `DeleteRange` at the view**: a caller asking a delete whose range end is not `[0]`,
-with its update at `γk` fired at most once, gets a reply `m` with `delStOkV`; the error outcome at
+/-- **etcd's `DeleteRange` at the view**: a caller asking a delete, with its update at `γk` fired at most once, gets a reply `m` with `delStOkV`; the error outcome at
 every description. -/
 def etcdDeleteSpecV (γk : KVNames) :
     GrpcMd → OpFull → (DelRespM → IProp GF) → (GoString → IProp GF) → IProp GF :=
   fun _ (o : OpFull) (Φ : DelRespM → IProp GF) (Ψe : GoString → IProp GF) =>
-    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : KVState → IProp GF, ⌜o.base.rangeEnd ≠ [W8 0]⌝ ∗
+    iprop((□ ∀ d, Ψe d) ∗ ∃ Q : KVState → IProp GF,
       kvOpAu1 γk (.deleteRange o) Q ∗ ∀ m : DelRespM, delStOkV o Q m -∗ Φ m)
 
 /-- **etcd's `Txn` at the view**: a caller asking a transaction of plain operations within the
@@ -2652,8 +2722,7 @@ theorem putPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVS
   iapply (putStOkV_K γ o Q m) $$ Hm
 
 /-- A delete's update at `γ` is the view's `DeleteRange` precondition at every attempt. -/
-theorem delPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF)
-    (hz : o.base.rangeEnd ≠ [W8 0]) :
+theorem delPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVState → IProp GF) :
     kvOpAu1 γ (.deleteRange o) Q ⊢
       attemptPre (Req := pbDeleteRangeRequest) (Rep := pbDeleteRangeResponse) conn om
         (etcdDeleteSpecV γ) o (delStOk o Q) := by
@@ -2663,8 +2732,6 @@ theorem delPre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : KVS
   isplitr
   · imodintro; iintro %_; itrivial
   iexists Q
-  isplitr
-  · ipureintro; exact hz
   isplitl [Hau]
   · iexact Hau
   iintro %m Hm
@@ -2678,10 +2745,16 @@ theorem rangePre_V (conn : Loc) (om : GrpcMd) (γ : KVNames) (o : OpFull) (Q : K
   unfold attemptPre etcdRangeSpecV
   iintro %md -
   isplitr
-  · imodintro; iintro %_; itrivial
+  · iintro -; imodintro; iintro %_; itrivial
+  isplitr
+  · imodintro; iintro %_ - -; itrivial
   iexists Q
   isplitl [Hu]
   · iapply (rangeUpdK_V γ o Q) $$ Hu
+  isplitr
+  · isplit
+    · iintro -; itrivial
+    · iintro -; itrivial
   iintro %m Hm
   iapply (rangeStOkV_K o Q m) $$ Hm
 
@@ -2772,7 +2845,12 @@ theorem etcdRangeSpecV_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (
       |==> etcdRangeSpecE E γr cid mid md o Φ Ψe := by
   intro md o Φ Ψe
   unfold etcdRangeSpecV etcdRangeSpecE etcdRangeSpecEW
-  iintro ⟨#HΨe, %Q, #Hq, Hk⟩
+  iintro ⟨HΨc, -, %Q, #Hq, Hf, Hk⟩
+  ihave %hq : ⌜Q = (fun _ => iprop(True)) ∨ o.base.serializable = false⌝ $$ [Hq]
+  · iunfold rangeUpdKV at Hq
+    icases Hq with (%h | ⟨%h, -⟩)
+    · ipureintro; exact Or.inl h
+    · ipureintro; exact Or.inr h
   imod (srvStart_free (GF := GF) E γr) with ⟨#Hc, #HF⟩
   imodintro
   iexists (W64 0), [], Q
@@ -2788,12 +2866,18 @@ theorem etcdRangeSpecV_E (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64) (
       isplitr
       · ipureintro; exact h
       rw [kvReadAu_names γr.kv γk hk.1]; iexact Ha
-  isplitr
-  · iintro -; iexact HΨe
-  isplitr
+  isplitl [HΨc]
+  · iexact HΨc
+  isplitl [Hf]
   · isplit
-    · iintro -; iapply HΨe
-    · iintro -; iapply HΨe
+    · iintro #Hr
+      icases Hf with ⟨Hf, -⟩
+      iapply Hf
+      iapply (rangeErrReply_futureV E γr (W64 0) [] o Q hq) $$ Hr
+    · iintro #Hr
+      icases Hf with ⟨-, Hf⟩
+      iapply Hf
+      iapply (rangeErrReply_compactedV E γr (W64 0) [] o Q hq) $$ Hr
   iintro %m #Hm
   iapply Hk
   iapply (rangeStOk_V o Q m)
@@ -2812,7 +2896,7 @@ theorem etcdDeleteSpecV_plain (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w
       |==> GrpcSpec.md (etcdDeleteSpec E γr cid mid) md o Φ Ψe := by
   intro md o Φ Ψe
   unfold etcdDeleteSpecV GrpcSpec.md etcdDeleteSpec etcdDeleteSpecW
-  iintro ⟨#HΨe, %Q, %Hz, Hau, Hk⟩
+  iintro ⟨#HΨe, %Q, Hau, Hk⟩
   imod (srvStart_free (GF := GF) E γr) with ⟨-, #HF⟩
   imodintro
   isplitl [Hau Hk]
@@ -2820,14 +2904,12 @@ theorem etcdDeleteSpecV_plain (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w
     isplitr
     · iexact HF
     iexists Q
-    isplitr
-    · ipureintro; exact Hz
     isplitl [Hau]
     · rw [kvOpAu1_names γr.kv γk hk.1]; iexact Hau
     iintro %m Hm
     iapply Hk
     iapply (delStOk_V o Q m)
-    iapply (delAns_st hrb [srvV E γr cid mid] [] o Q m Hz)
+    iapply (delAns_st hrb [srvV E γr cid mid] [] o Q m)
     iunfold delAns
     iexists srvV E γr cid mid
     simp only [srvV]
@@ -2846,7 +2928,6 @@ theorem etcdTxnSpecV_plain (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64)
   unfold etcdTxnSpecV GrpcSpec.md etcdTxnSpec etcdTxnSpecW
   iintro ⟨#HΨe, %Hpl, %Q, Hd, Hk⟩
   ihave Hd := txnUpdKV_K γk t Q $$ Hd
-  ihave ⟨%Hz, Hd⟩ := txnUpdK_nz γk t Q $$ Hd
   imod (srvStart_free (GF := GF) E γr) with ⟨#Hc, #HF⟩
   imodintro
   isplitl [Hd Hk]
@@ -2873,7 +2954,7 @@ theorem etcdTxnSpecV_plain (E : apply.AEnv GF) (γr : ReadNames) (cid mid : w64)
     iintro %m Hm Hr
     iapply Hk
     iapply (txnStOk_V γk t Q m)
-    iapply (txnAns_st hrb [srvV E γr cid mid] γk (srvV_same hk E cid mid) (W64 0) [] t Q m Hz)
+    iapply (txnAns_st hrb [srvV E γr cid mid] γk (srvV_same hk E cid mid) (W64 0) [] t Q m)
     iunfold txnAns
     iexists srvV E γr cid mid
     simp only [srvV]

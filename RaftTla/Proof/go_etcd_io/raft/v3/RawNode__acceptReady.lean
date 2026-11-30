@@ -102,9 +102,10 @@ theorem readyNstate_guard {fp : List EntryM} {s : NState} {L : Option SnapLoan} 
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := e
   intro hl hp
   rw [h1] at hl
-  obtain ⟨hs, hn⟩ := h hl hp
-  refine ⟨by rw [h6]; exact hs, ?_⟩
-  rw [h2, h3, h4, h5]; exact hn
+  obtain ⟨hs, hn, hc⟩ := h hl hp
+  refine ⟨by rw [h6]; exact hs, ?_, ?_⟩
+  · rw [h2, h3, h4, h5]; exact hn
+  · rw [h2, h3, h5]; exact hc
 
 /-- (2026-10-28, stage U0) A `Ready` keeps the role and the pending snapshot (`SnapFol`). -/
 private theorem readyNstate_snapFol {s : NState} {L : Option SnapLoan} {ce : List EntryM}
@@ -240,6 +241,7 @@ theorem RawNode.acceptReady.wp_proof
     (wp_Entry_GetIndex : raftpb.Entry.GetIndex.spec (GF := GF) (hlc := HasLC.hasLC)) :
     RawNode.acceptReady.spec (GF := GF) (hG := hG) := by
   intro γ rn id rs rd ce es ms h L s sc hsc0 Hbnd
+  have Hsa0 := scAsync_of4 hsc0
   wp_start as H
   iNamed H
   -- (2026-10-28, stage U3c) a lent snapshot's committed log ends at its id
@@ -1338,7 +1340,7 @@ theorem RawNode.acceptReady.wp_proof
       unfold hsOf; rw [Hcm']; rfl
     have Hpn : rsN.phs = hsOf s := Hhseq
     refine ⟨by rw [Hhs', Hpn]; exact HsLe.refl _, by rw [Hhs']; exact Hphs.2.1, fun _ => ?_,
-      fun sid hs hn => ?_⟩
+      fun sid hs hn => ?_, ?_⟩
     · rw [Hpn]
       show uint.Z s.logst.committed < _
       have h1 := Hwf2.1.2.2
@@ -1357,6 +1359,11 @@ theorem RawNode.acceptReady.wp_proof
         rw [(Hrdp.2 l hl).2.1] at hs'
         obtain rfl := Option.some.inj hs'
         exact hn l hl rfl
+    · -- (2026-11-30, S0) the durable state the next batch is cut from: this one's hard state
+      show DurTVLe (readyDurable rs.dur (phsNext rs.phs hrd) L (nextUnstable s.logst))
+        (hsOf (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))).Term'
+        (hsOf (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length))).Vote'
+      rw [Hhs', ← Hpn]; exact DurTVLe.readyDurable _ _ _ _
   iframe Htoks
   isplitl
   rotate_left
@@ -1371,7 +1378,7 @@ theorem RawNode.acceptReady.wp_proof
     (readyNstate s L ce sz (max s.logst.dtk (dlvAfter rs.delivered ce L).length)) cf fp
     { rnv with prevSoftSt' := psp, prevHardSt' := ph, stepsOnAdvance' := stl4 }
     v hph _
-    Hwf Hin Hasync Hdlen'
+    Hwf Hin (Hasync.trans Hsa0.symm) Hdlen'
     (by show nextUnstable s.logst = _; rw [Hlogst, Haf12, Hnu0])
     (fun h => by
       rw [Hlogst, Haf2, Hf_snap]

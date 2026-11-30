@@ -324,7 +324,7 @@ theorem raftNode_of_RestartNode
   imod raftState_cmtBefore γr.cl srvClusterN ⊤ (by simp) cv.ID' S (A₀.map EntryModel.toLE)
     $$ [$HrS $Hclu $Himage] with ⟨HrS, #Hcb⟩
   imod replaySeed_facts γr.cl cv.ID' srvClusterN S σ (A₀.map EntryModel.toLE)
-      Hhold (by simp; exact Nat.le_trans Hac Hhold.2.2.2.2.2.2.2.1) $$ [$Hclu $HrS $Himage]
+      Hhold (by simp; exact Nat.le_trans Hac Hhold.2.2.2.2.2.2.1) $$ [$Hclu $HrS $Himage]
     with ⟨HrS, %hseed⟩
   ihave Hrest : memStorRestarted bv.storage' γs σ cs $$ [Hfresh Hmeta Hsn Hents Hend]
   · iunfold memStorRestarted
@@ -511,7 +511,7 @@ theorem raftNode_of_RestartNode
       · ipureintro; rw [Hwpre, Hws0, Hwa0, Hwc0]; exact ⟨rfl, Hba, Hac, by rw [Hwnode]; exact Hnsm⟩
       isplitr
       · rw [Hsrv, Hwa0]; iexact HA0
-      -- (2026-11-24, the lifetime law) the node's start term, the restored term (`StorageHolds`)
+      -- (2026-11-24, the lifetime law) the node's start term, the restored term (`StorageHoldsHF`)
       isplitr
       · rw [Hwnl, Hwt0, Hhold.2.2.2.1]; iexact Hst0
       rw [Hwnode, Hwid, Hwt0, Hhold.2.2.2.1, Hwa0]; iexact Hcb

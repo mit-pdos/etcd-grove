@@ -25,17 +25,19 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 open github_com.hashicorp.raft.examples.hraftnet
 
-/-- `Orch()`: the orchestrator machine (its share of the start, `orchShare K γp`, and net/rpc's codec
-unregistered): draws the first configuration's size and sends it to the servers (`kit_draw`,
-`configure`), registers the codec, starts the admin, then remote's `Check` of the clients'
-operations; it returns (porcupine accepts the history). -/
+/-- `Orch(d)`: the orchestrator machine of the deployment `d` holds (`K.D`; its share of the start,
+`orchShare K γp`, and net/rpc's codec unregistered): checks `d` (`WellFormed`, true), draws the first
+configuration's size and sends it to the servers (`kit_draw`, `configure`), registers the codec, starts
+the admin, then remote's `Check` of the clients' operations; it returns (porcupine accepts the
+history). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.Orch.spec : Prop :=
-  ∀ (K : HK GF) (γp : github_com.mit_pdos.etcd_grove.examples.lib.remote.PendNames),
+  ∀ (K : HK GF) (γp : github_com.mit_pdos.etcd_grove.examples.lib.remote.PendNames)
+    (dv : github_com.hashicorp.raft.examples.hraftnet.Deployment),
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.sync ∗
         sync.isMutex (globalAddr net.rpc.codecMu) (net.rpc.codecInv (GF := GF)) ∗ net.rpc.codecUnset ∗
-        orchShare K γp }}
-      (App (Val (@! Orch)) (Val #()))
+        hraft_dist.deployRepr dv K.D ∗ orchShare K γp }}
+      (App (Val (@! Orch)) (Val #dv))
     {{ RET #(); True }}
 
 end spec

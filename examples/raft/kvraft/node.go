@@ -148,6 +148,12 @@ func listen(addr string) net.Listener {
 // id is not one of its replicas, or dir is too long (MaxDirLen): a configuration it cannot run is a
 // safe run, so the top-level theorem needs no premise that the configuration is valid. Otherwise it
 // never returns (Run).
+//
+// Its file is written as Replica.run says (split.go): a Ready whose term and vote are unchanged is
+// written split, in etcd's order (its snapshot alone, its entries in whole-entry chunks, all its
+// entries, each with the previous hard state, then the new hard state: several durable writes), and
+// a Ready that changes the term or the vote atomically (one write). Not exercised: a term or vote
+// change torn from its entries, and a torn record within an entry.
 func RunNode(id uint64, addrs string, dir string, voters uint64, preVote, checkQuorum, stepDownOnRemoval bool,
 	maxSizePerMsg, maxCommittedSizePerReady, maxInflightMsgs uint64) {
 	as := SplitAddrs(addrs)

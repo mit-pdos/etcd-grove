@@ -95,7 +95,13 @@ for s in order:
     body = f"{s}.wp_proof" + (f" {args}" if args else "")
     out.append(f"theorem {result(s)} :\n    {s}.spec (GF := GF) (hG := hG) :=\n  {body}\n")
 out.append("end links\n\nend btree\nend EtcdGrove\nend Perennial")
-print("\n".join(out))
+# the extensions the imported results need (`etc/link_exts.py`)
+sys.dont_write_bytecode = True  # no etc/__pycache__
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import link_exts  # noqa: E402
+import proof_roots  # noqa: E402
+print(link_exts.add_ext_binders("\n".join(out), os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")),
+                                proof_roots.PERENNIAL))
 if missing:
     print(f"gen-btree-link.py: not linked (unproved, or needing an unproved spec): "
           f"{', '.join(sorted(missing))}", file=sys.stderr)

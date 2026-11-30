@@ -150,9 +150,9 @@ theorem confView_c0 (R : RunCfg) : confView R.N R.c0 = R.cfg.initConf := by
   simp only [CfgM.simple]
   rw [idsView_voters0, idsView_empty]
 
-/-- **The initial state** (B 755-764). -/
-theorem antSim_init : antSim_init.stmt := by
-  intro R dec V hV
+/-- **The initial state** (B 755-764), at `initS`. -/
+theorem antSim_initS (R : RunCfg) (dec : CCDec) (V : Fin R.N → NodeView) (hV : ∀ n, FreshView R (V n)) :
+    AntSim R dec (initS R) V [] [] ∧ ∀ G : RaftFacts, BootFacts R G → GlobalOk R (initS R) [] G := by
   have hbt : (initS R).bootTerm = bootT R := rfl
   have hct : ∀ n : Fin R.N, (initS R).currentTerm[n.val]! = bootT R := fun n => rep_get _ n
   have hvt : ∀ n : Fin R.N, (initS R).voteTerm[n.val]! = bootT R := fun n => rep_get _ n
@@ -161,7 +161,7 @@ theorem antSim_init : antSim_init.stmt := by
   have hlog : ∀ n : Fin R.N, (initS R).log[n.val]! = logOf (bootLog R) := fun n => rep_get (R := R) _ n
   have hconf : ∀ n : Fin R.N, (initS R).confirmed[n.val]! =
       (if R.boot then { term := 1, index := 1 } else {}) := fun n => rep_get _ n
-  refine ⟨initS R, prefix_init R, ⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩
+  refine ⟨⟨?_, ?_, ?_, ?_, ?_⟩, ?_⟩
   · exact ⟨rfl, rep_length _, rep_length _, rep_length _, rep_length _, rep_length _,
       rep_length _, rep_length _, rep_length _, rep_length _, rep_length _, rep_length _,
       rep_length _, rep_length _, rep_length _⟩

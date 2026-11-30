@@ -17,7 +17,7 @@ pure step before the call, and closes it after.
 
 A state value's index (`ModelSpec.rep`) is its depth on the stack: `Init`'s is `0`, the current
 state's `|fs|`, the `i`-th oldest frame's `i` (`callsRep`); a cached value's is any. A step lifts
-an operation not on the stack, so `|fs|` is below the history's length, below `2^60`
+an operation not on the stack, so `|fs|` is below the history's length, below `2^60` (`|fs| + 1 < 2^60`)
 (`frames_length_lt`), as `stepCtxSpec` asks.
 -/
 module
@@ -399,7 +399,7 @@ theorem checkSingle.wp_proof
         simp only [ids, List.mem_map] at hi
         obtain ⟨f, hf, rfl⟩ := hi
         exact (hok.2.1 _).mp (framesPos_mem Hfp f hf)
-      have hfsl : fs.length < 2 ^ 60 := by
+      have hfsl : fs.length + 1 < 2 ^ 60 := by
         have := frames_length_lt Hfp hyids hy hidsn
         omega
       ihave %Hcl0 := callsRep_length S np loc ces fs $$ Hces

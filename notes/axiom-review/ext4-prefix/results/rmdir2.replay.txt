@@ -1,0 +1,5 @@
+ops: 1200 B, 51327 A creates, 47664 observed edges A->B (A visible, B not yet)
+trace: 1200 B handle-start events matched, 110 edges with tid(A) > tid(B) (online inversion), in 6 rounds [328, 468, 614, 799, 981, 1046]
+trace: B window (last jbd2_journal_stop on B -> d_delete/d_move), n=1200: median 2.1 us, p90 2.8 us, p99 1015.0 us, max 2351.5 us; >100us: 14, >1ms: 14
+  ... 500 crash points, 244 distinct, 10 bad
+rmdir: 615 crash points (flush/FUA), 288 distinct images, 12 points with violations; counts {'edge': 220, 'oracle': 0, 'realtime': 0, 'rename-atomicity': 0}

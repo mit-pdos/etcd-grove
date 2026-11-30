@@ -59,7 +59,7 @@ type Config struct {
 	Retention     int64  // revisions (revision mode) or nanoseconds (periodic); 0: no auto-compactor
 	SnapCount     uint64 // a disk snapshot every SnapCount applied entries (etcd's --snapshot-count)
 	CatchUp       uint64 // raft's log kept CatchUp entries below a snapshot
-	Auth          bool   // the simple token provider (TTL 300 s), or none
+	Auth          bool   // the deployment runs with auth (its clients enable it); the server configuration is the same either way
 }
 
 // holdForever keeps the process alive: a member runs until its machine crashes.
@@ -127,10 +127,11 @@ func serverConfig(c Config, lg *zap.Logger) config.ServerConfig {
 		AutoCompactionRetention: time.Duration(c.Retention),
 		Logger:                  lg,
 		ServerFeatureGate:       features.NewDefaultServerFeatureGate(c.Name, lg),
-	}
-	if c.Auth {
-		cfg.AuthToken = "simple"
-		cfg.TokenTTL = 300
+		// etcd's default token provider (embed's DefaultAuthToken "simple" and AuthTokenTTL 300),
+		// with auth on or off: with auth disabled it starts nothing and is never read
+		// (examples/premisefix/simpletoken)
+		AuthToken: "simple",
+		TokenTTL:  300,
 	}
 	return cfg
 }

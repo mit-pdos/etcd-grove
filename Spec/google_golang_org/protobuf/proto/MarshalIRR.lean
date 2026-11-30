@@ -11,14 +11,13 @@ MustUnmarshalMessage`'s cases, but in a file of its own); the two have disjoint 
 within protobuf-go's recursion limit, "The depth" below): either an
 error (protobuf-go rejects a proto3 string field that is not valid UTF-8, e.g. a `Header.Username`
 from the auth store, `applyErrIs`; 2026-10-12, the request path's unit 3a, for `togRPCError`), or a
-fresh slice of bytes that decode (`irrDecode`) to the request: the same id and
-header, the same kind (`dispatchKind`), and the same model altogether when no range end of its
-KV requests is `[0]` (`irrNoZeroEnd`). The exception is the model's, not the encoding's: a
-request's range end denotes `[0]` both for the bytes `"\x00"` and for an empty non-nil slice
-(`txn.rangeEndOf`, mvcc's reading after `mkGteRange`), and the wire turns an empty slice into
-`nil` (the key alone), so for such a request the decoded model may have `[]` where it had `[0]`.
-A request decoded from the wire (the gRPC server's) has no empty non-nil slice, so its encoding
-decodes to it; that is the premise unit 2 will state of the handlers' requests.
+fresh slice of bytes that decode (`irrDecode`) to the request. The request predicates hold of a
+`nil` or non-empty `RangeEnd` only (`txn.rangeRequestIs`, `deleteRangeRequestIs`, `compareIs`), whose
+model is its contents, `"\x00"` included; protobuf-go encodes a non-empty `bytes` field as it is and
+omits an empty one, which decodes as `nil` (nomode N1b-4, 2026-11-28; until then the post claimed the
+decoded model only of a request with no range end `[0]`, the model having read a non-`nil` empty end
+as `[0]` too; the witness `notes/axiom-review/n1b4-gotest/`: every range end of a range, a delete, a
+transaction's comparisons and operations and a nested transaction's round-trips, `"\x00"` to itself).
 
 **The error arm** (nonleaf-status-errs, 2026-11-26; until then false of Go: mapkeys, 2026-11-26, the
 map-key audit's F1, `notes/axiom-review/errkeys-proto-renewhttp.md`). Invalid UTF-8 is the only failure
@@ -44,8 +43,7 @@ keys; 2026-10-31, `notes/vallen.md`, extended to the values; the user's approval
 the decoded request puts (`irrPutsLe`: its `Put`'s key and value, its transaction's puts' at any
 depth) is at most `bs.length` bytes. protobuf encodes a set `bytes` field as its tag, its length
 and then all its bytes, and `proto.Marshal` emits every set field of every nested message, so each
-decoded key and value is a contiguous region of `bs`. Stated over the decoded `rq'` (what the apply
-side applies), not `rq`.
+decoded key and value is a contiguous region of `bs`.
 
 **The depth** (2026-10-31, `notes/irr-depth.md`, the axiom review `axiom/txn-nested-wire`'s
 attack 9, `issues/etcd-txn-nested-depth-apply-panic.md`; the user's approval, `notes/decisions.md`,
@@ -89,29 +87,6 @@ namespace EtcdGrove
 
 open Iris Iris.BI go_etcd_io.etcd.api.v3
 
-/-! ## The requests whose model the wire keeps (pure) -/
-
-mutual
-/-- No range end of the operation (a get's, a delete's, a nested transaction's comparisons' and
-operations') is `[0]`. -/
-def txnOpNoZeroEnd : TxnOp → Prop
-  | .get o => o.base.rangeEnd ≠ [W8 0]
-  | .delete o => o.base.rangeEnd ≠ [W8 0]
-  | .txn cs ts es => (∀ c ∈ cs, c.rangeEnd ≠ [W8 0]) ∧ txnOpsNoZeroEnd ts ∧ txnOpsNoZeroEnd es
-  | _ => True
-
-def txnOpsNoZeroEnd : List TxnOp → Prop
-  | [] => True
-  | op :: ops => txnOpNoZeroEnd op ∧ txnOpsNoZeroEnd ops
-end
-
-/-- **No range end of the request's KV requests is `[0]`** (see the file header). -/
-def irrNoZeroEnd (rq : apply.IRRModel) : Prop :=
-  (∀ o, rq.range = some o → o.base.rangeEnd ≠ [W8 0]) ∧
-  (∀ o, rq.deleteRange = some o → o.base.rangeEnd ≠ [W8 0]) ∧
-  (∀ t, rq.txn = some t →
-    (∀ c ∈ t.cmps, c.rangeEnd ≠ [W8 0]) ∧ txnOpsNoZeroEnd t.thenOps ∧ txnOpsNoZeroEnd t.elseOps)
-
 /-- The request `rq` with the header `h` (`processInternalRaftRequestOnce` sets `r.Header`). -/
 def apply.withHeader (rq : apply.IRRModel) (h : apply.HeaderModel) : apply.IRRModel :=
   { rq with header := some h }
@@ -124,12 +99,6 @@ def apply.withHeader (rq : apply.IRRModel) (h : apply.HeaderModel) : apply.IRRMo
 
 @[simp] theorem apply.irrDepthOk_withHeader (rq : apply.IRRModel) (h : apply.HeaderModel) :
     apply.irrDepthOk (apply.withHeader rq h) ↔ apply.irrDepthOk rq := Iff.rfl
-
-/-- **What the encoding of `rq` decodes to**: `rq'` with the same id, header and kind, and
-`rq` itself when no range end is `[0]`. -/
-def irrWireOf (rq rq' : apply.IRRModel) : Prop :=
-  rq'.id = rq.id ∧ rq'.header = rq.header ∧ apply.dispatchKind rq' = apply.dispatchKind rq ∧
-    (irrNoZeroEnd rq → rq' = rq)
 
 section spec
 variable [GooseExts] [GooseSemantics] [GooseInterp]
@@ -156,10 +125,10 @@ abbrev proto.MarshalIRR.spec : Prop :=
     (App (Val (@! google_golang_org.protobuf.proto.Marshal))
       (Val #(interface.mkOk (go.GoType.PointerType etcdserverpb.InternalRaftRequest.ty) #p)))
   {{ (d : GoSlice) (err : GoInterface), RET (PairV #d #err);
-      (⌜err = GoInterface.nil⌝ ∗ ∃ (bs : List w8) (rq' : apply.IRRModel),
+      (⌜err = GoInterface.nil⌝ ∗ ∃ (bs : List w8),
         d ↦* bs ∗ ownSliceCap w8 d (DFrac.own 1) ∗
-        ⌜apply.irrDecode bs = some rq' ∧ irrWireOf rq rq' ∧ (rq.header ≠ none → bs ≠ []) ∧
-          apply.irrPutsLe bs.length rq'⌝) ∨
+        ⌜apply.irrDecode bs = some rq ∧ (rq.header ≠ none → bs ≠ []) ∧
+          apply.irrPutsLe bs.length rq⌝) ∨
       (⌜err ≠ GoInterface.nil⌝ ∗ applyErrIs err) }}
 
 end spec

@@ -61,13 +61,14 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
 
 set_option maxHeartbeats 3200000 in
-theorem Main.wp_proof
+theorem Main.wp_proof [HasExt reflectExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_StartServer : etcdstart.StartServer.spec (GF := GF) (hG := hG))
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_kNew : kubernetes.New.spec (GF := GF) (hG := hG))
     (wp_newStore : newStore.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
+    (wp_Watch : EtcdGrove.watcher.Watch.spec (GF := GF) (hG := hG))
     (wp_Check : Check.spec (GF := GF) (hG := hG))
     (hne : mvcc.api.names_nonempty.law)
     (Hp : mvcc.api.persistent.law (GF := GF)) (Hr : mvcc.api.mvccState_reachable.law (GF := GF))
@@ -291,7 +292,7 @@ theorem Main.wp_proof
     rw [List.mem_singleton] at hsv
     subst hsv
     exact kvSame_refl _
-  ihave #Hcw := k8s_etcd3N.clientWatchOk_of_regs wp_ErrAny hAs cl V [x] [(srv, R)] ρ.rd m0 ρ.rd.kv
+  ihave #Hcw := k8s_etcd3N.clientWatchOk_of_regs wp_ErrAny wp_Watch hAs cl V [x] [(srv, R)] ρ.rd m0 ρ.rd.kv
     rfl (by simp) (by simp) hmem1 hsame1 (kvSame_refl _) hlog (by omega)
     $$ [Pcli Ppb Pctx Heo Hnc Hwregs Hone1]
   · simp only [List.map_cons, List.map_nil]

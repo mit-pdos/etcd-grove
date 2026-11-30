@@ -41,16 +41,16 @@ section pure
 variable [GooseExts]
 
 /-- `admStates` reads the KV names' start fields only. -/
-theorem admStates_same (ρ ρ' : ReqNames) (h : etcdstart.sameCluster ρ ρ') (st₀ : auth.AuthState)
-    (L : List EntryModel) : admStates ρ'.kv st₀ L = admStates ρ.kv st₀ L := by
+theorem admStates_same (ρ ρ' : ReqNames) (h : etcdstart.sameCluster ρ ρ')
+    (L : List EntryModel) : admStates ρ'.kv L = admStates ρ.kv L := by
   obtain ⟨-, h2, h3, h4, -⟩ := h
   unfold admStates; rw [h2, h3, h4]
 
-/-- `srvAuthAtLog` reads the KV names' start fields only. -/
-theorem srvAuthAtLog_same (ρ ρ' : ReqNames) (h : etcdstart.sameCluster ρ ρ') (st₀ : auth.AuthState)
-    (L : List EntryModel) : srvAuthAtLog ρ'.kv st₀ L = srvAuthAtLog ρ.kv st₀ L := by
+/-- `kvAuth` reads the KV names' start fields only. -/
+theorem srvAuthAtLog_same (ρ ρ' : ReqNames) (h : etcdstart.sameCluster ρ ρ')
+    (L : List EntryModel) : kvAuth ρ'.kv L = kvAuth ρ.kv L := by
   obtain ⟨-, h2, h3, h4, -⟩ := h
-  unfold srvAuthAtLog; rw [h2, h3, h4]
+  unfold kvAuth kvFold; rw [h2, h3, h4]
 
 /-- A list with no element twice: a prefix of it ending at its last element is all of it, and so is
 every list between the two. -/
@@ -110,8 +110,8 @@ theorem akAuthFixed_barrier (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames)
     (hser : o.base.serializable = false)
     (hc : uint.Z c = uint.Z ρ.raft.ai0 + Lc.length) :
     isServerReadM true s E ρ.rd ∗ authHistFrozen ρ.kv γz hs ∗ srvReqLogLb ρ.raft Lset ∗
-        ⌜admStates ρ.kv srvAuthSt0 Lset = hs ∧ srvAuthAtLog ρ.kv srvAuthSt0 Lset = setupSt r⌝ ∗
-        srvRLogLb ρ.raft Lc ∗ ⌜srvAuthAtLog ρ.kv srvAuthSt0 Lc = setupSt r⌝ ∗
+        ⌜admStates ρ.kv Lset = hs ∧ kvAuth ρ.kv Lset = setupSt r⌝ ∗
+        srvRLogLb ρ.raft Lc ∗ ⌜kvAuth ρ.kv Lc = setupSt r⌝ ∗
         v3rpc.rangeAuthed (srvTLSId s) E ρ.rd c n tok o ⊢
       |={⊤}=> ∃ i : Nat, akAuthFixed γa ρ Lset i := by
   rw [v3rpc.rangeAuthed, hγa, hser]
@@ -133,35 +133,35 @@ theorem akAuthFixed_barrier (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames)
   have hE1 : (↑kvN : CoPset) ⊆ ⊤ := fun _ _ => CoPset.mem_full
   have hE2 : (↑authHistN : CoPset) ⊆ ⊤ := fun _ _ => CoPset.mem_full
   imod srvReqLogLb_of_rlogLb ρ.raft ⊤ hE0 A $$ Hrl HA with ⟨%L₀, #HL₀, %heqv⟩
-  imod authHistLb_of_reqLogLb ρ.raft ρ.kv srvAuthSt0 L₀ ⊤ hE1 $$ Hkv HL₀ with #Hlb
+  imod authHistLb_of_reqLogLb ρ.raft ρ.kv L₀ ⊤ hE1 $$ Hkv HL₀ with #Hlb
   imod authHistFrozen_prefix ρ.kv γz hs _ ⊤ hE2 $$ Hfz Hlb with %hp
-  imod authHistFrozen_adm ρ.raft ρ.kv srvAuthSt0 γz hs ⊤ hE1 hE2 $$ Hkv Hfz with %Hadm
+  imod authHistFrozen_adm ρ.raft ρ.kv γz hs ⊤ hE1 hE2 $$ Hkv Hfz with %Hadm
   obtain ⟨L, hL, hc0⟩ := Hadm
-  have heA : admStates ρ.kv srvAuthSt0 A = admStates ρ.kv srvAuthSt0 L₀ :=
-    admStates_eqv ρ.raft ρ.kv srvAuthSt0 A L₀ heqv hc0
+  have heA : admStates ρ.kv A = admStates ρ.kv L₀ :=
+    admStates_eqv ρ.raft ρ.kv A L₀ heqv hc0
   -- `hs` has no state twice, ends at `setupSt r`, as `Lc`'s history does
   have hn : hs.Nodup := by
     have h := srvHist_nodup ρ.kv L
     unfold srvHist at h
-    rw [show auth.bump auth.bootState = srvAuthSt0 from rfl, ← hL] at h
+    rw [← hL] at h
     exact (List.nodup_cons.mp h).2
   have hlast : ∀ L' : List EntryModel,
-      (admStates ρ.kv srvAuthSt0 L').getLast? = some (srvAuthAtLog ρ.kv srvAuthSt0 L') := by
+      (admStates ρ.kv L').getLast? = some (kvAuth ρ.kv L') := by
     intro L'
-    have hne := admStates_ne_nil ρ.kv srvAuthSt0 L'
-    rw [← admStates_getLastD ρ.kv srvAuthSt0 L' srvAuthSt0, List.getLastD_eq_getLast?]
-    cases h : (admStates ρ.kv srvAuthSt0 L').getLast? with
+    have hne := admStates_ne_nil ρ.kv L'
+    rw [← admStates_getLastD ρ.kv L' srvAuthSt0, List.getLastD_eq_getLast?]
+    cases h : (admStates ρ.kv L').getLast? with
     | none => exact absurd (List.getLast?_eq_none_iff.mp h) hne
     | some x => rfl
-  have hAeq : admStates ρ.kv srvAuthSt0 A = hs := by
-    refine prefix_between_last hs (admStates ρ.kv srvAuthSt0 Lc) _ hn
-      (admStates_prefix ρ.kv srvAuthSt0 Lc A hLcA) (by rw [heA]; exact hp) ?_
-      (admStates_ne_nil _ _ _)
+  have hAeq : admStates ρ.kv A = hs := by
+    refine prefix_between_last hs (admStates ρ.kv Lc) _ hn
+      (admStates_prefix ρ.kv Lc A hLcA) (by rw [heA]; exact hp) ?_
+      (admStates_ne_nil _ _)
     rw [hlast Lc, ← Hh.1, hlast Lset, HLcst, Hh.2]
-  have hAst : srvAuthAtLog ρ.kv srvAuthSt0 A = setupSt r := by
-    rw [← admStates_getLastD ρ.kv srvAuthSt0 A srvAuthSt0, hAeq, ← Hh.1, admStates_getLastD, Hh.2]
+  have hAst : kvAuth ρ.kv A = setupSt r := by
+    rw [← admStates_getLastD ρ.kv A srvAuthSt0, hAeq, ← Hh.1, admStates_getLastD, Hh.2]
   ihave #Hst' : auth.authStateAt γa i (setupSt r) $$ []
-  · rw [← hAst]; unfold srvAuthAtLog; iexact Hst
+  · rw [← hAst]; unfold kvAuth kvFold; iexact Hst
   ihave #Hpub' := auth.authPubLb_le γa i HAi.2 $$ Hpub
   imodintro
   iexists i

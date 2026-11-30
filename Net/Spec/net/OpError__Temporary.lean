@@ -1,6 +1,6 @@
 /-
 `e.Temporary()` on an `*OpError` `pe` (Go's `OpError.Temporary`, translated since S6; D14), whose
-`Err` is one of net's own errors (`opErrOk`, the precondition approved by Upamanyu, D2): as
+`Err` is one of net's own errors (`opErrOk`, the precondition approved by the project lead, D2): as
 `Timeout` (`ErrFlag`: `false` for `net.ErrClosed`'s type, `true` for the deadline's and
 `errTimeout`'s, any answer otherwise; an accept's `ECONNRESET` is temporary). Proved in
 `Net/Proof/net/OpError__Temporary.lean`.

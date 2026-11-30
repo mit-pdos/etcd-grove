@@ -32,7 +32,7 @@ noncomputable def Codec.ty [GooseExts] [GoGlobalContext] : go.GoType :=
 attribute [irreducible] Codec.ty
 
 @[reducible] noncomputable def MaxLen [GooseExts] [GoGlobalContext] : val :=
-  #(W64 1048576)
+  #(W64 67108864)
 
 @[reducible] noncomputable def ReadTries [GooseExts] [GoGlobalContext] : val :=
   #(3 : Int)
@@ -91,7 +91,7 @@ noncomputable def Run [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def Check [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/lib/remote.Check"
 
-/-- go: remote.go:54:6 -/
+/-- go: remote.go:56:6 -/
 noncomputable def putU64.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "x"
@@ -113,7 +113,7 @@ noncomputable def putU64.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "i") (Var "$r0"))))))))))
   (Val #()))))
 
-/-- go: remote.go:60:6 -/
+/-- go: remote.go:62:6 -/
 noncomputable def getU64.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -148,7 +148,7 @@ noncomputable def getU64.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- writeAll writes all of b to c; false on an error.
 
-    go: remote.go:69:6 -/
+    go: remote.go:71:6 -/
 noncomputable def writeAll.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "b"
@@ -201,7 +201,7 @@ noncomputable def writeAll.impl [GooseExts] [GoGlobalContext] : val :=
 /-- readFull reads exactly len(buf) bytes from c into buf (io.ReadFull's loop); false on any error
     before buf is full, the connection's end included.
 
-    go: remote.go:82:6 -/
+    go: remote.go:84:6 -/
 noncomputable def readFull.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "buf"
@@ -258,7 +258,7 @@ noncomputable def readFull.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- writeFrame writes body to c as one frame.
 
-    go: remote.go:95:6 -/
+    go: remote.go:97:6 -/
 noncomputable def writeFrame.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "body"
@@ -297,7 +297,7 @@ noncomputable def writeFrame.impl [GooseExts] [GoGlobalContext] : val :=
 /-- readFrame reads one frame from c and returns its body; false on an error, the connection's
     end, or a length past MaxLen.
 
-    go: remote.go:104:6 -/
+    go: remote.go:106:6 -/
 noncomputable def readFrame.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType go.byte)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType go.byte)))) (Val #())))
@@ -380,7 +380,7 @@ noncomputable def readFrame.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- hang never returns.
 
-    go: remote.go:121:6 -/
+    go: remote.go:123:6 -/
 noncomputable def hang.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV BAnon
   (Seq (App (Val exceptionDo)
@@ -394,7 +394,7 @@ noncomputable def hang.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- deadline is d from now.
 
-    go: remote.go:127:6 -/
+    go: remote.go:129:6 -/
 noncomputable def deadline.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.time.Time.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.time.Time.ty))) (Val #())))
@@ -412,7 +412,7 @@ noncomputable def deadline.impl [GooseExts] [GoGlobalContext] : val :=
 /-- attempt is one try of a call: it dials addr, sends the request req and reads the reply, all
     within d; false on any failure.
 
-    go: remote.go:133:6 -/
+    go: remote.go:135:6 -/
 noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "req"
@@ -509,7 +509,7 @@ noncomputable def attempt.impl [GooseExts] [GoGlobalContext] : val :=
     different states, and the read commits at the first firing whose output encodes to those bytes
     (notes/specs-only/ledger.md, 2026-11-22, "remote.opMaybe's read form").
 
-    go: remote.go:160:6 -/
+    go: remote.go:162:6 -/
 noncomputable def Do.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "in"
@@ -660,7 +660,7 @@ noncomputable def Do.impl [GooseExts] [GoGlobalContext] : val :=
     prophecy, no retry (the loop writes). codec.IsRead, Unknown and IsUnknown are not used. A request
     longer than MaxLen is never sent: Report then never returns.
 
-    go: remote.go:200:6 -/
+    go: remote.go:202:6 -/
 noncomputable def Report.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "in"
@@ -734,7 +734,7 @@ noncomputable def Report.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- listen listens at addr, retrying a failed Listen.
 
-    go: remote.go:213:6 -/
+    go: remote.go:215:6 -/
 noncomputable def listen.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc _root_.Perennial.net.Listener.ty))) (App (Val (GoInstruction (GoZeroVal _root_.Perennial.net.Listener.ty))) (Val #())))
@@ -788,7 +788,7 @@ noncomputable def listen.impl [GooseExts] [GoGlobalContext] : val :=
     writes the reply (within d of op's end), then closes. A request that does not arrive whole, or
     does not decode, is not run; an output whose encoding is longer than MaxLen is not sent.
 
-    go: remote.go:225:6 -/
+    go: remote.go:227:6 -/
 noncomputable def serveConn.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "sys"
@@ -874,7 +874,7 @@ noncomputable def serveConn.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Serve is a node that serves calls: it listens at addr (retrying a failed Listen) and serves the
     connections one at a time, each request with op(sys, in) (serveConn). It never returns.
 
-    go: remote.go:244:6 -/
+    go: remote.go:246:6 -/
 noncomputable def Serve.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "addr"
   (Lam "sys"
@@ -925,7 +925,7 @@ noncomputable def Serve.impl [GooseExts] [GoGlobalContext] : val :=
 /-- ServeClient is client node c's program: sys := newClient(c) (its own client of the system),
     then Serve at addr with op.
 
-    go: remote.go:256:6 -/
+    go: remote.go:258:6 -/
 noncomputable def ServeClient.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "c"
   (Lam "addr"
@@ -960,7 +960,7 @@ noncomputable def ServeClient.impl [GooseExts] [GoGlobalContext] : val :=
     Do, the history traced with a counter clock and checked by porcupine against model within
     timeout (none if timeout <= 0).
 
-    go: remote.go:266:6 -/
+    go: remote.go:268:6 -/
 noncomputable def Run.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "model"
   (Lam "addrs"
@@ -1018,7 +1018,7 @@ noncomputable def Run.impl [GooseExts] [GoGlobalContext] : val :=
 /-- Check is Run with no timeout: it panics unless porcupine accepts the history (the theorem:
     it never panics).
 
-    go: remote.go:276:6 -/
+    go: remote.go:278:6 -/
 noncomputable def Check.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "model"
   (Lam "addrs"

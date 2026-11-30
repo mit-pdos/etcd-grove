@@ -1,9 +1,9 @@
 /-
 The proof of `service.Store.Restore` (adapted from dsverify-lab's hr3 `store__Restore.lean`, 241f27e):
 the snapshot's bytes `b` (`snapP`) are `snapBytes es` for a committed prefix `es` ending with a
-command: `Itoa |es|`, `|`, the encoded register. The parse finds the first `|` right after the
+command: `Itoa |es|`, `|`, the encoded list (`"L"` and the list). The parse finds the first `|` right after the
 digits (no digit is `|`), `Atoi` gives back `|es|` (`strconv.Atoi_dec.spec`), and the encoded state
-is non-empty; so no panic. The register becomes `regOf es`; the applied index moves from `k0` to
+is non-empty; so no panic. The list becomes `regOf es` (the state after its `L`); the applied index moves from `k0` to
 `|es|` (`k0 ≤ |es|`: `cmd_not_between`).
 -/
 module
@@ -60,7 +60,7 @@ theorem fmtNat_no_bar (m : Nat) (hm : m < 2 ^ 62) :
   simp at this
 
 theorem encodeReg_ne_nil (r : Reg) : encodeReg r ≠ [] := by
-  cases r <;> simp [encodeReg]
+  simp [encodeReg]
 
 theorem snapBytes_split (es : RLog) :
     snapBytes es = _root_.Perennial.internal.strconv.fmtInt (W64 (es.length : Int)) (W64 10) ++
@@ -68,12 +68,11 @@ theorem snapBytes_split (es : RLog) :
   unfold snapBytes
   rfl
 
-theorem encodeReg_head (r : Reg) :
-    (encodeReg r)[0]? = some (if r.isSome then W8 49 else W8 48) := by
-  cases r <;> simp [encodeReg] <;> rfl
+theorem encodeReg_head (r : Reg) : (encodeReg r)[0]? = some (W8 76) := by
+  simp [encodeReg]
 
-theorem encodeReg_tail (r : Reg) : (encodeReg r).drop 1 = r.getD [] := by
-  cases r <;> simp [encodeReg] <;> rfl
+theorem encodeReg_tail (r : Reg) : (encodeReg r).drop 1 = r := by
+  simp [encodeReg]
 
 theorem w64_succ (a b : w64) (h0 : 0 ≤ sint.Z a) (h : sint.Z a < sint.Z b) :
     sint.Z (a + W64 1) = sint.Z a + 1 ∧ sint.nat (a + W64 1) = sint.nat a + 1 := by
@@ -219,7 +218,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.Restore.wp_pro
       wp_apply (wp_bytes_to_string _ (encodeReg (regOf es)) DFrac.discard) $$ [$Hs2] as -
       wp_apply wp_Mutex_Lock $$ [$Hlock] as ⟨Hlocked, Hinv⟩
       unfold storeInv fsmOwn
-      icases Hinv with ⟨%es0, #Hpre0, #Hflb0, Halb2, Hpres, Hval, Hidx, %Hes0⟩
+      icases Hinv with ⟨%es0, #Hpre0, #Hflb0, Halb2, Hlog, Hidx, %Hes0⟩
       ihave %Hag := monoNatAuthOwn_agree _ _ _ _ _ $$ Hown Halb2
       have Hk0e : es0.length = k0 := Hag.2.symm
       subst Hk0e
@@ -230,8 +229,6 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.Restore.wp_pro
       imod mono_nat_own_update es.length Hfwd $$ Halb with ⟨Halb, #Hlb⟩
       ihave ⟨Halb, Halb2⟩ := monoNat_split _ _ $$ Halb
       wp_auto
-      rw [encodeReg_head]
-      wp_auto
       wp_apply github_com.mit_pdos.perennial.goose.model.strings.wp_string_len with %Hstlen
       have hE62 : (encodeReg (regOf es)).length < 2 ^ 63 := by
         have := sint_Z_lt sl.len; omega
@@ -239,20 +236,16 @@ theorem github_com.hashicorp.raft.examples.hraftnet.service.Store.Restore.wp_pro
           sint.Z (W64 ((encodeReg (regOf es)).length : Int)) ≤ ((encodeReg (regOf es)).length : Int) := by
         refine ⟨by word, by word, by word⟩
       have hv : List.take (sint.nat (W64 ((encodeReg (regOf es)).length : Int)) - sint.nat (W64 1))
-          (List.drop (sint.nat (W64 1)) (encodeReg (regOf es))) = (regOf es).getD [] := by
+          (List.drop (sint.nat (W64 1)) (encodeReg (regOf es))) = regOf es := by
         rw [show sint.nat (W64 1) = 1 from rfl, encodeReg_tail]
         apply List.take_of_length_le
         have : sint.nat (W64 ((encodeReg (regOf es)).length : Int)) = (encodeReg (regOf es)).length := by word
-        rw [this, ← encodeReg_tail, List.length_drop]; exact Nat.le_refl _
+        rw [this]; simp [encodeReg]
       simp only [hc, _root_.and_self, ↓reduceIte]
       wp_auto
       rw [show sint.nat (W64 1) = 1 from rfl] at hv
       rw [hv]
-      have hpres : decide ((if (regOf es).isSome = true then W8 49 else W8 48) = W8 49) =
-          (regOf es).isSome := by
-        cases (regOf es).isSome <;> decide
-      rw [hpres]
-      wp_apply wp_Mutex_Unlock $$ [$Hlock $Hlocked Halb2 Hpres Hval Hidx]
+      wp_apply wp_Mutex_Unlock $$ [$Hlock $Hlocked Halb2 Hlog Hidx]
       · inext; iexists es; iframe; iframe #; ipureintro; exact ⟨Hes62, Hlast⟩
       try wp_auto
       iapply HΦ

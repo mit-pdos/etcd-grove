@@ -1,8 +1,8 @@
 /-
 Ported from dsverify-lab examples/vr/proof/VsrProof/Proof/events/SetFrameDecoder.lean (lab master
 915f964; notes/dsv-vr.md): the hub's `events.SetFrameDecoder.spec` is the package proof's
-`pkg/events/SetFrameDecoder.lean` (`wp_SetFrameDecoder`, what `vsrwire`'s generated `Init.lean`
-calls): the hook's lock is events' package fact.
+`pkg/events/SetFrameDecoder.lean` (`wp_SetFrameDecoder`, the instance of the class
+`SetFrameDecoderHyp` that `vsrwire`'s generated `Init.lean` takes): the hook's lock is events' package fact.
 -/
 module
 

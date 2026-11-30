@@ -66,7 +66,7 @@ theorem image.applySnapshot.wp_proof
     iunfold ownImage
     iexists hsp, sp0, es
     iframe # ∗
-    ipureintro; exact Hwf
+    ipureintro; exact ⟨Hwf, Hnn⟩
   have Hst : ¬ imgSnapStale I sv := fun h => Hif (by have := h.2; word)
   all_goals
     wp_apply wp_Clone.1 sp dq sv $$ [$Hsv] as %sp' ⟨Hsv, Hsn⟩
@@ -89,7 +89,7 @@ theorem image.applySnapshot.wp_proof
     iframe # ∗
     isplitl []
     · iapply entsPts_nil
-    ipureintro; simp only [List.length_nil, Nat.add_zero]; word
+    ipureintro; refine ⟨?_, Hnn⟩; simp only [List.length_nil, Nat.add_zero]; word
 
 end proof
 

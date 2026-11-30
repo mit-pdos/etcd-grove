@@ -713,7 +713,7 @@ private theorem ownRaftGhost_step_stale (γ : RaftNames) (id : w64) (s : PState)
     · iapply outbox_add γ id s _ V πc (.ack s.term s.commit) s.outbox trivial
         (by intro h; cases h) (by intro h; cases h) $$ Hout
     · iapply (outMsgOk_pend γ id (psendMsgs (padoptLeader s m.src) _) _ _ _
-        (fun _ => OutPend_follower _ _ _ rfl) (by intro h; cases h))
+        (fun _ => OutPend_follower _ _ _ rfl) (by first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl)))
       rw [Hsnoc]
       imodintro
       iintro #Hf
@@ -970,7 +970,7 @@ theorem ownRaftGhost_step_win_reg (γ : RaftNames) (c : CfgM) (id : w64) (s : PS
     icases Henv with (%HC | ⟨%Hdyn, %fpR, %aR, %MR, %HR, #HrR, #HMR⟩)
     · ipureintro; intro h; exact absurd HC.2.2 h
     · icases FullOk_unique γ s.base fpR fp HR.1 Hfull.1 $$ HrR Hfrecs with %Heq
-      ipureintro; intro _; rw [← Heq]; exact HR.2.1
+      ipureintro; intro _; rw [← Heq]; exact HR.2.1 (by rw [Hrole]; decide)
   -- the configuration of the winner's campaign prefix, at its commit index
   ihave #HcfgI : iprop(∃ M, ⌜CfgAt γ M ((fp ++ s.log).take (uint.Z s.commit).toNat) c⌝ ∗
       decLb γ M) $$ []
@@ -1491,7 +1491,7 @@ theorem ownRaftGhost_step_win_reg (γ : RaftNames) (c : CfgM) (id : w64) (s : PS
         (fun h => absurd h HnoPend) $$ Hout
     iapply outbox_app $$ [] []
     · iapply (BigSepL.bigSepL_singleton (Φ := fun _ m => outMsgOk (GF := GF) γ id _ _ _ m)).2
-      iapply outMsgOk_self γ id _ _ _ _ rfl (by intro h; cases h)
+      iapply outMsgOk_self γ id _ _ _ _ rfl (by first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl))
       rw [Hsnoc]
       imodintro
       iintro #Hf
@@ -1707,7 +1707,7 @@ theorem ownRaftGhost_step_send_apps (γ : RaftNames) (c : CfgM) (id : w64) (s : 
     icases Henv with (%HC | ⟨%Hdyn, %fpR, %aR, %MR, %HR, #HrR, #HMR⟩)
     · ipureintro; intro h; exact absurd HC.2.2 h
     · icases FullOk_unique γ s.base fpR fp HR.1 Hfp.1 $$ HrR Hfrp with %Heq
-      ipureintro; intro _; rw [← Heq]; exact HR.2.1
+      ipureintro; intro _; rw [← Heq]; exact HR.2.1 (by rw [Hrole]; decide)
   imodintro
   iapply ownRaftGhost_intro γ id _ γs V πc kl Hsname Hidnz Hmode Hfresh $$ Hslot Hvirt Hpend [] [] [] [] [Hlg] [] [] [] [Hlcm] [Hrd]
   · ipureintro; exact Hhist
@@ -1738,7 +1738,8 @@ theorem ownRaftGhost_step_prop_forward (γ : RaftNames) (id : w64) (s : PState) 
     ⊢ isMessage (GF := GF) γ m -∗ msgTks γ m -∗ ownRaftGhost γ id s md ==∗
       ownRaftGhost γ id
         (psendMsgs s
-           [Msg.mkV .propose id s.lead (W64 0) m.reject
+           -- (2026-11-28, #44; until then from `id`) from the proposer, `id` if unset (`send`)
+           [Msg.mkV .propose (if m.src = W64 0 then id else m.src) s.lead (W64 0) m.reject
               m.index m.logterm m.commit m.rejecthint
               m.entries [] m.ctx]) md := by
   iintro #Hm Htk Hown
@@ -3022,7 +3023,7 @@ theorem ownRaftGhost_step_app_accept (γ : RaftNames) (id : w64) (s : PState) (m
     iapply outbox_snoc $$ [] []
     · iapply outbox_add_eq γ id s _ V πc (.ack s.term lastnewi) _ (by rfl) trivial
         (by role_tac) (by role_tac) $$ Hout
-    iapply (outMsgOk_pend γ id (psendMsgs _ _) _ _ _ (fun _ => OutPend_follower _ _ _ rfl) (by intro h; cases h))
+    iapply (outMsgOk_pend γ id (psendMsgs _ _) _ _ _ (fun _ => OutPend_follower _ _ _ rfl) (by first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl)))
     rw [Hsnoc]
     imodintro
     iintro #Hf
@@ -3565,7 +3566,7 @@ theorem ownRaftGhost_step_propose (γ : RaftNames) (id : w64) (s : PState)
     iapply outbox_snoc $$ [] []
     · iapply outbox_add_eq γ id s _ V πc (.ack s.term (plastIndex (pappend s nw))) _ (by rfl) trivial
         (by role_tac) (by role_tac) $$ Hout
-    iapply outMsgOk_self γ id _ _ _ _ rfl (by intro h; cases h)
+    iapply outMsgOk_self γ id _ _ _ _ rfl (by first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl))
     rw [Hsnoc]
     imodintro
     iintro #Hf
@@ -3699,7 +3700,7 @@ theorem ownRaftGhost_step_snap_fastfwd (γ : RaftNames) (id : w64) (s : PState) 
     iapply outbox_snoc $$ [] []
     · iapply outbox_add_eq γ id s _ V πc (.ack s.term m.index) _ (by rfl) trivial
         (by role_tac) (by role_tac) $$ Hout
-    iapply (outMsgOk_pend γ id (psendMsgs _ _) _ _ _ (fun _ => OutPend_follower _ _ _ rfl) (by intro h; cases h))
+    iapply (outMsgOk_pend γ id (psendMsgs _ _) _ _ _ (fun _ => OutPend_follower _ _ _ rfl) (by first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl)))
     rw [Hsnoc]
     imodintro
     iintro #Hf
@@ -3925,7 +3926,7 @@ theorem ownRaftGhost_step_snap_restore (γ : RaftNames) (id : w64) (s : PState) 
     iapply outbox_snoc $$ [] []
     · iapply outbox_add_eq γ id s _ V πc (.ack s.term m.index) _ (by rfl) trivial
         (by role_tac) (by role_tac) $$ Hout
-    iapply (outMsgOk_pend γ id (psendMsgs _ _) _ _ _ (fun _ => OutPend_follower _ _ _ rfl) (by intro h; cases h))
+    iapply (outMsgOk_pend γ id (psendMsgs _ _) _ _ _ (fun _ => OutPend_follower _ _ _ rfl) (by first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl)))
     rw [Hsnoc]
     imodintro
     iintro #Hf
@@ -5049,7 +5050,7 @@ theorem ownRaftGhost_step_grantVote (γ : RaftNames) (id : w64) (m : Msg) (s : P
     · rw [psendMsgs_outbox]
       iapply outbox_snoc $$ [] []
       · iapply outbox_re γ id s _ πc _ _ (by role_tac) (by role_tac) $$ Hout
-      iapply (outMsgOk_pend γ id _ _ _ _ (by exact Hdst _ _ rfl) (by intro h; cases h))
+      iapply (outMsgOk_pend γ id _ _ _ _ (by exact Hdst _ _ rfl) (by first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl)))
       imodintro
       iintro #Hf
       unfold durFrags
@@ -5118,7 +5119,7 @@ theorem ownRaftGhost_step_grantVote (γ : RaftNames) (id : w64) (m : Msg) (s : P
       iapply outbox_snoc $$ [] []
       · iapply outbox_add_eq γ id s _ V πc (.vote s.term m.src kl.isSome Fv) _ (by rfl) Hfree
           (by role_tac) (by role_tac) $$ Hout
-      iapply (outMsgOk_pend γ id _ _ _ _ (by exact Hdst _ _ rfl) (by intro h; cases h))
+      iapply (outMsgOk_pend γ id _ _ _ _ (by exact Hdst _ _ rfl) (by first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl)))
       imodintro
       iintro #Hf
       unfold durFrags
@@ -5395,12 +5396,13 @@ theorem ownRaftGhost_step_zeroAck (γ : RaftNames) (id : w64) (s : PState) (dst 
 
 variable [CrashGS GF] in
 /-- `Step.campaign` (extracted from `ownRaftGhost_stepC` on 2026-10-14, stage B5, with the step's
-environment `dynEnv`, whose dynamic part gives the campaign's I1; it also returns the campaign
-record of the full log at the commit index, which the dynamic refinement keeps for a candidate). -/
+environment `dynEnv`; it also returns the campaign record of the full log at the commit index, which
+the dynamic refinement keeps for a candidate). (2026-11-29, #64) The campaign's I1 is `campI1`, from
+the campaign guard: `dynEnv` gives none at a follower. -/
 theorem ownRaftGhost_step_campaign (γ : RaftNames) (c : CfgM) (id : w64) (s : PState)
     (peers : List w64) (cl : List w8) (Hrole : s.role ≠ .leader) (Hin : id ∈ c.voters)
     (Hnw : uint.Z s.term + 1 < 2 ^ 64) (Hperm : peers ≡ₚ elements (c.voters \ {[id]})) :
-    ⊢ dynEnv γ id c s -∗
+    ⊢ dynEnv γ id c s -∗ campI1 γ s -∗
       ([∗list] m ∈ ([] : List Msg), isMessage (GF := GF) γ m) -∗ rdCred γ (rdCount ([] : List Msg)) -∗
       ownRaftGhost γ id s md ={⊤ \ ↑(raftRegN γ)}=∗
       ownRaftGhost γ id (psendMsgs (pbecomeCandidate id s)
@@ -5416,7 +5418,7 @@ theorem ownRaftGhost_step_campaign (γ : RaftNames) (c : CfgM) (id : w64) (s : P
   have Hpo : propsOf ([Msg.plain .voteResp id id (pbecomeCandidate id s).term false] ++
       List.map (fun dst => pvoteReq id dst (pbecomeCandidate id s).term (plogLast s.base s.log) cl)
         peers) = [] := propsOf_eq_nil _ (by simp [pvoteReq, Msg.plain])
-  iintro #Henv _ - Hown
+  iintro #Henv #HcI1 _ - Hown
   iunfold ownRaftGhost at Hown
   icases Hown with ⟨%γs, %V, %πc, %kl, H⟩
   iNamed H
@@ -5444,9 +5446,9 @@ theorem ownRaftGhost_step_campaign (γ : RaftNames) (c : CfgM) (id : w64) (s : P
       dynOn γ (campDyn γ id (s.term + W64 1) F)) $$ []
   · imodintro
     iintro #HcK
-    iunfold dynEnv at Henv
-    icases Henv with (%HC | ⟨%Hdyn, %fpR, %aR, %MR, %HR, #HrR, #HMR⟩)
-    · iapply dynOn_static γ _ HC.2.2
+    iunfold campI1 at HcI1
+    icases HcI1 with (%HC | ⟨%fpR, %HR, #HrR⟩)
+    · iapply dynOn_static γ _ HC
     · unfold dynOn; iright
       icases FullOk_unique γ s.base fpR fp0 HR.1 HF0.1 $$ HrR Hfr0 with %Heq
       subst Heq
@@ -5454,13 +5456,13 @@ theorem ownRaftGhost_step_campaign (γ : RaftNames) (c : CfgM) (id : w64) (s : P
       iexists s.commit, s.term
       iframe HcK HrF Hcm0
       ipureintro
-      refine ⟨by word, by rw [HF0.2]; exact HR.2.1, HF.1⟩
+      refine ⟨by word, by rw [HF0.2]; exact HR.2, HF.1⟩
   -- the self-vote's justification, given the campaign record
   ihave #Hjv : promJust γ id ((virt V πc).add (.camp (s.term + W64 1) F s.commit))
       (.vote (s.term + W64 1) id false F) $$ []
-  · unfold promJust promNeed durFrags
+  · unfold promJust promNeed campFrags
     imodintro
-    iintro ⟨-, -, #Hcs, -⟩
+    iintro #Hcs
     ihave #HcF := BigSepM.bigSepM_lookup (Φ := fun (t : w64) (x : List EntryM × w64) =>
       campFrag (GF := GF) γ id t x)
       (GMap.lookup_insert_eq (virt V πc).camps (s.term + W64 1) (F, s.commit)) $$ Hcs
@@ -5510,7 +5512,7 @@ theorem ownRaftGhost_step_campaign (γ : RaftNames) (c : CfgM) (id : w64) (s : P
     · iapply outbox_mono γ id s _ πc _ _ _ _ HLe (fun _ => HOP) $$ Hout
     iapply outbox_app $$ [] []
     · iapply (BigSepL.bigSepL_singleton (Φ := fun _ m => outMsgOk (GF := GF) γ id _ _ _ m)).2
-      iapply outMsgOk_self γ id _ _ _ _ rfl (by intro h; cases h)
+      iapply outMsgOk_self γ id _ _ _ _ rfl (by first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl))
       imodintro
       iintro #Hf
       rw [Happ]
@@ -5526,7 +5528,7 @@ theorem ownRaftGhost_step_campaign (γ : RaftNames) (c : CfgM) (id : w64) (s : P
       | none => rw [Hd] at Hk; cases Hk
       | some dst =>
         rw [Hd] at Hk; cases Hk
-        iapply outMsgOk_pend γ id _ _ _ _ (fun _ => HOP) (by intro h; cases h)
+        iapply outMsgOk_pend γ id _ _ _ _ (fun _ => HOP) (by first | exact Or.inl rfl | exact Or.inr (Or.inl rfl) | exact Or.inr (Or.inr rfl))
         imodintro
         iintro #Hf
         rw [Happ]
@@ -5748,9 +5750,10 @@ theorem ownRaftGhost_stepC_in (γ : RaftNames) (c : CfgM) (HC : CfgStatic γ c) 
     exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_higherTerm γ id m s Hlt Hto Hfl))))
   | campaign s peers cl Hrole Hin Hnw Hperm =>
     iintro Hnc #Hrc Hregs Hr Hc - Hown
-    imod ownRaftGhost_step_campaign γ c id s peers cl Hrole Hin Hnw Hperm $$ [] Hr Hc Hown
+    imod ownRaftGhost_step_campaign γ c id s peers cl Hrole Hin Hnw Hperm $$ [] [] Hr Hc Hown
       with Hown
     · iapply dynEnv_static γ id c s HC
+    · iapply campI1_static γ s HC.2.2
     imodintro; iframe Hnc Hregs Hown
   | grantVote m s Hty Hto Hfrom Hterm Hcan Hutd =>
     exact nc_frame (tks_drop (rcpt_frame (regs_frame γ (ownRaftGhost_step_grantVote γ id m s Hty Hto Hfrom Hterm Hcan Hutd))))

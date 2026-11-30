@@ -49,8 +49,8 @@ abbrev EtcdServer.DeleteRange.spec : Prop :=
   {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); srvLeadTimeReader s ∗ E.RD ∗
       ((⌜err = GoInterface.nil⌝ ∗ ∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel) (op' : OpFull)
           (x x' : apply.ApplyKV) (o : apply.Outcome) (skip : Bool),
-          ⌜irrWireOf (apply.withHeader (irrDeleteRange op) hm) rq' ∧ rq'.deleteRange = some op' ∧
-            (irrNoZeroEnd (irrDeleteRange op) → op' = op) ∧
+          ⌜rq' = apply.withHeader (irrDeleteRange op) hm ∧ rq'.deleteRange = some op' ∧
+            op' = op ∧
             apply.applyStep rq' true x x' (.dispatched o skip) ∧ (∃ log', o = .applied log' false) ∧
             F <+: x.log⌝ ∗
           apply.deleteOutcomeIs x.log op' resp GoInterface.nil o ∗
@@ -59,10 +59,10 @@ abbrev EtcdServer.DeleteRange.spec : Prop :=
           E.Nx x'.log ∗
           ⧖ (mvcc.logCh x'.log) ∗ ⌜mvcc.LogWf' x'.log ∧ x'.log.length + 3 ≤ 2 ^ 63⌝ ∗
           (∃ lt, ⌜E.authOn = false ∨ ρ.kv.lm = .none → lt = []⌝ ∗ Q (kvStateOf x.log lt)) ∗ hdrBoundM E.authOn s E tok hm ∗
-          □ (⌜E.authOn = true⌝ → ∃ L, ⌜grantedAt ρ.kv srvAuthSt0 rq' L⌝ ∗ pubAfterM true E ρ rq' L)) ∨
+          □ (⌜E.authOn = true⌝ → ∃ L, ⌜grantedAt ρ.kv rq' L⌝ ∗ pubAfterM true E ρ rq' L)) ∨
        (⌜resp = null ∧ err ≠ GoInterface.nil⌝ ∗ applyErrIs err ∗
          ((∃ (hm : apply.HeaderModel) (rq' : apply.IRRModel),
-            ⌜irrWireOf (apply.withHeader (irrDeleteRange op) hm) rq'⌝ ∗ appliedErr E rq' F err ∗
+            ⌜rq' = apply.withHeader (irrDeleteRange op) hm⌝ ∗ appliedErr E rq' F err ∗
             hdrBoundM E.authOn s E tok hm) ∨
           srvMaybeDeposited ρ (irrDeleteRange op)))) }}
 

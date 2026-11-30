@@ -38,6 +38,15 @@ addConfig: configEqual
 appendHist: histLen
 advance: appendHist
 histOf: appendHist
+mix:
+strHash: mix
+storeHash: mix strHash
+pendEqual: inputEqual
+histHashes__intern: storeHash storeEqual
+histHashes__canonLocked: histHashes__intern
+histHashes__canonical: histHashes__canonLocked
+histHashes__skipTo: histHashes__canonLocked histHashes__intern histLen
+cfgSet__add: histHashes__canonical storeHash storeEqual pendEqual
 histAt:
 closure: addConfig mstep removeAt advance
 # (stage 7e-3) the model's list: `mlist`, over the store's list helpers (`@`) and the driver's
@@ -94,6 +103,29 @@ encodeV0: encodeWith
 encodeItems: encodeObj rvBytes
 getField:
 decodeObj: getField
+# (K9 step 2) where a pending write lands: `shows`
+decodeItemRVs: parseRV decodeObj
+rvOfMsg: parseRV
+# (K9 step 4) the revisions a history records: `HistoryRevs`
+HistoryRevs: parseRV rvOfMsg decodeWEvents decodeItemRVs =_root_.Perennial.slices.wp_Sort
+# (K9 step 5) the distributed driver's check of the shared store's history (`examples/k8s/dist`)
+CheckShared: Seeded__SharedModel CheckOperationsTimeout
+PastRead: parseRV pastRead
+PinnedRead:
+Seeded__Floor:
+Seeded__NoForeign: isWrite HistoryRevs
+SeededAt: splitKey setItem
+# (K8-8) the wrappers `RunStore` calls (`export.go`)
+FailureFree: failureFree
+Seeded__RealCheck: realCheck
+Seeded__NewCache: newWCache
+AcceptAll:
+shows: decodeWEvents decodeItemRVs
+target: decodeWEvents parseRV pastRead
+bound: parseRV pastRead isWrite
+landings: shows =_root_.Perennial.sort.wp_Search
+settle: cfgSet__add mstep removeAt landings histHashes__skipTo advance
+Seeded__SharedModel: histOf histHashes__canonical histHashes__skipTo target bound stepIdx settle cfgSet__add storeEqual pendEqual
 # apimachinery's runtime, with bodies (stage 6c): what the driver's contract rests on (the trust
 # boundary: `bytes.Buffer`'s and `reflect`'s specs, and `conversion.EnforcePtr`)
 Buffer__Bytes: =_root_.Perennial.bytes.Buffer.wp_Bytes
@@ -120,9 +152,9 @@ identity__TransformToStorage:
 newObj:
 #
 # the calls to the store (`call`, over the store's, `@`), `Apply`, the generator and `Check`
-etcd3_store__Create: @
-etcd3_store__Delete: @
-etcd3_store__GuaranteedUpdate: @
+etcd3_store__CreateG: @
+etcd3_store__DeleteG: @
+etcd3_store__GuaranteedUpdateG: @
 etcd3_store__Get: @
 # (stage 7e-4) the decided pending hypothesis: the client's List (7e-1's), which the store's
 # GetList result takes
@@ -138,7 +170,11 @@ errOut: IsTooLargeResourceVersion
 listOut: encodeItems
 preconditions:
 cachedObj:
-etcd3_call: errOut objOut storeKey splitKey preconditions validateFor cachedObj tryUpdateFor etcd3_store__Create etcd3_store__Delete etcd3_store__GuaranteedUpdate etcd3_store__Get listOptions listOut etcd3_store__GetList SelectionPredicate__Matches SelectionPredicate__Empty labelSel__Matches labelSel__Empty fieldSel__Matches fieldSel__Empty getAttrs meta_GetItemsPtr reflect_MakeSlice reflect_Copy reflect_Append decoder__DecodeListItem versioner__UpdateList
+# (K8-59) `call`'s one proof is `call+G`'s (`call.specG`, over any update families); `call.spec` (in process)
+# and `callD.spec` (the shared KV) are its instances (`call.wp_proof`, `callD.wp_proof`)
+etcd3_call: etcd3_call+G
+etcd3_call+G: errOut objOut storeKey splitKey preconditions validateFor cachedObj tryUpdateFor etcd3_store__CreateG etcd3_store__DeleteG etcd3_store__GuaranteedUpdateG etcd3_store__Get listOptions listOut etcd3_store__GetList SelectionPredicate__Matches SelectionPredicate__Empty labelSel__Matches labelSel__Empty fieldSel__Matches fieldSel__Empty getAttrs meta_GetItemsPtr reflect_MakeSlice reflect_Copy reflect_Append decoder__DecodeListItem versioner__UpdateList
+etcd3_callD: etcd3_call+G
 newCache:
 # (7f-6 stage E) the cache with the watchers' map, the watchers' cache reads and writes
 newWCache:
@@ -148,6 +184,7 @@ cache__getW:
 cache__putW:
 objOf:
 etcd3_Apply: etcd3_call cache__put objOf runWatch cache__putW
+Record: decodeWEvents lastObj cache__putW objOf cache__put
 workloadKeys:
 workloadVals:
 pick:
@@ -163,9 +200,9 @@ genFrom: workloadKeys workloadVals workloadNodes workloadApps pick uidOf withPre
 genWatchFrom: pick rvBytes rvString workloadKeys splitKey workloadNodes storeKey workloadApps parseRV floored
 genWatch: genWatchFrom
 etcd3_Gen: cache__get cache__getW genFrom genWatch
-RunLin2: @
+RunLin2+Chk: @
 CounterClock: @
-etcd3_Check: RunLin2 CounterClock etcd3_Model newWCache etcd3_Gen etcd3_Apply failureFree realCheck
+etcd3_Check: RunLin2+Chk CounterClock etcd3_Model newWCache etcd3_Gen etcd3_Apply failureFree realCheck
 #
 # the seeding and `Main` (over the shared start's, the clients' and the store's, `@`)
 # (the import tiers, 2026-11-18) the laws of linked lemmas the proof takes as hypotheses (`=`)
@@ -187,8 +224,11 @@ Obj__SetAnnotations:
 meta_Accessor:
 AnnotateInitialEventsEndBookmark: meta_Accessor
 newStore: seed noStreaming watchList etcd3_New NewDefaultLeaseManagerConfig newObj runtime_Encode codec__Encode versioner__UpdateObject versioner__PrepareObjectForStorage versioner__ObjectResourceVersion versioner__ParseResourceVersion identity__TransformFromStorage identity__TransformToStorage decoder__Decode SetZeroValue Obj__GetUID Obj__GetResourceVersion runtime_Decode codec__Decode AnnotateInitialEventsEndBookmark Obj__GetAnnotations Obj__SetAnnotations =k8s.inProcEtcd_laws_law_holds
+# (k8s-dist K8-7) an API server's store (`NewStoreOnly`): `newStore` without the seed, at the client's contract
+NewStoreOnly: noStreaming watchList etcd3_New NewDefaultLeaseManagerConfig newObj runtime_Encode codec__Encode versioner__UpdateObject versioner__PrepareObjectForStorage versioner__ObjectResourceVersion versioner__ParseResourceVersion identity__TransformFromStorage identity__TransformToStorage decoder__Decode SetZeroValue Obj__GetUID Obj__GetResourceVersion runtime_Decode codec__Decode AnnotateInitialEventsEndBookmark Obj__GetAnnotations Obj__SetAnnotations
 context_ErrAny: @
-etcd3_Main: zap_NewNop etcdstart_StartServer etcdstart_Serve kubernetes_New newStore context_ErrAny etcd3_Check =mvcc.api.mvccApi_names_nonempty_law_holds =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds =_root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof
+v3_watcher__Watch: @
+etcd3_Main: zap_NewNop etcdstart_StartServer etcdstart_Serve kubernetes_New newStore context_ErrAny v3_watcher__Watch etcd3_Check =mvcc.api.mvccApi_names_nonempty_law_holds =mvcc.api.mvccApi_persistent_law_holds =mvcc.api.mvccApi_mvccState_reachable_law_holds =_root_.Perennial.EtcdGrove.proto.MarshalBootConfChange.wp_proof
 # (7f-6 stage D) the watch run (`watch.go`): `runWatch`, `watchEvents` over the store's `Watch`,
 # `consume` (the select loop), and their pure helpers; `Apply` calls `runWatch` (stage E)
 toWEvent:
@@ -199,6 +239,9 @@ consume: toWEvent =_root_.Perennial.time.wp_NewTimer =_root_.Perennial.time.wp_A
 etcd3_store__Watch: @
 watchEvents: etcd3_store__Watch watchOptions consume SelectionPredicate__Matches SelectionPredicate__Empty labelSel__Matches labelSel__Empty fieldSel__Matches fieldSel__Empty getAttrs
 runWatch: watchEvents lastObj encodeWEvents =_root_.Perennial.time.wp_Now =_root_.Perennial.time.wp_Since =_root_.Perennial.time.wp_Sleep
+# (K8-22) the watch arm on the shared KV (`runWatch` at the dist read update `watchQD`), and `Serve`
+etcd3_runWatchD: runWatch
+etcd3_Serve: etcd3_callD etcd3_runWatchD
 #
 # (k8s 7g) the maintainers' checker (`correctness`, `examples/k8s/etcd3/correctness`) and `realCheck`
 # (`realcheck.go`), which `Check` runs on a failure-free `Ok` history; the storage and apimachinery
@@ -230,6 +273,7 @@ SuggestsClientDelay: errors_AsNoMatch
 meta_ListAccessor:
 errors_IsTooManyRequests: errors_reasonAndCodeForError
 CheckOperationsVerbose: @
+CheckOperationsTimeout: @
 LinearizationInfo__PartialLinearizations: @
 correctness_checkKey: PrepareKey
 correctness_keyInScope: TrimSuffix
@@ -280,3 +324,12 @@ initialModel: correctness_NewEmptyModel storeKey
 toPorcupineModel: correctness_Model__Clone correctness_Model__Step correctness_Model__Equal
 etcd3_orderByLinearization:
 realCheck: realRequest realEvents watchOptions initialModel toPorcupineModel etcd3_orderByLinearization CheckOperationsVerbose LinearizationInfo__PartialLinearizations correctness_NewReplay correctness_Replay__Validate correctness_NewWatchValidator correctness_WatchValidator__ValidateWatch
+# (K9 step 3) the indexed watch check (`export.go`): `viewFrom`, `hview.at`, the `*Idx` checks
+viewFrom: histLen
+hview__at: histAt
+wantEventsIdx: changeAt toEvent viewFrom hview__at storeKey keyInScope
+reliableOkIdx: eventsEqual evRange reliableLo wantEventsIdx nonBookmarks
+initialPrefixOkIdx: initialEvents viewFrom hview__at eventsEqual
+watchListOkIdx: firstBookmark initialPrefixOkIdx histAt initialEvents eventsEqual reliableOkIdx
+watchOkIdx: decodeWEvents checkedEvents bookmarksOk parseRV watchListOkIdx reliableOkIdx
+stepIdx: step watchOkIdx

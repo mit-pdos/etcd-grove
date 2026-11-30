@@ -1098,7 +1098,7 @@ theorem wp_rn_raft_Step_prop (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG
     (by msg_ne') (by msg_ne')
     (by msg_ne') (by msg_ne')
     (by msg_ne')
-    (fun _ => ⟨Hterm, .inr Hfr⟩) (by msg_ne') (by msg_ne') (by msg_ne') (by msg_ne')
+    (fun _ => Hterm) (by msg_ne') (by msg_ne') (by msg_ne') (by msg_ne')
     (RestMsgOk.of_ne ⟨by msg_ne', by msg_ne', by msg_ne', by msg_ne', by msg_ne'⟩) Hwf
     (GMode.Pre.of_facts Hpf (by msg_ne') (by msg_ne')) (fun h => absurd h (by msg_ne'))
     (by tr_none) $$ [$Hphys $Hghost $Hlc Hmin Htk Hcr]
@@ -1500,7 +1500,7 @@ theorem wp_applyConf_dyn
   have Hnc : s.role ≠ .candidate := by
     intro hc
     have hc' : (rOf s g).p.role = .candidate := by simp [rOf, toPState, hc, proleRole]
-    obtain ⟨-, Hn⟩ := HI.cand hc'
+    obtain ⟨-, Hn, -⟩ := HI.cand hc'
     have Hac := HI.applied_cidx
     exact Hn k e (Nat.le_trans Hac Hk1) Hkc Hfull_k Hconf
   -- (2026-10-25, T-M M2b) no pre-candidate either: its campaign guard has no conf entry past
@@ -1508,7 +1508,7 @@ theorem wp_applyConf_dyn
   have Hnpc : s.role ≠ .preCandidate := by
     intro hp
     have Hg : PreGuardF fp s := by have := Hpf.1; rw [hm] at this; exact this
-    obtain ⟨-, Hn⟩ := Hg HI.full.1 hp
+    obtain ⟨-, Hn, -⟩ := Hg HI.full.1 hp
     have Hac := HI.applied_cidx
     exact Hn k e (Nat.le_trans Hac Hk1) Hkc Hfull_k Hconf
   imod rdCred_zero_upd (GF := GF) γ with Hcr0

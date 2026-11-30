@@ -151,14 +151,16 @@ instance campDyn_timeless (γ : RaftNames) (c T : w64) (F : List EntryM) :
 /-- What the rules that read the configuration need of the node's reconfiguration state
 (2026-10-14, stage B5), at the configuration `c` of the step: static, `c` is the ghost state's;
 dynamic, the full log's prefix `fpR` (with records, so the ghost state's), I1 of the full log at the
-commit index, a configuration index `a ≤ commit` whose prefix's configuration is `c` (`CfgAt`), at
+commit index at a candidate or a leader (2026-11-29, #64: until then at every role; a follower
+restarted at a lost commit index may hold two conf entries above it, and the campaign takes I1 from
+its guard instead, `campI1`), a configuration index `a ≤ commit` whose prefix's configuration is `c` (`CfgAt`), at
 a leader at most one conf entry at or past `a` (I3), at a candidate `a` is the commit index (I2).
 (2026-10-31, durability R5: no longer a candidate's campaign record, which may be pending; `win`
 takes it from its quorum's votes.) The dynamic refinement
 (`RefinementDyn.lean`) supplies it from `RInv`. -/
 def dynEnv (γ : RaftNames) (id : w64) (c : CfgM) (s : PState) : IProp GF :=
   iprop(⌜CfgStatic γ c⌝ ∨ (⌜γ.reDyn ≠ none⌝ ∗ ∃ (fpR : List EntryM) (a : w64) (M : DecMap),
-    ⌜FullOk s.base fpR ∧ ConfI1 (fpR ++ s.log) (uint.Z s.commit).toNat ∧
+    ⌜FullOk s.base fpR ∧ (s.role ≠ .follower → ConfI1 (fpR ++ s.log) (uint.Z s.commit).toNat) ∧
       uint.Z a ≤ uint.Z s.commit ∧ CfgAt γ M ((fpR ++ s.log).take (uint.Z a).toNat) c ∧
       (s.role = .leader → confCount ((fpR ++ s.log).drop (uint.Z a).toNat) ≤ 1) ∧
       (s.role = .candidate → a = s.commit)⌝ ∗
@@ -172,6 +174,22 @@ instance dynEnv_persistent (γ : RaftNames) (id : w64) (c : CfgM) (s : PState) :
 theorem dynEnv_static (γ : RaftNames) (id : w64) (c : CfgM) (s : PState) (HC : CfgStatic γ c) :
     ⊢ dynEnv (GF := GF) γ id c s := by
   unfold dynEnv; ileft; ipureintro; exact HC
+
+/-- (2026-11-29, #64) **I1 at a campaign**, which `dynEnv` no longer gives a follower: statically
+nothing; dynamically, I1 of the full log at the commit index, over the full prefix with records. The
+dynamic refinement supplies it from the campaign guard (`StepR.campaign`: at most one conf entry past
+`applied`, the upstream stale-configuration fix's), where a follower restarted at a lost commit
+index has no I1 of its own. -/
+def campI1 (γ : RaftNames) (s : PState) : IProp GF :=
+  iprop(⌜γ.reDyn = none⌝ ∨ ∃ (fpR : List EntryM),
+    ⌜FullOk s.base fpR ∧ ConfI1 (fpR ++ s.log) (uint.Z s.commit).toNat⌝ ∗ logRecs γ base0 fpR)
+
+instance campI1_persistent (γ : RaftNames) (s : PState) : Persistent (campI1 (GF := GF) γ s) := by
+  unfold campI1; infer_instance
+
+theorem campI1_static (γ : RaftNames) (s : PState) (h : γ.reDyn = none) :
+    ⊢ campI1 (GF := GF) γ s := by
+  unfold campI1; ileft; ipureintro; exact h
 
 /-! ### Messages -/
 
@@ -2764,11 +2782,29 @@ instance promNeed_persistent (γ : RaftNames) (id : w64) (W : DurMaps) (p : Prom
     Persistent (promNeed (GF := GF) γ id W p) := by
   cases p <;> unfold promNeed <;> infer_instance
 
-/-- A pending promise's justification, captured at `Step` (persistent): given the fragments of the
-maps before it -- entered by the time it is (a self-vote's campaign record, say) -- what minting
-it needs. -/
+/-- (2026-11-30, #66/#67 S0) The campaign records' fragments of the maps `W` (`durFrags`' third
+part): all a pending promise's justification reads of the maps before it (`promJust`). -/
+def campFrags (γ : RaftNames) (id : w64) (W : DurMaps) : IProp GF :=
+  iprop([∗map] t ↦ x ∈ W.camps, campFrag γ id t x)
+
+instance campFrags_persistent (γ : RaftNames) (id : w64) (W : DurMaps) :
+    Persistent (campFrags (GF := GF) γ id W) := by
+  unfold campFrags; infer_instance
+
+/-- The campaign records' fragments, of the maps' fragments. -/
+theorem durFrags_campFrags (γ : RaftNames) (id : w64) (W : DurMaps) :
+    durFrags (GF := GF) γ id W ⊢ campFrags γ id W := by
+  unfold durFrags campFrags
+  iintro ⟨-, -, #Hc, -⟩
+  iexact Hc
+
+/-- A pending promise's justification, captured at `Step` (persistent): given the campaign records
+of the maps before it -- entered by the time it is (a self-vote's campaign record) -- what minting
+it needs. (2026-11-30, #66/#67 S0: of the campaign records only, `campFrags`, until then of all the
+maps' fragments: a restart from a durable state whose vote is pending mints the vote and the
+campaign records before it, not the batch's acknowledgements, `durPersR`.) -/
 def promJust (γ : RaftNames) (id : w64) (W : DurMaps) (p : Prom) : IProp GF :=
-  iprop(□ (durFrags γ id W -∗ promNeed γ id W p))
+  iprop(□ (campFrags γ id W -∗ promNeed γ id W p))
 
 instance promJust_persistent (γ : RaftNames) (id : w64) (W : DurMaps) (p : Prom) :
     Persistent (promJust (GF := GF) γ id W p) := by
@@ -2801,8 +2837,18 @@ messages need no promise of its own (`ownRaftGhost_leader_outbox`). -/
 def OutPend (id : w64) (s : PState) (πc : List Prom) : Prop :=
   s.role ≠ .leader ∧ (s.role = .candidate → ∃ F k, Prom.camp s.term F k ∈ πc)
 
+/-- (antithesis parity B2, E1) **The types whose facts may wait for the node's promises**: a vote
+request (its campaign record, `isCamp`), a granted vote (`isVote`) and an accepting acknowledgement
+(`isAcked`); every other message a node sends has its facts outright when it is sent (so an
+async `Ready` may hand it out before its write is entered). -/
+def PendTy (t : MsgType) : Prop := t = .vote ∨ t = .voteResp ∨ t = .appResp
+
+theorem PendTy.ne_snap {t : MsgType} (h : PendTy t) : t ≠ .snap := by
+  rcases h with h | h | h <;> rw [h] <;> intro e <;> cases e
+
 /-- A message in the outbox: its facts, or its facts behind the fragments of the node's virtual
-maps `W` (R7: also the queued batch's promises), the latter only as R9 allows. -/
+maps `W` (R7: also the queued batch's promises), the latter only as R9 allows and only for a
+`PendTy` type (antithesis parity B2, E1). -/
 def outMsgOk (γ : RaftNames) (id : w64) (s : PState) (πc : List Prom) (W : DurMaps)
     (m : Msg) : IProp GF :=
   iprop(isMessage γ m ∨
@@ -2811,8 +2857,8 @@ def outMsgOk (γ : RaftNames) (id : w64) (s : PState) (πc : List Prom) (W : Dur
     -- waiting ones are a follower's responses, a candidate's vote requests and a leader's
     -- self-addressed `MsgAppResp`, `outMsgOk_self`), so a snapshot's
     -- destination fact (`snapDstOk`) is the outright message's, never behind the fragments
-    -- (`outMsgOk_snapDst`)
-    ⌜m.ty ≠ .snap⌝)
+    -- (`outMsgOk_snapDst`); (antithesis parity B2, E1) of a type whose facts are promises
+    ⌜PendTy m.ty⌝)
 
 instance outMsgOk_persistent (γ : RaftNames) (id : w64) (s : PState) (πc : List Prom)
     (W : DurMaps) (m : Msg) : Persistent (outMsgOk (GF := GF) γ id s πc W m) := by
@@ -2913,7 +2959,7 @@ theorem outMsgOk_intro (γ : RaftNames) (id : w64) (s : PState) (πc : List Prom
 
 /-- A message to the node itself whose facts wait for the maps' fragments. -/
 theorem outMsgOk_self (γ : RaftNames) (id : w64) (s : PState) (πc : List Prom) (W : DurMaps)
-    (m : Msg) (Hd : m.dst = id) (Hns : m.ty ≠ .snap) :
+    (m : Msg) (Hd : m.dst = id) (Hns : PendTy m.ty) :
     □ (durFrags (GF := GF) γ id W -∗ isMessage γ m) ⊢ outMsgOk γ id s πc W m := by
   unfold outMsgOk
   iintro #H; iright
@@ -2922,7 +2968,7 @@ theorem outMsgOk_self (γ : RaftNames) (id : w64) (s : PState) (πc : List Prom)
 
 /-- A message waiting for the maps' fragments, as R9 allows. -/
 theorem outMsgOk_pend (γ : RaftNames) (id : w64) (s : PState) (πc : List Prom) (W : DurMaps)
-    (m : Msg) (Hp : m.dst ≠ id → OutPend id s πc) (Hns : m.ty ≠ .snap) :
+    (m : Msg) (Hp : m.dst ≠ id → OutPend id s πc) (Hns : PendTy m.ty) :
     □ (durFrags (GF := GF) γ id W -∗ isMessage γ m) ⊢ outMsgOk γ id s πc W m := by
   unfold outMsgOk
   iintro #H; iright
@@ -2957,7 +3003,7 @@ theorem outMsgOk_snapDst (γ : RaftNames) (id : w64) (s : PState) (πc : List Pr
   unfold outMsgOk
   iintro (#H | ⟨-, -, %Hns⟩)
   · iapply isMessage_snapDst γ m Hty $$ H
-  · exact absurd Hty Hns
+  · exact absurd Hty Hns.ne_snap
 
 theorem EvsOk_mono (T T' : w64) (W : DurMaps) :
     uint.Z T ≤ uint.Z T' → EvsOk T W → EvsOk T' W := by
@@ -3091,17 +3137,253 @@ facts (`batchOk`, carried by `pendBatch`) are relative to. -/
 abbrev RaftBatch := RaftState × DurMaps × DurMaps
 
 instance RaftState_countable : Pos.Countable RaftState :=
-  .ofInjective (fun S => Pos.Countable.encode (S.term, S.vote, S.base, S.ents, S.commit, S.wcommit))
+  .ofInjective (fun S => Pos.Countable.encode (S.term, S.vote, S.base, S.ents, S.commit))
     (by
-      rintro ⟨_, _, _, _, _, _⟩ ⟨_, _, _, _, _, _⟩ h
+      rintro ⟨_, _, _, _, _⟩ ⟨_, _, _, _, _⟩ h
       have h := Pos.encode_inj h
       simp_all)
 
-/-- The virtual maps of the entered ones `E` and a queue entry: with the batch's promises
-applied (its maps), or `E`. -/
-def virtQ (E : DurMaps) : Option (Option RaftBatch) → DurMaps
-  | some (some b) => b.2.1
-  | _ => E
+/-- (2026-11-27, #33 parity B2: several `Ready`s in flight) **An entry of node `id`'s slot queue**,
+at key `(generation, sequence number)`: the next cut's place, a batch cut and not entered, or an
+entered one. -/
+inductive SlotEnt where
+  | free
+  | queued (b : RaftBatch)
+  | entered
+
+/-- (Lean helper) The injection that makes `SlotEnt` countable. -/
+def SlotEnt.toOpt : SlotEnt → Option (Option RaftBatch)
+  | .free => none
+  | .queued b => some (some b)
+  | .entered => some none
+
+instance SlotEnt_countable : Pos.Countable SlotEnt :=
+  .ofInjective (fun e => Pos.Countable.encode e.toOpt)
+    (by
+      intro a b h
+      have h := Pos.encode_inj h
+      cases a <;> cases b <;> simp_all [SlotEnt.toOpt])
+
+/-- The virtual maps of the entered maps `E` with the queue `Q` applied: the last batch's maps,
+or `E`. -/
+def virtL : DurMaps → List RaftBatch → DurMaps
+  | E, [] => E
+  | _, b :: Q => virtL b.2.1 Q
+
+theorem virtL_nil (E : DurMaps) : virtL E [] = E := rfl
+
+theorem virtL_cons (E : DurMaps) (b : RaftBatch) (Q : List RaftBatch) :
+    virtL E (b :: Q) = virtL b.2.1 Q := rfl
+
+theorem virtL_snoc (E : DurMaps) (Q : List RaftBatch) (S : RaftState) (W E' : DurMaps) :
+    virtL E (Q ++ [((S, W, E') : RaftBatch)]) = W := by
+  induction Q generalizing E with
+  | nil => rfl
+  | cons c Q ih => rw [List.cons_append, virtL_cons]; exact ih _
+
+/-- The queue is a chain from the entered maps `E`: each batch cut from the previous one's maps
+(the first from `E`), extending them. -/
+def QChain : DurMaps → List RaftBatch → Prop
+  | _, [] => True
+  | E, b :: Q => b.2.2 = E ∧ DurLe E b.2.1 ∧ QChain b.2.1 Q
+
+theorem QChain_le (E : DurMaps) (Q : List RaftBatch) : QChain E Q → DurLe E (virtL E Q) := by
+  induction Q generalizing E with
+  | nil => intro _; exact DurLe_refl E
+  | cons c Q ih =>
+    intro H
+    have H' : c.2.2 = E ∧ DurLe E c.2.1 ∧ QChain c.2.1 Q := H
+    exact DurLe_trans _ _ _ H'.2.1 (ih _ H'.2.2)
+
+theorem QChain_snoc (E : DurMaps) (Q : List RaftBatch) (b : RaftBatch) :
+    QChain E Q → b.2.2 = virtL E Q → DurLe (virtL E Q) b.2.1 → QChain E (Q ++ [b]) := by
+  induction Q generalizing E with
+  | nil =>
+    intro _ h1 h2
+    show b.2.2 = E ∧ DurLe E b.2.1 ∧ QChain b.2.1 []
+    exact ⟨h1, h2, trivial⟩
+  | cons c Q ih =>
+    intro H h1 h2
+    have H' : c.2.2 = E ∧ DurLe E c.2.1 ∧ QChain c.2.1 Q := H
+    show c.2.2 = E ∧ DurLe E c.2.1 ∧ QChain c.2.1 (Q ++ [b])
+    exact ⟨H'.1, H'.2.1, ih _ H'.2.2 h1 h2⟩
+
+/-- The slot's queue map `Mq` at the generation `g`: entered below `hd`, the queue `Q` from `hd`,
+the next cut's place after it, nothing above it; no key of a later generation. -/
+def SlotOk (Mq : GMap (Nat × Nat) SlotEnt) (g hd : Nat) (Q : List RaftBatch) : Prop :=
+  (∀ k, (Mq !! k).isSome → k.1 ≤ g) ∧
+  (∀ i < hd, Mq !! (g, i) = some .entered) ∧
+  (∀ i (b : RaftBatch), Q[i]? = some b → Mq !! (g, hd + i) = some (.queued b)) ∧
+  Mq !! (g, hd + Q.length) = some .free ∧
+  (∀ i, hd + Q.length < i → Mq !! (g, i) = none)
+
+private theorem slot_key_ne {g n i : Nat} (h : n ≠ i) : ((g, n) : Nat × Nat) ≠ (g, i) :=
+  fun e => h (congrArg Prod.snd e)
+
+private theorem getElem?_some' {Q : List RaftBatch} {i : Nat} (h : i < Q.length) :
+    ∃ b, Q[i]? = some b :=
+  ⟨Q[i], List.getElem?_eq_getElem h⟩
+
+/-- The next cut's place is after the queue. -/
+theorem SlotOk.free_at {Mq : GMap (Nat × Nat) SlotEnt} {g hd : Nat} {Q : List RaftBatch} {n : Nat}
+    (H : SlotOk Mq g hd Q) (hn : Mq !! (g, n) = some .free) : n = hd + Q.length := by
+  obtain ⟨_, Hent, Hq, _, Hnone⟩ := H
+  refine Classical.byContradiction fun hne => ?_
+  rcases Nat.lt_or_gt_of_ne hne with h | h
+  · by_cases h1 : n < hd
+    · rw [Hent n h1] at hn; cases hn
+    · obtain ⟨b, hb⟩ := getElem?_some' (Q := Q) (i := n - hd) (by omega)
+      have := Hq (n - hd) b hb
+      rw [show hd + (n - hd) = n by omega, hn] at this; cases this
+  · rw [Hnone n h] at hn; cases hn
+
+/-- The next cut's place, with every batch below it entered: the queue is empty. -/
+theorem SlotOk.free_head {Mq : GMap (Nat × Nat) SlotEnt} {g hd : Nat} {Q : List RaftBatch}
+    {n : Nat} (H : SlotOk Mq g hd Q) (hn : Mq !! (g, n) = some .free)
+    (hh : n = 0 ∨ Mq !! (g, n - 1) = some .entered) : Q = [] ∧ hd = n := by
+  have hn' := H.free_at hn
+  obtain ⟨_, _, Hq, _, _⟩ := H
+  cases Q with
+  | nil => simp only [List.length_nil, Nat.add_zero] at hn'; exact ⟨rfl, hn'.symm⟩
+  | cons b Q =>
+    exfalso
+    simp only [List.length_cons] at hn'
+    rcases hh with h0 | he
+    · omega
+    · obtain ⟨c, hc⟩ := getElem?_some' (Q := b :: Q) (i := Q.length) (by simp)
+      have hx := Hq Q.length c hc
+      rw [show hd + Q.length = n - 1 by omega, he] at hx; cases hx
+
+/-- A queued batch, with every batch below it entered: the queue's head. -/
+theorem SlotOk.queued_head {Mq : GMap (Nat × Nat) SlotEnt} {g hd : Nat} {Q : List RaftBatch}
+    {n : Nat} {b : RaftBatch} (H : SlotOk Mq g hd Q) (hn : Mq !! (g, n) = some (.queued b))
+    (hh : n = 0 ∨ Mq !! (g, n - 1) = some .entered) : n = hd ∧ ∃ Q', Q = b :: Q' := by
+  obtain ⟨_, Hent, Hq, Hfree, Hnone⟩ := H
+  have hlo : hd ≤ n := by
+    refine Classical.byContradiction fun h => ?_
+    rw [Hent n (by omega)] at hn; cases hn
+  have hhi : n < hd + Q.length := by
+    refine Classical.byContradiction fun h => ?_
+    rcases Nat.lt_or_eq_of_le (Nat.le_of_not_lt h) with h' | h'
+    · rw [Hnone n h'] at hn; cases hn
+    · rw [← h', Hfree] at hn; cases hn
+  have hnh : n = hd := by
+    refine Classical.byContradiction fun hne => ?_
+    rcases hh with h0 | he
+    · omega
+    · obtain ⟨c, hc⟩ := getElem?_some' (Q := Q) (i := n - 1 - hd) (by omega)
+      have := Hq _ c hc
+      rw [show hd + (n - 1 - hd) = n - 1 by omega, he] at this; cases this
+  refine ⟨hnh, ?_⟩
+  cases Q with
+  | nil => simp only [List.length_nil, Nat.add_zero] at hhi; omega
+  | cons c Q' =>
+    have h0 := Hq 0 c (by simp)
+    rw [Nat.add_zero, ← hnh, hn] at h0
+    cases h0
+    exact ⟨Q', rfl⟩
+
+/-- The cut: the next place takes the batch `b`, the place after it is the next cut's. -/
+theorem SlotOk.cut {Mq : GMap (Nat × Nat) SlotEnt} {g hd : Nat} {Q : List RaftBatch} {n : Nat}
+    (H : SlotOk Mq g hd Q) (hn : Mq !! (g, n) = some .free) (b : RaftBatch) :
+    (Mq.insert (g, n) (.queued b)) !! (g, n + 1) = none ∧
+    SlotOk ((Mq.insert (g, n) (.queued b)).insert (g, n + 1) .free) g hd (Q ++ [b]) := by
+  have hn' := H.free_at hn
+  obtain ⟨Hdom, Hent, Hq, _, Hnone⟩ := H
+  have L1 : ∀ i, i ≠ n → i ≠ n + 1 →
+      ((Mq.insert (g, n) (.queued b)).insert (g, n + 1) .free) !! (g, i) = Mq !! (g, i) := by
+    intro i h1 h2
+    rw [GMap.lookup_insert_ne _ _ (slot_key_ne (Ne.symm h2)),
+      GMap.lookup_insert_ne _ _ (slot_key_ne (Ne.symm h1))]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [GMap.lookup_insert_ne _ _ (slot_key_ne (by omega : n ≠ n + 1))]
+    exact Hnone _ (by omega)
+  · intro k hk
+    by_cases e1 : (g, n + 1) = k
+    · subst e1; exact Nat.le_refl _
+    · rw [GMap.lookup_insert_ne _ _ e1] at hk
+      by_cases e2 : (g, n) = k
+      · subst e2; exact Nat.le_refl _
+      · rw [GMap.lookup_insert_ne _ _ e2] at hk; exact Hdom k hk
+  · intro i hi; rw [L1 i (by omega) (by omega)]; exact Hent i hi
+  · intro i c hc
+    obtain ⟨hlt, -⟩ := List.getElem?_eq_some_iff.mp hc
+    simp only [List.length_append, List.length_singleton] at hlt
+    by_cases hi : i < Q.length
+    · rw [List.getElem?_append_left hi] at hc
+      rw [L1 (hd + i) (by omega) (by omega)]; exact Hq i c hc
+    · have hi' : i = Q.length := by omega
+      subst hi'
+      rw [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self] at hc
+      simp only [List.getElem?_cons_zero, Option.some.injEq] at hc
+      subst hc
+      rw [GMap.lookup_insert_ne _ _ (slot_key_ne (by omega)), ← hn', GMap.lookup_insert]
+  · rw [List.length_append, List.length_singleton, ← Nat.add_assoc, ← hn', GMap.lookup_insert]
+  · intro i hi
+    simp only [List.length_append, List.length_singleton] at hi
+    rw [L1 i (by omega) (by omega)]; exact Hnone i (by omega)
+
+/-- *Enter*: the queue's head entered. -/
+theorem SlotOk.enter {Mq : GMap (Nat × Nat) SlotEnt} {g hd : Nat} {b : RaftBatch}
+    {Q : List RaftBatch} (H : SlotOk Mq g hd (b :: Q)) :
+    SlotOk (Mq.insert (g, hd) .entered) g (hd + 1) Q := by
+  obtain ⟨Hdom, Hent, Hq, Hfree, Hnone⟩ := H
+  have L1 : ∀ i, i ≠ hd → (Mq.insert (g, hd) SlotEnt.entered) !! (g, i) = Mq !! (g, i) :=
+    fun i h => GMap.lookup_insert_ne _ _ (slot_key_ne (Ne.symm h))
+  simp only [List.length_cons] at Hfree Hnone
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro k hk
+    by_cases e : (g, hd) = k
+    · subst e; exact Nat.le_refl _
+    · rw [GMap.lookup_insert_ne _ _ e] at hk; exact Hdom k hk
+  · intro i hi
+    by_cases e : i = hd
+    · subst e; exact GMap.lookup_insert _ _ _
+    · rw [L1 i e]; exact Hent i (by omega)
+  · intro i c hc
+    rw [L1 (hd + 1 + i) (by omega), show hd + 1 + i = hd + (i + 1) by omega]
+    exact Hq (i + 1) c (by simpa using hc)
+  · rw [L1 (hd + 1 + Q.length) (by omega), show hd + 1 + Q.length = hd + (Q.length + 1) by omega]
+    exact Hfree
+  · intro i hi; rw [L1 i (by omega)]; exact Hnone i (by omega)
+
+/-- A stop or a crash: the next generation's queue, empty. -/
+theorem SlotOk.bump {Mq : GMap (Nat × Nat) SlotEnt} {g hd : Nat} {Q : List RaftBatch}
+    (H : SlotOk Mq g hd Q) :
+    Mq !! (g + 1, 0) = none ∧ SlotOk (Mq.insert (g + 1, 0) .free) (g + 1) 0 [] := by
+  obtain ⟨Hdom, -, -, -, -⟩ := H
+  have Hn : ∀ i, Mq !! (g + 1, i) = none := by
+    intro i
+    cases h : Mq !! (g + 1, i) with
+    | none => rfl
+    | some x =>
+      have := Hdom (g + 1, i) (by rw [h]; rfl)
+      simp only at this; omega
+  refine ⟨Hn 0, ?_, ?_, ?_, ?_, ?_⟩
+  · intro k hk
+    by_cases e : (g + 1, 0) = k
+    · subst e; exact Nat.le_refl _
+    · rw [GMap.lookup_insert_ne _ _ e] at hk; exact Nat.le_succ_of_le (Hdom k hk)
+  · intro i hi; omega
+  · intro i c hc; simp at hc
+  · exact GMap.lookup_insert _ _ _
+  · intro i hi
+    simp only [List.length_nil, Nat.add_zero] at hi
+    rw [GMap.lookup_insert_ne _ _ (slot_key_ne (by omega))]; exact Hn i
+
+/-- A fresh slot: generation `0`, its queue empty. -/
+theorem SlotOk.init : SlotOk ((∅ : GMap (Nat × Nat) SlotEnt).insert (0, 0) .free) 0 0 [] := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro k hk
+    by_cases e : ((0, 0) : Nat × Nat) = k
+    · subst e; exact Nat.le_refl _
+    · rw [GMap.lookup_insert_ne _ _ e, GMap.lookup_empty] at hk; cases hk
+  · intro i hi; omega
+  · intro i c hc; simp at hc
+  · exact GMap.lookup_insert _ _ _
+  · intro i hi
+    simp only [List.length_nil, Nat.add_zero] at hi
+    rw [GMap.lookup_insert_ne _ _ (slot_key_ne (by omega)), GMap.lookup_empty]
 
 /-- Node `id`'s slot invariant's namespace (R2): within raft's, apart from the commit
 invariant's halves. -/
@@ -3120,38 +3402,13 @@ theorem slotN_sub_reg_log {γ : RaftNames} {id : w64} :
   exact ⟨slotN_sub_reg p hp,
     fun h => ndot_ne_disjoint (raftN γ) (show "slot" ≠ "log" by decide) p ⟨hs, h⟩⟩
 
-/-- (2026-11-02, durability stage II (p)) **I1 of a durable state's full log at `c`**: in the
-dynamic mode, of two conf-change entries of `S`'s full log (`fp ++ S.ents`, `fp` its compacted
-prefix, which its records pin: `FullOk_unique`), the first is below `c` (`ConfI1`). A batch's state
-has it at its commit (raft's I1 at the cut, `RInv.i1`); the durable half at `S.wcommit`, the commit
-of the last batch that wrote the log (`RaftState.wcommit`), which is what a restart reads
-(`raft_restart`). -/
-def durI1 (γ : RaftNames) (S : RaftState) (c : w64) : IProp GF :=
-  iprop(□ ∀ fp, ⌜FullOk S.base fp⌝ -∗ logRecs γ base0 fp -∗
-    ⌜γ.reDyn.isSome = true → ConfI1 (fp ++ S.ents) (uint.nat c)⌝)
-
-instance durI1_persistent (γ : RaftNames) (S : RaftState) (c : w64) :
-    Persistent (durI1 (GF := GF) γ S c) := by
-  unfold durI1; infer_instance
-
-/-- A node that has stored nothing has no conf-change entry. -/
-theorem durI1_init (γ : RaftNames) : ⊢ durI1 (GF := GF) γ RaftState.init RaftState.init.wcommit := by
-  unfold durI1
-  iintro !> %fp %Hfp -
-  ipureintro; intro _
-  have h0 : uint.Z (W64 0) = 0 := rfl
-  have : fp = [] := List.eq_nil_of_length_eq_zero (by
-    have := Hfp.1; simp only [RaftState.init, h0] at this; omega)
-  subst this
-  intro k1 k2 e1 e2 _ h1
-  simp [RaftState.init] at h1
-
 /-- What the slot holds of a queued batch `b` cut from the entered maps `E`: the pending list it
 applies, fresh, with its justifications, and the durable invariants of the batch's state over its
-maps; (2026-11-02, stage II (p)) and I1 of its log at its commit (`durI1`). -/
+maps. (2026-11-02 to 2026-11-29, #64: also I1 of its log at its commit, `durI1`, for a restart's I1,
+which since the campaign guard of the upstream stale-configuration fix a restart does not need.) -/
 def batchOk (γ : RaftNames) (id : w64) (b : RaftBatch) : IProp GF :=
   iprop(∃ π, ⌜b.2.1 = virt b.2.2 π ∧ PromsFresh b.2.2 π⌝ ∗ promsJust γ id b.2.2 π ∗
-    durPers γ id b.1 b.2.1 ∗ durI1 γ b.1 b.1.commit)
+    durPers γ id b.1 b.2.1)
 
 instance batchOk_persistent (γ : RaftNames) (id : w64) (b : RaftBatch) :
     Persistent (batchOk (GF := GF) γ id b) := by
@@ -3159,21 +3416,27 @@ instance batchOk_persistent (γ : RaftNames) (id : w64) (b : RaftBatch) :
 
 /-- **Node `id`'s slot** (R2, R7, R8): the other half of its promise authorities at the entered
 maps `E`, their fragments, the other half of its virtual maps (`E` with the current generation's
-queued batch applied), the other half of its generation `g`, and the queue: a ghost map of the
-generations up to `g`, each `none` (free) or a batch, the current one's `batchOk`. -/
+queue applied), the other half of its generation `g`, and the queue (2026-11-27, #33 parity B2: a
+queue of batches per generation, entered in order): a ghost map keyed by `(generation, sequence
+number)`, generation `g`'s entries entered below `hd`, the queue `Q` from `hd`, then the next cut's
+place (`SlotOk`), the queue a chain from `E` (`QChain`). -/
 def slotBody (γ : RaftNames) (id : w64) : IProp GF :=
-  iprop(∃ (γs : SlotNames) (E : DurMaps) (g : Nat) (Mq : GMap Nat (Option RaftBatch)),
+  iprop(∃ (γs : SlotNames) (E : DurMaps) (g hd : Nat) (Q : List RaftBatch)
+      (Mq : GMap (Nat × Nat) SlotEnt),
     ⌜γ.reSlot !! id = some γs⌝ ∗
     durShares γ id (1 : Qp).half E ∗ durFrags γ id E ∗
     -- (2026-11-01, stage II(d), approved repair 1) the entered acknowledgements' leaders, for the
     -- cut's `durPers`
     ([∗map] k ↦ _u ∈ E.acks, ackInF γ k.1 k.2) ∗
-    ghostVar γs.1 (1 : Qp).half (virtQ E (Mq !! g)) ∗
+    -- (2026-11-27, B2) the virtual maps' acknowledgements' leaders, given their fragments (the
+    -- cut's, when the queue is not empty)
+    □ (durFrags γ id (virtL E Q) -∗ [∗map] k ↦ _u ∈ (virtL E Q).acks, ackInF γ k.1 k.2) ∗
+    ghostVar γs.1 (1 : Qp).half (virtL E Q) ∗
     ghostVar γs.2.2 (1 : Qp).half g ∗
-    ghostMapAuth γs.2.1 1 Mq ∗ ⌜∀ k, (Mq !! k).isSome → k ≤ g⌝ ∗ ⌜(Mq !! g).isSome⌝ ∗
-    -- (2026-11-01, stage II(d)) the current batch was cut from the entered maps, and extends
-    -- them; its facts (`batchOk`) are with the client's `pendBatch`, outside the invariant
-    ⌜∀ b, Mq !! g = some (some b) → b.2.2 = E ∧ DurLe E b.2.1⌝)
+    ghostMapAuth γs.2.1 1 Mq ∗
+    -- each queued batch's facts (`batchOk`) are with the client's `pendBatchAt`, outside the
+    -- invariant
+    ⌜SlotOk Mq g hd Q ∧ QChain E Q⌝)
 
 /-- The slot invariant: permanent, allocated with the cluster (R2). -/
 def slotInv (γ : RaftNames) (id : w64) : IProp GF := inv (slotN γ id) (slotBody γ id)
@@ -3181,18 +3444,73 @@ def slotInv (γ : RaftNames) (id : w64) : IProp GF := inv (slotN γ id) (slotBod
 instance slotInv_persistent (γ : RaftNames) (id : w64) : Persistent (slotInv (GF := GF) γ id) := by
   unfold slotInv; infer_instance
 
-/-- Generation `g`'s queue is free: no batch cut and not entered. -/
-def slotFree (γ : RaftNames) (id : w64) (g : Nat) : IProp GF :=
-  iprop(∃ γs : SlotNames, ⌜γ.reSlot !! id = some γs⌝ ∗ g ↪[γs.2.1] (none : Option RaftBatch))
+/-- (2026-11-27, B2) The next batch cut in generation `g` is its `n`-th (the cutter's: raft's
+`Ready` side). -/
+def slotTail (γ : RaftNames) (id : w64) (g n : Nat) : IProp GF :=
+  iprop(∃ γs : SlotNames, ⌜γ.reSlot !! id = some γs⌝ ∗ (g, n) ↪[γs.2.1] SlotEnt.free)
 
-/-- A batch cut in generation `g` and not entered: it enters `S'`, with the maps `W` (`raft_enter`
-mints `W`'s fragments). -/
-def pendBatch (γ : RaftNames) (id : w64) (g : Nat) (S' : RaftState) (W : DurMaps) : IProp GF :=
+/-- (2026-11-27, B2) Every batch of generation `g` below the `n`-th is entered (persistent: the
+enterer's receipt). -/
+def slotHeadW (γ : RaftNames) (id : w64) (g n : Nat) : IProp GF :=
+  iprop(⌜n = 0⌝ ∨ ∃ γs : SlotNames, ⌜γ.reSlot !! id = some γs⌝ ∗
+    (g, n - 1) ↪[γs.2.1]□ SlotEnt.entered)
+
+instance slotHeadW_persistent (γ : RaftNames) (id : w64) (g n : Nat) :
+    Persistent (slotHeadW (GF := GF) γ id g n) := by
+  unfold slotHeadW; infer_instance
+
+/-- (2026-11-27, B2) The `n`-th batch cut in generation `g`, not entered: it enters `S'`, with the
+maps `W` (`raft_enter` mints `W`'s fragments). -/
+def pendBatchAt (γ : RaftNames) (id : w64) (g n : Nat) (S' : RaftState) (W : DurMaps) :
+    IProp GF :=
   iprop(∃ (γs : SlotNames) (E : DurMaps), ⌜γ.reSlot !! id = some γs⌝ ∗
-    g ↪[γs.2.1] (some ((S', W, E) : RaftBatch) : Option RaftBatch) ∗
+    (g, n) ↪[γs.2.1] SlotEnt.queued ((S', W, E) : RaftBatch) ∗
     -- (2026-11-01, stage II(d), approved stage-I repair) the batch's facts, persistent, with the
     -- client (so that *enter* reads them without a later)
     batchOk γ id ((S', W, E) : RaftBatch))
+
+/-- Generation `g`'s queue is free: no batch cut and not entered (2026-11-27, B2: the next cut's
+place, with every batch below it entered). -/
+def slotFree (γ : RaftNames) (id : w64) (g : Nat) : IProp GF :=
+  iprop(∃ n : Nat, slotTail γ id g n ∗ slotHeadW γ id g n)
+
+/-- A batch cut in generation `g` and not entered: it enters `S'`, with the maps `W` (`raft_enter`
+mints `W`'s fragments). (2026-11-27, B2: generation `g`'s queue is exactly that batch.) -/
+def pendBatch (γ : RaftNames) (id : w64) (g : Nat) (S' : RaftState) (W : DurMaps) : IProp GF :=
+  iprop(∃ n : Nat, pendBatchAt γ id g n S' W ∗ slotHeadW γ id g n ∗ slotTail γ id g (n + 1))
+
+theorem slotFree_split (γ : RaftNames) (id : w64) (g : Nat) :
+    slotFree (GF := GF) γ id g ⊣⊢ iprop(∃ n : Nat, slotTail γ id g n ∗ slotHeadW γ id g n) := .rfl
+
+/-- (the B2 merge, 2026-11-29) A free generation's queue is empty: the next cut's place at `n`, with
+every batch below `n` entered. -/
+theorem SlotOk.queue_nil {Mq : GMap (Nat × Nat) SlotEnt} {g hd n : Nat} {Q : List RaftBatch}
+    (H : SlotOk Mq g hd Q) (hf : Mq !! (g, n) = some .free)
+    (hh : n = 0 ∨ Mq !! (g, n - 1) = some .entered) : Q = [] := by
+  have hn := H.free_at hf
+  rcases hh with h0 | he
+  · exact List.eq_nil_of_length_eq_zero (by omega)
+  · refine Classical.byContradiction fun hne => ?_
+    have hpos : 0 < Q.length := List.length_pos_iff.mpr hne
+    obtain ⟨_, _, Hqq, _, _⟩ := H
+    have hq := Hqq (Q.length - 1) (Q[Q.length - 1]'(by omega)) (List.getElem?_eq_getElem (by omega))
+    rw [show hd + (Q.length - 1) = n - 1 by omega] at hq
+    rw [hq] at he; cases he
+
+/-- (Lean helper) The head receipt against the queue's authority. -/
+theorem slotHeadW_lookup (γ : RaftNames) (id : w64) (γs : SlotNames) (g n : Nat)
+    (Mq : GMap (Nat × Nat) SlotEnt) :
+    γ.reSlot !! id = some γs →
+    ⊢ ghostMapAuth (GF := GF) γs.2.1 1 Mq -∗ slotHeadW γ id g n -∗
+      ghostMapAuth γs.2.1 1 Mq ∗ ⌜n = 0 ∨ Mq !! (g, n - 1) = some SlotEnt.entered⌝ := by
+  intro Hs
+  iintro Hq Hh
+  unfold slotHeadW
+  icases Hh with (%H0 | ⟨%γs', %Hs', #He⟩)
+  · iframe Hq; ipureintro; exact Or.inl H0
+  · rw [Hs] at Hs'; cases Hs'
+    icombine Hq He gives %HM
+    iframe Hq; ipureintro; exact Or.inr HM
 
 /-- **The durable half of node `id`'s protocol state at `S`** (I-1; `raftState`'s sealed body,
 which adds the term counter's lower bound, amendment 3): half its promise authorities at the
@@ -3200,9 +3518,74 @@ entered maps, and the durable invariants of `S` over them. -/
 def ownDurGhost (γ : RaftNames) (id : w64) (S : RaftState) : IProp GF :=
   iprop(∃ E : DurMaps, durShares γ id (1 : Qp).half E ∗ durPers γ id S E ∗
     -- (2026-11-01, stage II(d), approved stage-I repair) the slot invariant, for *enter*
-    slotInv γ id ∗
-    -- (2026-11-02, stage II (p)) I1 of the log at the commit of the last batch that wrote it
-    durI1 γ S S.wcommit)
+    -- (2026-11-02 to 2026-11-29, #64: also `durI1`, I1 of the log at `S.wcommit`)
+    slotInv γ id)
+
+/-- (2026-11-30, #66/#67 S0) An acknowledgement promise. -/
+def Prom.isAck : Prom → Bool
+  | .ack _ _ => true
+  | _ => false
+
+/-- (2026-11-30, #66/#67 S0) **The durable invariants of `S` over the entered maps `E`, with
+promises pending**: `S`'s invariants (`durPers`) over `E` with the promises `πp` entered -- campaign
+records and votes, no acknowledgement -- each fresh after the ones before it and justified
+(`promsJust`), which a restart enters (`raft_restart`). With `πp = []`, `durPers` (`durPers_R`).
+What a client's durable state is after it wrote a `Ready`'s term and vote before its entries (#67's
+term-first order, `cutState` at a write point with `tv`): the batch's vote cannot be entered before
+the acknowledgements that precede it in the batch (the event history is in term order,
+`EvSorted`), whose entries are not written yet; the restart enters the vote with the campaign
+records before it, and the batch's acknowledgements, never sent, are lost. -/
+def durPersR (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) : IProp GF :=
+  iprop(∃ πp : List Prom, ⌜PromsFresh E πp ∧ (∀ p ∈ πp, p.isAck = false) ∧
+      (∀ T d F, Aev.vote T d F ∈ E.evs → (E.voted !! T).isSome)⌝ ∗
+    promsJust γ id E πp ∗ durPers γ id S (virt E πp))
+
+instance durPersR_persistent (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) :
+    Persistent (durPersR (GF := GF) γ id S E) := by
+  unfold durPersR; infer_instance
+
+/-- No promise pending. -/
+theorem durPers_R (γ : RaftNames) (id : w64) (S : RaftState) (E : DurMaps) :
+    durPers (GF := GF) γ id S E ⊢ durPersR γ id S E := by
+  unfold durPersR
+  iintro #H
+  ihave %Hv : ⌜∀ T d F, Aev.vote T d F ∈ E.evs → (E.voted !! T).isSome⌝ $$ []
+  · iunfold durPers at H
+    icases H with ⟨%kd, %fp, %Hp, -⟩
+    ipureintro; exact Hp.2.2.2.1.2.2.2
+  iexists []
+  isplitr; · ipureintro; exact ⟨PromsFresh_nil E, fun p h => (by cases h), Hv⟩
+  isplitr; · unfold promsJust; iapply (BigSepL.bigSepL_nil).2; iempintro
+  rw [virt_nil]; iexact H
+
+/-- (2026-11-30, #66/#67 S0) **The durable half at `S`, its vote possibly pending**
+(`ownDurGhost` with `durPersR`): what a node API client's durable state (`raftState`) holds, and
+a cut at a write point that writes the term and vote gives. -/
+def ownDurGhostR (γ : RaftNames) (id : w64) (S : RaftState) : IProp GF :=
+  iprop(∃ E : DurMaps, durShares γ id (1 : Qp).half E ∗ durPersR γ id S E ∗ slotInv γ id)
+
+theorem ownDurGhost_R (γ : RaftNames) (id : w64) (S : RaftState) :
+    ownDurGhost (GF := GF) γ id S ⊢ ownDurGhostR γ id S := by
+  unfold ownDurGhost ownDurGhostR
+  iintro ⟨%E, Hsh, #Hd, #Hs⟩
+  iexists E; iframe Hsh Hs
+  iapply durPers_R $$ Hd
+
+/-- (2026-11-30, #66/#67 S0) A pending list without acknowledgements keeps the maps'
+acknowledgements (`durPersR`'s pending promises). -/
+theorem virt_acks_noAck (W : DurMaps) (π : List Prom) :
+    (∀ p ∈ π, p.isAck = false) → (virt W π).acks = W.acks := by
+  induction π generalizing W with
+  | nil => intro _; rfl
+  | cons p π ih =>
+    intro H
+    rw [virt_cons, ih _ (fun q hq => H q (List.mem_cons_of_mem _ hq))]
+    have Hp := H p List.mem_cons_self
+    cases p with
+    | vote _ _ _ _ => rfl
+    | ack _ _ => simp [Prom.isAck] at Hp
+    | camp _ _ _ => rfl
+    | close _ => rfl
 
 /-- **No node of `id` runs** (I-1, R2, R6, R8; the protocol part of `nodeVacant`): the half of
 its virtual maps (the entered ones: its generation's queue is free), its whole generation with
@@ -3486,6 +3869,29 @@ theorem ownRaftGhost_leader_outbox (γ : RaftNames) (id : w64) (s : PState) :
   iNamed H
   iapply (BigSepL.bigSepL_mono (Φ := fun _ m => outMsgOk (GF := GF) γ id s πc (virt V πc) m)
     fun _ => outMsgOk_leader γ id s πc (virt V πc) _ Hrole) $$ Hout
+
+/-- (antithesis parity B2, E1) **A message of no `PendTy` type has its facts outright**, at any role:
+only a vote request, a granted vote and an accepting acknowledgement wait for the node's promises. -/
+theorem outMsgOk_early (γ : RaftNames) (id : w64) (s : PState) (πc : List Prom) (W : DurMaps)
+    (m : Msg) (Hty : ¬ PendTy m.ty) :
+    outMsgOk (GF := GF) γ id s πc W m ⊢ isMessage γ m := by
+  unfold outMsgOk
+  iintro (#H | ⟨-, -, %Hp⟩)
+  · iexact H
+  · exact absurd Hp Hty
+
+/-- (antithesis parity B2, E1) **The outbox's messages of no `PendTy` type have their facts outright**,
+before the batch they are in is entered (`ownRaftGhost_leader_outbox`'s counterpart by type). -/
+theorem ownRaftGhost_early_outbox (γ : RaftNames) (id : w64) (s : PState) :
+    ⊢ ownRaftGhost (GF := GF) γ id s md -∗
+      [∗list] m ∈ s.outbox, ⌜¬ PendTy m.ty⌝ -∗ isMessage γ m := by
+  unfold ownRaftGhost
+  iintro ⟨%γs, %V, %πc, %kl, H⟩
+  iNamed H
+  iapply (BigSepL.bigSepL_mono (Φ := fun _ m => outMsgOk (GF := GF) γ id s πc (virt V πc) m)
+    fun _ => by
+      iintro #H %Hty
+      iapply outMsgOk_early γ id s πc (virt V πc) _ Hty $$ H) $$ Hout
 
 theorem ownRaftGhost_isLeader (γ : RaftNames) (id : w64) (s : PState) :
     s.role = .leader →

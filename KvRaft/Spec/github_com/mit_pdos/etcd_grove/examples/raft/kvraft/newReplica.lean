@@ -40,13 +40,16 @@ attribute [local instance] kdStorageModel
 abbrev newReplica.spec : Prop :=
   ∀ (γ : KdNames) (vs : List w64) (dir : GoString) (id : w64) (n : NodeH) (st sts ms : Loc)
     (γs : MemStorNames) (K : GName) (mK mA csp : Loc) (Kv A : GMap (List w8) (List w8))
-    (ap l : List LogEntry) (m : Membership) (cfg : ConfStateM) (ip : Loc) (hs : HardStateM) (S : RaftState)
+    (ap l : List LogEntry) (m : Membership) (cfg : ConfStateM) (ip : Loc) (hs hd : HardStateM) (S : RaftState)
     (o : Option StorFile) (M : StorFile) (rafted : w64) (tick : time.Duration) (f : GoFunc)
     (fl : KdFileNames) (qc : Qp),
-  0 < sint.Z tick → M.hs = hs → KdFileOk M → StorageHolds S (kdContents (some M)) →
+  0 < sint.Z tick → M.hs = hs → KdFileOk M → StorageHoldsTV S (kdContents (some M)) →
+  -- (2026-11-29, #66) the driver's hard state `hd`: the stored one with its commit index raised to
+  -- the log's start (`StorContents.rhs`), which the image is below (`KdImgC`)
+  KdImgC M hd →
   (ap.length : Int) < 2 ^ 61 → uint.nat rafted = l.length →
   (∀ f, o = some f → f = M) → l.length ≤ ap.length →
-  uint.nat M.prev ≤ l.length → l.length ≤ uint.nat M.hs.Commit' →
+  uint.nat M.prev ≤ l.length → l.length ≤ max (uint.nat M.prev) (uint.nat M.hs.Commit') →
   1 ≤ uint.nat id → uint.nat id ≤ γ.max → GMap.size m.ids < 2 ^ 61 →
   ap.length = uint.nat M.snap.Metadata'.Index' →
   -- (2026-11-22) the starting maps' values fit a reply frame (`repOwn`/`repShared`'s `MapFits`)
@@ -59,7 +62,7 @@ abbrev newReplica.spec : Prop :=
       DurFs.durHandle fl.γd fl.df fl.fR ∗ Fs.osCallPerm (Fs.callKey fl.fR fl.df.d) qc ∗
       nodeArm n γ.r.cluster fl.x ∗
       isNode n γ.r.cluster kdRaftN id ∗
-      nodeDriver n γ.r.cluster kdRaftN ⟨kdStorIface st, l, hs, none, K, S, StateFollower⟩ ∗
+      nodeDriver n γ.r.cluster kdRaftN ⟨kdStorIface st, l, hd, none, K, S, StateFollower⟩ ∗
       nodeConfig n γ.r.cluster kdRaftN ⟨ap.length, m⟩ ∗
       nodeRunning n γ.r.cluster kdRaftN 1 ∗
       kdStorRec st ms γs ∗ memStorInvP ms γs (kdJ γ.r.cluster K) ∗

@@ -18,10 +18,14 @@ has `s`'s object (the caller's history, D30j, `stFrom_item`), so the transaction
   the store's reading of the key there (`stAt`: "not found", or its key-value), and the update was
   the linearization point there (`Φ σ`) if the model's step is the identity at `σ`
   (`stepHand`), else `W` is back.
+
+The caller's updates are any persistent family `U` meeting `RWLaws` (k8s-dist K8-20: in process
+`k8sAuRW`, `k8sAuRW_laws`; on the shared KV `k8s_dist.k8sAuRWD`).
 -/
 module
 
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.Steps
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.RWLaws
 
 @[expose] public section
 
@@ -48,15 +52,17 @@ abbrev store.deleteOnce.spec : Prop :=
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (out : GoInterface) (o0 : Obj)
     (rv0 : GoString) (st : Loc) (s : OState Obj)
     (v : _root_.Perennial.reflect.Value) (p : Loc) (pre : KPreF Obj)
-    (validate : Obj → Nat → Option E) (W : IProp GF) (Φ : KVState → IProp GF),
+    (validate : Obj → Nat → Option E) (W : IProp GF) (Φ : KVState → IProp GF)
+    (U : KVNames → IProp GF) [∀ γv, Persistent (U γv)],
   c.pfx <+: key → key.length ≤ opKeyMax →
+  RWLaws c key (delStep key pre validate) W Φ U →
   s.rev ≠ W64 0 →
   pre s.o (uint.nat s.rev) = true →
   validate s.o (uint.nat s.rev) = none →
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗ levelTok 0 ∗ (isStore sp c ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ ownState c st s ∗ stFrom c key s ∗
       c.S.objAt out o0 rv0 ∗ ⌜reflectM.reflElem v c.S.objTy p⌝ ∗ W ∗
-      ([∗list] γv ∈ c.K.kvs, k8sAuRW γv c (delStep key pre validate) W Φ)) }}
+      ([∗list] γv ∈ c.K.kvs, U γv)) }}
     (App (App (App (App (App (App (Val (sp @!! go.GoType.PointerType
       k8s_io.apiserver.pkg.storage.etcd3.store.ty @!! go!"deleteOnce")) (Val #(GoInterface.ok ci)))
       (Val #key)) (Val #out)) (Val #st)) (Val #v)) (Val #false))

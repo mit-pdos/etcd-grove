@@ -659,7 +659,7 @@ theorem EtcdServer.apply.wp_proofOff
         · icases Halm with ⟨-, #Hbh⟩; iexact Hbh
         iunfold srvBeHooked at HbhB
         icases HbhB with ⟨%Bh, %bhh, %lghh, %gxh, %Hbhp, -, -, -, #HisBh⟩
-        obtain ⟨HtieB, -, -, HPkB⟩ := Hbhp
+        obtain ⟨HtieB, -, -, HPkB, -⟩ := Hbhp
         have hBh : Bh = dB := (srvBkTie_inj dB Bh (hkbB.symm.trans HtieB)).symm
         subst Bh
         ihave #HisBkE : backend.isBackend dB.γB dB.P (mvcc.api.mvccW gxh) (E.Pk dB) dB.be $$ []
@@ -1145,16 +1145,16 @@ local macro "cc_kv_appliedOn" : tactic => `(tactic| (
     (try wp_auto)
     wp_apply hGI $$ [He] as -
     · iframe He
-    imod srvApplyKVOn_writer hPers hReach s E γr srvAuthSt0 ρ.wait xj saj $$ Hkvi HKV with
+    imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait xj saj $$ Hkvi HKV with
       ⟨HKV, #Hcert, -, -, %Hwf⟩
     have Hlxj : xj.log.length < 2 ^ 63 := by obtain ⟨_, _, hw⟩ := Hwf; omega
-    have hcc0 : kvEntryOn γr.kv.c0 xj.chain (saj, xj.log, kvLeasesOn γr.kv srvAuthSt0 (A ++ ms.take (sint.nat j))) m =
-        (saj, xj.log, kvLeasesOn γr.kv srvAuthSt0 (A ++ ms.take (sint.nat j))) :=
+    have hcc0 : kvEntryOn γr.kv.c0 xj.chain (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) m =
+        (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) :=
       kvEntryOn_cc _ _ _ m (by rw [h1]; decide)
-    imod kv_applied_step_on E γr srvAuthSt0 (A ++ ms.take (sint.nat j)) m xj saj _
+    imod kv_applied_step_on E γr (A ++ ms.take (sint.nat j)) m xj saj _
       (by rw [hcc0]; exact Hlxj) $$ Hkvi Hka HlbJ with ⟨%Hpe, Hka⟩
-    ihave Hka : kvAppliedLOn γr.raft γr.kv srvAuthSt0 (A ++ ms.take (sint.nat j) ++ [m])
-        (saj, xj.log, kvLeasesOn γr.kv srvAuthSt0 (A ++ ms.take (sint.nat j))) $$ [Hka]
+    ihave Hka : kvAppliedLOn γr.raft γr.kv (A ++ ms.take (sint.nat j) ++ [m])
+        (saj, xj.log, kvLeases γr.kv (A ++ ms.take (sint.nat j))) $$ [Hka]
     · irevert Hka; rw [hcc0]; iintro Hka; iexact Hka
     ihave ⟨Hka, #HkL⟩ := kvApplied_nextOn γr (A ++ ms.take (sint.nat j)) m xj saj _ m.index hiA
       Hpe.2.2.1 $$ Hka
@@ -1292,7 +1292,7 @@ theorem EtcdServer.apply.wp_proofOn
   icases Hat' with ⟨#Hainv, -, #Hkvi⟩
   ihave #HatM : srvAtomicsM E.authOn s E γr $$ []
   · rw [hAuthOn]; iexact Hat
-  ihave #Hkvi : srvKVInvsOn E γr srvAuthSt0 $$ []
+  ihave #Hkvi : srvKVInvsOn E γr $$ []
   · iapply srvKVInvsM_true; iexact Hkvi
   ihave #Hkvi2 := Hkvi
   iunfold srvKVInvsOn at Hkvi2
@@ -1349,7 +1349,7 @@ theorem EtcdServer.apply.wp_proofOn
       "#Hlog" ∷ appliedLogAt γr aw xj.log ∗
       -- (D22 J5) the write tokens taken, one per entry
       "#HWA" ∷ srvWTTaken γp.cnt (w + sint.nat j) ∗
-      "Hka" ∷ kvAppliedOn γr.raft γr.kv srvAuthSt0 Γ xj saj (kvLeasesOn γr.kv srvAuthSt0 Γ) ∗
+      "Hka" ∷ kvAppliedOn γr.raft γr.kv Γ xj saj (kvLeases γr.kv Γ) ∗
       "HRS" ∷ srvRestRM true E γr rp (A ++ ms.take (sint.nat j)) ∗
       "HAR" ∷ srvApRes s γr Γ ∗
       "Hdv" ∷ dvView ρ.raft dv Γ ∗
@@ -1366,8 +1366,8 @@ theorem EtcdServer.apply.wp_proofOn
           srvWTTaken γp.cnt (w + ms.length) ∗
           (∃ (x' : apply.ApplyKV) (sa' : auth.AuthState), srvApplyKVOn s E ρ.wait x' sa' ∗
             ⌜entriesStep (ciEff γ st.k) ms x x'⌝ ∗ appliedLogAt γr g' x'.log ∗
-            kvAppliedOn γr.raft γr.kv srvAuthSt0 (ghostOf rp (A ++ ms)) x' sa'
-              (kvLeasesOn γr.kv srvAuthSt0 (ghostOf rp (A ++ ms))) ∗
+            kvAppliedOn γr.raft γr.kv (ghostOf rp (A ++ ms)) x' sa'
+              (kvLeases γr.kv (ghostOf rp (A ++ ms))) ∗
             srvRestRM true E γr rp (A ++ ms)) ∗
           ⌜uint.Z g' = uint.Z γr.raft.ai0 + (ghostOf rp (A ++ ms)).length ∧
             (ms.getLast?).map EntryModel.index = some appliedi ∧
@@ -1412,7 +1412,7 @@ theorem EtcdServer.apply.wp_proofOn
     -- the KV model (unit T1): the entry is the next of the committed raft log
     have hmem : m ∈ ms := List.mem_of_getElem? Hm_lookup
     -- the entry's premise at the KV's log, from its shape and the log's smallness (D19c's move)
-    imod srvApplyKVOn_small hPers hReach hRB s E γr srvAuthSt0 ρ.wait xj saj $$ Hkvi HKV with ⟨%Hsmall, HKV⟩
+    imod srvApplyKVOn_small hPers hReach hRB s E γr ρ.wait xj saj $$ Hkvi HKV with ⟨%Hsmall, HKV⟩
     icases srvApplyKVOn_authOn s E ρ.wait xj saj $$ HKV with ⟨HKV, %HaOnj⟩
     have hOk1 : m.typ = W32 0 → entryOkOn E.lm xj m := fun ht =>
       entryOkOn_of_shape xj m (hEok m hmem) ht Hsmall.1 Hsmall.2 (HaOnj.trans hAuthOn) (hEpk m hmem)
@@ -1650,7 +1650,7 @@ theorem EtcdServer.apply.wp_proofOn
         (try wp_auto)
         wp_apply hGI $$ [He] as -
         · iframe He
-        imod srvApplyKVOn_writer hPers hReach s E γr srvAuthSt0 ρ.wait x1 sa1 $$ Hkvi HKV with
+        imod srvApplyKVOn_writer hPers hReach s E γr ρ.wait x1 sa1 $$ Hkvi HKV with
           ⟨HKV, #Hcert, -, -, -⟩
         -- (E3u) the auth state at the log through `m.index` published, for the applied index
         imod srvApplyKVOn_appliedPub s E ρ.wait x1 sa1 γa hM γr _ m.index
@@ -1757,7 +1757,7 @@ theorem EtcdServer.apply.wp_proofOn
         · icases Halm with ⟨-, #Hbh⟩; iexact Hbh
         iunfold srvBeHooked at HbhB
         icases HbhB with ⟨%Bh, %bhh, %lghh, %gxh, %Hbhp, -, -, -, #HisBh⟩
-        obtain ⟨HtieB, -, -, HPkB⟩ := Hbhp
+        obtain ⟨HtieB, -, -, HPkB, -⟩ := Hbhp
         have hBh : Bh = dB := (srvBkTie_inj dB Bh (hkbB.symm.trans HtieB)).symm
         subst Bh
         ihave #HisBkE : backend.isBackend dB.γB dB.P (mvcc.api.mvccW gxh) (E.Pk dB) dB.be $$ []
@@ -2077,7 +2077,7 @@ theorem EtcdServer.apply.wp_proofOn
           -- (R2d'a) the chain the start's (`kvAppliedOn`'s), for an admin request's steps
           iunfold kvAppliedOn at Hka
           icases Hka with ⟨HkaL, %Hxch⟩
-          ihave Hka : kvAppliedOn γr.raft γr.kv srvAuthSt0 rp.A₀ xj saj (kvLeasesOn γr.kv srvAuthSt0 rp.A₀) $$ [HkaL]
+          ihave Hka : kvAppliedOn γr.raft γr.kv rp.A₀ xj saj (kvLeases γr.kv rp.A₀) $$ [HkaL]
           · iunfold kvAppliedOn; iframe HkaL; ipureintro; exact Hxch
           wp_apply (hAENR s γ ci TM E ρ b e m (stLoaded γ st') xj γr rp.A₀
               (restReplay γr rp (A ++ ms.take (sint.nat j))) γa saj rt hM hrt0)

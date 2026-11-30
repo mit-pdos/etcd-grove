@@ -72,7 +72,7 @@ variable [_root_.Perennial.log.NewModel]
 namespace go_etcd_io.etcd.server.v3.storage.wal
 
 set_option maxHeartbeats 8000000 in
-theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_res [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.wal get_is_pkg_init) :
     {{ EtcdGrove.ownInitResL get_is_pkg_init (EtcdGrove.regResL (GF := GF) regQs) }}
       (App (Val initialize') (Val #()))
@@ -93,6 +93,7 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   iapply wp_fupd
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrSaveBatchTooLarge _ as HErrSaveBatchTooLarge
   wp_apply wp_GlobalAlloc (V := w64) MaxSaveBatchBytes _ as HMaxSaveBatchBytes
+  wp_apply wp_GlobalAlloc (V := GoInterface) errSnapDropData _ as HerrSnapDropData
   wp_apply wp_GlobalAlloc (V := Loc) crcTable _ as HcrcTable
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrDecoderNotFound _ as HErrDecoderNotFound
   wp_apply wp_GlobalAlloc (V := GoInterface) ErrSliceOutOfRange _ as HErrSliceOutOfRange
@@ -238,6 +239,10 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   rw [show (W32 2197175160) = _root_.Perennial.hash.crc32.castagnoliPoly from rfl]
   wp_apply _root_.Perennial.EtcdGrove.hash.crc32.MakeTable.wp_proof as %tab #Htab
   try wp_auto
+  -- translated initializer of errSnapDropData))
+  try wp_auto
+  wp_apply _root_.Perennial.errors.wp_New_errorString as %xSD ⟨#_, #ESD⟩
+  try wp_auto
   -- translated initializer of MaxSaveBatchBytes))
   -- translated initializer of ErrSaveBatchTooLarge))
   try wp_auto
@@ -291,6 +296,7 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
   ipersist HErrSliceOutOfRange
   ipersist HErrDecoderNotFound
   ipersist HErrSaveBatchTooLarge
+  ipersist HerrSnapDropData
   ipersist HcrcTable
   ipersist HSegmentSizeBytes
   ipersist HMaxSaveBatchBytes
@@ -362,6 +368,14 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
     · iapply EtcdGrove.errorString_errOk
       iexact EBL
     · iapply EtcdGrove.errIsTerm_errorString xBL; iexact Hd2
+  ihave #VerrSnapDropData : (EtcdGrove.wal.errVar errSnapDropData : IProp GF) $$ []
+  · unfold EtcdGrove.wal.errVar
+    iexists _
+    iframe HerrSnapDropData
+    isplitl []
+    · iapply EtcdGrove.errorString_errOk
+      iexact ESD
+    · iapply EtcdGrove.errIsTerm_errorString xSD; iexact Hd2
   ihave #VErrCRCMismatch : (EtcdGrove.wal.errVar ErrCRCMismatch : IProp GF) $$ []
   · unfold EtcdGrove.wal.errVar
     iexists _
@@ -378,7 +392,7 @@ theorem wp_initialize'_res (get_is_pkg_init : GoString → IProp GF)
 
 /-- Perennial's form with the rights to register the closure's metric names (decision D16),
 from `wp_initialize'_res`. -/
-theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.go_etcd_io.etcd.server.v3.storage.wal get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init ∗ EtcdGrove.prometheus.regsFree (GF := GF) regQs }}
       (App (Val initialize') (Val #()))

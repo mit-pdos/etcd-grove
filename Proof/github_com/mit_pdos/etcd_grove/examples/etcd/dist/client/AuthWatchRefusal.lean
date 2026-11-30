@@ -165,16 +165,16 @@ the history at `hs` (a committed prefix `Lset ⊑ L₀`, auth state `setupSt r`)
 of the program refutes. -/
 theorem watchCheckedD_c_refuted [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (P : Option GoString) (L₀ Lset : List EntryModel) (γz : GName) (hs : List auth.AuthState) (r : Nat)
-    (hLs : Lset <+: L₀) (hadm : admStates Γ.kv srvAuthSt0 Lset = hs)
-    (hst : srvAuthAtLog Γ.kv srvAuthSt0 Lset = etcd_auth.setupSt r)
+    (hLs : Lset <+: L₀) (hadm : admStates Γ.kv Lset = hs)
+    (hst : kvAuth Γ.kv Lset = etcd_auth.setupSt r)
     (hP : P = none ∨ P = some go!"u" ∨ P = some go!"v") (E : CoPset) (hE : authTieReadMask ⊆ E) :
-    ⊢ kvInvOn (GF := GF) γR Γ.kv srvAuthSt0 -∗ authHistFrozen Γ.kv γz hs -∗
+    ⊢ kvInvOn (GF := GF) γR Γ.kv -∗ authHistFrozen Γ.kv γz hs -∗
       watchCheckedD eps Γ γR P L₀ go!"c/" go!"c0" ={E}=∗ False := by
   obtain ⟨-, hE1, hE2, -, -⟩ := authTieReadMask_sub E hE
   iintro #Hinv #Hfz #Hw
   iunfold watchCheckedD at Hw
   icases Hw with ⟨%mid, %info, %L, -, #HL, %Hc⟩
-  imod authHistLb_of_reqLogLb γR Γ.kv srvAuthSt0 L E hE1 $$ Hinv HL with #Hlb
+  imod authHistLb_of_reqLogLb γR Γ.kv L E hE1 $$ Hinv HL with #Hlb
   imod authHistFrozen_prefix Γ.kv γz hs _ E hE2 $$ Hfz Hlb with %hp
   obtain ⟨hu, hL, hperm⟩ := Hc
   rw [srvAuthAtLog_frozen Γ.kv Lset L₀ L hs hLs hL hadm hp, hst] at hperm

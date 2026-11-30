@@ -42,7 +42,7 @@ variable [package_sem : _root_.Perennial.k8s_io.apimachinery.pkg.util.validation
 
 namespace k8s_io.apimachinery.pkg.util.validation.field
 
-theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize'_lb [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.k8s_io.apimachinery.pkg.util.validation.field get_is_pkg_init) (σ0 : GMap GoString Bool) :
     {{ EtcdGrove.ownInitLb get_is_pkg_init σ0 }}
       (App (Val initialize') (Val #()))
@@ -73,7 +73,7 @@ theorem wp_initialize'_lb (get_is_pkg_init : GoString → IProp GF)
   try (imodintro; ipureintro; exact Hnn)
 
 /-- Perennial's form, from `wp_initialize'_lb`. -/
-theorem wp_initialize' (get_is_pkg_init : GoString → IProp GF)
+theorem wp_initialize' [HasExt reflectExt] (get_is_pkg_init : GoString → IProp GF)
     (Hinit : GetIsPkgInitProp pkg_id.k8s_io.apimachinery.pkg.util.validation.field get_is_pkg_init) :
     {{ ownInitializing get_is_pkg_init }}
       (App (Val initialize') (Val #()))

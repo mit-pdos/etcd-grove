@@ -48,11 +48,11 @@ theorem walReadFacts_of_read {I : WalHist} {σ : StorContents} (h : walRead I = 
 /-- **… of a crash image `H.take j`**, from the conditions kept of the whole history `H`: the indexes
 bounded, and raft's `committed ≤ lastIndex` along the eager fold, whose state at the prefix has its
 base at or below its commit. -/
-theorem walReadFacts_of_take {H : WalHist} {j : Nat} {σ τ : StorContents}
+theorem walReadFacts_of_take {H : WalHist} {j : Nat} {σ τ : StorContents} (hnd : walNoDrop H)
     (h : walRead (H.take j) = some σ) (hB : walIdxLe (2 ^ 61 - 1) H)
     (hc : walCommitLeFrom walFresh H) (hf : walFoldChkFrom walFresh (H.take j) = some τ)
     (hb : τ.b ≤ τ.commit) : walReadFacts σ :=
-  walReadFacts_of_read h (walIdxLe_take hB j) (walCommitLe_take hc hf hb)
+  walReadFacts_of_read h (walIdxLe_take hB j) (walCommitLe_take hnd hc hf hb)
 
 end facts
 

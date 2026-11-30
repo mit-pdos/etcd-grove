@@ -1,13 +1,13 @@
 /-
 The vocabulary of the hraft kit's state machine (`service.Store`, notes/dsv-hraft.md, S5): the
-register, raft's FSM contract's predicates for it (`fsmOwn`, `respP`, `snapP`), and the
+list of appends, raft's FSM contract's predicates for it (`fsmOwn`, `respP`, `snapP`), and the
 **linearization frontier**.
 
 Adapted from dsverify-lab examples/hraft/proof/HrVerify/Proof/github_com/hashicorp/raft/examples/hr3/
-ServerDefs.lean (241f27e): hr3's register (`regOf`, `respVal`, `storeInv`, `snapBytes`), its
+ServerDefs.lean (241f27e): hr3's register, here the list (`regOf`, `respVal`, `storeInv`, `snapBytes`), its
 committed-prefix facts (`cIdxs`) and `restore_forward`. What changed:
 
-* the command format is the kit's (`service.go`): a put is `P`, an 8-byte operation id and the value
+* the command format is the kit's (`service.go`): a put is `P`, an 8-byte operation id and the element it appends
   (`putVal`); anything else, a command shorter than 9 bytes included, is a get;
 * the snapshot's index is written with Perennial's `strconv.Itoa` (`fmtInt`), not the lab's `kitstd`;
 * hr3 linearized its history offline (`LinPure`, over the committed log's prefixes in every
@@ -39,34 +39,36 @@ namespace github_com.hashicorp.raft.examples.hraftnet.service
 
 open github_com.hashicorp.raft proto gprot
 
-/-! ## The register, pure -/
+/-! ## The list, pure -/
 
 section pure
 variable [GooseExts]
 
-/-- The register: absent, or a value. -/
-abbrev Reg := Option (List w8)
+/-- The list: the elements of the puts applied, concatenated in the order they were applied (each an
+8-byte element in the kit's runs: `KitQ.lean`'s `putsElem`). -/
+abbrev Reg := List w8
 
 /-- The command `d` is a put (`Store.Apply`'s test: at least `CmdHdr` (9) bytes, the first `P`). -/
 def isPut (d : List w8) : Prop := 9 ≤ d.length ∧ d[0]? = some (W8 80)
 
 instance isPut_dec (d : List w8) : Decidable (isPut d) := by unfold isPut; infer_instance
 
-/-- A put's value: what follows its kind and its operation id. -/
+/-- A put's element: what follows its kind and its operation id. -/
 def putVal (d : List w8) : List w8 := d.drop 9
 
-/-- The register after the entry `e` (a put sets it; a get or an entry that is no command leaves it). -/
+/-- The list after the entry `e` (a put appends its element; a get or an entry that is no command
+leaves it). -/
 def applyEnt (st : Reg) (e : Entry) : Reg :=
-  if e.kind = kCommand ∧ isPut e.data then some (putVal e.data) else st
+  if e.kind = kCommand ∧ isPut e.data then st ++ putVal e.data else st
 
-/-- The register after the entries `es`. -/
-def regOf (es : RLog) : Reg := es.foldl applyEnt none
+/-- The list after the entries `es`. -/
+def regOf (es : RLog) : Reg := es.foldl applyEnt []
 
-/-- The FSM's `result` for the register `st`. -/
-def resOf (st : Reg) : result := result.mk st.isSome (st.getD [])
+/-- The FSM's `result` for the list `st` (a get's: found, the list). -/
+def resOf (st : Reg) : result := result.mk true st
 
 /-- The FSM's answer to the command `e` applied after the entries `es`: nothing for a put, the
-register for a get. -/
+list for a get. -/
 def respOf (es : RLog) (e : Entry) : result :=
   if isPut e.data then result.mk false [] else resOf (regOf es)
 
@@ -95,7 +97,7 @@ theorem regOf_noncmds (es ns : RLog) (h : ∀ e ∈ ns, e.kind ≠ kCommand) :
   simp only [regOf, List.foldl_append]
   exact key ns _ h
 
-/-- The register after a command `e` following `es` and non-commands `ns`. -/
+/-- The list after a command `e` following `es` and non-commands `ns`. -/
 theorem regOf_step (es ns : RLog) (e : Entry) (h : ∀ e ∈ ns, e.kind ≠ kCommand) :
     regOf (es ++ ns ++ [e]) = applyEnt (regOf es) e := by
   rw [show regOf (es ++ ns ++ [e]) = applyEnt (regOf (es ++ ns)) e by
@@ -120,14 +122,11 @@ theorem lastCmd_nil : lastCmd [] := by intro e h; simp at h
 
 /-! ## The snapshot's bytes, pure -/
 
-/-- `encodeState`'s string of the register: `"0"`, or `"1"` and the value. -/
-def encodeReg (st : Reg) : List w8 :=
-  match st with
-  | none => go!"0"
-  | some v => go!"1" ++ v
+/-- `encodeState`'s string of the list: `"L"` and the list. -/
+def encodeReg (st : Reg) : List w8 := go!"L" ++ st
 
-/-- The bytes `snapshot.Persist` writes for the register after the commands `es`: the index of the
-last command applied (`strconv.Itoa`), `|`, the encoded register. -/
+/-- The bytes `snapshot.Persist` writes for the list after the commands `es`: the index of the
+last command applied (`strconv.Itoa`), `|`, the encoded list. -/
 def snapBytes (es : RLog) : List w8 :=
   _root_.Perennial.internal.strconv.fmtInt (W64 (es.length : Int)) (W64 10) ++ go!"|" ++ encodeReg (regOf es)
 
@@ -213,16 +212,15 @@ instance durBound_persistent γ i : Persistent (durBound (GF := GF) γ i) := by
 of the last command applied (`0`: none). -/
 def fsmOwn (alb : GName) (k : Nat) : IProp GF := monoNatAuthOwn alb (1 : Qp).half k
 
-/-- The store's mutex invariant: the register (`present`, `value`) is the one after the committed
+/-- The store's mutex invariant: the list (`log`) is the one after the committed
 prefix `es`, which ends with a command at `index` (below `2^62`), which the frontier has passed,
 with the store's half of `alb` at `|es|`. -/
 def storeInv (γ : GNames) (fc : FCtx GF) (alb : GName) (s : Loc) : IProp GF :=
   iprop(∃ es : RLog, cIdxs γ es ∗ frLb fc es ∗ monoNatAuthOwn alb (1 : Qp).half es.length ∗
-    structFieldRef Store go!"present" s ↦ (regOf es).isSome ∗
-    structFieldRef Store go!"value" s ↦ (regOf es).getD [] ∗
+    structFieldRef Store go!"log" s ↦ regOf es ∗
     structFieldRef Store go!"index" s ↦ W64 es.length ∗ ⌜es.length < 2 ^ 62 ∧ lastCmd es⌝)
 
-/-- **Server `i`'s store `s`** (persistent): its mutex (the register, `storeInv`), the frontier
+/-- **Server `i`'s store `s`** (persistent): its mutex (the list, `storeInv`), the frontier
 and the clients' law, the bound on `i`'s durable prefix, `i` a protocol server (S6: the frontier it
 moves is within `i`'s durable prefix, `frDur`). -/
 def isStore (γ : GNames) (fc : FCtx GF) (alb : GName) (i : SID) (s : Loc) : IProp GF :=
@@ -249,7 +247,7 @@ instance respP_persistent γ fc alb k r : Persistent (respP (GF := GF) γ fc alb
   unfold respP; infer_instance
 
 /-- **The meaning of a snapshot's bytes** (the same at every server): `b` is the snapshot of the
-committed log up to `s`: the register after the committed prefix `es` ending with a command at
+committed log up to `s`: the list after the committed prefix `es` ending with a command at
 `|es| ≤ s`, no command in `(|es|, s]`, and the frontier has passed `es`. -/
 def snapP (γ : GNames) (fc : FCtx GF) (s : Nat) (b : List w8) : IProp GF :=
   iprop(∃ es : RLog, ⌜es.length ≤ s ∧ b = snapBytes es ∧ es.length < 2 ^ 62 ∧ lastCmd es⌝ ∗
@@ -259,10 +257,10 @@ instance snapP_persistent γ fc s b : Persistent (snapP (GF := GF) γ fc s b) :=
   unfold snapP; infer_instance
 
 /-- **A snapshot value** `sn` (what `Store.Snapshot` returns) of the committed log up to `x`:
-read-only fields holding the register after the committed prefix `es` and its last command's index,
+read-only fields holding the list after the committed prefix `es` and its last command's index,
 whose bytes are a snapshot of `x`. -/
 def snapVal (γ : GNames) (fc : FCtx GF) (sn : Loc) (x : Nat) : IProp GF :=
-  iprop(∃ es : RLog, sn ↦□ snapshot.mk (W64 es.length) (regOf es).isSome ((regOf es).getD []) ∗
+  iprop(∃ es : RLog, sn ↦□ snapshot.mk (W64 es.length) (regOf es) ∗
     snapP γ fc x (snapBytes es) ∗ ⌜es.length < 2 ^ 62⌝)
 
 instance snapVal_persistent γ fc sn x : Persistent (snapVal (GF := GF) γ fc sn x) := by

@@ -80,7 +80,7 @@ macro "save_main" : tactic => `(tactic| (
       iframe Hel
       unfold opRep tSaveOp
       iframe Hes
-      ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+      ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
     · iexact Hop
   ihave #Hrel := tRelI_save1 W e.area o c d h es hok.1 hok.2.1 (tCandOk_save1 hok h es hes ht hsim)
     (tCheckWf_saveO1 hcwf h es hes ht hsm1)

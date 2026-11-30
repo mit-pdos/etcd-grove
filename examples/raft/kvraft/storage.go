@@ -322,7 +322,10 @@ func (s *Storage) encode() []byte {
 // contents. good is false for bytes encode did not write, or contents raft would not restart from:
 // entries not consecutive from the log's start, an index at or past maxIndex, a snapshot below the
 // log's start or past its end, or at another term than the log's at its index, a log starting at
-// index 0 at a term other than 0, a commit index outside the log.
+// index 0 at a term other than 0, a commit index past the log's end. A commit index below the
+// log's start is accepted: a split Ready's snapshot written apart from its hard state leaves one
+// (split.go, write 1), and raft raises it to the log's start at the restart (the storage's first
+// index - 1, which is committed).
 func openStorage(boot *pb.ConfState, b []byte) (s *Storage, good bool) {
 	s = &Storage{MemoryStorage: raft.NewMemoryStorage(), boot: boot}
 	term, r1, ok1 := getUint64(b)
@@ -349,7 +352,7 @@ func openStorage(boot *pb.ConfState, b []byte) (s *Storage, good bool) {
 	}
 	si := snap.GetMetadata().GetIndex()
 	last := prev + n
-	if len(rest) != 0 || si < prev || si > last || commit < prev || commit > last {
+	if len(rest) != 0 || si < prev || si > last || commit > last {
 		return nil, false
 	}
 	// the terms the MemoryStorage will hold: its dummy entry's at index 0 is 0, and the snapshot's is

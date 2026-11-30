@@ -77,7 +77,7 @@ theorem member.saveSnap.wp_proof
       iframe Hel
       unfold opRep tSnapOp
       iframe Hnil
-      ipureintro; exact ⟨rfl, rfl, rfl, rfl⟩
+      ipureintro; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
     · iexact Hop
   ihave #Hrel := tRelI_snap1 W e.area o c d idx term hok.1 hok.2.1 (tCandOk_snap1 hok hi ht hsim)
     (tCheckWf_snapO1 hcwf hi ht hsm1)

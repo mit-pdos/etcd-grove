@@ -23,10 +23,10 @@ variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.Assumptions]
 
 open github_com.hashicorp.raft github_com.hashicorp.raft.examples.hraftnet
 
-/-- `bootConfiguration(n0)`, `n0 ≤ 6`: the configuration of servers `1..n0`, voters
+/-- `bootConfiguration(n0)`, `n0 < 2 ^ 63`: the configuration of servers `1..n0`, voters
 (`bootSrvs`), its servers' slice owned. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.bootConfiguration.spec : Prop :=
-  ∀ (n0 : Nat), n0 ≤ 6 →
+  ∀ (n0 : Nat), n0 < 2 ^ 63 →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet }}
       (App (Val (@! bootConfiguration)) (Val #(W64 (n0 : Int))))
     {{ (c : Configuration), RET #c; c.Servers' ↦* bootSrvs n0 }}

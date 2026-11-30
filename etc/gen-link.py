@@ -71,6 +71,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --tracecheck > Proof/github_com/mit_pdos/etcd_grove/examples/raft/tracecheck/etcdraft/Link.lean
        etc/gen-link.py --antcheck > Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/check/Link.lean
        etc/gen-link.py --antithesis > Proof/github_com/mit_pdos/etcd_grove/examples/raft/antithesis/Link.lean
+       etc/gen-link.py --hraft-check > Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/check/Link.lean
        etc/gen-link.py --walfs > Proof/go_etcd_io/etcd/server/v3/storage/wal/Link.lean
        etc/gen-link.py --durable > WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/lib/durable/Link.lean
        etc/gen-link.py --wal-tester > WalTester/Proof/github_com/mit_pdos/etcd_grove/examples/etcd/wal/Link.lean
@@ -82,6 +83,7 @@ usage: etc/gen-link.py --raft > Proof/go_etcd_io/raft/v3/Link.lean
        etc/gen-link.py --hraft > Dsverify/Proof/github_com/hashicorp/raft/Link.lean
        etc/gen-link.py --hraft-snapstore > Dsverify/Proof/github_com/hashicorp/raft/examples/snapstore/Link.lean
        etc/gen-link.py --hraft-kit > Dsverify/Proof/github_com/hashicorp/raft/examples/hraftnet/Link.lean
+       etc/gen-link.py --hraft-ant > Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/Link.lean
        etc/gen-link.py --bbolt --results > Proof/go_etcd_io/bbolt/Results.lean
 
 `--cache` links the proofs of etcd's `cache` package (`Proof/go_etcd_io/etcd/cache/v3/` and
@@ -194,6 +196,9 @@ and `Result.TLCOK`'s results from it.
 `--antcheck` links the proofs of Antithesis's model's checker (`examples/raft/antithesis/check`,
 #33 S3b, `notes/antithesis-check-design.md` §10), from etc/link-lean-first-antcheck.txt: every
 callee is in the package.
+`--hraft-check` links the proofs of the checker of Antithesis's model of hashicorp raft
+(`examples/dsverify/hraft/examples/antithesis/check`, #68 H1, `notes/hraft-antithesis-plan.md`) in
+the part `Dsverify/`, from etc/link-lean-first-hraft-check.txt: every callee is in the package.
 `--antithesis` links the Antithesis harness's proofs (`examples/raft/antithesis`, #33 S4,
 `notes/antithesis-s4-design.md`), from etc/link-lean-first-antithesis.txt: the checker's results
 (`@`, `--antcheck`'s Link), raft's storage and getters (`@`), Perennial's `sync`, `time` and
@@ -597,6 +602,14 @@ LEAN_FIRST = {
                    "github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions",
                    "The proofs of the checker of Antithesis's model of raft (`examples/raft/antithesis/"
                    "check`, the Go transcription of `EtcdRaft.tla` and `EtcdBinding.tla`)", [""]),
+    # (#68 H1) the checker of Antithesis's model of hashicorp raft (examples/dsverify/hraft/examples/
+    # antithesis/check, the part Dsverify/): every proof over its callees', all in the package
+    "--hraft-check": ("link-lean-first-hraft-check.txt",
+                      "github_com.hashicorp.raft.examples.antithesis.check",
+                      "github_com.hashicorp.raft.examples.antithesis.check.Assumptions",
+                      "The proofs of the checker of Antithesis's model of hashicorp raft (`examples/"
+                      "antithesis/check` of the hraft fork, the Go transcription of `HashicorpRaft.tla` and "
+                      "`RaftBinding.tla`; `Dsverify/`)", ["Dsverify"]),
     # the Antithesis harness (examples/raft/antithesis, #33 S4): over the checker's results, raft's
     # and Perennial's
     "--antithesis": ("link-lean-first-antithesis.txt",
@@ -783,16 +796,19 @@ EXTRA_IMPORTS["--antithesis"] = ["Perennial.Proof.sync.Link", "Perennial.Proof.t
                                  # (2026-11-24) raft's `RawNode` API (its `wp_apiProof`s and laws)
                                  # and its start, `proto.Clone` at the message type
                                  "Proof.go_etcd_io.raft.v3.RawNodeApiLinked",
-                                 # (parity B1) the harness's laws and the simulation's statements at
-                                 # B1's mask, proved
+                                 # the harness's laws (`view_update`)
                                  "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessLaws",
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.RunInMaskB1",
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.Quiet",
-                                 # (parity B1) node.drain's phases and the simulation's lemmas it takes
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.ReadyAll",
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1ReadStates",
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1SendWp",
-                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB1AdvWp"]
+                                 # (parity B2) node.drain's and node.parallel's B2 phases, the
+                                 # simulation's lemmas they take and raft's `MemoryStorage` instance
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2SyncWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2SendWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2AdvWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2ParReqWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.DrainB2ParWriteWp",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.SendXD",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.QuietD",
+                                 "Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Sim.MemP",
+                                 "Proof.go_etcd_io.raft.v3.MemstorageInstance"]
 EXTRA_IMPORTS["--authkv"] += ["Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.ClientOn",
                               "Proof.github_com.mit_pdos.etcd_grove.examples.lib.authwork.WorkCallsLinked"]
 # The modes whose specs are stated over the clients' model of etcd (the class `EtcdModel`,
@@ -833,6 +849,12 @@ if sys.argv[1:2] == ["--hraft-kit"]:
     import subprocess  # noqa: E402
     _here = os.path.dirname(os.path.abspath(__file__))
     sys.exit(subprocess.call([sys.executable, os.path.join(_here, "dsv", "tools", "hraft-kit-link.py")]))
+if sys.argv[1:2] == ["--hraft-ant"]:
+    # (#68 H2) the traced hraft deployment's Link (examples/antithesis, tracer, collector; the checker's
+    # is --hraft-check): resolved as the kit's (`etc/dsv/tools/hraft-ant-link.py`)
+    import subprocess  # noqa: E402
+    _here = os.path.dirname(os.path.abspath(__file__))
+    sys.exit(subprocess.call([sys.executable, os.path.join(_here, "dsv", "tools", "hraft-ant-link.py")]))
 if sys.argv[1:2] == ["--bbolt"]:
     # bbolt's Link: the callees read off the proofs' binders (`etc/link_bbolt.py`)
     sys.dont_write_bytecode = True  # no etc/__pycache__
@@ -1630,5 +1652,10 @@ variable [sem : go.Semantics]
                     if per_fn else "") + emit_cache(fn) for fn in later)
         out.append("end links_pending\n")
     out.append((f"end {nsd}\n" if nsd else "") + "end EtcdGrove\nend Perennial")
-    print("\n".join(out))
+    # the extensions the imported results need (`etc/link_exts.py`)
+    sys.dont_write_bytecode = True  # no etc/__pycache__
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import link_exts  # noqa: E402
+    import proof_roots  # noqa: E402
+    print(link_exts.add_ext_binders("\n".join(out), root, proof_roots.PERENNIAL))
     sys.exit(0)

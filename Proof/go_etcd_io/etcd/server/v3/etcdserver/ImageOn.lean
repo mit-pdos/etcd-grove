@@ -95,29 +95,29 @@ conjuncts, which mvcc's `mvccImage` holds): the meta keys, the rest buckets but 
 rest model's at the raft log `L` with (auth-lease S3a, Draft rev 5 §5) the records of the mode-on
 model's leases at `L` (`bkRestAtNAL`; until then an auth-on log granted no lease and the lease bucket
 was the model's, empty), and the auth buckets the auth state after the server's entries `A`
-(`srvAuthAtLog`). -/
-def imageRestAtOn (γk : KVNames) (st₀ : auth.AuthState) (bootLog : List EntryM) (i : w64)
+(`kvAuth`). -/
+def imageRestAtOn (γk : KVNames) (bootLog : List EntryM) (i : w64)
     (L A : List EntryModel) (D : backend.Data) : Prop :=
   backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.ciKeyBytes = encMeta i ∧
     (∃ t : w64, backend.dget D go_etcd_io.etcd.server.v3.storage.schema.metaName go_etcd_io.etcd.server.v3.storage.schema.termKeyBytes = encMeta t) ∧
-    bkRestAtNAL (kvLeasesOn γk st₀ L) γk.c0 bootLog L D ∧
-    authBucketsAt (srvAuthAtLog γk st₀ A) D
+    bkRestAtNAL (kvLeases γk L) γk.c0 bootLog L D ∧
+    authBucketsAt (kvAuth γk A) D
 
 /-- **`dbImage` in the mode `on`** (persistent): of a committed prefix `A` of the server's log
-ending at `i`, mvcc's `mvccImage` of the mode-on KV model's history (`kvModelOn`) at the log's
+ending at `i`, mvcc's `mvccImage` of the mode-on KV model's history (`kvModel`) at the log's
 compaction revision (`crevOf`; `-1`: an auth-on log compacts nothing, `crevOf_plainOn`), an
 unfinished compaction recorded iff `u`, the state reachable and short (`imageStOk`), and the
 server's parts `imageRestAtOn`. (R4, 2026-11-07, as `dbImage`'s strict M1 restatement; until then
 `imageAtOn`, over mvcc's internal key image `keyImageM`, `IdxWf`, with the receipt beside it.) -/
-def dbImageOn (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState) (i : w64)
+def dbImageOn (γ : ServerRaftNames) (γk : KVNames) (i : w64)
     (D : backend.Data) : IProp GF :=
   iprop(∃ (A : List EntryModel) (u : Bool), srvRLogLb γ A ∗
-    ⌜uint.Z i = uint.Z γ.ai0 + A.length ∧ imageRestAtOn γk st₀ γ.raft.boot i (γ.pre ++ A) A D ∧
-      imageStOk (kvModelOn γk st₀ A) (crevOf γk A)⌝ ∗
-    mvcc.api.mvccImage D (kvModelOn γk st₀ A) (crevOf γk A) u)
+    ⌜uint.Z i = uint.Z γ.ai0 + A.length ∧ imageRestAtOn γk γ.raft.boot i (γ.pre ++ A) A D ∧
+      imageStOk (kvModel γk A) (crevOf γk A)⌝ ∗
+    mvcc.api.mvccImage D (kvModel γk A) (crevOf γk A) u)
 
-instance dbImageOn_persistent (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
-    (i : w64) (D : backend.Data) : Persistent (dbImageOn (GF := GF) γ γk st₀ i D) := by
+instance dbImageOn_persistent (γ : ServerRaftNames) (γk : KVNames)
+    (i : w64) (D : backend.Data) : Persistent (dbImageOn (GF := GF) γ γk i D) := by
   unfold dbImageOn; infer_instance
 
 /-- **The image certificate of a cluster with auth on** (Q3 (b); the network's when the cluster
@@ -125,7 +125,7 @@ runs auth on, `srvImageM`): `srvImage`'s, the
 start's chain the mode `on`'s and the model's start state `srvAuthSt0`. -/
 def srvImageOn (γ : SrvRaft) (i : w64) (D : backend.Data) : IProp GF :=
   iprop((∃ γk : KVNames, ⌜γk.c0 = W64 0 ∧ γk.ch0 = apply.alarmChain true false false ∧
-    γk.log0 = [[], []]⌝ ∗ dbImageOn ⟨γ, [], W64 0⟩ γk srvAuthSt0 i D) ∗
+    γk.log0 = [[], []]⌝ ∗ dbImageOn ⟨γ, [], W64 0⟩ γk i D) ∗
     (⌜i = W64 0⌝ ∨ srvCIPair γ.cl i (metaTermOf D)))
 
 /-- **The image certificate in the cluster's auth mode** (decision 7; #7-on (b), the user's go-ahead

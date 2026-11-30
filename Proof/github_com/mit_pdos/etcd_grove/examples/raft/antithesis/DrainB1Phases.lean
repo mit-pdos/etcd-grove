@@ -159,6 +159,27 @@ def DrainMsgOkB1 (R : AntSim.RunCfg) (tc : w64) (q : QMsg) : Prop :=
   (∀ m, absMsgOf q.st = some m → AntSim.MsgNums (2 ^ 61) m) ∧
   (∀ x, xmsgOf q.st = some x → x.ty = .transferLeader → ∃ i : Fin R.N, x.src = AntSim.nodeId i)
 
+/-- **The disk a reported `Ready`'s write leaves** (`saveW`): the `Ready`'s hard state `H` (the
+write's, or the disk's when it writes none) and the log `l` the `Ready`'s entries make of the disk's. -/
+theorem saveW_ready (w : AntSim.DurW) (oh : Option HardStateM) (es : List EntryM) (H : HardStateM)
+    (l : List EntryM) (hoh : oh.getD (HardStateM.mk w.term w.vote w.commit) = H)
+    (hnil : es = [] → l = w.log)
+    (hcons : ∀ e0 ∈ es.head?, l = w.log.take (uint.nat e0.Index' - 1) ++ es) :
+    saveW w oh es = ⟨H.Term', H.Vote', H.Commit', l⟩ := by
+  cases oh with
+  | none =>
+    simp only [Option.getD_none] at hoh
+    subst hoh
+    cases es with
+    | nil => rw [hnil rfl]; rfl
+    | cons e0 t => rw [hcons e0 rfl]; rfl
+  | some h0 =>
+    simp only [Option.getD_some] at hoh
+    subst hoh
+    cases es with
+    | nil => rw [hnil rfl]; rfl
+    | cons e0 t => rw [hcons e0 rfl]; rfl
+
 end pure
 
 section defs
@@ -203,45 +224,6 @@ def drainSentB1 (I : DrainIterB1) : IProp GF :=
   iprop(I.rd.Messages' ↦* I.ms.map QMsg.loc ∗
     ([∗list] q ∈ I.ms, msgPtsC q.loc DFrac.discard DFrac.discard false q.st) ∗
     ⌜∀ q ∈ I.ms, q.st.msg.Type' ≠ MsgSnap⌝)
-
-/-- **The send loop** (`node.drain.sendE`, then the continuation `K`): from the state after the
-report with the `Ready`'s protocol and transfer readings pending (in the messages' order), each
-message reported (`reportCause`, `emit(sendEv)`) and handed over (`sendMsg`); then `K` at a view
-with nothing pending, the sent lists' lower bounds grown, the messages frozen. -/
-abbrev drainSendB1.stmt : Prop :=
-  ∀ [ThreadBoundLe GF (2 ^ 31)] (np bp rdp ep c n : Loc) (γ : AntNames) (j : Fin γ.R.N)
-    (I : DrainIterB1) (v₁ : AntSim.NodeView) (net₁ : List Msg) (xnet₁ : List XMsg) (q : Qp)
-    (K : Expr) (Φ : val → IProp GF),
-  v₁.pend = I.ms.filterMap (fun m => absMsgOf m.st) →
-  v₁.xpend = I.ms.filterMap (fun m => xmsgOf m.st) →
-  isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antCluster c γ ∗ nodeRO c γ n j ∗ ⌜DrainB1 γ.scope γ.mode⌝ ∗
-      drainMidB1 np bp rdp n γ j I v₁ net₁ xnet₁ ∗ drainMsgsB1 γ j I ∗ ep ↦ false ∗
-      netAdder c γ q ∗ threadTok ∗
-      (∀ (v₂ : AntSim.NodeView) (net₂ : List Msg) (xnet₂ : List XMsg),
-        drainMidB1 np bp rdp n γ j I v₂ net₂ xnet₂ ∗ ⌜v₂.pend = [] ∧ v₂.xpend = []⌝ ∗
-          drainSentB1 I ∗ ep ↦ false ∗ netAdder c γ q ∗ threadTok -∗
-          WP K {{ Φ }}) ⊢
-    WP (App (App (Val exceptionSeq) (Lam BAnon K))
-      (github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.drain.sendE np bp rdp ep))
-      {{ Φ }}
-
-/-- **The iteration's end** (`node.drain.tailE`): from the state after the send loop (nothing
-pending), the read states reported (`reads`), the committed entries reported and `n.applied` set
-(`applyCommitted`), `Advance`, each message's `sent`: the next loop head (`nodeOwn … (.loop net'
-xnet' r' [])`, `Reach.advance`), the `by` kept. -/
-abbrev drainAdvanceB1.stmt : Prop :=
-  ∀ (np bp rdp c n : Loc) (γ : AntNames) (j : Fin γ.R.N) (I : DrainIterB1) (v₂ : AntSim.NodeView)
-    (net₂ : List Msg) (xnet₂ : List XMsg) (Φ : val → IProp GF),
-  v₂.pend = [] → v₂.xpend = [] →
-  isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antCluster c γ ∗ nodeRO c γ n j ∗ ⌜DrainB1 γ.scope γ.mode⌝ ∗
-      drainMidB1 np bp rdp n γ j I v₂ net₂ xnet₂ ∗ drainSentB1 I ∗
-      (∀ (v' : AntSim.NodeView) (net' : List Msg) (xnet' : List XMsg) (r' : RState),
-        np ↦ n ∗ bp ↦ I.v.byE ∗ nodeOwn c γ j n v' (.loop net' xnet' r' []) ∗
-          ⌜v'.byE = I.v.byE⌝ -∗ Φ executeVal) ⊢
-    WP (github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.drain.tailE np bp rdp)
-      {{ Φ }}
 
 end defs
 

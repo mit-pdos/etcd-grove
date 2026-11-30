@@ -32,7 +32,7 @@ theorem tMemOk_candOk0 {o : TOracle} {c : TCand} {d : WalDur} (h : tMemOk o c d)
   obtain ⟨-, -, -, h4, h5, h6, h7, h8, h9, h10, h11⟩ := h
   refine ⟨?_, h5, h6, Nat.le_trans h7 (Nat.le_max_left _ _), h8, h9, h11⟩
   rw [h4]
-  refine ⟨(tCandHist o c).length, ?_, by rw [List.length_map]; exact Nat.le_refl _, Or.inl ?_⟩
+  refine tImgR_of_img ⟨(tCandHist o c).length, ?_, by rw [List.length_map]; exact Nat.le_refl _, Or.inl ?_⟩
   · unfold tCandMark tCandHist; simp only [List.length_append]; omega
   · rw [← List.length_map (f := absOp), List.take_length]
 

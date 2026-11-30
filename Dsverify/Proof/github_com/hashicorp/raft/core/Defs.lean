@@ -122,6 +122,9 @@ structure DurNames where
   /-- (hraft_robust, R4b) `mono_nat`: the latest snapshot's index (`latIdxD`; authority in `durBody`,
   lower bounds `latLb`: a closed own snapshot's index, which its compaction then lends). -/
   lat : GName
+  /-- (hraft_robust lo) `mono_nat`: the log store's lower bound `lo` (`durBody`'s `X.lo`; authority in
+  `durBody`, lower bounds `loLb`: a compaction's exact `FirstIndex`, read before its `DeleteRange`). -/
+  lo : GName
 
 /-- One server's context: its ghost names and the client predicates fixed at `NewRaft`. -/
 structure RCtx [GooseExts] (GF : BundledGFunctors) where
@@ -140,6 +143,10 @@ structure RCtx [GooseExts] (GF : BundledGFunctors) where
   names : RNames
   /-- (hraft_robust L0) this generation's crash-state names (`srvDurInv`) -/
   dur : DurNames
+  /-- (hraft_robust lo) the log store's `FirstIndex` is exact (`isLogStoreFirst`, `isRaft` keeps it):
+  then every stored key is at least `lo` (`logOk`). `false` (the default) for a store without it
+  (`InmemStore`, the nocrash kit). -/
+  fx : Bool := false
 
 /-! ## Namespaces -/
 
@@ -199,13 +206,13 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
 /-- The `Config` the server runs with (what `ValidateConfig` accepts, and the choices of the
 verified scope): protocol version 3, local id `i`, no notify channel, no batched apply channel,
-pre-vote on, startup not skipped, (hraft_robust) any `RestoreCommittedLogs`, no snapshot restore at start,
+(#68 H2 R7) pre-vote on or off, startup not skipped, (hraft_robust) any `RestoreCommittedLogs`, no snapshot restore at start,
 `1 ≤ MaxAppendEntries ≤ 64`, timeouts as `ValidateConfig` wants. (Stage 3: any
 `SnapshotThreshold` and `TrailingLogs`: servers snapshot and compact.) (Stage 4) A removed server keeps
 running (`ShutdownOnRemove` off: a leader removed from the configuration steps down to `Follower`). -/
 def cfgOk (c : Config) (i : SID) : Prop :=
   c.ProtocolVersion' = W64 3 ∧ c.LocalID' = i ∧ i ≠ [] ∧ c.NotifyCh' = chan.nil ∧
-  c.BatchApplyCh' = false ∧ c.PreVoteDisabled' = false ∧ c.skipStartup' = false ∧
+  c.BatchApplyCh' = false ∧ c.skipStartup' = false ∧
   c.NoSnapshotRestoreOnStart' = false ∧
   1 ≤ uint.nat c.MaxAppendEntries' ∧ uint.nat c.MaxAppendEntries' ≤ 64 ∧
   5000000 ≤ sint.Z c.HeartbeatTimeout' ∧ sint.Z c.HeartbeatTimeout' ≤ sint.Z c.ElectionTimeout' ∧
@@ -931,9 +938,14 @@ def voteMatches (sst : StableAbs) (s : SState) : Prop :=
 
 /-- (hraft_robust L0) **The log store holds the protocol log** `L` (was `logCell`'s body): only entries
 of `L`, and every entry of `L` from `lo` on. -/
-def logOk (A : LogAbs) (L : RLog) (lo : Nat) : Prop :=
+def logOk (fx : Bool) (A : LogAbs) (L : RLog) (lo : Nat) : Prop :=
   (∀ k e, A.m.lookup k = some e → ent L k = some e) ∧
-  (∀ k, lo ≤ k → k ≤ L.length → A.m.lookup k = ent L k)
+  (∀ k, lo ≤ k → k ≤ L.length → A.m.lookup k = ent L k) ∧
+  (fx = true → ∀ k e, A.m.lookup k = some e → lo ≤ k)
+
+/-- (hraft_robust lo) `logOk` without its `fx` clause. -/
+theorem logOk_false {fx : Bool} {A : LogAbs} {L : RLog} {lo : Nat} (h : logOk fx A L lo) : logOk false A L lo :=
+  ⟨h.1, h.2.1, fun h' => by cases h'⟩
 
 /-- (hraft_robust L0) The stored `CurrentTerm` against the protocol's term and the pending term step. -/
 def termDurOk (D : StableAbs) (s : SState) (tp : Option TermPend) : Prop :=
@@ -988,6 +1000,16 @@ def latLb (rc : RCtx GF) (x : Nat) : IProp GF := monoNatLbOwn rc.dur.lat x
 instance latLb_persistent rc x : Persistent (latLb (GF := GF) rc x) := by
   unfold latLb; infer_instance
 
+/-- (hraft_robust lo) The log store's lower bound `lo` is at least `x` (persistent). -/
+def loLb (rc : RCtx GF) (x : Nat) : IProp GF := monoNatLbOwn rc.dur.lo x
+
+instance loLb_persistent rc x : Persistent (loLb (GF := GF) rc x) := by
+  unfold loLb; infer_instance
+
+/-- (hraft_robust lo) The authorities of the latest snapshot's index and of the log store's lower bound. -/
+def latLoAuth (rc : RCtx GF) (lat : SnapLatest) (lo : Nat) : IProp GF :=
+  iprop(monoNatAuthOwn rc.dur.lat 1 (latIdxD lat) ∗ monoNatAuthOwn rc.dur.lo 1 lo)
+
 /-- (hraft_robust L0) **A server's state that survives a crash** (R1 §1.3): its protocol state `s`,
 its log store's state `A` (with `logCell`'s bound `lo` and compaction frontier `c`), its stable store's
 `D`, the pending term step `tp`, its snapshot store's latest `lat` and pending install `pend`, and the
@@ -1037,7 +1059,7 @@ def durBody (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
     ghostVar rc.dur.sv (1 : Qp).half (X.s, X.tp, X.dp) ∗ ghostVar rc.dur.st (1 : Qp).half (X.D, X.A.staged) ∗
     ghostVar rc.dur.tv (1 : Qp).half X.s.term ∗ ghostVar rc.dur.cv (1 : Qp).half X.s.cidx ∗
     rc.ownL X.A ∗ rc.ownS X.D ∗ rc.ownSS X.lat ∗
-    ⌜logOk X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
+    ⌜logOk rc.fx X.A X.s.log X.lo ∧ X.lo ≤ X.c + 1 ∧ voteMatches X.D X.s ∧ termDurOk X.D X.s X.tp ∧
       uint.nat X.A.ci ≤ X.s.dur.1⌝ ∗
     ⌜(∀ d, X.dp = some d → X.lo ≤ d.x) ∧
       (∀ x st id, X.pend = some (x, st, id) →
@@ -1046,7 +1068,7 @@ def durBody (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
     monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗ ⌜∀ d, X.dp = some d → X.c < d.x⌝ ∗
     ⌜(X.tp = none ∨ X.dp = none) ∧
       (∀ d, X.dp = some d → ∃ m b, X.lat = some (m, b) ∧ uint.nat m.Index' = d.x ∧ uint.nat m.Term' = d.st)⌝ ∗
-    monoNatAuthOwn rc.dur.lat 1 (latIdxD X.lat) ∗
+    latLoAuth rc X.lat X.lo ∗
     latestDur γ rc i X.lat X.pend X.dp ∗ ghostVar rc.dur.pend (1 : Qp).half X.pend ∗
     tpRes γ X.tp ∗ dpRes γ i X.s X.dp)
 
@@ -1278,7 +1300,7 @@ def observersP (γ : GNames) (rc : RCtx GF) (i : SID) (r : Loc) (q : Qp) : IProp
 def raftImm (r : Loc) (i : SID) : IProp GF :=
   iprop(r.[Raft, go!"protocolVersion"] ↦□ (W64 3) ∗
     r.[Raft, go!"localID"] ↦□ (i : ServerID) ∗ r.[Raft, go!"localAddr"] ↦□ (i : ServerAddress) ∗
-    r.[Raft, go!"preVoteDisabled"] ↦□ false ∗ (∃ nlt : Bool, r.[Raft, go!"noLegacyTelemetry"] ↦□ nlt) ∗
+    (∃ pvd : Bool, r.[Raft, go!"preVoteDisabled"] ↦□ pvd) ∗ (∃ nlt : Bool, r.[Raft, go!"noLegacyTelemetry"] ↦□ nlt) ∗
     (∃ rcl : Bool, r.[Raft, go!"RestoreCommittedLogs"] ↦□ rcl))
 
 instance raftImm_persistent r i : Persistent (raftImm (GF := GF) r i) := by
@@ -1287,14 +1309,14 @@ instance raftImm_persistent r i : Persistent (raftImm (GF := GF) r i) := by
 /-! ### The stores' window families (hraft_robust, R3 Q2) -/
 
 /-- (hraft_robust) The log store write `op` that the pending step `p` at state `s` makes (its `StoreLogs`
-or `DeleteRange`; `False` for a step that is not a log write). A follower's append may re-store, from
-`prev + k + 1`, entries the protocol log already has (R4a: `appendEntries` compares with the raw last log
-index, below the snapshot's after a restart over a compacted log); they equal the log's. -/
+or `DeleteRange`; `False` for a step that is not a log write). A follower's append stores from
+`prev + j + 1`, the first entry past the matched prefix (hraft_robust lo: was any `prev + k + 1`, `k ≤ j`,
+re-storing entries the log has, which could store below `lo`; fix 4 raises `lastLog` to the snapshot's
+index, so `appendEntries` never does). -/
 def pendLogOk (s : SState) : Pend → LogOp → Prop
   | .app es, op => op = .store (s.log.length + 1) es
   | .cfg e _ _, op => op = .store (s.log.length + 1) [e]
-  | .fstore prev _ ents _ j _, op => ∃ k, k ≤ j ∧ op = .store (prev + k + 1) (ents.drop k) ∧
-      ∀ m, k ≤ m → m < j → ent s.log (prev + m + 1) = ents[m]?
+  | .fstore prev _ ents _ j _, op => op = .store (prev + j + 1) (ents.drop j)
   | .trunc prev _ _ _ j, op => op = .del true (prev + 1 + j) s.log.length
   | .discard _, op => ∃ mn mx, op = .del true mn mx
   | _, _ => False
@@ -1306,19 +1328,37 @@ def pendStOk (s : SState) : Pend → StableOp → Prop
   | .term .elect, op => op = .setU (go!"CurrentTerm" : List w8) (W64 (s.term + 1))
   | _, _ => False
 
+/-- (hraft_robust dsc, r6x R6) **A discard's range covers the store** (`logWin`'s main writes): with an exact
+`FirstIndex` (`rc.fx = true`), the deleted range `mn..mx` reaches the log's end (`|s.log| ≤ mx`) and starts at
+most at `max lo 1` (`loLb rc mn`, or `mn ≤ 1`), so that, every stored key being in `max lo 1..|s.log|`
+(`logOk`'s clauses), a crash keeping the delete finds the store empty (`dead_discard_empty`). The install's discard
+deletes `1..mx` with `|s.log| ≤ mx`; fix 2's (`NewRaft`) `FirstIndex..LastIndex` of a non-empty store. With
+`rc.fx = false` (no crash) nothing. Other writes: nothing. -/
+def discLo (rc : RCtx GF) (s : SState) : Pend → LogOp → IProp GF
+  | .discard _, .del _ mn mx => iprop(⌜rc.fx = false⌝ ∨ ⌜s.log.length ≤ mx⌝ ∗ (⌜mn ≤ 1⌝ ∨ loLb rc mn))
+  | _, _ => iprop(True)
+
+instance discLo_persistent (rc : RCtx GF) s p op : Persistent (discLo (GF := GF) rc s p op) := by
+  unfold discLo; rcases p with _ | _ | _ | _ | _ | _ | _ <;> rcases op with _ | _ <;> infer_instance
+
 /-- (hraft_robust) **Raft's window family for its log store** (`isLogStore`'s `Wl`): a write of the main
 goroutine lends `winRes` of the step it fires; the snapshot goroutine's compaction (`DeleteRange` up to the
-frontier) lends only the frontier's bound. (Pre-model writes, `BootstrapCluster` on a fresh disk: stage
+frontier) lends only the frontier's bound, and (hraft_robust dsc) with an exact `FirstIndex` its start's bound
+(`loLb`, or `≤ 1`: so that a surviving compaction deletes a prefix of the stored keys, `dead_compact`). (Pre-model writes, `BootstrapCluster` on a fresh disk: stage
 R5/the kit.) -/
 def logWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : LogOp) : IProp GF :=
-  iprop((∃ (s : SState) (p : Pend), ⌜pendLogOk s p op⌝ ∗ winRes γ rc i s p) ∨
-    (∃ mn mx : Nat, ⌜op = .del false mn mx⌝ ∗ compLb rc mx ∗ latLb rc mx ∗ durLb γ i mx))
+  iprop((∃ (s : SState) (p : Pend), ⌜pendLogOk s p op⌝ ∗ discLo rc s p op ∗ winRes γ rc i s p) ∨
+    (∃ mn mx : Nat, ⌜op = .del false mn mx⌝ ∗ compLb rc mx ∗ latLb rc mx ∗ durLb γ i mx ∗
+      (⌜rc.fx = false⌝ ∨ ⌜mn ≤ 1⌝ ∨ loLb rc mn)))
 
 /-- (hraft_robust) **Raft's window family for its stable store** (`isStableStore`'s `Ws`): the vote's second
-write and the term writes lend `winRes`; the vote's first write (`LastVoteCand`) lends nothing. -/
+write and the term writes lend `winRes`; the vote's first write (`LastVoteCand`) lends a quarter of the main
+goroutine's view at a state that has not voted in its term (hraft_robust lo, r6x R7: so a crash keeping the new
+candidate keeps `voteMatches`, `dead_voteCand`). -/
 def stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
   iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winRes γ rc i s p) ∨
-    (∃ vb : List w8, ⌜op = .set (go!"LastVoteCand" : List w8) vb⌝) ∨
+    (∃ (vb : List w8) (s : SState), ⌜op = .set (go!"LastVoteCand" : List w8) vb ∧ s.vterm < s.term⌝ ∗
+      srvVq rc s) ∨
     (∃ (kb : List w8) (v : w64) (D : StableAbs) (g : w64),
       ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v⌝ ∗ stVq rc D g ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
@@ -1398,7 +1438,9 @@ def raftIfaces (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
     ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
     r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗
     r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fsmI) ∗ isFSM fsmI γ i rc.fsmOwn rc.respP rc.snapP ∗
-    ⌜fsmNotBatching fsmI⌝)
+    ⌜fsmNotBatching fsmI⌝ ∗
+    -- (hraft_robust lo) with `rc.fx`, the log store's exact `FirstIndex`
+    (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst logsI rc.ownL))
 
 set_option synthInstance.maxSize 10000 in
 set_option synthInstance.maxHeartbeats 2000000 in

@@ -62,7 +62,6 @@ axiom proto.Unmarshal.wp_proof
 axiom rand.Int31.wp_proof
 axiom rand.Int63n.wp_proof
 axiom reflect.DeepEqual.wp_proof_pgidSet
-axiom reflect.ValueOf.wp_proof
 axiom sort.SliceIsSorted.wp_proof
 axiom storage.NewBackendQuota.wp_proof
 axiom strings.ToLower.wp_proof
@@ -97,7 +96,6 @@ opaque mvcc.viewFk
 opaque peer.transportPeer
 opaque promUnaryIc
 opaque prometheus.vecLabels
-opaque reflectM.reflElem
 opaque streamRepModelOf
 opaque streamReqModelOf
 opaque trace.otelSpan

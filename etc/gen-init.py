@@ -39,6 +39,12 @@ translation, and `Closures.lean`, the func literals its package fact names (`DAG
   etc/gen-init.py            regenerate every file
   etc/gen-init.py --check    exit 1 if a file differs from what would be generated
   etc/gen-init.py PKG...     regenerate these packages (Lean names, `go_etcd_io.etcd.pkg.v3.wait`)
+  etc/gen-init.py --list     print the paths of every file it generates (writes nothing)
+
+In an exported proving challenge (`etc/dsv/kitgen.py --export-challenge`), the generated files the
+export leaves out (the other kits' linking modules, `InitLinked.lean`: their proofs), which its
+`CHALLENGE.txt` lists as `left-gen-init: PATH`, are neither written nor checked while absent; every
+other generated file is, as here.
 """
 import glob, json, os, re, sys, types
 
@@ -1114,11 +1120,13 @@ outcome.''',
 # error variables
 _WAL_NEW_ERRS = [('errBadWALName', 'BW'), ('ErrMetadataConflict', 'MC'), ('ErrFileNotFound', 'FN'),
                  ('ErrSnapshotMismatch', 'SM'), ('ErrSnapshotNotFound', 'SN'),
-                 ('ErrSliceOutOfRange', 'SO'), ('ErrDecoderNotFound', 'DN'), ('ErrSaveBatchTooLarge', 'BL')]
+                 ('ErrSliceOutOfRange', 'SO'), ('ErrDecoderNotFound', 'DN'), ('ErrSaveBatchTooLarge', 'BL'),
+                 # (R3-38, 2026-11-29) the snapshot-drop marker's bad-magic error (wal.go:996)
+                 ('errSnapDropData', 'SD')]
 _WAL_METRICS = ['walFsyncSec', 'walWriteSec', 'walWriteBytes']
 _WAL_ERRS = ['errBadWALName', 'ErrMetadataConflict', 'ErrFileNotFound', 'ErrCRCMismatch',
              'ErrSnapshotMismatch', 'ErrSnapshotNotFound', 'ErrSliceOutOfRange', 'ErrDecoderNotFound',
-             'ErrSaveBatchTooLarge']
+             'ErrSaveBatchTooLarge', 'errSnapDropData']
 
 
 def _walErrVar(x, tag):
@@ -4699,6 +4707,127 @@ SPECIAL[_Z]['before'].update({
                       '{Hd:sync} as %srl -',
                       'try wp_auto'],
 })
+# (prove-logutil, 2026-11-28) logutil's package variables, translated (until then `DefaultZapLoggerConfig`'s
+# initializer was the trust-boundary axiom `opaqueInitsOk`, and `DefaultLogFormat`/`DefaultLogLevel` goose
+# `[[skip]]` entries): `ConvertToZapLevel("info")` and `zap.NewAtomicLevelAt`, proved over the real code
+_LU = 'go_etcd_io.etcd.client.pkg.v3.logutil'
+SPECIAL[_LU] = dict(
+    doc='''Its fact is `True`. Its initializer initializes its imports (zap, zapcore, time), allocates its
+variables and runs their translated initializers (prove-logutil, 2026-11-28; until then `DefaultZapLoggerConfig`'s
+was the trust-boundary axiom `opaqueInitsOk`, and `DefaultLogFormat`/`DefaultLogLevel` were not translated):
+`DefaultLogFormat = "json"`, `DefaultLogLevel = "info"` and `DefaultZapLoggerConfig`, a `zap.Config` literal
+whose level is `zap.NewAtomicLevelAt(ConvertToZapLevel(DefaultLogLevel))` (`Level.Set("info")`, which
+succeeds, so `ConvertToZapLevel` does not panic) and whose `EncodeTime` is a function literal (built, not
+called).''',
+    alloc_types={'DefaultZapLoggerConfig': '_root_.Perennial.go_uber_org.zap.Config',
+                 'DefaultLogLevel': 'GoString', 'DefaultLogFormat': 'GoString'},
+    before={
+        'DefaultLogFormat': ['unfold JSONLogFormat', 'try wp_auto'],
+        'DefaultZapLoggerConfig': [
+            'try wp_auto',
+            'wp_apply EtcdGrove.logutil_wp_ConvertToZapLevel_info as %lv -',
+            'try wp_auto',
+            'wp_apply (EtcdGrove.logutil_wp_NewAtomicLevelAt _root_.Perennial.sync.atomic.Int32.wp_Store lv) $$ {Hd:go_uber_org.zap} as %al -',
+            'try wp_auto',
+            "-- `EncodeTime`'s function literal, a `func` value",
+            'wp_func_lits',
+            'try wp_auto',
+            '-- `OutputPaths`, `ErrorOutputPaths`',
+            'wp_apply (wp_slice_literal (l := [go!"stderr"])); isplitr; (· ipureintro; rfl); iintro %pS1 ⟨S1, -⟩',
+            'try wp_auto',
+            'wp_apply (wp_slice_literal (l := [go!"stderr"])); isplitr; (· ipureintro; rfl); iintro %pS2 ⟨S2, -⟩',
+            'try wp_auto',
+        ],
+    },
+    pre=[
+        'section logutilinit',
+        'variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]',
+        'variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF] [sem : go.Semantics]',
+        'variable [package_sem : _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.Assumptions]',
+        '',
+        '/-- (prove-logutil) `ConvertToZapLevel("info")` returns (`Level.Set` over `UnmarshalText`: `[]byte("info")`,',
+        'whose `unmarshalText` matches the case `"info"`, so the error is nil and nothing panics). -/',
+        'theorem EtcdGrove.logutil_wp_ConvertToZapLevel_info :',
+        '    {{ (True : IProp GF) }}',
+        '      (App (Val (@! _root_.Perennial.go_etcd_io.etcd.client.pkg.v3.logutil.ConvertToZapLevel)) (Val #(go!"info")))',
+        '    {{ (l : _root_.Perennial.go_uber_org.zap.zapcore.Level), RET #l; True }} := by',
+        '  wp_start',
+        '  wp_auto',
+        '  wp_method_call',
+        '  wp_call',
+        '  wp_auto',
+        '  wp_apply wp_string_to_bytes as %sl ⟨Hsl, Hcap⟩',
+        '  try wp_auto',
+        '  wp_method_call',
+        '  wp_call',
+        '  wp_auto',
+        '  ihave ⟨level, %hnn⟩ := typedPointsto_not_null_dup _ _ _ $$ level',
+        '  simp only [hnn, decide_false]',
+        '  wp_auto',
+        '  wp_method_call',
+        '  wp_call',
+        '  wp_auto',
+        '  wp_apply (wp_bytes_to_string sl _ _) $$ Hsl as Hsl',
+        '  try wp_auto',
+        '  unfold _root_.Perennial.go_uber_org.zap.zapcore.InfoLevel',
+        '  wp_auto',
+        '  iapply HΦ',
+        '  itrivial',
+        '',
+        '/-- (prove-logutil) `zap.NewAtomicLevelAt(l)`: a fresh `atomic.Int32` (`NewAtomicLevel`, `Store(InfoLevel)`),',
+        "then `SetLevel(l)` (`Store(l)`), over `atomic.Int32.Store`'s spec. -/",
+        'theorem EtcdGrove.logutil_wp_NewAtomicLevelAt (hStore : _root_.Perennial.sync.atomic.Int32.Store.spec (GF := GF) (hG := hG))',
+        '    (l : _root_.Perennial.go_uber_org.zap.zapcore.Level) :',
+        '    {{ isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap }}',
+        '      (App (Val (@! _root_.Perennial.go_uber_org.zap.NewAtomicLevelAt)) (Val #l))',
+        '    {{ (a : _root_.Perennial.go_uber_org.zap.AtomicLevel), RET #a; True }} := by',
+        '  wp_start',
+        '  wp_auto',
+        '  wp_func_call',
+        '  wp_call',
+        '  wp_auto',
+        '  ihave H32 : sync.atomic.ownInt32 «$v0_ptr» (DFrac.own 1) (W32 0) $$ [«$v0»]',
+        '  · rw [sync.atomic.ownInt32_unseal]',
+        '    unfold sync.atomic.ownInt32Def',
+        "    rw [show ({ «_#0'» := zero_val _, v' := W32 0 } : sync.atomic.Int32) =",
+        '      zero_val sync.atomic.Int32 from rfl]',
+        '    iexact «$v0»',
+        '  wp_apply_core hStore $$ [] [-]',
+        '  · iPkgInit',
+        '  iapply fupd_mask_intro Std.LawfulSet.empty_subset',
+        '  iintro Hmask',
+        '  inext',
+        '  iexists _',
+        '  iframe H32',
+        '  iintro H32',
+        '  imod Hmask with _',
+        '  imodintro',
+        '  wp_auto',
+        '  wp_method_call',
+        '  wp_call',
+        '  wp_auto',
+        '  wp_method_call',
+        '  wp_call',
+        '  wp_auto',
+        '  wp_apply_core hStore $$ [] [-]',
+        '  · iPkgInit',
+        '  iapply fupd_mask_intro Std.LawfulSet.empty_subset',
+        '  iintro Hmask',
+        '  inext',
+        '  iexists _',
+        '  iframe H32',
+        '  iintro H32',
+        '  imod Hmask with _',
+        '  imodintro',
+        '  wp_auto',
+        '  iapply HΦ',
+        '  itrivial',
+        '',
+        'end logutilinit',
+        '',
+    ],
+    imports=['Perennial.Spec.sync.atomic.Int32__Store', 'Perennial.Proof.sync.atomic.Link'],
+)
 _i = SPECIAL[_Z]['pre'].index('end zapinit')
 SPECIAL[_Z]['pre'][_i:_i] = [
     '/-- (prove-zap3) `normalizeScheme("file")` is `("file", nil)`: `strings.ToLower` of an ASCII word with',
@@ -5237,7 +5366,14 @@ def closure(p):
         seen.add(q); st += inv[q]['imports']
     return seen
 
+# (issue #61, 2026-11-28) Packages of a part whose `wp_initialize'` is hand-written in a linking
+# module (`NET_LINKED_INITS`): set while that part's files are generated.
+INIT_MODULE_OVERRIDE = {}
+
+
 def init_module(q):
+    if q in INIT_MODULE_OVERRIDE:
+        return INIT_MODULE_OVERRIDE[q]
     d = inv[q]
     if q in RAFT_INIT:
         return 'Proof.go_etcd_io.raft.v3.Init'
@@ -6458,8 +6594,9 @@ NET_PKGS += ['github_com.mit_pdos.etcd_grove.examples.net.rpcdriver',
 # its fact is `True` (`Base.lean`): its variables (`reached`, a function value, and `failMsgs`, a
 # slice literal) are allocated and stored
 NET_SPECIAL['github_com.mit_pdos.etcd_grove.examples.net.rpcdriver'] = dict(
-    doc='''Its fact is `True`. Its initializer allocates its variables, initializes its imports (net/rpc's
-and net/http's by their interim axioms, `Net/Proof/net/{rpc,http}/Init.lean`) and stores
+    doc='''Its fact is `True`. Its initializer allocates its variables, initializes its imports (net/http's
+by its interim axiom, `Net/Proof/net/http/Init.lean`; net/rpc's by its proof,
+`Net/Proof/net/rpc/InitLinked.lean`) and stores
 `reached`'s function value and `failMsgs`'s slice literal.''',
     alloc_types=_ALLOC_ANY,
     before={'reached': ['try wp_auto'],
@@ -6483,13 +6620,21 @@ its interim axiom, `Net/Proof/net/http/Init.lean`) and stores `reached`'s functi
 # of the translation (the programs' tables hold their closures: the main tree's `bufio`, `net/url`,
 # `path`, `crypto/tls`, ..., with the main tree's facts). `Dsverify/` keeps them as hypotheses
 # (`InitHyp`) over the same facts.
-NET_AXIOM_INITS = ['net.rpc', 'net.http']
+NET_AXIOM_INITS = ['net.http']
+# (issue #61, 2026-11-28) The part's packages whose `wp_initialize'` is proved by hand in a linking
+# module (the module, unprefixed): net/rpc's model, `Net/Proof/net/rpc/InitLinked.lean` (from
+# `InitFirst.lean`'s `wp_initialize'_of` and `NewServer`'s proof; until then in `NET_AXIOM_INITS`).
+# External as the axiom packages are; the generated initializers importing them are split
+# (`split`: the module is a linking one).
+NET_LINKED_INITS = {'net.rpc': 'Proof.net.rpc.InitLinked'}
+NET_EXT_INITS = NET_AXIOM_INITS + list(NET_LINKED_INITS)
 NET_EXT_MOD = 'Proof.runtime.PkgInitNet'
 EXT_NET_DOC = """/-
 The part `Net/`'s registrations of external package initializers (`ExternalInit`,
 `Proof/runtime/PkgInitExt.lean`) whose translations are not Perennial's: net/rpc's and net/http's
-models, whose `wp_initialize'` is an interim trust-boundary axiom (`Net/Proof/net/{rpc,http}/Init.lean`;
-`NET_AXIOM_INITS`). Generated by `etc/gen-init.py` (`net_inits`); do not edit.
+models, whose `wp_initialize'` is hand-written: net/http's an interim trust-boundary axiom
+(`Net/Proof/net/http/Init.lean`; `NET_AXIOM_INITS`), net/rpc's proved (`Net/Proof/net/rpc/InitLinked.lean`;
+`NET_LINKED_INITS`). Generated by `etc/gen-init.py` (`net_inits`); do not edit.
 -/"""
 NET_PKGS += [f'github_com.mit_pdos.etcd_grove.examples.net.{ex}.cmd.{n}'
             for ex, ns in NET_NODES.items() for n in ns]
@@ -6576,7 +6721,7 @@ def net_inits(main_txt):
             if p in saved[1]:  # (runtime's instance is Perennial's)
                 inst[p] = saved[1][p]
         # (rpc-driver) the axiom packages' closures: the main tree's packages the part lacks
-        st = [q for p in NET_AXIOM_INITS for q in inv[p]['imports']]
+        st = [q for p in NET_EXT_INITS for q in inv[p]['imports']]
         while st:
             q = st.pop()
             if q in inv or q not in saved[0]:
@@ -6585,9 +6730,10 @@ def net_inits(main_txt):
             if q in saved[1]:
                 inst[q] = saved[1][q]
             st += inv[q]['imports']
-        # and the axiom packages themselves: external here
-        for p in NET_AXIOM_INITS:
+        # and the axiom and linked packages themselves: external here
+        for p in NET_EXT_INITS:
             inv[p] = dict(inv[p], perennial=True)
+        INIT_MODULE_OVERRIDE.update(NET_LINKED_INITS)
         # their `Init.lean` (the main tree's, `shared_inits`, since L1: until then copies, over a
         # copy of `PkgInitExt` without raft)
         raw = [(f'{NET_ROOT}/{path}', txt) for p in NET_MAIN for path, txt in gen(p, SPECIAL.get(p))]
@@ -6599,6 +6745,7 @@ def net_inits(main_txt):
     finally:
         inv, inst, CFG_OVERRIDE = saved
         EXT_RECORD, EXT_LOCAL_MOD = saved_ext
+        INIT_MODULE_OVERRIDE.clear()
 
     def axiom_fix(txt):
         # an axiom package's `wp_initialize'` is the part's hand-written `Init.lean`'s
@@ -6730,6 +6877,20 @@ def dsv_hyp_fix(path, txt, need):
     return txt
 
 
+def dsv_class_hyps(path, txt, classes):
+    """(#47, 2026-11-29) A kit's `INIT_CLASS_HYPS` (package -> a class, a `Prop` over the section's
+    variables): the `Init.lean` (and `InitLinked.lean`) of the package and of every package whose
+    closure holds it take the class as an instance (a section variable after `package_sem`), so
+    that the initializer's proof names only the statement of a kit function it runs (vr's
+    `SetFrameDecoder`), whose proof (the class's instance) a challenge does not give."""
+    if not classes or not path.endswith(('/Init.lean', '/InitLinked.lean')):
+        return txt
+    add = ''.join(f'\nvariable [{c}]' for c in classes)
+    txt, n = re.subn(r'(?m)^(variable \[package_sem : .*)$', lambda m: m.group(1) + add, txt)
+    assert n, path
+    return txt
+
+
 def dsv_special():
     """The kits' `special(g)` configurations, added to `SPECIAL` (a package configured twice is
     an error)."""
@@ -6813,15 +6974,18 @@ def dsv_kit_raw(k, base):
         # (dsv-fix2, 2026-11-25) net/rpc's and net/http's models, when not a hypothesis of the
         # kit: external, their `wp_initialize'` `Net/`'s interim axioms (`NET_AXIOM_INITS`), as in
         # `Net/`'s programs
-        netax = [q for q in NET_AXIOM_INITS if q not in hyp and q in inv]
+        netax = [q for q in NET_EXT_INITS if q not in hyp and q in inv]
         for q in netax:
             inv[q] = dict(inv[q], perennial=True)
+        INIT_MODULE_OVERRIDE.update({q: m for q, m in NET_LINKED_INITS.items() if q in netax})
         PERENNIAL_HERE.difference_update(hyp + netax)
         gen_pkgs = [p for p in pkgs if os.path.exists(f'{DSV_ROOT}/Code/{dirof(p)}.lean')] + main_gen
         gen_pkgs = [p for p in dict.fromkeys(gen_pkgs) if p not in hyp and p not in netax]
         need = {dirof(p): [q for q in hyp if q in closure(p)] for p in pkgs + main_gen if p in inv}
         inst.update(dsv_inst)
-        raw = [(f'{DSV_ROOT}/{path}', txt) for p in gen_pkgs
+        chyp = getattr(k, 'INIT_CLASS_HYPS', {})
+        raw = [(f'{DSV_ROOT}/{path}', dsv_class_hyps(path, txt, [c for q, c in chyp.items() if q in closure(p)]))
+               for p in gen_pkgs
                for path, txt in gen(p, DSV_OWN_CFG[(k.KIT, p)] if (k.KIT, p) in DSV_OWN_CFG
                                     else None if p in own and DSV_CFG.get(p) != k.KIT
                                     else SPECIAL.get(p))]
@@ -6833,6 +6997,7 @@ def dsv_kit_raw(k, base):
             raw = [(path, txt.replace(f'public import Perennial.Proof.{q}.Link\n',
                                       f'public import Net.Proof.{q}.Init\n')) for path, txt in raw]
     finally:
+        INIT_MODULE_OVERRIDE.clear()
         inv, inst, CFG_OVERRIDE, RAFT_INIT, pkginfo_imports, here = saved
         EXT_RECORD, EXT_LOCAL_MOD = saved_ext
         PERENNIAL_HERE.clear()
@@ -6911,8 +7076,24 @@ def main(argv):
         stale += st
         # (after every tree's generation: the registrations are those the generated files name)
         outs += gen_ext()
+    # the extensions the imported results need (`etc/link_exts.py`: errors' initializer steps
+    # `reflectExt`, so an initializer proof that runs it takes `[HasExt reflectExt]`)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import link_exts  # noqa: E402
+    # (the initializer proofs only: a package table's definitions would take the binder too)
+    outs = [(path, txt if path.endswith(('PkgTable.lean', 'BootTable.lean')) else
+             link_exts.add_ext_binders(txt, '.', os.environ.get('PERENNIAL_DIR', '.lake/packages/perennial')))
+            for path, txt in outs]
     outs += [part_copy(path, txt, root) for root, (inits, _) in PARTS.items()
              for path, txt in outs if path in part_paths(inits)]
+    if '--list' in argv:
+        for path, _ in outs:
+            print(path)
+        return
+    # an exported challenge's left-out generated files (the module docstring): skipped while absent
+    if os.path.exists('CHALLENGE.txt'):
+        left = set(re.findall(r'(?m)^left-gen-init: (\S+)$', open('CHALLENGE.txt').read()))
+        outs = [(path, txt) for path, txt in outs if not (path in left and not os.path.exists(path))]
     # the files of the parts' that are now the main tree's (`shared_inits`), and the parts' former
     # copies of `PkgInitExt` (L1, 2026-11-24): stale, to delete
     if full:

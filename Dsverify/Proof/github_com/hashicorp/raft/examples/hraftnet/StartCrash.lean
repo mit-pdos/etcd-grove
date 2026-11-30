@@ -4,9 +4,7 @@ deployment's start (`hraft_start`, `Start.lean`, its shares unchanged) over the 
 (`kvraftExts`), and the conversions of its shares to each machine's heap. As `StartAt.lean` for
 `netExts`: the start runs at a heap of its own, `atStartFs lctx G` (`G` with some local ghost names,
 `anyLocalFs`, over `[netExt, fsExt]`), and each machine takes its share at its own heap over the same
-`G` (`*_atFs`, by unfolding). Also: the restartable servers' boot programs (`rserverBoots`, the
-statement's `crashServers`' programs) and the addresses' facts (`hraftKitAddrs_nodup`,
-`hraftKitAddrs_ok`), checked by evaluation in the kernel.
+`G` (`*_atFs`, by unfolding).
 -/
 module
 
@@ -32,29 +30,6 @@ open EtcdGrove github_com.mit_pdos.etcd_grove.examples.lib.remote
 attribute [local instance] kvraftExts kvraftExtsSemantics kvraftExtsInterp kvraftExts_hasNet
   kvraftExts_hasFs GooseGlobalGS.gooseInvGS
 
-section programs
-variable [GoGlobalContext]
-
-/-- The restartable servers' boot programs, server 1 first (`crashServers`' programs). -/
-def rserverBoots : List Expr :=
-  [bootFs cmd.rserver1.initialize' cmd.rserver1.main, bootFs cmd.rserver2.initialize' cmd.rserver2.main,
-   bootFs cmd.rserver3.initialize' cmd.rserver3.main, bootFs cmd.rserver4.initialize' cmd.rserver4.main,
-   bootFs cmd.rserver5.initialize' cmd.rserver5.main, bootFs cmd.rserver6.initialize' cmd.rserver6.main]
-
-theorem crashServers_fst (σ : Nat → state) : (crashServers σ).map Prod.fst = rserverBoots := rfl
-
-theorem crashServers_boot (σ : Nat → state) (i : Nat) (m : Expr × state)
-    (hm : (crashServers σ)[i]? = some m) : rserverBoots[i]? = some m.1 := by
-  rw [← crashServers_fst σ, List.getElem?_map, hm]; rfl
-
-end programs
-
-theorem hraftKitAddrs_nodup : hraftKitAddrs.Nodup := by
-  unfold hraftKitAddrs; decide +kernel
-
-theorem hraftKitAddrs_ok [GooseExts] : ∀ a ∈ hraftKitAddrs, addrOk a = true := by
-  unfold hraftKitAddrs; decide +kernel
-
 section startAt
 variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS GF]
 
@@ -63,7 +38,7 @@ variable [go_gctx : GoGlobalContext] {GF : BundledGFunctors} [hPre : GooseGpreS 
 @[reducible] def anyLocalFs (lctx : GoLocalContext) (G : GooseGlobalGS .hasLC GF) : GooseLocalGS GF :=
   ⟨((⟨G.gooseAllG, default, default⟩ : NetLocalGS GF),
       ((⟨G.gooseAllG, default, default, default, default, default, default, default, default, default,
-        default, default, default, default, default, default, default⟩ : Fs.OsGS GF), ⟨⟩)), lctx,
+        default, default, default, default, default, default, default⟩ : Fs.OsGS GF), ((), ⟨⟩))), lctx,
     ⟨hPre.goose_preG_heap.na_heap_preG_inG, default⟩,
     goStateGSUpdatePre GF hPre.goose_preG_go_state G.gooseAllG default default,
     ⟨default, 2, by decide⟩, ⟨default⟩⟩

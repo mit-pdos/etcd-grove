@@ -54,12 +54,12 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 
 /-- **The WAL's slot of a crash image** (D6; `wal.stopImage` without `σ.b ≤ i ≤ σ.commit`, with the
-WAL's read facts): the records `σ` hold the durable state `S` (`StorageHolds`), they meet the WAL
+WAL's read facts): the records `σ` hold the durable state `S` (`StorageHoldsHF`), they meet the WAL
 interface's I1-I4 (`walReadFacts`), the records' snapshot certificate, and a committed log reaching
 the records' base that the durable state's log agrees with. (T10, 2026-11-25: `wal.crashImage` until
 then, with `σ.b ≤ i`; the snapshot's position relative to the backend's index is `snapRowB2`'s.) -/
 def wal.crashImageR (cl : Cluster) (S : RaftState) (σ : StorContents) : IProp GF :=
-  iprop(⌜StorageHolds S σ ∧ walReadFacts σ⌝ ∗ walSnapCert cl σ ∗
+  iprop(⌜StorageHoldsHF S σ ∧ walReadFacts σ⌝ ∗ walSnapCert cl σ ∗
     (∃ l', isCommittedLogLb cl l' ∗ ⌜σ.b ≤ l'.length ∧ DurAgrees S l'⌝))
 
 /-- **The membership row of a crash image** (T10, 2026-11-25; ledger "the backend's stored `confState`
@@ -70,31 +70,6 @@ stores the new `confState` with the old index; `nonissues/etcd-confstate-ahead-o
 def confRowW (cl : Cluster) (i : w64) (D : backend.Data) (m : Membership) : IProp GF :=
   iprop(⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m⌝ ∨
     ∃ m' : Membership, confAt cl (uint.nat i + 1) m' ∗ ⌜∀ cs, v3ConfStateIs D cs → confStateIs cs m'⌝)
-
-/-- **The snapshot row of a crash image** (T10, 2026-11-25, B2: the received-snapshot window): the WAL's
-snapshot is at or below the backend's index `i`, with the removal counter `c` at most one past it; or it
-is above it (index `j`), its `.snap.db` was saved (durably) in the member's snapshot directory
-(`snapSaved`), and either the install has not taken it (`c ≤ j`: the directory's invariant still holds
-it) or the install took it and the crash undid the rename (`c = j + 1`; the rename onto `db` and its
-directory sync not durable): the file, back under its name, is an image at `j` (`fileAt`, with its
-certificate). (The fork syncs the directory before it opens the new backend, so nothing has committed
-to the snapshot's file in that window.)
-
-The `.snap.db` case of `bootstrapCrashContract` needs, beside this row (review
-`notes/axiom-review/c-i2-snapdb.md`, the caller's obligations): (1) in the `c ≤ σ.b` branch, the file itself,
-which the directory's invariant (`snapDirKeep`'s body `snapDirBody`) still holds: `j` is saved (`E`) and its
-removal fact `Rm j = monoNatLbOwn γm (j + 1)` is refuted by the counter's authority at `c ≤ j`, so `j ∈ M`, a file
-with its image; the restart takes it out (`snapDir_take`) as `fileAt`. Nothing removes it in between: the
-fork's `purgeFile` no longer purges `.snap.db` files (`a4d2bb172`, in the pin's history;
-`nonissues/etcd-purge-snapdb-unopened.md`), `ReleaseSnapDBs` removes only below the released index (and then
-gives `Rm`). (2) The file's stored index is `j` exactly: the image certificate `srvImageM … j Ds` (the
-invariant's `img`, and this row's `□ srvImageM`) has `imageRestAt … j …`, the receiver's save gives it. -/
-def snapRowB2 (γ : SrvRaft) (dd : GoString) (σ : StorContents) (i : w64) (γd : GName) (c : Nat) :
-    IProp GF :=
-  iprop(⌜σ.b ≤ uint.nat i ∧ c ≤ uint.nat i + 1⌝ ∨
-    ∃ j : w64, ⌜uint.nat j = σ.b ∧ uint.nat i < σ.b⌝ ∗ snapSaved γd j ∗
-      (⌜c ≤ σ.b⌝ ∨ ⌜c = σ.b + 1⌝ ∗ ∃ Ds : backend.Data,
-        backend.fileAt (snap.snapDBPath (config.snapDirOf dd) j) Ds ∗ □ srvImageM γ.authOn γ j Ds))
 
 /-- **Member `id`'s data directory after a crash, at the request names `ρ` of the incarnation that
 wrote it** (D6; see the file header): `srvDiskImageAt` with the id's vacancy unarmed, the WAL's slot
@@ -119,7 +94,7 @@ def srvCrashImageAt (γ : SrvRaft) (ρ : ReqNames) (id : w64) (dd : GoString) (S
     wal.crashImageR γ.cl S σ ∗
     (letI : MemStorReg GF := ⟨γ.reg⟩; memStorRegAuth M) ∗
     -- (item 3, 2026-11-28, approved by coordinator-E on #50 22:57:17Z) as `srvDiskImageAt`'s
-    (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl Hs) ∗
+    (∃ Hs : WalHist, srvFilesCH dd id σ Hs D ∗ walDanglingValid γ.cl (γ.snapLoc id) Hs) ∗
     (∃ (γd γm : GName) (c : Nat),
       ⌜γ.snapLoc id = some γd⌝ ∗ snapRowB2 γ dd σ i γd c ∗
       snapDirKeep (config.snapDirOf dd) γd (srvImageM γ.authOn γ)
@@ -175,7 +150,7 @@ promise), so a proof of this one (stage 5's `bootstrapRestartContract_holds`, ge
 both.
 
 (Row 3, 2026-11-28, approved by coordinator-E on #50 with F1, F2) Both cases take the files at their history
-`Hs` (`srvFilesCH`; F1, the eager folds' commit-le, in `walFilesC`) and pass it through to `bootOkR`'s
+`Hs` (`srvFilesCH`; F1, the reader's fold's commit-le `walCommitLe`, in `walFilesC`) and pass it through to `bootOkR`'s
 `wal.restartOk` (the reader's records, `walRead Hs = some σ`). (F2) `bootstrap` must then write no record:
 the fork's `catchUpWithBackend` (`bootstrap.go:761-818`) writes one when the backend's index is above the
 WAL's commit, so the first case now asks `i ≤ σ.commit` (the only instance used, `bootstrapAtR_of_crash`,

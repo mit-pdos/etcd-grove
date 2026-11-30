@@ -7,7 +7,7 @@ this file held the clients' and porcupine's proof, now `RunLin2.lean`'s).
 module
 
 public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin
-public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin2
+public import Spec.github_com.mit_pdos.etcd_grove.examples.lib.lintest.RunLin2Chk
 
 @[expose] public section
 
@@ -28,10 +28,11 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.lib.lintest.Assumptions]
 
 theorem RunLin.wp_proof
-    (wp_RunLin2 : RunLin2.spec (GF := GF) (hG := hG)) :
+    (wp_RunLin2Chk : RunLin2.specChk (GF := GF) (hG := hG)) :
     RunLin.spec (GF := GF) (hG := hG) :=
     fun σ S m apply gen clock inOk libState clockVal t0 Eapp Eclk clients ops dur HEapp HEclk
       Hc0 Hc31 Hops Hbound => by
+  have wp_RunLin2 := RunLin2.spec_of_specChk wp_RunLin2Chk
   wp_start as ⟨#Hcc, #Hmodel, #Happly, #Hgen, #Hclock, Hlib, Hclk⟩
   wp_auto
   have H0 : sint.Z (W64 0) = 0 := rfl

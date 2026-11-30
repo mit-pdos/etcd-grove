@@ -841,8 +841,8 @@ theorem readQ_of_ansM (on : Bool) (γr : ReadNames) (d : v3rpc.KVDep GF) (Q : KV
     (ser : Bool) (log : mvcc.Log)
     (h : (d = .none ∧ Q = fun _ => iprop(True)) ∨ d = .read Q) :
     (if ser then iprop(True) else
-      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗
-        ⌜on = true → γr.kv.lm = .none → kvLeasesOn γr.kv srvAuthSt0 L = []⌝ ∗
+      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
+        ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗
         □ v3rpc.rangeDepQM on γr.kv d L : IProp GF) ⊢
       (if ser then iprop(True) else
         ∃ lt, ⌜on = false ∨ γr.kv.lm = .none → lt = []⌝ ∗ □ Q (kvStateOf log lt)) := by
@@ -858,19 +858,19 @@ theorem readQ_of_ansM (on : Bool) (γr : ReadNames) (d : v3rpc.KVDep GF) (Q : KV
       · iexists []
         isplitl []
         · ipureintro; intro _; rfl
-        have hst : kvStM false γr.kv L = kvStateOf (kvModelM false γr.kv L) [] := rfl
+        have hst : kvStM false γr.kv L = kvStateOf (kvModel γr.kv L) [] := rfl
         simp only [v3rpc.rangeDepQM]
         rw [hst, HL]
         iintro !>
         iexact HQ
-      · iexists kvLeasesOn γr.kv srvAuthSt0 L
+      · iexists kvLeases γr.kv L
         isplitl []
         · ipureintro
           rintro (h | h)
           · cases h
           · exact Hg rfl h
         have hst : kvStM true γr.kv L =
-            kvStateOf (kvModelM true γr.kv L) (kvLeasesOn γr.kv srvAuthSt0 L) := rfl
+            kvStateOf (kvModel γr.kv L) (kvLeases γr.kv L) := rfl
         simp only [v3rpc.rangeDepQM]
         rw [hst, HL]
         iintro !>
@@ -986,7 +986,7 @@ runtime's context, an id credit the server mints (`□ |==> idCred ρ.ids 1`, `s
 decoded request: its slot back, the reply holds the response's message, with `putReplied` (the
 revision's token), with auth off the revision's lower bound, with auth on the put's grant at the
 run's token. -/
-theorem etcd_putHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem etcd_putHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid n : w64) (hρ : E.authOn = false → ρ.rd = γr) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -1171,7 +1171,7 @@ theorem etcd_putHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
 /-- **etcd's `Range` handler meets etcd's `Range` spec in the server's auth mode** (`grpcHandlerOkMd`; from
 `range_end_to_endM`, at the caller's lower bound of the published auth index): as
 `etcd_rangeHandlerM`, the reply also with the read's check at the run's token. -/
-theorem etcd_rangeHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem etcd_rangeHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid n : w64)  :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -1345,7 +1345,7 @@ theorem etcd_rangeHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr 
 
 /-- **etcd's `DeleteRange` handler meets etcd's `DeleteRange` spec in the server's auth mode**
 (`grpcHandlerOkMd`; from `deleteRange_end_to_endM`): as `etcd_putHandlerM`. -/
-theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem etcd_deleteHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid n : w64)  :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -1368,7 +1368,7 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
   ihave #HtokC : iprop(□ (⌜E.authOn = true⌝ → auth.ctxToken (GoInterface.ok ci) (auth.mdTokenOf md))) $$ []
   · iintro !> -; iexact HtokC0
   iunfold etcdDeleteSpecM, etcdDeleteSpecMW at Hspec
-  icases Hspec with ⟨#HΨe, %F, #HF, %Q, %Hz, Hau, Hk⟩
+  icases Hspec with ⟨#HΨe, %F, #HF, %Q, Hau, Hk⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none)
     (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) F (.op1 (.deleteRange o) Q) 0 (auth.mdTokenOf md)) cid mid n rfl]
   iunfold etcdRunSlot at Hslot
@@ -1401,7 +1401,7 @@ theorem etcd_deleteHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr
       ipureintro; rfl
     iframe
     iframe HcA
-    ipureintro; exact ⟨⟨Q, rfl⟩, Hz⟩
+    ipureintro; exact ⟨Q, rfl⟩
   inext
   iintro %resp %err ⟨Hpost, #HSe⟩
   cases hc : v3rpc.deleteCheck o with
@@ -1496,7 +1496,7 @@ with its slot, the runtime's context, an id credit the server mints (`□ |==> i
 decoded request it owns: its slot back, the reply holds the response's header (the member's ids).
 The request's mode and revision reached are the spec's premises; with the auth layer off, the admin
 guard passes. -/
-theorem etcd_compactHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem etcd_compactHandlerOk [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid n : w64) (hρ : ρ.rd = γr) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -1689,7 +1689,7 @@ theorem etcd_compactHandlerOk (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (�
 from `txn_end_to_endM`, at the caller's lower bound of the published auth index): the reply with the
 transaction's result, with auth off a writing one's revision's lower bound, with auth on the
 transaction's auth facts at the run's token (`txnAuthOn`). -/
-theorem etcd_txnHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem etcd_txnHandlerM [HasExt reflectExt] (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid n : w64) (hρ : E.authOn = false → ρ.rd = γr) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -1750,8 +1750,8 @@ theorem etcd_txnHandlerM (p s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : 
       cases ht'
       right
       have hfl := v3rpc.txnModelOf_ops Hmod
-      obtain ⟨-, hpl, hnz, hn1, hn2, hs1, hs2⟩ := Hw
-      exact ⟨⟨Q, rfl⟩, hpl.imp id (fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩), hnz,
+      obtain ⟨-, hpl, hn1, hn2, hs1, hs2⟩ := Hw
+      exact ⟨⟨Q, rfl⟩, hpl.imp id (fun h => ⟨⟨h.1, h.2.1⟩, h.2.2⟩),
         siblingSafeL_of_model ts t.thenOps hfl.1 hs1,
         siblingSafeL_of_model es t.elseOps hfl.2 hs2, hn1, hn2⟩
   rw [v3rpc.kvServerAt_revR p s (v3rpc.srvKVAnsM E.authOn s E ρ γr (W64 0) [] .none 0 none)
@@ -2144,7 +2144,7 @@ theorem etcd_txnMethodMd (q : Loc) (S : IProp GF) (ics : List GoFunc) (Rs : List
 /-- **etcd's `Compact`, as grpc runs it, in the server's auth mode** (`etcd_compactHandlerOk` and
 `etcd_compactMethodOk` with auth off; with auth on the spec is vacuous, `etcdCompactSpecM`), at the
 KV methods' slot. -/
-theorem etcd_compactMethodM (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
+theorem etcd_compactMethodM [HasExt reflectExt] (p q s : Loc) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames)
     (cid mid n : w64) (ics : List GoFunc) (hρ : E.authOn = false → ρ.rd = γr) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
         isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver ∗
@@ -2297,7 +2297,7 @@ theorem etcd_runOks_of_slot (ics : List GoFunc) (s : Loc) (E : apply.AEnv GF) (�
 part before `grpc.serve`; stage S1 of the defined `etcdSvc`, 2026-11-27): the generated handlers on the
 quota wrapper `q`, under the chain `[il, im, iu]`, at the specs over the mode, the runs borrowing from
 the server's pools. -/
-theorem etcd_kvRunOksM (p q s : Loc)
+theorem etcd_kvRunOksM [HasExt reflectExt] (p q s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64) (il im iu : GoFunc)
     (hρ : E.authOn = false → ρ.rd = γr) (HL : srvLevels (GF := GF)) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc ∗
@@ -2434,7 +2434,7 @@ theorem etcd_kvRunOksM (p q s : Loc)
 `etcdSvc`, 2026-11-27): with auth off, at KV names `γk` of the same KV as the member's read names
 (`kvSame`), the store's receipts bounded, `etcd_kvRunOksM`'s contracts at the specs that quantify
 the member away (`etcdPutSpecV γk`, ...: `etcdPutSpecV_M`, ...). -/
-theorem etcd_kvRunOksV (p q s : Loc)
+theorem etcd_kvRunOksV [HasExt reflectExt] (p q s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64) (il im iu : GoFunc)
     (γk : KVNames) (hon : E.authOn = false) (hρ : ρ.rd = γr) (hk : kvSame γr.kv γk)
     (hrb : receiptBound GF ≤ 2 ^ 62) (HL : srvLevels (GF := GF)) :
@@ -2507,7 +2507,7 @@ run pool (`srvRunPool`), with the levels they take (`srvLevels`). The server's v
 (`isServerReqM E.authOn`, `isServerReadM E.authOn`, the published auth index `srvAuthLb`, the KV
 server's answers `srvKVAnsM E.authOn`); with auth off, its read names are the request path's
 (`hρ`). -/
-theorem etcd_kv_servedM_with (addr : GoString) (p q s : Loc)
+theorem etcd_kv_servedM_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64) (il im iu : GoFunc)
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF)) (ms : List (GrpcMethod GF))
     (hregs : ∀ x ∈ etcdKVRegs (GF := GF) q, x ∈ regs)
@@ -2601,7 +2601,7 @@ theorem etcd_kv_servedM_with (addr : GoString) (p q s : Loc)
 example, 2026-11-02): one `grpc.serve` serves the KV methods and the methods `ms` (met at the slot
 grpc's run contract; per-type stage B3: the KV runs borrow from the server's pools,
 `etcd_kv_servedM_with`). -/
-theorem etcd_kv_served_with (addr : GoString) (p q s : Loc)
+theorem etcd_kv_served_with [HasExt reflectExt] (addr : GoString) (p q s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64) (il im iu : GoFunc)
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF)) (ms : List (GrpcMethod GF))
     (hregs : ∀ x ∈ etcdKVRegs (GF := GF) q, x ∈ regs)
@@ -2669,7 +2669,7 @@ Premises: the server's (`isServerReq`, `isServerRead`, its `*kvServer` `p`, the 
 `newLogUnaryInterceptor(s)` and `newUnaryInterceptor(s)` return, proved; grpc-prometheus's,
 assumed), the method-set fact `QuotaKVServerIsKVServer`, the packages'. At the slot
 no other method (`etcd_kv_served_with`). -/
-theorem etcd_kv_served (addr : GoString) (p q s : Loc)
+theorem etcd_kv_served [HasExt reflectExt] (addr : GoString) (p q s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64) (il im iu : GoFunc)
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF))
     (hregs : ∀ x ∈ etcdKVRegs (GF := GF) q, x ∈ regs) (hρ : ρ.rd = γr)
@@ -2746,7 +2746,7 @@ variable [package_sem : go_etcd_io.etcd.client.v3.Assumptions]
 `kv.Put.spec` with no options): etcd's KV specs registered at the members, their floor `F` and the
 caller's updates, one per member, persistent or on a client that sends a write at most once; `nil`
 and the reply with `putReplied` of some member, or an error. -/
-theorem client_put_any (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
+theorem client_put_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key val : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF) (F : mvcc.Log) (hsz : opSizeOk (opPutModel key val [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
@@ -2821,7 +2821,7 @@ list]`: a read may be answered by any member); `R` back, and `nil` with the repl
 `rangeReplyOk` of some member, its key-values' slice owned (`rangeRespMsgO`, k8s 7e-1;
 `rangeRespMsgO_persist` gives the read-only `rangeRespMsg`), or an error, which with a valid sort
 option tells what `rangeErrOut` says (k8s 7e-1). -/
-theorem client_range_any (api : Loc) (ms : List (SrvAt GF)) (c : w64) (ci : GoInterfaceOk)
+theorem client_range_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (c : w64) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (gs : List (OpFull → OpFull)) (R : IProp GF) (Q : KVState → IProp GF) (F : mvcc.Log)
     (hsz : opSizeOk (opGetModel key gs)) :
@@ -2877,7 +2877,7 @@ theorem client_range_any (api : Loc) (ms : List (SrvAt GF)) (c : w64) (ci : GoIn
 
 /-- **`kv.Delete(ctx, key)` through a client of the members `ms`** (as `client_put_any`;
 `kv.Delete.spec` with no options). -/
-theorem client_delete_any (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
+theorem client_delete_any [HasExt reflectExt] (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk)
     (cd : context.ContextDesc (IProp GF)) (key : GoString) (sl : GoSlice)
     (Q : KVState → IProp GF) (F : mvcc.Log) (hsz : opSizeOk (opDeleteModel key [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗
@@ -2901,9 +2901,8 @@ theorem client_delete_any (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk
     · unfold isKV kvRegs; iframe #
     isplitl []
     · ipureintro
-      refine ⟨?_, rfl, ?_⟩
-      · simp [op_simps, opDeletePanics, opGetPanics, OpFull.deletePanics]
-      · simp [op_simps, deleteWireOf, txn.deleteOpOf]
+      refine ⟨?_, rfl⟩
+      simp [op_simps, opDeletePanics, opGetPanics, OpFull.deletePanics]
     isplitl []
     · iunfold floorsAt; iframe #
     isplitl [Hau]; rotate_left
@@ -2944,7 +2943,7 @@ theorem client_delete_any (api : Loc) (ms : List (SrvAt GF)) (ci : GoInterfaceOk
 `c` and floor `F`, and the caller's update at each member's names (`[∧ list]`), persistent or on a
 builder that sends a write at most once; `nil` with the reply's `txnReplied` of some member, or an
 error. -/
-theorem client_txn_any (tp : Loc) (ms : List (SrvAt GF)) (c : w64)
+theorem client_txn_any [HasExt reflectExt] (tp : Loc) (ms : List (SrvAt GF)) (c : w64)
     (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (Q : KVState → IProp GF) (F : mvcc.Log)
     (hp : TxnModel.plain b.model) (hin : txnModelIn (txnWireOf b.model))
@@ -3052,7 +3051,7 @@ fired, linearizing the put (unit W-M3: in `putReplied`, the state of the log the
 error and no reply. The update is `putAuOk`: persistent. Premises: the registration, the
 context's (`ctxErrClient`), the package's. `client_put_any` at one server's members
 (`srvsAt addr E γr cid mid`), its update persistent. -/
-theorem client_put_end_to_end (api : Loc) (addr : List GoString) (E : apply.AEnv GF) (γr : ReadNames)
+theorem client_put_end_to_end [HasExt reflectExt] (api : Loc) (addr : List GoString) (E : apply.AEnv GF) (γr : ReadNames)
     (cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (key val : GoString)
     (sl : GoSlice) (Q : KVState → IProp GF) (F : mvcc.Log) (hsz : opSizeOk (opPutModel key val [])) :
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ levelTok 0 ∗ kvObjAt api addr ∗
@@ -3101,7 +3100,7 @@ reply's message `m` with `rangeReplyOk` for the range the server decodes (`range
 latest revision, `rangeReply_state` gives `□ Q σ` of the state whose selection the reply is); or an
 error and no reply. Any context a client call takes (`ctxOk`). `client_range_any` at one server's
 members (`srvsAt addr E γr cid mid`). -/
-theorem client_range_end_to_end (api : Loc) (addr : List GoString) (E : apply.AEnv GF)
+theorem client_range_end_to_end [HasExt reflectExt] (api : Loc) (addr : List GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (c cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key : GoString) (sl : GoSlice) (gs : List (OpFull → OpFull)) (R : IProp GF)
     (Q : KVState → IProp GF) (F : mvcc.Log) (hsz : opSizeOk (opGetModel key gs)) :
@@ -3168,7 +3167,7 @@ reply's message `m` with `rangeReplyOk` for the get of `key` the server decodes 
 the latest revision, linearizable: read after the read index, at a log extending the log applied
 through an index at least `c`); or an error and no reply. `client_range_end_to_end` with no
 options. -/
-theorem client_get_end_to_end (api : Loc) (addr : List GoString) (E : apply.AEnv GF) (γr : ReadNames)
+theorem client_get_end_to_end [HasExt reflectExt] (api : Loc) (addr : List GoString) (E : apply.AEnv GF) (γr : ReadNames)
     (c cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key : GoString) (sl : GoSlice) (Q : KVState → IProp GF) (F : mvcc.Log)
     (hsz : opSizeOk (opGetModel key [])) :
@@ -3220,7 +3219,7 @@ linearized the delete (unit W-M3: in `deleteReplied`, the state of the log the d
 error and no reply. The update is `putAuOk`: persistent; the reply gives `Q`, not `□ Q`; any
 context a client call takes (`ctxOk`: `Background()` too). `client_delete_any` at one server's
 members (`srvsAt addr E γr cid mid`), its update persistent. -/
-theorem client_delete_end_to_end (api : Loc) (addr : List GoString) (E : apply.AEnv GF)
+theorem client_delete_end_to_end [HasExt reflectExt] (api : Loc) (addr : List GoString) (E : apply.AEnv GF)
     (γr : ReadNames) (cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key : GoString) (sl : GoSlice) (Q : KVState → IProp GF) (F : mvcc.Log)
     (hsz : opSizeOk (opDeleteModel key [])) :
@@ -3271,14 +3270,14 @@ the server at `addr`, then `If`/`Then`/`Else`), whose operations are plain (as `
 `c` and has the floor `F`: `nil` and the reply's message `m` with `txnReplied` at `c` and `F` for
 the transaction the server decodes (`txnWireOf b.model`), with (2026-10-15, unit T2) `Q` of the
 state at which the caller's update over the whole state, `kvOpAu1 (.txn (txnWireOf b.model)) Q`,
-linearized a writing transaction (plain in the KV model, `txn.txnPlain`, no range end `[0]`; a
+linearized a writing transaction (plain in the KV model, `txn.txnPlain`; a
 read-only one takes no update, `Q` trivial; unit W-M3: in `txnReplied`, the state of the log the
 transaction met); or an error and no reply. A writing transaction's update is `txnAuOk`:
 persistent; a linearizable read-only one may take a read update (`kvReadAu`), whose `□ Q` at the
 state of the log read `txnReplied` carries. `client_txn_any` at one server's members
 (`srvsAt addr E γr cid mid`; one set of read names since D44, a started server's request
 path's and read loop's being the same, `ρ.rd = γr`), its update persistent. -/
-theorem client_txn_end_to_end (tp : Loc) (addr : List GoString) (E : apply.AEnv GF) (γr : ReadNames)
+theorem client_txn_end_to_end [HasExt reflectExt] (tp : Loc) (addr : List GoString) (E : apply.AEnv GF) (γr : ReadNames)
     (c cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF)) (b : TxnBuild)
     (F : mvcc.Log) (Q : KVState → IProp GF) (hp : TxnModel.plain b.model)
     (hin : txnModelIn (txnWireOf b.model)) (hsz : txnSizeOk (txnWireOf b.model)) :
@@ -3289,8 +3288,8 @@ theorem client_txn_end_to_end (tp : Loc) (addr : List GoString) (E : apply.AEnv 
           -- (2026-10-20, linkv-txn stage B2) a linearizable read-only one's read update
           (⌜txn.txnReadonly (txnWireOf b.model) = true ∧
             txn.txnSerializable (txnWireOf b.model) = false⌝ ∗ kvReadAu γr.kv Q) ∨
-          (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model) ∧
-            txnNoZeroEnd (txnWireOf b.model)⌝ ∗ txnAuOk tp addr γr.kv (.txn (txnWireOf b.model)) Q)) }}
+          (⌜txn.txnReadonly (txnWireOf b.model) = false ∧ txn.txnPlain (txnWireOf b.model)⌝ ∗
+            txnAuOk tp addr γr.kv (.txn (txnWireOf b.model)) Q)) }}
       (App (Val (tp @!! go.GoType.PointerType go_etcd_io.etcd.client.v3.txn.ty @!! go!"Commit"))
         (Val #()))
     {{ (resp : Loc) (err : GoInterface), RET (PairV #resp #err); levelTok 0 ∗ (
@@ -3346,7 +3345,7 @@ least the put's; the put's value if no later revision touched the key); or an er
 The get is linearizable: it asks the read index at the put's committed index (`appliedWit`'s `i`,
 `committedAtLeast γr i`), so the log it reads extends the log applied through some index at least
 `i` (`readLogOk`), which extends the put's (`appliedMono`). -/
-theorem client_get_after_put (api : Loc) (addr : List GoString) (E : apply.AEnv GF) (γr : ReadNames)
+theorem client_get_after_put [HasExt reflectExt] (api : Loc) (addr : List GoString) (E : apply.AEnv GF) (γr : ReadNames)
     (cid mid : w64) (ci : GoInterfaceOk) (cd : context.ContextDesc (IProp GF))
     (key val : GoString) (sl : GoSlice) (Fp : mvcc.Log) (mp : PutRespM)
     (hsz : opSizeOk (opGetModel key [])) :
@@ -3560,7 +3559,7 @@ variable [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
 /-- **etcd's client's watcher is the cache's progress notifier** (K2e-9): `RequestProgress`
 (linked) returns an error whose `Error()` gives a string; the progress notification itself shows
 up on the watch channels (`client_watcher_etcdWatcher`). -/
-theorem client_watcher_progressNotifier (V : WEnv GF) (w : Loc) :
+theorem client_watcher_progressNotifier [HasExt reflectExt] (V : WEnv GF) (w : Loc) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.api.v3.etcdserverpb ∗
       isPkgInit (PROP := IProp GF) pkg_id.context ∗ isClientWatcher V w ⊢
@@ -3670,7 +3669,7 @@ methods `ms`, each meeting grpc's run contract, served by the same `grpc.serve`:
 the closed lease example, 2026-11-02; since phase 7's switch, SW1, 2026-11-24, with the server's
 streams `sms`, each meeting grpc's stream run contract at its content, registered by the start, and
 the server at its listener in either form). -/
-theorem etcd_kv_started_with (addr : GoString) (gs q p s : Loc)
+theorem etcd_kv_started_with [HasExt reflectExt] (addr : GoString) (gs q p s : Loc)
     (lis : GoInterface) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64)
     (il im iu ims is : GoFunc) (svcs : List GoString)
     (regs sregs : List (GoString × GoFunc × GoInterface)) (ms : List (GrpcMethod GF))
@@ -3755,7 +3754,7 @@ the streams), and etcd's specs of `Put`, `Range`, `DeleteRange` and `Txn` regist
 (`srvRevokeBuilt`, `srvRunPool`, with the levels `srvLevels`; per-type stage B3), given the server's
 request-path premises (`etcd_kv_served`'s), under the workload premise `grpcRepliesFit` and the
 registrations' distinct names (`grpc.start'`'s). -/
-theorem etcd_kv_started (addr : GoString) (gs q p s : Loc)
+theorem etcd_kv_started [HasExt reflectExt] (addr : GoString) (gs q p s : Loc)
     (lis : GoInterface) (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n : w64)
     (il im iu ims is : GoFunc) (svcs : List GoString)
     (regs sregs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF))
@@ -3825,7 +3824,7 @@ variable [EM : EtcdModel GF]
 2026-10-18; `LeaseClient.lean`): a `*lessor` over a connection to a server registering etcd's specs
 of `LeaseGrant` and `LeaseRevoke` and serving the keep-alive stream meets `isEtcdLease`
 (`lessor.Grant`, `lessor.Revoke`, `lessor.KeepAlive` and its goroutines, linked). -/
-theorem client_lessor_isEtcdLease (l : Loc) (addr : GoString) :
+theorem client_lessor_isEtcdLease [HasExt reflectExt] (l : Loc) (addr : GoString) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ lessorAt l [addr] ∗
       isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseGrant" etcdLeaseGrantSpecAny ∗
       isGrpcRpc addr go!"/etcdserverpb.Lease/LeaseRevoke" etcdLeaseRevokeSpec ∗
@@ -3836,7 +3835,7 @@ theorem client_lessor_isEtcdLease (l : Loc) (addr : GoString) :
 /-- **`clientv3.New`'s client has the clients' lease contract** (`isEtcdLeaseClient`; item 1):
 its `Lease` field holds `NewLease(c)`'s `*lessor` (`isNewClient`), which meets `isEtcdLease`
 under `client_lessor_isEtcdLease`'s premises. -/
-theorem client_new_isEtcdLeaseClient
+theorem client_new_isEtcdLeaseClient [HasExt reflectExt]
     [srv_sem : go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     (cl : Loc) (ep : GoString) (V : WEnv GF) :
     isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.client.v3 ∗ isNewClient cl [ep] V ∗
@@ -4342,7 +4341,7 @@ theorem etcd_lease_served (addr : GoString) (lp q s : Loc)
 the KV's `etcdGrpcSlot`, and the lessor contract is at the KV handlers' slot without its `lgMu`
 reader, `etcdKVSlot s E γr` (what the server-side proof of `raftLessorM` must meet; per-type stage
 B3: each run on a fork of grpc's, borrowing from the server's built pools and run pool). -/
-theorem etcd_kv_lease_served (addr : GoString) (p q lp ql s : Loc)
+theorem etcd_kv_lease_served [HasExt reflectExt] (addr : GoString) (p q lp ql s : Loc)
     (E : apply.AEnv GF) (ρ : ReqNames) (γr : ReadNames) (cid mid n lcid lmid : w64)
     (il im iu : GoFunc) (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF))
     (hregs : ∀ x ∈ etcdKVRegs (GF := GF) q ++ etcdLeaseRegs (GF := GF) ql, x ∈ regs)
@@ -4405,7 +4404,7 @@ theorem etcd_kv_lease_served (addr : GoString) (p q lp ql s : Loc)
 the premises are the server's (built with the Lease service on `q` over `lp`, the lessor contract
 `raftLessorM E.authOn s E ρ S`, its pools and a bundle holding `etcdLeaseSlot s S`) and the keep-alive stream's (`leaseKAStreamOk`, still a
 premise). -/
-theorem client_lessor_isEtcdLease_served (l : Loc) (addr : GoString)
+theorem client_lessor_isEtcdLease_served [HasExt reflectExt] (l : Loc) (addr : GoString)
     (lp q s : Loc) (A : v3rpc.KVAns GF) (E : apply.AEnv GF) (ρ : ReqNames) (cid mid : w64)
     (S F : IProp GF) (il im iu : GoFunc) (regs : List (GoString × GoFunc × GoInterface))
     (sms : List (GrpcStreamMethod GF)) (hregs : ∀ x ∈ etcdLeaseRegs (GF := GF) q, x ∈ regs) (γr : ReadNames)
@@ -4436,7 +4435,7 @@ theorem client_lessor_isEtcdLease_served (l : Loc) (addr : GoString)
 /-- **`clientv3.New`'s client has the clients' lease contract against etcd's server**
 (`client_new_isEtcdLeaseClient` at the server's model, its registrations from
 `etcd_lease_served`; as `client_lessor_isEtcdLease_served`). -/
-theorem client_new_isEtcdLeaseClient_served (cl : Loc) (ep : GoString)
+theorem client_new_isEtcdLeaseClient_served [HasExt reflectExt] (cl : Loc) (ep : GoString)
     (V : WEnv GF) (lp q s : Loc) (A : v3rpc.KVAns GF) (E : apply.AEnv GF) (ρ : ReqNames)
     (cid mid : w64) (S F : IProp GF) (il im iu : GoFunc)
     (regs : List (GoString × GoFunc × GoInterface)) (sms : List (GrpcStreamMethod GF))

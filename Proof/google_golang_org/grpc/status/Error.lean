@@ -108,7 +108,7 @@ theorem status.Error.wp_proof
     isplitr
     · ipureintro; exact ⟨hFm, hEr⟩
     ipureintro
-    exact stTypedErr_ptr _ ⟨_, l, rfl, rfl⟩
+    exact ⟨stTypedErr_ptr _ ⟨_, l, rfl, rfl⟩, errReflOk_ptr _ _⟩
   isplitr
   · -- descIs
     unfold descIs

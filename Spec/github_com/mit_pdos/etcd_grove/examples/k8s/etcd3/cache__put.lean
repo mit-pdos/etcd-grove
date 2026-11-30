@@ -28,8 +28,9 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 
 /-- See the file header. -/
 abbrev cache.put.spec : Prop :=
-  ∀ (c : StoreCfg GF DObj) (tbl : Loc) (id : w64) (o : Obj),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗ isCache c tbl ∗ cachedObjOk c o }}
+  ∀ (c : StoreCfg GF DObj) (tbl : Loc) (B : Nat) (id : w64) (o : Obj),
+  uint.nat o.ResourceVersion' < B →
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗ isCacheB c tbl B ∗ cachedObjOk c o }}
     (App (App (Val (tbl @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.cache.ty @!! go!"put")) (Val #id)) (Val #o))
   {{ RET #(); True }}
 

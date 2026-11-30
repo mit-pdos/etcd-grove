@@ -117,7 +117,7 @@ theorem backend_server_hooks_of
 /-- **The physical names of the backend `applySnapshot` opens** (D22 receiver epochs, S8b,
 2026-10-24): the fresh `π0` with the new backend's write-back and open names. -/
 abbrev futPhys (π0 : ApplyPhys) (γB : backend.BNames) : ApplyPhys :=
-  { π0 with bwb := γB.wb, bopn := γB.opn }
+  { π0 with bwb := γB.wb, bopn := γB.opn, bcls := γB.cls }
 
 /-- **The server's hooks' contract for the backend `applySnapshot` opens** (D22 receiver epochs,
 S8b, 2026-10-24; `OpenSnapshotBackend`'s `openPre`): for the family of batch-lock resources

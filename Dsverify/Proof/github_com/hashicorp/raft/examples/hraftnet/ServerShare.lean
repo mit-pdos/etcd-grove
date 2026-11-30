@@ -2,8 +2,8 @@
 The hraft kit's server machines' share of the deployment (notes/dsv-hraft.md, S5d; coordinator-E, #48
 7233410712: the protocol per first-configuration size, the orchestrator's draw).
 
-* `HK GF`: the deployment's ghost names: the draw `γc` (`Choice.lean`), raft's protocol `γs n` per
-  size `n` (3 or 5), the kit's clients' ghost names `g` and the FSMs' frontier's `fr` (one of each:
+* `HK GF`: the deployment `D` (well formed: `hD`) and its ghost names: the draw `γc` (`Choice.lean`),
+  raft's protocol `γs n` per size `n` (1 to `D.ns`), the kit's clients' ghost names `g` and the FSMs' frontier's `fr` (one of each:
   only the drawn protocol gets its frontier, `frInv_init`), the rpc world `W`, and the servers' share
   tokens `sh`. The FSMs' context of the size `n` is `fcs n` (`kitFC`).
 * `kitSS K`: the world's service specs at the servers' addresses: `RaftRPC` is the drawn protocol's
@@ -44,8 +44,10 @@ open rpctransport service
 
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
-/-- The deployment's ghost names, for the server machines. -/
+/-- The deployment and its ghost names, for the server machines. -/
 structure HK (GF : BundledGFunctors) where
+  D : hraft_dist.Deployment
+  hD : D.WF
   γc : GName
   γs : Nat → GNames
   g : KG
@@ -76,18 +78,18 @@ of `j`'s raft address). -/
 def raftSvcK (K : HK GF) (j : Nat) : net.rpc.MethodSpec GF :=
   svcK K.γc (fun n => raftSvc (K.γs n) (snapP (K.γs n) (K.fcs n)) (sidOf (W64 (j : Int))))
 
-/-- **The world's services at the servers' addresses** (`ServerAddrs()[j-1]` is server `j`'s):
+/-- **The world's services at the servers' addresses** (`K.D.srvA[j-1]` is server `j`'s):
 `RaftRPC` and `API`, nothing else; raw net/rpc (no handshake). -/
 def kitSS (K : HK GF) : Prop :=
-  ∀ (j : Nat) (svc : GoString), 1 ≤ j → j ≤ 6 →
-    K.W.SS (serverAddrs.getD (j - 1) go!"") svc =
+  ∀ (j : Nat) (svc : GoString), 1 ≤ j → j ≤ K.D.ns →
+    K.W.SS (K.D.srvA.getD (j - 1) go!"") svc =
       (if svc = rpctransport.svcName then some (raftSvcK K j)
        else if svc = go!"API" then some (apiSvcK K) else none)
 
-/-- The protocol of size `n`: the six servers, the first configuration `bootSrvs n`. -/
+/-- The protocol of size `n`: the deployment's servers, the first configuration `bootSrvs n`. -/
 def γsOk (K : HK GF) : Prop :=
-  ∀ n, N0Ok n → (K.γs n).srvs = allSids ∧ (K.γs n).g = genesisOf (bootSrvs n) ∧
-    (K.γs n).cv = cfgDec allSids
+  ∀ n, N0Ok K.D.ns n → (K.γs n).srvs = sidsUpTo K.D.ns ∧ (K.γs n).g = genesisOf (bootSrvs n) ∧
+    (K.γs n).cv = cfgDec (sidsUpTo K.D.ns)
 
 /-- Server `j`'s share of the protocol `γ` (`gprot.alloc_init`'s). -/
 def srvBundle (γ : GNames) (i : SID) : IProp GF :=
@@ -113,7 +115,7 @@ and, per server, its package or its token (it took the package). -/
 def drawInv (K : HK GF) : IProp GF :=
   inv drawN iprop(∃ m : GMap Nat Nat, ghostMapAuth K.γc 1 m ∗
     (⌜m = ∅⌝ ∨ ∃ n : Nat, ⌜m = (∅ : GMap Nat Nat).insert 0 n⌝ ∗ drawTok K ∗
-      frInv (K.γs n) (K.fcs n) ∗ [∗list] j ∈ List.range' 1 6, (srvPkg K n j ∨ shareTok K j)))
+      frInv (K.γs n) (K.fcs n) ∗ [∗list] j ∈ List.range' 1 K.D.ns, (srvPkg K n j ∨ shareTok K j)))
 
 instance drawInv_persistent (K : HK GF) : Persistent (drawInv K) := by
   unfold drawInv; infer_instance
@@ -121,8 +123,8 @@ instance drawInv_persistent (K : HK GF) : Persistent (drawInv K) := by
 /-- **Server `j`'s share of the deployment**: the configuration addresses' protocols, the world's
 addresses and services, the draw's invariant and `j`'s token. -/
 def srvShare (K : HK GF) (j : Nat) : IProp GF :=
-  iprop(confProtos K.γc ∗ ([∗list] a ∈ serverAddrs, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
-    net.rpc.rpcLisP (Gg := hG.goose_globalGS) K.W (serverAddrs.getD (j - 1) go!"") [] [] ∗
+  iprop(confProtos K.γc K.D ∗ ([∗list] a ∈ K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) K.W a) ∗
+    net.rpc.rpcLisP (Gg := hG.goose_globalGS) K.W (K.D.srvA.getD (j - 1) go!"") [] [] ∗
     ⌜kitSS K ∧ γsOk K⌝ ∗ drawInv K ∗ shareTok K j)
 
 
@@ -252,17 +254,21 @@ theorem svcKE_errOk (γc : GName) (ok : GoString → List w8 → Prop) (Sn : Nat
 
 /-! ## A server takes its package -/
 
-theorem range6_get (j : Nat) (hj : 1 ≤ j ∧ j ≤ 6) : (List.range' 1 6)[j - 1]? = some j := by
-  have : j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+theorem range'_get (n j : Nat) (hj : 1 ≤ j ∧ j ≤ n) : (List.range' 1 n)[j - 1]? = some j := by
+  rw [List.getElem?_range' (by omega)]; congr 1; omega
 
-theorem range6_set (j : Nat) (hj : 1 ≤ j ∧ j ≤ 6) : (List.range' 1 6).set (j - 1) j = List.range' 1 6 := by
-  have : j = 1 ∨ j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 ∨ j = 6 := by omega
-  rcases this with rfl | rfl | rfl | rfl | rfl | rfl <;> rfl
+theorem range'_set (n j : Nat) (hj : 1 ≤ j ∧ j ≤ n) :
+    (List.range' 1 n).set (j - 1) j = List.range' 1 n := by
+  apply List.ext_getElem?
+  intro i
+  rw [List.getElem?_set]
+  split
+  · rename_i h; subst h; rw [if_pos (by simp; omega), range'_get n j hj]
+  · rfl
 
 /-- **Server `j`, knowing the draw `n`, takes its package of the drawn protocol** (a later credit:
 the package is under the invariant's later). -/
-theorem claim_pkg (K : HK GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ 6) :
+theorem claim_pkg (K : HK GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ K.D.ns) :
     £ 1 ∗ drawInv K ∗ chosen K.γc n ∗ shareTok K j ⊢ |={⊤}=> srvPkg K n j := by
   iintro ⟨Hlc, #Hinv, #Hc, Htok⟩
   unfold drawInv
@@ -280,7 +286,7 @@ theorem claim_pkg (K : HK GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ 6) :
     rw [show ((∅ : GMap Nat Nat).insert 0 n').lookup 0 = some n' from lookup_insert _ _ _] at this
     exact Option.some.inj this
   subst hn
-  ihave ⟨Hj, Hrest⟩ := (BigSepL.bigSepL_lookup_acc (range6_get j hj)).1 $$ Hlist
+  ihave ⟨Hj, Hrest⟩ := (BigSepL.bigSepL_lookup_acc (range'_get K.D.ns j hj)).1 $$ Hlist
   icases Hj with (Hp | Ht)
   · imod Hclose $$ [Ha Hd Hrest Htok] with -
     · inext
@@ -292,7 +298,7 @@ theorem claim_pkg (K : HK GF) (n j : Nat) (hj : 1 ≤ j ∧ j ≤ 6) :
       isplitr; · ipureintro; rfl
       ihave H := Hrest $$ %j [Htok]
       · iright; iexact Htok
-      rw [range6_set j hj]
+      rw [range'_set K.D.ns j hj]
       iexact H
     imodintro
     iexact Hp

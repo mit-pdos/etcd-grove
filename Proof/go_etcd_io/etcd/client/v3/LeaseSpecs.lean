@@ -245,7 +245,7 @@ theorem kvOpAuOn_leaseGrant (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (�
     v3rpc.kvOpAuOn (GF := GF) T E ρ tok (.leaseGrant id ttl) Q ⊢
       ∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
         kvAu1G ρ.kv (kvOpStep (.leaseGrant id ttl))
-          (writeGrantG ρ.kv srvAuthSt0 (v3rpc.hdrBoundT T E.authMode tok) (irrLeaseGrant id ttl) L₀) Q := by
+          (writeGrantG ρ.kv (v3rpc.hdrBoundT T E.authMode tok) (irrLeaseGrant id ttl) L₀) Q := by
   unfold v3rpc.kvOpAuOn v3rpc.opGrantT; exact .rfl
 
 /-- A lease revocation's update at a token is the revocation's permit's. -/
@@ -254,7 +254,7 @@ theorem kvOpAuOn_leaseRevoke (T : IProp GF) [Persistent T] (E : apply.AEnv GF) (
     v3rpc.kvOpAuOn (GF := GF) T E ρ tok (.leaseRevoke id) Q ⊢
       ∃ L₀ : List EntryModel, srvReqLogLb ρ.raft L₀ ∗
         kvAu1G ρ.kv (kvOpStep (.leaseRevoke id))
-          (writeGrantG ρ.kv srvAuthSt0 (v3rpc.hdrBoundT T E.authMode tok) (irrLeaseRevoke id) L₀) Q := by
+          (writeGrantG ρ.kv (v3rpc.hdrBoundT T E.authMode tok) (irrLeaseRevoke id) L₀) Q := by
   unfold v3rpc.kvOpAuOn v3rpc.opGrantT; exact .rfl
 
 section monoT

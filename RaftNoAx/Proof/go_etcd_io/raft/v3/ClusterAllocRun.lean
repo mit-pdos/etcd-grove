@@ -41,7 +41,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 
 /-- **The durable state a client's bootstrap write leaves**: term `1`, no vote, the bootstrap log
 `L` from `base0`, commit `0`. -/
-def bootDurState [GooseExts] (L : List EntryM) : RaftState := ⟨W64 1, W64 0, base0, L, W64 0, W64 0⟩
+def bootDurState [GooseExts] (L : List EntryM) : RaftState := ⟨W64 1, W64 0, base0, L, W64 0⟩
 
 section dur
 variable [GooseExts]
@@ -81,7 +81,7 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
     (∀ e ∈ γ.reBoot, ¬ IsConfEnt e) →
     ⊢ logRecs (GF := GF) γ base0 γ.reBoot -∗ ownDurGhost γ id RaftState.init -∗ raftIdSlot γ id
       ={Em}=∗ ownDurGhost γ id (bootDurState γ.reBoot) ∗ raftIdSlot γ id := by
-  intro Hwf Hones Hnc
+  intro Hwf Hones _Hnc
   have HsE : (↑(slotN γ id) : CoPset) ⊆ Em := fun p hp => HE p (slotN_raftN γ id p hp)
   have HlE : (↑(raftLogN γ) : CoPset) ⊆ Em \ ↑(slotN γ id) := by
     intro p hp
@@ -91,7 +91,7 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
     exact ndot_ne_disjoint (raftN γ) (show "log" ≠ "slot" by decide) p ⟨hp, h1⟩
   iintro #Hrecs Hd Hslot
   unfold ownDurGhost
-  icases Hd with ⟨%E, Hsh, #Hp, #Hsi, -⟩
+  icases Hd with ⟨%E, Hsh, #Hp, #Hsi⟩
   -- (2026-11-27, our crash line's campaign map closure, `durPers`'s last conjunct) the boot write's
   -- term `1` gets its campaign key closed (`campNone`): `mint_one` of `.close 1` in the entered maps,
   -- with the slot's halves (its generation free, so its virtual maps are the entered ones)
@@ -112,7 +112,8 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
   iunfold slotInv at Hsi'
   iinv Hsi' with H Hclose
   iunfold slotBody at H
-  icases H with ⟨%γs', %E0, %g0, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, >Hv0, >Hg0, >Hq, >%Hdom, >%Hcur, >%Hb⟩
+  icases H with ⟨%γs', %E0, %g0, %hd, %Q, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, #>Hav, >Hv0, >Hg0,
+    >Hq, >%Hok⟩
   rw [Hγs] at Hγs'; cases Hγs'
   iunfold slotLive at Hlive
   icases Hlive with ⟨%γs2, %Hγs2, Hlive⟩
@@ -120,10 +121,16 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
   icases ghostVar_agree _ _ _ _ _ $$ Hlive Hg0 with %Hgg
   subst Hgg
   iunfold slotFree at Hfree
+  icases Hfree with ⟨%n, Hfree, #Hhd⟩
+  iunfold slotTail at Hfree
   icases Hfree with ⟨%γs3, %Hγs3, Hfree⟩
   rw [Hγs] at Hγs3; cases Hγs3
   icombine Hq Hfree gives %HMq
-  have HMq' : Mq !! g = some (none : Option RaftBatch) := HMq
+  have HMq' : Mq !! (g, n) = some SlotEnt.free := HMq
+  icases slotHeadW_lookup γ id γs g n Mq Hγs $$ Hq Hhd with ⟨Hq, %Hhd'⟩
+  have hQ : Q = [] := Hok.1.queue_nil HMq' Hhd'
+  subst hQ
+  have Hok1 := Hok.1
   icases durShares_agree γ id _ _ E0 E $$ Hsh0 Hsh with ⟨Hsh0, Hsh, %HE0⟩
   subst HE0
   icases (durShares_combine γ id E0).1 $$ [Hsh0 Hsh] with Hsh
@@ -135,19 +142,20 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
     simp only [promNeed]
     ipureintro; trivial
   icases (durShares_combine γ id _).2 $$ Hsh with ⟨Hsh0, Hsh1⟩
-  have HvQ : virtQ E0 (Mq !! g) = E0 := by rw [HMq']; rfl
-  rw [HvQ]
+  rw [virtL_nil]
   imod ghostVar_update_halves (E0.add (.close (W64 1))) γs.1 _ _ $$ HV Hv0 with ⟨HV, Hv0⟩
   imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
   · inext
     unfold slotBody
-    iexists γs, E0.add (.close (W64 1)), g, Mq
-    rw [HMq']
-    simp only [virtQ]
+    iexists γs, E0.add (.close (W64 1)), g, hd, ([] : List RaftBatch), Mq
+    rw [virtL_nil]
     rw [show (E0.add (Prom.close (W64 1))).acks = E0.acks from rfl]
     iframe Hsh0 Hfr' Hai0 Hv0 Hg0 Hq
-    ipureintro
-    refine ⟨Hγs, Hdom, rfl, fun b hb => by cases hb⟩
+    isplitr; · ipureintro; exact Hγs
+    isplitr
+    · iintro !> -
+      first | itrivial | iexact Hai0
+    ipureintro; exact ⟨Hok1, trivial⟩
   have HDle : DurLe E0 (E0.add (.close (W64 1))) := DurLe_add E0 (.close (W64 1)) Hfresh
   imodintro
   isplitr [HV Hlive Hfree Hrest]
@@ -158,7 +166,8 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
     isplitr; · ipureintro; exact Hγs
     isplitr; · ipureintro; exact Hnz
     isplitl [Hlive]; · unfold slotLive; iexists γs; iframe Hlive; ipureintro; exact Hγs
-    unfold slotFree; iexists γs; iframe Hfree; ipureintro; exact Hγs
+    unfold slotFree; iexists n; iframe Hhd
+    unfold slotTail; iexists γs; iframe Hfree; ipureintro; exact Hγs
   obtain ⟨E, hE⟩ : ∃ E', E' = E0.add (.close (W64 1)) := ⟨_, rfl⟩
   rw [← hE] at HDle ⊢
   have hEv : E.voted = E0.voted := by rw [hE]; rfl
@@ -184,7 +193,6 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
   subst Hfp0
   have h0 : uint.Z (W64 0) = 0 := rfl
   have h1 : uint.Z (W64 1) = 1 := rfl
-  isplitr
   · unfold bootDurState
     iexists none, []
     isplitr
@@ -276,15 +284,6 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
     · ipureintro; right
       show ((<[W64 1 := campNone]> E0.camps) !! W64 1).isSome
       rw [Hk1]; rfl
-  · unfold durI1 bootDurState
-    iintro !> %fp %Hfp -
-    ipureintro; intro _
-    have : fp = [] := List.eq_nil_of_length_eq_zero (by
-      have := Hfp.1; rw [base0_index] at this; omega)
-    subst this
-    intro k1 k2 e1 e2 _ H1 _ Hc1 _
-    rw [List.nil_append] at H1
-    exact absurd Hc1 (Hnc e1 (List.mem_of_getElem? H1))
 
 end dur
 

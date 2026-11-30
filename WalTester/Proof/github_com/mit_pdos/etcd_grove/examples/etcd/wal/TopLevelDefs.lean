@@ -53,6 +53,7 @@ theorem tFsSemOk : letI := tFsSem; FsSemOk :=
   fsSemWithS_ok tSQ tQ (noIoErr_noMapLockErr_keeps tIo tIo)
 
 theorem tHasFs : letI := tExtsSem; letI := tFsSem; HasExt fsExt := fsExtsWithS_hasFs tSQ tQ
+theorem tHasReflect : letI := tExtsSem; HasExt reflectExt := fsExtsWithS_hasReflect tSQ tQ
 
 theorem tSat : FsStepSat (NoIoErr tIo) (S := tFsSem) :=
   letI := tFsSem

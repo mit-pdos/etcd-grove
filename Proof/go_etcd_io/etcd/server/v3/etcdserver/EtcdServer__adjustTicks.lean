@@ -103,9 +103,6 @@ theorem EtcdServer.adjustTicks.wp_proof
   · -- a single member: log, then fast-forward
     wp_apply hMid s rv.memberID $$ []
     · iframe #
-    -- `s.MemberID().String()`: `MethodResolve` of `types.ID`, whose underlying type is no interface
-    haveI : go.NotInterface go.uint64 := ⟨by unfold go.uint64; trivial⟩
-    wp_auto
     wp_apply_core hIDS rv.memberID
     · iframe #
     iintro %ids -
@@ -205,8 +202,6 @@ theorem EtcdServer.adjustTicks.wp_proof
           · -- more than one: fast-forward
             wp_apply hMid s rv.memberID $$ []
             · iframe #
-            haveI : go.NotInterface go.uint64 := ⟨by unfold go.uint64; trivial⟩
-            wp_auto
             wp_apply_core hIDS rv.memberID
             · iframe #
             iintro %ids -

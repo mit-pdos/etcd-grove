@@ -25,6 +25,7 @@ module
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Calls
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Contract
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.RawOk
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.InvP
 
 @[expose] public section
 
@@ -60,7 +61,7 @@ abbrev call.spec : Prop :=
   c.pathPrefix ++ storeKeyL x.Key' = mkeyL x.Key' →
   InOk x → x.Val'.length ≤ 2 ^ 20 → CachedNoRV x →
   (∀ R m σ, Q R m σ ⊢ ⌜kvWf c σ⌝) →
-  (∀ R σ, QL R σ ⊢ ⌜kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShort σ ∧ valsOk σ⌝) →
+  (∀ R σ, QL R σ ⊢ ⌜kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP regP σ ∧ valsOkP σ⌝) →
   (∀ R σ σ', QL R σ ∗ PL σ σ' ⊢ ⌜kvSameHist σ σ' ∧ σ.rev ≤ σ'.rev⌝) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 ∗
       isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗ k8s.isStore sp c ∗

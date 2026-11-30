@@ -120,7 +120,7 @@ theorem RawNode.Ready.traced
     as %steps %ss %qs' %ip' H
   iNamed H
   icases Hrn with ⟨%fp0, Hrn⟩
-  ihave Hrn := ownRawNodeAt_ownRawNode _ _ _ _ _ _ _ _ $$ Hrn
+  ihave Hrn := ownRawNodeAt_ownRawNode _ _ _ _ _ _ _ none rfl $$ Hrn
   ihave %Hsseq := softStateIs_agree rd.SoftState' ss0 ss Hssn0 Hssn $$ [Hss0 Hss]
   · iframe Hss0 Hss
   subst Hsseq
@@ -132,7 +132,7 @@ theorem RawNode.Ready.traced
   isplitl [Hpb]
   · iintro %E %q' %HE Hnc ⟨Hd, Hl⟩
     imod raft_enter E γ id rs.dur x q' g (readyDurable rs.dur (phsNext rs.phs h) L es) W HE
-      (RaftState.next_wcommit _ _ _ _ _ _) $$ Hnc Hd Hl Hpb
+      $$ Hnc Hd Hl Hpb
       with ⟨Hnc, Hd, Hl, Hf, #Hfr⟩
     imodintro
     iframe Hnc Hd Hl Hf Hfr

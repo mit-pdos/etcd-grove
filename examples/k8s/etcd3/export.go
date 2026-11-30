@@ -9,11 +9,11 @@ import (
 	"context"
 	"slices"
 	"sort"
-	"strings"
 	"sync"
 	"time"
 
 	"github.com/anishathalye/porcupine"
+	"github.com/goose-lang/primitive"
 
 	clientv3 "go.etcd.io/etcd/client/v3"
 	"go.etcd.io/etcd/client/v3/kubernetes"
@@ -69,14 +69,19 @@ func NewStoreOnly(kc *kubernetes.Client) (storage.Interface, bool) {
 }
 
 // Serve is Apply's half on the API server's machine: the operation in through the store s (a
-// watch: runWatch's output; otherwise call's), without the prophecy and without the cache, which
-// stay with the orchestrator (Record).
+// watch: runWatch's output; otherwise call's, with Apply's prophecy on it), without the cache,
+// which stays with the orchestrator (Record).
 func Serve(s storage.Interface, in Input) Output {
 	if in.Kind == KWatch {
 		out, _, _ := runWatch(s, in)
 		return out
 	}
-	return call(s, in)
+	p := primitive.NewProph()
+	out := call(s, in)
+	p.ResolveU64(uint64(out.Err))
+	p.ResolveU64(uint64(out.ErrRV))
+	p.ResolveU64(out.RV)
+	return out
 }
 
 // Record is Apply's other half, on the orchestrator: what Apply puts in the cache tbl for the
@@ -153,15 +158,17 @@ type Revs struct {
 // rvOfMsg is the resource version a failed precondition's message names (preMsg), or 0.
 func rvOfMsg(msg string) uint64 {
 	const p = "ResourceVersion in object meta: "
-	i := strings.Index(msg, p)
-	if i < 0 {
-		return 0
+	// (G14) the first match, by hand: Perennial has no spec of strings.Index
+	for i := 0; i+len(p) <= len(msg); i++ {
+		if msg[i:i+len(p)] == p {
+			r, err := parseRV(msg[i+len(p):])
+			if err != nil {
+				return 0
+			}
+			return r
+		}
 	}
-	r, err := parseRV(msg[i+len(p):])
-	if err != nil {
-		return 0
-	}
-	return r
+	return 0
 }
 
 // decodeItemRVs is a list's items (encodeItems) as key and resource version, or false.
@@ -212,7 +219,9 @@ func HistoryRevs(ops []porcupine.Operation) Revs {
 	for _, op := range ops {
 		in := op.Input.(Input)
 		out := op.Output.(Output)
-		if r, err := parseRV(in.MinRV); err == nil {
+		// (G15) not the MinRV of a Get or List answered ETooLarge: the answer says only that the
+		// store's revision is below it, which shows no revision (NoForeign's anchor test)
+		if r, err := parseRV(in.MinRV); err == nil && (in.Kind == KWatch || out.Err != ETooLarge) {
 			num(r)
 		}
 		if r, err := parseRV(in.PreRV); in.HasPreRV && err == nil {
@@ -728,7 +737,8 @@ func (s Seeded) Floor() uint64 {
 // revision above the seeds, so that a history without any explains it and Kubernetes' checker,
 // whose model numbers the revisions itself as Model does, applies: the revisions its successful
 // writes answer with above the seeded store's are exactly the next ones, from it up to the greatest
-// M, and no revision any input or output names is above M.
+// M, and no revision any input or output names is above M (HistoryRevs: but the MinRV of an
+// operation answered ETooLarge, G15).
 func (s Seeded) NoForeign(ops []porcupine.Operation) bool {
 	writes := map[uint64]bool{}
 	m := s.st0.rv

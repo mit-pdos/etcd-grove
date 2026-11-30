@@ -8,7 +8,7 @@ the limit doubled up to `maxLimit`; an error goes to `listReadError`. Proved (st
 -/
 module
 
-public import Proof.k8s_io.apiserver.pkg.storage.etcd3.ListDefs
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.ListDefsP
 
 @[expose] public section
 
@@ -38,7 +38,7 @@ abbrev store.pagedChunks.spec : Prop :=
   kp.length ≤ opKeyMax → 0 ≤ sint.Z rev0 → 0 ≤ sint.Z lim0 → opts.Predicate'.Continue' = [] →
   (∃ k, prepareKeyM c.resourcePrefix c.resourcePrefix false = some k ∧
     (c.pathPrefix ++ k).length ≤ opKeyMax) →
-  (∀ R σ, Q R σ ⊢ ⌜kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShort σ⌝) →
+  (∀ R σ, Q R σ ⊢ ⌜kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP kp σ⌝) →
   (∀ R σ σ', Q R σ ∗ P σ σ' ⊢ ⌜kvSameHist σ σ' ∧ σ.rev ≤ σ'.rev⌝) →
   kp ≠ [] → c.K.live →
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗ isStore sp c ∗

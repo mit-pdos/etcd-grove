@@ -17,7 +17,8 @@ states it (to audit); the proof is in
   or a read, against logkv's log-applied register, its applied entries dropped from the log; traces
   them with `lintest.CounterClock()`; checks the trace with porcupine (no timeout); and panics
   unless porcupine answers `Ok`. So no panic means porcupine accepted every trace of every run.
-- **Extensions**: none (`Robustness.noExts`, `Robustness/NoExts.lean`): GooseLang's semantics alone.
+- **Extensions**: Go's reflection only (`Robustness.goExts`, `Robustness/GoExts.lean`: `reflectExt`,
+  stateless; it steps only on `internal/reflectcore`'s primitive calls).
 - **Premises**: only the package's `Assumptions` (each name's translated body or Perennial's model,
   recursively for the imports); no premise on the state or the environment.
 - **Bounds**: `bound := counterClockStepBound` (`2^63`, `lintest/StepBound.lean`): the clock is an
@@ -50,15 +51,15 @@ namespace logkvcompact
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
-attribute [local instance] Robustness.noExts Robustness.noExtsSemantics Robustness.noExtsInterp
+attribute [local instance] Robustness.goExts Robustness.goExtsSemantics Robustness.goExtsInterp
 
 section adequacy
 
 variable [go_gctx : GoGlobalContext]
 
 /-- **`logkvcompact_adequate` as a robustness statement** (`Robustness.Robust`,
-`Robustness/Statement.lean`): `logkvcompactProgram` alone on one machine that never crashes, a fresh
-Go process with no extension (`Robust`'s premise): in every execution of fewer than
+`Robustness/Statement.lean`): `logkvcompactProgram` alone on one machine that never crashes, a fresh Go process whose
+only extension is Go's reflection (`reflectExt`) (`Robust`'s premise): in every execution of fewer than
 `counterClockStepBound` (`2^63`) steps no thread is stuck and none has an unrecovered panic. -/
 def logkvcompact_robust.spec : Prop :=
   ∀ [lctx : GoLocalContext] [sem : go.Semantics]

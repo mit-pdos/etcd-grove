@@ -166,6 +166,16 @@ theorem isRaft_logStore : isRaft r γ rc i ⊢
   icases H2 with ⟨%l, %s, %sn, %t, %f, %ch, %eof, #Hl, #Hli, %Hm, -⟩
   iexists l; iframe #; ipureintro; exact Hm
 
+/-- (hraft_robust lo) The log store's contract with, under `rc.fx`, its exact `FirstIndex`. -/
+theorem isRaft_logStoreFx : isRaft r γ rc i ⊢
+    ∃ x : GoInterfaceOk, r.[Raft, go!"logs"] ↦□ (GoInterface.ok x) ∗ isLogStore x rc.ownL (logWin γ rc i) ∗
+      (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst x rc.ownL) := by
+  iintro #H
+  ihave #H2 := isRaft_ifaces r γ rc i $$ H
+  unfold raftIfaces
+  icases H2 with ⟨%l, %s, %sn, %t, %f, %ch, %eof, #Hl, #Hli, %Hm, -, -, -, -, -, -, -, -, -, -, -, -, #Hfx⟩
+  iexists l; iframe #
+
 theorem isRaft_stableStore : isRaft r γ rc i ⊢
     ∃ x : GoInterfaceOk, r.[Raft, go!"stable"] ↦□ (GoInterface.ok x) ∗ isStableStore x rc.ownS (stWin γ rc i) := by
   iintro #H
@@ -209,7 +219,7 @@ theorem isRaft_fsm : isRaft r γ rc i ⊢
   iintro #H
   ihave #H2 := isRaft_ifaces r γ rc i $$ H
   unfold raftIfaces
-  icases H2 with ⟨%l, %s, %sn, %t, %f, %ch, %eof, -, -, -, -, -, -, -, -, -, -, -, -, #Hf, #Hfi, %Hnb⟩
+  icases H2 with ⟨%l, %s, %sn, %t, %f, %ch, %eof, -, -, -, -, -, -, -, -, -, -, -, -, #Hf, #Hfi, %Hnb, -⟩
   iexists f; iframe #; ipureintro; exact Hnb
 
 theorem isRaft_config : isRaft r γ rc i ⊢

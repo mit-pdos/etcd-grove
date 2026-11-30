@@ -88,7 +88,7 @@ def akAuthFixed (γa : auth.AuthNames) (ρ : ReqNames) (Lset : List EntryModel) 
       ⌜∃ r, st = setupSt r⌝) ∗
     srvReqLogLb ρ.raft Lset ∗
     ∃ (γz : GName) (hs : List auth.AuthState) (r : Nat), authHistFrozen ρ.kv γz hs ∗
-      ⌜admStates ρ.kv srvAuthSt0 Lset = hs ∧ srvAuthAtLog ρ.kv srvAuthSt0 Lset = setupSt r⌝)
+      ⌜admStates ρ.kv Lset = hs ∧ kvAuth ρ.kv Lset = setupSt r⌝)
 
 instance akAuthFixed_persistent (γa : auth.AuthNames) (ρ : ReqNames) (Lset : List EntryModel)
     (n : Nat) : Persistent (akAuthFixed (GF := GF) γa ρ Lset n) := by
@@ -99,19 +99,19 @@ instance akAuthFixed_persistent (γa : auth.AuthNames) (ρ : ReqNames) (Lset : L
 (`authHistFrozen_prefix`, `admStates_prefix`) and `L`'s auth state is `Lset`'s. -/
 theorem akAuthFixed_write (γa : auth.AuthNames) (ρ : ReqNames) (Lset : List EntryModel) (n : Nat)
     (L : List EntryModel) (E : CoPset) (hE : ↑authHistN ⊆ E) (hL : Lset <+: L) :
-    ⊢ akAuthFixed (GF := GF) γa ρ Lset n -∗ authHistLb ρ.kv (admStates ρ.kv srvAuthSt0 L) ={E}=∗
-      ⌜∃ r, srvAuthAtLog ρ.kv srvAuthSt0 L = setupSt r⌝ := by
+    ⊢ akAuthFixed (GF := GF) γa ρ Lset n -∗ authHistLb ρ.kv (admStates ρ.kv L) ={E}=∗
+      ⌜∃ r, kvAuth ρ.kv L = setupSt r⌝ := by
   iintro #Hf #Hlb
   iunfold akAuthFixed at Hf
   icases Hf with ⟨-, -, -, %γz, %hs, %r, #Hz, %Hh⟩
   imod (authHistFrozen_prefix ρ.kv γz hs _ E hE) $$ Hz Hlb with %Hp
   imodintro
   ipureintro
-  have h1 := admStates_prefix ρ.kv srvAuthSt0 _ _ hL
+  have h1 := admStates_prefix ρ.kv _ _ hL
   rw [Hh.1] at h1
-  have heq : hs = admStates ρ.kv srvAuthSt0 L :=
+  have heq : hs = admStates ρ.kv L :=
     h1.eq_of_length (Nat.le_antisymm h1.length_le Hp.length_le)
-  exact ⟨r, (srvAuthAtLog_of_admStates ρ.kv srvAuthSt0 Lset L (Hh.1.trans heq)).symm.trans Hh.2⟩
+  exact ⟨r, (srvAuthAtLog_of_admStates ρ.kv Lset L (Hh.1.trans heq)).symm.trans Hh.2⟩
 
 end defs
 
@@ -133,7 +133,7 @@ theorem akAuthFixed_alloc (s : Loc) (E : apply.AEnv GF) (γa : auth.AuthNames) (
     (γz : GName) (hs : List auth.AuthState) (Lset : List EntryModel) (k r : Nat)
     (hγa : E.authMode = .on γa) :
     isServerReadM true s E ρ.rd ∗ authHistFrozen ρ.kv γz hs ∗ srvReqLogLb ρ.raft Lset ∗
-      ⌜admStates ρ.kv srvAuthSt0 Lset = hs ∧ srvAuthAtLog ρ.kv srvAuthSt0 Lset = setupSt r⌝ ∗
+      ⌜admStates ρ.kv Lset = hs ∧ kvAuth ρ.kv Lset = setupSt r⌝ ∗
       auth.authPubLb γa k ∗ auth.authStateAt γa k (setupSt r) ⊢
     akAuthFixed (GF := GF) γa ρ Lset k := by
   iintro ⟨#Hrd, #Hz, #Hlb, %Hh, #Hpub, #Hk⟩

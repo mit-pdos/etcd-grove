@@ -27,7 +27,7 @@ open github_com.hashicorp.raft.examples.hraftnet.service github_com.hashicorp.ra
 (`WayBarrier`: after a `Barrier`; otherwise `WayVerify`: after a barrier of the current term, then
 `VerifyLeader`, the term unchanged), for a read that began after the gprot snapshot `sc`, which covers
 the read's registration frontier (of length `n0`), with the read's claim `rdClaim`: `reply.Ok` only
-with `Ψ` of the reply's found and value (the register after a committed prefix at least as long as the
+with `Ψ` of the reply's found and value (the list after a committed prefix at least as long as the
 registration frontier, `rdClaim`'s premise). Returns nil. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.service.API.Read.spec : Prop :=
   ∀ (a args reply : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (fc : FCtx GF) (alb : GName)

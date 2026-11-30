@@ -833,7 +833,7 @@ theorem wp_applyConf_dyn_g
   have Hnc : s.role ≠ .candidate := by
     intro hc
     have hc' : (rOf s g).p.role = .candidate := by simp [rOf, toPState, hc, proleRole]
-    obtain ⟨-, Hn⟩ := HI.cand hc'
+    obtain ⟨-, Hn, -⟩ := HI.cand hc'
     have Hac := HI.applied_cidx
     exact Hn k e (Nat.le_trans Hac Hk1) Hkc Hfull_k Hconf
   -- (2026-10-25, T-M M2b) no pre-candidate either: its campaign guard has no conf entry past
@@ -841,7 +841,7 @@ theorem wp_applyConf_dyn_g
   have Hnpc : s.role ≠ .preCandidate := by
     intro hp
     have Hg : PreGuardF fp s := by have := Hpf.1; rw [hm] at this; exact this
-    obtain ⟨-, Hn⟩ := Hg HI.full.1 hp
+    obtain ⟨-, Hn, -⟩ := Hg HI.full.1 hp
     have Hac := HI.applied_cidx
     exact Hn k e (Nat.le_trans Hac Hk1) Hkc Hfull_k Hconf
   -- (step 4) a traced node is a follower: otherwise it applied the bootstrap log (`RnTrBoot`), so

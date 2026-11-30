@@ -51,6 +51,7 @@ variable [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
 variable [os_sem : os.Assumptions] [bufio_sem : _root_.Perennial.bufio.Assumptions]
 variable [errs_sem : _root_.Perennial.errors.Assumptions]
 
+set_option maxHeartbeats 400000 in
 /-- See the spec file's header. -/
 theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinned
  [go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
@@ -215,14 +216,13 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
       "Hpost" ∷ decPost walCodec dec rcp IoE eof ueof fsD off c e ∗
       "Hleft" ∷ ([∗list] F ∈ fs.take kD, ∃ q, F.S q) ∗
       "snaps" ∷ snaps_ptr ↦ sv ∗ "Hsv" ∷ sv ↦* ps ∗ "Hsvc" ∷ ownSliceCap Loc sv (DFrac.own 1) ∗
-      "Hps" ∷ walSnapsAt ps (vseSnaps U (acc.map (fun r => (r.typ, r.data)))) ∗
+      "Hps" ∷ walSnapsAt ps (vseColl U (acc.map (fun r => (r.typ, r.data)))) ∗
       "state" ∷ state_ptr ↦ stp ∗ "Hhs" ∷ HsO stp (vseHs U hsZero (acc.map (fun r => (r.typ, r.data)))) ∗
       "%hinv" ∷ ⌜VsLoop walCodec (rdRest walCodec (fs.map (·.bs)) 0 0#32) acc (fsD.map (·.bs)) off c ∧
         FilesAt walCodec (fsD.map (·.bs)) off c ∧ LaterOk walCodec (fsD.map (·.bs)) ∧ fsD = fs.drop kD⌝ : IProp GF)
       $$ [err Hpost Hl0 snaps Hsl0 Hslc0 state Hhs Hps0]
   · iexists [], fs, 0, 0, 0#32, err0, slice.nil, [], _
-    simp only [List.map_nil, List.take_zero, vseSnaps, vseHs, List.filterMap_nil, List.foldl_nil,
-      List.drop_zero]
+    simp only [List.map_nil, List.take_zero, vseColl, vseHs, List.foldl_nil, List.drop_zero]
     iframe
     isplitr
     · iexact Hsl0
@@ -333,7 +333,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
       ihave %hlenS := BigSepL2.bigSepL2_length $$ Hps
       ihave %hsvl := ownSlice_len $$ Hsv
       ihave %hsvw := ownSlice_wf $$ Hsv
-      generalize hS : vseSnaps U (acc.map (fun r => (r.typ, r.data))) = S at *
+      generalize hS : vseColl U (acc.map (fun r => (r.typ, r.data))) = S at *
       generalize hH : vseHs U hsZero (acc.map (fun r => (r.typ, r.data))) = hs at *
       ihave Hk0 : walSnapsAt (GF := GF) [] [] $$ []
       · unfold walSnapsAt; iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2; iempintro
@@ -513,7 +513,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
       have hT : r.typ = snapshotType := Hif
       have hn3 : r.typ ≠ crcType := by rw [hT]; simp [snapshotType, crcType]
       have hn2 : r.typ ≠ stateType := by rw [hT]; simp [snapshotType, stateType]
-      obtain ⟨p, hp⟩ := (hdec0 (fun h => hn3 h.1)).2.2 hT
+      obtain ⟨p, hp⟩ := (hdec0 (fun h => hn3 h.1)).2.2.1 hT
       obtain ⟨-, hL', hFA', hLO', hkD'⟩ :=
         vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 (fun h => hn3 h.1)
       ihave Hleft := leftS_merge fs fsD kD k hkD $$ [Hleft Hk]
@@ -537,7 +537,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
       · iframe Hdec Hde; unfold ownRecAny; iexists v; iexact Hl
       iframe
       iexists acc ++ [r], fsD.drop k, kD + k, off', c', e', sv', ps ++ [«$r0_ptr»], stp
-      rw [vseSnaps_snoc_snap acc hT hp, vseHs_snoc_other hsZero acc hn2]
+      rw [vseColl_snoc_snap acc hT hp, vseHs_snoc_other hsZero acc hn2]
       rw [rdCrc_ne hn3] at hL' hFA'
       iframe
       isplitl [Hps]
@@ -569,12 +569,173 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
       · iframe Hdec Hde; unfold ownRecAny; iexists v; iexact Hl
       iframe
       iexists acc ++ [r], fsD.drop k, kD + k, off', c', e', sv, ps, p
-      rw [vseSnaps_snoc_other acc hn1, vseHs_snoc_state hsZero acc hT hh]
+      rw [vseColl_snoc_other acc hn1 (by rw [hT]; simp [stateType, snapDropType]),
+        vseHs_snoc_state hsZero acc hT hh]
       rw [rdCrc_ne hn3] at hL' hFA'
       iframe
       ipureintro
       exact ⟨hL', hFA', hLO', hkD'⟩
     have hn2 : r.typ ≠ stateType := Hif
+    wp_if_destruct
+    · -- SnapDropType: the collected snapshots above the drop's commit removed, in place
+      have hT : r.typ = snapDropType := Hif
+      have hn3 : r.typ ≠ crcType := by rw [hT]; simp [snapDropType, crcType]
+      obtain ⟨h, hh⟩ := (hdec0 (fun h => hn3 h.1)).2.2.2 hT
+      obtain ⟨-, hL', hFA', hLO', hkD'⟩ :=
+        vse_step walCodec_ok hL hFAi hLOi hkD hgd hok.2 (fun h => hn3 h.1)
+      ihave Hleft := leftS_merge fs fsD kD k hkD $$ [Hleft Hk]
+      · iframe
+      unfold ownRec
+      icases Hr with ⟨%v, Hl, Ht, Hc, Hd⟩
+      (try wp_auto)
+      wp_apply hHs.unmarshalDrop v.Data' _ r.data h hh $$ [Hd] as %pd ⟨Hd, Hdh⟩
+      · iexact Hd
+      (try wp_auto)
+      -- the compaction in place (`snaps[n] = s` for the kept ones, then `snaps = snaps[:n]`)
+      iunfold walSnapsAt at Hps
+      icases Hps with #Hps
+      ihave %hlenS := BigSepL2.bigSepL2_length $$ Hps
+      ihave %hsvl := ownSlice_len $$ Hsv
+      ihave %hsvw := ownSlice_wf $$ Hsv
+      generalize hS : vseColl U (acc.map (fun r => (r.typ, r.data))) = S at *
+      ihave Hk0 : walSnapsAt (GF := GF) [] [] $$ []
+      · unfold walSnapsAt; iapply (BigSepL2.bigSepL2_nil (PROP := IProp GF)).2; iempintro
+      ihave HF : (∃ (i : w64) (sp0 : Loc),
+          "i" ∷ i_ptr ↦ i ∗
+          "n" ∷ n_ptr ↦ W64 (vseKeep h.Commit' ((ps.zip S).take (sint.nat i))).length ∗
+          "s" ∷ s_ptr ↦ sp0 ∗
+          "Hsv" ∷ sv ↦* vseKeepL (vseKeep h.Commit' ((ps.zip S).take (sint.nat i))) ps ∗
+          "Hkp" ∷ walSnapsAt ((vseKeep h.Commit' ((ps.zip S).take (sint.nat i))).map Prod.fst)
+            ((vseKeep h.Commit' ((ps.zip S).take (sint.nat i))).map Prod.snd) ∗
+          "Hdh" ∷ HsO pd h ∗
+          "%hi" ∷ ⌜0 ≤ sint.Z i ∧ sint.Z i ≤ sint.Z sv.len⌝ : IProp GF) $$ [i n s Hsv Hk0 Hdh]
+      · iexists W64 0, _
+        have h0 : sint.nat (W64 0) = 0 := rfl
+        simp only [h0, List.take_zero, vseKeep, List.filter_nil, List.map_nil, List.length_nil]
+        iframe
+        ipureintro; constructor <;> word
+      wp_for HF
+      generalize hK : vseKeep h.Commit' ((ps.zip S).take (sint.nat i)) = K at *
+      have hKl : K.length ≤ sint.nat i := hK ▸ vseKeep_length_le _ _ _
+      by_cases Hlt : sint.Z i < sint.Z sv.len
+      · -- an iteration
+        rw [decide_eq_true Hlt]; simp only [↓reduceIte]
+        have hk : sint.nat i < ps.length := by
+          have : sint.nat i = (sint.Z i).toNat := rfl
+          have : sint.nat sv.len = (sint.Z sv.len).toNat := rfl
+          omega
+        obtain ⟨x, hx⟩ : ∃ x, ps[sint.nat i]? = some x := ⟨_, List.getElem?_eq_getElem hk⟩
+        obtain ⟨y, hy⟩ : ∃ y, S[sint.nat i]? = some y := ⟨_, List.getElem?_eq_getElem (by omega)⟩
+        (try wp_auto)
+        have hb : 0 ≤ sint.Z i ∧ sint.Z i < sint.Z sv.len := ⟨hi.1, Hlt⟩
+        simp only [hb, _root_.and_self, ↓reduceIte]
+        wp_apply wp_load_slice_index sv (sint.Z i) (vseKeepL K ps) (DFrac.own 1) x hi.1 $$ [Hsv] as Hsv
+        · iframe; ipureintro
+          rw [show (sint.Z i).toNat = sint.nat i from rfl, vseKeepL_get K ps _ hKl]; exact hx
+        (try wp_auto)
+        ihave #Hpk := BigSepL2.bigSepL2_lookup (PROP := IProp GF) hx hy $$ Hps
+        wp_apply wp_SnapIndex x y $$ Hpk
+        wp_apply hHs.getCommit pd h $$ Hdh as Hdh
+        (try wp_auto)
+        have hi1 : sint.nat (i + W64 1) = sint.nat i + 1 := by word
+        have hKs : vseKeep h.Commit' ((ps.zip S).take (sint.nat (i + W64 1))) =
+            K ++ (if uint.nat y.1 ≤ uint.nat h.Commit' then [(x, y)] else []) := by
+          rw [hi1, vseKeep_take_succ _ ps S _ hk hlenS, hK]
+          have e1 : ps[sint.nat i] = x := (List.getElem?_eq_some_iff.1 hx).2
+          have e2 : S[sint.nat i]'(by omega) = y := (List.getElem?_eq_some_iff.1 hy).2
+          simp only [e1, e2]
+        have hKn : sint.Z (W64 K.length) = K.length := by
+          have : sint.nat i = (sint.Z i).toNat := rfl
+          word
+        wp_if_destruct
+        · -- kept
+          have hkeep : uint.nat y.1 ≤ uint.nat h.Commit' := by word
+          simp only [hkeep, ↓reduceIte] at hKs
+          have hb2 : 0 ≤ sint.Z (W64 K.length) ∧ sint.Z (W64 K.length) < sint.Z sv.len := by
+            rw [hKn]
+            have : sint.nat i = (sint.Z i).toNat := rfl
+            omega
+          simp only [hb2, _root_.and_self, ↓reduceIte]
+          wp_apply wp_store_slice_index sv (sint.Z (W64 K.length)) (vseKeepL K ps) x $$ [Hsv] as Hsv
+          · iframe; ipureintro
+            rw [hKn, vseKeepL_length K ps (by omega)]
+            constructor <;> omega
+          rw [show (sint.Z (W64 K.length)).toNat = K.length by rw [hKn]; rfl,
+            vseKeepL_set K ps x y (by omega)]
+          (try wp_auto)
+          wp_for_post
+          iframe
+          iexists i + W64 1, x
+          rw [hKs]
+          have hn1 : W64 ((K ++ [(x, y)]).length : Int) = W64 (K.length : Int) + W64 1 := by
+            rw [List.length_append, List.length_singleton, Int.natCast_add]
+            exact BitVec.ofInt_add _ _
+          rw [hn1]
+          iframe
+          isplitl [Hkp]
+          · unfold walSnapsAt
+            simp only [List.map_append, List.map_cons, List.map_nil]
+            iapply (BigSepL2.bigSepL2_snoc (PROP := IProp GF)).2
+            iframe Hkp
+            iexact Hpk
+          ipureintro
+          have : sint.nat i = (sint.Z i).toNat := rfl
+          constructor <;> word
+        · -- not kept
+          have hkeep : ¬ uint.nat y.1 ≤ uint.nat h.Commit' := by word
+          simp only [hkeep, ↓reduceIte, List.append_nil] at hKs
+          (try wp_auto)
+          wp_for_post
+          iframe
+          iexists i + W64 1, x
+          rw [hKs]
+          iframe
+          ipureintro
+          constructor <;> word
+      · -- the compaction's end: `snaps = snaps[:n]`
+        rw [decide_eq_false Hlt]
+        simp only [Bool.false_eq_true, ↓reduceIte]
+        (try wp_auto)
+        have hieq : sint.nat i = ps.length := by
+          have : sint.nat i = (sint.Z i).toNat := rfl
+          have : sint.nat sv.len = (sint.Z sv.len).toNat := rfl
+          omega
+        have hKf : K = vseKeep h.Commit' (ps.zip S) := by
+          rw [← hK, hieq, List.take_of_length_le (by simp [List.length_zip]; omega)]
+        have hKl' : K.length ≤ ps.length := by omega
+        have hKn : sint.Z (W64 K.length) = K.length := by
+          have : sint.nat i = (sint.Z i).toNat := rfl
+          word
+        have hc : 0 ≤ sint.Z (W64 0) ∧ sint.Z (W64 0) ≤ sint.Z (W64 K.length) ∧
+            sint.Z (W64 K.length) ≤ sint.Z sv.cap := by
+          refine ⟨by decide, ?_, ?_⟩ <;> word
+        simp only [hc, _root_.and_self, ↓reduceIte]
+        ihave ⟨-, Hsv, Hsvc⟩ := ownSlice_slice_with_cap (W64 0) (W64 K.length) sv (vseKeepL K ps)
+          ⟨by decide, by word, by
+            rw [hKn]; have : sint.nat sv.len = (sint.Z sv.len).toNat := rfl
+            omega⟩ $$ [Hsv Hsvc]
+        · iframe
+        have hsub : subslice (sint.nat (W64 0)) (sint.nat (W64 K.length)) (vseKeepL K ps) = K.map Prod.fst := by
+          rw [show sint.nat (W64 0) = 0 from rfl, show sint.nat (W64 K.length) = K.length by
+            have : sint.nat (W64 K.length) = (sint.Z (W64 K.length)).toNat := rfl
+            rw [this, hKn]; rfl]
+          unfold subslice
+          rw [List.drop_zero, vseKeepL_take]
+        rw [hsub]
+        (try wp_auto)
+        wp_for_post
+        wp_apply (wp_Decode walCodec dec rcp IoE eof ueof (fsD.drop k) off' c' rfl)
+          $$ [Hdec Hl] as %e' Hpost
+        · iframe Hdec Hde; unfold ownRecAny; iexists v; iexact Hl
+        iframe
+        iexists acc ++ [r], fsD.drop k, kD + k, off', c', e', _, K.map Prod.fst, stp
+        rw [vseColl_snoc_drop acc hT hh, hS, ← vseKeep_snd _ ps S hlenS, ← hKf,
+          vseHs_snoc_other hsZero acc hn2]
+        rw [rdCrc_ne hn3] at hL' hFA'
+        iframe
+        ipureintro
+        exact ⟨hL', hFA', hLO', hkD'⟩
+    have hn4 : r.typ ≠ snapDropType := Hif
     wp_if_destruct
     · -- CrcType
       have hT : r.typ = crcType := Hif
@@ -604,7 +765,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
         · iframe Hdec Hde; iapply ownRec_any $$ Hr
         iframe
         iexists acc ++ [r], fsD.drop k, kD + k, off', r.crc, e', sv, ps, stp
-        rw [vseSnaps_snoc_other acc hn1, vseHs_snoc_other hsZero acc hn2]
+        rw [vseColl_snoc_other acc hn1 hn4, vseHs_snoc_other hsZero acc hn2]
         iframe
         ipureintro
         exact ⟨hL', hFA', hLO', hkD'⟩
@@ -630,7 +791,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
           · iframe Hdec Hde; iapply ownRec_any $$ Hr
           iframe
           iexists acc ++ [r], fsD.drop k, kD + k, off', r.crc, e', sv, ps, stp
-          rw [vseSnaps_snoc_other acc hn1, vseHs_snoc_other hsZero acc hn2]
+          rw [vseColl_snoc_other acc hn1 hn4, vseHs_snoc_other hsZero acc hn2]
           iframe
           ipureintro
           exact ⟨hL', hFA', hLO', hkD'⟩
@@ -671,7 +832,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.validSnapshotEntries.wp_proofPinne
       · iframe Hdec Hde; iapply ownRec_any $$ Hr
       iframe
       iexists acc ++ [r], fsD.drop k, kD + k, off', c', e', sv, ps, stp
-      rw [vseSnaps_snoc_other acc hn1, vseHs_snoc_other hsZero acc hn2]
+      rw [vseColl_snoc_other acc hn1 hn4, vseHs_snoc_other hsZero acc hn2]
       rw [rdCrc_ne hn3] at hL' hFA'
       iframe
       ipureintro

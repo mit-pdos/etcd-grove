@@ -4,9 +4,9 @@
 loop fires every deposited update at the state of the committed log (`readCompose`); the read side
 is generic in the state function `F` of the deposits (`kvDep`, `regOk`, `readInv`, `isReadNotify`,
 ... take it, by default the mode `off`'s, `kvStOff`). With auth on the KV invariant's state is the
-mode-`on` model's (`kvInvOn`), so the deposits are at `kvStOn`.
+mode-`on` model's (`kvInvOn`), so the deposits are at `kvModelSt`.
 
-- `kvStOn`, `kvStM`: the state function of the mode (`kvStM false` is `kvStOff`);
+- `kvModelSt`, `kvStM`: the state function of the mode (`kvStM false` is `kvStOff`);
 - `kv_read_compose_on`: the read loop's update from `kvInvOn` (`kv_read_compose`'s);
 - `srvReadFieldsAtM`, `isServerReadM`: the reader's view with the read notifier at the mode's
   state function, the applied index's invariant and the KV invariants of the mode (`srvReadFieldsAt`,
@@ -55,15 +55,15 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 
-/-- **The deposits' state function in the auth mode `on`**: `kvStOff` at `false`, `kvStOn` from the
+/-- **The deposits' state function in the auth mode `on`**: `kvStOff` at `false`, `kvModelSt` from the
 server's start state `srvAuthSt0` at `true`. -/
 def kvStM (on : Bool) (γk : KVNames) : List EntryModel → KVState :=
   match on with
   | false => kvStOff γk
-  | true => kvStOn γk srvAuthSt0
+  | true => kvModelSt γk
 
 theorem kvStM_false (γk : KVNames) : kvStM false γk = kvStOff γk := rfl
-theorem kvStM_true (γk : KVNames) : kvStM true γk = kvStOn γk srvAuthSt0 := rfl
+theorem kvStM_true (γk : KVNames) : kvStM true γk = kvModelSt γk := rfl
 
 /-- **The server, as a reader sees it, in the auth mode `on`** (`srvReadFieldsAt` with the read
 notifier at the mode's state function, `srvAppliedInvM` and `srvKVInvsM`). -/
@@ -225,14 +225,14 @@ theorem srvAuthLb_revision (s : Loc) (E : apply.AEnv GF) (ai : GoInterfaceOk) (n
     unfold auth.revisionVerdictFrom; itrivial
 
 /-- **A successful `Range` in the auth mode `on`** (`rangeReadOk` with the deposit's committed log
-`L` at the mode's model, `kvModelM on`; `rangeReadOk` at `on = false`, by definition). -/
+`L` at the mode's model, `kvModel`; `rangeReadOk` at `on = false`, by definition). -/
 def rangeReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (o : OpFull) (resp : Loc) (Q : List EntryModel → IProp GF) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
     (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
     (if o.base.serializable then iprop(True) else
-      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗ □ Q L) ∗
+      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ∗
     (∃ crev : Int, txn.rangeResult resp GoInterface.nil log (W64 ((log.length : Int) - 1)) crev o true) ∗
     txn.respHdrOwn (structFieldRef etcdserverpb.RangeResponse go!"Header" resp))
 
@@ -244,7 +244,8 @@ theorem rangeReadOkM_false (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : 
 says of a successful read, at the error: a certified log `log` extending the floor `F`, read after
 the read index unless serializable, the deposit's result at a committed raft log whose model is
 `log` (the deposit fires at the read index, before the store's read), and the store's compaction
-revision `crev` read with it, where `P log crev` (the future revision's `rangeFutureAt`, the
+revision `crev` read with it, at most the log's last revision (GAP-1 D2, 2026-11-30: `compactMainRev ≤
+curRev` under the read's `s.mu`, from mvcc's reachable states, `txn.reach_crev`), where `P log crev` (the future revision's `rangeFutureAt`, the
 compacted one's `rangeCompactedAt`). (R8, 2026-11-08, the second `lean` merge: over mvcc's API, as
 `rangeReadOkM`: the log a lower bound of the store's (`kvLogLb`), its raft witness `E.Nx` and
 receipt, well formed; the compaction revision's permit `E.Cp crev`, the store invariant's, in place
@@ -254,10 +255,10 @@ def rangeErrAt (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : 
   iprop(∃ (log : mvcc.Log) (crev : Int), srvApi.kvLogLb E.γs log ∗ □ E.Nx log ∗
     ⧖ (mvcc.logCh log) ∗ □ E.Cp crev ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log ∧ -1 ≤ crev ∧
-      P log crev⌝ ∗
+      crev ≤ (log.length : Int) - 1 ∧ P log crev⌝ ∗
     (if o.base.serializable then iprop(True) else readLogOk γr c log) ∗
     (if o.base.serializable then iprop(True) else
-      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗ □ Q L))
+      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L))
 
 instance rangeErrAt_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64)
     (F : mvcc.Log) (o : OpFull) (Q : List EntryModel → IProp GF) (P : mvcc.Log → Int → Prop) :
@@ -308,14 +309,14 @@ instance rangeErrDesc_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadName
   unfold rangeErrDesc; infer_instance
 
 /-- **A successful read-only `Txn` in the auth mode `on`** (`txnReadOk` with the deposit's committed
-log `L` at the mode's model, `kvModelM on`; `txnReadOk` at `on = false`, by definition; E3v). -/
+log `L` at the mode's model, `kvModel`; `txnReadOk` at `on = false`, by definition; E3v). -/
 def txnReadOkM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F : mvcc.Log)
     (t : TxnModel) (Q : List EntryModel → IProp GF) (resp : Loc) : IProp GF :=
   iprop(∃ log : mvcc.Log, srvApi.kvLogLb E.γs log ∗ E.Nx log ∗ ⧖ (mvcc.logCh log) ∗
     ⌜mvcc.LogWf' log ∧ 2 ≤ log.length ∧ log.length + 3 ≤ 2 ^ 63 ∧ F <+: log⌝ ∗
     (if txn.txnSerializable t then iprop(True) else readLogOk γr c log) ∗
     (if txn.txnSerializable t then iprop(True) else
-      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗ □ Q L) ∗
+      ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ∗
     txn.txnResponseIs false resp (W64 ((log.length : Int) - 1)) t
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).1
       (txn.srvRunTxn (W64 (log.length : Int)) (mvcc.stateAfter log) t).2.2 ∗
@@ -336,11 +337,12 @@ variable [raftAsm : go_etcd_io.raft.v3.Assumptions]
 attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **A read-only transaction's checks passed no older than `m`** (persistent; E3v): the wire
-transaction `tw` whose model `t` is, every permission its checks see (`apply.txnChecked`) granted at
+transaction `tw` whose model `t` is, every permission its checks see (`apply.txnCheckedW`: up to
+`authEndOf`, the form the etcd_safe lead's `KV_GetOn_dist` names; `apply.txnCheckedW_of`) granted at
 states recorded at indices at least `m` (`apply.verdictsFrom`, E3m's `CheckTxnAuth.specLb`). -/
 def txnClassFrom (M : auth.AuthMode) (m : Nat) (info : go_etcd_io.etcd.server.v3.auth.AuthInfo)
     (t : TxnModel) : IProp GF :=
-  iprop(∃ (tw : txn.TxnModelW) (L : List apply.Perm3), ⌜tw.toModel = t ∧ apply.txnChecked tw L⌝ ∗
+  iprop(∃ (tw : txn.TxnModelW) (L : List apply.Perm3), ⌜tw.toModel = t ∧ apply.txnCheckedW tw L⌝ ∗
     apply.verdictsFrom M m info L)
 
 instance txnClassFrom_persistent (M : auth.AuthMode) (m : Nat)
@@ -364,7 +366,7 @@ theorem cmpsChecked_exists (cs : List CmpModel) : ∃ L, apply.cmpsChecked cs L 
   | nil => exact ⟨[], rfl⟩
   | cons cm cs ih =>
     obtain ⟨L, hL⟩ := ih
-    exact ⟨(cm.key, cm.rangeEnd, .read) :: L, cm.rangeEnd, L, Or.inl rfl, hL, rfl⟩
+    exact ⟨(cm.key, cm.rangeEnd, .read) :: L, cm.rangeEnd, L, rfl, hL, rfl⟩
 
 /-- A list of gets has its checked reads. -/
 theorem opsChecked_gets (ops : List txn.TxnOpW) (h : ∀ op ∈ ops, apply.opW_isGet op = true) :
@@ -377,7 +379,7 @@ theorem opsChecked_gets (ops : List txn.TxnOpW) (h : ∀ op ∈ ops, apply.opW_i
     | get o =>
       refine ⟨[(o.key, o.base.rangeEnd, .read)] ++ L, ?_⟩
       simp only [apply.opsChecked]
-      exact ⟨_, L, by simp only [apply.opChecked]; exact ⟨_, Or.inl rfl, rfl⟩, hL, rfl⟩
+      exact ⟨_, L, by simp only [apply.opChecked]; exact ⟨_, rfl, rfl⟩, hL, rfl⟩
     | _ => simp [apply.opW_isGet] at h
 
 /-- Off, every check passes (`permVerdictFrom .off` of no error). -/
@@ -406,7 +408,7 @@ theorem txnClassFrom_off (m : Nat) (info : go_etcd_io.etcd.server.v3.auth.AuthIn
   unfold txnClassFrom
   iexists tw, L1 ++ (L2 ++ L3)
   isplitr
-  · ipureintro; exact ⟨rfl, L1, L2, L3, h1, h2, h3, rfl⟩
+  · ipureintro; exact ⟨rfl, apply.txnCheckedW_of tw _ ⟨L1, L2, L3, h1, h2, h3, rfl⟩⟩
   iapply verdictsFrom_off
 
 /-- **The auth state at an applied log through an index at least `c` is published** (persistent;
@@ -468,9 +470,9 @@ conjuncts (the auth history's tie, the uber-applier contracts). -/
 def srvKVCoreM (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) : IProp GF :=
   match on with
   | false => srvKVInvs E γr
-  | true => iprop(kvInvOn γr.raft γr.kv srvAuthSt0 ∗ kvCertInvOn γr.raft γr.kv srvAuthSt0 ∗
+  | true => iprop(kvInvOn γr.raft γr.kv ∗ kvCertInvOn γr.raft γr.kv ∗
       srvRaftLogInv γr.raft ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗ ⌜envWitOk E⌝ ∗
-      ⌜E.Nx = kvNxOn γr.raft γr.kv srvAuthSt0⌝)
+      ⌜E.Nx = kvNxOn γr.raft γr.kv⌝)
 
 instance srvKVCoreM_persistent (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) :
     Persistent (srvKVCoreM (GF := GF) on E γr) := by
@@ -481,14 +483,14 @@ theorem srvKVCoreM_false (E : apply.AEnv GF) (γr : ReadNames) :
 
 theorem srvKVCoreM_true (E : apply.AEnv GF) (γr : ReadNames) :
     srvKVCoreM (GF := GF) true E γr =
-      iprop(kvInvOn γr.raft γr.kv srvAuthSt0 ∗ kvCertInvOn γr.raft γr.kv srvAuthSt0 ∗
+      iprop(kvInvOn γr.raft γr.kv ∗ kvCertInvOn γr.raft γr.kv ∗
         srvRaftLogInv γr.raft ∗ □ srvApi.kvStoreInvG E.kv E.γ E.Nx E.Cp E.γs ∗ ⌜envWitOk E⌝ ∗
-        ⌜E.Nx = kvNxOn γr.raft γr.kv srvAuthSt0⌝) := rfl
+        ⌜E.Nx = kvNxOn γr.raft γr.kv⌝) := rfl
 
 /-- `srvKVInvsM true`'s KV invariants (`srvKVInvsM_true`'s, in a section without the package's
 assumptions). -/
 theorem srvKVInvsM_onPart (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
-    srvKVInvsM (GF := GF) true s E γr ⊢ srvKVInvsOn E γr srvAuthSt0 := by
+    srvKVInvsM (GF := GF) true s E γr ⊢ srvKVInvsOn E γr := by
   unfold srvKVInvsM; iintro ⟨#H, -⟩; iexact H
 
 /-- `srvKVInvsM`'s KV core. -/
@@ -528,15 +530,15 @@ S3a, rev 6: the read side of the guard `on = false ∨ lm = none → lt = []`; `
 `kvLeasesOn_none`). -/
 theorem srvKVCoreM_leases_none (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (L : List EntryModel) :
     ⊢ srvKVCoreM on E γr -∗ srvRLogLb γr.raft L ={⊤}=∗
-      ⌜on = true → γr.kv.lm = .none → kvLeasesOn γr.kv srvAuthSt0 L = []⌝ := by
+      ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ := by
   cases on
   · iintro - - !>; ipureintro; intro h; cases h
   · rw [srvKVCoreM_true]
     iintro ⟨#HkI, -, #HrI, -⟩ #HL
-    imod kv_log_plain_on γr.raft γr.kv srvAuthSt0 L $$ HkI HrI HL with %Hpc
+    imod kv_log_plain_on γr.raft γr.kv L $$ HkI HrI HL with %Hpc
     imodintro; ipureintro
     intro _ hlm
-    exact kvLeasesOn_none _ _ _ (hlm ▸ Hpc.1)
+    exact kvLeasesOn_none _ _ (hlm ▸ Hpc.1)
 
 /-- **A read deposit's result row with the guard** (`srvKVCoreM_leases_none` under the row's
 serializable branch): what `rangeAnsOkM`/`txnReadAnsM` take from `rangeReadOkM`'s. -/
@@ -544,10 +546,10 @@ theorem depQ_leases_none (on b : Bool) (E : apply.AEnv GF) (γr : ReadNames) (lo
     (Q : List EntryModel → IProp GF) :
     ⊢ srvKVCoreM on E γr -∗
       (if b then iprop(True) else
-        ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗ □ Q L) ={⊤}=∗
+        ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗ □ Q L) ={⊤}=∗
       (if b then iprop(True) else
-        ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM on γr.kv L = log⌝ ∗
-          ⌜on = true → γr.kv.lm = .none → kvLeasesOn γr.kv srvAuthSt0 L = []⌝ ∗ □ Q L) := by
+        ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = log⌝ ∗
+          ⌜on = true → γr.kv.lm = .none → kvLeases γr.kv L = []⌝ ∗ □ Q L) := by
   cases b
   · simp only [Bool.false_eq_true, ite_false]
     iintro #Hc ⟨%L, #HL, %Hm, #HQ⟩
@@ -640,11 +642,11 @@ theorem srvKVCoreM_fire (on : Bool)
     imod srvRLog_lb γr.raft (⊤ \ ↑kvN) (mask_ndot_ne' nroot "raft_commit" "server_kv" (by decide))
       Lf A $$ HrI HLf HA with ⟨HLf, %Hp⟩
     ihave %HAi := srvRLogLb_idx γr.raft A $$ HA
-    have HpL : L <+: kvModelOn γr.kv srvAuthSt0 Lf := by
+    have HpL : L <+: kvModel γr.kv Lf := by
       obtain ⟨L', hL', hAL⟩ := kvRaftOfOn_of_lb γr.raft γr.kv.c0 γr.kv.ch0
         (srvAuthSt0, γr.kv.log0, []) A Lf Hok'.2.2.2.1 HAi Hp.1 (fun m hm => (Hp.2.1 m hm).1) Hp.2.2
       rw [← hA]
-      unfold kvModelOn
+      unfold kvModel kvFold
       rw [hAL]
       exact kvRaftOfOn_prefix _ _ _ L' Lf hL'
     -- the update, fired at the committed state
@@ -663,19 +665,19 @@ theorem srvKVCoreM_fire (on : Bool)
     imod Hcommit $$ [Hc2] with #HQ0
     · iunfold etcdKV; rw [hst]; isplitl [Hc2]
       · iexact Hc2
-      · ipureintro; rw [← Hag]; exact kvRoom_modelOn γr.kv srvAuthSt0 Lf Hok'.2.2.2.2.2.2.2
+      · ipureintro; rw [← Hag]; exact kvRoom_modelOn γr.kv Lf Hok'.2.2.2.2.2.2.2
     imod Hback with -
     imod Hclose $$ [HLf Hσ' Hh HG] with -
     · inext; iexists Lf; iframe HLf Hσ' Hh Hw HG; ipureintro; exact Hok'
     imodintro
-    iexists kvModelOn γr.kv srvAuthSt0 Lf, kvLeasesOn γr.kv srvAuthSt0 Lf
+    iexists kvModel γr.kv Lf, kvLeases γr.kv Lf
     rw [Hag]
     iframe HQ0
     ipureintro
     refine ⟨fun h => ?_, HpL⟩
     rcases h with h | h
     · cases h
-    · exact kvLeasesOn_none _ _ _ (h ▸ Hok'.1)
+    · exact kvLeasesOn_none _ _ (h ▸ Hok'.1)
 
 
 /-- **A committed raft prefix's KV model has short keys, in either auth mode** (R8, 2026-11-07:
@@ -683,17 +685,17 @@ theorem srvKVCoreM_fire (on : Bool)
 what the witness's producers prove it with). -/
 theorem srvKVCoreM_keysA (on : Bool) (E : apply.AEnv GF) (γr : ReadNames) (A : List EntryModel) :
     ⊢ srvKVCoreM on E γr -∗ srvRLogLb γr.raft A ={⊤}=∗
-      ⌜mvcc.LogPutsLe etcdKeyMax (kvModelM on γr.kv A)⌝ := by
+      ⌜mvcc.LogPutsLe etcdKeyMax (kvModel γr.kv A)⌝ := by
   cases on
-  · rw [srvKVCoreM_false, kvModelM_false]
+  · rw [srvKVCoreM_false]
     iintro #Hinvs #HA
     iunfold srvKVInvs at Hinvs
     icases Hinvs with ⟨#HkI, -, #HrI, -⟩
     iapply (kvInv_keysA γr A) $$ HkI HrI HA
-  · rw [srvKVCoreM_true, kvModelM_true]
+  · rw [srvKVCoreM_true]
     iintro #Hinvs #HA
     icases Hinvs with ⟨#HkI, -, #HrI, -⟩
-    iapply (kvInvOn_keysA γr srvAuthSt0 A) $$ HkI HrI HA
+    iapply (kvInvOn_keysA γr A) $$ HkI HrI HA
 
 /-- **A log with the store's witness has short keys, in either auth mode** (2026-10-30,
 `notes/keylen.md`): with the KV core in the mode `on`, a log `l` with the witness `E.Nx l` is the
@@ -744,12 +746,12 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- Firing every registered read update at the state of `L`'s mode-`on` model, the KV authority's
 half agreeing (`kv_fire_reads`'s). -/
-theorem kv_fire_reads_on (γk : KVNames) (st₀ : auth.AuthState) (L : List EntryModel)
-    (hroom : kvRoom (kvStOn γk st₀ L)) :
+theorem kv_fire_reads_on (γk : KVNames) (L : List EntryModel)
+    (hroom : kvRoom (kvModelSt γk L)) :
     ∀ gs : List GName,
-      ⊢ ghostVar (GF := GF) γk.st (1 : Qp).half (kvStOn γk st₀ L) -∗
-        ([∗list] g ∈ gs, regOk γk g (kvStOn γk st₀)) -∗
-        |={(⊤ \ ↑srvRaftN) \ ↑kvN}=> ghostVar γk.st (1 : Qp).half (kvStOn γk st₀ L) ∗
+      ⊢ ghostVar (GF := GF) γk.st (1 : Qp).half (kvModelSt γk L) -∗
+        ([∗list] g ∈ gs, regOk γk g (kvModelSt γk)) -∗
+        |={(⊤ \ ↑srvRaftN) \ ↑kvN}=> ghostVar γk.st (1 : Qp).half (kvModelSt γk L) ∗
           readQs gs L
   | [] => by
     iintro Hσ -
@@ -760,14 +762,14 @@ theorem kv_fire_reads_on (γk : KVNames) (st₀ : auth.AuthState) (L : List Entr
     itrivial
   | g :: gs => by
     iintro Hσ #Hgs
-    icases (BigSepL.bigSepL_cons (Φ := fun _ g => regOk (GF := GF) γk g (kvStOn γk st₀))).1 $$ Hgs
+    icases (BigSepL.bigSepL_cons (Φ := fun _ g => regOk (GF := GF) γk g (kvModelSt γk))).1 $$ Hgs
       with ⟨#Hg, #Hgs'⟩
     iunfold regOk at Hg
     icases Hg with ⟨%Q, #HQ, #Hd⟩
     iunfold kvDep at Hd
     icases Hd with (⟨%Q0, %HQeq, #Hau⟩ | %HQeq)
     rotate_left
-    · imod kv_fire_reads_on γk st₀ L hroom gs $$ Hσ Hgs' with ⟨Hσ, #Hrest⟩
+    · imod kv_fire_reads_on γk L hroom gs $$ Hσ Hgs' with ⟨Hσ, #Hrest⟩
       imodintro
       iframe Hσ
       unfold readQs
@@ -794,7 +796,7 @@ theorem kv_fire_reads_on (γk : KVNames) (st₀ : auth.AuthState) (L : List Entr
     · iunfold etcdKV; isplitl [Hc]
       · iexact Hc
       · ipureintro; rw [← Hag]; exact hroom
-    imod kv_fire_reads_on γk st₀ L hroom gs $$ Hσ Hgs' with ⟨Hσ, #Hrest⟩
+    imod kv_fire_reads_on γk L hroom gs $$ Hσ Hgs' with ⟨Hσ, #Hrest⟩
     imodintro
     iframe Hσ
     unfold readQs
@@ -811,9 +813,9 @@ theorem kv_fire_reads_on (γk : KVNames) (st₀ : auth.AuthState) (L : List Entr
 
 /-- The clients' results are ones the server's two logs agree on, in the mode `on`
 (`readQs_qinv`'s, through `kvRaftOfOn_eqv`). -/
-theorem readQs_qinv_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem readQs_qinv_on (γ : ServerRaftNames) (γk : KVNames)
     (gs : List GName) :
-    ⊢ kvInvOn (GF := GF) γ γk st₀ -∗ ([∗list] g ∈ gs, regOk γk g (kvStOn γk st₀)) -∗
+    ⊢ kvInvOn (GF := GF) γ γk -∗ ([∗list] g ∈ gs, regOk γk g (kvModelSt γk)) -∗
       srvQInv γ (readQs gs) := by
   iintro #Hinv #Hgs
   iunfold srvQInv
@@ -823,9 +825,9 @@ theorem readQs_qinv_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.Auth
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
   imod Hclose $$ [HL Hσ Hh HG] with -
   · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
-  ihave HB := readQs_eqv γk (kvStOn γk st₀) A B
-    (by simp only [kvStOn, kvModelOn, kvLeasesOn,
-      kvRaftOfOn_eqv γ γk.c0 γk.ch0 (st₀, γk.log0, []) A B Hab Hok.2.2.2.1]) gs $$ Hgs HA
+  ihave HB := readQs_eqv γk (kvModelSt γk) A B
+    (by simp only [kvModelSt, kvModel, kvFold, kvLeases,
+      kvRaftOfOn_eqv γ γk.c0 γk.ch0 (srvAuthSt0, γk.log0, []) A B Hab Hok.2.2.2.1]) gs $$ Hgs HA
   imodintro
   inext
   iintro !>
@@ -834,23 +836,24 @@ theorem readQs_qinv_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.Auth
 /-- **One read update for the registered clients `gs`, from the KV invariant in the mode `on`**
 (`kv_read_compose`'s): at every firing, every client's read update is fired in turn at the state of
 the mode-`on` model. -/
-theorem kv_read_compose_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.AuthState)
+theorem kv_read_compose_on (γ : ServerRaftNames) (γk : KVNames)
     (gs : List GName) :
-    ⊢ kvInvOn (GF := GF) γ γk st₀ -∗ ([∗list] g ∈ gs, regOk γk g (kvStOn γk st₀)) -∗
+    ⊢ kvInvOn (GF := GF) γ γk -∗ ([∗list] g ∈ gs, regOk γk g (kvModelSt γk)) -∗
       srvReadAu γ (readQs gs) := by
   have Hdisj := kvN_raftN
   iintro #Hinv #Hgs
   unfold srvReadAu
   isplitr
   rotate_left
-  · iapply readQs_qinv_on γ γk st₀ gs $$ Hinv Hgs
+  · iapply readQs_qinv_on γ γk gs $$ Hinv Hgs
   iintro !>
   iauintro
   unfold atomic_acc
   iunfold kvInvOn at Hinv
   iinv Hinv with >Hi Hclose
   icases Hi with ⟨%L, HL, Hσ, Hh, %Hok, #Hw, HG⟩
-  imod kv_fire_reads_on γk st₀ L (kvRoom_modelOn γk st₀ L Hok.2.2.2.2.2.2.2) gs $$ Hσ Hgs with ⟨Hσ, #HQs⟩
+  rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]
+  imod kv_fire_reads_on γk L (kvRoom_modelOn γk L Hok.2.2.2.2.2.2.2) gs $$ Hσ Hgs with ⟨Hσ, #HQs⟩
   isimp only [texist_cons, texist_nil, tforall_cons, tforall_nil, Std.Tele.app, ULift.down]
   iapply fupd_mask_intro (Std.LawfulSet.empty_subset)
   iintro Hmask
@@ -860,13 +863,13 @@ theorem kv_read_compose_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.
   · iintro HL
     imod Hmask with -
     imod Hclose $$ [HL Hσ Hh HG] with -
-    · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+    · inext; iexists L; rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
     imodintro
     itrivial
   · iintro HL
     imod Hmask with -
     imod Hclose $$ [HL Hσ Hh HG] with -
-    · inext; iexists L; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
+    · inext; iexists L; rw [show kvStateOf (kvModel γk L) (kvLeases γk L) = kvModelSt γk L from rfl]; iframe HL Hσ Hh Hw HG; ipureintro; exact Hok
     imodintro
     iintro !>
     iexact HQs
@@ -876,7 +879,7 @@ theorem kv_read_compose_on (γ : ServerRaftNames) (γk : KVNames) (st₀ : auth.
 the KV invariant and the tie, what the tie's read law `authStateAt_setup` takes. -/
 theorem isServerReadM_tie (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
     isServerReadM (GF := GF) true s E γr ⊢
-      srvRaftLogInv γr.raft ∗ kvInvOn γr.raft γr.kv srvAuthSt0 ∗ authHistTie E γr srvAuthSt0 := by
+      srvRaftLogInv γr.raft ∗ kvInvOn γr.raft γr.kv ∗ authHistTie E γr := by
   unfold isServerReadM srvReadFieldsAtM
   iintro ⟨%v, -, -, -, -, -, -, -, -, -, -, -, -, -, -, -, #Hkvi, -⟩
   ihave #Hkvi := srvKVInvsM_true s E γr $$ Hkvi
@@ -899,7 +902,7 @@ theorem readCompose_on (s : Loc) (E : apply.AEnv GF) (γr : ReadNames) :
   icases Hkvi with ⟨#HkvI, -⟩
   iunfold readCompose
   iintro !> %gs #Hgs
-  iapply kv_read_compose_on γr.raft γr.kv srvAuthSt0 gs $$ HkvI Hgs
+  iapply kv_read_compose_on γr.raft γr.kv gs $$ HkvI Hgs
 
 /-- The server's range check at a reader's lower bound, from the built part's store fact. -/
 theorem srvAuthLb_of_uberBase (s : Loc) (ua : GoInterface) (E : apply.AEnv GF) :
@@ -1053,9 +1056,9 @@ mode-`on` witness (`kvNxOn`), extending the log `L₀` applied through `i`, is t
 a committed raft log through an index at least `i`. (Strict M1, 2026-11-06: over the witness, as
 `kv_read_log`.) -/
 theorem kv_read_logOn (γr : ReadNames) (E : CoPset) (i : w64) (L₀ l : mvcc.Log) (hp : L₀ <+: l) :
-    ⊢ kvLogAtM (GF := GF) true γr i L₀ -∗ kvNxOn γr.raft γr.kv srvAuthSt0 l ={E}=∗
+    ⊢ kvLogAtM (GF := GF) true γr i L₀ -∗ kvNxOn γr.raft γr.kv l ={E}=∗
       ∃ A, srvRLogLb γr.raft A ∗
-        ⌜kvModelM true γr.kv A = l ∧ uint.Z i ≤ uint.Z γr.raft.ai0 + A.length⌝ := by
+        ⌜kvModel γr.kv A = l ∧ uint.Z i ≤ uint.Z γr.raft.ai0 + A.length⌝ := by
   iintro #Hat #Hc
   iunfold kvLogAtM at Hat
   icases Hat with ⟨%AR, #HAR, %HR⟩
@@ -1072,9 +1075,9 @@ theorem kv_read_logOn (γr : ReadNames) (E : CoPset) (i : w64) (L₀ l : mvcc.Lo
     exact ⟨hA', by have := h.length_le; omega⟩
   · have hk := kvRaftOfOn_prefix γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A' AR h
     have hk' : l <+: L₀ := by
-      have hR2 : L₀ = kvModelOn γr.kv srvAuthSt0 AR := HR.2
-      unfold kvModelOn at hR2
-      unfold kvModelOn at hA'
+      have hR2 : L₀ = kvModel γr.kv AR := HR.2
+      unfold kvModel kvFold at hR2
+      unfold kvModel kvFold at hA'
       rw [hA', ← hR2] at hk; exact hk
     have heq : L₀ = l := hp.eq_of_length (Nat.le_antisymm hp.length_le hk'.length_le)
     iexists AR
@@ -1088,7 +1091,7 @@ theorem readWit_fireOn (s : Loc) (E : apply.AEnv GF) (γr : ReadNames)
     (Q : List EntryModel → IProp GF) (g : GName) (l : mvcc.Log) :
     ⊢ srvAppliedInvM (GF := GF) true s E γr -∗ srvKVInvsM true s E γr -∗ readWitAt γr Q g l -∗
       E.Nx l -∗ £ 6
-      ={⊤}=∗ ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModelM true γr.kv L = l⌝ ∗ □ Q L := by
+      ={⊤}=∗ ∃ L : List EntryModel, srvRLogLb γr.raft L ∗ ⌜kvModel γr.kv L = l⌝ ∗ □ Q L := by
   iintro #Hainv #Hkvi Hw Hc Hlc
   ihave #Hkvi := srvKVInvsM_true s E γr $$ Hkvi
   iunfold srvKVInvsOn at Hkvi

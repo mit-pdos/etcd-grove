@@ -1,22 +1,18 @@
 /-
 Lean-first (no Rocq counterpart).
 
-# The end of `run`'s `dmu` section (2026-11-01, stage II (j))
+# `run`'s `dmu` section's lemmas (2026-11-01, stage II (j); 2026-11-29, #66)
 
-After a `Ready`'s storage changes, `dmu`'s invariant at the new image `M'`: the frozen bound raised to
-`fz'` (with its record, which the caller builds), the snapshot index's bound raised, the image's hard
-state's halves moved to the `Ready`'s, and the batch either recorded (`KdPhase.waiting`: a cut batch,
-which `persist` enters when it writes) or entered at once (a commit-only batch: the file's durable
-state moves without a write, the file lagging at most in its commit index; the writer is `dmu`'s
-also after a crash, the retired state refuted by `run`'s claim).
-
-kvraft (2026-11-22, decision C; drafted with no `.lake`, unchecked): no crashed flag; `dmu` also keeps
-the file's handle and call permission (`kdDmuRest`); a commit-only batch is entered through the file's
-invariant `kdFileInvK` (outside a write's window: the file keeps its contents, which hold the new
-durable state, its commit only moved).
+`kd_claim_idle`: `run`'s claim finds the phase idle. `kd_enter_now`: a commit-only batch entered at once,
+through the file's invariant (outside a write's window: the file keeps its contents, which hold the new
+durable state, `contents_commit_only`: its commit only moved, the file an earlier image, below the
+driver's commit index). `frozen_extend`: the frozen record raised to the delivered log. (Until
+2026-11-29 also the section's two ends, `dmu_close_cut`, recording a cut batch for `persist`, and
+`dmu_close_enter`; `run` now closes `dmu` itself after its writes.)
 -/
 module
 
+public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.ImageLemmas
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.RunInv
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.RunImage
 public import KvRaft.Proof.github_com.mit_pdos.etcd_grove.examples.raft.kvraft.DefsLaws
@@ -40,13 +36,30 @@ variable [GooseExts]
 /-- **A commit-only batch on stored contents**: the durable state's term and vote kept, its commit
 moved to one at least the stored one; contents that held it hold the new one. -/
 theorem holds_commit_only (S : RaftState) (σ : StorContents) (h : HardStateM)
-    (Hh : StorageHolds S σ) (Ht : h.Term' = S.term) (Hv : h.Vote' = S.vote)
-    (Hc : σ.commit ≤ uint.nat h.Commit') :
-    StorageHolds (readyDurable S h none []) σ := by
-  obtain ⟨H1, H2, H3, H4, H5, H6, Hw, H7, H8, H9⟩ := Hh
+    (Hh : StorageHoldsTV S σ) (Ht : h.Term' = S.term) (Hv : h.Vote' = S.vote)
+    (Hc : σ.commit ≤ uint.nat h.Commit') (Hb : σ.b ≤ uint.nat h.Commit')
+    (Hs : ∀ sv, σ.snap = some sv → uint.nat sv.Metadata'.Index' ≤ uint.nat h.Commit') :
+    StorageHoldsTV (readyDurable S h none []) σ := by
+  obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩ := Hh
   unfold readyDurable
   simp only [Option.map_none, RaftState.next, appendEnts]
-  exact ⟨H1, H2, H3, H4.trans Ht.symm, H5.trans Hv.symm, H6, by simpa using Hw, Hc, H8, H9⟩
+  exact ⟨H1, H2, H3, H4.trans Ht.symm, H5.trans Hv.symm, Hb, Hc,
+    fun sv hsv => ⟨(H8 sv hsv).1, Hs sv hsv⟩, H9⟩
+
+/-- (2026-11-29, #66) Two file values with the same bytes, the found one accepted by `openStorage`
+and the other's contents well-formed, are the same. -/
+theorem fileVal_eq (o o1 : Option StorFile) (h : kdFileVal o1 = kdFileVal o)
+    (H1 : ∀ f, o1 = some f → KdFileOk f) (H : ∀ f, o = some f → StorWf f) : o1 = o := by
+  unfold kdFileVal at h
+  cases o1 with
+  | none => cases o with
+    | none => rfl
+    | some f => cases h
+  | some f1 => cases o with
+    | none => cases h
+    | some f =>
+      simp only [Option.map_some, Option.some.injEq] at h
+      rw [encStor_inj f1 f (H1 f1 rfl).1 (H f rfl) h]
 
 /-- The batch's durable state's term and vote are its hard state's. -/
 theorem readyDurable_tv (S : RaftState) (h : HardStateM) (L : Option SnapLoan) (es : List EntryM) :
@@ -80,6 +93,36 @@ theorem fileVal_commit (o o' : Option StorFile) (h : kdFileVal o = kdFileVal o')
       simp only [kdContents, StorContents.commit]
       rw [← encStor_commit _ _ h]; exact this
 
+/-- (2026-11-29, #66) **A commit-only batch on the file's contents**: the file (an earlier image of
+`M`, `kdDmuInv`'s bound) holds the batch's durable state, the driver's commit index `c` (at least the
+image's start, commit and snapshot, `KdImgC`) at most the new one. -/
+theorem contents_commit_only (S : RaftState) (o : Option StorFile) (M : StorFile) (c h' : HardStateM)
+    (Hfb : ∀ f, o = some f → StorWf f ∧ uint.nat f.hs.Commit' ≤ uint.nat M.hs.Commit' ∧
+      uint.nat f.prev ≤ uint.nat M.prev ∧
+      uint.nat f.snap.Metadata'.Index' ≤ uint.nat M.snap.Metadata'.Index')
+    (HMok : KdFileOk M) (Hmc : KdImgC M c) (Hc : uint.nat c.Commit' ≤ uint.nat h'.Commit')
+    (Ht : h'.Term' = S.term) (Hv : h'.Vote' = S.vote) :
+    StorageHoldsTV S (kdContents o) → StorageHoldsTV (readyDurable S h' none []) (kdContents o) := by
+  intro Hh
+  have Hsc := img_snap_le_c M c HMok Hmc
+  obtain ⟨⟨-, -, Hmc1⟩, Hmc2, -⟩ := Hmc
+  cases o with
+  | none =>
+    refine holds_commit_only S _ h' Hh Ht Hv ?_ ?_ ?_
+    · simp [kdContents, kdEmpty, StorContents.commit]
+    · simp [kdContents, kdEmpty, StorContents.b]
+    · intro sv hsv; simp [kdContents, kdEmpty] at hsv
+  | some f =>
+    obtain ⟨-, h1, h2, h3⟩ := Hfb f rfl
+    refine holds_commit_only S _ h' Hh Ht Hv ?_ ?_ ?_
+    · simp only [kdContents, StorContents.commit]; omega
+    · simp only [kdContents, StorContents.b]; omega
+    · intro sv hsv
+      simp only [kdContents] at hsv
+      split at hsv
+      · cases hsv
+      · cases hsv; omega
+
 end pure
 
 section dmu
@@ -105,7 +148,7 @@ theorem kd_claim_idle (γ : KdNames) (id : w64) (n : NodeH) (g : GName) (S S0 : 
     (M : StorFile) (pz : KdPhase) :
     ghostVar g (1 : Qp).half ((none : Option GName), S) ∗ kdPhaseInv (GF := GF) γ id n g S0 M pz ⊢
       ghostVar g (1 : Qp).half ((none : Option GName), S) ∗ ghostVar g (1 : Qp).half ((none : Option GName), S) ∗
-        ⌜pz = KdPhase.idle ∧ S0 = S ∧ StorageHolds S (kdContents (some M))⌝ := by
+        ⌜pz = KdPhase.idle ∧ S0 = S ∧ StorageHoldsTV S (kdContents (some M))⌝ := by
   cases pz with
   | idle =>
     simp only [kdPhaseInv]
@@ -115,102 +158,20 @@ theorem kd_claim_idle (γ : KdNames) (id : w64) (n : NodeH) (g : GName) (S S0 : 
     subst h2
     iframe Hc Hp
     ipureintro; exact ⟨trivial, rfl, Hh⟩
-  | waiting st st' ms γb =>
-    simp only [kdPhaseInv]
-    iintro ⟨Hc, Hp, -⟩
-    ihave %Hag := ghostVar_agree g _ _ _ _ $$ Hc Hp
-    cases (Prod.mk.inj Hag).1
-  | fired γb =>
-    simp only [kdPhaseInv]
-    iintro ⟨Hc, Hp, -⟩
-    ihave %Hag := ghostVar_agree g _ _ _ _ $$ Hc Hp
-    cases (Prod.mk.inj Hag).1
 
-/-- What `dmu`'s invariant keeps of the image beside the record the section changes. -/
-def kdDmuRest (γ : KdNames) (id : w64) (r : Loc) (ph : KdDmuNames) (S : RaftState)
-    (M : StorFile) : IProp GF :=
-  iprop(DurFs.durHandle ph.fl.γd ph.fl.df ph.fl.fR ∗
-    (∃ qc : Qp, Fs.osCallPerm (Fs.callKey ph.fl.fR ph.fl.df.d) qc) ∗
-    ∃ o : Option StorFile, kdWriter ph.fl S o ∗
-      ⌜∀ f, o = some f → uint.nat f.hs.Commit' ≤ uint.nat M.hs.Commit'⌝)
-
-/-- **The `dmu` section's end, a cut batch**: recorded, `waiting`. -/
-theorem dmu_close_cut (γ : KdNames) (id : w64) (r : Loc) (n : NodeH) (st ms : Loc) (γs : MemStorNames)
-    (ph : KdDmuNames) (ip : Loc) (M M' : StorFile) (fz fz' : Nat) (S : RaftState)
-    (stI stI' : NodeDriverState) (qs : List QMsg)
-    (Hok : KdFileOk M') (Hh : StorageHolds stI'.durable (kdContents (some M'))) (HS : stI.durable = S)
-    (Hc : uint.nat M.hs.Commit' ≤ uint.nat M'.hs.Commit') (Hfz : fz ≤ fz')
-    (Hfzc : fz' ≤ uint.nat M'.hs.Commit' ∨ fz' ≤ uint.nat M'.prev)
-    (His : uint.nat M.snap.Metadata'.Index' ≤ uint.nat M'.snap.Metadata'.Index') :
-    kdDmuRest γ id r ph S M ∗ st.[KStorage, go!"img"] ↦□ ip ∗ ownImage ip M' ∗
-      memStorMeta ms γs M'.hs ∗ monoNatAuthOwn ph.ic 1 fz ∗
-      memLog γs (uint.nat M'.prev + 1) DFrac.discard (M'.ents.take (fz' - uint.nat M'.prev)) ∗
-      monoNatAuthOwn ph.is 1 (uint.nat M.snap.Metadata'.Index') ∗ ghostVar ph.cm (1 : Qp).half M.hs ∗
-      kdSnapCert γ M'.snap ∗ ghostVar ph.ph (1 : Qp).half ((none : Option GName), S) ∗
-      ghostVar ph.ph (1 : Qp).half ((none : Option GName), S) ∗ ghostVar ph.cm (1 : Qp).half M.hs ∗
-      readyEnter n γ.r.cluster kdRaftN id stI stI' qs ==∗
-    ∃ γb : GName, kdDmuInv γ id r n st ms γs ph ∗
-      ghostVar ph.ph (1 : Qp).half (some γb, stI'.durable) ∗
-      savedPropOwn γb DFrac.discard (kdBatchRes γ id n stI' qs) ∗
-      ghostVar ph.cm (1 : Qp).half M'.hs ∗ monoNatLbOwn ph.ic fz' := by
-  iintro ⟨Hrest, #Himg, Himage, Hmeta, Hic, #Hfz', His', Hcm, #Hcert, Hph, Hclaim, Hcmh,
-    Henter⟩
-  iunfold kdDmuRest at Hrest
-  icases Hrest with ⟨Hdh, Hcp, %o, Hwr, %Hfb⟩
-  imod saved_prop_alloc (GF := GF) (kdBatchRes γ id n stI' qs) DFrac.discard DFrac.valid_discard
-    with ⟨%γb, #Hsv⟩
-  imod ghostVar_update_halves (some γb, stI'.durable) ph.ph _ _ $$ Hph Hclaim with ⟨Hph, Hclaim⟩
-  imod ghostVar_update_halves M'.hs ph.cm _ _ $$ Hcm Hcmh with ⟨Hcm, Hcmh⟩
-  imod mono_nat_own_update fz' Hfz $$ Hic with ⟨Hic, #Hlb⟩
-  imod mono_nat_own_update (uint.nat M'.snap.Metadata'.Index') His $$ His' with ⟨His', -⟩
-  imodintro
-  iexists γb
-  iframe Hclaim Hsv Hcmh Hlb
-  iunfold kdDmuInv
-  iexists ip, M', fz'
-  iframe Himg Himage Hmeta Hic Hfz' His' Hcm Hdh
-  isplitr
-  · ipureintro; exact Hfzc
-  isplitl [Hcp]
-  · iexact Hcp
-  iexists S, o, KdPhase.waiting stI stI' qs γb
-  iframe Hwr Hcert
-  isplitr
-  · ipureintro; exact Hok
-  isplitr
-  · ipureintro; intro f hf; have := Hfb f hf; omega
-  simp only [kdPhaseInv]
-  iframe Hph Hsv Henter
-  ipureintro; exact ⟨HS, Hh⟩
-
-/-- **The `dmu` section's end, a commit-only batch**: entered at once, the file's durable state moved
-without a write. -/
-theorem dmu_close_enter (γ : KdNames) (id : w64) (r : Loc) (n : NodeH) (st ms : Loc)
-    (γs : MemStorNames) (ph : KdDmuNames) (ip : Loc) (M M' : StorFile) (fz fz' : Nat)
-    (S : RaftState) (stI stI' : NodeDriverState) (qs : List QMsg)
-    (Hok : KdFileOk M') (Hh : StorageHolds stI'.durable (kdContents (some M'))) (HS : stI.durable = S)
-    (Hc : uint.nat M.hs.Commit' ≤ uint.nat M'.hs.Commit') (Hfz : fz ≤ fz')
-    (Hfzc : fz' ≤ uint.nat M'.hs.Commit' ∨ fz' ≤ uint.nat M'.prev)
-    (His : uint.nat M.snap.Metadata'.Index' ≤ uint.nat M'.snap.Metadata'.Index')
-    (Hfile : ∀ σ : StorContents, StorageHolds S σ → σ.commit ≤ uint.nat M'.hs.Commit' →
-      StorageHolds stI'.durable σ) :
-    £ 1 ∗ notCrashed ∗ kdFileInvK γ id ph.fl ∗ kdDmuRest γ id r ph S M ∗ st.[KStorage, go!"img"] ↦□ ip ∗
-      ownImage ip M' ∗
-      memStorMeta ms γs M'.hs ∗ monoNatAuthOwn ph.ic 1 fz ∗
-      memLog γs (uint.nat M'.prev + 1) DFrac.discard (M'.ents.take (fz' - uint.nat M'.prev)) ∗
-      monoNatAuthOwn ph.is 1 (uint.nat M.snap.Metadata'.Index') ∗ ghostVar ph.cm (1 : Qp).half M.hs ∗
-      kdSnapCert γ M'.snap ∗ ghostVar ph.ph (1 : Qp).half ((none : Option GName), S) ∗
-      ghostVar ph.ph (1 : Qp).half ((none : Option GName), S) ∗ ghostVar ph.cm (1 : Qp).half M.hs ∗
+/-- (2026-11-29, #66) **A commit-only batch entered at once** (inside `run`'s hold of `dmu`, before its
+writes): through the file's invariant, its durable state moved to the batch's (`readyEnter`'s live
+half) without a write; the file kept, which holds the new state (`Hfile`: its commit only moved). -/
+theorem kd_enter_now (γ : KdNames) (id : w64) (n : NodeH) (fl : KdFileNames) (S : RaftState)
+    (o : Option StorFile) (stI stI' : NodeDriverState) (qs : List QMsg)
+    (HS : stI.durable = S) (Ho : ∀ f, o = some f → StorWf f)
+    (Hfile : StorageHoldsTV S (kdContents o) → StorageHoldsTV stI'.durable (kdContents o)) :
+    £ 1 ∗ notCrashed ∗ kdFileInvK γ id fl ∗ kdWriter fl S o ∗
       readyEnter n γ.r.cluster kdRaftN id stI stI' qs ∗ nodeRunning n γ.r.cluster kdRaftN (1 : Qp).half
       ={⊤}=∗
-    notCrashed ∗ kdDmuInv γ id r n st ms γs ph ∗
-      ghostVar ph.ph (1 : Qp).half ((none : Option GName), stI'.durable) ∗
-      kdBatchRes γ id n stI' qs ∗ nodeRunning n γ.r.cluster kdRaftN (1 : Qp).half ∗
-      ghostVar ph.cm (1 : Qp).half M'.hs ∗ monoNatLbOwn ph.ic fz' := by
-  iintro ⟨Hlc, Hnc, #HfInv, Hrest, #Himg, Himage, Hmeta, Hic, #Hfz', His', Hcm, #Hcert, Hph,
-    Hclaim, Hcmh, Henter, Hrun⟩
-  iunfold kdDmuRest at Hrest
-  icases Hrest with ⟨Hdh, Hcp, %o, Hwr, %Hfb⟩
+    notCrashed ∗ kdWriter fl stI'.durable o ∗ kdBatchRes γ id n stI' qs ∗
+      nodeRunning n γ.r.cluster kdRaftN (1 : Qp).half := by
+  iintro ⟨Hlc, Hnc, #HfInv, Hwr, Henter, Hrun⟩
   iunfold kdFileInvK at HfInv
   iinv HfInv with HI Hclose
   imod lc_fupd_elim_later $$ Hlc HI with HI
@@ -221,7 +182,7 @@ theorem dmu_close_enter (γ : KdNames) (id : w64) (r : Loc) (n : NodeH) (st ms :
   rotate_left
   · iexfalso; iapply notCrashed_crashed $$ Hnc Hcr
   iunfold kdWriter at Hwr
-  ihave %Hag := ghostVar_agree ph.fl.wr _ _ _ _ $$ Hwr Hwv
+  ihave %Hag := ghostVar_agree fl.wr _ _ _ _ $$ Hwr Hwv
   simp only [Prod.mk.injEq] at Hag
   obtain ⟨rfl, rfl, rfl⟩ := Hag
   iunfold kdFileState at Hfs
@@ -233,9 +194,9 @@ theorem dmu_close_enter (γ : KdNames) (id : w64) (r : Loc) (n : NodeH) (st ms :
   · rw [HS]; iexact HrS
   imod Henter $$ %(⊤ \ ↑(kdRepN .@ uint.nat id)) %((1 : Qp).half) %(kdRaftN_rep id) Hnc [$HrS $Hrun]
     with ⟨Hnc, HrS, Hrun, Hdrv, #Hmsgs⟩
-  imod ghostVar_update_halves ((stI'.durable, ⟨kdFileVal o, none⟩, none) : KdWv) ph.fl.wr _ _
+  imod ghostVar_update_halves ((stI'.durable, ⟨kdFileVal o, none⟩, none) : KdWv) fl.wr _ _
     $$ Hwr Hwv with ⟨Hwr, Hwv⟩
-  -- the file keeps its contents, which hold the new durable state (its commit only moved)
+  -- the file keeps its contents, which hold the new durable state
   ihave Hfh' : fileHolds γ stI'.durable (kdFileVal o) $$ [Hfh]
   · iunfold fileHolds at Hfh
     iunfold fileHolds
@@ -243,9 +204,9 @@ theorem dmu_close_enter (γ : KdNames) (id : w64) (r : Loc) (n : NodeH) (st ms :
     iexists o1
     iframe Hc1
     ipureintro
-    refine ⟨Ho1.1, Ho1.2.1, Hfile _ Ho1.2.2 ?_⟩
-    have := fileVal_commit o o1 Ho1.1 M Hfb
-    omega
+    have he : o1 = o := fileVal_eq o o1 Ho1.1.symm Ho1.2.1 Ho
+    subst he
+    exact ⟨Ho1.1, Ho1.2.1, Hfile Ho1.2.2⟩
   imod Hclose $$ [HrS Hds Hwv Hfh'] with -
   · inext
     iunfold kdFileBody
@@ -257,33 +218,10 @@ theorem dmu_close_enter (γ : KdNames) (id : w64) (r : Loc) (n : NodeH) (st ms :
     isplitl [Hfh']
     · iexact Hfh'
     ipureintro; rfl
-  imod ghostVar_update_halves ((none : Option GName), stI'.durable) ph.ph _ _ $$ Hph Hclaim
-    with ⟨Hph, Hclaim⟩
-  imod ghostVar_update_halves M'.hs ph.cm _ _ $$ Hcm Hcmh with ⟨Hcm, Hcmh⟩
-  imod mono_nat_own_update fz' Hfz $$ Hic with ⟨Hic, #Hlb⟩
-  imod mono_nat_own_update (uint.nat M'.snap.Metadata'.Index') His $$ His' with ⟨His', -⟩
   imodintro
-  iframe Hnc Hclaim Hcmh Hlb Hrun
-  isplitr [Hdrv]
-  · iunfold kdDmuInv
-    iexists ip, M', fz'
-    iframe Himg Himage Hmeta Hic Hfz' His' Hcm Hdh
-    isplitr
-    · ipureintro; exact Hfzc
-    isplitl [Hcp]
-    · iexact Hcp
-    iexists stI'.durable, o, KdPhase.idle
-    isplitl [Hwr]
-    · iunfold kdWriter
-      iexact Hwr
-    iframe Hcert
-    isplitr
-    · ipureintro; exact Hok
-    isplitr
-    · ipureintro; intro f hf; have := Hfb f hf; omega
-    simp only [kdPhaseInv]
-    iframe Hph
-    ipureintro; exact Hh
+  iframe Hnc Hrun
+  isplitl [Hwr]
+  · iunfold kdWriter; iexact Hwr
   iunfold kdBatchRes
   iframe Hdrv Hmsgs
 

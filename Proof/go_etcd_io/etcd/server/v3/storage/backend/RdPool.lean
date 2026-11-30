@@ -94,6 +94,19 @@ theorem bigSepL_replicate_add {GF : BundledGFunctors} (R : IProp GF) (n m : Nat)
   rw [← List.replicate_append_replicate]
   exact BigSepL.bigSepL_append
 
+/-- The pool's and the auth share's share count is positive (`bkRPool` holds one fewer). -/
+theorem rdPoolShares_pos : 1 ≤ rdPoolN + authRdN := by
+  unfold rdPoolN authRdN; omega
+
+/-- `n ≥ 1` copies of `R` are `n - 1` copies and one. -/
+theorem bigSepL_replicate_pred {GF : BundledGFunctors} (R : IProp GF) (n : Nat) (h : 1 ≤ n) :
+    ([∗list] _x ∈ List.replicate n (), R) ⊣⊢ ([∗list] _x ∈ List.replicate (n - 1) (), R) ∗ R := by
+  obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+  rw [Nat.add_sub_cancel]
+  refine (bigSepL_replicate_add R m 1).trans (sep_congr .rfl ?_)
+  rw [List.replicate_one]
+  exact BigSepL.bigSepL_singleton
+
 section pool
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -133,9 +146,11 @@ backend open (`rdOpen` each, taken from the constructor's replicated ones, so th
 for `Close`; the auth share's slots, which the auth store keeps for good, carry none of their own:
 2026-11-03, review R4's F3). Not
 persistent (the open shares): the apply thread holds the one copy; on the snapshot path the old
-backend's goes to the goroutine closing it (`server.go:1146`). -/
+backend's goes to the goroutine closing it (`server.go:1146`). (2026-11-29, the meta-read fix: one
+share fewer, `rdPoolN + authRdN - 1`: the other is the open share of the apply thread's meta reader
+(`applyMeta`), which every `Close` takes back with these, `bkRPool_shares`.) -/
 def bkRPool (γ : BNames) (P : BParams) (b : Loc) : IProp GF :=
-  iprop(rdPool γ P b ∗ [∗list] _x ∈ List.replicate (rdPoolN + authRdN) (), bOpen γ rdOpen)
+  iprop(rdPool γ P b ∗ [∗list] _x ∈ List.replicate (rdPoolN + authRdN - 1) (), bOpen γ rdOpen)
 
 /-- **A pool from `n` reader slots**, enough for every thread but one (`threadBound GF ≤ n + 1`):
 what the owner of the slots (the constructor's post, `newPost_pool`) builds. -/
@@ -272,10 +287,23 @@ theorem newPostKP_named (γ : BNames) (P : BParams) (W Pk K : BNames → IProp G
 /-- A pooled reader's resource from the pool and its slots' open shares. -/
 theorem bkRPool_intro (γ : BNames) (P : BParams) (b : Loc) :
     rdPool (GF := GF) γ P b ∗ ([∗list] _x ∈ List.replicate (rdPoolN + authRdN) (), bOpen γ rdOpen) ⊢
-      bkRPool γ P b := by
+      bkRPool γ P b ∗ bOpen γ rdOpen := by
   iintro ⟨Hp, Hs⟩
+  icases (bigSepL_replicate_pred _ _ rdPoolShares_pos).1 $$ Hs with ⟨Hs, H1⟩
   unfold bkRPool
   iframe
+
+/-- **The pool's shares with the meta reader's** (2026-11-29, the meta-read fix): what `Close`'s
+reassembly of the open token takes (`bOpen_one_pool`). -/
+theorem bkRPool_shares (γ : BNames) (P : BParams) (b : Loc) :
+    bkRPool (GF := GF) γ P b ∗ bOpen γ rdOpen ⊢
+      rdPool γ P b ∗ [∗list] _x ∈ List.replicate (rdPoolN + authRdN) (), bOpen γ rdOpen := by
+  iintro ⟨Hk, H1⟩
+  unfold bkRPool
+  icases Hk with ⟨Hp, Hs⟩
+  iframe Hp
+  iapply (bigSepL_replicate_pred _ _ rdPoolShares_pos).2
+  iframe Hs H1
 
 /-- The constructor's slots into the pool, the auth share and the stock. -/
 theorem rdToks_pool (hT : threadBound GF ≤ rdPoolN) (E : CoPset) (γ : BNames) (P : BParams)
@@ -302,7 +330,7 @@ theorem newPost_pool (hT : threadBound GF ≤ rdPoolN) (E : CoPset)
   iintro ⟨Hb, Hs, Ho, Hv, Hh, Ht, Hr, Hrd, Hdl, Hfk, Hsr⟩
   icases (bOpen_one_pool γ).1 $$ Ho with ⟨Hoh, Hop, Hos⟩
   imod rdToks_pool hT E γ P b $$ Hrd with ⟨Hp, Ha, Hst⟩
-  ihave Hk := bkRPool_intro γ P b $$ [$Hp $Hop]
+  ihave ⟨Hk, -⟩ := bkRPool_intro γ P b $$ [$Hp $Hop]
   imodintro
   iframe
 
@@ -313,9 +341,37 @@ auth store's realization does, with the auth buckets' reader slots). -/
 theorem newPostK_pool (hT : threadBound GF ≤ rdPoolN) (E : CoPset)
     (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
     newPostK γ P W Pk K b D ⊢ |={E}=> newPostKP γ P W Pk K b D ∗ rbClaimToks γ P (fun _ => True) := by
-  unfold newPostK newPostKP
+  unfold newPostK newPostKM newPostKP
   iintro ⟨Hb, Hs, Hk, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, Htok⟩
   imod rdToks_pool hT E γ P b $$ Hrd with ⟨Hp, Ha, Hst⟩
+  imodintro
+  iframe
+
+/-- **The constructor's slots, the pool from `rdPoolN - 1`** (2026-11-29, the meta-read fix): as
+`rdToks_pool`, the pool one slot short (enough for `threadBound GF ≤ rdPoolN`), the spare apart. -/
+theorem rdToks_poolM (hT : threadBound GF ≤ rdPoolN) (E : CoPset) (γ : BNames) (P : BParams)
+    (b : Loc) :
+    ([∗list] _x ∈ List.replicate rdSlotsN (), rdTok (GF := GF) γ P b)
+      ⊢ |={E}=> rdPool γ P b ∗ rdAuth γ P b ∗ rdStock γ P b ∗ rdTok γ P b := by
+  rewrite [← rdPoolN_add_rdStockN]
+  iintro Hs
+  icases (bigSepL_replicate_add _ (rdPoolN + authRdN) rdStockN).1 $$ Hs with ⟨Hp, Hs⟩
+  icases (bigSepL_replicate_add _ rdPoolN authRdN).1 $$ Hp with ⟨Hp, Ha⟩
+  icases (bigSepL_replicate_pred _ rdPoolN (by unfold rdPoolN; omega)).1 $$ Hp with ⟨Hp, H1⟩
+  imod rdPool_init γ P b E (rdPoolN - 1) (by unfold rdPoolN at hT ⊢; omega) $$ Hp with Hp
+  imodintro
+  unfold rdAuth rdStock
+  iframe
+
+/-- **`newPostK_pool` with the pool's spare slot apart** (2026-11-29, the meta-read fix): the apply
+thread's meta reader's slot of a backend it opens. -/
+theorem newPostK_poolM (hT : threadBound GF ≤ rdPoolN) (E : CoPset)
+    (γ : BNames) (P : BParams) (W Pk K : BNames → IProp GF) (b : Loc) (D : Data) :
+    newPostK γ P W Pk K b D ⊢ |={E}=> newPostKP γ P W Pk K b D ∗ rbClaimToks γ P (fun _ => True) ∗
+      rdTok γ P b := by
+  unfold newPostK newPostKM newPostKP
+  iintro ⟨Hb, Hs, Hk, Hv, Hh, Hr, Hrd, Hdl, Hfk, Hsr, Htok⟩
+  imod rdToks_poolM hT E γ P b $$ Hrd with ⟨Hp, Ha, Hst, H1⟩
   imodintro
   iframe
 

@@ -205,14 +205,14 @@ keeps); what `walFiles` carries to a restart. -/
 @[no_expose] def walRecs (h : WalH GF) (σ : StorContents) (sized : Bool := false) : IProp GF :=
   letI := h.W
   iprop(∃ d : WalDur, WalFs.walDiskAtI h.dir h.γ.inc d ∗ monoListAuthOwn h.γh 1 d.H ∗ WalFs.walNamed h.dir h.γ.inc ∗
-    ⌜walFoldChkFrom walFresh (walSrvHist d.H) = some σ ∧ d.metadata = h.md ∧ d.sized = true ∧
-      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walSrvHist d.H)⌝)
+    ⌜walFoldChkFrom walFresh (walLive (walSrvHist d.H)) = some σ ∧ d.metadata = h.md ∧ d.sized = true ∧
+      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive (walSrvHist d.H))⌝)
 
 /-- **The WAL `h`'s records' base is at least `i`** (persistent): a prefix of the history folds to records
 of base at least `i`. -/
 @[no_expose] def walBaseLb (h : WalH GF) (i : Nat) : IProp GF :=
   iprop(∃ H0 : List (WalOpG WalEnt), monoListLbOwn h.γh H0 ∗
-    ⌜∃ σ0 : StorContents, walFoldChkFrom walFresh (walSrvHist H0) = some σ0 ∧ i ≤ σ0.b⌝)
+    ⌜∃ σ0 : StorContents, walFoldChkFrom walFresh (walLive (walSrvHist H0)) = some σ0 ∧ i ≤ σ0.b⌝)
 
 /-- **Position `i` of the WAL `h`'s history is the snapshot record `m`, synced** (persistent): what
 `Release` at `m`'s index takes (`WAL.ReleaseLockTo`'s premise; made by `SaveSnap`'s law). -/
@@ -246,9 +246,9 @@ killed before `Save`; `ReadAll` skips the trailing snapshot record while the eag
   iprop(∃ (i : Nat) (d : WalDur), WalFs.walDiskAtI a.dir i d ∗ WalFs.walSyncedLb a.dir i d.H.length ∗
     WalFs.walNamed a.dir i ∗
     WalFs.walUnlockedTok ∗ Fs.osCallPerm (Fs.callKey a.R a.dir) (1 : Qp).half ∗
-    ⌜walRead (walSrvHist d.H) = some σ ∧ walFoldChkFrom walFresh (walSrvHist d.H) = some σ ∧
+    ⌜walRead (walSrvHist d.H) = some σ ∧ walFoldChkFrom walFresh (walLive (walSrvHist d.H)) = some σ ∧
       d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
-      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walSrvHist d.H)⌝)
+      (sized = true → walEntsSized d.H) ∧ walCommitLeFrom walFresh (walLive (walSrvHist d.H))⌝)
 
 /-- **The right to close the WAL `h` with its files kept** (exclusive): layer 1's purge right
 (`WalFs.walPurgeW`): no purge of the WAL's files is running. -/
@@ -307,15 +307,6 @@ theorem walSrvHist_take {H0 H : List (WalOpG WalEnt)} (hp : H0 <+: H) :
   rw [List.take_left']
   simp
 
-/-- A prefix's fold has a base below the whole fold's. -/
-theorem walFold_prefix_b {H0 H : List (WalOpG WalEnt)} {σ0 σ : StorContents} (hp : H0 <+: H)
-    (h0 : walFoldChkFrom walFresh (walSrvHist H0) = some σ0)
-    (h : walFoldChkFrom walFresh (walSrvHist H) = some σ) : σ0.b ≤ σ.b := by
-  obtain ⟨τ', hτ, hd⟩ := walFoldChkFrom_prefix H0.length h
-  rw [walSrvHist_take hp, h0] at hτ
-  cases hτ
-  exact walFoldChkFrom_b_ge hd
-
 /-- The records' base is a lower bound of itself. -/
 theorem walRecs_baseLb (h : WalH GF) (σ : StorContents) (sized : Bool := false) :
     walRecs (GF := GF) h σ sized ⊢ walRecs h σ sized ∗ walBaseLb h σ.b := by
@@ -351,20 +342,6 @@ theorem walRecs_saveSnap_baseLb (h : WalH GF) (σ : StorContents) (m : SnapshotM
   iapply walBaseLb_mono h _ _ ?_ $$ Hl
   obtain ⟨h1, h2⟩ := walSaveSnap_base_ge σ m
   omega
-
-/-- A lower bound of the base is below the records' base. -/
-theorem walRecs_baseLb_le (h : WalH GF) (σ : StorContents) (i : Nat) (sized : Bool := false) :
-    walRecs (GF := GF) h σ sized ∗ walBaseLb h i ⊢ walRecs h σ sized ∗ ⌜i ≤ σ.b⌝ := by
-  unfold walRecs walBaseLb
-  iintro ⟨⟨%d, Hd, Ha, Hn, %hf⟩, ⟨%H0, #Hl, %h0⟩⟩
-  obtain ⟨σ0, hσ0, hi⟩ := h0
-  ihave %hv := mono_list_auth_lb_valid h.γh 1 d.H H0 $$ Ha Hl
-  isplitl [Hd Ha Hn]
-  · iexists d
-    iframe Hd Ha Hn
-    ipureintro; exact hf
-  · ipureintro
-    exact Nat.le_trans hi (walFold_prefix_b hv.2 hσ0 hf.1)
 
 /-! ## The records' updates as layer 1's (wal-link L3: the storage's laws, `etcdserver/RnNewStorage.lean`) -/
 
@@ -431,13 +408,13 @@ theorem walRecs_saveAU (h : WalH GF) (sized : Bool) (hs : HardStateM) (cs : List
     iframe Hd Ha Hn
     ipureintro
     have hsnoc := walSrvHist_snoc_save d.H hs cs (fun c hcm => ⟨(hc c hcm).1, (hc c hcm).2.1⟩)
-    have hfold : walFoldChkFrom walFresh (walSrvHist (d.H ++ [(WalOpG.save hs (cs.map walEntW)).toRaw])) =
+    have hfold : walFoldChkFrom walFresh (walLive (walSrvHist (d.H ++ [(WalOpG.save hs (cs.map walEntW)).toRaw]))) =
         some (walSave σ hs (cs.map EntryC.model)) := by
-      rw [hsnoc]
+      rw [hsnoc, walLive_snoc_save]
       exact walFoldChkFrom_snoc_save hf.1 hok.1
     refine ⟨hfold, hf.2.1, hf.2.2.1, ?_, ?_⟩
     rotate_left
-    · rw [hsnoc] at hfold ⊢
+    · rw [hsnoc, walLive_snoc_save] at hfold ⊢
       exact walCommitLeFrom_snoc hf.2.2.2.2 hfold hok.2
     · intro hsz hs' es' hmem e he
       have hmem' : WalOpG.save hs' es' ∈ d.H.map WalOpG.toM ∨
@@ -495,12 +472,12 @@ theorem walRecs_saveSnapAU (h : WalH GF) (sized : Bool) (m : SnapshotMetadataM) 
       iframe Hd Ha Hn
       ipureintro
       refine ⟨?_, hf.2.1, hf.2.2.1, ?_, ?_⟩
-      · show walFoldChkFrom walFresh (walSrvHist (d.H ++ _)) = _
-        rw [walSrvHist_snoc_snap]
+      · show walFoldChkFrom walFresh (walLive (walSrvHist (d.H ++ _))) = _
+        rw [walSrvHist_snoc_snap, walLive_snoc_snap]
         exact walFoldChkFrom_snoc_snap hf.1
       rotate_left
-      · show walCommitLeFrom walFresh (walSrvHist (d.H ++ _))
-        rw [walSrvHist_snoc_snap]
+      · show walCommitLeFrom walFresh (walLive (walSrvHist (d.H ++ _)))
+        rw [walSrvHist_snoc_snap, walLive_snoc_snap]
         exact walCommitLeFrom_snoc_snap hf.2.2.2.2 hf.1
       · intro hsz hs' es' hmem e he
         have hmem' : WalOpG.save hs' es' ∈ d.H.map WalOpG.toM ∨

@@ -28,10 +28,8 @@ theorem mvcc.newWatcherGroup.wp_proof
     mvcc.newWatcherGroup.spec (GF := GF) (hG := hG) := by
   wp_start
   wp_auto
-  rw [go.make1_underlying, go.is_underlying (t := watcherSetByKey.ty)]
   wp_apply (wp_map_make1 (K := GoString) (V := GoMap)) as %km Hkm
   wp_apply hNew as %t Ht
-  rw [go.make1_underlying, go.is_underlying (t := watcherSet.ty)]
   wp_apply (wp_map_make1 (K := Loc) (V := Unit)) as %ws Hws
   iapply HΦ
   iintro %wg Hwg

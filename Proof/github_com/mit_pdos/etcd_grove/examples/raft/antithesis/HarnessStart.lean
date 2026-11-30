@@ -57,61 +57,8 @@ theorem startDur_noboot (R : AntSim.RunCfg) (hb : R.boot = false) :
     (⟨W64 0, W64 0, W64 0, []⟩ : AntSim.DurW) = startDur R := by
   simp [startDur, AntSim.bootLog, hb]
 
-/-- The boot log's entries carry their positions from 1 (`memoryOf`'s premise). -/
-theorem bootLog_index (R : AntSim.RunCfg) :
-    ∀ (i : Nat) (e : EntryM), (AntSim.bootLog R)[i]? = some e → uint.nat e.Index' = 1 + i := by
-  intro i e h
-  unfold AntSim.bootLog at h
-  split at h
-  · cases i with
-    | zero =>
-      simp only [List.getElem?_cons_zero, Option.some.injEq] at h
-      subst h; rfl
-    | succ i => simp at h
-  · simp at h
-
 theorem bootLog_length (R : AntSim.RunCfg) : (AntSim.bootLog R).length ≤ 1 := by
   unfold AntSim.bootLog; split <;> simp
-
-/-- **The `boot` report as `start`'s literal builds it**: `evBoot` without the node's name (`emit`
-sets it). -/
-def evBootM (R : AntSim.RunCfg) : AntCheck.Event := { AntSim.evBoot R (W64 0) with node := [] }
-
-theorem atNode_evBootM (R : AntSim.RunCfg) (id : w64) :
-    atNode (AntSim.nameOf id) (evBootM R) = AntSim.evBoot R id := by
-  unfold atNode evBootM AntSim.evBoot; rfl
-
-theorem evBoot_nums (R : AntSim.RunCfg) (id : w64) : (AntSim.evBoot R id).NumsOk := by
-  rcases Bool.eq_false_or_eq_true R.boot with h | h <;>
-    simp [AntCheck.Event.NumsOk, AntSim.evBoot, AntCheck.optNumOk, AntCheck.numOk, AntCheck.numBound, h]
-
-theorem evBoot_chg (R : AntSim.RunCfg) (id : w64) : (AntSim.evBoot R id).ChgOk 0 := by
-  simp [AntCheck.Event.ChgOk, AntCheck.Event.entryLists, AntSim.evBoot]
-
-theorem evBoot_weight (R : AntSim.RunCfg) (id : w64) : (AntSim.evBoot R id).weight = R.K + 2 := by
-  simp [AntCheck.Event.weight, AntCheck.Event.size, AntSim.evBoot, AntSim.namesL]
-
-/-- **`report_upd`'s Sim step for a fresh node's `boot`** (`antSim_boot`): the view running, nothing
-sent, raft's facts unchanged. -/
-theorem boot_hstep (R : AntSim.RunCfg) (dec : CCDec) (j : Fin R.N) (v : AntSim.NodeView)
-    (hfv : AntSim.FreshView R v) (net₀ : List Msg) (xnet₀ : List XMsg) :
-    ∀ (evs : List AntCheck.Event) (S : AntCheck.State) (V : Fin R.N → AntSim.NodeView)
-      (net : List Msg) (xnet : List XMsg) (G0 G : AntSim.RaftFacts),
-      AntSim.SimPre R dec S V net xnet evs G0 → (∀ i : Fin R.N, (V i).r.full ∈ G0.logs) →
-      G = G0 → V j = v → net₀ <+: net → xnet₀ <+: xnet →
-      AntSim.SimStep R dec evs G (AntSim.evBoot R (AntSim.nodeId j))
-          (AntSim.setV V j { v with alive := true }) (net ++ []) (xnet ++ []) ∧
-        AntSim.RaftLaws G ∧ ∀ i : Fin R.N, (AntSim.setV V j { v with alive := true } i).r.full ∈ G.logs := by
-  intro evs S V net xnet G0 G hpre hlogs hG hV _ _
-  subst hG; subst hV
-  refine ⟨?_, hpre.2.2.1, ?_⟩
-  · simp only [List.append_nil]
-    exact AntSim.antSim_boot R dec S V net xnet evs _ j hpre hfv
-  · intro i
-    unfold AntSim.setV
-    split
-    · next h => subst h; exact hlogs _
-    · exact hlogs i
 
 end pure
 
@@ -307,17 +254,12 @@ theorem inflight_lt {m : H.Mode}
 
 /-- The restarted storage holds the boot write's state (`downDur`). -/
 theorem start_storageHolds (R : AntSim.RunCfg) (w : AntSim.DurW) (hw : w = startDur R) :
-    StorageHolds (downDur R) (bootContents (HardStateM.mk w.term w.vote w.commit) w.log) := by
+    StorageHoldsTV (downDur R) (bootContents (HardStateM.mk w.term w.vote w.commit) w.log) := by
   subst hw
-  unfold StorageHolds downDur startDur bootContents
+  unfold StorageHoldsTV downDur startDur bootContents
   rcases Bool.eq_false_or_eq_true R.boot with hb | hb <;>
     simp [hb, AntSim.bootLog, StorContents.b, StorContents.commit, RaftState.init, RaftState.entsFrom,
       base0, plogTermAt]
-
-theorem start_last (R : AntSim.RunCfg) (h : HardStateM) (w : AntSim.DurW) (hw : w = startDur R) :
-    (bootContents h w.log).last = (AntSim.bootLog R).length := by
-  subst hw
-  simp [StorContents.last, StorContents.b, bootContents, startDur, base0]
 
 theorem votersL_nodup (K : Nat) (hK : K ≤ 9) :
     ((List.range K).map fun (i : Nat) => W64 ((i : Int) + 1)).Nodup := by
@@ -389,7 +331,8 @@ theorem restartR_fresh (R : AntSim.RunCfg) (v : AntSim.NodeView) (hf : AntSim.Fr
   rw [hc]
   rcases Bool.eq_false_or_eq_true R.boot with hb | hb <;>
     simp [hb, restartR, restartP, initPState, downDur, startDur, bootContents, AntSim.bootLog,
-      RaftState.init, RaftState.entsFrom, base0, AntSim.RunCfg.c0]
+      RaftState.init, RaftState.entsFrom, base0, AntSim.RunCfg.c0, StorContents.rhs,
+      StorContents.rcommit, StorContents.b, StorContents.commit]
 
 end restart
 

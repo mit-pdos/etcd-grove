@@ -158,7 +158,7 @@ local macro "piro_tail" : tactic => `(tactic| (
     as %dsl %merr Hmres
   · iframe #
   (try wp_auto)
-  icases Hmres with (⟨%Hmerr, %bs, %rq', Hbs, Hbscap, %Hbsdec⟩ | ⟨%Hmerr, #HaE⟩)
+  icases Hmres with (⟨%Hmerr, %bs, Hbs, Hbscap, %Hbsdec⟩ | ⟨%Hmerr, #HaE⟩)
   · subst Hmerr
     (try wp_auto)
     ihave %Hbslen := ownSlice_len _ _ _ $$ Hbs
@@ -168,16 +168,17 @@ local macro "piro_tail" : tactic => `(tactic| (
     rw [Hid0]
     (try wp_auto)
     rw [Hhvid]
-    obtain ⟨Hdec, Hwire, Hbsne, Hkeys⟩ := Hbsdec
+    obtain ⟨Hdec, Hbsne, Hkeys⟩ := Hbsdec
+    generalize HwireR : apply.withHeader rq ⟨id, hv.Username', hv.AuthRevision'⟩ = rq' at Hdec Hkeys
+    have Hwire : rq' = apply.withHeader rq ⟨id, hv.Username', hv.AuthRevision'⟩ := HwireR.symm
     have Hk : apply.irrPutsLe etcdKeyMax rq' := by
       refine Hkeys.mono ?_
       unfold v3rpc.etcdMaxRequestBytesOk v3rpc.etcdMaxRecvMsgSize v3rpc.grpcOverheadBytes at Hmrbv
       unfold etcdKeyMax
       word
     have Hidrq : apply.irrId rq' = some id := by
-      obtain ⟨h1, h2, -, -⟩ := Hwire
+      rw [Hwire]
       unfold apply.irrId
-      rw [h1, h2]
       simp [apply.withHeader, Hid0]
     iunfold idFresh at Hfresh
     icases Hfresh with ⟨Hunc, Hslot, %Hpfx⟩
@@ -284,7 +285,7 @@ local macro "piro_tail" : tactic => `(tactic| (
           ⌜v = returnVal #()⌝ ∗ «$res0_ptr» ↦ res ∗ «$res1_ptr» ↦ e ∗
           start_ptr ↦ start ∗ srvLeadTimeReader s ∗ E.RD ∗
           ((⌜e = GoInterface.nil⌝ ∗ ∃ hm rq',
-              ⌜irrWireOf (apply.withHeader rq hm) rq'⌝ ∗ apply.resTrace res ∗
+              ⌜rq' = apply.withHeader rq hm⌝ ∗ apply.resTrace res ∗
               ∃ L, srvRLogLb ρ.raft L ∗ resPostM on E ρ rq' F res L ∗ pubAfterM on E ρ rq' L ∗
                 □ Qh hm L ∗ hdrBoundM on s E tok hm) ∨
             ⌜res = null ∧ e ≠ GoInterface.nil⌝ ∗ applyErrIs e ∗ srvMaybeDeposited ρ rq)))

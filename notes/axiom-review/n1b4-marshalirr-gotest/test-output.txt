@@ -1,0 +1,33 @@
+=== RUN   TestEndShapesRoundTrip
+    marshalirr_test.go:129: 7 end values x 3 request shapes (txn: 3 nested levels, compares/ops in both branches): ok
+--- PASS: TestEndShapesRoundTrip (0.01s)
+=== RUN   TestCraftedZeroLengthEnds
+    marshalirr_test.go:183: 13 RangeEnd fields from explicit zero-length records: all nil; Compare_Value.Value (oneof path, consumeBytes) = []byte{}, nil? false
+--- PASS: TestCraftedZeroLengthEnds (0.00s)
+=== RUN   TestRandomRoundTrip
+    marshalirr_test.go:227: 20000 random nested txns: every decoded RangeEnd nil or non-empty, proto.Equal to the original
+--- PASS: TestRandomRoundTrip (1.25s)
+=== RUN   TestHeaderAndPutsLe
+    marshalirr_test.go:236: all-zero Header: bs = a20600 (non-empty), decoded Header non-nil
+    marshalirr_test.go:238: no Header, nothing set: bs empty -> decoded Header nil = true
+    marshalirr_test.go:245: puts of 1000-byte keys/values (top and in a nested txn): len(bs) = 4030 >= 1000
+--- PASS: TestHeaderAndPutsLe (0.00s)
+=== RUN   TestDepthBoundary
+    marshalirr_test.go:271: chain 4998: model msgDepth+1 = 9999 (ok? true); Go Unmarshal err = <nil>
+    marshalirr_test.go:271: chain 4999: model msgDepth+1 = 10001 (ok? false); Go Unmarshal err = proto: exceeded maximum recursion depth
+    marshalirr_test.go:288: get chain 4998: model msgDepth+1 = 10000 (ok? true); Go Unmarshal err = <nil>
+    marshalirr_test.go:288: get chain 4999: model msgDepth+1 = 10002 (ok? false); Go Unmarshal err = proto: exceeded maximum recursion depth
+--- PASS: TestDepthBoundary (0.09s)
+=== RUN   TestCounterexampleMainPanics
+    marshalirr_test.go:326: Main panicked, as Go always does: same bytes: the two models the axiom decoded them to are equal
+--- PASS: TestCounterexampleMainPanics (0.00s)
+=== RUN   TestCompareOperandNotOnWire
+    marshalirr_test.go:341: VALUE v: 10033a0176; VERSION Version=0 wrapper: 2000; VERSION nil union: 
+--- PASS: TestCompareOperandNotOnWire (0.00s)
+=== RUN   TestPermissionUnknownFields
+    marshalirr_test.go:360: unknownFields = key record: decoded Perm.Key = "evil" (was "a")
+    marshalirr_test.go:363: unknownFields = 0xff: Marshal ok (15 bytes), Unmarshal err = proto: cannot parse invalid wire-format data
+    marshalirr_test.go:375: decoded (gRPC-like) Permission with a wrong-wire-type key record: unknown=1007; after the IRR round trip key="a" unknown=1007
+--- PASS: TestPermissionUnknownFields (0.00s)
+PASS
+ok  	n1b4marshalirr	(cached)

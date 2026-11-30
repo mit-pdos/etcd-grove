@@ -53,18 +53,19 @@ theorem EtcdServer.getTxPostLockInsideApplyHook.wp_proof
   wp_auto
   wp_apply hA ci i t $$ [$Happ] as Happ
   (try wp_auto)
-  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCITriple0 cl) γ ci b rt st hp) $$ [Hst Hbe Hrt]
-      [HΦ HL Happ applyingIdx applyingTerm]
-  · iframe Hcipkg Hci Hinv Hst Hbe Hrt
+  -- the batch lock's token, which the load's unlocked reads hold (`applyMeta`)
+  iunfold batchLockInv at HL
+  icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
+  wp_apply_core (wp_ci_unsafeGet (Rw := TRow.triv) hU (srvCITriple0 cl) γ ci b rt st hp)
+      $$ [Hst Hbe Hrt Htok] [HΦ Hmt HTM Happ applyingIdx applyingTerm]
+  · iframe Hcipkg Hci Hinv Hst Hbe Hrt Htok
     -- (keepfix, route (i)) the state is loaded: no load of a non-zero index
     ileft; ipureintro; exact stLoaded_self_k0 γ st hld
-  iintro ⟨Hst, Hbe, Hrt⟩
+  iintro ⟨Hst, Hbe, Hrt, Htok⟩
   (try wp_auto)
   -- the applying index is above `ci`: set it
   wp_if_destruct
-  · iunfold batchLockInv at HL
-    icases HL with ⟨%mm, Hmt, HTM, Htok, #Hreg⟩
-    have hlst : (stLoaded γ st).pending = false ∧ i = (stLoaded γ st).p + 1 := by
+  · have hlst : (stLoaded γ st).pending = false ∧ i = (stLoaded γ st).p + 1 := by
       unfold stLoaded; split <;> exact ⟨hp, hi⟩
     wp_apply_core (wp_ci_hookSet (Rw := TRow.triv) hS (srvCITriple0 cl) γ ci (stLoaded γ st) i t rt hlst.1
         hlst.2 (by unfold stLoaded; split <;> exact hlt)) $$ [Hst Htok Hrt] [HΦ Hmt HTM Happ Hbe]

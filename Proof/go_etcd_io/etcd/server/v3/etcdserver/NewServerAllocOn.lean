@@ -5,7 +5,7 @@ invariant (`kvInvOn`, E2q) at the start chain with auth on, so a caller of `serv
 can build its precondition: the cluster's resources (`srvClusterBootOn_alloc`: the KV invariant
 allocated at the bootstrap log by `kvInvOn_alloc_boot`) and a member's names
 (`srvMemberBootOn_alloc`), each the mode-off one's with `kvInv` replaced by
-`kvInvOn _ _ srvAuthSt0` and the start chain `alarmChain true false false`. (2026-10-27: over raft's
+`kvInvOn _ _` and the start chain `alarmChain true false false`. (2026-10-27: over raft's
 node API; raft's allocation continuation and its standing update for raft's own entries are gone:
 the server's log holds the requested entries only.)
 
@@ -77,8 +77,8 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
         -- (auth-lease S4, D-k) in raft's no-snapshot mode exactly when `ns` (`cluster_alloc_ns`'s)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
-        kvInvOn ⟨γ, [], W64 0⟩ γk srvAuthSt0 ∗
-        etcdKV γk (kvStateOf (kvModelOn γk srvAuthSt0 (bootEntries γ.boot))) ∗
+        kvInvOn ⟨γ, [], W64 0⟩ γk ∗
+        etcdKV γk (kvStateOf (kvModel γk (bootEntries γ.boot))) ∗
         -- (5b) the client's view of the auth history, at the start
         authHistView γk [srvAuthSt0] ∗
         idClusterInv issued cnt wn fs gen srvFloorFacts ∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) ∗
@@ -201,12 +201,12 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   imod (mono_list_own_alloc (GF := GF) [srvAuthSt0]) with ⟨%γh, Hh, -⟩
   let γk0 : KVNames := ⟨0, W64 0, apply.alarmChain true false false, [[], []], 0, 0,
     ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, false, γ.log, 0, lm, gps⟩
-  imod ghostVar_alloc (GF := GF) (kvStateOf (kvModelOn γk0 srvAuthSt0 (bootEntries γ.boot)))
+  imod ghostVar_alloc (GF := GF) (kvStateOf (kvModel γk0 (bootEntries γ.boot)))
     with ⟨%γst, Hstv⟩
   let γk : KVNames := { γk0 with st := γst }
-  have hm : kvModelOn γk srvAuthSt0 (bootEntries γ.boot) =
-      kvModelOn γk0 srvAuthSt0 (bootEntries γ.boot) := rfl
-  imod (kvInvOn_alloc_boot (GF := GF) ⟨γ, [], W64 0⟩ γk srvAuthSt0 ps ⊤ rfl rfl
+  have hm : kvModel γk (bootEntries γ.boot) =
+      kvModel γk0 (bootEntries γ.boot) := rfl
+  imod (kvInvOn_alloc_boot (GF := GF) ⟨γ, [], W64 0⟩ γk ps ⊤ rfl rfl
       (by show srvBootLogOk ps γ.boot; rw [hbt]; exact hboot)
       (fun e he => by
         show ccIdOf e.Data' = W64 0 ∧ ccBootOk γ.cfg e.Data'
@@ -271,14 +271,14 @@ theorem srvClusterBootOn_alloc (ps : List w64) (ctxs : List (List w8)) (boot : L
   iexact Hpis
 
 /-- **The mode-`on` KV invariant reads only the cluster's KV names** (`kvInv_congr`'s). -/
-theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames) (st₀ : auth.AuthState)
+theorem kvInvOn_congr (γs : ServerRaftNames) (γk γk' : KVNames)
     (h : γk.st = γk'.st ∧ γk.c0 = γk'.c0 ∧ γk.ch0 = γk'.ch0 ∧ γk.log0 = γk'.log0 ∧
       γk.ids.issued = γk'.ids.issued ∧ γk.ids.wn = γk'.ids.wn ∧ γk.hist = γk'.hist ∧
       -- (auth-lease S3a) the lease mode, the grant prefixes and their condition (`kvGrantIds`)
       γk.lm = γk'.lm ∧ γk.gps = γk'.gps ∧ (kvPfxOk γk ↔ kvPfxOk γk')) :
-    kvInvOn (GF := GF) γs γk st₀ = kvInvOn γs γk' st₀ := by
+    kvInvOn (GF := GF) γs γk = kvInvOn γs γk' := by
   obtain ⟨h1, h2, h3, h4, h6, h7, h8, h9, h10, h11⟩ := h
-  unfold kvInvOn kvWorkOn kvGrantIds idUnclaimed entryClaim kvModelOn kvLeasesOn idRegdAt idWaitIs
+  unfold kvInvOn kvWorkOn kvGrantIds idUnclaimed entryClaim kvModel kvLeases idRegdAt idWaitIs kvFold
     admStates kvLogSmall
   rw [propext h11, h1, h2, h3, h4, h6, h7, h8, h9, h10]
 
@@ -290,7 +290,7 @@ theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id :
     -- ids' claim rights) in the revocable mode the member's prefix is one of the cluster's grant
     -- prefixes, and the cluster's names meet the grant prefixes' condition
     (hpfx : γk.lm = .revocable → idPfxOf (W16 (uint.Z id)) ∈ γk.gps) (hpo : kvPfxOk γk) :
-    ⊢ kvInvOn (GF := GF) ⟨γ, [], W64 0⟩ γk srvAuthSt0 -∗
+    ⊢ kvInvOn (GF := GF) ⟨γ, [], W64 0⟩ γk -∗
       (idPfxOf (W16 (uint.Z id)), 0) ↪[cnt] ((([] : List w64), (none : Option Loc)) : IdKeyEntry) -∗
       idWaitTokAt γk.ids.wn (idPfxOf (W16 (uint.Z id)), 0) ==∗
       ∃ ρ : ReqNames,
@@ -302,7 +302,7 @@ theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id :
           ρ.ids.wn = γk.ids.wn ∧ ρ.ids.fs = γk.ids.fs ∧ ρ.ids.inc = 0 ∧ ρ.ids.gen = γk.ids.gen ∧
           -- (F7 S2, 2026-11-26) the read names' KV names `kvCongr` to the cluster's (`srvMemberBoot_alloc`'s)
           kvCongr ρ.rd.kv γk⌝ ∗
-        kvInvM true ⟨γ, [], W64 0⟩ ρ.rd.kv srvAuthSt0 ∗ idShare ρ.ids ∗
+        kvInvM true ⟨γ, [], W64 0⟩ ρ.rd.kv ∗ idShare ρ.ids ∗
         srvReadNamesFreshNK ρ.rd ∗ idWaitTok ρ.ids := by
   iintro #Hkv Hp Hwt
   imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Unit) with ⟨%γsl, Hsl⟩
@@ -326,7 +326,7 @@ theorem srvMemberBootOn_alloc (γ : SrvRaft) (cnt : GName) (γk : KVNames) (id :
   isplitr
   · dsimp only
     rw [kvInvM_true, kvInvOn_congr _ ⟨γk.st, γk.c0, γk.ch0, γk.log0, cok, γhi,
-      ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, 0, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.cmp, γk.rlog, γk.cret, γk.lm, γk.gps⟩ γk srvAuthSt0
+      ⟨γk.ids.issued, cnt, γsl, idPfxOf (W16 (uint.Z id)), γk.ids.wn, 0, γk.ids.fs, γpd, γk.ids.gen⟩, γk.hist, γk.cmp, γk.rlog, γk.cret, γk.lm, γk.gps⟩ γk
       ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl,
         ⟨fun _ => hpo, fun _ h => ⟨hpfx h, (hpo h).2⟩⟩⟩]
     iexact Hkv
@@ -377,8 +377,8 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
         -- until then `¬ clusterNoSnap γ.cl`, the `ns = false` instance)
         ⌜clusterNoSnap γ.cl ↔ ns = true⌝ ∗
         srvRaftLogInv (⟨γ, [], W64 0⟩ : ServerRaftNames) ∗
-        kvInvOn ⟨γ, [], W64 0⟩ γk srvAuthSt0 ∗
-        etcdKV γk (kvStateOf (kvModelOn γk srvAuthSt0 (bootEntries γ.boot))) ∗
+        kvInvOn ⟨γ, [], W64 0⟩ γk ∗
+        etcdKV γk (kvStateOf (kvModel γk (bootEntries γ.boot))) ∗
         -- (5b) the client's view of the auth history, at the start
         authHistView γk [srvAuthSt0] ∗
         idClusterInv issued cnt wn fs gen srvFloorFacts ∗ (W64 0) ↪[issued]□ (none : Option IdClaimV) ∗
@@ -496,12 +496,12 @@ theorem srvClusterBootOn_allocG (ps : List w64) (ctxs : List (List w8)) (boot : 
   imod (mono_list_own_alloc (GF := GF) [srvAuthSt0]) with ⟨%γh, Hh, -⟩
   let γk0 : KVNames := ⟨0, W64 0, apply.alarmChain true false false, [[], []], 0, 0,
     ⟨issued, cnt, 0, gp, wn, 0, fs, 0, gen⟩, γh, false, γ.log, 0, lm, gps⟩
-  imod ghostVar_alloc (GF := GF) (kvStateOf (kvModelOn γk0 srvAuthSt0 (bootEntries γ.boot)))
+  imod ghostVar_alloc (GF := GF) (kvStateOf (kvModel γk0 (bootEntries γ.boot)))
     with ⟨%γst, Hstv⟩
   let γk : KVNames := { γk0 with st := γst }
-  have hm : kvModelOn γk srvAuthSt0 (bootEntries γ.boot) =
-      kvModelOn γk0 srvAuthSt0 (bootEntries γ.boot) := rfl
-  imod (kvInvOn_alloc_boot (GF := GF) ⟨γ, [], W64 0⟩ γk srvAuthSt0 ps ⊤ rfl rfl
+  have hm : kvModel γk (bootEntries γ.boot) =
+      kvModel γk0 (bootEntries γ.boot) := rfl
+  imod (kvInvOn_alloc_boot (GF := GF) ⟨γ, [], W64 0⟩ γk ps ⊤ rfl rfl
       (by show srvBootLogOk ps γ.boot; rw [hbt]; exact hboot)
       (fun e he => by
         show ccIdOf e.Data' = W64 0 ∧ ccBootOk γ.cfg e.Data'

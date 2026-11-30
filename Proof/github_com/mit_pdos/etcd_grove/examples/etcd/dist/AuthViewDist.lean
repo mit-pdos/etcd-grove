@@ -133,15 +133,15 @@ request granted after a committed prefix `L` extending `L₀`, `L`'s KV state th
 the auth history's lower bound along `L`. -/
 def opGrantD (γk : KVNames) (P : Option GoString) : KVOp → List EntryModel → KVState → IProp GF
   | .put o, L₀ =>
-    writeGrantG γk srvAuthSt0 (fun hm => iprop(⌜userOk P hm.username⌝)) (irrPut o) L₀
+    writeGrantG γk (fun hm => iprop(⌜userOk P hm.username⌝)) (irrPut o) L₀
   | .deleteRange o, L₀ =>
-    writeGrantG γk srvAuthSt0 (fun hm => iprop(⌜userOk P hm.username⌝)) (irrDeleteRange o) L₀
+    writeGrantG γk (fun hm => iprop(⌜userOk P hm.username⌝)) (irrDeleteRange o) L₀
   | .txn t, L₀ => fun σ => iprop(∃ tw : txn.TxnModelW, ⌜tw.toModel = t⌝ ∗
-      writeGrantG γk srvAuthSt0 (fun hm => iprop(⌜userOk P hm.username⌝)) (irrTxn tw) L₀ σ)
+      writeGrantG γk (fun hm => iprop(⌜userOk P hm.username⌝)) (irrTxn tw) L₀ σ)
   | .leaseGrant id ttl, L₀ =>
-    writeGrantG γk srvAuthSt0 (fun hm => iprop(⌜userOk P hm.username⌝)) (irrLeaseGrant id ttl) L₀
+    writeGrantG γk (fun hm => iprop(⌜userOk P hm.username⌝)) (irrLeaseGrant id ttl) L₀
   | .leaseRevoke id, L₀ =>
-    writeGrantG γk srvAuthSt0 (fun hm => iprop(⌜userOk P hm.username⌝)) (irrLeaseRevoke id) L₀
+    writeGrantG γk (fun hm => iprop(⌜userOk P hm.username⌝)) (irrLeaseRevoke id) L₀
   | _, _ => fun _ => iprop(True)
 
 /-- **The auth-on write update** (persistent: a write is resent after a token refresh, so the update may
@@ -159,8 +159,8 @@ permission check every member makes alike), and the auth history's lower bound a
 def writeCheckedD [NetProtoGS] (eps : List GoString) (Γ : DistView) (γR : ServerRaftNames)
     (P : Option GoString) (rq : apply.IRRModel) (L₀ : List EntryModel) : IProp GF :=
   iprop(∃ (mid : w64) (hm : apply.HeaderModel) (L : List EntryModel), servedBy eps Γ mid ∗
-    srvReqLogLb γR L ∗ authHistLb Γ.kv (admStates Γ.kv srvAuthSt0 L) ∗
-    ⌜L₀ <+: L ∧ userOk P hm.username ∧ grantedAt Γ.kv srvAuthSt0 (apply.withHeader rq hm) L⌝)
+    srvReqLogLb γR L ∗ authHistLb Γ.kv (admStates Γ.kv L) ∗
+    ⌜L₀ <+: L ∧ userOk P hm.username ∧ grantedAt Γ.kv (apply.withHeader rq hm) L⌝)
 
 /-- **What an admin call's success tells the caller** (`v3rpc.adminReplied` at the cluster: the member's
 publication `pubAfterM` and the token binding dropped, the requested log in place of the committed one):
@@ -195,7 +195,7 @@ was bound to may read `[key, end)` at the auth state after the requested prefix 
 def readAuthedD (γk : KVNames) (P : Option GoString) (L₀ L : List EntryModel) (o : OpFull) : Prop :=
   ∃ (user e : GoString) (rv : Nat), userOk P user ∧ L₀ <+: L ∧
     apply.authEndOf o.base.rangeEnd e ∧
-    auth.permitted (srvAuthAtLog γk srvAuthSt0 L) ⟨user, rv⟩ o.key e .read
+    auth.permitted (kvAuth γk L) ⟨user, rv⟩ o.key e .read
 
 /-- **Member `mid`'s published auth index is at least `m`, its state at an index `i ≤ m` is the
 history's after a requested prefix `L ⊒ L₀`, and so is every state it records from `i` on**
@@ -206,7 +206,7 @@ The last conjunct (F7 S5, 2026-11-26, the lead's approval #50 06:35Z; the shape 
 `readCheckedD` has after N1): every state the member's apply thread records at an index `j ≥ i` is the
 history's after a committed prefix `L' ⊒ L₀` of the cluster's one requested log (`srvReqLogLb γR L'`).
 Why it holds of etcd (`notes/axiom-review/f7-getOn-n1.md`, retirement obligation R1): each recorded state is
-`authHistTie`'s, `srvAuthAtLog` of a committed log (`isServerReadM_tie`), the member's history a prefix of
+`authHistTie`'s, `kvAuth` of a committed log (`isServerReadM_tie`), the member's history a prefix of
 the cap `bootState :: admStates ρ.kv st₀ A` (`authOwn_capped`); a position at or after the floor's is the
 floor's state (`L' := L`) or the state after a later admin entry of `A` (`L'` the prefix of `A` through it,
 which extends `L`). It is what a later member-local lease check at index `≥ m` (`leaseCheckD`) is read
@@ -219,10 +219,10 @@ opening it, as `akAuthFixed` states, `examples/lib/authwork/WorkEnv.lean`). -/
 def authFloorD (Γ : DistView) (γR : ServerRaftNames) (mid : w64)
     (L₀ : List EntryModel) (m : Nat) : IProp GF :=
   iprop(auth.authPubLbM (.on (Γ.au mid)) m ∗ ∃ (L : List EntryModel) (i : Nat), ⌜L₀ <+: L ∧ i ≤ m⌝ ∗
-    srvReqLogLb γR L ∗ auth.authStateAt (Γ.au mid) i (srvAuthAtLog Γ.kv srvAuthSt0 L) ∗
+    srvReqLogLb γR L ∗ auth.authStateAt (Γ.au mid) i (kvAuth Γ.kv L) ∗
     □ (∀ (E' : CoPset) (j : Nat) (st : auth.AuthState), ⌜authTieReadMask ⊆ E' ∧ i ≤ j⌝ -∗
       auth.authStateAt (Γ.au mid) j st ={E'}=∗
-      ∃ L' : List EntryModel, ⌜L₀ <+: L' ∧ st = srvAuthAtLog Γ.kv srvAuthSt0 L'⌝ ∗ srvReqLogLb γR L'))
+      ∃ L' : List EntryModel, ⌜L₀ <+: L' ∧ st = kvAuth Γ.kv L'⌝ ∗ srvReqLogLb γR L'))
 
 /-- **A successful linearizable range's check** (persistent; `v3rpc.rangeAuthed` at the cluster):
 member `mid` of the endpoints served it, its verdict (`rangeClassFrom`) passed for `info` at its auth

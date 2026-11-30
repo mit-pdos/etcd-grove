@@ -448,7 +448,7 @@ theorem wp_raft_Step_adv (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
   · -- untraced: `raft.Step.untraced`, the capability `emp` on both sides
     iclear Htok Hrntr
     iapply raft.Step.untraced wp_raft_Step c md γ r id s ml m ents ctx sn rs Hsm Hhup Hvote Hvoteresp
-      Hprevote Hprevoteresp Happ Hhb Happresp Hhbresp Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf
+      Hprevote Hprevoteresp Happ Hhb Happresp Hhbresp Hsnapt Hbeat (fun h => (Hprop h).1) Hsar Hsapr Hri Hrir Hrest Hwf
       Hpre Hnsx htr $$ [Hphys Hghost Hmin Hents Hcred Hlc]
     · iframe Hinit Hphys Hghost Hxfer Hcred Hlc Hsnap
       isplitl [Hmin]
@@ -510,7 +510,7 @@ theorem wp_raft_Step_adv (wp_raft_Step : raft.Step.spec (GF := GF) (hG := hG))
       · rw [h] at hty; cases hty
     iapply raft.Step.traced wp_raft_Step stepBundle_traced c md γ r id s ml m ents ctx sn rs γd
       (fun _ => True) bt Hsm Hhup Hvote Hvoteresp Hprevote Hprevoteresp Happ Hhb Happresp Hhbresp
-      Hsnapt Hbeat Hprop Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx htr Hscope.1 Hcqe.symm Hety
+      Hsnapt Hbeat (fun h => (Hprop h).1) Hsar Hsapr Hri Hrir Hrest Hwf Hpre Hnsx htr Hscope.1 Hcqe.symm Hety
       (fun h => by
         rcases h with h | h | h | h | h
         all_goals first | exact Hsapr h | (exfalso; revert h; adv_ne))
@@ -2198,7 +2198,8 @@ theorem RawNode.Advance.tracedSpec_proof
           Hrole
           (by
             have Hhs := Hs0v.1.trans Hph1.1
-            refine ⟨Hphs.1.trans Hhs, Hphs.2.1.trans Hhs, fun hc => ?_, fun sid hs _ => ?_⟩
+            refine ⟨Hphs.1.trans Hhs, Hphs.2.1.trans Hhs, fun hc => ?_, fun sid hs _ => ?_,
+              Hphs.durTV.step Hhs⟩
             · have hsn1 : s1.logst.snap = none := by
                 rcases hc with h | ⟨l', h, -⟩
                 · exact h
@@ -2216,7 +2217,7 @@ theorem RawNode.Advance.tracedSpec_proof
               rcases Hsk1 with ⟨h, hh⟩ | ⟨h, -⟩
               · rw [h] at hs
                 rw [hs] at hh
-                apply Hphs.2.2.2 sid hs
+                apply Hphs.2.2.2.1 sid hs
                 intro l' hl' heq
                 rw [hsl] at hl'; cases hl'
                 subst heq

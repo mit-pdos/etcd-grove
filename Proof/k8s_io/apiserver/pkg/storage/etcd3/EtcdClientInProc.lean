@@ -88,7 +88,7 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
           ⌜m.succeeded = casWins ev rev σ ∧
             client.opRespsRel false ((casTxn ev rev).branch m.succeeded)
               (txn.srvRunTxn (W64 ((σ.rev + 1 : Nat) : Int)) σ.kvs (casTxn ev rev)).2.2 m.resps ∧
-            0 < sint.Z m.hdr.revision⌝ ∗ kvRevLb γk m.hdr.revision) ∨
+            0 ≤ sint.Z m.hdr.revision⌝ ∗ kvRevLb γk m.hdr.revision) ∨
           (⌜err ≠ GoInterface.nil⌝ ∗ kvErr err)) }} := by
   iintro %Φ ⟨#Pc, Hlt, Hobj, #Hregs, #Hst, Hone, Hau⟩ HΦ
   have hw : txnWireOf b.model = casTxn ev rev := by rw [hb, txnWireOf_clientTxn]
@@ -108,7 +108,7 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
       isplitr
       · ipureintro
         rw [hw]
-        exact ⟨hro, linkv.txnPlain_txnOf _ _ _, txnNoZeroEnd_txnOf _ _ _⟩
+        exact ⟨hro, linkv.txnPlain_txnOf _ _ _⟩
       rw [hw]
       iexact H
   ihave Hau' := (BigAndL.bigAndL_mono hm) $$ Hau
@@ -148,7 +148,7 @@ theorem cas_commit [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
     simp only [hro, Bool.false_eq_true, ↓reduceIte]
     icases Hr with ⟨%tw, %hmd, %rq', %t', %y, %y', %l, %skip, %Hp, -, -, -, -, ⟨%ltq, -, HQ⟩⟩
     obtain ⟨Htw, -, -, Hz, hap, hrev, -, -, -, hlen, hb4, hok, hrel, hsk⟩ := Hp
-    have ht : t' = casTxn ev rev := Hz (irrNoZeroEnd_txnOf _ _ _ tw Htw)
+    have ht : t' = casTxn ev rev := Hz
     subst ht hsk
     have hr : ((kvStateOf y.log ltq).rev + 1 : Nat) = y.log.length := client.kvStateOf_rev_succ _ hlen
     have hs : (kvStateOf y.log ltq).kvs = mvcc.stateAfter y.log := kvStateOf_kvs _

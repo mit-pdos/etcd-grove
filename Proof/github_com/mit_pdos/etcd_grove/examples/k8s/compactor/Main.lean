@@ -60,12 +60,13 @@ variable [reg : EtcdGrove.k8s.CompactorRegistry]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.compactor.Assumptions]
 
 set_option maxHeartbeats 1600000 in
-theorem Main.wp_proof
+theorem Main.wp_proof [HasExt reflectExt]
     (wp_NewNop : zap.NewNop.spec (GF := GF) (hG := hG))
     (wp_StartCompactingServer : etcdstart.StartCompactingServer.spec (GF := GF) (hG := hG))
     (wp_Serve : etcdstart.Serve.spec (GF := GF) (hG := hG))
     (wp_NewClient : etcdstart.NewClient.spec (GF := GF) (hG := hG))
     (wp_ErrAny : context.ErrAny.spec (GF := GF) (hG := hG))
+    (wp_Watch : EtcdGrove.watcher.Watch.spec (GF := GF) (hG := hG))
     (wp_ready : ready.spec (GF := GF) (hG := hG))
     (wp_writer : writer.spec (GF := GF) (hG := hG))
     (wp_apiserver : apiserver.spec (GF := GF) (hG := hG))
@@ -340,7 +341,9 @@ theorem Main.wp_proof
       [clientAddr] V rfl rfl rfl rfl $$ [Pcli Ppb Pctx Hnc HWF]
     · iframe #
     ihave #Hcwo : k8s.clientWatchOk (GF := GF) cl ρ.rd.kv $$ []
-    · iunfold k8s.clientWatchOk; iexists w, _; iframe #; ipureintro; rfl
+    · iapply (k8s.clientWatchOk_of_client wp_Watch cl w
+        { V with conn := conn, ics := ics, wc := wc, lg := lgw } ρ.rd.kv rfl)
+      iframe #
     -- `wg.Add(1)`
     wp_apply (sync.join.WaitGroup.wp_Add iprop(True) wg_ptr iprop(True) k) $$ [Hadd]
       as ⟨Hadd, Hdone⟩

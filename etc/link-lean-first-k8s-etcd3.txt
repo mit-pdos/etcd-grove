@@ -14,7 +14,9 @@ OperationLatencyTracker__Record:
 HasSuffix:
 strings_Contains:
 RecordEtcdRequest:
-TypeOf:
+# reflect.TypeOf: proved over Perennial's model (reflect S0), from the names-only rtype.String
+reflect_rtype__String:
+TypeOf: reflect_rtype__String
 v2_V:
 Verbose__Infof:
 # the trust boundary: reflect's reasoning principles (Proof/reflect/Values.lean) and apimachinery's
@@ -32,7 +34,6 @@ Client__Get: @
 Client__OptimisticPut: @
 Client__OptimisticDelete: @
 # (Q1 (b), the watch loop) the client's watch and the response's error, its watch option
-v3_watcher__Watch: @
 WatchResponse__Err: @
 WithRev:
 #
@@ -56,17 +57,20 @@ store__validateMinimumResourceVersion: NewTooLargeResourceVersionError
 getTypeName: TypeOf
 txnError:
 store__Get: store__prepareKey store__validateMinimumResourceVersion NewKeyNotFoundError tracing_Start Span__AddEvent Span__End attribute_String attribute_Int GetAuditIDTruncated OperationLatencyTracker__Record
-store__Create: store__prepareKey getTypeName txnError NewKeyExistsError NewInternalError tracing_Start Span__AddEvent Span__End attribute_String attribute_Int GetAuditIDTruncated RecordEtcdRequest
+store__CreateG: store__prepareKey getTypeName txnError NewKeyExistsError NewInternalError tracing_Start Span__AddEvent Span__End attribute_String attribute_Int GetAuditIDTruncated RecordEtcdRequest
+store__Create: store__CreateG
 store__stateFromEtcdResponse: NewKeyNotFoundError reflect_New reflect_Value__Addr reflect_Value__Type reflect_Value__Interface
 store__getCurrentState: store__stateFromEtcdResponse RecordEtcdRequest
 refreshOnError:
 store__deleteOnce: store__stateFromEtcdResponse txnError RecordEtcdRequest v2_V Verbose__Infof
 store__getStateFromObject:
 store__conditionalDelete: store__getCurrentState store__getStateFromObject Preconditions__Check store__deleteOnce refreshOnError
-store__Delete: store__prepareKey EnforcePtr store__conditionalDelete
+store__DeleteG: store__prepareKey EnforcePtr store__conditionalDelete
+store__Delete: store__DeleteG
 store__updateState:
 store__updateOnce: store__stateFromEtcdResponse txnError RecordEtcdRequest NewInternalError Span__AddEvent attribute_String attribute_Int v2_V Verbose__Infof
-store__GuaranteedUpdate: store__prepareKey getTypeName EnforcePtr store__getCurrentState store__getStateFromObject Preconditions__Check store__updateState store__updateOnce refreshOnError tracing_Start Span__AddEvent Span__End attribute_String attribute_Int GetAuditIDTruncated
+store__GuaranteedUpdateG: store__prepareKey getTypeName EnforcePtr store__getCurrentState store__getStateFromObject Preconditions__Check store__updateState store__updateOnce refreshOnError tracing_Start Span__AddEvent Span__End attribute_String attribute_Int GetAuditIDTruncated
+store__GuaranteedUpdate: store__GuaranteedUpdateG
 # (KEP-6404, notes/kep-6404-plan.md step 2) the watch cache's getCurrentRV
 store__GetCurrentResourceVersion: store__prepareKey RecordEtcdRequest fmt_ErrorfPlain
 #
@@ -136,7 +140,7 @@ compactor__Stop:
 compactor__runCompactLoop: ContextForChannel channelContext__Done channelContext__Err channelContext__Deadline channelContext__Value clock_RealClock__After Compact compactor__UpdateCompactRevision v2_Errorf
 compactor__getCompactRev: strconv_ParseInt fmt_Errorf kv__Get
 compactor__fromWatchResponse: WatchResponse__Err strconv_ParseInt
-compactor__runWatchLoop: ContextForChannel channelContext__Done channelContext__Err channelContext__Deadline channelContext__Value =_root_.Perennial.time.wp_After compactor__getCompactRev compactor__UpdateCompactRevision WithRev v3_watcher__Watch compactor__fromWatchResponse v2_Errorf
+compactor__runWatchLoop: ContextForChannel channelContext__Done channelContext__Err channelContext__Deadline channelContext__Value =_root_.Perennial.time.wp_After compactor__getCompactRev compactor__UpdateCompactRevision WithRev compactor__fromWatchResponse v2_Errorf
 NewCompactor: compactor__runCompactLoop compactor__runWatchLoop
 # (Q1 (c), 2026-11-05) the compactor registry
 StartCompactorPerEndpoint: NewCompactor v2_V Verbose__Infof
@@ -240,7 +244,7 @@ parseEvent: Event__IsCreate Event_EventType__StringPtr fmt_ErrorfPlain
 logWatchChannelErr: isCancelError strings_Contains v2_Warningf v2_Errorf
 watchChan__syncPaginated: errors_AsLeafTy rpctypes_EtcdError__Code Status__Code WithRev WithLimit WithRange GetPrefixRangeEnd RecordEtcdRequest fmt_ErrorfPlain interpretListError parseKV watchChan__queueEvent
 watchChan__sync: watchChan__syncPaginated
-watchChan__startWatching: errors_AsLeafTy rpctypes_EtcdError__Code Status__Code store__GetCurrentResourceVersion NewTooLargeResourceVersionError Jitter time_Duration__Seconds watchChan__sendError watchChan__sync v2_Errorf progressNotifyEvent watchChan__queueEvent WithRev WithPrevKV WithPrefix v3_watcher__Watch store__getResourceSizeEstimator WatchResponse__Err WatchResponse__IsProgressNotify ResponseHeader__GetRevision RecordEtcdBookmark RecordEtcdEvent parseEvent logWatchChannelErr
+watchChan__startWatching: errors_AsLeafTy rpctypes_EtcdError__Code Status__Code store__GetCurrentResourceVersion NewTooLargeResourceVersionError Jitter time_Duration__Seconds watchChan__sendError watchChan__sync v2_Errorf progressNotifyEvent watchChan__queueEvent WithRev WithPrevKV WithPrefix store__getResourceSizeEstimator WatchResponse__Err WatchResponse__IsProgressNotify ResponseHeader__GetRevision RecordEtcdBookmark RecordEtcdEvent parseEvent logWatchChannelErr
 #
 # (k8s 7f-5, notes/k8s-7f5a-draft.md, notes/k8s-7f5-scope.md) the watch's consumer and the store's
 # Watch (`watcher.go`, `store.go`): the trust boundary (the client's WithRequireLeader, linked in the

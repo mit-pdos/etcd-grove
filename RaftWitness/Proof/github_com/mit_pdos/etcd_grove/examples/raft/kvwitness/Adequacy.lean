@@ -68,7 +68,7 @@ open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 /-! ## The ghost-state bundle -/
 
-attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp
+attribute [local instance] trivialExts trivialExtsSemantics trivialExtsInterp trivialExts_hasReflect
 
 /-- The functors: the universal camera (`AllG`) at slot 0, then invariants, later credits,
 GooseLang's heap, prophecies and package state, and
@@ -96,7 +96,7 @@ instance kvGF_gooseGpreS : GooseGpreS kvGF where
   goose_preG_iris := ⟨⟨⟨1, rfl⟩, ⟨2, rfl⟩, ⟨3, rfl⟩⟩, ⟨⟨4, rfl⟩⟩⟩
   goose_preG_heap := ⟨⟨5, rfl⟩⟩
   goose_preG_proph := ⟨⟨⟨6, rfl⟩⟩⟩
-  goosePreGExts := (⟨kvGF_allG⟩, PUnit.unit)
+  goosePreGExts := (⟨kvGF_allG⟩, (), PUnit.unit)
   goose_preG_go_state := ⟨@GhostVarG.mk _ _ ⟨7, rfl⟩⟩
   goosePreGAllG := kvGF_allG
 
@@ -138,9 +138,11 @@ def pkgInitTable : List (GoString × IProp GF) :=
    (pkg_id.cmp, isPkgInit pkg_id.cmp),
    (pkg_id.math, isPkgInit pkg_id.math),
    (pkg_id.reflect, isPkgInit pkg_id.reflect),
-   (pkg_id.internal.abi, isPkgInit pkg_id.internal.abi),
+   (pkg_id.internal.reflectcore, isPkgInit pkg_id.internal.reflectcore),
    (pkg_id.io, isPkgInit pkg_id.io),
    (pkg_id.errors, isPkgInit pkg_id.errors),
+   (pkg_id.internal.reflectlite, isPkgInit pkg_id.internal.reflectlite),
+   (pkg_id.internal.abi, isPkgInit pkg_id.internal.abi),
    (pkg_id.go_etcd_io.raft.v3.raftpb, isPkgInit pkg_id.go_etcd_io.raft.v3.raftpb),
    (pkg_id.google_golang_org.protobuf.proto, isPkgInit pkg_id.google_golang_org.protobuf.proto),
    (pkg_id.google_golang_org.protobuf.reflect.protoreflect,
@@ -180,6 +182,9 @@ def pkgInitTable : List (GoString × IProp GF) :=
 def getIsPkgInit (s : GoString) : IProp GF :=
   ((pkgInitTable (GF := GF)).lookup s).getD iprop(True)
 
+-- the table's lookups, one per imported package (Perennial reflect-s05's errors imports
+-- internal/reflectlite and internal/abi: past the default budget)
+set_option maxHeartbeats 800000 in
 theorem getIsPkgInit_kv :
     GetIsPkgInitProp pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.kvwitness (getIsPkgInit (GF := GF)) := by
   repeat' (first | exact True.intro | apply And.intro | rfl)
@@ -223,7 +228,7 @@ theorem kv_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine init_adequate (GF := kvGF) github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.initialize' ((@! github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.Main) #())
-    (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) σ g ⟨trivial, trivial⟩ ⟨trivial, trivial⟩ Hlctx Hinit
+    (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) σ g ⟨trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial⟩ Hlctx Hinit
     Hthreads n κs t2 σ2 Hsteps fun hG HN _ => ?_
   letI : HeapGS .hasLC kvGF := heapWith hG lctx
   have Hbound : receiptBound kvGF ≤ 2 ^ 63 := by rw [HN]; omega
@@ -260,7 +265,7 @@ theorem kv_witness_adequate_of [lctx : GoLocalContext] [sem : go.Semantics]
     (∀ e2, e2 ∈ t2 → RealNotStuck e2 σ2) ∧
     (∀ e2, e2 ∈ t2 → ¬ UnrecoveredPanic e2) := by
   refine init_adequate (GF := kvGF) github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.initialize' ((@! github_com.mit_pdos.etcd_grove.examples.raft.kvwitness.MainWitness) #())
-    (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) σ g ⟨trivial, trivial⟩ ⟨trivial, trivial⟩ Hlctx Hinit
+    (fun v => v = #()) (fun p h => intoVal_ne_PanicV () p h.symm) σ g ⟨trivial, trivial, trivial⟩ ⟨trivial, trivial, trivial⟩ Hlctx Hinit
     Hthreads n κs t2 σ2 Hsteps fun hG HN _ => ?_
   letI : HeapGS .hasLC kvGF := heapWith hG lctx
   have Hbound : receiptBound kvGF ≤ 2 ^ 63 := by rw [HN]; omega

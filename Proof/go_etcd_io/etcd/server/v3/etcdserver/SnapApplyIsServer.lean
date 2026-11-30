@@ -61,7 +61,7 @@ theorem snap_isServer (on : Bool) (s : Loc) (γ : ApplyNames) (ci : Loc) (TM : M
     iexists d', hk, lgh, d'.gx
     iframe HbhF Hbh HhkAt HB
     ipureintro
-    exact ⟨rfl, hcK, hhP, rfl⟩
+    exact ⟨rfl, hcK, hhP, rfl, rfl, rfl⟩
   icombine Hcl Hclv gives %Heq
   subst Heq
   have hok : srvEnvOk s (snapγ γ π0 d'.γB) ci

@@ -48,8 +48,8 @@ abbrev barrier.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.etcd.authlease ∗ levelTok 0 ∗ (zapLoggerOk lg ∗ isGrpcRpc addr authnMethod (etcdAuthenticateSpec γa) ∗
       akKVOn addr s E ρ cid mid ∗ isServerReadM E.authOn s E ρ.rd ∗
       authHistFrozen ρ.kv γz hs ∗ srvReqLogLb ρ.raft Lset ∗
-      ⌜admStates ρ.kv srvAuthSt0 Lset = hs ∧ srvAuthAtLog ρ.kv srvAuthSt0 Lset = setupSt r⌝ ∗
-      srvRLogLb ρ.raft Lc ∗ ⌜srvAuthAtLog ρ.kv srvAuthSt0 Lc = setupSt r⌝ ∗
+      ⌜admStates ρ.kv Lset = hs ∧ kvAuth ρ.kv Lset = setupSt r⌝ ∗
+      srvRLogLb ρ.raft Lc ∗ ⌜kvAuth ρ.kv Lc = setupSt r⌝ ∗
       □ (⌜Q = fun _ => iprop(True)⌝ ∨ kvReadAu ρ.rd.kv Q)) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.etcd.authlease.barrier)) (Val #addr))
       (Val #lg))

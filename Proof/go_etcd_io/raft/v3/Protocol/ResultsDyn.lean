@@ -96,19 +96,14 @@ def rboot (c0 : CCState) (bootLog : List EntryM) : RState :=
   { p := bootPState bootLog, applied := W64 0, pci := W64 0, snap := false, cidx := 0, cfg := c0,
     fp := [] }
 
-/-- `RInv` of the bootstrap state: I1 holds at the commit index, the log's end; the configuration
-is the fold of no entry. -/
+/-- `RInv` of the bootstrap state: the configuration is the fold of no entry. -/
 theorem RInv_rboot (dec : CCDec) (c0 : CCState) (bootLog : List EntryM)
     (hL : (bootLog.length : Int) < 2 ^ 64) : RInv dec c0 (rboot c0 bootLog) := by
   have hc : uint.Z (rboot c0 bootLog).p.commit = bootLog.length := by
     show uint.Z (W64 (bootLog.length : Int)) = _
     exact uint_Z_W64 _ (by omega) hL
-  have hcn : uint.nat (rboot c0 bootLog).p.commit = bootLog.length := by
-    have := rUnat_eq (rboot c0 bootLog).p.commit; omega
-  have hfull : (rboot c0 bootLog).full = bootLog := by
-    show [] ++ bootLog = bootLog; rfl
   have h0 := base0_index
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact FullOk_base0
   · show uint.Z base0.index' ≤ _; rw [h0, hc]; omega
   · show _ ≤ plogLastIndexZ base0 bootLog; unfold plogLastIndexZ; rw [h0, hc]; omega
@@ -117,10 +112,6 @@ theorem RInv_rboot (dec : CCDec) (c0 : CCState) (bootLog : List EntryM)
   · intro _; show uint.Z base0.index' ≤ uint.Z (W64 0); rw [h0]; decide
   · intro h; cases h
   · show cfgFold dec c0 (([] ++ bootLog).take 0) = some c0; rfl
-  · rw [hfull, hcn]
-    intro k1 k2 e1 e2 hlt _ h2 _ _
-    have := (List.getElem?_eq_some_iff.mp h2).1
-    omega
   · intro h; cases h
   · intro h; cases h
 

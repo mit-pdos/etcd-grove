@@ -107,7 +107,6 @@ theorem RRel.filter {a : List ReadRec} {b : List (Str × Nat)} (h : RRel a b) (c
       simp only [List.filter_cons, hb, hy, ne_eq, not_false_eq_true, decide_true, ite_true]
       exact .cons h1 h2 ih
 
-
 theorem RRel.trunc {a : List ReadRec} {b : List (Str × Nat)} (h : RRel a b) :
     RRel (readsTrunc a) (readsTrunc b) := by
   unfold readsTrunc
@@ -174,109 +173,6 @@ theorem read_eq {R : RunCfg} {S : State} (n : Fin R.N) (c : Str) (i : w64) (hc :
       rfl
 
 /-! ## The statements -/
-
-/-- **`readreq`** (B 657-661), for the runs a mask below `mskB1` admits; the view keeps the binding's
-last `MaxReads` requests (`readsAsk`). -/
-theorem antSim_readreq_in (msk : SimMask) (_hmsk : msk ≤ mskB1) :
-    ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
-      (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (ctx : List w8),
-      InMask msk R net xnet →
-      SimPre R dec S V net xnet evs G → (V n).Idle →
-      SimStep R dec evs G (evReadReq (nodeId n) ctx)
-        (setV V n { V n with reads := readsAsk (V n).reads (ctx, G.committed.length) }) net xnet := by
-  intro R dec S V net xnet evs G n ctx _ ⟨hp, hs, hl, hgo⟩ _
-  obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gc R dec S V net xnet G hs hl hgo
-  obtain ⟨hsh, hb, hn, hxn, hno⟩ := hs1
-  have hc : S1.cfg = R.cfg := hsh.1
-  have hstep := readreq_eq n ctx hc
-  have hch : (S1.chain.length : Int) ≤ (G.committed.length : Int) := by
-    obtain ⟨c, hcl, he⟩ := hgo1.2.2.2.2.1
-    rw [he]
-    have : (logOf (G.committed.take c)).length = (G.committed.take c).length := List.length_map _
-    rw [this, List.length_take]; omega
-  obtain ⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, sh11, sh12, sh13, sh14⟩ := hsh
-  have hrel : AntSim R dec (askS S1 n.val ctx)
-      (setV V n { V n with reads := readsAsk (V n).reads (ctx, G.committed.length) }) net xnet := by
-    refine ⟨⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, sh11, sh12, sh13,
-      by simpa [askS] using sh14⟩, hb, hn, hxn, fun k => ?_⟩
-    obtain ⟨d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18⟩ := hno k
-    by_cases hk : k = n
-    · subst hk
-      simp only [setV, ite_true]
-      refine ⟨d1, d2, d3, d4, d5, ?_, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18⟩
-      apply RRel.readsIs
-      change RRel ((S1.reads.set k.val _)[k.val]!) _
-      rw [get!_set_self _ (by rw [sh14]; exact k.isLt)]
-      exact (d6.rrel.append rfl hch).trunc
-    · simp only [setV, hk, ite_false]
-      have hne : k.val ≠ n.val := fun h => hk (Fin.ext h)
-      refine ⟨d1, d2, d3, d4, d5, ?_, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18⟩
-      unfold ReadsIs
-      rw [show (askS S1 n.val ctx).reads[k.val]! = S1.reads[k.val]! from get!_set_ne _ _ hne]
-      exact d6
-  have hgo2 : GlobalOk R (askS S1 n.val ctx) net G := hgo1
-  exact ⟨_, Prefix.snoc hp hgc hstep (violated_nil hb.1 hl hgo2), hrel, hgo2⟩
-
-/-- **`read`** (B 663-667), for the runs a mask below `mskB1` admits. -/
-theorem antSim_read_in (msk : SimMask) (_hmsk : msk ≤ mskB1) :
-    ∀ (R : RunCfg) (dec : CCDec) (S : AntCheck.State) (V : Fin R.N → NodeView) (net : List Msg)
-      (xnet : List XMsg) (evs : List AntCheck.Event) (G : RaftFacts) (n : Fin R.N) (rs : ReadStateM)
-      (rest : List ReadStateM),
-      InMask msk R net xnet →
-      SimPre R dec S V net xnet evs G → (V n).rpend = rs :: rest → Told (V n) →
-      (∀ f, (rs.RequestCtx', f) ∈ (V n).reads → f ≤ uint.nat rs.Index') →
-      SimStep R dec evs G (evRead (nodeId n) rs.RequestCtx' rs.Index')
-        (setV V n { V n with rpend := rest,
-                             reads := (V n).reads.filter (fun p => decide (p.1 ≠ rs.RequestCtx')) })
-        net xnet := by
-  intro R dec S V net xnet evs G n rs rest _ ⟨hp, hs, hl, hgo⟩ _ _ hfl
-  obtain ⟨S1, hgc, hs1, hgo1⟩ := antSim_gc R dec S V net xnet G hs hl hgo
-  obtain ⟨hsh, hb, hn, hxn, hno⟩ := hs1
-  have hc : S1.cfg = R.cfg := hsh.1
-  have hrr := (hno n).reads.rrel
-  have hst : ∀ r ∈ S1.reads[n.val]!, r.ctx = rs.RequestCtx' → r.floor ≤ uint.Z rs.Index' := by
-    have key : ∀ (a : List ReadRec) (b : List (Str × Nat)), RRel a b →
-        (∀ y ∈ b, y.1 = rs.RequestCtx' → (y.2 : Int) ≤ uint.Z rs.Index') →
-        ∀ r ∈ a, r.ctx = rs.RequestCtx' → r.floor ≤ uint.Z rs.Index' := by
-      intro a b h
-      induction h with
-      | nil => intro _ r hr; simp at hr
-      | @cons x y _ _ h1 h2 _ ih =>
-        intro hy r hr hrc
-        rcases List.mem_cons.mp hr with e | hr
-        · subst e
-          have := hy y List.mem_cons_self (h1 ▸ hrc)
-          omega
-        · exact ih (fun y' hy' => hy y' (List.mem_cons_of_mem _ hy')) r hr hrc
-    refine key _ _ hrr (fun y hy hyc => ?_)
-    have hy' : (rs.RequestCtx', y.2) ∈ (V n).reads := by rw [← hyc]; exact hy
-    have := hfl y.2 hy'
-    have e : ((uint.nat rs.Index' : Nat) : Int) = uint.Z rs.Index' := by word
-    omega
-  have hstep := read_eq n rs.RequestCtx' rs.Index' hc hst
-  obtain ⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, sh11, sh12, sh13, sh14⟩ := hsh
-  have hrel : AntSim R dec (givenS S1 n.val rs.RequestCtx')
-      (setV V n { V n with rpend := rest,
-                           reads := (V n).reads.filter (fun p => decide (p.1 ≠ rs.RequestCtx')) }) net xnet := by
-    refine ⟨⟨sh0, sh1, sh2, sh3, sh4, sh5, sh6, sh7, sh8, sh9, sh10, sh11, sh12, sh13,
-      by simpa [givenS] using sh14⟩, hb, hn, hxn, fun k => ?_⟩
-    obtain ⟨d1, d2, d3, d4, d5, d6, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18⟩ := hno k
-    by_cases hk : k = n
-    · subst hk
-      simp only [setV, ite_true]
-      refine ⟨d1, d2, d3, d4, d5, ?_, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18⟩
-      apply RRel.readsIs
-      change RRel ((S1.reads.set k.val _)[k.val]!) _
-      rw [get!_set_self _ (by rw [sh14]; exact k.isLt)]
-      exact hrr.filter _
-    · simp only [setV, hk, ite_false]
-      have hne : k.val ≠ n.val := fun h => hk (Fin.ext h)
-      refine ⟨d1, d2, d3, d4, d5, ?_, d7, d8, d9, d10, d11, d12, d13, d14, d15, d16, d17, d18⟩
-      unfold ReadsIs
-      rw [show (givenS S1 n.val rs.RequestCtx').reads[k.val]! = S1.reads[k.val]! from get!_set_ne _ _ hne]
-      exact d6
-  have hgo2 : GlobalOk R (givenS S1 n.val rs.RequestCtx') net G := hgo1
-  exact ⟨_, Prefix.snoc hp hgc hstep (violated_nil hb.1 hl hgo2), hrel, hgo2⟩
 
 end reads
 

@@ -9,7 +9,7 @@ usage: etc/goose.py [--check] [--project NAME]... [--src NAME=DIR]... [--perenni
                produces from the pinned Go source.  Also exit 1 if the examples'
                go.mod files replace etcd or raft by another revision than the
                projects' pins (GO_MOD_PINS; without --check, only a warning).
-  --project    only this project (raft, bbolt, etcd, kvreconf, durable, prophkv, bboltfs, crashlog, walfs, durablekv, putget, putget-dist, putgetk-dist, putgetc, putget3, putgetN, leaseN, txnlinfaultsN, restartN, authN, authlease, auth3, etcd-wal,
+  --project    only this project (raft, bbolt, etcd, kvreconf, durable, prophkv, specreq-reflect, bboltfs, crashlog, walfs, durablekv, putget, putget-dist, putgetk-dist, putgetc, putget3, putgetN, leaseN, txnlinfaultsN, restartN, authN, authlease, auth3, etcd-wal,
                linkvtxn, porcupine, bridge, lintest, raft-witness, kvwitness, raft-noax, kvraft, raft-tla, tracecheck, antithesis, k8s-apiserver,
                k8s-daemonset, k8s-compactor, k8s-all, k8s-dist, etcd-all, k8s-authz, k8s-authz-driver, bbolt-bank, bbolttest or remote; repeatable; default: all).
   --src        translate project NAME from the local checkout DIR instead of
@@ -80,11 +80,15 @@ GO_TOOLCHAIN = "go1.27.3"
 BUILD_TAGS = ["netgo"]
 
 # Project raft's pin (projects raft and raft-tla translate two builds of it).
-RAFT_REV = "d2c16c558247d0a07b96986fc348a003dad80f6e"
+RAFT_REV = "f3888e784685edc6dbafbe4c1b963f1fcb6c0cdf"
 
 # The part RaftNoAx (raft without hand-written axioms, notes/raft-noax-part.md): project raft-noax's
-# pin (the fork's branch raft37-goose-lean-noax-wire-core, notes/raft-noax.md).
-RAFT_NOAX_REV = "e98d795867e6d626df1cc4e71faa00c1c1f42764"
+# pin (the fork's branch raft37-goose-lean-noax-wire-core, notes/raft-noax.md, plus, 2026-11-29, #63,
+# the upstream raft fix for campaigning in a stale configuration after losing the commit index,
+# cherry-picked as on project raft's branch: branch raft37-goose-lean-noax-wire-core-stalecc,
+# 8f8a8e6f3 on e98d79586; and, 2026-11-29, #66, step 1 and fix 2 as on project raft's branch:
+# branch raft37-goose-lean-noax-wire-core-commitraise, 9dfd492ee then 099a772b7 on 8f8a8e6f3).
+RAFT_NOAX_REV = "099a772b76c33081efb887279a25e9594b0ca91a"
 
 
 @dataclass
@@ -190,7 +194,14 @@ PROJECTS = [
         # branch raft37-goose-lean-a2, 565c2bd on a1; and (2026-11-10, premise fixes 2) a fourth,
         # `ConfState.Equivalent` comparing the configurations, not the messages (`proto.Equal`
         # compared unknown fields: nonissues/raft-confstate-unknown-fields-panic.md), d2c16c5 on
-        # a2. (The raft proof was ported to it in a parallel tree, the module root Raft37,
+        # a2; and (2026-11-29, #63) a fifth, the upstream raft fix for campaigning in a stale
+        # configuration after losing the commit index (its test and fix cherry-picked from
+        # upstream: `hasUnappliedConfChanges` scans to the end of the log): branch
+        # raft37-goose-lean-a2-stalecc, fab00c062 on d2c16c5; and (2026-11-29, #66) a sixth and a
+        # seventh, the restart raises: the term to the log's last term (step 1, 53467f770 on
+        # fab00c062) and the commit to the storage's first index - 1 (fix 2, a snapshot durable
+        # before its HardState): branch raft37-goose-lean-a2-commitraise, f3888e784 on 53467f770.
+        # (The raft proof was ported to it in a parallel tree, the module root Raft37,
         # stages R0-R5 of notes/raft-retarget-plan.md; stage R6 made it the raft tree, 2026-10-16.)
         # Modules Code.go_etcd_io.raft.v3*, GeneratedProof.go_etcd_io.raft.v3*.
         repo="https://github.com/upamanyus/etcd",
@@ -476,7 +487,23 @@ PROJECTS = [
         # and keepfix's (251a430ce..b1512efdd) cherry-picked onto it.
         # Rebased onto lean's 18ab647b0 (keepfix (c) integration, 2026-11-28, agreed on #50): be2e2542f,
         # branch `goose-lean-crashsync2/2026-11-28`: 780d689f6's commits on 18ab647b0 (permsort).
-        rev="be2e2542fe8916ac89c33b9fff051d70ee9de390",
+        # Then (row 3 R3-11, 2026-11-28) fff4e9f06: `ReadAll` drops an entry past the end of the log
+        # after a received snapshot's record cleared it (`discarded`), instead of failing.
+        # Then (2026-11-29) 7de60dd3c (branch `goose-lean-cut-flush/2026-11-29`): `cut` flushes the
+        # encoder before truncating the old tail, so the truncate never cuts a buffered frame.
+        # Then the snapshot-drop marker (R3-38, 2026-11-29; notes/fork-readall-clearing-panic.md,
+        # notes/axiom-review/r3-38-marker-contract.md): fc5c79be4 (branch
+        # `goose-lean-snapdrop/2026-11-29`: 43a39056b and the review's fixes fc5c79be4, on 7de60dd3c):
+        # a restart's drop of a snapshot record above the commit is recorded in the WAL, a new record
+        # type `SnapDropType` (6: a magic prefix and the hard state read) that bootstrap's
+        # `openWALFromSnapshot` writes through the new `WAL.RecordSnapshotDrop` right after `ReadAll`;
+        # `ValidSnapshotEntries` and `ReadAll` treat the snapshot records before it above its commit
+        # as absent, `Unsaved` counts it as saved state, and `Save`, `SaveSnapshot` and `cut` clear
+        # the pending drop (`w.drop`). Caveat (the review's F2): a binary without `SnapDropType`
+        # (upstream etcd, this fork before it) refuses a WAL holding one ("unexpected block type 6",
+        # no panic, no wrong read), and etcd's downgrade check does not see it: a downgrade across
+        # this change is unsupported until those segments are purged or the member is re-added.
+        rev="fc5c79be47b274fd63de4db915f0b7e699ecfff3",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)
@@ -957,6 +984,22 @@ PROJECTS = [
         lean_roots=["github.com/mit-pdos/etcd-grove="],
         packages=["."],
         owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "goose", "prophkv")],
+    ),
+    Project(
+        name="specreq-reflect",
+        # The reflection requirement snippets (`examples/specreq/reflect`, its doc.go): every way
+        # the verified code uses `reflect`, minimized, for a reflection semantics to be proved
+        # against. Translated so that the semantics' proofs have the snippets' Goose terms; no
+        # spec or proof yet, and nothing imports the translation. `reflect` is Perennial's
+        # names-only translation, so each reflect call is a `FuncResolve`/`MethodResolve` by
+        # name. A package of the examples' Go module (examples/go.mod); its `net/http` is the
+        # main tree's (`Code/net/http.lean`).
+        repo=None,
+        rev=None,
+        local=os.path.join("examples", "specreq", "reflect"),
+        lean_roots=["github.com/mit-pdos/etcd-grove=", "net/http="],
+        packages=["."],
+        owned=[os.path.join("github_com", "mit_pdos", "etcd_grove", "examples", "specreq", "reflect")],
     ),
     Project(
         name="bboltfs",

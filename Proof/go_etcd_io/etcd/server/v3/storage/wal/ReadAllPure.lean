@@ -98,8 +98,9 @@ theorem readAll_success {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnm
     (kk : Nat) (g : SegG) (hg : lay.segs[kk]? = some g)
     (s : w64 × w64)
     (hsel : ∀ sq ix, g.name = walFileName sq ix → ix < 2 ^ 64 → ix ≤ uint.nat s.1)
-    (hs : some s = walNewestPair (walValidSnaps (histM d) d.cut)) (stop : WalStop)
-    (r : List w8 × HardStateM × List EntryM)
+    (hs : some s = walNewestPair (walValidSnaps (histM d) d.cut))
+    (hmono : walCommitMono (d.H.map WalOpG.toM))
+    (stop : WalStop) (r : List w8 × HardStateM × List EntryM)
     (hok : readAllFoldP U s true (walDecodeFiles C ((lay.segs.drop kk).map segImg) 0#32).recs stop =
       .ok r) :
     ∃ σ, walReadAllOk (histM d) d.cut s σ ∧ r = (d.metadata, σ.hs, σ.ents) := by
@@ -137,6 +138,7 @@ theorem readAll_success {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {U : WalUnm
   · exact hs
   · show normFrom hsZero (normFrom hsZero _) = normFrom hsZero _
     exact normFrom_idem _ _
+  · exact cmonoFrom_normFrom (walCommitMono_cmono hmono)
   · exact hok
 
 /-! ## The read of a history as written -/
@@ -146,19 +148,24 @@ theorem walSaveSnap_hs (σ : StorContents) (m : SnapshotMetadataM) : (walSaveSna
 
 /-- The fold over a history as written from the running state is the fold over the history. -/
 theorem walFoldChkFrom_normFrom (c : Nat) :
-    ∀ (D : WalHist) (σ : StorContents),
-      walFoldChkFrom σ ((normFrom σ.hs D).filter (walKeep c)) = walFoldChkFrom σ (D.filter (walKeep c))
-  | [], σ => rfl
-  | .snap m al :: D, σ => by
+    ∀ (D : WalHist) (σ : StorContents) (d : Bool),
+      walFoldChkFrom σ ((normFrom σ.hs D).filter (walKeep c)) d = walFoldChkFrom σ (D.filter (walKeep c)) d
+  | [], σ, _ => rfl
+  | .snap m al :: D, σ, d => by
     simp only [normFrom, normOp, opHS]
     by_cases hk : walKeep c (.snap m al) = true
     · rw [List.filter_cons_of_pos hk, List.filter_cons_of_pos hk]
       simp only [walFoldChkFrom]
-      have := walFoldChkFrom_normFrom c D (walSaveSnap σ m)
+      have := walFoldChkFrom_normFrom c D (walSaveSnap σ m) (walSnapDisc σ d m)
       rwa [walSaveSnap_hs] at this
     · rw [List.filter_cons_of_neg hk, List.filter_cons_of_neg hk]
-      exact walFoldChkFrom_normFrom c D σ
-  | .save h es :: D, σ => by
+      exact walFoldChkFrom_normFrom c D σ d
+  | .drop h :: D, σ, d => by
+    have hk : walKeep c (.drop h) = false := rfl
+    simp only [normFrom, normOp, opHS]
+    rw [List.filter_cons_of_neg (by simp [hk]), List.filter_cons_of_neg (by simp [hk])]
+    exact walFoldChkFrom_normFrom c D σ d
+  | .save h es :: D, σ, d => by
     have hk : ∀ h', walKeep c (.save h' es) = true := fun _ => rfl
     simp only [normFrom, opHS]
     have hn : ∃ h', normOp σ.hs (.save h es) = .save h' es ∧ phsNext σ.hs h' = phsNext σ.hs h := by
@@ -169,17 +176,17 @@ theorem walFoldChkFrom_normFrom (c : Nat) :
     obtain ⟨h', hn, hp⟩ := hn
     rw [hn, List.filter_cons_of_pos (hk h'), List.filter_cons_of_pos (hk h)]
     simp only [walFoldChkFrom, hp]
-    cases es.foldlM (fun ents e => readEnt σ.b ents e) σ.ents with
+    cases es.foldlM (readEnt σ.b) (σ.ents, d) with
     | none => rfl
-    | some ents =>
-      have := walFoldChkFrom_normFrom c D { σ with hs := phsNext σ.hs h, ents := ents }
-      exact congrArg (fun x => (some ents : Option (List EntryM)) >>= fun _ => x) this
+    | some x =>
+      have := walFoldChkFrom_normFrom c D { σ with hs := phsNext σ.hs h, ents := x.1 } x.2
+      exact congrArg (fun y => (some x : Option (List EntryM × Bool)) >>= fun _ => y) this
 
 theorem walReadAt_normH (I : WalHist) (k : Nat) (s : w64 × w64) :
     walReadAt (normH I) k s = walReadAt I k s := by
   unfold walReadAt
-  rw [normH_take, walLastHS_normH, walLastHS_normH, normH_drop]
-  exact walFoldChkFrom_normFrom _ (I.drop k) _
+  rw [normH_take, walLastHS_normH, walLastHS_normH, normH_drop, walLive_normFrom]
+  exact walFoldChkFrom_normFrom _ (walLive (I.drop k)) _ false
 
 /-- **`ReadAll`'s result over the history as written is over the history.** -/
 theorem walReadAllOk_normH (I : WalHist) (cut : Nat) (s : w64 × w64) (σ : StorContents) :

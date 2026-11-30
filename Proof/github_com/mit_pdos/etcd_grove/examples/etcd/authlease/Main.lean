@@ -143,9 +143,9 @@ theorem Main.wp_proof
   have hx0m : x0 ∈ (members k).zip gs := List.mem_of_getElem? hx0
   have hg0 : memberGOkOn γ γk x0.2 := hgok x0.2 (List.of_mem_zip hx0m).2
   -- the boot state has no `a/x` (the bootstrap log changes nothing, `kvModelOn_boot`)
-  have hσx : mvcc.findKey go!"a/x" (kvStateOf (kvModelOn γk srvAuthSt0
+  have hσx : mvcc.findKey go!"a/x" (kvStateOf (kvModel γk
       (bootEntries (LogEntry.toEntries boot 0)))).kvs = none := by
-    rw [etcd_auth.kvModelOn_boot γk srvAuthSt0 ps _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog,
+    rw [etcd_auth.kvModelOn_boot γk ps _ (srvBootLogOk_of_BootLog _ _ _ Hbf.boot), hlog,
       kvStateOf_kvs]
     rfl
   ihave Hetcd := etcdKV_member γ γk x0.2 hg0 _ $$ Hetcd

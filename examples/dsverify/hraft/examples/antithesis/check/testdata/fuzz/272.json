@@ -1,0 +1,1 @@
+{"src": "traces/happy.ndjson.gz", "a": 2241, "mid": ["{\"boot\":\"1794544154518723911\",\"commit\":130,\"e\":\"fsm.apply\",\"entry\":{\"term\":2,\"type\":\"command\",\"value\":\"ff\"},\"index\":130,\"k\":2242,\"node\":\"raft3\",\"seq\":617}"], "b": 2242, "c": 2541, "n": 2242, "op": "perturb"}

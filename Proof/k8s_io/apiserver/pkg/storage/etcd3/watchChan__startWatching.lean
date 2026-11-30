@@ -229,7 +229,6 @@ theorem watchChan.startWatching.wp_proof
     (wp_WithRev : WithRev.spec (GF := GF) (hG := hG))
     (wp_WithPrevKV : WithPrevKV.spec (GF := GF) (hG := hG))
     (wp_WithPrefix : WithPrefix.spec (GF := GF) (hG := hG))
-    (wp_Watch : watcher.Watch.spec (GF := GF) (hG := hG))
     (wp_getRSE : store.getResourceSizeEstimator.spec (GF := GF) (hG := hG))
     (wp_Err : WatchResponse.Err.spec (GF := GF) (hG := hG))
     (wp_IsPN : WatchResponse.IsProgressNotify.spec (GF := GF) (hG := hG))
@@ -678,7 +677,7 @@ theorem watchChan.startWatching.wp_proof
   icases optsOwn_optsAt _ _ $$ Ho with ⟨#HoAt, -⟩
   ihave #Hcwo' := Hcwo
   iunfold clientWatchOk at Hcwo'
-  icases Hcwo' with ⟨%w, %Vw, #Hwf, #Hcw, %Hkst⟩
+  icases Hcwo' with ⟨%w, #Hwf, #Hcw, -⟩
   ihave #Hwctx := context.watchCtx_of_isContext ctx (kCdw γ cd) $$ [Hctx Hoc]
   · iframe #
   ihave ⟨%wom, #Hwom⟩ := context.watchCtx_outMD _ _ $$ Hwctx
@@ -687,17 +686,12 @@ theorem watchChan.startWatching.wp_proof
   icases Hra' with ⟨#Hkr, -⟩
   obtain ⟨hrw, hnp, hsz, hnorm, hkey, hre, hpk⟩ := startOp_facts kp recur (r1 + W64 1) hkp hkpl
   have hrev1 : 1 ≤ sint.Z (r1 + W64 1) := by have := Hr1.2; word
-  wp_apply (client_Watch_field wp_Watch c.cl w Vw γk ctx (kCdw γ cd) wom kp osl (startOps recur (r1 + W64 1)) (r1 + W64 1)
-      (Q 0) 0) $$ [] as %wch %γw ⟨#Hwsp, Hcons, #Hcur0⟩
+  wp_apply (client_Watch_field c.cl w γk ctx (kCdw γ cd) wom kp osl (startOps recur (r1 + W64 1)) (r1 + W64 1)
+      (Q 0)) $$ [] as %wch %γw ⟨%γ', %Rw, -, #Hwsp, Hcons, #Hcur0⟩
   · iunfold kvReadAu at Hkr
     iunfold kvAu at Hkr
     iframe #
-    isplitr
-    · ipureintro; exact Hkst
-    isplitr
-    · ipureintro; exact ⟨hrw, hnp, hrev1, hsz⟩
-    iintro !> %h
-    exact absurd h.2 (Nat.lt_irrefl 0)
+    ipureintro; exact ⟨hrw, hnp, hrev1, hsz⟩
   (try wp_auto)
   -- the size estimator: `nil`
   wp_bind (App (Val #rse) (Val _))

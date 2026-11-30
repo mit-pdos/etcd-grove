@@ -41,7 +41,7 @@ section model
 variable [GooseExts]
 
 /-- **A fresh WAL holds a fresh node** (proved: `walFresh_holds`) (as `kvBoot_holds`). -/
-def walFresh_holds_stmt : Prop := StorageHolds RaftState.init walFresh
+def walFresh_holds_stmt : Prop := StorageHoldsHF RaftState.init walFresh
 
 /-- (proved: `walSave_holds`) **A batch without a snapshot, saved, keeps the WAL holding the durable
 state**: records `σ` holding `S`, whose hard state is the loop's last handed one (`σ.hs = st`'s);
@@ -50,25 +50,25 @@ durable state after the batch (`readyDurable`), and `Save` is in its case. -/
 def walSave_holds_stmt : Prop :=
   ∀ (st : NodeDriverState) (σ : StorContents) (ce : List LogEntry) (es : List EntryM)
     (h : HardStateM),
-    StorageHolds st.durable σ → σ.hs = st.hardState → ReadyRestFacts st ce es h none →
+    StorageHoldsHF st.durable σ → σ.hs = st.hardState → ReadyRestFacts st ce es h none →
     -- (R2b-1 review F2) the entries consecutive: raft's `readyRest_indices` (round 2 review F7)
     (∀ (j : Nat) (e : EntryM) (e0 : EntryM), es.head? = some e0 → es[j]? = some e →
       uint.nat e.Index' = uint.nat e0.Index' + j) →
     WalSaveOk σ es ∧
-      StorageHolds (readyDurable st.durable (phsNext st.hardState h) none es) (walSave σ h es)
+      StorageHoldsHF (readyDurable st.durable (phsNext st.hardState h) none es) (walSave σ h es)
 
 /-- (proved: `walSnapSave_holds`) **A batch with a snapshot, saved** (`SaveSnap` of its snapshot, then
 `Save`): as `walSave_holds_stmt`, through the snapshot's records. -/
 def walSnapSave_holds_stmt : Prop :=
   ∀ (st : NodeDriverState) (σ : StorContents) (ce : List LogEntry) (es : List EntryM)
     (h : HardStateM) (l : SnapLoan),
-    StorageHolds st.durable σ → σ.hs = st.hardState → ReadyRestFacts st ce es h (some l) →
+    StorageHoldsHF st.durable σ → σ.hs = st.hardState → ReadyRestFacts st ce es h (some l) →
     -- (R2b-1 review F1) the entries consecutive from past the snapshot: raft's `readySnap`
     -- (`LogIndicesOk (snapId l.snap) es`, round 2 review F7)
     (∀ (j : Nat) (e : EntryM), es[j]? = some e →
       uint.nat e.Index' = uint.nat l.snap.Metadata'.Index' + 1 + j) →
     WalSaveOk (walSaveSnap σ l.snap.Metadata') es ∧
-      StorageHolds (readyDurable st.durable (phsNext st.hardState h) (some l) es)
+      StorageHoldsHF (readyDurable st.durable (phsNext st.hardState h) (some l) es)
         (walSave (walSaveSnap σ l.snap.Metadata') h es)
 
 /-- (proved: `walOwnSnap_holds`) **The apply thread's own snapshot keeps the WAL holding the durable
@@ -78,9 +78,9 @@ must carry that `S`'s log agrees with the committed log delivered, R2b-1 review 
 records' base it changes nothing (review G1's fix). -/
 def walOwnSnap_holds_stmt : Prop :=
   ∀ (S : RaftState) (σ : StorContents) (m : SnapshotMetadataM),
-    StorageHolds S σ → uint.nat m.Index' ≤ σ.commit →
+    StorageHoldsHF S σ → uint.nat m.Index' ≤ σ.commit →
     (σ.b ≤ uint.nat m.Index' → plogTermAt S.base S.ents m.Index' = some m.Term') →
-    StorageHolds S (walSaveSnap σ m)
+    StorageHoldsHF S (walSaveSnap σ m)
 
 end model
 
@@ -90,12 +90,11 @@ section laws
 variable [GooseExts]
 
 theorem walFresh_holds : walFresh_holds_stmt := by
-  unfold walFresh_holds_stmt StorageHolds walFresh
-  refine ⟨Int.le_refl _, ?_, ?_, rfl, rfl, ?_, ?_, ?_, ?_, ?_⟩
+  unfold walFresh_holds_stmt StorageHoldsHF walFresh
+  refine ⟨Int.le_refl _, ?_, ?_, rfl, rfl, ?_, ?_, ?_, ?_⟩
   · simp [plogTermAt, RaftState.init]
   · rfl
   · simp [StorContents.b, StorContents.commit]
-  · simp [StorContents.commit, RaftState.init]
   · simp [StorContents.commit, RaftState.init]
   · intro sv h; cases h
   · intro h; exact absurd rfl h
@@ -150,7 +149,7 @@ theorem drop_take_append (l new : List EntryM) (d k : Nat) (hd : d ≤ k) (hl : 
   rw [List.drop_append_of_le_length (by rw [List.length_take]; omega), List.drop_take]
 
 /-- (walcommitle, 2026-11-28) Records holding a durable state reach at least its last index. -/
-theorem storageHolds_last_le {S : RaftState} {σ : StorContents} (h : StorageHolds S σ) :
+theorem storageHolds_last_le {S : RaftState} {σ : StorContents} (h : StorageHoldsHF S σ) :
     S.last ≤ σ.last := by
   obtain ⟨H1, -, H3, -⟩ := h
   have hb : σ.b = uint.nat σ.base.index' := rfl
@@ -158,10 +157,10 @@ theorem storageHolds_last_le {S : RaftState} {σ : StorContents} (h : StorageHol
   word
 
 /-- (walcommitle, 2026-11-28) **A `Ready`'s `Save` keeps the commit within the last index**: the saved
-records hold the durable state after the batch (`StorageHolds`), whose last index is at least the hard
+records hold the durable state after the batch (`StorageHoldsHF`), whose last index is at least the hard
 state's commit (raft's `ReadyRestFacts`: `committed ≤ lastIndex` after the `Ready`'s entries). -/
 theorem walSaveCommitLe_of_holds {σ : StorContents} {S' : RaftState} {st : NodeDriverState} {h : HardStateM}
-    {es : List EntryM} (Hhs : σ.hs = st.hardState) (Hh' : StorageHolds S' (walSave σ h es))
+    {es : List EntryM} (Hhs : σ.hs = st.hardState) (Hh' : StorageHoldsHF S' (walSave σ h es))
     (R2 : uint.nat (phsNext st.hardState h).Commit' ≤ S'.last) : WalSaveCommitLe σ h es := by
   have := storageHolds_last_le Hh'
   unfold WalSaveCommitLe
@@ -170,8 +169,8 @@ theorem walSaveCommitLe_of_holds {σ : StorContents} {S' : RaftState} {st : Node
 
 theorem walSave_holds : walSave_holds_stmt := by
   intro st σ ce es h Hh Hhs Hr Hcons
-  unfold StorageHolds at Hh
-  obtain ⟨H1, H2, H3, H4, H5, H6, Hw, H7, H8, H9⟩ := Hh
+  unfold StorageHoldsHF at Hh
+  obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩ := Hh
   simp only [ReadyRestFacts] at Hr
   obtain ⟨R1, R2, R3, R4, R5, R6, R7⟩ := Hr
   have Hc : σ.commit = uint.nat st.hardState.Commit' := by
@@ -180,11 +179,11 @@ theorem walSave_holds : walSave_holds_stmt := by
   | nil =>
     refine ⟨?_, ?_⟩
     · intro e0 he; simp at he
-    unfold StorageHolds
+    unfold StorageHoldsHF
     simp only [walSave, appendEnts_nil, readyDurable, RaftState.next, Option.map_none,
       Option.isSome_none, List.isEmpty_nil, Bool.not_true, Bool.or_false, Bool.false_eq_true,
       ↓reduceIte, StorContents.b, StorContents.commit, Hhs] at *
-    refine ⟨H1, H2, H3, trivial, trivial, by omega, by omega, Nat.le_refl _, ?_, H9⟩
+    refine ⟨H1, H2, H3, trivial, trivial, by omega, Nat.le_refl _, ?_, H9⟩
     intro sv hsv
     have := H8 sv hsv
     omega
@@ -207,12 +206,12 @@ theorem walSave_holds : walSave_holds_stmt := by
       unfold RaftState.last at R3'
       rw [H3, List.length_drop]
       word
-    · unfold StorageHolds
+    · unfold StorageHoldsHF
       simp only [walSave, readyDurable, RaftState.next, Option.map_none, Option.isSome_none,
         List.isEmpty_cons, Bool.not_false, Bool.or_true, ↓reduceIte, StorContents.b,
         StorContents.commit, Hhs]
       rw [appendEnts_cons _ _ _ _ hσe, appendEnts_cons _ _ _ _ hSe]
-      refine ⟨H1, ?_, ?_, trivial, trivial, ?_, ?_, ?_, ?_, ?_⟩
+      refine ⟨H1, ?_, ?_, trivial, trivial, ?_, ?_, ?_, ?_⟩
       · rw [plogTermAt_take_append _ _ _ _ _ hlen hσe]; exact H2
       · unfold RaftState.entsFrom
         simp only
@@ -221,7 +220,6 @@ theorem walSave_holds : walSave_holds_stmt := by
         omega
       · simp only [StorContents.b, StorContents.commit] at H6 Hc ⊢
         omega
-      · exact Nat.le_refl _
       · exact Nat.le_refl _
       · intro sv hsv
         have := H8 sv hsv
@@ -237,11 +235,11 @@ theorem walOwnSnap_holds : walOwnSnap_holds_stmt := by
     have hk : σ.b ≤ uint.nat m.Index' := by omega
     have Ht' := Ht hk
     have hc : uint.nat m.Index' ≤ σ.commit := Hk
-    unfold StorageHolds at Hh ⊢
-    obtain ⟨H1, H2, H3, H4, H5, H6, Hw, H7, H8, H9⟩ := Hh
+    unfold StorageHoldsHF at Hh ⊢
+    obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩ := Hh
     unfold RaftState.entsFrom at H3 ⊢
     simp only [StorContents.b, StorContents.commit] at *
-    refine ⟨by word, Ht', ?_, H4, H5, by omega, Hw, H7, ?_, fun _ => rfl⟩
+    refine ⟨by word, Ht', ?_, H4, H5, by omega, H7, ?_, fun _ => rfl⟩
     · rw [H3, List.drop_drop]
       congr 1
       word
@@ -253,8 +251,8 @@ theorem walOwnSnap_holds : walOwnSnap_holds_stmt := by
 
 theorem walSnapSave_holds : walSnapSave_holds_stmt := by
   intro st σ ce es h l Hh Hhs Hr Hcons
-  unfold StorageHolds at Hh
-  obtain ⟨H1, H2, H3, H4, H5, H6, Hw, H7, H8, H9⟩ := Hh
+  unfold StorageHoldsHF at Hh
+  obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩ := Hh
   simp only [ReadyRestFacts] at Hr
   obtain ⟨R1, R2, R3, R4, R5⟩ := Hr
   have h6 := H6
@@ -285,11 +283,11 @@ theorem walSnapSave_holds : walSnapSave_holds_stmt := by
     intro j e hj
     have := Hcons j e hj
     omega
-  · unfold StorageHolds
+  · unfold StorageHoldsHF
     simp only [walSave, readyDurable, RaftState.next, Option.map_some, Option.isSome_some,
       Bool.true_or, ↓reduceIte, StorContents.b, StorContents.commit, Hhs]
     rw [hA]
-    refine ⟨Int.le_refl _, ?_, ?_, trivial, trivial, ?_, Nat.le_refl _, Nat.le_refl _, ?_, ?_⟩
+    refine ⟨Int.le_refl _, ?_, ?_, trivial, trivial, ?_, Nat.le_refl _, ?_, ?_⟩
     · unfold plogTermAt; simp
     · unfold RaftState.entsFrom; simp
     · exact R4
@@ -361,16 +359,16 @@ instance logEntry_countable_wal [GooseExts] : Pos.Countable LogEntry :=
 
 instance walView_countable : Pos.Countable WalView :=
   .ofInjective (fun v => Pos.Countable.encode
-      ((v.S.term, v.S.vote, v.S.base, v.S.ents, v.S.commit, v.S.wcommit), v.hs,
+      ((v.S.term, v.S.vote, v.S.base, v.S.ents, v.S.commit), v.hs,
         v.pend.map (SnapshotM.mk []), v.l.map (fun e => (e.term, e.type, e.data))))
     (by
-      rintro ⟨⟨_, _, _, _, _, _⟩, _, p1, l1⟩ ⟨⟨_, _, _, _, _, _⟩, _, p2, l2⟩ h
+      rintro ⟨⟨_, _, _, _, _⟩, _, p1, l1⟩ ⟨⟨_, _, _, _, _⟩, _, p2, l2⟩ h
       have h := Pos.encode_inj h
       simp only [Prod.mk.injEq] at h
-      obtain ⟨⟨h1, h2, h3, h4, h5, h6⟩, h7, h8, h9⟩ := h
+      obtain ⟨⟨h1, h2, h3, h4, h5⟩, h7, h8, h9⟩ := h
       have h8' : p1 = p2 := by
         cases p1 <;> cases p2 <;> simp_all
-      subst h1 h2 h3 h4 h5 h6 h7 h8'; rw [logEntries_enc_inj h9])
+      subst h1 h2 h3 h4 h5 h7 h8'; rw [logEntries_enc_inj h9])
 
 /-- (R2b-1, round 4; round 3 review H2: a prefix, not a length, so that the apply thread
 learns the handed log's terms) **The handed log extends `l`** (persistent): a lower bound of the
@@ -414,11 +412,16 @@ def recsOf (v : WalView) (σ : StorContents) : StorContents :=
 
 /-- (2026-11-03, R2b-1 stage 4) **The records `σ` (before a pending snapshot) describe the view `v`**
 (pure; `walAsViewed`'s): they hold its durable state, with its hard state, the handed log ending
-between their base and their commit and the durable log agreeing with it, below a pending
-snapshot. -/
+between the durable state's base and the records' commit and the durable log agreeing with it, below a
+pending snapshot. (R3-37, 2026-11-29: the handed log no longer above the records' base, which a revived
+dangling snapshot record can be above; `ViewOkB` adds it back for the allocations.) -/
 def ViewOk (v : WalView) (σ : StorContents) : Prop :=
-  StorageHolds v.S σ ∧ σ.hs = v.hs ∧ σ.b ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧
+  StorageHoldsHF v.S σ ∧ σ.hs = v.hs ∧ uint.nat v.S.base.index' ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧
     DurAgrees v.S v.l ∧ (∀ m, v.pend = some m → σ.commit < uint.nat m.Index')
+
+/-- (R3-37, 2026-11-29) **`ViewOk` with the records' base within the handed log**: what a start or
+restart allocates at (the body then keeps the base row, `rnBaseRowK`, in place of the bound). -/
+def ViewOkB (v : WalView) (σ : StorContents) : Prop := ViewOk v σ ∧ σ.b ≤ v.l.length
 
 /-- (R2d, Q14 (a), 2026-11-06; DRAFT) **The records' snapshot certificate** (persistent): the
 records `σ` start at index `0`, or their snapshot is the snapshot of no data at their base
@@ -502,13 +505,14 @@ instance rnDurInv_persistent (cl : Cluster) (ν : WalNames GF) (w : WalH GF) :
 abbrev walView0 : WalView := ⟨RaftState.init, hsZero, none, []⟩
 
 /-- (restart S3 item 4, 2026-11-11) **The view a restart starts at holds of its records**: the node's
-durable state `S` held by the records `σ` (`StorageHolds`, the restart's AU's), a committed log `l`
+durable state `S` held by the records `σ` (`StorageHoldsHF`, the restart's AU's), a committed log `l`
 ending between their base and their commit that the durable log agrees with, the records' own hard
 state, nothing pending. -/
 theorem viewOk_restart (S : RaftState) (σ : StorContents) (l : List LogEntry)
-    (hS : StorageHolds S σ) (hb : σ.b ≤ l.length) (hc : l.length ≤ σ.commit) (ha : DurAgrees S l) :
-    ViewOk ⟨S, σ.hs, none, l⟩ σ :=
-  ⟨hS, rfl, hb, hc, ha, fun _ h => by cases h⟩
+    (hS : StorageHoldsHF S σ) (hb : σ.b ≤ l.length) (hc : l.length ≤ σ.commit) (ha : DurAgrees S l) :
+    ViewOkB ⟨S, σ.hs, none, l⟩ σ :=
+  ⟨⟨hS, rfl, by have := hS.1; simp only [StorContents.b] at hb; dsimp only; word, hc, ha,
+    fun _ h => by cases h⟩, hb⟩
 
 /-- (restart S3 item 4, 2026-11-11; generalizing `rnDur_alloc`) **The durability's ghost state
 allocated over records `σ` at a view `v` they describe** (`ViewOk`, nothing pending): the invariant
@@ -674,12 +678,11 @@ theorem walSaveStep_ready (st : NodeDriverState) (ce : List LogEntry) (es : List
   have hσb : σ.b = uint.nat σ.base.index' := rfl
   have hCb : uint.nat (phsNext st.hardState h).Commit' < 2 ^ 64 := by word
   -- the durable base below the records' base, at most the handed log's length, below the commit
-  have hBn : uint.nat st.durable.base.index' ≤ st.delivered.length := by
-    simp only [StorContents.b] at Hb; word
+  have hBn : uint.nat st.durable.base.index' ≤ st.delivered.length := Hb
   have hLc : st.delivered.length ≤ uint.nat st.hardState.Commit' := by rw [← Hcσ]; exact Hc
   refine ⟨Hsok, Hscl, Hh', ?_, ?_, ?_, ?_, ?_⟩
   · simp only [walSave, Hhs]
-  · simp only [walSave, StorContents.b, List.length_append] at Hb ⊢; omega
+  · simp only [readyDurable, RaftState.next, Option.map_none, List.length_append]; omega
   · simp only [walSave, StorContents.commit, Hhs] at R4 ⊢; exact R4
   · -- the handed log's terms: the old part below the batch's first index, the committed entries
     -- the durable log's
@@ -778,7 +781,7 @@ theorem walSnapSteps_ready (st : NodeDriverState) (ce : List LogEntry) (es : Lis
       unfold walSaveSnap; simp only [hnlt, hnle, ↓reduceIte]
     refine ⟨Hsok, Hscl, Hh', ?_, ?_, ?_, ?_, ?_⟩
     · simp only [walSave, hσ1, Hhs]
-    · simp only [walSave, hσ1, StorContents.b]; omega
+    · simp only [readyDurable, RaftState.next, Option.map_some]; omega
     · simp only [walSave, hσ1, StorContents.commit, Hhs]; omega
     · intro i e Hbase Hget
       simp only [readyDurable, RaftState.next, Option.map_some] at Hbase ⊢
@@ -908,9 +911,7 @@ theorem walOwnSnapStep (v : WalView) (σ : StorContents) (md : SnapshotMetadataM
       exact Option.some.inj h2
     · refine ⟨walOwnSnap_holds v.S σ md Hh hmc Hterm, ?_, ?_, ?_, Hda, ?_⟩
       · unfold walSaveSnap; split <;> exact Hhs
-      · unfold walSaveSnap; split
-        · exact Hb
-        · simp only [StorContents.b]; omega
+      · exact Hb
       · unfold walSaveSnap; split
         · exact Hc
         · simpa only [StorContents.commit] using Hc
@@ -1061,7 +1062,7 @@ theorem rnDur_take (cl : Cluster) (ν : WalNames GF) (w : WalH GF) (v : WalView)
     rnDurInv (GF := GF) cl ν w -∗ token ν.stop -∗ token ν.app -∗
       ghostVar ν.view (1 : Qp).half v -∗ token ν.ok ={⊤}=∗
       ∃ σ : StorContents, walRecs w σ true ∗
-        ⌜StorageHolds v.S σ ∧ σ.b ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧
+        ⌜StorageHoldsHF v.S σ ∧ uint.nat v.S.base.index' ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧
           -- (S1) the records' hard state the view's, and the durable log agreeing with the handed log
           σ.hs = v.hs ∧ DurAgrees v.S v.l⌝ ∗
         -- (R2d, Q14 (a), DRAFT) the records' snapshot certificate

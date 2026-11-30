@@ -38,9 +38,6 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-! ## The addresses -/
 
-/-- The replica servers (`Server(k)`). -/
-def replicaNodes : List Nat := [2, 3, 4, 5, 6]
-
 /-- The master's address (server 1's). -/
 def masterAddr : GoString := go!"127.0.0.1:7501"
 
@@ -51,18 +48,9 @@ theorem masterAddr_eq : masterAddr = masterIp ++ go!":" ++ go!"7501" := rfl
 
 theorem masterAddr_server : serverAddrs[0]? = some masterAddr := rfl
 
-/-- Replica `k`'s IP (`host(addrs[k-1])`). -/
-def replicaIp (_k : Nat) : GoString := go!"127.0.0.1"
-
 /-- Replica `k`'s peer/client address (`ServerAddrs()[k - 1]`, port `7500 + k`): what it
 registers with the master and what its peers and clients dial. -/
 def peerAddrOf (k : Nat) : GoString := serverAddrs.getD (k - 1) []
-
-/-- Replica `k`'s rpc address (`ip:(port + 1000)`, `serve`). -/
-def rpcAddrOf (k : Nat) : GoString := replicaIp k ++ go!":" ++ fmt.decimal (8500 + k)
-
-/-- The replicas' rpc addresses. -/
-def replicaRpcAddrs : List GoString := replicaNodes.map rpcAddrOf
 
 theorem replicaAddrs_eq : replicaAddrs = replicaNodes.map peerAddrOf := by decide
 

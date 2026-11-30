@@ -24,6 +24,7 @@ about the runs in which no file system call that can succeed fails. The specs ho
 -/
 module
 
+public import Perennial.GooseLang.Ext.Reflect.Specs
 public import GooseLang.Ext.IdIssue.Specs
 public import GooseLang.Ext.Fs.Ghost
 public import GooseLang.Ext.Fs.SemOk
@@ -31,6 +32,7 @@ public import GooseLang.Ext.Fs.Adequacy
 public import GooseLang.Ext.Fs.NoIoErr
 public import GooseLang.Ext.Fs.NoMapLockErr
 public import Proof.go_etcd_io.etcd.server.v3.storage.backend.InvBbolt
+public import Spec.go_etcd_io.bbolt.CrashPremise
 
 @[expose] public section
 
@@ -42,8 +44,9 @@ namespace EtcdGrove
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode
 
 /-- **The etcd examples' extensions**: the request ids' issue record (`idutil`'s `Generator.Next`)
-and the Linux file extension (`fileutil`'s package initializer). -/
-@[reducible] def etcdFsExts : GooseExts := ⟨[idIssueExt, Fs.fsExt]⟩
+and the Linux file extension (`fileutil`'s package initializer). Last, Go's reflection (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls), as for every Go program. -/
+@[reducible] def etcdFsExts : GooseExts := ⟨[idIssueExt, Fs.fsExt, reflectExt]⟩
 
 attribute [local instance] etcdFsExts
 
@@ -57,29 +60,45 @@ fail" premise), which bbolt's error-free `Open` and `Close` need (the backend's 
 `FsNoErrAll`). -/
 abbrev etcdSQ : Fs.StepPrem := Fs.StepPrem.and (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)
 
-/-- The file extension's semantics here: its steps restricted by `etcdSQ`, its crashes not (the
-programs do not crash). Until S3e the extension's own (`Fs.fs_semantics`, no premise). -/
-@[reducible] def etcdFsSem : ExtSemantics Fs.fsExt := Fs.fsSemWithS etcdSQ (fun _ _ => True)
+/-- `etcdFsSem`'s crash premise. (C★, 2026-11-29) **bbolt's crash premise for the files named `db`**
+(`bbolt.BoltCrashDb`: a meta page of such a file that validates after a crash is not torn; trusted, a property of
+etcd's programs, see its docstring and `notes/axiom-review/cstar-independent.md`). Until then none (`True`). The
+WAL's `W1` joins it as a conjunct once its restatement lands (D6 Q2; branch `etcd-safe-crash-w1/2026-11-27`).
+Satisfiable at every crash (`etcdCQ_exists`). **Guard (C★ review F4):** `BoltCrashDb`'s scope is a property of
+the programs run under `etcdFsSem`: a program run under it must name no file `db` but bbolt's database opened
+writable and syncing, or a file synced before it is renamed onto `db`. True of every program under it today
+(`mvccfull`'s files are `*-N.db`); a new program under `etcdFsSem` must be checked against it. -/
+abbrev etcdCQ : Fs.OsState → Fs.OsState → Prop := fun st st' => bbolt.BoltCrashDb st st'
+
+/-- **`etcdCQ` is never vacuous at a crash** (C★'s F3): from every reachable state with a machine crash, some
+crash satisfies it (`bbolt.boltCrashDb_exists`, through `Tests.durCrash`). -/
+theorem etcdCQ_exists {st st' : Fs.OsState} (hok : Fs.Tests.CacheOk st) (hc : Fs.MachineCrash st st') :
+    ∃ st'', Fs.OsCrash st st'' ∧ etcdCQ st st'' :=
+  bbolt.boltCrashDb_exists hok hc
+
+/-- The file extension's semantics here: its steps restricted by `etcdSQ`, its crashes by `etcdCQ` (C★,
+2026-11-29; until then not restricted). Until S3e the extension's own (`Fs.fs_semantics`, no premise). -/
+@[reducible] def etcdFsSem : ExtSemantics Fs.fsExt := Fs.fsSemWithS etcdSQ etcdCQ
 
 /-- Their semantics: the request ids' issue record's, and the file extension's under `etcdSQ`
 (`etcdFsSem`; until S3e `Fs.fs_semantics`, every step of the model, with no premise on the
 environment). -/
-@[reducible] def etcdFsExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, etcdFsSem, ⟨⟩)⟩
+@[reducible] def etcdFsExtsSemantics : GooseSemantics := ⟨(idIssue_semantics, etcdFsSem, reflect_semantics, ⟨⟩)⟩
 
 /-- The model's facts hold of the restricted semantics (`etcdSQ` keeps steps). -/
 theorem etcdFsSemOk : letI := etcdFsSem; Fs.FsSemOk :=
-  Fs.fsSemWithS_ok etcdSQ (fun _ _ => True) (Fs.noIoErr_noMapLockErr_keeps allIo allIo)
+  Fs.fsSemWithS_ok etcdSQ etcdCQ (Fs.noIoErr_noMapLockErr_keeps allIo allIo)
 
 /-- The restricted semantics' file system does not fail (`backend.FsNoErrAll`, at `allIo`). -/
 theorem etcdFsNoErr : letI := etcdFsSem; backend.FsNoErrAll := by
   letI := etcdFsSem
-  haveI : Fs.FsStepSat etcdSQ := Fs.fsSemWithS_sat etcdSQ (fun _ _ => True)
+  haveI : Fs.FsStepSat etcdSQ := Fs.fsSemWithS_sat etcdSQ etcdCQ
   exact ⟨⟨allIo, fun _ _ => trivial, fun _ => trivial,
     Fs.fsStepSat_and_left (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo),
     Fs.fsStepSat_and_right (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)⟩⟩
 
 /-- Their ghost state: each extension's own. -/
-@[reducible] def etcdFsExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, ⟨⟩)⟩
+@[reducible] def etcdFsExtsInterp : GooseInterp := ⟨(idIssue_interp, Fs.fs_interp, reflect_interp, ⟨⟩)⟩
 
 attribute [local instance] etcdFsExtsSemantics etcdFsExtsInterp etcdFsSem
 
@@ -96,21 +115,28 @@ theorem etcdFsExts_hasFs : letI := etcdFsSem; HasExt Fs.fsExt where
   sem_eq := rfl
   interp_eq := rfl
 
+/-- The programs have Go's reflection extension (`reflectExt`, stateless: it steps only on
+`internal/reflectcore`'s primitive calls; by computation). -/
+theorem etcdFsExts_hasReflect : HasExt reflectExt where
+  registered := rfl
+  sem_eq := rfl
+  interp_eq := rfl
+
 /-- Every step of the restricted semantics has no I/O error (`etcdSQ`'s first half: what the WAL's
 no-error specs use). -/
 theorem etcdFsExts_sat : Fs.FsStepSat (Fs.NoIoErr allIo) (S := etcdFsSem) :=
   letI := etcdFsSem
-  haveI : Fs.FsStepSat etcdSQ := Fs.fsSemWithS_sat etcdSQ (fun _ _ => True)
+  haveI : Fs.FsStepSat etcdSQ := Fs.fsSemWithS_sat etcdSQ etcdCQ
   Fs.fsStepSat_and_left (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)
 
 /-- Every step of the restricted semantics has no lock or mapping error (`etcdSQ`'s second half: what the
 WAL's area carries for `cut`'s lock, `WalA.satL`; wal-fsfix2). -/
 theorem etcdFsExts_satL : Fs.FsStepSat (Fs.NoMapLockErr allIo) (S := etcdFsSem) :=
   letI := etcdFsSem
-  haveI : Fs.FsStepSat etcdSQ := Fs.fsSemWithS_sat etcdSQ (fun _ _ => True)
+  haveI : Fs.FsStepSat etcdSQ := Fs.fsSemWithS_sat etcdSQ etcdCQ
   Fs.fsStepSat_and_right (Fs.NoIoErr allIo) (Fs.NoMapLockErr allIo)
 
-attribute [local instance] etcdFsExts_hasFs etcdFsSemOk
+attribute [local instance] etcdFsExts_hasFs etcdFsSemOk etcdFsExts_hasReflect
 
 section start
 variable [GoGlobalContext] {GF : BundledGFunctors}

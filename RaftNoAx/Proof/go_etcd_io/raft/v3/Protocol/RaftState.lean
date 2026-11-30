@@ -36,18 +36,14 @@ structure RaftState where
   base : entryID
   /-- consecutive from `base.index + 1` -/
   ents : List EntryM
-  /-- the commit index of the last batch entered -/
+  /-- the commit index of the last batch entered (2026-11-02 to 2026-11-29, #64: also `wcommit`, the
+  commit of the last batch that wrote entries, the lowest commit a restart could present; since the
+  campaign guard of the upstream stale-configuration fix a restart may present any commit from the
+  base, `notes/decisions.md`, "A restart at any commit") -/
   commit : w64
-  /-- (2026-11-02, durability stage II (p)) the commit index of the last entered batch that wrote
-  entries or a snapshot (`RaftState.next`): the lowest commit a restart may present
-  (`StorageHolds`). The log it wrote had at most one conf-change entry above it (`ConfI1`, raft's
-  I1 at the cut), and no later batch changed the log; a commit below it is unsafe (a node
-  restarted there may count a conf change as pending that a later one superseded:
-  `notes/decisions.md`, "The restart's lowest commit: `wcommit`"). -/
-  wcommit : w64
 
 /-- A node that has never stored anything. -/
-def RaftState.init : RaftState := ⟨W64 0, W64 0, entryID.mk (W64 0) (W64 0), [], W64 0, W64 0⟩
+def RaftState.init : RaftState := ⟨W64 0, W64 0, entryID.mk (W64 0) (W64 0), [], W64 0⟩
 
 /-- The last index of the stored log. -/
 def RaftState.last (S : RaftState) : Nat := uint.nat S.base.index' + S.ents.length
@@ -62,33 +58,86 @@ def appendEnts (b : entryID) (es : List EntryM) (ents : List EntryM) : List Entr
       plogTruncateAppend b es (ents.drop (uint.Z b.index' + 1 - uint.Z e0.Index').toNat)
 
 /-- A batch's effect: a snapshot (if any) makes its id the base and drops the entries; the hard
-state's term, vote and commit; the entries as `MemoryStorage.Append` puts them; (2026-11-02, stage
-II (p)) `wcommit` the batch's commit if it wrote entries or a snapshot, else kept. -/
+state's term, vote and commit; the entries as `MemoryStorage.Append` puts them. -/
 def RaftState.next (S : RaftState) (term vote commit : w64) (snap : Option SnapshotM)
     (es : List EntryM) : RaftState :=
   let S1 : RaftState := match snap with
     | some sn => { S with base := entryID.mk sn.Metadata'.Term' sn.Metadata'.Index', ents := [] }
     | none => S
-  let wc : w64 := if snap.isSome || !es.isEmpty then commit else S.wcommit
   { S1 with
-    term := term, vote := vote, commit := commit, ents := appendEnts S1.base S1.ents es,
-    wcommit := wc }
+    term := term, vote := vote, commit := commit, ents := appendEnts S1.base S1.ents es }
 
-/-- (2026-11-02, stage II (p)) A batch either moves `wcommit` to its commit, or writes nothing:
-`wcommit`, the base and the entries kept. -/
-theorem RaftState.next_wcommit (S : RaftState) (term vote commit : w64) (snap : Option SnapshotM)
-    (es : List EntryM) :
-    (S.next term vote commit snap es).wcommit = commit ∨
-    ((S.next term vote commit snap es).wcommit = S.wcommit ∧
-      (S.next term vote commit snap es).base = S.base ∧
-      (S.next term vote commit snap es).ents = S.ents) := by
-  unfold RaftState.next
-  cases snap with
-  | some sn => left; rfl
+
+/-- (2026-11-29, #66 landing point A) **A batch cut part way, its term and vote not written**: `S`
+with the batch's snapshot `snap` (if any) installed and its first `k` entries `es.take k` appended
+(as `MemoryStorage.Append` puts them), the term and vote `S`'s. The commit index: the snapshot's
+index after a snapshot (every entry to it is committed: raft's restart raises its commit there, the
+fork's fix 2), else `S`'s, capped below the first new entry (an entry the batch overwrites is not
+committed). With no snapshot and `k = 0`, `S` itself. What a durable client's storage holds when it
+writes a `Ready` as several durable writes (snapshot, then entries, then the hard state) and crashes
+between them, for a batch that keeps the term and the vote (`CutOk`). -/
+def RaftState.cutAt (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    RaftState :=
+  match snap with
+  | some sn =>
+    { S with base := entryID.mk sn.Metadata'.Term' sn.Metadata'.Index',
+             ents := appendEnts (entryID.mk sn.Metadata'.Term' sn.Metadata'.Index') [] (es.take k),
+             commit := sn.Metadata'.Index' }
   | none =>
-    cases es with
-    | cons e es => left; rfl
-    | nil => right; exact ⟨rfl, rfl, rfl⟩
+    if k = 0 then S else
+    { S with ents := appendEnts S.base S.ents (es.take k),
+             commit := match es.head? with
+               | some e0 => if uint.Z S.commit < uint.Z e0.Index' then S.commit
+                            else e0.Index' - W64 1
+               | none => S.commit }
+
+/-- (2026-11-29, #66 landing point A) **Where a batch may be cut** (`RaftState.cutAt S snap es k`):
+part way through its entries (`k < es.length`, or none of them); without a snapshot, the first new
+entry above the base, at most one past the log, and not already in it (raft appends a `Ready`'s
+entries at the log's end or at a conflict); with one, its index above the base and not in the log
+with its term (raft restores a snapshot only when the log does not hold it). The cut states' durable
+invariants (`durPers_cut`) rest on these: an entry the batch keeps of the stored log, or the
+conflict below every position the cut drops. -/
+def CutOk (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) : Prop :=
+  (k = 0 ∨ k < es.length) ∧
+  match snap with
+  | none => k ≠ 0 → ∀ e0, es.head? = some e0 →
+      uint.Z S.base.index' < uint.Z e0.Index' ∧ uint.nat e0.Index' ≤ S.last + 1 ∧
+      plogTermAt S.base S.ents e0.Index' ≠ some e0.Term'
+  | some sn => uint.Z S.base.index' < uint.Z sn.Metadata'.Index' ∧
+      plogTermAt S.base S.ents sn.Metadata'.Index' ≠ some sn.Metadata'.Term'
+
+/-- (2026-11-30, #66/#67 S0) **A batch cut part way, its term and vote written** (#67's
+term-first order: the hard state's term and vote durable before the entries): the cut
+(`RaftState.cutAt`) with the batch's term `T` and vote `V`. -/
+def RaftState.cutAtTV (S : RaftState) (T V : w64) (snap : Option SnapshotM) (es : List EntryM)
+    (k : Nat) : RaftState :=
+  { S.cutAt snap es k with term := T, vote := V }
+
+theorem RaftState.cutAt_term (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    (S.cutAt snap es k).term = S.term := by
+  unfold RaftState.cutAt; split
+  · rfl
+  · split <;> rfl
+
+theorem RaftState.cutAt_vote (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    (S.cutAt snap es k).vote = S.vote := by
+  unfold RaftState.cutAt; split
+  · rfl
+  · split <;> rfl
+
+/-- At the state's own term and vote, the cut. -/
+theorem RaftState.cutAtTV_self (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    S.cutAtTV S.term S.vote snap es k = S.cutAt snap es k := by
+  unfold RaftState.cutAtTV
+  rw [← RaftState.cutAt_term S snap es k, ← RaftState.cutAt_vote S snap es k]
+
+/-- (2026-11-30, #66/#67 S0) **A term and vote past a durable state's**: the term not below it,
+and at its term the vote kept (or none before). A `Ready`'s hard state is past the durable state
+the batch is cut from (`readyEnterAt`'s internal fact: a node's term and vote never go back, and
+the durable state's are the node's when the last batch was cut, `PhsOk`). -/
+def DurTVLe (S : RaftState) (T V : w64) : Prop :=
+  uint.Z S.term ≤ uint.Z T ∧ (S.term = T → S.vote = W64 0 ∨ S.vote = V)
 
 /-- The stored entries above `b` (a base at or above `S.base`): what a storage restarted from
 `S` at the base `b` holds. -/

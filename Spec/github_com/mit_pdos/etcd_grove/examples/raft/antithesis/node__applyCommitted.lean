@@ -1,14 +1,11 @@
 /-
-Lean-first (no Rocq counterpart). #33 parity B1, specs first (`notes/antithesis-parity-design.md` §3;
-the vocabulary is `HarnessRun.lean`'s).
-`(*node).applyCommitted(by, ents)` of normal entries: none, nothing; otherwise the `apply` report
-(the handled message's `recv` first if pending), `switchConf` of each (a normal entry: nothing),
-and `applied` at the last one's index. (#33 parity B1, lead-approved 11-27) The `apply` report's
-receipts (`⧗ (es.length + 2)`) are the callee's: `entries`' and the steps' after `reportCause`.
+Lean-first (no Rocq counterpart). #33 parity B2 (`notes/antithesis-parity-design.md` §3.5, §4; the
+vocabulary is `HarnessDur.lean`'s): the spec of `(*node).applyCommitted(by, ents)`, `node.applyCommitted.specB2`.
+(Until 2026-11-28 it was in `SpecsB2.lean`, beside B1's spec of this file, removed with B1's proofs.)
 -/
 module
 
-public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessRun
+public import Proof.github_com.mit_pdos.etcd_grove.examples.raft.antithesis.HarnessDur
 
 @[expose] public section
 
@@ -31,20 +28,37 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.Assumptions]
 variable [check_sem : github_com.mit_pdos.etcd_grove.examples.raft.antithesis.check.Assumptions]
 
-/-- See the file header. -/
-abbrev node.applyCommitted.spec : Prop :=
-  ∀ (c : Loc) (γ : AntNames) (n : Loc) (j : Fin γ.R.N) (by_ : GoString) (sl : GoSlice) (dq : DFrac)
-    (els : List Loc) (es : List EntryM) (a : w64) (cl : Loc) (o : Option AntCheck.Event) (Q : IProp GF), AllNormal es →
+/-- **`(*node).applyCommitted(by, ents)` under B2**: nothing for no entries; otherwise `reportCause` and
+`emit(apply)`, each of which may kill (`causeStep`, then `emitStep`), the updates asked for only where
+they record; the caller's state given back: `Q₀` (nothing recorded), `Q₁` (the cause only), `Q₂` (both);
+`n.applied` set and the cause cell cleared either way. -/
+abbrev node.applyCommitted.specB2 : Prop :=
+  ∀ (c : Loc) (γ : AntNamesB2) (n : Loc) (j : Fin γ.R.N) (by_ : GoString) (sl : GoSlice) (dq : DFrac)
+    (els : List Loc) (es : List EntryM) (a : w64) (cl : Loc) (o : Option AntCheck.Event)
+    (Q₀ Q₁ Q₂ : IProp GF) (dead : Bool) (fuse : w64), AllNormal es →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.raft.antithesis ∗
-      antCluster c γ ∗ nodeRO c γ n j ∗ emitOk n ∗ sl ↦*{dq} els ∗ ([∗list] p;e ∈ els;es, entRO p e) ∗
+      antClusterB2 c γ ∗ nodeROB2 c γ n j ∗ killOwn n dead fuse ∗ sl ↦*{dq} els ∗
+      ([∗list] p;e ∈ els;es, entRO p e) ∗
       n.[H.node, go!"applied"] ↦ a ∗ n.[H.node, go!"cause"] ↦ cl ∗ pendingCause cl o ∗
-      reports γ.strm ((if es = [] then [] else o.toList).map (atNode (AntSim.nameOf (AntSim.nodeId j))))
-        (if es = [] then Q else
-          iprop(⧗ (es.length + 2) -∗ reports γ.strm [atNode (AntSim.nameOf (AntSim.nodeId j)) (applyEvM by_ es)] Q)) }}
+      (if es = [] then Q₀ else
+        if (causeStep o dead fuse).1 then
+          reports γ.strm (o.toList.map (atNode (AntSim.nameOf (AntSim.nodeId j))))
+            (if (emitStep (causeStep o dead fuse).2.1 (causeStep o dead fuse).2.2).1 then
+              iprop(⧗ (es.length + 2) -∗
+                reports γ.strm [atNode (AntSim.nameOf (AntSim.nodeId j)) (applyEvM by_ es)] Q₂)
+            else Q₁)
+        else Q₀) }}
     (App (App (Val (n @!! go.GoType.PointerType github_com.mit_pdos.etcd_grove.examples.raft.antithesis.node.ty @!! go!"applyCommitted")) (Val #by_)) (Val #sl))
-  {{ RET #(); emitOk n ∗ sl ↦*{dq} els ∗ ([∗list] p;e ∈ els;es, entRO p e) ∗
-      (if es = [] then n.[H.node, go!"applied"] ↦ a ∗ n.[H.node, go!"cause"] ↦ cl ∗ pendingCause cl o
-       else n.[H.node, go!"applied"] ↦ (es.getLast?.map (·.Index')).getD a ∗ n.[H.node, go!"cause"] ↦ null) ∗ Q }}
+  {{ RET #(); sl ↦*{dq} els ∗ ([∗list] p;e ∈ els;es, entRO p e) ∗
+      (if es = [] then killOwn n dead fuse ∗ n.[H.node, go!"applied"] ↦ a ∗ n.[H.node, go!"cause"] ↦ cl ∗
+          pendingCause cl o ∗ Q₀
+       else
+        killOwn n (emitStep (causeStep o dead fuse).2.1 (causeStep o dead fuse).2.2).2.1
+            (emitStep (causeStep o dead fuse).2.1 (causeStep o dead fuse).2.2).2.2 ∗
+          n.[H.node, go!"applied"] ↦ (es.getLast?.map (·.Index')).getD a ∗ n.[H.node, go!"cause"] ↦ null ∗
+          (if (causeStep o dead fuse).1 then
+            (if (emitStep (causeStep o dead fuse).2.1 (causeStep o dead fuse).2.2).1 then Q₂ else Q₁)
+          else Q₀)) }}
 
 end spec
 

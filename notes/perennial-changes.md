@@ -17,6 +17,76 @@ Perennial pin at the start: `a39a3d14c` (Perennial's `lean` head on 2026-10-22).
 
 ## Open
 
+### `convert_underlying` lifted conversions to interface types (2026-11-29, #638 item 2b; etcd-grove#65)
+
+- **Limitation.** `CoreSemantics.convert_underlying` lifted any `under`-tagged `Convert` step at the underlying
+  types to a named type, including `convert_to_interface`'s at `U`, whose own rule at the named `N` keeps `N` as
+  the dynamic type: `any(N(x))` was both `mkOk N x` and `mkOk U x`, so `[go.Semantics]` proved `False` (at
+  `channel.Channel T`).
+- **Change.** Perennial `fix-2b/2026-11-30` (`f5be43244`, on `fc87579a1`; approved by Upamanyu): `convert_underlying`
+  takes `[NotInterface to_under]`, with `NotInterface` instances for the predeclared types
+  (`Theory/PostLifting.lean`); regression test `Perennial/Tests/NamedToInterface.lean`. Here: four proofs follow the
+  global instances (`AlarmType__String`, `Event_EventType__StringPtr`, `EtcdServer__adjustTicks`: a local instance
+  and the `wp_auto` it enabled removed; `healthNotifier__startServe`: `notInterface_int32` off in its section).
+- **Tags are not a semantic restriction.** `IsGoStepPureDetTagged` (`⤳[t]`) only directs instance search, and
+  anyone may tag a step (`EtcdErrorCmp`, uuid's `slice_array_step_under` do). So every step rule must be valid
+  when a lifting rule (`*_underlying`) applies it at a named type; the #65 audit checked this, and
+  `convert_to_interface` was the one exception, now excluded by `NotInterface`. A new step rule must keep it so.
+- **Status.** Prepared and gated; coordinator-E lands the Perennial side.
+
+### `go.Semantics` proved `False`: `min`/`max` at every arity, builtins' `_underlying` equations (2026-11-29, mit-pdos/perennial#718, #719; etcd-grove#65)
+
+- **Limitation.** At Perennial `284d1037f`, `PredeclaredSemantics.min_unfold`/`max_unfold` held at every
+  arity although `min.impl t n`/`max.impl t n` are `LitPoison` unless `n = 2` (#718), and
+  `append_underlying`/`copy_underlying`/`clear_underlying`/`make{1,2}_underlying` equated a builtin at a
+  named slice (channel) type with the one at its underlying type although the slice rules' closures name
+  the type (#719). Each made the semantics classes prove `False`, so every theorem with a `[go.Semantics]`
+  premise held vacuously.
+- **Who needs it.** Every result here.
+- **Workaround here.** None (a soundness fix cannot be worked around).
+- **Proposed change.** Perennial branch `fix-718-719/2026-11-30` (`fc87579a1`; approved by Upamanyu):
+  `min_unfold`/`max_unfold` at two arguments only (`FuncUnfold min [t, t] (min.impl t 2)`); the
+  `append`/`copy`/`clear`/`make1`/`make2` `_underlying` equations deleted, `make1_map`/`make2_map` (and
+  `wp_map_make1`/`wp_map_make2`) at any `t` with `[t ↓u go.MapType k v]`; regression tests
+  `Perennial/Tests/{MinMaxArity,NamedSliceBuiltins}.lean` (the issues' proofs of `False` under
+  `fail_if_success`). This repository's uses rewritten on branch `perennial-718-719/2026-11-30`:
+  `type_args := [go.uint64, go.uint64]` (9 lines, k8s etcd3); the 19 `rw [go.make{1,2}_underlying, go.is_underlying …]`
+  lines deleted (`wp_map_make*` applies at the named map type).
+- **Status.** Prepared and gated, not landed. (`len`/`cap`/`delete`/`make3_underlying` remain; every rule
+  they lead to already takes `[t ↓u …]`, so they are candidates for deletion.)
+
+### `reflectExt` has no crash interpretation (2026-11-28, reflect-ext, branch `reflect-ext/2026-11-27`)
+
+- **Limitation.** Perennial's reflection extension (`GooseLang/Ext/Reflect/{Impl,Specs}.lean`, on its
+  branch `reflect-ext/2026-11-27`) gives `reflect_semantics`, `reflect_interp` and
+  `reflect_init_compat`, but no `ExtCrashInterp reflectExt`, which every closed list of extensions run
+  with crashes needs (`GooseCrashInterp`'s tuple).
+- **Who needs it.** Every crash-adequacy list here (`fsExts`, `osFsExts`, `netExts`, `kvraftExts`,
+  `kvraftUdpExts` and their `...With Q` variants), now that each has `reflectExt`.
+- **Workaround here.** `GooseLang/Ext/Reflect/CrashInterp.lean`'s `reflect_crash_interp`: `crashStart`
+  is `emp`, the ghost state (none) stays none. Untrusted.
+- **Proposed change.** The same instance in Perennial's `Ext/Reflect/Specs.lean` (or beside
+  `CrashAdequacy.lean`), on the reflect-ext branch; then this module goes.
+- **Status.** Done (2026-11-29): Perennial `284d1037f` (mit-pdos/perennial#717) has it, in
+  `Perennial/GooseLang/Ext/Reflect/CrashInterp.lean` (not `Specs.lean`, which is in `CrashAdequacy`'s
+  import closure); the local module is gone.
+
+### Thread ids separate from thread tokens (2026-11-28, Antithesis parity B2; mit-pdos/perennial#716)
+
+- **Limitation.** `sync.tokJoin` bounds a WaitGroup's `int32` counter by the thread tokens in its slots. A goroutine
+  that keeps a whole `threadTok` of its own (it forks) runs on a lent slot, and the `Add` law (`lendLawCtr`) bounds
+  `n` deposited tokens plus `b` receipts knowing only `n < threadBound`: a client with K lent slots needs
+  `threadBound + K ≤ 2^31`, although in Go the counter is at most the live threads (each running lent-slot goroutine
+  is charged twice, its token and its slot). No sound `tokJoin`-only fix: tokens and receipts are both created at
+  every fork; `tokJoinL` halves the bound for clients that fork further.
+- **Who needs it.** `raft_antithesis_robust_durable` (etcd-grove#33, B2): `antThreadBound = 2^31 - 5` for the
+  harness's (at most 5) node goroutines on lent `nodesWg` slots (`RunClusterLendB2.lean`, `slotLendLaw`).
+- **Workaround here.** The lowered bound, stated in the theorem's docstring (approved by Upamanyu 2026-11-28).
+- **Proposed fix.** A `threadId` per thread, separate from its token: minted at `fork` from a stock of
+  `threadBound - 1`, returned at exit (`threadIds b ⊢ b < threadBound`); a join variant whose slots hold ids (the
+  adder swaps its id for the child's at `go`). Core program logic (fork/exit rules, thread fuel, adequacy; proved,
+  not trusted); the old rules as corollaries. Upamanyu's call; nobody on it.
+
 ### `context.WithCancel`'s `cancel` does not say `Err()` returns `Canceled` (2026-11-24, grpc-trusted-T, T4)
 
 - **Limitation.** Perennial's `context.WithCancel.spec` gives the cancel function's post `ContextClosed γ'`
@@ -619,7 +689,10 @@ trusted-model change, for the user). Proposed: `time.Until.spec` beside `Since`'
 - **Workaround here.** The axioms above.
 - **Proposed.** Not designed. A semantics of unsafe and reflect is adequate for etcd only if
   every snippet is provably panic-free from it.
-- **Status.** Requirements only.
+- **Status.** Requirements only. (2026-11-24, branch `specreq-reflect-cov/2026-11-24`) The reflect
+  snippets now cover every reflection use pattern of the verified code and the libraries it reaches
+  (22 files, `examples/specreq/reflect/doc.go`'s table; the unsafe-dependent ones in `unsafedep.go`),
+  translated by goose project `specreq-reflect`, for the reflection semantics being designed.
 
 ### Adequacy's thread bound is about every execution, so it caps the step count: landed, in the pin since `c44b74871` (2026-11-19, the closed theorems' step bounds; the distributed form since `1b144292b`, 2026-11-20)
 
@@ -909,6 +982,21 @@ rebuilds everything; no bump of its own).
   `filepathlite.IsAbs.spec` is proved (`Proof/internal/filepathlite/IsAbs.lean`) over the callee spec
   `stringslite.HasPrefix.spec` (`Spec/internal/stringslite/HasPrefix.lean`, a hypothesis with Perennial's
   statement), which goes once the pin reaches the branch.
+
+### `bytes.HasPrefix` without a body (2026-11-30, branch `row3-marker-impl-wip/2026-11-30`)
+
+- **Missing.** Perennial translates `bytes` with `HasPrefix` names-only. The WAL's `UnmarshalSnapDrop`
+  (R3-38, wal.go:1000 at the fork's `fc5c79be4`) calls `bytes.HasPrefix(d, []byte(snapDropMagic))`.
+- **Workaround here.** `Spec/bytes/HasPrefix.lean` states `bytes.HasPrefix.spec` (`RET #(decide (ps <+: bs))`,
+  both slices only read), a callee hypothesis of `walRaftHsO_unmarshalDrop` and so of `walRaftHsO_own`
+  (`RaftModel/Laws.lean`); no axiom. The WAL's own proofs take `WalHsOwn` (its new field `unmarshalDrop`).
+- **Proposed.** Translate `bytes.HasPrefix` with its body (`len(s) >= len(prefix) && Equal(s[:len(prefix)],
+  prefix)`), proved over `bytes.Equal.spec`, as `stringslite.HasPrefix` was; then the hypothesis goes.
+- **Status.** Resolved (2026-11-30, Perennial `d76fe0fd5`, pinned by `a93a3c9c28`): `bytes.HasPrefix` translated
+  with its body and linked as `bytes.wp_HasPrefix` (`Perennial.Proof.bytes.Link`), with the same statement
+  (`Perennial.Spec.bytes.HasPrefix`). `Spec/bytes/HasPrefix.lean` is gone; the tester's `Adequacy.lean`
+  passes `bytes.wp_HasPrefix` to `walRaftHsO_own`, and `tMain_linked`/`etcd_wal_crash_safety_bounded` no
+  longer take the hypothesis.
 
 ### `append` does not model `growslice`'s `maxAlloc` limit (2026-11-14, branch `wal-small14`)
 
@@ -4908,6 +4996,24 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   `internal.strconv.parseInt_fmtInt10_0`. Here `Atoi_dec` is proved from it (`Proof/strconv/Atoi_dec.lean`), once
   the pin includes it.
 
+## A struct of comparable fields is not a safe map key without a hand proof (2026-11-28, K9-10)
+
+- **Limitation.** `SafeMapKey key_type k` (`Perennial/Golang/Theory/Map.lean`) has one generic
+  instance, `safeMapKey_of_go_eq`, which needs `⟦GoOp GoEquals key_type, (#k, #k')⟧ ⤳ #(decide (k = k'))`
+  as one step. A struct's `==` is `go_eq_struct` (`Defn/PostLang.lean`), a chain of `if`s over its
+  fields, so no struct key gets the instance: each proof here steps the fields by hand
+  (`ikey_safeMapKey`, `ckey_safeMapKey` in `etcd3/SharedDefs.lean`, 3 and 4 fields). K9's `stepIdx` keys
+  its memo by `wkey`, whose `Input` has 33 fields, one an `Obj` of 8.
+- **Workaround.** `split_field_eq` (`Proof/.../k8s/etcd3/WMemo.lean`): a tactic that splits on the
+  first field comparison `decide (a = b)` left in the goal and rewrites it; `wkey_safeMapKey` is
+  `wp_pures; repeat' (split_field_eq <;> try wp_pures)`, closed by the structures' `ext` lemmas.
+  No axiom, no trusted text.
+- **Proposed change.** A generic instance in `Theory/Map.lean`: for a struct type whose Lean record
+  has a `TypeRepr`, every field strictly comparable (`IsStrictlyComparable`, or recursively a struct
+  of such fields), `GoEquals` on it is a `PureWp` to `#(decide (k = k'))` (induction over
+  `fds_unsealed` with the field getters), so that `safeMapKey_of_go_eq` (or a `PureWp` variant of it)
+  applies to every such key, generated structs included. Independent of this proof; to be designed and
+  reviewed in Perennial.
 ## 2026-11-28: `sync/atomic`'s Load/Store atomic updates as crash-token updates (hraft_robust, #48)
 
 - **Limitation.** `sync.atomic`'s `LoadUint64`/`StoreUint64` specs take a plain atomic update (`|={⊤,∅}=>`), so a
@@ -4918,4 +5024,26 @@ the hypotheses `h_Cut`/`h_TrimLeft` are deleted.
   impls with `wp_atomic_nc` (no axiom).
 - **Proposed change.** The atomic specs' atomic updates become `ncfupd`s, as the channel specs' already are
   (`ChanAuBase`): a plain update is one (`ncfupd_of_fupd`), so existing clients are unaffected.
+- **Status.** Not yet proposed.
+
+## Slice literals of expressions (2026-11-28, hraft deployment value, helper A)
+
+- **Limitation.** Perennial's `pure_wp_array_lit` and `wp_slice_literal`/`wp_slice_literal_nonnull` step a
+  slice literal only when its elements are values, or a list of values fixed before it runs. A literal
+  whose elements are expressions (struct literals, inner slice literals: a deployment's
+  `[]Member{{RPC: …, Conf: …}, …}`) needs its elements chosen as it evaluates.
+- **Who needs it.** The deployment literals of the examples' top-level theorems: etcd/dist's
+  (`Proof/github_com/mit_pdos/etcd_grove/examples/etcd/dist/DeploymentLit.lean`) and the hraft kit's
+  (`Dsverify/Proof/github_com/hashicorp/raft/examples/hraftnet/DeploymentLit.lean`).
+- **Workaround.** `Proof/SliceLit.lean` (imports only Perennial; moved unchanged out of etcd/dist's
+  `DeploymentLit.lean`): `arrayLitKEe`, `arrayLiteralSize_unkeyed`, `wp_arrayLit_exprs_set_val`,
+  `wp_arrayLit_exprs_set`, `wp_arrayLit_exprs_fold`, `wp_slice_literal_exprs_ex` (etcd/dist's
+  `wp_slice_literal_ex`, renamed: the tcb report loads the Dsverify part's roots together, and raxos's
+  copy declares `Perennial.wp_slice_literal_ex`), `wp_sliceLit_exprs`, and the
+  helpers `bigSepL2_ownSlice_persist`, `bigSepL2_eq_map`. No axiom. Similar local copies:
+  `Dsverify/Proof/raxos/Proxy/SliceLit.lean`, `Proof/.../mvccfull/SliceLiteralEx.lean` and raft's
+  `LemmasEnts.lean` each prove a `wp_slice_literal_ex`.
+- **Proposed change.** These lemmas in Perennial's `Golang/Theory/ArrayLit.lean`/`Slice.lean` (one
+  `wp_slice_literal_ex`, the copies here retired onto it), `bigSepL2_eq_map`/`bigSepL2_ownSlice_persist` with
+  the big-op and slice lemmas. Facts about GooseLang only; no model change.
 - **Status.** Not yet proposed.

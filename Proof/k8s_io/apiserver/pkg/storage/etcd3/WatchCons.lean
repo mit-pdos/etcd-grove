@@ -495,13 +495,7 @@ theorem clientWatchOk_ctxErr (cl : Loc) (γk : KVNames) (ctx : GoInterfaceOk)
     clientWatchOk (GF := GF) cl γk ∗ context.isContext ctx cs ⊢ ctxErrClient ctx cs := by
   iintro ⟨#Hcw, #Hctx⟩
   iunfold clientWatchOk at Hcw
-  icases Hcw with ⟨%w, %V, -, #Hw, -⟩
-  iunfold client.isClientWatcher at Hw
-  icases Hw with ⟨%cs', %vs, -, -, -, -, -, -, -, Hsf, -⟩
-  iunfold client.watchSrvFacts at Hsf
-  icases Hsf with ⟨-, Hcf⟩
-  iunfold client.watchConnFacts at Hcf
-  icases Hcf with ⟨-, -, -, -, -, -, #Hca, -, -⟩
+  icases Hcw with ⟨%w, -, -, #Hca⟩
   iunfold client.ctxErrClientAllW at Hca
   iapply Hca $$ Hctx
 

@@ -140,27 +140,44 @@ start, the start below `maxIndex` and the entries' indices below it too (raft's 
 `MemoryStorage.Append`'s premise; 2026-11-01, openStorage's proof: was `≤`, which let the last index
 be `maxIndex` itself, past what `fits` lets the log reach), the snapshot and the commit index
 within the log, the snapshot's term the entry's there (`KdSnapTermOk`); and the bytes decode back
-(`StorWf`). -/
+(`StorWf`). (2026-11-29, #66) The commit index may be below the log's start (a split `Ready`'s
+snapshot written apart from its hard state, `split.go`'s write 1; raft raises it to the start at the
+restart), and the snapshot is at most the restart commit, the larger of the two (what every file
+`run` writes keeps, and the freeze point raft's `restartStorage` takes); until then the start at
+most the commit index. -/
 def KdFileOk (f : StorFile) : Prop :=
   StorWf f ∧ uint.Z f.prev < 2 ^ 61 ∧ (f.ents.length : Int) < 2 ^ 61 - uint.Z f.prev ∧
   (∀ (i : Nat) (e : EntryM), f.ents[i]? = some e → uint.nat e.Index' = uint.nat f.prev + 1 + i) ∧
   uint.Z f.prev ≤ uint.Z f.snap.Metadata'.Index' ∧
   uint.nat f.snap.Metadata'.Index' ≤ uint.nat f.prev + f.ents.length ∧
-  uint.Z f.prev ≤ uint.Z f.hs.Commit' ∧ uint.nat f.hs.Commit' ≤ uint.nat f.prev + f.ents.length ∧
+  uint.nat f.snap.Metadata'.Index' ≤ max (uint.nat f.prev) (uint.nat f.hs.Commit') ∧
+  uint.nat f.hs.Commit' ≤ uint.nat f.prev + f.ents.length ∧
   KdSnapTermOk f
+
+/-- (2026-11-29, #66) **A hard state below another**: the same term and vote, a commit index at most
+the other's (the image's hard state below the driver's: after a restart raft starts at the stored
+commit raised to the log's start, `StorContents.rhs`, while the image keeps the stored one). -/
+def KdHsLe (h c : HardStateM) : Prop :=
+  h.Term' = c.Term' ∧ h.Vote' = c.Vote' ∧ uint.nat h.Commit' ≤ uint.nat c.Commit'
+
+/-- (2026-11-29, #66) **The image `M` at the driver's hard state `c`** (`kdDmuInv`'s `cm`): its hard
+state below `c` (`KdHsLe`), its log's start at most `c`'s commit index, which is at most the larger of
+the image's start and commit index (the restart commit, `StorContents.rcommit`, where raft restarts
+from the image's file). -/
+def KdImgC (M : StorFile) (c : HardStateM) : Prop :=
+  KdHsLe M.hs c ∧ uint.nat M.prev ≤ uint.nat c.Commit' ∧
+    uint.nat c.Commit' ≤ max (uint.nat M.prev) (uint.nat M.hs.Commit')
 
 /-- The file's bytes (`durable.Write(file, string(encode()))`). -/
 def kdFileVal (o : Option StorFile) : Option GoString := o.map encStor
 
-/-- **The pending batch** of an incarnation's `dmu` (see the file header). -/
+/-- **The pending batch** of an incarnation's `dmu` (see the file header). (2026-11-29, #66: only
+`idle`. All of a `Ready`'s writes are in one hold of `dmu`, `saveReady`'s, so no batch is pending
+while `dmu` is free; until then also `waiting`, a cut batch recorded for `persist`, and `fired`, one
+another writer's `persist` entered.) -/
 inductive KdPhase where
   /-- nothing pending: the storage holds the file's durable state -/
   | idle
-  /-- a cut batch, from the driver state `st` to `st'` with messages `ms`, not entered yet; its
-  results saved at `γb` (what `run` gets back) -/
-  | waiting (st st' : NodeDriverState) (ms : List QMsg) (γb : GName)
-  /-- a batch entered by another writer's `persist`, its results (saved at `γb`) left for `run` -/
-  | fired (γb : GName)
 
 end pure
 
@@ -320,6 +337,31 @@ def kdBatchRes (γ : KdNames) (id : w64) (n : NodeH) (st' : NodeDriverState) (ms
     IProp GF :=
   iprop(nodeDriver n γ.r.cluster kdRaftN st' ∗ readyMsgs γ.r.cluster kdRaftN id ms)
 
+/-- (2026-11-29, #66) **What a durable write does to a pending batch** at its write point: it
+completes it (`live`: the batch is entered, `readyEnterAt_live`) or moves the durable state to a
+later cut `wp'` (`cut`: `readyEnterAt_cut`). -/
+inductive KdMove where
+  | live
+  | cut (wp' : WritePt)
+
+/-- The durable state a move goes to. -/
+def kdMoveTo (st st' : NodeDriverState) : KdMove → RaftState
+  | .live => st'.durable
+  | .cut wp' => st.cutState st' wp'
+
+/-- What a move from write point `wp` needs: nothing to complete the batch; a cut where the batch
+may be cut, at or past `wp`. -/
+def kdMoveOk (st st' : NodeDriverState) (wp : WritePt) : KdMove → Prop
+  | .live => True
+  | .cut wp' => st.CutOkAt st' wp' ∧ wp.le wp'
+
+/-- What the writer gets back after a move: the batch's results (`live`), or the batch at the new
+write point (`cut`). -/
+def kdMoveRes (γ : KdNames) (id : w64) (n : NodeH) (st st' : NodeDriverState) (ms : List QMsg) :
+    KdMove → IProp GF
+  | .live => kdBatchRes γ id n st' ms
+  | .cut wp' => readyEnterAt n γ.r.cluster kdRaftN id st st' ms wp'
+
 /-- **The writer's value** (2026-11-22, decision C): the durable state, the file's client state
 (`durable`'s `DurSt`), and, during a write's window (between its rename and its sync), the name of the
 pending batch's results (`kdBatchRes`'s saved proposition), the durable state it enters, and the share
@@ -340,19 +382,22 @@ def kdWriter (fl : KdFileNames) (S : RaftState) (o : Option StorFile) : IProp GF
 storage's. -/
 def fileHolds (γ : KdNames) (S : RaftState) (v : Option GoString) : IProp GF :=
   iprop(∃ o : Option StorFile,
-    ⌜v = kdFileVal o ∧ (∀ f, o = some f → KdFileOk f) ∧ StorageHolds S (kdContents o)⌝ ∗
+    ⌜v = kdFileVal o ∧ (∀ f, o = some f → KdFileOk f) ∧ StorageHoldsTV S (kdContents o)⌝ ∗
     (∀ f, ⌜o = some f⌝ -∗ kdSnapCert γ f.snap))
 
-/-- **A pending batch's record** in the file's invariant, for the node `n` started from arm `x`: its
-*enter* from `S` to `S2` (`readyEnter`), the share `q` of `nodeRunning` that waits with it, and its
-results' saved proposition at `γb`: what raft's `readyCrashEnter` takes after a crash. -/
+/-- **A pending batch's record** in the file's invariant, for the node `n` started from arm `x`: the
+batch at its write point `wp` (`readyEnterAt`), whose durable state, the batch cut there, is `S`, and
+the move the write makes (`KdMove`) to `S2`, the share `q` of `nodeRunning` that waits with it, and the
+move's results' saved proposition at `γb` (`kdMoveRes`): what raft's `readyEnterAt_crash` (a
+completing write) or `readyEnterAt_crashCut` (a cut) takes after a crash. (2026-11-29, #66: until then
+the batch's *enter*, `readyEnter`, from `st.durable`, always completing.) -/
 def kdBatchRec (γ : KdNames) (id : w64) (x : CrashNames) (S S2 : RaftState) (q : Qp) (γb : GName)
     (n : NodeH) : IProp GF :=
-  iprop(∃ (st st' : NodeDriverState) (ms : List QMsg),
+  iprop(∃ (st st' : NodeDriverState) (ms : List QMsg) (wp : WritePt) (mv : KdMove),
     nodeArm n γ.r.cluster x ∗
-    readyEnter n γ.r.cluster kdRaftN id st st' ms ∗ nodeRunning n γ.r.cluster kdRaftN q ∗
-    savedPropOwn γb DFrac.discard (kdBatchRes γ id n st' ms) ∗
-    ⌜st.durable = S ∧ st'.durable = S2⌝)
+    readyEnterAt n γ.r.cluster kdRaftN id st st' ms wp ∗ nodeRunning n γ.r.cluster kdRaftN q ∗
+    savedPropOwn γb DFrac.discard (kdMoveRes γ id n st st' ms mv) ∗
+    ⌜st.cutState st' wp = S ∧ kdMoveTo st st' mv = S2 ∧ kdMoveOk st st' wp mv⌝)
 
 /-- **What replica `id`'s file holds** at the client state `s` and durable state `S`
 (see `kdFileInvK`): outside a write's window (`alt = none`) the file holds `S`; in it, the old contents
@@ -394,17 +439,10 @@ def kdFileName (dir : GoString) (id : w64) : GoString :=
 
 /-- **The pending batch's resources** (see the file header), at the file's durable state `S` and
 the storage's contents `M`, for the node `n` of replica `id`, `ph` the claim's variable. -/
-def kdPhaseInv (γ : KdNames) (id : w64) (n : NodeH) (ph : GName) (S : RaftState) (M : StorFile) :
+def kdPhaseInv (_γ : KdNames) (_id : w64) (_n : NodeH) (ph : GName) (S : RaftState) (M : StorFile) :
     KdPhase → IProp GF
   | .idle => iprop(ghostVar ph (1 : Qp).half ((none : Option GName), S) ∗
-      ⌜StorageHolds S (kdContents (some M))⌝)
-  | .waiting st st' ms γb => iprop(ghostVar ph (1 : Qp).half (some γb, st'.durable) ∗
-      savedPropOwn γb DFrac.discard (kdBatchRes γ id n st' ms) ∗
-      readyEnter n γ.r.cluster kdRaftN id st st' ms ∗
-      ⌜st.durable = S ∧ StorageHolds st'.durable (kdContents (some M))⌝)
-  | .fired γb => iprop(ghostVar ph (1 : Qp).half (some γb, S) ∗
-      (∃ R : IProp GF, savedPropOwn γb DFrac.discard R ∗ R) ∗
-      ⌜StorageHolds S (kdContents (some M))⌝)
+      ⌜StorageHoldsTV S (kdContents (some M))⌝)
 
 /-- **An incarnation's `dmu` lock invariant** (see the file header): replica `id`'s incarnation at
 `r`, its node `n`, its storage `st` (the `MemoryStorage` `ms`, names `γs`), whose image holds `M`
@@ -421,8 +459,10 @@ def kdDmuInv (γ : KdNames) (id : w64) (r : Loc) (n : NodeH) (st ms : Loc) (γs 
     "#Hfz" ∷ memLog γs (uint.nat M.prev + 1) DFrac.discard (M.ents.take (fz - uint.nat M.prev)) ∗
     "%Hfzc" ∷ ⌜fz ≤ uint.nat M.hs.Commit' ∨ fz ≤ uint.nat M.prev⌝ ∗
     "His" ∷ monoNatAuthOwn ph.is 1 (uint.nat M.snap.Metadata'.Index') ∗
-    -- (2026-11-01, stage II (j), G12) half of the image's hard state (`run` holds the other)
-    "Hcm" ∷ ghostVar ph.cm (1 : Qp).half M.hs ∗
+    -- (2026-11-01, stage II (j), G12) half of the driver's hard state `c` (`run` holds the other),
+    -- the image's below it (2026-11-29, #66: until then the image's own: after a restart raft's is
+    -- the stored one at a raised commit)
+    "Hcm" ∷ (∃ c : HardStateM, ghostVar ph.cm (1 : Qp).half c ∗ ⌜KdImgC M c⌝) ∗
     -- (2026-11-22, decision C) the file's handle and a share of its directory's call permission
     -- (`durable.Write`'s: one writer at a time)
     "Hdh" ∷ DurFs.durHandle ph.fl.γd ph.fl.df ph.fl.fR ∗
@@ -435,8 +475,11 @@ def kdDmuInv (γ : KdNames) (id : w64) (r : Loc) (n : NodeH) (st ms : Loc) (γs 
     -- with its own claim (three halves of `ph.ph`, with the phase's) (2026-11-01, G6)
     "Hlive" ∷ (∃ (S : RaftState) (o : Option StorFile) (pz : KdPhase),
       kdWriter ph.fl S o ∗ ⌜KdFileOk M⌝ ∗ kdSnapCert γ M.snap ∗
-      -- (2026-11-01, stage II (j), G12) the file's commit index at most the image's
-      ⌜∀ f, o = some f → uint.nat f.hs.Commit' ≤ uint.nat M.hs.Commit'⌝ ∗
+      -- (2026-11-01, stage II (j), G12) the file's commit index at most the image's; (2026-11-29,
+      -- #66) its log's start and snapshot too (the file is an earlier image)
+      ⌜∀ f, o = some f → StorWf f ∧ uint.nat f.hs.Commit' ≤ uint.nat M.hs.Commit' ∧
+        uint.nat f.prev ≤ uint.nat M.prev ∧
+        uint.nat f.snap.Metadata'.Index' ≤ uint.nat M.snap.Metadata'.Index'⌝ ∗
       kdPhaseInv γ id n ph.ph S M pz))
 
 /-- **Incarnation `r` of replica `id`** (persistent; kvreconf's `isReplica`): its id among the
@@ -531,7 +574,8 @@ def repStopper (γ : KdNames) (vs : List w64) (dir : GoString) (id : w64) (r : L
     handoffConsumer ρ.rd false ∗ handoffConsumer ρ.td false ∗ handoffConsumer ρ.sd false)
 
 /-- **What `run` starts with** (kvreconf's `runStart`): the node's driver as `RestartNode` leaves it
-(at the committed log `l` of the applied index raft starts at, the stored hard state, the durable
+(at the committed log `l` of the applied index raft starts at, a hard state `hd` the stored one `hs` is
+below (`KdHsLe`; 2026-11-29: until then the stored one), the durable
 state `S`, the follower's role, the storage's key), its configuration view at `(a, m)`, `run`'s half
 of the running token, the replicated state at the stored snapshot's prefix (of length `a`),
 `runDone`'s producer, `run`'s half of the image's hard state (the stored one: the term and vote
@@ -539,15 +583,17 @@ of `S`), the delivered log `l` at most `ap`, frozen above a known compaction poi
 image's frozen bound. -/
 def runStart (γ : KdNames) (id : w64) (r : Loc) (n : NodeH) (st : Loc) (ρ : KdRepNames) (l : List LogEntry)
     (hs : HardStateM) (S : RaftState) (ap : List LogEntry) (m : Membership) : IProp GF :=
-  iprop(∃ (csp mA : Loc) (A : GMap (List w8) (List w8)),
-    nodeDriver n γ.r.cluster kdRaftN ⟨kdStorIface st, l, hs, none, ρ.key, S, StateFollower⟩ ∗
+  iprop(∃ (csp mA : Loc) (A : GMap (List w8) (List w8)) (hd : HardStateM),
+    nodeDriver n γ.r.cluster kdRaftN ⟨kdStorIface st, l, hd, none, ρ.key, S, StateFollower⟩ ∗
     nodeConfig n γ.r.cluster kdRaftN ⟨ap.length, m⟩ ∗
     nodeRunning n γ.r.cluster kdRaftN (1 : Qp).half ∗
     repOwn γ r ap (W64 ap.length) csp m mA A ∗
     handoffProducer ρ.rd false ∗ ghostVar ρ.ph.ph (1 : Qp).half ((none : Option GName), S) ∗
-    -- (2026-11-01, stage II (j), G12) `run`'s half of the image's hard state, the stored one, whose
-    -- term and vote are the durable state's
-    ghostVar ρ.ph.cm (1 : Qp).half hs ∗ ⌜S.term = hs.Term' ∧ S.vote = hs.Vote'⌝ ∗
+    -- (2026-11-01, stage II (j), G12) `run`'s half of the driver's hard state `hd`; the stored one
+    -- `hs` (the image's, `run`'s argument) is below it, its term and vote the durable state's
+    -- (2026-11-29, #66: `hd` is the stored one with its commit raised to the log's start,
+    -- `StorContents.rhs`)
+    ghostVar ρ.ph.cm (1 : Qp).half hd ∗ ⌜KdHsLe hs hd⌝ ∗ ⌜S.term = hs.Term' ∧ S.vote = hs.Vote'⌝ ∗
     -- (2026-11-01, stage II (j), G18-G19) the delivered log `l` raft starts at: at most the
     -- replicated state (`Config.Applied` at most the snapshot's index), frozen in the `MemoryStorage`
     -- above a known compaction point, and at most the image's frozen bound

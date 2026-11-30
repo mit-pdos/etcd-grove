@@ -134,7 +134,12 @@ theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AE
       |==> etcdRangeSpecM on T E γr cid mid md o Φ Ψe := by
   intro md o Φ Ψe
   unfold etcdRangeSpecV etcdRangeSpecM etcdRangeSpecMW
-  iintro ⟨#HΨe, %Q, #Hq, Hk⟩
+  iintro ⟨HΨc, -, %Q, #Hq, Hf, Hk⟩
+  ihave %hq : ⌜Q = (fun _ => iprop(True)) ∨ o.base.serializable = false⌝ $$ [Hq]
+  · iunfold rangeUpdKV at Hq
+    icases Hq with (%h | ⟨%h, -⟩)
+    · ipureintro; exact Or.inl h
+    · ipureintro; exact Or.inr h
   imod (srvStart_free (GF := GF) E γr) with ⟨#Hc, #HF⟩
   imod (authPubLbM_zero (GF := GF) E.authMode) with #Hn
   imodintro
@@ -153,12 +158,18 @@ theorem etcdRangeSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.AE
       isplitr
       · ipureintro; exact h
       rw [kvReadAu_names γr.kv γk hk.1]; iexact Ha
-  isplitr
-  · iintro -; iexact HΨe
-  isplitr
+  isplitl [HΨc]
+  · iexact HΨc
+  isplitl [Hf]
   · isplit
-    · iintro -; iapply HΨe
-    · iintro -; iapply HΨe
+    · iintro #Hr
+      icases Hf with ⟨Hf, -⟩
+      iapply Hf
+      iapply (rangeErrReply_futureV E γr (W64 0) [] o Q hq) $$ Hr
+    · iintro #Hr
+      icases Hf with ⟨-, Hf⟩
+      iapply Hf
+      iapply (rangeErrReply_compactedV E γr (W64 0) [] o Q hq) $$ Hr
   iintro %m #Hm -
   iapply Hk
   iapply (rangeStOk_V o Q m)
@@ -180,7 +191,7 @@ theorem etcdDeleteSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.A
       |==> etcdDeleteSpecM on T E ρ cid mid md o Φ Ψe := by
   intro md o Φ Ψe
   unfold etcdDeleteSpecV etcdDeleteSpecM etcdDeleteSpecMW
-  iintro ⟨#HΨe, %Q, %Hz, Hau, Hk⟩
+  iintro ⟨#HΨe, %Q, Hau, Hk⟩
   imod (srvStart_free (GF := GF) E ρ.rd) with ⟨-, #HF⟩
   ihave Hau : kvOpAu1 ρ.rd.kv (.deleteRange o) Q $$ [Hau]
   · rw [kvOpAu1_names ρ.rd.kv γk hk.1]; iexact Hau
@@ -192,14 +203,12 @@ theorem etcdDeleteSpecV_M (on : Bool) (T : IProp GF) [Persistent T] (E : apply.A
   isplitr
   · iexact HF
   iexists Q
-  isplitr
-  · ipureintro; exact Hz
   isplitl [Hau]
   · iexact Hau
   iintro %m Hm -
   iapply Hk
   iapply (delStOk_V o Q m)
-  iapply (delAns_st hrb [srvV E ρ.rd cid mid] [] o Q m Hz)
+  iapply (delAns_st hrb [srvV E ρ.rd cid mid] [] o Q m)
   iunfold delAns
   iexists srvV E ρ.rd cid mid
   simp only [srvV]

@@ -41,7 +41,7 @@ theorem tPre_since {o : TOracle} (h : tPre o) : o.since = [] := by
 theorem tCandOk_fresh {o : TOracle} (h : tPre o) (md : List w8) : tCandOk o tCand0 (walDurFresh md) := by
   have hh : tCandHist o tCand0 = [] := by simp [tCandHist, tCand0, tPre_since h]
   refine ⟨?_, Nat.zero_le _, Nat.zero_le _, Nat.zero_le _, rfl, ?_, ?_⟩
-  · rw [hh, tPre_mark h]; exact ⟨0, Nat.le_refl _, Nat.zero_le _, Or.inl rfl⟩
+  · rw [hh, tPre_mark h]; exact tImgR_of_img ⟨0, Nat.le_refl _, Nat.zero_le _, Or.inl rfl⟩
   · rw [hh]; intro x hx; cases hx
   · rw [hh, tPre_mark h]; exact tSimAt_tSim (tSimAt_nil 0)
 

@@ -27,17 +27,20 @@ stores them (a second linearization point), returning the index. (keepfix-d, 202
 store keeps the pair predicate: the read's continuation gives it for the pair read (keepfix (c): at the raft
 term `rt` of the caller's mirror `ciRaftTerm`, given back).
 The load is under `mutex` and uses `schema.ReadConsistentIndex` (under the read transaction's
-`RLock`). -/
+`RLock`, which takes the reader's token `RT`, given back with `ciOwner`; 2026-11-29, the meta-read
+fix: until then no token). -/
 abbrev consistentIndex.ConsistentIndex.spec : Prop :=
-  ∀ (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) (b : GoInterface) (rt : w64) (E : CoPset) (View : MetaCI → IProp GF),
+  ∀ (ci : Loc) (γ : CINames) (P : w64 → w64 → w64 → IProp GF) (b : GoInterface) (rt : w64) (E : CoPset) (View : MetaCI → IProp GF)
+    (RT BL : IProp GF),
   ⊢ ∀ Φ : val → IProp GF,
-    (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗ isCI ci γ P ∗ ciOwner ci b ∗ ciRaftTerm γ rt ∗ isMetaBackend b E View) -∗
+    (isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.etcdserver.cindex ∗ isCI ci γ P ∗ ciOwner ci b ∗ ciRaftTerm γ rt ∗
+      isMetaBackend b E View RT BL ∗ RT) -∗
     (|={⊤ \ ↑ciN, ∅}=> ∃ k : w64, ciIdx γ k ∗ (ciIdx γ k ={∅, ⊤ \ ↑ciN}=∗
       if k = W64 0 then
         readCIAU E View (fun m => iprop((⌜m.1 = W64 0⌝ ∨ □ P m.1 m.2 rt) ∗
           |={⊤ \ ↑ciN, ∅}=> ∃ k' : w64, ciIdx γ k' ∗
-          (ciIdx γ m.1 ={∅, ⊤ \ ↑ciN}=∗ (ciOwner ci b -∗ ciRaftTerm γ rt -∗ Φ #m.1))))
-      else (ciOwner ci b -∗ ciRaftTerm γ rt -∗ Φ #k))) -∗
+          (ciIdx γ m.1 ={∅, ⊤ \ ↑ciN}=∗ (ciOwner ci b -∗ ciRaftTerm γ rt -∗ RT -∗ Φ #m.1))))
+      else (ciOwner ci b -∗ ciRaftTerm γ rt -∗ RT -∗ Φ #k))) -∗
     WP (App (Val (ci @!! go.GoType.PointerType consistentIndex.ty @!! go!"ConsistentIndex")) (Val #())) {{ Φ }}
 
 end spec

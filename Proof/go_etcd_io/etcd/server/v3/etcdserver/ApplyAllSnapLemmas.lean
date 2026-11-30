@@ -50,8 +50,8 @@ variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 /-- **The applied auth state is the applied log's** (`kvAppliedOn`'s model). -/
 theorem kvAppliedOn_sa (γr : ReadNames) (A : List EntryModel) (x : apply.ApplyKV)
     (sa : auth.AuthState) :
-    kvAppliedOn (GF := GF) γr.raft γr.kv srvAuthSt0 A x sa (kvLeasesOn γr.kv srvAuthSt0 A) ⊢
-      kvAppliedOn γr.raft γr.kv srvAuthSt0 A x sa (kvLeasesOn γr.kv srvAuthSt0 A) ∗ ⌜sa = srvAuthAtLog γr.kv srvAuthSt0 A⌝ := by
+    kvAppliedOn (GF := GF) γr.raft γr.kv A x sa (kvLeases γr.kv A) ⊢
+      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ ⌜sa = kvAuth γr.kv A⌝ := by
   iintro H
   iunfold kvAppliedOn at H
   icases H with ⟨Hl, %Hch⟩
@@ -60,15 +60,15 @@ theorem kvAppliedOn_sa (γr : ReadNames) (A : List EntryModel) (x : apply.ApplyK
   isplitl
   · iunfold kvAppliedOn; iunfold kvAppliedLOn; iframe H1 H2 H3; ipureintro; exact ⟨He, Hch⟩
   ipureintro
-  unfold srvAuthAtLog
+  unfold kvAuth kvFold
   rw [← He]
 
 /-- **The applied auth state's revision is at least 1, with auth on** (auth-schema-srv A6's L-rev: the
 lend's premise). -/
 theorem kvAppliedM_rev (on : Bool) (γr : ReadNames) (A : List EntryModel) (x : apply.ApplyKV)
     (sa : auth.AuthState) :
-    kvAppliedM (GF := GF) on γr.raft γr.kv srvAuthSt0 A x sa ⊢
-      kvAppliedM on γr.raft γr.kv srvAuthSt0 A x sa ∗ ⌜on = true → 1 ≤ sa.revision⌝ := by
+    kvAppliedM (GF := GF) on γr.raft γr.kv A x sa ⊢
+      kvAppliedM on γr.raft γr.kv A x sa ∗ ⌜on = true → 1 ≤ sa.revision⌝ := by
   cases on with
   | false =>
     iintro H; iframe H; ipureintro; intro h; cases h
@@ -237,14 +237,14 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     (r0 : apply.RestM)
     (hids : ∀ k, (r0.mem !! k).isSome =
       ((restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A)).mem !! k).isSome) :
-    ⊢ srvKVInvsOn E γr srvAuthSt0 -∗ srvImageOn γ i D -∗
-      kvAppliedOn γr.raft γr.kv srvAuthSt0 A x sa (kvLeasesOn γr.kv srvAuthSt0 A) -∗ srvRestRpM true E γr A r0 -∗
+    ⊢ srvKVInvsOn E γr -∗ srvImageOn γ i D -∗
+      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) -∗ srvRestRpM true E γr A r0 -∗
       membership.isRaftCluster cl ={⊤}=∗
-      kvAppliedOn γr.raft γr.kv srvAuthSt0 A x sa (kvLeasesOn γr.kv srvAuthSt0 A) ∗ srvRestRpM true E γr A r0 ∗
+      kvAppliedOn γr.raft γr.kv A x sa (kvLeases γr.kv A) ∗ srvRestRpM true E γr A r0 ∗
       ∃ (A' : List EntryModel) (u : Bool), srvRLogLb γr.raft A' ∗
         ⌜SnapImageFactsOn γr d D cl i A A'
           (restModel γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A')).mem⌝ ∗
-        mvcc.api.mvccImage D (kvModelOn γr.kv srvAuthSt0 A') (crevOf γr.kv A') u ∗
+        mvcc.api.mvccImage D (kvModel γr.kv A') (crevOf γr.kv A') u ∗
         E.Cp (crevOf γr.kv A') := by
   have hpre0 : γr.raft.pre = [] := by rw [hraft]
   have hai0 : γr.raft.ai0 = W64 0 := by rw [hraft]
@@ -262,10 +262,10 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   have hR : ∀ B, kvRaftOfOn γk'.c0 γk'.ch0 (srvAuthSt0, γk'.log0, []) B =
       kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) B := by
     intro B; rw [h0', h1', h2', hc0, hch, hlog0]
-  have hk : ∀ B, kvModelOn γk' srvAuthSt0 B = kvModelOn γr.kv srvAuthSt0 B := by
-    intro B; unfold kvModelOn; rw [hR]
-  have hsa : ∀ B, srvAuthAtLog γk' srvAuthSt0 B = srvAuthAtLog γr.kv srvAuthSt0 B := by
-    intro B; unfold srvAuthAtLog; rw [hR]
+  have hk : ∀ B, kvModel γk' B = kvModel γr.kv B := by
+    intro B; unfold kvModel kvFold; rw [hR]
+  have hsa : ∀ B, kvAuth γk' B = kvAuth γr.kv B := by
+    intro B; unfold kvAuth kvFold; rw [hR]
   have hcr : ∀ B, crevOf γk' B = crevOf γr.kv B := by
     intro B; simp only [crevOf, h0', h1', hc0, hch]
   iunfold dbImageOn at Hdb
@@ -287,10 +287,10 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     rcases Hcmp with h | h
     · exact h
     · have := h.length_le; omega
-  imod kv_log_ccOkOn γr.raft γr.kv srvAuthSt0 A' $$ HkI HrI HA' with %Hcc
+  imod kv_log_ccOkOn γr.raft γr.kv A' $$ HkI HrI HA' with %Hcc
   -- (sweep repairs 1, S4) the committed log's cluster requests
-  imod kv_log_verOkOn γr.raft γr.kv srvAuthSt0 A' $$ HkI HrI HA' with %Hver
-  imod kv_log_plainOn γr.raft γr.kv srvAuthSt0 A' $$ HkI HrI HA' with %Hpl
+  imod kv_log_verOkOn γr.raft γr.kv A' $$ HkI HrI HA' with %Hver
+  imod kv_log_plainOn γr.raft γr.kv A' $$ HkI HrI HA' with %Hpl
   -- the cluster's in-memory members, from the rest resource
   rw [hRO]
   iunfold srvRestOwnH at Hrest
@@ -320,8 +320,8 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
   have hrest' : bkRestAtNAL (appliedTableM true γr A') γr.kv.c0 γr.raft.raft.boot (γr.raft.pre ++ A') D := by
     obtain ⟨f, hf, hb⟩ := hrest
     simp only [List.nil_append] at hf hb
-    have hT : kvLeasesOn γk' srvAuthSt0 A' = appliedTableM true γr A' := by
-      rw [appliedTableM_true, hpre0]; unfold kvLeasesOn; simp only [List.nil_append]; rw [hR]
+    have hT : kvLeases γk' A' = appliedTableM true γr A' := by
+      rw [appliedTableM_true, hpre0]; unfold kvLeases kvFold; simp only [List.nil_append]; rw [hR]
     rw [hT] at hf hb
     refine ⟨f, hf, fun n hn hna => ?_⟩
     rw [hb n hn hna, hpre0, hrr, hc0, h0', List.nil_append]
@@ -331,7 +331,7 @@ theorem snapRecv_imageOnR (γ : SrvRaft) (γr : ReadNames) (E : apply.AEnv GF) (
     intro cs hcs c hc; simp only [List.mem_cons, List.not_mem_nil, _root_.or_false] at hcs
     rcases hcs with rfl | rfl <;> simp at hc
   have hlive : keysLeasesLive (kvRaftOfOn γr.kv.c0 γr.kv.ch0 (srvAuthSt0, γr.kv.log0, []) A') := by
-    rw [hlog0]; exact keysLeasesLive_kvRaftOfOn _ _ _ _ A' hl0
+    rw [hlog0]; exact keysLeasesLive_kvRaftOfOn _ _ _ A' hl0
   imodintro
   isplitl [Hhi]
   · iunfold kvAppliedOn
@@ -385,6 +385,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
+variable [package_sem : go_etcd_io.etcd.server.v3.etcdserver.Assumptions]
 
 /-- (restart S6a, 2026-11-13) **The disk snapshot's directory, from the snapshot path's bundle**: the
 bundle's storage over its snapshotter, the member's directory invariant at the removal counter

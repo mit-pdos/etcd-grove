@@ -13,9 +13,10 @@ loss, the inode holds `Dl` or `Dn`, every byte durable and its crash bookkeeping
 `bbolt.fileHoldsMDurC`, what the crash-mode `Open` takes); also `fileHoldsMDurC_crash` (a settled file
 not yet taken, settled again at the new generation).
 
-**The one remaining premise**: `BoltCrashWhole` (`dbCrash`'s `hQ`; `Spec/go_etcd_io/bbolt/CrashPremise.lean`:
-a torn meta page that validates is one change's, FNV-64a collision aside), never vacuous at a crash
-(`boltCrashWhole_exists`). `dbOpts` comes from the axiom `storage.OpenBackend` (`DbOpts.lean`). A record
+**The one remaining premise**: `BoltCrashDb` (C★, 2026-11-29; `dbCrash`'s `hQ`, the run's crash premise
+`etcdCQ`; `Spec/go_etcd_io/bbolt/CrashPremise.lean`: for the files the crash's tree names `db`, a torn meta page
+that validates is one change's, FNV-64a collision aside; `dbCrash`'s file is named `db`, `hN`), never vacuous at a
+crash (`boltCrashDb_exists`). `dbOpts` comes from the axiom `storage.OpenBackend` (`DbOpts.lean`). A record
 exists only for a database past `Open` (`issues/bbolt-init-not-crash-safe.md`).
 
 **Evidence.** Reviews: `notes/axiom-review/c-i1-bbolt-crash.md`, `c-i1-takeput.md`, `c-i1-nopath.md`,
@@ -170,8 +171,8 @@ theorem dbCrash [S : ExtSemantics Fs.fsExt] [ok : Fs.FsSemOk] [has : HasExt Fs.f
     (Q : Fs.OsState → Fs.OsState → Prop) (L L' : GooseLocalGS GF)
     [sem : @go.Semantics _ L.goose_go_local_context _] (γ : DBNames)
     (i0 : Fs.Ino) (Dl Dn : Data)
-    (hQ : ∀ st st', Q st st' → BoltCrashWhole (· = i0) st st')
-    (Dx : List Fs.Ino) (hi : i0 ∉ Dx) (V' : Fs.Hist) (hN : Fs.Named V'.now i0) (E : CoPset)
+    (hQ : ∀ st st', Q st st' → bbolt.BoltCrashDb st st')
+    (Dx : List Fs.Ino) (hi : i0 ∉ Dx) (V' : Fs.Hist) (hN : bbolt.DbNamed V'.now i0) (E : CoPset)
     (hE : (↑(bbolt.crashN γ.ns) : CoPset) ⊆ E := by simp) :
     ⊢ dbCrashKeep (hG := ⟨G, L⟩) γ i0 Dl Dn -∗ crashed (hC := L.goose_crashGS) -∗
       Fs.crashRest Q (Fs.gooseOsGS (L := L)) (Fs.gooseOsGS (L := L')) Dx false V' ={E}=∗
