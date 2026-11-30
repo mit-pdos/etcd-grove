@@ -205,7 +205,8 @@ theorem kvPfxP_readAuHTRW (γk : KVNames) (p : GoString) (γ' : GName) (okp : mv
     etcd_dist.kvPfxHP γk p γ' okp γh σ₀ ∗
       inv (client.kvClientN .@ s) iprop(∃ v, ghostVar γ' (1 : Qp).half v ∗ W v) ∗
       monoListLbOwn γh l0 ∗
-      □ (∀ b σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ⌝ -∗
+      □ (∀ b σ, ⌜l0 <+: σ.changes ∧ etcd_dist.KVExt σ₀ σ ∧ etcd_dist.PfxChOk p okp σ.changes ∧ kvRoom σ ∧
+          σ.rev - σ₀.rev < receiptBound GF⌝ -∗
         monoListAuthOwn γh 1 σ.changes -∗ W (etcd_dist.pfxVH p σ) -∗ T b σ -∗ |={kvPfxCbRW}=>
           (monoListAuthOwn γh 1 σ.changes ∗ W (etcd_dist.pfxVH p σ) ∗ Q b σ)) ⊢
     □ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ rwMask, ∅
@@ -236,6 +237,7 @@ theorem rwD_hand (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (
   isplitl []
   · iexact Hl0
   iintro !> %b %σ %Hpre Ha HW HT
+  replace Hpre := And.intro Hpre.1 (And.intro Hpre.2.1 (And.intro Hpre.2.2.1 Hpre.2.2.2.1))
   cases b
   · imod (rwD_readCb γ c hc g0 γsh okS σ₀ l0 σ) $$ %Hpre Ha HW with ⟨Ha, HW, #Hr⟩
     imodintro
