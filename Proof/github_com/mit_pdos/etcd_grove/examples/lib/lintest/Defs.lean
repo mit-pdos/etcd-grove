@@ -95,6 +95,13 @@ def genSpec (f : GoFunc) (inOk : GoInterface → IProp GF) : IProp GF :=
   iprop(∀ id : w64,
     {{ ⌜0 ≤ sint.Z id⌝ }} (App (Val #f) (Val #id)) {{ (i : GoInterface), RET #i; □ inOk i }})
 
+/-- `genSpec` with the clients' count `n` (K8-36, B1): `gen` is called only with `0 ≤ id < n` (as in Go:
+`RunLin2` spawns `runClient(id, …)` for `id < clients + clients2`), for a generator that indexes a table of
+the clients by `id` (k8s dist's `addrs[in.Client]`). `genSpec` implies it (`genSpec_genSpecB`). -/
+def genSpecB (f : GoFunc) (inOk : GoInterface → IProp GF) (n : Int) : IProp GF :=
+  iprop(∀ id : w64,
+    {{ ⌜0 ≤ sint.Z id ∧ sint.Z id < n⌝ }} (App (Val #f) (Val #id)) {{ (i : GoInterface), RET #i; □ inOk i }})
+
 instance clockSpec_persistent (clockVal : w64 → IProp GF) (Eclk : CoPset) (f : GoFunc) :
     Persistent (clockSpec clockVal Eclk f) := by unfold clockSpec; infer_instance
 instance applySpec_persistent (S : ModelSpec GF σ) (inOk : GoInterface → IProp GF)
@@ -104,6 +111,29 @@ instance applySpec_persistent (S : ModelSpec GF σ) (inOk : GoInterface → IPro
 instance genSpec_persistent (f : GoFunc) (inOk : GoInterface → IProp GF) :
     Persistent (genSpec f inOk) := by
   unfold genSpec; infer_instance
+instance genSpecB_persistent (f : GoFunc) (inOk : GoInterface → IProp GF) (n : Int) :
+    Persistent (genSpecB f inOk n) := by
+  unfold genSpecB; infer_instance
+
+theorem genSpec_genSpecB (f : GoFunc) (inOk : GoInterface → IProp GF) (n : Int) :
+    genSpec f inOk ⊢ genSpecB f inOk n := by
+  iintro #Hg
+  iunfold genSpecB
+  iintro %id %Φ !> %Hid HΦ
+  iunfold genSpec at Hg
+  iapply Hg
+  · ipureintro; exact Hid.1
+  · iexact HΦ
+
+theorem genSpecB_mono (f : GoFunc) (inOk : GoInterface → IProp GF) (n m : Int) (h : m ≤ n) :
+    genSpecB f inOk n ⊢ genSpecB f inOk m := by
+  iintro #Hg
+  iunfold genSpecB
+  iintro %id %Φ !> %Hid HΦ
+  iunfold genSpecB at Hg
+  iapply Hg
+  · ipureintro; exact ⟨Hid.1, by omega⟩
+  · iexact HΦ
 
 end defs
 

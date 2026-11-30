@@ -56,7 +56,7 @@ theorem walRead_commit_le_last {I : WalHist} {σ : StorContents} (hc : walCommit
     (h : walRead I = some σ) : σ.commit ≤ σ.last := by
   unfold walCommitLe walCommitLeFrom at hc
   unfold walRead at h
-  apply hc (I.filter (walKeep (uint.nat (walLastHS I).Commit'))).length σ
+  apply hc ((walLive I).filter (walKeep (uint.nat (walLastHS I).Commit'))).length σ
   rw [List.take_length]; exact h
 
 /-- **I2**: a read's last index is at most a bound of the history's indexes. -/
@@ -90,10 +90,11 @@ theorem walCommitLeFrom_take {τ : StorContents} {L : WalHist} (h : walCommitLeF
 /-- **`walCommitLe` of a crash image** (a prefix `H.take j`) from the eager fold's condition along the
 whole history: the eager fold of the prefix succeeds at a state whose base is at or below its commit
 (`walCommitLe_of_fold`). -/
-theorem walCommitLe_take {H : WalHist} {j : Nat} {τ : StorContents}
+theorem walCommitLe_take {H : WalHist} {j : Nat} {τ : StorContents} (hnd : walNoDrop H)
     (hc : walCommitLeFrom walFresh H) (hf : walFoldChkFrom walFresh (H.take j) = some τ)
-    (hb : τ.b ≤ τ.commit) : walCommitLe (H.take j) :=
-  walCommitLe_of_fold hf hb (walCommitLeFrom_take hc j)
+    (hb : τ.b ≤ τ.commit) : walCommitLe (H.take j) := by
+  have hl : walLive (H.take j) = H.take j := walLive_noDrop fun h hm => hnd h (List.mem_of_mem_take hm)
+  exact walCommitLe_of_fold (by rw [hl]; exact hf) hb (by rw [hl]; exact walCommitLeFrom_take hc j)
 
 end crashRead
 

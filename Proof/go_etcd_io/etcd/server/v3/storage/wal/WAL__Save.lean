@@ -78,7 +78,7 @@ theorem save_post (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) 
     (hD : hc.Done) (hmd : hc.md.length < 2 ^ 41)
     (hroom : walCov Sio → hc.o0 + hc.out.length + hc.pend.length + walFreshRoom ≤ maxBytes)
     (hinc : hc.inc = γ.inc) :
-    ⊢ walHandleIn (W := W) P Mr w dir hc TailMetaW -∗ ⧗ hc.pc -∗
+    ⊢ walHandleIn (W := W) P Mr w dir hc TailMetaW -∗ walRcp P Mr w hc.pc -∗
       WalFs.walLenLb w dir γ.inc (h.H.length + 1) -∗
       (∃ d : WalDur, Q d ∗ ⌜d.H = h.H⌝) -∗
       (⌜walMustSync (h.H.map WalOpG.toM) hs es⌝ -∗ WalFs.walSyncedLb dir γ.inc (h.H.length + 1)) -∗
@@ -331,7 +331,11 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     · ipureintro; rfl
     iframe Hw Hpost
   have hne : ¬ (es = [] ∧ hsEmptyP hs) := fun h => by simpa using hcms.2 ⟨h.2, h.1⟩
+  -- `w.drop = nil` (R3-38: a write clears the pending drop; nil already, the shared handle's)
+  icases (walRcp_iff P Mr w h.pc).1 $$ Hr with ⟨Hr, Hdrop⟩
   wp_auto
+  ihave Hr := (walRcp_iff P Mr w h.pc).2 $$ [Hr Hdrop]
+  · iframe
   -- `st == nil`: a fresh zero state
   wp_join iprop(∃ hp' : Loc, st_ptr ↦ hp' ∗ P.hsIn hp' hs ∗ ⌜hp' ≠ null⌝)
     at (if: _ then _ else _) with [st] as ⟨%hp', st, #Hhs', %hp'n⟩
@@ -731,6 +735,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
   · -- at the segment size: `cut`
     rw [decide_eq_false Hif]
     wp_take_receipt as Hr1
+    icases (walRcp_iff P Mr w _).1 $$ Hr with ⟨Hr, Hdrop⟩
     ihave Hr2 := (receipt_add hc2.pc 1).2 $$ [Hr Hr1]
     · iframe
     icases save_pc_bound Mr R jr r hc2.pc $$ Harea Hr2 with ⟨Hr2, %hpc⟩
@@ -742,13 +747,15 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
     have hsz2 : hc2.md.length + (Mr.encState hc2.st).length < 2 ^ 42 := by
       have := hS hc2.st; rw [hf.md]; omega
     wp_apply (wp_cut R jr r w dir hc2 hf.rest hf.st hpc hcuts hpw hcpos
-      (by rw [hf.H]; simp) hsz2 hcov hroom2) $$ [Hh] as %err Hres
-    · iframe Harea Hh
-    icases Hres with (⟨%herr, %h', Hh, %hh', #Hsyn⟩ | %herr)
+      (by rw [hf.H]; simp) hsz2 hcov hroom2) $$ [Hh Hdrop] as %err Hres
+    · iframe Harea Hh Hdrop
+    icases Hres with (⟨%herr, %h', Hh, Hdrop, %hh', #Hsyn⟩ | %herr)
     · obtain ⟨hH', hmd', hcuts', hrest', hst', -, -, hpc', hinc', hroom'⟩ := hh'
       subst herr
       rw [← hpc'] at *
       ihave Hh := walHandleIn_win P Mr w dir _ $$ Hh
+      ihave Hr2 := (walRcp_iff P Mr w _).2 $$ [Hr2 Hdrop]
+      · iframe
       ihave ⟨Hhdl, Hpost⟩ := save_post (Sio := Sio) P Mr w dir γ hs es Q h h'
         ⟨hrest', by rw [hst', hH']; exact hf.st⟩
         (by rw [hmd', hf.md]; exact hmd) (fun _ => save_room_small _ _ _ hroom') (hinc'.trans (hf.inc.trans hinc)) $$ Hh Hr2 Hlb HQ []

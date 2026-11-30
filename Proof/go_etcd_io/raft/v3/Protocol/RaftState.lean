@@ -35,18 +35,14 @@ structure RaftState where
   base : entryID
   /-- consecutive from `base.index + 1` -/
   ents : List EntryM
-  /-- the commit index of the last batch entered -/
+  /-- the commit index of the last batch entered (2026-11-02 to 2026-11-29, #64: also `wcommit`, the
+  commit of the last batch that wrote entries, the lowest commit a restart could present; since the
+  campaign guard of the upstream stale-configuration fix a restart may present any commit from the
+  base, `notes/decisions.md`, "A restart at any commit") -/
   commit : w64
-  /-- (2026-11-02, durability stage II (p)) the commit index of the last entered batch that wrote
-  entries or a snapshot (`RaftState.next`): the lowest commit a restart may present
-  (`StorageHolds`). The log it wrote had at most one conf-change entry above it (`ConfI1`, raft's
-  I1 at the cut), and no later batch changed the log; a commit below it is unsafe (a node
-  restarted there may count a conf change as pending that a later one superseded:
-  `notes/decisions.md`, "The restart's lowest commit: `wcommit`"). -/
-  wcommit : w64
 
 /-- A node that has never stored anything. -/
-def RaftState.init : RaftState := ⟨W64 0, W64 0, entryID.mk (W64 0) (W64 0), [], W64 0, W64 0⟩
+def RaftState.init : RaftState := ⟨W64 0, W64 0, entryID.mk (W64 0) (W64 0), [], W64 0⟩
 
 /-- The last index of the stored log. -/
 def RaftState.last (S : RaftState) : Nat := uint.nat S.base.index' + S.ents.length
@@ -61,33 +57,15 @@ def appendEnts (b : entryID) (es : List EntryM) (ents : List EntryM) : List Entr
       plogTruncateAppend b es (ents.drop (uint.Z b.index' + 1 - uint.Z e0.Index').toNat)
 
 /-- A batch's effect: a snapshot (if any) makes its id the base and drops the entries; the hard
-state's term, vote and commit; the entries as `MemoryStorage.Append` puts them; (2026-11-02, stage
-II (p)) `wcommit` the batch's commit if it wrote entries or a snapshot, else kept. -/
+state's term, vote and commit; the entries as `MemoryStorage.Append` puts them. -/
 def RaftState.next (S : RaftState) (term vote commit : w64) (snap : Option SnapshotM)
     (es : List EntryM) : RaftState :=
   let S1 : RaftState := match snap with
     | some sn => { S with base := entryID.mk sn.Metadata'.Term' sn.Metadata'.Index', ents := [] }
     | none => S
-  let wc : w64 := if snap.isSome || !es.isEmpty then commit else S.wcommit
   { S1 with
-    term := term, vote := vote, commit := commit, ents := appendEnts S1.base S1.ents es,
-    wcommit := wc }
+    term := term, vote := vote, commit := commit, ents := appendEnts S1.base S1.ents es }
 
-/-- (2026-11-02, stage II (p)) A batch either moves `wcommit` to its commit, or writes nothing:
-`wcommit`, the base and the entries kept. -/
-theorem RaftState.next_wcommit (S : RaftState) (term vote commit : w64) (snap : Option SnapshotM)
-    (es : List EntryM) :
-    (S.next term vote commit snap es).wcommit = commit ∨
-    ((S.next term vote commit snap es).wcommit = S.wcommit ∧
-      (S.next term vote commit snap es).base = S.base ∧
-      (S.next term vote commit snap es).ents = S.ents) := by
-  unfold RaftState.next
-  cases snap with
-  | some sn => left; rfl
-  | none =>
-    cases es with
-    | cons e es => left; rfl
-    | nil => right; exact ⟨rfl, rfl, rfl⟩
 
 /-- The stored entries above `b` (a base at or above `S.base`): what a storage restarted from
 `S` at the base `b` holds. -/

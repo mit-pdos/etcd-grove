@@ -15,10 +15,14 @@ answer ("not found", a failed precondition, `validateDeletion`'s error) came fro
 conflict's directly), or an error of the client.
 
 Decode errors not expected. (Preconditions and the cached object: stage 7b.)
+
+The caller's updates are any persistent family `U` meeting `RWLaws` (k8s-dist K8-20: in process
+`k8sAuRW`, `k8sAuRW_laws`; on the shared KV `k8s_dist.k8sAuRWD`).
 -/
 module
 
 public import Proof.k8s_io.apiserver.pkg.storage.etcd3.Steps
+public import Proof.k8s_io.apiserver.pkg.storage.etcd3.RWLaws
 
 @[expose] public section
 
@@ -46,12 +50,13 @@ abbrev store.conditionalDelete.spec : Prop :=
     (rv0 : GoString) (v : _root_.Perennial.reflect.Value) (p : Loc) (pp : Loc) (pr : KPre)
     (cx : GoInterface) (ca : Option (Obj × w64))
     (validate : Obj → Nat → Option E) (vf : GoFunc) (W : IProp GF) [Timeless W]
-    (Φ : KVState → IProp GF),
+    (Φ : KVState → IProp GF) (U : KVNames → IProp GF) [∀ γv, Persistent (U γv)],
   c.pfx <+: key → key.length ≤ opKeyMax →
+  RWLaws c key (delStep key (c.S.preF pr) validate) W Φ U →
   {{ isPkgInit (PROP := IProp GF) pkg_id.k8s_io.apiserver.pkg.storage.etcd3 ∗ levelTok 0 ∗ (isStore sp c ∗
       ctxOk ci cd ∗ ctxErrClient ci cd ∗ c.S.objAt out o0 rv0 ∗
       ⌜reflectM.reflElem v c.S.objTy p⌝ ∗ preAt pp pr ∗ cachedOk c key cx ca ∗ W ∗
-      ([∗list] γv ∈ c.K.kvs, k8sAuRW γv c (delStep key (c.S.preF pr) validate) W Φ) ∗
+      ([∗list] γv ∈ c.K.kvs, U γv) ∗
       validateOk c validate vf) }}
     (App (App (App (App (App (App (App (App (Val (sp @!! go.GoType.PointerType
       k8s_io.apiserver.pkg.storage.etcd3.store.ty @!! go!"conditionalDelete"))

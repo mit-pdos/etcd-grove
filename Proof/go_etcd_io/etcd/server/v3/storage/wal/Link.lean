@@ -1822,9 +1822,10 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_cut
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.spec (W := W) (Sio := Sio) P Mr :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.cut.wp_proof P Mr
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
-    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE
     _root_.Perennial.EtcdGrove.walfs.os.File.wp_TruncateAu
     (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncCut P Mr)
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushP
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_saveCrcNE
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_encodeGNE
     _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.filePipeline.wp_Open

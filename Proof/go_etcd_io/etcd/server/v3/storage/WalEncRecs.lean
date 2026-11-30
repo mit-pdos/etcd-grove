@@ -41,6 +41,9 @@ structure WalMarshal where
   encState : HardStateM → List w8
   encSnap : SnapshotMetadataM → Bool → List w8
   snap0 : List w8
+  /-- (R3-38) a `SnapDropType` record's data, `snapDropMagic ++ MustMarshalMessage(h)`
+  (`RecordSnapshotDrop`, wal.go:979). -/
+  encDrop : HardStateM → List w8
 
 /-- **An operation's records**, as (type, data): `Save(h, es)` an entry record per entry, then the
 state record of `h` unless there are no entries and `h` is empty (the torn-`Save` fix, fork
@@ -52,6 +55,7 @@ def opDs (M : WalMarshal) : WalOp → List (w64 × List w8)
   | .save h es => es.map (fun e => (entryType, M.encEntry e)) ++
       (if es = [] ∧ hsEmptyP h then [] else [(stateType, M.encState h)])
   | .snap m al => [(snapshotType, M.encSnap m al)]
+  | .drop h => [(snapDropType, M.encDrop h)]
 
 /-- **The first file's header records** (`Create`, wal.go:174-183): the CRC record (data nil), the
 metadata `md`, the initial snapshot record. -/
@@ -134,6 +138,9 @@ theorem chainOk_recsOf {C : WalCodec} (hC : C.Ok) (M : WalMarshal) (md : List w8
     | snap m al =>
       simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at ho
       subst ho; exact absurd ht (by simp only; decide)
+    | drop h =>
+      simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at ho
+      subst ho; exact absurd ht (by simp only; decide)
 
 theorem length_chainRecs (C : WalCodec) (c : w32) (ds : List (w64 × List w8)) :
     (chainRecs C c ds).length = ds.length := by
@@ -213,6 +220,10 @@ theorem histCutRest_entry (M : WalMarshal) (H : WalHist) (n : Nat) :
         simp only [opDs, List.length_cons, List.length_nil] at hk
         have : n = 0 := by omega
         subst this; simp at hp
+      | drop h =>
+        simp only [opDs, List.length_cons, List.length_nil] at hk
+        have : n = 0 := by omega
+        subst this; simp at hp
 
 /-- **The entry records of `es`** (`(entryType, M.encEntry e)` each): a torn `Save`'s records before
 its state record (P6). -/
@@ -239,6 +250,10 @@ theorem histCutRest_pend (M : WalMarshal) (H : WalHist) (n : Nat) :
         rw [List.take_append_of_le_length (by simpa using hn), ← List.map_take]
         exact ⟨es.take n, rfl⟩
       | snap m al =>
+        simp only [opDs, List.length_cons, List.length_nil] at hk
+        have : n = 0 := by omega
+        subst this; exact ⟨[], by simp [pendDs]⟩
+      | drop h =>
         simp only [opDs, List.length_cons, List.length_nil] at hk
         have : n = 0 := by omega
         subst this; exact ⟨[], by simp [pendDs]⟩
@@ -291,11 +306,11 @@ theorem walImgS_histCut (M : WalMarshal) (H : WalHist) (m n : Nat) (hm : m ≤ H
 
 /-! ## The record types the writer uses (`TypOk`) -/
 
-/-- Closes `1 ≤ t.toNat ∧ t.toNat ≤ 5` for a literal type constant (after the pair's projection). -/
+/-- Closes `1 ≤ t.toNat ∧ t.toNat ≤ 6` for a literal type constant (after the pair's projection). -/
 macro "typ_dec" : tactic => `(tactic| first | decide | (simp only; decide))
 
-/-- **Every (type, data) pair has one of the WAL's five types** (`TypOk`'s condition on the type). -/
-def DsTyp (ds : List (w64 × List w8)) : Prop := ∀ p ∈ ds, 1 ≤ p.1.toNat ∧ p.1.toNat ≤ 5
+/-- **Every (type, data) pair has one of the WAL's six types** (`TypOk`'s condition on the type). -/
+def DsTyp (ds : List (w64 × List w8)) : Prop := ∀ p ∈ ds, 1 ≤ p.1.toNat ∧ p.1.toNat ≤ 6
 
 theorem DsTyp.append {ds es : List (w64 × List w8)} (h1 : DsTyp ds) (h2 : DsTyp es) :
     DsTyp (ds ++ es) := by
@@ -340,6 +355,9 @@ theorem dsTyp_opDs (M : WalMarshal) (o : WalOp) : DsTyp (opDs M o) := by
   | snap m al =>
     simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at hp
     subst hp; typ_dec
+  | drop h =>
+    simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at hp
+    subst hp; typ_dec
 
 theorem dsTyp_pendDs (M : WalMarshal) (es : List EntryM) : DsTyp (pendDs M es) := by
   intro p hp
@@ -347,7 +365,7 @@ theorem dsTyp_pendDs (M : WalMarshal) (es : List EntryM) : DsTyp (pendDs M es) :
   obtain ⟨e, -, rfl⟩ := hp
   typ_dec
 
-/-- **Every record of a one-file WAL has one of the five types.** -/
+/-- **Every record of a one-file WAL has one of the six types.** -/
 theorem typOk_recsOf (C : WalCodec) (M : WalMarshal) (md : List w8) (H : WalHist) :
     ∀ r ∈ recsOf C M md H, TypOk r :=
   typOk_chainRecs C _ _ ((dsTyp_hdrDs M md).append (DsTyp.flatMap fun o _ => dsTyp_opDs M o))

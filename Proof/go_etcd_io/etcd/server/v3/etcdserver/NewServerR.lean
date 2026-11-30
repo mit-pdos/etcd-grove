@@ -23,6 +23,9 @@ public import Spec.go_etcd_io.etcd.server.v3.etcdserver.NewServerR
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NewServerRAt
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.NodeStartLinked
 public import Proof.go_etcd_io.etcd.server.v3.etcdserver.InvWalCrashSteps
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.api.rafthttp.Net
+public import Proof.go_etcd_io.etcd.server.v3.storage.SnapHeld
+public import Proof.go_etcd_io.etcd.server.v3.etcdserver.StopShutdown
 
 @[expose] public section
 
@@ -238,7 +241,7 @@ theorem NewServer.wp_proofRG
     (hBSC : bootstrappedServer.Close.spec (GF := GF) (hG := hG)) :
     NewServer.specRAt (GF := GF) (hG := hG) := by
   haveI := Hp.1
-  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i A D mb M HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
+  intro cfg U γ id ρ ρo E₀ N Φs γn dir m S σ i₀ A₀ D₀ mb₀ M HρRaft HrN Hrule Hnsm Hc0 Hch0 Hlog0 Hkcmp Hcbl
     Hmrb Hmto Hcb Hcmp0 HNx0 Hbnd Hrb HrbN Hboot Hpfx HΦs Hfgp Hdirok HpU HfU HfC Hrnc Hdirs Hlbc Hbco Hfnc
     Hdwd Hbwb
   have Hslg : ∃ m' : lease.Mode, lease.runCfg (GF := GF) ρ.rd.kv.lm m' := ⟨m, lease.bootCfg_run Hlbc⟩
@@ -262,23 +265,18 @@ theorem NewServer.wp_proofRG
   ihave #Hwci : waitClosecInit (GF := GF) $$ []
   · iapply waitClosecInit_of_pkg
     iPkgInit
-  wp_auto
+  wp_auto_lc 1
   wp_apply wp_with_defer as %defer defer
   ihave #Hzpkg : isPkgInit (PROP := IProp GF) pkg_id.go_uber_org.zap $$ []
   · iPkgInit
   -- the stopped member's image
   iunfold srvDiskImageAt at Himg
-  icases Himg with ⟨Hvac, HrS, %Himr, #HA, %Himp, ⟨%u, #Hmvi⟩, #Hpair, %Hbl, #Hconf, %Hcsm, Hwsi, Hrauth,
+  icases Himg with ⟨Hvac, HrS, %Himr, #HA, %Himp, ⟨%u₀, #Hmvi⟩, #Hpair, %Hbl, #Hconf, %Hcsm, Hwsi, Hrauth,
     Hfiles, Hsdimg⟩
   -- (R3-34, 2026-11-29) the image's snapshot row (`snapRowB2`): the WAL's snapshot at or below the backend's
   -- index (`Hsb`), or above it with its `.snap.db` saved (the `.snap.db` recovery)
-  icases Hsdimg with ⟨%γd, %γt, %ct, %Hsloc, Hrow, #Hsdir, Hγt⟩
+  icases Hsdimg with ⟨%γd, %γt, %ct₀, %Hsloc, Hrow, #Hsdir, Hγt⟩
   iunfold snapRowB2 at Hrow
-  icases Hrow with (%Hrow | Hrow)
-  rotate_left
-  · -- (R3-34 WIP) the `.snap.db` restart: `bootstrap`'s second case, at the snapshot file's index
-    sorry
-  obtain ⟨Hsb, Hct⟩ := Hrow
   -- (bkarea, 2026-11-22) the data directory shorter than `2^60` bytes (`srvSnapRO`'s)
   -- (row 3, 2026-11-28) the files' history, which the restart contract passes through; (item 3) its
   -- dangling snapshot records valid (`walDanglingValid`), for the restart's invariant
@@ -289,49 +287,195 @@ theorem NewServer.wp_proofRG
   -- (row 3, 2026-11-29) its read's commit within its last index, for the restart's handover
   icases srvFilesCH_commitLe _ _ _ _ _ $$ Hfiles with ⟨Hfiles, %Hcle⟩
   rw [Hρo] at Himp
-  ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A $$ []
+  ihave #HA0 : srvRLogLb ⟨γ, [], W64 0⟩ A₀ $$ []
   · rw [← Hρo]; iexact HA
   obtain ⟨Hiz, Himg, Hist⟩ := Himp
   simp only [List.nil_append] at Himg
-  have HiA : uint.nat i = A.length := by simp at Hiz; word
+  have HiA : uint.nat i₀ = A₀.length := by simp at Hiz; word
   icases wal.stopImage_readFacts _ _ _ _ $$ Hwsi with ⟨Hwsi, %Hwrf⟩
   icases wal.stopImage_elim _ _ _ _ $$ Hwsi with ⟨%Hsw, #Hcert, ⟨%l', #Hl', %Hl'b, %Hag⟩⟩
-  -- the contract's antecedents: the cluster version (`restart_clusterVerLogOk`) and the members'
-  -- peer URLs at `A` the boot log's (clause (G), `restart_peerURLs`)
   ihave #HkvI : kvInv ρ.rd.raft ρ.rd.kv $$ []
   · rw [← kvInvM_false]; iexact Hkvinv
-  imod restart_clusterVerLogOk ρ.rd.raft ρ.rd.kv A (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hcvl
-  · rw [HρRaft]; iexact HA0
-  rw [HρRaft] at Hcvl
-  simp only [List.nil_append] at Hcvl
-  imod restart_peerURLs ρ.rd.raft ρ.rd.kv A (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hpurl
-  · rw [HρRaft]; iexact HA0
-  rw [HρRaft] at Hpurl
   -- (A-1, 2026-11-28) raft's `TermPos` of the durable state, in the server's cluster (non-empty boot log)
   icases srvRaftLogInv_bootLen_pos _ $$ Hsrl with %Hbp
   icases raftState_termPos γ.cl _ S (by rw [HρRaft] at Hbp; exact Hbp) $$ HrS with ⟨HrS, %Htp⟩
+  -- (A-1) the records' hard state has a non-zero term at a non-zero index at or below the commit:
+  -- `σ.commit ≤ S.commit` (`StorageHolds`), `σ.hs.Term' = S.term`, raft's `TermPos` of `S`
+  have Hterm : ∀ k : w64, uint.nat k ≤ σ.commit → uint.nat k = 0 ∨ σ.hs.Term' ≠ W64 0 := by
+    intro k hk
+    by_cases hi : uint.nat k = 0
+    · exact Or.inl hi
+    · right
+      obtain ⟨-, -, -, hT, -, -, hSc, -⟩ := Hsw.1
+      have h1 := Htp (by word)
+      rw [hT]; intro h0; rw [h0] at h1; revert h1; word
+  -- (R3-34 S2) the cluster's auth mode off (the KV invariant's), for the snapshot file's certificate
+  imod kvInv_authOn _ _ $$ HkvI with %Hao
+  have Hao' : γ.authOn = false := by rw [HρRaft] at Hao; exact Hao
   -- `bootstrap`'s restart contract at the image (D6 T4: its instance, `bootstrapAtR`)
   ihave #Hboot' := HbootR
   iunfold bootstrapAtR at Hboot'
-  ihave Hbc := Hboot' $$ %Hs [] [] []
-  · ipureintro
-    -- (A-1, 2026-11-28) the records' hard state has a non-zero term once the stored index is non-zero:
-    -- `i ≤ σ.commit ≤ S.commit` (`StorageHolds`), `σ.hs.Term' = S.term`, raft's `TermPos` of `S`
-    have Hterm : uint.nat i = 0 ∨ σ.hs.Term' ≠ W64 0 := by
-      by_cases hi : uint.nat i = 0
-      · exact Or.inl hi
-      · right
-        obtain ⟨-, -, -, hT, -, -, -, hSc, -⟩ := Hsw.1
-        have hic := Hsw.2
-        have h1 := Htp (by word)
-        rw [hT]; intro h0; rw [h0] at h1; revert h1; word
-    exact ⟨Hsb, Hsw.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm⟩
-  · iexists ρo.rd.kv, A, u
-    iframe Hmvi
-    ipureintro; exact ⟨Himr.2, Himg, Hist⟩
-  · iexact Hpair
-  wp_apply Hbc $$ [Hrauth Hfiles] as %b %err Hb
-  · iframe; iframe Hcfgro Hzlg Hvoff
+  icases Hboot' with ⟨#Hboot1, #Hboot2⟩
+  -- (R3-34 S2, 2026-11-29) the call of `bootstrap`, in both cases of the snapshot row, as one triple whose
+  -- post is the restarted image at its witnesses (`i₀ A₀ D₀ mb₀ ct₀ u₀`): the image's (its first case,
+  -- `bootstrap` keeps the backend file) or the snapshot file's (the second, the `.snap.db` recovery: the
+  -- revived WAL snapshot's file, at its index `j = σ.b`, a longer committed log `A'`)
+  ihave Hbc : iprop(∀ Φ, (zapLoggerOk cfg.Logger' ∗
+        (⌜cfg.ServerFeatureGate' = GoInterface.nil⌝ ∨ isFeatureGate cfg.ServerFeatureGate') ∗
+        ⌜EtcdVerifyOff⌝ ∗ bootCfgRO cfg U) -∗
+      ▷ (∀ (b : Loc) (err : GoInterface), (⌜err ≠ GoInterface.nil⌝ ∨ ⌜err = GoInterface.nil⌝ ∗
+        ∃ (i' : w64) (A' : List EntryModel) (D' : backend.Data) (mb' : Membership) (ct' : Nat) (u' : Bool),
+          ⌜σ.b ≤ uint.nat i' ∧ uint.nat i' ≤ σ.commit ∧ γ.cl.bootLen ≤ uint.nat i' ∧
+            uint.nat i' = A'.length ∧ imageRestAt ρo.rd.kv γ.boot i' A' D' ∧
+            imageStOk (kvModel ρo.rd.kv A') (crevOf ρo.rd.kv A') ∧
+            (∀ cs, v3ConfStateIs D' cs → confStateIs cs mb') ∧ ct' ≤ uint.nat i' + 1 ∧
+            (∀ f, ((restModel (W64 0) γ.boot A').mem.lookup f).map apply.MemberM.peerURLs =
+              ((memBoot γ.boot).lookup f).map apply.MemberM.peerURLs) ∧
+            ((A', D') = (A₀, D₀) ∨ (A₀ <+: A' ∧ A₀.length < A'.length))⌝ ∗
+          srvRLogLb ⟨γ, [], W64 0⟩ A' ∗
+          mvcc.api.mvccImage D' (kvModel ρo.rd.kv A') (crevOf ρo.rd.kv A') u' ∗
+          (⌜i' = W64 0⌝ ∨ srvCIPair γ.cl i' (metaTermOf D')) ∗
+          confAt γ.cl (uint.nat i') mb' ∗
+          monoNatAuthOwn γt 1 ct' ∗
+          bootOkR cfg γ id N dir σ Hs i' A' D' M b) -∗ Φ (PairV #b #err)) -∗
+      WP (App (Val (@! bootstrap)) (Val #cfg)) {{ Φ }}) $$ [Hrow Hrauth Hfiles Hγt Hlc1]
+  · iintro %Φ ⟨Hz, Hf, Hv, Hcr⟩ HΦ
+    icases Hrow with (%Hrow | Hrow)
+    · -- the first case: the WAL's snapshot at or below the backend's index; the image restarts as it is
+      obtain ⟨Hsb, Hct⟩ := Hrow
+      -- the contract's antecedents: the cluster version (`restart_clusterVerLogOk`) and the members'
+      -- peer URLs at `A₀` the boot log's (clause (G), `restart_peerURLs`)
+      imod restart_clusterVerLogOk ρ.rd.raft ρ.rd.kv A₀ (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hcvl
+      · rw [HρRaft]; iexact HA0
+      rw [HρRaft] at Hcvl
+      simp only [List.nil_append] at Hcvl
+      imod restart_peerURLs ρ.rd.raft ρ.rd.kv A₀ (by rw [HρRaft]) $$ HkvI Hsrl [] with %Hpurl
+      · rw [HρRaft]; iexact HA0
+      rw [HρRaft] at Hpurl
+      ihave Hc1 := Hboot1 $$ %Hs [] [] []
+      · ipureintro
+        exact ⟨Hsb, Hsw.2, Hbl, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, Hpurl, Hcvl, Hwrf, Hterm i₀ Hsw.2⟩
+      · iexists ρo.rd.kv, A₀, u₀
+        iframe Hmvi
+        ipureintro; exact ⟨Himr.2, Himg, Hist⟩
+      · iexact Hpair
+      iapply Hc1 $$ [Hz Hf Hv Hcr Hrauth Hfiles]
+      · iframe
+      inext
+      iintro %b %err Hb
+      iapply HΦ
+      icases Hb with (%Herr | ⟨%Herr, Hb⟩)
+      · ileft; ipureintro; exact Herr
+      iright
+      isplitr
+      · ipureintro; exact Herr
+      iexists i₀, A₀, D₀, mb₀, ct₀, u₀
+      iframe HA0 Hmvi Hpair Hconf Hγt Hb
+      ipureintro
+      exact ⟨Hsb, Hsw.2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Or.inl rfl⟩
+    · -- the second case: the WAL's snapshot `j = σ.b` above the backend's index, its `.snap.db` saved
+      icases Hrow with ⟨%j, %Hj, #Hsv, Hcf⟩
+      -- the snapshot's file: out of the directory (`snapDir_take`, the counter raised to `j + 1`), or,
+      -- the install having taken it before the stop or crash, given back by the row
+      ihave Hft : iprop(|NC={⊤}=> ∃ Ds : backend.Data,
+          backend.fileAt (snap.snapDBPath (config.snapDirOf cfg.DataDir') j) Ds ∗
+          □ srvImageM γ.authOn γ j Ds ∗ monoNatAuthOwn γt 1 (uint.nat j + 1)) $$ [Hcf Hγt Hlc1]
+      · iintro Hnc
+        icases Hcf with (%Hcle' | ⟨%Hceq, %Ds, Hfa, #HimgS⟩)
+        · ihave #Hsdir' : snapDirInvH (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ)
+              (snapRmM γt) $$ []
+          · iExactEq Hsdir; rfl
+          ihave Htake := snapRmM_take (GF := GF) γt j ct₀ (by omega)
+          icases Htake with ⟨Hno, Hup⟩
+          imod snapDir_take (config.snapDirOf cfg.DataDir') γd (srvImageM γ.authOn γ) (snapRmM γt) j
+              (monoNatAuthOwn γt 1 ct₀) (monoNatAuthOwn γt 1 (uint.nat j + 1))
+              $$ Hlc1 Hsdir' Hsv Hγt Hno Hup Hnc with ⟨Hnc, %Ds, Hheld, #HimgS⟩
+          icases storage.snapHeld_restart _ _ _ $$ Hheld with ⟨Hfa, Hγt⟩
+          imodintro
+          iframe Hnc
+          iexists Ds
+          iframe Hfa HimgS Hγt
+        · imodintro
+          iframe Hnc
+          iexists Ds
+          iframe Hfa HimgS
+          rw [Hj.1, ← Hceq]
+          iexact Hγt
+      iapply (wp_ncfupd _ _ rfl)
+      iintro Hnc
+      imod Hft $$ Hnc with ⟨Hnc, %Ds, Hfa, #HimgS, Hγt⟩
+      imodintro
+      iframe Hnc
+      -- its image certificate, at the KV names' start values (the cluster's auth mode off)
+      ihave #HimgS' : srvImage γ j Ds $$ []
+      · rw [← srvImageM_off, ← Hao']; iexact HimgS
+      iunfold srvImage at HimgS'
+      icases HimgS' with ⟨⟨%γk, %Hγk, #Hdb⟩, #HpairS⟩
+      have h0 : γk.c0 = ρo.rd.kv.c0 := by rw [Hγk.1, Himr.2]
+      have h1 : γk.ch0 = ρo.rd.kv.ch0 := by rw [Hγk.2.1, HrN.2.1.2.2.1, Hch0]
+      have h2 : γk.log0 = ρo.rd.kv.log0 := by rw [Hγk.2.2, HrN.2.1.2.2.2.1, Hlog0]
+      ihave #Hdb' := dbImage_kv_congr (γk' := ρo.rd.kv) h0 h1 h2 $$ Hdb
+      iunfold dbImage at Hdb'
+      icases Hdb' with ⟨%A', %u', #HA', %HimS, #HmviS⟩
+      simp only [List.nil_append] at HimS
+      obtain ⟨HjA, HimgJ, HstJ⟩ := HimS
+      have HjA' : uint.nat j = A'.length := by simp at HjA; word
+      -- the snapshot's log extends the image's: both committed, and `|A₀| = i₀ < σ.b = j = |A'|`
+      ihave %Hpfx := srvRLogLb_prefix ⟨γ, [], W64 0⟩ A₀ A' $$ [HA0 HA']
+      · iframe HA0 HA'
+      have HAA : A₀ <+: A' ∧ A₀.length < A'.length := by
+        have hl : A₀.length < A'.length := by omega
+        refine ⟨?_, hl⟩
+        rcases Hpfx with h | h
+        · exact h
+        · have := h.length_le; omega
+      -- its configuration point (`stop_imageConf`, the stop's lemma at the snapshot file)
+      ihave #Hsrl0 : srvRaftLogInv ⟨γ, [], W64 0⟩ $$ []
+      · rw [← HρRaft]; iexact Hsrl
+      ihave #Hcl0 := Hsrl0
+      iunfold srvRaftLogInv at Hcl0
+      icases Hcl0 with ⟨-, #Hcl0, -⟩
+      iunfold srvClusterOk at Hcl0
+      icases Hcl0 with ⟨-, -, -, -, -, -, -, -, %HbL, -⟩
+      have Hboot0 : (⟨γ, [], W64 0⟩ : ServerRaftNames).raft.boot.length ≤ A'.length := by
+        simp only at HbL ⊢; omega
+      imod stop_imageConf ⟨γ, [], W64 0⟩ ρo.rd.kv A' Ds j rfl HjA' Himr.2 Hboot0
+          (by simp only [List.nil_append]; exact HimgJ) $$ [Hsrl0 HA'] with ⟨#HconfJ, %HcsJ⟩
+      · iframe Hsrl0 HA'
+      -- the contract's antecedents at the snapshot's log `A'`
+      imod restart_clusterVerLogOk ρ.rd.raft ρ.rd.kv A' (by rw [HρRaft]) $$ HkvI Hsrl [] with %HcvlJ
+      · rw [HρRaft]; iexact HA'
+      rw [HρRaft] at HcvlJ
+      simp only [List.nil_append] at HcvlJ
+      imod restart_peerURLs ρ.rd.raft ρ.rd.kv A' (by rw [HρRaft]) $$ HkvI Hsrl [] with %HpurlJ
+      · rw [HρRaft]; iexact HA'
+      rw [HρRaft] at HpurlJ
+      have Hjc : uint.nat j ≤ σ.commit := by rw [Hj.1]; exact Hwrf.2.2.1
+      ihave Hc2 := Hboot2 $$ %Hs %j %A' %Ds [] [] []
+      · ipureintro
+        exact ⟨Hj.2, Hj.1, Himg.1, Hwrf, by omega, Hbco, Hfnc, Hdwd, Hdisk.1, Hbwb, HpurlJ, HcvlJ,
+          Hterm j Hjc⟩
+      · iexists ρo.rd.kv, A', u'
+        iframe HmviS
+        ipureintro; exact ⟨Himr.2, HimgJ, HstJ⟩
+      · iexact HpairS
+      iapply Hc2 $$ [Hz Hf Hv Hcr Hrauth Hfiles Hfa]
+      · iframe
+      inext
+      iintro %b %err Hb
+      iapply HΦ
+      icases Hb with (%Herr | ⟨%Herr, Hb⟩)
+      · ileft; ipureintro; exact Herr
+      iright
+      isplitr
+      · ipureintro; exact Herr
+      iexists j, A', Ds, Membership.simple γ.cfg, uint.nat j + 1, u'
+      iframe HA' HmviS HpairS HconfJ Hγt Hb
+      ipureintro
+      exact ⟨by omega, Hjc, by omega, HjA', HimgJ, HstJ, HcsJ, Nat.le_refl _, HpurlJ, Or.inr HAA⟩
+  -- the restarted image, at its witnesses (`i A D mb ct u`; the image's are `i₀ A₀ D₀ mb₀ ct₀ u₀`): what the rest reads
+  wp_apply Hbc $$ [] as %b %err Hb
+  · iframe Hcfgro Hzlg Hvoff
     iright; iexact Hfg
   icases Hb with (%Herr | ⟨%Herr, Hb⟩)
   · -- `bootstrap` failed
@@ -352,6 +496,10 @@ theorem NewServer.wp_proofRG
     iframe Htok
     ipureintro; exact ⟨rfl, Herr⟩
   subst Herr
+  iclear HA HA0 Hmvi Hpair Hconf
+  icases Hb with ⟨%i, %A, %D, %mb, %ct, %u, %Hpk, #HA0, #Hmvi, #Hpair, #Hconf, Hγt, Hb⟩
+  obtain ⟨Hsb, Hsw2, Hbl, HiA, Himg, Hist, Hcsm, Hct, Hpurl, Hrel⟩ := Hpk
+  have Hsw : _ ∧ uint.nat i ≤ σ.commit := And.intro Hsw.1 Hsw2
   iNamed Hb
   -- (prove-ps2-bootstage1, 2026-11-23, #34 stage 1) the cluster's contracts `bootOk` held as trusted
   -- rows until then, proved of its lock (`Hrc`, with the version slot) and its id (`Hcid`)
@@ -369,7 +517,7 @@ theorem NewServer.wp_proofRG
   -- (premise fixes 5) the Key bucket's size bound, proved
   ihave #Hsz := mvcc.keySized_at (GF := GF) d.P
   -- the restart's indices (probe P6): `σ.b ≤ |A| ≤ σ.commit`, `bootLen ≤ σ.commit`
-  obtain ⟨Hba, Hac, Hblc⟩ := restart_idx σ i (W64 0) A γ.cl.bootLen (by simp at Hiz ⊢; word) rfl
+  obtain ⟨Hba, Hac, Hblc⟩ := restart_idx σ i (W64 0) A γ.cl.bootLen (by simp; have := HiA; word) rfl
     Hsb Hsw.2 Hbl
   -- the WAL: its read facts, and its durability at the restart's view (`wal.restartOk_start`) over
   -- the committed log up to the records' base
@@ -2143,9 +2291,9 @@ theorem NewServer.wp_proofRG
     (({ kv := interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.server.v3.storage.mvcc.watchableStore.ty) #ws, γ := γm, γs := E₀.γs, Nx := srvApi.kvNx ρ.rd false, Pk := fun _ => batchLockInv γA (metaTMR γ.cl γA.ph d.γB d.P), f := hook, RD := RD, γrev := E₀.γrev, authMode := M, FS := srvFS s, ciC := srvCiC γA cil, RO := srvRestOwnH M d.γB bc.cl' (srvObjsOn alst astl lp bc.cl' d.be), RW := srvRestRWH d.γB (srvObjsOn alst astl lp bc.cl' d.be), γbe := γbe, Cp := kvCpOk ρ.rd.kv, BkTie := srvBkTie ({ d with cm := true } : mvcc.KBReal), cmp := E₀.cmp, cret := ρ.rd.kv.cret, lm := ρ.rd.kv.lm, γlt := γlt, Wt := srvApi.winTok γwt, stq := (1 : Qp).half.half } : apply.AEnv GF) : apply.AEnv GF),
     γrn, (interface.mkOk (go.GoType.PointerType
       go_etcd_io.etcd.server.v3.storage.backend.backend.ty) #d.be : GoInterface), γk,
-    (⟨t, c⟩ : SrvTr GF), σ.base.term'
+    (⟨t, c⟩ : SrvTr GF), σ.base.term', A, D
   isplitr
-  · icases HM with %HM; ipureintro; exact ⟨hγs, HM.1⟩
+  · icases HM with %HM; ipureintro; exact ⟨hγs, HM.1, Hrel⟩
   isplitl [HsvStk]
   · iexact HsvStk
   iframe Hserve HSV HMon Hrc Hnm HtokP HServe
@@ -2350,7 +2498,7 @@ theorem NewServer.wp_proofRG
       · dsimp only
         rw [hci, Hm0.2.1]
         word
-      · exact Hiz
+      · have := HiA; simp; word
     isplitl [Hown HmetaB HrtX]
     · unfold applyBackend
       iframe Hown

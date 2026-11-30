@@ -8,7 +8,7 @@ member with `IsPromote` false (`membership.ccDecode_memberJsonM`), when its name
 The general facts it rests on: the scanner (`JsonScan.scanL`) accepts the compact JSON of any object
 of plain keys and values (`membership.scanL_jobj`); the JSON of such objects is injective
 (`membership.jobj_inj`), so `ccDecode` of the JSON of an object it covers is that object's decoding
-(`membership.ccDecode_jobj`). The scanner lemmas follow kaashoek's `dsv-vr`
+(`membership.ccDecode_jobj`). The scanner lemmas follow the `dsv-vr` kit's
 `Dsverify/.../go_vsr/Proof/jsoncodec/ScanLemmas.lean` and `Inj.lean` (`full_v`, `split_v`,
 `split_q`, `decN_inj`), over membership's flat values (`JVal`: no nested objects; booleans and
 `null`). Pure.

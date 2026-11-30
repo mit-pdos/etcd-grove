@@ -33,7 +33,7 @@ four spaces (a tab elsewhere is an error), in `--check` too.
 ## `HYP_INITS`: per-package `wp_initialize'` axioms
 
 **Superseded rule** (until 2026-11-25: "`InitHyp`: a visible premise, never an instance"; superseded
-by Upamanyu's decision, mit-pdos/etcd-grove#8, 2026-11-25T02:20:53Z: function contracts are
+by the project lead's decision, mit-pdos/etcd-grove#8, 2026-11-25T02:20:53Z: function contracts are
 per-function axioms, not premises, and no Iris spec appears in a top-level statement, hidden ones
 included; an `InitHyp` premise was such a hidden spec).
 
@@ -49,7 +49,7 @@ without panicking** -- the same trust as gen-init's `opaqueInitsOk`/`initFuncsOk
   through the test-only `Dsverify/Proof/<pkg>/InitInstancesLinked.lean`,
   `etc/dsv/tools/inithyp-instances.py`): go-redis v8 and grpc (dsv-fix3, 2026-11-25:
   `GODEBUG=fips140=bogus` panics in go-redis's `crypto/tls` closure; a program registering grpc's
-  `binarylog.proto` first panics in grpc's initializer), until Upamanyu picks the fix;
+  `binarylog.proto` first panics in grpc's initializer), until the project lead picks the fix;
 - each is counted in the tcb collection of every kit whose programs initialize the package
   (`etc/tcb-collections/dsv-<kit>.txt`, `etc/tcb-report.py --collection ... --check --update`).
 
@@ -146,7 +146,11 @@ a dirty one), `DIR` gets this repository's tracked files but:
   stops if the statement's closure needs a module off the list, or the list names a proof); the goal's file `Proof/.../TopLevelRobustness.lean` is a `sorry` stub,
   and kitgen's other generated proofs (`Mains.lean`) are left out (`CHALLENGE.txt`'s `omitted:` lines,
   which `kitgen.py --check` in the challenge skips);
-- other kits' Lean but what this kit's landed proof uses and what gen-init's generated files import;
+- other kits' Lean but what this kit's landed proof uses and what gen-init's generated files import
+  (their `InitLinked.lean`, linking modules, are their proofs: left out, as `CHALLENGE.txt`'s
+  `left-gen-init:` lines, which `etc/gen-init.py` in the challenge neither writes nor checks while absent;
+  and `etc/tier-linking.txt`'s and `etc/tier-baseline.txt`'s lines naming a left-out module are dropped
+  from their exported copies, so that `tier-check.py --check` passes there);
 - `notes/`, `CLAUDE.md`, `.claude/` but the dsverify skill, `old/dsverify/`, dsverify kits' issues,
   other kits' `etc/tcb-collections/dsv-*.txt`, `etc/kitlibs-check-test/` (its `rabia*` KitLibs are
   rabia's reference solution), the experiment scripts (kitgen's `EXPERIMENT`, `etc/dsv/statement/`)

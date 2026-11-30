@@ -32,12 +32,17 @@ open go_etcd_io.raft.v3 WalEnc
 section marshal
 variable [GooseExts]
 
+/-- (R3-38) `snapDropMagic = "\xffwal-snapdrop\x00"` (wal.go:994 at the fork's `fc5c79be4`). -/
+def snapDropMagic : List w8 :=
+  [0xff, 0x77, 0x61, 0x6c, 0x2d, 0x73, 0x6e, 0x61, 0x70, 0x64, 0x72, 0x6f, 0x70, 0x00].map (fun n : Nat => W8 n)
+
 /-- **The raftpb instance's marshaller** (see the file header). -/
 def walRaftMr : WalMarshal where
   encEntry := walEncEnt
   encState h := hsEnc (walHsCanon h)
   encSnap m al := snapEnc (walSnapCanon m al)
   snap0 := snapEnc snapC0
+  encDrop h := snapDropMagic ++ hsEnc (walHsCanon h)
 
 /-- **The raftpb instance's unmarshaller** (see the file header). -/
 def walRaftU : WalUnmarshal where

@@ -188,6 +188,12 @@ noncomputable def appendEnts [GooseExts] [GoGlobalContext] : GoString :=
 noncomputable def walReadFrom [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/wal.walReadFrom"
 
+noncomputable def dropped [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/wal.dropped"
+
+noncomputable def needsDrop [GooseExts] [GoGlobalContext] : GoString :=
+  go!"github.com/mit-pdos/etcd-grove/examples/etcd/wal.needsDrop"
+
 noncomputable def walReadCut [GooseExts] [GoGlobalContext] : GoString :=
   go!"github.com/mit-pdos/etcd-grove/examples/etcd/wal.walReadCut"
 
@@ -489,6 +495,12 @@ noncomputable def putOps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0"))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"drop"))) (Var "o")))
+  (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
+  (Let "$a1" (Val #(W64 2))
+  (App (App (App (Val (GoInstruction (FuncResolve putU64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))
   (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (Var "o")))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "b"))
   (Let "$a1" (Val #(W64 1))
@@ -499,7 +511,7 @@ noncomputable def putOps.impl [GooseExts] [GoGlobalContext] : val :=
   (Let "$a1" (Val #(W64 0))
   (App (App (App (Val (GoInstruction (FuncResolve putU64 []))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0"))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore walOp.ty))) (Pair (Var "o") (Var "$r0")))))))))
   (Lam BAnon
@@ -511,7 +523,7 @@ noncomputable def putOps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType go.byte)))) (Pair (Var "b") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType go.byte)))) (Var "$res0"))))))
 
-/-- go: oracle.go:102:19 -/
+/-- go: oracle.go:104:19 -/
 noncomputable def decoder.ops.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "d"
   (Lam BAnon
@@ -537,7 +549,12 @@ noncomputable def decoder.ops.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val doFor) (Lam BAnon
   (If (App (Val (GoInstruction (GoOp GoLt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "n")))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef decoder.ty go!"ok"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decoder.ty)))) (Var "d")))) (Val #false)))) (Lam BAnon
   (Let "o" (App (Val (GoInstruction (GoAlloc walOp.ty))) (App (Val (GoInstruction (GoZeroVal walOp.ty))) (Val #())))
-  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType decoder.ty) go!"u64"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decoder.ty)))) (Var "d"))) (Val #())) (Val #(W64 1))))
+  (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType decoder.ty) go!"u64"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decoder.ty)))) (Var "d"))) (Val #()))
+  (Let "kind" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "kind")) (Val #(W64 1))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "kind")) (Val #(W64 2))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType decoder.ty) go!"hs"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType decoder.ty)))) (Var "d"))) (Val #()))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -608,7 +625,11 @@ noncomputable def decoder.ops.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore hardState.ty))) (Pair (App (Val (GoInstruction (StructFieldRef walOp.ty go!"hs"))) (Var "o")) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (Var "o")) (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef walOp.ty go!"drop"))) (Var "o")) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (Var "o")) (Var "$r0"))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "kind") (Var "$r0"))))))))))
   (Lam BAnon
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (Var "i")) (Val #(W64 1)))))))))))
@@ -620,7 +641,7 @@ noncomputable def decoder.ops.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "n") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "$res0"))))))
 
-/-- go: oracle.go:125:6 -/
+/-- go: oracle.go:129:6 -/
 noncomputable def encodeOracle.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.string))) (App (Val (GoInstruction (GoZeroVal go.string))) (Val #())))
@@ -727,7 +748,7 @@ noncomputable def encodeOracle.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- decodeOracle returns false on a malformed file (which durable's atomic writes rule out).
 
-    go: oracle.go:148:6 -/
+    go: oracle.go:152:6 -/
 noncomputable def decodeOracle.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc oracle.ty))) (App (Val (GoInstruction (GoZeroVal oracle.ty))) (Val #())))
@@ -840,7 +861,7 @@ noncomputable def decodeOracle.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType decoder.ty)))) (Pair (Var "d") (Var "$r0")))))))))
   (Pair (App (Val (GoInstruction (GoLoad oracle.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1")))))))
 
-/-- go: oracle.go:171:6 -/
+/-- go: oracle.go:175:6 -/
 noncomputable def loadOracle.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "path"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc oracle.ty))) (App (Val (GoInstruction (GoZeroVal oracle.ty))) (Val #())))
@@ -901,7 +922,7 @@ noncomputable def loadOracle.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- fits says whether o's encoding, with room more bytes, stays within maxOracle.
 
-    go: oracle.go:184:6 -/
+    go: oracle.go:188:6 -/
 noncomputable def fits.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"
   (Lam "room"
@@ -919,7 +940,7 @@ noncomputable def fits.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: oracle.go:188:6 -/
+/-- go: oracle.go:192:6 -/
 noncomputable def storeOracle.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "path"
   (Lam "o"
@@ -979,7 +1000,7 @@ noncomputable def entEq.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: ref.go:51:6 -/
+/-- go: ref.go:52:6 -/
 noncomputable def contentsEq.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -1032,7 +1053,7 @@ noncomputable def contentsEq.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: ref.go:63:6 -/
+/-- go: ref.go:64:6 -/
 noncomputable def copyEnts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "es"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType entry.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType entry.ty)))) (Val #())))
@@ -1070,7 +1091,7 @@ noncomputable def copyEnts.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType entry.ty)))) (Pair (Var "out") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType entry.ty)))) (Var "$res0")))))
 
-/-- go: ref.go:71:6 -/
+/-- go: ref.go:72:6 -/
 noncomputable def copyOps.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType walOp.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType walOp.ty)))) (Val #())))
@@ -1108,7 +1129,7 @@ noncomputable def copyOps.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType walOp.ty)))) (Pair (Var "out") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "$res0")))))
 
-/-- go: ref.go:79:6 -/
+/-- go: ref.go:80:6 -/
 noncomputable def opEq.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -1146,7 +1167,7 @@ noncomputable def opEq.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
-  (If (If (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (Var "b")))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"idx"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"idx"))) (Var "b"))))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"term"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"term"))) (Var "b"))))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad hardState.ty))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"hs"))) (Var "a")))
+  (If (If (If (If (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (Var "b")))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.bool))) (Pair (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"drop"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"drop"))) (Var "b"))))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"idx"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"idx"))) (Var "b"))))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"term"))) (Var "a"))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"term"))) (Var "b"))))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (Let "$a0" (App (Val (GoInstruction (GoLoad hardState.ty))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"hs"))) (Var "a")))
   (Let "$a1" (App (Val (GoInstruction (GoLoad hardState.ty))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"hs"))) (Var "b")))
   (App (App (App (Val (GoInstruction (FuncResolve hsEq []))) (Val #())) (Var "$a0")) (Var "$a1")))))) (Val #true) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType entry.ty)))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"ents"))) (Var "a")))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType entry.ty)]))) (Val #())) (Var "$a0"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType entry.ty)))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"ents"))) (Var "b")))
@@ -1161,7 +1182,7 @@ noncomputable def opEq.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #())))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: ref.go:91:6 -/
+/-- go: ref.go:92:6 -/
 noncomputable def histEq.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "a"
   (Lam "b"
@@ -1214,7 +1235,7 @@ noncomputable def histEq.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- phsNext: an empty hard state leaves the previous one.
 
-    go: ref.go:104:6 -/
+    go: ref.go:105:6 -/
 noncomputable def phsNext.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Lam "h"
@@ -1243,7 +1264,7 @@ noncomputable def phsNext.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- walLastHS is the last saved hard state (the WAL's w.state; what ReadAll returns).
 
-    go: ref.go:112:6 -/
+    go: ref.go:113:6 -/
 noncomputable def walLastHS.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc hardState.ty))) (App (Val (GoInstruction (GoZeroVal hardState.ty))) (Val #())))
@@ -1263,7 +1284,7 @@ noncomputable def walLastHS.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val doFor) (Lam BAnon
   (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h"))
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType walOp.ty)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
-  (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))))
+  (If (If (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"drop"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))) (Val #false))
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad hardState.ty))) (Var "p"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad hardState.ty))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"hs"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
   (App (App (App (Val (GoInstruction (FuncResolve phsNext []))) (Val #())) (Var "$a0")) (Var "$a1"))))
@@ -1280,7 +1301,7 @@ noncomputable def walLastHS.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- walMustSync is raft.MustSync against the last saved hard state: Save syncs before returning.
 
-    go: ref.go:123:6 -/
+    go: ref.go:124:6 -/
 noncomputable def walMustSync.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "last"
   (Lam "h"
@@ -1302,7 +1323,7 @@ noncomputable def walMustSync.impl [GooseExts] [GoGlobalContext] : val :=
 /-- walSaveSnap is walSaveSnap: a snapshot record below the base is ignored; otherwise it becomes the
     base, keeping the entries above it if it is at or below the commit.
 
-    go: ref.go:129:6 -/
+    go: ref.go:130:6 -/
 noncomputable def walSaveSnap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "idx"
@@ -1370,7 +1391,7 @@ noncomputable def walSaveSnap.impl [GooseExts] [GoGlobalContext] : val :=
     follows; past the end, dropped while the flag is set (ReadAll: `w.enti = e.Index`, `continue`),
     else a failure (ErrSliceOutOfRange).
 
-    go: ref.go:147:6 -/
+    go: ref.go:148:6 -/
 noncomputable def readEnt.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "ents"
@@ -1489,7 +1510,7 @@ noncomputable def readEnt.impl [GooseExts] [GoGlobalContext] : val :=
     contents s before it. Below the base, unchanged; else set if idx is above the commit read so far
     (ReadAll: `discarded = true` with `ents = ents[:0]`), kept at the base's index, else cleared.
 
-    go: ref.go:170:6 -/
+    go: ref.go:171:6 -/
 noncomputable def walSnapDisc.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "s"
   (Lam "d"
@@ -1519,7 +1540,7 @@ noncomputable def walSnapDisc.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- walFoldChk folds the history, entry by entry through readEnt; false once one fails.
 
-    go: ref.go:178:6 -/
+    go: ref.go:179:6 -/
 noncomputable def walFoldChk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc contents.ty))) (App (Val (GoInstruction (GoZeroVal contents.ty))) (Val #())))
@@ -1551,6 +1572,7 @@ noncomputable def walFoldChk.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType walOp.ty)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
   (Let "$r0" (App (Val (GoInstruction (GoLoad walOp.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
   (Let "o" (App (Val (GoInstruction (GoAlloc walOp.ty))) (App (Val (GoInstruction (GoZeroVal walOp.ty))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad hardState.ty))) (App (Val (GoInstruction (StructFieldRef contents.ty go!"hs"))) (Var "s")))
@@ -1632,6 +1654,10 @@ noncomputable def walFoldChk.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "d") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"drop"))) (Var "o")))
+  (App (Val doContinue) (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore walOp.ty))) (Pair (Var "o") (Var "$r0")))))))))
   (Lam BAnon
@@ -1648,7 +1674,7 @@ noncomputable def walFoldChk.impl [GooseExts] [GoGlobalContext] : val :=
 /-- walRead is what a restart reads from the files of a WAL whose history is h: the snapshot
     records above the last saved commit dropped, the rest folded; false when the read fails.
 
-    go: ref.go:204:6 -/
+    go: ref.go:208:6 -/
 noncomputable def walRead.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc contents.ty))) (App (Val (GoInstruction (GoZeroVal contents.ty))) (Val #())))
@@ -1691,7 +1717,9 @@ noncomputable def walRead.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType walOp.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType walOp.ty)))) (Pair (Var "f") (Var "$r0")))))))
-  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"idx"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")))) (Val #false))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (If (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"idx"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")))) (Val #true) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h"))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))
+  (App (App (App (Val (GoInstruction (FuncResolve dropped []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (Val #false))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #()))))))
@@ -1709,7 +1737,7 @@ noncomputable def walRead.impl [GooseExts] [GoGlobalContext] : val :=
 /-- walImgs enumerates walImg h n: the first j operations (n <= j <= len h), then possibly the first
     k entries of operation j when it is a Save (its state record, written last, lost).
 
-    go: ref.go:218:6 -/
+    go: ref.go:222:6 -/
 noncomputable def walImgs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "n"
@@ -1746,8 +1774,8 @@ noncomputable def walImgs.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doBreak) (Val #()))
   (App (Val doExecute)
   (Val #())))))
-  (If (If (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h"))
-  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType walOp.ty)]))) (Val #())) (Var "$a0"))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j"))))))) (Val #false))
+  (If (If (If (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType walOp.ty)]))) (Val #())) (Var "$a0"))))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j"))))))) (Val #false)) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"drop"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j"))))))) (Val #false))
   (Let "$r0" (Val #(W64 0))
   (Let "k" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
   (App (App (Val exceptionSeq) (Lam BAnon
@@ -1820,7 +1848,7 @@ noncomputable def walImgs.impl [GooseExts] [GoGlobalContext] : val :=
 /-- walFold is the previous model (walSave/walSaveSnap folded); opResend picks re-sent entries
     from it (any entries are fine for Save).
 
-    go: ref.go:248:6 -/
+    go: ref.go:252:6 -/
 noncomputable def walFold.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc contents.ty))) (App (Val (GoInstruction (GoZeroVal contents.ty))) (Val #())))
@@ -1883,7 +1911,7 @@ noncomputable def walFold.impl [GooseExts] [GoGlobalContext] : val :=
 /-- appendEnts is RaftState's appendEnts: the entries at or below the base dropped, the rest
     replacing the log from their first index on.
 
-    go: ref.go:265:6 -/
+    go: ref.go:269:6 -/
 noncomputable def appendEnts.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "b"
   (Lam "old"
@@ -1989,7 +2017,7 @@ noncomputable def appendEnts.impl [GooseExts] [GoGlobalContext] : val :=
     records is the whole history's (W1.5's version used the suffix's own: zero when it has no
     state record). False if no snapshot record remains, or the fold fails.
 
-    go: ref.go:296:6 -/
+    go: ref.go:300:6 -/
 noncomputable def walReadFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "k"
@@ -2160,6 +2188,7 @@ noncomputable def walReadFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType walOp.ty)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "f"))
   (Let "$a1" (Let "$sl0" (App (Val (GoInstruction (GoLoad walOp.ty))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))
   (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType walOp.ty)))) (LiteralValue [(KeyedElement none (ElementExpression walOp.ty (Var "$sl0")))])))
@@ -2180,7 +2209,13 @@ noncomputable def walReadFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "found") (Var "$r0"))))))
   (App (Val doExecute)
   (Val #()))))))
-  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"idx"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")))) (Val #false))
+  (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"drop"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))
+  (App (Val doContinue) (Val #()))
+  (App (Val doExecute)
+  (Val #()))))))
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (If (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"idx"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "s")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")))) (Val #true) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h"))
+  (Let "$a1" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "k")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))
+  (App (App (App (Val (GoInstruction (FuncResolve dropped []))) (Val #())) (Var "$a0")) (Var "$a1"))))) (Val #false))
   (App (Val doContinue) (Val #()))
   (App (Val doExecute)
   (Val #()))))))
@@ -2203,10 +2238,94 @@ noncomputable def walReadFrom.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType walOp.ty)))) (Pair (Var "s") (Var "$r0"))))))))))
   (Pair (App (Val (GoInstruction (GoLoad contents.ty))) (Var "$res0")) (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res1"))))))))
 
+/-- dropped: the snapshot record at position i is dropped by a later drop record (its index above the
+    drop's commit).
+
+    go: ref.go:349:6 -/
+noncomputable def dropped.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "h"
+  (Lam "i"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (Var "i"))
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType walOp.ty)))) (Var "h"))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1))))
+  (Let "j" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (App (Val (GoInstruction (GoOp GoLt go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType walOp.ty)]))) (Val #())) (Var "$a0"))))))) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"drop"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j")))))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"idx"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef hardState.ty go!"commit"))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"hs"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "j"))))))))) (Val #false))
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (App (Val (GoInstruction (GoOp GoPlus go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "j")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "j") (Var "$r0")))))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
+
+/-- needsDrop: a restart's read writes a drop record (a snapshot record after the last drop record is
+    above the last commit).
+
+    go: ref.go:360:6 -/
+noncomputable def needsDrop.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "h"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "h" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType walOp.ty)))) (Var "h"))
+  (Let "$r0" (App (Val (GoInstruction (StructFieldGet hardState.ty go!"commit"))) (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h"))
+  (App (App (Val (GoInstruction (FuncResolve walLastHS []))) (Val #())) (Var "$a0"))))
+  (Let "c" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val #false)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h"))
+  (App (App (Val (GoInstruction (FuncResolve go.len [(go.GoType.SliceType walOp.ty)]))) (Val #())) (Var "$a0"))) (Val #(W64 1))))
+  (Let "i" (App (Val (GoInstruction (GoAlloc go.int))) (App (Val (GoInstruction (GoZeroVal go.int))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (App (Val doFor) (Lam BAnon
+  (If (App (Val (GoInstruction (GoOp GoGe go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 0)))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"drop"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i"))))))) (Val #false)))) (Lam BAnon
+  (If (If (App (Val (GoInstruction (GoLoad go.bool))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"snap"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoOp GoGt go.uint64))) (Pair (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef walOp.ty go!"idx"))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "h")) (App (Val (GoInstruction (GoLoad go.int))) (Var "i")))))) (App (Val (GoInstruction (GoLoad go.uint64))) (Var "c")))) (Val #false))
+  (Let "$r0" (Val #true)
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))
+  (App (Val doExecute)
+  (Val #())))))
+  (Lam BAnon
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (App (Val (GoInstruction (GoOp GoSub go.int))) (Pair (App (Val (GoInstruction (GoLoad go.int))) (Var "i")) (Val #(W64 1)))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.int))) (Pair (Var "i") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "c") (Var "$r0")))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
 /-- walReadCut is the spec's relaxed reader (WalHist.lean): the whole history (k = 0), or the read
     from a purged prefix k.
 
-    go: ref.go:342:6 -/
+    go: ref.go:372:6 -/
 noncomputable def walReadCut.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "k"
@@ -2253,7 +2372,7 @@ noncomputable def walReadCut.impl [GooseExts] [GoGlobalContext] : val :=
 /-- lastIdx is walLastIdx (WalDisk.lean): the larger of the last entry record's index and the
     highest snapshot record's index of h (0 if none).
 
-    go: ref.go:351:6 -/
+    go: ref.go:381:6 -/
 noncomputable def lastIdx.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.uint64))) (App (Val (GoInstruction (GoZeroVal go.uint64))) (Val #())))
@@ -2310,7 +2429,7 @@ noncomputable def lastIdx.impl [GooseExts] [GoGlobalContext] : val :=
     a Save that writes a record, or right after a SaveSnapshot: both cut once the tail passes
     SegmentSizeBytes, the fork's fix 0007).
 
-    go: ref.go:372:6 -/
+    go: ref.go:402:6 -/
 noncomputable def cutPos.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "b"
@@ -2348,7 +2467,7 @@ noncomputable def cutPos.impl [GooseExts] [GoGlobalContext] : val :=
     most a); Open at a unlocks only records before it, and ReleaseLockTo(a) too (walOpenPos,
     walReleasePos <= it).
 
-    go: ref.go:384:6 -/
+    go: ref.go:414:6 -/
 noncomputable def nameBound.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "h"
   (Lam "a"
@@ -2395,7 +2514,7 @@ noncomputable def nameBound.impl [GooseExts] [GoGlobalContext] : val :=
 /-- openBound is the largest nameBound at a of the images imgs (an Open at a after a crash unlocks
     below nameBound of the image it opened, one of them).
 
-    go: ref.go:400:6 -/
+    go: ref.go:430:6 -/
 noncomputable def openBound.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "imgs"
   (Lam "a"
@@ -2850,6 +2969,7 @@ noncomputable def restartRead.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (Val #()))))))
   (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (Val (GoInstruction (GoLoad go.error))) (Var "err3")) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil)))))
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$v0" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetTerm"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "st"))) (Val #()))
   (Let "$v1" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetVote"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "st"))) (Val #()))
   (Let "$v2" (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty) go!"GetCommit"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.raft.v3.raftpb.HardState.ty)))) (Var "st"))) (Val #()))
@@ -2901,7 +3021,27 @@ noncomputable def restartRead.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val doExecute)
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef contents.ty go!"baseIdx"))) (Var "c")) (Var "$r0"))))))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore hardState.ty))) (Pair (App (Val (GoInstruction (StructFieldRef contents.ty go!"hs"))) (Var "c")) (Var "$r0"))))))
+  (App (Val (GoInstruction (GoStore hardState.ty))) (Pair (App (Val (GoInstruction (StructFieldRef contents.ty go!"hs"))) (Var "c")) (Var "$r0"))))))))
+  (If (App (Val (GoInstruction (Convert go.untypedBool go.bool))) (App (Val (GoInstruction (GoUnOp GoNot go.bool))) (App (Val (GoInstruction (GoOp GoEquals go.error))) (Pair (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.WAL.ty) go!"RecordSnapshotDrop"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.WAL.ty)))) (Var "w"))) (Val #())) (App (Val (GoInstruction (Convert go.untypedNil go.error))) (Val UntypedNil))))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (Let "$r0" (Val readFail)
+  (Let "$r1" (App (Val (GoInstruction (GoLoad contents.ty))) (Var "c"))
+  (Let "$r2" (App (Val (GoInstruction (Convert go.untypedNil (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.WAL.ty)))) (Val UntypedNil))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.WAL.ty)))) (Pair (Var "$res2") (Var "$r2")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore contents.ty))) (Pair (Var "$res1") (Var "$r1")))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.uint64))) (Pair (Var "$res0") (Var "$r0"))))))))))
+  (App (Val doExecute)
+  (App (App (Val (GoInstruction (MethodResolve (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.WAL.ty) go!"Close"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType _root_.Perennial.go_etcd_io.etcd.server.v3.storage.wal.WAL.ty)))) (Var "w"))) (Val #()))))
+  (App (Val doExecute)
+  (Val #()))))
   (App (Val doExecute)
   (Val #()))))))
   (App (Val doExecute)
@@ -3015,7 +3155,7 @@ noncomputable def restartRead.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- addCand adds the candidate (img, unl, pur) to cs, merging the bounds (max) with an equal history.
 
-    go: wal.go:214:6 -/
+    go: wal.go:218:6 -/
 noncomputable def addCand.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "cs"
   (Lam "img"
@@ -3084,7 +3224,7 @@ noncomputable def addCand.impl [GooseExts] [GoGlobalContext] : val :=
     are the candidates from now on, with the candidate's purge bound and an unlock bound raised by
     the Opens since the last restart (each Open unlocks below nameBound of an image of the history).
 
-    go: wal.go:234:6 -/
+    go: wal.go:238:6 -/
 noncomputable def checkRestart.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "o"
   (Lam "c"
@@ -3172,15 +3312,35 @@ noncomputable def checkRestart.impl [GooseExts] [GoGlobalContext] : val :=
   (If (If (App (Val (GoInstruction (GoLoad go.bool))) (Var "ok")) (Let "$a0" (App (Val (GoInstruction (GoLoad contents.ty))) (Var "rc"))
   (Let "$a1" (App (Val (GoInstruction (GoLoad contents.ty))) (Var "c"))
   (App (App (App (Val (GoInstruction (FuncResolve contentsEq []))) (Val #())) (Var "$a0")) (Var "$a1")))) (Val #false))
+  (Let "$r0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.SliceType walOp.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType walOp.ty))))) (Var "imgs")) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))))
+  (Let "im" (App (Val (GoInstruction (GoAlloc (go.GoType.SliceType walOp.ty)))) (App (Val (GoInstruction (GoZeroVal (go.GoType.SliceType walOp.ty)))) (Val #())))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (App (Val exceptionSeq) (Lam BAnon
   (Let "$r0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType cand.ty)))) (Var "next"))
-  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (App (Val (GoInstruction (IndexRef (go.GoType.SliceType (go.GoType.SliceType walOp.ty))))) (Pair (App (Val (GoInstruction (GoLoad (go.GoType.SliceType (go.GoType.SliceType walOp.ty))))) (Var "imgs")) (App (Val (GoInstruction (GoLoad go.int))) (Var "k")))))
+  (Let "$a1" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "im"))
   (Let "$a2" (App (Val (GoInstruction (GoLoad go.uint64))) (Var "unl"))
   (Let "$a3" (App (Val (GoInstruction (GoLoad go.uint64))) (App (Val (GoInstruction (StructFieldRef cand.ty go!"pur"))) (Var "cd")))
   (App (App (App (App (App (Val (GoInstruction (FuncResolve addCand []))) (Val #())) (Var "$a0")) (Var "$a1")) (Var "$a2")) (Var "$a3"))))))
   (App (App (Val exceptionSeq) (Lam BAnon
   (App (Val doBreak) (Val #()))))
   (App (Val doExecute)
-  (App (Val (GoInstruction (GoStore (go.GoType.SliceType cand.ty)))) (Pair (Var "next") (Var "$r0"))))))
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType cand.ty)))) (Pair (Var "next") (Var "$r0"))))))))
+  (If (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "im"))
+  (App (App (Val (GoInstruction (FuncResolve needsDrop []))) (Val #())) (Var "$a0")))
+  (Let "$r0" (Let "$a0" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "im"))
+  (App (App (Val (GoInstruction (FuncResolve copyOps []))) (Val #())) (Var "$a0")))
+  (Let "$a1" (Let "$sl0" (Let "$v0" (Val #true)
+  (Let "$v1" (Let "$a0" (App (Val (GoInstruction (GoLoad (go.GoType.SliceType walOp.ty)))) (Var "im"))
+  (App (App (Val (GoInstruction (FuncResolve walLastHS []))) (Val #())) (Var "$a0")))
+  (App (Val (GoInstruction (CompositeLiteral walOp.ty))) (LiteralValue [(KeyedElement (some (KeyField go!"drop")) (ElementExpression go.bool (Var "$v0"))), (KeyedElement (some (KeyField go!"hs")) (ElementExpression hardState.ty (Var "$v1")))]))))
+  (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType walOp.ty)))) (LiteralValue [(KeyedElement none (ElementExpression walOp.ty (Var "$sl0")))])))
+  (App (App (App (Val (GoInstruction (FuncResolve go.append [(go.GoType.SliceType walOp.ty)]))) (Val #())) (Var "$a0")) (Var "$a1"))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType walOp.ty)))) (Pair (Var "im") (Var "$r0")))))
+  (App (Val doExecute)
+  (Val #()))))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore (go.GoType.SliceType walOp.ty)))) (Pair (Var "im") (Var "$r0")))))))
   (App (Val doExecute)
   (Val #())))))
   (App (Val doExecute)
@@ -3271,7 +3431,7 @@ noncomputable def checkRestart.impl [GooseExts] [GoGlobalContext] : val :=
     purge, suffix "wal", keeping max files): the oldest files beyond max removed, each only if its
     lock can be taken.
 
-    go: wal.go:274:6 -/
+    go: wal.go:282:6 -/
 noncomputable def purgeRound.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "lg"
   (Lam "dir"
@@ -3383,7 +3543,7 @@ noncomputable def purgeRound.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- resume sets the raft-like state from what the restart read (raft's state after RestartNode).
 
-    go: wal.go:317:18 -/
+    go: wal.go:325:18 -/
 noncomputable def member.resume.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "c"
@@ -3452,7 +3612,7 @@ noncomputable def member.resume.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore go.uint64))) (Pair (App (Val (GoInstruction (StructFieldRef member.ty go!"term"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType member.ty)))) (Var "m"))) (Var "$r0")))))))))
   (Val #()))))
 
-/-- go: wal.go:337:18 -/
+/-- go: wal.go:345:18 -/
 noncomputable def member.hs.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -3470,7 +3630,7 @@ noncomputable def member.hs.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore hardState.ty))) (Pair (Var "$res0") (Var "$r0"))))))))
   (App (Val (GoInstruction (GoLoad hardState.ty))) (Var "$res0"))))))
 
-/-- go: wal.go:341:18 -/
+/-- go: wal.go:349:18 -/
 noncomputable def member.size.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -3528,7 +3688,7 @@ noncomputable def member.size.impl [GooseExts] [GoGlobalContext] : val :=
 /-- save is a Save: the operation added to the reference, then the call, then the mark moved if
     the Save syncs. False if the call failed.
 
-    go: wal.go:357:18 -/
+    go: wal.go:365:18 -/
 noncomputable def member.save.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "h"
@@ -3633,7 +3793,7 @@ noncomputable def member.save.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: wal.go:378:18 -/
+/-- go: wal.go:386:18 -/
 noncomputable def member.saveSnap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam "idx"
@@ -3700,7 +3860,7 @@ noncomputable def member.saveSnap.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.SliceType walOp.ty)))) (Pair (App (Val (GoInstruction (StructFieldRef oracle.ty go!"since"))) (App (Val (GoInstruction (StructFieldRef member.ty go!"o"))) (App (Val (GoInstruction (GoLoad (go.GoType.PointerType member.ty)))) (Var "m")))) (Var "$r0"))))))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))))
 
-/-- go: wal.go:390:18 -/
+/-- go: wal.go:398:18 -/
 noncomputable def member.sync.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -3735,7 +3895,7 @@ noncomputable def member.sync.impl [GooseExts] [GoGlobalContext] : val :=
   (Val #()))))))
   (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0"))))))
 
-/-- go: wal.go:399:18 -/
+/-- go: wal.go:407:18 -/
 noncomputable def member.close.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -3782,7 +3942,7 @@ noncomputable def member.close.impl [GooseExts] [GoGlobalContext] : val :=
 /-- restart is the restart path and its check; false if the read failed, or if the oracle would
     outgrow maxOracle (the two opens restartRead may add, then the checked oracle).
 
-    go: wal.go:412:18 -/
+    go: wal.go:420:18 -/
 noncomputable def member.restart.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -3875,7 +4035,7 @@ noncomputable def member.restart.impl [GooseExts] [GoGlobalContext] : val :=
 /-- opEntries saves 1..4 entries at the current term: after the last, or overwriting the
     uncommitted tail; with the commit possibly advanced.
 
-    go: wal.go:432:18 -/
+    go: wal.go:440:18 -/
 noncomputable def member.opEntries.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -3996,7 +4156,7 @@ noncomputable def member.opEntries.impl [GooseExts] [GoGlobalContext] : val :=
     candidate's history: entries saved before a crash and not read back), as a leader re-sends its
     log to a follower that lost them.
 
-    go: wal.go:463:18 -/
+    go: wal.go:471:18 -/
 noncomputable def member.opResend.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -4152,7 +4312,7 @@ noncomputable def member.opResend.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- opCommit is a commit-only Save (not synced).
 
-    go: wal.go:501:18 -/
+    go: wal.go:509:18 -/
 noncomputable def member.opCommit.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -4186,7 +4346,7 @@ noncomputable def member.opCommit.impl [GooseExts] [GoGlobalContext] : val :=
 
 /-- opTerm is a term (and vote) change (synced).
 
-    go: wal.go:510:18 -/
+    go: wal.go:518:18 -/
 noncomputable def member.opTerm.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -4220,7 +4380,7 @@ noncomputable def member.opTerm.impl [GooseExts] [GoGlobalContext] : val :=
     nameBound of its history at a (ReleaseLockTo unlocks below it); before the purge round, every
     candidate's purge bound is raised to its unlock bound (the round deletes only unlocked files).
 
-    go: wal.go:522:18 -/
+    go: wal.go:530:18 -/
 noncomputable def member.opOwnSnap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -4370,7 +4530,7 @@ noncomputable def member.opOwnSnap.impl [GooseExts] [GoGlobalContext] : val :=
     SaveSnapshot, then the Save of the hard state (commit at the snapshot) and the Ready's entries
     above it, then Sync.
 
-    go: wal.go:560:18 -/
+    go: wal.go:568:18 -/
 noncomputable def member.opRecvSnap.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -4488,7 +4648,7 @@ noncomputable def member.opRecvSnap.impl [GooseExts] [GoGlobalContext] : val :=
 /-- step runs one random operation; false if the member went down, or if the oracle has no room
     for an operation (maxOracle).
 
-    go: wal.go:588:18 -/
+    go: wal.go:596:18 -/
 noncomputable def member.step.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "m"
   (Lam BAnon
@@ -4617,7 +4777,7 @@ noncomputable def member.step.impl [GooseExts] [GoGlobalContext] : val :=
     takes every choice from primitive.RandomUint64. The two directories are the environment's (as
     a member's data directory is its operator's): Boot creates neither.
 
-    go: wal.go:628:6 -/
+    go: wal.go:636:6 -/
 noncomputable def Boot.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "area"
   (Lam "orDir"
@@ -4758,7 +4918,7 @@ noncomputable def Boot.impl [GooseExts] [GoGlobalContext] : val :=
 /-- compOk reports whether a path component of n bytes, all of them '.' if dots, is one dirOk
     accepts: nonempty, neither "." nor "..", at most maxName bytes.
 
-    go: wal.go:674:6 -/
+    go: wal.go:682:6 -/
 noncomputable def compOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "n"
   (Lam "dots"
@@ -4778,7 +4938,7 @@ noncomputable def compOk.impl [GooseExts] [GoGlobalContext] : val :=
     n >= 1 and each ci nonempty, without '/', neither "." nor "..", at most maxName bytes; and
     shorter than maxDir bytes.
 
-    go: wal.go:681:6 -/
+    go: wal.go:689:6 -/
 noncomputable def dirOk.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "p"
   (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
@@ -4859,7 +5019,7 @@ noncomputable def dirOk.impl [GooseExts] [GoGlobalContext] : val :=
     theorem's crash semantics). Main returns at once unless both directories are paths dirOk
     accepts.
 
-    go: wal.go:705:6 -/
+    go: wal.go:713:6 -/
 noncomputable def Main.impl [GooseExts] [GoGlobalContext] : val :=
   (LamV "area"
   (Lam "orDir"
@@ -5184,16 +5344,18 @@ attribute [instance] entry.TypeAssumptions.type_repr
 structure walOp [GooseExts] where
   mk ::
   snap' : Bool
+  drop' : Bool
   hs' : hardState
   ents' : GoSlice
   idx' : w64
   term' : w64
 
 noncomputable instance walOp.zero_val [GooseExts] : ZeroVal walOp :=
-  ⟨walOp.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
+  ⟨walOp.mk zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef zeroValDef⟩
 
 @[reducible] noncomputable def walOp.fieldsUnsealed [GooseExts] [GoGlobalContext] : List go.field_decl :=
   [(go.field_decl.FieldDecl go!"snap" go.bool),
+(go.field_decl.FieldDecl go!"drop" go.bool),
 (go.field_decl.FieldDecl go!"hs" hardState.ty),
 (go.field_decl.FieldDecl go!"ents" (go.GoType.SliceType entry.ty)),
 (go.field_decl.FieldDecl go!"idx" go.uint64),
@@ -5214,6 +5376,8 @@ class walOp.TypeAssumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSe
   underlying : go.UnderlyingDirectedEq walOp.ty walOp.underlying
   get_snap : ∀ (x : walOp), go.IsGoStepPureDetTagged under (StructFieldGet walOp.underlying go!"snap") #x (Val #(x.snap'))
   set_snap : ∀ (x : walOp) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet walOp.underlying go!"snap") (PairV #x #y) (Val #(({ x with snap' := y } : walOp)))
+  get_drop : ∀ (x : walOp), go.IsGoStepPureDetTagged under (StructFieldGet walOp.underlying go!"drop") #x (Val #(x.drop'))
+  set_drop : ∀ (x : walOp) (y : Bool), go.IsGoStepPureDetTagged under (StructFieldSet walOp.underlying go!"drop") (PairV #x #y) (Val #(({ x with drop' := y } : walOp)))
   get_hs : ∀ (x : walOp), go.IsGoStepPureDetTagged under (StructFieldGet walOp.underlying go!"hs") #x (Val #(x.hs'))
   set_hs : ∀ (x : walOp) (y : hardState), go.IsGoStepPureDetTagged under (StructFieldSet walOp.underlying go!"hs") (PairV #x #y) (Val #(({ x with hs' := y } : walOp)))
   get_ents : ∀ (x : walOp), go.IsGoStepPureDetTagged under (StructFieldGet walOp.underlying go!"ents") #x (Val #(x.ents'))
@@ -5229,6 +5393,8 @@ attribute [instance] walOp.TypeAssumptions.type_repr
   walOp.TypeAssumptions.underlying
   walOp.TypeAssumptions.get_snap
   walOp.TypeAssumptions.set_snap
+  walOp.TypeAssumptions.get_drop
+  walOp.TypeAssumptions.set_drop
   walOp.TypeAssumptions.get_hs
   walOp.TypeAssumptions.set_hs
   walOp.TypeAssumptions.get_ents
@@ -5508,6 +5674,8 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   walFold_unfold : FuncUnfold walFold [] walFold.impl
   appendEnts_unfold : FuncUnfold appendEnts [] appendEnts.impl
   walReadFrom_unfold : FuncUnfold walReadFrom [] walReadFrom.impl
+  dropped_unfold : FuncUnfold dropped [] dropped.impl
+  needsDrop_unfold : FuncUnfold needsDrop [] needsDrop.impl
   walReadCut_unfold : FuncUnfold walReadCut [] walReadCut.impl
   lastIdx_unfold : FuncUnfold lastIdx [] lastIdx.impl
   cutPos_unfold : FuncUnfold cutPos [] cutPos.impl
@@ -5575,6 +5743,8 @@ attribute [instance] Assumptions.oracle_instance
   Assumptions.walFold_unfold
   Assumptions.appendEnts_unfold
   Assumptions.walReadFrom_unfold
+  Assumptions.dropped_unfold
+  Assumptions.needsDrop_unfold
   Assumptions.walReadCut_unfold
   Assumptions.lastIdx_unfold
   Assumptions.cutPos_unfold

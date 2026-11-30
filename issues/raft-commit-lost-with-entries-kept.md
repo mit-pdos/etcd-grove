@@ -81,6 +81,13 @@ premise that stood for it (`readyCrashTorn.law`, `MemberGen.lean`). The reconfig
 the entries and `HardState` of a `Ready` persist atomically (`notes/reconfiguration-safety.md`, A2),
 which the fix makes true of etcd's WAL.
 
+(2026-11-29, #64) No longer assumed: with the fix above verified (#63), raft's restart contract
+`StorageHolds` lets the stored commit lag anywhere from the base (its `wcommit` lower bound is gone).
+A candidate's I1 comes from the fix's campaign guard, so the proof no longer needs it at a follower.
+`kvraft_robust` covers kvraft's driver, which writes every `Ready` with no snapshot whose term and vote
+are unchanged as two durable writes, its entries before its `HardState`, with a crash between them. Still not covered: a term or vote change torn from its
+entries, and a torn entry prefix (`notes/specs-only/ledger.md`, 2026-11-29).
+
 ## Fix
 
 On the goosed etcd fork (`upamanyus/etcd` `e94f33b50`, branch `goose-lean-fmt1c-crashfixes`: `49bf5160f`, the

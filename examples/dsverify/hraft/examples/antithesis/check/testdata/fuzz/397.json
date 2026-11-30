@@ -1,0 +1,1 @@
+{"src": "traces/kills.ndjson.gz", "a": 2015, "mid": ["{\"boot\":\"1794544861525927334\",\"e\":\"log.store\",\"entries\":[{\"term\":5,\"type\":\"command\",\"value\":\"0000000000000086fffffffffffffc8d\"}],\"first\":96,\"k\":2015,\"node\":\"raft2\",\"seq\":142}"], "b": 2015, "c": 2314, "n": 2016, "op": "dup"}

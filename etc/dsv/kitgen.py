@@ -231,19 +231,33 @@ def premises(st):
 
 
 def spec_file(kit, kg):
+    """The statement, from KITGEN `statement` (notes/dsv-kitgen.md, "The statement's keys"): `theorem`,
+    `doc`, `addrs`, `steps`; `imports` (after the two defaults, `TopLevelDefs` then `Bounds`) or
+    `import_list` (the whole import list, in its order); `open` (the outer open line); `opens` (the
+    lines inside the kit's namespace); `instances` (the `attribute [local instance]` block, as lines);
+    `heap_at` (`'spec'`: declared here, `heap_at_doc` its docstring; `'defs'`: the statement's
+    definitions declare it; absent: none); `premises`; `binders` (the lines from
+    `[go.BasicIntoValInj]` to the `σ` binders, as written, in place of the generated ones: its
+    premises' text then is in it); `threads` (a term for `Robust`'s thread bound, in place of the
+    bound variable `threads`)."""
     st, pkg = kg['statement'], kg['lean_pkg']
     ms = machines(kg)
     o = [lean_header(kit), doc(st['doc']), 'module\n\n']
-    o.append(f'public import Dsverify.Proof.{pkg}.TopLevelDefs\n')
-    o.append('public import Dsverify.Proof.Bounds\n')  # remoteStepBound (fix 5a)
-    o.append(lines(st.get('imports')))
+    if 'import_list' in st:
+        if st.get('imports'):
+            sys.exit(f'kitgen: {kit}: statement has both `import_list` and `imports`')
+        o.append(lines(st['import_list']))
+    else:
+        o.append(f'public import Dsverify.Proof.{pkg}.TopLevelDefs\n')
+        o.append('public import Dsverify.Proof.Bounds\n')  # remoteStepBound (fix 5a)
+        o.append(lines(st.get('imports')))
     o.append('\n@[expose] public section\n\nnoncomputable section\n\n'
              'set_option linter.iris.style.nameCheck false\n\nnamespace Perennial\n\n'
-             'open Iris Iris.BI Net\n\n')
+             + st.get('open', 'open Iris Iris.BI Net') + '\n\n')
     o.append(f'namespace {pkg}\n\n')
     if st.get('opens'):
         o.append(lines(st['opens']) + '\n')
-    o.append(INSTANCES + '\n')
+    o.append(lines(st.get('instances', INSTANCES)) + '\n')
     if st.get('heap_at') == 'spec':
         o.append(heap_at(st['heap_at_doc']) + '\n')
     o.append(f'/-- See the file header. -/\ndef {st["theorem"]}.spec : Prop :=\n')
@@ -251,15 +265,25 @@ def spec_file(kit, kg):
     for m in ms:
         o.append(f'    [{m.n}_sem : cmd.{m.n}.Assumptions]\n')
     ps = premises(st)
-    if ps:
+    thr = st.get('threads')
+    sigma = '(σ : Nat → state) (g : GlobalState)' + ('' if thr else ' (threads : Nat)')
+    if 'binders' in st:
+        bt = lines(st['binders'])
+        missing = [n for n, pt, _ in ps if pt not in bt]
+        if missing:
+            sys.exit(f'kitgen: {kit}: statement premises not in its `binders`: {", ".join(missing)}')
+        if ('(threads : Nat)' in bt) != (not thr):
+            sys.exit(f'kitgen: {kit}: statement `binders` must bind `(threads : Nat)` exactly when `threads` is unset')
+        o.append(bt)
+    elif ps:
         o.append('    [go.BasicIntoValInj],\n')
-        o.extend(t for _, t, _ in ps)
-        o.append('    ∀ (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
+        o.extend(pt for _, pt, _ in ps)
+        o.append(f'    ∀ {sigma},\n')
     else:
         o.append('    [go.BasicIntoValInj]\n')
-        o.append('    (σ : Nat → state) (g : GlobalState) (threads : Nat),\n')
+        o.append(f'    {sigma},\n')
     o.append(f'    DistDeploy {st["addrs"]} (system σ) g →\n')
-    o.append(f'    Robustness.Robust [] (system σ) g threads {st["steps"]}\n\n')
+    o.append(f'    Robustness.Robust [] (system σ) g {thr or "threads"} {st["steps"]}\n\n')
     o.append(f'end {pkg}\nend Perennial\n')
     return ''.join(o)
 
@@ -785,7 +809,10 @@ def kitlibs_spec_file(kit, kg):
     """The challenge's statement: the landed statement (`spec_file`, from KITGEN) with its premises
     replaced by the one `KitLibs` premise, `kitLibs.premise` beside it: etc/kitlibs-check.py
     --variant's text, kitgen's header as its first line."""
-    text, _, _ = _kitlibs_check().variant_text(spec_file(kit, kg), f'etc/dsv/{kit}.py', kitlibs_module(kg))
+    # (`heap_at='defs'`: the statement's definitions declare `heapAt`, so the variant does not)
+    text, _, _ = _kitlibs_check().variant_text(spec_file(kit, kg), f'etc/dsv/{kit}.py', kitlibs_module(kg),
+                                               gf=kg.get('kitlibs_check', {}).get('gf', 'remoteGF'),
+                                               heap_at=kg['statement'].get('heap_at') != 'defs')
     return lean_header(kit).rstrip('\n') + ' (the challenge\'s KitLibs variant of the statement)\n' + \
         text.split('\n', 1)[1]
 
@@ -828,7 +855,7 @@ namespace Perennial
 
 namespace {pkg}
 
-attribute [local instance] Net.netExts Net.netExtsSemantics Net.netExtsInterp Net.netExts_hasNet
+attribute [local instance] {instances}
 
 /-- The non-vacuity instance: `KitLibs` holds at every machine's heap. -/
 theorem kitLibs_nonvacuity : kitLibs.premise := by
@@ -850,7 +877,10 @@ def kitlibs_fixed_name(kit):
 def kitlibs_conf(kit, kg, head):
     """etc/dsv/<kit>-kitlibs-check.conf (keys: etc/kitlibs-check.py's docstring). KITGEN's optional
     `kitlibs_check` dict overrides `system`, `driver`, `model` (lists) and `global_addr`; the
-    defaults are the open questions' current answers (notes/dsv-kitlibs-check.md): `model=net`
+    defaults are the open questions' current answers. Its `gf` (default `remoteGF`: the machines' ghost
+    state in the variant's `KitLibs gf`) and `stub_instances` (the non-vacuity stub's extension-list
+    instances, qualified: the stub opens nothing) shape the challenge's statement variant and stub
+    (`statement.heap_at='defs'` the variant's `heapAt`; notes/dsv-kitlibs-check.md): `model=net`
     only, the narrow `globalAddr` exception (`negative`)."""
     pkg, thm = kg['lean_pkg'], kg['statement']['theorem']
     kc = kg.get('kitlibs_check', {})
@@ -1099,7 +1129,9 @@ def challenge_plan(kit, kg):
     gen_all = set()
     for k, m in kits.items():
         gen_all |= {g for g in gen_outputs(m) if g in imports}
-    missing = sorted(g for g in gen_outputs(kits[kit]) if g in imports and g not in allow)
+    # (only those in the kit's trees: a generated file outside them, vr's `log.slog` model's, swiftpaxos's
+    # gods' and uuid's `Init`, is the shared tree's, exported as such)
+    missing = sorted(g for g in gen_outputs(kits[kit]) if g in imports and in_roots(g, roots) and g not in allow)
     if missing:
         sys.exit('kitgen: gen-init\'s generated files of the kit are not on challenge_allow:\n  ' + '\n  '.join(missing))
     # other kits' trees: what this kit's landed proof uses of them, and every kit's generated
@@ -1297,6 +1329,29 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
         shutil.copy2(s, d)
         if f == 'etc/dsv/README.md':
             open(d, 'w').write(strip_experiment_section(open(s).read()))
+    # the checks' data in the challenge's terms: tier-check's lists without the left-out modules (it
+    # refuses a listed module the tree lacks), and gen-init's outputs the export left out (another
+    # kit's `InitLinked`: a linking module, its proof), which CHALLENGE.txt lists for gen-init to skip
+    exported = {f[:-5].replace('/', '.') for f in files if f.endswith('.lean') and f not in left} | \
+        {proof_module(kg), kitlibs_module(kg), kitlibs_instance_module(kg)}
+    tier_left = []
+    for tf in ('etc/tier-linking.txt', 'etc/tier-baseline.txt'):
+        d = os.path.join(dest, tf)
+        if not os.path.exists(d):
+            continue
+        keep = []
+        for line in open(d):
+            mods = line.split('#', 1)[0].split()
+            if line.startswith('#') or all(x in exported for x in mods):
+                keep.append(line)
+            else:
+                tier_left.append(f'{tf}: {line.split("#", 1)[0].strip()}')
+        open(d, 'w').write(''.join(keep))
+    r = subprocess.run([sys.executable, os.path.join(ROOT, 'etc', 'gen-init.py'), '--list'], cwd=ROOT,
+                       capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f'kitgen: etc/gen-init.py --list failed:\n{r.stderr}')
+    gen_left = sorted(p_ for p_ in r.stdout.split() if p_ in left)
     # the skill from another revision
     skill_tree = 'none'
     if skill:
@@ -1319,7 +1374,9 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
     nvf = os.path.join(dest, mod_path(kitlibs_instance_module(kg)))
     os.makedirs(os.path.dirname(nvf), exist_ok=True)
     open(nvf, 'w').write(KITLIBS_STUB.format(kitlibs=mod_path(kitlibs_module(kg)), conf=kitlibs_conf_name(kit),
-                                             stmt=stmt, pkg=pkg))
+                                             stmt=stmt, pkg=pkg, instances=kg.get('kitlibs_check', {}).get(
+                                                 'stub_instances', 'Net.netExts Net.netExtsSemantics '
+                                                 'Net.netExtsInterp Net.netExts_hasNet')))
     # the fixed files: the statement, TopLevelDefs, the statement's other kit modules
     fixed = [f'Dsverify/Spec/{pp}/TopLevelRobustness.lean', f'Dsverify/Proof/{pp}/TopLevelDefs.lean']
     fixed += sorted(mod_path(m) for m, why in allow.items() if why == 'statement' and mod_path(m) not in fixed)
@@ -1350,6 +1407,8 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
                  f'statement: kitlibs\n')
         for f in omitted:
             fh.write(f'omitted: {f}\n')
+        for f in gen_left:
+            fh.write(f'left-gen-init: {f}\n')
     # the lab's files (outside the agent's tree): the comparator's, and the manifest
     c = os.path.join(lab, 'comparator')
     os.makedirs(c, exist_ok=True)
@@ -1400,6 +1459,8 @@ def export_challenge(kit, kg, dest, skill=True, skill_from=None, code_changes='a
             fh.write(f'other {m} {why} {tiers[m]}\n')
         for f, why in sorted(left.items()):
             fh.write(f'left {f} ({why})\n')
+        for x in tier_left:
+            fh.write(f'left {x} (names a left-out module)\n')
         fh.write(f'left etc/dsv/README.md#{EXPERIMENT_SECTION[3:]} (the section on the experiment scripts: '
                  f'stripped from the exported README)\n')
     return allow, others, left, omitted

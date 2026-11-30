@@ -10,7 +10,7 @@
 # listener's `accept`/`close`, `Listen`, `Dial`, `DialTimeout` and `TCPAddr.String`, over primitive
 # stubs (`trusted`: one net-extension operation each, Net/TrustedCode/net.lean). `OpError.Error`,
 # `Timeout` and `Temporary` are Go's (with `isConnError` and the interfaces `timeout`, `temporary`);
-# their specs take the precondition that the error is one net's models make (Upamanyu, D2). (`conn`'s
+# their specs take the precondition that the error is one net's models make (the project lead, D2). (`conn`'s
 # methods promoted to `*TCPConn` and `*UDPConn`, `TCPConn.Read`, ...: goose emits their `MethodUnfold`
 # facts by the `conn.*` entries, goose de121c028; the translate check refuses an entry that names no
 # declaration.)

@@ -48,7 +48,7 @@ abbrev WalPbIn.NilLaw (P : WalPbIn GF) : Prop := ⊢ P.hsIn null hsZero
 theorem walOpenWFU_intro (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (Rp : Roots)
     (qp : Qp) (tf : Loc) (h : WalHS) (hD : h.Done) (hmd : h.md.length < 2 ^ 41) :
     walHandleIn (W := W) P Mr w dir h TailMetaW (fun f R q => iprop(⌜f = tf ∧ R = Rp ∧ q = qp⌝))
-        (some dir) (fun R dq => R = Rp ∧ dq = DFrac.own qp) ∗ ⧗ h.pc ⊢
+        (some dir) (fun R dq => R = Rp ∧ dq = DFrac.own qp) ∗ walRcp P Mr w h.pc ⊢
       walOpenWFUI (W := W) P Mr w dir Rp qp tf h.inc := by
   iintro ⟨Hh, Hr⟩
   unfold walOpenWFUI

@@ -34,10 +34,10 @@ position `k` on: `Create`'s `⟨0, 0⟩` if nothing is purged, then the snapshot
 at or below the history's last commit, in record order. -/
 def walValidSnaps (I : WalHist) (k : Nat) : List (w64 × w64) :=
   (if k = 0 then [(W64 0, W64 0)] else []) ++
-  (I.drop k).filterMap (fun o => match o with
+  (walLive (I.drop k)).filterMap (fun o => match o with
     | .snap m _ => if uint.nat m.Index' ≤ uint.nat (walLastHS I).Commit' then some (m.Index', m.Term')
       else none
-    | .save _ _ => none)
+    | _ => none)
 
 /-- The newest of a list of (index, term) snapshot pairs: the highest index, the last of equal ones
 (bootstrap's `newestSnapshotEntry`, as `walNewest`). -/
@@ -62,10 +62,12 @@ def walLastIdx (P : WalHist) : Nat :=
   max
     (P.foldl (fun x o => match o with
       | .save _ es => (es.getLast?.map (fun e => uint.nat e.Index')).getD x
-      | .snap _ _ => x) 0)
+      | .snap _ _ => x
+      | .drop _ => x) 0)
     (P.foldl (fun x o => match o with
       | .save _ _ => x
-      | .snap m _ => max x (uint.nat m.Index')) 0)
+      | .snap m _ => max x (uint.nat m.Index')
+      | .drop _ => x) 0)
 
 /-- **Some record of `H` has index `2^64-1`** (WAL W4a.2, F-W4a2-1): then `max(w.enti, w.snapi)` may
 be `2^64-1` at a cut, whose file name, that plus one, wraps to 0. Unreachable since WAL W4a.2
@@ -75,6 +77,7 @@ def walHasMaxIdx (H : WalHist) : Prop :=
   ∃ o ∈ H, match o with
     | .save _ es => ∃ e ∈ es, uint.nat e.Index' = 2 ^ 64 - 1
     | .snap m _ => uint.nat m.Index' = 2 ^ 64 - 1
+    | .drop _ => False
 
 /-- **A WAL file can start at position `b` of `H`** (WAL W4a.2): 0 (`Create`'s), or right after a
 `Save` that writes a record (a cut ends such a `Save`, S/wal.go:1111; an empty `Save` returns first,
@@ -161,14 +164,39 @@ theorem walFoldChkFrom_phantom (σ : StorContents) (H₁ H₂ : WalHist) (d : Bo
     cases o with
     | snap m al => simp only [List.cons_append, walFoldChkFrom]; exact ih _ _
     | save h es => simp only [List.cons_append, walFoldChkFrom, ih]
+    | drop h => simp only [List.cons_append, walFoldChkFrom]; exact ih _ _
 
 theorem walLastHS_phantom (H₁ H₂ : WalHist) :
     walLastHS (H₁ ++ WalOpG.save hsZero [] :: H₂) = walLastHS (H₁ ++ H₂) := by
   simp only [walLastHS, List.foldl_append, List.foldl_cons, phsNext_empty _ hsZero ⟨rfl, rfl, rfl⟩]
 
+/-- (R3-38) A `Save` inserted changes no drop decision. -/
+theorem walDropsAfter_insert_save (m : SnapshotMetadataM) (H₁ H₂ : WalHist) (h : HardStateM)
+    (es : List EntryM) :
+    walDropsAfter m (H₁ ++ WalOpG.save h es :: H₂) = walDropsAfter m (H₁ ++ H₂) := by
+  simp [walDropsAfter, List.any_append, List.any_cons]
+
+/-- (R3-38) **The live history of a history with a `Save` inserted** has the `Save` at the same place. -/
+theorem walLive_insert_save (h : HardStateM) (es : List EntryM) : ∀ (H₁ H₂ : WalHist),
+    ∃ L₁ L₂, walLive (H₁ ++ H₂) = L₁ ++ L₂ ∧
+      walLive (H₁ ++ WalOpG.save h es :: H₂) = L₁ ++ WalOpG.save h es :: L₂
+  | [], H₂ => ⟨[], walLive H₂, by simp [walLive]⟩
+  | o :: H₁, H₂ => by
+    obtain ⟨L₁, L₂, h1, h2⟩ := walLive_insert_save h es H₁ H₂
+    cases o with
+    | save h' es' => exact ⟨.save h' es' :: L₁, L₂, by simp [walLive, h1], by simp [walLive, h2]⟩
+    | drop h' => exact ⟨L₁, L₂, by simp [walLive, h1], by simp [walLive, h2]⟩
+    | snap m al =>
+      by_cases hd : walDropsAfter m (H₁ ++ H₂) = true
+      · exact ⟨L₁, L₂, by simp [walLive, hd, h1],
+          by simp [walLive, walDropsAfter_insert_save, hd, h2]⟩
+      · exact ⟨.snap m al :: L₁, L₂, by simp [walLive, hd, h1],
+          by simp [walLive, walDropsAfter_insert_save, hd, h2]⟩
+
 theorem walRead_phantom (H₁ H₂ : WalHist) :
     walRead (H₁ ++ WalOpG.save hsZero [] :: H₂) = walRead (H₁ ++ H₂) := by
-  simp only [walRead, walLastHS_phantom, List.filter_append, List.filter_cons, walKeep, if_true,
+  obtain ⟨L₁, L₂, h1, h2⟩ := walLive_insert_save hsZero [] H₁ H₂
+  simp only [walRead, walLastHS_phantom, h1, h2, List.filter_append, List.filter_cons, walKeep, if_true,
     walFoldChkFrom_phantom]
 
 end pure

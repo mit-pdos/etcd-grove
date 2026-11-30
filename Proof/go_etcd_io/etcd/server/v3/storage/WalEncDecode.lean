@@ -36,6 +36,8 @@ def entryType : w64 := 2#64
 def stateType : w64 := 3#64
 def crcType : w64 := 4#64
 def snapshotType : w64 := 5#64
+/-- (R3-38) `SnapDropType` (wal.go:59 at the fork's `fc5c79be4`). -/
+def snapDropType : w64 := 6#64
 
 /-- **The codec the WAL's bytes are written in** (parameters: their models live elsewhere).
 `crc32c c p` is `crc32.Update(c, crcTable, p)` (Castagnoli; `pkg/crc`'s `Write`/`Sum32`).
@@ -48,9 +50,9 @@ structure WalCodec where
   decRec : List w8 → Option WalRec
 
 /-- **A record type the WAL writes**: `metadataType` 1, `entryType` 2, `stateType` 3, `crcType` 4,
-`snapshotType` 5 (wal.go:41-45). Its encoding's `Type` field is then one byte, the record bytes'
-second (`WalCodec.Ok.dec_typ0`). -/
-def TypOk (r : WalRec) : Prop := 1 ≤ r.typ.toNat ∧ r.typ.toNat ≤ 5
+`snapshotType` 5 (wal.go:41-45), `snapDropType` 6 (R3-38, the fork's `fc5c79be4`). Its encoding's
+`Type` field is then one byte, the record bytes' second (`WalCodec.Ok.dec_typ0`). -/
+def TypOk (r : WalRec) : Prop := 1 ≤ r.typ.toNat ∧ r.typ.toNat ≤ 6
 
 /-- **The codec's laws** (all the layer uses). `dec_enc`: `Unmarshal ∘ Marshal = id` on records whose encoding fits a frame (below `2^56`
 bytes, the frame length word's 56 bits: an unbounded record has no Go encoding);

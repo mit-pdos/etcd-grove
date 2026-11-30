@@ -483,13 +483,25 @@ PROJECTS = [
         # and keepfix's (251a430ce..b1512efdd) cherry-picked onto it.
         # Rebased onto lean's 18ab647b0 (keepfix (c) integration, 2026-11-28, agreed on #50): be2e2542f,
         # branch `goose-lean-crashsync2/2026-11-28`: 780d689f6's commits on 18ab647b0 (permsort).
-        # Then (row 3's ReadAll fix, 2026-11-28) fff4e9f06: `ReadAll` drops an entry past the end after a
-        # received snapshot cleared the log.
+        # Then (row 3 R3-11, 2026-11-28) fff4e9f06: `ReadAll` drops an entry past the end of the log
+        # after a received snapshot's record cleared it (`discarded`), instead of failing.
         # Then (W1 restated, option P2, 2026-11-29, approved on mit-pdos/etcd-grove#50) 7de60dd3c,
         # branch `goose-lean-cut-flush/2026-11-29` (on fff4e9f06): `cut` flushes the encoder before
         # `Seek(0, Current)`/`Truncate(off)`, so the truncate zeroes only bytes past the last frame and
         # no torn frame is ever in the file (notes/axiom-review/w1-restate.md); the final file is the same.
-        rev="7de60dd3c109e41af4aebc21517794a301b14861",
+        # Then the snapshot-drop marker (R3-38, 2026-11-29; notes/fork-readall-clearing-panic.md,
+        # notes/axiom-review/r3-38-marker-contract.md): fc5c79be4 (branch
+        # `goose-lean-snapdrop/2026-11-29`: 43a39056b and the review's fixes fc5c79be4, on 7de60dd3c):
+        # a restart's drop of a snapshot record above the commit is recorded in the WAL, a new record
+        # type `SnapDropType` (6: a magic prefix and the hard state read) that bootstrap's
+        # `openWALFromSnapshot` writes through the new `WAL.RecordSnapshotDrop` right after `ReadAll`;
+        # `ValidSnapshotEntries` and `ReadAll` treat the snapshot records before it above its commit
+        # as absent, `Unsaved` counts it as saved state, and `Save`, `SaveSnapshot` and `cut` clear
+        # the pending drop (`w.drop`). Caveat (the review's F2): a binary without `SnapDropType`
+        # (upstream etcd, this fork before it) refuses a WAL holding one ("unexpected block type 6",
+        # no panic, no wrong read), and etcd's downgrade check does not see it: a downgrade across
+        # this change is unsupported until those segments are purged or the member is re-added.
+        rev="fc5c79be47b274fd63de4db915f0b7e699ecfff3",
         # grpc-go v1.84.0 (etcd's go.mod) from its model, models/grpc (the same API; its transport
         # and connection management replaced: models/README.md, "The grpc model"), so that grpc's
         # specs can be proved over the model's bodies (notes/phase7-plan.md, S0)

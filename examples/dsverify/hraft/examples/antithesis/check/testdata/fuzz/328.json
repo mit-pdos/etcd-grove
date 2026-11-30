@@ -1,0 +1,1 @@
+{"src": "traces/snap.ndjson.gz", "a": 5496, "mid": ["{\"boot\":\"1794853563469248329\",\"e\":\"rpc.send\",\"k\":5497,\"kind\":\"prevote\",\"node\":\"raft2\",\"peer\":\"raft1\",\"req\":{\"commit\":0,\"entries\":[],\"prevLogIndex\":0,\"prevLogTerm\":0,\"term\":6},\"seq\":2140}"], "b": 5497, "c": 5796, "n": 5796, "op": "perturb"}

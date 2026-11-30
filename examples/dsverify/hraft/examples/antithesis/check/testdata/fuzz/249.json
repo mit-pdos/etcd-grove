@@ -1,0 +1,1 @@
+{"src": "traces/snap.ndjson.gz", "a": 4648, "mid": ["{\"boot\":\"1794853563478560826\",\"commit\":266,\"e\":\"fsm.apply\",\"entry\":{\"term\":5,\"type\":\"command\",\"value\":\"00000000000000cd0000000000000186\"},\"index\":268,\"k\":4649,\"node\":\"raft3\",\"seq\":1169}"], "b": 4649, "c": 4948, "n": 4649, "op": "perturb"}

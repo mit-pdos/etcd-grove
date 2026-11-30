@@ -38,7 +38,7 @@ theorem walReadAllOk_hs {I : WalHist} {cut : Nat} {s : w64 × w64} {σ : StorCon
     (h : walReadAllOk I cut s σ) : σ.hs = walLastHS I := by
   obtain ⟨k, -, -, -, hat⟩ := h
   unfold walReadAt at hat
-  rw [walFoldChkFrom_hs hat, walHsStep_filter]
+  rw [walFoldChkFrom_hs hat, walHsStep_filter, walHsStep_walLive]
   simp only
   rw [walLastHS_eq, walLastHS_eq, ← List.foldl_append, List.take_append_drop]
 

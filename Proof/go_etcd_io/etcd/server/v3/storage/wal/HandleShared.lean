@@ -151,7 +151,7 @@ theorem walHdl_open (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (
     (i : Nat) :
     walHdl (W := W) Sio P Mr w dir i ⊢
       ∃ h : WalHS, walHandleIn (W := W) P Mr w dir h TailMetaW ∗ ⌜h.Done⌝ ∗ ⌜h.md.length < 2 ^ 41⌝ ∗
-        ⧗ h.pc ∗ ⌜walCov Sio → h.o0 + h.out.length + h.pend.length + walFreshRoom ≤ maxBytes⌝ ∗
+        walRcp P Mr w h.pc ∗ ⌜walCov Sio → h.o0 + h.out.length + h.pend.length + walFreshRoom ≤ maxBytes⌝ ∗
         ⌜h.inc = i⌝ := by
   unfold walHdl
   iintro Hw
@@ -170,7 +170,7 @@ theorem walHdl_close (Sio : IoSet) (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) 
     (h : WalHS) (hD : h.Done) (hmd : h.md.length < 2 ^ 41)
     (hroom : walCov Sio → h.o0 + h.out.length + h.pend.length + walFreshRoom ≤ maxBytes) (i : Nat)
     (hi : h.inc = i) :
-    walHandleIn (W := W) P Mr w dir h TailMetaW ∗ ⧗ h.pc ⊢ walHdl (W := W) Sio P Mr w dir i := by
+    walHandleIn (W := W) P Mr w dir h TailMetaW ∗ walRcp P Mr w h.pc ⊢ walHdl (W := W) Sio P Mr w dir i := by
   iintro ⟨Hh, Hr⟩
   unfold walHdl
   by_cases hc : walCov Sio

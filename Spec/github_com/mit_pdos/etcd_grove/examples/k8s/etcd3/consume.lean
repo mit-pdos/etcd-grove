@@ -7,7 +7,8 @@ models). The driver holds the watch live (`kLive`) and its Done token (`doneTok`
 `PDone` being `donePD`), so every element's cancellation branch is refuted: the store events are
 `kSeen` (a prefix of the ideal stream at a firing of the read update `Q`, or all Error events).
 The events as received (`raw`, k8s 7g) are returned too, one for one, read-only, with views `rs` of
-which the records are `toWEvL` (`toWEvent`'s post). It returns `Stop()` (`kStopOk`), `kLive` and the token, for `watchEvents`.
+which the records are `toWEvL` (`toWEvent`'s post). It returns `Stop()` (`kStopOk`), `kLive` and the token, for `watchEvents`,
+and at most `maxEvents` = 200 events (K8-38, B2: the dist history's size bound, `notes/k8s-dist-k8-scope.md`).
 -/
 module
 
@@ -48,7 +49,7 @@ abbrev consume.spec : Prop :=
       ∃ (rs : List k8s_correctness.REv) (kes : List (KWEv DObj)),
       wevsOwnM sl (rs.map k8s_correctness.toWEvL) ∗ k8s_correctness.evsRO rsl rs ∗
       ⌜List.Forall₂ kWEvRel kes (rs.map k8s_correctness.toWEvL)⌝ ∗ kSeen c sel emp inS m Q kes ∗
-      kStopOk wi γ ∗ kLive γ ∗ doneTok γd }}
+      kStopOk wi γ ∗ kLive γ ∗ doneTok γd ∗ ⌜rs.length ≤ 200⌝ }}
 
 end spec
 

@@ -1,0 +1,1 @@
+{"src": "traces/kills.ndjson.gz", "a": 6676, "mid": ["{\"boot\":\"1794544905361791595\",\"e\":\"stable.set\",\"k\":6676,\"key\":\"CurrentTerm\",\"node\":\"raft2\",\"seq\":2,\"value\":9}"], "b": 6676, "c": 6975, "n": 6976, "op": "dup"}

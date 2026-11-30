@@ -320,15 +320,28 @@ theorem Client.unaryClientInterceptor.wp_proof
       obtain ⟨Hne, Hce⟩ := He
       -- (stage B′) a write's connection refuses it at no endpoint: refusal-free endpoints
       -- (`noRefusalAt`) or flagged entries (`isGrpcRpcsNR`)
-      ihave %Hnd : ⌜md = AttemptMode.write → d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ $$ [HnrW]
+      -- (K8-51) and, for the interceptor's error outcome, no refusal of a KV method that no
+      -- endpoint refuses (`noRefusalFor`)
+      ihave ⟨%Hnd, HnrF⟩ : ⌜md = AttemptMode.write → d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ ∗
+          (⌜kvMethod method⌝ -∗ noRefusalFor method addr -∗
+            ⌜d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝) $$ [HnrW]
       · by_cases hmd : md = AttemptMode.write
         · ihave Hn := HwN $$ %hmd
           iunfold noRefusalFor at Hn
-          icases Hn with (%Hp | #Hn)
-          · ipureintro; intro _; exact Hnr ⟨(Hw hmd).1, Hp⟩
-          · ihave %Hx := HnrW $$ Hn
-            ipureintro; intro _; exact Hx
-        · ipureintro; intro h; exact absurd h hmd
+          ihave %hx : ⌜d ∉ go_etcd_io.etcd.cache.v3.refusalDescs⌝ $$ [HnrW]
+          · icases Hn with (%Hp | #Hn)
+            · ipureintro; exact Hnr ⟨(Hw hmd).1, Hp⟩
+            · iapply HnrW $$ Hn
+          isplitl []
+          · ipureintro; intro _; exact hx
+          · iintro - -; ipureintro; exact hx
+        · isplitl []
+          · ipureintro; intro h; exact absurd h hmd
+          · iintro %hk #Hn
+            iunfold noRefusalFor at Hn
+            icases Hn with (%Hp | #Hn)
+            · ipureintro; exact Hnr ⟨hk, Hp⟩
+            · iapply HnrW $$ Hn
       cases err with
       | nil => exact absurd rfl Hne
       | ok ei =>
@@ -514,8 +527,11 @@ theorem Client.unaryClientInterceptor.wp_proof
           iframe Hgcl Hgse
           isplitl []
           · ipureintro; exact ⟨by simp, Hgce (by simp)⟩
-          · -- (k8s 7e-1) a refresh follows an auth refusal, which a refusal-free connection never sends
-            iapply (ifcErrOut_absurd _ _ _ _ (fun hk => Hnr hk (Hb2 rfl))) $$ Hgse
+          · -- (k8s 7e-1) a refresh follows an auth refusal, which no endpoint sends (`noRefusalFor`)
+            iapply (ifcErrOut_absurd _ _ _ _) $$ Hgse
+            iintro %hk #Hn
+            ihave %hx := HnrF $$ %hk Hn
+            ipureintro; exact hx (Hb2 rfl)
         | nil =>
           (try wp_auto)
           wp_for_post

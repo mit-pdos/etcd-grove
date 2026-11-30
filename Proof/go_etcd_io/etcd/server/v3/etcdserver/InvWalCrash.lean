@@ -91,10 +91,13 @@ def durOf (vk : WalViewK) : RaftState :=
   | none => vk.1.S
   | some (v0, _, _) => v0.S
 
-/-- **Records `σ` a restart may start node of durable state `S` from, with the handed log `l`**: they
-hold `S` (`StorageHolds`) and their base is within `l` (`wal.crashImage`'s committed-log row). -/
-def ImgOk (S : RaftState) (l : List LogEntry) (σ : StorContents) : Prop :=
-  StorageHolds S σ ∧ σ.b ≤ l.length
+/-- **Records `σ` a restart may start node of durable state `S` from**: they hold `S` (`StorageHolds`).
+(R3-36, 2026-11-29: until then also "their base within the handed log `l`", false once a restart's dangling
+snapshot record is revived above the handed log (R3-34); the crash law takes the committed log
+`wal.crashImage` needs from raft's durable log, `raftState_commitLog`. The handed log `l` stays an
+argument, for the laws' statements, and constrains nothing.) -/
+def ImgOk (S : RaftState) (_l : List LogEntry) (σ : StorContents) : Prop :=
+  StorageHolds S σ
 
 /-- **What the crash image of prefix `j` holds at the view `vk`**: the view's durable state within its
 handed log; while a batch whose `Save` is record `pos` is pending, the state before it for the
@@ -241,6 +244,7 @@ snapshot directory (`sd`, `WalNamesK.sd`), so that the snapshot of every prefix'
 def walOpCert (cl : Cluster) (sd : w64 → IProp GF) : WalOp → IProp GF
   | .snap m _ => iprop(snapshotValid cl (SnapshotM.mk [] m) ∗ □ sd m.Index')
   | .save _ _ => iprop(True)
+  | .drop _ => iprop(True)
 
 instance walOpCert_persistent (cl : Cluster) (sd : w64 → IProp GF) (o : WalOp) :
     Persistent (walOpCert (GF := GF) cl sd o) := by
@@ -298,6 +302,32 @@ instance walSnapDur_persistent (sd : w64 → IProp GF) (σ : StorContents) :
     Persistent (walSnapDur (GF := GF) sd σ) := by
   unfold walSnapDur; infer_instance
 
+/-- (R3-35, S1) **The generation's received snapshot records have their `.snap.db` saved**: a snapshot
+record at a position `p` at or after the base `k`, above the last saved commit of some later prefix (so above
+the commit when it was saved: a received snapshot, not the apply thread's own), has its `.snap.db` saved in the
+member's directory `sl` (`snapSaved`, the transport's), for `walDanglingValid` of every crash prefix. -/
+def walRecvSaved (sl : Option GName) (Hs : WalHist) (k : Nat) : IProp GF :=
+  iprop(□ ∀ (p : Nat) (m : SnapshotMetadataM) (al : Bool) (j : Nat),
+    ⌜k ≤ p ∧ Hs[p]? = some (WalOpG.snap m al) ∧ p < j ∧ j ≤ Hs.length ∧
+      uint.nat (walLastHS (Hs.take j)).Commit' < uint.nat m.Index'⌝ -∗
+    ∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd m.Index')
+
+instance walRecvSaved_persistent (sl : Option GName) (Hs : WalHist) (k : Nat) :
+    Persistent (walRecvSaved (GF := GF) sl Hs k) := by
+  unfold walRecvSaved; infer_instance
+
+/-- (R3-35, S1) **What a record appended after `Hs` owes `walRecvSaved`**: a snapshot record above the last
+saved commit, its `.snap.db` saved. -/
+def walRecvSavedOp (sl : Option GName) (Hs : WalHist) : WalOp → IProp GF
+  | .snap m _ => iprop(□ (⌜uint.nat (walLastHS Hs).Commit' < uint.nat m.Index'⌝ -∗
+      ∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd m.Index'))
+  | .save _ _ => iprop(True)
+  | .drop _ => iprop(True)
+
+instance walRecvSavedOp_persistent (sl : Option GName) (Hs : WalHist) (o : WalOp) :
+    Persistent (walRecvSavedOp (GF := GF) sl Hs o) := by
+  cases o <;> unfold walRecvSavedOp <;> infer_instance
+
 /-- (P5-RESTART, option (B), 2026-11-26) **The history's certificates, from a base** (the body's; until
 then `walHistCerts` of the whole history): some records `σ0` read at a position `k` at or below the synced
 lower bound `n` (`CertBaseK`), certified (`walSnapCert`, `walSnapDur`), and every snapshot record after
@@ -309,11 +339,25 @@ so that every prefix's dangling records are (`walHistCertsK_dangling`). -/
 def walHistCertsK (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist) (n : Nat) :
     IProp GF :=
   iprop(∃ (σ0 : StorContents) (k : Nat), ⌜k ≤ n ∧ CertBaseK σ0 k Hs⌝ ∗ walSnapCert cl σ0 ∗
-    walSnapDur sd σ0 ∗ walHistCerts cl sd (Hs.drop k) ∗ walDanglingValid cl sl (Hs.take k))
+    walSnapDur sd σ0 ∗ walHistCerts cl sd (Hs.drop k) ∗ walDanglingValid cl sl (Hs.take k) ∗
+    walRecvSaved sl Hs k)
 
 instance walHistCertsK_persistent (cl : Cluster) (sl : Option GName) (sd : w64 → IProp GF) (Hs : WalHist)
     (n : Nat) : Persistent (walHistCertsK (GF := GF) cl sl sd Hs n) := by
   unfold walHistCertsK; infer_instance
+
+/-- (R3-38, 2026-11-29; R3-33 (a)) **Raft's durable log `S` is committed through its commit index**
+(persistent): its full log (`fp`, the compacted prefix below its base) up to `S.commit`, committed. Raft's
+`readyRest_durCommitted` of a batch's durable state, before *enter*, as `raftState_logView` gives it of a
+`raftState`; what the loop's `Save` takes of the state it moves to (`rnDurK_save.law`), so that a commit
+covering a revived dangling snapshot record finds the record's term in raft's log. -/
+def durCommitted (cl : Cluster) (S : RaftState) : IProp GF :=
+  iprop(∃ fp : List EntryM, ⌜FullOk S.base fp ∧ uint.nat S.commit ≤ (fp ++ S.ents).length⌝ ∗
+    isCommittedLogLb cl (strip ((fp ++ S.ents).take (uint.nat S.commit))))
+
+instance durCommitted_persistent (cl : Cluster) (S : RaftState) :
+    Persistent (durCommitted (GF := GF) cl S) := by
+  unfold durCommitted; infer_instance
 
 /-- The handed logs a crash image may be within, committed: the view's, and the pending batch's
 starting one. -/
@@ -341,16 +385,126 @@ theorem rnDurKN_sub_walAuMask : (↑rnDurKN : CoPset) ⊆ WalFs.walAuMask := by
     ⟨Iris.Std.LawfulSet.mem_diff.2 ⟨CoPset.mem_full, fun hn => h1 p ⟨hp, hn⟩⟩, fun hn => h2 p ⟨hp, hn⟩⟩,
     fun hn => h3 p ⟨hp, hn⟩⟩
 
+/-- (R3-37, 2026-11-29) **The snapshot at index `i` has its `.snap.db` saved in the member's directory
+`sl`** (persistent; `snapSaved`, the transport's), when the member has one. -/
+def snapSavedAt (sl : Option GName) (i : w64) : IProp GF :=
+  iprop(□ ∀ γd, ⌜sl = some γd⌝ -∗ snapSaved γd i)
+
+instance snapSavedAt_persistent (sl : Option GName) (i : w64) :
+    Persistent (snapSavedAt (GF := GF) sl i) := by
+  unfold snapSavedAt; infer_instance
+
+/-- (R3-37, 2026-11-29) **The records' base lies within `k`, or its `.snap.db` is saved** (persistent):
+what the stop's image needs of the base (`snapRowB2`'s two cases), in place of the base within the handed
+log, which a revived dangling snapshot record can be above (R3-34, R3-36). -/
+def walBaseIn (sl : Option GName) (σ : StorContents) (k : Nat) : IProp GF :=
+  iprop(□ (⌜σ.b ≤ k⌝ ∨ snapSavedAt sl σ.base.index'))
+
+instance walBaseIn_persistent (sl : Option GName) (σ : StorContents) (k : Nat) :
+    Persistent (walBaseIn (GF := GF) sl σ k) := by
+  unfold walBaseIn; infer_instance
+
+/-- (R3-37, 2026-11-29) **The body's base row** (persistent): the records' base within the view's handed
+log or its `.snap.db` saved (`walBaseIn`), and the pending received snapshot's `.snap.db` saved. -/
+def rnBaseRowK (sl : Option GName) (v : WalView) (σ : StorContents) : IProp GF :=
+  iprop(walBaseIn sl σ v.l.length ∗ □ (∀ m, ⌜v.pend = some m⌝ -∗ snapSavedAt sl m.Index'))
+
+instance rnBaseRowK_persistent (sl : Option GName) (v : WalView) (σ : StorContents) :
+    Persistent (rnBaseRowK (GF := GF) sl v σ) := by
+  unfold rnBaseRowK; infer_instance
+
+theorem walBaseIn_le (sl : Option GName) (σ : StorContents) (k : Nat) (h : σ.b ≤ k) :
+    ⊢ walBaseIn (GF := GF) sl σ k := by
+  iunfold walBaseIn; imodintro; ileft; ipureintro; exact h
+
+theorem walBaseIn_mono (sl : Option GName) (σ : StorContents) (k k' : Nat) (h : k ≤ k') :
+    walBaseIn (GF := GF) sl σ k ⊢ walBaseIn sl σ k' := by
+  iunfold walBaseIn
+  iintro #Hb
+  imodintro
+  icases Hb with (%hb | #Hs)
+  · ileft; ipureintro; omega
+  · iright; iexact Hs
+
+/-- At a view with nothing pending and the base within its handed log. -/
+theorem rnBaseRowK_none (sl : Option GName) (v : WalView) (σ : StorContents) (hb : σ.b ≤ v.l.length)
+    (hp : v.pend = none) : ⊢ rnBaseRowK (GF := GF) sl v σ := by
+  iunfold rnBaseRowK
+  isplitl
+  · iapply walBaseIn_le sl σ _ hb
+  · imodintro; iintro %m %hm; rw [hp] at hm; cases hm
+
+/-- The loop's `Save` (nothing pending after it): the new records' base is the old records' or the
+pending snapshot's, the handed log grows. -/
+theorem rnBaseRowK_save (sl : Option GName) (v v' : WalView) (σ : StorContents) (hs : HardStateM)
+    (es : List EntryM) (hpfx : v.l <+: v'.l) (hp' : v'.pend = none) :
+    rnBaseRowK (GF := GF) sl v σ ⊢ rnBaseRowK sl v' (walSave (recsOf v σ) hs es) := by
+  iintro #Hrow
+  iunfold rnBaseRowK at Hrow
+  icases Hrow with ⟨#Hb, #Hm⟩
+  iunfold rnBaseRowK
+  have hlen := hpfx.length_le
+  isplitl
+  · have hb : (walSave (recsOf v σ) hs es).base = (recsOf v σ).base := rfl
+    unfold walBaseIn StorContents.b; rw [hb]
+    unfold recsOf
+    cases hpm : v.pend with
+    | none =>
+      simp only
+      imodintro
+      icases Hb with (%hb | #Hs)
+      · ileft; ipureintro; omega
+      · iright; iexact Hs
+    | some m =>
+      simp only
+      unfold walSaveSnap
+      split
+      · imodintro
+        icases Hb with (%hb | #Hs)
+        · ileft; ipureintro; omega
+        · iright; iexact Hs
+      · imodintro; iright; iapply Hm $$ %m %rfl
+  · imodintro; iintro %m %hm; rw [hp'] at hm; cases hm
+
+/-- The received snapshot's `SaveSnap`: the view's snapshot pending, its `.snap.db` saved. -/
+theorem rnBaseRowK_saveSnap (sl : Option GName) (v : WalView) (σ : StorContents) (m : SnapshotMetadataM) :
+    rnBaseRowK (GF := GF) sl v σ ⊢ snapSavedAt sl m.Index' -∗ rnBaseRowK sl { v with pend := some m } σ := by
+  iintro #Hrow #Hs
+  iunfold rnBaseRowK at Hrow
+  icases Hrow with ⟨#Hb, -⟩
+  iunfold rnBaseRowK
+  isplitl
+  · iexact Hb
+  · imodintro; iintro %m' %hm
+    simp only [Option.some.injEq] at hm
+    subst hm; iexact Hs
+
+/-- The apply thread's own `SaveSnap`, at an index within the handed log. -/
+theorem rnBaseRowK_ownSnap (sl : Option GName) (v : WalView) (σ : StorContents) (md : SnapshotMetadataM)
+    (h : uint.nat md.Index' ≤ v.l.length) :
+    rnBaseRowK (GF := GF) sl v σ ⊢ rnBaseRowK sl v (walSaveSnap σ md) := by
+  iintro #Hrow
+  iunfold rnBaseRowK at Hrow
+  icases Hrow with ⟨#Hb, #Hm⟩
+  iunfold rnBaseRowK
+  isplitl
+  · unfold walSaveSnap
+    split
+    · iexact Hb
+    · iunfold walBaseIn; imodintro; ileft; ipureintro; simp only [StorContents.b]; exact h
+  · iexact Hm
+
 /-- **The live body** (see the file header) at the WAL `h`: the crash-aware view `vk` (half; the
 other the loop's), the handed log's authority, the history `Hs` (`walHistH`) and the records `σ` it reads
 as (`HistReadsK`, the view's `ViewOk` and the certificate of `recsOf`), a synced lower bound `n`, the
-history's certificates, the handed logs committed, the pure crash facts; and raft's side, or the
-crash's. -/
+history's certificates, the handed logs committed, (R3-37) the records' base within the handed log or
+its `.snap.db` saved (`rnBaseRowK`), the pure crash facts; and raft's side, or the crash's. -/
 def rnDurBodyK (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) : IProp GF :=
   iprop(∃ (vk : WalViewK) (σ : StorContents) (Hs : WalHist) (n : Nat),
     ghostVar νk.ν.view (1 : Qp).half vk ∗ monoListAuthOwn νk.ν.cm 1 vk.1.l ∗
     dghostVar νk.tkn (DFrac.own 1) () ∗ walHistH h Hs true ∗ walSnapCert γn.cl (recsOf vk.1 σ) ∗
     (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) ∗ walHistCertsK γn.cl (γn.snapLoc id) νk.sd Hs n ∗ rnLogLbsK γn.cl vk ∗
+    rnBaseRowK (γn.snapLoc id) vk.1 σ ∗
     ⌜ViewOk vk.1 σ ∧ PendOkK vk ∧ HistOkK vk Hs n ∧ HistReadsK vk.1 σ Hs⌝ ∗
     ((raftState γn.cl id (durOf vk) ∗ rnPendK γn id νk.x vk) ∨ (crashed ∗ token νk.tk)))
 
@@ -437,7 +591,7 @@ bound, and the crash token. -/
 abbrev rnDurK_alloc.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (Hs : WalHist) (n : Nat) (v : WalView),
-    ViewOk v σ → v.pend = none → DurAgrees v.S v.l →
+    ViewOk v σ → σ.b ≤ v.l.length → v.pend = none → DurAgrees v.S v.l →
     HistOkK (v, none) Hs n → HistReads σ Hs →
     ⊢ walHistH h Hs true -∗ walSnapCert γn.cl σ -∗ (letI := h.W; WalFs.walSyncedLb h.dir h.γ.inc n) -∗
       walHistCertsK γn.cl (γn.snapLoc id) sd Hs n -∗ isCommittedLogLb γn.cl v.l -∗ raftState γn.cl id v.S ={⊤}=∗
@@ -461,6 +615,8 @@ abbrev rnDurK_save.law : Prop :=
     (∀ e ∈ es, uint.nat e.Index' ≤ 2 ^ 61 - 1) → uint.nat v'.S.commit ≤ v'.S.last →
     uint.nat v.hs.Commit' ≤ uint.nat (phsNext v.hs hs).Commit' →
     ⊢ rnDurInvK γn id νk h -∗ rnWalViewK νk (v, none) -∗ isCommittedLogLb γn.cl v'.l -∗
+      -- (R3-38) the batch's durable log committed through its commit (raft's `readyRest_durCommitted`)
+      durCommitted γn.cl v'.S -∗
       savedPropOwn γb DFrac.discard (rnPendRec γn id νk.x v.S v'.S n st st' ms q) -∗
       rnPendRec γn id νk.x v.S v'.S n st st' ms q -∗
       AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }>
@@ -479,6 +635,8 @@ abbrev rnDurK_saveSnap.law : Prop :=
     WalSnapStep v m → uint.nat m.Index' ≤ 2 ^ 61 - 1 →
     ⊢ rnDurInvK γn id νk h -∗ rnWalViewK νk (v, none) -∗ snapshotValid γn.cl (SnapshotM.mk [] m) -∗
       □ νk.sd m.Index' -∗
+      -- (R3-35, S1) its `.snap.db` saved in the member's directory (the transport's, `nodeSnapLocal`)
+      □ (∀ γd, ⌜γn.snapLoc id = some γd⌝ -∗ snapSaved γd m.Index') -∗
       AU <{ ∃∃ Hs : WalHist, walHistH h Hs true }> @ WalFs.walAuMask, ∅
         <{ walHistH h (Hs ++ [WalOpG.snap m al]) true,
           COMM rnWalViewK νk ({ v with pend := some m }, none) }>
@@ -524,7 +682,9 @@ state is under the invariant's later). (Item 2, 2026-11-28) The records with the
 indices within raft's room (`HistReadOk`'s), for `Close`'s files at that history (`walFilesAt`). (Item 3,
 2026-11-28) Its dangling snapshot records valid (`walDanglingValid`, for the stop image). (R3-31,
 2026-11-29) And the reader's fold's commit-le of the whole history (`walCommitLe Hs`, `HistReadOk`'s at
-`j = |Hs|`), what the stop image's `walFilesC` takes; the eager one stays for `Close`'s precondition. -/
+`j = |Hs|`), what the stop image's `walFilesC` takes; the eager one stays for `Close`'s precondition.
+(R3-37, 2026-11-29) The records' base within the handed log or its `.snap.db` saved (`walBaseIn`, the
+body's `rnBaseRowK`), in place of the base within the handed log. -/
 abbrev rnDurK_take.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (νk : WalNamesK GF) (h : WalH GF) (v : WalView),
     v.pend = none →
@@ -534,8 +694,9 @@ abbrev rnDurK_take.law : Prop :=
         walHistH h Hs true ∗
         ⌜walFoldChkFrom walFresh Hs = some σ ∧ walCommitLeFrom walFresh Hs ∧ walIdxLe (2 ^ 61 - 1) Hs ∧
           walCommitLe Hs⌝ ∗
-        ⌜StorageHolds v.S σ ∧ σ.b ≤ v.l.length ∧ v.l.length ≤ σ.commit ∧ σ.hs = v.hs ∧
-          DurAgrees v.S v.l⌝ ∗ walSnapCert γn.cl σ ∗ walDanglingValid γn.cl (γn.snapLoc id) Hs
+        ⌜StorageHolds v.S σ ∧ v.l.length ≤ σ.commit ∧ σ.hs = v.hs ∧
+          DurAgrees v.S v.l⌝ ∗ walBaseIn (γn.snapLoc id) σ v.l.length ∗ walSnapCert γn.cl σ ∗
+        walDanglingValid γn.cl (γn.snapLoc id) Hs
 
 /-- (P5) **The restart's handover of the WAL** (`wal.restartOk_startK`'s, for the crash-aware
 durability's allocation at a restart): the open WAL's history `Hs`, the whole history synced, its indices
@@ -560,7 +721,7 @@ length), not from the restarted history's snapshot records. -/
 abbrev rnRestartAllocK.law : Prop :=
   ∀ (γn : SrvRaft) (id : w64) (x : CrashNames) (sd : w64 → IProp GF) (h : WalH GF) (σ : StorContents)
     (S : RaftState) (l₀ : List LogEntry),
-    ViewOk ⟨S, σ.hs, none, l₀⟩ σ →
+    ViewOkB ⟨S, σ.hs, none, l₀⟩ σ →
     ⊢ rnRestartWal γn.cl (γn.snapLoc id) h σ -∗ walSnapCert γn.cl σ -∗ walSnapDur sd σ -∗ isCommittedLogLb γn.cl l₀ -∗
       raftState γn.cl id S ={⊤}=∗
       ∃ νk : WalNamesK GF, ⌜νk.x = x ∧ νk.sd = sd ∧ νk.ν.h = h⌝ ∗ rnDurInvK γn id νk h ∗

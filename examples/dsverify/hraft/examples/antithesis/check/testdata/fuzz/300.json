@@ -1,0 +1,1 @@
+{"src": "traces/prevote.ndjson.gz", "a": 1107, "mid": ["{\"boot\":\"1794618824499146992\",\"e\":\"log.store\",\"entries\":[{\"term\":4,\"type\":\"command\",\"value\":\"0000000000000037000000000000024d\"}],\"first\":57,\"k\":1107,\"node\":\"raft3\",\"seq\":379}"], "b": 1107, "c": 1406, "n": 1108, "op": "dup"}

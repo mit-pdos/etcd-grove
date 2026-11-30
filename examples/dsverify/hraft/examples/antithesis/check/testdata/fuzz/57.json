@@ -1,0 +1,1 @@
+{"src": "traces/happy.ndjson.gz", "a": 1590, "mid": ["{\"boot\":\"1794544154518723911\",\"e\":\"rpc.recv\",\"k\":1591,\"kind\":\"append\",\"node\":\"raft3\",\"req\":{\"commit\":92,\"entries\":[{\"term\":2,\"type\":\"barrier\",\"value\":\"\"}],\"prevLogIndex\":92,\"prevLogTerm\":3,\"term\":2},\"seq\":438,\"src\":\"raft1\"}"], "b": 1591, "c": 1890, "n": 1598, "op": "perturb"}

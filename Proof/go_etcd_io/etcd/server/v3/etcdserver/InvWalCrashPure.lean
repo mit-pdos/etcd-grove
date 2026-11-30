@@ -478,7 +478,7 @@ their last index (`StorageHolds`: the records' entries are the state's from thei
 commit at most the state's). -/
 theorem storageHolds_commit_le_last {S : RaftState} {σ : StorContents} (h : StorageHolds S σ)
     (hS : uint.nat S.commit ≤ S.last) : σ.commit ≤ σ.last := by
-  obtain ⟨hb, -, he, -, -, hbc, -, hc, -⟩ := h
+  obtain ⟨hb, -, he, -, -, hbc, hc, -⟩ := h
   have hbn : uint.nat S.base.index' ≤ uint.nat σ.base.index' := by word
   unfold StorContents.last
   unfold StorContents.b at hbc ⊢
@@ -560,7 +560,7 @@ theorem histReads_save {v v' : WalView} {σ : StorContents} {Hs : WalHist} {hs :
         have : (walSave (recsOf v σ) hs es).b = (recsOf v σ).b := by
           simp only [StorContents.b, walSave_base]
         rw [this]; simp only [recsOf, hm]; exact hbm
-      have hb' := hv'.2.2.1
+      have hb' := hv'.1.2.2.2.2.2.1
       have hl' := hv'.2.2.2.1
       simp only [recsAt, recsOf, hm]
       rw [if_pos (by omega)]
@@ -655,12 +655,11 @@ theorem imgOk_ownSnap {S : RaftState} {l : List LogEntry} {σ : StorContents} {m
     {e : LogEntry} (h : ImgOk S l σ) (hc : uint.nat md.Index' ≤ σ.commit) (hda : DurAgrees S l)
     (hpos : 0 < uint.nat md.Index') (he : l[uint.nat md.Index' - 1]? = some e) (ht : e.term = md.Term') :
     ImgOk S l (walSaveSnap σ md) := by
-  obtain ⟨hh, hb⟩ := h
-  have hil : uint.nat md.Index' - 1 < l.length := (List.getElem?_eq_some_iff.1 he).1
+  have hh := h
   have hmZ : W64 (((uint.nat md.Index' - 1 : Nat) : Int) + 1) = md.Index' := by
     have : uint.nat md.Index' < 2 ^ 64 := by word
     word
-  refine ⟨walOwnSnap_holds S σ md hh hc (fun hbm => ?_), ?_⟩
+  refine walOwnSnap_holds S σ md hh hc (fun hbm => ?_)
   · have hbase : uint.nat S.base.index' ≤ (uint.nat md.Index' - 1) + 1 := by
       have h1 := hh.1
       simp only [StorContents.b] at hbm
@@ -668,10 +667,6 @@ theorem imgOk_ownSnap {S : RaftState} {l : List LogEntry} {σ : StorContents} {m
     have := hda (uint.nat md.Index' - 1) e hbase he
     rw [hmZ, ht] at this
     exact this
-  · unfold walSaveSnap
-    split
-    · exact hb
-    · simp only [StorContents.b]; omega
 
 /-- **The apply thread's own `SaveSnap`** at an index of the view's handed log, at or below the last
 saved commit: the new prefix (past the pending `Save`) reads the old read with the snapshot applied. -/
@@ -790,7 +785,7 @@ theorem imgOk_commitOnly {S : RaftState} {p h : HardStateM} {l l' : List LogEntr
     ∀ σ, ImgOk S l σ → σ.commit ≤ uint.nat (phsNext p h).Commit' →
       ImgOk (readyDurable S (phsNext p h) none []) l' σ := by
   intro σ hok hc
-  obtain ⟨hh, hb⟩ := hok
+  have hh := hok
   have htv : (phsNext p h).Term' = p.Term' ∧ (phsNext p h).Vote' = p.Vote' := by
     unfold phsNext
     split
@@ -801,8 +796,8 @@ theorem imgOk_commitOnly {S : RaftState} {p h : HardStateM} {l l' : List LogEntr
       constructor
       · exact Classical.byContradiction fun hT => hns (Or.inr ⟨hne, Or.inr hT⟩)
       · exact Classical.byContradiction fun hV => hns (Or.inr ⟨hne, Or.inl hV⟩)
-  obtain ⟨h1, h2, h3, h4, h5, h6, h7, -, h9, h10⟩ := hh
-  refine ⟨⟨h1, h2, h3, ?_, ?_, h6, h7, hc, h9, h10⟩, Nat.le_trans hb hpfx.length_le⟩
+  obtain ⟨h1, h2, h3, h4, h5, h6, -, h9, h10⟩ := hh
+  refine ⟨h1, h2, h3, ?_, ?_, h6, hc, h9, h10⟩
   · simp only [readyDurable, RaftState.next]; rw [htv.1, ← ht]; exact h4
   · simp only [readyDurable, RaftState.next]; rw [htv.2, ← hv]; exact h5
 

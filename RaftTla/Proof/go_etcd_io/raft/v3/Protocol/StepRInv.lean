@@ -13,10 +13,14 @@ rule of `StepR` (`StepR.lean`): I1, I3 and the configuration invariant of
   none has `base ≤ applied`, a leader has none; **the configuration is the fold of the first
   `cidx` entries of the full log** from `c0` when no snapshot is pending (2026-10-28, stage U0:
   a restored snapshot's configuration is taken only when it is applied, so in between the
-  configuration is the one before the restore, of a log the node no longer has) (`cfgFold`, `CfgOverlap.lean`); I1 of the full
-  log at the commit index; I3 at a leader (`pci`, `applied`); a candidate has no pending
-  snapshot and no conf entry in `(applied, commit]` (the campaign guard, still holding: I2's
-  premise).
+  configuration is the one before the restore, of a log the node no longer has) (`cfgFold`, `CfgOverlap.lean`); I3 at a
+  leader (`pci`, `applied`); a candidate has no pending snapshot, no conf entry in
+  `(applied, commit]` and at most one past `applied` (the campaign guard, still holding: I2's
+  premise, and I1 at the candidate). (2026-11-29, #64: until then also I1 of the full log at the
+  commit index at every role, which a restart at a lost commit index does not keep: a log may hold
+  two conf entries above the stored commit. Only a candidate and a leader read I1; a leader has it
+  from I3, a candidate from the campaign guard of the upstream stale-configuration fix,
+  `notes/kvraft-contract-design.md` section 2.)
 
 One preservation lemma per rule (`RInv_<rule>`); the rules that move none of the fields the
 invariant reads go through `RInv.frame`, the ones that only raise the commit index through
@@ -99,15 +103,6 @@ theorem confCount_le_one {l : List EntryM}
       have := ih (fun k1 k2 e1 e2 hlt h1 h2 c1 c2 =>
         h (k1 + 1) (k2 + 1) e1 e2 (by omega) (by simpa using h1) (by simpa using h2) c1 c2)
       omega
-
-/-- Dropping more entries leaves no more conf entries. -/
-theorem confCount_drop_le (l : List EntryM) {a b : Nat} (h : a ≤ b) :
-    confCount (l.drop b) ≤ confCount (l.drop a) := by
-  have : l.drop a = (l.drop a).take (b - a) ++ l.drop b := by
-    have h2 := List.take_append_drop (b - a) (l.drop a)
-    rw [List.drop_drop, Nat.add_sub_cancel' h] at h2
-    exact h2.symm
-  rw [this, confCount_append]; omega
 
 /-- No conf entry at or past `a`. -/
 theorem confCount_drop_zero {l : List EntryM} {a : Nat}
@@ -358,10 +353,10 @@ structure RInv (dec : CCDec) (c0 : CCState) (r : RState) : Prop where
   base_applied : r.snap = false → uint.Z r.p.base.index' ≤ uint.Z r.applied
   lead_snap : r.p.role = .leader → r.snap = false
   cfg : cfgFold dec c0 (r.full.take r.cidx) = some r.cfg
-  i1 : ConfI1 r.full (uint.nat r.p.commit)
   i3 : r.p.role = .leader → ConfI3 r.full (uint.nat r.pci) (uint.nat r.applied)
   cand : r.p.role = .candidate →
-    r.snap = false ∧ NoConfIn r.full (uint.nat r.applied) (uint.nat r.p.commit)
+    r.snap = false ∧ NoConfIn r.full (uint.nat r.applied) (uint.nat r.p.commit) ∧
+    confCount (r.full.drop (uint.nat r.applied)) ≤ 1
 
 theorem RInv.full_length {dec : CCDec} {c0 : CCState} {r : RState} (H : RInv dec c0 r) :
     (r.full.length : Int) = plogLastIndexZ r.p.base r.p.log := by
@@ -377,7 +372,7 @@ theorem RInv.frame {dec : CCDec} {c0 : CCState} {r r' : RState} (H : RInv dec c0
     (hrole : r'.p.role = .follower ∨ (r'.p.role = r.p.role ∧ r'.pci = r.pci)) :
     RInv dec c0 r' := by
   have hfull : r'.full = r.full := by unfold RState.full; rw [hfp, hl]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hb, hfp]; exact H.full
   · rw [hb, hc]; exact H.base_commit
   · rw [hb, hl, hc]; exact H.commit_last
@@ -389,7 +384,6 @@ theorem RInv.frame {dec : CCDec} {c0 : CCState} {r r' : RState} (H : RInv dec c0
     · rw [hf] at h; cases h
     · rw [hs]; exact H.lead_snap (hr ▸ h)
   · rw [hfull, hci, hcf]; exact H.cfg
-  · rw [hfull, hc]; exact H.i1
   · intro h
     rcases hrole with hf | ⟨hr, hp⟩
     · rw [hf] at h; cases h
@@ -412,7 +406,7 @@ theorem RInv.commitUp {dec : CCDec} {c0 : CCState} {r r' : RState} (H : RInv dec
     RInv dec c0 r' := by
   have hfull : r'.full = r.full := by unfold RState.full; rw [hfp, hl]
   have hcn := rUnat_le hc
-  refine ⟨?_, ?_, hcl, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, hcl, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hb, hfp]; exact H.full
   · rw [hb]; exact Int.le_trans H.base_commit hc
   · rw [ha, hci]; exact H.applied_cidx
@@ -423,7 +417,6 @@ theorem RInv.commitUp {dec : CCDec} {c0 : CCState} {r r' : RState} (H : RInv dec
     · rw [hf] at h; cases h
     · rw [hs]; exact H.lead_snap hr
   · rw [hfull, hci, hcf]; exact H.cfg
-  · rw [hfull]; exact H.i1.mono hcn
   · intro h
     rcases hrole with hf | ⟨_, hr, hp⟩
     · rw [hf] at h; cases h
@@ -443,7 +436,7 @@ theorem RInv_init (dec : CCDec) (c0 : CCState) (r : RState) (L : List EntryM)
   have hfull : r.full = L := by unfold RState.full; rw [hfp, hl, List.nil_append]
   have hcn : uint.nat r.p.commit = L.length := by have := rUnat_eq r.p.commit; omega
   have h0 := base0_index
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hb, hfp]; exact FullOk_base0
   · rw [hb, h0, hc]; omega
   · rw [hb, hl, hc]; unfold plogLastIndexZ; rw [h0]; omega
@@ -452,10 +445,6 @@ theorem RInv_init (dec : CCDec) (c0 : CCState) (r : RState) (L : List EntryM)
   · intro _; rw [hb, h0, ha, hc]; omega
   · rw [hrole]; intro h; cases h
   · rw [hfull, hci, List.take_length]; exact hcfg
-  · rw [hfull, hcn]
-    intro k1 k2 e1 e2 hlt _ h2 _ _
-    have := (List.getElem?_eq_some_iff.mp h2).1
-    omega
   · rw [hrole]; intro h; cases h
   · rw [hrole]; intro h; cases h
 
@@ -649,13 +638,14 @@ theorem preadRespondAll_fields (id : w64) (s : PState) (qs : List ReadReq) :
   rw [h]; exact ⟨rfl, rfl, rfl, rfl⟩
 
 theorem RInv_campaign {r : RState} (id : w64) (ms : List Msg) (H : RInv dec c0 r)
-    (hs : r.snap = false) (hg : NoConfIn r.full (uint.nat r.applied) (uint.nat r.p.commit)) :
+    (hs : r.snap = false) (hg : NoConfIn r.full (uint.nat r.applied) (uint.nat r.p.commit))
+    (hg2 : confCount (r.full.drop (uint.nat r.applied)) ≤ 1) :
     RInv dec c0 { r with p := psendMsgs (pbecomeCandidate id r.p) ms, pci := W64 0 } :=
   ⟨H.full, H.base_commit, H.commit_last, H.applied_cidx, H.cidx_commit,
-    H.base_applied, (fun h => by cases h), H.cfg, H.i1, (fun h => by cases h), (fun _ => ⟨hs, hg⟩)⟩
+    H.base_applied, (fun h => by cases h), H.cfg, (fun h => by cases h), (fun _ => ⟨hs, hg, hg2⟩)⟩
 
 /-- A new leader: `pci` at the last index before its empty entry; I3 from the campaign guard
-(still holding at a candidate, `RInv.cand`) and I1. -/
+(still holding at a candidate, `RInv.cand`, with at most one conf entry past `applied`). -/
 theorem RInv_win {r : RState} (id : w64) (mt : GMap w64 w64) (ms : List Msg)
     (H : RInv dec c0 r) (hrole : r.p.role = .candidate)
     (hlast : plogLastIndexZ r.p.base r.p.log + 1 < 2 ^ 64) :
@@ -673,14 +663,13 @@ theorem RInv_win {r : RState} (id : w64) (mt : GMap w64 w64) (ms : List Msg)
     have : uint.Z (plastIndex r.p) = plogLastIndexZ r.p.base r.p.log := by
       unfold plastIndex; exact uint_Z_W64 _ (by have := plogLastIndexZ_nonneg r.p.base r.p.log; omega) (by omega)
     omega
-  have ⟨hsn, hg⟩ := H.cand hrole
+  obtain ⟨hsn, -, hg2⟩ := H.cand hrole
   refine ⟨H.full, H.base_commit, ?_, H.applied_cidx, H.cidx_commit, H.base_applied,
-    (fun _ => hsn), ?_, ?_, ?_, (fun h => by cases h)⟩
+    (fun _ => hsn), ?_, ?_, (fun h => by cases h)⟩
   · show uint.Z r.p.commit ≤ plogLastIndexZ r.p.base (r.p.log ++ [pleaderEntry r.p])
     unfold plogLastIndexZ at hcl ⊢; simp only [List.length_append, List.length_singleton]
     push_cast; omega
   · rw [hfull, List.take_append_of_le_length hcidx]; exact H.cfg
-  · rw [hfull]; exact H.i1.append_nonconf (by simpa using hx)
   · intro _
     rw [hfull]
     refine ⟨?_, ?_⟩
@@ -698,7 +687,6 @@ theorem RInv_win {r : RState} (id : w64) (mt : GMap w64 w64) (ms : List Msg)
       have hx0 : confCount [pleaderEntry r.p] = 0 := by
         rw [confCount_cons, ite_eq_right hx]; rfl
       rw [List.drop_append_of_le_length ha, confCount_append, hx0]
-      have := H.i1.confCount_drop hg
       omega
 
 theorem RInv_propose {r : RState} (id : w64) (m : Msg) (cs : List (Option ConfChangeIM))
@@ -758,16 +746,13 @@ theorem RInv_propose {r : RState} (id : w64) (m : Msg) (cs : List (Option ConfCh
             have := hI3.1 k e he hce; have := rUnat_eq r.pci; omega
         rw [hz, Nat.zero_add]; exact p3
   refine ⟨H.full, H.base_commit, ?_, H.applied_cidx, H.cidx_commit, H.base_applied,
-    (fun _ => H.lead_snap hrole), ?_, ?_, ?_, (fun h => by
+    (fun _ => H.lead_snap hrole), ?_, ?_, (fun h => by
       have h' : r.p.role = .candidate := h
       rw [hrole] at h'; cases h')⟩
   · show uint.Z r.p.commit ≤
       plogLastIndexZ r.p.base (r.p.log ++ pb.1.mapIdx (stamp r.p.term (plastIndex r.p)))
     unfold plogLastIndexZ at hcl ⊢; simp only [List.length_append]; push_cast; omega
   · rw [hfull, List.take_append_of_le_length hcidx]; exact H.cfg
-  · rw [hfull]
-    exact ConfI1_of_drop_le i3'.2 (show uint.nat r.applied ≤ uint.nat r.p.commit by
-      have := H.applied_cidx; have := H.cidx_commit; omega)
   · intro _; rw [hfull]; exact i3'
 
 /-- (2026-10-29, stage U5, `committed_emptyV2_joint`) **An empty `ConfChangeV2` a leader appends
@@ -874,7 +859,7 @@ theorem RInv_propDrop {r : RState} (m : Msg) (cs : List (Option ConfChangeIM))
     (propConf_inv (CfgM.joint r.cfg.cfg) (pci := r.pci) hcs hal (by rw [hli]; omega)).1
   have hpn := rUnat_le p1
   refine ⟨H.full, H.base_commit, H.commit_last, H.applied_cidx, H.cidx_commit,
-    H.base_applied, H.lead_snap, H.cfg, H.i1, ?_, H.cand⟩
+    H.base_applied, H.lead_snap, H.cfg, ?_, H.cand⟩
   intro hl
   exact ⟨fun k e he hce => Nat.lt_of_lt_of_le ((H.i3 hl).1 k e he hce) hpn, (H.i3 hl).2⟩
 
@@ -925,7 +910,7 @@ theorem RInv_snapRestore {r : RState} (m : Msg) (fp' : List EntryM)
   have hcn := rUnat_le (Int.le_of_lt hc)
   have hci : r.cidx ≤ uint.nat r.p.commit := H.cidx_commit
   refine ⟨hfull, Int.le_refl _, ?_, H.applied_cidx, Nat.le_trans hci hcn, (fun h => by cases h),
-    (fun h => by cases h), ?_, ?_, (fun h => by cases h), (fun h => by cases h)⟩
+    (fun h => by cases h), ?_, (fun h => by cases h), (fun h => by cases h)⟩
   · show uint.Z m.index ≤ plogLastIndexZ (entryID.mk m.logterm m.index) []
     unfold plogLastIndexZ; simp
   · show cfgFold dec c0 ((fp' ++ []).take r.cidx) = some r.cfg
@@ -940,10 +925,6 @@ theorem RInv_snapRestore {r : RState} (m : Msg) (fp' : List EntryM)
       rw [List.take_take, Nat.min_eq_left hci]
     rw [List.append_nil, ← h1, ← hP, h2]
     exact H.cfg
-  · show ConfI1 (fp' ++ []) (uint.nat m.index)
-    intro k1 k2 e1 e2 hlt _ h2 _ _
-    have := (List.getElem?_eq_some_iff.mp h2).1
-    simp at this; omega
 
 /-- `applied` moves up, the configuration index along when below (2026-10-28, stage U3: also with
 a snapshot pending, the entries of a `Ready` handed out before the restore). -/
@@ -955,7 +936,7 @@ theorem RInv_advance {r : RState} (a : w64) (H : RInv dec c0 r)
   have h2n := rUnat_le h2
   refine ⟨H.full, H.base_commit, H.commit_last, Nat.le_max_right _ _,
     Nat.max_le.2 ⟨H.cidx_commit, h2n⟩,
-    (fun hs => Int.le_trans (H.base_applied hs) h1), H.lead_snap, ?_, H.i1, ?_, ?_⟩
+    (fun hs => Int.le_trans (H.base_applied hs) h1), H.lead_snap, ?_, ?_, ?_⟩
   · show cfgFold dec c0 (r.full.take (max r.cidx (uint.nat a))) = some r.cfg
     by_cases ha : uint.nat a ≤ r.cidx
     · rw [Nat.max_eq_left ha]; exact H.cfg
@@ -964,7 +945,8 @@ theorem RInv_advance {r : RState} (a : w64) (H : RInv dec c0 r)
   · intro hl
     exact ⟨(H.i3 hl).1, Nat.le_trans (confCount_drop_le _ h1n) (H.i3 hl).2⟩
   · intro hc
-    exact ⟨(H.cand hc).1, (H.cand hc).2.mono h1n (Nat.le_refl _)⟩
+    exact ⟨(H.cand hc).1, (H.cand hc).2.1.mono h1n (Nat.le_refl _),
+      Nat.le_trans (confCount_drop_le _ h1n) (H.cand hc).2.2⟩
 
 /-- (2026-11-24, option D of `notes/raft-restart-confpoint.md`) **The configuration index jumps** to
 `b` (within the commit index) over entries that keep the configuration (`CfgKeep`): the fold at `b`
@@ -973,7 +955,7 @@ theorem RInv_cidxJump {r : RState} (b : Nat) (H : RInv dec c0 r) (hb1 : r.cidx �
     (hb2 : b ≤ uint.nat r.p.commit) (hk : CfgKeep dec r.full r.cidx b r.cfg) :
     RInv dec c0 { r with cidx := b } :=
   ⟨H.full, H.base_commit, H.commit_last, Nat.le_trans H.applied_cidx hb1, hb2, H.base_applied,
-    H.lead_snap, hk.fold hb1 H.cfg, H.i1, H.i3, H.cand⟩
+    H.lead_snap, hk.fold hb1 H.cfg, H.i3, H.cand⟩
 
 /-- A snapshot at index `j` (at most the boundary) applied: the configuration now the snapshot's,
 the fold of the full prefix up to `j` (`hcfg`, A3), and the configuration index `j` (2026-10-28,
@@ -993,7 +975,7 @@ theorem RInv_applySnap {r : RState} (j : w64) (sn : Bool) (cs' : CCState) (H : R
   have hjn := rUnat_le hj
   refine ⟨H.full, H.base_commit, H.commit_last, Nat.le_refl _,
     Nat.le_trans hjn (rUnat_le H.base_commit),
-    (fun h => by have e := hsn h; subst e; exact Int.le_refl _), (fun h => by rw [hf] at h; cases h), ?_, H.i1,
+    (fun h => by have e := hsn h; subst e; exact Int.le_refl _), (fun h => by rw [hf] at h; cases h), ?_,
     (fun h => by rw [hf] at h; cases h), (fun h => by rw [hf] at h; cases h)⟩
   show cfgFold dec c0 ((r.fp ++ r.p.log).take (uint.nat j)) = some cs'
   rw [List.take_append_of_le_length (by omega)]
@@ -1008,7 +990,7 @@ theorem RInv_applyConf {r : RState} (k : Nat) (e : EntryM) (op : CCOp) (cs' : CC
     RInv dec c0 { r with cidx := k + 1, cfg := cs' } := by
   refine ⟨H.full, H.base_commit, H.commit_last,
     (show uint.nat r.applied ≤ k + 1 by have := H.applied_cidx; omega), hkc,
-    H.base_applied, H.lead_snap, ?_, H.i1, H.i3, H.cand⟩
+    H.base_applied, H.lead_snap, ?_, H.i3, H.cand⟩
   show cfgFold dec c0 (r.full.take (k + 1)) = some cs'
   rw [List.take_add_one, he, Option.toList_some, cfgFold_snoc,
     hn.fold hk H.cfg, Option.bind_some]
@@ -1093,7 +1075,7 @@ theorem RInv_appAccept {r : RState} (m : Msg) (lastnewi : w64) (es' : List Entry
           commit := plogCommitTo r.p.commit
                       (if uint.Z m.commit < uint.Z lastnewi then m.commit else lastnewi) }
       ms) } := by
-  obtain ⟨⟨hwf, hnw⟩, G, hGl, hGd, hGi, hGp, hLM⟩ := hk
+  obtain ⟨⟨hwf, hnw⟩, G, hGl, hGd, -, hGp, hLM⟩ := hk
   have hlast := plogMaybeAppend_last _ _ _ _ _ _ hwf hnw hma
   obtain ⟨hm, hln, hcase⟩ := plogMaybeAppend_inv _ _ _ _ _ _ hwf hnw hma
   have ⟨hbm, _⟩ := plogTermAt_some_range _ _ _ _ hm
@@ -1174,7 +1156,7 @@ theorem RInv_appAccept {r : RState} (m : Msg) (lastnewi : w64) (es' : List Entry
       push_cast at hei; omega
     refine ⟨H.full, Int.le_trans hbc hc1, ?_, H.applied_cidx,
       Nat.le_trans H.cidx_commit (rUnat_le hc1), H.base_applied,
-      (fun h => by cases h), ?_, ?_, (fun h => by cases h), (fun h => by cases h)⟩
+      (fun h => by cases h), ?_, (fun h => by cases h), (fun h => by cases h)⟩
     · show uint.Z (plogCommitTo r.p.commit X)
           ≤ plogLastIndexZ r.p.base
             (r.p.log.take (uint.Z e.Index' - uint.Z r.p.base.index' - 1).toNat ++ m.entries.drop d)
@@ -1191,26 +1173,20 @@ theorem RInv_appAccept {r : RState} (m : Msg) (lastnewi : w64) (es' : List Entry
       rw [hP, List.take_append_of_le_length (by rw [List.length_take]; omega), List.take_take,
         Nat.min_eq_left hcidx]
       exact H.cfg
-    · show ConfI1 (r.fp ++ (r.p.log.take (uint.Z e.Index' - uint.Z r.p.base.index' - 1).toNat
-          ++ m.entries.drop d)) (uint.nat (plogCommitTo r.p.commit X))
-      rw [hnewG]
-      apply hGi.min_length.mono
-      have := rUnat_eq m.commit
-      have := rUnat_eq (plogCommitTo r.p.commit X)
-      omega
 
 end rules
 
 /-! ### Consequences: I2, and the conf entries past the configuration index -/
 
 /-- I2: a candidate's configuration is the fold of its whole committed prefix (the guard: no
-conf entry in `(applied, commit]`), and at most one conf entry is past its commit index (I1). -/
+conf entry in `(applied, commit]`), and at most one conf entry is past its commit index (the
+campaign guard's second conjunct: at most one past `applied`, #64). -/
 theorem RInv.cand_cfg {dec : CCDec} {c0 : CCState} {r : RState} (H : RInv dec c0 r)
     (hc : r.p.role = .candidate) :
     cfgFold dec c0 (r.full.take (uint.nat r.p.commit)) = some r.cfg ∧
     confCount (r.full.drop (uint.nat r.p.commit)) ≤ 1 :=
-  ⟨cfgFold_noConf dec c0 ((H.cand hc).2.mono H.applied_cidx (Nat.le_refl _)) H.cidx_commit H.cfg,
-    H.i1.confCount_drop (fun _ _ h1 h2 => absurd h2 (by omega))⟩
+  ⟨cfgFold_noConf dec c0 ((H.cand hc).2.1.mono H.applied_cidx (Nat.le_refl _)) H.cidx_commit H.cfg,
+    Nat.le_trans (confCount_drop_le _ (Nat.le_trans H.applied_cidx H.cidx_commit)) (H.cand hc).2.2⟩
 
 /-- (2026-10-28, the decision switch) **Monotonicity in the decoder**: the invariant reads the
 decoder only through a defined fold. -/
@@ -1240,7 +1216,7 @@ theorem RInv_stepR {Adm : List EntryM → CCState → Prop} {dec : CCDec} {c0 : 
     exact ih2 (fun r1 m hm => hK r1 m (List.mem_append_right _ hm))
       (ih1 (fun r1 m hm => hK r1 m (List.mem_append_left _ hm)) H)
   | higherTerm => exact H.frame rfl rfl rfl rfl rfl rfl rfl rfl (Or.inl rfl)
-  | campaign r peers cl _ _ hs hg _ _ => exact RInv_campaign id _ H hs hg
+  | campaign r peers cl _ _ hs hg hg2 _ _ => exact RInv_campaign id _ H hs hg hg2
   | win r mt ms h1 _ h3 _ _ _ _ => exact RInv_win id mt _ H h1 (by omega)
   | appAccept m r lastnewi es' h1 _ _ _ _ _ h7 h8 =>
     exact RInv_appAccept m lastnewi es' _ H h7 h8 (hK r m List.mem_cons_self h1 H)

@@ -1,0 +1,1 @@
+{"src": "traces/cuts.ndjson.gz", "a": 2448, "mid": ["{\"boot\":\"1794758439319481928\",\"e\":\"fsm.apply\",\"entry\":{\"term\":6,\"type\":\"command\",\"value\":\"0000000000000086fffffffffffffff9\"},\"index\":134,\"k\":2449,\"node\":\"raft2\",\"seq\":842}"], "b": 2449, "c": 2748, "n": 2748, "op": "perturb"}

@@ -197,7 +197,7 @@ theorem rawNode_vote : rawNode_vote.law (GF := GF) := by
   intro γ id S
   iintro H
   iunfold ownDurGhost at H
-  icases H with ⟨%E, Hsh, #Hp, #Hslot, #HI1⟩
+  icases H with ⟨%E, Hsh, #Hp, #Hslot⟩
   ihave %Hvh : ⌜VoteHistOkD E.voted S⌝ $$ []
   · iunfold durPers at Hp
     icases Hp with ⟨%kd, %fp, %Hpure, -⟩
@@ -208,7 +208,7 @@ theorem rawNode_vote : rawNode_vote.law (GF := GF) := by
     · iintro !> %h; exact absurd hv h
     iunfold ownDurGhost
     iexists E
-    iframe Hsh Hp Hslot HI1
+    iframe Hsh Hp Hslot
   have Hlk : E.voted !! S.term = some S.vote := by rw [Hvh.2, if_neg hv]
   have HE : (↑(slotN γ id) : CoPset) ⊆ ↑(raftN γ) := slotN_raftN γ id
   unfold slotInv
@@ -234,7 +234,7 @@ theorem rawNode_vote : rawNode_vote.law (GF := GF) := by
   iunfold ownDurGhost
   iexists E
   unfold slotInv slotBody
-  iframe Hsh Hp Hslot HI1
+  iframe Hsh Hp Hslot
 
 theorem rawNode_tally : rawNode_tally.law (GF := GF) := by
   intro md hsn _ _ γ rn id rs r qs ip
@@ -632,8 +632,8 @@ theorem NewRawNode.wp_proofRestartAtApi
 /-- (antithesis parity B2) **`StorageHolds_durContents.law`**: a durable state's own contents hold
 it, conjunct by conjunct (the base's term at the base, `entsFrom` at its own base the whole log). -/
 theorem StorageHolds_durContents_holds : StorageHolds_durContents.law := by
-  intro S hb hw
-  refine ⟨Int.le_refl _, plogTermAt_base _ _, ?_, rfl, rfl, hb, hw, Nat.le_refl _, ?_, ?_⟩
+  intro S hb
+  refine ⟨Int.le_refl _, plogTermAt_base _ _, ?_, rfl, rfl, hb, Nat.le_refl _, ?_, ?_⟩
   · show S.ents = S.ents.drop _
     simp [durContents]
   · intro sv h
@@ -674,7 +674,7 @@ theorem raftState_durLog_holds : raftState_durLog.law (GF := GF) := by
   rw [← hb]
   iintro ⟨H, -, -⟩
   iunfold ownDurGhost at H
-  icases H with ⟨%E, -, #Hp, -, -⟩
+  icases H with ⟨%E, -, #Hp, -⟩
   iunfold durPers at Hp
   icases Hp with ⟨%kd, %fp, %Hpure, #Hrecs, -⟩
   obtain ⟨-, -, -, -, Hfull, Hwf, Hterm, -, -⟩ := Hpure

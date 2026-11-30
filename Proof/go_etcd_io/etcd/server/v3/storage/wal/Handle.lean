@@ -146,12 +146,14 @@ are all those above the first segment it reads, the names being increasing). -/
 def walMaxSnapIdx (P : WalHist) : Nat :=
   P.foldl (fun x o => match o with
     | .save _ _ => x
-    | .snap m _ => max x (uint.nat m.Index')) 0
+    | .snap m _ => max x (uint.nat m.Index')
+    | .drop _ => x) 0
 
 theorem walLastIdx_snap (P : WalHist) :
     walLastIdx P = max (P.foldl (fun x o => match o with
       | .save _ es => (es.getLast?.map (fun e => uint.nat e.Index')).getD x
-      | .snap _ _ => x) 0) (walMaxSnapIdx P) := rfl
+      | .snap _ _ => x
+      | .drop _ => x) 0) (walMaxSnapIdx P) := rfl
 
 /-- **The bytes a batch of entries takes in the WAL**, over-approximated: each entry's encoding plus 64
 bytes (its record's type, CRC and length fields, the frame's length word and padding; `frame_walRecEnc_tight`,
@@ -518,6 +520,28 @@ theorem walStIn_nn (P : WalPbIn GF) (Mr : WalMarshal) (sp : Loc) (hs : HardState
   iframe H1
   iapply H2; ipureintro; exact hn
 
+/-- **`w.drop`, the drop a write-mode `ReadAll` left pending** (R3-38, `notes/axiom-review/r3-38-marker-contract.md`
+§9; S/wal.go:850-854): `none`, nil (every handle but `ReadAll`'s, which `RecordSnapshotDrop`, `Save`,
+`SaveSnapshot` and `cut` clear); `some hs`, a non-nil `HardState` (`proto.Clone(state)`) holding `hs` that
+marshals to its encoding (`RecordSnapshotDrop` writes it). -/
+def walDropPend [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+    (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) : Option HardStateM → IProp GF
+  | none => iprop(structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc))
+  | some hs => iprop(∃ p : Loc, structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ p ∗
+      ⌜p ≠ null⌝ ∗ P.hsIn p hs ∗ walStMarsh Mr p hs)
+
+/-- **A handle's receipts and its pending drop cleared** (`walOpenWF`'s last conjunct). -/
+def walRcp [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+    (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (n : Nat) : IProp GF :=
+  iprop(⧗ n ∗ walDropPend P Mr w none)
+
+/-- `walRcp` unfolded: the receipts and `w.drop`'s nil. -/
+theorem walRcp_iff [package_sem : go_etcd_io.etcd.server.v3.storage.wal.Assumptions]
+    (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (n : Nat) :
+    walRcp P Mr w n ⊣⊢
+      ⧗ n ∗ structFieldRef go_etcd_io.etcd.server.v3.storage.wal.WAL go!"drop" w ↦ (null : Loc) :=
+  .rfl
+
 end st
 
 section handle
@@ -766,14 +790,14 @@ buffer. -/
 @[no_expose] def walOpenWF (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) :
     IProp GF :=
   iprop(∃ h : WalHS, walHandleIn (W := W) P Mr w dir h TailMetaW ∗ ⌜h.Done⌝ ∗ ⌜h.md.length < 2 ^ 41⌝ ∗
-    ⧗ h.pc)
+    walRcp P Mr w h.pc)
 
 /-- **`walOpenWF` at the incarnation `i`** (P6b, `notes/wal-p6b-design.md`): the handle's state's
 `inc` is `i` (`Create.spec`'s post: the view's incarnation). Sealed; `walOpenWFI_WF` forgets `i`. -/
 @[no_expose] def walOpenWFI (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (i : Nat) :
     IProp GF :=
   iprop(∃ h : WalHS, walHandleIn (W := W) P Mr w dir h TailMetaW ∗ ⌜h.Done⌝ ∗ ⌜h.md.length < 2 ^ 41⌝ ∗
-    ⌜h.inc = i⌝ ∗ ⧗ h.pc)
+    ⌜h.inc = i⌝ ∗ walRcp P Mr w h.pc)
 
 theorem walOpenWFI_WF (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (i : Nat) :
     walOpenWFI (W := W) P Mr w dir i ⊢ walOpenWF (W := W) P Mr w dir := by
@@ -787,7 +811,7 @@ theorem walOpenWFI_WF (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoStri
 theorem walOpenWFI_iff (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (i : Nat) :
     walOpenWFI (W := W) P Mr w dir i ⊣⊢
       ∃ h : WalHS, walHandleIn (W := W) P Mr w dir h TailMetaW ∗ ⌜h.Done⌝ ∗ ⌜h.md.length < 2 ^ 41⌝ ∗
-        ⌜h.inc = i⌝ ∗ ⧗ h.pc :=
+        ⌜h.inc = i⌝ ∗ walRcp P Mr w h.pc :=
   .rfl
 
 theorem walOpenWF_WFI (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) :
@@ -797,6 +821,28 @@ theorem walOpenWF_WFI (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoStri
   iexists h.inc, h
   iframe Hh Hr
   ipureintro; exact ⟨hD, hmd, rfl⟩
+
+/-- **`walOpenWFI` with the drop `pd` pending** (R3-38, `notes/axiom-review/r3-38-marker-contract.md` §9-§10):
+the handle a write-mode `ReadAll` returns, `w.drop` the drop it decided (`walDropPend`); `RecordSnapshotDrop`
+clears it (`walOpenWFD_none`: with none pending, the handle). Sealed. -/
+@[no_expose] def walOpenWFD (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (i : Nat)
+    (pd : Option HardStateM) : IProp GF :=
+  iprop(∃ h : WalHS, walHandleIn (W := W) P Mr w dir h TailMetaW ∗ ⌜h.Done⌝ ∗ ⌜h.md.length < 2 ^ 41⌝ ∗
+    ⌜h.inc = i⌝ ∗ ⧗ h.pc ∗ walDropPend P Mr w pd)
+
+/-- `walOpenWFD` unfolded (for the package's proofs). -/
+theorem walOpenWFD_iff (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (i : Nat)
+    (pd : Option HardStateM) :
+    walOpenWFD (W := W) P Mr w dir i pd ⊣⊢
+      ∃ h : WalHS, walHandleIn (W := W) P Mr w dir h TailMetaW ∗ ⌜h.Done⌝ ∗ ⌜h.md.length < 2 ^ 41⌝ ∗
+        ⌜h.inc = i⌝ ∗ ⧗ h.pc ∗ walDropPend P Mr w pd :=
+  .rfl
+
+/-- **With no drop pending, the handle.** -/
+theorem walOpenWFD_none (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (i : Nat) :
+    walOpenWFD (W := W) P Mr w dir i none ⊣⊢ walOpenWFI (W := W) P Mr w dir i := by
+  unfold walOpenWFD walOpenWFI walRcp
+  exact .rfl
 
 /-- **The handle before naming** (`Create` after its commit, W4 log, twenty-second session; ledger
 2026-11-14, `renameWALPost`'s arm 2): `walOpenWF` but for the naming fact, and **the WAL's name not yet
@@ -813,7 +859,7 @@ in `HandleUnnamed.lean`. -/
   iprop(∃ h : WalHS, walHandleIn (W := W) P Mr w dir h TailMetaW
       (fun f R q => iprop(⌜f = tf ∧ R = Rp ∧ q = qp⌝))
       (some dir) (fun R dq => R = Rp ∧ dq = DFrac.own qp) ∗ ⌜h.Done⌝ ∗
-    ⌜h.md.length < 2 ^ 41⌝ ∗ ⧗ h.pc)
+    ⌜h.md.length < 2 ^ 41⌝ ∗ walRcp P Mr w h.pc)
 
 /-- **`walOpenWFU` at the incarnation `i`** (the handle's state's `inc`): `Create`'s, sealed by
 `walOpenWFUI_seal` into `walOpenWFI … i`; `walOpenWFUI_WFU` forgets `i` (the cleanup's `Close`). -/
@@ -822,7 +868,7 @@ in `HandleUnnamed.lean`. -/
   iprop(∃ h : WalHS, walHandleIn (W := W) P Mr w dir h TailMetaW
       (fun f R q => iprop(⌜f = tf ∧ R = Rp ∧ q = qp⌝))
       (some dir) (fun R dq => R = Rp ∧ dq = DFrac.own qp) ∗ ⌜h.Done⌝ ∗
-    ⌜h.md.length < 2 ^ 41⌝ ∗ ⌜h.inc = i⌝ ∗ ⧗ h.pc)
+    ⌜h.md.length < 2 ^ 41⌝ ∗ ⌜h.inc = i⌝ ∗ walRcp P Mr w h.pc)
 
 theorem walOpenWFUI_WFU (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (Rp : Roots)
     (qp : Qp) (tf : Loc) (i : Nat) :

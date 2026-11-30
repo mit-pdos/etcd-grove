@@ -74,6 +74,30 @@ func TestMain(m *testing.M) {
 		must(w.SaveSnapshot(snap(4)))
 		must(w.Close())
 		os.Exit(0)
+	case "m1":
+		// R3-38: the received snapshot at 10 has the term (1) the durable log has at 10, and the log has
+		// entries above it (raft restores it when its unstable log conflicts at or below 10, `raft.restore`'s
+		// matchTerm over the unstable log; those unstable entries never reached the WAL)
+		w, err := wal.Create(lg, wd, []byte("md"))
+		must(err)
+		must(w.Save(&raftpb.HardState{Term: u(1), Commit: u(5)}, ents(1, 12)))
+		must(w.SaveSnapshot(snap(10))) // the received snapshot's SaveSnap: synced
+		os.Exit(0)                     // killed before Save(hs{commit 10})
+	case "m2":
+		// the restart: the record at 10 dropped (10 > commit 5), raft at log 1..12, commit 5; the leader's log
+		// agrees through 12 and it commits 11: a commit-only Save
+		ss, err := wal.ValidSnapshotEntries(lg, wd)
+		must(err)
+		w, err := wal.Open(lg, wd, ss[len(ss)-1])
+		must(err)
+		_, _, es, err := w.ReadAll()
+		must(err)
+		if len(es) != 12 {
+			panic("restart's read is not 1..12")
+		}
+		must(w.Save(&raftpb.HardState{Term: u(1), Commit: u(11)}, nil))
+		must(w.Sync())
+		os.Exit(0)
 	case "2":
 		// the restart, as bootstrap opens it: the newest valid snapshot, ReadAll (write mode)
 		ss, err := wal.ValidSnapshotEntries(lg, wd)
@@ -233,5 +257,22 @@ func TestReviewCounterexampleF1(t *testing.T) {
 	// the histories of the other tests meet F1
 	if !commitLeFrom([]op{{commit: 5, lo: 1, hi: 5}, {snap: true, idx: 3}, {snap: true, idx: 10}}) {
 		t.Fatalf("F1 excludes TestSnapBeforeSaveCrash's history")
+	}
+}
+
+// TestDanglingSnapMatchRevived (R3-38, row3-reader-packet.md): TestDanglingSnapRevived's history with the
+// dangling record's term the durable log's at its index (1 at 10) and entries above it (11, 12). The restarted
+// member (log 1..12, commit 5) commits 11 with no new entry. The next restart keeps the record at 10 (10 <= 11)
+// and `ReadAll` clears the entries at it (10 > the commit 5 saved before it, the fork's clearing): base 10,
+// commit 11, no entries, so the commit is above the last index and raft's restart refuses the state
+// (`loadState`: "state.commit 11 is out of range [10, 10]"). Upstream's `ReadAll` (no clearing) reads 11, 12.
+func TestDanglingSnapMatchRevived(t *testing.T) {
+	wd := filepath.Join(t.TempDir(), "wal")
+	child(t, wd, "m1")
+	child(t, wd, "m2")
+	b, c, es := read(t, wd)
+	t.Logf("reader after the restarted Save(commit 11): base %d commit %d entries %v", b, c, es)
+	if b != 10 || c != 11 || len(es) != 0 {
+		t.Fatalf("expected base 10, commit 11, no entries")
 	}
 }

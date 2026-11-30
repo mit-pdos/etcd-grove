@@ -1031,7 +1031,7 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
           (createStream Mr md).length ([] ++ ys1 ++ ys2) pend2
           (hash.crc32.crc32c (hash.crc32.crc32c 0#32 []) md))
         «$a0_ptr» snapC0.model true false true (fun _ => iprop(True)))
-      $$ [Hpre Henc HW2 fp] as %serr3 ⟨%snapi', %enti', Hpre, fp, %hse3, Hr3⟩
+      $$ [Hpre Henc HW2 fp drop] as %serr3 ⟨%snapi', %enti', Hpre, fp, drop, %hse3, Hr3⟩
     · dsimp only
       isplitr
       · ipureintro; exact Or.inl (by simp [snapC0, WalSnapC.model])
@@ -1301,8 +1301,8 @@ theorem wal.Create.wp_proof (P : WalPbIn GF) (Mr : WalMarshal) (hnil : WalPbIn.N
       imod (receipt_zero (GF := GF)) with Hr0
       ihave Hw := walOpenWFU_intro P Mr wl (child r nm) R d f
         (createHS md i (createStream Mr md).length γt (createSeg i mS ysS).om.size ic d)
-        (createHS_done md i _ γt _ _ _) hmd $$ [HhIn Hr0]
-      · iframe
+        (createHS_done md i _ γt _ _ _) hmd $$ [HhIn Hr0 drop]
+      · iframe; unfold walRcp walDropPend; iframe
       rw [show (createHS md i (createStream Mr md).length γt (createSeg i mS ysS).om.size ic d).inc = ic
         from rfl]
       create_named_cont wl f

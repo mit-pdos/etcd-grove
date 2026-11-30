@@ -132,7 +132,7 @@ theorem RawNode.Ready.traced
   isplitl [Hpb]
   · iintro %E %q' %HE Hnc ⟨Hd, Hl⟩
     imod raft_enter E γ id rs.dur x q' g (readyDurable rs.dur (phsNext rs.phs h) L es) W HE
-      (RaftState.next_wcommit _ _ _ _ _ _) $$ Hnc Hd Hl Hpb
+      $$ Hnc Hd Hl Hpb
       with ⟨Hnc, Hd, Hl, Hf, #Hfr⟩
     imodintro
     iframe Hnc Hd Hl Hf Hfr

@@ -41,7 +41,7 @@ open Iris Iris.BI Iris.ProofMode go_etcd_io.raft.v3
 
 /-- **The durable state a client's bootstrap write leaves**: term `1`, no vote, the bootstrap log
 `L` from `base0`, commit `0`. -/
-def bootDurState [GooseExts] (L : List EntryM) : RaftState := ⟨W64 1, W64 0, base0, L, W64 0, W64 0⟩
+def bootDurState [GooseExts] (L : List EntryM) : RaftState := ⟨W64 1, W64 0, base0, L, W64 0⟩
 
 section dur
 variable [GooseExts]
@@ -81,7 +81,7 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
     (∀ e ∈ γ.reBoot, ¬ IsConfEnt e) →
     ⊢ logRecs (GF := GF) γ base0 γ.reBoot -∗ ownDurGhost γ id RaftState.init -∗ raftIdSlot γ id
       ={Em}=∗ ownDurGhost γ id (bootDurState γ.reBoot) ∗ raftIdSlot γ id := by
-  intro Hwf Hones Hnc
+  intro Hwf Hones _Hnc
   have HsE : (↑(slotN γ id) : CoPset) ⊆ Em := fun p hp => HE p (slotN_raftN γ id p hp)
   have HlE : (↑(raftLogN γ) : CoPset) ⊆ Em \ ↑(slotN γ id) := by
     intro p hp
@@ -91,7 +91,7 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
     exact ndot_ne_disjoint (raftN γ) (show "log" ≠ "slot" by decide) p ⟨hp, h1⟩
   iintro #Hrecs Hd Hslot
   unfold ownDurGhost
-  icases Hd with ⟨%E, Hsh, #Hp, #Hsi, -⟩
+  icases Hd with ⟨%E, Hsh, #Hp, #Hsi⟩
   -- (2026-11-27, our crash line's campaign map closure, `durPers`'s last conjunct) the boot write's
   -- term `1` gets its campaign key closed (`campNone`): `mint_one` of `.close 1` in the entered maps,
   -- with the slot's halves (its generation free, so its virtual maps are the entered ones)
@@ -193,7 +193,6 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
   subst Hfp0
   have h0 : uint.Z (W64 0) = 0 := rfl
   have h1 : uint.Z (W64 1) = 1 := rfl
-  isplitr
   · unfold bootDurState
     iexists none, []
     isplitr
@@ -285,15 +284,6 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
     · ipureintro; right
       show ((<[W64 1 := campNone]> E0.camps) !! W64 1).isSome
       rw [Hk1]; rfl
-  · unfold durI1 bootDurState
-    iintro !> %fp %Hfp -
-    ipureintro; intro _
-    have : fp = [] := List.eq_nil_of_length_eq_zero (by
-      have := Hfp.1; rw [base0_index] at this; omega)
-    subst this
-    intro k1 k2 e1 e2 _ H1 _ Hc1 _
-    rw [List.nil_append] at H1
-    exact absurd Hc1 (Hnc e1 (List.mem_of_getElem? H1))
 
 end dur
 

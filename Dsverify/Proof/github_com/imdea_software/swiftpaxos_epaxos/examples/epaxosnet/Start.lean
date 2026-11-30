@@ -76,20 +76,6 @@ end plumbing
 
 /-! ## The deployment's addresses -/
 
-/-- The client machines' addresses (`ClientAddrs()`, `kit.go`). -/
-def epClientAddrs : List GoString :=
-  [go!"127.0.0.1:7511", go!"127.0.0.1:7512", go!"127.0.0.1:7513", go!"127.0.0.1:7514",
-   go!"127.0.0.1:7515", go!"127.0.0.1:7516", go!"127.0.0.1:7517", go!"127.0.0.1:7518",
-   go!"127.0.0.1:7519", go!"127.0.0.1:7520"]
-
-/-- The addresses the start takes (`ep_start`): the replicas' peer addresses and rpc addresses. -/
-def epStartAddrs : List GoString := replicaAddrs ++ replicaRpcAddrs
-
-/-- The deployment's exact addresses (`DistDeploy`'s, `robust_of_distProtoLisRB`'s `addrs`): the
-start's and the client machines'. The master's `127.0.0.1:7501` is not one: its wildcard
-listener `":7501"` takes it (`epLas`). -/
-def epAddrs : List GoString := epStartAddrs ++ epClientAddrs
-
 /-- The master's wildcard listener (`master.go`'s `net.Listen("tcp", ":7501")`). -/
 def masterLis : GoString := go!":7501"
 

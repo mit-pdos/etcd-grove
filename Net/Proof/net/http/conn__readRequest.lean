@@ -246,7 +246,6 @@ theorem conn.readRequest.wp_proof
     · ileft; ipureintro; rw [Hd.2]
       rfl
   try wp_auto
-  rw [go.make1_underlying, go.is_underlying (t := net.http.Header.ty)]
   wp_apply (wp_map_make1 (K := GoString) (V := GoSlice)) as %hh Hhh
   try wp_auto
   rw [GMap.delete_empty] at *

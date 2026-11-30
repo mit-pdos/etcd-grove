@@ -47,6 +47,7 @@ theorem walFoldChkFrom_b_ge {τ σ : StorContents} {H : WalHist} {d : Bool}
       simp only [walFoldChkFrom, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨ents, -, h⟩ := h
       exact ih (τ := { τ with hs := phsNext τ.hs hs, ents := ents.1 }) h
+    | drop hs => simp only [walFoldChkFrom] at h; exact ih h
 
 /-- A prefix of a successful fold succeeds. -/
 theorem walFoldChkFrom_prefix {τ σ : StorContents} {H : WalHist} {d : Bool} (n : Nat)
@@ -92,18 +93,22 @@ theorem walFoldChkFrom_filter_keep {c : Nat} {τ σ : StorContents} {H : WalHist
         Option.bind_eq_some_iff] at h ⊢
       obtain ⟨ents, he, h⟩ := h
       exact ⟨ents, he, ih h⟩
+    | drop hs =>
+      simp only [List.filter_cons, walKeep, Bool.false_eq_true, ite_false]
+      simp only [walFoldChkFrom] at h
+      exact ih h
 
 /-- A fold from the fresh records ends with the history's last saved hard state. -/
 theorem walFoldChkFrom_fresh_hs {σ : StorContents} {H : WalHist}
     (h : walFoldChkFrom walFresh H = some σ) : σ.hs = walLastHS H := by
   rw [walFoldChkFrom_hs h, walLastHS_eq]; rfl
 
-/-- **The read bridge** (Scope §3.1): when the eager fold of the history is `σ` and its base is at or
-below its commit, a restart reads `σ`. -/
+/-- **The read bridge** (Scope §3.1): when the eager fold of the live history is `σ` and its base is at
+or below its commit, a restart reads `σ`. -/
 theorem walRead_of_fold {σ : StorContents} {H : WalHist}
-    (h : walFoldChkFrom walFresh H = some σ) (hb : σ.b ≤ σ.commit) : walRead H = some σ := by
+    (h : walFoldChkFrom walFresh (walLive H) = some σ) (hb : σ.b ≤ σ.commit) : walRead H = some σ := by
   unfold walRead
-  rw [← walFoldChkFrom_fresh_hs h]
+  rw [← walLastHS_walLive, ← walFoldChkFrom_fresh_hs h]
   exact walFoldChkFrom_filter_keep h hb
 
 /-! ## The eager steps -/
@@ -270,12 +275,13 @@ theorem filter_take_exists {α : Type} (p : α → Bool) : ∀ (H : List α) (n 
 and every prefix of the (unfiltered) fold has its commit within its last index, so has every prefix
 of the reader's (filtered) fold. -/
 theorem walCommitLe_of_fold {σ : StorContents} {H : WalHist}
-    (h : walFoldChkFrom walFresh H = some σ) (hb : σ.b ≤ σ.commit) (hc : walCommitLeFrom walFresh H) :
+    (h : walFoldChkFrom walFresh (walLive H) = some σ) (hb : σ.b ≤ σ.commit)
+    (hc : walCommitLeFrom walFresh (walLive H)) :
     walCommitLe H := by
   unfold walCommitLe
-  rw [← walFoldChkFrom_fresh_hs h]
+  rw [← walLastHS_walLive, ← walFoldChkFrom_fresh_hs h]
   intro n τ' hn
-  obtain ⟨m, hm⟩ := filter_take_exists (walKeep (uint.nat σ.hs.Commit')) H n
+  obtain ⟨m, hm⟩ := filter_take_exists (walKeep (uint.nat σ.hs.Commit')) (walLive H) n
   rw [hm] at hn
   obtain ⟨τm, hτm, _, hrest⟩ := walFoldChkFrom_prefix m h
   have hle : τm.b ≤ uint.nat σ.hs.Commit' := Nat.le_trans (walFoldChkFrom_b_ge hrest) hb
@@ -319,6 +325,7 @@ are the mapped ones. -/
 def walOpMapE (f : EntryM → EntryM) : WalOp → WalOp
   | .save h es => .save h (es.map f)
   | .snap m al => .snap m al
+  | .drop h => .drop h
 
 /-- A record state with its entries mapped. -/
 def storMapE (f : EntryM → EntryM) (σ : StorContents) : StorContents := { σ with ents := σ.ents.map f }
@@ -373,6 +380,32 @@ theorem walFoldChkFrom_map (f : EntryM → EntryM) (hf : ∀ e, (f e).Index' = e
     | some x =>
       simp only [Option.map_some, Option.bind_some]
       exact walFoldChkFrom_map f hf { σ with hs := phsNext σ.hs h, ents := x.1 } H x.2
+  | σ, .drop _ :: H, d => by
+    simp only [List.map_cons, walOpMapE, walFoldChkFrom]
+    exact walFoldChkFrom_map f hf σ H d
+
+theorem walDropsAfter_map (f : EntryM → EntryM) (m : SnapshotMetadataM) (H : WalHist) :
+    walDropsAfter m (H.map (walOpMapE f)) = walDropsAfter m H := by
+  induction H with
+  | nil => rfl
+  | cons o H ih =>
+    unfold walDropsAfter at ih ⊢
+    cases o <;> simp only [List.map_cons, List.any_cons, walOpMapE, ih]
+
+/-- The live history of a mapped history is the mapped live history. -/
+theorem walLive_map (f : EntryM → EntryM) (H : WalHist) :
+    walLive (H.map (walOpMapE f)) = (walLive H).map (walOpMapE f) := by
+  induction H with
+  | nil => rfl
+  | cons o H ih =>
+    cases o with
+    | save h es => simp only [List.map_cons, walOpMapE, walLive, ih]
+    | drop h => simp only [List.map_cons, walOpMapE, walLive, ih]
+    | snap m al =>
+      by_cases hd : walDropsAfter m H = true
+      · simp only [List.map_cons, walOpMapE, walLive, walDropsAfter_map, hd, ite_true, ih]
+      · simp only [List.map_cons, walOpMapE, walLive, walDropsAfter_map, hd, Bool.false_eq_true,
+          ite_false, ih]
 
 theorem walLastHS_map (f : EntryM → EntryM) (H : WalHist) :
     walLastHS (H.map (walOpMapE f)) = walLastHS H := by
@@ -390,7 +423,7 @@ theorem walRead_map (f : EntryM → EntryM) (hf : ∀ e, (f e).Index' = e.Index'
   have hk : (walKeep (uint.nat (walLastHS H).Commit') ∘ walOpMapE f) =
       walKeep (uint.nat (walLastHS H).Commit') := by
     funext o; cases o <;> rfl
-  rw [List.filter_map, hk]
+  rw [walLive_map f, List.filter_map, hk]
   exact walFoldChkFrom_map f hf walFresh _ false
 
 end link

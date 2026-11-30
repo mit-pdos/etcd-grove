@@ -10,7 +10,8 @@ with porcupine's `CheckOperationsTimeout`, until one does not answer `Illegal` o
 holds (as `Seeded.SharedModel.spec` takes them: `g0` well formed, its revision and `R`'s below `2^62`,
 its items below `2^61`), the history read-only and well formed (`HistOk`), and every operation a boxed
 input and output naming revisions below `2^62` (`RevsBelow`, `sharedS`'s `ioOk`), `CheckShared` returns
-a verdict and a mode; an `Illegal` verdict is the full mode's (mode 2), and then no linearization of
+a verdict and a mode, between 0 and 2 (the caller indexes the modes' names with it); an `Illegal`
+verdict is the full mode's (mode 2), and then no linearization of
 `ops` is accepted by the full mode's sequential model (`sharedM g0 R 2`). That is all a caller needs:
 K12 shows the full mode accepts the history (`searchRun_accepts`), so the verdict is not `Illegal`.
 -/
@@ -53,9 +54,10 @@ abbrev CheckShared.spec : Prop :=
     (App (App (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.dist.CheckShared))
       (Val #s)) (Val #r)) (Val #sl)) (Val #dur))
   {{ (res : GoString) (mode : w64), RET (PairV #res #mode);
-      ⌜res = go!"Illegal" → mode = W64 2 ∧
+      ⌜0 ≤ sint.Z mode ∧ sint.Z mode ≤ 2 ∧
+        (res = go!"Illegal" → mode = W64 2 ∧
         ¬ github_com.anishathalye.porcupine.Theory.Linearizable (sharedM g0 R 2)
-          (github_com.anishathalye.porcupine.histOf ops)⌝ }}
+          (github_com.anishathalye.porcupine.histOf ops))⌝ }}
 
 end spec
 

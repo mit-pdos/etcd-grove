@@ -23,10 +23,10 @@ variable [GooseExts]
 
 theorem walValidSnaps_normH (H : WalHist) (k : Nat) : walValidSnaps (normH H) k = walValidSnaps H k := by
   unfold walValidSnaps
-  rw [walLastHS_normH, normH_drop]
+  rw [walLastHS_normH, normH_drop, walLive_normFrom]
   congr 1
   generalize walLastHS (H.take k) = p
-  induction H.drop k generalizing p with
+  induction walLive (H.drop k) generalizing p with
   | nil => rfl
   | cons o H ih =>
     cases o with
@@ -34,6 +34,7 @@ theorem walValidSnaps_normH (H : WalHist) (k : Nat) : walValidSnaps (normH H) k 
       obtain ⟨h', he, -⟩ := normOp_save p h es
       simp only [normFrom, he, List.filterMap_cons]; exact ih _
     | snap m al => simp only [normFrom, normOp_snap, List.filterMap_cons]; rw [ih]
+    | drop h => simp only [normFrom, normOp, List.filterMap_cons]; exact ih _
 
 theorem walCutPos_normH (H : WalHist) (b : Nat) : walCutPos (normH H) b ↔ walCutPos H b := by
   unfold walCutPos normH
@@ -55,15 +56,18 @@ theorem walCutPos_normH (H : WalHist) (b : Nat) : walCutPos (normH H) b ↔ walC
         · cases e1; exact .inr (.inl ⟨h', es, rfl, fun hc => n1 (hiff.mp hc)⟩)
         · cases e
     | snap m al => simp [normOp_snap]
+    | drop h => simp [normOp]
 
 theorem walLastIdx_normFrom (p : HardStateM) (H : WalHist) : walLastIdx (normFrom p H) = walLastIdx H := by
   unfold walLastIdx
   congr 1
   · suffices ∀ x, (normFrom p H).foldl (fun (x : Nat) (o : WalOp) => match o with
         | .save _ es => (es.getLast?.map (fun e => uint.nat e.Index')).getD x
-        | .snap _ _ => x) x = H.foldl (fun (x : Nat) (o : WalOp) => match o with
+        | .snap _ _ => x
+        | .drop _ => x) x = H.foldl (fun (x : Nat) (o : WalOp) => match o with
         | .save _ es => (es.getLast?.map (fun e => uint.nat e.Index')).getD x
-        | .snap _ _ => x) x from this 0
+        | .snap _ _ => x
+        | .drop _ => x) x from this 0
     induction H generalizing p with
     | nil => intro x; rfl
     | cons o H ih =>
@@ -73,11 +77,14 @@ theorem walLastIdx_normFrom (p : HardStateM) (H : WalHist) : walLastIdx (normFro
         obtain ⟨h', he, -⟩ := normOp_save p h es
         simp only [normFrom, he, List.foldl_cons]; exact ih _ _
       | snap m al => simp only [normFrom, normOp_snap, List.foldl_cons]; exact ih _ _
+      | drop h => simp only [normFrom, normOp, List.foldl_cons]; exact ih _ _
   · suffices ∀ x, (normFrom p H).foldl (fun (x : Nat) (o : WalOp) => match o with
         | .save _ _ => x
-        | .snap m _ => max x (uint.nat m.Index')) x = H.foldl (fun (x : Nat) (o : WalOp) => match o with
+        | .snap m _ => max x (uint.nat m.Index')
+        | .drop _ => x) x = H.foldl (fun (x : Nat) (o : WalOp) => match o with
         | .save _ _ => x
-        | .snap m _ => max x (uint.nat m.Index')) x from this 0
+        | .snap m _ => max x (uint.nat m.Index')
+        | .drop _ => x) x from this 0
     induction H generalizing p with
     | nil => intro x; rfl
     | cons o H ih =>
@@ -87,6 +94,7 @@ theorem walLastIdx_normFrom (p : HardStateM) (H : WalHist) : walLastIdx (normFro
         obtain ⟨h', he, -⟩ := normOp_save p h es
         simp only [normFrom, he, List.foldl_cons]; exact ih _ _
       | snap m al => simp only [normFrom, normOp_snap, List.foldl_cons]; exact ih _ _
+      | drop h => simp only [normFrom, normOp, List.foldl_cons]; exact ih _ _
 
 theorem walLastIdx_normH (H : WalHist) : walLastIdx (normH H) = walLastIdx H := walLastIdx_normFrom _ _
 
@@ -99,6 +107,7 @@ theorem walHasMaxIdx_normOp (p : HardStateM) (o : WalOp) :
     obtain ⟨h', he, -⟩ := normOp_save p h es
     rw [he]; simp [walHasMaxIdx]
   | snap m al => rw [normOp_snap]
+  | drop h => rfl
 
 theorem walHasMaxIdx_wop (H : List (WalOpG WalEnt)) (o : WalOpG WalEnt) :
     walHasMaxIdx [wop H o] ↔ walHasMaxIdx [o.toM] := walHasMaxIdx_normOp _ _
@@ -126,6 +135,7 @@ theorem normH_getElem?_snap (H : WalHist) (i : Nat) (m : SnapshotMetadataM) (al 
       obtain ⟨h', he, -⟩ := normOp_save ((H.take i).foldl opHS hsZero) h es
       simp [he]
     | snap m' al' => simp [normOp_snap]
+    | drop h => simp [normOp]
 
 theorem normH_getElem?_save (H : WalHist) (i : Nat) (es : List EntryM) :
     (∃ h, (normH H)[i]? = some (.save h es)) ↔ ∃ h, H[i]? = some (.save h es) := by
@@ -139,6 +149,7 @@ theorem normH_getElem?_save (H : WalHist) (i : Nat) (es : List EntryM) :
       obtain ⟨h', he, -⟩ := normOp_save ((H.take i).foldl opHS hsZero) h es'
       simp [he]
     | snap m' al' => simp [normOp_snap]
+    | drop h => simp [normOp]
 
 theorem walLastSnapPos_normH (H : WalHist) (a : w64) : walLastSnapPos (normH H) a = walLastSnapPos H a := by
   unfold walLastSnapPos
@@ -156,6 +167,7 @@ theorem walLastSnapPos_normH (H : WalHist) (a : w64) : walLastSnapPos (normH H) 
       obtain ⟨h', he, -⟩ := normOp_save ((H.take i).foldl opHS hsZero) h es
       simp [he]
     | snap m al => simp [normOp_snap]
+    | drop h => simp [normOp]
 
 theorem walRelGuard_normH (H : WalHist) (a : w64) (p : Nat) :
     walRelGuard (normH H) a p ↔ walRelGuard H a p := by

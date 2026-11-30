@@ -1,0 +1,1 @@
+{"src": "traces/chaos.ndjson.gz", "a": 3844, "mid": ["{\"boot\":\"1794544481595456761\",\"commit\":185,\"e\":\"fsm.apply\",\"entry\":{\"term\":2,\"type\":\"command\",\"value\":\"0000000000000054ffffffffffffff26\"},\"index\":74,\"k\":3845,\"node\":\"raft3\",\"seq\":57}"], "b": 3845, "c": 4144, "n": 3845, "op": "perturb"}

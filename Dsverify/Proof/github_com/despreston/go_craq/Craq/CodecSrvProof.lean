@@ -623,7 +623,6 @@ theorem wp_rpcDec_t4 (b : GoSlice) (bs : List w8) (dq : DFrac) (p : Loc)
     rw [decide_eq_false (show ¬ uint.Z r.len < uint.Z x by word)]
     rw [if_pos hn]
     wp_auto
-    rw [go.make1_underlying, go.is_underlying (t := transport.PropagateRequest.ty)]
     wp_apply (wp_map_make1 (K := GoString) (V := w64) _ _) as %mp Hm
     (try wp_auto)
     ihave HI : (∃ (i : w64) (R : GoSlice) (acc : List (GoString × w64)) (cur : List w8),

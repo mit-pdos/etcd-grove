@@ -213,6 +213,7 @@ variable [GooseExts]
 def walHsStep (p : HardStateM) : WalOp → HardStateM
   | .save h _ => phsNext p h
   | .snap _ _ => p
+  | .drop _ => p
 
 theorem walLastHS_eq (H : WalHist) : walLastHS H = H.foldl walHsStep hsZero := by
   unfold walLastHS
@@ -235,6 +236,9 @@ theorem walFoldChkFrom_hs {σ σ' : StorContents} {H : WalHist} {d : Bool} (h : 
       simp only [walFoldChkFrom, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨ents, -, h⟩ := h
       rw [ih h]; rfl
+    | drop hs =>
+      simp only [walFoldChkFrom] at h
+      rw [ih h]; rfl
 
 theorem walHsStep_filter (c : Nat) (p : HardStateM) (H : WalHist) :
     (H.filter (walKeep c)).foldl walHsStep p = H.foldl walHsStep p := by
@@ -248,6 +252,151 @@ theorem walHsStep_filter (c : Nat) (p : HardStateM) (H : WalHist) :
       by_cases hc : uint.nat m.Index' ≤ c
       · simp only [hc, decide_true, ite_true, List.foldl_cons, walHsStep, ih]
       · simp only [hc, decide_false, Bool.false_eq_true, ite_false, walHsStep, ih]
+    | drop h => simp only [List.filter_cons, walKeep, Bool.false_eq_true, ite_false, List.foldl_cons,
+        walHsStep, ih]
+
+/-- (R3-38) The live history has the history's hard-state fold (drop and snapshot records do not move it). -/
+theorem walHsStep_walLive (p : HardStateM) (H : WalHist) :
+    (walLive H).foldl walHsStep p = H.foldl walHsStep p := by
+  induction H generalizing p with
+  | nil => rfl
+  | cons o H ih =>
+    cases o with
+    | save h es => simp only [walLive, List.foldl_cons, ih]
+    | drop h => simp only [walLive, List.foldl_cons, walHsStep, ih]
+    | snap m al =>
+      by_cases hd : walDropsAfter m H = true
+      · simp only [walLive, hd, ite_true, List.foldl_cons, walHsStep, ih]
+      · simp only [walLive, hd, Bool.false_eq_true, ite_false, List.foldl_cons, walHsStep, ih]
+
+/-- (R3-38) The live history is a sublist of the history. -/
+theorem walLive_sublist : ∀ (H : WalHist), (walLive H).Sublist H
+  | [] => List.Sublist.slnil
+  | o :: H => by
+    cases o with
+    | save h es => simp only [walLive]; exact (walLive_sublist H).cons₂ _
+    | drop h => simp only [walLive]; exact (walLive_sublist H).cons _
+    | snap m al =>
+      by_cases hd : walDropsAfter m H = true
+      · simp only [walLive, hd, ite_true]; exact (walLive_sublist H).cons _
+      · simp only [walLive, hd, Bool.false_eq_true, ite_false]; exact (walLive_sublist H).cons₂ _
+
+theorem walLive_mem {H : WalHist} {o : WalOp} (h : o ∈ walLive H) : o ∈ H :=
+  (walLive_sublist H).subset h
+
+/-- (R3-38) The live part of `A` followed by `B`: `A`'s drop records removed, and every snapshot record of
+`A` a later drop record (of `A` or `B`) drops. -/
+def walLiveP (B : WalHist) : WalHist → WalHist
+  | [] => []
+  | .drop _ :: H => walLiveP B H
+  | .snap m al :: H => if walDropsAfter m (H ++ B) then walLiveP B H else .snap m al :: walLiveP B H
+  | .save h es :: H => .save h es :: walLiveP B H
+
+/-- (R3-38) **The live history of a concatenation**. -/
+theorem walLive_append (B : WalHist) : ∀ (A : WalHist), walLive (A ++ B) = walLiveP B A ++ walLive B
+  | [] => rfl
+  | o :: A => by
+    cases o with
+    | save h es => simp only [List.cons_append, walLive, walLiveP, walLive_append B A]
+    | drop h => simp only [List.cons_append, walLive, walLiveP, walLive_append B A]
+    | snap m al =>
+      by_cases hd : walDropsAfter m (A ++ B) = true
+      · simp only [List.cons_append, walLive, walLiveP, hd, ite_true, walLive_append B A]
+      · simp only [List.cons_append, walLive, walLiveP, hd, Bool.false_eq_true, ite_false,
+          walLive_append B A]
+
+theorem walLiveP_sublist (B : WalHist) : ∀ (A : WalHist), (walLiveP B A).Sublist A
+  | [] => List.Sublist.slnil
+  | o :: A => by
+    cases o with
+    | save h es => simp only [walLiveP]; exact (walLiveP_sublist B A).cons₂ _
+    | drop h => simp only [walLiveP]; exact (walLiveP_sublist B A).cons _
+    | snap m al =>
+      by_cases hd : walDropsAfter m (A ++ B) = true
+      · simp only [walLiveP, hd, ite_true]; exact (walLiveP_sublist B A).cons _
+      · simp only [walLiveP, hd, Bool.false_eq_true, ite_false]; exact (walLiveP_sublist B A).cons₂ _
+
+theorem walLiveP_mem {B A : WalHist} {o : WalOp} (h : o ∈ walLiveP B A) : o ∈ A :=
+  (walLiveP_sublist B A).subset h
+
+/-- The live part keeps every `Save`. -/
+theorem walLiveP_mem_save {B A : WalHist} {h : HardStateM} {es : List EntryM}
+    (hm : WalOpG.save h es ∈ A) : WalOpG.save h es ∈ walLiveP B A := by
+  induction A with
+  | nil => cases hm
+  | cons o A ih =>
+    rcases List.mem_cons.1 hm with he | hm
+    · subst he; simp only [walLiveP]; exact List.mem_cons_self ..
+    · have := ih hm
+      cases o with
+      | save h' es' => simp only [walLiveP]; exact List.mem_cons_of_mem _ this
+      | drop h' => simp only [walLiveP]; exact this
+      | snap m al =>
+        by_cases hd : walDropsAfter m (A ++ B) = true
+        · simp only [walLiveP, hd, ite_true]; exact this
+        · simp only [walLiveP, hd, Bool.false_eq_true, ite_false]; exact List.mem_cons_of_mem _ this
+
+/-- The live part has the hard-state fold of the whole. -/
+theorem walHsStep_walLiveP (B : WalHist) (p : HardStateM) (A : WalHist) :
+    (walLiveP B A).foldl walHsStep p = A.foldl walHsStep p := by
+  induction A generalizing p with
+  | nil => rfl
+  | cons o A ih =>
+    cases o with
+    | save h es => simp only [walLiveP, List.foldl_cons, ih]
+    | drop h => simp only [walLiveP, List.foldl_cons, walHsStep, ih]
+    | snap m al =>
+      by_cases hd : walDropsAfter m (A ++ B) = true
+      · simp only [walLiveP, hd, ite_true, List.foldl_cons, walHsStep, ih]
+      · simp only [walLiveP, hd, Bool.false_eq_true, ite_false, List.foldl_cons, walHsStep, ih]
+
+/-- **A snapshot record no later drop record drops is live.** -/
+theorem walLive_mem_of_getElem? : ∀ {L : WalHist} {j : Nat} {m : SnapshotMetadataM} {al : Bool},
+    L[j]? = some (WalOpG.snap m al) → walDropsAfter m (L.drop (j + 1)) = false →
+    WalOpG.snap m al ∈ walLive L
+  | [], j, _, _, h, _ => by simp at h
+  | o :: L, 0, m, al, h, hd => by
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at h
+    subst h
+    simp only [List.drop_succ_cons, List.drop_zero] at hd
+    simp only [walLive, hd, Bool.false_eq_true, ite_false]; exact List.mem_cons_self ..
+  | o :: L, j + 1, m, al, h, hd => by
+    simp only [List.getElem?_cons_succ] at h
+    simp only [List.drop_succ_cons] at hd
+    have := walLive_mem_of_getElem? h hd
+    cases o with
+    | save h' es' => simp only [walLive]; exact List.mem_cons_of_mem _ this
+    | drop h' => simp only [walLive]; exact this
+    | snap m' al' =>
+      by_cases hd' : walDropsAfter m' L = true
+      · simp only [walLive, hd', ite_true]; exact this
+      · simp only [walLive, hd', Bool.false_eq_true, ite_false]; exact List.mem_cons_of_mem _ this
+
+/-- **A live snapshot record is one no later drop record drops.** -/
+theorem walLive_getElem?_of_mem : ∀ {L : WalHist} {m : SnapshotMetadataM} {al : Bool},
+    WalOpG.snap m al ∈ walLive L →
+    ∃ j, L[j]? = some (WalOpG.snap m al) ∧ walDropsAfter m (L.drop (j + 1)) = false
+  | [], _, _, h => by simp [walLive] at h
+  | o :: L, m, al, h => by
+    have shift : (∃ j, L[j]? = some (WalOpG.snap m al) ∧ walDropsAfter m (L.drop (j + 1)) = false) →
+        ∃ j, (o :: L)[j]? = some (WalOpG.snap m al) ∧ walDropsAfter m ((o :: L).drop (j + 1)) = false :=
+      fun ⟨j, h1, h2⟩ => ⟨j + 1, by simpa using h1, by simpa using h2⟩
+    cases o with
+    | save h' es' =>
+      simp only [walLive, List.mem_cons, reduceCtorEq, false_or] at h
+      exact shift (walLive_getElem?_of_mem h)
+    | drop h' => simp only [walLive] at h; exact shift (walLive_getElem?_of_mem h)
+    | snap m' al' =>
+      by_cases hd' : walDropsAfter m' L = true
+      · simp only [walLive, hd', ite_true] at h; exact shift (walLive_getElem?_of_mem h)
+      · simp only [walLive, hd', Bool.false_eq_true, ite_false, List.mem_cons] at h
+        rcases h with he | h
+        · cases he
+          exact ⟨0, rfl, by simpa using hd'⟩
+        · exact shift (walLive_getElem?_of_mem h)
+
+theorem walLastHS_walLive (H : WalHist) : walLastHS (walLive H) = walLastHS H := by
+  rw [walLastHS_eq, walLastHS_eq, walHsStep_walLive]
 
 /-- **A2: a read's hard state is the history's last saved one** (`ReadAll`'s returned state; the
 conjunct the Freeze package left to W4b, [FREEZE-4]). -/
@@ -256,12 +405,12 @@ theorem walReadCut_hs {I : WalHist} {k : Nat} {σ : StorContents}
   unfold walReadCut at h
   split at h
   · unfold walRead at h
-    rw [walFoldChkFrom_hs h, walHsStep_filter, walLastHS_eq]; rfl
+    rw [walFoldChkFrom_hs h, walHsStep_filter, walHsStep_walLive, walLastHS_eq]; rfl
   · unfold walReadFrom at h
     simp only at h
     split at h
     · cases h
-    · rw [walFoldChkFrom_hs h, walHsStep_filter]
+    · rw [walFoldChkFrom_hs h, walHsStep_filter, walHsStep_walLive]
       simp only
       rw [walLastHS_eq, walLastHS_eq, ← List.foldl_append, List.take_append_drop]
 
@@ -382,7 +531,7 @@ theorem walNewestPair_fold_self {L : List (w64 × w64)} {s : w64 × w64}
 
 /-- The (index, term) pairs of a history's snapshot records, in order. -/
 def walSnapPairs (H : WalHist) : List (w64 × w64) :=
-  H.filterMap (fun o => match o with | .snap m _ => some (m.Index', m.Term') | .save _ _ => none)
+  H.filterMap (fun o => match o with | .snap m _ => some (m.Index', m.Term') | _ => none)
 
 /-- A base's (index, term). -/
 def walBasePair (b : entryID) : w64 × w64 := (b.index', b.term')
@@ -407,6 +556,9 @@ theorem walFoldChkFrom_base {σ σ' : StorContents} {H : WalHist} {d : Bool} (h 
     | save hs es =>
       simp only [walFoldChkFrom, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨ents, -, h⟩ := h
+      rw [ih h]; rfl
+    | drop hs =>
+      simp only [walFoldChkFrom] at h
       rw [ih h]; rfl
 
 /-- `SaveSnap` either changes nothing or starts at the record. -/
@@ -436,17 +588,23 @@ theorem walFoldChkFrom_snapInv (P : Option SnapshotM → entryID → Prop)
       simp only [walFoldChkFrom, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨ents, -, h⟩ := h
       exact ih (σ := { σ with hs := phsNext σ.hs hs, ents := ents.1 }) h0 h
+    | drop hs =>
+      simp only [walFoldChkFrom] at h
+      exact ih h0 h
 
 theorem walSnapPairs_filter (c : Nat) (I : WalHist) :
     walSnapPairs (I.filter (walKeep c)) = I.filterMap (fun o => match o with
       | .snap m _ => if uint.nat m.Index' ≤ c then some (m.Index', m.Term') else none
-      | .save _ _ => none) := by
+      | _ => none) := by
   induction I with
   | nil => rfl
   | cons o I ih =>
     cases o with
     | save h es =>
       simp only [List.filter_cons, walKeep, ite_true, walSnapPairs, List.filterMap_cons] at ih ⊢
+      exact ih
+    | drop h =>
+      simp only [List.filter_cons, walKeep, Bool.false_eq_true, ite_false, List.filterMap_cons]
       exact ih
     | snap m al =>
       simp only [List.filter_cons, walKeep, List.filterMap_cons]
@@ -471,6 +629,9 @@ theorem walNewest_pair (H : WalHist) :
     | save h es =>
       simp only [List.foldl_cons, walSnapPairs, List.filterMap_cons] at ih ⊢
       exact ih b
+    | drop h =>
+      simp only [List.foldl_cons, walSnapPairs, List.filterMap_cons] at ih ⊢
+      exact ih b
     | snap m al =>
       simp only [List.foldl_cons, walSnapPairs, List.filterMap_cons] at ih ⊢
       rw [ih]
@@ -483,7 +644,7 @@ theorem walNewest_pair (H : WalHist) :
 
 /-- **The newest snapshot record of the read's filtered rest is the newest valid pair** (`k ≥ 1`). -/
 theorem walNewest_eq_newestPair (I : WalHist) {k : Nat} (hk : k ≠ 0) :
-    (walNewest ((I.drop k).filter (walKeep (uint.nat (walLastHS I).Commit')))).map
+    (walNewest ((walLive (I.drop k)).filter (walKeep (uint.nat (walLastHS I).Commit')))).map
       (fun m => (m.Index', m.Term')) = walNewestPair (walValidSnaps I k) := by
   rw [walNewest_pair, walSnapPairs_filter]
   simp only [walValidSnaps, hk, ite_false, List.nil_append]
@@ -516,7 +677,7 @@ theorem walReadCut_base {I : WalHist} {k : Nat} {σ : StorContents} {s : w64 × 
       have hn := walNewest_eq_newestPair I hk
       rw [hm, ← hs] at hn
       simp only [Option.map_some, Option.some.injEq] at hn
-      have hL : walNewestPair (walSnapPairs ((I.drop k).filter
+      have hL : walNewestPair (walSnapPairs ((walLive (I.drop k)).filter
           (walKeep (uint.nat (walLastHS I).Commit')))) = some s := by
         rw [walSnapPairs_filter, hs]
         simp only [walValidSnaps, hk, ite_false, List.nil_append]
@@ -635,6 +796,7 @@ theorem walFoldChkFrom_wf {σ σ' : StorContents} {H : WalHist} (hw : walEntsWf 
       simp only [walFoldChkFrom, Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨ents, he, h⟩ := h
       exact ih (σ := { σ with hs := phsNext σ.hs hs, ents := ents.1 }) (readEnts_wf (b := σ.b) (st := (σ.ents, d)) hw he) h
+    | drop hs => simp only [walFoldChkFrom] at h; exact ih hw h
 
 /-- **A4: a read's entries are consecutive from its base** (restart S3's `walRead_wf`, its first
 half; no premise). -/
@@ -742,6 +904,12 @@ theorem walFoldChkFrom_ents_sub {σ σ' : StorContents} {H : WalHist}
         · exact Or.inl hx
         · exact Or.inr ⟨hs, es, List.mem_cons_self .., hx⟩
       · exact Or.inr ⟨hs', es', List.mem_cons_of_mem _ h1, h2⟩
+    | drop hs =>
+      simp only [walFoldChkFrom] at h
+      intro x hx
+      rcases ih h x hx with hx | ⟨hs', es', h1, h2⟩
+      · exact Or.inl hx
+      · exact Or.inr ⟨hs', es', List.mem_cons_of_mem _ h1, h2⟩
 
 /-- **A5: a read's entries come from the history's `Save`s.** -/
 theorem walReadCut_ents_sub {I : WalHist} {k : Nat} {σ : StorContents}
@@ -752,14 +920,14 @@ theorem walReadCut_ents_sub {I : WalHist} {k : Nat} {σ : StorContents}
   · unfold walRead at h
     rcases walFoldChkFrom_ents_sub h e he with he | ⟨hs, es, h1, h2⟩
     · simp [walFresh] at he
-    · exact ⟨hs, es, (List.mem_filter.1 h1).1, h2⟩
+    · exact ⟨hs, es, walLive_mem (List.mem_filter.1 h1).1, h2⟩
   · unfold walReadFrom at h
     simp only at h
     split at h
     · cases h
     · rcases walFoldChkFrom_ents_sub h e he with he | ⟨hs, es, h1, h2⟩
       · cases he
-      · exact ⟨hs, es, List.mem_of_mem_drop ((List.mem_filter.1 h1).1), h2⟩
+      · exact ⟨hs, es, List.mem_of_mem_drop (walLive_mem (List.mem_filter.1 h1).1), h2⟩
 
 /-- A5 over raw histories: a read's entries come from a raw `Save` (whose entries, for a `sized`
 history, are of bounded size). -/
@@ -771,6 +939,7 @@ theorem walReadCut_ents_sub_raw {I : List (WalOpG WalEnt)} {k : Nat} {σ : StorC
   obtain ⟨o, ho, hoe⟩ := List.mem_map.1 h1
   cases o with
   | snap m al => simp [WalOpG.toM] at hoe
+  | drop _ => simp [WalOpG.toM] at hoe
   | save hs' es' =>
     simp only [WalOpG.toM, WalOpG.save.injEq] at hoe
     obtain ⟨-, rfl⟩ := hoe
@@ -802,6 +971,9 @@ theorem walFoldChkFrom_b_le {B : Nat} {σ σ' : StorContents} {H : WalHist}
       obtain ⟨ents, -, h⟩ := h
       exact ih (σ := { σ with hs := phsNext σ.hs hs, ents := ents.1 })
         (fun m' al' hm' => hH m' al' (List.mem_cons_of_mem _ hm')) h0 h
+    | drop hs =>
+      simp only [walFoldChkFrom] at h
+      exact ih (fun m' al' hm' => hH m' al' (List.mem_cons_of_mem _ hm')) h0 h
 
 theorem walNewest_mem {H : WalHist} {m : SnapshotMetadataM} (h : walNewest H = some m) :
     ∃ m' al, WalOpG.snap m' al ∈ H ∧ m'.Index' = m.Index' := by
@@ -811,6 +983,7 @@ theorem walNewest_mem {H : WalHist} {m : SnapshotMetadataM} (h : walNewest H = s
   obtain ⟨o, ho, hoe⟩ := List.mem_filterMap.1 hm
   cases o with
   | save _ _ => cases hoe
+  | drop _ => cases hoe
   | snap m' al =>
     simp only [Option.some.injEq, Prod.mk.injEq] at hoe
     exact ⟨m', al, ho, hoe.1⟩
@@ -825,7 +998,7 @@ theorem walReadCut_last_le {B : Nat} {I : WalHist} {k : Nat} {σ : StorContents}
     unfold walReadCut at h
     split at h
     · unfold walRead at h
-      refine walFoldChkFrom_b_le (fun m al hm => hB.2 m al ((List.mem_filter.1 hm).1)) ?_ h
+      refine walFoldChkFrom_b_le (fun m al hm => hB.2 m al (walLive_mem (List.mem_filter.1 hm).1)) ?_ h
       simp [walFresh, StorContents.b]
     · unfold walReadFrom at h
       simp only at h
@@ -833,11 +1006,11 @@ theorem walReadCut_last_le {B : Nat} {I : WalHist} {k : Nat} {σ : StorContents}
       · cases h
       · next m hm =>
         refine walFoldChkFrom_b_le
-          (fun m al hm' => hB.2 m al (List.mem_of_mem_drop ((List.mem_filter.1 hm').1))) ?_ h
+          (fun m al hm' => hB.2 m al (List.mem_of_mem_drop (walLive_mem (List.mem_filter.1 hm').1))) ?_ h
         obtain ⟨m', al', h1, h2⟩ := walNewest_mem hm
         simp only [StorContents.b]
         rw [← h2]
-        exact hB.2 m' al' (List.mem_of_mem_drop ((List.mem_filter.1 h1).1))
+        exact hB.2 m' al' (List.mem_of_mem_drop (walLive_mem (List.mem_filter.1 h1).1))
   · have hlt : σ.ents.length - 1 < σ.ents.length := by omega
     have hj : σ.ents[σ.ents.length - 1]? = some (σ.ents[σ.ents.length - 1]'hlt) :=
       List.getElem?_eq_getElem hlt
@@ -942,20 +1115,21 @@ theorem walLastSnapPos_le {E : Type} (H : List (WalOpG E)) (a : w64) :
 theorem walLastSnapPos_snoc {E : Type} (H : List (WalOpG E)) (o : WalOpG E) (a : w64) :
     walLastSnapPos (H ++ [o]) a =
       (match o with | .snap m _ => if m.Index' = a then H.length else walLastSnapPos H a
-                    | .save _ _ => walLastSnapPos H a) := by
+                    | _ => walLastSnapPos H a) := by
   have hc : ∀ i, i < H.length → walSnapIdxAt (H ++ [o]) a i = walSnapIdxAt H a i := by
     intro i hi; simp only [walSnapIdxAt, List.getElem?_append_left hi]
   have hfl : (List.range H.length).filter (walSnapIdxAt (H ++ [o]) a) =
       (List.range H.length).filter (walSnapIdxAt H a) :=
     List.filter_congr (fun i hi => hc i (List.mem_range.1 hi))
   have hn : walSnapIdxAt (H ++ [o]) a H.length =
-      (match o with | .snap m _ => decide (m.Index' = a) | .save _ _ => false) := by
+      (match o with | .snap m _ => decide (m.Index' = a) | _ => false) := by
     simp only [walSnapIdxAt, List.getElem?_append_right (Nat.le_refl _), Nat.sub_self,
       List.getElem?_cons_zero]
     cases o <;> rfl
   rw [walLastSnapPos_eq, List.length_append, List.length_singleton, lastFilt_succ, hfl, hn]
   cases o with
   | save h es => rfl
+  | drop h => rfl
   | snap m al =>
     by_cases hm : m.Index' = a
     · simp [hm]
@@ -1170,7 +1344,7 @@ theorem walReadCut_b_le_commit {I : WalHist} {k : Nat} {σ : StorContents}
   unfold walReadCut at h
   split at h
   · unfold walRead at h
-    exact walFoldChkFrom_b_le (hkept I) (by simp [walFresh, StorContents.b]) h
+    exact walFoldChkFrom_b_le (hkept _) (by simp [walFresh, StorContents.b]) h
   · unfold walReadFrom at h
     simp only at h
     split at h
@@ -1262,11 +1436,13 @@ to `M` with no entry, then `M`'s record (the plan's risk R1; notes/decisions.md,
 def walLastEntF (x : Nat) : WalOp → Nat
   | .save _ es => (es.getLast?.map (fun e => uint.nat e.Index')).getD x
   | .snap _ _ => x
+  | .drop _ => x
 
 /-- The highest snapshot record's index (`walLastIdx`'s second fold). -/
 def walMaxSnapF (x : Nat) : WalOp → Nat
   | .save _ _ => x
   | .snap m _ => max x (uint.nat m.Index')
+  | .drop _ => x
 
 theorem walLastIdx_eq (P : WalHist) :
     walLastIdx P = max (P.foldl walLastEntF 0) (P.foldl walMaxSnapF 0) := by
@@ -1281,6 +1457,7 @@ theorem walMaxSnap_ge : ∀ (L : WalHist) (x : Nat), x ≤ L.foldl walMaxSnapF x
     intro x
     cases o with
     | save h es => exact ih x
+    | drop h => exact ih x
     | snap m al => exact Nat.le_trans (Nat.le_max_left _ _) (ih _)
 
 theorem walMaxSnap_mem : ∀ (L : WalHist) (x : Nat) (m : SnapshotMetadataM) (al : Bool), WalOpG.snap m al ∈ L →
@@ -1307,6 +1484,7 @@ theorem walLastEnt_noNE : ∀ (L : WalHist) (x : Nat), (∀ h es, WalOpG.save h 
       subst he
       exact ih x (fun h' es' hm => hne h' es' (List.mem_cons_of_mem _ hm))
     | snap m al => exact ih x (fun h' es' hm => hne h' es' (List.mem_cons_of_mem _ hm))
+    | drop h => exact ih x (fun h' es' hm => hne h' es' (List.mem_cons_of_mem _ hm))
 
 /-- The filter lowers the highest snapshot record. -/
 theorem walLastIdx_filter (c : Nat) : ∀ (L : WalHist) (x y : Nat), x ≤ y →
@@ -1327,6 +1505,9 @@ theorem walLastIdx_filter (c : Nat) : ∀ (L : WalHist) (x y : Nat), x ≤ y →
         exact ih _ _ (by omega)
       · simp only [hc, decide_false, Bool.false_eq_true, ite_false]
         exact ih _ _ (by omega)
+    | drop h =>
+      simp only [List.filter_cons, walKeep, Bool.false_eq_true, ite_false, List.foldl_cons, walMaxSnapF]
+      exact ih x y hxy
 
 theorem walLastEnt_filter (c : Nat) : ∀ (L : WalHist) (x : Nat),
     (L.filter (walKeep c)).foldl walLastEntF x = L.foldl walLastEntF x := by
@@ -1342,6 +1523,47 @@ theorem walLastEnt_filter (c : Nat) : ∀ (L : WalHist) (x : Nat),
       by_cases hc : uint.nat m.Index' ≤ c
       · simp only [hc, decide_true, ite_true, List.foldl_cons, walLastEntF]; exact ih _
       · simp only [hc, decide_false, Bool.false_eq_true, ite_false, walLastEntF]; exact ih _
+    | drop h =>
+      simp only [List.filter_cons, walKeep, Bool.false_eq_true, ite_false, List.foldl_cons, walLastEntF]
+      exact ih _
+
+/-- (R3-38) The live part has the last entry of the whole. -/
+theorem walLastEnt_walLiveP (B : WalHist) : ∀ (A : WalHist) (x : Nat),
+    (walLiveP B A).foldl walLastEntF x = A.foldl walLastEntF x := by
+  intro A
+  induction A with
+  | nil => intro x; rfl
+  | cons o A ih =>
+    intro x
+    cases o with
+    | save h es => simp only [walLiveP, List.foldl_cons]; exact ih _
+    | drop h => simp only [walLiveP, List.foldl_cons, walLastEntF]; exact ih _
+    | snap m al =>
+      by_cases hd : walDropsAfter m (A ++ B) = true
+      · simp only [walLiveP, hd, ite_true, List.foldl_cons, walLastEntF]; exact ih _
+      · simp only [walLiveP, hd, Bool.false_eq_true, ite_false, List.foldl_cons, walLastEntF]; exact ih _
+
+/-- (R3-38) The live part lowers the highest snapshot record. -/
+theorem walMaxSnap_walLiveP (B : WalHist) : ∀ (A : WalHist) (x y : Nat), x ≤ y →
+    (walLiveP B A).foldl walMaxSnapF x ≤ A.foldl walMaxSnapF y := by
+  intro A
+  induction A with
+  | nil => intro x y hxy; exact hxy
+  | cons o A ih =>
+    intro x y hxy
+    cases o with
+    | save h es => simp only [walLiveP, List.foldl_cons, walMaxSnapF]; exact ih x y hxy
+    | drop h => simp only [walLiveP, List.foldl_cons, walMaxSnapF]; exact ih x y hxy
+    | snap m al =>
+      by_cases hd : walDropsAfter m (A ++ B) = true
+      · simp only [walLiveP, hd, ite_true, List.foldl_cons, walMaxSnapF]; exact ih _ _ (by omega)
+      · simp only [walLiveP, hd, Bool.false_eq_true, ite_false, List.foldl_cons, walMaxSnapF]
+        exact ih _ _ (by omega)
+
+theorem walLastIdx_walLiveP_le (B A : WalHist) : walLastIdx (walLiveP B A) ≤ walLastIdx A := by
+  rw [walLastIdx_eq, walLastIdx_eq, walLastEnt_walLiveP]
+  have := walMaxSnap_walLiveP B A 0 0 (Nat.le_refl _)
+  omega
 
 theorem walLastIdx_filter_le (c : Nat) (L : WalHist) :
     walLastIdx (L.filter (walKeep c)) ≤ walLastIdx L := by
@@ -1416,6 +1638,10 @@ theorem walFoldChkFrom_last : ∀ {L : WalHist} {τ τ' : StorContents} {x y : N
       · rw [hle]
         simp only [StorContents.last, StorContents.b, Option.map_some, Option.getD_some] at hb hbd ⊢
         omega
+    | drop hs =>
+      simp only [walFoldChkFrom] at h
+      simp only [List.foldl_cons, walMaxSnapF, walLastEntF]
+      exact ih hb hl h
 
 /-- The checked fold, with its final `discarded` flag (to compose folds). -/
 def walFoldChkD : StorContents → WalHist → Bool → Option (StorContents × Bool)
@@ -1423,6 +1649,7 @@ def walFoldChkD : StorContents → WalHist → Bool → Option (StorContents × 
   | σ, .snap m _ :: H, d => walFoldChkD (walSaveSnap σ m) H (walSnapDisc σ d m)
   | σ, .save h es :: H, d => (es.foldlM (readEnt σ.b) (σ.ents, d)).bind fun st =>
       walFoldChkD { σ with hs := phsNext σ.hs h, ents := st.1 } H st.2
+  | σ, .drop _ :: H, d => walFoldChkD σ H d
 
 theorem walFoldChkFrom_eq_D : ∀ (H : WalHist) (σ : StorContents) (d : Bool),
     walFoldChkFrom σ H d = (walFoldChkD σ H d).map Prod.fst := by
@@ -1433,6 +1660,7 @@ theorem walFoldChkFrom_eq_D : ∀ (H : WalHist) (σ : StorContents) (d : Bool),
     intro σ d
     cases o with
     | snap m al => simp only [walFoldChkFrom, walFoldChkD]; exact ih _ _
+    | drop hs => simp only [walFoldChkFrom, walFoldChkD]; exact ih _ _
     | save hs es =>
       simp only [walFoldChkFrom, walFoldChkD, Option.bind_eq_bind]
       cases es.foldlM (readEnt σ.b) (σ.ents, d) with
@@ -1449,6 +1677,7 @@ theorem walFoldChkFrom_append : ∀ (A B : WalHist) (τ : StorContents) (d : Boo
     intro B τ d
     cases o with
     | snap m al => simp only [List.cons_append, walFoldChkFrom, walFoldChkD]; exact ih B _ _
+    | drop hs => simp only [List.cons_append, walFoldChkFrom, walFoldChkD]; exact ih B _ _
     | save hs es =>
       simp only [List.cons_append, walFoldChkFrom, walFoldChkD, Option.bind_eq_bind]
       cases es.foldlM (readEnt τ.b) (τ.ents, d) with
@@ -1465,6 +1694,7 @@ theorem walFoldChkD_append : ∀ (A B : WalHist) (τ : StorContents) (d : Bool),
     intro B τ d
     cases o with
     | snap m al => simp only [List.cons_append, walFoldChkD]; exact ih B _ _
+    | drop hs => simp only [List.cons_append, walFoldChkD]; exact ih B _ _
     | save hs es =>
       simp only [List.cons_append, walFoldChkD, Option.bind_eq_bind]
       cases es.foldlM (readEnt τ.b) (τ.ents, d) with
@@ -1494,7 +1724,7 @@ def walCommitLeFrom (τ : StorContents) (L : WalHist) (d : Bool := false) : Prop
 the kept records, folded from the start; raft's `committed ≤ lastIndex`, which every `Save`'s hard
 state keeps). -/
 def walCommitLe (I : WalHist) : Prop :=
-  walCommitLeFrom walFresh (I.filter (walKeep (uint.nat (walLastHS I).Commit')))
+  walCommitLeFrom walFresh ((walLive I).filter (walKeep (uint.nat (walLastHS I).Commit')))
 
 theorem walCommitLeFrom_append {τ τ1 : StorContents} {A B : WalHist} {d d1 : Bool}
     (h : walCommitLeFrom τ (A ++ B) d) (hA : walFoldChkD τ A d = some (τ1, d1)) :
@@ -1636,6 +1866,16 @@ theorem walNEBefore_save_nil {M : Nat} {hs : HardStateM} {L : WalHist}
   | nil =>
     simp only [List.nil_append, List.cons.injEq, WalOpG.save.injEq] at hL
     exact absurd hL.1.2.symm hes
+  | cons x L1 =>
+    simp only [List.cons_append, List.cons.injEq] at hL
+    obtain ⟨rfl, rfl⟩ := hL
+    exact ⟨L1, hs', es, L2, rfl, hes, fun m' al hm' => hL1 m' al (List.mem_cons_of_mem _ hm')⟩
+
+theorem walNEBefore_drop {M : Nat} {hs : HardStateM} {L : WalHist}
+    (h : walNEBefore M (WalOpG.drop hs :: L)) : walNEBefore M L := by
+  obtain ⟨L1, hs', es, L2, hL, hes, hL1⟩ := h
+  cases L1 with
+  | nil => simp at hL
   | cons x L1 =>
     simp only [List.cons_append, List.cons.injEq] at hL
     obtain ⟨rfl, rfl⟩ := hL
@@ -1791,6 +2031,19 @@ theorem walFoldChk_sim (M : Nat) : ∀ (L : WalHist) (τ τ' σ σ' : StorConten
           rcases h3 with h3 | h3
           · exact Or.inl h3
           · exact Or.inr (Or.inl ⟨h3, hcl0⟩)
+    | drop hs =>
+      simp only [walFoldChkFrom] at h h'
+      refine ih τ τ' σ σ' d d' (fun m' al hm' => hle m' al (List.mem_cons_of_mem _ hm')) ?_ hhs hb' hb
+        ⟨?_, hd', hdM⟩ (hcl' τ d (by simp only [walFoldChkD])) h h'
+      · obtain ⟨m', al', hm', hm'M⟩ := hex
+        rcases List.mem_cons.1 hm' with he | hm'
+        · cases he
+        · exact ⟨m', al', hm', hm'M⟩
+      · rcases hst with hS | hl | ⟨hD, hne⟩
+        · exact Or.inl hS
+        · exact Or.inr (Or.inl hl)
+        · exact Or.inr (Or.inr ⟨hD, walNEBefore_drop hne⟩)
+
 /-- The newest record has the highest index. -/
 theorem walNewest_max {H : WalHist} {m : SnapshotMetadataM} (h : walNewest H = some m) :
     ∀ m' al, WalOpG.snap m' al ∈ H → uint.nat m'.Index' ≤ uint.nat m.Index' := by
@@ -1824,7 +2077,8 @@ theorem walNameBound_witness {I : WalHist} {k a : Nat} (hk0 : 0 < k) (hk : k ≤
 record `a` of the history within its commit, is the unpurged read** (given `walCommitLe`). -/
 theorem walReadFrom_eq {I : WalHist} {k : Nat} {a : w64} {σ σ' : StorContents}
     (hk0 : 0 < k) (hk : k ≤ walNameBound I (uint.nat a) false) (hmax : ¬ walHasMaxIdx I)
-    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a)
+    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a ∧
+      walDropsAfter m (I.drop (i + 1)) = false)
     (hac : uint.nat a ≤ uint.nat (walLastHS I).Commit') (hcl : walCommitLe I)
     (h : walRead I = some σ) (h' : walReadFrom I k = some σ') : σ' = σ := by
   obtain ⟨b0, hkb0, hb0, hidx⟩ := walNameBound_witness hk0 hk hmax
@@ -1845,22 +2099,23 @@ theorem walReadFrom_eq {I : WalHist} {k : Nat} {a : w64} {σ σ' : StorContents}
   · next mN hN =>
     -- the full read: the purged prefix's fold, then the rest's
     unfold walRead at h
-    have hsplit : I.filter (walKeep (uint.nat (walLastHS I).Commit')) =
-        (I.take k).filter (walKeep (uint.nat (walLastHS I).Commit')) ++
-          (I.drop k).filter (walKeep (uint.nat (walLastHS I).Commit')) := by
-      rw [← List.filter_append, List.take_append_drop]
+    have hsplit : (walLive I).filter (walKeep (uint.nat (walLastHS I).Commit')) =
+        (walLiveP (I.drop k) (I.take k)).filter (walKeep (uint.nat (walLastHS I).Commit')) ++
+          (walLive (I.drop k)).filter (walKeep (uint.nat (walLastHS I).Commit')) := by
+      rw [← List.filter_append, ← walLive_append, List.take_append_drop]
     have hcl0 := hcl
     unfold walCommitLe at hcl0
     rw [hsplit] at h hcl0
     rw [walFoldChkFrom_append, Option.bind_eq_some_iff] at h
     obtain ⟨⟨σ₀, d₀⟩, h0D, h⟩ := h
-    have h0 : walFoldChkFrom walFresh ((I.take k).filter (walKeep (uint.nat (walLastHS I).Commit'))) = some σ₀ := by
+    have h0 : walFoldChkFrom walFresh ((walLiveP (I.drop k) (I.take k)).filter
+        (walKeep (uint.nat (walLastHS I).Commit'))) = some σ₀ := by
       rw [walFoldChkFrom_eq_D, h0D]; rfl
     have hsnapR := walNewest_max hN
     obtain ⟨mR, alR, hmR, hmRi⟩ := walNewest_mem hN
     -- `a ≤ M`: the record of index `a` is past `b0`
     have haM : uint.nat a ≤ uint.nat mN.Index' := by
-      obtain ⟨i, ma, ala, hi, hma⟩ := ha
+      obtain ⟨i, ma, ala, hi, hma, hdr⟩ := ha
       have hib : b0 ≤ i := by
         rcases Nat.lt_or_ge i b0 with hlt | hge
         · have := hsnap0 ma ala (List.mem_of_getElem? (by rw [List.getElem?_take_of_lt hlt]; exact hi))
@@ -1869,19 +2124,20 @@ theorem walReadFrom_eq {I : WalHist} {k : Nat} {a : w64} {σ σ' : StorContents}
       rw [← hma]
       apply hsnapR ma ala
       apply List.mem_filter.2
-      refine ⟨List.mem_of_getElem? (i := i - k) ?_, ?_⟩
+      refine ⟨walLive_mem_of_getElem? (j := i - k) ?_ ?_, ?_⟩
       · rw [List.getElem?_drop]; rw [show k + (i - k) = i by omega]; exact hi
+      · rw [List.drop_drop, show k + (i - k + 1) = i + 1 by omega]; exact hdr
       · simp only [walKeep, decide_eq_true_eq, hma]; exact hac
     -- the unpurged prefix's base is below `a`
     have hb0 : σ₀.b + 1 ≤ uint.nat a := by
       have := walFoldChkFrom_b_le (B := uint.nat a - 1)
-        (fun m al hm => by have := hsnapk m al (List.mem_filter.1 hm).1; omega)
+        (fun m al hm => by have := hsnapk m al (walLiveP_mem (List.mem_filter.1 hm).1); omega)
         (by simp [walFresh, StorContents.b]) h0
       have : 1 ≤ uint.nat a := by omega
       omega
     -- the hard states agree
     have hhs : walLastHS (I.take k) = σ₀.hs := by
-      rw [walFoldChkFrom_hs h0, walHsStep_filter, walLastHS_eq]; rfl
+      rw [walFoldChkFrom_hs h0, walHsStep_filter, walHsStep_walLiveP, walLastHS_eq]; rfl
     refine walFoldChk_sim (uint.nat mN.Index') _ σ₀ _ σ σ' d₀ false hsnapR ⟨mR, alR, hmR, by rw [hmRi]⟩
       hhs rfl (by omega) ?_ (walCommitLeFrom_append hcl0 h0D) h h'
     refine ⟨?_, rfl, fun hbM => absurd hbM (by omega)⟩
@@ -1893,16 +2149,17 @@ theorem walReadFrom_eq {I : WalHist} {k : Nat} {a : w64} {σ σ' : StorContents}
       have hdrop : I.drop k = (I.drop k).take (b0 - k) ++ I.drop b0 := by
         conv => lhs; rw [← List.take_append_drop (b0 - k) (I.drop k)]
         rw [List.drop_drop]; congr 2; omega
-      have hmemF : WalOpG.save hs es ∈ ((I.drop k).take (b0 - k)).filter
-          (walKeep (uint.nat (walLastHS I).Commit')) := List.mem_filter.2 ⟨hmem, rfl⟩
+      have hmemF : WalOpG.save hs es ∈ (walLiveP (I.drop b0) ((I.drop k).take (b0 - k))).filter
+          (walKeep (uint.nat (walLastHS I).Commit')) := List.mem_filter.2 ⟨walLiveP_mem_save hmem, rfl⟩
       obtain ⟨A, B, hAB⟩ := List.append_of_mem hmemF
-      refine ⟨A, hs, es, B ++ (I.drop b0).filter (walKeep (uint.nat (walLastHS I).Commit')), ?_, hes, ?_⟩
-      · rw [hdrop, List.filter_append, hAB]; simp
+      refine ⟨A, hs, es, B ++ (walLive (I.drop b0)).filter (walKeep (uint.nat (walLastHS I).Commit')), ?_,
+        hes, ?_⟩
+      · rw [hdrop, walLive_append, List.filter_append, hAB]; simp
       · intro m al hm
         have hmX : WalOpG.snap m al ∈ (I.drop k).take (b0 - k) := by
-          have : WalOpG.snap m al ∈ ((I.drop k).take (b0 - k)).filter
+          have : WalOpG.snap m al ∈ (walLiveP (I.drop b0) ((I.drop k).take (b0 - k))).filter
               (walKeep (uint.nat (walLastHS I).Commit')) := by rw [hAB]; exact List.mem_append_left _ hm
-          exact (List.mem_filter.1 this).1
+          exact walLiveP_mem (List.mem_filter.1 this).1
         have := hsnap0 m al (by rw [htake]; exact List.mem_append_right _ hmX)
         omega
     · left
@@ -1917,7 +2174,8 @@ theorem walReadFrom_eq {I : WalHist} {k : Nat} {a : w64} {σ σ' : StorContents}
         omega
       have hlast := (walFoldChkFrom_last (x := 0) (y := 0)
         (by simp [walFresh, StorContents.b]) (by simp [walFresh, StorContents.last, StorContents.b]) h0).2
-      have hle := walLastIdx_filter_le (uint.nat (walLastHS I).Commit') (I.take k)
+      have hle := walLastIdx_filter_le (uint.nat (walLastHS I).Commit') (walLiveP (I.drop k) (I.take k))
+      have hle2 := walLastIdx_walLiveP_le (I.drop k) (I.take k)
       rw [← walLastIdx_eq] at hlast
       show [] = σ₀.ents.drop (uint.nat mN.Index' - σ₀.b)
       symm; apply List.drop_eq_nil_of_le
@@ -1927,7 +2185,8 @@ theorem walReadFrom_eq {I : WalHist} {k : Nat} {a : w64} {σ σ' : StorContents}
 /-- **C2: the purged read is a compaction of the unpurged read** (here, the read itself). -/
 theorem walReadFrom_compacts {I : WalHist} {k : Nat} {a : w64} {σ σ' : StorContents}
     (hk0 : 0 < k) (hk : k ≤ walNameBound I (uint.nat a) false) (hmax : ¬ walHasMaxIdx I)
-    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a)
+    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a ∧
+      walDropsAfter m (I.drop (i + 1)) = false)
     (hac : uint.nat a ≤ uint.nat (walLastHS I).Commit') (hcl : walCommitLe I)
     (h : walRead I = some σ) (h' : walReadFrom I k = some σ') : StorCompacts σ σ' := by
   rw [walReadFrom_eq hk0 hk hmax ha hac hcl h h']
@@ -1936,7 +2195,8 @@ theorem walReadFrom_compacts {I : WalHist} {k : Nat} {a : w64} {σ σ' : StorCon
 /-- **C3/C4: the read from any `k` at or below the name bound is the unpurged read.** -/
 theorem walReadCut_eq {I : WalHist} {k : Nat} {a : w64} {σ σ' : StorContents}
     (hk : k ≤ walNameBound I (uint.nat a) false) (hmax : ¬ walHasMaxIdx I)
-    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a)
+    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a ∧
+      walDropsAfter m (I.drop (i + 1)) = false)
     (hac : uint.nat a ≤ uint.nat (walLastHS I).Commit') (hcl : walCommitLe I)
     (h : walRead I = some σ) (h' : walReadCut I k = some σ') : σ' = σ := by
   by_cases hk0 : k = 0
@@ -1947,7 +2207,8 @@ theorem walReadCut_eq {I : WalHist} {k : Nat} {a : w64} {σ σ' : StorContents}
 /-- **C3: `walReadCut_compacts`.** -/
 theorem walReadCut_compacts {I : WalHist} {k : Nat} {a : w64} {σ σ' : StorContents}
     (hk : k ≤ walNameBound I (uint.nat a) false) (hmax : ¬ walHasMaxIdx I)
-    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a)
+    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a ∧
+      walDropsAfter m (I.drop (i + 1)) = false)
     (hac : uint.nat a ≤ uint.nat (walLastHS I).Commit') (hcl : walCommitLe I)
     (h : walRead I = some σ) (h' : walReadCut I k = some σ') : StorCompacts σ σ' := by
   rw [walReadCut_eq hk hmax ha hac hcl h h']
@@ -1958,7 +2219,8 @@ the unpurged read.** No `walNoDormant` premise: the name bound leaves no dormant
 prefix. -/
 theorem walReadR_eq {I : WalHist} {p : Nat} {a : w64} {σ σ' : StorContents}
     (hp : p ≤ walNameBound I (uint.nat a) false) (hmax : ¬ walHasMaxIdx I)
-    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a)
+    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a ∧
+      walDropsAfter m (I.drop (i + 1)) = false)
     (hac : uint.nat a ≤ uint.nat (walLastHS I).Commit') (hcl : walCommitLe I)
     (h : walRead I = some σ) (h' : walReadR I p σ') : σ' = σ := by
   obtain ⟨k, hk, h'⟩ := h'
@@ -1967,7 +2229,8 @@ theorem walReadR_eq {I : WalHist} {p : Nat} {a : w64} {σ σ' : StorContents}
 /-- **C3: `walReadR_compacts`.** -/
 theorem walReadR_compacts {I : WalHist} {p : Nat} {a : w64} {σ σ' : StorContents}
     (hp : p ≤ walNameBound I (uint.nat a) false) (hmax : ¬ walHasMaxIdx I)
-    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a)
+    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a ∧
+      walDropsAfter m (I.drop (i + 1)) = false)
     (hac : uint.nat a ≤ uint.nat (walLastHS I).Commit') (hcl : walCommitLe I)
     (h : walRead I = some σ) (h' : walReadR I p σ') : StorCompacts σ σ' := by
   rw [walReadR_eq hp hmax ha hac hcl h h']
@@ -1976,7 +2239,8 @@ theorem walReadR_compacts {I : WalHist} {p : Nat} {a : w64} {σ σ' : StorConten
 /-- C4 at `Open`'s position (`walOpenPos`, W4a.2). -/
 theorem walReadR_eq_openPos {I : WalHist} {p : Nat} {a : w64} {σ σ' : StorContents}
     (hp : p ≤ walOpenPos I a) (hmax : ¬ walHasMaxIdx I)
-    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a)
+    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a ∧
+      walDropsAfter m (I.drop (i + 1)) = false)
     (hac : uint.nat a ≤ uint.nat (walLastHS I).Commit') (hcl : walCommitLe I)
     (h : walRead I = some σ) (h' : walReadR I p σ') : σ' = σ :=
   walReadR_eq (Nat.le_trans hp (Nat.min_le_right _ _)) hmax ha hac hcl h h'
@@ -1984,10 +2248,145 @@ theorem walReadR_eq_openPos {I : WalHist} {p : Nat} {a : w64} {σ σ' : StorCont
 /-- C4 at `ReleaseLockTo`'s position (`walReleasePos`, W4a.2). -/
 theorem walReadR_eq_releasePos {I : WalHist} {p : Nat} {a : w64} {σ σ' : StorContents}
     (hp : p ≤ walReleasePos I a) (hmax : ¬ walHasMaxIdx I)
-    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a)
+    (ha : ∃ (i : Nat) (m : SnapshotMetadataM) (al : Bool), I[i]? = some (WalOpG.snap m al) ∧ m.Index' = a ∧
+      walDropsAfter m (I.drop (i + 1)) = false)
     (hac : uint.nat a ≤ uint.nat (walLastHS I).Commit') (hcl : walCommitLe I)
     (h : walRead I = some σ) (h' : walReadR I p σ') : σ' = σ :=
   walReadR_eq_openPos (Nat.le_trans hp (walReleasePos_le_openPos I a)) hmax ha hac hcl h h'
+
+
+/-- (R3-38) **No drop record**. -/
+def walNoDrop (B : WalHist) : Prop := ∀ h, WalOpG.drop h ∉ B
+
+theorem walDropsAfter_noDrop {B : WalHist} (hB : walNoDrop B) (m : SnapshotMetadataM) :
+    walDropsAfter m B = false := by
+  unfold walDropsAfter
+  rw [List.any_eq_false]
+  intro o ho
+  cases o with
+  | drop h => exact absurd ho (hB h)
+  | _ => simp
+
+theorem walNoDrop_append {A B : WalHist} (hA : walNoDrop A) (hB : walNoDrop B) : walNoDrop (A ++ B) :=
+  fun h hm => (List.mem_append.1 hm).elim (hA h) (hB h)
+
+theorem walNoDrop_cons {o : WalOp} {B : WalHist} (h : walNoDrop (o :: B)) : walNoDrop B :=
+  fun h' hm => h h' (List.mem_cons_of_mem _ hm)
+
+theorem walLiveP_noDrop {B : WalHist} (hB : walNoDrop B) : ∀ (A : WalHist), walLiveP B A = walLive A
+  | [] => rfl
+  | o :: A => by
+    cases o with
+    | save h es => simp only [walLiveP, walLive, walLiveP_noDrop hB A]
+    | drop h => simp only [walLiveP, walLive, walLiveP_noDrop hB A]
+    | snap m al =>
+      have : walDropsAfter m (A ++ B) = walDropsAfter m A := by
+        have h2 := walDropsAfter_noDrop hB m
+        unfold walDropsAfter at h2 ⊢
+        rw [List.any_append, h2, Bool.or_false]
+      simp only [walLiveP, walLive, this, walLiveP_noDrop hB A]
+
+theorem walLive_noDrop : ∀ {B : WalHist}, walNoDrop B → walLive B = B
+  | [], _ => rfl
+  | o :: B, hB => by
+    have ih := walLive_noDrop (walNoDrop_cons hB)
+    cases o with
+    | save h es => simp only [walLive, ih]
+    | drop h => exact absurd (List.mem_cons_self ..) (hB h)
+    | snap m al =>
+      simp only [walLive, walDropsAfter_noDrop (walNoDrop_cons hB), Bool.false_eq_true, ite_false, ih]
+
+/-- (R3-38) **The live history of a history extended without drop records.** -/
+theorem walLive_append_noDrop (A : WalHist) {B : WalHist} (hB : walNoDrop B) :
+    walLive (A ++ B) = walLive A ++ B := by
+  rw [walLive_append, walLiveP_noDrop hB, walLive_noDrop hB]
+
+theorem walLive_snoc_save (A : WalHist) (h : HardStateM) (es : List EntryM) :
+    walLive (A ++ [.save h es]) = walLive A ++ [.save h es] :=
+  walLive_append_noDrop A (by intro h' hm; simp at hm)
+
+theorem walLive_snoc_snap (A : WalHist) (m : SnapshotMetadataM) (al : Bool) :
+    walLive (A ++ [.snap m al]) = walLive A ++ [.snap m al] :=
+  walLive_append_noDrop A (by intro h' hm; simp at hm)
+
+/-! ## R3-38: the restart's drop record changes no read -/
+
+theorem walLiveP_nil : ∀ (A : WalHist), walLiveP [] A = walLive A
+  | [] => rfl
+  | o :: A => by
+    cases o with
+    | save h es => simp only [walLiveP, walLive, walLiveP_nil A]
+    | drop h => simp only [walLiveP, walLive, walLiveP_nil A]
+    | snap m al => simp only [walLiveP, walLive, List.append_nil, walLiveP_nil A]
+
+theorem walDropsAfter_snoc_drop (m : SnapshotMetadataM) (A : WalHist) (h : HardStateM) :
+    walDropsAfter m (A ++ [WalOpG.drop h]) =
+      (walDropsAfter m A || decide (uint.nat h.Commit' < uint.nat m.Index')) := by
+  simp [walDropsAfter, List.any_append]
+
+/-- A drop record at the commit `c` drops only records `walKeep c` removes. -/
+theorem walLiveP_drop_filter (h : HardStateM) : ∀ (A : WalHist),
+    (walLiveP [WalOpG.drop h] A).filter (walKeep (uint.nat h.Commit')) =
+      (walLive A).filter (walKeep (uint.nat h.Commit'))
+  | [] => rfl
+  | o :: A => by
+    have ih := walLiveP_drop_filter h A
+    cases o with
+    | save h' es => simp only [walLiveP, walLive, List.filter_cons, walKeep, ite_true, ih]
+    | drop h' => simp only [walLiveP, walLive, ih]
+    | snap m al =>
+      simp only [walLiveP, walLive, walDropsAfter_snoc_drop]
+      by_cases hd : walDropsAfter m A = true
+      · simp only [hd, Bool.true_or, ite_true, ih]
+      · by_cases hc : uint.nat h.Commit' < uint.nat m.Index'
+        · simp only [hd, hc, decide_true, Bool.or_true, ite_true, Bool.false_eq_true, ite_false,
+            List.filter_cons, walKeep, show ¬ uint.nat m.Index' ≤ uint.nat h.Commit' by omega,
+            decide_false, ih]
+        · simp only [hd, hc, decide_false, Bool.or_false, Bool.false_eq_true, ite_false,
+            List.filter_cons, ih]
+
+theorem walLastHS_snoc_drop (I : WalHist) (h : HardStateM) :
+    walLastHS (I ++ [WalOpG.drop h]) = walLastHS I := by
+  rw [walLastHS_eq, walLastHS_eq, List.foldl_append]; rfl
+
+/-- The reader's kept live records are unchanged by the restart's drop record. -/
+theorem walRestartHist_kept (I : WalHist) :
+    (walLive (walRestartHist I)).filter (walKeep (uint.nat (walLastHS (walRestartHist I)).Commit')) =
+      (walLive I).filter (walKeep (uint.nat (walLastHS I).Commit')) := by
+  unfold walRestartHist
+  split
+  · rw [walLastHS_snoc_drop, walLive_append]
+    simp only [walLive, List.append_nil]
+    exact walLiveP_drop_filter _ I
+  · rfl
+
+/-- (R3-38) **The restart's drop record changes no read.** -/
+theorem walRead_restartHist (I : WalHist) : walRead (walRestartHist I) = walRead I := by
+  unfold walRead; rw [walRestartHist_kept]
+
+theorem walCommitLe_restartHist (I : WalHist) : walCommitLe (walRestartHist I) ↔ walCommitLe I := by
+  unfold walCommitLe; rw [walRestartHist_kept]
+
+theorem walIdxLe_restartHist {B : Nat} {I : WalHist} : walIdxLe B (walRestartHist I) ↔ walIdxLe B I := by
+  unfold walRestartHist
+  split
+  · simp [walIdxLe, List.mem_append]
+  · rfl
+
+theorem walCommitMono_restartHist {I : WalHist} (h : walCommitMono I) : walCommitMono (walRestartHist I) := by
+  unfold walRestartHist
+  split
+  · intro j hj
+    simp only [List.length_append, List.length_singleton] at hj
+    rcases Nat.lt_or_ge j I.length with hlt | hge
+    · have := h j hlt
+      rw [List.getElem_append_left hlt, List.take_append_of_le_length (Nat.le_of_lt hlt)]
+      exact this
+    · have hjl : j = I.length := by omega
+      subst hjl
+      simp only [List.getElem_append_right (Nat.le_refl _), Nat.sub_self, List.getElem_cons_zero,
+        List.take_left']
+  · exact h
 
 end reader
 

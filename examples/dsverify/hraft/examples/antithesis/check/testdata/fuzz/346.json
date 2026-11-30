@@ -1,0 +1,1 @@
+{"src": "traces/kills.ndjson.gz", "a": 4251, "mid": ["{\"boot\":\"1794544877477090543\",\"e\":\"rpc.recv\",\"k\":4252,\"kind\":\"append\",\"node\":\"raft3\",\"req\":{\"commit\":197,\"entries\":[{\"term\":5,\"type\":\"barrier\",\"value\":\"\"}],\"prevLogIndex\":197,\"prevLogTerm\":5,\"term\":6},\"seq\":282,\"src\":\"raft1\"}"], "b": 4252, "c": 4551, "n": 4257, "op": "perturb"}

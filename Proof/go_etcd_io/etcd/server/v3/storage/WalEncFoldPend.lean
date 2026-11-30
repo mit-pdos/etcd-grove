@@ -231,6 +231,7 @@ theorem stateType_ne_entry : stateType ≠ entryType := by unfold stateType entr
 theorem snapshotType_ne_entry : snapshotType ≠ entryType := by unfold snapshotType entryType; decide
 theorem metadataType_ne_entry : metadataType ≠ entryType := by unfold metadataType entryType; decide
 theorem crcType_ne_entry : crcType ≠ entryType := by unfold crcType entryType; decide
+theorem snapDropType_ne_entry : snapDropType ≠ entryType := by unfold snapDropType entryType; decide
 
 theorem noEntLast_last {D : List (w64 × List w8)} {a : w64 × List w8} (h : D.getLast? = some a)
     (ha : a.1 ≠ entryType) : NoEntLast D := by
@@ -249,6 +250,9 @@ theorem noEntLast_opDs (M : WalMarshal) (o : WalOp) : NoEntLast (opDs M o) := by
   | snap m al =>
     exact noEntLast_last (a := (snapshotType, M.encSnap m al)) (by simp only [opDs]; rfl)
       snapshotType_ne_entry
+  | drop h =>
+    exact noEntLast_last (a := (snapDropType, M.encDrop h)) (by simp only [opDs]; rfl)
+      snapDropType_ne_entry
 
 theorem noEntLast_flatMap (M : WalMarshal) (S : WalHist) : NoEntLast (S.flatMap (opDs M)) := by
   induction S with
@@ -320,6 +324,7 @@ theorem entsEnc_segsDs (M : WalMarshal) (md : List w8) :
           · simp at ho
           · simp at ho; subst ho; exact absurd hpt stateType_ne_entry
       | snap m al => simp [opDs] at ho; subst ho; exact absurd hpt snapshotType_ne_entry
+      | drop h => simp [opDs] at ho; subst ho; exact absurd hpt snapDropType_ne_entry
     · exact entsEnc_segsDs M md false (P ++ S) Ss p hp hpt
 
 theorem entsDecode_of_enc {U : WalUnmarshal} {M : WalMarshal} (hU : U.Ok M)

@@ -29,18 +29,18 @@ theorem raftState_lastFits (γ : Cluster) (N : Namespace) (id : w64) (S : RaftSt
   iunfold ApiImpl.raftStateU at Hstate
   icases Hstate with ⟨Hdur, #Hterm, #Hbudget⟩
   iunfold ownDurGhost at Hdur
-  icases Hdur with ⟨%Em, Hshares, #Hpers, Hslot, Hi1⟩
+  icases Hdur with ⟨%Em, Hshares, #Hpers, Hslot⟩
   ihave #Hlr := durPers_lastRec _ id S Em $$ Hpers
   imod lastRec_receipt _ _ $$ Hlr with Hrc
   ihave %Hrcl := preceipt_lt _ $$ Hrc
   imodintro
-  isplitl [Hshares Hslot Hi1]
+  isplitl [Hshares Hslot]
   · iunfold raftState
     iunfold ApiImpl.raftStateU
     iframe Hterm Hbudget
     iunfold ownDurGhost
     iexists Em
-    iframe Hshares Hpers Hslot Hi1
+    iframe Hshares Hpers Hslot
   ipureintro
   unfold Cluster.bootLen at Hfit
   unfold RaftState.last

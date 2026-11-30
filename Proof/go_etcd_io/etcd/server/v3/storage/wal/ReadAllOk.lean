@@ -104,7 +104,7 @@ theorem walValidSnaps_suffix (I : WalHist) {cut k : Nat} (hck : cut ≤ k) (hk :
   have e : I.drop cut = (I.drop cut).take (k - cut) ++ I.drop k := by
     conv => lhs; rw [← List.take_append_drop (k - cut) (I.drop cut)]
     rw [List.drop_drop]; congr 2; omega
-  rw [e, List.filterMap_append, ← List.append_assoc]
+  rw [e, walLive_append, List.filterMap_append, ← List.append_assoc]
   exact ⟨_, rfl⟩
 
 /-- **From the purged read to the fixed-base read** (the converse of `walReadAt_from_eq`): from a
@@ -117,7 +117,7 @@ theorem walReadAt_of_from {I : WalHist} {k : Nat} {s : w64 × w64} {σ : StorCon
   rw [← hs] at hnew
   unfold walReadFrom at h
   simp only at h
-  cases hN : walNewest ((I.drop k).filter (walKeep (uint.nat (walLastHS I).Commit'))) with
+  cases hN : walNewest ((walLive (I.drop k)).filter (walKeep (uint.nat (walLastHS I).Commit'))) with
   | none => rw [hN] at hnew; cases hnew
   | some m =>
     rw [hN] at h
@@ -147,7 +147,7 @@ theorem readAll_ok_pure {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU :
     (hpos : (0 < p → ∃ m al, WalOpG.snap m al ∈ I.drop ((segsOf I cuts).take p).flatten.length ∧
         m.Index' = s.1) →
       ((segsOf I cuts).take p).flatten.length ≤ walOpenPos I s.1)
-    (hs : some s = walNewestPair (walValidSnaps I cut)) (hNo : normH I = I)
+    (hs : some s = walNewestPair (walValidSnaps I cut)) (hNo : normH I = I) (hND : walNoDrop I)
     (hok : readAllFold U s true ((recsOfSegs C M md (segsOf I cuts)).drop
       (recsOfSegs C M md ((segsOf I cuts).take p)).length) stop = .ok r) :
     ∃ σ, walReadAllOk I cut s σ ∧ r = (md, σ.hs, σ.ents) := by
@@ -167,7 +167,7 @@ theorem readAll_ok_pure {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU :
       List.drop_zero] at hok
     rw [← hflat] at hs
     obtain ⟨σ, hσ, hr⟩ := readAllFold_zero hU md Ss s true stop r hs
-      (by rw [hflat]; exact hNo) hok
+      (by rw [hflat]; exact hNo) (by rw [hflat]; exact hND) hok
     rw [hflat] at hσ hs
     exact ⟨σ, ⟨0, Nat.le_refl _, Nat.zero_le _, hs, hσ⟩, hr⟩
   · have hSne : Ss.take p ≠ [] := by
@@ -197,7 +197,8 @@ theorem readAll_ok_pure {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU :
       have e : I.drop cut = (I.drop cut).take (k - cut) ++ I.drop k := by
         conv => lhs; rw [← List.take_append_drop (k - cut) (I.drop cut)]
         rw [List.drop_drop]; congr 2; omega
-      rw [e]; exact List.mem_append_right _ hm
+      rw [walLive_noDrop (fun h hm' => hND h (List.mem_of_mem_drop hm')), e]
+      exact List.mem_append_right _ hm
     obtain ⟨σ1, -, -, -, hmatch⟩ := raStep_segs_ok U M hU s md _ hc (Ss.drop p) (Ss.take p).flatten
       raInit st ⟨walLastHS (Ss.take p).flatten, none, entryID.mk s.2 s.1, []⟩
       rfl rfl rfl (Or.inr rfl) (Or.inl rfl) hle'
@@ -207,6 +208,7 @@ theorem readAll_ok_pure {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU :
     obtain ⟨o, ho, hos⟩ := List.any_eq_true.1 hmatch.symm
     cases o with
     | save _ _ => simp [snapAt] at hos
+    | drop _ => simp [snapAt] at hos
     | snap m al =>
       simp only [snapAt, decide_eq_true_eq] at hos
       rw [hdrop] at ho
@@ -218,14 +220,15 @@ theorem readAll_ok_pure {C : WalCodec} {M : WalMarshal} {U : WalUnmarshal} (hU :
         apply walNewestPair_suffix hs.symm (x := (m.Index', m.Term')) _ hos
         unfold walValidSnaps
         rw [if_neg hkne, List.nil_append]
-        apply List.mem_filterMap.2 ⟨WalOpG.snap m al, ho, ?_⟩
+        apply List.mem_filterMap.2 ⟨WalOpG.snap m al, by
+          rw [walLive_noDrop (fun h hm => hND h (List.mem_of_mem_drop hm))]; exact ho, ?_⟩
         simp only
         rw [if_pos (by rw [hos]; exact hc)]
       have hsk' : some s = walNewestPair (walValidSnaps (Ss.take p ++ Ss.drop p).flatten
           (Ss.take p).flatten.length) := by
         rw [← hsplit, hflat, hk]; exact hsk
       obtain ⟨σ, hσ, hr⟩ := readAllFold_from hU md (Ss.take p) (Ss.drop p) (hk0 hp0) s true stop r
-        hsk' (by rw [← hsplit, hflat]; exact hNo) hok'
+        hsk' (by rw [← hsplit, hflat]; exact hNo) (by rw [← hsplit, hflat]; exact hND) hok'
       rw [← hsplit, hflat, hk] at hσ
       obtain ⟨σ', hσ', e1, e2⟩ := walReadAt_of_from hkne hsk hσ
       refine ⟨σ', ⟨k, hcut, hpos (fun _ => ⟨m, al, ho, hos⟩), hsk, hσ'⟩, ?_⟩

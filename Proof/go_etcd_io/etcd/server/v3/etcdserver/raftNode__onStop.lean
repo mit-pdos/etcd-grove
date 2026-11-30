@@ -66,7 +66,18 @@ theorem raftNode.onStop.wp_proof :
   unfold ncfupd
   iintro Hnc
   imod rnDurK_take_law_holds γ.node γ.id γ.walK γ.wal.h _ rfl $$ Hdur Hnc Hlc1 Hwst Hwap Hwvo
-    with ⟨Hnc, -, HrS, %σ, %Hs, Hrecs, %Hfh, %Hσ, #Hσc, #Hdg⟩
+    with ⟨Hnc, -, HrS, %σ, %Hs, Hrecs, %Hfh, %Hσ, #Hbi, #Hσc, #Hdg⟩
+  -- (R3-37) the committed log reaching the records' base: raft's durable log through its commit
+  ihave #HisCl : isCluster γ.node.cl srvClusterN $$ []
+  · iunfold rnEnvOk at Henv
+    icases Henv with ⟨-, %Hn, -, #Hinv, -⟩
+    iunfold srvRaftLogInv at Hinv; icases Hinv with ⟨-, #H, -⟩
+    iunfold srvClusterOk at H; icases H with ⟨#H, -⟩
+    rw [← Hn.1]; iexact H
+  imod (letI := srvStor (GF := GF) γ.node;
+      raftState_commitLog γ.node.cl γ.id S σ srvClusterN ⊤ CoPset.subseteq_top Hσ.1) $$ [HisCl HrS]
+    with ⟨HrS, %l', #Hl', %Hl'⟩
+  · iframe HisCl HrS
   imodintro
   iframe Hnc
   rw [method_unfold (t := go.GoType.PointerType raftNode.ty) (m := go!"Stop")]
@@ -79,7 +90,7 @@ theorem raftNode.onStop.wp_proof :
   ihave #HClose := walClose_spec stm γ.wal.h γ.ss si Hsieq σ γ.id cid Hs true $$ Hsti
   subst Hsieq
   wp_apply HClose $$ [$Hwo $Hrecs $Hmeta $Hpurge] as %cerr ⟨%hcerr, Hfiles⟩
-  · ipureintro; refine ⟨Hfh.1, Hfh.2.1, ?_⟩; omega
+  · ipureintro; have := Hσ.1.2.2.2.2.2.1; refine ⟨Hfh.1, Hfh.2.1, ?_⟩; omega
   subst hcerr
   (try wp_auto)
   -- (R2b-3b) the stop's escrow, with the image: the id vacant, the durable state, the files
@@ -93,20 +104,21 @@ theorem raftNode.onStop.wp_proof :
     iframe HrS Hprod Hidx Hσc
     isplitl [Hfiles]
     · iunfold rnWalClosedW; iexists cid, Hs; iframe Hfiles Hdg; ipureintro; exact Hfh.2.2
-    obtain ⟨Hh, Hb, Hc, Hhs, Hag⟩ := Hσ
+    obtain ⟨Hh, Hc, Hhs, Hag⟩ := Hσ
     isplitr
     · ipureintro
-      have Hb' := Hb
-      simp only [srvLE_length] at Hb' Hc
-      refine ⟨Hh, ?_, ?_, ?_⟩
-      · simpa [List.length_append] using Hb'
+      simp only [srvLE_length] at Hc
+      refine ⟨Hh, ?_, ?_⟩
       · simpa [List.length_append] using Hc
       · -- (S1) `σ.commit` is the view's hard state's (`rnDur_take`'s `σ.hs = v.hs`)
         unfold StorContents.commit; rw [Hhs]; exact Ha0
-    -- (S1) the committed log: the handed log, which the records' durable log agrees with
-    iexists (srvLE γ.srv L)
-    iframe HcL
-    ipureintro; exact ⟨Hb, Hag⟩
+    isplitr
+    · iapply walBaseIn_mono _ σ _ _ (by simp [srvLE_length, List.length_append]) $$ Hbi
+    -- (S1; R3-37: raft's durable log through its commit, `raftState_commitLog`, in place of the
+    -- handed log, which a revived dangling snapshot record's base can be above)
+    iexists l'
+    iframe Hl'
+    ipureintro; exact Hl'
   wp_apply wp_broadcast_chan_close dnc γ.done (rnDoneEsc γ)
     $$ [$Hbc]
   · imodintro; iunfold rnDoneEsc; iexact Hesc

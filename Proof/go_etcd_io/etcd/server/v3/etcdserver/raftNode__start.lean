@@ -248,7 +248,7 @@ theorem raftNode.start.wp_proof
         obtain ⟨HbA, HbPre, HbD, HbPos, Hb61, Hbwa⟩ := Hbs
         icases rnReadySnap_bootLen E γ _ _ _ _ _ _ _ $$ Henv Hdata with ⟨Hdata, %Hbb⟩
         iunfold rnReadySnap at Hdata
-        icases Hdata with ⟨%ceL, %esL, %msL, %hs, ⟨%S1, %r1, HrSn⟩, %HwSteps, #Hce, #Hcea, %HA', #HC, #HsvV, #Hinstalled, #Hes, #Hesa, #Hesz,
+        icases Hdata with ⟨%ceL, %esL, %msL, %hs, ⟨%S1, %r1, HrSn⟩, %HwSteps, #Hdc, #Hce, #Hcea, %HA', #HC, #HsvV, #Hinstalled, #Hes, #Hesa, #Hesz,
           #Hmsl, %HmsL, Hraw, ⟨%ss, #Hss, %Hr'⟩, #Hhs, #HhsC, %Hp', ⟨%rsL, #Hrs, #Hrsok⟩⟩
         subst HmsL
         obtain ⟨-, HLA, Hfit, Hlast, Horder⟩ := HA'
@@ -660,8 +660,24 @@ theorem raftNode.start.wp_proof
           ihave #Hsdi : □ γ.walK.sd l.snap.Metadata'.Index' $$ []
           · rw [Hsd]; dsimp only; iintro !>; itrivial
           -- (R2b-1 stage 4; P5) the received snapshot's `SaveSnap` (`rnDurK_saveSnap.law`)
+          -- (R3-35, S1) its `.snap.db` saved in the member's directory: the node API's `nodeSnapLocal` at the
+          -- cluster's directories, the members' (`srvClusterOk`)
+          ihave #Hss : □ (∀ γd, ⌜γ.node.snapLoc γ.id = some γd⌝ -∗ snapSaved γd l.snap.Metadata'.Index') $$ []
+          · ihave #Hcok := HRL
+            iunfold srvRaftLogInv at Hcok
+            icases Hcok with ⟨-, #Hcok, -⟩
+            iunfold srvClusterOk at Hcok
+            icases Hcok with ⟨-, -, -, -, -, -, -, %Hsl'⟩
+            imodintro
+            iintro %γd %Hd
+            iunfold snapSaved
+            have hsl : γ.node.cl.snapLoc γ.id = some γd := by
+              have h := Hsl'.1
+              first | (rw [HEnR] at h; rw [h]; exact Hd) | (rw [← HEnR] at h; rw [h]; exact Hd)
+            iapply (nodeSnapLocal_elem γ.node.cl γ.id γd hsl)
+            iexact HsnLoc
           ihave HAU := rnDurK_saveSnap_law_holds γ.node γ.id γ.walK γ.wal.h _ l.snap.Metadata' true HwSnap
-            (by have h := Hb61; have := uint_nat_eq l.snap.Metadata'.Index'; omega) $$ Hdur Hwv HsvW Hsdi
+            (by have h := Hb61; have := uint_nat_eq l.snap.Metadata'.Index'; omega) $$ Hdur Hwv HsvW Hsdi Hss
           -- (wal-link L3, F2) the received snapshot's metadata canonical: its conf state the voters'
           -- (`srv_snapshotValid_F2`: not the zero one, its record below layer 1's bound)
           imod srv_snapshotValid_F2 E.γr.raft γ.node.cl (by rw [HEnR]) l.snap $$ [$HRL $HsvV]
@@ -702,7 +718,7 @@ theorem raftNode.start.wp_proof
           · rw [HbA]; iexact HcL
           ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
               HwSave HσvOk.2.2.2.2.1 (walSaveOk_idx HsOk Hfit) HScl (by rw [← Hp']; exact Hcm)
-              $$ Hdur Hwv HcLS Hsp Hrec
+              $$ Hdur Hwv HcLS Hdc Hsp Hrec
           -- (R2b-1 stage 4) the `Save` as the WAL contract's atomic update (`walSaveRn_spec`)
           ihave #HSave := walSaveRn_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ _ _ $$ Hsti
           wp_apply HSave $$ [$Hwo $Hrd $HhsC $Hes $Hesw $HAU] as %err Hres
@@ -1107,7 +1123,7 @@ theorem raftNode.start.wp_proof
       icases Hbusy with ⟨Hpend, Hcv⟩
       iunfold rnReadyData at Hdata
       icases Hdata with ⟨%ceL, %esL, %msL, %hs, #Hce, #Hcea, #HC, #Hes, #Hesa, #Hesz, Happ, #Hms, %HmsL, Hraw,
-        ⟨%ss, #Hss, %Hr'⟩, #Hhs, #HhsC, %Hp', ⟨%rsL, #Hrs, #Hrsok⟩, %Hentries, %Hsnapnil, #Hcfz, %HwStep2⟩
+        ⟨%ss, #Hss, %Hr'⟩, #Hhs, #HhsC, %Hp', ⟨%rsL, #Hrs, #Hrsok⟩, %Hentries, %Hsnapnil, #Hdc, #Hcfz, %HwStep2⟩
       subst HmsL
       wp_auto
       -- the `SoftState`: the leader, the gauges, the ready handler
@@ -1538,7 +1554,7 @@ theorem raftNode.start.wp_proof
         · iapply deliveredLogLb_committed $$ Hdlb
         ihave HAU := rnDurK_save_law_holds γ.node γ.id γ.walK γ.wal.h _ _ _ _ γb γ.nl _ _ qms (1 : Qp).half
             HwStep HσvOk.2.2.2.2.1 (rnFits_idx HappF.1 HappF.2) HScl (by rw [← Hp']; exact Hcm)
-            $$ Hdur Hwv HcLv' Hsp Hrec
+            $$ Hdur Hwv HcLv' Hdc Hsp Hrec
         -- (R2b-1 stage 4) the `Save` as the WAL contract's atomic update; (P5) over the records with their
         -- history, the sync's lower bound when the batch must sync (`walSaveRn_spec`)
         ihave #HSave := walSaveRn_spec _ γ.wal.h γ.ss si rfl (1 : Qp).half _ _ _ _ _

@@ -108,6 +108,9 @@ theorem opDs_noCrc (M : WalMarshal) (o : WalOp) : ∀ p ∈ opDs M o, p.1 ≠ cr
   | snap m al =>
     simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at hp
     subst hp; exact absurd ht (by simp only; decide)
+  | drop h =>
+    simp only [opDs, List.mem_cons, List.not_mem_nil, or_false] at hp
+    subst hp; exact absurd ht (by simp only; decide)
 
 theorem segsDs_crcOk (M : WalMarshal) (md : List w8) :
     ∀ (first : Bool) (P : WalHist) (Ss : List WalHist),
@@ -234,12 +237,12 @@ theorem dsTyp_segsDs_flatten (M : WalMarshal) (md : List w8) (first : Bool) (P :
   obtain ⟨D, hD, hp⟩ := List.mem_flatten.1 hp
   exact dsTyp_segsDs M md first P Ss D hD p hp
 
-/-- **Every record of the WAL's files has one of the five types.** -/
+/-- **Every record of the WAL's files has one of the six types.** -/
 theorem typOk_recsOfSegs (C : WalCodec) (M : WalMarshal) (md : List w8) (Ss : List WalHist) :
     ∀ r ∈ recsOfSegs C M md Ss, TypOk r :=
   typOk_chainRecs C _ _ (dsTyp_segsDs_flatten M md true [] Ss)
 
-/-- **Every record of every file the encoder wrote has one of the five types.** -/
+/-- **Every record of every file the encoder wrote has one of the six types.** -/
 theorem typOk_chainSegs (C : WalCodec) :
     ∀ (c : w32) (Ds : List (List (w64 × List w8))), (∀ D ∈ Ds, DsTyp D) →
     ∀ rs ∈ chainSegs C c Ds, ∀ r ∈ rs, TypOk r

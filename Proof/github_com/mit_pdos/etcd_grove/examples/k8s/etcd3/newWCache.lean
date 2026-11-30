@@ -29,7 +29,7 @@ variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assump
 
 theorem newWCache.wp_proof :
     newWCache.spec (GF := GF) (hG := hG) := by
-  intro c unary total f hf
+  intro c B unary total f hf
   wp_start as -
   iapply wp_fupd
   wp_auto
@@ -38,7 +38,7 @@ theorem newWCache.wp_proof :
   wp_apply (wp_map_make1 (K := w64) (V := Obj)) as %mw Hmw
   (try wp_auto)
   iStructNamed «$r0»
-  imod sync.init_Mutex (cacheInv c «$r0_ptr») ⊤
+  imod sync.init_Mutex (cacheInv c «$r0_ptr» B) ⊤
       (structFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.cache go!"mu" «$r0_ptr»)
     $$ [mu] [objs Hm wobjs Hmw] with #Hmu
   · iexact mu
@@ -46,8 +46,9 @@ theorem newWCache.wp_proof :
     unfold cacheInv
     iexists m, ∅, mw, ∅
     iframe
-    simp
-    iempintro
+    isplitl
+    · simp; iempintro
+    · ipureintro; exact ⟨mapRVsBelow_empty B, mapRVsBelow_empty B⟩
   ihave Hdone : sync.atomic.ownInt64 (GF := GF)
       (structFieldRef github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.cache go!"done" «$r0_ptr»)
       (DFrac.own 1) (W64 0) $$ [done]
@@ -66,7 +67,7 @@ theorem newWCache.wp_proof :
   ipersist floor
   imodintro
   iapply HΦ
-  unfold isCache cacheFloor
+  unfold isCacheB cacheFloor
   iframe #
   (try (iexists _, _, _; iframe #))
   (try (ipureintro; word))
