@@ -7,9 +7,8 @@ The vocabulary of the specs of `examples/antithesis`'s leaf functions (`deployme
 `server.go`): which deployments the programs run (`hraft_ant.wellFormed`, Go's `WellFormed`, stated in
 the kit's vocabulary `hraft_dist.Deployment.WF`), the Go value of a deployment (`hraft_ant.deployRepr`),
 the checker's server names and configuration (`serverNames`, `checkCfg`), the timers
-(`defaultTiming`, `timingOk`) and what a server's raft configuration is (`raftCfgOk`: the kit's `cfgOk`
-but for `PreVoteDisabled`, which is `!preVote`; raft's own proof assumes pre-vote on, `cfgOk`'s
-`PreVoteDisabled' = false`).
+(`defaultTiming`, `timingOk`) and what a server's raft configuration is (`raftCfgOk`: the kit's `cfgOk`,
+which allows either pre-vote setting (R7), with `PreVoteDisabled = !preVote`).
 -/
 module
 
@@ -101,12 +100,12 @@ def timingOk (tm : github_com.hashicorp.raft.examples.antithesis.Timing) : Prop 
 theorem defaultTiming_ok : timingOk defaultTiming := by
   dsimp only [timingOk, defaultTiming]; decide
 
-/-- **Server `i`'s raft configuration** (`raftConfig(id, tm, preVote)`): the kit's `cfgOk` but for
-`PreVoteDisabled`, which is `!preVote`; `RestoreCommittedLogs` off; the timers `tm`'s; no snapshot
+/-- **Server `i`'s raft configuration** (`raftConfig(id, tm, preVote)`): the kit's `cfgOk` (which allows
+either pre-vote setting, R7), with `PreVoteDisabled = !preVote`; `RestoreCommittedLogs` off; the timers `tm`'s; no snapshot
 threshold reached (`NoSnapshotThreshold`, `2^62`), 32 trailing logs. -/
 def raftCfgOk (c : github_com.hashicorp.raft.Config) (i : GoString)
     (tm : github_com.hashicorp.raft.examples.antithesis.Timing) (preVote : Bool) : Prop :=
-  github_com.hashicorp.raft.cfgOk { c with PreVoteDisabled' := false } i ∧
+  github_com.hashicorp.raft.cfgOk c i ∧
   c.PreVoteDisabled' = !preVote ∧ c.RestoreCommittedLogs' = false ∧
   c.HeartbeatTimeout' = tm.Heartbeat' ∧ c.ElectionTimeout' = tm.Heartbeat' ∧
   c.LeaderLeaseTimeout' = tm.Heartbeat' ∧ c.CommitTimeout' = tm.Commit' ∧

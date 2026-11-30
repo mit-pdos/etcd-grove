@@ -32,9 +32,14 @@ set_option goose.wp.extras true
 theorem errNoSnapshots.wp_proof : errNoSnapshots.spec (GF := GF) := by
   wp_start as -
   wp_auto
-  wp_apply errors.wp_New_errorString as %x -
+  wp_apply errors.wp_New_errorString as %x ⟨-, #HE⟩
   try wp_auto
-  iapply HΦ; itrivial
+  iapply HΦ
+  imodintro
+  iintro %Ψ HΨ
+  iapply HE
+  inext
+  iapply HΨ
 
 end proof
 

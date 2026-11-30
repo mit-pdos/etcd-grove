@@ -34,9 +34,9 @@ theorem noSnapshots.Create.wp_proof (wp_err : errNoSnapshots.spec (GF := GF)) :
   intro s ver idx term cfgIdx cfg trans
   wp_start as -
   wp_auto
-  wp_apply wp_err as %x -
+  wp_apply wp_err as %x #HE
   try wp_auto
-  iapply HΦ; itrivial
+  iapply HΦ; iexact HE
 
 end proof
 

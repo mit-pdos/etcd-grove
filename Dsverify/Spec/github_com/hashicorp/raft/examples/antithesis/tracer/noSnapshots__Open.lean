@@ -22,12 +22,13 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Ass
 
 open EtcdGrove.HraftCheck EtcdGrove.HraftTrace github_com.hashicorp.raft.examples.antithesis.tracer 
 
-/-- `s.Open(id)`: no snapshot, no reader, an error (`errNoSnapshots`). -/
+/-- `s.Open(id)`: no snapshot, no reader, an error (`errNoSnapshots`); (R8) a later credit from the call's
+steps, with which a caller commits an atomic update at the return (raft's `isSnapStore`: `SnapStore.lean`). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.noSnapshots.Open.spec : Prop :=
   ∀ (s : Loc) (id : GoString),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer }}
     (App (Val #(methods (go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.noSnapshots.ty) go!"Open" #s)) (Val #id))
-  {{ (x : Loc), RET (PairV (PairV #null #interface.nil) #(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x)); True }}
+  {{ (x : Loc), RET (PairV (PairV #null #interface.nil) #(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x)); £ 1 }}
 
 end spec
 

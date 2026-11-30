@@ -245,12 +245,22 @@ client; the kit instantiates it trivially (`True`), so the existing theorems onl
   (every kit runs `DefaultConfig`). *With:* the conjunct dropped; `runCandidate`'s `preVoteDisabled` branch
   (straight to `electSelf`) and the handlers' refusal of pre-votes proved. *Why:* the statement's
   deployments with `preVote = false` (Antithesis's `NoPV` configurations). ~0.3-0.8k. (Alternative, a
-  statement change: the program always runs pre-vote on.)
+  statement change: the program always runs pre-vote on.) **Done 2026-11-30 (helper r78):** `cfgOk` lost the conjunct; `raftImm` holds
+  `∃ pvd, preVoteDisabled ↦□ pvd`; `NewRaft` joins on `PreVoteDisabled || !true`; `runCandidate` joins on the
+  condition's value (pre-vote off: no `cft` load, `electSelf`); Go reads `preVoteDisabled` nowhere else (the
+  pre-vote handler does not consult it). `hraft_ant.raftCfgOk` is now `cfgOk c i ∧ PreVoteDisabled = !preVote ∧ …`.
 - **R8 Snapshot `Create` may fail** (found by helper leaf; approved 2026-11-30, on the condition that every implementer of `isSnapStore` still proves it and no client proof relies on `Create`'s success). *Today:* `isSnapStore`
   (`iface/Stores.lean`) has `Create` succeed. *With:* `Create` may return an error, which raft's
   `takeSnapshot`/`installSnapshot` already handle in Go (their proofs gain the branch); existing stores
   meet the stronger form. *Why:* H2's `tracer.NoSnapshots` refuses `Create` (how the program enforces "no
-  snapshots"). ~0.2-0.4k.
+  snapshots"). ~0.2-0.4k. **Done 2026-11-30 (helper r78):** `Create`'s continuation is `(success) ∧ (∀ sk err, errOk err -∗
+  ⌜errNoFmt err⌝ -∗ Φ (sk, err))` (`errOk`/`errNoFmt` moved from `iface/Net.lean` to `iface/Stores.lean`: raft
+  formats the error with `%v`, `fmt.wp_Errorf_snapCreateErr`); `takeSnapshot` returns the formatted error,
+  `installSnapshot` responds with it after draining the stream. Implementers (`snapstore`, `disk.Snaps`, the
+  conversion `rserver.isSnapStore_conv`) take the left conjunct; clients other than the two callers use only
+  `List`/`Open`. `tracer.noSnapshots_isSnapStore` (`tracer/SnapStore.lean`, view `noSnapsOwn`: `⌜old = none⌝`)
+  for H2's server; the leaf specs of `errNoSnapshots`/`Create` now give the error's `Error()`, `List`/`Open` a
+  later credit (`£ 1`, to commit the store's atomic update at the return).
 - **Small.** *Today/With:* `pvResp` granted gains `req.term ≥ term ∧ upToDate`; responses get their own
   term's lower bound (`termLb γ j rp.Term`); `LastVoteCand`'s window gets `candIs`/`upToDate`;
   `rpctransport`'s errors are shown never to contain `"unexpected command"`. *Why:* `preElectSelf` counts

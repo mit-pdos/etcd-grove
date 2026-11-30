@@ -36,6 +36,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.SnapFut
 public import Dsverify.Proof.github_com.hashicorp.raft.handlers.Base
 public import Dsverify.Proof.github_com.hashicorp.raft.DurHelpers
 public import Spec.io.Copy
+public import Dsverify.Proof.github_com.hashicorp.raft.FmtErrorf
 
 @[expose] public section
 
@@ -322,10 +323,47 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   unfold isSnapStore
   icases HSS with ⟨#HCreate, -, -⟩
   wp_auto
+  icases Hdpr with #Hdpr
   wp_bind
   iapply HCreate
+  isplit
+  rotate_left
+  · -- (#68 H2 R8) the store refuses to create the sink: respond with the error (formatted), the
+    -- stream drained
+    iintro %sk %cerr #Herr %Hnf
+    obtain ⟨e, rfl, hF, hE⟩ := Hnf
+    wp_auto
+    wp_bind (App (Val (GoInstruction (CompositeLiteral (go.GoType.SliceType go.any))))
+      (Val (LiteralValueV _)))
+    iapply wp_slice_literal (V := GoInterface) (t := go.any) [GoInterface.ok e]
+    wp_auto
+    isplitl []; · ipureintro; rfl
+    iintro %asl ⟨Hasl, -⟩
+    wp_auto
+    wp_apply (fmt.wp_Errorf_snapCreateErr _ e hF hE) $$ [$Hasl $Herr] as %ex2 -
+    try wp_auto
+    rw [Hrv2]
+    wp_apply wp_Copy_Discard dw rd.ty rd.v R b eof HnWT Hb63 $$ [$Hdw $Heof $HR $HRs] as %n0 %e0 ⟨%k0, %Hk0, HR⟩
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc] as rpc
+    · iframe rpc Hbag
+      unfold rpcRespAnyP
+      ileft; ipureintro; simp
+    iapply HΦ
+    iexists { { s with term := T } with dur := d }, st1
+    iframe Htok
+    isplitl
+    · ihave Hmo := mainOwnAt_intro' r γ rc i { { s with term := T } with dur := d } st1 a sst1 g cfg ccfg cidx li lch γl bs c
+        Hvm1 (by have := Hdp.1; simp only at this ⊢; omega)
+        ⟨by have := Hdp.1; simp only at this ⊢; omega, Ha.2⟩ Hca Hcf Hcap
+        $$ [Hs Hpw HS Hll Hst Happ Hprod Hcfgs Hlown Hvreg Hpnd Hcomp]
+      · iframe; iframe #
+        ileft; ipureintro; exact Hst1.2
+      unfold mainOwnAt; iexact Hmo
+    ileft; ipureintro
+    rcases Hst1.1 with h | ⟨h1, h2⟩
+    · left; exact h
+    · right; exact ⟨h1, h2, rfl⟩
   iintro %k %sid Hcont
-  icases Hdpr with #Hdpr
   imod Hcont $$ %(fun bs => iprop(⌜bs = b⌝ ∗ srvVPq rc { { s with term := T } with dur := d } none none ∗
       monoNatAuthOwn rc.dur.comp (1 : Qp).half.half c ∗ dpRes γ i { { s with term := T } with dur := d } dp))
     %(fun _ => iprop(srvVP rc { { s with term := T } with dur := d } none dp ∗

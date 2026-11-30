@@ -22,11 +22,13 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Ass
 
 open EtcdGrove.HraftCheck EtcdGrove.HraftTrace github_com.hashicorp.raft.examples.antithesis.tracer 
 
-/-- `errNoSnapshots()`: a new `errors.New` error (not nil). -/
+/-- `errNoSnapshots()`: a new `errors.New` error (not nil), whose `Error()` returns a string. -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.errNoSnapshots.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer }}
     (App (Val (@! github_com.hashicorp.raft.examples.antithesis.tracer.errNoSnapshots)) (Val #()))
-  {{ (x : Loc), RET #(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x); True }}
+  {{ (x : Loc), RET #(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x);
+      □ ∀ Ψ : val → IProp GF, ▷ (∀ str : GoString, Ψ #str) -∗
+        WP (App (Val #(methods (go.GoType.PointerType errors.errorString.ty) go!"Error" #x)) (Val #())) {{ Ψ }} }}
 
 end spec
 
