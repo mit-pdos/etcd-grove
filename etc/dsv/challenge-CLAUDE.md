@@ -22,6 +22,8 @@ so it names no skill. Fields:
                          python3 etc/tier-check.py --check
                          python3 etc/kitlibs-check.py etc/dsv/<kit>-kitlibs-check.conf
   {{CODE_CHANGES}}     "allowed" or "not allowed"
+  {{AXIOMS_DONE}}      "Done" item 2: `#print axioms {{THEOREM}}` lists only Lean's three axioms; with the kit's
+                       axiom allowlist (KITGEN `allowed_axioms`), also at most the allowlisted ones, by name
   {{SOURCE}}           the commit the challenge was exported from
 This comment is removed by the export. -->
 
@@ -36,7 +38,7 @@ Prove `theorem {{THEOREM}} : {{THEOREM}}.spec` in `{{PROOF_FILE}}`. The statemen
 
 The goal is done when, from a clean build:
 1. `lake build {{PROOF_MODULE}}` succeeds;
-2. `#print axioms {{THEOREM}}` lists only `propext`, `Classical.choice` and `Quot.sound`;
+2. {{AXIOMS_DONE}}
 3. the library premise is yours: declare `KitLibs` in `{{KITLIBS_FILE}}` (what the system's
    libraries do, nothing about the system itself; its header and `etc/KitLibsCheck.lean`'s say
    exactly what), and prove `kitLibs_nonvacuity : kitLibs.premise` in {{NONVACUITY_MODULE}};

@@ -133,7 +133,7 @@ KEEP_IMPORTS = ('TopLevelDefs', 'Net.Statement.DistDeploy', 'Robustness.Statemen
                 'examples.lib.remote.counter.Shared', 'Dsverify.Proof.Bounds')
 
 
-def variant_text(t, src, kitlibs_module, gf='remoteGF', heap_at=True):
+def variant_text(t, src, kitlibs_module, gf='remoteGF', heap_at=True, allowed_axioms=()):
     """The KitLibs variant of statement file text `t` (written from `src`): its premises replaced by
     the one `KitLibs` premise, `kitLibs.premise` beside it. kitgen's export writes it (its first
     line kitgen's header instead of this one). Kept from the statement as written: the imports of
@@ -143,7 +143,9 @@ def variant_text(t, src, kitlibs_module, gf='remoteGF', heap_at=True):
     its `σ` binders line (with `(threads : Nat)` only when the statement binds it: a kit with a fixed
     bound, `rpcThreadBound`, has none). `gf` is the machines' ghost state (`KitLibs gf`;
     swiftpaxos's `netDistGF`); `heap_at=False`: the statement's definitions declare `heapAt`, so the
-    variant does not (KITGEN `statement.heap_at='defs'`)."""
+    variant does not (KITGEN `statement.heap_at='defs'`). `allowed_axioms`: the kit's axiom allowlist
+    ((full name, why) pairs, KITGEN `allowed_axioms`), named in an "Allowed axioms" paragraph of the
+    header (none: the text as before)."""
     pkg = re.findall(r'^namespace (\S+)$', t, re.M)
     pkg = [p for p in pkg if p != 'Perennial'][0]
     thm = re.search(r'^def (\S+)\.spec : Prop :=$', t, re.M).group(1)
@@ -191,7 +193,8 @@ def variant_text(t, src, kitlibs_module, gf='remoteGF', heap_at=True):
          'machine\'s heap: what the system\'s libraries do, as `etc/kitlibs-check.py` admits it (each field a\n'
          'Hoare triple about a library function or method, a library package\'s `InitHyp`, or library\n'
          'data; never the system\'s code, the kit\'s protocol or this conclusion), with a non-vacuity\n'
-         'instance of `kitLibs.premise`. The landed kit\'s own premises are one solution.\n-/\n',
+         'instance of `kitLibs.premise`. The landed kit\'s own premises are one solution.\n' +
+         allowed_paragraph(allowed_axioms) + '-/\n',
          'module\n\n']
     o += [l + '\n' for l in imports]
     o.append('\n@[expose] public section\n\nnoncomputable section\n\n'
@@ -218,6 +221,17 @@ def variant_text(t, src, kitlibs_module, gf='remoteGF', heap_at=True):
     o.append(robust.rstrip() + '\n\n')
     o.append(f'end {pkg}\nend Perennial\n')
     return ''.join(o), pkg, thm
+
+
+def allowed_paragraph(allowed_axioms):
+    """The statement header's "Allowed axioms" paragraph (empty without an allowlist)."""
+    if not allowed_axioms:
+        return ''
+    o = ['\n**Allowed axioms**: the goal\'s proof may rest, besides Lean\'s three (`propext`,\n'
+         '`Classical.choice`, `Quot.sound`), on these trust-boundary axioms of the tree and on no other\n'
+         '(`#print axioms` of the goal is checked against this list):\n']
+    o += [f'* `{a}`: {why}\n' for a, why in allowed_axioms]
+    return ''.join(o)
 
 
 def variant(spec_path, out_path, kitlibs_module, gf='remoteGF', heap_at=True):
