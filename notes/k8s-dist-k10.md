@@ -1596,8 +1596,8 @@ vs`, a `bs` with `[∗list] evCompAt`, `b = bs.any id`), `evRep_comp`, `evsRO_co
 `Serve`'s watch arm binds them (`%Hre, #Hcmp`), unused yet.
 
 Builds of record: fk-lean1, the 11 leaves (`TopLevelRobustness`, `etcd3.Results`, `RunStoreLinked`, `StoreDoOk`, ...):
-at `e0d7c26d17` exit 0, 13079 jobs (`/shared/tmp/k10/build-k10-38-b.log`); at `ca890594dd`: see
-`/shared/tmp/k10/build-k10-38-c.log`.
+at `e0d7c26d17` exit 0, 13079 jobs (`/shared/tmp/k10/build-k10-38-b.log`); at `ca890594dd` exit 0, 13079 jobs
+(`/shared/tmp/k10/build-k10-38-c.log`).
 
 ### Handoff K10-38 (START HERE)
 
