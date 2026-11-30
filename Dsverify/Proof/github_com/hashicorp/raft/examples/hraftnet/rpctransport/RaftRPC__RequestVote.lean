@@ -34,8 +34,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
     (wp_toVoteResp : github_com.hashicorp.raft.examples.hraftnet.rpctransport.toVoteResp.spec (GF := GF) (hG := hG))
     (wp_deliver : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.deliver.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.RequestVote.spec (GF := GF) (hG := hG) := by
-  intro s γ snapP i W C args reply w v c T li lt
-  wp_start as ⟨#Hs, Hargs, Hown, Hreq, Hrep⟩
+  intro s γ snapP wa i W C args reply w v c T li lt
+  wp_start as ⟨#Hs, Hargs, Hown, Hreq, Hwr, Hrep⟩
   unfold isRcv
   icases Hs with ⟨%t, #Hs, #Ht⟩
   unfold voteReqOwn hdrOwn
@@ -60,9 +60,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
   iStructNamed Hs2
   (try (irename : ("_" ∷ True : IProp GF) => Hjunk; iclear Hjunk))
   wp_auto
-  wp_apply (wp_deliver t γ snapP i W C _ _ false
+  wp_apply (wp_deliver t γ snapP wa i W C _ _ false
       (github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.RequestVoteResponse.ty
-        (github_com.hashicorp.raft.rvRespQ γ (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial i) i c T li lt))) $$ [$Ht Hp Hci]
+        (github_com.hashicorp.raft.rvRespQ γ (wa i) i c T li lt))) $$ [$Ht Hp Hci Hwr]
     as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
   · iintro %ch %γc #Hb
     isplit
@@ -71,9 +71,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
       isplitr
       · ipureintro; rfl
       iright; ileft
-      ihave #Hann := github_com.hashicorp.raft.reqAnn_trivial (GF := GF) i (.rv c T li lt)
       iexists p, _, c, T, li, lt, γc
-      iframe Hp Hb Hann
+      iframe Hp Hb Hwr
       isplitr
       · ipureintro; rfl
       unfold github_com.hashicorp.raft.rvReq github_com.hashicorp.raft.hdrOk
@@ -88,7 +87,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
       exact absurd Hf (by decide)
   subst Herr Hres
   unfold github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.rvRespQ
-  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv, -⟩)
+  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv, HA⟩)
   · iunfold github_com.hashicorp.raft.errOk at Heok
     icases Heok with ⟨%x, %Hx, #HE⟩
     rw [Hx]
@@ -112,7 +111,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
         · iapply ownSlice_nil
         · iapply ownSlice_nil
       · iapply ownSlice_nil
-    · ileft; ipureintro; rfl
+    · isplitl
+      · ileft; ipureintro; rfl
+      · unfold wAnn; ileft; ipureintro; rfl
   · rw [Hen, Hrq]
     wp_auto
     iunfold github_com.hashicorp.raft.rvResp at Hrv
@@ -132,12 +133,14 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
       isplitr
       · ipureintro; rfl
       iframe Hi1 Hd1
-    · iright
-      isplitr
-      · ipureintro; rfl
-      iframe Hterm Hg
-      ipureintro
-      exact ⟨snd, Hpv3, rfl, rfl⟩
+    · isplitr [HA]
+      · iright
+        isplitr
+        · ipureintro; rfl
+        iframe Hterm Hg
+        ipureintro
+        exact ⟨snd, Hpv3, rfl, rfl⟩
+      · unfold wAnn; iright; iexact HA
 
 end proof
 

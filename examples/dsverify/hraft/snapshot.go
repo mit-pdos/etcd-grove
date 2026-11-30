@@ -191,8 +191,9 @@ func (r *Raft) takeSnapshot() (string, error) {
 		return "", fmt.Errorf("failed to close snapshot: %v", err)
 	}
 
-	// Update the last stable snapshot info.
-	r.setLastSnapshot(snapReq.index, snapReq.term)
+	// Update the last stable snapshot info, unless a newer snapshot has
+	// been installed since the state machine was asked for this one.
+	r.advanceLastSnapshot(snapReq.index, snapReq.term)
 
 	// Compact the logs.
 	if err := r.compactLogs(snapReq.index); err != nil {

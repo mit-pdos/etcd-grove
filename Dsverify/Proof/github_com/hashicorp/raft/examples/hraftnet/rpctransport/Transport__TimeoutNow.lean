@@ -33,12 +33,12 @@ open github_com.hashicorp.raft.examples.hraftnet.rpctransport
 
 set_option goose.wp.extras true
 
-theorem raftSvc_TimeoutNow (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF)
+theorem raftSvc_TimeoutNow (γ : github_com.hashicorp.raft.gprot.GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF)
     (j : github_com.hashicorp.raft.proto.SID) (bs : List w8) (Φ : List w8 → GoString → IProp GF) :
-    raftSvc (GF := GF) γ snapP j go!"TimeoutNow" bs Φ ⊣⊢
+    raftSvc (GF := GF) γ snapP wa j go!"TimeoutNow" bs Φ ⊣⊢
       iprop(∃ (h : HdrV) (c : github_com.hashicorp.raft.proto.SID),
-        ⌜bs = encTimeoutReq h ∧ tnReqW h c⌝ ∗
-        answers (fun rep => iprop(∃ r : TimeoutRespV, ⌜rep = encTimeoutResp r⌝)) Φ) := by
+        ⌜bs = encTimeoutReq h ∧ tnReqW h c⌝ ∗ (wa j).req (.tn c) ∗
+        answers (fun rep => iprop(∃ r : TimeoutRespV, ⌜rep = encTimeoutResp r⌝ ∗ wAnn (wa j) (.tn c) r.failed true 0)) Φ) := by
   unfold raftSvc
   rw [if_neg (by decide), if_neg (by decide), if_neg (by decide), if_neg (by decide), if_pos rfl]
   exact .rfl
@@ -49,8 +49,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Timeo
     (wp_fromHeader : github_com.hashicorp.raft.examples.hraftnet.rpctransport.fromHeader.spec (GF := GF) (hG := hG))
     (wp_TimeoutReqBound : github_com.hashicorp.raft.examples.hraftnet.rpctransport.TimeoutReqBound.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.TimeoutNow.spec (GF := GF) (hG := hG) := by
-  intro t γ snapP i W C id j args resp rq rp0 dq c
-  wp_start as ⟨#Ht, Hargs, Hrq, Hresp⟩
+  intro t γ snapP wa i W C id j args resp rq rp0 dq c
+  wp_start as ⟨#Ht, Hargs, Hrq, Hresp, Hwr⟩
   ihave #Ht2 := Ht
   iunfold isTrans at Ht2
   iNamed Ht2
@@ -76,12 +76,12 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Timeo
     iframe Hresp
     iapply errStr_intro $$ HE
   (try wp_auto)
-  wp_apply (wp_send t γ snapP i W C j go!"TimeoutNow" _ _
-      (okAns (fun rep => iprop(∃ r : TimeoutRespV, ⌜rep = encTimeoutResp r⌝))) iprop(True)
+  wp_apply (wp_send t γ snapP wa i W C j go!"TimeoutNow" _ _
+      (okAns (fun rep => iprop(∃ r : TimeoutRespV, ⌜rep = encTimeoutResp r⌝ ∗ wAnn (wa j) (.tn c) r.failed true 0))) iprop(True)
       iprop(«$r0_ptr» ↦ (_root_.Perennial.zero_val TimeoutResp))
       (fun _ _ => iprop(∃ (w' : TimeoutResp) (r : TimeoutRespV), «$r0_ptr» ↦ w' ∗
-        timeoutRespOwn w' (DFrac.own 1) r)))
-    $$ [$Ht $«$r0» Hw Hsi Hsa] as %err Herr
+        timeoutRespOwn w' (DFrac.own 1) r ∗ wAnn (wa j) (.tn c) r.failed true 0)))
+    $$ [$Ht $«$r0» Hw Hsi Hsa Hwr] as %err Herr
   · isplitr
     · ipureintro
       refine ⟨by decide, by decide, by simp [interface.mkOk]⟩
@@ -99,16 +99,17 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Timeo
           unfold maxReqN
           word
         isplitl
-        · iapply (raftSvc_TimeoutNow γ snapP j _ _).2
+        · iapply (raftSvc_TimeoutNow γ snapP wa j _ _).2
           iexists ⟨rq.RPCHeader'.ProtocolVersion', c, c⟩, c
           isplitr
           · ipureintro; exact ⟨rfl, Hpv, rfl, rfl⟩
+          isplitl [Hwr]; · iexact Hwr
           iapply answers_okAns
         · itrivial
     · imodintro
       iintro HD %rep Hrep
       iunfold okAns at Hrep
-      icases Hrep with (%Hne | ⟨%r, %Hrep⟩)
+      icases Hrep with (%Hne | ⟨%r, %Hrep, HR⟩)
       · exfalso; exact Hne rfl
       · subst Hrep
         iapply (Hlaws.dec_TimeoutResp _ r)
@@ -116,7 +117,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Timeo
         iintro %w' Hw' Hown
         iexists w', r
         iframe
-  icases Herr with (⟨%He, %rep, %w', %r, Hrep, Hown⟩ | ⟨#He, -⟩)
+  icases Herr with (⟨%He, %rep, %w', %r, Hrep, Hown, HA⟩ | ⟨#He, -⟩)
   · subst He
     wp_auto
     iunfold timeoutRespOwn at Hown
@@ -125,7 +126,10 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Timeo
     (try wp_auto)
     rw [Hf]
     cases hfl : r.failed
-    · iunfold hdrOwn at Hhdr
+    · iunfold wAnn at HA
+      icases HA with (%Hfa | HA)
+      · exfalso; first | exact Bool.false_ne_true Hfa | (rw [hfl] at Hfa; exact Bool.false_ne_true Hfa) | simp_all
+      iunfold hdrOwn at Hhdr
       icases Hhdr with ⟨%Hpv2, Hid2, Had2⟩
       wp_auto
       wp_apply wp_fromHeader $$ [$Hid2 $Had2] as %a2 %b2 -
@@ -136,6 +140,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Timeo
       isplitr; · ipureintro; rfl
       iexists _
       iframe
+      try iexact HA
     · wp_auto
       wp_apply errors.wp_New_errorString as %x ⟨-, #HE⟩
       (try wp_auto)

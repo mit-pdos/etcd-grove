@@ -597,7 +597,35 @@ names the same values.
 In-tree since (S0): inproc's `Reader`, `NewReader`, `ReadAll`, `copyBytes` moved into
 `examples/snapstore/reader.go`; the conversions' comments cite mit-pdos/perennial#713.
 
-## The follower commit index can move back (#68, 2026-11-29; a deviation of the fork's code)
+## Antithesis's patches R1-R5 in the fork (#68, 2026-11-30)
+
+Antithesis's five patches to hashicorp raft (`antithesishq/hashicorp-raft-formalized` @ `abcc6e4`,
+`antithesis-fm/patches/`, their README), which their model `HashicorpRaft.tla` assumes, applied to the fork in
+their form, one commit each (branch `hraft-antithesis-h2b-rcp/2026-11-30`). Their numbering (patches R1-R5) is not
+our hooks' (hooks R1-R8, `notes/hraft-antithesis-h2-refinement.md`).
+
+| patch | change | ours before | now |
+|---|---|---|---|
+| R1 | `replicateTo`/`pipelineSend` send only while the node leads the replicator's term (state and term) | `004dfaa`/`4dd03b4`: term only | theirs |
+| R2 | `persistVote` writes the candidate before the term | fork fix 3: the same code | ours kept, their comment |
+| R3 | `processLogs` hands the FSM no batch once the shutdown channel is closed | none | theirs |
+| R4 a, b, g | `appendEntries`: a snapshot counts as log (previous entry at or below the snapshot's index; entries it covers skipped; lookups re-read the snapshot index) | none | theirs |
+| R4 e | `sendLatestSnapshot` sends only while the node leads its term | `5894fa2`: term only | theirs |
+| R4 f | `takeSnapshot` records its snapshot only if newer (`advanceLastSnapshot`) | none | theirs |
+| R4 c | `installSnapshot` keeps the log iff it continues the snapshot; `NewRaft` discards a log left by a stop mid-install | `5c0b97e`, fork fixes 2 and 4: the same rule (with `cc3148d`'s configuration scan, which theirs lacks) | ours kept, no code change |
+| R4 d | `installSnapshot` acknowledges a snapshot not newer than the node's | `db9dde4`: `<= lastApplied`, which implies theirs (`lastSnapshot <= lastApplied`, `applLb`) | ours kept |
+| R5 | `appendEntries` commits up to `min(LeaderCommitIndex, PrevLogEntry + len(Entries))`, only forward | `39e0c82`: the same bound, could move back | theirs |
+
+Evidence: `i68_commit_test.go` runs by default (`TestI68CommitIndexRegresses` failed before R5, passes;
+`TestI68R5FollowerCommit`, their reproducer ported, passes); `GOWORK=off go test ./...` of the fork passes.
+Re-proved (no spec changed; no axiom, premise or `sorry`): `replicateTo`, `pipelineSend`, `sendLatestSnapshot` (a
+`getState` check), `processLogs` (the non-blocking check; the shutdown channel is never closed, `deadChan`),
+`appendEntries` (R4 a/b/g: `prevMatch_snap`, the snapshot's index is at most `lastApplied`, inside the durable
+prefix, where the log is the request's term's leader log; entries at or below it match, `matched_skip`; R5),
+`takeSnapshot` over the new `raftState.advanceLastSnapshot` (spec and proof, the same facts as
+`setLastSnapshot`). The commit-index regression below is gone.
+
+## The follower commit index can move back (#68, 2026-11-29; a deviation of the fork's code; fixed 2026-11-30 by Antithesis's patch R5, above)
 
 Found by the #68 design (`notes/hraft-antithesis-plan.md`), comparing the fork with Antithesis's patched
 model of hashicorp raft. Our fork's `39e0c82` (`appendEntries` commits only up to the index the request
