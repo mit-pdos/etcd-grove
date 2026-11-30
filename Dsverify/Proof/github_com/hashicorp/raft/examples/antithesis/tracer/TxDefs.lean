@@ -230,10 +230,11 @@ instance isTT_persistent tt t tc γa inner snapP wa W C ch :
   unfold isTT; infer_instance
 
 /-- (#68 H2b, helper ae) **The sender's premise of an AppendEntries** (raft's transport contract `isTransport`):
-the request the node's own, to another server, the node the leader of its term, its commit index's provenance. -/
+the request the node's own, to another server, the node the leader of its term, its commit index's provenance (a
+leader commit's term at most `T`, helper mx). -/
 def aeOwnP (tc : TracerCtx GF) (snd j : SID) (T lci : Nat) : IProp GF :=
   iprop(⌜snd = tc.i ∧ j ≠ tc.i⌝ ∗ github_com.hashicorp.raft.gprot.leaderIs tc.γ T tc.i ∗
-    github_com.hashicorp.raft.cidxProv tc.γ tc.rc tc.i lci)
+    github_com.hashicorp.raft.cidxProvLe tc.γ tc.rc tc.i T lci)
 
 instance aeOwnP_persistent tc snd j T lci : Persistent (aeOwnP (GF := GF) tc snd j T lci) := by
   unfold aeOwnP; infer_instance

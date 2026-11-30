@@ -70,7 +70,7 @@ theorem Transport_isTransport
     (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (pvd : Bool) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗
       isTrans t γ snapP wa i W C ⊢
-      ∃ ch, □ ∀ lciP : Nat → IProp GF,
+      ∃ ch, □ ∀ lciP : Nat → Nat → IProp GF,
         isTransport ⟨go.GoType.PointerType Transport.ty, #t⟩ γ RaftHooks.trivial snapP i ch pvd lciP := by
   subst hwa
   iintro ⟨#Hpkg, #Ht⟩

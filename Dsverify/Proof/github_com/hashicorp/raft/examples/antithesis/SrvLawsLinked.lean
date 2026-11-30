@@ -125,8 +125,10 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
 * `rvSend`, `tnSend`: helper sr's hypotheses `RvSendH`, `TnSendH` (`RvRetH` proved, `antRvRetH`; helper la: `PvSendH`
   replaced by raft's transport premise `pvOwn`, with the step's `rc.pvd = !preVote`)
   (raft's transport exports, helper rl);
-* `aeSend`: helper ae's `AeSendH` (`aeLaw` is `ant_aeLaw` over it: the tracer's leadership and term tokens and
-  the commit index's record for a request raft sends; "Helper ae");
+* `aeSend`: helper ae's `AeSendH` (`aeLaw` is `ant_aeLaw` over it: the tracer's leadership and term tokens for a
+  request raft sends; "Helper ae");
+* `aeFol`: helper mx's `AeFolH` (the record of a follower commit index such a request carries; the commit index's
+  other cases are proved, `ant_aeWhy`; "Helper mx");
 * `rx`: `rxLaws` (the flight design: "Helper sr" 3; it may change the per-request hooks, now `True`);
 * `apply`: `applyLaw` at `rc.fsmOwn` (helper ap);
 * `stWrite`, `logWrite`: the store laws at the windows `TracerStores.lean` leaves (helper sl: `stWinRest`, the
@@ -144,6 +146,8 @@ structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γ
     TnSendH (antTc K D N h γr γo γd).ac (sidOf (W64 ((k + 1 : Nat) : Int)))
   aeSend : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     AeSendH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
+  aeFol : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
+    AeFolH (antTc K D N h γr γo γd).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   rx : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     rxLaws (tcOf (antTc K D N h γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) (antWa N.γ)
   apply : antLawCtx (antTc K D N h γr γo γd) γr γo γd rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
@@ -475,13 +479,24 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   have hns : (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc).rc.hk.noSnap = true := by
     show rc.hk.noSnap = _
     rw [hhk]; rfl
+  ihave #Haf := O.aeFol $$ Hctx
+  have hboot : ∀ c, (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc).rc.hk.commit.boot c ⊢
+      iprop(False) := by
+    intro c
+    show rc.hk.commit.boot c ⊢ _
+    rw [hhk]; exact .rfl
+  have hn2 : 2 ≤ (antTc K D N h.2.2.2 γr γo γd).ac.γg.srvs.length := by
+    show 2 ≤ N.γg.srvs.length
+    rw [h.1, github_com.hashicorp.raft.examples.hraftnet.sidsUpTo_length]
+    have := hD.2.1; omega
   ihave #Hae := ant_aeLaw _ hL gprotN_antN N.γa γr k _ hik hk64 hsz
-    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl _ _ _ hnet hns rfl $$ [Hai HI Hrd Has]
+    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl _ _ _ hnet hns rfl hboot hn2
+    $$ [Hai HI Hrd Has Haf]
   · isplitr; · iexact Hai
     isplitr; · iexact HI
     isplitr; · iexact Hrd
     rw [tcOf_rc]
-    iexact Has
+    iframe Has Haf
   ihave #Hrx := O.rx $$ Hctx
   ihave #Hap := O.apply $$ Hctx
   have HS := antSlHyp K D N h γr γo γd k rc hhk O.lead hik hk64 hsz

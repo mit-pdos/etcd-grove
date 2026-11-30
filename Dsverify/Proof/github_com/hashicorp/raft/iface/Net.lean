@@ -747,10 +747,10 @@ pre-grant raft counts is a response's, with its annotation); (#68 H2b, helper rf
 wrapper that reports the peer by its ID reports a server; (#68 H2b, helper la) a pre-vote request is sent only with
 pre-vote enabled (`pvd`, the server's `rc.pvd`, false), its fields below `2^63` (`pvOwn`). (#68 H2b, helper ae) An `AppendEntries` request is
 the sender's own, to another server, the sender the leader of its term (`⌜snd = i ∧ j ≠ i⌝ ∗ leaderIs γ T i`), and
-its commit index has the sender's provenance `lciP` (raft's: `cidxProv γ rc i`, the `commitIndex` cell's, read by
-`setupAppendEntries`; a heartbeat's is `0`): the sender's premise, which a tracing transport reports with. -/
+its commit index has the sender's provenance `lciP T` (raft's: `cidxProvLe γ rc i T`, the `commitIndex` cell's, read by
+`setupAppendEntries`, a leader commit's term at most `T`, helper mx; a heartbeat's is `0`): the sender's premise, which a tracing transport reports with. -/
 def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : Nat → List w8 → IProp GF)
-    (i : SID) (rpcCh : Loc) (pvd : Bool) (lciP : Nat → IProp GF) : IProp GF :=
+    (i : SID) (rpcCh : Loc) (pvd : Bool) (lciP : Nat → Nat → IProp GF) : IProp GF :=
   iprop(
     isRpcChan γ (raftAnn hk i) snapP i rpcCh ∗
     □ (∀ Φ : val → IProp GF, Φ #rpcCh -∗
@@ -776,7 +776,7 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
           (rp0 : AppendEntriesResponse) (dq : DFrac) (snd : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat)
           (ss : Snap) (tid : Nat) (Φ : val → IProp GF),
         isSrv γ j -∗ args ↦{dq} rq -∗ aeReq γ rq snd T prev pt ents lci ss -∗
-        aePrev γ hk.noSnap j T prev ents lci -∗ (⌜snd = i ∧ j ≠ i⌝ ∗ leaderIs γ T i ∗ lciP lci) -∗ resp ↦ rp0 -∗
+        aePrev γ hk.noSnap j T prev ents lci -∗ (⌜snd = i ∧ j ≠ i⌝ ∗ leaderIs γ T i ∗ lciP T lci) -∗ resp ↦ rp0 -∗
         rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : AppendEntriesResponse, resp ↦ rp ∗

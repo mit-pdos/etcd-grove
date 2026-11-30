@@ -155,6 +155,91 @@ theorem aeValid_get_send (E : CoPset) (hE : ↑gprotN ⊆ E) (T prev pt : Nat) (
 
 end ae
 
+section lead
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable (γ : GNames)
+
+/-- (#68 H2b, helper mx) **A leader's term reaches the term it leads** (`leader_le_term`), as a lower bound of its
+term. -/
+theorem leaderIs_termLb (E : CoPset) (hE : ↑gprotN ⊆ E) (T : Nat) (ℓ : SID) :
+    Inv (GF := GF) γ ∗ leaderIs γ T ℓ ⊢ |={E}=> termLb γ ℓ T := by
+  apply Inv_read γ E hE
+  intro σ
+  iintro ⟨Hb, #Hl⟩
+  unfold InvBody
+  icases Hb with ⟨%hg, Hh, Hs, Hr, Hcc⟩
+  ihave ⟨Hh, %hl⟩ := H_leader_lookup γ σ T ℓ $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hl
+  have hv : ℓ ∈ σ.srvs := (hg.1.2.1.1 T ℓ hl).1
+  have hi : ℓ ∈ γ.srvs := by rw [← hg.2.1]; exact hv
+  ihave ⟨Hi, Hcl⟩ := srvs_peek γ σ ℓ hi $$ Hs
+  ihave ⟨Hi, #Ht⟩ := srvG_term_get_lb γ ℓ (σ.srv ℓ) $$ Hi
+  ihave Hs := Hcl $$ Hi
+  isplitl [Hh Hs Hr Hcc]
+  · iframe; ipureintro; exact hg
+  have hle : termLb (GF := GF) γ ℓ (σ.srv ℓ).term ⊢ termLb γ ℓ T := by
+    unfold termLb
+    iintro #H
+    iapply monoNatLbOwn_le T (show T ≤ (σ.srv ℓ).term from leader_le_term hg.1 hl) $$ H
+  iapply hle $$ Ht
+
+/-- (#68 H2b, helper mx) **A leader commit's facts, against the protocol state** (with the configuration fixed): a
+state `σ` later than `σ0` in which `i` leads `T`, past the election-time log `n0 < c`, the commit recorded, and the
+quorum `Q` of the configuration entry at `p` servers, a majority of them (the configuration is the bootstrap one,
+which has every server). -/
+theorem ledCommit_get (E : CoPset) (hE : ↑gprotN ⊆ E) (σ0 : PState) (i : SID) (T c n0 k pc p : Nat) (e : Entry)
+    (Q : List SID) (hn0 : n0 < c) (he : e.kind = kConfig) (hQ : isQuorumOf (γ.cv e.data) Q)
+    (hfx : γ.cfgFixed = true) :
+    Inv (GF := GF) γ ∗ psLb γ σ0 ∗ leaderIs γ T i ∗ len0Is γ T n0 ∗ commitIs γ T k pc ∗ llogIdx γ T p e ⊢
+      |={E}=> ∃ σ : PState, ⌜GInv γ σ ∧ GrowsH σ0 σ ∧ σ.leader T = some i ∧ σ.len0 T < c ∧ σ.commits T k pc ∧
+        (∀ j ∈ Q, j ∈ σ.srvs) ∧ σ.srvs.length < 2 * Q.length⌝ ∗ psLb γ σ := by
+  apply Inv_read γ E hE
+  intro σ
+  iintro ⟨Hb, #H0, #Hl, #Hn, #Hc, #He⟩
+  ihave ⟨Hb, %hgr⟩ := InvBody_psLb_le γ σ0 σ $$ [Hb H0]
+  · iframe Hb H0
+  ihave ⟨Hb, #Hlb⟩ := InvBody_psLb γ σ $$ Hb
+  unfold InvBody
+  icases Hb with ⟨%hg, Hh, Hs, Hr, Hcc⟩
+  ihave ⟨Hh, %hl⟩ := H_leader_lookup γ σ T i $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hl
+  ihave ⟨Hh, %hn⟩ := H_len0_lookup γ σ T n0 $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hn
+  ihave ⟨Hh, %hc⟩ := H_commit_lookup γ σ T k pc $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact Hc
+  ihave ⟨Hh, %hent⟩ := H_llog_lookup γ σ T p e $$ [Hh]
+  · isplitl [Hh]; iexact Hh; iexact He
+  isplitl [Hh Hs Hr Hcc]
+  · iframe; ipureintro; exact hg
+  iexists σ
+  iframe Hlb
+  ipureintro
+  have hcv : σ.cv = γ.cv := hg.2.2.2.1
+  have hlen0 : σ.len0 T = n0 := by
+    unfold len0F at hn
+    rw [if_pos (Or.inl (by rw [hl]; simp))] at hn
+    exact Option.some.inj hn
+  have hval : cfgValid σ.srvs (σ.cv e.data) := hg.1.2.2.1.2.2.2.2 T p e hent he
+  have hfix : FixedCfg σ := hg.2.2.2.2.2.2.1 hfx
+  have hp1 : p = 1 := hfix.2 T p e hent he
+  subst hp1
+  have heg : e = σ.g := by
+    have h1 := (hg.1.2.1.1 T i hl).2.2.2.2.1
+    rw [hent] at h1
+    exact Option.some.inj h1
+  obtain ⟨hQnd, hQsub, hQlen⟩ := hQ
+  rw [← hcv] at hQsub hQlen
+  obtain ⟨-, hVnd, hVsub⟩ := hval
+  have hsub : σ.srvs ⊆ σ.cv e.data := by
+    intro j hj; rw [heg]; exact hfix.1 j hj
+  have hle : σ.srvs.length ≤ (σ.cv e.data).length :=
+    (List.subperm_of_subset hg.1.1.2.2.1 hsub).length_le
+  exact ⟨hg, hgr, hl, by omega, hc, fun j hj => hVsub j (hQsub j hj), by omega⟩
+
+end lead
+
 end gprot
 end github_com.hashicorp.raft
 

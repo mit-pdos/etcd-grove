@@ -31,6 +31,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.iface.Img
 public import Dsverify.Proof.github_com.hashicorp.raft.iface.StoresH
 public import Dsverify.Proof.github_com.hashicorp.raft.gprot.Ops
 public import Dsverify.Proof.github_com.hashicorp.raft.gprot.Cfg
+public import Dsverify.Proof.github_com.hashicorp.raft.gprot.AeBounds
 public import Perennial.Golang.Theory.Chan.Idioms.Spsc
 public import Perennial.Proof.sync.RWMutexThreads
 public import Perennial.Proof.sync.WaitGroupDefs
@@ -355,12 +356,13 @@ def termCell (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
 leader `i` of `T`: `i`'s own acknowledgement (its log in `T`, `dispatchLogs`); `j`'s acknowledgement of
 `llog T [1..m]` in `T` with the client's annotation of `j`'s success response to `i`'s AppendEntries of
 `T` ending at `m` (`respAnn`'s `hk.net.resp`, R2); or (stage 3) a valid install of `T` with commit index
-`m` (`sendLatestSnapshot`) with the annotation of `j`'s success response to `i`'s InstallSnapshot. -/
+`m` (`sendLatestSnapshot`) with the annotation of `j`'s success response to `i`'s InstallSnapshot ((#68 H2b, helper
+mx) only with the hook `noSnap` off: a snapshot was sent). -/
 def matchJ (γ : GNames) (rc : RCtx GF) (i j : SID) (T m : Nat) : IProp GF :=
   iprop((⌜j = i⌝ ∗ ackIs γ j T m) ∨
     (ackIs γ j T m ∗ ∃ (prev pt : Nat) (ents : RLog) (lci rt : Nat), ⌜m = prev + ents.length⌝ ∗
       rc.hk.net.resp j (.ae i T prev pt ents lci) true rt) ∨
-    (lciOk γ T m ∗ ∃ st rt : Nat, rc.hk.net.resp j (.is i T m st) true rt))
+    (⌜rc.hk.noSnap = false⌝ ∗ lciOk γ T m ∗ ∃ st rt : Nat, rc.hk.net.resp j (.is i T m st) true rt))
 
 instance matchJ_persistent γ rc i j T m : Persistent (matchJ (GF := GF) γ rc i j T m) := by
   unfold matchJ; infer_instance
@@ -427,6 +429,66 @@ def cidxProv (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) : IProp GF :=
 
 instance cidxProv_persistent γ rc i c : Persistent (cidxProv (GF := GF) γ rc i c) := by
   unfold cidxProv; infer_instance
+
+/-- (#68 H2b, helper mx) **A follower commit** (`cidxWhy`'s second case, named). -/
+def cidxFol (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) : IProp GF :=
+  iprop(∃ (T prev pt : Nat) (ents : List Entry) (lci : Nat) (snd : SID), aeValid γ T prev pt ents lci ∗ termLb γ i T ∗
+    rc.hk.net.fseen i (.ae snd T prev pt ents lci) ∗ ackIs γ i T (prev + ents.length) ∗
+    ⌜c ≤ lci ∧ c ≤ prev + ents.length⌝)
+
+instance cidxFol_persistent γ rc i c : Persistent (cidxFol (GF := GF) γ rc i c) := by
+  unfold cidxFol; infer_instance
+
+/-- (#68 H2b, helper mx) **A commit index's provenance at a send of term `T`** (persistent): `cidxProv`, with a
+leader commit's term at most `T` (`replicateTo` reads the commit index before its term check, which finds `T`; a
+leader commit's `leaderIs` is a lower bound of the term, `leaderIs_termLb`). What raft's transport contract gives
+an AppendEntries of `T` (`isTransport`'s `lciP T lci`). -/
+def cidxProvLe (γ : GNames) (rc : RCtx GF) (i : SID) (T c : Nat) : IProp GF :=
+  iprop(⌜c = 0⌝ ∨ durLb γ i c ∗ ((∃ T' : Nat, ⌜T' ≤ T⌝ ∗ cidxLead γ rc i c T') ∨ cidxFol γ rc i c ∨ rc.hk.commit.boot c))
+
+instance cidxProvLe_persistent γ rc i T c : Persistent (cidxProvLe (GF := GF) γ rc i T c) := by
+  unfold cidxProvLe; infer_instance
+
+/-- (#68 H2b, helper mx) `cidxProvLe` forgets the bound. -/
+theorem cidxProvLe_prov (γ : GNames) (rc : RCtx GF) (i : SID) (T c : Nat) :
+    cidxProvLe (GF := GF) γ rc i T c ⊢ cidxProv γ rc i c := by
+  unfold cidxProvLe cidxProv cidxWhy cidxFol
+  iintro #H
+  icases H with (%h | ⟨#Hd, (⟨%T', -, #Hl⟩ | #Hf | #Hb)⟩)
+  · ileft; ipureintro; exact h
+  · iright; iframe Hd; ileft; iexists T'; iexact Hl
+  · iright; iframe Hd; iright; ileft; iexact Hf
+  · iright; iframe Hd; iright; iright; iexact Hb
+
+/-- (#68 H2b, helper mx) **The bound of a provenance, from a term read**: from `cidxProv` and a term lower bound `T`,
+a lower bound `t0 ≥ T` of `i`'s term such that a term read of `T` (at least `t0`) bounds the provenance by `T`. -/
+theorem cidxProv_bound (E : CoPset) (hE : ↑gprotN ⊆ E) (γ : GNames) (rc : RCtx GF) (i : SID) (T c : Nat) :
+    gprot.Inv γ ∗ termLb γ i T ∗ cidxProv (GF := GF) γ rc i c ⊢
+      |={E}=> ∃ t0 : Nat, termLb γ i t0 ∗ ⌜T ≤ t0⌝ ∗ □ (⌜t0 ≤ T⌝ -∗ cidxProvLe γ rc i T c) := by
+  iintro ⟨#Hg, #Ht, #H⟩
+  unfold cidxProv cidxWhy
+  icases H with (%h | ⟨#Hd, (⟨%T', #Hl⟩ | #Hf | #Hb)⟩)
+  · iexists T; imodintro; iframe Ht
+    isplitr; · ipureintro; omega
+    imodintro; iintro -; unfold cidxProvLe; ileft; ipureintro; exact h
+  · ihave #Hl' := Hl
+    iunfold cidxLead at Hl'
+    icases Hl' with ⟨%n0, #HlT, -⟩
+    imod gprot.leaderIs_termLb γ E hE T' i $$ [Hg HlT] with #Ht'
+    · iframe Hg HlT
+    by_cases hT : T' ≤ T
+    · iexists T; imodintro; iframe Ht
+      isplitr; · ipureintro; omega
+      imodintro; iintro -; unfold cidxProvLe; iright; iframe Hd; ileft; iexists T'; iframe Hl; ipureintro; exact hT
+    · iexists T'; imodintro; iframe Ht'
+      isplitr; · ipureintro; omega
+      imodintro; iintro %h; exact absurd h hT
+  · iexists T; imodintro; iframe Ht
+    isplitr; · ipureintro; omega
+    imodintro; iintro -; unfold cidxProvLe cidxFol; iright; iframe Hd; iright; ileft; iexact Hf
+  · iexists T; imodintro; iframe Ht
+    isplitr; · ipureintro; omega
+    imodintro; iintro -; unfold cidxProvLe; iright; iframe Hd; iright; iright; iexact Hb
 
 /-- (#68 H2b, helper rx) A commit index's provenance from its reason and its durability. -/
 theorem cidxProv_intro (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) :
@@ -1809,7 +1871,7 @@ def raftIfaces (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
       isStableStoreH stableI rc.ownS (stWin γ rc i) (fun op => rc.hk.img.ar i op.w) (fun op => rc.hk.img.cl i op.w) ∗
     r.[Raft, go!"snapshots"] ↦□ (GoInterface.ok snapsI) ∗ isSnapStore snapsI rc.ownSS eof (snapWin γ rc i) ∗
     globalAddr io.EOF ↦□ eof ∗
-    r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProv γ rc i) ∗
+    r.[Raft, go!"trans"] ↦□ (GoInterface.ok transI) ∗ isTransport transI γ rc.hk rc.snapP i rpcCh rc.pvd (cidxProvLe γ rc i) ∗
     ⌜go.typeSetContains transI.ty WithPreVote.ty = true⌝ ∗
     r.[Raft, go!"rpcCh"] ↦□ rpcCh ∗
     r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fsmI) ∗ isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP (cidxLb rc) ∗

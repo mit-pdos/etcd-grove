@@ -9,7 +9,7 @@ fact's, a granted vote's, pre-vote's or append's response the grant, pre-grant o
 TimeoutNow delivered to `j` a TimeoutNow fact to `j`; the per-request resources (`req`; `flight`: hook R5's
 flight token) are the tracer's own, parameters here (an append's copy ticket is not `req`: it stays with the
 tracer, `cpAnn`); the commit hook's
-`boot` is `True` (`RestoreCommittedLogs` off). Hook R5's `done` (the answer's token) is a parameter, `fseen`
+`boot` is `False` (`RestoreCommittedLogs` off; helper mx: was `True`). Hook R5's `done` (the answer's token) is a parameter, `fseen`
 `True` (the tracer records the request in flight in its view, `NodeV.flight`).
 -/
 module
@@ -109,19 +109,20 @@ def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
     fseen_mint := fun _ _ => by iintro H; isplitl [H]; · iexact H
                                 itrivial }
   elect := {}
-  commit := {}
+  commit := { boot := fun _ => iprop(False) }
   noSnap := true
 
 /-- (#68 H2b, helper rb) H2's hooks set `noSnap` (`tracer.NoSnapshots`, `noSnapshots_isSnapStore`). -/
 theorem tracerHooks_noSnap (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
     (done : SID → NetMsg → Bool → Nat → IProp GF) : (tracerHooks γ req flight done).noSnap = true := rfl
 
-/-- The commit hook's `boot` is `True`. -/
+/-- (#68 H2b, helper mx) The commit hook's `boot` is `False`: `RestoreCommittedLogs` is off (`NewRaft`'s premise
+takes the option's disjunct), so no commit index is restored at boot. -/
 theorem tracerHooks_boot (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
     (done : SID → NetMsg → Bool → Nat → IProp GF) (c : Nat) :
-    ⊢ (tracerHooks γ req flight done).commit.boot c := by
-  show ⊢ iprop(True)
-  iintro; itrivial
+    (tracerHooks γ req flight done).commit.boot c ⊢ iprop(False) := by
+  show iprop(False) ⊢ iprop(False)
+  exact .rfl
 
 end hooks
 

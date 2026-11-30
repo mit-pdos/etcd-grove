@@ -178,10 +178,10 @@ theorem github_com.hashicorp.raft.Raft.heartbeat.wp_proof
   ihave #Hs' := Hs
   iunfold replShared at Hs'
   icases Hs' with ⟨%cm0, %stopCh0, %trig0, %notif0, %sd0, %tde0, %γs0, -, -, -, %hji, -⟩
-  ihave #Hown : iprop(⌜i = i ∧ j ≠ i⌝ ∗ leaderIs γ T i ∗ cidxProv γ rc i 0) $$ []
+  ihave #Hown : iprop(⌜i = i ∧ j ≠ i⌝ ∗ leaderIs γ T i ∗ cidxProvLe γ rc i T 0) $$ []
   · iframe Hl
     isplitr; · ipureintro; exact ⟨rfl, hji⟩
-    unfold cidxProv; ileft; ipureintro; rfl
+    unfold cidxProvLe; ileft; ipureintro; rfl
   iapply HAE $$ Hvj req Haer Hpv Hown resp Htok
   iintro %err req Htok Hres
   icases Hres with (⟨%Herr, %rp1, resp, #Hresp, -, -⟩ | ⟨#Herro, %rp1, resp⟩)
