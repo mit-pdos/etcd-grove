@@ -60,11 +60,19 @@ open github_com.hashicorp.raft proto gprot
 
 set_option hygiene false in
 /-- Respond and give the unchanged resources back. -/
-macro "pv_fin" : tactic => `(tactic| (
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp] as rpc
+macro "pv_fin" rvv:term:max : tactic => `(tactic| (
+    iapply wp_ncfupd _ _ rfl
+    iintro Hnc
+    ihave Hdn := respFire γ rc i (.pv c T) ($rvv).Granted' (uint.nat ($rvv).Term') s Hlaw Hrf $$ [Hs Hfl]
+    · iframe; iframe Hdur
+    imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone⟩
+    iframe Hnc
+    imodintro
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
     · iframe rpc Hbag
       iapply pvRespP_intro
       iframe Hrsp Hrvt
+      isplitl [Hdone]; · iexact Hdone
       rw [Hrv]; unfold hdrOk; iexact Hh0
     iapply HΦ
     iexists s, st
@@ -100,6 +108,9 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   ihave ⟨#HI, #Hvi⟩ := isRaft_proto r γ rc i $$ Hr
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
+  iunfold reqAnn at Hann
+  icases Hann with ⟨-, Hfl⟩
+  ihave %Hlaw := isRaft_respLaw r γ rc i $$ Hr
   wp_apply wp_with_defer as %defer Hdefer
   wp_apply wp_observe r γ rc i s _ tid $$ [$Hr $Htok] as ⟨-, -, Htok⟩
   · iapply (obsArgRole_other (st0 := W32 0)); unfold RequestPreVoteRequest.ty RaftState.ty; simp
@@ -116,10 +127,12 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   imodintro
   have Hst62 : s.term < 2 ^ 62 := Hsf.2.2.2.2.2.1
   ihave Hrsp : (∃ rv : RequestPreVoteResponse, «$r0_ptr» ↦ rv ∗ ⌜rv.RPCHeader' = h0⌝ ∗
+      ⌜respFreshS (.pv c T) rv.Granted' (uint.nat rv.Term') s⌝ ∗
       (⌜uint.nat rv.Term' = T⌝ ∨ termOk γ (uint.nat rv.Term'))) $$ [Hrsp]
   · iexists _; iframe Hrsp; isplitr; · ipureintro; rfl
+    isplitr; · ipureintro; left; simp only [uint.nat]; word
     iright; iapply termOk_of_termLb γ i _ s.term (by word) $$ [$Hvi $Htlb0]
-  icases Hrsp with ⟨%rv, Hrsp, %Hrv, #Hrvt⟩
+  icases Hrsp with ⟨%rv, Hrsp, %Hrv, %Hrf, #Hrvt⟩
   ipersist r
   ipersist resp
   ipersist req
@@ -151,7 +164,7 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   rotate_left
   · subst Hv1
     wp_auto
-    pv_fin
+    pv_fin rv
   subst Hv1
   wp_auto
   -- a known leader other than the candidate
@@ -166,7 +179,7 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   rotate_left
   · subst Hv2
     wp_auto
-    pv_fin
+    pv_fin rv
   subst Hv2
   wp_auto
   -- an older term
@@ -181,22 +194,26 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   rotate_left
   · subst Hv3
     wp_auto
-    pv_fin
+    pv_fin rv
   subst Hv3
   wp_auto
   -- a newer term: answer with it
   wp_join iprop(∃ rv1 : RequestPreVoteResponse, «$r0_ptr» ↦ rv1 ∗ ⌜rv1.RPCHeader' = h0⌝ ∗
+      ⌜respFreshS (.pv c T) rv1.Granted' (uint.nat rv1.Term') s⌝ ∗
       (⌜uint.nat rv1.Term' = T⌝ ∨ termOk γ (uint.nat rv1.Term')) ∗ srvV rc s)
     at next with [Hrsp Hs]
-    as ⟨%rv1, Hrsp, %Hrv1, #Hrvt1, Hs⟩
+    as ⟨%rv1, Hrsp, %Hrv1, %Hrf1, #Hrvt1, Hs⟩
   · wp_apply wp_getCurrentTerm.1 r γ rc i s $$ [$HI $Htc $Hdur $Hs] as Hs
     wp_if_destruct
     · try wp_join_done
       iexists _; iframe Hrsp Hs; isplitr; · ipureintro; exact Hrv
+      isplitr
+      · ipureintro; right; refine ⟨HTe, ?_⟩; rw [← HTe]; simp only [uint.nat]; word
       ileft; ipureintro; exact HTe
     · try wp_join_done
-      iexists _; iframe Hrsp Hrvt Hs; ipureintro; exact Hrv
+      iexists _; iframe Hrsp Hrvt Hs; ipureintro; exact ⟨Hrv, Hrf⟩
   have Hrv := Hrv1
+  have Hrf := Hrf1
   iclear Hrvt
   irename Hrvt1 => Hrvt
   -- a candidate without a vote
@@ -211,7 +228,7 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   rotate_left
   · subst Hv4
     wp_auto
-    pv_fin
+    pv_fin rv1
   subst Hv4
   wp_auto
   wp_apply wp_getLastEntry r γ rc i s a $$ [$Hr $Hll $Hs $Happ] as %lx %ly ⟨%Hlxy, Hll, Hs, Happ⟩
@@ -225,7 +242,7 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   rotate_left
   · subst Hv5
     wp_auto
-    pv_fin
+    pv_fin rv1
   subst Hv5
   wp_auto
   wp_join (Q := fun v => iprop(⌜v = executeVal⌝ ∨ ⌜v = returnVal #()⌝)) at next with [lastIdx]
@@ -237,7 +254,7 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   rotate_left
   · subst Hv6
     wp_auto
-    pv_fin
+    pv_fin rv1
   subst Hv6
   wp_auto
-  pv_fin
+  pv_fin ({ rv1 with Granted' := true })

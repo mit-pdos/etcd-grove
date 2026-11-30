@@ -68,7 +68,7 @@ theorem github_com.hashicorp.raft.Raft.setCurrentTerm.wp_proof
   imod Hcl $$ Hown with ⟨Hpw, Hs, Hst, Hro⟩
   imodintro
   wp_auto
-  rcases Htp with ⟨rfl, Hle⟩ | ⟨rfl, Hel⟩
+  rcases Htp with ⟨rfl, Hle, -⟩ | ⟨rfl, Hel⟩
   · wp_apply wp_rs_setCurrentTerm r γ rc i t
       iprop(srvV rc { s with term := uint.nat t } ∗ termLb γ i (uint.nat t)) $$ [$Htc Hs] as ⟨Hs, #Hlb⟩
     · iintro %t0 Hc
