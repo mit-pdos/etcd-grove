@@ -194,7 +194,7 @@ theorem github_com.hashicorp.raft.Raft.processHeartbeat.wp_proof
     wp_end
   wp_if_destruct
   · -- the current term: refused unless a follower
-    wp_apply wp_getState.2 r rc $$ [$Hsc] as %st %Hst
+    wp_apply wp_getState.2.1 r rc i $$ [$Hsc] as %st %Hst
     wp_if_destruct
     · -- a follower: success
       iStructNamed RPCHeader

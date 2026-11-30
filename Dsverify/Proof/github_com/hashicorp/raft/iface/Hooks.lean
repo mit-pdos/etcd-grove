@@ -12,8 +12,10 @@ can learn, at its report points, what raft knows. One bundle `RaftHooks GF`, a f
   the request's response channel carries `done`, made from the flight token at `Respond` (R5); a
   response returned to the requester carries its responder's annotation (`resp`; a vote or pre-vote
   response its responder's term token, `term`).
-* `elect` (R3, R6) and `commit` (R4): empty here; the tallies, the role ghost and the commit's
-  provenance add their fields.
+* `elect` (R3, R6): the client's mirror of the role (`role`, helper rx): raft keeps it in its `state`
+  cell's invariant, the client's law `core.roleLaw` moves it at every store of the cell (`setState`), and
+  `Raft.State()` lets the client read it with the cell (its third form);
+* `commit` (R4): the commit indexes restored at boot.
 
 A client that watches nothing instantiates `RaftHooks.trivial` (every predicate `True`): the kits.
 -/
@@ -85,8 +87,13 @@ structure NetHooks (GF : BundledGFunctors) where
   /-- (R5) The flight token gives `fseen` (the client's flight token holds it). -/
   fseen_mint : ∀ j m, flight j m ⊢ flight j m ∗ fseen j m
 
-/-- **The election hooks** (R3, R6; helper `re`'s): none yet. -/
+/-- **The election hooks** (R3, R6). `role j st` (#68 H2b, helper rx; exclusive; `True` by default): the
+client's mirror of `j`'s role, `st` the value of `j`'s `state` cell. `NewRaft`'s caller gives it at `Follower`;
+raft keeps it in the cell's invariant (`core.stateCell`) and moves it at every store of the cell, by the
+client's law (`core.roleLaw`, `NewRaft`'s premise), in the same atomic step; `Raft.State()` hands it to the
+client at its read, with the value read (`Raft.State.spec`'s third form). -/
 structure ElectHooks (GF : BundledGFunctors) where
+  role : SID → w32 → IProp GF := fun _ _ => iprop(True)
 
 /-- **The commit hooks** (R4): `boot c`, a commit index `c` restored at boot (`RestoreCommittedLogs` on:
 `NewRaft`'s caller gives every `boot c` then; a client with the option off may take `False`). Persistent;

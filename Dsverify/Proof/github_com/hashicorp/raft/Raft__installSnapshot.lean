@@ -119,7 +119,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #HstC := isRaft_stateCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
-  imod snapProof.stateCell_val r rc st $$ [$HstC $Hst] with ⟨Hst, %Hstv⟩
+  imod snapProof.stateCell_val r rc i st $$ [$HstC $Hst] with ⟨Hst, %Hstv⟩
   ipersist Hp
   iStructNamed Hp
   wp_apply wp_with_defer as %defer Hdefer
