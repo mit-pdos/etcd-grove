@@ -81,7 +81,7 @@ local macro "call_tail" : tactic => `(tactic| (
       isimp only [if_neg h4]
       iapply (call_post c eD eU x y)
       isplitr
-      · ipureintro; exact plainOut_setRaw y _ Hz
+      · ipureintro; exact ⟨plainOut_setRaw y _ Hz, by simp⟩
       isplitl [HQ]
       · iexact HQ
       iapply (rawOk_errIs x eD eU _ y ⟨GoInterface.nil, GoInterface.ok ei, slice.nil⟩ ⟨rfl, rfl⟩ H3)
@@ -101,7 +101,7 @@ local macro "call_tail" : tactic => `(tactic| (
     isimp only [if_neg h4]
     iapply (call_post c eD eU x (objOutL o))
     isplitr
-    · ipureintro; rfl
+    · ipureintro; exact ⟨rfl, by simp⟩
     isplitl [HQ]
     · iexact HQ
     iright
@@ -508,19 +508,20 @@ private theorem rawOk_obj (x : Input) (h4 : ¬x.Kind' = W64 4) (p : Loc) (o : Ob
   cases o; simp only at ha; subst ha; rfl
 
 /-- **`call`'s post from the answer's facts**: `HQ`'s plain output (`EOther`'s, or the model's at a
-state) and the `Raw`'s (`rawOk`, unless `EOther`). -/
+state) and the `Raw`'s (`rawOk`, unless `EOther`; `EOther`'s carries `P`, the `Raw`'s events clause as the
+caller's goal has it after `isimp`). -/
 private theorem call_post (c : StoreCfg GF DObj) (eD eU : GoInterface) (x : Input) (y y' : Output)
-    (A : KVState → IProp GF) :
-    ⌜plainOut y' = y⌝ ∗ (⌜y = otherL⌝ ∨ ∃ σ, A σ ∗ ⌜y = callOut c eD eU x σ⌝) ∗
+    (A : KVState → IProp GF) (P : Prop) :
+    ⌜plainOut y' = y ∧ P⌝ ∗ (⌜y = otherL⌝ ∨ ∃ σ, A σ ∗ ⌜y = callOut c eD eU x σ⌝) ∗
       (⌜y = otherL⌝ ∨ k8s_correctness.rawOk x y') ⊢
-      ⌜plainOut y' = otherL⌝ ∨ ∃ σ, A σ ∗ ⌜plainOut y' = callOut c eD eU x σ⌝ ∗
-        k8s_correctness.rawOk x y' := by
-  iintro ⟨%hpl, HQ, Hr⟩
+      ⌜plainOut y' = otherL ∧ P⌝ ∨
+        ∃ σ, A σ ∗ ⌜plainOut y' = callOut c eD eU x σ⌝ ∗ k8s_correctness.rawOk x y' := by
+  iintro ⟨⟨%hpl, %hev⟩, HQ, Hr⟩
   rw [hpl]
   icases HQ with (%h | ⟨%σ, HA, %h⟩)
-  · ileft; ipureintro; exact h
+  · ileft; ipureintro; exact ⟨h, hev⟩
   icases Hr with (%h' | #Hr)
-  · ileft; ipureintro; exact h'
+  · ileft; ipureintro; exact ⟨h', hev⟩
   iright; iexists σ; iframe HA Hr; ipureintro; exact h
 
 /-- The background context is never done (its `Done` returns `nil`). -/
@@ -667,7 +668,7 @@ theorem call.wp_proofG (wp_errOut : errOut.spec (GF := GF) (hG := hG))
         (try wp_auto)
         iapply HΦ
         iframe Htt
-        ileft; ipureintro; rfl
+        ileft; ipureintro; exact ⟨rfl, fun _ => rfl⟩
     have hRn : uint.Z (listRevL (matchOptL x) x.Recursive' x.Limit' n) ≠ 0 →
         listRevL (matchOptL x) x.Recursive' x.Limit' n = n := by
       intro h

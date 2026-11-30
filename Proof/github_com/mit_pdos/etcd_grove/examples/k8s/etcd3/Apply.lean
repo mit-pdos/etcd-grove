@@ -501,7 +501,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         isimp only [if_pos h0]
         iexact Hau
       icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy.1
         resolve3
         done_add
         have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
@@ -539,7 +539,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         isimp only [if_neg (show ¬ x.Kind' = W64 0 by rw [h1]; decide), if_pos h1]
         iframe Htok Haus
       icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy.1
         resolve3
         done_add
         have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
@@ -577,7 +577,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         isimp only [if_neg (show ¬ x.Kind' = W64 0 by rw [h2]; decide), if_neg (show ¬ x.Kind' = W64 1 by rw [h2]; decide), if_pos h2]
         iframe Htok Haus
       icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy.1
         resolve3
         done_add
         have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
@@ -617,7 +617,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         isimp only [if_neg hk0, if_neg hk1, if_neg hk2]
         iexact Hmk
       icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy.1
         resolve3
         done_add
         have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
@@ -653,7 +653,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         iunfold listPre
         iframe HmkQ HmkP
       icases Hy with (%Hy | ⟨%σ, -, %Hy, -⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy.1
         resolve3
         done_add
         have hconv : contAt (GF := GF) g0 x otherL Φt ⊢
@@ -696,7 +696,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         isimp only [if_pos h0]
         iexact Hau
       icases Hy with (%Hy | ⟨%σ, HΦc, %Hy, #Hraw⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy.1
         resolve3
         exact absurd (by rw [Hxs]; rfl) Hok
       · isimp only [if_neg h4k] at HΦc
@@ -740,7 +740,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         isimp only [if_neg (show ¬ x.Kind' = W64 0 by rw [h1]; decide), if_pos h1]
         iframe Htok Haus
       icases Hy with (%Hy | ⟨%σ, HΦc, %Hy, #Hraw⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy.1
         resolve3
         exact absurd (by rw [Hxs]; rfl) Hok
       · isimp only [if_neg h4k] at HΦc
@@ -784,7 +784,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         isimp only [if_neg (show ¬ x.Kind' = W64 0 by rw [h2]; decide), if_neg (show ¬ x.Kind' = W64 1 by rw [h2]; decide), if_pos h2]
         iframe Htok Haus
       icases Hy with (%Hy | ⟨%σ, HΦc, %Hy, #Hraw⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy.1
         resolve3
         exact absurd (by rw [Hxs]; rfl) Hok
       · isimp only [if_neg h4k] at HΦc
@@ -837,7 +837,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         isimp only [if_neg hk0, if_neg hk1, if_neg hk2]
         iexact Hmk
       icases Hy with (%Hy | ⟨%σ, HQc, %Hy, #Hraw⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy.1
         resolve3
         exact absurd (by rw [Hxs]; rfl) Hok
       · isimp only [if_neg h4k] at HQc
@@ -895,7 +895,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
         iunfold listPre
         iframe HmkQ HmkP
       icases Hy with (%Hy | ⟨%σ, HQc, %Hy, #Hraw⟩)
-      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy
+      · obtain ⟨r, rfl⟩ := setRaw_of_plain Hy.1
         resolve3
         exact absurd (by rw [Hxs]; rfl) Hok
       · isimp only [if_pos h4] at HQc

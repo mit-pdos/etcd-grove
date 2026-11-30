@@ -748,3 +748,64 @@ pinnedReadL`) is proved-spec posts only, as decided; it is blocked only on the b
    the `Events` clause, the `.plain`/`.status` exclusion lemma, `compacted.spec`, `Serve.spec`'s conjunct).
 3. Independent of it, doable now: the `.plain`/`.status` exclusion lemma and `call.specG`'s `Events` clause
    (`x.Kind' ≠ 5 → r.Events' = slice.nil`), which need no compacted fact; `rawCompOk` itself waits.
+
+## K10-18 (2026-11-30): task 1 done (the `.plain`/`.status` exclusion, `call`'s `EOther` events clause); R-a planned, not threaded
+
+Decided by etcd-grove-03 (2026-11-30): R-a, with `σ₀.rev + receiptBound ≤ 2^61` inside `kInvD`'s allocation (not a
+premise of `Serve.spec` or any exported spec); the compacted fact waits on GAP-1's compacted half (coordinator-E).
+
+### Specs changed (posts only; premises unchanged)
+
+- `call.specG` (`Spec/.../k8s/etcd3/callG.lean`), `call.spec` (`call.lean`), `callD.spec` (`callD.lean`), the
+  return's `EOther` disjunct:
+  before `⌜plainOut y = otherL⌝ ∨ …`;
+  after  `⌜plainOut y = otherL ∧ (x.Kind' ≠ W64 5 → y.Raw'.Events' = slice.nil)⌝ ∨ …` (the other disjunct
+  unchanged). `call` builds only `Raw{Err: err}`/`Raw{Object: …}`, so the events are the zero slice.
+- New lemma `apierrors.apiErrAt_plain_status_excl` (`Proof/k8s_io/apimachinery/pkg/api/errors/Checks.lean`):
+  `apiErrAt err .plain ∗ apiErrAt err (.status st cs) ⊢ False` (from `apiErrAt_plain_agree`).
+- Proof changes: `callG.lean`'s `call_post` carries the events clause as a generic `P` (the goal's form after
+  `isimp`, where the projection reduces to `True`); `Serve.lean` (10 sites) and `Apply.lean` (10 sites, the
+  single-process `Apply`, statement unchanged) take `Hy.1`.
+
+### R-a: not threaded (stopped at the context budget); the plan, checked against the code
+
+Nothing of R-a is edited. What the code says, beyond DESIGN §5:
+
+1. **The constructors need an at-most-one-revision premise.** `PfxLocal p f` (`KVPfxDist.lean` 70) lets `f`
+   append any number of revisions (`(f σ).changes = σ.changes ++ new`, `new` unbounded), so `⧗ 1` per firing
+   does not pay for `(f σ).rev − σ.rev`. Add `(h1 : ∀ σ, (f σ).rev ≤ σ.rev + 1)` to `kvPfxP_au1HE`/`au1H`/
+   `auRWH` (an internal premise its callers discharge): every caller's `f` is `kvOpStep op`, and
+   `kvOpStep_rev_le_succ` (`etcd/dist/client/AuthLeaseCellModel.lean` 527) proves it (move it down into
+   `KVPfxDist.lean` or `KVModel*`, a defs module both reach, rather than import the cell model).
+2. **The invariant**: `kvPfxInvP`'s body gains `⧗ (σ.rev − σ₀.rev)` (timeless: `receipt_timeless`); the write
+   constructors take `⧗ 1` and, at the update, put back `⧗ ((f σ).rev − σ₀.rev)` from `⧗ (σ.rev − σ₀.rev) ∗ ⧗ 1`
+   (`receipt_add`, dropping the surplus when `f` does not commit; `KVExt.rev_le` for the subtraction).
+   `kvPfxP_alloc` (line 714) starts at `⧗ 0` (`receipt_zero`).
+3. **The bound reaches the firings as a pure fact**: the steps' `⌜l0 <+: σ.changes ∧ KVExt σ₀ σ ∧ PfxChOk … ∧
+   kvRoom σ⌝` gains `σ.rev − σ₀.rev + 1 < receiptBound GF` in the write constructors (`receipt_lt` on the
+   combined `⧗`) and `σ.rev − σ₀.rev < receiptBound GF` in the read ones (`kvPfxP_readAuHE`/`ET`/`H`): posts of
+   internal lemmas, so the k8s/dist wrappers (`kvPfxP_au1HG` StoreFire 190, `au1HRW`/`readAuHG`/`readAuHRW`
+   StoreRead 71-143, `readAuHTRW` CallD 201) pass them through unchanged in shape.
+4. **Who pays**: names used outside KVPfxHist: `kvPfxP_au1H` 9, `au1HE` 2, `au1HG` 5, `au1HRW` 4 (writes, 20
+   uses), reads 21 uses (unchanged but for the new fact). The receipt rides the call's one-shot `linUD` cell
+   (`rwCallD`'s `γt`), minted at `Serve`'s first instruction (`wp_take_receipt as Hr`); a pending write's late
+   firing takes the `⧗ 1` stored in `kInvD`'s pending map entry; the compactor pays from `casOk`'s receipt.
+5. **`kInvD`'s allocation** takes `σ₀.rev + receiptBound GF ≤ 2^61` and keeps it as a pure conjunct (persistent),
+   so a firing derives `σ.rev < 2^61` from item 3; `Serve`'s answer then gives `OutRevsBelow storeRevBound x y`.
+   `RunStore.spec`/`storeDoOk`/the library specs: not re-checked for this step yet (DESIGN §5 says unchanged; the
+   one to check is whoever calls `kInvD`'s allocation: it must get the bound from K12's `receiptBound GF = 2^48`
+   and `σ₀`, and if that is `RunStore.spec`'s premise list, it is a HARD STOP).
+
+### Builds
+
+- Task 1 checked with `etc/lean-check.py -a --fast` (callG, call, callD, Serve, Apply, Checks: 0 errors). Build of
+  record: see the commit after this one, or the report (fk-lean1, the K10-15 leaves).
+
+### Handoff K10-18 (START HERE)
+
+1. Done: task 1 (this commit): `call.specG`/`call.spec`/`callD.spec`'s `EOther` events clause,
+   `apiErrAt_plain_status_excl`. Posts only; no premise, axiom, `sorry` or trusted text.
+2. Next: R-a, items 1-5 above, in order (KVPfxHist's constructors and invariant first, with the
+   at-most-one-revision premise; then the k8s/dist wrappers and the 20 write uses; `Serve`'s receipt; `kInvD`'s
+   allocation with the bound, checking who allocates it before editing). Then `OutRevsBelow storeRevBound x y` in
+   `Serve.spec`'s post (K10-14's text). `rawCompOk` waits on GAP-1's compacted half (not ours).
