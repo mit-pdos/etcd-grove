@@ -1076,3 +1076,31 @@ several more files (`Inv`, `Open`, VSE, `ReadAll`, `Repair`) beyond §25's list.
 **START HERE (next agent), after the decision:** `git diff | cmp - /shared/tmp/w1/i-wip.patch`. With (i): design the
 ghost first (Scope), then the ledger entry, then `RepairDecode` (both findings), `FilesAt`, §28's order. With
 (ii): `git checkout` the WIP's files (W1-G's and `FilesAt`) and restore step-1's W1 text per §18 (b).
+
+## 30. W1-J (2026-11-30): Step 2 dropped (user, 2026-11-30); W1 prepared for landing; START HERE for the next agent
+
+**Decision (the user, 2026-11-30, via etcd-grove-03): §18 option (b).** W1's trusted premise keeps the record's
+`Type` field (bytes 8-9 of every frame etcd writes) in the frame core it constrains (`frameCore`, as step 1 left
+it: `8 +` the record's size, nothing exempted). Step 2 (the per-byte claim over `W1Bytes`, §5's proposed text,
+and the proofs over `StopAt`) is **dropped**. Nothing of step 2 was ever committed: the uncommitted WIP in this
+worktree was checked byte-identical to `/shared/tmp/w1/i-wip.patch` and discarded (`git checkout -- .`). W1's
+statement is step 1's, unchanged; only `W1.lean`'s header comment changes, to record the decision (the "until
+W1's next step" parenthetical and the "is the user's" sentence; before/after in `/shared/tmp/w1/queue.md`).
+
+**Future item (not planned): W1 over `W1Bytes` (bytes 8-9 exempt).** Kept as patches: `/shared/tmp/w1/g-wip.patch`
+(W1-G, step 2 items 1-2 over `TailCrash*`, `ReadAll*`, `Abs`) and `/shared/tmp/w1/i-wip.patch` (that plus
+`FilesAt.lean`'s option (A)), on `425f6d34f0`. Why it was dropped (§18, §28, §29): with bytes 8-9 exempt, a torn
+frame can come back as a `Type`-0 record that passes the CRC, and the reader (which checks no type) accepts it and
+goes on into the torn `Save`'s other bytes, so (1) `ValidSnapshotEntries` can return a snapshot validated by a
+never-saved state's `Commit` (§18), and the alternative ("the tail holds a `Type`-0 record") has no vocabulary in
+the specs' state `WalDur` (the torn record is not in `d.H`, the layout is existential in `walInvBody`: §29 finding
+2); (2) `Repair`'s reader likewise goes on past such a record, so `RepairFile.stop` is false as stated and
+`Repair`'s proof (maybe `Repair.spec`'s post) is affected (§29 finding 1); (3) the proof `filesAt_fail` needs a
+`proto.Unmarshal` fact false in the model (§28). Reviving it needs §29 option (i): an incarnation-indexed ghost
+fact (`walTornI dir i`) in `walInvBody`, given by VSE's post and taken by `ReadAll`'s premise, plus `Open`,
+`Repair`, `RepairDecode` and `FilesAt`: a Scope of its own.
+
+**What W1 lands with (trusted text vs lean):** step 1 (`AsOfW` without the resize stamps), step 3 (`OsFile.rzs`,
+`isResize` out of the semantics, `data_resize_stamps.go` removed), the cut-flush fork change (already on lean
+since `7de60dd3c`), and, carried from row 3's line, the `crashSizes` restatement
+(`notes/axiom-review/szcrash-restate.md`; not on lean). The land request: `/shared/tmp/w1/queue.md`.
