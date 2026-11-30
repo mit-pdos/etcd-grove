@@ -258,7 +258,7 @@ theorem rangeErrReply_future (E : apply.AEnv GF) (γr : ReadNames) (c : w64) (F 
   iunfold rangeErrReply at H
   icases H with ⟨%l, %crev, -, -, -, -, %Hl, -, #HQ⟩
   simp only [hs, Bool.false_eq_true, ↓reduceIte]
-  obtain ⟨-, hlen, hlen', -, -, hfut⟩ := Hl
+  obtain ⟨-, hlen, hlen', -, -, -, hfut⟩ := Hl
   unfold rangeFutureAt at hfut
   have h2 : sint.Z (W64 ((l.length : Int) - 1)) = (l.length : Int) - 1 := by word
   icases HQ with ⟨%ltq, -, #HQ⟩
