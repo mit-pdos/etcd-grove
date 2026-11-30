@@ -129,7 +129,7 @@ theorem listQD_pure (c : StoreCfg GF DObj) (γ : KNames) (γc : GName) (x : Inpu
       ⌜kvWf c σ ∧ kvWfHist c σ ∧ kvKeysShortP regP σ ∧ σ.rev + 2 < 2 ^ 63 ∧ valsOkP σ⌝ := by
   unfold listQD
   iintro ⟨%σc, %hs, %h, -⟩
-  ipureintro; exact facts_sameL c hs h
+  ipureintro; exact facts_sameL c hs ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2.1⟩
 
 /-- **A list's plain first page's read update, on the shared KV** (`plainL_read_au`): the share's read; at its
 firing the store catches up (to `σc`) and nothing else moves. -/

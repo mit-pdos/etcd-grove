@@ -338,7 +338,7 @@ shared KV's other keys are not the workload's; `listQ`'s `kvKeysShort` has no co
 def listQD (c : StoreCfg GF DObj) (γ : KNames) (γc : GName) (x : Input) (tl : Bool) (R : w64)
     (σ : KVState) : IProp GF :=
   iprop(∃ σc : KVState, ⌜SameL σc σ⌝ ∗
-    ⌜kvWf c σc ∧ kvWfHist c σc ∧ keysOkP σc ∧ σc.rev + 2 < 2 ^ 63 ∧ valsOkP σc⌝ ∗
+    ⌜kvWf c σc ∧ kvWfHist c σc ∧ keysOkP σc ∧ σc.rev + 2 < 2 ^ 63 ∧ valsOkP σc ∧ σc.rev + 1 ≤ 2 ^ 61⌝ ∗
     ghostMapElem γ.r σc.rev DFrac.discard σc ∗
     (⌜listCommitOk x tl R σc⌝ →
       ∃ σ0 : KVState, dghostVar γc DFrac.discard (some σ0) ∗ ⌜lOut x σ0 = lOut x σc⌝))
@@ -368,7 +368,7 @@ theorem listD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : H
   isplitl []
   · iexact Hl0
   iintro !> %σ %Hpre Ha HW
-  obtain ⟨-, he, -, hroom, -⟩ := Hpre
+  obtain ⟨-, he, -, hroom, hrcpt⟩ := Hpre
   have hrb : RevBoundD σ := by unfold RevBoundD; unfold kvRoom at hroom; omega
   imod (kInvDV_catchup γ c hc g0 γsh he hrb) $$ [Ha HW] with ⟨Ha, %σc, %hs, H⟩
   · iframe
@@ -376,8 +376,10 @@ theorem listD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : H
   icases H with ⟨%h, %S, %M, %nx, Hh, HM, Hr, Hs, %Hpure⟩
   obtain ⟨hel, hrun, hok⟩ := Hpure
   have hrc : σc.rev + 2 < 2 ^ 63 := by rw [hs.kvs_rev.2]; exact kvRoom_two hroom
-  have hpure : kvWf c σc ∧ kvWfHist c σc ∧ keysOkP σc ∧ σc.rev + 2 < 2 ^ 63 ∧ valsOkP σc :=
-    ⟨hok.wf, hok.hwf, hok.keys, hrc, hok.vals⟩
+  have hσc61 : σc.rev + 1 ≤ 2 ^ 61 := by rw [hs.kvs_rev.2]; omega
+  have hpure : kvWf c σc ∧ kvWfHist c σc ∧ keysOkP σc ∧ σc.rev + 2 < 2 ^ 63 ∧ valsOkP σc ∧
+      σc.rev + 1 ≤ 2 ^ 61 :=
+    ⟨hok.wf, hok.hwf, hok.keys, hrc, hok.vals, hσc61⟩
   ihave ⟨Hr, #Hel⟩ := revOwnD_elem γ σc $$ Hr
   by_cases Hrev : listCommitOk x tl R σc
   · unfold listCallD
