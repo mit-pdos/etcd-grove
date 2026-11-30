@@ -107,6 +107,38 @@ def CutOk (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat)
   | some sn => uint.Z S.base.index' < uint.Z sn.Metadata'.Index' ∧
       plogTermAt S.base S.ents sn.Metadata'.Index' ≠ some sn.Metadata'.Term'
 
+/-- (2026-11-30, #66/#67 S0) **A batch cut part way, its term and vote written** (#67's
+term-first order: the hard state's term and vote durable before the entries): the cut
+(`RaftState.cutAt`) with the batch's term `T` and vote `V`. -/
+def RaftState.cutAtTV (S : RaftState) (T V : w64) (snap : Option SnapshotM) (es : List EntryM)
+    (k : Nat) : RaftState :=
+  { S.cutAt snap es k with term := T, vote := V }
+
+theorem RaftState.cutAt_term (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    (S.cutAt snap es k).term = S.term := by
+  unfold RaftState.cutAt; split
+  · rfl
+  · split <;> rfl
+
+theorem RaftState.cutAt_vote (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    (S.cutAt snap es k).vote = S.vote := by
+  unfold RaftState.cutAt; split
+  · rfl
+  · split <;> rfl
+
+/-- At the state's own term and vote, the cut. -/
+theorem RaftState.cutAtTV_self (S : RaftState) (snap : Option SnapshotM) (es : List EntryM) (k : Nat) :
+    S.cutAtTV S.term S.vote snap es k = S.cutAt snap es k := by
+  unfold RaftState.cutAtTV
+  rw [← RaftState.cutAt_term S snap es k, ← RaftState.cutAt_vote S snap es k]
+
+/-- (2026-11-30, #66/#67 S0) **A term and vote past a durable state's**: the term not below it,
+and at its term the vote kept (or none before). A `Ready`'s hard state is past the durable state
+the batch is cut from (`readyEnterAt`'s internal fact: a node's term and vote never go back, and
+the durable state's are the node's when the last batch was cut, `PhsOk`). -/
+def DurTVLe (S : RaftState) (T V : w64) : Prop :=
+  uint.Z S.term ≤ uint.Z T ∧ (S.term = T → S.vote = W64 0 ∨ S.vote = V)
+
 /-- The stored entries above `b` (a base at or above `S.base`): what a storage restarted from
 `S` at the base `b` holds. -/
 def RaftState.entsFrom (S : RaftState) (b : entryID) : List EntryM :=

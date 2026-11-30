@@ -5438,9 +5438,9 @@ theorem ownRaftGhost_step_campaign (γ : RaftNames) (c : CfgM) (id : w64) (s : P
   -- the self-vote's justification, given the campaign record
   ihave #Hjv : promJust γ id ((virt V πc).add (.camp (s.term + W64 1) F s.commit))
       (.vote (s.term + W64 1) id false F) $$ []
-  · unfold promJust promNeed durFrags
+  · unfold promJust promNeed campFrags
     imodintro
-    iintro ⟨-, -, #Hcs, -⟩
+    iintro #Hcs
     ihave #HcK := BigSepM.bigSepM_lookup (Φ := fun (t : w64) (x : List EntryM × w64) =>
       isCampK (GF := GF) γ id t x.1 x.2)
       (GMap.lookup_insert_eq (virt V πc).camps (s.term + W64 1) (F, s.commit)) $$ Hcs

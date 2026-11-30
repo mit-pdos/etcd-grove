@@ -2843,7 +2843,10 @@ index never move back, and a vote is never taken back within a term (`GMode.Step
 it a `Ready` computed from the node has the hard state after it the node's (`readyWithoutAccept`'s
 equation, `ownRawNodeIdle_ready`). And the commit index handed out is below the unstable entries
 not yet handed out, and below a pending snapshot not lent out (restored above the commit index):
-what a `Ready`'s entries and snapshot are past (`ReadyFacts`). -/
+what a `Ready`'s entries and snapshot are past (`ReadyFacts`). (2026-11-30, #66/#67 S0) And the durable
+state the next batch is cut from (`RNState.dur`) has its term and vote below the node's (`DurTVLe`):
+`acceptReady` sets it to the node's hard state then, a start to the node's, and a step only moves
+the node's up (`HsLe`); `readyCut` reads it, for a write point with the batch's term and vote. -/
 
 /-- The node's hard state (`r.hardState()`). -/
 def hsOf (s : NState) : HardStateM := HardStateM.mk s.term s.vote s.logst.committed
@@ -2913,7 +2916,43 @@ def PhsOk (rs : RNState) (s : NState) : Prop :=
   HsLe rs.phs (hsOf s) ∧ HsLe rs.hlb (hsOf s) ∧
   (SnapCond rs s → uint.Z rs.phs.Commit' < uint.Z s.logst.inprogress) ∧
   (∀ sid, s.logst.snap = some sid → (∀ l, rs.slent = some l → sid ≠ snapId l.snap) →
-    uint.Z rs.phs.Commit' < uint.Z sid.index')
+    uint.Z rs.phs.Commit' < uint.Z sid.index') ∧
+  DurTVLe rs.dur s.term s.vote
+
+/-- A durable state's own term and vote are past it. -/
+theorem DurTVLe.refl (S : RaftState) : DurTVLe S S.term S.vote :=
+  ⟨Int.le_refl _, fun _ => .inr rfl⟩
+
+/-- Past a hard state below `b` (`HsLe`): past `b`. -/
+theorem DurTVLe.trans_hs {S : RaftState} {a b : HardStateM} (h1 : DurTVLe S a.Term' a.Vote')
+    (h2 : HsLe a b) : DurTVLe S b.Term' b.Vote' := by
+  refine ⟨Int.le_trans h1.1 h2.1, fun hc => ?_⟩
+  have hab : S.term = a.Term' := by
+    have := h1.1; have := h2.1
+    have : uint.Z S.term = uint.Z b.Term' := by rw [hc]
+    apply word.unsigned_inj; omega
+  rcases h1.2 hab with h | h
+  · exact .inl h
+  · rcases h2.2.2 (hab.symm.trans hc) with h' | h'
+    · exact .inl (h.trans h')
+    · exact .inr (h.trans h')
+
+/-- Through a step (`HsLe` of the hard states). -/
+theorem DurTVLe.step {S : RaftState} {s s' : NState} (h : DurTVLe S s.term s.vote)
+    (hle : HsLe (hsOf s) (hsOf s')) : DurTVLe S s'.term s'.vote :=
+  DurTVLe.trans_hs (a := hsOf s) (b := hsOf s') h hle
+
+/-- The initial durable state's term and vote (zero) are below every term and vote. -/
+theorem DurTVLe.init (T V : w64) : DurTVLe RaftState.init T V :=
+  ⟨by have := uint_Z_nonneg T; exact this, fun _ => .inl rfl⟩
+
+/-- A batch's durable state has the batch's hard state's term and vote. -/
+theorem DurTVLe.readyDurable (S : RaftState) (h : HardStateM) (L : Option SnapLoan) (es : List EntryM) :
+    DurTVLe (readyDurable S h L es) h.Term' h.Vote' :=
+  DurTVLe.refl _
+
+theorem PhsOk.durTV {rs : RNState} {s : NState} (H : PhsOk rs s) : DurTVLe rs.dur s.term s.vote :=
+  H.2.2.2.2
 
 theorem PhsOk.commit_le {rs : RNState} {s : NState} (H : PhsOk rs s) :
     uint.Z rs.phs.Commit' ≤ uint.Z s.logst.committed := H.1.2.1
@@ -2924,11 +2963,12 @@ theorem PhsOk.keep {rs rs' : RNState} {s s' : NState} (H : PhsOk rs s)
     (hp : rs'.phs = rs.phs) (hh : rs'.hlb = rs.hlb) (hl : rs'.slent = rs.slent)
     (hle : HsLe (hsOf s) (hsOf s')) (hsn : s'.logst.snap = s.logst.snap)
     (hip : uint.Z s.logst.inprogress ≤ uint.Z s'.logst.inprogress ∨
-      uint.Z s.logst.committed < uint.Z s'.logst.inprogress) : PhsOk rs' s' := by
-  obtain ⟨H1, H2, H3, H4⟩ := H
+      uint.Z s.logst.committed < uint.Z s'.logst.inprogress)
+    (hd : rs'.dur = rs.dur := by first | rfl | assumption) : PhsOk rs' s' := by
+  obtain ⟨H1, H2, H3, H4, H5⟩ := H
   have hc := H1.2.1
   refine ⟨by rw [hp]; exact H1.trans hle, by rw [hh]; exact H2.trans hle, fun hcnd => ?_,
-    fun sid hs hn => ?_⟩
+    fun sid hs hn => ?_, by rw [hd]; exact H5.step hle⟩
   · have hcnd' : SnapCond rs s := by unfold SnapCond at hcnd ⊢; rw [hsn, hl] at hcnd; exact hcnd
     have := H3 hcnd'
     rw [hp]; rcases hip with h | h <;> simp only [hsOf] at hc <;> omega
@@ -2939,11 +2979,12 @@ theorem PhsOk.restore {rs rs' : RNState} {s s' : NState} {x : entryID} (H : PhsO
     (hp : rs'.phs = rs.phs) (hh : rs'.hlb = rs.hlb) (hl : rs'.slent = rs.slent)
     (hle : HsLe (hsOf s) (hsOf s')) (hsn : s'.logst.snap = some x)
     (hx : uint.Z s.logst.committed < uint.Z x.index')
-    (hnl : ∀ l, rs.slent = some l → x ≠ snapId l.snap) : PhsOk rs' s' := by
-  obtain ⟨H1, H2, -, -⟩ := H
+    (hnl : ∀ l, rs.slent = some l → x ≠ snapId l.snap)
+    (hd : rs'.dur = rs.dur := by first | rfl | assumption) : PhsOk rs' s' := by
+  obtain ⟨H1, H2, -, -, H5⟩ := H
   have hc := H1.2.1
   refine ⟨by rw [hp]; exact H1.trans hle, by rw [hh]; exact H2.trans hle, fun hcnd => ?_,
-    fun sid hs _ => ?_⟩
+    fun sid hs _ => ?_, by rw [hd]; exact H5.step hle⟩
   · exfalso
     rcases hcnd with h | ⟨l, h1, h2⟩
     · rw [hsn] at h; cases h
@@ -2954,9 +2995,10 @@ theorem PhsOk.restore {rs rs' : RNState} {s s' : NState} {x : entryID} (H : PhsO
 /-- **A fresh node's**: `prevHardSt`'s record and the lower bound the zero hard state, no snapshot
 pending (`offsetInProgress` past the boundary, `PersistCut`). -/
 theorem PhsOk.zero {rs : RNState} {s : NState} (hp : rs.phs = hsZero) (hh : rs.hlb = hsZero)
-    (hsn : s.logst.snap = none) (hpc : PersistCut s.logst) : PhsOk rs s := by
+    (hsn : s.logst.snap = none) (hpc : PersistCut s.logst)
+    (hd : rs.dur = RaftState.init := by first | rfl | assumption) : PhsOk rs s := by
   refine ⟨by rw [hp]; exact HsLe.zero _, by rw [hh]; exact HsLe.zero _, fun _ => ?_,
-    fun sid hs => by rw [hsn] at hs; cases hs⟩
+    fun sid hs => (by rw [hsn] at hs; cases hs), by rw [hd]; exact DurTVLe.init _ _⟩
   have h1 := (hpc hsn).2.1
   have h2 := uint_Z_nonneg s.logst.prev.index'
   unfold logOffset at h1
@@ -2980,11 +3022,12 @@ the commit index, so above a lent one's. -/
 theorem PhsOk.snapStep {rs rs' : RNState} {s s' : NState} {sv : SnapshotM} {m : MessageM}
     (H : PhsOk rs s) (hp : rs'.phs = rs.phs) (hh : rs'.hlb = rs.hlb) (hl : rs'.slent = rs.slent)
     (hle : HsLe (hsOf s) (hsOf s')) (Hsl : SnapLogStep sv m s s')
-    (hlc : ∀ l, rs.slent = some l → uint.Z l.snap.Metadata'.Index' ≤ uint.Z s.logst.committed) :
+    (hlc : ∀ l, rs.slent = some l → uint.Z l.snap.Metadata'.Index' ≤ uint.Z s.logst.committed)
+    (hd : rs'.dur = rs.dur := by first | rfl | assumption) :
     PhsOk rs' s' := by
   rcases Hsl with ⟨-, hsn, -, hip, -⟩ | ⟨-, -, hsn, -, hc, -⟩
-  · exact H.keep hp hh hl hle hsn (.inl (by rw [hip]; exact Int.le_refl _))
-  · refine H.restore hp hh hl hle hsn hc (fun l h heq => ?_)
+  · exact H.keep hp hh hl hle hsn (.inl (by rw [hip]; exact Int.le_refl _)) hd
+  · refine H.restore hp hh hl hle hsn hc (fun l h heq => ?_) hd
     have := hlc l h
     have : uint.Z (snapId sv).index' = uint.Z (snapId l.snap).index' := by rw [heq]
     simp only [snapId] at this

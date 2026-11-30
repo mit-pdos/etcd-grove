@@ -1239,6 +1239,26 @@ theorem readyEnterAt_crashCut (n : NodeH) (γ : Cluster) (N : Namespace) (id : w
   unfold readyEnterAt raftState nodeCrashTok nodeArm nodeVacant
   exact ApiImpl.readyEnterAtI_crashCut n γ N id st st' ms wp wp' E x q HE Hc Hle
 
+/-- (2026-11-30, #66/#67 S0) **The cut law at a crash, at a point that writes the term and vote**
+(#67's term-first order: the hard state with the `Ready`'s term and vote, and the old commit, written
+before its entries): after the crash of the generation, the durable state moves from the cut at `wp`
+to the point `wp'` the storage kept (`CrashOkTV`: the `Ready`'s term and vote, its snapshot if written,
+part way through its entries), and the id's vacancy comes back (the batch dead, as at `nodeCrash`). The
+`Ready`'s vote is entered there (with the campaign records before it in the batch), not its
+acknowledgements, which were never sent. Only a crash reaches such a point: a client that writes in
+this order enters the batch at the write that completes its entries (`readyEnterAt_live`, the commit
+may lag) and calls no live law in between. -/
+theorem readyEnterAt_crashTV (n : NodeH) (γ : Cluster) (N : Namespace) (id : w64)
+    (st st' : NodeDriverState) (ms : List QMsg) (wp wp' : WritePt) (E : CoPset) (x : CrashNames)
+    (q : Qp) :
+    ↑N ⊆ E → st.CrashOkTV st' wp' → wp.le wp' →
+    ⊢ crashed -∗ nodeCrashTok (GF := GF) γ id x -∗ nodeArm n γ x -∗ nodeRunning n γ N q -∗
+      readyEnterAt n γ N id st st' ms wp -∗ raftState γ id (st.cutState st' wp) ={E}=∗
+      raftState γ id (st.cutState st' wp') ∗ nodeVacant γ id := by
+  intro HE Hc Hle
+  unfold readyEnterAt raftState nodeCrashTok nodeArm nodeVacant
+  exact ApiImpl.readyEnterAtI_crashTV n γ N id st st' ms wp wp' E x q HE Hc Hle
+
 end apiHeap
 
 section api
