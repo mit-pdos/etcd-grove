@@ -705,7 +705,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         wp_apply (wp_setState r γ rc i stCandidate (W32 2) s) $$ [Hst Htok Hsrv] with ⟨Hst, ⟨Hobs, Hldr⟩, Htok⟩
         · iframe; iframe #
           isplitl [Hsrv]
-          · unfold ldrArg; iright; iframe Hsrv; ipureintro; rfl
+          · unfold ldrArg; iright; iframe Hsrv; ipureintro; exact ⟨rfl, rfl⟩
           iapply (obsArg_leader' γ i s).2
           isplitr
           · iframe #

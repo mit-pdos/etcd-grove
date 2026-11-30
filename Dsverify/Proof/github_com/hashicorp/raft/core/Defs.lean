@@ -1749,6 +1749,7 @@ the client at its read (`Raft.State.spec`'s third form). A client that watches n
 (`roleLaw_trivial`). -/
 def roleLaw (γ : GNames) (rc : RCtx GF) (i : SID) : Prop :=
   (∀ (st0 st : w32) (s : SState), (st = stFollower ∨ st = stCandidate ∨ st = stLeader) →
+    (st = stLeader → st0 = stCandidate) →
     (obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rc.hk.elect.role i st0 ∗ rc.hk.elect.ready i ⊢
       |={(⊤ \ ↑stateN) \ ↑durN}=> rc.hk.elect.role i st ∗
         ∃ k : Nat, rc.hk.elect.due i st k ∗ obsDueOk rc false k ∗ ⌜st0 = st → k ≠ 1⌝)) ∧
@@ -1758,7 +1759,7 @@ def roleLaw (γ : GNames) (rc : RCtx GF) (i : SID) : Prop :=
 theorem roleLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = RaftHooks.trivial) :
     roleLaw γ rc i := by
   refine ⟨?_, ?_⟩
-  · intro st0 st s _
+  · intro st0 st s _ _
     rw [h]
     simp only [RaftHooks.trivial]
     iintro -
@@ -1789,8 +1790,8 @@ def obsRole (rc : RCtx GF) (i : SID) (st0 : w32) (b : Bool) (d : GoInterface) : 
 /-- (#68 H2b, helper lc) **What `setState(st)`'s caller lends for the crash state's term view**: a follower or
 candidate nothing; a leader its view of its state `s` (no term step pending, `X.s = s`), so the crash state's role
 quarter goes to `Leader` with `s.term`'s facts (`tvOwn`). -/
-def ldrArg (rc : RCtx GF) (s : SState) (st : w32) : IProp GF :=
-  iprop(⌜st = stFollower ∨ st = stCandidate⌝ ∨ (⌜st = stLeader⌝ ∗ srvV rc s))
+def ldrArg (rc : RCtx GF) (s : SState) (st0 st : w32) : IProp GF :=
+  iprop(⌜st = stFollower ∨ st = stCandidate⌝ ∨ (⌜st = stLeader ∧ st0 = stCandidate⌝ ∗ srvV rc s))
 
 /-- The spec of an observer's filter `fl` for server `i` at `r`: called with a fresh
 `Observation{r, d}` and `obsArg γ i s d` (and the term cell, so it may call `r.CurrentTerm()`),

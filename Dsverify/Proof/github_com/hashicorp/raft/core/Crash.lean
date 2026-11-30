@@ -350,8 +350,9 @@ theorem durCore_role (X : SrvDur) (st0 y : w32) :
   ipureintro; exact Hp
 
 /-- (#68 H2b, helper lc) `setState`'s argument is a role. -/
-theorem ldrArg_valid (s : SState) (st : w32) :
-    ldrArg rc s st ⊢ ldrArg rc s st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
+theorem ldrArg_valid (s : SState) (st0 st : w32) :
+    ldrArg rc s st0 st ⊢ ldrArg rc s st0 st ∗
+      ⌜(st = stFollower ∨ st = stCandidate ∨ st = stLeader) ∧ (st = stLeader → st0 = stCandidate)⌝ := by
   unfold ldrArg
   iintro (%h | ⟨%h, Hs⟩)
   · isplitl []
@@ -360,15 +361,15 @@ theorem ldrArg_valid (s : SState) (st : w32) :
       exact h
     ipureintro
     rcases h with h | h
-    · exact Or.inl h
-    · exact Or.inr (Or.inl h)
+    · refine ⟨Or.inl h, fun hl => ?_⟩; rw [h] at hl; cases hl
+    · refine ⟨Or.inr (Or.inl h), fun hl => ?_⟩; rw [h] at hl; cases hl
   · isplitl [Hs]
     · iright
       iframe Hs
       ipureintro
       exact h
     ipureintro
-    exact Or.inr (Or.inr h)
+    exact ⟨Or.inr (Or.inr h.1), fun _ => h.2⟩
 
 /-- (#68 H2b, helper lc) The whole role excludes any other part of it. -/
 theorem role_one_excl (st a : w32) (q : Qp) :

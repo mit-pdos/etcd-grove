@@ -747,7 +747,7 @@ theorem ant_roleLaw (γ : gprot.GNames) (rc : RCtx GF) (i : SID) (LF : SID → I
     (hLF : ∀ s : SState, obsArg γ rc.hk i s (interface.mkOk RaftState.ty #stLeader) ⊢ LF i) :
     roleLaw γ rc i := by
   refine ⟨?_, ?_⟩
-  · intro st0 st s hst
+  · intro st0 st s hst _
     rw [hrole, hready, hdue]
     iintro ⟨#Harg, -, -⟩
     imodintro

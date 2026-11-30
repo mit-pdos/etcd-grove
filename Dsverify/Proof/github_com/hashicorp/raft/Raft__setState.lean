@@ -52,15 +52,16 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
   ihave %Hrl := isRaft_roleLaw r γ rc i $$ His
   obtain ⟨Hrl1, Hrl2⟩ := Hrl
   ihave #Harg := Harg
-  ihave ⟨Hldr, %hst⟩ := ldrArg_valid rc s st $$ Hldr
+  ihave ⟨Hldr, %hst2⟩ := ldrArg_valid rc s st0 st $$ Hldr
+  obtain ⟨hst, hlc⟩ := hst2
   wp_apply (wp_rsSetState r γ rc i st iprop(ghostVar rc.dur.role (1 : Qp).half.half st ∗
-      ghostVar rc.names.ob (1 : Qp).half true ∗ ldrArg rc s st ∗
+      ghostVar rc.names.ob (1 : Qp).half true ∗ ldrArg rc s st0 st ∗
       ∃ k : Nat, rc.hk.elect.due i st k ∗ obsDueOk rc false k ∗ ⌜st0 = st → k ≠ 1⌝)) $$ [Hst Hldr]
   · iframe #
     isplitr; · ipureintro; exact hst
     iintro %y %X ⟨Hg, Hro, Hob, Hc⟩
     -- a leader's view of its state agrees with the crash state's
-    ihave ⟨Hc, Hldr, %Hag⟩ : durCore γ rc i X ∗ ldrArg rc s st ∗
+    ihave ⟨Hc, Hldr, %Hag⟩ : durCore γ rc i X ∗ ldrArg rc s st0 st ∗
         ⌜st = stLeader → X.s = s ∧ X.tp = none⌝ $$ [Hc Hldr]
     · unfold ldrArg
       icases Hldr with (%h | ⟨%h, Hsv⟩)
@@ -79,7 +80,7 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
     subst hy
     ihave ⟨Hready, Hob, Hw⟩ := cellObs_ready rc i y y $$ [Hob Hw]
     · iframe
-    imod (Hrl1 y st s hst) $$ [Harg Hro Hready] with ⟨Hro, %k, Hdue, #Hk, %hk⟩
+    imod (Hrl1 y st s hst hlc) $$ [Harg Hro Hready] with ⟨Hro, %k, Hdue, #Hk, %hk⟩
     · iframe; iframe #
     imod (ghostVar_update st rc.dur.role y) $$ Hw with Hw
     ihave ⟨Hw1, Hw2⟩ := (ghostVar_split_half rc.dur.role 1 st).1 $$ Hw
