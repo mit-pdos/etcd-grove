@@ -1112,3 +1112,48 @@ has only `σ.rev - σ₀.rev < receiptBound GF`, i.e. `σ.rev + 1 ≤ 2^61`. The
      `σ.rev - σ₀.rev < receiptBound GF` (now `-` at line 211) and `HbD`.
    - `Serve.lean`: update the `Q` texts; drop the conjunct where `ansOk` is taken (items c-e then carry it).
 3. Then (c) `lOut`, (d) `runWatchD.spec`'s post, (e) other/unknown, (f) `Serve.spec`'s post (K10-24's list).
+
+## K10-26 (2026-11-30): item (b), the families' posts, done; (c) blocked on a length bound (found)
+
+**Done (commit `90c0a27b23`, `lean-check -a` 0 errors on `StoreFire`, `StoreRW`, `StoreRead`, `CallD`, `etcd3/Serve`):**
+`StoreFire` imports `etcd3/OutRevsModel`. Internal statements, before → after (none exported; `Serve.spec`,
+`runWatchD.spec` unchanged):
+- `createD_au` COMM: `(contAt … ∗ ansOk c (kStep eD eU x (c.abs σ)).2) ∗ ⌜kvWf c σ ∧ …⌝ ∗ kvSeen c.γh σ` →
+  `(contAt … ∗ ansOk c (kStep …).2 ∗ ⌜OutRevsBelow (2 ^ 61) x (kStep eD eU x (c.abs σ)).2⌝) ∗ ⌜kvWf c σ ∧ …⌝ ∗ kvSeen c.γh σ`
+  (from `outRevsBelow_kStep_post` at `σ' = kvOpStep op σ`, the receipt bound, `HbD`, `kvOpStep_rev_le_succ`).
+- `rwD_cb`: callback's pure pre `⌜l0 <+: … ∧ kvRoom σ⌝` → `⌜l0 <+: … ∧ kvRoom σ ∧ (f σ).rev + 1 ≤ 2 ^ 61⌝`
+  (new internal premise; callers `rwD_au`, `rwD_handCb` discharge it); its `if ok σ || hand σ` branch
+  `contAt … ∗ ansOk …` → `contAt … ∗ ansOk … ∗ ⌜OutRevsBelow (2 ^ 61) x (kStep …).2⌝`.
+- `rwD_au`: the same branch of its `kvOpAu1RW` post, `contAt … ∗ ansOk …` → `… ∗ ⌜OutRevsBelow (2 ^ 61) x (kStep …).2⌝`.
+- `rwD_hand`, `rwD_handCb`, `pendD_handCb`: their callback's pure pre gains `∧ σ.rev + 1 ≤ 2 ^ 61` (`rwD_hand` gives it
+  from `kvPfxP_readAuHTRW`'s `σ.rev - σ₀.rev < receiptBound GF` and `HbD`); `rwD_handCb`'s post `(contAt … ∗ ansOk …)` →
+  `(contAt … ∗ ansOk … ∗ ⌜OutRevsBelow …⌝)`.
+- `createD_k8sAu1D`, `rwD_k8sAuRWD`: the family's `Φ σ`, `contAt … ∗ ansOk c (kStep …).2` → `contAt … ∗ ansOk … ∗ ⌜OutRevsBelow (2 ^ 61) x (kStep …).2⌝`.
+- `getCallD` (def): committed disjunct `(contAt … ∗ ansOk …) ∨ dghostVar γt …` → `(contAt … ∗ ansOk … ∗ ⌜OutRevsBelow (2 ^ 61) x (kStep …).2⌝) ∨ …`
+  (`getD_read_au`: `_post` at `σ' = σ = σc`); `etcd3/Serve.lean`'s `getCallD_take` post likewise; `Serve`'s spelled-out
+  `Q` texts follow, and the conjunct is dropped (`%_Hob`) where `ansOk` is taken, for (f) to use.
+
+**Found, (c) `lOut`: the list items' clause needs `(encItemsL os0).length < 2 ^ 64`.** `OutRevsBelow`'s
+`∀ os, y.Items' = encItemsL os → ∀ o ∈ os, …` quantifies over every `os`, not only `itemOk` ones, so
+`encItemsL_inj` does not apply. The plan that works: (i) `encItemL_prefix_rv` (copy of `Codec.encItemL_prefix`
+with `itemOk` replaced by each encoding's length `< 2^64`: gives `a.RV = b.RV ∧ ra = rb`); (ii) `encItemsL_rvs_eq xs ys
+(h : encItemsL xs = encItemsL ys) (hl : (encItemsL xs).length < 2^64) : xs.map RV = ys.map RV` by induction (the
+second list's head length from `h`'s lengths); (iii) the decoded clause from `decItemRVsL_encItemsL` (same `hl`);
+(iv) each item's revision `sint.nat v.modRev ≤ σ.rev` from `kvWfHist c σc` (`listQD` has it; `σ.store = σ.at σ.rev`;
+`R = listRevL … n ≤ n ≤ σ.rev` on the non-`tooLarge` branch). The open piece is `hl`: a count bound (in-scope
+keys are `wkKeysL`'s, `keysOkP`, but distinctness of `(σ.at r).kvs`' keys is needed; or `kvKeysShort`'s `< 2^41`,
+not in `listQD` now) times each item's size (`encodeWith_length`: `8 + 5·255 + 2^20` from `fitsD` and `valsOkP`,
+`callG.kListL_vals`). Not a false step; not started (context).
+
+### Handoff K10-26 (START HERE)
+
+1. Branch `k12a/2026-11-29`, head `90c0a27b23` + this notes commit. Build of record: fk-lean1 at `90c0a27b23`, the 5
+   `etc/importers.py --leaves` targets of `dist/StoreFire` (`k8s.all.TopLevelRobustness`, `k8s.dist.Results`,
+   `k8s.dist.RunStoreLinked`, `k8s.dist.StoreDoOk`, `k8s.etcd3.Results`): exit 0, 0 errors, 12986 jobs,
+   `/shared/tmp/k10/build-k10-26.log`. Statements of the results unchanged.
+2. Next: (c) the `lOut` lemma by the plan above (decide the count bound first: `keysOkP` + key distinctness, or add
+   `kvKeysShort` to `listQD`'s pure facts from `kInvD`); then (d) `runWatchD.spec`'s post, (e) other/unknown
+   (`otherL`, `tooLargeL`: `outRevsBelow_of_fields`), (f) `Serve.spec`'s post: write `2 ^ 61` there (the Spec already
+   imports `etcd3.Calls`, where `OutRevsBelow` is; `storeRevBound` would need a move) — decided, not yet done. In
+   `Serve.lean`: `Φt` gains `⌜OutRevsBelow (2 ^ 61) x y⌝ -∗`, `hfin`'s disjunct carries it (the four `%_Hob`).
+3. No premise or exported statement changed; no axiom, sorry or trusted text.
