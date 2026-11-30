@@ -930,3 +930,44 @@ START HERE (next agent):
   so `Hunk` = `srvAnsOk_unk`, `Hsrv` = id). Then (b) `sN` in `StoreShares.lean` (plan (b): its store pieces now
   include what `serveOk` needs from `Serve.spec`: `kvPfxHP`, `kInvD`, `monoListLbOwn`, `pendCtxD`, the feature
   gates per machine), then (c) `StoreNode.wp_proof` (WIP under /shared/tmp/k12/; commit only sorry-free).
+
+### K12b-12 (2026-11-30): `sN` defined; `kubernetes.New`'s post strengthened; `StoreNode.wp_proof` not started (context budget)
+
+START HERE (next agent):
+- **Committed** (branch `k12a/2026-11-29`): `5deacbbc44` `dist/StoreNodeShares.lean` (defs tier, new module: `sN` needs
+  `storeInOk` from `StoreFar`, which imports `StoreShares`): `storeSvcAt γ γl γp g0 c0` (= `storeSvc (storeUpdD … (fun x o =>
+  ∃ oc, srvAnsOk c0 g0 x oc o) (storeInOk c0 g0) (srvAnsOk c0 g0))`) and **`sN w a addrsL epsL`** = `□ ∃ π ρ Γ γ γl γp g0 kc0
+  cl0 K0 mt0 lt0 γh γs γsh σ₀ l0`, `⌜Γ.auth = false ∧ plainEndpoints epsL ∧ threadBound GF ≤ 2^30-1 ∧ uint.nat g0.st.rv ≤
+  g0.hist.length⌝ ∗ membersAt epsL Γ ∗ kInvD γ (storeCfgK kc0 cl0 K0 mt0 lt0 γh) g0 γs γsh σ₀ ∗ kvPfxHP Γ.kv regP γs (fun _ =>
+  True) γsh σ₀ ∗ monoListLbOwn γsh l0 ∗ ∀ c ad, ⌜c % sint.nat w.apiservers = sint.nat a ∧ addrsL[c]? = some ad⌝ → svcAddr
+  (storeSvcAt … (storeCfgK kc0 … γh)).toRSvc ad`; `sN_persistent`. `ce7cc5c650`: `kubernetes.New.spec`'s post gains `clientF cl
+  go!"cfg" ↦□ cfg` (`clientv3.New`'s; needed for `clientNoProxy`, which `cmpClient_of_new` takes); its proof and users
+  (`etcd3/startCluster`, `etcd3/Main`) check (`lc.sh -a`).
+- **Forms decided** (no exported/top-level text): `sN` drops plan (b)'s `pendCtxD` and `mapCtx` (the far op's `storeUpdD`
+  carries `pendCtxD`; `remote.Serve` takes no `mapCtx`) and `ρ.bud = none` (only `Do` needs it): a weaker share, easier for
+  S8. `okS := fun _ => True`; `γk := Γ.kv` (the machine's `K := distEtcd (rotateL epsL a) V Γ` has `kvs = [Γ.kv]`). The
+  orchestrator's `c0` is `storeCfgK kc0 cl0 K0 mt0 lt0 γh` so that `storeCfgK_with` (rfl) + `kInvD_cfgWith` move `kInvD` to
+  the machine's `storeCfgK kc cl K mt lt γh` (`NewStoreOnly` at sN's `γh`). `kubernetes.New.spec`: stronger post of a proved
+  internal spec. `StoreNode.spec` unchanged.
+- **Next, `StoreNode.wp_proof`** (WIP none yet; new `Proof/.../k8s/dist/StoreNode.lean`, pattern `CompactorNode.lean`):
+  1. Two small callee specs+proofs first (one triple per function): `Spec/.../k8s/dist/holdForever.lean` (copy of putgetk's:
+     `{{True}} holdForever #() {{RET #(); False}}`, proof over `time.Sleep`) and `Spec/.../k8s/dist/newKubeClient.lean`:
+     `∀ eps epsL V, threadBound ≤ 2^30 → plainEndpoints epsL → {{ isPkgInit dist ∗ levelTok 0 ∗ eps ↦*□ epsL }} … {{ kc,
+     RET #kc; levelTok 0 ∗ ∃ cl, kc ↦□ Client.mk cl (mkOk *Client #kc) ∗ isNewClient cl epsL V ∗ clientNoProxy cl }}`;
+     proof = `ConnectRetry`'s loop + `etcdstart/NewClients`'s `WithNoProxy`/`noProxyOptsAt` steps over `kubernetes.New.spec`
+     (`clientAuthPre_anon`, `NewNop`, `Sleep`).
+  2. `StoreNode.wp_proof` hypotheses: `hV : Nonempty (client.WEnv GF)`, `hRot`, `wp_newKubeClient`, `wp_NewStoreOnly`,
+     `wp_Serve_k8s : k8s_etcd3.Serve.spec`, `wp_StoreCodec`, `wp_Serve : ∀ [π] [ρ], remote.Serve.spec (I := Input) (O := SOut)`,
+     `wp_storeClients`, `wp_holdForever`, `wp_compacted`, `hl : distEtcd_laws.law`, `wp_Watch`, `wp_ErrAny`, `hAs`,
+     `storageErrTyOk`. Steps: unfold `sN`; `Rotate` → `newKubeClient` (rotated `plainEndpoints`/`membersAt_rotateL`) →
+     `cmpClient_of_new` (k8sClient, `clientWatchOk cl Γ.kv`) and `client_ctx_field` → `NewStoreOnly` (γh := sN's): `ok =
+     false` returns; else `storeWatchOk` from its `□ ∀ γk` at `Γ.kv`; `Serve.spec` at `storeCfgK kc cl K mt lt γh` gives
+     `serveOk γ sp (cfgWith c0 kc cl K mt lt) g0` (rewrite `kInvD_cfgWith`); the loop `c < storeClients` (invariant: `c ≤
+     storeClients`, `threadTok` kept); in the `c % A = a` branch get `svcAddr` from sN (word: Go `smod` on non-negative ints =
+     Nat `%`), `StoreCodec` at `storeSvcAt …` (`doCodecOk` ⊢ `wireOk`), fork by `wp_fork_tok_body` (gives `threadTok`;
+     `wp_fork_level0` gives only `levelTok 0`), `remote.Serve` with `tok := fun _ => threadTok` and `svcOp` from `storeServe_op`
+     after the closure's `TypeAssert Input` (`ivAt` ⇒ `x = mkOk Input #i`) and `Convert Output any` (`Hunk`/`Hsrv` not needed
+     at the far side); after the loop `holdForever` (post `False`).
+- **Builds**: fk-lean1, the leaves of the two commits (`etc/importers.py --leaves`, 8 targets incl. `k8s.all.TopLevelRobustness`): 13025 jobs, exit 0 (log `/shared/tmp/k12/build-k12b12.log`).
+- **S8 must supply** (so far): `sN` per machine (`kInvD` allocated with its `2^61` bound; `svcAddr` of `storeSvcAt` per
+  address, the same `γ γl γp g0 c0` as the orchestrator's `storeDoOk`), and Link entries for the new callees.
