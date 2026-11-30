@@ -199,7 +199,7 @@ theorem getD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HS
   have Hcm := callN_cb
   have HE := drvED_cb_call
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hc, #Hpr⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, #Hc, #Hpr⟩
   iapply (kvPfxP_readAuHG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0)
   isplitl []
   · iexact Hpfx
@@ -354,7 +354,7 @@ theorem listD_read_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : H
   have Hcm := callN_cb
   have HE := drvED_cb_call
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hc, #Hpr⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, #Hc, #Hpr⟩
   iapply (kvPfxP_readAuHG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0)
   isplitl []
   · iexact Hpfx

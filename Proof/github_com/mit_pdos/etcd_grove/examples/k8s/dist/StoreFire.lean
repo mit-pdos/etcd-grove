@@ -233,7 +233,7 @@ theorem createD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt)
         COMM iprop((contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2) ∗
           ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ) }> := by
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0, Hr1, HU⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, Hr1, HU⟩
   iapply (kvPfxP_au1HG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
     (kvOpStep op) hloc hokS (etcd_authlease.kvOpStep_rev_le_succ op))
   isplitl []
@@ -351,7 +351,7 @@ theorem pendD_au1 (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) 
       <{ etcdKV γk (kvOpStep op σ) ∗ ⌜kvRoom σ⌝,
         COMM iprop(True ∗ ⌜kvWf c σ ∧ σ.rev + 2 < 2 ^ 63⌝ ∗ kvSeen c.γh σ) }> := by
   unfold kInvD drvDInvN kInvDBody
-  iintro ⟨#Hpfx, #Hinv, #Hl0, Hr1, Htok⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, Hr1, Htok⟩
   iapply (kvPfxP_au1HG γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
     (kvOpStep op) hloc hokS (etcd_authlease.kvOpStep_rev_le_succ op))
   isplitl []
@@ -410,6 +410,7 @@ theorem writeD_err_commit (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs �
   have HE := drvED_mask_top
   iintro ⟨#Hinv, HU⟩
   iunfold kInvD at Hinv
+  icases Hinv with ⟨#Hinv, %HbD⟩
   iinv Hinv with >Hi Hclose
   iunfold kInvDBody at Hi
   icases Hi with ⟨%v, Hg, HV⟩
@@ -454,6 +455,7 @@ theorem readD_err_commit (γ : KNames) (c : StoreCfg GF DObj) (g0 : HSt) (γs γ
   have HE := drvED_mask_top
   iintro ⟨#Hinv, HU⟩
   iunfold kInvD at Hinv
+  icases Hinv with ⟨#Hinv, %HbD⟩
   iinv Hinv with >Hi Hclose
   iunfold kInvDBody at Hi
   icases Hi with ⟨%v, Hg, HV⟩

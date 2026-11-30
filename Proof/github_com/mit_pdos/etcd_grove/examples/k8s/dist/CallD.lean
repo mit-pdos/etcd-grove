@@ -226,7 +226,7 @@ theorem rwD_hand (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (
           (monoListAuthOwn γsh 1 σ.changes ∗ kInvDV γ c g0 γsh σ₀ (etcd_dist.pfxVH regP σ) ∗ Φ σ ∗ rdFacts c σ)) ⊢
     rwHandAu γk c step W Φ := by
   unfold kInvD drvDInvN kInvDBody rwHandAu
-  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hh⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, #Hh⟩
   iapply (kvPfxP_readAuHTRW γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
     (fun b σ => if b then iprop(W ∗ ⌜kvWf c σ → step (c.abs σ) = c.abs σ⌝) else iprop(True))
     (fun b σ => iprop(rdFacts c σ ∗ (if b then Φ σ else iprop(True)))))

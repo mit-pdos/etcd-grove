@@ -212,7 +212,7 @@ theorem rwD_au (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (γ
           contAt g0 x (kStep eD eU x (c.abs σ)).2 Φ ∗ ansOk c (kStep eD eU x (c.abs σ)).2
         else dghostVar γt (DFrac.own 1) () ∗ ⧗ 1) ∗ rdFacts c σ ∗ ⌜A σ⌝))) := by
   unfold kInvD drvDInvN kInvDBody kvOpAu1RW
-  iintro ⟨#Hpfx, #Hinv, #Hl0, #Hc, #HA⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, #Hc, #HA⟩
   iintro !> ⟨Htok, Hr1⟩
   iapply (kvPfxP_au1HRW γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
     (kvOpStep op) hloc hokS (etcd_authlease.kvOpStep_rev_le_succ op))
@@ -361,7 +361,7 @@ theorem pendD_rw (γ : KNames) (c : StoreCfg GF DObj) (hc : CfgD c) (g0 : HSt) (
       kvOpAu1RW γk op (fun σ => iprop(
         (if ok σ || hand σ then iprop(True) else pendTok γ n x ∗ ⧗ 1) ∗ rdFacts c σ ∗ ⌜A σ⌝))) := by
   unfold kInvD drvDInvN kInvDBody kvOpAu1RW
-  iintro ⟨#Hpfx, #Hinv, #Hl0, #HA⟩
+  iintro ⟨#Hpfx, ⟨#Hinv, %HbD⟩, #Hl0, #HA⟩
   iintro !> ⟨Htok, Hr1⟩
   iapply (kvPfxP_au1HRW γk regP γs okS γsh σ₀ "k8s" (by decide) (kInvDV γ c g0 γsh σ₀) l0
     (kvOpStep op) hloc hokS (etcd_authlease.kvOpStep_rev_le_succ op))
