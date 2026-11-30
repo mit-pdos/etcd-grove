@@ -78,7 +78,7 @@ theorem setupNode.wp_proof
     (fun h => by rw [Hsnz] at h; have h2 := Hmx (by intro hn; rw [hn] at h; cases h); word)
     A1 S3 A2 A3 A4 A5 S6 A7 HAR (.inl Hhs)
     (.inl P10) A8 A9 A10
-    (fun _ => ⟨Hhs, S1, S2, Q1, Q2, Q3, Q4, Q5⟩) Ht0
+    (fun _ => ⟨Hhs, S1, S2, Q1, Q2, Q3, Q4, Q5⟩) (by unfold raisedTerm; split <;> omega)
     $$ [Hc HR Hcs]
     as %rn %err ⟨⟨#Hnscap, HR'⟩, #Hnc, %s, %r, Hfresh, %Herr, %Hsn2, Hcap⟩
   · iframe Hc Hlg HR Hcs
