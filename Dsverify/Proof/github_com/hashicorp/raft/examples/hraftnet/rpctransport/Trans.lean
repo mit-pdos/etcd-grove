@@ -46,7 +46,7 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 /-- The transport's mutex holds the heartbeat handler: none (`nil`), or one with the contract
 `hbHandler γ i`. -/
 def hbInv (γ : GNames) (i : SID) (t : Loc) : IProp GF :=
-  iprop(∃ f : GoFunc, t.[Transport, go!"hb"] ↦ f ∗ (⌜f = func.nil⌝ ∨ hbHandler γ i f))
+  iprop(∃ f : GoFunc, t.[Transport, go!"hb"] ↦ f ∗ (⌜f = func.nil⌝ ∨ hbHandler γ (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial i) i f))
 
 /-- The net/rpc address `na` of the rpc world `W` serves raft address `a`'s receiver: its `RaftRPC`
 service's spec `S` accepts every deposit of `raftSvc γ snapP a` (persistent). `S` is `raftSvc γ snapP a`
@@ -90,7 +90,7 @@ def isTrans (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (i : 
     "#Hlocal" ∷ t.[Transport, go!"local"] ↦□ (i : GoString) ∗
     "#Htimeout" ∷ t.[Transport, go!"timeout"] ↦□ d ∗
     "#Hconsumer" ∷ t.[Transport, go!"consumer"] ↦□ ch ∗
-    "#Hrpc" ∷ isRpcChan γ RaftHooks.trivial snapP i ch ∗
+    "#Hrpc" ∷ isRpcChan γ (raftAnn RaftHooks.trivial i) snapP i ch ∗
     "#Hpeers" ∷ t.[Transport, go!"peers"] ↦□ pm ∗
     "#Hpm" ∷ pm ↦$□ P ∗
     "#HP" ∷ ([∗map] a ↦ p ∈ P, peerOk γ snapP W a p) ∗

@@ -97,6 +97,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     #Hlchan, Hlown, %Hcap⟩
   unfold isRpcP
   icases HrpcP with ⟨%p, %rq, %snd, %T, %x, %stx, %b, %rd, %γc, %Hrv, Hp, Hreq, Hstream, Hann, #Hbag⟩
+  iunfold raftAnn at Hann
   iunfold reqAnn at Hann
   icases Hann with ⟨#HannT, Hannq, Hannf⟩
   obtain ⟨Hrv1, Hrv2⟩ := Hrv
@@ -163,10 +164,13 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
       iexists rsp
       isplitr
       · ipureintro; exact ⟨rfl, rfl⟩
+      unfold isRespQ
       iexists _
       iframe Hrsp
-      iapply snapProof.isResp_intro γ _ rfl
-      iapply termOk_of_termLb γ i _ s.term (by word) $$ [$Hvi $Htlb0]
+      isplitl
+      · iapply snapProof.isResp_intro γ _ rfl
+        iapply termOk_of_termLb γ i _ s.term (by word) $$ [$Hvi $Htlb0]
+      · simp only [raftAnn]; itrivial
     iapply HΦ
     iexists s, st
     iframe Htok
@@ -274,9 +278,12 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
       iexists rsp
       isplitr
       · ipureintro; exact ⟨rfl, rfl⟩
+      unfold isRespQ
       iexists _
       iframe Hrsp
-      iapply snapProof.isResp_intro γ { rv with Success' := true } Hrv.1 $$ Hrvt
+      isplitl
+      · iapply snapProof.isResp_intro γ { rv with Success' := true } Hrv.1 $$ Hrvt
+      · simp only [raftAnn]; itrivial
     iapply HΦ
     iexists { s with term := T }, st1
     iframe Htok
@@ -958,9 +965,12 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
       iexists rsp
       isplitr
       · ipureintro; exact ⟨rfl, rfl⟩
+      unfold isRespQ
       iexists _
       iframe Hrsp
-      iapply snapProof.isResp_intro γ { rv with Success' := true } Hrv.1 $$ Hrvt
+      isplitl
+      · iapply snapProof.isResp_intro γ { rv with Success' := true } Hrv.1 $$ Hrvt
+      · simp only [raftAnn]; itrivial
     iapply HΦ
     iexists s', st1
     iframe Htok

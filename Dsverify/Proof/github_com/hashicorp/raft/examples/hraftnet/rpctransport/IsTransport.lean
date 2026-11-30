@@ -45,7 +45,7 @@ variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 theorem isTrans_consumer (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (i : SID)
     (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) :
     isTrans (GF := GF) t γ snapP i W C ⊢
-      ∃ ch, t.[Transport, go!"consumer"] ↦□ ch ∗ isRpcChan γ RaftHooks.trivial snapP i ch := by
+      ∃ ch, t.[Transport, go!"consumer"] ↦□ ch ∗ isRpcChan γ (raftAnn RaftHooks.trivial i) snapP i ch := by
   iintro #Ht
   unfold isTrans
   iNamed Ht
