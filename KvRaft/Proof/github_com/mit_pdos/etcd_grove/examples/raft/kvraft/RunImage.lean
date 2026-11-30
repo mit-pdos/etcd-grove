@@ -74,7 +74,7 @@ split `Ready`, with the hard state before it, and the cut states, `RaftState.cut
 the stored commit index may be below the log's start). -/
 theorem img_next_ok (M : StorFile) (S : RaftState) (hi : HardStateM) (t v c : w64) (es : List EntryM)
     (k : Nat)
-    (Hh : StorageHolds S (kdContents (some M))) (Hok : KdFileOk M)
+    (Hh : StorageHoldsTV S (kdContents (some M))) (Hok : KdFileOk M)
     (Htv : hi.Term' = t ∧ hi.Vote' = v) (Hhic : uint.nat hi.Commit' ≤ uint.nat c)
     (Hpc : uint.nat M.prev ≤ uint.nat c)
     (Hsm : uint.nat M.snap.Metadata'.Index' ≤ max (uint.nat M.prev) (uint.nat hi.Commit'))
@@ -86,7 +86,7 @@ theorem img_next_ok (M : StorFile) (S : RaftState) (hi : HardStateM) (t v c : w6
     (Gk : es ≠ [] → uint.nat M.prev < k)
     (Gsk : es ≠ [] → uint.nat M.snap.Metadata'.Index' < k) :
     KdFileOk (imgAppend (imgSetHardState M hi) k es) ∧
-      StorageHolds (S.next t v c none es)
+      StorageHoldsTV (S.next t v c none es)
         (kdContents (some (imgAppend (imgSetHardState M hi) k es))) := by
   obtain ⟨⟨Hsw, Hew, Hel⟩, Hp61, Hlen, Hidxm, Hps, Hsl, Hsp7, Hcl, Htie⟩ := Hok
   obtain ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9⟩ := Hh
@@ -133,7 +133,7 @@ theorem img_next_ok (M : StorFile) (S : RaftState) (hi : HardStateM) (t v c : w6
     · simp only [imgSetHardState]; exact Hsm
     · simp only [imgSetHardState]; wd
     · simp only [imgSetHardState]
-      simp only [StorageHolds, kdContents, StorContents.b, StorContents.commit]
+      simp only [StorageHoldsTV, kdContents, StorContents.b, StorContents.commit]
       refine ⟨H1, ?_, ?_, ?_, ?_, ?_, ?_, Hsnap8, H9⟩
       · rw [Hn]; exact H2
       · unfold RaftState.entsFrom at H3 ⊢; rw [Hn]; exact H3
@@ -187,7 +187,7 @@ theorem img_next_ok (M : StorFile) (S : RaftState) (hi : HardStateM) (t v c : w6
       · rw [if_neg hsp, if_neg hsp,
           List.getElem?_append_left (by rw [Htl]; simp only at hsp ⊢; omega),
           List.getElem?_take_of_lt (by simp only at hsp ⊢; omega)]
-    · simp only [StorageHolds, kdContents, StorContents.b, StorContents.commit]
+    · simp only [StorageHoldsTV, kdContents, StorContents.b, StorContents.commit]
       refine ⟨H1, ?_, ?_, ?_, ?_, ?_, ?_, Hsnap8, H9⟩
       · -- the term at the image's start: `S`'s, below the batch
         rw [Hn]
@@ -242,7 +242,7 @@ theorem img_next_snap_ok (M : StorFile) (S : RaftState) (hi : HardStateM) (t v c
     (G8 : uint.nat c ≤ (S.next t v c (some sv) es).last) :
     KdFileOk (imgAppend (imgSetHardState (imgApplySnapshot M sv) hi)
         (uint.nat sv.Metadata'.Index' + 1) es) ∧
-      StorageHolds (S.next t v c (some sv) es)
+      StorageHoldsTV (S.next t v c (some sv) es)
         (kdContents (some (imgAppend (imgSetHardState (imgApplySnapshot M sv) hi)
           (uint.nat sv.Metadata'.Index' + 1) es))) := by
   have Hi0 : sv.Metadata'.Index' ≠ W64 0 := by intro h; rw [h] at Hpos; word
@@ -281,7 +281,7 @@ theorem img_next_snap_ok (M : StorFile) (S : RaftState) (hi : HardStateM) (t v c
     ⟨fun h => by simp only at h; rw [h] at Hpos; word,
       by unfold imgTermAt; simp only; rw [if_pos (Nat.le_refl _)]⟩⟩, ?_⟩
   · intro j e he; simp only at he ⊢; exact Hidx j e he
-  · simp only [StorageHolds, kdContents, StorContents.b, StorContents.commit, Hi0, ↓reduceIte, HnB, HnE]
+  · simp only [StorageHoldsTV, kdContents, StorContents.b, StorContents.commit, Hi0, ↓reduceIte, HnB, HnE]
     refine ⟨by word, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
     · unfold plogTermAt; rw [if_neg (by word), if_pos rfl]
     · unfold RaftState.entsFrom; rw [HnE, HnB]; simp
@@ -293,7 +293,7 @@ theorem img_next_snap_ok (M : StorFile) (S : RaftState) (hi : HardStateM) (t v c
     · intro h; exact absurd rfl h
 
 /-- The image's log ends where the durable state's does. -/
-theorem holds_last (S : RaftState) (M : StorFile) (Hh : StorageHolds S (kdContents (some M))) :
+theorem holds_last (S : RaftState) (M : StorFile) (Hh : StorageHoldsTV S (kdContents (some M))) :
     uint.nat M.prev + M.ents.length = S.last := by
   obtain ⟨H1, H2, H3, -⟩ := Hh
   simp only [kdContents, StorContents.b] at H1 H2 H3
@@ -342,7 +342,7 @@ theorem imgAppend_take (I : StorFile) (k : Nat) (es : List EntryM) (n : Nat)
 /-- **The image's entries past the old frozen bound are the delivered log's** (the image holds the
 batch's durable state, whose entries there are the delivered ones). -/
 theorem img_frozen_facts (M3 : StorFile) (S' : RaftState) (D' : List LogEntry) (p Dlen fz0 : Nat)
-    (Hh3 : StorageHolds S' (kdContents (some M3))) (Hprev : uint.nat M3.prev = p)
+    (Hh3 : StorageHoldsTV S' (kdContents (some M3))) (Hprev : uint.nat M3.prev = p)
     (Hfz0 : Dlen ≤ fz0) (Hpf : p ≤ fz0)
     (HD' : ∀ i, Dlen < i → i ≤ D'.length → ∃ x, D'[i - 1]? = some x ∧
       S'.ents[i - 1 - uint.nat S'.base.index']? = some (x.toEntryM (W64 i))) :

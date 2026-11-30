@@ -276,8 +276,8 @@ theorem kvGen_crash (γ : KdNames) (vs : List w64) (id : w64) (fl : KdFileNames)
   ipureintro; exact hD'
 
 /-- No file holds what a node at the initial state holds (kvdurable's `kdEmpty_holds`). -/
-theorem kvEmpty_holds : StorageHolds RaftState.init (kdContents none) := by
-  unfold StorageHolds
+theorem kvEmpty_holds : StorageHoldsTV RaftState.init (kdContents none) := by
+  unfold StorageHoldsTV
   refine ⟨Int.le_refl _, ?_, ?_, rfl, rfl, ?_, ?_, ?_, ?_⟩
   · simp [plogTermAt, RaftState.init, kdContents, kdEmpty]
   · rfl
