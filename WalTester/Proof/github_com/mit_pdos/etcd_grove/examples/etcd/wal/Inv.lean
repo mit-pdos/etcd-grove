@@ -191,6 +191,33 @@ theorem tRelI_checkWf (area : GoString) (o : TOracle) (od : Option WalDur) (hcr 
   iintro ⟨%d, %c, %h, -, -⟩
   ipureintro; exact h.2.2.2
 
+/-- (R3-38) A well-formed oracle with a candidate has the encoding's shape. -/
+theorem tOrShape_of_checkWf {o : TOracle} (hw : tCheckWf o) {c : TCand} (hc : c ∈ o.cands) :
+    tOrShape o := by
+  refine ⟨fun cd hcd op hop => ?_, fun op hop => ?_⟩
+  · exact fun hd => (((hw.2 cd hcd).1 op (List.mem_append_left _ hop)).1 hd).1
+  · exact fun hd => (((hw.2 c hc).1 op (List.mem_append_right _ hop)).1 hd).1
+
+/-- (R3-38) The fresh oracle up to its opens has the encoding's shape. -/
+theorem tOrShape_of_pre {o : TOracle} (hp : tPre o) : tOrShape o := by
+  have hs : o.since = [] := by have := congrArg TOracle.since hp; simpa [tFreshOracle] using this
+  refine ⟨fun cd hcd op hop => ?_, fun op hop => ?_⟩
+  · rw [tPre_cands hp] at hcd
+    simp only [List.mem_singleton] at hcd
+    subst hcd; simp [tCand0] at hop
+  · rw [hs] at hop; simp at hop
+
+open Iris.ProofMode in
+/-- (R3-38) **An oracle the invariant relates has the encoding's shape** (`decodeOracle`'s premise). -/
+theorem tRelI_shape (area : GoString) (o : TOracle) (od : Option WalDur) :
+    tRelI (W := W) (GF := GF) area o od ⊢ ⌜tOrShape o⌝ := by
+  unfold tRelI
+  split
+  · iintro ⟨%d, %c, %h, -, -⟩
+    ipureintro; exact tOrShape_of_checkWf h.2.2.2 h.2.1
+  · iintro %h
+    ipureintro; exact tOrShape_of_pre h.1
+
 /-- **What the restart takes of the WAL side, for the member's candidate `cd`** (`restartRead`'s and
 `restart`'s premise, B1 of the tenth session): after `Create` returned, `cd`'s mark synced and the WAL
 named (`tRelI`'s facts); before, the oracle fresh up to its opens (`Boot`'s restart from an oracle stored

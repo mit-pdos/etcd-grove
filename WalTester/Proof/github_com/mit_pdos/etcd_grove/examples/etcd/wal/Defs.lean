@@ -359,6 +359,12 @@ def tOpWf (o : TOp) : Prop :=
 /-- Every operation of `h` is well formed. -/
 def tHistWf (h : List TOp) : Prop := ∀ o ∈ h, tOpWf o
 
+/-- (R3-38) **The oracle's operations have the encoding's shape**: no drop record is also a snapshot
+record (the encoding's tag says one of the three; `decoder.ops`'s premise). -/
+def tOrShape (o : TOracle) : Prop :=
+  (∀ c ∈ o.cands, ∀ op ∈ c.h, op.drop = true → op.snap = false) ∧
+    (∀ op ∈ o.since, op.drop = true → op.snap = false)
+
 /-! ## The relation between the oracle and the WAL -/
 
 /-- Candidate `c`'s history (`c.h ++ since`). -/

@@ -45,7 +45,7 @@ theorem decodeOracle.wp_proof (wp_u64 : decoder.u64.spec (GF := GF) (hG := hG))
     (wp_hs : decoder.hs.spec (GF := GF) (hG := hG))
     (wp_ops : decoder.ops.spec (GF := GF) (hG := hG)) :
     decodeOracle.spec (GF := GF) (hG := hG) := by
-  intro o hsmall
+  intro o hsmall hshape
   wp_start
   wp_auto
   wp_apply wp_string_to_bytes as %bsl ⟨Hbs, -⟩
@@ -112,7 +112,7 @@ theorem decodeOracle.wp_proof (wp_u64 : decoder.u64.spec (GF := GF) (hG := hG))
     simp only [decide_true, ↓reduceIte]
     wp_auto
     ihave Hd := Hclose $$ Hd
-    wp_apply wp_ops _ _ k' cd.h _ g1 $$ Hd as %hs ⟨#Hops, -, Hd⟩
+    wp_apply wp_ops _ _ k' cd.h _ g1 (hshape.1 cd (List.mem_of_getElem? Hcd)) $$ Hd as %hs ⟨#Hops, -, Hd⟩
     wp_apply wp_u64 _ _ _ _ _ g2 $$ Hd as Hd
     wp_apply wp_u64 _ _ _ _ _ g3 $$ Hd as Hd
     ihave #Hcr : candRep (cand.mk hs cd.unl cd.pur) cd $$ []
@@ -149,7 +149,7 @@ theorem decodeOracle.wp_proof (wp_u64 : decoder.u64.spec (GF := GF) (hG := hG))
         (o.opens.drop (uint.nat (W64 0))).flatMap tU64 ++ [] := by
       rw [F4, List.append_nil]; rfl
     have hol := flat_len_bound _ _ o.opens tU64 [] (fun x => by rw [tU64_length]; exact Nat.le_refl _) F4' hsmall
-    wp_apply wp_ops _ _ k' o.since _ F0 $$ Hd as %hsn ⟨#Hsn, Hsncap, Hd⟩
+    wp_apply wp_ops _ _ k' o.since _ F0 hshape.2 $$ Hd as %hsn ⟨#Hsn, Hsncap, Hd⟩
     wp_apply wp_u64 _ _ _ _ _ F1 $$ Hd as Hd
     wp_apply wp_hs _ _ _ _ _ F2 $$ Hd as Hd
     wp_apply wp_u64 _ _ _ _ _ F3 $$ Hd as Hd
