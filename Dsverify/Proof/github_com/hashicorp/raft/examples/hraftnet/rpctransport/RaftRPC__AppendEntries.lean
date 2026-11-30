@@ -125,7 +125,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
       ipureintro; rfl
   subst Herr Hres
   unfold github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.aeRespQ
-  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv, HA, -⟩)
+  icases HQ with (#Heok | ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, Hrv, HA, #Hfl⟩)
   · iunfold github_com.hashicorp.raft.errOk at Heok
     icases Heok with ⟨%x, %Hx, #HE⟩
     rw [Hx]
@@ -150,7 +150,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
       · iapply ownSlice_nil
     · isplitl
       · ileft; ipureintro; rfl
+      isplitl
       · unfold wAnn; ileft; ipureintro; rfl
+      · iapply aeFailW_failed; rfl
   · rw [Hen, Hrq]
     wp_auto
     iunfold github_com.hashicorp.raft.aeResp at Hrv
@@ -177,7 +179,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
         iframe Hterm Hg
         ipureintro
         exact ⟨snd', Hpv3, rfl, rfl⟩
+      isplitl [HA]
       · unfold wAnn; iright; iexact HA
+      · iapply aeFail_W γ (wa i).ns rp _ i T prev _ rfl rfl rfl $$ Hfl
 
 end proof
 

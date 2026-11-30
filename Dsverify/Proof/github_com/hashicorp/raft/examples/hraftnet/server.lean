@@ -479,6 +479,10 @@ theorem server.wp_proof
     wp_SStoreConfiguration (K.γs n) RaftHooks.trivial (K.fcs n) alb (sidOf (W64 (j : Int))) fsm
     (monoNatLbOwn (GF := GF) dn.ci) $$ []
   · iframe #
+  ihave #HT := HT $$ %(github_com.hashicorp.raft.cidxProv (K.γs n)
+    { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
+      respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn }
+    (sidOf (W64 (j : Int))))
   wp_apply (wp_NewRaft hTB cp c _ ⟨_, #logs⟩ ⟨_, #stb⟩ ⟨_, #snp⟩ _ rpcCh (K.γs n) (sidOf (W64 (j : Int)))
       { (⟨inmemLogs γs1, ownSS, snapP (K.γs n) (K.fcs n), kvView γs2, fsmOwn alb,
       respP (K.γs n) (K.fcs n) alb, nm0, dn0, false, false, RaftHooks.trivial⟩ : RCtx GF) with dur := dn } _ (freshDur (K.γs n).cv (K.γs n).g (sidOf (W64 (j : Int))) sst) t)
