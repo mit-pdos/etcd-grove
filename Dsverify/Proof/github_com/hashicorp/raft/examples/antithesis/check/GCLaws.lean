@@ -5,6 +5,7 @@ module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.StateLaws
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.EvalLaws
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Within.Raft
 
 @[expose] public section
 
@@ -94,6 +95,12 @@ theorem gcl_fold_step {α : Type} {xs : List α} {f : α → EvalM Bool} {k : Na
 theorem gcl_fold_end {α : Type} {xs : List α} {g : List α → α → EvalM (List α)} {acc r : List α}
     (H : (xs.drop xs.length).foldlM g acc = .ok r) : acc = r := by
   rw [List.drop_length] at H; simpa using H
+
+/-- A state within budget: one more than a term is an `int` (`CurrentTerm[k]+1`). -/
+theorem gcl_ct_lt {s : State} (h : s.Bounded) (k : Nat) : s.currentTerm[k]! < 2 ^ 63 - 1 ∧ -2 ^ 63 ≤ s.currentTerm[k]! := by
+  obtain ⟨b, hb, hs⟩ := h
+  have := (WOps.ct_in hs k).lt hb
+  omega
 
 end proof
 
