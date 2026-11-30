@@ -5,6 +5,8 @@ Helper lemmas of `k8s_start` (`Start.lean`), each one allocation step of the sha
 
 - `pfx3_apart`, `pfx3_alloc`: the three prefixes `regP` (the store's, no discipline), `cwP` (the compactor
   writer's, `okW`) and `cmpP` (the compactors', `okC`), by `kvPfxP_alloc` at the boot state;
+- `seed_alloc`: the seed invariant and the two seed puts' AUs (`storeOrchShare`'s), by `seedW_init`,
+  `seedInv_alloc`, `seedAU`;
 - `cmpShares_alloc`: from `cwP`'s and `cmpP`'s, the compactor machines' persistent shares (`writerShare`,
   `cmpShare`), by `winvD_alloc` and `cinvD_alloc`.
 -/
@@ -23,7 +25,7 @@ namespace k8s_dist
 
 open Iris Iris.BI Iris.ProgramLogic Iris.Std Iris.ProofMode go_etcd_io.etcd.server.v3.etcdserver k8s
 open k8s_compactor etcd_dist mvcc linkv
-open k8s_etcd3 (regP)
+open k8s_etcd3
 
 /-- The start's three prefixes, none a prefix of another. -/
 theorem pfx3_apart : ∀ (i j : Nat) (a b : GoString), i ≠ j →
@@ -102,6 +104,67 @@ theorem cmpShares_alloc (γk : KVNames) (γh γw γc : GName) (σ₀ : KVState) 
     ipureintro; exact hrev
 
 end parts
+
+section seed
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [reg : EtcdGrove.k8s.CompactorRegistry]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
+variable [go_etcd_io.etcd.client.v3.Assumptions]
+variable [go_etcd_io.etcd.server.v3.etcdserver.api.v3rpc.Assumptions]
+variable [github_com.mit_pdos.etcd_grove.examples.lib.remote.Assumptions]
+variable [github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
+
+/-- **The seed phase at the start**: from `regP`'s share and its owner's half at `pfxV0`, the seed invariant
+(`seedInv_alloc` over `seedW_init`'s flags) and the two seed puts' AUs in `storeOrchShare`'s form, posting
+`seedQK` (`seedAU` at `b := true`, `false`). -/
+theorem seed_alloc (γk : KVNames) (γr γh : GName) (σ₀ : KVState) (h0 : σ₀.kvs = []) (hc0 : σ₀.changes = [[]])
+    (E : CoPset) :
+    kvPfxHP (GF := GF) γk regP γr (fun _ => True) γh σ₀ ∗ ghostVar γr (1 : Qp).half pfxV0 ∗
+      monoListLbOwn γh σ₀.changes ⊢
+    |={E}=> ∃ γc γA γB : GName,
+      inv (client.kvClientN .@ "seed")
+        (seedInvBody γr γc (seedW γA γB γh (kvOpStep (seedOp kA)) (kvOpStep (seedOp kB)) regP σ₀)) ∗
+      [∗list] k ∈ [kA, kB], ⧗ 1 -∗ AU <{ ∃∃ (σ : KVState), etcdKV γk σ }> @ (⊤ \ ↑srvRaftN) \ ↑kvN, ∅
+        <{ etcdKV γk (kvOpStep (seedOp k) σ) ∗ ⌜kvRoom σ⌝, COMM seedQK γc γA γB γh σ₀ k σ }> := by
+  have hv : pfxVH regP σ₀ = pfxV0 := pfxVH_init h0 (fun cs h => by rw [hc0] at h; simpa using h) regP
+  rw [← change_countable_eq]
+  iintro ⟨#Hp, Hr, #Hlb⟩
+  imod (seedW_init (GF := GF) γh (kvOpStep (seedOp kA)) (kvOpStep (seedOp kB)) regP σ₀) with ⟨%γA, %γB, HW, HA, HB⟩
+  rw [hv]
+  imod (seedInv_alloc (GF := GF) E (client.kvClientN .@ "seed") γr
+      (seedW γA γB γh (kvOpStep (seedOp kA)) (kvOpStep (seedOp kB)) regP σ₀) pfxV0) $$ [Hr HW]
+    with ⟨%γc, #Hinv, Hc1, Hc2⟩
+  · iframe Hr HW
+  have hs : ("seed" : String) ≠ "share" := by decide
+  have hAU := fun b => seedAU (GF := GF) b ((⊤ \ ↑srvRaftN) \ ↑kvN) client.kvClientN_mask γk regP γr
+    (fun _ => True) γh σ₀ "seed" hs σ₀.changes γc γA γB (kvOpStep (seedOp kA)) (kvOpStep (seedOp kB))
+    (seedOp_local_if b) (seedOp_ok_if b) (seedOp_rev_le_if b) (seedOp_changes_prefix kA) (seedOp_changes_prefix kB)
+  have hne : (kB = kA) = False := by simp only [eq_iff_iff, iff_false]; decide
+  have hA := hAU true
+  have hB := hAU false
+  simp only [↓reduceIte, Bool.false_eq_true] at hA hB
+  imodintro
+  iexists γc, γA, γB
+  iframe Hinv
+  iapply BigSepL.bigSepL_cons.2
+  isplitl [Hc1 HA]
+  · iintro Hlc
+    simp only [seedQK, ↓reduceIte]
+    iapply hA
+    iframe Hp Hinv Hc1 HA Hlb Hlc
+  iapply BigSepL.bigSepL_cons.2
+  isplitl [Hc2 HB]
+  · iintro Hlc
+    simp only [seedQK, hne, if_false]
+    iapply hB
+    iframe Hp Hinv Hc2 HB Hlb Hlc
+  iapply BigSepL.bigSepL_nil.2
+  iempintro
+
+end seed
 
 end k8s_dist
 end EtcdGrove
