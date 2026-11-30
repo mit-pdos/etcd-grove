@@ -62,6 +62,51 @@ theorem fold_take_succ {α β : Type} (f : β → α → β) (b : β) (l : List 
   rw [List.take_add_one, h]
   simp
 
+/-- A fold whose steps add an element only where `p` holds adds at most one per such element. -/
+theorem fold_len_le_filter {α : Type} (f : SSet → α → SSet) (p : α → Bool)
+    (hf : ∀ o x, (f o x).length ≤ o.length + (if p x then 1 else 0)) :
+    ∀ (l : List α) (init : SSet), (l.foldl f init).length ≤ init.length + (l.filter p).length
+  | [], _ => by simp
+  | x :: l, init => by
+    simp only [List.foldl_cons]
+    have h1 := fold_len_le_filter f p hf l (f init x)
+    have h2 := hf init x
+    rw [List.filter_cons]
+    split <;> simp_all <;> omega
+
+/-- Leaving out an element of the list shortens the filtered list. -/
+theorem filter_len_lt {α : Type} (p : α → Bool) :
+    ∀ (l : List α) (x : α), x ∈ l → p x = false → (l.filter p).length + 1 ≤ l.length
+  | [], _, h, _ => by simp at h
+  | y :: l, x, h, hx => by
+    rw [List.filter_cons]
+    rcases List.mem_cons.1 h with h | h
+    · subst h; rw [if_neg (by simp [hx])]
+      have := List.length_filter_le p l
+      simp; omega
+    · have := filter_len_lt p l x h hx
+      split <;> simp <;> omega
+
+/-- `preGranted` has at most as many elements as there are servers. -/
+theorem preGranted_len (s : State) (k : Nat) (hk : k < s.cfg.server.length) :
+    (s.preGranted k).length ≤ s.cfg.server.length := by
+  unfold State.preGranted
+  simp only
+  have h := fold_len_le_filter (fun out j =>
+    if (j != s.name k && factsHas s.msgs { type := go!"pregrant", src := j, dst := s.name k, term := s.currentTerm[k]! + 1 }) = true
+    then setAdd out j else out) (fun j => j != s.name k) (by
+      intro o x
+      split
+      · rename_i hx
+        simp only [Bool.and_eq_true] at hx
+        rw [if_pos hx.1]; exact setAdd_len o x
+      · split <;> omega) s.cfg.server [s.name k]
+  have h2 := filter_len_lt (fun j => j != s.name k) s.cfg.server (s.name k)
+    (by unfold State.name; rw [List.getElem!_eq_getElem?_getD, List.getElem?_eq_getElem hk]; exact List.getElem_mem hk)
+    (by simp)
+  simp only [List.length_singleton] at h
+  omega
+
 end HraftCheck
 end EtcdGrove
 end Perennial
