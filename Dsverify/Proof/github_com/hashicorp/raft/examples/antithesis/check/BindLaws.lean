@@ -100,6 +100,31 @@ theorem sliceAt_elem {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (sl : G
   · ipureintro; exact hlt
   iexact He
 
+/-- Go's `==` on two `Entry`s is the Lean's `=` of the entries they hold. -/
+theorem entryRel_eq_iff {g1 g2 : G.Entry} {x1 x2 : Entry} (h1 : entryRel g1 x1) (h2 : entryRel g2 x2) :
+    g1 = g2 ↔ x1 = x2 := by
+  obtain ⟨a1, b1, c1⟩ := h1
+  obtain ⟨a2, b2, c2⟩ := h2
+  cases g1; cases g2; cases x1; cases x2
+  simp only at a1 b1 c1 a2 b2 c2
+  subst b1 c1 b2 c2
+  constructor
+  · intro h; cases h; simp only [Entry.mk.injEq, and_true]; omega
+  · intro h; cases h
+    have := (sint_eq_iff _ _).2 (a1.trans a2.symm)
+    subst this; rfl
+
+/-- Go's field-by-field `==` on two `Entry`s (`Term`, `Type`, `Value`, in order) is the Lean's `==`. -/
+theorem entryRel_beq {g1 g2 : G.Entry} {x1 x2 : Entry} (h1 : entryRel g1 x1) (h2 : entryRel g2 x2) :
+    (x1 == x2) = (decide (g1.Term' = g2.Term') && decide (g1.Type' = g2.Type') &&
+      decide (g1.Value' = g2.Value')) := by
+  have hiff := entryRel_eq_iff h1 h2
+  rw [Bool.eq_iff_iff]
+  simp only [beq_iff_eq, Bool.and_eq_true, decide_eq_true_eq]
+  rw [← hiff]
+  cases g1; cases g2
+  simp only [github_com.hashicorp.raft.examples.antithesis.check.Entry.mk.injEq, and_assoc]
+
 end laws
 
 end HraftCheck
