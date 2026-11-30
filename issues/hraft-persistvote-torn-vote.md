@@ -1,6 +1,6 @@
 ---
 upstream: known
-checked: 2026-11-28
+checked: 2026-11-30
 links:
   - hashicorp/raft#746 issue open: this bug (found with Antithesis, pre-vote off)
   - hashicorp/raft#747 pr open: a fix, the candidate written before the term

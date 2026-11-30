@@ -94,11 +94,11 @@ variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.A
 theorem os.File.Truncate.wp_specWalTail (Mr : WalMarshal)
     (wp_Truncate : os.File.Truncate.specAu (GF := GF) (hG := hG)) :
     os.File.Truncate.specWalTail (W := W) Mr := by
-  intro R jr r f fd name dir γ i H md cuts o0 sz out hle
+  intro R jr r f fd name dir γ i H md cuts o0 sz out hle hS
   iintro %Φ ⟨#Harea, Hw⟩ HΦ
   unfold walTailW
   icases Hw with ⟨Hof, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, Hoff, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩
-  obtain ⟨hmsz, ⟨hlen, hmaps, hZ, hlo, hhi, hpz⟩, hsz62, hfd, hlw⟩ := hp
+  obtain ⟨hmsz, ⟨hlen, hmaps, hZ, hlo, hhi, hpz, -⟩, hsz62, hfd, hlw⟩ := hp
   have hwr : o0 + out.length ≤ m.size := by omega
   have hT : (W64 ((o0 : Int) + (out.length : Int))).toNat = o0 + out.length := by word
   have hI : 0 ≤ (W64 ((o0 : Int) + (out.length : Int))).toInt := by word
@@ -108,7 +108,7 @@ theorem os.File.Truncate.wp_specWalTail (Mr : WalMarshal)
   ihave #Hsup : os.truncSup iprop(walTailKey (W := W) dir γ ∗
       tailVar (W := W) γ ((H, md, cuts, o0 + out.length, i, none) : TailG)) i
       (W64 ((o0 : Int) + (out.length : Int))).toNat (fun m => LoWr m (o0 + out.length)) $$ []
-  · rw [hT, ← walTailKeyL_none]; iapply walTail_truncSup Mr R jr r dir γ none H md cuts (o0 + out.length) i (fun _ h => nomatch h) $$ Hinv
+  · rw [hT, ← walTailKeyL_none]; iapply walTail_truncSup Mr R jr r dir γ none H md cuts (o0 + out.length) i hS $$ Hinv
   ihave HK : iprop(walTailKey (W := W) dir γ ∗
       tailVar (W := W) γ ((H, md, cuts, o0 + out.length, i, none) : TailG)) $$ [Hk Hv]
   · unfold tailVar; iframe

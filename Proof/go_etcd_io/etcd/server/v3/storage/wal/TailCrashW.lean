@@ -11,11 +11,10 @@ resize's zero, the stream's byte stamped by a write). Here the decoding over suc
 
 * `TailShape`: what the decoding needs of the candidates (in place of `TailCands`' exact form): below
   `so` the durable intended byte; from `so` on, each candidate the intended byte or (past `max so z0`)
-  a zero, those stamped 0 the byte under the stream, one stamped 0 below `z0`, those of a write (a
-  positive stamp no resize's) the intended byte. `TailCands.shape` (exact tails), `tailShape_win`
+  a zero, those stamped 0 the byte under the stream, one stamped 0 below `z0`, those positive-stamped
+  the intended byte (a resize's zero only where the intended byte is zero). `TailCands.shape` (exact tails), `tailShape_win`
   (from `ByteOk` below `wr` and `WinShape` from `wr` on).
-* `TailShape.vals`/`TailShape.asOf`: the image's values and W1 (`AsOfW`, the resize amendment's: a
-  frame as of a change is as of a write) as `tail_decodeV` reads them.
+* `TailShape.vals`/`TailShape.asOf`: the image's values and W1 (`AsOfW`) as `tail_decodeV` reads them.
 * `crashTo_tailW`: `crashTo_tailL` for a tail in a window (the image up to `segBytesX`).
 -/
 module
@@ -37,19 +36,19 @@ section shape
 
 /-- **The candidates `cs` of a crashed tail's bytes, as the decoding reads them** (see the file header):
 the intended stream `X`, the synced offset `so`, the end `z0` of the frames found at the generation's
-start, the known resizes' stamps `rz`. -/
-structure TailShape (X : Nat → w8) (so z0 : Nat) (rz : List Nat) (cs : Nat → Cands) : Prop where
+start. -/
+structure TailShape (X : Nat → w8) (so z0 : Nat) (cs : Nat → Cands) : Prop where
   synced : ∀ b, b < so → cs b = [(X b, 0)]
   val : ∀ b (q : w8 × Nat), so ≤ b → q ∈ cs b → q.1 = X b ∨ (max so z0 ≤ b ∧ q.1 = 0)
   zero : ∀ b (q : w8 × Nat), so ≤ b → q ∈ cs b → q.2 = 0 → q.1 = if b < z0 then X b else 0
   head : ∀ b, so ≤ b → b < z0 → ∃ q ∈ cs b, q.2 = 0
-  pos : ∀ b (q : w8 × Nat), so ≤ b → q ∈ cs b → 0 < q.2 → q.2 ∉ rz → q.1 = X b
+  pos : ∀ b (q : w8 × Nat), so ≤ b → q ∈ cs b → 0 < q.2 → q.1 = X b
 
-variable {X : Nat → w8} {so z0 : Nat} {rz : List Nat} {cs : Nat → Cands}
+variable {X : Nat → w8} {so z0 : Nat} {cs : Nat → Cands}
 
 /-- The image's values (`tail_decodeV`'s `TailVals`): each byte a candidate, or a zero past
 `max so z0` (a crash's zero at or past `lo`, `WinLo`, or past the zeros known). -/
-theorem TailShape.vals (h : TailShape X so z0 rz cs) {img : List w8}
+theorem TailShape.vals (h : TailShape X so z0 cs) {img : List w8}
     (himg : ∀ b, b < img.length →
       (∃ s, (img.getD b 0, s) ∈ cs b) ∨ (max so z0 ≤ b ∧ img.getD b 0 = 0)) :
     TailVals X so z0 img := by
@@ -63,8 +62,8 @@ theorem TailShape.vals (h : TailShape X so z0 rz cs) {img : List w8}
   · exact h.val b _ (by omega) hs
 
 /-- W1 of a frame core (`AsOfW`) as the decoding reads it (`TailAsOf`). -/
-theorem TailShape.asOf (h : TailShape X so z0 rz cs) {img : List w8} {o len : Nat}
-    (ha : AsOfW cs rz (fun b => img.getD b 0) o len) : TailAsOf X so z0 img o len := by
+theorem TailShape.asOf (h : TailShape X so z0 cs) {img : List w8} {o len : Nat}
+    (ha : AsOfW cs (fun b => img.getD b 0) o len) : TailAsOf X so z0 img o len := by
   rcases ha with ha | ⟨n, hn, ha⟩
   · left
     intro b h1 h2
@@ -93,17 +92,17 @@ theorem TailShape.asOf (h : TailShape X so z0 rz cs) {img : List w8} {o len : Na
         · rw [if_neg (by omega)]
   · right
     intro b h1 h2
-    obtain ⟨p, hp, hv, hp0, hpr⟩ := ha b h1 h2
+    obtain ⟨p, hp, hv, hp0⟩ := ha b h1 h2
     obtain ⟨hpm, -⟩ := latestAt_mem hp
     dsimp only at hv
     rw [hv]
     by_cases hbs : b < so
     · rw [h.synced b hbs, List.mem_singleton] at hpm; subst hpm; simp at hp0
-    · exact h.pos b p (by omega) hpm hp0 hpr
+    · exact h.pos b p (by omega) hpm hp0
 
-/-- An exact tail's candidates (`TailCands`) have the shape, for any resizes known. -/
-theorem TailCands.shape {Y : Nat → w8} (h : TailCands X Y cs so z0) (rz : List Nat) :
-    TailShape X so z0 rz cs where
+/-- An exact tail's candidates (`TailCands`) have the shape. -/
+theorem TailCands.shape {Y : Nat → w8} (h : TailCands X Y cs so z0) :
+    TailShape X so z0 cs where
   synced := h.synced
   val := fun b q _ hq => h.mem_val (v := q.1) (s := q.2) hq
   zero := by
@@ -118,7 +117,7 @@ theorem TailCands.shape {Y : Nat → w8} (h : TailCands X Y cs so z0) (rz : List
   head := fun b hb _ => by
     obtain ⟨ex, he, -⟩ := h.unsynced b hb
     exact ⟨_, by rw [he]; exact List.mem_cons_self .., rfl⟩
-  pos := fun b q hb hq hq0 _ => by
+  pos := fun b q hb hq hq0 => by
     obtain ⟨ex, he, hex⟩ := h.unsynced b hb
     rw [he] at hq
     rcases List.mem_cons.1 hq with rfl | hq
@@ -127,12 +126,12 @@ theorem TailCands.shape {Y : Nat → w8} (h : TailCands X Y cs so z0) (rz : List
 
 /-- **A window's candidates have the shape** (`TailWin`'s): below `wr` each byte's `ByteOk`, from `wr`
 on each candidate `WinShape`; the stream `S` is `old` below `z0` and `old` zero from `z0` on (F-Z). -/
-theorem tailShape_win {S old : List w8} {wr : Nat} (hso : so ≤ wr) (hz0 : z0 ≤ wr)
+theorem tailShape_win {S old : List w8} {rz : List Nat} {wr : Nat} (hso : so ≤ wr) (hz0 : z0 ≤ wr)
     (hlow : ∀ b, b < wr → ∃ (y : ByteG) (a w : Bool), cs b = y.2 ∧
       ByteOk (S.getD b 0) (old.getD b 0) a w (decide (b < so)) y)
     (hhi : ∀ b q, wr ≤ b → q ∈ cs b → WinShape S old rz b q)
     (htake : S.take z0 = old.take z0) (hZ : ∀ b, z0 ≤ b → b < old.length → old.getD b 0 = 0) :
-    TailShape (fun b => S.getD b 0) so z0 rz cs := by
+    TailShape (fun b => S.getD b 0) so z0 cs := by
   have hlo : ∀ b, b < z0 → old.getD b 0 = S.getD b 0 := by
     intro b hb
     have h1 := congrArg (fun l => l.getD b 0) htake
@@ -157,7 +156,7 @@ theorem tailShape_win {S old : List w8} {wr : Nat} (hso : so ≤ wr) (hz0 : z0 �
     obtain ⟨ex, he, hex, -⟩ := hy
     exact ⟨ex, by rw [hc, he], hex⟩
   refine ⟨fun b hb => ?_, fun b q hb hq => ?_, fun b q hb hq hq0 => ?_, fun b hb hbz => ?_,
-    fun b q hb hq hq0 hqr => ?_⟩
+    fun b q hb hq hq0 => ?_⟩
   · obtain ⟨y, a, w, hc, hy⟩ := hlow b (by omega)
     rw [show decide (b < so) = true by simp; omega] at hy
     simp only [ByteOk, ite_true] at hy
@@ -194,9 +193,9 @@ theorem tailShape_win {S old : List w8} {wr : Nat} (hso : so ≤ wr) (hz0 : z0 �
       rcases List.mem_cons.1 hq with rfl | hq
       · simp at hq0
       · exact (hex q hq).1
-    · rcases hhi b q (by omega) hq with rfl | ⟨-, h1⟩ | ⟨-, h1, -⟩
+    · rcases hhi b q (by omega) hq with rfl | ⟨h1, -, h2⟩ | ⟨-, h1, -⟩
       · simp at hq0
-      · exact absurd h1 hqr
+      · exact h1.trans h2.symm
       · exact h1
 
 end shape
@@ -206,8 +205,7 @@ variable [GooseExts]
 
 /-- **The crash of a tail in a resize window** (see the file header; `crashTo_tailL` for any tail): the
 tail's image `f` at least `max so z0` long, no longer than `segBytesX g`, each byte below its size one of
-`segBytesX g`'s candidates, these of the shape the decoding needs (`TailShape`, with the resizes W1 knows
-of the tail). -/
+`segBytesX g`'s candidates, these of the shape the decoding needs (`TailShape`). -/
 theorem crashTo_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
     {ents : Ents} {m' : Tree} {fo fo0 : Ino → Option Fs.OsFile} {g : SegG}
     (habs : WalAbsD C Mr d lay ents) (hB : TailBound C Mr d lay)
@@ -218,10 +216,9 @@ theorem crashTo_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
       ∀ b, b < f.size → (∃ s, (f.cache b, s) ∈ ((segBytesX g).getD b (0, [])).2) ∨
         (max lay.so lay.z0 ≤ b ∧ f.cache b = 0))
     (hn : g.ino ∈ walInos (entsOf m' lay.j) → (fo g.ino).isSome)
-    {rzOf : Ino → List Nat}
     (hT : TailShape (fun b => (segStream C Mr d lay.cuts lay.cuts.length).getD b 0) lay.so lay.z0
-      (rzOf g.ino) (fun b => ((segBytesX g).getD b (0, [])).2))
-    (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay) rzOf) :
+      (fun b => ((segBytesX g).getD b (0, [])).2))
+    (hw : W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay)) :
     CrashTo C Mr d lay m' fo := by
   rcases h0 with hl | ⟨q, I0, hent, hq, hinos, hI0, hLI0, hpur, hmid, -⟩
   · exact Or.inl hl
@@ -509,7 +506,7 @@ theorem crashOkA_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur}
     (hzf : ∀ z, g.om.zf = some z → max lay.so lay.z0 ≤ z) (hlo : max lay.so lay.z0 ≤ g.om.lo)
     (hhiX : g.om.hi ≤ (segBytesX g).length)
     (hT : TailShape (fun b => (segStream C Mr d lay.cuts lay.cuts.length).getD b 0) lay.so lay.z0
-      g.om.rz (fun b => ((segBytesX g).getD b (0, [])).2))
+      (fun b => ((segBytesX g).getD b (0, [])).2))
     (halt : ∀ la, alt = some la → ∀ g' ∈ la.segs, g'.ino ≠ g.ino)
     (hok : CrashOkA C Mr d lay0 alt cl n) : CrashOkA C Mr d lay alt cl n := by
   intro m' fo hr hf hnmd hw
@@ -551,8 +548,7 @@ theorem crashOkA_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur}
     rcases hg' with hg' | rfl
     · rw [hfo _ (hpre g' hg')]; exact hnmd g' (by rw [hs]; simp [hg']) (by rw [hj]; exact hnd')
     · rw [← hino, hfo0g, Option.isSome_map]; exact hnmd g hgm (by rw [hino, hj]; exact hnd')
-  have hw0 : W1G C (walInos (entsOf m' lay0.j)) (fun i => imgOf (fo0 i)) (segBytesOf lay0)
-      (segRzOf lay0) := by
+  have hw0 : W1G C (walInos (entsOf m' lay0.j)) (fun i => imgOf (fo0 i)) (segBytesOf lay0) := by
     apply w1G_sync
     intro i bs hbs b hb
     obtain ⟨g', hg', rfl, rfl⟩ := segBytesOf_some hbs
@@ -595,8 +591,7 @@ theorem crashOkA_tailW {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur}
     have hsz := (habs.metas g hgm).1
     refine crashTo_tailW hC habs hB hnd hg d.m habs.lastSynced h' hfo
       (fun f hf1 => crashImg_tail (by rw [← hf1]; exact hf g hgm) hsz hlo hzf hhiX)
-      (hnmd g hgm) (rzOf := segRzOf lay) ?_ hw
-    rw [segRzOf_of_mem hnd hgm]; exact hT
+      (hnmd g hgm) hT hw
   · right
     exact ⟨la, hla, crashTo_congr_fo (fun g' hg' => hfo _ (halt la hla g' hg')) h⟩
 
@@ -608,12 +603,12 @@ theorem WalAbsD.tailShape {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : W
     {g : SegG} (habs : WalAbsD C Mr d lay ents) (hZ : TailZeros lay)
     (hg : lay.segs.getLast? = some g) :
     TailShape (fun b => (segStream C Mr d lay.cuts lay.cuts.length).getD b 0) lay.so lay.z0
-      g.om.rz (fun b => ((segBytesX g).getD b (0, [])).2) := by
+      (fun b => ((segBytesX g).getD b (0, [])).2) := by
   obtain ⟨hso, hwS, -, hwo, -, hz0, htake, -, hWC⟩ := habs.lastWin g hg
   have hwl := habs.winLo_any g hg
   unfold WinLo at hwl
   -- below `min wr lo` `ByteOk`; from there on `WinShape` (`WinW` from `lo` to `wr`, `WinCands` from `wr`)
-  refine tailShape_win (wr := min lay.wr g.om.lo) (by omega) (by omega) (fun b hb => ?_)
+  refine tailShape_win (rz := g.om.rz) (wr := min lay.wr g.om.lo) (by omega) (by omega) (fun b hb => ?_)
     (fun b q hb hq => ?_) htake hZ
   · have hbl : b < g.bs.length := by omega
     rcases habs.low g hg b _ (List.getElem?_eq_getElem hbl) (by omega) with ⟨-, hB⟩ | ⟨h1, -⟩

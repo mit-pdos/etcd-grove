@@ -86,7 +86,8 @@ theorem walsOk_append {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino}
     (hZ : TailZeros lay)
     (hfit : RecsFit C (recsOfSegs C Mr d.metadata
       (segsOf (histM { d with H := d.H ++ [o] }) lay.cuts)))
-    (hok : CrashOk C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) cl n) :
+    (hok : CrashOk C Mr (walFullD d lay.pg lay) (unpurge lay.pg lay) cl n)
+    (hrz : ∀ g, lay.segs.getLast? = some g → g.om.rz = []) :
     WalsOk C Mr R jr (walAppS s dir d o) Ls cl n := by
   obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hW
   refine ⟨fun dir' d' hd' => ?_, fun dir' hn => ?_, h3, h4, fun dir' nm hin hn => ?_, h6⟩
@@ -96,8 +97,19 @@ theorem walsOk_append {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino}
       obtain ⟨lay1, nm, hj, hl1, hA, hjr, hnm, hc, habs, ⟨⟨e0, hF⟩, -, hz⟩⟩ := h1 dir' d hd
       have e : lay1 = lay := by rw [hl] at hl1; exact (Option.some.inj hl1).symm
       subst e
-      exact ⟨lay1, nm, hj, hl1, hA, hjr, hnm, hc, walAbsD_snoc o habs (fun _ => hZ) hfit,
-        ⟨e0, walAbsD_snoc (d := walFullD d lay1.pg lay1) o hF (fun _ => hZ) hfit⟩,
+      have hrzF : ∀ g, (unpurge lay1.pg lay1).segs.getLast? = some g → g.om.rz = [] := by
+        intro g hg
+        apply hrz g
+        simp only [unpurge] at hg
+        have e1 : (lay1.pg ++ lay1.segs).getLast? = lay1.segs.getLast? := by
+          rw [List.getLast?_append]
+          cases h : lay1.segs.getLast? with
+          | none => exact absurd (List.getLast?_eq_none_iff.mp h) habs.nonempty
+          | some _ => simp
+        rw [e1] at hg
+        exact hg
+      exact ⟨lay1, nm, hj, hl1, hA, hjr, hnm, hc, walAbsD_snoc o habs (fun _ => hZ) hfit hrz,
+        ⟨e0, walAbsD_snoc (d := walFullD d lay1.pg lay1) o hF (fun _ => hZ) hfit hrzF⟩,
         crashOkW_of_crashOk (crashOk_snoc (d := walFullD d lay1.pg lay1) o hok), hz⟩
     · rw [walAppS_lookup_ne s dir d o e] at hd'
       exact h1 dir' d' hd'

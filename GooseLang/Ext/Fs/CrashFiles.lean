@@ -132,29 +132,33 @@ theorem crashSeen_crashed {Q : OsState → OsState → Prop} {i : Ino} {m : OsMe
   have hn : Named st'.fs.treeDur i := by
     apply Classical.byContradiction; intro hn
     rw [(hc.2.2.2.2.2.2.2 i).2 hn] at hf'; cases hf'
-  obtain ⟨f0, f1, hf0, ⟨sz, img, ⟨hlo, hhi, -⟩, -, hcand, rfl⟩, hf1⟩ := (hc.2.2.2.2.2.2.2 i).1 hn
+  obtain ⟨f0, f1, hf0, ⟨sz, img, hsz, -, hcand, rfl⟩, hf1⟩ := (hc.2.2.2.2.2.2.2 i).1 hn
   rw [hf] at hf0; cases hf0
   rw [hf'] at hf1; cases hf1
   have hb : ∀ b, b < sz → (OsFile.ofDisk img sz).cache b = img b := fun b hb => by
     simp only [OsFile.ofDisk, diskByte]
     rw [if_pos (by simp only [pageIn, decide_eq_true_eq]; have := Nat.mul_div_le b 4096; omega)]
+  have hlohi : m.lo ≤ sz ∧ sz ≤ m.hi := by
+    rcases hsz with h | ⟨t, c, ht, hci, h⟩
+    · exact ⟨hok.lo sz h, hok.hi sz h⟩
+    · have htg := hok.targets t c ht hci
+      split at h
+      · subst h; exact htg
+      · obtain ⟨s, hs, h1, h2⟩ := h
+        have := hok.lo s hs; have := hok.hi s hs; omega
   refine ⟨⟨img, rfl⟩, ?_, ?_, fun r hr k hk hks => ?_, fun z hz b hzb hbs => ?_,
     fun b cs hsb hc hbs => ?_⟩
   · show m.lo ≤ sz
-    rcases hlo with h | ⟨t, c, ht, hci, h⟩
-    · exact Nat.le_trans hok.lo h
-    · exact Nat.le_trans (hok.targets t c ht hci).1 h
+    exact hlohi.1
   · show sz ≤ m.hi
-    rcases hhi with h | ⟨t, c, ht, hci, h⟩
-    · exact Nat.le_trans h hok.hi
-    · exact Nat.le_trans h (hok.targets t c ht hci).2
+    exact hlohi.2
   · obtain ⟨f1, hf1, -, -, -, hrel⟩ := hcoh.bytes i _ _ (hrs r hr k hk)
     simp only [OsState.file, hf, Option.some.injEq] at hf1; subst hf1
     simp only [OsFile.ofDisk] at hks
     rw [hb _ hks]
     rcases hcand (r.1 + k) with ⟨s, hs⟩ | ⟨hl, h0⟩
     · exact .inl (hrel.mem hs)
-    · exact .inr ⟨Nat.le_trans hok.lo hl, h0⟩
+    · obtain ⟨s, hs, hl⟩ := hl; exact .inr ⟨Nat.le_trans (hok.lo s hs) hl, h0⟩
   · simp only [OsFile.ofDisk] at hbs
     rw [hb _ hbs]
     rcases hcand b with ⟨s, hs⟩ | ⟨-, h0⟩
@@ -166,7 +170,7 @@ theorem crashSeen_crashed {Q : OsState → OsState → Prop} {i : Ino} {m : OsMe
     rcases hcand b with ⟨s, hs⟩ | ⟨hl, h0⟩
     · rw [hok.tail b cs (by rw [← hok.size]; exact hsb) hc] at hs
       exact .inl ⟨s, hs⟩
-    · exact .inr ⟨Nat.le_trans hok.lo hl, h0⟩
+    · obtain ⟨s, hs, hl⟩ := hl; exact .inr ⟨Nat.le_trans (hok.lo s hs) hl, h0⟩
 
 /-- **A crash leaves no file larger than `maxBytes`** (the model's bound, `Impl.lean`): what the
 restarted program may use of a file's size beside `FileCrashedR` (a segment's size bound across
@@ -186,9 +190,9 @@ theorem crashSeen_max {Q : OsState → OsState → Prop} {i : Ino} {m : OsMeta}
   exact hmx
 
 /-- **The size a crash leaves is one `m` knows** (`OsMeta.xs`), or one a change in flight on the
-file allows: its target for an `ftruncate`; for a `pwrite` or `fallocate`, any size between the
-smallest of those `m` knows (or the target) and the largest (or the target), so the size itself for
-a write inside a file whose known sizes are its size alone. -/
+file allows: its target for an `ftruncate`; for a `pwrite` or `fallocate`, any size between one
+`m` knows and the target, so between the smallest of them (or the target) and the largest (or the
+target): the size itself for a write inside a file whose known sizes are its size alone. -/
 theorem crashSeen_xs {Q : OsState → OsState → Prop} {i : Ino} {m : OsMeta}
     {rs : List (Nat × DFrac × List ByteG)} {ts : List (Nat × TokInfo)} {fo : Option OsFile}
     (h : CrashSeenR Q i m rs ts fo) : ∀ f', fo = some f' → ∀ l, m.xs = some l →
@@ -202,30 +206,31 @@ theorem crashSeen_xs {Q : OsState → OsState → Prop} {i : Ino} {m : OsMeta}
   have hn : Named st'.fs.treeDur i := by
     apply Classical.byContradiction; intro hn
     rw [(hc.2.2.2.2.2.2.2 i).2 hn] at hf'; cases hf'
-  obtain ⟨f0, f1, hf0, ⟨sz, img, ⟨hlo, hhi, hsz⟩, -, -, rfl⟩, hf1⟩ := (hc.2.2.2.2.2.2.2 i).1 hn
+  obtain ⟨f0, f1, hf0, ⟨sz, img, hsz, -, -, rfl⟩, hf1⟩ := (hc.2.2.2.2.2.2.2 i).1 hn
   rw [hf] at hf0; cases hf0
   rw [hf'] at hf1; cases hf1
   show sz ∈ l ∨ ∃ x ∈ ts, (x.2.kind.isTrunc = true → sz = x.2.target) ∧
     ((∃ a ∈ l, a ≤ sz) ∨ x.2.target ≤ sz) ∧ ((∃ b ∈ l, sz ≤ b) ∨ sz ≤ x.2.target)
-  rcases hsz with h | h | h | ⟨t, c, ht, hci, htr⟩
-  · exact .inl (hok.xs l hl sz (.inl h))
-  · exact .inl (hok.xs l hl sz (.inr (.inl h)))
-  · exact .inl (hok.xs l hl sz (.inr (.inr (.inr h))))
+  rcases hsz with h | ⟨t, c, ht, hci, htr⟩
+  · exact .inl (hok.xs l hl sz h)
   · obtain ⟨ti, hti⟩ := Option.isSome_iff_exists.1 (by rw [hcoh.toks t, ht]; rfl)
     obtain ⟨hino, hk, -, -, htg, -⟩ := hcoh.tok_is t ti c hti ht
-    -- the change in flight the bounds name is this one
-    have hone : ∀ t' c', st.proc.inflight !! t' = some c' → c'.ino = i → c'.target = ti.target :=
-      fun t' c' ht' hci' => by
-        have := hwf.infl_one t c t' c' ht ht' (hci.trans hci'.symm)
-        subst this; rw [ht] at ht'; cases ht'; exact htg
     refine .inr ⟨(t, ti), hts t ti hti (hino.symm.trans hci), fun hk' => ?_, ?_, ?_⟩
-    · rw [← htg]; exact htr (by rw [hk]; exact hk')
-    · rcases hlo with h | ⟨t', c', ht', hci', h⟩
-      · exact .inl ⟨f.sizeLo, hok.xs l hl _ (.inr (.inl rfl)), h⟩
-      · exact .inr (by rw [← hone t' c' ht' hci']; exact h)
-    · rcases hhi with h | ⟨t', c', ht', hci', h⟩
-      · exact .inl ⟨f.sizeHi, hok.xs l hl _ (.inr (.inr (.inl rfl))), h⟩
-      · exact .inr (by rw [← hone t' c' ht' hci']; exact h)
+    · rw [hk, if_pos hk'] at htr; change sz = ti.target; rw [← htg]; exact htr
+    · change _ ∨ ti.target ≤ sz; rw [← htg]
+      split at htr
+      · exact .inr (Nat.le_of_eq htr.symm)
+      · obtain ⟨s, hs, h1, -⟩ := htr
+        by_cases hle : s ≤ sz
+        · exact .inl ⟨s, hok.xs l hl s hs, hle⟩
+        · exact .inr (by omega)
+    · change _ ∨ sz ≤ ti.target; rw [← htg]
+      split at htr
+      · exact .inr (Nat.le_of_eq htr)
+      · obtain ⟨s, hs, -, h2⟩ := htr
+        by_cases hle : sz ≤ s
+        · exact .inl ⟨s, hok.xs l hl s hs, hle⟩
+        · exact .inr (by omega)
 
 end Fs
 end Perennial

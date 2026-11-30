@@ -489,8 +489,10 @@ PROJECTS = [
         # branch `goose-lean-crashsync2/2026-11-28`: 780d689f6's commits on 18ab647b0 (permsort).
         # Then (row 3 R3-11, 2026-11-28) fff4e9f06: `ReadAll` drops an entry past the end of the log
         # after a received snapshot's record cleared it (`discarded`), instead of failing.
-        # Then (2026-11-29) 7de60dd3c (branch `goose-lean-cut-flush/2026-11-29`): `cut` flushes the
-        # encoder before truncating the old tail, so the truncate never cuts a buffered frame.
+        # Then (W1 restated, option P2, 2026-11-29, approved on mit-pdos/etcd-grove#50) 7de60dd3c,
+        # branch `goose-lean-cut-flush/2026-11-29` (on fff4e9f06): `cut` flushes the encoder before
+        # `Seek(0, Current)`/`Truncate(off)`, so the truncate zeroes only bytes past the last frame and
+        # no torn frame is ever in the file (notes/axiom-review/w1-restate.md); the final file is the same.
         # Then the snapshot-drop marker (R3-38, 2026-11-29; notes/fork-readall-clearing-panic.md,
         # notes/axiom-review/r3-38-marker-contract.md): fc5c79be4 (branch
         # `goose-lean-snapdrop/2026-11-29`: 43a39056b and the review's fixes fc5c79be4, on 7de60dd3c):

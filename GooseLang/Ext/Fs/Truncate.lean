@@ -691,7 +691,8 @@ theorem resize_done_worldK (keep : Bool) {st : OsState} {Γb Γm Γf Γt} {h h' 
       rcases hland with ⟨h2, h3, hl3⟩ | ⟨h2, h3, h4, hl4⟩ <;> rw [hclo] at h1 <;> omega
     · rw [if_neg h1, if_neg h1]
   have hwf2 : OsWf ((st.doneInflight t).setFile c.ino f2) :=
-    osWf_setFile' (osWf_done (t := t) hwf) hf (by simp only [f2, OsFile.land]; omega)
+    osWf_setFile' (osWf_done (t := t) hwf) hf
+      (OsFile.sizes_land hszs (by have := hszs.2 _ hszs.1; omega))
       (fun b p0 hp0 => hwf.stamps c.ino f b p0 hf hp0)
   -- the bytes
   obtain ⟨zs, hzs0⟩ : ∃ zs : List Cands,
@@ -739,7 +740,7 @@ theorem resize_done_worldK (keep : Bool) {st : OsState} {Γb Γm Γf Γt} {h h' 
           have h1 := hmo.maps b len; simp only [announce_maps] at h1
           simp only [rsPostK_maps, rsPost, announce_maps]; exact h1,
         fun t2 c2 h1 h2 => ?_, fun b hb hn => ?_, fun z hz => ?_, fun b cs hb hc => ?_,
-        fun b hb hbz => ?_, fun s hs => ?_, fun z hz b hzb => ?_, fun b hb => ?_,
+        fun b hb hbz => ?_, fun z hz b hzb => ?_, fun b hb => ?_,
         fun l hl s hs => by
           change rsXs tr m sz' = some l at hl
           have hk : c.kind.isTrunc = tr := by rw [hckind]; cases tr <;> rfl
@@ -756,7 +757,7 @@ theorem resize_done_worldK (keep : Bool) {st : OsState} {Γb Γm Γf Γt} {h h' 
             split at hl
             · rename_i heq
               exact hmo.xs l (by rw [OsMeta.announce_xs]; exact hl) s
-                (OsFile.crashSz_land_same (by show sz' = f.size; rw [heq]; exact hmsz) hs)
+                (OsFile.crashSz_land_same hszs.1 (by show sz' = f.size; rw [heq]; exact hmsz) hs)
             · cases hl⟩
       rotate_right 1
       · -- the page cache past the new size's last page
@@ -773,16 +774,6 @@ theorem resize_done_worldK (keep : Bool) {st : OsState} {Γb Γm Γf Γt} {h h' 
         split
         · rfl
         · exact hmo.zc z hz b hzb
-      rotate_right 1
-      · show s ∈ f.rzs
-        have hmz : ∀ s ∈ m.rz, s ∈ f.rzs := fun s hs => hmo.rz s (by simpa using hs)
-        cases keep with
-        | false => exact hmz s (by simpa [rsPostK, rsPost] using hs)
-        | true =>
-          rcases List.mem_cons.1 (show s ∈ n :: m.rz from hs) with rfl | hs
-          · obtain ⟨f1, hf1, hn1⟩ := hcoh.tok_rz t _ hti (by cases tr <;> rfl)
-            rw [hf] at hf1; cases hf1; exact hn1
-          · exact hmz s hs
       rotate_right 2
       · rw [show f2.cand b = f.cand b from rfl]
         have hcase : (keep = true ∧ min m.size tg ≤ b ∧ b < rsHi tr m.size tg ∧ sz' ≤ b ∧
@@ -842,10 +833,20 @@ theorem resize_done_worldK (keep : Bool) {st : OsState} {Γb Γm Γf Γt} {h h' 
             rw [← hmsz]
             exact rsCz_past htr (by rw [← hclo]; exact hne) hsb hbc hbz2
         · rw [if_pos hin]
-      · simp only [rsPostK_lo, rsPost, f2, OsFile.land, announce_lo]
-        rcases hland with ⟨hl1, hl2, rfl⟩ | ⟨hl1, hl2, hl3, rfl⟩ <;> omega
-      · simp only [rsPostK_hi, rsPost, f2, OsFile.land, announce_hi]
-        rcases hland with ⟨hl1, hl2, rfl⟩ | ⟨hl1, hl2, hl3, rfl⟩ <;> omega
+      · intro s hs
+        have := hlo _ hszs.1
+        simp only [rsPostK_lo, rsPost, f2, OsFile.land, announce_lo] at hs ⊢
+        rcases hs with hs | hs
+        · have := hlo s hs
+          rcases hland with ⟨hl1, hl2, rfl⟩ | ⟨hl1, hl2, hl3, rfl⟩ <;> omega
+        · split at hs <;> rcases hland with ⟨hl1, hl2, rfl⟩ | ⟨hl1, hl2, hl3, rfl⟩ <;> omega
+      · intro s hs
+        have := hhi _ hszs.1
+        simp only [rsPostK_hi, rsPost, f2, OsFile.land, announce_hi] at hs ⊢
+        rcases hs with hs | hs
+        · have := hhi s hs
+          rcases hland with ⟨hl1, hl2, rfl⟩ | ⟨hl1, hl2, hl3, rfl⟩ <;> omega
+        · split at hs <;> rcases hland with ⟨hl1, hl2, rfl⟩ | ⟨hl1, hl2, hl3, rfl⟩ <;> omega
       · exfalso
         have h1' := doneInflight_sub st t t2 c2 h1
         have := hwf.infl_one t2 c2 t c h1' hct h2
@@ -1085,7 +1086,7 @@ theorem osCoh_setMeta {st : OsState} {Γb Γm Γf Γt} (hcoh : OsCoh st Γb Γm 
     (hnt : ∀ t ti, Γt !! t = some ti → ti.ino ≠ i) :
     OsCoh st Γb (<[i := m']> Γm) Γf Γt := by
   refine ⟨fun q => ?_, fun q m hm => ?_, fun q b x hx => ?_, hcoh.bytes_full, hcoh.fds, hcoh.toks,
-    hcoh.tok_is, fun t ti h => ?_, hcoh.tok_file, hcoh.tok_cand, hcoh.tok_rz, fun q m c hm hc => ?_⟩
+    hcoh.tok_is, fun t ti h => ?_, hcoh.tok_file, hcoh.tok_cand, fun q m c hm hc => ?_⟩
   · rw [GMap.lookup_insert_eq_iff]
     split
     · subst_vars; simp only [OsState.file] at hf; simp [hf]
@@ -1108,13 +1109,12 @@ theorem osCoh_setMeta {st : OsState} {Γb Γm Γf Γt} (hcoh : OsCoh st Γb Γm 
 
 /-- `MetaOk` of the `OsMeta` a resize that did not land leaves (`rsUnMeta`), from the
 announcement's: the bytes announced past the size have the candidates `m` knew, then zero stamped
-`n` (`RsFacts.hcandP`), and the stamp is the file's (`OsCoh.tok_rz`). -/
+`n` (`RsFacts.hcandP`). -/
 theorem metaOk_rsUnMeta {st : OsState} {p : Ino} {keep tr : Bool} {m : OsMeta} {tg n : Nat}
     {f : OsFile} (hmo : MetaOk st p (m.announce (min m.size tg) (rsHi tr m.size tg) tg) f)
-    (hcandP : ∀ b c, m.size ≤ b → b < rsHi tr m.size tg → m.pc b = some c → f.cand b = c ++ [(0, n)])
-    (hn : keep = true → n ∈ f.rzs) :
+    (hcandP : ∀ b c, m.size ≤ b → b < rsHi tr m.size tg → m.pc b = some c → f.cand b = c ++ [(0, n)]) :
     MetaOk st p (rsUnMeta keep tr m tg n) f := by
-  refine ⟨hmo.size, hmo.lo, hmo.hi, hmo.maps, hmo.targets, hmo.dur, hmo.zf, ?_, hmo.cz, ?_, hmo.zc, hmo.ce,
+  refine ⟨hmo.size, hmo.lo, hmo.hi, hmo.maps, hmo.targets, hmo.dur, hmo.zf, ?_, hmo.cz, hmo.zc, hmo.ce,
     hmo.xs⟩
   · intro b c hb hc
     cases keep with
@@ -1128,13 +1128,6 @@ theorem metaOk_rsUnMeta {st : OsState} {p : Ino} {keep tr : Bool} {m : OsMeta} {
         obtain ⟨c1, hc1, rfl⟩ := Option.map_eq_some_iff.1 hc
         exact hcandP b c1 hin.2.2 hin.2.1 hc1
       · exact hmo.tail b c hb hc
-  · intro s hs
-    cases keep with
-    | false => exact hmo.rz s hs
-    | true =>
-      rcases List.mem_cons.1 (show s ∈ n :: m.rz from hs) with rfl | hs
-      · exact hn rfl
-      · exact hmo.rz s (by simpa using hs)
 
 /-- **A resize that did not land**: the change done, the file as its first step left it. -/
 theorem resize_undone_world {st : OsState} {Γb Γm Γf Γt} {h h' : GMap Loc (NonAtomic val)}
@@ -1307,16 +1300,13 @@ theorem resize_undone_worldK (keep : Bool) {st : OsState} {Γb Γm Γf Γt}
   have hf0 : (st.doneInflight t).file p = some f := by
     have := hF.hf; have hc := hF.hcino; subst hc; exact this
   rw [hf0] at hf1; cases hf1
-  have hn : keep = true → n ∈ f.rzs := fun _ => by
-    obtain ⟨f2, hf2, hn2⟩ := hcoh.tok_rz t _ hF.hti (by cases tr <;> rfl)
-    rw [hF.hf] at hf2; cases hf2; exact hn2
   imod gAuth_update _ _ _ _ _ (rsUnMeta keep tr m tg n) $$ HAm Hm with ⟨HAm, Hm⟩
   imodintro
   isplitr [Hm Hbs Hc]
   · iexists Γb', _, Γf', Γt'
     iframe HAb HAm HAf HAt Htok Hσ Hcells
     ipureintro
-    exact ⟨hwf', osCoh_setMeta hcoh' Hml hf0 (metaOk_rsUnMeta hmo hF.hcandP hn) rfl Hnt⟩
+    exact ⟨hwf', osCoh_setMeta hcoh' Hml hf0 (metaOk_rsUnMeta hmo hF.hcandP) rfl Hnt⟩
   unfold rsUndoneK osMeta
   iframe Hm Hbs Hc
 
@@ -1374,7 +1364,7 @@ theorem wp_osFtruncateFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : 
     rw [hm0]; rfl
   have hwf1 : c.target ≤ maxBytes → OsWf ((st.doneInflight t).setFile c.ino (f.land c c.hi c.target)) :=
     fun htm => osWf_setFile' (osWf_done (t := t) hwf) hF.hf
-      (by have := hwf.sizes c.ino f hF.hf; simp only [OsFile.land]; omega)
+      (OsFile.sizes_land (hwf.sizes c.ino f hF.hf) htm)
       (fun b p0 hp0 => hwf.stamps c.ino f b p0 hF.hf hp0)
   have hland' : (max m.size tg ≤ c.hi ∧ c.hi = rsHi true m.size tg ∧ tg = tg) ∨
       (m.size ≤ tg ∧ m.size ≤ c.hi ∧ c.hi ≤ tg ∧ tg = c.hi) :=

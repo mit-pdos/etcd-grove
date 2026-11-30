@@ -594,6 +594,62 @@ theorem wal.tailWriterWNE (hS0 : ∀ st i, Sio.ino st i) (Mr : WalMarshal)
     iexact Hv
   · ipureintro; exact p3
 
+/-- **What a failed write on the tail leaves, and why it failed** (`wal.tailWriterWE`): its file and fd
+(`tailWB`), and a witness: the file system can fail on an inode (`¬ FsNoErrIno`), or the stream's end is
+past ext4's `maxBytes`. -/
+def tailWBE (o0 : Nat) (f : Loc) (fd : w64) (name : GoString) (i : Ino) (out xs : List w8) : IProp GF :=
+  iprop(tailWB f fd name i out xs ∗ ⌜¬ FsNoErrIno ∨ maxBytes < o0 + (out ++ xs).length⌝)
+
+/-- **The tail's writer, its failures witnessed** (`cut`'s flush, W1-E): `wal.tailWriterW` for non-empty
+writes, a failed write leaving `tailWBE`: when the file system cannot fail on an inode and the stream
+ends by `maxBytes`, `wal.tailWriterWNE` (at the `IoSet` of `FsNoErrIno`) says the write succeeds. -/
+theorem wal.tailWriterWE (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (f : Loc) (fd : w64)
+    (name dir : GoString) (γ : GName) (i : Ino) (H : List (WalOpG WalEnt)) (md : List w8)
+    (cuts : List Nat) (o0 sz : Nat) :
+    ⊢ walAreaOk walCodec Mr R jr r -∗
+      io.writerStreamPNE (wal.fileWi f) (tailOkW Mr H md cuts o0)
+        (walTailWS (W := W) f fd name dir γ i H md cuts o0 sz) (tailWBE o0 f fd name i) := by
+  iintro #Harea
+  unfold io.writerStreamPNE
+  iintro !> %out %p %xs %dqp %hok %hx
+  by_cases hc : FsNoErrIno ∧ o0 + (out ++ xs).length ≤ maxBytes
+  · obtain ⟨⟨Sio', hi, h1, -, -⟩, hb⟩ := hc
+    haveI := h1
+    ihave #Hw := wal.tailWriterWNE (Sio := Sio') hi Mr R jr r f fd name dir γ i H md cuts o0 sz $$ Harea
+    iunfold io.writerStreamPNE at Hw
+    iintro !> %Φ Hpre HΦ
+    have hok' : tailOkWNE Mr H md cuts o0 (out ++ xs) := ⟨hok, hb⟩
+    ihave Hw2 := Hw $$ %out %p %xs %dqp %hok' %hx
+    iapply Hw2 $$ [Hpre]
+    · iexact Hpre
+    iintro !> %n %err ⟨Hp, Hres⟩
+    iapply HΦ
+    iframe Hp
+    icases Hres with (Hok | ⟨-, -, HF⟩)
+    · ileft; iexact Hok
+    · iexfalso; iexact HF
+  · ihave #Hw := wal.tailWriterW Mr R jr r f fd name dir γ i H md cuts o0 sz $$ Harea
+    iunfold io.writerStreamP at Hw
+    iintro !> %Φ Hpre HΦ
+    ihave Hw2 := Hw $$ %out %p %xs %dqp %hok
+    iapply Hw2 $$ [Hpre]
+    · iexact Hpre
+    iintro !> %n %err ⟨Hp, Hres⟩
+    iapply HΦ
+    iframe Hp
+    icases Hres with (Hok | ⟨%he, #Hek, HB⟩)
+    · ileft; iexact Hok
+    · iright
+      iframe Hek
+      isplitr
+      · ipureintro; exact he
+      unfold tailWBE
+      iframe HB
+      ipureintro
+      by_cases hn : FsNoErrIno
+      · right; exact Nat.lt_of_not_le (fun hle => hc ⟨hn, hle⟩)
+      · left; exact hn
+
 end tail
 
 end WalFs

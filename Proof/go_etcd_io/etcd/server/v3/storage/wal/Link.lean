@@ -122,6 +122,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__saveEntryNoErr
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__saveState
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__saveStateNoErr
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__sync
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__syncCut
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__syncIdle
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__syncIdleF
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.WAL__syncLent
@@ -1408,8 +1409,12 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncCut
     (P : WalPbIn GF) (Mr : WalMarshal) :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.specCut (W := W) (Sio := Sio) P Mr :=
   _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_proofCut P Mr
-    (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_sync P Mr)
-    (_root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_syncNoErr P Mr)
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_tail
+    _root_.Perennial.EtcdGrove.walfs.go_etcd_io.etcd.server.v3.storage.wal.encoder.wp_flushPNE
+    _root_.Perennial.EtcdGrove.walfs.os.File.wp_Fd _root_.Perennial.time.wp_Now
+    _root_.Perennial.time.wp_Since _root_.Perennial.EtcdGrove.walfs.time.Duration.wp_Seconds_ptr
+    _root_.Perennial.EtcdGrove.walfs.zap.wp_Duration
+    _root_.Perennial.EtcdGrove.walfs.zap.Logger.wp_Warn
 
 theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.wp_saveCrcNE :
     _root_.Perennial.EtcdGrove.go_etcd_io.etcd.server.v3.storage.wal.WAL.saveCrc.specNE (GF := GF) (hG := hG) :=

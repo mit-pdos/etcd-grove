@@ -53,15 +53,6 @@ theorem rzSeg_of_okRG {g1 : SegG} {t n : Nat} {tr : Bool} {tg : Nat} {m0 : OsMet
 section pure
 variable [GooseExts]
 
-/-- **`RepOld` across a growth's first step** (`segBytesX_rzGrow`: each candidate kept or with the growth's
-zero appended, stamped `n > 0`; P6 item 2). -/
-theorem repOld_rzGrow {lay : WalLay} {pre : List SegG} {g0 : SegG} {tr : Bool} {tg n : Nat}
-    (hs : lay.segs = pre ++ [g0]) (hR : RepOld lay) (hn : 0 < n) (hgrow : g0.om.size ≤ tg)
-    (htg : tg ≤ g0.om.hi) (hlen : g0.bs.length = g0.om.size) (htcz : g0.om.TcZ) :
-    RepOld (tailLay lay pre (rzSeg g0 tr tg n) lay.wr) :=
-  repOld_rzCands hs rfl hR (segBytesX_rzGrow hn hgrow htg hlen htcz.1).1
-    (segBytesX_rzGrow hn hgrow htg hlen htcz.1).2
-
 /-- **`RepOld` across a growth's landing** (P6 item 2): the in-flight tail's `segBytesX` is a prefix of the
 landed one's (`segBytesX_rzLandG`) and reaches `hi` (`hhiX`), which bounds the landed one's: the same
 candidates. -/
@@ -404,7 +395,7 @@ def growStartP (dir : GoString) (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)
 `lo ≤ wr` of the state (and, as `walTail_truncSupG`'s, that it is at most `tg` long). -/
 theorem walTail_fallocSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
     (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
-    (i : Ino) (tg : Nat) (htg : tg ≤ k) :
+    (i : Ino) (tg : Nat) (htg : tg ≤ k) (hS : wr = (tailStream Mr H md cuts).length) :
     ⊢ walInv (W := W) walCodec Mr R jr r -∗
       fallocSup (growTie (W := W) dir γ k H md cuts wr i) i tg (fun m => m.lo ≤ wr ∧ m.size ≤ tg) := by
   iintro #Hinv
@@ -427,7 +418,7 @@ theorem walTail_fallocSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     ⟨%Ls, %cl, %nn, %F, %d, %lay, %pre, %g0, %hp, Hseg, Hk, Hv, Hv', Hm, Hclose⟩
   · dsimp only [tailHeld]; iexact Hm
   dsimp only [tailHeld]
-  obtain ⟨hd, hl, hs, htg0, hW, ⟨ents, habs⟩, hcut0, hZK, -, hold⟩ := hp
+  obtain ⟨hd, hl, hs, htg0, hW, ⟨ents, habs⟩, hcut0, hZK, hB, hold⟩ := hp
   have hold' : lay.old.length = k := hold k false rfl
   have htgv := htg0
   simp only [tailG, Prod.mk.injEq] at htgv
@@ -473,8 +464,9 @@ theorem walTail_fallocSup (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     dsimp only
     icases Hβ with ⟨Htok, %hn⟩
     imod Hcl'
-    obtain ⟨hW', hDK'⟩ := rzGrow_pure (tr := false) (k := n) (tg := tg) hW hd hl hs ⟨ents, habs⟩ hsz0
+    obtain ⟨hW', hDK'⟩ := rzGrow_pure walCodec_ok (tr := false) (k := n) (tg := tg) hW hd hl hs ⟨ents, habs⟩ hsz0
       (by omega) (by omega) (by omega) hn.1 hn.2
+      (by rw [← hwrl, hS, hH, hmd, hcuts, tailStream_eq]) (hZK : TailZeros lay ∨ TailPend lay) hB
     have hFi : ∀ i, i ≠ g0.ino →
         (<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (false, tg)⟩ : SegFl)]> F) !! i = F !! i :=
       fun i hi => GMap.lookup_insert_ne _ _ (Ne.symm hi)
@@ -637,7 +629,7 @@ theorem walTail_truncGFin (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
 header), told `lo ≤ wr` of the state and that it is at most `tg` long. -/
 theorem walTail_truncSupG (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (dir : GoString)
     (γ : GName) (k : Nat) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat) (wr : Nat)
-    (i : Ino) (tg : Nat) (htg : tg ≤ k) :
+    (i : Ino) (tg : Nat) (htg : tg ≤ k) (hS : wr = (tailStream Mr H md cuts).length) :
     ⊢ walInv (W := W) walCodec Mr R jr r -∗
       os.truncSup (growTie (W := W) dir γ k H md cuts wr i) i tg (fun m => m.lo ≤ wr ∧ m.size ≤ tg) := by
   iintro #Hinv
@@ -661,7 +653,7 @@ theorem walTail_truncSupG (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     ⟨%Ls, %cl, %nn, %F, %d, %lay, %pre, %g0, %hp, Hseg, Hk, Hv, Hv', Hm, Hclose⟩
   · dsimp only [tailHeld]; iexact Hm
   dsimp only [tailHeld]
-  obtain ⟨hd, hl, hs, htg0, hW, ⟨ents, habs⟩, hcut0, hZK, -, hold⟩ := hp
+  obtain ⟨hd, hl, hs, htg0, hW, ⟨ents, habs⟩, hcut0, hZK, hB, hold⟩ := hp
   have hold' : lay.old.length = k := hold k false rfl
   have htgv := htg0
   simp only [tailG, Prod.mk.injEq] at htgv
@@ -709,8 +701,9 @@ theorem walTail_truncSupG (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString
     dsimp only
     icases Hβ with ⟨Htok, %hn⟩
     imod Hcl'
-    obtain ⟨hW', hDK'⟩ := rzGrow_pure (tr := true) (k := n) (tg := tg) hW hd hl hs ⟨ents, habs⟩ hsz0
+    obtain ⟨hW', hDK'⟩ := rzGrow_pure walCodec_ok (tr := true) (k := n) (tg := tg) hW hd hl hs ⟨ents, habs⟩ hsz0
       (by omega) (by omega) (by omega) hn.1 hn.2
+      (by rw [← hwrl, hS, hH, hmd, hcuts, tailStream_eq]) (hZK : TailZeros lay ∨ TailPend lay) hB
     have hFi : ∀ i, i ≠ g0.ino →
         (<[g0.ino := (⟨t, 0, [], n, g0.om, g0.bs, some (true, tg)⟩ : SegFl)]> F) !! i = F !! i :=
       fun i hi => GMap.lookup_insert_ne _ _ (Ne.symm hi)

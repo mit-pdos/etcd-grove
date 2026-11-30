@@ -144,12 +144,14 @@ theorem recFrames_eq_nil {C : WalCodec} {X : List WalRec} (h : recFrames C X = [
 
 /-- **`Save`'s commit keeps the static relation**, the layout unchanged: given that, if the
 operation adds a record, the bytes under the tail's stream from the start's frames on are zeros
-(`hZ`), and that the new records fit a frame (`hfit`). -/
+(`hZ`), that the new records fit a frame (`hfit`), and that the tail had no resize since the last
+sync (`hrz`, the handle's `NoRzW`: no truncate window is open at a commit). -/
 theorem walAbsD_snoc {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay} {ents : Ents}
     (o : WalOpG WalEnt) (h : WalAbsD C Mr d lay ents)
     (hZ : opDs Mr (wop d.H o) ≠ [] → ∀ b, lay.z0 ≤ b → b < lay.old.length → lay.old.getD b 0 = 0)
     (hfit : RecsFit C (recsOfSegs C Mr d.metadata
-      (segsOf (histM { d with H := d.H ++ [o] }) lay.cuts))) :
+      (segsOf (histM { d with H := d.H ++ [o] }) lay.cuts)))
+    (hrz : ∀ g, lay.segs.getLast? = some g → g.om.rz = []) :
     WalAbsD C Mr { d with H := d.H ++ [o] } lay ents := by
   have hc : ∀ b ∈ lay.cuts, b ≤ d.H.length := fun b hb => by
     have := walCutPos_le (h.cuts.1 b hb); simpa [histM] using this
@@ -199,7 +201,7 @@ theorem walAbsD_snoc {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay
       simp only at h1 h2 h3 h4 h5 h6 h7 h8 h9 ⊢
       rw [hS]
       refine ⟨h1, by simp; omega, h3, h4, fun b x hb hbw => ?_, h6, ?_, fun hz b hb1 hb2 => ?_,
-        h9.snoc⟩
+        h9.snoc (hrz g hg)⟩
       · exact (h5 b x hb hbw).snoc (fun hw => by simp at hw; omega) (fun hs => by simp at hs; omega)
       · rw [List.take_append_of_le_length (by omega)]; exact h7
       · rcases Nat.lt_or_ge lay.z0 (segStream C Mr d lay.cuts lay.cuts.length).length with hlt | hge

@@ -124,6 +124,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.sync.wp_coreNE
       walTailW (W := W) f fd name dir h.γ h.ino h.H h.md h.cuts h.o0
       (max h.sz (h.o0 + h.out.length + h.pend.length)) (h.out ++ h.pend) TailMetaW by
     rw [List.length_append, Nat.add_assoc]) $$ Htw
+  ihave Htw := walTailW_mono f fd name dir h.γ h.ino h.H h.md h.cuts h.o0 _ _ TailMetaW TailMetaT
+    (fun _ _ hm => hm.winT) $$ Htw
   wp_apply (fileutil.Fdatasync.wp_tailWNE hS0 wp_Fd Mr R jr r f fd name dir h.γ h.ino h.H h.md h.cuts
       h.o0 (max h.sz (h.o0 + h.out.length + h.pend.length)) (h.out ++ h.pend) hwr h.inc) $$ [Htw Hcf]
       as ⟨Hcf, Htw, #HS⟩

@@ -38,13 +38,13 @@ variable [fu_sem : go_etcd_io.etcd.client.pkg.v3.fileutil.Assumptions]
 /-- `TailMeta` of the synced tail. -/
 theorem TailMeta.synced {m : OsMeta} {bs : List ByteG} (h : TailMeta m bs) :
     TailMeta m.synced (bs.map (fun x => durB x.1)) :=
-  ⟨by simp [OsMeta.synced, h.1], h.2.1, h.2.2.1.synced, rfl, rfl, PastZ.synced m⟩
+  ⟨by simp [OsMeta.synced, h.1], h.2.1, h.2.2.1.synced, rfl, rfl, PastZ.synced m, NoRzW.synced m⟩
 
 /-- **`syscall.Fdatasync` of the tail** (see the file header). -/
 theorem syscall.Fdatasync.wp_tail (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir : GoString) (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
     (wr : Nat) (m : OsMeta) (bs : List ByteG) (fd : w64) (dq : DFrac) (d : OsFd)
-    (hm : TailMetaW m bs) (hwr : wr = (tailStream Mr H md cuts).length) (ic : Nat) :
+    (hm : TailMetaT m bs) (hwr : wr = (tailStream Mr H md cuts).length) (ic : Nat) :
     {{ walAreaOk walCodec Mr R jr r ∗ walIncLb (W := W) dir ic ∗ osFd fd dq d ∗ walTailKey (W := W) dir γ ∗
         tailVar (W := W) γ ((H, md, cuts, wr, d.ino, none) : TailG) ∗ walCutFrag (W := W) none ∗
         osMeta d.ino (DFrac.own (1 : Qp).half) m ∗ osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs }}
@@ -94,7 +94,7 @@ theorem fileutil.Fdatasync.wp_tail (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0 + out.length, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
   wp_apply syscall.Fdatasync.wp_tail Mr R jr r dir γ H md cuts (o0 + out.length) m bs fd
-    (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ hp.2.1.win hwr ic $$ [Harea Hfd Hk Hv Hcf Hm Hb]
+    (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ hp.2.1.win.winT hwr ic $$ [Harea Hfd Hk Hv Hcf Hm Hb]
     as %e ⟨Hfd, Hk, Hv, Hcf, Hr⟩
   · iframe Hil; iframe; iexact Harea
   iapply HΦ
@@ -123,31 +123,34 @@ theorem fileutil.Fdatasync.wp_tail (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG
     · iright; ipureintro; exact he
 
 /-- **A window's tail synced is exact** (`OsMeta.synced`: `lo = hi = size`). -/
-theorem TailMetaW.synced {m : OsMeta} {bs : List ByteG} (h : TailMetaW m bs) :
+theorem TailMetaT.synced {m : OsMeta} {bs : List ByteG} (h : TailMetaT m bs) :
     TailMeta m.synced (bs.map (fun x => durB x.1)) :=
-  ⟨by simp [OsMeta.synced, h.1], h.2.1, h.2.2.1.synced, rfl, rfl, PastZ.synced m⟩
+  ⟨by simp [OsMeta.synced, h.1], h.2.1, h.2.2.1.synced, rfl, rfl, PastZ.synced m, NoRzW.synced m⟩
 
-/-- **A window's tail synced is exact and durable** (`TailMetaW.synced`, every byte `durB`). -/
-theorem TailMetaW.syncedS {m : OsMeta} {bs : List ByteG} (h : TailMetaW m bs) :
+/-- **A window's tail synced is exact and durable** (`TailMetaT.synced`, every byte `durB`). -/
+theorem TailMetaT.syncedS {m : OsMeta} {bs : List ByteG} (h : TailMetaT m bs) :
     TailMetaS m.synced (bs.map (fun x => durB x.1)) := by
   refine ⟨h.synced, fun y hy => ?_⟩
   obtain ⟨x, -, rfl⟩ := List.mem_map.1 hy; rfl
 
-/-- **`fileutil.Fdatasync` of the tail in a resize window** (`wp_tail` over `walTailW`'s `TailMetaW`): on
-success the tail is exact again and every byte durable (`TailMetaS` of the synced `OsMeta`, `TailMetaW.syncedS`). -/
+theorem TailMetaW.synced {m : OsMeta} {bs : List ByteG} (h : TailMetaW m bs) :
+    TailMeta m.synced (bs.map (fun x => durB x.1)) := h.winT.synced
+
+/-- **`fileutil.Fdatasync` of the tail in a resize window** (`wp_tail` over `walTailW`'s `TailMetaT`): on
+success the tail is exact again and every byte durable (`TailMetaS` of the synced `OsMeta`, `TailMetaT.syncedS`). -/
 theorem fileutil.Fdatasync.wp_tailW (wp_Fd : os.File.Fd.spec (GF := GF) (hG := hG))
     (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) (f : Loc) (fd : w64)
     (name dir : GoString) (γ : GName) (i : Ino) (H : List (WalOpG WalEnt)) (md : List w8)
     (cuts : List Nat) (o0 sz : Nat) (out : List w8)
     (hwr : o0 + out.length = (tailStream Mr H md cuts).length) (ic : Nat) :
     {{ walAreaOk walCodec Mr R jr r ∗ walIncLb (W := W) dir ic ∗
-        walTailW (W := W) f fd name dir γ i H md cuts o0 sz out (tm := TailMetaW) ∗
+        walTailW (W := W) f fd name dir γ i H md cuts o0 sz out (tm := TailMetaT) ∗
         walCutFrag (W := W) none }}
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync)) (Val #f))
     {{ (e : w64), RET #(errnoErr e); walCutFrag (W := W) none ∗
         ((⌜e = 0⌝ ∗ walTailW (W := W) f fd name dir γ i H md cuts o0 sz out (tm := TailMetaS) ∗
             walSyncedLb (W := W) dir ic H.length) ∨
-         (⌜e ≠ 0⌝ ∗ walTailW (W := W) f fd name dir γ i H md cuts o0 sz out (tm := TailMetaW))) }} := by
+         (⌜e ≠ 0⌝ ∗ walTailW (W := W) f fd name dir γ i H md cuts o0 sz out (tm := TailMetaT))) }} := by
   wp_start as ⟨#Harea, #Hil, Hw, Hcf⟩
   unfold walTailW
   icases Hw with ⟨Hf, ⟨%rd, %lo, %lk, Hfd, Hlkt⟩, Hoff, Hk, %m, %bs, Hm, Hb, %hp, Hv⟩

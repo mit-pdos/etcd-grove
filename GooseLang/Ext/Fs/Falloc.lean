@@ -131,7 +131,7 @@ theorem wp_osFallocFinishK (keep : Bool) (t : Nat) (p : Ino) (tg : Nat) (m : OsM
   have hchi' : c.hi = tg := by rw [hF.hchi]; show max m.size tg = tg; omega
   have hwf1 : c.target ≤ maxBytes → OsWf ((st.doneInflight t).setFile c.ino (f.land c c.hi c.target)) :=
     fun htm => osWf_setFile' (osWf_done (t := t) hwf) hF.hf
-      (by have := hwf.sizes c.ino f hF.hf; simp only [OsFile.land]; omega)
+      (OsFile.sizes_land (hwf.sizes c.ino f hF.hf) htm)
       (fun b p0 hp0 => hwf.stamps c.ino f b p0 hF.hf hp0)
   have hland' : (max m.size tg ≤ c.hi ∧ c.hi = rsHi false m.size tg ∧ tg = tg) ∨
       (m.size ≤ tg ∧ m.size ≤ c.hi ∧ c.hi ≤ tg ∧ tg = c.hi) :=
