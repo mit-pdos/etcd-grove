@@ -26,11 +26,11 @@ open EtcdGrove.HraftCheck EtcdGrove.HraftTrace EtcdGrove.HraftCollect github_com
 open github_com.hashicorp.raft (aeReq aeResp rvReq rvResp pvReq pvResp tnReq respAnn ChanAnn isHb errNotIn unexpCmd)
 open github_com.hashicorp.raft.examples.hraftnet.rpctransport (errStr)
 
-/-- `tt.TimeoutNow(j, j, args, resp)` (#68 H2b, helper rf: the peer's ID is its address `j`, a server): as `AppendEntries` (`tnLaw`). -/
+/-- `tt.TimeoutNow(j, j, args, resp)` (#68 H2b, helper rf: the peer's ID is its address `j`, a server): as `AppendEntries` (`tnLaw`); (helper tn) raft's premises: its own request, to another server, observed as leader (`led`). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.TimeoutNow.spec : Prop :=
   ∀ (tt t : Loc) (tc : TracerCtx GF) (γa : ChanNames) (inner : Loc) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → ChanAnn GF) (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) (ch : Loc) (j : github_com.hashicorp.raft.proto.SID) (args resp : Loc) (rq : github_com.hashicorp.raft.TimeoutNowRequest)
     (rp0 : github_com.hashicorp.raft.TimeoutNowResponse) (dq : DFrac) (c : github_com.hashicorp.raft.proto.SID),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTT tt t tc γa inner snapP wa W C ch ∗ txLaws tc wa ∗ github_com.hashicorp.raft.gprot.isSrv tc.γ j ∗ args ↦{dq} rq ∗ tnReq rq c ∗ resp ↦ rp0 }}
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer ∗ isTT tt t tc γa inner snapP wa W C ch ∗ txLaws tc wa ∗ github_com.hashicorp.raft.gprot.isSrv tc.γ j ∗ args ↦{dq} rq ∗ tnReq rq c ∗ ⌜c = tc.i ∧ j ≠ tc.i⌝ ∗ (∃ T : Nat, tc.rc.hk.elect.led tc.i T) ∗ resp ↦ rp0 }}
     (App (App (App (App (Val (tt @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.tracedTransport.ty @!! go!"TimeoutNow")) (Val #(j : GoString))) (Val #(j : GoString))) (Val #args)) (Val #resp))
   {{ (err : GoInterface), RET #err; args ↦{dq} rq ∗
       ((⌜err = interface.nil⌝ ∗ ∃ rp : github_com.hashicorp.raft.TimeoutNowResponse, resp ↦ rp) ∨

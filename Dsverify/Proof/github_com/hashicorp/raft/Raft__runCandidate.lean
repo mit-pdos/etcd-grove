@@ -703,7 +703,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         imod H3 $$ Hnc with ⟨Hnc, Hsrv, #Hlead, #Hlen0, Hcc1, Hcc2⟩
         iframe Hnc
         imodintro
-        wp_apply (wp_setState r γ rc i stCandidate (W32 2) s) $$ [Hst Htok Hsrv] with ⟨Hst, ⟨Hobs, Hldr⟩, Htok⟩
+        wp_apply (wp_setState r γ rc i stCandidate (W32 2) s) $$ [Hst Htok Hsrv] with ⟨Hst, ⟨Hobs, Hldr, #Hled⟩, Htok⟩
         · iframe; iframe #
           isplitl [Hsrv]
           · unfold ldrArg; iright; iframe Hsrv; ipureintro; exact ⟨rfl, rfl⟩
@@ -738,7 +738,11 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
         wp_for_post
         wp_apply (wp_cft_StoreFalse wp_BoolStore r _) $$ [Hcft]
         · iexact Hcft
-        iapply HΦ; iframe; iapply mainOwn_intro; iframe; iright; iframe Hcc2 Hph; iexact Hlen0
+        iapply HΦ; iframe; iapply mainOwn_intro; iframe; iright; iframe Hcc2 Hph; iframe Hlen0
+        unfold ledIf
+        icases Hled with (%hne | Hled)
+        · exact absurd rfl hne
+        iexact Hled
       wp_for_post
       iframe
       iexists s, stCandidate, _, _, _, _, _, _, g', Lq, vn

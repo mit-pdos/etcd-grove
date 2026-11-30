@@ -1800,6 +1800,14 @@ def obsArg (γ : GNames) (hk : RaftHooks GF) (i : SID) (s : SState) (d : GoInter
 instance obsArg_persistent γ hk i s d : Persistent (obsArg (GF := GF) γ hk i s d) := by
   unfold obsArg; split <;> infer_instance
 
+/-- (#68 H2b, helper tn) **Observed as leader, if at `Leader`**: the hook `led` (of some term) once the observation
+of a change to `st = Leader` is given back (`roleLaw`'s second part); persistent. -/
+def ledIf (hk : RaftHooks GF) (i : SID) (st : w32) : IProp GF :=
+  iprop(⌜st ≠ stLeader⌝ ∨ ∃ T : Nat, hk.elect.led i T)
+
+instance ledIf_persistent hk i st : Persistent (ledIf (GF := GF) hk i st) := by
+  unfold ledIf; infer_instance
+
 /-- (#68 H2b, helper rx) **The client's role law** at server `i`, `NewRaft`'s premise (`isRaft` keeps it):
 at every store of the `state` cell (`setState(st)`, by the main goroutine, the cell at `st0`), with what the
 observers of the change get (`obsArg`, persistent: for `Leader`, the election won), the client moves its mirror
@@ -1814,7 +1822,7 @@ def roleLaw (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
     obsArg γ rc.hk i s (interface.mkOk RaftState.ty #st) ∗ rc.hk.elect.role i st0 ∗ rc.hk.elect.ready i -∗
       |={(⊤ \ ↑stateN) \ ↑durN}=> rc.hk.elect.role i st ∗
         ∃ k : Nat, rc.hk.elect.due i st k ∗ obsDueOk rc false k ∗ ⌜st0 = st → k ≠ 1⌝) ∗
-  (□ ∀ (st : w32) (k : Nat), ⌜k ≠ 1⌝ -∗ rc.hk.elect.due i st k -∗ |={⊤}=> rc.hk.elect.ready i))
+  (□ ∀ (st : w32) (k : Nat), ⌜k ≠ 1⌝ -∗ rc.hk.elect.due i st k -∗ |={⊤}=> rc.hk.elect.ready i ∗ ledIf rc.hk i st))
 
 instance roleLaw_persistent γ rc i : Persistent (roleLaw (GF := GF) γ rc i) := by
   unfold roleLaw; infer_instance
@@ -1842,7 +1850,9 @@ theorem roleLaw_trivial (γ : GNames) (rc : RCtx GF) (i : SID) (h : rc.hk = Raft
     ipureintro; intro _ h0; exact absurd h0 (by decide)
   · iintro !> %st %k %_ -
     imodintro
-    itrivial
+    isplitr; · itrivial
+    unfold ledIf
+    iright; iexists 0; itrivial
 
 /-- (#68 H2 R6) **What the observers of a role change get besides `obsArg`**: for the observation of a new
 role `st` (`setState(st)` from the role `st0 ≠ st`, after the `state` cell's store), a quarter of the role at
@@ -2538,7 +2548,7 @@ commitment's half of the configuration it will count (`newCommitment` takes it).
 def mainOwn (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(∃ (s : SState) (st : w32), mainOwnAt r γ rc i s st ∗
     (⌜st ≠ stLeader⌝ ∨ len0Is γ s.term s.log.length ∗ ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
-      pubHalf γ i s.term 0))
+      pubHalf γ i s.term 0 ∗ ∃ T : Nat, rc.hk.elect.led i T))
 
 /-- The leader state fields outside `runLeader` (any values). -/
 def leaderStateAny (r : Loc) (rc : RCtx GF) : IProp GF :=

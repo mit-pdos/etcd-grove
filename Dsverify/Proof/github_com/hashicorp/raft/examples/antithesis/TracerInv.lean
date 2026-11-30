@@ -583,10 +583,20 @@ def roleSI (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : RCtx GF) (i :
 instance roleSI_timeless γr γo γd rc i : Timeless (roleSI (GF := GF) γr γo γd rc i) := by
   unfold roleSI roleQ roleW obsRegW; infer_instance
 
+/-- (helper tn) **Node `i` was reported leader** (of some term): its `Tok.leader`, minted by the report. -/
+def ldTok (γ : AntNames) (i : SID) : IProp GF := iprop(∃ T : Nat, tokF γ (.leader (nameOf i) (T : Int)))
+
+/-- (helper tn) `P`, or node `i` was reported leader. -/
+def ldIf (γ : AntNames) (i : SID) (P : Prop) : IProp GF := iprop(⌜P⌝ ∨ ldTok γ i)
+
+instance ldTok_persistent γ i : Persistent (ldTok (GF := GF) γ i) := by unfold ldTok tokF; infer_instance
+instance ldIf_persistent γ i P : Persistent (ldIf (GF := GF) γ i P) := by unfold ldIf; infer_instance
+
 /-- **`roleMu`'s ghost content** (`TracerCtx.roleR`): its quarter of the role reported and its half of the
-sync record, no sync in its window. -/
-def antRoleR (γr : SID → GName) (γo : GName) (i : SID) : GoString → IProp GF :=
-  fun role => iprop(roleQ γr i role ∗ ∃ (opn : Bool) (pin : w32), ghostVar γo (1 : Qp).half ((opn, pin, none) : SyncRec))
+sync record, no sync in its window; (helper tn) the role reported `leader`, its token. -/
+def antRoleR (γ : AntNames) (γr : SID → GName) (γo : GName) (i : SID) : GoString → IProp GF :=
+  fun role => iprop(roleQ γr i role ∗ (∃ (opn : Bool) (pin : w32), ghostVar γo (1 : Qp).half ((opn, pin, none) : SyncRec)) ∗
+    ldIf γ i (role ≠ leader))
 
 /-- **A deposit** of raft's role quarter at `st` (the depositor's token). -/
 def depTok (γd : RoleD) (st : w32) : IProp GF := iprop(∃ j : Nat, j ↪[depN γd] (uint.nat st))
@@ -598,28 +608,35 @@ and the invariant's mirror (half). -/
 def antRoleS (γd : RoleD) (st : w32) : IProp GF := iprop(⌜uint.nat st ≤ 2⌝ ∗ ghostVar (mirN γd) (1 : Qp).half st)
 /-- (helper lcd) **No observation pending** (hook `ready`). -/
 def antReadyS (γd : RoleD) : IProp GF := ghostVar (pndN γd) (1 : Qp).half (none : PendObs)
-/-- (helper lcd) **The observation of a change to `st`** (hook `due`). -/
-def antDueS (γd : RoleD) (st : w32) (k : Nat) : IProp GF :=
-  iprop(∃ st0 : w32, ghostVar (pndN γd) (1 : Qp).half (some (st0, st, k) : PendObs))
+/-- (helper lcd) **The observation of a change to `st`** (hook `due`); (helper tn) settled at `Leader`, with the
+leader report's token. -/
+def antDueS (γ : AntNames) (i : SID) (γd : RoleD) (st : w32) (k : Nat) : IProp GF :=
+  iprop(∃ st0 : w32, ghostVar (pndN γd) (1 : Qp).half (some (st0, st, k) : PendObs) ∗ ldIf γ i (st ≠ stLeader ∨ k = 1))
 
-/-- (helper lcd) **The deployment's election hooks** over the per-server packed names `γd`. -/
-def antElect (γd : SID → RoleD) : ElectHooks GF where
+/-- (helper lcd) **The deployment's election hooks** over the per-server packed names `γd`; (helper tn) `led`, the
+leader report's token. -/
+def antElect (γ : AntNames) (γd : SID → RoleD) : ElectHooks GF where
   role := fun i st => antRoleS (γd i) st
   ready := fun i => antReadyS (γd i)
-  due := fun i st k => antDueS (γd i) st k
+  due := fun i st k => antDueS γ i (γd i) st k
   ran := fun i _ => synW (γd i)
   ran_pers := fun _ _ => by infer_instance
   ran_tl := fun _ _ => by infer_instance
+  led := fun i T => tokF γ (.leader (nameOf i) (T : Int))
+  led_pers := fun _ _ => by unfold tokF; infer_instance
 
 /-- (helper lcd) The election hooks of raft's context `rc` at server `i` are the deployment's, at `i`'s names. -/
-structure ElAt (rc : RCtx GF) (i : SID) (γd : RoleD) : Prop where
+structure ElAt (rc : RCtx GF) (i : SID) (γ : AntNames) (γd : RoleD) : Prop where
   role : ∀ st, rc.hk.elect.role i st = antRoleS γd st
   ready : rc.hk.elect.ready i = antReadyS γd
-  due : ∀ st k, rc.hk.elect.due i st k = antDueS γd st k
+  due : ∀ st k, rc.hk.elect.due i st k = antDueS γ i γd st k
   ran : ∀ T, rc.hk.elect.ran i T = synW γd
+  led : ∀ T : Nat, rc.hk.elect.led i T = tokF γ (.leader (nameOf i) (T : Int))
 
-theorem elAt_of (rc : RCtx GF) (i : SID) (γd : SID → RoleD) (h : rc.hk.elect = antElect γd) : ElAt rc i (γd i) :=
-  ⟨fun st => by rw [h]; rfl, by rw [h]; rfl, fun st k => by rw [h]; rfl, fun T => by rw [h]; rfl⟩
+theorem elAt_of (rc : RCtx GF) (i : SID) (γ : AntNames) (γd : SID → RoleD) (h : rc.hk.elect = antElect γ γd) :
+    ElAt rc i γ (γd i) :=
+  ⟨fun st => by rw [h]; rfl, by rw [h]; rfl, fun st k => by rw [h]; rfl, fun T => by rw [h]; rfl,
+    fun T => by rw [h]; rfl⟩
 
 /-! ### The invariant's pure steps -/
 
@@ -1284,22 +1301,40 @@ theorem roleSI_withdraw (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : 
 
 /-! ## The role law -/
 
+/-- (#68 H2b, helper tn) **A `Leader` observation's election write was seen** (`ran`, the client's). -/
+theorem obsArg_ran {hk : RaftHooks GF} (γ : gprot.GNames) (i : SID) (s : SState) (st : w32) :
+    obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #st) ⊢ ⌜st ≠ stLeader⌝ ∨ hk.elect.ran i s.term := by
+  by_cases hl : st = stLeader
+  · subst hl
+    unfold obsArg
+    rw [if_pos (show interface.mkOk RaftState.ty #stLeader = leaderObs from rfl)]
+    iintro ⟨-, -, -, H⟩
+    iright; iexact H
+  · iintro -; ileft; ipureintro; exact hl
+
 /-- **The deployment's role law** (`NewRaft`'s premise `roleLaw`, helper lcd): at a store of raft's `state` cell
 from `st0` to `st`, the mirror moved and the change's observation pending, awaiting an observer (`k = 1`) once
 synced (raft's registration from the invariant); a settled observation (`k ≠ 1`) closed. -/
-theorem ant_roleLaw (γ : gprot.GNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : RCtx GF) (i : SID)
-    (hel : ElAt rc i γd) :
+theorem ant_roleLaw (γ : gprot.GNames) (γn : AntNames) (γr : SID → GName) (γo : GName) (γd : RoleD) (rc : RCtx GF) (i : SID)
+    (hel : ElAt rc i γn γd) :
     inv roleRN (roleSI γr γo γd rc i) ⊢ roleLaw γ rc i := by
   iintro #Hsi
   unfold roleLaw
   simp only [hel.role, hel.ready, hel.due]
   isplitl
-  · iintro !> %st0 %st %s %hst %hlc ⟨-, Hro, Hrd⟩
+  · iintro !> %st0 %st %s %hst %hlc ⟨#Harg, Hro, Hrd⟩
     unfold antRoleS antReadyS antDueS
     icases Hro with ⟨-, Hm⟩
+    -- (helper tn) a change to `Leader` is made once synced (its election write seen, `ran`)
+    ihave #Hran := obsArg_ran γ i s st $$ Harg
     imod inv_acc_timeless roleRN_law $$ Hsi with ⟨HS, Hclose⟩
     iunfold roleSI at HS
     icases HS with ⟨%r, %opn, %pin, %pk, %kc, %M, %m, %p, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, #Hsr, %hM⟩
+    ihave ⟨Hsa, %hsy⟩ := syn_or γd sy (st ≠ stLeader) $$ [Hsa Hran]
+    · iframe Hsa
+      icases Hran with (%h | #H)
+      · ileft; ipureintro; exact h
+      · iright; rw [← hel.ran s.term]; iexact H
     icombine Hmi Hm gives %hm
     obtain ⟨-, hm⟩ := hm
     subst hm
@@ -1332,13 +1367,20 @@ theorem ant_roleLaw (γ : gprot.GNames) (γr : SID → GName) (γo : GName) (γd
       all_goals first | (unfold stFollower; word) | (unfold stCandidate; word) | (unfold stLeader; word)
     iexists (if m = st then 2 else if 1 ≤ sy then 1 else 0)
     isplitl [Hrd]
-    · iexists m; iexact Hrd
+    · iexists m; iframe Hrd
+      unfold ldIf; ileft; ipureintro
+      by_cases hl : st = stLeader
+      · right
+        have hc := hlc hl
+        have hne : m ≠ st := by rw [hc, hl]; unfold stCandidate stLeader; decide
+        rw [if_neg hne, if_pos (hsy (fun h => h hl))]
+      · exact Or.inl hl
     iframe Hk
     ipureintro
     intro he; rw [if_pos he]; decide
   · iintro !> %st %k %hk Hdue
     unfold antDueS antReadyS
-    icases Hdue with ⟨%st0, Hd⟩
+    icases Hdue with ⟨%st0, Hd, #Hld⟩
     imod inv_acc_timeless (E := ⊤) (fun _ _ => CoPset.mem_full) $$ Hsi with ⟨HS, Hclose⟩
     iunfold roleSI at HS
     icases HS with ⟨%r, %opn, %pin, %pk, %kc, %M, %m, %p, %sy, Hr, Ho, HM, Hw, Hmi, Hp, Hsa, Hsr, %hM⟩
@@ -1353,7 +1395,14 @@ theorem ant_roleLaw (γ : gprot.GNames) (γr : SID → GName) (γo : GName) (γd
       iframe Hr Ho HM Hw Hmi Hp Hsa Hsr
       ipureintro; exact ⟨hM.1, hR'⟩
     imodintro
-    iexact Hd
+    iframe Hd
+    -- (helper tn) settled at `Leader`: the leader report's token
+    unfold ledIf ldIf ldTok
+    icases Hld with (%h | ⟨%T, #Hl⟩)
+    · ileft; ipureintro; rcases h with h | h
+      · exact h
+      · exact absurd h hk
+    · iright; iexists T; rw [hel.led T]; iexact Hl
 
 theorem roleNameV_0 : roleNameV 0 = follower := rfl
 theorem roleNameV_1 : roleNameV 1 = candidate := rfl

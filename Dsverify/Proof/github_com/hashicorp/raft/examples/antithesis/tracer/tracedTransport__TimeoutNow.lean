@@ -46,7 +46,7 @@ theorem tracedTransport.TimeoutNow.wp_proof (wp_beforeSend : Tracer.beforeSend.s
     (wp_inner : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.TimeoutNow.spec (GF := GF) (hG := hG)) :
     tracedTransport.TimeoutNow.spec (GF := GF) := by
   intro tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq c
-  wp_start as ⟨#Htt, #Hl, #Hvj, Hargs, #Hrq, Hresp⟩
+  wp_start as ⟨#Htt, #Hl, #Hvj, Hargs, #Hrq, %Hown, #Hled, Hresp⟩
   iunfold isTT at Htt
   icases Htt with ⟨#Hin, #Ht, #Hc, #Htr, #Htrans, #Hrpc⟩
   ihave #Hrpk : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport $$ []
@@ -69,7 +69,7 @@ theorem tracedTransport.TimeoutNow.wp_proof (wp_beforeSend : Tracer.beforeSend.s
       ((wa j).req (.tn c)) $$ [Hp] as ⟨-, Hwreq⟩
   · iframe Hsink Hp
     iintro %r
-    iapply Hsend $$ %j %rq %c %r Hvj Hrq
+    iapply Hsend $$ %j %rq %c %r Hvj Hrq %Hown Hled
   try wp_auto
   wp_apply wp_inner inner tc.γ snapP wa tc.i W C (j : GoString) j args resp rq rp0 dq c
     $$ [$Hrpk $Htrans $Hargs $Hrq $Hresp $Hwreq] as %err ⟨Hargs, Hr⟩

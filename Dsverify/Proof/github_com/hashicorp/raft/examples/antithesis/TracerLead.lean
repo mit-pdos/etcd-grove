@@ -448,6 +448,17 @@ theorem viewToks_lead (i : SID) (v : NodeV) (t : Tok) (ht : t ∈ viewToks i { v
 
 theorem ent_of_eq {P Q : IProp GF} (h : P = Q) : P ⊢ Q := by subst h; exact .rfl
 
+/-- (helper tn) A view made leader holds its leadership's token. -/
+theorem ldTok_lead (γ : AntNames) (i : SID) (v : NodeV) :
+    tokSet (GF := GF) γ (viewToks i { v with role := leader, xfer := false }) ⊢ ldTok γ i := by
+  have hc : ({ v with role := leader, xfer := false } : NodeV).role = leader := rfl
+  have hm : Tok.leader (nameOf i) (v.dur.term : Int) ∈ viewToks i { v with role := leader, xfer := false } := by
+    unfold viewToks; rw [if_pos hc]; exact List.mem_append_left _ (List.mem_singleton.2 rfl)
+  unfold tokSet ldTok
+  iintro #H
+  iexists v.dur.term
+  iapply H; ipureintro; exact hm
+
 /-- (helper lcd) **The grants of an election as tokens**: the voters other than `i` reported their grant
 (`voteAnn`, the tracer's response tokens). -/
 theorem grants_tok (γ : AntNames) (hk : RaftHooks GF) (hresp : hk.net.resp = fun j m ok _ => respTok γ j m ok)
@@ -481,7 +492,7 @@ theorem lead_masksT : (↑antN : CoPset) ⊆ ⊤ ∧ (↑antCrN : CoPset) ⊆ �
   refine ⟨CoPset.subseteq_top, ?_, ?_, ?_⟩ <;> solve_ndisj
 
 /-- (helper lcd) **The leader read's election write** (a sync's peek, at a read of `Leader`): the flag is synced. -/
-theorem ant_ldrOr [sem : go.Semantics] (γ : GNames) (rc : RCtx GF) (i : SID) (γd : RoleD) (hel : ElAt rc i γd)
+theorem ant_ldrOr [sem : go.Semantics] (γ : GNames) (rc : RCtx GF) (i : SID) {γn : AntNames} (γd : RoleD) (hel : ElAt rc i γn γd)
     (st : w32) :
     inv antCrN (srvCrashTok rc) ∗ srvDurInvRaw γ rc i ∗ ghostVar rc.dur.role (1 : Qp).half.half st ⊢
     |={⊤ \ ↑stateN}=> ghostVar rc.dur.role (1 : Qp).half.half st ∗ (⌜st ≠ stLeader⌝ ∨ synW γd) := by
@@ -500,7 +511,7 @@ theorem ant_ldrOr [sem : go.Semantics] (γ : GNames) (rc : RCtx GF) (i : SID) (�
   · imodintro; iframe Hw; ileft; ipureintro; exact h
 
 /-- (helper lcd) **The `state` cell opened**: its quarter of raft's role and the mirror's half, at its value. -/
-theorem stateCell_mir [sem : go.Semantics] (r : Loc) (rc : RCtx GF) (nm : RNames) (i : SID) (γd : RoleD) (hel : ElAt rc i γd)
+theorem stateCell_mir [sem : go.Semantics] (r : Loc) (rc : RCtx GF) (nm : RNames) (i : SID) {γn : AntNames} (γd : RoleD) (hel : ElAt rc i γn γd)
     (P Q : IProp GF)
     (h : ∀ st : w32, ghostVar rc.dur.role (1 : Qp).half.half st ∗ ghostVar (mirN γd) (1 : Qp).half st ∗ P ⊢
       |={⊤ \ ↑stateN}=> ghostVar rc.dur.role (1 : Qp).half.half st ∗ ghostVar (mirN γd) (1 : Qp).half st ∗ Q) :
@@ -614,7 +625,7 @@ reported moved to `leader` and the observation settled (`roleSI_setObs`). -/
 theorem ant_leadObs [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hfx : ac.γg.cfgFixed = true) (γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (hik : ac.ids[k]? = some i) (rc : RCtx GF) (hresp : rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok)
-    (hel : ElAt rc i γd) (old : Str) (hold : old ≠ leader) (opn : Bool) (pin st0 : w32) (kd : Nat) :
+    (hel : ElAt rc i ac.γ γd) (old : Str) (hold : old ≠ leader) (opn : Bool) (pin st0 : w32) (kd : Nat) :
     RepAccL ac γr i (evRoleV leader) (fun v => { v with role := leader, xfer := false })
       iprop(roleQ γr i old ∗ ghostVar γo (1 : Qp).half ((opn, pin, none) : SyncRec) ∗ roleW rc stLeader ∗
         ghostVar (pndN γd) (1 : Qp).half (some (st0, stLeader, kd) : PendObs) ∗ antInv ac ∗
@@ -624,7 +635,7 @@ theorem ant_leadObs [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) 
         roleG γr i ({ v with role := leader, xfer := false } : NodeV).role ∗
         tokSet ac.γ (viewToks i { v with role := leader, xfer := false }) ∗
         (roleQ γr i leader ∗ ghostVar γo (1 : Qp).half ((opn, pin, none) : SyncRec) ∗ roleW rc stLeader ∗
-          ghostVar (pndN γd) (1 : Qp).half (some (st0, stLeader, 2) : PendObs)))) := by
+          ghostVar (pndN γd) (1 : Qp).half (some (st0, stLeader, 2) : PendObs) ∗ ldTok ac.γ i))) := by
   obtain ⟨m0, m1, m2, m3⟩ := lead_masksT
   intro v
   iintro ⟨%hann, Hrole, #Hvt, Hv, Hq, Hx, Hw, Hd, #Hinv, #Hcr, #Hdi, #Hg, #Hrd, #Hsi⟩
@@ -652,8 +663,9 @@ theorem ant_leadObs [sem : go.Semantics] (ac : AntCtx GF) (γa : SID → GName) 
   · ipureintro; exact hacc
   iintro Hnt Hout
   ihave #Hvt' := Hpost $$ Hnt Hout
+  ihave #Hld := ldTok_lead ac.γ i v $$ Hvt'
   dsimp only
-  iframe Hvt' Hx Hw Hd
+  iframe Hvt' Hx Hw Hd Hld
   rw [roleNameV_stLeader]
   iframe Hrole Hq
   ipureintro; exact hann
@@ -666,7 +678,7 @@ window closed (`roleSI_setSync`). -/
 theorem ant_leadSync [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assumptions] (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hfx : ac.γg.cfgFixed = true) (γr : SID → GName) (γo : GName) (γd : RoleD) (k : Nat) (i : SID)
     (hik : ac.ids[k]? = some i) (rc : RCtx GF) (hresp : rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok)
-    (hel : ElAt rc i γd) (opn : Bool) (pin : w32) (hp : opn = true → pin = stLeader) :
+    (hel : ElAt rc i ac.γ γd) (opn : Bool) (pin : w32) (hp : opn = true → pin = stLeader) :
     RepAccL ac γr i (evRoleV leader) (fun v => { v with role := leader, xfer := false })
       iprop(roleQ γr i candidate ∗ ghostVar γo (1 : Qp).half ((opn, pin, some (stLeader, true)) : SyncRec) ∗
         (∃ (r : Loc) (nm : RNames), stateCell r { rc with names := nm } i) ∗ antInv ac ∗
@@ -675,7 +687,7 @@ theorem ant_leadSync [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assu
       (fun v => iprop(⌜({ v with role := leader, xfer := false } : NodeV).ann = none⌝ ∗
         roleG γr i ({ v with role := leader, xfer := false } : NodeV).role ∗
         tokSet ac.γ (viewToks i { v with role := leader, xfer := false }) ∗
-        (roleQ γr i leader ∗ ghostVar γo (1 : Qp).half ((opn, pin, none) : SyncRec)))) := by
+        (roleQ γr i leader ∗ ghostVar γo (1 : Qp).half ((opn, pin, none) : SyncRec) ∗ ldTok ac.γ i))) := by
   obtain ⟨m0, m1, m2, m3, -, -, -⟩ := lead_masks
   intro v
   iintro ⟨%hann, Hrole, #Hvt, Hv, Hq, Hx, #Hcell, #Hinv, #Hcr, #Hdi, #Hg, #Hrd, #Hsi⟩
@@ -719,8 +731,9 @@ theorem ant_leadSync [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assu
   · ipureintro; exact hacc
   iintro Hnt Hout
   ihave #Hvt' := Hpost $$ Hnt Hout
+  ihave #Hld := ldTok_lead ac.γ i v $$ Hvt'
   dsimp only
-  iframe Hvt' Hx
+  iframe Hvt' Hx Hld
   rw [roleNameV_stLeader]
   iframe Hrole Hq
   ipureintro; exact hann
@@ -737,7 +750,7 @@ theorem ant_syncGen [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assum
     (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hfx : ac.γg.cfgFixed = true) (γo : GName) (γd : RoleD) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
     (hk : k + 1 < 2 ^ 64) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
-    (hrR : tc.roleR = antRoleR γr γo i) (hel : ElAt tc.rc i γd) (hi : tc.i = i)
+    (hrR : tc.roleR = antRoleR ac.γ γr γo i) (hel : ElAt tc.rc i ac.γ γd) (hi : tc.i = i)
     (hresp : tc.rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok) (hsz : AntSizes ac)
     (Pre Q : IProp GF) (Pre' : w32 → IProp GF)
     (hpk : ∀ st : w32, Pre ∗ ghostVar tc.rc.dur.role (1 : Qp).half.half st ⊢
@@ -764,7 +777,7 @@ theorem ant_syncGen [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assum
   simp only [hel.role]
   iintro %old Hold #Hex #Hreg %st ⟨Hmir, Hc⟩
   unfold antRoleR antRoleS
-  icases Hold with ⟨Hq, %opn0, %pin0, Hx⟩
+  icases Hold with ⟨Hq, ⟨%opn0, %pin0, Hx⟩, #Hlo⟩
   icases Hmir with ⟨%hst, Hm⟩
   ihave ⟨HP, Hc⟩ := hpk st $$ [HPre Hc]
   · iframe
@@ -791,6 +804,7 @@ theorem ant_syncGen [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assum
     · iframe Hsi Hsw HP Hq Hx
     imodintro
     iframe
+    iexact Hlo
   iintro %hne %r
   rw [antSCV_R]
   have h3 : uint.nat st = 0 ∨ uint.nat st = 1 ∨ uint.nat st = 2 := by omega
@@ -811,8 +825,11 @@ theorem ant_syncGen [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assum
     iintro %r' HR Hro HK
     imod hfin st opn pin follower hp hr $$ [Hsi Hsw HP Hro HK] with ⟨Hro, Hx, HQ⟩
     · iframe Hsi Hsw HP Hro HK
+    ihave #Hlf : ldIf ac.γ i (follower ≠ leader) $$ []
+    · unfold ldIf; ileft; ipureintro; unfold follower leader; decide
     imodintro
     iframe
+    iexact Hlf
   · have hr : candidate = roleNameV (uint.nat st) := by rw [h]; rfl
     rw [h, roleNameV_1]
     iapply antV_roleOther ac hs hL hE' γa γr k i hik hk old candidate (Or.inr rfl)
@@ -829,8 +846,11 @@ theorem ant_syncGen [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assum
     iintro %r' HR Hro HK
     imod hfin st opn pin candidate hp hr $$ [Hsi Hsw HP Hro HK] with ⟨Hro, Hx, HQ⟩
     · iframe Hsi Hsw HP Hro HK
+    ihave #Hlf : ldIf ac.γ i (candidate ≠ leader) $$ []
+    · unfold ldIf; ileft; ipureintro; unfold candidate leader; decide
     imodintro
     iframe
+    iexact Hlf
   · have hst2 : st = stLeader := by unfold stLeader; word
     subst hst2
     have hr : leader = roleNameV (uint.nat stLeader) := roleNameV_stLeader.symm
@@ -839,21 +859,24 @@ theorem ant_syncGen [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assum
     subst hf hold
     iapply antV_reportKeepL ac hs hL hE' γa γr k i hik hk (evRoleV leader)
       (fun v => { v with role := leader, xfer := false }) (by show go!"role" ≠ go!"boot"; decide) _
-      iprop(roleQ γr i leader ∗ ghostVar γo (1 : Qp).half ((opn, pin, none) : SyncRec))
+      iprop(roleQ γr i leader ∗ ghostVar γo (1 : Qp).half ((opn, pin, none) : SyncRec) ∗ ldTok ac.γ i)
       (ant_leadSync ac γa hlk hfx γr γo γd k i hik tc.rc hresp hel opn pin hp) r (hfit _ (by decide) r)
     iframe Hinv Hg Hrd Hq Hx Hsi Hcr Hdi Hsc
-    iintro %r' HR ⟨Hro, HK⟩
+    iintro %r' HR ⟨Hro, HK, #Hld⟩
     imod hfin stLeader opn pin leader hp hr $$ [Hsi Hsw HP Hro HK] with ⟨Hro, Hx, HQ⟩
     · iframe Hsi Hsw HP Hro HK
+    ihave #Hlf : ldIf ac.γ i (leader ≠ leader) $$ []
+    · unfold ldIf; iright; iexact Hld
     imodintro
     iframe
+    iexact Hlf
 
 /-- **The deployment's `syncLaw`** (a role sync off raft's main goroutine, `ant_syncGen` with nothing to finish). -/
 theorem ant_syncLaw [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assumptions] (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
     (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hfx : ac.γg.cfgFixed = true) (γo : GName) (γd : RoleD) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
     (hk : k + 1 < 2 ^ 64) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
-    (hrR : tc.roleR = antRoleR γr γo i) (hel : ElAt tc.rc i γd) (hi : tc.i = i)
+    (hrR : tc.roleR = antRoleR ac.γ γr γo i) (hel : ElAt tc.rc i ac.γ γd) (hi : tc.i = i)
     (hresp : tc.rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok) (hsz : AntSizes ac) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI γr γo γd tc.rc i) ∗
       inv antCrN (srvCrashTok tc.rc) ∗ srvDurInvRaw ac.γg tc.rc i ⊢
@@ -879,7 +902,7 @@ theorem ant_syncDep [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assum
     (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hfx : ac.γg.cfgFixed = true) (γo : GName) (γd : RoleD) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
     (hk : k + 1 < 2 ^ 64) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
-    (hrR : tc.roleR = antRoleR γr γo i) (hel : ElAt tc.rc i γd) (hi : tc.i = i)
+    (hrR : tc.roleR = antRoleR ac.γ γr γo i) (hel : ElAt tc.rc i ac.γ γd) (hi : tc.i = i)
     (hresp : tc.rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok) (hsz : AntSizes ac)
     (pre : Bool) (W : IProp GF) (st0 : w32) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI γr γo γd tc.rc i) ∗
@@ -924,7 +947,7 @@ theorem ant_syncWin [sem : go.Semantics] [rsem : github_com.hashicorp.raft.Assum
     (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hfx : ac.γg.cfgFixed = true) (γo : GName) (γd : RoleD) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
     (hk : k + 1 < 2 ^ 64) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
-    (hrR : tc.roleR = antRoleR γr γo i) (hel : ElAt tc.rc i γd) (hi : tc.i = i)
+    (hrR : tc.roleR = antRoleR ac.γ γr γo i) (hel : ElAt tc.rc i ac.γ γd) (hi : tc.i = i)
     (hresp : tc.rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok) (hsz : AntSizes ac)
     (pre : Bool) (γ : GNames) (s : SState) (p : Pend) (hp : ∀ d, p ≠ .discard d) (W : IProp GF) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI γr γo γd tc.rc i) ∗
@@ -949,7 +972,7 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
     (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (hlk : ac.lk = lkC ac.γ ac.γg ac.ids γa)
     (hfx : ac.γg.cfgFixed = true) (γo : GName) (γd : RoleD) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i)
     (hk : k + 1 < 2 ^ 64) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
-    (hrR : tc.roleR = antRoleR γr γo i) (hel : ElAt tc.rc i γd) (hi : tc.i = i) (hγ : tc.γ = ac.γg)
+    (hrR : tc.roleR = antRoleR ac.γ γr γo i) (hel : ElAt tc.rc i ac.γ γd) (hi : tc.i = i) (hγ : tc.γ = ac.γg)
     (hresp : tc.rc.hk.net.resp = fun j m ok _ => respTok ac.γ j m ok)
     (hfit : ∀ (role : Str) (r : Nat), (role = follower ∨ role = candidate ∨ role = leader) →
       repFits (repOf (antSCV ac γa γr k i) (r + 1) (evRoleV role))) :
@@ -962,21 +985,27 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
   simp only [hel.due]
   iintro !> %s %st %kd #Harg Hro Hdue - %old Hold
   unfold antDueS antRoleR
-  icases Hdue with ⟨%st0, Hd⟩
-  icases Hold with ⟨Hq, %opn, %pin, Hx⟩
+  icases Hdue with ⟨%st0, Hd, -⟩
+  icases Hold with ⟨Hq, ⟨%opn, %pin, Hx⟩, #Hlo⟩
   ihave %hst := obsArg_role ac.γg i s st $$ Harg
   isplit
   · iintro %heq
     subst heq
     imod roleSI_obsDone γr γo γd tc.rc i opn pin st st0 kd $$ [Hsi Hx Hd Hq] with ⟨Hx, Hd, Hq⟩
     · iframe Hsi Hx Hd Hq
+    -- (helper tn) the role reported already `st`'s: at `Leader`, roleMu's token
+    ihave #Hdl : ldIf ac.γ i (st ≠ stLeader ∨ 2 = 1) $$ []
+    · unfold ldIf
+      icases Hlo with (%h | #H)
+      · ileft; ipureintro; left; intro hl; subst hl; exact h roleNameV_stLeader
+      · iright; iexact H
     imodintro
-    iframe Hq Harg Hro
+    iframe Hq Harg Hro Hlo
     isplitl [Hx]
     · iexists opn, pin; iexact Hx
     iexists 2
     isplitl [Hd]
-    · iexists st0; iexact Hd
+    · iexists st0; iframe Hd Hdl
     ipureintro; decide
   iintro %hne %r
   rw [antSCV_R]
@@ -1000,13 +1029,17 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
       _ r (hfit _ r (Or.inl rfl))
     iframe Hinv Hg Hrd Hq Hsi Hx Hro Hd
     iintro %r' HR Hq ⟨Hx, Hro, Hd⟩
+    ihave #Hlf : ldIf ac.γ i (follower ≠ leader) $$ []
+    · unfold ldIf; ileft; ipureintro; unfold follower leader; decide
+    ihave #Hdl : ldIf ac.γ i (stFollower ≠ stLeader ∨ 2 = 1) $$ []
+    · unfold ldIf; ileft; ipureintro; left; unfold stFollower stLeader; decide
     imodintro
-    iframe HR Hq Hro Harg
+    iframe HR Hq Hro Harg Hlf
     isplitl [Hx]
     · iexists opn, pin; iexact Hx
     iexists 2
     isplitl [Hd]
-    · iexists st0; iexact Hd
+    · iexists st0; iframe Hd Hdl
     ipureintro; decide
   · subst h
     have hn : uint.nat stCandidate = 1 := by unfold stCandidate; word
@@ -1027,31 +1060,39 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
       _ r (hfit _ r (Or.inr (Or.inl rfl)))
     iframe Hinv Hg Hrd Hq Hsi Hx Hro Hd
     iintro %r' HR Hq ⟨Hx, Hro, Hd⟩
+    ihave #Hlf : ldIf ac.γ i (candidate ≠ leader) $$ []
+    · unfold ldIf; ileft; ipureintro; unfold candidate leader; decide
+    ihave #Hdl : ldIf ac.γ i (stCandidate ≠ stLeader ∨ 2 = 1) $$ []
+    · unfold ldIf; ileft; ipureintro; left; unfold stCandidate stLeader; decide
     imodintro
-    iframe HR Hq Hro Harg
+    iframe HR Hq Hro Harg Hlf
     isplitl [Hx]
     · iexists opn, pin; iexact Hx
     iexists 2
     isplitl [Hd]
-    · iexists st0; iexact Hd
+    · iexists st0; iframe Hd Hdl
     ipureintro; decide
   · subst h
     rw [roleNameV_stLeader] at hne ⊢
     iapply antV_reportKeepL ac hs hL hE' γa γr k i hik hk (evRoleV leader)
       (fun v => { v with role := leader, xfer := false }) (by show go!"role" ≠ go!"boot"; decide) _
       iprop(roleQ γr i leader ∗ ghostVar γo (1 : Qp).half ((opn, pin, none) : SyncRec) ∗ roleW tc.rc stLeader ∗
-        ghostVar (pndN γd) (1 : Qp).half (some (st0, stLeader, 2) : PendObs))
+        ghostVar (pndN γd) (1 : Qp).half (some (st0, stLeader, 2) : PendObs) ∗ ldTok ac.γ i)
       (ant_leadObs ac γa hlk hfx γr γo γd k i hik tc.rc hresp hel old hne opn pin st0 kd) r
       (hfit _ r (Or.inr (Or.inr rfl)))
     iframe Hinv Hg Hrd Hq Hx Hro Hd Hcr Hdi Hsi
-    iintro %r' HR ⟨Hq, Hx, Hro, Hd⟩
+    iintro %r' HR ⟨Hq, Hx, Hro, Hd, #Hld⟩
+    ihave #Hlf : ldIf ac.γ i (leader ≠ leader) $$ []
+    · unfold ldIf; iright; iexact Hld
+    ihave #Hdl : ldIf ac.γ i (stLeader ≠ stLeader ∨ 2 = 1) $$ []
+    · unfold ldIf; iright; iexact Hld
     imodintro
-    iframe HR Hq Hro Harg
+    iframe HR Hq Hro Harg Hlf
     isplitl [Hx]
     · iexists opn, pin; iexact Hx
     iexists 2
     isplitl [Hd]
-    · iexists st0; iexact Hd
+    · iexists st0; iframe Hd Hdl
     ipureintro; decide
 
 end defs

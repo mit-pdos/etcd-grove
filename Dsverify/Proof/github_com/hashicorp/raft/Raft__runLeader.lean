@@ -131,7 +131,7 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
     (wp_respond : github_com.hashicorp.raft.deferError.respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.runLeader.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s tid => by
-  wp_start as ⟨#Hr, Hm, #Hlen0, Hcc2, Hph, Hany, Htok⟩
+  wp_start as ⟨#Hr, Hm, #Hlen0, Hcc2, Hph, Hany, Htok, #Hled⟩
   ihave ⟨%eLL, #HeLL⟩ := isRaftErr_of_init (GF := GF) RaftErr.leadershipLost $$ Hpkg
   ihave %HeLLne := isRaftErr_nonnil RaftErr.leadershipLost eLL $$ HeLL
   wp_apply wp_with_defer as %defer Hdefer
@@ -176,7 +176,7 @@ theorem github_com.hashicorp.raft.Raft.runLeader.wp_proof
     as ⟨%s2, Hm, %Hs2, Hl, -⟩
   · isplitr; · ipureintro; simp
     iapply BigSepL.bigSepL_singleton.2; iexact Hnoop
-  wp_apply (wp_leaderLoop r γ rc i s2 tid) $$ [$Hr $Hm Hl $Htok] as ⟨Hm, ⟨%L, Hl⟩, Htok⟩
+  wp_apply (wp_leaderLoop r γ rc i s2 tid) $$ [$Hr $Hm Hl $Htok $Hled] as ⟨Hm, ⟨%L, Hl⟩, Htok⟩
   · rw [Hs2.1]; iframe
     iexists s.log.length; iframe #; ipureintro; exact Hs2.2
   wp_apply (wp_setLastContact r γ rc i) $$ [$Hr]

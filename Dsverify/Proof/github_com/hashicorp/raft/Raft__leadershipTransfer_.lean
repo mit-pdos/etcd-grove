@@ -40,7 +40,7 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
     (wp_ErrorfE : fmt.Errorf.spec_tnErr (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.leadershipTransfer.spec (GF := GF) (hG := hG) :=
   fun r γ rc i T j repl stopCh doneCh γst γd Pst tid => by
-  wp_start as ⟨#Hr, #Hsh, #Hstop, #Hdone, Htok⟩
+  wp_start as ⟨#Hr, #Hsh, #Hstop, #Hdone, Htok, #Hled⟩
   wp_auto
   ipersist r; ipersist doneCh; ipersist stopCh; ipersist repl; ipersist address; ipersist id
   ihave #Hstch := ownBroadcastChan_is_chan _ _ _ _ $$ Hstop
@@ -140,9 +140,11 @@ theorem github_com.hashicorp.raft.Raft.leadershipTransfer.wp_proof
     icases Htr with ⟨#Hrpc, #HConsumer, #HLocalAddr, #HEncodePeer, #HDecodePeer, #HSetHB, #HAEP, #HAE,
       #HRV, #HRPV, #HIS, #HTN⟩
     wp_auto
-    wp_apply HTN $$ [] [$«$a2»] [] [$«$a3»] [$Htok] as %err Hargs Htok Hres
+    wp_apply HTN $$ [] [$«$a2»] [] [] [] [$«$a3»] [$Htok] as %err Hargs Htok Hres
     · iexact Hjv
     · unfold tnReq; iexact Hh
+    · ipureintro; exact ⟨rfl, Hji⟩
+    · iexact Hled
     icases Hres with (⟨%Herr, -⟩ | ⟨#Herr, %Hnf, -⟩)
     · subst Herr
       wp_auto

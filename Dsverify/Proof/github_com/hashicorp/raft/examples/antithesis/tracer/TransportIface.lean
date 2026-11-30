@@ -149,9 +149,10 @@ theorem tt_isTransport
     ihave #Hok := errStr_errOk err $$ He
     iapply github_com.hashicorp.raft.errOk_ne_nil $$ Hok
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %tid %Φ #Hvj Hargs #Hrq Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %tid %Φ #Hvj Hargs #Hrq %Hown #Hled Hresp Htok HΦ
     iapply wp_TimeoutNow tt t tc γa inner snapP wa W C ch j args resp rq rp0 dq c
-      $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hresp]
+      $$ [$Hpkg $Htt $Hl $Hvj $Hargs $Hrq $Hresp $Hled]
+    · ipureintro; exact Hown
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, Hrp⟩)
