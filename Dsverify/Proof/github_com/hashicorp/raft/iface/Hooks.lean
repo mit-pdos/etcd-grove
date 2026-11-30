@@ -134,6 +134,14 @@ structure RaftHooks (GF : BundledGFunctors) where
   commit : CommitHooks GF
   /-- (#68 H2b, hook R9) -/
   img : ImgHooks GF := {}
+  /-- (#68 H2b, helper rb: sd's finding 2, route B) **No snapshot ever exists**: every server's snapshot
+  store keeps its latest snapshot `none` (its contract's `snapNone` clause, `iface/Stores.lean`), so its log
+  store is never compacted and the leaders never send one. Raft then proves the binding's `lci < c` at a
+  follower's reply (`gprot.lcW`): the failure answers carry `failW` and the requests `lcBelow`
+  (`iface/Net.lean`'s `aeFail`, `aePrev`). `false` (the default: the kits) asks nothing. **When H4 restores
+  snapshots, `noSnap` must go or be set `false` everywhere**, and route A's two gaps
+  (`notes/hraft-antithesis-plan.md`, "H4: required work deferred from H2b") be proved first. -/
+  noSnap : Bool := false
 
 section inst
 variable {GF : BundledGFunctors}
@@ -175,7 +183,7 @@ def NetHooks.trivial : NetHooks GF where
   fseen_mint := fun _ _ => by iintro H; isplitl [H] <;> itrivial
 
 /-- **The hooks of a client that watches nothing** (the kits). -/
-def RaftHooks.trivial : RaftHooks GF := ⟨NetHooks.trivial, {}, {}, {}⟩
+def RaftHooks.trivial : RaftHooks GF := { net := NetHooks.trivial, elect := {}, commit := {} }
 
 end inst
 

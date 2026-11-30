@@ -50,7 +50,10 @@ theorem pipeFut_intro
     rp.Success' (uint.nat rp.Term')
   iexists (interface.mk (go.GoType.PointerType appendFuture.ty) #fl), args, resp, rq, prev, pt,
     ents, lci, ss, rp
-  iframe Hargs Hrq Hrp Hpr Hann
+  ihave #Hpv : github_com.hashicorp.raft.aePrev (GF := GF) γ github_com.hashicorp.raft.RaftHooks.trivial.noSnap j T prev ents lci $$ []
+  · rw [show (github_com.hashicorp.raft.RaftHooks.trivial (GF := GF)).noSnap = false from rfl]
+    iapply github_com.hashicorp.raft.aePrev_false
+  iframe Hargs Hrq Hpv Hrp Hpr Hann
   isplitr
   · ipureintro; rfl
   isplitr

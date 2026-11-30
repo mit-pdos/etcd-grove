@@ -934,7 +934,7 @@ Raft side (proof-internal, the approved hook class; no statement text change):
 - ~~`runFSM`'s non-`ConfigurationStore` branch~~ done (helper rx: `batchLe`, `tfsm_fsmNotBatching`);
 - ~~the role readable at any report point~~ done (helper rx: mirror `rc.hk.elect.role`, `roleLaw`, `State()`'s third form; helper ty: `syncLaw` over the peek);
 - ~~`durLb` on every reported commit, in `cidxProv`~~ done (helper rx);
-- ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved; sized by helper rn (below): 2-3k lines in general (the follower's failure analysis needs a compaction-frontier/`lastSnapshotIndex` coupling raft lacks, the leader's snapshot branch `ErrLogNotFound`, `aeReq` the receiver), ~1-1.5k with a `noSnap` hook (proposal B): **lead's decision**. Lead chose A; helper rr (below) worked A out and stopped over the bound: rn's `ownLC` is not stable (needs a snapshot time-stamp, `lcW`, and `cidxWhy`'s leader case a snapshot), and A has a second missing coupling (the replicator's `lastIndex ≤ |llog T|` for the snapshot branch: `getLastLog` gives the replicator no facts); A ≈ 3.3-4.2k, B (with `lcW`) ≈ 1.3-1.6k: **lead's decision again**.
+- ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved; sized by helper rn (below): 2-3k lines in general (the follower's failure analysis needs a compaction-frontier/`lastSnapshotIndex` coupling raft lacks, the leader's snapshot branch `ErrLogNotFound`, `aeReq` the receiver), ~1-1.5k with a `noSnap` hook (proposal B): **lead's decision**. Lead chose A; helper rr (below) worked A out and stopped over the bound: rn's `ownLC` is not stable (needs a snapshot time-stamp, `lcW`, and `cidxWhy`'s leader case a snapshot), and A has a second missing coupling (the replicator's `lastIndex ≤ |llog T|` for the snapshot branch: `getLastLog` gives the replicator no facts); A ≈ 3.3-4.2k, B (with `lcW`) ≈ 1.3-1.6k: **lead's decision again**. **Done by route B (coordinator's decision), helper rb (below)**: raft proves `lci < c ∨ (c ≤ lci ∧ c ≤ prev + |ents|)` under the hook `noSnap` (`Proto/LateCommit.lean`'s `lateCommit_or_covered`); the Report proof still has to carry the request's `aePrev` from the sender's `aeLaw` through the wire annotation to the reply and apply it.
 Pure/protocol: `tok_stable.law` with the corrected ack meaning, `Tok.cidx`/`Tok.rec`, `NodeV.xfer`/`tnIn`, the copy count's Iris part, the fixed-configuration invariant (helper sf, in progress).
 
 - ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved.
@@ -1089,4 +1089,28 @@ Closing this needs a new shared coupling: 500-900 lines.
 `lastLockInv`, with `durBody`'s post-boot `snapcLb (lo − 1)`: 600-800 lines.
 **Size**: A ≈ 3.3-4.2k over ~35 files. B (rn's `noSnap` hook, with `lcW`) ≈ 1.3-1.6k: no snapshot means `lo ≤ 1`, so
 gap 2 disappears, and `List` is empty, so gap 1 disappears. Recommendation: B for H2; gaps 1-2 when snapshots enter (H4).
+
+### Helper rb (2026-11-30): sd's finding 2 proved, route B (the hook `noSnap`)
+
+Branch `hraft-antithesis-h2b-rb/2026-11-30`; shared-definition changes listed in `/shared/tmp/i68h2/rb/SHARED.md`. No
+axiom, premise or `sorry`; no `TopLevel*` text change.
+**The hook.** `RaftHooks.noSnap : Bool := false`; the snapshot store's contract gains the clause `snapNone own ns`
+(`iface/Stores.lean`: with `ns`, its view of the latest snapshot is always `none`), which `NewRaft` takes at
+`rc.hk.noSnap` and `isRaft` keeps (`isRaft_snapNone`). The kits pass `snapNone_false`; H2's `NoSnapshots` gives
+`snapNone noSnapsOwn true` (`noSnapshots_isSnapStore`), `tracerHooks … .noSnap = true`. Docstrings say that when H4
+restores snapshots, `noSnap` must go or be set false everywhere (route A's gaps, the plan note's H4 section).
+**The fact** (`gprot/Lc.lean`, rr's design): `lcW γ j T c` (at a snapshot, `j`'s term `< T` and `c` within its durable
+prefix; a recorded commit of a term `< T` covers `c`), `lcBelow γ j T v`, `failW`. Laws: `lcBelow_init` (leader
+completeness: `c ≤ len0 T`), `lcBelow_of_failW` (snapshot comparison), `lcBelow_mono`, `lead_lcW`.
+**Raft.** `replShared`'s `nextIndex` invariant carries `nextOk` (`⌜ns = false⌝ ∨ lcBelow`): at
+`startStopReplication` (now reading `lastIndex = |log|`, `len0_le_log_R`), the failure back-off
+(`ReplBase.nextOk_fail`), `updateLastAppended` (raised from the request's `aePrev`, bounded by `ackIs_lt`), the
+pipeline's local `nxt` (`pipelineSend`), `sendLatestSnapshot` (a snapshot exists, so `ns = false`). Requests carry
+`aePrev` (`isTransport`/`isPipeline`/`pipeFut`); answers `aeFail` (`aeRespQ`, `isTransport`'s success answer; the
+follower: `prevFail_dur` refutes every previous-entry failure within the durable prefix, and with the hook the store
+holds the whole log, `logRead_main_ns`, so neither store miss can fire). `cidxWhy`'s leader case is `cidxLead`, with the
+snapshot of its setting (minted in `leaderLoop`). `cidxLead_lci` / `Proto/LateCommit.lean`'s `lateCommit_or_covered`
+discharge `sim_replyAppendOk`'s premise.
+**Kits/tracer** mechanical: the kits drop `aePrev`, give `aeFail_false`/`aePrev_false`; the tracer's `aeLaw` send step
+takes `aePrev`, its return step gives `aeFail`; `aeReplyObl` takes raft's `aeFail` and gives the wire's (`(wa i).ns`).
 

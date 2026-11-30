@@ -51,7 +51,7 @@ theorem tracedTransport.AppendEntries.wp_proof (wp_beforeSend : Tracer.beforeSen
     (wp_AE : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.AppendEntries.spec (GF := GF) (hG := hG)) :
     tracedTransport.AppendEntries.spec (GF := GF) := by
   intro tt t tc γa inner snapP wa W C ch id j args resp rq rp0 dq snd T prev pt ents lci ss
-  wp_start as ⟨#Htt, #Hl, Hargs, #Hrq, Hresp⟩
+  wp_start as ⟨#Htt, #Hl, Hargs, #Hrq, #Hpv, Hresp⟩
   iunfold isTT at Htt
   icases Htt with ⟨#Hin, #Ht, #Hc, #Htr, #Htrans, #Hrpc⟩
   ihave #Hrpk : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport $$ []
@@ -91,7 +91,7 @@ theorem tracedTransport.AppendEntries.wp_proof (wp_beforeSend : Tracer.beforeSen
       ((wa j).req (.ae snd T prev pt ents lci)) $$ [Hp] as ⟨-, Hwreq⟩
   · iframe Hsink Hp
     iintro %r
-    iapply Hsend $$ %id %j %rq %snd %T %prev %pt %ents %lci %ss %r Hrq
+    iapply Hsend $$ %id %j %rq %snd %T %prev %pt %ents %lci %ss %r Hrq Hpv
   try wp_auto
   wp_apply wp_AE inner tc.γ snapP wa tc.i W C id j args resp rq rp0 dq snd T prev pt ents lci ss
     $$ [$Hrpk $Htrans $Hargs $Hrq $Hresp $Hwreq] as %err ⟨Hargs, Hr⟩
@@ -104,7 +104,9 @@ theorem tracedTransport.AppendEntries.wp_proof (wp_beforeSend : Tracer.beforeSen
     · ipureintro; exact Hgr
     ihave Hstep := Hret $$ %id %j %rq %snd %T %prev %pt %ents %lci %ss %rp Hrq Hae Hwr
     wp_apply wp_Emit sk tc.sc p2 (evReturnV (aeKindV rq) (nameV id) (aeReqV rq ents) (aeRespV rp))
-        (respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term')) $$ [Hp2 Hstep] as ⟨-, #Hann⟩
+        (iprop(respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
+          github_com.hashicorp.raft.aeFail tc.γ tc.rc.hk.noSnap rp j T prev (isHb prev ents lci))) $$ [Hp2 Hstep]
+        as ⟨-, #Hann, #Hfl⟩
     · iframe Hsink Hp2
       iexact Hstep
     try wp_auto
@@ -114,7 +116,7 @@ theorem tracedTransport.AppendEntries.wp_proof (wp_beforeSend : Tracer.beforeSen
     isplitr
     · ipureintro; rfl
     iexists rp
-    iframe Hresp Hae Hann
+    iframe Hresp Hae Hann Hfl
   · ihave #He' := He
     iunfold errStr at He'
     icases He' with ⟨%x, %msg, %Hex, -⟩

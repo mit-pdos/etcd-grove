@@ -222,7 +222,7 @@ annotation in hand) gives raft's (`respAnn`); its `rpc.fail` nothing. -/
 def aeLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop((□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
         (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (r : Nat),
-      aeReq tc.γ rq snd T prev pt ents lci ss -∗
+      aeReq tc.γ rq snd T prev pt ents lci ss -∗ github_com.hashicorp.raft.aePrev tc.γ tc.rc.hk.noSnap j T prev ents lci -∗
       emitStep tc.sc (evSendV (aeKindV rq) (nameV id) (aeReqV rq ents)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.ae snd T prev pt ents lci)))) ∗
     (□ ∀ (id : GoString) (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
@@ -230,7 +230,8 @@ def aeLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
       aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
       (wa j).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗ ∀ r : Nat,
       emitStep tc.sc (evReturnV (aeKindV rq) (nameV id) (aeReqV rq ents) (aeRespV rp)) r
-        (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term')))) ∗
+        (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
+          github_com.hashicorp.raft.aeFail tc.γ tc.rc.hk.noSnap rp j T prev (isHb prev ents lci)))) ∗
     (□ ∀ (id : GoString) (rq : github_com.hashicorp.raft.AppendEntriesRequest)
         (ents : RLog) (r : Nat),
       emitStep tc.sc (evFailV (aeKindV rq) (nameV id) (aeReqV rq ents)) r (fun r' => tc.sc.R r')))

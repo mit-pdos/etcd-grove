@@ -69,6 +69,11 @@ def tracerHooks (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
                                 itrivial }
   elect := {}
   commit := {}
+  noSnap := true
+
+/-- (#68 H2b, helper rb) H2's hooks set `noSnap` (`tracer.NoSnapshots`, `noSnapshots_isSnapStore`). -/
+theorem tracerHooks_noSnap (γ : AntNames) (req flight : SID → NetMsg → IProp GF)
+    (done : SID → NetMsg → Bool → Nat → IProp GF) : (tracerHooks γ req flight done).noSnap = true := rfl
 
 /-- The commit hook's `boot` is `True`. -/
 theorem tracerHooks_boot (γ : AntNames) (req flight : SID → NetMsg → IProp GF)

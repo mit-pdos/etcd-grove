@@ -673,8 +673,11 @@ theorem serverR.wp_proof
       (K.γs n) (sidOf (W64 (j : Int))) (rcOf K n g gs alb rg.dn) (interface.mkOk errors.errorString.ty.PointerType #eofl)
       X t
   simp only [rcOf] at hNR ⊢
+  ihave #Hsnn : github_com.hashicorp.raft.snapNone (GF := GF) (snapsOwn gs) github_com.hashicorp.raft.RaftHooks.trivial.noSnap $$ []
+  · rw [show (github_com.hashicorp.raft.RaftHooks.trivial (GF := GF)).noSnap = false from rfl]
+    iapply github_com.hashicorp.raft.snapNone_false
   wp_apply hNR
-    $$ [$Hcp $HFSM $HLS $HST $HSS $Heof $HT $HI $HIL $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
+    $$ [$Hcp $HFSM $HLS $HST $HSS $Hsnn $Heof $HT $HI $HIL $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $HLF] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
   · isplitr; · iapply role_trivial
     isplitr; · ipureintro; exact ⟨hcfg', hpvd', respLaw_trivial _ _ rfl, roleLaw_trivial _ _ _ rfl⟩

@@ -36,7 +36,7 @@ theorem github_com.hashicorp.raft.updateLastAppended.wp_proof
     (wp_match : github_com.hashicorp.raft.commitment.match.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.updateLastAppended.spec (GF := GF) (hG := hG) :=
   fun r γ rc i T j s req rq snd prev pt ents lci dq => by
-  wp_start as ⟨#Hs, Hnext, Hreq, #Hbody, #Hack⟩
+  wp_start as ⟨#Hs, Hnext, Hreq, #Hbody, #Hack, #HI, #Hpv⟩
   ihave ⟨-, ⟨%psf, #Hpeer⟩, -, -, ⟨%cm, #Hcm, #Hcmi⟩, -⟩ := replShared_core r γ i T j s $$ Hs
   ihave #Hcell := replShared_nextCell r γ rc i T j s $$ Hs
   unfold aeBody entPtrs
@@ -64,8 +64,23 @@ theorem github_com.hashicorp.raft.updateLastAppended.wp_proof
     iStructNamed Hlv2
     unfold nextHalf
     icases Hnext with ⟨%nv, Hnext⟩
+    -- (#68 H2b, helper rb) the new `nextIndex` is past the request's `prev + 1` (`nextOk`, raised)
+    ihave #Hack0 := Hack
+    icases Hack0 with (%Hnil | ⟨#Hack0, -⟩)
+    · exfalso
+      have h0 : ptrs.length = 0 := by rw [Hplen, Hnil]; rfl
+      omega
+    imod (gprot.ackIs_lt γ ⊤ (fun _ _ => CoPset.mem_full) j T (prev + ents.length)) $$ [HI Hack0] with %hb
+    · iframe #
+    have hnhb : ¬ isHb prev ents lci := by
+      rintro ⟨-, he, -⟩
+      have h0 : ptrs.length = 0 := by rw [Hplen, he]; rfl
+      omega
+    ihave #Hnok' := aePrev_nextOk γ rc.hk.noSnap j T prev ents lci hnhb $$ Hpv
+    ihave #Hnok := nextOk_mono γ rc.hk.noSnap j T (prev + 1) (uint.nat (lv.Index' + W64 1))
+      (by have := Hlvf.1; have := Hplen; word) $$ Hnok'
     wp_auto
-    wp_apply (wp_storeUint64_cell wp_StoreUint64 s nv (lv.Index' + W64 1)) $$ [Hnext] as Hnext
+    wp_apply (wp_storeUint64_cell wp_StoreUint64 γ rc.hk.noSnap j T s nv (lv.Index' + W64 1)) $$ [Hnext] as Hnext
     · iframe; iframe #
     ihave Hpeer2 := Hpeer
     iStructNamed Hpeer2

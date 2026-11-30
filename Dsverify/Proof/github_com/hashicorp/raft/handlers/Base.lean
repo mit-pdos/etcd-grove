@@ -201,12 +201,13 @@ instance hdrOk_persistent (h : RPCHeader) (snd : proto.SID) : Persistent (hdrOk 
 open proto gprot in
 theorem aeRespP_intro (γ : GNames) (ca : ChanAnn GF) (i snd : SID) (T prev pt : Nat) (ents : RLog)
     (lci : Nat) (ss : Snap) (l : Loc) (rpv : AppendEntriesResponse) :
-    l ↦ rpv ∗ ca.resp (.ae snd T prev pt ents lci) rpv.Success' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗
+    l ↦ rpv ∗ aeFail γ ca.ns rpv i T prev (isHb prev ents lci) ∗
+      ca.resp (.ae snd T prev pt ents lci) rpv.Success' (uint.nat rpv.Term') ∗ termOk γ (uint.nat rpv.Term') ∗
       (⌜rpv.Success' = false⌝ ∨ (⌜isHb prev ents lci⌝ ∨ ackIs γ i T (prev + ents.length)) ∗ respWit γ i T ss) ∗
       hdrOk rpv.RPCHeader' i ⊢
     rpcRespP (GF := GF) AppendEntriesResponse.ty (aeRespQ γ ca i snd T prev pt ents lci ss)
       (RPCResponse.mk (interface.mkOk (go.GoType.PointerType AppendEntriesResponse.ty) #l) interface.nil) := by
-  iintro ⟨Hl, Hca, #Hok, Hs, #Hh⟩
+  iintro ⟨Hl, #Hf, Hca, #Hok, Hs, #Hh⟩
   unfold rpcRespP
   iright
   iexists l
@@ -219,7 +220,7 @@ theorem aeRespP_intro (γ : GNames) (ca : ChanAnn GF) (i snd : SID) (T prev pt :
   · unfold aeResp
     iframe Hok Hs
     iexists i; iexact Hh
-  · iexact Hca
+  · iframe Hca; iexact Hf
 
 open proto gprot in
 /-- Writing the `CurrentTerm` key of the stable store keeps the last vote, for a term that does

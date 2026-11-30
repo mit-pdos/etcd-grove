@@ -38,7 +38,7 @@ abbrev github_com.hashicorp.raft.Raft.setupAppendEntries.spec : Prop :=
       (⌜err ≠ interface.nil⌝ ∗ (∃ c, isRaftErr c err) ∨
        ⌜err = interface.nil⌝ ∗ ∃ (prev pt : Nat) (ents : List Entry) (lci : Nat),
          aeBody rq' i T prev pt ents lci ∗ orStale γ i T (aeValid γ T prev pt ents lci) ∗
-         cidxProv γ rc i lci) }}
+         cidxProv γ rc i lci ∗ ⌜prev + 1 = uint.nat nextIndex⌝) }}
 
 end spec
 

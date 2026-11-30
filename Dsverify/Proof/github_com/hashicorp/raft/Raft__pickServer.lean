@@ -103,7 +103,7 @@ theorem github_com.hashicorp.raft.Raft.pickServer.wp_proof
         ihave #Hni := replShared_nextCell r γ rc i T sv.ID' sj $$ Hsh
         unfold nextCell
         wp_apply (wp_LoadUint64 _ (DFrac.own (1 : Qp).half))
-        iinv Hni with ⟨%x, Hx⟩ Hclose
+        iinv Hni with ⟨%x, Hx, Hxo⟩ Hclose
         iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑nextIdxN from Iris.Std.LawfulSet.empty_subset)
         iintro Hmask
         inext
@@ -111,7 +111,7 @@ theorem github_com.hashicorp.raft.Raft.pickServer.wp_proof
         iframe Hx
         iintro Hx
         imod Hmask
-        imod Hclose $$ [Hx]
+        imod Hclose $$ [Hx Hxo]
         · inext; iexists x; iframe
         imodintro
         wp_auto
@@ -192,7 +192,7 @@ theorem github_com.hashicorp.raft.Raft.pickServer.wp_proof
         ihave #Hni := replShared_nextCell r γ rc i T sv.ID' sj $$ Hsh
         unfold nextCell
         wp_apply (wp_LoadUint64 _ (DFrac.own (1 : Qp).half))
-        iinv Hni with ⟨%x, Hx⟩ Hclose
+        iinv Hni with ⟨%x, Hx, Hxo⟩ Hclose
         iapply fupd_mask_intro (show (∅ : CoPset) ⊆ ⊤ \ ↑nextIdxN from Iris.Std.LawfulSet.empty_subset)
         iintro Hmask
         inext
@@ -200,7 +200,7 @@ theorem github_com.hashicorp.raft.Raft.pickServer.wp_proof
         iframe Hx
         iintro Hx
         imod Hmask
-        imod Hclose $$ [Hx]
+        imod Hclose $$ [Hx Hxo]
         · inext; iexists x; iframe
         imodintro
         wp_auto

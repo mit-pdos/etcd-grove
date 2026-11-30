@@ -372,6 +372,33 @@ def ledCommit (γ : GNames) (rc : RCtx GF) (i : SID) (T c : Nat) : IProp GF :=
 instance ledCommit_persistent γ rc i T c : Persistent (ledCommit (GF := GF) γ rc i T c) := by
   unfold ledCommit; infer_instance
 
+/-- (#68 R4) **A leader commit**, the leader case of `cidxWhy`: `c`, set by `i` as the leader of `T`, is past
+the election-time log (`len0`), covered by a recorded commit of `T`, with its quorum (`ledCommit`), and
+(#68 H2b, helper rb: sd's finding 2) the snapshot of its setting (`i` in `T`, `c` within its durable prefix),
+which makes it an own leader commit for any later term (`gprot.lcW`, `cidxLead_lci`). -/
+def cidxLead (γ : GNames) (rc : RCtx GF) (i : SID) (c T : Nat) : IProp GF :=
+  iprop(∃ n0 : Nat, leaderIs γ T i ∗ len0Is γ T n0 ∗ ⌜n0 < c⌝ ∗
+    (∃ k p, ⌜c ≤ k⌝ ∗ commitIs γ T k p) ∗ ledCommit γ rc i T c ∗
+    (∃ s : Snap, histLb γ s ∗ ⌜s.term i = T ∧ c ≤ s.dur i⌝))
+
+instance cidxLead_persistent γ rc i c T : Persistent (cidxLead (GF := GF) γ rc i c T) := by
+  unfold cidxLead; infer_instance
+
+/-- (#68 H2b, helper rb) **sd's finding 2, raft's side**: a leader commit `c` of `i` at `T' ≤ T`, when another
+server `src` leads `T` and `i` answers its AppendEntries (with the hook `noSnap`, its `aePrev`): if the
+request's commit index covers `c`, so does its last index (the binding's `LateCommit` needs `lci < c`
+otherwise). -/
+theorem cidxLead_lci [ReceiptBoundLe GF (2 ^ 62)] (γ : GNames) (rc : RCtx GF) (i src : SID) (T T' c prev : Nat) (ents : RLog) (lci : Nat)
+    (hT : T' ≤ T) (hne : src ≠ i) :
+    cidxLead (GF := GF) γ rc i c T' ∗ leaderIs γ T src ∗ aePrev γ true i T prev ents lci ⊢
+      |={↑gprotN}=> ⌜c ≤ lci → c ≤ prev + ents.length⌝ := by
+  unfold cidxLead
+  iintro ⟨⟨%n0, #Hl', -, -, ⟨%k, %p, %hk, #Hc⟩, -, ⟨%s, #Hs, %hs⟩⟩, #Hl, #Hp⟩
+  ihave #Hw := gprot.lead_lcW γ i src T T' c k p s hT hne ⟨hs.1, hs.2, hk⟩ $$ [Hl' Hl Hs Hc]
+  · iframe #
+  iapply aePrev_lcW γ i T prev ents lci c $$ [Hp Hw]
+  iframe #
+
 /-- (#68 R4) **Why a commit index** `c > 0` of server `i` is one: a leader commit, by `i` as the leader of
 `T`, past the election-time log (`len0`), covered by a recorded commit of `T`, with its quorum (`ledCommit`);
 a follower commit, set while handling a valid `AppendEntries` of `T` (`i`'s term at least `T`), at most the
@@ -379,8 +406,7 @@ request's commit index and its last index, (#68 H2b, helper rx: sd's finding 1) 
 request already made (`ackIs`, fired before the commit index is set); or a commit index restored at boot (the
 client's `boot`). -/
 def cidxWhy (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) : IProp GF :=
-  iprop((∃ (T n0 : Nat), leaderIs γ T i ∗ len0Is γ T n0 ∗ ⌜n0 < c⌝ ∗
-      (∃ k p, ⌜c ≤ k⌝ ∗ commitIs γ T k p) ∗ ledCommit γ rc i T c) ∨
+  iprop((∃ T : Nat, cidxLead γ rc i c T) ∨
     (∃ (T prev pt : Nat) (ents : List Entry) (lci : Nat) (snd : SID), aeValid γ T prev pt ents lci ∗ termLb γ i T ∗
       rc.hk.net.fseen i (.ae snd T prev pt ents lci) ∗ ackIs γ i T (prev + ents.length) ∗
       ⌜c ≤ lci ∧ c ≤ prev + ents.length⌝) ∨
@@ -1730,7 +1756,9 @@ def raftIfaces (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
     r.[Raft, go!"fsm"] ↦□ (GoInterface.ok fsmI) ∗ isFSM fsmI γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗
     ⌜fsmNotBatching fsmI⌝ ∗
     -- (hraft_robust lo) with `rc.fx`, the log store's exact `FirstIndex`
-    (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst logsI rc.ownL))
+    (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst logsI rc.ownL) ∗
+    -- (#68 H2b, helper rb) the snapshot store's no-snapshot clause, at the hook `noSnap`
+    snapNone rc.ownSS rc.hk.noSnap)
 
 set_option synthInstance.maxSize 10000 in
 set_option synthInstance.maxHeartbeats 2000000 in
@@ -1955,6 +1983,40 @@ def stopCloser (γs : StopNames) : IProp GF :=
 dropping it: `stopCloser_close`). -/
 def stopCloseRight (γs : StopNames) : IProp GF := dghostVar γs.done (.own (1 : Qp).half) false
 
+/-- (#68 H2b, helper rb: sd's finding 2) **What the leader of `T` keeps of its `nextIndex` `v` for `j`**
+(persistent), with the hook `noSnap` `ns`: every own leader commit of `j` from before `T` is below `v`
+(`gprot.lcBelow`). -/
+def nextOk (γ : GNames) (ns : Bool) (j : SID) (T v : Nat) : IProp GF :=
+  iprop(⌜ns = false⌝ ∨ lcBelow γ j T v)
+
+instance nextOk_persistent γ ns j T v : Persistent (nextOk (GF := GF) γ ns j T v) := by
+  unfold nextOk; infer_instance
+
+theorem nextOk_mono [ReceiptBoundLe GF (2 ^ 62)] (γ : GNames) (ns : Bool) (j : SID) (T v v' : Nat) (h : v ≤ v') :
+    nextOk (GF := GF) γ ns j T v ⊢ nextOk γ ns j T v' := by
+  unfold nextOk
+  iintro (%hn | #H)
+  · ileft; ipureintro; exact hn
+  · iright; iapply gprot.lcBelow_mono γ j T v v' h $$ H
+
+/-- A request from `nextIndex = prev + 1` (`aePrev`). -/
+theorem nextOk_aePrev (γ : GNames) (ns : Bool) (j : SID) (T prev : Nat) (ents : RLog) (lci : Nat) :
+    nextOk (GF := GF) γ ns j T (prev + 1) ⊢ aePrev γ ns j T prev ents lci := by
+  unfold nextOk aePrev
+  iintro (%hn | #H)
+  · ileft; ipureintro; exact Or.inl hn
+  · iright; iexact H
+
+/-- Back from a request's `aePrev` (not a heartbeat). -/
+theorem aePrev_nextOk (γ : GNames) (ns : Bool) (j : SID) (T prev : Nat) (ents : RLog) (lci : Nat)
+    (h : ¬ isHb prev ents lci) :
+    aePrev (GF := GF) γ ns j T prev ents lci ⊢ nextOk γ ns j T (prev + 1) := by
+  unfold nextOk aePrev
+  iintro (%hn | #H)
+  · ileft; ipureintro; rcases hn with hn | hn; · exact hn
+    · exact absurd hn h
+  · iright; iexact H
+
 /-- The facts about a `*followerReplication` shared by the main goroutine and the replication
 goroutine (persistent): for server `j ≠ i` (stage 4: any of the servers, a member of the leader's
 latest configuration with any suffrage when started; stage 3: a voter), term `T`, commitment `cm`;
@@ -1967,7 +2029,8 @@ carries the leadership transfer's `*deferError`s (answer anything, once); `nextI
 `uint64` accessed with `atomic.Load/StoreUint64`) is half in an invariant (any goroutine's atomic
 load opens it: `pickServer`, the transfer goroutine) and half the writer's (`replOwn`: the
 replication goroutine, lent to the pipeline decoder; a store needs both halves; the writer's plain
-read `s.nextIndex-1` its own half). No fact about its value is needed (REPL-3). -/
+read `s.nextIndex-1` its own half). (#68 H2b, helper rb) Its value `v` keeps `nextOk` (every own leader commit
+of `j` from before `T` below `v`, with the hook `noSnap`; was: no fact, REPL-3). -/
 def replShared (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (j : SID) (s : Loc) :
     IProp GF :=
   iprop(∃ (cm stopCh trig notif sd tde : Loc) (γs : StopNames),
@@ -1984,7 +2047,8 @@ def replShared (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (j : S
     (∃ γt : ChanNames, isChanBag (V := Loc) γt tde
       (fun d => deferResp d (fun _ => iprop(True)))) ∗
     inv nextIdxN iprop(∃ v : w64,
-      s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v) ∗
+      s.[followerReplication, go!"nextIndex"] ↦{DFrac.own (1 : Qp).half} v ∗
+      nextOk γ rc.hk.noSnap j T (uint.nat v)) ∗
     rwLock replContactLockN (s.[followerReplication, go!"lastContactLock"])
       (fun q => iprop(∃ t : time.Time, s.[followerReplication, go!"lastContact"] ↦{DFrac.own q} t)) ∗
     (∃ vch : Loc, r.[Raft, go!"verifyCh"] ↦□ vch ∗

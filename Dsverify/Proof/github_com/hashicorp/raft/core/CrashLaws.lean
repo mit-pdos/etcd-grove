@@ -505,6 +505,20 @@ theorem llogIdx_leader_R (k : Nat) (e : Entry) :
   iframe
   iexact HI
 
+/-- (#68 H2b, helper rb) A leader's election-time log is within its log (`gprot.len0_le_log`). -/
+theorem len0_le_log_R (n0 : Nat) :
+    Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ∗ leaderIs γ s.term i ∗ len0Is γ s.term n0 ⊢
+      |NC={E}=> srvV rc s ∗ ⌜n0 ≤ s.log.length⌝ := by
+  iintro ⟨#HI, #Hd, Hv, H1, H2⟩
+  iapply (durPeekV γ rc i (crash_hE_dur hE) s iprop(True) _)
+  iframe Hd Hv
+  isplitl []
+  · itrivial
+  iintro Ho -
+  iapply (gprot.len0_le_log γ _ (crash_hE_gprot hE) i s n0)
+  iframe
+  iexact HI
+
 theorem applied_C_R (x : Nat) (e : Entry) (hx : 1 ≤ x ∧ x ≤ s.dur.1) (he : ent s.log x = some e) :
     Inv γ ∗ srvDurInv γ rc i ∗ srvV rc s ⊢ |NC={E}=> srvV rc s ∗ CIdx γ x e := by
   iintro ⟨#HI, #Hd, Hv⟩
