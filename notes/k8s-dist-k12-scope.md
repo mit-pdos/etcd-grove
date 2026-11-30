@@ -1485,3 +1485,33 @@ Build of record (fk-lean1, at `4b5ebf3965`): `k8s.dist.StoreStart`, `k8s.all.Top
    from the rev room. Read `lateOk`/`StoreLate` (`StoreNodeShares.lean`) and `seedQ` (`SeedPhase.lean`) first.
 2. `k8s_start` (K12b-19 "`k8s_start`'s statement").
 Branch head: `4b5ebf3965` + this notes commit. No WIP under /shared/tmp/k12/ (only the build log).
+
+## K12b-22 (2026-11-30): task (1) done: the store orchestrator's contract (`storeContract_alloc`); `k8s_start` not started (context budget)
+
+Done, sorry-free:
+- Gap found and filled (decided myself, internal): `storeOrchShare`'s codec triple was `{{ True }}`, but `StoreCodec.spec` needs
+  `isPkgInit dist`, which no start can give (it exists only after initialization). `DispatchDefs`: the wand is now
+  `storeContract c Q E addrsL P` with the triple under `P`, `storeOrchShare` carries it at `P := isPkgInit dist`;
+  `storeContract_close` (`□P ∗ storeContract … P ⊢ storeContract … True`); `MainReady.wp_proof` closes it before `RunStore`.
+  `RunStore.spec` (and every Spec file) unchanged (`3f09846446`).
+- New defs module `dist/StoreOrchStart.lean`: `seedQK γc γA γB γsh σ₀ k σ` (the share's `Q`: token half ∗ `seedQ` at the
+  key's flag), `seedQK_A`/`_B`; `change_countable_eq` (mvcc's two `Pos.Countable Change` instances, `InvIndex`'s and the
+  API's, are `rfl`-equal: `SeedPhase`'s ghost state is elaborated at the first, `StoreStart`'s at the second; `rw [←
+  change_countable_eq]` before framing); `storeContract_alloc wp_Do wp_StoreCodec c hcd γs γsh γc γA γB N σ₀ hk hch hc0 hb
+  addrsL Hbud : inv N (seedInvBody γs γc (seedW γA γB γsh fA fB regP σ₀)) ∗ shistOwn c σ₀ ∗ mapCtx ∗ [∗list] svcAddr
+  (storeSvcLate c γs γsh σ₀) ⊢ storeContract c (seedQK …) pendDE addrsL (isPkgInit dist)` (`be558499cc`).
+Build of record (fk-lean1, at `be558499cc`): `k8s.dist.StoreOrchStart`, `k8s.dist.MainReady`, `k8s.all.TopLevelRobustness`,
+`k8s.dist.NodeLinked`: 13201 jobs, exit 0.
+
+### START HERE (K12b-22 handoff)
+
+1. `k8s_start` (K12b-19 "`k8s_start`'s statement", D5, D6) in a new defs module `dist/Start.lean` importing `StoreOrchStart`,
+   `server/ClusterStartD`, `CompactorShares`. Names found: `clusterStartDC` (`server/ClusterStartD.lean:484`, args per K12b-16 (1));
+   `netProto_alloc E : ⊢ |={E}=> ∃ π, regCtx` (`GooseLang/Ext/Net/Proto.lean:606`); `addr_set_proto [π] E a P Q` (`:724`, per
+   address; `svcAddr` = `addrProto a (reqP S a) (repP S)`, `remote/Defs.lean:419`); `mapCtx_alloc E addrs N hnd` (`remote/Defs.lean:535`,
+   use `[] 0`: `ρ.bud a = none` everywhere, `Hbud`); `kvPfxP_alloc` (`KVPfxHist.lean:656`, pfxs regP/cwP/compactRevKey, gives
+   `ghostVar γs ½ pfxV0`, `seedW_init` wants `pfxVH regP σ₀`: show equal at `kvs = []`); `seedW_init`, `seedInv_alloc` (N :=
+   `client.kvClientN .@ s`), `seedAU` ×2 (AU mask `(⊤ \ srvRaftN) \ kvN` must contain `kvClientN`); `shistOwn c σ₀` (histAuth
+   alloc, as `kInv_seed`); then `storeContract_alloc` at `c := storeCfgK kc0 cl0 K0 mt0 lt0 γh`.
+2. Then D7, the boots, `k8sBootNC_holds`.
+Branch head: `be558499cc` + this notes commit. No WIP under /shared/tmp/k12/ (only build logs).
