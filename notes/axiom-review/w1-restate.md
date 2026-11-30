@@ -794,3 +794,40 @@ passed in phase 1: 77 translations up to date, go.mod pins consistent). (3) Buil
 `batch5.txt`, plus WAL `Link`, WalTester `TopLevel*`, etcdserver `Link`, raft `Link`) with
 `--packages=/shared/tmp/manifest-f5be.json` via `/shared/tmp/build-slot.sh`; fix. (4) W1 step 2 (§20 plan: the
 `Type` field proved, option (a)); note row 3's drop records now sit in the reader's fold.
+
+## 22. W1-B (2026-11-30): merged W1 built in part; STOPPED on row 3's open WAL work; START HERE for the next agent
+
+**Done:** `gen-link.py` (every mode, with LAKE_OPTS) and `gen-btree-link.py`: all Links already up to date;
+`gen-init`, `copy-part`, `gen-raft-tla`, `tier-check --check` clean. Two merge breaks fixed (lean's side
+written against lean's definitions, W1/row 3's definitions kept), copies regenerated:
+- `5eacc353d1` `Protocol/EnterCut.lean` (`durPers_cut_gen`, lean's): W1/row 3's `durPers` ends with `campLink` of
+  `S.term` and the campaign map's closure, which lean's `durPers` lacks. New pure `camp_cut_prefix` (a common
+  prefix of two full logs differing at `x` is a prefix of any prefix of the second reaching `x`) with
+  `DurLe`'s campaign inclusion; the closure is `S0`'s.
+- `edb000030c` `newRaft.lean`: W1's `XfOk.nil (h0 := …)` (the lifetime law `t0 ≤ term`) at lean's untraced
+  restart term `raisedTerm (plogLast …) hs` (`unfold raisedTerm; split <;> omega` from `Ht0`).
+No statement, axiom, sorry, opaque or trusted text changed.
+
+**Build** `/shared/tmp/w1/build2.log` (targets `/shared/tmp/w1/targets1.txt`: W1-S's batch3/batch5, WAL/etcdserver/
+raft `Link`, WalTester `TopLevel*`): 5 modules failed, the two above plus three that are **row 3's open R3-38
+work** (its STATUS at `3b0649e484`: "Open, in order: `validSnapshotEntriesPinned` (the drop arm …),
+`RecordSnapshotDrop`, `ReadAll` (raStep/goOp's drop branch …)"; r3-38-marker-contract.md "What is left": "Re-prove
+the WAL tester's reference"): `wal/ReadAllIdx.lean` (no `drop` arm, 14 errors), `wal/validSnapshotEntriesPinned.lean`,
+`WalTester/…/SimFold.lean` (`gStep` has no `drop` case; `gFold_readsBack` against the new `walRead` = fold of
+`walLive`). All three are byte-identical to row 3's `3b0649e484` (not merge damage); they block the WAL `Link`,
+WalTester's `TopLevel*`, and so the etcdserver `Link`. Not fixed here (brief: a proof needing row 3's later
+commits; row 3's `137aa29120` is not in this clone, so which of its commits fix them is unchecked).
+Rebuild after the fixes: `/shared/tmp/w1/build3.log`: raft `Link`/`Linked` **built**; EnterCut and newRaft
+green; 7 modules fail: the three above, and in the server `InvWalCrashPure` (no `drop` arm, row 3's text but 2
+lines), `RnNewStorage` (L393: `walHistH_closeAU` now wants `walFoldChkFrom walFresh (walLive Hs)`: row 3's §F4,
+open), `SnapTake` (L103) and `SnapRO` (L505): `failed to synthesize go_etcd_io.etcd.server.v3.etcdserver.Assumptions`
+(both files = row 3's, SnapTake 1 line off lean's: **not diagnosed**, first suspect for merge damage; check
+where `Assumptions` comes from on each side). The etcdserver and WAL `Link`s stay unbuilt behind these.
+
+**Environment note:** the worktree had no `.lake/packages`; Lake cloned iris/batteries/Qq (git entries in
+`manifest-f5be.json`) and invalidated a module. Now `.lake/packages/{iris,batteries,Qq}` are symlinks to
+`/shared/etcd-grove/.lake/packages/*` and `.lake/package-overrides.json` = the manifest (as gap1c's).
+
+**Next:** merge row 3's later branch (with its Perennial `d76fe0fd5`) once the coordinator says so, or wait for
+row 3 to finish `ReadAll`/`validSnapshotEntriesPinned`/the tester; then rebuild `targets1.txt`, the build of
+record and `tcb-report.py --check` on wal-fsext/wal-safe/wal-tester. W1 step 2 not started.
