@@ -2417,3 +2417,11 @@ give the view's facts at the reply): C2' lends `respLaw` durBody's image quarter
 main goroutine: compaction (`logWin`'s `.del false`, snapshot goroutine), refutable only once that disjunct states
 `noSnap = false`. Nothing built; the lead's confirmation of C2'/C3'' asked.
 
+**Built (same day, after the lead's confirmation of C1, C2', C3'', the compaction disjunct): C1.** `iface/Net.lean`'s
+`respCh γc ch P` (Perennial's `Spsc`, never closed, the producer's token at `[]`) replaces the response channel's
+`isChanBag` in `aeRpcP`/`rpcP`/`isRpcP`/`hbRpcP`; `RPC.Respond` returns `respSent` (the token at the value sent); the
+kit transport and the tracer's flight cell keep the consumer's token (`TxDefs`'s `spsc_nb_recv_au_alt`). Raft, the
+kits and the antithesis tree build; the axioms are unchanged. Left: C2'/C3'' (its concrete statement:
+`/shared/tmp/i68h2/fl/PROGRESS.md`; main holds `pw` whole at every `Respond`, so `respLaw` keeping half of it also
+stops raft's own windows until `sentLaw` gives it back), the compaction disjunct, the client.
+
