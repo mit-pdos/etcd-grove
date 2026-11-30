@@ -489,6 +489,82 @@ theorem spsc_nb_recv_au_alt (γ : SpscNames) (ch : Loc) (P : Int → V → IProp
     icases HΦ with ⟨-, HΦ⟩
     iapply HΦ $$ Hcons
 
+/-- (#68 H2b, helper rxa) A single-producer channel made over a channel of capacity 1 is buffered (its names'
+capacity is the channel's: both read the channel's `cap` field). -/
+theorem spsc_cap_of (ch : Loc) (γ : ChanNames) (γs : SpscNames) (P : Int → V → IProp GF) (R : List V → IProp GF)
+    (h : γ.chanCap = W64 1) :
+    isChan ch γ V ∗ isSpsc γs ch P R ⊢ ⌜0 < sint.Z γs.chanName.chanCap⌝ := by
+  unfold isSpsc
+  rw [isChan_unseal]; unfold isChanDef
+  iintro ⟨⟨%m1, #Hc1, -⟩, ⟨%m2, #Hc2, -⟩, -⟩
+  ihave %he := typedPointsto_agree_wand _ _ _ _ _ $$ Hc1 Hc2
+  ipureintro
+  rw [← he, h]; decide
+
+/-- (#68 H2b, helper rxa) **A non-blocking receive on a buffered single-producer channel, its one value sent**
+(the producer's token at `[r]` in hand, nothing received yet): it is ready. Not ready would mean nothing in the
+buffer (sent = received = `[]`, against the token) or an unbuffered state (against the capacity), and the
+channel is never closed (`R` false; a closed one would park a third half of the sent record). -/
+theorem spsc_nb_recv_au_sent (γ : SpscNames) (ch : Loc) (P : Int → V → IProp GF) (r : V)
+    (Φ : V → Bool → IProp GF) (Pnr : IProp GF) (hcap : 0 < sint.Z γ.chanName.chanCap) :
+    ⊢ £ 1 -∗ isSpsc γ ch P (fun _ => iprop(False)) -∗ spscConsumer γ ([] : List V) -∗ spscProducer γ [r] -∗
+      (▷ ∀ v, P 0 v -∗ spscConsumer γ [v] -∗ spscProducer γ [r] -∗ Φ v true) -∗
+      nonblockingRecvAuAlt γ.chanName V Φ Pnr := by
+  unfold isSpsc nonblockingRecvAuAlt
+  iintro Hlc ⟨#Hchan, #Hinv⟩ Hcons Hprod HΦ
+  iapply ncfupd_of_fupd
+  iinv Hinv with Hi Hclose
+  imod lc_fupd_elim_later (E := ⊤ \ ↑nroot) $$ Hlc Hi with Hi
+  icases spscInv_elim _ _ _ $$ Hi with ⟨%s, %sent, %recv, Hch, HsentI, HrecvI, %Hrel, Hm⟩
+  ihave %Heq := (show spscConsumer (GF := GF) γ ([] : List V) ∗ dghostVar γ.spscRecvName (DFrac.own (1 : Qp).half) recv ⊢
+      ⌜([] : List V) = recv⌝ by unfold spscConsumer; iintro ⟨H1, H2⟩; iapply dghostVar_agree $$ H1 H2) $$ [Hcons HrecvI]
+  · iframe Hcons HrecvI
+  subst Heq
+  ihave %Hs := (show spscProducer (GF := GF) γ [r] ∗ dghostVar γ.spscSentName (DFrac.own (1 : Qp).half) sent ⊢
+      ⌜[r] = sent⌝ by unfold spscProducer; iintro ⟨H1, H2⟩; iapply dghostVar_agree $$ H1 H2) $$ [Hprod HsentI]
+  · iframe Hprod HsentI
+  subst Hs
+  ihave %Hcv := ownChan_cap_valid _ _ _ $$ Hch
+  iapply fupd_mask_intro Std.LawfulSet.empty_subset
+  iintro Hmask
+  inext
+  iexists s
+  iframe Hch
+  cases s with
+  | Buffered b =>
+    cases b with
+    | nil => simp [inflight] at Hrel
+    | cons v rest =>
+      dsimp only
+      iintro Hoc
+      unfold spscConsumer
+      imod dghostVar_update_halves [v] _ _ _ $$ Hcons HrecvI with ⟨Hcons, HrecvI⟩
+      simp only [spscInvMatch]
+      icases (spsc_pop P [] v rest).1 $$ Hm with ⟨HPv, Hrest⟩
+      imod Hmask with -
+      imod Hclose $$ [Hoc HsentI HrecvI Hrest] with -
+      · inext
+        iapply spscInv_intro γ P _ (.Buffered rest) [r] [v] (by simp [Hrel, inflight])
+          $$ Hoc HsentI HrecvI
+        simp only [spscInvMatch, List.nil_append]
+        iexact Hrest
+      imodintro
+      iapply HΦ $$ HPv Hcons Hprod
+  | Closed d =>
+    simp only [spscInvMatch]
+    cases d with
+    | nil =>
+      icases Hm with ⟨Hp2, -⟩
+      iexfalso
+      unfold spscProducer
+      iapply dghostVar_three_halves $$ Hprod HsentI Hp2
+    | cons v rest =>
+      icases Hm with ⟨-, Hp2, -⟩
+      iexfalso
+      unfold spscProducer
+      iapply dghostVar_three_halves $$ Hprod HsentI Hp2
+  | _ => all_goals (simp only [ChanCapValid] at Hcv; omega)
+
 end bag
 
 end HraftTrace

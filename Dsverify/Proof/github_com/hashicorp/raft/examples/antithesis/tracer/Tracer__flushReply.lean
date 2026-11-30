@@ -51,7 +51,7 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
   icases Hinv with ⟨%f, Hf, Hcell⟩
   try wp_auto
   iunfold flightCell at Hcell
-  icases Hcell with (⟨%Hn, HR⟩ | ⟨%rpc, %inC, %outC, %γi, %γo, %Pin, %Pout, %Hnn, #Hfp, #Hin, Hrcv, Hout, Hw⟩)
+  icases Hcell with (⟨%Hn, HR⟩ | ⟨%rpc, %inC, %outC, %γi, %γo, %Pin, %Pout, %Hnn, %Hcp, #Hfp, #Hin, Hrcv, Hout, Hw⟩)
   · subst Hn
     try wp_auto
     wp_apply wp_Unlock fm (replyInv t tc) $$ [Hown Hf HR]
@@ -127,7 +127,7 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
       iright
       iexists rpc, inC, outC, γi, γo, Pin, Pout
       iframe Hfp Hin Hrcv Hout Hw
-      ipureintro; exact Hnn
+      ipureintro; exact ⟨Hnn, Hcp⟩
     try wp_auto
     iapply HΦ
     itrivial
