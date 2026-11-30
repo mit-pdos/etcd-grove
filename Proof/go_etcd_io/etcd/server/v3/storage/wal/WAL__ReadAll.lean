@@ -2095,7 +2095,7 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.ReadAll.wp_proof
           have hcnt := segmentCount_other (accA ++ accP) r (by rw [hT]; decide)
           have hnc : ¬ (r.typ = crcType ∧ crcRecBad c' r) := by
             rw [hT]; simp [snapshotType, crcType]
-          obtain ⟨p, hp⟩ := (hdec0 hnc).1.2.2 hT
+          obtain ⟨p, hp⟩ := (hdec0 hnc).1.2.2.1 hT
           unfold ownRec
           icases Hr with ⟨%v, Hl, Ht, Hc, Hd⟩
           wp_auto

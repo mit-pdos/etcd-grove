@@ -25,6 +25,7 @@ public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RaftModel.Marshal
 public import Spec.go_etcd_io.etcd.server.v3.storage.wal.ReadAllCallees
 public import Spec.google_golang_org.protobuf.proto.ClonePb
 public import Spec.google_golang_org.protobuf.proto.UnmarshalPb
+public import Spec.bytes.HasPrefix
 
 @[expose] public section
 
@@ -45,6 +46,17 @@ theorem walDecHs_some [GooseExts] {bs : List w8} {h : HardStateM} (hd : walDecHs
   · rename_i he
     cases hd
     exact Classical.choose_spec he
+  · cases hd
+
+/-- **The bytes `walDecDrop` accepts** are the magic, then a canonical encoding. -/
+theorem walDecDrop_some [GooseExts] {bs : List w8} {h : HardStateM} (hd : walDecDrop bs = some h) :
+    bs = snapDropMagic ++ hsEnc (walHsCanon h) := by
+  unfold walDecDrop at hd
+  split at hd
+  · rename_i hp
+    obtain ⟨t, rfl⟩ := hp
+    rw [List.drop_left] at hd
+    rw [walDecHs_some hd]
   · cases hd
 
 section laws
@@ -158,6 +170,75 @@ theorem walRaftHsO_unmarshal (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (
   · iframe
   iapply HΦ
   iframe
+
+/-- **`WalHsOwn.unmarshalDrop`** of `walRaftHsO` (R3-38), over `UnmarshalSnapDrop`'s body (wal.go:999-1009 at
+the fork's `fc5c79be4`), `bytes.HasPrefix`'s spec (a callee hypothesis: Perennial has no body for it) and
+`proto.Unmarshal`'s trust-boundary spec at the registered `raftpb.HardState`: the bytes `walDecDrop` accepts
+start with the magic, and the rest is a canonical hard state's encoding. -/
+theorem walRaftHsO_unmarshalDrop (wp_Unmarshal : proto.UnmarshalPb.spec (GF := GF) (hG := hG))
+    (wp_HasPrefix : bytes.HasPrefix.spec (GF := GF) (hG := hG)) :
+    ∀ (d : GoSlice) (dq : DFrac) (bs : List w8) (h : HardStateM), walRaftU.decDrop bs = some h →
+      {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ d ↦*{dq} bs }}
+        (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.UnmarshalSnapDrop)) (Val #d))
+      {{ (p : Loc), RET (PairV #p #(GoInterface.nil)); d ↦*{dq} bs ∗ walRaftHsO p h }} := by
+  intro d dq bs h hdec
+  have hbs : bs = snapDropMagic ++ hsEnc (walHsCanon h) := walDecDrop_some hdec
+  subst hbs
+  wp_start as Hd
+  wp_auto
+  wp_apply wp_string_to_bytes as %ms ⟨Hms, -⟩
+  wp_apply wp_HasPrefix $$ [Hd Hms] as ⟨Hd, -⟩
+  · iframe
+  rw [show ([W8 255, W8 119, W8 97, W8 108, W8 45, W8 115, W8 110, W8 97, W8 112, W8 100, W8 114, W8 111,
+      W8 112, W8 0] : List w8) = snapDropMagic from rfl, decide_eq_true (List.prefix_append _ _)]
+  wp_auto
+  ihave %hlen := ownSlice_len $$ Hd
+  ihave %hwf := ownSlice_wf $$ Hd
+  have hml : snapDropMagic.length = 14 := rfl
+  rw [List.length_append, hml] at hlen
+  have hb : 0 ≤ sint.Z (W64 14) ∧ sint.Z (W64 14) ≤ sint.Z d.len ∧ sint.Z d.len ≤ sint.Z d.cap := by
+    refine ⟨by decide, ?_, hwf.2⟩
+    have : sint.nat d.len = (sint.Z d.len).toNat := rfl
+    have h14 : sint.Z (W64 14) = 14 := rfl
+    omega
+  simp only [hb, _root_.and_self, ↓reduceIte]
+  icases (ownSlice_slice (W64 14) d.len d dq _ ⟨by decide, hb.2.1, Int.le_refl _⟩).1 $$ Hd with ⟨H0, H1, H2⟩
+  have hsub : subslice (sint.nat (W64 14)) (sint.nat d.len) (snapDropMagic ++ hsEnc (walHsCanon h)) =
+      hsEnc (walHsCanon h) := by
+    rw [show sint.nat (W64 14) = snapDropMagic.length from rfl]
+    unfold subslice
+    rw [List.take_of_length_le (by simp; omega), List.drop_left]
+  rw [hsub]
+  wp_auto
+  have wpU := wp_Unmarshal pbHsC pbHsC_reg (slice.slice d w8 (W64 14) d.len) (hsEnc (walHsCanon h)) dq s_ptr
+  simp only [pbHsC_ty] at wpU
+  wp_apply wpU $$ [H1 s] as %err ⟨H1, %Hok, Hdec⟩
+  · iframe; simp only [pbHsC, pbHsM]; iexact s
+  have hu : (pbHsC (GF := GF)).data.ufValid (walHsCanon h) := by
+    intro q hq
+    simp only [pbHsC, pbHsM] at hq
+    rw [List.mem_singleton] at hq
+    subst hq
+    rw [walHsCanon_uf]
+    exact ufWire_nil _
+  have he : err = GoInterface.nil := Hok ⟨walHsCanon h, trivial, hu, rfl⟩
+  subst he
+  wp_auto
+  ihave ⟨%c, Hm, %Hc⟩ := Hdec $$ %rfl
+  obtain ⟨-, -, -, Heq⟩ := Hc
+  have h0 := Heq (walHsCanon h) trivial hu rfl
+  subst h0
+  iapply HΦ
+  have e := (ownSlice_slice (V := w8) (GF := GF) (W64 14) d.len d dq (snapDropMagic ++ hsEnc (walHsCanon h))
+    ⟨by decide, hb.2.1, Int.le_refl _⟩).2
+  rw [hsub] at e
+  isplitl [H0 H1 H2]
+  · iapply e
+    iframe
+  iunfold hsDecC at Hm
+  icases Hm with ⟨Hm, -⟩
+  unfold walRaftHsO
+  iexact Hm
 
 /-- **`WalHsOwn.notNull`** of `walRaftHsO`. -/
 theorem walRaftHsO_notNull (p : Loc) (h : HardStateM) :

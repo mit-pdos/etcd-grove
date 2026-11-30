@@ -81,14 +81,14 @@ variable [os_sem : os.Assumptions] [ioutil_sem : go_etcd_io.etcd.pkg.v3.ioutil.A
 @[no_expose] def walOpenWFR (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (k : Nat)
     (i : Nat) : IProp GF :=
   iprop(∃ h : WalHS, walHandleIn (W := W) P Mr w dir h TailMetaW ∗ ⌜h.Done⌝ ∗ ⌜h.md.length < 2 ^ 41⌝ ∗
-    ⧗ h.pc ∗ ⌜h.o0 + h.out.length + h.pend.length + k ≤ maxBytes⌝ ∗ ⌜h.inc = i⌝)
+    walRcp P Mr w h.pc ∗ ⌜h.o0 + h.out.length + h.pend.length + k ≤ maxBytes⌝ ∗ ⌜h.inc = i⌝)
 
 /-- The room handle unfolded (for the package's proofs). -/
 theorem walOpenWFR_iff (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (k : Nat)
     (i : Nat) :
     walOpenWFR (W := W) P Mr w dir k i ⊣⊢
       ∃ h : WalHS, walHandleIn (W := W) P Mr w dir h TailMetaW ∗ ⌜h.Done⌝ ∗ ⌜h.md.length < 2 ^ 41⌝ ∗
-        ⧗ h.pc ∗ ⌜h.o0 + h.out.length + h.pend.length + k ≤ maxBytes⌝ ∗ ⌜h.inc = i⌝ :=
+        walRcp P Mr w h.pc ∗ ⌜h.o0 + h.out.length + h.pend.length + k ≤ maxBytes⌝ ∗ ⌜h.inc = i⌝ :=
   .rfl
 
 /-- **A handle with room is a handle.** -/
@@ -105,7 +105,7 @@ theorem walOpenWFR_wf (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoStri
 /-- **A handle whose tail's stream ends below `2 ^ 43` has the fresh room** (`Create`'s, a cut's). -/
 theorem walOpenWFR_fresh (P : WalPbIn GF) (Mr : WalMarshal) (w : Loc) (dir : GoString) (h : WalHS)
     (hD : h.Done) (hmd : h.md.length < 2 ^ 41) (hb : h.o0 + h.out.length + h.pend.length ≤ 2 ^ 43) :
-    walHandleIn (W := W) P Mr w dir h TailMetaW ∗ ⧗ h.pc ⊢ walOpenWFR P Mr w dir walFreshRoom h.inc := by
+    walHandleIn (W := W) P Mr w dir h TailMetaW ∗ walRcp P Mr w h.pc ⊢ walOpenWFR P Mr w dir walFreshRoom h.inc := by
   refine BI.Entails.trans ?_ (walOpenWFR_iff P Mr w dir walFreshRoom h.inc).2
   iintro ⟨Hh, Hr⟩
   iexists h

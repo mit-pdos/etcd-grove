@@ -52,7 +52,9 @@ abbrev WalPbIn.GetTermLaw (P : WalPbIn GF) : Prop :=
 
 /-- **The hard states `ReadAll` owns** (see the file header): `HsO p h`, the `*raftpb.HardState` `p`
 holds `h`, owned. A fresh zero one is owned (`zero`); `MustUnmarshalState` of bytes `U` decodes returns
-one (`unmarshal`, S/wal.go:546); `GetCommit` reads it (:579); `Reset` writes it (the error arms);
+one (`unmarshal`, S/wal.go:546), and so does `UnmarshalSnapDrop` of bytes `U.decDrop` decodes, with a nil
+error (`unmarshalDrop`, R3-38: wal.go:999-1009 at the fork's `fc5c79be4`, `validSnapshotEntries`' and
+`ReadAll`'s drop arms); `GetCommit` reads it (:579); `Reset` writes it (the error arms);
 it freezes into `P.hsIn` (`freeze`); it is never nil (`notNull`: `ReadAll`'s `state` is `&raftpb.HardState{}`
 or `MustUnmarshalState`'s `&s`). -/
 structure WalHsOwn (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM → IProp GF) : Prop where
@@ -61,6 +63,10 @@ structure WalHsOwn (P : WalPbIn GF) (U : WalUnmarshal) (HsO : Loc → HardStateM
     {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ d ↦*{dq} bs }}
       (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.MustUnmarshalState)) (Val #d))
     {{ (p : Loc), RET #p; d ↦*{dq} bs ∗ HsO p h }}
+  unmarshalDrop : ∀ (d : GoSlice) (dq : DFrac) (bs : List w8) (h : HardStateM), U.decDrop bs = some h →
+    {{ isPkgInit (PROP := IProp GF) pkg_id.go_etcd_io.etcd.server.v3.storage.wal ∗ d ↦*{dq} bs }}
+      (App (Val (@! go_etcd_io.etcd.server.v3.storage.wal.UnmarshalSnapDrop)) (Val #d))
+    {{ (p : Loc), RET (PairV #p #(GoInterface.nil)); d ↦*{dq} bs ∗ HsO p h }}
   getCommit : ∀ (p : Loc) (h : HardStateM),
     {{ HsO p h }}
       (App (Val (p @!! go.GoType.PointerType go_etcd_io.raft.v3.raftpb.HardState.ty @!! go!"GetCommit"))
