@@ -837,3 +837,25 @@ Steps, riskiest first:
    token-free `wp_fork` (Report needs no token; its post discarded).
 5. Prologue/epilogue: length check, `AwaitAccept` (`svcAddr` is `addrProto`), `ready`, `ended`/`itoa`/`max`.
 No spec text change expected (`RunCompactor.spec` as drafted).
+
+### K12b-9 (2026-11-30): `RunCompactor.wp_proof` (S7 P5) done, sorry-free (`668d1447b9`)
+
+START HERE (next agent):
+- **Committed** `668d1447b9`: `dist/RunCompactor.lean` (proof tier; not linked: S8 passes its callees). Hypotheses:
+  `AwaitAccept`, `CallAll`, `Report` (`∀ [NetProtoGS] [RemoteGS]`, `I := Nat`, `O := List LogM`), `compactorCodec`,
+  `CheckLog`, `ended`, `itoa`; proves `RunCompactor.spec (cO …)`. The plan's step 1 (the risk) held as planned: `cO`
+  opened at its `π`, `ρ`; `reportPre` gives `Report`'s `svcAddr compSvc` (`svcAddr_compSvc`), `upd` at `compQ` and
+  `budUnit` (`budUnit_none`, from `ρ.bud a = none`); `reportSvc`'s `unkAns` is `False`; an answer is `ansLogs v` (the
+  unfolded `compWire.ovAt` with `LogOk`, without the byte bound), so the type assertion reduces and each element's
+  `logAt` comes by `bigSepL2_lookup`. Writer's call: Lifting's token-free `wp_fork`. `max` by `bufio.wp_max_int`
+  (imports `Proof/bufio/Base.lean`, a defs module; no API list for bufio). `resCell` = `CallAll`'s per-index cells.
+- **Notes for S8**: the shadowed loop variables (`for i := range` allocates its own `i`) are taken by
+  `rename_i` + `irename i => …` twice (`Server__register.lean`'s pattern); `compWire.ovAt`/`compQ` do not unify with
+  their bodies under `iexact` (use `compQ_eq` (`rfl`) or the unfolded `ansLogs`).
+- **Forms decided**: none on spec text (`RunCompactor.spec` unchanged). Internal defs/lemmas in the proof file:
+  `svcAddr_list_proto`, `budUnit_none`, `reportPre`, `ansLogs`, `compQ_eq`, `resCell`, `compSvc_ivAt`.
+- **Build of record**: fk-lean1, head `668d1447b9`, targets `k8s.dist.RunCompactor` (`importers.py --leaves`: itself)
+  and `k8s.all.TopLevelRobustness`: 12984 jobs, exit 0 (log `/home/ubuntu/eg/logs/k12a_2026-11-29-20261130-080412.log`;
+  local copy `/shared/tmp/k12/build-k12b9.log`). No axiom, `sorry`, trusted text or exported premise changed.
+- **Next**: S8 (`dist/CompactorLinked.lean`: link `CompactorNode`/`RunCompactor` with `DistLinked`'s `wp_*`; construct
+  `cN`/`cO` in the start proof).
