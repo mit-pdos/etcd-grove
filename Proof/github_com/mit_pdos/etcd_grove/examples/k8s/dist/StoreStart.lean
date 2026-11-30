@@ -550,6 +550,59 @@ theorem kOkD_seeded (c : StoreCfg GF DObj) (hcd : CfgD c) {σ₀ σ1 σ2 : KVSta
   have H := seedOk_seeded c hcd hk hch hc0 h1 h2 e1 hp e2 r1 r2 hr1 hr2 hr
   kOkD_init _ (kvWf_of_hist c _ H.2.2.1 hr) H.2.2.1 H.2.2.2.1 H.2.2.2.2 H.1 H.2.1
 
+/-- **One change per revision under `/registry/` at the seeded state.** -/
+theorem oneChangeP_seeded {σ₀ σ1 σ2 : KVState} (hch : σ₀.changes = [[]])
+    (h1 : KVExt σ₀ σ1) (h2 : KVExt σ₀ σ2)
+    (e1 : pfxVH regP σ1 = pfxVH regP σ₀) (hp : (kvOpStep (seedOp kA) σ1).changes <+: σ2.changes)
+    (e2 : pfxVH regP σ2 = pfxVH regP (kvOpStep (seedOp kA) σ1)) :
+    OneChangeP (kvOpStep (seedOp kB) σ2) := by
+  obtain ⟨hf1, hf2⟩ := seeded_foreign kA h1 h2 e1 hp e2
+  obtain ⟨m1, hm1⟩ := h1.2.2
+  obtain ⟨m2, hm2⟩ := hp
+  rw [← hm1, List.drop_left] at hf1
+  rw [← hm2, List.drop_left] at hf2
+  obtain ⟨-, -, cha, hma⟩ := seedOp_hist kA σ1
+  obtain ⟨-, -, chb, hmb⟩ := seedOp_hist kB σ2
+  have hz : ∀ cs : List mvcc.Change, (∀ ch ∈ cs, ¬ regP <+: ch.key) →
+      (cs.filter (fun ch => decide (regP <+: ch.key))).length ≤ 1 := by
+    intro cs h
+    rw [List.filter_eq_nil_iff.2 (fun ch hc => by simpa using h ch hc)]; simp
+  intro cs hcs
+  rw [hmb, ← hm2, hma, ← hm1, hch] at hcs
+  simp only [List.mem_append, List.mem_cons, List.not_mem_nil, or_false] at hcs
+  rcases hcs with (((rfl | h) | rfl) | h) | rfl
+  · simp
+  · exact hz cs (hf1 cs h)
+  · exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+  · exact hz cs (hf2 cs h)
+  · exact Nat.le_trans (List.length_filter_le _ _) (by simp)
+
+/-- **`kInvD`'s allocation** (D4) after the seed phase (`seedInv_end`'s facts at seeds `A` then `B`, the seeds'
+revisions `r1`, `r2`): from regP's owner half and a lower bound of the share's history at the second seed's
+post-state, and the store's history at the boot state `σ₀`, the store's invariant on the shared KV at the
+seeded history `seedSharedL r1 r2` and lintest's initial state. -/
+theorem kInvD_alloc (c : StoreCfg GF DObj) (hcd : CfgD c) (γs γsh : GName) {σ₀ σ1 σ2 : KVState} (E : CoPset)
+    (hk : σ₀.kvs = []) (hch : σ₀.changes = [[]]) (hc0 : σ₀.compacted = 0)
+    (h1 : KVExt σ₀ σ1) (h2 : KVExt σ₀ σ2)
+    (e1 : pfxVH regP σ1 = pfxVH regP σ₀) (hp : (kvOpStep (seedOp kA) σ1).changes <+: σ2.changes)
+    (e2 : pfxVH regP σ2 = pfxVH regP (kvOpStep (seedOp kA) σ1)) (r1 r2 : w64)
+    (hr1 : uint.nat r1 = σ1.rev + 1) (hr2 : uint.nat r2 = σ2.rev + 1)
+    (hr : (kvOpStep (seedOp kB) σ2).rev + 1 < 2 ^ 63) (hb : 1 + receiptBound GF ≤ 2 ^ 61) :
+    ghostVar (GF := GF) γs (1 : Qp).half (pfxVH regP (kvOpStep (seedOp kB) σ2)) ∗
+        monoListLbOwn γsh (kvOpStep (seedOp kB) σ2).changes ∗ shistOwn c σ₀ ⊢
+      |={E}=> ∃ γ : KNames, kInvD γ c (seedSharedL r1 r2) γs γsh σ₀ ∗
+        kStateD γ (seedSharedL r1 r2) (fInit (seedSharedL r1 r2)) := by
+  have hext : KVExt σ₀ (kvOpStep (seedOp kB) σ2) := kvExt_trans h2 (seedOp_ext kB σ2)
+  have hrev0 : σ₀.rev = 1 := by unfold KVState.rev; rw [hc0, hch]; rfl
+  have hle := hext.rev_le
+  iintro ⟨Hs, #Hlb, Hsh⟩
+  imod (shistOwn_seeded c hcd kA kB h1 h2 e1 hp e2 (by omega)) $$ Hsh with Hsh
+  iapply (kInvD_alloc_of c (seedSharedL r1 r2) γs γsh σ₀ _ E hext
+    (kOkD_seeded c hcd hk hch hc0 h1 h2 e1 hp e2 r1 r2 hr1 hr2 hr)
+    ⟨hext.1.trans hc0, oneChangeP_seeded hch h1 h2 e1 hp e2, by omega⟩ (by omega))
+  iframe Hs Hsh
+  iexact Hlb
+
 end ghost
 
 end k8s_dist
