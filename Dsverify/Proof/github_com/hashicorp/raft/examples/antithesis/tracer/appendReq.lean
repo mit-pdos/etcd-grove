@@ -47,6 +47,7 @@ theorem appendReq.wp_proof (wp_entriesOf : entriesOf.spec (GF := GF)) : appendRe
   isplitr
   · ipureintro
     refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;> first | rfl | decide
+  dsimp only [aeReqV]
   iexact Hout
 
 end proof
