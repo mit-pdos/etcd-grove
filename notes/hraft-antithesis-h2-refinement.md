@@ -1546,6 +1546,9 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
 
 - (helper lc, 2026-11-30) `lead`: the raft side is built (§8 "Helper lc"); the client's `LeadAcc` is open (plan
   `/shared/tmp/i68h2/lc/PROGRESS.md`; the registration window relies on the first boot, H4 must revisit).
+- (helper lcc, 2026-11-30) `lead`: the crash-state read is built (`ant_ldrPeek`, raft's `ran` hook and quorum in
+  `ldrFacts`, §8 "Helper lcc"); the registration window is now closed by `ran`, not the first boot; left: the
+  client's role protocol and `LeadAcc` over it (plan `/shared/tmp/i68h2/lcc/PROGRESS.md`), then `tnSend`.
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2562,3 +2565,24 @@ and the kits untouched. ~0.8k lines (TracerApply.lean 0.62k).
    at the view, either the commit already reported (`Tok.cidx i c'`, `c ≤ c'`: the request's reply was reported) or
    the request in flight in the view covering `c`, with `sim_fsmApply`'s third arm's facts at a lower bound. Helper
    fm's flight design should give it (both disjuncts: after the reply's report the flight is gone).
+
+### Helper lcc (2026-11-30): `LeadAcc`'s crash-state read and the raft facts it needs; the client's role protocol not built
+
+Branch `hraft-antithesis-h2b-lcc/2026-11-30` (6119131f95, 0ffc42b538, eaf3997d30, 2423f1cec1; lead's c83ce580e3
+merged). Packet `/shared/tmp/i68h2/lcc/PACKET.md`, shared changes `/shared/tmp/i68h2/lcc/SHARED.md`, the plan for
+the rest `/shared/tmp/i68h2/lcc/PROGRESS.md`. No axiom, premise of a top-level statement, `TopLevel*` text change or
+`sorry`; kits unchanged (defaults); `hraft_robust`/`hraft_nocrash_robust` print the same axioms. ~0.35k lines.
+
+- **Raft (hook class)**: a hook `ElectHooks.ran i T` (persistent, timeless) is given back with the election's term
+  write (`winPost`), carried by `electSelf`/`candPhase` to `setState(Leader)`, and kept with the election quorum in
+  the crash state's leader facts (`ldrFacts` over `hk`): the quorum at the crash state's term, which `obsArg`'s
+  `s.term` does not give at the report. The non-voter disjunct now names its election quorum's log (lc's
+  `∃ L, i ∉ cfgOfC L` was unrefutable: `L = []`).
+- **Client**: `TracerLead.lean`: `ant_ldrPeek` (with a role quarter at `Leader`: the image is `(t, t, i, llog t)`,
+  `σ.leader t = i` in a lower bound, the quorum, `ran i t`); gprot `leader_now` (`ICurrent`, `IVotes`, the non-voter
+  refuted by `fixed_mem_cfg`).
+- **Design change**: the registration window is closed by `ran` (the deployment's `ran i T` will be "the role
+  protocol was synced", minted at the election write's withdraw), not by the first boot: nothing for H4 to revisit.
+- **Left**: the client's role protocol (mirror, pending, synced flag in `roleSI`, names packed in `γd`, the sync given
+  `isRaft`/`obsRegW` through `attP`), `LeadAcc` restated over it with `ant_ldrPeek`, `lead` out of `antOpenLaws`;
+  `tnSend` not started. Plan: PROGRESS.md "Left" (est. 0.7-1k lines).
