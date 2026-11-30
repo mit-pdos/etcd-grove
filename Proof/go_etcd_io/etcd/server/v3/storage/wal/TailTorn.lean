@@ -108,6 +108,21 @@ theorem pendStopT_dichotomy {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : 
   · right
     exact ⟨es, hfit, ⟨rest, hrest⟩, fun r len c' h => ha ⟨r, len, c', h⟩⟩
 
+theorem PendStopW.toT {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
+    (h : PendStopW C Mr img off c) : PendStopT C Mr img off c := by
+  obtain ⟨es, hf, hp, hs, -⟩ := h
+  exact ⟨es, hf, hp, hs⟩
+
+/-- **The dichotomy, for `tailStop`'s stage-3 form.** -/
+theorem pendStopW_dichotomy {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : List w8} {off : Nat}
+    {c : w32} (h : PendStopW C Mr img off c) : TornAt C img off c ∨ PendStop C Mr img off c :=
+  pendStopT_dichotomy hC h.toT
+
+/-- **Not torn, `tailStop`'s stage-3 form is today's `PendStop`.** -/
+theorem PendStopW.strong {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : List w8} {off : Nat}
+    {c : w32} (h : PendStopW C Mr img off c) (hn : ¬ TornAt C img off c) : PendStop C Mr img off c :=
+  (pendStopW_dichotomy hC h).resolve_left hn
+
 /-- **Today's tail is not torn**: after the pending run the reader accepts nothing, and the run's
 records are entries. -/
 theorem pendStop_not_tornAt {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : List w8} {off : Nat}

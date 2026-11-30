@@ -353,6 +353,49 @@ theorem pendStop_nil {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat
   ⟨[], fun _ h => by simp [pendDs, chainRecs] at h, by simp [pendDs, chainRecs, recFrames_nil],
     by simpa [pendDs, chainRecs, recFrames_nil, crcAfter] using h⟩
 
+/-- **A record a WAL writer could have written, as data** (W1 Type bytes, stage 3, design §15.0): an
+entry, state, snapshot or drop record's `Data` is the encoding of a value (so `U.Ok Mr` decodes it, and
+`validSnapshotEntries`' `Must…` arms do not panic); a record of another type is unconstrained. -/
+def RecEnc (Mr : WalMarshal) (r : WalRec) : Prop :=
+  (r.typ = entryType → ∃ e, r.data = Mr.encEntry e) ∧
+  (r.typ = stateType → ∃ h, r.data = Mr.encState h) ∧
+  (r.typ = snapshotType → (∃ m al, r.data = Mr.encSnap m al) ∨ r.data = Mr.snap0) ∧
+  (r.typ = snapDropType → ∃ h, r.data = Mr.encDrop h)
+
+/-- **Every record the reader accepts from `off` at `c` is of type 0 or an encoding of its type** (design
+§15.0): past a torn `Save`'s `Type`-0 record, the reader may accept that `Save`'s other frames (their
+`Data` intact, a `Type` byte torn to the zero under it), and `validSnapshotEntries` reads on past the
+head; this says what it reads there. -/
+def RestEnc (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32) : Prop :=
+  ∀ y ∈ (walDecodeFrom C true img off c).recs, y.typ = 0#64 ∨ RecEnc Mr y
+
+/-- **`tailStop`'s stage-3 form** (design §15.0): a run of entry records at `off`, then nothing or a
+record of type 0 (`StopAt`), and every record the reader accepts from there is of type 0 or an encoding
+(`RestEnc`). `PendStop` gives it (`PendStop.toW`: the reader accepts nothing there). Stage 5 owes
+`RestEnc` at the crash, from W1's `W1Bytes` moment clause. -/
+def PendStopW (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32) : Prop :=
+  ∃ es : List EntryM, RecsFit C (chainRecs C c (pendDs Mr es)) ∧
+    recFrames C (chainRecs C c (pendDs Mr es)) <+: img.drop off ∧
+    StopAt C true img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)) ∧
+    RestEnc C Mr img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es))
+
+/-- **Where the reader accepts nothing, `RestEnc` holds vacuously.** -/
+theorem restEnc_of_ne {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
+    (h : ∀ r len c', decStep C true img off c ≠ .accept r len c') : RestEnc C Mr img off c := by
+  intro y hy
+  rw [walDecodeFrom_unfold] at hy
+  split at hy
+  · simp at hy
+  · rename_i r len c' heq
+    exact absurd heq (h r len c')
+
+theorem PendStop.toW {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
+    (h : PendStop C Mr img off c) : PendStopW C Mr img off c := by
+  obtain ⟨es, hf, hp, hs⟩ := h
+  exact ⟨es, hf, hp, StopAt.of_ne hs, restEnc_of_ne hs⟩
+
 /-- **`PendStop` depends on the image from `off` on only** (`decStep` at `p ≥ off` reads `bs.drop p` and
 `bs.length`). -/
 theorem pendStop_congr {C : WalCodec} {Mr : WalMarshal} {img img' : List w8} {off : Nat} {c : w32}
