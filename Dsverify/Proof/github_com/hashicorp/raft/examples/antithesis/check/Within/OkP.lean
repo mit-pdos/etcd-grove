@@ -59,6 +59,11 @@ theorem OkP.ite {α : Type} {c : Prop} [Decidable c] {a b : EvalM α} {P : α �
   · rw [ite_eq_left hc]; exact h1 hc
   · rw [ite_eq_right hc]; exact h2 hc
 
+/-- A `do` block's join point with an invariant `Q` of its argument (`okp_jp_with`). -/
+theorem OkP.jp {α β γ : Type} {k : α → EvalM β} {e : (α → EvalM β) → EvalM β} {P : β → Prop}
+    (Q : α → Prop) (hK : ∀ x, Q x → OkP (k x) P) (hE : ∀ jp : α → EvalM β, (∀ x, Q x → OkP (jp x) P) →
+      OkP (e jp) P) : OkP (e k) P := hE k hK
+
 theorem OkP.bind_P {α β : Type} {m : EvalM α} {f : α → EvalM β} {Q : α → Prop} {P : β → Prop}
     (hm : OkP m Q) (hf : ∀ x, Q x → OkP (f x) P) : OkP (m >>= f) P :=
   OkP.bind (fun x hx => hf x (hm x hx))
@@ -303,9 +308,12 @@ theorem Resp.term__iff {r : Resp} {x : Int} : r.term_ = .ok x ↔ (r.need rTerm 
   · rintro ⟨h1, rfl⟩; unfold Resp.term_; rw [h1]; rfl
 
 
+theorem pure_ok_eq {α : Type} {x y : α} (h : (Pure.pure x : EvalM α) = .ok y) : y = x := by
+  cases h; rfl
+
 open Lean Elab Tactic Meta in
 /-- The accessor laws `ev_subst` uses. -/
-meta def evSubstLemmas : List Name := [``preGrantFact_eq, ``ackFact_eq, ``appendFact_eq, ``Event.e__eq, ``Event.node__eq, ``Event.term__eq, ``Event.voteTerm__eq, ``Event.voteFor__eq, ``Event.lastIndex__eq, ``Event.lastTerm__eq, ``Event.snapIndex__eq, ``Event.snapTerm__eq, ``Event.firstIndex__eq, ``Event.key__eq, ``Event.value__eq, ``Event.first__eq, ``Event.entries__eq, ``Event.to__eq, ``Event.role__eq, ``Event.kind__eq, ``Event.peer__eq, ``Event.src__eq, ``Event.req__eq, ``Event.resp__eq, ``Event.commit__eq, ``Event.index__eq, ``Event.entry__eq, ``Event.from__eq, ``Req.term__eq, ``Req.lastLogIndex__eq, ``Req.lastLogTerm__eq, ``Req.prevLogIndex__eq, ``Req.prevLogTerm__eq, ``Req.entries__eq, ``Req.commit__eq, ``Req.index__eq, ``Req.lastTerm__eq, ``Resp.granted__eq, ``Resp.success__eq, ``Resp.term__eq, ``Scalar.int__eq]
+meta def evSubstLemmas : List Name := [``pure_ok_eq, ``preGrantFact_eq, ``ackFact_eq, ``appendFact_eq, ``Event.e__eq, ``Event.node__eq, ``Event.term__eq, ``Event.voteTerm__eq, ``Event.voteFor__eq, ``Event.lastIndex__eq, ``Event.lastTerm__eq, ``Event.snapIndex__eq, ``Event.snapTerm__eq, ``Event.firstIndex__eq, ``Event.key__eq, ``Event.value__eq, ``Event.first__eq, ``Event.entries__eq, ``Event.to__eq, ``Event.role__eq, ``Event.kind__eq, ``Event.peer__eq, ``Event.src__eq, ``Event.req__eq, ``Event.resp__eq, ``Event.commit__eq, ``Event.index__eq, ``Event.entry__eq, ``Event.from__eq, ``Req.term__eq, ``Req.lastLogIndex__eq, ``Req.lastLogTerm__eq, ``Req.prevLogIndex__eq, ``Req.prevLogTerm__eq, ``Req.entries__eq, ``Req.commit__eq, ``Req.index__eq, ``Req.lastTerm__eq, ``Resp.granted__eq, ``Resp.success__eq, ``Resp.term__eq, ``Scalar.int__eq]
 
 open Lean Elab Tactic Meta in
 /-- One accessor hypothesis `h : ev.f_ = .ok x` (`x` a local) replaced: `x := ev.f`, `h` cleared. -/
@@ -338,6 +346,103 @@ elab "ev_subst" : tactic => do
     | none => break
   replaceMainGoal [g]
 
+open Lean Elab Tactic Meta in
+/-- The head `let`/`have` of an `OkP` goal's block: its name, type, value and body. -/
+meta def okpHeadLet? (g : MVarId) : MetaM (Option (Prod Lean.Expr (Prod Lean.Expr (Prod Lean.Name (Prod Lean.Expr (Prod Lean.Expr Lean.Expr)))))) := do
+  let tgt := (← instantiateMVars (← g.getType)).consumeMData
+  unless tgt.isAppOfArity ``OkP 3 do return none
+  let α := tgt.getArg! 0
+  let m := (tgt.getArg! 1).consumeMData.headBeta
+  let P := tgt.getArg! 2
+  match m with
+  | .letE n t v b _ => return some (α, P, n, t, v, b)
+  | _ =>
+    if m.isAppOfArity ``letFun 4 then
+      match (m.getArg! 3).consumeMData with
+      | .lam n t b _ => return some (α, P, n, t, m.getArg! 2, b)
+      | _ => return none
+    else return none
+
+open Lean Elab Tactic Meta in
+/-- `okp_zeta`: the head `let x := v` of an `OkP` goal's block, `v` not a function, substituted. -/
+elab "okp_zeta" : tactic => do
+  let g ← getMainGoal
+  g.withContext do
+    let some (α, P, _, t, v, b) ← okpHeadLet? g | throwError "okp_zeta: no head let"
+    if (← whnfR t).isForall then throwError "okp_zeta: a join point"
+    let g' ← g.replaceTargetDefEq (mkApp3 (mkConst ``OkP) α (b.instantiate1 v) P)
+    replaceMainGoal [g']
+
+open Lean Elab Tactic Meta in
+/-- The join-point split of `okp_jp` with invariant `Q` (a term, `fun x … => …`, or `none` for
+`True`). -/
+meta def okpJp (Q? : Option Syntax) : TacticM Unit := do
+  let g ← getMainGoal
+  g.withContext do
+    let some (α, P, n, t, v, b) ← okpHeadLet? g | throwError "okp_jp: no head let"
+    unless (← whnfR t).isForall do throwError "okp_jp: not a join point"
+    let Q ← match Q? with
+      | some q => Term.elabTermAndSynthesize q none
+      | none => forallTelescopeReducing t fun xs _ => mkLambdaFVars xs (mkConst ``True)
+    let hyp (f : Lean.Expr) : MetaM Lean.Expr := forallTelescopeReducing t fun xs _ => do
+      mkForallFVars xs (← mkArrow (← whnfR (mkAppN Q xs)).headBeta (← mkAppM ``OkP #[(mkAppN f xs).headBeta, P]))
+    let gK ← mkFreshExprSyntheticOpaqueMVar (← hyp v)
+    let mainTy ← withLocalDeclD n t fun jp => do
+      mkForallFVars #[jp] (← mkArrow (← hyp jp) (mkApp3 (mkConst ``OkP) α (b.instantiate1 jp) P))
+    let gM ← mkFreshExprSyntheticOpaqueMVar mainTy
+    g.assign (mkApp2 gM v gK)
+    replaceMainGoal [gK.mvarId!, gM.mvarId!]
+
+/-- `okp_jp`: on a goal `OkP (have jp := k; e) P` (a `do` block's join point), splits it into
+`∀ x, True → OkP (k x) P` (the join point's body, proved once) and `∀ jp, (∀ x, True → OkP (jp x)
+P) → OkP e P` (the block with the join point abstract), so that the join point is not copied into
+every branch that jumps to it (a long block's case split is exponential otherwise). -/
+elab "okp_jp" : tactic => okpJp none
+
+/-- `okp_jp_with Q`: `okp_jp` with the invariant `Q` of the join point's arguments, which each jump
+to it must prove and its body may assume. -/
+elab "okp_jp_with " q:term : tactic => okpJp (some q)
+
+open Lean Elab Tactic Meta in
+/-- `okp_jump`: a jump `OkP (jp xs) P` to an abstract join point `jp` (a local): applies the join
+point's hypothesis, its invariants left as goals (`True` closed). -/
+elab "okp_jump" : tactic => do
+  let g ← getMainGoal
+  g.withContext do
+    let tgt := (← instantiateMVars (← g.getType)).consumeMData
+    unless tgt.isAppOfArity ``OkP 3 do throwError "okp_jump: not an OkP goal"
+    let f := (tgt.getArg! 1).consumeMData.headBeta.getAppFn
+    unless f.isFVar do throwError "okp_jump: not a jump"
+    for d in ← getLCtx do
+      if d.isImplementationDetail || d.fvarId == f.fvarId! then continue
+      unless d.type.containsFVar f.fvarId! do continue
+      if let some gs ← observing? (g.apply d.toExpr) then
+        let mut rest := #[]
+        for g' in gs do
+          if ← g'.isAssigned then continue
+          let ty ← instantiateMVars (← g'.getType)
+          if ty.isConstOf ``True then g'.assign (mkConst ``True.intro) else rest := rest.push g'
+        replaceMainGoal rest.toList
+        return
+    throwError "okp_jump: no join point hypothesis"
+
+open Lean Elab Tactic Meta in
+/-- `okp_head`: on a goal `OkP m P`, `m` a beta-redex: reduced; `m` a `match`: split (only the head
+`match`, never one deeper in the block). -/
+elab "okp_head" : tactic => do
+  let g ← getMainGoal
+  g.withContext do
+    let tgt := (← instantiateMVars (← g.getType)).consumeMData
+    unless tgt.isAppOfArity ``OkP 3 do throwError "okp_head: not an OkP goal"
+    let m := (tgt.getArg! 1).consumeMData
+    if m.isHeadBetaTarget then
+      let g' ← g.replaceTargetDefEq
+        (mkApp3 (mkConst ``OkP) (tgt.getArg! 0) m.headBeta (tgt.getArg! 2))
+      replaceMainGoal [g']
+    else if ← isMatcherApp m then
+      evalTactic (← `(tactic| split))
+    else throwError "okp_head: nothing to do"
+
 /-- One step of taking a `do` block apart from the goal `OkP m P`. -/
 macro "okp_step" : tactic => `(tactic| first
   | (with_reducible_and_instances apply OkP.pure)
@@ -351,8 +456,26 @@ macro "okp_step" : tactic => `(tactic| first
   | split
   | (dsimp only))
 
+/-- `okp_step` with the join points of the block abstract (`okp_jp`): for long blocks. -/
+macro "okpj_step" : tactic => `(tactic| first
+  | (with_reducible_and_instances apply OkP.pure)
+  | (with_reducible_and_instances apply OkP.ok)
+  | (with_reducible_and_instances exact OkP.evalError)
+  | (with_reducible_and_instances exact OkP.nondet)
+  | (with_reducible_and_instances exact OkP.error)
+  | (with_reducible_and_instances apply OkP.bind; intro _ _)
+  | (with_reducible_and_instances apply OkP.ite <;> intro _)
+  | (with_reducible_and_instances apply OkP.map; intro _ _)
+  | okp_zeta
+  | (okp_jp <;> intros)
+  | okp_jump
+  | okp_head)
+
 /-- Takes a `do` block apart as far as it goes: the goals left are the `P x` of its results. -/
 macro "okp" : tactic => `(tactic| repeat' okp_step)
+
+/-- `okp` with the join points abstract (`okpj_step`). -/
+macro "okpj" : tactic => `(tactic| repeat' okpj_step)
 
 end WOps
 end HraftCheck

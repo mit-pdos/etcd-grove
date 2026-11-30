@@ -29,7 +29,7 @@ abbrev State.Replied.spec : Prop :=
       stateRO p s ∗
       stateOwn np ns ∗
       eventRO e ev ∗
-      ⌜s.BoundedFor ev ∧ s.replied ns ev = .ok s'⌝ }}
+      ⌜s.BoundedFor ev ∧ ns.cfg = s.cfg ∧ s.replied ns ev = .ok s'⌝ }}
     (App (App (Val (p @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.check.State.ty @!! go!"Replied")) (Val #np)) (Val #e))
   {{ (q : Loc), RET #q; stateOwn q s' }}
 

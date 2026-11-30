@@ -29,7 +29,7 @@ abbrev State.Track.spec : Prop :=
       stateRO p s ∗
       stateOwn np ns ∗
       eventRO e ev ∗
-      ⌜s.BoundedFor ev ∧ s.track ns n ev = .ok s'⌝ }}
+      ⌜s.BoundedFor ev ∧ ns.cfg = s.cfg ∧ s.track ns n ev = .ok s'⌝ }}
     (App (App (App (Val (p @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.check.State.ty @!! go!"Track")) (Val #np)) (Val #n)) (Val #e))
   {{ (q : Loc), RET #q; stateOwn q s' }}
 
