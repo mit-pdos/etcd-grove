@@ -1417,3 +1417,66 @@ the 16 leaves of every changed file (`/shared/tmp/k10/k10-33-leaves-b.txt`: incl
    `rangeRev(σ.rev, 0) = σ.rev` contradicts `< crev ≤ σ.rev` given `σ.rev < 2^63` (from `QL`'s `kvRoom σ`, `CallD.lean`
    172-243), else `R0 ≠ 0` gives `pastReadL` (Exact, `n ≠ 0`) or `0 < Limit`; `0 < Limit` → `pinnedReadL`. The other
    `EOther` arms (unary) are `.plain`. Then `compacted.spec`, `Serve.spec`'s conjunct, `srvAnsOk_of_serve` without `hcp`.
+
+## K10-34 (2026-11-30): step 3 not started in Lean; STOP: (e) as planned is false (the far op cannot know `Compacted`)
+
+Nothing in Lean changed (branch at `69ed34e0dd` + this note). Reading for step 3 found that its last piece cannot be
+done in the planned form, and that the planned `rawCompOk`/`compacted.spec` (K10-14) would not serve the far op even
+if proved. A design decision is needed before (a)-(d) are worth doing, since it changes what `rawCompOk` must say.
+
+### The finding: `o.Compacted` is fixed at the op's return, before `compacted` runs
+
+- `remote`'s op contract (`Net/Proof/.../lib/remote/Defs.lean` 976) asks the op to return `v` with `∃ o, S.ovAt v o ∗
+  Φ o`; the encoder's (`Defs.lean` 890) is `{{ S.ovAt v o }} EncOut v {{ b ↦* encOut o }}`: `o` (with its flag) is
+  chosen when the op returns. The store's op is `k8s.Serve(s, in)` (`examples/k8s/dist/store.go` 86); `compacted`
+  runs later, inside `EncStoreOut` (`storecodec.go` 209). So the far prover must give, at the op's return, the exact
+  `b` with `storeSvc.ovAt`'s `{{ True }} compacted #y.Raw' {{ RET #b; True }}` (`StoreWire.lean` 321).
+- K10-14's `compacted.spec`, `{{ rawCompOk x r }} compacted #r {{ b, RET #b; ⌜b = true → past ∨ pinned⌝ ∗ … }}`,
+  gives `b` only by running `compacted`; two triples of one expression give no pure fact without running it. So
+  `srvAnsOk_of_serve` cannot drop `hcp` while `rawCompOk` leaves `compacted`'s answer open, and the far op (K12b) has no
+  way to pick `o.Compacted` at all, `hcp` or not: this gap is K12b's as much as K10's (it exists for a watch too, where
+  `hcp` is trivial because `pinnedReadL x = true`).
+
+### What would work (proposal for the coordinator)
+
+`rawCompOk` as a **view** that fixes `compacted`'s answer (as `apierrors.IsResourceExpired.spec` already does: its post
+is `b = match w with | .status st _ => decide (st.Reason' = "Expired") | .plain => false` for every view `w`):
+
+    def rawCompOk (x : Input) (r : Raw) (b : Bool) : IProp GF :=   -- b: what compacted(r) returns
+      ⌜b = true → pastReadPubL x = true ∨ pinnedReadL x = true⌝ ∗
+      ⌜x.Kind' ≠ W64 5 → r.Events' = slice.nil⌝ ∗
+      (⌜r.Err' = interface.nil ∧ b = false⌝ ∨ ∃ w, apiErrAt r.Err' w ∗ ⌜x.Kind' ≠ W64 5 → b = expiredV w⌝) ∗
+      (watch: a view of r.Events'' Error events fixing the rest of b)
+    compacted.spec : {{ rawCompOk x r b }} compacted #r {{ RET #b; True }}        (deterministic)
+    Serve.spec's post: ∃ b, rawCompOk x y.Raw' b
+
+Then the far op takes `o := SOut.ofOut y b`, `ovAt`'s triple from `compacted.spec` (`rawCompOk` persistent), and
+`srvAnsOk_of_serve` takes `rawCompOk x y.Raw' o.Compacted` instead of `hcp` (its first conjunct). This is a post of
+`Serve.spec`/`call.specG` only (no premise), but it is a different statement from the one approved in K10-14/K10-17.
+
+### Also found (each a sub-task of step 3, whichever form is chosen)
+
+1. **Unary `EOther` arms (b):** `errIs err otherL` carries only `notTooLarge err` (`∃ w, apiErrAt err w` with *any*
+   view, `.status` included), so `call`'s four unary arms (Create ~757, Delete ~835, GuaranteedUpdate ~975, Get ~1040)
+   do not know their error is `.plain`. Needed: a lemma `unkErr_plain` (`unkErr c err ⊢ apiErrAt err .plain` for the
+   driver, the body of `clientErr_notTooLarge`), and each arm's `Hy` existential (`∃ y, (… ∗ errIs err0 y ∗ …) ∗ (⌜y =
+   otherL⌝ ∨ …)`) gaining `apiErrAt err0 .plain` in its `y = otherL` branch, carried to the post. Not only the
+   `unkErr` branch: check whether `respIs_call`'s branch can produce `otherL`.
+2. **Non-`EOther` answers:** `Serve.spec`'s conjunct covers every answer, so the `rawOk` disjunct's `Raw`s (a
+   `*StorageError`, the invalid and too-large `*StatusError`s, the rejection sentinels, an object with `Err = nil`)
+   need a view too (`IsResourceExpired`'s precondition is `apiErrOk`; a `*StorageError` is not checked to be `.plain`;
+   `compacted`'s typed-nil switch covers only nil pointers).
+3. **Watch:** `Serve.spec` says nothing of a watch's `Raw.Events'`; `runWatchD.spec` would have to give the Error
+   events' view (`*metav1.Status` reasons) for `b`.
+4. **(a), the list arm:** as K10-33 planned (`listErrSrc`: `kClientErr` → `.plain` via (1)'s lemma; `compRead` at
+   `R0 = 0` contradicts `kvRoom σ` from `QL`; `R0 ≠ 0` → `pastReadL`; `0 < Limit` → `pinnedReadL`), but its `.status`
+   branch must now also fix `b = expiredV w` (true for `listErr`'s 410 view), which it does.
+
+### Handoff K10-34 (START HERE)
+
+1. Branch `k12a/2026-11-29` at `69ed34e0dd` + this note; no Lean change, no build.
+2. HARD STOP (design step false in Lean): (e) `srvAnsOk_of_serve` without `hcp` and K12b's far op both need
+   `compacted`'s answer fixed by `Serve.spec`'s post, not bounded by a triple. Coordinator: approve the view form above
+   (posts of `Serve.spec`, `call.specG`/`call.spec`/`callD.spec`, `runWatchD.spec`; `compacted.spec` new; no premise),
+   or another way to fix `b` at the op's return (e.g. a Go change making the op return `StoreOut`: a fork change).
+3. After the decision: sub-tasks 1, 4, 2, 3 above in that order, then `compacted.spec`, `Serve.spec`, `srvAnsOk_of_serve`.
