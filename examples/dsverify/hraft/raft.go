@@ -1589,19 +1589,12 @@ func (r *Raft) appendEntries(rpc RPC, a *AppendEntriesRequest) {
 
 	}
 
-	// Update the commit index
-	if a.LeaderCommitIndex > 0 && a.LeaderCommitIndex > r.getCommitIndex() {
-		// Only commit up to the last index this request vouches is present in
-		// the leader's log: the last entry it sent, or the matched previous
-		// entry when it sent none (canonical Raft's "index of last new entry",
-		// Ongaro-Ousterhout Figure 2). Using r.getLastIndex() here would let a
-		// follower commit an uncommitted suffix of an older term that the leader
-		// never vouched for. See issues/follower-overcommit.md.
-		lastVouched := a.PrevLogEntry
-		if len(a.Entries) > 0 {
-			lastVouched = a.Entries[len(a.Entries)-1].Index
-		}
-		idx := min(a.LeaderCommitIndex, lastVouched)
+	// Update the commit index. Only the entries this request covers (up to
+	// PrevLogEntry plus its entries) are known to match the leader's log, so
+	// the commit index is capped there, not at the node's own last index: a
+	// tail beyond it may be left from an earlier term and never have been
+	// committed. The commit index never moves backwards.
+	if idx := min(a.LeaderCommitIndex, a.PrevLogEntry+uint64(len(a.Entries))); idx > r.getCommitIndex() {
 		r.setCommitIndex(idx)
 		if r.configurations.latestIndex <= idx {
 			r.setCommittedConfiguration(r.configurations.latest, r.configurations.latestIndex)
