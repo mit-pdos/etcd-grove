@@ -20,7 +20,7 @@ lemma as a law"). Only the GC frame lemmas, short, are proved here.
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tla.Check
-public import Dsverify.Proof.github_com.hashicorp.raft.proto.Model
+public import Dsverify.Proof.github_com.hashicorp.raft.proto.Invariant
 
 @[expose] public section
 
@@ -293,13 +293,16 @@ window's state), stated here on `σ` directly. -/
 
 /-- **stable.set CurrentTerm, adopting** `t` (`setCurrentTerm` in a handler, or a response's term):
 `t` is above the node's term, some other node has reported `t` (a term token, from the message that
-carried `t`), and the node's reported role is not a candidate at `t - 1` (raft steps down first:
-`setState(Follower)` precedes every adopting `setCurrentTerm`, raft.go 309, 346, 1458, 1660, 1820). -/
+carried `t`), and the node's reported role is follower (raft steps down first: `setState(Follower)`
+precedes every adopting `setCurrentTerm`, raft.go 309, 346, 1458, 1660, 1820, and the tracer reports
+the role first). (2026-11-30, helper sa: was "not a candidate at `t - 1`"; `AdoptTerm` makes the
+checker's role follower, which `Sim` needs the view's to be: a leader adopting would break `SimNode`.
+Raft's window gives the role quarter `roleW rc st` but not `st = Follower`: the hook must add it,
+`notes/hraft-antithesis-h2-refinement.md` §7.) -/
 abbrev sim_stableSetAdopt.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (t : Nat),
-    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).dur.term < t →
-    j ≠ i → j ∈ σ.srvs → TokOk S (.term (nameOf j) t) →
-    ((V i).role ≠ candidate ∨ t ≠ (V i).dur.term + 1) →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (V i).ann = none → (V i).dur.term < t →
+    j ≠ i → j ∈ σ.srvs → TokOk S (.term (nameOf j) t) → (V i).role = follower →
     ∃ S', Takes S (atNode (nameOf i) (evStableSetU go!"CurrentTerm" t)) S' ∧
       Sim cfg S' σ (annV V i (.term t))
 
@@ -308,7 +311,7 @@ term is its term plus one, and, with pre-vote on and no TimeoutNow (`transfer`),
 tokens of a quorum for that term (each, its `pregrant` fact or the node's term past it). -/
 abbrev sim_stableSetElect.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (k : Nat),
-    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).role = candidate →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (V i).ann = none → (V i).role = candidate →
     S.cfg.server[k]? = some (nameOf i) →
     (cfg.preVote = false ∨ S.transfer[k]! = true ∨
       ∃ Q : List SID, Q.Nodup ∧ (∀ j ∈ Q, j ∈ σ.srvs ∧ j ≠ i ∧
@@ -323,7 +326,7 @@ node has not voted in its term, and `c`'s vote request of that term is a fact (i
 the node's log (raft's check, `requestVote`; for its own vote, `electSelf`'s). -/
 abbrev sim_stableSetVoteCand.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i c : SID) (li lt : Nat),
-    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).dur.vterm ≠ (V i).dur.term →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (V i).ann = none → (V i).dur.vterm ≠ (V i).dur.term →
     TokOk S (.fact (voteFactOf c (V i).dur.term li lt)) → upToDate li lt (V i).dur.log →
     ∃ S', Takes S (atNode (nameOf i) (evStableSetS go!"LastVoteCand" (nameOf c))) S' ∧
       Sim cfg S' σ (annV V i (.vcand c))
@@ -332,7 +335,7 @@ abbrev sim_stableSetVoteCand.law : Prop :=
 `c` (raft's `winPure`); the checker records the vote (`SetVoteTerm`). -/
 abbrev sim_stableSetVoteTerm.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i c : SID) (li lt : Nat),
-    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).dur.vterm ≠ (V i).dur.term →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (V i).ann = none → (V i).dur.vterm ≠ (V i).dur.term →
     (V i).dur.vcand = c → c ≠ [] →
     TokOk S (.fact (voteFactOf c (V i).dur.term li lt)) → upToDate li lt (V i).dur.log →
     ∃ S', Takes S (atNode (nameOf i) (evStableSetU go!"LastVoteTerm" (V i).dur.term)) S' ∧
@@ -342,7 +345,7 @@ abbrev sim_stableSetVoteTerm.law : Prop :=
 `leaderIs`), reported as leader, and stores entries of its term at the end of its log. -/
 abbrev sim_logStoreLeader.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (es : RLog),
-    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).role = leader →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (V i).ann = none → (V i).role = leader →
     σ.leader (V i).dur.term = some i → σ.term i = (V i).dur.term → es ≠ [] →
     (∀ e ∈ es, e.term = (V i).dur.term) →
     ∃ S', Takes S (atNode (nameOf i) (evLogStore ((V i).dur.log.length + 1) es)) S' ∧
@@ -354,7 +357,7 @@ entries are in the log, which ends at `prev + j`; the node stores the rest. -/
 abbrev sim_logStoreFollower.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
     (prev pt : Nat) (ents : RLog) (lci j : Nat),
-    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).role ≠ leader →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (V i).ann = none → (V i).role ≠ leader →
     σ.term i = (V i).dur.term →
     (V i).flight = some (aeFact src i (V i).dur.term prev pt ents lci) →
     AEok σ (V i).dur.term prev pt ents lci → prevMatch (V i).dur.log prev pt →
@@ -367,7 +370,7 @@ as the follower's append, with a conflict at `prev + 1 + j`. -/
 abbrev sim_logDelete.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
     (prev pt : Nat) (ents : RLog) (lci j : Nat) (commit : Option Nat),
-    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → σ.term i = (V i).dur.term →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (V i).ann = none → σ.term i = (V i).dur.term →
     (V i).flight = some (aeFact src i (V i).dur.term prev pt ents lci) →
     AEok σ (V i).dur.term prev pt ents lci → prevMatch (V i).dur.log prev pt →
     matchedUpTo (V i).dur.log prev ents j → j < ents.length →
@@ -394,7 +397,7 @@ term (raft's `leaderIs`, the observer's argument), with a quorum of grant tokens
 vote tally's response tokens, design note §2, R-vote) and its own vote recorded. -/
 abbrev sim_roleLeader.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID),
-    Sim cfg S σ V → i ∈ σ.srvs → (V i).ann = none → (V i).role = candidate →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (V i).ann = none → (V i).role = candidate →
     σ.leader (V i).dur.term = some i → σ.llog (V i).dur.term = (V i).dur.log →
     ⟨nameOf i, ((V i).dur.term : Int), nameOf i⟩ ∈ S.votes →
     (∃ Q : List SID, Q.Nodup ∧ (∀ j ∈ Q, j ∈ σ.srvs ∧ j ≠ i ∧
@@ -406,13 +409,13 @@ abbrev sim_roleLeader.law : Prop :=
 TimeoutNow's (`tn`, whose fact `Sim` keeps). -/
 abbrev sim_roleOther.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (r : Str),
-    Sim cfg S σ V → i ∈ σ.srvs → (r = follower ∨ r = candidate) →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → (r = follower ∨ r = candidate) →
     ∃ S', Takes S (atNode (nameOf i) (evRole r)) S' ∧ Sim cfg S' σ (upd V i { V i with role := r })
 
 /-- **rpc.fail, rpc.recv of a TimeoutNow** (no step, B 565), and the TimeoutNow request's token. -/
 abbrev sim_noStep.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i : SID) (ev : Event),
-    Sim cfg S σ V → i ∈ σ.srvs →
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs →
     (ev.e = go!"rpc.fail" ∨ (ev.e = go!"rpc.recv" ∧ ev.kind = go!"timeoutnow" ∧
       TokOk S (.fact { type := go!"timeoutnow", src := ev.src, dst := nameOf i }))) →
     ev.has &&& fE ≠ 0 → ev.bad = 0 → ev.has &&& fKind ≠ 0 →

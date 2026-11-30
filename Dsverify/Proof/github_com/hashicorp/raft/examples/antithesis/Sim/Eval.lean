@@ -40,6 +40,16 @@ open github_com.hashicorp.raft.proto
 
 @[simp] theorem ev_pure {α : Type} (x : α) : (Pure.pure x : EvalM α) = .ok x := rfl
 
+theorem ite_ok {α : Type} (c : Prop) [Decidable c] (a b : α) :
+    (if c then (Except.ok a : EvalM α) else Except.ok b) = Except.ok (if c then a else b) := by
+  split <;> rfl
+
+/-- `==` on strings as `decide` (with `simp`'s `decide`, literals compare). -/
+theorem str_beq (a b : Str) : (a == b) = decide (a = b) := by
+  cases h : decide (a = b)
+  · simp at h; simp [h]
+  · simp at h; simp [h]
+
 theorem ev_bind_ok {α β : Type} {m : EvalM α} {f : α → EvalM β} {r : β} (h : (m >>= f) = .ok r) :
     ∃ x, m = .ok x ∧ f x = .ok r := by
   cases hm : m with
@@ -52,6 +62,10 @@ theorem ev_bind_ok {α β : Type} {m : EvalM α} {f : α → EvalM β} {r : β} 
 @[simp] theorem orM_true (b : EvalM Bool) : HraftCheck.orM (Except.ok true) b = Except.ok true := rfl
 @[simp] theorem orM_false (b : EvalM Bool) : HraftCheck.orM (Except.ok false) b = b := by
   unfold HraftCheck.orM; rfl
+theorem andM_ok_ok (a b : Bool) : HraftCheck.andM (Except.ok a) (Except.ok b) = Except.ok (a && b) := by
+  cases a <;> rfl
+theorem orM_ok_ok (a b : Bool) : HraftCheck.orM (Except.ok a) (Except.ok b) = Except.ok (a || b) := by
+  cases a <;> rfl
 @[simp] theorem notM_ok (b : Bool) : HraftCheck.notM (Except.ok b) = Except.ok (!b) := rfl
 
 /-! ## Sets of servers -/
@@ -953,6 +967,105 @@ theorem cepBad_same {out : State} {k : Nat} : out.committedEntriesPreservedBad k
 
 theorem entriesEqual_ne_false {a b : List HraftCheck.Entry} (h : a = b) : (!entriesEqual a b) = false := by
   rw [h, entriesEqual_refl]; rfl
+
+
+/-! ## Per-node updates -/
+
+theorem setAt_nat {α : Type} (a : List α) (k : Nat) (v : α) : setAt a (k : Int) v = a.set k v := by
+  unfold setAt; simp [show ¬ ((k : Int) < 0) by omega]
+
+theorem get!_of {α : Type} [Inhabited α] {l : List α} {k : Nat} {v : α} (h : l[k]? = some v) : l[k]! = v := by
+  rw [List.getElem!_eq_getElem?_getD, h]; rfl
+
+theorem set_get?_self {α : Type} {l : List α} {k : Nat} {v w : α} (h : l[k]? = some w) :
+    (l.set k v)[k]? = some v := by
+  have hk : k < l.length := by
+    rcases Nat.lt_or_ge k l.length with h' | h'
+    · exact h'
+    · rw [List.getElem?_eq_none h'] at h; cases h
+  simp [List.getElem?_set_self hk]
+
+theorem set_get?_ne {α : Type} (l : List α) {k j : Nat} (v : α) (h : j ≠ k) : (l.set k v)[j]? = l[j]? := by
+  rw [List.getElem?_set_ne (Ne.symm h)]
+
+/-- **`Sim` kept by a step that changes only per-node fields** (and maybe removes from `tn`): the views'
+stores are kept, an announced write is kept, and every node's fields are its new view's. -/
+theorem Sim.frame {cfg : Config} {S S' : State} {σ : PState} {V V' : SID → NodeV} (hS : Sim cfg S σ V)
+    (hcfg : S'.cfg = S.cfg) (hmsgs : S'.msgs = S.msgs) (hlead : S'.leaders = S.leaders)
+    (hvotes : S'.votes = S.votes) (hll : S'.ledLog = S.ledLog) (hchain : S'.chain = S.chain)
+    (hviol : S'.viol = S.viol)
+    (htn : ∀ n ∈ S'.tn, n ∈ S.tn ∨ ∃ m ∈ S.msgs, m.type = go!"timeoutnow" ∧ m.dst = n)
+    (hdur : ∀ j, (V' j).dur = (V j).dur) (hann : ∀ j w, (V j).ann = some w → (V' j).ann = some w)
+    (hnodes : ∀ j ∈ σ.srvs, ∃ k, SimNode S' k j (V' j)) : Sim cfg S' σ V' where
+  cfg := by rw [hcfg]; exact hS.cfg
+  nodes := hnodes
+  log := by intro j hj; rw [hdur]; exact hS.log j hj
+  term := by intro j hj; rw [hdur]; exact hS.term j hj
+  facts := by rw [hmsgs]; exact hS.facts
+  leaders := by rw [hlead]; exact hS.leaders
+  votes := by rw [hvotes]; exact hS.votes
+  ledLog := by
+    intro p hp
+    rw [hll] at hp
+    obtain ⟨ℓ, T, h1, h2, h3⟩ := hS.ledLog p hp
+    refine ⟨ℓ, T, h1, h2, ?_⟩
+    rcases h3 with h3 | ⟨first, es, ha, he⟩
+    · exact Or.inl h3
+    · exact Or.inr ⟨first, es, hann ℓ _ ha, he⟩
+  chain := by rw [hchain]; exact hS.chain
+  viol := by rw [hviol]; exact hS.viol
+  tn := by
+    intro n hn
+    rcases htn n hn with hn' | ⟨m, hm, h1, h2⟩
+    · obtain ⟨m, hm, h1, h2⟩ := hS.tn n hn'
+      exact ⟨m, hmsgs ▸ hm, h1, h2⟩
+    · exact ⟨m, hmsgs ▸ hm, h1, h2⟩
+
+/-- Another node's fields, kept. -/
+theorem SimNode.frame {S S' : State} {k : Nat} {j : SID} {v : NodeV} (h : SimNode S k j v)
+    (hcfg : S'.cfg = S.cfg) (hready : S'.ready = S.ready)
+    (h1 : S'.currentTerm[k]? = S.currentTerm[k]?) (h2 : S'.voteTerm[k]? = S.voteTerm[k]?)
+    (h3 : S'.voteFor[k]? = S.voteFor[k]?) (h4 : S'.log[k]? = S.log[k]?) (h5 : S'.snap[k]? = S.snap[k]?)
+    (h6 : S'.base[k]? = S.base[k]?) (h7 : S'.junk[k]? = S.junk[k]?) (h8 : S'.role[k]? = S.role[k]?)
+    (h9 : S'.lastApplied[k]? = S.lastApplied[k]?) (h10 : S'.pending[k]? = S.pending[k]?) :
+    SimNode S' k j v := by
+  obtain ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12⟩ := h
+  exact ⟨hcfg ▸ a1, hready ▸ a2, h1 ▸ a3, h2 ▸ a4, h3 ▸ a5, h4 ▸ a6, h5 ▸ a7, h6 ▸ a8, h7 ▸ a9, h8 ▸ a10,
+    h9 ▸ a11, h10 ▸ a12⟩
+
+theorem upd_self {α : Type} (f : SID → α) (i : SID) (a : α) : upd f i a i = a := by
+  unfold upd; simp
+
+theorem upd_ne {α : Type} (f : SID → α) {i j : SID} (a : α) (h : j ≠ i) : upd f i a j = f j := by
+  unfold upd; simp [h]
+
+/-- Under `Sim`, another server's position differs. -/
+theorem Sim.pos_ne' {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (_hS : Sim cfg S σ V)
+    {i j : SID} {k k' : Nat} (hk : SimNode S k i (V i)) (hk' : SimNode S k' j (V j)) (hij : j ≠ i) : k' ≠ k :=
+  pos_ne hk.1 hk'.1 hij
+
+
+/-! ## Bits -/
+
+theorem lor_land_ne_left {a b f : Nat} (h : a &&& f ≠ 0) : (a ||| b) &&& f ≠ 0 := by
+  intro h0; apply h
+  apply Nat.eq_of_testBit_eq; intro j
+  have := congrArg (fun x => Nat.testBit x j) h0
+  simp only [Nat.testBit_and, Nat.testBit_or, Nat.zero_testBit] at this ⊢
+  cases ha : a.testBit j <;> cases hb : b.testBit j <;> cases hf : f.testBit j <;> simp_all
+
+theorem lor_land_ne_right {a b f : Nat} (h : b &&& f ≠ 0) : (a ||| b) &&& f ≠ 0 := by
+  intro h0; apply h
+  apply Nat.eq_of_testBit_eq; intro j
+  have := congrArg (fun x => Nat.testBit x j) h0
+  simp only [Nat.testBit_and, Nat.testBit_or, Nat.zero_testBit] at this ⊢
+  cases ha : a.testBit j <;> cases hb : b.testBit j <;> cases hf : f.testBit j <;> simp_all
+
+theorem atNode_need {ev : Event} {n : Str} {f : Nat} (h : ev.has &&& f ≠ 0) : (atNode n ev).has &&& f ≠ 0 :=
+  lor_land_ne_left h
+
+theorem atNode_node (ev : Event) (n : Str) : (atNode n ev).has &&& fNode ≠ 0 :=
+  lor_land_ne_right (by decide)
 
 end HraftSim
 end EtcdGrove
