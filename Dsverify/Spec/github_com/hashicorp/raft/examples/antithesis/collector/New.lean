@@ -4,6 +4,7 @@ Lean-first (no Rocq counterpart). #68 H2 (2026-11-30): `collector.New`'s spec.
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.collector.Defs
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.collector.Proto
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.check.NewChecker
 
 @[expose] public section
@@ -23,15 +24,15 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.collector.
 
 open EtcdGrove.HraftCheck EtcdGrove.HraftTrace github_com.hashicorp.raft.examples.antithesis.collector EtcdGrove.HraftCollect
 
-/-- `New(n, cfg, dump)` (`n < 2^63`: `make`'s length; `cfg` within the checker's bound): a new collector,
-its fixed fields (`collectorRO`: its dump `dump`), its mutex unlocked and not yet shared, and its state
-`CollState.init n cfg` (`n` nodes with no report, the checker of `cfg` at its start). -/
+/-- `New(n, cfg, nil)` (`n < 2^63`: `make`'s length; `cfg` within the checker's bound), given the report
+protocol `P`'s ghost at the start (`n` nodes with no report, the checker of `cfg` at its start): a
+collector of `P` (`isCollector`: its lock holds `CollState.init n cfg`, within budget one). -/
 abbrev github_com.hashicorp.raft.examples.antithesis.collector.New.spec : Prop :=
-  ∀ (n : w64) (cp : Loc) (cfg : EtcdGrove.HraftCheck.Config) (dump : github_com.hashicorp.raft.examples.antithesis.collector.Dump),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.collector ∗ configRO cp cfg ∗ ⌜Config.Bounded cfg ∧ uint.nat n < 2 ^ 63⌝ }}
+  ∀ (P : ReportProto GF) (n : w64) (cp : Loc) (cfg : EtcdGrove.HraftCheck.Config) (dump : github_com.hashicorp.raft.examples.antithesis.collector.Dump),
+  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.collector ∗ configRO cp cfg ∗ P.G (List.replicate (uint.nat n) (W64 0, W64 0)) { state := init0 cfg } ∗
+      ⌜Config.Bounded cfg ∧ uint.nat n < 2 ^ 63 ∧ dump = interface.nil⌝ }}
     (App (App (App (Val (@! github_com.hashicorp.raft.examples.antithesis.collector.New)) (Val #n)) (Val #cp)) (Val #dump))
-  {{ (p : Loc), RET #p; ∃ cl : CollPtrs, collectorRO p cl ∗ ⌜cl.dump = dump⌝ ∗
-      cl.mu ↦ (zero_val sync.Mutex) ∗ collectorOwn p cl (CollState.init (uint.nat n) cfg) }}
+  {{ (p : Loc), RET #p; isCollector P p }}
 
 end spec
 
