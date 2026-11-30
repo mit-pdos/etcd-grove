@@ -1428,3 +1428,31 @@ choices (D5).
    prefixes (`kvPfx_alloc`: regP, `cwP`, `compactRevKey`), `seedW_init` + `seedInv_alloc` + `seedAU` ×2 (args from
    `StoreStart`), `sN`/`cN`/`cO`/`storeOrchShare` (D5). Then D7, the boots, `k8sBootNC_holds`.
 Branch head: `b5b34417c7` + this notes commit. No WIP under /shared/tmp/k12/ (only the build log).
+
+## K12b-20 (2026-11-30): the store's history through the seed phase; the pure `KOkD` not started (context budget)
+
+Done, sorry-free, in `dist/StoreStart.lean` (`83342b89e4`):
+- `shistOwn_one1`: `shistOwn_foreign1` with the entry's bound `((chgOf σa σb).map Prod.fst).filter (c.pfx <+: ·)).length ≤ 1`
+  as the hypothesis (no `CfgD` needed); `chgOf_one_key K q`: a step keeping every other key's key-values gives that bound.
+- Seed facts: `seedOp_kvs` (`putKv` at `σ.rev + 1`), `seedOp_hist` (compacted, base kept, `changes ++ [[ch]]`), `seedOp_kvs_other`,
+  `seedOp_ext : KVExt σ (fk σ)`, `kvExt_trans`; `shistOwn_seed1`.
+- `shistOwn_congr` (reads compacted/base/changes only), `shistOwn_catchup0` (foreign stretch, possibly empty, at a `KVExt`).
+- `seeded_foreign k1 h1 h2 e1 hp e2`: from `seedInv_end`'s facts (and `seedQ`'s `KVExt σ₀ σ1`, `KVExt σ₀ σ2`), the stretches
+  `σ₀ → σ1` and `fA σ1 → σ2` (as `changes.drop`) change no key under `regP`.
+- `shistOwn_seeded c hcd k1 k2 h1 h2 e1 hp e2 hr : shistOwn c σ₀ ⊢ |==> shistOwn c (fB σ2)` (`hr : (fB σ2).rev < 2^63`).
+Build of record (fk-lean1, at `83342b89e4`): `k8s.dist.StoreStart`, `k8s.all.TopLevelRobustness`, `k8s.dist.NodeLinked`: 13196 jobs, exit 0.
+
+### START HERE (K12b-20 handoff)
+
+1. The pure `KOkD c (seedSharedL r1 r2) (fInit _) (fB σ2) ∅ 0` via `kOkD_init` (needs `kvWf`, `kvWfHist`, `keysOkP`, `valsOkP`,
+   `KRelH`, `hist.length = rev`). σ₀ is the boot state: `kvs = []`, `changes = [[]]`, `rev = 1`, `compacted = 0` (`bootSt_facts`); take
+   these as premises. Plan: (a) pure `krelH_foreignN` (induction as `kOkD_foreign_aux`, over `krelH_foreign1`, `kvWfHist_foreign1`,
+   `keysOkP_foreign`, `valsOkP_foreign`) ending at `foreignL^[n] h`; (b) `foreignL^[n] h = ⟨⟨h.st.items, rv+n⟩, h.hist ++ padL h.st.items
+   (rv+1) (rv+n+1)⟩` (so `seedStepL` = n foreign steps then the seed's store); (c) `krelH_seed1` etc.: one seed put from `KRelH h σa`
+   to `KRelH ⟨st', h.hist ++ [st']⟩ (fk σa)`, `st' = ⟨setItemL h.st.items (seedItem k rv), rv⟩` (patterns: `etcd3/Seed.lean`'s
+   `krelS_st2`/`absK_seed`, `dec_v0A/B`); the same for `kvWfHist`/`keysOkP`/`valsOkP`; (d) the start at σ₀ with `seedInitL`;
+   `uint.nat r1 = σ1.rev + 1`, `uint.nat r2 = σ2.rev + 1` from the wand. `OneChangeP (fB σ2)` from `seeded_foreign` + `seedOp_hist`.
+2. Then `kInvD_alloc` (`shistOwn_seeded` + the above + `kInvD_alloc_of`), the wand (`seedInv_end`, `pendD_alloc`,
+   `v := ⟨γ, γl, γp, seedSharedL r1 r2⟩`, `storeDoOk_of_StoreCodecLate`), then `k8s_start` (K12b-19 "`k8s_start`'s statement").
+Branch head: `83342b89e4` + this notes commit. No WIP under /shared/tmp/k12/.
+
