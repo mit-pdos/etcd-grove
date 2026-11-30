@@ -46,8 +46,8 @@ theorem WriterAt.wp_proof
   · iPkgInit
   ihave #Pstr : isPkgInit (PROP := IProp GF) pkg_id.strconv $$ []
   · iPkgInit
-  iunfold clientKvOk at Hko
-  icases Hko with ⟨%api, %dup, #Hkvf, #Hkv⟩
+  iunfold k8s_dist.clientKvOkNR at Hko
+  icases Hko with ⟨%api, #Hkvf, #Hkv⟩
   ihave #Hnil : optsAt (GF := GF) slice.nil [] $$ []
   · iunfold optsAt
     iexists ([] : List GoFunc)
@@ -63,8 +63,9 @@ theorem WriterAt.wp_proof
   · iexists _; iframe
   wp_for IH
   wp_if_destruct
-  · wp_apply wp_Background
+  · wp_apply +noauto wp_Background
     (try iintro -)
+    wp_take_receipt as Hr1
     (try wp_auto)
     wp_apply (client.wp_WithTimeout_bg hWT wp_ErrAny EtcdGrove.rpctypesEtcdError_asTarget _) $$ []
       as %ctx %cd %cancel ⟨#Hcancel, #Hctx, #Hce, -⟩
@@ -72,17 +73,18 @@ theorem WriterAt.wp_proof
     wp_apply (wp_Itoa n) as %str %Hstr
     subst Hstr
     (try wp_auto)
-    wp_apply (h_client_Put_kv cl api γk dup ctx cd key (fmtInt n (W64 10)) slice.nil
+    wp_apply (h_client_Put_kv cl api γk false ctx cd key (fmtInt n (W64 10)) slice.nil
         (fun _ => iprop(True))
         (opSizeOk_opPutModel (K := 2 ^ 20) (E := 0) (V := 66) (optsKeep_nil _ _ _) hlen
-          (fmtInt_length_le _ _) (by decide))) $$ [$Hlt] as %resp %err ⟨Hlt, -⟩
+          (fmtInt_length_le _ _) (by decide))) $$ [$Hlt Hr1] as %resp %err ⟨Hlt, -⟩
     · iframe #
-      ihave #Hau := k8s_dist.putAuW γkS γk hs γw key (fmtInt n (W64 10)) hk $$ Hsh
+      ihave Hau := k8s_dist.putAuW γkS γk hs γw key (fmtInt n (W64 10)) hk $$ [$Hsh $Hr1]
       iunfold kvOpAu1 at Hau
       iunfold kvAu1 at Hau
       rw [show putWireOf (opPutModel key (fmtInt n (W64 10)) []) =
         client.putKeyOp key (fmtInt n (W64 10)) from rfl]
-      cases dup <;> simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte] <;> iexact Hau
+      simp only [intuitionisticallyIf, Bool.false_eq_true, ↓reduceIte]
+      iexact Hau
     (try wp_auto)
     wp_apply Hcancel
     (try iintro -)

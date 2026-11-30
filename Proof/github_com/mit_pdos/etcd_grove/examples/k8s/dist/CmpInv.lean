@@ -240,24 +240,26 @@ variable [sem : go.Semantics]
 
 /-- **A round's transaction at a member's KV names** (`casAu`'s, on the share). -/
 theorem casAuD (γk γk' : KVNames) (hs : kvSame γk' γk) (γ : CNamesD) (ev rev : w64) :
-    cmpShare (GF := GF) γk γ ∗ (⌜ev = W64 0⌝ ∨ seenOkD γ) ∗ k8s.revOk γk rev ⊢
+    cmpShare (GF := GF) γk γ ∗ (⌜ev = W64 0⌝ ∨ seenOkD γ) ∗ k8s.revOk γk rev ∗ ⧗ 1 ⊢
       kvOpAu1 γk' (.txn (casTxn ev rev)) (casPost γk (seenOkD γ) (fun _ => iprop(True)) ev rev) := by
   have he : etcdKV (GF := GF) γk' = etcdKV γk := funext fun σ => (etcdKV_same γk γk' hs σ).symm
-  iintro ⟨#Hsh, #Hev, #Hrev⟩
+  iintro ⟨#Hsh, #Hev, #Hrev, Hr1⟩
   iunfold cmpShare at Hsh
   icases Hsh with ⟨#Hpfx, #Hinv, #Hlb, -⟩
   iunfold cinvD at Hinv
   unfold kvOpAu1 kvAu1
   rw [he]
   iapply (kvPfxP_au1H γk cmpP γ.γc okC γ.γh γ.σ₀ cmpS (by decide) (Wc γk γ) γ.σ₀.changes
-    (kvOpStep (.txn (casTxn ev rev))) (pfxLocal_cas ev rev) (cas_new_okC ev rev) _)
+    (kvOpStep (.txn (casTxn ev rev))) (pfxLocal_cas ev rev) (cas_new_okC ev rev)
+    (etcd_authlease.kvOpStep_rev_le_succ _) _)
   isplitr
   · iexact Hpfx
   isplitr
   · iexact Hinv
   isplitr
   · iexact Hlb
-  iintro %σ %Hσ Hh HW
+  iframe Hr1
+  iintro %σ %Hσ _ Hh HW
   iunfold Wc at HW
   icases HW with ⟨Hk, #Hh2⟩
   cases hw : casWins ev rev σ
@@ -321,17 +323,18 @@ theorem casAuD (γk γk' : KVNames) (hs : kvSame γk' γk) (γ : CNamesD) (ev re
     simp only [↓reduceIte]
     itrivial
 
-/-- **The compactors' contract on the shared cluster** (`casOk_of_cinv`'s). The round's receipt is not spent:
-the share's update takes none (R-a's receipts in the shared invariant are K10's, still to land here). -/
+/-- **The compactors' contract on the shared cluster** (`casOk_of_cinv`'s). The round's receipt `⧗ 1` goes to
+the share's update (`kvPfxP_au1H`, R-a), once per member's update of the conjunction. -/
 theorem casOk_of_cinvD (ms : List KVNames) (γk : KVNames) (hs : ∀ x ∈ ms, kvSame x γk) (γ : CNamesD) :
     cmpShare (GF := GF) γk γ ⊢ casOk ms γk (seenOkD γ) (fun _ => iprop(True)) := by
   iintro #Hsh
   iunfold casOk
-  iintro !> %ev %rev #Hev #Hrev _
+  iintro !> %ev %rev #Hev #Hrev Hr1
   iapply (BigAndL.bigAndL_intro (P := iprop(cmpShare (GF := GF) γk γ ∗ (⌜ev = W64 0⌝ ∨ seenOkD γ) ∗
-      k8s.revOk γk rev))
+      k8s.revOk γk rev ∗ ⧗ 1))
     (fun _ x hx => casAuD γk x (hs x (List.mem_of_getElem? hx)) γ ev rev))
   iframe #
+  iexact Hr1
 
 /-- `KeyHist` and the start's revision give the watch loop's read result (`histOk_keyHist`'s). -/
 theorem keyHistOk_of (γk : KVNames) (σ : KVState) (C : List w64) (HK : KeyHist σ C) (H1 : 1 ≤ σ.rev) :
@@ -502,6 +505,17 @@ structure WNamesD where
 def winvD (γ : WNamesD) : IProp GF :=
   inv (client.kvClientN .@ cwS) iprop(∃ v : PfxV, ghostVar γ.γw (1 : Qp).half v ∗ (fun _ => iprop(True)) v)
 
+/-- **The writer's client's KV handle**: `k8s.clientKvOk` at `dup = false` (no endpoint refuses a write, so each put
+is sent at most once: the dist clients' `kvAt`, `EtcdClientDist`). Its put's update is then fired at most once and
+can carry its receipt (R-a); at `dup = true` the client needs it persistent. -/
+def clientKvOkNR [go_etcd_io.etcd.client.v3.Assumptions] (cl : Loc) (γk : KVNames) : IProp GF :=
+  iprop(∃ api : Loc, structFieldRef go_etcd_io.etcd.client.v3.Client go!"KV" cl ↦□
+      GoInterface.ok (client.kvIfaceOf api) ∗ client.isKv api γk false)
+
+instance clientKvOkNR_persistent [go_etcd_io.etcd.client.v3.Assumptions] (cl : Loc) (γk : KVNames) :
+    Persistent (clientKvOkNR (GF := GF) cl γk) := by
+  unfold clientKvOkNR; infer_instance
+
 /-- **What the writer's machine holds** (persistent). -/
 def writerShare (γk : KVNames) (γ : WNamesD) : IProp GF :=
   iprop(kvPfxHP γk cwP γ.γw okW γ.γh γ.σ₀ ∗ winvD γ ∗ monoListLbOwn γ.γh γ.σ₀.changes)
@@ -518,25 +532,28 @@ theorem winvD_alloc (γw γh : GName) (σ₀ : KVState) (E : CoPset) :
   iapply inv_alloc
   inext; iexists pfxV0; iframe Hw
 
-/-- **The writer's put** of a key under `cwP`, at a member's KV names (fired at most once; nothing told). -/
+/-- **The writer's put** of a key under `cwP`, at a member's KV names (fired at most once; nothing told). Its
+receipt `⧗ 1` pays the share's update (R-a). -/
 theorem putAuW (γk γk' : KVNames) (hs : kvSame γk' γk) (γ : WNamesD) (k v : GoString) (hk : cwP <+: k) :
-    writerShare (GF := GF) γk γ ⊢ kvOpAu1 γk' (.put (client.putKeyOp k v)) (fun _ => iprop(True)) := by
+    writerShare (GF := GF) γk γ ∗ ⧗ 1 ⊢ kvOpAu1 γk' (.put (client.putKeyOp k v)) (fun _ => iprop(True)) := by
   have he : etcdKV (GF := GF) γk' = etcdKV γk := funext fun σ => (etcdKV_same γk γk' hs σ).symm
-  iintro #Hsh
+  iintro ⟨#Hsh, Hr1⟩
   iunfold writerShare at Hsh
   icases Hsh with ⟨#Hpfx, #Hinv, #Hlb⟩
   iunfold winvD at Hinv
   unfold kvOpAu1 kvAu1
   rw [he]
   iapply (kvPfxP_au1H γk cwP γ.γw okW γ.γh γ.σ₀ cwS (by decide) (fun _ => iprop(True)) γ.σ₀.changes
-    (kvOpStep (.put (client.putKeyOp k v))) (pfxLocal_putKey cwP k v hk) (fun _ _ _ _ _ _ _ => trivial) _)
+    (kvOpStep (.put (client.putKeyOp k v))) (pfxLocal_putKey cwP k v hk) (fun _ _ _ _ _ _ _ => trivial)
+    (etcd_authlease.kvOpStep_rev_le_succ _) _)
   isplitr
   · iexact Hpfx
   isplitr
   · iexact Hinv
   isplitr
   · iexact Hlb
-  iintro %σ %Hσ Hh -
+  iframe Hr1
+  iintro %σ %Hσ _ Hh -
   obtain ⟨-, -, new, hnew, -⟩ := (pfxLocal_putKey cwP k v hk).2 σ
   have hpre : σ.changes <+: (kvOpStep (.put (client.putKeyOp k v)) σ).changes := ⟨new, hnew.symm⟩
   imod (monoListAuthOwn_update (GF := GF) _ hpre) $$ Hh with ⟨Hh, -⟩

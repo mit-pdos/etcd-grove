@@ -3,7 +3,8 @@
 `key`, on the shared cluster (`examples/k8s/dist` calls it with `WriteKeyShared`): `writes` puts of `key` with value
 `strconv.Itoa(i)`, each in a context with the request timeout, a failed put skipped. Lean-first.
 
-**The triple:** with the client's KV handle (`k8s.clientKvOk`) at a member's KV names and the writer's share of
+**The triple:** with the client's KV handle at `dup = false` (`k8s_dist.clientKvOkNR`: each put's update, which
+carries a receipt, R-a, fires at most once) at a member's KV names and the writer's share of
 the prefix `cwP` (`k8s_dist.writerShare`, at the cluster's KV names), for a key under `cwP` and of a bounded
 length (the put's size), it returns.
 -/
@@ -36,7 +37,7 @@ abbrev WriterAt.spec : Prop :=
     (cl : Loc) (key : GoString) (γk γkS : KVNames) (γw : k8s_dist.WNamesD),
     kvSame γk γkS → k8s_dist.cwP <+: key → key.length ≤ 2 ^ 20 →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.k8s.compactor ∗ levelTok 0 ∗
-      (clientKvOk cl γk ∗ k8s_dist.writerShare γkS γw) }}
+      (k8s_dist.clientKvOkNR cl γk ∗ k8s_dist.writerShare γkS γw) }}
     (App (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.compactor.WriterAt)) (Val #cl)) (Val #key))
   {{ RET #(); levelTok 0 ∗ (True) }}
 
