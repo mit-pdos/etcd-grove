@@ -64,8 +64,8 @@ theorem emitStep_true (sc : SinkCtx GF) (ev : Event) (r : Nat) :
   iintro Hs
   iunfold emitStep at Hs
   iunfold emitStep
-  iintro HR
-  imod Hs $$ HR with ⟨%Hfit, Hsent, Hk⟩
+  iintro HR Hrc
+  imod Hs $$ HR Hrc with ⟨%Hfit, Hsent, Hk⟩
   imodintro
   iframe Hsent
   isplitr

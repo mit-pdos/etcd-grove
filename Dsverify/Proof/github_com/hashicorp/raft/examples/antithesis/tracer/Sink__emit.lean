@@ -38,7 +38,21 @@ theorem Sink.emit.wp_proof : Sink.emit.spec (GF := GF) := by
   iunfold EtcdGrove.HraftTrace.eventAt at Hev
   icases Hev with ⟨%g, Hp, %Hrel, #Hlog, #Hreq⟩
   iunfold emitStep at Hstep
-  imod Hstep $$ HR with ⟨%hfit, #Hsent, Hk⟩
+  wp_alloc sp as Hsp
+  wp_pures
+  wp_alloc evp as Hevp
+  wp_pures
+  wp_load
+  wp_pures
+  wp_load
+  wp_pure
+  wp_bind (App (Val (GoInstruction (GoOp GoOr go.uint32))) (Val _))
+  iapply wp_go_step_receipt'
+  · rfl
+  inext
+  iintro Hrc -
+  iapply wp_value'
+  imod Hstep $$ HR Hrc with ⟨%hfit, #Hsent, Hk⟩
   wp_auto
   have hw : W64 (r : Int) + W64 1 = W64 ((r + 1 : Nat) : Int) := by word
   rw [hw]
