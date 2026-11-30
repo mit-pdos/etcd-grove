@@ -12,6 +12,7 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.SeedPhase
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreInv
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreFire
 public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Seed
+public import Proof.github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.SeedSharedDefs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.KVOpStepRev
 
 @[expose] public section
@@ -107,6 +108,51 @@ theorem seeded_foreign {σ₀ σ1 σ2 : KVState} (k1 : GoString) (h1 : KVExt σ�
   have hA : KVExt σ₀ (kvOpStep (seedOp k1) σ1) := kvExt_trans h1 (seedOp_ext k1 σ1)
   exact ⟨pfxChs_same_ext (σ₀ := σ₀) ⟨rfl, rfl, List.prefix_refl _⟩ h1 h1.2.2 (congrArg Prod.snd e1),
     pfxChs_same_ext hA h2 hp (congrArg Prod.snd e2)⟩
+
+/-! ### The seeded history as foreign steps and seed steps -/
+
+/-- **One seed put on the model's history**: the store with `k`'s seed item at the next revision. -/
+def seedL (h : HSt) (k : GoString) : HSt :=
+  ⟨⟨setItemL h.st.items (seedItem k (h.st.rv + W64 1)), h.st.rv + W64 1⟩,
+    h.hist ++ [⟨setItemL h.st.items (seedItem k (h.st.rv + W64 1)), h.st.rv + W64 1⟩]⟩
+
+theorem w64_succ (a : Nat) : W64 (a : Int) + W64 1 = W64 ((a + 1 : Nat) : Int) := by
+  push_cast; word
+
+/-- `n` foreign steps. -/
+def foreignN : Nat → HSt → HSt
+  | 0, h => h
+  | n + 1, h => foreignN n (foreignL h)
+
+theorem foreignN_succ' : ∀ (n : Nat) (h : HSt), foreignN (n + 1) h = foreignL (foreignN n h)
+  | 0, _ => rfl
+  | n + 1, h => by rw [foreignN, foreignN_succ' n (foreignL h)]; rfl
+
+/-- **`n` foreign steps** (the closed form): the store repeated at each revision after its own. -/
+theorem foreignL_iter (h : HSt) : ∀ n, uint.nat h.st.rv + n < 2 ^ 64 →
+    foreignN n h = ⟨⟨h.st.items, W64 ((uint.nat h.st.rv + n : Nat) : Int)⟩,
+      h.hist ++ padL h.st.items (uint.nat h.st.rv + 1) (uint.nat h.st.rv + n + 1)⟩
+  | 0, _ => by
+    obtain ⟨⟨its, rv⟩, hs⟩ := h
+    simp only [foreignN, padL_self, List.append_nil, Nat.add_zero]
+    congr 2; word
+  | n + 1, hn => by
+    rw [foreignN_succ', foreignL_iter h n (by omega)]
+    simp only [foreignL, w64_succ]
+    rw [show uint.nat h.st.rv + (n + 1) + 1 = (uint.nat h.st.rv + n + 1) + 1 by omega,
+      padL_snoc h.st.items (uint.nat h.st.rv + 1) (uint.nat h.st.rv + n + 1) (by omega), List.append_assoc,
+      show uint.nat h.st.rv + (n + 1) = uint.nat h.st.rv + n + 1 by omega]
+
+/-- **`seedStepL` is foreign steps up to the revision before `rv`, then a seed put.** -/
+theorem seedStepL_eq (h : HSt) (k : GoString) (rv : w64) (hlt : uint.nat h.st.rv < uint.nat rv) :
+    seedStepL h k rv = seedL (foreignN (uint.nat rv - uint.nat h.st.rv - 1) h) k := by
+  have hb : uint.nat rv < 2 ^ 64 := by word
+  rw [foreignL_iter h _ (by omega)]
+  have e : W64 ((uint.nat h.st.rv + (uint.nat rv - uint.nat h.st.rv - 1) : Nat) : Int) + W64 1 = rv := by
+    rw [w64_succ, show uint.nat h.st.rv + (uint.nat rv - uint.nat h.st.rv - 1) + 1 = uint.nat rv by omega]
+    word
+  simp only [seedStepL, seedL, e, List.append_assoc]
+  rw [show uint.nat h.st.rv + (uint.nat rv - uint.nat h.st.rv - 1) + 1 = uint.nat rv by omega]
 
 end pure
 
@@ -294,6 +340,136 @@ theorem shistOwn_seeded (c : StoreCfg GF DObj) (hcd : CfgD c) {σ₀ σ1 σ2 : K
   imod (shistOwn_catchup0 c hcd _ σ2 hA2 hf2 (by omega)) $$ H with H
   iapply (shistOwn_seed1 c k2 σ2 hr)
   iexact H
+
+/-! ### The relation at the seeded state (`kOkD_init`'s premises) -/
+
+/-- `kOkD_init`'s premises but `kvWf`: the relation, the history's length, every revision the store's, the
+workload's keys and short values under `/registry/`. -/
+def SeedOk (c : StoreCfg GF DObj) (h : HSt) (σ : KVState) : Prop :=
+  KRelH h σ ∧ h.hist.length = σ.rev ∧ kvWfHist c σ ∧ keysOkP σ ∧ valsOkP σ
+
+/-- **Foreign revisions** (`kOkD_foreign_aux` without the configurations). -/
+theorem seedOk_foreignN (c : StoreCfg GF DObj) (hcd : CfgD c) :
+    ∀ (m : List (List mvcc.Change)) (h : HSt) (σa σb : KVState), SeedOk c h σa →
+      σb.compacted = σa.compacted → σb.base = σa.base → σb.changes = σa.changes ++ m →
+      (∀ cs ∈ m, ∀ ch ∈ cs, ¬ regP <+: ch.key) → σb.rev < 2 ^ 63 → SeedOk c (foreignN m.length h) σb
+  | [], h, σa, σb, H, hc, hb, hm, hf, _ => by
+    obtain ⟨er, -⟩ := at_congr hc hb (by simpa using hm)
+    exact ⟨krelH_congr hc hb (by simpa using hm) H.1, by rw [er]; exact H.2.1,
+      kvWfHist_congr c hc hb (by simpa using hm) H.2.2.1, keysOkP_foreign hc hb hm hf H.2.2.2.1,
+      valsOkP_foreign hc hb hm hf H.2.2.2.2⟩
+  | cs :: m, h, σa, σb, H, hc, hb, hm, hf, hr => by
+    let σ' : KVState := { σa with changes := σa.changes ++ [cs] }
+    have hcs : ∀ ch ∈ cs, ¬ regP <+: ch.key := hf cs List.mem_cons_self
+    have hcs' : ∀ cs' ∈ [cs], ∀ ch ∈ cs', ¬ regP <+: ch.key := by simpa using hcs
+    have hm' : σb.changes = σ'.changes ++ m := by rw [hm]; simp [σ']
+    have hr' : σ'.rev < 2 ^ 63 := by
+      have e1 : σb.rev = σa.compacted + σa.changes.length + (m.length + 1) := by
+        unfold KVState.rev; rw [hc, hm]; simp; omega
+      have e2 : σ'.rev = σa.compacted + σa.changes.length + 1 := by
+        unfold KVState.rev; simp [σ']; omega
+      omega
+    obtain ⟨hk, hl⟩ := krelH_foreign1 (σa := σa) (σb := σ') H.1 H.2.1 rfl rfl rfl hcs hr'
+    have H' : SeedOk c (foreignL h) σ' :=
+      ⟨hk, hl, kvWfHist_foreign1 c hcd (σa := σa) (σb := σ') H.2.2.1 rfl rfl rfl hcs hr',
+        keysOkP_foreign (σl := σa) (σ := σ') rfl rfl rfl hcs' H.2.2.2.1,
+        valsOkP_foreign (σl := σa) (σ := σ') rfl rfl rfl hcs' H.2.2.2.2⟩
+    exact seedOk_foreignN c hcd m (foreignL h) σ' σb H' hc hb hm'
+      (fun cs' h' => hf cs' (List.mem_cons_of_mem _ h')) hr
+
+theorem putKvNew_modRev (r : w64) (k val : GoString) (l : w64) (s : List EtcdKv) :
+    (putKvNew r k val l s).modRev = r := by
+  unfold putKvNew; split <;> rfl
+
+/-- **One seed put** of a workload key whose seed value decodes to a short object. -/
+theorem seedOk_seed1 (c : StoreCfg GF DObj) (hcd : CfgD c) (k : GoString) (d : DObj)
+    (hi : ∀ rv, seedItem k rv = ⟨k, d.toObj rv, false⟩) (hd : driverCodec.dec (v0 k) = some (d, false))
+    (hdl : d.val.length ≤ 2 ^ 20) (hkw : k ∈ wkKeysL) {h : HSt} {σa : KVState}
+    (H : SeedOk c h σa) (hr : σa.rev + 1 < 2 ^ 63) :
+    SeedOk c (seedL h k) (kvOpStep (seedOp k) σa) := by
+  obtain ⟨hrel, hlen, hw, hk, hv⟩ := H
+  obtain ⟨hc, hb, ch, hm⟩ := seedOp_hist k σa
+  obtain ⟨hrb, -⟩ := kvs_snoc hc hb hm
+  have hkvs := seedOp_kvs k σa
+  have hsort : σa.kvs.Pairwise etcdKvLess := KVStore.kvs_sorted _
+  have hat : ∀ r ≤ σa.rev, (kvOpStep (seedOp k) σa).at r = σa.at r :=
+    kvNext_at (k8s.kvNext_step _ _ (by simp [seedOp, KVOp.isKV]) (seedOp_one _ _))
+  -- the new revision's key-values: the seed's, or one of the last revision's
+  have hmem : ∀ v ∈ ((kvOpStep (seedOp k) σa).at (kvOpStep (seedOp k) σa).rev).kvs,
+      (v.key = mkeyL k ∧ v.value = v0 k ∧ v.modRev = W64 ((σa.rev + 1 : Nat) : Int)) ∨ v ∈ σa.kvs := by
+    intro v hv'
+    have hv'' : v ∈ (kvOpStep (seedOp k) σa).kvs := hv'
+    rw [hkvs] at hv''
+    rcases mem_putKv hv'' with rfl | h
+    · exact Or.inl ⟨putKvNew_key _ _ _ _ _, putKvNew_value _ _ _ _ _, putKvNew_modRev _ _ _ _ _⟩
+    · exact Or.inr h
+  have hlast : ∀ v ∈ σa.kvs, v ∈ (σa.at σa.rev).kvs := fun v h => h
+  have hrv : h.st.rv + W64 1 = W64 ((σa.rev + 1 : Nat) : Int) := by rw [← hrel.2.1.2.1, w64_succ]
+  -- the current store
+  have hS : KRelS (kvOpStep (seedOp k) σa).store (kvOpStep (seedOp k) σa).rev (seedL h k).st := by
+    show KRelS _ _ ⟨setItemL h.st.items (seedItem k (h.st.rv + W64 1)), h.st.rv + W64 1⟩
+    refine ⟨sortedI_setItemL _ _ hrel.2.1.1, by rw [hrv, hrb], fun n => ?_⟩
+    rw [absK_mkeyL, lookupL_setItemL _ _ hrel.2.1.1, hi]
+    have hk2 : (kvOpStep (seedOp k) σa).store.kvs = putKv (W64 ((σa.rev + 1 : Nat) : Int)) (mkeyL k) (v0 k)
+        (W64 0) σa.kvs := hkvs
+    rw [hk2]
+    by_cases hn : k = n
+    · subst hn
+      rw [if_pos rfl, mvcc.findKey_putKv_self_eq hsort]
+      have e : uint.nat (W64 ((σa.rev + 1 : Nat) : Int)) = σa.rev + 1 := by
+        simp only [W64, uint.nat, BitVec.toNat_ofInt]; omega
+      cases mvcc.findKey (mkeyL k) σa.kvs <;>
+        simp only [Option.bind_some, hd, Option.map_some, PairRelH, ItemRelH, e, hrv] <;>
+        first | trivial | exact ⟨rfl, rfl⟩
+    · rw [if_neg hn, mvcc.findKey_putKv_other hsort _ _ _ _ _ (fun e => hn (mkeyL_inj e))]
+      have := hrel.2.1.2.2 n
+      rw [absK_mkeyL] at this
+      exact this
+  refine ⟨⟨by omega, hS, fun r h1 h2 => ?_, fun r hr' v hv' => ?_⟩, by simp [seedL, hlen, hrb], ?_, ?_, ?_⟩
+  · have hrw : uint.nat (W64 (r : Int)) = r := by simp only [W64, uint.nat, BitVec.toNat_ofInt]; omega
+    by_cases hle : r ≤ σa.rev
+    · rw [hat r hle, show (seedL h k).hist = h.hist ++ [(seedL h k).st] from rfl,
+        histAtL_snoc_le _ _ _ (by rw [hrw, hlen]; exact hle)]
+      exact hrel.2.2.1 r h1 hle
+    · have hre : r = (kvOpStep (seedOp k) σa).rev := by omega
+      rw [show (seedL h k).hist = h.hist ++ [(seedL h k).st] from rfl,
+        histAtL_snoc_gt _ _ _ (by rw [hrw, hlen]; omega), hre]
+      exact hS
+  · by_cases hle : r ≤ σa.rev
+    · rw [hat r hle] at hv'; exact hrel.2.2.2 r hle v hv'
+    · have hre : r = (kvOpStep (seedOp k) σa).rev := by omega
+      subst hre
+      rcases hmem v hv' with ⟨-, -, e⟩ | h'
+      · rw [e]; simp only [W64, uint.Z, BitVec.toInt_ofInt] at *; word
+      · exact hrel.2.2.2 σa.rev (Nat.le_refl _) v h'
+  · intro r hr' v hv'
+    by_cases hle : r ≤ σa.rev
+    · rw [hat r hle] at hv'; exact hw r hle v hv'
+    · have hre : r = (kvOpStep (seedOp k) σa).rev := by omega
+      subst hre
+      rcases hmem v hv' with ⟨-, e1, e⟩ | h'
+      · refine ⟨fun _ => ?_, ?_, ?_⟩
+        · rw [hcd.1, e1, hd]; simp
+        all_goals rw [e]; simp only [W64, uint.nat, BitVec.toNat_ofInt]; omega
+      · have := hw σa.rev (Nat.le_refl _) v h'
+        exact ⟨this.1, this.2.1, by omega⟩
+  · intro r hr' v hv' hp
+    by_cases hle : r ≤ σa.rev
+    · rw [hat r hle] at hv'; exact hk r hle v hv' hp
+    · have hre : r = (kvOpStep (seedOp k) σa).rev := by omega
+      subst hre
+      rcases hmem v hv' with ⟨e0, -, -⟩ | h'
+      · rw [e0]; exact List.mem_map_of_mem hkw
+      · exact hk σa.rev (Nat.le_refl _) v h' hp
+  · intro r hr' v hv' hp
+    by_cases hle : r ≤ σa.rev
+    · rw [hat r hle] at hv'; exact hv r hle v hv' hp
+    · have hre : r = (kvOpStep (seedOp k) σa).rev := by omega
+      subst hre
+      rcases hmem v hv' with ⟨-, e1, -⟩ | h'
+      · intro d' hd'
+        rw [e1, hd] at hd'; cases hd'; exact hdl
+      · exact hv σa.rev (Nat.le_refl _) v h' hp
 
 end ghost
 
