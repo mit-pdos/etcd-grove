@@ -1,7 +1,8 @@
 ---
-upstream: none
+upstream: reported
 checked: 2026-11-30
 links:
+  - hashicorp/raft#760 issue open: this bug (filed by us, 2026-11-30)
   - hashicorp/raft#721 issue open: related, not this bug: InstallSnapshot keeps divergent entries below the snapshot
   - hashicorp/raft#728 issue open: related, not this bug: configuration entries lost on restart (RestoreCommittedLogs)
   - hashicorp/raft#735 pr open: related, not this bug: #721's fix deletes a conflicting log, but a log it keeps still gets the snapshot's configuration
@@ -64,4 +65,4 @@ log only if it holds the snapshot's last entry, fork `5c0b97e`, #721).
 The issue text to file: [`hraft-installsnapshot-drops-newer-configuration/upstream-issue.md`](hraft-installsnapshot-drops-newer-configuration/upstream-issue.md), first drafted by Nickolai
 Zeldovich, revised 2026-11-30 after review. Its regression test, `TestRaft_InstallSnapshot_KeepsLatestConfiguration` in hashicorp/raft's own `raft_test.go`,
 is on branch `repro/hraft-installsnapshot-drops-newer-configuration` of upamanyus/hashicorp-raft (`c60d39debb48`: Nickolai's commit, unchanged); `go test -run '^TestRaft_InstallSnapshot_KeepsLatestConfiguration$' .` there
-fails on `main`. Not filed yet.
+fails on `main`. Filed as hashicorp/raft#760 on 2026-11-30.

@@ -1,7 +1,8 @@
 ---
-upstream: none
+upstream: reported
 checked: 2026-11-30
 links:
+  - hashicorp/raft#761 issue open: this bug (filed by us, 2026-11-30)
   - hashicorp/raft#728 issue open: related (NewRaft's configuration scan on restart), a different bug
   - hashicorp/raft#741 issue open: related (appendEntries and the snapshot boundary), a different bug
   - hashicorp/raft#697 issue open, hashicorp/raft#721 issue open: related (installSnapshot keeping the log), different bugs
@@ -100,4 +101,4 @@ the snapshot restore, raises `lastLog` to the snapshot's last entry when the log
 The issue text to file: [`hraft-restart-empty-log-config-rollback/upstream-issue.md`](hraft-restart-empty-log-config-rollback/upstream-issue.md), first drafted by Nickolai
 Zeldovich, revised 2026-11-30 after review. Its regression test, `TestRaft_InstallSnapshot_DelayedAppendEntries` in hashicorp/raft's own `raft_test.go`,
 is on branch `repro/hraft-restart-empty-log-config-rollback` of upamanyus/hashicorp-raft (`9b5a8fb12d15`: Nickolai's commit, plus one giving the leader's log a reachable history: bootstrap, no-op, AddVoter); `go test -run '^TestRaft_InstallSnapshot_DelayedAppendEntries$' .` there
-fails on `main`. Not filed yet.
+fails on `main`. Filed as hashicorp/raft#761 on 2026-11-30.

@@ -1,7 +1,8 @@
 ---
-upstream: none
+upstream: reported
 checked: 2026-11-30
 links:
+  - hashicorp/raft#763 issue open: this bug (filed by us, 2026-11-30)
   - hashicorp/raft#725 issue open: related, not this bug: non-voters' responses counted (this one is the leader's own vote)
   - hashicorp/raft#740 pr open: #725's fix; it does not change the leader's own vote
 blocks-proof: yes
@@ -59,4 +60,4 @@ configuration (fork `4bb3955`, `examples/dsverify/hraft/raft.go`'s `verifyLeader
 The issue text to file: [`hraft-verifyleader-removed-leader-self-vote/upstream-issue.md`](hraft-verifyleader-removed-leader-self-vote/upstream-issue.md), first drafted by Nickolai
 Zeldovich, revised 2026-11-30 after review. Its regression test, `TestRaft_VerifyLeader_RemovedLeader` in hashicorp/raft's own `raft_test.go`,
 is on branch `repro/hraft-verifyleader-removed-leader-self-vote` of upamanyus/hashicorp-raft (`e75738568b5e`: Nickolai's commit, plus one giving the leader a valid configuration for its longer lease); `go test -run '^TestRaft_VerifyLeader_RemovedLeader$' .` there
-fails on `main`. Not filed yet.
+fails on `main`. Filed as hashicorp/raft#763 on 2026-11-30.
