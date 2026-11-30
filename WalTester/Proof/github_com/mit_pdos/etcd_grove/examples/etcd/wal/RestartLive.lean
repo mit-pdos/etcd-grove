@@ -38,12 +38,14 @@ theorem tFoldChkFrom_baseTerm : ∀ (L : List TOp) (s s' : TContents) {d : Bool}
     intro s s' d h hs hL
     unfold tFoldChkFrom at h
     split at h
+    · exact ih _ s' h hs (fun x hx => hL x (List.mem_cons_of_mem _ hx))
+    split at h
     · rename_i hsn
       refine ih _ s' h ?_ (fun x hx => hL x (List.mem_cons_of_mem _ hx))
       unfold tSaveSnap
       split
       · exact hs
-      · exact ((hL o (List.mem_cons_self ..)).1 hsn).2
+      · exact ((hL o (List.mem_cons_self ..)).2.1 hsn).2
     · simp only [Option.bind_eq_bind, Option.bind_eq_some_iff] at h
       obtain ⟨ents, -, h⟩ := h
       exact ih _ s' h hs (fun x hx => hL x (List.mem_cons_of_mem _ hx))
@@ -51,7 +53,7 @@ theorem tFoldChkFrom_baseTerm : ∀ (L : List TOp) (s s' : TContents) {d : Bool}
 theorem tRead_baseTerm {h : List TOp} {c : TContents} (hw : tHistWf h) (hr : tRead h = some c) :
     uint.nat c.baseTerm < 2 ^ 63 := by
   unfold tRead tFoldChk at hr
-  exact tFoldChkFrom_baseTerm _ tC0 c hr (by simp [tC0]) (fun o ho => hw o (List.mem_filter.1 ho).1)
+  exact tFoldChkFrom_baseTerm _ tC0 c hr (by simp [tC0]) (fun o ho => hw o (tFiltIdx_sub ho))
 
 theorem tResumeTerms_ok_gen : ∀ (es : List TEnt) (M : GMap w64 w64), tTermsOk M →
     (∀ e ∈ es, tEntWf e) → tTermsOk (es.foldl (fun M e => <[e.index' := e.term']> M) M) := by
