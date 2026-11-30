@@ -25,8 +25,10 @@ asks the voters of the latest configuration. The configuration can change mid-ca
 marks `c`'s candidacy as a leadership transfer, and
 [`appendEntries`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/raft.go#L1480)
 does not make such a candidate step down for an AppendEntries of its own term (`c` is still in term 1 during its
-pre-vote), but still stores its entries. That missing step-down is #759; fixing it would block this schedule, but not
-the stale `votesNeeded`.
+pre-vote), but still stores its entries. This exemption protects a transfer from the old leader's in-flight
+heartbeats, and #759's proposed fix keeps it until `electSelf` advances the term, so it would not block this: the
+`AddVoter` entry arrives before `electSelf`. Here the window is long because `c` was already in a pre-vote when the
+`TimeoutNow` arrived, and `timeoutNow` does not start a new election.
 
 `TestRaft_CandidateQuorumAfterConfigurationChange`
 ([`raft_test.go`](https://github.com/upamanyus/hashicorp-raft/blob/5e61618cced3fa4920f26c1cdbba24424577a99d/raft_test.go#L2356-L2444))
