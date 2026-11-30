@@ -751,3 +751,25 @@ START HERE (next agent):
 - Next: finish the shared arm, then writer (`WriterAt` with `clientKvOkNR`, `writerShare`; `cwP <+: WriteKeyShared`),
   own (`Rotate`, `membersAt_sub`/`mem_rotateL`, `NewOwn` then `Sample`), `Serve` per arm; P5; S8.
 - No commit of proof, no build (nothing new to build). No spec, axiom or trusted text changed.
+
+### K12b-6 (2026-11-30): shared arm's loops proved; stopped at a spec gap (`compWire.ovAt`'s byte bound)
+
+START HERE (next agent):
+- **WIP** `/shared/tmp/k12/CompactorNode.wip.lean` (copy to `Proof/.../k8s/dist/CompactorNode.lean`; 3 `sorry`s, checks
+  with `lc.sh -a`, 0 errors). Proved: the `clis` loop (the old `wp_for_post` stop went away: `wp_for_post` works, the only
+  error was `simpa using Hif` → `have := Hif; word`), `compactorCodec`, `Serve` (`svcAddr` by `svcAddr_compSvc`, `svcOp` by
+  `reportOp_svcOp`, `tok sys := levelTok 0`), and in the op: `make2`, the two cells (`ownSlice_split_all (W64 1)`: goroutine `j`
+  owns `slice.slice ls Log (W64 j) (W64 (j+1)) ↦* [zero]`, `sliceIndexRef_slice0` turns its store into index 0 of the
+  sub-slice), the wait group (`sync.join`, `ownAdder` normalised to `[∗list] j ∈ range k, cellRes ls j`), the goroutine
+  loop with `wp_fork_level0`, `NewShared` (eps: `rw [show (distEtcd …).eps = epsL from rfl]`), `Sample`, the store, `Done`.
+- **Left in the shared arm** (the `sorry` after the goroutine loop): `Wait` (`sync.join.WaitGroup.wp_Wait _ n wg_ptr`, k = 2),
+  `range 2 = [0,1]`, recombine the cells (`(ownSlice_split_all (W64 1) ls _ [v0,v1] _).2`, `ls.len = W64 2`), `ownSlice_persist`,
+  return; `HΦr` needs `compWire.ovAt v [m0,m1]` and `compQ`.
+- **STOP (spec gap, needs a decision)**: `compWire.ovAt` requires `(logsBytes o).length < 2^63`, and nothing gives it:
+  `Sample.spec`'s post is `logAt v m ∗ ⌜LogOk m⌝`; `LogOk` bounds neither `m.samples.length` (only `< 2^63` from the slice,
+  and `logBytes` has 8 bytes per sample) nor `m.value` when `hasKey = false`. The Go code does bound both (`samples` iterations;
+  `Value` is `""` unless `HasKey`, then `fmtInt`). Same gap in the own arm. Recommendation: strengthen `Sample.spec`'s post
+  (stronger post on an internal spec, its proof in `compactor/Sample.lean` to redo) with `m.samples.length = samples ∧
+  (m.hasKey = false → m.value = "")` (or directly `(logBytes m).length < 2^60`), plus a pure lemma bounding `logsBytes` of two
+  such logs; or move the bound out of `ovAt` (wire text: decide with the coordinator).
+- Then: writer arm, own arm (unchanged plan from K12b-5), build of record, STATUS entry.
