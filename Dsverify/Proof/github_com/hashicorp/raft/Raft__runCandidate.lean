@@ -255,7 +255,8 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
   ihave #Hcft := isRaft_cftCell r γ rc i $$ Hr
   ihave #Himm := isRaft_imm r γ rc i $$ Hr
   unfold raftImm
-  icases Himm with ⟨-, #HlocalID, #HlocalAddr, ⟨%pvd, #Hpvd⟩, -⟩
+  icases Himm with ⟨-, #HlocalID, #HlocalAddr, #Hpvd, -⟩
+  generalize rc.pvd = pvd at *
   wp_apply wp_with_defer as %defer Hdefer
   icases mainOwnAt_srv r γ rc i s0 stCandidate $$ Hm with ⟨Hsrv, Hm⟩
   iapply wp_ncfupd _ _ rfl

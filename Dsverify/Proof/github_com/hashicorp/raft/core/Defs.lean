@@ -149,6 +149,9 @@ structure RCtx [GooseExts] (GF : BundledGFunctors) where
   then every stored key is at least `lo` (`logOk`). `false` (the default) for a store without it
   (`InmemStore`, the nocrash kit). -/
   fx : Bool := false
+  /-- (#68 H2 R3) the configuration's `PreVoteDisabled` (`NewRaft`'s premise; `raftImm` holds the field): the client
+  knows from it when raft starts an election without a pre-election (`electWhy`). -/
+  pvd : Bool := false
   /-- (#68 H2b) the client's hooks (`iface/Hooks.lean`: the annotations its transport adds to
   messages, the fields of the election and commit hooks); `RaftHooks.trivial` for a client that
   watches nothing (the kits). The same at every server of a deployment. -/
@@ -1403,13 +1406,13 @@ def observersP (γ : GNames) (rc : RCtx GF) (i : SID) (r : Loc) (q : Qp) : IProp
 /-! ## `isRaft` -/
 
 /-- `isRaft`'s immutable fields. -/
-def raftImm (r : Loc) (i : SID) : IProp GF :=
+def raftImm (r : Loc) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(r.[Raft, go!"protocolVersion"] ↦□ (W64 3) ∗
     r.[Raft, go!"localID"] ↦□ (i : ServerID) ∗ r.[Raft, go!"localAddr"] ↦□ (i : ServerAddress) ∗
-    (∃ pvd : Bool, r.[Raft, go!"preVoteDisabled"] ↦□ pvd) ∗ (∃ nlt : Bool, r.[Raft, go!"noLegacyTelemetry"] ↦□ nlt) ∗
+    r.[Raft, go!"preVoteDisabled"] ↦□ rc.pvd ∗ (∃ nlt : Bool, r.[Raft, go!"noLegacyTelemetry"] ↦□ nlt) ∗
     (∃ rcl : Bool, r.[Raft, go!"RestoreCommittedLogs"] ↦□ rcl))
 
-instance raftImm_persistent r i : Persistent (raftImm (GF := GF) r i) := by
+instance raftImm_persistent r rc i : Persistent (raftImm (GF := GF) r rc i) := by
   unfold raftImm; infer_instance
 
 /-! ### The stores' window families (hraft_robust, R3 Q2) -/
@@ -1655,7 +1658,7 @@ instance raftChans_persistent r γ rc i : Persistent (raftChans (GF := GF) r γ 
 
 /-- The body of `isRaft` (see `isRaft`). -/
 def isRaftDef (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(Inv γ ∗ isSrv γ i ∗ raftImm r i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
+  iprop(Inv γ ∗ isSrv γ i ∗ raftImm r rc i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
     raftCells r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs⌝)
 
 /-- **What every goroutine of server `i` knows about `r`** (persistent): the protocol (stage 4: whose
@@ -1671,7 +1674,7 @@ instance isRaft_persistent r γ rc i : Persistent (isRaft (GF := GF) r γ rc i) 
 
 /-- The body of `isRaftCore` (see `isRaftCore`). -/
 def isRaftCoreDef (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(Inv γ ∗ isSrv γ i ∗ raftImm r i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
+  iprop(Inv γ ∗ isSrv γ i ∗ raftImm r rc i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
     raftCellsCore r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs⌝)
 
 /-- (hraft_robust rcl) **`isRaft` but for the end of `NewRaft`'s `lastLock` pin**: `isRaft` is

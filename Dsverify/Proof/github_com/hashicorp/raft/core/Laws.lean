@@ -46,7 +46,7 @@ theorem isRaft_proto : isRaft r γ rc i ⊢ Inv γ ∗ isSrv γ i := by
   rw [isRaft_unseal]; unfold isRaftDef
   iintro ⟨#H1, #H2, -⟩; iframe #
 
-theorem isRaft_imm : isRaft r γ rc i ⊢ raftImm r i := by
+theorem isRaft_imm : isRaft r γ rc i ⊢ raftImm r rc i := by
   rw [isRaft_unseal]; unfold isRaftDef
   iintro ⟨-, -, #H, -⟩; iexact H
 
@@ -99,7 +99,7 @@ theorem isRaftCore_proto : isRaftCore r γ rc i ⊢ Inv γ ∗ isSrv γ i := by
   rw [isRaftCore_unseal]; unfold isRaftCoreDef
   iintro ⟨#H1, #H2, -⟩; iframe #
 
-theorem isRaftCore_imm : isRaftCore r γ rc i ⊢ raftImm r i := by
+theorem isRaftCore_imm : isRaftCore r γ rc i ⊢ raftImm r rc i := by
   rw [isRaftCore_unseal]; unfold isRaftCoreDef
   iintro ⟨-, -, #H, -⟩; iexact H
 

@@ -31,7 +31,7 @@ abbrev github_com.hashicorp.raft.examples.hraftnet.raftConfig.spec : Prop :=
   ∀ (id : w64),
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet }}
       (App (Val (@! raftConfig)) (Val #id))
-    {{ (p : Loc), RET #p; ∃ c : Config, p ↦ c ∗ ⌜cfgOk c (sidOf id) ∧ c.RestoreCommittedLogs' = false⌝ }}
+    {{ (p : Loc), RET #p; ∃ c : Config, p ↦ c ∗ ⌜cfgOk c (sidOf id) ∧ c.RestoreCommittedLogs' = false ∧ c.PreVoteDisabled' = false⌝ }}
 
 end spec
 

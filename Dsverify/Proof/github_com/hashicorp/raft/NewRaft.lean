@@ -219,6 +219,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   wp_start as ⟨Hcp, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #Hstable, #Hsnaps, #Heof, #Htrans, %Hpv,
     #Hinv, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, %vrole, Hgst⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
+  obtain ⟨Hcfg, Hpvdc⟩ := Hcfg
   obtain ⟨Hcv, ss, Hss, Hgss⟩ := Hg
   obtain ⟨htp, hci, hpend, hcl, hhi1, hhi2, habove, hdplat, hpref, hstg⟩ := Hrec
   ihave #Hglob := pkgGlobals_access $$ Hpkg
@@ -1184,7 +1185,9 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     isplitr; · iexact Hinv
     isplitr; · iexact Hvoter
     isplitr
-    · unfold raftImm; rw [hLID] at *; iframe #
+    · unfold raftImm; rw [hLID] at *
+      rw [show rc'.pvd = c.PreVoteDisabled' from Hpvdc.symm]
+      iframe #
       try (iexists _; iexact RestoreCommittedLogs)
     isplitr
     · ihave #Hfx : (⌜rc.fx = false⌝ ∨ ⌜rc.fx = true⌝ ∗ isLogStoreFirst logsI rc.ownL) $$ []

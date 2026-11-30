@@ -255,11 +255,13 @@ theorem serverR.wp_proof
   · iframe Hun; iframe #
   icombine Hlc1 Hlc2 as HlcB
   -- raft's options
-  wp_apply (lc := 2) (wp_raftConfig (W64 (j : Int))) as %cp ⟨%c, Hcp, %Hcfg⟩
+  wp_apply (lc := 2) (wp_raftConfig (W64 (j : Int))) as %cp ⟨%c, Hcp, %Hcfg0⟩
+  obtain ⟨Hcfg, Hpvd0⟩ := Hcfg0
   icombine Hlc1 Hlc2 as HlcC
   wp_apply (wp_rnd (W64 2) (by decide)) as %rb %Hrb
   have hcfg' : cfgOk { c with RestoreCommittedLogs' := decide (rb = W64 0) } (sidOf (W64 (j : Int))) := Hcfg
-  generalize ({ c with RestoreCommittedLogs' := decide (rb = W64 0) } : Config) = c' at hcfg' ⊢
+  have hpvd' : ({ c with RestoreCommittedLogs' := decide (rb = W64 0) } : Config).PreVoteDisabled' = false := Hpvd0
+  generalize ({ c with RestoreCommittedLogs' := decide (rb = W64 0) } : Config) = c' at hcfg' hpvd' ⊢
   wp_apply (wp_ValidateConfig cp _ (DFrac.own 1) (sidOf (W64 (j : Int)))) $$ [Hcp] as Hcp
   · iframe Hcp; iframe #; ipureintro; exact hcfg'
   -- the marker: `pre` → `unm`, or `rstd` on a marker
@@ -670,7 +672,7 @@ theorem serverR.wp_proof
   wp_apply hNR
     $$ [$Hcp $HFSM $HLS $HST $HSS $Heof $HT $HI $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
       $Hcomp $Hpend $Hpw $Hboot $Hfo $Ht1 $HLF] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1⟩
-  · isplitr; · ipureintro; exact hcfg'
+  · isplitr; · ipureintro; exact ⟨hcfg', hpvd'⟩
     isplitr; · ipureintro; exact store_fsmNotBatching fsm
     isplitr; · ipureintro; go_type_set
     isplitr; · ipureintro; exact Or.inr (by go_type_set)
@@ -683,12 +685,12 @@ theorem serverR.wp_proof
   try wp_auto
   -- the API
   wp_apply (wp_New r fsm _ _ (K.γs n) (⟨diskOwnL g, snapsOwn gs, snapP (K.γs n) (K.fcs n), diskOwnS g, fsmOwn alb,
-        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true, RaftHooks.trivial⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true, false, RaftHooks.trivial⟩ : RCtx GF) (sidOf (W64 (j : Int)))
       (K.fcs n) alb) as %api ⟨#Hapi, %Hann⟩
   · iframe #; ipureintro; rfl
   ihave HRa := apiRcv _ api _ (apiRcvLaws_svcK _ api K n (apiRcvLaws_of wpAp wpAV wpAN wpDV wpRS wpLT
       wpSn api (K.γs n) (⟨diskOwnL g, snapsOwn gs, snapP (K.γs n) (K.fcs n), diskOwnS g, fsmOwn alb,
-        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true, RaftHooks.trivial⟩ : RCtx GF) (sidOf (W64 (j : Int)))
+        respP (K.γs n) (K.fcs n) alb, names, rg.dn, true, false, RaftHooks.trivial⟩ : RCtx GF) (sidOf (W64 (j : Int)))
       (K.fcs n) alb wpRd wpSt)) $$ []
   · isplitr; · ipureintro; exact Hann
     isplitr; · iexact Hcs
