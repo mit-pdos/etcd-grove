@@ -77,6 +77,21 @@ theorem walDecodeFrom_pend {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : L
   rw [walDecodeFrom_frames hC _ hfit (pendDs_chainOk hC Mr c es) hrest]
   simp only [chainEnd_chainRecs]
 
+/-- **A record accepted after a torn tail's pending run is a `Type`-0 record the reader reads.** -/
+theorem tornAt_of_pend {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
+    {es : List EntryM} (hfit : RecsFit C (chainRecs C c (pendDs Mr es)))
+    (hpre : recFrames C (chainRecs C c (pendDs Mr es)) <+: img.drop off)
+    (hstop : StopAt C true img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)))
+    {r : WalRec} {len : Nat} {c' : w32}
+    (ha : decStep C true img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es)) = .accept r len c') :
+    TornAt C img off c := by
+  obtain ⟨rest, hrest⟩ := hpre
+  refine ⟨r, ?_, hstop r len c' ha⟩
+  rw [walDecodeFrom_pend hC hfit hrest.symm, walDecodeFrom_unfold, ha]
+  simp
+
 /-- **The dichotomy**: a torn-`Save` tail is torn (a type-0 record accepted) or today's
 (`PendStop`: the pending run, then nothing). -/
 theorem pendStopT_dichotomy {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : List w8} {off : Nat}

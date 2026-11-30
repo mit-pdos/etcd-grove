@@ -44,7 +44,13 @@ structure RepairFile (C : WalCodec) (bs : List w8) (rs : List WalRec) : Prop whe
   fit : RecsFit C rs
   chain : ChainOk C 0#32 rs
   pre : recFrames C rs <+: bs
-  stop : ∀ r len c', decStep C true bs (recFrames C rs).length (chainEnd C 0#32 rs) ≠ .accept r len c'
+  typ : ∀ y ∈ rs, y.typ ≠ 0#64
+  stop : StopAt C true bs (recFrames C rs).length (chainEnd C 0#32 rs)
+
+/-- **The reader accepts a record at the end of a `RepairFile`'s frames** (of type 0, by `RepairFile.stop`: a
+torn `Type` byte, design §12). Stage 2 closes it by `WalAbsD.not_tailTorn` through `walRepairFile`. -/
+def RepairTorn (C : WalCodec) (bs : List w8) (rs : List WalRec) : Prop :=
+  ∃ r len c', decStep C true bs (recFrames C rs).length (chainEnd C 0#32 rs) = .accept r len c'
 
 /-- **The loop invariant** (see the file header). -/
 def RepairAt (C : WalCodec) (rs : List WalRec) (off : Nat) (c : w32) : Prop :=
@@ -101,7 +107,7 @@ theorem repairAt_ok {C : WalCodec} (hC : C.Ok) {bs : List w8} {rs : List WalRec}
     {c c1 : w32} {r : WalRec} {fs1 : List (List w8)} (hf : RepairFile C bs rs)
     (ha : RepairAt C rs off c) (h : goDecode C [bs] off c = .ok r fs1 off1 c1)
     (hok : ¬ (r.typ = crcType ∧ crcRecBad c1 r)) :
-    fs1 = [bs] ∧ RepairAt C rs off1 (rdCrc c1 r) := by
+    (fs1 = [bs] ∧ RepairAt C rs off1 (rdCrc c1 r)) ∨ RepairTorn C bs rs := by
   rw [goDecode_one] at h
   split at h
   · cases h
@@ -115,12 +121,12 @@ theorem repairAt_ok {C : WalCodec} (hC : C.Ok) {bs : List w8} {rs : List WalRec}
     cases ys with
     | nil =>
       rw [List.append_nil] at hrs; subst hrs
-      exact absurd hdec (hf.stop _ _ _)
+      exact .inr ⟨_, _, _, hdec⟩
     | cons y ys =>
       rw [repairAt_next hC hf hrs] at hdec
       injection hdec with e1 e2 e3
       subst e1 e2
-      refine ⟨rfl, xs ++ [y], ys, by rw [hrs]; simp, ?_, ?_⟩
+      refine .inl ⟨rfl, xs ++ [y], ys, by rw [hrs]; simp, ?_, ?_⟩
       · rw [recFrames_append, List.length_append, recFrames_cons, recFrames_nil, List.append_nil]
       · rw [← e3, chainEnd_append]; rfl
 
@@ -239,7 +245,7 @@ theorem walRepairFile {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     {ents : Ents} (hab : WalAbsD C Mr d lay ents) (hex : TailExact lay)
     (hwr : lay.wr = (segStream C Mr d lay.cuts lay.cuts.length).length) (gL : SegG)
     (hgL' : lay.segs.getLast? = some gL) :
-    ∃ rs es, RepairFile C (segImg gL) rs ∧
+    ∃ rs es, RepairFile C (segImg gL) rs ∧ (RepairTorn C (segImg gL) rs → TailTorn C Mr d lay) ∧
       (recFrames C rs).length = lay.wr + (recFrames C (chainRecs C
         (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts))) (pendDs Mr es))).length ∧
       (es ≠ [] → lay.z0 = lay.wr) ∧
@@ -297,43 +303,56 @@ theorem walRepairFile {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
   generalize hS : segStream C Mr d lay.cuts lay.cuts.length = S at *
   have hchE : ∀ es : List EntryM, ChainOk C c (chainRecs C c (pendDs Mr es)) := fun es =>
     chainOk_chainRecs hC _ _ (by intro q hq h; simp [pendDs] at hq; obtain ⟨e, -, rfl⟩ := hq; cases h)
-  obtain ⟨es, hes, hfE, hpX, hendX⟩ : ∃ es : List EntryM, (es ≠ [] → lay.z0 = S.length) ∧
+  obtain ⟨es, hes, hfE, hpX, hendX, htornX⟩ : ∃ es : List EntryM, (es ≠ [] → lay.z0 = S.length) ∧
       RecsFit C (chainRecs C c (pendDs Mr es)) ∧
       recFrames C (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es)) <+: segImg gL ∧
+      StopAt C true (segImg gL)
+        (recFrames C (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es))).length
+        (chainEnd C c (chainRecs C c (pendDs Mr es))) ∧
       ∀ r len c', decStep C true (segImg gL)
         (recFrames C (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es))).length
-        (chainEnd C c (chainRecs C c (pendDs Mr es))) ≠ .accept r len c' := by
+        (chainEnd C c (chainRecs C c (pendDs Mr es))) = .accept r len c' →
+        TornAt C lay.old lay.z0 c ∧ lay.z0 = S.length := by
     by_cases hz : lay.z0 < S.length
     · refine ⟨[], fun h => absurd rfl h, fun _ h => by simp [pendDs, chainRecs] at h, ?_, ?_⟩
       · simp only [pendDs, List.map_nil, chainRecs, List.append_nil]
         rw [himg, ← hstreamL]; exact List.prefix_append _ _
-      · intro r len c'
-        simp only [pendDs, List.map_nil, chainRecs, List.append_nil]
-        rw [← hstreamL]
-        apply decStep_zeros_any C true (z := lay.old.length - S.length)
-        rw [himg, List.drop_left]
-        apply List.ext_getElem
-        · simp
-        · intro b hb1 hb2
-          simp only [List.getElem_drop, List.getElem_replicate]
-          have := h8 hz (S.length + b) (by omega) (by simp at hb1; omega)
-          rwa [getD_of_lt _ _ _ (by simp at hb1; omega)] at this
+      · have hne : ∀ r len c', decStep C true (segImg gL)
+            (recFrames C (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr []))).length
+            (chainEnd C c (chainRecs C c (pendDs Mr []))) ≠ .accept r len c' := by
+          intro r len c'
+          simp only [pendDs, List.map_nil, chainRecs, List.append_nil]
+          rw [← hstreamL]
+          apply decStep_zeros_any C true (z := lay.old.length - S.length)
+          rw [himg, List.drop_left]
+          apply List.ext_getElem
+          · simp
+          · intro b hb1 hb2
+            simp only [List.getElem_drop, List.getElem_replicate]
+            have := h8 hz (S.length + b) (by omega) (by simp at hb1; omega)
+            rwa [getD_of_lt _ _ _ (by simp at hb1; omega)] at this
+        exact ⟨StopAt.of_ne hne, fun r len c' ha => absurd ha (hne r len c')⟩
     · have hz0 : lay.z0 = S.length := by omega
       have hold : segImg gL = lay.old := by
         rw [himg]
         have : S = lay.old.take S.length := by rw [← hz0, ← h7, hz0, List.take_length]
         conv => lhs; arg 1; rw [this]
         exact List.take_append_drop _ _
-      obtain ⟨es, hfE, hpE, hrE⟩ := hpendS hz0
+      -- stage 2 (design §12 (b)): the final, weak form (`PendStopT`); stage 3's `tailStop` gives it directly
+      obtain ⟨es, hfE, hpE, hrE⟩ := (hpendS hz0).toT
       have hSo : S = lay.old.take lay.z0 := by rw [hz0, ← hold, himg, List.take_left' rfl]
       refine ⟨es, fun _ => hz0, hfE, ?_, ?_⟩
       · rw [hold, recFrames_append, ← hstreamL]
         obtain ⟨t, ht⟩ := hpE
         refine ⟨t, ?_⟩
         rw [List.append_assoc, ht, hSo, List.take_append_drop]
-      · intro r len c'
-        rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]
-        exact hrE r len c'
+      · refine ⟨?_, ?_⟩
+        · intro r len c'
+          rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0]
+          exact hrE r len c'
+        · intro r len c' ha
+          rw [hold, recFrames_append, List.length_append, ← hstreamL, chainEnd_chainRecs, ← hz0] at ha
+          exact ⟨tornAt_of_pend hC hfE hpE hrE ha, hz0⟩
   obtain ⟨t, ht⟩ := hpX
   rw [recFrames_append, ← hstreamL] at ht
   have eT : (segImg gL).take (recFrames C (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es))).length =
@@ -343,15 +362,27 @@ theorem walRepairFile {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} 
     rw [← ht, hwr, List.append_assoc, List.drop_left]; exact List.prefix_append _ _
   have hpX : recFrames C (lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es)) <+: segImg gL := by
     rw [recFrames_append, ← hstreamL, ← ht]; exact List.prefix_append _ _
-  refine ⟨lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es), es, ⟨?_, ?_, hpX, ?_⟩, ?_,
+  refine ⟨lastRecs C Mr d.metadata A Sl ++ chainRecs C c (pendDs Mr es), es, ⟨?_, ?_, hpX, ?_, ?_⟩, ?_, ?_,
     fun h => by rw [hes h, hwr], ⟨es, hfE, ?_, ?_⟩, ?_⟩
   · intro r hr
     rcases List.mem_append.1 hr with hr | hr
     · exact hfit r hr
     · exact hfE r hr
   · exact (chainOk_append C _ _ _).2 ⟨hch, by rw [hcE]; exact hchE es⟩
+  · intro y hy h0
+    rcases List.mem_append.1 hy with hy | hy
+    · exact histRec_typ_ne_zero C Mr d.metadata Ss y (by rw [hrecsAll]; exact List.mem_append_right _ hy) h0
+    · have ht := typOk_chainRecs C c _ (dsTyp_pendDs Mr es) y hy
+      simp only [TypOk, h0] at ht
+      simp at ht
   · intro r len c'
     rw [chainEnd_append, hcE]; exact hendX r len c'
+  · rintro ⟨r, len, c', ha⟩
+    rw [chainEnd_append, hcE] at ha
+    obtain ⟨ht, hz⟩ := htornX r len c' ha
+    unfold TailTorn
+    rw [hS, hSs, hc]
+    exact ⟨hz, ht⟩
   · rw [recFrames_append, List.length_append, hwr, ← hstreamL]
   · rw [eT, hwr, List.drop_left]; exact List.prefix_refl _
   · intro r len c'

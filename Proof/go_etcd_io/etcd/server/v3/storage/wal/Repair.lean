@@ -277,7 +277,7 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
   subst hdI
   try wp_auto
   -- the loop (law L2): the decoder at the end of a prefix of the segment's records
-  obtain ⟨rs, -, hRF, -⟩ := walRepairFile walCodec_ok habs hidle.1 hidle.2.1 gL hgL
+  obtain ⟨rs, -, hRF, hRT, -⟩ := walRepairFile walCodec_ok habs hidle.1 hidle.2.1 gL hgL
   have hFbs : F.bs = segImg gL := by rw [← hF]; rfl
   ihave Hra : ownRecAny «$r0_ptr» $$ [«$r0»]
   · unfold ownRecAny; iexists _; iexact «$r0»
@@ -304,7 +304,10 @@ theorem wal.Repair.wp_proof (Mr : WalMarshal)
     try wp_auto
     have hnext : ∀ c2, ¬ (r.typ = crcType ∧ crcRecBad c2 r) → c2 = c1x →
         RepairAt walCodec rs off1 (rdCrc c1x r) := fun c2 hok hc2 => by
-      subst hc2; exact (repairAt_ok walCodec_ok hRF' hat hg hok).2
+      subst hc2
+      -- stage 2 (design §12 (b)): no torn tail, from today's strong `tailStop` (stage 3: `TornOk`)
+      refine ((repairAt_ok walCodec_ok hRF' hat hg hok).resolve_right fun ht => ?_).2
+      exact habs.not_tailTorn walCodec_ok (hRT (by rw [← hFbs]; exact ht))
     wp_apply wp_GetType $$ Hr as Hr
     wp_if_destruct
     · -- `CrcType`

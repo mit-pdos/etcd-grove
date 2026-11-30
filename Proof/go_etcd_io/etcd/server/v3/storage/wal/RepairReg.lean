@@ -77,7 +77,7 @@ theorem repair_register (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString) 
       (fun g hg => by rw [List.mem_singleton] at hg; subst hg; exact hSz) rfl
     $$ Hinv Hnc Hk HI Hn Htf Hh with ⟨Hnc, HI, Hn, Hh, %d', %lay', %kk, %γ, Htf, Hpt, Hv, %hrs⟩
   obtain ⟨-, habs', hex', hwr', hdr', hTM, -, -⟩ := hrs
-  obtain ⟨rs', es, hRF', hrsw', -, hpS, hnz⟩ :=
+  obtain ⟨rs', es, hRF', -, hrsw', -, hpS, hnz⟩ :=
     walRepairFile walCodec_ok habs' hex' hwr' gL (getLast?_of_drop (by rw [hdr']; rfl))
   have hrr : rs = rs' := repairFile_unique walCodec_ok hRF hRF'
   subst hrr
