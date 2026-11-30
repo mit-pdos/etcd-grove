@@ -1496,7 +1496,8 @@ theorem logOk_fstore (fx : Bool) (A : LogAbs) (L ents : RLog) (lo prev j k : Nat
 /-- (R2) **Lending a window**: the pending-write record set to `p` (half lent), a quarter of each
 view lent. -/
 theorem winRes_make (s : SState) (p : Pend) (D : StableAbs) (g : w64) (st : w32)
-    (h : pendPre γ i s p ∧ winPure s D g p) (hp0 : pendDp p = none) :
+    (h : pendPre γ i s p ∧ winPure s D g p) (hp0 : pendDp p = none)
+    (hrole : ∀ t, p = .term (.set t) → s.term < t → st = stFollower) :
     ghostVar rc.dur.pw 1 (none : Option Pend) ∗ srvV rc s ∗ stVS rc D g ∗ pendHyps γ i s p ∗
       pendAnn rc.hk i s p ∗ ghostVar rc.dur.role (1 : Qp).half st ∗ winElect γ rc i s p ∗
       winFlight rc.hk i s p ⊢
@@ -1521,7 +1522,7 @@ theorem winRes_make (s : SState) (p : Pend) (D : StableAbs) (g : w64) (st : w32)
   | (ipureintro; exact h.1)
   | (isplitr
      · ipureintro; exact h.1
-     ileft; iexists st; iexact Hro1)
+     ileft; iexists st; iframe Hro1; ipureintro; exact hrole)
 
 /-- (R2) **A window given back**: its state and step are the lender's (the kept halves agree), and
 the lender's views and record are whole again. -/
@@ -1551,7 +1552,7 @@ theorem winRes_back (s s' : SState) (p p' : Pend) (D : StableAbs) (g : w64) (st 
   · iframe
   ihave Hst := (ghostVar_split_half rc.dur.st (1 : Qp).half _).2 $$ [Hs' Hsq]
   · iframe
-  icases Hro' with (⟨%st', Hro'⟩ | %hd)
+  icases Hro' with (⟨%st', Hro', -⟩ | %hd)
   rotate_left
   · obtain ⟨d, hd⟩ := hd; subst hd; simp [pendDp] at hp0
   icombine Hro' Hro gives %h4
@@ -1647,7 +1648,7 @@ theorem storeLogs_app_win {st : w32} (s : SState) (es : RLog) (D : StableAbs) (g
   ihave #Ha := pendAnn_true rc.hk i s (.app es) ⟨by simp, by simp⟩
   ihave #We := winElect_other γ rc i s (.app es) (by simp)
   ihave Wf := winFlight_true rc.hk i s (.app es) ⟨by simp, by simp⟩
-  imod (winRes_make γ rc i s (.app es) D g st ⟨hpre, hg⟩ rfl) $$ [Hpw Hv Hst Hh Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.app es) D g st ⟨hpre, hg⟩ rfl (by simp)) $$ [Hpw Hv Hst Hh Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
   isplitl [HW]
@@ -1726,7 +1727,7 @@ theorem storeLogs_cfg_win {st : w32} (s : SState) (e : Entry) (k p : Nat) (D : S
   ihave #Ha := pendAnn_true rc.hk i s (.cfg e k p) ⟨by simp, by simp⟩
   ihave #We := winElect_other γ rc i s (.cfg e k p) (by simp)
   ihave Wf := winFlight_true rc.hk i s (.cfg e k p) ⟨by simp, by simp⟩
-  imod (winRes_make γ rc i s (.cfg e k p) D g st ⟨hpre, hg⟩ rfl) $$ [Hpw Hv Hst Hh Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.cfg e k p) D g st ⟨hpre, hg⟩ rfl (by simp)) $$ [Hpw Hv Hst Hh Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
   isplitl [HW]
@@ -1815,7 +1816,7 @@ theorem storeLogs_fstore_win_k {st : w32} (s : SState) (prev pt : Nat) (ents : R
   ihave #We := winElect_other γ rc i s (.fstore prev pt ents lci j lc snd) (by simp)
   ihave Hfl : winFlight rc.hk i s (.fstore prev pt ents lci j lc snd) $$ [Hfl]
   · dsimp only [winFlight]; iexact Hfl
-  imod (winRes_make γ rc i s (.fstore prev pt ents lci j lc snd) D g st ⟨hpre, hg⟩ rfl) $$ [Hpw Hv Hst Hh Ha Hro Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.fstore prev pt ents lci j lc snd) D g st ⟨hpre, hg⟩ rfl (by simp)) $$ [Hpw Hv Hst Hh Ha Hro Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
   isplitl [HW]
@@ -1974,7 +1975,7 @@ theorem deleteRange_trunc_win {st : w32} (s : SState) (prev pt : Nat) (ents : RL
   ihave #We := winElect_other γ rc i s (.trunc prev pt ents lci j snd) (by simp)
   ihave Hfl : winFlight rc.hk i s (.trunc prev pt ents lci j snd) $$ [Hfl]
   · dsimp only [winFlight]; iexact Hfl
-  imod (winRes_make γ rc i s (.trunc prev pt ents lci j snd) D g st ⟨hpre, trivial⟩ rfl) $$ [Hpw Hv Hst Ha Hro Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.trunc prev pt ents lci j snd) D g st ⟨hpre, trivial⟩ rfl (by simp)) $$ [Hpw Hv Hst Ha Hro Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iframe #
   imodintro
   isplitl [HW]
@@ -2179,7 +2180,8 @@ theorem deleteRange_discard_win (s : SState) (d : DiscPend) (D : StableAbs) (g :
 recorded pending (`tp`, its `tpRes` moved into the crash state), fired at the atomic store
 (`setTerm_R`/`electTerm_R`). `tv` the written value: `t` (`.set t`) or `s.term + 1` (`.elect`). -/
 theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D : StableAbs) (g : w64)
-    (ht : (tp = .set tv ∧ s.term ≤ tv) ∨ (tp = .elect ∧ tv = s.term + 1)) (h64 : tv < 2 ^ 64)
+    (ht : (tp = .set tv ∧ s.term ≤ tv ∧ (s.term < tv → st = stFollower)) ∨ (tp = .elect ∧ tv = s.term + 1))
+    (h64 : tv < 2 ^ 64)
     (Ψ : IProp GF) :
     srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗ tpRes γ (some tp) -∗
       pendAnn rc.hk i s (.term tp) -∗ winElect γ rc i s (.term tp) -∗
@@ -2194,11 +2196,17 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
             ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
   iintro #Hd Hpw Hv Hst Htp Ha #We Hro Hk
   have hpre : pendPre γ i s (.term tp) := by
-    rcases ht with ⟨rfl, h⟩ | ⟨rfl, _⟩
+    rcases ht with ⟨rfl, h, -⟩ | ⟨rfl, _⟩
     · exact h
     · trivial
+  have hrole : ∀ t, Pend.term tp = .term (.set t) → s.term < t → st = stFollower := by
+    intro t hp hlt
+    cases hp
+    rcases ht with ⟨h1, -, h3⟩ | ⟨h1, -⟩
+    · cases h1; exact h3 hlt
+    · cases h1
   ihave Wf := winFlight_true rc.hk i s (.term tp) ⟨by simp, by simp⟩
-  imod (winRes_make γ rc i s (.term tp) D g st ⟨hpre, trivial⟩ rfl) $$ [Hpw Hv Hst Htp Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.term tp) D g st ⟨hpre, trivial⟩ rfl hrole) $$ [Hpw Hv Hst Htp Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iframe #
   imodintro
   isplitl [HW]
@@ -2257,7 +2265,7 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
     · unfold termDurOk
       rw [gprot.lookup_ins, if_pos rfl]
       simp only [Option.getD_some]
-      rcases ht with ⟨rfl, h⟩ | ⟨rfl, rfl⟩
+      rcases ht with ⟨rfl, h, -⟩ | ⟨rfl, rfl⟩
       · exact Or.inr (Or.inl ⟨_, rfl, htv, h⟩)
       · exact Or.inr (Or.inr ⟨rfl, htv⟩)
   isplitl []
@@ -2374,7 +2382,7 @@ theorem setUint64_vote_win {st : w32} (s : SState) (c : SID) (li lt : Nat) (D : 
   iintro #HI #Hd Hpw Hv Hst Hcand Ha Hro Hk
   ihave #We := winElect_other γ rc i s (.vote c li lt) (by simp)
   ihave Wf := winFlight_true rc.hk i s (.vote c li lt) ⟨by simp, by simp⟩
-  imod (winRes_make γ rc i s (.vote c li lt) D g st ⟨hpre, hc⟩ rfl) $$ [Hpw Hv Hst Hcand Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.vote c li lt) D g st ⟨hpre, hc⟩ rfl (by simp)) $$ [Hpw Hv Hst Hcand Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iframe #
   imodintro
   isplitl [HW]

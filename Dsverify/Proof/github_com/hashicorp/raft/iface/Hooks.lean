@@ -71,12 +71,19 @@ structure NetHooks (GF : BundledGFunctors) where
   flight : SID → NetMsg → IProp GF
   /-- (R5) `done j m ok rt`: `j`'s answer to `m`, made at its `Respond` from `flight j m` (`core.respLaw`). -/
   done : SID → NetMsg → Bool → Nat → IProp GF
+  /-- (R5) `fseen j m` (persistent): `m` is a request handed to `j`'s raft as its request in flight, minted
+  from its flight token (`fseen_mint`); `appendEntries` records it in a follower commit's provenance
+  (`core.cidxProv`), so the client knows which request a commit index was learnt from. -/
+  fseen : SID → NetMsg → IProp GF
   /-- `tn j`: `j` received a TimeoutNow (persistent; the client reported its receipt). -/
   tn : SID → IProp GF
   term_pers : ∀ j t, Persistent (term j t)
   vote_pers : ∀ c T li lt, Persistent (vote c T li lt)
   resp_pers : ∀ j m ok rt, Persistent (resp j m ok rt)
   tn_pers : ∀ j, Persistent (tn j)
+  fseen_pers : ∀ j m, Persistent (fseen j m)
+  /-- (R5) The flight token gives `fseen` (the client's flight token holds it). -/
+  fseen_mint : ∀ j m, flight j m ⊢ flight j m ∗ fseen j m
 
 /-- **The election hooks** (R3, R6; helper `re`'s): none yet. -/
 structure ElectHooks (GF : BundledGFunctors) where
@@ -106,6 +113,9 @@ instance NetHooks.vote_persistent (h : NetHooks GF) (c : SID) (T li lt : Nat) :
     Persistent (h.vote c T li lt) :=
   h.vote_pers c T li lt
 
+instance NetHooks.fseen_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) : Persistent (h.fseen j m) :=
+  h.fseen_pers j m
+
 instance NetHooks.tn_persistent (h : NetHooks GF) (j : SID) : Persistent (h.tn j) := h.tn_pers j
 
 instance NetHooks.resp_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
@@ -123,11 +133,14 @@ def NetHooks.trivial : NetHooks GF where
   resp := fun _ _ _ _ => iprop(True)
   flight := fun _ _ => iprop(True)
   done := fun _ _ _ _ => iprop(True)
+  fseen := fun _ _ => iprop(True)
   tn := fun _ => iprop(True)
   term_pers := fun _ _ => by infer_instance
   vote_pers := fun _ _ _ _ => by infer_instance
   resp_pers := fun _ _ _ _ => by infer_instance
   tn_pers := fun _ => by infer_instance
+  fseen_pers := fun _ _ => by infer_instance
+  fseen_mint := fun _ _ => by iintro H; isplitl [H] <;> itrivial
 
 /-- **The hooks of a client that watches nothing** (the kits). -/
 def RaftHooks.trivial : RaftHooks GF := ⟨NetHooks.trivial, {}, {}⟩

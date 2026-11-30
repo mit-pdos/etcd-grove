@@ -620,7 +620,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         · unfold pendAnn; iright; iexists snd; iexact HannT
         isplitl []
         · unfold winElect; itrivial
-        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
+        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT, fun _ => rfl⟩
       wp_join_done
       iexists stFollower, _, { rv0 with Term' := rq.Term' }
       rw [HTe]
@@ -688,7 +688,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
             · unfold pendAnn; iright; iexists snd; iexact HannT
             isplitl []
             · unfold winElect; itrivial
-            · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
+            · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT, fun _ => rfl⟩
           wp_join_done
           iexists stFollower, _, { rv0 with Term' := rq.Term' }
           rw [HTe]
@@ -1483,9 +1483,10 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       fsmProd γ rc a6 ∗
       r.[Raft, go!"configurations"] ↦ configurations.mk ccfg6 cidx6 cfg5 li5 ∗
       cfgFacts γ L5 L5.length a6 T cfg5 ccfg6 cidx6 li5 ∗
-      rtok tid ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half cmp)
-    at next with [Hs Happ Hprod Hcfgs Htok Hpw Hcomp]
-    as ⟨%d6, %c6, %a6, %ccfg6, %cidx6, Hs, Happ, %Ha6, Hprod, Hcfgs, #Hcf6, Htok, Hpw, Hcomp⟩
+      rtok tid ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ monoNatAuthOwn rc.dur.comp (1 : Qp).half cmp ∗
+      rc.hk.net.flight i (.ae snd T prev pt ents lci))
+    at next with [Hs Happ Hprod Hcfgs Htok Hpw Hcomp Hannf]
+    as ⟨%d6, %c6, %a6, %ccfg6, %cidx6, Hs, Happ, %Ha6, Hprod, Hcfgs, #Hcf6, Htok, Hpw, Hcomp, Hannf⟩
   · iapply wp_ncfupd _ _ rfl
     iintro Hnc
     ihave Hncl := srvOwn_facts_R γ rc i gd_top _ $$ [$HI $Hdur $Hs]
@@ -1542,9 +1543,11 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       iframe Hnc
       imodintro
       -- (#68 hook R4) the commit index's provenance: a follower commit, within the request's
+      -- (#68 hook R5) the request in flight's `fseen`, minted from its flight token
+      ihave ⟨Hannf, #Hseen⟩ := rc.hk.net.fseen_mint i (.ae snd T prev pt ents lci) $$ Hannf
       ihave #Hcprov : cidxProv γ rc i (uint.nat idx) $$ []
       · unfold cidxProv; iright; iright; ileft
-        iexists T, prev, pt, ents, lci
+        iexists T, prev, pt, ents, lci, snd
         iframe #
         ipureintro; rw [hidx]
         constructor <;> (simp only [Nat.min_def]; split <;> omega)

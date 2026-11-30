@@ -379,8 +379,8 @@ def cidxProv (γ : GNames) (rc : RCtx GF) (i : SID) (c : Nat) : IProp GF :=
   iprop(⌜c = 0⌝ ∨
     (∃ (T n0 : Nat), leaderIs γ T i ∗ len0Is γ T n0 ∗ ⌜n0 < c⌝ ∗
       (∃ k p, ⌜c ≤ k⌝ ∗ commitIs γ T k p) ∗ ledCommit γ rc i T c) ∨
-    (∃ (T prev pt : Nat) (ents : List Entry) (lci : Nat), aeValid γ T prev pt ents lci ∗ termLb γ i T ∗
-      ⌜c ≤ lci ∧ c ≤ prev + ents.length⌝) ∨
+    (∃ (T prev pt : Nat) (ents : List Entry) (lci : Nat) (snd : SID), aeValid γ T prev pt ents lci ∗ termLb γ i T ∗
+      rc.hk.net.fseen i (.ae snd T prev pt ents lci) ∗ ⌜c ≤ lci ∧ c ≤ prev + ents.length⌝) ∨
     rc.hk.commit.boot c)
 
 instance cidxProv_persistent γ rc i c : Persistent (cidxProv (GF := GF) γ rc i c) := by
@@ -1341,9 +1341,12 @@ def roleW (rc : RCtx GF) (st : w32) : IProp GF := ghostVar rc.dur.role (1 : Qp).
 
 /-- (#68 H2 R6) **The role in the window of the step `p`**: a quarter of it (`roleW`), held by the window until the
 write's commit point; for a discard (an install's, or `NewRaft`'s fix 2 at the boot, before the role exists) maybe
-none. -/
-def winRole (rc : RCtx GF) (p : Pend) : IProp GF :=
-  iprop((∃ st : w32, roleW rc st) ∨ ⌜∃ d, p = .discard d⌝)
+none. (#68 H2b, with R5) The term adopted from a message (`.term (.set t)` past `s.term`) is written as a
+follower: every such write follows raft's `setState(Follower)` (the binding's `AdoptTerm` makes the
+checker's role follower). -/
+def winRole (rc : RCtx GF) (s : SState) (p : Pend) : IProp GF :=
+  iprop((∃ st : w32, roleW rc st ∗ ⌜∀ t, p = .term (.set t) → s.term < t → st = stFollower⌝) ∨
+    ⌜∃ d, p = .discard d⌝)
 
 /-- (hraft_robust, R2) A quarter of the main goroutine's stable-store view (`stVS` is two of them). -/
 def stVq (rc : RCtx GF) (D : StableAbs) (g : w64) : IProp GF := ghostVar rc.dur.st (1 : Qp).half.half (D, g)
@@ -1368,7 +1371,7 @@ changes it), and the law's premises over `s`. The write's caller lends it (the c
 write's atomic update gives it back, and the store's crash lemma, if the new contents survived. -/
 def winRes (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) : IProp GF :=
   iprop(ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
-    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc p ∗ winElect γ rc i s p ∗
+    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc s p ∗ winElect γ rc i s p ∗
     winFlight rc.hk i s p)
 
 /-- (stage 3) **The FSM goroutine's answer to a snapshot request** `f` (`fsmSnapshotCh`): nil with the

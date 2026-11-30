@@ -227,7 +227,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
         · unfold pendAnn; iright; iexists snd; iexact HannT
         isplitl []
         · unfold winElect; itrivial
-        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
+        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT, fun _ => rfl⟩
       wp_join_done
       iexists stFollower, _, { RPCHeader' := zeroValDef, Term' := rq.Term', Success' := false }
       rw [HTe]

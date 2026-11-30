@@ -248,6 +248,23 @@ client; the kit instantiates it trivially (`True`), so the existing theorems onl
   `Deleting`), and the reply's facts must be about the responder's state until the reply is reported
   (every later write's `flushReply` reports it first; a write in progress cannot overlap `Respond`).
   ~0.8-1.5k: processRPC and the five handlers, the windows.
+  **Done 2026-11-30 (helper r5):** `NetHooks.done j m ok rt` (the answer's token) and `NetHooks.fseen j m`
+  (persistent, `fseen_mint : flight j m ⊢ flight j m ∗ fseen j m`); `raftAnn hk j` asks `hk.net.done j` of
+  every response (the heartbeat handler has `hbAnn`, nothing asked: the traced deployment registers none).
+  The client's law `core.respLaw rc i` (`NewRaft`'s premise, `isRaft` keeps it, `isRaft_respLaw`):
+  `respFresh m ok rt A B → flight i m ∗ ▷ ownL A ∗ ▷ ownS B ⊢ |={⊤∖durN}=> done i m ok rt ∗ ▷ ownL A ∗ ▷ ownS B`,
+  `respFresh` (`iface/Net.lean`) the stores' freshness: stored `CurrentTerm = rt` (a pre-vote: or `rt = T`
+  with the stored term below), an append success of term `T` with every entry the log store holds at
+  `prev` and `prev+1..` of the request's term, a granted vote of term `T` stored with its candidate. Raft
+  fires it at every `Respond` of `appendEntries`, `requestVote`, `requestPreVote`, `timeoutNow`,
+  `installSnapshot` (`core/CrashLaws.respFire`: `srvDurInv` opened with the crash token, `srvV` agreeing,
+  `respFreshS` in raft's terms → `respFresh_of`). The flight token is lent to the `.fstore`/`.trunc`
+  windows (`winFlight`; `Pend.fstore`/`.trunc` record the sender `snd`, so the token comes back the same) and
+  back. A follower commit's provenance (`cidxProv`) records `fseen i (.ae snd T prev pt ents lci)`. With
+  R6: a `.term (.set t)` window with `t > s.term` carries `roleW rc stFollower` (`winRole rc s p`;
+  `setCurrentTerm` takes `s.term < t → st = stFollower`: every adopting call follows `setState(Follower)`,
+  checked at all six proof call sites, runCandidate's two included). Kits: `respLaw_trivial`,
+  `hbAnn_trivial`. No axiom, premise of a top-level statement, or `sorry`.
 - **R6 Role ghost.** *Today:* `raftState.state` is a plain cell; the observer is told the new state with
   no ghost; windows carry no role. *With:* the cell gets a ghost view; `setState`'s observer call
   (`filterOk`/`obsArg`) receives the old and new state with the ghost; every window carries the current

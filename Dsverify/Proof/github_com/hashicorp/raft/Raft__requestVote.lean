@@ -264,7 +264,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
         · unfold pendAnn; iright; iexists c; iexact HannT
         isplitl []
         · unfold winElect; itrivial
-        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
+        · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT, fun _ => rfl⟩
       wp_join_done
       iexists _, stFollower, _, { rv with Term' := rq.Term' }
       iframe
