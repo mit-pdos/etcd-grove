@@ -27,7 +27,7 @@ namespace Perennial
 namespace EtcdGrove
 namespace k8s_etcd3
 
-open k8s
+open Iris k8s
 open github_com.mit_pdos.etcd_grove.examples.k8s.etcd3 (Input Output Obj item)
 
 section pure
@@ -54,6 +54,16 @@ theorem outRevsBelow_of_fields (B : Nat) (x : Input) (y : Output)
       simp [encItemL, rvBytes] at hos
   · rw [hm, rvOfMsgL_preMsgL x o hpre hb] at hmsg; exact hmsg
   · rw [hit] at hos; simp [decItemRVsL] at hos; subst hos; simp at ho
+
+/-- `OutRevsBelow` is monotone in its bound. -/
+theorem outRevsBelow_mono {B B' : Nat} {x : Input} {y : Output} (h : OutRevsBelow B x y) (hB : B ≤ B') :
+    OutRevsBelow B' x y := by
+  obtain ⟨h1, h2, h3⟩ := h
+  refine ⟨by omega, fun a b evs hd e he ht => by have := h2 a b evs hd e he ht; omega, fun hk => ?_⟩
+  obtain ⟨a1, a2, a3, a4, a5, a6⟩ := h3 hk
+  exact ⟨by omega, by omega, fun a b os ho o hm => by have := a3 a b os ho o hm; omega,
+    fun o hm hb => by have := a4 o hm hb; omega, by omega,
+    fun a b os ho o hm => by have := a6 a b os ho o hm; omega⟩
 
 /-- `uint.nat` of a small natural number's word. -/
 theorem uint_nat_w64_nat (r : Nat) (h : r < 2 ^ 64) : uint.nat (W64 (r : Int)) = r := by
@@ -148,6 +158,35 @@ theorem outRevsBelow_kStep (eD eU : GoInterface) (x : Input) (ks : KSt DObj) (hr
     | (have := hits _ _ ‹_›; omega)
 
 end pure
+
+section abs
+variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF] [sem : go.Semantics]
+
+/-- On a well-formed state, every item's revision is at most the state's (`KWf`'s mod revisions). -/
+theorem abs_items_rv_le (c : StoreCfg GF DObj) (σ : KVState) (h : kvWf c σ) :
+    ∀ k it, (c.abs σ).items k = some it → it.rv ≤ (c.abs σ).rv := by
+  intro k it hk
+  obtain ⟨-, -, hmod, -⟩ := h
+  simp only [StoreCfg.abs, absK] at hk ⊢
+  split at hk
+  · cases hv : (linkv.absSt σ).kv k with
+    | none => rw [hv] at hk; cases hk
+    | some v =>
+      rw [hv] at hk
+      simp only [Option.bind_some, itemOf, Option.map_eq_some_iff] at hk
+      obtain ⟨oc, -, rfl⟩ := hk
+      exact (hmod k v hv).2
+  · cases hk
+
+/-- **The answer to `x` at a firing's state names only revisions below `B`**, given the state's next
+revision is (K10-21's plan, items 1-2; the precondition string is short, `RevsFrom`'s `≤ 8`). -/
+theorem outRevsBelow_kStep_abs (c : StoreCfg GF DObj) (σ : KVState) (eD eU : GoInterface) (x : Input)
+    (B : Nat) (hwf : kvWf c σ) (hB : (c.abs σ).rv + 2 ≤ B) (h64 : B ≤ 2 ^ 64)
+    (hpre : x.PreRV'.length < rvPatL.length) : OutRevsBelow B x (kStep eD eU x (c.abs σ)).2 :=
+  outRevsBelow_mono (outRevsBelow_kStep eD eU x (c.abs σ) (by omega) (abs_items_rv_le c σ hwf) hpre) hB
+
+end abs
 
 end k8s_etcd3
 end EtcdGrove
