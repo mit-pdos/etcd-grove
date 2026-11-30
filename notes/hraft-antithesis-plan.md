@@ -196,3 +196,16 @@ examples/antithesis/TopLevelRobustness.lean`, its header the packet; sent for th
   (`Sim/Defs.lean`), the tracer's wrappers (stores, FSM, transport, observer, `Sink`, `RPCSender`), the
   machine programs (`Server`, `Collector`/`Collect`, `Orch`/`OrchRun`, `admin`, `Client`) and
   `TopLevelRobustness` (`theorem hraft_antithesis_robust_nocrash`).
+
+## H2b (2026-11-30, in progress)
+
+- **Antithesis's patches R1-R5 in the fork** (the lead's Q3 decision; helper rc, commits f680e1169a..039564ea6e,
+  one per patch; our hooks are "hook R1-R6", a separate numbering): R1 theirs (adds the `state == Leader`
+  check to our term-only ones); R2 ours is line-for-line theirs (kept, their comment added); R3 as is;
+  R4 (a, b, f, g) as is, (e) aligned (`sendLatestSnapshot` checks the state), (c) and (d) ours kept,
+  argued the same in the commit (c: pending the lead: theirs drops our configuration scan cc3148d and adds
+  `setLastLog(0,0)`); R5 theirs ("only forward"), replacing 39e0c82, so `TestI68CommitIndexRegresses`
+  passes (untagged). Evidence: their R5 reproducer ported (passes), the fork's `go test ./...`, and H0's
+  crash harness over the patched fork: 40 runs (kills and restarts, network faults), 409,748 events, all
+  passed, **TLC accepted 40/40** (`/opt/i68p-streams` on the VM). In-tree only (not staged on
+  dsverify-lab, the lead's interim decision).
