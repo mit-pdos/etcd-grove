@@ -41,13 +41,14 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
   [W : WalGS GF]
+variable {tt : GoString → Prop}
 
 /-- **A lent tail's layout replaced, F-Z or `TailPend`, the token's `|old|` with it** (the fdatasync of a
 tail `ZeroToEnd` left partway: `syncLayP` changes `old`'s length). -/
 theorem walLentRes_relend (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)
     (γ : GName) (k : Nat) (p : Bool) (lay' : WalLay) (hz : TailZeros lay' ∨ TailPend lay') :
-    ⊢ walLentTokB (W := W) dir γ k p -∗ walLentRes (W := W) T Ls ==∗
-      walLentTokB (W := W) dir γ lay'.old.length p ∗ walLentRes (W := W) T (<[dir := lay']> Ls) := by
+    ⊢ walLentTokB (W := W) dir γ k p -∗ walLentRes (W := W) T Ls tt ==∗
+      walLentTokB (W := W) dir γ lay'.old.length p ∗ walLentRes (W := W) T (<[dir := lay']> Ls) tt := by
   unfold walLentRes
   iintro Hl ⟨%M, Ha, %HZ, %HI, Htr, Hm⟩
   icases walLentTok_lookup M dir γ k p $$ Ha Hl with %hM
@@ -75,7 +76,10 @@ theorem walLentRes_relend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
   isplitr
   · ipureintro; exact HI.insert (hz.elim TailZ0.of_zeros TailZ0.of_pend)
   isplitl [Htr]
-  · iapply walTornRes_change $$ Htr
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir (fun _ _ => rfl)
+      (fun d e => by rw [GMap.lookup_insert_ne _ _ (Ne.symm e), GMap.lookup_delete_ne _ (Ne.symm e)])
+      (fun _ h => h.imp id (fun ⟨γ0, k0, h0⟩ => by
+        rw [hM] at h0; cases h0; exact ⟨γ, lay'.old.length, GMap.lookup_insert _ _ _⟩)), ht⟩) $$ Htr
   iapply (BigSepM.bigSepM_insert (Φ := fun (d : GoString) (x : GName × Nat × Bool) =>
     iprop(⌜LentOk T (<[dir := lay']> Ls) d x⌝ ∗ walTailKey (W := W) d x.1)) hM0).2
   isplitl [Hk]
@@ -93,7 +97,8 @@ theorem walLentRes_relend (T : GMap GoString GName) (Ls : GMap GoString WalLay) 
 /-- **The tail record of `dir`, its other half, by the lent token, the token kept** (`walTailsRes_cutP`
 with `walLentRes_relend`: the new layout F-Z or `TailPend`). -/
 theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (Ls : GMap GoString WalLay)
-    (F : GMap Ino SegFl) (dir : GoString) (γ : GName) (k : Nat) (p : Bool) (tg : TailG) :
+    (F : GMap Ino SegFl) (dir : GoString) (γ : GName) (k : Nat) (p : Bool) (tg : TailG)
+    (hnt : ¬ tornIn C Mr s Ls dir) :
     ⊢ walTailsRes (W := W) C Mr s Ls F -∗ walLentTokB (W := W) dir γ k p -∗ tailVar (W := W) γ tg -∗
       ∃ (d : WalDur) (lay : WalLay) (g0 : SegG),
         ⌜s.wal !! dir = some d ∧ Ls !! dir = some lay ∧ lay.segs.getLast? = some g0 ∧
@@ -131,7 +136,11 @@ theorem walTailsRes_cutPE (C : WalCodec) (Mr : WalMarshal) (s : AbsDiskState) (L
   isplit
   · iintro %lay' %g %F' %hp'
     obtain ⟨hg', hZ, hB', hF, hFo, he⟩ := hp'
+    ihave HL := walLentRes_tt (W := W) (fun d => d ≠ dir ∧ tornIn C Mr s Ls d)
+      (fun d h => ⟨fun e => hnt (e ▸ h), h⟩) $$ HL
     imod walLentRes_relend T Ls dir γ k p lay' hZ $$ Hk HL with ⟨Hk, HL⟩
+    ihave HL := walLentRes_tt (W := W) _ (tornIn_off (Ls' := <[dir := lay']> Ls) (fun _ _ => rfl)
+      (fun k hk => GMap.lookup_insert_ne _ _ (Ne.symm hk))) $$ HL
     imodintro
     iframe Hk
     iexists T
@@ -208,7 +217,7 @@ theorem walInvBody_syncPE (C : WalCodec) (hC : C.Ok) (Mr : WalMarshal) (R : Root
     ⟨%K, %cp, Hdk, Hcp, %Hdko⟩, %HAt, Hnms, %Hbd⟩
   icases walCut_agree cp none $$ Hcp Hcf with %Hcpe
   subst Hcpe
-  icases walTailsRes_cutPE C Mr s Ls F dir γ k p tg $$ Htl Hk Hv with
+  icases walTailsRes_cutPE C Mr s Ls F dir γ k p tg (HW.not_tornIn hC dir) $$ Htl Hk Hv with
     ⟨%d, %lay, %g0, %hp, Hv, Htlc⟩
   obtain ⟨hd, hl, hg, htg, hZP⟩ := hp
   obtain ⟨pre, hs⟩ := List.getLast?_eq_some_iff.1 hg

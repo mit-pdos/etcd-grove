@@ -421,6 +421,7 @@ theorem discAU (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoSt
       obtain ⟨ds, hsd, hd1s⟩ := (walOptLe_some_iff _ _).1 (e1 ▸ HMs dir)
       ihave Hdk := Hdk $$ %(<[dir := incOf I dir + 1]> I) %(GMap.delete dir K) %(keys_bump I K dir) HI3
       icases Hdk with ⟨Hdk, Htl⟩
+      ihave Htl := walTailsResP_weak (W := W) C Mr _ _ _ _ $$ Htl
       ihave Hpk := Hpk $$ %(<[dir := incOf I dir + 1]> I) HI4
       -- the WAL's directory key at the new incarnation (its layout's directory, `J`)
       obtain ⟨lay, nm', -, hl, hin0, -, hnm', -⟩ := Hok.1 dir ds hsd

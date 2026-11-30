@@ -31,6 +31,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
   [W : WalGS GF]
+variable {tt : GoString → Prop}
 
 /-- **The parked halves with a tail replaced** by one of the same inode (any length), the changes in
 flight changed on the tail only, which is out. -/
@@ -90,10 +91,10 @@ instance walTailKeyL_timeless (dir : GoString) (γ : GName) (ok : Option (Nat ×
 it is registered, not yet zeroed (then `TailZ0`, `walTailsRes`'s fact; I3b, `wal-tc15`). -/
 theorem walTailKeyL_lookup (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)
     (γ : GName) (ok : Option (Nat × Bool)) :
-    ⊢ walTailsAuth (W := W) T -∗ walLentRes (W := W) T Ls -∗ walTailKeyL (W := W) dir γ ok -∗
+    ⊢ walTailsAuth (W := W) T -∗ walLentRes (W := W) T Ls tt -∗ walTailKeyL (W := W) dir γ ok -∗
       ⌜T !! dir = some γ ∧ (∀ k p, ok = some (k, p) → LentOk T Ls dir (γ, k, p)) ∧
         ∀ lay, Ls !! dir = some lay → TailZ0 lay → TailZK ok lay⌝ ∗ walTailsAuth (W := W) T ∗
-        walLentRes (W := W) T Ls ∗ walTailKeyL (W := W) dir γ ok := by
+        walLentRes (W := W) T Ls tt ∗ walTailKeyL (W := W) dir γ ok := by
   rcases ok with _ | ⟨k, p⟩
   · rw [walTailKeyL_none]
     iintro Ha HL Hk
@@ -121,12 +122,12 @@ chosen later. -/
 theorem walTailKeyL_same (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)
     (γ : GName) (ok : Option (Nat × Bool)) (lay : WalLay) (hl : Ls !! dir = some lay)
     (hZ : TailZK ok lay) :
-    ⊢ walTailKeyL (W := W) dir γ ok -∗ walLentRes (W := W) T Ls -∗
+    ⊢ walTailKeyL (W := W) dir γ ok -∗ walLentRes (W := W) T Ls tt -∗
       walTailKeyL (W := W) dir γ ok ∗
         ∀ lay' : WalLay, ⌜lay'.old.length = lay.old.length ∧ (TailZeros lay → TailZeros lay') ∧
           (TailPend lay → TailZeros lay' ∨ TailPend lay') ∧ (T !! dir = none → TailZ0 lay → TailZ0 lay') ∧
           TailRK ok lay'⌝ -∗
-          walLentRes (W := W) T (<[dir := lay']> Ls) := by
+          walLentRes (W := W) T (<[dir := lay']> Ls) tt := by
   rcases ok with _ | ⟨k, _ | _⟩
   · iintro Hk HL
     iframe Hk
@@ -262,7 +263,7 @@ theorem walInvBody_tailW (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
   · ipureintro; exact HWC
   isplitl [HTa HTm Hvn HLw]
   · iexists T
-    ihave HL : walLentRes (W := W) T (<[dir := tailLay lay pre g wr']> Ls) $$ [HLw]
+    ihave HL : walLentRes (W := W) T (<[dir := tailLay lay pre g wr']> Ls) (tornIn C Mr s Ls) $$ [HLw]
     · iapply HLw
       ipureintro
       exact ⟨rfl, id,
@@ -271,6 +272,7 @@ theorem walInvBody_tailW (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino)
           | some (_, false), _, hR' => hR'
           | some (_, true), _, hR' => hR'),
         (fun h => absurd h (by rw [HT]; simp)), hR'⟩
+    ihave HL := walLentRes_tt (W := W) _ (tornIn_lay (lay' := tailLay lay pre g wr') hl rfl rfl rfl) $$ HL
     iframe HTa HL
     isplitr
     · ipureintro

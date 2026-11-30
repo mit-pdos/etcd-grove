@@ -340,7 +340,9 @@ theorem walInv_discardS (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : Ino) 
       unfold laysResF
       ihave Hlays := segsAll_sep_delete (segResF (L := L) F) Ls dir lay hl $$ Hlays
       icases Hlays with ⟨-, Hlays⟩
-      icases walTailsRes_discard C Mr s Ls F dir $$ Htl Htf with ⟨Htl, Htf⟩
+      icases walTailsRes_discard C Mr s Ls F dir
+        (fun d => incOf (<[dir := incOf I dir + 1]> I) d = incOf I d)
+        (by intro h; unfold incOf at h; rw [GMap.lookup_insert] at h; simp at h) $$ Htl Htf with ⟨Htl, Htf⟩
       imod walNamesRes_discard R jr r Ls s (discS s dir) dir nm lay N _ hC hl hlnm hN hNN walN_osShN_top
         $$ Hsi Hnms Hnf Hn with ⟨Hnms, Hnf, Hn⟩
       icases osNames_halves lay.j (.except walTmps) hj hj (by intro h; cases h) $$ Hi Hp2 with ⟨-, Hw⟩

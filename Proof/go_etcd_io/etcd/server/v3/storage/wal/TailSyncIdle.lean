@@ -386,6 +386,7 @@ theorem walInvBody_syncIdle (C : WalCodec) (Mr : WalMarshal) (R : Roots) (jr : I
       iexists ∅
       ihave HL := walLentRes_insert_same (W := W) ∅ Ls dir lay (syncLay lay pre g0) hl rfl id
         (fun h => absurd (GMap.lookup_empty _) h) (fun _ => id) (fun h => absurd (GMap.lookup_empty _) h) $$ HL
+      ihave HL := walLentRes_tt (W := W) _ (tornIn_lay (lay' := syncLay lay pre g0) hl rfl rfl rfl) $$ HL
       iframe HTa HL
       isplitr
       · ipureintro; intro i hi; exact absurd (he0 i) hi

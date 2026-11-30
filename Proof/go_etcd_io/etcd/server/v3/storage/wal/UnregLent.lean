@@ -39,12 +39,13 @@ variable [GooseExts] [GooseSemantics] [GooseInterp] [ExtSemantics fsExt] [FsSemO
   [GoGlobalContext]
 variable {hlc : HasLC} {GF : BundledGFunctors} [G : GooseGlobalGS hlc GF] [L : GooseLocalGS GF]
   [W : WalGS GF]
+variable {tt : GoString → Prop}
 
 /-- **A lent tail's entry deleted with its registration** (see the file header). -/
 theorem walLentRes_unregLent (T : GMap GoString GName) (Ls : GMap GoString WalLay) (dir : GoString)
     (γ : GName) (k : Nat) (p : Bool) (hz0 : ∀ lay, Ls !! dir = some lay → TailZ0 lay) :
-    ⊢ walLentTokB (W := W) dir γ k p -∗ walLentRes (W := W) T Ls ==∗
-      walTailKey (W := W) dir γ ∗ walLentRes (W := W) (GMap.delete dir T) Ls := by
+    ⊢ walLentTokB (W := W) dir γ k p -∗ walLentRes (W := W) T Ls tt ==∗
+      walTailKey (W := W) dir γ ∗ walLentRes (W := W) (GMap.delete dir T) Ls tt := by
   unfold walLentRes
   iintro Hl ⟨%M, Ha, %HZ, %HI, Htr, Hm⟩
   icases walLentTok_lookup M dir γ k p $$ Ha Hl with %hM
@@ -70,7 +71,9 @@ theorem walLentRes_unregLent (T : GMap GoString GName) (Ls : GMap GoString WalLa
     · subst e; exact hz0 la hla
     · rw [GMap.lookup_delete_ne _ (Ne.symm e)] at hT; exact HI d la hT hla
   isplitl [Htr]
-  · iapply walTornRes_change $$ Htr
+  · iapply walTornRes_change _ _ _ _ tt (fun Tc hr ht => ⟨hr.upd dir
+      (fun d e => GMap.lookup_delete_ne _ (Ne.symm e)) (fun d e => GMap.lookup_delete_ne _ (Ne.symm e))
+      (fun _ _ => Or.inl (GMap.lookup_delete _ _)), ht⟩) $$ Htr
   iapply BigSepM.bigSepM_mono (fun {k' x} hk => ?_) $$ Hm
   iintro ⟨%hx, Hk⟩
   iframe Hk

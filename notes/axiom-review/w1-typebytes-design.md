@@ -782,3 +782,35 @@ generic in `Ls` take `{tt}` (run `/shared/tmp/w1type/addtt.py tt FILE` to insert
 sites that change `s` or `Ls` at `dir`, call `walLentRes_tt_key`/`_tt_lent` (or `walLentRes_tt` with
 `tornIn_of_eq` where nothing changes at a torn directory: crash = fresh `∅`, `Create`/`Discard` after the bump);
 then a full build and commit. (2) §15.4 `TailMetaRT`. (3) `decStep_of_append`, VSE's torn branch (§16).
+
+## 18. W1T-12 (2026-11-30): §15.3's `TornOk` ported to every importer, committed
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`. W1T-11's `Inv.lean` patch is applied and its importers
+ported: one commit (see STATUS's entry for its hash and the build id). `walTailsRes` carries `TornOk` through
+`walLentRes T Ls (tornIn C Mr s Ls)`; `Tc` is still never inserted into (VSE's insertion is §15.5). What changed,
+beyond §17's lemmas:
+
+- `Inv.lean` new: `tornIn_ne`, `tornIn_ne'` (a step that changes only `dir`, `dir` not torn: `Create`),
+  `tornIn_off` (the `fun d => d ≠ dir ∧ tornIn …` form `walLentRes_tt_key`/`_tt_lent` give, carried across a step
+  at `dir`), `tornIn_lay` + `TailTorn.congr_lay` (a layout change keeping `z0`/`cuts`/`old`: `tailLay`,
+  `syncLay`, `purgeLayP`), `not_tornIn_of_zeros` (F-Z), and the scaffold `WalsOk.not_tornIn` (from
+  `WalAbsD.not_tailTorn`; goes with it at §15.5).
+- The bump keeps who is torn: `walTornRes_bump`/`walLentRes_bump` return `tt` restricted to the directories whose
+  incarnation the bump kept; `walTailsRes_bump`/`walKeysTails_bump` return the new `walTailsResP … P`
+  (`walTailsRes` with `fun d => P d ∧ tornIn …`; `walTailsResP_weak` back). `walTailsRes_discard` takes
+  `walTailsResP … P` with `¬ P dir` (`DiscardS` passes the bumped incarnation), so a torn `dir` leaves `Tc` as
+  §15.3 planned; `DiscardR` weakens.
+- Pattern at a key/kind-`false` holder's step (`TailAcc`, `CutAuLemmas`, `Append`, `TailSyncPend`): switch to
+  `fun d => d ≠ dir ∧ tornIn C Mr s Ls d` by `walLentRes_tt_key`/`_tt_lent` while the key/token is in hand, then
+  `walLentRes_tt _ (tornIn_off …)` at the new `s'`/`Ls'`. Layout-only steps (`TailAccW`, `TailSyncIdle`,
+  `PurgeAuLemmas`): `walLentRes_tt _ (tornIn_lay (lay' := …) hl rfl rfl rfl)` (give `lay'`, or it unifies with `lay`).
+- New hypotheses (internal): `walLentRes_pendStopZ (htt : ¬ tt dir)`; `walInvBody_pendStop`/`walInv_pendStop
+  (hC : C.Ok)` (its `htt` from `WalAbsD.not_tailTorn`, a **scaffold** marked in `ZteWalTail.lean`, which §15.4's
+  `TailMetaRT` replaces); `walTailsRes_cutPE (hnt : ¬ tornIn C Mr s Ls dir)` (from `HW.not_tornIn hC`, a
+  **scaffold**: `syncLayP` changes `old`, so a torn pending tail's partial `ZeroToEnd` sync needs its own argument
+  at §15.5); `walTailsRes_register` passes `not_tornIn_of_zeros`; `walLentRes_relend`/`_unregLent` give
+  `TornReg.upd` their side conditions.
+
+Next, in order: (1) §15.4 `TailMetaRT` (`RepairTailDefs`), `specWalTail`'s pre, the discharge at `WAL__ReadAll:806`,
+and `ZteWalTail`'s `htt` from it (removing the `hC` scaffold there). (2) `decStep_of_append` and VSE's torn branch
+(§16 (c)); the `walTailsRes_cutPE` scaffold with the other §15.5 replacements.
