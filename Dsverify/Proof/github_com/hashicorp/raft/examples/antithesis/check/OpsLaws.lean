@@ -91,6 +91,22 @@ theorem leadersAdd_eq (s : List LeaderRec) (v : LeaderRec) :
     leadersAdd s v = if s.contains v then s else s ++ [v] := by
   unfold leadersAdd; rw [leadersHas_eq]
 
+/-- `compareEntries`' loop, one entry further. -/
+theorem compareEntriesAux_drop (a b : List Entry) (n : Nat) (x y : Entry) (ha : a[n]? = some x)
+    (hb : b[n]? = some y) :
+    compareEntriesAux (a.drop n) (b.drop n) =
+      (if cmpInt x.term y.term ≠ 0 then cmpInt x.term y.term else
+       if cmpStr x.type y.type ≠ 0 then cmpStr x.type y.type else
+       if cmpStr x.value y.value ≠ 0 then cmpStr x.value y.value else
+       compareEntriesAux (a.drop (n + 1)) (b.drop (n + 1))) := by
+  have ha' : n < a.length := (List.getElem?_eq_some_iff.1 ha).1
+  have hb' : n < b.length := (List.getElem?_eq_some_iff.1 hb).1
+  rw [List.drop_eq_getElem_cons ha', List.drop_eq_getElem_cons hb']
+  rw [List.getElem?_eq_getElem ha'] at ha
+  rw [List.getElem?_eq_getElem hb'] at hb
+  cases ha; cases hb
+  rfl
+
 end laws
 
 end HraftCheck
