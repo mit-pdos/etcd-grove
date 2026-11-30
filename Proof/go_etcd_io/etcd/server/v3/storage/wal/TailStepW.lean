@@ -225,7 +225,8 @@ theorem walAbsD_announceW {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : W
     (habs : WalAbsD C Mr d lay ents) (hs : lay.segs = pre ++ [g0])
     (hso : lay.so ≤ off) (hoff : off ≤ g0.om.size)
     (hpre : data <+: (segStream C Mr d lay.cuts lay.cuts.length).drop off) (hn : 0 < n)
-    (hZ : TailZeros lay) (hTZ : ∀ b, g0.om.size ≤ b → (g0.om.pc b).isSome) (hPZ : PastZ g0.om) :
+    (hZ : TailZeros lay) (hTZ : ∀ b, g0.om.size ≤ b → (g0.om.pc b).isSome) (hPZ : PastZ g0.om)
+    (hrz : NoRzW g0.om) :
     WalAbsD C Mr d (tailLay lay pre (segAnnW g0 off data n) lay.wr) ents := by
   have hg0 : lay.segs.getLast? = some g0 := by rw [hs]; simp
   obtain ⟨hsz, hcut, hlo0, hhi0, -⟩ := habs.metas g0 (List.mem_of_getLast? hg0)
@@ -332,7 +333,7 @@ theorem walAbsD_announceW {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : W
           obtain ⟨c1, hc1, hce1⟩ := segBytesX_getD_ge (g := g0) (by omega) hbX0
           rw [hc0, Option.some.injEq] at hc1; subst hc1
           exact hWC.2 b hb1 hbX0 q (by rw [hce1]; exact hq)
-        · exact hPZ.winShape hold (by omega) hc0 q hq
+        · exact hPZ.winShape hrz hold (by omega) hc0 q hq
       · obtain ⟨hdv, hbS⟩ := hdS b h1 h2
         exact .inr (.inr ⟨hbS, hdv, hn⟩)
   · -- `WinHead`: `lo` unchanged; below the size the old candidates are kept

@@ -36,7 +36,7 @@ variable {Sio : IoSet} [FsStepSat (NoIoErr Sio)]
 theorem wp_tailFsyncNE (hS : ∀ st i, Sio.ino st i) (Mr : WalMarshal) (R : Roots) (jr : Ino)
     (r : GoString) (dir : GoString) (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8)
     (cuts : List Nat) (wr : Nat) (m : OsMeta) (bs : List ByteG) (fd : w64) (dq : DFrac) (d : OsFd)
-    (Φ : val → IProp GF) (ic : Nat) (hm : TailMetaW m bs) (hwr : wr = (tailStream Mr H md cuts).length) :
+    (Φ : val → IProp GF) (ic : Nat) (hm : TailMetaT m bs) (hwr : wr = (tailStream Mr H md cuts).length) :
     ⊢ walAreaOk walCodec Mr R jr r -∗ walIncLb (W := W) dir ic -∗ osFd fd dq d -∗ walTailKey (W := W) dir γ -∗
       tailVar (W := W) γ ((H, md, cuts, wr, d.ino, none) : TailG) -∗ walCutFrag (W := W) none -∗
       osMeta d.ino (DFrac.own (1 : Qp).half) m -∗ osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs -∗
@@ -62,7 +62,7 @@ theorem syscall.Fdatasync.wp_tailNE [syscall.Assumptions] (hS : ∀ st i, Sio.in
     (Mr : WalMarshal) (R : Roots) (jr : Ino) (r : GoString)
     (dir : GoString) (γ : GName) (H : List (WalOpG WalEnt)) (md : List w8) (cuts : List Nat)
     (wr : Nat) (m : OsMeta) (bs : List ByteG) (fd : w64) (dq : DFrac) (d : OsFd)
-    (hm : TailMetaW m bs) (hwr : wr = (tailStream Mr H md cuts).length) (ic : Nat) :
+    (hm : TailMetaT m bs) (hwr : wr = (tailStream Mr H md cuts).length) (ic : Nat) :
     {{ walAreaOk walCodec Mr R jr r ∗ walIncLb (W := W) dir ic ∗ osFd fd dq d ∗ walTailKey (W := W) dir γ ∗
         tailVar (W := W) γ ((H, md, cuts, wr, d.ino, none) : TailG) ∗ walCutFrag (W := W) none ∗
         osMeta d.ino (DFrac.own (1 : Qp).half) m ∗ osBytes d.ino 0 (DFrac.own (1 : Qp).half) bs }}
@@ -104,7 +104,7 @@ theorem fileutil.Fdatasync.wp_tailNE [syscall.Assumptions]
   ihave Hv : tailVar (W := W) γ ((H, md, cuts, o0 + out.length, i, none) : TailG) $$ [Hv]
   · unfold tailVar; iexact Hv
   wp_apply syscall.Fdatasync.wp_tailNE hS Mr R jr r dir γ H md cuts (o0 + out.length) m bs fd
-    (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ hp.2.1.win hwr ic $$ [Harea Hfd Hk Hv Hcf Hm Hb]
+    (DFrac.own 1) ⟨i, rd, true, lo, lk⟩ hp.2.1.win.winT hwr ic $$ [Harea Hfd Hk Hv Hcf Hm Hb]
     as ⟨Hfd, Hk, Hv, Hcf, Hm, Hb, #Hs⟩
   · iframe Hil; iframe; iexact Harea
   iapply HΦ
@@ -129,7 +129,7 @@ theorem fileutil.Fdatasync.wp_tailWNE [syscall.Assumptions]
     (cuts : List Nat) (o0 sz : Nat) (out : List w8)
     (hwr : o0 + out.length = (tailStream Mr H md cuts).length) (ic : Nat) :
     {{ walAreaOk walCodec Mr R jr r ∗ walIncLb (W := W) dir ic ∗
-        walTailW (W := W) f fd name dir γ i H md cuts o0 sz out (tm := TailMetaW) ∗
+        walTailW (W := W) f fd name dir γ i H md cuts o0 sz out (tm := TailMetaT) ∗
         walCutFrag (W := W) none }}
       (App (Val (@! go_etcd_io.etcd.client.pkg.v3.fileutil.Fdatasync)) (Val #f))
     {{ RET #(errnoErr 0); walCutFrag (W := W) none ∗

@@ -113,21 +113,32 @@ def bootLastTerm (A : github_com.hashicorp.raft.LogAbs) : w64 :=
     | some e => W64 (e.term : Int)
     | none => W64 0
 
-/-- **The report of the node's boot** (the caller's step, before `NewRaft`, the stores owned): the stored
-term, vote term and vote (`Name`), the log's first index as the store answers it (any), its last index and
-last term (`bootLastTerm`); the stores are kept, and (helper lw) the caller gets `Q` (the deployment's: the node's
-`Tok.ready`, which the boot's acceptance mints and every other law needs). -/
-def bootLaw (tc : TracerCtx GF) (ownL : github_com.hashicorp.raft.LogAbs → IProp GF)
-    (ownS : github_com.hashicorp.raft.StableAbs → IProp GF) (Q : IProp GF) : IProp GF :=
+/-- **The report of the node's boot** (the caller's step, before `NewRaft`): the stored term, vote term and
+vote (`Name`), the log's first index as the store answers it, its last index and last term (`bootLastTerm`),
+of stores whose contents `A`, `B` and first index satisfy the caller's `P` (helper bt: the deployment's, the
+bootstrapped stores, first index `1`); the caller's one-shot `Pb` (helper bt: the deployment's boot ticket and
+the role pieces) is consumed, and (helper lw) the caller gets `Q` (the deployment's: the node's `Tok.ready`, which
+the boot's acceptance mints and every other law needs). -/
+def bootLaw (tc : TracerCtx GF)
+    (P : github_com.hashicorp.raft.LogAbs → github_com.hashicorp.raft.StableAbs → w64 → Prop)
+    (Pb Q : IProp GF) : IProp GF :=
   iprop(□ ∀ (A : github_com.hashicorp.raft.LogAbs) (B : github_com.hashicorp.raft.StableAbs) (first : w64) (r : Nat),
-    ownL A -∗ ownS B -∗
+    ⌜P A B first⌝ -∗ Pb -∗
     emitStep tc.sc (evBootV ((B.ints.lookup (go!"CurrentTerm" : List w8)).getD (W64 0))
         ((B.ints.lookup (go!"LastVoteTerm" : List w8)).getD (W64 0))
         (nameV ((B.bytes.lookup (go!"LastVoteCand" : List w8)).getD [])) first A.hi (bootLastTerm A)) r
-      (fun r' => iprop(tc.sc.R r' ∗ ownL A ∗ ownS B ∗ Q)))
+      (fun r' => iprop(tc.sc.R r' ∗ Q)))
 
-instance bootLaw_persistent (tc : TracerCtx GF) ownL ownS Q : Persistent (bootLaw (GF := GF) tc ownL ownS Q) := by
+instance bootLaw_persistent (tc : TracerCtx GF) P Pb Q : Persistent (bootLaw (GF := GF) tc P Pb Q) := by
   unfold bootLaw; infer_instance
+
+/-- (helper bt) **The log store's first index at the contents `A`**: `FirstIndex()` returns `fi` (the boot's
+store: an `InmemStore` whose `lowIndex` its client view keeps, `inmemLogsLo`). -/
+def bootFirstIs (x : GoInterfaceOk) (own : github_com.hashicorp.raft.LogAbs → IProp GF)
+    (A : github_com.hashicorp.raft.LogAbs) (fi : w64) : IProp GF :=
+  iprop(∀ (tid : Nat) (Φ : val → IProp GF), rtok tid -∗ own A -∗
+    (own A -∗ rtok tid -∗ Φ (PairV #fi #interface.nil)) -∗
+    WP (App (Val #(methods x.ty go!"FirstIndex" x.v)) (Val #())) {{ Φ }})
 
 /-- **The report of `fsm.apply`** (the caller's step): raft applies the committed command `e` at `k`, the
 next after `k0` (`isFSM`'s `Apply` premises), the server's commit index read as `c` (with its
@@ -247,11 +258,13 @@ def rvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
         (T li lt : Nat) (r : Nat),
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗
+      ⌜github_com.hashicorp.raft.rvOwn tc.i c T li lt⌝ -∗
       emitStep tc.sc (evSendV go!"vote" (nameV j) (rvReqV rq)) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.rv c T li lt)))) ∗
     (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.RequestVoteRequest) (c : SID)
         (T li lt : Nat) (rp : github_com.hashicorp.raft.RequestVoteResponse),
-      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗ rvResp tc.γ rp j c T -∗
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ rvReq tc.γ rq c T li lt -∗
+      ⌜github_com.hashicorp.raft.rvOwn tc.i c T li lt⌝ -∗ rvResp tc.γ rp j c T -∗
       (wa j).resp (.rv c T li lt) rp.Granted' (uint.nat rp.Term') -∗ ∀ r : Nat,
       emitStep tc.sc (evReturnV go!"vote" (nameV j) (rvReqV rq) (voteRespV rp.Term' rp.Granted')) r
         (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')))) ∗

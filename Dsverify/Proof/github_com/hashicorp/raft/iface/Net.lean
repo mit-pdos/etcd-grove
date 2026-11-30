@@ -321,6 +321,11 @@ def rvReq (γ : GNames) (rq : RequestVoteRequest) (c : SID) (T li lt : Nat) : IP
   iprop(⌜uint.nat rq.Term' = T ∧ uint.nat rq.LastLogIndex' = li ∧ uint.nat rq.LastLogTerm' = lt⌝ ∗
     hdrOk rq.RPCHeader' c ∗ rq.Candidate' ↦*□ c ∗ candIs γ c T li lt)
 
+/-- (#68 H2b, helper rl) **A vote request server `i` sends is its own**: the candidate is `i` (`electSelf`'s
+`Candidate`, its `localID`), and its term and last entry are below `2^63` (a term and an index raft holds are below
+`2^62`, gprot's receipts). The sender's premise of its transport's `RequestVote` (`isTransport`). -/
+def rvOwn (i c : SID) (T li lt : Nat) : Prop := c = i ∧ T < 2 ^ 63 ∧ li < 2 ^ 63 ∧ lt < 2 ^ 63
+
 /-- A RequestVote response of `j`: an existing term; granted means `j` voted for `c` in `T`. -/
 def rvResp (γ : GNames) (rp : RequestVoteResponse) (j c : SID) (T : Nat) : IProp GF :=
   iprop(termOk γ (uint.nat rp.Term') ∗ (⌜rp.Granted' = false⌝ ∨ voteIs γ j T c) ∗
@@ -773,7 +778,7 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
     □ (∀ (j : SID) (args resp : Loc) (rq : RequestVoteRequest)
           (rp0 : RequestVoteResponse) (dq : DFrac) (c : SID) (T li lt : Nat) (tid : Nat)
           (Φ : val → IProp GF),
-        isSrv γ j -∗ args ↦{dq} rq -∗ rvReq γ rq c T li lt -∗ resp ↦ rp0 -∗ rtok tid -∗
+        isSrv γ j -∗ args ↦{dq} rq -∗ rvReq γ rq c T li lt -∗ ⌜rvOwn i c T li lt⌝ -∗ resp ↦ rp0 -∗ rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : RequestVoteResponse, resp ↦ rp ∗ rvResp γ rp j c T ∗
               respAnn hk j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')) ∨

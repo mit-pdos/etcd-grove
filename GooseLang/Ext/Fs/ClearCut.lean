@@ -47,7 +47,7 @@ theorem osCoh_clearCut {st : OsState} {Γb Γm Γf Γt} (hcoh : OsCoh st Γb Γm
     split at h
     · rename_i hq; subst hq; cases h
       exact ⟨f, hf, ⟨hmo.size, hmo.lo, hmo.hi, hmo.maps, hmo.targets, hmo.dur, hmo.zf, hmo.tail,
-        hmo.cz, hmo.rz, hmo.zc, hmo.ce, hmo.xs⟩⟩
+        hmo.cz, hmo.zc, hmo.ce, hmo.xs⟩⟩
     · exact hcoh.meta_some q m' h
   · obtain ⟨f1, hf1, hb1, hx1, hx2, hrel⟩ := hcoh.bytes q b x hx
     refine ⟨f1, hf1, hb1, hx1, hx2, ?_⟩

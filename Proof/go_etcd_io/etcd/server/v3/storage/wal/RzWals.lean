@@ -15,6 +15,7 @@ module
 
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.RzLand
 public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailAcc
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.TailCrashW
 
 @[expose] public section
 
@@ -35,6 +36,20 @@ def TailCrashStep (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (
     (g0 g : SegG) (wr' : Nat) (cl : List Claim) (n : Nat) : Prop :=
   ∀ alt : Option WalLay, (∀ la, alt = some la → ∀ g' ∈ la.segs, g'.ino ≠ g0.ino) →
     CrashOkA C Mr d lay alt cl n → CrashOkA C Mr d (tailLay lay pre g wr') alt cl n
+
+/-- **Any tail step whose new static relation is proved is a crash step** (`crashOkA_tailAny`). -/
+theorem tailCrashStep_any {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
+    {ents0 ents : Ents} {pre : List SegG} {g0 g : SegG} {wr' : Nat} {cl : List Claim} {n : Nat}
+    (habs0 : WalAbsD C Mr d lay ents0) (habs : WalAbsD C Mr d (tailLay lay pre g wr') ents)
+    (hZ : TailZeros lay) (hB : TailBound C Mr d lay) (hnd : (lay.segs.map (·.ino)).Nodup)
+    (hs : lay.segs = pre ++ [g0]) (hino : g.ino = g0.ino)
+    (hzf0 : ∀ z, g0.om.zf = some z → g0.bs.length ≤ z) (hzf : ∀ z, g.om.zf = some z → g.bs.length ≤ z) :
+    TailCrashStep C Mr d lay pre g0 g wr' cl n := by
+  intro alt halt hok
+  have hnd' : ((tailLay lay pre g wr').segs.map (·.ino)).Nodup := by
+    rw [hs] at hnd; simpa [tailLay, hino] using hnd
+  exact crashOkA_tailAny hC habs0 habs hZ hB hnd' hs rfl hino rfl rfl rfl rfl rfl hzf0 hzf
+    (fun la h g' hg' => by rw [hino]; exact halt la h g' hg') hok
 
 theorem crashOkW_tailA {C : WalCodec} {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
     {pre : List SegG} {g0 g : SegG} {wr' : Nat} {cl : List Claim} {n : Nat}
@@ -159,18 +174,30 @@ theorem dirKeysOk_tailA {C : WalCodec} {Mr : WalMarshal} {R : Roots} {jr : Ino}
 
 /-! ## The truncate at the write position -/
 
-/-- **The truncate's first step is a crash step** (`crashOkA_rzStart`), a window's least crash size at
-most the write position (`hlo`: the handle's, through `os.truncSup`'s `P`; W6 log, twenty-second
-session). -/
+/-- **The announced tail's known zeros are past its bytes** (the start's `TcZ`: `zf` at least the
+size; `announce` only raises it). -/
+theorem rzSeg_zf {g0 : SegG} {tr : Bool} {tg n : Nat} (hlen : g0.bs.length = g0.om.size)
+    (htcz : g0.om.TcZ) : ∀ z, (rzSeg g0 tr tg n).om.zf = some z → (rzSeg g0 tr tg n).bs.length ≤ z := by
+  intro z hz
+  rw [rzSeg_length, hlen]
+  simp only [rzSeg, rzMeta, OsMeta.announce, Option.map_eq_some_iff] at hz
+  obtain ⟨z0, hz0, rfl⟩ := hz
+  have := htcz.1 z0 hz0
+  split <;> omega
+
+/-- **The truncate's first step is a crash step**, decoded over the window's own candidates
+(`tailCrashStep_any`: the new layout's static relation `habs'`, W1-L; before, `crashOkA_rzStart` moved W1
+back to the exact tail through the resize stamps). -/
 theorem tailCrashStep_rzStart {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur}
-    {lay : WalLay} {ents : Ents} {cl : List Claim} {k : Nat} {pre : List SegG} {g0 : SegG} {n : Nat}
-    (habs : WalAbsD C Mr d lay ents) (hZ : TailZeros lay) (hB : TailBound C Mr d lay)
+    {lay : WalLay} {ents ents' : Ents} {cl : List Claim} {k : Nat} {pre : List SegG} {g0 : SegG} {n : Nat}
+    (habs : WalAbsD C Mr d lay ents)
+    (habs' : WalAbsD C Mr d (tailLay lay pre (rzSeg g0 true lay.wr n) lay.wr) ents')
+    (hZ : TailZeros lay) (hB : TailBound C Mr d lay)
     (hnd : (lay.segs.map (·.ino)).Nodup) (hs : lay.segs = pre ++ [g0])
-    (hn : 0 < n) (htcz : g0.om.TcZ) (hlo : ¬ SegExact g0 → g0.om.lo ≤ lay.wr) :
-    TailCrashStep C Mr d lay pre g0 (rzSeg g0 true lay.wr n) lay.wr cl k := by
-  intro alt halt hok
-  exact crashOkA_rzStart hC habs hZ hB hnd hs htcz.1 hn
-    (fun hx => ⟨hlo hx, htcz⟩) halt hok
+    (hlen : g0.bs.length = g0.om.size) (htcz : g0.om.TcZ) :
+    TailCrashStep C Mr d lay pre g0 (rzSeg g0 true lay.wr n) lay.wr cl k :=
+  tailCrashStep_any hC habs habs' hZ hB hnd hs rfl
+    (fun z hz => by rw [hlen]; exact htcz.1 z hz) (rzSeg_zf hlen htcz)
 
 /-- **The truncate's landing is a crash step** (`crashOkA_rzLand`), from the in-flight layout. -/
 theorem tailCrashStep_rzLand {C : WalCodec} {Mr : WalMarshal} {d : WalDur}

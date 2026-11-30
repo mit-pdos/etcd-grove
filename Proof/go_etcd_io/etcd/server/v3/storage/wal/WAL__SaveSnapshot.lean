@@ -195,7 +195,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.SaveSnapshot.wp_shared
   · rw [← hinc]; iexact Hopen
   imod walTail_append walCodec Mr R jr r w dir γ.inc h.γ
     ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG) (WalOpG.snap md al) sized
-    Q hfit' (snapOp_noMax md al hidx) $$ Hinv Hnc Htk Hv Hopen Hau Hstp with ⟨Hnc, Htk, Hv, Hopen, #Hlb, HQ, %hcp⟩
+    Q hfit' (snapOp_noMax md al hidx) h.ino m rfl rfl hmb.2.1.noRz
+    $$ Hinv Hnc Htk Hv Hopen Hm Hau Hstp with ⟨Hnc, Htk, Hv, Hopen, #Hlb, HQ, %hcp, Hm⟩
   ihave Hopen : walOpenWI (W := W) w dir h.inc $$ [Hopen]
   · rw [hinc]; iexact Hopen
   unfold tailVar

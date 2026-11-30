@@ -1,10 +1,12 @@
 ---
 upstream: none
-checked: 2026-11-28
+checked: 2026-11-30
 links:
   - hashicorp/raft#728 issue open: related (NewRaft's configuration scan on restart), a different bug
   - hashicorp/raft#741 issue open: related (appendEntries and the snapshot boundary), a different bug
   - hashicorp/raft#697 issue open, hashicorp/raft#721 issue open: related (installSnapshot keeping the log), different bugs
+  - hashicorp/raft#743 pr open, hashicorp/raft#757 pr open: related (#741's predecessor check at the snapshot boundary), not this bug's new-entry index
+  - hashicorp/raft#748 pr open: related, not this bug: the same state (last log index below the snapshot's) underflows `shouldSnapshot`
 blocks-proof: yes
 ---
 # raft: after a restart whose log ends below the snapshot, a delayed AppendEntries rolls the latest configuration back
@@ -80,3 +82,6 @@ set `lastLog` (and `setLastLog`) to the snapshot's last entry, as `installSnapsh
 (`examples/dsverify/hraft/api.go`). With it the test passes (3/3), and so do the other three R0 issue tests
 on the fork; the fork's own `go test .` passes.
 
+## Upstream draft
+
+The issue text to file, by Nickolai Zeldovich (2026-11-30, from https://es.csail.mit.edu/hashicorp-raft-issues/hraft-restart-empty-log-config-rollback.md), copied unchanged: [`hraft-restart-empty-log-config-rollback/upstream-issue.md`](hraft-restart-empty-log-config-rollback/upstream-issue.md). Its regression test, `TestRaft_InstallSnapshot_DelayedAppendEntries` in hashicorp/raft's own `raft_test.go`, is on branch `repro/hraft-restart-empty-log-config-rollback` of zeldovich/hashicorp-raft (head `6d2cef98eb26`). Not filed yet.

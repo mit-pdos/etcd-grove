@@ -12,12 +12,13 @@ import (
 // notes/axiom-review/eof-page.md, 2026-11-13).
 //
 // Decision: a crash leaves each byte one of its candidates, or zero if the byte
-// is at or past the smallest size the file had since its last successful sync
-// (OsFile.sizeLo). A byte below sizeLo was below the size throughout and is
-// never zeroed so; after a sync sizeLo is the size, so the stale candidate the
-// sync keeps past the size (the page cache's tail) is covered too.
+// is at or past one of its crash sizes (OsFile.crashSizes, which hold every
+// size it had since its last successful sync; so at or past the smallest of
+// them). A byte below all of them was below the size throughout and is never
+// zeroed so; after a sync the size is the one crash size, so the stale
+// candidate the sync keeps past the size (the page cache's tail) is covered too.
 //
-// Lean: Impl.lean: CrashFile (the disjunct f.sizeLo ≤ b ∧ img b = 0), the
+// Lean: Impl.lean: CrashFile (the disjunct (∃ s, f.crashSizes s ∧ s ≤ b) ∧ img b = 0), the
 // header's "Writeback zeroes the page holding the end past the size";
 // Bridge.lean: crash_byte; CrashFiles.lean: FileCrashedR; Tests.lean:
 // crash_wb_tail_zero.

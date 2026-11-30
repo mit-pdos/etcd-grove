@@ -32,7 +32,7 @@ abbrev github_com.hashicorp.raft.NewInmemStore.spec : Prop :=
   ThreadBoundLe GF (2 ^ 28) →
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ errLogNotFoundOk }}
     (App (Val (@! github_com.hashicorp.raft.NewInmemStore)) (Val #()))
-  {{ (i : Loc), RET #i; ∃ γs : InmemNames, isInmemStore γs i ∗ inmemLogs γs LogAbs.empty ∗
+  {{ (i : Loc), RET #i; ∃ γs : InmemNames, isInmemStore γs i ∗ inmemLogsLo γs LogAbs.empty (W64 0) ∗
       kvView γs ⟨∅, ∅⟩ }}
 
 end spec

@@ -1,6 +1,6 @@
 ---
 upstream: known
-checked: 2026-11-28
+checked: 2026-11-30
 links:
   - hashicorp/raft#728 issue open: this bug
   - hashicorp/raft#731 pr open: a fix (the configuration scan from the snapshot's index)

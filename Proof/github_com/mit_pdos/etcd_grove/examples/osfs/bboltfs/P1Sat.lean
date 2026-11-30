@@ -45,17 +45,17 @@ theorem p1_crash_exists [GooseExts] {st st' : OsState} (hok : CacheOk st)
 
 /-- **A file nothing changed since its last sync satisfies P1's clause at every crash**, whatever
 its bytes (a valid meta in another file of the roots' trees included), for a slot below its synced
-size: each byte has one candidate, stamped 0, and is below `sizeLo` (past it, writeback may zero
+size: each byte has one candidate, stamped 0, and is below every crash size (past one, writeback may zero
 it), so every crash image of the slot is the file's as of change 0. -/
 theorem p1_untouched (st : OsState) (i : Ino) (f f' : OsFile) (v : Nat → w8)
     (hone : ∀ b, f.cand b = [(v b, 0)]) (hc : CrashFile st i f f') :
-    ∀ j < 2, 4096 * j < f'.size → 4096 * j + 80 ≤ f.sizeLo →
+    ∀ j < 2, 4096 * j < f'.size → (∀ s, f.crashSizes s → 4096 * j + 80 ≤ s) →
       ∃ n, ∀ k < 64, f'.cache (4096 * j + 16 + k) = valAt (f.cand (4096 * j + 16 + k)) n := by
   intro j _ hsz hlo
   obtain ⟨sz, img, -, -, himg, rfl⟩ := hc
   refine ⟨0, fun k _ => ?_⟩
   obtain ⟨s, hs⟩ | ⟨h0, -⟩ := himg (4096 * j + 16 + k)
-  rotate_left; · omega
+  rotate_left; · obtain ⟨x, hx, hle⟩ := h0; have := hlo x hx; omega
   rw [hone] at hs ⊢
   simp only [List.mem_singleton, Prod.mk.injEq] at hs
   simp only [OsFile.ofDisk] at hsz ⊢

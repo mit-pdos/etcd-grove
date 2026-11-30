@@ -30,9 +30,9 @@ abbrev github_com.hashicorp.raft.InmemStore.StoreLog.spec : Prop :=
   ∀ (γs : InmemNames) (i : Loc) (p : Loc) (first : Nat) (e : Entry),
   ⊢ ∀ Φ : val → IProp GF,
     iprop(isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isInmemStore γs i ∗
-      ⌜first < 2 ^ 64⌝ ∗ logPtr p first e) -∗
-    (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A, inmemLogs γs A ∗
-      (inmemLogs γs (A.store first [e]) ={∅,⊤ \ ↑storeN}=∗ Φ #interface.nil)) -∗
+      ⌜first < 2 ^ 64 ∧ 1 ≤ first⌝ ∗ logPtr p first e) -∗
+    (|NC={⊤ \ ↑storeN,∅}=> ▷ ∃ A lo, inmemLogsLo γs A lo ∗
+      (inmemLogsLo γs (A.store first [e]) (loStore lo first [e]) ={∅,⊤ \ ↑storeN}=∗ Φ #interface.nil)) -∗
     WP (App (Val (i @!! go.GoType.PointerType InmemStore.ty @!! go!"StoreLog")) (Val #p))
       {{ Φ }}
 

@@ -269,29 +269,35 @@ def TailLast (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (g : S
 /-- **The shape of a candidate `q` of byte `b` of the last segment, at or past the write position,
 in a resize window** (I3b; `TailWin`, W6 log, seventeenth session): the byte under the stream as of
 the generation's start (`old`'s, stamp 0; zero past `old`), a known resize's zero (its stamp among
-`rz`), or the stream's byte, stamped by a write (inside the stream). -/
+`rz`, W1-K: where the stream's byte is zero, the resize's zeros lying past the stream), or the stream's
+byte, stamped by a write (inside the stream). -/
 def WinShape (S old : List w8) (rz : List Nat) (b : Nat) (q : w8 × Nat) : Prop :=
-  q = (old.getD b 0, 0) ∨ (q.1 = 0 ∧ q.2 ∈ rz) ∨ (b < S.length ∧ q.1 = S.getD b 0 ∧ 0 < q.2)
+  q = (old.getD b 0, 0) ∨ (q.1 = 0 ∧ q.2 ∈ rz ∧ S.getD b 0 = 0) ∨
+    (b < S.length ∧ q.1 = S.getD b 0 ∧ 0 < q.2)
 
 theorem WinShape.mono_rz {S old : List w8} {rz rz' : List Nat} {b : Nat} {q : w8 × Nat}
     (h : WinShape S old rz b q) (hrz : ∀ s ∈ rz, s ∈ rz') : WinShape S old rz' b q := by
   rcases h with h | ⟨h1, h2⟩ | h
   · exact .inl h
-  · exact .inr (.inl ⟨h1, hrz _ h2⟩)
+  · exact .inr (.inl ⟨h1, hrz _ h2.1, h2.2⟩)
   · exact .inr (.inr h)
 
-/-- The stream grows (`Save`'s commit): a candidate keeps its shape. -/
+/-- The stream grows (`Save`'s commit): a candidate keeps its shape, inside the stream or with no
+resize's zero known (`rz = []`, the commit's). -/
 theorem WinShape.snoc {S X old : List w8} {rz : List Nat} {b : Nat} {q : w8 × Nat}
-    (h : WinShape S old rz b q) : WinShape (S ++ X) old rz b q := by
-  rcases h with h | h | ⟨h1, h2, h3⟩
+    (h : WinShape S old rz b q) (hb : b < S.length ∨ rz = []) : WinShape (S ++ X) old rz b q := by
+  rcases h with h | ⟨h1, h2, h3⟩ | ⟨h1, h2, h3⟩
   · exact .inl h
-  · exact .inr (.inl h)
+  · rcases hb with hb | hb
+    · refine .inr (.inl ⟨h1, h2, ?_⟩)
+      rw [List.getD_eq_getElem?_getD, List.getElem?_append_left hb, ← List.getD_eq_getElem?_getD, h3]
+    · subst hb; cases h2
   · refine .inr (.inr ⟨by simp; omega, ?_, h3⟩)
     rw [h2, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left h1]
 
-/-- A known resize's zero has the shape. -/
-theorem winShape_rz {S old : List w8} {rz : List Nat} {b n : Nat} (h : n ∈ rz) :
-    WinShape S old rz b ((0 : w8), n) := .inr (.inl ⟨rfl, h⟩)
+/-- A known resize's zero has the shape, where the stream's byte is zero. -/
+theorem winShape_rz {S old : List w8} {rz : List Nat} {b n : Nat} (h : n ∈ rz) (hS : S.getD b 0 = 0) :
+    WinShape S old rz b ((0 : w8), n) := .inr (.inl ⟨rfl, h, hS⟩)
 
 /-- **The candidates of the last segment `g` past the write position `wr`, in a window** (`TailWin`'s
 last conjunct): every byte `g.om` may leave past its bytes is known (`segBytesX g` reaches `hi`), and
@@ -301,9 +307,11 @@ def WinCands (S old : List w8) (wr : Nat) (g : SegG) : Prop :=
   ∀ b, wr ≤ b → b < (segBytesX g).length →
     ∀ q ∈ ((segBytesX g).getD b (0, [])).2, WinShape S old g.om.rz b q
 
-theorem WinCands.snoc {S X old : List w8} {wr : Nat} {g : SegG} (h : WinCands S old wr g) :
-    WinCands (S ++ X) old wr g :=
-  ⟨h.1, fun b hb1 hb2 q hq => (h.2 b hb1 hb2 q hq).snoc⟩
+/-- The stream grows (`Save`'s commit) over a tail with no resize since the last sync (`g.om.rz = []`,
+the handle's `NoRzW` at the commit: `walTail_append`): `WinShape`'s resize case is void. -/
+theorem WinCands.snoc {S X old : List w8} {wr : Nat} {g : SegG} (h : WinCands S old wr g)
+    (hrz : g.om.rz = []) : WinCands (S ++ X) old wr g :=
+  ⟨h.1, fun b hb1 hb2 q hq => (h.2 b hb1 hb2 q hq).snoc (.inr hrz)⟩
 
 /-- **The last segment `g` in a resize window** (I3b; `WalAbsD.last`): `TailLast`'s `ByteOk` below the
 least crash size `lo` only (W6 log, twenty-fourth session: was below `wr`; a write past the size from an
@@ -427,7 +435,7 @@ theorem WinW.mono_rz {S old : List w8} {rz rz' : List Nat} {b : Nat} {x : ByteG}
 /-- The stream grows (`Save`'s commit): a byte inside the stream keeps `WinW`. -/
 theorem WinW.snoc {S X old : List w8} {rz : List Nat} {b : Nat} {x : ByteG}
     (h : WinW S old rz b x) (hb : b < S.length) : WinW (S ++ X) old rz b x := by
-  refine ⟨?_, fun q hq => (h.2 q hq).snoc⟩
+  refine ⟨?_, fun q hq => (h.2 q hq).snoc (.inl hb)⟩
   rw [h.1, List.getD_eq_getElem?_getD, List.getD_eq_getElem?_getD, List.getElem?_append_left hb]
 
 /-- **The bytes of the last segment written in a resize window** (`WinLast`; W6 log, twenty-fourth
@@ -750,65 +758,26 @@ theorem segExact_metas {g : SegG} {lay : WalLay} (h : SegExact g) :
 /-! ## W1 over the ghost candidates -/
 
 /-- The ghost form of `AsOfOne`: the image bytes `img` of `[o, o + len)` against the bytes `bs`'
-candidates, `rz` resizes of the file known. -/
-def AsOfOneG (bs : List ByteG) (rz : List Nat) (img : List w8) (o len : Nat) : Prop :=
-  AsOfW (fun b => (bs.getD b (0, [])).2) rz (fun b => img.getD b 0) o len
+candidates. -/
+def AsOfOneG (bs : List ByteG) (img : List w8) (o len : Nat) : Prop :=
+  AsOfW (fun b => (bs.getD b (0, [])).2) (fun b => img.getD b 0) o len
 
 /-- **W1 over a crashed WAL directory**, from the ghost candidates: its `.wal` files `js` (in name
 order), their images `img`, read from any of them on with a fresh reader; a file that is a segment
 the invariant knows (`bsOf i = some bs`) has every accepted frame whose core lies in `bs` (`wal-tc3`;
 was: the whole image no longer than `bs`) as of one change of `bs`' candidates. (The image may be longer
 than the bytes the invariant knows in a resize window, I3b: a frame past them is the state's, which the
-ghost state does not see.) `rzOf i`: stamps known to be resizes of the file `i` (`OsFile.rzs`;
-`CrashOk` passes those the layout's `OsMeta` halves know, `segRzOf`, `wal-tc5`). -/
-def W1G (C : WalCodec) (js : List Ino) (img : Ino → List w8) (bsOf : Ino → Option (List ByteG))
-    (rzOf : Ino → List Nat) : Prop :=
+ghost state does not see.) -/
+def W1G (C : WalCodec) (js : List Ino) (img : Ino → List w8) (bsOf : Ino → Option (List ByteG)) :
+    Prop :=
   ∀ k, ∀ p ∈ acceptsFiles C ((js.drop k).map img) 0#32, ∀ i bs, (js.drop k)[p.1]? = some i →
     bsOf i = some bs → p.2 + frameCore (img i) p.2 ≤ bs.length →
-      AsOfOneG bs (rzOf i) (img i) p.2 (frameCore (img i) p.2)
+      AsOfOneG bs (img i) p.2 (frameCore (img i) p.2)
 
 /-- The ghost bytes of the segment of inode `i`, if it is one of the layout's, with the candidates
 its `OsMeta` knows past them (`segBytesX`). -/
 def segBytesOf (lay : WalLay) (i : Ino) : Option (List ByteG) :=
   (lay.segs.find? (fun g => decide (g.ino = i))).map segBytesX
-
-/-- The resize stamps the layout's `OsMeta` half of the segment of inode `i` knows (`OsMeta.rz`),
-if it is one of the layout's. -/
-def segRzOf (lay : WalLay) (i : Ino) : List Nat :=
-  ((lay.segs.find? (fun g => decide (g.ino = i))).map (·.om.rz)).getD []
-
-theorem segRzOf_mem {lay : WalLay} {i : Ino} {s : Nat} (h : s ∈ segRzOf lay i) :
-    ∃ g ∈ lay.segs, g.ino = i ∧ s ∈ g.om.rz := by
-  unfold segRzOf at h
-  cases hf : lay.segs.find? (fun g => decide (g.ino = i)) with
-  | none => simp [hf] at h
-  | some g =>
-    simp only [hf, Option.map_some, Option.getD_some] at h
-    exact ⟨g, List.mem_of_find?_eq_some hf, by simpa using List.find?_some hf, h⟩
-
-/-- `W1G` knowing fewer resize stamps is weaker. -/
-theorem W1G.mono_rz {C : WalCodec} {js : List Ino} {img : Ino → List w8}
-    {bsOf : Ino → Option (List ByteG)} {rzOf rzOf' : Ino → List Nat}
-    (h : W1G C js img bsOf rzOf) (hrz : ∀ i, ∀ s ∈ rzOf' i, s ∈ rzOf i) :
-    W1G C js img bsOf rzOf' := fun k p hp i bs hi hbs hsz =>
-  AsOfW.congr (fun _ _ _ => rfl) (fun _ _ _ => rfl) (hrz i) (h k p hp i bs hi hbs hsz)
-
-/-- `W1G` with the stamps the layout knows, weakened to none. -/
-theorem W1G.weak_rz {C : WalCodec} {js : List Ino} {img : Ino → List w8}
-    {bsOf : Ino → Option (List ByteG)} {rzOf : Ino → List Nat}
-    (h : W1G C js img bsOf rzOf) : W1G C js img bsOf (fun _ => []) :=
-  h.mono_rz (fun _ _ hs => by cases hs)
-
-/-- A prefix of the segments knows only stamps the whole knows. -/
-theorem segRzOf_prefix {lay lay' : WalLay} (h : lay.segs <+: lay'.segs) (i : Ino) :
-    ∀ s ∈ segRzOf lay i, s ∈ segRzOf lay' i := by
-  obtain ⟨r, hr⟩ := h
-  intro s hs
-  unfold segRzOf at hs ⊢
-  rw [← hr, List.find?_append]
-  cases hf : lay.segs.find? (fun g => decide (g.ino = i)) with
-  | none => simp [hf] at hs
-  | some g => simpa [hf] using hs
 
 /-- The image of a file a crash left (empty if none). -/
 def imgOf (fo : Option Fs.OsFile) : List w8 := (fo.map Fs.OsFile.contents).getD []
@@ -836,15 +805,14 @@ theorem contents_getD (f : Fs.OsFile) (b : Nat) (hb : b < f.size) : f.contents.g
 crashed tree is the state's, each segment's image no larger than its bytes the invariant knows, its
 candidates in the old state the ghost ones. -/
 theorem w1G_of_W1 (C : WalCodec) (st st' : Fs.OsState) (m' : Tree) (lay : WalLay)
-    (rzOf : Ino → List Nat) (hw1 : W1 C st st') (htree : st'.fs.treeDur = m')
+    (hw1 : W1 C st st') (htree : st'.fs.treeDur = m')
     (hsegs : ∀ g ∈ lay.segs,
       ∃ f, st.fs.files !! g.ino = some f ∧
-        (∀ b (y : ByteG), (segBytesX g)[b]? = some y → f.cand b = y.2) ∧
-        ∀ s ∈ rzOf g.ino, s ∈ f.rzs) :
-    W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (st'.fs.files !! i)) (segBytesOf lay) rzOf := by
+        ∀ b (y : ByteG), (segBytesX g)[b]? = some y → f.cand b = y.2) :
+    W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (st'.fs.files !! i)) (segBytesOf lay) := by
   intro k p hp i bs hi hbs hsz
   obtain ⟨g, hg, rfl, rfl⟩ := segBytesOf_some hbs
-  obtain ⟨f, hf, hcand, hrz⟩ := hsegs g hg
+  obtain ⟨f, hf, hcand⟩ := hsegs g hg
   obtain ⟨x, hx, hb⟩ := acceptsFiles_bound C _ _ p hp
   rw [List.getElem?_map, hi] at hx
   simp only [Option.map_some, Option.some.injEq] at hx
@@ -881,7 +849,7 @@ theorem w1G_of_W1 (C : WalCodec) (st st' : Fs.OsState) (m' : Tree) (lay : WalLay
         rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hbl]
         exact (hcand b _ (List.getElem?_eq_getElem hbl)).symm
       exact AsOfW.congr (fun b hb1 hb2 => (hbyte b hb1 hb2).2.symm)
-        (fun b hb1 hb2 => (hbyte b hb1 hb2).1.symm) hrz h1
+        (fun b hb1 hb2 => (hbyte b hb1 hb2).1.symm) h1
 
 /-! ## The layout as of the last directory sync (unit `locks`, session 7) -/
 
@@ -969,14 +937,14 @@ def CrashTo (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (m' : T
 (`RegionCrashed` of the claims `cl` with the commit bound `n`) and every image of each segment its
 halves allow (`FileCrashedR`), there if the crashed tree lists it among the WAL directory's `.wal`
 files (a weaker premise than its being named anywhere: so the condition carries across a change of
-any other name, `Create`'s drop of `nm.tmp`), on which W1 holds (`W1G`, with the resize stamps the layout's `OsMeta` halves know: `segRzOf`),
+any other name, `Create`'s drop of `nm.tmp`), on which W1 holds (`W1G`),
 `CrashTo`. -/
 def CrashOk (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) (cl : List Claim)
     (n : Nat) : Prop :=
   ∀ (m' : Tree) (fo : Ino → Option Fs.OsFile), RegionCrashed cl n m' →
     (∀ g ∈ lay.segs, FileCrashedR g.om [(0, DFrac.own (1 : Qp).half, g.bs)] (fo g.ino)) →
     (∀ g ∈ lay.segs, g.ino ∈ walInos (entsOf m' lay.j) → (fo g.ino).isSome) →
-    W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay) (segRzOf lay) →
+    W1G C (walInos (entsOf m' lay.j)) (fun i => imgOf (fo i)) (segBytesOf lay) →
     CrashTo C Mr d lay m' fo
 
 end abs

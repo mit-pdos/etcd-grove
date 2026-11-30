@@ -1,6 +1,6 @@
 ---
 upstream: none
-checked: 2026-11-27
+checked: 2026-11-30
 links:
   - hashicorp/raft#725 issue open: related, not this bug: non-voters' responses counted (this one is the leader's own vote)
   - hashicorp/raft#740 pr open: #725's fix; it does not change the leader's own vote
@@ -42,3 +42,7 @@ commits.
 
 yes: the verification fork counts the leader's vote only if it is a voter of its latest
 configuration (fork `4bb3955`, `examples/dsverify/hraft/raft.go`'s `verifyLeader`).
+
+## Upstream draft
+
+The issue text to file, by Nickolai Zeldovich (2026-11-30, from https://es.csail.mit.edu/hashicorp-raft-issues/hraft-verifyleader-removed-leader-self-vote.md), copied unchanged: [`hraft-verifyleader-removed-leader-self-vote/upstream-issue.md`](hraft-verifyleader-removed-leader-self-vote/upstream-issue.md). Its regression test, `TestRaft_VerifyLeader_RemovedLeader` in hashicorp/raft's own `raft_test.go`, is on branch `repro/hraft-verifyleader-removed-leader-self-vote` of zeldovich/hashicorp-raft (head `91cb82f61974`). Not filed yet.

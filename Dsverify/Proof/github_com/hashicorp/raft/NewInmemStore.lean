@@ -41,9 +41,9 @@ theorem github_com.hashicorp.raft.NewInmemStore.wp_proof :
   iStructNamed Hs
   let c0 : Conc := { L := LogAbs.empty, lo := W64 0, st := ⟨∅, ∅⟩, mlog := ml, mkv := mk, mint := mki, lm := ∅, kvm := ∅ }
   imod ghostVar_alloc c0 with ⟨%γc, Hgc⟩
-  imod ghostVar_alloc (LogAbs.empty) with ⟨%γl, Hgl⟩
+  imod ghostVar_alloc ((LogAbs.empty, W64 0) : LogAbs × w64) with ⟨%γl, Hgl⟩
   imod ghostVar_alloc (⟨∅, ∅⟩ : StableAbs) with ⟨%γk, Hgk⟩
-  icases (ghostVar_split_half γl 1 LogAbs.empty).mp $$ Hgl with ⟨Hgl, Hgl'⟩
+  icases (ghostVar_split_half γl 1 ((LogAbs.empty, W64 0) : LogAbs × w64)).mp $$ Hgl with ⟨Hgl, Hgl'⟩
   icases (ghostVar_split_half γk 1 (⟨∅, ∅⟩ : StableAbs)).mp $$ Hgk with ⟨Hgk, Hgk'⟩
   let γs : InmemNames := ⟨γc, γl, γk⟩
   ihave HP1 : (▷ storeInv γs s 1 : IProp GF) $$ [lowIndex highIndex logs kv kvInt Hml Hmk Hmki Hgc Hgl Hgk]
@@ -66,7 +66,7 @@ theorem github_com.hashicorp.raft.NewInmemStore.wp_proof :
   imodintro
   iapply HΦ
   iexists γs
-  unfold isInmemStore inmemPool inmemLogs kvView
+  unfold isInmemStore inmemPool inmemLogsLo kvView
   iframe
   iframe #
   iexists γp

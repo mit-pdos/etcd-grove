@@ -164,7 +164,7 @@ theorem github_com.hashicorp.raft.Raft.appendConfigurationEntry.wp_proof
     have hadj : adjV (cfgOfC γ.cv s.log) (γ.cv e.data) := by
       rw [hcur, he.2.2, Hcv, cfgDec_encode _ _ Hss'.1]; exact Hss'.2
     iintro ⟨#HI, #Hd, Hsrv, Hpw, Hst, #Hl, Hrc, -, ⟨Hcc, #Hcm⟩, Hro⟩
-    ihave H := storeLogs_cfg_win γ rc i s e k p D g' ⟨he.1, he.2.1, hcv', hadj, Hk, Hrq.2.2.2.2⟩ hg'
+    ihave H := storeLogs_cfg_win γ rc i s e k p D g' ⟨he.1, he.2.1, hcv', hadj, Hk, Hrq.2.2.2.2⟩ hg' rfl
       iprop(srvV rc { s with log := s.log ++ [e] } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc D g' ∗
         ([∗list] j ↦ e' ∈ [e], llogIdx γ s.term (s.log.length + 1 + j) e') ∗
         ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ ghostVar rc.dur.role (1 : Qp).half stLeader)

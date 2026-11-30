@@ -268,7 +268,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.Save.wp_proof
         exact List.eq_nil_of_length_eq_zero (by omega)
       subst hes
       simpa [saveHS] using h0)
-    (saveOp_noMax hs es hidx) γ.inc hinc TailMetaW $$ Harea Hnc Hh Hau Hst with ⟨Hnc, Hh, #Hlb, HQ, %hcp⟩
+    (saveOp_noMax hs es hidx) γ.inc hinc TailMetaW (fun _ _ h => h.noRz)
+    $$ Harea Hnc Hh Hau Hst with ⟨Hnc, Hh, #Hlb, HQ, %hcp⟩
   imodintro
   iframe Hnc
   icases HQ with ⟨%dq, HQ, %hdq⟩

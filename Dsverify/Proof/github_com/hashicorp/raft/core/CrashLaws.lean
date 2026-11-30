@@ -1809,7 +1809,7 @@ theorem logOk_fstore (fx : Bool) (A : LogAbs) (L ents : RLog) (lo prev j k : Nat
 view lent. -/
 theorem winRes_make (s : SState) (p : Pend) (D : StableAbs) (g : w64) (st : w32)
     (h : pendPre γ i s p ∧ winPure s D g p) (hp0 : pendDp p = none)
-    (hrole : ∀ t, p = .term (.set t) → s.term < t → st = stFollower) :
+    (hrole : winRoleOk s p st) :
     ghostVar rc.dur.pw 1 (none : Option Pend) ∗ srvV rc s ∗ stVS rc D g ∗ pendHyps γ i s p ∗
       pendAnn rc.hk i s p ∗ ghostVar rc.dur.role (1 : Qp).half st ∗ winElect γ rc i s p ∗
       winFlight rc.hk i s p ⊢
@@ -1948,7 +1948,8 @@ section commits
 /-- (R2) **The leader's appends** (no-ops, barriers, commands) at `StoreLogs`' commit
 (`leaderAppendCmd_upd`), at `first = |s.log| + 1`, the staged index durable. -/
 theorem storeLogs_app_win {st : w32} (s : SState) (es : RLog) (D : StableAbs) (g : w64)
-    (hpre : pendPre γ i s (.app es)) (hg : uint.nat g ≤ s.dur.1) (hlen : es.length ≤ 65) (Ψ : IProp GF) :
+    (hpre : pendPre γ i s (.app es)) (hg : uint.nat g ≤ s.dur.1) (hlen : es.length ≤ 65) (hst : st = stLeader)
+    (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗ pendHyps γ i s (.app es) -∗
       ghostVar rc.dur.role (1 : Qp).half st -∗
       (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ es } -∗ stVS rc D g -∗
@@ -1961,7 +1962,7 @@ theorem storeLogs_app_win {st : w32} (s : SState) (es : RLog) (D : StableAbs) (g
   ihave #Ha := pendAnn_true rc.hk i s (.app es) ⟨by simp, by simp⟩
   ihave #We := winElect_other γ rc i s (.app es) (by simp)
   ihave Wf := winFlight_true rc.hk i s (.app es) ⟨by simp, by simp⟩
-  imod (winRes_make γ rc i s (.app es) D g st ⟨hpre, hg, hlen⟩ rfl (by simp)) $$ [Hpw Hv Hst Hh Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.app es) D g st ⟨hpre, hg, hlen⟩ rfl hst) $$ [Hpw Hv Hst Hh Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
   isplitl [HW]
@@ -2041,7 +2042,7 @@ theorem storeLogs_app_win {st : w32} (s : SState) (es : RLog) (D : StableAbs) (g
 
 /-- (R2) **The leader's configuration entry** at `StoreLogs`' commit (`leaderAppendCfg_upd`). -/
 theorem storeLogs_cfg_win {st : w32} (s : SState) (e : Entry) (k p : Nat) (D : StableAbs) (g : w64)
-    (hpre : pendPre γ i s (.cfg e k p)) (hg : uint.nat g ≤ s.dur.1) (Ψ : IProp GF) :
+    (hpre : pendPre γ i s (.cfg e k p)) (hg : uint.nat g ≤ s.dur.1) (hst : st = stLeader) (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗ pendHyps γ i s (.cfg e k p) -∗
       ghostVar rc.dur.role (1 : Qp).half st -∗
       (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ [e] } -∗ stVS rc D g -∗
@@ -2055,7 +2056,7 @@ theorem storeLogs_cfg_win {st : w32} (s : SState) (e : Entry) (k p : Nat) (D : S
   ihave #Ha := pendAnn_true rc.hk i s (.cfg e k p) ⟨by simp, by simp⟩
   ihave #We := winElect_other γ rc i s (.cfg e k p) (by simp)
   ihave Wf := winFlight_true rc.hk i s (.cfg e k p) ⟨by simp, by simp⟩
-  imod (winRes_make γ rc i s (.cfg e k p) D g st ⟨hpre, hg⟩ rfl (by simp)) $$ [Hpw Hv Hst Hh Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.cfg e k p) D g st ⟨hpre, hg⟩ rfl hst) $$ [Hpw Hv Hst Hh Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
   isplitl [HW]
@@ -2142,7 +2143,7 @@ theorem storeLogs_fstore_win_k {st : w32} (s : SState) (prev pt : Nat) (ents : R
     (hpre : pendPre γ i s (.fstore prev pt ents lci j lc snd))
     (hk : k = j) (hjl : j < ents.length)
     (hg : (lc = none → uint.nat g ≤ s.dur.1) ∧ (∀ v, lc = some v → uint.nat g ≤ Min.min lci v))
-    (Ψ : IProp GF) :
+    (hst : st ≠ stLeader) (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗
       pendHyps γ i s (.fstore prev pt ents lci j lc snd) -∗
       ghostVar rc.dur.role (1 : Qp).half st -∗ rc.hk.net.flight i (.ae snd s.term prev pt ents lci) -∗
@@ -2159,7 +2160,7 @@ theorem storeLogs_fstore_win_k {st : w32} (s : SState) (prev pt : Nat) (ents : R
   ihave #We := winElect_other γ rc i s (.fstore prev pt ents lci j lc snd) (by simp)
   ihave Hfl : winFlight rc.hk i s (.fstore prev pt ents lci j lc snd) $$ [Hfl]
   · dsimp only [winFlight]; iexact Hfl
-  imod (winRes_make γ rc i s (.fstore prev pt ents lci j lc snd) D g st ⟨hpre, hg⟩ rfl (by simp)) $$ [Hpw Hv Hst Hh Ha Hro Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.fstore prev pt ents lci j lc snd) D g st ⟨hpre, hg⟩ rfl hst) $$ [Hpw Hv Hst Hh Ha Hro Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe; iframe #
   imodintro
   isplitl [HW]
@@ -2297,7 +2298,7 @@ theorem storeLogs_fstore_win {st : w32} (s : SState) (prev pt : Nat) (ents : RLo
     (lc : Option Nat) (snd : SID) (D : StableAbs) (g : w64)
     (hpre : pendPre γ i s (.fstore prev pt ents lci j lc snd)) (hjl : j < ents.length)
     (hg : (lc = none → uint.nat g ≤ s.dur.1) ∧ (∀ v, lc = some v → uint.nat g ≤ Min.min lci v))
-    (Ψ : IProp GF) :
+    (hst : st ≠ stLeader) (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗
       pendHyps γ i s (.fstore prev pt ents lci j lc snd) -∗
       ghostVar rc.dur.role (1 : Qp).half st -∗ rc.hk.net.flight i (.ae snd s.term prev pt ents lci) -∗
@@ -2309,12 +2310,13 @@ theorem storeLogs_fstore_win {st : w32} (s : SState) (prev pt : Nat) (ents : RLo
       (logWin γ rc i (.store (prev + j + 1) (ents.drop j)) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs,
         rc.ownL A ∗ (rc.ownL (A.store (prev + j + 1) (ents.drop j)) ∗ rc.hk.img.ar i (.store (prev + j + 1) (ents.drop j))
           ={∅, ⊤ \ ↑storeN}=∗ rc.hk.img.cl i (.store (prev + j + 1) (ents.drop j)) ∗ Ψ))) :=
-  storeLogs_fstore_win_k γ rc i s prev pt ents lci j j lc snd D g hpre rfl hjl hg Ψ
+  storeLogs_fstore_win_k γ rc i s prev pt ents lci j j lc snd D g hpre rfl hjl hg hst Ψ
 
 /-- (R2) **The follower's truncation** at `DeleteRange(prev + 1 + j, |s.log|)`'s commit
 (`truncate_upd`). -/
 theorem deleteRange_trunc_win {st : w32} (s : SState) (prev pt : Nat) (ents : RLog) (lci j : Nat)
-    (snd : SID) (D : StableAbs) (g : w64) (hpre : pendPre γ i s (.trunc prev pt ents lci j snd)) (Ψ : IProp GF) :
+    (snd : SID) (D : StableAbs) (g : w64) (hpre : pendPre γ i s (.trunc prev pt ents lci j snd))
+    (hst : st ≠ stLeader) (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗
       pendHyps γ i s (.trunc prev pt ents lci j snd) -∗
       ghostVar rc.dur.role (1 : Qp).half st -∗ rc.hk.net.flight i (.ae snd s.term prev pt ents lci) -∗
@@ -2332,7 +2334,7 @@ theorem deleteRange_trunc_win {st : w32} (s : SState) (prev pt : Nat) (ents : RL
   ihave #We := winElect_other γ rc i s (.trunc prev pt ents lci j snd) (by simp)
   ihave Hfl : winFlight rc.hk i s (.trunc prev pt ents lci j snd) $$ [Hfl]
   · dsimp only [winFlight]; iexact Hfl
-  imod (winRes_make γ rc i s (.trunc prev pt ents lci j snd) D g st ⟨hpre, trivial⟩ rfl (by simp)) $$ [Hpw Hv Hst Ha Hro Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.trunc prev pt ents lci j snd) D g st ⟨hpre, trivial⟩ rfl hst) $$ [Hpw Hv Hst Ha Hro Hfl] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iframe #
   imodintro
   isplitl [HW]
@@ -2559,7 +2561,8 @@ theorem deleteRange_discard_win (s : SState) (d : DiscPend) (D : StableAbs) (g :
 recorded pending (`tp`, its `tpRes` moved into the crash state), fired at the atomic store
 (`setTerm_R`/`electTerm_R`). `tv` the written value: `t` (`.set t`) or `s.term + 1` (`.elect`). -/
 theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D : StableAbs) (g : w64)
-    (ht : (tp = .set tv ∧ s.term ≤ tv ∧ (s.term < tv → st = stFollower)) ∨ (tp = .elect ∧ tv = s.term + 1))
+    (ht : (tp = .set tv ∧ s.term ≤ tv ∧ (s.term < tv → st = stFollower)) ∨
+      (tp = .elect ∧ tv = s.term + 1 ∧ st = stCandidate))
     (h64 : tv < 2 ^ 64)
     (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗ tpRes γ (some tp) -∗
@@ -2579,19 +2582,17 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
     rcases ht with ⟨rfl, h, -⟩ | ⟨rfl, _⟩
     · exact h
     · trivial
-  have hrole : ∀ t, Pend.term tp = .term (.set t) → s.term < t → st = stFollower := by
-    intro t hp hlt
-    cases hp
-    rcases ht with ⟨h1, -, h3⟩ | ⟨h1, -⟩
-    · cases h1; exact h3 hlt
-    · cases h1
+  have hrole : winRoleOk s (.term tp) st := by
+    rcases ht with ⟨h1, -, h3⟩ | ⟨h1, -, h3⟩
+    · subst h1; exact h3
+    · subst h1; exact h3
   ihave Wf := winFlight_true rc.hk i s (.term tp) ⟨by simp, by simp⟩
   imod (winRes_make γ rc i s (.term tp) D g st ⟨hpre, trivial⟩ rfl hrole) $$ [Hpw Hv Hst Htp Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iframe #
   imodintro
   isplitl [HW]
   · iunfold stWin; ileft; iexists s, (Pend.term tp); iframe HW; ipureintro
-    rcases ht with ⟨rfl, _⟩ | ⟨rfl, rfl⟩ <;> rfl
+    rcases ht with ⟨rfl, _⟩ | ⟨rfl, rfl, -⟩ <;> rfl
   iintro HW
   iunfold stWin at HW
   icases HW with (⟨%s', %p', %hok, HW⟩ | ⟨%vb, %s0, %hop, -⟩ | ⟨%kb, %v, %D', %g', %hop, Hq3, Hpw3⟩)
@@ -2631,7 +2632,7 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
     with ⟨%mc, Hqc, Hicl⟩
   · iframe #; iframe
   have hu : s'.term ≤ uint.nat (W64 tv) := by
-    rw [htv]; rcases ht with ⟨_, h, _⟩ | ⟨_, h⟩ <;> omega
+    rw [htv]; rcases ht with ⟨_, h, _⟩ | ⟨_, h, -⟩ <;> omega
   imod (gprot.imgSet_upd γ _ (img_masks rc.hk.img).2 i s' m mc (uint.nat (W64 tv)) m.sc hu) $$ [HI Ho Hq Hqc]
     with ⟨Ho, Hq, Hqc, %hmc⟩
   · iframe #; try iframe
@@ -2667,7 +2668,7 @@ theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D
     · unfold termDurOk
       rw [gprot.lookup_ins, if_pos rfl]
       simp only [Option.getD_some]
-      rcases ht with ⟨rfl, h, -⟩ | ⟨rfl, rfl⟩
+      rcases ht with ⟨rfl, h, -⟩ | ⟨rfl, rfl, -⟩
       · exact Or.inr (Or.inl ⟨_, rfl, htv, h⟩)
       · exact Or.inr (Or.inr ⟨rfl, htv⟩)
   isplitl []
@@ -2807,7 +2808,7 @@ theorem setUint64_vote_win {st : w32} (s : SState) (c : SID) (li lt : Nat) (D : 
   iintro #HI #Hd Hpw Hv Hst Hcand Ha Hro Hk
   ihave #We := winElect_other γ rc i s (.vote c li lt) (by simp)
   ihave Wf := winFlight_true rc.hk i s (.vote c li lt) ⟨by simp, by simp⟩
-  imod (winRes_make γ rc i s (.vote c li lt) D g st ⟨hpre, hc⟩ rfl (by simp)) $$ [Hpw Hv Hst Hcand Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
+  imod (winRes_make γ rc i s (.vote c li lt) D g st ⟨hpre, hc⟩ rfl trivial) $$ [Hpw Hv Hst Hcand Ha Hro Wf] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iframe #
   imodintro
   isplitl [HW]

@@ -1467,14 +1467,26 @@ While it is lent, the role is `st` (only the main goroutine changes it, `setStat
 `Raft.State()` returns `st` exactly (`Raft.State.spec`'s first form). -/
 def roleW (rc : RCtx GF) (st : w32) : IProp GF := ghostVar rc.dur.role (1 : Qp).half.half st
 
+/-- (#68 H2b, helper rl) **The role a write of the step `p` is made in** (at the state `s`): the term adopted from a
+message (`.term (.set t)` past `s.term`) as a follower (every such write follows raft's `setState(Follower)`; the
+binding's `AdoptTerm` makes the checker's role follower); an election's term write as a candidate (`electSelf`,
+after `runCandidate`'s `setState(Candidate)`); a leader's appends (`.app`, `.cfg`: `dispatchLogs`,
+`appendConfigurationEntry`) as the leader; a follower's append or truncation (`.fstore`, `.trunc`: `appendEntries`,
+after its step-down check) not as the leader. -/
+def winRoleOk (s : SState) : Pend → w32 → Prop
+  | .term (.set t), st => s.term < t → st = stFollower
+  | .term .elect, st => st = stCandidate
+  | .app _, st => st = stLeader
+  | .cfg _ _ _, st => st = stLeader
+  | .fstore _ _ _ _ _ _ _, st => st ≠ stLeader
+  | .trunc _ _ _ _ _ _, st => st ≠ stLeader
+  | _, _ => True
+
 /-- (#68 H2 R6) **The role in the window of the step `p`**: a quarter of it (`roleW`), held by the window until the
 write's commit point; for a discard (an install's, or `NewRaft`'s fix 2 at the boot, before the role exists) maybe
-none. (#68 H2b, with R5) The term adopted from a message (`.term (.set t)` past `s.term`) is written as a
-follower: every such write follows raft's `setState(Follower)` (the binding's `AdoptTerm` makes the
-checker's role follower). -/
+none. (#68 H2b, with R5; helper rl) The role is the one the write is made in (`winRoleOk`). -/
 def winRole (rc : RCtx GF) (s : SState) (p : Pend) : IProp GF :=
-  iprop((∃ st : w32, roleW rc st ∗ ⌜∀ t, p = .term (.set t) → s.term < t → st = stFollower⌝) ∨
-    ⌜∃ d, p = .discard d⌝)
+  iprop((∃ st : w32, roleW rc st ∗ ⌜winRoleOk s p st⌝) ∨ ⌜∃ d, p = .discard d⌝)
 
 /-- (hraft_robust, R2) A quarter of the main goroutine's stable-store view (`stVS` is two of them). -/
 def stVq (rc : RCtx GF) (D : StableAbs) (g : w64) : IProp GF := ghostVar rc.dur.st (1 : Qp).half.half (D, g)

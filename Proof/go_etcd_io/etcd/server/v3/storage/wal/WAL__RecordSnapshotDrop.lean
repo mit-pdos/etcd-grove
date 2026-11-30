@@ -164,7 +164,8 @@ theorem go_etcd_io.etcd.server.v3.storage.wal.WAL.RecordSnapshotDrop.wp_proof
     · rw [← hi]; iexact Hopen
     imod walTail_append walCodec Mr R jr r w dir i h.γ
       ((h.H, h.md, h.cuts, h.o0 + h.out.length, h.ino, none) : TailG) (WalOpG.drop hs) sized
-      Q hfit' (dropOp_noMax hs) $$ Hinv Hnc Htk Hv Hopen Hau Hstp with ⟨Hnc, Htk, Hv, Hopen, #Hlb, HQ, %hcp⟩
+      Q hfit' (dropOp_noMax hs) h.ino m rfl rfl hmb.2.1.noRz
+      $$ Hinv Hnc Htk Hv Hopen Hm Hau Hstp with ⟨Hnc, Htk, Hv, Hopen, #Hlb, HQ, %hcp, Hm⟩
     ihave Hopen : walOpenWI (W := W) w dir h.inc $$ [Hopen]
     · rw [hi]; iexact Hopen
     unfold tailVar

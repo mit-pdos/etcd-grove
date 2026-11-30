@@ -1,6 +1,6 @@
 ---
 upstream: known
-checked: 2026-11-27
+checked: 2026-11-30
 links:
   - hashicorp/raft#725 issue open: this bug
   - hashicorp/raft#740 pr open: the fix (verifyLeader registers the future with voters' replications only)

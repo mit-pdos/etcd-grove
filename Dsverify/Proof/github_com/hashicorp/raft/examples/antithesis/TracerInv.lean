@@ -166,11 +166,11 @@ theorem antV_report (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     (ev : Event) (f : NodeV → NodeV) (hboot : ev.e ≠ go!"boot") (P : IProp GF) (Post : NodeV → IProp GF)
     (hC : RepAcc ac γr i ev f P Post)
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ P ∗
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗
       (∀ (r' : Nat) (v : NodeV) (x : RegV), regF ac.γ i r' x -∗ ⌜x.2.1 = f v⌝ -∗ idleTok ac i r' (f v) -∗
         ⧗ r' -∗ armH γa i none -∗ Post v ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
-  iintro ⟨#Hinv, #Hg, HP, Hk⟩
+  iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iunfold emitStep
   rw [show (antSCV ac γa γr k i).R r = antRV ac γa γr i r from rfl]
   iintro HR Hrc
@@ -185,8 +185,8 @@ theorem antV_report (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
     ipureintro; exact hann
   obtain ⟨hacc, hst, hA1, hcp, hvd⟩ := hacc
   imod ant_register_syncC ac hs hL ⊤ CoPset.subseteq_top hE' k i r v (atNode (nameOf i) ev) (f v) toks nt A c
-    σ1 hik hr hacc hst hboot hvd hcp hA1 $$ [Hinv Hidle Hts Hcin Hg Hlb] with ⟨Hw, Hsent⟩
-  · iframe Hinv Hidle Hts Hcin Hg Hlb
+    σ1 hik hr hacc hst hboot hvd hcp rfl hA1 $$ [Hinv Hidle Hts Hcin Hg Hlb Hrdy] with ⟨Hw, Hsent⟩
+  · iframe Hinv Hidle Hts Hcin Hg Hlb Hrdy
   imodintro
   isplitr
   · ipureintro; exact ⟨hr, hfit⟩
@@ -216,11 +216,11 @@ theorem antV_reportKeep (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
     (hC : RepAcc ac γr i ev f P
       (fun v => iprop(⌜(f v).ann = none⌝ ∗ roleG γr i (f v).role ∗ tokSet ac.γ (viewToks i (f v)) ∗ Post)))
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) (Q : Nat → IProp GF) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ P ∗ (∀ r' : Nat, antRV ac γa γr i r' -∗ Post ={⊤}=∗ Q r') ⊢
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ∗ (∀ r' : Nat, antRV ac γa γr i r' -∗ Post ={⊤}=∗ Q r') ⊢
     emitStep (antSCV ac γa γr k i) ev r Q := by
-  iintro ⟨#Hinv, #Hg, HP, Hk⟩
+  iintro ⟨#Hinv, #Hg, #Hrdy, HP, Hk⟩
   iapply antV_report ac hs hL hE' γa γr k i hik hk ev f hboot P _ hC r hfit Q
-  iframe Hinv Hg HP
+  iframe Hinv Hg Hrdy HP
   iintro %r' %v %x - - Hidle Hrs Harm ⟨%hann, Hrole, #Hvt, HPo⟩
   iapply Hk $$ %r' [Hidle Hrs Harm Hrole] HPo
   iunfold antRV
@@ -422,12 +422,12 @@ theorem antV_write (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' 
     (hC : RepAcc ac γr i ev (fun v => { v with ann := some w }) P
       (fun v => iprop(roleG γr i v.role ∗ tokSet ac.γ (viewToks i (madeOf { v with ann := some w })) ∗ W)))
     (r : Nat) (hfit : repFits (repOf (antSCV ac γa γr k i) (r + 1) ev)) :
-    antInv ac ∗ gprot.Inv ac.γg ∗ P ⊢
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ P ⊢
     emitStep (antSCV ac γa γr k i) ev r
       (fun r' => iprop(W ∗ antAr γa i (wop w) ∗ (antCl γa i (wop w) ={⊤}=∗ antRV ac γa γr i r'))) := by
-  iintro ⟨#Hinv, #Hg, HP⟩
+  iintro ⟨#Hinv, #Hg, #Hrdy, HP⟩
   iapply antV_report ac hs hL hE' γa γr k i hik hk ev (fun v => { v with ann := some w }) hboot P _ hC r hfit
-  iframe Hinv Hg HP
+  iframe Hinv Hg Hrdy HP
   iintro %r' %v %x #Hreg %hx Hidle Hrs Harm ⟨Hrole, #Hvt, HW⟩
   iunfold idleTok at Hidle
   icases Hidle with ⟨Hsl, Hview⟩
@@ -1155,6 +1155,106 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
     imodintro
     iframe HR Hq Hro Harg
     iexists _; iexact Hx
+
+/-! ## A write's role (helper rl)
+
+Raft's window of a write of the step `p` at the state `s` holds a quarter of its role at `st`, the role the write is
+made in (`winRoleOk`, per kind: an adoption as a follower, an election as a candidate, a leader's append as the
+leader, a follower's append or truncation not as the leader). The writer's sync deposits the quarter
+(`ant_syncDep`), its report withdraws it (`roleSI_withdraw`): the role reported at the report is the window's, so
+it satisfies the Sim laws' role premises (`roleOkV`). -/
+
+/-- **The role reported a write of `p` at `s` is made in**, as the Sim laws' role premises need it
+(`sim_stableSetAdopt`: follower; `sim_stableSetElect`: candidate; `sim_logStoreLeader`: leader; the follower's
+append and truncation: not leader). -/
+def roleOkV (s : SState) : Pend → Str → Prop
+  | .term (.set t), r => s.term < t → r = follower
+  | .term .elect, r => r = candidate
+  | .app _, r => r = leader
+  | .cfg _ _ _, r => r = leader
+  | .fstore _ _ _ _ _ _ _, r => r ≠ leader
+  | .trunc _ _ _ _ _ _, r => r ≠ leader
+  | _, _ => True
+
+theorem roleNameV_leader {n : Nat} (h : roleNameV n = leader) : n = 2 := by
+  unfold roleNameV at h
+  split at h
+  · exact absurd h (by decide)
+  split at h
+  · exact absurd h (by decide)
+  split at h
+  · assumption
+  split at h
+  · exact absurd h (by decide)
+  · exact absurd h (by decide)
+
+/-- The role a write is made in, as reported. -/
+theorem roleOkV_of (s : SState) (p : Pend) (st : w32) (h : winRoleOk s p st) :
+    roleOkV s p (roleNameV (uint.nat st)) := by
+  rcases p with es | ⟨e, k, p⟩ | ⟨prev, pt, ents, lci, j, snd⟩ | ⟨prev, pt, ents, lci, j, lc, snd⟩ | d |
+    ⟨c, li, lt⟩ | (t | _)
+  all_goals simp only [winRoleOk] at h
+  all_goals simp only [roleOkV]
+  · subst h; rfl
+  · subst h; rfl
+  · intro hl; apply h; have := roleNameV_leader hl; unfold stLeader; word
+  · intro hl; apply h; have := roleNameV_leader hl; unfold stLeader; word
+  · intro hlt; rw [h hlt]; rfl
+  · subst h; rfl
+
+/-- **A write's window, its role quarter apart** (any write but a discard): the quarter of raft's role at the role
+the write is made in, and the rest of the window. -/
+theorem winRes_role (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (hp : ∀ d, p ≠ .discard d) :
+    winRes γ rc i s p ⊢ ∃ st : w32, roleW rc st ∗ ⌜winRoleOk s p st⌝ ∗ (roleW rc st -∗ winRes γ rc i s p) := by
+  unfold winRes winRole
+  iintro ⟨H1, H2, H3, H4, H5, H6, (⟨%st, Hw, %hst⟩ | %hd), H8, H9⟩
+  · iexists st
+    iframe Hw
+    isplitr
+    · ipureintro; exact hst
+    iintro Hw
+    iframe
+    ileft; iexists st; iframe Hw; ipureintro; exact hst
+  · obtain ⟨d, hd⟩ := hd
+    exact absurd hd (hp d)
+
+/-- **A write's sync** (`beforeWrite`'s `syncArgPre`, for a window `winRes` of any write but a discard, and the
+caller's rest `W`): the window's role quarter, at the role `st` the write is made in, deposited (`ant_syncDep`);
+after the sync, the depositor's token (or, no sync, `pre`, the quarter) and the rest of the window. -/
+theorem ant_syncWin (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE' : ac.linkMask ⊆ ⊤ \ ↑antN)
+    (γa γr : SID → GName) (γo γd : GName) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
+    (LF : SID → IProp GF) (tc : TracerCtx GF) (hsc : tc.sc = antSCV ac γa γr k i)
+    (hrR : tc.roleR = antRoleR γr γo i) (hmir : tc.rc.hk.elect.role = antMirror LF) (hi : tc.i = i)
+    (hsz : AntSizes ac) (hLead : LeadAcc ac γr γo γd tc.rc i LF) (pre : Bool) (γ : GNames) (s : SState) (p : Pend)
+    (hp : ∀ d, p ≠ .discard d) (W : IProp GF) :
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI γr γo γd tc.rc i) ∗
+      winRes γ tc.rc i s p ∗ W ⊢
+      ∃ st : w32, ⌜winRoleOk s p st⌝ ∗ syncArgPre tc pre
+        iprop((depTok γd st ∗ ((roleW tc.rc st -∗ winRes γ tc.rc i s p) ∗ W)) ∨
+          (roleW tc.rc st ∗ ((roleW tc.rc st -∗ winRes γ tc.rc i s p) ∗ W))) := by
+  iintro ⟨#Hinv, #Hg, #Hrd, #Hsi, HW, HR⟩
+  ihave ⟨%st, Hw, %hst, Hcl⟩ := winRes_role γ tc.rc i s p hp $$ HW
+  iexists st
+  isplitr
+  · ipureintro; exact hst
+  iapply ant_syncDep ac hs hL hE' γa γr γo γd k i hik hk LF tc hsc hrR hmir hi hsz hLead pre
+    iprop((roleW tc.rc st -∗ winRes γ tc.rc i s p) ∗ W) st
+  iframe Hinv Hg Hrd Hsi Hw Hcl HR
+
+/-- **A write's report withdraws its deposit** (`roleSI_withdraw`): the window whole again, and the role reported
+`a` (the report state's half) is the one the write is made in (`roleOkV`: the Sim law's role premise). -/
+theorem ant_winWithdraw (γr : SID → GName) (γo γd : GName) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState)
+    (p : Pend) (st : w32) (hst : winRoleOk s p st) (a : Str) :
+    inv roleRN (roleSI γr γo γd rc i) ∗ depTok γd st ∗ (roleW rc st -∗ winRes γ rc i s p) ∗ roleG γr i a ⊢
+      |={⊤}=> winRes γ rc i s p ∗ roleG γr i a ∗ ⌜roleOkV s p a⌝ := by
+  iintro ⟨#Hsi, Hd, Hcl, Hg⟩
+  imod roleSI_withdraw γr γo γd rc i a st $$ [Hd Hg] with ⟨Hw, Hg, %ha⟩
+  · iframe Hsi Hd Hg
+  imodintro
+  iframe Hg
+  isplitl [Hcl Hw]
+  · iapply Hcl $$ Hw
+  ipureintro; rw [ha]; exact roleOkV_of s p st hst
 
 end defs
 

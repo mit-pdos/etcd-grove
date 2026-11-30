@@ -39,15 +39,15 @@ set_option goose.wp.extras true
 theorem Tracer.Boot.wp_proof (wp_Name : Name.spec (GF := GF)) (wp_evBoot : evBoot.spec (GF := GF))
     (wp_Emit : Sink.Emit.spec (GF := GF)) :
     Tracer.Boot.spec (GF := GF) := by
-  intro t tc γa xs xl ownS Ws ownL Wl A B b0 tid Q
-  wp_start as ⟨#Ht, #Hlaw, #Hst, #Hlog, HS, HL, Htok, Hbt⟩
+  intro t tc γa xs xl ownS Ws ownL Wl A B b0 tid P Pb Q fi
+  wp_start as ⟨#Ht, #Hlaw, #Hst, #Hlog, HFirst, %HP, HPb, HS, HL, Htok, Hbt⟩
   ihave #Ht' := Ht
   iunfold isTracer at Ht'
   icases Ht' with ⟨%sk, %ch', %rm, %fm, #Hsk, #Hsink, -, -, -, -, -, -⟩
   iunfold github_com.hashicorp.raft.isStableStore at Hst
   icases Hst with ⟨#HGetU, -, #HGet, -⟩
   iunfold github_com.hashicorp.raft.isLogStore at Hlog
-  icases Hlog with ⟨#HLast, #HFirst, #HGetLog, -⟩
+  icases Hlog with ⟨#HLast, -, #HGetLog, -⟩
   wp_auto
   -- CurrentTerm
   wp_apply wp_string_to_bytes as %k1 ⟨Hk1, -⟩
@@ -121,8 +121,9 @@ theorem Tracer.Boot.wp_proof (wp_Name : Name.spec (GF := GF)) (wp_evBoot : evBoo
   wp_auto
   -- FirstIndex
   wp_bind (App (Val #(methods _ _ _)) _)
-  iapply HFirst $$ %tid Htok
-  iintro %first Htok
+  iunfold bootFirstIs at HFirst
+  iapply HFirst $$ %tid Htok HL
+  iintro HL Htok
   wp_auto
   -- LastIndex
   wp_bind (App (Val #(methods _ _ _)) _)
@@ -197,10 +198,10 @@ theorem Tracer.Boot.wp_proof (wp_Name : Name.spec (GF := GF)) (wp_evBoot : evBoo
   try wp_auto
   wp_apply wp_evBoot as %p Hp
   iunfold bootLaw at Hlaw
-  wp_apply wp_Emit sk tc.sc p _ iprop(ownL A ∗ ownS B ∗ Q) $$ [Hp HL HS] as ⟨-, HL, HS, HQ⟩
+  wp_apply wp_Emit sk tc.sc p _ Q $$ [Hp HPb] as ⟨-, HQ⟩
   · iframe Hsink Hp
     iintro %r
-    iapply Hlaw $$ %A %B %first %r HL HS
+    iapply Hlaw $$ %A %B %fi %r %HP HPb
   try wp_auto
   iapply HΦ
   iframe

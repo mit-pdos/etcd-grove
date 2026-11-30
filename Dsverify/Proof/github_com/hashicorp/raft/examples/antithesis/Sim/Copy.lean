@@ -65,8 +65,6 @@ theorem need_pure_eq {α : Type} {ev : Event} {f : Nat} {x y : α}
 
 theorem kind_eq {ev : Event} {k : Str} (h : ev.kind_ = .ok k) : k = ev.kind := by
   unfold Event.kind_ at h; exact need_pure_eq h
-theorem node_eq {ev : Event} {k : Str} (h : ev.node_ = .ok k) : k = ev.node := by
-  unfold Event.node_ at h; exact need_pure_eq h
 theorem peer_eq {ev : Event} {k : Str} (h : ev.peer_ = .ok k) : k = ev.peer := by
   unfold Event.peer_ at h; exact need_pure_eq h
 theorem src_eq {ev : Event} {k : Str} (h : ev.src_ = .ok k) : k = ev.src := by

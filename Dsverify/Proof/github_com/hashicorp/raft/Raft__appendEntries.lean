@@ -317,6 +317,18 @@ theorem cfgFacts_commit (γ : GNames) (L : RLog) (n a a' T : Nat) (cfg ccfg : Co
   ipureintro
   exact ⟨H.1, Or.inl rfl⟩
 
+/-- (#68 H2b, helper rl) A follower's write in `appendEntries` (after the step-down check, `Hcase`; not its own
+request as a candidate or leader, `¬ (st1 ≠ stFollower ∧ ℓ = i)`) is not made as the leader (`winRoleOk`). -/
+theorem ae_notLeader {st st1 : w32} {ℓ i : SID} {T T0 : Nat}
+    (hc : st1 = stFollower ∨ (st1 = st ∧ T = T0 ∧ st ≠ stFollower ∧ (ℓ ≠ i → st = stCandidate)))
+    (hn : ¬ (st1 ≠ stFollower ∧ ℓ = i)) : st1 ≠ stLeader := by
+  rcases hc with h | ⟨h1, -, h3, h4⟩
+  · subst h; unfold stFollower stLeader; decide
+  · subst h1
+    by_cases hl : ℓ = i
+    · exact absurd ⟨h3, hl⟩ hn
+    · rw [h4 hl]; unfold stCandidate stLeader; decide
+
 /-- The leader arm after `appendEntries`: unchanged unless the server is the leader of the request's
 term `T` (then the request is its own, its log is unchanged, the new commit index `c'` is covered by
 the request's `lciOk`). -/
@@ -1247,7 +1259,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 ihave Hmn : (⌜uint.nat lx < 2 ^ 64 - 1⌝ : IProp GF) $$ []
                 · ipureintro; have := Hsf.2.2.2.2.2.2.1; rw [Hlxy.1]; omega
                 ihave Hwin := deleteRange_trunc_win γ rc i { s with term := T } prev pt ents lci (sint.nat k)
-                  snd sst1 g hpre
+                  snd sst1 g hpre (ae_notLeader Hcase Hns)
                   iprop(ghostVar rc.dur.pw 1 (none : Option Pend) ∗
                     srvV rc { s with term := T, log := s.log.take (prev + sint.nat k) } ∗ stVS rc sst1 g ∗
                     ghostVar rc.dur.role (1 : Qp).half st1 ∗ rc.hk.net.flight i (.ae snd T prev pt ents lci))
@@ -1443,7 +1455,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
             refine ⟨Nat.le_refl _, ?_⟩; omega
           · simp only [Option.some.injEq] at hv; subst hv; omega
       ihave Hwin := storeLogs_fstore_win γ rc i { s with term := T, log := L' } prev pt ents lci j lc snd sst1 g'
-          ⟨HpL, HmL, Or.inl ⟨Hj, HL'⟩, hlcpre⟩ Hj ⟨hlcn, hlcs⟩
+          ⟨HpL, HmL, Or.inl ⟨Hj, HL'⟩, hlcpre⟩ Hj ⟨hlcn, hlcs⟩ (ae_notLeader Hcase Hnself)
           iprop(∃ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) ∗
             srvV rc { s with term := T, log := L' ++ ents.drop j, dur := d } ∗ stVS rc sst1 g' ∗
             ⌜s.dur.1 ≤ d.1 ∧ uint.nat g' ≤ d.1⌝ ∗ ghostVar rc.dur.role (1 : Qp).half st1 ∗ rc.hk.net.flight i (.ae snd T prev pt ents lci))
