@@ -35,7 +35,24 @@ Kept by a round (`KeyHistV_cas`, `C ↦ rev :: C`): a lost round is the identity
 `σ.commit [put k (fmtInt rev) 0]`, whose view's key value is `fmtInt rev` (`casTxn_win_value`, `keyValue_view`) and
 whose history is `pfxChs σ ++ chsFrom … [[put …]]` (`chsFrom_append`), the new entry's only change that put.
 
-## START HERE (K11-1 handoff, 2026-11-30)
+## START HERE (K11-2 handoff, 2026-11-30)
+
+- Done and checking (`etc/lean-check.py -a`, kernel on): `dist/CmpInv.lean` (all of K11-1: the laws listed in the
+  K11-1 section below, plus `keyValue_viewH`, `cinvD_alloc`, the writer's prefix `cwP = "/k8sdist-compactor/"`
+  with `okW` (none), `WNamesD`, `winvD` (`kvClientN.@"k8sw"`), `writerShare`, `winvD_alloc`, `putAuW`);
+  `compactor/WriterAt.lean` (Spec and Proof: `writer`'s proof, the put through `putAuW`). Commits 4d93309fd2,
+  4db2ceb868, 1bb397a5dc. Build of record 20261130-011328-3490026 (5359 jobs, exit 0, log `/shared/tmp/k11/build2.log`; leaves `compactor.WriterAt`, `dist.CmpInv`).
+- Neither module is imported yet (tier cone 0): `WriterAt.wp_proof` goes into a Link (K11-3 / K12, with
+  `RunCompactor`'s writer arm); `CmpInv` is reached through it.
+- Forms decided in K11-2: `WriterAt.spec` takes `kvSame γk γkS` (client at a member's names, share at the
+  cluster's), `cwP <+: key` and `key.length ≤ 2^20` (the put's size, `opSizeOk_opPutModel` at `K := 2^20`);
+  `putAuW`'s post is `fun _ => True`; `cinvD_alloc` takes `σ₀`, `γh` as arguments and allocates only the flag.
+- R-a (unchanged): `casOk_of_cinvD` drops `casOk`'s `⧗ 1`; when K10's receipts land in `kvPfxInvP`, pass it there
+  (merge note). `putAuW` likewise takes no receipt.
+- Next: K11-2's `CheckLog.spec` (design §4.1: `LogOk` pure, through `ParseInt` as `check.lean`), then `Sample.spec`
+  (`check.lean`'s proof with `revOk_lbD` and `readAu_checkD`; needs `kvInv γr Γ.kv` in the pre), then K11-3.
+
+## K11-1 handoff (superseded by K11-2), 2026-11-30
 
 - State: paper proof of `keyHist_of_V` above (done). The Lean draft of all of K11-1's laws is written but **never
   checked**: `/shared/tmp/k11/CmpInv.lean.draft` (copy it to
