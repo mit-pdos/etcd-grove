@@ -476,6 +476,34 @@ abbrev sim_sendVote.law : Prop :=
     ∃ S', Takes S (atNode (nameOf i) (evSend go!"vote" (nameOf j) (rvReqOf T li lt))) S' ∧
       Sim cfg S' σ V
 
+/-- **rpc.send, a pre-vote request** (B 317-321, `preElectSelf`'s goroutines): unguarded with
+pre-vote on (raft sends pre-votes only then); the fact is added iff it is the node's current
+pre-vote request (a late send of an abandoned round adds none). -/
+abbrev sim_sendPrevote.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (T li lt : Nat),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → cfg.preVote = true →
+    ∃ S', Takes S (atNode (nameOf i) (evSend go!"prevote" (nameOf j) (rvReqOf T li lt))) S' ∧
+      Sim cfg S' σ V
+
+/-- **rpc.send, a TimeoutNow** (B 324, `leadershipTransfer`, run only by a leader): the node has a
+reported leadership (`FromLed`'s record; stable, leaders only grow: raft's `leaderIs` with the role
+reported, R6), to another server. The token is the TimeoutNow fact (never garbage). -/
+abbrev sim_sendTimeoutNow.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i j : SID) (T : Int),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs → j ∈ σ.srvs → j ≠ i → ⟨nameOf i, T⟩ ∈ S.leaders →
+    ∃ S', Takes S (atNode (nameOf i) (evSend go!"timeoutnow" (nameOf j) {})) S' ∧ Sim cfg S' σ V ∧
+      TokOk S' (.fact { type := go!"timeoutnow", src := nameOf i, dst := nameOf j })
+
+/-- **rpc.recv, an append request** (deliverOne, B 590): no step; the request is the node's pending
+one (`flight`). (That it is still a fact, while its reply is pending, is the Iris part's copy
+token, design note §1.) -/
+abbrev sim_recvAppend.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (i src : SID)
+    (T prev pt : Nat) (ents : RLog) (lci : Nat),
+    Sim cfg S σ V → PInv σ → i ∈ σ.srvs →
+    ∃ S', Takes S (atNode (nameOf i) (evRecv go!"append" (nameOf src) (aeReqOf T prev pt ents lci))) S' ∧
+      Sim cfg S' σ (upd V i { V i with flight := some (aeFact src i T prev pt ents lci) })
+
 /-- **GC keeps `Sim`, and breaks nothing** (B 622-629; `Checker.next`'s `gcLoop`): it forgets only
 facts (`msgs`, `done`) and leader logs of terms over; the per-node fields, leaders and votes stay, so
 the invariants `violated` tests are unchanged. -/

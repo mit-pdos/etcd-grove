@@ -134,16 +134,17 @@ theorem quiet_parts {S ns : State} {ev : Event} {e n : Str} {k : Nat} (he : ev.e
 
 /-- The parts of the step of an `rpc.send` of a vote or a pre-vote: nothing (notes aside). -/
 theorem send_parts {S ns : State} {ev : Event} {e n kd : Str} {k : Nat} (he : ev.e_ = .ok e)
-    (he' : e = go!"rpc.send") (hkd : ev.kind_ = .ok kd) (hkd' : kd = go!"vote" ∨ kd = go!"prevote") :
+    (he' : e = go!"rpc.send") (hkd : ev.kind_ = .ok kd)
+    (hkd' : kd = go!"vote" ∨ kd = go!"prevote" ∨ kd = go!"timeoutnow") (hk : S.idx n = .ok k) :
     S.replied ns ev = .ok ns ∧ S.commitRecOf n ev = .ok {} ∧ S.stepTn n e ev = .ok S.tn ∧
       S.stepJunk n e k ev = .ok S.junk ∧ ∃ notes, S.notes n ev = .ok notes := by
   subst he'
-  rcases hkd' with rfl | rfl <;>
+  rcases hkd' with rfl | rfl | rfl <;>
   refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;>
   simp +decide only [State.replied, State.repliedDone, State.repliedPending, State.commitRecOf,
-    State.stepTn, State.stepJunk, State.replaces, State.notes, State.electing, he, hkd,
+    State.stepTn, State.stepJunk, State.replaces, State.notes, State.electing, he, hkd, hk,
     HraftCheck.andM, HraftCheck.orM, bind, Except.bind, pure, Except.pure, ↓reduceIte] <;>
-  exact ⟨_, rfl⟩
+  first | exact ⟨_, rfl⟩ | (split <;> exact ⟨_, rfl⟩)
 
 /-- **A step that changes no node field** (an `rpc.return`, an `rpc.fail`, an `rpc.send` of a vote
 or a pre-vote), its binding at most adding true facts: the successor is related by `Sim`. -/
@@ -374,7 +375,7 @@ theorem sim_sendVote : sim_sendVote.law := by
     · have h' : voteFactOf i T li lt ∈ S₁.msgs := h
       rw [(factsHas_iff _ _).mpr h']
     · simp only [Bool.or_eq_true]; exact Or.inr h
-  have hparts := send_parts (S := S₁) (ns := S₁) (n := nameOf i) (k := k) he rfl hkd (Or.inl rfl)
+  have hparts := send_parts (S := S₁) (ns := S₁) (n := nameOf i) (k := k) he rfl hkd (Or.inl rfl) hk
   refine quiet_step (ms := S₁.msgs) hS1 he quiet_ne_send ⟨hparts.1, hparts.2.1, hparts.2.2.1,
     hparts.2.2.2.1, hparts.2.2.2.2⟩ ?_ hS1.facts (fun _ h => h) hn hk hsnap hbase
   show _ = Except.ok (some S₁)
@@ -459,6 +460,132 @@ theorem sim_noStep : sim_noStep.law := by
     rcases (mem_setAdd _ _ _).mp hn with rfl | hn
     · exact ⟨_, htk, rfl, rfl⟩
     · exact hS1.tn n hn
+
+theorem upd_eq {α : Type} (f : SID → α) (i : SID) (a : α) : upd f i a i = a := by
+  unfold upd; simp
+
+theorem upd_neq {α : Type} (f : SID → α) (i j : SID) (a : α) (h : j ≠ i) : upd f i a j = f j := by
+  unfold upd; simp [h]
+
+theorem readyHas {S : State} {k : Nat} {i : SID} {v : NodeV}
+    (hnode : SimNode S k i v) : S.ready.has (nameOf i) = true := by
+  unfold SSet.has; simpa using hnode.2.1
+
+theorem name_k {S : State} {k : Nat} {i : SID} {v : NodeV} (hnode : SimNode S k i v) :
+    S.name k = nameOf i := by
+  unfold State.name; exact getElem!_of hnode.1
+
+/-- **`sim_sendPrevote.law` holds.** -/
+theorem sim_sendPrevote : sim_sendPrevote.law := by
+  intro cfg S σ V i j T li lt hS hP hi hpv
+  refine takes_of_step (fun S' => Sim cfg S' σ V) hS hP ?_
+  intro S₁ hstar _
+  obtain ⟨hS1, -, -, -⟩ := gc_reach hS hP hstar
+  obtain ⟨k, -, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
+  have he : (atNode (nameOf i) (evSend go!"prevote" (nameOf j) (rvReqOf T li lt))).e_ = .ok go!"rpc.send" :=
+    Event.e_of _ rfl (by bits)
+  have hn : (atNode (nameOf i) (evSend go!"prevote" (nameOf j) (rvReqOf T li lt))).node_ = .ok (nameOf i) :=
+    Event.node_of _ rfl (by bits)
+  have hkd : (atNode (nameOf i) (evSend go!"prevote" (nameOf j) (rvReqOf T li lt))).kind_ =
+      .ok go!"prevote" := Event.kind_of _ rfl (by bits)
+  have hrq : (atNode (nameOf i) (evSend go!"prevote" (nameOf j) (rvReqOf T li lt))).req_ =
+      .ok (rvReqOf T li lt) := Event.req_of _ rfl (by bits)
+  have hrt : (rvReqOf T li lt).term_ = .ok (T : Int) := Req.term_of _ rfl (by bits)
+  have hri : (rvReqOf T li lt).lastLogIndex_ = .ok (li : Int) := Req.lastLogIndex_of _ rfl (by bits)
+  have hrl : (rvReqOf T li lt).lastLogTerm_ = .ok (lt : Int) := Req.lastLogTerm_of _ rfl (by bits)
+  have hrd := readyHas hnode
+  have hcfg : S₁.cfg.preVote = true := by rw [hS1.cfg.1]; exact hpv
+  have hm : FactOk σ { voteFactOf i T li lt with type := go!"prevote" } :=
+    Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨i, T, li, lt, rfl, hi⟩)))))
+  have hbind : ∃ ms, S₁.bind (atNode (nameOf i) (evSend go!"prevote" (nameOf j) (rvReqOf T li lt))) =
+      .ok (some { S₁ with msgs := ms }) ∧ (∀ m ∈ ms, FactOk σ m) ∧ S₁.msgs ⊆ ms := by
+    unfold State.bind State.send preVoteFact
+    simp +decide only [he, hkd, hn, hrq, hrt, hri, hrl, hk, hrd, hcfg, bind, Except.bind, pure,
+      Except.pure, ↓reduceIte, Bool.not_true, Bool.false_eq_true]
+    split
+    · rename_i hc
+      simp only [Bool.and_eq_true] at hc
+      obtain ⟨⟨-, hrole⟩, heq⟩ := hc
+      rw [Fact.equal_iff] at heq
+      unfold State.sendPreVote
+      simp only [hcfg, bne, hrole, Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      refine ⟨_, rfl, ?_, ?_⟩
+      · intro m hm'
+        rcases (mem_factsAdd _ _ _).mp hm' with h | h
+        · exact hS1.facts m h
+        · rw [h, ← heq]; exact hm
+      · intro m hm'; exact (mem_factsAdd _ _ _).mpr (Or.inl hm')
+    · exact ⟨S₁.msgs, rfl, hS1.facts, fun _ h => h⟩
+  obtain ⟨ms, hb, hms, hsub⟩ := hbind
+  have hparts := send_parts (S := S₁) (ns := { S₁ with msgs := ms }) (n := nameOf i) (k := k) he rfl hkd
+    (Or.inr (Or.inl rfl)) hk
+  exact quiet_step hS1 he quiet_ne_send hparts hb hms hsub hn hk hsnap hbase
+
+/-- **`sim_sendTimeoutNow.law` holds.** -/
+theorem sim_sendTimeoutNow : sim_sendTimeoutNow.law := by
+  intro cfg S σ V i j T hS hP hi hj hji hled
+  refine takes_of_step (fun S' => Sim cfg S' σ V ∧ TokOk S' (.fact (timeoutNowFact (nameOf i) (nameOf j))))
+    hS hP ?_
+  intro S₁ hstar _
+  obtain ⟨hS1, -, ⟨l, ms0, d, hfr⟩, -⟩ := gc_reach hS hP hstar
+  obtain ⟨k, -, hk, hsnap, hbase, hnode⟩ := node_snap hS1 hi
+  have hled1 : ⟨nameOf i, T⟩ ∈ S₁.leaders := by rw [hfr]; exact hled
+  have he : (atNode (nameOf i) (evSend go!"timeoutnow" (nameOf j) {})).e_ = .ok go!"rpc.send" :=
+    Event.e_of _ rfl (by bits)
+  have hn : (atNode (nameOf i) (evSend go!"timeoutnow" (nameOf j) {})).node_ = .ok (nameOf i) :=
+    Event.node_of _ rfl (by bits)
+  have hkd : (atNode (nameOf i) (evSend go!"timeoutnow" (nameOf j) {})).kind_ = .ok go!"timeoutnow" :=
+    Event.kind_of _ rfl (by bits)
+  have hpe : (atNode (nameOf i) (evSend go!"timeoutnow" (nameOf j) {})).peer_ = .ok (nameOf j) :=
+    Event.peer_of _ rfl (by bits)
+  have hrd := readyHas hnode
+  have hname := name_k hnode
+  have hm : FactOk σ (timeoutNowFact (nameOf i) (nameOf j)) := by
+    obtain ⟨ℓ, T', heq, hT'⟩ := hS1.leaders _ hled1
+    have hℓ : ℓ = i := (nameOf_inj (congrArg LeaderRec.server heq)).symm
+    subst hℓ
+    exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨ℓ, j, rfl, hj, T', hT'⟩))))
+  have hledany : S₁.leaders.any (fun l => l.server == nameOf i) = true :=
+    List.any_eq_true.mpr ⟨_, hled1, by simp⟩
+  have hji' : (nameOf j == nameOf i) = false := by
+    simp only [beq_eq_false_iff_ne, ne_eq]; exact fun h => hji (nameOf_inj h)
+  have hbind : S₁.bind (atNode (nameOf i) (evSend go!"timeoutnow" (nameOf j) {})) =
+      .ok (some { S₁ with msgs := factsAdd S₁.msgs (timeoutNowFact (nameOf i) (nameOf j)) }) := by
+    unfold State.bind State.send
+    simp +decide only [he, hkd, hn, hpe, hk, hrd, bind, Except.bind, pure, Except.pure, ↓reduceIte,
+      Bool.not_true, Bool.false_eq_true]
+    split
+    · rename_i hc
+      have hc' := (factsHas_iff _ _).mp hc
+      have : factsAdd S₁.msgs (timeoutNowFact (nameOf i) (nameOf j)) = S₁.msgs := by unfold factsAdd; rw [(factsHas_iff _ _).mpr hc']; rfl
+      rw [this]
+    · unfold State.sendTimeoutNow
+      simp only [hname, hledany, hji', Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+      try rfl
+  have hparts := send_parts (S := S₁) (ns := { S₁ with msgs := factsAdd S₁.msgs (timeoutNowFact (nameOf i) (nameOf j)) }) (n := nameOf i)
+    (k := k) he rfl hkd (Or.inr (Or.inr rfl)) hk
+  have hms : ∀ m ∈ factsAdd S₁.msgs (timeoutNowFact (nameOf i) (nameOf j)), FactOk σ m := by
+    intro m hm'
+    rcases (mem_factsAdd _ _ _).mp hm' with h | h
+    · exact hS1.facts m h
+    · rw [h]; exact hm
+  have hsub : S₁.msgs ⊆ factsAdd S₁.msgs (timeoutNowFact (nameOf i) (nameOf j)) := fun m hm' => (mem_factsAdd _ _ _).mpr (Or.inl hm')
+  obtain ⟨hr, hrec, htn, hj', notes, hno⟩ := hparts
+  have ht := track_quiet (ns := { S₁ with msgs := factsAdd S₁.msgs (timeoutNowFact (nameOf i) (nameOf j)) }) hrec hk he (by decide)
+    (by decide) rfl rfl rfl hsnap hsnap hbase rfl
+  have hst := step_eq he (by decide) hbind hn hr ht htn hk hj' hno
+  refine ⟨_, _, hst, ?_⟩
+  have key : ∀ X : State, NodeEq S₁ X → X.msgs = factsAdd S₁.msgs (timeoutNowFact (nameOf i) (nameOf j)) → X.leaders = S₁.leaders →
+      X.votes = S₁.votes → X.ledLog = S₁.ledLog → X.chain = S₁.chain → X.viol = S₁.viol →
+      X.tn = S₁.tn → violated X = [] ∧ Sim cfg X σ V ∧ TokOk X (.fact (timeoutNowFact (nameOf i) (nameOf j))) := by
+    intro X hN hm hl hv hll hch hvi htn
+    have hpost := post_msgs hS1 hN (by rw [hm]; exact hms) (by rw [hm]; exact hsub) hl hv hll hch hvi htn
+    refine ⟨hpost.1, hpost.2, ?_⟩
+    unfold TokOk timeoutNowFact
+    simp +decide only [↓reduceIte]
+    rw [hm]
+    exact (mem_factsAdd _ _ _).mpr (Or.inr rfl)
+  exact key _ ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ rfl rfl rfl rfl rfl rfl rfl
 
 end HraftSim
 end EtcdGrove
