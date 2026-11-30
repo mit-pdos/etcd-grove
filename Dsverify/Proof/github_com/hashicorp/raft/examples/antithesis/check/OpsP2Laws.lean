@@ -88,6 +88,33 @@ theorem matching_false {a b : List Entry} {i : Nat} (hi : i < min a.length b.len
   rw [List.all_eq_true] at hall
   have := hall i (List.mem_range.2 hi); rw [h] at this; cases this
 
+/-! ## `SnapFacts` -/
+
+/-- `SnapFacts`' predicate (B 60-62), as `State.snapFacts` evaluates it. -/
+def snapFactsPred (n src : Str) (q : Req) (m : Fact) : EvalM Bool :=
+  andM (pure (installable m && m.src == src && m.dst == n)) <|
+    andM (do pure (m.term == (← q.term_))) <|
+    andM (do pure ((m.entries.length : Int) == (← q.index_)))
+      (do pure (m.commit == (← q.index_)))
+
+/-- `filterM`'s step. -/
+def filterStep {α : Type} (f : α → EvalM Bool) (out : List α) (x : α) : EvalM (List α) := do
+  if (← f x) then pure (out ++ [x]) else pure out
+
+theorem snapFacts_eq (s : State) (n src : Str) (q : Req) :
+    s.snapFacts n src q = s.msgs.foldlM (filterStep (snapFactsPred n src q)) [] := rfl
+
+theorem foldlM_cons_ok {α β : Type} {f : β → α → EvalM β} {b : β} {x : α} {xs : List α} {r : β}
+    (h : (x :: xs).foldlM f b = .ok r) : ∃ b', f b x = .ok b' ∧ xs.foldlM f b' = .ok r := by
+  rw [List.foldlM_cons] at h; exact bind_ok h
+
+theorem filterStep_ok {α : Type} {f : α → EvalM Bool} {pre pre' : List α} {x : α}
+    (h : filterStep f pre x = .ok pre') : ∃ b, f x = .ok b ∧ pre' = if b then pre ++ [x] else pre := by
+  unfold filterStep at h
+  obtain ⟨b, hb, h⟩ := bind_ok h
+  refine ⟨b, hb, ?_⟩
+  cases b <;> simp at h <;> exact h.symm
+
 end HraftCheck
 end EtcdGrove
 end Perennial

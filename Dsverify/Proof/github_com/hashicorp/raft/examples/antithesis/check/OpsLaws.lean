@@ -21,7 +21,7 @@ variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
 
 /-- Two Go entries holding `x`, `y` are equal field by field exactly when `x = y`. -/
-theorem entryRel_eq_iff {e f : G.Entry} {x y : Entry} (hx : entryRel e x) (hy : entryRel f y) :
+theorem entryRel_fields_iff {e f : G.Entry} {x y : Entry} (hx : entryRel e x) (hy : entryRel f y) :
     x = y ↔ (e.Term' = f.Term' ∧ e.Type' = f.Type' ∧ e.Value' = f.Value') := by
   obtain ⟨h1, h2, h3⟩ := hx
   obtain ⟨k1, k2, k3⟩ := hy
