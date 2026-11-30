@@ -24,12 +24,15 @@ open github_com.hashicorp.raft.examples.hraftnet
 
 /-- `AdminTarget(conns)`: the server the admin asks, `1 ≤ j ≤ n` for the deployment's `n` servers (a
 `Status` call to a random server, through its connection `conns[j-1]`, with what the admin knows,
-`adminCtx`). -/
+`adminCtx`), over a registered codec `C` that encodes `AdminArgs` and decodes `StatusReply` as the
+kit's (`encLaw`, `decLaw`: the kit's `hraftCodec`, or a deployment's own generated codec). -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.AdminTarget.spec : Prop :=
-  ∀ (K : HK GF) (sl : GoSlice) (ps : List Loc),
+  ∀ (C : net.rpc.CodecSpec GF) (K : HK GF) (sl : GoSlice) (ps : List Loc),
+    rpctransport.encLaw C service.AdminArgs.ty adminArgsOwn encAdminArgs →
+    rpctransport.decLaw C service.StatusReply.ty statusReplyOwn encStatusReply →
     {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet ∗
         isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗
-        net.rpc.codecSet (hraftCodec (GF := GF)) ∗ adminCtx K ∗ sl ↦*□ ps ∗ ⌜ps.length = K.D.ns⌝ ∗
+        net.rpc.codecSet C ∗ adminCtx K ∗ sl ↦*□ ps ∗ ⌜ps.length = K.D.ns⌝ ∗
         [∗list] k ↦ p ∈ ps, rpctransport.isConn p K.W (K.D.srvA.getD k go!"") }}
       (App (Val (@! github_com.hashicorp.raft.examples.hraftnet.AdminTarget)) (Val #sl))
     {{ (j : w64), RET #j; ⌜1 ≤ uint.Z j ∧ uint.Z j ≤ K.D.ns⌝ }}

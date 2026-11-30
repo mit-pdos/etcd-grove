@@ -136,7 +136,8 @@ of its generation's view (`genView … 1 g`: the client's, as no `run` goroutine
 vacancy armed at the same arm `x` (`raft_stop`: the generation bumped, the volatile half's pieces back
 in the arm's crash invariant). The durable state stays the client's (`raftState`, untouched): a batch
 handed out and not entered is discarded (the binding's undo of an unmade write). A `Ready`'s `Henter`
-taken before is dead after: it needs `genView … g`, and the generation is past `g` for good. -/
+taken before is dead after (both its laws, live and at a crash, 2026-11-30): they need `genView … g`,
+and the generation is past `g` for good. -/
 abbrev rawNode_vacate.law : Prop :=
   ∀ (md : RnMode) (γ : Cluster) (rn : Loc) (id : w64) (rs : RNState) (r : RState) (qs : List Msg)
     (ip : Nat) (x : CrashNames) (g : Nat) (E : CoPset),

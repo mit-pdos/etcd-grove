@@ -84,7 +84,14 @@ receive** (`readyGot`): `RawNode` has no `run` goroutine, so the batch is cut in
 queue, `slotFree`); the messages' facts come with *enter* (`Henter`, moving the application's
 durable half `ownDurGhost` from `rs.dur` to the batch's state, which also gives back the free queue
 and the batch's fragments `durFrags γ id W`, what `Advance` takes) and at role leader at once
-(`Hlead`); the read states as before. -/
+(`Hlead`); the read states as before.
+
+(2026-11-30, S0's RawNode staging; ledger) `Henter` is a pair of laws over the same queued batch (an
+Iris `∧`: the client fires one): the live one as before, and one at a crash (`crashed`, the arm's
+crash token `raftCrashTok`), which moves the durable half from `rs.dur` to a write point the storage
+kept (`ReadyCrashPt`: the whole batch, a cut of landing point A, or a point that writes the `Ready`'s
+term and vote, #67's term-first order, for now of a `Ready` that keeps the durable term) and gives the id's slot back (`raftIdSlot`), as the node API's
+crash laws do (`readyEnterAt_crash`/`_crashCut`/`_crashTV`). -/
 abbrev RawNode.Ready.spec : Prop :=
   ∀ (γ : RaftNames) (rn : Loc) (id : w64) (x : CrashNames) (rs : RNState) (q : Qp) (g : Nat),
   rs.steps = [] →
@@ -114,10 +121,17 @@ abbrev RawNode.Ready.spec : Prop :=
       -- dead), the durable half moves to it, and it gets the generation's free queue (for the next
       -- `Ready`), the batch's fragments (`durFrags`, what `Advance` takes: `RawNode.Advance.spec`)
       -- and the messages' `isRaftMsg` (until then given here outright)
-      "Henter" ∷ (∀ (E : CoPset) (q' : Qp), ⌜↑(raftN γ) ⊆ E⌝ -∗ notCrashed -∗
+      "Henter" ∷ ((∀ (E : CoPset) (q' : Qp), ⌜↑(raftN γ) ⊆ E⌝ -∗ notCrashed -∗
         ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗
           notCrashed ∗ ownDurGhost γ id (readyDurable rs.dur (phsNext rs.phs h) L es) ∗ genView γ id x q' g ∗
-          slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗
+          slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∧
+        -- (2026-11-30, S0's RawNode staging) **at a crash**: the durable half moves to a write point
+        -- of the batch the storage kept (`ReadyCrashPt`: the whole batch, a cut of landing point A,
+        -- or a point that writes the `Ready`'s term and vote), with the arm's crash token, giving
+        -- the id's slot back (the node API's `readyEnterAt_crash`/`_crashCut`/`_crashTV`)
+        (∀ (E : CoPset) (q' : Qp) (D : RaftState), ⌜↑(raftN γ) ⊆ E⌝ -∗
+          ⌜ReadyCrashPt rs.dur (phsNext rs.phs h) L es D⌝ -∗ crashed -∗ raftCrashTok γ id x -∗
+          ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗ ownDurGhost γ id D ∗ raftIdSlot γ id)) ∗
       -- (2026-11-01, durability stage II (k)) at role leader (after the `Ready`'s soft state) the
       -- messages may be sent first (the node API's `readyLeaderMsgs`)
       "#Hlead" ∷ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗

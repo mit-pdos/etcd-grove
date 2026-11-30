@@ -44,6 +44,7 @@ theorem New.wp_proof (wp_NewChecker : NewChecker.spec (GF := GF) (hG := hG)) (in
   wp_apply wp_NewChecker cp cfg $$ [Hc] as %c Hchk
   · iframe Hc; ipureintro; exact hcfg
   try wp_auto
+  ihave %Hnn := typedPointsto_not_null _ _ _ $$ «$r0»
   iStructNamed «$r0»
   ipersist mu
   ipersist nodes
@@ -66,6 +67,8 @@ theorem New.wp_proof (wp_NewChecker : NewChecker.spec (GF := GF) (hG := hG)) (in
   · inext; iexact Hinv
   imodintro
   iapply HΦ
+  isplitr; rotate_left
+  · ipureintro; exact Hnn
   iunfold isCollector
   iexists ⟨«$v0_ptr», sl, c, dump⟩
   isplitr

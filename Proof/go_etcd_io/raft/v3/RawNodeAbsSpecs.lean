@@ -545,11 +545,18 @@ abbrev RawNode.Ready.form (R : RaftNames → Loc → w64 → RNState → RState 
                   slent := L, dur := readyDurable rs.dur (phsNext rs.phs h) L es,
                   role := roleAfter rs.role ss, bw := W } r' qs' ip' ∗
       "Hlive" ∷ genView γ id x q g ∗
-      "Henter" ∷ (∀ (E : CoPset) (q' : Qp), ⌜↑(raftN γ) ⊆ E⌝ -∗ notCrashed -∗
+      "Henter" ∷ ((∀ (E : CoPset) (q' : Qp), ⌜↑(raftN γ) ⊆ E⌝ -∗ notCrashed -∗
         ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗
           notCrashed ∗ ownDurGhost γ id (readyDurable rs.dur (phsNext rs.phs h) L es) ∗
           genView γ id x q' g ∗
-          slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗
+          slotFree γ id g ∗ durFrags γ id W ∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∧
+        -- (2026-11-30, S0's RawNode staging) **at a crash**: the durable half moves to a write point
+        -- of the batch the storage kept (`ReadyCrashPt`: the whole batch, a cut of landing point A,
+        -- or a point that writes the `Ready`'s term and vote), with the arm's crash token, giving
+        -- the id's slot back (the node API's `readyEnterAt_crash`/`_crashCut`/`_crashTV`)
+        (∀ (E : CoPset) (q' : Qp) (D : RaftState), ⌜↑(raftN γ) ⊆ E⌝ -∗
+          ⌜ReadyCrashPt rs.dur (phsNext rs.phs h) L es D⌝ -∗ crashed -∗ raftCrashTok γ id x -∗
+          ownDurGhost γ id rs.dur ∗ genView γ id x q' g ={E}=∗ ownDurGhost γ id D ∗ raftIdSlot γ id)) ∗
       "#Hlead" ∷ (⌜roleAfter rs.role ss = StateLeader⌝ -∗ [∗list] q ∈ ms, isRaftMsg γ id q.st) ∗
       -- (antithesis parity B2, the Antithesis lead's decision, 2026-11-28) a transfer message's
       -- certificate at once, before the write is entered (`asyncForm`'s `#Hearly`, restricted to the

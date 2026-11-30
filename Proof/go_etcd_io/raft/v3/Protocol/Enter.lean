@@ -525,7 +525,7 @@ theorem cut_durPers (γ : RaftNames) (id : w64) (s : PState) (kl : Option w64) (
   · rw [Hc, ← HF]; iunfold cprefix at Hcmt; iexact Hcmt
   isplitr
   · rw [Ht, ← HF]; iexact Hclink
-  · ipureintro; right; rw [Ht]; exact Hset
+  · iapply campSet_intro; right; rw [Ht]; exact Hset
 
 /-- (2026-11-02, stage II (p)) `ConfI1` is monotone in the commit. -/
 theorem ConfI1.mono {l : List EntryM} {c c' : Nat} (H : ConfI1 l c) (h : c ≤ c') : ConfI1 l c' :=
@@ -2705,19 +2705,64 @@ theorem raft_vacant_mint (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState
   subst HE1
   -- the pending promises, none an acknowledgement, and the durable invariants over them
   iunfold durPersR at HdpR
-  icases HdpR with ⟨%πp, %Hπp, #Hj, #Hdp⟩
+  icases HdpR with ⟨%πp, %Hπp, #Hj, #HdpD⟩
   obtain ⟨Hfp, Hna, Hvv⟩ := Hπp
-  ihave #Hdp0 := Hdp
-  iunfold durPers at Hdp0
-  icases Hdp0 with ⟨%kd, %fp0, %Hp0, -, -, -, -, -, -, -, -, -, -, -⟩
-  have Hsort : EvSorted (virt V πp).evs := Hp0.2.2.2.1.1
-  have Hae : AcksEvs V := AcksEvs_of_virt V πp Hna Hp0.2.2.2.1.2.2 Hvv
+  ihave %HevP : ⌜EvsOk S.term (virt V πp)⌝ $$ []
+  · icases HdpD with (#Hdp0 | ⟨%Hc, -⟩)
+    · iunfold durPers at Hdp0
+      icases Hdp0 with ⟨%kd, %fp0, %Hp0, -⟩
+      ipureintro; exact Hp0.2.2.2.1
+    · ipureintro; exact Hc.2.2
+  have Hsort : EvSorted (virt V πp).evs := HevP.1
+  have Hae : AcksEvs V := AcksEvs_of_virt V πp Hna HevP.2.2 Hvv
   have Hacks : (virt V πp).acks = V.acks := virt_acks_noAck V πp Hna
+  -- (2026-11-30, #66 tier 2) the winning-quorum map's keys: entered campaigns' terms
+  icases Hw with ⟨%γw, %wins, %Hγw, Hwa, #Hwf⟩
+  icases keys_camps γ id _ V (fun t (x : GSet w64) => iprop(t ↪[γw]□ x)) wins $$ [$Hsh0 $Hwf]
+    with ⟨Hsh0, %Hwk⟩
   -- mint
   icases (durShares_combine γ id V).1 $$ [Hsh0 Hsh1] with Hsh
   · iframe Hsh0 Hsh1
   imod mint_list (E \ ↑(slotN γ id)) γ id πp V HlE Hfp Hae Hsort $$ Hci Hsh Hfr0 Hj
     with ⟨Hsh, #HfrW⟩
+  -- (2026-11-30, #66 tier 2) a pending campaign of the durable term, never sent: the win mark
+  ihave Hres : |={E \ ↑(slotN γ id)}=> iprop((∃ (γw : GName) (wins : GMap w64 (GSet w64)),
+      ⌜γ.reWins !! id = some γw⌝ ∗ ghostMapAuth γw 1 wins ∗
+        [∗map] t ↦ q ∈ wins, t ↪[γw]□ q ∗ campKey (GF := GF) γ id t) ∗
+      durPers γ id S (virt V πp)) $$ [Hwa]
+  · icases HdpD with (#Hdp | ⟨%Hc, #Hwd⟩)
+    · imodintro
+      isplitl [Hwa]
+      · iexists γw, wins; iframe Hwa Hwf; ipureintro; exact Hγw
+      iexact Hdp
+    · obtain ⟨HcV, ⟨x, Hx, Hxn⟩, -⟩ := Hc
+      have Hfw : wins !! S.term = none := by
+        cases h : wins !! S.term with
+        | none => rfl
+        | some _ => have := Hwk S.term (by rw [h]; rfl); rw [HcV] at this; cases this
+      imod ghost_map_insert_persist S.term ({[W64 0]} : GSet w64) Hfw $$ Hwa with ⟨Hwa, #Hf⟩
+      ihave #Hm : winMark (GF := GF) γ id S.term $$ []
+      · unfold winMark; iexists γw; iframe Hf; ipureintro; exact Hγw
+      ihave #Hck : campKey (GF := GF) γ id S.term $$ []
+      · iunfold durFrags at HfrW
+        icases HfrW with ⟨-, -, #Hfc, -⟩
+        ihave #Hx := BigSepM.bigSepM_lookup (Φ := fun (t : w64) (x : List EntryM × w64) =>
+          campFrag (GF := GF) γ id t x) Hx $$ Hfc
+        ihave #HK := campFrag_campK γ id S.term x Hxn $$ Hx
+        unfold campKey; iexists x.1, x.2; iexact HK
+      ihave Hdu := Hwd $$ Hm
+      ihave Hdu2 := fupd_mask_mono (E2 := E \ ↑(slotN γ id)) HlE $$ Hdu
+      imod Hdu2 with #Hdp
+      imodintro
+      isplitl [Hwa]
+      · iexists γw, (<[S.term := ({[W64 0]} : GSet w64)]> wins)
+        isplitr; · ipureintro; exact Hγw
+        iframe Hwa
+        iapply (BigSepM.bigSepM_insert (Φ := fun (t : w64) (q : GSet w64) =>
+          iprop(t ↪[γw]□ q ∗ campKey (GF := GF) γ id t)) Hfw).2
+        iframe Hwf Hf Hck
+      iexact Hdp
+  imod Hres with ⟨Hw, #Hdp⟩
   icases (durShares_combine γ id (virt V πp)).2 $$ Hsh with ⟨Hsh0, Hsh1⟩
   imod ghostVar_update_halves (virtL (virt V πp) ([] : List RaftBatch)) γs.1 _ _ $$ Hv Hv0
     with ⟨Hv, Hv0⟩

@@ -280,7 +280,7 @@ theorem ownDurGhost_boot (Em : CoPset) (γ : RaftNames) (id : w64) (HE : ↑(raf
       simp only [campNone, Option.some.injEq, Prod.mk.injEq] at Hk'
       obtain ⟨rfl, -⟩ := Hk'
       exact List.nil_prefix
-    · ipureintro; right
+    · iapply campSet_intro; right
       show ((<[W64 1 := campNone]> E0.camps) !! W64 1).isSome
       rw [Hk1]; rfl
 
