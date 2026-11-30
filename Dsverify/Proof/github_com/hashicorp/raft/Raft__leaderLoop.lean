@@ -388,7 +388,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
     iapply BigAndL.bigAndL_cons.2
     isplit
     · ileft
-      iapply bag_recv_clause rpcCh γrpc (rpcP γ rc.snapP i)
+      iapply bag_recv_clause rpcCh γrpc (rpcP γ rc.hk rc.snapP i)
       iframe; iframe #
       inext
       iintro %v Hv

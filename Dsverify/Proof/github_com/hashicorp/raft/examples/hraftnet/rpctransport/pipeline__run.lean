@@ -43,12 +43,14 @@ theorem pipeFut_intro
       fl.[appendFuture, go!"start"] ↦□ ts ∗ fl.[appendFuture, go!"req"] ↦□ args ∗
       fl.[appendFuture, go!"resp"] ↦□ resp ∗ args ↦□ rq ∗ github_com.hashicorp.raft.aeReq γ rq snd T prev pt ents lci ss ∗
       resp ↦ rp ∗ github_com.hashicorp.raft.pipeResp γ rp j T (prev + ents.length) (github_com.hashicorp.raft.isHb prev ents lci) ⊢
-      github_com.hashicorp.raft.pipeFut γ j T (interface.mkOk (go.GoType.PointerType appendFuture.ty) #fl) := by
+      github_com.hashicorp.raft.pipeFut γ github_com.hashicorp.raft.RaftHooks.trivial j T (interface.mkOk (go.GoType.PointerType appendFuture.ty) #fl) := by
   iintro ⟨#Hpkg, #Hstart, #Hreq, #Hresp, #Hargs, #Hrq, Hrp, Hpr⟩
   unfold github_com.hashicorp.raft.pipeFut
+  ihave #Hann := github_com.hashicorp.raft.respAnn_trivial (GF := GF) j (.ae snd T prev pt ents lci)
+    rp.Success' (uint.nat rp.Term')
   iexists (interface.mk (go.GoType.PointerType appendFuture.ty) #fl), args, resp, rq, snd, prev, pt,
     ents, lci, ss, rp
-  iframe Hargs Hrq Hrp Hpr
+  iframe Hargs Hrq Hrp Hpr Hann
   isplitr
   · ipureintro; rfl
   isplitr

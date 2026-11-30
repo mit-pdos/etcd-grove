@@ -441,7 +441,7 @@ theorem dghostVar_halves' {A : Type} [Pos.Countable A] (γ' : GName) (a : A) :
 persistent facts (`latFacts`). -/
 theorem latestDur_facts (fx : GoInterfaceOk) (lat : SnapLatest) (pend : Option (Nat × Nat × GoString))
     (dp : Option DiscPend) (hp : pend = none) :
-    isFSM fx γ i rc.fsmOwn rc.respP rc.snapP ∗ latestDur γ rc i lat pend dp ⊢
+    isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ∗ latestDur γ rc i lat pend dp ⊢
       latestDur γ rc i lat pend dp ∗ latFacts γ rc i lat := by
   subst hp
   iintro ⟨#Hfsm, Hld⟩
@@ -451,7 +451,7 @@ theorem latestDur_facts (fx : GoInterfaceOk) (lat : SnapLatest) (pend : Option (
   icases Hld with ⟨Hok, Hd⟩
   unfold latestOk
   icases Hok with ⟨#He, Hsp, #Hcf, %Hv⟩
-  ihave #Hsp' := isFSM_snapP_persistent fx γ i rc.fsmOwn rc.respP rc.snapP _ b $$ [Hfsm Hsp]
+  ihave #Hsp' := isFSM_snapP_persistent fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP _ b $$ [Hfsm Hsp]
   · iframe #; iexact Hsp
   icases Hd with (%Hn | ⟨%m', %b', %Hmb, Hd⟩)
   · cases Hn
@@ -482,7 +482,7 @@ theorem latestDur_facts (fx : GoInterfaceOk) (lat : SnapLatest) (pend : Option (
 of the pinned latest, which also gives what the crash state keeps about it (`latFacts`; no install pending:
 the main goroutine's half of `pend`). -/
 theorem bootSnapAcc (fx : GoInterfaceOk) (A : LogAbs) (lat : SnapLatest) :
-    srvDurInvRaw γ rc i ∗ isFSM fx γ i rc.fsmOwn rc.respP rc.snapP ⊢
+    srvDurInvRaw γ rc i ∗ isFSM fx γ rc.hk i rc.fsmOwn rc.respP rc.snapP ⊢
     □ (bootV rc A lat ∗ ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) -∗
       |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ old, rc.ownSS old ∗ ⌜old = lat⌝ ∗
         (rc.ownSS old ={∅, ⊤ \ ↑storeN}=∗
@@ -711,8 +711,9 @@ theorem bootDiscard_win (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPe
       (logWin γ rc i (.del true mn mx) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A' : LogAbs,
         rc.ownL A' ∗ (∀ hi' : w64, rc.ownL (A'.delete mn mx hi') ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
   iintro #HI #Hd Hb Hpw Hv Hst Hh Hpe Hcm #Hll #Happ #Hdlo Hk
-  imod (winRes_makeP γ rc i s (.discard d) D g ⟨hpre, trivial⟩) $$ [Hpw Hv Hst Hh] with ⟨HW, Hpw, Hq, Hsq⟩
-  · iframe
+  ihave #Ha := pendAnn_true rc.hk i s (.discard d) ⟨by simp, by simp⟩
+  imod (winRes_makeP γ rc i s (.discard d) D g ⟨hpre, trivial⟩) $$ [Hpw Hv Hst Hh Ha] with ⟨HW, Hpw, Hq, Hsq⟩
+  · iframe; iframe #
   imodintro
   isplitl [HW]
   · iunfold logWin; ileft; iexists s, (Pend.discard d); isplitl []; · ipureintro; exact ⟨mn, mx, rfl⟩
@@ -723,7 +724,7 @@ theorem bootDiscard_win (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPe
   icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn', %mx', %hop, -⟩)
   rotate_left
   · cases hop
-  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -⟩ := winRes_backP γ rc i s s' (.discard d) p' D g $$ [HW Hpw Hq Hsq]
+  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, -⟩ := winRes_backP γ rc i s s' (.discard d) p' D g $$ [HW Hpw Hq Hsq]
   · iframe
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.discard d)) $$ Hpw

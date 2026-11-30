@@ -109,6 +109,8 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
   · iframe #; iframe Hsrv Hpw HownS
     isplitl [Hrc]
     · simp only [tpRes]; iexact Hrc
+    isplitl []
+    · unfold pendAnn; itrivial
     · ipureintro; right; exact ⟨rfl, ht⟩
   rw [ht]
   ihave #Himm := isRaft_imm r γ rc i $$ Hr
@@ -142,7 +144,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
     ipureintro
     exact ⟨ht, Hlilt.1, Hlilt.2⟩
   imod (ghost_map_alloc_empty (GF := GF) (K := SID) (V := Unit)) with ⟨%γv, Hauth⟩
-  imod (start_bag_make (voteP γ i (s.term + 1) (cfgOfC γ.cv s.log) γv) cfg.Servers'.len respCh γc) $$ Hrch Hrown
+  imod (start_bag_make (voteP γ rc.hk i (s.term + 1) (cfgOfC γ.cv s.log) γv) cfg.Servers'.len respCh γc) $$ Hrch Hrown
     with #Hbag
   ihave %Hsllen2 := ownSlice_len $$ Hss
   ihave HI : (∃ (k : Nat) (M : GMap SID Unit) (s2 : SState) (sst2 : StableAbs) (sv0 : Server),
@@ -206,6 +208,9 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
       icases Hh2 with ⟨%Hhpv, #HhID, #HhAddr⟩
       iStructNamedSuffix RPCHeader "_h"
       wp_auto
+      ihave #HaV : pendAnn rc.hk sv.ID' { s with term := s.term + 1 } (.vote sv.ID' s.log.length (lastTerm s.log))
+        $$ []
+      · unfold pendAnn; ileft; ipureintro; rfl
       wp_apply (wp_persistVote r γ rc sv.ID' { s with term := s.term + 1 } _ g (W64 (s.term : Int) + W64 1)
           h.Addr' sv.ID' s.log.length (lastTerm s.log))
         $$ [Hsrv Hpw HownS] with ⟨Hsrv, Hpw, #Hvote, HownS⟩
@@ -219,7 +224,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
         | none => rfl
         | some _ => exact absurd ((HM sv.ID').1 (by rw [h0]; rfl)) hnotin
       imod (ghost_map_insert (GF := GF) (γ := γv) sv.ID' () hlk) $$ Hauth with ⟨Hauth, Htokj⟩
-      wp_apply (wp_bag_send γc respCh «$v_ptr» (voteP γ sv.ID' (s.term + 1) (cfgOfC γ.cv s.log) γv))
+      wp_apply (wp_bag_send γc respCh «$v_ptr» (voteP γ rc.hk sv.ID' (s.term + 1) (cfgOfC γ.cv s.log) γv))
         $$ [RequestVoteResponse Htokj]
       · iframe #
         unfold voteP
@@ -231,7 +236,9 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
         · simp only
           rw [ht]
           iapply termOk_of_candIs $$ Hcand
-        iright; iexact Hvote
+        isplitr
+        · iright; iexact Hvote
+        ileft; ipureintro; simp only; first | exact ⟨ht, trivial⟩ | exact ht | simpa using ht
       wp_for_post
       iframe
       iexists (k + 1), _, _, _, _
@@ -275,10 +282,10 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
         · iexact Hrv
         · iexact RequestVoteResponse
         · iexact Htok
-        icases Hres with (⟨%Herr, %rp, Hrp, Hrvr⟩ | ⟨Herr, %rp, Hrp⟩)
+        icases Hres with (⟨%Herr, %rp, Hrp, Hrvr, #Hann⟩ | ⟨Herr, %rp, Hrp⟩)
         · subst Herr
           wp_auto
-          wp_apply (wp_bag_send γc respCh «$r0_ptr» (voteP γ i (s.term + 1) (cfgOfC γ.cv s.log) γv)) $$ [Hrp Htokj Hrvr]
+          wp_apply (wp_bag_send γc respCh «$r0_ptr» (voteP γ rc.hk i (s.term + 1) (cfgOfC γ.cv s.log) γv)) $$ [Hrp Htokj Hrvr]
           · iframe #
             unfold voteP rvResp
             icases Hrvr with ⟨#Hto, Hgr, -, -⟩
@@ -293,7 +300,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
           | nil => exact absurd rfl Herr
           | ok e =>
           wp_auto
-          wp_apply (wp_bag_send γc respCh «$r0_ptr» (voteP γ i (s.term + 1) (cfgOfC γ.cv s.log) γv)) $$ [Hrp Htokj]
+          wp_apply (wp_bag_send γc respCh «$r0_ptr» (voteP γ rc.hk i (s.term + 1) (cfgOfC γ.cv s.log) γv)) $$ [Hrp Htokj]
           · iframe #
             unfold voteP
             iexists _, sv.ID'
@@ -303,7 +310,9 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
             isplitr
             · rw [ht]
               iapply termOk_of_candIs $$ Hcand
-            ileft; ipureintro; rfl
+            isplitr
+            · ileft; ipureintro; rfl
+            ileft; ipureintro; simp only; first | exact ⟨ht, trivial⟩ | exact ht | simpa using ht
           iframe
           ipureintro; rfl
       iintro Htok

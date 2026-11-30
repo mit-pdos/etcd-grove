@@ -175,7 +175,7 @@ theorem github_com.hashicorp.raft.Raft.heartbeat.wp_proof
   wp_bind (App (App (App (App (Val #(methods x.ty _ x.v)) _) _) _) _)
   iapply HAE $$ Hvj req Haer resp Htok
   iintro %err req Htok Hres
-  icases Hres with (⟨%Herr, %rp1, resp, #Hresp⟩ | ⟨#Herro, %rp1, resp⟩)
+  icases Hres with (⟨%Herr, %rp1, resp, #Hresp, -⟩ | ⟨#Herro, %rp1, resp⟩)
   rotate_left
   · -- the heartbeat failed: the pending futures go back to the notify set
     ihave %Herr := errOk_ne_nil err $$ Herro

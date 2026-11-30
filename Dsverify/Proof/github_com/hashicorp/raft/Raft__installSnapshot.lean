@@ -96,7 +96,9 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     Hst, Hstl, -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hca, Hcfgs, #Hcfg, #Hccfg, %Hcf, #Hcmt, #Hlch,
     #Hlchan, Hlown, %Hcap⟩
   unfold isRpcP
-  icases HrpcP with ⟨%p, %rq, %snd, %T, %x, %stx, %b, %rd, %γc, %Hrv, Hp, Hreq, Hstream, #Hbag⟩
+  icases HrpcP with ⟨%p, %rq, %snd, %T, %x, %stx, %b, %rd, %γc, %Hrv, Hp, Hreq, Hstream, Hann, #Hbag⟩
+  iunfold reqAnn at Hann
+  icases Hann with ⟨#HannT, Hannq, Hannf⟩
   obtain ⟨Hrv1, Hrv2⟩ := Hrv
   have Hpr : p = req := by
     rw [Hrv1, interface_mkOk_inj] at Hcmd
@@ -110,7 +112,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   unfold snapStream
   icases Hstream with ⟨%R, %eof, #HRd, HR, #Heof, %HnWT, HsP, %Hb63⟩
   ihave ⟨%fx, -, #HisFSM, -⟩ := isRaft_fsm r γ rc i $$ Hr
-  ihave #HsP := isFSM_snapP_persistent _ γ i _ _ _ x b $$ [$HisFSM $HsP]
+  ihave #HsP := isFSM_snapP_persistent _ γ _ i _ _ _ x b $$ [$HisFSM $HsP]
   ihave ⟨#HI, #Hvi⟩ := isRaft_proto r γ rc i $$ Hr
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #HstC := isRaft_stateCell r γ rc i $$ Hr
@@ -207,6 +209,8 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
         as ⟨Hs, Hpw, #HtlbT, HS, -⟩
       · isplitl []
         · simp only [tpRes]; iexact HokT
+        isplitl []
+        · unfold pendAnn; iright; iexists snd; iexact HannT
         · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
       wp_join_done
       iexists stFollower, _, { RPCHeader' := zeroValDef, Term' := rq.Term', Success' := false }
