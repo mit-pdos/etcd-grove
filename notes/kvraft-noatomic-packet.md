@@ -376,10 +376,16 @@ since moved, item 1 of the remaining work says where).
    (`ownRaftGhost_cutQ`) takes the RawNode's half, agrees `D0 = rs.dur` (`nodeCrashInv_agree` on the two `cview`s and
    `genView`'s arm), and sets both to `S'`; its caller (`InvRawnodeReady`'s handout) passes the half and gets it back
    at `S'` = the new `rs.dur`.
-   **Step 2b attempt (2026-11-30, fourth session): stopped before any commit, for a decision.** The work is
-   saved as `/shared/tmp/i66/t2-step2b-wip.patch` (35 files; applies on `a2b0fd2681`). The protocol half of
-   it checks on the VM (`lean-check -a`: `GhostState`, `Refinement`, `Enter` clean; `CutWitV` not yet run).
-   That half holds:
+   **Step 2b: done (2026-11-30, fourth session, commit `7516a0571b`; full build 32,303 jobs).** First stopped
+   for a decision (the blocker below); the lead approved (a), so it is built as described here. Precondition
+   strengthened in meaning, text unchanged: `RawNode.Bootstrap.spec` and `setupNode.spec`, through
+   `bootInit` (`ApiVocab.lean`, and RaftNoAx's own copy), which now also holds `cview γ id CrashNames.d ½
+   RaftState.init`; only raft's `TracedStartNode` builds it (from `raft_start_boot`), no client outside raft
+   (RaftWitness has separate copies). Also internal: `stopAns` and `ownRawNode_ghost` carry the half; the
+   `wp_applyConf_dyn{,_g}` lemmas and `rawNode_applyCC_reseal` take it; `ownRawNodeReadyS`'s view is at
+   `rs.dur` before the hand-out (`h = false`) and at the batch's state after it (`ownRawNodeReady_abandon`
+   keeps `rs.dur`). The handout drops the old clause `ownRaftGhost_cut` hands out (stage 3 uses it).
+   The protocol half holds:
    - `CrashNames.d` (eight names, so `toList_inj` changed). `raftArmed` holds `∃ D, ghostVar x.d 1 D`
      (whole, outside the crash invariant), and `raft_arm` allocates it. `dview_start`/`dview_update`/
      `dview_join` (in `GhostState`, after `raftCrashTok`) set the two views, agree and set them, and join
@@ -419,7 +425,7 @@ since moved, item 1 of the remaining work says where).
      unchanged, so it needs the lead's approval.
    - (b) Another binding that does not go through `ownRawNode` (none found).
 
-   *Left after (a):*
+   *Left after (a)* (all done in `7516a0571b`):
    - apply the patch;
    - `bootInit` and its two `RawNode__Bootstrap` sites;
    - `TracedStartNode` (`raft_start_boot`'s new output into `bootInit`);
