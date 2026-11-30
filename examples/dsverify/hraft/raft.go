@@ -1482,18 +1482,35 @@ func (r *Raft) appendEntries(rpc RPC, a *AppendEntriesRequest) {
 	// Verify the last log entry
 	if a.PrevLogEntry > 0 {
 		lastIdx, lastTerm := r.getLastEntry()
+		snapIdx, snapTerm := r.getLastSnapshot()
 
+		// A snapshot counts as log. The entry at the snapshot's index has
+		// the snapshot's term, and the entries before it are committed, so
+		// they are the leader's: neither is looked up in the log store,
+		// which may no longer have them.
 		var prevLogTerm uint64
 		if a.PrevLogEntry == lastIdx {
 			prevLogTerm = lastTerm
+		} else if a.PrevLogEntry == snapIdx {
+			prevLogTerm = snapTerm
+		} else if a.PrevLogEntry < snapIdx {
+			prevLogTerm = a.PrevLogTerm
 		} else {
 			var prevLog Log
-			if err := r.logs.GetLog(a.PrevLogEntry, &prevLog); err != nil {
+			if err := r.logs.GetLog(a.PrevLogEntry, &prevLog); err == nil {
+				prevLogTerm = prevLog.Term
+			} else if snapIdx, snapTerm = r.getLastSnapshot(); a.PrevLogEntry == snapIdx {
+				// The node has finished a snapshot of its own since the
+				// snapshot's index was read above, and has deleted the
+				// log that it covers.
+				prevLogTerm = snapTerm
+			} else if a.PrevLogEntry < snapIdx {
+				prevLogTerm = a.PrevLogTerm
+			} else {
 
 				resp.NoRetryBackoff = true
 				return
 			}
-			prevLogTerm = prevLog.Term
 		}
 
 		if a.PrevLogTerm != prevLogTerm {
@@ -1508,14 +1525,23 @@ func (r *Raft) appendEntries(rpc RPC, a *AppendEntriesRequest) {
 
 		// Delete any conflicting entries, skip any duplicates
 		lastLogIdx, _ := r.getLastLog()
+		snapIdx, _ := r.getLastSnapshot()
 		var newEntries []*Log
 		for i, entry := range a.Entries {
+			// The snapshot has this entry. The log store may not.
+			if entry.Index <= snapIdx {
+				continue
+			}
 			if entry.Index > lastLogIdx {
 				newEntries = a.Entries[i:]
 				break
 			}
 			var storeEntry Log
 			if err := r.logs.GetLog(entry.Index, &storeEntry); err != nil {
+				// As above: a snapshot finished meanwhile has this entry.
+				if snapIdx, _ = r.getLastSnapshot(); entry.Index <= snapIdx {
+					continue
+				}
 
 				return
 			}

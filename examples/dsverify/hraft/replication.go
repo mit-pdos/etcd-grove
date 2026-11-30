@@ -330,12 +330,11 @@ func (r *Raft) sendLatestSnapshot(s *followerReplication) (bool, error) {
 	}
 	defer func() { _ = snapshot.Close() }()
 
-	// The snapshot must be one this leader's term vouches for. If this server's term changed since the replication
-	// goroutine started, it has stepped down and its snapshot store may now hold a snapshot of entries committed in a
-	// newer term (installed from that term's leader, or taken of entries its FSM applied since), which must not be sent
-	// as a request of the old term: stop, as on a newer term (see replicateTo's check before AppendEntries, and
-	// verify/issues/deposed-leader-snapshot.md).
-	if r.getCurrentTerm() != s.currentTerm {
+	// As for an append request: a replicator can outlive its leadership,
+	// and the snapshot it has just opened may then hold entries committed
+	// under a later leader. While the node leads this replicator's term,
+	// its newest snapshot is the beginning of that leader's log.
+	if r.getState() != Leader || r.getCurrentTerm() != s.currentTerm {
 		return true, nil
 	}
 
