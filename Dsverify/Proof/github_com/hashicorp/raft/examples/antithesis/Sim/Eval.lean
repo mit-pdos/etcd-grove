@@ -609,134 +609,8 @@ theorem filter_length_lt {α : Type} (A : List α) (q q' : α → Bool) (hq : �
 /-- **`GC` keeps every token** (design note §3: a fact is removed only under the condition its token
 also allows, which stays). -/
 theorem ev_tokOk_gc {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
-    (hP : PInv σ) (h : S.gc = .ok S') (tok : Tok) (ht : TokOk S tok) : TokOk S' tok := by
-  have hfr := gc_frame S S' h
-  obtain ⟨_, _, hCT, _, _, _, hCI, _, _, _, hCfg⟩ := gc_keeps S S' h
-  have hpos : ∀ n, posN S' n = posN S n := by
-    intro n; unfold posN State.pos; rw [hCfg]
-  have hover : ∀ t, S'.over t = S.over t := by
-    intro t; unfold State.over; rw [hCT]
-  cases tok with
-  | term n t =>
-    show S'.currentTerm[posN S' n]! ≥ t
-    have ht' : S.currentTerm[posN S n]! ≥ t := ht
-    rw [hpos, hCT]; exact ht'
-  | leader n T =>
-    show _ ∈ S'.leaders
-    rw [(gc_keeps S S' h).1]; exact ht
-  | vote j T c =>
-    show _ ∈ S'.votes
-    rw [(gc_keeps S S' h).2.1]; exact ht
-  | ready n =>
-    show n ∈ S'.ready
-    rw [congrArg State.ready (gc_frame S S' h)]; exact ht
-  | fact m =>
-    unfold TokOk at ht ⊢
-    by_cases h1 : m.type = go!"vote"
-    · simp only [h1, ↓reduceIte] at ht ⊢
-      rw [hover]
-      rcases ht with hm | ho
-      · by_cases hm' : m ∈ S'.msgs
-        · exact Or.inl hm'
-        · have := gc_removed h hm hm'
-          rw [ev_isGarbage_vote h1] at this
-          exact Or.inr (Except.ok.inj this)
-      · exact Or.inr ho
-    by_cases h2 : m.type = go!"timeoutnow"
-    · simp (config := { decide := true }) only [h2, ↓reduceIte] at ht ⊢
-      by_cases hm' : m ∈ S'.msgs
-      · exact hm'
-      · have := gc_removed h ht hm'
-        rw [isGarbage_timeoutnow' h2] at this
-        cases this
-    by_cases h3 : m.type = go!"grant"
-    · simp (config := { decide := true }) only [h1, h2, h3, ↓reduceIte] at ht ⊢
-      rw [hpos, hCT]
-      rcases ht with hm | ho
-      · by_cases hm' : m ∈ S'.msgs
-        · exact Or.inl hm'
-        · obtain ⟨c, hc, hd⟩ := hS.fact_dst hP hm (Or.inl h3)
-          obtain ⟨k, _, hk, _, hpk⟩ := hS.node hc
-          rw [← hd] at hk hpk
-          have := gc_removed h hm hm'
-          rw [ev_isGarbage_grant h3 hk] at this
-          have := Except.ok.inj this
-          rw [hpk]
-          exact Or.inr (of_decide_eq_true this)
-      · exact Or.inr ho
-    by_cases h4 : m.type = go!"pregrant"
-    · simp (config := { decide := true }) only [h1, h2, h3, h4, ↓reduceIte] at ht ⊢
-      rw [hpos, hCT]
-      rcases ht with hm | ho
-      · by_cases hm' : m ∈ S'.msgs
-        · exact Or.inl hm'
-        · obtain ⟨c, hc, hd⟩ := hS.fact_dst hP hm (Or.inr (Or.inl h4))
-          obtain ⟨k, _, hk, _, hpk⟩ := hS.node hc
-          rw [← hd] at hk hpk
-          have := gc_removed h hm hm'
-          rw [ev_isGarbage_pregrant h4 hk] at this
-          have := Except.ok.inj this
-          rw [hpk]
-          exact Or.inr (of_decide_eq_true this)
-      · exact Or.inr ho
-    by_cases h5 : m.type = go!"ack"
-    · simp (config := { decide := true }) only [h1, h2, h3, h4, h5, ↓reduceIte] at ht ⊢
-      rw [hpos, hCI]
-      have hLs : S'.leaders = S.leaders := (gc_keeps S S' h).1
-      rw [hLs]
-      simp only [hover]
-      rcases ht with ⟨a0, ha0, hty0, hsrc0, hdst0, hterm0, hidx0⟩ | ho
-      · -- the largest ack of the pair and term
-        let same : Fact → Fact → Bool := fun a a' =>
-          a'.type == go!"ack" && a'.src == m.src && a'.dst == m.dst && a'.term == m.term &&
-            decide (a'.index > a.index)
-        have key : ∀ (n : Nat) (a : Fact), a ∈ S.msgs → a.type = go!"ack" → a.src = m.src →
-            a.dst = m.dst → a.term = m.term → a.index ≥ m.index →
-            (S.msgs.filter (same a)).length < n →
-            (∃ a ∈ S'.msgs, a.type = go!"ack" ∧ a.src = m.src ∧ a.dst = m.dst ∧ a.term = m.term ∧
-              a.index ≥ m.index) ∨
-            (S.commitIndex[posN S m.dst]! ≥ m.index ∧
-              ∀ l ∈ S.leaders, l.server = m.dst → l.term ≥ m.term → S.over l.term = true) := by
-          intro n
-          induction n with
-          | zero => intro a _ _ _ _ _ _ hn; omega
-          | succ n ih =>
-            intro a ha hty hsrc hdst hterm hidx hn
-            by_cases ha' : a ∈ S'.msgs
-            · exact Or.inl ⟨a, ha', hty, hsrc, hdst, hterm, hidx⟩
-            · have hg := gc_removed h ha ha'
-              obtain ⟨c, hc, hd⟩ := hS.fact_dst hP ha (Or.inr (Or.inr hty))
-              obtain ⟨k, _, hk, _, hpk⟩ := hS.node hc
-              rw [← hd] at hk hpk
-              obtain ⟨b, hb, himp⟩ := ev_isGarbage_ack hty hk
-              rw [hg] at hb
-              cases hb
-              rcases himp rfl with ⟨hci, hall⟩ | hany
-              · right
-                rw [← hdst, hpk]
-                refine ⟨by omega, ?_⟩
-                intro l hl hls hlt
-                have := List.all_eq_true.1 hall l hl
-                have hsrv : (l.server == a.dst) = true := by rw [hls, hdst]; simp
-                have hterm2 : decide (l.term ≥ a.term) = true := by rw [hterm]; simp [hlt]
-                rw [hsrv, hterm2] at this
-                simpa using this
-              · obtain ⟨a', ha'm, ha'q⟩ := List.any_eq_true.1 hany
-                simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at ha'q
-                obtain ⟨⟨⟨⟨hty', hsrc'⟩, hdst'⟩, hterm'⟩, hidx'⟩ := ha'q
-                apply ih a' ha'm hty' (hsrc'.trans hsrc) (hdst'.trans hdst) (hterm'.trans hterm)
-                  (by omega)
-                have hlt := filter_length_lt S.msgs (same a) (same a') ?_ a' ha'm ?_ ?_
-                · omega
-                · intro x hx
-                  simp only [same, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at hx ⊢
-                  exact ⟨hx.1, by omega⟩
-                · simp only [same, Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq]
-                  exact ⟨⟨⟨⟨hty', hsrc'.trans hsrc⟩, hdst'.trans hdst⟩, hterm'.trans hterm⟩, hidx'⟩
-                · simp [same]
-        exact key _ a0 ha0 hty0 hsrc0 hdst0 hterm0 hidx0 (Nat.lt_succ_self _)
-      · exact Or.inr ho
-    · simp (config := { decide := true }) only [h1, h2, h3, h4, h5, ↓reduceIte] at ht
+    (hP : PInv σ) (h : S.gc = .ok S') (tok : Tok) (ht : TokOk S tok) : TokOk S' tok :=
+  tokOk_gc hS hP h tok ht
 
 /-! ## `gcLoop` under `Sim` -/
 
@@ -1265,8 +1139,9 @@ theorem SimC.ann {S S' : State} {σ : PState} {V : SID → NodeV} {i : SID} {w :
     (hle : ∀ (k : Nat) (a b : Int), S.currentTerm[k]? = some a → S'.currentTerm[k]? = some b → a ≤ b)
     (hcut : i ∈ σ.srvs → AnnCut σ i { V i with ann := some w })
     (hmsg : ∀ m ∈ S.msgs, m ∈ S'.msgs) (hnone : (V i).ann = none)
-    (hterm : (V i).dur.term ≤ (w.apply (V i).dur).term) : SimC S' σ (annV V i w) :=
-  h.terms hcfg hci hcf hch hl hll hlen hle (fun j hj => by
+    (hterm : (V i).dur.term ≤ (w.apply (V i).dur).term) (htl : S'.termLen = S.termLen := by rfl) :
+    SimC S' σ (annV V i w) :=
+  h.terms (htl := htl) hcfg hci hcf hch hl hll hlen hle (fun j hj => by
     by_cases e : j = i
     · subst e; rw [annV_self]; exact hcut hj
     · rw [annV_ne _ _ e]; exact h.annCut j hj) hmsg
@@ -1280,6 +1155,12 @@ theorem SimC.ann {S S' : State} {σ : PState} {V : SID → NodeV} {i : SID} {w :
         show (V j).dur.term ≤ (w.apply (V j).dur).term
         exact hterm
       · rw [annV_ne _ _ e]; exact Nat.le_refl _)
+    (fun j hj => by
+      by_cases e : j = i
+      · subst e; rw [annV_self]
+        show (V j).dur.term ≤ (w.apply (V j).dur).term
+        exact hterm
+      · rw [annV_ne _ _ e]; exact h.curTerm j hj)
 
 /-- A stable-store write's cut (it moves no log). -/
 theorem annCut_stable {σ : PState} {i : SID} {v : NodeV} {w : Write} (hw : ∀ f es, w ≠ .store f es)

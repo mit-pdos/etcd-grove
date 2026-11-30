@@ -4,12 +4,13 @@ Lean-first (no Rocq counterpart).
 # #68 H2: the refinement's laws, bundled (helper se, 2026-11-30)
 
 `simLaws`: the bundle `SimLaws` (`Proto/Defs.lean`) the report protocol takes, from the laws proved in
-`Sim/` (each field names its theorem). Defs tier (pure).
+`Sim/` (each field names its theorem). Defs tier (pure). No hypothesis left (helper sf).
 -/
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Proto.Defs
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Sim.Laws
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Sim.Mono
 
 @[expose] public section
 
@@ -23,10 +24,10 @@ namespace HraftAnt
 
 open HraftSim
 
-/-- **The refinement's laws hold**, but the tokens' stability (`tok_stable.law`, taken as a hypothesis:
-not proved yet, `notes/hraft-antithesis-h2-refinement.md` §8). -/
-theorem simLaws (hT : tok_stable.law) : SimLaws where
-  tokStable := hT
+/-- **The refinement's laws hold** (helper sf, 2026-11-30: with the tokens' stability, `Sim/Mono.lean`'s
+`tok_stable_holds`). -/
+theorem simLaws : SimLaws where
+  tokStable := tok_stable_holds
   sync := sim_sync
   madeH := sim_madeH
   gc := sim_gc

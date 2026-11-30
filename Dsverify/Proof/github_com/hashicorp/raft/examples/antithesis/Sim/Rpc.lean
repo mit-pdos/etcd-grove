@@ -83,7 +83,7 @@ theorem sim_post {cfg : Config} {S S' : State} {σ : PState} {V : SID → NodeV}
   tn := htn
   logs := hS.logs.ledLog_sub (by rw [hll]; exact List.Sublist.refl _)
   com := hS.com.congr hN.cfg hN.commitIndex (by rw [hN.confirmed]) hch hl hll hN.currentTerm (fun _ => rfl)
-    (fun _ => rfl) hsub (fun _ => rfl)
+    (fun _ => rfl) hsub (fun _ => rfl) hN.termLen
 
 theorem getElem!_of {α : Type} [Inhabited α] {l : List α} {k : Nat} {x : α} (h : l[k]? = some x) :
     l[k]! = x := by
@@ -197,7 +197,7 @@ theorem gc_reach {cfg : Config} {S S₁ : State} {σ : PState} {V : SID → Node
     (∀ m k, m ∈ S.msgs → m.type = go!"append" → S.idx m.dst = .ok k → S.pending[k]! = some m →
       m ∈ S₁.msgs) := by
   obtain ⟨h1, h2, h3, -, h5⟩ := gcStar_props h (named_of_sim hS hP)
-  exact ⟨h1 cfg σ V hS, h2, h3, h5⟩
+  exact ⟨h1 cfg σ V hS, h2 cfg σ V hS hP, h3, h5⟩
 
 /-- The reporting node is ready (its boot report taken, the law's premise), after `GC`. -/
 theorem readyHas {cfg : Config} {S S₁ : State} {σ : PState} {V : SID → NodeV} {i : SID}
@@ -311,7 +311,7 @@ theorem sim_returnAppend : sim_returnAppend.law := by
     simp +decide only [ackFactOf, ↓reduceIte] at htk
     rw [posN_of_idx hk] at htk
     rw [hlen]
-    rcases htk with ⟨a, ha, h1, h2, h3, h4, h5⟩ | ⟨hc, hl⟩
+    rcases htk with ⟨-, ⟨a, ha, h1, h2, h3, h4, h5⟩ | ⟨hct, hc, -, -⟩⟩
     · have : S₁.msgs.any (fun m => m.type == go!"ack" && (m.src == nameOf j && (m.dst == nameOf i &&
           (m.term == (T : Int) && decide (m.index ≥ (prev : Int) + (ents.length : Int)))))) = true := by
         rw [List.any_eq_true]
@@ -320,9 +320,7 @@ theorem sim_returnAppend : sim_returnAppend.law := by
         push_cast at h5 ⊢
         omega
       rw [this]
-    · have hov := hl _ hled1 rfl (Int.le_refl _)
-      have hct := over_lt hov hnode.2.2.1
-      simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
+    · simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq]
       right
       push_cast at hc ⊢
       exact ⟨hct, hc⟩
@@ -707,7 +705,8 @@ theorem sim_pend {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV} 
       by_cases hxi : x = i
       · subst hxi; rw [upd_eq] at hx; exact hx
       · rw [upd_neq _ _ _ _ hxi] at hx; exact hx
-    com := hS.com.keep hN.cfg hN.commitIndex hch
+    com := hS.com.keep (htl := hN.termLen) (hctm := fun _ => by rw [hN.currentTerm]; exact Int.le_refl _)
+      hN.cfg hN.commitIndex hch
       (fun l hlm ho => by
         rw [hl] at hlm; rw [over_congr hN.currentTerm] at ho; rw [hll]; exact hS.com.ledHas l hlm ho)
       (fun x hx => (hS.com.annCut x hx).congr (hann x) (hdur x)) (by rw [hN.confirmed])
@@ -716,7 +715,8 @@ theorem sim_pend {cfg : Config} {S X : State} {σ : PState} {V : SID → NodeV} 
         · subst hxi; rw [upd_eq] at hmx ⊢; exact hf m hmx
         · rw [upd_neq _ _ _ _ hxi] at hmx ⊢
           obtain ⟨h1, h2, h3⟩ := hS.com.flightOk x hx m hmx
-          exact ⟨h1, h2, by rw [hm]; exact h3⟩) }
+          exact ⟨h1, h2, by rw [hm]; exact h3⟩)
+      (hS.com.curTerm_congr hdur hann) }
   exact ⟨violated_nil h, h⟩
 
 /-- `S` with node `k`'s pending request `m`. -/

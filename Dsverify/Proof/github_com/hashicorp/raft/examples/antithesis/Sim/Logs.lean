@@ -566,8 +566,9 @@ theorem sim_logWrite {cfg : Config} {S X : State} {σ : PState} {V : SID → Nod
       exact h6
     · rw [annV_ne _ _ hji, hX.votes]; exact hS.voteRec j hj
   · exact hLI
-  · refine hS.com.keep hX.cfg hci hX.chain ?_ ?_ hcf
-      (hS.com.flight_keep (fun m hm => by rw [hX.msgs]; exact hm) (fun j => ?_) (fun j _ => ?_))
+  · refine hS.com.keep (htl := hX.termLen) (hctm := fun _ => by rw [hX.currentTerm]; exact Int.le_refl _)
+      hX.cfg hci hX.chain ?_ ?_ hcf
+      (hS.com.flight_keep (fun m hm => by rw [hX.msgs]; exact hm) (fun j => ?_) (fun j _ => ?_)) ?_
     · intro l hl ho
       rw [hX.leaders] at hl
       rw [over_congr hX.currentTerm] at ho
@@ -582,6 +583,10 @@ theorem sim_logWrite {cfg : Config} {S X : State} {σ : PState} {V : SID → Nod
     · by_cases e : j = i
       · subst e; rw [annV_cur, (hw _).1, hcur]; exact Nat.le_refl _
       · rw [annV_ne _ _ e]; exact Nat.le_refl _
+    · intro j hj
+      by_cases e : j = i
+      · subst e; rw [annV_cur, (hw _).1, annV_self]; exact Nat.le_refl _
+      · rw [annV_ne _ _ e]; exact hS.com.curTerm j hj
 
 /-- The cut of an append at the end of the stores' log. -/
 theorem annCut_store {σ : PState} {i : SID} {v : NodeV} {f : Nat} {es : RLog} (hf : f = v.dur.log.length + 1) :
@@ -1542,7 +1547,12 @@ theorem sim_init (cfg : Config) (srvs : List SID) (g : PEntry) (cv : List w8 →
       annCut := fun j _ => AnnCut.none rfl
       ledHas := by intro l hl; cases hl
       confLen := by simp [init0]
-      flightOk := by intro j _ m h; cases h } }
+      flightOk := by intro j _ m h; cases h
+      cidxRec := fun k => Or.inl (by
+        show (List.replicate _ (0 : Int))[k]! ≤ 0
+        rw [List.getElem!_eq_getElem?_getD, List.getElem?_replicate]
+        split <;> simp)
+      curTerm := fun j _ => Nat.le_refl _ } }
   · intro i hi
     have hm : nameOf i ∈ cfg.server := by rw [hcfg, mem_setOf]; exact List.mem_map_of_mem hi
     obtain ⟨k, hk⟩ := List.mem_iff_getElem?.1 hm
