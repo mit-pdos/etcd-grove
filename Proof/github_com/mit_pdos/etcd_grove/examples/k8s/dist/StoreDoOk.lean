@@ -4,7 +4,7 @@ Lean-first (no Rocq counterpart).
 # k8s-dist K10-13: the API servers' contract `storeDoOk` from `Do.spec_svc` (K10-9's chain, the final step)
 
 `storeDoOk_of_Do`: `storeDoOk c g0 (pendDLib γl g0) pendDE addrsL cd` (`RunStore.spec`'s premise) at the store's service
-`storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)`, from `Do.spec_svc` (a hypothesis: `remote`'s spec), the server
+`storeSvc (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk)`, from `Do.spec_svc` (a hypothesis: `remote`'s spec), the server
 side's facts (`Hsrv`, `Hunk`: named hypotheses, `StoreDo.lean`), the addresses' unlimited budgets (`Hbud`) and
 `Do.spec_svc`'s persistent resources (`isPkgInit`, `mapCtx`, `svcAddr` of each address, `pendCtxD`, `doCodecOk`).
 The client's choice is `pendD_choice` with `K o_c` what lintest's atomic update gives when committed with `o_c`
@@ -80,6 +80,23 @@ theorem storeDoPost_intro (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (oc v : 
   · iexact Hc
   · iexact Htt
 
+/-- The store's input facts (`storeUpdD`'s `inOk`): `Serve`'s input premise `kInOk` at the store's configuration
+`c` and the seeded floor, which the client's precondition (`storeDoOk`'s) gives and the update carries. -/
+def storeInOk (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) : IProp GF := kInOk c g0.st.rv (boxIn x)
+
+instance storeInOk_persistent (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) :
+    Persistent (storeInOk (GF := GF) c g0 x) := by
+  unfold storeInOk; infer_instance
+
+theorem storeInOk_intro (c : StoreCfg GF DObj) (g0 : HSt) (x : Input) (hg : GenInA x ∧ FloorOk g0.st.rv x) :
+    cachedIn (GF := GF) c x ⊢ storeInOk c g0 x := by
+  unfold storeInOk kInOk
+  iintro #Hc
+  iexists x
+  isplitr
+  · ipureintro; exact ⟨rfl, hg.1, hg.2⟩
+  · iexact Hc
+
 /-- **The API servers' contract from `Do`** (see the file header). -/
 theorem storeDoOk_of_Do (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := SOut))
     (c : StoreCfg GF DObj) (g0 : HSt) (γ : KNames) (γl γp : GName) (addrsL : List GoString)
@@ -91,21 +108,22 @@ theorem storeDoOk_of_Do (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) 
     ⊢ isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote -∗
       mapCtx (Gg := hG.goose_globalGS) (I := Input) -∗
       ([∗list] a ∈ addrsL, svcAddr (Gg := hG.goose_globalGS)
-        (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)).toRSvc a) -∗
+        (storeSvc (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk)).toRSvc a) -∗
       pendCtxD γ γl γp g0 -∗
-      doCodecOk (hG := hG) (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)) cd -∗
+      doCodecOk (hG := hG) (storeSvc (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk)) cd -∗
       storeDoOk c g0 (pendDLib γl g0) pendDE addrsL cd := by
   iintro #Hinit #Hm #Has #Hinv #Hcd
   iunfold storeDoOk
   imodintro
   iintro %a %x %hax
   imodintro
-  iintro %Φ' ⟨%hg, -, Htt⟩ HAU
+  iintro %Φ' ⟨%hg, #Hc, Htt⟩ HAU
+  ihave #Hin := storeInOk_intro c g0 x hg $$ Hc
   ihave #Ha := BigSepL.bigSepL_lookup (Φ := fun _ a => svcAddr (Gg := hG.goose_globalGS)
-    (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)).toRSvc a) hax $$ Has
+    (storeSvc (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk)).toRSvc a) hax $$ Has
   have hbud : ρ.bud a = none := Hbud a (List.mem_of_getElem? hax)
   let K : GoInterface → IProp GF := fun oc => iprop(∀ v : GoInterface, storeDoPost c g0 x oc v -∗ Φ' #v)
-  wp_apply wp_Do (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)) a
+  wp_apply wp_Do (storeSvc (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk)) a
       (interface.mkOk github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Input.ty #x) x
       (fun o => iprop(∃ oc, srvOk x oc o ∗ K oc)) (K (ouOf x)) (factsOf x) cd (W64 30000000000)
       $$ [HAU] as %v Hv
@@ -117,29 +135,31 @@ theorem storeDoOk_of_Do (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) 
     · iapply budUnits_none a hbud readTries
     isplitr
     · cases hw : isWriteL x
-      · simp only [show (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)).isWrite x = isWriteL x from rfl, hw,
+      · simp only [show (storeSvc (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk)).isWrite x = isWriteL x from rfl, hw,
           Bool.false_eq_true, ↓reduceIte]
-        rw [show (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)).upd = storeUpdD γ γl γp g0 factsOf srvOk
+        rw [show (storeSvc (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk)).upd = storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk
           from rfl]
-        iapply storeUpdD_read γ γl γp g0 factsOf srvOk x hw
-        iexact Hinv
-      · simp only [show (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)).isWrite x = isWriteL x from rfl, hw,
+        iapply storeUpdD_read γ γl γp g0 factsOf (storeInOk c g0) srvOk x hw
+        isplitr
+        · iexact Hinv
+        · imodintro; iexact Hin
+      · simp only [show (storeSvc (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk)).isWrite x = isWriteL x from rfl, hw,
           ↓reduceIte]
         itrivial
     iintro %known %bs Hlc
-    rw [show (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)).upd = storeUpdD γ γl γp g0 factsOf srvOk from rfl]
-    iapply (pendD_choice γ γl γp g0 factsOf srvOk
-      (fun bs o => (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)).encOut o = bs ∧
-        (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)).isUnk o = false) x (ouOf x) K
+    rw [show (storeSvc (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk)).upd = storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk from rfl]
+    iapply (pendD_choice γ γl γp g0 factsOf (storeInOk c g0) srvOk
+      (fun bs o => (storeSvc (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk)).encOut o = bs ∧
+        (storeSvc (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk)).isUnk o = false) x (ouOf x) K
       (unkSO_choiceW (sem := sem) (package_sem := package_sem) x)
-      (unkSO_choiceR (sem := sem) (package_sem := package_sem) g0 x)) $$ Hinv Hlc [HAU]
+      (unkSO_choiceR (sem := sem) (package_sem := package_sem) g0 x)) $$ Hinv Hin Hlc [HAU]
     inext
     unfold linAUD
     dsimp only [K, storeDoPost]
     iexact HAU
   icases Hv with (⟨%o, Hrcv, %hu, %oc, Hs, HK⟩ | ⟨HK, Hu⟩)
   · ihave Hs := Hsrv x oc o $$ Hs
-    ihave Hp := storeDo_post_known (storeUpdD γ γl γp g0 factsOf srvOk) c g0 x oc v o $$ [Hs Hrcv]
+    ihave Hp := storeDo_post_known (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk) c g0 x oc v o $$ [Hs Hrcv]
     · isplitl [Hs]
       · iexact Hs
       · dsimp only [storeSvc]
@@ -147,7 +167,7 @@ theorem storeDoOk_of_Do (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) 
     iapply HK
     iapply storeDoPost_intro
     iframe Hp Htt
-  · ihave Hp := storeDo_post_unk (storeUpdD γ γl γp g0 factsOf srvOk) c g0 factsOf Hunk x v hg $$ [Hu]
+  · ihave Hp := storeDo_post_unk (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk) c g0 factsOf Hunk x v hg $$ [Hu]
     · dsimp only [storeSvc]
       iexact Hu
     iapply HK
@@ -155,7 +175,7 @@ theorem storeDoOk_of_Do (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) 
     iframe Hp Htt
 
 /-- **The contract for `StoreCodec()`'s codec**: `storeDoOk_of_Do` with `doCodecOk` from `StoreCodec.spec` (its
-codec is the store service's for every slot update, here `storeUpdD γ γl γp g0 factsOf srvOk`). -/
+codec is the store service's for every slot update, here `storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk`). -/
 theorem storeDoOk_of_StoreCodec [github_com.mit_pdos.etcd_grove.examples.k8s.dist.Assumptions]
     (wp_Do : Do.spec_svc (GF := GF) (hG := hG) (I := Input) (O := SOut))
     (wp_StoreCodec : StoreCodec.spec (GF := GF) (hG := hG))
@@ -168,13 +188,13 @@ theorem storeDoOk_of_StoreCodec [github_com.mit_pdos.etcd_grove.examples.k8s.dis
         isPkgInit (PROP := IProp GF) pkg_id.github_com.mit_pdos.etcd_grove.examples.lib.remote ∗
         mapCtx (Gg := hG.goose_globalGS) (I := Input) ∗
         ([∗list] a ∈ addrsL, svcAddr (Gg := hG.goose_globalGS)
-          (storeSvc (storeUpdD γ γl γp g0 factsOf srvOk)).toRSvc a) ∗
+          (storeSvc (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk)).toRSvc a) ∗
         pendCtxD γ γl γp g0 }}
       (App (Val (@! github_com.mit_pdos.etcd_grove.examples.k8s.dist.StoreCodec)) (Val #()))
     {{ (cd : github_com.mit_pdos.etcd_grove.examples.lib.remote.Codec), RET #cd;
         storeDoOk c g0 (pendDLib γl g0) pendDE addrsL cd }} := by
   iintro %Φ ⟨#Hinitd, #Hinit, #Hm, #Has, #Hinv⟩ HΦ
-  wp_apply wp_StoreCodec (storeUpdD γ γl γp g0 factsOf srvOk) as %cd #Hcd
+  wp_apply wp_StoreCodec (storeUpdD γ γl γp g0 factsOf (storeInOk c g0) srvOk) as %cd #Hcd
   iapply HΦ
   iapply (storeDoOk_of_Do wp_Do c g0 γ γl γp addrsL cd factsOf srvOk Hsrv Hunk Hbud) $$ Hinit Hm Has Hinv Hcd
 

@@ -412,10 +412,13 @@ invariant, and one of
 - commit (the answered attempt): lintest's update for `i`, and `Φ o` of the output `o` the far side returns
   from its post at the committed answer `o_c` (`srvOk i o_c o`: Serve's post at `o_c` and the wire's
   description of its answer) and what committing lintest with `o_c` gave.
+The input's facts `inOk i` (persistent: the client's precondition, `kInOk` at the store's configuration)
+travel with the update to the far side, where `Serve` needs them.
 The names are explicit here; the service fixes them through a once-value when its wire is assembled. -/
 def storeUpdD (γ : KNames) (γl γp : GName) (g0 : HSt) (factsOf : Input → O → IProp GF)
-    (srvOk : Input → GoInterface → O → IProp GF) (i : Input) (Φ : O → IProp GF) : IProp GF :=
-  iprop(pendCtxD γ γl γp g0 ∗
+    (inOk : Input → IProp GF) (srvOk : Input → GoInterface → O → IProp GF) (i : Input) (Φ : O → IProp GF) :
+    IProp GF :=
+  iprop(pendCtxD γ γl γp g0 ∗ □ inOk i ∗
     ((⌜isWriteL i = false⌝ ∗ □ (∀ o, factsOf i o -∗ Φ o)) ∨
      (∃ n, pendTokD γp n i ∗ (∀ o, factsOf i o -∗ Φ o)) ∨
      (∃ K : GoInterface → IProp GF, ▷ linAUD γl g0 (boxIn i) K ∗
@@ -423,13 +426,16 @@ def storeUpdD (γ : KNames) (γl γp : GName) (g0 : HSt) (factsOf : Input → O 
 
 /-- A read's update with no result is persistent (`Do`'s `□ S.upd i Fu`). -/
 theorem storeUpdD_read (γ : KNames) (γl γp : GName) (g0 : HSt) (factsOf : Input → O → IProp GF)
-    (srvOk : Input → GoInterface → O → IProp GF) (i : Input) (hr : isWriteL i = false) :
-    pendCtxD (GF := GF) γ γl γp g0 ⊢ □ storeUpdD γ γl γp g0 factsOf srvOk i (factsOf i) := by
-  iintro #Hinv
+    (inOk : Input → IProp GF) (srvOk : Input → GoInterface → O → IProp GF) (i : Input)
+    (hr : isWriteL i = false) :
+    pendCtxD (GF := GF) γ γl γp g0 ∗ □ inOk i ⊢ □ storeUpdD γ γl γp g0 factsOf inOk srvOk i (factsOf i) := by
+  iintro ⟨#Hinv, #Hin⟩
   imodintro
   iunfold storeUpdD
   isplitr
   · iexact Hinv
+  isplitr
+  · imodintro; iexact Hin
   ileft
   isplitr
   · ipureintro; exact hr
@@ -443,17 +449,17 @@ commit branch (lintest commits at the answered firing; `Φb o` is the far side's
 gave); if none will, lintest commits now with the unknown answer `ou` (a write's: an error, minting its
 pending token, the landing branch; a read's: a step that keeps every configuration, the no-commit branch). -/
 theorem pendD_choice (γ : KNames) (γl γp : GName) (g0 : HSt) (factsOf : Input → O → IProp GF)
-    (srvOk : Input → GoInterface → O → IProp GF) (Pk : List w8 → O → Prop) (i : Input)
+    (inOk : Input → IProp GF) (srvOk : Input → GoInterface → O → IProp GF) (Pk : List w8 → O → Prop) (i : Input)
     (ou : GoInterface) (K : GoInterface → IProp GF)
     (hW : isWriteL i = true → decOp (boxIn i, ou) = some (i, .err))
     (hR : isWriteL i = false → ∃ a, decOp (boxIn i, ou) = some (i, a) ∧
       ∀ c, linkv.PStep (kSpec g0) c i a c) :
-    ⊢ pendCtxD (GF := GF) γ γl γp g0 -∗ £ 1 -∗ ▷ linAUD γl g0 (boxIn i) K -∗
+    ⊢ pendCtxD (GF := GF) γ γl γp g0 -∗ □ inOk i -∗ £ 1 -∗ ▷ linAUD γl g0 (boxIn i) K -∗
       ∀ (known : Bool) (bs : List w8), |={⊤}=> if known then
-        (∃ Φb : O → IProp GF, storeUpdD γ γl γp g0 factsOf srvOk i Φb ∗
+        (∃ Φb : O → IProp GF, storeUpdD γ γl γp g0 factsOf inOk srvOk i Φb ∗
           (∀ o, ⌜Pk bs o⌝ -∗ Φb o -∗ £ 1 ={⊤}=∗ ∃ o_c, srvOk i o_c o ∗ K o_c))
-        else (K ou ∗ storeUpdD γ γl γp g0 factsOf srvOk i (factsOf i)) := by
-  iintro #Hinv Hlc HU %known %bs
+        else (K ou ∗ storeUpdD γ γl γp g0 factsOf inOk srvOk i (factsOf i)) := by
+  iintro #Hinv #Hin Hlc HU %known %bs
   cases known with
   | true =>
     simp only [↓reduceIte]
@@ -463,6 +469,8 @@ theorem pendD_choice (γ : KNames) (γl γp : GName) (g0 : HSt) (factsOf : Input
     · iunfold storeUpdD
       isplitr
       · iexact Hinv
+      isplitr
+      · imodintro; iexact Hin
       iright; iright
       iexists K
       iframe HU
@@ -496,6 +504,8 @@ theorem pendD_choice (γ : KNames) (γl γp : GName) (g0 : HSt) (factsOf : Input
       iunfold storeUpdD
       isplitr
       · iunfold pendCtxD; iexact Hinv
+      isplitr
+      · imodintro; iexact Hin
       iright; ileft
       iexists nx
       iframe Htok
@@ -515,6 +525,8 @@ theorem pendD_choice (γ : KNames) (γl γp : GName) (g0 : HSt) (factsOf : Input
       iunfold storeUpdD
       isplitr
       · iunfold pendCtxD; iexact Hinv
+      isplitr
+      · imodintro; iexact Hin
       ileft
       isplitr
       · ipureintro; exact hw
