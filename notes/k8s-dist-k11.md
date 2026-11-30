@@ -54,7 +54,7 @@ whose history is `pfxChs σ ++ chsFrom … [[put …]]` (`chsFrom_append`), the 
   `Spec/.../compactor/CheckLog.lean`, `Proof/.../compactor/CheckLog.lean`: checks (`-a`, 0 errors, no sorry).
 - Checking (`lean-check -a`, kernel on): `dist/CmpInv`, `compactor/WriterAt`, `compactor/CheckLog`. Builds: merge
   rebuild 20261130-011533-3490984 (11 leaves, 14608 jobs, exit 0, `/shared/tmp/k11/build3-merge.log`); end build
-  `/shared/tmp/k11/build4.log` (leaves `compactor.WriterAt`, `compactor.CheckLog`, `dist.CmpInv`).
+  20261130-022113-3944490, 5364 jobs, exit 0, `/shared/tmp/k11/build4.log` (leaves `compactor.WriterAt`, `compactor.CheckLog`, `dist.CmpInv`).
 - Next: `Sample.spec` (port `check.lean`: dist `Get` through `kv.Get.spec` on
   `isKv api Γ.kv false`, `revOk_lbD`, `readAu_checkD`; pre needs `kvInv γr Γ.kv`; its post `logAt v m ∗ ⌜LogOk m⌝`
   is what `compSvc`'s `Q` needs); then the Link entries (`WriterAt`, `CheckLog`, `Sample`) with RunCompactor (K12).
