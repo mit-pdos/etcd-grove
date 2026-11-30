@@ -1519,6 +1519,10 @@ Then: ~~the server program (`Server`/`server`)~~ done (helper sv, below: over hy
   ~~The deployment's start, `srvArm`, `TopLevelRobustness.lean`'s composition~~ done (helper tp, below): `hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law)`; **left: `antSrvLaws.law`** (the tracer's caller laws but raft's image law, at the start's choices `antT`; helpers rw, rf), then the one-line theorem and its TCB collection. **Helper lw (below): `antSrvLaws.law` from `antOpenLaws`** (`antSrvLaws_of`; left: `LeadAcc`, `RvSendH`/`RvRetH`/`PvSendH`/`TnSendH`, `aeLaw`, `rxLaws`, `applyLaw`, ~~`bootLaw`~~ (done, helper bt, below), the store laws (helper sl, below: done but at `stWinRest`, the election's and the own vote's writes, and `logWinRest`, the follower's append; `logDel` open)), `hraft_antithesis_robust_nocrash_of'`.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); ~~open: who draws, the admin's context over a fixed configuration, the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4)~~ done (helper sv, below).
 
+Helper fl: `rx` and the follower windows stopped at the design: the reply's freshness needs three raft contract changes
+(the response channel spsc, `respLaw` lent the whole main view, the answer made inside the send) and a Perennial namespace
+change or redesign for the third: "Helper fl", packet `/shared/tmp/i68h2/fl/PACKET.md`; **lead decision**.
+
 Helper ci: the monotone commit-index bound done (`cidxLb`, `isFSM`'s `cLb`, `CommitIndex()`'s `k ≤ c`, `applyLaw`
 takes `k ≤ c`): "Helper ci".
 Helper ae: `aeLaw` proved over one hypothesis (`ant_aeLaw` over `AeSendH`: the tracer's `Tok.leader i T`, `Tok.term i T`
@@ -2363,3 +2367,43 @@ enough: its `over T_f` does not give `over T`. Two things are needed:
   now, and `T_f ≤ T` from the same term read (`cidxFol`'s `termLb γ i T_f`, as `cidxProv_bound` does).
 Unsized; it overlaps with `rx`'s commit machinery (`CommitWhy.follower`). `ledCommit_get` and `matchJ_acks` serve `rx`'s
 `CommitWhy.leader` as they are.
+
+### Helper fl (2026-11-30): the request in flight, stopped at the design (the reply's freshness needs raft contract changes)
+
+Branch `hraft-antithesis-h2b-fl/2026-11-30` (notes only; packet `/shared/tmp/i68h2/fl/PACKET.md`). Nothing built; no
+axiom, premise, `sorry` or statement change.
+
+**What `rx` needs.** Every success reply law (`sim_replyAppendOk`: view term = the request's, `agree` of the view's log;
+`sim_replyPrevote` granted: view term ≤ `T`, up to date; `sim_replyVote` granted: the vote token at the view;
+`sim_replyTimeoutNow`: `tnIn → candidate`) reads the reporting node's view at the `rpc.reply` report, which must be raft's
+state at `Respond`. The view is raft's current durable state whenever the report state is idle (rw's `ant_winView`, the
+crash token), so what is needed is a **freeze**: no durable write is reported between `Respond` and the reply's report.
+Go gives it (every write's `beforeWrite` runs `flushReply` under `replyMu`; raft's main goroutine both answers and writes);
+the failure replies need only monotone facts (`rt ≤` the view's term, from a term lower bound) and need no freeze.
+
+**Why no flight/done ghost gives the freeze over the present contracts** (each step checked against the code):
+1. At the writer's flush, the default branch (`wp_select_nonblocking_alt`: not-ready witnesses, so the answer channel is
+   empty then) must show no answer is pending. Raft's response channel is an `isChanBag` (persistent): modularly raft, or
+   anyone holding it, may have received the answer, kept it, and re-sent it later, after a write; "the channel is empty"
+   cannot rule that out (separation logic cannot prove a token's absence, and the bag invariant counts nothing). The
+   Spsc idiom (exclusive producer and consumer tokens, sent and received lists in the invariant) would: C1.
+2. Between the flush and the write's report no answer may come. The writer can deposit its window's `sv` quarter (every
+   window but `NewRaft`'s `pre` write lends one) in a client invariant; an answer meeting it must refute it, so `respLaw`
+   must be lent raft's whole main view `ghostVar rc.dur.sv 1` (`respFire` holds `srvV` and durCore's half): C2. (`pw`
+   does not serve: the vote-candidate window lends none, and halves at equal values do not conflict.)
+3. The answer (`done`, made by `respFire`) is made before `Respond`'s send; a flush between the two finds the channel
+   empty with the answer already made, past C2's check. The answer must be made inside the send's atomic update: C3. The
+   channel idioms' invariants are `inv nroot`, which contains `durN` and `antN`, so `respFire` cannot run inside the send
+   AU as it stands: C3 needs the idioms' namespace narrowed (Perennial) or another ghost step.
+Sizes: C1 0.3-0.5k (every `RespChan` maker: the kit transport; `Respond`; the handlers' `rpcP`), C2 ~0.1k, C3 unsized
+(Perennial namespace change or redesign), the client side 1.5-2.5k (flight invariant with lock slot and write epoch,
+`beforeWrite`/`flushReply` specs, every store law's deposit and withdrawal, the rx laws over mx's `CommitWhy` tokens, the
+copy ticket in the obligation). **Lead decision.** A Go change to the tracer would change the program, hence the
+statement: not proposed.
+
+**The windows** (`logWinRest`'s follower append and truncation, `logDel`'s follower truncation) need only that the
+window's flight token names the view's flight (`NodeV.flight`, set at `rpc.recv`), not the freeze; but the token must be
+exclusive and come back on every answer: raft's error answers (`rpcRespP`'s `errOk` branch) carry no `done`, so a flight
+token dropped on an error leaves the client's half stranded and the next delivery cannot reset it. Needs `done` (or the
+token) on the error branch too, a raft contract change of the same class (small), or the flight ghost per delivery with
+the freeze's exclusivity above. Not built.
