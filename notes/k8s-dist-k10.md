@@ -1578,3 +1578,37 @@ declarations only; imports `ExportL` now; checked with `-a`):
    σ.rev⌝`) with its `QL`'s `kvRoom` (`σ.rev < 2^63`), giving the provenance form without it; then follow the
    callers (`etc/importers.py --uses call.spec`/`callD.spec`) whose `icases` of the post may need a pattern change.
    (c) `runWatchD`'s Error events; (d) `rawCompOk`, `compacted.spec`, `Serve.spec`, `srvAnsOk_of_serve`.
+
+## K10-38 (2026-11-30): (b) and (c) done and built; (d) not started (context)
+
+**Commit `e0d7c26d17`** ((b)): `call.spec`'s post gains `∗ callCompOk x QL y` (passed through from `call.specG`);
+`callD.spec`'s post gains `∗ callCompP x y` (new in `etcd3/Calls.lean`: `∃ b, errCompOk y.Raw'.Err' b ∗ ⌜b = true →
+pastReadPubL x ∨ pinnedReadL x⌝`, persistent), from `callCompOk` by `callCompOk_room`. **Form decided** (internal
+spec, its one caller in the branch discharges it): `callD.spec` takes `(∀ R σ, QL R σ ⊢ ⌜σ.rev < 2 ^ 63⌝)` (the brief's
+"its QL's kvRoom": `callD.spec`'s `QL` is generic, so the bound is a premise); `Serve` discharges it from
+`plainLD_pure`/`listQD_pure` (`hQLr0`, and inline at the list site). Callers' `icases` (`Apply`, `Serve`: 20 sites)
+drop the conjunct (`⟨Htt, Hy, -⟩`) for now; (d) picks it up in `Serve`.
+
+**Commit `ca890594dd`** ((c)): `runWatchD.spec`'s post gains `∗ ⌜y.Raw'.Err' = GoInterface.nil⌝ ∗ ∃ b, evsComp
+y.Raw'.Events' b`. New in `Calls.lean`: `evCompAt v b` (one `watch.Event`: not Error → `false`; a `deepRO` `*Obj` →
+`false`; an Error event's `*metav1.Status` at `p ↦□ st` → `decide (st.Reason' = "Expired")`), `evsComp sl b` (`sl ↦*□
+vs`, a `bs` with `[∗list] evCompAt`, `b = bs.any id`), `evRep_comp`, `evsRO_comp` (from `runWatch.spec`'s `evsRO`).
+`Serve`'s watch arm binds them (`%Hre, #Hcmp`), unused yet.
+
+Builds of record: fk-lean1, the 11 leaves (`TopLevelRobustness`, `etcd3.Results`, `RunStoreLinked`, `StoreDoOk`, ...):
+at `e0d7c26d17` exit 0, 13079 jobs (`/shared/tmp/k10/build-k10-38-b.log`); at `ca890594dd`: see
+`/shared/tmp/k10/build-k10-38-c.log`.
+
+### Handoff K10-38 (START HERE)
+
+1. Branch `k12a/2026-11-29` at `ca890594dd` + notes. Lean not merged. (b), (c) done; (d) not started.
+2. (d), the plan: `rawCompOk x r b := ⌜b = true → pastReadPubL x ∨ pinnedReadL x⌝ ∗ ((⌜r.Err' = nil⌝ ∗ evsComp r.Events'
+   b) ∨ (errCompOk r.Err' b ∗ ⌜r.Events' = slice.nil⌝))` (compacted returns before the events on a typed-nil error, so
+   the two halves are exclusive; persistent). Unary arms: `callCompP` + Events nil (`x.Kind' ≠ 5`: from `call`'s post
+   in the `otherL` arm; in the `rawOk` arm check `rawOk` gives `Events' = nil` for a non-watch). Watch: `pinnedReadL x
+   = true` gives the provenance, `Hre`/`Hcmp` the rest.
+3. `compacted.spec : {{ isPkgInit … ∗ rawCompOk x r b }} compacted #r {{ RET #b; True }}` (new Spec/Proof for
+   `examples/k8s/dist/storecodec.go:36`: the type switch (a `.status` view's pointer is non-null; typed-nil with
+   `.plain` → `false = expiredV .plain`), `IsResourceExpired.spec`, the loop over `r.Events'` with `evsComp`'s list).
+4. `Serve.spec`'s post `∗ ∃ b, rawCompOk x y.Raw' b`; `srvAnsOk_of_serve` (`dist/StoreDo.lean` 142) takes
+   `rawCompOk x y.Raw' o.Compacted` instead of `hcp`; follow its callers. Then "K10 complete" and K12b's S6 notes.
