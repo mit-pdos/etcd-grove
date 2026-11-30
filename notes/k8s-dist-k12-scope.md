@@ -1375,3 +1375,56 @@ Commits: `76450cc140` (plan), `fd00b60954`, `f8c9901365`. Build of record (fk-le
    σl.changes`, `KVExt σ₀ σ2`, the revision bound: `σ₀.rev = 1`, `1 + receiptBound GF ≤ 1 + 2^48 ≤ 2^61`).
 3. Then `k8s_start` (D6, K12b-16 (1)'s `clusterStartDC` arguments), D7, boots, `k8sBootNC_holds`.
 No WIP under /shared/tmp/k12/ (only the build log).
+
+## K12b-19 (2026-11-30): the seed lemmas and `kInvD_alloc_of` (the ghost half); the pure half and `k8s_start` not started (context budget)
+
+Done, sorry-free:
+- `SeedPhase.seedW_init`: `⊢ |==> ∃ γA γB, seedW γA γB γh fA fB p σ₀ (pfxVH p σ₀) ∗ ghostVar γA ½ none ∗ ghostVar γB ½ none`.
+- New defs module `dist/StoreStart.lean` (imports `SeedPhase`, `StoreInv`, `StoreFire`, `etcd3.Seed`, `KVOpStepRev`):
+  `seedOp_local k : PfxLocal regP (kvOpStep (seedOp k))` (`pfxLocal_putKey` at `regP_mkeyL`: `linkv.putOp` and
+  `putKeyOp` are the same `txn.putOpOf`), `pfxLocal_changes_prefix`, `seedOp_changes_prefix`, `seedOp_rev_le`, and the
+  forms `seedAU` takes at `fA := kvOpStep (seedOp kA)`, `fB := kvOpStep (seedOp kB)`, `okp := fun _ => True`:
+  `seedOp_local_if b` (`hf`), `seedOp_rev_le_if b` (`h1`), `seedOp_ok_if b` (`hok`); `hfA`/`hfB` := `seedOp_changes_prefix`.
+- `kInvD_alloc_of c g0 γs γsh σ₀ σl E (hext : KVExt σ₀ σl) (hok : KOkD c g0 (fInit g0) σl ∅ 0)
+  (hh : σl.compacted = 0 ∧ OneChangeP σl ∧ 1 ≤ σl.rev) (hb : σ₀.rev + receiptBound GF ≤ 2^61) :
+  ghostVar γs ½ (pfxVH regP σl) ∗ monoListLbOwn γsh σl.changes ∗ shistOwn c σl ⊢ |={E}=> ∃ γ, kInvD γ c g0 γs γsh σ₀ ∗
+  kStateD γ g0 (fInit g0)` (fresh `γ.h`, `γ.p`, `γ.r` with `σl.rev ↦□ σl`, `γ.ch` at `σl.changes`, `γ.b0 := σl.base`;
+  `kStateD` is what `pendD_alloc` takes).
+Commits `6fd1026024`, `b5b34417c7`. Build of record (fk-lean1, at `b5b34417c7`): `k8s.dist.StoreStart`, `k8s.dist.SeedPhase`,
+`k8s.all.TopLevelRobustness`, `k8s.dist.NodeLinked`: 13196 jobs, exit 0.
+
+### What `kInvD_alloc` still needs (the pure half and the store history), at `σl := fB σ2`, `g0 := seedSharedL r1 r2`
+
+From `seedInv_end` (`pfxVH regP σ1 = pfxVH regP σ₀`, `(fA σ1).changes <+: σ2.changes`, `pfxVH regP σ2 = pfxVH regP (fA σ1)`)
+and the two `seedQ`s (`KVExt σ₀ σk`, `kvRoom σk`, revision room): by `pfxChs_same_ext` (`KVPfxHist.lean:133`) the
+revisions of `σ₀ → σ1` and `fA σ1 → σ2` change no key under `regP`, so `σl.changes = σ₀.changes ++ m1 ++ [cA] ++ m2 ++ [cB]`
+with `m1`, `m2` foreign and `cA`, `cB` the seeds' single changes. Then:
+1. `OneChangeP σl`, `σl.compacted = 0` (`σ₀`'s, `PfxLocal` keeps it), `1 ≤ σl.rev`: direct.
+2. `shistOwn c σl`: allocate `histAuth c.γh σ₀` at the start (as `kInv_seed`'s `ghost_map_alloc_empty` at `γh`), then
+   `shistOwn_catchup` over `m1`, a one-change step for `cA` (a variant of `shistOwn_foreign1` for a change under `regP`:
+   `oneKeyRevs` allows one key), `m2`, `cB`. The one-key step is new (≈40 lines, pattern `shistOwn_foreign1`).
+3. `KOkD c g0 (fInit g0) σl ∅ 0` via `kOkD_init`: `kvWf`, `kvWfHist`, `keysOkP`, `valsOkP`, `KRelH (seedSharedL r1 r2) σl`,
+   `g0.hist.length = σl.rev` (with `uint.nat r1 = σ1.rev + 1`, `uint.nat r2 = σ2.rev + 1`: the wand's facts). Cleanest
+   route: induction along the changes with `kOkD_foreign`'s machinery (`kvWfHist_foreign1`, `filter_runFrom_other`) for
+   the foreign stretches, and the dist analogs of `etcd3/Seed.lean`'s `seed_krel`/`seed_keys`/`seed_vals`/`seed_wf` for
+   the two seeds; `seedSharedL`'s `padL` gives the history entries at the foreign revisions. ≈ one session.
+Then `kInvD_alloc` := those + `kInvD_alloc_of`, and the wand: `pendD_alloc`, `v := ⟨γ, γl, γp, seedSharedL r1 r2⟩`,
+`storeDoOk_of_StoreCodecLate`.
+
+### `k8s_start`'s statement and tier (decided form, not yet in Lean)
+
+D6's statement unchanged, with one premise more: `storeOrchShare` holds a Hoare triple of `StoreCodec`, so the start takes
+`StoreCodec.spec` (the callee's spec) as a hypothesis, and `k8s_start` is a defs-tier lemma in a new `dist/Start.lean`
+(importing `StoreStart`, `server/ClusterStartD`, `DispatchDefs`, `StoreNodeShares`, `CompactorShares`); the linking module
+of the top-level proof passes `NodeLinked.wp_StoreCodec`. Its `cO`/`sN`/`cN` are the committed shares at the start's
+choices (D5).
+
+### START HERE (K12b-19 handoff)
+
+1. `kInvD_alloc`'s pure half and store history (above: `shistOwn` one-key step, then `KOkD` at `seedSharedL`), in
+   `StoreStart.lean`; then `kInvD_alloc` and the wand (`pendD_alloc`, `storeDoOk_of_StoreCodecLate`).
+2. `k8s_start` (D6 + the `StoreCodec.spec` premise above) in `dist/Start.lean`: steps 0–3 by `clusterStartDC` with K12b-16 (1)'s
+   arguments, step 4: `netProto_alloc`'s `π`, `ρS`/`ρC` (`mapCtx_alloc … [] 0`), `addrs_set_proto` per address set, the
+   prefixes (`kvPfx_alloc`: regP, `cwP`, `compactRevKey`), `seedW_init` + `seedInv_alloc` + `seedAU` ×2 (args from
+   `StoreStart`), `sN`/`cN`/`cO`/`storeOrchShare` (D5). Then D7, the boots, `k8sBootNC_holds`.
+Branch head: `b5b34417c7` + this notes commit. No WIP under /shared/tmp/k12/ (only the build log).
