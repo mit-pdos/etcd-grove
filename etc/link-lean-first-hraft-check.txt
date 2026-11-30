@@ -127,6 +127,18 @@ State__InstallSnapshot: factsHas Installable State__name State__HasFirst State__
 State__DeleteSuffix: factsHas State__name State__PrevOk State__HasFirst At SubSeq State__clone setLog setConfirmed
 State__StoreEntries: factsHas State__name State__PrevOk State__HasFirst State__clone SubSeq Concat setLog setConfirmed
 
+# P2 (ops)
+recoveredHead: Event__term Event__voteTerm Event__voteFor BootSnapIndex BootSnapTerm At
+State__Recovered: recoveredHead State__recoveredTail
+State__recoveredTail: Event__lastIndex BootSnapIndex Event__lastTerm BootSnapTerm EffLog TermAt BootFirst State__JunkAt
+State__Role_: Set__Has State__clone State__idx Event__role State__BecomeFollower State__TimeoutNow State__BecomeCandidate State__BecomeLeader
+State__setVoteForValue: State__SetVoteFor
+State__StableSet: Set__Has State__clone State__idx Event__key Event__value Scalar__int State__StartElection State__AdoptTerm State__SetVoteTerm State__setVoteForValue State__Pre State__Remember
+State__RestartAs: State__clone setInt setStr setLog EffLog setConfirmed setBool factsMinus votesMinus TermLogs__Has TermLogs__With
+Matching: Min
+State__SnapFacts: Installable Req__term Req__index
+State__FsmApply: Set__Has State__idx State__LateApply State__clone Event__index Event__entry At State__Skipped Event__commit State__SeeCommit setInt
+
 # P2 (bind)
 AckFact: Req__term Req__prevLogIndex Req__entries
 AppendFact: Req__term Req__prevLogIndex Req__prevLogTerm Req__entries Req__commit

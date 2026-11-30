@@ -5,8 +5,11 @@ binding's writes and `Boot` (helper "ops").
 module
 
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.RaftActLaws
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.StateLaws
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.OpsLaws
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Tla.Binding
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.SpecVocab
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Within.Laws
 
 @[expose] public section
 
@@ -114,6 +117,40 @@ theorem filterStep_ok {α : Type} {f : α → EvalM Bool} {pre pre' : List α} {
   obtain ⟨b, hb, h⟩ := bind_ok h
   refine ⟨b, hb, ?_⟩
   cases b <;> simp at h <;> exact h.symm
+
+theorem State.BoundedFor.nums {s : State} {ev : Event} (h : s.BoundedFor ev) : ev.NumsOk := by
+  obtain ⟨_, _, he, _⟩ := h; exact he
+
+theorem bigOk_of_numOk {x : Int} (h : numOk x) : bigOk x := by
+  unfold numOk numBound at h; unfold bigOk; omega
+
+open Iris Iris.BI Iris.ProofMode
+
+section iris
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.check.Assumptions]
+
+
+
+/-- A state's `CommitIndex` and its shape, from its fields. -/
+theorem stateFields_commitIndex (g : G.State) (s : State) :
+    stateFields (GF := GF) g s ⊢ intsRO g.CommitIndex' s.commitIndex ∗ ⌜s.Wf⌝ := by
+  iintro #Hf
+  iNamed Hf
+  iframe HCommitIndex
+  ipureintro; exact HWf
+
+end iris
+
+theorem State.seeCommit_cfg {s ns ns' : State} {k : Nat} {c : Int}
+    (h : s.seeCommit ns k c = .ok (some ns')) : ns'.cfg = ns.cfg := by
+  unfold State.seeCommit at h
+  repeat' (first | split at h | (obtain ⟨_, _, h⟩ := bind_ok h))
+  all_goals first | (cases h; rfl) | cases h | (injection h with h; injection h with h; subst h; rfl) | (simp at h) | skip
+
 
 end HraftCheck
 end EtcdGrove
