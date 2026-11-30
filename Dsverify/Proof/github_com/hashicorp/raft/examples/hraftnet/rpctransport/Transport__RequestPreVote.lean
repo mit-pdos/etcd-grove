@@ -69,7 +69,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Reque
     iframe Hargs
     iright
     iframe Hresp
-    iapply errStr_intro $$ HE
+    isplitl; · iapply errStr_intro $$ HE
+    iapply errNotIn_intro x go!"rpctransport: request too large" _ (by decide) $$ HE
   (try wp_auto)
   wp_apply (wp_send t γ snapP i W C j go!"RequestPreVote" _ _
       (okAns (fun rep => iprop(∃ r : PreVoteRespV, ⌜rep = encPreVoteResp r⌝ ∗ pvRespW γ r T))) iprop(True)
@@ -113,7 +114,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Reque
         iintro %w' Hw' Hown
         iexists w', r
         iframe
-  icases Herr with (⟨%He, %rep, %w', %r, Hrep, Hown, HR⟩ | #He)
+  icases Herr with (⟨%He, %rep, %w', %r, Hrep, Hown, HR⟩ | ⟨#He, #Hni⟩)
   · subst He
     wp_auto
     iunfold preVoteRespOwn at Hown
@@ -123,7 +124,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Reque
     rw [Hf]
     cases hfl : r.failed
     · iunfold pvRespW at HR
-      icases HR with (%Hft | ⟨-, HRt, %Hsnd⟩)
+      icases HR with (⟨%Hft, -⟩ | ⟨-, HRt, %Hsnd⟩)
       · exfalso; rw [hfl] at Hft; exact Bool.false_ne_true Hft
       obtain ⟨snd, Hpv2, Hid2, Had2⟩ := Hsnd
       iunfold hdrOwn at Hhdr
@@ -148,14 +149,19 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Reque
       rw [← Hid2, Hid2.trans Had2.symm]
       iframe Hi3 Ha3
       ipureintro; rfl
-    · wp_auto
+    · iunfold pvRespW at HR
+      icases HR with (⟨-, %Hni⟩ | ⟨%Hft, -⟩)
+      rotate_left
+      · exfalso; rw [hfl] at Hft; cases Hft
+      wp_auto
       wp_apply errors.wp_New_errorString as %x ⟨-, #HE⟩
       (try wp_auto)
       iapply HΦ
       iframe Hargs
       iright
       iframe Hresp
-      iapply errStr_intro $$ HE
+      isplitl; · iapply errStr_intro $$ HE
+      iapply errNotIn_intro x _ _ (by first | (rw [He2]; exact Hni) | exact Hni | simpa [He2] using Hni) $$ HE
   · ihave #He2 := He
     iunfold errStr at He2
     icases He2 with ⟨%x, %msg, %Hex, -⟩
@@ -164,7 +170,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Reque
     iapply HΦ
     iframe Hargs
     iright
-    iframe Hresp He
+    iframe Hresp He Hni
 
 end proof
 

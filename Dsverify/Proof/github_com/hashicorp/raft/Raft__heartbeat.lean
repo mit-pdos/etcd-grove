@@ -16,6 +16,7 @@ public import Dsverify.Spec.github_com.hashicorp.raft.followerReplication__LastC
 public import Dsverify.Spec.github_com.hashicorp.raft.followerReplication__setLastContact
 public import Dsverify.Spec.github_com.hashicorp.raft.verifyFuture__vote
 public import Dsverify.Proof.github_com.hashicorp.raft.ReplNotify
+public import Dsverify.Proof.github_com.hashicorp.raft.core.ObsHelpers
 public import Perennial.Spec.time.After
 
 @[expose] public section
@@ -238,8 +239,8 @@ theorem github_com.hashicorp.raft.Raft.heartbeat.wp_proof
     wp_apply wp_config $$ [$Hr] as %c %Hc
     wp_apply wp_cappedExponentialBackoff as %d -
     wp_apply (wp_LastContact r γ rc i T j s tid) $$ [$Hs $Htok] as %t Htok
-    wp_apply (wp_observe r γ rc i (SState.mk 0 [] 0 [] (0, 0) 0) _ tid) $$ [$Hr $Htok] as ⟨-, Htok⟩
-    · iapply obsArg_named; exact failedHb_ne
+    wp_apply (wp_observe r γ rc i (SState.mk 0 [] 0 [] (0, 0) 0) _ tid) $$ [$Hr $Htok] as ⟨-, -, Htok⟩
+    · iapply (obsArgRole_other (st0 := W32 0)); exact failedHb_ne
     ihave #Htime : isPkgInit (PROP := IProp GF) pkg_id.time $$ []
     · iPkgInit
     wp_apply +noauto time.After.spec_pkgInit wp_After _ $$ [$Htime]
@@ -279,8 +280,8 @@ theorem github_com.hashicorp.raft.Raft.heartbeat.wp_proof
   subst Herr
   wp_auto
   wp_join with [Htok r peer]
-  · wp_apply (wp_observe r γ rc i (SState.mk 0 [] 0 [] (0, 0) 0) _ tid) $$ [$Hr $Htok] as ⟨-, Htok⟩
-    · iapply obsArg_named; exact resumedHb_ne
+  · wp_apply (wp_observe r γ rc i (SState.mk 0 [] 0 [] (0, 0) 0) _ tid) $$ [$Hr $Htok] as ⟨-, -, Htok⟩
+    · iapply (obsArgRole_other (st0 := W32 0)); exact resumedHb_ne
     wp_join_done
   wp_apply wp_setLastContact $$ [$Hs]
   -- the votes: each pending future gets the response (a success carries `j`'s witness after `ss`)

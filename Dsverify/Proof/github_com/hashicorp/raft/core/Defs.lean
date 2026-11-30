@@ -58,8 +58,6 @@ open proto gprot
 
 /-- The ghost names of one server's raft-local ghost state. -/
 structure RNames where
-  /-- `ghostVar RaftState`: the `state` cell's value (cell ½, main goroutine ½). -/
-  state : GName
   /-- `ghostVar (Nat × Nat)`: `lastLogIndex/Term` (`lastLock` ½, main goroutine ½). -/
   lastLog : GName
   /-- (hraft_robust, R5 Q8) `dghostVar (Option (w64 × w64 × w64 × w64))`: `lastLock`'s fields pinned
@@ -125,6 +123,10 @@ structure DurNames where
   /-- (hraft_robust lo) `mono_nat`: the log store's lower bound `lo` (`durBody`'s `X.lo`; authority in
   `durBody`, lower bounds `loLb`: a compaction's exact `FirstIndex`, read before its `DeleteRange`). -/
   lo : GName
+  /-- (#68 H2 R6) `ghostVar w32`: **the role**, the `state` cell's value (cell ½, main goroutine ½; the main
+  goroutine lends a quarter, `roleW`, to its write windows and to the observers of a role change). A crash-state
+  name (not `RNames`): the stores' window families (`logWin`, `stWin`) carry it and name only `rc.dur`. -/
+  role : GName
 
 /-- One server's context: its ghost names and the client predicates fixed at `NewRaft`. -/
 structure RCtx [GooseExts] (GF : BundledGFunctors) where
@@ -147,6 +149,9 @@ structure RCtx [GooseExts] (GF : BundledGFunctors) where
   then every stored key is at least `lo` (`logOk`). `false` (the default) for a store without it
   (`InmemStore`, the nocrash kit). -/
   fx : Bool := false
+  /-- (#68 H2 R3) the configuration's `PreVoteDisabled` (`NewRaft`'s premise; `raftImm` holds the field): the client
+  knows from it when raft starts an election without a pre-election (`electWhy`). -/
+  pvd : Bool := false
   /-- (#68 H2b) the client's hooks (`iface/Hooks.lean`: the annotations its transport adds to
   messages, the fields of the election and commit hooks); `RaftHooks.trivial` for a client that
   watches nothing (the kits). The same at every server of a deployment. -/
@@ -360,7 +365,7 @@ instance compLb_persistent rc c : Persistent (compLb (GF := GF) rc c) := by
 def stateCell (r : Loc) (rc : RCtx GF) : IProp GF :=
   inv stateN iprop(∃ st : w32,
     r.[Raft, go!"raftState"].[raftState, go!"state"] ↦ st ∗
-    ghostVar rc.names.state (1 : Qp).half st ∗
+    ghostVar rc.dur.role (1 : Qp).half st ∗
     ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝)
 
 /-- The `lastApplied` atomic (the main goroutine holds the other half of the authority). -/
@@ -390,10 +395,11 @@ instance snapFollow_persistent γ i s st : Persistent (snapFollow (GF := GF) γ 
 and makes a candidate *not* step down on a valid AppendEntries of its own term (`appendEntries`):
 the candidate then stores entries while staying Candidate, which `appendEntries`' and
 `processRPC`'s posts admit (with the term's other leader, so `runCandidate` cannot win after its
-log changed). No invariant of the cell's value is needed. -/
-def cftCell (r : Loc) : IProp GF :=
+log changed). (#68 H2 R3) Set only with the server's TimeoutNow token `P` (`rc.hk.net.tn i`, from the request's `reqAnn`), so a
+loaded `true` comes with it (`electWhy`). -/
+def cftCell (r : Loc) (P : IProp GF) : IProp GF :=
   inv cftN iprop(∃ b : Bool,
-    sync.atomic.ownBool (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1) b)
+    sync.atomic.ownBool (r.[Raft, go!"candidateFromLeadershipTransfer"]) (DFrac.own 1) b ∗ (⌜b = false⌝ ∨ □ P))
 
 /-- `leaderState.leadershipTransferInProgress` holds some value (stage 2: the leader loop's
 leadership transfer stores `1`, its goroutine `0`; readers compare it with `1`, no fact needed). -/
@@ -409,7 +415,7 @@ instance stateCell_persistent r rc : Persistent (stateCell (GF := GF) r rc) := b
   unfold stateCell; infer_instance
 instance appliedCell_persistent r rc : Persistent (appliedCell (GF := GF) r rc) := by
   unfold appliedCell; infer_instance
-instance cftCell_persistent r : Persistent (cftCell (GF := GF) r) := by
+instance cftCell_persistent r P : Persistent (cftCell (GF := GF) r P) := by
   unfold cftCell; infer_instance
 instance ltipCell_persistent r : Persistent (ltipCell (GF := GF) r) := by
   unfold ltipCell; infer_instance
@@ -1202,6 +1208,64 @@ def pendDp : Pend → Option DiscPend
   | .discard d => some d
   | _ => none
 
+/-- (#68 H2 R3) **`j`'s pre-vote grant to candidate `i` for `T`, as reported** (persistent): the candidate's own, or
+a granted pre-vote response carrying its voter's annotation (`respAnn`, hook R2). -/
+def pgAnn (hk : RaftHooks GF) (i : SID) (T : Nat) (j : SID) : IProp GF :=
+  iprop(⌜j = i⌝ ∨ ∃ rt : Nat, respAnn hk j (.pv i T) true rt)
+
+instance pgAnn_persistent hk i T j : Persistent (pgAnn (GF := GF) hk i T j) := by
+  unfold pgAnn; infer_instance
+
+/-- (#68 H2 R3) **A pre-election of `i` for `T` won, as reported** (persistent): the voters `G` of the configuration
+of some log `L` (the log whose configuration `runCandidate` counted against) are a quorum of it, each granted its
+pre-vote and reported it (`pgAnn`). -/
+def pvQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
+  iprop(∃ (L : RLog) (G : List SID), ⌜isQuorumOf (cfgOfC γ.cv L) G⌝ ∗ [∗list] j ∈ G, pgAnn hk i T j)
+
+instance pvQuorum_persistent γ hk i T : Persistent (pvQuorum (GF := GF) γ hk i T) := by
+  unfold pvQuorum; infer_instance
+
+/-- (#68 H2 R3) INTERIM placeholder of `electWhy`'s last disjunct (see there). -/
+def pvTallyPending : Prop := True
+
+/-- (#68 H2 R3) **Why the main goroutine starts an election of `T`** (the window of its term write, `.term .elect`;
+B's `MayStartElection`): pre-vote is disabled in its configuration (`rc.pvd`), or it is the candidate of a
+leadership transfer (the TimeoutNow token the client gave with the request, `rc.hk.net.tn i`), or it won a
+pre-election, as reported (`pvQuorum`). INTERIM: the last disjunct, `⌜pvTallyPending⌝`, stands for a pre-election
+won while `runCandidate` does not yet carry its tally (voter tokens on `pvP`, `pvTally`); it goes when the tally
+gives `pvQuorum`. -/
+def electWhy (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) : IProp GF :=
+  iprop(⌜rc.pvd = true⌝ ∨ rc.hk.net.tn i ∨ pvQuorum γ rc.hk i T ∨ ⌜pvTallyPending⌝)
+
+instance electWhy_persistent γ rc i T : Persistent (electWhy (GF := GF) γ rc i T) := by
+  unfold electWhy; infer_instance
+
+/-- (#68 H2 R3) The election's justification in the window of the step `p` (only an election's term write has
+one). -/
+def winElect (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) : Pend → IProp GF
+  | .term .elect => electWhy γ rc i (s.term + 1)
+  | _ => iprop(True)
+
+instance winElect_persistent γ rc i s p : Persistent (winElect (GF := GF) γ rc i s p) := by
+  unfold winElect; rcases p with _ | _ | _ | _ | _ | _ | (_ | _) <;> infer_instance
+
+theorem winElect_other (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) (h : p ≠ .term .elect) :
+    ⊢ winElect (GF := GF) γ rc i s p := by
+  rcases p with _ | _ | _ | _ | _ | _ | (_ | _)
+  all_goals first | exact absurd rfl h | (unfold winElect; iintro; itrivial)
+
+/-- (#68 H2 R6) **A quarter of the role** (`rc.dur.role`, the `state` cell's value: cell ½, main goroutine ½):
+what the main goroutine lends to its write windows (`winRole`) and to the observers of a role change (`obsRole`).
+While it is lent, the role is `st` (only the main goroutine changes it, `setState`, with its whole half), and
+`Raft.State()` returns `st` exactly (`Raft.State.spec`'s first form). -/
+def roleW (rc : RCtx GF) (st : w32) : IProp GF := ghostVar rc.dur.role (1 : Qp).half.half st
+
+/-- (#68 H2 R6) **The role in the window of the step `p`**: a quarter of it (`roleW`), held by the window until the
+write's commit point; for a discard (an install's, or `NewRaft`'s fix 2 at the boot, before the role exists) maybe
+none. -/
+def winRole (rc : RCtx GF) (p : Pend) : IProp GF :=
+  iprop((∃ st : w32, roleW rc st) ∨ ⌜∃ d, p = .discard d⌝)
+
 /-- (hraft_robust, R2) A quarter of the main goroutine's stable-store view (`stVS` is two of them). -/
 def stVq (rc : RCtx GF) (D : StableAbs) (g : w64) : IProp GF := ghostVar rc.dur.st (1 : Qp).half.half (D, g)
 
@@ -1225,7 +1289,7 @@ changes it), and the law's premises over `s`. The write's caller lends it (the c
 write's atomic update gives it back, and the store's crash lemma, if the new contents survived. -/
 def winRes (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (p : Pend) : IProp GF :=
   iprop(ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVPq rc s none (pendDp p) ∗ (∃ (D : StableAbs) (g : w64), stVq rc D g ∗ ⌜winPure s D g p⌝) ∗
-    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝)
+    pendHyps γ i s p ∗ pendAnn rc.hk i s p ∗ ⌜pendPre γ i s p⌝ ∗ winRole rc p ∗ winElect γ rc i s p)
 
 /-- (stage 3) **The FSM goroutine's answer to a snapshot request** `f` (`fsmSnapshotCh`): nil with the
 request's fields set to the FSM's position `x ≥ 1` (the end of an item it processed, `batchEnd`), its
@@ -1282,23 +1346,50 @@ def userSnapP (f : Loc) : IProp GF :=
 
 /-! ## Observers -/
 
+/-- (#68 H2 R3) **`j`'s vote for candidate `i` in `T`, as reported**: the candidate's own vote, or a granted
+vote response carrying its voter's annotation (`respAnn`, hook R2; persistent). -/
+def voteAnn (hk : RaftHooks GF) (i : SID) (T : Nat) (j : SID) : IProp GF :=
+  iprop(⌜j = i⌝ ∨ ∃ li lt rt : Nat, respAnn hk j (.rv i T li lt) true rt)
+
+instance voteAnn_persistent hk i T j : Persistent (voteAnn (GF := GF) hk i T j) := by
+  unfold voteAnn; infer_instance
+
+/-- (#68 H2 R3) **The election `i` won in `T`, as reported** (persistent): the voters `G` of the configuration of
+some log `L` (the election log) are a quorum of it, each voted for `i` in `T` (`voteIs`) and reported it
+(`voteAnn`). What the observers of `setState(Leader)` get (`obsArg`). -/
+def voteQuorum (γ : GNames) (hk : RaftHooks GF) (i : SID) (T : Nat) : IProp GF :=
+  iprop(∃ (L : RLog) (G : List SID), ⌜isQuorumOf (cfgOfC γ.cv L) G⌝ ∗
+    [∗list] j ∈ G, voteIs γ j T i ∗ voteAnn hk i T j)
+
+instance voteQuorum_persistent γ hk i T : Persistent (voteQuorum (GF := GF) γ hk i T) := by
+  unfold voteQuorum; infer_instance
+
 /-- What an observer's filter gets with observation data `d` (and gives back), indexed by the
 server's protocol state `s`: for the `Leader` state (`setState(Leader)`, by the main goroutine as
 it becomes leader), the server's `leaderIs` witness (hraft_robust L0: no longer its protocol state,
-which is in `srvDurInv`); otherwise only
+which is in `srvDurInv`) and (#68 H2 R3) the election it won, as reported (`voteQuorum`); otherwise only
 that a `RaftState` observation carries a `uint32` (`s` is then irrelevant). -/
-def obsArg (γ : GNames) (i : SID) (s : SState) (d : GoInterface) : IProp GF := by
+def obsArg (γ : GNames) (hk : RaftHooks GF) (i : SID) (s : SState) (d : GoInterface) : IProp GF := by
   classical
-  exact if d = leaderObs then iprop(leaderIs γ s.term i)
+  exact if d = leaderObs then iprop(leaderIs γ s.term i ∗ voteQuorum γ hk i s.term)
     else iprop(⌜∀ v, d = interface.mkOk RaftState.ty v → ∃ st : w32, v = #st⌝)
+
+/-- (#68 H2 R6) **What the observers of a role change get besides `obsArg`**: for the observation of a new
+role `st` (`setState(st)` from the role `st0 ≠ st`, after the `state` cell's store), a quarter of the role at
+`st` (`roleW`), lent for the call (so the role stays `st` meanwhile, and `Raft.State()` returns it exactly); for
+an observation that is no `RaftState`, nothing. -/
+def obsRole (rc : RCtx GF) (st0 : w32) (d : GoInterface) : IProp GF :=
+  iprop(⌜∀ v, d ≠ interface.mkOk RaftState.ty v⌝ ∨
+    ∃ st : w32, ⌜d = interface.mkOk RaftState.ty #st ∧ st0 ≠ st⌝ ∗ roleW rc st)
 
 /-- The spec of an observer's filter `fl` for server `i` at `r`: called with a fresh
 `Observation{r, d}` and `obsArg γ i s d` (and the term cell, so it may call `r.CurrentTerm()`),
-it returns them (for the same `s`). -/
+(#68 H2 R6) and, for a role change from `st0`, the new role's quarter (`obsRole`), it returns them (for the
+same `s`, `st0`). -/
 def filterOk (γ : GNames) (rc : RCtx GF) (i : SID) (r : Loc) (fl : GoFunc) : IProp GF :=
-  iprop(□ ∀ (ob : Loc) (s : SState) (d : GoInterface) (Φ : val → IProp GF),
-    termCell r γ rc i -∗ obsArg γ i s d -∗ ob ↦ Observation.mk r d -∗
-    ▷ (∀ b : Bool, obsArg γ i s d -∗ ob ↦ Observation.mk r d -∗ Φ #b) -∗
+  iprop(□ ∀ (ob : Loc) (s : SState) (st0 : w32) (d : GoInterface) (Φ : val → IProp GF),
+    termCell r γ rc i -∗ obsArg γ rc.hk i s d -∗ obsRole rc st0 d -∗ ob ↦ Observation.mk r d -∗
+    ▷ (∀ b : Bool, obsArg γ rc.hk i s d -∗ obsRole rc st0 d -∗ ob ↦ Observation.mk r d -∗ Φ #b) -∗
     WP (App (Val #fl) (Val #ob)) {{ Φ }})
 
 instance filterOk_persistent γ rc i r fl : Persistent (filterOk (GF := GF) γ rc i r fl) := by
@@ -1322,13 +1413,13 @@ def observersP (γ : GNames) (rc : RCtx GF) (i : SID) (r : Loc) (q : Qp) : IProp
 /-! ## `isRaft` -/
 
 /-- `isRaft`'s immutable fields. -/
-def raftImm (r : Loc) (i : SID) : IProp GF :=
+def raftImm (r : Loc) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(r.[Raft, go!"protocolVersion"] ↦□ (W64 3) ∗
     r.[Raft, go!"localID"] ↦□ (i : ServerID) ∗ r.[Raft, go!"localAddr"] ↦□ (i : ServerAddress) ∗
-    (∃ pvd : Bool, r.[Raft, go!"preVoteDisabled"] ↦□ pvd) ∗ (∃ nlt : Bool, r.[Raft, go!"noLegacyTelemetry"] ↦□ nlt) ∗
+    r.[Raft, go!"preVoteDisabled"] ↦□ rc.pvd ∗ (∃ nlt : Bool, r.[Raft, go!"noLegacyTelemetry"] ↦□ nlt) ∗
     (∃ rcl : Bool, r.[Raft, go!"RestoreCommittedLogs"] ↦□ rcl))
 
-instance raftImm_persistent r i : Persistent (raftImm (GF := GF) r i) := by
+instance raftImm_persistent r rc i : Persistent (raftImm (GF := GF) r rc i) := by
   unfold raftImm; infer_instance
 
 /-! ### The stores' window families (hraft_robust, R3 Q2) -/
@@ -1380,12 +1471,13 @@ def logWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : LogOp) : IProp GF :=
 write and the term writes lend `winRes`; the vote's first write (`LastVoteCand`) lends a quarter of the main
 goroutine's view at a state that has not voted in its term (hraft_robust lo, r6x R7: so a crash keeping the new
 candidate keeps `voteMatches`, `dead_voteCand`), (#68 H2b) with the candidate's election in that term, not
-behind the log, and the client's vote token (`pendAnn`). The windows carry the client's tokens (`pendAnn`). -/
+behind the log, and the client's vote token (`pendAnn`), and (#68 H2 R6) a quarter of the role. The windows carry
+the client's tokens (`pendAnn`). -/
 def stWin (γ : GNames) (rc : RCtx GF) (i : SID) (op : StableOp) : IProp GF :=
   iprop((∃ (s : SState) (p : Pend), ⌜pendStOk s p op⌝ ∗ winRes γ rc i s p) ∨
     (∃ (vb : List w8) (s : SState), ⌜op = .set (go!"LastVoteCand" : List w8) vb ∧ s.vterm < s.term⌝ ∗
       srvVq rc s ∗ (∃ li lt : Nat, candIs γ vb s.term li lt ∗ ⌜upToDate li lt s.log⌝ ∗
-        pendAnn rc.hk i s (.vote vb li lt))) ∨
+        pendAnn rc.hk i s (.vote vb li lt)) ∗ ∃ st : w32, roleW rc st) ∨
     (∃ (kb : List w8) (v : w64) (D : StableAbs) (g : w64),
       ⌜op = .setU kb v ∧ (D.ints.lookup kb).getD (W64 0) = v⌝ ∗ stVq rc D g ∗
       ghostVar rc.dur.pw (1 : Qp).half (none : Option Pend)))
@@ -1502,7 +1594,7 @@ instance raftConf_persistent r γ i : Persistent (raftConf (GF := GF) r γ i) :=
 /-- `isRaft`'s cells. -/
 def raftCells (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(termCell r γ rc i ∗ cidxCell r γ rc i ∗ srvDurInv γ rc i ∗ stateCell r rc ∗
-    appliedCell r rc ∗ cftCell r ∗ ltipCell r ∗
+    appliedCell r rc ∗ cftCell r (rc.hk.net.tn i) ∗ ltipCell r ∗
     dghostVar rc.names.llb DFrac.discard (none : Option (w64 × w64 × w64 × w64)))
 
 instance raftCells_persistent r γ rc i : Persistent (raftCells (GF := GF) r γ rc i) := by
@@ -1512,7 +1604,7 @@ instance raftCells_persistent r γ rc i : Persistent (raftCells (GF := GF) r γ 
 (`llb` discarded): what `isRaftCore` holds of the cells. -/
 def raftCellsCore (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
   iprop(termCell r γ rc i ∗ cidxCell r γ rc i ∗ srvDurInv γ rc i ∗ stateCell r rc ∗
-    appliedCell r rc ∗ cftCell r ∗ ltipCell r)
+    appliedCell r rc ∗ cftCell r (rc.hk.net.tn i) ∗ ltipCell r)
 
 instance raftCellsCore_persistent r γ rc i : Persistent (raftCellsCore (GF := GF) r γ rc i) := by
   unfold raftCellsCore; infer_instance
@@ -1573,7 +1665,7 @@ instance raftChans_persistent r γ rc i : Persistent (raftChans (GF := GF) r γ 
 
 /-- The body of `isRaft` (see `isRaft`). -/
 def isRaftDef (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(Inv γ ∗ isSrv γ i ∗ raftImm r i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
+  iprop(Inv γ ∗ isSrv γ i ∗ raftImm r rc i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
     raftCells r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs⌝)
 
 /-- **What every goroutine of server `i` knows about `r`** (persistent): the protocol (stage 4: whose
@@ -1589,7 +1681,7 @@ instance isRaft_persistent r γ rc i : Persistent (isRaft (GF := GF) r γ rc i) 
 
 /-- The body of `isRaftCore` (see `isRaftCore`). -/
 def isRaftCoreDef (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) : IProp GF :=
-  iprop(Inv γ ∗ isSrv γ i ∗ raftImm r i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
+  iprop(Inv γ ∗ isSrv γ i ∗ raftImm r rc i ∗ raftIfaces r γ rc i ∗ raftConf r γ i ∗
     raftCellsCore r γ rc i ∗ raftLocks r γ rc i ∗ raftChans r γ rc i ∗ ⌜γ.cv = cfgDec γ.srvs⌝)
 
 /-- (hraft_robust rcl) **`isRaft` but for the end of `NewRaft`'s `lastLock` pin**: `isRaft` is
@@ -1786,7 +1878,7 @@ def mainOwnAt (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st 
     srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
     (∃ g : w64, stVS rc sst g ∗ ⌜uint.nat g ≤ s.dur.1⌝) ∗ ⌜voteMatches sst s⌝ ∗
     ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
-    ghostVar rc.names.state (1 : Qp).half st ∗
+    ghostVar rc.dur.role (1 : Qp).half st ∗
     (⌜st ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ (∃ m : Nat, pubOwn γ i s.term m ∗ ⌜m ≤ a⌝) ∗
       ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
       ∃ n0 : Nat, len0Is γ s.term n0 ∗
@@ -1815,7 +1907,7 @@ def mainOwnAtSt (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) : 
     srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
     (∃ g : w64, stVS rc sst g ∗ ⌜uint.nat g ≤ s.dur.1⌝) ∗ ⌜voteMatches sst s⌝ ∗
     ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
-    ghostVar rc.names.state (1 : Qp).half stLeader ∗
+    ghostVar rc.dur.role (1 : Qp).half stLeader ∗
     (leaderIs γ s.term i ∗ (∃ m : Nat, pubOwn γ i s.term m ∗ ⌜m ≤ a⌝) ∗
       ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
       ∃ n0 : Nat, len0Is γ s.term n0 ∗

@@ -553,8 +553,8 @@ theorem voteMatches_term (sst : StableAbs) (s : SState) (v : w64) (t : Nat) (ht 
     · exact Or.inr (Or.inl (by simp only; omega))
     · exact Or.inr (Or.inr h2)
 
-theorem obsArg_state (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠ stLeader) :
-    ⊢ obsArg (GF := GF) γ i s (interface.mkOk RaftState.ty #st) := by
+theorem obsArg_state {hk : RaftHooks GF} (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠ stLeader) :
+    ⊢ obsArg (GF := GF) γ hk i s (interface.mkOk RaftState.ty #st) := by
   apply obsArg_other
   rotate_left
   · intro v hv; rw [interface_mkOk_inj] at hv; exact ⟨st, hv.2.symm⟩
@@ -566,8 +566,8 @@ theorem obsArg_state (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠
 
 /-- The `state` cell holds one of the three states (the main goroutine's half agrees). -/
 theorem stateCell_val (r : Loc) (rc : RCtx GF) (st : w32) :
-    stateCell r rc ∗ ghostVar rc.names.state (1 : Qp).half st ⊢ |={⊤}=>
-      ghostVar rc.names.state (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
+    stateCell r rc ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢ |={⊤}=>
+      ghostVar rc.dur.role (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
   iintro ⟨#Hc, Hst⟩
   unfold stateCell
   iinv Hc with ⟨%st', Hpt, >Hg, >%Hv⟩ Hclose

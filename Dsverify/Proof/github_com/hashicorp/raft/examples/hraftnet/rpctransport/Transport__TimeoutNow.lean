@@ -116,7 +116,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.Timeo
         iintro %w' Hw' Hown
         iexists w', r
         iframe
-  icases Herr with (⟨%He, %rep, %w', %r, Hrep, Hown⟩ | #He)
+  icases Herr with (⟨%He, %rep, %w', %r, Hrep, Hown⟩ | ⟨#He, -⟩)
   · subst He
     wp_auto
     iunfold timeoutRespOwn at Hown

@@ -30,8 +30,8 @@ open github_com.hashicorp.raft proto gprot
 
 theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
     github_com.hashicorp.raft.Raft.persistVote.spec (GF := GF) (hG := hG) :=
-  fun r γ rc i s sst g t cs c li lt => by
-  wp_start as ⟨#Hr, Hs, Hpw, Hst, #Hcs, #Hci, #Ha, %Hpre⟩
+  fun r γ rc i s sst g t cs c li lt st => by
+  wp_start as ⟨#Hr, Hs, Hpw, Hst, #Hcs, #Hci, Hro, #Ha, %Hpre⟩
   ihave #Hg := pkgGlobals_access $$ Hpkg
   unfold pkgGlobals
   icases Hg with ⟨-, -, ⟨%k1, #Hk1, #Hk1s⟩, ⟨%k2, #Hk2, #Hk2s⟩, -⟩
@@ -44,10 +44,11 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
   have Hwt : (W64 (s.term : Int)) = t := by rw [← Ht]; word
   -- the first write: `Set(LastVoteCand, c)`, no step
   ihave Hwin := set_voteCand_win γ rc i s sst g c li lt Hv Hup
-    iprop(srvV rc s ∗ stVS rc { sst with bytes := sst.bytes.insert (go!"LastVoteCand" : List w8) c } g)
-    $$ Hdur Hs Hst Hci Ha
+    iprop(srvV rc s ∗ stVS rc { sst with bytes := sst.bytes.insert (go!"LastVoteCand" : List w8) c } g ∗
+      ghostVar rc.dur.role (1 : Qp).half st)
+    $$ Hdur Hs Hst Hci Ha Hro
   ihave ⟨HW, HAU⟩ := Hwin $$ []
-  · iintro Hs Hst; imodintro; iframe
+  · iintro Hro Hs Hst; imodintro; iframe
   wp_auto
   wp_apply_core Hset $$ Hk2s Hcs HW
   iintro HW Hnc
@@ -59,7 +60,7 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
   iexists D0
   iframe Hown
   iintro Hown
-  imod Hcl $$ Hown with ⟨Hs, Hst⟩
+  imod Hcl $$ Hown with ⟨Hs, Hst, Hro⟩
   imodintro
   wp_auto
   -- the second write: `SetUint64(LastVoteTerm, t)`, the vote
@@ -70,10 +71,11 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
     { sst with bytes := sst.bytes.insert (go!"LastVoteCand" : List w8) c } g ⟨Hv, Hup⟩ Hc
     iprop(ghostVar rc.dur.pw 1 (none : Option Pend) ∗ srvV rc { s with vterm := s.term, vcand := c } ∗ voteIs γ i s.term c ∗
       stVS rc { ({ sst with bytes := sst.bytes.insert (go!"LastVoteCand" : List w8) c } : StableAbs) with
-        ints := sst.ints.insert (go!"LastVoteTerm" : List w8) (W64 s.term) } g)
-    $$ HInv Hdur Hpw Hs Hst Hci Ha
+        ints := sst.ints.insert (go!"LastVoteTerm" : List w8) (W64 s.term) } g ∗
+      ghostVar rc.dur.role (1 : Qp).half st)
+    $$ HInv Hdur Hpw Hs Hst Hci Ha Hro
   ihave Hwin2 := Hwin $$ []
-  · iintro Hpw Hs Hst Hvo; imodintro; iframe
+  · iintro Hro Hpw Hs Hst Hvo; imodintro; iframe
   imod Hwin2 with ⟨HW, HAU⟩
   rw [Hwt]
   wp_apply_core HsetU $$ Hk1s HW
@@ -86,7 +88,7 @@ theorem github_com.hashicorp.raft.Raft.persistVote.wp_proof :
   iexists D0
   iframe Hown
   iintro Hown
-  imod Hcl $$ Hown with ⟨Hpw, Hs, #Hvo, Hst⟩
+  imod Hcl $$ Hown with ⟨Hpw, Hs, #Hvo, Hst, Hro⟩
   imodintro
   wp_auto
   iapply HΦ

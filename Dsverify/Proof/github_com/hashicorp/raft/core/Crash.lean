@@ -338,7 +338,7 @@ def durNamesOwn (dn : DurNames) : IProp GF :=
     (∃ v : StableAbs × w64, ghostVar dn.st 1 v) ∗ (∃ t : Nat, ghostVar dn.tv 1 t) ∗
     (∃ c : Nat, ghostVar dn.cv 1 c) ∗ monoNatAuthOwn dn.applied 1 0 ∗ monoNatAuthOwn dn.comp 1 0 ∗
     ghostVar dn.pend 1 (none : Option (Nat × Nat × GoString)) ∗ ghostVar dn.tok 1 () ∗
-    ghostVar dn.pw 1 (none : Option Pend) ∗
+    (ghostVar dn.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar dn.role 1 v) ∗
     (∃ b : Option (LogAbs × SnapLatest), dghostVar dn.boot (DFrac.own 1) b) ∗ monoNatAuthOwn dn.lat 1 0 ∗
     monoNatAuthOwn dn.lo 1 0)
 
@@ -364,11 +364,12 @@ theorem durNames_alloc : ⊢ |==> ∃ dn : DurNames, durNamesOwn (GF := GF) dn :
   imod (ghostVar_alloc (none : Option (Nat × Nat × GoString))) with ⟨%gpend, Hpend⟩
   imod (ghostVar_alloc ()) with ⟨%gtok, Htok⟩
   imod (ghostVar_alloc (none : Option Pend)) with ⟨%gpw, Hpw⟩
+  imod (ghostVar_alloc (W32 0)) with ⟨%grole, Hrole⟩
   imod (dghostVar_alloc (none : Option (LogAbs × SnapLatest))) with ⟨%gboot, Hboot⟩
   imod (mono_nat_own_alloc 0) with ⟨%glat, Hla, -⟩
   imod (mono_nat_own_alloc 0) with ⟨%glo, Hlo, -⟩
   imodintro
-  iexists ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat, glo⟩
+  iexists ⟨gsv, gst, gtv, gcv, gap, gcomp, gpend, gtok, gpw, gboot, glat, glo, grole⟩
   unfold durNamesOwn
   dsimp only
   iframe
@@ -387,7 +388,7 @@ theorem raft_arm_at {E : CoPset} (rc0 : RCtx GF) (dn : DurNames) (X : SrvDur) :
       (monoNatAuthOwn dn.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
       monoNatAuthOwn dn.comp (1 : Qp).half X.c ∗
       ghostVar dn.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-      ghostVar dn.pw 1 (none : Option Pend) ∗
+      (ghostVar dn.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar dn.role 1 v) ∗
       dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) := by
   iintro ⟨Hv, Hdn⟩
   unfold srvVacant
@@ -470,7 +471,7 @@ theorem raft_arm {E : CoPset} (rc0 : RCtx GF) (X : SrvDur) :
       (monoNatAuthOwn dn.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
       monoNatAuthOwn dn.comp (1 : Qp).half X.c ∗
       ghostVar dn.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-      ghostVar dn.pw 1 (none : Option Pend) ∗
+      (ghostVar dn.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar dn.role 1 v) ∗
       dghostVar dn.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)) := by
   iintro Hv
   imod durNames_alloc with ⟨%dn, Hdn⟩

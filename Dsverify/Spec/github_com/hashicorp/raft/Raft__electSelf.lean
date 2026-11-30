@@ -35,11 +35,12 @@ of its latest configuration (stage 4: `cfgOfC γ.cv s.log`, the voters its quoru
 channel (`voteP`). (Review T1-4) Its log as a prefix of the leader log of its last term (`llogPre`,
 `gprot.llogPre_srv`: the election log, for `leader_votes_agree` after the log changed); (tier-2 2)
 both halves of its commitment's configuration for the new term at `0` (`electTerm_upd`'s, for
-`becomeLeader_upd`). -/
+`becomeLeader_upd`). (#68 H2 R3) The caller says why it starts the election (`electWhy`: the pre-election it
+won, as reported), which the term write's window carries. -/
 abbrev github_com.hashicorp.raft.Raft.electSelf.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-      mainOwnAt r γ rc i s stCandidate ∗ rtok tid }}
+      mainOwnAt r γ rc i s stCandidate ∗ electWhy γ rc i (s.term + 1) ∗ rtok tid }}
     (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"electSelf")) (Val #()))
   {{ (ch : Loc), RET #ch; ∃ (γv : GName) (γc : ChanNames) (s1 : SState),
       mainOwnAt r γ rc i s1 stCandidate ∗

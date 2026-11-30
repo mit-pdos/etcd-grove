@@ -99,7 +99,7 @@ theorem github_com.hashicorp.raft.Raft.runFollower.wp_proof
     -- rpcCh
     iapply BigAndL.bigAndL_cons.2; isplit
     · ileft
-      iapply bag_clause' γrpc rpcCh (rpcP γ rc.hk rc.snapP i) _ _ $$ Hrpc
+      iapply bag_clause' γrpc rpcCh (rpcP γ (raftAnn rc.hk i) rc.snapP i) _ _ $$ Hrpc
       inext
       iintro %v Hv
       wp_auto

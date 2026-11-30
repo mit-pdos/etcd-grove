@@ -712,7 +712,7 @@ theorem bootDiscard_win (A : LogAbs) (lat : SnapLatest) (s : SState) (d : DiscPe
         rc.ownL A' ∗ (∀ hi' : w64, rc.ownL (A'.delete mn mx hi') ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
   iintro #HI #Hd Hb Hpw Hv Hst Hh Hpe Hcm #Hll #Happ #Hdlo Hk
   ihave #Ha := pendAnn_true rc.hk i s (.discard d) ⟨by simp, by simp⟩
-  imod (winRes_makeP γ rc i s (.discard d) D g ⟨hpre, trivial⟩) $$ [Hpw Hv Hst Hh Ha] with ⟨HW, Hpw, Hq, Hsq⟩
+  imod (winRes_makeP γ rc i s (.discard d) D g ⟨hpre, trivial⟩ ⟨d, rfl⟩) $$ [Hpw Hv Hst Hh Ha] with ⟨HW, Hpw, Hq, Hsq⟩
   · iframe; iframe #
   imodintro
   isplitl [HW]

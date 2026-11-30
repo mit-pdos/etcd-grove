@@ -118,8 +118,8 @@ theorem notifyChan_bag (ch : Loc) :
   unfold notifyChan; exact .rfl
 
 /-- An observation whose data is not a `RaftState` value carries no protocol facts. -/
-theorem obsArg_named (γ : GNames) (i : SID) (st : SState) (ty : go.GoType) (v : val)
-    (hty : ty ≠ RaftState.ty) : ⊢ obsArg (GF := GF) γ i st (interface.mkOk ty v) := by
+theorem obsArg_named {hk : RaftHooks GF} (γ : GNames) (i : SID) (st : SState) (ty : go.GoType) (v : val)
+    (hty : ty ≠ RaftState.ty) : ⊢ obsArg (GF := GF) γ hk i st (interface.mkOk ty v) := by
   apply obsArg_other
   · intro h; unfold leaderObs at h
     simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq] at h
