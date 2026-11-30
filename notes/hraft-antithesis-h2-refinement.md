@@ -1448,7 +1448,7 @@ design), `applyLaw`/`bootLaw` (`srvLaws` must fix `rc.fsmOwn`/`ownL`/`ownS` to `
 the bound, nothing built but `server.lean`'s fix).
 
 Then: ~~the server program (`Server`/`server`)~~ done (helper sv, below: over hypotheses `srvLaws`, the arm `srvArm`, the draw claim), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`, the draw invariant `antDraw` and the machines' claims, `srvArm` and `srvLaws` discharged), `Proof/.../antithesis/TopLevelRobustness.lean`.
-  ~~The deployment's start, `srvArm`, `TopLevelRobustness.lean`'s composition~~ done (helper tp, below): `hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law)`; **left: `antSrvLaws.law`** (the tracer's caller laws but raft's image law, at the start's choices `antT`; helpers rw, rf), then the one-line theorem and its TCB collection.
+  ~~The deployment's start, `srvArm`, `TopLevelRobustness.lean`'s composition~~ done (helper tp, below): `hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law)`; **left: `antSrvLaws.law`** (the tracer's caller laws but raft's image law, at the start's choices `antT`; helpers rw, rf), then the one-line theorem and its TCB collection. **Helper lw (below): `antSrvLaws.law` from `antOpenLaws`** (`antSrvLaws_of`; left: `LeadAcc`, `RvSendH`/`RvRetH`/`PvSendH`/`TnSendH`, `aeLaw`, `rxLaws`, `applyLaw`, `bootLaw`, the store laws), `hraft_antithesis_robust_nocrash_of'`.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); ~~open: who draws, the admin's context over a fixed configuration, the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4)~~ done (helper sv, below).
 
 Helper ap: `isFSM`'s `Restore` row under `noSnap = false` done (raft's two callers show it from `snapNone`); the
@@ -1944,3 +1944,51 @@ premise of a top-level statement, no `TopLevel*` statement text changed (the Spe
   antSrvLaws_holds` and the collection `etc/tcb-collections/hraft-antithesis-nocrash.txt` (roots: that file).
 - Fixed on the way (the lead's merge of origin/lean broke it): `server.lean`'s `noSnapshots_isSnapStore` gives `isSnapStore ∗
   snapNone` since helper rb; `BootstrapCluster` takes the first, `NewRaft` both (`snapNone … T.hk.noSnap`, by cases).
+
+### Helper lw (2026-11-30): `antSrvLaws.law` from the proved laws; the open laws `antOpenLaws`
+
+Branch `hraft-antithesis-h2b-lw/2026-11-30` (shared changes: `/shared/tmp/i68h2/lw/SHARED.md`). New
+`antithesis/SrvLawsLinked.lean` (linking by name). No axiom, `sorry`, premise of a top-level statement or `TopLevel*`
+statement text changed; `hraft_antithesis_robust_nocrash_of'` prints `propext, Classical.choice, Quot.sound,
+net.http.wp_initialize'` (as `_of`); raft and the kits untouched.
+
+**The per-raft-context step** (tp's open item): `srvLaws T j` (and `antRcLaws`) is now `imgLaw ∗ □ ∀ rc, ⌜hk, ownSS,
+snapP⌝ -∗ ∃ Qb, bootLaw tc rc.ownL rc.ownS Qb ∗ (Qb -∗ T.rcInit i -∗ srvCrashTok rc -∗ |={⊤}=> rcLaws T j rc)`, where
+`rcLaws` is the former list but the boot's. Why each piece:
+- **`Qb`, the node's readiness.** Every proved law (`ant_syncLaw`, `ant_obsLaw`, `ant_rv/pv/tnLaw`) needs
+  `tokF ac.γ (.ready (nameOf i))`, which only the boot report mints (`sim_boot`); the laws were asked for before the boot.
+  `bootLaw tc ownL ownS Q` now gives `Q` back (`Tracer.Boot.spec` passes it through `Sink.Emit`); the deployment's `Q` is
+  the ready token, and `server.lean` opens the other laws after `Boot` (the wrappers are made after it anyway).
+- **`SrvT.rcInit`/`LawCh.rcInit`**, a one-shot per-server piece in `srvPiece` (`chInit` makes it): helper rp's role
+  invariant `roleSI γr γo γd rc i` names raft's context (its deposits are `roleW rc st`), so it is allocated at the step,
+  from `rcInit` = the invariant's quarter of the role reported (`follower`), its half of the sync record `(false, 0)`, its
+  empty deposit map (`roleSI_init`); `γr`, `γo`, `γd` are per-server names allocated with `LawCh` (`antRole_alloc`).
+- **raft's crash token**: `srvArm` now also returns `srvCrashTok {rc0 with dur := dn}` (`ant_srvArm` dropped it); the step
+  puts it in the invariant `inv antCrN (srvCrashTok rc)` that helper rw's `ant_winView` reads (the store laws' route).
+- `antSrvLaws.law` also takes `N.γg.cp = antCp` (the start has it): `AntSizes` needs commands of at most 1000 bytes.
+
+**The concrete `LawCh`** (`antCh`): `LF i := ∃ s, obsArg γg (antNetHooks N) i s leaderObs` (all raft's
+`setState(Leader)` gives; `antNetHooks` is `tracerHooks` with no per-request hook, whose `obsArg` is the deployment's
+hooks' by conversion); `req`/`flight`/`done`/`flightR := True` (`respLaw` is then trivial; the flight design of `rxLaws`
+may change them, and then `respLaw` is its obligation); `wa := antWa` (sr); `R := antRV` (tv) at `antCtxOf … (fired :=
+True) (linkMask := gprotN)`; `roleR i := antRoleR γr (γo i) i` (rp); `ext := True`. `ant_chInit`: each server's first
+state from its halves and its role names.
+
+**Proved** (`ant_rcLawsC`, at every server and raft context): `respLaw`, `roleLaw` (`ant_roleLaw`), `syncLaw`
+(`ant_syncLaw`), `obsLaw` (`ant_obsLaw`; its `hfit` restated at the three roles, `∀ role` was false), `rvLaw`, `pvLaw`,
+`tnLaw` (sr's, with their fail laws), and with tp's `ant_imgLaw`/`ant_srvArm` the whole `srvLawsP`; the start's heap and
+a machine's give the same choices (`antTc_heap`, by conversion). `antSrvLaws_of : antOpenLaws → antSrvLaws.law`;
+`hraft_antithesis_robust_nocrash_of' (HO : antOpenLaws)` in `TopLevelRobustness.lean`.
+
+**`antOpenLaws`** (one `Prop`; for every deployment, kit names, per-server names, server `k + 1` and raft context `rc` with
+the deployment's hooks, no snapshot and the kit's `snapP`, the structure `AntOpenAt`), each field from the context
+`antLawCtx` = `antInv ∗ gprot.Inv ∗ tokF (.ready i) ∗ inv roleRN (roleSI …) ∗ inv antCrN (srvCrashTok rc)`:
+- `lead : LeadAcc ac γr (γo i) (γd i) rc i (antLF N)` (rl);
+- `rvSend`, `rvRet`, `pvSend`, `tnSend`: `ctx ⊢ RvSendH ac i`, `RvRetH ac i`, `PvSendH ac`, `TnSendH ac i` (rl);
+- `ae : ctx ⊢ aeLaw tc (antWa γ)` ("Helper sr" 1-2), `rx : ctx ⊢ rxLaws tc (antWa γ)` ("Helper sr" 3);
+- `apply : ctx ⊢ applyLaw tc rc.fsmOwn` (ap; `rc` is still any context with the hooks: ap may need `srvLaws` to fix
+  `rc.fsmOwn`, "Helper sr" 4);
+- `boot : antInv ∗ gprot.Inv ⊢ bootLaw tc rc.ownL rc.ownS (tokF (.ready i))` ("Helper fs" 5-9: the boot ticket would have
+  to enter `R`, the deployment's `antRV`);
+- `stWrite`, `logWrite`, `logDel`: the store laws at raft's windows (rp's route over rl's `winRole`; **not proved before
+  this helper either**: rp left them to rl).

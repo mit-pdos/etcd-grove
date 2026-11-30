@@ -1093,14 +1093,15 @@ theorem ant_syncDep (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (hE'
 goroutine), for the tracer of node `i` over the deployment's sink (`antSCV`) and `roleMu`'s ghost (`antRoleR`):
 the observation is of a role (`obsArg_role`: raft never observes `Shutdown`, helper rw); a follower or candidate
 report is accepted (`antV_roleOther`, the observer's own quarter as `K`), a leader report by `LeadAcc` from the
-election's facts (`obsArg`'s leader case gives `LF`, `hLF`); every role report fits (helper rf, `hfit`). The
+election's facts (`obsArg`'s leader case gives `LF`, `hLF`); every role report fits (helper rf, `hfit`; helper lw: at the three roles only). The
 observation's argument and raft's role quarter are kept. -/
 theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
     (hE' : ac.linkMask ⊆ ⊤ \ ↑antN) (γa γr : SID → GName) (γo γd : GName) (k : Nat) (i : SID)
     (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64) (LF : SID → IProp GF) (tc : TracerCtx GF)
     (hsc : tc.sc = antSCV ac γa γr k i) (hrR : tc.roleR = antRoleR γr γo i) (hi : tc.i = i) (hγ : tc.γ = ac.γg)
     (hLF : ∀ s : SState, obsArg ac.γg tc.rc.hk i s (interface.mkOk RaftState.ty #stLeader) ⊢ LF i)
-    (hfit : ∀ (role : Str) (r : Nat), repFits (repOf (antSCV ac γa γr k i) (r + 1) (evRoleV role)))
+    (hfit : ∀ (role : Str) (r : Nat), (role = follower ∨ role = candidate ∨ role = leader) →
+      repFits (repOf (antSCV ac γa γr k i) (r + 1) (evRoleV role)))
     (hLead : LeadAcc ac γr γo γd tc.rc i LF) :
     antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ∗ inv roleRN (roleSI γr γo γd tc.rc i) ⊢
       obsLaw tc := by
@@ -1123,7 +1124,7 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
     have hr : follower = roleNameV (uint.nat stFollower) := by rw [hn]; rfl
     rw [hn, roleNameV_0] at hne ⊢
     iapply antV_roleOther ac hs hL hE' γa γr γo γd tc.rc k i hik hk old follower (Or.inl rfl)
-      (roleW tc.rc stFollower) (obsK γo tc.rc stFollower follower hr) _ r (hfit _ r)
+      (roleW tc.rc stFollower) (obsK γo tc.rc stFollower follower hr) _ r (hfit _ r (Or.inl rfl))
     iframe Hinv Hg Hrd Hsi Hq Hro
     iintro %r' HR Hq Hro
     imodintro
@@ -1134,7 +1135,7 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
     have hr : candidate = roleNameV (uint.nat stCandidate) := by rw [hn]; rfl
     rw [hn, roleNameV_1] at hne ⊢
     iapply antV_roleOther ac hs hL hE' γa γr γo γd tc.rc k i hik hk old candidate (Or.inr rfl)
-      (roleW tc.rc stCandidate) (obsK γo tc.rc stCandidate candidate hr) _ r (hfit _ r)
+      (roleW tc.rc stCandidate) (obsK γo tc.rc stCandidate candidate hr) _ r (hfit _ r (Or.inr (Or.inl rfl)))
     iframe Hinv Hg Hrd Hsi Hq Hro
     iintro %r' HR Hq Hro
     imodintro
@@ -1148,7 +1149,7 @@ theorem ant_obsLaw [sem : go.Semantics] (ac : AntCtx GF) (hs : sim_sync.law) (hL
     iapply antV_reportKeep ac hs hL hE' γa γr k i hik hk (evRoleV leader)
       (fun v => { v with role := leader, xfer := false }) (by show go!"role" ≠ go!"boot"; decide) _
       iprop(roleQ γr i leader ∗ roleW tc.rc stLeader)
-      (hLead old _ hne (obsK γo tc.rc stLeader leader hr)) r (hfit _ r)
+      (hLead old _ hne (obsK γo tc.rc stLeader leader hr)) r (hfit _ r (Or.inr (Or.inr rfl)))
     iframe Hinv Hg HL Hq Hro Hrd Hsi
     iintro %r' HR ⟨Hq, Hro⟩
     imodintro

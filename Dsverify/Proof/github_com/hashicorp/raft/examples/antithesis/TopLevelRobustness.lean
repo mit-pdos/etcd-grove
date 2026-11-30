@@ -15,13 +15,15 @@ a malformed one by the same bridge at no address, every machine returning after 
 **One hypothesis remains**, `antSrvLaws.law` (`Deploy.lean`): the tracer's caller laws, which helpers rw and rf
 are proving (`notes/hraft-antithesis-h2-refinement.md` §9, "Helper tp"). `hraft_antithesis_robust_nocrash_of`
 is the composition; the theorem `hraft_antithesis_robust_nocrash` is `hraft_antithesis_robust_nocrash_of`
-applied to the law's proof, once it lands.
+applied to the law's proof, once it lands. (helper lw) `hraft_antithesis_robust_nocrash_of'` takes only the
+open laws (`antOpenLaws`, `SrvLawsLinked.lean`).
 -/
 module
 
 public import Dsverify.Spec.github_com.hashicorp.raft.examples.antithesis.TopLevelRobustness
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Link
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.ProgsLinked
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.SrvLawsLinked
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.StartAt
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Machines
 public import Dsverify.Proof.github_com.imdea_software.swiftpaxos_epaxos.examples.epaxosnet.Bridge
@@ -360,6 +362,14 @@ theorem hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law) : hraft_antithe
       iempintro
 
 #print axioms hraft_antithesis_robust_nocrash_of
+
+/-- (helper lw) **The theorem over the open laws only** (`SrvLawsLinked.lean`'s `antOpenLaws`: `LeadAcc`, the
+vote/pre-vote/TimeoutNow send hypotheses, `aeLaw`, `rxLaws`, `applyLaw`, `bootLaw`, the store laws): every other
+law of `antSrvLaws.law` is proved (`antSrvLaws_of`). -/
+theorem hraft_antithesis_robust_nocrash_of' (HO : antOpenLaws) : hraft_antithesis_robust_nocrash.spec :=
+  hraft_antithesis_robust_nocrash_of (antSrvLaws_of HO)
+
+#print axioms hraft_antithesis_robust_nocrash_of'
 
 end nocrash
 

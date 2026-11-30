@@ -86,6 +86,8 @@ structure LawCh (GF : BundledGFunctors) [GooseExts] where
   linkMask : CoPset
   /-- what the prover keeps of its choices, persistent (its laws' premise, `SrvT.ext`) -/
   ext : IProp GF
+  /-- (helper lw) per server, what the prover allocates its per-raft-context state from (`SrvT.rcInit`) -/
+  rcInit : SID → IProp GF
 
 /-- The start's ghost names: raft's protocol `γg`, the report protocol's `γ`, the arm slots `γa`. -/
 structure AntNm where
@@ -117,27 +119,20 @@ the hooks, the wire's annotations, each server's report state (`antRV`), role gh
 flight. -/
 abbrev antT (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (ch : LawCh GF)
     (h : N.γg.cfgFixed = true) : SrvT GF :=
-  ⟨K, antAC D N ch h, antHooks N.γ N.γa ch, ch.wa, ch.R, ch.roleR, ch.flightR, ch.ext⟩
+  ⟨K, antAC D N ch h, antHooks N.γ N.γa ch, ch.wa, ch.R, ch.roleR, ch.flightR, ch.ext, ch.rcInit⟩
 
 /-- **Server `i`'s first tracer state, from the prover** (one-shot): from its tracer's halves of the report
 protocol at the draw (its view at `bootV`, its slot idle at `0`, its arm slot empty), the report state at `0`, the
-role `follower` reported, no request in flight. -/
+role `follower` reported, no request in flight, (helper lw) and the per-raft-context step's piece `rcInit`. -/
 def chInit (N : AntNm) (ch : LawCh GF) (i : SID) : IProp GF :=
   iprop(viewH N.γ i (HraftSim.bootV N.γg.g) ∗ slotH N.γ i 0 false ∗ armH N.γa i none -∗
-    ch.R i 0 ∗ ch.roleR i go!"follower" ∗ ch.flightR i null)
+    ch.R i 0 ∗ ch.roleR i go!"follower" ∗ ch.flightR i null ∗ ch.rcInit i)
 
 /-- **The tracer's caller laws at server `j`** (`srvLaws` but raft's image law, which `ant_imgLaw` proves). -/
 def antRcLaws (T : SrvT GF) (j : w64) : IProp GF :=
   iprop(□ ∀ rc : RCtx GF, ⌜rc.hk = T.hk ∧ rc.ownSS = tracer.noSnapsOwn ∧ rc.snapP = T.snapP⌝ -∗
-      ⌜respLaw rc (sidOf j) ∧ roleLaw T.γ rc (sidOf j)⌝ ∗
-      syncLaw (tcOf T j rc) ∗ obsLaw (tcOf T j rc) ∗ bootLaw (tcOf T j rc) rc.ownL rc.ownS ∗
-      applyLaw (tcOf T j rc) rc.fsmOwn ∗ txLaws (tcOf T j rc) T.wa ∗ rxLaws (tcOf T j rc) T.wa ∗
-      stWriteLaw (tcOf T j rc) (stWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
-        (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
-      logWriteLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
-        (fun op => rc.hk.img.cl (sidOf j) op.w) ∗
-      logDelLaw (tcOf T j rc) (logWin T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
-        (fun op => rc.hk.img.cl (sidOf j) op.w))
+      ∃ Qb : IProp GF, bootLaw (tcOf T j rc) rc.ownL rc.ownS Qb ∗
+        (Qb -∗ T.rcInit (sidOf j) -∗ srvCrashTok rc -∗ |={⊤}=> rcLaws T j rc))
 
 instance antRcLaws_persistent (T : SrvT GF) (j : w64) : Persistent (antRcLaws T j) := by
   unfold antRcLaws; infer_instance
@@ -165,7 +160,7 @@ def antSrvLaws.law : Prop :=
     [github_com.hashicorp.raft.Assumptions] [github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
     [ReceiptBoundLe GF (2 ^ 62)]
     (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg),
-    hraft_ant.wellFormed D → D.kit = K.D → N.γg = K.γs K.D.ns →
+    hraft_ant.wellFormed D → D.kit = K.D → N.γg = K.γs K.D.ns → N.γg.cp = antCp →
     ⊢ |={⊤}=> ∃ ch : LawCh GF, ([∗list] i ∈ N.γg.srvs, chInit (hG := hG) N ch i) ∗ □ ch.ext ∗
       ⌜∀ (Lexts : Exts.LocalGS _ GooseInterp.interps GF) (Lheap : NaHeapGS Loc val GF) (Lgs : GoStateGS GF)
           (Lthr : ThreadGS GF) (Lcr : CrashGS GF) (j : Nat), 1 ≤ j → j ≤ K.D.ns →
@@ -264,7 +259,7 @@ theorem ant_srvArm (T : SrvT GF) (γa : SID → GName) (D : hraft_ant.Deployment
   imod (raft_arm_at_img T.γ (sidOf (W64 (j : Int))) (E := ⊤ \ ↑antN) (by unfold gprotN antN; solve_ndisj)
       rc0 dn (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot)
       (img0 T.γ.cv T.γ.g (sidOf (W64 (j : Int)))) (M (sidOf (W64 (j : Int)))))
-    $$ [HI Hvac Hdn Hqi] with ⟨H1, -, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hq', %hMi⟩
+    $$ [HI Hvac Hdn Hqi] with ⟨H1, Hctok, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hq', %hMi⟩
   · iframe HI Hvac Hdn Hqi
   ihave Hq := Hqcl $$ %(fun i => imgQ (GF := GF) T.ac.γg i (M i)) %(fun _ _ => rfl) [Hq']
   · simp only
@@ -284,7 +279,7 @@ theorem ant_srvArm (T : SrvT GF) (γa : SID → GName) (D : hraft_ant.Deployment
     iexact Harm
   imodintro
   unfold armedRes
-  iframe H1 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12
+  iframe H1 Hctok H3 H4 H5 H6 H7 H8 H9 H10 H11 H12
 
 /-- **Server `j`'s piece of the draw** (`srvPiece`), from its package of the drawn protocols (`antSrvPkg`) and
 the prover's first tracer state (`chInit`). -/
@@ -296,11 +291,11 @@ theorem ant_piece (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm)
   unfold antSrvPkg
   icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha⟩
   unfold chInit
-  ihave ⟨HR, Hro, Hfl⟩ := Hini $$ [Hv Hs Ha]
+  ihave ⟨HR, Hro, Hfl, HrcI⟩ := Hini $$ [Hv Hs Ha]
   · iframe Hv Hs Ha
   unfold srvPiece
   dsimp only [antT, antAC, antHooks, SrvT.γ]
-  iframe Hisrv Hown Hdur Htc Hlc Hcc Hq Hfl HR Hro
+  iframe Hisrv Hown Hdur Htc Hlc Hcc Hq Hfl HR Hro HrcI
   unfold antMirror
   isplitr
   · ipureintro; unfold stFollower; word
@@ -604,7 +599,7 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := net.rpc.RpcConnNames) with ⟨%γw, Hw⟩
   -- the laws' prover's choices
   imod (HL (antK D hD γg hcp γc g fr ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ hγ hD
-    rfl rfl) with ⟨%ch, Hfl, #Hext, %hrc⟩
+    rfl rfl hcp) with ⟨%ch, Hfl, #Hext, %hrc⟩
   have hfx : γg.cfgFixed = true := hγ.2.2.2
   -- the rpc world
   obtain ⟨SS, hSS⟩ : ∃ SS, antSSOf (antT (antK D hD γg hcp γc g fr ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩ sh) D
