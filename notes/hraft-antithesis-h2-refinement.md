@@ -2217,3 +2217,10 @@ What closes it is a raft-side certificate:
 
 That is ~1.2-1.6k lines raft-side, plus B (0.6-1k) and the client (0.8-1.2k): over the 2.3k budget.
 **Lead's decision.**
+
+Re-derived after the coordinator's review. Raft's Go reports every `setState` after `Attach` synchronously through
+the observer, so the stint certificate is not needed. Role-equality is enough: the role last reported equals raft's
+role at every `setState` from `Attach` on. The specs do not carry it: `Raft.observe.spec` and
+`RegisterObserver.spec` do not say a registered filter runs. The fix is an observation token, `obsDue` from
+`roleLaw` through `observe`, turned into `obsDone` by the filter and handed back at the end of `setState`,
+~0.3-0.5k raft-side. With B and the client that is 1.7-2.7k. Details: `/shared/tmp/i68h2/lb/PROGRESS.md`.
