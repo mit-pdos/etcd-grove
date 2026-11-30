@@ -40,8 +40,6 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.check.Assu
 def commitRecRel (g : G.CommitRec) (r : CommitRec) : Prop :=
   sint.Z g.C' = r.c ∧ sint.Z g.T' = r.t ∧ g.Follower' = r.follower
 
--- (`kindW`, `verdictRO`, `checkerOwn`: in `Rep.lean`.)
-
 /-- A Go `*Config` holding `o` (`ConfigByName`'s result): nil for `none`. -/
 def configPtrRO (p : Loc) (o : Option Config) : IProp GF :=
   match o with
