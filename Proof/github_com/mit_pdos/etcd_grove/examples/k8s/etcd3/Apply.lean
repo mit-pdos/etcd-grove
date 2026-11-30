@@ -330,7 +330,7 @@ theorem Apply.wp_proof (wp_call : call.spec (GF := GF) (hG := hG))
       isplitr
       · ileft; ipureintro; exact Or.inl hk5
       · iright; iunfold k8s_correctness.wrawOk; ileft; ipureintro; exact Or.inr rfl
-    · obtain ⟨hsk, rfl, hwr, hlo, hws, hlen⟩ := Hy
+    · obtain ⟨hsk, rfl, hwr, hlo, hws, hlen, -⟩ := Hy
       have hE : (wEventsRawOut (encWEventsL wes) rsl).Err' ≠ W64 4 := by
         unfold wEventsRawOut wEventsOut; rw [show (zero_val Output).Err' = W64 0 from rfl]; decide
       obtain ⟨hlk, hpk, -, n0, hn0, -, hin, hb, h1⟩ := hw hsk

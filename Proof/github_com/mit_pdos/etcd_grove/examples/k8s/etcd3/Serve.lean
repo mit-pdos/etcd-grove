@@ -165,6 +165,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
   -- the continuation, with the goroutine's token curried and the output unboxed
   obtain ⟨Φt, hΦt⟩ : ∃ Φt : val → IProp GF,
       Φt = fun v => iprop(∀ y : Output, ⌜v = #(boxOut y)⌝ -∗ threadTok -∗
+        ⌜x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ -∗
         (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) -∗ Φ #y) :=
     ⟨_, rfl⟩
   wp_func_call
@@ -181,19 +182,21 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
     imod Hcl $$ [Hst] with Hk
     · iexact Hst
     imodintro
-    iintro %o' %heq Hio %y %hv Htt Hco
+    iintro %o' %heq Hio %y %hv Htt %Hcap Hco
     obtain rfl : o' = boxOut y := go.intoVal_inj hv
     iapply Hk
     iframe
+    try (ipureintro; exact ⟨heq, Hcap⟩)
     try (ipureintro; exact heq)
+    try (ipureintro; exact Hcap)
   wp_if_destruct
   · -- a watcher's watch: `runWatch` on the shared KV (`runWatchD.spec`)
     wp_apply (wp_runWatchD γ sp c g0 γk γs γsh okS σ₀ l0 x Φt hc hpfx hrp hdi hvi htb hnr hmem hg
-      Hif HgenA hfl) $$ [Htt HU] as %y %o %ok ⟨HΦ, Htt⟩
+      Hif HgenA hfl) $$ [Htt HU] as %y %o %ok ⟨HΦ, %Hcap, Htt⟩
     · iframe #
       iframe
     subst hΦt
-    iapply HΦ $$ %y %rfl Htt
+    iapply HΦ $$ %y %rfl Htt %(fun _ => Hcap)
     iintro %h
     exact absurd Hif h.1
   -- a unary client's operation
@@ -228,7 +231,7 @@ theorem Serve.wp_proof (wp_callD : callD.spec (GF := GF) (hG := hG))
       iframe Hr Hw
       ipureintro
       exact ⟨rfl, rfl, fun h => absurd h hk5, HgenA, hfl⟩
-    iapply HΦc $$ %y %rfl Htt
+    iapply HΦc $$ %y %rfl Htt %(fun h => absurd h hk5)
     iintro %h
     iunfold ansOk at Hans
     isimp only [if_pos (show y.Err' = W64 0 ∧ y.Name' ≠ [] from h.2), cachedOf] at Hans
