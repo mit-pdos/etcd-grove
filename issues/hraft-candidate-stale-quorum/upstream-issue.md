@@ -4,13 +4,13 @@ With pre-vote enabled (the default), a candidate whose configuration grows durin
 three votes of six voters:
 
 1. `c` and `n1`..`n4` are the voters; `n1` leads term 1.
-2. `n1`'s AppendEntries to `c`, `n2`, `n3` and `n4` are lost for a while. `c` times out first and becomes a candidate;
-   it sets `votesNeeded` to three (a majority of its five voters) and sends pre-vote requests for term 2, which are
-   delayed.
+2. `n1`'s AppendEntries to `c`, `n2`, `n3` and `n4` are lost for a while. `c` times out first and becomes a
+   candidate, still in term 1 until it wins the pre-vote; it sets `votesNeeded` to three (a majority of its five
+   voters) and sends pre-vote requests for term 2, which are delayed.
 3. `n1` calls `LeadershipTransferToServer(c)`. Its `TimeoutNow` reaches `c` during the pre-vote, but `c` cannot win
    yet (its requests are delayed).
 4. `n1`, still leader after an `ElectionTimeout`, gives up on the transfer (the future returns "leadership transfer
-   timeout") and calls `AddVoter(n5)`. The entry reaches only `c` and `n5`; `c`, still a candidate, appends it, so
+   timeout") and calls `AddVoter(n5)`. The entry reaches only `c` and `n5`; `c`, still a candidate in term 1, appends it, so
    its latest configuration has six voters (a majority is four).
 5. `n2` and `n3` (no leader) grant the pre-vote. `c` asks the six voters for votes; `n1` and `n5` grant (it is a
    leadership transfer), `n2`..`n4` refuse. With its own, `c` has three votes. It checks them against `votesNeeded`,
