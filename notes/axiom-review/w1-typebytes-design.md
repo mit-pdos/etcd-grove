@@ -926,3 +926,74 @@ values past `wr` are not `old`'s. Options:
 Not started either: `RepairAt` past `rs` and `tornOk_repair`. Note for them: Go's `Repair` truncates at the
 decoder's last offset, past the `Type`-0 record, so its `PendStopW` on `take tg` needs `RestEnc` there, which only
 the invariant's `tailStop := PendStopW` (with its `RestEnc`) can give: one more reason for (a) first.
+
+## 22. W1T-16 (2026-11-30): option (a)'s plan, `tailStop := PendStopW` with the scaffold removal (decided by etcd-grove-03)
+
+**START HERE.** Branch `w1-typebytes/2026-11-30`. Option (a) of §21.1 (decided by etcd-grove-03, 2026-11-30): one
+change, kept as a WIP patch (`/shared/tmp/w1type/w1t16-wip.patch`, against the branch head) until the full build is
+green. The status of each step is in §22.2.
+
+### 22.1 The plan, in dependency order (files under `Proof/.../storage/wal/`)
+
+1. **`Abs.lean`**: `WalAbsD.tailStop : … → PendStopW …`; `CrashTo`'s last clause `PendStopW` (internal: no axiom
+   names `CrashTo`); `pendStopW_congr` beside `pendStop_congr` (the same proof plus `RestEnc` through
+   `walDecodeFrom_congr_ge`, which has to move down from `TailTorn` or be re-proved in `Abs`).
+2. **`TailTorn.lean`**: delete `WalAbsD.not_tailTorn` and `pendStop_not_tornAt`'s use by it; keep `PendStopW.strong`.
+3. **Pass-throughs** (no proof change expected): `OpenUnl`, `RzStepPure`, `TailStepPure`, `TailSyncIdle`, `PurgePure`,
+   `PurgeFull`, `SaveAbs`. **New-layout producers**: `CreateLay` (vacuous: `z0 = 0`), `CutLay` (fresh segment: `.toW`
+   of today's proof), `TailSyncWin` (`.toW` unless its proof reads the old `tailStop`).
+4. **Readers** (the weak form was already used through `.toT`): `ReadAllFiles:133`, `ReadAllEnd:334`, `FilesAtRun:158`,
+   `RepairDecode:299` → `PendStopW.toT`.
+5. **The crash** (`TailCrashRep`): `pendStopW_transfer` (new, pure, ~150 lines): from `old`'s `PendStopW`, an image
+   that agrees with `old` on every frame its reader accepts gets `PendStopW` (the reader's records on the image are a
+   prefix of those on `old`, so a type-0 head and `RestEnc` carry over); `:278` (the induction's own recursion) and
+   `:572`. `CrashStart:121`: passes the weak form to the post-crash layout's `tailStop`.
+6. **`HandlePend`**: `TailMetaE` → `PendStopW`; `pendStop_of_vals` gets a `PendStopW` twin (or is generalized):
+   `RestEnc` on `bs.take o0 ++ ys` from `ys`' values being `bs`'s or zero needs `walDecodeFrom`'s congruence on a
+   zero suffix (`walDecodeFrom_zeros_recs`). **`RepairTailDefs`**: `TailMetaRP`/`TailMetaRWP` → `PendStopW`.
+7. **`ZteWalTail`**: `pendStop_of_tailLast` → `PendStopW` (via `pendStopW_congr`); its success arm strengthens by
+   `PendStopW.strong` with `TailMetaRT`'s `¬ TornAt` (as `walInvBody_pendStop` does today); its error arm gives
+   `TailMetaE` the weak form directly.
+8. **`TailSyncLayP`** (5 lemmas, `hpv : PendStop` → `PendStopW`), `walAbsD_syncP`/`syncLay_anyE`: the synced layout's
+   `tailStop` is `hpv` transported (`pendStopW_congr`). **`TailSyncPendE`**: `walTailsRes_cutPE`'s `p = true` premise
+   replaced by `tornIn` preservation (`TailTorn d lay → TailTorn d lay'` from `tornAt_congr`: `syncLayP`'s `old`
+   agrees with `lay.old` from `wr`); `FdatasyncLentE`, `RepairFsync`, `TailCrashPend` follow. `Inv.lean`'s
+   `WalsOk.not_tornIn` deleted.
+9. **Repair torn branch** (`Repair.lean:310`, `RepairDecode`, `RepairReg`): `RepairAt` past `rs` (records after the
+   `Type`-0 head: the loop does not check `Type`); `RepairTruncate`: `PendStopW` on `take tg` from
+   `walDecodeFrom_take_stop` + the layout's `RestEnc`; `tornOk_repair` (the truncate keeps `TornAt`).
+10. **ReadAll's users** (§15.5 rows 1-2): `walReadFiles_running_strong` (`ReadAllFiles:192`) and `_end_strong`
+   (`ReadAllEnd:407`) deleted; `ReadAllLoop`, `ReadAllPure`, `ReadAllSegment`, `ReadAllWFPure`, `ReadAllLoopP`,
+   `WAL__ReadAll` carry `Y`/`Z` and close `Y ≠ []` by `readAllFoldP_typ0`; `UnsavedDefs`/`Unsaved` by its `Type`-0
+   arm's error.
+11. **VSE** (§15.5 rows 3, 7; the riskiest): `readFiles_typ`/`readFiles_typ'` deleted; `VseAttemptPure`,
+   `VseAttemptLemmas`, `VsePure`: a step lemma for a type-0 record, the records past it decoded by `RestEnc` +
+   `U.Ok Mr`, `hR0z` dropped; `validSnapshotEntriesPinned`: the case on `TailTorn` at the commit, insertion into `Tc`
+   (`walTornAuth_insert`), post `walTornI dir ic ∗ ∃ L, walSnapsAt ps L`.
+12. **Specs** (§15.2 text, ledger a0a7734e4e): `ValidSnapshotEntries`, `validSnapshotEntries`, `WAL.ReadAll`; their
+   proofs; `Link.lean` (`etc/gen-link.py --walfs`); outside the package: `Proof/k8s_io/.../store__GetList.lean`
+   mentions `hR0z` (check), WalTester's `restartRead`/`RestartAu` (stage 4: VSE's split post).
+13. Full build, `tier-check`, `tcb-report --check` + `wal-fsext`/`wal-safe`/`wal-tester`.
+
+### 22.2 Status (W1T-16's context stop; nothing committed but this section and STATUS)
+
+WIP patch: `/shared/tmp/w1type/w1t16-wip.patch` (`git apply` on the branch head; it holds every Lean edit below).
+Checked = `etc/lean-check.py -a --fast` 0 errors (not yet `lake build`).
+
+| step | file | status |
+|---|---|---|
+| 1 | `Abs.lean` | **checked**: `tailStop`, `CrashTo`'s last clause → `PendStopW`; `walDecodeFrom_congr_ge` moved here from `TailTorn`; new `pendStopW_congr` |
+| 2 | `TailTorn.lean` | **checked**: `WalAbsD.not_tailTorn` deleted (`pendStop_not_tornAt` kept) |
+| 2 | `Inv.lean` | **checked**: `WalsOk.not_tornIn` deleted (its one user, `TailSyncPendE:226`, is step 8) |
+| 3 | `PurgePure`, `PurgeFull` | **checked**, unchanged |
+| 3 | `OpenUnl`, `RzStepPure`, `TailStepPure`, `TailSyncIdle`, `SaveAbs`, `CreateLay`, `CutLay`, `TailSyncWin` | not checked: the check of these (through `lake setup-file`) first failed in `CutSynced.lean:180` (a `CrashTo` producer: `pendStop_nil` → `(pendStop_nil …).toW`, edited, not rechecked); stopped at the context stop |
+| 3 | `CutSynced.lean` | edited (`:180` `.toW`), not checked; other `CrashTo` producers (`TailCrashPend`, `BootStart0`, `Cut`, `CleanupMoved`, `TailSyncPure`) may need the same |
+| 4 | `ReadAllFiles:133`, `ReadAllEnd:334`, `FilesAtRun:158`, `RepairDecode:299` | comments only (`.toT` now resolves to `PendStopW.toT`); not checked |
+| 5 | `TailCrashRep.lean` | edited, not checked: `restEnc_transfer` (new); `pendStop_transfer` → `pendStopW_transfer` (premises `StopAt` + `RestEnc`, post `PendStopW`); `:572` passes `RestEnc`. `CrashStart:121` not touched (expected pass-through) |
+| 6 | `HandlePend.lean`, `RepairTailDefs.lean` | edited, not checked: `TailMetaE`, `TailMetaRP`, `TailMetaRWP` → `PendStopW`; `pendStop_of_vals` → `pendStopW_of_vals` |
+| 8 | `TailSyncLayP.lean` | edited, not checked: the five `hpv` → `PendStopW`, `:171` `pendStopW_congr` |
+| 7, 8-12 | `ZteWalTail` (`:81` `pendStop_of_tailLast` → `PendStopW`, `:423` `pendStopW_of_vals`), `FdatasyncLentE:88`, `TailSyncPendE:212,226`, `TailCrashPend`, `RepairFsync`, `RepairReg`, `Repair:310`, `RepairDecode:252`, every ReadAll/VSE/`Unsaved` user of the `_strong` scaffolds, the specs | **not started**; broken by steps 1-2 (`not_tailTorn` gone: `ReadAllFiles:204`, `ReadAllEnd` `_end_strong`, `Repair:310`) |
+
+Next: finish step 3/5's checks, then 7 → 8 (`tornIn` preservation in `walTailsRes_cutPE` for `p = true`) → 9 (Repair) →
+10 → 11 (VSE) → 12. The `_strong` scaffolds (`ReadAllFiles:192`, `ReadAllEnd:407`, `readFiles_typ(')`) no longer
+compile once `not_tailTorn` is gone: their users are steps 10-11, so the tree does not build until step 11 is done.
