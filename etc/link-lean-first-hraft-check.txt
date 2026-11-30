@@ -184,3 +184,6 @@ NewChecker: Init0
 Checker__End: violated State__GCDue State__GC =HraftCheck.State.gc_within
 Checker__Next: violated State__GCDue State__GC State__Step =HraftCheck.State.gc_within
 Run: NewChecker Checker__Next Checker__End =HraftCheck.State.step_within =HraftCheck.State.gc_within =HraftCheck.State.init0_within
+
+# P4 (track)
+State__Replied: State__clone Event__e Event__kind Event__node State__pos Event__src Event__req AppendFact Bump setDone State__idx Event__peer State__Over Req__term State__SnapReq setPending State__SnapFacts compareAppend
