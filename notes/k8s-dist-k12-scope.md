@@ -1991,3 +1991,31 @@ Commits: `ab58a096ad` (helpers), `5c3243c54c` (main). Checked `lc.sh -a`; tier o
    The bad-boot proofs in `BootBadLinked.lean` show the initialization steps (prometheus rights, registry, `wp_initialize'`).
 2. The Proof `TopLevelRobustness` (`k8s_safe_nocrash_of_bootWF k8sBootNC_holds`), Link/collection/tier/bounds baselines.
 Branch head: `5c3243c54c` + this notes commit.
+
+## K12b-34 (2026-11-30): `k8sBootNC_holds` and `k8s_safe_nocrash` proved (no `sorry`)
+
+- `dist/DispatchLinked.lean` (linking): `wp_WellFormedK`, `wp_AwaitCluster` (etcd-dist's `AwaitCluster` over
+  `newClient`, `WithTimeoutBackground`, `ErrAny`, client `kv.wp_Get`, `Client.wp_Close`, `Sleep`), `wp_Orchestrator :
+  Orchestrator.spec cO` (`MainDeployment`/`MainReady` over `wp_RunStore`, `wp_RunCompactor`), `wp_NodeDeployment :
+  NodeDeployment.spec sN cN` (`NodeMain` over `wp_StoreNode`/`wp_CompactorNode`) (`35ed8a224f`).
+- `dist/BootLinked.lean` (linking): `orchBootK`/`nodeBootK` (`DistBootWpSLT` from `k8s_startG`'s share forms: the
+  boot fixes its `L`, allocates prometheus rights and `regAuth_alloc`; a client machine feeds its `regAuth ∅` to the
+  share's update) (`a784ff4357`); `idx_bigSepL`, `range_bigSepL_idx`; `k8sBootNC_holds : K8sBootNC`: `netProto_alloc`,
+  `k8s_startG` at `localDummy` (`wp_Do` = `remote.Do.wp_proof_svc` over `remote`'s linked `attempt`/`hang`, `wp_StoreCodec`),
+  `Hrb` from `etcdSteps = 2^48`; members by `member_boot_dist` at `.none` (`Hauth` from `cfg.auth = false`) (`c2cbde9c92`).
+- Proof `dist/TopLevelRobustness.lean`: `k8s_safe_nocrash : k8s_robust_nocrash.spec := k8s_safe_nocrash_of_bootWF
+  k8sBootNC_holds`, `#print axioms` (no `sorryAx`; the repository's trust-boundary axioms, list in
+  `/shared/tmp/k12/axioms34.txt`) (`85be590b93`). The Spec statement file is unchanged.
+- Forms decided: `wp_StoreCodec`'s spec binds `[dist.Assumptions] [RemoteGS]` itself: passed as `intro _ _ upd; exact
+  wp_StoreCodec … upd`; the start's section registry `reg₀` is `⟨default⟩` (unread, K12b-32).
+- Checked `lc.sh -a` each file; tier ok. Build of record: fk-lean1 `k12a_2026-11-29-20261130-125619`
+  (`k8s.dist.TopLevelRobustness`, `k8s.all.TopLevelRobustness`; 14019 jobs, exit 0; fk-lean1 free disk 21 GB).
+
+### START HERE (K12b-34 handoff)
+1. Baselines and accounting: `k8s_safe_nocrash` is not under a `Link`/`Results`, so `etc/proof_roots.py` does not see
+   it: add a `Results.lean` (or list it) and `etc/tcb-collections/k8s-dist.txt` (roots `k8s_safe_nocrash`; needs a full
+   `lake build` then `etc/tcb-report.py --collection … --check --update`); `etc/tcb-report.py --check` (no axiom added
+   here); `etc/bounds-check.py --check`; `etc/tier-check.py --check` (ok now).
+2. Review: the K12 statement chain is closed (no hypothesis): `k8s_safe_nocrash` ← `k8sBootNC_holds` + `k8sBootNCBad_holds`.
+3. Full gates (`FKLEAN1_GATES=1`) before the land stop.
+Branch head: `85be590b93` + this notes commit.
