@@ -1925,3 +1925,41 @@ per-process package variable.
 1. Coordinator decides on the `epOf` design (option 1 recommended); it changes `k8s_startG`'s internal statement and the
    boots' (D7) duties, no spec text.
 2. Then resume from `/shared/tmp/k12/Start.lean.wip31`: everything but the `cN`/`epOf` part checks.
+
+## K12b-32 (2026-11-30): `k8s_startG` proved (R3), per-machine compactor registries
+
+Decided by etcd-grove-03 (2026-11-30): option 1 of K12b-31.
+
+### The `reg` check (done first)
+`#check` of the start's terms: `storeUpdLateK`, `storeSvcG`, `sN`, `cO`, `clusterShare`, `nodeShareK`, `seed_alloc`,
+`cmpShares_alloc`, `shist_alloc`, `pfx3_alloc`, `writer_readAu`, `shistOwn` take no `CompactorRegistry`; `cN`, `epOf`, `eps_claim`,
+`storeOrchShare`, `orchShareK`, `node_dist`, `storeContract_alloc` (through `isPkgInit` of `k8s/dist`) and `StoreCodec.spec` do.
+So the registered service is registry-free and the registries need not coincide across machines.
+
+### Committed: `fe2b59be25` (`dist/Start.lean`, replacing `k8s_start`; sorry-free, `lc.sh -a`, tier ok)
+`k8s_startG`: no `regAuth ∅` premise, no `eps_claim` at the start. Forms decided:
+- orchestrator `j`'s share: `∀ L, ⌜tb⌝ → ∀ reg, orchShareK (reg := reg) cO d j` (no registry authority needed: only the
+  orchestrator's own `storeContract`/`isPkgInit` mention `reg`); its boot allocates and keeps its own `regAuth`.
+- client machine `n`'s share: `∀ L, ⌜tb⌝ → ∀ reg, regAuth (reg := reg) ∅ ==∗ nodeShareK sN (cN (reg := reg)) d n`; the
+  update runs `eps_claim` at the machine's `L`/`reg` (chosen over moving `epOf` out of `cN`: `cN`/`CompactorShares` unchanged,
+  and the claim is made where Go makes it, at that process's boot).
+- `wp_StoreCodec` is taken `∀ L reg` (its spec reads `reg`); `wp_Do` is unchanged (it does not).
+- A section `[reg₀ : CompactorRegistry]` stays, only because `Deployment.WellFormed` and `start_pure` take a registry
+  (their sections declare one) without reading it.
+- Lean notes: `epOf`'s registry instance is anonymous: give it by `letI : CompactorRegistry := reg'`; a `letI` inside a
+  statement's iprop needs `;` and an `iprop(…)` body.
+
+Build of record: fk-lean1 `k12a_2026-11-29-20261130-123110` (`k8s.dist.Start`, `k8s.dist.NodeLinked`,
+`k8s.all.TopLevelRobustness`; 13220 jobs, exit 0).
+
+### START HERE (K12b-32 handoff)
+1. D7, `K8sBootNCBad` (`dist/BootSkel.lean`), not started. Model: etcd-dist's `etcd/dist/BootBad.lean` (`serverBadWp`,
+   `clientBadWp`, `nodeBadWp`, `etcdBootNCBad_holds`). Needed: (a) the k8s orchestrator's and node's main return on
+   `¬ d.WellFormed` from nothing (`MainDeployment`'s `WellFormed` check; the boot also allocates its `regAuth`/`reg`, since
+   `k8s/dist`'s `isPkgInit` takes one, and prometheus' registry as etcd's do); (b) the members: when `d.cluster.WellFormed`,
+   etcd-dist's start at `d.cluster` from `badAddrs d` unset and its member boots; else etcd-dist's malformed member boot.
+   Estimate: 1 session.
+2. The boots (`K8sBootNC` from `k8s_startG` + `NodeLinked`/`MainReady`; each boot fixes `L := its local GS`, allocates
+   `regAuth_alloc` and passes the client machines' `regAuth ∅`), `k8sBootNC_holds`: 1-2 sessions.
+3. The Proof `TopLevelRobustness` (`k8s_safe_nocrash_of_boot`), Link/collection/tier/bounds baselines: ~0.5 session.
+Branch head: `fe2b59be25` + this notes commit.
