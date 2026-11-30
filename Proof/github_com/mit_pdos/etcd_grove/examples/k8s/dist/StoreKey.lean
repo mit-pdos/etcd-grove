@@ -322,6 +322,53 @@ theorem storeUpdLate_key (c : StoreCfg GF DObj) (γs γsh : GName) (σ₀ : KVSt
 
 end late
 
+section svcG
+open github_com.mit_pdos.etcd_grove.examples.lib.remote
+variable [GooseExts] [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors}
+
+/-- **The store service, its global part** (K12b-29's E5): `storeSvc`'s bytes and update `upd`, values `True` (a
+service's protocols read its bytes and update only: `svcAddr_storeSvcLate`). What the start registers, with
+`upd := storeUpdLateK kS …`. -/
+def storeSvcG (upd : Input → (SOut → IProp GF) → IProp GF) : RSvc GF Input SOut where
+  ivAt _ _ := iprop(True)
+  ovAt _ _ := iprop(True)
+  ivAt_persistent _ _ := by infer_instance
+  ovAt_persistent _ _ := by infer_instance
+  ovRcv _ _ := iprop(True)
+  ovRcv_persistent _ _ := by infer_instance
+  encIn i := cap63 (inBytes i)
+  encOut o := cap63 o.bytes
+  encIn_len _ := cap63_len _
+  encOut_len _ := cap63_len _
+  unkAns _ _ := False
+  encUnk _ := []
+  encUnk_len _ := by simp
+  upd := upd
+
+end svcG
+
+section svcAddr
+open github_com.mit_pdos.etcd_grove.examples.lib.remote
+open Net
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt idIssueExt] [HasExt netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [reg : EtcdGrove.k8s.CompactorRegistry]
+variable [package_sem : github_com.mit_pdos.etcd_grove.examples.k8s.etcd3.Assumptions]
+
+/-- **The registered store service is the machine's late service**: `svcAddr` at the global part with the key's
+update is the machine's at its configuration `c0` (whose key is `c0.key`). -/
+theorem svcAddr_storeSvcLate [π : NetProtoGS] [ρ : RemoteGS] (c0 : StoreCfg GF DObj) (γs γsh : GName)
+    (σ₀ : KVState) (a : GoString) :
+    svcAddr (Gg := hG.goose_globalGS) (storeSvcG (storeUpdLateK c0.key γs γsh σ₀)) a =
+      svcAddr (Gg := hG.goose_globalGS) (storeSvcLate c0 γs γsh σ₀).toRSvc a := by
+  show _ = svcAddr (Gg := hG.goose_globalGS) (storeSvc (storeUpdLate c0 γs γsh σ₀)).toRSvc a
+  rw [storeUpdLate_key]; rfl
+
+end svcAddr
+
 end k8s_dist
 end EtcdGrove
 end Perennial
