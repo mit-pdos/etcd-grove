@@ -338,6 +338,36 @@ theorem nodes_dist (d : Deployment) (hks : d.storeW.kind = storeKind) (hkc : d.c
       iintro #⟨-, HC⟩
       iapply (hC c) $$ HC
 
+/-- The members' client endpoints are a sublist of the members' addresses. -/
+theorem eps_sublist (ms : List etcd_dist.Member) :
+    (ms.map etcd_dist.Member.client).Sublist (ms.flatMap (fun m => [m.peer, m.client])) := by
+  induction ms with
+  | nil => simp
+  | cons m ms ih => simpa using (ih.cons_cons m.client).cons m.peer
+
+/-- **The start's pure facts of a well-formed deployment** (`sN`'s, `cN`'s, `eps_claim`'s and `clusterStartDC`'s):
+plain endpoints, fewer than `2^32` of them, distinct, and no retention. -/
+theorem start_pure {d : Deployment} (hd : d.WellFormed) :
+    plainEndpoints d.eps ∧ d.eps.length < 2 ^ 32 ∧ d.eps.Nodup ∧ d.cluster.cfg.retention = W64 0 := by
+  refine ⟨eps_plain hd, ?_, ?_, ?_⟩
+  · obtain ⟨-, -, -, hlen, -⟩ := hd.1.members
+    simp only [Deployment.eps, List.length_map]
+    unfold etcd_dist.typed.maxMembers at hlen
+    omega
+  · have h := hd.2.2.2.2.2.2.2.2.2
+    have hm : d.memberAddrs.Nodup := (List.nodup_append.1 (List.nodup_append.1 h).1).1
+    exact (eps_sublist d.cluster.members).nodup hm
+  · have h := hd.2.2.1
+    word
+
+/-- The store's configuration `storeCfgK` is the driver's (`CfgD`). -/
+theorem storeCfgK_cfgD (kc cl : Loc) (K : K8sEtcd GF) (mt lt : Loc) (γh : GName) :
+    CfgD (storeCfgK kc cl K mt lt γh) := ⟨rfl, rfl⟩
+
+/-- A state at revision `1` with one revision of changes is uncompacted. -/
+theorem compacted_boot (σ : KVState) (hc : σ.changes = [[]]) (hr : σ.rev = 1) : σ.compacted = 0 := by
+  unfold KVState.rev at hr; rw [hc] at hr; simp at hr; exact hr
+
 end dist
 
 end k8s_dist
