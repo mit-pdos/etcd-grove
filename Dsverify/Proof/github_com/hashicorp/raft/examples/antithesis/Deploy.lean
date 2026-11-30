@@ -10,8 +10,8 @@ and the machines' vocabulary (`ServerDefs`, `OrchDefs`, `CollDefs`, `DrawDefs`; 
 * **the start's choices** (`antT`): the kit's names `K` (every size's protocol the run's one, `K.γs _ = γg`:
   the configuration fixed, every server a bootstrap voter), the report protocol's context `antAC` (the σ link
   `lkC`), raft's hooks `antHooks` (the tracer's network hooks, **the role mirror** `antMirror` and **the image
-  hooks** `antAr`/`antCl` under `antN`, `ant_imgLaw`'s), each server's report state `antRV` with its role
-  ghost (`antRoleR`); and the rest, which only the tracer's caller laws constrain, **chosen by the laws'
+  hooks** `antAr`/`antCl` under `antN`, `ant_imgLaw`'s), and the rest (each server's report state and role
+  ghost too, after helper rp's role protocol), which only the tracer's caller laws constrain, **chosen by the laws'
   prover** (`LawCh`: the leader facts `LF`, raft's per-request hooks, the wire's annotations, the request in
   flight, the store wrappers' evidence, the link's mask);
 * **the remaining hypothesis** `antSrvLaws.law` (one `Prop`): after the start's names, the laws' prover picks
@@ -68,7 +68,9 @@ attribute [local instance] GooseGlobalGS.gooseInvGS
 
 /-- **What the tracer's caller laws' prover chooses** (`antSrvLaws.law`), after the start's names: the facts
 `LF` raft's election gives the role mirror at `Leader` (`antMirror`), raft's per-request hooks (`req`,
-`flight`, `done`), the wire's annotations `wa`, the tracer's request-in-flight content `flightR`, the store
+`flight`, `done`), the wire's annotations `wa`, the tracer's request-in-flight content `flightR`, each
+server's report state `R` and role last reported `roleR` (helper tp, after helper rp's role protocol: the
+deployment's `antRV`/`antRoleR` and its role invariant `roleSI` are the prover's to set up), the store
 wrappers' evidence `fired` and the σ link's mask (`AntCtx`'s). -/
 structure LawCh (GF : BundledGFunctors) [GooseExts] where
   LF : SID → IProp GF
@@ -77,16 +79,17 @@ structure LawCh (GF : BundledGFunctors) [GooseExts] where
   done : SID → NetMsg → Bool → Nat → IProp GF
   wa : SID → ChanAnn GF
   flightR : SID → Loc → IProp GF
+  /-- each server's report state (the sink's `R`) and its role last reported (`roleMu`'s content) -/
+  R : SID → Nat → IProp GF
+  roleR : SID → GoString → IProp GF
   fired : SID → Write → IProp GF
   linkMask : CoPset
 
-/-- The start's ghost names: raft's protocol `γg`, the report protocol's `γ`, the arm slots `γa`, the roles
-reported `γr`. -/
+/-- The start's ghost names: raft's protocol `γg`, the report protocol's `γ`, the arm slots `γa`. -/
 structure AntNm where
   γg : GNames
   γ : AntNames
   γa : SID → GName
-  γr : SID → GName
 
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt] [go_gctx : GoGlobalContext]
@@ -112,8 +115,14 @@ the hooks, the wire's annotations, each server's report state (`antRV`), role gh
 flight. -/
 abbrev antT (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (ch : LawCh GF)
     (h : N.γg.cfgFixed = true) : SrvT GF :=
-  ⟨K, antAC D N ch h, antHooks N.γ N.γa ch, ch.wa, antRV (antAC D N ch h) N.γa N.γr, antRoleR N.γr,
-    ch.flightR⟩
+  ⟨K, antAC D N ch h, antHooks N.γ N.γa ch, ch.wa, ch.R, ch.roleR, ch.flightR⟩
+
+/-- **Server `i`'s first tracer state, from the prover** (one-shot): from its tracer's halves of the report
+protocol at the draw (its view at `bootV`, its slot idle at `0`, its arm slot empty), the report state at `0`, the
+role `follower` reported, no request in flight. -/
+def chInit (N : AntNm) (ch : LawCh GF) (i : SID) : IProp GF :=
+  iprop(viewH N.γ i (HraftSim.bootV N.γg.g) ∗ slotH N.γ i 0 false ∗ armH N.γa i none -∗
+    ch.R i 0 ∗ ch.roleR i go!"follower" ∗ ch.flightR i null)
 
 /-- **The tracer's caller laws at server `j`** (`srvLaws` but raft's image law, which `ant_imgLaw` proves). -/
 def antRcLaws (T : SrvT GF) (j : w64) : IProp GF :=
@@ -144,8 +153,8 @@ end defs
 
 /-- **The remaining hypothesis** (the tracer's caller laws, helpers rw and rf): at any well-formed
 deployment `D`, kit names `K` (its run's protocol `N.γg`, `RunNames`) and start's names `N`, the laws' prover
-chooses `LawCh` (a fancy update: it may allocate ghost state), with each server's first request-in-flight
-content `flightR i null`, and from the drawn report protocol's invariant and raft's, every server's caller
+chooses `LawCh` (a fancy update: it may allocate ghost state), with each server's first tracer state from its
+halves of the report protocol (`chInit`), and from the drawn report protocol's invariant and raft's, every server's caller
 laws `antRcLaws`. -/
 def antSrvLaws.law : Prop :=
   ∀ {GF : BundledGFunctors} [GooseExts] [GooseSemantics] [GooseInterp] [HasExt netExt]
@@ -154,7 +163,7 @@ def antSrvLaws.law : Prop :=
     [ReceiptBoundLe GF (2 ^ 62)]
     (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunNames D N.γg),
     hraft_ant.wellFormed D → D.kit = K.D → N.γg = K.γs K.D.ns →
-    ⊢ |={⊤}=> ∃ ch : LawCh GF, ([∗list] i ∈ N.γg.srvs, ch.flightR i null) ∗
+    ⊢ |={⊤}=> ∃ ch : LawCh GF, ([∗list] i ∈ N.γg.srvs, chInit N ch i) ∗
       □ (antInv (antAC D N ch h.2.2.2) ∗ gprot.Inv N.γg -∗
         [∗list] j ∈ List.range' 1 K.D.ns, antRcLaws (antT K D N ch h.2.2.2) (W64 ((j : Nat) : Int)))
 
@@ -269,40 +278,23 @@ theorem ant_srvArm (K : HK GF) (D : hraft_ant.Deployment) (hD : hraft_ant.wellFo
   iframe H1 H3 H4 H5 H6 H7 H8 H9 H10 H11 H12
 
 /-- **Server `j`'s piece of the draw** (`srvPiece`), from its package of the drawn protocols (`antSrvPkg`),
-its role ghost (both halves at `follower`), its first request-in-flight content, and the invariants. -/
+the prover's first tracer state (`chInit`), and the invariants. -/
 theorem ant_piece (K : HK GF) (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : AntNm)
     (ch : LawCh GF) (h : RunNames D N.γg) (j : Nat) (hj : 1 ≤ j ∧ j ≤ D.kit.ns) :
     antInv (antAC D N ch h.2.2.2) ∗ gprot.Inv N.γg ∗
-      antSrvPkg (antAC D N ch h.2.2.2) N.γa (sidOf (W64 (j : Int))) ∗
-      (roleG N.γr (sidOf (W64 (j : Int))) follower ∗ roleG N.γr (sidOf (W64 (j : Int))) follower) ∗
-      ch.flightR (sidOf (W64 (j : Int))) null ⊢
+      antSrvPkg (antAC D N ch h.2.2.2) N.γa (sidOf (W64 (j : Int))) ∗ chInit N ch (sidOf (W64 (j : Int))) ⊢
     srvPiece (antT K D N ch h.2.2.2) (W64 (j : Int)) := by
-  iintro ⟨#Hai, #HI, Hpkg, ⟨Hr1, Hr2⟩, Hfl⟩
+  iintro ⟨#Hai, #HI, Hpkg, Hini⟩
   ihave Harm := ant_srvArm K D hD N ch h j hj $$ [Hai HI]
   · iframe Hai HI
-  ihave H0 := receipt_zero' (GF := GF)
   unfold antSrvPkg
   icases Hpkg with ⟨#Hisrv, Hown, Hdur, Htc, Hlc, Hcc, Hq, Hv, Hs, Ha⟩
+  unfold chInit
+  ihave ⟨HR, Hro, Hfl⟩ := Hini $$ [Hv Hs Ha]
+  · iframe Hv Hs Ha
   unfold srvPiece
   dsimp only [antT, antAC, antHooks, SrvT.γ]
-  iframe Hisrv Hown Hdur Htc Hlc Hcc Hq Harm Hfl
-  isplitl [Hv Hs Ha Hr1 H0]
-  · unfold antRV
-    iexists HraftSim.bootV N.γg.g
-    unfold idleTok
-    iframe Hs Hv Ha H0
-    isplitl [Hr1]
-    · iapply (show roleG (GF := GF) N.γr (sidOf (W64 (j : Int))) follower ⊢
-        roleG N.γr (sidOf (W64 (j : Int))) (HraftSim.bootV N.γg.g).role from .rfl) $$ Hr1
-    isplitr; · ipureintro; rfl
-    rw [viewToks_boot]
-    unfold tokSet
-    iintro !> %t %ht
-    simp at ht
-  isplitl [Hr2]
-  · unfold antRoleR
-    iapply (show roleG (GF := GF) N.γr (sidOf (W64 (j : Int))) follower ⊢
-        roleG N.γr (sidOf (W64 (j : Int))) go!"follower" from .rfl) $$ Hr2
+  iframe Hisrv Hown Hdur Htc Hlc Hcc Hq Harm Hfl HR Hro
   unfold antMirror
   isplitr
   · ipureintro; unfold stFollower; word
@@ -341,31 +333,6 @@ theorem sids_range' (n : Nat) (F : SID → IProp GF) :
 theorem sids_range'_of (l : List SID) (n : Nat) (hl : l = sidsUpTo n) (F : SID → IProp GF) :
     ([∗list] i ∈ l, F i) ⊢ [∗list] j ∈ List.range' 1 n, F (sidOf (W64 ((j : Nat) : Int))) := by
   subst hl; exact sids_range' n F
-
-/-- The roles reported, both halves at `follower`, per server. -/
-theorem roleGs_alloc (vs : List SID) (hnd : vs.Nodup) :
-    ⊢ |==> ∃ γr : SID → GName,
-      [∗list] i ∈ vs, (roleG (GF := GF) γr i follower ∗ roleG γr i follower) := by
-  induction vs with
-  | nil =>
-    iexists (fun _ => 0)
-    imodintro
-    iapply (BigSepL.bigSepL_nil (PROP := IProp GF)).2; iempintro
-  | cons j rest ih =>
-    rw [List.nodup_cons] at hnd
-    obtain ⟨hj, hrest⟩ := hnd
-    imod ghostVar_alloc (GF := GF) follower with ⟨%a, Ha⟩
-    imod (ih hrest) with ⟨%N, HN⟩
-    iexists (fun y => if y = j then a else N y)
-    imodintro
-    iapply BigSepL.bigSepL_cons.2
-    isplitl [Ha]
-    · simp only [roleG, ↓reduceIte]
-      iapply (ghostVar_split_half a 1 follower).1 $$ Ha
-    · iapply bigSepL_congr_mem rest (fun i => iprop(roleG (GF := GF) N i follower ∗ roleG N i follower)) _ ?_ $$ HN
-      intro i hi
-      have : i ≠ j := fun h => hj (h ▸ hi)
-      simp only [roleG, if_neg this]
 
 end pieces
 
@@ -450,13 +417,12 @@ theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : 
       opsAuth N.γg ∅ ∗ allocPre N.γg ∗
       antPre N.γ N.γa N.γg.srvs (List.replicate D.kit.ns (W64 0, W64 0)) (init0 (hraft_ant.checkCfg D))
         (HraftSim.bootV N.γg.g) ∗
-      ([∗list] i ∈ N.γg.srvs, (roleG N.γr i follower ∗ roleG N.γr i follower)) ∗
-      ([∗list] i ∈ N.γg.srvs, ch.flightR i null) ∗
+      ([∗list] i ∈ N.γg.srvs, chInit N ch i) ∗
       kitPre g ∗ monoListAuthOwn (A := proto.Entry) fr 1 [] ∗ drawTok (antK D hD N.γg hcp γc g fr W sh) ∗
       ([∗list] j ∈ List.range' 1 D.kit.ns, shareTok (antK D hD N.γg hcp γc g fr W sh) j) ⊢
     |={⊤ \ ↑antDrawN}=> drawnSt (drawPs (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2))
       (drawQ (antT (antK D hD N.γg hcp γc g fr W sh) D N ch h.2.2.2) D) γt (drawKs D.kit.ns) := by
-  iintro ⟨Hlc, Hr, #Hdi, #Hlw, Hops, Hpre, Hant, Hroles, Hfl, Hkp, Hfr, Ht0, Htoks⟩
+  iintro ⟨Hlc, Hr, #Hdi, #Hlw, Hops, Hpre, Hant, Hini, Hkp, Hfr, Ht0, Htoks⟩
   have hns : D.kit.ns ≤ 255 := hD.1.ns_le
   imod ant_draw_deploy (⊤ \ ↑antDrawN) D hD N.γg N.γ N.γa ch.fired ch.linkMask h $$ [Hpre Hr Hant]
     with ⟨#HI, #Hai, HG, Hpkgs⟩
@@ -505,9 +471,7 @@ theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : 
   -- every server's package, by index
   ihave Hpkgs := sids_range'_of N.γg.srvs D.kit.ns h.1
     (fun i => antSrvPkg (antAC D N ch h.2.2.2) N.γa i) $$ Hpkgs
-  ihave Hroles := sids_range'_of N.γg.srvs D.kit.ns h.1
-    (fun i => iprop(roleG (GF := GF) N.γr i follower ∗ roleG N.γr i follower)) $$ Hroles
-  ihave Hfl := sids_range'_of N.γg.srvs D.kit.ns h.1 (fun i => ch.flightR i null) $$ Hfl
+  ihave Hini := sids_range'_of N.γg.srvs D.kit.ns h.1 (fun i => chInit N ch i) $$ Hini
   ihave Hpkgs := BigSepL.bigSepL_mono (fun {_ j} _ => pkg_isSrv (antAC D N ch h.2.2.2) N.γa
     (sidOf (W64 ((j : Nat) : Int)))) $$ Hpkgs
   ihave ⟨#Hsv, Hpkgs⟩ := BigSepL.bigSepL_sep_eqv.1 $$ Hpkgs
@@ -536,13 +500,11 @@ theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : 
     unfold drawQ
     rw [if_pos rfl]
     iexact HG
-  ihave Hall := BigSepL.bigSepL_sep_eqv.2 $$ [Hpkgs Hroles]
-  · iframe Hpkgs Hroles
-  ihave Hall := BigSepL.bigSepL_sep_eqv.2 $$ [Hall Hfl]
-  · iframe Hall Hfl
+  ihave Hall := BigSepL.bigSepL_sep_eqv.2 $$ [Hpkgs Hini]
+  · iframe Hpkgs Hini
   iapply (BigSepL.bigSepL_impl) $$ Hall
   imodintro
-  iintro %k %j %hk ⟨⟨Hp, Hro⟩, Hf⟩
+  iintro %k %j %hk ⟨Hp, Hi⟩
   have hj : 1 ≤ j ∧ j ≤ D.kit.ns := by
     have := List.mem_of_getElem? hk
     simp only [List.mem_range'_1] at this
@@ -551,7 +513,7 @@ theorem ant_drawn (D : hraft_ant.Deployment) (hD : hraft_ant.wellFormed D) (N : 
   unfold drawQ
   rw [if_neg (by omega)]
   iapply ant_piece (antK D hD N.γg hcp γc g fr W sh) D hD N ch h j hj
-  iframe Hai HI Hp Hro Hf
+  iframe Hai HI Hp Hi
 
 /-- Client machine `c`'s share of the start (`antithesis.Client.spec`'s precondition but its packages' facts,
 net/rpc's codec and the deployment's value). -/
@@ -604,7 +566,6 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
   -- the protocols' names, the roles reported
   imod antPre_start (GF := GF) D hD with ⟨%γg, %γ, %γa, %hγ, %hcp, Hops, Hpre, Hant⟩
   have hnd : γg.srvs.Nodup := by rw [hγ.1]; exact sidsUpTo_nodup _ (by omega)
-  imod roleGs_alloc (GF := GF) γg.srvs hnd with ⟨%γr, Hroles⟩
   -- the kit's draw's names, the share tokens, the traced draw's tokens, the rpc world's connections
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := Nat) with ⟨%γc, Hc⟩
   imod mono_list_own_alloc (GF := GF) (A := proto.Entry) [] with ⟨%fr, Hfr, -⟩
@@ -618,26 +579,26 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
   icases BigSepL.bigSepL_cons.1 $$ Hdts with ⟨Hdt0, Hdts⟩
   imod ghost_map_alloc_empty (GF := GF) (K := Nat) (V := net.rpc.RpcConnNames) with ⟨%γw, Hw⟩
   -- the laws' prover's choices
-  imod (HL (antK D hD γg hcp γc g fr ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa, γr⟩ hγ hD
+  imod (HL (antK D hD γg hcp γc g fr ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ hγ hD
     rfl rfl) with ⟨%ch, Hfl, #Hlw0⟩
   have hfx : γg.cfgFixed = true := hγ.2.2.2
   -- the rpc world
   obtain ⟨SS, hSS⟩ : ∃ SS, antSSOf (antT (antK D hD γg hcp γc g fr ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩ sh) D
-      ⟨γg, γ, γa, γr⟩ ch hfx) D = SS := ⟨_, rfl⟩
-  have hss : antSS (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa, γr⟩ ch hfx) :=
+      ⟨γg, γ, γa⟩ ch hfx) D = SS := ⟨_, rfl⟩
+  have hss : antSS (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx) :=
     antSS_of _ _ D hSS.symm rfl (fun _ => rfl) rfl
   have hnotc : D.collector ∉ D.kit.srvA := fun hm => hD.2.2.2 (by
     unfold hraft_dist.Deployment.addrs; exact List.mem_append_left _ (List.mem_append_left _ hm))
-  have hcss : collSS (antProto (antAC D ⟨γg, γ, γa, γr⟩ ch hfx)) ⟨SS, γw, fun _ => [], fun _ => []⟩ D.collector :=
+  have hcss : collSS (antProto (antAC D ⟨γg, γ, γa⟩ ch hfx)) ⟨SS, γw, fun _ => [], fun _ => []⟩ D.collector :=
     collSS_of (antT (antK D hD γg hcp γc g fr ⟨fun _ _ => none, γw, fun _ => [], fun _ => []⟩ sh) D
-      ⟨γg, γ, γa, γr⟩ ch hfx) D ⟨SS, γw, fun _ => [], fun _ => []⟩ hSS.symm hnotc
-  ihave #Hlw : □ (antInv (antAC D ⟨γg, γ, γa, γr⟩ ch hfx) ∗ gprot.Inv γg -∗
+      ⟨γg, γ, γa⟩ ch hfx) D ⟨SS, γw, fun _ => [], fun _ => []⟩ hSS.symm hnotc
+  ihave #Hlw : □ (antInv (antAC D ⟨γg, γ, γa⟩ ch hfx) ∗ gprot.Inv γg -∗
       [∗list] j ∈ List.range' 1 D.kit.ns,
-        antRcLaws (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa, γr⟩ ch hfx)
+        antRcLaws (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx)
           (W64 ((j : Nat) : Int))) $$ [Hlw0]
   · iintro !> Hx
     ihave Hl := Hlw0 $$ Hx
-    iapply (BigSepL.bigSepL_mono (fun {_ j} _ => antRcLaws_W D hD ⟨γg, γ, γa, γr⟩ ch hfx hcp γc g fr _
+    iapply (BigSepL.bigSepL_mono (fun {_ j} _ => antRcLaws_W D hD ⟨γg, γ, γa⟩ ch hfx hcp γc g fr _
       ⟨SS, γw, fun _ => [], fun _ => []⟩ sh (W64 ((j : Nat) : Int)))) $$ Hl
   imod inv_alloc net.rpc.regN' ⊤ (net.rpc.regInv (Gg := hG.goose_globalGS)
       (⟨SS, γw, fun _ => [], fun _ => []⟩ : net.rpc.RpcWorld GF)) $$ [Hw] with #HregW
@@ -684,35 +645,35 @@ theorem hraft_ant_start (HL : antSrvLaws.law) (D : hraft_ant.Deployment) (hD : h
   ihave Hseqs := seqs0_split g D.kit.nc $$ Hseqs
   -- the traced draw's invariant
   imod inv_alloc antDrawN ⊤ iprop((£ 1 ∗ ⧗ 2 -∗ |={⊤ \ ↑antDrawN}=>
-      drawnSt (drawPs (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa, γr⟩ ch hfx))
-        (drawQ (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa, γr⟩ ch hfx) D)
+      drawnSt (drawPs (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx))
+        (drawQ (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx) D)
         γt (drawKs D.kit.ns)) ∨
-      drawnSt (drawPs (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa, γr⟩ ch hfx))
-        (drawQ (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa, γr⟩ ch hfx) D)
+      drawnSt (drawPs (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx))
+        (drawQ (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx) D)
         γt (drawKs D.kit.ns))
-    $$ [Hops Hpre Hant Hroles Hfl Hkp Hfr Ht0 Htoks] with #Hdraw
+    $$ [Hops Hpre Hant Hfl Hkp Hfr Ht0 Htoks] with #Hdraw
   · inext
     ileft
     iintro ⟨Hlc1, Hr⟩
-    iapply (ant_drawn D hD ⟨γg, γ, γa, γr⟩ ch hγ hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh γt)
-    iframe Hlc1 Hr Hdi Hlw Hops Hpre Hant Hroles Hfl Hkp Hfr
+    iapply (ant_drawn D hD ⟨γg, γ, γa⟩ ch hγ hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh γt)
+    iframe Hlc1 Hr Hdi Hlw Hops Hpre Hant Hfl Hkp Hfr
     isplitl [Ht0]; · unfold drawTok; iexact Ht0
     unfold shareTok; iexact Htoks
   ihave #Hdraw' : antDraw (drawPs (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D
-      ⟨γg, γ, γa, γr⟩ ch hfx))
-      (drawQ (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa, γr⟩ ch hfx) D)
+      ⟨γg, γ, γa⟩ ch hfx))
+      (drawQ (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx) D)
       γt (drawKs D.kit.ns) $$ [Hdraw]
   · unfold antDraw; iexact Hdraw
   imodintro
   iexists ρ, antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh, γp,
-    antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa, γr⟩ ch hfx
+    antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx
   isplitr; · ipureintro; exact ⟨rfl, rfl⟩
   -- the orchestrator
   isplitl [Hlib Hunits]
   · unfold orchShare adminShare
     iframe Hra Hrem Hmap Hpend Hlib Hunits
     isplitr; · ipureintro; exact antSS_api _ hss
-    have hm : (iprop(□ drawPs (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa, γr⟩ ch hfx)) : IProp GF) ⊢
+    have hm : (iprop(□ drawPs (antT (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D ⟨γg, γ, γa⟩ ch hfx)) : IProp GF) ⊢
         iprop(chosen γc D.kit.ns ∗ srvsOf (antK D hD γg hcp γc g fr ⟨SS, γw, fun _ => [], fun _ => []⟩ sh) D.kit.ns) := by
       iintro #Hp
       unfold drawPs
