@@ -445,6 +445,14 @@ Lean's three, exactly the kit's allowlisted axioms.
 - Not changed: the dsverify skill's text (`CHALLENGE.md`, "Done" 2, says Lean's three; the challenge's
   CLAUDE.md and statement header give the allowlist; changing the skill would change every export's
   skill hash), kitlibs-check (the non-vacuity instance's axioms are judged as before).
+- **Checked** (VM, 2026-11-30, at 483798cba5): `etc/gates.sh` all passed (tcb 355 axioms / 0 sorries,
+  73 collections match). Exports of craq, epaxos, gryff, swiftpaxos, paxos, vr: each exits 0, leak check
+  ok, the statement builds, the stub builds with only its `sorry`, kitlibs-check refuses only the stub's
+  `sorryAx`; the four kits' `challenge.conf` lists the two axioms. paxos's and vr's statement variant,
+  CLAUDE.md and prompt are byte-identical to `lean`'s. `goal-check.sh` on the craq export: a goal over
+  the two net/http axioms PASSes the axiom step; one with a third axiom FAILs naming it; the stub FAILs
+  on `sorryAx`; on the paxos export the two-axiom goal FAILs (no allowlist). `comparator-check.sh` not
+  run end to end (the lab's comparator tools).
 
 ### Builds and axioms
 
