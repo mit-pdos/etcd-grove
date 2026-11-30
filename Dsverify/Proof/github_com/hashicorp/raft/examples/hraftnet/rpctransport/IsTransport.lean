@@ -175,7 +175,7 @@ theorem Transport_isTransport
       ihave #Hok := errStr_errOk err $$ He
       iapply errOk_ne_nil $$ Hok
   · imodintro
-    iintro %j %args %resp %rq %rp0 %dq %c %tid %Φ - Hargs Hrq Hresp Htok HΦ
+    iintro %j %args %resp %rq %rp0 %dq %c %tid %Φ - Hargs Hrq - - Hresp Htok HΦ
     ihave #Hwr := reqAnn_trivial (GF := GF) j (.tn c)
     iapply wp_TimeoutNow t γ snapP (raftAnn RaftHooks.trivial) i W C (j : GoString) j args resp rq rp0 dq c
       $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]

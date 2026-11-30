@@ -307,10 +307,12 @@ def pvLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
       emitStep tc.sc (evFailV go!"prevote" (nameV j) (pvReqV rq)) r (fun r' => tc.sc.R r')))
 
-/-- An outgoing TimeoutNow's reports (as `aeLaw`; raft asks nothing of the response). -/
+/-- An outgoing TimeoutNow's reports (as `aeLaw`; raft asks nothing of the response); (helper tn) its send with
+raft's premises (its own, to another server, observed as leader). -/
 def tnLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.TimeoutNowRequest) (c : SID) (r : Nat),
-      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ tnReq rq c -∗
+      github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗ tnReq rq c -∗ ⌜c = tc.i ∧ j ≠ tc.i⌝ -∗
+      (∃ T : Nat, tc.rc.hk.elect.led tc.i T) -∗
       emitStep tc.sc (evSendV go!"timeoutnow" (nameV j) {}) r
         (fun r' => iprop(tc.sc.R r' ∗ (wa j).req (.tn c)))) ∗
     (□ ∀ (j : SID) (c : SID),

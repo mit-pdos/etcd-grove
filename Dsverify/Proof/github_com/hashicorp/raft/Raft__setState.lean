@@ -114,7 +114,7 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
   -- the observers (if the role changed), which settle the observation token; then the client takes it back
   wp_if_destruct
   · have hk1 : k ≠ 1 := hk (by assumption)
-    imod Hrl2 $$ %st %k %hk1 Hdue with Hready
+    imod Hrl2 $$ %st %k %hk1 Hdue with ⟨Hready, #Hled⟩
     imod (cellObs_close rc i r st) $$ [Hq Hobm Hready] with Hst
     · iframe; iframe #
     iapply HΦ; iframe; try iframe #
@@ -137,7 +137,7 @@ theorem github_com.hashicorp.raft.Raft.setState.wp_proof
       simp only [interface.mkOk, GoInterface.ok.injEq, GoInterfaceOk.mk.injEq, true_and] at h
       exact (go.intoVal_inj h).symm
     subst hst'
-    imod Hrl2 $$ %st' %k' %hk' Hdue with Hready
+    imod Hrl2 $$ %st' %k' %hk' Hdue with ⟨Hready, #Hled⟩
     imod (cellObs_close rc i r st') $$ [Hq Hobm Hready] with Hst
     · iframe; iframe #
     iapply HΦ; iframe; try iframe #

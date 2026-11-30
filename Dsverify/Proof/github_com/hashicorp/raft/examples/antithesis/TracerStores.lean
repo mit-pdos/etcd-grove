@@ -513,9 +513,9 @@ structure SlHyp (ac : AntCtx GF) (γa γr : SID → GName) (γo : GName) (γd : 
   hik : ac.ids[k]? = some i
   hk : k + 1 < 2 ^ 64
   hsc : tc.sc = antSCV ac γa γr k i
-  hrR : tc.roleR = antRoleR γr γo i
+  hrR : tc.roleR = antRoleR ac.γ γr γo i
   /-- (helper lcd) raft's election hooks are the deployment's at `i`'s names -/
-  hel : ElAt tc.rc i γd
+  hel : ElAt tc.rc i ac.γ γd
   /-- (helper lcd) the run's configuration is fixed -/
   hfx : ac.γg.cfgFixed = true
   hi : tc.i = i

@@ -131,6 +131,12 @@ structure ElectHooks (GF : BundledGFunctors) where
   ran : SID → Nat → IProp GF := fun _ _ => iprop(True)
   ran_pers : ∀ j T, Persistent (ran j T) := by intros; infer_instance
   ran_tl : ∀ j T, Timeless (ran j T) := by intros; infer_instance
+  /-- (#68 H2b, helper tn) `led j T` (persistent; `True` by default): **`j` was observed as the leader** (of the
+  term `T`, the client's choice): the client gives it back with the observation of `j`'s change to `Leader`
+  (`core.roleLaw`'s second part), `setState` returns it, the main goroutine keeps it while leader (`core.mainOwn`),
+  and the leader loop hands it to its transfers' `TimeoutNow` (`isTransport`'s premise). -/
+  led : SID → Nat → IProp GF := fun _ _ => iprop(True)
+  led_pers : ∀ j T, Persistent (led j T) := by intros; infer_instance
 
 /-- **The commit hooks** (R4): `boot c`, a commit index `c` restored at boot (`RestoreCommittedLogs` on:
 `NewRaft`'s caller gives every `boot c` then; a client with the option off may take `False`). Persistent;
@@ -200,6 +206,9 @@ instance NetHooks.resp_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) (ok :
 
 instance ElectHooks.ran_persistent (h : ElectHooks GF) (j : SID) (T : Nat) : Persistent (h.ran j T) :=
   h.ran_pers j T
+
+instance ElectHooks.led_persistent (h : ElectHooks GF) (j : SID) (T : Nat) : Persistent (h.led j T) :=
+  h.led_pers j T
 
 instance ElectHooks.ran_timeless (h : ElectHooks GF) (j : SID) (T : Nat) : Timeless (h.ran j T) :=
   h.ran_tl j T

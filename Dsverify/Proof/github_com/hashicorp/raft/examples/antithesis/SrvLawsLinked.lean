@@ -24,7 +24,8 @@ the rest an explicit bundle `antOpenLaws`:
   `ant_srvLaws`), the arm (`ant_srvArm`);
 * **open** (`AntOpenAt`, one field per law, each stated in the form its prover discharges, at the concrete
   choices, per server and raft context, from the deployment's persistent context `antLawCtx`): (helper lcd:
-  `LeadAcc` is proved, `ant_leadObs`/`ant_leadSync`) the hypothesis `TnSendH` (helper rl; `RvSendH`, `PvSendH` replaced by raft's transport premises, helpers ev, la),
+  `LeadAcc` is proved, `ant_leadObs`/`ant_leadSync`; helper tn: `TnSendH` replaced by raft's `TimeoutNow` premises,
+  the leader's `led`, as `RvSendH`, `PvSendH` by raft's transport premises, helpers ev, la)
   `AeSendH` (helper ae: `aeLaw` is
   `ant_aeLaw` over it), `rxLaws`, `AppFolH` (helper fa: `applyLaw` is `ant_applyLaw` over it; was helper
   ap), `bootLaw` (at the readiness token), and the store laws `stWriteLaw`/`logWriteLaw`/`logDelLaw` (helper rp's
@@ -93,7 +94,7 @@ def antRcInit (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GNa
 def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γr γo : SID → GName) (γd : SID → RoleD)
     (γt : SID → GName) :
     LawCh GF where
-  elect := antElect γd
+  elect := antElect N.γ γd
   req := fun _ _ => iprop(True)
   flight := fun _ _ => iprop(True)
   done := fun _ _ _ _ _ => iprop(True)
@@ -101,7 +102,7 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   flightR := fun _ _ => iprop(True)
   cellR := fun _ => iprop(True)
   R := antRV (antACc D N h) N.γa γr
-  roleR := fun i => antRoleR γr (γo i) i
+  roleR := fun i => antRoleR N.γ γr (γo i) i
   fired := fun _ _ => iprop(True)
   linkMask := ↑gprotN
   ext := iprop(True)
@@ -130,10 +131,6 @@ variable [hRB : ReceiptBoundLe GF (2 ^ 62)]
 
 /-- **The open laws at server `k + 1` and raft context `rc`** (one field per law, each in the form its prover
 discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context, `ctx` the context `antLawCtx`):
-* `tnSend`: helper sr's hypothesis `TnSendH` (`RvRetH` proved, `antRvRetH`; helper la: `PvSendH` replaced by
-  raft's transport premise `pvOwn`, with the step's `rc.pvd = !preVote`; helper ev: `RvSendH` replaced by raft's
-  transport premises, the election's term and vote tokens, `hk.net.term`/`hk.net.vote`, which raft gets back from
-  its term write's window, `winPost`) (raft's transport exports, helper rl);
 * `aeSend`: helper ae's `AeSendH` (`aeLaw` is `ant_aeLaw` over it: the tracer's leadership and term tokens for a
   request raft sends; "Helper ae");
 * `aeFol`: helper mx's `AeFolH`, narrowed by helper fo (a follower commit index such a request carries, learnt from a
@@ -150,8 +147,6 @@ discharges; `T` the concrete choices, `i` the server, `tc` its tracer's context,
   windows). -/
 structure AntOpenAt (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
     (γr γo : SID → GName) (γd : SID → RoleD) (γt : SID → GName) (k : Nat) (rc : RCtx GF) : Prop where
-  tnSend : antLawCtx (antTc K D N h γr γo γd γt) γr γo γd γt rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
-    TnSendH (antTc K D N h γr γo γd γt).ac (sidOf (W64 ((k + 1 : Nat) : Int)))
   aeSend : antLawCtx (antTc K D N h γr γo γd γt) γr γo γd γt rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
     AeSendH (antTc K D N h γr γo γd γt).ac rc (sidOf (W64 ((k + 1 : Nat) : Int)))
   aeFol : antLawCtx (antTc K D N h γr γo γd γt) γr γo γd γt rc (sidOf (W64 ((k + 1 : Nat) : Int))) ⊢
@@ -287,7 +282,8 @@ theorem ant_chInit (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = 
   · unfold antRoleR roleQ
     unfold follower at *
     isplitl [Hq1]; · iexact Hq1
-    iexists _, _; iexact Ho1
+    isplitl [Ho1]; · iexists _, _; iexact Ho1
+    unfold ldIf; ileft; ipureintro; decide
   isplitr; · itrivial
   isplitl [Hq2 Ho2 Hd Hm1 Hp1 Hsy Hbt Ht]
   · unfold antRcInit antRcInit0 roleQ
@@ -358,7 +354,7 @@ theorem antSlHyp (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : RunName
   hk := hk64
   hsc := rfl
   hrR := rfl
-  hel := elAt_of rc _ γd (by rw [hhk]; rfl)
+  hel := elAt_of rc _ N.γ γd (by rw [hhk]; rfl)
   hfx := h.2.2.2
   hi := rfl
   hγ := rfl
@@ -425,8 +421,8 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     isplitr; · iexact Hcr
     iexact Hdi
   imodintro
-  have hel : ElAt rc (sidOf (W64 ((k + 1 : Nat) : Int))) (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) :=
-    elAt_of rc _ γd (by rw [hhk]; rfl)
+  have hel : ElAt rc (sidOf (W64 ((k + 1 : Nat) : Int))) N.γ (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) :=
+    elAt_of rc _ N.γ γd (by rw [hhk]; rfl)
   have hresp : (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc).rc.hk.net.resp =
       fun j m ok _ => respTok (antTc K D N h.2.2.2 γr γo γd γt).ac.γ j m ok := by
     show rc.hk.net.resp = _; rw [hhk]; rfl
@@ -441,7 +437,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   · ipureintro
     exact antCh_respLaw rc _ (by rw [hhk]; rfl) _
   isplitr
-  · iapply ant_roleLaw N.γg γr (γo (sidOf (W64 ((k + 1 : Nat) : Int)))) (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc _
+  · iapply ant_roleLaw N.γg N.γ γr (γo (sidOf (W64 ((k + 1 : Nat) : Int)))) (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) rc _
       hel
     iexact Hsi
   ihave #Hsync := ant_syncLaw _ sim_sync hL gprotN_antN N.γa γr rfl h.2.2.2 (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
@@ -461,7 +457,6 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
         (antCh D N h.2.2.2 γr γo γd γt).chan (antCh D N h.2.2.2 γr γo γd γt).tie).net := by
     show rc.hk.net = _
     rw [hhk]; rfl
-  ihave #Hts := O.tnSend $$ Hctx
   ihave #Hrv := ant_rvLaw _ hL gprotN_antN N.γa γr k _ hik hk64 hsz
     (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl _ _ _ hnet rfl $$ [Hai HI Hrd]
   · isplitr; · iexact Hai
@@ -473,11 +468,10 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     isplitr; · iexact HI
     iexact Hrd
   ihave #Htn := ant_tnLaw _ hL gprotN_antN N.γa γr k _ hik hk64 hsz
-    (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl $$ [Hai HI Hrd Hts]
+    (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl (fun T => hel.led T) $$ [Hai HI Hrd]
   · isplitr; · iexact Hai
     isplitr; · iexact HI
-    isplitr; · iexact Hrd
-    iexact Hts
+    iexact Hrd
   ihave #Has := O.aeSend $$ Hctx
   have hns : (tcOf (antTc K D N h.2.2.2 γr γo γd γt) (W64 ((k + 1 : Nat) : Int)) rc).rc.hk.noSnap = true := by
     show rc.hk.noSnap = _

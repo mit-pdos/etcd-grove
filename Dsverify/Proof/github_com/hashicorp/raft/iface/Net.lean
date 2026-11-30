@@ -821,7 +821,9 @@ wrapper that reports the peer by its ID reports a server; (#68 H2b, helper la) a
 pre-vote enabled (`pvd`, the server's `rc.pvd`, false), its fields below `2^63` (`pvOwn`). (#68 H2b, helper ae) An `AppendEntries` request is
 the sender's own, to another server, the sender the leader of its term (`⌜snd = i ∧ j ≠ i⌝ ∗ leaderIs γ T i`), and
 its commit index has the sender's provenance `lciP T` (raft's: `cidxProvLe γ rc i T`, the `commitIndex` cell's, read by
-`setupAppendEntries`, a leader commit's term at most `T`, helper mx; a heartbeat's is `0`): the sender's premise, which a tracing transport reports with. -/
+`setupAppendEntries`, a leader commit's term at most `T`, helper mx; a heartbeat's is `0`): the sender's premise, which a tracing transport reports with.
+(#68 H2b, helper tn) A `TimeoutNow` request is the sender's own, to another server, the sender observed as leader
+(`hk.elect.led`, of some term: the leader loop's, `core.mainOwn`). -/
 def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : Nat → List w8 → IProp GF)
     (i : SID) (rpcCh : Loc) (pvd : Bool) (lciP : Nat → Nat → IProp GF) : IProp GF :=
   iprop(
@@ -893,7 +895,8 @@ def isTransport (x : GoInterfaceOk) (γ : GNames) (hk : RaftHooks GF) (snapP : N
           (Val #(j : GoString))) (Val #args)) (Val #resp)) (Val #(GoInterface.ok data))) {{ Φ }}) ∗
     □ (∀ (j : SID) (args resp : Loc) (rq : TimeoutNowRequest)
           (rp0 : TimeoutNowResponse) (dq : DFrac) (c : SID) (tid : Nat) (Φ : val → IProp GF),
-        isSrv γ j -∗ args ↦{dq} rq -∗ tnReq rq c -∗ resp ↦ rp0 -∗ rtok tid -∗
+        isSrv γ j -∗ args ↦{dq} rq -∗ tnReq rq c -∗ ⌜c = i ∧ j ≠ i⌝ -∗ (∃ T : Nat, hk.elect.led i T) -∗
+        resp ↦ rp0 -∗ rtok tid -∗
         (∀ err : GoInterface, args ↦{dq} rq -∗ rtok tid -∗
           ((⌜err = interface.nil⌝ ∗ ∃ rp : TimeoutNowResponse, resp ↦ rp) ∨
            (errOk err ∗ ⌜errNoFmt (GF := GF) err⌝ ∗ ∃ rp : TimeoutNowResponse, resp ↦ rp)) -∗ Φ #err) -∗

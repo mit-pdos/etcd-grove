@@ -294,7 +294,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
       github_com.hashicorp.raft.Raft.appendConfigurationEntry.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.leaderLoop.spec (GF := GF) (hG := hG) :=
   fun r γ rc i s tid => by
-  wp_start as ⟨#Hr, Hm, Hl, Htok, ⟨%n0v, #Hn0v, %Hn0vl⟩⟩
+  wp_start as ⟨#Hr, Hm, Hl, Htok, ⟨%n0v, #Hn0v, %Hn0vl⟩, #Hled⟩
   ihave ⟨#HInv, #Hvoter⟩ := isRaft_proto r γ rc i $$ Hr
   ihave ⟨%eNL, #HeNL⟩ := isRaftErr_of_init (GF := GF) RaftErr.notLeader $$ Hpkg
   ihave #HgNL0 := isRaftErr_global RaftErr.notLeader eNL $$ HeNL
@@ -642,7 +642,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
               · inext
                 iintro %t Htk
                 wp_apply (wp_leadershipTransfer r γ rc i s.term j st stc dch γst γd iprop(True) t)
-                  $$ [$Hr $Hsh $HstU $Hdb $Htk] as Htk
+                  $$ [$Hr $Hsh $HstU $Hdb $Htk $Hled] as Htk
                 iframe; ipureintro; simp
               inext
               wp_auto
@@ -709,7 +709,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
             · inext
               iintro %t Htk
               wp_apply (wp_leadershipTransfer r γ rc i s.term j st stc dch γst γd iprop(True) t)
-                $$ [$Hr $Hsh $HstU $Hdb $Htk] as Htk
+                $$ [$Hr $Hsh $HstU $Hdb $Htk $Hled] as Htk
               iframe; ipureintro; simp
             inext
             wp_auto
