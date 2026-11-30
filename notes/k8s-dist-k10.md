@@ -1727,3 +1727,31 @@ axiom, `sorry` or trusted text changed.
 - `srvOk := srvAnsOk c g0`: `srvAnsOk_of_serve c g0 x oc o y rfl` turns the post's conjuncts (with `rawCompOk x
   y.Raw' o.Compacted`) into `srvAnsOk c g0 x oc o`; `factsOf x o := ∃ oc, srvAnsOk c g0 x oc o` and `Hunk` from
   `srvAnsOk_unk` (`dist/StoreDo.lean` ~261-380, as K10-29 set up).
+
+## K10-42 (2026-11-30): `IsResourceExpired` translated; its proof stopped (hard stop: `ReasonForError`)
+
+**Commit** `a3583caa53`: `Code/k8s_io/apimachinery/pkg/api/errors.toml`'s `translate` gains `"IsResourceExpired"`;
+`etc/goose.py --project k8s-apiserver --perennial /shared/perennial-f5be43244` regenerated `errors.lean` with
+`IsResourceExpired.impl` and its `Assumptions` unfold field, nothing else; `--check --project k8s-apiserver` passes.
+
+**Stop.** The body is `return ReasonForError(err) == metav1.StatusReasonExpired` (`errors.go:588-590`), not a
+`reasonAndCodeForError` call as `IsTimeout`'s is, and `ReasonForError` (`errors.go:810-815`: the `APIStatus` assertion
+or `errors.As`, then `status.Status().Reason`, else `""`) is names-only. Proving `IsResourceExpired.spec` without an
+axiom or a new named hypothesis needs `"ReasonForError"` in the `translate` list too: a translation diff beyond the
+brief's (`IsResourceExpired` only), so a hard stop. Measured (not committed): adding it gives `ReasonForError.impl`
+(the same shape as `reasonAndCodeForError.impl`, one result) and its unfold field, nothing else
+(`/shared/tmp/k10/reasonforerror.diff`).
+
+### Handoff K10-42 (START HERE)
+
+1. Branch `k12a/2026-11-29` at `a3583caa53` + these notes. Lean not merged.
+2. On approval of `ReasonForError`'s translation: add it to `errors.toml` (after `"IsResourceExpired"`), regenerate
+   as above, `--check`. Then a `Spec/.../ReasonForError.lean` (as `reasonAndCodeForError.spec`, the reason only:
+   `□ ∀ w, apiErrAt err w -∗ ⌜r = match w with | .status st _ => st.Reason' | .plain => go!""⌝`, precondition
+   `err = nil ∨ apiErrOk err`, the form `IsResourceExpired.spec` has) and its proof copying
+   `Proof/.../errors/reasonAndCodeForError.lean`'s; `IsResourceExpired.wp_proof` over it (as `IsTimeout`'s first arm);
+   check how `reasonAndCodeForError.spec` handles `err = nil` (`IsResourceExpired.spec` allows it).
+3. Link: `k8s.etcd3`/`cache`/`dist` Links (`etc/gen-link.py`, list `etc/link-lean-first-k8scache.txt` line
+   `errors_IsResourceExpired: ?` → its callees) so the cache Link's `h_errors_IsResourceExpired` goes too; then
+   `wp_compacted` in `dist/RunStoreLinked.lean` takes `apierrors.wp_IsResourceExpired` instead of the hypothesis.
+   No axiom is removed (it was a hypothesis), so no TCB baseline change is expected; `etc/tcb-report.py --check` anyway.
