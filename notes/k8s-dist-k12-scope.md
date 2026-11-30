@@ -1172,3 +1172,34 @@ StoreNode one is re-linked unchanged (its hypotheses do not mention `sN`).
    `storeDoOk_of_Do`'s service). Then do L1 (≈1 session).
 2. Build `NodeLinked.lean` from the inventory above (≈0.3 session; builds `k8s.all.TopLevelRobustness` as the record).
 3. S8: `kInvD_alloc`, `k8s_start` (D6), `BootBad` branch (D7), the boots, `k8sBootNC_holds`, `k8s_safe_nocrash`.
+
+## K12b-15 (2026-11-30): D1 L1 done; `NodeLinked`
+
+**L1, not L2**: `Do.spec_svc`'s `Fu` (the unknown arm's facts) is a free argument, used only as the slot update's `Φ`
+(`□ S.upd i Fu` for a read, `S.upd i Fu` in the unknown arm), so the dialer passes the facts at the `v` it chose; no
+agreement between dialer and server is needed, and no once-cell.
+- `StoreNodeShares.lean`: `StoreLate {γ γl γp g0}`, `lateOk c0 γs γsh σ₀ v` (`kInvD`, `pendCtxD`, `rv ≤ hist`;
+  persistent), `storeUpdLate c0 γs γsh σ₀ x Φ := ∃ v, □ lateOk … v ∗ storeUpdD v.γ v.γl v.γp v.g0 (∃ oc, srvAnsOk c0
+  v.g0 …) (storeInOk c0 v.g0) (srvAnsOk c0 v.g0) x Φ`, `storeSvcLate := storeSvc (storeUpdLate …)`;
+  `storeDoOk_of_DoLate`, `storeDoOk_of_StoreCodecLate` (the start's wand uses the latter: `lateOk` of its `v` gives
+  `storeDoOk c0 v.g0 (pendDLib v.γl v.g0) pendDE addrsL cd`). `sN` lost `γ γl γp g0`, `kInvD` and the `rv` conjunct;
+  serves `svcAddr (storeSvcLate c0 γs γsh σ₀)` (`storeSvcAt` removed).
+- `StoreDoOk.lean`: `upd_choice_mono`, `storeDoOk_of_Do_upd` (any `upd` that `storeUpdD` entails, persistently);
+  `storeDoOk_of_Do` is now its instance (same statement).
+- `StoreNode.wp_proof`: `HsOkL : □ ∀ v, lateOk … v -∗ serveOk v.γ sp (cfgWith c0 …) v.g0` before the loop (from
+  `Serve.spec`); in the far op the request's `v` is opened and `storeServe_op` applied at it (unchanged lemma).
+- Exported text: the files of `storeDoOk` (`RunStoreDefs`), `RunStore.spec`, `Serve.spec` (k8s etcd3), `StoreNode.spec`
+  and every top-level statement are untouched (`git diff cd1cc729ea --stat`: StoreDoOk, StoreNode, StoreNodeShares,
+  NodeLinked and notes only).
+- `NodeLinked.lean` (linking): the inventory's six results, closed (no hypothesis; section variables are the
+  packages' `Assumptions`, `[NaInvG GF]`, `[HasExt reflectExt]`). `tier-check --check` ok.
+- Commits `b56206be32` (L1), `6a9a0bc4f8` (NodeLinked). Build of record (fk-lean1): NodeLinked, StoreNode,
+  RunStoreLinked, StoreDoOk, `k8s.all.TopLevelRobustness`: 13194 jobs, exit 0.
+
+### START HERE (K12b-15 handoff)
+
+S8, from D4-D7 above, with L1's names: the start's wand chooses `v := ⟨γ, γl, γp, seedSharedL r1 r2⟩` after
+`kInvD_alloc` (to write) and `pendD_alloc`, and gets `storeDoOk` by `storeDoOk_of_StoreCodecLate` at
+`storeSvcLate (storeCfgK kc0 cl0 K0 mt0 lt0 γh) γs γsh σ₀`; `sN`'s witnesses are start-time only (`π ρS Γ`, the
+`c0` parameters, `γh γs γsh σ₀ l0`). Then `k8s_start` (D6), the `BootBad` branch (D7), the boots over `NodeLinked`'s
+results, `k8sBootNC_holds`, `k8s_safe_nocrash`.
