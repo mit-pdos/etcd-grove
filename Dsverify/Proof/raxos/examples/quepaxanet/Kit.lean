@@ -180,10 +180,7 @@ end shares
 
 /-! ## The deployment -/
 
-/-- The client machines' request addresses (`ClientAddrs()`), for the orchestrator's calls. -/
-def clientAddrs : List GoString :=
-  [go!"127.0.0.1:7661", go!"127.0.0.1:7662", go!"127.0.0.1:7663", go!"127.0.0.1:7664",
-    go!"127.0.0.1:7665", go!"127.0.0.1:7666"]
+/- `clientAddrs` is in `Addrs.lean`. -/
 
 /-! ## The specs -/
 
