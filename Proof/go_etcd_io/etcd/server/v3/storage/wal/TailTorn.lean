@@ -1,0 +1,173 @@
+/- Lean-first (no Rocq counterpart).
+
+# A torn `Type` byte: the pure facts (W1T, stage 0; `notes/axiom-review/w1-typebytes-design.md`)
+
+Pure. When W1 stops claiming a frame's bytes 8-9 (the record's `Type` field), a crash may leave a frame
+whose type byte (byte 9) came back zero, with its CRC and `Data` intact: the reader accepts it as a record
+of type 0 (`StopAt`). This file states that case on the last segment (`TailTorn`), splits the torn-`Save`
+tail into it or today's "pending run, then nothing" (`pendStopT_dichotomy`), and shows `ReadAll`'s fold
+fails on any record list holding a type-0 record (`readAllFoldP_typ0`).
+
+`PendStopT` is `PendStop`'s weakened form (its last conjunct `StopAt`, item 1 of `w1-restate.md` §25);
+until stage 2 makes it `PendStop` itself, `PendStop.toT` and `pendStop_not_tornAt` relate the two, and
+under today's invariant no layout is torn (`WalAbsD.not_tailTorn`).
+
+Why the last segment's tail is the only place to look (design Q5): every segment but the last holds
+exactly its stream, durable (`WalAbsD.intact`, all synced: `lastSynced`); the last one's bytes below `z0`
+are its stream (`TailLast`/`WinLast`: `S.take z0 = old.take z0`); and every record of the history has one
+of the six types (`typOk_recsOfSegs`, so `histRec_typ_ne_zero`). A frame of the history that survived a
+crash unsynced has its intended type too: accepted with a nonzero type, byte 8 is the tag (zero is
+refused, `dec_zero`) and byte 9 is not zero (`dec_typ0`); so a torn type is never inside the history's
+frames, only after them, at or past `z0`.
+-/
+module
+
+public import Proof.go_etcd_io.etcd.server.v3.storage.wal.Abs
+public import Proof.go_etcd_io.etcd.server.v3.storage.WalEncFoldPend
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+namespace EtcdGrove
+namespace WalFs
+
+open Iris Fs WalEnc
+
+section torn
+variable [GooseExts]
+
+/-- **`PendStop` with a torn tail allowed** (`StopAt` for its last conjunct): a run of entry records at
+`off`, then nothing, or a record of type 0. -/
+def PendStopT (C : WalCodec) (Mr : WalMarshal) (img : List w8) (off : Nat) (c : w32) : Prop :=
+  ∃ es : List EntryM, RecsFit C (chainRecs C c (pendDs Mr es)) ∧
+    recFrames C (chainRecs C c (pendDs Mr es)) <+: img.drop off ∧
+    StopAt C true img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+      (crcAfter C c (pendDs Mr es))
+
+theorem PendStop.toT {C : WalCodec} {Mr : WalMarshal} {img : List w8} {off : Nat} {c : w32}
+    (h : PendStop C Mr img off c) : PendStopT C Mr img off c := by
+  obtain ⟨es, hf, hp, hs⟩ := h
+  exact ⟨es, hf, hp, StopAt.of_ne hs⟩
+
+/-- **The reader from `off` at chain value `c` accepts a record of type 0.** -/
+def TornAt (C : WalCodec) (img : List w8) (off : Nat) (c : w32) : Prop :=
+  ∃ y ∈ (walDecodeFrom C true img off c).recs, y.typ = 0#64
+
+/-- **The last segment's tail meets a `Type`-0 record** (the crash tore a frame's `Type` byte to 0):
+nothing appended this generation, and the reader of the last file, after the history's frames (at the
+chain's CRC), accepts a record of type 0 (after the torn `Save`'s pending entry records, `PendStopT`).
+Everything it reads is fixed for the generation until it writes the last segment. -/
+def TailTorn (C : WalCodec) (Mr : WalMarshal) (d : WalDur) (lay : WalLay) : Prop :=
+  lay.z0 = (segStream C Mr d lay.cuts lay.cuts.length).length ∧
+  TornAt C lay.old lay.z0 (chainEnd C 0#32 (recsOfSegs C Mr d.metadata (segsOf (histM d) lay.cuts)))
+
+theorem pendDs_chainOk {C : WalCodec} (hC : C.Ok) (Mr : WalMarshal) (c : w32) (es : List EntryM) :
+    ChainOk C c (chainRecs C c (pendDs Mr es)) :=
+  chainOk_chainRecs hC _ _ (by intro q hq h; simp [pendDs] at hq; obtain ⟨e, -, rfl⟩ := hq; cases h)
+
+/-- **The reader on a pending run's frames returns the run, then what it reads after them.** -/
+theorem walDecodeFrom_pend {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : List w8} {off : Nat}
+    {c : w32} {es : List EntryM} (hfit : RecsFit C (chainRecs C c (pendDs Mr es)))
+    {rest : List w8} (hrest : img.drop off = recFrames C (chainRecs C c (pendDs Mr es)) ++ rest) :
+    (walDecodeFrom C true img off c).recs = chainRecs C c (pendDs Mr es) ++
+      (walDecodeFrom C true img (off + (recFrames C (chainRecs C c (pendDs Mr es))).length)
+        (crcAfter C c (pendDs Mr es))).recs := by
+  rw [walDecodeFrom_frames hC _ hfit (pendDs_chainOk hC Mr c es) hrest]
+  simp only [chainEnd_chainRecs]
+
+/-- **The dichotomy**: a torn-`Save` tail is torn (a type-0 record accepted) or today's
+(`PendStop`: the pending run, then nothing). -/
+theorem pendStopT_dichotomy {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : List w8} {off : Nat}
+    {c : w32} (h : PendStopT C Mr img off c) : TornAt C img off c ∨ PendStop C Mr img off c := by
+  obtain ⟨es, hfit, ⟨rest, hrest⟩, hstop⟩ := h
+  by_cases ha : ∃ r len c', decStep C true img
+      (off + (recFrames C (chainRecs C c (pendDs Mr es))).length) (crcAfter C c (pendDs Mr es)) =
+      .accept r len c'
+  · left
+    obtain ⟨r, len, c', ha⟩ := ha
+    refine ⟨r, ?_, hstop r len c' ha⟩
+    rw [walDecodeFrom_pend hC hfit hrest.symm, walDecodeFrom_unfold, ha]
+    simp
+  · right
+    exact ⟨es, hfit, ⟨rest, hrest⟩, fun r len c' h => ha ⟨r, len, c', h⟩⟩
+
+/-- **Today's tail is not torn**: after the pending run the reader accepts nothing, and the run's
+records are entries. -/
+theorem pendStop_not_tornAt {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {img : List w8} {off : Nat}
+    {c : w32} (h : PendStop C Mr img off c) : ¬ TornAt C img off c := by
+  obtain ⟨es, hfit, ⟨rest, hrest⟩, hstop⟩ := h
+  rintro ⟨y, hy, h0⟩
+  rw [walDecodeFrom_pend hC hfit hrest.symm, walDecodeFrom_unfold] at hy
+  have hstop' := hstop
+  split at hy
+  · simp only [List.append_nil] at hy
+    have ht := typOk_chainRecs C c (pendDs Mr es) (dsTyp_pendDs Mr es) y hy
+    simp only [TypOk, h0] at ht
+    simp at ht
+  · rename_i r len c' heq
+    exact absurd heq (hstop' r len c')
+
+/-- **Under today's invariant no layout is torn** (`tailStop`'s `PendStop`). -/
+theorem WalAbsD.not_tailTorn {C : WalCodec} (hC : C.Ok) {Mr : WalMarshal} {d : WalDur} {lay : WalLay}
+    {ents : Ents} (h : WalAbsD C Mr d lay ents) : ¬ TailTorn C Mr d lay :=
+  fun ⟨hz, ht⟩ => pendStop_not_tornAt hC (h.tailStop hz) ht
+
+/-- **No record of the history has type 0** (design Q5: a torn type is never among the history's
+frames). -/
+theorem histRec_typ_ne_zero (C : WalCodec) (Mr : WalMarshal) (md : List w8) (Ss : List WalHist) :
+    ∀ r ∈ recsOfSegs C Mr md Ss, r.typ ≠ 0#64 := by
+  intro r hr h0
+  have ht := typOk_recsOfSegs C Mr md Ss r hr
+  simp only [TypOk, h0] at ht
+  simp at ht
+
+/-- A monadic fold over `Except` that meets an element on which every step fails fails. -/
+theorem foldlM_except_error {α β ε : Type _} (f : β → α → Except ε β) (P : α → Prop)
+    (hP : ∀ b a, P a → ∃ e, f b a = .error e) :
+    ∀ (l : List α) (b : β), (∃ a ∈ l, P a) → ∃ e, l.foldlM f b = .error e := by
+  intro l
+  induction l with
+  | nil => intro b ⟨a, ha, _⟩; cases ha
+  | cons a l ih =>
+    intro b ⟨x, hx, hPx⟩
+    simp only [List.foldlM_cons]
+    rcases List.mem_cons.mp hx with rfl | hx
+    · obtain ⟨e, he⟩ := hP b x hPx
+      exact ⟨e, by rw [he]; rfl⟩
+    · cases hf : f b a with
+      | error e => exact ⟨e, rfl⟩
+      | ok b' => exact ih b' ⟨x, hx, hPx⟩
+
+/-- `ReadAll`'s step fails on a record of type 0 (`default`: "unexpected block type", wal.go:756). -/
+theorem raStepP_typ0 (U : WalUnmarshal) (s : w64 × w64) (sp : RAState × List EntryM) (d : List w8) :
+    ∃ e, raStepP U s sp (0#64, d) = .error e := by
+  have hne : ¬ ((0#64, d).1 = entryType) := by simp [entryType]
+  unfold raStepP
+  rw [ite_eq_right hne]
+  cases flushP s sp.1 sp.2 with
+  | error x => exact ⟨x, rfl⟩
+  | ok st1 =>
+    refine ⟨.unexpectedType, ?_⟩
+    simp only
+    unfold raStep
+    simp [entryType, stateType, metadataType, crcType, snapshotType, snapDropType]
+
+/-- **`ReadAll` fails on records holding one of type 0** (design §2.5: the torn branch of `ReadAll` is
+its error arm). -/
+theorem readAllFoldP_typ0 (U : WalUnmarshal) (s : w64 × w64) (write : Bool) (recs : List WalRec)
+    (stop : WalStop) (h : ∃ y ∈ recs, y.typ = 0#64) :
+    ∃ e, readAllFoldP U s write recs stop = .error e := by
+  obtain ⟨y, hy, h0⟩ := h
+  obtain ⟨e, he⟩ := foldlM_except_error (raStepP U s) (fun p => p.1 = 0#64)
+    (fun sp p hp => by obtain ⟨t, dd⟩ := p; simp only at hp; subst hp; exact raStepP_typ0 U s sp dd)
+    (recs.map (fun r => (r.typ, r.data))) (raInit, [])
+    ⟨(y.typ, y.data), List.mem_map.mpr ⟨y, hy, rfl⟩, h0⟩
+  exact ⟨e, by unfold readAllFoldP; rw [he]; rfl⟩
+
+end torn
+
+end WalFs
+end EtcdGrove
+end Perennial
