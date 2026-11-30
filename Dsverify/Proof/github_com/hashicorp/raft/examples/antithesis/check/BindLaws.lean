@@ -23,6 +23,11 @@ namespace HraftCheck
 
 open Iris Iris.BI Iris.ProofMode
 
+/-- `wp_auto` with `goose.wp.extras` (composite literals, `len`), if it makes progress. The binding's
+proofs run with `goose.wp.extras false` otherwise, so that `wp_auto` stops at a method call (with the
+extras it would unfold the callee's body) and the callee's spec applies. -/
+macro "wpx" : tactic => `(tactic| try (set_option goose.wp.extras true in wp_auto))
+
 section laws
 variable [GooseExts] [GooseSemantics] [GooseInterp]
 variable [go_gctx : GoGlobalContext]
@@ -37,6 +42,23 @@ theorem logRO_nil : ⊢ logRO (GF := GF) slice.nil [] := by
   isplitr
   · iapply ownSlice_nil
   ipureintro; exact .nil
+
+/-- Element `k` of a slice, as a points-to (to read a field of a struct element: split it with
+`typedPointsto_split`), with `k` in bounds. -/
+theorem sliceAt_elem {V : Type} [ZeroVal V] [TypedPointsto (GF := GF) V] (sl : GoSlice) (k : w64) (x : V)
+    (hk : 0 ≤ sint.Z k) :
+    sliceAt (GF := GF) sl k x ⊢ ⌜sint.Z k < sint.Z sl.len⌝ ∗ sliceIndexRef V (sint.Z k) sl ↦□ x := by
+  iintro #H
+  iunfold sliceAt at H
+  icases H with ⟨%xs, #Hs, %Hx⟩
+  ihave %Hl := ownSlice_len $$ Hs
+  have hlt : sint.Z k < sint.Z sl.len := by
+    have := (List.getElem?_eq_some_iff.1 Hx).1
+    rw [Hl.1] at this; word
+  icases ownSlice_elem_acc (sint.Z k) x sl _ xs hk Hx $$ Hs with ⟨#He, -⟩
+  isplitr
+  · ipureintro; exact hlt
+  iexact He
 
 end laws
 
