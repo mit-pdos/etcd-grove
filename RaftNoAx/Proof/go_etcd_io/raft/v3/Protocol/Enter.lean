@@ -356,7 +356,7 @@ theorem acksInF_virt (γ : RaftNames) (id : w64) (W : DurMaps) :
     | ack T i =>
       iunfold promJust at Hj1
       ihave #Hn := Hj1 $$ []
-      · iapply durFrags_mono γ id V W HleV $$ Hf
+      · iapply durFrags_campFrags; iapply durFrags_mono γ id V W HleV $$ Hf
       iunfold promNeed at Hn
       rw [show (V.add (.ack T i)).acks = <[(T, i) := ()]> V.acks from rfl]
       iapply (BigSepM.bigSepM_insert_elim (Φ := fun (k : w64 × w64) (_ : Unit) =>
@@ -912,6 +912,16 @@ theorem AcksEvs_add (X : DurMaps) (p : Prom) : AcksEvs X → AcksEvs (X.add p) :
     | camp T F k => exact Hv T' d' F' Hm
     | close T => exact Hv T' d' F' Hm
 
+/-- (2026-11-30, #66/#67 S0) The acknowledgements of the maps under a pending list without any
+(`durPersR`'s): `AcksEvs` of the virtual maps gives it of the maps. -/
+theorem AcksEvs_of_virt (X : DurMaps) (π : List Prom) :
+    (∀ p ∈ π, p.isAck = false) → AcksEvs (virt X π) →
+    (∀ T d F, Aev.vote T d F ∈ X.evs → (X.voted !! T).isSome) → AcksEvs X := by
+  intro Hna H Hvv
+  refine ⟨fun t i Hi => ?_, Hvv⟩
+  have Hv := H.1 t i ((virt_evs_prefix X π).subset Hi)
+  rwa [virt_acks_noAck X π Hna] at Hv
+
 theorem EvSorted_prefix (L1 L2 : List Aev) : L1 <+: L2 → EvSorted L2 → EvSorted L1 := by
   intro Hp H p1 p2 e1 e2 Hlt H1 H2
   obtain ⟨t, rfl⟩ := Hp
@@ -974,7 +984,8 @@ theorem mint_one (Em : CoPset) (γ : RaftNames) (id : w64) (X : DurMaps) (p : Pr
   intro HlE Hfresh Hae Hsort
   iintro #Hci Hsh #Hfr #Hj
   iunfold promJust at Hj
-  ihave #Hneed := Hj $$ Hfr
+  ihave #Hneed := Hj $$ []
+  · iapply durFrags_campFrags $$ Hfr
   unfold durShares
   icases Hsh with ⟨%γv, %γa, %γc, %γl, %γe, %Hn, Hv, Ha, Hc, Hl, He⟩
   obtain ⟨Hγv, Hγa, Hγc, Hγl, Hγe⟩ := Hn
@@ -2642,6 +2653,101 @@ theorem raft_crash_enter (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState
   imodintro
   iframe Hdur Hslot'
 
+variable [CrashGS GF] in
+/-- (2026-11-30, #66/#67 S0) **The pending promises minted at the vacancy**: with no node of `id`
+running (`raftIdSlot`: the generation's queue free), the durable half with promises pending
+(`ownDurGhostR`, `durPersR`'s `πp`: campaign records and votes) becomes the standard one
+(`ownDurGhost`): `πp` minted in the promise authorities from their justifications (`mint_list`, the
+vote through the vote table), the entered maps and the virtual maps (the slot's and the vacancy's
+halves) moved to `virt E πp`, whose acknowledgements are `E`'s. What the crash cut at a write point
+with the term and vote (`readyEnterAtI_crashCut`) does after `raft_crash`. -/
+theorem raft_vacant_mint (E : CoPset) (γ : RaftNames) (id : w64) (S : RaftState) :
+    ↑(raftN γ) ⊆ E →
+    ⊢ raftIdSlot (GF := GF) γ id -∗ ownDurGhostR γ id S ={E}=∗ raftIdSlot γ id ∗ ownDurGhost γ id S := by
+  intro HE
+  have HsE : (↑(slotN γ id) : CoPset) ⊆ E := fun p hp => HE p (slotN_raftN γ id p hp)
+  have HlE : (↑(raftLogN γ) : CoPset) ⊆ E \ ↑(slotN γ id) := by
+    intro p hp
+    rw [Iris.Std.LawfulSet.mem_diff]
+    refine ⟨raftLogN_of HE p hp, fun h => ?_⟩
+    have h1 := nclose_subseteq (raftN γ .@ "slot") id p h
+    exact ndot_ne_disjoint (raftN γ) (show "log" ≠ "slot" by decide) p ⟨hp, h1⟩
+  iintro Hslot Hdur
+  unfold raftIdSlot
+  icases Hslot with ⟨%γs, %V, %g, %Hγs, %Hnz, Hv, Hlive, Hfree, #Hsinv, #Hci, #Hrci, Ht, Hw, Hl, Hq'⟩
+  iunfold slotFree at Hfree
+  icases Hfree with ⟨%n, Htl, #Hhd⟩
+  iunfold slotTail at Htl
+  icases Htl with ⟨%γs1, %Hγs1, Hfr⟩
+  rw [Hγs] at Hγs1; cases Hγs1
+  iunfold slotLive at Hlive
+  icases Hlive with ⟨%γs2, %Hγs2, Hlv⟩
+  rw [Hγs] at Hγs2; cases Hγs2
+  unfold ownDurGhostR
+  icases Hdur with ⟨%E1, Hsh1, #HdpR, -⟩
+  ihave #Hsi := Hsinv
+  iunfold slotInv at Hsi
+  iinv Hsi with H Hclose
+  iunfold slotBody at H
+  icases H with ⟨%γs', %E0, %g0, %hd, %Q, %Mq, >%Hγs', >Hsh0, #>Hfr0, #>Hai0, #>Hav, >Hv0, >Hg0, >Hq,
+    >%Hok⟩
+  rw [Hγs] at Hγs'; cases Hγs'
+  icases ghostVar_agree _ _ _ _ _ $$ Hlv Hg0 with %Hgg
+  subst Hgg
+  icombine Hq Hfr gives %HMq
+  have HMq' : Mq !! (g, n) = some SlotEnt.free := HMq
+  icases slotHeadW_lookup γ id γs g n Mq Hγs $$ Hq Hhd with ⟨Hq, %Hh⟩
+  obtain ⟨HQ, -⟩ := Hok.1.free_head HMq' Hh
+  subst HQ
+  icases ghostVar_agree _ _ _ _ _ $$ Hv Hv0 with %HV
+  rw [virtL_nil] at HV
+  subst HV
+  icases durShares_agree γ id _ _ V E1 $$ Hsh0 Hsh1 with ⟨Hsh0, Hsh1, %HE1⟩
+  subst HE1
+  -- the pending promises, none an acknowledgement, and the durable invariants over them
+  iunfold durPersR at HdpR
+  icases HdpR with ⟨%πp, %Hπp, #Hj, #Hdp⟩
+  obtain ⟨Hfp, Hna, Hvv⟩ := Hπp
+  ihave #Hdp0 := Hdp
+  iunfold durPers at Hdp0
+  icases Hdp0 with ⟨%kd, %fp0, %Hp0, -, -, -, -, -, -, -, -, -, -, -⟩
+  have Hsort : EvSorted (virt V πp).evs := Hp0.2.2.2.1.1
+  have Hae : AcksEvs V := AcksEvs_of_virt V πp Hna Hp0.2.2.2.1.2.2 Hvv
+  have Hacks : (virt V πp).acks = V.acks := virt_acks_noAck V πp Hna
+  -- mint
+  icases (durShares_combine γ id V).1 $$ [Hsh0 Hsh1] with Hsh
+  · iframe Hsh0 Hsh1
+  imod mint_list (E \ ↑(slotN γ id)) γ id πp V HlE Hfp Hae Hsort $$ Hci Hsh Hfr0 Hj
+    with ⟨Hsh, #HfrW⟩
+  icases (durShares_combine γ id (virt V πp)).2 $$ Hsh with ⟨Hsh0, Hsh1⟩
+  imod ghostVar_update_halves (virtL (virt V πp) ([] : List RaftBatch)) γs.1 _ _ $$ Hv Hv0
+    with ⟨Hv, Hv0⟩
+  have HacksL : (virtL (virt V πp) ([] : List RaftBatch)).acks = V.acks := Hacks
+  ihave #HaiW : ([∗map] k ↦ _u ∈ (virt V πp).acks, ackInF (GF := GF) γ k.1 k.2) $$ []
+  · rw [Hacks]; iexact Hai0
+  imod Hclose $$ [Hsh0 Hv0 Hg0 Hq] with -
+  · inext
+    unfold slotBody
+    iexists γs, (virt V πp), g, hd, ([] : List RaftBatch), Mq
+    isplitr; · ipureintro; exact Hγs
+    isplitl [Hsh0]; · iexact Hsh0
+    isplitr; · iexact HfrW
+    isplitr; · iexact HaiW
+    isplitr; · imodintro; iintro -; rw [HacksL]; iexact Hai0
+    isplitl [Hv0]; · iexact Hv0
+    iframe Hg0 Hq
+    ipureintro; exact ⟨Hok.1, trivial⟩
+  imodintro
+  isplitl [Hv Hlv Hfr Ht Hw Hl Hq']
+  · iexists γs, (virtL (virt V πp) ([] : List RaftBatch)), g
+    iframe Hv Ht Hw Hl Hq' Hsinv Hci Hrci
+    isplitr; · ipureintro; exact Hγs
+    isplitr; · ipureintro; exact Hnz
+    isplitl [Hlv]; · unfold slotLive; iexists γs; iframe Hlv; ipureintro; exact Hγs
+    unfold slotFree slotTail; iexists n; iframe Hhd; iexists γs; iframe Hfr; ipureintro; exact Hγs
+  unfold ownDurGhost
+  iexists (virt V πp)
+  iframe Hsh1 Hdp Hsinv
 
 /-- (keepfix (c), N2, 2026-11-27) **Closing a campaign key in the slot, its queue free**: with the
 generation `g`'s queue free (`g ↪ none`), the slot's virtual maps are its entered ones `Ed`; the key

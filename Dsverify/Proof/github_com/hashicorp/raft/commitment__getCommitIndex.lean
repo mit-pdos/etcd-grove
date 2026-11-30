@@ -32,7 +32,7 @@ open github_com.hashicorp.raft github_com.hashicorp.raft.gprot proto
 
 theorem github_com.hashicorp.raft.commitment.getCommitIndex.wp_proof :
     github_com.hashicorp.raft.commitment.getCommitIndex.spec (GF := GF) (hG := hG) :=
-  fun γ i T cm => by
+  fun γ rc i T cm => by
   wp_start as #Hcm
   wp_auto
   wp_apply wp_with_defer as %defer Hdefer
@@ -52,7 +52,7 @@ theorem github_com.hashicorp.raft.commitment.getCommitIndex.wp_proof :
     iframe #
     ipureintro; exact ⟨Hdom, Hsi⟩
   iapply HΦ
-  icases Hcio with (%H0 | ⟨%Hlt, %k, %pk, %Hk, #Hc⟩)
+  icases Hcio with (%H0 | ⟨%Hlt, ⟨%k, %pk, %Hk, #Hc⟩, #Hlq⟩)
   · ileft; ipureintro; exact H0
   · iright; iexists n0, k, pk; iframe #; ipureintro; exact ⟨Hlt, Hk⟩
 

@@ -42,8 +42,8 @@ theorem create_ok (M : StorFile) (i : w64) (co : Option ConfStateM) (bs : List w
     (Hok : KdFileOk M) (Hns : ¬ imgCreateStale M i)
     (Hc : uint.nat i ≤ uint.nat M.hs.Commit')
     (Hcw : ConfWf (co.getD M.snap.Metadata'.ConfState')) (Hbs : (bs.length : Int) < 2 ^ 63) :
-    KdFileOk (imgCreateSnapshot M i co bs) ∧ ∀ S, StorageHolds S (kdContents (some M)) →
-      StorageHolds S (kdContents (some (imgCreateSnapshot M i co bs))) := by
+    KdFileOk (imgCreateSnapshot M i co bs) ∧ ∀ S, StorageHoldsTV S (kdContents (some M)) →
+      StorageHoldsTV S (kdContents (some (imgCreateSnapshot M i co bs))) := by
   unfold imgCreateStale at Hns
   obtain ⟨⟨Hsw, Hew, Hel⟩, Hp61, Hlen, Hidx, Hps, Hsl, Hpc, Hcl, Htie⟩ := Hok
   have Hi0 : i ≠ W64 0 := by intro h; subst h; word
@@ -76,8 +76,8 @@ theorem compact_ok (M : StorFile) (x : w64)
     (Hok : KdFileOk M) (Hns : ¬ imgCompactStale M x)
     (Hx : uint.nat x ≤ uint.nat M.snap.Metadata'.Index') (Hx61 : uint.nat x < 2 ^ 61)
     (Hxc : uint.nat x ≤ uint.nat M.hs.Commit') :
-    KdFileOk (imgCompact M x) ∧ ∀ S, StorageHolds S (kdContents (some M)) →
-      StorageHolds S (kdContents (some (imgCompact M x))) := by
+    KdFileOk (imgCompact M x) ∧ ∀ S, StorageHoldsTV S (kdContents (some M)) →
+      StorageHoldsTV S (kdContents (some (imgCompact M x))) := by
   unfold imgCompactStale at Hns
   obtain ⟨⟨Hsw, Hew, Hel⟩, Hp61, Hlen, Hidx, Hps, Hsl, Hpc, Hcl, Htie⟩ := Hok
   have Hs0 : M.snap.Metadata'.Index' ≠ W64 0 := by intro h; rw [h] at Hx; word
@@ -172,7 +172,7 @@ attribute [local instance] kdStorageModel
 /-- **The phase over a change of the image** that keeps every durable state it holds. -/
 theorem kdPhaseInv_transport (γ : KdNames) (id : w64) (n : NodeH) (ph : GName) (S : RaftState)
     (M M' : StorFile) (pz : KdPhase)
-    (H : ∀ S, StorageHolds S (kdContents (some M)) → StorageHolds S (kdContents (some M'))) :
+    (H : ∀ S, StorageHoldsTV S (kdContents (some M)) → StorageHoldsTV S (kdContents (some M'))) :
     kdPhaseInv (GF := GF) γ id n ph S M pz ⊢ kdPhaseInv γ id n ph S M' pz := by
   cases pz with
   | idle =>
@@ -185,7 +185,7 @@ theorem kdPhaseInv_transport (γ : KdNames) (id : w64) (n : NodeH) (ph : GName) 
 theorem kdPhaseInv_holds (γ : KdNames) (id : w64) (n : NodeH) (ph : GName) (S : RaftState)
     (M : StorFile) (pz : KdPhase) :
     kdPhaseInv (GF := GF) γ id n ph S M pz ⊢
-      ⌜∃ S', StorageHolds S' (kdContents (some M))⌝ ∗ kdPhaseInv γ id n ph S M pz := by
+      ⌜∃ S', StorageHoldsTV S' (kdContents (some M))⌝ ∗ kdPhaseInv γ id n ph S M pz := by
   cases pz with
   | idle =>
     simp only [kdPhaseInv]

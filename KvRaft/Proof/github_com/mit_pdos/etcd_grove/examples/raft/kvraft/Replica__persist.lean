@@ -60,7 +60,7 @@ theorem Replica.persist.wp_proof
   iunfold kdPhaseInv at Hph
   icases Hph with ⟨Hph, %HSM⟩
   ihave Hpz : iprop(∃ pb : Option (GName × RaftState × Qp), kdRunKeep γ n q pb ∗ ⌜pbQ q pb = q⌝ ∗
-      ⌜StorageHolds (pbTarget S pb) (kdContents (some M))⌝ ∗ kdPendIn γ id n S pb ∗
+      ⌜StorageHoldsTV (pbTarget S pb) (kdContents (some M))⌝ ∗ kdPendIn γ id n S pb ∗
       (kdPendOut pb -∗ ∃ pz', kdPhaseInv γ id n ph.ph (pbTarget S pb) M pz')) $$ [Hph Hrun]
   · iexists none
     isplitl [Hrun]

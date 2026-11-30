@@ -911,7 +911,10 @@ def readyCut (γ : NodeNames) (rd : Ready) (d ce es : List EntryM) (ms : List QM
     -- (2026-11-01, durability stage II (m)) what the `Ready` is past, and within, of the recorded
     -- durable state, the hard state `p` last handed out and the committed log `d` handed out
     -- (`ReadyFacts`, `ownRawNodeReady_handout`'s)
-    ⌜ReadyFacts x.1 p p' d ce es L⌝)
+    ⌜ReadyFacts x.1 p p' d ce es L⌝ ∗
+    -- (2026-11-30, #66/#67 S0) the `Ready`'s term and vote past the recorded durable state (`PhsOk`'s
+    -- `DurTVLe`): what a write point with the batch's term and vote written needs
+    ⌜DurTVLe x.1 p'.Term' p'.Vote'⌝)
 
 /-- A `Ready` on `readyc` (see the file header): `run`'s half of `dlv` at `d`, the other half
 of its record, and the data. (D22 S-d4, 2026-10-21) The record has the `Ready`'s snapshot, if any

@@ -42,10 +42,10 @@ variable [package_sem : github_com.hashicorp.raft.examples.hraftnet.rpctransport
 variable [π : Net.NetProtoGS] [net.rpc.Assumptions] [net.Assumptions]
 
 /-- The transport's consumer channel is server `i`'s RPC channel. -/
-theorem isTrans_consumer (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (i : SID)
+theorem isTrans_consumer (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF) (i : SID)
     (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) :
-    isTrans (GF := GF) t γ snapP i W C ⊢
-      ∃ ch, t.[Transport, go!"consumer"] ↦□ ch ∗ isRpcChan γ (raftAnn RaftHooks.trivial i) snapP i ch := by
+    isTrans (GF := GF) t γ snapP wa i W C ⊢
+      ∃ ch, t.[Transport, go!"consumer"] ↦□ ch ∗ isRpcChan γ (wa i) snapP i ch := by
   iintro #Ht
   unfold isTrans
   iNamed Ht
@@ -65,25 +65,27 @@ theorem Transport_isTransport
     (wp_RequestPreVote : Transport.RequestPreVote.spec (GF := GF) (hG := hG))
     (wp_InstallSnapshot : Transport.InstallSnapshot.spec (GF := GF) (hG := hG))
     (wp_TimeoutNow : Transport.TimeoutNow.spec (GF := GF) (hG := hG))
-    (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (i : SID)
+    (t : Loc) (γ : GNames) (snapP : Nat → List w8 → IProp GF) (wa : github_com.hashicorp.raft.proto.SID → github_com.hashicorp.raft.ChanAnn GF)
+    (hwa : wa = raftAnn RaftHooks.trivial) (i : SID)
     (W : net.rpc.RpcWorld GF) (C : net.rpc.CodecSpec GF) :
     isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗
-      isTrans t γ snapP i W C ⊢
+      isTrans t γ snapP wa i W C ⊢
       ∃ ch, isTransport ⟨go.GoType.PointerType Transport.ty, #t⟩ γ RaftHooks.trivial snapP i ch := by
+  subst hwa
   iintro ⟨#Hpkg, #Ht⟩
-  icases isTrans_consumer t γ snapP i W C $$ Ht with ⟨%ch, #Hcons, #Hrpc⟩
+  icases isTrans_consumer t γ snapP (raftAnn RaftHooks.trivial) i W C $$ Ht with ⟨%ch, #Hcons, #Hrpc⟩
   iexists ch
   unfold isTransport
   iframe Hrpc
   isplitr
   · imodintro
     iintro %Φ HΦ
-    iapply wp_Consumer t γ snapP i W C ch $$ [$Hpkg $Ht $Hcons]
+    iapply wp_Consumer t γ snapP (raftAnn RaftHooks.trivial) i W C ch $$ [$Hpkg $Ht $Hcons]
     inext; iintro -; iexact HΦ
   isplitr
   · imodintro
     iintro %Φ HΦ
-    iapply wp_LocalAddr t γ snapP i W C $$ [$Hpkg $Ht]
+    iapply wp_LocalAddr t γ snapP (raftAnn RaftHooks.trivial) i W C $$ [$Hpkg $Ht]
     inext; iintro -; iexact HΦ
   isplitr
   · imodintro
@@ -98,23 +100,25 @@ theorem Transport_isTransport
   isplitr
   · imodintro
     iintro %cb %Φ #Hh HΦ
-    iapply wp_SetHeartbeatHandler t γ snapP i W C cb $$ [$Hpkg $Ht $Hh]
+    iapply wp_SetHeartbeatHandler t γ snapP (raftAnn RaftHooks.trivial) i W C cb $$ [$Hpkg $Ht $Hh]
     inext; iintro -; iexact HΦ
   isplitr
   · imodintro
     iintro %id %j %T %Φ -  HΦ
-    iapply wp_AppendEntriesPipeline t γ snapP i W C id j T $$ [$Hpkg $Ht]
+    iapply wp_AppendEntriesPipeline t γ snapP (raftAnn RaftHooks.trivial) i W C id j T $$ [$Hpkg $Ht]
+    · ipureintro; rfl
     inext; iintro %p %err Hr; iapply HΦ; ileft; iexact Hr
   isplitr
   · imodintro
     iintro %id %j %args %resp %rq %rp0 %dq %snd %T %prev %pt %ents %lci %ss %tid %Φ - Hargs Hrq Hresp Htok HΦ
-    iapply wp_AppendEntries t γ snapP i W C id j args resp rq rp0 dq snd T prev pt ents lci ss
-      $$ [$Hpkg $Ht $Hargs $Hrq $Hresp]
+    ihave #Hwr := reqAnn_trivial (GF := GF) j (.ae snd T prev pt ents lci)
+    iapply wp_AppendEntries t γ snapP (raftAnn RaftHooks.trivial) i W C id j args resp rq rp0 dq snd T prev pt ents lci ss
+      $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, Hrp⟩)
     · ileft
-      icases Hok with ⟨%He, %rp, Hrp, Hae⟩
+      icases Hok with ⟨%He, %rp, Hrp, Hae, -⟩
       ihave #Hann := respAnn_trivial (GF := GF) j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term')
       isplitr; · ipureintro; exact He
       iexists rp; iframe; try iexact Hann
@@ -122,13 +126,14 @@ theorem Transport_isTransport
   isplitr
   · imodintro
     iintro %id %j %args %resp %rq %rp0 %dq %c %T %li %lt %tid %Φ - Hargs Hrq Hresp Htok HΦ
-    iapply wp_RequestVote t γ snapP i W C id j args resp rq rp0 dq c T li lt
-      $$ [$Hpkg $Ht $Hargs $Hrq $Hresp]
+    ihave #Hwr := reqAnn_trivial (GF := GF) j (.rv c T li lt)
+    iapply wp_RequestVote t γ snapP (raftAnn RaftHooks.trivial) i W C id j args resp rq rp0 dq c T li lt
+      $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, Hrp⟩)
     · ileft
-      icases Hok with ⟨%He, %rp, Hrp, Hae⟩
+      icases Hok with ⟨%He, %rp, Hrp, Hae, -⟩
       ihave #Hann := respAnn_trivial (GF := GF) j (.rv c T li lt) rp.Granted' (uint.nat rp.Term')
       isplitr; · ipureintro; exact He
       iexists rp; iframe; try iexact Hann
@@ -136,13 +141,14 @@ theorem Transport_isTransport
   isplitr
   · imodintro
     iintro %id %j %args %resp %rq %rp0 %dq %c %T %tid %Φ - Hargs Hrq Hresp Htok HΦ
-    iapply wp_RequestPreVote t γ snapP i W C id j args resp rq rp0 dq c T
-      $$ [$Hpkg $Ht $Hargs $Hrq $Hresp]
+    ihave #Hwr := reqAnn_trivial (GF := GF) j (.pv c T)
+    iapply wp_RequestPreVote t γ snapP (raftAnn RaftHooks.trivial) i W C id j args resp rq rp0 dq c T
+      $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
     icases Hr with (Hok | ⟨#He, #Hni, Hrp⟩)
     · ileft
-      icases Hok with ⟨%He, %rp, Hrp, Hae⟩
+      icases Hok with ⟨%He, %rp, Hrp, Hae, -⟩
       ihave #Hann := respAnn_trivial (GF := GF) j (.pv c T) rp.Granted' (uint.nat rp.Term')
       isplitr; · ipureintro; exact He
       iexists rp; iframe; try iexact Hann
@@ -150,22 +156,26 @@ theorem Transport_isTransport
   isplitr
   · imodintro
     iintro %id %j %args %resp %rq %rp0 %dq %snd %T %s %st %b %data %tid %Φ - Hargs Hrq Hresp Hs Htok HΦ
-    iapply wp_InstallSnapshot t γ snapP i W C id j args resp rq rp0 dq snd T s st b data
-      $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hs]
+    ihave #Hwr := reqAnn_trivial (GF := GF) j (.is snd T s st)
+    iapply wp_InstallSnapshot t γ snapP (raftAnn RaftHooks.trivial) i W C id j args resp rq rp0 dq snd T s st b data
+      $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hs $Hwr]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
-    icases Hr with (Hok | ⟨#He, Hrp⟩)
-    · ileft; iexact Hok
+    icases Hr with (⟨%He, %rp, Hrp, Hae, -⟩ | ⟨#He, Hrp⟩)
+    · ileft
+      ihave #Hann := respAnn_trivial (GF := GF) j (.is snd T s st) rp.Success' (uint.nat rp.Term')
+      iframe %He; iexists rp; iframe; try iexact Hann
     · iright; iframe Hrp
       ihave #Hok := errStr_errOk err $$ He
       iapply errOk_ne_nil $$ Hok
   · imodintro
     iintro %id %j %args %resp %rq %rp0 %dq %c %tid %Φ - Hargs Hrq Hresp Htok HΦ
-    iapply wp_TimeoutNow t γ snapP i W C id j args resp rq rp0 dq c
-      $$ [$Hpkg $Ht $Hargs $Hrq $Hresp]
+    ihave #Hwr := reqAnn_trivial (GF := GF) j (.tn c)
+    iapply wp_TimeoutNow t γ snapP (raftAnn RaftHooks.trivial) i W C id j args resp rq rp0 dq c
+      $$ [$Hpkg $Ht $Hargs $Hrq $Hresp $Hwr]
     inext; iintro %err ⟨Hargs, Hr⟩
     iapply HΦ $$ Hargs Htok
-    icases Hr with (⟨%He, %rp, Hrp, -⟩ | ⟨#He, Hrp⟩)
+    icases Hr with (⟨%He, %rp, Hrp, -, -⟩ | ⟨#He, Hrp⟩)
     · ileft; iframe %He; iexists rp; iexact Hrp
     · iright
       ihave %Hnf := errStr_errNoFmt err $$ He

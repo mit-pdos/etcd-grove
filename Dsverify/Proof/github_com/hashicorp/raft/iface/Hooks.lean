@@ -74,8 +74,13 @@ structure NetHooks (GF : BundledGFunctors) where
 /-- **The election hooks** (R3, R6; helper `re`'s): none yet. -/
 structure ElectHooks (GF : BundledGFunctors) where
 
-/-- **The commit hooks** (R4; helper `rc`'s): none yet. -/
+/-- **The commit hooks** (R4): `boot c`, a commit index `c` restored at boot (`RestoreCommittedLogs` on:
+`NewRaft`'s caller gives every `boot c` then; a client with the option off may take `False`). Persistent;
+`True` by default. The rest of a commit index's provenance (`core.cidxProv`) is written in raft's facts and
+the network hooks' response annotations (`respAnn`). -/
 structure CommitHooks (GF : BundledGFunctors) where
+  boot : Nat → IProp GF := fun _ => iprop(True)
+  boot_pers : ∀ c, Persistent (boot c) := by intros; infer_instance
 
 /-- **The client's hooks** of one raft deployment (the same at every server: a message's annotations are
 produced by its sender's side and consumed by its receiver's). -/
@@ -99,6 +104,9 @@ instance NetHooks.tn_persistent (h : NetHooks GF) (j : SID) : Persistent (h.tn j
 instance NetHooks.resp_persistent (h : NetHooks GF) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) :
     Persistent (h.resp j m ok rt) :=
   h.resp_pers j m ok rt
+
+instance CommitHooks.boot_persistent (h : CommitHooks GF) (c : Nat) : Persistent (h.boot c) :=
+  h.boot_pers c
 
 /-- The network hooks of a client that watches nothing: every annotation `True`. -/
 def NetHooks.trivial : NetHooks GF where

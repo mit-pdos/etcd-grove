@@ -114,7 +114,7 @@ abbrev NewRawNode.restartAtSpec (sc : Option RnMode) : Prop :=
       ⌜err = interface.nil⌝ ∗
       ∃ (l : List EntryM) (sn : StorNames) (g : Nat) (K : GName) (fp : List EntryM),
         ownRawNodeAt γ.raftNames rn cv.ID'
-          { rawNodeRestarted γ l (interface.ok si) sn σ.rhs S m a with k := cfgK cv }
+          { rawNodeRestarted γ l (interface.ok si) sn (σ.rhsAt S) S m a with k := cfgK cv }
           (restartR S σ (max σ.b (uint.nat cv.Applied')) a (ApiImpl.stOf m) fp) []
           (σ.b + σ.ents.length) sc ∗
         ⌜σ.base = base0 → fp = []⌝ ∗
@@ -503,7 +503,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     CoPset.subseteq_top Hmdb
     (fun S' HS' => by
       subst HS'
-      obtain ⟨Hb1, Hb2, Hb3, -, -, Hbc, Hcc, -, -⟩ := HSh
+      obtain ⟨Hb1, Hb2, Hb3, -, Hbc, Hcc, -, -⟩ := HSh
       have Hrc : σ.rcommit ≤ uint.nat S'.commit := Nat.max_le.2 ⟨Hbc, Hcc⟩
       have := σ.rhs_commit; have := σ.b_le_rcommit; unfold StorContents.b at this
       have := uint_nat_eq σ.base.index'
@@ -554,7 +554,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
   ihave %HFI := HI1r $$ %fp %Hfp Hfr
   have HDF := HFI
   have HS' := HS
-  obtain ⟨Hsb, Hst, Hse, HsT, HsV, Hbc, Hcc, Hsnap, Hsb2⟩ := HS'
+  obtain ⟨Hsb, Hst, Hse, Htv, Hbc, Hcc, Hsnap, Hsb2⟩ := HS'
   -- the last index fits a word with room: its receipt (`readyFits`)
   imod lastRec_receipt γ.raft _ $$ Hlr with Hrc
   ihave %Hrcl := preceipt_lt _ $$ Hrc
@@ -665,15 +665,25 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     have := uint_nat_eq σ.base.index'; omega
   have HcL' : uint.Z σ.hs.Commit' ≤ uint.Z σ.base.index' + (σ.ents.length : Int) := by
     unfold StorContents.commit at Hrcc; have := uint_nat_eq σ.hs.Commit'; omega
-  -- (2026-11-29) `newRaft`'s term raise does not fire: the restarted log's terms are at most its term
-  -- (`ownRaftGhost_terms_le`), `S`'s, the stored one
+  -- (2026-11-30, #66 tier 2) `newRaft`'s term raise: the restarted log's terms are at most its term
+  -- (`ownRaftGhost_terms_le`), `S`'s; under `StorageHolds`' first disjunct the stored term is `S`'s (the
+  -- raise does not fire), under its lag disjunct the raise fires, to `S`'s term with no vote, `S`'s
   icases ownRaftGhost_terms_le γ.raft cv.ID' _ $$ Hg with ⟨%HtLe, Hg⟩
-  have HlT : uint.Z (plogLast σ.base σ.ents).term' ≤ uint.Z σ.hs.Term' := by
+  have HlS : uint.Z (plogLast σ.base σ.ents).term' ≤ uint.Z S.term := by
     have Hwf' : PlogWf σ.base σ.ents := by rw [Hse]; exact Hwf
     have Hl := plogTermAt_last σ.base σ.ents Hwf'
     have h := HtLe (plogLast σ.base σ.ents).index' (plogLast σ.base σ.ents).term'
       (by simp only [restartP]; rw [← Hse]; exact Hl)
-    simp only [restartP] at h; rw [HsT]; exact h
+    simp only [restartP] at h; exact h
+  have HsTV : (raisedHs (plogLast σv.prev σv.ents) σ.hs).Term' = S.term ∧
+      (raisedHs (plogLast σv.prev σv.ents) σ.hs).Vote' = S.vote := by
+    rcases Htv with ⟨ht, hv⟩ | ⟨hlt, heq, hv0⟩
+    · rw [raisedHs_noop _ _ (by rw [ht]; exact HlS)]; exact ⟨ht, hv⟩
+    · show raisedTerm (plogLast σ.base σ.ents) σ.hs = _ ∧ raisedVote (plogLast σ.base σ.ents) σ.hs = _
+      unfold raisedTerm raisedVote; rw [if_pos hlt, if_pos hlt]; exact ⟨heq, hv0.symm⟩
+  obtain ⟨HsT, HsV⟩ := HsTV
+  have Hca' : committedAfter σv.prev (raisedHs (plogLast σv.prev σv.ents) σ.hs) = σ.rhs.Commit' := by
+    rw [committedAfter_raisedHs]; exact Hca
   have Happ' : cv.Applied' = W64 0 ∨ uint.Z σ.base.index' ≤ uint.Z cv.Applied' ∧
       uint.Z cv.Applied' ≤ uint.Z (committedAfter σ.base σ.hs) := by
     rw [Hca]
@@ -691,7 +701,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
       have h2 := Hmx (by intro hn; change γ.raft.maxData = none at hn; rw [hn] at h; cases h)
       word)
     (by show LogIndicesOk σ.base σ.ents; rw [Hse]; exact Hwf) rfl Hf.1 (by rw [Hca, HrcN]; exact Hf.2) (Int.le_refl _) (Nat.le_refl _)
-    rfl Hlast HAR (.inr HcL') HlT Happ' Hrestore Hcsl HcsOk (fun h => absurd HtrG h)
+    rfl Hlast HAR (.inr HcL') Happ' Hrestore Hcsl HcsOk (fun h => absurd HtrG h)
     (by show uint.Z (W64 0) ≤ _; word)
     $$ [Hc HRb HA]
     as %rn %err ⟨⟨%K, #HKn, HFK⟩, -, %s, %r, Hrn, %Herr, %Hsn2, -⟩
@@ -822,8 +832,9 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
   ihave #HcD : isCommitted γ.raft ((fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied'))) $$ []
   · iapply isCommitted_mono γ.raft _ _ (List.take_prefix_take_left Ha0c) $$ HcmtF
   -- the restarted protocol state is the state `newRaft` restored
-  have HrP : restartPState σ.hs σv = restartP S σ.base σ.rhs.Commit' := by
-    unfold restartPState restartP; simp only [σv]; rw [HsT, HsV, Hca, ← Hse]
+  have HrP : restartPState (raisedHs (plogLast σv.prev σv.ents) σ.hs) σv =
+      restartP S σ.base σ.rhs.Commit' := by
+    unfold restartPState restartP; rw [HsT, HsV, Hca']; simp only [σv]; rw [← Hse]
   -- the configuration point's fold, over the restarted full log
   imod api_lb_committed γ N ⊤ CoPset.subseteq_top lA $$ Hci HlbA with ⟨%DA, %HDA, #HcDA⟩
   icases isCommitted_agree γ.raft DA ((fp ++ σ.ents).take σ.rcommit) $$ HcDA HcmtF with %HpA
@@ -929,17 +940,17 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
   -- durable state `S`, a follower; the term ceiling at the term; at the configuration point
   let rs0 : RNState :=
     { delivered := (fp ++ σ.ents).take (max σ.b (uint.nat cv.Applied')), unpersisted := [],
-      steps := [], term := σ.hs.Term', storage := interface.ok si, sn := sn, tc := S.term,
+      steps := [], term := (raisedHs (plogLast σv.prev σv.ents) σ.hs).Term', storage := interface.ok si, sn := sn, tc := S.term,
       mode := γ.mode inferInstance, cfg := stOf m, capplied := a, phs := hprev, dur := S,
       role := StateFollower }
-  have Hdtk1 : s.logst.dtk = σ.rcommit := by rw [Hdtk, Hca]; exact HrcN
+  have Hdtk1 : s.logst.dtk = σ.rcommit := by rw [Hdtk, Hca']; exact HrcN
   ihave #Hphw : phsWit γ.raft hprev $$ []
   · unfold phsWit
     isplitr
-    · ipureintro; unfold TermPos; rw [Hhz, Hca]
+    · ipureintro; unfold TermPos; rw [Hhz, Hca']
       simp only [restartP] at Htp; rw [HsT]; exact Htp
     iright
-    rw [Hhz, Hca]
+    rw [Hhz, Hca']
     iExactEq Hcw
     simp only [restartP]; rw [HsT]
   ihave #Hph : prevHS γ.raft rnv.prevHardSt' hprev rs0.phs $$ []
@@ -964,18 +975,21 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
       show HardStateM.mk s.term s.vote s.logst.committed = hprev
       rw [Hhz, Ht, Hv, Hcm]
     refine ⟨by show HsLe hprev (hsOf s1); rw [Hh]; exact HsLe.refl _, HsLe.zero _, fun _ => ?_,
-      fun sid hs _ => by change s.logst.snap = some sid at hs; rw [Hsn0] at hs; cases hs⟩
-    show uint.Z hprev.Commit' < uint.Z s.logst.inprogress
-    rw [Hhz]
-    show uint.Z (committedAfter σ.base σ.hs) < _
-    rw [Hca, Hsvr.2]
-    simp only [σv]
-    omega
+      fun sid hs _ => (by change s.logst.snap = some sid at hs; rw [Hsn0] at hs; cases hs), ?_⟩
+    · show uint.Z hprev.Commit' < uint.Z s.logst.inprogress
+      rw [Hhz]
+      show uint.Z (committedAfter σv.prev (raisedHs (plogLast σv.prev σv.ents) σ.hs)) < _
+      rw [Hca', Hsvr.2]
+      simp only [σv]
+      omega
+    · -- (2026-11-30, S0) the durable state the node starts from: its term and vote the node's
+      show DurTVLe S s.term s.vote
+      rw [Ht, Hv, HsT, HsV]; exact DurTVLe.refl S
   -- (2026-11-02, stage II (u)) the configuration point within the stored commit, no snapshot
   have HcapR : CapOk rs0 s1 := by
     refine ⟨?_, fun l (h : (none : Option SnapLoan) = some l) => by simp at h, fun _ p hp => ?_⟩
     · show (a : Int) ≤ uint.Z s.logst.committed
-      rw [Hcm, Hca]; omega
+      rw [Hcm, Hca']; omega
     · change s.logst.snap = some p at hp; rw [Hsn0] at hp; cases hp
   -- (#33 S4) the protocol reading, the in-progress boundary, the scope
   have HipR : uint.nat s1.logst.inprogress = σ.b + σ.ents.length + 1 := by
@@ -1054,7 +1068,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
     · iapply rnScopeAt_start sc rsK s1 (interface.ok si) Hsg
         (fun md h => ⟨HscR md h, HcinR md h, HkR, fun _ => HxR md⟩) $$ Hscp
   -- the driver's view of the configuration is the node's: at the configuration point `a`
-  have Hhp : hprev = σ.rhs := by rw [Hhz, Hca]; rfl
+  have Hhp : hprev = σ.rhsAt S := by rw [Hhz, Hca', HsT, HsV]; rfl
   -- the post: the node at `rawNodeRestarted`, its committed log, the slot's generation, the
   -- durable state back, the storage's frame
   imodintro
@@ -1075,7 +1089,7 @@ theorem NewRawNode_restartAt_impl (sc : Option RnMode)
   isplitl [Hrn]
   · rw [← HrR]
     iExactEq Hrn
-    simp only [rsK, rs0, rawNodeRestarted, Hhp, Cluster.rnMode, StorContents.rhs_term]
+    simp only [rsK, rs0, rawNodeRestarted, Hhp, Cluster.rnMode, StorContents.rhsAt_term, HsT]
   isplitr
   · ipureintro
     intro hb
@@ -1144,7 +1158,7 @@ variable [GooseExts]
 /-- An empty storage holds the initial durable state. -/
 theorem emptyStorContents_holds : StorageHolds RaftState.init emptyStorContents := by
   unfold StorageHolds
-  refine ⟨Int.le_refl _, ?_, ?_, rfl, rfl, ?_, ?_, ?_, ?_⟩
+  refine ⟨Int.le_refl _, ?_, ?_, .inl ⟨rfl, rfl⟩, ?_, ?_, ?_, ?_⟩
   · simp [plogTermAt, RaftState.init]
   · rfl
   · simp [StorContents.b, StorContents.commit]
@@ -1200,7 +1214,8 @@ theorem NewRawNode.wp_proofEmptyStart
   iapply HΦ
   isplitr; · ipureintro; exact Herr
   iexists sn, g, K
-  have Hrhs0 : emptyStorContents.rhs = hsZero := emptyStorContents.rhs_of_le (Nat.le_refl _)
+  have Hrhs0 : emptyStorContents.rhsAt RaftState.init = hsZero := by
+    rw [StorContents.rhsAt_of_tv rfl rfl]; exact emptyStorContents.rhs_of_le (Nat.le_refl _)
   rw [Hrhs0] at *
   iframe Hrn Hgen Hfree HrS HF
 

@@ -71,7 +71,7 @@ def leaderOwnM (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat)
       (rmap : GMap SID Loc) (nt : GoMap) (sd : GoChan) (n0 : Nat),
     leaderIs γ T i ∗ len0Is γ T n0 ∗
     r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ notifyChan cc ∗
-    r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ i T cm ∗
+    r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ rc i T cm ∗
     r.[Raft, go!"leaderState"].[leaderState, go!"inflight"] ↦ infl ∗
     infl ↦* fs.map InflightItem.f ∗ ownSliceCap Loc infl (DFrac.own 1) ∗
     ⌜(fs.map InflightItem.k).Pairwise (· < ·)⌝ ∗
@@ -104,7 +104,7 @@ theorem leaderOwnM_fields (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : 
     leaderOwnM r γ rc i T P L ⊢ ∃ (cc sd : GoChan) (cm : Loc),
       r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc ∗ notifyChan cc ∗
       r.[Raft, go!"leaderState"].[leaderState, go!"stepDown"] ↦ sd ∗ notifyChan sd ∗
-      r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ i T cm ∗
+      r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm ∗ isCommitment γ rc i T cm ∗
       (r.[Raft, go!"leaderState"].[leaderState, go!"commitCh"] ↦ cc -∗
        r.[Raft, go!"leaderState"].[leaderState, go!"stepDown"] ↦ sd -∗
        r.[Raft, go!"leaderState"].[leaderState, go!"commitment"] ↦ cm -∗ leaderOwnM r γ rc i T P L) := by

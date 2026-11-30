@@ -33,7 +33,7 @@ abbrev github_com.hashicorp.raft.Raft.pipelineSend.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (T : Nat) (j : SID) (s : Loc)
     (pI : GoInterfaceOk) (nxt : Loc) (lastIndex : w64) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-     replShared r γ rc i T j s ∗ leaderIs γ T i ∗ termLb γ i T ∗ isPipeline pI γ rc.hk j T ∗
+     replShared r γ rc i T j s ∗ leaderIs γ T i ∗ termLb γ i T ∗ isPipeline pI γ rc.hk i j T ∗
      (∃ v : w64, nxt ↦ v) ∗ rtok tid }}
     (App (App (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"pipelineSend")) (Val #s))
       (Val #(GoInterface.ok pI))) (Val #nxt)) (Val #lastIndex))

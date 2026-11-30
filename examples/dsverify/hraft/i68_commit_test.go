@@ -1,8 +1,6 @@
-//go:build i68regress
-
 // The fork's follower-commit tests of #68 (notes/dsv-hraft.md, "The follower commit index can move
-// back"): go test -tags i68regress -run TestI68 . TestI68CommitIndexRegresses fails until the fix is
-// made (held for the project lead), so the file is behind a build tag.
+// back"): go test -run TestI68 . TestI68CommitIndexRegresses failed before Antithesis's patch R5 (the
+// commit index only moves forward); TestI68R5FollowerCommit is their R5 reproducer.
 
 package raft
 
@@ -51,7 +49,7 @@ func i68Send(t *testing.T, r *Raft, trans *stubTransport, term, prev, prevTerm, 
 	}
 }
 
-// R5 (the artifact's reproducer, ported to the fork's stub transport): passes on the fork (fix 39e0c82).
+// R5 (the artifact's reproducer, ported to the fork's stub transport): passes on the fork (fix 39e0c82, then their R5).
 func TestI68R5FollowerCommit(t *testing.T) {
 	r, trans, fsm := i68Follower(t)
 	defer r.Shutdown()

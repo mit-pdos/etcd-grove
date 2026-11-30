@@ -33,7 +33,7 @@ open github_com.hashicorp.raft github_com.hashicorp.raft.gprot proto
 theorem github_com.hashicorp.raft.commitment.match.wp_proof
     (wp_recalculate : github_com.hashicorp.raft.commitment.recalculate.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.commitment.match.spec (GF := GF) (hG := hG) :=
-  fun γ i T cm j k => by
+  fun γ rc i T cm j k => by
   wp_start as ⟨#Hcm, #Hk⟩
   wp_apply wp_with_defer as %defer Hdefer
   unfold isCommitment
@@ -66,10 +66,10 @@ theorem github_com.hashicorp.raft.commitment.match.wp_proof
       icases Hk with (%h0 | #Hack)
       · exfalso; exact hk0 h0
       wp_apply (wp_mapInsert (K := SID) (V := w64) ServerID.ty mi mm j k) $$ [$Hmm] as Hmm
-      ihave ⟨-, Hacks⟩ := BigSepM.bigSepM_insert_acc (Φ := fun j m => iprop(⌜m = W64 0⌝ ∨ ackIs (GF := GF) γ j T (uint.nat m) ∨ lciOk γ T (uint.nat m))) (m := mm) hj $$ Hacks
+      ihave ⟨-, Hacks⟩ := BigSepM.bigSepM_insert_acc (Φ := fun j m => iprop(⌜m = W64 0⌝ ∨ matchJ (GF := GF) γ rc i j T (uint.nat m))) (m := mm) hj $$ Hacks
       ihave Hacks := Hacks $$ %k []
       · iright; iexact Hack
-      wp_apply (wp_recalculate γ i T cm) $$ [Hch Hmi Hmm Hacks Hci Hcc] as Hinv
+      wp_apply (wp_recalculate γ rc i T cm) $$ [Hch Hmi Hmm Hacks Hci Hcc] as Hinv
       · unfold commitInv
         iexists ch, mi, (<[j := k]> mm), ci, si, n0, p, e
         iframe; iframe #

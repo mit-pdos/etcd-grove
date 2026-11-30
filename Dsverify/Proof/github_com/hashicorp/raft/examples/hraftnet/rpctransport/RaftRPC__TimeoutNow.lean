@@ -34,8 +34,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Timeout
     (wp_toHeader : github_com.hashicorp.raft.examples.hraftnet.rpctransport.toHeader.spec (GF := GF) (hG := hG))
     (wp_deliver : github_com.hashicorp.raft.examples.hraftnet.rpctransport.Transport.deliver.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.TimeoutNow.spec (GF := GF) (hG := hG) := by
-  intro s γ snapP i W C args reply w h c
-  wp_start as ⟨#Hs, Hargs, Hown, %Hv, Hrep⟩
+  intro s γ snapP wa i W C args reply w h c
+  wp_start as ⟨#Hs, Hargs, Hown, %Hv, Hwr, Hrep⟩
   unfold isRcv
   icases Hs with ⟨%t, #Hs, #Ht⟩
   unfold hdrOwn
@@ -57,9 +57,9 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Timeout
   (try wp_auto)
   wp_alloc p as Hp
   (try wp_auto)
-  wp_apply (wp_deliver t γ snapP i W C _ _ false
+  wp_apply (wp_deliver t γ snapP wa i W C _ _ false
       (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.TimeoutNowResponse.ty
-        (github_com.hashicorp.raft.tnRespQ (github_com.hashicorp.raft.raftAnn github_com.hashicorp.raft.RaftHooks.trivial i) c))) $$ [$Ht Hp]
+        (github_com.hashicorp.raft.tnRespQ (wa i) c))) $$ [$Ht Hp Hwr]
     as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
   · iintro %ch %γc #Hb
     isplit
@@ -68,9 +68,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Timeout
       isplitr
       · ipureintro; rfl
       iright; iright; iright
-      ihave #Hann := github_com.hashicorp.raft.reqAnn_trivial (GF := GF) i (.tn c)
       iexists p, _, c, γc
-      iframe Hp Hb Hann
+      iframe Hp Hb Hwr
       isplitr
       · ipureintro; rfl
       unfold github_com.hashicorp.raft.tnReq github_com.hashicorp.raft.hdrOk
@@ -81,7 +80,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Timeout
       exact absurd Hf (by decide)
   subst Herr Hres
   unfold github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.tnRespQ
-  icases HQ with ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, ⟨%id1, %ad1, #Hid1, #Had1⟩, -⟩
+  icases HQ with ⟨%q, ⟨%Hen, %Hrq⟩, %rp, Hq, ⟨%id1, %ad1, #Hid1, #Had1⟩, HA⟩
   rw [Hen, Hrq]
   wp_auto
   wp_apply wp_toHeader $$ [$Hid1 $Had1] as %i1 %d1 ⟨-, -, Hi1, Hd1⟩
@@ -90,11 +89,13 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Timeout
   iexists _, ⟨(zeroValDef : TimeoutResp).Failed', (zeroValDef : TimeoutResp).Err', ⟨rp.RPCHeader'.ProtocolVersion', id1, ad1⟩⟩
   iframe Hrep
   unfold timeoutRespOwn hdrOwn
-  isplitr
-  · ipureintro; exact ⟨rfl, rfl⟩
-  isplitr
-  · ipureintro; rfl
-  iframe Hi1 Hd1
+  isplitl [Hi1 Hd1]
+  · isplitr
+    · ipureintro; exact ⟨rfl, rfl⟩
+    isplitr
+    · ipureintro; rfl
+    iframe Hi1 Hd1
+  · unfold wAnn; iright; iexact HA
 
 end proof
 

@@ -29,14 +29,14 @@ at `n0 + 1`, over the voters of `c` (stage 4: the configuration entry at `p` of 
 commitment counts: it takes its half of `ccfgOwn γ i T p`; stage 3: the bootstrap configuration's
 voters). -/
 abbrev github_com.hashicorp.raft.newCommitment.spec : Prop :=
-  ∀ (γ : GNames) (i : SID) (T n0 p : Nat) (ch : Loc) (c : Configuration) (ss : List Server)
+  ∀ (γ : GNames) (rc : RCtx GF) (i : SID) (T n0 p : Nat) (ch : Loc) (c : Configuration) (ss : List Server)
     (e : Entry) (si : w64),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ Inv γ ∗ notifyChan ch ∗
      cfgVal γ c ss ∗ llogIdx γ T p e ∗ ⌜e.kind = kConfig ∧ e.data = encodeServers ss ∧ γ.cv = cfgDec γ.srvs⌝ ∗
      ccfgOwn γ i T p ∗ leaderIs γ T i ∗ len0Is γ T n0 ∗
      ⌜uint.nat si = n0 + 1⌝ }}
     (App (App (App (Val (@! github_com.hashicorp.raft.newCommitment)) (Val #ch)) (Val #c)) (Val #si))
-  {{ (cm : Loc), RET #cm; isCommitment γ i T cm }}
+  {{ (cm : Loc), RET #cm; isCommitment γ rc i T cm }}
 
 end spec
 

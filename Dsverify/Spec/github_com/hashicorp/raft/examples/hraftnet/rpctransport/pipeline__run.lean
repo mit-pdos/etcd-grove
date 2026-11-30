@@ -25,8 +25,8 @@ open github_com.hashicorp.raft.examples.hraftnet.rpctransport
 
 /-- `p.run()`: sends the queued requests one after another, each future completed and handed to the consumer, until the pipeline is closed. -/
 abbrev github_com.hashicorp.raft.examples.hraftnet.rpctransport.pipeline.run.spec : Prop :=
-  ∀ (p : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (j : github_com.hashicorp.raft.proto.SID) (T : Nat),
-    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isPip p γ j T }}
+  ∀ (p : Loc) (γ : github_com.hashicorp.raft.gprot.GNames) (i j : github_com.hashicorp.raft.proto.SID) (T : Nat),
+    {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.hraftnet.rpctransport ∗ isPip p γ i j T }}
       (App (Val (p @!! go.GoType.PointerType pipeline.ty @!! go!"run")) (Val #()))
     {{ RET #(); True }}
 
