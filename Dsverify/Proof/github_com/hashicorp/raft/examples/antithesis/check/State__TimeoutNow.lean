@@ -35,10 +35,9 @@ theorem State.TimeoutNow.wp_proof
     (wp_setStr : setStr.spec (GF := GF) (hG := hG))
     (wp_setBool : setBool.spec (GF := GF) (hG := hG)) :
     State.TimeoutNow.spec (GF := GF) (hG := hG) := by
-  intro p s k o
+  intro p s k
   wp_start as ⟨#Hs, %Hk⟩
-  obtain ⟨hk0, hkn, Ho⟩ := Hk
-  subst Ho
+  obtain ⟨hk0, hkn, hB⟩ := Hk
   ihave #Hs0 := Hs
   iunfold stateRO at Hs0
   iNamed Hs0

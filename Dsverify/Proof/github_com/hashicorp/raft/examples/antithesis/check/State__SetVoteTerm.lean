@@ -37,10 +37,9 @@ theorem State.SetVoteTerm.wp_proof
     (wp_name : State.name.spec (GF := GF) (hG := hG))
     (wp_votesAdd : votesAdd.spec (GF := GF) (hG := hG)) :
     State.SetVoteTerm.spec (GF := GF) (hG := hG) := by
-  intro p s k o
+  intro p s k
   wp_start as ⟨#Hs, %Hk⟩
-  obtain ⟨hk0, hkn, hB, Ho⟩ := Hk
-  subst Ho
+  obtain ⟨hk0, hkn, hB⟩ := Hk
   ihave #Hs0 := Hs
   iunfold stateRO at Hs0
   iNamed Hs0
