@@ -367,7 +367,7 @@ theorem getIsPkgInit_wf : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.exam
   have h65 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.hraftnet (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
-    exact ⟨h31, h18, h55, h58, h10, h5, h61, h54, h57, h64, h4, h52, h33, h56, True.intro⟩
+    exact ⟨h10, h31, h5, h18, h61, h54, h58, h57, h64, h4, h55, h52, h33, h56, True.intro⟩
   have h66 : GetIsPkgInitProp pkg_id.github_com.hashicorp.raft.examples.antithesis (getIsPkgInit (GF := GF)) := by
     refine And.intro ?_ ?_
     · rfl
