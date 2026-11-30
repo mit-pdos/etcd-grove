@@ -1383,3 +1383,37 @@ log `/shared/tmp/k10/build-k10-32-a.log`.
    prover `pagedChunks` and its consumer `GetList`, then `GetList.spec`'s `listErr` arm; `call.specG`'s `EOther`
    `rawCompOk` (`σ.rev < 2^63` from the dist read updates' `kvRoom σ`); `compacted.spec`; `Serve.spec`'s conjunct;
    `srvAnsOk_of_serve` without `hcp` (K10-14/K10-16 texts).
+
+## K10-33 (2026-11-30): plan steps (1)-(2) done (the list chain carries the compacted provenance to `GetList.spec`)
+
+**Commit `2fa54e24c8`** (K10-32's patch, two fixes: `interpretListError`'s `obtain ⟨x, hx⟩`; `pagedChunks` drops
+the new conjunct). Posts only:
+- `readErrIs` (defs): gains `rangeErrSound`'s compacted half at `rev`. New `compRead rev Q` (= `∃ R σ crev, □ Q R σ ∗
+  ⌜crev ≤ σ.rev ∧ rev ≤ σ.rev ∧ rangeRev(σ.rev, rev) < crev⌝`).
+- `interpretListError.spec` post: before `listErrF c e`; after `listErrF c e ∗ ⌜e = err ∨ ∃ y, err = mkOk EtcdError #y ∧
+  y.desc' = compactedDesc⌝`.
+- `store.listReadError.spec` post, `listErr` arm: before `listErr c e`; after `listErr c e ∗ (kClientErr e ∨ compRead
+  withRev Q)`.
+Build: fk-lean1 at `2fa54e24c8`, 16 leaves (`/shared/tmp/k10/k10-33-leaves.txt`): exit 0, 13095 jobs, 271 s
+(`/shared/tmp/k10/build-k10-33-a.log`).
+
+**Commit `4000c15d1b`.** New `listErrSrc err rev lim Q := kClientErr err ∨ compRead rev Q ∨ ⌜0 < sint.Z lim⌝` (defs).
+- `pagesOk` error clause: before `… ∨ listErr c e`; after `… ∨ (listErr c e ∗ listErrSrc e rev0 lim0 Q)`.
+- `store.GetList.spec` post, error arm: before `listErr c err ∗ ∃ os rv cont rem, L.listAt …`; after `listErr c err ∗
+  listErrSrc err (listRevL m recur lim n) lim Q ∗ ∃ …` (`lim` = `opts.Predicate'.Limit'`).
+- `pagedChunks`' internal `pageInv` gains `0 < sint.Z lim0` (page 0 with more: `limN lim0 = 0` reads the whole scope),
+  so a later page's error gives the third arm; page 0's gives `listReadError`'s two.
+Consumers unchanged (`callG`, `StoreList` re-check: they drop the conjunct). Build of record: fk-lean1 at `4000c15d1b`,
+the 16 leaves of every changed file (`/shared/tmp/k10/k10-33-leaves-b.txt`: incl. `k8s.all.TopLevelRobustness`,
+`k8s.etcd3.Results`, `k8s.dist.RunStoreLinked`, `k8s.dist.StoreDoOk`): exit 0, 13095 jobs, 258 s
+(`/shared/tmp/k10/build-k10-33-b.log`).
+
+### Handoff K10-33 (START HERE)
+
+1. Branch `k12a/2026-11-29` at `4000c15d1b` + notes. Lean not merged again.
+2. Next, step (3): in `call.specG`'s `EOther` list arm (`callG.lean` ~656, `icases Hres with (⟨#Herr, -⟩ | …)`: keep
+   the `listErrSrc` conjunct) prove `rawCompOk x y.Raw'` (K10-14's text): `kClientErr` → `.plain` view (not `Expired`:
+   `clientErrPlain_holds` + `apiErrAt_plain_status_excl`); `compRead R0 QL` with `R0 = listRevL …`: if `R0 = 0`,
+   `rangeRev(σ.rev, 0) = σ.rev` contradicts `< crev ≤ σ.rev` given `σ.rev < 2^63` (from `QL`'s `kvRoom σ`, `CallD.lean`
+   172-243), else `R0 ≠ 0` gives `pastReadL` (Exact, `n ≠ 0`) or `0 < Limit`; `0 < Limit` → `pinnedReadL`. The other
+   `EOther` arms (unary) are `.plain`. Then `compacted.spec`, `Serve.spec`'s conjunct, `srvAnsOk_of_serve` without `hcp`.
