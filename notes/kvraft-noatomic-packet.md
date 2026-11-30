@@ -765,3 +765,52 @@ disjunct gaining `ls.snap = none`, or an invariant giving it): Spec text beyond 
 5. Then the modules downstream of these (not yet tried), the copies (`etc/gen-raft-tla.py`, `etc/copy-part.py`), full build,
    the ledger entries (`loadState`, `maybeSendSnapshot`, `switchToConfig`, `applyConfChange`), steps 3 (F3 with the committed
    case: `msgF3 .app/.snap` and `witE`'s case, per the lead) and 4.
+
+**Step 2b: built (2026-11-30, tenth session).** On `raft-tier2-t2-wip2/2026-11-30`; a full `lake build` succeeds (32546
+jobs, VM), no axiom or `sorry` added. The list above, done:
+1. `stepLeader/Rest.lean`: the `MsgSnapStatus` reject arm (`PrAk.fields` at the cleared `pendingSnapshot`, then
+   `becomeProbe`); `wp_stepLeader_appresp` takes `HrecA : m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
+   (s.gh.ak !! (m.From', s.term)).isSome` (passed by `stepLeader.lean` and RaftNoAx's own copy from `stepLeader.spec`'s
+   step-1 premise): `MaybeUpdate` by `prAk_maybeUpdate` (index `0` changes nothing, else recorded), the probe arm's
+   `BecomeReplicate` recorded or `PrAk.becomeReplicate_eq` (the shortcut), the snapshot arm's `BecomeProbe; BecomeReplicate`
+   by the new `PrAk.of_snapshot` (an unrecorded snapshot peer has the term everywhere above the commit index), the reject
+   arms recorded.
+2. `maybeSendAppend`: `sentEntries_ak`'s guard `to ≠ id`.
+3. **Spec premises (internal; ledger: the two 2026-11-30 step-2b entries).**
+   - `raft.switchToConfig.spec`: `(s.role = .leader → s.stepfn = stepFuncOf .leader → ∀ v p, pvs !! v = some p → v ≠ s.lead →
+     PrAk s v p)`. *Today:* only the new values' bounds (`PrOkN`). *With:* F2 of the new values. *Why:* `"Hback"` takes
+     `PrvalsOk`, which holds F2. *Risk:* callers are `applyConfChange` (`PrKept.prAk`) and `appliedSnap` (a follower).
+   - `raft.applyConfChange.spec`/`.specU`/`.specS` and `raft.applyConfChange.tracedSpec`: `(s.role = .leader → LastTermOk
+     s.logst s.term)` (new `Defs.lean` predicate: the log's term at its last index is `T`). *Today:* none. *With:* a leader's
+     last entry is of its term. *Why:* `initProgress` puts a new peer's `Next` at the last index. *Risk:* callers
+     (`RawNode.ApplyConfChange`, `wp_applyConf_dyn`, `wp_rn_raft_applyConfChange`, `TracedNodeRun`'s `_g`) read it off
+     `campOwn` (`ownLogGhost_leader_lastTerm`, `ownRaftGhost_leader_lastTerm`, `ownRaftGhost_lastTermN`,
+     `ownStepGhost_lastTerm`) with `ownRaftPhysC_lastTerm`/`ownRaftPhys_lastTerm` (`LastTermOk.of_plogLast`, the log
+     well-formed); `Bootstrap` is a follower. Nothing outside raft and its copies uses these specs.
+   - (Earlier, now in the ledger too) `raft.loadState.spec`: `s.role ≠ .leader`; `raft.maybeSendSnapshot.spec`: `(∀ p,
+     s.prvals !! to = some p → uint.Z p.next ≤ uint.Z s.logst.committed + 1)`.
+4. The view's premise at `InvNodeRun` (×2), `RawNode__acceptReady`, `RawNode__HasReadyAbs`, `TracedRawNodeAdvance` (×2,
+   `_snp`), `RawNode__Bootstrap` (×2, `log_at`), `appliedSnap`. `LeadAcc` (`TracedRaftStepRecvLeadAccGates`) now holds
+   `PrvalsOk`'s bounds only (its F2 half reads `NGhost.ak`, which `raft.Step` records before the step, so `LeadAcc s m`
+   no longer transports to the recorded state).
+5. Copies regenerated (`etc/gen-raft-tla.py`, `etc/copy-part.py`); ledger entries written.
+
+*Remaining (exact):*
+- **Step 3: F3 with the committed case.** `msgF3` (`Protocol/GhostState.lean:3887`): `.app` becomes `⌜∀ e ∈ m.entries,
+  e.Term' = m.term ∨ uint.Z e.Index' ≤ uint.Z m.commit⌝ ∨ ∃ i, ackFrag γ m.dst m.term i` (the certificate is
+  `isMessage .app`'s own `commitIn γ (fp ++ l) m.commit m.term`); `.snap` holds of every snapshot message already
+  (`isMessage .snap` has `commitIn γ (fp ++ l) m.index m.term`), so its committed case needs no new data. `witE`
+  (`:3903`) gains the matching case in its third component, `commitIn γ X f.index' L'` (`f` at or below `L'`'s commit).
+  *Finding (not yet designed):* `cutWitM`/`cutWit` (`Protocol/EnterCutLag.lean:68`, `:789`) have no such case for an entry:
+  their entry clause is `L' = S0.term ∨ L' ≤ f.term'`, which a committed entry of an older term fails; so
+  `cutWitV_cut` cannot pass a committed witness on without a committed case in `cutWit` and a new branch in the cut core
+  (`raft_cut_coreLag` and the "history through the witness" lemma after `cutWit`). That is T1's/stage 1b's vocabulary,
+  internal (no Spec or `Api`/`Linked` mentions `cutWit`), but a proof change of the cut core, to design first. Then
+  `isMessage_msgF3`: F3 of every message, from `maybeSendAppend`'s send (`ReplSends`/`AppOk` with `PrAk` of the peer: an
+  unrecorded peer's entries from `Next` on are of the term above the commit index; `msgF3`'s `.app` from that, with the
+  message's `commit = committed`), under the two guards (`HldOk`, `NStateWf`, `AppOk`'s `m.dst ≠ id`), discharged in
+  `raft.Step` before the ghost dispatch.
+- **Step 4:** drop `MsgCarries`, `witE`'s fourth disjunct and `cutWitV_cut`'s `□ ∀ m, isMessage γ m -∗ msgF3 γ m`
+  hypothesis (`witDis_elim` goes).
+- Then merge into `raft-tier2-t2/2026-11-30`, delete the WIP branches (`-wip`, `-wip2`, remote and local), gates, push;
+  `notes/STATUS.md`.
