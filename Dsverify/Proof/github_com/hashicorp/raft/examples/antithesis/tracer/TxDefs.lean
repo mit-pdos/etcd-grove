@@ -232,8 +232,10 @@ instance isTT_persistent tt t tc γa inner snapP wa W C ch :
 /-- **An outgoing AppendEntries' reports** (the caller's steps, over the wire `wa`; #68 H2b, helper rf: to
 the server `j`, which is the peer reported, raft's transport contract `isTransport`): its `rpc.send`
 gives the wire's request annotation (which carries the request's copy ticket, `cpAnn`, minted by the
-send's report: `RxDefs.lean`'s header); its `rpc.return` (the responder's facts and the wire's response
-annotation in hand) gives raft's (`respAnn`); its `rpc.fail` nothing. -/
+send's report: `RxDefs.lean`'s header); its `rpc.return` (the responder's facts, the wire's response
+annotation and (#68 H2b, helper ae) the responder's failure witness at the wire's `ns`, which the kit
+transport passes on, in hand) gives raft's (`respAnn`, and `aeFail` at raft's `noSnap`); its `rpc.fail`
+nothing. -/
 def aeLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
   iprop((□ ∀ (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
         (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (r : Nat),
@@ -245,7 +247,8 @@ def aeLaw (tc : TracerCtx GF) (wa : SID → ChanAnn GF) : IProp GF :=
         (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (rp : github_com.hashicorp.raft.AppendEntriesResponse),
       github_com.hashicorp.raft.gprot.isSrv tc.γ j -∗
       aeReq tc.γ rq snd T prev pt ents lci ss -∗ aeResp tc.γ rp j T (prev + ents.length) (isHb prev ents lci) ss -∗
-      (wa j).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗ ∀ r : Nat,
+      (wa j).resp (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') -∗
+      github_com.hashicorp.raft.aeFail tc.γ (wa j).ns rp j T prev (isHb prev ents lci) -∗ ∀ r : Nat,
       emitStep tc.sc (evReturnV (aeKindV rq) (nameV j) (aeReqV rq ents) (aeRespV rp)) r
         (fun r' => iprop(tc.sc.R r' ∗ respAnn tc.rc.hk j (.ae snd T prev pt ents lci) rp.Success' (uint.nat rp.Term') ∗
           github_com.hashicorp.raft.aeFail tc.γ tc.rc.hk.noSnap rp j T prev (isHb prev ents lci)))) ∗
