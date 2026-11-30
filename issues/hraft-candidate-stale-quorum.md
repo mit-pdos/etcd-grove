@@ -1,7 +1,8 @@
 ---
-upstream: none
+upstream: reported
 checked: 2026-11-30
 links:
+  - hashicorp/raft#762 issue open: this bug (filed by us, 2026-11-30)
   - hashicorp/raft#727 issue open: related, not this bug: a leadership transfer to a non-voter
   - hashicorp/raft#759 issue open: related: a candidate from a leadership transfer does not step down on an AppendEntries of its own term, reported for its disruption; its proposed fix keeps that exemption until electSelf advances the term, so it does not block this reproduction (the configuration entry arrives during the pre-vote)
   - hashicorp/raft#758 issue open: related, not this bug: a delayed TimeoutNow (no term) forces any server to campaign
@@ -66,4 +67,4 @@ yes: the verification fork recomputes `votesNeeded` from the latest configuratio
 The issue text to file: [`hraft-candidate-stale-quorum/upstream-issue.md`](hraft-candidate-stale-quorum/upstream-issue.md), first drafted by Nickolai
 Zeldovich, revised 2026-11-30 after review. Its regression test, `TestRaft_CandidateQuorumAfterConfigurationChange` in hashicorp/raft's own `raft_test.go`,
 is on branch `repro/hraft-candidate-stale-quorum` of upamanyus/hashicorp-raft (`5e61618cced3`: Nickolai's commit, plus one making the hand-played vote and pre-vote replies match a real server's); `go test -run '^TestRaft_CandidateQuorumAfterConfigurationChange$' .` there
-fails on `main`. Not filed yet.
+fails on `main`. Filed as hashicorp/raft#762 on 2026-11-30.
