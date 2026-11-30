@@ -436,3 +436,54 @@ The Iris side must keep (for `sim_made`) the vote/leader-log frame of a write co
 `Sim`'s stability under the non-write ghost steps between reports (`becomeLeader`, `ack`, `commit`, ...): `LogInv`
 and `ledLog` read `σ.llog` of led terms, which only the leader's own append moves, and `LeadApp`/`ledAnn` hold
 vacuously for a term without a leader.
+
+### Helper sd (2026-11-30): the committing laws
+
+`Sim/Commit.lean` (defs tier, VM-built, no sorry, no axiom; imports `Sim/Logs`, `Sim/Rpc`, `Sim/Role`). Proved:
+`sim_sendAppend` (append and heartbeat; term over, no commit, `RecordedIn`, `LedCommit`), `sim_replyAppendOk`
+(ack; commit not moved, `FollowerCommit`, `LateCommit`), `sim_fsmApply` (`SeeCommit`'s three arms, with
+`StateMachineSafety`), `sim_replyVoteMoved` (vote or pre-vote, granted or not, `LateCommit`), `sim_replyPrevote`
+(commit not moved), `sim_replyAppendFail`. The four committing statements are `HraftSim.C.sim_<kind>.law` and
+supersede `Sim/Defs.lean`'s `sim_sendAppend/fsmApply/replyVoteMoved/replyAppendOk.law` (delete those). Generic:
+`track_commit` (`Track` with `CommitRec.c > 0`: `chain'`, `termLen'`, `srvLen'`, no violation from each property's
+condition), `track_apply0`, `commit_post`/`nocommit_post` (`Sim` and `SimC` after the step), `lc_ok`
+(LeaderCompleteness from `I3` + `ILC`), `cep_ok` (CommittedEntriesPreserved from `I4` + `IDur`), `ledCommit_true`,
+`recordedIn_eval`, `ledCommit_mono` (across `GC`), `sms_ok`.
+
+**`SimC`** (a separate structure, beside `Sim`; every other law keeps it with `SimC.keep`, `GC` with `SimC.gc`/`gcStar`):
+`commitOk` (a checker commit index is within `chain` and the node's durable prefix `dur.1`), `curDur` (an announced
+write keeps `dur.1`: sc's stores at `|log|+1`, `tr_gt_dur` for deletes; `sim_made` trivially), `leadAnn` (implied by
+sc's `LogInv.annLead`; can be derived and dropped), `ledHas` (a recorded leadership not over has its leader log:
+`BecomeLeader` adds both, `GC` drops only terms over), `confLen` (`confirmed` covers the servers). `sim_init` must
+give it (commit indexes 0, the lists of `Server`'s length).
+
+**Premises (what raft gives)**: `c ≤ (σ.srv i).dur.1` for every commit reported (raft's `durLb γ i c`: the
+`commitIndex` cell's value is `≤ dur.1` by `IDur`, but `cidxProv`/`CommitIndex()`/`setupAppendEntries` do not export
+it: **add `durLb` to what they return**, a small R4 addendum). A leader commit is `LedOk` (R4's leader `cidxProv`:
+leadership reported, `σ.leader`, past `len0`, `σ.commits`, `AckQuorum` from the `resp` annotations); a commit
+already recorded is `RecOk S T c` (the token the send that carried `c` returns: `sim_sendAppend`'s output; R5's
+`fseen` of the flight must carry it); a follower commit is the flight's (`c ≤ lci`, `c ≤ prev + |ents|`).
+
+**Findings** (no case of the binding rejecting a step raft makes was found; three proof obligations for raft/the
+Report proof):
+1. **`ackFollower` after the commit.** `Raft__appendEntries`'s proof fires the follower's ack ghost step
+   (`ackFollower_R`, after `processLogs`) after `setCommitIndex`; the FSM goroutine can apply the new commit before
+   it, and the binding's `SeeCommit` third arm then adds the ack fact, whose `FactOk` needs `σ.acked`. Fix
+   (proof-internal): fire `ackFollower` right after the store, before `setCommitIndex`. `sim_fsmApply` takes
+   `σ.acked i T (prev+|ents|)`.
+2. **Reply with an own leader commit `c ≤ lci` beyond the request's last index.** The binding takes
+   `FollowerCommit` whenever `commit ≤ m.commit`, and `CommitBeyondConfirmed` then needs `c ≤` the confirmed index.
+   A follower whose `c` is its own earlier leader commit (unreported) with `last < c ≤ lci` would be flagged.
+   Unreachable in hashicorp raft (a leader's first success to a follower has `prev ≥` the follower's matching
+   prefix, which holds `c`), but not given by raft's contracts: `sim_replyAppendOk` takes `lci < c` for the leader
+   disjunct; the Report proof must exclude the gap (or raft must export `c ≤ prev + |ents|` when `c ≤ lci`).
+3. **`fsm.apply` of a follower commit when the binding's `LedCommit` also holds.** The binding then records the
+   commit with the entry's term (`ledRec`), and `LeaderCompleteness` for it needs "committed by an ack quorum of all
+   servers in that term ⇒ every later leader holds it": `ILC` gives it for `committed` with an admissible
+   configuration, which needs H2's fixed configuration (all servers voters, no configuration entry) as a `σ`
+   invariant. `sim_fsmApply`'s flight disjunct takes `S.ledCommit k c = .ok false`; adding the configuration
+   invariant (or a `PInv` lemma) removes it.
+4. `sim_replyVoteMoved` takes a leader commit only: a follower commit moved at a vote reply is excluded by
+   `flushReply` (the flight's reply, with its commit, is reported before any later reply): the Report proof.
+
+VM builds: `lake build …Sim.Commit` (1515 jobs, clean), `etc/tier-check.py --check` ok (Commit: defs).
