@@ -44,10 +44,8 @@ public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.WatchDist
 public import Proof.github_com.mit_pdos.etcd_grove.examples.etcd.dist.putget.Defs
 public import Proof.github_com.mit_pdos.etcd_grove.examples.lib.etcdstart.Link
 public import Proof.go_etcd_io.etcd.client.v3.kubernetes.Link
-public import Proof.go_etcd_io.etcd.server.v3.storage.mvcc.ApiResults
 public import Proof.go_etcd_io.etcd.api.v3.v3rpc.rpctypes.Init
 public import Proof.go_uber_org.zap.NewNop
-public import Proof.google_golang_org.grpc.WithNoProxy
 public import Proof.context.ErrAny
 public import Proof.strconv.Itoa
 public import Net.Proof.github_com.mit_pdos.etcd_grove.examples.lib.remote.Link
@@ -89,7 +87,7 @@ theorem wp_holdForever : holdForever.spec (GF := GF) (hG := hG) :=
   holdForever.wp_proof time.Sleep.wp_proof
 
 theorem wp_newKubeClient : newKubeClient.spec (GF := GF) (hG := hG) :=
-  newKubeClient.wp_proof EtcdGrove.kubernetes.wp_New zap.NewNop.wp_proof grpc.WithNoProxy.wp_proof
+  newKubeClient.wp_proof EtcdGrove.kubernetes.wp_New zap.NewNop.wp_proof EtcdGrove.etcdstart.grpc.wp_WithNoProxy
     time.Sleep.wp_proof
 
 /-- The store service's codec, linked over `enc`. -/

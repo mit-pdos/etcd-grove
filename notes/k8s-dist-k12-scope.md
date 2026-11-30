@@ -2019,3 +2019,24 @@ Branch head: `5c3243c54c` + this notes commit.
 2. Review: the K12 statement chain is closed (no hypothesis): `k8s_safe_nocrash` ← `k8sBootNC_holds` + `k8sBootNCBad_holds`.
 3. Full gates (`FKLEAN1_GATES=1`) before the land stop.
 Branch head: `85be590b93` + this notes commit.
+
+## K12b-35 (2026-11-30): landing readiness of `k8s_safe_nocrash`
+
+- Merge of lean `8ec7a5f9ed` (Perennial `d76fe0fd5`) (`a5cc8845ab`): one conflict, `dist/NoForeignErase.lean` (lean had
+  renamed `histN` to `k8s_etcd3.histN` in it; deleted here by D3 (a), kept deleted); `gen-init.py` rewrote
+  `dist/PkgTable.lean`; every `gen-link.py` mode, `gen-btree-link.py`, `copy-part.py --check`, `gen-raft-tla.py --check`
+  and `goose.py --check --perennial /shared/perennial-d76fe0fd5` up to date.
+- Merge break (`57ac069735`): `dist/TopLevelWitness.lean`'s `machine_state`/`robustStart_nocrash` take the members'
+  `nameOk` (lean's etcd-dist `start_state` needs it since `84c6cc23d1`), the witness passes
+  `etcd_dist.witnessDeployment_names`.
+- Trust base (`2d7e255b07`): `etc/tcb-collections/k8s-dist.txt`, roots the Proof `TopLevelRobustness.lean` (already a
+  root of `etc/proof_roots.py`, as etcd-dist's: no `Results.lean` needed, form decided); baseline 179 axioms, 0 sorries,
+  63 opaques; each axiom is in `etcd-dist.txt`'s or `k8s-all-single-process.txt`'s baseline. `etc/tcb-report.py --check`:
+  matches `etc/tcb-baseline.txt` unchanged (355 axioms, 0 sorries, 86 opaques).
+- Bounds: `newKubeClient.spec`'s `threadBound ≤ 2^30` (K12b-13) was a new `spec-thread` match: allowed in
+  `etc/bounds-allow.txt` as `ConnectRetry`/`AwaitCluster` (K12a-8), for the coordinator to confirm. Bounds ok (383).
+- Gates run 1: everything ok but `api` (`etc/api/grpc.txt`, `etc/api/mvcc.txt`): `dist/NodeLinked.lean` imported
+  `Proof.google_golang_org.grpc.WithNoProxy` and `mvcc.ApiResults` (not importable; `*Linked` is not in the lists'
+  `exempt` regex). Fixed (proof edit): both come through `etcdstart`'s Link, already imported; `grpc.WithNoProxy.wp_proof`
+  replaced by `etcdstart`'s linked `EtcdGrove.etcdstart.grpc.wp_WithNoProxy`. Gates run 2: see the START HERE.
+- Land request draft: `/shared/tmp/k12/queue.md` (not posted).
