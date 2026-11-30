@@ -232,14 +232,14 @@ private theorem sentEntries_ok (s : NState) (p : Progress) (sl_e : GoSlice) (es_
   omega
 
 /-- (2026-11-30, T2 stage 2: F2) `SentEntries` keeps `PrAk` (as `sentEntries_ok` the bound). -/
-private theorem sentEntries_ak (s : NState) (to : w64) (p : Progress) (sl_e : GoSlice)
+private theorem sentEntries_ak (s : NState) (id to : w64) (p : Progress) (sl_e : GoSlice)
     (es_e : List EntryM) (psz : w64) (Hok : s.role = .leader → PrOkN s.gh.ns s.logst p)
-    (Hak : s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ s.lead → PrAk s to p)
+    (Hak : s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id → PrAk s to p)
     (Hnw : LogNoWrap s.logst)
     (Hlen : es_e.length = sint.nat sl_e.len ∧ 0 ≤ sint.Z sl_e.len)
     (Hlo : uint.Z s.logst.prev.index' + 1 ≤ uint.Z p.next)
     (Hpre : es_e <+: plogFrom (toPState s).base (toPState s).log p.next) :
-    s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ s.lead →
+    s.role = .leader → s.stepfn = stepFuncOf .leader → to ≠ id →
       PrAk s to (progressSentEntries p sl_e.len psz) := by
   intro Hl Hf Hne
   have Hp := Hok Hl
@@ -338,7 +338,7 @@ local macro "msa_send" : tactic => `(tactic| (
   · iframe
   ihave Hphys := Hpback $$ %_ Hpa %(progressSentEntries_learner _ _ _)
     %(sentEntries_ok s p sl_e es_e psz Hok Hnw Hlen Hlo Hpkgpre)
-    %(sentEntries_ak s to p sl_e es_e psz Hok Hak Hnw Hlen Hlo Hpkgpre)
+    %(sentEntries_ak s id to p sl_e es_e psz Hok Hak Hnw Hlen Hlo Hpkgpre)
   -- `pr.SentCommit(r.raftLog.committed)`: the argument first, then `pr` once more, at
   -- the value `SentEntries` left
   wp_apply raft.wp_load_raftLogC $$ Hphys as Hphys

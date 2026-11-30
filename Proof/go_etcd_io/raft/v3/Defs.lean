@@ -1522,6 +1522,17 @@ theorem PrAk.becomeReplicate_eq {s : NState} {v : w64} {p : Progress} (H : PrAk 
     · simp only [progressBecomeReplicate, progressResetState]
       exact h1.mono (by rw [hn]; word)
 
+/-- (F2) A peer in `StateSnapshot` that is not recorded has the leader's term everywhere above the
+commit index: any value keeps `PrAk` (`BecomeProbe` then `BecomeReplicate` at an acknowledgement past the
+first index). -/
+theorem PrAk.of_snapshot {s : NState} {v : w64} {p : Progress} (H : PrAk s v p)
+    (hs : p.state = .snapshot) (p' : Progress) : PrAk s v p' := by
+  rcases H with h | ⟨-, h2, -⟩
+  · exact .inl h
+  · have h0 := h2 hs
+    have hc := uint_Z_nonneg s.logst.committed
+    exact .inr ⟨h0.of_le (by omega), fun _ => h0, fun _ => h0.of_le (by omega)⟩
+
 /-- (F2) **Every peer of a leader stepping as one, but itself**: `PrAk`. The node is `s.lead` there
 (`HldOk`, a sibling conjunct of `ownRaftPhys`: `PrvalsOk` has no `id`); while `r.step` is not
 `stepLeader` (`becomeFollower`'s `reset`, which moves the term under the role) it asks nothing. -/

@@ -522,8 +522,8 @@ theorem wp_stepLeader_report
         wp_apply wp_Progress_BecomeProbe $$ [$Hpa] as Hpa
         ihave Hphys := Hpback $$ %(progressBecomeProbe { p with pendingSnapshot := W64 0 }) Hpa %(by first | rfl | simp)
           %(fun Hl => (Hok Hl).clearSnap.becomeProbe Hnw (fun hns => absurd Hsn ((Hok Hl).2 hns).2.2))
-          %(fun Hl Hf Hne => ((Hak Hl Hf Hne).fields rfl rfl rfl).becomeProbe (Hok Hl).clearSnap.1 Hnw
-            (by simp only; rw [Hsn]; decide))
+          %(fun Hl Hf Hne => (PrAk.fields (p' := { p with pendingSnapshot := W64 0 }) (Hak Hl Hf Hne)
+            rfl rfl rfl).becomeProbe (Hok Hl).clearSnap.1 Hnw (by simp only [Hsn]; decide))
         wp_apply raft.wp_load_idC $$ Hphys as Hphys
         wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
         wp_raft_logC
@@ -1370,6 +1370,16 @@ theorem appRespRan_of_ranCond (s : NState) (src idx : w64) (p : Progress) (hp : 
   · rintro ⟨p', hp', h⟩; rw [hp] at hp'; cases hp'; exact h
   · intro h; exact ⟨p, hp, h⟩
 
+/-- (2026-11-30, T2 stage 2: F2) `MaybeUpdate(n)` keeps `PrAk`: at `n = 0` it changes nothing, any other
+acceptance is recorded. -/
+private theorem prAk_maybeUpdate {s : NState} {v : w64} {p : Progress} {n : w64} (H : PrAk s v p)
+    (Hr : n ≠ W64 0 → (s.gh.ak !! (v, s.term)).isSome) : PrAk s v (progressMaybeUpdate p n) := by
+  by_cases h0 : n = W64 0
+  · subst h0
+    have : ¬ uint.Z p.matched < uint.Z (W64 0) := by have := uint_Z_nonneg p.matched; word
+    unfold progressMaybeUpdate; rw [if_neg this]; exact H
+  · exact .inl (Hr h0)
+
 set_option maxHeartbeats 1600000 in
 /-- **`MsgAppResp`** (2026-11-10, Q8 stage 1 slice 9; until then the premise `s.gh.tr = none`):
 rejected, `sendAppend`'s gate at `s`, `G` to `G`; accepted, `maybeCommit`'s per-outcome gate (`G` to
@@ -1417,6 +1427,10 @@ theorem wp_stepLeader_appresp
     -- last index: `sendTimeoutNow`'s
     (Hxta : m.Reject' = false → m.From' = s.lt → m.Index' = logLast s.logst →
       (s.gh.xt !! (m.From', s.term)).isSome)
+    -- (2026-11-30, T2 stage 2: F2) `stepLeader.spec`'s premise: a rejection, or an acceptance of a
+    -- non-zero index, from another node is recorded in `NGhost.ak`
+    (HrecA : m.From' ≠ id → (m.Reject' = true ∨ m.Index' ≠ W64 0) →
+      (s.gh.ak !! (m.From', s.term)).isSome)
     (ents : List EntryM) (ctx : List w8) (sn : Option SnapshotM) (rs : List Loc) (dq dqe : DFrac) (cap : Bool)
     (G : List Msg → IProp GF) (Gc : Bool → w64 → List Msg → IProp GF)
     {nc : Bool} (HiG : IdxFreeN nc s.gh.tr G) (HiC : ∀ b N, IdxFreeN nc s.gh.tr (Gc b N)) :
@@ -1606,6 +1620,7 @@ theorem wp_stepLeader_appresp
     -- (2026-10-20) `prok`'s last alternative, directly: its first ones fail slowly here (9s)
     ihave Hphys := Hpback $$ %(progressMaybeUpdate p m.Index') Hpa %(by first | rfl | simp)
       %(by intro Hl; exact (Hok Hl).maybeUpdate Hnw (Hidx Hrej))
+      %(fun Hl Hf Hne => prAk_maybeUpdate (Hak Hl Hf Hne) (fun h => HrecA Hne (.inr h)))
     have Hx : prvalsMatch s.prvals !! m.From' = some p.matched := by
       simp only [prvalsMatch, GMap.fmap_eq, GMap.lookup_fmap, Hpvs]; rfl
     have Hmm2 : prvalsMatch (<[m.From' := progressMaybeUpdate p m.Index']> pvs1) =
@@ -1672,6 +1687,10 @@ theorem wp_stepLeader_appresp
             rcases Hcb rfl with Hlt | Hnx
             · rw [← Hp2]; unfold progressMaybeUpdate; rw [if_pos Hlt]; simp only; word
             · rw [Hnx] at Hlo; word))
+          %(fun Hl Hf Hne => by
+            rcases Hcb rfl with Hlt | Hnx
+            · exact .inl (HrecA Hne (.inr (fun h0 => by rw [h0] at Hlt; have := uint_Z_nonneg p.matched; word)))
+            · exact (Hak Hl Hf Hne).becomeReplicate_eq Hnx)
         wp_join_done
         iexists progressBecomeReplicate p2
         iframe
@@ -1717,6 +1736,7 @@ theorem wp_stepLeader_appresp
           ihave Hphys := Hpback $$ %(progressBecomeReplicate (progressBecomeProbe p2)) Hpa %(by first | rfl | simp)
             %(fun Hl => ((Hok Hl).becomeProbe Hnw (fun hns => absurd Hst2 ((Hok Hl).2 hns).2.2)).becomeReplicate
               Hnw (fun hns => absurd Hst2 ((Hok Hl).2 hns).2.2))
+            %(fun Hl Hf Hne => (Hak Hl Hf Hne).of_snapshot Hst2 _)
           wp_join_done
           iexists progressBecomeReplicate (progressBecomeProbe p2)
           iframe
@@ -2244,6 +2264,7 @@ theorem wp_stepLeader_appresp
     ihave Hphys := Hpback $$ %(progressMaybeDecrTo p m.Index' np).2 Hpa %(by first | rfl | simp)
       %(fun Hl => (Hok Hl).maybeDecrTo Hnw (fun hns =>
         ⟨(Hrj Hty Hrej hns).1, (Hnp hns).1, (Hnp hns).2⟩))
+      %(fun _ _ Hne => .inl (HrecA Hne (.inl Hrej)))
     have Hmm2 : prvalsMatch (<[m.From' := (progressMaybeDecrTo p m.Index' np).2]> pvs1)
         = prvalsMatch s.prvals := by
       rw [← Hmm1]; exact prvalsMatch_insert_same _ _ p _ Hpvs1' (decrTo_match _ _ _)
@@ -2281,6 +2302,7 @@ theorem wp_stepLeader_appresp
       wp_apply wp_Progress_BecomeProbe $$ [$Hpa] as Hpa
       ihave Hphys := Hpback $$ %(progressBecomeProbe p2) Hpa %(by first | rfl | simp)
         %(fun Hl => (Hok Hl).becomeProbe Hnw (fun _ => Hrep))
+        %(fun _ _ Hne => .inl (HrecA Hne (.inl Hrej)))
       have HM3 : (progressBecomeProbe p2).matched = p2.matched := rfl
       generalize Hpvs3 : (<[m.From' := progressBecomeProbe p2]> pvs2 : GMap w64 Progress) = pvs3
       wp_apply wp_GetFrom.1 ml _ _ _ _ $$ [$Hm] as Hm
