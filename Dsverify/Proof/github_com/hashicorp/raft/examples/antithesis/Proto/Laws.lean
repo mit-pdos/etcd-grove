@@ -159,6 +159,284 @@ theorem accOk_sendAppend (h : sim_sendAppend.law) (cfg : Config) (i j : SID) (v 
   · exact Or.inl h1
   · exact Or.inr (RecOk.recI h1)
 
+/-! ## Acceptance of the reports whose commit may move (helper sg, 2026-11-30)
+
+A reported commit `c` is acceptable for one of three reasons (R4's `cidxProv`, `cidxWhy`): the node's
+commit index is already at it (`seen`: its `Tok.cidx`), it is a follower commit of the request in flight
+(`follower`: pure facts of the flight), or it is a leader commit of a term `T` (`leader T Q`: the node's
+`Tok.leader`, and the ack tokens of a quorum `Q`, each with the index it acknowledged). The case is a
+parameter of the acceptance lemmas; each mints the node's `Tok.cidx` (the law's conclusion). -/
+
+/-- Why a reported commit is acceptable (the acceptance lemmas' case parameter). -/
+inductive CommitWhy where
+  | seen
+  | follower
+  | leader (T : Nat) (Q : List (SID × Nat))
+
+/-- The tokens a leader commit's case takes: the leadership of `T`, the quorum's acks. -/
+def ledToks (i : SID) (T : Nat) (Q : List (SID × Nat)) : List Tok :=
+  .leader (nameOf i) T :: Q.map (fun jm => .fact (ackFactOf jm.1 i T jm.2))
+
+/-- The protocol premise of a leader commit's case (R4's leader `cidxProv`: raft's leader of `T`, the
+commit past the election-time log, recorded; the quorum distinct servers other than the leader, each
+acknowledging at least `c`, with the leader a majority). -/
+def LedA (i : SID) (T c : Nat) (Q : List (SID × Nat)) (σ : PState) : Prop :=
+  σ.leader T = some i ∧ σ.len0 T < c ∧ (∃ k p, c ≤ k ∧ σ.commits T k p) ∧ (Q.map Prod.fst).Nodup ∧
+    (∀ jm ∈ Q, jm.1 ∈ σ.srvs ∧ jm.1 ≠ i ∧ c ≤ jm.2) ∧ σ.srvs.length < 2 * (Q.length + 1)
+
+/-- The tokens of a case. -/
+def CommitWhy.toks (i : SID) (c : Nat) : CommitWhy → List Tok
+  | .seen => [.cidx (nameOf i) c]
+  | .follower => []
+  | .leader T Q => ledToks i T Q
+
+/-- The protocol premise of a case. -/
+def CommitWhy.A (i : SID) (c : Nat) : CommitWhy → PState → Prop
+  | .leader T Q => LedA i T c Q
+  | _ => fun _ => True
+
+/-- `LedOk` from the leader case's tokens and premise. -/
+theorem ledOk_of {S : State} {σ : PState} {i : SID} {T c : Nat} {Q : List (SID × Nat)}
+    (ht : ∀ t ∈ ledToks i T Q, TokOk S t) (hA : LedA i T c Q σ) : LedOk S σ i T c := by
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hA
+  refine ⟨ht _ List.mem_cons_self, h1, h2, h3, Q.map Prod.fst, h4, ?_, by rw [List.length_map]; exact h6⟩
+  intro j hj
+  obtain ⟨jm, hjm, rfl⟩ := List.mem_map.mp hj
+  obtain ⟨a, b, c'⟩ := h5 jm hjm
+  exact ⟨a, b, jm.2, c', ht _ (List.mem_cons_of_mem _ (List.mem_map.mpr ⟨jm, hjm, rfl⟩))⟩
+
+/-- `LedA` survives the history's growth. -/
+theorem LedA.growsH {σ σ' : PState} {i : SID} {T c : Nat} {Q : List (SID × Nat)} (h : LedA i T c Q σ)
+    (hg : GrowsH σ σ') : LedA i T c Q σ' := by
+  obtain ⟨hs, _, hl, hll, _, _, _, hcm, _⟩ := hg
+  obtain ⟨h1, h2, ⟨k, p, hk, hc⟩, h4, h5, h6⟩ := h
+  refine ⟨hl _ _ h1, ?_, ⟨k, p, hk, hcm _ _ _ hc⟩, h4, fun jm hjm => ?_, by rw [hs]; exact h6⟩
+  · rw [(hll T).2 (Or.inl (by rw [h1]; simp))]; exact h2
+  · obtain ⟨a, b, c'⟩ := h5 jm hjm; exact ⟨by rw [hs]; exact a, b, c'⟩
+
+theorem CommitWhy.A_growsH {σ σ' : PState} {i : SID} {c : Nat} (w : CommitWhy) (h : w.A i c σ)
+    (hg : GrowsH σ σ') : w.A i c σ' := by
+  cases w with
+  | seen => trivial
+  | follower => trivial
+  | leader T Q => exact LedA.growsH h hg
+
+/-- The three cases, in the checker's state: the commit seen, the follower case, or `LedOk`. -/
+theorem CommitWhy.why {cfg : Config} {S : State} {σ : PState} {V : SID → NodeV} (hS : Sim cfg S σ V)
+    {i : SID} (hi : i ∈ σ.srvs) {k : Nat} (hk : S.cfg.server[k]? = some (nameOf i)) {c : Nat} (w : CommitWhy)
+    (ht : ∀ t ∈ w.toks i c, TokOk S t) (hA : w.A i c σ) :
+    (c : Int) ≤ S.commitIndex[k]! ∨ w = .follower ∨ ∃ T Q, w = .leader T Q ∧ LedOk S σ i T c := by
+  cases w with
+  | seen => exact Or.inl (cidx_of_tok hS hi hk (ht _ (by simp [CommitWhy.toks])))
+  | follower => exact Or.inr (Or.inl rfl)
+  | leader T Q => exact Or.inr (Or.inr ⟨T, Q, rfl, ledOk_of ht hA⟩)
+
+/-- The protocol premise of an append's success reply (`sim_replyAppendOk.law`'s premises on `σ`). -/
+def ReplyOkA (i src : SID) (v : NodeV) (prev pt : Nat) (ents : RLog) (lci c : Nat) (w : CommitWhy)
+    (σ : PState) : Prop :=
+  i ∈ σ.srvs ∧ σ.leader v.dur.term = some src ∧ σ.acked i v.dur.term (prev + ents.length) ∧
+    AEok σ v.dur.term prev pt ents lci ∧ agree v.dur.log (σ.llog v.dur.term) (prev + ents.length) ∧
+    c ≤ (σ.srv i).dur.1 ∧ w.A i c σ
+
+/-- **rpc.reply, an append's success** (`sim_replyAppendOk.law`): the node's readiness, the request's
+sender's leadership (`Tok.leader`, carried by the request's annotation), and the commit's case; the ack's
+token and the node's `Tok.cidx` minted. The follower case's `c ≤ lci`, `c ≤ prev + |ents|` (R4's follower
+`cidxProv`), the leader case's `lci < c` (sd's finding 2) and `T ≤` the node's term are the caller's. -/
+theorem accOk_replyAppendOk (h : sim_replyAppendOk.law) (cfg : Config) (i src : SID) (v : NodeV)
+    (prev pt : Nat) (ents : RLog) (lci c : Nat) (w : CommitWhy) (hann : v.ann = none)
+    (hfl : v.flight = some (aeFact src i v.dur.term prev pt ents lci))
+    (hwF : w = .follower → c ≤ lci ∧ c ≤ prev + ents.length)
+    (hwL : ∀ T Q, w = .leader T Q → lci < c ∧ T ≤ v.dur.term) :
+    AccOk cfg i v (atNode (nameOf i) (evReply go!"append" (nameOf src) (aeReqOf v.dur.term prev pt ents lci)
+        (aeRespOf v.dur.term true) c)) { v with flight := none }
+      (.ready (nameOf i) :: .leader (nameOf src) v.dur.term :: w.toks i c)
+      [.fact (ackFactOf i src v.dur.term (prev + ents.length)), .cidx (nameOf i) c]
+      (ReplyOkA i src v prev pt ents lci c w) := by
+  intro S σ V hS hP hi hV htok hA
+  subst hV
+  obtain ⟨k, hk⟩ := hS.nodes i hi
+  obtain ⟨-, hl, hack, hae, hag, hcd, hwA⟩ := hA
+  have hwhy : (c : Int) ≤ S.commitIndex[k]! ∨ (c ≤ lci ∧ c ≤ prev + ents.length) ∨
+      (lci < c ∧ ∃ T', T' ≤ (V i).dur.term ∧ LedOk S σ i T' c) := by
+    rcases CommitWhy.why hS hi hk.1 w (fun t ht => htok t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht)))
+      hwA with h1 | h1 | ⟨T, Q, rfl, h1⟩
+    · exact Or.inl h1
+    · exact Or.inr (Or.inl (hwF h1))
+    · obtain ⟨a, b⟩ := hwL T Q rfl
+      exact Or.inr (Or.inr ⟨a, T, b, h1⟩)
+  obtain ⟨S', hT, hS', ht1, ht2⟩ := h cfg S σ V i src prev pt ents lci c k hS hP hi
+    (htok _ List.mem_cons_self) hann hk.1 hfl (htok _ (List.mem_cons_of_mem _ List.mem_cons_self))
+    hl hack hae hag hcd hwhy
+  refine ⟨S', hT, hS', ?_⟩
+  intro t ht
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at ht
+  rcases ht with rfl | rfl
+  · exact ht1
+  · exact ht2
+
+theorem aStable_replyOk (i src : SID) (v : NodeV) (prev pt : Nat) (ents : RLog) (lci c : Nat) (w : CommitWhy) :
+    AStableT i v (ReplyOkA i src v prev pt ents lci c w) := by
+  intro σ σ' h hg _ _
+  obtain ⟨hi, hl, hack, hae, hag, hcd, hwA⟩ := h
+  have hg' := hg
+  obtain ⟨hs, _, hlg, hll, _, _, hackg, _, _, _, hdur, _⟩ := hg
+  exact ⟨by rw [hs]; exact hi, hlg _ _ hl, hackg _ _ _ hack, AEok_growsH hg' hae,
+    agree_prefix_right hag (hll _).1, Nat.le_trans hcd (hdur i hi), w.A_growsH hwA hg'⟩
+
+/-- The protocol premise of an apply (`sim_fsmApply.law`'s premises on `σ`; the follower case's flight
+facts, for the flight `src prev pt ents lci`). -/
+def ApplyA (i : SID) (v : NodeV) (c : Nat) (w : CommitWhy) (src : SID) (prev pt : Nat) (ents : RLog)
+    (lci : Nat) (σ : PState) : Prop :=
+  i ∈ σ.srvs ∧ c ≤ (σ.srv i).dur.1 ∧ w.A i c σ ∧
+    (w = .follower → σ.leader v.cur.term = some src ∧ σ.acked i v.cur.term (prev + ents.length) ∧
+      AEok σ v.cur.term prev pt ents lci ∧ agree v.cur.log (σ.llog v.cur.term) (prev + ents.length))
+
+/-- **fsm.apply** (`sim_fsmApply.law`): the entry `idx` is the next command (raft's `isFSM.Apply`), within
+the commit `c` read, for one of the three cases; the node's `Tok.cidx` minted. The follower case (the
+flight `src prev pt ents lci`) also needs the binding's `LedCommit` false at the node (`hLC`, sd's
+finding 3: the fixed-configuration invariant, `notes/hraft-antithesis-h2-refinement.md` §8, helper sg). -/
+theorem accOk_fsmApply (h : sim_fsmApply.law) (cfg : Config) (i : SID) (v : NodeV) (idx c : Nat) (e : PEntry)
+    (w : CommitWhy) (src : SID) (prev pt : Nat) (ents : RLog) (lci : Nat)
+    (hap : v.applied < idx) (hic : idx ≤ c) (hent : ent v.cur.log idx = some e) (hcmd : e.kind = kCommand)
+    (hnc : ∀ q, v.applied < q → q < idx → ∀ e', ent v.cur.log q = some e' → e'.kind ≠ kCommand)
+    (hwF : w = .follower → v.flight = some (aeFact src i v.cur.term prev pt ents lci) ∧ c ≤ lci ∧
+      c ≤ prev + ents.length)
+    (hLC : w = .follower → ∀ (S : State) (σ : PState) (V : SID → NodeV) (k : Nat), Sim cfg S σ V → PInv σ →
+      V i = v → S.cfg.server[k]? = some (nameOf i) → S.ledCommit k c = .ok false)
+    (hwL : ∀ T Q, w = .leader T Q → T ≤ v.cur.term) :
+    AccOk cfg i v (atNode (nameOf i) (evApply idx e c)) { v with applied := idx }
+      (.ready (nameOf i) :: w.toks i c) [.cidx (nameOf i) c] (ApplyA i v c w src prev pt ents lci) := by
+  intro S σ V hS hP hi hV htok hA
+  obtain ⟨k, hk⟩ := hS.nodes i hi
+  have hLC' := fun hw => hLC hw S σ V k hS hP hV hk.1
+  subst hV
+  obtain ⟨-, hcd, hwA, hfA⟩ := hA
+  have hwhy : (c : Int) ≤ S.commitIndex[k]! ∨ (∃ T', T' ≤ (V i).cur.term ∧ LedOk S σ i T' c) ∨
+      (S.ledCommit k c = .ok false ∧ ∃ src prev pt ents lci,
+        (V i).flight = some (aeFact src i (V i).cur.term prev pt ents lci) ∧ c ≤ lci ∧ c ≤ prev + ents.length ∧
+        σ.leader (V i).cur.term = some src ∧ σ.acked i (V i).cur.term (prev + ents.length) ∧
+        AEok σ (V i).cur.term prev pt ents lci ∧
+        agree (V i).cur.log (σ.llog (V i).cur.term) (prev + ents.length)) := by
+    rcases CommitWhy.why hS hi hk.1 w (fun t ht => htok t (List.mem_cons_of_mem _ ht)) hwA with
+      h1 | h1 | ⟨T, Q, rfl, h1⟩
+    · exact Or.inl h1
+    · obtain ⟨f1, f2, f3⟩ := hwF h1
+      obtain ⟨g1, g2, g3, g4⟩ := hfA h1
+      exact Or.inr (Or.inr ⟨hLC' h1, src, prev, pt, ents, lci, f1, f2, f3, g1, g2, g3, g4⟩)
+    · exact Or.inr (Or.inl ⟨T, hwL T Q rfl, h1⟩)
+  obtain ⟨S', hT, hS', ht⟩ := h cfg S σ V i idx c k e hS hP hi (htok _ List.mem_cons_self) hk.1 hap hic hent
+    hcmd hnc hcd hwhy
+  refine ⟨S', hT, hS', ?_⟩
+  intro t ht'
+  rw [List.mem_singleton] at ht'
+  subst ht'
+  exact ht
+
+theorem aStable_apply (i : SID) (v : NodeV) (c : Nat) (w : CommitWhy) (src : SID) (prev pt : Nat) (ents : RLog)
+    (lci : Nat) : AStableT i v (ApplyA i v c w src prev pt ents lci) := by
+  intro σ σ' h hg _ _
+  obtain ⟨hi, hcd, hwA, hfA⟩ := h
+  have hg' := hg
+  obtain ⟨hs, _, hlg, hll, _, _, hackg, _, _, _, hdur, _⟩ := hg
+  refine ⟨by rw [hs]; exact hi, Nat.le_trans hcd (hdur i hi), w.A_growsH hwA hg', fun hw => ?_⟩
+  obtain ⟨g1, g2, g3, g4⟩ := hfA hw
+  exact ⟨hlg _ _ g1, hackg _ _ _ g2, AEok_growsH hg' g3, agree_prefix_right g4 (hll _).1⟩
+
+/-- The protocol premise of a vote or pre-vote reply with a leader commit (`sim_replyVoteMoved.law`'s,
+and the unmoved laws', premises on `σ`). -/
+def ReplyLedA (i c : SID) (T : Nat) (g : Bool) (kind : Str) (cm T' : Nat) (Q : List (SID × Nat))
+    (σ : PState) : Prop :=
+  i ∈ σ.srvs ∧ c ∈ σ.srvs ∧ cm ≤ (σ.srv i).dur.1 ∧ LedA i T' cm Q σ ∧
+    (g = true → kind = go!"vote" → ∃ L b, σ.votes i T = some (c, L, b))
+
+theorem aStable_replyLed (i c : SID) (v : NodeV) (T : Nat) (g : Bool) (kind : Str) (cm T' : Nat)
+    (Q : List (SID × Nat)) : AStableT i v (ReplyLedA i c T g kind cm T' Q) := by
+  intro σ σ' h hg _ _
+  obtain ⟨hi, hc, hcd, hL, hv⟩ := h
+  have hg' := hg
+  obtain ⟨hs, _, _, _, _, hvg, _, _, _, _, hdur, _⟩ := hg
+  refine ⟨by rw [hs]; exact hi, by rw [hs]; exact hc, Nat.le_trans hcd (hdur i hi), hL.growsH hg', fun h1 h2 => ?_⟩
+  obtain ⟨L, b, hvb⟩ := hv h1 h2
+  exact ⟨L, b, hvg _ _ _ hvb⟩
+
+/-- The checker's step of a reply is not a boot. -/
+theorem reply_not_boot (kind src : Str) (req : Req) (resp : Resp) (cm : Nat) (n : Str) :
+    (atNode n (evReply kind src req resp cm)).e ≠ go!"boot" := by
+  show go!"rpc.reply" ≠ go!"boot"; decide
+
+/-- **rpc.reply, a vote, with a leader commit** (`sim_replyVoteMoved.law` when the commit moves,
+`sim_replyVote.law` when the node's commit index is already at it: the proof splits): the node's own vote
+token for a grant, the leader case's tokens; the grant's token (granted) and the node's `Tok.cidx`
+minted. -/
+theorem accOk_replyVoteLed (hm : sim_replyVoteMoved.law) (hu : sim_replyVote.law) (cfg : Config) (i c : SID)
+    (v : NodeV) (T li lt rt cm T' : Nat) (Q : List (SID × Nat)) (g : Bool)
+    (hg : g = false → v.ann = none ∧ rt ≤ v.dur.term) (hT' : T' ≤ v.cur.term) :
+    AccOk cfg i v (atNode (nameOf i) (evReply go!"vote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) v
+      (.ready (nameOf i) :: .vote (nameOf i) T (nameOf c) :: ledToks i T' Q)
+      ((if g then [.fact (grantFactOf i c T)] else []) ++ [.cidx (nameOf i) cm])
+      (ReplyLedA i c T g go!"vote" cm T' Q) := by
+  intro S σ V hS hP hi hV htok hA
+  subst hV
+  obtain ⟨k, hk⟩ := hS.nodes i hi
+  obtain ⟨-, hc, hcd, hL, hv⟩ := hA
+  have hrd := htok _ List.mem_cons_self
+  have hvt : TokOk S (.vote (nameOf i) T (nameOf c)) := htok _ (List.mem_cons_of_mem _ List.mem_cons_self)
+  have hled : LedOk S σ i T' cm :=
+    ledOk_of (fun t ht => htok t (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ ht))) hL
+  by_cases hmv : S.commitIndex[k]! < (cm : Int)
+  · obtain ⟨S', hT, hS', hg1, -, hci⟩ := hm cfg S σ V i c go!"vote" T li lt rt cm k g hS hP hi hrd hc hk.1
+      (Or.inl rfl) (fun e _ => ⟨hvt, hv e rfl⟩) (fun _ h => absurd h (by decide))
+      (fun e _ => by obtain ⟨a, b⟩ := hg e; rw [NodeV.cur_none a]; exact b) hmv hcd ⟨T', hT', hled⟩
+    refine ⟨S', hT, by rw [HraftAnt.upd_self]; exact hS', ?_⟩
+    intro t ht
+    rcases List.mem_append.mp ht with ht | ht
+    · cases g
+      · simp at ht
+      · simp only [if_true, List.mem_singleton] at ht; subst ht; exact hg1 rfl rfl
+    · rw [List.mem_singleton] at ht; subst ht; exact hci
+  · have hle : (cm : Int) ≤ S.commitIndex[k]! := by omega
+    obtain ⟨S', hT, hS', hg'⟩ := hu cfg S σ V i c T li lt rt cm k g hS hP hi hrd hk.1 hle
+      (fun e => ⟨hvt, hv e rfl⟩) hg
+    refine ⟨S', hT, by rw [HraftAnt.upd_self]; exact hS', ?_⟩
+    intro t ht
+    rcases List.mem_append.mp ht with ht | ht
+    · cases g
+      · simp at ht
+      · simp only [if_true, List.mem_singleton] at ht; subst ht; exact hg' rfl
+    · rw [List.mem_singleton] at ht; subst ht
+      have hc0 : TokOk S (.cidx (nameOf i) cm) := by
+        show S.commitIndex[posN S (nameOf i)]! ≥ cm
+        rw [posN_of_idx (idx_node hS hk.1)]; exact hle
+      exact tok_stable_holds cfg S σ V _ S' _ hS hP (reply_not_boot _ _ _ _ _ _) hT hc0
+
+/-- **rpc.reply, a pre-vote, with a leader commit** (`sim_replyVoteMoved.law` when the commit moves,
+`sim_replyPrevote.law` otherwise): the node's `Tok.cidx` minted. -/
+theorem accOk_replyPrevoteLed (hm : sim_replyVoteMoved.law) (hu : sim_replyPrevote.law) (cfg : Config)
+    (i c : SID) (v : NodeV) (T li lt rt cm T' : Nat) (Q : List (SID × Nat)) (g : Bool)
+    (hg : g = true → c ≠ i ∧ v.cur.term ≤ T ∧ upToDate li lt v.cur.log) (hT' : T' ≤ v.cur.term) :
+    AccOk cfg i v (atNode (nameOf i) (evReply go!"prevote" (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) v
+      (.ready (nameOf i) :: ledToks i T' Q) [.cidx (nameOf i) cm] (ReplyLedA i c T g go!"prevote" cm T' Q) := by
+  intro S σ V hS hP hi hV htok hA
+  subst hV
+  obtain ⟨k, hk⟩ := hS.nodes i hi
+  obtain ⟨-, hc, hcd, hL, -⟩ := hA
+  have hrd := htok _ List.mem_cons_self
+  have hled : LedOk S σ i T' cm := ledOk_of (fun t ht => htok t (List.mem_cons_of_mem _ ht)) hL
+  by_cases hmv : S.commitIndex[k]! < (cm : Int)
+  · obtain ⟨S', hT, hS', -, -, hci⟩ := hm cfg S σ V i c go!"prevote" T li lt rt cm k g hS hP hi hrd hc hk.1
+      (Or.inr rfl) (fun _ h => absurd h (by decide)) (fun e _ => hg e) (fun _ h => absurd h (by decide)) hmv hcd
+      ⟨T', hT', hled⟩
+    refine ⟨S', hT, by rw [HraftAnt.upd_self]; exact hS', ?_⟩
+    intro t ht; rw [List.mem_singleton] at ht; subst ht; exact hci
+  · have hle : (cm : Int) ≤ S.commitIndex[k]! := by omega
+    obtain ⟨S', hT, hS', -⟩ := hu cfg S σ V i c T li lt rt cm k g hS hP hi hrd hc hk.1 hle hg
+    refine ⟨S', hT, by rw [HraftAnt.upd_self]; exact hS', ?_⟩
+    intro t ht; rw [List.mem_singleton] at ht; subst ht
+    have hc0 : TokOk S (.cidx (nameOf i) cm) := by
+      show S.commitIndex[posN S (nameOf i)]! ≥ cm
+      rw [posN_of_idx (idx_node hS hk.1)]; exact hle
+    exact tok_stable_holds cfg S σ V _ S' _ hS hP (reply_not_boot _ _ _ _ _ _) hT hc0
+
 end HraftAnt
 end EtcdGrove
 end Perennial

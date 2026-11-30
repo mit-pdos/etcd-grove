@@ -1085,7 +1085,8 @@ abbrev sim_replyAppendOk.law : Prop :=
     ∃ S', Takes S (atNode (nameOf i) (evReply go!"append" (nameOf src) (aeReqOf (V i).dur.term prev pt ents lci)
         (aeRespOf (V i).dur.term true) c)) S' ∧
       Sim cfg S' σ (upd V i { V i with flight := none }) ∧
-      TokOk S' (.fact (ackFactOf i src (V i).dur.term (prev + ents.length)))
+      TokOk S' (.fact (ackFactOf i src (V i).dur.term (prev + ents.length))) ∧
+      TokOk S' (.cidx (nameOf i) c)
 
 /-- **fsm.apply** (B 478-491, the FSM goroutine): the entry `idx` of the node's log is a command, the next
 command after the last one applied (raft's `isFSM.Apply`: `k0 < k`, `noCmdBetween`, `durLb`), within the
@@ -1108,7 +1109,7 @@ abbrev sim_fsmApply.law : Prop :=
         AEok σ (V i).cur.term prev pt ents lci ∧
         agree (V i).cur.log (σ.llog (V i).cur.term) (prev + ents.length))) →
     ∃ S', Takes S (atNode (nameOf i) (evApply idx e c)) S' ∧
-      Sim cfg S' σ (upd V i { V i with applied := idx })
+      Sim cfg S' σ (upd V i { V i with applied := idx }) ∧ TokOk S' (.cidx (nameOf i) c)
 
 /-- **rpc.reply, a vote or pre-vote whose commit moved** (B 349-368, `LateCommit` at B 353): as the unmoved
 laws (`sim_replyVote`, `sim_replyPrevote`), the reported commit `cm` above the node's, within its durable
@@ -1128,7 +1129,8 @@ abbrev sim_replyVoteMoved.law : Prop :=
     ∃ S', Takes S (atNode (nameOf i) (evReply kind (nameOf c) (rvReqOf T li lt) (rvRespOf rt g) cm)) S' ∧
       Sim cfg S' σ V ∧
       (g = true → kind = go!"vote" → TokOk S' (.fact (grantFactOf i c T))) ∧
-      (g = true → kind = go!"prevote" → PvTok S c T li lt → TokOk S' (.fact (preGrantFactOf i c T)))
+      (g = true → kind = go!"prevote" → PvTok S c T li lt → TokOk S' (.fact (preGrantFactOf i c T))) ∧
+      TokOk S' (.cidx (nameOf i) cm)
 
 /-- **rpc.reply, an append's failure** (B 406-407, then `Replied`: the pending request cleared): the
 response's term is at most the node's (R5's freshness: the stored term), and the commit reported is not
