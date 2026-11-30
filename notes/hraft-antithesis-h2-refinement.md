@@ -1568,6 +1568,11 @@ leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight des
   `rxSet`); a second gap found: `done` names no channel, so raft may carry a stale `done` (kept after an error answer)
   on a later channel of a request with the same contents; proposed: `done` (and `ChanAnn.resp`) take the channel's spsc names
   (**lead's decision**; §8 "Helper rxd", plan `/shared/tmp/i68h2/rxd/PROGRESS.md`). Steps 2, 4, 5, 7 left.
+- (helper mz, 2026-11-30) lcd and rxd merged (`872630f8be`, built). `respLaw`'s wand now takes the `done` back at an error
+  (option (b), `cf7e230906`). Found: (b) alone leaves a stale `done`. Through a stale `chan` (an error answered before
+  `respLaw`), raft can fire two `respLaw`s and swap the `done`s. Under (b) the client needs epoch history and a
+  frozen-forever flag; under (a) (`done` names `γc`) a per-channel invariant suffices. Recommended: (a)
+  (**lead's decision**; §8 "Helper mz"). Steps 2, 4, 5, 7 left.
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2840,3 +2845,42 @@ token, minted by `rxSet`; `flight` `True`; `done` the record of `γc`'s answer w
 **Left**: the stale-`done` fix (above), then 2 (the flight invariant: phase per channel `γc`, `flightR null`/`cellR` its
 idle tokens, `respLaw` parking `pw ½ none`; the `dur` pin in `antRV`/`antV_writeV`), 4-5 (the deposit through
 `beforeWrite`: `flushArg tc (deposit)`), 7 (the reports), then `aeFol`/`appFol`. Estimate unchanged, ~1.8-2k.
+
+### Helper mz (2026-11-30): lcd and rxd merged; `respLaw` takes the `done` back at an error (option (b)); (b) alone does not close the stale `done`
+
+Branch `hraft-antithesis-h2b-mz/2026-11-30` (from the lead's `3387d51571`): merges of lcd (`5157b31144`) and rxd
+(`8bff745b3f`) at `872630f8be`, the hook at `cf7e230906`. Packet `/shared/tmp/i68h2/mz/PACKET.md`, plan
+`/shared/tmp/i68h2/mz/PROGRESS.md`. No axiom, premise of a top-level statement, `sorry` or `TopLevel*` text change; kits
+untouched; `hraft_robust`, `hraft_nocrash_robust`, `hraft_antithesis_robust_nocrash_of'` print `propext, Classical.choice,
+Quot.sound, net.http.wp_initialize'`.
+
+**The merge.** lcd's role names `γd : SID → RoleD` and election hooks with the lead's tie `γt` (rxa): `antRcInit` is lcd's
+piece (`antRcInit0`, which `roleSI_init` takes) with the unset tie; `antRoleG` over `GName × GName × RoleD × GName`; `chInit`
+ends `(flightR ∗ cellR) ∗ rcInit ∗ elect.role ∗ elect.ready`.
+
+**The hook (option (b), proof-internal, R5's class).** `respLaw`'s returned wand is `∀ r, spscProducer γc [r] ∗
+(⌜r.Error' ≠ interface.nil⌝ -∗ done i m ok rt) ={⊤}=∗ pw ½ none`; `respSent_pw` is stated at a nil error
+(`RPCResponse.mk resp interface.nil`, the `done` premise refuted), `respSent_err_pw` hands the `done` back at an error.
+No handler changed: none answers with an error after `respLaw` (`processConfigurationLogEntry`'s spec always returns nil,
+the decode's success is its premise). ~40 lines.
+
+**Found: with (b) alone, raft can still hold a stale `done`** (hook level, checked against `respLaw`, `rxSet`, the
+obligations). A request answered with an error *before* `respLaw` leaves raft its `chan i m γ_n` (affine). At a later
+epoch with the same contents `m` (heartbeats) raft can fire `respLaw` twice at once, the stale `chan i m γ_n` and the
+current `chan i m γ_{n+1}`, one `pw` half each, and swap the `done`s: the current channel's success answer carries the
+stale-channel `done`, and the current `done` is retained once its wand fires with the success. The stale wand can then
+fire only with `γ_n`'s value. If that value is the error, firing it needs the swapped `done` back, which is gone, so it
+never fires and raft never writes again. Then every `done` stays fresh. But if `γ_n`'s value was a success sent without
+`γ_n`'s own `respLaw`, the wand fires and the retained `done` goes stale after the next write.
+A per-channel invariant cannot see this, so the client would need **epoch history**. Per ended channel, it keeps its
+value (the consumer token), whether its own `chan` was consumed, and whether its reply carried its own `done`.
+It also needs a global **frozen-forever** flag `F`: a reply that does not carry its channel's own `done` consumes a
+`done` whose wand can never fire, so that wand's `pw` half stays in the invariant forever and every write window is
+refuted. With this, a stale-`chan` `respLaw` on an error-ended channel is harmless (its wand returns the `done`), and
+every other stale case sets `F`. Provable, but it is history and a global flag on top of the flight invariant.
+**Option (a)** (`done` names the spsc names `γc`, `ChanAnn.resp` asks for it at the channel's names) makes every success
+reply carry its own channel's `done` (one `chan` per channel, one `respLaw` per `chan`), so no history, no `F`, and (b)
+is not needed. **Recommendation: (a)** (rxd's estimate: ~25 files, 0.2-0.4k mechanical lines); (b) can stay or be reverted.
+**Lead's decision**; step 2 not started on either basis.
+
+**Left**: the lead's choice above, then 2 (the flight invariant), 4-5 (the deposit), 7 (`rx`), then `aeFol`/`appFol`.
