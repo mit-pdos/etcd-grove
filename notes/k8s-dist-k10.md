@@ -698,3 +698,53 @@ Recommendation: (a), the stronger and true statement, scoped as its own stage (t
 2. After the decision: `call.specG`'s `EOther` post with `rawCompOk` and `x.Kind' ≠ 5 → r.Events' = slice.nil` (the
    three `Raw` literals of `call`); a `.plain`/`.status` exclusion lemma for the unary arms; `compacted.spec`;
    `Serve.spec`'s conjunct (K10-15's step 3); then R-a / `OutRevsBelow`; `storeOp_svcOp`/`store_start`.
+
+## K10-17 (2026-11-30): option (a)'s bottom fact traced; HARD STOP (it needs trusted text)
+
+Decided by etcd-grove-03, 2026-11-30: option **(a)** of K10-16 (a compacted half up the client chain, posts of
+proved specs only, no premise; (b) rejected). The brief's first task, before any edit: where the bottom fact ("a
+range at revision 0 is never answered `ErrCompacted`") comes from. Nothing in Lean edited.
+
+### Where the fact must come from
+
+The chain, bottom up, for the dist store (the K10 theorem's): `store.GetList`/`getList` → `Client.ListV`/`GetV`
+(`rangeErrSound`, `kubernetes/Defs.lean` 315) → `kvGetFuture.law` (`kubernetes/KvDefs.lean`), proved by
+`kvGetFuture.law_of_specG` (`KvGetFuture.lean`) from `kv.Get.specG` at the view's `Range` spec
+**`etcdRangeSpecV`** (`client/v3/KVService.lean` 2456), through the retry interceptor's `ifcErrOut` and
+`futureΨ`. `etcdRangeSpecV` is the only `Range` spec a remote client holds, and across machines it is
+**trusted**: the table entry served by the axiom `Serve_dist.wp_proof` (`examples/etcd/dist/ServeDist.lean` 89).
+Its error arms today: every description when `rangeCheck` refuses; `□ ∀ d, d ≠ futureRevDesc → Ψe d` (so the
+caller must accept `compactedDesc` at any revision, 0 included); the future arm. So the trusted spec does
+**not** imply the fact, and no proved spec below the client says more (in process `etcdRangeSpecV_E`/`_M` are
+proved, but they prove the same weak view spec).
+
+What would supply it is the **compacted half of GAP-1** (`notes/axiom-review/k8s-rangeerr-packet.md` §7,
+`k8s-rangeerr-review.md`): `etcdRangeSpecV`'s other-descriptions arm excludes `compactedDesc` too and a compacted
+arm owes `Ψe compactedDesc` only with `∃ σ crev, □ Q σ ∗ ⌜crev ≤ σ.rev ∧ o.rev ≤ σ.rev ∧ rangeRev(σ.rev, o.rev) <
+crev⌝` (review form C1: hence `0 < o.rev`). Reviewed SOUND WITH CONDITIONS; coordinator-E decided (packet §7.5)
+it lands separately, on `gap1-compacted/2026-11-28` (@ `a80cff0857`, not queued, not built), with left: (a) the
+arm in C1's form (the branch has the weak `o.rev ≤ σ.rev`, which does not give positivity), (b) D2 in process
+(`crev ≤ log.length - 1` from mvcc's `store.Read` through `EtcdServer__Range`'s `hlL`, `rangeErrAt`,
+`rangeErrReply`: `rangeCompactedAt` alone does not give it), (c) a short re-review of the exact text. Go
+evidence: `examples/axiomcx/rangefuturerev/rangecompacted_test.go` (0 compacted answers at revision 0 in 550k
+reads). Changing `etcdRangeSpecV` changes what `Serve_dist.wp_proof` asserts: a trust-base change, the brief's
+hard stop.
+
+### How (a) changes B4
+
+B4 (decided by etcd-grove-81, 7e-1; `notes/k8s-7e-1-draft.md` 112: "The k8s consumers use the future half only")
+kept `rangeErrSound`/`readErrIs` to the future half. (a) supersedes it for the k8s chain: `rangeErrSound` gains
+`d = compactedDesc → ∃ σ, □ Q σ ∗ ⌜0 < o⌝` (or just `o ≠ 0`), proved in `Client__ListV`/`GetV` from
+`kvGetFuture.law`'s strengthened error arm, which `kvGetFuture.law_of_specG` proves from C1's compacted arm. The
+rest of (a) (`readErrIs`, `listReadError`, `GetList`'s `Expired → listRevL ≠ 0 ∨ 0 < Limit`, `pastReadPubL ∨
+pinnedReadL`) is proved-spec posts only, as decided; it is blocked only on the bottom.
+
+### Handoff K10-17 (START HERE)
+
+1. HARD STOP: option (a) needs the compacted half of `etcdRangeSpecV` (trusted via `Serve_dist.wp_proof`):
+   `gap1-compacted/2026-11-28`'s items (a)-(c) above, then its landing; the coordinator decides whether and who.
+2. Once it is on the branch: `kvGetFuture.law`'s error arm + `rangeErrSound`'s compacted half (`o ≠ 0`), then up
+   the chain as decided (K10-16's (a)), then K10-16's step 3 (`call.specG`'s `EOther` post with `rawCompOk` and
+   the `Events` clause, the `.plain`/`.status` exclusion lemma, `compacted.spec`, `Serve.spec`'s conjunct).
+3. Independent of it, doable now: the `.plain`/`.status` exclusion lemma and `call.specG`'s `Events` clause
+   (`x.Kind' ≠ 5 → r.Events' = slice.nil`), which need no compacted fact; `rawCompOk` itself waits.
