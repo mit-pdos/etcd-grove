@@ -12,6 +12,7 @@ module
 public import Dsverify.Proof.github_com.hashicorp.raft.Link
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.CheckConfig
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.DefaultTiming
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.Register
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.ReportRetry
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.ReportTimeout
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.ServerNames
@@ -57,6 +58,7 @@ public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.trace
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.voteReq
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.tracer.voteResp
 public import Dsverify.Proof.github_com.hashicorp.raft.examples.hraftnet.Link
+public import Net.Proof.net.rpc.Results
 public import Perennial.Proof.sync.Link
 
 @[expose] public section
@@ -97,6 +99,28 @@ theorem antithesis.wp_CheckConfig : _root_.Perennial.github_com.hashicorp.raft.e
 
 theorem antithesis.wp_DefaultTiming : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.DefaultTiming.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.DefaultTiming.wp_proof
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.Assumptions]
+variable [net.rpc.Assumptions]
+
+theorem antithesis.wp_Register : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Register.spec (GF := GF) (hG := hG) :=
+  _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.Register.wp_proof _root_.Perennial.net.rpc.SetCodec.wp
+
+end link
+
+section link
+variable [GooseExts] [GooseSemantics] [GooseInterp] [HasExt Net.netExt]
+variable [go_gctx : GoGlobalContext]
+variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
+variable [sem : go.Semantics]
+variable [package_sem : github_com.hashicorp.raft.examples.antithesis.Assumptions]
 
 theorem antithesis.wp_ReportRetry : _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.ReportRetry.spec (GF := GF) (hG := hG) :=
   _root_.Perennial.github_com.hashicorp.raft.examples.antithesis.ReportRetry.wp_proof
