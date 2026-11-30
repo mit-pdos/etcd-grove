@@ -954,30 +954,34 @@ def State.committedEntriesPreservedBad (out : State) (k : Nat) (adv logChanged :
   andM (pure (logChanged || adv))
     (notM (do isPrefix (← subSeq out.chain 1 (out.srvLen[k]!)) (out.log[k]!)))
 
+/-- `v` with the names of `l` whose condition holds, in order (Go: `Track`'s
+`v = SetAdd(v, ..)` under each condition). -/
+def violAdd (v : SSet) (l : List (Bool × Str)) : SSet :=
+  l.foldl (fun v p => if p.1 then setAdd v p.2 else v) v
+
 /-- B 686-712, the violations of `Track` (Go: `Track` from `v := s.Viol`): `viol'` for the
-successor `out` (`trackOut`'s). -/
+successor `out` (`trackOut`'s), each property's condition evaluated in the Go's order. -/
 def State.trackViol (s out : State) (ev : Event) (rec_ : CommitRec) (k : Nat) (newC : List Entry)
     (restarted : Bool) : EvalM SSet := do
   let adv := decide (rec_.c > 0)
-  let mut v := s.viol
-  if (← s.commitSafetyBad adv newC) then v := setAdd v go!"CommitSafety"
+  let b1 ← s.commitSafetyBad adv newC
   -- Each apply is compared with chain, which covers the commit index.
-  if (← out.stateMachineSafetyBad ev) then v := setAdd v go!"StateMachineSafety"
-  if (← s.leaderCompletenessBad out k adv rec_.t newC) then v := setAdd v go!"LeaderCompleteness"
+  let b2 ← out.stateMachineSafetyBad ev
+  let b3 ← s.leaderCompletenessBad out k adv rec_.t newC
   let logChanged := !entriesEqual (out.log[k]!) (s.log[k]!)
-  if s.logMatchingBad out k logChanged then v := setAdd v go!"LogMatching"
-  if (← out.committedEntriesPreservedBad k adv logChanged) then
-    v := setAdd v go!"CommittedEntriesPreserved"
-  if !restarted && out.currentTerm[k]! < s.currentTerm[k]! then v := setAdd v go!"TermMonotonic"
-  if adv && rec_.follower && rec_.c > (out.confirmed[k]!).index then
-    v := setAdd v go!"CommitBeyondConfirmed"
+  let b4 := s.logMatchingBad out k logChanged
+  let b5 ← out.committedEntriesPreservedBad k adv logChanged
+  let b6 := !restarted && decide (out.currentTerm[k]! < s.currentTerm[k]!)
+  let b7 := adv && rec_.follower && decide (rec_.c > (out.confirmed[k]!).index)
   -- Snapshot properties.
-  if !(← isPrefix (out.snap[k]!) (out.log[k]!)) then v := setAdd v go!"SnapshotWithinLog"
-  if (← andM (pure !(entriesEqual (out.snap[k]!) (s.snap[k]!))) (notM (isPrefix (out.snap[k]!) out.chain))) then
-    v := setAdd v go!"SnapshotCommitted"
-  if out.base[k]! > (out.snap[k]!).length then v := setAdd v go!"BaseWithinSnapshot"
-  if !restarted && out.lastApplied[k]! < s.lastApplied[k]! then v := setAdd v go!"AppliedMonotonic"
-  return v
+  let b8 := !(← isPrefix (out.snap[k]!) (out.log[k]!))
+  let b9 ← andM (pure !(entriesEqual (out.snap[k]!) (s.snap[k]!))) (notM (isPrefix (out.snap[k]!) out.chain))
+  let b10 := decide (out.base[k]! > (out.snap[k]!).length)
+  let b11 := !restarted && decide (out.lastApplied[k]! < s.lastApplied[k]!)
+  return violAdd s.viol [(b1, go!"CommitSafety"), (b2, go!"StateMachineSafety"),
+    (b3, go!"LeaderCompleteness"), (b4, go!"LogMatching"), (b5, go!"CommittedEntriesPreserved"),
+    (b6, go!"TermMonotonic"), (b7, go!"CommitBeyondConfirmed"), (b8, go!"SnapshotWithinLog"),
+    (b9, go!"SnapshotCommitted"), (b10, go!"BaseWithinSnapshot"), (b11, go!"AppliedMonotonic")]
 
 /-- B 670-712 (Go: `State.Track`): `ns` (the successor so far) with `chain'`, `termLen'`,
 `srvLen'` (`trackOut`) and `viol'` (`trackViol`). -/
