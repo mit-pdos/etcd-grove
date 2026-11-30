@@ -238,6 +238,67 @@ theorem ledCommit_get (E : CoPset) (hE : ↑gprotN ⊆ E) (σ0 : PState) (i : SI
     (List.subperm_of_subset hg.1.1.2.2.1 hsub).length_le
   exact ⟨hg, hgr, hl, by omega, hc, fun j hj => hVsub j (hQsub j hj), by omega⟩
 
+/-- (#68 H2b, helper ev) **A quorum of the configuration of a leader log's prefix, under a fixed configuration**
+(`FixedCfg`): the configuration is the genesis', so the quorum is among the servers and a majority of them. -/
+theorem fixed_quorum_pre (σ : PState) (hP : PInv σ) (hF : FixedCfg σ) (T : Nat) (L : RLog) (G : List SID)
+    (hL : ∀ (k : Nat) (e : Entry), L[k]? = some e → ent (σ.llog T) (k + 1) = some e)
+    (hQ : isQuorumOf (cfgOfC σ.cv L) G) : (∀ j ∈ G, j ∈ σ.srvs) ∧ σ.srvs.length < 2 * G.length := by
+  obtain ⟨hGnd, hGsub, hGlen⟩ := hQ
+  obtain ⟨-, hor, -⟩ := lastCfgIdx_spec L
+  have hne : cfgOfC σ.cv L ≠ [] := by
+    intro h0; rw [h0] at hGsub hGlen
+    cases G with
+    | nil => simp at hGlen
+    | cons x _ => exact absurd (hGsub x List.mem_cons_self) (by simp)
+  rcases hor with h0 | ⟨e, he, hk⟩
+  · exfalso; apply hne; unfold cfgOfC cfgAtC; rw [h0]; simp [ent]
+  have hp1 : 1 ≤ lastCfgIdx L := by
+    rcases Nat.eq_zero_or_pos (lastCfgIdx L) with h | h
+    · rw [h] at he; simp [ent] at he
+    · exact h
+  have hLe : L[lastCfgIdx L - 1]? = some e := by
+    have := he; simp only [ent, Nat.ne_of_gt hp1, ↓reduceIte] at this; exact this
+  have hent := hL _ e hLe
+  rw [Nat.sub_add_cancel hp1] at hent
+  have hp : lastCfgIdx L = 1 := hF.2 T _ e hent hk
+  rw [hp] at hent
+  have hlen : 1 ≤ (σ.llog T).length := by
+    have h1 := hent; simp only [ent, Nat.one_ne_zero, ↓reduceIte, Nat.sub_self] at h1
+    obtain ⟨h2, -⟩ := List.getElem?_eq_some_iff.1 h1
+    omega
+  have hg : ent (σ.llog T) 1 = some σ.g := proto.ent_one_g hP.1 hP.2.1 (hP.2.2.1.2.1 T) hlen
+  have heg : e = σ.g := by rw [hent] at hg; exact Option.some.inj hg
+  have hcfg : cfgOfC σ.cv L = σ.cv σ.g.data := by
+    unfold cfgOfC cfgAtC; rw [he, heg]
+  rw [hcfg] at hGsub hGlen
+  obtain ⟨-, -, hVsub⟩ := hP.1.2.2.2.1
+  have hle : σ.srvs.length ≤ (σ.cv σ.g.data).length :=
+    (List.subperm_of_subset hP.1.2.2.1 (fun j hj => hF.1 j hj)).length_le
+  exact ⟨fun j hj => hVsub j (hGsub j hj), by omega⟩
+
+/-- (#68 H2b, helper ev) **A quorum of the configuration of a log the leader logs know** (`llogPre`), under a fixed
+configuration: among the servers, and a majority of them (a pre-election's tally, `core.pvQuorum`). -/
+theorem llogPre_fixed_quorum (E : CoPset) (hE : ↑gprotN ⊆ E) (T : Nat) (L : RLog) (G : List SID)
+    (hQ : isQuorumOf (cfgOfC γ.cv L) G) (hfx : γ.cfgFixed = true) :
+    Inv (GF := GF) γ ∗ llogPre γ T L ⊢ |={E}=> ⌜(∀ j ∈ G, j ∈ γ.srvs) ∧ γ.srvs.length < 2 * G.length⌝ := by
+  unfold llogPre
+  apply Inv_read γ E hE
+  intro σ
+  iintro ⟨Hb, Hp⟩
+  unfold InvBody
+  icases Hb with ⟨%hg, Hh, Hs, Hr, Hcc⟩
+  ihave ⟨Hh, %hL⟩ := H_llog_lookup_list γ σ T L (fun j => j + 1) $$ [Hh Hp]
+  · iframe
+  isplitl [Hh Hs Hr Hcc]
+  · iframe; ipureintro; exact hg
+  ipureintro
+  have hcv : σ.cv = γ.cv := hg.2.2.2.1
+  have hsr : σ.srvs = γ.srvs := hg.2.1
+  rw [← hcv] at hQ
+  have h := fixed_quorum_pre σ hg.1 (hg.2.2.2.2.2.2.1 hfx) T L G hL hQ
+  rw [hsr] at h
+  exact h
+
 end lead
 
 end gprot

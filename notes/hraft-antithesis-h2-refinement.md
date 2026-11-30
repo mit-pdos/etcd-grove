@@ -1519,6 +1519,10 @@ Then: ~~the server program (`Server`/`server`)~~ done (helper sv, below: over hy
   ~~The deployment's start, `srvArm`, `TopLevelRobustness.lean`'s composition~~ done (helper tp, below): `hraft_antithesis_robust_nocrash_of (HL : antSrvLaws.law)`; **left: `antSrvLaws.law`** (the tracer's caller laws but raft's image law, at the start's choices `antT`; helpers rw, rf), then the one-line theorem and its TCB collection. **Helper lw (below): `antSrvLaws.law` from `antOpenLaws`** (`antSrvLaws_of`; left: `LeadAcc`, `RvSendH`/`RvRetH`/`PvSendH`/`TnSendH`, `aeLaw`, `rxLaws`, `applyLaw`, ~~`bootLaw`~~ (done, helper bt, below), the store laws (helper sl, below: done but at `stWinRest`, the election's and the own vote's writes, and `logWinRest`, the follower's append; `logDel` open)), `hraft_antithesis_robust_nocrash_of'`.
   The start's protocols' part is done (helper mg, below: `antPre_start` at the start, `ant_draw_deploy` with `⧗ 2`); ~~open: who draws, the admin's context over a fixed configuration, the traced world's `RaftRPC` service in the clients' `kitSS` ("Helper mg", items 1-4)~~ done (helper sv, below).
 
+Helper fl: `rx` and the follower windows stopped at the design: the reply's freshness needs three raft contract changes
+(the response channel spsc, `respLaw` lent the whole main view, the answer made inside the send) and a Perennial namespace
+change or redesign for the third: "Helper fl", packet `/shared/tmp/i68h2/fl/PACKET.md`; **lead decision**.
+
 Helper ci: the monotone commit-index bound done (`cidxLb`, `isFSM`'s `cLb`, `CommitIndex()`'s `k ≤ c`, `applyLaw`
 takes `k ≤ c`): "Helper ci".
 Helper ae: `aeLaw` proved over one hypothesis (`ant_aeLaw` over `AeSendH`: the tracer's `Tok.leader i T`, `Tok.term i T`
@@ -1534,6 +1538,9 @@ Helper la: ~~`PvSendH`~~ (raft's `pvOwn` transport premise, `rc.pvd = !preVote` 
 Helper mx: `AeSendH`'s `Tok.recd` proved from `lci`'s provenance but the follower case (`ant_aeWhy`: `0`, a leader commit
 of `T' ≤ T` by its quorum's acks, boot refuted); `AeSendH` keeps `Tok.leader`/`Tok.term` (lb's); the follower case is the
 open field `aeFol` (`AeFolH`, "Helper mx").
+Helper ev: ~~`RvSendH`~~ (raft carries the election's tokens: the window given back, `stWinB`); the store law's election
+and own-vote windows proved (`ant_stElect`, pre-vote off or a pre-election won); `stWinRest` is now only the
+leadership transfer's election (needs the view's `xfer`: `rxLaws`/the flight design) ("Helper ev").
 
 ### Helper sf (2026-11-30): the tokens' stability, the commit tokens
 
@@ -2363,3 +2370,97 @@ enough: its `over T_f` does not give `over T`. Two things are needed:
   now, and `T_f ≤ T` from the same term read (`cidxFol`'s `termLb γ i T_f`, as `cidxProv_bound` does).
 Unsized; it overlaps with `rx`'s commit machinery (`CommitWhy.follower`). `ledCommit_get` and `matchJ_acks` serve `rx`'s
 `CommitWhy.leader` as they are.
+
+### Helper fl (2026-11-30): the request in flight, stopped at the design (the reply's freshness needs raft contract changes)
+
+Branch `hraft-antithesis-h2b-fl/2026-11-30` (notes only; packet `/shared/tmp/i68h2/fl/PACKET.md`). Nothing built; no
+axiom, premise, `sorry` or statement change.
+
+**What `rx` needs.** Every success reply law (`sim_replyAppendOk`: view term = the request's, `agree` of the view's log;
+`sim_replyPrevote` granted: view term ≤ `T`, up to date; `sim_replyVote` granted: the vote token at the view;
+`sim_replyTimeoutNow`: `tnIn → candidate`) reads the reporting node's view at the `rpc.reply` report, which must be raft's
+state at `Respond`. The view is raft's current durable state whenever the report state is idle (rw's `ant_winView`, the
+crash token), so what is needed is a **freeze**: no durable write is reported between `Respond` and the reply's report.
+Go gives it (every write's `beforeWrite` runs `flushReply` under `replyMu`; raft's main goroutine both answers and writes);
+the failure replies need only monotone facts (`rt ≤` the view's term, from a term lower bound) and need no freeze.
+
+**Why no flight/done ghost gives the freeze over the present contracts** (each step checked against the code):
+1. At the writer's flush, the default branch (`wp_select_nonblocking_alt`: not-ready witnesses, so the answer channel is
+   empty then) must show no answer is pending. Raft's response channel is an `isChanBag` (persistent): modularly raft, or
+   anyone holding it, may have received the answer, kept it, and re-sent it later, after a write; "the channel is empty"
+   cannot rule that out (separation logic cannot prove a token's absence, and the bag invariant counts nothing). The
+   Spsc idiom (exclusive producer and consumer tokens, sent and received lists in the invariant) would: C1.
+2. Between the flush and the write's report no answer may come. The writer can deposit its window's `sv` quarter (every
+   window but `NewRaft`'s `pre` write lends one) in a client invariant; an answer meeting it must refute it, so `respLaw`
+   must be lent raft's whole main view `ghostVar rc.dur.sv 1` (`respFire` holds `srvV` and durCore's half): C2. (`pw`
+   does not serve: the vote-candidate window lends none, and halves at equal values do not conflict.)
+3. The answer (`done`, made by `respFire`) is made before `Respond`'s send; a flush between the two finds the channel
+   empty with the answer already made, past C2's check. The answer must be made inside the send's atomic update: C3. The
+   channel idioms' invariants are `inv nroot`, which contains `durN` and `antN`, so `respFire` cannot run inside the send
+   AU as it stands: C3 needs the idioms' namespace narrowed (Perennial) or another ghost step.
+Sizes: C1 0.3-0.5k (every `RespChan` maker: the kit transport; `Respond`; the handlers' `rpcP`), C2 ~0.1k, C3 unsized
+(Perennial namespace change or redesign), the client side 1.5-2.5k (flight invariant with lock slot and write epoch,
+`beforeWrite`/`flushReply` specs, every store law's deposit and withdrawal, the rx laws over mx's `CommitWhy` tokens, the
+copy ticket in the obligation). **Lead decision.** A Go change to the tracer would change the program, hence the
+statement: not proposed.
+
+**The windows** (`logWinRest`'s follower append and truncation, `logDel`'s follower truncation) need only that the
+window's flight token names the view's flight (`NodeV.flight`, set at `rpc.recv`), not the freeze; but the token must be
+exclusive and come back on every answer: raft's error answers (`rpcRespP`'s `errOk` branch) carry no `done`, so a flight
+token dropped on an error leaves the client's half stranded and the next delivery cannot reset it. Needs `done` (or the
+token) on the error branch too, a raft contract change of the same class (small), or the flight ghost per delivery with
+the freeze's exclusivity above. Not built.
+
+**Revision (same day, after the lead's decision: C1, C2 approved, C3 replaced by "main holds `sv` through Respond").**
+That fact is true but unusable: no invariant holds raft's `sv` and a writer's quarter together. The packet's revision
+proposes C3'': `respLaw` keeps main's `pw` half (at `none`) in the client's flight invariant until a post-send client
+law `sentLaw` takes raft's spsc producer token in exchange; winRes windows (`pw` half at `some p`) then conflict both
+ways. Also found: a second gap (raft's state at Respond is never compared with the image, so the freeze alone does not
+give the view's facts at the reply): C2' lends `respLaw` durBody's image quarter and the couplings at A. Writes off the
+main goroutine: compaction (`logWin`'s `.del false`, snapshot goroutine), refutable only once that disjunct states
+`noSnap = false`. Nothing built; the lead's confirmation of C2'/C3'' asked.
+
+**Built (same day, after the lead's confirmation of C1, C2', C3'', the compaction disjunct): C1.** `iface/Net.lean`'s
+`respCh γc ch P` (Perennial's `Spsc`, never closed, the producer's token at `[]`) replaces the response channel's
+`isChanBag` in `aeRpcP`/`rpcP`/`isRpcP`/`hbRpcP`; `RPC.Respond` returns `respSent` (the token at the value sent); the
+kit transport and the tracer's flight cell keep the consumer's token (`TxDefs`'s `spsc_nb_recv_au_alt`). Raft, the
+kits and the antithesis tree build; the axioms are unchanged. Left: C2'/C3'' (its concrete statement:
+`/shared/tmp/i68h2/fl/PROGRESS.md`; main holds `pw` whole at every `Respond`, so `respLaw` keeping half of it also
+stops raft's own windows until `sentLaw` gives it back), the compaction disjunct, the client.
+
+
+### Helper ev (2026-11-30): the election windows and `rvSend` discharged; the transfer's election left
+
+Branch `hraft-antithesis-h2b-ev/2026-11-30` (on the lead's `2fbcf5ef0c`; shared changes `/shared/tmp/i68h2/ev/SHARED.md`,
+hook-class packet `/shared/tmp/i68h2/ev/PACKET.md`). No axiom, premise of a top-level statement, `sorry` or `TopLevel*`
+text change; `hraft_robust`/`hraft_nocrash_robust` (and `hraft_antithesis_robust_nocrash_of(')`) print `propext,
+Classical.choice, Quot.sound, net.http.wp_initialize'`, as before. ~0.6k lines (594 inserted, 238 deleted, 39 files).
+VM-built: raft `Link`, hraftnet `TopLevelRobustness`/`TopLevelWitness`, snapstore `Link`, antithesis
+`Link`/`TopLevelRobustness`/`SrvLawsLinked`; `etc/tier-check.py --check` ok.
+
+**Done.**
+1. **The channel (la's §2, as the window given back).** `isStableStoreH x own Ws Wb Ar Cl`: a write lends `Ws op`, the
+   store gives back `Wb op`. Raft's `Wb` is `stWinB` (`stWin` whose first disjunct carries `winPost`: for `.term
+   .elect`, the client's `hk.net.term i (s.term+1) ∗ hk.net.vote i (s.term+1) |s.log| (lastTerm s.log)`, else `True`).
+   `setUint64_term_win` hands `winPost` to its continuation, `setCurrentTerm`'s `.elect` post returns the two tokens,
+   `electSelf` passes them to its own vote (`pendAnn`'s vote is now `hk.net.vote c s.term li lt` for every `c`, the
+   `⌜c = i⌝` disjunct gone) and to `RequestVote` (a transport premise after `rvOwn`). Kits: `isStableStore_trivW`
+   (trivial hooks: `winPost` is `True`); the kit transport ignores the tokens.
+2. **`rvSend` discharged**: `rvLaw`'s send step takes the two tokens, the traced `RequestVote` passes them;
+   `RvSendH` and `AntOpenAt.rvSend` deleted (`ant_rvSend` proves `sim_sendVote` from the vote fact itself).
+3. **The own vote's writes** are the other votes' (`ant_stVoteTerm`, `ant_stVoteCand` without `c ≠ i`).
+4. **The election's term write** (`ant_stElect`, `accOk_stableSetElectT`: also mints `Tok.term i (T)`): the role
+   reported candidate from the deposit (`winRoleOk`; a `pre` write is the boot term's `1`, never `s.term+1 ≥ 2`), and
+   the checker's guard from raft's `electWhy` (`ant_electQ`): pre-vote disabled (`rc.pvd = true`, so `preVote =
+   false` by the per-context premise, now `SlHyp.hpvd`), or a pre-election won: raft's `pvQuorum` now carries
+   `llogPre γ (lastTerm L) L` of its log (`runCandidate` reads it at its start), so under `cfgFixed` its quorum `G` is
+   among the servers and a majority (gprot `fixed_quorum_pre`, `llogPre_fixed_quorum`); `Q = G \ {i}` with each
+   pre-grant token from `pgAnn`'s response annotation (`SlHyp.hresp`). The minted vote fact and term token go back to
+   raft in the window (`stWinB`). Both values of `preVote` are covered.
+
+**Left.** `AntOpenAt.stWrite` at `stWinRest`, now only the election of a leadership transfer (`electWhy`'s TimeoutNow
+token `rc.hk.net.tn i`, pre-vote on): `sim_stableSetElect` needs the view's `xfer` (the binding's `transfer`), which
+only the TimeoutNow's `rpc.recv` report (`tnIn`) and the following `role candidate` report set, and nothing ties
+raft's `candidateFromLeadershipTransfer` to the stint the view is in: the receive's reports (`rxLaws`, helper fl's
+flight design). For lc: the election's acceptance (`ant_stElect`'s `hC`) is where a client record of the last
+election write could be set.

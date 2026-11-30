@@ -25,14 +25,16 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.Assumptions]
 
-/-- `(*RPC).Respond(resp, err)`: sends `RPCResponse{resp, err}` on the bag `RespChan`. -/
+/-- `(*RPC).Respond(resp, err)`: sends `RPCResponse{resp, err}` on the response channel `RespChan` (its
+producer's token at no value: `respCh`), giving back the producer's token at the value sent (`respSent`, helper
+fl: C1). -/
 abbrev github_com.hashicorp.raft.RPC.Respond.spec : Prop :=
-  ∀ (p : Loc) (v : RPC) (γc : ChanNames) (P : RPCResponse → IProp GF)
+  ∀ (p : Loc) (v : RPC) (γc : SpscNames) (P : RPCResponse → IProp GF)
     (resp err : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ p ↦ v ∗
-     isChanBag (V := RPCResponse) γc v.RespChan' P ∗ P (RPCResponse.mk resp err) }}
+     respCh γc v.RespChan' P ∗ P (RPCResponse.mk resp err) }}
     (App (App (Val (p @!! go.GoType.PointerType RPC.ty @!! go!"Respond")) (Val #resp)) (Val #err))
-  {{ RET #(); p ↦ v }}
+  {{ RET #(); p ↦ v ∗ respSent γc v.RespChan' P (RPCResponse.mk resp err) }}
 
 end spec
 

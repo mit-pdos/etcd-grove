@@ -41,7 +41,7 @@ set_option goose.wp.extras true
 theorem tracedStable.Set.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spec (GF := GF)) (wp_Name : Name.spec (GF := GF))
     (wp_evStableSetS : evStableSetS.spec (GF := GF)) (wp_Begin : Sink.Begin.spec (GF := GF))
     (wp_End : Sink.End.spec (GF := GF)) : tracedStable.Set.spec (GF := GF) := by
-  intro s tc x own Ws Ar Cl key vs kb vb
+  intro s tc x own Ws Wb Ar Cl key vs kb vb
   wp_start as ⟨#Hts, #Hk, #Hv, HW⟩
   iunfold isTStable at Hts
   icases Hts with ⟨%t, %γa, %b0, #Hin, #Ht, #Htr, #Hbt, #Hst, #Hsync, #Hlaw⟩
@@ -60,7 +60,7 @@ theorem tracedStable.Set.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spec (GF 
   wp_apply wp_Name vb
   wp_apply wp_evStableSetS kb (nameV vb) as %p Hp
   wp_apply wp_Begin sk tc.sc p (evStableSetSV kb (nameV vb))
-      (fun r => iprop(Ws (.set kb vb) ∗ Ar (.set kb vb) ∗ (Cl (.set kb vb) ={⊤}=∗ tc.sc.R r)))
+      (fun r => iprop(Wb (.set kb vb) ∗ Ar (.set kb vb) ∗ (Cl (.set kb vb) ={⊤}=∗ tc.sc.R r)))
       $$ [$Hsink $Hp HP Hrep] as ⟨%r, Hheld, -, HW, HAr, HCl⟩
   · iintro %r
     rw [show evStableSetSV kb (nameV vb) = stEvV (.set kb vb) from rfl]

@@ -40,7 +40,7 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
     (wp_Bool_Store : sync.atomic.Bool.Store.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.timeoutNow.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq γc s st tid c => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, #Hbag, Hann⟩
+  wp_start as ⟨#Hr, Hm, Htok, Hp, Hbag, Hann⟩
   ihave #Hcft := isRaft_cftCell r γ rc i $$ Hr
   wp_auto
   wp_apply wp_setLeader r γ rc i _ _ $$ [$Hr $Htok] as Htok
@@ -65,7 +65,7 @@ theorem github_com.hashicorp.raft.Raft.timeoutNow.wp_proof
   imod Hdn $$ Hnc with ⟨Hnc, Hdone⟩
   iframe Hnc
   imodintro
-  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hq Hdone] as rpc
+  wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [$rpc $Hbag Hq Hdone] as ⟨rpc, -⟩
   · unfold rpcRespOkP
     iexists q
     isplitr

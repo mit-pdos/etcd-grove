@@ -60,7 +60,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
       (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.RequestPreVoteResponse.ty
         (github_com.hashicorp.raft.pvRespQ γ (wa i) c T))) $$ [$Ht Hp Hwr]
     as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
-  · iintro %ch %γc #Hb
+  · iintro %ch %γc Hb
     isplit
     · unfold github_com.hashicorp.raft.rpcP
       ileft
