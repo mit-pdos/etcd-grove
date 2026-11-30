@@ -528,6 +528,25 @@ noncomputable def NewTimeoutError.impl [GooseExts] [GoGlobalContext] : val :=
   (App (Val (GoInstruction (GoStore (go.GoType.PointerType StatusError.ty)))) (Pair (Var "$res0") (Var "$r0")))))))))
   (App (Val (GoInstruction (GoLoad (go.GoType.PointerType StatusError.ty)))) (Var "$res0"))))))
 
+/-- IsResourceExpired is true if the error indicates the resource has expired and the current action is
+    no longer possible.
+    It supports wrapped errors and returns false when the error is nil.
+
+    go: errors.go:588:6 -/
+noncomputable def IsResourceExpired.impl [GooseExts] [GoGlobalContext] : val :=
+  (LamV "err"
+  (Let "$res0" (App (Val (GoInstruction (GoAlloc go.bool))) (App (Val (GoInstruction (GoZeroVal go.bool))) (Val #())))
+  (Seq (App (Val exceptionDo)
+  (Let "err" (App (Val (GoInstruction (GoAlloc go.error))) (Var "err"))
+  (Let "$r0" (App (Val (GoInstruction (GoOp GoEquals _root_.Perennial.k8s_io.apimachinery.pkg.apis.«meta».v1.StatusReason.ty))) (Pair (Let "$a0" (App (Val (GoInstruction (GoLoad go.error))) (Var "err"))
+  (App (App (Val (GoInstruction (FuncResolve ReasonForError []))) (Val #())) (Var "$a0"))) (Val #(go!"Expired"))))
+  (App (App (Val exceptionSeq) (Lam BAnon
+  (App (Val doReturn)
+  (Val #()))))
+  (App (Val doExecute)
+  (App (Val (GoInstruction (GoStore go.bool))) (Pair (Var "$res0") (Var "$r0"))))))))
+  (App (Val (GoInstruction (GoLoad go.bool))) (Var "$res0")))))
+
 /-- IsTimeout determines if err is an error which indicates that request times out due to long
     processing.
     It supports wrapped errors and returns false when the error is nil.
@@ -946,6 +965,7 @@ class Assumptions [GooseExts] [GoGlobalContext] [GoLocalContext] [GoSemanticsFun
   NewBadRequest_unfold : FuncUnfold NewBadRequest [] NewBadRequest.impl
   NewInternalError_unfold : FuncUnfold NewInternalError [] NewInternalError.impl
   NewTimeoutError_unfold : FuncUnfold NewTimeoutError [] NewTimeoutError.impl
+  IsResourceExpired_unfold : FuncUnfold IsResourceExpired [] IsResourceExpired.impl
   IsTimeout_unfold : FuncUnfold IsTimeout [] IsTimeout.impl
   IsTooManyRequests_unfold : FuncUnfold IsTooManyRequests [] IsTooManyRequests.impl
   SuggestsClientDelay_unfold : FuncUnfold SuggestsClientDelay [] SuggestsClientDelay.impl
@@ -969,6 +989,7 @@ attribute [instance] Assumptions.StatusError_instance
   Assumptions.NewBadRequest_unfold
   Assumptions.NewInternalError_unfold
   Assumptions.NewTimeoutError_unfold
+  Assumptions.IsResourceExpired_unfold
   Assumptions.IsTimeout_unfold
   Assumptions.IsTooManyRequests_unfold
   Assumptions.SuggestsClientDelay_unfold
