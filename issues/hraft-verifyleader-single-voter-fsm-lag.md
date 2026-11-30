@@ -1,6 +1,6 @@
 ---
 upstream: none
-checked: 2026-11-27
+checked: 2026-11-30
 links:
   - hashicorp/raft#603 issue closed: related question (ReadIndex), not this bug
 blocks-proof: yes

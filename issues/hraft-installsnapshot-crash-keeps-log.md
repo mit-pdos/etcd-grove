@@ -1,8 +1,9 @@
 ---
 upstream: known
-checked: 2026-11-28
+checked: 2026-11-30
 links:
   - hashicorp/raft#721 issue open: the bug at upstream (InstallSnapshot keeps divergent entries below the snapshot); this file is what a fix of it must also cover
+  - hashicorp/raft#735 pr open: #721's fix; it deletes the conflicting entries before storing the snapshot, which may also close this crash window (not checked against this test)
 blocks-proof: yes
 ---
 # raft: a crash inside `InstallSnapshot` keeps the log the install was to discard, and a restarted leader replicates conflicting entries

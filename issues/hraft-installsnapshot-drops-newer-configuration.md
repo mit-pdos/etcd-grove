@@ -1,9 +1,10 @@
 ---
 upstream: none
-checked: 2026-11-27
+checked: 2026-11-30
 links:
   - hashicorp/raft#721 issue open: related, not this bug: InstallSnapshot keeps divergent entries below the snapshot
   - hashicorp/raft#728 issue open: related, not this bug: configuration entries lost on restart (RestoreCommittedLogs)
+  - hashicorp/raft#735 pr open: related, not this bug: #721's fix deletes a conflicting log, but a log it keeps still gets the snapshot's configuration
 blocks-proof: yes
 ---
 # raft: `InstallSnapshot` that keeps the log forgets a newer configuration entry in it, and two leaders commit different entries at one index

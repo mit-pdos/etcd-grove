@@ -1,10 +1,12 @@
 ---
 upstream: none
-checked: 2026-11-28
+checked: 2026-11-30
 links:
   - hashicorp/raft#728 issue open: related (NewRaft's configuration scan on restart), a different bug
   - hashicorp/raft#741 issue open: related (appendEntries and the snapshot boundary), a different bug
   - hashicorp/raft#697 issue open, hashicorp/raft#721 issue open: related (installSnapshot keeping the log), different bugs
+  - hashicorp/raft#743 pr open, hashicorp/raft#757 pr open: related (#741's predecessor check at the snapshot boundary), not this bug's new-entry index
+  - hashicorp/raft#748 pr open: related, not this bug: the same state (last log index below the snapshot's) underflows `shouldSnapshot`
 blocks-proof: yes
 ---
 # raft: after a restart whose log ends below the snapshot, a delayed AppendEntries rolls the latest configuration back

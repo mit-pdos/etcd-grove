@@ -1,8 +1,10 @@
 ---
 upstream: none
-checked: 2026-11-27
+checked: 2026-11-30
 links:
   - hashicorp/raft#727 issue open: related, not this bug: a leadership transfer to a non-voter
+  - hashicorp/raft#759 issue open: related, one of this bug's two causes (a candidate from a leadership transfer does not step down on an AppendEntries of its own term), reported for its disruption, not for the stale quorum or the split brain; its fix would block this reproduction's schedule but not fix `votesNeeded`
+  - hashicorp/raft#758 issue open: related, not this bug: a delayed TimeoutNow (no term) forces any server to campaign
 blocks-proof: yes
 ---
 # raft: a candidate counts its votes against the quorum of the configuration it had before its pre-vote, and two leaders win one term

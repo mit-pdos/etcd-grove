@@ -1,6 +1,6 @@
 ---
 upstream: none
-checked: 2026-11-27
+checked: 2026-11-30
 links:
   - hashicorp/raft#725 issue open: related, not this bug: non-voters' responses counted (this one is the leader's own vote)
   - hashicorp/raft#740 pr open: #725's fix; it does not change the leader's own vote
