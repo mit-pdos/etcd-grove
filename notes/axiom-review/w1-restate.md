@@ -872,3 +872,17 @@ row 3's §F4 `walFilesC`'s `walCommitMono`, open row-3 work, first reached now t
 `validSnapshotEntriesPinned`, `SimFold`, `InvWalCrashPure`, `RnNewStorage`, `StopShutdown`), and step 2 (2)-(3).
 **Next:** fix `ApplyAllSnapLemmas:393` (add the section variable), check and commit the helpers patch, rebuild
 `snaptargets.txt`; the rest after row 3's later commits.
+
+## 24. W1-D (2026-11-30): §23's follow-ups done; snapshot targets rebuilt
+
+- `aab27e43f1`: `ApplyAllSnapLemmas.lean`'s `section snapDir` takes `[package_sem : etcdserver.Assumptions]`
+  (the same pattern as §23's `SnapTake`/`SnapRO`: `srvSnapDir_of_RO` reaches `isWalStorage` through `srvSnapRO`).
+- `364fc80ea9`: §23 step 2 (1)'s five pure helpers in `TailCrashPure.lean` (`two_le_encRec`, `take_ext`,
+  `frame_getD_core`, `frame_set01`, `set_getD_self`), additive. `lean-check -a` reported 0 errors, and its warnings were already there before the patch.
+- **Build** `20261130-032437-250976` (`/shared/tmp/w1/build5.log`, targets `/shared/tmp/w1/snaptargets.txt`):
+  `ApplyAllSnapLemmas` **built**. 2 failures, both row 3's open work listed in §23: `InvWalCrashPure` (missing
+  `drop` alternatives and knock-on rewrites, R3-38's new `walHdl` arm) and `StopShutdown.lean:712`
+  (`istart: walCommitMono Hsw is not an emp valid`, §F4's `walFilesC`). No other failure. The targets above
+  them (`EtcdServer__start`/`run`, `NewServer`, ...) were not reached through those two.
+  `ReadAllIdx`, `validSnapshotEntriesPinned`, `SimFold`, `RnNewStorage` are not in this target set.
+- **Next:** unchanged from §23. Step 2 (2)-(3) and the Links come after row 3's later commits. `step2-wip.patch` is not applied.
