@@ -1,6 +1,6 @@
 # R3-38: the WAL contract's text for the snapshot-drop marker (DRAFT, 2026-11-29; review fixes 2026-11-30)
 
-Status: **draft, not in the tree** (waiting on the coordinator's approval of the trusted text, #50). Reviewed:
+Status: **draft, not in the tree**; F1-F3 approved by coordinator-E (#50 7265051616). Reviewed:
 SOUND WITH FIXES, F1-F3 folded in below ("Review" at the end). The etcd pin is `fc5c79be47b2` (upamanyus/etcd branch
 `goose-lean-snapdrop/2026-11-29`: `7de60dd3c` cut flush, `43a39056b` the marker, `fc5c79be4` the review's
 fixes; `notes/wal-fsext-fork/README.md`, "Later WAL fixes"). The bug it fixes:
@@ -266,12 +266,36 @@ def walCommitMono (I : WalHist) : Prop :=
     | .snap _ _ => True
 ```
 
-Where: a conjunct of `walFilesC`'s pure part, beside `walCommitLe Hs` (`WalRecsCrash.lean`), so that both
-`bootstrapRestartContract` (`InvRestart.lean`, both cases) and `bootstrapCrashContract` (`InvCrashImage.lean:160`,
-both cases), which take the files through `srvFilesCH`, get it; and in `HistReadOk` per prefix
-(`∀ j, n ≤ j → j ≤ Hs.length → walCommitLe (Hs.take j) ∧ walCommitMono (Hs.take j)`, prefix-closed anyway), for the
-durability invariant to carry it. `ReadAll`'s proved relation (`walReadAllOk` with `walReadAt`) needs the same
-premise to be provable.
+Where (approved by coordinator-E, #50 7265051616): a **precondition of the restart contracts, stated once**, as a
+conjunct of `walFilesC`'s pure part beside `walCommitLe Hs` (`WalRecsCrash.lean`). That one place covers every
+contract: `bootstrapRestartContract` (`InvRestart.lean`, both cases) and `bootstrapCrashContract`
+(`InvCrashImage.lean:160`, both cases, its pre at :185, :212, and the crash image at :97) all take the files as
+`srvFilesCH cfg.DataDir' id σ Hs D`, which is `walFilesC … Hs`. Before (the pure part):
+
+```lean
+    ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walIdxLe (2 ^ 61 - 1) Hs ∧
+      d.metadata = walMetaEnc id cid ∧ d.sized = true ∧ (sized = true → walEntsSized d.H)⌝)
+```
+
+After:
+
+```lean
+    ⌜walSrvHist d.H = Hs ∧ walRead Hs = some σ ∧ walCommitLe Hs ∧ walCommitMono Hs ∧
+      walIdxLe (2 ^ 61 - 1) Hs ∧ d.metadata = walMetaEnc id cid ∧ d.sized = true ∧
+      (sized = true → walEntsSized d.H)⌝)
+```
+
+It is a precondition the proof discharges, never a premise of a top-level theorem. How we expect to discharge
+it: the crash-aware durability invariant (`HistOkK`, `InvWalCrash.lean`) gains `walCommitMono Hs` for the whole
+history (beside `HistReadOk Hs n` and `HistCommitMono Hs n`, which only bounds the crash prefixes' commits by the
+last). It holds of `Create`'s empty history; each `Save` keeps it by raft's `ReadyRestFacts` (a `Ready`'s hard
+state's commit is at least the one before, raft's `commitTo` only raising it; the same fact `histCommitMono_snoc`
+already uses, `InvWalCrashPure.lean:72`); a `SaveSnapshot` keeps it trivially; `RecordSnapshotDrop`'s post gives
+the drop's hard state as `walLastHS` of the history before it (§10); and a restart hands the history on
+(`walRestartHist` keeps it: `walCommitMono (walRestartHist I)` from `walCommitMono I`), so the stopped or crashed
+image's `walFilesC` gets it from the invariant (`walFilesAt_walFilesC` takes it as it takes `walCommitLe`; a crash
+image is a prefix, and the property is prefix-closed). `HistReadOk`'s text is unchanged: the invariant carries
+the new conjunct, the trusted text states it once.
 
 Counterexample without it (the review's `TestTraces`, "decr: decided start dropped"; it meets the contract's
 pre, `walCommitLe`, `walReadFacts`, `walRead I = some`):
@@ -346,7 +370,11 @@ the read file `F` has an index below `name(F) ≤ s.Index ≤ c` and is not abov
 break it (`TestEarlierFile`: a dangling `8@1`, then an overwrite lowering `enti`, a cut, `Snap(7)`, segments of
 200-600 bytes): the next file is named 9, `Open` at 7 reads the file holding `8@1`, and Go writes the drop.
 Measured: `walNeedsDropFrom I k ≠ walNeedsDropFrom I 0` on no image (`needsKNeq = 0`), purges included (a purge
-removes a prefix; a drop only looks back). The handle's
+removes a prefix; a drop only looks back). `TestEarlierFile` (`examples/axiomcx/walmarker/`): `Save(C3; 1..3@1),
+Snap(8@1), Save(C3; 4..5@1), Save(C7; 6..7@1), Snap(7@1), Save(C7)` under segments of 200, 300, 400 and 600
+bytes: the cut after the overwrite names the next file `0000000000000001-0000000000000009.wal` (above `8`, by
+`w.snapi`), `Open` at `7@1` reads the file holding `8@1` (or the only file, at 600), Go writes the drop each time
+(`wroteDrop = walNeedsDrop = true`), and the next restart's read equals `walRead` (asserted). The handle's
 representation (`walOpenWF`'s field list) gains the `drop` field: `w.drop ↦ p` with `p = null` iff the
 pending drop is `none`, else `p ↦ hs` (`proto.Clone(state)`, a fresh `HardState`).
 
@@ -461,12 +489,20 @@ record, exactly when `walNeedsDrop Hs`".
   `ValidSnapshotEntries` (the drop branch), `Unsaved`, `Save`/`SaveSnapshot`/`cut` (the `drop` field
   cleared; `cut`'s flush), the WAL's ownership predicates (the struct's new `drop` field: every
   `WAL` points-to and allocation), and prove `RecordSnapshotDrop` (§10).
-- Change the trusted text (§7a `walCommitMono` in `walFilesC`/`HistReadOk`, §11 `wal.restartOk`), with
-  `walRead_restartHist`, once the coordinator approves it (#50); the callers prove `walCommitMono`.
+- Change the trusted text (§7a `walCommitMono` in `walFilesC`, §11 `wal.restartOk`; approved, #50 7265051616),
+  with `walRead_restartHist`; add `walCommitMono` to the durability invariant (`HistOkK`) and discharge it there.
 - Re-prove the WAL tester's reference against the new `walRead`/`walReadFrom` (`WalTester/Proof/.../walRead.lean`
   and the oracle's encoding: `walOp` has a new field `drop`, `oracle.go`'s kind 2).
 - Row 3: `rnRestartAllocK_dangling` / `rnDurK_save.law` over the history with the drop record (DESIGN,
   "What it buys").
+
+## The harness
+
+`examples/axiomcx/walmarker/` (`walmarker_test.go`, the review's harness with assertions added; `README.md`):
+`go test ./axiomcx/walmarker/` from `examples/` runs a short random run (40 sessions), the traces and
+`TestEarlierFile` in about 20 s; `-walmarker.n 600 -walmarker.seed 38` (and `-walmarker.torn`, `.smallseg`,
+`.purge`, `.nonmono`) the review's long runs. Rerun 2026-11-30: default run 267 pre-images, 40 drops, 0 of every
+mismatch count; seed 3 with purges and 400 B segments, 150 sessions: 994 pre-images, 150 drops, 16 purges, 0.
 
 ## Review (2026-11-30; `/home/ubuntu/.claude-C/jobs/3ed02d4d/tmp/rev-marker/review.md`, session-local)
 
