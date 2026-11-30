@@ -1,0 +1,85 @@
+# The functions linked in `Dsverify/Proof/github_com/hashicorp/raft/examples/antithesis/check/Link.lean`
+# (the checker of Antithesis's model of hashicorp raft, #68 H1, as etcd's in
+# etc/link-lean-first-antcheck.txt; all Lean-first, no Rocq counterpart): `<fn>: <callees in the
+# order of <fn>.wp_proof's hypotheses>`. Every function of the checker with a proof
+# (`check/<fn>.lean`); none takes the spec of another package's function as a hypothesis.
+
+# P1 (ops)
+Event__need:
+Event__has:
+Event__e: Event__need
+Event__node: Event__need
+Event__term: Event__need
+Event__voteTerm: Event__need
+Event__voteFor: Event__need
+Event__lastIndex: Event__need
+Event__lastTerm: Event__need
+Event__snapIndex: Event__need
+Event__snapTerm: Event__need
+Event__firstIndex: Event__need
+Event__key: Event__need
+Event__value: Event__need
+Event__first: Event__need
+Event__entries: Event__need
+Event__from: Event__need
+Event__to: Event__need
+Event__role: Event__need
+Event__kind: Event__need
+Event__peer: Event__need
+Event__src: Event__need
+Event__req: Event__need
+Event__resp: Event__need
+Event__commit: Event__need
+Event__index: Event__need
+Event__entry: Event__need
+Req__need:
+Req__term: Req__need
+Req__lastLogIndex: Req__need
+Req__lastLogTerm: Req__need
+Req__prevLogIndex: Req__need
+Req__prevLogTerm: Req__need
+Req__entries: Req__need
+Req__commit: Req__need
+Req__index: Req__need
+Req__lastTerm: Req__need
+Resp__need:
+Resp__granted: Resp__need
+Resp__success: Resp__need
+Resp__term: Resp__need
+Scalar__int:
+Scalar__str:
+strLess:
+SetAdd: strLess
+SetRemove: Set__Has
+SetOf: SetAdd
+Set__Has:
+Set__Union: SetAdd
+Set__Minus: Set__Has
+Set__Equal:
+EntriesEqual:
+At:
+Concat:
+IsPrefix: SubSeq EntriesEqual
+Min:
+Max:
+cmpInt:
+cmpStr:
+compareEntries: cmpInt cmpStr
+Fact__Equal: EntriesEqual
+compareAppend: cmpInt cmpStr compareEntries
+factsHas: Fact__Equal
+factsAdd: factsHas
+factsMinus: factsHas
+votesHas:
+votesAdd: votesHas
+votesMinus: votesHas
+leadersHas:
+leadersAdd: leadersHas
+TermLogs__Has:
+TermLogs__Get:
+TermLogs__With:
+TermInts__Has:
+TermInts__Get:
+TermInts__With:
+Count: Fact__Equal
+Bump: Fact__Equal
