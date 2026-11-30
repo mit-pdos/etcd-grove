@@ -135,6 +135,7 @@ theorem snaps_isSnapStore
     iapply wp_Create g s Qc Wf ver idx term cfgIdx cfg trans $$ [$Hsn]
     inext
     iintro %k %id ⟨#Hcore, Hopen⟩
+    icases HΦ with ⟨HΦ, -⟩
     iapply HΦ
     iintro %Qx %R Hcm
     imodintro

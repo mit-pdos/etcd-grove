@@ -22,13 +22,15 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Ass
 
 open EtcdGrove.HraftCheck EtcdGrove.HraftTrace github_com.hashicorp.raft.examples.antithesis.tracer 
 
-/-- `s.Create(...)`: no sink, an error (`errNoSnapshots`): no snapshot is ever made. -/
+/-- `s.Create(...)`: no sink, an error (`errNoSnapshots`, whose `Error()` returns a string): no snapshot is ever made. -/
 abbrev github_com.hashicorp.raft.examples.antithesis.tracer.noSnapshots.Create.spec : Prop :=
   ∀ (s : Loc) (ver idx term cfgIdx : w64) (cfg : github_com.hashicorp.raft.Configuration) (trans : GoInterface),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.tracer }}
     (App (App (App (App (App (App (Val #(methods (go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.tracer.noSnapshots.ty) go!"Create" #s)) (Val #ver)) (Val #idx)) (Val #term))
       (Val #cfg)) (Val #cfgIdx)) (Val #trans))
-  {{ (x : Loc), RET (PairV #interface.nil #(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x)); True }}
+  {{ (x : Loc), RET (PairV #interface.nil #(interface.mkOk (go.GoType.PointerType errors.errorString.ty) #x));
+      □ ∀ Ψ : val → IProp GF, ▷ (∀ str : GoString, Ψ #str) -∗
+        WP (App (Val #(methods (go.GoType.PointerType errors.errorString.ty) go!"Error" #x)) (Val #())) {{ Ψ }} }}
 
 end spec
 

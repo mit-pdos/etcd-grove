@@ -32,13 +32,13 @@ theorem noSnapshots.List.wp_proof : noSnapshots.List.spec (GF := GF) := by
   intro s
   wp_start as -
   wp_auto
-  wp_apply (wp_slice_literal (V := Loc) [])
+  wp_apply (lc := 1) (wp_slice_literal (V := Loc) [])
   isplitr
   · ipureintro; rfl
   iintro %sl ⟨Hsl, -⟩
   try wp_auto
   iapply HΦ
-  iexact Hsl
+  iframe
 
 end proof
 

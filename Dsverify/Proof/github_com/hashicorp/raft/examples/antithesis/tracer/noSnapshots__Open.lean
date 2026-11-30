@@ -34,9 +34,9 @@ theorem noSnapshots.Open.wp_proof (wp_err : errNoSnapshots.spec (GF := GF)) :
   intro s sid
   wp_start as -
   wp_auto
-  wp_apply wp_err as %x -
+  wp_apply (lc := 1) wp_err as %x -
   try wp_auto
-  iapply HΦ; itrivial
+  iapply HΦ; iexact Hlc1
 
 end proof
 

@@ -313,7 +313,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   wp_bind (App (Val #(methods _ _ _)) _)
   iapply HLocalAddr
   wp_auto
-  obtain ⟨hPV, hLID, hi, hNC, hBA, hPVD, hSkip, hNSR, hMA1, hMA2, hHB1, hHB2, hCT,
+  obtain ⟨hPV, hLID, hi, hNC, hBA, hSkip, hNSR, hMA1, hMA2, hHB1, hHB2, hCT,
     hSI, hLL1, hLL2, hET, hHT, hCT2, hSI2⟩ := Hcfg
   rw [hPV]
   wp_auto
@@ -344,8 +344,11 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   · ipureintro; decide
   wp_apply (chan.wp_make2 (V := Unit) (W64 1)) as %fnCh %γfn ⟨#HfnCh, %HfnCap, HfnOwn⟩
   · ipureintro; decide
-  rw [hPVD, Hpv]
-  wp_auto
+  rw [Hpv]
+  -- (#68 H2 R7) `preVoteDisabled` is the configuration's (the transport supports pre-vote)
+  wp_join (v := #c.PreVoteDisabled') at (If _ (Val #true) _) with [transportSupportPreVote]
+  · cases hpvd : c.PreVoteDisabled' <;> wp_auto <;> wp_join_done
+  try wp_auto
   irename «$r0» => Hr
   generalize «$r0_ptr» = r at *
   iStructNamed Hr
@@ -1215,7 +1218,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     · unfold raftConf
       iexists c
       iframe #
-      ipureintro; exact ⟨hPV, hLID, hi, hNC, hBA, hPVD, hSkip, hNSR, hMA1, hMA2,
+      ipureintro; exact ⟨hPV, hLID, hi, hNC, hBA, hSkip, hNSR, hMA1, hMA2,
         hHB1, hHB2, hCT, hSI, hLL1, hLL2, hET, hHT, hCT2, hSI2⟩
     isplitr
     · unfold raftCellsCore termCell cidxCell stateCell appliedCell cftCell ltipCell
