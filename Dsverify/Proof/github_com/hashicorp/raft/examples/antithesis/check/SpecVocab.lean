@@ -5,9 +5,7 @@ Lean-first (no Rocq counterpart).
 
 What the specs of `Dsverify/Spec/github_com/hashicorp/raft/examples/antithesis/check/` need that
 `Rep.lean` (the representation predicates and the budget) does not give: the representation of the
-binding's and the check's own Go values (`CommitRec`, `Verdict`, `Checker`, a nil-or-`*Config`, a
-written `*Undo`), over the Lean transcription's `Tla/Binding.lean` and `Tla/Check.lean`, which
-`Rep.lean` does not import; and `bigOk`, the bound of a number of the state for the specs of the
+binding's own Go values (`CommitRec`, a nil-or-`*Config`, a written `*Undo`, a `*Resp`); and `bigOk`, the bound of a number of the state for the specs of the
 operators that add one to it.
 -/
 module
@@ -41,8 +39,6 @@ variable [package_sem : github_com.hashicorp.raft.examples.antithesis.check.Assu
 /-- A Go `CommitRec` (a value) holding `r` (`LedRec`'s, `CommitRecOf`'s result). -/
 def commitRecRel (g : G.CommitRec) (r : CommitRec) : Prop :=
   sint.Z g.C' = r.c ∧ sint.Z g.T' = r.t ∧ g.Follower' = r.follower
-
--- (`kindW`, `verdictRO`, `checkerOwn`: in `Rep.lean`.)
 
 /-- A Go `*Config` holding `o` (`ConfigByName`'s result): nil for `none`. -/
 def configPtrRO (p : Loc) (o : Option Config) : IProp GF :=

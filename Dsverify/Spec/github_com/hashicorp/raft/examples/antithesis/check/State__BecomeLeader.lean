@@ -1,5 +1,5 @@
 /-
-Lean-first (no Rocq counterpart). #68 H1 W0 (2026-11-29): M 228-234 `BecomeLeader`: `State.becomeLeader`'s successor, owned, or `ok = false` where it is `none`.
+Lean-first (no Rocq counterpart). #68 H1 W0 (2026-11-29): M 228-234 `BecomeLeader(i)`: `State.becomeLeader`'s successor, owned, or `ok = false` (`NodeActionSpec`).
 -/
 module
 
@@ -22,14 +22,9 @@ variable {hlc : HasLC} {GF : BundledGFunctors} [hG : HeapGS hlc GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.check.Assumptions]
 
-/-- M 228-234 `BecomeLeader`: `State.becomeLeader`'s successor, owned, or `ok = false` where it is `none`. -/
+/-- M 228-234 `BecomeLeader(i)`: `State.becomeLeader`'s successor, owned, or `ok = false` (`NodeActionSpec`). -/
 abbrev State.BecomeLeader.spec : Prop :=
-  ∀ (p : Loc) (s : State) (k : w64) (o : Option State),
-  {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check ∗
-      stateRO p s ∗
-      ⌜0 ≤ sint.Z k ∧ sint.Z k < s.cfg.server.length ∧ s.Bounded ∧ s.becomeLeader (sint.nat k) = o⌝ }}
-    (App (Val (p @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.check.State.ty @!! go!"BecomeLeader")) (Val #k))
-  {{ (q : Loc) (ok : Bool), RET (PairV #q #ok); succOwn q ok o }}
+  NodeActionSpec (GF := GF) go!"BecomeLeader" State.becomeLeader
 
 end spec
 

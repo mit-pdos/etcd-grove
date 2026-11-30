@@ -28,7 +28,7 @@ abbrev State.SeeCommit.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check ∗
       stateRO p s ∗
       stateOwn np ns ∗
-      ⌜0 ≤ sint.Z k ∧ sint.Z k < s.cfg.server.length ∧ s.Bounded ∧ s.seeCommit ns (sint.nat k) (sint.Z c) = .ok o⌝ }}
+      ⌜0 ≤ sint.Z k ∧ sint.Z k < s.cfg.server.length ∧ ns.cfg = s.cfg ∧ s.Bounded ∧ s.seeCommit ns (sint.nat k) (sint.Z c) = .ok o⌝ }}
     (App (App (App (Val (p @!! go.GoType.PointerType github_com.hashicorp.raft.examples.antithesis.check.State.ty @!! go!"SeeCommit")) (Val #np)) (Val #k)) (Val #c))
   {{ (q : Loc) (ok : Bool), RET (PairV #q #ok); succOwn q ok o }}
 
