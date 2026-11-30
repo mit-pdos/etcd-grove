@@ -886,7 +886,7 @@ Raft side (proof-internal, the approved hook class; no statement text change):
 - ~~`runFSM`'s non-`ConfigurationStore` branch~~ done (helper rx: `batchLe`, `tfsm_fsmNotBatching`);
 - ~~the role readable at any report point~~ raft side done (helper rx: mirror `rc.hk.elect.role`, `roleLaw`, `State()`'s third form); left: restate tx's `syncLaw` over the peek (tracer);
 - ~~`durLb` on every reported commit, in `cidxProv`~~ done (helper rx);
-- ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved.
+- ~~the follower's ack before `setCommitIndex` (sd finding 1)~~ done (helper rx: `cidxWhy` carries `ackIs`); `lci < c` in `replyAppendOk`'s leader-commit case (sd finding 2): stated as the needed fact, a replication invariant ("Helper rx" 5b), not proved; sized by helper rn (below): 2-3k lines in general (the follower's failure analysis needs a compaction-frontier/`lastSnapshotIndex` coupling raft lacks, the leader's snapshot branch `ErrLogNotFound`, `aeReq` the receiver), ~1-1.5k with a `noSnap` hook (proposal B): **lead's decision**.
 Pure/protocol: `tok_stable.law` with the corrected ack meaning, `Tok.cidx`/`Tok.rec`, `NodeV.xfer`/`tnIn`, the copy count's Iris part, the fixed-configuration invariant (helper sf, in progress).
 Tracer: `deliver`/`deliverOne`/`Transport` (unblocked: requests are read-only, helper rx), the store wrappers and `beforeWrite` (after R9), the laws `txLaws`/`syncLaw`/`applyLaw`/`obsLaw`/`bootLaw` discharged from `Proto/` once the σ link is complete; `repFits` of every report and the sink counter's bound.
 Then: the server program (`Server`/`server`), the deployment's start (the kits' `HK` with `n0 = n`, `antInv`'s allocation from `sim_init`), `Proof/.../antithesis/TopLevelRobustness.lean`.
@@ -937,3 +937,23 @@ the sender's `Tok.leader`, carried by the request's annotation (`/shared/tmp/i68
 3. The view fields `NodeV.xfer` and `NodeV.tnIn` (item 3): not started. They change every law's view update.
 4. The copy count's Iris part (item 4): not started. `accOk_recvAppend` still takes `hcp`.
 5. sd's finding 3, the fixed-configuration invariant (item 5): not started.
+
+### Helper rn (2026-11-30): sd's finding 2, sized, not proved
+
+Branch `hraft-antithesis-h2b-rn/2026-11-30`, notes only; `/shared/tmp/i68h2/rn/SHARED.md` has the proposal in full.
+**The fact** (gprot vocabulary): `ownLC γ j T c := durLb γ j c ∗ ∃ T' k p, ⌜T' < T ∧ c ≤ k⌝ ∗ leaderIs γ T' j ∗
+commitIs γ T' k p`, and the delivered append's `prevLb γ j T prev ents lci := □ ∀ c, ownLC γ j T c -∗ |={↑gprotN}=>
+⌜c ≤ lci → c ≤ prev + |ents|⌝` with `⌜j ≠ snd⌝` (`aeReq` gains the receiver, as `isReq` has). **Discharge**: the
+Report proof splits `cidxProv`'s leader case at `T'` on `lci < c` (third disjunct, as today) or `c ≤ lci`: `T' ≠ T`
+(`leaderIs` agreement and `j ≠ snd`), so `ownLC` holds and `prevLb` gives the second disjunct; `sim_replyAppendOk`
+is unchanged.
+**Why not 0.5-1k.** (1) The replicator invariant `nextOk v := □ ∀ c, ownLC γ j T c -∗ |={…}=> ⌜c < v⌝` in `nextHalf`
+(init from a new law `ownLC → c ≤ len0 T`, ICommits+ILC+ILeaders; kept by `updateLastAppended`, the pipeline, the
+failure branch, the snapshot branch). (2) The failure response must carry `c < prev ∧ c ≤ LastLog` for every
+`ownLC` `c`: every failing branch of the follower's prev check must be refuted at `prev ≤ dur.1`; the store-miss
+branch (`prev >` the `lastSnapshotIndex` cell, entry absent) needs "compaction frontier ≤ the cell", which
+`lastLockInv` does not have (and an install can lower the cell). (3) The leader's snapshot branch needs
+`setupAppendEntries` to say `ErrLogNotFound` and the compaction window's `latLb` to bound `meta.Index`. (4) `aeReq`
+(receiver, `prevLb`) and `aeResp` (`prev`, failure fact) change in both kits' transports and the tracer's. Total
+2-3k over ~20 files. **Proposal B**: a client hook `noSnap` (the snapshot store's latest index stays 0) makes (2)'s
+coupling and (3) unnecessary (~1-1.5k); H2's `InmemSnapshotStore` already has "no snapshot" as its invariant.
