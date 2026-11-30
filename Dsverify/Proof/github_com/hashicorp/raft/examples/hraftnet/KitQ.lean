@@ -847,7 +847,7 @@ theorem not_cmdIn_ops (γ : GNames) (es : RLog) (M : GMap (List w8) Nat) (d : Li
 command's token `opTok` (for `API.Apply`'s deposit) and the claim. (On the server's thread: the
 client's deposit, `ClientDeps.lean`.) -/
 theorem kit_register (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn)
-    (Φ : HOut → IProp GF) (hd : datumOf i d) :
+    (Φ : HOut → IProp GF) (hd : datumOf i d) (hcp : γ.cp d) :
     service.frInv γ (kitFC γ g fr) ∗ £ 1 ∗ idTok g (idOf d) ∗
       slotUpd (Gg := hG.goose_globalGS) (regR g.st) i Φ ⊢
       |={⊤}=> ∃ n, opTok γ d n ∗ kitTicket g d i Φ := by
@@ -889,7 +889,7 @@ theorem kit_register (γ : GNames) (g : KG) (fr : GName) (d : List w8) (i : HIn)
       cases hx'
   imod not_cmdIn_ops γ es M d hM $$ [$Hinv $Hops $Hc] with ⟨Hops, %hnot⟩
   imod CLb_get γ _ frN_gprotN $$ Hinv with ⟨%L, #HL⟩
-  imod opTok_new γ M d L hM $$ [$Hops $HL] with ⟨Hops, Htok⟩
+  imod opTok_new γ M d L hM hcp $$ [$Hops $HL] with ⟨Hops, Htok⟩
   imod token_alloc (GF := GF) with ⟨%γt, Ht⟩
   imod saved_pred_alloc (GF := GF) Φ DFrac.discard DFrac.valid_discard with ⟨%γΦ, #HΦ⟩
   imod ghost_map_insert_persist d (γt, γΦ, i) hE $$ HE with ⟨HE, #Hel⟩

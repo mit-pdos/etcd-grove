@@ -660,14 +660,15 @@ theorem wp_storeUint64_cell (wp_StoreUint64 : sync.atomic.StoreUint64.spec (GF :
   imodintro
   iapply HΦ $$ Hh
 
-theorem aeValid_of_reads (γ : GNames) (i : SID) (T prev pt : Nat) (ents : List Entry) (lci : Nat) :
+theorem aeValid_of_reads (γ : GNames) (i : SID) (T prev pt : Nat) (ents : List Entry) (lci : Nat)
+    (hlen : ents.length ≤ 64) :
     leaderIs (GF := GF) γ T i ∗ orStale γ i T (prevOk γ T prev pt) ∗
       orStale γ i T (entsOk γ T prev ents) ∗ orStale γ i T (lciOk γ T lci) ⊢
     orStale γ i T (aeValid γ T prev pt ents lci) := by
   iintro ⟨#Hl, #Hp | #Hp, #He | #He, #Hc | #Hc⟩
   all_goals first | (iright; iexact Hp) | (iright; iexact He) | (iright; iexact Hc) | skip
   ileft
-  iapply aeValid_intro γ T prev pt ents lci i
+  iapply aeValid_intro γ T prev pt ents lci i hlen
   unfold prevOk entsOk
   iframe #
 

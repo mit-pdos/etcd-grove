@@ -97,7 +97,7 @@ theorem answers_applyOk (K : HK GF) (n k : Nat) (v : ApplyArgsV) (i : HIn) (Φ :
 /-- **A client's `Apply` deposit**: its operation's state and two later credits (for the server's
 registration: the draw's invariant's later, the frontier's), the success answer `applyOk`. -/
 theorem apply_dep (K : HK GF) (v : ApplyArgsV) (i : HIn) (Φ : HOut → IProp GF)
-    (hd : datumOf i v.data) :
+    (hd : datumOf i v.data) (hl : v.data.length ≤ 1000) :
     drawInv K ∗ £ 1 ∗ £ 1 ∗ opSt K v.data i Φ ⊢
       apiSvcK K go!"Apply" (encApplyArgs v) (okAns (applyOk K v.data i Φ)) := by
   iintro ⟨#Hdi, Hlc1, Hlc2, Hst⟩
@@ -108,7 +108,7 @@ theorem apply_dep (K : HK GF) (v : ApplyArgsV) (i : HIn) (Φ : HOut → IProp GF
   icases Hst with (⟨Hid, Hupd⟩ | ⟨%n', %k, #Hc', #Hfi', Htok, Htk⟩)
   · imod draw_frInv K n $$ [$Hlc1 $Hdi $Hc] with #Hfi
     unfold HK.fcs
-    imod kit_register (K.γs n) K.g K.fr v.data i Φ hd $$ [$Hfi $Hlc2 $Hid $Hupd] with ⟨%k, Htok, Htk⟩
+    imod kit_register (K.γs n) K.g K.fr v.data i Φ hd (K.cpLe n v.data hl) $$ [$Hfi $Hlc2 $Hid $Hupd] with ⟨%k, Htok, Htk⟩
     imodintro
     simp only [apiSvc_Apply_eq]
     iexists v, k

@@ -1443,9 +1443,11 @@ def stVq (rc : RCtx GF) (D : StableAbs) (g : w64) : IProp GF := ghostVar rc.dur.
 
 /-- (hraft_robust, R2) What a crash needs of a write's surviving image, beyond the step's premises: a log
 write makes the staged commit index (written with it) durable (for a follower's append that learns a
-commit, at most the commit it learns); the vote's second write finds the candidate stored by its first. -/
+commit, at most the commit it learns); the vote's second write finds the candidate stored by its first;
+(#68 H2b, helper rf) a leader's batch has at most 65 entries (`MaxAppendEntries + 1`, `leaderLoop`'s group
+commit: a follower's batch has at most 64, `aeValid`). -/
 def winPure (s : SState) (D : StableAbs) (g : w64) : Pend → Prop
-  | .app _ => uint.nat g ≤ s.dur.1
+  | .app es => uint.nat g ≤ s.dur.1 ∧ es.length ≤ 65
   | .cfg _ _ _ => uint.nat g ≤ s.dur.1
   | .fstore _ _ _ lci _ lc _ => (lc = none → uint.nat g ≤ s.dur.1) ∧
       (∀ v, lc = some v → uint.nat g ≤ Min.min lci v)
@@ -1541,11 +1543,14 @@ instance voteQuorum_persistent γ hk i T : Persistent (voteQuorum (GF := GF) γ 
 server's protocol state `s`: for the `Leader` state (`setState(Leader)`, by the main goroutine as
 it becomes leader), the server's `leaderIs` witness (hraft_robust L0: no longer its protocol state,
 which is in `srvDurInv`) and (#68 H2 R3) the election it won, as reported (`voteQuorum`); otherwise only
-that a `RaftState` observation carries a `uint32` (`s` is then irrelevant). -/
+that a `RaftState` observation carries a `uint32` (`s` is then irrelevant), (#68 H2b, helper rw) and that
+it is `Follower` or `Candidate` (`setState` stores only a role, `stateCell`; no program calls `Shutdown`,
+so no observation of `Shutdown`: the tracer's observer reports only roles the checker knows). -/
 def obsArg (γ : GNames) (hk : RaftHooks GF) (i : SID) (s : SState) (d : GoInterface) : IProp GF := by
   classical
   exact if d = leaderObs then iprop(leaderIs γ s.term i ∗ voteQuorum γ hk i s.term)
-    else iprop(⌜∀ v, d = interface.mkOk RaftState.ty v → ∃ st : w32, v = #st⌝)
+    else iprop(⌜∀ v, d = interface.mkOk RaftState.ty v →
+      ∃ st : w32, v = #st ∧ (st = stFollower ∨ st = stCandidate)⌝)
 
 instance obsArg_persistent γ hk i s d : Persistent (obsArg (GF := GF) γ hk i s d) := by
   unfold obsArg; split <;> infer_instance

@@ -255,7 +255,7 @@ theorem github_com.hashicorp.raft.Raft.requestVote.wp_proof
     · rw [show (Follower : val) = #stFollower from rfl]
       wp_apply wp_setState r γ rc i _ stFollower s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
       · isplitr; · ipureintro; left; rfl
-        iapply obsArg_state γ i s stFollower (by decide)
+        iapply obsArg_state γ i s stFollower (Or.inl rfl)
       ihave #HokT := termOk_of_candIs γ c T li lt $$ Hci
       wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst] as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
       · isplitl []

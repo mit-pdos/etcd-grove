@@ -48,7 +48,7 @@ theorem aeValid_prevOk (γ : GNames) (T prev pt : Nat) (ents : List Entry) (lci 
 theorem aeValid_lciOk (γ : GNames) (T prev pt : Nat) (ents : List Entry) (lci : Nat) :
     aeValid (GF := GF) γ T prev pt ents lci ⊢ lciOk γ T lci := by
   unfold aeValid
-  iintro ⟨-, -, -, #Hc⟩
+  iintro ⟨-, -, -, #Hc, -⟩
   iexact Hc
 
 /-- (Unfolds gprot's `InvBody`, a missing gprot law.) A committed index is below the bound on log

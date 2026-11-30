@@ -366,7 +366,7 @@ theorem stArm_final (γ : GNames) (i ℓ : SID) (st : w32) (T : Nat) (L L' : RLo
 theorem aeValid_lciOk (γ : GNames) (T prev pt : Nat) (ents : RLog) (lci : Nat) :
     aeValid (GF := GF) γ T prev pt ents lci ⊢ lciOk γ T lci := by
   unfold aeValid
-  iintro ⟨-, -, -, #H⟩
+  iintro ⟨-, -, -, #H, -⟩
   iexact H
 
 /-- (#68, Antithesis's patch R4 (a)) **A previous entry the snapshot covers matches**: the snapshot's
@@ -666,7 +666,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       rw [show (Follower : val) = #stFollower from rfl]
       wp_apply wp_setState r γ rc i _ stFollower s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
       · isplitr; · ipureintro; left; rfl
-        iapply obsArg_state γ i s stFollower (by decide)
+        iapply obsArg_state γ i s stFollower (Or.inl rfl)
       ihave #HokT := termOk_of_aeValid γ T prev pt ents lci $$ Hae
       wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst] as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
       · isplitl []
@@ -736,7 +736,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           rw [show (Follower : val) = #stFollower from rfl]
           wp_apply wp_setState r γ rc i _ stFollower s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
           · isplitr; · ipureintro; left; rfl
-            iapply obsArg_state γ i s stFollower (by decide)
+            iapply obsArg_state γ i s stFollower (Or.inl rfl)
           ihave #HokT := termOk_of_aeValid γ T prev pt ents lci $$ Hae
           wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst] as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
           · isplitl []
