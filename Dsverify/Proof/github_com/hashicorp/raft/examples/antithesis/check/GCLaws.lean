@@ -47,6 +47,15 @@ theorem gcl_intsHas_mem (ws : List w64) (w : w64) :
     obtain ⟨y, hy, rfl⟩ := List.mem_map.1 hz
     exact h (hinj _ _ (by simpa using hzw) ▸ hy)
 
+theorem gcl_staleLed_eq (s : State) :
+    s.staleLed = (s.ledLog.filter (fun p => s.over p.1)).map Prod.fst := by
+  unfold State.staleLed
+  induction s.ledLog with
+  | nil => rfl
+  | cons q qs ih =>
+    simp only [List.filterMap_cons, List.filter_cons]
+    by_cases h : s.over q.1 <;> simp [h, ih]
+
 end proof
 
 end HraftCheck
