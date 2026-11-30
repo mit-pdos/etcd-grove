@@ -135,7 +135,7 @@ def bootP (g : proto.Entry) (A : LogAbs) (B : StableAbs) (fi : w64) : Prop :=
 but the boot's (`bootLaw`); (helper fa) the apply's over the FSM position `appH` (the traced FSM's state carries
 its half beside the store's, `server.lean`'s `rcOf`). -/
 def rcLaws (T : SrvT GF) (j : w64) (rc : RCtx GF) : IProp GF :=
-  iprop(⌜respLaw rc (sidOf j) ∧ roleLaw T.γ rc (sidOf j)⌝ ∗
+  iprop(⌜respLaw T.γ rc (sidOf j) ∧ roleLaw T.γ rc (sidOf j)⌝ ∗
       syncLaw (tcOf T j rc) ∗ obsLaw (tcOf T j rc) ∗
       applyLaw (tcOf T j rc) (appH T.ac.γ (sidOf j)) ∗ txLaws (tcOf T j rc) T.wa ∗ rxLaws (tcOf T j rc) T.wa ∗
       stWriteLaw (tcOf T j rc) (W64 1) (stWin T.γ rc (sidOf j)) (stWinB T.γ rc (sidOf j)) (fun op => rc.hk.img.ar (sidOf j) op.w)
@@ -172,7 +172,7 @@ def armedRes (γ : GNames) (rc : RCtx GF) (i : SID) (X : SrvDur) : IProp GF :=
     (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
     monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
     ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-    (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ (∃ v : w32, ghostVar rc.dur.role 1 v) ∗ monoNatAuthOwn rc.dur.ci 1 0) ∗
+    (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half stFollower ∗ ghostVar rc.dur.role (1 : Qp).half.half stFollower ∗ monoNatAuthOwn rc.dur.ci 1 0 ∗ monoNatAuthOwn rc.dur.reg 1 0) ∗
     dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)))
 
 /-- **Server `j`'s first generation's arm** (one-shot; `core.raft_arm_at`): from its vacant state after the
@@ -201,7 +201,7 @@ def srvPiece (T : SrvT GF) (j : w64) : IProp GF :=
     logCouple T.γ (sidOf j) (initSrv T.γ.cv T.γ.g (sidOf j)).log ∗ cidxCouple T.γ (sidOf j) 0 ∗
     imgQ T.γ (sidOf j) (img0 T.γ.cv T.γ.g (sidOf j)) ∗
     T.R (sidOf j) 0 ∗ T.roleR (sidOf j) go!"follower" ∗ T.flightR (sidOf j) null ∗
-    T.hk.elect.role (sidOf j) stFollower ∗ T.rcInit (sidOf j) ∗ appH T.ac.γ (sidOf j) 0)
+    T.hk.elect.role (sidOf j) stFollower ∗ T.hk.elect.ready (sidOf j) ∗ T.rcInit (sidOf j) ∗ appH T.ac.γ (sidOf j) 0)
 
 /-- What every server learns of the draw: raft's invariant, the kit's draw at the whole cluster, the
 FSMs' frontier invariant and law. -/
@@ -242,7 +242,7 @@ protocol: helper tp). -/
 def antSrvShare (T : SrvT GF) (D : hraft_ant.Deployment) (j : Nat) : IProp GF :=
   iprop(⌜antSS T ∧ runOk T ∧ D.kit = T.K.D ∧ collSS (antProto T.ac) T.K.W D.collector ∧
       srvArmP T (W64 (j : Int)) ∧ srvLawsP T (W64 (j : Int)) ∧ T.ac.cfg.preVote = D.preVote ∧
-      T.hk.noSnap = true⌝ ∗
+      (∀ k m γc, ⊢ (T.wa k).ch m γc) ∧ T.hk.noSnap = true⌝ ∗
     ([∗list] a ∈ T.K.D.srvA, net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W a) ∗
     net.rpc.rpcAddr (Gg := hG.goose_globalGS) T.K.W D.collector ∗
     net.rpc.rpcLisP (Gg := hG.goose_globalGS) T.K.W (T.K.D.srvA.getD (j - 1) go!"") [] [] ∗

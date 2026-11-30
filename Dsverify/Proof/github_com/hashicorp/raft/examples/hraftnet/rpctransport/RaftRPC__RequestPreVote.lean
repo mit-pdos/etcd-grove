@@ -38,6 +38,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
   wp_start as ⟨#Hs, Hargs, Hown, %Hv, Hwr, Hrep⟩
   unfold isRcv
   icases Hs with ⟨%t, #Hs, #Ht⟩
+  ihave %Hwch : ⌜∀ m γc, ⊢ (wa i).ch m γc⌝ $$ [Ht]
+  · unfold isTrans; iNamed Ht; ipureintro; exact Hwch
   unfold preVoteReqOwn hdrOwn
   icases Hown with ⟨%Hw, ⟨%Hpv, Hid, Had⟩⟩
   wp_auto
@@ -68,7 +70,8 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Request
       · ipureintro; rfl
       iright; iright; ileft
       iexists p, _, c, T, γc
-      iframe Hp Hb Hwr
+      ihave Hwc := Hwch (.pv c T) γc
+      iframe Hp Hb Hwr Hwc
       isplitr
       · ipureintro; rfl
       unfold github_com.hashicorp.raft.pvReq github_com.hashicorp.raft.hdrOk

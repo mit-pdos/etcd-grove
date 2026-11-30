@@ -15,8 +15,9 @@ while the two other voters have elected a newer leader that acknowledges writes.
 `VerifyLeader` misses them. A `DemoteVoter` of the leader leaves it in the same state (shown by the harness test below, not by the upstream test).
 
 **Expected:** `VerifyLeader` should succeed only when a quorum of the latest configuration's voters
-confirms the leader, as the commitment and the lease count (Ongaro's dissertation, 4.2.2: a leader
-not in the configuration does not count itself in majorities).
+confirms the leader, as the commitment and the lease check count: it exists "to prevent returning
+stale data from the FSM after the peer has lost leadership"
+([`api.go`](https://github.com/hashicorp/raft/blob/dd4346dbb127604c840301273c1441db09728bad/api.go#L928-L930)).
 
 **Impact:** a user that reads its FSM after `VerifyLeader` (Consul's consistent reads) while the leader
 removes itself; the window lasts until the removing entry commits or the lease steps the leader down.

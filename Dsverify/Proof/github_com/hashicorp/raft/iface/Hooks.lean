@@ -24,6 +24,7 @@ module
 public import Perennial.Proof.ProofPrelude
 public import Dsverify.Proof.github_com.hashicorp.raft.proto.Model
 public import Perennial.Golang.Theory.IrisTactics
+public import Perennial.Golang.Theory.Chan.Idioms.Spsc
 
 @[expose] public section
 
@@ -78,6 +79,11 @@ structure NetHooks (GF : BundledGFunctors) where
   from its flight token (`fseen_mint`); `appendEntries` records it in a follower commit's provenance
   (`core.cidxProv`), so the client knows which request a commit index was learnt from. -/
   fseen : SID → NetMsg → IProp GF
+  /-- (#68 H2b, helper fm: C3'') `chan j m γc`: the request `m` delivered to `j` is answered on the response
+  channel of spsc names `γc` (exclusive, made by whoever made the channel; `rpcP` carries it with the channel's
+  producer token, under the same names). Raft passes it to the client's response law (`core.respLaw`), so
+  that the client knows on which channel the answer it lets raft make is sent. `True` by default. -/
+  chan : SID → NetMsg → SpscNames → IProp GF := fun _ _ _ => iprop(True)
   /-- `tn j`: `j` received a TimeoutNow (persistent; the client reported its receipt). -/
   tn : SID → IProp GF
   term_pers : ∀ j t, Persistent (term j t)
@@ -95,6 +101,18 @@ client's law (`core.roleLaw`, `NewRaft`'s premise), in the same atomic step; `Ra
 client at its read, with the value read (`Raft.State.spec`'s third form). -/
 structure ElectHooks (GF : BundledGFunctors) where
   role : SID → w32 → IProp GF := fun _ _ => iprop(True)
+  /-- (#68 H2b, helper lc) `ready j` (exclusive; `True` by default): **no role change of `j` is awaiting its
+  observers**. `NewRaft`'s caller gives it; raft keeps it in the `state` cell's invariant, hands it to the role law
+  at each store of the cell (`core.roleLaw`), and gets it back from the client at the end of that `setState`
+  (`roleLaw`'s second part, the observation's return), so a role change's observation is always settled before the
+  next role change. -/
+  ready : SID → IProp GF := fun _ => iprop(True)
+  /-- (#68 H2b, helper lc) `due j st k` (exclusive; `True` by default): **the observation of `j`'s role change to
+  `st`**, minted by the role law at the change, passed by `Raft.observe` to every registered observer's filter and
+  handed back by `setState` (`roleLaw`'s second part). `k = 1`: the client had registered an observer at the change
+  (the role law then gives raft its registration, `core.obsRegW`), so a filter must run (`k ≠ 1` after it); `k ≠ 1`:
+  settled (no observer was registered, or a filter ran). -/
+  due : SID → w32 → Nat → IProp GF := fun _ _ _ => iprop(True)
 
 /-- **The commit hooks** (R4): `boot c`, a commit index `c` restored at boot (`RestoreCommittedLogs` on:
 `NewRaft`'s caller gives every `boot c` then; a client with the option off may take `False`). Persistent;

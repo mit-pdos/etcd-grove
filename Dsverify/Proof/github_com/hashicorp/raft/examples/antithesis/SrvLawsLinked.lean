@@ -102,6 +102,7 @@ def antCh (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true) (γ
   linkMask := ↑gprotN
   ext := iprop(True)
   rcInit := fun i => iprop(antRcInit γr γo γd i ∗ monoNatAuthOwn (N.γ.tk i) (1 : Qp).half 0)
+  wa_ch := antWa_ch N.γ
 
 /-- The start's choices at the concrete `LawCh`. -/
 abbrev antTc (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
@@ -317,14 +318,17 @@ theorem antRcInit_open (γr γo γd : SID → GName) (i : SID) :
 
 /-- The concrete hooks' response law: no per-request hook. -/
 theorem antCh_respLaw (N0 : AntNm) (rc : RCtx GF) (i : SID) (hk : RaftHooks GF)
-    (hnet : hk.net = (antNetHooks (GF := GF) N0).net) (hrc : rc.hk = hk) : respLaw rc i := by
-  intro m ok rt A B _
+    (hnet : hk.net = (antNetHooks (GF := GF) N0).net) (hrc : rc.hk = hk) (γ : GNames) : respLaw γ rc i := by
+  intro m ok rt A B im γc _ _
   rw [hrc, hnet]
   simp only [antNetHooks, tracerHooks]
-  iintro ⟨-, HL, HS⟩
+  iintro ⟨-, -, HL, HS, Hq, Hpw⟩
   imodintro
   isplitr; · itrivial
-  iframe HL HS
+  iframe HL HS Hq
+  iintro %r -
+  imodintro
+  iexact Hpw
 
 theorem antTc_wa (K : HK GF) (D : hraft_ant.Deployment) (N : AntNm) (h : N.γg.cfgFixed = true)
     (γr γo γd : SID → GName) : (antTc K D N h γr γo γd).wa = antWa N.γ := rfl
@@ -421,6 +425,8 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     iexact Hdi
   imodintro
   have hmir : rc.hk.elect.role = antMirror (antLF N) := by rw [hhk]; rfl
+  have hready : rc.hk.elect.ready = fun _ => iprop(True) := by rw [hhk]
+  have hdue : rc.hk.elect.due = fun _ _ _ => iprop(True) := by rw [hhk]
   have hLF : ∀ s : SState, obsArg N.γg rc.hk (sidOf (W64 ((k + 1 : Nat) : Int))) s
       (interface.mkOk RaftState.ty #stLeader) ⊢ antLF (GF := GF) N (sidOf (W64 ((k + 1 : Nat) : Int))) := by
     intro s
@@ -442,8 +448,8 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
   unfold rcLaws
   isplitr
   · ipureintro
-    exact ⟨antCh_respLaw N rc _ (antTc K D N h.2.2.2 γr γo γd).hk rfl hhk,
-      ant_roleLaw N.γg rc _ (antLF N) hmir hLF⟩
+    exact ⟨antCh_respLaw N rc _ (antTc K D N h.2.2.2 γr γo γd).hk rfl hhk _,
+      ant_roleLaw N.γg rc _ (antLF N) hmir hready hdue hLF⟩
   ihave #Hsync := ant_syncLaw _ sim_sync hL gprotN_antN N.γa γr (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
     (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k _ hik hk64 (antLF N)
     (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl hmir rfl hsz O.lead $$ [Hai HI Hrd Hsi]
@@ -454,7 +460,7 @@ theorem ant_rcLawsC (HO : antOpenLaws) (K : HK GF) (D : hraft_ant.Deployment) (N
     iexact Hsi
   ihave #Hobs := ant_obsLaw _ sim_sync hL gprotN_antN N.γa γr (γo (sidOf (W64 ((k + 1 : Nat) : Int))))
     (γd (sidOf (W64 ((k + 1 : Nat) : Int)))) k _ hik hk64 (antLF N)
-    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl rfl hLF hfit O.lead
+    (tcOf (antTc K D N h.2.2.2 γr γo γd) (W64 ((k + 1 : Nat) : Int)) rc) rfl rfl rfl rfl hLF hfit O.lead hdue
     $$ [Hai HI Hrd Hsi]
   · isplitr; · iexact Hai
     isplitr; · iexact HI

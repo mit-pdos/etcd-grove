@@ -250,7 +250,7 @@ theorem server.wp_proof
   wp_start as ⟨#Hrepr, Hsh, Hboot, %Hb, Htt⟩
   iunfold antSrvShare at Hsh
   icases Hsh with ⟨%Hfacts, #Hra, #Hca, #Hlp, Hclaim⟩
-  obtain ⟨hss, hrun, hkit, hcss, harmP, hlawsP, hpvD, hnsT⟩ := Hfacts
+  obtain ⟨hss, hrun, hkit, hcss, harmP, hlawsP, hpvD, hwch, hnsT⟩ := Hfacts
   obtain ⟨hγK, hsrvs, hg, hcv, hfx⟩ := hrun
   iunfold srvBoot at Hboot
   icases Hboot with ⟨#Hmu, Hun, #Henv, #Hlog⟩
@@ -325,7 +325,7 @@ theorem server.wp_proof
   ihave #Hlaws := hlawsP hG.goose_localGS.gooseExtsLocalGS hG.goose_localGS.goose_na_heapGS hG.goose_localGS.goose_go_stateGS hG.goose_localGS.goose_threadGS hG.goose_localGS.goose_crashGS $$ [Hinv Hai Hext]
   · iframe Hinv Hai Hext
   iunfold srvPiece at Hpc
-  icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, HR0, Hrole0, Hfl0, Hmir, HrcI, HapH0⟩
+  icases Hpc with ⟨#Hisrv, Hown, Hdur, Htc, Hlcp, Hcc, Hq1, HR0, Hrole0, Hfl0, Hmir, Hready, HrcI, HapH0⟩
   wp_auto
   -- the server's member of the deployment
   obtain ⟨mm, hmm⟩ : ∃ x, T.K.D.servers[j - 1]? = some x :=
@@ -371,7 +371,7 @@ theorem server.wp_proof
   wp_apply (wp_TNew (sidOf (W64 (j : Int))) pm (DFrac.own 1) (peersUpTo T.K.D.srvA T.K.D.ns) _ T.γ
     T.snapP T.wa T.K.W antCodec) $$ [Hpm] as %tr ⟨Hpm, #Htr⟩
   · iframe Hpm; iframe #
-    ipureintro; exact ⟨Hb.1, antCodecLaws⟩
+    ipureintro; exact ⟨Hb.1, antCodecLaws, hwch _⟩
   -- the net/rpc server and the transport's receiver
   wp_apply wp_NewServer as %srv ⟨%γs, %γo, #Hsrv, Hso⟩
   wp_apply (wp_Receiver tr T.γ T.snapP T.wa (sidOf (W64 (j : Int))) T.K.W antCodec) as %rcv #Hrcv
@@ -641,7 +641,7 @@ theorem server.wp_proof
   wp_apply (wp_NewRaft hTB cp c _ _ _ ⟨_, #snp⟩ _ ch T.γ (sidOf (W64 (j : Int)))
       (rcOf T γs1 γs2 alb dn nm0 (!dv.PreVote') (sidOf (W64 (j : Int)))) _ (freshDur T.γ.cv T.γ.g (sidOf (W64 (j : Int))) sstBoot) t)
     $$ [$Hcp $HFSM $HLH $HSH $HSS $Hsnn $Heof $HT $Hinv $Himg $Hisrv $Hdi $Hsvp $Hstvs $Htv $Hcv $Hap1 $Hap2
-      $Hcomp $Hpend $Hpw $Hboot $Ht1 $Hmir Hfo HapH0] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, %Hrnn⟩
+      $Hcomp $Hpend $Hpw $Hboot $Ht1 $Hmir $Hready Hfo HapH0] as %r ⟨⟨%names, #Hraft⟩, Hcp, Ht1, %Hrnn⟩
   · isplitr; · ipureintro; exact ⟨Hcfg, HpvdF, hresp, hrole⟩
     isplitr; · ipureintro; exact tracer.tfsm_fsmNotBatching f
     isplitr; · ipureintro; go_type_set

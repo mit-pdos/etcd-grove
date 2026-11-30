@@ -374,9 +374,19 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
       unfold mainOwnAt
       iexact Hmo
     iframe; iframe #
-    ipureintro
-    exact ⟨rfl, rfl, Or.inr (by rw [Hvs]; exact hni)⟩
+    isplitr
+    · ipureintro
+      exact ⟨rfl, rfl, Or.inr (by rw [Hvs]; exact hni)⟩
+    iright; ipureintro; rw [Hvs]; exact hni
   subst h2
+  -- (#68 H2b, helper lc) its own vote, granted (for the observers of its election)
+  iapply wp_ncfupd _ _ rfl
+  iintro Hnc
+  ihave Hva := voteAgain_R γ rc i gd_top { s with term := s.term + 1, vterm := s.term + 1, vcand := i }
+    (by simp) $$ [$HInv $Hdur $Hsrv]
+  imod Hva $$ Hnc with ⟨Hnc, Hsrv, #Hvote⟩
+  iframe Hnc
+  imodintro
   wp_auto
   ihave Hcfgs := Hcfgcl $$ Hsv
   ihave #Hcmt2 := cmtIdx_mono γ s.term (s.term + 1) s.log s.log (uint.nat cidx) (by omega) rfl $$ Hcmt

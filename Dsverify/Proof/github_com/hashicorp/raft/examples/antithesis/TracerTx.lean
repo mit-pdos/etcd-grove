@@ -78,7 +78,14 @@ def antWaResp (γ : AntNames) (j : SID) (m : NetMsg) (ok : Bool) (rt : Nat) : IP
   | _ => respTok γ j m ok
 
 /-- **The deployment's wire** (`SrvT.wa`, `LawCh.wa`): `antWaReq`, `antWaResp`, and the responders' `noSnap`. -/
-def antWa (γ : AntNames) (j : SID) : ChanAnn GF := ⟨antWaReq γ j, antWaResp γ j, true⟩
+def antWa (γ : AntNames) (j : SID) : ChanAnn GF := ⟨antWaReq γ j, antWaResp γ j, true, fun _ _ => iprop(True)⟩
+
+/-- (#68 H2b, helper fm) The wire carries nothing about the response channel. -/
+theorem antWa_ch (γ : AntNames) (j : SID) : ∀ m γc, ⊢ (antWa (GF := GF) γ j).ch m γc := by
+  intro m γc
+  simp only [antWa]
+  iintro
+  itrivial
 
 /-- The wire's response is raft's response annotation, for any hooks whose network part is the tracer's. -/
 theorem antWa_resp (γ : AntNames) (hk : RaftHooks GF) (req flight : SID → NetMsg → IProp GF)
