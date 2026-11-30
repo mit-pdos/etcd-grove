@@ -260,6 +260,7 @@ theorem wp_rpcDec_t57_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
   rw [HR]
   wp_auto
   generalize hBS : (W8 1 :: (fBool a0 ++ (fStr a1 ++ (fU64 a2 ++ rest)))) = BS at *
+  clear hBS
   rw [fBool_split a0] at hlR0 ⊢
   rw [decide_eq_false (show ¬ sint.Z R.len < sint.Z (W64 1) by
     rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR0; omega)]
@@ -303,8 +304,8 @@ theorem wp_rpcDec_t57_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr IsStr
-      iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, IsStr, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -356,8 +357,8 @@ theorem wp_rpcDec_t57_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Str
-      iintro %R2 %okd Hd2
       rw [getTag_encStr a1 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Str, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -409,8 +410,8 @@ theorem wp_rpcDec_t57_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (a1 :
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Int
-      iintro %R2 %okd Hd2
       rw [getU64_enc a2 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Int, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -597,6 +598,7 @@ theorem wp_rpcDec_t59_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
   rw [HR]
   wp_auto
   generalize hBS : (W8 1 :: (fU64 a0 ++ (fStr a1 ++ (fStr a2 ++ rest)))) = BS at *
+  clear hBS
   rw [fU64_split a0] at hlR0 ⊢
   rw [decide_eq_false (show ¬ sint.Z R.len < sint.Z (W64 1) by
     rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR0; omega)]
@@ -640,8 +642,8 @@ theorem wp_rpcDec_t59_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Term
-      iintro %R2 %okd Hd2
       rw [getU64_enc a0 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -693,8 +695,8 @@ theorem wp_rpcDec_t59_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr FType
-      iintro %R2 %okd Hd2
       rw [getTag_encStr a1 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, FType, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -746,8 +748,8 @@ theorem wp_rpcDec_t59_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Value
-      iintro %R2 %okd Hd2
       rw [getTag_encStr a2 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Value, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -1006,8 +1008,8 @@ theorem wp_rpcDec_t58_encR (b : GoSlice) (dq : DFrac) (p : Loc) (l : List EtcdGr
 
 /-! ## `check.Req` (`t60`) -/
 
+set_option maxHeartbeats 2000000 in
 /-- `rpcSent_t60`: a struct is always sent. -/
-set_option maxHeartbeats 1000000 in
 theorem wp_rpcSent_t60 (g : check.Req) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t60)) (Val #g)) {{ RET #true; True }} := by
   wp_start
@@ -1015,7 +1017,7 @@ theorem wp_rpcSent_t60 (g : check.Req) :
   iapply HΦ
   ipureintro; trivial
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 2000000 in
 theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) (a5 : w64) (a6 : w64) (a7 : GoSlice) (v7 : List EtcdGrove.HraftCheck.Entry) (a8 : w64) (a9 : w64) (a10 : w64) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t60 #(check.Req.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10)
       (strct [fU32 a0, fU32 a1, fU64 a2, fU64 a3, fU64 a4, fU64 a5, fU64 a6, fLog v7, fU64 a8, fU64 a9, fU64 a10])
@@ -1245,7 +1247,7 @@ theorem wp_rpcEnc_t60_go (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) 
     List.cons_append, List.singleton_append, List.nil_append]
   iframe
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 2000000 in
 theorem wp_rpcEnc_t60' (g : check.Req) (v : EtcdGrove.HraftCheck.Req) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t60 #g (encReq v) (reqOwn g dq v) := by
   intro b bs
@@ -1266,7 +1268,7 @@ theorem wp_rpcEnc_t60' (g : check.Req) (v : EtcdGrove.HraftCheck.Req) (dq : DFra
   iframe
   first | done | (ipureintro; unfold reqRel; exact ⟨h0, h1, h2, h3, h4, h5, h6, h8, h9, h10⟩)
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 2000000 in
 theorem asm_Req (p : Loc) (Hnn : p ≠ null) {a0 : w32} {a1 : w32} {a2 : w64} {a3 : w64} {a4 : w64} {a5 : w64} {a6 : w64} {a7 : List EtcdGrove.HraftCheck.Entry} {a8 : w64} {a9 : w64} {a10 : w64} :
     ((structFieldRef check.Req go!"Has" p) ↦ a0 ∗ (structFieldRef check.Req go!"Bad" p) ↦ a1 ∗ (structFieldRef check.Req go!"Term" p) ↦ a2 ∗ (structFieldRef check.Req go!"LastLogIndex" p) ↦ a3 ∗ (structFieldRef check.Req go!"LastLogTerm" p) ↦ a4 ∗ (structFieldRef check.Req go!"PrevLogIndex" p) ↦ a5 ∗ (structFieldRef check.Req go!"PrevLogTerm" p) ↦ a6 ∗ logO (structFieldRef check.Req go!"Entries" p) a7 ∗ (structFieldRef check.Req go!"Commit" p) ↦ a8 ∗ (structFieldRef check.Req go!"Index" p) ↦ a9 ∗ (structFieldRef check.Req go!"LastTerm" p) ↦ a10 : IProp GF) ⊢
     ∃ w, p ↦ w ∗ reqOwn w (DFrac.own 1) (⟨(uint.nat a0), (uint.nat a1), (sint.Z a2), (sint.Z a3), (sint.Z a4), (sint.Z a5), (sint.Z a6), a7, (sint.Z a8), (sint.Z a9), (sint.Z a10)⟩ : EtcdGrove.HraftCheck.Req) := by
@@ -1280,10 +1282,10 @@ theorem asm_Req (p : Loc) (Hnn : p ≠ null) {a0 : w32} {a1 : w32} {a2 : w64} {a
     iframe
     first | done | (ipureintro; unfold reqRel; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩)
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 2000000 in
 theorem zero_Req : (zero_val check.Req : check.Req) = (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) := rfl
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 2000000 in
 theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : w32) (a2 : w64) (a3 : w64) (a4 : w64) (a5 : w64) (a6 : w64) (a7 : List EtcdGrove.HraftCheck.Entry) (hw7 : wireLog a7) (a8 : w64) (a9 : w64) (a10 : w64) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fU32 a0 ++ (fU32 a1 ++ (fU64 a2 ++ (fU64 a3 ++ (fU64 a4 ++ (fU64 a5 ++ (fU64 a6 ++ (fLog a7 ++ (fU64 a8 ++ (fU64 a9 ++ (fU64 a10 ++ rest)))))))))))) -∗ p ↦ (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) -∗
@@ -1312,6 +1314,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
   rw [HR]
   wp_auto
   generalize hBS : (W8 1 :: (fU32 a0 ++ (fU32 a1 ++ (fU64 a2 ++ (fU64 a3 ++ (fU64 a4 ++ (fU64 a5 ++ (fU64 a6 ++ (fLog a7 ++ (fU64 a8 ++ (fU64 a9 ++ (fU64 a10 ++ rest)))))))))))) = BS at *
+  clear hBS
   rw [fU32_split a0] at hlR0 ⊢
   rw [decide_eq_false (show ¬ sint.Z R.len < sint.Z (W64 1) by
     rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR0; omega)]
@@ -1355,8 +1358,8 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t55 R1 _ dq _) $$ Hr Has
-      iintro %R2 %okd Hd2
       rw [decU32_enc a0 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Has, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -1408,8 +1411,8 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t55 R1 _ dq _) $$ Hr Bad
-      iintro %R2 %okd Hd2
       rw [decU32_enc a1 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Bad, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -1461,8 +1464,8 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Term
-      iintro %R2 %okd Hd2
       rw [getU64_enc a2 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -1514,8 +1517,8 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr LastLogIndex
-      iintro %R2 %okd Hd2
       rw [getU64_enc a3 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, LastLogIndex, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -1567,8 +1570,8 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr LastLogTerm
-      iintro %R2 %okd Hd2
       rw [getU64_enc a4 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, LastLogTerm, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -1620,8 +1623,8 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr PrevLogIndex
-      iintro %R2 %okd Hd2
       rw [getU64_enc a5 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, PrevLogIndex, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -1673,8 +1676,8 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr PrevLogTerm
-      iintro %R2 %okd Hd2
       rw [getU64_enc a6 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, PrevLogTerm, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -1777,8 +1780,8 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Commit
-      iintro %R2 %okd Hd2
       rw [getU64_enc a8 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Commit, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -1830,8 +1833,8 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Index
-      iintro %R2 %okd Hd2
       rw [getU64_enc a9 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Index, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -1883,8 +1886,8 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr LastTerm
-      iintro %R2 %okd Hd2
       rw [getU64_enc a10 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, LastTerm, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -1898,7 +1901,7 @@ theorem wp_rpcDec_t60_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
   iapply (asm_Req _ Hnn)
   iframe
 
-set_option maxHeartbeats 1000000 in
+set_option maxHeartbeats 2000000 in
 theorem wp_rpcDec_t60_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.HraftCheck.Req) (hw : wireReq v)
     (rest : List w8) (Φ : val → IProp GF) :
     b ↦*{dq} (encReq v ++ rest) -∗ p ↦ (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) -∗
@@ -2109,6 +2112,7 @@ theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
   rw [HR]
   wp_auto
   generalize hBS : (W8 1 :: (fU32 a0 ++ (fU32 a1 ++ (fBool a2 ++ (fBool a3 ++ (fU64 a4 ++ rest)))))) = BS at *
+  clear hBS
   rw [fU32_split a0] at hlR0 ⊢
   rw [decide_eq_false (show ¬ sint.Z R.len < sint.Z (W64 1) by
     rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR0; omega)]
@@ -2152,8 +2156,8 @@ theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t55 R1 _ dq _) $$ Hr Has
-      iintro %R2 %okd Hd2
       rw [decU32_enc a0 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Has, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -2205,8 +2209,8 @@ theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t55 R1 _ dq _) $$ Hr Bad
-      iintro %R2 %okd Hd2
       rw [decU32_enc a1 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Bad, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -2258,8 +2262,8 @@ theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Granted
-      iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Granted, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -2311,8 +2315,8 @@ theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Success
-      iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Success, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -2364,8 +2368,8 @@ theorem wp_rpcDec_t61_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Term
-      iintro %R2 %okd Hd2
       rw [getU64_enc a4 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -2403,8 +2407,8 @@ theorem wp_rpcDec_t61_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.H
 
 /-! ## `check.Event` (`t54`) -/
 
+set_option maxHeartbeats 50000000 in
 /-- `rpcSent_t54`: a struct is always sent. -/
-set_option maxHeartbeats 8000000 in
 theorem wp_rpcSent_t54 (g : check.Event) :
     {{ (True : IProp GF) }} (App (Val (@! rpcSent_t54)) (Val #g)) {{ RET #true; True }} := by
   wp_start
@@ -2412,7 +2416,7 @@ theorem wp_rpcSent_t54 (g : check.Event) :
   iapply HΦ
   ipureintro; trivial
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 50000000 in
 theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (a4 : w64) (a5 : w64) (a6 : GoString) (a7 : w64) (a8 : w64) (a9 : w64) (a10 : w64) (a11 : w64) (a12 : GoString) (a13 : check.Scalar) (v13 : EtcdGrove.HraftCheck.Scalar) (a14 : w64) (a15 : GoSlice) (v15 : List EtcdGrove.HraftCheck.Entry) (a16 : w64) (a17 : w64) (a18 : GoString) (a19 : GoString) (a20 : GoString) (a21 : GoString) (a22 : check.Req) (v22 : EtcdGrove.HraftCheck.Req) (a23 : check.Resp) (v23 : EtcdGrove.HraftCheck.Resp) (a24 : w64) (a25 : w64) (a26 : check.Entry) (v26 : EtcdGrove.HraftCheck.Entry) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t54 #(check.Event.mk a0 a1 a2 a3 a4 a5 a6 a7 a8 a9 a10 a11 a12 a13 a14 a15 a16 a17 a18 a19 a20 a21 a22 a23 a24 a25 a26)
       (strct [fU32 a0, fU32 a1, fStr a2, fStr a3, fU64 a4, fU64 a5, fStr a6, fU64 a7, fU64 a8, fU64 a9, fU64 a10, fU64 a11, fStr a12, fStruct (encScalar v13), fU64 a14, fLog v15, fU64 a16, fU64 a17, fStr a18, fStr a19, fStr a20, fStr a21, fStruct (encReq v22), fStruct (encResp v23), fU64 a24, fU64 a25, fStruct (encCEntry v26)])
@@ -2946,7 +2950,7 @@ theorem wp_rpcEnc_t54_go (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (
     List.cons_append, List.singleton_append, List.nil_append]
   iframe
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 50000000 in
 theorem wp_rpcEnc_t54' (g : check.Event) (v : EtcdGrove.HraftCheck.Event) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t54 #g (encEvent v) (eventOwn g dq v) := by
   intro b bs
@@ -2973,7 +2977,7 @@ theorem wp_rpcEnc_t54' (g : check.Event) (v : EtcdGrove.HraftCheck.Event) (dq : 
   iframe
   first | done | (ipureintro; unfold eventRel; exact ⟨h0, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12, h13, h14, h16, h17, h18, h19, h20, h21, h23, h24, h25, h26⟩)
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 50000000 in
 theorem asm_Event (p : Loc) (Hnn : p ≠ null) {a0 : w32} {a1 : w32} {a2 : GoString} {a3 : GoString} {a4 : w64} {a5 : w64} {a6 : GoString} {a7 : w64} {a8 : w64} {a9 : w64} {a10 : w64} {a11 : w64} {a12 : GoString} {a13 : EtcdGrove.HraftCheck.Scalar} {a14 : w64} {a15 : List EtcdGrove.HraftCheck.Entry} {a16 : w64} {a17 : w64} {a18 : GoString} {a19 : GoString} {a20 : GoString} {a21 : GoString} {a22 : EtcdGrove.HraftCheck.Req} {a23 : EtcdGrove.HraftCheck.Resp} {a24 : w64} {a25 : w64} {a26 : EtcdGrove.HraftCheck.Entry} :
     ((structFieldRef check.Event go!"Has" p) ↦ a0 ∗ (structFieldRef check.Event go!"Bad" p) ↦ a1 ∗ (structFieldRef check.Event go!"E" p) ↦ a2 ∗ (structFieldRef check.Event go!"Node" p) ↦ a3 ∗ (structFieldRef check.Event go!"Term" p) ↦ a4 ∗ (structFieldRef check.Event go!"VoteTerm" p) ↦ a5 ∗ (structFieldRef check.Event go!"VoteFor" p) ↦ a6 ∗ (structFieldRef check.Event go!"LastIndex" p) ↦ a7 ∗ (structFieldRef check.Event go!"LastTerm" p) ↦ a8 ∗ (structFieldRef check.Event go!"SnapIndex" p) ↦ a9 ∗ (structFieldRef check.Event go!"SnapTerm" p) ↦ a10 ∗ (structFieldRef check.Event go!"FirstIndex" p) ↦ a11 ∗ (structFieldRef check.Event go!"Key" p) ↦ a12 ∗ (∃ w, (structFieldRef check.Event go!"Value" p) ↦ w ∗ scalarOwn w (DFrac.own 1) a13) ∗ (structFieldRef check.Event go!"First" p) ↦ a14 ∗ logO (structFieldRef check.Event go!"Entries" p) a15 ∗ (structFieldRef check.Event go!"From" p) ↦ a16 ∗ (structFieldRef check.Event go!"To" p) ↦ a17 ∗ (structFieldRef check.Event go!"Role" p) ↦ a18 ∗ (structFieldRef check.Event go!"Kind" p) ↦ a19 ∗ (structFieldRef check.Event go!"Peer" p) ↦ a20 ∗ (structFieldRef check.Event go!"Src" p) ↦ a21 ∗ (∃ w, (structFieldRef check.Event go!"Req" p) ↦ w ∗ reqOwn w (DFrac.own 1) a22) ∗ (∃ w, (structFieldRef check.Event go!"Resp" p) ↦ w ∗ respOwn w (DFrac.own 1) a23) ∗ (structFieldRef check.Event go!"Commit" p) ↦ a24 ∗ (structFieldRef check.Event go!"Index" p) ↦ a25 ∗ (∃ w, (structFieldRef check.Event go!"Entry" p) ↦ w ∗ cEntryOwn w (DFrac.own 1) a26) : IProp GF) ⊢
     ∃ w, p ↦ w ∗ eventOwn w (DFrac.own 1) (⟨(uint.nat a0), (uint.nat a1), a2, a3, (sint.Z a4), (sint.Z a5), a6, (sint.Z a7), (sint.Z a8), (sint.Z a9), (sint.Z a10), (sint.Z a11), a12, a13, (sint.Z a14), a15, (sint.Z a16), (sint.Z a17), a18, a19, a20, a21, a22, a23, (sint.Z a24), (sint.Z a25), a26⟩ : EtcdGrove.HraftCheck.Event) := by
@@ -2988,10 +2992,11 @@ theorem asm_Event (p : Loc) (Hnn : p ≠ null) {a0 : w32} {a1 : w32} {a2 : GoStr
     iframe
     first | done | (ipureintro; unfold eventRel; exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Hs13, rfl, rfl, rfl, rfl, rfl, rfl, rfl, Hs23, rfl, rfl, Hs26⟩)
 
-set_option maxHeartbeats 8000000 in
-theorem zero_Event : (zero_val check.Event : check.Event) = (check.Event.mk (W32 0) (W32 0) ([] : GoString) ([] : GoString) (W64 0) (W64 0) ([] : GoString) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) ([] : GoString) (check.Scalar.mk false ([] : GoString) (W64 0)) (W64 0) slice.nil (W64 0) (W64 0) ([] : GoString) ([] : GoString) ([] : GoString) ([] : GoString) (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) (W64 0) (W64 0) (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString))) := rfl
+set_option maxHeartbeats 50000000 in
+theorem zero_Event : (zero_val check.Event : check.Event) = (check.Event.mk (W32 0) (W32 0) ([] : GoString) ([] : GoString) (W64 0) (W64 0) ([] : GoString) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) ([] : GoString) (check.Scalar.mk false ([] : GoString) (W64 0)) (W64 0) slice.nil (W64 0) (W64 0) ([] : GoString) ([] : GoString) ([] : GoString) ([] : GoString) (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) (W64 0) (W64 0) (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString))) := by
+  rw [show (zero_val check.Event : check.Event) = check.Event.mk (W32 0) (W32 0) ([] : GoString) ([] : GoString) (W64 0) (W64 0) ([] : GoString) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) ([] : GoString) (zero_val check.Scalar : check.Scalar) (W64 0) slice.nil (W64 0) (W64 0) ([] : GoString) ([] : GoString) ([] : GoString) ([] : GoString) (zero_val check.Req : check.Req) (zero_val check.Resp : check.Resp) (W64 0) (W64 0) (zero_val check.Entry : check.Entry) from rfl, zero_Scalar, zero_Req, zero_Resp, zero_CEntry]
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 50000000 in
 theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : w32) (a2 : GoString) (a3 : GoString) (a4 : w64) (a5 : w64) (a6 : GoString) (a7 : w64) (a8 : w64) (a9 : w64) (a10 : w64) (a11 : w64) (a12 : GoString) (a13 : EtcdGrove.HraftCheck.Scalar) (hw13 : wireScalar a13) (a14 : w64) (a15 : List EtcdGrove.HraftCheck.Entry) (hw15 : wireLog a15) (a16 : w64) (a17 : w64) (a18 : GoString) (a19 : GoString) (a20 : GoString) (a21 : GoString) (a22 : EtcdGrove.HraftCheck.Req) (hw22 : wireReq a22) (a23 : EtcdGrove.HraftCheck.Resp) (hw23 : wireResp a23) (a24 : w64) (a25 : w64) (a26 : EtcdGrove.HraftCheck.Entry) (hw26 : wireCEntry a26) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fU32 a0 ++ (fU32 a1 ++ (fStr a2 ++ (fStr a3 ++ (fU64 a4 ++ (fU64 a5 ++ (fStr a6 ++ (fU64 a7 ++ (fU64 a8 ++ (fU64 a9 ++ (fU64 a10 ++ (fU64 a11 ++ (fStr a12 ++ (fStruct (encScalar a13) ++ (fU64 a14 ++ (fLog a15 ++ (fU64 a16 ++ (fU64 a17 ++ (fStr a18 ++ (fStr a19 ++ (fStr a20 ++ (fStr a21 ++ (fStruct (encReq a22) ++ (fStruct (encResp a23) ++ (fU64 a24 ++ (fU64 a25 ++ (fStruct (encCEntry a26) ++ rest)))))))))))))))))))))))))))) -∗ p ↦ (check.Event.mk (W32 0) (W32 0) ([] : GoString) ([] : GoString) (W64 0) (W64 0) ([] : GoString) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) ([] : GoString) (check.Scalar.mk false ([] : GoString) (W64 0)) (W64 0) slice.nil (W64 0) (W64 0) ([] : GoString) ([] : GoString) ([] : GoString) ([] : GoString) (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) (W64 0) (W64 0) (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString))) -∗
@@ -3020,6 +3025,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
   rw [HR]
   wp_auto
   generalize hBS : (W8 1 :: (fU32 a0 ++ (fU32 a1 ++ (fStr a2 ++ (fStr a3 ++ (fU64 a4 ++ (fU64 a5 ++ (fStr a6 ++ (fU64 a7 ++ (fU64 a8 ++ (fU64 a9 ++ (fU64 a10 ++ (fU64 a11 ++ (fStr a12 ++ (fStruct (encScalar a13) ++ (fU64 a14 ++ (fLog a15 ++ (fU64 a16 ++ (fU64 a17 ++ (fStr a18 ++ (fStr a19 ++ (fStr a20 ++ (fStr a21 ++ (fStruct (encReq a22) ++ (fStruct (encResp a23) ++ (fU64 a24 ++ (fU64 a25 ++ (fStruct (encCEntry a26) ++ rest)))))))))))))))))))))))))))) = BS at *
+  clear hBS
   rw [fU32_split a0] at hlR0 ⊢
   rw [decide_eq_false (show ¬ sint.Z R.len < sint.Z (W64 1) by
     rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR0; omega)]
@@ -3063,8 +3069,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t55 R1 _ dq _) $$ Hr Has
-      iintro %R2 %okd Hd2
       rw [decU32_enc a0 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Has, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3116,8 +3122,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t55 R1 _ dq _) $$ Hr Bad
-      iintro %R2 %okd Hd2
       rw [decU32_enc a1 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Bad, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3169,8 +3175,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr E
-      iintro %R2 %okd Hd2
       rw [getTag_encStr a2 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, E, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3222,8 +3228,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Node
-      iintro %R2 %okd Hd2
       rw [getTag_encStr a3 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Node, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3275,8 +3281,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Term
-      iintro %R2 %okd Hd2
       rw [getU64_enc a4 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Term, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3328,8 +3334,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr VoteTerm
-      iintro %R2 %okd Hd2
       rw [getU64_enc a5 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, VoteTerm, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3381,8 +3387,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr VoteFor
-      iintro %R2 %okd Hd2
       rw [getTag_encStr a6 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, VoteFor, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3434,8 +3440,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr LastIndex
-      iintro %R2 %okd Hd2
       rw [getU64_enc a7 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, LastIndex, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3487,8 +3493,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr LastTerm
-      iintro %R2 %okd Hd2
       rw [getU64_enc a8 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, LastTerm, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3540,8 +3546,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr SnapIndex
-      iintro %R2 %okd Hd2
       rw [getU64_enc a9 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, SnapIndex, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3593,8 +3599,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr SnapTerm
-      iintro %R2 %okd Hd2
       rw [getU64_enc a10 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, SnapTerm, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3646,8 +3652,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr FirstIndex
-      iintro %R2 %okd Hd2
       rw [getU64_enc a11 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, FirstIndex, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3699,8 +3705,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Key
-      iintro %R2 %okd Hd2
       rw [getTag_encStr a12 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Key, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3784,8 +3790,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr First
-      iintro %R2 %okd Hd2
       rw [getU64_enc a14 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, First, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3888,8 +3894,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr From
-      iintro %R2 %okd Hd2
       rw [getU64_enc a16 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, From, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3941,8 +3947,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr To
-      iintro %R2 %okd Hd2
       rw [getU64_enc a17 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, To, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -3994,8 +4000,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Role
-      iintro %R2 %okd Hd2
       rw [getTag_encStr a18 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Role, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -4047,8 +4053,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Kind
-      iintro %R2 %okd Hd2
       rw [getTag_encStr a19 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Kind, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -4100,8 +4106,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Peer
-      iintro %R2 %okd Hd2
       rw [getTag_encStr a20 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Peer, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -4153,8 +4159,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t15 R1 _ dq _) $$ Hr Src
-      iintro %R2 %okd Hd2
       rw [getTag_encStr a21 _ (by have := hlT.1; have : sint.Z R1.len < 2 ^ 63 := (by word); simp only [List.length_append, List.length_cons] at *; omega)]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Src, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -4270,8 +4276,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Commit
-      iintro %R2 %okd Hd2
       rw [getU64_enc a24 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Commit, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -4323,8 +4329,8 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t56 R1 _ dq _) $$ Hr Index
-      iintro %R2 %okd Hd2
       rw [getU64_enc a25 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Index, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -4370,7 +4376,7 @@ theorem wp_rpcDec_t54_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w32) (a1 : 
   iapply (asm_Event _ Hnn)
   iframe
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 50000000 in
 theorem wp_rpcDec_t54_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.HraftCheck.Event) (hw : wireEvent v)
     (rest : List w8) (Φ : val → IProp GF) :
     b ↦*{dq} (encEvent v ++ rest) -∗ p ↦ (check.Event.mk (W32 0) (W32 0) ([] : GoString) ([] : GoString) (W64 0) (W64 0) ([] : GoString) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) ([] : GoString) (check.Scalar.mk false ([] : GoString) (W64 0)) (W64 0) slice.nil (W64 0) (W64 0) ([] : GoString) ([] : GoString) ([] : GoString) ([] : GoString) (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) (W64 0) (W64 0) (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString))) -∗
@@ -4395,7 +4401,7 @@ theorem wp_rpcDec_t54_encR (b : GoSlice) (dq : DFrac) (p : Loc) (v : EtcdGrove.H
 
 /-! ## `tracer.Report` (`t53`) -/
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 50000000 in
 theorem wp_rpcEnc_t53_go (a0 : w64) (a1 : w64) (a2 : w64) (a3 : check.Event) (v3 : EtcdGrove.HraftCheck.Event) (dq : DFrac) :
     encFn (GF := GF) rpcEnc_t53 #(tracer.Report.mk a0 a1 a2 a3)
       (strct [fU64 a0, fU64 a1, fU64 a2, fStruct (encEvent v3)])
@@ -4492,7 +4498,7 @@ theorem wp_rpcEnc_t53_go (a0 : w64) (a1 : w64) (a2 : w64) (a3 : check.Event) (v3
     List.cons_append, List.singleton_append, List.nil_append]
   iframe
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 50000000 in
 theorem asm_Report (p : Loc) (Hnn : p ≠ null) {a0 : w64} {a1 : w64} {a2 : w64} {a3 : EtcdGrove.HraftCheck.Event} :
     ((structFieldRef tracer.Report go!"Node" p) ↦ a0 ∗ (structFieldRef tracer.Report go!"Gen" p) ↦ a1 ∗ (structFieldRef tracer.Report go!"Seq" p) ↦ a2 ∗ (∃ w, (structFieldRef tracer.Report go!"Ev" p) ↦ w ∗ eventOwn w (DFrac.own 1) a3) : IProp GF) ⊢
     ∃ w, p ↦ w ∗ reportOwn w (DFrac.own 1) (⟨a0, a1, a2, a3⟩ : ReportV) := by
@@ -4506,10 +4512,11 @@ theorem asm_Report (p : Loc) (Hnn : p ≠ null) {a0 : w64} {a1 : w64} {a2 : w64}
     iframe
     first | done | (ipureintro; unfold reportRel; exact ⟨rfl, rfl, rfl⟩)
 
-set_option maxHeartbeats 8000000 in
-theorem zero_Report : (zero_val tracer.Report : tracer.Report) = (tracer.Report.mk (W64 0) (W64 0) (W64 0) (check.Event.mk (W32 0) (W32 0) ([] : GoString) ([] : GoString) (W64 0) (W64 0) ([] : GoString) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) ([] : GoString) (check.Scalar.mk false ([] : GoString) (W64 0)) (W64 0) slice.nil (W64 0) (W64 0) ([] : GoString) ([] : GoString) ([] : GoString) ([] : GoString) (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) (W64 0) (W64 0) (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString)))) := rfl
+set_option maxHeartbeats 50000000 in
+theorem zero_Report : (zero_val tracer.Report : tracer.Report) = (tracer.Report.mk (W64 0) (W64 0) (W64 0) (check.Event.mk (W32 0) (W32 0) ([] : GoString) ([] : GoString) (W64 0) (W64 0) ([] : GoString) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) ([] : GoString) (check.Scalar.mk false ([] : GoString) (W64 0)) (W64 0) slice.nil (W64 0) (W64 0) ([] : GoString) ([] : GoString) ([] : GoString) ([] : GoString) (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) (W64 0) (W64 0) (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString)))) := by
+  rw [show (zero_val tracer.Report : tracer.Report) = tracer.Report.mk (W64 0) (W64 0) (W64 0) (zero_val check.Event : check.Event) from rfl, zero_Event]
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 50000000 in
 theorem wp_rpcDec_t53_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : w64) (a2 : w64) (a3 : EtcdGrove.HraftCheck.Event) (hw3 : wireEvent a3) (rest : List w8)
     (Φ : val → IProp GF) :
     b ↦*{dq} (W8 1 :: (fU64 a0 ++ (fU64 a1 ++ (fU64 a2 ++ (fStruct (encEvent a3) ++ rest))))) -∗ p ↦ (tracer.Report.mk (W64 0) (W64 0) (W64 0) (check.Event.mk (W32 0) (W32 0) ([] : GoString) ([] : GoString) (W64 0) (W64 0) ([] : GoString) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) ([] : GoString) (check.Scalar.mk false ([] : GoString) (W64 0)) (W64 0) slice.nil (W64 0) (W64 0) ([] : GoString) ([] : GoString) ([] : GoString) ([] : GoString) (check.Req.mk (W32 0) (W32 0) (W64 0) (W64 0) (W64 0) (W64 0) (W64 0) slice.nil (W64 0) (W64 0) (W64 0)) (check.Resp.mk (W32 0) (W32 0) false false (W64 0)) (W64 0) (W64 0) (check.Entry.mk (W64 0) ([] : GoString) ([] : GoString)))) -∗
@@ -4538,6 +4545,7 @@ theorem wp_rpcDec_t53_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
   rw [HR]
   wp_auto
   generalize hBS : (W8 1 :: (fU64 a0 ++ (fU64 a1 ++ (fU64 a2 ++ (fStruct (encEvent a3) ++ rest))))) = BS at *
+  clear hBS
   rw [fU64_split a0] at hlR0 ⊢
   rw [decide_eq_false (show ¬ sint.Z R.len < sint.Z (W64 1) by
     rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR0; omega)]
@@ -4581,8 +4589,8 @@ theorem wp_rpcDec_t53_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Node
-      iintro %R2 %okd Hd2
       rw [getU64_enc a0 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Node, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -4634,8 +4642,8 @@ theorem wp_rpcDec_t53_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Gen
-      iintro %R2 %okd Hd2
       rw [getU64_enc a1 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Gen, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -4687,8 +4695,8 @@ theorem wp_rpcDec_t53_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t8 R1 _ dq _) $$ Hr Seq
-      iintro %R2 %okd Hd2
       rw [getU64_enc a2 _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Seq, Hr, Hback2⟩
       subst Hok
       wp_auto
@@ -4734,7 +4742,7 @@ theorem wp_rpcDec_t53_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : w64) (a1 : 
   iapply (asm_Report _ Hnn)
   iframe
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 50000000 in
 theorem enc_Report : encLaw (antCodec (GF := GF)) tracer.Report.ty reportOwn encReport := by
   intro p dq w v Ψ
   iintro ⟨Hp, Hown, HΨ⟩
@@ -4762,7 +4770,7 @@ theorem enc_Report : encLaw (antCodec (GF := GF)) tracer.Report.ty reportOwn enc
   iframe
   first | done | (ipureintro; unfold reportRel; exact ⟨rfl, rfl, rfl⟩)
 
-set_option maxHeartbeats 8000000 in
+set_option maxHeartbeats 50000000 in
 theorem dec_Report : decLawW (antCodec (GF := GF)) tracer.Report.ty reportOwn encReport wireReport := by
   intro p v Ψ hw
   iintro ⟨Hp, HΨ⟩
@@ -4885,6 +4893,7 @@ theorem wp_rpcDec_t63_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (rest
   rw [HR]
   wp_auto
   generalize hBS : (W8 1 :: (fBool a0 ++ rest)) = BS at *
+  clear hBS
   rw [fBool_split a0] at hlR0 ⊢
   rw [decide_eq_false (show ¬ sint.Z R.len < sint.Z (W64 1) by
     rw [show sint.Z (W64 1) = 1 from rfl]; simp only [List.length_cons] at hlR0; omega)]
@@ -4928,8 +4937,8 @@ theorem wp_rpcDec_t63_enc (b : GoSlice) (dq : DFrac) (p : Loc) (a0 : Bool) (rest
       rw [HR1]
       wp_auto
       wp_apply (wp_rpcDec_t14 R1 _ dq _) $$ Hr Accepted
-      iintro %R2 %okd Hd2
       rw [decBool_enc _ _]
+      iintro %R2 %okd Hd2
       icases Hd2 with ⟨%Hok, Accepted, Hr, Hback2⟩
       subst Hok
       wp_auto

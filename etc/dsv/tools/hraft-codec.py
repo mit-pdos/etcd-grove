@@ -2155,6 +2155,12 @@ ihave HbackT := wand_trans _ _ _ $$ Hback2 HbackT
 ihave Hback := wand_trans _ _ _ $$ HbackT Hback
 {DONE}'''
 
+# (the field's round trip rewritten in the goal before the decoder's result is introduced: introducing
+# `match D bs with ...` first makes the kernel reduce `D bs` on the encoding, `decU32`'s range check
+# with it, which overflows its recursion)
+STEP_SENT2 = STEP_SENT.replace('iintro %R2 %okd Hd2\nrw [{E}]', 'rw [{E}]\niintro %R2 %okd Hd2')
+assert STEP_SENT2 != STEP_SENT
+
 def conv(kind, a):
     return {'u32': f'(uint.nat {a})', 'int': f'(sint.Z {a})'}.get(kind, a)
 
@@ -2194,7 +2200,16 @@ def gen_asm2(key):
         terms.append(f'Hs{i}' if skey(kind) else 'rfl')
     out.append(f'    first | done | (ipureintro; unfold {rel}; exact {conj_pat(terms)})')
     out.append('')
-    out.append(f'theorem zero_{key} : (zero_val {GT} : {GT}) = {zmk(key)} := rfl')
+    subs = [skey(k) for (_, k, _, _) in fields if skey(k)]
+    if subs:
+        zs = []
+        for (_, kind, _, _) in fields:
+            zs.append({'u64': '(W64 0)', 'int': '(W64 0)', 'u32': '(W32 0)', 'bool': 'false', 'str': '([] : GoString)',
+                       'log': 'slice.nil'}.get(kind) or f'(zero_val {NK[skey(kind)][2]} : {NK[skey(kind)][2]})')
+        out.append(f'theorem zero_{key} : (zero_val {GT} : {GT}) = {zmk(key)} := by')
+        out.append(f'  rw [show (zero_val {GT} : {GT}) = {GT}.mk {" ".join(zs)} from rfl, {", ".join("zero_" + k for k in dict.fromkeys(subs))}]')
+    else:
+        out.append(f'theorem zero_{key} : (zero_val {GT} : {GT}) = {zmk(key)} := rfl')
     return '\n'.join(out)
 
 def gen_dec_enc2(key):
@@ -2246,6 +2261,7 @@ def gen_dec_enc2(key):
   rw [HR]
   wp_auto''')
     out.append(f'  generalize hBS : {BS} = BS at *')
+    out.append('  clear hBS')
     for i, (k, F) in enumerate(zip(ks, Fs)):
         start_len = len(out)
         T = nest(fs[i+1:])
@@ -2264,7 +2280,7 @@ def gen_dec_enc2(key):
             sent_steps = (STEP_SUB.replace('{SUB}', k['sub']).replace('{F}', F).replace('{A}', f'a{i}')
                           .replace('{HW}', f'hw{i}'))
         else:
-            sent_steps = STEP_SENT.replace('{L}', k['L']).replace('{F}', F).replace('{E}', k['E'])
+            sent_steps = STEP_SENT2.replace('{L}', k['L']).replace('{F}', F).replace('{E}', k['E'])
         SPL = k['SPL']
         if k['split'] is None:
             out.append(f'  rw [{SPL}] at hlR ⊢')
@@ -2763,14 +2779,14 @@ theorem wp_rpcDec_t58_encR (b : GoSlice) (dq : DFrac) (p : Loc) (l : List EtcdGr
 
 '''
 
-HEARTBEATS = {'Req': 1000000, 'Event': 8000000, 'Report': 8000000}
+HEARTBEATS = {'Req': 2000000, 'Event': 50000000, 'Report': 50000000}
 
 def hb(key, text):
     """Each theorem of `key`'s with its heartbeat budget (a long struct's proofs: the heartbeats are per
     declaration)."""
     if key not in HEARTBEATS:
         return text
-    return re.sub(r'^theorem ', f'set_option maxHeartbeats {HEARTBEATS[key]} in\ntheorem ', text, flags=re.M)
+    return re.sub(r'^((?:/--[^\n]*-/\n)?)theorem ', f'set_option maxHeartbeats {HEARTBEATS[key]} in\n\\1theorem ', text, flags=re.M)
 
 def rep_file():
     t = note(T_rep_head).replace(GEN_NOTE, ANT_NOTE)
@@ -3085,6 +3101,212 @@ theorem apiRcvLaws_of_kit (P : IProp GF) (s : Loc) (S : net.rpc.MethodSpec GF)
         out.append(f'  meth_{m[0]} := L.meth_{m[0]}')
     return '\n'.join(out) + '\n\n'
 
+# -- the pure decoders of the report service's records, for the injectivity of their encodings
+
+PD = {'Scalar': 'decScalarV', 'CEntry': 'decCEntryV', 'Req': 'decReqV', 'Resp': 'decRespV', 'Event': 'decEventV',
+      'Report': 'decReportV'}
+
+def pd_kind(kind):
+    """(pure field decoder, its default, round-trip lemma name)"""
+    if kind == 'u64': return ('getU64', '(W64 0)', 'decFld_fU64')
+    if kind == 'int': return ('decInt', '0', 'decFld_fInt')
+    if kind == 'u32': return ('decN32', '0', 'decFld_fN32')
+    if kind == 'bool': return ('decBool', 'false', 'decFld_fBool')
+    if kind == 'str': return ('getTag', '[]', 'decFld_fStr')
+    if kind == 'log': return ('decLog', '[]', 'decFld_fLog')
+    K = skey(kind)
+    return (PD[K], f'(default{K})', f'decFld_f{K}')
+
+def gen_pure_dec(key):
+    """In `Option.bind` form (no nested `match`: a long struct's round trip stays cheap)."""
+    tn, _, GT, LT, enc, own, rel, wire, top, fields = NK[key]
+    out = [f'/-- The pure `{GT}` decoder. -/', f'def {PD[key]} (bs : List w8) : Option ({LT} × List w8) :=',
+           '  (decStructHdr bs).bind fun r =>']
+    prev = 'r'
+    for i, (f, k, t, l) in enumerate(fields):
+        d, z, _ = pd_kind(k)
+        out.append(f'  (decFld {d} {z} {prev}).bind fun p{i} =>')
+        prev = f'p{i}.2'
+    out.append(f'  some (⟨{", ".join(f"p{i}.1" for i in range(len(fields)))}⟩, {prev})')
+    return '\n'.join(out)
+
+def gen_pure_rt(key):
+    tn, _, GT, LT, enc, own, rel, wire, top, fields = NK[key]
+    fs = []
+    for i, (f, k, t, l) in enumerate(fields):
+        F = {'u64': 'fU64', 'int': 'fInt', 'u32': 'fN32', 'bool': 'fBool', 'str': 'fStr', 'log': 'fLog'}.get(k)
+        fs.append(f'{F} v.{l}' if F else f'fStruct ({NK[skey(k)][4]} v.{l})')
+    body = enc if not top else None
+    ws = [f'w{i}' for i, _ in wire_fields(key)]
+    lhs = f'{enc} v ++ rest' if not top else f'strct [{", ".join(fs)}] ++ rest'
+    get = ('have ' + ws[0] + " := hw'") if len(ws) == 1 else ('obtain ' + conj_pat(ws) + " := hw'")
+    lems = sorted({pd_kind(k)[2] for (_, k, _, _) in fields})
+    unf = f'simp [{enc}, strct]' if not top else 'simp [strct]'
+    return f'''theorem {PD[key]}_enc (v : {LT}) (hw : {wire} v) (rest : List w8)
+    (hl : ({lhs}).length < 2 ^ 64) :
+    {PD[key]} ({lhs}) = some (v, rest) := by
+  have hw' := hw
+  unfold {wire} at hw'
+  {get}
+  have e : {lhs} = W8 1 :: {nest(fs)} := by
+    first
+    | (simp only [{enc + ', ' if not top else ''}strct, List.flatten_cons, List.flatten_nil, List.append_nil,
+        List.cons_append, List.append_assoc]; done)
+    | {unf}
+  rw [e] at hl ⊢
+  clear e
+  simp (disch := first | assumption | len_tac) only [{PD[key]}, decStructHdr, ↓reduceIte, Option.bind_some, {", ".join(lems)}]'''
+
+def gen_pure_fld(key):
+    tn, _, GT, LT, enc, own, rel, wire, top, fields = NK[key]
+    return f'''theorem decFld_f{key} (v : {LT}) (hw : {wire} v) (rest : List w8)
+    (hl : (fStruct ({enc} v) ++ rest).length < 2 ^ 64) :
+    decFld {PD[key]} (default{key}) (fStruct ({enc} v) ++ rest) = some (v, rest) := by
+  apply decFld_fStruct
+  apply {PD[key]}_enc v hw
+  simp only [fStruct, fld, ↓reduceIte, List.cons_append, List.length_cons] at hl; omega'''
+
+def gen_default(key):
+    LT = NK[key][3]
+    return f'/-- A default `{LT}` (a field not sent; never one of an encoding). -/\nabbrev default{key} : {LT} := {{}}'
+
+T_inj_head = r'''/-
+The pure decoders of the report service's records (`ReportWire.lean`'s: `decScalarV`, ...,
+`decReportV`), on any bytes, and their round trips on the encodings of records fitting their Go types
+(`decEventV_enc`, ...), as the kit's (`hraftnet/CodecDefs.lean`); so a report's encoding is injective
+on the reports fitting their Go types (`encReport_inj`): the collector's method spec reads the
+deposited report back from its encoding.
+-/
+module
+
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.CodecDefs
+
+@[expose] public section
+
+noncomputable section
+
+namespace Perennial
+
+namespace github_com.hashicorp.raft.examples.antithesis
+
+open github_com.hashicorp.raft.examples.hraftnet
+open github_com.hashicorp.raft.examples.hraftnet.rpctransport
+
+/-- The pure `int` decoder. -/
+def decInt (bs : List w8) : Option (Int × List w8) :=
+  match getU64 bs with
+  | none => none
+  | some (x, r) => some (sint.Z x, r)
+
+/-- A `uint32` field's pure decoder, read unsigned (without the Go decoder's range check: these
+decoders serve the encodings' injectivity only). -/
+def decN32 (bs : List w8) : Option (Nat × List w8) :=
+  match getU64 bs with
+  | none => none
+  | some (x, r) => some ((uint.Z x).toNat, r)
+
+theorem decFld_fInt (x : Int) (h : intW x) (rest : List w8) :
+    decFld decInt 0 (fInt x ++ rest) = some (x, rest) := by
+  unfold fInt fU64
+  apply decFld_fld
+  · intro hs
+    simp only [decide_eq_false_iff_not, ne_eq, Classical.not_not] at hs
+    have := sint_W64 x h
+    rw [hs] at this
+    rw [← this]; rfl
+  · intro _
+    simp only [decInt, encU64, getU64_enc, sint_W64 x h]
+
+theorem decFld_fN32 (n : Nat) (h : n32W n) (rest : List w8) :
+    decFld decN32 0 (fN32 n ++ rest) = some (n, rest) := by
+  unfold fN32 fU32
+  apply decFld_fld
+  · intro hs
+    simp only [decide_eq_false_iff_not, ne_eq, Classical.not_not] at hs
+    have := uint_W32 n h
+    rw [hs] at this
+    rw [← this]; rfl
+  · intro _
+    have hx : (uint.Z (W64 (uint.Z (W32 (n : Int))))).toNat = n := by unfold n32W at h; word
+    simp only [decN32, encU64, getU64_enc, hx]
+
+'''
+
+def inj_file():
+    t = note(T_inj_head).replace(GEN_NOTE, ANT_NOTE)
+    hbi = lambda key, text: hb(key, text) if key in ('Event', 'Report') else text
+    parts = []
+    for key in ['Scalar', 'CEntry']:
+        parts += [gen_default(key), gen_pure_dec(key), gen_pure_rt(key), gen_pure_fld(key)]
+        if key == 'CEntry':
+            parts.append(T_inj_log)
+    for key in ['Req', 'Resp', 'Event']:
+        parts += [gen_default(key), gen_pure_dec(key), hbi(key, gen_pure_rt(key)), hbi(key, gen_pure_fld(key))]
+    parts += [gen_pure_dec('Report'), hbi('Report', gen_pure_rt('Report')), T_inj_tail]
+    return t + '\n\n'.join(parts) + '\n\nend github_com.hashicorp.raft.examples.antithesis\n\nend Perennial\n'
+
+T_inj_log = r'''/-- `k` more entries, after `acc`. -/
+def decLogGo : Nat → List EtcdGrove.HraftCheck.Entry → List w8 → Option (List EtcdGrove.HraftCheck.Entry × List w8)
+  | 0, acc, r => some (acc, r)
+  | k + 1, acc, r =>
+    match decCEntryV r with
+    | none => none
+    | some (e, r') => decLogGo k (acc ++ [e]) r'
+
+/-- The pure `[]check.Entry` decoder. -/
+def decLog (bs : List w8) : Option (List EtcdGrove.HraftCheck.Entry × List w8) :=
+  match getU64 bs with
+  | none => none
+  | some (n, r) => if uint.nat n ≤ r.length then decLogGo (uint.nat n) [] r else none
+
+theorem decLogGo_enc (es acc : List EtcdGrove.HraftCheck.Entry) (hw : wireLog es) (rest : List w8)
+    (hl : ((es.map encCEntry).flatten ++ rest).length < 2 ^ 64) :
+    decLogGo es.length acc ((es.map encCEntry).flatten ++ rest) = some (acc ++ es, rest) := by
+  induction es generalizing acc with
+  | nil => simp [decLogGo]
+  | cons e es ih =>
+    simp only [List.length_cons, List.map_cons, List.flatten_cons, List.append_assoc] at hl ⊢
+    simp only [decLogGo, decCEntryV_enc e (hw e List.mem_cons_self) _ hl]
+    rw [ih (acc ++ [e]) (fun x hx => hw x (List.mem_cons_of_mem _ hx))
+      (by simp only [List.length_append] at hl ⊢; omega)]
+    simp
+
+theorem decFld_fLog (es : List EtcdGrove.HraftCheck.Entry) (hw : wireLog es) (rest : List w8)
+    (hl : (fLog es ++ rest).length < 2 ^ 64) :
+    decFld decLog [] (fLog es ++ rest) = some (es, rest) := by
+  apply decFld_fld
+  · intro h; simpa using h
+  · intro hs
+    have hl' := Nat.lt_of_le_of_lt (fld_len_le _ _ _ hs) hl
+    have hc : es.length ≤ (es.map encCEntry).flatten.length := by
+      clear hw hl hl' hs
+      induction es with
+      | nil => simp
+      | cons e es ih =>
+        simp only [List.map_cons, List.flatten_cons, List.length_append, List.length_cons]
+        have : 0 < (encCEntry e).length := by simp [encCEntry, strct]
+        omega
+    have hn : es.length < 2 ^ 64 := by
+      simp only [encU64, List.length_append, u64Le_length] at hl'; omega
+    unfold decLog encU64
+    rw [List.append_assoc, getU64_enc]
+    have hle : es.length ≤ ((es.map encCEntry).flatten ++ rest).length := by
+      simp only [List.length_append]; omega
+    simp only [w64_len _ hn, hle, ↓reduceIte]
+    rw [decLogGo_enc es [] hw rest (by simp only [encU64, List.length_append, u64Le_length] at hl' ⊢; omega)]
+    simp'''
+
+T_inj_tail = r'''/-- **A report's encoding is injective** on the reports fitting their Go types (below the bound of a
+slice's bytes). -/
+theorem encReport_inj (v v' : ReportV) (hw : wireReport v) (hw' : wireReport v')
+    (hl : (encReport v).length < 2 ^ 64) (h : encReport v = encReport v') : v = v' := by
+  have hb := tagged_body_inj h
+  have h1 := decReportV_enc v hw [] (by unfold encReport tagged at hl; simp only [List.append_nil, List.length_append] at hl ⊢; omega)
+  have h2 := decReportV_enc v' hw' [] (by rw [← hb]; unfold encReport tagged at hl; simp only [List.append_nil, List.length_append] at hl ⊢; omega)
+  rw [← hb] at h2
+  rw [h1] at h2
+  cases h2; rfl'''
+
 KIT_PRIM = os.path.join(OUTDIR, 'CodecPrim.lean')
 
 def ant_files():
@@ -3098,6 +3320,7 @@ def ant_files():
     for name in ['CodecEnc.lean', 'CodecDec.lean', 'CodecLawsProof.lean', 'CodecRcv.lean', 'CodecApi.lean']:
         out[name] = retarget(kit[name], name)
     out['CodecReport.lean'] = rep_file()
+    out['CodecInj.lean'] = inj_file()
     out['CodecColl.lean'] = (note(T_coll_head).replace(GEN_NOTE, ANT_NOTE) + gen_kitlaws() +
                              T_enc_foot.replace(f'end {KIT_NS}', f'end {ANT_NS}'))
     return out
