@@ -192,7 +192,7 @@ theorem github_com.hashicorp.raft.Raft.replicateTo.wp_proof
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   -- (patch R1) the node must still lead: `getState() != Leader` stops
   ihave #Hsc := isRaft_stateCell r γ rc i $$ Hr
-  wp_apply wp_getState.2 $$ [$Hsc] as %st %Hst
+  wp_apply wp_getState.2.1 $$ [$Hsc] as %st %Hst
   wp_if_destruct
   rotate_left
   · -- not the leader: stop

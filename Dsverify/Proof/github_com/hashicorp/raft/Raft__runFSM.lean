@@ -46,10 +46,11 @@ def lastR (rc : RCtx GF) (k0 : Nat) : IProp GF :=
 instance lastR_persistent rc k0 : Persistent (lastR (GF := GF) rc k0) := by
   unfold lastR; infer_instance
 
-/-- (stage 3) What the FSM goroutine's `lastIndex`/`lastTerm` mean: nothing applied yet, or the end of
-an item it processed (`batchEnd`), a committed entry of that term, past the last command `k0`. -/
+/-- (stage 3) What the FSM goroutine's `lastIndex`/`lastTerm` mean: nothing applied yet, or at most the
+end of an item it received (`batchLe`; #68 H2b: below it when an FSM that is not a `ConfigurationStore`
+skipped a configuration entry), a committed entry of that term, past the last command `k0`. -/
 def lastF (γ : GNames) (rc : RCtx GF) (k0 : Nat) (li lt : w64) : IProp GF :=
-  iprop(⌜li = W64 0⌝ ∨ (⌜k0 ≤ uint.nat li ∧ 1 ≤ uint.nat li⌝ ∗ (∃ m, batchEnd rc m (uint.nat li)) ∗
+  iprop(⌜li = W64 0⌝ ∨ (⌜k0 ≤ uint.nat li ∧ 1 ≤ uint.nat li⌝ ∗ (∃ m, batchLe rc m (uint.nat li)) ∗
     ∃ e : Entry, CIdx γ (uint.nat li) e ∗ ⌜e.term = uint.nat lt⌝))
 
 instance lastF_persistent γ rc k0 li lt : Persistent (lastF (GF := GF) γ rc k0 li lt) := by
@@ -116,7 +117,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
   ihave %Hcv := isRaft_cv r γ rc i $$ Hr
   wp_auto
   unfold fsmNotBatching at Hnb
-  simp only [Hnb.1]
+  simp only [Hnb]
   wp_auto
   -- (stage 4) the FSM may be a `ConfigurationStore` (`cs`)
   generalize hcs : go.typeSetContains fx.ty ConfigurationStore.ty = cs at *
@@ -453,7 +454,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
         isplitr
         · ipureintro; exact ⟨Hk0', Hk11⟩
         isplitl
-        · iexists received.length; iexact Hend1
+        · iexists received.length; iapply batchLe_of_end_self $$ Hend1
         iexists e; iframe HCe; ipureintro; rw [HmT]; exact Hee
       ipureintro; exact Nat.le_refl _
     rotate_left
@@ -515,7 +516,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
         "Hli" ∷ (∃ li lt : w64, lastIndex_ptr ↦ li ∗ lastTerm_ptr ↦ lt ∗
           (⌜li = W64 0⌝ ∨ (⌜k0' ≤ uint.nat li ∧ 1 ≤ uint.nat li ∧ uint.nat li ≤ p⌝ ∗
             (∃ e : Entry, CIdx γ (uint.nat li) e ∗ ⌜e.term = uint.nat lt⌝) ∗
-            (⌜uint.nat li = p⌝ ∨ ∃ m, batchEnd rc m (uint.nat li))))) ∗
+            (⌜uint.nat li = p⌝ ∨ ∃ m, batchLe rc m (uint.nat li))))) ∗
         "%Hj" ∷ ⌜0 ≤ sint.Z j ∧ sint.Z j ≤ sint.Z sl.len ∧ k0' ≤ p ∧ p ≤ k1 ∧
           (∀ it ∈ items.drop (sint.nat j), p < it.k) ∧
           ((items.take (sint.nat j)).getLast?.map BatchItem.k = some p ∨ (sint.nat j = 0 ∧ p = kb))⌝
@@ -580,12 +581,17 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
       iframe #
       isplitl [Hres]
       · icases Hres with (⟨%Hc, Hli, Hlt⟩ | ⟨%wi, %wt, Hli, Hlt, %Hw⟩)
-        · obtain ⟨-, Hk00, Hcf⟩ := Hc
+        · obtain ⟨-, Hk00, -⟩ := Hc
           iexists li, lt; iframe Hli Hlt
           icases Hlf with (%H0 | ⟨%Hlx, #HCl, (%Hlp | ⟨%m, #Hbm⟩)⟩)
           · ileft; ipureintro; exact H0
-          · -- (REPL4-1) the FSM is a `ConfigurationStore` (`fsmNotBatching`): never left unchanged
-            exfalso; rw [Hnb.2] at Hcf; exact absurd Hcf (by decide)
+          · -- (#68 H2b) a configuration entry skipped by an FSM that is not a `ConfigurationStore`:
+            -- `lastIndex` stays at `p`, below this batch's end `k1`
+            iright
+            isplitr
+            · ipureintro; omega
+            iframe HCl; iright; iexists received.length
+            iapply batchLe_of_end rc received.length k1 (uint.nat li) (by omega) $$ Hend1
           · iright
             isplitr
             · ipureintro; omega
@@ -636,7 +642,7 @@ theorem github_com.hashicorp.raft.Raft.runFSM.wp_proof
         · iright; isplitr
           · ipureintro; exact ⟨Hlx.1, Hlx.2.1⟩
           isplitl
-          · iexists received.length; rw [Hlp]; iexact Hend1
+          · iexists received.length; rw [Hlp]; iapply batchLe_of_end_self $$ Hend1
           iexact HCl
         ipureintro; omega
       · isplitr

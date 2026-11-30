@@ -354,7 +354,7 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
     ⟨%lnCh, #HlnF, %γln, #HlnBag⟩, ⟨%fnCh, #HfnF, %γfn, #HfnBag⟩⟩
   wp_for HI
   ihave ⟨Hstv, Hmclose⟩ := ml_mainOwnAt_state r γ rc i s' st $$ Hm
-  wp_apply (wp_getState.1 r rc st) $$ [$HstC $Hstv] as Hstv
+  wp_apply (wp_getState.1 r rc i st) $$ [$HstC $Hstv] as Hstv
   ihave Hm := Hmclose $$ Hstv
   wp_if_destruct
   · have hst : st = stLeader := by
@@ -762,8 +762,8 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
         · ihave %He := len0Is_agree γ s.term n0m n0' $$ [$Hlen0 $Hn0']
           ipureintro; right; omega
       -- (#68 R4) the commit index's provenance: a leader commit of `s.term` with its quorum
-      ihave #Hcprov : cidxProv γ rc i (uint.nat c) $$ []
-      · unfold cidxProv
+      ihave #Hcwhy : ⌜uint.nat c = 0⌝ ∨ cidxWhy γ rc i (uint.nat c) $$ []
+      · unfold cidxWhy
         icases Hc with (%Hc | ⟨%n0', %k, %pk, #Hn0', %Hk, #Hck, #Hlq⟩)
         · ileft; ipureintro; rw [Hc]; rfl
         · iright; ileft
@@ -788,7 +788,14 @@ theorem github_com.hashicorp.raft.Raft.leaderLoop.wp_proof
           · ileft; ipureintro; rw [Hc]; rfl
           · iright; iexists k, pk; iframe Hc; ipureintro; exact Hk.2
         imod H $$ Hnc with ⟨Hnc, %s1, Hsrv, Hcc, Hpo, Hpubc, %Hs1⟩
+        -- (#68 H2b, helper rx) the commit index is durable after the step (`durLb`)
+        ihave Hdl := srvOwn_durLb_R γ rc i gd_diff_cidxN s1 $$ [$HInv $HlogC $Hsrv]
+        imod Hdl $$ Hnc with ⟨Hnc, Hsrv, #Hdl⟩
         imodintro
+        iframe Hnc Hcc
+        isplitr
+        · iapply cidxProv_intro γ rc i (uint.nat c) $$ [$Hcwhy]
+          iapply durLb_mono γ i s1.dur.1 (uint.nat c) Hs1.2.2.2.2.2.1 $$ Hdl
         iframe
         ipureintro; exact Hs1
       iapply wp_ncmod _ _ rfl (srvV_facts γ rc i s1)

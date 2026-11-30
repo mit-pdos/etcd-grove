@@ -32,7 +32,7 @@ abbrev github_com.hashicorp.raft.Raft.timeoutNow.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (p : Loc) (rq : TimeoutNowRequest)
     (γc : ChanNames) (s : SState) (st : w32) (tid : Nat) (c : SID),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
-     mainOwnAt r γ rc i s st ∗ rtok tid ∗ p ↦ rq ∗
+     mainOwnAt r γ rc i s st ∗ rtok tid ∗ p ↦□ rq ∗
      isChanBag (V := RPCResponse) γc rpc.RespChan'
        (rpcRespOkP TimeoutNowResponse.ty (tnRespQ (raftAnn rc.hk i) c)) ∗
      reqAnn rc.hk i (.tn c) }}

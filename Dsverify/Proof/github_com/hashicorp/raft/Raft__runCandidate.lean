@@ -374,7 +374,7 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
     iexact HgNL0
   wp_for HI
   icases mainOwnAt_state' r γ rc i s st $$ Hm with ⟨Hst, Hm⟩
-  wp_apply (wp_getState.1 r rc st) $$ [$Hsc $Hst] with Hst
+  wp_apply (wp_getState.1 r rc i st) $$ [$Hsc $Hst] with Hst
   ihave Hm := Hm $$ Hst
   wp_if_destruct
   · -- still a candidate

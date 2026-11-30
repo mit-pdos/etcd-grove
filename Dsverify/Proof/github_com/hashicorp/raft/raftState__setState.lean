@@ -30,8 +30,8 @@ open github_com.hashicorp.raft proto gprot
 
 theorem github_com.hashicorp.raft.raftState.setState.wp_proof :
     github_com.hashicorp.raft.raftState.setState.spec (GF := GF) (hG := hG) := by
-  intro r rc st0 st
-  wp_start as ⟨#Hcell, Hg, %hst⟩
+  intro r rc i st0 st
+  wp_start as ⟨#Hcell, Hg, %hst, Hup⟩
   wp_auto
   wp_apply_core sync.atomic.wp_StoreUint32 _ _ $$ [] [-]
   · iPkgInit
@@ -40,13 +40,17 @@ theorem github_com.hashicorp.raft.raftState.setState.wp_proof :
   iapply fupd_mask_intro Std.LawfulSet.empty_subset
   iintro Hmask
   inext
-  icases Hi with ⟨%y, Hpt, Hg', %hy⟩
+  icases Hi with ⟨%y, Hpt, Hg', Hro, %hy⟩
   iexists y
   iframe Hpt
   iintro Hpt
   imod Hmask with -
+  ihave %he := ghostVar_agree _ _ _ _ _ $$ Hg Hg'
+  subst he
+  -- (#68 H2b, helper rx) the client's mirror moves with the cell
+  imod Hup $$ Hro with Hro
   imod ghostVar_update_halves st _ _ _ $$ Hg Hg' with ⟨Hg, Hg'⟩
-  imod Hclose $$ [Hpt Hg'] with -
+  imod Hclose $$ [Hpt Hg' Hro] with -
   · inext; iexists st; iframe; ipureintro; exact hst
   imodintro
   wp_auto
