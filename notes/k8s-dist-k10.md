@@ -856,3 +856,38 @@ DESIGN §5's per-machine worry does not arise.
    `StoreFire`/`StoreRead`/`StoreRW` do NOT build until item 1-2 above. No build of record since `130ba10508`.
 2. Do items 1-4 above in order; `AuthLeaseCellModel` (lost a theorem, gained an import) is unchecked: check it too.
 3. No premise of an exported spec changes; `Serve.spec`'s text changes only in its post (item 4).
+
+## K10-20 (2026-11-30): R-a items 1-2 done through `Serve` (checked); items 3-4 not started
+
+**Done (commits `3b93e1f25b`, `63ad48f02e`; every file `lean-check -a`, 0 errors):**
+- `AuthLeaseCellModel` (K10-19's unchecked edit): checks.
+- Wrappers `kvPfxP_au1HG` (StoreFire), `kvPfxP_au1HRW` (StoreRead), before → after: as K10-19's `au1H`
+  (new `h1`; precondition gains `⧗ 1`; step fact gains `σ.rev - σ₀.rev + 1 < receiptBound GF`, step takes
+  `⧗ (σ.rev + 1 - (f σ).rev)`).
+- `createD_au`, `pendD_au1` (StoreFire): precondition `kvPfxHP ∗ kInvD ∗ monoListLbOwn γsh l0 ∗ T` →
+  `… ∗ monoListLbOwn γsh l0 ∗ ⧗ 1 ∗ T` (`T` = `linUD …`/`pendTok γ n x`); `h1 := kvOpStep_rev_le_succ op`; the
+  surplus is dropped (the firing commits). Same `⧗ 1` added to `createD_k8sAu1D`, `pendD_k8sAu1D` (CallD).
+- `rwD_au`, `pendD_rw` (StoreRW): `□ (T -∗ kvOpAu1RW γk op (… if ok σ || hand σ then R else T …))` →
+  `□ (T ∗ ⧗ 1 -∗ kvOpAu1RW γk op (… if ok σ || hand σ then R else T ∗ ⧗ 1 …))` (`T` = `dghostVar γt 1 ()` /
+  `pendTok γ n x`): on decline `kvOpStep op σ = σ` (from `h` and `rdFacts`), so the surplus is `⧗ 1` and goes
+  back with the token. `rwD_cb`/`pendD_cb`/`rwD_handCb`/`pendD_handCb` unchanged (the receipt is handled
+  around them).
+- `rwD_k8sAuRWD`, `pendD_k8sAuRWD` (CallD): `k8sAuRWD … T Φ` → `k8sAuRWD … (T ∗ ⧗ 1) Φ`; the read law drops the
+  receipt. So `rwCallD`'s cell and the pending map entry do NOT change (deviation from K10-19's plan: the token
+  `W` of `k8sAuRWD`/`callPreD` carries the receipt instead; simpler, no invariant changes).
+- `Serve.wp_proof` (statement unchanged): `wp_apply +noauto` on `NewProph`, then `wp_take_receipt as Hr1`
+  (`call`'s `FuncResolve`); `Hr1` goes to the Create families, and with the token into `W` for Delete/Update
+  (both the answering and the `EOther` arms).
+
+**Not done (next, in order):** K10-19's items 3 (read constructors' step fact gains `σ.rev - σ₀.rev <
+receiptBound GF`; the 21 uses destructure the fact `⟨-, he, -, hroom⟩`, which then needs a 5th component; also
+the wrappers `kvPfxP_readAuHG`/`HRW`/`HTRW`) and 4 (`kInvD`'s bound, `OutRevsBelow storeRevBound x y` in
+`Serve.spec`'s post).
+
+### Handoff K10-20 (START HERE)
+
+1. Branch `k12a/2026-11-29`, head after `63ad48f02e` (+ this notes commit). k8s/dist and `Serve` build again
+   (build of record: below).
+2. Do K10-19's items 3, 4 (above). Item 3 first in `KVPfxHist` (`receipt_lt` on `Hrc` as `au1HE` does, before
+   the step), then its wrappers and 21 uses (`grep -n "kvPfxP_readAu" Proof -r`).
+3. No premise of an exported spec has changed; `Serve.spec`'s text changes only in its post (item 4).
