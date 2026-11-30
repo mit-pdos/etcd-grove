@@ -1,0 +1,72 @@
+/-
+Lean-first (no Rocq counterpart). #68 H1 P1 (2026-11-29): pure laws for the proofs of the
+operations of `types.go`, `event.go` and `state.go` (helper "ops"): the Lean transcription's
+operations against the Go's loops and comparisons.
+-/
+module
+
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.Rep
+public import Dsverify.Proof.github_com.hashicorp.raft.examples.antithesis.check.EvalLaws
+
+@[expose] public section
+
+set_option autoImplicit false
+
+namespace Perennial
+namespace EtcdGrove
+namespace HraftCheck
+
+section laws
+variable [GooseExts] [GooseSemantics] [GooseInterp]
+variable [go_gctx : GoGlobalContext]
+
+/-- Two Go entries holding `x`, `y` are equal field by field exactly when `x = y`. -/
+theorem entryRel_eq_iff {e f : G.Entry} {x y : Entry} (hx : entryRel e x) (hy : entryRel f y) :
+    x = y ↔ (e.Term' = f.Term' ∧ e.Type' = f.Type' ∧ e.Value' = f.Value') := by
+  obtain ⟨h1, h2, h3⟩ := hx
+  obtain ⟨k1, k2, k3⟩ := hy
+  rw [sint_eq_iff]
+  cases x; cases y
+  simp only [Entry.mk.injEq] at *
+  rw [h1, k1, h2, k2, h3, k3]
+
+/-- `EntriesEqual`'s early `false`: the sequences differ at `n`. -/
+theorem entriesEqual_false_of {a b : List Entry} {n : Nat} (hn : n < a.length) (hnb : n < b.length)
+    (hne : a[n] ≠ b[n]) : entriesEqual a b = false := by
+  unfold entriesEqual
+  split
+  · rfl
+  · rw [Bool.eq_false_iff]
+    intro h
+    have : a = b := by simpa using h
+    subst this
+    exact hne rfl
+
+/-- `EntriesEqual`'s `false` on lengths. -/
+theorem entriesEqual_false_len {a b : List Entry} (h : a.length ≠ b.length) : entriesEqual a b = false := by
+  unfold entriesEqual; rw [ite_eq_left_of_eq_true _ _ (eq_true h)]
+
+/-- `EntriesEqual`'s `true`. -/
+theorem entriesEqual_true {a b : List Entry} (h : a = b) : entriesEqual a b = true := by
+  subst h; unfold entriesEqual; simp
+
+/-- Related lists relate their elements at the same index. -/
+theorem forall₂_get? {α β : Type} {R : α → β → Prop} :
+    ∀ {l1 : List α} {l2 : List β}, List.Forall₂ R l1 l2 → ∀ {i : Nat} {e : α} {x : β},
+      l1[i]? = some e → l2[i]? = some x → R e x
+  | _, _, .nil, _, _, _, h1, _ => by simp at h1
+  | _, _, .cons hr ht, i, e, x, h1, h2 => by
+    cases i with
+    | zero => simp at h1 h2; subst h1; subst h2; exact hr
+    | succ i => simp at h1 h2; exact forall₂_get? ht h1 h2
+
+/-- One more element of equal prefixes. -/
+theorem take_succ_eq {α : Type} {a b : List α} {n : Nat} (hn : n < a.length) (hnb : n < b.length)
+    (ht : a.take n = b.take n) (he : a[n] = b[n]) : a.take (n + 1) = b.take (n + 1) := by
+  rw [List.take_add_one, List.take_add_one, ht, List.getElem?_eq_getElem hn, List.getElem?_eq_getElem hnb, he]
+
+end laws
+
+end HraftCheck
+end EtcdGrove
+end Perennial
