@@ -217,7 +217,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     github_com.hashicorp.raft.NewRaft.spec (GF := GF) (hG := hG) := by
   intro htb cp c fsmI logsI stableI snapsI transI rpcCh γ i rc eof X tid
   wp_start as ⟨Hcp, %Hcfg, #Hfsm, %Hnb, #Hlogs, %Hnmono, %HrclCT, #Hstable, #Hsnaps, #Heof, #Htrans, %Hpv,
-    #Hinv, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, Hpw, Hboot, %Hrec, #Hfirst, %Hg,
+    #Hinv, #Hvoter, #Hdi, Hsv, HstV, HtermV, HcidxV, Happ', Happ, Hcomp, Hpend, ⟨Hpw, %vrole, Hgst⟩, Hboot, %Hrec, #Hfirst, %Hg,
     HfsmOwn, Htok⟩
   obtain ⟨Hcv, ss, Hss, Hgss⟩ := Hg
   obtain ⟨htp, hci, hpend, hcl, hhi1, hhi2, habove, hdplat, hpref, hstg⟩ := Hrec
@@ -459,8 +459,8 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   imodintro
   wp_auto
   -- the raft-local ghost state and the FSM channel
-  imod ghostVar_alloc (W32 0) with ⟨%γst, Hgst⟩
-  icases (ghostVar_split_half γst 1 (W32 0)).mp $$ Hgst with ⟨Hgst, Hgst'⟩
+  imod (ghostVar_update (W32 0) rc.dur.role vrole) $$ Hgst with Hgst
+  icases (ghostVar_split_half rc.dur.role 1 (W32 0)).mp $$ Hgst with ⟨Hgst, Hgst'⟩
   imod ghostVar_alloc ((0, 0) : Nat × Nat) with ⟨%γll, Hgll⟩
   icases (ghostVar_split_half γll 1 ((0, 0) : Nat × Nat)).mp $$ Hgll with ⟨Hgll, Hgll'⟩
   imod dghostVar_alloc (some ((W64 0, W64 0, W64 0, W64 0) : w64 × w64 × w64 × w64)) with ⟨%γllb, Hllb⟩
@@ -471,11 +471,11 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   imod ghost_map_alloc_empty (K := Loc) (V := Unit) with ⟨%γvlive, Hvlive⟩
   imod ghost_map_alloc_empty (K := Loc) (V := Unit) with ⟨%γvnm, Hvnm⟩
   icases (ghostMapAuth_halves γvnm (∅ : GMap Loc Unit)).mp $$ Hvnm with ⟨Hvnm, Hvnm'⟩
-  let rc0 : RCtx GF := { rc with names := ⟨γst, γll, γllb, latIdx X.lat, ⟨γfsm, γst, γst⟩, γb, γvtok, γvreg, γvlive, γvnm⟩ }
+  let rc0 : RCtx GF := { rc with names := ⟨γll, γllb, latIdx X.lat, ⟨γfsm, γll, γll⟩, γb, γvtok, γvreg, γvlive, γvnm⟩ }
   imod start_spsc fsmCh (fsmP γ rc0 i) (fun _ => iprop(False)) γfsm $$ HfsmCh [HfsmOwn]
     with ⟨%γspsc, #HfsmSpsc, HfsmProd, HfsmCons⟩
   · iright; iexact HfsmOwn
-  let rc' : RCtx GF := { rc with names := ⟨γst, γll, γllb, latIdx X.lat, γspsc, γb, γvtok, γvreg, γvlive, γvnm⟩ }
+  let rc' : RCtx GF := { rc with names := ⟨γll, γllb, latIdx X.lat, γspsc, γb, γvtok, γvreg, γvlive, γvnm⟩ }
   have hfsmP : fsmP γ rc0 i = fsmP γ rc' i := rfl
   rw [hfsmP] at *
   -- lastLock, its fields pinned by NewRaft (`llb`)
@@ -1110,7 +1110,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
     iexact HcidxV
   imod inv_alloc stateN ⊤ iprop(∃ st : w32,
       r.[Raft, go!"raftState"].[raftState, go!"state"] ↦ st ∗
-      ghostVar rc'.names.state (1 : Qp).half st ∗
+      ghostVar rc'.dur.role (1 : Qp).half st ∗
       ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝)
     $$ [Fstate Hgst'] with #HstateCell
   · inext; iexists _; iframe; ipureintro; left; rfl
@@ -1452,7 +1452,7 @@ theorem github_com.hashicorp.raft.NewRaft.wp_proof
   -- the main goroutine's resources
   ihave Hgll : (ghostVar rc'.names.lastLog (1 : Qp).half (s1.log.length, lastTerm s1.log) : IProp GF) $$ [Hgll]
   · rw [← hl1'.1, ← hl1'.2]; iexact Hgll
-  ihave Hgst : (ghostVar rc'.names.state (1 : Qp).half (W32 0) : IProp GF) $$ [Hgst]
+  ihave Hgst : (ghostVar rc'.dur.role (1 : Qp).half (W32 0) : IProp GF) $$ [Hgst]
   · iexact Hgst
   iunfold nrCfgFacts at Hcf3
   icases Hcf3 with ⟨#Hli, #Hcidx, %Hcfgf, #Hcmt⟩

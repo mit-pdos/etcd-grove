@@ -242,7 +242,7 @@ theorem mainOwnAt_ae (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SStat
     (hcap : sint.Z γl.chanCap = 1 ∧ bs.length ≤ 1) :
     srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst g ∗
       ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
-      ghostVar rc.names.state (1 : Qp).half st ∗ stArm γ i st s.term s.log s.cidx a cidx li ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗ stArm γ i st s.term s.log s.cidx a cidx li ∗
       monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
       fsmProd γ rc a ∗ r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
       cfgFacts γ s.log s.log.length a s.term cfg ccfg cidx li ∗
@@ -470,7 +470,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
     simp only [uint.nat]; word
   ihave ⟨%ℓ, #Hlead_l⟩ := aeValid_leader γ T prev pt ents lci $$ Hae
   wp_join iprop(∃ (st1 : w32) (sst1 : StableAbs) (rv : AppendEntriesResponse),
-      srvV rc { s with term := T } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.names.state (1 : Qp).half st1 ∗
+      srvV rc { s with term := T } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half st1 ∗
       ⌜st1 = stFollower ∨ (st1 = st ∧ T = s.term ∧ st ≠ stFollower ∧ (ℓ ≠ i → st = stCandidate))⌝ ∗
       stArm γ i st1 T s.log s.cidx a cidx cli ∗
       stVS rc sst1 g ∗ ⌜voteMatches sst1 { s with term := T }⌝ ∗ «$r0_ptr» ↦ rv ∗
@@ -485,7 +485,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       · isplitr; · ipureintro; left; rfl
         iapply obsArg_state γ i s stFollower (by decide)
       ihave #HokT := termOk_of_aeValid γ T prev pt ents lci $$ Hae
-      wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS] as ⟨Hs, Hpw, #HtlbT, HS, -⟩
+      wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst] as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
       · isplitl []
         · simp only [tpRes]; iexact HokT
         · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
@@ -549,7 +549,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           · isplitr; · ipureintro; left; rfl
             iapply obsArg_state γ i s stFollower (by decide)
           ihave #HokT := termOk_of_aeValid γ T prev pt ents lci $$ Hae
-          wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS] as ⟨Hs, Hpw, #HtlbT, HS, -⟩
+          wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst] as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
           · isplitl []
             · simp only [tpRes]; iexact HokT
             · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩
@@ -718,22 +718,24 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         «$r0_ptr» ↦ rv ∗ rtok tid ∗ r.[Raft, go!"configurations"] ↦ configurations.mk ccfg' cidx' cfg' li' ∗
         cfgFacts γ L' L'.length a T cfg' ccfg' cidx' li' ∗
         ⌜prevMatch L' prev pt ∧ matchedUpTo L' prev ents ents.length ∧
-          (st1 ≠ stFollower → ℓ = i → L' = s.log ∧ cidx' = cidx ∧ li' = cli)⌝) ∨
+          (st1 ≠ stFollower → ℓ = i → L' = s.log ∧ cidx' = cidx ∧ li' = cli)⌝ ∗
+        ghostVar rc.dur.role (1 : Qp).half st1) ∨
       (⌜v = returnVal #()⌝ ∗ ∃ (L' : RLog) (d' : Nat × Nat) (g' : w64) (cfg' ccfg' : Configuration) (cidx' li' : w64),
         srvV rc { s with term := T, log := L', dur := d' } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
         stVS rc sst1 g' ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ ⌜s.dur.1 ≤ d'.1 ∧ uint.nat g' ≤ d'.1⌝ ∗
         ghostVar rc.names.lastLog (1 : Qp).half (L'.length, lastTerm L') ∗
         «$r0_ptr» ↦ rv ∗ rtok tid ∗ r.[Raft, go!"configurations"] ↦ configurations.mk ccfg' cidx' cfg' li' ∗
         cfgFacts γ L' L'.length a T cfg' ccfg' cidx' li' ∗
-        ⌜st1 ≠ stFollower → ℓ = i → L' = s.log ∧ cidx' = cidx ∧ li' = cli⌝)))
-    at next with [Hs Hpw HS Happ Hll Hrsp Htok Hcfgs]
+        ⌜st1 ≠ stFollower → ℓ = i → L' = s.log ∧ cidx' = cidx ∧ li' = cli⌝ ∗
+        ghostVar rc.dur.role (1 : Qp).half st1)))
+    at next with [Hs Hpw HS Happ Hll Hrsp Htok Hcfgs Hst]
   · wp_if_destruct
     · wp_apply wp_getLastLog.1 r γ rc i _ _ $$ [$Hr $Hll] as %lx %ly ⟨%Hlxy, Hll⟩
       rename_i newEntries_ptr i_ptr gi_ptr
       ihave %Hentswf := ownSlice_wf _ _ _ $$ Hents
       wp_join (Q := fun v => iprop(
           (⌜v = executeVal⌝ ∗ ∃ ns : GoSlice, newEntries_ptr ↦ ns ∗ rtok tid ∗
-            ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst1 g ∗
+            ghostVar rc.dur.role (1 : Qp).half st1 ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst1 g ∗
             monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗
             ((⌜ns = slice.nil⌝ ∗ srvV rc { s with term := T } ∗
                ⌜matchedUpTo s.log prev ents ents.length⌝ ∗
@@ -748,6 +750,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 cfgFacts γ L' L'.length a T cfg' ccfg' cidx' li'))) ∨
           (⌜v = returnVal #()⌝ ∗ srvV rc { s with term := T } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
             stVS rc sst1 g ∗ monoNatAuthOwn rc.dur.applied (1 : Qp).half a ∗ rtok tid ∗
+            ghostVar rc.dur.role (1 : Qp).half st1 ∗
             r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg cli)))
         at next with [-Hll Hrsp]
       · irename : (gi_ptr ↦ (Perennial.zero_val w64 : w64) : IProp GF) => Hgi
@@ -798,7 +801,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
             wp_for_post
             q_exec
             iexists _
-            iframe newEntries Htok Hpw HS Happ
+            iframe newEntries Htok Hst Hpw HS Happ
             iright
             iexists sint.nat k, s.log, cfg, ccfg, cidx, cli
             iframe Hs Hcfgs Hcf0
@@ -896,11 +899,12 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 ihave Hwin := deleteRange_trunc_win γ rc i { s with term := T } prev pt ents lci (sint.nat k)
                   sst1 g hpre
                   iprop(ghostVar rc.dur.pw 1 (none : Option Pend) ∗
-                    srvV rc { s with term := T, log := s.log.take (prev + sint.nat k) } ∗ stVS rc sst1 g)
-                  $$ HI Hdur Hpw Hs HS [Hae]
+                    srvV rc { s with term := T, log := s.log.take (prev + sint.nat k) } ∗ stVS rc sst1 g ∗
+                    ghostVar rc.dur.role (1 : Qp).half st1)
+                  $$ HI Hdur Hpw Hs HS [Hae] Hst
                 · simp only [pendHyps]; iexact Hae
                 ihave Hwin2 := Hwin $$ []
-                · iintro Hpw Hs HS -; imodintro; iframe
+                · iintro Hst Hpw Hs HS -; imodintro; iframe
                 imod Hwin2 with ⟨HW, HAU⟩
                 have hmn : uint.nat lv.Index' = prev + 1 + sint.nat k := Hlvf.1
                 have hmx : uint.nat lx = ({ s with term := T } : SState).log.length := Hlxy.1
@@ -917,7 +921,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 iexists A
                 iframe Hown
                 iintro %hi' Hown
-                imod Hcl $$ %hi' Hown with ⟨Hpw, Hs, HS⟩
+                imod Hcl $$ %hi' Hown with ⟨Hpw, Hs, HS, Hst⟩
                 imodintro
                 wp_auto
                 wp_join iprop(∃ (cfg' ccfg' : Configuration) (cidx' li' : w64),
@@ -945,7 +949,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
                 wp_for_post
                 q_exec
                 iexists _
-                iframe newEntries Htok Hpw HS Happ
+                iframe newEntries Htok Hst Hpw HS Happ
                 iright
                 iexists sint.nat k, s.log.take (prev + sint.nat k), cfg', ccfg', cidx', li'
                 iframe Hs Hcfgs Hcf1
@@ -963,7 +967,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
         · -- every entry was already in the log
           q_exec
           iexists _
-          iframe newEntries Htok Hpw HS Happ
+          iframe newEntries Htok Hst Hpw HS Happ
           ileft
           iframe Hs Hcfgs
           isplitr
@@ -972,7 +976,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           have : sint.nat k = ents.length := by rw [← Hplen, Hentslen.1]; word
           rw [← this]; exact Hk.2.2
       rename_i v2
-      iintro (⟨%Hv2, %ns, newEntries, Htok, Hpw, HS, Happ, Hns⟩ | ⟨%Hv2, Hs, Hpw, HS, Happ, Htok, Hcfgs⟩)
+      iintro (⟨%Hv2, %ns, newEntries, Htok, Hst, Hpw, HS, Happ, Hns⟩ | ⟨%Hv2, Hs, Hpw, HS, Happ, Htok, Hst, Hcfgs⟩)
       rotate_left
       · subst Hv2
         wp_auto
@@ -1058,11 +1062,11 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
           ⟨HpL, HmL, Or.inl ⟨Hj, HL'⟩, hlcpre⟩ ⟨hlcn, hlcs⟩
           iprop(∃ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) ∗
             srvV rc { s with term := T, log := L' ++ ents.drop j, dur := d } ∗ stVS rc sst1 g' ∗
-            ⌜s.dur.1 ≤ d.1 ∧ uint.nat g' ≤ d.1⌝)
-          $$ HI Hdur Hpw Hs HS [Hae]
+            ⌜s.dur.1 ≤ d.1 ∧ uint.nat g' ≤ d.1⌝ ∗ ghostVar rc.dur.role (1 : Qp).half st1)
+          $$ HI Hdur Hpw Hs HS [Hae] Hst
       · simp only [pendHyps]; iexact Hae
       ihave Hwin2 := Hwin $$ []
-      · iintro %d Hpw Hs HS %hd -
+      · iintro Hst %d Hpw Hs HS %hd -
         imodintro; iexists d; iframe; ipureintro; exact ⟨hd.1, hd.2.1⟩
       imod Hwin2 with ⟨HW, HAU⟩
       rw [show prev + j + 1 = prev + 1 + j by omega]
@@ -1080,7 +1084,7 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       iexists A
       iframe Hown
       iintro Hown
-      imod Hcl $$ Hown with ⟨%d, Hpw, Hs, HS, %hd⟩
+      imod Hcl $$ Hown with ⟨%d, Hpw, Hs, HS, %hd, Hst⟩
       imodintro
       iintro -
       iapply wp_ncfupd _ _ rfl
@@ -1216,8 +1220,8 @@ theorem github_com.hashicorp.raft.Raft.appendEntries.wp_proof
       rw [this]; exact matched_zero _ _ _
   rename_i v3
   ihave #Hlciok := aeValid_lciOk γ T prev pt ents lci $$ Hae
-  iintro (⟨%Hv3, %L5, %d5, %g5, %cfg5, %ccfg5, %cidx5, %li5, Hs, Hpw, HS, Happ, %Hd5, Hll, Hrsp, Htok, Hcfgs, #Hcf5, %Hm5⟩ |
-    ⟨%Hv3, %L5, %d5, %g5, %cfg5, %ccfg5, %cidx5, %li5, Hs, Hpw, HS, Happ, %Hd5, Hll, Hrsp, Htok, Hcfgs, #Hcf5, %Hl5⟩)
+  iintro (⟨%Hv3, %L5, %d5, %g5, %cfg5, %ccfg5, %cidx5, %li5, Hs, Hpw, HS, Happ, %Hd5, Hll, Hrsp, Htok, Hcfgs, #Hcf5, %Hm5, Hst⟩ |
+    ⟨%Hv3, %L5, %d5, %g5, %cfg5, %ccfg5, %cidx5, %li5, Hs, Hpw, HS, Happ, %Hd5, Hll, Hrsp, Htok, Hcfgs, #Hcf5, %Hl5, Hst⟩)
   rotate_left
   · -- reading the store failed: respond (failure)
     subst Hv3

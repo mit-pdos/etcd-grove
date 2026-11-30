@@ -30,8 +30,8 @@ open github_com.hashicorp.raft proto gprot
 
 theorem github_com.hashicorp.raft.Raft.observe.wp_proof :
     github_com.hashicorp.raft.Raft.observe.spec (GF := GF) (hG := hG) := by
-  intro r γ rc i s d tid
-  wp_start as ⟨#His, Harg, Htok⟩
+  intro r γ rc i s d tid st0
+  wp_start as ⟨#His, Harg, Hro, Htok⟩
   ihave #Hl := isRaft_locks r γ rc i $$ His
   ihave #Hterm := isRaft_termCell r γ rc i $$ His
   unfold raftLocks rwLock
@@ -46,14 +46,14 @@ theorem github_com.hashicorp.raft.Raft.observe.wp_proof :
   wp_auto
   wp_func_lits
   wp_bind (App (App (Val (map.forRange _ _)) (Val _)) (Val _))
-  iapply wp_map_for_range (fun _ _ => iprop(obsArg γ i s d ∗ r_ptr ↦ r ∗ o_ptr ↦ d ∗
+  iapply wp_map_for_range (fun _ _ => iprop(obsArg γ i s d ∗ obsRole rc st0 d ∗ r_ptr ↦ r ∗ o_ptr ↦ d ∗
     ∃ v : Loc, or_ptr ↦ v)) _ go.uint64 _ m mv _ $$ Hmv
   iintro %keys %Hkeys
-  isplitl [Harg r o or]
+  isplitl [Harg Hro r o or]
   · iframe
   isplitr
   · imodintro
-    iintro %k %key %v %Hkv ⟨Harg, r, o, %v0, or⟩
+    iintro %k %key %v %Hkv ⟨Harg, Hro, r, o, %v0, or⟩
     ihave #Hov := (BigSepM.bigSepM_lookup Hkv.2) $$ Hobs
     unfold obsOk
     icases Hov with ⟨%fl, %id, #Hch, #Hbl, #Hf, #Hid, #Hfl⟩
@@ -66,9 +66,9 @@ theorem github_com.hashicorp.raft.Raft.observe.wp_proof :
       iframe
     · wp_bind (App (Val #fl) (Val #ob_ptr))
       iunfold filterOk at Hfl
-      iapply Hfl $$ %ob_ptr %s %d %_ Hterm Harg ob
+      iapply Hfl $$ %ob_ptr %s %st0 %d %_ Hterm Harg Hro ob
       inext
-      iintro %b Harg ob
+      iintro %b Harg Hro ob
       wp_auto
       cases b <;> wp_auto
       all_goals
@@ -77,7 +77,7 @@ theorem github_com.hashicorp.raft.Raft.observe.wp_proof :
         isplitr
         · ipureintro; rfl
         iframe
-  iintro ⟨Harg, -⟩ Hmv
+  iintro ⟨Harg, Hro, -⟩ Hmv
   wp_auto
   wp_apply (sync.RWMutex.wp_RUnlock _ (observersP γ rc i r)) $$ [$Hrl Hm Hmv] as Hown
   · inext; iunfold observersP; iexists m, mv; iframe; iframe #

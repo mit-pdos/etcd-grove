@@ -272,7 +272,7 @@ theorem mainOwnAt_intro' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : S
     (hcap : sint.Z γl.chanCap = 1 ∧ bs.length ≤ 1) :
     srvV rc s ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ stVS rc sst g ∗
       ghostVar rc.names.lastLog (1 : Qp).half (s.log.length, lastTerm s.log) ∗
-      ghostVar rc.names.state (1 : Qp).half st ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗
       (⌜st ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ (∃ m : Nat, pubOwn γ i s.term m ∗ ⌜m ≤ a⌝) ∗
         ccfgOwn γ i s.term (lastCfgIdx s.log) ∗
         ∃ n0 : Nat, len0Is γ s.term n0 ∗
@@ -439,8 +439,8 @@ theorem durView_halves (γ : GNames) (i : SID) (d : Nat) :
 open proto gprot in
 /-- The `state` cell holds one of the three states (the main goroutine's half agrees). -/
 theorem stateCell_val (r : Loc) (rc : RCtx GF) (st : w32) :
-    stateCell r rc ∗ ghostVar rc.names.state (1 : Qp).half st ⊢ |={⊤}=>
-      ghostVar rc.names.state (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
+    stateCell r rc ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢ |={⊤}=>
+      ghostVar rc.dur.role (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
   iintro ⟨#Hc, Hst⟩
   unfold stateCell
   iinv Hc with ⟨%st', Hpt, >Hg, >%Hv⟩ Hclose

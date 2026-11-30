@@ -344,8 +344,8 @@ end clauses
 
 /-- The main goroutine's half of the `state` ghost variable, out of `mainOwnAt`. -/
 theorem mainOwnAt_state' (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
-    mainOwnAt r γ rc i s st ⊢ ghostVar rc.names.state (1 : Qp).half st ∗
-      (ghostVar rc.names.state (1 : Qp).half st -∗ mainOwnAt r γ rc i s st) := by
+    mainOwnAt r γ rc i s st ⊢ ghostVar rc.dur.role (1 : Qp).half st ∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ mainOwnAt r γ rc i s st) := by
   unfold mainOwnAt
   iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, H4, H5, Hst, H7⟩
   iframe Hst
@@ -360,10 +360,10 @@ theorem mainOwnAt_split (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SS
     mainOwnAt r γ rc i s st ⊢ ∃ (cfg ccfg : Configuration) (cidx li : w64),
       r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li ∗
       cfgAtIs γ s.log (uint.nat li) cfg ∗ ⌜uint.nat li = lastCfgIdx s.log⌝ ∗
-      ghostVar rc.names.state (1 : Qp).half st ∗
+      ghostVar rc.dur.role (1 : Qp).half st ∗
       (∀ st' : w32, ⌜st' ≠ stLeader ∨ st' = st⌝ -∗
         r.[Raft, go!"configurations"] ↦ configurations.mk ccfg cidx cfg li -∗
-        ghostVar rc.names.state (1 : Qp).half st' -∗ mainOwnAt r γ rc i s st') := by
+        ghostVar rc.dur.role (1 : Qp).half st' -∗ mainOwnAt r γ rc i s st') := by
   unfold mainOwnAt
   iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, H1, H2, H3, H4, H5, Hst, Hl, Hp, Hv, H8, H9,
     H10, Hpd, Hcm, Hcc, Hc, #Hcfg, #Hccfg, %Hcf, #Hci, H13⟩

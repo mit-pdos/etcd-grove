@@ -560,7 +560,7 @@ def armPost (rc : RCtx GF) (X : SrvDur) : IProp GF :=
     (monoNatAuthOwn rc.dur.applied (1 : Qp).half 0 ∨ ⌜∃ d, X.dp = some d⌝) ∗
     monoNatAuthOwn rc.dur.comp (1 : Qp).half X.c ∗
     ghostVar rc.dur.pend (1 : Qp).half (none : Option (Nat × Nat × GoString)) ∗
-    ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+    (ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ∃ v : w32, ghostVar rc.dur.role 1 v) ∗
     dghostVar rc.dur.boot (DFrac.own (1 : Qp).half) (some (X.A, X.lat)))
 
 theorem rgN_gprotN : (↑gprotN : CoPset) ⊆ ⊤ \ ↑rgN := by

@@ -104,9 +104,9 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
   have hgt : (↑gprotN : CoPset) ⊆ ⊤ \ ↑termN := by unfold gprotN termN raftN; solve_ndisj
   have ht : uint.nat (W64 (s.term : Int) + W64 1) = s.term + 1 := by
     have := Hsf.2.2.2.2.2.1; word
-  wp_apply (wp_setCurrentTerm r γ rc i s sst g (W64 (s.term : Int) + W64 1) .elect) $$ [Hsrv Hpw HownS Hrc]
-    with ⟨Hsrv, Hpw, #Hlb, HownS, #Hcand, Hpub, Hcc1, Hcc2⟩
-  · iframe #; iframe Hsrv Hpw HownS
+  wp_apply (wp_setCurrentTerm r γ rc i s sst g (W64 (s.term : Int) + W64 1) .elect) $$ [Hsrv Hpw HownS Hrc Hst]
+    with ⟨Hsrv, Hpw, Hst, #Hlb, HownS, #Hcand, Hpub, Hcc1, Hcc2⟩
+  · iframe #; iframe Hsrv Hpw HownS Hst
     isplitl [Hrc]
     · simp only [tpRes]; iexact Hrc
     · ipureintro; right; exact ⟨rfl, ht⟩
@@ -150,13 +150,14 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
       "Hauth" ∷ ghostMapAuth γv 1 M ∗
       "%HM" ∷ ⌜∀ j, (M.lookup j).isSome ↔ j ∈ srvVoters (ss.take k)⌝ ∗
       "Hsrv" ∷ srvV rc s2 ∗ "Hpw" ∷ ghostVar rc.dur.pw 1 (none : Option Pend) ∗ "HownS" ∷ stVS rc sst2 g ∗
+      "Hst" ∷ ghostVar rc.dur.role (1 : Qp).half stCandidate ∗
       "%Hself" ∷ ⌜(i ∈ srvVoters (ss.take k) ∧
           s2 = { s with term := s.term + 1, vterm := s.term + 1, vcand := i } ∧
           voteMatches sst2 { s with term := s.term + 1, vterm := s.term + 1, vcand := i }) ∨
         (i ∉ srvVoters (ss.take k) ∧ s2 = { s with term := s.term + 1 } ∧
           sst2 = StableAbs.mk (sst.ints.insert (go!"CurrentTerm" : List w8)
             (W64 (s.term : Int) + W64 1)) sst.bytes)⌝ ∗
-      "Htok" ∷ rtok tid : IProp GF) $$ [i server Hauth Hsrv Hpw HownS Htok]
+      "Htok" ∷ rtok tid : IProp GF) $$ [i server Hauth Hsrv Hpw HownS Hst Htok]
   · iexists 0, ∅, _, _, _
     iframe
     ipureintro
@@ -208,7 +209,7 @@ theorem github_com.hashicorp.raft.Raft.electSelf.wp_proof
       wp_auto
       wp_apply (wp_persistVote r γ rc sv.ID' { s with term := s.term + 1 } _ g (W64 (s.term : Int) + W64 1)
           h.Addr' sv.ID' s.log.length (lastTerm s.log))
-        $$ [Hsrv Hpw HownS] with ⟨Hsrv, Hpw, #Hvote, HownS⟩
+        $$ [Hsrv Hpw HownS Hst] with ⟨Hsrv, Hpw, #Hvote, Hst, HownS⟩
       · iframe; iframe #
         ipureintro; exact ⟨ht, by simp only; have := Hsf.2.2.2.1; omega, upToDate_refl s.log⟩
       wp_apply (wp_getRPCHeader r γ rc sv.ID') as %h2 #Hh2

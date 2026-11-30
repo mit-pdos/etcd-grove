@@ -1495,34 +1495,42 @@ theorem logOk_fstore (fx : Bool) (A : LogAbs) (L ents : RLog) (lo prev j k : Nat
 
 /-- (R2) **Lending a window**: the pending-write record set to `p` (half lent), a quarter of each
 view lent. -/
-theorem winRes_make (s : SState) (p : Pend) (D : StableAbs) (g : w64)
+theorem winRes_make (s : SState) (p : Pend) (D : StableAbs) (g : w64) (st : w32)
     (h : pendPre γ i s p ∧ winPure s D g p) (hp0 : pendDp p = none) :
-    ghostVar rc.dur.pw 1 (none : Option Pend) ∗ srvV rc s ∗ stVS rc D g ∗ pendHyps γ i s p ⊢
+    ghostVar rc.dur.pw 1 (none : Option Pend) ∗ srvV rc s ∗ stVS rc D g ∗ pendHyps γ i s p ∗
+      ghostVar rc.dur.role (1 : Qp).half st ⊢
       |==> (winRes γ rc i s p ∗ ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVq rc s ∗
-        stVq rc D g) := by
-  iintro ⟨Hpw, Hv, Hst, Hh⟩
+        stVq rc D g ∗ roleW rc st) := by
+  iintro ⟨Hpw, Hv, Hst, Hh, Hro⟩
   ihave Hpw := ghostVar_update (some p) rc.dur.pw (none : Option Pend) $$ Hpw
   imod Hpw
   ihave ⟨Hpw1, Hpw2⟩ := (ghostVar_split_half rc.dur.pw 1 (some p)).1 $$ Hpw
   unfold srvV stVS
   ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half rc.dur.sv (1 : Qp).half _).1 $$ Hv
   ihave ⟨Hs1, Hs2⟩ := (ghostVar_split_half rc.dur.st (1 : Qp).half _).1 $$ Hst
+  ihave ⟨Hro1, Hro2⟩ := (ghostVar_split_half rc.dur.role (1 : Qp).half st).1 $$ Hro
   imodintro
-  unfold winRes srvVq srvVPq stVq
+  unfold winRes srvVq srvVPq stVq winRole roleW
   rw [hp0]
-  iframe Hpw2 Hv2 Hs2
+  iframe Hpw2 Hv2 Hs2 Hro2
   iframe
-  ipureintro; exact ⟨h.2, h.1⟩
+  isplitr
+  · ipureintro; exact h.2
+  first
+  | (ipureintro; exact h.1)
+  | (isplitr
+     · ipureintro; exact h.1
+     ileft; iexists st; iexact Hro1)
 
 /-- (R2) **A window given back**: its state and step are the lender's (the kept halves agree), and
 the lender's views and record are whole again. -/
-theorem winRes_back (s s' : SState) (p p' : Pend) (D : StableAbs) (g : w64) (hp0 : pendDp p = none) :
-    winRes γ rc i s' p' ∗ ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVq rc s ∗ stVq rc D g ⊢
+theorem winRes_back (s s' : SState) (p p' : Pend) (D : StableAbs) (g : w64) (st : w32) (hp0 : pendDp p = none) :
+    winRes γ rc i s' p' ∗ ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVq rc s ∗ stVq rc D g ∗ roleW rc st ⊢
       ⌜s' = s ∧ p' = p⌝ ∗ ghostVar rc.dur.pw 1 (some p) ∗ srvV rc s ∗ stVS rc D g ∗
-        pendHyps γ i s p ∗ ⌜pendPre γ i s p ∧ winPure s D g p⌝ := by
-  iintro ⟨HW, Hpw, Hq, Hsq⟩
-  unfold winRes srvVq srvVPq stVq
-  icases HW with ⟨Hpw', Hq', ⟨%D', %g', Hs', %hw⟩, Hh, %hp⟩
+        pendHyps γ i s p ∗ ⌜pendPre γ i s p ∧ winPure s D g p⌝ ∗ ghostVar rc.dur.role (1 : Qp).half st := by
+  iintro ⟨HW, Hpw, Hq, Hsq, Hro⟩
+  unfold winRes srvVq srvVPq stVq winRole roleW
+  icases HW with ⟨Hpw', Hq', ⟨%D', %g', Hs', %hw⟩, Hh, %hp, Hro'⟩
   icombine Hpw' Hpw gives %h1
   icombine Hq' Hq gives %h2
   icombine Hs' Hsq gives %h3
@@ -1541,13 +1549,21 @@ theorem winRes_back (s s' : SState) (p p' : Pend) (D : StableAbs) (g : w64) (hp0
   · iframe
   ihave Hst := (ghostVar_split_half rc.dur.st (1 : Qp).half _).2 $$ [Hs' Hsq]
   · iframe
+  icases Hro' with (⟨%st', Hro'⟩ | %hd)
+  rotate_left
+  · obtain ⟨d, hd⟩ := hd; subst hd; simp [pendDp] at hp0
+  icombine Hro' Hro gives %h4
+  have e4 := h4.2
+  subst e4
+  ihave Hro := (ghostVar_split_half rc.dur.role (1 : Qp).half _).2 $$ [Hro' Hro]
+  · iframe
   iframe
   ipureintro
   exact ⟨⟨rfl, rfl⟩, hp, hw⟩
 
 /-- (R2) `winRes_make` from a pending-phase view (the install's discard: `srvVP s none (some d)`). -/
 theorem winRes_makeP (s : SState) (p : Pend) (D : StableAbs) (g : w64)
-    (h : pendPre γ i s p ∧ winPure s D g p) :
+    (h : pendPre γ i s p ∧ winPure s D g p) (hd : ∃ d, p = .discard d) :
     ghostVar rc.dur.pw 1 (none : Option Pend) ∗ srvVP rc s none (pendDp p) ∗ stVS rc D g ∗ pendHyps γ i s p ⊢
       |==> (winRes γ rc i s p ∗ ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVPq rc s none (pendDp p) ∗
         stVq rc D g) := by
@@ -1559,10 +1575,14 @@ theorem winRes_makeP (s : SState) (p : Pend) (D : StableAbs) (g : w64)
   ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half rc.dur.sv (1 : Qp).half _).1 $$ Hv
   ihave ⟨Hs1, Hs2⟩ := (ghostVar_split_half rc.dur.st (1 : Qp).half _).1 $$ Hst
   imodintro
-  unfold winRes srvVPq stVq
+  unfold winRes srvVPq stVq winRole
   iframe Hpw2 Hv2 Hs2
   iframe
-  ipureintro; exact ⟨h.2, h.1⟩
+  isplitr
+  · ipureintro; exact h.2
+  isplitr
+  · ipureintro; exact h.1
+  iright; ipureintro; exact hd
 
 theorem winRes_backP (s s' : SState) (p p' : Pend) (D : StableAbs) (g : w64) :
     winRes γ rc i s' p' ∗ ghostVar rc.dur.pw (1 : Qp).half (some p) ∗ srvVPq rc s none (pendDp p) ∗
@@ -1571,7 +1591,7 @@ theorem winRes_backP (s s' : SState) (p p' : Pend) (D : StableAbs) (g : w64) :
         pendHyps γ i s p ∗ ⌜pendPre γ i s p ∧ winPure s D g p⌝ := by
   iintro ⟨HW, Hpw, Hq, Hsq⟩
   unfold winRes srvVPq stVq
-  icases HW with ⟨Hpw', Hq', ⟨%D', %g', Hs', %hw⟩, Hh, %hp⟩
+  icases HW with ⟨Hpw', Hq', ⟨%D', %g', Hs', %hw⟩, Hh, %hp, -⟩
   icombine Hpw' Hpw gives %h1
   icombine Hs' Hsq gives %h3
   have e1 := h1.2
@@ -1605,16 +1625,17 @@ section commits
 
 /-- (R2) **The leader's appends** (no-ops, barriers, commands) at `StoreLogs`' commit
 (`leaderAppendCmd_upd`), at `first = |s.log| + 1`, the staged index durable. -/
-theorem storeLogs_app_win (s : SState) (es : RLog) (D : StableAbs) (g : w64)
+theorem storeLogs_app_win {st : w32} (s : SState) (es : RLog) (D : StableAbs) (g : w64)
     (hpre : pendPre γ i s (.app es)) (hg : uint.nat g ≤ s.dur.1) (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗ pendHyps γ i s (.app es) -∗
-      (ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ es } -∗ stVS rc D g -∗
+      ghostVar rc.dur.role (1 : Qp).half st -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ es } -∗ stVS rc D g -∗
         ([∗list] k ↦ e ∈ es, llogIdx γ s.term (s.log.length + 1 + k) e) ={⊤ \ ↑storeN}=∗ Ψ) -∗
       |==> (logWin γ rc i (.store (s.log.length + 1) es) ∗
       (logWin γ rc i (.store (s.log.length + 1) es) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs,
         rc.ownL A ∗ (rc.ownL (A.store (s.log.length + 1) es) ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
-  iintro #HI #Hd Hpw Hv Hst Hh Hk
-  imod (winRes_make γ rc i s (.app es) D g ⟨hpre, hg⟩ rfl) $$ [Hpw Hv Hst Hh] with ⟨HW, Hpw, Hq, Hsq⟩
+  iintro #HI #Hd Hpw Hv Hst Hh Hro Hk
+  imod (winRes_make γ rc i s (.app es) D g st ⟨hpre, hg⟩ rfl) $$ [Hpw Hv Hst Hh Hro] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe
   imodintro
   isplitl [HW]
@@ -1626,8 +1647,9 @@ theorem storeLogs_app_win (s : SState) (es : RLog) (D : StableAbs) (g : w64)
   icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn, %mx, %hop, -⟩)
   rotate_left
   · cases hop
-  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -⟩ := winRes_back γ rc i s s' (.app es) p' D g rfl $$ [HW Hpw Hq Hsq]
+  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, Hro⟩ := winRes_back γ rc i s s' (.app es) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
+  ihave Hk := Hk $$ Hro
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.app es)) $$ Hpw
   iapply (logWrite_au_lo γ rc i (fun A => A.store (s'.log.length + 1) es)
@@ -1678,17 +1700,18 @@ theorem storeLogs_app_win (s : SState) (es : RLog) (D : StableAbs) (g : w64)
   iexact HΨ
 
 /-- (R2) **The leader's configuration entry** at `StoreLogs`' commit (`leaderAppendCfg_upd`). -/
-theorem storeLogs_cfg_win (s : SState) (e : Entry) (k p : Nat) (D : StableAbs) (g : w64)
+theorem storeLogs_cfg_win {st : w32} (s : SState) (e : Entry) (k p : Nat) (D : StableAbs) (g : w64)
     (hpre : pendPre γ i s (.cfg e k p)) (hg : uint.nat g ≤ s.dur.1) (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗ pendHyps γ i s (.cfg e k p) -∗
-      (ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ [e] } -∗ stVS rc D g -∗
+      ghostVar rc.dur.role (1 : Qp).half st -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ [e] } -∗ stVS rc D g -∗
         ccfgOwn γ i s.term (lastCfgIdx s.log) -∗
         llogIdx γ s.term (s.log.length + 1) e ={⊤ \ ↑storeN}=∗ Ψ) -∗
       |==> (logWin γ rc i (.store (s.log.length + 1) [e]) ∗
       (logWin γ rc i (.store (s.log.length + 1) [e]) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs,
         rc.ownL A ∗ (rc.ownL (A.store (s.log.length + 1) [e]) ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
-  iintro #HI #Hd Hpw Hv Hst Hh Hk
-  imod (winRes_make γ rc i s (.cfg e k p) D g ⟨hpre, hg⟩ rfl) $$ [Hpw Hv Hst Hh] with ⟨HW, Hpw, Hq, Hsq⟩
+  iintro #HI #Hd Hpw Hv Hst Hh Hro Hk
+  imod (winRes_make γ rc i s (.cfg e k p) D g st ⟨hpre, hg⟩ rfl) $$ [Hpw Hv Hst Hh Hro] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe
   imodintro
   isplitl [HW]
@@ -1700,8 +1723,9 @@ theorem storeLogs_cfg_win (s : SState) (e : Entry) (k p : Nat) (D : StableAbs) (
   icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn, %mx, %hop, -⟩)
   rotate_left
   · cases hop
-  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -⟩ := winRes_back γ rc i s s' (.cfg e k p) p' D g rfl $$ [HW Hpw Hq Hsq]
+  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, Hro⟩ := winRes_back γ rc i s s' (.cfg e k p) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
+  ihave Hk := Hk $$ Hro
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.cfg e k p)) $$ Hpw
   iapply (logWrite_au_lo γ rc i (fun A => A.store (s'.log.length + 1) [e])
@@ -1755,7 +1779,7 @@ theorem storeLogs_cfg_win (s : SState) (e : Entry) (k p : Nat) (D : StableAbs) (
 /-- (R2) **The follower's append** at `StoreLogs`' commit (`followerStore_upd`), then, with
 `lc = some v`, the commit learnt with it (`learnCommitFollower` of `min lci v`, so that the written
 staged index `g ≤ min lci v` is durable). -/
-theorem storeLogs_fstore_win_k (s : SState) (prev pt : Nat) (ents : RLog) (lci j k : Nat)
+theorem storeLogs_fstore_win_k {st : w32} (s : SState) (prev pt : Nat) (ents : RLog) (lci j k : Nat)
     (lc : Option Nat) (D : StableAbs) (g : w64)
     (hpre : pendPre γ i s (.fstore prev pt ents lci j lc))
     (hk : k = j)
@@ -1763,15 +1787,16 @@ theorem storeLogs_fstore_win_k (s : SState) (prev pt : Nat) (ents : RLog) (lci j
     (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗
       pendHyps γ i s (.fstore prev pt ents lci j lc) -∗
-      (∀ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ ents.drop j, dur := d } -∗ stVS rc D g -∗
+      ghostVar rc.dur.role (1 : Qp).half st -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ ∀ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ ents.drop j, dur := d } -∗ stVS rc D g -∗
         ⌜s.dur.1 ≤ d.1 ∧ uint.nat g ≤ d.1 ∧
           (∀ v, lc = some v → d.1 = Max.max s.dur.1 (Min.min lci v)) ∧ (lc = none → d = s.dur)⌝ -∗
         (∀ v, ⌜lc = some v⌝ -∗ durLb γ i (Min.min lci v)) ={⊤ \ ↑storeN}=∗ Ψ) -∗
       |==> (logWin γ rc i (.store (prev + k + 1) (ents.drop k)) ∗
       (logWin γ rc i (.store (prev + k + 1) (ents.drop k)) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs,
         rc.ownL A ∗ (rc.ownL (A.store (prev + k + 1) (ents.drop k)) ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
-  iintro #HI #Hd Hpw Hv Hst Hh Hk
-  imod (winRes_make γ rc i s (.fstore prev pt ents lci j lc) D g ⟨hpre, hg⟩ rfl) $$ [Hpw Hv Hst Hh] with ⟨HW, Hpw, Hq, Hsq⟩
+  iintro #HI #Hd Hpw Hv Hst Hh Hro Hk
+  imod (winRes_make γ rc i s (.fstore prev pt ents lci j lc) D g st ⟨hpre, hg⟩ rfl) $$ [Hpw Hv Hst Hh Hro] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iframe
   imodintro
   isplitl [HW]
@@ -1783,8 +1808,9 @@ theorem storeLogs_fstore_win_k (s : SState) (prev pt : Nat) (ents : RLog) (lci j
   icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn, %mx, %hop, -⟩)
   rotate_left
   · cases hop
-  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -⟩ := winRes_back γ rc i s s' (.fstore prev pt ents lci j lc) p' D g rfl $$ [HW Hpw Hq Hsq]
+  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, Hro⟩ := winRes_back γ rc i s s' (.fstore prev pt ents lci j lc) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
+  ihave Hk := Hk $$ Hro
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.fstore prev pt ents lci j lc)) $$ Hpw
   iapply (logWrite_au_lo γ rc i (fun A => A.store (prev + k + 1) (ents.drop k))
@@ -1890,14 +1916,15 @@ theorem storeLogs_fstore_win_k (s : SState) (prev pt : Nat) (ents : RLog) (lci j
     iexact HΨ
 
 /-- (R2) `storeLogs_fstore_win_k` at `k = j` (no overlap). -/
-theorem storeLogs_fstore_win (s : SState) (prev pt : Nat) (ents : RLog) (lci j : Nat)
+theorem storeLogs_fstore_win {st : w32} (s : SState) (prev pt : Nat) (ents : RLog) (lci j : Nat)
     (lc : Option Nat) (D : StableAbs) (g : w64)
     (hpre : pendPre γ i s (.fstore prev pt ents lci j lc))
     (hg : (lc = none → uint.nat g ≤ s.dur.1) ∧ (∀ v, lc = some v → uint.nat g ≤ Min.min lci v))
     (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗
       pendHyps γ i s (.fstore prev pt ents lci j lc) -∗
-      (∀ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ ents.drop j, dur := d } -∗ stVS rc D g -∗
+      ghostVar rc.dur.role (1 : Qp).half st -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ ∀ d : Nat × Nat, ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log ++ ents.drop j, dur := d } -∗ stVS rc D g -∗
         ⌜s.dur.1 ≤ d.1 ∧ uint.nat g ≤ d.1 ∧
           (∀ v, lc = some v → d.1 = Max.max s.dur.1 (Min.min lci v)) ∧ (lc = none → d = s.dur)⌝ -∗
         (∀ v, ⌜lc = some v⌝ -∗ durLb γ i (Min.min lci v)) ={⊤ \ ↑storeN}=∗ Ψ) -∗
@@ -1908,20 +1935,21 @@ theorem storeLogs_fstore_win (s : SState) (prev pt : Nat) (ents : RLog) (lci j :
 
 /-- (R2) **The follower's truncation** at `DeleteRange(prev + 1 + j, |s.log|)`'s commit
 (`truncate_upd`). -/
-theorem deleteRange_trunc_win (s : SState) (prev pt : Nat) (ents : RLog) (lci j : Nat)
+theorem deleteRange_trunc_win {st : w32} (s : SState) (prev pt : Nat) (ents : RLog) (lci j : Nat)
     (D : StableAbs) (g : w64) (hpre : pendPre γ i s (.trunc prev pt ents lci j)) (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗
       pendHyps γ i s (.trunc prev pt ents lci j) -∗
-      (ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log.take (prev + j) } -∗
+      ghostVar rc.dur.role (1 : Qp).half st -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with log := s.log.take (prev + j) } -∗
         stVS rc D g -∗ ⌜s.dur.1 < prev + 1 + j⌝ ={⊤ \ ↑storeN}=∗ Ψ) -∗
       |==> (logWin γ rc i (.del true (prev + 1 + j) s.log.length) ∗
       (logWin γ rc i (.del true (prev + 1 + j) s.log.length) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs,
         rc.ownL A ∗ (∀ hi' : w64, rc.ownL (A.delete (prev + 1 + j) s.log.length hi')
           ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
-  iintro #HI #Hd Hpw Hv Hst Hh Hk
+  iintro #HI #Hd Hpw Hv Hst Hh Hro Hk
   iunfold pendHyps at Hh
   icases Hh with #Hh
-  imod (winRes_make γ rc i s (.trunc prev pt ents lci j) D g ⟨hpre, trivial⟩ rfl) $$ [Hpw Hv Hst] with ⟨HW, Hpw, Hq, Hsq⟩
+  imod (winRes_make γ rc i s (.trunc prev pt ents lci j) D g st ⟨hpre, trivial⟩ rfl) $$ [Hpw Hv Hst Hro] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe; iexact Hh
   imodintro
   isplitl [HW]
@@ -1933,8 +1961,9 @@ theorem deleteRange_trunc_win (s : SState) (prev pt : Nat) (ents : RLog) (lci j 
   icases HW with (⟨%s', %p', %hok, -, HW⟩ | ⟨%mn, %mx, %hop, -, -, #Hlb, -⟩)
   rotate_left
   · cases hop
-  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -⟩ := winRes_back γ rc i s s' (.trunc prev pt ents lci j) p' D g rfl $$ [HW Hpw Hq Hsq]
+  ihave ⟨%heq, Hpw, Hv, Hst, Hh, -, Hro⟩ := winRes_back γ rc i s s' (.trunc prev pt ents lci j) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
+  ihave Hk := Hk $$ Hro
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.trunc prev pt ents lci j)) $$ Hpw
   iapply (logDelete_au γ rc i (prev + 1 + j) s'.log.length
@@ -2003,7 +2032,7 @@ theorem deleteRange_discard_win (s : SState) (d : DiscPend) (D : StableAbs) (g :
       (logWin γ rc i (.del true 1 mx) -∗ |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ A : LogAbs,
         rc.ownL A ∗ (∀ hi' : w64, rc.ownL (A.delete 1 mx hi') ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
   iintro #HI #Hd Hpw Hv Hst Hh Hpe Hcm #Hll #Happ Hk
-  imod (winRes_makeP γ rc i s (.discard d) D g ⟨hpre, trivial⟩) $$ [Hpw Hv Hst Hh] with ⟨HW, Hpw, Hq, Hsq⟩
+  imod (winRes_makeP γ rc i s (.discard d) D g ⟨hpre, trivial⟩ ⟨d, rfl⟩) $$ [Hpw Hv Hst Hh] with ⟨HW, Hpw, Hq, Hsq⟩
   · iframe
   imodintro
   isplitl [HW]
@@ -2121,11 +2150,12 @@ theorem deleteRange_discard_win (s : SState) (d : DiscPend) (D : StableAbs) (g :
 /-- (R2) **`SetUint64(CurrentTerm, t)`'s commit** (`setCurrentTerm`): no model step; the term step
 recorded pending (`tp`, its `tpRes` moved into the crash state), fired at the atomic store
 (`setTerm_R`/`electTerm_R`). `tv` the written value: `t` (`.set t`) or `s.term + 1` (`.elect`). -/
-theorem setUint64_term_win (s : SState) (tp : TermPend) (tv : Nat) (D : StableAbs) (g : w64)
+theorem setUint64_term_win {st : w32} (s : SState) (tp : TermPend) (tv : Nat) (D : StableAbs) (g : w64)
     (ht : (tp = .set tv ∧ s.term ≤ tv) ∨ (tp = .elect ∧ tv = s.term + 1)) (h64 : tv < 2 ^ 64)
     (Ψ : IProp GF) :
     srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗ tpRes γ (some tp) -∗
-      (ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvVP rc s (some tp) none -∗
+      ghostVar rc.dur.role (1 : Qp).half st -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvVP rc s (some tp) none -∗
         stVS rc { D with ints := D.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) } g
           ={⊤ \ ↑storeN}=∗ Ψ) -∗
       |==> (stWin γ rc i (.setU (go!"CurrentTerm" : List w8) (W64 tv)) ∗
@@ -2133,12 +2163,12 @@ theorem setUint64_term_win (s : SState) (tp : TermPend) (tv : Nat) (D : StableAb
         |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ D0 : StableAbs, rc.ownS D0 ∗
           (rc.ownS { D0 with ints := D0.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) }
             ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
-  iintro #Hd Hpw Hv Hst Htp Hk
+  iintro #Hd Hpw Hv Hst Htp Hro Hk
   have hpre : pendPre γ i s (.term tp) := by
     rcases ht with ⟨rfl, h⟩ | ⟨rfl, _⟩
     · exact h
     · trivial
-  imod (winRes_make γ rc i s (.term tp) D g ⟨hpre, trivial⟩ rfl) $$ [Hpw Hv Hst Htp] with ⟨HW, Hpw, Hq, Hsq⟩
+  imod (winRes_make γ rc i s (.term tp) D g st ⟨hpre, trivial⟩ rfl) $$ [Hpw Hv Hst Htp Hro] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe
   imodintro
   isplitl [HW]
@@ -2151,8 +2181,9 @@ theorem setUint64_term_win (s : SState) (tp : TermPend) (tv : Nat) (D : StableAb
   · cases hop.1
   · icombine Hpw3 Hpw gives %h
     exact absurd h.2 (by simp)
-  ihave ⟨%heq, Hpw, Hv, Hst, Htp, -⟩ := winRes_back γ rc i s s' (.term tp) p' D g rfl $$ [HW Hpw Hq Hsq]
+  ihave ⟨%heq, Hpw, Hv, Hst, Htp, -, Hro⟩ := winRes_back γ rc i s s' (.term tp) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
+  ihave Hk := Hk $$ Hro
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.term tp)) $$ Hpw
   iapply (stableWrite_au γ rc i (fun D0 => { D0 with ints := D0.ints.insert (go!"CurrentTerm" : List w8) (W64 tv) })
@@ -2208,24 +2239,28 @@ theorem setUint64_term_win (s : SState) (tp : TermPend) (tv : Nat) (D : StableAb
 
 /-- (R2) **`Set(LastVoteCand, c)`'s commit** (`persistVote`'s first write, after fix 3): no step
 (`voteMatches` holds by `s.vterm < s.term`); the window is `stWin`'s right disjunct. -/
-theorem set_voteCand_win (s : SState) (D : StableAbs) (g : w64) (c : List w8)
+theorem set_voteCand_win {st : w32} (s : SState) (D : StableAbs) (g : w64) (c : List w8)
     (hv : s.vterm < s.term) (Ψ : IProp GF) :
-    srvDurInv γ rc i -∗ srvV rc s -∗ stVS rc D g -∗
-      (srvV rc s -∗ stVS rc { D with bytes := D.bytes.insert (go!"LastVoteCand" : List w8) c } g
+    srvDurInv γ rc i -∗ srvV rc s -∗ stVS rc D g -∗ ghostVar rc.dur.role (1 : Qp).half st -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ srvV rc s -∗ stVS rc { D with bytes := D.bytes.insert (go!"LastVoteCand" : List w8) c } g
         ={⊤ \ ↑storeN}=∗ Ψ) -∗
       stWin γ rc i (.set (go!"LastVoteCand" : List w8) c) ∗
       (stWin γ rc i (.set (go!"LastVoteCand" : List w8) c) -∗
         |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ D0 : StableAbs, rc.ownS D0 ∗
           (rc.ownS { D0 with bytes := D0.bytes.insert (go!"LastVoteCand" : List w8) c }
             ={∅, ⊤ \ ↑storeN}=∗ Ψ)) := by
-  iintro #Hd Hv Hst Hk
+  iintro #Hd Hv Hst Hro Hk
   unfold srvV
   ihave ⟨Hv1, Hv2⟩ := (ghostVar_split_half rc.dur.sv (1 : Qp).half _).1 $$ Hv
-  isplitl [Hv2]
-  · iunfold stWin; iright; ileft; iexists c, s; unfold srvVq; iframe Hv2; ipureintro; exact ⟨rfl, hv⟩
+  ihave ⟨Hro1, Hro2⟩ := (ghostVar_split_half rc.dur.role (1 : Qp).half st).1 $$ Hro
+  isplitl [Hv2 Hro2]
+  · iunfold stWin; iright; ileft; iexists c, s; unfold srvVq roleW; iframe Hv2
+    isplitr
+    · ipureintro; exact ⟨rfl, hv⟩
+    iexists st; iexact Hro2
   iintro HW
   iunfold stWin at HW
-  icases HW with (⟨%s', %p', %hok, -⟩ | ⟨%vb, %s', %hop, Hv2⟩ | ⟨%kb, %v, %D', %g', %hop, -⟩)
+  icases HW with (⟨%s', %p', %hok, -⟩ | ⟨%vb, %s', %hop, Hv2, %st', Hro2⟩ | ⟨%kb, %v, %D', %g', %hop, -⟩)
   · exfalso
     rcases p' with _ | _ | _ | _ | _ | _ | (_ | _) <;> simp [pendStOk] at hok
   rotate_left
@@ -2239,6 +2274,13 @@ theorem set_voteCand_win (s : SState) (D : StableAbs) (g : w64) (c : List w8)
   · iframe
   ihave Hv : srvV rc s $$ [Hv]
   · unfold srvV; iexact Hv
+  unfold roleW
+  icombine Hro1 Hro2 gives %h4
+  have e4 := h4.2
+  subst e4
+  ihave Hro := (ghostVar_split_half rc.dur.role (1 : Qp).half _).2 $$ [Hro1 Hro2]
+  · iframe
+  ihave Hk := Hk $$ Hro
   iapply (stableWrite_au γ rc i (fun D0 => { D0 with bytes := D0.bytes.insert (go!"LastVoteCand" : List w8) c })
     iprop(srvV rc s ∗ stVS rc D g ∗
       (srvV rc s -∗ stVS rc { D with bytes := D.bytes.insert (go!"LastVoteCand" : List w8) c } g ={⊤ \ ↑storeN}=∗ Ψ)) Ψ)
@@ -2282,11 +2324,12 @@ theorem set_voteCand_win (s : SState) (D : StableAbs) (g : w64) (c : List w8)
 
 /-- (R2) **`SetUint64(LastVoteTerm, s.term)`'s commit** (`persistVote`'s second write): the vote
 (`grantVote_upd`), `LastVoteCand = c` already stored. -/
-theorem setUint64_vote_win (s : SState) (c : SID) (li lt : Nat) (D : StableAbs) (g : w64)
+theorem setUint64_vote_win {st : w32} (s : SState) (c : SID) (li lt : Nat) (D : StableAbs) (g : w64)
     (hpre : pendPre γ i s (.vote c li lt))
     (hc : D.bytes.lookup (go!"LastVoteCand" : List w8) = some c) (Ψ : IProp GF) :
     Inv γ -∗ srvDurInv γ rc i -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc s -∗ stVS rc D g -∗ candIs γ c s.term li lt -∗
-      (ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with vterm := s.term, vcand := c } -∗
+      ghostVar rc.dur.role (1 : Qp).half st -∗
+      (ghostVar rc.dur.role (1 : Qp).half st -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗ srvV rc { s with vterm := s.term, vcand := c } -∗
         stVS rc { D with ints := D.ints.insert (go!"LastVoteTerm" : List w8) (W64 s.term) } g -∗
         voteIs γ i s.term c ={⊤ \ ↑storeN}=∗ Ψ) -∗
       |==> (stWin γ rc i (.setU (go!"LastVoteTerm" : List w8) (W64 s.term)) ∗
@@ -2294,8 +2337,8 @@ theorem setUint64_vote_win (s : SState) (c : SID) (li lt : Nat) (D : StableAbs) 
         |NC={⊤ \ ↑storeN, ∅}=> ▷ ∃ D0 : StableAbs, rc.ownS D0 ∗
           (rc.ownS { D0 with ints := D0.ints.insert (go!"LastVoteTerm" : List w8) (W64 s.term) }
             ={∅, ⊤ \ ↑storeN}=∗ Ψ))) := by
-  iintro #HI #Hd Hpw Hv Hst Hcand Hk
-  imod (winRes_make γ rc i s (.vote c li lt) D g ⟨hpre, hc⟩ rfl) $$ [Hpw Hv Hst Hcand] with ⟨HW, Hpw, Hq, Hsq⟩
+  iintro #HI #Hd Hpw Hv Hst Hcand Hro Hk
+  imod (winRes_make γ rc i s (.vote c li lt) D g st ⟨hpre, hc⟩ rfl) $$ [Hpw Hv Hst Hcand Hro] with ⟨HW, Hpw, Hq, Hsq, Hrq⟩
   · iunfold pendHyps; iframe
   imodintro
   isplitl [HW]
@@ -2307,8 +2350,9 @@ theorem setUint64_vote_win (s : SState) (c : SID) (li lt : Nat) (D : StableAbs) 
   · cases hop.1
   · icombine Hpw3 Hpw gives %h
     exact absurd h.2 (by simp)
-  ihave ⟨%heq, Hpw, Hv, Hst, Hcand, -⟩ := winRes_back γ rc i s s' (.vote c li lt) p' D g rfl $$ [HW Hpw Hq Hsq]
+  ihave ⟨%heq, Hpw, Hv, Hst, Hcand, -, Hro⟩ := winRes_back γ rc i s s' (.vote c li lt) p' D g st rfl $$ [HW Hpw Hq Hsq Hrq]
   · iframe
+  ihave Hk := Hk $$ Hro
   obtain ⟨rfl, rfl⟩ := heq
   ihave Hpw := ghostVar_update (none : Option Pend) rc.dur.pw (some (Pend.vote c li lt)) $$ Hpw
   iapply (stableWrite_au γ rc i (fun D0 => { D0 with ints := D0.ints.insert (go!"LastVoteTerm" : List w8) (W64 s'.term) })
@@ -2412,7 +2456,7 @@ theorem dead_fire {E : CoPset} (hE : ↑gprotN ⊆ E)
   unfold srvDead
   iintro ⟨#HI, ⟨Hc, Hsv, Hst, -⟩, HW⟩
   iunfold winRes at HW
-  icases HW with ⟨-, Hq, ⟨%D0, %g0, Hsq, %hwp⟩, Hh, %hpre⟩
+  icases HW with ⟨-, Hq, ⟨%D0, %g0, Hsq, %hwp⟩, Hh, %hpre, -⟩
   unfold srvVPq stVq
   icombine Hsv Hq gives %h1
   icombine Hst Hsq gives %h2
@@ -2697,7 +2741,7 @@ theorem dead_voteCandV (X : SrvDur) (v : Option DiscPend) (vb : List w8) :
         ⌜X'.lat = X.lat ∧ X'.A = X.A ∧ X'.D = { X.D with bytes := X.D.bytes.insert (go!"LastVoteCand" : List w8) vb }⌝ := by
   iintro ⟨Hc, Hsv, HW⟩
   iunfold stWin at HW
-  icases HW with (⟨%s', %p', %hok, -⟩ | ⟨%vb', %s', %hop, Hq⟩ | ⟨%kb, %v, %D', %g', %hop, -⟩)
+  icases HW with (⟨%s', %p', %hok, -⟩ | ⟨%vb', %s', %hop, Hq, -⟩ | ⟨%kb, %v, %D', %g', %hop, -⟩)
   · exfalso
     rcases p' with _ | _ | _ | _ | _ | _ | (_ | _) <;> simp [pendStOk] at hok
   rotate_left

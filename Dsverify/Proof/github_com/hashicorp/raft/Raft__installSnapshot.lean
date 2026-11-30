@@ -190,7 +190,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
   ihave #HokT := termOk_of_aeValid γ T x stx [] x $$ Hae
   wp_join iprop(∃ (st1 : w32) (sst1 : StableAbs) (rv : InstallSnapshotResponse),
       srvV rc { s with term := T } ∗ ghostVar rc.dur.pw 1 (none : Option Pend) ∗
-      ghostVar rc.names.state (1 : Qp).half st1 ∗
+      ghostVar rc.dur.role (1 : Qp).half st1 ∗
       ⌜(st1 = stFollower ∨ (st1 = st ∧ T = s.term)) ∧ st1 ≠ stLeader⌝ ∗
       stVS rc sst1 g ∗ ⌜voteMatches sst1 { s with term := T }⌝ ∗ rsp ↦ rv ∗
       ⌜rv.RPCHeader' = zeroValDef ∧ rv.Success' = false⌝ ∗ termOk γ (uint.nat rv.Term') ∗
@@ -203,8 +203,8 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
       wp_apply wp_setState r γ rc i _ stFollower s $$ [$Hr $Hst $Htok] as ⟨Hst, -, Htok⟩
       · isplitr; · ipureintro; left; rfl
         iapply snapProof.obsArg_state γ i s stFollower (by decide)
-      wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS]
-        as ⟨Hs, Hpw, #HtlbT, HS, -⟩
+      wp_apply wp_setCurrentTerm r γ rc i s sst g rq.Term' (.set T) $$ [$Hr $Hs $Hpw $HS $Hst]
+        as ⟨Hs, Hpw, Hst, #HtlbT, HS, -⟩
       · isplitl []
         · simp only [tpRes]; iexact HokT
         · ipureintro; left; exact ⟨by rw [HTe], by rw [HTe]; exact HT⟩

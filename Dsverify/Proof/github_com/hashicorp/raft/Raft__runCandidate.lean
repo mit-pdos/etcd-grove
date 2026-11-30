@@ -114,16 +114,17 @@ theorem candPhase_dead (γ : GNames) (i : SID) (s0 s s' : SState) (vch pch : Loc
 (`mainOwnAt`'s committed index is committed by a commit of a term `≤ s.term`, `cmtIdx`). -/
 theorem mainOwnAt_term (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
     mainOwnAt r γ rc i s st ⊢ ∃ (sst : StableAbs) (g : w64), stVS rc sst g ∗ srvV rc s ∗
-      ghostVar rc.dur.pw 1 (none : Option Pend) ∗
+      ghostVar rc.dur.pw 1 (none : Option Pend) ∗ ghostVar rc.dur.role (1 : Qp).half st ∗
       (∀ (t : w64), ⌜st ≠ stLeader⌝ -∗ ⌜s.term ≤ uint.nat t⌝ -∗
         stVS rc (StableAbs.mk (sst.ints.insert (go!"CurrentTerm" : List w8) t) sst.bytes) g -∗
         srvV rc { s with term := uint.nat t } -∗ ghostVar rc.dur.pw 1 (none : Option Pend) -∗
+        ghostVar rc.dur.role (1 : Qp).half st -∗
         mainOwnAt r γ rc i { s with term := uint.nat t } st) := by
   unfold mainOwnAt
   iintro ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %c, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hl, H⟩
   iexists sst, g
-  iframe HS Hs Hpw
-  iintro %t %hst %hle HS Hs Hpw
+  iframe HS Hs Hpw Hst
+  iintro %t %hst %hle HS Hs Hpw Hst
   iexists a, _, cfg, ccfg, cidx, li, lch, γl, bs, c
   icases H with ⟨H1, H2, H3, H4, H5, H6, H7, H8, H9, H10, H11, H12, Hcm, H13⟩
   ihave Hcm := cmtIdx_mono γ s.term (uint.nat t) s.log s.log (uint.nat cidx) hle rfl $$ Hcm
@@ -164,8 +165,8 @@ theorem obsArg_follower' (γ : GNames) (i : SID) (s : SState) :
 goroutine's half of the commitment's configuration at the latest configuration and the election
 log's length `len0Is`, which covers the commit index and the latest configuration's index). -/
 theorem mainOwnAt_lead (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (s : SState) (st : w32) :
-    mainOwnAt r γ rc i s st ⊢ srvV rc s ∗ ghostVar rc.names.state (1 : Qp).half st ∗
-      (∀ st' : w32, srvV rc s -∗ ghostVar rc.names.state (1 : Qp).half st' -∗
+    mainOwnAt r γ rc i s st ⊢ srvV rc s ∗ ghostVar rc.dur.role (1 : Qp).half st ∗
+      (∀ st' : w32, srvV rc s -∗ ghostVar rc.dur.role (1 : Qp).half st' -∗
         (⌜st' ≠ stLeader⌝ ∨ leaderIs γ s.term i ∗ pubOwn γ i s.term 0 ∗
           ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ len0Is γ s.term s.log.length ∗
           ⌜s.cidx ≤ s.log.length⌝) -∗ mainOwnAt r γ rc i s st') := by
@@ -428,16 +429,17 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
             iapply obsArg_follower' γ i s
           ihave Hm := Hm $$ %(W32 0) [] Hcfgs Hst
           · ipureintro; left; decide
-          icases mainOwnAt_term r γ rc i s (W32 0) $$ Hm with ⟨%sst, %g, HownS, Hsrv, Hpw, Hm⟩
-          wp_apply (wp_setCurrentTerm r γ rc i s sst g rp.Term' (.set (uint.nat rp.Term'))) $$ [HownS Hsrv Hpw]
-              with ⟨Hsrv, Hpw, -, HownS, -⟩
+          icases mainOwnAt_term r γ rc i s (W32 0) $$ Hm with ⟨%sst, %g, HownS, Hsrv, Hpw, Hst, Hm⟩
+          wp_apply (wp_setCurrentTerm r γ rc i s sst g rp.Term' (.set (uint.nat rp.Term'))) $$ [HownS Hsrv Hpw Hst]
+              with ⟨Hsrv, Hpw, Hst, -, HownS, -⟩
           · iframe; iframe #
             isplitl []
             · simp only [tpRes]; iframe #
             · ipureintro; left; exact ⟨rfl, by omega⟩
-          ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw
+          ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw Hst
           · ipureintro; decide
           · ipureintro; omega
+          wp_auto
           wp_for_post
           wp_apply (wp_cft_Store wp_BoolStore r) $$ [Hcft]
           · iexact Hcft
@@ -532,16 +534,17 @@ theorem github_com.hashicorp.raft.Raft.runCandidate.wp_proof
           iapply obsArg_follower' γ i s
         ihave Hm := Hm $$ %(W32 0) [] Hcfgs Hst
         · ipureintro; left; decide
-        icases mainOwnAt_term r γ rc i s (W32 0) $$ Hm with ⟨%sst, %g, HownS, Hsrv, Hpw, Hm⟩
-        wp_apply (wp_setCurrentTerm r γ rc i s sst g rp.Term' (.set (uint.nat rp.Term'))) $$ [HownS Hsrv Hpw]
-            with ⟨Hsrv, Hpw, -, HownS, -⟩
+        icases mainOwnAt_term r γ rc i s (W32 0) $$ Hm with ⟨%sst, %g, HownS, Hsrv, Hpw, Hst, Hm⟩
+        wp_apply (wp_setCurrentTerm r γ rc i s sst g rp.Term' (.set (uint.nat rp.Term'))) $$ [HownS Hsrv Hpw Hst]
+            with ⟨Hsrv, Hpw, Hst, -, HownS, -⟩
         · iframe; iframe #
           isplitl []
           · simp only [tpRes]; iframe #
           · ipureintro; left; exact ⟨rfl, by omega⟩
-        ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw
+        ihave Hm := Hm $$ %rp.Term' [] [] HownS Hsrv Hpw Hst
         · ipureintro; decide
         · ipureintro; omega
+        wp_auto
         wp_for_post
         wp_apply (wp_cft_Store wp_BoolStore r) $$ [Hcft]
         · iexact Hcft

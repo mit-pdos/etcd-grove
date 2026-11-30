@@ -566,8 +566,8 @@ theorem obsArg_state (γ : GNames) (i : SID) (s : SState) (st : w32) (h : st ≠
 
 /-- The `state` cell holds one of the three states (the main goroutine's half agrees). -/
 theorem stateCell_val (r : Loc) (rc : RCtx GF) (st : w32) :
-    stateCell r rc ∗ ghostVar rc.names.state (1 : Qp).half st ⊢ |={⊤}=>
-      ghostVar rc.names.state (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
+    stateCell r rc ∗ ghostVar rc.dur.role (1 : Qp).half st ⊢ |={⊤}=>
+      ghostVar rc.dur.role (1 : Qp).half st ∗ ⌜st = stFollower ∨ st = stCandidate ∨ st = stLeader⌝ := by
   iintro ⟨#Hc, Hst⟩
   unfold stateCell
   iinv Hc with ⟨%st', Hpt, >Hg, >%Hv⟩ Hclose

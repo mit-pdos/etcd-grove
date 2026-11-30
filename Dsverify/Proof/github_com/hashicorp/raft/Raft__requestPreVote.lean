@@ -101,9 +101,8 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
   ihave #Htc := isRaft_termCell r γ rc i $$ Hr
   ihave #Hdur := isRaft_durInv r γ rc i $$ Hr
   wp_apply wp_with_defer as %defer Hdefer
-  wp_apply wp_observe r γ rc i s _ tid $$ [$Hr $Htok] as ⟨-, Htok⟩
-  · iapply obsArg_other γ i s _ (mkOk_ne_leaderObs _ _ (by unfold RequestPreVoteRequest.ty RaftState.ty; simp))
-      (mkOk_not_raftState _ _ (by unfold RequestPreVoteRequest.ty RaftState.ty; simp))
+  wp_apply wp_observe r γ rc i s _ tid $$ [$Hr $Htok] as ⟨-, -, Htok⟩
+  · iapply (obsArgRole_other (st0 := W32 0)); unfold RequestPreVoteRequest.ty RaftState.ty; simp
   wp_apply wp_getRPCHeader r γ rc i $$ [$Hr] as %h0 #Hh0
   wp_apply wp_getCurrentTerm.1 r γ rc i s $$ [$HI $Htc $Hdur $Hs] as Hs
   irename «$r0» => Hrsp
