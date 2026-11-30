@@ -107,6 +107,7 @@ def raftNames0 [GooseExts] : RaftNames where
   reSnapOkRaw := fun _ _ => True
   maxData := none
   out := default
+  reVotes_zero := rfl
 
 /-! ## Out of the sealed struct -/
 

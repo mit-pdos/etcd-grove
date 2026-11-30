@@ -227,3 +227,31 @@ restart, as a node-API client does with `readyEnterAt_crashTV`.
 the server and kvraft use the node API, untouched. No new raft reasoning (the S0 lemmas, applied to the batch the
 `Ready` cuts). The trust base and the top-level statements are unchanged. Antithesis' use of the crash law (its
 crash/restart path over the split write) is its own next step.
+
+### T1 (2026-11-30, #66 tier 2): the term/vote points of every `Ready`
+
+Branch `raft-tier2-t1/2026-11-30`. Ledger: the 2026-11-30 T1 entry.
+
+**`CrashOkTV` (`NodeApiVocab.lean`).** *Today:* `wp.tv = true ∧ st'.hardState.Term' = st.durable.term ∧
+st.durable.term ≠ W64 0 ∧ ∃ es L, …`. *With this change:* `wp.tv = true ∧ ∃ es L, …` (the rest unchanged).
+*Why:* #67's term-first order writes every `Ready`'s hard state first, a term change included. *Risk:* none for clients:
+the premise of `readyEnterAt_crashTV` is weaker. Raft's side: `durPersR_cut` for a term past the durable one.
+
+**`ReadyCrashPt`'s third case (`ApiVocab.lean`, `RaftNoAx`'s own copy).** *Today:* `h'.Term' = S.term ∧ S.term ≠ W64 0 ∧
+∃ snap k, …`. *With this change:* `∃ snap k, …`. *Why, Risk:* as `CrashOkTV` (the RawNode API's crash law takes any point
+`ReadyCrashPt` allows: more points for the client).
+
+**`RaftNames` (`Protocol/Ghost.lean`).** *Today:* no constraint on `reVotes`' domain. *With this change:* a field
+`reVotes_zero : reVotes !! W64 0 = none`. *Why:* the win mark (`winMark`, a node's term at the quorum `{0}`, which no win
+can have) that the next boot mints for a campaign of the durable term that was never sent: `durPers`' campaign link holds
+through it (`noLead`). *Risk:* none for clients: the allocation laws' statements are unchanged (`ownRaftGhost_alloc`
+already takes `W64 0 ∉ ids`; the names are built inside it).
+
+**Internal (for review).** `durPers`' link and closure: `noLead γ id T := (∃ L, isLeader γ L T ∗ ⌜L ≠ id⌝) ∨
+⌜γ.reBoot ≠ [] ∧ T = W64 1⌝ ∨ winMark γ id T`; `campSet` (the key set, term `0`, or `noLead`). `durPersR`: a second
+disjunct, a pending real campaign of `S.term` with no key entered, its invariants `□ (winMark γ id S.term ={raftLogN}=∗
+durPers …)`; `raft_vacant_mint` mints the mark (the wins map's key is free: its keys are entered campaigns' terms). The
+torn restart of #66 (entries durable, hard state not, term raised to the log's last) is `durPers_cutLag`
+(`Protocol/EnterCutLag.lean`), against the divergence witness `cutWit`, not yet wired into the node API (T2 gives the
+witness).
+
