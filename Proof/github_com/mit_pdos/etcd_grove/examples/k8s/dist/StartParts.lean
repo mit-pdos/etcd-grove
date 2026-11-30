@@ -7,6 +7,7 @@ Helper lemmas of `k8s_start` (`Start.lean`), each one allocation step of the sha
   writer's, `okW`) and `cmpP` (the compactors', `okC`), by `kvPfxP_alloc` at the boot state;
 - `seed_alloc`: the seed invariant and the two seed puts' AUs (`storeOrchShare`'s), by `seedW_init`,
   `seedInv_alloc`, `seedAU`;
+- `shist_alloc`: the store's history `shistOwn` at the boot state, at a fresh name;
 - `cmpShares_alloc`: from `cwP`'s and `cmpP`'s, the compactor machines' persistent shares (`writerShare`,
   `cmpShare`), by `winvD_alloc` and `cinvD_alloc`.
 -/
@@ -163,6 +164,44 @@ theorem seed_alloc (γk : KVNames) (γr γh : GName) (σ₀ : KVState) (h0 : σ�
     iframe Hp Hinv Hc2 HB Hlb Hlc
   iapply BigSepL.bigSepL_nil.2
   iempintro
+
+/-- **The store's history at the start** (`histAuth_seed`'s, at the boot state): etcd's first revision, with no
+change, for the configuration `mk γh` at the fresh name `γh` (`mk`'s other fields chosen before it). -/
+theorem shist_alloc (mk : GName → StoreCfg GF DObj) (hmk : ∀ γ, (mk γ).γh = γ) (σ₀ : KVState)
+    (h0 : σ₀.kvs = []) (hrev : σ₀.rev = 1) :
+    ⊢ |==> ∃ γh, shistOwn (mk γh) σ₀ := by
+  imod ghost_map_alloc_empty (GF := GF) (K := w64) (V := Changes) with ⟨%γh, HA⟩
+  imod ghost_map_insert_persist (W64 1) ([] : Changes) rfl $$ HA with ⟨HA, #H1⟩
+  imodintro
+  iexists γh
+  iunfold shistOwn
+  rw [hmk]
+  isplitl
+  · iunfold histAuth
+    iexists _
+    iframe HA
+    isplitr
+    · ipureintro
+      intro r ch hv
+      by_cases e0 : W64 1 = r
+      · subst e0; rw [hrev]; decide
+      rw [GMap.lookup_insert_ne _ _ e0] at hv
+      cases hv
+    iunfold kvSeen
+    imodintro
+    iintro %v %hv
+    rw [h0] at hv
+    cases hv
+  iunfold oneKeyRevs
+  imodintro
+  iintro %r %hr
+  have e : r = 1 := by rw [hrev] at hr; omega
+  subst e
+  iexists []
+  rw [hmk]
+  isplit
+  · iexact H1
+  · ipureintro; simp
 
 end seed
 
