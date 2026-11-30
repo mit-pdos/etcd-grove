@@ -56,7 +56,7 @@ theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF
   wp_auto
   wp_apply wp_raftOrNil t tc γa $$ [$Ht] as %r Hr
   (try wp_auto)
-  icases Hr with (%hn | #Hraft)
+  icases Hr with (%hn | ⟨%nm, #Hraft⟩)
   · subst hn
     (try wp_auto)
     icases HQs with ⟨HQ, -⟩
@@ -76,7 +76,7 @@ theorem Tracer.syncRole.wp_proof (wp_raftOrNil : Tracer.raftOrNil.spec (GF := GF
   icases Hinv with ⟨%old, Hlr, HR⟩
   iunfold syncStep at Hstep
   ihave Hpk := Hstep $$ %old HR
-  wp_apply wp_State.2.2 r tc.γ tc.rc tc.i (fun st => roleStep1 tc old (roleNameV (uint.nat st)) Q)
+  wp_apply wp_State.2.2 r tc.γ { tc.rc with names := nm } tc.i (fun st => roleStep1 tc old (roleNameV (uint.nat st)) Q)
     $$ [$Hraft Hpk] as %st Hst
   · iexact Hpk
   wp_apply wp_roleName st

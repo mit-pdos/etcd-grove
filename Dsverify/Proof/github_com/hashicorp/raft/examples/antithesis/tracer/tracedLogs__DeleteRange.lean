@@ -77,7 +77,7 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
     iframe Htok Hp s max ev r
     iintro %c0 %h
     cases h
-  · icases Hr with (%Hrn | #Hraft)
+  · icases Hr with (%Hrn | ⟨%nm, #Hraft⟩)
     · exact absurd Hrn Hif
     wp_bind (App (Val #(methods _ _ _)) _)
     iapply HLast $$ Htok
@@ -90,7 +90,7 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
       iunfold EtcdGrove.HraftTrace.eventAt at Hp
       icases Hp with ⟨%g, Hpg, %Hrel, #Hlog, #Hreq⟩
       wp_auto
-      wp_apply wp_CommitIndex r tc.γ tc.rc tc.i $$ [$Hraft] as %cv #Hcv
+      wp_apply wp_CommitIndex r tc.γ { tc.rc with names := nm } tc.i $$ [$Hraft] as %cv #Hcv
       try wp_auto
       wp_join_done
       iexists (some cv)
@@ -106,7 +106,7 @@ theorem tracedLogs.DeleteRange.wp_proof (wp_beforeWrite : Tracer.beforeWrite.spe
       iintro %c0 %h
       simp only [Option.some.injEq] at h
       subst h
-      iexact Hcv
+      iapply cidxProv_names $$ Hcv
     · wp_join_done
       iexists none
       rw [show delEvV mn mx first none = evLogDeleteV mn mx first from rfl]

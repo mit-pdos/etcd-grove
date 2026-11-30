@@ -56,10 +56,24 @@ variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.tracer.Assumptions]
 variable [rsem : github_com.hashicorp.raft.Assumptions]
 
-/-- **What `Attach` publishes** (the `attached` channel's close): `t.r`, the server's `*Raft`. -/
+/-- **What `Attach` publishes** (the `attached` channel's close): `t.r`, the server's `*Raft`, at raft's
+context `tc.rc` with the names `NewRaft` allocated (helper sv: unknown when the tracer is made, before
+`NewRaft`; the client's predicates do not depend on them). -/
 def attP (t : Loc) (tc : TracerCtx GF) : IProp GF :=
-  iprop(∃ r : Loc, t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"r"] ↦□ r ∗
-    isRaft r tc.γ tc.rc tc.i)
+  iprop(∃ (r : Loc) (nm : github_com.hashicorp.raft.RNames),
+    t.[github_com.hashicorp.raft.examples.antithesis.tracer.Tracer, go!"r"] ↦□ r ∗
+    isRaft r tc.γ { tc.rc with names := nm } tc.i)
+
+/-- (helper sv) A commit index's provenance does not depend on raft's internal names. -/
+theorem cidxProv_names (γ : GNames) (rc : RCtx GF) (i : github_com.hashicorp.raft.proto.SID)
+    (nm : github_com.hashicorp.raft.RNames) (c : Nat) :
+    github_com.hashicorp.raft.cidxProv γ { rc with names := nm } i c ⊢ github_com.hashicorp.raft.cidxProv γ rc i c := by
+  with_unfolding_all exact .rfl
+
+/-- (helper sv) An observation's role quarter does not depend on raft's internal names. -/
+theorem obsRole_names (rc : RCtx GF) (nm : github_com.hashicorp.raft.RNames) (st0 : w32) (d : GoInterface) :
+    github_com.hashicorp.raft.obsRole { rc with names := nm } st0 d ⊣⊢ github_com.hashicorp.raft.obsRole rc st0 d := by
+  constructor <;> with_unfolding_all exact .rfl
 
 instance attP_persistent (t : Loc) (tc : TracerCtx GF) : Persistent (attP (GF := GF) t tc) := by
   unfold attP; infer_instance
