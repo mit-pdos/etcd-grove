@@ -738,13 +738,6 @@ theorem exists_max {α : Type} (P : α → Prop) (f : α → Int) :
 
 /-! ## What `Sim` gives -/
 
-theorem nameOf_inj {i j : SID} (h : nameOf i = nameOf j) : i = j := by
-  unfold nameOf at h
-  split at h <;> split at h
-  · rename_i hi hj; rw [hi, hj]
-  · exact absurd h.symm (by simp)
-  · exact absurd h (by simp)
-  · exact List.append_cancel_left h
 
 /-- **`OwnOk` after a step of node `i`** (at position `k`) that sets its own TimeoutNow state to its new
 view's (`xfer`, `tnIn`), leaving every other node's. (Helper sg.) -/
