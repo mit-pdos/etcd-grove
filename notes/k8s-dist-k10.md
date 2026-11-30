@@ -594,3 +594,63 @@ what `storeSvc.ovAt` asks).
    (item 4); (4) R-a (coordinator to schedule; decide where `σ₀.rev + receiptBound ≤ 2^61` lives), then
    `OutRevsBelow`; (5) `storeOp_svcOp`/`store_start` with `srvOk := srvAnsOk c g0`, `factsOf := soFacts c g0`-style
    (`Hunk` from `unkSO`'s zeros and `Fu`).
+
+## K10-15 (2026-11-30): K10-14's steps 1-2 applied (`NoWrap`, `cachedObjOk`, the 200 cap); step 3 planned
+
+Decided by etcd-grove-03 (2026-11-30): K10-14's new post for `Serve.spec`, premises unchanged; `OutRevsBelow` not in
+this session (R-a's bound `σ₀.rev + receiptBound ≤ 2^61` goes inside `kInvD`'s allocation, a later agent).
+
+### Specs changed (premises of every one unchanged; posts only)
+
+- `k8s_etcd3.Serve.spec` (atomic post and return):
+  before `<<{ ∃∃ S' o, kStateD γ g0 S' ∗ ⌜step S (boxIn x, o) = some S'⌝ }>>
+  {{ y, RET #y; ⌜∀ s, step s (boxIn x, boxOut y) = step s (boxIn x, o)⌝ ∗ ioOk (boxIn x) (boxOut y) ∗ threadTok }}`;
+  after `<<{ ∃∃ S' o, kStateD γ g0 S' ∗ ⌜step S (boxIn x, o) = some S' ∧ ∃ cf, S' cf ∧ NoWrap cf⌝ }>>
+  {{ y, RET #y; ⌜∀ s, …⌝ ∗ ioOk (boxIn x) (boxOut y) ∗
+     ⌜x.Kind' = W64 5 → y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗
+     (⌜x.Kind' ≠ W64 5 ∧ y.Err' = W64 0 ∧ y.Name' ≠ []⌝ -∗ cachedObjOk c (objOfL y)) ∗ threadTok }}`.
+  (K10-14's target minus `OutRevsBelow` and `rawCompOk`, still to come.)
+- `runWatchD.spec`: return `Φ #(boxOut y) ∗ threadTok` → `Φ #(boxOut y) ∗
+  ⌜y.WFailed' = false → ((decWEventsL y.WEvents').getD []).length ≤ 200⌝ ∗ threadTok`.
+- `runWatch.spec`: the events disjunct's pure conjunct gains `∧ rs.length ≤ 200` (last).
+- `watchEvents.spec`: `⌜List.Forall₂ kWEvRel kes (rs.map toWEvL)⌝` → `⌜… ∧ rs.length ≤ 200⌝` (`consume.spec`'s post
+  already had it; `watchEvents` dropped it).
+- Internal: `linUD` (StoreFire.lean) commits `⌜step S (i, o) = some S' ∧ ∃ cf, S' cf ∧ NoWrap cf⌝`; `linUD_commit`
+  takes `hnw`, given at its 7 call sites by the new `KOkD.nowrap` (StoreInv.lean, from `nowrap_of_krelH`).
+  `Serve.lean`'s continuation `Φt` takes the cap and the cached clause; `hfin` takes `ansOk c y` beside `rawOk`
+  (the answering arms keep `ansOk` from the call's `callAt`, the list arm from `lOut_name`). `Apply.lean`'s
+  watch arm only drops the new conjunct.
+
+Single-process callers: `runWatch.spec`/`watchEvents.spec` are used by `Apply` (single-process) as well; their posts
+only grew. No axiom, `sorry` or trusted text.
+
+### Step 3 (`rawCompOk`, `compacted.spec`): findings, not started in Lean
+
+1. `compacted(raw)` (`storecodec.go:36`) reads `raw.Events` as well (a watch's Error event with a `*metav1.Status` of
+   reason `Expired`), not only `raw.Err`. For a watch (`x.Kind' = 5`) the goal is trivial: `pinnedReadL x = true`.
+   For a unary input, `call` builds `Raw{Err: err}` or `Raw{Object: …}`, so `Raw.Events` is the zero slice and the loop
+   does nothing: `rawCompOk x r` needs a clause `x.Kind' ≠ 5 → r.Events' = slice.nil` (callG's post can say it: the
+   three `Raw` literals of `call`).
+2. `callD.spec` is `call.specG` instantiated (`callD.lean`, 49 lines); `call.specG`'s post says nothing of `y.Raw'` in
+   the `EOther` disjunct (`⌜plainOut y = otherL⌝`), and only `rawOk x y` (`RawRel`: storage errors, rejections, too
+   large; never a status of reason `Expired`) otherwise. So step 3 strengthens `call.specG`'s post (`Proof/.../etcd3/
+   callG.lean`, 566+ lines, its `EOther` arms) with `rawCompOk x y.Raw'`, which needs, from each store operation's
+   spec (`Get`, `GetList`, `Create`, `Delete`, `GuaranteedUpdate`), what its error is when it is not one `errOut`
+   classifies: `apiErrOk err`, and a status of reason `Expired` only for a list or get at a past revision
+   (`interpretListError`/`NewResourceExpired`, K8-5's `rangeErrSound`/`listErrF`/`withRev > 0`). Not yet checked
+   whether those store specs' posts say it; that check is step 3's first task.
+3. Then `compacted.spec` (k8s/dist) as K10-14 wrote it, its proof by the typed-nil switch and
+   `IsResourceExpired.spec`, and `Serve.spec`'s `rawCompOk x y.Raw'` conjunct.
+
+### Builds
+
+- After step 1 (`581d883ae0`): fk-lean1, leaves `k8s.all.TopLevelRobustness`, `k8s.dist.Results`,
+  `k8s.dist.RunStoreLinked`, `k8s.dist.StoreDoOk`, `k8s.etcd3.Results`: exit 0 (12984 jobs).
+- Build of record (`bf8e8bd2f3`, the same leaves): fk-lean1 exit 0 (12984 jobs; log `/shared/tmp/k10/build-k10-15b.log`).
+
+### Handoff K10-15 (START HERE)
+
+1. Done: K10-14's steps 1-2 (commits `581d883ae0`, `bf8e8bd2f3`); the specs' before/after above.
+2. Next: (3) step 3 above: first read the store operations' specs for their non-classified errors, then
+   `call.specG`'s post (`rawCompOk`, the `Events` clause), `compacted.spec`, `Serve.spec`'s conjunct;
+   (4) R-a inside `kInvD`'s allocation (coordinator), then `OutRevsBelow`; (5) `storeOp_svcOp`/`store_start`.
