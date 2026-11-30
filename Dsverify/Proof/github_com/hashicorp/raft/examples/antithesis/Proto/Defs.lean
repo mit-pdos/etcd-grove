@@ -88,10 +88,22 @@ def AccOk (cfg : Config) (i : SID) (v : NodeV) (ev : Event) (v' : NodeV) (toks n
 across a restart (a `boot` of a ready node, B 110-127: it undoes its announced write's facts and votes,
 `factsMinus`, `votesMinus`), which the tracer never reports (H2: no crash; a node's one boot is taken
 before `Sim` holds of it). (2026-11-30, helper gl: the `boot` exclusion; as first stated, over every
-event, the law was false.) -/
+event, the law was false. Helper bt: a first boot, of a node not ready, keeps them too.) -/
 abbrev tok_stable.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (ev : Event) (S' : State) (t : Tok),
-    Sim cfg S σ V → PInv σ → ev.e ≠ go!"boot" → Takes S ev S' → TokOk S t → TokOk S' t
+    Sim cfg S σ V → PInv σ → (ev.e ≠ go!"boot" ∨ ev.node ∉ S.ready) → Takes S ev S' → TokOk S t → TokOk S' t
+
+/-- (helper bt) **Only the reporting node becomes ready** at a take (but a ready node's boot): what keeps the
+invariant's `ReadyOk` (a node is ready only once it has a report taken). -/
+abbrev ready_step.law : Prop :=
+  ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (ev : Event) (S' : State),
+    Sim cfg S σ V → PInv σ → (ev.e ≠ go!"boot" ∨ ev.node ∉ S.ready) → Takes S ev S' →
+    ∀ x ∈ S'.ready, x ∈ S.ready ∨ x = ev.node
+
+/-- (helper bt) **Node `i`'s boot report** at its view `v` (`sim_boot.law`'s event: what its stores hold, the
+log's first index `1`). -/
+def bootEv (i : SID) (v : NodeV) : Event :=
+  atNode (nameOf i) (evBoot v.dur.term v.dur.vterm (nameOf v.dur.vcand) 1 v.dur.log.length (lastTerm v.dur.log))
 
 /-! ## The copy count (helper sg, 2026-11-30: the interface; helper cp, 2026-11-30: the step law, the Iris part)
 
@@ -144,7 +156,8 @@ bump, the reply's decrement) and `GC` (which drops a counted copy only of a term
 abbrev cp_step.law : Prop :=
   ∀ (cfg : Config) (S : State) (σ : PState) (V : SID → NodeV) (ev : Event) (S' : State)
     (Cm Cm' : GMap CpT Unit),
-    Sim cfg S σ V → PInv σ → ev.e ≠ go!"boot" → ev.kind ≠ go!"snapshot" → Takes S ev S' → CopyOk S Cm →
+    Sim cfg S σ V → PInv σ → (ev.e ≠ go!"boot" ∨ ev.node ∉ S.ready) → ev.kind ≠ go!"snapshot" → Takes S ev S' →
+    CopyOk S Cm →
     (∀ j m, cpN Cm' j m + (if RepliesAE ev j m then 1 else 0) ≤
       cpN Cm j m + (if SendsAE ev j m then 1 else 0)) →
     (∀ j m, RepliesAE ev j m → 0 < cpN Cm j m) →
@@ -275,8 +288,10 @@ theorem cp_count (Cm Cm1 Cm2 : GMap CpT Unit) (ev : Event) (c : CpIO) (hc : CpOk
 /-- **The refinement's laws, bundled** (helper se, 2026-11-30: the final set; each field names the theorem
 proving it, all in `Sim/`, and `Proto/Laws.lean`'s `simLaws` builds the bundle). -/
 structure SimLaws : Prop where
-  /-- the tokens' stability (not proved: `notes/hraft-antithesis-h2-refinement.md` §8, helper se). -/
+  /-- the tokens' stability (`Sim/Mono.lean`'s `tok_stable_holds`). -/
   tokStable : tok_stable.law
+  /-- (helper bt) only the reporting node becomes ready (`Sim/Mono.lean`'s `ready_step_holds`). -/
+  readyStep : ready_step.law
   /-- `sim_sync` (`Sim/Sync.lean`). -/
   sync : sim_sync.law
   /-- `sim_madeH` (`Sim/Sync.lean`). -/
@@ -685,6 +700,13 @@ structure AntSt where
   /-- (helper cp) the copy tickets. -/
   Cm : GMap CpT Unit
 
+/-- (helper bt) **Only a node with a report taken is ready** (its entry's taken count `x.2`, `nodeInv`'s `n`):
+the boot, a node's first taken report, makes it ready, and a take makes only its node ready
+(`ready_step.law`). -/
+def ReadyOk (ids : List SID) (X : AntSt) : Prop :=
+  ∀ (k : Nat) (i : SID) (x : w64 × w64), ids[k]? = some i → X.nodes[k]? = some x → nameOf i ∈ X.S.ready →
+    uint.nat x.2 ≠ 0
+
 section defs
 variable [GooseExts] [GooseSemantics] [GooseInterp] [go_gctx : GoGlobalContext]
 variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
@@ -746,8 +768,21 @@ token premises, and the report's acceptance with its protocol premise (true of `
 def pendDep (ac : AntCtx GF) (i : SID) (r : Nat) (v : NodeV) (σ : PState) : IProp GF :=
   iprop(∃ (ev : Event) (v' : NodeV) (nt toks : List Tok) (A : PState → Prop) (c : CpIO),
     regF ac.γ i r (ev, v', nt, c) ∗ viewH ac.γ i v ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ∗
+    tokF ac.γ (.ready (nameOf i)) ∗
     ⌜AccOkC ac.cfg i v ev v' toks nt A c.1 ∧ AStable i v A ∧ A σ ∧ ev.e ≠ go!"boot" ∧ v'.dur = v.dur ∧
-      CpOk ev c⌝)
+      CpOk ev c ∧ ev.node = nameOf i⌝)
+
+/-- (helper bt) **The boot's deposit**: node `i`'s report `r` (its first) is its boot (`bootEv`), its view
+kept, minting its readiness; the boot ticket (the taken counter's other half, which only an unbooted node's
+part lacks) deposited. -/
+def bootDep (ac : AntCtx GF) (i : SID) (r : Nat) (v : NodeV) : IProp GF :=
+  iprop(regF ac.γ i r (bootEv i v, v, [Tok.ready (nameOf i)], cpNone) ∗ viewH ac.γ i v ∗
+    monoNatAuthOwn (ac.γ.tk i) (1 : Qp).half 0 ∗ ⌜v.dur.log ≠ [] ∧ v.flight = none ∧ v.tnIn = false⌝)
+
+/-- (helper bt) **Node `i`'s taken counter's authority** at `n`: whole, or before the boot (`n = 0`) half (the
+boot ticket, the other half, is the server's until its boot's deposit). -/
+def tkA (γ : AntNames) (i : SID) (n : Nat) : IProp GF :=
+  iprop((⌜n = 0⌝ ∗ monoNatAuthOwn (γ.tk i) (1 : Qp).half 0) ∨ monoNatAuthOwn (γ.tk i) 1 n)
 
 /-- **An answer**: node `i`'s report `r` was taken: the tracer's view half at its new value `v`, and the
 tokens minted, for the tracer to claim. -/
@@ -760,12 +795,12 @@ view `v` and the protocol state `σ`: `n` reports taken, `r` registered (each re
 `1..r`), the slot idle (`r = n`), with a deposit (`r = n + 1`), or with an answer (`r = n`). -/
 def nodeInv (ac : AntCtx GF) (i : SID) (x : w64 × w64) (v : NodeV) (σ : PState) : IProp GF :=
   iprop(∃ (n r : Nat) (w : Bool) (Rm : GMap Nat (RegV)),
-    slotH ac.γ i r w ∗ monoNatAuthOwn (ac.γ.tk i) 1 n ∗ ghostMapAuth (ac.γ.reg i) 1 Rm ∗
+    slotH ac.γ i r w ∗ tkA ac.γ i n ∗ ghostMapAuth (ac.γ.reg i) 1 Rm ∗
     viewH ac.γ i v ∗
     ⌜(∀ s y, Rm.lookup s = some y → 1 ≤ s ∧ s ≤ r) ∧ uint.nat x.2 = n ∧
-      (n = 0 → x.1 = W64 0) ∧ (n ≠ 0 → x.1 = W64 1)⌝ ∗
+      (n = 0 → x.1 = W64 0) ∧ (n ≠ 0 → x.1 = W64 1) ∧ (n = 0 → v = bootV ac.γg.g)⌝ ∗
     (⌜w = false ∧ r = n⌝ ∨
-      ⌜w = true⌝ ∗ ((⌜r = n + 1⌝ ∗ pendDep ac i r v σ) ∨ (⌜r = n⌝ ∗ ansDep ac i r v))))
+      ⌜w = true⌝ ∗ ((⌜r = n + 1⌝ ∗ (pendDep ac i r v σ ∨ bootDep ac i r v)) ∨ (⌜r = n⌝ ∗ ansDep ac i r v))))
 
 /-- Node `k`'s part in the state `X`. -/
 def nodeAt (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) : IProp GF :=
@@ -775,7 +810,7 @@ def nodeAt (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) : IProp GF :=
 def antPure (ac : AntCtx GF) (X : AntSt) : Prop :=
   Sim ac.cfg X.S X.σ X.V ∧ PInv X.σ ∧ X.σ.srvs = ac.ids ∧ ac.ids.Nodup ∧
     X.nodes.length = ac.ids.length ∧ (∀ t u, X.Tm.lookup t = some u → TokOk X.S t) ∧ CopyOk X.S X.Cm ∧
-    RunInv X.σ
+    RunInv X.σ ∧ ReadyOk ac.ids X
 
 /-- (helper fx) A state of `gprot`'s invariant has `RunInv` (the run fixes the configuration). -/
 theorem runInv_of_ginv (ac : AntCtx GF) {σ : PState} (h : github_com.hashicorp.raft.gprot.GInv ac.γg σ) :
@@ -828,6 +863,10 @@ instance viewH_timeless γ i v : Timeless (viewH (GF := GF) γ i v) := by unfold
 instance slotH_timeless γ i r w : Timeless (slotH (GF := GF) γ i r w) := by unfold slotH; infer_instance
 instance pendDep_timeless ac i r v σ : Timeless (pendDep (GF := GF) ac i r v σ) := by
   unfold pendDep; infer_instance
+instance bootDep_timeless ac i r v : Timeless (bootDep (GF := GF) ac i r v) := by
+  unfold bootDep; infer_instance
+instance tkA_timeless γ i n : Timeless (tkA (GF := GF) γ i n) := by
+  unfold tkA; infer_instance
 instance ansDep_timeless ac i r v : Timeless (ansDep (GF := GF) ac i r v) := by
   unfold ansDep; infer_instance
 instance nodeInv_timeless ac i x v σ : Timeless (nodeInv (GF := GF) ac i x v σ) := by
@@ -850,6 +889,61 @@ instance antAt_timeless ac X : Timeless (antAt (GF := GF) ac X) := by
   infer_instance
 instance antBody_timeless ac : Timeless (antBody (GF := GF) ac) := by
   unfold antBody; infer_instance
+
+/-! ## The taken counter's authority (helper bt) -/
+
+theorem monoNat_split_half (γ : GName) (n : Nat) :
+    monoNatAuthOwn (GF := GF) γ 1 n ⊣⊢ monoNatAuthOwn γ (1 : Qp).half n ∗ monoNatAuthOwn γ (1 : Qp).half n := by
+  conv => lhs; rw [← Qp.half_add_half 1]
+  exact (monoNatAuthOwn_fractional γ n).fractional _ _
+
+theorem tkA_lb (γ : AntNames) (i : SID) (n : Nat) :
+    tkA (GF := GF) γ i n ⊢ monoNatLbOwn (γ.tk i) n ∗ tkA γ i n := by
+  unfold tkA
+  iintro (⟨%h, H⟩ | H)
+  · subst h
+    ihave #Hl := monoNatLbOwn_get _ _ _ $$ H
+    iframe Hl
+    ileft; iframe H; ipureintro; rfl
+  · ihave #Hl := monoNatLbOwn_get _ _ _ $$ H
+    iframe Hl
+    iright; iexact H
+
+theorem tkA_valid (γ : AntNames) (i : SID) (n m : Nat) :
+    tkA (GF := GF) γ i n ∗ monoNatLbOwn (γ.tk i) m ⊢ ⌜m ≤ n⌝ ∗ tkA γ i n := by
+  unfold tkA
+  iintro ⟨(⟨%h, H⟩ | H), #Hl⟩
+  · subst h
+    ihave %hv := monoNatLbOwn_valid _ _ _ _ $$ H Hl
+    isplitr; · ipureintro; exact hv.2
+    ileft; iframe H; ipureintro; rfl
+  · ihave %hv := monoNatLbOwn_valid _ _ _ _ $$ H Hl
+    isplitr; · ipureintro; exact hv.2
+    iright; iexact H
+
+theorem tkA_full (γ : AntNames) (i : SID) (n : Nat) (h : n ≠ 0) :
+    tkA (GF := GF) γ i n ⊢ monoNatAuthOwn (γ.tk i) 1 n := by
+  unfold tkA
+  iintro (⟨%h0, -⟩ | H)
+  · exact absurd h0 h
+  · iexact H
+
+/-- **The boot ticket** (the taken counter's other half) finds the node unbooted, and makes the authority
+whole. -/
+theorem tkA_ticket (γ : AntNames) (i : SID) (n : Nat) :
+    tkA (GF := GF) γ i n ∗ monoNatAuthOwn (γ.tk i) (1 : Qp).half 0 ⊢
+      ⌜n = 0⌝ ∗ monoNatAuthOwn (γ.tk i) 1 0 := by
+  unfold tkA
+  iintro ⟨(⟨%h0, H⟩ | H), Ht⟩
+  · subst h0
+    isplitr; · ipureintro; rfl
+    iapply (monoNat_split_half _ 0).2
+    iframe H Ht
+  · ihave %hv := monoNatAuthOwn_agree _ _ _ _ _ $$ H Ht
+    exfalso
+    have h := hv.1
+    simp only [Qp.le_iff, Qp.val_add, Qp.val_one, Qp.val_half] at h
+    grind
 
 /-! ## The tracer's resources -/
 
@@ -1061,18 +1155,25 @@ theorem nodeInv_move (ac : AntCtx GF) (i : SID) (x : w64 × w64) (v : NodeV) (σ
   iframe Hs Ht Hr Hv
   isplitr
   · ipureintro; exact hp
-  icases Hc with (%h | ⟨%hw, (⟨%hr, Hd⟩ | ⟨%hr, Ha⟩)⟩)
+  icases Hc with (%h | ⟨%hw, (⟨%hr, (Hd | Hb)⟩ | ⟨%hr, Ha⟩)⟩)
   · ileft; ipureintro; exact h
   · iright
     isplitr; · ipureintro; exact hw
     ileft
     isplitr; · ipureintro; exact hr
+    ileft
     unfold pendDep
-    icases Hd with ⟨%ev, %v', %nt, %toks, %A, %c, Hreg, Hvw, Hts, Hcin, %hd⟩
+    icases Hd with ⟨%ev, %v', %nt, %toks, %A, %c, Hreg, Hvw, Hts, Hcin, Htr, %hd⟩
     iexists ev, v', nt, toks, A, c
-    iframe Hreg Hvw Hts Hcin
+    iframe Hreg Hvw Hts Hcin Htr
     ipureintro
     exact ⟨hd.1, hd.2.1, hd.2.1 σ σ' hd.2.2.1 hg hk, hd.2.2.2⟩
+  · iright
+    isplitr; · ipureintro; exact hw
+    ileft
+    isplitr; · ipureintro; exact hr
+    iright
+    iexact Hb
   · iright
     isplitr; · ipureintro; exact hw
     iright
@@ -1249,33 +1350,41 @@ theorem cp_take (γ : AntNames) (Cm : GMap CpT Unit) (ev : Event) (c : CpIO) (hc
 /-- **Node `i` takes its report** (the pending deposit at `uint.nat s`): the deposit's acceptance gives
 the checker's next state, `i`'s view moves to the report's, its answer is left for the tracer (with the
 tickets it carries), the tokens are minted, the copy count kept (`cp_step.law`), and `taken` holds of
-`s`. -/
-theorem node_take (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (i : SID) (x : w64 × w64)
+`s`. (Helper bt: a boot's deposit is accepted by `sim_boot.law`, the node not ready (`hrd`: no report of it
+taken); only node `i` becomes ready.) -/
+theorem node_take (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (hB : sim_boot.law)
+    (hRs : ready_step.law) (i : SID) (x : w64 × w64)
     (σ : PState) (S : State) (V : SID → NodeV) (Tm : GMap Tok Unit) (Cm : GMap CpT Unit) (s : w64)
     (x0 : RegV) (hsim : Sim ac.cfg S σ V) (hP : PInv σ) (hR : RunInv σ) (hi : i ∈ σ.srvs)
-    (htm : ∀ t u, Tm.lookup t = some u → TokOk S t) (hcm : CopyOk S Cm) (hseq : inSeq x (W64 1) s) :
+    (htm : ∀ t u, Tm.lookup t = some u → TokOk S t) (hcm : CopyOk S Cm) (hseq : inSeq x (W64 1) s)
+    (hrd : nameOf i ∈ S.ready → uint.nat x.2 ≠ 0) :
     nodeInv (GF := GF) ac i x (V i) σ ∗ regF ac.γ i (uint.nat s) x0 ∗ ghostMapAuth ac.γ.tok 1 Tm ∗
       tokAll ac.γ Tm ∗ ghostMapAuth ac.γ.cp 1 Cm ⊢
     |==> ∃ (S' : State) (v' : NodeV) (Tm' : GMap Tok Unit) (Cm' : GMap CpT Unit),
       ⌜Takes S x0.1 S' ∧ Sim ac.cfg S' σ (upd V i v') ∧ (∀ t u, Tm'.lookup t = some u → TokOk S' t) ∧
-        v'.dur = (V i).dur ∧ CopyOk S' Cm'⌝ ∗
+        v'.dur = (V i).dur ∧ CopyOk S' Cm' ∧ (∀ y ∈ S'.ready, y ∈ S.ready ∨ y = nameOf i) ∧ uint.nat s ≠ 0⌝ ∗
       nodeInv ac i (W64 1, s) v' σ ∗ ghostMapAuth ac.γ.tok 1 Tm' ∗ tokAll ac.γ Tm' ∗
       ghostMapAuth ac.γ.cp 1 Cm' ∗ monoNatLbOwn (ac.γ.tk i) (uint.nat s) := by
-  unfold nodeInv pendDep ansDep viewH regF
+  unfold nodeInv pendDep bootDep ansDep viewH regF tokF
   iintro ⟨⟨%n, %r, %w, %Rm, Hslot, Htk, Hrm, Hview, %hp, Hc⟩, #Hreg, Htok, #Hall, Hcp⟩
-  obtain ⟨hRm, hn, hn0, hn1⟩ := hp
+  obtain ⟨hRm, hn, hn0, hn1, hnv⟩ := hp
   ihave %hl := ghost_map_lookup $$ Hrm Hreg
   have hsr := hRm _ _ hl
   have hs : uint.nat s = n + 1 := inSeq_next x s n hseq hn hn1
-  icases Hc with (%hw | ⟨%hw, (⟨%hr, Hd⟩ | ⟨%hr, Ha⟩)⟩)
+  icases Hc with (%hw | ⟨%hw, (⟨%hr, (Hd | Hb)⟩ | ⟨%hr, Ha⟩)⟩)
   · iexfalso; ipureintro; omega
-  · icases Hd with ⟨%ev', %v', %nt, %toks, %A, %c, #Hreg', Hview', #Hts, Hcin, %hd⟩
-    obtain ⟨hacc, _hst, hA, hboot, hvd, hcpok⟩ := hd
+  · icases Hd with ⟨%ev', %v', %nt, %toks, %A, %c, #Hreg', Hview', #Hts, Hcin, #Hrdy, %hd⟩
+    obtain ⟨hacc, _hst, hA, hboot, hvd, hcpok, hnode⟩ := hd
     subst hw
     have hrs : r = uint.nat s := by omega
     subst hrs
     ihave %hx := ghostMapElem_agree _ _ _ _ _ _ $$ Hreg Hreg'
     subst hx
+    -- the node is ready (its readiness token), so a report of it was taken
+    ihave %hlr := ghost_map_lookup $$ Htok Hrdy
+    have hnz : n ≠ 0 := by
+      have := hrd (htm _ _ hlr); omega
+    ihave Htk := tkA_full ac.γ i n hnz $$ Htk
     ihave ⟨Htok, %htoks⟩ := tokSet_lookup ac.γ Tm toks $$ [Hts Htok]
     · iframe Hts Htok
     ihave ⟨Hcp, Hcin, %hin⟩ := cpTkO_lookup ac.γ Cm c.1 $$ [Hcp Hcin]
@@ -1292,27 +1401,81 @@ theorem node_take (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (i :
     iexists S', v', Tm', Cm'
     isplitr
     · ipureintro
-      refine ⟨hT, hsim', ?_, hvd, hC _ S σ V _ S' Cm Cm' hsim hP hboot hcpok.1 hT hcm hcnt.1 hcnt.2⟩
+      refine ⟨hT, hsim', ?_, hvd, hC _ S σ V _ S' Cm Cm' hsim hP (Or.inl hboot) hcpok.1 hT hcm hcnt.1 hcnt.2,
+        fun y hy => by rw [← hnode]; exact hRs _ S σ V _ S' hsim hP (Or.inl hboot) hT y hy, by omega⟩
       intro t u h
       rcases hTm' t u h with h | h
-      · exact hL _ S σ V _ S' t hsim hP hboot hT (htm t u h)
+      · exact hL _ S σ V _ S' t hsim hP (Or.inl hboot) hT (htm t u h)
       · exact hnt t h
     iframe Htok Hall' Hcp Hlb
     iexists (uint.nat s), (uint.nat s), true, Rm
-    iframe Hslot Htk Hrm Hview
+    iframe Hslot Hrm Hview
+    isplitl [Htk]
+    · unfold tkA; iright; iexact Htk
     isplitr
     · ipureintro
-      refine ⟨hRm, rfl, fun h => by omega, fun _ => rfl⟩
+      refine ⟨hRm, rfl, fun h => by omega, fun _ => rfl, fun h => by omega⟩
     iright
     isplitr; · ipureintro; rfl
     iright
     isplitr; · ipureintro; rfl
     iexists ev', nt, c
     iframe Hreg' Hview' Hnt Hout
+  · -- the boot: the node unbooted (the ticket), not ready, at its bootstrapped view
+    icases Hb with ⟨#Hreg', Hview', Hbt, %hb⟩
+    obtain ⟨hlog, hfl, htn⟩ := hb
+    subst hw
+    ihave ⟨%hn0', Htk⟩ := tkA_ticket ac.γ i n $$ [Htk Hbt]
+    · iframe Htk Hbt
+    subst hn0'
+    have hrs : r = uint.nat s := by omega
+    subst hrs
+    ihave %hx := ghostMapElem_agree _ _ _ _ _ _ $$ Hreg Hreg'
+    subst hx
+    have hnr : nameOf i ∉ S.ready := fun h => hrd h (by omega)
+    obtain ⟨S', hT, hsim', hrd'⟩ := hB ac.cfg S σ V i hsim hP hi hnr hlog hfl htn
+    have hT' : Takes S (bootEv i (V i)) S' := hT
+    have hbn : (bootEv i (V i)).node = nameOf i := rfl
+    have hbo : (bootEv i (V i)).node ∉ S.ready := by rw [hbn]; exact hnr
+    have hnrep : ∀ j m, ¬ RepliesAE (bootEv i (V i)) j m :=
+      fun j m h => absurd h.1 (by show go!"boot" ≠ go!"rpc.reply"; decide)
+    imod mono_nat_own_update (uint.nat s) (by omega) $$ Htk with ⟨Htk, #Hlb⟩
+    imod toks_mint ac.γ [Tok.ready (nameOf i)] Tm $$ [Htok] with ⟨%Tm', Htok, #Hall', #Hnt, %hTm'⟩
+    · iframe Htok Hall
+    imodintro
+    iexists S', V i, Tm', Cm
+    isplitr
+    · ipureintro
+      refine ⟨hT', by rw [upd_self]; exact hsim', ?_, rfl,
+        hC _ S σ V _ S' Cm Cm hsim hP (Or.inr hbo) (by show ([] : Str) ≠ go!"snapshot"; decide) hT' hcm
+          (fun j m => by rw [if_neg (hnrep j m)]; omega) (fun j m h => absurd h (hnrep j m)),
+        fun y hy => by rw [← hbn]; exact hRs _ S σ V _ S' hsim hP (Or.inr hbo) hT' y hy, by omega⟩
+      intro t u h
+      rcases hTm' t u h with h | h
+      · exact hL _ S σ V _ S' t hsim hP (Or.inr hbo) hT' (htm t u h)
+      · rw [List.mem_singleton] at h; subst h; exact hrd'
+    iframe Htok Hall' Hcp Hlb
+    iexists (uint.nat s), (uint.nat s), true, Rm
+    iframe Hslot Hrm Hview
+    isplitl [Htk]
+    · unfold tkA; iright; iexact Htk
+    isplitr
+    · ipureintro
+      refine ⟨hRm, rfl, fun h => by omega, fun _ => rfl, fun h => by omega⟩
+    iright
+    isplitr; · ipureintro; rfl
+    iright
+    isplitr; · ipureintro; rfl
+    iexists bootEv i (V i), [Tok.ready (nameOf i)], cpNone
+    iframe Hreg' Hview' Hnt
+    unfold cpOut cpNone cpTkO
+    simp only [if_true]
+    isplitr <;> itrivial
   · iexfalso; ipureintro; omega
 
 /-- **A take, on the invariant's state.** -/
-theorem take_step (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (X : AntSt) (nodes : List (w64 × w64))
+theorem take_step (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (hB : sim_boot.law)
+    (hRs : ready_step.law) (X : AntSt) (nodes : List (w64 × w64))
     (c : Checker) (k : Nat) (i : SID) (s : w64) (ev : Event) (x : w64 × w64)
     (x0 : RegV) (hik : ac.ids[k]? = some i) (hdone : c.done = false)
     (hverd : c.verdict = {}) (hx : nodes[k]? = some x) (hseq : inSeq x (W64 1) s) (hx0 : x0.1 = ev) :
@@ -1323,7 +1486,7 @@ theorem take_step (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (X :
   iintro ⟨HX, #Hreg, Hc⟩
   ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
   ihave %he := ghostVar_agree _ _ _ _ _ $$ Hc Hcoll
-  obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩ := hp
+  obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR, hRd⟩ := hp
   simp only [Prod.mk.injEq] at he
   obtain ⟨hn, hS⟩ := he
   subst hn
@@ -1332,10 +1495,11 @@ theorem take_step (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (X :
   rw [hx] at hx'
   cases hx'
   have hi : i ∈ X.σ.srvs := by rw [hsrvs]; exact List.mem_of_getElem? hik
-  imod node_take ac hL hC i x X.σ X.S X.V X.Tm X.Cm s x0 hsim hP hR hi htm hcm hseq $$ [Hk Hreg Htok Hall Hcp]
+  imod node_take ac hL hC hB hRs i x X.σ X.S X.V X.Tm X.Cm s x0 hsim hP hR hi htm hcm hseq
+    (hRd k i x hik hx) $$ [Hk Hreg Htok Hall Hcp]
     with ⟨%S', %v', %Tm', %Cm', %hq, Hk, Htok, #Hall', Hcp, #Hlb⟩
   · iframe Hk Hreg Htok Hall Hcp
-  obtain ⟨hT, hsim', htm', hvd, hcm'⟩ := hq
+  obtain ⟨hT, hsim', htm', hvd, hcm', hrn, hs0⟩ := hq
   rw [hx0] at hT
   obtain ⟨c', hnext, hd', hst'⟩ := hT
   have hc : c = { state := c.state } := checker_eta hdone hverd
@@ -1343,6 +1507,18 @@ theorem take_step (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (X :
   have hv' : c'.verdict = {} := by rw [(next_verdict hnext' hd').2, hverd]
   imod ghostVar_update_halves (X.nodes.set k (W64 1, s), S') _ _ _ $$ Hc Hcoll with ⟨Hc, Hcoll⟩
   have hk_lt : k < X.nodes.length := (List.getElem?_eq_some_iff.mp hx).1
+  have hRd' : ReadyOk ac.ids ⟨X.nodes.set k (W64 1, s), S', X.σ, upd X.V i v', Tm', Cm'⟩ := by
+    intro k' y x' hy hx' hyr
+    by_cases hkk : k' = k
+    · subst hkk
+      simp only [List.getElem?_set_self hk_lt] at hx'
+      cases hx'
+      exact hs0
+    · simp only [List.getElem?_set_ne (Ne.symm hkk)] at hx'
+      have hyi : y ≠ i := nodup_ne hnd hy hik hkk
+      rcases hrn (nameOf y) hyr with h | h
+      · exact hRd k' y x' hy hx' h
+      · exact absurd (nameOf_inj h) hyi
   ihave Hk' := nodeAt_mk ac ⟨X.nodes.set k (W64 1, s), S', X.σ, upd X.V i v', Tm', Cm'⟩ k i (W64 1, s) v' X.σ
     (by simp [List.getElem?_set_self hk_lt]) (by simp) rfl $$ Hk
   ihave #Hf := nodes_frame (GF := GF) ac X ⟨X.nodes.set k (W64 1, s), S', X.σ, upd X.V i v', Tm', Cm'⟩ k i hik hnd
@@ -1358,7 +1534,7 @@ theorem take_step (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (X :
   isplitl [Hcoll Htok Hcp Hall' Hlk Hl]
   · iexists ⟨X.nodes.set k (W64 1, s), S', X.σ, upd X.V i v', Tm', Cm'⟩
     iapply antAt_intro ac ⟨X.nodes.set k (W64 1, s), S', X.σ, upd X.V i v', Tm', Cm'⟩
-      ⟨hsim', hP, hsrvs, hnd, by simp [hlen], htm', hcm', hR⟩
+      ⟨hsim', hP, hsrvs, hnd, by simp [hlen], htm', hcm', hR, hRd'⟩
     iframe Hcoll Htok Hcp Hall' Hlk Hl
   · iexists c'
     rw [hst']
@@ -1385,13 +1561,13 @@ theorem read_step (ac : AntCtx GF) (X : AntSt) (nodes : List (w64 × w64)) (c : 
   cases hx'
   unfold nodeInv
   icases Hk with ⟨%n, %r, %w, %Rm, Hslot, Htk, Hrm, Hview, %hq, Hcase⟩
-  obtain ⟨hRm, hn, hn0, hn1⟩ := hq
-  ihave #Hlb := monoNatLbOwn_get $$ Htk
+  obtain ⟨hRm, hn, hn0, hn1, hnv⟩ := hq
+  ihave ⟨#Hlb, Htk⟩ := tkA_lb ac.γ i n $$ Htk
   ihave Hk : nodeInv ac i x (X.V i) X.σ $$ [Hslot Htk Hrm Hview Hcase]
   · unfold nodeInv
     iexists n, r, w, Rm
     iframe Hslot Htk Hrm Hview Hcase
-    ipureintro; exact ⟨hRm, hn, hn0, hn1⟩
+    ipureintro; exact ⟨hRm, hn, hn0, hn1, hnv⟩
   ihave Hk := nodeAt_mk ac X k i x (X.V i) X.σ hx rfl rfl $$ Hk
   ihave Hl := Hrest $$ %(nodeAt (GF := GF) ac X) [] Hk
   · iintro !> %k' %y %_ %_ H
@@ -1447,12 +1623,13 @@ acceptance. -/
 theorem node_register (ac : AntCtx GF) (i : SID) (x : w64 × w64) (vi : NodeV) (σ : PState) (r : Nat)
     (v : NodeV) (ev : Event) (v' : NodeV) (toks nt : List Tok) (A : PState → Prop) (c : CpIO)
     (hacc : AccOkC ac.cfg i v ev v' toks nt A c.1) (hst : AStable i v A) (hA : vi = v → A σ)
-    (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur) (hcp : CpOk ev c) :
-    nodeInv (GF := GF) ac i x vi σ ∗ idleTok ac i r v ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ⊢
+    (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur) (hcp : CpOk ev c) (hnode : ev.node = nameOf i) :
+    nodeInv (GF := GF) ac i x vi σ ∗ idleTok ac i r v ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ∗
+      tokF ac.γ (.ready (nameOf i)) ⊢
     |==> (nodeInv ac i x vi σ ∗ slotH ac.γ i (r + 1) true ∗ regF ac.γ i (r + 1) (ev, v', nt, c)) := by
   unfold nodeInv pendDep idleTok viewH slotH regF
-  iintro ⟨⟨%n, %r0, %w, %Rm, Hslot, Htk, Hrm, Hview, %hp, Hc⟩, ⟨Hslot', Hview'⟩, #Hts, Hcin⟩
-  obtain ⟨hRm, hn, hn0, hn1⟩ := hp
+  iintro ⟨⟨%n, %r0, %w, %Rm, Hslot, Htk, Hrm, Hview, %hp, Hc⟩, ⟨Hslot', Hview'⟩, #Hts, Hcin, #Hrdy⟩
+  obtain ⟨hRm, hn, hn0, hn1, hnv⟩ := hp
   ihave %hsl := ghostVar_agree _ _ _ _ _ $$ Hslot Hslot'
   ihave %hvw := ghostVar_agree _ _ _ _ _ $$ Hview Hview'
   simp only [Prod.mk.injEq] at hsl
@@ -1474,7 +1651,7 @@ theorem node_register (ac : AntCtx GF) (i : SID) (x : w64 × w64) (vi : NodeV) (
     iframe Hslot Htk Hrm Hview
     isplitr
     · ipureintro
-      refine ⟨?_, hn, hn0, hn1⟩
+      refine ⟨?_, hn, hn0, hn1, hnv⟩
       intro s y h
       by_cases he : r0 + 1 = s
       · omega
@@ -1484,28 +1661,29 @@ theorem node_register (ac : AntCtx GF) (i : SID) (x : w64 × w64) (vi : NodeV) (
     isplitr; · ipureintro; rfl
     ileft
     isplitr; · ipureintro; omega
+    ileft
     iexists ev, v', nt, toks, A, c
-    iframe Hreg Hview' Hts Hcin
+    iframe Hreg Hview' Hts Hcin Hrdy
     ipureintro
-    exact ⟨hacc, hst, hA rfl, hboot, hvd, hcp⟩
+    exact ⟨hacc, hst, hA rfl, hboot, hvd, hcp, hnode⟩
   · simp at hw
 
 theorem register_step (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) (r : Nat)
     (v : NodeV) (ev : Event) (v' : NodeV) (toks nt : List Tok) (A : PState → Prop) (c : CpIO)
     (hik : ac.ids[k]? = some i) (hacc : AccOkC ac.cfg i v ev v' toks nt A c.1) (hst : AStable i v A)
-    (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur) (hcp : CpOk ev c)
+    (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur) (hcp : CpOk ev c) (hnode : ev.node = nameOf i)
     (hA : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
       V i = v → A σ) :
-    antAt (GF := GF) ac X ∗ (idleTok ac i r v ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1) ⊢
+    antAt (GF := GF) ac X ∗ (idleTok ac i r v ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ∗ tokF ac.γ (.ready (nameOf i))) ⊢
     |==> ((∃ X', antAt ac X') ∗ (slotH ac.γ i (r + 1) true ∗ regF ac.γ i (r + 1) (ev, v', nt, c))) := by
-  iintro ⟨HX, Hidle, #Hts, Hcin⟩
+  iintro ⟨HX, Hidle, #Hts, Hcin, #Hrdy⟩
   ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
   obtain ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩ := hp
   ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
   ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
   imod node_register ac i x (X.V i) X.σ r v ev v' toks nt A c hacc hst
-    (fun h => hA X.S X.σ X.V hsim hP hsrvs h) hboot hvd hcp $$ [Hk Hidle Hts Hcin] with ⟨Hk, Hslot, #Hreg⟩
-  · iframe Hk Hidle Hts Hcin
+    (fun h => hA X.S X.σ X.V hsim hP hsrvs h) hboot hvd hcp hnode $$ [Hk Hidle Hts Hcin Hrdy] with ⟨Hk, Hslot, #Hreg⟩
+  · iframe Hk Hidle Hts Hcin Hrdy
   ihave Hk := nodeAt_mk ac X k i x (X.V i) X.σ hx rfl rfl $$ Hk
   ihave Hl := Hrest $$ %(nodeAt (GF := GF) ac X) [] Hk
   · iintro !> %k' %y %_ %_ H
@@ -1516,21 +1694,131 @@ theorem register_step (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) (r : Nat)
   iapply antAt_intro ac X ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩
   iframe Hcoll Htok Hcp Hall Hlk Hl
 
+/-- (helper bt) **Registering the boot** (the tracer, its boot ticket in hand): the ticket finds the node
+unbooted, so idle at `0` at its bootstrapped view; the boot's deposit made (`bootDep`, the ticket in it). -/
+theorem node_registerBoot (ac : AntCtx GF) (i : SID) (x : w64 × w64) (vi : NodeV) (σ : PState) (r : Nat)
+    (v : NodeV) :
+    nodeInv (GF := GF) ac i x vi σ ∗ idleTok ac i r v ∗ monoNatAuthOwn (ac.γ.tk i) (1 : Qp).half 0 ⊢
+    |==> (⌜r = 0 ∧ v = bootV ac.γg.g⌝ ∗ nodeInv ac i x vi σ ∗ slotH ac.γ i 1 true ∗
+      regF ac.γ i 1 (bootEv i v, v, [Tok.ready (nameOf i)], cpNone)) := by
+  unfold nodeInv idleTok viewH slotH
+  iintro ⟨⟨%n, %r0, %w, %Rm, Hslot, Htk, Hrm, Hview, %hp, Hc⟩, ⟨Hslot', Hview'⟩, Hbt⟩
+  obtain ⟨hRm, hn, hn0, hn1, hnv⟩ := hp
+  ihave %hsl := ghostVar_agree _ _ _ _ _ $$ Hslot Hslot'
+  ihave %hvw := ghostVar_agree _ _ _ _ _ $$ Hview Hview'
+  simp only [Prod.mk.injEq] at hsl
+  obtain ⟨h1, h2⟩ := hsl
+  subst h1; subst h2; subst hvw
+  ihave ⟨%hn0', Htk⟩ := tkA_ticket ac.γ i n $$ [Htk Hbt]
+  · iframe Htk Hbt
+  subst hn0'
+  ihave ⟨Htk, Hbt⟩ := (monoNat_split_half (GF := GF) (ac.γ.tk i) 0).1 $$ Htk
+  have hv : vi = bootV ac.γg.g := hnv rfl
+  icases Hc with (%hw | ⟨%hw, -⟩)
+  · obtain ⟨-, hr⟩ := hw
+    subst hr
+    have hfresh : Rm.lookup 1 = none := by
+      cases h : Rm.lookup 1 with
+      | none => rfl
+      | some y => have := hRm _ _ h; omega
+    imod ghost_map_insert_persist 1 ((bootEv i vi, vi, [Tok.ready (nameOf i)], cpNone) : RegV) hfresh $$ Hrm
+      with ⟨Hrm, #Hreg⟩
+    imod ghostVar_update_halves ((1 : Nat), true) _ _ _ $$ Hslot Hslot' with ⟨Hslot, Hslot'⟩
+    imodintro
+    isplitr
+    · ipureintro; exact ⟨rfl, hv⟩
+    isplitr [Hslot']
+    rotate_left
+    · unfold regF; iframe Hslot' Hreg
+    iexists 0, 1, true, Rm.insert 1 ((bootEv i vi, vi, [Tok.ready (nameOf i)], cpNone) : RegV)
+    iframe Hslot Hrm Hview
+    isplitl [Htk]
+    · unfold tkA; ileft; iframe Htk; ipureintro; rfl
+    isplitr
+    · ipureintro
+      refine ⟨?_, hn, hn0, hn1, hnv⟩
+      intro s y h
+      by_cases he : 1 = s
+      · omega
+      · rw [GMap.lookup_insert_ne _ _ he] at h
+        have := hRm _ _ h; omega
+    iright
+    isplitr; · ipureintro; rfl
+    ileft
+    isplitr; · ipureintro; rfl
+    iright
+    unfold bootDep regF viewH
+    iframe Hreg Hview' Hbt
+    ipureintro
+    subst hv
+    simp [bootV]
+  · simp at hw
+
+theorem register_stepBoot (ac : AntCtx GF) (X : AntSt) (k : Nat) (i : SID) (r : Nat) (v : NodeV)
+    (hik : ac.ids[k]? = some i) :
+    antAt (GF := GF) ac X ∗ (idleTok ac i r v ∗ monoNatAuthOwn (ac.γ.tk i) (1 : Qp).half 0) ⊢
+    |==> ((∃ X', antAt ac X') ∗ (⌜r = 0 ∧ v = bootV ac.γg.g⌝ ∗ slotH ac.γ i 1 true ∗
+      regF ac.γ i 1 (bootEv i v, v, [Tok.ready (nameOf i)], cpNone))) := by
+  iintro ⟨HX, Hidle, Hbt⟩
+  ihave ⟨Hcoll, Htok, Hcp, #Hall, %hp, Hlk, Hnodes⟩ := antAt_open ac X $$ HX
+  ihave ⟨Hk, Hrest⟩ := BigSepL.bigSepL_lookup_acc_impl (Φ := nodeAt (GF := GF) ac X) hik $$ Hnodes
+  ihave ⟨%x, %hx, Hk⟩ := nodeAt_open ac X k i $$ Hk
+  imod node_registerBoot ac i x (X.V i) X.σ r v $$ [Hk Hidle Hbt] with ⟨%hrv, Hk, Hslot, #Hreg⟩
+  · iframe Hk Hidle Hbt
+  ihave Hk := nodeAt_mk ac X k i x (X.V i) X.σ hx rfl rfl $$ Hk
+  ihave Hl := Hrest $$ %(nodeAt (GF := GF) ac X) [] Hk
+  · iintro !> %k' %y %_ %_ H
+    iexact H
+  imodintro
+  iframe Hslot Hreg
+  isplitl [Hcoll Htok Hcp Hall Hlk Hl]
+  · iexists X
+    iapply antAt_intro ac X hp
+    iframe Hcoll Htok Hcp Hall Hlk Hl
+  · ipureintro; exact hrv
+
+/-- (helper bt) **Registering the boot**, on the invariant: the report `1` of node `k + 1` (generation `1`). -/
+theorem ant_registerBoot (ac : AntCtx GF) (E : CoPset) (hE : ↑antN ⊆ E) (k : Nat) (i : SID) (r : Nat)
+    (v : NodeV) (hik : ac.ids[k]? = some i) :
+    antInv (GF := GF) ac ∗ idleTok ac i r v ∗ monoNatAuthOwn (ac.γ.tk i) (1 : Qp).half 0 ⊢
+    |={E}=> (⌜r = 0 ∧ v = bootV ac.γg.g⌝ ∗
+      waitTokC ac i 1 (bootEv i v) v [Tok.ready (nameOf i)] cpNone ∗
+      antSent ac (k + 1) (W64 1) (W64 1) (bootEv i v)) := by
+  iintro ⟨#Hinv, Hidle, Hbt⟩
+  imod antInv_acc ac E hE _ _ (fun X => register_stepBoot ac X k i r v hik) $$ [Hinv Hidle Hbt]
+    with ⟨%hrv, Hslot, #Hreg⟩
+  · iframe Hinv Hidle Hbt
+  imodintro
+  isplitr
+  · ipureintro; exact hrv
+  unfold waitTokC antSent
+  iframe Hslot Hreg
+  isplitr
+  · ipureintro; decide
+  iexists i
+  isplitr
+  · ipureintro; exact ⟨by simpa using hik, by omega, rfl⟩
+  iexists ((bootEv i v, v, [Tok.ready (nameOf i)], cpNone) : RegV)
+  rw [show uint.nat (W64 1) = 1 from rfl]
+  iframe Hreg
+  ipureintro; rfl
+
 /-- **Registering a report with its tickets** (`c`: the ticket deposited, kept or spent, and the one to
 mint). -/
 theorem ant_registerC (ac : AntCtx GF) (E : CoPset) (hE : ↑antN ⊆ E) (k : Nat) (i : SID) (r : Nat)
     (v : NodeV) (ev : Event) (v' : NodeV) (toks nt : List Tok) (A : PState → Prop) (c : CpIO)
     (hik : ac.ids[k]? = some i) (hr : r + 1 < 2 ^ 64) (hacc : AccOkC ac.cfg i v ev v' toks nt A c.1)
     (hst : AStable i v A) (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur) (hcp : CpOk ev c)
+    (hnode : ev.node = nameOf i)
     (hA : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
       V i = v → A σ) :
-    antInv (GF := GF) ac ∗ idleTok ac i r v ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ⊢
+    antInv (GF := GF) ac ∗ idleTok ac i r v ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ∗ tokF ac.γ (.ready (nameOf i)) ⊢
     |={E}=> (waitTokC ac i (r + 1) ev v' nt c ∗ antSent ac (k + 1) (W64 1) (W64 (r + 1)) ev) := by
-  iintro ⟨#Hinv, Hidle, #Hts, Hcin⟩
+  iintro ⟨#Hinv, Hidle, #Hts, Hcin, #Hrdy⟩
   imod antInv_acc ac E hE _ _
-    (fun X => register_step ac X k i r v ev v' toks nt A c hik hacc hst hboot hvd hcp hA) $$ [Hinv Hidle Hcin]
+    (fun X => register_step ac X k i r v ev v' toks nt A c hik hacc hst hboot hvd hcp hnode hA) $$ [Hinv Hidle Hcin]
     with ⟨Hslot, #Hreg⟩
-  · iframe Hinv Hidle Hts Hcin
+  · iframe Hinv Hidle Hts Hcin Hrdy
   imodintro
   have hw : uint.nat (W64 (r + 1)) = r + 1 := by word
   unfold waitTokC antSent
@@ -1550,14 +1838,15 @@ theorem ant_register (ac : AntCtx GF) (E : CoPset) (hE : ↑antN ⊆ E) (k : Nat
     (v : NodeV) (ev : Event) (v' : NodeV) (toks nt : List Tok) (A : PState → Prop)
     (hik : ac.ids[k]? = some i) (hr : r + 1 < 2 ^ 64) (hacc : AccOk ac.cfg i v ev v' toks nt A)
     (hst : AStable i v A) (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur) (hcp : CpOk ev cpNone)
+    (hnode : ev.node = nameOf i)
     (hA : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids →
       V i = v → A σ) :
-    antInv (GF := GF) ac ∗ idleTok ac i r v ∗ tokSet ac.γ toks ⊢
+    antInv (GF := GF) ac ∗ idleTok ac i r v ∗ tokSet ac.γ toks ∗ tokF ac.γ (.ready (nameOf i)) ⊢
     |={E}=> (waitTok ac i (r + 1) ev v' nt ∗ antSent ac (k + 1) (W64 1) (W64 (r + 1)) ev) := by
-  iintro ⟨#Hinv, Hidle, #Hts⟩
+  iintro ⟨#Hinv, Hidle, #Hts, #Hrdy⟩
   unfold waitTok
-  iapply ant_registerC ac E hE k i r v ev v' toks nt A cpNone hik hr (hacc.c _) hst hboot hvd hcp hA
-  iframe Hinv Hidle Hts
+  iapply ant_registerC ac E hE k i r v ev v' toks nt A cpNone hik hr (hacc.c _) hst hboot hvd hcp hnode hA
+  iframe Hinv Hidle Hts Hrdy
   simp only [cpNone, cpTkO]
   itrivial
 
@@ -1570,9 +1859,10 @@ theorem node_claim (ac : AntCtx GF) (i : SID) (x : w64 × w64) (vi : NodeV) (σ 
     |==> (nodeInv ac i x vi σ ∗ idleTok ac i r v' ∗ tokSet ac.γ nt ∗ cpOut ac.γ c) := by
   unfold nodeInv ansDep idleTok viewH slotH regF
   iintro ⟨⟨%n, %r0, %w, %Rm, Hslot, Htk, Hrm, Hview, %hp, Hc⟩, Hslot', #Hreg, #Hlb⟩
-  obtain ⟨hRm, hn, hn0, hn1⟩ := hp
+  obtain ⟨hRm, hn, hn0, hn1, hnv⟩ := hp
   ihave %hsl := ghostVar_agree _ _ _ _ _ $$ Hslot Hslot'
-  ihave %hle := monoNatLbOwn_valid _ _ _ _ $$ Htk Hlb
+  ihave ⟨%hle, Htk⟩ := tkA_valid ac.γ i n r $$ [Htk Hlb]
+  · iframe Htk Hlb
   simp only [Prod.mk.injEq] at hsl
   obtain ⟨h1, h2⟩ := hsl
   subst h1; subst h2
@@ -1592,7 +1882,7 @@ theorem node_claim (ac : AntCtx GF) (i : SID) (x : w64 × w64) (vi : NodeV) (σ 
     iexists n, r0, false, Rm
     iframe Hslot Htk Hrm Hview
     isplitr
-    · ipureintro; exact ⟨hRm, hn, hn0, hn1⟩
+    · ipureintro; exact ⟨hRm, hn, hn0, hn1, hnv⟩
     ileft
     ipureintro; exact ⟨rfl, hr⟩
 
@@ -1727,7 +2017,12 @@ theorem made_step (ac : AntCtx GF) (hm : sim_madeH.law) (hL : LinkMade ac) (X : 
       iexists n, r0, false, Rm
       iframe Hslot Htk Hrm Hview
       isplitr
-      · ipureintro; exact hq
+      · ipureintro
+        refine ⟨hq.1, hq.2.1, hq.2.2.1, hq.2.2.2.1, fun h0 => ?_⟩
+        have hb := hq.2.2.2.2 h0
+        rw [hvw] at hb
+        rw [hb] at hann
+        simp [bootV] at hann
       ileft
       ipureintro; exact hw
     ihave Hk := nodeAt_mk ac ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm, X.Cm⟩ k i x (madeOf v) σ' hx (by simp) rfl $$ Hk
@@ -1747,7 +2042,7 @@ theorem made_step (ac : AntCtx GF) (hm : sim_madeH.law) (hL : LinkMade ac) (X : 
     isplitl [Hcoll Htok Hcp Hall Hlk Hl]
     · iexists ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm, X.Cm⟩
       iapply antAt_intro ac ⟨X.nodes, X.S, σ', upd X.V i (madeOf v), X.Tm, X.Cm⟩
-        ⟨by rw [← hmadeV]; exact hsim', hgi.1, hsrvs', hnd, hlen, htm, hcm, runInv_of_ginv ac hgi⟩
+        ⟨by rw [← hmadeV]; exact hsim', hgi.1, hsrvs', hnd, hlen, htm, hcm, runInv_of_ginv ac hgi, fun k i x hk hx hr => hR.2 k i x hk hx hr⟩
       iframe Hcoll Htok Hcp Hall Hlk Hl
     · iframe Hslot' Hview'
   · simp at hw
@@ -1795,7 +2090,7 @@ theorem sync_step (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac) (X : A
   isplitr
   · ipureintro; exact ⟨hg, hg1, hkp⟩
   iapply antAt_intro ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩
-    ⟨hsim', hgi.1, by rw [hg.1, hsrvs], hnd, hlen, htm, hcm, runInv_of_ginv ac hgi⟩
+    ⟨hsim', hgi.1, by rw [hg.1, hsrvs], hnd, hlen, htm, hcm, runInv_of_ginv ac hgi, fun k i x hk hx hr => hR.2 k i x hk hx hr⟩
   unfold antLk
   iframe Hcoll Htok Hcp Hall Hlb' Hl' Hn
 
@@ -1822,17 +2117,19 @@ theorem ant_register_syncC (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync a
     (hE : ↑antN ⊆ E) (hE' : ac.linkMask ⊆ E \ ↑antN) (k : Nat) (i : SID) (r : Nat)
     (v : NodeV) (ev : Event) (v' : NodeV) (toks nt : List Tok) (A : PState → Prop) (c : CpIO) (σ1 : PState)
     (hik : ac.ids[k]? = some i) (hr : r + 1 < 2 ^ 64) (hacc : AccOkC ac.cfg i v ev v' toks nt A c.1)
-    (hst : AStableT i v A) (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur) (hcp : CpOk ev c) (hA1 : A σ1) :
+    (hst : AStableT i v A) (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur) (hcp : CpOk ev c)
+    (hnode : ev.node = nameOf i) (hA1 : A σ1) :
     antInv (GF := GF) ac ∗ idleTok ac i r v ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ∗
-      (github_com.hashicorp.raft.gprot.Inv ac.γg ∗ github_com.hashicorp.raft.gprot.psLb ac.γg σ1) ⊢
+      (github_com.hashicorp.raft.gprot.Inv ac.γg ∗ github_com.hashicorp.raft.gprot.psLb ac.γg σ1) ∗
+      tokF ac.γ (.ready (nameOf i)) ⊢
     |={E}=> (waitTokC ac i (r + 1) ev v' nt c ∗ antSent ac (k + 1) (W64 1) (W64 (r + 1)) ev) := by
-  iintro ⟨#Hinv, Hidle, #Hts, Hcin, Hgs⟩
+  iintro ⟨#Hinv, Hidle, #Hts, Hcin, Hgs, #Hrdy⟩
   imod antInv_accF ac E hE
     (iprop(idleTok ac i r v ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ∗ (github_com.hashicorp.raft.gprot.Inv ac.γg ∗
-      github_com.hashicorp.raft.gprot.psLb ac.γg σ1)))
+      github_com.hashicorp.raft.gprot.psLb ac.γg σ1) ∗ tokF ac.γ (.ready (nameOf i))))
     (iprop(slotH ac.γ i (r + 1) true ∗ regF ac.γ i (r + 1) (ev, v', nt, c)))
     (fun X => by
-      iintro ⟨HX, Hidle, #Hts, Hcin, Hgs⟩
+      iintro ⟨HX, Hidle, #Hts, Hcin, Hgs, #Hrdy⟩
       imod sync_step ac hs hL X σ1 (E \ ↑antN) hE' $$ [HX Hgs] with ⟨%σ', %hσ', HX⟩
       · iframe HX Hgs
       obtain ⟨hg, hg1, hkp⟩ := hσ'
@@ -1846,8 +2143,8 @@ theorem ant_register_syncC (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync a
         (fun h => by
           obtain ⟨_, _, ht, hvt, _⟩ := hkp i hi
           subst h
-          exact hst σ1 σ' hA1 hg1 ht hvt) hboot hvd hcp $$ [Hk Hidle Hts Hcin] with ⟨Hk, Hslot, #Hreg⟩
-      · iframe Hk Hidle Hts Hcin
+          exact hst σ1 σ' hA1 hg1 ht hvt) hboot hvd hcp hnode $$ [Hk Hidle Hts Hcin] with ⟨Hk, Hslot, #Hreg⟩
+      · iframe Hk Hidle Hts Hcin Hrdy
       ihave Hk := nodeAt_mk ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩ k i x (X.V i) σ' hx rfl rfl $$ Hk
       ihave Hl := Hrest $$ %(nodeAt (GF := GF) ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩) [] Hk
       · iintro !> %k' %y %_ %_ H
@@ -1857,7 +2154,7 @@ theorem ant_register_syncC (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync a
       iexists ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩
       iapply antAt_intro ac ⟨X.nodes, X.S, σ', X.V, X.Tm, X.Cm⟩ ⟨hsim, hP, hsrvs, hnd, hlen, htm, hcm, hR⟩
       iframe Hcoll Htok Hcp Hall Hlk Hl) $$ [Hinv Hidle Hcin Hgs] with ⟨Hslot, #Hreg⟩
-  · iframe Hinv Hidle Hts Hcin Hgs
+  · iframe Hinv Hidle Hts Hcin Hgs Hrdy
   imodintro
   have hw : uint.nat (W64 (r + 1)) = r + 1 := by word
   unfold waitTokC antSent
@@ -1878,15 +2175,16 @@ theorem ant_register_sync (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac
     (v : NodeV) (ev : Event) (v' : NodeV) (toks nt : List Tok) (A : PState → Prop) (σ1 : PState)
     (hik : ac.ids[k]? = some i) (hr : r + 1 < 2 ^ 64) (hacc : AccOk ac.cfg i v ev v' toks nt A)
     (hst : AStableT i v A) (hboot : ev.e ≠ go!"boot") (hvd : v'.dur = v.dur) (hcp : CpOk ev cpNone)
-    (hA1 : A σ1) :
+    (hnode : ev.node = nameOf i) (hA1 : A σ1) :
     antInv (GF := GF) ac ∗ idleTok ac i r v ∗ tokSet ac.γ toks ∗
-      (github_com.hashicorp.raft.gprot.Inv ac.γg ∗ github_com.hashicorp.raft.gprot.psLb ac.γg σ1) ⊢
+      (github_com.hashicorp.raft.gprot.Inv ac.γg ∗ github_com.hashicorp.raft.gprot.psLb ac.γg σ1) ∗
+      tokF ac.γ (.ready (nameOf i)) ⊢
     |={E}=> (waitTok ac i (r + 1) ev v' nt ∗ antSent ac (k + 1) (W64 1) (W64 (r + 1)) ev) := by
-  iintro ⟨#Hinv, Hidle, #Hts, Hgs⟩
+  iintro ⟨#Hinv, Hidle, #Hts, Hgs, #Hrdy⟩
   unfold waitTok
   iapply ant_register_syncC ac hs hL E hE hE' k i r v ev v' toks nt A cpNone σ1 hik hr (hacc.c _) hst hboot
-    hvd hcp hA1
-  iframe Hinv Hidle Hts Hgs
+    hvd hcp hnode hA1
+  iframe Hinv Hidle Hts Hgs Hrdy
   simp only [cpNone, cpTkO]
   itrivial
 
@@ -1899,7 +2197,8 @@ variable {GF : BundledGFunctors} [hG : HeapGS HasLC.hasLC GF]
 variable [sem : go.Semantics]
 variable [package_sem : github_com.hashicorp.raft.examples.antithesis.collector.Assumptions]
 
-theorem antProto_accept (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) :
+theorem antProto_accept (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (hB : sim_boot.law)
+    (hRs : ready_step.law) :
     (antProto (GF := GF) ac).AcceptLaw := by
   intro nodes c k g s ev x hdone hx hseq _hb
   show antSent ac (k + 1) g s ev ∗ antG ac nodes c ⊢ |={⊤}=> ∃ c', ⌜c.next ev = .ok c' ∧ c'.done = false⌝ ∗
@@ -1910,7 +2209,7 @@ theorem antProto_accept (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law
   simp only [Nat.add_sub_cancel] at hik
   subst hg
   imod antInv_acc ac ⊤ CoPset.subseteq_top _ _
-    (fun X => take_step ac hL hC X nodes c k i s ev x x0 hik hdone hverd hx hseq hx0) $$ [Hinv Hreg Hc]
+    (fun X => take_step ac hL hC hB hRs X nodes c k i s ev x x0 hik hdone hverd hx hseq hx0) $$ [Hinv Hreg Hc]
     with ⟨%c', %hc', Hc, #Hlb⟩
   · iframe Hinv Hreg Hc
   imodintro
@@ -1959,12 +2258,12 @@ theorem antProto_stale (ac : AntCtx GF) : (antProto (GF := GF) ac).StaleLaw := b
 
 /-- **The protocol's laws** (what `Collector.Report`'s spec takes), from the tokens' stability and the
 copy count's step law. -/
-theorem antProto_laws (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) :
-    (antProto (GF := GF) ac).Laws :=
-  ⟨antProto_accept ac hL hC, antProto_dup ac, antProto_stale ac⟩
+theorem antProto_laws (ac : AntCtx GF) (hL : tok_stable.law) (hC : cp_step.law) (hB : sim_boot.law)
+    (hRs : ready_step.law) : (antProto (GF := GF) ac).Laws :=
+  ⟨antProto_accept ac hL hC hB hRs, antProto_dup ac, antProto_stale ac⟩
 
 theorem antProto_laws_of (ac : AntCtx GF) (hL : SimLaws) : (antProto (GF := GF) ac).Laws :=
-  antProto_laws ac hL.1 hL.cpStep
+  antProto_laws ac hL.1 hL.cpStep hL.boot hL.readyStep
 
 end laws
 

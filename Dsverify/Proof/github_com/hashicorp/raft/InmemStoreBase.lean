@@ -94,6 +94,26 @@ theorem ent_none_of_not_mem (L : RLog) (k : Nat) (h : ¬(1 ≤ k ∧ k ≤ L.len
   · rfl
   · exact List.getElem?_eq_none (by omega)
 
+/-- `LogAbs.ins` pointwise. -/
+theorem LogAbs.lookup_ins (m : GMap Nat Entry) (first : Nat) (es : RLog) (k : Nat) :
+    (LogAbs.ins m first es).lookup k =
+      if first ≤ k ∧ k < first + es.length then es[k - first]? else m.lookup k := by
+  induction es generalizing m first with
+  | nil => simp only [LogAbs.ins, List.length_nil]; rw [if_neg (by omega)]
+  | cons e es ih =>
+    simp only [LogAbs.ins]
+    rw [ih]
+    show _ = _
+    by_cases h1 : first + 1 ≤ k ∧ k < first + 1 + es.length
+    · rw [if_pos h1, if_pos (by simp; omega)]
+      rw [show k - first = (k - (first + 1)) + 1 by omega, List.getElem?_cons_succ]
+    · rw [if_neg h1]
+      by_cases h2 : first = k
+      · subst h2
+        rw [if_pos (by simp), Nat.sub_self, List.getElem?_cons_zero]
+        exact (GMap.lookup_insert m first e)
+      · rw [GMap.lookup_insert_ne m e h2, if_neg (by simp; omega)]
+
 /-- The namespace of the reader-token pool. -/
 def inmemPoolN : Namespace := nroot.@"inmemstore"
 
@@ -125,7 +145,7 @@ def storeBody (γs : InmemNames) (i : Loc) (c : Conc) (q : Qp) : IProp GF :=
     c.mkv ↦${DFrac.own q} c.kvm ∗
     i.[InmemStore, go!"kvInt"] ↦{DFrac.own q} c.mint ∗
     c.mint ↦${DFrac.own q} c.st.ints ∗
-    ghostVar γs.log q.half c.L ∗
+    ghostVar γs.log q.half (c.L, c.lo) ∗
     ghostVar γs.kv q.half c.st ∗
     ⌜concOk c⌝ ∗ concPers c)
 
@@ -142,7 +162,7 @@ instance storeBody_fractional (γs : InmemNames) (i : Loc) (c : Conc) :
   have h1 := ownMap_fractional (GF := GF) c.mlog c.lm
   have h2 := ownMap_fractional (GF := GF) c.mkv c.kvm
   have h3 := ownMap_fractional (GF := GF) c.mint c.st.ints
-  have h4 := ghostVar_half_fractional (GF := GF) γs.log c.L
+  have h4 := ghostVar_half_fractional (GF := GF) γs.log (c.L, c.lo)
   have h5 := ghostVar_half_fractional (GF := GF) γs.kv c.st
   unfold storeBody
   infer_instance
@@ -179,17 +199,41 @@ theorem storeInv_unfold (γs : InmemNames) (i : Loc) (q : Qp) :
       c.mkv ↦${DFrac.own q} c.kvm ∗
       i.[InmemStore, go!"kvInt"] ↦{DFrac.own q} c.mint ∗
       c.mint ↦${DFrac.own q} c.st.ints ∗
-      ghostVar γs.log q.half c.L ∗
+      ghostVar γs.log q.half (c.L, c.lo) ∗
       ghostVar γs.kv q.half c.st ∗
       ⌜concOk c⌝ ∗ concPers c := by
   unfold storeInv storeBody; exact .rfl
 
+/-- (#68 H2b, helper bt) **The client's exclusive view of the log contents and `lowIndex`** (`lo`: what
+`FirstIndex()` returns). -/
+def inmemLogsLo (γs : InmemNames) (A : LogAbs) (lo : w64) : IProp GF := ghostVar γs.log (1 : Qp).half (A, lo)
+
+/-- The client's view of the log contents, with a property `Rb` of the contents and `lowIndex` (kept by the
+writes the client allows: `inmem_isLogStoreR`). -/
+def inmemLogsR (γs : InmemNames) (Rb : LogAbs → w64 → Prop) (A : LogAbs) : IProp GF :=
+  iprop(∃ lo : w64, inmemLogsLo γs A lo ∗ ⌜Rb A lo⌝)
+
 /-- The client's exclusive view of the log contents. -/
-def inmemLogs (γs : InmemNames) (A : LogAbs) : IProp GF := ghostVar γs.log (1 : Qp).half A
+def inmemLogs (γs : InmemNames) (A : LogAbs) : IProp GF := inmemLogsR γs (fun _ _ => True) A
+
+/-- `lowIndex` after a `StoreLogs` of `es` at `first` (Go: the first entry's index if it was `0`). -/
+def loStore (lo : w64) (first : Nat) (es : RLog) : w64 :=
+  if lo = W64 0 ∧ es ≠ [] then W64 (first : Int) else lo
+
+theorem inmemLogsLo_R (γs : InmemNames) (A : LogAbs) (lo : w64) :
+    inmemLogsLo (GF := GF) γs A lo ⊢ inmemLogs γs A := by
+  unfold inmemLogs inmemLogsR
+  iintro H
+  iexists lo
+  iframe H
 
 /-- The client's exclusive view of the stable-store contents. -/
 def kvView (γs : InmemNames) (st : StableAbs) : IProp GF := ghostVar γs.kv (1 : Qp).half st
 
+instance inmemLogsLo_timeless γs L lo : Timeless (inmemLogsLo (GF := GF) γs L lo) := by
+  unfold inmemLogsLo; infer_instance
+instance inmemLogsR_timeless γs Rb L : Timeless (inmemLogsR (GF := GF) γs Rb L) := by
+  unfold inmemLogsR; infer_instance
 instance inmemLogs_timeless γs L : Timeless (inmemLogs (GF := GF) γs L) := by
   unfold inmemLogs; infer_instance
 instance kvView_timeless γs st : Timeless (kvView (GF := GF) γs st) := by
@@ -232,12 +276,12 @@ instance isInmemStore_persistent γs i : Persistent (isInmemStore (GF := GF) γs
 
 /-! ### Ghost helpers -/
 
-theorem inmemLogs_agree (γs : InmemNames) (q : Qp) (L L' : LogAbs) :
-    ⊢ inmemLogs (GF := GF) γs L -∗ ghostVar γs.log q L' -∗ ⌜L = L'⌝ := by
-  unfold inmemLogs
+theorem inmemLogs_agree (γs : InmemNames) (q : Qp) (L : LogAbs) (lo : w64) (L' : LogAbs) (lo' : w64) :
+    ⊢ inmemLogsLo (GF := GF) γs L lo -∗ ghostVar γs.log q (L', lo') -∗ ⌜L = L' ∧ lo = lo'⌝ := by
+  unfold inmemLogsLo
   iintro H1 H2
   ihave %H := ghostVar_agree _ _ _ _ _ $$ H1 H2
-  ipureintro; exact H
+  ipureintro; simpa using H
 
 theorem kvView_agree (γs : InmemNames) (q : Qp) (st st' : StableAbs) :
     ⊢ kvView (GF := GF) γs st -∗ ghostVar γs.kv q st' -∗ ⌜st = st'⌝ := by
@@ -246,12 +290,13 @@ theorem kvView_agree (γs : InmemNames) (q : Qp) (st st' : StableAbs) :
   ihave %H := ghostVar_agree _ _ _ _ _ $$ H1 H2
   ipureintro; exact H
 
-theorem inmemLogs_update (γs : InmemNames) (L L' Lnew : LogAbs) :
-    ⊢ inmemLogs (GF := GF) γs L -∗ ghostVar γs.log (1 : Qp).half L' ==∗
-      inmemLogs γs Lnew ∗ ghostVar γs.log (1 : Qp).half Lnew := by
-  unfold inmemLogs
+theorem inmemLogs_update (γs : InmemNames) (L : LogAbs) (lo : w64) (L' : LogAbs) (lo' : w64) (Lnew : LogAbs)
+    (lonew : w64) :
+    ⊢ inmemLogsLo (GF := GF) γs L lo -∗ ghostVar γs.log (1 : Qp).half (L', lo') ==∗
+      inmemLogsLo γs Lnew lonew ∗ ghostVar γs.log (1 : Qp).half (Lnew, lonew) := by
+  unfold inmemLogsLo
   iintro H1 H2
-  imod ghostVar_update_halves Lnew γs.log L L' $$ H1 H2 with ⟨H1, H2⟩
+  imod ghostVar_update_halves (Lnew, lonew) γs.log (L, lo) (L', lo') $$ H1 H2 with ⟨H1, H2⟩
   imodintro; iframe
 
 theorem kvView_update (γs : InmemNames) (st st' stnew : StableAbs) :

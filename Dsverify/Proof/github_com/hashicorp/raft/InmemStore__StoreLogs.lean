@@ -22,26 +22,6 @@ namespace github_com.hashicorp.raft
 open proto
 
 
-/-- `LogAbs.ins` pointwise. -/
-theorem LogAbs.lookup_ins (m : GMap Nat Entry) (first : Nat) (es : RLog) (k : Nat) :
-    (LogAbs.ins m first es).lookup k =
-      if first ≤ k ∧ k < first + es.length then es[k - first]? else m.lookup k := by
-  induction es generalizing m first with
-  | nil => simp only [LogAbs.ins, List.length_nil]; rw [if_neg (by omega)]
-  | cons e es ih =>
-    simp only [LogAbs.ins]
-    rw [ih]
-    show _ = _
-    by_cases h1 : first + 1 ≤ k ∧ k < first + 1 + es.length
-    · rw [if_pos h1, if_pos (by simp; omega)]
-      rw [show k - first = (k - (first + 1)) + 1 by omega, List.getElem?_cons_succ]
-    · rw [if_neg h1]
-      by_cases h2 : first = k
-      · subst h2
-        rw [if_pos (by simp), Nat.sub_self, List.getElem?_cons_zero]
-        exact (GMap.lookup_insert m first e)
-      · rw [GMap.lookup_insert_ne m e h2, if_neg (by simp; omega)]
-
 /-- The loop's invariant after `k` iterations: the first `k` pointers are inserted at
 `first..first+k-1`, and `highIndex` is the larger of the old one and the last index inserted. -/
 def storeLoopInv (hi0 : w64) (lm0 : GMap w64 Loc) (first : Nat) (ptrs : List Loc) (k : Nat)
@@ -128,6 +108,36 @@ theorem storeLoopInv_final (A : LogAbs) (es : RLog) (lm0 : GMap w64 Loc) (first 
       simp [List.getElem?_eq_getElem h1, List.getElem?_eq_getElem h2]
     · rw [if_neg hr, if_neg hr]; exact hdom0 key
 
+/-- (helper bt) `lowIndex` after the loop's first `k` iterations from `lo`. -/
+def loK (lo : w64) (first k : Nat) : w64 := if lo = W64 0 ∧ 0 < k then W64 (first : Int) else lo
+
+theorem loK_step (lo : w64) (first k : Nat) (idx : w64) (hidx : uint.nat idx = first + k)
+    (h1 : 1 ≤ first) (h2 : first + k < 2 ^ 64) :
+    (if loK lo first k = W64 0 then idx else loK lo first k) = loK lo first (k + 1) := by
+  have hidxw : idx = W64 ((first + k : Nat) : Int) := by
+    apply BitVec.eq_of_toNat_eq; simp only [uint.nat] at hidx; word
+  have hf0 : W64 (first : Int) ≠ W64 0 := by intro h; have := congrArg uint.nat h; word
+  by_cases hl : lo = W64 0
+  · subst hl
+    rcases Nat.eq_zero_or_pos k with rfl | hk
+    · have e1 : loK (W64 0) first 0 = W64 0 := by unfold loK; simp
+      have e2 : loK (W64 0) first (0 + 1) = W64 (first : Int) := by unfold loK; simp
+      rw [e1, e2, if_pos rfl, hidxw]; simp
+    · have e1 : loK (W64 0) first k = W64 (first : Int) := by unfold loK; simp [hk]
+      have e2 : loK (W64 0) first (k + 1) = W64 (first : Int) := by unfold loK; simp
+      rw [e1, e2, if_neg hf0]
+  · have e1 : loK lo first k = lo := by unfold loK; rw [if_neg (fun h => hl h.1)]
+    have e2 : loK lo first (k + 1) = lo := by unfold loK; rw [if_neg (fun h => hl h.1)]
+    rw [e1, e2, if_neg hl]
+
+theorem loK_final (lo : w64) (first : Nat) (es : RLog) : loK lo first es.length = loStore lo first es := by
+  unfold loK loStore
+  congr 1
+  apply propext
+  constructor
+  · intro ⟨h1, h2⟩; exact ⟨h1, fun h => by rw [h] at h2; simp at h2⟩
+  · intro ⟨h1, h2⟩; exact ⟨h1, by cases es <;> simp_all⟩
+
 end github_com.hashicorp.raft
 
 section proof
@@ -153,17 +163,17 @@ theorem github_com.hashicorp.raft.InmemStore.StoreLogs.wp_proof :
   imod lc_fupd_elim_later (E := ⊤) $$ Hlc1 HP with HP
   icases (storeInv_unfold γs i 1).mp $$ HP with ⟨%c, Hgc, Hlow, Hhigh, Hlogsf, Hlogs, Hkvf, Hkv, Hkvintf, Hkvint, Hgl, Hgk, %Hok, #Hpers⟩
   ihave HI : (∃ (k : Nat) (lm : GMap w64 Loc) (low high : w64) (lp : Loc),
-      "Hctr" ∷ i_ptr ↦ W64 k ∗ "l" ∷ l_ptr ↦ lp ∗ "%Hk" ∷ ⌜k ≤ ptrs.length ∧ storeLoopInv c.L.hi c.lm first ptrs k lm high⌝ ∗
+      "Hctr" ∷ i_ptr ↦ W64 k ∗ "l" ∷ l_ptr ↦ lp ∗ "%Hk" ∷ ⌜k ≤ ptrs.length ∧ storeLoopInv c.L.hi c.lm first ptrs k lm high ∧ low = loK c.lo first k⌝ ∗
       "Hlogs" ∷ c.mlog ↦$ lm ∗
       "Hlow" ∷ i.[InmemStore, go!"lowIndex"] ↦ low ∗
       "Hhigh" ∷ i.[InmemStore, go!"highIndex"] ↦ high : IProp GF) $$ [i l Hlogs Hlow Hhigh]
   · iexists 0, c.lm, c.lo, c.L.hi, _
     iframe
-    ipureintro; exact ⟨by omega, storeLoopInv_init _ _ _ _⟩
+    ipureintro; exact ⟨by omega, storeLoopInv_init _ _ _ _, by unfold loK; simp⟩
   ihave %Hsllen := ownSlice_len $$ Hsl
   wp_for HI
   wp_if_destruct
-  · obtain ⟨Hk, Hinv⟩ := Hk
+  · obtain ⟨Hk, Hinv, Hlo⟩ := Hk
     have hk : k < ptrs.length := by word
     list_elem ptrs k as p
     rw [ite_eq_left_iff.mpr (by intro h; exfalso; apply h; constructor <;> word)]
@@ -179,8 +189,10 @@ theorem github_com.hashicorp.raft.InmemStore.StoreLogs.wp_proof :
     wp_auto
     wp_apply (wp_mapInsert go.uint64 c.mlog lm lv.Index' p) $$ [$Hlogs] with Hlogs
     wp_join iprop(∃ low2 : w64, i.[InmemStore, go!"lowIndex"] ↦ low2 ∗
-        l_ptr ↦ p ∗ iptr ↦ i) with [Hlow l Hrcv]
-      as ⟨%low2, Hlow, l, Hrcv⟩
+        ⌜low2 = if low = W64 0 then lv.Index' else low⌝ ∗ l_ptr ↦ p ∗ iptr ↦ i) with [Hlow l Hrcv]
+      as ⟨%low2, Hlow, %Hlow2, l, Hrcv⟩
+    · iexists _; iframe; ipureintro; first | rfl | rw [if_pos (by word)]
+    · iexists low; iframe; ipureintro; first | rfl | rw [if_neg (by word)]
     wp_join iprop(∃ high2 : w64, i.[InmemStore, go!"highIndex"] ↦ high2 ∗
         ⌜high2 = if uint.nat high < uint.nat lv.Index' then lv.Index' else high⌝ ∗ l_ptr ↦ p ∗
         iptr ↦ i) with [Hhigh l Hrcv]
@@ -194,30 +206,34 @@ theorem github_com.hashicorp.raft.InmemStore.StoreLogs.wp_proof :
     rw [hctr]
     iframe
     ipureintro
-    refine ⟨by omega, ?_⟩
-    subst Hhigh2
-    exact storeLoopInv_step c.L.hi c.lm first ptrs k lm high lv.Index' p Hinv Hidx.1 Hp_lookup
+    refine ⟨by omega, ?_, ?_⟩
+    · subst Hhigh2
+      exact storeLoopInv_step c.L.hi c.lm first ptrs k lm high lv.Index' p Hinv Hidx.1 Hp_lookup
+    · rw [Hlow2, Hlo]
+      exact loK_step c.lo first k lv.Index' Hidx.1 Hlen.2.2 (by omega)
   -- loop exit: all entries inserted; the linearization point
-  obtain ⟨Hk, Hinv⟩ := Hk
+  obtain ⟨Hk, Hinv, Hlo⟩ := Hk
   have hkn : k = ptrs.length := by word
   subst hkn
   iapply wp_ncfupd _ _ rfl
   iintro Hnc
   imod (fupd_mask_subseteq (PROP := IProp GF) (E1 := ⊤) (E2 := ⊤ \ ↑storeN) (by solve_ndisj)) with Hmask
   imod HΦ $$ Hnc with ⟨Hnc, HAU⟩
-  imod lc_fupd_elim_later (E := ∅) $$ Hlc2 HAU with ⟨%L, HL, Hclose⟩
-  ihave %HLeq := inmemLogs_agree γs _ L c.L $$ HL Hgl
-  subst HLeq
+  imod lc_fupd_elim_later (E := ∅) $$ Hlc2 HAU with ⟨%L, %lo, HL, Hclose⟩
+  ihave %HLeq := inmemLogs_agree γs _ L lo c.L c.lo $$ HL Hgl
+  obtain ⟨rfl, rfl⟩ := HLeq
+  have hlo : low = loStore c.lo first es := by rw [Hlo, Hlen.1]; exact loK_final _ _ _
   obtain ⟨hhigh', hlen', hdom'⟩ :=
-    storeLoopInv_final c.L es c.lm first ptrs lm high Hinv Hlen.1 Hlen.2 Hok.1 Hok.2.1
+    storeLoopInv_final c.L es c.lm first ptrs lm high Hinv Hlen.1 Hlen.2.1 Hok.1 Hok.2.1
   subst hhigh'
-  imod inmemLogs_update γs c.L c.L (c.L.store first es) $$ HL Hgl with ⟨HL, Hgl⟩
-  imod conc_update γs c { c with L := c.L.store first es, lo := low, lm := lm } $$ Hgc with Hgc
+  subst hlo
+  imod inmemLogs_update γs c.L c.lo c.L c.lo (c.L.store first es) (loStore c.lo first es) $$ HL Hgl with ⟨HL, Hgl⟩
+  imod conc_update γs c { c with L := c.L.store first es, lo := loStore c.lo first es, lm := lm } $$ Hgc with Hgc
   imod Hclose $$ HL with HΦ
   imod Hmask with -
   imodintro
   iframe Hnc
-  ihave #Hpers' : (concPers (GF := GF) { c with L := c.L.store first es, lo := low, lm := lm }) $$ [Hpers]
+  ihave #Hpers' : (concPers (GF := GF) { c with L := c.L.store first es, lo := loStore c.lo first es, lm := lm }) $$ [Hpers]
   · unfold concPers
     iNamed Hpers
     isplitl
@@ -250,7 +266,7 @@ theorem github_com.hashicorp.raft.InmemStore.StoreLogs.wp_proof :
     $$ [$Hlocked Hgc Hlow Hhigh Hlogsf Hlogs Hkvf Hkv Hkvintf Hkvint Hgl Hgk]
   · inext
     iapply (storeInv_unfold γs i 1).mpr
-    iexists { c with L := c.L.store first es, lo := low, lm := lm }
+    iexists { c with L := c.L.store first es, lo := loStore c.lo first es, lm := lm }
     dsimp only
     iframe
     iframe #

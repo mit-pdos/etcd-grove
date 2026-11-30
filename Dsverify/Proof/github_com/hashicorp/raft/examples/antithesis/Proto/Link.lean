@@ -471,7 +471,8 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
       iapply (antAt_lk ac γa hlk _).2
       iframe Hcoll Htok Hcp Hall Hlb' Hn
       isplitr
-      · ipureintro; exact ⟨hsim', hgi.1, by rw [hg.1, hsrvs], hnd, hlen, htm, hcm, runInv_of_ginv ac hgi⟩
+      · ipureintro; exact ⟨hsim', hgi.1, by rw [hg.1, hsrvs], hnd, hlen, htm, hcm, runInv_of_ginv ac hgi,
+          fun k i x hk hx hr => hR.2 k i x hk hx hr⟩
       unfold lkC
       iframe Harm
       iexists M'; iframe Hq
@@ -556,7 +557,12 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
       iexists n, r, false, Rm
       iframe Hslot Htk Hrm Hview
       isplitr
-      · ipureintro; exact hq
+      · ipureintro
+        refine ⟨hq.1, hq.2.1, hq.2.2.1, hq.2.2.2.1, fun h0 => ?_⟩
+        have hb := hq.2.2.2.2 h0
+        rw [hvw] at hb
+        rw [hb] at hann
+        simp [bootV] at hann
       ileft
       ipureintro; exact hw
     ihave Hk := nodeAt_mk ac X' k i x (madeOf v) σ' hx (by simp [X']) rfl $$ Hk
@@ -579,7 +585,8 @@ theorem ant_imgLaw (ac : AntCtx GF) (γa : SID → GName) (hlk : ac.lk = lkC ac.
       iframe Hcoll Htok Hcp Hall Hlb' Hn
       isplitr
       · ipureintro
-        exact ⟨by show Sim ac.cfg X.S σ' (upd X.V i (madeOf v)); rw [← hmadeV]; exact hsim', hgi.1, hsrvs', hnd, hlen, htm, hcm, runInv_of_ginv ac hgi⟩
+        exact ⟨by show Sim ac.cfg X.S σ' (upd X.V i (madeOf v)); rw [← hmadeV]; exact hsim', hgi.1, hsrvs', hnd, hlen, htm, hcm, runInv_of_ginv ac hgi,
+          fun k i x hk hx hr => hR.2 k i x hk hx hr⟩
       unfold lkC
       iframe Harm
       iexists M'; iframe Hq

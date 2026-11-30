@@ -260,6 +260,7 @@ theorem server.wp_proof
   -- the stores
   wp_apply (wp_NewInmemStore hTB) $$ [] as %logs ⟨%γs1, #Hlogs, Hl1, -⟩
   · iframe #
+  ihave Hl1 := inmemLogsLo_R γs1 _ _ $$ Hl1
   wp_apply (wp_NewInmemStore hTB) $$ [] as %stb ⟨%γs2, #Hstb, -, Hkv2⟩
   · iframe #
   ihave #Hsinit : isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.snapstore $$ []

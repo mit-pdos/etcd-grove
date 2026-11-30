@@ -128,19 +128,19 @@ theorem ant_emitStep (ac : AntCtx GF) (k : Nat) (i : SID) (hik : ac.ids[k]? = so
     (hcp : CpOk (atNode (nameOf i) ev) c)
     (hA : ∀ (S : State) (σ : PState) (V : SID → NodeV), Sim ac.cfg S σ V → PInv σ → σ.srvs = ac.ids → A σ)
     (r : Nat) (hfit : repFits (repOf (antSC ac k i) (r + 1) ev)) (Q : Nat → IProp GF) :
-    antInv ac ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ∗
+    antInv ac ∗ tokF ac.γ (.ready (nameOf i)) ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ∗
       (∀ r', antR ac i r' -∗ tokSet ac.γ nt -∗ cpOut ac.γ c ={⊤}=∗ Q r') ⊢
     emitStep (antSC ac k i) ev r Q := by
-  iintro ⟨#Hinv, #Hts, Hcin, Hk⟩
+  iintro ⟨#Hinv, #Hrdy, #Hts, Hcin, Hk⟩
   iunfold emitStep
   rw [show (antSC ac k i).R r = antR ac i r from rfl]
   iintro HR Hrc
   ihave ⟨%hr, ⟨%v, Hidle, Hrs⟩⟩ := antR_tick ac i r $$ [HR Hrc]
   · iframe HR Hrc
   imod ant_registerC ac ⊤ CoPset.subseteq_top k i r v (atNode (nameOf i) ev) (f v) toks nt A c hik hr
-    (hacc v) (hst v) hboot (hvd v) hcp (fun S σ V hS hP hs _ => hA S σ V hS hP hs)
-    $$ [Hinv Hidle Hts Hcin] with ⟨Hw, Hsent⟩
-  · iframe Hinv Hidle Hts Hcin
+    (hacc v) (hst v) hboot (hvd v) hcp rfl (fun S σ V hS hP hs _ => hA S σ V hS hP hs)
+    $$ [Hinv Hidle Hts Hcin Hrdy] with ⟨Hw, Hsent⟩
+  · iframe Hinv Hidle Hts Hcin Hrdy
   imodintro
   isplitr
   · ipureintro; exact ⟨hr, hfit⟩
@@ -166,18 +166,18 @@ theorem ant_emitStepS (ac : AntCtx GF) (hs : sim_sync.law) (hL : LinkSync ac)
     (hst : ∀ v, AStableT i v A) (hboot : ev.e ≠ go!"boot") (hvd : ∀ v, (f v).dur = v.dur)
     (hcp : CpOk (atNode (nameOf i) ev) c) (hA1 : A σ1)
     (r : Nat) (hfit : repFits (repOf (antSC ac k i) (r + 1) ev)) (Q : Nat → IProp GF) :
-    antInv ac ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ∗ gprot.Inv (GF := GF) ac.γg ∗ gprot.psLb ac.γg σ1 ∗
+    antInv ac ∗ tokF ac.γ (.ready (nameOf i)) ∗ tokSet ac.γ toks ∗ cpTkO ac.γ c.1 ∗ gprot.Inv (GF := GF) ac.γg ∗ gprot.psLb ac.γg σ1 ∗
       (∀ r', antR ac i r' -∗ tokSet ac.γ nt -∗ cpOut ac.γ c ={⊤}=∗ Q r') ⊢
     emitStep (antSC ac k i) ev r Q := by
-  iintro ⟨#Hinv, #Hts, Hcin, #Hg, #Hlb, Hk⟩
+  iintro ⟨#Hinv, #Hrdy, #Hts, Hcin, #Hg, #Hlb, Hk⟩
   iunfold emitStep
   rw [show (antSC ac k i).R r = antR ac i r from rfl]
   iintro HR Hrc
   ihave ⟨%hr, ⟨%v, Hidle, Hrs⟩⟩ := antR_tick ac i r $$ [HR Hrc]
   · iframe HR Hrc
   imod ant_register_syncC ac hs hL ⊤ CoPset.subseteq_top hE' k i r v (atNode (nameOf i) ev) (f v) toks nt A c
-    σ1 hik hr (hacc v) (hst v) hboot (hvd v) hcp hA1 $$ [Hinv Hidle Hts Hcin Hg Hlb] with ⟨Hw, Hsent⟩
-  · iframe Hinv Hidle Hts Hcin Hg Hlb
+    σ1 hik hr (hacc v) (hst v) hboot (hvd v) hcp rfl hA1 $$ [Hinv Hidle Hts Hcin Hg Hlb Hrdy] with ⟨Hw, Hsent⟩
+  · iframe Hinv Hidle Hts Hcin Hg Hlb Hrdy
   imodintro
   isplitr
   · ipureintro; exact ⟨hr, hfit⟩
@@ -477,8 +477,9 @@ theorem repFits_fail (sc : SinkCtx GF) (r : Nat) (kind peer : Str) (rq : Req) (h
 theorem ant_failStep (ac : AntCtx GF) (k : Nat) (i : SID) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64)
     (kind peer : Str) (rq : Req) (hks : kind ≠ go!"snapshot") (r : Nat)
     (hfit : repFits (repOf (antSC ac k i) (r + 1) (evFailV kind peer rq))) :
-    antInv ac ⊢ emitStep (antSC ac k i) (evFailV kind peer rq) r (fun r' => (antSC ac k i).R r') := by
-  iintro #Hinv
+    antInv ac ∗ tokF ac.γ (.ready (nameOf i)) ⊢
+      emitStep (antSC ac k i) (evFailV kind peer rq) r (fun r' => (antSC ac k i).R r') := by
+  iintro #⟨Hinv, Hrdy⟩
   rw [show (fun r' => (antSC ac k i).R r') = (fun r' => antR ac i r') from rfl]
   have hE : (evFailV kind peer rq).has &&& fE ≠ 0 := by
     show (fE ||| fKind ||| fPeer ||| fReq) &&& fE ≠ 0; decide
@@ -489,7 +490,7 @@ theorem ant_failStep (ac : AntCtx GF) (k : Nat) (i : SID) (hik : ac.ids[k]? = so
     (fun v => (accOk_fail simLaws.noStep ac.cfg i v (evFailV kind peer rq) rfl hE rfl hK).c _)
     (fun v => aStable_true i v) (by show go!"rpc.fail" ≠ go!"boot"; decide) (fun _ => rfl)
     (cpOk_none hks (by rw [he]; decide) (by rw [he]; decide)) (fun _ _ _ _ _ _ => trivial) r hfit
-  iframe Hinv
+  iframe Hinv Hrdy
   isplitr
   · iapply tokSet_nil
   isplitr
@@ -504,7 +505,7 @@ contract; an append's entries are at most 64, each within the clients' predicate
 deployment's sizes (`AntSizes`). -/
 theorem ant_failLaws (ac : AntCtx GF) (tc : TracerCtx GF) (k : Nat) (i : SID) (hsc : tc.sc = antSC ac k i)
     (hγ : tc.γ = ac.γg) (hik : ac.ids[k]? = some i) (hk : k + 1 < 2 ^ 64) (hsz : AntSizes ac) :
-    antInv ac ∗ gprot.Inv ac.γg ⊢
+    antInv ac ∗ gprot.Inv ac.γg ∗ tokF ac.γ (.ready (nameOf i)) ⊢
       (□ ∀ (j : SID) (rq : github_com.hashicorp.raft.AppendEntriesRequest) (snd : SID)
           (T prev pt : Nat) (ents : RLog) (lci : Nat) (ss : Snap) (r : Nat),
         gprot.isSrv tc.γ j -∗ github_com.hashicorp.raft.aeReq tc.γ rq snd T prev pt ents lci ss -∗
@@ -519,7 +520,7 @@ theorem ant_failLaws (ac : AntCtx GF) (tc : TracerCtx GF) (k : Nat) (i : SID) (h
         gprot.isSrv tc.γ j -∗
         emitStep tc.sc (evFailV go!"timeoutnow" (nameV j) {}) r (fun r' => tc.sc.R r')) := by
   rw [hsc, hγ]
-  iintro ⟨#Hinv, #Hg⟩
+  iintro ⟨#Hinv, #Hg, #Hrdy⟩
   have hn := antSC_name ac hsz k i hik
   have hpv : ∀ j : SID, j.length ≤ 64 → (nameV j).length ≤ 68 := fun j h => by have := nameV_len j; omega
   have hq0 : logN ([] : List HraftCheck.Entry) ≤ 9 + 1072 * 64 := by simp [logN]
@@ -536,7 +537,7 @@ theorem ant_failLaws (ac : AntCtx GF) (tc : TracerCtx GF) (k : Nat) (i : SID) (h
     obtain ⟨h1, h2⟩ := h12
     iapply ant_failStep ac k i hik hk _ _ _ (aeKindV_ne rq) r
       (repFits_fail _ _ _ _ _ hn (aeKindV_len rq) (hpv j h1) h2)
-    iexact Hinv
+    iframe Hinv Hrdy
   isplitr
   · iintro !> %j %rq %r #Hvj
     iapply emitStep_pre _ _ _ _ (j.length ≤ 64)
@@ -545,7 +546,7 @@ theorem ant_failLaws (ac : AntCtx GF) (tc : TracerCtx GF) (k : Nat) (i : SID) (h
     iintro %h1
     iapply ant_failStep ac k i hik hk _ _ _ (by decide) r
       (repFits_fail _ _ _ _ _ hn (by decide) (hpv j h1) hq0)
-    iexact Hinv
+    iframe Hinv Hrdy
   isplitr
   · iintro !> %j %rq %r #Hvj
     iapply emitStep_pre _ _ _ _ (j.length ≤ 64)
@@ -554,7 +555,7 @@ theorem ant_failLaws (ac : AntCtx GF) (tc : TracerCtx GF) (k : Nat) (i : SID) (h
     iintro %h1
     iapply ant_failStep ac k i hik hk _ _ _ (by decide) r
       (repFits_fail _ _ _ _ _ hn (by decide) (hpv j h1) hq0)
-    iexact Hinv
+    iframe Hinv Hrdy
   · iintro !> %j %r #Hvj
     iapply emitStep_pre _ _ _ _ (j.length ≤ 64)
     isplitl
@@ -562,7 +563,7 @@ theorem ant_failLaws (ac : AntCtx GF) (tc : TracerCtx GF) (k : Nat) (i : SID) (h
     iintro %h1
     iapply ant_failStep ac k i hik hk _ _ _ (by decide) r
       (repFits_fail _ _ _ _ _ hn (by decide) (hpv j h1) hq0)
-    iexact Hinv
+    iframe Hinv Hrdy
 
 
 /-- (helper rf) **A log store write's batch fits**: the entries raft's window for a `StoreLogs` stores are at most
