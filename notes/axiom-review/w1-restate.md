@@ -886,3 +886,31 @@ row 3's §F4 `walFilesC`'s `walCommitMono`, open row-3 work, first reached now t
   them (`EtcdServer__start`/`run`, `NewServer`, ...) were not reached through those two.
   `ReadAllIdx`, `validSnapshotEntriesPinned`, `SimFold`, `RnNewStorage` are not in this target set.
 - **Next:** unchanged from §23. Step 2 (2)-(3) and the Links come after row 3's later commits. `step2-wip.patch` is not applied.
+
+## 25. W1-E (2026-11-30): lean `9a65ce6dde` (row 3 landed) merged; step 2's plan against row 3's final specs
+
+**Merge** `90c8d049a4`: 9 conflicts, all resolved to lean's side (each file now equals lean's): the `package_sem`
+variable in `SnapTake`/`SnapRO`/`ApplyAllSnapLemmas` (W1-C/D's fixes duplicated lean's), `InvWalCrash`'s stop
+image (row 3's `walLive Hs`, `walCommitMono Hs`), comment wording in `bootstrappedRaft__newRaftNode` and raft
+`RestartNode` (copies regenerated). EnterCut/newRaft/helpers auto-merged. Every generator `--check` clean, every
+Link up to date, `goose.py --check` rc 0 against Perennial `d76fe0fd5`.
+
+**Step 2 plan (option (a), decided by etcd-grove-03; §15, §18, §23), on row 3's landed reader:**
+1. Pure core (one commit when `lean-check -a` is clean): apply `/shared/tmp/w1-q/step2-wip.patch` minus the
+   five helpers already in (`/shared/tmp/w1/e/*.patch`; `TailCrashPure-ctx.patch` is `TailCrashPure`'s part with
+   the helpers as context; all five apply with `git apply --check`). It gives `tail_frame_matchV`/`tail_decodeV`/
+   `tail_decode` the `htyp : ∀ y ∈ R, TypOk y` premise and the `StopAt` conclusion, `TailAsOf` over `W1Bytes`,
+   `PendStop`'s last conjunct as `StopAt` (`Abs.lean`), `TailCrashW`/`TailCrash`'s `htyp`, `TailCrashRep`.
+2. The reader: `walDecodeFiles_running` (`ReadAllDecode.lean:133`, row 3 kept its form) and
+   `walDecodeFiles_running_end` (`ReadAllEnd.lean:128`, new with row 3) conclude `∃ Y, (∀ y ∈ Y.head?, y.typ =
+   0#64) ∧ recs = … ++ X ++ Y` (§18's prepared form); `walReadFiles_running`/`_end` carry `Y` to their users
+   (now 14 files: `FilesAt`, `FilesAtRun`, `ReadAllDecode`, `ReadAllEnd`, `ReadAllFiles`, `ReadAllLoop`,
+   `ReadAllLoopP`, `ReadAllOk`, `ReadAllPure`, `ReadAllSegment`, `ReadAllWFPure`, `UnsavedDefs`, `VsePure`,
+   `WAL__ReadAll`). `ReadAll`'s fold: a `Type`-0 head is `unexpectedType` (the error arm), so success ⇒ `Y = []`.
+3. The internal spec change (a): `ValidSnapshotEntries`/`validSnapshotEntries`' success post (row 3's
+   `walSnapsAt ps (walValidSnaps (d.H.map toM) d.cut)`) gains the alternative "the tail holds a `Type`-0
+   record" and `WAL__ReadAll.spec`'s atomic premise (row 3's `some s = walNewestPair (walValidSnaps …) ∧
+   walOpenPos … ≤ d.unl ∧ walCommitMono …`) is weakened to match, its error arm covering it; ledger entry in
+   `notes/specs-only/ledger.md` first. Then etcdstart's `walBoot0` (`WalAreas.lean`), `RepairDecode`,
+   `CrashStart`, `CutCrash`, `PurgeW1`, the WalTester reference (`SimFold`). Last: `W1.lean`'s `W1Bytes`
+   (trusted text: report before/after first).
