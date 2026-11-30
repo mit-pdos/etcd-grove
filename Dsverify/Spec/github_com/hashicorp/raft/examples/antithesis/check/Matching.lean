@@ -28,7 +28,7 @@ abbrev Matching.spec : Prop :=
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft.examples.antithesis.check ∗
       logRO al a ∗
       logRO bl b ∗
-      ⌜(a.length : Int) < 2 ^ 63 - 1⌝ }}
+      ⌜((min a.length b.length : Nat) : Int) < 2 ^ 63 - 1⌝ }}
     (App (App (Val (@! github_com.hashicorp.raft.examples.antithesis.check.Matching)) (Val #al)) (Val #bl))
   {{ RET #(matching a b); True }}
 
