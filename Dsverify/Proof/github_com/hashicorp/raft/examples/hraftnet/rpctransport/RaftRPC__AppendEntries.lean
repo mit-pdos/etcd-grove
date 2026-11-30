@@ -76,7 +76,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.AppendE
       (github_com.hashicorp.raft.rpcRespP github_com.hashicorp.raft.AppendEntriesResponse.ty
         (github_com.hashicorp.raft.aeRespQ γ (wa i) i snd T prev pt ents lci ss))) $$ [$Ht Hp Hlp Hval Hhist Hwr]
     as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
-  · iintro %ch %γc #Hb
+  · iintro %ch %γc Hb
     isplit
     · unfold github_com.hashicorp.raft.rpcP
       ileft

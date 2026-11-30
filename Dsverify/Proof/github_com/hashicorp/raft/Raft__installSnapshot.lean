@@ -96,7 +96,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     Hst, Hstl, -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hca, Hcfgs, #Hcfg, #Hccfg, %Hcf, #Hcmt, #Hlch,
     #Hlchan, Hlown, %Hcap⟩
   unfold isRpcP
-  icases HrpcP with ⟨%p, %rq, %snd, %T, %x, %stx, %b, %rd, %γc, %Hrv, Hp, Hreq, Hstream, Hann, #Hbag⟩
+  icases HrpcP with ⟨%p, %rq, %snd, %T, %x, %stx, %b, %rd, %γc, %Hrv, Hp, Hreq, Hstream, Hann, Hbag⟩
   iunfold raftAnn at Hann
   iunfold reqAnn at Hann
   icases Hann with ⟨#HannT, Hannq, Hannf⟩
@@ -168,7 +168,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     imodintro
     ihave Hdone : rc.hk.net.done i (.is snd T x stx) true (uint.nat (W64 (s.term : Int))) $$ [Hdone]
     · rw [show uint.nat (W64 (s.term : Int)) = s.term by simp only [uint.nat]; word]; iexact Hdone
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, -⟩
     · iframe rpc Hbag
       unfold rpcRespAnyP
       iright
@@ -293,7 +293,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     imodintro
     ihave Hdone : rc.hk.net.done i (.is snd T x stx) true (uint.nat rv.Term') $$ [Hdone]
     · rw [Hrv.2.2]; iexact Hdone
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, -⟩
     · iframe rpc Hbag
       unfold rpcRespAnyP
       iright
@@ -377,7 +377,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     try wp_auto
     rw [Hrv2]
     wp_apply wp_Copy_Discard dw rd.ty rd.v R b eof HnWT Hb63 $$ [$Hdw $Heof $HR $HRs] as %n0 %e0 ⟨%k0, %Hk0, HR⟩
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc] as rpc
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc] as ⟨rpc, -⟩
     · iframe rpc Hbag
       unfold rpcRespAnyP
       ileft; ipureintro; simp
@@ -440,7 +440,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     rw [Hrv2]
     wp_apply wp_Copy_Discard dw rd.ty rd.v R (b.drop kr) eof HnWT (by simp; omega)
       $$ [$Hdw $Heof $HR $HRs] as %n0 %e0 ⟨%k0, %Hk0, HR⟩
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc] as rpc
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc] as ⟨rpc, -⟩
     · iframe rpc Hbag
       unfold rpcRespAnyP
       ileft; ipureintro; simp
@@ -995,7 +995,7 @@ theorem github_com.hashicorp.raft.Raft.installSnapshot.wp_proof
     imodintro
     ihave Hdone : rc.hk.net.done i (.is snd T x stx) true (uint.nat rv.Term') $$ [Hdone]
     · rw [Hrv.2.2, ← Hs'T]; iexact Hdone
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, -⟩
     · iframe rpc Hbag
       unfold rpcRespAnyP
       iright

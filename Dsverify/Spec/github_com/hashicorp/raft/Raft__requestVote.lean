@@ -29,10 +29,10 @@ variable [package_sem : github_com.hashicorp.raft.Assumptions]
 responds on `rpc.RespChan` (granted only with `voteIs γ i T c`). -/
 abbrev github_com.hashicorp.raft.Raft.requestVote.spec : Prop :=
   ∀ (r : Loc) (γ : GNames) (rc : RCtx GF) (i : SID) (rpc : RPC) (p : Loc) (rq : RequestVoteRequest)
-    (c : SID) (T li lt : Nat) (γc : ChanNames) (s : SState) (st : w32) (tid : Nat),
+    (c : SID) (T li lt : Nat) (γc : SpscNames) (s : SState) (st : w32) (tid : Nat),
   {{ isPkgInit (PROP := IProp GF) pkg_id.github_com.hashicorp.raft ∗ isRaft r γ rc i ∗
      mainOwnAt r γ rc i s st ∗ rtok tid ∗ p ↦□ rq ∗ rvReq γ rq c T li lt ∗
-     isChanBag (V := RPCResponse) γc rpc.RespChan'
+     respCh γc rpc.RespChan'
        (rpcRespP RequestVoteResponse.ty (rvRespQ γ (raftAnn rc.hk i) i c T li lt)) ∗
      reqAnn rc.hk i (.rv c T li lt) }}
     (App (App (Val (r @!! go.GoType.PointerType Raft.ty @!! go!"requestVote")) (Val #rpc)) (Val #p))

@@ -28,7 +28,11 @@ open github_com.hashicorp.raft proto gprot
 theorem github_com.hashicorp.raft.RPC.Respond.wp_proof :
     github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG) :=
   fun p v γc P resp err => by
-  wp_start as ⟨Hp, #Hbag, HP⟩
+  wp_start as ⟨Hp, ⟨#Hsp, Hpr⟩, HP⟩
   wp_auto
-  wp_apply wp_bag_send γc v.RespChan' (RPCResponse.mk resp err) P $$ [$Hbag $HP]
-  wp_end
+  wp_apply (wp_spsc_send γc v.RespChan' (fun _ v => P v) (fun _ => iprop(False)) [] (RPCResponse.mk resp err))
+    $$ [$Hsp $Hpr $HP] as Hpr
+  iapply HΦ
+  iframe
+  unfold respSent
+  iframe Hsp Hpr

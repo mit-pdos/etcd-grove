@@ -62,7 +62,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Timeout
       (github_com.hashicorp.raft.rpcRespOkP github_com.hashicorp.raft.TimeoutNowResponse.ty
         (github_com.hashicorp.raft.tnRespQ (wa i) c))) $$ [$Ht Hp Hwr]
     as %res %err ⟨%r, ⟨%Hres, %Herr⟩, HQ⟩
-  · iintro %ch %γc #Hb
+  · iintro %ch %γc Hb
     isplit
     · unfold github_com.hashicorp.raft.rpcP
       ileft

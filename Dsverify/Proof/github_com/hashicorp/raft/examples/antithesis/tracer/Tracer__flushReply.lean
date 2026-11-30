@@ -51,7 +51,7 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
   icases Hinv with ⟨%f, Hf, Hcell⟩
   try wp_auto
   iunfold flightCell at Hcell
-  icases Hcell with (⟨%Hn, HR⟩ | ⟨%rpc, %inC, %outC, %γi, %γo, %Pin, %Pout, %Hnn, #Hfp, #Hin, #Hout, Hw⟩)
+  icases Hcell with (⟨%Hn, HR⟩ | ⟨%rpc, %inC, %outC, %γi, %γo, %Pin, %Pout, %Hnn, #Hfp, #Hin, Hrcv, Hout, Hw⟩)
   · subst Hn
     try wp_auto
     wp_apply wp_Unlock fm (replyInv t tc) $$ [Hown Hf HR]
@@ -71,27 +71,30 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
     iStructNamed Hfp'
     rw [decide_eq_false Hnn]
     wp_auto_lc 1
-    wp_apply_core (chan.wp_select_nonblocking_alt [iprop(True)]
+    wp_apply_core (chan.wp_select_nonblocking_alt [spscConsumer (V := github_com.hashicorp.raft.RPCResponse) γi []]
       iprop((∀ b : Bool, True -∗ Φ #b) ∗ «$res0_ptr» ↦ (Perennial.zero_val Bool) ∗ t_ptr ↦ t ∗
         sync.ownMutex fm ∗ t.[Tracer, go!"flight"] ↦ f ∗ f_ptr ↦ f ∗
-        (∀ resp, Pin resp ={⊤}=∗ replyStep tc rpc resp iprop(Pout resp ∗ tc.flightR null)))) $$ [Hlc1] [HΦ «$res0» t Hown Hf f Hw]
+        (∀ resp, Pin resp ={⊤}=∗ replyStep tc rpc resp iprop(Pout resp ∗ tc.flightR null)) ∗
+        github_com.hashicorp.raft.respCh γo outC Pout)) $$ [Hlc1 Hrcv] [HΦ «$res0» t Hown Hf f Hw Hout]
     · isplitl
-      · iintro ⟨HΦ, Hres, Ht0, Hown, Hf, Hfv, Hw⟩
+      · iintro ⟨HΦ, Hres, Ht0, Hown, Hf, Hfv, Hw, Hout⟩
         simp only [chan.nonblockingAltClausePre]
-        iexists github_com.hashicorp.raft.RPCResponse, inferInstance, inferInstance, inferInstance, inferInstance, inC, γi
+        iexists github_com.hashicorp.raft.RPCResponse, inferInstance, inferInstance, inferInstance, inferInstance, inC, γi.chanName
         isplitr
         · ipureintro; rfl
         isplitr
-        · iapply is_bag_is_chan $$ Hin
-        iapply bag_nb_recv_au_alt γi inC Pin _ _ $$ Hlc1 Hin
+        · iunfold isSpsc at Hin; icases Hin with ⟨$, -⟩
+        iapply spsc_nb_recv_au_alt γi inC (fun _ v => Pin v) [] _ _ $$ Hlc1 Hin Hrcv
         isplit
         · inext
-          iintro %resp Hp
+          iintro %resp Hp -
           wp_auto
           imod Hw $$ Hp with Hstep
           wp_apply wp_reportReply t tc γa rpc resp _ $$ [$Ht $Hstep] as ⟨HPo, HR⟩
           try wp_auto
-          wp_apply (wp_bag_send γo outC resp Pout) $$ [$Hout $HPo]
+          iunfold github_com.hashicorp.raft.respCh at Hout
+          icases Hout with ⟨#Hosp, Hopr⟩
+          wp_apply (wp_spsc_send γo outC (fun _ v => Pout v) (fun _ => iprop(False)) [] resp) $$ [$Hosp $Hopr $HPo] as -
           try wp_auto
           wp_apply wp_Unlock fm (replyInv t tc) $$ [Hown Hf HR]
           · iframe Hfl Hown
@@ -106,13 +109,15 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
           try wp_auto
           iapply HΦ
           itrivial
-        · iframe
+        · iintro Hc
+          iframe
       · iapply BigSepL2.bigSepL2_nil.2
         iempintro
     · iframe
-    iintro ⟨HΦ, Hres, Ht0, Hown, Hf, Hfv, Hw⟩ -
+    iintro ⟨HΦ, Hres, Ht0, Hown, Hf, Hfv, Hw, Hout⟩ Hnr
+    ihave ⟨Hrcv, -⟩ := BigSepL.bigSepL_cons.1 $$ Hnr
     wp_auto
-    wp_apply wp_Unlock fm (replyInv t tc) $$ [Hown Hf Hw]
+    wp_apply wp_Unlock fm (replyInv t tc) $$ [Hown Hf Hw Hrcv Hout]
     · iframe Hfl Hown
       inext
       iunfold replyInv
@@ -121,7 +126,7 @@ theorem Tracer.flushReply.wp_proof (wp_reportReply : Tracer.reportReply.spec (GF
       iunfold flightCell
       iright
       iexists rpc, inC, outC, γi, γo, Pin, Pout
-      iframe Hfp Hin Hout Hw
+      iframe Hfp Hin Hrcv Hout Hw
       ipureintro; exact Hnn
     try wp_auto
     iapply HΦ

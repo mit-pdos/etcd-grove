@@ -68,7 +68,7 @@ theorem github_com.hashicorp.raft.examples.hraftnet.rpctransport.RaftRPC.Install
       (github_com.hashicorp.raft.rpcRespAnyP github_com.hashicorp.raft.InstallSnapshotResponse.ty
         (github_com.hashicorp.raft.isRespQ γ (wa i) snd T s0 st))
       $$ [$Ht Hp HR HsP Hwr] as %res %err ⟨%r, ⟨%Hres, %Herr⟩, Hq⟩
-  · iintro %ch %γc #Hbag
+  · iintro %ch %γc Hbag
     isplit
     · unfold github_com.hashicorp.raft.rpcP
       iright

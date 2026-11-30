@@ -68,7 +68,7 @@ macro "pv_fin" rvv:term:max : tactic => `(tactic| (
     imod Hdn $$ Hnc with ⟨Hnc, Hs, Hdone⟩
     iframe Hnc
     imodintro
-    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hrsp Hdone] as rpc
+    wp_apply wp_Respond rpc_ptr rpc γc _ _ _ $$ [rpc Hbag Hrsp Hdone] as ⟨rpc, -⟩
     · iframe rpc Hbag
       iapply pvRespP_intro
       iframe Hrsp Hrvt
@@ -98,7 +98,7 @@ theorem github_com.hashicorp.raft.Raft.requestPreVote.wp_proof
     (wp_Respond : github_com.hashicorp.raft.RPC.Respond.spec (GF := GF) (hG := hG)) :
     github_com.hashicorp.raft.Raft.requestPreVote.spec (GF := GF) (hG := hG) :=
   fun r γ rc i rpc p rq c T γc s st tid => by
-  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, #Hbag, Hann⟩
+  wp_start as ⟨#Hr, Hm, Htok, Hp, Hreq, Hbag, Hann⟩
   unfold mainOwnAt
   icases Hm with ⟨%a, %sst, %cfg, %ccfg, %cidx, %li, %lch, %γl, %bs, %cmp, Hs, Hpw, ⟨%g, HS, %Hg⟩, %Hvm, Hll, Hst, Hstl,
     -, Hvreg, Happ, %Ha, Hprod, Hpnd, Hcomp, %Hcmp, Hcfgs, #Hcfg, #Hccf, %Hccfg, #Hcmt, #Hlch, #Hlchan, Hlown, %Hcap⟩
