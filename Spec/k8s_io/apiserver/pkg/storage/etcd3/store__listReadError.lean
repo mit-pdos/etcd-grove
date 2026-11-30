@@ -4,7 +4,8 @@
 future revision (`errors.Is(err, rpctypes.ErrFutureRev)`, by the descriptions) gives
 `NewTooLargeResourceVersionError` (`tooLargeErrIs`), with the state `Q` fired at (for some revision
 argument, 7e-1's R1) below `withRev`;
-anything else `interpretListError`'s (`listErr`). The current resource version it reads for the
+anything else `interpretListError`'s (`listErr`): the client's error itself, or one made of an
+`ErrCompacted` read, at a state `Q` fired at that compacted `withRev` (`compRead`, K10-32). The current resource version it reads for the
 message is not used (`GetCurrentResourceVersion` with the trivial update). Proved (stage 7e-2,
 `notes/k8s-7e-2-draft.md` §3.5; the resource prefix's key is the one `GetCurrentResourceVersion`
 needs, a form settled at Prove). Lean-first (no Rocq counterpart).
@@ -45,7 +46,7 @@ abbrev store.listReadError.spec : Prop :=
       k8s_io.apiserver.pkg.storage.etcd3.store.ty @!! go!"listReadError")) (Val #(GoInterface.ok ci)))
       (Val #err)) (Val #withRev)) (Val #false)) (Val #ck)) (Val #kp))
   {{ (e : GoInterface), RET #e; levelTok 0 ∗ ((apierrors.tooLargeErrIs e ∗ ∃ (R : w64) (σ : KVState), □ Q R σ ∗
-        ⌜σ.rev < sint.nat withRev⌝) ∨ listErr c e) }}
+        ⌜σ.rev < sint.nat withRev⌝) ∨ listErr c e ∗ (kClientErr e ∨ compRead withRev Q)) }}
 
 end spec
 

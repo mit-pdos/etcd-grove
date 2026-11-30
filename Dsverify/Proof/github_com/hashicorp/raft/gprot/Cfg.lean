@@ -112,7 +112,7 @@ theorem installCfg_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState
   imodintro
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (installCfg σ (σ.srv i).term) σ.srv (σ.maxT + σ.maxI) rfl
-      (Nat.le_refl _) (GInv_step hg hP' hGr (installCfg_kinds σ _ hg.2.2.2.2.1))
+      (Nat.le_refl _) (GInv_step hg hP' hGr (installCfg_kinds σ _ hg.2.2.2.2.1) (GX_frame hg hGr rfl rfl rfl (fun _ => rfl)))
     iframe
   isplitl [Ho]; · iexact Ho
   isplitl [Hk1]; · iexact Hk1
@@ -126,7 +126,7 @@ configuration's index (`configurationChangeChIfStable`). Costs one receipt. -/
 theorem leaderAppendCfg_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : SState) (e : Entry)
     (k p : Nat)
     (he : e.term = s.term ∧ e.kind = kConfig ∧ cfgValid γ.srvs (γ.cv e.data) ∧
-      adjV (cfgOfC γ.cv s.log) (γ.cv e.data) ∧ lastCfgIdx s.log ≤ k) (m m1 : Img) :
+      adjV (cfgOfC γ.cv s.log) (γ.cv e.data) ∧ lastCfgIdx s.log ≤ k ∧ γ.cfgFixed = false) (m m1 : Img) :
     Inv (GF := GF) γ ∗ srvOwn γ i s ∗ logCouple γ i s.log ∗ leaderIs γ s.term i ∗
       ccfgOwn γ i s.term (lastCfgIdx s.log) ∗ commitIs γ s.term k p ∗ receipt 1 ∗
       imgQ γ i m ∗ imgQ γ i m1 ⊢ |={E}=>
@@ -157,7 +157,7 @@ theorem leaderAppendCfg_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : S
     have := ((PInv.leaders hP).1 _ _ hl).2.2.2.2.2.1 k hc.2.1 hc'
     rw [hc.2.2.2.1] at this; omega
   have hpre : leaderAppendCfgPre σ i e := by
-    refine ⟨hi', hl, he.1, he.2.1, ?_, ?_, hk.2 hl, k, p, hcm, hlen0k, he.2.2.2.2⟩
+    refine ⟨hi', hl, he.1, he.2.1, ?_, ?_, hk.2 hl, k, p, hcm, hlen0k, he.2.2.2.2.1⟩
     · rw [hg.2.1, hg.2.2.2.1]; exact he.2.2.1
     · show adjV (cfgOfC σ.cv (σ.srv i).log) (σ.cv e.data)
       rw [hg.2.2.2.1]; exact he.2.2.2.1
@@ -232,7 +232,7 @@ theorem leaderAppendCfg_upd (E : CoPset) (hE : ↑gprotN ⊆ E) (i : SID) (s : S
   isplitl [Hh Hs Hr Hcc]
   · iapply InvInner_close γ (leaderAppendCfg σ i e)
       (upd σ.srv i { σ.srv i with log := (σ.srv i).log ++ [e] }) (σ.maxT + σ.maxI + 1) rfl hrc
-      (GInv_step hg hP' hGr (leaderAppendCfg_kinds σ i e hP hpre hg.2.2.2.2.1))
+      (GInv_step hg hP' hGr (leaderAppendCfg_kinds σ i e hP hpre hg.2.2.2.2.1) (GX_leaderAppendCfg hg i e hl he.2.2.2.2.2))
     unfold leaderAppendCfg; iframe
   isplitl [Ho]; · iexact Ho
   isplitl [Hlc]; · iframe; iexact Hv

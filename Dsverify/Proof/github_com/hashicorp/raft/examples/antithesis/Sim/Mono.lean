@@ -97,7 +97,7 @@ theorem idx_name {s : State} {n : Str} {k : Nat} (h : s.idx n = .ok k) : s.name 
 /-- **What a binding step keeps** (`State.bind` of a report but `boot`): the configuration; the facts,
 votes, leaders and ready nodes grow; the terms (same length) and the commit indexes rise; a new leader
 record of a node is at least at its term. -/
-structure BMono (s ns : State) : Prop where
+structure BMonoW (s ns : State) : Prop where
   cfg : ns.cfg = s.cfg
   msgs : ∀ m ∈ s.msgs, m ∈ ns.msgs
   ctLen : ns.currentTerm.length = s.currentTerm.length
@@ -108,11 +108,12 @@ structure BMono (s ns : State) : Prop where
   votes : ∀ v ∈ s.votes, v ∈ ns.votes
   ready : ∀ n ∈ s.ready, n ∈ ns.ready
 
-theorem BMono.refl (s : State) : BMono s s :=
-  ⟨rfl, fun _ h => h, rfl, fun _ => Int.le_refl _, fun _ => Int.le_refl _, fun _ h => h,
-    fun _ h => Or.inl h, fun _ h => h, fun _ h => h⟩
+/-- **What a binding step keeps** (`State.bind` of a report but `boot`): `BMonoW`, and the copies in
+flight (`done`), which only `Replied` and `GC` write (helper cp, 2026-11-30). -/
+structure BMono (s ns : State) : Prop extends BMonoW s ns where
+  done : ns.done = s.done
 
-theorem BMono.trans {s s1 s2 : State} (h1 : BMono s s1) (h2 : BMono s1 s2) : BMono s s2 where
+theorem BMonoW.trans {s s1 s2 : State} (h1 : BMonoW s s1) (h2 : BMonoW s1 s2) : BMonoW s s2 where
   cfg := h2.cfg.trans h1.cfg
   msgs := fun m h => h2.msgs m (h1.msgs m h)
   ctLen := h2.ctLen.trans h1.ctLen
@@ -130,11 +131,11 @@ theorem BMono.trans {s s1 s2 : State} (h1 : BMono s s1) (h2 : BMono s1 s2) : BMo
   votes := fun v h => h2.votes v (h1.votes v h)
   ready := fun n h => h2.ready n (h1.ready n h)
 
-/-- A step that leaves the configuration, terms, commit indexes, leaders, votes and ready nodes and
-only adds facts. -/
-theorem BMono.frame {s ns : State} (hcfg : ns.cfg = s.cfg) (hm : ∀ m ∈ s.msgs, m ∈ ns.msgs)
+/-- `BMonoW` of a step that leaves the configuration, terms, commit indexes, leaders, votes and ready
+nodes and only adds facts. -/
+theorem BMonoW.frame {s ns : State} (hcfg : ns.cfg = s.cfg) (hm : ∀ m ∈ s.msgs, m ∈ ns.msgs)
     (hct : ns.currentTerm = s.currentTerm) (hci : ns.commitIndex = s.commitIndex)
-    (hl : ns.leaders = s.leaders) (hv : ns.votes = s.votes) (hr : ns.ready = s.ready) : BMono s ns where
+    (hl : ns.leaders = s.leaders) (hv : ns.votes = s.votes) (hr : ns.ready = s.ready) : BMonoW s ns where
   cfg := hcfg
   msgs := hm
   ctLen := by rw [hct]
@@ -145,8 +146,23 @@ theorem BMono.frame {s ns : State} (hcfg : ns.cfg = s.cfg) (hm : ∀ m ∈ s.msg
   votes := fun v h => by rw [hv]; exact h
   ready := fun n h => by rw [hr]; exact h
 
+theorem BMono.refl (s : State) : BMono s s :=
+  ⟨⟨rfl, fun _ h => h, rfl, fun _ => Int.le_refl _, fun _ => Int.le_refl _, fun _ h => h,
+    fun _ h => Or.inl h, fun _ h => h, fun _ h => h⟩, rfl⟩
+
+theorem BMono.trans {s s1 s2 : State} (h1 : BMono s s1) (h2 : BMono s1 s2) : BMono s s2 :=
+  ⟨h1.toBMonoW.trans h2.toBMonoW, h2.done.trans h1.done⟩
+
+/-- A step that leaves the configuration, terms, commit indexes, leaders, votes and ready nodes and
+only adds facts. -/
+theorem BMono.frame {s ns : State} (hcfg : ns.cfg = s.cfg) (hm : ∀ m ∈ s.msgs, m ∈ ns.msgs)
+    (hct : ns.currentTerm = s.currentTerm) (hci : ns.commitIndex = s.commitIndex)
+    (hl : ns.leaders = s.leaders) (hv : ns.votes = s.votes) (hr : ns.ready = s.ready)
+    (hd : ns.done = s.done) : BMono s ns :=
+  ⟨BMonoW.frame hcfg hm hct hci hl hv hr, hd⟩
+
 theorem BMono.add (s : State) (f : Fact) : BMono s { s with msgs := factsAdd s.msgs f } :=
-  BMono.frame rfl (fun m h => (mem_factsAdd _ _ _).2 (Or.inl h)) rfl rfl rfl rfl rfl
+  BMono.frame rfl (fun m h => (mem_factsAdd _ _ _).2 (Or.inl h)) rfl rfl rfl rfl rfl rfl
 
 /-- A commit index set at `k` to a value not below it. -/
 theorem BMono.setCi {s ns : State} (h : BMono s ns) (k : Nat) (c : Int) (hc : ns.commitIndex[k]! ≤ c) :
@@ -159,11 +175,11 @@ theorem BMono.setCi {s ns : State} (h : BMono s ns) (k : Nat) (c : Int) (hc : ns
             ledSub := fun _ h => h,
             ledNew := fun _ h => Or.inl h,
             votes := fun _ h => h,
-            ready := fun _ h => h }
+            ready := fun _ h => h, done := rfl }
 
 /-- `remember` sets only `undo`. -/
 theorem BMono.remember {s ns : State} (h : BMono s ns) (k : Nat) (u : Undo) : BMono s (s.remember ns k u) :=
-  h.trans (BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl)
+  h.trans (BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl rfl)
 
 /-! ## The model's actions -/
 
@@ -180,7 +196,7 @@ theorem startElection_mono {s ns : State} {k : Nat} (h : s.startElection k = som
           ledSub := fun _ h => h,
             ledNew := fun _ h => Or.inl h,
             votes := fun _ h => h,
-          ready := fun _ h => h }
+          ready := fun _ h => h, done := rfl }
 
 theorem adoptTerm_mono {s ns : State} {k : Nat} {t : Int} (h : s.adoptTerm k t = some ns) : BMono s ns := by
   unfold State.adoptTerm at h
@@ -198,14 +214,14 @@ theorem adoptTerm_mono {s ns : State} {k : Nat} {t : Int} (h : s.adoptTerm k t =
           ledSub := fun _ h => h,
             ledNew := fun _ h => Or.inl h,
             votes := fun _ h => h,
-          ready := fun _ h => h }
+          ready := fun _ h => h, done := rfl }
 
 theorem setVoteFor_mono {s ns : State} {k : Nat} {c : Str} (h : s.setVoteFor k c = some ns) :
     BMono s ns := by
   unfold State.setVoteFor at h
   split at h; · cases h
   split at h; · cases h
-  cases h; exact BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl
+  cases h; exact BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl rfl
 
 theorem setVoteTerm_mono {s ns : State} {k : Nat} (h : s.setVoteTerm k = some ns) : BMono s ns := by
   unfold State.setVoteTerm at h
@@ -221,7 +237,7 @@ theorem setVoteTerm_mono {s ns : State} {k : Nat} (h : s.setVoteTerm k = some ns
             ledSub := fun _ h => h,
             ledNew := fun _ h => Or.inl h,
             votes := fun v h => mem_votesAdd_of _ _ _ h,
-            ready := fun _ h => h }
+            ready := fun _ h => h, done := rfl }
 
 theorem sendPreVote_mono {s ns : State} {k : Nat} (h : s.sendPreVote k = some ns) : BMono s ns := by
   unfold State.sendPreVote at h
@@ -241,7 +257,7 @@ theorem timeoutNow_mono {s ns : State} {k : Nat} (h : s.timeoutNow k = some ns) 
   unfold State.timeoutNow at h
   simp only at h
   split at h; · cases h
-  cases h; exact BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl
+  cases h; exact BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl rfl
 
 theorem becomeLeader_mono {s ns : State} {n : Str} {k : Nat} (hk : s.idx n = .ok k)
     (h : s.becomeLeader k = some ns) : BMono s ns := by
@@ -257,7 +273,7 @@ theorem becomeLeader_mono {s ns : State} {n : Str} {k : Nat} (hk : s.idx n = .ok
             ledSub := fun l h => mem_leadersAdd_of _ _ _ h,
             ledNew := ?_,
             votes := fun _ h => h,
-            ready := fun _ h => h }
+            ready := fun _ h => h, done := rfl }
   intro l hl
   rcases mono_mem_leadersAdd _ _ _ hl with h | h
   · exact Or.inl h
@@ -272,13 +288,13 @@ theorem leaderAppend_mono {s ns : State} {k : Nat} {es : List HraftCheck.Entry} 
   split at h; · cases h
   split at h; · cases h
   split at h; · cases h
-  cases h; exact BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl
+  cases h; exact BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl rfl
 
 theorem compactLog_mono {s ns : State} {k : Nat} {b : Int} (h : s.compactLog k b = some ns) : BMono s ns := by
   unfold State.compactLog at h
   split at h; · cases h
   split at h; · cases h
-  cases h; exact BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl
+  cases h; exact BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl rfl
 
 
 /-! ## The binding's operations -/
@@ -294,7 +310,7 @@ theorem BMono.setCi' {s ns : State} (h : BMono s ns) (hci : ns.commitIndex = s.c
             ledSub := fun _ h => h,
             ledNew := fun _ h => Or.inl h,
             votes := fun _ h => h,
-            ready := fun _ h => h }
+            ready := fun _ h => h, done := rfl }
 
 theorem imax_ge_left (a b : Int) : a ≤ imax a b := by unfold imax; split <;> omega
 
@@ -316,15 +332,16 @@ theorem BMono.setReady (s : State) (n : Str) : BMono s { s with ready := setAdd 
     ledSub := fun _ h => h,
     ledNew := fun _ h => Or.inl h,
     votes := fun _ h => h,
-    ready := fun _ h => mem_setAdd_of _ _ _ h }
+    ready := fun _ h => mem_setAdd_of _ _ _ h,
+    done := rfl }
 
 syntax "mono_solve" : tactic
 macro_rules
   | `(tactic| mono_solve) => `(tactic| first
     | exact BMono.refl _
     | exact BMono.add _ _
-    | exact BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl
-    | exact BMono.frame rfl (fun m h => (mem_factsAdd _ _ _).2 (Or.inl h)) rfl rfl rfl rfl rfl
+    | exact BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl rfl
+    | exact BMono.frame rfl (fun m h => (mem_factsAdd _ _ _).2 (Or.inl h)) rfl rfl rfl rfl rfl rfl
     | exact startElection_mono (by assumption)
     | exact adoptTerm_mono (by assumption)
     | exact setVoteFor_mono (by assumption)
@@ -555,8 +572,9 @@ theorem send_mono {s ns : State} {n : Str} {ev : Event} (h : s.send n ev = .ok (
 
 theorem BMono.of_fields {s X : State} (hcfg : X.cfg = s.cfg) (hm : ∀ m ∈ s.msgs, m ∈ X.msgs)
     (hct : X.currentTerm = s.currentTerm) (hci : ∀ j : Nat, s.commitIndex[j]! ≤ X.commitIndex[j]!)
-    (hl : X.leaders = s.leaders) (hv : X.votes = s.votes) (hr : X.ready = s.ready) : BMono s X :=
-  (BMono.frame (ns := { X with commitIndex := s.commitIndex }) hcfg hm hct rfl hl hv hr).trans
+    (hl : X.leaders = s.leaders) (hv : X.votes = s.votes) (hr : X.ready = s.ready)
+    (hd : X.done = s.done) : BMono s X :=
+  (BMono.frame (ns := { X with commitIndex := s.commitIndex }) hcfg hm hct rfl hl hv hr hd).trans
     { cfg := rfl,
       msgs := fun _ h => h,
       ctLen := rfl,
@@ -565,7 +583,7 @@ theorem BMono.of_fields {s X : State} (hcfg : X.cfg = s.cfg) (hm : ∀ m ∈ s.m
       ledSub := fun _ h => h,
       ledNew := fun _ h => Or.inl h,
       votes := fun _ h => h,
-      ready := fun _ h => h }
+      ready := fun _ h => h, done := rfl }
 
 theorem moved_le {s : State} {k : Nat} {ev : Event} {b : Bool} {c : Int} (hm : s.moved k ev = .ok b)
     (hb : ¬ (!b) = true) (hc : ev.commit_ = .ok c) : s.commitIndex[k]! ≤ c := by
@@ -620,7 +638,7 @@ theorem fsmApply_mono {s ns : State} {n : Str} {ev : Event} (h : s.fsmApply n ev
   suffices H : OkP (MonoR s) (s.fsmApply n ev) from H _ h ns rfl
   unfold State.fsmApply
   repeat' okp_step
-  all_goals (apply monoR_some; exact seeCommit_set (by assumption) (BMono.frame (by rfl) (by intro _ h; exact h) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl)))
+  all_goals (apply monoR_some; exact seeCommit_set (by assumption) (BMono.frame (by rfl) (by intro _ h; exact h) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl)))
 
 theorem reply_mono {s ns : State} {n : Str} {ev : Event} (h : s.reply n ev = .ok (some ns)) : BMono s ns := by
   suffices H : OkP (MonoR s) (s.reply n ev) from H _ h ns rfl
@@ -656,7 +674,7 @@ theorem snapStore_mono {s ns : State} {n : Str} {ev : Event} (h : s.snapStore n 
     | exact installSnapshot_mono (by assumption)
     | (rename_i hpure; simp only [pure, Except.pure, Except.ok.injEq] at hpure; subst hpure;
        first | mono_fields | exact installSnapshot_mono (by assumption))
-    | exact seeCommit_set (by assumption) (BMono.frame (by rfl) (by intro _ h; exact h) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl))
+    | exact seeCommit_set (by assumption) (BMono.frame (by rfl) (by intro _ h; exact h) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl) (by rfl))
     | skip
 
 theorem okP_of {s : State} {x : EvalM (Option State)} (H : ∀ r, x = .ok (some r) → BMono s r) :
@@ -692,7 +710,7 @@ theorem bind_mono {s ns : State} {ev : Event} (hne : ev.e ≠ go!"boot") (h : s.
 
 /-- **What a step keeps** (`State.step` of a report but `boot`): `BMono`, `chain` and `termLen` grow. -/
 structure StepMono (s s' : State) : Prop where
-  b : BMono s s'
+  b : BMonoW s s'
   chain : s.chain.length ≤ s'.chain.length
   termLen : TLGrows s.termLen s'.termLen
 
@@ -745,14 +763,14 @@ theorem track_eq {s ns out : State} {n : Str} {ev : Event} (h : s.track ns n ev 
   exact ⟨a1, a2, a3, a4, a5, a6, a7, a8, a9⟩
 
 theorem replied_eq {s ns out : State} {ev : Event} (h : s.replied ns ev = .ok out) :
-    BMono ns out ∧ out.chain = ns.chain ∧ out.termLen = ns.termLen := by
+    BMonoW ns out ∧ out.chain = ns.chain ∧ out.termLen = ns.termLen := by
   unfold State.replied at h
   obtain ⟨_, _, h⟩ := ebind_ok h
   obtain ⟨_, _, h⟩ := ebind_ok h
   obtain ⟨_, _, h⟩ := ebind_ok h
   simp only [pure, Except.pure, Except.ok.injEq] at h
   subst h
-  exact ⟨BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl, rfl, rfl⟩
+  exact ⟨BMonoW.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl, rfl, rfl⟩
 
 /-- **A step but `boot` is monotone.** -/
 theorem step_mono {s s' : State} {ev : Event} {notes : SSet} (hne : ev.e ≠ go!"boot")
@@ -778,12 +796,12 @@ theorem step_mono {s s' : State} {ev : Event} {notes : SSet} (hne : ev.e ≠ go!
   have hB := bind_mono hne hb
   obtain ⟨hR, hRch, hRtl⟩ := replied_eq hr
   obtain ⟨t1, t2, t3, t4, t5, t6, t7, t8, t9⟩ := track_eq ht
-  have hT : BMono ns1 ns2 := BMono.frame t1 (fun m h => by rw [t2]; exact h) t3 t4 t5 t6 t7
-  exact ⟨(hB.trans hR).trans (hT.trans (BMono.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl)), t8, t9⟩
+  have hT : BMonoW ns1 ns2 := BMonoW.frame t1 (fun m h => by rw [t2]; exact h) t3 t4 t5 t6 t7
+  exact ⟨(hB.toBMonoW.trans hR).trans (hT.trans (BMonoW.frame rfl (fun _ h => h) rfl rfl rfl rfl rfl)), t8, t9⟩
 
 /-! ## The tokens are stable -/
 
-theorem over_mono {s s' : State} (h : BMono s s') {t : Int} (ho : s.over t = true) : s'.over t = true := by
+theorem over_mono {s s' : State} (h : BMonoW s s') {t : Int} (ho : s.over t = true) : s'.over t = true := by
   unfold State.over at *
   rw [List.all_eq_true] at *
   intro x hx
@@ -800,7 +818,7 @@ theorem over_mono {s s' : State} (h : BMono s s') {t : Int} (ho : s.over t = tru
 theorem RecI.step {s s' : State} (h : StepMono s s') {t c : Int} (hr : RecI s t c) : RecI s' t c :=
   hr.grow h.chain h.termLen
 
-theorem posN_mono {s s' : State} (h : BMono s s') (n : Str) : posN s' n = posN s n := by
+theorem posN_mono {s s' : State} (h : BMonoW s s') (n : Str) : posN s' n = posN s n := by
   unfold posN State.pos; rw [h.cfg]
 
 /-- **A token's meaning survives a step but `boot`.** -/

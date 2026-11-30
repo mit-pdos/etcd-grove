@@ -1,7 +1,8 @@
 /- Lean-first (no Rocq counterpart).
 
-`rvOfMsg(msg)` (export.go, notes/k8s-dist-k9.md §2.7): exactly `rvOfMsgL msg`, the resource version
-after the first occurrence of `"ResourceVersion in object meta: "`, or 0.
+`rvOfMsg(msg)` (export.go, notes/k8s-dist-k9.md §2.7): exactly `rvOfMsgL msg`: on a message starting
+with `preMsg`'s resource-version prefix (`preRVHeadL`), the resource version after the first occurrence of
+`"ResourceVersion in object meta: "`, or 0; on any other message 0 (K10-23, notes/k8s-dist-k10.md).
 -/
 module
 

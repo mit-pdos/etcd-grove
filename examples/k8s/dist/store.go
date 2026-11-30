@@ -6,9 +6,10 @@ package dist
 // kubernetes client of its own to the cluster, as API servers of an HA control plane do, and the
 // orchestrator (RunStore) issues the clients' operations to them over Remote (remote.Do), records
 // the history and checks it: porcupine against the driver's Model with foreign revisions (the
-// cluster is shared with the compactor workload, which writes and compacts it), then, on a
-// failure-free history that shows none, Kubernetes' own checker (realCheck), as the driver's Check
-// does. Client c's operations are made
+// cluster is shared with the compactor workload, which writes and compacts it). Kubernetes' own
+// checker (realCheck, which the driver's Check runs) is not run: where it applies (a failure-free
+// history with no foreign revision) SharedModel's verdict implies its verdict, a theorem
+// (realCheck_of_shared), so its panic could never fire. Client c's operations are made
 // by API server c mod A (A API server machines), each client at its own address on that machine
 // (one remote.Serve each), so that an API server serves several clients at once, as the driver's
 // one store serves all of them.
@@ -39,7 +40,7 @@ import (
 // longer is a call without an answer: a write's outcome unknown, a read's tried again.
 const StoreAttempt = 30 * time.Second
 
-// CheckTimeout bounds each porcupine check (the driver's and Kubernetes' model): a check that
+// CheckTimeout bounds each porcupine check: a check that
 // times out is Unknown, an end without a verdict, never a failure.
 const CheckTimeout = 5 * time.Minute
 
@@ -72,12 +73,14 @@ func newKubeClient(eps []string) *kubernetes.Client {
 // StoreNode is API server machine a of the store workload w: its store (the driver's, without the
 // seeds: etcd3.NewStoreOnly) over a kubernetes client of eps from member a on, then, for every
 // client c with c mod A = a, remote.Serve at addrs[c] whose operation is the driver's call (or
-// runWatch) through that store. It never returns.
+// runWatch) through that store. It never returns once its store is made; if the store cannot be
+// made (NewStoreOnly fails: a feature not set, or etcd3.New's error), it returns, as k8s_all does when
+// newStore fails, and its clients' calls fail at the orchestrator (remote.Do's error, handled).
 func StoreNode(w Workload, a int, addrs []string, eps []string) {
 	kc := newKubeClient(client.Rotate(eps, a))
 	s, ok := k8s.NewStoreOnly(kc)
 	if !ok {
-		panic("k8sdist: the API server's store could not be made")
+		return
 	}
 	op := func(sys any, in any) any {
 		return k8s.Serve(s, in.(k8s.Input))
@@ -96,9 +99,8 @@ func StoreNode(w Workload, a int, addrs []string, eps []string) {
 // clients, its check left to here) with the operations made at the API servers (remote.Do at
 // addrs[c] for client c), the per-client cache kept here (etcd3.Record, Apply's bookkeeping),
 // and checks the history: porcupine against the driver's Model with foreign revisions
-// (etcd3.SharedModel: the compactor workload writes the same cluster), then Kubernetes' checker
-// where it applies. It panics if porcupine finds the history not linearizable, if Kubernetes'
-// checker rejects a history it applies to, or on an etcd "compacted" error from an operation that
+// (etcd3.SharedModel: the compactor workload writes the same cluster). It panics if porcupine
+// finds the history not linearizable, or on an etcd "compacted" error from an operation that
 // reads at no old revision.
 //
 // A "compacted" error (the compactor workload compacts the cluster while the store serves) is
@@ -109,8 +111,7 @@ func StoreNode(w Workload, a int, addrs []string, eps []string) {
 // resumes from its last revision), and nowhere else (a Get, a write, a List of one page: each
 // reads at the latest revision, which compaction never passes). Its outcome tells nothing: a List's is the driver's failed read (EOther, which
 // constrains nothing), a watch's Error event is dropped as Model drops every Error event (the
-// events before it are checked as always). Kubernetes' checker is defined on histories without a
-// failed call, and is skipped in a run with a "compacted" error.
+// events before it are checked as always).
 func RunStore(w Workload, eps []string, addrs []string, obs Observer) Result {
 	if !k8s.SetFeatures() {
 		return ended("the features could not be set")
@@ -129,7 +130,6 @@ func RunStore(w Workload, eps []string, addrs []string, obs Observer) Result {
 	}
 	obs.Ready()
 	tbl := seeded.NewCache(w.Clients, w.Ops)
-	var rawLost atomic.Bool
 	var past, pinned atomic.Int64
 	codec := StoreCodec()
 	apply := func(input any) any {
@@ -148,9 +148,6 @@ func RunStore(w Workload, eps []string, addrs []string, obs Observer) Result {
 			}
 		}
 		k8s.Record(tbl, in, so.Out)
-		if !so.RawOK {
-			rawLost.Store(true)
-		}
 		return so.Out
 	}
 	gen := func(id int) any { return k8s.Gen(tbl, id) }
@@ -176,26 +173,7 @@ func RunStore(w Workload, eps []string, addrs []string, obs Observer) Result {
 	if r != porcupine.Ok {
 		return ended("porcupine timed out" + full + comp)
 	}
-	if past.Load()+pinned.Load() > 0 {
-		return Result{Checked: true, Why: "model only: Kubernetes' checker skipped, a compacted error" + full + comp}
-	}
-	if !k8s.FailureFree(lops) {
-		return Result{Checked: true, Why: "model only: a call failed" + full}
-	}
-	if rawLost.Load() {
-		return Result{Checked: true, Why: "model only: a raw answer did not cross the wire" + full}
-	}
-	if !seeded.NoForeign(lops) {
-		return Result{Checked: true, Why: "model only: Kubernetes' checker skipped, foreign revisions (its model numbers the revisions itself)" + full}
-	}
-	rr := seeded.RealCheck(lops, CheckTimeout)
-	if rr == porcupine.Illegal {
-		panic("k8sdist: Kubernetes' checker rejected the store's history")
-	}
-	if rr != porcupine.Ok {
-		return Result{Checked: true, Why: "model only: Kubernetes' checker timed out" + full}
-	}
-	return Result{Checked: true, Why: "model and Kubernetes' checker" + full}
+	return Result{Checked: true, Why: "model" + full + comp}
 }
 
 // CheckShared checks the store history ops against SharedModel (revs its HistoryRevs): the lazy

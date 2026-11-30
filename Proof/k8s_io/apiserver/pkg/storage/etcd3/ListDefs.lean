@@ -388,7 +388,8 @@ theorem listErrF_listErr (c : StoreCfg GF Obj) (err : GoInterface) :
 
 /-- **A failed read's error** (Draft §3.5): the client's error (`kClientErr`, so `unkErr`; D1), and,
 by its description (`descIs`, D29; the pure `errDesc` until errdesc stage 2b), a future revision only if the state `Q` fired at (for some
-revision argument `R`, R1) is below `rev` (`rangeErrSound`'s future half). -/
+revision argument `R`, R1) is below `rev` (`rangeErrSound`'s future half); a compacted revision only with
+`rangeErrSound`'s compacted half (C1's premise at `rev`; K10-32). -/
 def readErrIs (c : StoreCfg GF Obj) (rev : w64) (Q : w64 → KVState → IProp GF)
     (err : GoInterface) : IProp GF :=
   iprop(kClientErr err ∗ ∃ d : GoString, go_etcd_io.etcd.cache.v3.descIs err d ∗
@@ -396,11 +397,38 @@ def readErrIs (c : StoreCfg GF Obj) (rev : w64) (Q : w64 → KVState → IProp G
       ⌜∀ e : GoInterfaceOk, err = GoInterface.ok e →
         methodSet e.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool]) →
         e.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty⌝ -∗
-      ∃ (R : w64) (σ : KVState), □ Q R σ ∗ ⌜σ.rev < sint.nat rev⌝))
+      ∃ (R : w64) (σ : KVState), □ Q R σ ∗ ⌜σ.rev < sint.nat rev⌝) ∗
+    □ (⌜d = go_etcd_io.etcd.cache.v3.compactedDesc⌝ -∗
+      ⌜∀ e : GoInterfaceOk, err = GoInterface.ok e →
+        methodSet e.ty !! go!"Is" ≠ some (go.Signature [go.error] false [go.bool]) →
+        e.ty = go_etcd_io.etcd.api.v3.v3rpc.rpctypes.EtcdError.ty⌝ -∗
+      ∃ (R : w64) (σ : KVState) (crev : Int), □ Q R σ ∗
+        ⌜crev ≤ (σ.rev : Int) ∧ sint.Z rev ≤ (σ.rev : Int) ∧
+          sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) rev) < crev⌝))
 
 instance readErrIs_persistent (c : StoreCfg GF Obj) rev Q err :
     Persistent (readErrIs c rev Q err) := by
   unfold readErrIs; infer_instance
+
+/-- **A compacted read's provenance** (K10-32): the read's update `Q` fired (for some revision argument `R`) at a
+state `σ` with a compaction revision `crev ≤ σ.rev`, the revision asked `rev ≤ σ.rev` and `rangeRev(σ.rev, rev) <
+crev` (`readErrIs`'s compacted half; with `σ.rev < 2^63` it excludes `rev ≤ 0`). -/
+def compRead (rev : w64) (Q : w64 → KVState → IProp GF) : IProp GF :=
+  iprop(∃ (R : w64) (σ : KVState) (crev : Int), □ Q R σ ∗
+    ⌜crev ≤ (σ.rev : Int) ∧ sint.Z rev ≤ (σ.rev : Int) ∧
+      sint.Z (mvcc.rangeRev (W64 (σ.rev : Int)) rev) < crev⌝)
+
+instance compRead_persistent rev Q : Persistent (compRead (GF := GF) rev Q) := by
+  unfold compRead; infer_instance
+
+/-- **Where a list's failed read comes from** (K10-33): the client's error (`kClientErr`), a compacted read at the
+first page's revision `rev` (`compRead`), or a later page of a paged list (`0 < lim`: only a positive limit
+pages). -/
+def listErrSrc (err : GoInterface) (rev lim : w64) (Q : w64 → KVState → IProp GF) : IProp GF :=
+  iprop(kClientErr err ∨ compRead rev Q ∨ ⌜0 < sint.Z lim⌝)
+
+instance listErrSrc_persistent err rev lim Q : Persistent (listErrSrc (GF := GF) err rev lim Q) := by
+  unfold listErrSrc; infer_instance
 
 /-- **The pages** (Draft §3.5): page `0` reads from `kp` with limit `lim0`; page `i + 1` from page
 `i`'s last key and `"\x00"` (`store.go:903`), with the limit doubled up to `maxLimit` (10000,
@@ -464,7 +492,7 @@ mutates): for any `yield` and consumer invariant `J` (`J o i` before page `i`, `
 state and revision once known), `f(yield)` calls `yield(page 0, nil)` with the state `σ` `Q` fired
 at and `R` (`σ`'s revision, or `rev0`), then `yield(page i+1, nil)` while `yield` returned `true`
 and page `i` had more (`pageMore`), each page of `σ`'s store at `R`; or `yield(zero, e)` once, on
-an error (`listReadError`'s: too large only at the first page). `f` returns after a `yield` that
+an error (`listReadError`'s: too large only at the first page; `listErrSrc`, K10-33). `f` returns after a `yield` that
 returned `false`, or after page `i` without more (the consumer's `J` after it). The thread token is
 lent for the reads. -/
 def pagesOk (c : StoreCfg GF Obj) (f : GoFunc) (kp : GoString) (recur : Bool) (rev0 lim0 : w64)
@@ -486,7 +514,8 @@ def pagesOk (c : StoreCfg GF Obj) (f : GoFunc) (kp : GoString) (recur : Bool) (r
             if b then J (some (σ, R)) (i + 1) else (threadTok -∗ Φ #()) }}) -∗
     (□ ∀ (o : Option (KVState × w64)) (i : Nat) (e : GoInterface), J o i -∗
         ((apierrors.tooLargeErrIs e ∗ ⌜o = none⌝ ∗
-            ∃ (R : w64) (σ : KVState), □ Q R σ ∗ ⌜σ.rev < uint.nat rev0⌝) ∨ listErr c e) -∗
+            ∃ (R : w64) (σ : KVState), □ Q R σ ∗ ⌜σ.rev < uint.nat rev0⌝) ∨
+          (listErr c e ∗ listErrSrc e rev0 lim0 Q)) -∗
         WP (App (App (Val #y)
             (Val #(zero_val k8s_io.apiserver.pkg.storage.etcd3.listChunk))) (Val #e))
           {{ v, ∃ b : Bool, ⌜v = #b⌝ ∗ (threadTok -∗ Φ #()) }}) -∗

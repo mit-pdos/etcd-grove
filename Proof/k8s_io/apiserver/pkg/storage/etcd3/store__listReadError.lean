@@ -48,7 +48,7 @@ theorem store.listReadError.wp_proof
   icases Hri with ⟨⟨%eFR, #HeFR, #HdFR, %HtFR⟩, -⟩
   obtain ⟨-, x, hx⟩ := HtFR
   iunfold readErrIs at Herr
-  icases Herr with ⟨#Hke, %d, #Hd, #Hfut⟩
+  icases Herr with ⟨#Hke, %d, #Hd, #Hfut, #Hcmp⟩
   ihave #Hke' := Hke
   iunfold kClientErr at Hke'
   icases Hke' with ⟨%hce, #Hse, -⟩
@@ -63,11 +63,21 @@ theorem store.listReadError.wp_proof
   cases b
   · -- not a future revision: `interpretListError`
     wp_auto
-    wp_apply (wp_interpretListError Obj c err false ck kp (by simp)) $$ [$Hke] as %e #He
+    wp_apply (wp_interpretListError Obj c err false ck kp (by simp)) $$ [$Hke] as %e ⟨#He, %hie⟩
     iapply HΦ
     iframe Hlt
     iright
-    iapply listErrF_listErr $$ He
+    isplitl
+    · iapply listErrF_listErr $$ He
+    rcases hie with hie | ⟨y, hy, hyd⟩
+    · subst hie; ileft; iexact Hke
+    · iright
+      subst hy
+      ihave %hdy := go_etcd_io.etcd.cache.v3.descIs_etcdError_eq y _ $$ Hd
+      ihave Hc := Hcmp $$ %(hdy.trans hyd) %(fun e he _ => by
+        simp only [interface.mkOk, GoInterface.ok.injEq] at he; subst he; rfl)
+      iunfold compRead
+      iexact Hc
   · -- a future revision: the state below `withRev`, and the too-large error
     ihave %hF := go_etcd_io.etcd.cache.v3.descIs_is_etcdError _ x _ (Or.inl hx) $$ HdFR
     ihave %hd : ⌜d = go_etcd_io.etcd.cache.v3.futureRevDesc⌝ $$ []

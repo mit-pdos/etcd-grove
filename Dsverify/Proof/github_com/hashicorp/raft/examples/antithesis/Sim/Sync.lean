@@ -184,7 +184,7 @@ theorem sim_sync : sim_sync.law := by
     exact ⟨L, h1, h2.trans hC⟩
   · intro x hx
     obtain ⟨h1, T0, k', p, h2, h3, h4⟩ := hS.termLen x hx
-    exact ⟨h1, T0, k', p, h2, h3, hcom _ _ _ h4⟩
+    exact ⟨h1, T0, k', p, h2, h3, h4.growsH hG⟩
   · intro j hj hrole
     rw [hsrv] at hj
     obtain ⟨h1, h2, h3⟩ := hS.leaderOk j hj hrole
@@ -334,7 +334,7 @@ theorem sim_madeH : sim_madeH.law := by
     exact ⟨L, h1, h2.trans hC⟩
   · intro x hx
     obtain ⟨h1, T0, k', p, h2, h3, h4⟩ := hS.termLen x hx
-    exact ⟨h1, T0, k', p, h2, h3, hcom _ _ _ h4⟩
+    exact ⟨h1, T0, k', p, h2, h3, h4.growsH hG⟩
   · intro j hj hrole
     rw [hsrv] at hj
     rw [madeV_role] at hrole

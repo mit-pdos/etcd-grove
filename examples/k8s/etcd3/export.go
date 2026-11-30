@@ -155,8 +155,15 @@ type Revs struct {
 	fastByKey map[string][]uint64
 }
 
-// rvOfMsg is the resource version a failed precondition's message names (preMsg), or 0.
+// rvOfMsg is the resource version a failed resource-version precondition's message names (preMsg's
+// second branch), or 0. A message that does not start as that branch's is 0: a failed UID
+// precondition's message names the object's UID, which the pattern may occur in (notes/k8s-dist-k10.md,
+// K10-22).
 func rvOfMsg(msg string) uint64 {
+	const h = "Precondition failed: ResourceVersion in precondition: "
+	if len(msg) < len(h) || msg[0:len(h)] != h {
+		return 0
+	}
 	const p = "ResourceVersion in object meta: "
 	// (G14) the first match, by hand: Perennial has no spec of strings.Index
 	for i := 0; i+len(p) <= len(msg); i++ {

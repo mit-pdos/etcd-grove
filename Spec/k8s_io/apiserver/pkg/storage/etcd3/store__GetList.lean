@@ -5,7 +5,8 @@ a paginated list (no streaming: `rangeStreamOff`) of the prepared key's scope. T
 revision, of one history with `σ`); the answer is the store's list `kListL` of `σ`'s store at the
 read revision (`listRevL`: the latest, `σ`'s, or the past revision asked), in the list object
 (`listIs`, its items slice non-nil: 2026-11-19, stage 7g), or a too-large error when that revision is above `σ`'s, or a failed read's error
-(`listErr`). `Q` fires for the revision `R'` its maker was given, `σ`'s on an answer; on a too-large
+(`listErr`), the client's, a compacted first read at the read revision or a later page of a paged list
+(`listErrSrc`, K10-33). `Q` fires for the revision `R'` its maker was given, `σ`'s on an answer; on a too-large
 error `R'` may be any (7e-1's R1: from the client's error, the update was made for a revision the
 client never learned). Proved (stage 7e-2, `notes/k8s-7e-2-draft.md` §2 with its corrections G1, G2, B2 and B5
 (a)). Lean-first (no Rocq counterpart).
@@ -64,7 +65,10 @@ abbrev store.GetList.spec : Prop :=
       k8s_io.apiserver.pkg.storage.etcd3.store.ty @!! go!"GetList")) (Val #(GoInterface.ok ci)))
       (Val #key)) (Val #opts)) (Val #lx))
   {{ (err : GoInterface), RET #err; threadTok ∗
-      ((listErr c err ∗ ∃ os rv cont rem, L.listAt lx os rv cont rem) ∨
+      ((listErr c err ∗
+          listErrSrc err (listRevL opts.ResourceVersionMatch' opts.Recursive' opts.Predicate'.Limit' n)
+            opts.Predicate'.Limit' Q ∗
+          ∃ os rv cont rem, L.listAt lx os rv cont rem) ∨
        (∃ (R' : w64) (σ : KVState), □ Q R' σ ∗ ⌜σ.rev < uint.nat n ∨ R' = W64 (σ.rev : Int)⌝ ∗
          let R := listRevL opts.ResourceVersionMatch' opts.Recursive' opts.Predicate'.Limit' n
          if uint.Z R = 0 then

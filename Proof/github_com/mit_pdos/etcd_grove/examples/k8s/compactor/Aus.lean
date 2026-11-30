@@ -358,7 +358,7 @@ theorem casOk_of_cinv (ms : List KVNames) (γk : KVNames)
     cinv (GF := GF) γk γ ⊢ casOk ms γk (seenOk γ) (fun _ => iprop(True)) := by
   iintro #Hinv
   iunfold casOk
-  iintro !> %ev %rev #Hev #Hrev
+  iintro !> %ev %rev #Hev #Hrev _
   iapply (BigAndL.bigAndL_intro (P := iprop(cinv (GF := GF) γk γ ∗ (⌜ev = W64 0⌝ ∨ seenOk γ) ∗
       k8s.revOk γk rev))
     (fun _ x hx => casAu γk x (hs x (List.mem_of_getElem? hx)) γ ev rev))

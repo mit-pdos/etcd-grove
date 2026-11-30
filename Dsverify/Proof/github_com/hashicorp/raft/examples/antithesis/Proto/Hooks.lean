@@ -6,8 +6,9 @@ Lean-first (no Rocq counterpart).
 `tracerHooks γ req flight : RaftHooks GF`, the client side of hooks R1-R4 over the report protocol's
 tokens (`Proto/Defs.lean`, `tokF`): a sender's term token is `Tok.term`, a vote request's the vote
 fact's, a granted vote's, pre-vote's or append's response the grant, pre-grant or ack fact's, a
-TimeoutNow delivered to `j` a TimeoutNow fact to `j`; the per-request resources (`req`: an append's copy
-token; `flight`: hook R5's flight token) are the tracer's own, parameters here; the commit hook's
+TimeoutNow delivered to `j` a TimeoutNow fact to `j`; the per-request resources (`req`; `flight`: hook R5's
+flight token) are the tracer's own, parameters here (an append's copy ticket is not `req`: it stays with the
+tracer, `cpAnn`); the commit hook's
 `boot` is `True` (`RestoreCommittedLogs` off). Hook R5's `done` (the answer's token) is a parameter, `fseen`
 `True` (the tracer records the request in flight in its view, `NodeV.flight`).
 -/
@@ -46,6 +47,46 @@ def respTok (γ : AntNames) (j : SID) : NetMsg → Bool → IProp GF
 instance respTok_persistent (γ : AntNames) (j : SID) (m : NetMsg) (ok : Bool) :
     Persistent (respTok (GF := GF) γ j m ok) := by
   rcases m with _ | _ | _ | _ | _ <;> rcases ok with _ | _ <;> (unfold respTok; infer_instance)
+
+/-- **An append request's copy ticket on the wire** (helper cp, 2026-11-30): what an AppendEntries (or
+heartbeat) to `j` carries for the copy count, a ticket of its fact. It is the tracer's, not raft's: the
+sender's `rpc.send` report mints it (`ant_claimC`'s `cpOut`, `cpOut_send`), the wire carries it (the kit
+transport's request annotation `(wa j).req`, `tracer/TxDefs.lean`'s `aeLaw`), `j`'s tracer deposits it at
+its `rpc.recv` report and gets it back (`cpAnn_ae`, `cpOut_recv`), keeps it beside its request in flight
+while raft handles it, and spends it at its `rpc.reply` report. It is not raft's request annotation `req`
+(`reqAnn`): raft's handler consumes `req` and no law gives it back, so a ticket handed to raft would be
+lost before the reply. Nothing for the other kinds. -/
+def cpAnn (γ : AntNames) (j : SID) : NetMsg → IProp GF
+  | .ae snd T prev pt ents lci => iprop(∃ id, cpTk γ (j, aeFact snd j T prev pt ents lci, id))
+  | _ => iprop(True)
+
+instance cpAnn_timeless (γ : AntNames) (j : SID) (m : NetMsg) : Timeless (cpAnn (GF := GF) γ j m) := by
+  rcases m with _ | _ | _ | _ | _ <;> (unfold cpAnn; infer_instance)
+
+/-- The send's answer carries the wire's ticket. -/
+theorem cpOut_send (γ : AntNames) (snd j : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) :
+    cpOut (GF := GF) γ (none, true, some (j, aeFact snd j T prev pt ents lci)) ⊢
+      cpAnn γ j (.ae snd T prev pt ents lci) := by
+  unfold cpOut cpAnn
+  iintro ⟨-, H⟩
+  iexact H
+
+/-- The wire's ticket, as a receive's deposit (`CpIO` `(some (j, m, id), true, none)`). -/
+theorem cpAnn_ae (γ : AntNames) (snd j : SID) (T prev pt : Nat) (ents : RLog) (lci : Nat) :
+    cpAnn (GF := GF) γ j (.ae snd T prev pt ents lci) ⊢
+      ∃ id, cpTkO γ (some (j, aeFact snd j T prev pt ents lci, id)) := by
+  unfold cpAnn
+  iintro ⟨%id, H⟩
+  iexists id
+  simp only [cpTkO]
+  iexact H
+
+/-- A receive's answer gives its ticket back (to spend at the reply: `CpIO` `(some x, false, none)`). -/
+theorem cpOut_recv (γ : AntNames) (x : CpT) :
+    cpOut (GF := GF) γ (some x, true, none) ⊢ cpTkO γ (some x) := by
+  simp only [cpOut, ↓reduceIte]
+  iintro ⟨H, -⟩
+  iexact H
 
 /-- **The tracer's hooks** (`γ` the report protocol's names; `req`, `flight` the tracer's per-request
 resources). -/

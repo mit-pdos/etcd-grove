@@ -56,7 +56,7 @@ abbrev watchEvents.spec : Prop :=
   {{ (sl rsl : GoSlice) (failed : Bool), RET (PairV (PairV #sl #rsl) #failed); levelTok 0 ∗ (if failed then iprop(⌜sieOfL x = some false ∧ uint.nat n = 0⌝)
       else iprop(∃ (rs : List k8s_correctness.REv) (kes : List (KWEv DObj)),
         wevsOwnM sl (rs.map k8s_correctness.toWEvL) ∗ k8s_correctness.evsRO rsl rs ∗
-        ⌜List.Forall₂ kWEvRel kes (rs.map k8s_correctness.toWEvL)⌝ ∗
+        ⌜List.Forall₂ kWEvRel kes (rs.map k8s_correctness.toWEvL) ∧ rs.length ≤ 200⌝ ∗
         kSeen c (selD x) (predEmptyL x) (kScopeOf c k x.Recursive')
           (kModeOf (sieOfL x) x.Bookmarks' n) Q kes)) }}
 

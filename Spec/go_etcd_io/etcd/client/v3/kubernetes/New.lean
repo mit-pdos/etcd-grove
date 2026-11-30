@@ -1,7 +1,8 @@
 /-
 `kubernetes.New(cfg)` (`client/v3/kubernetes/client.go`; stage 6e of `notes/k8s-etcd3-plan.md`):
 `clientv3.New(cfg)`'s client, wrapped: a `*kubernetes.Client` `kc` holding it and itself as its
-`Kubernetes` interface (read-only from here: what `etcd3.New` takes), or `clientv3.New`'s error.
+`Kubernetes` interface (read-only from here: what `etcd3.New` takes), or `clientv3.New`'s error. The client's
+`cfg` field holds `cfg`, read-only (`clientv3.New`'s; 2026-11-30, K12b-12: what `clientNoProxy` reads).
 Lean-first (no Rocq counterpart).
 -/
 module
@@ -40,7 +41,7 @@ abbrev New.spec : Prop :=
         kc ↦□ (go_etcd_io.etcd.client.v3.kubernetes.Client.mk cl
           (interface.mkOk (go.GoType.PointerType go_etcd_io.etcd.client.v3.kubernetes.Client.ty)
             #kc)) ∗
-        isNewClient cl eps V ∗ clientTokAt cl eps P) ∨
+        isNewClient cl eps V ∗ clientTokAt cl eps P ∗ clientF cl go!"cfg" ↦□ cfg) ∨
       ⌜err ≠ GoInterface.nil⌝) }}
 
 end spec
