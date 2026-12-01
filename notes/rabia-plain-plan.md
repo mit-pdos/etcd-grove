@@ -3,7 +3,7 @@
 Branch `rabia-plain-h3/2026-12-01` (helper h3 of #76's lead), off `rabia-plain/2026-12-01` `a6b94d03b1`.
 Template: vr (`notes/vr-plain-plan.md`, landed: `Vr/`, `examples/dsverify/vr/examples/vsrnet/`).
 
-## State (2026-12-01): phase 1 done; phase 2 steps A, B2, B1, D1, D2 and B3c (the links and the top level, `rabia_robust_of` over go-redis's `InitHyp`: §7 Q1 still open) done (§8)
+## State (2026-12-01): phase 1 done; phase 2 steps A, B2, B1, D1, D2 and B3c (the links and the top level) done (§8); §7 Q1 decided and applied: `rabia_robust` closed (§7, "Q1 decided")
 
 Phase 1 changes only our driver, `examples/dsverify/rabia/examples/rabianet/` (§2); Rabia's own packages
 (`internal/`, `roles/`) are unchanged. No Lean file is touched, so the branch is **not landable** until
@@ -425,6 +425,15 @@ conversion, but for the shared moves of §4. What reads `etc/dsv/rabia.py`:
   `goose --check` read rabia through the ordinary entries. No jsongen input for rabia.
 
 ## 7. Risks and open questions
+
+**Q1 decided (2026-12-01, Upamanyu, #76 comment 7326991675; applied on branch `rabia-fips/2026-12-01`).**
+The fips140 setting is a condition on how the machines start: `rabia_robust.spec` takes
+`(crypto.fips140.godebugFips140 = "" ∨ crypto.fips140.godebugFips140 = "off") →` before `Robust`, written
+plainly (no intermediate definition, no change to `Robust`); go-redis's initializer is the per-package
+trust-boundary axiom `github_com.go_redis.redis.v8.wp_initialize'` taking the same condition
+(`notes/axiom-review/go-redis-init-fips.md`, independent review pending); `rabia_robust_of.spec` is gone
+and `rabia_robust` is proved; the class `InitHyp` stays only as quepaxa's premise until quepaxa's
+statement takes the same form. The question as it was posed:
 
 **Q1 (for the lead; not decided here). go-redis's initializer, the statement's last premise.**
 

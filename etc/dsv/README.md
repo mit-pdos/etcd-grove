@@ -51,6 +51,10 @@ without panicking** -- the same trust as gen-init's `opaqueInitsOk`/`initFuncsOk
   `etc/dsv/tools/inithyp-instances.py`): go-redis v8 and grpc (dsv-fix3, 2026-11-25:
   `GODEBUG=fips140=bogus` panics in go-redis's `crypto/tls` closure; a program registering grpc's
   `binarylog.proto` first panics in grpc's initializer), until the project lead picks the fix;
+  for go-redis the fix is picked (2026-12-01, #76 comment 7326991675): outside `Dsverify/` its
+  `wp_initialize'` is an axiom taking the fips140 GODEBUG condition (`etc/gen-init.py`'s `FIPS_INITS`;
+  rabia), while quepaxa here keeps the class `InitHyp` (its generated `Init` calls `InitHyp.wp_init`)
+  until its statement takes the same form;
 - each is counted in the tcb collection of every kit whose programs initialize the package
   (`etc/tcb-collections/dsv-<kit>.txt`, `etc/tcb-report.py --collection ... --check --update`).
 
